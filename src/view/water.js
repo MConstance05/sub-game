@@ -19,6 +19,7 @@ export const SUN = new THREE.Vector3(-0.45, 0.62, -0.64).normalize();
 
 export const shared = {
   uTime: { value: 0 },
+  uFizz: { value: null }, // clusters of bubbles
   uUnder: { value: 0 }, // 1 when the camera is below the surface
   uSun: { value: SUN },
   uFog: { value: new THREE.Color() }, // display colour at the horizon

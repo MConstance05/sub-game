@@ -7,7 +7,7 @@ import { HULL_RADIUS, radiusAt } from './hull.js';
 const R = HULL_RADIUS;
 export const DECK = R * 0.965; // height of the flat walking deck
 export const SAIL_Z = -14.5;
-const random = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+export const random = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
 export function hullTexture() {
   const W = 4096, H = 2048, c = document.createElement('canvas'), b = document.createElement('canvas');
@@ -122,9 +122,10 @@ export function finGeometry({ chord, tip = chord, thick, span, sweep = 0, cap = 
 }
 
 // ---- collecting parts into one mesh ----------------------------------------
-const COLORS = { plain: 0x24292d, dark: 0x101316, red: 0x4a211a, metal: 0x8a8d86, bronze: 0x8a6a3a, glass: 0x0a1216, white: 0xb4b8b2, zinc: 0x9aa0a0, rubber: 0x1b1f22 };
-const SHINE = { metal: 1, bronze: 1, zinc: 0.6, glass: 0.85 };
-function collector() {
+const COLORS = { plain: 0x24292d, dark: 0x101316, red: 0x4a211a, metal: 0x8a8d86, bronze: 0x8a6a3a, glass: 0x0a1216, white: 0xb4b8b2, zinc: 0x9aa0a0, rubber: 0x1b1f22,
+  wall: 0x9c9f92, deck: 0x3c4246, machine: 0x5f7f74, lagging: 0xb9b3a0, pipe: 0x86603a, valve: 0x9a2a1e, weapon: 0x2f5a3c, cable: 0x15181a, bunk: 0x3a4f72, lamp: 0xffb060, screen: 0x49c8d8 };
+const SHINE = { metal: 1, bronze: 1, zinc: 0.6, glass: 0.85, pipe: 0.7, lamp: 2, screen: 2 };
+export function collector() {
   const parts = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(), at = new THREE.Vector3();
   const add = (geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -141,8 +142,8 @@ function collector() {
   };
   return { add, done: () => { const g = mergeGeometries(parts); for (const p of parts) p.dispose(); return g; } };
 }
-const box = new THREE.BoxGeometry(1, 1, 1), tube = (r, r2 = r, seg = 16) => new THREE.CylinderGeometry(r, r2, 1, seg), ring = (r, t, seg = 36) => new THREE.TorusGeometry(r, t, 8, seg);
-const HALF = Math.PI / 2;
+export const box = new THREE.BoxGeometry(1, 1, 1), tube = (r, r2 = r, seg = 16) => new THREE.CylinderGeometry(r, r2, 1, seg), ring = (r, t, seg = 36) => new THREE.TorusGeometry(r, t, 8, seg);
+export const HALF = Math.PI / 2;
 
 export function buildSail() {
   const { add, done } = collector(), Z = SAIL_Z, top = DECK + 7.2;
@@ -263,18 +264,15 @@ export function buildMasts() {
   return done();
 }
 
-// What shows where a hull has broken open: a bulkhead, decks, pipework and machinery. `s` is the way
-// the open end faces along the hull.
-export function buildInnards(z, s, seed = 5) {
-  const { add, done } = collector(), rnd = random(seed * 7919 + 13), r = radiusAt(z) * 0.93, back = z - s * 6.5;
-  add(tube(1, 1, 40), 'dark', 0, 0, back, HALF, 0, 0, r, 0.3, r);
-  for (let i = 0; i < 9; i++) { const a = rnd() * 6.28, q = Math.sqrt(rnd()) * r * 0.8; add(rnd() < 0.5 ? box : tube(0.5, 0.5, 12), rnd() < 0.3 ? 'metal' : 'plain', Math.sin(a) * q, Math.cos(a) * q, back + s * 0.6, HALF, 0, rnd() * 3, 0.5 + rnd() * 1.4, 0.9, 0.5 + rnd()); }
-  for (const f of [0.42, -0.05, -0.5]) {
-    const y = f * r, w = Math.sqrt(r * r - y * y) * 1.96, l = 5.6 + rnd() * 2.6;
-    add(box, 'plain', 0, y, back + (s * l) / 2, s * (rnd() - 0.6) * 0.09, 0, (rnd() - 0.5) * 0.06, w, 0.14, l);
-    for (let i = 0; i < 4; i++) { const h = 0.7 + rnd() * r * 0.24; add(box, rnd() < 0.3 ? 'zinc' : 'dark', (rnd() - 0.5) * w * 0.8, y + h / 2, back + s * (1 + rnd() * 4), 0, rnd() * 0.3, 0, 0.6 + rnd() * 1.1, h, 0.6 + rnd()); }
+// What hangs out of a hull that has broken in two: torn pipes, cables, stringers and strips of deck.
+// `s` is the way the open end faces along the hull.
+export function buildLooseEnds(z, s, seed = 5) {
+  const { add, done } = collector(), rnd = random(seed * 7919 + 13), r = radiusAt(z) * 0.93, back = z - s * 4;
+  for (const f of [0.36, -0.28]) { // deck plates bent down at the break, no two alike
+    const y = f * r, w = Math.sqrt(r * r - y * y) * 1.7;
+    for (let i = 0; i < 9; i++) { const l = 1.6 + rnd() * rnd() * 4.5, t = s * (0.08 + rnd() * 0.5); add(box, rnd() < 0.7 ? 'cable' : 'plain', (i - 4 + rnd() * 0.5) * w * 0.115, y - 0.2 - Math.abs(Math.sin(t)) * l * 0.5, back + (s * l) / 2, t, (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.6, w * (0.04 + rnd() * 0.08), 0.06, l); }
   }
-  for (let i = 0; i < 15; i++) { const a = rnd() * 6.28, q = r * (0.45 + rnd() * 0.5), l = 5 + rnd() * 5; add(tube(0.05 + rnd() * 0.12, 0.08, 8), rnd() < 0.4 ? 'metal' : 'zinc', Math.sin(a) * q, Math.cos(a) * q, back + (s * l) / 2, HALF + (rnd() - 0.5) * 0.3, 0, (rnd() - 0.5) * 0.3, 1, l, 1); }
-  for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.28319, l = 4.5 + rnd() * 4.2; add(box, 'dark', Math.sin(a) * r * 0.985, Math.cos(a) * r * 0.985, back + (s * l) / 2, 0, 0, -a, 0.12, 0.3, l); } // stringers left jutting out
+  for (let i = 0; i < 44; i++) { const a = rnd() * 6.28, q = r * (0.35 + rnd() * 0.58), l = 2.5 + rnd() * 5, w = 0.025 + rnd() ** 3 * 0.15; add(tube(w, w, 7), ['cable', 'cable', 'dark', 'plain', 'pipe'][i % 5], Math.sin(a) * q, Math.cos(a) * q, back + (s * l) / 2, HALF + (rnd() - 0.5) * 0.7, 0, (rnd() - 0.5) * 0.7, 1, l, 1); }
+  for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.28319, l = 2.5 + rnd() * 4; add(box, 'dark', Math.sin(a) * r * 0.985, Math.cos(a) * r * 0.985, back + (s * l) / 2, 0, 0, -a, 0.12, 0.3, l); }
   return done();
 }

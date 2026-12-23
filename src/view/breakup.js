@@ -46,7 +46,8 @@ export function createBreakup(stage) {
   function burstAt(w, z, size = 1) { // air, oil and wreckage out of a break
     const p = local(w, 0, 0, z).clone(), f = fx();
     if (p.y < -2) {
-      f.burst('bubble', 420 * size, p.x, p.y, p.z, 34, 2.4, 5, { up: 14, alpha: 0.75, spread: 6 });
+      f.burst('bubble', 300 * size, p.x, p.y, p.z, 34, 2.4, 6, { growth: 0.9, up: 14, alpha: 0.85, spread: 6 });
+      f.burst('pocket', 22 * size, p.x, p.y, p.z, 12, 4, 4.5, { growth: 0.6, up: 8, alpha: 0.9, spread: 7 });
       f.burst('cloud', 46 * size, p.x, p.y, p.z, 20, 10, 5, { growth: 1.9, up: 4, alpha: 0.3, spread: 5 });
     } else f.burst('smoke', 60 * size, p.x, p.y + 4, p.z, 15, 8, 5, { growth: 2.4, up: 9, alpha: 0.6, spread: 5 });
     f.burst('fire', 24 * size, p.x, p.y, p.z, 13, 8, 0.6, { growth: 1.3, spread: 4 });
@@ -150,7 +151,8 @@ export function createBreakup(stage) {
     const calm = Math.exp(-w.t * 0.08), f = fx();
     for (const z of p.ends) for (let n = dt * 85 * calm; Math.random() < n; n--) {
       const c = g.localToWorld(tmp.set(rand(-4, 4), rand(-3, 4), z));
-      if (c.y < -1) f.emit('bubble', c.x, c.y, c.z, rand(-2, 2), rand(2, 7), rand(-2, 2), rand(0.4, 2.4), rand(3, 6), 0.6, 0.7);
+      if (c.y < -1) f.emit('bubble', c.x, c.y, c.z, rand(-2, 2), rand(2, 7), rand(-2, 2), rand(0.6, 2.6), rand(3, 7), 0.9, 0.8);
+      if (c.y < -1 && Math.random() < 0.05) f.emit('pocket', c.x, c.y, c.z, rand(-2, 2), rand(1, 5), rand(-2, 2), rand(1.8, 5), rand(3, 5), 0.5, 0.9);
       else if (Math.random() < 0.3) f.emit(Math.random() < 0.3 ? 'fire' : 'smoke', c.x, c.y + 1, c.z, rand(-2, 2), rand(3, 8), rand(-2, 2), rand(2, 4), rand(2, 5), 2.5, 0.5);
     }
     if (p.ends.length || p.vents) for (let n = dt * (p.vents ? 150 : 24) * calm; Math.random() < n; n--) { const c = g.localToWorld(tmp.set(rand(-3, 3), 4, rand(-p.size, p.size))); if (c.y < -1) f.emit('bubble', c.x, c.y, c.z, rand(-1, 1), rand(2, 6), rand(-1, 1), rand(0.4, 1.8), rand(3, 6), 0.6, 0.6); }

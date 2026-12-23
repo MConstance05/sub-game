@@ -38,7 +38,7 @@ const play = { thr: 2, lock: null, suggest: null, chase: null, kill: null, skipp
 // ---- screens ---------------------------------------------------------------
 const CONTROLS = [
   ['W S', 'Speed up, slow down'], ['A D', 'Steer'], ['Space C', 'Rise, dive (hold)'], ['Mouse', 'Look and aim'], ['Wheel', 'Camera distance'], ['Right button', 'Zoom in'],
-  ['Left button or 1', 'Fire a torpedo at the locked target, or where you aim if none is locked'], ['2', 'Launch a missile at the locked target'], ['3', 'Drop a decoy'], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to another target'], ['V', 'Watch your missile fly, or skip the kill cam'],
+  ['Left button or 1', 'Fire a torpedo at the locked target, or where you aim if none is locked'], ['2', 'Launch a missile at the locked target'], ['3', 'Drop a decoy'], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to another target'], ['V', 'Ride along with your torpedoes and missiles, newest first, or skip the kill cam'],
   ['F', 'Active sonar ping'], ['R', 'Damage control'], ['B', 'Emergency surface'], ['M', 'Large map'], ['Esc', 'Menu'],
 ];
 const controlsHtml = () => `<dl class="controls">${CONTROLS.map(([k, v]) => `<div><dt>${k.split(' ').length <= 2 && !/button|Mouse|Wheel/.test(k) ? k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('') : `<kbd>${k}</kbd>`}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
@@ -365,6 +365,7 @@ function fireTorpedo() {
   else { const p = handAim(me); if (p?.good) depth = -p.y; } // lined up on the ring: run at that target's depth
   act('torpedo', { hdg, depth, lock });
   play.fired = true;
+  if (!play.watched) hud.note('Press V to ride along with your torpedo', 'feed', 6000);
 }
 function fireMissile() {
   const s = interp.latest, me = s?.me;
@@ -386,6 +387,8 @@ function fireMissile() {
   if (!play.watched) hud.note('Press V to watch your missile', 'feed', 6000);
 }
 
+const ownWeapons = () => { const s = interp.latest; return s ? [...s.tp, ...s.ml].filter((q) => q.o).sort((a, b) => b.i - a.i) : []; };
+
 const KEYS = {
   KeyW: () => { play.thr = Math.min(THROTTLES.length - 1, play.thr + 1); play.moved = true; sound.click(); },
   KeyS: () => { play.thr = Math.max(0, play.thr - 1); sound.click(); },
@@ -397,10 +400,10 @@ const KEYS = {
   KeyT: lockSuggested, KeyX: switchTarget,
   KeyV: () => {
     if (play.kill) { play.skipped = play.kill.id; play.kill = null; return; }
-    if (play.chase) { play.chase = null; return; }
-    const mine = interp.latest?.ml.filter((m) => m.o).at(-1);
-    if (!mine) { refuse('You have no missile in flight'); return; }
-    play.chase = { id: mine.i, last: mine, at: performance.now() }; play.watched = true;
+    // Newest first, then the next older one, then back to the submarine
+    const mine = ownWeapons().filter((q) => !play.chase || q.i < play.chase.id)[0];
+    if (!mine) { if (play.chase) play.chase = null; else refuse('You have no torpedo or missile in the water'); return; }
+    play.chase = { id: mine.i, last: mine, at: performance.now(), missile: mine.f !== undefined }; play.watched = true;
   },
   KeyM: () => hud.toggleMap(),
 };
@@ -501,10 +504,10 @@ function gameFrame(dt, t) {
     if (play.sunk.has(play.kill.target)) { if (!play.kill.over) Object.assign(play.kill, { over: true, at: t }); if (t - play.kill.at > 8000) play.kill = null; } else if (t - play.kill.at > 250) play.kill = null;
   }
   if (play.chase) {
-    const m = s?.ml.find((q) => q.i === play.chase.id);
+    const m = (play.chase.missile ? s?.ml : s?.tp)?.find((q) => q.i === play.chase.id);
     if (m) Object.assign(play.chase, { last: m, at: t }); else if (t - play.chase.at > 2600) play.chase = null; // stay for the impact
   }
-  stage.chase = play.chase && { ...play.chase.last, f: play.chase.at === t ? play.chase.last.f : 4 };
+  stage.chase = play.chase && { ...play.chase.last, ...(play.chase.missile ? { f: play.chase.at === t ? play.chase.last.f : 4 } : { over: play.chase.at !== t }) };
   const prey = play.kill && s.c.find((c) => c.k === play.kill.target && c.l === 2);
   if (prey) Object.assign(play.kill, { prey: { x: prey.x, y: prey.y, z: prey.z }, preyH: prey.h });
   stage.kill = play.kill;
@@ -514,7 +517,7 @@ function gameFrame(dt, t) {
   const aim = me?.alive && s.now >= 0 ? handAim(me) : null;
 
   if (play.kill) hud.alert('kill', play.kill.over ? 'Target destroyed · V to return' : 'Kill shot · V to skip', 'ok');
-  else if (play.chase) hud.alert('chase', 'Watching your missile · V to return', 'ok');
+  else if (play.chase) hud.alert('chase', `Watching your ${play.chase.missile ? 'missile' : 'torpedo'} · V ${ownWeapons().some((q) => q.i < play.chase.id) ? 'for the next one' : 'to return'}`, 'ok');
   if (status) hud.alert('net', esc(status));
   if (playing() && !document.pointerLockElement) hud.alert('click', 'Click to take the helm', 'ok');
   if (me?.alive && s.now > 0) {

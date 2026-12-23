@@ -5,10 +5,37 @@ import { WAVE_SPEED } from './sonar.js';
 import { shared, SEEN } from './water.js';
 
 const MAX = 24000;
-const KIND = { bubble: 0, spray: 1, smoke: 2, fire: 3, foam: 4, cloud: 5, trail: 6 };
+const KIND = { bubble: 0, spray: 1, smoke: 2, fire: 3, foam: 4, cloud: 5, trail: 6, pocket: 7 };
 const rand = (a, b) => a + Math.random() * (b - a);
 
+// Four different clusters of bubbles, from pinheads to a hand's width, each lit from the surface above.
+// A particle shows one whole cluster, so a cloud of them looks like churned water, not like single balls.
+function fizzTexture() {
+  const S = 512, c = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = c.height = S * 2;
+  let seed = 77; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 4; k++) {
+    const X = (k % 2) * S + S / 2, Y = (k >> 1) * S + S / 2, knots = Array.from({ length: 7 }, () => { const a = rnd() * 6.283, q = rnd() * S * 0.27; return [Math.cos(a) * q, Math.sin(a) * q, 18 + rnd() * 62]; });
+    for (let i = 0; i < 780; i++) {
+      const [kx, ky, kr] = knots[Math.floor(rnd() * 7)], a = rnd() * 6.283, q = Math.sqrt(-2 * Math.log(rnd() + 1e-4)) * kr * 0.62;
+      const x = kx + Math.cos(a) * q, y = ky + Math.sin(a) * q, r = 1.1 + rnd() ** 7 * 17;
+      if (Math.hypot(x, y) > S / 2 - r - 6) continue;
+      g.save(); g.translate(X + x, Y + y); g.rotate((rnd() - 0.5) * 0.9); g.scale(1, 0.62 + rnd() * 0.3); // bigger ones are flattened by the water
+      if (r < 3.2) { const v = 150 + rnd() * 105; g.fillStyle = `rgba(${v},${v},${v},${0.3 + rnd() * 0.5})`; g.beginPath(); g.arc(0, 0, r, 0, 6.3); g.fill(); g.restore(); continue; }
+      const body = g.createLinearGradient(0, -r, 0, r); body.addColorStop(0, 'rgba(235,235,235,0.6)'); body.addColorStop(0.35, 'rgba(120,120,120,0.22)'); body.addColorStop(1, 'rgba(40,40,40,0.34)');
+      g.fillStyle = body; g.beginPath();
+      for (let j = 0; j <= 14; j++) { const t = (j / 14) * 6.283, w = r * (1 + 0.09 * Math.sin(t * 2 + i) + 0.06 * Math.sin(t * 3 + i * 2)); g.lineTo(Math.cos(t) * w, Math.sin(t) * w); }
+      g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.75)'; g.beginPath(); g.ellipse(-r * 0.15, -r * 0.52, r * 0.42, r * 0.13, -0.15, 0, 6.3); g.fill();
+      g.restore();
+    }
+  }
+  const t = new THREE.CanvasTexture(c); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
+  return t;
+}
+
 export function createEffects(scene) {
+  shared.uFizz.value ??= fizzTexture();
   const geo = new THREE.BufferGeometry();
   const attr = (name, size) => { const a = new THREE.BufferAttribute(new Float32Array(MAX * size), size); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(name, a); return a; };
   const pos = attr('position', 3), vel = attr('aVel', 3), info = attr('aInfo', 4), shape = attr('aShape', 2);
@@ -21,42 +48,70 @@ export function createEffects(scene) {
       void main() {
         float age = uTime - aInfo.x, t = age / aInfo.y;
         vK = aInfo.w; vT = t; vS = fract(aInfo.x * 7.13 + aInfo.z * 3.7);
-        float drag = vK < 0.5 ? 1.9 : vK < 1.5 ? 0.25 : vK < 3.5 ? 1.1 : 0.7;
+        float drag = vK < 0.5 ? 1.9 : vK > 6.5 ? 1.2 : vK < 1.5 ? 0.25 : vK < 3.5 ? 1.1 : 0.7;
         vec3 p = position + aVel * (1.0 - exp(-drag * age)) / drag;
-        if (vK < 0.5) { p.y += age * 3.4; p.x += sin(age * 3.0 + vS * 40.0) * 0.5; }
+        if (vK < 0.5) { // small bubbles lag, big ones race ahead, and all of them wander in the wake of the rest
+          p.y += age * (1.6 + 2.6 * fract(vS * 9.7) + 0.35 * min(aInfo.z, 3.0));
+          p += vec3(sin(age * 1.3 + vS * 40.0 + p.y * 0.12), 0.3 * sin(age * 2.1 + vS * 70.0), cos(age * 1.1 + vS * 55.0 + p.x * 0.1)) * min(0.25 + 0.4 * age, 0.25 + aInfo.z);
+        }
         else if (vK < 1.5) p.y -= 4.9 * age * age;
         else if (vK < 2.5) { p.y += age * 0.9; p.x += age * 1.5; }
         else if (vK < 3.5) p.y += age * 2.2;
         vA = aShape.y * (1.0 - smoothstep(0.45, 1.0, t)) * (vK > 1.5 && vK < 2.5 ? smoothstep(0.0, 0.1, age) : smoothstep(0.0, 0.06, t));
         if (t > 1.0 || age < 0.0) vA = 0.0;
-        if (vK < 0.5 && p.y > 0.3) vA = 0.0;
+        if ((vK < 0.5 || vK > 6.5) && p.y > 0.3) vA = 0.0;
+        if (vK > 6.5) { p.y += age * 7.5; p.x += sin(age * 2.6 + vS * 30.0) * 0.9; p.z += cos(age * 2.2 + vS * 20.0) * 0.7; if (p.y > -0.3) vA = 0.0; }
         if (vK > 0.5 && vK < 1.5 && p.y < -0.5) vA = 0.0;
         if (vK > 3.5 && vK < 4.5) p.y = 0.35;
         if (vK > 4.5 && vK < 5.5) { p.y += age * 2.6; if (p.y > -0.5) vA = 0.0; }
-        if (vK > 5.5) { p += vec3(sin(age * 0.9 + p.y * 0.35), 0.5 * sin(age * 0.7 + p.x * 0.4), cos(age * 0.8 + p.z * 0.35)) * 0.14 * age; if (p.y > -0.5) vA = 0.0; }
+        if (vK > 5.5 && vK < 6.5) { p += vec3(sin(age * 0.9 + p.y * 0.35), 0.5 * sin(age * 0.7 + p.x * 0.4), cos(age * 0.8 + p.z * 0.35)) * 0.14 * age; if (p.y > -0.5) vA = 0.0; }
         vM = uUnder > 0.5 && (vK < 2.5 || vK > 3.5) ? seen(p) : 1.0; // fire makes its own light
         vec4 mv = viewMatrix * vec4(p, 1.0); vD = -mv.z;
         gl_Position = vA > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
-        gl_PointSize = min(aInfo.z * (1.0 + aShape.x * t) * uScale / max(vD, 1.0), 420.0);
-        if (vK > 5.5) { vA *= clamp(gl_PointSize / 1.6, 0.6, 1.0); gl_PointSize = max(gl_PointSize, 1.6); vA *= 0.3 + 0.7 * smoothstep(10.0, 130.0, vD); }
+        gl_PointSize = min(aInfo.z * (vK < 0.5 ? 2.7 : 1.0) * (1.0 + aShape.x * t) * uScale / max(vD, 1.0), 460.0);
+        if (vK < 0.5 || (vK > 4.5 && vK < 5.5) || vK > 6.5) vA *= smoothstep(1.5, 9.0, vD); // nothing pops against the lens
+        if (vK > 5.5 && vK < 6.5) { vA *= clamp(gl_PointSize / 1.6, 0.6, 1.0); gl_PointSize = max(gl_PointSize, 1.6); vA *= 0.3 + 0.7 * smoothstep(10.0, 130.0, vD); }
       }`,
     fragmentShader: /* glsl */ `
-      varying float vA, vK, vT, vD, vS, vM; uniform vec3 uFog; uniform float uFogDensity, uLight; uniform sampler2D uNormals;
+      varying float vA, vK, vT, vD, vS, vM; uniform vec3 uFog; uniform float uFogDensity, uLight, uUnder; uniform sampler2D uNormals, uFizz;
       void main() {
         vec2 q = gl_PointCoord - 0.5; float d = length(q) * 2.0; if (d > 1.0) discard;
         vec3 c; float a;
-        if (vK < 0.5) { a = 0.16 + smoothstep(0.5, 0.95, d) * 0.6; a *= smoothstep(1.0, 0.9, d); a += smoothstep(0.3, 0.0, length(q - vec2(-0.13, -0.15)) * 2.0) * 0.7; c = vec3(0.74, 0.92, 0.97); }
-        else if (vK < 1.5) { a = smoothstep(1.0, 0.1, d); c = vec3(0.93, 0.97, 0.98); }
+        if (vK < 0.5) { // a cluster, thinning out as it ages
+          float w = (vS - 0.5) * 1.1, cw = cos(w), sw = sin(w); vec2 u = mat2(cw, -sw, sw, cw) * q; if (fract(vS * 31.0) > 0.5) u.x = -u.x;
+          vec2 cell = vec2(floor(fract(vS * 17.0) * 2.0), floor(fract(vS * 53.0) * 2.0));
+          vec4 b = texture2D(uFizz, (clamp(u, -0.49, 0.49) + 0.5 + cell) * 0.5);
+          a = b.a * smoothstep(1.0, 0.75, d); a = max(0.0, a - vT * 0.25) * 1.25;
+          c = mix(vec3(0.16, 0.34, 0.4), vec3(0.86, 0.95, 0.96), smoothstep(0.1, 0.85, b.r));
+        }
+        else if (vK > 6.5) { // a pocket of air: a wobbling cap, silvered where it mirrors the light above
+          float n = texture2D(uNormals, gl_PointCoord * 0.3 + vec2(vS * 9.0, vT * 1.1)).b, n2 = texture2D(uNormals, gl_PointCoord * 0.8 + vec2(vT * 1.7, vS * 5.0)).b;
+          vec2 e = vec2(q.x, q.y * 1.5 + 0.06 + q.x * q.x * -1.1) * 2.1; float r = length(e) + (n - 0.5) * 0.75;
+          float up = clamp(-e.y * 0.8 + 0.45 + (n2 - 0.5) * 1.5, 0.0, 1.0);
+          a = smoothstep(0.9, 0.66, r) * (0.1 + 0.3 * smoothstep(0.3, 0.8, r) + 0.6 * up * up);
+          c = mix(vec3(0.3, 0.52, 0.58), vec3(0.88, 0.96, 0.97), smoothstep(0.35, 0.95, up * 0.8 + 0.35 * smoothstep(0.5, 0.8, r)));
+        }
+        else if (vK < 1.5) { // spray: ragged clots of drops
+          vec4 b = texture2D(uFizz, (q * 0.9 + 0.5 + vec2(floor(fract(vS * 17.0) * 2.0), floor(fract(vS * 53.0) * 2.0))) * 0.5);
+          a = smoothstep(1.0, 0.3, d) * (0.3 * smoothstep(1.0, 0.0, d) + b.a * 0.9); c = mix(vec3(0.7, 0.8, 0.84), vec3(0.97, 0.99, 1.0), b.r); }
         else if (vK < 2.5) { // billowing smoke, lit from the sun's side
           float n = texture2D(uNormals, gl_PointCoord * 0.22 + vS * 7.0 + vT * 0.03).b;
           a = smoothstep(1.0, 0.25, d + (n - 0.5) * 1.3) * smoothstep(1.0, 0.85, d) * 0.8;
           c = mix(vec3(0.5, 0.53, 0.57), vec3(0.98, 0.97, 0.95), smoothstep(-0.45, 0.4, -q.y * 0.9 - q.x * 0.35 + (n - 0.5) * 1.1));
         }
-        else if (vK < 3.5) { a = smoothstep(1.0, 0.2, d); c = mix(vec3(1.0, 0.85, 0.5), vec3(0.75, 0.22, 0.05), clamp(vT * 1.8, 0.0, 1.0)); }
-        else if (vK < 4.5) { a = smoothstep(1.0, 0.3, d) * smoothstep(0.4, 0.62, texture2D(uNormals, gl_PointCoord * 0.24 + vS * 5.0).b) * 0.9; c = vec3(0.92, 0.96, 0.97); }
-        else if (vK > 5.5) { a = smoothstep(1.0, 0.0, d); c = vec3(0.4, 0.78, 0.84); }
-        else { a = smoothstep(1.0, 0.0, d); c = mix(vec3(0.95, 0.98, 0.95), vec3(0.5, 0.78, 0.84), clamp(vT * 1.5 + vS * 0.2, 0.0, 1.0)); }
-        if (vK < 0.5) c *= 0.16 + 0.84 * uLight; else if (vK > 4.5) c *= 0.45 + 0.55 * uLight;
+        else if (vK < 3.5) { // fire: torn tongues, white-hot at first, ending as soot
+          float n = texture2D(uNormals, gl_PointCoord * 0.3 + vec2(vS * 7.0, vT * 0.35)).b, n2 = texture2D(uNormals, gl_PointCoord * 0.75 + vec2(vT * 0.5, vS * 3.0)).b, k = n * 0.65 + n2 * 0.35;
+          a = smoothstep(0.95, 0.25, d + (k - 0.5) * 1.9 + vT * 0.35); float heat = clamp(1.25 - vT * 1.5 - d * 0.55 + (k - 0.5) * 1.6, 0.0, 1.0);
+          c = mix(mix(vec3(0.07, 0.05, 0.045), vec3(0.8, 0.2, 0.03), smoothstep(0.08, 0.4, heat)), mix(vec3(1.0, 0.58, 0.16), vec3(1.0, 0.95, 0.8), smoothstep(0.65, 1.0, heat)), smoothstep(0.35, 0.7, heat));
+        }
+        else if (vK < 4.5) { a = smoothstep(1.0, 0.3, d) * smoothstep(0.4, 0.62, texture2D(uNormals, gl_PointCoord * 0.24 + vS * 5.0).b) * 0.9; c = vec3(0.92, 0.96, 0.97); if (uUnder > 0.5) { c = vec3(0.36, 0.68, 0.76); a *= 0.5; } } // from below it only dims the light
+        else if (vK > 5.5 && vK < 6.5) { a = smoothstep(1.0, 0.0, d); c = vec3(0.4, 0.78, 0.84); }
+        else { // water churned white, billowing like smoke
+          float n = texture2D(uNormals, gl_PointCoord * 0.2 + vS * 7.0 + vT * 0.06).b * 0.65 + texture2D(uNormals, gl_PointCoord * 0.62 - vT * 0.1 + vS * 3.0).b * 0.35;
+          a = smoothstep(1.0, 0.05, d + (n - 0.5) * 1.5) * smoothstep(1.0, 0.8, d) * 1.15;
+          c = mix(vec3(0.17, 0.44, 0.52), vec3(0.78, 0.93, 0.95), smoothstep(-0.5, 0.55, -q.y * 0.9 + (n - 0.5) * 1.4)) * (1.0 - 0.25 * vT);
+        }
+        if (vK < 0.5 || vK > 6.5) c *= 0.1 + 0.9 * uLight; else if (vK > 4.5) c *= 0.45 + 0.55 * uLight;
         float f = exp(-pow(vD * uFogDensity, 2.0));
         gl_FragColor = vec4(mix(uFog, c, f) * vM, a * vA * (0.25 + 0.75 * f) * min(1.0, vM * 1.6));
       }`,
@@ -150,22 +205,22 @@ export function createEffects(scene) {
       }
       const k = kind === 'missile' ? 1.35 : 1;
       flash(x, y, z, 11000 * k, 0.7);
-      shell(x, y, z, 0xffe2b0, { radius: 24 * k, time: 0.35, start: 3, power: 1.2, strength: 1.1, ease: 0.4 });
-      shell(x, y, z, 0xa8e4f2, { radius: 95 * k, time: 1.1, start: 8, strength: 0.5, ease: 0.6 });
-      burst('fire', 26, x, y, z, 20, 11 * k, 0.45, { growth: 1.2, spread: 3 });
-      burst('cloud', 110 * k, x, y, z, 48 * k, 13 * k, 4.2, { growth: 1.6, up: 9, alpha: 0.34, spread: 6 });
-      burst('bubble', 420 * k, x, y, z, 62 * k, 1.9, 5.5, { up: 16, alpha: 0.8, spread: 5 });
-      burst('bubble', 130, x, y, z, 24 * k, 5.5, 3.6, { up: 12, alpha: 0.65, spread: 6 });
+      shell(x, y, z, 0xbfe6f0, { radius: 210 * k, time: 0.3, start: 5, power: 6, strength: 0.16, ease: 0.8 }); // the shock wave, gone in a blink
+      burst('fire', 60, x, y, z, 26 * k, 9 * k, 0.6, { growth: 1.3, spread: 3 });
+      burst('cloud', 150 * k, x, y, z, 50 * k, 11 * k, 4.6, { growth: 1.7, up: 9, alpha: 0.4, spread: 6 });
+      burst('bubble', 340 * k, x, y, z, 62 * k, 2.4, 6, { growth: 0.9, up: 16, alpha: 0.85, spread: 6 });
+      burst('bubble', 90, x, y, z, 24 * k, 4.6, 4.4, { growth: 0.7, up: 12, alpha: 0.8, spread: 6 });
+      burst('pocket', 16 * k, x, y, z, 16 * k, 4.2, 4, { growth: 0.6, up: 9, alpha: 0.9, spread: 6 });
       if (y > -75) column(x, z, k * (1 - -y / 110));
     },
     // The gas charge that throws a decoy's pods out of the stern
     pods(x, y, z) { flash(x, y + 5, z, 9000, 1.4, 0x7fdcff); burst('cloud', 34, x, y, z, 13, 5, 4, { growth: 1.8, up: 3, alpha: 0.15, spread: 3 }); burst('bubble', 90, x, y, z, 16, 0.9, 3, { up: 4, alpha: 0.6, spread: 3 }); },
     implosion(x, y, z, line, ball) {
       flash(x, y, z, 5200, 0.3, 0xd8efff); flash(x, y + 6, z, 2600, 0.9, 0x86d4ff);
-      shell(x, y, z, 0xf2fbff, { radius: 26, time: 0.2, start: 3, power: 1.5, strength: 1.2, ease: 0.6 });
-      shell(x, y, z, 0xa8e4f2, { radius: 420, time: 1.5, start: 12, power: 3, strength: 0.75, ease: 0.7 });
+      shell(x, y, z, 0xbfe6f0, { radius: 420, time: 0.75, start: 12, power: 6, strength: 0.22, ease: 0.8 });
+      burst('pocket', 40, x, y, z, 26, 5, 5, { growth: 0.6, up: 12, alpha: 0.9, spread: 14 });
       line(260, (a, b, c) => { const [i, j, k] = ball(), v = rand(20, 85); emit('cloud', a, b, c, i * v, j * v + 6, k * v, rand(5, 13), rand(2.5, 6), 1.7, 0.26); });
-      line(1100, (a, b, c) => { const [i, j, k] = ball(), v = rand(25, 120); emit('bubble', a, b, c, i * v, j * v + 8, k * v, rand(0.5, 3), rand(3, 7), 0.6, 0.85); });
+      line(800, (a, b, c) => { const [i, j, k] = ball(), v = rand(25, 120); emit('bubble', a, b, c, i * v, j * v + 8, k * v, rand(0.8, 3), rand(3, 7), 0.8, 0.85); });
     },
     splash(x, z) { column(x, z, 0.45); },
 // A missile leaves its tube in a ball of gas

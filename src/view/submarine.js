@@ -6,7 +6,8 @@ import { shared } from './water.js';
 let podMaterial;
 import { throughWater } from './seabed.js';
 import { MAX_SCARS, hullPoint, hullMaterial, tornPlates, bendAt } from './hull.js';
-import { DECK, SAIL_Z, hullTexture, tileTexture, hullGeometry, finGeometry, buildSail, buildFittings, buildRotor, buildMasts, buildInnards } from './fittings.js';
+import { DECK, SAIL_Z, hullTexture, tileTexture, hullGeometry, finGeometry, buildSail, buildFittings, buildRotor, buildMasts, buildLooseEnds } from './fittings.js';
+import { buildInterior } from './interior.js';
 
 let kit;
 
@@ -17,9 +18,10 @@ function buildKit() {
     paint: { map, bumpMap: bump, bumpScale: 1, roughness: 0.78, metalness: 0 },
     tiles: { map: tiles, bumpMap: tiles, bumpScale: 0.6, vertexColors: true, roughness: 0.78, metalness: 0 },
     parts: hullMaterial({ map: tiles, vertexColors: true, roughness: 0.75, metalness: 0 }, null, true), // never damaged itself
-    ripped: m({ color: 0x3a3a39, roughness: 0.6, metalness: 0.5, side: THREE.DoubleSide }),
+    ripped: m({ color: 0x1b1c1c, roughness: 0.7, metalness: 0.35, side: THREE.DoubleSide }),
     plain: m({ map: tiles, color: 0x24292d, roughness: 0.78, metalness: 0, side: THREE.DoubleSide }),
     red: m({ map: tiles, color: 0x4a211a, roughness: 0.7, side: THREE.DoubleSide }),
+    rooms: { vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.4 },
     hull: hullGeometry(), sail: buildSail(), fittings: buildFittings(), rotor: buildRotor(), masts: buildMasts(),
     plane: finGeometry({ chord: 3.6, tip: 2.6, thick: 0.62, span: 5.2, sweep: 0.7, n: 20 }),
     tail: finGeometry({ chord: 4.2, tip: 3.0, thick: 0.72, span: 6.4, sweep: 1.2, n: 20 }),
@@ -35,6 +37,8 @@ export function createSubmarine() {
   add(k.hull, skin); add(k.fittings, plating);
   const sail = add(k.sail, plating);
 
+  let inside; // the rooms inside are only there once something has opened the hull
+  const open = () => { if (inside) return; k.interior ??= buildInterior(); inside = add(k.interior, hullMaterial(k.rooms, damage, 'inside')); };
   const masts = add(k.masts, k.parts); // they rise near the surface
   masts.position.y = DECK + 1.6;
   const prop = add(k.rotor, k.parts, 0, 0, 52.1);
@@ -54,7 +58,7 @@ export function createSubmarine() {
     known = list.length; u.newest = list.at(-1)?.[0];
     for (const p of plates) { g.remove(p); p.geometry.dispose(); }
     plates = list.map((q) => { const o = tornPlates(q, k.ripped); o.userData.z = q[0]; return o; });
-    if (plates.length) g.add(...plates);
+    if (plates.length) { g.add(...plates); open(); }
     for (let i = 0; i < MAX_SCARS; i++) { const q = list[i], v = damage.uScars.value[i]; if (q) { const p = hullPoint(q[0], q[1]); v.set(p.x, p.y, p.z, q[2]); } else v.set(0, 0, 0, 0); }
   };
   // 0 is whole, 1 is crushed flat; everything that moves on the hull is dragged in with it
@@ -74,14 +78,14 @@ export function createSubmarine() {
   };
   // Keep only the part of the hull between two places, with its insides showing at the broken ends
   u.slice = (from, to, sailToo = true) => {
-    damage.uCut.value.set(from, to);
+    damage.uCut.value.set(from, to); open();
     const has = (z) => z > from && z < to;
     for (const o of [...movers, ...plates]) o.visible = has(o.userData.z ?? o.position.z);
     sail.visible = masts.visible = sailToo && has(SAIL_Z);
-    for (const [z, s] of [[from, -1], [to, 1]]) if (Math.abs(z) < 50) { const o = add(buildInnards(z, s, Math.abs(Math.round(z)) + 1), k.parts); o.userData.own = true; }
+    for (const [z, s] of [[from, -1], [to, 1]]) if (Math.abs(z) < 50) { const o = add(buildLooseEnds(z, s, Math.abs(Math.round(z)) + 1), k.parts); o.userData.own = true; }
   };
   u.burn = (v) => { damage.uBurn.value = v; };
-  u.dispose = () => { skin.dispose(); plating.dispose(); for (const o of g.children) if (o.userData.own) o.geometry.dispose(); for (const p of plates) p.geometry.dispose(); };
+  u.dispose = () => { skin.dispose(); plating.dispose(); inside?.material.dispose(); for (const o of g.children) if (o.userData.own) o.geometry.dispose(); for (const p of plates) p.geometry.dispose(); };
 
   g.rotation.order = 'YXZ';
   u.animate = (dt, { speed = 0, rudder = 0, climb = 0, depth = 100 }) => {

@@ -49,7 +49,7 @@ export class Stage {
     this.focus = new THREE.Vector3();
     this.shake = 0;
     this.objects = new Map();
-    this.wrecks = []; this.debris = []; this.scraps = []; this.gone = new Set(); this.kill = this.chase = null; // chase: the missile the camera is following
+    this.wrecks = []; this.debris = []; this.scraps = []; this.gone = new Set(); this.kill = this.chase = null; // chase: the torpedo or missile the camera is following
     this.rocket = new THREE.PointLight(0xffa860, 0, 420, 1.2); this.scene.add(this.rocket);
     this.time = 0;
     this.scale = 1;
@@ -357,8 +357,9 @@ export class Stage {
     else if (this.chase) this.chaseCamera(dt, this.chase);
     else if (camTarget) { this.chaseFrom = null; this.moveCamera(dt, camTarget); }
     this.eyeAt = camTarget;
-    if (this.kill && !this.kill.over && this.kill.last.y < 0 && this.time > (this.nextChirp ?? 0)) { // the torpedo's own seeker lights its way
-      this.nextChirp = this.time + 1.5; this.sonar.scan(this.kill.last.x, this.kill.last.y, this.kill.last.z, 420, 0.8);
+    const ride = this.kill ? !this.kill.over && this.kill.last : this.chase && !this.chase.over && this.chase;
+    if (ride && ride.y < 0 && this.time > (this.nextChirp ?? 0)) { // the torpedo's own seeker lights its way
+      this.nextChirp = this.time + 1.5; this.sonar.scan(ride.x, ride.y, ride.z, 420, 0.8);
     }
     this.sonar.update();
     this.under = this.camera.position.y < waveHeight(this.camera.position.x, this.camera.position.z, this.time);
@@ -408,8 +409,24 @@ export class Stage {
     this.focusReady = false;
   }
 
+  // Rides behind a torpedo, swinging wide in its turns, and hangs back where it went off
+  rideCamera(dt, t) {
+    const cam = this.camera, sin = Math.sin(t.h), cos = Math.cos(t.h), cp = Math.cos(t.p), dy = Math.sin(t.p);
+    const off = (this.tmp2 ??= new THREE.Vector3()), look = (this.tmp6 ??= new THREE.Vector3());
+    const back = t.over ? 60 : 15, want = off.set(-sin * cp * back + cos * 3.6, 3.8 - dy * back + (t.over ? 9 : 0), cos * cp * back + sin * 3.6);
+    if (this.chaseFrom?.id !== t.i) { this.chaseFrom = { id: t.i }; this.chaseAt = want.clone(); }
+    this.chaseAt.lerp(want, 1 - Math.exp(-dt * (t.over ? 1.6 : 3.2)));
+    cam.position.set(t.x, t.y, t.z).add(this.chaseAt);
+    cam.position.y = Math.max(Math.min(cam.position.y, -2.5), this.terrain.heightAt(cam.position.x, cam.position.z) + 2.5);
+    if (Math.abs(cam.fov - 58) > 0.05) { cam.fov = 58; cam.updateProjectionMatrix(); }
+    const far = t.over ? 0 : 22;
+    cam.lookAt(look.set(t.x + sin * cp * far, t.y + dy * far + 0.5, t.z - cos * cp * far));
+    this.focusReady = false;
+  }
+
   // Watch a missile: a fixed view of the launch, then flying along behind it, then the impact
   chaseCamera(dt, m) {
+    if (m.f === undefined) { this.rideCamera(dt, m); return; }
     const cam = this.camera, sin = Math.sin(m.h), cos = Math.cos(m.h);
     if (this.chaseFrom?.id !== m.i) {
       this.chaseFrom = { id: m.i, x: m.x - sin * 48 + cos * 34, y: 9, z: m.z + cos * 48 + sin * 34 };
