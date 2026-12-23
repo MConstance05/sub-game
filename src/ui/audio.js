@@ -95,7 +95,10 @@ export class Sound {
   }
   hit() { this.boom(1); this.tone(310, 0.7, { gain: 0.16, to: 90, type: 'square' }); this.groan(0.6); }
   groan(delay = 0) { this.tone(128, 1.7, { gain: 0.13, to: 78, type: 'sawtooth', delay, echo: true }); }
-  decoy() { this.hiss(1.4, { gain: 0.25, from: 2600, to: 900, type: 'bandpass' }); }
+  decoy() { // a ripple of soft thumps as the pods leave, then fizzing
+    for (let i = 0; i < 7; i++) this.tone(150 + Math.random() * 60, 0.16, { gain: 0.16, to: 60, delay: i * 0.12 + Math.random() * 0.05 });
+    this.hiss(2.6, { gain: 0.14, from: 1100, to: 420, type: 'bandpass', attack: 0.3 });
+  }
   blow() { this.hiss(6, { gain: 0.6, from: 700, to: 2600, type: 'bandpass', attack: 0.3 }); }
   warn() { this.tone(880, 0.12, { gain: 0.16, type: 'square' }); this.tone(660, 0.12, { gain: 0.16, type: 'square', delay: 0.15 }); }
   click() { this.tone(520, 0.05, { gain: 0.06, type: 'triangle' }); }

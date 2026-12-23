@@ -4,6 +4,7 @@ import {
   WORLD, SUB, THROTTLES, TORPEDO, MISSILE, DECOY, PING, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, ROUND, PRACTICE,
   noiseLevel, missileFlightTime, clamp, wrapAngle, bearingTo,
 } from './constants.js';
+import { PODS, podAt } from './pods.js';
 
 const r1 = (v) => Math.round(v * 10) / 10;
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -149,7 +150,7 @@ export class Game {
       x: s.x + sin * f + cos * side * 2.5, y: s.y + Math.sin(s.pitch) * f, z: s.z - cos * f + sin * side * 2.5,
       hdg: s.hdg, pitch: s.pitch, v: Math.max(14, s.v + 8), age: 0, run: 0,
       cmd: wrapAngle(m.hdg), depthY: Number.isFinite(m.depth) ? clamp(-m.depth, -430, -4) : Math.min(-4, s.y),
-      target: null, decoy: null, fooledBy: new Set(), lost: 0,
+      target: null, decoy: null, pod: 0, fooledBy: new Set(), lost: 0,
     });
     s.transient = 0.35;
     this.emit({ e: 'launch', x: r1(s.x), z: r1(s.z), own: s.id }, this.hearing(s, 1800, true));
@@ -183,7 +184,7 @@ export class Game {
     s.decoyCd = DECOY.cooldown;
     this.decoys.push({
       id: this.nextId++, owner: s.id, life: DECOY.life,
-      x: s.x - Math.sin(s.hdg) * 62, y: s.y, z: s.z + Math.cos(s.hdg) * 62,
+      x: s.x - Math.sin(s.hdg) * 56, y: s.y, z: s.z + Math.cos(s.hdg) * 56, h: s.hdg, v: s.v, age: 0, spent: false,
     });
     this.emit({ e: 'decoy' }, [s.id]);
   }
@@ -232,7 +233,7 @@ export class Game {
     this.ramming();
     for (const t of this.torpedoes) this.moveTorpedo(t, dt);
     for (const m of this.missiles) this.moveMissile(m, dt);
-    for (const d of this.decoys) { d.life -= dt; d.y -= 0.5 * dt; }
+    for (const d of this.decoys) { d.life -= dt; d.age += dt; }
     this.torpedoes = this.torpedoes.filter((t) => !t.dead);
     this.missiles = this.missiles.filter((m) => !m.dead);
     this.decoys = this.decoys.filter((d) => d.life > 0);
@@ -432,7 +433,7 @@ export class Game {
     let turn = TORPEDO.turnRate;
     if (t.run > TORPEDO.enableRun) {
       this.seek(t, dt);
-      const target = t.decoy ?? (t.target && this.subs.get(t.target));
+      const target = t.decoy ? podAt(t.decoy, t.pod, t.decoy.age, this.terrain) : (t.target && this.subs.get(t.target));
       if (target) {
         const d = Math.hypot(target.x - t.x, target.y - t.y, target.z - t.z);
         const lead = t.decoy ? 0 : Math.min(4, d / t.v);
@@ -462,8 +463,13 @@ export class Game {
         return;
       }
     }
-    if (t.decoy && Math.hypot(t.decoy.x - t.x, t.decoy.y - t.y, t.decoy.z - t.z) < 12) {
-      t.dead = true; t.decoy.life = 0; this.boom(t, 'torpedo'); return;
+    if (t.decoy) {
+      const p = podAt(t.decoy, t.pod, t.decoy.age, this.terrain);
+      if (Math.hypot(p.x - t.x, p.y - t.y, p.z - t.z) < 12) {
+        // The blast puts out the whole cluster, so one decoy stops one torpedo
+        t.dead = true; t.decoy.spent = true; t.decoy.life = Math.min(t.decoy.life, DECOY.fade);
+        this.boom(t, 'torpedo'); return;
+      }
     }
     if (this.terrain.heightAt(t.x, t.z) > t.y - 1) { t.dead = true; this.boom(t, 'torpedo'); return; }
     if (t.age > TORPEDO.life || Math.hypot(t.x, t.z) > WORLD.half - 50) t.dead = true;
@@ -476,13 +482,13 @@ export class Game {
       if (d > 30 && Math.abs(wrapAngle(bearingTo(t.x, t.z, o.x, o.z) - t.hdg)) > cone) return Infinity;
       return this.terrain.lineBlocked(t.x, t.y, t.z, o.x, o.y, o.z) ? Infinity : d;
     };
-    if (t.decoy && t.decoy.life <= 0) t.decoy = null;
+    if (t.decoy && (t.decoy.spent || t.decoy.life <= 0)) t.decoy = null;
     if (t.decoy) return;
     for (const d of this.decoys) {
-      if (d.owner === t.owner || t.fooledBy.has(d.id) || sees(d, DECOY.range, 1.2) === Infinity) continue;
+      if (d.spent || d.owner === t.owner || t.fooledBy.has(d.id) || sees(d, DECOY.range, 1.2) === Infinity) continue;
       t.fooledBy.add(d.id); // each decoy gets one roll against each torpedo
       if (this.random() < DECOY.chance) {
-        t.decoy = d; t.target = null;
+        t.decoy = d; t.target = null; t.pod = this.nearestPod(d, t);
         this.emit({ e: 'fooled' }, [d.owner]);
         return;
       }
@@ -502,6 +508,15 @@ export class Game {
       if (d < best) { best = d; t.target = s.id; t.lost = 0; }
     }
     if (t.target) this.emit({ e: 'homing' }, [t.target]);
+  }
+
+  nearestPod(d, t) {
+    let best = 0, near = Infinity;
+    for (let k = 0; k < PODS; k++) {
+      const p = podAt(d, k, d.age, this.terrain), q = Math.hypot(p.x - t.x, p.y - t.y, p.z - t.z);
+      if (q < near) { near = q; best = k; }
+    }
+    return best;
   }
 
   moveMissile(m, dt) {
@@ -673,7 +688,7 @@ export class Game {
       ml: this.missiles.filter((m) => m.phase > 0 || near(m, 900)).map((m) => ({
         i: m.id, o: m.owner === id ? 1 : 0, f: m.phase, x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch),
       })),
-      dc: this.decoys.filter((d) => near(d, 1200)).map((d) => ({ i: d.id, o: d.owner === id ? 1 : 0, x: r1(d.x), y: r1(d.y), z: r1(d.z) })),
+      dc: this.decoys.filter((d) => near(d, 1200)).map((d) => ({ i: d.id, x: r1(d.x), y: r1(d.y), z: r1(d.z), h: r3(d.h), v: r1(d.v), age: r3(d.age), f: r3(Math.min(1, d.life / DECOY.fade)) })),
     };
   }
 }

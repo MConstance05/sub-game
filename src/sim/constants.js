@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -52,7 +52,7 @@ export const TORPEDO = {
 export const MISSILE = {
   count: 4, cooldown: 15, minRange: 350, maxRange: 3600, speed: 200, blast: 85, damage: 42,
 };
-export const DECOY = { count: 5, cooldown: 12, life: 22, range: 450, chance: 0.72 };
+export const DECOY = { count: 5, cooldown: 12, life: 22, range: 450, chance: 0.72, fade: 1.5 };
 export const PING = { cooldown: 12, range: 2600, soundSpeed: 1500 };
 // Holding at periscope depth raises a mast and downloads rough enemy positions
 export const SATELLITE = { time: 8, cooldown: 45, error: 230, shown: 20, spotRange: 1200, depth: 60 };

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { PODS, podAt } from '../src/sim/pods.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { Game } from '../src/sim/game.js';
 import { Room } from '../src/sim/room.js';
@@ -76,6 +77,24 @@ test('decoys pull most torpedoes away', () => {
     if (b.hull === 100) fooled++;
   }
   assert.ok(fooled > 18 && fooled < 40, `${fooled}/40`);
+});
+
+test('decoy pods leave from the stern, stay in the water and never jump', () => {
+  const { g, b } = duel();
+  g.action('b', { a: 'decoy' });
+  const d = g.decoys[0];
+  for (let k = 0; k < PODS; k++) {
+    let last = podAt(d, k, 0, g.terrain);
+    assert.ok(Math.hypot(last.x - d.x, last.z - d.z) < 1);
+    for (let t = 0.05; t < 22; t += 0.05) {
+      const p = podAt(d, k, t, g.terrain);
+      assert.ok(p.y <= -3 && p.y >= g.terrain.heightAt(p.x, p.z));
+      assert.ok(Math.hypot(p.x - last.x, p.y - last.y, p.z - last.z) < 3.5);
+      last = p;
+    }
+    const behind = -(Math.sin(b.hdg) * (last.x - d.x) - Math.cos(b.hdg) * (last.z - d.z));
+    assert.ok(behind > -90, `pod ${k} ends ${behind} behind`);
+  }
 });
 
 test('damage control stops flooding and restores systems, then has to recharge', () => {

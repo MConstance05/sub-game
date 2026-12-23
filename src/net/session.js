@@ -37,6 +37,7 @@ export class Session {
   }
 
   receive(m) {
+    if (this.closed) return; // something still in flight when the room closed
     this.heard = performance.now();
     if (m?.t === 'time') { this.latency = performance.now() - m.c; return; }
     if (m?.t === 'joined') this.token = m.token;

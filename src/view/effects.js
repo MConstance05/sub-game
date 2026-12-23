@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { shared } from './water.js';
 
-const MAX = 14000;
-const KIND = { bubble: 0, spray: 1, smoke: 2, fire: 3, foam: 4, cloud: 5 };
+const MAX = 24000;
+const KIND = { bubble: 0, spray: 1, smoke: 2, fire: 3, foam: 4, cloud: 5, trail: 6 };
 const rand = (a, b) => a + Math.random() * (b - a);
 
 export function createEffects(scene) {
@@ -12,9 +12,8 @@ export function createEffects(scene) {
   const attr = (name, size) => { const a = new THREE.BufferAttribute(new Float32Array(MAX * size), size); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(name, a); return a; };
   const pos = attr('position', 3), vel = attr('aVel', 3), info = attr('aInfo', 4), shape = attr('aShape', 2);
   for (let i = 0; i < MAX; i++) info.setXYZW(i, -1e6, 1, 1, 0);
-  const uScale = { value: 800 };
   const mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { ...shared, uScale },
+    transparent: true, depthWrite: false, uniforms: shared,
     vertexShader: /* glsl */ `
       attribute vec3 aVel; attribute vec4 aInfo; attribute vec2 aShape; // born, life, size, kind | growth, alpha
       uniform float uTime, uScale, uUnder; varying float vA, vK, vT, vD, vS;
@@ -31,10 +30,12 @@ export function createEffects(scene) {
         if (vK < 0.5 && p.y > 0.3) vA = 0.0;
         if (vK > 0.5 && vK < 1.5 && p.y < -0.5) vA = 0.0;
         if (vK > 3.5 && vK < 4.5) p.y = 0.35;
-        if (vK > 4.5) { p.y += age * 2.6; if (p.y > -0.5) vA = 0.0; }
+        if (vK > 4.5 && vK < 5.5) { p.y += age * 2.6; if (p.y > -0.5) vA = 0.0; }
+        if (vK > 5.5) { p += vec3(sin(age * 0.9 + p.y * 0.35), 0.5 * sin(age * 0.7 + p.x * 0.4), cos(age * 0.8 + p.z * 0.35)) * 0.14 * age; if (p.y > -0.5) vA = 0.0; }
         vec4 mv = viewMatrix * vec4(p, 1.0); vD = -mv.z;
         gl_Position = vA > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
         gl_PointSize = min(aInfo.z * (1.0 + aShape.x * t) * uScale / max(vD, 1.0), 420.0);
+        if (vK > 5.5) { vA *= clamp(gl_PointSize / 1.6, 0.6, 1.0); gl_PointSize = max(gl_PointSize, 1.6); vA *= 0.3 + 0.7 * smoothstep(10.0, 130.0, vD); }
       }`,
     fragmentShader: /* glsl */ `
       varying float vA, vK, vT, vD, vS; uniform vec3 uFog; uniform float uFogDensity, uLight; uniform sampler2D uNormals;
@@ -46,6 +47,7 @@ export function createEffects(scene) {
         else if (vK < 2.5) { a = smoothstep(1.0, 0.0, d) * 0.7; c = mix(vec3(0.86, 0.85, 0.83), vec3(0.6), vS * 0.6); }
         else if (vK < 3.5) { a = smoothstep(1.0, 0.2, d); c = mix(vec3(1.0, 0.85, 0.5), vec3(0.75, 0.22, 0.05), clamp(vT * 1.8, 0.0, 1.0)); }
         else if (vK < 4.5) { a = smoothstep(1.0, 0.3, d) * smoothstep(0.4, 0.62, texture2D(uNormals, gl_PointCoord * 0.24 + vS * 5.0).b) * 0.9; c = vec3(0.92, 0.96, 0.97); }
+        else if (vK > 5.5) { a = smoothstep(1.0, 0.0, d); c = vec3(0.4, 0.78, 0.84); }
         else { a = smoothstep(1.0, 0.0, d); c = mix(vec3(0.95, 0.98, 0.95), vec3(0.5, 0.78, 0.84), clamp(vT * 1.5 + vS * 0.2, 0.0, 1.0)); }
         if (vK < 0.5) c *= 0.16 + 0.84 * uLight; else if (vK > 4.5) c *= 0.45 + 0.55 * uLight;
         float f = exp(-pow(vD * uFogDensity, 2.0));
@@ -103,9 +105,9 @@ export function createEffects(scene) {
   // A fixed set of lights, because adding lights later makes every material recompile
   const lamps = Array.from({ length: 2 }, () => { const l = new THREE.PointLight(0xffd9a0, 0, 500, 1.2); scene.add(l); return l; });
   let lamp = 0;
-  function flash(x, y, z, power, time) {
+  function flash(x, y, z, power, time, color = 0xffd9a0) {
     const l = lamps[lamp++ % lamps.length];
-    l.position.set(x, y, z);
+    l.position.set(x, y, z); l.color.set(color);
     const mine = {}; l.userData.owner = mine;
     live.push({ t: 0, time, step: (t) => { if (l.userData.owner === mine) l.intensity = power * (1 - t) ** 2; }, end: () => { if (l.userData.owner === mine) l.intensity = 0; } });
   }
@@ -140,11 +142,13 @@ export function createEffects(scene) {
       burst('bubble', 130, x, y, z, 24 * k, 5.5, 3.6, { up: 12, alpha: 0.65, spread: 6 });
       if (y > -75) column(x, z, k * (1 - -y / 110));
     },
+    // The gas charge that throws a decoy's pods out of the stern
+    pods(x, y, z) { flash(x, y + 5, z, 9000, 1.4, 0x7fdcff); burst('cloud', 34, x, y, z, 13, 5, 4, { growth: 1.8, up: 3, alpha: 0.15, spread: 3 }); burst('bubble', 90, x, y, z, 16, 0.9, 3, { up: 4, alpha: 0.6, spread: 3 }); },
     splash(x, z) { column(x, z, 0.45); },
     breach(x, z) { column(x, z, 0.6); flash(x, 8, z, 50000, 1); burst('smoke', 90, x, 4, z, 16, 9, 6, { growth: 2.6, up: 6, alpha: 0.75, spread: 5 }); },
     ping(x, y, z, own) { shell(x, y, z, own ? 0x4fd8e8 : 0xff6a4a, { radius: 1500, time: 2.2, start: 20, power: 3.5, strength: 0.42 }); },
     update(dt, height, fov) {
-      uScale.value = height / (2 * Math.tan((fov * Math.PI) / 360));
+      shared.uScale.value = height / (2 * Math.tan((fov * Math.PI) / 360));
       for (let i = live.length - 1; i >= 0; i--) {
         const f = live[i];
         f.t += dt / f.time;

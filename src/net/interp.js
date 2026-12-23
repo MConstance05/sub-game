@@ -8,7 +8,7 @@ const mixAngle = (a, b, t) => a + wrapAngle(b - a) * t;
 
 function blend(a, b, t) {
   const o = { ...b };
-  for (const k of ['x', 'y', 'z', 'v', 'vy', 'rud']) if (a[k] !== undefined && b[k] !== undefined) o[k] = mix(a[k], b[k], t);
+  for (const k of ['x', 'y', 'z', 'v', 'vy', 'rud', 'age', 'f']) if (a[k] !== undefined && b[k] !== undefined) o[k] = mix(a[k], b[k], t);
   for (const k of ['h', 'p', 'r']) if (a[k] !== undefined && b[k] !== undefined) o[k] = mixAngle(a[k], b[k], t);
   return o;
 }

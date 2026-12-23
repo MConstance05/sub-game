@@ -22,7 +22,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | Mouse, wheel, right button | Look and aim, camera distance, zoom |
 | Left button or 1 | Fire a torpedo where you aim |
 | 2 | Launch a missile at the locked contact (30 m deep or shallower) |
-| 3 | Drop a decoy |
+| 3 | Drop a decoy (a burst of glowing pods that draws torpedoes away) |
 | X | Lock the contact nearest your aim |
 | F | Active sonar ping |
 | R | Damage control |

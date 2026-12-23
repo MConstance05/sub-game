@@ -26,6 +26,7 @@ export const shared = {
   uFogDensity: { value: 0.0002 },
   uNormals: { value: null },
   uRipple: { value: null },
+  uScale: { value: 800 }, // pixels covered by one metre at one metre away
   uLight: { value: 1 }, // daylight left at the camera's depth, 1 at the surface
 };
 

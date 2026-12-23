@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { SUB, clamp } from '../sim/constants.js';
 import { shared, SUN, waveHeight, createSky, createOcean, createSnow, createShafts } from './water.js';
 import { createSeabed } from './seabed.js';
+import { PODS, podAt } from '../sim/pods.js';
 import { createSubmarine, createTorpedo, createMissile, createDecoy } from './submarine.js';
 import { createEffects } from './effects.js';
 
@@ -124,6 +125,35 @@ export class Stage {
     }
   }
 
+  drawPods(d, seen) {
+    const o = this.place('d' + d.i, createDecoy, d, seen), u = o.userData, fx = this.effects;
+    o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); // the points carry world positions
+    if (u.age === undefined) {
+      u.age = Math.max(0, d.age - 5); // someone who arrives late still sees the recent trails
+      u.last = Array.from({ length: PODS }, (_, k) => podAt(d, k, u.age, this.terrain));
+      if (d.age < 1) fx.pods(d.x, d.y, d.z);
+    }
+    const steps = Math.min(100, Math.ceil(Math.max(0, d.age - u.age) / 0.05)), p = {};
+    const { position, aGlow } = o.geometry.attributes;
+    for (let k = 0; k < PODS; k++) {
+      const q = u.last[k];
+      for (let n = 1; n <= steps; n++) {
+        podAt(d, k, u.age + ((d.age - u.age) * n) / steps, this.terrain, p);
+        const gap = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z), puffs = Math.floor(gap / 0.4);
+        for (let m = 1; m <= puffs; m++) {
+          const f = m / puffs, j = () => (Math.random() - 0.5) * 0.35;
+          fx.emit('trail', q.x + (p.x - q.x) * f + j(), q.y + (p.y - q.y) * f + j(), q.z + (p.z - q.z) * f + j(), j(), j(), j(), 0.7 + Math.random() * 0.5, 8 + Math.random() * 4, 1.5, 0.27);
+        }
+        if (puffs) Object.assign(q, p);
+      }
+      podAt(d, k, d.age, this.terrain, p);
+      position.setXYZ(k, p.x, p.y, p.z);
+      aGlow.setX(k, Math.min(1, d.age * 4) * d.f * (0.8 + 0.2 * Math.sin(this.time * (17 + k) + k * 2)));
+    }
+    position.needsUpdate = aGlow.needsUpdate = true;
+    u.age = Math.max(u.age, d.age);
+  }
+
   wreck(e) { this.wrecks.push({ o: null, e: { h: Math.random() * 6, p: 0, r: 0, v: 0, ...e }, t: 0 }); }
 
   update(dt, state, camTarget) {
@@ -154,12 +184,10 @@ export class Stage {
         }
       }
       for (const d of state.dc) {
-        const o = this.place('d' + d.i, createDecoy, d, seen);
-        o.rotation.y = this.time * 5;
-        for (let n = dt * 90; Math.random() < n; n--) fx.emit('bubble', d.x + Math.random() * 6 - 3, d.y + Math.random() * 6 - 3, d.z + Math.random() * 6 - 3, Math.random() * 8 - 4, Math.random() * 5, Math.random() * 8 - 4, 0.7 + Math.random() * 1.3, 3, 0.5, 0.7);
+        this.drawPods(d, seen);
       }
     }
-    for (const [k, o] of this.objects) if (!seen.has(k)) { this.scene.remove(o); this.objects.delete(k); }
+    for (const [k, o] of this.objects) if (!seen.has(k)) { this.scene.remove(o); if (o.isPoints) o.geometry.dispose(); this.objects.delete(k); }
 
     this.wrecks = this.wrecks.filter((w) => {
       w.o ??= this.scene.add(createSubmarine()).children.at(-1);
