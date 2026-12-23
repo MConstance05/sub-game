@@ -37,7 +37,7 @@ export function createEffects(scene) {
         gl_PointSize = min(aInfo.z * (1.0 + aShape.x * t) * uScale / max(vD, 1.0), 420.0);
       }`,
     fragmentShader: /* glsl */ `
-      varying float vA, vK, vT, vD, vS; uniform vec3 uFog; uniform float uFogDensity;
+      varying float vA, vK, vT, vD, vS; uniform vec3 uFog; uniform float uFogDensity, uLight; uniform sampler2D uNormals;
       void main() {
         vec2 q = gl_PointCoord - 0.5; float d = length(q) * 2.0; if (d > 1.0) discard;
         vec3 c; float a;
@@ -45,8 +45,9 @@ export function createEffects(scene) {
         else if (vK < 1.5) { a = smoothstep(1.0, 0.1, d); c = vec3(0.93, 0.97, 0.98); }
         else if (vK < 2.5) { a = smoothstep(1.0, 0.0, d) * 0.7; c = mix(vec3(0.86, 0.85, 0.83), vec3(0.6), vS * 0.6); }
         else if (vK < 3.5) { a = smoothstep(1.0, 0.2, d); c = mix(vec3(1.0, 0.85, 0.5), vec3(0.75, 0.22, 0.05), clamp(vT * 1.8, 0.0, 1.0)); }
-        else if (vK < 4.5) { a = smoothstep(1.0, 0.2, d) * 0.6; c = vec3(0.92, 0.96, 0.97); }
+        else if (vK < 4.5) { a = smoothstep(1.0, 0.3, d) * smoothstep(0.4, 0.62, texture2D(uNormals, gl_PointCoord * 0.24 + vS * 5.0).b) * 0.9; c = vec3(0.92, 0.96, 0.97); }
         else { a = smoothstep(1.0, 0.0, d); c = mix(vec3(0.95, 0.98, 0.95), vec3(0.5, 0.78, 0.84), clamp(vT * 1.5 + vS * 0.2, 0.0, 1.0)); }
+        if (vK < 0.5) c *= 0.16 + 0.84 * uLight; else if (vK > 4.5) c *= 0.45 + 0.55 * uLight;
         float f = exp(-pow(vD * uFogDensity, 2.0));
         gl_FragColor = vec4(mix(uFog, c, f), a * vA * (0.25 + 0.75 * f));
       }`,

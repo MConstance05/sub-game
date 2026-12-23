@@ -2,12 +2,12 @@
 // These shaders write display colours directly, matching how three.js applies fog.
 import * as THREE from 'three';
 
-// [direction, amplitude, wavelength]
+// [direction, amplitude, wavelength], mostly running with one wind
 const WAVES = [
-  [0.3, 0.62, 122], [0.85, 0.42, 74], [-0.35, 0.28, 46], [1.5, 0.17, 29], [0.1, 0.1, 17],
+  [0.35, 0.56, 146], [0.62, 0.42, 97], [0.05, 0.33, 66], [0.88, 0.21, 43], [-0.28, 0.15, 29], [0.5, 0.1, 19], [1.2, 0.065, 12.5], [-0.1, 0.045, 8.3],
 ].map(([dir, a, len]) => {
   const k = (2 * Math.PI) / len;
-  return { x: Math.cos(dir) * k, z: Math.sin(dir) * k, a, w: Math.sqrt(9.81 * k) };
+  return { x: Math.cos(dir) * k, z: Math.sin(dir) * k, a, w: Math.sqrt(9.81 * k), len };
 });
 export function waveHeight(x, z, t) {
   let h = 0;
@@ -25,6 +25,8 @@ export const shared = {
   uUp: { value: new THREE.Color() }, // display colour looking up from below
   uFogDensity: { value: 0.0002 },
   uNormals: { value: null },
+  uRipple: { value: null },
+  uLight: { value: 1 }, // daylight left at the camera's depth, 1 at the surface
 };
 
 const SKY = /* glsl */ `
@@ -64,6 +66,38 @@ function rippleTexture(size = 256) {
   return t;
 }
 
+// Wind ripples: slopes only, tiling, all running roughly the same way like real chop
+function chopTexture(size = 256) {
+  let seed = 31;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const waves = Array.from({ length: 64 }, () => {
+    const r = 1.5 + 30 * rnd() ** 1.8, a = (rnd() + rnd() + rnd() - 1.5) * 1.5;
+    const x = Math.round(Math.cos(a) * r) || 1, y = Math.round(Math.sin(a) * r);
+    return [x, y, rnd() * 6.28, 1 / Math.hypot(x, y) ** 0.75];
+  });
+  const dx = new Float32Array(size * size), dy = new Float32Array(size * size);
+  let power = 0;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = y * size + x;
+      for (const [kx, ky, p, amp] of waves) {
+        const c = Math.cos(((kx * x + ky * y) / size) * Math.PI * 2 + p) * amp;
+        dx[i] += c * kx * 0.1; dy[i] += c * ky * 0.1;
+      }
+      power += dx[i] ** 2 + dy[i] ** 2;
+    }
+  }
+  const k = 36 / Math.sqrt(power / (2 * size * size)), data = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    data[i * 4] = Math.min(255, Math.max(0, 128 + dx[i] * k)); data[i * 4 + 1] = Math.min(255, Math.max(0, 128 + dy[i] * k)); data[i * 4 + 3] = 255;
+  }
+  const t = new THREE.DataTexture(data, size, size);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 16; t.needsUpdate = true;
+  return t;
+}
+
 export function createSky() {
   shared.uNormals.value ??= rippleTexture();
   const mat = new THREE.ShaderMaterial({
@@ -77,7 +111,7 @@ export function createSky() {
         if (uUnder > 0.5) {
           float up = smoothstep(0.0, 1.0, d.y);
           vec3 c = mix(uFog, uUp, up * up);
-          c *= 1.0 - 0.45 * smoothstep(0.0, -0.9, d.y);
+          c *= 1.0 - 0.72 * smoothstep(0.05, -0.85, d.y);
           gl_FragColor = vec4(c, 1.0);
           return;
         }
@@ -102,6 +136,7 @@ export function createSky() {
 
 export function createOcean() {
   shared.uNormals.value ??= rippleTexture();
+  shared.uRipple.value ??= chopTexture();
   // Rings that get wider with distance: detail near the camera, horizon for free
   const rings = 120, seg = 160, pos = [0, 0, 0], idx = [];
   for (let r = 1; r <= rings; r++) {
@@ -119,56 +154,80 @@ export function createOcean() {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setIndex(idx);
   const f = (v) => v.toFixed(6);
-  const wave = WAVES.map((w) => `{ float q = ${f(w.x)} * p.x + ${f(w.z)} * p.y + ${f(w.w)} * uTime; h += ${f(w.a)} * sin(q); g += vec2(${f(w.x)}, ${f(w.z)}) * ${f(w.a)} * cos(q); }`).join('\n');
+  const phase = (w) => `float q = ${f(w.x)} * p.x + ${f(w.z)} * p.y + ${f(w.w)} * uTime;`;
+  // Move points sideways as well as up, which gives sharp crests and broad troughs
+  const lift = WAVES.filter((w) => w.len > 11).map((w) => { const k = Math.hypot(w.x, w.z); return `{ ${phase(w)} h += ${f(w.a)} * sin(q); s += vec2(${f(w.x / k)}, ${f(w.z / k)}) * ${f(w.a * 1.5)} * cos(q); }`; }).join('\n');
+  const slope = WAVES.map((w) => `{ ${phase(w)} float k = ${f(w.a)} * (1.0 - smoothstep(${f(w.len * 14)}, ${f(w.len * 60)}, dist)); g += vec2(${f(w.x)}, ${f(w.z)}) * k * cos(q) * (1.0 + 0.45 * sin(q)); crest += k * sin(q); }`).join('\n');
   const mat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide, transparent: true, fog: false, uniforms: shared,
     vertexShader: /* glsl */ `
-      uniform float uTime; varying vec3 vW; varying vec2 vG; varying float vH;
+      uniform float uTime; varying vec3 vW; varying vec2 vP;
       void main() {
-        vec3 w = (modelMatrix * vec4(position, 1.0)).xyz; vec2 p = w.xz; float h = 0.0; vec2 g = vec2(0.0);
-        ${wave}
-        float fade = 1.0 - smoothstep(300.0, 1800.0, length(position.xz));
-        w.y = h * fade; vG = g * fade; vH = h; vW = w;
+        vec3 w = (modelMatrix * vec4(position, 1.0)).xyz; vec2 p = w.xz; float h = 0.0; vec2 s = vec2(0.0);
+        ${lift}
+        float fade = 1.0 - smoothstep(500.0, 2600.0, length(position.xz));
+        vP = p; w.y = h * fade; w.xz += s * fade; vW = w;
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vW; varying vec2 vG; varying float vH;
-      uniform float uTime, uUnder, uFogDensity; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals;
+      varying vec3 vW; varying vec2 vP;
+      uniform float uTime, uUnder, uFogDensity, uLight; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals, uRipple;
       ${SKY}
+      vec2 chop(vec2 p, float size, float turn, float speed) {
+        float c = cos(turn), s = sin(turn); mat2 m = mat2(c, -s, s, c);
+        return ((texture2D(uRipple, (m * p) / size - vec2(uTime * speed / size, 0.0)).xy - 0.502) * 3.5) * m;
+      }
       void main() {
         vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 v = toCam / dist;
-        vec2 p = vW.xz;
-        vec2 n = (texture2D(uNormals, p / 23.0 + uTime * vec2(0.021, 0.013)).xy
-                + texture2D(uNormals, p.yx / 61.0 - uTime * vec2(0.011, 0.016)).xy
-                + texture2D(uNormals, p / 190.0 + uTime * vec2(0.004, -0.006)).xy) * 2.0 - 3.0;
-        float calm = 1.0 / (1.0 + dist * (uUnder > 0.5 ? 0.007 : 0.0035));
-        float rough = uUnder > 0.5 ? 0.13 : 0.3;
-        vec3 N = normalize(vec3(-vG.x - n.x * rough * calm, 1.0, -vG.y - n.y * rough * calm));
+        vec2 p = vP, g = vec2(0.0); float crest = 0.0;
+        ${slope}
+        // Gusts: patches of rougher and smoother water
+        float gust = 0.65 + 0.7 * texture2D(uNormals, p / 900.0 + uTime * 0.0012).b;
+        vec2 small = chop(p, 13.0, 0.35, 1.5), mid = chop(p, 41.0, 0.75, 2.6), big = chop(p, 137.0, 0.1, 4.6);
         if (uUnder > 0.5) {
-          // Snell's window: the sky squeezed into a bright circle, mirror-like water around it
-          vec3 up = -v;
-          float c = dot(up, N);
-          float k = 1.0 - 1.77 * (1.0 - c * c);
-          float win = smoothstep(-0.5, 0.6, k);
-          vec3 refr = normalize(vec3(up.x * 1.33, sqrt(max(k, 0.0)) + 0.05, up.z * 1.33));
-          vec3 sky = mix(uUp, skyColor(refr) * vec3(0.66, 0.92, 0.96), 0.55);
-          vec3 col = mix(mix(uFog, uUp, 0.72) * (0.9 + 0.5 * clamp(n.x + n.y, -0.5, 1.0)), sky, win);
-          col += vec3(0.9, 1.0, 0.95) * pow(max(dot(refr, uSun), 0.0), 60.0) * win * 0.9;
-          float fogK = 1.0 - exp(-pow(dist * uFogDensity * 0.8, 2.0));
-          float upness = smoothstep(0.0, 1.0, up.y);
-          gl_FragColor = vec4(mix(col, mix(uFog, uUp, upness * upness), fogK), 1.0);
+          vec2 n = g * 1.25 + (mid * 0.05 + big * 0.085 + small * 0.022 * smoothstep(120.0, 20.0, dist));
+          vec3 N = normalize(vec3(n.x, -1.0, n.y)); // facing down, towards the camera
+          vec3 look = -v;
+          vec3 through = refract(look, N, 1.333);
+          vec3 sky = vec3(0.0);
+          float c = max(dot(v, N), 0.0);
+          float k = 1.0 - 1.777 * (1.0 - c * c); // below zero the surface is a perfect mirror
+          float win = smoothstep(-0.02, 0.34, k);
+          if (k > 0.0) sky = skyColor(normalize(vec3(through.x, max(through.y, 0.06), through.z)));
+          vec3 mirror = mix(uFog, uUp, 0.42 + 0.9 * clamp(n.x * uSun.x + n.y * uSun.z, -0.35, 0.5));
+          vec3 col = mix(mirror, sky * vec3(0.58, 0.9, 0.97) * 1.05, win);
+          // The sun, broken up by the waves
+          float s = k > 0.0 ? max(dot(through, uSun), 0.0) : 0.0;
+          col += vec3(1.0, 1.0, 0.92) * (pow(s, 220.0) * 1.3 + pow(s, 14.0) * 0.22) * win;
+          col += uUp * 0.35 * smoothstep(0.15, 0.75, dot(n, uSun.xz) * 3.0 + 0.2) * (1.0 - win);
+          float fogK = 1.0 - exp(-pow(dist * uFogDensity * 0.85, 2.0));
+          float up = smoothstep(0.0, 1.0, look.y);
+          gl_FragColor = vec4(mix(col, mix(uFog, uUp, up * up), fogK), 1.0);
           return;
         }
-        float fres = 0.02 + 0.98 * pow(1.0 - max(dot(N, v), 0.0), 5.0);
-        vec3 r = reflect(-v, N); r.y = abs(r.y) + 0.02;
-        vec3 body = mix(vec3(0.012, 0.10, 0.17), vec3(0.03, 0.26, 0.31), clamp(vH * 0.35 + 0.35 + n.x * 0.08, 0.0, 1.0));
-        vec3 col = mix(body, skyColor(normalize(r)), clamp(fres, 0.0, 1.0) * 0.92);
+        float far = smoothstep(60.0, 1400.0, dist);
+        vec2 n = g * 1.15 + (small * 0.13 * (1.0 - far) + mid * 0.11 + big * 0.07) * gust;
+        vec3 N = normalize(vec3(-n.x, 1.0, -n.y));
+        float facing = max(dot(N, v), 0.0);
+        // Distant water is a blur of slopes, so it never becomes a perfect mirror
+        float fres = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
+        fres = mix(fres, min(fres, 0.62), far);
+        vec3 r = reflect(-v, N); r.y = abs(r.y) + 0.04 + 0.2 * far;
+        vec3 sky = skyColor(normalize(r));
+        // Light passing through thin crests turns them green
+        float back = pow(max(dot(-v.xz, normalize(uSun.xz)) * 0.5 + 0.5, 0.0), 2.0);
+        vec3 body = vec3(0.012, 0.085, 0.135) + vec3(0.012, 0.17, 0.165) * clamp(crest * 0.42 + 0.22 + n.x * 0.5, 0.0, 1.0) * (0.35 + 0.65 * back);
+        vec3 col = mix(body, sky, clamp(fres, 0.0, 1.0));
         vec3 hv = normalize(uSun + v);
-        col += vec3(1.0, 0.92, 0.75) * pow(max(dot(N, hv), 0.0), 420.0) * 1.4;
-        float foam = smoothstep(0.62, 0.9, texture2D(uNormals, p / 47.0 + uTime * 0.006).b * 0.66 + vH * 0.2 + n.x * 0.1 + 0.1);
-        col = mix(col, vec3(0.88, 0.94, 0.96), foam * 0.55 * calm);
+        float nh = max(dot(N, hv), 0.0);
+        col += vec3(1.0, 0.93, 0.78) * (pow(nh, mix(900.0, 160.0, far)) * mix(1.8, 0.5, far) + pow(nh, 60.0) * 0.07);
+        // Whitecaps, only on the highest crests
+        float grain = texture2D(uNormals, p / 23.0 + uTime * 0.006).b * 0.55 + texture2D(uNormals, mat2(0.8, -0.6, 0.6, 0.8) * p / 9.7).b * 0.45;
+        float patchy = texture2D(uNormals, p / 160.0 + uTime * 0.004).b;
+        float cap = smoothstep(1.02, 1.5, crest + (patchy - 0.5) * 1.5) * smoothstep(0.42, 0.68, grain + (crest - 1.1) * 0.18);
+        col = mix(col, vec3(0.86, 0.92, 0.95), cap * 0.85 * (1.0 - far * 0.6));
         float fogK = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
-        gl_FragColor = vec4(mix(col, uFog, fogK), mix(0.86, 1.0, clamp(fres * 2.0 + dist * 0.002, 0.0, 1.0)));
+        gl_FragColor = vec4(mix(col, uFog, fogK), mix(0.88, 1.0, clamp(fres * 2.0 + dist * 0.002 + cap, 0.0, 1.0)));
       }`,
   });
   const m = new THREE.Mesh(geo, mat);
@@ -195,7 +254,7 @@ export function createSnow() {
         gl_Position = projectionMatrix * viewMatrix * vec4(p + cameraPosition, 1.0);
         gl_PointSize = clamp(130.0 / d, 1.0, 5.0);
       }`,
-    fragmentShader: 'varying float vA; void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(0.72, 0.9, 0.95, vA * smoothstep(0.5, 0.1, d) * 0.34); }',
+    fragmentShader: 'varying float vA; uniform float uLight; void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vec3(0.72, 0.9, 0.95) * (0.2 + 0.8 * uLight), vA * smoothstep(0.5, 0.1, d) * 0.34); }',
   });
   const m = new THREE.Points(geo, mat);
   m.frustumCulled = false;

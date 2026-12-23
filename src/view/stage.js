@@ -8,7 +8,7 @@ import { createEffects } from './effects.js';
 
 const ABOVE = { fog: [0.74, 0.83, 0.9], up: [0.4, 0.6, 0.8] };
 const SHALLOW = { fog: [0.055, 0.33, 0.43], up: [0.2, 0.6, 0.7] };
-const DEEP = { fog: [0.02, 0.115, 0.17], up: [0.045, 0.21, 0.29] };
+const DEEP = { fog: [0.005, 0.023, 0.038], up: [0.008, 0.04, 0.066] };
 const lerp3 = (out, a, b, t) => out.setRGB(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, THREE.LinearSRGBColorSpace);
 
 export class Stage {
@@ -214,7 +214,9 @@ export class Stage {
   light() {
     const c = this.camera.position, under = c.y < waveHeight(c.x, c.z, this.time);
     shared.uUnder.value = under ? 1 : 0;
-    const k = under ? 1 - Math.exp(c.y / 130) : 0;
+    // Daylight fades with depth: about half at 70 m, a seventh at 200 m, almost none at 330 m
+    const light = under ? Math.exp(Math.min(0, c.y) / 102) : 1, k = 1 - light;
+    shared.uLight.value = light;
     const a = under ? SHALLOW : ABOVE, b = under ? DEEP : ABOVE;
     lerp3(shared.uFog.value, a.fog, b.fog, k);
     lerp3(shared.uUp.value, a.up, b.up, k);
@@ -222,13 +224,13 @@ export class Stage {
     this.scene.fog.color.copy(shared.uFog.value).convertSRGBToLinear();
     const density = under ? 0.0029 + 0.0007 * k : 0.00017;
     this.scene.fog.density = shared.uFogDensity.value = density;
-    this.sun.intensity = under ? 3.8 * (1 - k * 0.62) : 3.1;
+    this.sun.intensity = under ? 3.9 * light : 3.1;
     this.sun.color.set(under ? 0xb4e6e4 : 0xfff0d8);
-    this.sky.intensity = under ? 1.7 + k * 0.5 : 1.0;
+    this.sky.intensity = under ? 0.85 + 1.0 * light : 1.0;
     this.sky.color.set(under ? 0x6cc3d4 : 0xbfd8ee);
     this.sky.groundColor.set(under ? 0x1a4450 : 0x3a4238);
-    this.scene.environmentIntensity = under ? 0.28 * (1 - k * 0.7) : 0.4;
-    this.renderer.toneMappingExposure = under ? 1.05 + k * 0.85 : 1.05;
+    this.scene.environmentIntensity = under ? 0.03 + 0.25 * light : 0.4;
+    this.renderer.toneMappingExposure = 1.05;
     this.under = under;
     this.ocean.position.set(c.x, 0, c.z);
     this.shafts.userData.update(c);

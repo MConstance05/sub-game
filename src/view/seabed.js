@@ -5,6 +5,7 @@ import { shared } from './water.js';
 
 // Tints anything below the waterline when it is seen from above, as if through water
 export const SEEN_THROUGH_WATER = /* glsl */ `
+  if (uUnder > 0.5) gl_FragColor.rgb *= exp(clamp(vSeaPos.y - cameraPosition.y, -400.0, 40.0) / 240.0); // darker further down
   if (uUnder < 0.5 && vSeaPos.y < 0.0) gl_FragColor.rgb = mix(vec3(0.012, 0.10, 0.17), gl_FragColor.rgb, exp(vSeaPos.y * 0.055));
   #include <fog_fragment>`;
 
