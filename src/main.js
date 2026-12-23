@@ -569,9 +569,10 @@ try {
   hud = new Hud(hudEl, $('#overlay'), terrain);
   stage.setQuality(settings.quality);
   if (import.meta.env.DEV || import.meta.env.VITE_DEBUG) window.game = { stage, hud, interp, play, frame, sendHelm, THREE, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent };
-  stage.renderer.setAnimationLoop(frame);
   menu();
-  setTimeout(() => stage.warm.start(), 60); // once the menu is on screen
+  // Build the graphics programs for the sea before drawing it, so the menu can be used meanwhile
+  idleFrame(0.01);
+  stage.renderer.compileAsync(stage.scene, stage.camera).catch(() => {}).then(() => { last = performance.now(); stage.renderer.setAnimationLoop(frame); stage.warm.start(); });
 } catch (err) {
   console.error(err);
   show('<main class="menu"><h1>Sub Game</h1><p class="error">This game needs WebGL, and your browser could not start it. Turn on hardware acceleration in your browser settings, or try Chrome, Edge or Firefox.</p></main>');
