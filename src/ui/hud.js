@@ -127,8 +127,8 @@ export class Hud {
 
     const ready = me.tubes.filter((q) => q === 0).length;
     const dive = -me.y > SUB.missileDepth;
-    this.slot('torpedo', ready + me.res > 0 || me.tubes.some((q) => q > 0) ? `${ready + me.res + me.tubes.filter((q) => q > 0).length}` : '0', ready ? 0 : 1, ready > 0);
-    this.tubes.forEach((e, i) => { const q = me.tubes[i]; e.style.setProperty('--p', q < 0 ? 0 : 1 - q / TORPEDO.reload); e.className = q === 0 ? 'ready' : ''; });
+    this.slot('torpedo', '∞', ready ? 0 : 1, ready > 0);
+    this.tubes.forEach((e, i) => { const q = me.tubes[i]; e.style.setProperty('--p', 1 - q / TORPEDO.reload); e.className = q === 0 ? 'ready' : ''; });
     this.slot('missile', me.ms, me.mcd / MISSILE.cooldown, me.ms > 0 && me.mcd === 0 && !dive);
     this.slot('decoy', me.dec, me.dcd / DECOY.cooldown, me.dec > 0 && me.dcd === 0);
     this.slot('ping', '', me.pcd / PING.cooldown, me.pcd === 0 && me.sys[1] <= 0);
@@ -218,6 +218,28 @@ export class Hud {
   toggleMap() { this.bigMap = !this.bigMap; this.r.map.classList.toggle('large', this.bigMap); this.resize(); }
 
   // ---- markers over the 3D view -------------------------------------------
+  // How far the corners have closed on the locked target, from 0 to 1 over a fifth of a second
+  lockOn(key) {
+    const now = performance.now();
+    if (this.locked?.key !== key) this.locked = { key, at: now };
+    const k = clamp((now - this.locked.at) / 200, 0, 1);
+    return 1 - (1 - k) ** 3;
+  }
+  // Four fine corners: white and wide around a suggested target, pale green and close once it is locked
+  corners(g, x, y, k) {
+    x = Math.floor(x) + 0.5; y = Math.floor(y) + 0.5; // on whole pixels, so fine lines stay crisp
+    const b = 42 - 10 * k, l = 8 + 2 * k, mix = (from, to) => Math.round(from + (to - from) * k);
+    const draw = (width, tint) => {
+      g.lineWidth = width; g.strokeStyle = tint ?? `rgba(${mix(244, 125)},${mix(252, 245)},${mix(255, 207)},0.95)`; g.beginPath();
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(x + sx * b, y + sy * (b - l)); g.lineTo(x + sx * b, y + sy * b); g.lineTo(x + sx * (b - l), y + sy * b); }
+      g.stroke();
+      if (k < 1) return;
+      if (!tint) g.strokeStyle = WHITE;
+      g.beginPath(); for (const [sx, sy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { g.moveTo(x + sx * 32, y + sy * 32); g.lineTo(x + sx * 26, y + sy * 26); } g.stroke();
+    };
+    draw(3.2, 'rgba(2,18,27,0.5)'); draw(1.4); // a soft dark edge keeps it clear against the sky
+  }
+
   drawOverlay({ stage, me, contacts, lock, suggest, aim, state, players, yaw, zoom, spectating }) {
     const g = this.g, d = this.dpr, W = window.innerWidth, H = window.innerHeight;
     g.setTransform(d, 0, 0, d, 0, 0);
@@ -236,24 +258,19 @@ export class Hud {
       const range = Math.hypot(q.x - from.x, q.z - from.z), mine = q.k === lock;
       stage.project(q.x, q.y + (q.l === 2 ? 14 : 0), q.z, p);
       if (!p.on) { if (mine) this.edgeArrow(g, W, H, p, col); continue; }
-      const y = p.y - 22;
+      const known = q.l === 2, offered = q.k === suggest && !spectating;
       g.globalAlpha = q.lost ? 0.5 : 1;
-      if (q.l === 1) {
-        g.strokeStyle = AMBER; g.lineWidth = 1.5; const r = clamp((q.err / Math.max(range, 1)) * (H / 1.1), 14, 120);
-        g.setLineDash([5, 5]); g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.stroke(); g.setLineDash([]);
-        text(q.sat ? 'Satellite report' : 'Unknown contact', p.x, p.y - 7, AMBER, 13); text(`about ${km(range)}`, p.x, p.y + 8, AMBER, 13, 500);
-      } else {
-        this.diamond(g, p.x, y - 15, 9, col);
-        text(q.lost ? `${pl?.name ?? 'Contact'} · last seen` : pl?.name ?? 'Contact', p.x, y - 32, WHITE, 15);
-        if (!q.lost) { g.fillStyle = 'rgba(4,14,20,0.75)'; g.fillRect(p.x - 31, y - 5, 62, 6); g.fillStyle = q.hull > 60 ? '#5fd38d' : q.hull > 30 ? AMBER : RED; g.fillRect(p.x - 30, y - 4, (60 * q.hull) / 100, 4); }
-        text(`${km(range)} · ${Math.round(-q.y)} m`, p.x, y + 10, WHITE, 13, 500);
+      if (!known) { // somewhere in here
+        g.strokeStyle = AMBER; g.lineWidth = 1.3; g.setLineDash([5, 5]); g.beginPath(); g.arc(p.x, p.y, clamp((q.err / Math.max(range, 1)) * (H / 1.1), 14, 120), 0, 7); g.stroke(); g.setLineDash([]);
       }
-      if (mine) { g.strokeStyle = '#fff'; g.lineWidth = 2; const b = q.l === 1 ? 40 : 46, m = q.l === 1 ? p.y : y - 10; for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.beginPath(); g.moveTo(p.x + sx * b, m + sy * 20); g.lineTo(p.x + sx * b, m + sy * 30); g.lineTo(p.x + sx * (b - 10), m + sy * 30); g.stroke(); } }
-      else if (q.k === suggest && !spectating) { // the suggested target: a pulsing dashed frame and the key to take it
-        const m = q.l === 1 ? p.y : y - 10, b = 44 + Math.sin(performance.now() / 260) * 3;
-        g.strokeStyle = '#7fe3c4'; g.lineWidth = 2; g.setLineDash([7, 6]); g.strokeRect(p.x - b, m - 32, b * 2, 66); g.setLineDash([]);
-        text(lock ? 'T  switch to suggested' : 'T  lock suggested target', p.x, m - 44, '#7fe3c4', 14);
+      if (mine || offered) this.corners(g, p.x, p.y, mine ? this.lockOn(q.k) : 0);
+      this.diamond(g, p.x, p.y, 7, col, mine);
+      if (known && !q.lost) {
+        g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(p.x - 32, p.y - 58, 64, 2.5);
+        g.fillStyle = q.hull > 60 ? '#5fe39a' : q.hull > 30 ? AMBER : RED; g.fillRect(p.x - 32, p.y - 58, (64 * q.hull) / 100, 2.5);
       }
+      text(known ? pl?.name ?? 'Contact' : q.sat ? 'Satellite report' : 'Unknown', p.x, p.y - 70, WHITE, 14, 500);
+      text(km(range), p.x, p.y + 62, WHITE, 13, 500);
       g.globalAlpha = 1;
     }
 
@@ -275,9 +292,10 @@ export class Hud {
     }
   }
 
-  diamond(g, x, y, r, col) { // a detected submarine, in its captain's colour
+  diamond(g, x, y, r, col, full) { // a detected submarine, in its captain's colour, solid once locked
     g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath();
-    g.lineWidth = 4; g.strokeStyle = 'rgba(4,14,20,0.8)'; g.stroke(); g.fillStyle = col; g.fill();
+    g.lineWidth = 3.5; g.strokeStyle = 'rgba(4,14,20,0.6)'; g.stroke(); g.lineWidth = 1.5; g.strokeStyle = col; g.stroke();
+    if (full) { g.fillStyle = col; g.fill(); }
   }
   edgeArrow(g, W, H, p, col, big) {
     let dx = p.x - W / 2, dy = p.y - H / 2; const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;

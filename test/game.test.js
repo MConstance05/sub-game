@@ -138,6 +138,16 @@ test('twelve missiles, one from each hatch, about four and a half seconds apart'
   }
 });
 
+test('torpedoes never run out, and each tube takes its time to reload', () => {
+  const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: flat, random: seeded() }), a = g.subs.get('a');
+  g.time = 0; let fired = 0;
+  const fire = () => { for (let i = 0; i < 6; i++) { const n = g.torpedoes.length; g.action('a', { a: 'torpedo', hdg: 1 }); fired += g.torpedoes.length - n; } };
+  fire(); assert.equal(fired, TORPEDO.tubes);
+  run(g, TORPEDO.reload - 1); fire(); assert.equal(fired, TORPEDO.tubes, 'still reloading');
+  for (let i = 0; i < 9; i++) { run(g, TORPEDO.reload + 1); a.hull = 100; fire(); }
+  assert.equal(fired, TORPEDO.tubes * 10);
+});
+
 test('missiles fly one smooth arc, higher the further they go', () => {
   let before = 0;
   for (const d of [400, 1000, 2000, 3600]) {
@@ -350,9 +360,8 @@ test('practice targets move, stay off the rocks, leave a quiet player alone and 
   }
   const g = new Game({ players: [{ id: 'a' }], terrain: flat, random: seeded(), practice: true });
   g.time = 0;
-  const a = g.subs.get('a'), before = a.reserve;
+  const a = g.subs.get('a');
   g.action('a', { a: 'torpedo', hdg: 0 });
-  assert.equal(a.reserve, before);
   g.strike(g.subs.get('target-still'), 200, 'a', 'torpedo', 1);
   g.scuttle('a');
   run(g, PRACTICE.respawn + 1);

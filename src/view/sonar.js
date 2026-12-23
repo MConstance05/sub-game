@@ -140,6 +140,6 @@ export function createSonar(scene, terrain, rocks) {
       first = -1; count = 0; patched = false;
     },
     get used() { return used; }, get worn() { return wear.value; },
-    clear() { scans = []; wear.value = 0; head.fill(-1); home.fill(-1); patched = false; for (let i = 0; i < used; i++) info.setX(i, -1e6); info.clearUpdateRanges(); info.needsUpdate = true; next = 0; first = -1; count = 0; },
+    clear() { scans = []; wear.value = 0; head.fill(-1); home.fill(-1); for (let i = 0; i < used; i++) { info.setX(i, -1e6); info.setZ(i, -1); } patched = true; /* so all of it is sent again, even if a ping starts at once */ next = 0; first = -1; count = 0; },
   };
 }

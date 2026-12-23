@@ -60,7 +60,7 @@ export class Game {
       id, x, y, z, hdg, pitch: 0, roll: 0, v: 8, vy: 0,
       thr: 2, rudCmd: 0, rud: 0, dive: 0, orderY: y,
       hull: SUB.hull, flood: 0, alive: true, sys: Object.fromEntries(SYSTEMS.map((s) => [s, 0])),
-      tubes: Array(TORPEDO.tubes).fill(0), reserve: TORPEDO.reserve,
+      tubes: Array(TORPEDO.tubes).fill(0),
       missiles: MISSILE.count, missileCd: 0, decoys: DECOY.count, decoyCd: 0,
       pingCd: 0, sat: 0, satCd: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0,
       noise: 0.1, transient: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, crushTick: 0, scars: [],
@@ -164,8 +164,7 @@ export class Game {
     if (!Number.isFinite(m.hdg)) return;
     const tube = s.tubes.findIndex((t) => t === 0);
     if (tube < 0) return;
-    s.tubes[tube] = s.reserve > 0 ? TORPEDO.reload : -1; // -1 = empty for good
-    if (s.reserve > 0 && !this.practice) s.reserve--; // practice never runs out
+    s.tubes[tube] = TORPEDO.reload; // there is always another torpedo; only the reload holds you back
     const side = tube % 2 ? 1 : -1;
     const f = SUB.halfLength + 6;
     const sin = Math.sin(s.hdg), cos = Math.cos(s.hdg);
@@ -754,7 +753,7 @@ export class Game {
       me: me && {
         x: r2(me.x), y: r2(me.y), z: r2(me.z), h: r3(me.hdg), p: r3(me.pitch), r: r3(me.roll), v: r2(me.v), vy: r2(me.vy),
         thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), alive: me.alive, sc: me.scars, fl: r2(me.flood),
-        sys: SYSTEMS.map((k) => r1(me.sys[k])), tubes: me.tubes.map(r1), res: me.reserve,
+        sys: SYSTEMS.map((k) => r1(me.sys[k])), tubes: me.tubes.map(r1),
         ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), mast: this.mastUp(me),
         rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed),
       },

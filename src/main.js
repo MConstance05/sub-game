@@ -303,7 +303,7 @@ function onEvent(e) {
     case 'respawn':
       play.sunk.delete(e.id);
       stage.gone.delete(e.id === meId ? 'me' : `s${e.id}`);
-      if (e.id === meId) { play.fresh = true; play.dead = 0; play.banner = null; play.lock = null; play.contacts.clear(); interp.reset(); } else hud.note(`${who(e.id)} is back`, 'feed', 5000);
+      if (e.id === meId) { play.fresh = true; play.dead = 0; play.banner = null; play.lock = null; play.contacts.clear(); interp.reset(); stage.sonar.clear(); } else hud.note(`${who(e.id)} is back`, 'feed', 5000);
       break;
     case 'satellite': sound.report(); hud.note(e.n ? 'Satellite report received' : 'Satellite report: no enemies found', 'ribbons', 4000, 'good'); break;
     case 'sweep': sound.ping(false); hud.note('Surveillance sweep: every submarine is revealed', 'feed', 7000, 'warn'); break;
@@ -351,7 +351,7 @@ function handAim(me) {
 function fireTorpedo() {
   const me = interp.latest?.me;
   if (!me?.alive || interp.latest.now < 0) return;
-  if (!me.tubes.includes(0)) { refuse(me.tubes.some((t) => t > 0) ? 'Tubes are reloading' : 'No torpedoes left'); return; }
+  if (!me.tubes.includes(0)) { refuse('Tubes are reloading'); return; }
   const c = play.contacts.get(play.lock), yaw = stage.view.yaw;
   let hdg = yaw, depth = Math.max(4, -me.y), lock;
   if (c?.l === 2 && !c.lost) { // identified: run to meet it, and prefer it to anything else on the way
