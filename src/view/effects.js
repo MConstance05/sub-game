@@ -151,13 +151,14 @@ export function createEffects(scene) {
   // Short-lived meshes: blast bubbles and sonar rings
   const live = [];
   const ball = new THREE.SphereGeometry(1, 72, 40);
+  const shellMaterial = (color, strength, power) => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    uniforms: { uC: { value: new THREE.Color(color).convertLinearToSRGB() }, uA: { value: strength }, uP: { value: power } },
+    vertexShader: 'varying vec3 vN, vV; varying float vY; void main(){ vY = (modelMatrix * vec4(position,1.0)).y; vec4 p = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix*p; }',
+    fragmentShader: 'varying vec3 vN, vV; varying float vY; uniform vec3 uC; uniform float uA, uP; void main(){ if (vY > -0.5) discard; float f = pow(1.0-abs(dot(normalize(vN),normalize(vV))), uP); gl_FragColor = vec4(uC*f*uA, 1.0); }',
+  });
   function shell(x, y, z, color, { radius, time, start = 0, power = 2.5, strength = 1, ease = 1 }) {
-    const m = new THREE.Mesh(ball, new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-      uniforms: { uC: { value: new THREE.Color(color).convertLinearToSRGB() }, uA: { value: strength }, uP: { value: power } },
-      vertexShader: 'varying vec3 vN, vV; varying float vY; void main(){ vY = (modelMatrix * vec4(position,1.0)).y; vec4 p = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix*p; }',
-      fragmentShader: 'varying vec3 vN, vV; varying float vY; uniform vec3 uC; uniform float uA, uP; void main(){ if (vY > -0.5) discard; float f = pow(1.0-abs(dot(normalize(vN),normalize(vV))), uP); gl_FragColor = vec4(uC*f*uA, 1.0); }',
-    }));
+    const m = new THREE.Mesh(ball, shellMaterial(color, strength, power));
     m.position.set(x, y, z);
     m.renderOrder = 9;
     m.frustumCulled = false;
@@ -189,6 +190,7 @@ export function createEffects(scene) {
 
   return {
     emit, burst, foamPatch, flash,
+    sample: () => new THREE.Mesh(ball, shellMaterial(0xffffff, 1, 1)), // see warm.js
     explosion(x, y, z, kind) {
       if (kind === 'land') { // a warhead against rock: fireball, earth thrown up and a tall column of smoke
         flash(x, y + 4, z, 120000, 0.6);

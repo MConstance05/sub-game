@@ -10,6 +10,7 @@ import { createWaterline } from './waterline.js';
 import { createSonar } from './sonar.js';
 import { createBreakup } from './breakup.js';
 import { createEffects } from './effects.js';
+import { createWarmUp } from './warm.js';
 
 const ABOVE = { fog: [0.74, 0.83, 0.9], up: [0.4, 0.6, 0.8] };
 const SHALLOW = { fog: [0.055, 0.33, 0.43], up: [0.2, 0.6, 0.7] };
@@ -54,6 +55,7 @@ export class Stage {
     this.time = 0;
     this.scale = 1;
     this.setQuality('high');
+    this.warm = createWarmUp(this);
   }
 
   makeEnvironment() {
@@ -527,7 +529,7 @@ export class Stage {
       this.effects.emit('bubble', c.x + Math.sin(a) * d, c.y - 3 + R() * 3.5, c.z - Math.cos(a) * d, (R() - 0.5) * 1.5, 0.5 + R(), (R() - 0.5) * 1.5, 0.04 + R() * 0.12, 0.8 + R() * 1.3, 0.1, 0.55);
     }
   }
-  render() { this.waterline.render(this.scene, this.camera, this.time, (under) => this.light(under)); }
+  render() { this.warm.step(); this.waterline.render(this.scene, this.camera, this.time, (under) => this.light(under)); }
 
   // World position to screen pixels; `behind` is true when it is out of view
   project(x, y, z, out = {}) {

@@ -64,6 +64,7 @@ export function createWaterline(renderer) {
       last = { x: c.x, y: c.y, z: c.z, under };
     },
     clear() { last = null; wet = adapt = 0; },
+    warm: () => renderer.compileAsync(scene, flat),
     // light(under) sets the scene up for air or water
     render(world, camera, time, light) {
       camera.updateMatrixWorld();

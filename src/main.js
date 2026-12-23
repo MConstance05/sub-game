@@ -467,9 +467,10 @@ function hintText(s) {
 
 // ---- main loop ---------------------------------------------------------------
 const target = new THREE.Vector3();
-let last = performance.now(), slow = 0, warned = 0, groaned = 0, idleYaw = 0.6;
+let last = performance.now(), slow = 0, gap = 0, warned = 0, groaned = 0, idleYaw = 0.6;
 function frame(t = performance.now()) {
-  const dt = Math.min(0.1, Math.max(0.001, (t - last) / 1000));
+  gap = (t - last) / 1000;
+  const dt = Math.min(0.1, Math.max(0.001, gap));
   last = t;
   if (round) gameFrame(dt, t); else idleFrame(dt);
   stage.render();
@@ -546,8 +547,8 @@ function gameFrame(dt, t) {
   const ear = stage.camera.position;
   sound.ambience({ on: !!me?.alive, speed: Math.min(1, Math.abs(me?.v ?? 0) / SUB.vmax), cav: me?.cav, under: stage.under, jet: Math.max(0, ...(s?.ml ?? []).filter((m) => m.f === 3).map((m) => clamp(1 - Math.hypot(m.x - ear.x, m.y - ear.y, m.z - ear.z) / 420, 0, 1) ** 2)) });
 
-  // Drop the quality once if this computer cannot keep up
-  slow = dt > 0.04 ? slow + dt : Math.max(0, slow - dt * 0.5);
+  // Drop the quality once if this computer cannot keep up. One long pause, such as a window that was covered, does not count.
+  slow = gap > 0.4 || !stage.warm.ready ? slow : dt > 0.04 ? slow + dt : Math.max(0, slow - dt * 0.5);
   if (slow > 6 && !document.hidden && settings.quality !== 'low') { slow = 0; settings.quality = settings.quality === 'high' ? 'medium' : 'low'; stage.setQuality(settings.quality); hud.note(`Graphics set to ${settings.quality} to keep the game smooth`, 'feed'); }
 }
 
@@ -561,6 +562,7 @@ try {
   if (import.meta.env.DEV || import.meta.env.VITE_DEBUG) window.game = { stage, hud, interp, play, frame, sendHelm, THREE, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent };
   stage.renderer.setAnimationLoop(frame);
   menu();
+  setTimeout(() => stage.warm.start(), 60); // once the menu is on screen
 } catch (err) {
   console.error(err);
   show('<main class="menu"><h1>Sub Game</h1><p class="error">This game needs WebGL, and your browser could not start it. Turn on hardware acceleration in your browser settings, or try Chrome, Edge or Firefox.</p></main>');
