@@ -23,6 +23,11 @@ export class Sound {
     // Constant beds: the sea, the reactor hum and the propeller
     this.sea = this.bed('lowpass', 260, 0);
     this.prop = this.bed('bandpass', 90, 0);
+    // Cavitation: a low churn that throbs with the propeller blades
+    this.churn = this.bed('lowpass', 150, 0);
+    this.throb = c.createOscillator(); this.throb.frequency.value = 3;
+    this.throbDepth = c.createGain(); this.throbDepth.gain.value = 0;
+    this.throb.connect(this.throbDepth).connect(this.churn.g.gain); this.throb.start();
     this.hum = c.createOscillator(); this.hum.type = 'triangle'; this.hum.frequency.value = 48;
     this.humGain = c.createGain(); this.humGain.gain.value = 0;
     this.hum.connect(this.humGain).connect(this.master); this.hum.start();
@@ -42,8 +47,14 @@ export class Sound {
     set(this.sea.f.frequency, under ? 190 : 900);
     set(this.humGain.gain, on ? 0.025 + speed * 0.04 : 0);
     set(this.hum.frequency, 42 + speed * 34);
-    set(this.prop.g.gain, on ? speed * speed * 0.35 + (cav ? 0.3 : 0) : 0);
-    set(this.prop.f.frequency, 70 + speed * 130 + (cav ? 380 : 0));
+    set(this.prop.g.gain, on ? speed * speed * 0.24 : 0);
+    set(this.prop.f.frequency, 70 + speed * 130);
+    // Noticeable as it starts, then it settles into the background
+    if (!on || !cav) this.cavSince = null; else this.cavSince ??= t;
+    const churn = this.cavSince === null ? 0 : t - this.cavSince < 2.5 ? 0.3 : 0.17;
+    this.churn.g.gain.setTargetAtTime(churn, t, 0.8);
+    this.throbDepth.gain.setTargetAtTime(churn * 0.55, t, 0.8);
+    set(this.throb.frequency, 1.6 + speed * 2.2);
   }
 
   tone(freq, dur, { gain = 0.2, type = 'sine', to = freq, delay = 0, echo = false } = {}) {
@@ -65,7 +76,16 @@ export class Sound {
 
   ping(own) { this.tone(own ? 1180 : 1420, 1.3, { gain: own ? 0.24 : 0.34, to: own ? 1130 : 1390, echo: true }); }
   echoBack() { this.tone(1150, 0.7, { gain: 0.09, to: 1130, echo: true }); }
-  torpedo() { this.hiss(1.1, { gain: 0.55, from: 1300, to: 160 }); this.tone(95, 0.9, { gain: 0.3, to: 170, type: 'sawtooth' }); }
+  torpedo() {
+    this.tone(105, 0.5, { gain: 0.6, to: 36 }); // the slug of water that pushes it out
+    this.hiss(0.9, { gain: 0.5, from: 520, to: 90, attack: 0.05 }); // water rushing through the tube
+    for (let i = 0; i < 6; i++) { // bubbles from the open tube
+      const f = 210 + Math.random() * 260;
+      this.tone(f, 0.09, { gain: 0.05, to: f * 1.6, delay: 0.3 + i * 0.09 + Math.random() * 0.06 });
+    }
+    this.tone(235, 2.6, { gain: 0.05, to: 330, type: 'triangle', delay: 0.4 }); // its motor, fading as it runs out
+    this.tone(118, 2.4, { gain: 0.07, to: 160, delay: 0.4 });
+  }
   missile() { this.hiss(3.2, { gain: 0.7, from: 300, to: 1700, attack: 0.4 }); }
   boom(near) { // near: 1 right here, 0 far away
     const g = 0.12 + near * 0.95;
