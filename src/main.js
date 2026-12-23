@@ -45,7 +45,7 @@ const TIPS = `<ul class="tips">
   <li><b>Slow is quiet.</b> Speed carries your sound for kilometres and deafens your own sonar.</li>
   <li><b>Pick a target.</b> The game suggests the best enemy you have detected. T locks it, X switches to another, and T again goes back to free aim.</li>
   <li><b>Hide.</b> Mountains, canyons and the thermal layer at ${WORLD.layerDepth} m all block sonar.</li>
-  <li><b>A ping finds everyone nearby,</b> and shows everyone where you are.</li>
+  <li><b>A ping finds everyone nearby</b> and lights up the sea floor, but shows everyone where you are. Below about 150 m it is the only way to see far.</li>
   <li><b>Come up for a satellite report.</b> Hold at ${SUB.periscopeDepth} m or shallower for ${SATELLITE.time} seconds to see roughly where everyone is. Your mast can be spotted from ${(SATELLITE.spotRange / 1000).toFixed(1)} km.</li>
   <li><b>Missiles</b> need you at ${SUB.missileDepth} m or shallower, and the launch gives you away.</li>
   <li><b>After ${ROUND.sweepStart / 60} minutes</b> sweeps start revealing every submarine.</li></ul>`;
@@ -295,7 +295,7 @@ function onEvent(e) {
       break;
     case 'missile': sound.eject(near(e.x, 0, e.z)); if (!mine) hud.note(`${who(e.own)} launched a missile`, 'feed', 7000, 'warn'); break;
     case 'decoy': sound.decoy(); break;
-    case 'ping': fx.ping(e.x, e.y, e.z, true); sound.ping(true); break;
+    case 'ping': fx.ping(e.x, e.y, e.z, true); stage.sonar.scan(e.x, e.y, e.z); sound.ping(true); break;
     case 'pinged': fx.ping(e.x, e.y, e.z, false); sound.ping(false); hud.note('Enemy ping. Their position is marked.', 'feed', 6000, 'warn'); break;
     case 'echo': sound.echoBack(); hud.note('Contact by ping', 'ribbons', 3500, 'good'); break;
     case 'respawn':
@@ -538,6 +538,7 @@ function gameFrame(dt, t) {
 
 try {
   stage = new Stage(view, terrain);
+  stage.onCross = (up) => sound.cross(up);
   stage.onIgnite = (m) => { const c = stage.camera.position; sound.rocket(clamp(1 - Math.hypot(m.x - c.x, m.z - c.z) / 1500, 0, 1), stage.under); };
   hud = new Hud(hudEl, $('#overlay'), terrain);
   stage.setQuality(settings.quality);

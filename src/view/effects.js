@@ -1,7 +1,8 @@
 // Bubbles, spray, smoke, blasts and sonar rings. One pool of points holds every particle, and the
 // graphics card moves them, so thousands cost almost nothing.
 import * as THREE from 'three';
-import { shared } from './water.js';
+import { WAVE_SPEED } from './sonar.js';
+import { shared, SEEN } from './water.js';
 
 const MAX = 24000;
 const KIND = { bubble: 0, spray: 1, smoke: 2, fire: 3, foam: 4, cloud: 5, trail: 6 };
@@ -16,7 +17,7 @@ export function createEffects(scene) {
     transparent: true, depthWrite: false, uniforms: shared,
     vertexShader: /* glsl */ `
       attribute vec3 aVel; attribute vec4 aInfo; attribute vec2 aShape; // born, life, size, kind | growth, alpha
-      uniform float uTime, uScale, uUnder; varying float vA, vK, vT, vD, vS;
+      uniform float uTime, uScale, uUnder; varying float vA, vK, vT, vD, vS, vM; ${SEEN}
       void main() {
         float age = uTime - aInfo.x, t = age / aInfo.y;
         vK = aInfo.w; vT = t; vS = fract(aInfo.x * 7.13 + aInfo.z * 3.7);
@@ -33,13 +34,14 @@ export function createEffects(scene) {
         if (vK > 3.5 && vK < 4.5) p.y = 0.35;
         if (vK > 4.5 && vK < 5.5) { p.y += age * 2.6; if (p.y > -0.5) vA = 0.0; }
         if (vK > 5.5) { p += vec3(sin(age * 0.9 + p.y * 0.35), 0.5 * sin(age * 0.7 + p.x * 0.4), cos(age * 0.8 + p.z * 0.35)) * 0.14 * age; if (p.y > -0.5) vA = 0.0; }
+        vM = uUnder > 0.5 && (vK < 2.5 || vK > 3.5) ? seen(p) : 1.0; // fire makes its own light
         vec4 mv = viewMatrix * vec4(p, 1.0); vD = -mv.z;
         gl_Position = vA > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
         gl_PointSize = min(aInfo.z * (1.0 + aShape.x * t) * uScale / max(vD, 1.0), 420.0);
         if (vK > 5.5) { vA *= clamp(gl_PointSize / 1.6, 0.6, 1.0); gl_PointSize = max(gl_PointSize, 1.6); vA *= 0.3 + 0.7 * smoothstep(10.0, 130.0, vD); }
       }`,
     fragmentShader: /* glsl */ `
-      varying float vA, vK, vT, vD, vS; uniform vec3 uFog; uniform float uFogDensity, uLight; uniform sampler2D uNormals;
+      varying float vA, vK, vT, vD, vS, vM; uniform vec3 uFog; uniform float uFogDensity, uLight; uniform sampler2D uNormals;
       void main() {
         vec2 q = gl_PointCoord - 0.5; float d = length(q) * 2.0; if (d > 1.0) discard;
         vec3 c; float a;
@@ -56,7 +58,7 @@ export function createEffects(scene) {
         else { a = smoothstep(1.0, 0.0, d); c = mix(vec3(0.95, 0.98, 0.95), vec3(0.5, 0.78, 0.84), clamp(vT * 1.5 + vS * 0.2, 0.0, 1.0)); }
         if (vK < 0.5) c *= 0.16 + 0.84 * uLight; else if (vK > 4.5) c *= 0.45 + 0.55 * uLight;
         float f = exp(-pow(vD * uFogDensity, 2.0));
-        gl_FragColor = vec4(mix(uFog, c, f), a * vA * (0.25 + 0.75 * f));
+        gl_FragColor = vec4(mix(uFog, c, f) * vM, a * vA * (0.25 + 0.75 * f) * min(1.0, vM * 1.6));
       }`,
   });
   const points = new THREE.Points(geo, mat);
@@ -114,7 +116,9 @@ export function createEffects(scene) {
     const l = lamps[lamp++ % lamps.length];
     l.position.set(x, y, z); l.color.set(color);
     const mine = {}; l.userData.owner = mine;
-    live.push({ t: 0, time, step: (t) => { if (l.userData.owner === mine) l.intensity = power * (1 - t) ** 2; }, end: () => { if (l.userData.owner === mine) l.intensity = 0; } });
+    if (y < 0 && power > 5000) shared.uFlare.value.set(x, y, z, 0); // a blast lights up the water around it
+    const flare = y < 0 && power > 5000 ? Math.min(1.1, power / 9000) : 0;
+    live.push({ t: 0, time, step: (t) => { if (l.userData.owner !== mine) return; l.intensity = power * (1 - t) ** 2; if (flare) shared.uFlare.value.w = flare * (1 - t) ** 1.5; }, end: () => { if (l.userData.owner !== mine) return; l.intensity = 0; if (flare) shared.uFlare.value.w = 0; } });
   }
 
   function column(x, z, k) { // water thrown up by a shallow blast
@@ -174,7 +178,7 @@ export function createEffects(scene) {
       burst('fire', 16, x, y - 5, z, 9, 3, 0.25, { growth: 1.6, spread: 2 });
       for (let i = 0; i < 130; i++) { const a = Math.random() * 6.28, v = rand(8, 34); emit('smoke', x + Math.cos(a) * 2, rand(0.5, Math.max(1, y)), z + Math.sin(a) * 2, Math.cos(a) * v, rand(0, 5), Math.sin(a) * v, rand(3, 7), rand(7, 14), 2.6, 0.55); }
     },
-    ping(x, y, z, own) { shell(x, y, z, own ? 0x4fd8e8 : 0xff6a4a, { radius: 1500, time: 2.2, start: 20, power: 3.5, strength: 0.42 }); },
+    ping(x, y, z, own) { shell(x, y, z, own ? 0x8fd0ff : 0xff6a4a, { radius: 1300, time: 1300 / WAVE_SPEED, start: 8, power: 4, strength: own ? 0.24 : 0.42 }); },
     update(dt, height, fov) {
       shared.uScale.value = height / (2 * Math.tan((fov * Math.PI) / 360));
       for (let i = live.length - 1; i >= 0; i--) {

@@ -26,6 +26,9 @@ export const shared = {
   uFogDensity: { value: 0.0002 },
   uNormals: { value: null },
   uRipple: { value: null },
+  uEye: { value: new THREE.Vector3() }, // the boat (or torpedo) the player is looking around
+  uSee: { value: 200 }, // how far you can see from there under water, in metres: less the deeper it is
+  uFlare: { value: new THREE.Vector4() }, // the last explosion: position and brightness
   uScale: { value: 800 }, // pixels covered by one metre at one metre away
   uLight: { value: 1 }, // daylight left at the camera's depth, 1 at the surface
 };
@@ -99,6 +102,25 @@ function chopTexture(size = 256) {
   return t;
 }
 
+// Under water you see only so far from the boat, and past that it is black. Near the surface that is
+// a long way. The deeper the boat, the shorter it gets.
+export const SEEN = /* glsl */ `
+  uniform vec3 uEye; uniform float uSee; uniform vec4 uFlare;
+  float seen(vec3 w) {
+    float d = distance(w, uEye) / uSee, f = distance(w, uFlare.xyz) / 190.0;
+    return max(exp(-d * d * d), uFlare.w * exp(-f * f));
+  }
+`;
+export const MURK = SEEN + /* glsl */ `
+  vec3 murk(vec3 col, vec3 w, vec3 water) {
+    vec3 r = w - cameraPosition; float len = max(length(r), 0.01); r /= len;
+    float s = seen(w), h = distance(cameraPosition + r * clamp(dot(uEye - cameraPosition, r), 0.0, len), uEye) / uSee;
+    // Lit water around the boat glows a little, and near the surface daylight fills the distance too
+    float glow = max(exp(-h * h * 3.4) * 0.6, 0.9 * smoothstep(250.0, 1000.0, uSee));
+    float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5; // hides banding in the dark
+    return col * s + water * (1.0 - s) * glow + grain / 200.0;
+  }`;
+
 export function createSky() {
   shared.uNormals.value ??= rippleTexture();
   const mat = new THREE.ShaderMaterial({
@@ -107,13 +129,14 @@ export function createSky() {
     fragmentShader: /* glsl */ `
       varying vec3 vD; uniform float uUnder, uTime; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals;
       ${SKY}
+      ${MURK}
       void main() {
         vec3 d = normalize(vD);
         if (uUnder > 0.5) {
           float up = smoothstep(0.0, 1.0, d.y);
           vec3 c = mix(uFog, uUp, up * up);
           c *= 1.0 - 0.72 * smoothstep(0.05, -0.85, d.y);
-          gl_FragColor = vec4(c, 1.0);
+          gl_FragColor = vec4(murk(c, cameraPosition + d * 1500.0, uFog), 1.0);
           return;
         }
         vec3 c = skyColor(d);
@@ -174,6 +197,7 @@ export function createOcean() {
       varying vec3 vW; varying vec2 vP;
       uniform float uTime, uUnder, uFogDensity, uLight; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals, uRipple;
       ${SKY}
+      ${MURK}
       vec2 chop(vec2 p, float size, float turn, float speed) {
         float c = cos(turn), s = sin(turn); mat2 m = mat2(c, -s, s, c);
         return ((texture2D(uRipple, (m * p) / size - vec2(uTime * speed / size, 0.0)).xy - 0.502) * 3.5) * m;
@@ -203,7 +227,7 @@ export function createOcean() {
           col += uUp * 0.35 * smoothstep(0.15, 0.75, dot(n, uSun.xz) * 3.0 + 0.2) * (1.0 - win);
           float fogK = 1.0 - exp(-pow(dist * uFogDensity * 0.85, 2.0));
           float up = smoothstep(0.0, 1.0, look.y);
-          gl_FragColor = vec4(mix(col, mix(uFog, uUp, up * up), fogK), 1.0);
+          gl_FragColor = vec4(murk(mix(col, mix(uFog, uUp, up * up), fogK), vW, uFog), 1.0);
           return;
         }
         float far = smoothstep(60.0, 1400.0, dist);
@@ -246,11 +270,12 @@ export function createSnow() {
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: { ...shared, uBox: { value: box } },
     vertexShader: /* glsl */ `
-      uniform float uTime, uBox; varying float vA;
+      uniform float uTime, uBox; varying float vA; ${SEEN}
       void main() {
         vec3 p = position + vec3(sin(uTime * 0.2 + position.y) * 1.5, -uTime * 0.5, cos(uTime * 0.17 + position.x) * 1.5);
         p = mod(p - cameraPosition, uBox) - uBox * 0.5;
         float d = length(p); vA = smoothstep(uBox * 0.5, 12.0, d) * smoothstep(2.0, 9.0, d);
+        vA *= seen(p + cameraPosition);
         if (p.y + cameraPosition.y > -1.0) vA = 0.0;
         gl_Position = projectionMatrix * viewMatrix * vec4(p + cameraPosition, 1.0);
         gl_PointSize = clamp(130.0 / d, 1.0, 5.0);
@@ -271,15 +296,15 @@ export function createShafts() {
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     uniforms: { ...shared, uStrength: { value: 0 } },
-    vertexShader: /* glsl */ `varying vec2 vUv; varying float vD, vS;
-      void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vS = modelMatrix[3].x * 0.31 + modelMatrix[3].z * 0.17;
+    vertexShader: /* glsl */ `varying vec2 vUv; varying float vD, vS; varying vec3 vP;
+      void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vS = modelMatrix[3].x * 0.31 + modelMatrix[3].z * 0.17;
       vec4 m = viewMatrix * w; vD = -m.z; gl_Position = projectionMatrix * m; }`,
-    fragmentShader: /* glsl */ `varying vec2 vUv; varying float vD, vS; uniform float uTime, uStrength;
+    fragmentShader: /* glsl */ `varying vec2 vUv; varying float vD, vS; varying vec3 vP; uniform float uTime, uStrength; ${SEEN}
       void main() {
         float x = abs(vUv.x - 0.5) * 2.0;
         float a = pow(1.0 - x, 2.0) * smoothstep(0.0, 0.7, vUv.y) * (0.55 + 0.45 * sin(uTime * 0.5 + vS));
         a *= smoothstep(15.0, 70.0, vD) * smoothstep(420.0, 150.0, vD);
-        gl_FragColor = vec4(vec3(0.55, 0.85, 0.9) * a * uStrength, 1.0);
+        gl_FragColor = vec4(vec3(0.55, 0.85, 0.9) * a * uStrength * seen(vP), 1.0);
       }`,
   });
   const span = 520;

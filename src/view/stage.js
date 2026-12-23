@@ -6,6 +6,8 @@ import { createSeabed } from './seabed.js';
 import { hullPoint } from './hull.js';
 import { PODS, podAt } from '../sim/pods.js';
 import { createSubmarine, createTorpedo, createMissile, createBooster, createScrap, createDecoy } from './submarine.js';
+import { createWaterline } from './waterline.js';
+import { createSonar } from './sonar.js';
 import { createEffects } from './effects.js';
 
 const ABOVE = { fog: [0.74, 0.83, 0.9], up: [0.4, 0.6, 0.8] };
@@ -33,8 +35,13 @@ export class Stage {
     this.ocean = createOcean();
     this.shafts = createShafts();
     this.snow = createSnow();
-    this.scene.add(skyDome, this.ocean, this.shafts, this.snow, createSeabed(terrain));
+    this.scene.add(skyDome, this.ocean, this.shafts, this.snow);
+    const seabed = createSeabed(terrain);
+    this.scene.add(seabed);
+    this.sonar = createSonar(this.scene, terrain, seabed.userData.rocks);
     this.effects = createEffects(this.scene);
+
+    this.waterline = createWaterline(this.renderer);
 
     this.view = { yaw: 0, pitch: -0.16, dist: 135, zoom: 0 };
     this.focus = new THREE.Vector3();
@@ -61,6 +68,7 @@ export class Stage {
 
   setQuality(q) {
     this.quality = q;
+    this.sonar.detail = { low: 0.6, medium: 0.8, high: 1 }[q] ?? 1;
     this.scale = { low: 0.65, medium: 1, high: 2 }[q] ?? 1;
     this.resize();
   }
@@ -80,7 +88,7 @@ export class Stage {
     for (const b of this.debris) this.scene.remove(b.o);
     for (const b of this.scraps) this.scene.remove(b.o);
     this.debris = []; this.scraps = []; this.gone.clear(); this.kill = this.chase = this.chaseFrom = null;
-    this.effects.clear();
+    this.effects.clear(); this.sonar.clear(); this.waterline.clear(); this.side = 0;
     this.focusReady = false;
   }
 
@@ -340,6 +348,13 @@ export class Stage {
     if (this.kill) this.killCamera(dt, this.kill);
     else if (this.chase) this.chaseCamera(dt, this.chase);
     else if (camTarget) { this.chaseFrom = null; this.moveCamera(dt, camTarget); }
+    this.eyeAt = camTarget;
+    if (this.kill && !this.kill.over && this.time > (this.nextChirp ?? 0)) { // the torpedo's own seeker lights its way
+      this.nextChirp = this.time + 1.5; this.sonar.scan(this.kill.last.x, this.kill.last.y, this.kill.last.z, 420, 0.8);
+    }
+    this.sonar.update();
+    this.under = this.camera.position.y < waveHeight(this.camera.position.x, this.camera.position.z, this.time);
+    this.waterline.update(dt, this.camera, this.time, (up) => this.crossed(up));
     this.light();
     fx.update(dt, this.renderer.domElement.height, this.camera.fov);
   }
@@ -402,11 +417,23 @@ export class Stage {
     }
     cam.position.set(this.focus.x - fx * d, top - fy * d, this.focus.z - fz * d);
     cam.position.y = Math.max(cam.position.y, this.terrain.heightAt(cam.position.x, cam.position.z) + 4);
-    // While the boat is submerged the camera stays under with it
-    if (this.focus.y < -10) cam.position.y = Math.min(cam.position.y, -4.5);
-    // Do not sit half in and half out of the water
+    // The camera rests clear of the surface, on one side or the other, and glides through when it changes
+    // side. While the boat is submerged the camera stays under with it.
     const w = waveHeight(cam.position.x, cam.position.z, this.time);
-    if (Math.abs(cam.position.y - w) < 2.2) cam.position.y = w + (cam.position.y >= w ? 2.2 : -2.2);
+    let want = cam.position.y - w;
+    if (this.focus.y < -10) want = Math.min(want, -4.5);
+    const side = !this.side ? (want < 0 ? -1 : 1) : this.side > 0 ? (want < -0.4 ? -1 : 1) : want > 0.4 ? 1 : -1;
+    want = side > 0 ? Math.max(want, 2.8) : Math.min(want, -2.8);
+    if (this.side && side !== this.side) { this.slipFrom = this.height; this.slipT = 0; this.slipFor = 1.4 + Math.min(0.8, Math.abs(this.height - want) * 0.025); }
+    if (!this.side) this.slipT = 1;
+    this.side = side;
+    if (this.slipT < 1) { // moving evenly in the root of the height, so it slows as the waterline goes past
+      this.slipT = Math.min(1, this.slipT + dt / this.slipFor);
+      const root = (h) => Math.sign(h) * Math.sqrt(Math.abs(h)), k = this.slipT * this.slipT * (3 - 2 * this.slipT), u = root(this.slipFrom) * (1 - k) + root(want) * k;
+      want = u * Math.abs(u);
+    }
+    this.height = want;
+    cam.position.y = w + want;
     cam.rotation.set(v.pitch, -v.yaw, 0);
     this.shake = Math.max(0, this.shake - dt * 1.3);
     if (this.shake > 0) {
@@ -415,12 +442,16 @@ export class Stage {
     }
   }
 
-  light() {
-    const c = this.camera.position, under = c.y < waveHeight(c.x, c.z, this.time);
+  light(under = this.camera.position.y < waveHeight(this.camera.position.x, this.camera.position.z, this.time)) {
+    const c = this.camera.position;
     shared.uUnder.value = under ? 1 : 0;
     // Daylight fades with depth: about half at 70 m, a seventh at 200 m, almost none at 330 m
     const light = under ? Math.exp(Math.min(0, c.y) / 102) : 1, k = 1 - light;
     shared.uLight.value = light;
+    // How far you can see: hundreds of metres near the surface, down to a small pool of light by 150 m
+    const eye = this.kill ? this.kill.last : this.eyeAt;
+    if (eye) shared.uEye.value.set(eye.x, eye.y, eye.z); else shared.uEye.value.copy(c);
+    shared.uSee.value = (this.kill ? 230 : 125) + 1250 * Math.exp(Math.min(0, shared.uEye.value.y) / 102) ** 2.5;
     const a = under ? SHALLOW : ABOVE, b = under ? DEEP : ABOVE;
     lerp3(shared.uFog.value, a.fog, b.fog, k);
     lerp3(shared.uUp.value, a.up, b.up, k);
@@ -430,18 +461,27 @@ export class Stage {
     this.scene.fog.density = shared.uFogDensity.value = density;
     this.sun.intensity = under ? 3.9 * light : 3.1;
     this.sun.color.set(under ? 0xb4e6e4 : 0xfff0d8);
-    this.sky.intensity = under ? 0.85 + 1.0 * light : 1.0;
+    this.sky.intensity = under ? 1.95 - 0.1 * light : 1.0;
     this.sky.color.set(under ? 0x6cc3d4 : 0xbfd8ee);
     this.sky.groundColor.set(under ? 0x1a4450 : 0x3a4238);
     this.scene.environmentIntensity = under ? 0.03 + 0.25 * light : 0.4;
     this.renderer.toneMappingExposure = 1.05;
-    this.under = under;
     this.ocean.position.set(c.x, 0, c.z);
     this.shafts.userData.update(c);
     this.snow.visible = under;
   }
 
-  render() { this.renderer.render(this.scene, this.camera); }
+  // The lens has just gone through the surface
+  crossed(up) {
+    this.onCross?.(up);
+    if (up) return;
+    const c = this.camera.position, v = this.view, R = Math.random;
+    for (let i = 0; i < 90; i++) { // air dragged down with it
+      const d = 4 + R() * 9, a = v.yaw + (R() - 0.5) * 1.3;
+      this.effects.emit('bubble', c.x + Math.sin(a) * d, c.y - 3 + R() * 3.5, c.z - Math.cos(a) * d, (R() - 0.5) * 1.5, 0.5 + R(), (R() - 0.5) * 1.5, 0.04 + R() * 0.12, 0.8 + R() * 1.3, 0.1, 0.55);
+    }
+  }
+  render() { this.waterline.render(this.scene, this.camera, this.time, (under) => this.light(under)); }
 
   // World position to screen pixels; `behind` is true when it is out of view
   project(x, y, z, out = {}) {

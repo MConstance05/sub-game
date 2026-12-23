@@ -96,6 +96,8 @@ export class Sound {
     this.hiss(1.6, { gain: g * 0.8, from: 420, to: 130, attack: 0.03 });
     for (let i = 0; i < 9; i++) { const f = 130 + Math.random() * 220; this.tone(f, 0.12, { gain: g * 0.1, to: f * 1.5, delay: 0.2 + i * 0.11 + Math.random() * 0.06 }); }
   }
+  // The camera going through the surface: water closing over it, or draining off
+  cross(up) { this.hiss(up ? 1.3 : 0.9, { gain: 0.12, from: up ? 500 : 2200, to: up ? 2600 : 260, attack: up ? 0.12 : 0.03 }); }
   breach(near, under) { this.hiss(1.9, { gain: near * (under ? 0.2 : 0.4), from: under ? 500 : 2600, to: under ? 150 : 500, attack: 0.06 }); }
   rocket(near, under) { // a crack as the booster lights, then a roar that falls away as it climbs
     const g = (0.1 + near * 0.75) * (under ? 0.5 : 1), k = under ? 0.25 : 1;

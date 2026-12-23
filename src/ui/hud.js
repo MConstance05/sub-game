@@ -243,7 +243,7 @@ export class Hud {
         g.setLineDash([5, 5]); g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.stroke(); g.setLineDash([]);
         text(q.sat ? 'Satellite report' : 'Unknown contact', p.x, p.y - 7, AMBER, 13); text(`about ${km(range)}`, p.x, p.y + 8, AMBER, 13, 500);
       } else {
-        this.subIcon(g, p.x, y - 16, col);
+        this.diamond(g, p.x, y - 15, 9, col);
         text(q.lost ? `${pl?.name ?? 'Contact'} · last seen` : pl?.name ?? 'Contact', p.x, y - 32, WHITE, 15);
         if (!q.lost) { g.fillStyle = 'rgba(4,14,20,0.75)'; g.fillRect(p.x - 31, y - 5, 62, 6); g.fillStyle = q.hull > 60 ? '#5fd38d' : q.hull > 30 ? AMBER : RED; g.fillRect(p.x - 30, y - 4, (60 * q.hull) / 100, 4); }
         text(`${km(range)} · ${Math.round(-q.y)} m`, p.x, y + 10, WHITE, 13, 500);
@@ -260,7 +260,7 @@ export class Hud {
     for (const t of state?.tp ?? []) {
       stage.project(t.x, t.y, t.z, p);
       const range = Math.hypot(t.x - from.x, t.y - from.y, t.z - from.z), col = t.o ? OWN : RED;
-      if (p.on) { g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(p.x, p.y - 7); g.lineTo(p.x + 7, p.y); g.lineTo(p.x, p.y + 7); g.lineTo(p.x - 7, p.y); g.closePath(); g.stroke(); text(t.o ? (t.hm ? 'homing' : km(range)) : `Torpedo ${km(range)}`, p.x, p.y + 17, col, 13); } else if (!t.o && range < 1300) this.edgeArrow(g, W, H, p, RED, true);
+      if (p.on) { g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(p.x, p.y + 6); g.lineTo(p.x + 7, p.y - 6); g.lineTo(p.x - 7, p.y - 6); g.closePath(); g.stroke(); text(t.o ? (t.hm ? 'homing' : km(range)) : `Torpedo ${km(range)}`, p.x, p.y + 17, col, 13); } else if (!t.o && range < 1300) this.edgeArrow(g, W, H, p, RED, true);
     }
 
     if (me?.alive && !spectating) {
@@ -275,10 +275,9 @@ export class Hud {
     }
   }
 
-  subIcon(g, x, y, col) {
-    g.save(); g.translate(x - 14, y - 5); g.scale(0.5, 0.5);
-    this.path ??= new Path2D('M2 13c0-3 3-5 8-5h7V4h7v4h13c5 0 9 2 12 4l5-3v8l-5-3c-3 2-7 4-12 4H10c-5 0-8-2-8-5z');
-    g.lineWidth = 5; g.strokeStyle = 'rgba(4,14,20,0.75)'; g.stroke(this.path); g.fillStyle = col; g.fill(this.path); g.restore();
+  diamond(g, x, y, r, col) { // a detected submarine, in its captain's colour
+    g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath();
+    g.lineWidth = 4; g.strokeStyle = 'rgba(4,14,20,0.8)'; g.stroke(); g.fillStyle = col; g.fill();
   }
   edgeArrow(g, W, H, p, col, big) {
     let dx = p.x - W / 2, dy = p.y - H / 2; const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;

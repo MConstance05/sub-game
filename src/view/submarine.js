@@ -270,7 +270,7 @@ export function createTorpedo() {
   kit ??= buildKit();
   const g = new THREE.Group();
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 7.4, 6, 16), kit.dark); body.rotation.x = Math.PI / 2; g.add(body);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 1.1, 16), new THREE.MeshStandardMaterial({ color: 0xb8541f, roughness: 0.5 })); band.rotation.x = Math.PI / 2; band.position.z = -2.6; g.add(band);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 1.1, 16), (kit.band ??= throughWater(new THREE.MeshStandardMaterial({ color: 0xb8541f, roughness: 0.5 })))); band.rotation.x = Math.PI / 2; band.position.z = -2.6; g.add(band);
   for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.5, 0.9), kit.metal); f.position.z = 3.9; f.rotation.z = (i * Math.PI) / 2; f.translateY(0.55); g.add(f); }
   g.rotation.order = 'YXZ';
   return g;

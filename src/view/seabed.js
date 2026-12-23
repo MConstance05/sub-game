@@ -1,15 +1,16 @@
 // The visible sea floor and islands, using the same height data the simulation collides with.
 import * as THREE from 'three';
 import { WORLD } from '../sim/constants.js';
-import { shared } from './water.js';
+import { shared, MURK } from './water.js';
 
 // Tints anything below the waterline when it is seen from above, as if through water
 export const SEEN_THROUGH_WATER = /* glsl */ `
   if (uUnder > 0.5) gl_FragColor.rgb *= exp(clamp(vSeaPos.y - cameraPosition.y, -400.0, 40.0) / 240.0); // darker further down
   if (uUnder < 0.5 && vSeaPos.y < 0.0) gl_FragColor.rgb = mix(vec3(0.012, 0.10, 0.17), gl_FragColor.rgb, exp(vSeaPos.y * 0.055));
-  #include <fog_fragment>`;
+  #include <fog_fragment>
+  if (uUnder > 0.5) gl_FragColor.rgb = murk(gl_FragColor.rgb, vSeaPos, uFog);`;
 
-export function createSeabed(terrain) {
+export function createSeabed(terrain) { // group.userData.rocks lists every boulder as [x, y, z, size]
   const { n, size, data } = terrain;
   const group = new THREE.Group();
   const at = (i, j) => data[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))];
@@ -20,7 +21,7 @@ export function createSeabed(terrain) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; varying vec3 vSeaN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSeaPos = position; vSeaN = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; varying vec3 vSeaN; uniform sampler2D uNormals; uniform float uTime, uUnder; uniform vec3 uSun;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; varying vec3 vSeaN; uniform sampler2D uNormals; uniform float uTime, uUnder; uniform vec3 uSun, uFog;' + MURK)
       .replace('#include <color_fragment>', /* glsl */ `
         vec3 wp = vSeaPos; vec3 wn = normalize(vSeaN);
         float n1 = texture2D(uNormals, wp.xz / 310.0).b, n2 = texture2D(uNormals, wp.xz / 71.0).b;
@@ -78,7 +79,9 @@ export function createSeabed(terrain) {
       group.add(new THREE.Mesh(g, mat));
     }
   }
-  group.add(scatterRocks(terrain), ...scatterTrees(terrain));
+  const rocks = scatterRocks(terrain);
+  group.userData.rocks = rocks.userData.list;
+  group.add(rocks, ...scatterTrees(terrain));
   return group;
 }
 
@@ -87,7 +90,7 @@ function throughWater(mat) {
     Object.assign(s.uniforms, shared);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvec4 seaP = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nseaP = instanceMatrix * seaP;\n#endif\nvSeaPos = (modelMatrix * seaP).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; uniform float uUnder;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; uniform float uUnder; uniform vec3 uFog;' + MURK)
       .replace('#include <fog_fragment>', SEEN_THROUGH_WATER);
   };
   return mat;
@@ -105,7 +108,7 @@ function scatterRocks(terrain) {
   }
   geo.computeVertexNormals();
   const mat = throughWater(new THREE.MeshStandardMaterial({ color: 0x4a4943, roughness: 1, flatShading: true }));
-  const count = 2600, mesh = new THREE.InstancedMesh(geo, mat, count);
+  const list = [], count = 2600, mesh = new THREE.InstancedMesh(geo, mat, count);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
   for (let i = 0; i < count; i++) {
     const x = (rnd() - 0.5) * 5600, z = (rnd() - 0.5) * 5600, s = 1.5 + rnd() ** 5 * 15;
@@ -114,9 +117,11 @@ function scatterRocks(terrain) {
     q.setFromEuler(e.set(rnd() * 6, rnd() * 6, rnd() * 6));
     m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s, s * (0.6 + rnd() * 0.5), s));
     mesh.setMatrixAt(i, m);
+    if (s > 2.5) list.push([x, y, z, s]);
     mesh.setColorAt(i, c.setScalar(0.6 + rnd() * 0.7));
   }
   mesh.frustumCulled = false;
+  mesh.userData.list = list;
   return mesh;
 }
 
