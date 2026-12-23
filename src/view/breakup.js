@@ -50,7 +50,7 @@ export function createBreakup(stage) {
       f.burst('pocket', 22 * size, p.x, p.y, p.z, 12, 4, 4.5, { growth: 0.6, up: 8, alpha: 0.9, spread: 7 });
       f.burst('cloud', 46 * size, p.x, p.y, p.z, 20, 10, 5, { growth: 1.9, up: 4, alpha: 0.3, spread: 5 });
     } else f.burst('smoke', 60 * size, p.x, p.y + 4, p.z, 15, 8, 5, { growth: 2.4, up: 9, alpha: 0.6, spread: 5 });
-    f.burst('fire', 24 * size, p.x, p.y, p.z, 13, 8, 0.6, { growth: 1.3, spread: 4 });
+    if (p.y < -2) f.emit('glow', p.x, p.y, p.z, 0, 0, 0, 22 * size, 0.14, 0.6, 0.9); else f.burst('fire', 24 * size, p.x, p.y, p.z, 13, 8, 0.6, { growth: 1.3, spread: 4 });
     stage.scatter(p, Math.round(22 * size), 2.7, null, 26);
   }
 
@@ -119,8 +119,8 @@ export function createBreakup(stage) {
     if (!p) return;
     const c = p.g.localToWorld(tmp.set(0, 1, (p.ends[0] ?? 0) * 0.7)).clone(), f = fx();
     if (c.y < -2) { f.burst('cloud', 30 * k, c.x, c.y, c.z, 16, 8, 3.5, { growth: 1.8, up: 6, alpha: 0.3, spread: 4 }); f.burst('bubble', 260 * k, c.x, c.y, c.z, 30, 2, 5, { up: 14, alpha: 0.7, spread: 5 }); }
-    f.burst('fire', 22 * k, c.x, c.y, c.z, 12, 7 * k, 0.6, { growth: 1.4, spread: 3 });
-    f.flash(c.x, c.y, c.z, 4200 * k, 0.5); p.burn = Math.max(p.burn, 1.4 * k);
+    if (c.y < -2) f.emit('glow', c.x, c.y, c.z, 0, 0, 0, 16 * k, 0.14, 0.6, 0.8); else f.burst('fire', 22 * k, c.x, c.y, c.z, 12, 7 * k, 0.6, { growth: 1.4, spread: 3 });
+    f.flash(c.x, c.y, c.z, 4200 * k, 0.4, c.y < -2 ? 0xdff2ff : 0xffd9a0); p.burn = Math.max(p.burn, 1.4 * k);
     p.w.x += rand(-0.08, 0.08); p.w.z += rand(-0.14, 0.14);
     stage.scatter(c, Math.round(9 * k), 2, null, 18); stage.shakeFrom(c, 0.9 * k); stage.onBlast?.(c, 0.45 * k);
   }
@@ -146,14 +146,14 @@ export function createBreakup(stage) {
     }
     if (p.crush && p.o) { p.squash = Math.min(p.crush, (p.squash ?? 0) + dt * p.crush * 1.4); p.o.userData.crush(p.squash); }
     p.burn *= Math.exp(-dt * (wet ? 0.34 : 0.1));
-    p.o?.userData.burn(p.burn * (0.8 + 0.2 * Math.sin(w.t * 31)));
+    p.o?.userData.burn(p.burn * (wet ? 0.35 : 1) * (0.8 + 0.2 * Math.sin(w.t * 31)));
     if (w.t > 30) return;
     const calm = Math.exp(-w.t * 0.08), f = fx();
     for (const z of p.ends) for (let n = dt * 85 * calm; Math.random() < n; n--) {
       const c = g.localToWorld(tmp.set(rand(-4, 4), rand(-3, 4), z));
       if (c.y < -1) f.emit('bubble', c.x, c.y, c.z, rand(-2, 2), rand(2, 7), rand(-2, 2), rand(0.6, 2.6), rand(3, 7), 0.9, 0.8);
       if (c.y < -1 && Math.random() < 0.05) f.emit('pocket', c.x, c.y, c.z, rand(-2, 2), rand(1, 5), rand(-2, 2), rand(1.8, 5), rand(3, 5), 0.5, 0.9);
-      else if (Math.random() < 0.3) f.emit(Math.random() < 0.3 ? 'fire' : 'smoke', c.x, c.y + 1, c.z, rand(-2, 2), rand(3, 8), rand(-2, 2), rand(2, 4), rand(2, 5), 2.5, 0.5);
+      else if (c.y > -1 && Math.random() < 0.3) f.emit(Math.random() < 0.3 ? 'fire' : 'smoke', c.x, c.y + 1, c.z, rand(-2, 2), rand(3, 8), rand(-2, 2), rand(2, 4), rand(2, 5), 2.5, 0.5);
     }
     if (p.ends.length || p.vents) for (let n = dt * (p.vents ? 150 : 24) * calm; Math.random() < n; n--) { const c = g.localToWorld(tmp.set(rand(-3, 3), 4, rand(-p.size, p.size))); if (c.y < -1) f.emit('bubble', c.x, c.y, c.z, rand(-1, 1), rand(2, 6), rand(-1, 1), rand(0.4, 1.8), rand(3, 6), 0.6, 0.6); }
   }

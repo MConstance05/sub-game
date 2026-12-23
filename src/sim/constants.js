@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -52,7 +52,8 @@ export const TORPEDO = {
 // The shooter's camera rides with a torpedo that is this close and certain to sink its target
 export const KILL_CAM = { range: 330, spread: 3, dive: 2.6 };
 export const MISSILE = {
-  count: 4, cooldown: 15, minRange: 350, maxRange: 3600, speed: 200, blast: 85, damage: 42,
+  count: 12, cooldown: 4.5, restock: 20, // one for each hatch on the hull; practice refills the lot when they are gone
+  minRange: 350, maxRange: 3600, speed: 200, blast: 85, damage: 42,
 };
 export const DECOY = { count: 5, cooldown: 12, life: 22, range: 450, chance: 0.72, fade: 1.5 };
 export const PING = { cooldown: 12, range: 2600, soundSpeed: 1500 };
@@ -70,6 +71,8 @@ export const ROUND = { countdown: 6, sweepStart: 240, sweepEvery: 25, limit: 480
 // Unarmed submarines to shoot at when practising alone. They never fire back.
 export const PRACTICE = {
   respawn: 8,
+  // How the enemies fight: they hold fire at first, take a while to react, and leave gaps between shots
+  peace: 25, react: 4, reload: 28, between: 11, range: 1700, aimError: 0.07, decoyRange: 330,
   targets: [
     { id: 'target-still', name: 'Still target', color: '#ff8a50', distance: 900, thr: 1, marked: true },
     { id: 'target-slow', name: 'Slow target', color: '#8be05a', distance: 1500, thr: 2 },

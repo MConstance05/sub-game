@@ -12,7 +12,7 @@ import { createBreakup } from './breakup.js';
 import { createEffects } from './effects.js';
 import { createWarmUp } from './warm.js';
 
-const ABOVE = { fog: [0.74, 0.83, 0.9], up: [0.4, 0.6, 0.8] };
+const ABOVE = { fog: [0.75, 0.82, 0.87], up: [0.4, 0.6, 0.8] };
 const SHALLOW = { fog: [0.055, 0.33, 0.43], up: [0.2, 0.6, 0.7] };
 const DEEP = { fog: [0.005, 0.023, 0.038], up: [0.008, 0.04, 0.066] };
 const lerp3 = (out, a, b, t) => out.setRGB(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, THREE.LinearSRGBColorSpace);
@@ -115,15 +115,52 @@ export class Stage {
     this.leak(o, e, dt);
     const depth = -e.y;
     if (depth < 14) { // ride the swell near the surface
-      const k = 1 - depth / 14, s = Math.sin(e.h) * 35, c = -Math.cos(e.h) * 35;
+      const k = clamp(1 - Math.abs(depth) / 14, 0, 1), s = Math.sin(e.h) * 35, c = -Math.cos(e.h) * 35;
       const bow = waveHeight(e.x + s, e.z + c, this.time), stern = waveHeight(e.x - s, e.z - c, this.time);
       o.position.y += ((bow + stern) / 2) * 0.55 * k;
       o.rotation.x += ((bow - stern) / 70) * 0.5 * k;
       o.rotation.z += Math.sin(this.time * 0.7 + e.x * 0.01) * 0.018 * k;
     }
     o.userData.animate(dt, { speed: e.v, rudder: e.rud ?? 0, climb: clamp((e.vy ?? 0) / 8, -1, 1), depth });
-    this.subWake(o, e, dt);
+    this.subWake(o, e, dt); this.surfacing(o, e, dt);
     return o;
+  }
+
+  // Breaking the surface. The bow throws up water as it bursts through, water pours off whatever is in the
+  // air, and the hull slams down in a sheet of spray. Everything scales with how fast the boat moves, so a
+  // slow rise only drains quietly off the deck.
+  surfacing(o, e, dt) {
+    const u = o.userData, fx = this.effects, j = (k) => (Math.random() - 0.5) * k, vy = e.vy ?? 0;
+    const cp = Math.cos(e.p), sp = Math.sin(e.p), sin = Math.sin(e.h), cos = Math.cos(e.h);
+    const at = (s, side, up) => [e.x + sin * cp * s + cos * side, e.y + sp * s + up, e.z - cos * cp * s + sin * side]; // s metres forward of the middle
+    const was = u.sea ??= { bow: 0, wet: 0 }, bow = e.y + sp * 50 + 4, speed = dt > 0 ? (bow - was.bow) / dt : 0;
+    if (was.seen && was.bow < 0 && bow >= 0 && speed > 5) { // the bow bursts through
+      const k = Math.min(1.4, speed / 14), [x, , z] = at(48, 0, 0);
+      for (let i = 0; i < 420 * k; i++) { const a = Math.random() * 6.283, q = Math.random(); fx.emit('spray', x + Math.cos(a) * 6 * q, 0, z + Math.sin(a) * 6 * q, Math.cos(a) * (3 + 11 * q) * k + sin * e.v * 0.6, (6 + Math.random() * 22 * (1 - q * 0.6)) * k, Math.sin(a) * (3 + 11 * q) * k - cos * e.v * 0.6, 0.7 + Math.random() * 2.4, 1.8 + Math.random() * 2.6, 1.3, 0.35 + Math.random() * 0.35); }
+      fx.foamPatch(x, z, 15 * k, 50); this.onSplash?.(e, 0.45 * k);
+    }
+    if (was.seen && bow < was.bow && speed < -5 && was.high > 9 && bow < 5) { // and slams back down
+      const k = Math.min(1.5, (was.high - 4) / 14); was.high = 0;
+      for (let i = 0; i < 900 * k; i++) {
+        const side = Math.random() < 0.5 ? -1 : 1, s = -12 + Math.random() * 64, [x, , z] = at(s, side * 5, 0), out = (5 + Math.random() * 17) * k, up = (3 + Math.random() * 15) * k * (0.5 + 0.5 * Math.max(0, s) / 52);
+        fx.emit('spray', x + j(3), 0, z + j(3), cos * side * out + sin * e.v * 0.5, up, sin * side * out - cos * e.v * 0.5, 0.8 + Math.random() * 3, 1.8 + Math.random() * 2.8, 1.5, 0.3 + Math.random() * 0.35);
+      }
+      for (let i = 0; i < 46 * k; i++) { const side = i % 2 ? 1 : -1, [x, , z] = at(Math.random() * 52, side * 9, 0); fx.emit('mist', x, 2, z, cos * side * 6, 3 + Math.random() * 6, sin * side * 6, 4 + Math.random() * 4, 2.5 + Math.random() * 2, 1.7, 0.3); }
+      for (const s of [6, 24, 42]) { const [x, , z] = at(s, 0, 0); fx.foamPatch(x, z, 17, 34); }
+      this.onSplash?.(e, 0.9 * k); this.shakeFrom(e, 1.1 * k);
+    }
+    was.high = bow > 0 ? Math.max(was.high ?? 0, bow) : 0;
+    const top = e.y + Math.abs(sp) * 50 + 5; // the highest part of the hull
+    if (top > 0.5 && (vy > 0.6 || speed > 2)) was.wet = Math.max(was.wet, clamp(Math.max(vy, speed) / 9, 0.18, 1)); else was.wet = Math.max(0, was.wet - dt / 5);
+    if (was.wet > 0.02 && top > 0.5) {
+      for (let n = dt * 760 * was.wet; Math.random() < n; n--) { // sheets of water running off the deck and sides
+        const s = -48 + Math.random() * 98, side = Math.random() < 0.5 ? -1 : 1, a = 0.5 + Math.random() * 1.2, r = 5.7 * (s > 38 ? 1 - (s - 38) / 18 : 1), [x, y, z] = at(s, Math.sin(a) * r * side, Math.cos(a) * r);
+        if (y > 0.6) fx.emit('sheet', x, y, z, cos * side * (1.5 + Math.random() * 2) + sin * e.v * 0.8, vy * 0.6 + Math.random(), sin * side * (1.5 + Math.random() * 2) - cos * e.v * 0.8, 2.4 + Math.random() * 3, 0.8 + Math.random() * 0.7, 0.6, 0.3 + 0.45 * was.wet);
+      }
+      const cut = Math.abs(sp) > 0.03 ? clamp(-e.y / sp, -52, 50) : null; // where the sloping hull meets the sea
+      if (cut !== null) for (let n = dt * 260 * was.wet; Math.random() < n; n--) { const side = Math.random() < 0.5 ? -1 : 1, [x, , z] = at(cut + j(9), side * 6, 0); fx.emit(Math.random() < 0.5 ? 'foam' : 'spray', x, 0.3, z, cos * side * (3 + Math.random() * 5), 2 + Math.random() * 7 * was.wet, sin * side * (3 + Math.random() * 5), 1.4 + Math.random() * 2.6, 1.6 + Math.random() * 3, 1.6, 0.4); }
+    }
+    was.bow = bow; was.seen = true;
   }
 
   // Air, oil and smoke coming out of the holes
@@ -361,9 +398,9 @@ export class Stage {
     this.eyeAt = camTarget;
     const ride = this.kill ? !this.kill.over && this.kill.last : this.chase && !this.chase.over && this.chase;
     if (ride && ride.y < 0 && this.time > (this.nextChirp ?? 0)) { // the torpedo's own seeker lights its way
-      this.nextChirp = this.time + 1.5; this.sonar.scan(ride.x, ride.y, ride.z, 420, 0.8);
+      this.nextChirp = this.time + 1.5; this.sonar.scan(ride.x, ride.y, ride.z, 420, 0.8, false);
     }
-    this.sonar.update();
+    this.sonar.update(dt, Math.abs(state?.me?.v ?? 0) / SUB.vmax);
     this.under = this.camera.position.y < waveHeight(this.camera.position.x, this.camera.position.z, this.time);
     this.waterline.update(dt, this.camera, this.time, (up) => this.crossed(up));
     this.light();
@@ -436,7 +473,7 @@ export class Stage {
     }
     const c = this.chaseFrom, off = this.chaseAt, want = (this.tmp2 ??= new THREE.Vector3());
     const wet = m.f === 4, ty = wet ? m.y : Math.max(0, m.y);
-    if (m.f < 3) { want.set(c.x - m.x, c.y - ty, c.z - m.z).clampLength(0, 130); off.lerp(want, 1 - Math.exp(-dt * 20)); } else if (m.f === 3) { want.set(-sin * 30 + cos * 9, 7, cos * 30 + sin * 9); off.lerp(want, 1 - Math.exp(-dt * 1.7)); this.chaseEnd = null; } else {
+    if (m.f < 3) { want.set(c.x - m.x, c.y - ty, c.z - m.z).clampLength(0, 130); off.lerp(want, 1 - Math.exp(-dt * 20)); } else if (m.f === 3) { const cp = Math.cos(m.p); want.set(-sin * cp * 30 + cos * 9, 7 - Math.sin(m.p) * 24, cos * cp * 30 + sin * 9); off.lerp(want, 1 - Math.exp(-dt * 1.7)); this.chaseEnd = null; } else {
       // into the water after it, then off to one side to see it curve down and go off
       this.chaseEnd ??= { x: m.x - sin * 34 + cos * 62, z: m.z + cos * 34 + sin * 62 };
       want.set(this.chaseEnd.x - m.x, Math.min(-9, m.y * 0.6) - ty, this.chaseEnd.z - m.z); off.lerp(want, 1 - Math.exp(-dt * 4));
@@ -505,7 +542,7 @@ export class Stage {
     lerp3(shared.uUp.value, a.up, b.up, k);
     // three.js mixes fog in after colour conversion, so hand it the matching linear colour
     this.scene.fog.color.copy(shared.uFog.value).convertSRGBToLinear();
-    const density = under ? 0.0029 + 0.0007 * k : 0.00017;
+    const density = under ? 0.0029 + 0.0007 * k : 0.00024;
     this.scene.fog.density = shared.uFogDensity.value = density;
     this.sun.intensity = under ? 3.9 * light : 3.1;
     this.sun.color.set(under ? 0xb4e6e4 : 0xfff0d8);

@@ -39,7 +39,7 @@ const play = { thr: 2, lock: null, suggest: null, chase: null, kill: null, skipp
 const CONTROLS = [
   ['W S', 'Speed up, slow down'], ['A D', 'Steer'], ['Space C', 'Rise, dive (hold)'], ['Mouse', 'Look and aim'], ['Wheel', 'Camera distance'], ['Right button', 'Zoom in'],
   ['Left button or 1', 'Fire a torpedo at the locked target, or where you aim if none is locked'], ['2', 'Launch a missile at the locked target'], ['3', 'Drop a decoy'], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to another target'], ['V', 'Ride along with your torpedoes and missiles, newest first, or skip the kill cam'],
-  ['F', 'Active sonar ping'], ['R', 'Damage control'], ['B', 'Emergency surface'], ['M', 'Large map'], ['Esc', 'Menu'],
+  ['F', 'Active sonar ping'], ['R', 'Damage control'], ['B', 'Emergency surface'], ['M', 'Large map'], ['G', 'Full screen on or off'], ['Esc', 'Menu'],
 ];
 const controlsHtml = () => `<dl class="controls">${CONTROLS.map(([k, v]) => `<div><dt>${k.split(' ').length <= 2 && !/button|Mouse|Wheel/.test(k) ? k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('') : `<kbd>${k}</kbd>`}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 const TIPS = `<ul class="tips">
@@ -370,7 +370,7 @@ function fireTorpedo() {
 function fireMissile() {
   const s = interp.latest, me = s?.me;
   if (!me?.alive || s.now < 0) return;
-  if (me.ms <= 0) { refuse('No missiles left'); return; }
+  if (me.ms <= 0) { refuse(round.practice ? 'All 12 hatches are empty. Reloading' : 'No missiles left'); return; }
   if (me.mcd > 0) { refuse('Missile not ready'); return; }
   if (-me.y > SUB.missileDepth) { refuse(`Rise to ${SUB.missileDepth} m to launch missiles`); return; }
   const c = play.contacts.get(play.lock);
@@ -408,7 +408,15 @@ const KEYS = {
   KeyM: () => hud.toggleMap(),
 };
 const playing = () => round && !paused;
+// Full screen: a button while a menu is up, and G at any time
+const full = $('#full');
+if (!document.documentElement.requestFullscreen) full.remove();
+function toggleFull() { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => hud.note('Your browser did not allow full screen', 'feed')); }
+full.onclick = () => { toggleFull(); full.blur(); };
+document.addEventListener('fullscreenchange', () => { full.firstChild.data = document.fullscreenElement ? 'Leave full screen ' : 'Full screen '; });
+
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|SELECT/.test(e.target.tagName)) toggleFull();
   if (!round || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'Escape' && document.pointerLockElement) { document.exitPointerLock(); return; }
   if (e.code === 'Escape') { if (paused) resume(); else pauseScreen(); return; }
@@ -555,6 +563,7 @@ function gameFrame(dt, t) {
 try {
   stage = new Stage(view, terrain);
   stage.onBlast = (p, k) => { const c = stage.camera.position; sound.boom(k * clamp(1 - Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) / 900, 0, 1)); };
+  stage.onSplash = (p, k) => { const c = stage.camera.position; sound.splash(clamp(1 - Math.hypot(p.x - c.x, p.z - c.z) / 900, 0, 1) * Math.min(1, k)); };
   stage.onCross = (up) => sound.cross(up);
   stage.onIgnite = (m) => { const c = stage.camera.position; sound.rocket(clamp(1 - Math.hypot(m.x - c.x, m.z - c.z) / 1500, 0, 1), stage.under); };
   hud = new Hud(hudEl, $('#overlay'), terrain);

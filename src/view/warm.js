@@ -12,7 +12,7 @@ export function createWarmUp({ renderer, scene, camera, effects, waterline }) {
   async function start() {
     const boat = createSubmarine();
     boat.userData.scars([[-4, 0.6, 5]]); // opens the hull, which builds the rooms inside and the torn plates
-    spare.add(boat, createSail(), createScrap(), createTorpedo(), createBooster(), createMissile(), createDecoy(), effects.sample());
+    spare.add(boat, createSail(), createScrap(), createTorpedo(), createBooster(), createMissile(), createDecoy(), ...effects.samples());
     spare.traverse((o) => { o.visible = true; o.frustumCulled = false; });
     await Promise.all([renderer.compileAsync(spare, camera, scene), renderer.compileAsync(scene, camera), waterline.warm()]);
     const seen = new Set();

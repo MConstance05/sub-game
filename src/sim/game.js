@@ -103,6 +103,29 @@ export class Game {
     s.rudCmd = clamp(wrapAngle(s.course - s.hdg) * 2, -1, 1);
   }
 
+  // Enemies in practice go by what their own sonar tells them, as a player would, so staying quiet works.
+  // Being shot at gives the shooter away. They never fire on each other.
+  fight(s, dt) {
+    const me = [...this.subs.values()].find((o) => !o.target);
+    s.fireCd = Math.max(0, (s.fireCd ?? 0) - dt);
+    const chaser = this.torpedoes.find((t) => t.target === s.id && Math.hypot(t.x - s.x, t.y - s.y, t.z - s.z) < PRACTICE.decoyRange);
+    if (chaser && s.decoyCd <= 0 && this.random() < dt * 0.8) this.dropDecoy(s);
+    if (s.target.thr > 1) s.thr = chaser ? 4 : s.target.thr;
+    if (chaser && s.target.thr > 1 && !s.dodging) s.course = wrapAngle(chaser.hdg + (this.random() < 0.5 ? 0.6 : -0.6)); // run from it
+    s.dodging = !!chaser;
+    if (!me?.alive) { s.aware = 0; return; }
+    const c = this.contact(s.id, me.id), hunted = this.torpedoes.some((t) => t.owner === me.id && t.target === s.id);
+    s.aware = c.level === 2 || hunted ? (s.aware ?? 0) + dt : Math.max(0, (s.aware ?? 0) - dt * 0.5);
+    if (s.aware < PRACTICE.react || s.fireCd > 0 || this.time < PRACTICE.peace || this.time < (this.nextShot ?? 0)) return;
+    const d = Math.hypot(me.x - s.x, me.z - s.z);
+    if (d > PRACTICE.range || this.terrain.lineBlocked(s.x, s.y, s.z, me.x, me.y, me.z)) return;
+    const lead = d / TORPEDO.speed, x = me.x + Math.sin(me.hdg) * me.v * lead, z = me.z - Math.cos(me.hdg) * me.v * lead;
+    this.fireTorpedo(s, { hdg: bearingTo(s.x, s.z, x, z) + (this.random() * 2 - 1) * PRACTICE.aimError, depth: -me.y, lock: me.id });
+    s.fireCd = PRACTICE.reload * (0.85 + this.random() * 0.4);
+    this.nextShot = this.time + PRACTICE.between;
+  }
+  sameSide(a, b) { return a === b || (this.practice && !!this.subs.get(a)?.target && !!this.subs.get(b)?.target); }
+
   respawnSunk(dt) {
     for (const s of [...this.subs.values()]) {
       if (s.alive) continue;
@@ -165,12 +188,14 @@ export class Game {
     if (d < MISSILE.minRange) return;
     const k = Math.min(1, MISSILE.maxRange / d);
     dx *= k; dz *= k;
-    if (!this.practice) s.missiles--;
+    const hatch = MISSILE.count - s.missiles--; // each one leaves by its own hatch
+    if (this.practice && s.missiles === 0) s.restock = MISSILE.restock;
     s.missileCd = MISSILE.cooldown;
     s.transient = 0.6;
     s.exposed = Math.max(s.exposed, 10);
     const sin = Math.sin(s.hdg), cos = Math.cos(s.hdg);
-    const x = s.x + sin * 30, z = s.z - cos * 30; // hatches sit forward of the sail
+    const along = 24.6 + Math.floor(hatch / 2) * 1.95, side = hatch % 2 ? 0.93 : -0.93; // as in fittings.js
+    const x = s.x + sin * along + cos * side, z = s.z - cos * along + sin * side;
     const ty = clamp(-m.depth, -400, -2);
     this.missiles.push({
       id: this.nextId++, owner: s.id, phase: 0, x, y: s.y + 6, z, sx: x, sz: z,
@@ -228,7 +253,7 @@ export class Game {
     this.time += dt;
     if (this.time < 0) return;
     for (const s of this.subs.values()) {
-      if (s.target && s.alive) this.steerTarget(s);
+      if (s.target && s.alive) { this.steerTarget(s); this.fight(s, dt); }
       this.moveSub(s, dt);
     }
     if (this.practice) this.respawnSunk(dt);
@@ -283,6 +308,7 @@ export class Game {
       s.tubes = s.tubes.map((t) => (t > 0 ? Math.max(0, t - dt * rate) : t));
       for (const k of SYSTEMS) s.sys[k] = Math.max(0, s.sys[k] - dt);
       this.satellite(s, dt);
+      if (s.restock > 0 && (s.restock -= dt) <= 0) s.missiles = MISSILE.count;
       if (s.dcT > 0) {
         s.dcT -= dt;
         if (s.dcT <= 0) {
@@ -312,9 +338,14 @@ export class Game {
       const cap = (2.6 + Math.abs(s.v) * 0.3) * (ok('rudder') ? 1 : 0.6);
       vyTarget = clamp((s.orderY - s.y) * 0.3, -cap, cap) - s.flood * 0.7;
     }
-    s.vy = approach(s.vy, vyTarget, (s.blowT > 0 ? 4 : 2.6) * dt);
-    const wantPitch = s.alive ? clamp(Math.atan2(s.vy, Math.max(Math.abs(s.v), 11)), -0.45, 0.45) : -0.5;
-    s.pitch += (wantPitch - s.pitch) * Math.min(1, dt * 0.9);
+    const rest = -SUB.surfaceDepth;
+    if (s.leap) { // out of the water or falling back in: gravity pulls it down, buoyancy pushes it up again
+      s.vy += (s.y > rest ? -9 : clamp((rest - s.y) * 2.2, 0, 9)) * dt;
+      if (s.y < rest) s.vy *= Math.exp(-dt * 1.1);
+      if (s.leap < 0 && Math.abs(s.y - rest) < 0.35 && Math.abs(s.vy) < 0.6) s.leap = 0;
+    } else s.vy = approach(s.vy, vyTarget, (s.blowT > 0 ? 4 : 2.6) * dt);
+    const wantPitch = s.leap ? (s.vy > 1.5 ? (s.leap > 0 ? 0.45 : 0.14) : s.vy < -1.5 && s.leap > 0 ? -0.1 : 0) : s.alive ? clamp(Math.atan2(s.vy, Math.max(Math.abs(s.v), 11)), -0.45, 0.45) : -0.5;
+    s.pitch += (wantPitch - s.pitch) * Math.min(1, dt * (s.leap && s.vy < 1.5 ? 1.7 : 0.9));
     const wantRoll = s.alive ? s.rud * 0.13 * clamp(s.v / SUB.vmax, 0, 1) : 0.6;
     s.roll += (wantRoll - s.roll) * Math.min(1, dt * 0.7);
 
@@ -322,7 +353,11 @@ export class Game {
     let x = s.x + Math.sin(hdg) * s.v * dt;
     let z = s.z - Math.cos(hdg) * s.v * dt;
     let y = s.y + s.vy * dt;
-    if (y > -SUB.surfaceDepth) { y = -SUB.surfaceDepth; s.vy = Math.min(0, s.vy); }
+    if (y > rest && !s.leap) {
+      // Coming up fast, as after an emergency blow, it bursts out of the sea and slams back down
+      if (s.alive && s.vy > 5) { s.leap = 1; s.vy *= 0.72; s.blowT = 0; s.orderY = rest; } else { y = rest; s.vy = Math.min(0, s.vy); }
+    }
+    if (s.leap > 0 && y < rest) { s.leap = -1; s.transient = Math.max(s.transient, 0.5); }
     const rad = Math.hypot(x, z);
     if (rad > WORLD.hardRadius) { x *= WORLD.hardRadius / rad; z *= WORLD.hardRadius / rad; }
 
@@ -459,7 +494,7 @@ export class Game {
     t.run += step;
 
     for (const s of this.subs.values()) {
-      if (!s.alive || s.id === t.owner) continue;
+      if (!s.alive || this.sameSide(s.id, t.owner)) continue;
       if (this.hullPoint(s, t.x, t.y, t.z).d < SUB.radius + 3) {
         t.dead = true;
         this.boom(t, 'torpedo');
@@ -530,7 +565,7 @@ export class Game {
     }
     let best = Infinity;
     for (const s of this.subs.values()) {
-      if (!s.alive || s.id === t.owner) continue;
+      if (!s.alive || this.sameSide(s.id, t.owner)) continue;
       let d = sees(s, reach(s), TORPEDO.seekerCone);
       if (s.id === t.lock && d < Infinity) d = 0; // the shooter's chosen target comes first
       if (d < best) { best = d; t.target = s.id; t.lost = 0; }

@@ -5,7 +5,7 @@ import { PODS, podAt } from '../src/sim/pods.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { Game } from '../src/sim/game.js';
 import { Room } from '../src/sim/room.js';
-import { ROUND, SUB, TORPEDO, SYSTEMS, PRACTICE, bearingTo } from '../src/sim/constants.js';
+import { ROUND, SUB, TORPEDO, SYSTEMS, PRACTICE, MISSILE, bearingTo } from '../src/sim/constants.js';
 
 const real = buildTerrain();
 const flat = { heightAt: () => -400, lineBlocked: () => false };
@@ -123,17 +123,37 @@ test('missiles only launch near the surface, expose the shooter and land on the 
   assert.ok(b.hull < 70, `hull ${b.hull}`);
 });
 
-test('missiles climb, skim the sea and dive at the end', () => {
-  const f = planFlight(0, 0, 3000, 0);
-  let top = 0, low = Infinity, last = flightAt(f, 0);
-  for (let t = 1 / 30; t < f.T; t += 1 / 30) {
-    const p = flightAt(f, t);
-    assert.ok(p.s >= last.s && p.s - last.s < 14);
-    if (t < f.burnout) top = Math.max(top, p.y); else if (p.s < f.popAt) low = Math.min(low, p.y);
-    last = p;
+test('twelve missiles, one from each hatch, about four and a half seconds apart', () => {
+  for (const practice of [false, true]) {
+    const g = new Game({ players: practice ? [{ id: 'a' }] : [{ id: 'a' }, { id: 'b' }], terrain: flat, random: seeded(), practice }), a = g.subs.get('a'), from = new Set(), when = [];
+    Object.assign(a, { x: 0, z: 0, hdg: 0, y: -10, orderY: -10, v: 0, thr: 1 }); g.time = 0;
+    for (let t = 0; t < 30 * 62; t++) {
+      a.hull = 100; const n = a.missiles; g.action('a', { a: 'missile', x: 1500, z: 1500, depth: 60 });
+      if (a.missiles < n) { const m = g.missiles.at(-1); from.add(`${(m.x - a.x).toFixed(1)} ${(m.z - a.z).toFixed(1)}`); when.push(g.time); }
+      g.tick(1 / 30);
+    }
+    assert.equal(from.size, 12); assert.equal(when.length, 12); assert.ok(when[1] - when[0] < 5 && when[1] - when[0] >= 4);
+    run(g, MISSILE.restock);
+    assert.equal(a.missiles, practice ? 12 : 0);
   }
-  assert.ok(top > 100 && low < 25 && last.y < 25);
-  assert.equal(hitsLand(flat, f, 0, 0, 3000, 0), null);
+});
+
+test('missiles fly one smooth arc, higher the further they go', () => {
+  let before = 0;
+  for (const d of [400, 1000, 2000, 3600]) {
+    const f = planFlight(0, 0, d, 0);
+    let last = flightAt(f, 0), top = 0, turns = 0, up = true;
+    for (let t = 1 / 30; t < f.T; t += 1 / 30) {
+      const p = flightAt(f, t);
+      assert.ok(p.s >= last.s && p.s - last.s < 14);
+      if (p.y > last.y !== up) { turns++; up = !up; }
+      top = Math.max(top, p.y); last = p;
+    }
+    assert.equal(turns, 1, `${d} m: rises once and falls once`);
+    assert.ok(top > before && last.y < 12, `${d} m: ${top} ${last.y}`);
+    before = top;
+    assert.equal(hitsLand(flat, f, 0, 0, d, 0), null);
+  }
 });
 
 test('missiles enter the water along their dive and curve down onto the target', () => {
@@ -149,7 +169,7 @@ test('missiles enter the water along their dive and curve down onto the target',
 });
 
 test('missiles explode where they meet land instead of passing over it', () => {
-  const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: { ...flat, heightAt: (x, z) => (Math.abs(z + 900) < 200 ? 60 : -400) }, random: seeded() });
+  const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: { ...flat, heightAt: (x, z) => (Math.abs(z + 1700) < 150 ? 140 : -400) }, random: seeded() });
   g.time = 0;
   const a = g.subs.get('a'), b = g.subs.get('b');
   Object.assign(a, { x: 0, z: 0, y: -20, orderY: -20, hdg: 0, v: 0, thr: 1 }); Object.assign(b, { x: 0, z: -2000, y: -60, orderY: -60, hdg: 0, v: 0, thr: 1 });
@@ -158,7 +178,7 @@ test('missiles explode where they meet land instead of passing over it', () => {
   const boom = g.takeEvents().map((q) => q.ev).filter((e) => e.e === 'boom');
   assert.equal(boom.length, 1);
   assert.equal(boom[0].k, 'land');
-  assert.ok(boom[0].z < -650 && boom[0].z > -760 && boom[0].y > 0, JSON.stringify(boom[0]));
+  assert.ok(boom[0].z < -1550 && boom[0].z > -1850 && boom[0].y > 0, JSON.stringify(boom[0]));
   assert.equal(b.hull, 100);
 });
 
@@ -313,7 +333,7 @@ test('random play on the real map never breaks the simulation', () => {
   }
 });
 
-test('practice targets move, stay off the rocks, never fire and come back', () => {
+test('practice targets move, stay off the rocks, leave a quiet player alone and come back', () => {
   for (let seed = 1; seed <= 8; seed++) {
     const g = new Game({ players: [{ id: 'a' }], terrain: real, random: seeded(seed * 77), practice: true });
     g.time = 0;
@@ -321,7 +341,6 @@ test('practice targets move, stay off the rocks, never fire and come back', () =
     const start = new Map([...g.subs].map(([id, s]) => [id, { x: s.x, z: s.z }]));
     for (const t of PRACTICE.targets) { const s = g.subs.get(t.id); assert.ok(!g.touches(s.x, s.y, s.z, s.hdg, 0), t.id); }
     run(g, 150);
-    assert.equal(g.torpedoes.length + g.missiles.length, 0);
     for (const t of PRACTICE.targets) {
       const s = g.subs.get(t.id), from = start.get(t.id);
       assert.equal(s.hull, 100, `${t.id} ran aground with seed ${seed}`);
@@ -339,6 +358,41 @@ test('practice targets move, stay off the rocks, never fire and come back', () =
   run(g, PRACTICE.respawn + 1);
   assert.ok(g.subs.get('target-still').alive && g.subs.get('a').alive);
   assert.equal(g.over, null);
+});
+
+test('practice enemies stay quiet until they hear you, then shoot at you and not each other', () => {
+  const fight = (setup, seconds) => {
+    const g = new Game({ players: [{ id: 'a' }], terrain: flat, random: seeded(5), practice: true });
+    g.time = 0; const shots = [], at = []; setup(g);
+    const fire = g.fireTorpedo.bind(g); g.fireTorpedo = (s, m) => { shots.push(s.id); at.push(g.time); fire(s, m); };
+    const strike = g.strike.bind(g), hits = []; g.strike = (s, d, by, ...r) => { hits.push([by, s.id]); strike(s, d, by, ...r); };
+    return { g, shots, at, hits, go: (every) => { for (let t = 0; t < seconds * 30; t++) { every?.(g); g.tick(1 / 30); } } };
+  };
+  const calm = fight((g) => g.input('a', { thr: 1 }), 90);
+  calm.go(); assert.equal(calm.shots.length, 0, 'they cannot hear a stopped boat 900 m away');
+  const loud = fight(() => {}, 120);
+  loud.go((g) => { g.subs.get('a').exposed = 1; });
+  assert.ok(loud.shots.length >= 3, `${loud.shots.length} shots`);
+  assert.ok(loud.at[0] >= PRACTICE.peace, 'a quiet start');
+  for (let i = 1; i < loud.at.length; i++) assert.ok(loud.at[i] - loud.at[i - 1] >= PRACTICE.between - 0.1, 'never two at once');
+  assert.ok(loud.hits.every(([, to]) => to === 'a'), JSON.stringify(loud.hits));
+
+  const { g } = fight(() => {}, 0), s = g.subs.get('target-slow'), a = g.subs.get('a');
+  Object.assign(a, { x: 0, z: 0, hdg: 0 }); Object.assign(s, { x: 0, z: -600, y: a.y });
+  g.action('a', { a: 'torpedo', hdg: 0, depth: -a.y, lock: s.id });
+  let dropped = false; for (let i = 0; i < 30 * 12 && !dropped; i++) { g.tick(1 / 30); dropped = g.decoys.some((d) => d.owner === s.id); }
+  assert.ok(dropped, 'it drops a decoy when hunted');
+});
+
+test('an emergency blow throws the boat out of the sea, and it settles; a slow rise does not', () => {
+  for (const [blow, low, high] of [[true, 3, 12], [false, -2.5, -2.3]]) {
+    const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: flat, random: seeded() }), a = g.subs.get('a');
+    g.time = 0; a.y = a.orderY = -110; if (blow) g.action('a', { a: 'blow' }); else g.input('a', { dive: 1 });
+    let top = -999, nose = 0; for (let i = 0; i < 30 * 45; i++) { g.tick(1 / 30); if (a.y > top) top = a.y; nose = Math.max(nose, a.pitch); }
+    assert.ok(top >= low && top <= high, `highest ${top}`);
+    assert.ok(Math.abs(a.y + 2.4) < 0.5 && Math.abs(a.pitch) < 0.06 && a.hull === 100, `settled at ${a.y}, ${a.pitch}`);
+    if (blow) assert.ok(nose > 0.38, `nose up ${nose}`);
+  }
 });
 
 test('a room runs a match, keeps a seat for a dropped player and refuses a fifth', () => {

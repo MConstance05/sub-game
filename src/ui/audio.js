@@ -99,6 +99,10 @@ export class Sound {
   // The camera going through the surface: water closing over it, or draining off
   cross(up) { this.hiss(up ? 1.3 : 0.9, { gain: 0.12, from: up ? 500 : 2200, to: up ? 2600 : 260, attack: up ? 0.12 : 0.03 }); }
   breach(near, under) { this.hiss(1.9, { gain: near * (under ? 0.2 : 0.4), from: under ? 500 : 2600, to: under ? 150 : 500, attack: 0.06 }); }
+  splash(near) { // a hull breaking the surface: a heavy slap of water, then it runs off
+    if (near < 0.03) return;
+    this.hiss(2.6, { gain: near * 0.6, from: 1900, to: 240, attack: 0.05 }); this.tone(58, 0.9, { gain: near * 0.5, to: 26 });
+  }
   rocket(near, under) { // a crack as the booster lights, then a roar that falls away as it climbs
     const g = (0.1 + near * 0.75) * (under ? 0.5 : 1), k = under ? 0.25 : 1;
     this.hiss(0.25, { gain: g, from: 3800 * k, to: 500 * k });

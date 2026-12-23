@@ -13,6 +13,9 @@ svg { fill: currentColor; display: block; }
 /* Menus */
 #screen { position: fixed; inset: 0; overflow: auto; display: flex; background: linear-gradient(90deg, rgba(5, 18, 26, 0.86), rgba(5, 18, 26, 0.5) 46%, rgba(5, 18, 26, 0) 72%); }
 #screen.over { background: rgba(5, 18, 26, 0.74); }
+#full { position: fixed; top: 20px; right: 22px; font-size: 17px; padding: 8px 14px; }
+#screen[hidden] ~ #full { display: none; }
+#full kbd { margin-left: 5px; }
 .menu { width: min(440px, 100%); padding: 32px 28px; margin: auto auto auto clamp(0px, 7vw, 120px); font-size: 19px; }
 .menu.pause { width: min(620px, 100%); margin: auto; }
 h1 { font-size: clamp(56px, 9vw, 92px); line-height: 0.9; font-weight: 700; margin: 0 0 14px; letter-spacing: -0.01em; }

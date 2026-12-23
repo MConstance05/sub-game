@@ -26,6 +26,7 @@ export const shared = {
   uUp: { value: new THREE.Color() }, // display colour looking up from below
   uFogDensity: { value: 0.0002 },
   uNormals: { value: null },
+  uNoise: { value: null }, // cloudy noise for anything that should look natural rather than patterned
   uRipple: { value: null },
   uEye: { value: new THREE.Vector3() }, // the boat (or torpedo) the player is looking around
   uSee: { value: 200 }, // how far you can see from there under water, in metres: less the deeper it is
@@ -37,8 +38,8 @@ export const shared = {
 const SKY = /* glsl */ `
   vec3 skyColor(vec3 d) {
     float h = max(d.y, 0.0);
-    vec3 c = mix(vec3(0.74, 0.83, 0.90), vec3(0.42, 0.63, 0.84), smoothstep(0.0, 0.28, h));
-    c = mix(c, vec3(0.16, 0.36, 0.64), smoothstep(0.2, 0.95, h));
+    vec3 c = mix(vec3(0.75, 0.82, 0.87), vec3(0.44, 0.61, 0.78), smoothstep(0.0, 0.26, h));
+    c = mix(c, vec3(0.17, 0.33, 0.55), smoothstep(0.2, 0.95, h));
     float s = max(dot(d, uSun), 0.0);
     return c + vec3(1.0, 0.86, 0.62) * (pow(s, 6.0) * 0.12 + pow(s, 90.0) * 0.3);
   }`;
@@ -67,6 +68,30 @@ function rippleTexture(size = 256) {
   const t = new THREE.DataTexture(data, size, size);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  return t;
+}
+
+// Tiling fractal noise: soft clouds in red, ridges in green, fine grain in blue
+function noiseTexture(size = 512) {
+  const data = new Uint8Array(size * size * 4), layer = (cells, seed) => {
+    let q = seed; const g = Float32Array.from({ length: cells * cells }, () => ((q = (q * 16807) % 2147483647) / 2147483647) * 2 - 1);
+    return (x, y) => {
+      const fx = (x / size) * cells, fy = (y / size) * cells, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), i2 = (i + 1) % cells, j2 = ((j + 1) % cells) * cells, k = j * cells;
+      return (g[k + i] * (1 - a) + g[k + i2] * a) * (1 - b) + (g[j2 + i] * (1 - a) + g[j2 + i2] * a) * b;
+    };
+  };
+  const soft = [4, 9, 18, 37, 74, 149].map((c, i) => layer(c, 11 + i * 97)), sharp = [5, 11, 23, 47, 95].map((c, i) => layer(c, 701 + i * 53)), fine = [32, 64, 128].map((c, i) => layer(c, 1301 + i * 31));
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    let r = 0, g = 0, b = 0, k = 1;
+    for (const l of soft) { r += l(x, y) * k; k *= 0.56; }
+    k = 1; for (const l of sharp) { g += (1 - Math.abs(l(x, y)) * 1.7) * k; k *= 0.5; }
+    k = 1; for (const l of fine) { b += l(x, y) * k; k *= 0.7; }
+    const i = (y * size + x) * 4;
+    data[i] = Math.min(255, Math.max(0, 128 + r * 105)); data[i + 1] = Math.min(255, Math.max(0, g * 118 - 25)); data[i + 2] = Math.min(255, Math.max(0, 128 + b * 100)); data[i + 3] = 255;
+  }
+  const t = new THREE.DataTexture(data, size, size);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
   return t;
 }
@@ -136,11 +161,12 @@ export const MURK = SEEN + /* glsl */ `
 
 export function createSky() {
   shared.uNormals.value ??= rippleTexture();
+  shared.uNoise.value ??= noiseTexture();
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: shared,
     vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position = p.xyww; }',
     fragmentShader: /* glsl */ `
-      varying vec3 vD; uniform float uUnder, uTime; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals;
+      varying vec3 vD; uniform float uUnder, uTime; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals, uNoise;
       ${SKY}
       ${MURK}
       void main() {
@@ -155,11 +181,16 @@ export function createSky() {
         vec3 c = skyColor(d);
         float s = max(dot(d, uSun), 0.0);
         c += vec3(1.0, 0.95, 0.85) * smoothstep(0.9994, 0.9998, s) * 1.5;
-        if (d.y > 0.015) { // high broken cloud
-          vec2 p = d.xz / (d.y + 0.12) * 0.13 + uTime * 0.0004;
-          float n = texture2D(uNormals, p).b * 0.5 + texture2D(uNormals, p * 2.3 + 0.3).b * 0.3 + texture2D(uNormals, p * 5.1).b * 0.2;
-          float k = smoothstep(0.5, 0.72, n) * smoothstep(0.015, 0.2, d.y);
-          c = mix(c, vec3(0.97, 0.97, 0.98) - smoothstep(0.62, 0.8, n) * 0.1, k * 0.75);
+        if (d.y > 0.01) { // broken cloud: bright towards the sun, grey underneath, thinning out to wisps
+          vec2 p = d.xz / (d.y + 0.16) * 0.085 + uTime * 0.0003, w = (texture2D(uNoise, p * 0.7 + 0.4).rg - 0.5) * 0.05;
+          vec2 q = p + w, l = normalize(uSun.xz) * 0.014;
+          float n = texture2D(uNoise, q).r * 0.62 + texture2D(uNoise, q * 3.1 + 0.3).r * 0.26 + texture2D(uNoise, q * 8.3).r * 0.12;
+          float m = texture2D(uNoise, q + l).r * 0.62 + texture2D(uNoise, (q + l) * 3.1 + 0.3).r * 0.26 + 0.06;
+          float k = smoothstep(0.455, 0.72, n), lit = clamp(0.62 + (n - m) * 4.5 - smoothstep(0.62, 0.9, n) * 0.3, 0.0, 1.0);
+          vec3 cloud = mix(vec3(0.60, 0.66, 0.73), vec3(1.0, 0.99, 0.97), lit) + vec3(0.14, 0.11, 0.07) * pow(s, 10.0);
+          float wisp = smoothstep(0.45, 0.95, texture2D(uNoise, vec2(p.x * 0.5 + p.y * 0.2, p.y * 1.9)).r) * 0.28;
+          c = mix(c, vec3(0.93, 0.95, 0.97), wisp * smoothstep(0.05, 0.4, d.y));
+          c = mix(c, mix(vec3(0.80, 0.85, 0.89), cloud, smoothstep(0.02, 0.22, d.y)), k * 0.92 * smoothstep(0.01, 0.1, d.y));
         }
         c = mix(uFog, c, smoothstep(-0.005, 0.06, d.y));
         gl_FragColor = vec4(c, 1.0);
@@ -208,7 +239,7 @@ export function createOcean() {
       }`,
     fragmentShader: /* glsl */ `
       varying vec3 vW; varying vec2 vP;
-      uniform float uTime, uUnder, uFogDensity, uLight; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals, uRipple;
+      uniform float uTime, uUnder, uFogDensity, uLight; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals, uRipple, uNoise;
       ${SKY}
       ${MURK}
       vec2 chop(vec2 p, float size, float turn, float speed) {
@@ -220,7 +251,7 @@ export function createOcean() {
         vec2 p = vP, g = vec2(0.0); float crest = 0.0;
         ${slope}
         // Gusts: patches of rougher and smoother water
-        float gust = 0.65 + 0.7 * texture2D(uNormals, p / 900.0 + uTime * 0.0012).b;
+        float gust = 0.65 + 0.7 * texture2D(uNoise, p / 1100.0 + uTime * 0.0012).r;
         vec2 small = chop(p, 13.0, 0.35, 1.5), mid = chop(p, 41.0, 0.75, 2.6), big = chop(p, 137.0, 0.1, 4.6);
         if (uUnder > 0.5) {
           vec2 n = g * 1.25 + (mid * 0.05 + big * 0.085 + small * 0.022 * smoothstep(120.0, 20.0, dist));
@@ -260,8 +291,8 @@ export function createOcean() {
         float nh = max(dot(N, hv), 0.0);
         col += vec3(1.0, 0.93, 0.78) * (pow(nh, mix(900.0, 160.0, far)) * mix(1.8, 0.5, far) + pow(nh, 60.0) * 0.07);
         // Whitecaps, only on the highest crests
-        float grain = texture2D(uNormals, p / 23.0 + uTime * 0.006).b * 0.55 + texture2D(uNormals, mat2(0.8, -0.6, 0.6, 0.8) * p / 9.7).b * 0.45;
-        float patchy = texture2D(uNormals, p / 160.0 + uTime * 0.004).b;
+        float grain = texture2D(uNoise, p / 46.0 + uTime * 0.004).g * 0.55 + texture2D(uNoise, mat2(0.8, -0.6, 0.6, 0.8) * p / 21.0).b * 0.45;
+        float patchy = texture2D(uNoise, p / 260.0 + uTime * 0.003).r;
         float cap = smoothstep(1.02, 1.5, crest + (patchy - 0.5) * 1.5) * smoothstep(0.42, 0.68, grain + (crest - 1.1) * 0.18);
         col = mix(col, vec3(0.86, 0.92, 0.95), cap * 0.85 * (1.0 - far * 0.6));
         float fogK = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
