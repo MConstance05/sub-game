@@ -1,0 +1,598 @@
+// One round of play. Pure simulation: no sockets and no clocks, so it can be tested directly.
+// Clients only ever receive what their own sonar has earned (see snapshotFor).
+import {
+  WORLD, SUB, THROTTLES, TORPEDO, MISSILE, DECOY, PING, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, ROUND,
+  noiseLevel, missileFlightTime, clamp, wrapAngle, bearingTo,
+} from './constants.js';
+
+const r1 = (v) => Math.round(v * 10) / 10;
+const r2 = (v) => Math.round(v * 100) / 100;
+const r3 = (v) => Math.round(v * 1000) / 1000;
+const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
+
+export class Game {
+  constructor({ players, terrain, random = Math.random, practice = false }) {
+    this.terrain = terrain;
+    this.random = random;
+    this.practice = practice;
+    this.time = -ROUND.countdown; // negative while counting down
+    this.nextId = 1;
+    this.subs = new Map();
+    this.torpedoes = [];
+    this.missiles = [];
+    this.decoys = [];
+    this.delayed = []; // sonar echoes still travelling
+    this.events = []; // { to: Set | null, ev }
+    this.contacts = new Map(); // viewer -> target -> contact
+    this.contactTimer = 0;
+    this.nextSweep = ROUND.sweepStart;
+    this.over = null;
+    const turn = random() * Math.PI * 2;
+    players.forEach((p, i) => this.spawn(p, turn + (i * Math.PI * 2) / players.length));
+  }
+
+  spawn(p, angle) {
+    let x = 0, z = 0;
+    // Slide around the ring until there is deep, open water
+    for (let k = 0; k < 90; k++) {
+      const a = angle + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.05;
+      x = Math.sin(a) * WORLD.spawnRadius;
+      z = -Math.cos(a) * WORLD.spawnRadius;
+      let shallowest = -Infinity;
+      for (let j = 0; j < 12; j++) {
+        const q = (j * Math.PI) / 6;
+        shallowest = Math.max(shallowest, this.terrain.heightAt(x + Math.sin(q) * 180, z + Math.cos(q) * 180));
+      }
+      if (shallowest < -150) break;
+    }
+    const y = -60;
+    this.subs.set(p.id, {
+      id: p.id, x, y, z, hdg: bearingTo(x, z, 0, 0), pitch: 0, roll: 0, v: 8, vy: 0,
+      thr: 2, rudCmd: 0, rud: 0, dive: 0, orderY: y,
+      hull: SUB.hull, flood: 0, alive: true, sys: Object.fromEntries(SYSTEMS.map((s) => [s, 0])),
+      tubes: Array(TORPEDO.tubes).fill(0), reserve: TORPEDO.reserve,
+      missiles: MISSILE.count, missileCd: 0, decoys: DECOY.count, decoyCd: 0,
+      pingCd: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0,
+      noise: 0.1, transient: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, crushTick: 0,
+    });
+    this.contacts.set(p.id, new Map());
+  }
+
+  emit(ev, to = null) { this.events.push({ to: to ? new Set(to) : null, ev }); }
+  takeEvents() { const e = this.events; this.events = []; return e; }
+
+  // ---- player input ------------------------------------------------------
+  input(id, m) {
+    const s = this.subs.get(id);
+    if (!s || !s.alive) return;
+    if (Number.isInteger(m.thr)) s.thr = clamp(m.thr, 0, THROTTLES.length - 1);
+    if (Number.isFinite(m.rud)) s.rudCmd = clamp(m.rud, -1, 1);
+    if (Number.isFinite(m.dive)) s.dive = clamp(m.dive, -1, 1);
+  }
+
+  action(id, m) {
+    const s = this.subs.get(id);
+    if (!s || !s.alive || this.time < 0 || this.over) return;
+    if (m.a === 'torpedo') this.fireTorpedo(s, m);
+    else if (m.a === 'missile') this.fireMissile(s, m);
+    else if (m.a === 'decoy') this.dropDecoy(s);
+    else if (m.a === 'ping') this.ping(s);
+    else if (m.a === 'repair') this.repair(s);
+    else if (m.a === 'blow') this.blow(s);
+  }
+
+  fireTorpedo(s, m) {
+    if (!Number.isFinite(m.hdg)) return;
+    const tube = s.tubes.findIndex((t) => t === 0);
+    if (tube < 0) return;
+    s.tubes[tube] = s.reserve > 0 ? TORPEDO.reload : -1; // -1 = empty for good
+    if (s.reserve > 0) s.reserve--;
+    const side = tube % 2 ? 1 : -1;
+    const f = SUB.halfLength + 6;
+    const sin = Math.sin(s.hdg), cos = Math.cos(s.hdg);
+    this.torpedoes.push({
+      id: this.nextId++, owner: s.id,
+      x: s.x + sin * f + cos * side * 2.5, y: s.y + Math.sin(s.pitch) * f, z: s.z - cos * f + sin * side * 2.5,
+      hdg: s.hdg, pitch: s.pitch, v: Math.max(14, s.v + 8), age: 0, run: 0,
+      cmd: wrapAngle(m.hdg), depthY: Number.isFinite(m.depth) ? clamp(-m.depth, -430, -4) : Math.min(-4, s.y),
+      target: null, decoy: null, fooledBy: new Set(), lost: 0,
+    });
+    s.transient = 0.35;
+    this.emit({ e: 'launch', x: r1(s.x), z: r1(s.z), own: s.id }, this.hearing(s, 1800, true));
+  }
+
+  fireMissile(s, m) {
+    if (s.missiles <= 0 || s.missileCd > 0 || -s.y > SUB.missileDepth) return;
+    if (![m.x, m.z, m.depth].every(Number.isFinite)) return;
+    let dx = m.x - s.x, dz = m.z - s.z;
+    const d = Math.hypot(dx, dz);
+    if (d < MISSILE.minRange) return;
+    const k = Math.min(1, MISSILE.maxRange / d);
+    dx *= k; dz *= k;
+    s.missiles--;
+    s.missileCd = MISSILE.cooldown;
+    s.transient = 0.6;
+    s.exposed = Math.max(s.exposed, 10);
+    const sin = Math.sin(s.hdg), cos = Math.cos(s.hdg);
+    const x = s.x + sin * 30, z = s.z - cos * 30; // hatches sit forward of the sail
+    this.missiles.push({
+      id: this.nextId++, owner: s.id, phase: 0, x, y: s.y + 6, z, sx: x, sz: z,
+      tx: s.x + dx, tz: s.z + dz, ty: clamp(-m.depth, -400, -2), t: 0,
+      T: missileFlightTime(d * k), peak: 130 + d * k * 0.13, hdg: Math.atan2(dx, -dz), pitch: Math.PI / 2,
+    });
+    this.emit({ e: 'missile', x: r1(x), z: r1(z), own: s.id });
+  }
+
+  dropDecoy(s) {
+    if (s.decoys <= 0 || s.decoyCd > 0) return;
+    s.decoys--;
+    s.decoyCd = DECOY.cooldown;
+    this.decoys.push({
+      id: this.nextId++, owner: s.id, life: DECOY.life,
+      x: s.x - Math.sin(s.hdg) * 62, y: s.y, z: s.z + Math.cos(s.hdg) * 62,
+    });
+    this.emit({ e: 'decoy' }, [s.id]);
+  }
+
+  ping(s) {
+    if (s.pingCd > 0 || s.sys.sonar > 0) return;
+    s.pingCd = PING.cooldown;
+    this.emit({ e: 'ping', x: r1(s.x), y: r1(s.y), z: r1(s.z), own: s.id }, [s.id]);
+    for (const o of this.subs.values()) {
+      if (o === s || !o.alive) continue;
+      const d = Math.hypot(o.x - s.x, o.y - s.y, o.z - s.z);
+      const blocked = this.terrain.lineBlocked(s.x, s.y, s.z, o.x, o.y, o.z);
+      const reach = PING.range * (this.acrossLayer(s, o) ? 0.75 : 1);
+      // Everyone hears a ping from much further away than it can find them
+      if (d < reach * 1.8 && !blocked) {
+        this.delayed.push({ at: this.time + d / PING.soundSpeed, viewer: o.id, target: s.id, hold: 9, heard: true });
+      }
+      if (d < reach && !blocked) {
+        this.delayed.push({ at: this.time + (2 * d) / PING.soundSpeed, viewer: s.id, target: o.id, hold: 7 });
+      }
+    }
+  }
+
+  repair(s) {
+    if (s.dcCd > 0 || (s.flood === 0 && !SYSTEMS.some((k) => s.sys[k] > 0))) return;
+    s.dcCd = DAMAGE_CONTROL.cooldown;
+    s.dcT = DAMAGE_CONTROL.duration;
+  }
+
+  blow(s) {
+    if (s.blowCd > 0 || -s.y < 12) return;
+    s.blowCd = BLOW.cooldown;
+    s.blowT = BLOW.duration;
+    this.emit({ e: 'blow', x: r1(s.x), y: r1(s.y), z: r1(s.z), own: s.id }, this.hearing(s, 2200, true));
+  }
+
+  // ---- simulation --------------------------------------------------------
+  tick(dt) {
+    this.time += dt;
+    if (this.time < 0) return;
+    for (const s of this.subs.values()) this.moveSub(s, dt);
+    this.ramming();
+    for (const t of this.torpedoes) this.moveTorpedo(t, dt);
+    for (const m of this.missiles) this.moveMissile(m, dt);
+    for (const d of this.decoys) { d.life -= dt; d.y -= 0.5 * dt; }
+    this.torpedoes = this.torpedoes.filter((t) => !t.dead);
+    this.missiles = this.missiles.filter((m) => !m.dead);
+    this.decoys = this.decoys.filter((d) => d.life > 0);
+
+    this.delayed = this.delayed.filter((p) => {
+      if (p.at > this.time) return true;
+      const target = this.subs.get(p.target);
+      if (!target?.alive) return false;
+      this.reveal(p.viewer, p.target, p.hold);
+      if (p.heard) this.emit({ e: 'pinged', x: r1(target.x), y: r1(target.y), z: r1(target.z) }, [p.viewer]);
+      else this.emit({ e: 'echo' }, [p.viewer]);
+      return false;
+    });
+    if (!this.practice && this.time >= this.nextSweep) {
+      this.nextSweep += ROUND.sweepEvery;
+      for (const s of this.subs.values()) if (s.alive) s.exposed = Math.max(s.exposed, 6);
+      this.emit({ e: 'sweep' });
+    }
+    this.contactTimer -= dt;
+    if (this.contactTimer <= 0) { this.contactTimer += 0.2; this.updateContacts(); }
+    this.checkOver();
+  }
+
+  checkOver() {
+    if (this.over || this.practice) return;
+    const alive = [...this.subs.values()].filter((s) => s.alive);
+    if (alive.length === 0) this.over = { winner: null, reason: 'draw' };
+    else if (alive.length === 1) this.over = { winner: alive[0].id, reason: 'last' };
+    else if (this.time >= ROUND.limit) {
+      alive.sort((a, b) => b.hull - a.hull);
+      const tie = Math.round(alive[0].hull) === Math.round(alive[1].hull);
+      this.over = { winner: tie ? null : alive[0].id, reason: 'time' };
+    }
+  }
+
+  moveSub(s, dt) {
+    for (const k of ['missileCd', 'decoyCd', 'pingCd', 'dcCd', 'blowCd', 'blowT', 'exposed', 'bumpCd']) s[k] = Math.max(0, s[k] - dt);
+    s.transient = Math.max(0, s.transient - dt * 0.12);
+    const ok = (k) => s.sys[k] <= 0;
+
+    if (s.alive) {
+      const rate = ok('tubes') ? 1 : 0.45;
+      s.tubes = s.tubes.map((t) => (t > 0 ? Math.max(0, t - dt * rate) : t));
+      for (const k of SYSTEMS) s.sys[k] = Math.max(0, s.sys[k] - dt);
+      if (s.dcT > 0) {
+        s.dcT -= dt;
+        if (s.dcT <= 0) {
+          s.dcT = 0; s.flood = 0;
+          for (const k of SYSTEMS) s.sys[k] = 0;
+          this.emit({ e: 'repaired' }, [s.id]);
+        }
+      }
+      if (s.flood > 0) {
+        this.hurt(s, s.flood * 0.42 * dt, null, 'flooding');
+        s.flood = Math.max(0, s.flood - dt / 32);
+      }
+      const over = -s.y - SUB.crushDepth;
+      if (over > 0) this.hurt(s, (0.8 + over * 0.07) * dt, null, 'crush depth');
+    }
+
+    const target = s.alive ? THROTTLES[s.thr].f * SUB.vmax * (ok('engine') ? 1 : 0.5) * (1 - 0.18 * Math.abs(s.rud)) : 0;
+    s.v = approach(s.v, target, SUB.accel * (Math.abs(target) < Math.abs(s.v) ? 1.3 : 1) * dt);
+    s.rud = approach(s.rud, s.alive ? s.rudCmd * (ok('rudder') ? 1 : 0.4) : 0, 0.8 * dt);
+    const yawRate = s.rud * SUB.turnRate * clamp(s.v / (SUB.vmax * 0.35), -0.6, 1);
+
+    let vyTarget;
+    if (!s.alive) vyTarget = -9;
+    else if (s.blowT > 0) { vyTarget = 15; s.orderY = -SUB.surfaceDepth; } else {
+      s.orderY = clamp(s.orderY + s.dive * 13 * dt, -420, -SUB.surfaceDepth);
+      s.orderY = clamp(s.orderY, s.y - 60, s.y + 60);
+      const cap = (2.6 + Math.abs(s.v) * 0.3) * (ok('rudder') ? 1 : 0.6);
+      vyTarget = clamp((s.orderY - s.y) * 0.3, -cap, cap) - s.flood * 0.7;
+    }
+    s.vy = approach(s.vy, vyTarget, (s.blowT > 0 ? 4 : 2.6) * dt);
+    const wantPitch = s.alive ? clamp(Math.atan2(s.vy, Math.max(Math.abs(s.v), 11)), -0.45, 0.45) : -0.5;
+    s.pitch += (wantPitch - s.pitch) * Math.min(1, dt * 0.9);
+    const wantRoll = s.alive ? s.rud * 0.13 * clamp(s.v / SUB.vmax, 0, 1) : 0.6;
+    s.roll += (wantRoll - s.roll) * Math.min(1, dt * 0.7);
+
+    const hdg = wrapAngle(s.hdg + yawRate * dt);
+    let x = s.x + Math.sin(hdg) * s.v * dt;
+    let z = s.z - Math.cos(hdg) * s.v * dt;
+    let y = s.y + s.vy * dt;
+    if (y > -SUB.surfaceDepth) { y = -SUB.surfaceDepth; s.vy = Math.min(0, s.vy); }
+    const rad = Math.hypot(x, z);
+    if (rad > WORLD.hardRadius) { x *= WORLD.hardRadius / rad; z *= WORLD.hardRadius / rad; }
+
+    if (!this.touches(x, y, z, hdg, s.pitch)) Object.assign(s, { x, y, z, hdg });
+    else this.ground(s, x, y, z, hdg);
+
+    const n = noiseLevel(s.v, -s.y);
+    s.cav = s.alive && n.cavitating;
+    s.noise = s.alive ? Math.min(1.5, n.noise + s.transient + (s.blowT > 0 ? 0.6 : 0) + (s.flood > 0 ? 0.1 : 0)) : 0;
+  }
+
+  touches(x, y, z, hdg, pitch) {
+    const sin = Math.sin(hdg), cos = Math.cos(hdg), rise = Math.sin(pitch);
+    for (const f of [-52, -26, 0, 26, 52]) {
+      if (this.terrain.heightAt(x + sin * f, z - cos * f) > y + rise * f - SUB.radius) return true;
+    }
+    return false;
+  }
+
+  ground(s, x, y, z, hdg) {
+    const hit = (damage) => {
+      if (s.bumpCd > 0 || !s.alive) return;
+      s.bumpCd = 2.5;
+      if (damage > 0.5) { this.hurt(s, damage, null, 'grounding'); this.emit({ e: 'bump', d: r1(damage) }, [s.id]); }
+    };
+    // Settling onto the bottom, or sliding up a gentle slope
+    for (const lift of [s.y, s.y + 0.4, s.y + 1]) {
+      const ny = Math.min(lift, -SUB.surfaceDepth);
+      if (!this.touches(x, ny, z, hdg, s.pitch)) {
+        hit(Math.max(0, -s.vy - 4) * 0.8 + Math.max(0, Math.abs(s.v) - 12) * 0.15);
+        Object.assign(s, { x, y: ny, z, hdg });
+        s.vy = Math.max(0, s.vy);
+        s.v *= 0.995;
+        s.orderY = Math.max(s.orderY, ny - 2);
+        return;
+      }
+    }
+    // Ran into a cliff: stop dead, level out and rise a little if there is room
+    hit(Math.max(0, Math.abs(s.v) - 5) * 0.6);
+    s.v *= -0.2;
+    s.vy = 0;
+    s.pitch *= 0.8;
+    const up = Math.min(s.y + 0.15, -SUB.surfaceDepth);
+    if (!this.touches(s.x, up, s.z, s.hdg, s.pitch)) s.y = up;
+  }
+
+  ramming() {
+    const subs = [...this.subs.values()].filter((s) => s.alive);
+    for (let i = 0; i < subs.length; i++) {
+      for (let j = i + 1; j < subs.length; j++) {
+        const a = subs[i], b = subs[j];
+        if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > SUB.halfLength * 2) continue;
+        let close = Infinity, px = 0, pz = 0;
+        for (const f of [-50, -30, -10, 10, 30, 50]) {
+          const x = a.x + Math.sin(a.hdg) * f, y = a.y + Math.sin(a.pitch) * f, z = a.z - Math.cos(a.hdg) * f;
+          const q = this.hullPoint(b, x, y, z);
+          if (q.d < close) { close = q.d; px = x - q.x; pz = z - q.z; }
+        }
+        if (close > SUB.radius * 2) continue;
+        const len = Math.hypot(px, pz) || 1;
+        const push = (SUB.radius * 2 - close) / 2 + 0.1;
+        for (const [s, k] of [[a, 1], [b, -1]]) {
+          const x = s.x + (px / len) * push * k, z = s.z + (pz / len) * push * k;
+          if (!this.touches(x, s.y, z, s.hdg, s.pitch)) { s.x = x; s.z = z; }
+        }
+        const speed = Math.hypot(
+          Math.sin(a.hdg) * a.v - Math.sin(b.hdg) * b.v, a.vy - b.vy, Math.cos(a.hdg) * a.v - Math.cos(b.hdg) * b.v,
+        );
+        if (a.bumpCd > 0 || b.bumpCd > 0) continue;
+        a.bumpCd = b.bumpCd = 2.5;
+        const dmg = clamp(speed * 1.1, 2, 35);
+        this.hurt(a, dmg, b.id, 'collision'); this.hurt(b, dmg, a.id, 'collision');
+        a.v *= 0.3; b.v *= 0.3;
+        this.emit({ e: 'bump', d: r1(dmg) }, [a.id, b.id]);
+      }
+    }
+  }
+
+  // Closest point on a sub's centreline
+  hullPoint(s, x, y, z) {
+    const cp = Math.cos(s.pitch);
+    const dx = Math.sin(s.hdg) * cp, dy = Math.sin(s.pitch), dz = -Math.cos(s.hdg) * cp;
+    const t = clamp((x - s.x) * dx + (y - s.y) * dy + (z - s.z) * dz, -SUB.halfLength, SUB.halfLength);
+    const px = s.x + dx * t, py = s.y + dy * t, pz = s.z + dz * t;
+    return { d: Math.hypot(x - px, y - py, z - pz), x: px, y: py, z: pz };
+  }
+
+  moveTorpedo(t, dt) {
+    t.age += dt;
+    t.v = Math.min(TORPEDO.speed, t.v + 22 * dt);
+    let wantHdg = t.cmd;
+    let wantPitch = clamp((t.depthY - t.y) * 0.012, -0.5, 0.5);
+    let turn = TORPEDO.turnRate;
+    if (t.run > TORPEDO.enableRun) {
+      this.seek(t, dt);
+      const target = t.decoy ?? (t.target && this.subs.get(t.target));
+      if (target) {
+        const d = Math.hypot(target.x - t.x, target.y - t.y, target.z - t.z);
+        const lead = t.decoy ? 0 : Math.min(4, d / t.v);
+        const v = target.v ?? 0;
+        const ax = target.x + Math.sin(target.hdg ?? 0) * v * lead;
+        const az = target.z - Math.cos(target.hdg ?? 0) * v * lead;
+        wantHdg = bearingTo(t.x, t.z, ax, az);
+        wantPitch = Math.atan2(target.y + (target.vy ?? 0) * lead - t.y, Math.hypot(ax - t.x, az - t.z));
+        turn = TORPEDO.homingTurnRate;
+        t.cmd = t.hdg; t.depthY = target.y; // keep going this way if the lock breaks
+      }
+    }
+    t.hdg = wrapAngle(t.hdg + clamp(wrapAngle(wantHdg - t.hdg), -turn * dt, turn * dt));
+    t.pitch = clamp(t.pitch + clamp(wantPitch - t.pitch, -turn * dt, turn * dt), -1, 1);
+    const cp = Math.cos(t.pitch), step = t.v * dt;
+    t.x += Math.sin(t.hdg) * cp * step;
+    t.y = Math.min(-2, t.y + Math.sin(t.pitch) * step);
+    t.z -= Math.cos(t.hdg) * cp * step;
+    t.run += step;
+
+    for (const s of this.subs.values()) {
+      if (!s.alive || s.id === t.owner) continue;
+      if (this.hullPoint(s, t.x, t.y, t.z).d < SUB.radius + 3) {
+        t.dead = true;
+        this.boom(t, 'torpedo');
+        this.strike(s, TORPEDO.damage + (this.random() - 0.5) * 6, t.owner, 'torpedo', 1);
+        return;
+      }
+    }
+    if (t.decoy && Math.hypot(t.decoy.x - t.x, t.decoy.y - t.y, t.decoy.z - t.z) < 12) {
+      t.dead = true; t.decoy.life = 0; this.boom(t, 'torpedo'); return;
+    }
+    if (this.terrain.heightAt(t.x, t.z) > t.y - 1) { t.dead = true; this.boom(t, 'torpedo'); return; }
+    if (t.age > TORPEDO.life || Math.hypot(t.x, t.z) > WORLD.half - 50) t.dead = true;
+  }
+
+  seek(t, dt) {
+    const sees = (o, range, cone) => {
+      const d = Math.hypot(o.x - t.x, o.y - t.y, o.z - t.z);
+      if (d > range) return Infinity;
+      if (d > 30 && Math.abs(wrapAngle(bearingTo(t.x, t.z, o.x, o.z) - t.hdg)) > cone) return Infinity;
+      return this.terrain.lineBlocked(t.x, t.y, t.z, o.x, o.y, o.z) ? Infinity : d;
+    };
+    if (t.decoy && t.decoy.life <= 0) t.decoy = null;
+    if (t.decoy) return;
+    for (const d of this.decoys) {
+      if (d.owner === t.owner || t.fooledBy.has(d.id) || sees(d, DECOY.range, 1.2) === Infinity) continue;
+      t.fooledBy.add(d.id); // each decoy gets one roll against each torpedo
+      if (this.random() < DECOY.chance) {
+        t.decoy = d; t.target = null;
+        this.emit({ e: 'fooled' }, [d.owner]);
+        return;
+      }
+    }
+    const reach = (s) => TORPEDO.seekerRange * clamp(0.55 + s.noise * 0.7, 0.5, 1.25);
+    if (t.target) {
+      const s = this.subs.get(t.target);
+      if (s?.alive && sees(s, reach(s) * 1.25, TORPEDO.seekerCone * 1.25) < Infinity) { t.lost = 0; return; }
+      t.lost += dt;
+      if (s?.alive && t.lost < 1) return;
+      t.target = null;
+    }
+    let best = Infinity;
+    for (const s of this.subs.values()) {
+      if (!s.alive || s.id === t.owner) continue;
+      const d = sees(s, reach(s), TORPEDO.seekerCone);
+      if (d < best) { best = d; t.target = s.id; t.lost = 0; }
+    }
+    if (t.target) this.emit({ e: 'homing' }, [t.target]);
+  }
+
+  moveMissile(m, dt) {
+    m.t += dt;
+    if (m.phase === 0) { // rising out of the tube in a gas bubble
+      m.y += 24 * dt;
+      if (m.y >= 1) { m.phase = 1; m.t = 0; this.emit({ e: 'breach', x: r1(m.x), z: r1(m.z) }); }
+      return;
+    }
+    if (m.phase === 1) {
+      const u = Math.min(1, m.t / m.T);
+      const along = u * u * (3 - 2 * u) * 0.4 + u * u * 0.6; // slow off the water, fast at the end
+      const px = m.x, py = m.y, pz = m.z;
+      m.x = m.sx + (m.tx - m.sx) * along;
+      m.z = m.sz + (m.tz - m.sz) * along;
+      m.y = 1 + m.peak * (1 - (2 * u - 1) ** 2) * (1 - 0.25 * u);
+      m.pitch = Math.atan2(m.y - py, Math.hypot(m.x - px, m.z - pz) || 0.001);
+      if (this.terrain.heightAt(m.x, m.z) > m.y && u > 0.05) { m.dead = true; this.boom(m, 'air'); return; }
+      if (u >= 1) { m.phase = 2; m.y = 0; m.pitch = -Math.PI / 2; this.emit({ e: 'splash', x: r1(m.x), z: r1(m.z) }); }
+      return;
+    }
+    m.y -= 48 * dt; // the warhead sinks to its set depth, then goes off
+    let near = Infinity;
+    for (const s of this.subs.values()) if (s.alive && s.id !== m.owner) near = Math.min(near, this.hullPoint(s, m.x, m.y, m.z).d);
+    if (m.y > m.ty && near > 16 && this.terrain.heightAt(m.x, m.z) < m.y) return;
+    m.dead = true;
+    this.boom(m, 'missile');
+    for (const s of this.subs.values()) {
+      if (!s.alive) continue;
+      const d = this.hullPoint(s, m.x, m.y, m.z).d;
+      if (d < MISSILE.blast) this.strike(s, MISSILE.damage * (1 - 0.75 * (d / MISSILE.blast)), m.owner, 'missile', d < 40 ? 1 : 0);
+    }
+  }
+
+  boom(p, kind) { this.emit({ e: 'boom', k: kind, x: r1(p.x), y: r1(p.y), z: r1(p.z) }); }
+
+  // A weapon hit: hull damage, flooding and one or two broken systems
+  strike(s, damage, by, cause, flood) {
+    const broken = [];
+    if (flood) {
+      s.flood = Math.min(3, s.flood + flood);
+      const working = SYSTEMS.filter((k) => s.sys[k] <= 0);
+      const n = this.random() < 0.45 ? 2 : 1;
+      for (let i = 0; i < n && working.length; i++) {
+        const k = working.splice(Math.floor(this.random() * working.length), 1)[0];
+        s.sys[k] = SYSTEM_REPAIR;
+        broken.push(k);
+      }
+      s.dcT = 0;
+    }
+    if (by && by !== s.id) s.lastHitBy = by;
+    this.emit({ e: 'hit', to: s.id, by, k: cause, d: Math.round(damage), broken, flood: !!flood }, by ? [s.id, by] : [s.id]);
+    this.hurt(s, damage, by, cause);
+  }
+
+  hurt(s, damage, by, cause) {
+    if (!s.alive || this.over) return;
+    s.hull -= damage;
+    if (s.hull <= 0) {
+      s.hull = 0; s.alive = false; s.flood = 0;
+      const killer = by && by !== s.id ? by : s.lastHitBy; // flooding counts for whoever caused it
+      this.emit({ e: 'sunk', id: s.id, by: killer, k: cause, x: r1(s.x), y: r1(s.y), z: r1(s.z) });
+    }
+  }
+
+  scuttle(id) {
+    const s = this.subs.get(id);
+    if (s?.alive) this.hurt(s, 1e3, null, 'abandoned');
+  }
+
+  // ---- sonar -------------------------------------------------------------
+  acrossLayer(a, b) { return (-a.y < WORLD.layerDepth) !== (-b.y < WORLD.layerDepth); }
+
+  hearing(s, range, self) {
+    const ids = [];
+    for (const o of this.subs.values()) {
+      if (o === s ? self : !o.alive || Math.hypot(o.x - s.x, o.z - s.z) < range) ids.push(o.id);
+    }
+    return ids;
+  }
+
+  // How far away `viewer` can hear `target` on passive sonar
+  passiveRange(viewer, target) {
+    let r = 350 + 2400 * target.noise;
+    r *= 1 - 0.55 * Math.min(1, Math.abs(viewer.v) / SUB.vmax);
+    if (viewer.sys.sonar > 0) r *= 0.45;
+    if (this.acrossLayer(viewer, target)) r *= 0.6;
+    const behind = Math.abs(wrapAngle(bearingTo(viewer.x, viewer.z, target.x, target.z) - viewer.hdg));
+    if (behind > 2.6) r *= 0.45; // the baffles: deaf straight astern
+    if (this.terrain.lineBlocked(viewer.x, viewer.y, viewer.z, target.x, target.y, target.z)) r *= 0.35;
+    return r;
+  }
+
+  reveal(viewerId, targetId, seconds) {
+    const c = this.contact(viewerId, targetId);
+    c.until = Math.max(c.until, this.time + seconds);
+    c.level = 2;
+  }
+
+  contact(viewerId, targetId) {
+    const m = this.contacts.get(viewerId);
+    // The key is random so an unidentified contact never gives away who it is
+    if (!m.has(targetId)) m.set(targetId, { key: Math.floor(this.random() * 1e9).toString(36), level: 0, until: -1e9, ex: 0, ez: 0, ey: 0, err: 0, next: -1e9, x: 0, y: 0, z: 0 });
+    return m.get(targetId);
+  }
+
+  updateContacts() {
+    for (const v of this.subs.values()) {
+      for (const s of this.subs.values()) {
+        if (s === v) continue;
+        const c = this.contact(v.id, s.id);
+        if (!s.alive) { c.level = 0; continue; }
+        const d = Math.hypot(s.x - v.x, s.y - v.y, s.z - v.z);
+        const r = this.passiveRange(v, s);
+        const seenOnSurface = -s.y < 9 && d < 2200 && !this.terrain.lineBlocked(v.x, 12, v.z, s.x, 12, s.z);
+        if (d < r * 0.5 || d < 260 || s.exposed > 0 || seenOnSurface) c.until = Math.max(c.until, this.time + 2.5);
+        if (c.until > this.time) c.level = 2;
+        else if (d < r) {
+          if (c.level !== 1 || this.time >= c.next) {
+            // A rough fix that gets better as the contact gets louder or closer
+            c.err = clamp(d * 0.3 * (d / r), 60, 420);
+            const a = this.random() * Math.PI * 2, q = Math.sqrt(this.random()) * c.err * 0.85;
+            c.x = s.x + Math.sin(a) * q; c.z = s.z + Math.cos(a) * q;
+            c.y = clamp(s.y + (this.random() - 0.5) * 80, -400, -5);
+            c.next = this.time + 3;
+          }
+          c.level = 1;
+        } else c.level = 0;
+      }
+    }
+  }
+
+  // ---- what one player is allowed to know --------------------------------
+  snapshotFor(id) {
+    const me = this.subs.get(id);
+    const all = !me || !me.alive; // sunk players watch the rest of the round
+    const contacts = [];
+    for (const s of this.subs.values()) {
+      if (s.id === id) continue;
+      const c = me && this.contacts.get(id).get(s.id);
+      if (all || c?.level === 2) {
+        contacts.push({
+          k: s.id, l: 2, x: r2(s.x), y: r2(s.y), z: r2(s.z), h: r3(s.hdg), p: r3(s.pitch), r: r3(s.roll),
+          v: r2(s.v), vy: r2(s.vy), hull: Math.ceil(s.hull), alive: s.alive, cav: s.cav, fl: s.flood > 0,
+        });
+      } else if (c?.level === 1) {
+        contacts.push({ k: c.key, l: 1, x: r1(c.x), y: r1(c.y), z: r1(c.z), err: Math.round(c.err) });
+      }
+    }
+    const near = (o, range) => all || o.owner === id || Math.hypot(o.x - me.x, o.y - me.y, o.z - me.z) < range;
+    const torpRange = me?.sys.sonar > 0 ? 700 : 1500;
+    return {
+      t: 's', now: r3(this.time),
+      me: me && {
+        x: r2(me.x), y: r2(me.y), z: r2(me.z), h: r3(me.hdg), p: r3(me.pitch), r: r3(me.roll), v: r2(me.v), vy: r2(me.vy),
+        thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), alive: me.alive, fl: r2(me.flood),
+        sys: SYSTEMS.map((k) => r1(me.sys[k])), tubes: me.tubes.map(r1), res: me.reserve,
+        ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd),
+        rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed),
+      },
+      c: contacts,
+      tp: this.torpedoes.filter((t) => near(t, torpRange)).map((t) => ({
+        i: t.id, o: t.owner === id ? 1 : 0, x: r1(t.x), y: r1(t.y), z: r1(t.z), h: r3(t.hdg), p: r3(t.pitch),
+        hm: t.target && (t.target === id || t.owner === id) ? 1 : 0,
+      })),
+      ml: this.missiles.filter((m) => m.phase > 0 || near(m, 900)).map((m) => ({
+        i: m.id, o: m.owner === id ? 1 : 0, f: m.phase, x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch),
+      })),
+      dc: this.decoys.filter((d) => near(d, 1200)).map((d) => ({ i: d.id, o: d.owner === id ? 1 : 0, x: r1(d.x), y: r1(d.y), z: r1(d.z) })),
+    };
+  }
+}

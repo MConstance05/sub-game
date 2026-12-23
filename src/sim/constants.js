@@ -1,0 +1,80 @@
+// Numbers shared by the match simulation and the HUD.
+// Units are metres, seconds and radians. Bearings run clockwise from north:
+// north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
+
+// Raise this when messages change shape, so a stale tab is told to refresh.
+export const PROTOCOL = 1;
+
+export const TICK_RATE = 30;
+export const SNAPSHOT_RATE = 20;
+export const MAX_PLAYERS = 4;
+
+// The world runs a little faster than real life so matches stay short.
+// Speeds shown to players are divided by this to give believable knots.
+export const SPEED_SCALE = 1.8;
+export const KNOT = 0.5144 * SPEED_SCALE;
+
+export const WORLD = {
+  half: 3600, // terrain spans -half..half
+  cells: 360,
+  battleRadius: 2600,
+  hardRadius: 2750,
+  spawnRadius: 1900,
+  layerDepth: 130, // the thermal layer weakens sonar across it
+};
+
+export const SUB = {
+  halfLength: 55,
+  radius: 5.6,
+  hull: 100,
+  surfaceDepth: 2.4,
+  periscopeDepth: 18,
+  missileDepth: 30,
+  crushDepth: 330,
+  vmax: 33 * KNOT,
+  accel: 1.5,
+  turnRate: 0.105,
+};
+
+export const THROTTLES = [
+  { name: 'BACK', f: -0.3 },
+  { name: 'STOP', f: 0 },
+  { name: '1/3', f: 0.27 },
+  { name: '2/3', f: 0.5 },
+  { name: 'FULL', f: 0.76 },
+  { name: 'FLANK', f: 1 },
+];
+
+export const TORPEDO = {
+  tubes: 4, reserve: 14, reload: 22, speed: 52, life: 64, enableRun: 200,
+  turnRate: 0.42, homingTurnRate: 0.3, seekerRange: 560, seekerCone: 0.9, damage: 37,
+};
+export const MISSILE = {
+  count: 4, cooldown: 15, minRange: 350, maxRange: 3600, speed: 200, blast: 85, damage: 42,
+};
+export const DECOY = { count: 5, cooldown: 12, life: 22, range: 450, chance: 0.72 };
+export const PING = { cooldown: 12, range: 2600, soundSpeed: 1500 };
+export const DAMAGE_CONTROL = { cooldown: 60, duration: 4 };
+export const BLOW = { cooldown: 60, duration: 16 };
+export const SYSTEM_REPAIR = 35;
+export const SYSTEMS = ['engine', 'sonar', 'tubes', 'rudder'];
+
+export const ROUND = { countdown: 6, sweepStart: 240, sweepEvery: 25, limit: 480, endPause: 7, maxRounds: 9 };
+
+export const PLAYER_COLORS = ['#4fc3f7', '#ff8a50', '#8be05a', '#e58bff'];
+
+export const missileFlightTime = (range) => Math.max(5, range / MISSILE.speed);
+
+export function noiseLevel(speed, depth) {
+  const f = Math.min(1, Math.abs(speed) / SUB.vmax);
+  const cavitating = Math.abs(speed) > cavitationSpeed(depth);
+  return { noise: 0.08 + 0.75 * f ** 1.6 + (cavitating ? 0.25 : 0), cavitating };
+}
+export const cavitationSpeed = (depth) => SUB.vmax * (0.5 + 0.55 * Math.min(1, Math.max(0, depth) / 200));
+
+export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+export const wrapAngle = (a) => {
+  a = (a + Math.PI) % (Math.PI * 2);
+  return a < 0 ? a + Math.PI : a - Math.PI;
+};
+export const bearingTo = (ax, az, bx, bz) => Math.atan2(bx - ax, -(bz - az));

@@ -1,0 +1,26 @@
+{
+  "name": "sub-game",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Multiplayer nuclear submarine hunting game for the browser",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "peerjs": "^1.5.5",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "peer": "^1.0.2",
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.5"
+  }
+}

@@ -1,0 +1,161 @@
+// A room holds up to four players, their lobby settings and the running match.
+// It only talks to connection objects shaped like { send(msg), close(), open, busy }, so the same
+// code runs inside the hosting player's browser today and could run on a dedicated server later.
+import { TICK_RATE, SNAPSHOT_RATE, MAX_PLAYERS, PLAYER_COLORS, ROUND } from './constants.js';
+import { buildTerrain } from './terrain.js';
+import { Game } from './game.js';
+
+const terrain = buildTerrain();
+const RECONNECT_GRACE = 45_000;
+
+const randomId = (bytes) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, '0')).join('');
+export const cleanName = (n) => String(n ?? '').replace(/[\p{C}]/gu, '').trim().slice(0, 16) || 'Captain';
+
+export class Room {
+  constructor(code, onEmpty) {
+    this.code = code;
+    this.onEmpty = onEmpty;
+    this.players = [];
+    this.hostId = null;
+    this.wins = 2;
+    this.phase = 'lobby'; // lobby | playing
+    this.game = null;
+    this.timer = null;
+  }
+
+  add(conn, name, token) {
+    let p = token && this.players.find((q) => q.token === token);
+    if (p) { // same browser coming back after a refresh or dropped connection
+      clearTimeout(p.dropTimer);
+      const old = p.conn;
+      p.conn = conn;
+      if (old && old !== conn) { old.player = null; old.close(); }
+    } else {
+      if (this.phase !== 'lobby') return 'That match has already started. You can join when it ends.';
+      if (this.players.length >= MAX_PLAYERS) return 'That room is full.';
+      const color = PLAYER_COLORS.find((c) => !this.players.some((q) => q.color === c));
+      p = { id: randomId(4), token: randomId(16), name: cleanName(name), color, conn, score: 0, kills: 0 };
+      this.players.push(p);
+      this.hostId ??= p.id;
+    }
+    conn.player = p;
+    conn.room = this;
+    this.send(p, { t: 'joined', code: this.code, id: p.id, token: p.token });
+    this.sendLobby();
+    if (this.phase === 'playing') this.send(p, this.roundMessage());
+    return null;
+  }
+
+  disconnected(p, conn) {
+    if (p.conn !== conn) return;
+    p.conn = null;
+    if (this.phase === 'lobby') p.dropTimer = setTimeout(() => this.remove(p), 10_000);
+    else p.dropTimer = setTimeout(() => this.remove(p), RECONNECT_GRACE);
+    const g = this.game;
+    if (g) g.input(p.id, { thr: 1, rud: 0, dive: 0 }); // nobody at the helm
+    this.sendLobby();
+  }
+
+  remove(p) {
+    clearTimeout(p.dropTimer);
+    const i = this.players.indexOf(p);
+    if (i < 0) return;
+    this.players.splice(i, 1);
+    this.game?.scuttle(p.id);
+    if (p.conn) { p.conn.player = null; p.conn.room = null; }
+    if (this.players.length === 0) { this.stop(); this.onEmpty(this); return; }
+    if (this.hostId === p.id) this.hostId = (this.players.find((q) => q.conn) ?? this.players[0]).id;
+    if (this.phase === 'playing' && !this.practice && this.players.length < 2) this.endMatch(this.players[0].id);
+    this.sendLobby();
+  }
+
+  send(p, msg) { if (p.conn?.open) p.conn.send(msg); }
+  broadcast(msg) { for (const p of this.players) this.send(p, msg); }
+
+  roster() { return this.players.map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, kills: p.kills, online: !!p.conn })); }
+  sendLobby() { this.broadcast({ t: 'lobby', code: this.code, host: this.hostId, wins: this.wins, phase: this.phase, players: this.roster() }); }
+  roundMessage() { return { t: 'round', n: this.round, wins: this.wins, practice: this.practice, players: this.roster() }; }
+
+  handle(p, m) {
+    const isHost = p.id === this.hostId;
+    switch (m.t) {
+      case 'in': this.game?.input(p.id, m); break;
+      case 'act': this.game?.action(p.id, m); break;
+      case 'wins': if (isHost && this.phase === 'lobby' && [1, 2, 3].includes(m.n)) { this.wins = m.n; this.sendLobby(); } break;
+      case 'start': if (isHost && this.phase === 'lobby') this.startMatch(); break;
+      case 'end': if (isHost && this.practice && this.phase === 'playing') this.endMatch(null); break;
+      case 'leave': this.remove(p); break;
+      default:
+    }
+  }
+
+  startMatch() {
+    this.practice = this.players.length < 2;
+    this.phase = 'playing';
+    this.round = 0;
+    for (const p of this.players) { p.score = 0; p.kills = 0; }
+    this.sendLobby();
+    this.nextRound();
+    const step = 1000 / TICK_RATE;
+    let last = performance.now(), owed = 0, sinceSnap = 0;
+    this.timer = setInterval(() => {
+      const now = performance.now();
+      owed = Math.min(owed + now - last, 250); // after a stall, slow down rather than jump
+      last = now;
+      while (owed >= step && this.timer) {
+        owed -= step;
+        this.step(step / 1000);
+        sinceSnap += step;
+      }
+      if (this.timer && sinceSnap >= 1000 / SNAPSHOT_RATE) { sinceSnap %= 1000 / SNAPSHOT_RATE; this.sendSnapshots(); }
+    }, step / 2);
+  }
+
+  nextRound() {
+    this.round++;
+    this.pause = 0;
+    this.game = new Game({ players: this.players, terrain, practice: this.practice });
+    this.broadcast(this.roundMessage());
+  }
+
+  step(dt) {
+    this.game.tick(dt);
+    for (const { to, ev } of this.game.takeEvents()) {
+      if (ev.e === 'sunk') {
+        const k = this.players.find((p) => p.id === ev.by);
+        if (k) k.kills++;
+      }
+      for (const p of this.players) if (!to || to.has(p.id)) this.send(p, { t: 'ev', ev });
+    }
+    if (!this.game.over) return;
+    if (!this.pause) {
+      this.pause = ROUND.endPause;
+      const winner = this.players.find((p) => p.id === this.game.over.winner);
+      if (winner) winner.score++;
+      const final = (winner && winner.score >= this.wins) || this.round >= ROUND.maxRounds;
+      this.broadcast({ t: 'roundEnd', winner: winner?.id ?? null, reason: this.game.over.reason, final, players: this.roster() });
+      this.finalNext = final;
+    }
+    this.pause -= dt;
+    if (this.pause > 0) return;
+    if (this.finalNext) {
+      const best = [...this.players].sort((a, b) => b.score - a.score);
+      this.endMatch(best.length > 1 && best[0].score === best[1].score ? null : best[0]?.id ?? null);
+    } else this.nextRound();
+  }
+
+  sendSnapshots() {
+    // A slow connection skips snapshots instead of building a backlog
+    for (const p of this.players) if (p.conn && !p.conn.busy) this.send(p, this.game.snapshotFor(p.id));
+  }
+
+  endMatch(winner) {
+    this.stop();
+    this.broadcast({ t: 'matchEnd', winner, practice: this.practice, players: this.roster() });
+    this.phase = 'lobby';
+    for (const p of [...this.players]) if (!p.conn) this.remove(p);
+    this.sendLobby();
+  }
+
+  stop() { clearInterval(this.timer); this.timer = null; this.game = null; }
+}
