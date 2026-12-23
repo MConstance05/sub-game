@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 6;
+export const PROTOCOL = 7;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -50,7 +50,7 @@ export const TORPEDO = {
   turnRate: 0.42, homingTurnRate: 0.3, seekerRange: 560, seekerCone: 0.9, damage: 37,
 };
 // The shooter's camera rides with a torpedo that is this close and certain to sink its target
-export const KILL_CAM = { range: 330, spread: 3 };
+export const KILL_CAM = { range: 330, spread: 3, dive: 2.6 };
 export const MISSILE = {
   count: 4, cooldown: 15, minRange: 350, maxRange: 3600, speed: 200, blast: 85, damage: 42,
 };

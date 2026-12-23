@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planFlight, flightAt } from '../src/sim/flight.js';
+import { planFlight, flightAt, hitsLand } from '../src/sim/flight.js';
 import { PODS, podAt } from '../src/sim/pods.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { Game } from '../src/sim/game.js';
@@ -123,8 +123,8 @@ test('missiles only launch near the surface, expose the shooter and land on the 
   assert.ok(b.hull < 70, `hull ${b.hull}`);
 });
 
-test('missiles climb, skim the sea, clear islands and dive at the end', () => {
-  const f = planFlight(flat, 0, 0, 3000, 0);
+test('missiles climb, skim the sea and dive at the end', () => {
+  const f = planFlight(0, 0, 3000, 0);
   let top = 0, low = Infinity, last = flightAt(f, 0);
   for (let t = 1 / 30; t < f.T; t += 1 / 30) {
     const p = flightAt(f, t);
@@ -133,9 +133,34 @@ test('missiles climb, skim the sea, clear islands and dive at the end', () => {
     last = p;
   }
   assert.ok(top > 100 && low < 25 && last.y < 25);
-  const hill = { heightAt: (x) => 120 - Math.abs(x - 1500) * 0.4 };
-  const h = planFlight(hill, 0, 0, 3000, 0);
-  for (let t = 1; t < h.T; t += 1 / 30) { const p = flightAt(h, t); assert.ok(p.y > hill.heightAt(p.s)); }
+  assert.equal(hitsLand(flat, f, 0, 0, 3000, 0), null);
+});
+
+test('missiles explode where they meet land instead of passing over it', () => {
+  const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: { ...flat, heightAt: (x, z) => (Math.abs(z + 900) < 200 ? 60 : -400) }, random: seeded() });
+  g.time = 0;
+  const a = g.subs.get('a'), b = g.subs.get('b');
+  Object.assign(a, { x: 0, z: 0, y: -20, orderY: -20, hdg: 0, v: 0, thr: 1 }); Object.assign(b, { x: 0, z: -2000, y: -60, orderY: -60, hdg: 0, v: 0, thr: 1 });
+  g.action('a', { a: 'missile', x: 0, z: -2000, depth: 60 });
+  run(g, 20);
+  const boom = g.takeEvents().map((q) => q.ev).filter((e) => e.e === 'boom');
+  assert.equal(boom.length, 1);
+  assert.equal(boom[0].k, 'land');
+  assert.ok(boom[0].z < -650 && boom[0].z > -760 && boom[0].y > 0, JSON.stringify(boom[0]));
+  assert.equal(b.hull, 100);
+});
+
+test('a missile that is about to sink its target gives its shooter the kill cam', () => {
+  for (const hull of [100, 30]) {
+    const { g, a, b } = duel({ distance: 1500 });
+    a.y = a.orderY = -20; b.hull = hull; b.v = 0;
+    g.action('a', { a: 'missile', x: b.x, z: b.z, depth: 60 });
+    let shown = 0, told = 0;
+    run(g, 16, () => { if (g.snapshotFor('a').ml.some((m) => m.ks === 'b')) shown++; if (g.snapshotFor('b').ml.some((m) => m.ks)) told++; });
+    assert.equal(told, 0);
+    assert.equal(shown > 30, hull === 30, `hull ${hull}: ${shown}`);
+    assert.equal(b.alive, hull !== 30);
+  }
 });
 
 test('only the shooter gets the kill cam, and only for a certain kill', () => {

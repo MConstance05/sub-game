@@ -8,6 +8,7 @@ import { PODS, podAt } from '../sim/pods.js';
 import { createSubmarine, createTorpedo, createMissile, createBooster, createScrap, createDecoy } from './submarine.js';
 import { createWaterline } from './waterline.js';
 import { createSonar } from './sonar.js';
+import { createBreakup } from './breakup.js';
 import { createEffects } from './effects.js';
 
 const ABOVE = { fog: [0.74, 0.83, 0.9], up: [0.4, 0.6, 0.8] };
@@ -40,6 +41,7 @@ export class Stage {
     this.scene.add(seabed);
     this.sonar = createSonar(this.scene, terrain, seabed.userData.rocks);
     this.effects = createEffects(this.scene);
+    this.breakup = createBreakup(this);
 
     this.waterline = createWaterline(this.renderer);
 
@@ -84,7 +86,7 @@ export class Stage {
     for (const o of this.objects.values()) { this.scene.remove(o); o.userData.dispose?.(); }
     this.objects.clear();
     for (const w of this.wrecks) if (w.o) { this.scene.remove(w.o); w.o.userData.dispose(); }
-    this.wrecks = [];
+    this.wrecks = []; this.breakup.clear(); this.doomed = null;
     for (const b of this.debris) this.scene.remove(b.o);
     for (const b of this.scraps) this.scene.remove(b.o);
     this.debris = []; this.scraps = []; this.gone.clear(); this.kill = this.chase = this.chaseFrom = null;
@@ -190,7 +192,7 @@ export class Stage {
       this.scatter(e, 34, 3.4, null, 46);
       const stern = createSubmarine();
       stern.userData.scars(e.sc);
-      for (const [o, side] of [[w.o, 1], [stern, -1]]) { o.userData.crush(1); o.userData.half(side); }
+      for (const [o, from, to] of [[w.o, -99, -5], [stern, -5, 99]]) { o.userData.crush(1); o.userData.slice(from, to); }
       this.scene.add(stern);
       this.wrecks.push({ o: stern, e: { ...e, sink: 9, spin: 0.16, drift: -9 }, t: 0.01 });
       Object.assign(e, { sink: 11, spin: -0.2, drift: 7 });
@@ -296,7 +298,8 @@ export class Stage {
     u.age = Math.max(u.age, d.age);
   }
 
-  wreck(e) { this.wrecks.push({ o: null, e: { h: Math.random() * 6, p: 0, r: 0, v: 0, ...e }, t: 0 }); }
+  // Sunk by a weapon, flooding or a collision: it comes apart to suit (see breakup.js)
+  wreck(key, e) { this.gone.add(key); this.doomed = this.breakup.start(e); }
 
   update(dt, state, camTarget) {
     this.time += dt;
@@ -307,6 +310,7 @@ export class Stage {
       for (const c of state.c) if (c.l === 2 && c.alive) this.drawSub('s' + c.k, c, seen, dt);
       for (const t of state.tp) {
         const o = this.place('t' + t.i, createTorpedo, t, seen);
+        o.userData.animate(dt);
         o.userData.trail += dt * 85;
         while (o.userData.trail >= 1) {
           o.userData.trail -= 1;
@@ -324,16 +328,16 @@ export class Stage {
     for (const [k, o] of this.objects) if (!seen.has(k)) { this.scene.remove(o); o.userData.dispose?.(); if (o.isPoints) o.geometry.dispose(); this.objects.delete(k); }
 
     this.drift(dt);
+    this.breakup.update(dt);
     for (const w of [...this.wrecks]) if (w.crush) this.crushStep(w, dt);
     this.wrecks = this.wrecks.filter((w) => {
       if (w.crush) return true;
-      if (!w.o) { w.o = createSubmarine(); w.o.userData.scars(w.e.sc); this.scene.add(w.o); }
       w.t += dt;
       const e = w.e;
-      if (e.spin) { e.p += e.spin * dt * Math.exp(-w.t * 0.12); e.r += e.spin * dt; } else { e.p = Math.max(-0.75, e.p - dt * 0.09); e.r += dt * 0.07; }
-      const along = e.drift ? e.drift * Math.exp(-w.t * 0.5) : 4;
+      e.p += e.spin * dt * Math.exp(-w.t * 0.12); e.r += e.spin * dt;
+      const along = e.drift * Math.exp(-w.t * 0.5);
       const floor = this.terrain.heightAt(e.x, e.z) + 5;
-      if (e.y > floor) { e.y -= (e.sink ?? Math.min(13, 3 + w.t * 2)) * dt; e.x += Math.sin(e.h) * along * dt; e.z -= Math.cos(e.h) * along * dt; }
+      if (e.y > floor) { e.y -= e.sink * dt; e.x += Math.sin(e.h) * along * dt; e.z -= Math.cos(e.h) * along * dt; }
       w.o.position.set(e.x, e.y, e.z);
       w.o.rotation.set(e.p, -e.h, -e.r);
       if (w.t < 25) for (let n = dt * 90; Math.random() < n; n--) fx.emit('bubble', e.x + Math.random() * 30 - 15, e.y + 4, e.z + Math.random() * 30 - 15, 0, 4, 0, 1 + Math.random() * 2.5, 4, 0.5, 0.7);
@@ -349,7 +353,7 @@ export class Stage {
     else if (this.chase) this.chaseCamera(dt, this.chase);
     else if (camTarget) { this.chaseFrom = null; this.moveCamera(dt, camTarget); }
     this.eyeAt = camTarget;
-    if (this.kill && !this.kill.over && this.time > (this.nextChirp ?? 0)) { // the torpedo's own seeker lights its way
+    if (this.kill && !this.kill.over && this.kill.last.y < 0 && this.time > (this.nextChirp ?? 0)) { // the torpedo's own seeker lights its way
       this.nextChirp = this.time + 1.5; this.sonar.scan(this.kill.last.x, this.kill.last.y, this.kill.last.z, 420, 0.8);
     }
     this.sonar.update();
@@ -360,19 +364,39 @@ export class Stage {
   }
 
   // Behind the torpedo's tail, then holding back just before it strikes so the hit can be seen
+  // Rides behind a torpedo or missile that is about to sink its target, then stands off to one side for
+  // the hit and circles slowly while the submarine comes apart.
   killCamera(dt, k) {
-    const cam = this.camera, t = k.last, to = k.prey ?? t, cp = Math.cos(t.p);
+    const cam = this.camera, t = k.last, to = k.prey ?? t, cp = Math.cos(t.p), air = t.y > 1 && !k.over;
     const dx = Math.sin(t.h) * cp, dy = Math.sin(t.p), dz = -Math.cos(t.h) * cp;
     const gap = Math.hypot(to.x - t.x, to.y - t.y, to.z - t.z);
-    if (this.killFrom?.id !== k.id) this.killFrom = { id: k.id, held: false, look: new THREE.Vector3(t.x + dx * 60, t.y + dy * 60, t.z + dz * 60) };
-    const c = this.killFrom;
-    if (k.over || (k.prey && gap < 62)) c.held = true;
-    if (!c.held) cam.position.set(t.x - dx * 17 - dz * 4.5, t.y - dy * 17 + 4.2, t.z - dz * 17 + dx * 4.5);
-    else { cam.position.x -= dx * dt * 3; cam.position.z -= dz * dt * 3; cam.position.y += dt * 1.2; }
-    if (t.y < -7) cam.position.y = Math.min(cam.position.y, -4.5);
+    if (this.killFrom?.id !== k.id) this.killFrom = { id: k.id, held: false, look: new THREE.Vector3(t.x + dx * 60, t.y + dy * 60, t.z + dz * 60), pull: 0 };
+    const c = this.killFrom, want = (this.tmp2 ??= new THREE.Vector3());
+    if (!c.held && (k.over || (k.missile ? !air : k.prey && gap < 62))) {
+      c.held = true;
+      // Broadside to the target, on the side the weapon came from
+      const h = k.preyH ?? t.h, side = Math.sin(t.h - h) > 0 ? -1 : 1, far = 88;
+      const vx = Math.cos(h) * side * 0.93 - Math.sin(h) * 0.36, vz = Math.sin(h) * side * 0.93 + Math.cos(h) * 0.36;
+      c.angle = Math.atan2(vz, vx); c.far = far;
+      if (k.missile) { cam.position.set(to.x + vx * far, Math.min(to.y + 16, -5), to.z + vz * far); c.look.set(to.x, to.y + 10, to.z); }
+    }
+    if (!c.held) {
+      const back = k.missile ? 23 : 17, up = k.missile ? 6 : 4.2, side = k.missile ? 7 : 4.5;
+      cam.position.set(t.x - dx * back - Math.cos(t.h) * -side, t.y - dy * back + up, t.z - dz * back + Math.sin(t.h) * side);
+      if (k.missile) cam.position.y = Math.max(cam.position.y, waveHeight(cam.position.x, cam.position.z, this.time) + 3.5);
+    } else {
+      const mid = (this.tmp4 ??= new THREE.Vector3()).set(to.x, to.y, to.z);
+      if (k.over && this.doomed) this.breakup.middle(this.doomed, mid);
+      if (k.over) { c.pull = Math.min(1, c.pull + dt * 0.3); c.angle += dt * 0.075; }
+      const r = c.far + 14 * c.pull, ease = 1 - Math.exp(-dt * (k.over ? 1.3 : 2.4));
+      cam.position.x += (mid.x + Math.cos(c.angle) * r - cam.position.x) * ease; cam.position.z += (mid.z + Math.sin(c.angle) * r - cam.position.z) * ease;
+      cam.position.y += (Math.min(mid.y + 17, to.y + 30) - cam.position.y) * ease;
+      want.copy(mid);
+    }
+    if (!air && t.y < 1) cam.position.y = Math.min(cam.position.y, -4.5);
     cam.position.y = Math.max(cam.position.y, this.terrain.heightAt(cam.position.x, cam.position.z) + 3);
-    const want = (this.tmp2 ??= new THREE.Vector3()).set(k.prey ? to.x : t.x + dx * 60, k.prey ? to.y : t.y + dy * 60, k.prey ? to.z : t.z + dz * 60);
-    c.look.lerp(want, 1 - Math.exp(-dt * 6));
+    if (!c.held) want.set(k.prey ? to.x : t.x + dx * 60, k.prey ? to.y : t.y + dy * 60, k.prey ? to.z : t.z + dz * 60);
+    c.look.lerp(want, 1 - Math.exp(-dt * (k.over ? 3 : 6)));
     if (Math.abs(cam.fov - 52) > 0.05) { cam.fov = 52; cam.updateProjectionMatrix(); }
     cam.lookAt(c.look);
     this.shake = Math.max(0, this.shake - dt * 1.3);
@@ -449,9 +473,9 @@ export class Stage {
     const light = under ? Math.exp(Math.min(0, c.y) / 102) : 1, k = 1 - light;
     shared.uLight.value = light;
     // How far you can see: hundreds of metres near the surface, down to a small pool of light by 150 m
-    const eye = this.kill ? this.kill.last : this.eyeAt;
+    const k0 = this.kill, eye = k0 ? (this.killFrom?.held && k0.over && this.doomed ? this.breakup.middle(this.doomed, (this.tmp5 ??= new THREE.Vector3())) : (this.killFrom?.held && k0.prey) || k0.last) : this.eyeAt;
     if (eye) shared.uEye.value.set(eye.x, eye.y, eye.z); else shared.uEye.value.copy(c);
-    shared.uSee.value = (this.kill ? 230 : 125) + 1250 * Math.exp(Math.min(0, shared.uEye.value.y) / 102) ** 2.5;
+    shared.uSee.value = (this.kill ? 250 : 125) + 1250 * Math.exp(Math.min(0, shared.uEye.value.y) / 102) ** 2.5;
     const a = under ? SHALLOW : ABOVE, b = under ? DEEP : ABOVE;
     lerp3(shared.uFog.value, a.fog, b.fog, k);
     lerp3(shared.uUp.value, a.up, b.up, k);

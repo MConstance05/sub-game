@@ -5,251 +5,100 @@ import { shared } from './water.js';
 
 let podMaterial;
 import { throughWater } from './seabed.js';
-import { HULL_RADIUS, MAX_SCARS, radiusAt, hullPoint, hullMaterial, tornPlates } from './hull.js';
+import { MAX_SCARS, hullPoint, hullMaterial, tornPlates, bendAt } from './hull.js';
+import { DECK, SAIL_Z, hullTexture, tileTexture, hullGeometry, finGeometry, buildSail, buildFittings, buildRotor, buildMasts, buildInnards } from './fittings.js';
 
-const R = HULL_RADIUS;
 let kit;
 
-function hullTexture() {
-  const c = document.createElement('canvas');
-  c.width = 2048; c.height = 1024; // x runs along the hull, y around it
-  const g = c.getContext('2d');
-  const b = document.createElement('canvas');
-  b.width = c.width; b.height = c.height;
-  const h = b.getContext('2d');
-  let seed = 99;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  g.fillStyle = '#2b3034'; g.fillRect(0, 0, 2048, 1024);
-  h.fillStyle = '#808080'; h.fillRect(0, 0, 2048, 1024);
-  // Sound-absorbing tiles, each a slightly different shade, a few replaced or worn
-  const tw = 32, th = 32;
-  for (let y = 0; y < 1024; y += th) {
-    for (let x = 0; x < 2048; x += tw) {
-      const v = rnd();
-      g.fillStyle = v > 0.985 ? 'rgba(120,128,130,0.28)' : v > 0.5 ? `rgba(255,255,255,${rnd() * 0.045})` : `rgba(0,0,0,${rnd() * 0.16})`;
-      g.fillRect(x, y, tw, th);
-      h.fillStyle = v > 0.985 ? '#6a6a6a' : `rgb(${126 + rnd() * 8},${126 + rnd() * 8},${126 + rnd() * 8})`;
-      h.fillRect(x, y, tw, th);
-    }
-  }
-  g.strokeStyle = 'rgba(0,0,0,0.35)'; h.strokeStyle = '#5c5c5c'; g.lineWidth = 1; h.lineWidth = 1.5;
-  for (const k of [g, h]) {
-    k.beginPath();
-    for (let x = 0; x <= 2048; x += tw) { k.moveTo(x, 0); k.lineTo(x, 1024); }
-    for (let y = 0; y <= 1024; y += th) { k.moveTo(0, y); k.lineTo(2048, y); }
-    k.stroke();
-  }
-  // Red-brown anti-fouling paint on the lower hull; the keel is at the middle of the texture
-  const red = g.createLinearGradient(0, 300, 0, 724);
-  red.addColorStop(0, 'rgba(82,34,27,0)'); red.addColorStop(0.03, 'rgba(82,34,27,0.93)');
-  red.addColorStop(0.97, 'rgba(82,34,27,0.93)'); red.addColorStop(1, 'rgba(82,34,27,0)');
-  g.fillStyle = red; g.fillRect(0, 300, 2048, 424);
-  // Salt and slime streaks running down from the waterline
-  for (let i = 0; i < 900; i++) {
-    const up = rnd() < 0.5, x = rnd() * 2048, len = 20 + rnd() * 130;
-    const y = up ? 300 - rnd() * 60 : 724 + rnd() * 60;
-    const s = g.createLinearGradient(0, y, 0, y + (up ? len : -len));
-    const col = rnd() < 0.6 ? '150,160,150' : '20,22,20';
-    s.addColorStop(0, `rgba(${col},${0.05 + rnd() * 0.12})`); s.addColorStop(1, `rgba(${col},0)`);
-    g.fillStyle = s; g.fillRect(x, Math.min(y, y + (up ? len : -len)), 1 + rnd() * 5, len);
-  }
-  const map = new THREE.CanvasTexture(c);
-  map.colorSpace = THREE.SRGBColorSpace;
-  const bump = new THREE.CanvasTexture(b);
-  for (const t of [map, bump]) { t.anisotropy = 8; t.wrapS = t.wrapT = THREE.RepeatWrapping; }
-  return { map, bump };
-}
-
-function hullGeometry() {
-  const seg = 48, rows = 110, pos = [], uv = [], idx = [];
-  for (let j = 0; j <= rows; j++) {
-    // Pack more rows into the rounded bow
-    const t = j / rows, z = t < 0.25 ? -55 + 16 * (t / 0.25) ** 2 : -39 + ((t - 0.25) / 0.75) * 89;
-    const r = radiusAt(z);
-    for (let i = 0; i <= seg; i++) {
-      const a = (i / seg) * Math.PI * 2; // 0 = top, half way = keel
-      let y = Math.cos(a) * r;
-      y = Math.min(y, R * 0.965); // flat walking deck, running out where the hull narrows
-      pos.push(Math.sin(a) * r, y, z);
-      uv.push((z + 55) / 110, i / seg);
-    }
-  }
-  const w = seg + 1;
-  for (let j = 0; j < rows; j++) for (let i = 0; i < seg; i++) { const a = j * w + i; idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
-
-// A streamlined fin: rounded leading edge, sharp trailing edge, optionally tapering and swept
-function finGeometry({ chord, tip = chord, thick, span, sweep = 0, cap = 0.25 }) {
-  const outline = [];
-  const n = 14;
-  for (let i = 0; i <= n; i++) { const t = i / n; outline.push([t, (0.2969 * Math.sqrt(t) - 0.126 * t - 0.3516 * t * t + 0.2843 * t ** 3 - 0.1036 * t ** 4) * 5]); }
-  const loop = [...outline.map(([t, w]) => [t, w / 2]), ...outline.slice(1, -1).reverse().map(([t, w]) => [t, -w / 2])];
-  const m = loop.length, levels = [[0, 1], [0.25, 1], [0.5, 1], [0.75, 1], [1 - cap * 0.25, 1], [1 - cap * 0.08, 0.86], [1, 0.55]];
-  const pos = [], uv = [], idx = [];
-  for (const [h, squeeze] of levels) {
-    const c = chord + (tip - chord) * h;
-    for (const [t, w] of loop) {
-      const tt = 0.5 + (t - 0.5) * (0.4 + 0.6 * squeeze);
-      pos.push(w * thick * squeeze * (c / chord), h * span, (tt - 0.5) * c + sweep * h);
-      uv.push(t * chord * 0.012, h * span * 0.022);
-    }
-  }
-  for (let l = 0; l < levels.length - 1; l++) for (let i = 0; i < m; i++) { const a = l * m + i, b = l * m + ((i + 1) % m); idx.push(a, a + m, b, b, a + m, b + m); }
-  const top = (levels.length - 1) * m;
-  for (let i = 1; i < m - 1; i++) idx.push(top, top + i + 1, top + i);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
-
 function buildKit() {
-  const { map, bump } = hullTexture();
+  const { map, bump } = hullTexture(), tiles = tileTexture();
   const m = (o) => throughWater(new THREE.MeshStandardMaterial(o));
   return {
-    paint: { map, bumpMap: bump, bumpScale: 1, roughness: 0.8, metalness: 0 },
+    paint: { map, bumpMap: bump, bumpScale: 1, roughness: 0.78, metalness: 0 },
+    tiles: { map: tiles, bumpMap: tiles, bumpScale: 0.6, vertexColors: true, roughness: 0.78, metalness: 0 },
+    parts: hullMaterial({ map: tiles, vertexColors: true, roughness: 0.75, metalness: 0 }, null, true), // never damaged itself
     ripped: m({ color: 0x3a3a39, roughness: 0.6, metalness: 0.5, side: THREE.DoubleSide }),
-    plain: m({ color: 0x23282c, roughness: 0.78, metalness: 0, side: THREE.DoubleSide }),
-    red: m({ color: 0x54251d, roughness: 0.7, side: THREE.DoubleSide }),
-    dark: m({ color: 0x14171a, roughness: 0.75 }),
-    metal: m({ color: 0x8a8d86, roughness: 0.35, metalness: 0.85, side: THREE.DoubleSide }),
-    bronze: m({ color: 0x8a6a3a, roughness: 0.36, metalness: 0.85, side: THREE.DoubleSide }),
-    glass: m({ color: 0x0c1418, roughness: 0.08, metalness: 0.6 }),
-    white: m({ color: 0xb9bdb8, roughness: 0.8 }),
-    hull: hullGeometry(),
-    sail: finGeometry({ chord: 15, tip: 14.2, thick: 3.1, span: 7.4, sweep: 0.3, cap: 0.3 }),
-    fillet: finGeometry({ chord: 18.5, tip: 15.2, thick: 5.4, span: 1.5, sweep: 0.2, cap: 0.01 }),
-    plane: finGeometry({ chord: 3.6, tip: 2.6, thick: 0.62, span: 5.2, sweep: 0.7 }),
-    tail: finGeometry({ chord: 5.6, tip: 3.8, thick: 0.95, span: 6.4, sweep: 1.4 }),
-    end: finGeometry({ chord: 4.2, tip: 3.4, thick: 0.4, span: 3.2, sweep: 0.3 }),
+    plain: m({ map: tiles, color: 0x24292d, roughness: 0.78, metalness: 0, side: THREE.DoubleSide }),
+    red: m({ map: tiles, color: 0x4a211a, roughness: 0.7, side: THREE.DoubleSide }),
+    hull: hullGeometry(), sail: buildSail(), fittings: buildFittings(), rotor: buildRotor(), masts: buildMasts(),
+    plane: finGeometry({ chord: 3.6, tip: 2.6, thick: 0.62, span: 5.2, sweep: 0.7, n: 20 }),
+    tail: finGeometry({ chord: 4.2, tip: 3.0, thick: 0.72, span: 6.4, sweep: 1.2, n: 20 }),
   };
 }
 
-// Something fixed to the hull and sharing its material, so that holes cut through it as well
-const fittings = new Map();
-function fitting(make, x, y, z) {
-  const key = `${x},${y},${z}`;
-  if (!fittings.has(key)) {
-    const g = make(), uv = g.attributes.uv;
-    g.translate(x, y, z);
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.1016, 0.0469); // the middle of one plain tile
-    fittings.set(key, g);
-  }
-  return fittings.get(key);
-}
-
+// Everything drawn is shared between boats; only the damage on the skin belongs to each one
 export function createSubmarine() {
   kit ??= buildKit();
-  const k = kit;
-  const g = new THREE.Group();
+  const k = kit, g = new THREE.Group();
   const add = (geo, mat, x = 0, y = 0, z = 0, parent = g) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); parent.add(o); return o; };
-  const skin = hullMaterial(k.paint), damage = skin.userData.damage;
-  add(k.hull, skin);
+  const skin = hullMaterial(k.paint), damage = skin.userData.damage, plating = hullMaterial(k.tiles, damage, true);
+  add(k.hull, skin); add(k.fittings, plating);
+  const sail = add(k.sail, plating);
 
-  const deck = R * 0.965;
-  add(k.fillet, k.plain, 0, deck - 0.75, -14.5);
-  add(k.sail, k.plain, 0, deck - 0.2, -14.5);
-  // Bridge opening and windows at the top front of the sail
-  add(new THREE.BoxGeometry(1.5, 0.2, 2.6), k.dark, 0, deck + 7.12, -17.4);
-  for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.06, 0.32, 0.9), k.glass, s * 1.17, deck + 6.15, -18.4);
-
-  // Masts rise when near the surface
-  const masts = new THREE.Group();
-  [[0, -15.6, 0.24, 6.2], [0.42, -14.2, 0.16, 7.2], [-0.42, -13.9, 0.2, 5.2], [0, -12.5, 0.3, 4.2], [0.3, -11.3, 0.12, 6.4]].forEach(([x, z, r, h], i) => {
-    add(new THREE.CylinderGeometry(r, r * 1.15, h, 10), k.plain, x, h / 2 - 5, z, masts);
-    if (i < 3) add(new THREE.CylinderGeometry(r * 1.7, r * 1.4, 0.8, 10), i ? k.dark : k.glass, x, h - 5, z, masts);
-  });
-  masts.position.y = deck + 6.5;
-  g.add(masts);
-
-  // Two rows of missile hatches forward of the sail, plus deck hatches
-  for (let i = 0; i < 12; i++) {
-    const h = add(new THREE.CylinderGeometry(0.8, 0.8, 0.26, 28), k.plain, i % 2 ? 0.93 : -0.93, deck - 0.07, -24.6 - Math.floor(i / 2) * 1.95); // sunk far enough to meet the hull where it curves away
-    add(new THREE.TorusGeometry(0.81, 0.045, 6, 32), k.dark, 0, 0.11, 0, h).rotation.x = Math.PI / 2;
-  }
-  for (const z of [2, 21]) {
-    add(new THREE.CylinderGeometry(0.75, 0.8, 0.18, 18), k.plain, 0, deck + 0.05, z);
-    add(new THREE.TorusGeometry(1.15, 0.06, 6, 28), k.white, 0, deck + 0.03, z).rotation.x = Math.PI / 2;
-  }
-  for (let i = 0; i < 8; i++) for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.12, 0.12, 0.35, 8), k.dark, s * 1.9, deck - 0.05, -8 + i * 5.4);
-  // Flank sonar panels and the towed-array tube
-  for (const s of [-1, 1]) {
-    for (const z of [-26, -2, 13]) add(fitting(() => new THREE.CapsuleGeometry(1.15, 7, 4, 14).scale(0.55, 1, 1).rotateX(Math.PI / 2), s * (R - 0.42), -0.7, z), skin);
-    // Torpedo tube doors
-    for (const y of [0.4, -1.5]) { const d = add(new THREE.CircleGeometry(0.62, 20), k.dark, s * 4.62, y, -45.1); d.rotation.y = s * 1.12; }
-  }
-  add(fitting(() => new THREE.CapsuleGeometry(0.32, 44, 4, 10).rotateX(Math.PI / 2), 2.6, deck - 0.75, 2), skin);
-
-  const bow = [];
+  const masts = add(k.masts, k.parts); // they rise near the surface
+  masts.position.y = DECK + 1.6;
+  const prop = add(k.rotor, k.parts, 0, 0, 52.1);
+  // Control surfaces that move
+  const bow = [], rudders = [], sterns = [];
   for (const s of [-1, 1]) { const p = add(k.plane, k.plain, s * 4.7, 1.9, -36); p.rotation.z = -s * Math.PI / 2; bow.push(p); }
-  // Tail: rudders above and below, stern planes with end plates
-  const rudders = [], sterns = [];
-  const top = add(k.tail, k.plain, 0, 1.6, 42.5); rudders.push(top);
-  const low = add(k.tail, k.red, 0, -1.6, 42.5); low.rotation.z = Math.PI; low.scale.y = 0.92; rudders.push(low);
-  for (const s of [-1, 1]) {
-    const p = add(k.tail, k.plain, s * 1.6, 0, 42.5); p.rotation.z = -s * Math.PI / 2; sterns.push(p);
-    const e = add(k.end, k.plain, s * 7.9, -1.6, 43.9);
-    e.userData.fixed = true;
-  }
-  // Pump-jet: a shroud around a many-bladed rotor
-  const shroud = add(new THREE.CylinderGeometry(3.05, 2.55, 5, 40, 1, true), k.plain, 0, 0, 51.6); shroud.rotation.x = -Math.PI / 2;
-  add(new THREE.TorusGeometry(3.05, 0.13, 8, 40), k.plain, 0, 0, 49.1);
-  add(new THREE.TorusGeometry(2.55, 0.1, 8, 40), k.metal, 0, 0, 54.1);
-  for (let i = 0; i < 8; i++) { const v = add(new THREE.BoxGeometry(0.1, 2.2, 1.6), k.plain); v.position.set(Math.sin((i * Math.PI) / 4) * 1.9, Math.cos((i * Math.PI) / 4) * 1.9, 50); v.rotation.z = -(i * Math.PI) / 4; }
-  const prop = new THREE.Group();
-  add(new THREE.ConeGeometry(0.85, 4.2, 20), k.bronze, 0, 0, 1.4, prop).rotation.x = Math.PI / 2;
-  for (let i = 0; i < 11; i++) {
-    const a = (i / 11) * Math.PI * 2, blade = new THREE.Group();
-    const q = add(new THREE.BoxGeometry(0.85, 1.85, 0.09), k.bronze, 0, 1.45, 0, blade);
-    q.rotation.y = 0.75;
-    blade.rotation.z = a;
-    prop.add(blade);
-  }
-  prop.position.z = 52.3;
-  g.add(prop);
+  rudders.push(add(k.tail, k.plain, 0, 1.6, 43));
+  const low = add(k.tail, k.red, 0, -1.6, 43); low.rotation.z = Math.PI; low.scale.y = 0.92; rudders.push(low);
+  for (const s of [-1, 1]) { const p = add(k.tail, k.plain, s * 1.6, 0, 43); p.rotation.z = -s * Math.PI / 2; sterns.push(p); }
+  const movers = [prop, ...bow, ...rudders, ...sterns], fixed = new Map(movers.map((o) => [o, o.position.clone()]));
 
   // Hits: [distance along the hull, angle, size]. The hull shader cuts the holes, plates go round them
   let known = 0, plates = [];
-  g.userData.scars = (list = []) => {
-    if (list.length === known && list.at(-1)?.[0] === g.userData.newest) return;
-    known = list.length; g.userData.newest = list.at(-1)?.[0];
+  const u = g.userData;
+  u.scars = (list = []) => {
+    if (list.length === known && list.at(-1)?.[0] === u.newest) return;
+    known = list.length; u.newest = list.at(-1)?.[0];
     for (const p of plates) { g.remove(p); p.geometry.dispose(); }
-    plates = list.map((q) => tornPlates(q, k.ripped));
+    plates = list.map((q) => { const o = tornPlates(q, k.ripped); o.userData.z = q[0]; return o; });
     if (plates.length) g.add(...plates);
     for (let i = 0; i < MAX_SCARS; i++) { const q = list[i], v = damage.uScars.value[i]; if (q) { const p = hullPoint(q[0], q[1]); v.set(p.x, p.y, p.z, q[2]); } else v.set(0, 0, 0, 0); }
   };
-  // 0 is whole, 1 is crushed flat; everything bolted to the hull is dragged in with it
-  let rest = null;
-  g.userData.crush = (c) => {
+  // 0 is whole, 1 is crushed flat; everything that moves on the hull is dragged in with it
+  u.crush = (c) => {
     damage.uCrush.value = c;
-    rest ??= g.children.filter((o) => o.material !== skin).map((o) => ({ o, p: o.position.clone(), s: o.scale.clone(), r: o.rotation.z }));
-    for (const [i, q] of rest.entries()) {
-      const near = Math.min(1, Math.max(0, c * 2 - Math.abs(q.p.z + 4) / 55)), side = Math.sin(i * 12.9);
-      q.o.position.set(q.p.x * (1 - 0.5 * near), q.p.y * (1 - 0.52 * near), q.p.z * (1 - 0.16 * c));
-      q.o.scale.copy(q.s).multiplyScalar(1 - 0.22 * near); q.o.rotation.z = q.r + side * 0.35 * near;
+    for (const [i, o] of movers.entries()) {
+      const p = fixed.get(o), near = Math.min(1, Math.max(0, c * 2 - Math.abs(p.z + 4) / 55));
+      o.position.set(p.x * (1 - 0.5 * near), p.y * (1 - 0.52 * near), p.z * (1 - 0.16 * c));
+      o.scale.setScalar(1 - 0.22 * near); if (o !== prop) o.rotation.x = Math.sin(i * 12.9) * 0.6 * near;
     }
+    if (c > 0.3) masts.visible = false;
   };
-  // Keep only the bow half (1) or the stern half (-1)
-  g.userData.half = (side) => { damage.uCut.value = side; for (const o of g.children) if (o.material !== skin) o.visible = (o.position.z + 5) * side < 0; };
-  g.userData.dispose = () => { skin.dispose(); for (const p of plates) p.geometry.dispose(); };
+  // A back that is about to break: up in the middle when `amount` is above zero, sagging below it
+  u.bend = (z0, amount) => {
+    damage.uBend.value.set(z0, amount);
+    for (const o of [...movers, ...plates, masts]) { const p = fixed.get(o); o.position.y = (p?.y ?? (o === masts ? DECK + 1.6 : 0)) + bendAt(p?.z ?? o.userData.z ?? SAIL_Z, z0, amount); }
+  };
+  // Keep only the part of the hull between two places, with its insides showing at the broken ends
+  u.slice = (from, to, sailToo = true) => {
+    damage.uCut.value.set(from, to);
+    const has = (z) => z > from && z < to;
+    for (const o of [...movers, ...plates]) o.visible = has(o.userData.z ?? o.position.z);
+    sail.visible = masts.visible = sailToo && has(SAIL_Z);
+    for (const [z, s] of [[from, -1], [to, 1]]) if (Math.abs(z) < 50) { const o = add(buildInnards(z, s, Math.abs(Math.round(z)) + 1), k.parts); o.userData.own = true; }
+  };
+  u.burn = (v) => { damage.uBurn.value = v; };
+  u.dispose = () => { skin.dispose(); plating.dispose(); for (const o of g.children) if (o.userData.own) o.geometry.dispose(); for (const p of plates) p.geometry.dispose(); };
 
   g.rotation.order = 'YXZ';
-  g.userData.animate = (dt, { speed = 0, rudder = 0, climb = 0, depth = 100 }) => {
+  u.animate = (dt, { speed = 0, rudder = 0, climb = 0, depth = 100 }) => {
     prop.rotation.z += dt * speed * 0.55;
     for (const r of rudders) r.rotation.y = (r === low ? 1 : -1) * rudder * 0.5;
-    sterns.forEach((p) => { p.rotation.x = climb * 0.4; });
-    bow.forEach((p) => { p.rotation.x = -climb * 0.35; });
-    const up = depth < 17 ? 4.6 : 0;
-    masts.position.y += (deck + 1.6 + up - masts.position.y) * Math.min(1, dt * 0.9);
+    for (const p of sterns) p.rotation.x = climb * 0.4;
+    for (const p of bow) p.rotation.x = -climb * 0.35;
+    masts.position.y += (DECK + 1.6 + (depth < 17 ? 4.6 : 0) - masts.position.y) * Math.min(1, dt * 0.9);
   };
+  return g;
+}
+
+// The sail on its own, for when it is blown off
+export function createSail() {
+  kit ??= buildKit();
+  const g = new THREE.Group(), o = new THREE.Mesh(kit.sail, kit.parts);
+  o.position.set(0, -DECK - 3.5, -SAIL_Z); g.add(o); g.rotation.order = 'YXZ';
   return g;
 }
 
@@ -266,12 +115,43 @@ export function createScrap() {
   return new THREE.Mesh(scrapShape, kit.ripped);
 }
 
+// A heavyweight torpedo: flat sonar nose, green body with its joints and markings, brass afterbody,
+// four fins and a ducted rotor. Drawn larger than life so that it can be seen.
+function torpedoSkin() {
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 256; // x runs along the body
+  const g = c.getContext('2d');
+  g.fillStyle = '#27382c'; g.fillRect(0, 0, 2048, 256);
+  for (let i = 0; i < 420; i++) { g.fillStyle = `rgba(${i % 3 ? '10,16,12' : '170,185,170'},${0.02 + 0.05 * Math.abs(Math.sin(i * 7.3))})`; g.fillRect((i * 331.7) % 2048, (i * 67.3) % 256, 20 + ((i * 43) % 180), 1 + (i % 4)); }
+  g.fillStyle = '#0b0d0e'; g.fillRect(0, 0, 150, 256); // rubber window over the seeker
+  g.fillStyle = '#b8862c'; g.fillRect(190, 0, 26, 256); g.fillStyle = '#b4472a'; g.fillRect(232, 0, 14, 256);
+  g.fillStyle = '#6f5630'; g.fillRect(1610, 0, 438, 256);
+  for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(50,34,14,${0.05 + 0.1 * Math.abs(Math.sin(i * 3.1))})`; g.fillRect(1610 + ((i * 97) % 420), (i * 53) % 256, 14 + (i % 40), 2 + (i % 5)); }
+  for (const x of [150, 520, 555, 980, 1310, 1610, 1790]) { g.fillStyle = 'rgba(0,0,0,0.65)'; g.fillRect(x, 0, 4, 256); g.fillStyle = 'rgba(210,220,205,0.22)'; g.fillRect(x + 4, 0, 2, 256); for (let y = 6; y < 256; y += 16) { g.fillStyle = 'rgba(190,195,185,0.55)'; g.fillRect(x + 11, y, 4, 4); } }
+  g.fillStyle = 'rgba(0,0,0,0.4)'; for (const [x, y] of [[640, 40], [1100, 150], [1420, 60]]) { g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 2; g.strokeRect(x, y, 90, 44); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return t;
+}
+function buildTorpedoKit() {
+  const m = (o) => throughWater(new THREE.MeshStandardMaterial(o)), r = 0.5;
+  const line = [[0, -4.4], [0.27, -4.4], [0.33, -4.38], [0.4, -4.3], [0.45, -4.17], [0.485, -3.95], [r, -3.6], [r, 2.35], [0.485, 2.7], [0.43, 3.15], [0.34, 3.6], [0.27, 3.95], [0.25, 4.15]];
+  const body = new THREE.LatheGeometry(line.map(([x, y]) => new THREE.Vector2(Math.max(0.001, x), y)), 48), uv = body.attributes.uv, pos = body.attributes.position;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getY(i) + 4.4) / 8.6, uv.getX(i) * 2);
+  body.rotateX(Math.PI / 2);
+  const duct = new THREE.LatheGeometry([[0.52, 3.75], [0.56, 3.82], [0.565, 4.0], [0.5, 4.5], [0.48, 4.5], [0.49, 4.1], [0.5, 3.8], [0.52, 3.75]].map(([x, y]) => new THREE.Vector2(x, y)), 40); duct.rotateX(Math.PI / 2);
+  return {
+    body, duct, skin: m({ map: torpedoSkin(), roughness: 0.42, metalness: 0.3 }), brass: m({ color: 0x5f4a2b, roughness: 0.45, metalness: 0.6, side: THREE.DoubleSide }), steel: m({ color: 0x5b6263, roughness: 0.4, metalness: 0.7 }),
+    fin: finGeometry({ chord: 0.85, tip: 0.5, thick: 0.09, span: 0.5, sweep: 0.2 }), flap: finGeometry({ chord: 0.32, tip: 0.26, thick: 0.06, span: 0.42, sweep: 0.05 }), blade: new THREE.BoxGeometry(0.17, 0.27, 0.02), wire: new THREE.CylinderGeometry(0.07, 0.09, 0.5, 12),
+  };
+}
+let torpedoKit;
 export function createTorpedo() {
-  kit ??= buildKit();
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 7.4, 6, 16), kit.dark); body.rotation.x = Math.PI / 2; g.add(body);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 1.1, 16), (kit.band ??= throughWater(new THREE.MeshStandardMaterial({ color: 0xb8541f, roughness: 0.5 })))); band.rotation.x = Math.PI / 2; band.position.z = -2.6; g.add(band);
-  for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.5, 0.9), kit.metal); f.position.z = 3.9; f.rotation.z = (i * Math.PI) / 2; f.translateY(0.55); g.add(f); }
+  const k = (torpedoKit ??= buildTorpedoKit()), g = new THREE.Group(), add = (geo, mat, x = 0, y = 0, z = 0, to = g) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); to.add(o); return o; };
+  add(k.body, k.skin); add(k.duct, k.brass);
+  add(k.wire, k.steel, 0, 0, 4.5).rotation.x = Math.PI / 2; // the guidance wire pays out here
+  for (let i = 0; i < 4; i++) { const f = new THREE.Group(); f.rotation.z = (i * Math.PI) / 2; add(k.fin, k.brass, 0, 0.36, 3.35, f); add(k.flap, k.steel, 0, 0.42, 3.95, f); g.add(f); }
+  const rotor = new THREE.Group(); rotor.position.z = 4.2; g.add(rotor);
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.28319, b = add(k.blade, k.brass, -Math.sin(a) * 0.36, Math.cos(a) * 0.36, 0, rotor); b.rotation.set(0, 0, a); b.rotateY(0.7); }
+  g.userData.animate = (dt) => { rotor.rotation.z += dt * 31; };
   g.rotation.order = 'YXZ';
   return g;
 }

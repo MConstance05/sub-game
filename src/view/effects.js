@@ -133,8 +133,15 @@ export function createEffects(scene) {
   }
 
   return {
-    emit, burst, foamPatch,
+    emit, burst, foamPatch, flash,
     explosion(x, y, z, kind) {
+      if (kind === 'land') { // a warhead against rock: fireball, earth thrown up and a tall column of smoke
+        flash(x, y + 4, z, 120000, 0.6);
+        burst('fire', 130, x, y + 3, z, 34, 11, 1.2, { growth: 1.7, up: 12, spread: 3 });
+        burst('smoke', 110, x, y + 4, z, 20, 14, 8, { growth: 2.8, up: 14, alpha: 0.75, spread: 5 });
+        for (let i = 0; i < 90; i++) { const h = Math.random(); emit('smoke', x + rand(-6, 6), y + h * 10, z + rand(-6, 6), rand(-4, 4), 12 + h * 26, rand(-4, 4), rand(5, 10), rand(7, 13), 2.6, 0.6); }
+        return;
+      }
       if (kind === 'air' || y > 1) {
         flash(x, y, z, 90000, 0.5);
         burst('fire', 90, x, y, z, 26, 9, 1.1, { growth: 1.5 });

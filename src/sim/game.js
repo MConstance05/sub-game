@@ -5,7 +5,7 @@ import {
   noiseLevel, clamp, wrapAngle, bearingTo,
 } from './constants.js';
 import { PODS, podAt } from './pods.js';
-import { planFlight, flightAt } from './flight.js';
+import { planFlight, flightAt, hitsLand } from './flight.js';
 
 const r1 = (v) => Math.round(v * 10) / 10;
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -174,7 +174,7 @@ export class Game {
     this.missiles.push({
       id: this.nextId++, owner: s.id, phase: 0, x, y: s.y + 6, z, sx: x, sz: z,
       tx: s.x + dx, tz: s.z + dz, ty: clamp(-m.depth, -400, -2), t: 0,
-      flight: planFlight(this.terrain, x, z, s.x + dx, s.z + dz), stage: 0, hdg: Math.atan2(dx, -dz), pitch: Math.PI / 2,
+      flight: planFlight(x, z, s.x + dx, s.z + dz), stage: 0, hdg: Math.atan2(dx, -dz), pitch: Math.PI / 2,
     });
     this.emit({ e: 'missile', x: r1(x), z: r1(z), own: s.id });
   }
@@ -237,6 +237,7 @@ export class Game {
     for (const d of this.decoys) { d.life -= dt; d.age += dt; }
     for (const t of this.torpedoes) if ((t.kill = !t.dead && this.killShot(t)) && this.subs.has(t.owner)) this.reveal(t.owner, t.target, 0.5); // the camera needs something to look at
     this.torpedoes = this.torpedoes.filter((t) => !t.dead);
+    for (const m of this.missiles) if ((m.kill = m.dead ? null : this.missileKill(m)) && this.subs.has(m.owner)) this.reveal(m.owner, m.kill, 0.5);
     this.missiles = this.missiles.filter((m) => !m.dead);
     this.decoys = this.decoys.filter((d) => d.life > 0);
 
@@ -483,6 +484,20 @@ export class Game {
     return !!s && s.alive && s.hull <= TORPEDO.damage - KILL_CAM.spread && Math.hypot(s.x - t.x, s.y - t.y, s.z - t.z) < KILL_CAM.range;
   }
 
+  // The sub that a missile in its final dive is about to sink, if the weakest hit it can expect is enough
+  missileKill(m) {
+    const left = m.phase === 1 ? m.flight.T - m.t : 0;
+    if (!m.phase || left > KILL_CAM.dive) return null;
+    const x = m.phase === 1 ? m.tx : m.x, z = m.phase === 1 ? m.tz : m.z;
+    for (const s of this.subs.values()) {
+      if (!s.alive || s.id === m.owner) continue;
+      const y = Math.min(0, Math.max(m.ty, s.y)), t = left + Math.max(0, Math.min(0, m.y) - y) / 48, ahead = s.v * t; // where it will be when the warhead goes off
+      const d = Math.max(16, this.hullPoint(s, x - Math.sin(s.hdg) * ahead, y, z + Math.cos(s.hdg) * ahead).d);
+      if (d < MISSILE.blast && s.hull <= MISSILE.damage * (1 - 0.75 * (d / MISSILE.blast)) - KILL_CAM.spread) return s.id;
+    }
+    return null;
+  }
+
   seek(t, dt) {
     const sees = (o, range, cone) => {
       const d = Math.hypot(o.x - t.x, o.y - t.y, o.z - t.z);
@@ -539,13 +554,13 @@ export class Game {
     }
     if (m.phase === 1) {
       const f = flightAt(m.flight, m.t), along = f.s / m.flight.d;
-      const px = m.x, py = m.y, pz = m.z;
+      const px = m.x, py = m.y, pz = m.z, land = hitsLand(this.terrain, m.flight, m.sx, m.sz, m.tx, m.tz, Math.max(0, m.t - dt), m.t);
+      if (land) { Object.assign(m, land, { dead: true }); this.boom(m, 'land'); return; }
       m.stage = f.stage;
       m.x = m.sx + (m.tx - m.sx) * along;
       m.z = m.sz + (m.tz - m.sz) * along;
       m.y = f.y;
       m.pitch = Math.atan2(m.y - py, Math.hypot(m.x - px, m.z - pz) || 0.001);
-      if (this.terrain.heightAt(m.x, m.z) > m.y && f.s > 30) { m.dead = true; this.boom(m, 'air'); return; }
       if (m.t >= m.flight.T) { m.phase = 2; m.stage = 4; m.y = 0; m.pitch = -Math.PI / 2; this.emit({ e: 'splash', x: r1(m.x), z: r1(m.z) }); }
       return;
     }
@@ -601,7 +616,7 @@ export class Game {
     if (s.hull <= 0) {
       s.hull = 0; s.alive = false; s.flood = 0;
       const killer = by && by !== s.id ? by : s.lastHitBy; // flooding counts for whoever caused it
-      this.emit({ e: 'sunk', id: s.id, by: killer, k: cause, h: r3(s.hdg), p: r3(s.pitch), sc: s.scars, crushed: cause === 'crush depth' || -s.y > SUB.crushDepth ? 1 : 0, x: r1(s.x), y: r1(s.y), z: r1(s.z) });
+      this.emit({ e: 'sunk', id: s.id, by: killer, k: cause, h: r3(s.hdg), p: r3(s.pitch), r: r3(s.roll), v: r1(s.v), sc: s.scars, crushed: cause === 'crush depth' || -s.y > SUB.crushDepth ? 1 : 0, x: r1(s.x), y: r1(s.y), z: r1(s.z) });
     }
   }
 
@@ -711,6 +726,7 @@ export class Game {
       })),
       ml: this.missiles.filter((m) => m.phase > 0 || near(m, 900)).map((m) => ({
         i: m.id, o: m.owner === id ? 1 : 0, f: m.stage, x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch),
+        ...(m.kill && m.owner === id ? { ks: m.kill } : {}),
       })),
       dc: this.decoys.filter((d) => near(d, 1200)).map((d) => ({ i: d.id, x: r1(d.x), y: r1(d.y), z: r1(d.z), h: r3(d.h), v: r1(d.v), age: r3(d.age), f: r3(Math.min(1, d.life / DECOY.fade)) })),
     };

@@ -19,21 +19,27 @@ export function hullPoint(z, a, h = 0, out = new THREE.Vector3()) {
 }
 
 const COMMON = /* glsl */ `
-  uniform vec4 uScars[${MAX_SCARS}]; uniform float uCrush, uCut;
+  uniform vec4 uScars[${MAX_SCARS}]; uniform float uCrush, uBurn; uniform vec2 uCut, uBend;
   varying vec3 vHull; varying float vBent;
   float hash3(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float lumps(vec3 x) {
     vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
       mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z);
-  }`;
+  }
+  // Distance along the hull with the ragged line of a break worked in
+  float ragged(vec3 p) { return p.z + (lumps(vec3(atan(p.x, p.y) * 2.2, p.xy * 0.8)) - 0.5) * 6.0 + (lumps(p * 1.9) - 0.5) * 1.6; }`;
 
-export function hullMaterial(options) {
+export const WHOLE = [-99, 99];
+export const bendAt = (z, z0, amount) => -amount * (Math.sqrt((z - z0) ** 2 + 9) - 3); // how far a breaking back moves up or down
+
+// `share` gives a second material the damage of the first. `parts`: the merged fittings, with colours of their own
+export function hullMaterial(options, share, parts = false) {
   const mat = throughWater(new THREE.MeshStandardMaterial({ ...options, side: THREE.DoubleSide }));
-  const u = { uScars: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4()) }, uCrush: { value: 0 }, uCut: { value: 0 } };
+  const u = share ?? { uScars: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4()) }, uCrush: { value: 0 }, uBurn: { value: 0 }, uCut: { value: new THREE.Vector2(...WHOLE) }, uBend: { value: new THREE.Vector2() } };
   const water = mat.onBeforeCompile;
   mat.userData.damage = u;
-  mat.customProgramCacheKey = () => 'hull';
+  mat.customProgramCacheKey = () => (parts ? 'fittings' : 'hull');
   mat.onBeforeCompile = (s) => {
     water(s);
     Object.assign(s.uniforms, u);
@@ -51,10 +57,16 @@ export function hullMaterial(options) {
         float fold = abs(sin(a * 2.5 + position.z * 0.16 + sin(position.z * 0.41) * 1.3)), ring = abs(sin(position.z * 0.55 + sin(a * 3.0) * 0.9));
         transformed.xy *= 1.0 - here * (0.2 + 0.38 * fold + 0.24 * ring * (0.5 + lumps(position * 0.5)));
         transformed.z *= 1.0 - 0.16 * uCrush; vBent += here;
-      }`);
+      }
+      if (uBend.y != 0.0) transformed.y -= uBend.y * (sqrt((position.z - uBend.x) * (position.z - uBend.x) + 9.0) - 3.0);`);
+    if (parts) {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aShine; varying float vShine;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vShine = aShine;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShine;')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.34, vShine);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(metalness, 0.8, vShine);');
+    }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}\nuniform float uTime; float inside = 0.0, torn = 0.0, scorch = 0.0;`)
       .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
-        if (uCut != 0.0 && (vHull.z + 5.0 + (lumps(vec3(atan(vHull.x, vHull.y) * 2.2, vHull.xy * 0.8)) - 0.5) * 7.0) * uCut > 0.0) discard;
+        float broken = 0.0; if (uCut.x > -90.0 || uCut.y < 90.0) { float at = ragged(vHull), room = min(at - uCut.x, uCut.y - at); if (room < 0.0) discard; broken = 1.0 - smoothstep(0.0, 9.0, room); torn = 1.0 - smoothstep(0.1, 0.4, room); scorch = 0.9 * (1.0 - smoothstep(0.6, 4.5, room)); }
         float rough = lumps(vHull * 1.7) * 0.6 + lumps(vHull * 4.3) * 0.4, glow = 0.0;
         for (int i = 0; i < ${MAX_SCARS}; i++) {
           vec4 s = uScars[i]; if (s.w <= 0.0) continue;
@@ -67,13 +79,13 @@ export function hullMaterial(options) {
         if (uCrush > 0.0) { scorch = max(scorch, uCrush * 0.35 * smoothstep(0.5, 0.75, rough)); torn = max(torn, uCrush * smoothstep(0.71, 0.76, rough) * 0.5); }
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.006, 0.0055, 0.005), scorch * (0.72 + 0.28 * rough));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.35, 0.33), torn * 0.85);
-        if (!gl_FrontFacing) { // looking in through a hole: frames, stringers and whatever is burning
+        if (!gl_FrontFacing && ${parts ? 'false' : 'true'}) { // looking in through a hole: frames, stringers and whatever is burning
           inside = 1.0;
           float frame = smoothstep(0.80, 0.88, abs(sin(vHull.z * 1.9))), beam = smoothstep(0.90, 0.96, abs(sin(atan(vHull.x, vHull.y) * 8.0)));
           diffuseColor.rgb = mix(vec3(0.018, 0.02, 0.021), vec3(0.11, 0.115, 0.11), max(frame, beam * 0.8));
         }`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (vBent > 0.02) normal = normalize(mix(normal, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), clamp(vBent * 1.6, 0.0, 0.85)));')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.0, 0.36, 0.09) * glow * inside * 0.42 * step(uCut * uCut, 0.5);');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.0, 0.36, 0.09) * (glow * inside * 0.42 * (1.0 - uCrush) + uBurn * broken * (0.25 + 1.6 * inside) * (0.5 + 0.5 * lumps(vHull * 0.8 + uTime * 2.0)));');
   };
   return mat;
 }

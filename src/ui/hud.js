@@ -265,9 +265,9 @@ export class Hud {
 
     if (me?.alive && !spectating) {
       const cx = W / 2, cy = H / 2;
-      if (aim) { // steer the crosshair onto this ring so the torpedo and the target meet
+      if (aim) { // firing by hand: put the crosshair on this ring so that the torpedo and the target meet
         stage.project(aim.x, aim.y, aim.z, p);
-        if (p.on) { const good = Math.abs(wrapAngle(aim.hdg - yaw)) < 0.03; g.strokeStyle = good ? '#5fd38d' : WHITE; g.lineWidth = 2.5; g.beginPath(); g.arc(p.x, cy, 9, 0, 7); g.stroke(); g.lineWidth = 1; g.globalAlpha = 0.5; g.beginPath(); g.moveTo(p.x, cy - 9); g.lineTo(p.x, p.y); g.stroke(); g.globalAlpha = 1; text(lock ? 'intercept' : 'lead', p.x, cy + 20, good ? '#5fd38d' : WHITE, 12, 500); }
+        if (p.on) { const col = aim.good ? '#5fd38d' : WHITE; g.strokeStyle = col; g.lineWidth = 2.5; g.beginPath(); g.arc(p.x, p.y, 10, 0, 7); g.stroke(); text('intercept', p.x, p.y + 23, col, 12, 500); }
       }
       g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(cx, cy - 4); g.lineTo(cx, cy + 12); g.moveTo(cx - 26, cy); g.lineTo(cx - 6, cy); g.moveTo(cx + 6, cy); g.lineTo(cx + 26, cy); g.stroke();
