@@ -1,7 +1,7 @@
 // A room holds up to four players, their lobby settings and the running match.
 // It only talks to connection objects shaped like { send(msg), close(), open, busy }, so the same
 // code runs inside the hosting player's browser today and could run on a dedicated server later.
-import { TICK_RATE, SNAPSHOT_RATE, MAX_PLAYERS, PLAYER_COLORS, ROUND } from './constants.js';
+import { TICK_RATE, SNAPSHOT_RATE, MAX_PLAYERS, PLAYER_COLORS, ROUND, PRACTICE } from './constants.js';
 import { buildTerrain } from './terrain.js';
 import { Game } from './game.js';
 
@@ -74,7 +74,7 @@ export class Room {
 
   roster() { return this.players.map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, kills: p.kills, online: !!p.conn })); }
   sendLobby() { this.broadcast({ t: 'lobby', code: this.code, host: this.hostId, wins: this.wins, phase: this.phase, players: this.roster() }); }
-  roundMessage() { return { t: 'round', n: this.round, wins: this.wins, practice: this.practice, players: this.roster() }; }
+  roundMessage() { return { t: 'round', n: this.round, wins: this.wins, practice: this.practice, players: this.roster(), targets: this.practice ? PRACTICE.targets : [] }; }
 
   handle(p, m) {
     const isHost = p.id === this.hostId;

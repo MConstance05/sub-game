@@ -103,7 +103,7 @@ export class Hud {
     const r = this.r;
     const left = now < 0 ? Math.ceil(-now) : now < ROUND.sweepStart ? ROUND.sweepStart - now : Math.max(0, ROUND.limit - now);
     this.set(r.time, 'text', practice && now >= 0 ? 'PRACTICE' : now < 0 ? String(left) : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`);
-    this.set(r.round, 'text', practice ? 'No enemies' : now < 0 ? `Round ${round} starts` : now < ROUND.sweepStart ? `Round ${round} · until sweeps` : 'Sweeps active · time left');
+    this.set(r.round, 'text', practice ? 'Unlimited weapons' : now < 0 ? `Round ${round} starts` : now < ROUND.sweepStart ? `Round ${round} · until sweeps` : 'Sweeps active · time left');
     this.set(r.hint, 'text', hint ?? '');
     const t = performance.now();
     let html = '';

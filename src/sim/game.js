@@ -1,7 +1,7 @@
 // One round of play. Pure simulation: no sockets and no clocks, so it can be tested directly.
 // Clients only ever receive what their own sonar has earned (see snapshotFor).
 import {
-  WORLD, SUB, THROTTLES, TORPEDO, MISSILE, DECOY, PING, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, ROUND,
+  WORLD, SUB, THROTTLES, TORPEDO, MISSILE, DECOY, PING, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, ROUND, PRACTICE,
   noiseLevel, missileFlightTime, clamp, wrapAngle, bearingTo,
 } from './constants.js';
 
@@ -29,6 +29,15 @@ export class Game {
     this.over = null;
     const turn = random() * Math.PI * 2;
     players.forEach((p, i) => this.spawn(p, turn + (i * Math.PI * 2) / players.length));
+    if (practice) for (const t of PRACTICE.targets) this.spawnTarget(t);
+  }
+
+  openWater(x, z) {
+    for (let j = 0; j < 12; j++) {
+      const q = (j * Math.PI) / 6;
+      if (this.terrain.heightAt(x + Math.sin(q) * 180, z + Math.cos(q) * 180) > -150) return false;
+    }
+    return true;
   }
 
   spawn(p, angle) {
@@ -38,16 +47,15 @@ export class Game {
       const a = angle + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.05;
       x = Math.sin(a) * WORLD.spawnRadius;
       z = -Math.cos(a) * WORLD.spawnRadius;
-      let shallowest = -Infinity;
-      for (let j = 0; j < 12; j++) {
-        const q = (j * Math.PI) / 6;
-        shallowest = Math.max(shallowest, this.terrain.heightAt(x + Math.sin(q) * 180, z + Math.cos(q) * 180));
-      }
-      if (shallowest < -150) break;
+      if (this.openWater(x, z)) break;
     }
+    this.addSub(p.id, x, z, bearingTo(x, z, 0, 0));
+  }
+
+  addSub(id, x, z, hdg) {
     const y = -60;
-    this.subs.set(p.id, {
-      id: p.id, x, y, z, hdg: bearingTo(x, z, 0, 0), pitch: 0, roll: 0, v: 8, vy: 0,
+    this.subs.set(id, {
+      id, x, y, z, hdg, pitch: 0, roll: 0, v: 8, vy: 0,
       thr: 2, rudCmd: 0, rud: 0, dive: 0, orderY: y,
       hull: SUB.hull, flood: 0, alive: true, sys: Object.fromEntries(SYSTEMS.map((s) => [s, 0])),
       tubes: Array(TORPEDO.tubes).fill(0), reserve: TORPEDO.reserve,
@@ -55,7 +63,53 @@ export class Game {
       pingCd: 0, sat: 0, satCd: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0,
       noise: 0.1, transient: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, crushTick: 0,
     });
-    this.contacts.set(p.id, new Map());
+    this.contacts.set(id, new Map());
+    return this.subs.get(id);
+  }
+
+  // ---- practice ----------------------------------------------------------
+  spawnTarget(t) {
+    const me = [...this.subs.values()].find((s) => !s.target);
+    let x = 0, z = 0;
+    for (let k = 0; k < 200; k++) { // ahead of the player if possible, then anywhere around them
+      const a = me.hdg + (this.random() - 0.5) * Math.min(6.28, 0.6 + k * 0.06);
+      const d = t.distance * (0.85 + this.random() * 0.3);
+      x = me.x + Math.sin(a) * d;
+      z = me.z - Math.cos(a) * d;
+      if (Math.hypot(x, z) < WORLD.battleRadius - 300 && this.openWater(x, z)) break;
+    }
+    const s = this.addSub(t.id, x, z, this.random() * Math.PI * 2 - Math.PI);
+    Object.assign(s, { target: t, thr: t.thr, v: THROTTLES[t.thr].f * SUB.vmax, course: s.hdg });
+    for (const seen of this.contacts.values()) seen.delete(t.id);
+  }
+
+  steerTarget(s) {
+    if (s.target.marked) s.exposed = 1;
+    if (s.target.thr <= 1) return;
+    const clear = (a) => {
+      for (let f = 80; f <= 480; f += 50) {
+        const x = s.x + Math.sin(a) * f, z = s.z - Math.cos(a) * f;
+        if (Math.hypot(x, z) > WORLD.battleRadius - 100 || this.terrain.heightAt(x, z) > s.y - 30) return false;
+      }
+      return true;
+    };
+    for (let k = 0; k < 20 && !clear(s.course); k++) s.course = wrapAngle(s.course + (k % 2 ? -1 : 1) * k * 0.3);
+    if (s.target.weave) {
+      s.course = wrapAngle(s.course + Math.sin(this.time / 9) * 0.0016);
+      s.orderY = -85 + 35 * Math.sin(this.time / 14);
+    }
+    s.rudCmd = clamp(wrapAngle(s.course - s.hdg) * 2, -1, 1);
+  }
+
+  respawnSunk(dt) {
+    for (const s of [...this.subs.values()]) {
+      if (s.alive) continue;
+      s.sunkFor = (s.sunkFor ?? 0) + dt;
+      if (s.sunkFor < PRACTICE.respawn) continue;
+      if (s.target) this.spawnTarget(s.target);
+      else this.spawn(s, this.random() * Math.PI * 2);
+      this.emit({ e: 'respawn', id: s.id });
+    }
   }
 
   emit(ev, to = null) { this.events.push({ to: to ? new Set(to) : null, ev }); }
@@ -86,7 +140,7 @@ export class Game {
     const tube = s.tubes.findIndex((t) => t === 0);
     if (tube < 0) return;
     s.tubes[tube] = s.reserve > 0 ? TORPEDO.reload : -1; // -1 = empty for good
-    if (s.reserve > 0) s.reserve--;
+    if (s.reserve > 0 && !this.practice) s.reserve--; // practice never runs out
     const side = tube % 2 ? 1 : -1;
     const f = SUB.halfLength + 6;
     const sin = Math.sin(s.hdg), cos = Math.cos(s.hdg);
@@ -109,7 +163,7 @@ export class Game {
     if (d < MISSILE.minRange) return;
     const k = Math.min(1, MISSILE.maxRange / d);
     dx *= k; dz *= k;
-    s.missiles--;
+    if (!this.practice) s.missiles--;
     s.missileCd = MISSILE.cooldown;
     s.transient = 0.6;
     s.exposed = Math.max(s.exposed, 10);
@@ -125,7 +179,7 @@ export class Game {
 
   dropDecoy(s) {
     if (s.decoys <= 0 || s.decoyCd > 0) return;
-    s.decoys--;
+    if (!this.practice) s.decoys--;
     s.decoyCd = DECOY.cooldown;
     this.decoys.push({
       id: this.nextId++, owner: s.id, life: DECOY.life,
@@ -170,7 +224,11 @@ export class Game {
   tick(dt) {
     this.time += dt;
     if (this.time < 0) return;
-    for (const s of this.subs.values()) this.moveSub(s, dt);
+    for (const s of this.subs.values()) {
+      if (s.target && s.alive) this.steerTarget(s);
+      this.moveSub(s, dt);
+    }
+    if (this.practice) this.respawnSunk(dt);
     this.ramming();
     for (const t of this.torpedoes) this.moveTorpedo(t, dt);
     for (const m of this.missiles) this.moveMissile(m, dt);

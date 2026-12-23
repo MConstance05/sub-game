@@ -199,7 +199,7 @@ function onMessage(m) {
 
 function startRound(m) {
   const first = !round;
-  round = m;
+  round = { ...m, players: [...m.players, ...m.targets] };
   result = null;
   interp.reset(); stage.clear();
   Object.assign(play, { lock: null, contacts: new Map(), sunk: new Set(), dead: 0, watch: 0, sent: '', banner: null, fresh: true, thr: 2 });
@@ -208,7 +208,7 @@ function startRound(m) {
   refreshRoster();
   if (first) { show(''); paused = false; if (!document.pointerLockElement) lockPointer(); }
 }
-const refreshRoster = () => hud.setRoster(lobby?.players?.map((p) => ({ ...p, ...round.players.find((q) => q.id === p.id), online: p.online })) ?? round.players, meId, round.wins, play.sunk);
+const refreshRoster = () => hud.setRoster(round.practice ? [] : lobby?.players?.map((p) => ({ ...p, ...round.players.find((q) => q.id === p.id), online: p.online })) ?? round.players, meId, round.wins, play.sunk);
 const who = (id) => { const p = round.players.find((q) => q.id === id); return p ? `<b style="color:${p.color}">${id === meId ? 'You' : esc(p.name)}</b>` : 'Someone'; };
 
 // Remember where contacts were last heard, for a while after they fade
@@ -261,6 +261,10 @@ function onEvent(e) {
     case 'ping': fx.ping(e.x, e.y, e.z, true); sound.ping(true); break;
     case 'pinged': fx.ping(e.x, e.y, e.z, false); sound.ping(false); hud.note('Enemy ping. Their position is marked.', 'feed', 6000, 'warn'); break;
     case 'echo': sound.echoBack(); hud.note('Contact by ping', 'ribbons', 3500, 'good'); break;
+    case 'respawn':
+      play.sunk.delete(e.id);
+      if (e.id === meId) { play.fresh = true; play.dead = 0; play.banner = null; play.lock = null; play.contacts.clear(); interp.reset(); } else hud.note(`${who(e.id)} is back`, 'feed', 5000);
+      break;
     case 'satellite': sound.report(); hud.note(e.n ? 'Satellite report received' : 'Satellite report: no enemies found', 'ribbons', 4000, 'good'); break;
     case 'sweep': sound.ping(false); hud.note('Surveillance sweep: every submarine is revealed', 'feed', 7000, 'warn'); break;
     case 'blow': if (mine) sound.blow(); else hud.note('Ballast tanks blowing nearby', 'feed'); break;
@@ -281,7 +285,7 @@ function onEvent(e) {
       if (e.id !== meId) stage.wreck({ x: e.x, y: e.y, z: e.z, ...(last ? { h: last.h, p: last.p, r: last.r } : {}) });
       hud.note(e.by ? `${who(e.by)} sank ${e.id === meId ? '<b>you</b>' : who(e.id)}` : `${who(e.id)} ${e.id === meId ? 'were' : 'was'} lost to ${CAUSES[e.k] ?? 'the sea'}`, 'feed', 10000);
       if (e.by === meId) hud.note('Submarine sunk', 'ribbons', 6000, 'good big');
-      if (e.id === meId) { play.dead = performance.now(); sound.groan(0.4); sound.groan(1.8); play.banner = { title: 'You were sunk', text: 'Watching the rest of the round. Click to change view.', until: performance.now() + 6000 }; }
+      if (e.id === meId) { play.dead = performance.now(); sound.groan(0.4); sound.groan(1.8); play.banner = { title: 'You were sunk', text: round.practice ? 'You get a new submarine in a moment.' : 'Watching the rest of the round. Click to change view.', until: performance.now() + 6000 }; }
       refreshRoster();
       break;
     }

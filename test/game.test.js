@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { Game } from '../src/sim/game.js';
 import { Room } from '../src/sim/room.js';
-import { ROUND, SUB, TORPEDO, SYSTEMS, bearingTo } from '../src/sim/constants.js';
+import { ROUND, SUB, TORPEDO, SYSTEMS, PRACTICE, bearingTo } from '../src/sim/constants.js';
 
 const real = buildTerrain();
 const flat = { heightAt: () => -400, lineBlocked: () => false };
@@ -197,6 +197,34 @@ test('random play on the real map never breaks the simulation', () => {
     });
     assert.ok(g.over, 'round ended');
   }
+});
+
+test('practice targets move, stay off the rocks, never fire and come back', () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    const g = new Game({ players: [{ id: 'a' }], terrain: real, random: seeded(seed * 77), practice: true });
+    g.time = 0;
+    g.input('a', { thr: 1 });
+    const start = new Map([...g.subs].map(([id, s]) => [id, { x: s.x, z: s.z }]));
+    for (const t of PRACTICE.targets) { const s = g.subs.get(t.id); assert.ok(!g.touches(s.x, s.y, s.z, s.hdg, 0), t.id); }
+    run(g, 150);
+    assert.equal(g.torpedoes.length + g.missiles.length, 0);
+    for (const t of PRACTICE.targets) {
+      const s = g.subs.get(t.id), from = start.get(t.id);
+      assert.equal(s.hull, 100, `${t.id} ran aground with seed ${seed}`);
+      if (t.thr > 1) assert.ok(Math.hypot(s.x - from.x, s.z - from.z) > 100, t.id);
+    }
+    assert.equal(g.snapshotFor('a').c.find((c) => c.k === 'target-still')?.l, 2, 'the still target is marked');
+  }
+  const g = new Game({ players: [{ id: 'a' }], terrain: flat, random: seeded(), practice: true });
+  g.time = 0;
+  const a = g.subs.get('a'), before = a.reserve;
+  g.action('a', { a: 'torpedo', hdg: 0 });
+  assert.equal(a.reserve, before);
+  g.strike(g.subs.get('target-still'), 200, 'a', 'torpedo', 1);
+  g.scuttle('a');
+  run(g, PRACTICE.respawn + 1);
+  assert.ok(g.subs.get('target-still').alive && g.subs.get('a').alive);
+  assert.equal(g.over, null);
 });
 
 test('a room runs a match, keeps a seat for a dropped player and refuses a fifth', () => {

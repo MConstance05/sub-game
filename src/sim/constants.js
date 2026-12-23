@@ -63,6 +63,16 @@ export const SYSTEMS = ['engine', 'sonar', 'tubes', 'rudder'];
 
 export const ROUND = { countdown: 6, sweepStart: 240, sweepEvery: 25, limit: 480, endPause: 7, maxRounds: 9 };
 
+// Unarmed submarines to shoot at when practising alone. They never fire back.
+export const PRACTICE = {
+  respawn: 8,
+  targets: [
+    { id: 'target-still', name: 'Still target', color: '#ff8a50', distance: 900, thr: 1, marked: true },
+    { id: 'target-slow', name: 'Slow target', color: '#8be05a', distance: 1500, thr: 2 },
+    { id: 'target-fast', name: 'Fast target', color: '#e58bff', distance: 2000, thr: 3, weave: true },
+  ],
+};
+
 export const PLAYER_COLORS = ['#4fc3f7', '#ff8a50', '#8be05a', '#e58bff'];
 
 export const missileFlightTime = (range) => Math.max(5, range / MISSILE.speed);
