@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planFlight, flightAt, hitsLand } from '../src/sim/flight.js';
+import { planFlight, flightAt, sinkAt, hitsLand } from '../src/sim/flight.js';
 import { PODS, podAt } from '../src/sim/pods.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { Game } from '../src/sim/game.js';
@@ -134,6 +134,18 @@ test('missiles climb, skim the sea and dive at the end', () => {
   }
   assert.ok(top > 100 && low < 25 && last.y < 25);
   assert.equal(hitsLand(flat, f, 0, 0, 3000, 0), null);
+});
+
+test('missiles enter the water along their dive and curve down onto the target', () => {
+  for (const d of [400, 900, 2000, 3600]) for (const depth of [2, 20, 60, 150, 400]) {
+    const f = planFlight(0, 0, d, 0, depth), a = flightAt(f, f.T - 0.02), b = flightAt(f, f.T), name = `${d} m, ${depth} m deep`;
+    assert.ok(Math.abs(Math.atan2(b.y - a.y, b.s - a.s) - sinkAt(f, 0).pitch) < 0.06, `${name}: the angle jumps at the surface`);
+    let last = sinkAt(f, 0);
+    assert.ok(Math.abs(last.s - b.s) < 0.01 && Math.abs(b.y) < 0.01, name);
+    for (let t = 0; t < f.sinkTime; t += 1 / 30) { const p = sinkAt(f, t); assert.ok((depth < 20 || Math.abs(p.pitch - last.pitch) < 0.2) && p.y <= last.y, name); last = p; }
+    last = sinkAt(f, f.sinkTime);
+    assert.ok(Math.abs(last.s - d) < 0.01 && Math.abs(last.y + depth) < 0.01, name);
+  }
 });
 
 test('missiles explode where they meet land instead of passing over it', () => {
@@ -356,5 +368,19 @@ test('locked torpedoes start homing after 100 m and hit from 250 m in any direct
     g.action('a', { a: 'torpedo', hdg: off, depth: 60, lock: 'b' });
     run(g, 60);
     assert.ok(b.hull < 100, `depth ${depth}, bearing ${off}`);
+  }
+});
+
+test('where a hit lands decides which systems it breaks', () => {
+  for (const [z, can] of [[-35, ['sonar', 'tubes']], [30, ['engine', 'rudder']], [0, ['engine', 'sonar', 'tubes', 'rudder']]]) {
+    const seen = new Set();
+    for (let i = 0; i < 60; i++) {
+      const { g, b } = duel({ distance: 900 });
+      g.random = Math.random;
+      b.hull = 1000;
+      g.strike(b, 10, 'a', 'torpedo', 1, { x: b.x - Math.sin(b.hdg) * z, y: b.y + 3, z: b.z + Math.cos(b.hdg) * z });
+      Object.entries(b.sys).forEach(([k, t]) => { if (t > 0) seen.add(k); });
+    }
+    assert.deepEqual([...seen].sort(), [...can].sort(), `hit at ${z}`);
   }
 });

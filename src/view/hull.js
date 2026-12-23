@@ -37,6 +37,7 @@ export const bendAt = (z, z0, amount) => -amount * (Math.sqrt((z - z0) ** 2 + 9)
 export function hullMaterial(options, share, parts = false) {
   const mat = throughWater(new THREE.MeshStandardMaterial({ ...options, side: THREE.DoubleSide }));
   const u = share ?? { uScars: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4()) }, uCrush: { value: 0 }, uBurn: { value: 0 }, uCut: { value: new THREE.Vector2(...WHOLE) }, uBend: { value: new THREE.Vector2() } };
+  mat.defines.OWN_LIGHT = '0.3';
   const water = mat.onBeforeCompile;
   mat.userData.damage = u;
   mat.customProgramCacheKey = () => (parts ? 'fittings' : 'hull');

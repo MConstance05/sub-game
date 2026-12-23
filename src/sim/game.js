@@ -1,11 +1,11 @@
 // One round of play. Pure simulation: no sockets and no clocks, so it can be tested directly.
 // Clients only ever receive what their own sonar has earned (see snapshotFor).
 import {
-  WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, DECOY, PING, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, ROUND, PRACTICE,
+  WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, DECOY, PING, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, systemsAt, ROUND, PRACTICE,
   noiseLevel, clamp, wrapAngle, bearingTo,
 } from './constants.js';
 import { PODS, podAt } from './pods.js';
-import { planFlight, flightAt, hitsLand } from './flight.js';
+import { planFlight, flightAt, sinkAt, hitsLand } from './flight.js';
 
 const r1 = (v) => Math.round(v * 10) / 10;
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -171,10 +171,11 @@ export class Game {
     s.exposed = Math.max(s.exposed, 10);
     const sin = Math.sin(s.hdg), cos = Math.cos(s.hdg);
     const x = s.x + sin * 30, z = s.z - cos * 30; // hatches sit forward of the sail
+    const ty = clamp(-m.depth, -400, -2);
     this.missiles.push({
       id: this.nextId++, owner: s.id, phase: 0, x, y: s.y + 6, z, sx: x, sz: z,
-      tx: s.x + dx, tz: s.z + dz, ty: clamp(-m.depth, -400, -2), t: 0,
-      flight: planFlight(x, z, s.x + dx, s.z + dz), stage: 0, hdg: Math.atan2(dx, -dz), pitch: Math.PI / 2,
+      tx: s.x + dx, tz: s.z + dz, ty, t: 0,
+      flight: planFlight(x, z, s.x + dx, s.z + dz, -ty), stage: 0, hdg: Math.atan2(dx, -dz), pitch: Math.PI / 2,
     });
     this.emit({ e: 'missile', x: r1(x), z: r1(z), own: s.id });
   }
@@ -488,10 +489,11 @@ export class Game {
   missileKill(m) {
     const left = m.phase === 1 ? m.flight.T - m.t : 0;
     if (!m.phase || left > KILL_CAM.dive) return null;
-    const x = m.phase === 1 ? m.tx : m.x, z = m.phase === 1 ? m.tz : m.z;
     for (const s of this.subs.values()) {
       if (!s.alive || s.id === m.owner) continue;
-      const y = Math.min(0, Math.max(m.ty, s.y)), t = left + Math.max(0, Math.min(0, m.y) - y) / 48, ahead = s.v * t; // where it will be when the warhead goes off
+      let sink = m.phase === 1 ? 0 : m.t; // when it will have sunk to this sub's depth, or to its own set depth
+      while (sink < m.flight.sinkTime && sinkAt(m.flight, sink).y > s.y) sink += 0.05;
+      const { y } = sinkAt(m.flight, sink), { x, z } = this.alongFlight(m, sinkAt(m.flight, sink).s), t = left + sink - (m.phase === 1 ? 0 : m.t), ahead = s.v * t; // where it will be when the warhead goes off
       const d = Math.max(16, this.hullPoint(s, x - Math.sin(s.hdg) * ahead, y, z + Math.cos(s.hdg) * ahead).d);
       if (d < MISSILE.blast && s.hull <= MISSILE.damage * (1 - 0.75 * (d / MISSILE.blast)) - KILL_CAM.spread) return s.id;
     }
@@ -545,6 +547,9 @@ export class Game {
     return best;
   }
 
+  // Where the point `s` metres along a missile's course is
+  alongFlight(m, s) { const k = s / m.flight.d; return { x: m.sx + (m.tx - m.sx) * k, z: m.sz + (m.tz - m.sz) * k }; }
+
   moveMissile(m, dt) {
     m.t += dt;
     if (m.phase === 0) { // rising out of the tube in a gas bubble
@@ -553,21 +558,20 @@ export class Game {
       return;
     }
     if (m.phase === 1) {
-      const f = flightAt(m.flight, m.t), along = f.s / m.flight.d;
+      const f = flightAt(m.flight, m.t);
       const px = m.x, py = m.y, pz = m.z, land = hitsLand(this.terrain, m.flight, m.sx, m.sz, m.tx, m.tz, Math.max(0, m.t - dt), m.t);
       if (land) { Object.assign(m, land, { dead: true }); this.boom(m, 'land'); return; }
       m.stage = f.stage;
-      m.x = m.sx + (m.tx - m.sx) * along;
-      m.z = m.sz + (m.tz - m.sz) * along;
-      m.y = f.y;
+      Object.assign(m, this.alongFlight(m, f.s), { y: f.y });
       m.pitch = Math.atan2(m.y - py, Math.hypot(m.x - px, m.z - pz) || 0.001);
-      if (m.t >= m.flight.T) { m.phase = 2; m.stage = 4; m.y = 0; m.pitch = -Math.PI / 2; this.emit({ e: 'splash', x: r1(m.x), z: r1(m.z) }); }
+      if (m.t >= m.flight.T) { m.phase = 2; m.stage = 4; m.t = 0; m.y = 0; m.pitch = -Math.atan(m.flight.slope); this.emit({ e: 'splash', x: r1(m.x), z: r1(m.z) }); }
       return;
     }
-    m.y -= 48 * dt; // the warhead sinks to its set depth, then goes off
+    const f = sinkAt(m.flight, m.t); // it runs on down to its set depth, then goes off
+    Object.assign(m, this.alongFlight(m, f.s), { y: f.y, pitch: f.pitch });
     let near = Infinity;
     for (const s of this.subs.values()) if (s.alive && s.id !== m.owner) near = Math.min(near, this.hullPoint(s, m.x, m.y, m.z).d);
-    if (m.y > m.ty && near > 16 && this.terrain.heightAt(m.x, m.z) < m.y) return;
+    if (m.t < m.flight.sinkTime && near > 16 && this.terrain.heightAt(m.x, m.z) < m.y) return;
     m.dead = true;
     this.boom(m, 'missile');
     for (const s of this.subs.values()) {
@@ -596,7 +600,8 @@ export class Game {
     if (flood && at) this.scar(s, at, cause);
     if (flood) {
       s.flood = Math.min(3, s.flood + flood);
-      const working = SYSTEMS.filter((k) => s.sys[k] <= 0);
+      const here = at ? systemsAt(s.scars.at(-1)[0]) : SYSTEMS, sound = here.filter((k) => s.sys[k] <= 0);
+      const working = sound.length ? sound : [...here]; // hit there again, and the repairs start over
       const n = this.random() < 0.45 ? 2 : 1;
       for (let i = 0; i < n && working.length; i++) {
         const k = working.splice(Math.floor(this.random() * working.length), 1)[0];

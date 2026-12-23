@@ -28,9 +28,9 @@ export const shared = {
   uRipple: { value: null },
   uEye: { value: new THREE.Vector3() }, // the boat (or torpedo) the player is looking around
   uSee: { value: 200 }, // how far you can see from there under water, in metres: less the deeper it is
-  uFlare: { value: new THREE.Vector4() }, // the last explosion: position and brightness
+  uFlare: { value: new THREE.Vector4(0, 0, 0, 0) }, // the last explosion: position and brightness
   uScale: { value: 800 }, // pixels covered by one metre at one metre away
-  uLight: { value: 1 }, // daylight left at the camera's depth, 1 at the surface
+  uLight: { value: 1 }, // daylight left at the boat's depth, 1 at the surface
 };
 
 const SKY = /* glsl */ `
@@ -102,13 +102,24 @@ function chopTexture(size = 256) {
   return t;
 }
 
-// Under water you see only so far from the boat, and past that it is black. Near the surface that is
-// a long way. The deeper the boat, the shorter it gets.
+// Daylight is fixed to real depth, the same everywhere on the map: about two thirds at 100 m, a dim
+// twilight at 200 m and as good as black at DARK_AT. Change this one number to move all of it.
+export const DARK_AT = 300;
+const FADE = DARK_AT / 2.1;
+export const daylight = (y) => Math.exp(-((Math.min(0, y) / FADE) ** 2));
+
+// Everything here is measured from the boat (uEye), never the camera, so looking around does not change
+// the light. Light that reaches something deeper than the boat has to climb back up to be seen too.
 export const SEEN = /* glsl */ `
   uniform vec3 uEye; uniform float uSee; uniform vec4 uFlare;
+  float daylight(float y) { float d = min(y, 0.0) / ${FADE.toFixed(2)}; return exp(-d * d); }
+  float below(float y) {
+    float d = max(uEye.y - y, 0.0) / 115.0;
+    return min(1.0, daylight(y) / max(daylight(uEye.y), 0.001)) * exp(-d * d);
+  }
   float seen(vec3 w) {
     float d = distance(w, uEye) / uSee, f = distance(w, uFlare.xyz) / 190.0;
-    return max(exp(-d * d * d), uFlare.w * exp(-f * f));
+    return max(exp(-d * d * d) * below(w.y), uFlare.w * exp(-f * f));
   }
 `;
 export const MURK = SEEN + /* glsl */ `
@@ -116,7 +127,8 @@ export const MURK = SEEN + /* glsl */ `
     vec3 r = w - cameraPosition; float len = max(length(r), 0.01); r /= len;
     float s = seen(w), h = distance(cameraPosition + r * clamp(dot(uEye - cameraPosition, r), 0.0, len), uEye) / uSee;
     // Lit water around the boat glows a little, and near the surface daylight fills the distance too
-    float glow = max(exp(-h * h * 3.4) * 0.6, 0.9 * smoothstep(250.0, 1000.0, uSee));
+    float glow = max(exp(-h * h * 3.4) * 0.6, 0.9 * smoothstep(0.3, 1.0, daylight(uEye.y)));
+    glow *= below(uEye.y + r.y * min(len, 260.0)); // but the water below is as dark as it is deep
     float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5; // hides banding in the dark
     return col * s + water * (1.0 - s) * glow + grain / 200.0;
   }`;
@@ -319,7 +331,7 @@ export function createShafts() {
   const lean = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(SUN.x * 0.5, 1, SUN.z * 0.5).normalize());
   const spin = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
   g.userData.update = (cam) => {
-    const s = cam.y < 0 ? Math.max(0, 1 + cam.y / 170) * 0.2 : 0;
+    const s = cam.y < 0 ? 0.2 * shared.uLight.value ** 1.5 : 0;
     mat.uniforms.uStrength.value = s;
     g.visible = s > 0.002;
     if (!g.visible) return;

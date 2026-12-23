@@ -62,6 +62,8 @@ export const DAMAGE_CONTROL = { cooldown: 60, duration: 4 };
 export const BLOW = { cooldown: 60, duration: 16 };
 export const SYSTEM_REPAIR = 35;
 export const SYSTEMS = ['engine', 'sonar', 'tubes', 'rudder'];
+// What a hit can break, by where it lands along the hull (metres from the middle, bow negative)
+export const systemsAt = (z) => (z < -14 ? ['sonar', 'tubes'] : z > 10 ? ['engine', 'rudder'] : SYSTEMS);
 
 export const ROUND = { countdown: 6, sweepStart: 240, sweepEvery: 25, limit: 480, endPause: 7, maxRounds: 9 };
 

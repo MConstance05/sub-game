@@ -1,7 +1,7 @@
 // The 3D view: owns the renderer and camera and draws whatever the latest game state contains.
 import * as THREE from 'three';
 import { SUB, clamp } from '../sim/constants.js';
-import { shared, SUN, waveHeight, createSky, createOcean, createSnow, createShafts } from './water.js';
+import { daylight, shared, SUN, waveHeight, createSky, createOcean, createSnow, createShafts } from './water.js';
 import { createSeabed } from './seabed.js';
 import { hullPoint } from './hull.js';
 import { PODS, podAt } from '../sim/pods.js';
@@ -247,6 +247,10 @@ export class Stage {
       } else if (m.f === 3) fx.emit('smoke', x, y, z, j(1), j(1), j(1), 1.1, 2.4, 2.2, 0.13); // the jet engine leaves only haze
       else fx.emit('bubble', x + j(4), y + j(5), z + j(4), j(5), 2, j(5), 0.7 + Math.random() * 1.3, 2.5, 0.6, 0.7);
     }
+    if (m.f === 4 && m.y > -26) for (let i = len * 5; Math.random() < i; i--) { // the sheath of air it drags in with it
+      const k = Math.random();
+      fx.emit(i % 6 < 1 ? 'cloud' : 'bubble', q.x + (m.x - q.x) * k - dx * 5 + j(3), Math.min(-0.5, q.y + (m.y - q.y) * k - dy * 5 + j(3)), q.z + (m.z - q.z) * k - dz * 5 + j(3), dx * 9 + j(7), dy * 9 + 3 + j(5), dz * 9 + j(7), i % 6 < 1 ? 3 : 0.6 + Math.random() * 1.6, 3, 1.2, i % 6 < 1 ? 0.2 : 0.7);
+    }
     if (m.f === 1) for (let i = dt * 160; Math.random() < i; i--) fx.emit('spray', m.x + j(1.5), m.y - 4 + j(8), m.z + j(1.5), j(3), 2, j(3), 0.7, 1.4, 0.8, 0.5); // water streaming off
     Object.assign(q, { x: m.x, y: m.y, z: m.z });
     if (m.f === 2) { this.rocket.position.set(m.x - dx * 8, m.y - dy * 8, m.z - dz * 8); this.rocketOn = 1; }
@@ -412,13 +416,14 @@ export class Stage {
       this.chaseAt = new THREE.Vector3(this.chaseFrom.x - m.x, 9 - Math.max(0, m.y), this.chaseFrom.z - m.z);
     }
     const c = this.chaseFrom, off = this.chaseAt, want = (this.tmp2 ??= new THREE.Vector3());
-    const ty = Math.max(0, m.y);
+    const wet = m.f === 4, ty = wet ? m.y : Math.max(0, m.y);
     if (m.f < 3) { want.set(c.x - m.x, c.y - ty, c.z - m.z).clampLength(0, 130); off.lerp(want, 1 - Math.exp(-dt * 20)); } else if (m.f === 3) { want.set(-sin * 30 + cos * 9, 7, cos * 30 + sin * 9); off.lerp(want, 1 - Math.exp(-dt * 1.7)); this.chaseEnd = null; } else {
-      this.chaseEnd ??= { x: m.x - sin * 105, z: m.z + cos * 105, y: 30 };
-      want.set(this.chaseEnd.x - m.x, this.chaseEnd.y - ty, this.chaseEnd.z - m.z); off.lerp(want, 1 - Math.exp(-dt * 3));
+      // into the water after it, then off to one side to see it curve down and go off
+      this.chaseEnd ??= { x: m.x - sin * 34 + cos * 62, z: m.z + cos * 34 + sin * 62 };
+      want.set(this.chaseEnd.x - m.x, Math.min(-9, m.y * 0.6) - ty, this.chaseEnd.z - m.z); off.lerp(want, 1 - Math.exp(-dt * 4));
     }
     cam.position.set(m.x + off.x, ty + off.y, m.z + off.z);
-    cam.position.y = Math.max(cam.position.y, this.terrain.heightAt(cam.position.x, cam.position.z) + 5, waveHeight(cam.position.x, cam.position.z, this.time) + 3.5);
+    cam.position.y = Math.max(cam.position.y, this.terrain.heightAt(cam.position.x, cam.position.z) + 5, wet ? -1e3 : waveHeight(cam.position.x, cam.position.z, this.time) + 3.5);
     if (Math.abs(cam.fov - 58) > 0.05) { cam.fov = 58; cam.updateProjectionMatrix(); }
     cam.lookAt(m.x, ty + 1.5, m.z);
     this.focusReady = false;
@@ -469,13 +474,13 @@ export class Stage {
   light(under = this.camera.position.y < waveHeight(this.camera.position.x, this.camera.position.z, this.time)) {
     const c = this.camera.position;
     shared.uUnder.value = under ? 1 : 0;
-    // Daylight fades with depth: about half at 70 m, a seventh at 200 m, almost none at 330 m
-    const light = under ? Math.exp(Math.min(0, c.y) / 102) : 1, k = 1 - light;
-    shared.uLight.value = light;
-    // How far you can see: hundreds of metres near the surface, down to a small pool of light by 150 m
-    const k0 = this.kill, eye = k0 ? (this.killFrom?.held && k0.over && this.doomed ? this.breakup.middle(this.doomed, (this.tmp5 ??= new THREE.Vector3())) : (this.killFrom?.held && k0.prey) || k0.last) : this.eyeAt;
+    // The light follows the depth of the boat, or of whatever the kill cam follows, not of the camera
+    const k0 = this.kill, eye = k0 ? (this.killFrom?.held && k0.over && this.doomed ? this.breakup.middle(this.doomed, (this.tmp5 ??= new THREE.Vector3())) : (this.killFrom?.held && k0.prey) || k0.last) : this.chase ?? this.eyeAt;
     if (eye) shared.uEye.value.set(eye.x, eye.y, eye.z); else shared.uEye.value.copy(c);
-    shared.uSee.value = (this.kill ? 250 : 125) + 1250 * Math.exp(Math.min(0, shared.uEye.value.y) / 102) ** 2.5;
+    const light = under ? daylight(shared.uEye.value.y) : 1, k = 1 - light;
+    shared.uLight.value = light;
+    // How far you can see: about 600 m near the surface, easing down to a small pool of light in the dark
+    shared.uSee.value = (k0 || this.chase ? 230 : 110) + 500 * light;
     const a = under ? SHALLOW : ABOVE, b = under ? DEEP : ABOVE;
     lerp3(shared.uFog.value, a.fog, b.fog, k);
     lerp3(shared.uUp.value, a.up, b.up, k);

@@ -3,7 +3,7 @@ import '@fontsource/barlow-condensed/latin-600.css';
 import '@fontsource/barlow-condensed/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
-import { planFlight, hitsLand } from './sim/flight.js';
+import { planFlight, hitsLand, SINK } from './sim/flight.js';
 import { THROTTLES, SATELLITE, SUB, TORPEDO, MISSILE, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
 import { Session } from './net/session.js';
@@ -46,9 +46,10 @@ const TIPS = `<ul class="tips">
   <li><b>Slow is quiet.</b> Speed carries your sound for kilometres and deafens your own sonar.</li>
   <li><b>Pick a target.</b> The game suggests the best enemy you have detected. T locks it, X switches to another, and T again goes back to free aim.</li>
   <li><b>Hide.</b> Mountains, canyons and the thermal layer at ${WORLD.layerDepth} m all block sonar.</li>
-  <li><b>A ping finds everyone nearby</b> and lights up the sea floor, but shows everyone where you are. Below about 150 m it is the only way to see far.</li>
+  <li><b>A ping finds everyone nearby</b> and lights up the sea floor, but shows everyone where you are. It gets darker the deeper you go, and by 300 m a ping is the only way to see.</li>
   <li><b>Come up for a satellite report.</b> Hold at ${SUB.periscopeDepth} m or shallower for ${SATELLITE.time} seconds to see roughly where everyone is. Your mast can be spotted from ${(SATELLITE.spotRange / 1000).toFixed(1)} km.</li>
   <li><b>Missiles</b> need you at ${SUB.missileDepth} m or shallower, and the launch gives you away. They explode if an island is in the way.</li>
+  <li><b>Where you are hit matters.</b> A hit at the stern breaks the engine or steering, one at the bow breaks the sonar or torpedo tubes.</li>
   <li><b>After ${ROUND.sweepStart / 60} minutes</b> sweeps start revealing every submarine.</li></ul>`;
 
 function show(html, cls = '') { screen.className = cls; screen.innerHTML = html; screen.hidden = !html; }
@@ -375,11 +376,11 @@ function fireMissile() {
   if (!c) { refuse(play.suggest ? 'Press T to lock a target first' : 'Missiles need a detected target'); return; }
   let x = c.x, z = c.z;
   for (let i = 0; i < 3; i++) { // aim where the target will be when the warhead gets there
-    const t = -me.y / 24 + missileFlightTime(Math.hypot(x - me.x, z - me.z)) + -c.y / 48, v = c.lost ? 0 : c.v ?? 0;
+    const t = -me.y / 24 + missileFlightTime(Math.hypot(x - me.x, z - me.z)) + -c.y / SINK, v = c.lost ? 0 : c.v ?? 0;
     x = c.x + Math.sin(c.h ?? 0) * v * t; z = c.z - Math.cos(c.h ?? 0) * v * t;
   }
   if (Math.hypot(x - me.x, z - me.z) < MISSILE.minRange) { refuse('Target is too close for a missile'); return; }
-  const flight = planFlight(me.x, me.z, x, z);
+  const flight = planFlight(me.x, me.z, x, z, Math.max(2, -c.y));
   if (hitsLand(terrain, flight, me.x, me.z, x, z) && performance.now() - (play.risked ?? -1e4) > 4000) { play.risked = performance.now(); refuse('Land is in the way. Press 2 again to launch anyway'); return; }
   act('missile', { x, z, depth: -c.y });
   if (!play.watched) hud.note('Press V to watch your missile', 'feed', 6000);

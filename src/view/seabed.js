@@ -5,10 +5,13 @@ import { shared, MURK } from './water.js';
 
 // Tints anything below the waterline when it is seen from above, as if through water
 export const SEEN_THROUGH_WATER = /* glsl */ `
-  if (uUnder > 0.5) gl_FragColor.rgb *= exp(clamp(vSeaPos.y - cameraPosition.y, -400.0, 40.0) / 240.0); // darker further down
   if (uUnder < 0.5 && vSeaPos.y < 0.0) gl_FragColor.rgb = mix(vec3(0.012, 0.10, 0.17), gl_FragColor.rgb, exp(vSeaPos.y * 0.055));
   #include <fog_fragment>
-  if (uUnder > 0.5) gl_FragColor.rgb = murk(gl_FragColor.rgb, vSeaPos, uFog);`;
+  #ifndef OWN_LIGHT
+  #define OWN_LIGHT 0.05
+  #endif
+  // How bright things stay with no daylight left: rock almost nothing, a hull just enough to steer by
+  if (uUnder > 0.5) gl_FragColor.rgb = murk(gl_FragColor.rgb * mix(OWN_LIGHT, 1.0, pow(daylight(uEye.y), 0.6)), vSeaPos, uFog);`;
 
 export function createSeabed(terrain) { // group.userData.rocks lists every boulder as [x, y, z, size]
   const { n, size, data } = terrain;
