@@ -3,7 +3,7 @@ import '@fontsource/barlow-condensed/latin-600.css';
 import '@fontsource/barlow-condensed/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
-import { THROTTLES, SUB, TORPEDO, MISSILE, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
+import { THROTTLES, SATELLITE, SUB, TORPEDO, MISSILE, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
 import { Session } from './net/session.js';
 import { Interpolator } from './net/interp.js';
@@ -45,6 +45,7 @@ const TIPS = `<ul class="tips">
   <li><b>Slow is quiet.</b> Speed carries your sound for kilometres and deafens your own sonar.</li>
   <li><b>Hide.</b> Mountains, canyons and the thermal layer at ${WORLD.layerDepth} m all block sonar.</li>
   <li><b>A ping finds everyone nearby,</b> and shows everyone where you are.</li>
+  <li><b>Come up for a satellite report.</b> Hold at ${SUB.periscopeDepth} m or shallower for ${SATELLITE.time} seconds to see roughly where everyone is. Your mast can be spotted from ${(SATELLITE.spotRange / 1000).toFixed(1)} km.</li>
   <li><b>Missiles</b> need you at ${SUB.missileDepth} m or shallower, and the launch gives you away.</li>
   <li><b>After ${ROUND.sweepStart / 60} minutes</b> sweeps start revealing every submarine.</li></ul>`;
 
@@ -260,6 +261,7 @@ function onEvent(e) {
     case 'ping': fx.ping(e.x, e.y, e.z, true); sound.ping(true); break;
     case 'pinged': fx.ping(e.x, e.y, e.z, false); sound.ping(false); hud.note('Enemy ping. Their position is marked.', 'feed', 6000, 'warn'); break;
     case 'echo': sound.echoBack(); hud.note('Contact by ping', 'ribbons', 3500, 'good'); break;
+    case 'satellite': sound.report(); hud.note(e.n ? 'Satellite report received' : 'Satellite report: no enemies found', 'ribbons', 4000, 'good'); break;
     case 'sweep': sound.ping(false); hud.note('Surveillance sweep: every submarine is revealed', 'feed', 7000, 'warn'); break;
     case 'blow': if (mine) sound.blow(); else hud.note('Ballast tanks blowing nearby', 'feed'); break;
     case 'homing': sound.warn(); break;
@@ -381,8 +383,8 @@ function hintText(s) {
   if (!s?.me?.alive || s.now < 0) return s?.now < 0 ? 'W and S set your speed · A and D steer · C dives' : '';
   if (!play.moved) return 'Press W to speed up and S to slow down. Faster is louder.';
   if (!play.dived) return 'Hold C to dive or Space to rise.';
-  if (!play.contacts.size && s.now > 25 && s.now < 60) return 'No contacts yet. Listen at low speed, or press F to ping.';
-  if (!play.fired && play.lock) return 'Put your aim on the lead ring and click to fire a torpedo.';
+  if (!play.contacts.size && s.now > 25 && s.now < 60) return 'No contacts yet. Rise to 18 m for a satellite report, or press F to ping.';
+  if (!play.fired && play.contacts.get(play.lock)?.l === 2) return 'Put your aim on the lead ring and click to fire a torpedo.';
   return '';
 }
 
@@ -445,6 +447,7 @@ function gameFrame(dt, t) {
     if (me.fl > 0 && me.rt === 0) hud.alert('flood', me.rcd === 0 ? 'Flooding. Press R for damage control.' : 'Flooding', 'danger');
     if (me.rt > 0) hud.alert('dc', 'Damage control at work', 'ok');
     if (me.cav && me.thr >= 4) hud.alert('cav', 'Propeller is cavitating. Very loud. Slow down or go deeper.');
+    if (me.mast) hud.alert('mast', me.scd > 0 ? `Mast up · next satellite report in ${Math.ceil(me.scd)} s` : `Mast up · receiving satellite report ${Math.ceil(SATELLITE.time - me.sat)} s`, 'ok');
     if (me.exp > 0) hud.alert('exp', 'Your position is revealed');
   }
   if (play.banner && t < play.banner.until) hud.alert('banner', `<strong>${esc(play.banner.title)}</strong>${esc(play.banner.text)}`, 'banner');

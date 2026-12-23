@@ -100,6 +100,7 @@ export class Sound {
   warn() { this.tone(880, 0.12, { gain: 0.16, type: 'square' }); this.tone(660, 0.12, { gain: 0.16, type: 'square', delay: 0.15 }); }
   click() { this.tone(520, 0.05, { gain: 0.06, type: 'triangle' }); }
   denied() { this.tone(190, 0.14, { gain: 0.1, type: 'square' }); }
+  report() { [660, 880, 660, 990, 880].forEach((f, i) => this.tone(f, 0.07, { gain: 0.07, type: 'triangle', delay: i * 0.09 })); }
   contact() { this.tone(620, 0.09, { gain: 0.1 }); this.tone(930, 0.13, { gain: 0.1, delay: 0.09 }); }
   good() { this.tone(520, 0.12, { gain: 0.12 }); this.tone(780, 0.22, { gain: 0.12, delay: 0.1 }); }
 }

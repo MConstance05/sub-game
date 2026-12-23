@@ -132,6 +132,31 @@ test('an active ping finds the enemy and gives the pinger away', () => {
   assert.equal(g.snapshotFor('a').c[0]?.l, 2);
 });
 
+test('periscope depth earns a rough satellite report, then has to recharge', () => {
+  const { g, a, b } = duel({ distance: 2400 });
+  b.y = b.orderY = -200;
+  a.y = a.orderY = -16;
+  run(g, 7);
+  assert.equal(g.snapshotFor('a').c.length, 0);
+  run(g, 2);
+  const [c] = g.snapshotFor('a').c;
+  assert.equal(c.sat, 1);
+  assert.notEqual(c.k, 'b');
+  assert.notEqual(c.y, b.y);
+  assert.ok(Math.hypot(c.x - b.x, c.z - b.z) <= c.err);
+  run(g, 25);
+  assert.equal(g.snapshotFor('a').c.length, 0, 'fades, and no second report yet');
+});
+
+test('a raised mast can be spotted nearby but not from far away', () => {
+  for (const [distance, depth, seen] of [[1100, 16, true], [1100, 40, false], [1500, 16, false]]) {
+    const { g, b } = duel({ distance });
+    b.y = b.orderY = -depth;
+    run(g, 1);
+    assert.equal(g.snapshotFor('a').c[0]?.l === 2, seen, `${distance} m away, ${depth} m deep`);
+  }
+});
+
 test('going too deep crushes the hull', () => {
   const { g, a } = duel({ terrain: { ...flat, heightAt: () => -440 } });
   a.y = a.orderY = -400;

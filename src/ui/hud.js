@@ -156,6 +156,7 @@ export class Hud {
     g.fillStyle = 'rgba(8,24,33,0.6)'; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(4,14,20,0.7)'; g.fillRect(x, top, 22, bot - top);
     g.fillStyle = 'rgba(127,227,196,0.35)'; g.fillRect(x, y(0), 22, y(SUB.missileDepth) - y(0));
+    g.fillStyle = 'rgba(233,241,243,0.45)'; g.fillRect(x, y(0), 22, y(SUB.periscopeDepth) - y(0));
     g.fillStyle = 'rgba(255,90,69,0.4)'; g.fillRect(x, y(SUB.crushDepth), 22, bot - y(SUB.crushDepth));
     const floor = -terrain.heightAt(me.x, me.z);
     g.fillStyle = '#7d705a'; g.fillRect(x, y(floor), 22, bot - y(floor));
@@ -163,7 +164,8 @@ export class Hud {
     g.shadowColor = 'rgba(0,0,0,0.8)'; g.shadowBlur = 3;
     g.fillStyle = 'rgba(233,241,243,0.75)';
     for (let q = 0; q <= 400; q += 100) { g.fillRect(x - 5, y(q) - 0.5, 5, 1); if (q) g.fillText(q, x - 9, y(q)); }
-    g.fillStyle = OWN; g.fillText('Missiles', x - 9, y(SUB.missileDepth / 2) + 1);
+    g.fillStyle = WHITE; g.fillText('Satellite', x - 9, y(0) + 2);
+    g.fillStyle = OWN; g.fillText('Missiles', x - 9, y(SUB.missileDepth) - 2);
     g.fillStyle = '#8fc7dd'; g.fillText('Layer', x - 9, y(WORLD.layerDepth) + 1);
     g.setLineDash([3, 3]); g.strokeStyle = '#8fc7dd'; g.beginPath(); g.moveTo(x - 6, y(WORLD.layerDepth)); g.lineTo(x + 22, y(WORLD.layerDepth)); g.stroke(); g.setLineDash([]);
     g.fillStyle = RED; g.fillText('Crush', x - 9, y(SUB.crushDepth + 22));
@@ -239,7 +241,7 @@ export class Hud {
       if (q.l === 1) {
         g.strokeStyle = AMBER; g.lineWidth = 1.5; const r = clamp((q.err / Math.max(range, 1)) * (H / 1.1), 14, 120);
         g.setLineDash([5, 5]); g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.stroke(); g.setLineDash([]);
-        text('Unknown contact', p.x, p.y - 7, AMBER, 13); text(`about ${km(range)}`, p.x, p.y + 8, AMBER, 13, 500);
+        text(q.sat ? 'Satellite report' : 'Unknown contact', p.x, p.y - 7, AMBER, 13); text(`about ${km(range)}`, p.x, p.y + 8, AMBER, 13, 500);
       } else {
         this.subIcon(g, p.x, y - 16, col);
         text(q.lost ? `${pl?.name ?? 'Contact'} · last seen` : pl?.name ?? 'Contact', p.x, y - 32, WHITE, 15);

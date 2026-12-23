@@ -1,7 +1,7 @@
 // One round of play. Pure simulation: no sockets and no clocks, so it can be tested directly.
 // Clients only ever receive what their own sonar has earned (see snapshotFor).
 import {
-  WORLD, SUB, THROTTLES, TORPEDO, MISSILE, DECOY, PING, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, ROUND,
+  WORLD, SUB, THROTTLES, TORPEDO, MISSILE, DECOY, PING, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, ROUND,
   noiseLevel, missileFlightTime, clamp, wrapAngle, bearingTo,
 } from './constants.js';
 
@@ -52,7 +52,7 @@ export class Game {
       hull: SUB.hull, flood: 0, alive: true, sys: Object.fromEntries(SYSTEMS.map((s) => [s, 0])),
       tubes: Array(TORPEDO.tubes).fill(0), reserve: TORPEDO.reserve,
       missiles: MISSILE.count, missileCd: 0, decoys: DECOY.count, decoyCd: 0,
-      pingCd: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0,
+      pingCd: 0, sat: 0, satCd: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0,
       noise: 0.1, transient: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, crushTick: 0,
     });
     this.contacts.set(p.id, new Map());
@@ -211,7 +211,7 @@ export class Game {
   }
 
   moveSub(s, dt) {
-    for (const k of ['missileCd', 'decoyCd', 'pingCd', 'dcCd', 'blowCd', 'blowT', 'exposed', 'bumpCd']) s[k] = Math.max(0, s[k] - dt);
+    for (const k of ['missileCd', 'decoyCd', 'pingCd', 'satCd', 'dcCd', 'blowCd', 'blowT', 'exposed', 'bumpCd']) s[k] = Math.max(0, s[k] - dt);
     s.transient = Math.max(0, s.transient - dt * 0.12);
     const ok = (k) => s.sys[k] <= 0;
 
@@ -219,6 +219,7 @@ export class Game {
       const rate = ok('tubes') ? 1 : 0.45;
       s.tubes = s.tubes.map((t) => (t > 0 ? Math.max(0, t - dt * rate) : t));
       for (const k of SYSTEMS) s.sys[k] = Math.max(0, s.sys[k] - dt);
+      this.satellite(s, dt);
       if (s.dcT > 0) {
         s.dcT -= dt;
         if (s.dcT <= 0) {
@@ -269,6 +270,25 @@ export class Game {
     s.cav = s.alive && n.cavitating;
     s.noise = s.alive ? Math.min(1.5, n.noise + s.transient + (s.blowT > 0 ? 0.6 : 0) + (s.flood > 0 ? 0.1 : 0)) : 0;
   }
+
+  satellite(s, dt) {
+    if (!this.mastUp(s)) { s.sat = 0; return; }
+    if (s.satCd > 0) return;
+    s.sat += dt;
+    if (s.sat < SATELLITE.time) return;
+    s.sat = 0;
+    s.satCd = SATELLITE.cooldown;
+    let n = 0;
+    for (const o of this.subs.values()) {
+      if (o === s || !o.alive) continue;
+      const a = this.random() * Math.PI * 2, q = Math.sqrt(this.random()) * SATELLITE.error * 0.9;
+      // A snapshot of where they were. It never says who they are or how deep.
+      this.contact(s.id, o.id).sat = { x: o.x + Math.sin(a) * q, z: o.z + Math.cos(a) * q, until: this.time + SATELLITE.shown };
+      n++;
+    }
+    this.emit({ e: 'satellite', n }, [s.id]);
+  }
+  mastUp(s) { return s.alive && -s.y <= SUB.periscopeDepth; }
 
   touches(x, y, z, hdg, pitch) {
     const sin = Math.sin(hdg), cos = Math.cos(hdg), rise = Math.sin(pitch);
@@ -538,7 +558,8 @@ export class Game {
         if (!s.alive) { c.level = 0; continue; }
         const d = Math.hypot(s.x - v.x, s.y - v.y, s.z - v.z);
         const r = this.passiveRange(v, s);
-        const seenOnSurface = -s.y < 9 && d < 2200 && !this.terrain.lineBlocked(v.x, 12, v.z, s.x, 12, s.z);
+        const sight = -s.y < 9 ? 2200 : this.mastUp(s) ? SATELLITE.spotRange : 0;
+        const seenOnSurface = d < sight && !this.terrain.lineBlocked(v.x, 12, v.z, s.x, 12, s.z);
         if (d < r * 0.5 || d < 260 || s.exposed > 0 || seenOnSurface) c.until = Math.max(c.until, this.time + 2.5);
         if (c.until > this.time) c.level = 2;
         else if (d < r) {
@@ -571,6 +592,8 @@ export class Game {
         });
       } else if (c?.level === 1) {
         contacts.push({ k: c.key, l: 1, x: r1(c.x), y: r1(c.y), z: r1(c.z), err: Math.round(c.err) });
+      } else if (s.alive && c?.sat?.until > this.time) {
+        contacts.push({ k: c.key, l: 1, sat: 1, x: r1(c.sat.x), y: -SATELLITE.depth, z: r1(c.sat.z), err: SATELLITE.error });
       }
     }
     const near = (o, range) => all || o.owner === id || Math.hypot(o.x - me.x, o.y - me.y, o.z - me.z) < range;
@@ -581,7 +604,7 @@ export class Game {
         x: r2(me.x), y: r2(me.y), z: r2(me.z), h: r3(me.hdg), p: r3(me.pitch), r: r3(me.roll), v: r2(me.v), vy: r2(me.vy),
         thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), alive: me.alive, fl: r2(me.flood),
         sys: SYSTEMS.map((k) => r1(me.sys[k])), tubes: me.tubes.map(r1), res: me.reserve,
-        ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd),
+        ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), mast: this.mastUp(me),
         rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed),
       },
       c: contacts,

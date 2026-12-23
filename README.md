@@ -28,6 +28,8 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | M | Large map |
 | Esc | Menu |
 
+Hold at 18 m or shallower for 8 seconds to download a satellite report, which shows roughly where every enemy is. Your mast can be spotted while it is up.
+
 ## Working on it
 
 Needs Node 20.19 or newer.
