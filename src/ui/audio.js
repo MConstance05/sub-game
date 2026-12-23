@@ -1,0 +1,85 @@
+// Every sound is synthesised, so there are no audio files to download.
+export class Sound {
+  constructor(volume) { this.volume = volume; }
+
+  // Browsers only allow sound after a click or key press
+  start() {
+    if (this.ctx) { this.ctx.resume(); return; }
+    const c = (this.ctx = new AudioContext());
+    this.master = c.createGain();
+    this.master.gain.value = this.volume;
+    const limit = c.createDynamicsCompressor();
+    this.master.connect(limit).connect(c.destination);
+    const len = c.sampleRate * 3;
+    this.noise = c.createBuffer(1, len, c.sampleRate);
+    const d = this.noise.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.echo = c.createDelay(1); this.echo.delayTime.value = 0.34;
+    const fb = c.createGain(); fb.gain.value = 0.42;
+    const tone = c.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 1500;
+    this.echo.connect(tone).connect(fb).connect(this.echo);
+    tone.connect(this.master);
+
+    // Constant beds: the sea, the reactor hum and the propeller
+    this.sea = this.bed('lowpass', 260, 0);
+    this.prop = this.bed('bandpass', 90, 0);
+    this.hum = c.createOscillator(); this.hum.type = 'triangle'; this.hum.frequency.value = 48;
+    this.humGain = c.createGain(); this.humGain.gain.value = 0;
+    this.hum.connect(this.humGain).connect(this.master); this.hum.start();
+  }
+  bed(type, freq, gain) {
+    const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noise; s.loop = true; f.type = type; f.frequency.value = freq; g.gain.value = gain;
+    s.connect(f).connect(g).connect(this.master); s.start();
+    return { f, g };
+  }
+  setVolume(v) { this.volume = v; if (this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
+
+  ambience({ speed, cav, under, on }) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, set = (p, v) => p.setTargetAtTime(v, t, 0.3);
+    set(this.sea.g.gain, on ? (under ? 0.16 : 0.1) : 0.05);
+    set(this.sea.f.frequency, under ? 190 : 900);
+    set(this.humGain.gain, on ? 0.025 + speed * 0.04 : 0);
+    set(this.hum.frequency, 42 + speed * 34);
+    set(this.prop.g.gain, on ? speed * speed * 0.35 + (cav ? 0.3 : 0) : 0);
+    set(this.prop.f.frequency, 70 + speed * 130 + (cav ? 380 : 0));
+  }
+
+  tone(freq, dur, { gain = 0.2, type = 'sine', to = freq, delay = 0, echo = false } = {}) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.master); if (echo) g.connect(this.echo);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  hiss(dur, { gain = 0.4, from = 800, to = 100, type = 'lowpass', attack = 0.01, delay = 0 } = {}) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noise; s.loop = true; f.type = type;
+    f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(g).connect(this.master); s.start(t, Math.random() * 2); s.stop(t + dur + 0.05);
+  }
+
+  ping(own) { this.tone(own ? 1180 : 1420, 1.3, { gain: own ? 0.24 : 0.34, to: own ? 1130 : 1390, echo: true }); }
+  echoBack() { this.tone(1150, 0.7, { gain: 0.09, to: 1130, echo: true }); }
+  torpedo() { this.hiss(1.1, { gain: 0.55, from: 1300, to: 160 }); this.tone(95, 0.9, { gain: 0.3, to: 170, type: 'sawtooth' }); }
+  missile() { this.hiss(3.2, { gain: 0.7, from: 300, to: 1700, attack: 0.4 }); }
+  boom(near) { // near: 1 right here, 0 far away
+    const g = 0.12 + near * 0.95;
+    this.hiss(2.8, { gain: g, from: 260 + near * 1100, to: 38 });
+    this.tone(72, 1.6, { gain: g * 0.9, to: 24 });
+    if (near > 0.4) this.hiss(0.18, { gain: 0.6, from: 5000, to: 700 });
+  }
+  hit() { this.boom(1); this.tone(310, 0.7, { gain: 0.16, to: 90, type: 'square' }); this.groan(0.6); }
+  groan(delay = 0) { this.tone(128, 1.7, { gain: 0.13, to: 78, type: 'sawtooth', delay, echo: true }); }
+  decoy() { this.hiss(1.4, { gain: 0.25, from: 2600, to: 900, type: 'bandpass' }); }
+  blow() { this.hiss(6, { gain: 0.6, from: 700, to: 2600, type: 'bandpass', attack: 0.3 }); }
+  warn() { this.tone(880, 0.12, { gain: 0.16, type: 'square' }); this.tone(660, 0.12, { gain: 0.16, type: 'square', delay: 0.15 }); }
+  click() { this.tone(520, 0.05, { gain: 0.06, type: 'triangle' }); }
+  denied() { this.tone(190, 0.14, { gain: 0.1, type: 'square' }); }
+  contact() { this.tone(620, 0.09, { gain: 0.1 }); this.tone(930, 0.13, { gain: 0.1, delay: 0.09 }); }
+  good() { this.tone(520, 0.12, { gain: 0.12 }); this.tone(780, 0.22, { gain: 0.12, delay: 0.1 }); }
+}

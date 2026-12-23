@@ -1,0 +1,302 @@
+// The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
+import { THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, DECOY, PING, DAMAGE_CONTROL, BLOW, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
+import { icons } from './icons.js';
+
+export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const AMBER = '#ffc452', RED = '#ff5a45', WHITE = '#e9f1f3', OWN = '#7fe3c4';
+const FONT = '"Barlow Condensed", "Arial Narrow", sans-serif';
+const deg3 = (a) => String(Math.round(((a * 180) / Math.PI + 360) % 360) % 360).padStart(3, '0');
+export const km = (m) => (m / 1000).toFixed(m < 9950 ? 1 : 0) + ' km';
+const DEPTH_MAX = 440;
+
+const SLOTS = [
+  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Missile'], ['decoy', '3', 'Decoy'],
+  ['ping', 'F', 'Active ping'], ['repair', 'R', 'Damage control'], ['blow', 'B', 'Emergency surface'],
+];
+
+export class Hud {
+  constructor(root, overlay, terrain) {
+    this.root = root;
+    this.overlay = overlay;
+    this.g = overlay.getContext('2d');
+    root.innerHTML = `
+      <div class="top"><div class="roster" data-r="left"></div><div class="clock"><b data-r="time"></b><span data-r="round"></span></div><div class="roster" data-r="right"></div></div>
+      <div class="alerts" data-r="alerts" aria-live="polite"></div>
+      <div class="ribbons" data-r="ribbons"></div>
+      <div class="feed" data-r="feed"></div>
+      <div class="ship panel">
+        <div class="systems" data-r="systems">${[...SYSTEMS, 'flood'].map((s) => `<span data-s="${s}" title="${s}">${icons[s]}</span>`).join('')}</div>
+        <div class="hullrow">${icons.sub}<div><div class="hullbar"><i data-r="hull"></i></div><span class="hullnum" data-r="hullnum"></span></div></div>
+        <div class="helm">
+          <div class="telegraph" data-r="telegraph">${[...THROTTLES].reverse().map((t) => `<span>${t.name}</span>`).join('')}</div>
+          <div class="read">
+            <div class="big"><b data-r="speed"></b><small>kn</small></div>
+            <div class="big"><b data-r="depth"></b><small>m deep</small></div>
+            <div class="rudder"><i data-r="rudder"></i></div>
+            <div class="noise"><label>Noise</label><div><i data-r="noise"></i></div><span data-r="heard"></span></div>
+          </div>
+        </div>
+      </div>
+      <canvas class="depth" data-r="gauge"></canvas>
+      <div class="weapons" data-r="weapons">${SLOTS.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em>${id === 'torpedo' ? '<div class="tubes"><i></i><i></i><i></i><i></i></div>' : ''}</div>`).join('')}</div>
+      <div class="hint" data-r="hint"></div>
+      <canvas class="map" data-r="map"></canvas>`;
+    this.r = Object.fromEntries([...root.querySelectorAll('[data-r]')].map((e) => [e.dataset.r, e]));
+    this.slots = Object.fromEntries([...root.querySelectorAll('[data-w]')].map((e) => [e.dataset.w, { el: e, cool: e.querySelector('.cool'), n: e.querySelector('em') }]));
+    this.sys = Object.fromEntries([...root.querySelectorAll('[data-s]')].map((e) => [e.dataset.s, e]));
+    this.tele = [...this.r.telegraph.children].reverse();
+    this.tubes = [...root.querySelectorAll('.tubes i')];
+    this.bigMap = false;
+    this.chart = this.drawChart(terrain);
+    this.last = {};
+    this.resize();
+  }
+
+  resize() {
+    const d = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = d;
+    this.overlay.width = window.innerWidth * d; this.overlay.height = window.innerHeight * d;
+    for (const k of ['map', 'gauge']) { const c = this.r[k], b = c.getBoundingClientRect(); if (b.width) { c.width = b.width * d; c.height = b.height * d; } }
+  }
+
+  // Only touch the page when a value really changed
+  set(el, key, v) { const id = el.dataset.r + key; if (this.last[id] === v) return; this.last[id] = v; if (key === 'text') el.textContent = v; else if (key === 'width') el.style.width = v; else if (key === 'left') el.style.left = v; else el.className = v; }
+
+  drawChart(terrain) {
+    const n = 512, c = document.createElement('canvas');
+    c.width = c.height = n;
+    const g = c.getContext('2d'), img = g.createImageData(n, n), R = WORLD.hardRadius;
+    const stops = [[-440, 8, 26, 38], [-330, 13, 42, 58], [-220, 22, 66, 84], [-110, 44, 104, 120], [-30, 92, 156, 162], [-0.1, 142, 192, 186], [0, 176, 160, 120], [25, 122, 134, 86], [200, 170, 168, 148]];
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const x = ((i + 0.5) / n) * 2 * R - R, z = ((j + 0.5) / n) * 2 * R - R, h = terrain.heightAt(x, z);
+        let s = 1; while (s < stops.length - 1 && h > stops[s][0]) s++;
+        const a = stops[s - 1], b = stops[s], t = clamp((h - a[0]) / (b[0] - a[0]), 0, 1);
+        const light = 1 + clamp((terrain.heightAt(x - 14, z - 14) - h) * -0.012, -0.28, 0.28);
+        const line = h < 0 && Math.floor(h / 50) !== Math.floor(terrain.heightAt(x + (2 * R) / n, z) / 50) ? 0.8 : 1;
+        for (let k = 0; k < 3; k++) img.data[(j * n + i) * 4 + k] = (a[k + 1] + (b[k + 1] - a[k + 1]) * t) * light * line;
+        img.data[(j * n + i) * 4 + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+  }
+
+  setRoster(players, meId, wins, sunk) {
+    const card = (p) => `<div class="player ${sunk.has(p.id) ? 'sunk' : ''} ${p.online ? '' : 'away'}" style="--c:${p.color}">${icons.sub}<span>${esc(p.name)}${p.id === meId ? ' <small>you</small>' : ''}</span><span class="pips">${Array.from({ length: wins }, (_, i) => `<i class="${i < p.score ? 'on' : ''}"></i>`).join('')}</span></div>`;
+    const half = Math.ceil(players.length / 2);
+    this.r.left.innerHTML = players.slice(0, half).map(card).join('');
+    this.r.right.innerHTML = players.slice(half).map(card).join('');
+  }
+
+  note(html, box = 'feed', ms = 7000, cls = '') {
+    const e = document.createElement('div');
+    e.className = cls; e.innerHTML = html;
+    this.r[box].append(e);
+    while (this.r[box].children.length > 5) this.r[box].firstChild.remove();
+    setTimeout(() => e.remove(), ms);
+  }
+  alert(key, text, cls = 'warn') { (this.alerts ??= new Map()).set(key, { text, cls, until: performance.now() + 400 }); }
+  clearNotes() { for (const k of ['feed', 'ribbons', 'alerts']) this.r[k].innerHTML = ''; this.last = {}; }
+
+  update({ me, now, round, practice, hint, terrain }) {
+    const r = this.r;
+    const left = now < 0 ? Math.ceil(-now) : now < ROUND.sweepStart ? ROUND.sweepStart - now : Math.max(0, ROUND.limit - now);
+    this.set(r.time, 'text', practice && now >= 0 ? 'PRACTICE' : now < 0 ? String(left) : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`);
+    this.set(r.round, 'text', practice ? 'No enemies' : now < 0 ? `Round ${round} starts` : now < ROUND.sweepStart ? `Round ${round} · until sweeps` : 'Sweeps active · time left');
+    this.set(r.hint, 'text', hint ?? '');
+    const t = performance.now();
+    let html = '';
+    for (const [k, a] of this.alerts ?? []) { if (a.until < t) this.alerts.delete(k); else html += `<div class="${a.cls}">${a.text}</div>`; }
+    if (this.last.alertHtml !== html) { this.last.alertHtml = html; r.alerts.innerHTML = html; }
+    this.root.classList.toggle('dead', !me?.alive);
+    if (!me) return;
+
+    this.set(r.hull, 'width', me.hull + '%');
+    this.set(r.hull, 'class', me.hull > 60 ? '' : me.hull > 30 ? 'mid' : 'low');
+    this.set(r.hullnum, 'text', `Hull ${me.hull}%`);
+    this.set(r.speed, 'text', (me.v / KNOT).toFixed(0));
+    this.set(r.depth, 'text', String(Math.round(-me.y)));
+    this.set(r.rudder, 'left', 50 + me.rud * 46 + '%');
+    this.set(r.noise, 'width', Math.min(100, me.n * 78) + '%');
+    this.set(r.noise, 'class', me.n > 0.75 ? 'low' : me.n > 0.4 ? 'mid' : '');
+    this.set(r.heard, 'text', `heard to ${km(350 + 2400 * me.n)}`);
+    this.tele.forEach((e, i) => e.classList.toggle('on', i === me.thr));
+    SYSTEMS.forEach((k, i) => { const v = me.sys[i]; this.sys[k].className = v > 0 ? 'bad' : ''; this.sys[k].style.setProperty('--p', v > 0 ? 1 - v / SYSTEM_REPAIR : 1); });
+    this.sys.flood.className = me.fl > 0 ? 'bad flash' : '';
+
+    const ready = me.tubes.filter((q) => q === 0).length;
+    const dive = -me.y > SUB.missileDepth;
+    this.slot('torpedo', ready + me.res > 0 || me.tubes.some((q) => q > 0) ? `${ready + me.res + me.tubes.filter((q) => q > 0).length}` : '0', ready ? 0 : 1, ready > 0);
+    this.tubes.forEach((e, i) => { const q = me.tubes[i]; e.style.setProperty('--p', q < 0 ? 0 : 1 - q / TORPEDO.reload); e.className = q === 0 ? 'ready' : ''; });
+    this.slot('missile', me.ms, me.mcd / MISSILE.cooldown, me.ms > 0 && me.mcd === 0 && !dive);
+    this.slot('decoy', me.dec, me.dcd / DECOY.cooldown, me.dec > 0 && me.dcd === 0);
+    this.slot('ping', '', me.pcd / PING.cooldown, me.pcd === 0 && me.sys[1] <= 0);
+    const broken = me.fl > 0 || me.sys.some((q) => q > 0);
+    this.slot('repair', me.rt > 0 ? 'working' : '', me.rcd / DAMAGE_CONTROL.cooldown, me.rcd === 0 && broken);
+    this.slots.repair.el.classList.toggle('urge', me.rcd === 0 && broken);
+    this.slot('blow', '', me.bcd / BLOW.cooldown, me.bcd === 0 && -me.y > 12);
+    this.drawGauge(me, terrain);
+  }
+
+  slot(id, n, cool, ok) {
+    const s = this.slots[id];
+    if (s.v !== n) { s.v = n; s.n.textContent = n; }
+    s.cool.style.height = clamp(cool, 0, 1) * 100 + '%';
+    s.el.classList.toggle('ok', !!ok);
+  }
+
+  drawGauge(me, terrain) {
+    const c = this.r.gauge, g = c.getContext('2d'), d = this.dpr;
+    if (!c.width) return;
+    g.setTransform(d, 0, 0, d, 0, 0);
+    const w = c.width / d, h = c.height / d, top = 14, bot = h - 14, x = w - 34;
+    const y = (dep) => top + (clamp(dep, 0, DEPTH_MAX) / DEPTH_MAX) * (bot - top);
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = 'rgba(8,24,33,0.6)'; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(4,14,20,0.7)'; g.fillRect(x, top, 22, bot - top);
+    g.fillStyle = 'rgba(127,227,196,0.35)'; g.fillRect(x, y(0), 22, y(SUB.missileDepth) - y(0));
+    g.fillStyle = 'rgba(255,90,69,0.4)'; g.fillRect(x, y(SUB.crushDepth), 22, bot - y(SUB.crushDepth));
+    const floor = -terrain.heightAt(me.x, me.z);
+    g.fillStyle = '#7d705a'; g.fillRect(x, y(floor), 22, bot - y(floor));
+    g.font = `500 12px ${FONT}`; g.textAlign = 'right'; g.textBaseline = 'middle';
+    g.shadowColor = 'rgba(0,0,0,0.8)'; g.shadowBlur = 3;
+    g.fillStyle = 'rgba(233,241,243,0.75)';
+    for (let q = 0; q <= 400; q += 100) { g.fillRect(x - 5, y(q) - 0.5, 5, 1); if (q) g.fillText(q, x - 9, y(q)); }
+    g.fillStyle = OWN; g.fillText('Missiles', x - 9, y(SUB.missileDepth / 2) + 1);
+    g.fillStyle = '#8fc7dd'; g.fillText('Layer', x - 9, y(WORLD.layerDepth) + 1);
+    g.setLineDash([3, 3]); g.strokeStyle = '#8fc7dd'; g.beginPath(); g.moveTo(x - 6, y(WORLD.layerDepth)); g.lineTo(x + 22, y(WORLD.layerDepth)); g.stroke(); g.setLineDash([]);
+    g.fillStyle = RED; g.fillText('Crush', x - 9, y(SUB.crushDepth + 22));
+    g.shadowBlur = 0;
+    const oy = y(-me.oy); g.strokeStyle = AMBER; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 3, oy); g.lineTo(x + 25, oy); g.stroke(); g.lineWidth = 1;
+    const my = y(-me.y); g.fillStyle = WHITE; g.beginPath(); g.moveTo(x + 22, my); g.lineTo(x + 32, my - 6); g.lineTo(x + 32, my + 6); g.fill(); g.fillRect(x, my - 1, 22, 2);
+  }
+
+  // ---- chart -------------------------------------------------------------
+  drawMap({ me, contacts, state, yaw, players, meId }) {
+    const c = this.r.map, g = c.getContext('2d'), d = this.dpr;
+    if (!c.width) return;
+    const w = c.width / d, s = w / (WORLD.hardRadius * 2);
+    g.setTransform(d, 0, 0, d, 0, 0);
+    const X = (x) => (x + WORLD.hardRadius) * s;
+    g.drawImage(this.chart, 0, 0, w, w);
+    g.strokeStyle = 'rgba(220,238,242,0.13)'; g.lineWidth = 1;
+    const cells = 8;
+    g.beginPath();
+    for (let i = 1; i < cells; i++) { const q = Math.round((i * w) / cells) + 0.5; g.moveTo(q, 0); g.lineTo(q, w); g.moveTo(0, q); g.lineTo(w, q); }
+    g.stroke();
+    g.fillStyle = 'rgba(220,238,242,0.55)'; g.font = `500 ${this.bigMap ? 13 : 10}px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'top';
+    for (let i = 0; i < cells; i++) { g.fillText(String(i + 1), (i * w) / cells + 3, 2); if (i) g.fillText('ABCDEFGH'[i], 3, (i * w) / cells + 2); }
+    g.strokeStyle = 'rgba(255,90,69,0.55)'; g.beginPath(); g.arc(w / 2, w / 2, WORLD.battleRadius * s, 0, 7); g.stroke();
+
+    const color = (id) => players.find((p) => p.id === id)?.color ?? WHITE;
+    if (me?.alive) {
+      const x = X(me.x), y = X(me.z);
+      const cone = g.createRadialGradient(x, y, 0, x, y, 900 * s); cone.addColorStop(0, 'rgba(255,255,255,0.3)'); cone.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = cone; g.beginPath(); g.moveTo(x, y); g.arc(x, y, 900 * s, yaw - Math.PI / 2 - 0.45, yaw - Math.PI / 2 + 0.45); g.fill();
+      g.strokeStyle = 'rgba(127,227,196,0.55)'; g.setLineDash([4, 4]); g.beginPath(); g.arc(x, y, (350 + 2400 * me.n) * s, 0, 7); g.stroke(); g.setLineDash([]);
+    }
+    for (const q of contacts) {
+      const x = X(q.x), y = X(q.z);
+      g.globalAlpha = q.lost ? 0.45 : 1;
+      if (q.l === 1) { g.strokeStyle = AMBER; g.fillStyle = 'rgba(255,196,82,0.14)'; g.beginPath(); g.arc(x, y, Math.max(5, q.err * s), 0, 7); g.fill(); g.stroke(); g.fillStyle = AMBER; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', x, y + 0.5); } else this.mapSub(g, x, y, q.h, color(q.k));
+      g.globalAlpha = 1;
+    }
+    for (const t of state?.tp ?? []) { g.fillStyle = t.o ? OWN : RED; g.save(); g.translate(X(t.x), X(t.z)); g.rotate(t.h); g.fillRect(-1, -4, 2, 8); g.restore(); }
+    for (const m of state?.ml ?? []) { g.strokeStyle = m.o ? OWN : RED; g.lineWidth = 2; g.beginPath(); g.arc(X(m.x), X(m.z), 3.5, 0, 7); g.stroke(); g.lineWidth = 1; }
+    for (const q of state?.dc ?? []) { g.fillStyle = q.o ? OWN : RED; g.fillRect(X(q.x) - 1.5, X(q.z) - 1.5, 3, 3); }
+    if (me) this.mapSub(g, X(me.x), X(me.z), me.h, color(meId), true);
+  }
+  mapSub(g, x, y, h, col, own) {
+    const k = this.bigMap ? 1.5 : 1;
+    g.save(); g.translate(x, y); g.rotate(h); g.scale(k, k);
+    g.beginPath(); g.moveTo(0, -8); g.lineTo(4.5, 6); g.lineTo(0, 3.5); g.lineTo(-4.5, 6); g.closePath();
+    g.lineWidth = own ? 2.5 : 1.5; g.strokeStyle = own ? '#fff' : 'rgba(0,0,0,0.85)'; g.stroke(); g.fillStyle = col; g.fill(); g.restore();
+  }
+  toggleMap() { this.bigMap = !this.bigMap; this.r.map.classList.toggle('large', this.bigMap); this.resize(); }
+
+  // ---- markers over the 3D view -------------------------------------------
+  drawOverlay({ stage, me, contacts, lock, aim, state, players, yaw, zoom, spectating }) {
+    const g = this.g, d = this.dpr, W = window.innerWidth, H = window.innerHeight;
+    g.setTransform(d, 0, 0, d, 0, 0);
+    g.clearRect(0, 0, W, H);
+    g.lineJoin = 'round';
+    const shade = g.createLinearGradient(0, 0, 0, 150);
+    shade.addColorStop(0, 'rgba(5,18,26,0.62)'); shade.addColorStop(0.6, 'rgba(5,18,26,0.34)'); shade.addColorStop(1, 'rgba(5,18,26,0)');
+    g.fillStyle = shade; g.fillRect(0, 0, W, 150);
+    this.compass(g, W, yaw, me, contacts, players);
+    const p = {};
+    const text = (s, x, y, col = WHITE, size = 14, weight = 600) => { g.font = `${weight} ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,14,20,0.7)'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); };
+    const from = me ?? stage.camera.position;
+
+    for (const q of contacts) {
+      const pl = players.find((o) => o.id === q.k), col = q.l === 1 ? AMBER : pl?.color ?? WHITE;
+      const range = Math.hypot(q.x - from.x, q.z - from.z), mine = q.k === lock;
+      stage.project(q.x, q.y + (q.l === 2 ? 14 : 0), q.z, p);
+      if (!p.on) { if (mine) this.edgeArrow(g, W, H, p, col); continue; }
+      const y = p.y - 22;
+      g.globalAlpha = q.lost ? 0.5 : 1;
+      if (q.l === 1) {
+        g.strokeStyle = AMBER; g.lineWidth = 1.5; const r = clamp((q.err / Math.max(range, 1)) * (H / 1.1), 14, 120);
+        g.setLineDash([5, 5]); g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.stroke(); g.setLineDash([]);
+        text('Unknown contact', p.x, p.y - 7, AMBER, 13); text(`about ${km(range)}`, p.x, p.y + 8, AMBER, 13, 500);
+      } else {
+        this.subIcon(g, p.x, y - 16, col);
+        text(q.lost ? `${pl?.name ?? 'Contact'} · last seen` : pl?.name ?? 'Contact', p.x, y - 32, WHITE, 15);
+        if (!q.lost) { g.fillStyle = 'rgba(4,14,20,0.75)'; g.fillRect(p.x - 31, y - 5, 62, 6); g.fillStyle = q.hull > 60 ? '#5fd38d' : q.hull > 30 ? AMBER : RED; g.fillRect(p.x - 30, y - 4, (60 * q.hull) / 100, 4); }
+        text(`${km(range)} · ${Math.round(-q.y)} m`, p.x, y + 10, WHITE, 13, 500);
+      }
+      if (mine) { g.strokeStyle = '#fff'; g.lineWidth = 2; const b = q.l === 1 ? 40 : 46, m = q.l === 1 ? p.y : y - 10; for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.beginPath(); g.moveTo(p.x + sx * b, m + sy * 20); g.lineTo(p.x + sx * b, m + sy * 30); g.lineTo(p.x + sx * (b - 10), m + sy * 30); g.stroke(); } }
+      g.globalAlpha = 1;
+    }
+
+    for (const t of state?.tp ?? []) {
+      stage.project(t.x, t.y, t.z, p);
+      const range = Math.hypot(t.x - from.x, t.y - from.y, t.z - from.z), col = t.o ? OWN : RED;
+      if (p.on) { g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(p.x, p.y - 7); g.lineTo(p.x + 7, p.y); g.lineTo(p.x, p.y + 7); g.lineTo(p.x - 7, p.y); g.closePath(); g.stroke(); text(t.o ? (t.hm ? 'homing' : km(range)) : `Torpedo ${km(range)}`, p.x, p.y + 17, col, 13); } else if (!t.o && range < 1300) this.edgeArrow(g, W, H, p, RED, true);
+    }
+
+    if (me?.alive && !spectating) {
+      const cx = W / 2, cy = H / 2;
+      if (aim) { // steer the crosshair onto this ring so the torpedo and the target meet
+        stage.project(aim.x, aim.y, aim.z, p);
+        if (p.on) { const good = Math.abs(wrapAngle(aim.hdg - yaw)) < 0.03; g.strokeStyle = good ? '#5fd38d' : WHITE; g.lineWidth = 2.5; g.beginPath(); g.arc(p.x, cy, 9, 0, 7); g.stroke(); g.lineWidth = 1; g.globalAlpha = 0.5; g.beginPath(); g.moveTo(p.x, cy - 9); g.lineTo(p.x, p.y); g.stroke(); g.globalAlpha = 1; text('lead', p.x, cy + 20, good ? '#5fd38d' : WHITE, 12, 500); }
+      }
+      g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(cx, cy - 4); g.lineTo(cx, cy + 12); g.moveTo(cx - 26, cy); g.lineTo(cx - 6, cy); g.moveTo(cx + 6, cy); g.lineTo(cx + 26, cy); g.stroke();
+      if (zoom > 0.5) { g.globalAlpha = 0.6; g.beginPath(); for (let i = -10; i <= 10; i++) { if (!i) continue; const x = cx + i * W * 0.035; g.moveTo(x, cy); g.lineTo(x, cy + (i % 5 ? 5 : 11)); } g.moveTo(cx - W * 0.35, cy); g.lineTo(cx + W * 0.35, cy); g.stroke(); g.globalAlpha = 1; }
+    }
+  }
+
+  subIcon(g, x, y, col) {
+    g.save(); g.translate(x - 14, y - 5); g.scale(0.5, 0.5);
+    this.path ??= new Path2D('M2 13c0-3 3-5 8-5h7V4h7v4h13c5 0 9 2 12 4l5-3v8l-5-3c-3 2-7 4-12 4H10c-5 0-8-2-8-5z');
+    g.lineWidth = 5; g.strokeStyle = 'rgba(4,14,20,0.75)'; g.stroke(this.path); g.fillStyle = col; g.fill(this.path); g.restore();
+  }
+  edgeArrow(g, W, H, p, col, big) {
+    let dx = p.x - W / 2, dy = p.y - H / 2; const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+    const k = Math.min((W / 2 - 70) / Math.abs(dx || 1e-6), (H / 2 - 150) / Math.abs(dy || 1e-6)), s = big ? 1.5 : 1;
+    g.save(); g.translate(W / 2 + dx * k, H / 2 + dy * k); g.rotate(Math.atan2(dy, dx)); g.scale(s, s);
+    g.beginPath(); g.moveTo(12, 0); g.lineTo(-6, -9); g.lineTo(-2, 0); g.lineTo(-6, 9); g.closePath(); g.strokeStyle = 'rgba(4,14,20,0.8)'; g.lineWidth = 3; g.stroke(); g.fillStyle = col; g.fill(); g.restore();
+  }
+  compass(g, W, yaw, me, contacts, players) {
+    const half = Math.min(260, W * 0.25), y = 82, span = 1.05, cx = W / 2;
+    const at = (a) => { const q = wrapAngle(a - yaw); return Math.abs(q) < span ? cx + (q / span) * half : null; };
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(0,0,0,0.7)'; g.shadowBlur = 4;
+    for (let q = 0; q < 360; q += 5) {
+      const x = at((q * Math.PI) / 180);
+      if (x === null) continue;
+      g.globalAlpha = 1 - (Math.abs(x - cx) / half) ** 2;
+      g.fillStyle = WHITE; g.fillRect(x - 0.5, y, 1, q % 15 ? 5 : 9);
+      if (q % 15 === 0) { const n = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' }[q]; g.font = `${n ? 700 : 500} ${n ? 16 : 13}px ${FONT}`; g.fillText(n ?? q, x, y + 20); }
+    }
+    g.globalAlpha = 1;
+    if (me) {
+      const x = at(me.h); if (x !== null) { g.fillStyle = OWN; g.beginPath(); g.moveTo(x, y + 1); g.lineTo(x - 5, y - 7); g.lineTo(x + 5, y - 7); g.fill(); }
+      for (const q of contacts) { const b = at(bearingTo(me.x, me.z, q.x, q.z)); if (b !== null) { g.fillStyle = q.l === 1 ? AMBER : players.find((o) => o.id === q.k)?.color ?? WHITE; g.beginPath(); g.arc(b, y - 4, 3.5, 0, 7); g.fill(); } }
+    }
+    g.font = `700 15px ${FONT}`; g.fillStyle = '#fff'; g.fillText(deg3(yaw), cx, y + 38);
+    g.shadowBlur = 0;
+  }
+  clearOverlay() { this.g.setTransform(1, 0, 0, 1, 0, 0); this.g.clearRect(0, 0, this.overlay.width, this.overlay.height); }
+}

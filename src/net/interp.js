@@ -1,0 +1,46 @@
+// Smooths snapshots from the host. Everything is drawn a tenth of a second in the past, between
+// two known positions, so uneven network timing does not show.
+import { wrapAngle } from '../sim/constants.js';
+
+const DELAY = 0.11;
+const mix = (a, b, t) => a + (b - a) * t;
+const mixAngle = (a, b, t) => a + wrapAngle(b - a) * t;
+
+function blend(a, b, t) {
+  const o = { ...b };
+  for (const k of ['x', 'y', 'z', 'v', 'vy', 'rud']) if (a[k] !== undefined && b[k] !== undefined) o[k] = mix(a[k], b[k], t);
+  for (const k of ['h', 'p', 'r']) if (a[k] !== undefined && b[k] !== undefined) o[k] = mixAngle(a[k], b[k], t);
+  return o;
+}
+function blendList(a, b, key, t) {
+  const before = new Map(a.map((e) => [e[key], e]));
+  return b.map((e) => { const p = before.get(e[key]); return p && e.l !== 1 && p.l !== 1 ? blend(p, e, t) : e; });
+}
+
+export class Interpolator {
+  constructor() { this.reset(); }
+  reset() { this.snaps = []; this.offset = null; }
+
+  push(snap, local) {
+    const o = snap.now - local;
+    // Trust the fastest delivery seen, but drift back slowly in case the clocks differ
+    this.offset = this.offset === null || Math.abs(o - this.offset) > 1 ? o : Math.max(this.offset - 0.0015, o);
+    this.snaps.push(snap);
+    if (this.snaps.length > 30) this.snaps.shift();
+  }
+
+  get latest() { return this.snaps.at(-1); }
+
+  sample(local) {
+    const s = this.snaps;
+    if (!s.length) return null;
+    const at = local + this.offset - DELAY;
+    while (s.length > 2 && s[1].now <= at) s.shift();
+    const a = s[0], b = s[1] ?? a;
+    const t = b === a ? 1 : Math.min(1.5, Math.max(0, (at - a.now) / (b.now - a.now)));
+    return {
+      now: at, me: b.me && (a.me ? blend(a.me, b.me, t) : b.me),
+      c: blendList(a.c, b.c, 'k', t), tp: blendList(a.tp, b.tp, 'i', t), ml: blendList(a.ml, b.ml, 'i', t), dc: blendList(a.dc, b.dc, 'i', t),
+    };
+  }
+}

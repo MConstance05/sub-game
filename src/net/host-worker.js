@@ -23,7 +23,7 @@ function drop(cid) {
 }
 
 onmessage = ({ data: d }) => {
-  if (d.create) { room = new Room(d.create, () => {}); return; }
+  if ('create' in d) { room = new Room(d.create, () => {}); return; }
   if (d.gone) { drop(d.gone); return; }
   if (d.busy) { const c = conns.get(d.busy); if (c) c.busy = d.value; return; }
   let c = conns.get(d.from);

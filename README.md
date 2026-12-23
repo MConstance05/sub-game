@@ -1,1 +1,53 @@
-# sub-game
+# Sub Game
+
+A 3D multiplayer submarine hunt for 2 to 4 players, in the browser. Everyone commands a nuclear submarine in an ocean full of mountains, canyons and islands. Enemies stay hidden until your sonar finds them. The last one alive wins the round.
+
+**Play:** https://mconstance05.github.io/sub-game/
+
+## Playing with friends
+
+1. Open the link, enter a name and press **Host a match**.
+2. Send your friends the invite link or the four-letter room code.
+3. Press **Start match** when everyone is in.
+
+The host's browser runs the match, so the host has to keep the tab open. If the host leaves, the match ends.
+
+| Key | Action |
+| --- | --- |
+| W, S | Speed up, slow down |
+| A, D | Steer |
+| Space, C | Rise, dive (hold) |
+| Mouse, wheel, right button | Look and aim, camera distance, zoom |
+| Left button or 1 | Fire a torpedo where you aim |
+| 2 | Launch a missile at the locked contact (30 m deep or shallower) |
+| 3 | Drop a decoy |
+| X | Lock the contact nearest your aim |
+| F | Active sonar ping |
+| R | Damage control |
+| B | Emergency surface |
+| M | Large map |
+| Esc | Menu |
+
+## Working on it
+
+Needs Node 20.19 or newer.
+
+```
+npm install
+npm run dev      # local server
+npm test         # match rules
+npm run build    # static site in dist/
+```
+
+Every push to `main` runs the tests and publishes to GitHub Pages.
+
+| Folder | What is there |
+| --- | --- |
+| `src/sim` | The match rules, map and room. No browser code, so it could also run on a server. `constants.js` holds every balance number. |
+| `src/net` | Connections between players, and the worker that runs the match for the host |
+| `src/view` | The 3D ocean, seabed, submarine and effects |
+| `src/ui` | The in-game display and sound |
+
+### How players connect
+
+Players connect directly to the host over WebRTC. The free public [PeerJS](https://peerjs.com) broker introduces them by room code, and its shared relay is the fallback when two networks block a direct connection. To use your own broker, set `VITE_PEER_HOST`, `VITE_PEER_PORT`, `VITE_PEER_PATH` and `VITE_PEER_SECURE` when building.

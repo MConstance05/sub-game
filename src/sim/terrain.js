@@ -67,17 +67,19 @@ const bump = (d) => (d >= 1 ? 0 : (1 - d * d) ** 2);
 function rawHeight(x, z) {
   const wx = x + 130 * fbm(x / 420, z / 420, 5, 3);
   const wz = z + 130 * fbm(x / 420, z / 420, 91, 3);
-  const base = -285 + 95 * fbm(x / 1100, z / 1100, 11, 4) + 22 * fbm(x / 190, z / 190, 23, 3);
+  const base = -285 + 95 * fbm(x / 1100, z / 1100, 11, 4) + 26 * fbm(x / 190, z / 190, 23, 3)
+    + 26 * Math.max(0, ridged(x / 150, z / 150, 77, 3) - 0.52) * 3;
+  const gullies = 62 * (ridged(x / 135, z / 135, 141, 3) - 0.5) + 26 * fbm(x / 62, z / 62, 53, 2);
   let h = base;
   for (const [cx, cz, r, peak] of SEAMOUNTS) {
     const b = bump(Math.hypot(wx - cx, wz - cz) / r);
-    if (b > 0) h = Math.max(h, base + (peak - base) * b * (0.72 + 0.42 * ridged(x / 210, z / 210, 41, 4)));
+    if (b > 0) h = Math.max(h, base + (peak - base) * b * (0.72 + 0.42 * ridged(x / 210, z / 210, 41, 4)) + gullies * b * 0.8);
   }
   for (const [cx, cz, r, peak] of ISLANDS) {
     const b = bump(Math.hypot(wx - cx, wz - cz) / r);
     if (b > 0) {
       const crag = 0.78 + 0.34 * ridged(x / 240, z / 240, 61, 4);
-      h = Math.max(h, base + (peak - base) * Math.min(1.12, b * 1.12) * crag);
+      h = Math.max(h, base + (peak - base) * Math.min(1.12, b * 1.12) * crag + gullies * Math.min(1, b * 1.6));
     }
   }
   // Canyons cut the floor but leave islands standing

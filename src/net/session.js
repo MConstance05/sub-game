@@ -167,6 +167,7 @@ export class Session {
     clearInterval(this.beat);
     clearInterval(this.watch);
     const { peer, worker } = this;
+    for (const c of this.guests?.values() ?? []) if (c.open) c.send({ t: 'err', m: 'The host left, so the match has ended.' });
     // Give the goodbye a moment to leave before tearing the channel down
     setTimeout(() => { peer?.destroy(); worker?.terminate(); }, 150);
   }
