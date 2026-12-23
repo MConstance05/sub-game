@@ -46,7 +46,7 @@ export const THROTTLES = [
 ];
 
 export const TORPEDO = {
-  tubes: 4, reserve: 14, reload: 22, speed: 52, life: 64, enableRun: 200,
+  tubes: 4, reserve: 14, reload: 22, speed: 52, life: 64, enableRun: 100, tooClose: 240,
   turnRate: 0.42, homingTurnRate: 0.3, seekerRange: 560, seekerCone: 0.9, damage: 37,
 };
 // The shooter's camera rides with a torpedo that is this close and certain to sink its target

@@ -348,3 +348,13 @@ test('a room runs a match, keeps a seat for a dropped player and refuses a fifth
   for (const c of [cs[0], back, cs[2], cs[3]]) if (c.player) room.remove(c.player);
   assert.equal(room.timer, null);
 });
+
+test('locked torpedoes start homing after 100 m and hit from 250 m in any direction', () => {
+  for (const depth of [60, 160]) for (const off of [0, 0.8, 1.6, 2.4, 3.1]) {
+    const { g, a, b } = duel({ distance: 900 });
+    Object.assign(a, { x: 0, z: 0, y: -depth, orderY: -depth, hdg: 0, v: 4 }); Object.assign(b, { x: Math.sin(off) * 250, z: -Math.cos(off) * 250, y: -60, orderY: -60, hdg: 1, v: 0, thr: 1 });
+    g.action('a', { a: 'torpedo', hdg: off, depth: 60, lock: 'b' });
+    run(g, 60);
+    assert.ok(b.hull < 100, `depth ${depth}, bearing ${off}`);
+  }
+});

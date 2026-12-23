@@ -357,6 +357,9 @@ function fireTorpedo() {
     const p = intercept(me, c);
     if (!p) { refuse('Target is too far for a torpedo. Press T to aim by hand.'); return; }
     hdg = p.hdg; depth = -c.y; lock = c.k;
+    // It runs straight for its first 100 m, so close in it only hits something ahead at about the same depth
+    const gap = Math.hypot(c.x - me.x, c.y - me.y, c.z - me.z), ahead = Math.abs(wrapAngle(hdg - me.h)) < 0.15 && Math.abs(c.y - me.y) < 15;
+    if (gap < TORPEDO.tooClose && !ahead && performance.now() - (play.rushed ?? -1e4) > 4000) { play.rushed = performance.now(); refuse('Too close for a torpedo to turn in. Back off, or fire again anyway'); return; }
   } else if (c) { hdg = bearingTo(me.x, me.z, c.x, c.z); if (Number.isFinite(c.y) && c.l === 2) depth = -c.y; } // run at where it was last heard
   else { const p = handAim(me); if (p?.good) depth = -p.y; } // lined up on the ring: run at that target's depth
   act('torpedo', { hdg, depth, lock });
