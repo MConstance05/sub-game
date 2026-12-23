@@ -54,7 +54,7 @@ function rippleTexture(size = 256) {
         dx += Math.cos(q) * kx * amp; dy += Math.cos(q) * ky * amp; h += Math.sin(q) * amp;
       }
       const i = (y * size + x) * 4;
-      data[i] = 128 + dx * 22; data[i + 1] = 128 + dy * 22; data[i + 2] = 128 + h * 60; data[i + 3] = 255;
+      data[i] = 128 + dx * 10; data[i + 1] = 128 + dy * 10; data[i + 2] = 128 + h * 60; data[i + 3] = 255;
     }
   }
   const t = new THREE.DataTexture(data, size, size);
@@ -142,17 +142,17 @@ export function createOcean() {
                 + texture2D(uNormals, p.yx / 61.0 - uTime * vec2(0.011, 0.016)).xy
                 + texture2D(uNormals, p / 190.0 + uTime * vec2(0.004, -0.006)).xy) * 2.0 - 3.0;
         float calm = 1.0 / (1.0 + dist * (uUnder > 0.5 ? 0.007 : 0.0035));
-        float rough = uUnder > 0.5 ? 0.085 : 0.17;
+        float rough = uUnder > 0.5 ? 0.13 : 0.3;
         vec3 N = normalize(vec3(-vG.x - n.x * rough * calm, 1.0, -vG.y - n.y * rough * calm));
         if (uUnder > 0.5) {
           // Snell's window: the sky squeezed into a bright circle, mirror-like water around it
           vec3 up = -v;
           float c = dot(up, N);
           float k = 1.0 - 1.77 * (1.0 - c * c);
-          float win = smoothstep(-0.25, 0.42, k);
+          float win = smoothstep(-0.5, 0.6, k);
           vec3 refr = normalize(vec3(up.x * 1.33, sqrt(max(k, 0.0)) + 0.05, up.z * 1.33));
-          vec3 sky = mix(uUp, skyColor(refr) * vec3(0.66, 0.92, 0.96), 0.78);
-          vec3 col = mix(mix(uFog, uUp, 0.55) * (0.85 + 0.5 * clamp(n.x + n.y, -0.5, 1.0)), sky, win);
+          vec3 sky = mix(uUp, skyColor(refr) * vec3(0.66, 0.92, 0.96), 0.55);
+          vec3 col = mix(mix(uFog, uUp, 0.72) * (0.9 + 0.5 * clamp(n.x + n.y, -0.5, 1.0)), sky, win);
           col += vec3(0.9, 1.0, 0.95) * pow(max(dot(refr, uSun), 0.0), 60.0) * win * 0.9;
           float fogK = 1.0 - exp(-pow(dist * uFogDensity * 0.8, 2.0));
           float upness = smoothstep(0.0, 1.0, up.y);

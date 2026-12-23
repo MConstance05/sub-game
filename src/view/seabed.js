@@ -46,7 +46,7 @@ export function createSeabed(terrain) {
       .replace('#include <normal_fragment_maps>', /* glsl */ `
         vec2 b = (texture2D(uNormals, wp.xz / 19.0).xy + texture2D(uNormals, wp.xz / 83.0).xy + texture2D(uNormals, wp.zx / 6.0).xy * 0.6) - 1.3;
         float bk = smoothstep(500.0, 60.0, length(vViewPosition));
-        normal = normalize(normal + mat3(viewMatrix) * vec3(b.x, 0.0, b.y) * (0.6 + steep * 0.7) * bk);`)
+        normal = normalize(normal + mat3(viewMatrix) * vec3(b.x, 0.0, b.y) * (1.1 + steep * 1.2) * bk);`)
       .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
         if (wp.y < 0.0) { // light rippling through the surface
           vec2 cp = wp.xz + wp.y * uSun.xz / uSun.y;
