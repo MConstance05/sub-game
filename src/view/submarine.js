@@ -5,8 +5,9 @@ import { shared } from './water.js';
 
 let podMaterial;
 import { throughWater } from './seabed.js';
+import { HULL_RADIUS, MAX_SCARS, radiusAt, hullPoint, hullMaterial, tornPlates } from './hull.js';
 
-const R = 5.6;
+const R = HULL_RADIUS;
 let kit;
 
 function hullTexture() {
@@ -59,14 +60,6 @@ function hullTexture() {
   return { map, bump };
 }
 
-// Cross-section radius along the hull; z from -55 (bow) to 55 (stern)
-function radiusAt(z) {
-  if (z < -39) { const t = (z + 39) / 16; return R * Math.sqrt(Math.max(0, 1 - Math.abs(t) ** 2.3)); }
-  if (z < 17) return R;
-  const t = (z - 17) / 38;
-  return R * (1 - 0.82 * t ** 1.75);
-}
-
 function hullGeometry() {
   const seg = 48, rows = 110, pos = [], uv = [], idx = [];
   for (let j = 0; j <= rows; j++) {
@@ -76,7 +69,7 @@ function hullGeometry() {
     for (let i = 0; i <= seg; i++) {
       const a = (i / seg) * Math.PI * 2; // 0 = top, half way = keel
       let y = Math.cos(a) * r;
-      if (y > 0 && z > -30 && z < 34) y = Math.min(y, r * 0.965); // flat walking deck
+      y = Math.min(y, R * 0.965); // flat walking deck, running out where the hull narrows
       pos.push(Math.sin(a) * r, y, z);
       uv.push((z + 55) / 110, i / seg);
     }
@@ -122,7 +115,8 @@ function buildKit() {
   const { map, bump } = hullTexture();
   const m = (o) => throughWater(new THREE.MeshStandardMaterial(o));
   return {
-    hullMat: m({ map, bumpMap: bump, bumpScale: 1, roughness: 0.8, metalness: 0 }),
+    paint: { map, bumpMap: bump, bumpScale: 1, roughness: 0.8, metalness: 0 },
+    ripped: m({ color: 0x3a3a39, roughness: 0.6, metalness: 0.5, side: THREE.DoubleSide }),
     plain: m({ color: 0x23282c, roughness: 0.78, metalness: 0, side: THREE.DoubleSide }),
     red: m({ color: 0x54251d, roughness: 0.7, side: THREE.DoubleSide }),
     dark: m({ color: 0x14171a, roughness: 0.75 }),
@@ -139,12 +133,26 @@ function buildKit() {
   };
 }
 
+// Something fixed to the hull and sharing its material, so that holes cut through it as well
+const fittings = new Map();
+function fitting(make, x, y, z) {
+  const key = `${x},${y},${z}`;
+  if (!fittings.has(key)) {
+    const g = make(), uv = g.attributes.uv;
+    g.translate(x, y, z);
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.1016, 0.0469); // the middle of one plain tile
+    fittings.set(key, g);
+  }
+  return fittings.get(key);
+}
+
 export function createSubmarine() {
   kit ??= buildKit();
   const k = kit;
   const g = new THREE.Group();
   const add = (geo, mat, x = 0, y = 0, z = 0, parent = g) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); parent.add(o); return o; };
-  add(k.hull, k.hullMat);
+  const skin = hullMaterial(k.paint), damage = skin.userData.damage;
+  add(k.hull, skin);
 
   const deck = R * 0.965;
   add(k.fillet, k.plain, 0, deck - 0.75, -14.5);
@@ -164,8 +172,8 @@ export function createSubmarine() {
 
   // Two rows of missile hatches forward of the sail, plus deck hatches
   for (let i = 0; i < 12; i++) {
-    const h = add(new THREE.CylinderGeometry(0.92, 0.96, 0.14, 20), k.plain, i % 2 ? 1.15 : -1.15, deck + 0.02, -25 - Math.floor(i / 2) * 2.25);
-    add(new THREE.TorusGeometry(0.98, 0.05, 6, 24), k.dark, 0, 0.05, 0, h).rotation.x = Math.PI / 2;
+    const h = add(new THREE.CylinderGeometry(0.8, 0.8, 0.26, 28), k.plain, i % 2 ? 0.93 : -0.93, deck - 0.07, -24.6 - Math.floor(i / 2) * 1.95); // sunk far enough to meet the hull where it curves away
+    add(new THREE.TorusGeometry(0.81, 0.045, 6, 32), k.dark, 0, 0.11, 0, h).rotation.x = Math.PI / 2;
   }
   for (const z of [2, 21]) {
     add(new THREE.CylinderGeometry(0.75, 0.8, 0.18, 18), k.plain, 0, deck + 0.05, z);
@@ -174,11 +182,11 @@ export function createSubmarine() {
   for (let i = 0; i < 8; i++) for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.12, 0.12, 0.35, 8), k.dark, s * 1.9, deck - 0.05, -8 + i * 5.4);
   // Flank sonar panels and the towed-array tube
   for (const s of [-1, 1]) {
-    for (const z of [-26, -2, 13]) { const p = add(new THREE.CapsuleGeometry(1.15, 7, 4, 14), k.plain, s * (R - 0.42), -0.7, z); p.scale.set(0.55, 1, 1); p.rotation.x = Math.PI / 2; }
+    for (const z of [-26, -2, 13]) add(fitting(() => new THREE.CapsuleGeometry(1.15, 7, 4, 14).scale(0.55, 1, 1).rotateX(Math.PI / 2), s * (R - 0.42), -0.7, z), skin);
     // Torpedo tube doors
     for (const y of [0.4, -1.5]) { const d = add(new THREE.CircleGeometry(0.62, 20), k.dark, s * 4.62, y, -45.1); d.rotation.y = s * 1.12; }
   }
-  const tube = add(new THREE.CapsuleGeometry(0.32, 58, 4, 10), k.plain, 2.6, deck - 0.75, 9); tube.rotation.x = Math.PI / 2;
+  add(fitting(() => new THREE.CapsuleGeometry(0.32, 44, 4, 10).rotateX(Math.PI / 2), 2.6, deck - 0.75, 2), skin);
 
   const bow = [];
   for (const s of [-1, 1]) { const p = add(k.plane, k.plain, s * 4.7, 1.9, -36); p.rotation.z = -s * Math.PI / 2; bow.push(p); }
@@ -208,6 +216,31 @@ export function createSubmarine() {
   prop.position.z = 52.3;
   g.add(prop);
 
+  // Hits: [distance along the hull, angle, size]. The hull shader cuts the holes, plates go round them
+  let known = 0, plates = [];
+  g.userData.scars = (list = []) => {
+    if (list.length === known && list.at(-1)?.[0] === g.userData.newest) return;
+    known = list.length; g.userData.newest = list.at(-1)?.[0];
+    for (const p of plates) { g.remove(p); p.geometry.dispose(); }
+    plates = list.map((q) => tornPlates(q, k.ripped));
+    if (plates.length) g.add(...plates);
+    for (let i = 0; i < MAX_SCARS; i++) { const q = list[i], v = damage.uScars.value[i]; if (q) { const p = hullPoint(q[0], q[1]); v.set(p.x, p.y, p.z, q[2]); } else v.set(0, 0, 0, 0); }
+  };
+  // 0 is whole, 1 is crushed flat; everything bolted to the hull is dragged in with it
+  let rest = null;
+  g.userData.crush = (c) => {
+    damage.uCrush.value = c;
+    rest ??= g.children.filter((o) => o.material !== skin).map((o) => ({ o, p: o.position.clone(), s: o.scale.clone(), r: o.rotation.z }));
+    for (const [i, q] of rest.entries()) {
+      const near = Math.min(1, Math.max(0, c * 2 - Math.abs(q.p.z + 4) / 55)), side = Math.sin(i * 12.9);
+      q.o.position.set(q.p.x * (1 - 0.5 * near), q.p.y * (1 - 0.52 * near), q.p.z * (1 - 0.16 * c));
+      q.o.scale.copy(q.s).multiplyScalar(1 - 0.22 * near); q.o.rotation.z = q.r + side * 0.35 * near;
+    }
+  };
+  // Keep only the bow half (1) or the stern half (-1)
+  g.userData.half = (side) => { damage.uCut.value = side; for (const o of g.children) if (o.material !== skin) o.visible = (o.position.z + 5) * side < 0; };
+  g.userData.dispose = () => { skin.dispose(); for (const p of plates) p.geometry.dispose(); };
+
   g.rotation.order = 'YXZ';
   g.userData.animate = (dt, { speed = 0, rudder = 0, climb = 0, depth = 100 }) => {
     prop.rotation.z += dt * speed * 0.55;
@@ -220,6 +253,19 @@ export function createSubmarine() {
   return g;
 }
 
+// A bent scrap of plating
+let scrapShape;
+export function createScrap() {
+  kit ??= buildKit();
+  if (!scrapShape) {
+    scrapShape = new THREE.PlaneGeometry(1, 1, 3, 3);
+    const p = scrapShape.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (1 + 0.5 * Math.sin(i * 5.1)), p.getY(i) * (1 + 0.5 * Math.sin(i * 3.3)), 0.28 * Math.sin(i * 2.7));
+    scrapShape = scrapShape.toNonIndexed(); scrapShape.computeVertexNormals();
+  }
+  return new THREE.Mesh(scrapShape, kit.ripped);
+}
+
 export function createTorpedo() {
   kit ??= buildKit();
   const g = new THREE.Group();
@@ -230,16 +276,95 @@ export function createTorpedo() {
   return g;
 }
 
+function missileSkin() { // pale grey paint with panel lines, seams and scuffs
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 128; // x runs along the body
+  const g = c.getContext('2d');
+  g.fillStyle = '#a9b0b3'; g.fillRect(0, 0, 1024, 128);
+  for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${i % 2 ? '255,255,255' : '50,58,64'},${0.02 + 0.05 * Math.abs(Math.sin(i * 7.1))})`; g.fillRect((i * 137.5) % 1024, (i * 61.7) % 128, 20 + (i * 31) % 120, 1 + (i % 5)); }
+  g.fillStyle = 'rgba(35,42,48,0.75)';
+  for (const x of [70, 215, 330, 560, 700, 815, 940]) g.fillRect(x, 0, 2, 128);
+  for (const [x, y, w, h] of [[350, 20, 90, 34], [590, 74, 70, 30], [840, 30, 60, 26]]) { g.fillRect(x, y, w, 1.5); g.fillRect(x, y + h, w, 1.5); g.fillRect(x, y, 1.5, h); g.fillRect(x + w, y, 1.5, h); }
+  g.fillStyle = '#7c2f24'; g.fillRect(945, 0, 10, 128); // warning band by the engine
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return t;
+}
+
+function buildMissileKit() {
+  const r = 0.5, side = (o) => throughWater(new THREE.MeshStandardMaterial(o));
+  // Outline from the rounded nose to the tapered tail, turned about the long axis
+  const line = [[0, -5]];
+  for (let i = 1; i <= 10; i++) { const k = i / 10; line.push([r * Math.sqrt(1 - (1 - k) ** 2.1), -5 + 1.5 * k]); }
+  line.push([r, 2.6], [r * 0.9, 3.1], [r * 0.7, 3.5]);
+  const body = new THREE.LatheGeometry(line.map(([x, y]) => new THREE.Vector2(Math.max(0.001, x), y)), 28);
+  const uv = body.attributes.uv, pos = body.attributes.position;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getY(i) + 5) / 8.5, uv.getX(i) * 2);
+  body.rotateX(Math.PI / 2);
+  const booster = new THREE.CylinderGeometry(r * 0.98, r * 0.98, 1.5, 28); booster.rotateX(Math.PI / 2);
+  const nozzle = new THREE.CylinderGeometry(0.24, 0.4, 0.5, 20, 1, true); nozzle.rotateX(-Math.PI / 2);
+  const plume = (radius, length) => { const g = new THREE.CylinderGeometry(radius * 0.25, radius, length, 18, 8, true); g.translate(0, -length / 2, 0); g.rotateX(-Math.PI / 2); return g; };
+  const fire = (hot, cool, power) => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: shared.uTime, uHot: { value: new THREE.Vector3(...hot) }, uCool: { value: new THREE.Vector3(...cool) } },
+    vertexShader: 'varying float vL; varying vec3 vN, vV; uniform float uTime; void main(){ vL = 1.0 - uv.y; vec3 q = position; q.xy *= 1.0 + 0.16 * vL * sin(uTime * 71.0 + vL * 19.0) + 0.1 * vL * sin(uTime * 43.0 + vL * 31.0); vec4 p = modelViewMatrix * vec4(q, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
+    fragmentShader: `varying float vL; varying vec3 vN, vV; uniform vec3 uHot, uCool; void main(){ float f = pow(abs(dot(normalize(vN), normalize(vV))), ${power}) * pow(1.0 - vL, 1.5) * smoothstep(0.0, 0.03, vL); gl_FragColor = vec4(mix(uHot, uCool, smoothstep(0.0, 0.6, vL)) * f, 1.0); }`,
+  });
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,250,230,1)'); grad.addColorStop(0.12, 'rgba(255,214,140,0.75)'); grad.addColorStop(0.4, 'rgba(255,130,50,0.2)'); grad.addColorStop(1, 'rgba(255,90,20,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+  return {
+    body, booster, nozzle,
+    skin: side({ map: missileSkin(), roughness: 0.55, metalness: 0.15 }),
+    case: side({ color: 0x5a6165, roughness: 0.5, metalness: 0.4 }),
+    burnt: side({ color: 0x1b1b1c, roughness: 0.7, metalness: 0.5, side: THREE.DoubleSide }),
+    wing: finGeometry({ chord: 0.75, tip: 0.6, thick: 0.09, span: 2.3, sweep: 0.12 }),
+    fin: finGeometry({ chord: 0.7, tip: 0.5, thick: 0.07, span: 0.95, sweep: 0.25 }),
+    core: plume(0.5, 6), shroud: plume(1.25, 13),
+    hot: fire([1.6, 1.5, 1.2], [1.3, 0.75, 0.25], '1.2'), warm: fire([1.0, 0.55, 0.2], [0.7, 0.2, 0.04], '2.0'),
+    halo: new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false }),
+  };
+}
+
+let missileKit;
+const missilePart = () => (missileKit ??= buildMissileKit());
+
+// The spent booster, which falls away on its own
+export function createBooster() {
+  const k = missilePart(), g = new THREE.Group();
+  g.add(new THREE.Mesh(k.booster, k.case));
+  const n = new THREE.Mesh(k.nozzle, k.burnt); n.position.z = 0.95; g.add(n);
+  return g;
+}
+
 export function createMissile() {
-  kit ??= buildKit();
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 8, 16), kit.white); body.rotation.x = Math.PI / 2; g.add(body);
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.62, 2, 16), kit.dark); nose.rotation.x = -Math.PI / 2; nose.position.z = -5; g.add(nose);
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.75, 7, 14), new THREE.MeshBasicMaterial({ color: 0xffc063, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
-  flame.rotation.x = Math.PI / 2; flame.position.z = 7.2; g.add(flame);
-  for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.6, 1.3), kit.dark); f.position.z = 3.2; f.rotation.z = (i * Math.PI) / 2; f.translateY(0.8); g.add(f); }
+  const k = missilePart(), g = new THREE.Group(), add = (geo, mat, x = 0, y = 0, z = 0, to = g) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); to.add(o); return o; };
+  add(k.body, k.skin);
+  const booster = createBooster(); booster.position.z = 4.2; g.add(booster);
+  const hinge = (geo, z, angle) => { // folds flat along the body until it is needed
+    const turn = new THREE.Group(), fold = new THREE.Group();
+    turn.rotation.z = angle; fold.position.set(0, 0.42, z); turn.add(fold); g.add(turn);
+    add(geo, k.case, 0, 0, 0, fold);
+    return fold;
+  };
+  const wings = [hinge(k.wing, -0.4, Math.PI / 2), hinge(k.wing, -0.4, -Math.PI / 2)];
+  const fins = [0, 1, 2, 3].map((i) => hinge(k.fin, 2.7, Math.PI / 4 + (i * Math.PI) / 2));
+  const scoop = add(new THREE.BoxGeometry(0.42, 0.34, 1.1), k.burnt, 0, -0.45, 1.5);
+  const flame = new THREE.Group(); flame.position.z = 5.3; g.add(flame);
+  add(k.shroud, k.warm, 0, 0, 0, flame); add(k.core, k.hot, 0, 0, 0, flame);
+  const halo = new THREE.Sprite(k.halo); halo.position.z = 1.2; flame.add(halo);
   g.rotation.order = 'YXZ';
-  g.userData.flame = flame;
+  g.scale.setScalar(1.25); // a little over life size, so it reads from a distance
+  let open = 0, tail = 0;
+  g.userData.animate = (dt, stage) => {
+    tail = Math.min(1, tail + (stage >= 1 && stage < 4 ? dt * 4 : 0));
+    open = Math.min(1, open + (stage === 3 ? dt * 2.2 : 0));
+    for (const f of fins) f.rotation.x = (1 - tail) * 1.5;
+    for (const w of wings) { w.rotation.x = (1 - open) * 1.55; w.visible = stage < 4; }
+    scoop.visible = open > 0.3;
+    booster.visible = stage < 3;
+    flame.visible = stage === 2;
+    if (flame.visible) { const j = 0.85 + Math.random() * 0.3; flame.scale.set(j, j, 0.85 + Math.random() * 0.35); halo.scale.setScalar(11 * j); }
+  };
   return g;
 }
 

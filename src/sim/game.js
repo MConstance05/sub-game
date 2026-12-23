@@ -1,10 +1,11 @@
 // One round of play. Pure simulation: no sockets and no clocks, so it can be tested directly.
 // Clients only ever receive what their own sonar has earned (see snapshotFor).
 import {
-  WORLD, SUB, THROTTLES, TORPEDO, MISSILE, DECOY, PING, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, ROUND, PRACTICE,
-  noiseLevel, missileFlightTime, clamp, wrapAngle, bearingTo,
+  WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, DECOY, PING, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, ROUND, PRACTICE,
+  noiseLevel, clamp, wrapAngle, bearingTo,
 } from './constants.js';
 import { PODS, podAt } from './pods.js';
+import { planFlight, flightAt } from './flight.js';
 
 const r1 = (v) => Math.round(v * 10) / 10;
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -62,7 +63,7 @@ export class Game {
       tubes: Array(TORPEDO.tubes).fill(0), reserve: TORPEDO.reserve,
       missiles: MISSILE.count, missileCd: 0, decoys: DECOY.count, decoyCd: 0,
       pingCd: 0, sat: 0, satCd: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0,
-      noise: 0.1, transient: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, crushTick: 0,
+      noise: 0.1, transient: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, crushTick: 0, scars: [],
     });
     this.contacts.set(id, new Map());
     return this.subs.get(id);
@@ -150,7 +151,7 @@ export class Game {
       x: s.x + sin * f + cos * side * 2.5, y: s.y + Math.sin(s.pitch) * f, z: s.z - cos * f + sin * side * 2.5,
       hdg: s.hdg, pitch: s.pitch, v: Math.max(14, s.v + 8), age: 0, run: 0,
       cmd: wrapAngle(m.hdg), depthY: Number.isFinite(m.depth) ? clamp(-m.depth, -430, -4) : Math.min(-4, s.y),
-      target: null, decoy: null, pod: 0, fooledBy: new Set(), lost: 0,
+      lock: typeof m.lock === 'string' && m.lock !== s.id ? m.lock : null, target: null, decoy: null, pod: 0, fooledBy: new Set(), lost: 0,
     });
     s.transient = 0.35;
     this.emit({ e: 'launch', x: r1(s.x), z: r1(s.z), own: s.id }, this.hearing(s, 1800, true));
@@ -173,7 +174,7 @@ export class Game {
     this.missiles.push({
       id: this.nextId++, owner: s.id, phase: 0, x, y: s.y + 6, z, sx: x, sz: z,
       tx: s.x + dx, tz: s.z + dz, ty: clamp(-m.depth, -400, -2), t: 0,
-      T: missileFlightTime(d * k), peak: 130 + d * k * 0.13, hdg: Math.atan2(dx, -dz), pitch: Math.PI / 2,
+      flight: planFlight(this.terrain, x, z, s.x + dx, s.z + dz), stage: 0, hdg: Math.atan2(dx, -dz), pitch: Math.PI / 2,
     });
     this.emit({ e: 'missile', x: r1(x), z: r1(z), own: s.id });
   }
@@ -234,6 +235,7 @@ export class Game {
     for (const t of this.torpedoes) this.moveTorpedo(t, dt);
     for (const m of this.missiles) this.moveMissile(m, dt);
     for (const d of this.decoys) { d.life -= dt; d.age += dt; }
+    for (const t of this.torpedoes) if ((t.kill = !t.dead && this.killShot(t)) && this.subs.has(t.owner)) this.reveal(t.owner, t.target, 0.5); // the camera needs something to look at
     this.torpedoes = this.torpedoes.filter((t) => !t.dead);
     this.missiles = this.missiles.filter((m) => !m.dead);
     this.decoys = this.decoys.filter((d) => d.life > 0);
@@ -459,7 +461,7 @@ export class Game {
       if (this.hullPoint(s, t.x, t.y, t.z).d < SUB.radius + 3) {
         t.dead = true;
         this.boom(t, 'torpedo');
-        this.strike(s, TORPEDO.damage + (this.random() - 0.5) * 6, t.owner, 'torpedo', 1);
+        this.strike(s, TORPEDO.damage + (this.random() * 2 - 1) * KILL_CAM.spread, t.owner, 'torpedo', 1, t);
         return;
       }
     }
@@ -473,6 +475,12 @@ export class Game {
     }
     if (this.terrain.heightAt(t.x, t.z) > t.y - 1) { t.dead = true; this.boom(t, 'torpedo'); return; }
     if (t.age > TORPEDO.life || Math.hypot(t.x, t.z) > WORLD.half - 50) t.dead = true;
+  }
+
+  // True while a torpedo is close to a sub that even its weakest hit would sink
+  killShot(t) {
+    const s = !t.decoy && t.target && this.subs.get(t.target);
+    return !!s && s.alive && s.hull <= TORPEDO.damage - KILL_CAM.spread && Math.hypot(s.x - t.x, s.y - t.y, s.z - t.z) < KILL_CAM.range;
   }
 
   seek(t, dt) {
@@ -494,6 +502,8 @@ export class Game {
       }
     }
     const reach = (s) => TORPEDO.seekerRange * clamp(0.55 + s.noise * 0.7, 0.5, 1.25);
+    const chosen = t.lock && t.target !== t.lock && this.subs.get(t.lock);
+    if (chosen?.alive && sees(chosen, reach(chosen), TORPEDO.seekerCone) < Infinity) t.target = null; // drop another sub for the chosen one
     if (t.target) {
       const s = this.subs.get(t.target);
       if (s?.alive && sees(s, reach(s) * 1.25, TORPEDO.seekerCone * 1.25) < Infinity) { t.lost = 0; return; }
@@ -504,7 +514,8 @@ export class Game {
     let best = Infinity;
     for (const s of this.subs.values()) {
       if (!s.alive || s.id === t.owner) continue;
-      const d = sees(s, reach(s), TORPEDO.seekerCone);
+      let d = sees(s, reach(s), TORPEDO.seekerCone);
+      if (s.id === t.lock && d < Infinity) d = 0; // the shooter's chosen target comes first
       if (d < best) { best = d; t.target = s.id; t.lost = 0; }
     }
     if (t.target) this.emit({ e: 'homing' }, [t.target]);
@@ -523,19 +534,19 @@ export class Game {
     m.t += dt;
     if (m.phase === 0) { // rising out of the tube in a gas bubble
       m.y += 24 * dt;
-      if (m.y >= 1) { m.phase = 1; m.t = 0; this.emit({ e: 'breach', x: r1(m.x), z: r1(m.z) }); }
+      if (m.y >= 1) { m.phase = 1; m.stage = 1; m.t = 0; this.emit({ e: 'breach', x: r1(m.x), z: r1(m.z) }); }
       return;
     }
     if (m.phase === 1) {
-      const u = Math.min(1, m.t / m.T);
-      const along = u * u * (3 - 2 * u) * 0.4 + u * u * 0.6; // slow off the water, fast at the end
+      const f = flightAt(m.flight, m.t), along = f.s / m.flight.d;
       const px = m.x, py = m.y, pz = m.z;
+      m.stage = f.stage;
       m.x = m.sx + (m.tx - m.sx) * along;
       m.z = m.sz + (m.tz - m.sz) * along;
-      m.y = 1 + m.peak * (1 - (2 * u - 1) ** 2) * (1 - 0.25 * u);
+      m.y = f.y;
       m.pitch = Math.atan2(m.y - py, Math.hypot(m.x - px, m.z - pz) || 0.001);
-      if (this.terrain.heightAt(m.x, m.z) > m.y && u > 0.05) { m.dead = true; this.boom(m, 'air'); return; }
-      if (u >= 1) { m.phase = 2; m.y = 0; m.pitch = -Math.PI / 2; this.emit({ e: 'splash', x: r1(m.x), z: r1(m.z) }); }
+      if (this.terrain.heightAt(m.x, m.z) > m.y && f.s > 30) { m.dead = true; this.boom(m, 'air'); return; }
+      if (m.t >= m.flight.T) { m.phase = 2; m.stage = 4; m.y = 0; m.pitch = -Math.PI / 2; this.emit({ e: 'splash', x: r1(m.x), z: r1(m.z) }); }
       return;
     }
     m.y -= 48 * dt; // the warhead sinks to its set depth, then goes off
@@ -547,15 +558,27 @@ export class Game {
     for (const s of this.subs.values()) {
       if (!s.alive) continue;
       const d = this.hullPoint(s, m.x, m.y, m.z).d;
-      if (d < MISSILE.blast) this.strike(s, MISSILE.damage * (1 - 0.75 * (d / MISSILE.blast)), m.owner, 'missile', d < 40 ? 1 : 0);
+      if (d < MISSILE.blast) this.strike(s, MISSILE.damage * (1 - 0.75 * (d / MISSILE.blast)), m.owner, 'missile', d < 40 ? 1 : 0, m);
     }
   }
 
   boom(p, kind) { this.emit({ e: 'boom', k: kind, x: r1(p.x), y: r1(p.y), z: r1(p.z) }); }
 
   // A weapon hit: hull damage, flooding and one or two broken systems
-  strike(s, damage, by, cause, flood) {
+  // Where on the hull a weapon went off: distance along it (bow negative), angle from the top, size
+  scar(s, at, cause) {
+    const cp = Math.cos(s.pitch), dx = at.x - s.x, dy = at.y - s.y, dz = at.z - s.z;
+    const along = dx * Math.sin(s.hdg) * cp + dy * Math.sin(s.pitch) - dz * Math.cos(s.hdg) * cp;
+    const right = dx * Math.cos(s.hdg) + dz * Math.sin(s.hdg), up = dy * cp - (dx * Math.sin(s.hdg) - dz * Math.cos(s.hdg)) * Math.sin(s.pitch);
+    let a = Math.atan2(right, up);
+    if (Math.abs(a) < 0.75) a = (a < 0 ? -1 : 1) * (0.75 + this.random() * 0.35); // keep clear of the sail and hatches
+    s.scars.push([r1(clamp(-along, -42, 36)), r2(a), r1((cause === 'missile' ? 5.4 : 4.6) + this.random() * 0.9)]);
+    if (s.scars.length > 6) s.scars.shift();
+  }
+
+  strike(s, damage, by, cause, flood, at) {
     const broken = [];
+    if (flood && at) this.scar(s, at, cause);
     if (flood) {
       s.flood = Math.min(3, s.flood + flood);
       const working = SYSTEMS.filter((k) => s.sys[k] <= 0);
@@ -578,7 +601,7 @@ export class Game {
     if (s.hull <= 0) {
       s.hull = 0; s.alive = false; s.flood = 0;
       const killer = by && by !== s.id ? by : s.lastHitBy; // flooding counts for whoever caused it
-      this.emit({ e: 'sunk', id: s.id, by: killer, k: cause, x: r1(s.x), y: r1(s.y), z: r1(s.z) });
+      this.emit({ e: 'sunk', id: s.id, by: killer, k: cause, h: r3(s.hdg), p: r3(s.pitch), sc: s.scars, crushed: cause === 'crush depth' || -s.y > SUB.crushDepth ? 1 : 0, x: r1(s.x), y: r1(s.y), z: r1(s.z) });
     }
   }
 
@@ -661,7 +684,7 @@ export class Game {
       if (all || c?.level === 2) {
         contacts.push({
           k: s.id, l: 2, x: r2(s.x), y: r2(s.y), z: r2(s.z), h: r3(s.hdg), p: r3(s.pitch), r: r3(s.roll),
-          v: r2(s.v), vy: r2(s.vy), hull: Math.ceil(s.hull), alive: s.alive, cav: s.cav, fl: s.flood > 0,
+          v: r2(s.v), vy: r2(s.vy), hull: Math.ceil(s.hull), alive: s.alive, cav: s.cav, fl: s.flood > 0, sc: s.scars,
         });
       } else if (c?.level === 1) {
         contacts.push({ k: c.key, l: 1, x: r1(c.x), y: r1(c.y), z: r1(c.z), err: Math.round(c.err) });
@@ -675,7 +698,7 @@ export class Game {
       t: 's', now: r3(this.time),
       me: me && {
         x: r2(me.x), y: r2(me.y), z: r2(me.z), h: r3(me.hdg), p: r3(me.pitch), r: r3(me.roll), v: r2(me.v), vy: r2(me.vy),
-        thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), alive: me.alive, fl: r2(me.flood),
+        thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), alive: me.alive, sc: me.scars, fl: r2(me.flood),
         sys: SYSTEMS.map((k) => r1(me.sys[k])), tubes: me.tubes.map(r1), res: me.reserve,
         ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), mast: this.mastUp(me),
         rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed),
@@ -684,9 +707,10 @@ export class Game {
       tp: this.torpedoes.filter((t) => near(t, torpRange)).map((t) => ({
         i: t.id, o: t.owner === id ? 1 : 0, x: r1(t.x), y: r1(t.y), z: r1(t.z), h: r3(t.hdg), p: r3(t.pitch),
         hm: t.target && (t.target === id || t.owner === id) ? 1 : 0,
+        ...(t.kill && t.owner === id ? { ks: t.target } : {}), // only the shooter is told
       })),
       ml: this.missiles.filter((m) => m.phase > 0 || near(m, 900)).map((m) => ({
-        i: m.id, o: m.owner === id ? 1 : 0, f: m.phase, x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch),
+        i: m.id, o: m.owner === id ? 1 : 0, f: m.stage, x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch),
       })),
       dc: this.decoys.filter((d) => near(d, 1200)).map((d) => ({ i: d.id, x: r1(d.x), y: r1(d.y), z: r1(d.z), h: r3(d.h), v: r1(d.v), age: r3(d.age), f: r3(Math.min(1, d.life / DECOY.fade)) })),
     };

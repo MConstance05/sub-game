@@ -21,9 +21,11 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | Space, C | Rise, dive (hold) |
 | Mouse, wheel, right button | Look and aim, camera distance, zoom |
 | Left button or 1 | Fire a torpedo where you aim |
-| 2 | Launch a missile at the locked contact (30 m deep or shallower) |
+| 2 | Launch a missile at the locked target (30 m deep or shallower) |
 | 3 | Drop a decoy (a burst of glowing pods that draws torpedoes away) |
-| X | Lock the contact nearest your aim |
+| T | Lock the suggested target, or unlock to aim by hand |
+| X | Switch to another detected target |
+| V | Watch your missile fly, or skip the kill cam |
 | F | Active sonar ping |
 | R | Damage control |
 | B | Emergency surface |

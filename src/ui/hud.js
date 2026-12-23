@@ -218,7 +218,7 @@ export class Hud {
   toggleMap() { this.bigMap = !this.bigMap; this.r.map.classList.toggle('large', this.bigMap); this.resize(); }
 
   // ---- markers over the 3D view -------------------------------------------
-  drawOverlay({ stage, me, contacts, lock, aim, state, players, yaw, zoom, spectating }) {
+  drawOverlay({ stage, me, contacts, lock, suggest, aim, state, players, yaw, zoom, spectating }) {
     const g = this.g, d = this.dpr, W = window.innerWidth, H = window.innerHeight;
     g.setTransform(d, 0, 0, d, 0, 0);
     g.clearRect(0, 0, W, H);
@@ -249,6 +249,11 @@ export class Hud {
         text(`${km(range)} · ${Math.round(-q.y)} m`, p.x, y + 10, WHITE, 13, 500);
       }
       if (mine) { g.strokeStyle = '#fff'; g.lineWidth = 2; const b = q.l === 1 ? 40 : 46, m = q.l === 1 ? p.y : y - 10; for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.beginPath(); g.moveTo(p.x + sx * b, m + sy * 20); g.lineTo(p.x + sx * b, m + sy * 30); g.lineTo(p.x + sx * (b - 10), m + sy * 30); g.stroke(); } }
+      else if (q.k === suggest && !spectating) { // the suggested target: a pulsing dashed frame and the key to take it
+        const m = q.l === 1 ? p.y : y - 10, b = 44 + Math.sin(performance.now() / 260) * 3;
+        g.strokeStyle = '#7fe3c4'; g.lineWidth = 2; g.setLineDash([7, 6]); g.strokeRect(p.x - b, m - 32, b * 2, 66); g.setLineDash([]);
+        text(lock ? 'T  switch to suggested' : 'T  lock suggested target', p.x, m - 44, '#7fe3c4', 14);
+      }
       g.globalAlpha = 1;
     }
 
@@ -262,7 +267,7 @@ export class Hud {
       const cx = W / 2, cy = H / 2;
       if (aim) { // steer the crosshair onto this ring so the torpedo and the target meet
         stage.project(aim.x, aim.y, aim.z, p);
-        if (p.on) { const good = Math.abs(wrapAngle(aim.hdg - yaw)) < 0.03; g.strokeStyle = good ? '#5fd38d' : WHITE; g.lineWidth = 2.5; g.beginPath(); g.arc(p.x, cy, 9, 0, 7); g.stroke(); g.lineWidth = 1; g.globalAlpha = 0.5; g.beginPath(); g.moveTo(p.x, cy - 9); g.lineTo(p.x, p.y); g.stroke(); g.globalAlpha = 1; text('lead', p.x, cy + 20, good ? '#5fd38d' : WHITE, 12, 500); }
+        if (p.on) { const good = Math.abs(wrapAngle(aim.hdg - yaw)) < 0.03; g.strokeStyle = good ? '#5fd38d' : WHITE; g.lineWidth = 2.5; g.beginPath(); g.arc(p.x, cy, 9, 0, 7); g.stroke(); g.lineWidth = 1; g.globalAlpha = 0.5; g.beginPath(); g.moveTo(p.x, cy - 9); g.lineTo(p.x, p.y); g.stroke(); g.globalAlpha = 1; text(lock ? 'intercept' : 'lead', p.x, cy + 20, good ? '#5fd38d' : WHITE, 12, 500); }
       }
       g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(cx, cy - 4); g.lineTo(cx, cy + 12); g.moveTo(cx - 26, cy); g.lineTo(cx - 6, cy); g.moveTo(cx + 6, cy); g.lineTo(cx + 26, cy); g.stroke();

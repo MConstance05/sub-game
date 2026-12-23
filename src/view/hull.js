@@ -1,0 +1,98 @@
+// The hull's paint and plating, with everything that can happen to it: holes and dents where weapons
+// hit, crumpling when the sea crushes it, and the clean break when it comes apart.
+import * as THREE from 'three';
+import { throughWater } from './seabed.js';
+
+export const HULL_RADIUS = 5.6, MAX_SCARS = 6;
+
+// Cross-section radius along the hull; z from -55 (bow) to 55 (stern)
+export function radiusAt(z) {
+  if (z < -39) { const t = (z + 39) / 16; return HULL_RADIUS * Math.sqrt(Math.max(0, 1 - Math.abs(t) ** 2.3)); }
+  if (z < 17) return HULL_RADIUS;
+  const t = (z - 17) / 38;
+  return HULL_RADIUS * (1 - 0.82 * t ** 1.75);
+}
+// A point on the hull (angle 0 is the top, growing to starboard), lifted by `h`
+export function hullPoint(z, a, h = 0, out = new THREE.Vector3()) {
+  const r = radiusAt(z) + h;
+  return out.set(Math.sin(a) * r, Math.cos(a) * r, z);
+}
+
+const COMMON = /* glsl */ `
+  uniform vec4 uScars[${MAX_SCARS}]; uniform float uCrush, uCut;
+  varying vec3 vHull; varying float vBent;
+  float hash3(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float lumps(vec3 x) {
+    vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
+      mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z);
+  }`;
+
+export function hullMaterial(options) {
+  const mat = throughWater(new THREE.MeshStandardMaterial({ ...options, side: THREE.DoubleSide }));
+  const u = { uScars: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4()) }, uCrush: { value: 0 }, uCut: { value: 0 } };
+  const water = mat.onBeforeCompile;
+  mat.userData.damage = u;
+  mat.customProgramCacheKey = () => 'hull';
+  mat.onBeforeCompile = (s) => {
+    water(s);
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${COMMON}`).replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
+      vHull = position; vBent = 0.0;
+      vec3 inward = -vec3(position.xy, 0.0) / max(length(position.xy), 0.01);
+      for (int i = 0; i < ${MAX_SCARS}; i++) {
+        vec4 s = uScars[i]; if (s.w <= 0.0) continue;
+        float k = exp(-pow(distance(position, s.xyz) / (s.w * 1.05), 2.0));
+        transformed += inward * s.w * 0.36 * k * (0.7 + 0.6 * lumps(position * 0.9)); vBent += k;
+      }
+      if (uCrush > 0.0) { // the hull folds in from amidships towards both ends
+        float a = atan(position.x, position.y), here = clamp(uCrush * 2.0 - abs(position.z + 4.0) / 55.0, 0.0, 1.0);
+        here = here * here * (3.0 - 2.0 * here);
+        float fold = abs(sin(a * 2.5 + position.z * 0.16 + sin(position.z * 0.41) * 1.3)), ring = abs(sin(position.z * 0.55 + sin(a * 3.0) * 0.9));
+        transformed.xy *= 1.0 - here * (0.2 + 0.38 * fold + 0.24 * ring * (0.5 + lumps(position * 0.5)));
+        transformed.z *= 1.0 - 0.16 * uCrush; vBent += here;
+      }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}\nuniform float uTime; float inside = 0.0, torn = 0.0, scorch = 0.0;`)
+      .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
+        if (uCut != 0.0 && (vHull.z + 5.0 + (lumps(vec3(atan(vHull.x, vHull.y) * 2.2, vHull.xy * 0.8)) - 0.5) * 7.0) * uCut > 0.0) discard;
+        float rough = lumps(vHull * 1.7) * 0.6 + lumps(vHull * 4.3) * 0.4, glow = 0.0;
+        for (int i = 0; i < ${MAX_SCARS}; i++) {
+          vec4 s = uScars[i]; if (s.w <= 0.0) continue;
+          float d = distance(vHull, s.xyz) / s.w, edge = 0.34 + 0.34 * rough;
+          if (d < edge) discard;
+          torn = max(torn, 1.0 - smoothstep(edge, edge + 0.07, d));
+          scorch = max(scorch, (1.0 - smoothstep(0.5, 1.7 + rough * 1.3, d)));
+          glow += exp(-d * 1.1) * (0.55 + 0.45 * sin(uTime * 23.0 + float(i) * 2.0) * sin(uTime * 7.3 + float(i)));
+        }
+        if (uCrush > 0.0) { scorch = max(scorch, uCrush * 0.35 * smoothstep(0.5, 0.75, rough)); torn = max(torn, uCrush * smoothstep(0.71, 0.76, rough) * 0.5); }
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.006, 0.0055, 0.005), scorch * (0.72 + 0.28 * rough));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.35, 0.33), torn * 0.85);
+        if (!gl_FrontFacing) { // looking in through a hole: frames, stringers and whatever is burning
+          inside = 1.0;
+          float frame = smoothstep(0.80, 0.88, abs(sin(vHull.z * 1.9))), beam = smoothstep(0.90, 0.96, abs(sin(atan(vHull.x, vHull.y) * 8.0)));
+          diffuseColor.rgb = mix(vec3(0.018, 0.02, 0.021), vec3(0.11, 0.115, 0.11), max(frame, beam * 0.8));
+        }`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (vBent > 0.02) normal = normalize(mix(normal, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), clamp(vBent * 1.6, 0.0, 0.85)));')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.0, 0.36, 0.09) * glow * inside * 0.42 * step(uCut * uCut, 0.5);');
+  };
+  return mat;
+}
+
+// Plates peeled back around the hole of one hit
+export function tornPlates([z, a, r], mat) {
+  const pos = [], idx = [], p = new THREE.Vector3(), n = 13;
+  const rnd = (i) => { const v = Math.sin(i * 91.7 + z * 12.9 + a * 78.2) * 43758.5; return v - Math.floor(v); };
+  const R0 = Math.max(1, radiusAt(z)), at = (ang, rho, h) => { hullPoint(z + Math.cos(ang) * rho, a + (Math.sin(ang) * rho) / R0, h, p); pos.push(p.x, p.y, p.z); };
+  for (let i = 0; i < n; i++) {
+    const c = ((i + rnd(i) * 0.5) / n) * Math.PI * 2, w = 0.16 + rnd(i + 20) * 0.14, out = rnd(i + 40) < 0.6 ? 1 : -1, len = r * (0.18 + 0.24 * rnd(i + 60)), b = pos.length / 3;
+    const sink = -r * 0.16; // the plating around the hole is dented in
+    at(c - w, r * 0.6, sink + 0.1); at(c + w, r * 0.6, sink + 0.1);
+    at(c - w * 0.7, r * 0.5, sink + out * len * 0.5); at(c + w * 0.6, r * 0.52, sink + out * len * 0.55);
+    at(c + (rnd(i + 80) - 0.5) * 0.2, r * (out > 0 ? 0.56 : 0.34), sink + out * len * 1.25);
+    idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2, b + 2, b + 3, b + 4);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  const flat = g.toNonIndexed(); flat.computeVertexNormals(); g.dispose();
+  return new THREE.Mesh(flat, mat);
+}

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { planFlight, flightAt } from '../src/sim/flight.js';
 import { PODS, podAt } from '../src/sim/pods.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { Game } from '../src/sim/game.js';
@@ -120,6 +121,63 @@ test('missiles only launch near the surface, expose the shooter and land on the 
   assert.equal(g.snapshotFor('b').c[0].l, 2);
   run(g, 14);
   assert.ok(b.hull < 70, `hull ${b.hull}`);
+});
+
+test('missiles climb, skim the sea, clear islands and dive at the end', () => {
+  const f = planFlight(flat, 0, 0, 3000, 0);
+  let top = 0, low = Infinity, last = flightAt(f, 0);
+  for (let t = 1 / 30; t < f.T; t += 1 / 30) {
+    const p = flightAt(f, t);
+    assert.ok(p.s >= last.s && p.s - last.s < 14);
+    if (t < f.burnout) top = Math.max(top, p.y); else if (p.s < f.popAt) low = Math.min(low, p.y);
+    last = p;
+  }
+  assert.ok(top > 100 && low < 25 && last.y < 25);
+  const hill = { heightAt: (x) => 120 - Math.abs(x - 1500) * 0.4 };
+  const h = planFlight(hill, 0, 0, 3000, 0);
+  for (let t = 1; t < h.T; t += 1 / 30) { const p = flightAt(h, t); assert.ok(p.y > hill.heightAt(p.s)); }
+});
+
+test('only the shooter gets the kill cam, and only for a certain kill', () => {
+  for (const [hull, decoyed] of [[100, false], [30, false], [30, true]]) {
+    const { g, b } = duel({ distance: 900 });
+    b.hull = hull; b.v = 0; b.thr = 1;
+    g.action('a', { a: 'torpedo', hdg: 0, depth: 60, lock: 'b' });
+    let shown = 0, told = 0;
+    run(g, 30, (n) => {
+      if (decoyed && g.torpedoes[0]) g.torpedoes[0].decoy = { id: 9, x: 400, y: -60, z: -400, h: 0, v: 0, age: 1, life: 9, spent: false };
+      if (g.snapshotFor('a').tp.some((t) => t.ks === 'b')) shown++;
+      if (g.snapshotFor('b').tp.some((t) => t.ks)) told++;
+    });
+    assert.equal(told, 0);
+    assert.equal(shown > 0, hull === 30 && !decoyed, `hull ${hull} decoyed ${decoyed}: ${shown}`);
+    if (hull === 30 && !decoyed) assert.ok(!b.alive);
+  }
+});
+
+test('hits leave marks where they landed, and depth deaths are reported as crushed', () => {
+  const { g, a, b } = duel({ distance: 900 });
+  g.action('a', { a: 'torpedo', hdg: 0, depth: 60, lock: 'b' });
+  run(g, 25);
+  assert.equal(b.scars.length, 1);
+  assert.ok(b.scars[0][1] > 0, 'hit from the south lands on the starboard side of a sub heading east');
+  a.y = a.orderY = -360; a.hull = 0.5;
+  g.takeEvents();
+  run(g, 2);
+  const sunk = g.takeEvents().map((q) => q.ev).find((e) => e.e === 'sunk');
+  assert.equal(sunk?.crushed, 1);
+});
+
+test('a torpedo prefers the target its captain locked', () => {
+  for (const lock of ['b', 'c']) {
+    const g = new Game({ players: [{ id: 'a' }, { id: 'b' }, { id: 'c' }], terrain: flat, random: seeded() });
+    g.time = 0;
+    [['a', 0, 0], ['b', -90, -800], ['c', 90, -780]].forEach(([id, x, z]) => Object.assign(g.subs.get(id), { x, z, y: -60, hdg: 0, v: 0, thr: 1 }));
+    g.action('a', { a: 'torpedo', hdg: 0, depth: 60, lock });
+    run(g, 25);
+    assert.ok(g.subs.get(lock).hull < 100, lock);
+    assert.equal(g.subs.get(lock === 'b' ? 'c' : 'b').hull, 100);
+  }
 });
 
 test('a hidden enemy is never sent to the client', () => {
