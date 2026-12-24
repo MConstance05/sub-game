@@ -1,7 +1,7 @@
 // One round of play. Pure simulation: no sockets and no clocks, so it can be tested directly.
 // Clients only ever receive what their own sonar has earned (see snapshotFor).
 import {
-  WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, ANTI, DECOY, PING, ICBM, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, systemsAt, nuclearDamage, TIDE, tideAt, ROUND, PRACTICE,
+  WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, ANTI, DECOY, PING, ICBM, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, systemsAt, nuclearDamage, tideDamage, TIDE, tideAt, ROUND, PRACTICE,
   noiseLevel, clamp, wrapAngle, bearingTo,
 } from './constants.js';
 import { command, pickCaptain } from './captains.js';
@@ -233,6 +233,11 @@ export class Game {
     if (k < 0.01) return;
     const away = Math.atan2(dx, -dz) - s.hdg, x = s.x + (dx / r) * k * TIDE.push * dt, z = s.z + (dz / r) * k * TIDE.push * dt;
     if (!this.touches(x, s.y, z, s.hdg, s.pitch) && Math.hypot(x, z) < WORLD.hardRadius) { s.x = x; s.z = z; }
+    if (r <= TIDE.near && TIDE.from + TIDE.speed * w.age >= r && !w.hit.has(s.id)) { // the crest breaks over it once
+      w.hit.add(s.id);
+      const damage = s.id !== w.by && this.sameSide(s.id, w.by) ? 0 : tideDamage(r, -s.y);
+      if (damage >= 1) this.strike(s, damage, w.by, 'tide', 0);
+    }
     s.roll += Math.sin(away) * k * TIDE.roll * dt * 2.4; s.pitch += Math.cos(away) * k * 0.3 * dt;
   }
 
@@ -241,7 +246,7 @@ export class Game {
     m.dead = true; m.y = Math.max(0, ground);
     const at = { x: m.x, y: m.y, z: m.z }, felt = (o) => nuclearDamage(Math.hypot(o.x - m.x, o.z - m.z), -o.y);
     this.emit({ e: 'boom', k: 'nuclear', x: r1(m.x), y: r1(m.y), z: r1(m.z) });
-    if (ground < 0) this.tides.push({ x: m.x, z: m.z, age: 0 });
+    if (ground < 0) this.tides.push({ x: m.x, z: m.z, age: 0, by: m.owner, hit: new Set() });
     for (const d of this.drones) if (felt(d) > 0) this.endDrone(d, 'wrecked');
     for (const q of this.mines) if (!q.dead && felt(q) > 0) { this.endMine(q); this.emit({ e: 'mineEnd', own: q.owner, x: r1(q.x), y: r1(q.y), z: r1(q.z) }, [q.owner, ...q.known.keys()]); }
     for (const t of this.torpedoes) if (felt(t) > 0) t.dead = true;

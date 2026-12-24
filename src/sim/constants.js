@@ -73,13 +73,16 @@ export const ICBM = {
   exposed: 15, // the launch shows you to everyone for this long
 };
 // The tidal wave that runs out from the blast. It rocks and carries boats near the surface but does not harm them.
-export const TIDE = { speed: 52, from: 30, reach: 2300, high: 24, width: 46, deep: 45, push: 26, roll: 0.55 };
+export const TIDE = { speed: 52, from: 30, reach: 2300, high: 24, width: 46, deep: 45, push: 26, roll: 0.55, damage: 25, near: 300 }; // `damage`: hull lost when it breaks over a boat on the surface, only within `near` metres
 // How high the sea stands `r` metres from the blast, `age` seconds after it: a steep crest with a trough behind it
 export function tideAt(r, age) {
   const R = TIDE.from + TIDE.speed * age, u = (r - R) / TIDE.width, left = 1 - R / TIDE.reach;
   if (left <= 0 || u > 3 || u < -7) return 0;
   const front = u > 0 ? u * 1.7 : u;
   return TIDE.high * Math.min(1, age / 1.5) * Math.exp(-R / 1100) * Math.min(1, left * 4) * (Math.exp(-front * front) - 0.35 * Math.exp(-(((u + 2.3) / 1.4) ** 2)));
+}
+export function tideDamage(distance, depth) {
+  return distance > TIDE.near ? 0 : TIDE.damage * (1 - 0.5 * (distance / TIDE.near)) * Math.max(0, 1 - Math.max(0, depth) / TIDE.deep);
 }
 export function nuclearDamage(distance, depth) {
   if (distance > ICBM.radius || depth >= ICBM.safe) return 0;

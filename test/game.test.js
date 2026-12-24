@@ -973,3 +973,10 @@ test('nothing shoots down a nuclear missile, and its wave moves boats near the s
   let roll = 0; const x = b.x, cx = c.x; for (let i = 0; i < 30 * 30; i++) { g.tick(1 / 30); roll = Math.max(roll, Math.abs(b.roll)); }
   assert.ok(b.x > x + 8, `pushed ${b.x - x}`); assert.ok(roll > 0.05, `rolled ${roll}`); assert.equal(b.hull, 100); assert.ok(Math.abs(c.x - cx) < 1);
 });
+
+test('the tidal wave hurts boats near the surface only within 300 m of the blast', () => {
+  const g = nukeGame({ a: [0, 0, 20], near: [150, -1500, 4], far: [420, -1500, 4], deep: [150, -1480, 90] }), hull = (id) => g.subs.get(id).hull;
+  g.tides.push({ x: 0, z: -1500, age: 0, by: 'a', hit: new Set() }); const hits = events(g, 15).filter((q) => q.e === 'hit');
+  assert.deepEqual(hits.map((q) => q.k), ['tide']); assert.ok(hull('near') > 70 && hull('near') < 90, `${hull('near')}`);
+  assert.equal(hull('far'), 100); assert.equal(hull('deep'), 100);
+});
