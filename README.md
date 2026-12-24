@@ -25,6 +25,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | 3 | Drop a decoy (a burst of glowing pods that draws torpedoes away) |
 | 4 | Launch the SeaScan drone, then switch between it and your submarine. It maps the sea floor |
 | 5 | Drop a sonar mine. It pings when an enemy comes in range and explodes if they get really close |
+| 7 | Aim the round's one nuclear missile on the map, then click to launch it (30 m or shallower). Press 7 again to call it off |
 | T | Lock the suggested target, or unlock to aim by hand |
 | X | Switch to another detected target |
 | V | Ride along with your torpedoes and missiles, look at your mines, or skip the kill cam |
