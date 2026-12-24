@@ -6,6 +6,17 @@
   <title>Sub Game</title>
   <meta name="description" content="Hunt your friends in nuclear submarines. For 2 to 4 players, in the browser.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 56'><rect width='56' height='56' rx='10' fill='%230d2733'/><path fill='%23d9e6ea' d='M4 32c0-3 3-5 8-5h7v-5h6v5h11c5 0 8 2 11 4l5-3v8l-5-3c-3 2-6 4-11 4H12c-5 0-8-2-8-5z'/></svg>">
+  <style>
+    /* Here rather than in the style sheet, so that it shows before anything else has arrived */
+    html { background: #06131b; }
+    #load { position: fixed; inset: 0; z-index: 5; display: grid; align-content: center; justify-items: center; gap: 14px; padding: 24px; background: radial-gradient(ellipse at 50% 0, #0f3a4a, #06131b 70%); color: #e9f1f3; font: 500 19px/1.35 "Barlow Condensed", "Arial Narrow", sans-serif; transition: opacity 0.6s; }
+    #load.done { opacity: 0; pointer-events: none; }
+    #load svg { width: min(360px, 70vw); display: block; }
+    #load .hull { fill: #17323e; } #load .fill { fill: #7fe3c4; }
+    #load strong { font-size: clamp(44px, 7vw, 72px); line-height: 1; margin-bottom: 10px; }
+    #load p { margin: 0; color: #a9bec6; } #load b { color: #e9f1f3; font-variant-numeric: tabular-nums; }
+    #load button { font: inherit; color: #a9bec6; background: none; border: 0; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+  </style>
 </head>
 <body>
   <canvas id="view"></canvas>
@@ -13,6 +24,12 @@
   <div id="hud" hidden></div>
   <div id="screen"></div>
   <button id="full" type="button">Full screen <kbd>G</kbd></button>
+  <div id="load" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Loading Sub Game">
+    <strong>Sub Game</strong>
+    <svg viewBox="0 0 56 20" aria-hidden="true"><defs><clipPath id="filled"><rect id="load-bar" width="2" height="20"/></clipPath><path id="load-sub" d="M2 13c0-3 3-5 8-5h7V4h7v4h13c5 0 9 2 12 4l5-3v8l-5-3c-3 2-7 4-12 4H10c-5 0-8-2-8-5z"/></defs><use class="hull" href="#load-sub"/><use class="fill" href="#load-sub" clip-path="url(#filled)"/></svg>
+    <p><b id="load-pct">0%</b> <span id="load-text">Downloading the game</span></p>
+    <button type="button" id="load-skip" hidden>Open the menu now and finish loading behind it</button>
+  </div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

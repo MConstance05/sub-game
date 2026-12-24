@@ -11,6 +11,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0a1c26; }
 svg { fill: currentColor; display: block; }
 
 /* Menus */
+.busy { height: 4px; background: rgba(160, 205, 220, 0.16); overflow: hidden; margin-bottom: 14px; } .busy i { display: block; width: 34%; height: 100%; background: var(--sea); animation: busy 1.3s ease-in-out infinite alternate; }
+@keyframes busy { from { transform: translateX(-20%); } to { transform: translateX(215%); } }
 #screen { position: fixed; inset: 0; overflow: auto; display: flex; background: linear-gradient(90deg, rgba(5, 18, 26, 0.86), rgba(5, 18, 26, 0.5) 46%, rgba(5, 18, 26, 0) 72%); }
 #screen.over { background: rgba(5, 18, 26, 0.74); }
 #full { position: fixed; top: 20px; right: 22px; font-size: 17px; padding: 8px 14px; }

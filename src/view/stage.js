@@ -31,6 +31,12 @@ export class Stage {
     this.camera = new THREE.PerspectiveCamera(58, 1, 1, 12000);
     this.camera.rotation.order = 'YXZ';
 
+  }
+
+  // Builds the world. `step` is called before each part with how far along it is, from 0 to 1.
+  async build(step) {
+    const { terrain } = this;
+    await step(0, 'Filling the ocean');
     this.sun = new THREE.DirectionalLight(0xfff0d8, 3);
     this.sun.position.copy(SUN);
     this.sky = new THREE.HemisphereLight(0xbfd8ee, 0x3a4238, 1);
@@ -41,11 +47,14 @@ export class Stage {
     this.shafts = createShafts();
     this.snow = createSnow();
     this.scene.add(skyDome, this.ocean, this.shafts, this.snow);
+    await step(0.25, 'Raising the islands');
     const seabed = createSeabed(terrain);
     this.scene.add(seabed);
+    await step(0.6, 'Building the submarines');
     this.sonar = createSonar(this.scene, terrain, seabed.userData.rocks);
     this.survey = createSurvey(this.scene, terrain, seabed.userData.rocks);
     this.echoes = createEchoes(this.scene, terrain, this.sonar);
+    await step(0.85, 'Mixing the bubbles');
     this.effects = createEffects(this.scene);
     this.breakup = createBreakup(this);
 
@@ -61,6 +70,7 @@ export class Stage {
     this.scale = 1;
     this.setQuality('high');
     this.warm = createWarmUp(this);
+    return this;
   }
 
   makeEnvironment() {
@@ -621,7 +631,7 @@ export class Stage {
       this.effects.emit('bubble', c.x + Math.sin(a) * d, c.y - 3 + R() * 3.5, c.z - Math.cos(a) * d, (R() - 0.5) * 1.5, 0.5 + R(), (R() - 0.5) * 1.5, 0.04 + R() * 0.12, 0.8 + R() * 1.3, 0.1, 0.55);
     }
   }
-  render() { this.warm.step(); this.waterline.render(this.scene, this.camera, this.time, (under) => this.light(under)); }
+  render() { const t = performance.now(); do this.warm.step(); while (this.warm.busy && performance.now() - t < 20); this.waterline.render(this.scene, this.camera, this.time, (under) => this.light(under)); }
 
   // World position to screen pixels; `behind` is true when it is out of view
   project(x, y, z, out = {}) {

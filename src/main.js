@@ -9,6 +9,7 @@ import { buildTerrain } from './sim/terrain.js';
 import { Session } from './net/session.js';
 import { Interpolator } from './net/interp.js';
 import { Stage } from './view/stage.js';
+import { loading } from './ui/loading.js';
 import { Hud, esc } from './ui/hud.js';
 import { Sound } from './ui/audio.js';
 
@@ -22,6 +23,7 @@ const save = () => store.set('settings', settings);
 
 const screen = $('#screen'), hudEl = $('#hud'), view = $('#view');
 const sound = new Sound(settings.volume);
+await loading.step(0.12, 'Shaping the sea floor');
 const terrain = buildTerrain();
 const interp = new Interpolator();
 
@@ -98,7 +100,7 @@ function join(code, name) {
   newSession().join(code, name, seat?.code === code.toUpperCase() ? seat.token : undefined);
 }
 function waiting(text) {
-  show(`<main class="menu"><p class="lede">${text}</p><button class="quiet" id="cancel">Cancel</button></main>`);
+  show(`<main class="menu"><p class="lede">${text}</p><div class="busy"><i></i></div><button class="quiet" id="cancel">Cancel</button></main>`);
   $('#cancel').onclick = leave;
 }
 function leave() {
@@ -589,7 +591,7 @@ function gameFrame(dt, t) {
 }
 
 try {
-  stage = new Stage(view, terrain);
+  stage = await new Stage(view, terrain).build((part, text) => loading.step(0.2 + part * 0.35, text));
   stage.onBlast = (p, k) => { const c = stage.camera.position; sound.boom(k * clamp(1 - Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) / 900, 0, 1)); };
   stage.onSplash = (p, k) => { const c = stage.camera.position; sound.splash(clamp(1 - Math.hypot(p.x - c.x, p.z - c.z) / 900, 0, 1) * Math.min(1, k)); };
   stage.onCross = (up) => sound.cross(up);
@@ -598,10 +600,19 @@ try {
   stage.setQuality(settings.quality);
   if (import.meta.env.DEV || import.meta.env.VITE_DEBUG) window.game = { stage, hud, interp, play, frame, sendHelm, THREE, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent };
   menu();
-  // Build the graphics programs for the sea before drawing it, so the menu can be used meanwhile
+  // Have the graphics card get everything ready before the menu opens, so that nothing stutters in play
+  await loading.step(0.55, 'Getting your graphics card ready');
   idleFrame(0.01);
-  stage.renderer.compileAsync(stage.scene, stage.camera).catch(() => {}).then(() => { last = performance.now(); stage.renderer.setAnimationLoop(frame); stage.warm.start(); });
+  const begun = performance.now();
+  stage.warm.start();
+  const watch = setInterval(() => {
+    loading.set(0.55 + 0.45 * stage.warm.progress);
+    if (performance.now() - begun > 12000) loading.offerSkip(() => loading.done());
+    if (stage.warm.ready) { clearInterval(watch); loading.done(); }
+  }, 60);
+  stage.warm.compiled.then(() => { last = performance.now(); stage.renderer.setAnimationLoop(frame); });
 } catch (err) {
   console.error(err);
+  loading.done();
   show('<main class="menu"><h1>Sub Game</h1><p class="error">This game needs WebGL, and your browser could not start it. Turn on hardware acceleration in your browser settings, or try Chrome, Edge or Firefox.</p></main>');
 }

@@ -8,22 +8,34 @@ import { createDrone } from './drone.js';
 
 export function createWarmUp({ renderer, scene, camera, effects, echoes, survey, waterline }) {
   const spare = new THREE.Group(); // kept for good: a program is thrown away once nothing uses it
-  let queue = null, ready = false;
+  let queue = null, ready = false, all = 1, waiting = [];
 
   async function start() {
     const boat = createSubmarine();
     boat.userData.scars([[-4, 0.6, 5]]); // opens the hull, which builds the rooms inside and the torn plates
     spare.add(boat, createSail(), createScrap(), createTorpedo(), createBooster(), createMissile(), createDecoy(), ...effects.samples(), ...echoes.samples(), ...survey.samples(), createDrone());
-    spare.traverse((o) => { o.visible = true; o.frustumCulled = false; });
+    spare.traverse((o) => { o.visible = true; o.frustumCulled = false; if (o.material) waiting.push(o.material); });
+    scene.traverse((o) => { if (o.material) waiting.push(o.material); });
+    waiting = [...new Set(waiting.flat())];
     await Promise.all([renderer.compileAsync(spare, camera, scene), renderer.compileAsync(scene, camera), waterline.warm()]);
     const seen = new Set();
     queue = [];
     spare.traverse((o) => { if (!o.material) return; const key = o.geometry.uuid + o.material.uuid; if (!seen.has(key)) { seen.add(key); queue.push(o); } });
+    all = queue.length || 1;
   }
 
   return {
     get ready() { return ready; },
-    start: () => start().catch((e) => { console.warn('Warm-up failed', e); ready = true; }),
+    get busy() { return !ready && !!queue; },
+    // How far along it is, from 0 to 1: first the programs, then the drawing
+    get progress() {
+      if (ready) return 1;
+      if (queue) return 0.7 + 0.3 * (1 - queue.length / all);
+      const built = waiting.filter((m) => { const p = renderer.properties.get(m).currentProgram; return p && p.isReady(); }).length;
+      return waiting.length ? (0.7 * built) / waiting.length : 0;
+    },
+    compiled: null, // settles once the scene can be drawn without a wait
+    start() { this.compiled = start().catch((e) => { console.warn('Warm-up failed', e); ready = true; }); },
     // Draws the next one. Called just before a normal frame, which then covers it.
     step() {
       if (ready || !queue) return;
