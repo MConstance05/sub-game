@@ -285,7 +285,7 @@ export class Hud {
       if (q.l === 1) { g.strokeStyle = RED; g.fillStyle = 'rgba(255,90,69,0.14)'; g.setLineDash([3, 3]); g.beginPath(); g.arc(X(q.x), X(q.z), Math.max(5, q.err * s), 0, 7); g.fill(); g.stroke(); g.setLineDash([]); }
       this.mineMark(g, X(q.x), X(q.z), this.bigMap ? 6 : 4, q.o ? ICE : RED);
     }
-    for (const t of state?.tp ?? []) { g.fillStyle = t.o ? OWN : RED; g.save(); g.translate(X(t.x), X(t.z)); g.rotate(t.h); g.fillRect(-1, -4, 2, 8); g.restore(); }
+    for (const t of state?.tp ?? []) { g.fillStyle = t.o ? OWN : RED; g.save(); g.translate(X(t.x), X(t.z)); g.rotate(t.h); g.fillRect(-1, -4, 2, 8); if (t.wr && this.bigMap) { g.strokeStyle = OWN; g.beginPath(); g.arc(0, 0, 8, 0, 7); g.stroke(); } g.restore(); }
     for (const m of state?.ml ?? []) { g.strokeStyle = m.o ? OWN : RED; g.lineWidth = 2; g.beginPath(); g.arc(X(m.x), X(m.z), 3.5, 0, 7); g.stroke(); g.lineWidth = 1; }
     for (const m of state?.an ?? []) { g.fillStyle = m.o ? OWN : RED; g.beginPath(); g.arc(X(m.x), X(m.z), 1.8, 0, 7); g.fill(); }
     for (const q of state?.sd ?? []) { 
@@ -308,7 +308,7 @@ export class Hud {
     } else if (this.bigMap && me?.alive) { // the pointer for sending the SeaScan somewhere
       const x = X(this.mapAt.x), y = X(this.mapAt.z), draw = (width, col) => { g.lineWidth = width; g.strokeStyle = col; g.beginPath(); g.arc(x, y, 7, 0, 7); for (const [i, j] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { g.moveTo(x + i * 4, y + j * 4); g.lineTo(x + i * 12, y + j * 12); } g.stroke(); };
       draw(3.4, 'rgba(4,14,20,0.7)'); draw(1.5, '#ffe08a'); g.lineWidth = 1;
-      g.fillStyle = 'rgba(4,14,20,0.72)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffe08a'; g.fillText(this.adding ? 'Click to add a stop to the SeaScan route' : 'Click to send your SeaScan there · hold Shift for a route · M to close', w / 2, w - 14);
+      g.fillStyle = 'rgba(4,14,20,0.72)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffe08a'; g.fillText(this.adding ? 'Click to add a stop to the SeaScan route' : state?.tp?.some((t) => t.wr) ? 'Right-click to send your torpedo there · click for the SeaScan · M to close' : 'Click to send your SeaScan there · hold Shift for a route · M to close', w / 2, w - 14);
     }
   }
   // The way the SeaScan will go: a cross where it ends, and numbered dots on the way

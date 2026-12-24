@@ -1135,3 +1135,26 @@ test('a satellite report misses a submarine running silent below 100 m, and only
     assert.equal(!!g.contact('a', 'b').sat, found, `${y} ${silent}`);
   }
 });
+
+test('a torpedo on its wire can be steered, pulled off a decoy and sent to a place, until the wire snaps', () => {
+  const { g, a } = duel({ distance: 3000 });
+  g.action('a', { a: 'torpedo', hdg: 0, depth: 60 }); run(g, 4);
+  const [t] = g.torpedoes; assert.ok(t.wire); assert.equal(g.snapshotFor('a').tp[0].wr, 1); assert.equal(g.snapshotFor('b').tp.find((q) => q.wr), undefined);
+  t.decoy = { spent: false, life: 9, age: 2, x: 0, y: -60, z: -900 };
+  g.input('a', { fish: t.id, frud: 1, fdive: -1 }); run(g, 2);
+  assert.equal(t.decoy, null); assert.ok(t.hdg > 0.5); assert.ok(t.y < -65);
+  g.input('a', {}); const h = t.hdg; run(g, 1.5); assert.ok(Math.abs(wrapAngle(t.hdg - h)) < 0.05); // holds its new course
+  const to = { x: t.x - 600, z: t.z }; let near = 1e9;
+  g.action('a', { a: 'guide', i: t.id, ...to }); run(g, 20, () => { near = Math.min(near, Math.hypot(t.x - to.x, t.z - to.z)); }); assert.ok(near < 15, near);
+  g.input('b', { fish: t.id, frud: 1 }); const was = t.hdg; run(g, 0.5); assert.ok(Math.abs(wrapAngle(t.hdg - was)) < 0.1); // nobody else can
+  g.input('a', { thr: 5 }); run(g, 14);
+  assert.equal(t.wire, false); assert.ok(g.takeEvents().some((e) => e.ev.e === 'wireCut' && e.to.has('a')));
+});
+
+test('a wired torpedo follows a target that its shooter keeps in sight', () => {
+  const { g, b } = duel({ distance: 1800 });
+  Object.assign(b, { thr: 3, v: 8, y: -120, orderY: -120 });
+  g.action('a', { a: 'torpedo', hdg: 0, depth: 60, lock: 'b' });
+  run(g, 45, () => { g.reveal('a', 'b', 1); });
+  assert.ok(b.hull < SUB.hull);
+});

@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 24;
+export const PROTOCOL = 25;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -61,6 +61,11 @@ export const MISSILE = {
   count: 12, cooldown: 4.5, restock: 20, // one for each hatch on the hull; practice refills the lot when they are gone
   minRange: 350, maxRange: 3600, speed: 200, blast: 85, damage: 62, // two direct hits sink an undamaged boat
 };
+// Every homing torpedo trails a guidance wire. While it holds, the shooter can steer the torpedo, which overrides its own
+// homing until `hold` seconds after they let go, and it follows a locked target by the shooter's sonar until it finds
+// it itself. Going faster than `speed`, holding a hard turn or climbing or diving faster than `climb` strains the wires, and after
+// `snap` seconds of it they part. The torpedo then carries on alone.
+export const WIRE = { speed: 9.4, rudder: 0.7, turning: 4, climb: 4.6, snap: 3, hold: 1.2, pitch: 0.55 }; // turning: only above this speed does a hard turn count
 // What the torpedo tubes can be loaded with, in the order the key steps through. All tubes hold the same kind.
 export const LOADS = ['torpedo', 'tomahawk'];
 export const SWAP = { undo: 3 }; // changing takes as long as a reload. Pressed again within this many seconds, the first kind is still in the tubes

@@ -3,7 +3,7 @@
 import {
   WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, ANTI, DECOY, PING, ICBM, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, systemsAt, nuclearDamage, tideDamage, TIDE, tideAt, ROUND, PRACTICE,
   noiseLevel, clamp, wrapAngle, bearingTo,
-  QUIET, ARRAY, LISTEN, LOADS, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
+  QUIET, WIRE, ARRAY, LISTEN, LOADS, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
 } from './constants.js';
 import { command, pickCaptain } from './captains.js';
 import { PODS, podAt } from './pods.js';
@@ -72,7 +72,7 @@ export class Game {
       tubes: Array(TORPEDO.tubes).fill(0), load: 0, swap: null, tomahawks: TOMAHAWK.count, tomahawkRestock: 0,
       missiles: MISSILE.count, missileCd: 0, icbms: ICBM.count, bay: null, antis: ANTI.count, antiCd: 0, auto: false, flare: 0, decoys: DECOY.count, decoyCd: 0,
       pingCd: 0, sat: 0, satCd: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0,
-      noise: 0.1, transient: 0, quietOn: false, quiet: 0, arrayOn: false, array: 0, arrayCd: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, crushTick: 0, scars: [], prints: new Map(), scanCd: 0, mines: MINE.count, mineCd: 0,
+      noise: 0.1, transient: 0, quietOn: false, quiet: 0, strain: 0, steer: null, arrayOn: false, array: 0, arrayCd: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, crushTick: 0, scars: [], prints: new Map(), scanCd: 0, mines: MINE.count, mineCd: 0,
     });
     // Nobody still knows where a boat is that has only just arrived in place of one that was sunk
     this.contacts.set(id, new Map());
@@ -126,6 +126,7 @@ export class Game {
       if (Number.isInteger(m.dthr)) drone.thr = clamp(m.dthr, 1, THROTTLES.length - 1);
       drone.rudCmd = Number.isFinite(m.drud) ? clamp(m.drud, -1, 1) : 0; drone.dive = Number.isFinite(m.ddive) ? clamp(m.ddive, -1, 1) : 0;
     } else for (const d of this.drones) if (d.owner === id) d.manual = false; // nobody is steering it
+    s.steer = Number.isInteger(m.fish) ? { i: m.fish, rud: clamp(Number(m.frud) || 0, -1, 1), dive: clamp(Number(m.fdive) || 0, -1, 1) } : null;
     if (typeof m.auto === 'boolean') s.auto = m.auto;
     if (Number.isFinite(m.dive)) s.dive = clamp(m.dive, -1, 1);
   }
@@ -149,6 +150,7 @@ export class Game {
     else if (m.a === 'load') this.changeLoad(s);
     else if (m.a === 'quiet') s.quietOn = !s.quietOn;
     else if (m.a === 'array') this.workArray(s);
+    else if (m.a === 'guide') this.guide(s, m);
     else if (m.a === 'blow') this.blow(s);
   }
 
@@ -166,7 +168,7 @@ export class Game {
       x: s.x + sin * f + cos * side * 2.5, y: s.y + Math.sin(s.pitch) * f, z: s.z - cos * f + sin * side * 2.5,
       hdg: s.hdg, pitch: s.pitch, v: Math.max(14, s.v + 8), age: 0, run: 0,
       cmd: wrapAngle(m.hdg), depthY: Number.isFinite(m.depth) ? clamp(-m.depth, -430, -4) : Math.min(-4, s.y),
-      lock: typeof m.lock === 'string' && m.lock !== s.id ? m.lock : null, mine: this.mines.find((q) => `m${q.id}` === m.lock && q.known.get(s.id) >= 2) ?? null, to: [m.x, m.y, m.z].every(Number.isFinite) ? { x: m.x, y: clamp(m.y, -430, -4), z: m.z } : null, slope: null, target: null, decoy: null, pod: 0, fooledBy: new Set(), lost: 0,
+      lock: typeof m.lock === 'string' && m.lock !== s.id ? m.lock : null, mine: this.mines.find((q) => `m${q.id}` === m.lock && q.known.get(s.id) >= 2) ?? null, to: [m.x, m.y, m.z].every(Number.isFinite) ? { x: m.x, y: clamp(m.y, -430, -4), z: m.z } : null, slope: null, target: null, decoy: null, pod: 0, fooledBy: new Set(), lost: 0, held: 0, wire: Math.abs(s.v) <= WIRE.speed,
     });
     s.transient = 0.35;
     this.emit({ e: 'launch', x: r1(s.x), z: r1(s.z), own: s.id }, this.hearing(s, 1800, true));
@@ -610,6 +612,31 @@ export class Game {
     s.dcT = DAMAGE_CONTROL.duration;
   }
 
+  // Send a torpedo that is still on its wire to a place on the map. It keeps its depth, but clears the ground on the way
+  guide(s, m) {
+    const t = this.torpedoes.find((q) => q.id === m.i && q.owner === s.id && q.wire);
+    if (!t || ![m.x, m.z].every(Number.isFinite)) return;
+    let y = t.y;
+    for (let k = 0; k <= 1; k += 0.05) y = Math.max(y, this.terrain.heightAt(t.x + (m.x - t.x) * k, t.z + (m.z - t.z) * k) + 25);
+    this.takeOver(t); t.to = { x: m.x, y: Math.min(-4, y), z: m.z };
+  }
+  // The shooter's orders come before whatever the torpedo was after
+  takeOver(t) {
+    t.target = t.decoy = t.mine = t.search = t.course = t.slope = t.to = null; t.lost = t.rest = 0; t.held = WIRE.hold;
+    t.cmd = t.hdg; t.depthY = t.y;
+  }
+  // What the boat does to the wires of the torpedoes it has out
+  workWires(s, dt) {
+    const mine = this.torpedoes.filter((t) => t.wire && t.owner === s.id);
+    if (!mine.length) { s.strain = 0; return; }
+    const hard = Math.abs(s.v) > WIRE.speed || Math.abs(s.vy) > WIRE.climb || (Math.abs(s.rud) > WIRE.rudder && Math.abs(s.v) > WIRE.turning);
+    s.strain = Math.max(0, s.strain + (hard ? dt : -dt) / WIRE.snap);
+    if (s.alive && s.strain < 1) return;
+    s.strain = 0;
+    for (const t of mine) t.wire = false;
+    if (s.alive) this.emit({ e: 'wireCut' }, [s.id]);
+  }
+
   // Pay out the towed array or reel it in. Asking again while it is still coming in cuts it loose
   workArray(s) {
     if (s.arrayOn) s.arrayOn = false;
@@ -642,6 +669,7 @@ export class Game {
     if (this.tides.length) this.tides = this.tides.filter((w) => w.age * TIDE.speed < TIDE.reach);
     if (this.practice) this.respawnSunk(dt);
     this.ramming();
+    for (const s of this.subs.values()) this.workWires(s, dt);
     for (const t of this.torpedoes) this.moveTorpedo(t, dt);
     for (const m of this.missiles) this.moveMissile(m, dt);
     for (const a of this.antis) this.moveAnti(a, dt);
@@ -892,7 +920,14 @@ export class Game {
       if (Math.hypot(t.search.x - t.x, t.search.z - t.z) < 90) t.search.there = true;
       wantHdg = t.cmd = t.search.there ? t.hdg + 1 : bearingTo(t.x, t.z, t.search.x, t.search.z); t.depthY = t.search.y;
     }
-    if (t.run > TORPEDO.enableRun && !t.mine) {
+    const owner = t.wire && this.subs.get(t.owner), steer = owner?.steer?.i === t.id && (owner.steer.rud || owner.steer.dive) ? owner.steer : null;
+    t.held = Math.max(0, t.held - dt);
+    if (steer) { this.takeOver(t); wantHdg = t.hdg + steer.rud; wantPitch = steer.dive ? steer.dive * WIRE.pitch : 0; }
+    else if (owner && t.lock && !t.held && !t.target && !t.decoy && !t.to && !t.search && this.contact(owner.id, t.lock).level === 2) { // the shooter has a fix on the target, and passes it on
+      const q = this.subs.get(t.lock), lead = Math.min(20, Math.hypot(q.x - t.x, q.z - t.z) / t.v);
+      wantHdg = t.cmd = bearingTo(t.x, t.z, q.x + Math.sin(q.hdg) * q.v * lead, q.z - Math.cos(q.hdg) * q.v * lead); t.depthY = q.y;
+    }
+    if (t.run > TORPEDO.enableRun && !t.mine && !t.held) {
       this.seek(t, dt);
       const target = t.decoy ? podAt(t.decoy, t.pod, t.decoy.age, this.terrain) : (t.target && this.subs.get(t.target));
       if (target) {
@@ -1292,7 +1327,7 @@ export class Game {
         thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), alive: me.alive, sc: [...me.scars], ...this.bayOf(me), ib: me.icbms, ...(me.bay && !me.bay.gone ? { ip: [r1(ICBM.prepare - me.bay.t), Math.round(me.bay.x), Math.round(me.bay.z)] } : {}),  fl: r2(me.flood),
         sys: SYSTEMS.map((k) => r1(me.sys[k])), tubes: me.tubes.map(r1),
         an: me.antis, acd: r1(me.antiCd), flr: r1(me.flare), ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), xcd: r1(me.scanCd), mn: me.mines, ncd: r1(me.mineCd), mast: this.mastUp(me),
-        rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), ld: me.load, tk: me.tomahawks, qo: me.quietOn ? 1 : 0, qp: r2(me.quiet), ao: me.arrayOn ? 1 : 0, ar: r2(me.array), acr: r1(me.arrayCd), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed), cv: me.cover ?? 0,
+        rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), ld: me.load, tk: me.tomahawks, qo: me.quietOn ? 1 : 0, qp: r2(me.quiet), ws: r1(me.strain), ao: me.arrayOn ? 1 : 0, ar: r2(me.array), acr: r1(me.arrayCd), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed), cv: me.cover ?? 0,
       },
       c: contacts, pr: [...(me?.prints ?? [])].map(([k, worn]) => [k, r3(worn)]),
       sd: this.drones.filter((d) => d.owner === id || all || this.seesDrone(me, d)).map((d) => ({
@@ -1308,6 +1343,7 @@ export class Game {
       }),
       tp: this.torpedoes.filter((t) => near(t, torpRange)).map((t) => ({
         i: t.id, o: t.owner === id ? 1 : 0, x: r1(t.x), y: r1(t.y), z: r1(t.z), h: r3(t.hdg), p: r3(t.pitch),
+        ...(t.wire && t.owner === id ? { wr: 1 } : {}),
         hm: t.target && (t.target === id || t.owner === id) ? 1 : 0,
         ...(t.kill && t.owner === id ? { ks: t.target } : {}), // only the shooter is told
       })),

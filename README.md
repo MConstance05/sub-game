@@ -34,6 +34,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | E | Straight back to your submarine from any other view |
 | F | Active sonar ping |
 | Q | Silent running on or off: heard from half as far, but 1/3 speed at most, no reloading and no repairs |
+| Arrow keys | Steer the torpedo you are watching while its wire holds, or right-click a spot on the large map. Otherwise they steer the submarine |
 | H | Towed sonar array out or in. It hears further, but slows you down. Again while it comes in: cut it loose |
 | R | Damage control |
 | B | Emergency surface |
