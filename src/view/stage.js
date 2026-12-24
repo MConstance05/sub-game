@@ -61,7 +61,7 @@ export class Stage {
 
     this.waterline = createWaterline(this.renderer);
 
-    this.view = { yaw: 0, pitch: -0.16, dist: 135, zoom: 0 };
+    this.view = { yaw: 0, pitch: -0.16, dist: 135, zoom: 0, side: 0 }; // side: 1 keeps the camera above the water, -1 below, 0 follows the boat
     this.focus = new THREE.Vector3();
     this.shake = 0;
     this.objects = new Map();
@@ -221,6 +221,7 @@ export class Stage {
       b.vx *= drag; b.vz *= drag; b.vy = water ? -2.6 + (b.vy + 2.6) * drag : b.vy - 9.8 * dt;
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
       b.o.position.set(b.x, b.y, b.z); b.o.rotation.set(b.a * (1 + b.t * 0.5), b.b * (1 + b.t * 0.35), b.a);
+      b.o.visible = b.o.position.distanceTo(this.camera.position) > 8 + b.o.scale.x * 2; // never a sheet of black across the lens
       if (b.burn && b.t < b.burn) { // a burning piece leaves fire and black smoke behind it until the sea puts it out
         if (water) { b.burn = 0; this.effects.burst('spray', 26, b.x, 0.4, b.z, 3, 0.8, 1.4, { up: 9, growth: 1, alpha: 0.6 }); this.effects.foamPatch(b.x, b.z, 2.5, 5); }
         else for (let n = dt * 110; Math.random() < n; n--) { const k = Math.random() * dt, hot = Math.random() < 0.45; this.effects.emit(hot ? 'fire' : 'soot', b.x - b.vx * k, b.y - b.vy * k, b.z - b.vz * k, b.vx * (hot ? 0.7 : 0.1), b.vy * (hot ? 0.7 : 0.1), b.vz * (hot ? 0.7 : 0.1) + Math.random() - 0.5, (hot ? 0.5 : 0.6) + Math.random() * 0.9, hot ? 0.12 + Math.random() * 0.2 : 1.2 + Math.random() * 1.6, 1.9, hot ? 0.8 : 0.36); }
@@ -626,12 +627,12 @@ export class Stage {
     // side. While the boat is submerged the camera stays under with it.
     const w = waveHeight(cam.position.x, cam.position.z, this.time);
     let want = cam.position.y - w;
-    if (this.focus.y < -10) want = Math.min(want, -4.5);
+    if (v.side > 0) want = Math.max(want, 2.8); else if (v.side < 0) want = Math.min(want, -8); else if (this.focus.y < -10) want = Math.min(want, -4.5);
     const side = !this.side ? (want < 0 ? -1 : 1) : this.side > 0 ? (want < -0.4 ? -1 : 1) : want > 0.4 ? 1 : -1;
     want = side > 0 ? Math.max(want, 2.8) : Math.min(want, -2.8);
-    if (this.side && side !== this.side) { this.slipFrom = this.height; this.slipT = 0; this.slipFor = 1.4 + Math.min(0.8, Math.abs(this.height - want) * 0.025); }
+    if (this.side && (side !== this.side || v.side !== this.asked)) { this.slipFrom = this.height; this.slipT = 0; this.slipFor = 1.4 + Math.min(0.8, Math.abs(this.height - want) * 0.025); }
     if (!this.side) this.slipT = 1;
-    this.side = side;
+    this.side = side; this.asked = v.side;
     if (this.slipT < 1) { // moving evenly in the root of the height, so it slows as the waterline goes past
       this.slipT = Math.min(1, this.slipT + dt / this.slipFor);
       const root = (h) => Math.sign(h) * Math.sqrt(Math.abs(h)), k = this.slipT * this.slipT * (3 - 2 * this.slipT), u = root(this.slipFrom) * (1 - k) + root(want) * k;

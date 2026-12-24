@@ -31,7 +31,7 @@ function buildKit() {
   // It carries its own light, so it stays readable in the dark
   const m = (o) => { const q = throughWater(new THREE.MeshStandardMaterial(o)); q.defines.OWN_LIGHT = '0.55'; return q; };
   const lathe = (line, n = 48) => { const g = new THREE.LatheGeometry(line.map(([x, y]) => new THREE.Vector2(Math.max(0.001, x), y)), n); return g; };
-  const body = lathe([[0.42, NOSE], [0.47, NOSE + 0.05], [R, NOSE + 0.16], [R, 1.9], [0.47, 2.2], [0.38, 2.7], [0.27, 3.1], [0.2, 3.3]]), uv = body.attributes.uv, p = body.attributes.position;
+  const body = lathe([[0.42, NOSE], [0.47, NOSE + 0.05], [R, NOSE + 0.16], [R, 1.9], [0.47, 2.2], [0.38, 2.7], [0.27, 3.1], [0.2, 3.3], [0.165, 3.42], [0.1, 3.54], [0.05, 3.6], [0, 3.62]]), uv = body.attributes.uv, p = body.attributes.position;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getY(i) - NOSE) / 6.5, uv.getX(i) * 2);
   const face = lathe([[0, NOSE + 0.02], [0.42, NOSE]]), rim = lathe([[0.17, NOSE - 0.01], [0.18, NOSE - 0.07], [0.215, NOSE - 0.07], [0.23, NOSE]]), lens = lathe([[0, NOSE - 0.05], [0.1, NOSE - 0.045], [0.17, NOSE - 0.01]]);
   const duct = lathe([[0.4, 2.98], [0.43, 3.02], [0.43, 3.3], [0.38, 3.55], [0.365, 3.55], [0.37, 3.2], [0.4, 2.98]]);

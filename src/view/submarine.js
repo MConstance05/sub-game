@@ -144,7 +144,7 @@ function torpedoSkin() {
 }
 function buildTorpedoKit() {
   const m = (o) => throughWater(new THREE.MeshStandardMaterial(o)), r = 0.5;
-  const line = [[0, -4.4], [0.27, -4.4], [0.33, -4.38], [0.4, -4.3], [0.45, -4.17], [0.485, -3.95], [r, -3.6], [r, 2.35], [0.485, 2.7], [0.43, 3.15], [0.34, 3.6], [0.27, 3.95], [0.25, 4.15]];
+  const line = [[0, -4.4], [0.27, -4.4], [0.33, -4.38], [0.4, -4.3], [0.45, -4.17], [0.485, -3.95], [r, -3.6], [r, 2.35], [0.485, 2.7], [0.43, 3.15], [0.34, 3.6], [0.27, 3.95], [0.23, 4.15], [0.19, 4.3], [0.13, 4.4], [0, 4.42]];
   const body = new THREE.LatheGeometry(line.map(([x, y]) => new THREE.Vector2(Math.max(0.001, x), y)), 48), uv = body.attributes.uv, pos = body.attributes.position;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getY(i) + 4.4) / 8.6, uv.getX(i) * 2);
   body.rotateX(Math.PI / 2);
@@ -204,7 +204,7 @@ function buildMissileKit() {
   grad.addColorStop(0, 'rgba(255,250,230,1)'); grad.addColorStop(0.12, 'rgba(255,214,140,0.75)'); grad.addColorStop(0.4, 'rgba(255,130,50,0.2)'); grad.addColorStop(1, 'rgba(255,90,20,0)');
   g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
   return {
-    body, booster, nozzle,
+    body, booster, nozzle, tail: exhaust(r * 0.7, 3.5, 0.3),
     skin: side({ map: missileSkin(), roughness: 0.55, metalness: 0.15 }),
     case: side({ color: 0x5a6165, roughness: 0.5, metalness: 0.4 }),
     burnt: side({ color: 0x1b1b1c, roughness: 0.7, metalness: 0.5, side: THREE.DoubleSide }),
@@ -224,14 +224,14 @@ function buildDartKit() {
   const paint = (color, roughness) => throughWater(new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.1 }));
   const flame = (geo, k2) => { const g = geo.clone(); g.scale(k2, k2, 1); return g; };
   const fire = k.warm.clone(); fire.uniforms = { uTime: shared.uTime, uHot: { value: new THREE.Vector3(1.0, 0.62, 0.42) }, uCool: { value: new THREE.Vector3(0.85, 0.3, 0.2) } };
-  return { body, white: paint(0xe9ecec, 0.45), dark: paint(0x3b4146, 0.55), thin: band(0.05), wide: band(0.16),
+  return { body, tail: exhaust(r * 0.86, 1.85, 0.12), white: paint(0xe9ecec, 0.45), dark: paint(0x3b4146, 0.55), thin: band(0.05), wide: band(0.16),
     fin: finGeometry({ chord: 0.42, tip: 0.26, thick: 0.03, span: 0.34, sweep: 0.1 }), nose: finGeometry({ chord: 0.2, tip: 0.1, thick: 0.02, span: 0.2, sweep: 0.06 }),
     core: flame(k.core, 0.42), shroud: flame(k.shroud, 0.4), fire };
 }
 let dartKit;
 export function createDart() {
   const k = (dartKit ??= buildDartKit()), g = new THREE.Group(), add = (geo, mat, z = 0, to = g) => { const o = new THREE.Mesh(geo, mat); o.position.z = z; to.add(o); return o; };
-  add(k.body, k.white); add(k.thin, k.dark, -1.1); add(k.thin, k.dark, 0.35); add(k.wide, k.dark, 1.2);
+  add(k.body, k.white); add(k.tail, missilePart().burnt); add(k.thin, k.dark, -1.1); add(k.thin, k.dark, 0.35); add(k.wide, k.dark, 1.2);
   for (let i = 0; i < 4; i++) { const f = new THREE.Group(); f.rotation.z = Math.PI / 4 + (i * Math.PI) / 2; add(k.fin, k.white, 1.4, f).position.y = 0.1; add(k.nose, k.dark, -1.35, f).position.y = 0.1; g.add(f); }
   const flame = new THREE.Group(); flame.position.z = 1.85; g.add(flame);
   add(k.shroud, k.fire, 0, flame); add(k.core, missilePart().hot, 0, flame);
@@ -239,6 +239,12 @@ export function createDart() {
   g.rotation.order = 'YXZ'; g.scale.setScalar(1.6); // over life size, so it reads from a distance
   g.userData.animate = (burning) => { flame.visible = burning; if (burning) { const j = 0.85 + Math.random() * 0.3; flame.scale.set(j, j, 0.7 + Math.random() * 0.35); halo.scale.setScalar(4.2 * j); } };
   return g;
+}
+
+// The engine's exhaust: a lip turned in at the tail, a short bore and a solid back wall
+function exhaust(r, z, deep) {
+  const g = new THREE.LatheGeometry([[r, z], [r * 0.97, z + 0.02], [r * 0.82, z + 0.02], [r * 0.74, z - deep], [0.001, z - deep]].map(([x, y]) => new THREE.Vector2(x, y)), 28);
+  return g.rotateX(Math.PI / 2);
 }
 
 let missileKit;
@@ -254,7 +260,7 @@ export function createBooster() {
 
 export function createMissile() {
   const k = missilePart(), g = new THREE.Group(), add = (geo, mat, x = 0, y = 0, z = 0, to = g) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); to.add(o); return o; };
-  add(k.body, k.skin);
+  add(k.body, k.skin); add(k.tail, k.burnt);
   const booster = createBooster(); booster.position.z = 4.2; g.add(booster);
   const hinge = (geo, z, angle) => { // folds flat along the body until it is needed
     const turn = new THREE.Group(), fold = new THREE.Group();

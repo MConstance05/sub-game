@@ -1,4 +1,6 @@
-import { createSubmarine, createDart } from './view/submarine.js';
+import { createSubmarine, createDart, createTorpedo, createMissile, createBooster } from './view/submarine.js';
+import { createDrone } from './view/drone.js';
+import { createMine } from './view/mine.js';
 import '@fontsource/barlow-condensed/latin-500.css';
 import '@fontsource/barlow-condensed/latin-600.css';
 import '@fontsource/barlow-condensed/latin-700.css';
@@ -42,7 +44,7 @@ const play = { thr: 2, lock: null, suggest: null, chase: null, kill: null, scan:
 const CONTROLS = [
   ['W S', 'Speed up, slow down'], ['A D', 'Steer'], ['Space C', 'Rise, dive (hold)'], ['Mouse', 'Look and aim'], ['Wheel', 'Camera distance'], ['Right button', 'Zoom in'],
   ['Click or 1', 'Fire a torpedo at the locked target, or where you aim if none is locked'], ['2', 'Launch a missile at the locked target'], ['3', 'Drop a decoy'], ['4', 'Launch the SeaScan drone, then switch between it and your submarine. It follows your cursor, and keeps watch when you leave it'], ['N', 'Make the SeaScan sound like a submarine, to lure enemies. It moves at half speed and finds nothing meanwhile'], ['5', 'Drop a sonar mine. It hangs where you leave it, pings when an enemy comes in range and explodes if they get really close'], ['6', 'Fire an anti-missile missile at the closest missile heading for you'], ['Z', 'Turn auto fire for anti-missile missiles on or off'], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to another target'], ['V', 'Ride along with your torpedoes, missiles and anti-missile missiles, newest first, then look at your mines. Also skips the kill cam'],
-  ['F', 'Active sonar ping'], ['R', 'Damage control'], ['B', 'Emergency surface'], ['M', 'Large map. Click it to send the SeaScan there while you drive your submarine'], ['G', 'Full screen on or off'], ['Esc', 'Menu'],
+  ['P', `Switch between the view above and below the water, at ${SUB.periscopeDepth} m or shallower`], ['F', 'Active sonar ping'], ['R', 'Damage control'], ['B', 'Emergency surface'], ['M', 'Large map. Click it to send the SeaScan there while you drive your submarine'], ['G', 'Full screen on or off'], ['Esc', 'Menu'],
 ];
 const controlsHtml = () => `<dl class="controls">${CONTROLS.map(([k, v]) => `<div><dt>${k.split(' ').length <= 2 && !/button|Mouse|Wheel/.test(k) ? k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('') : `<kbd>${k}</kbd>`}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 const TIPS = `<ul class="tips">
@@ -188,7 +190,7 @@ function onMessage(m) {
     case 's':
       if (!round) break;
       interp.push(m, performance.now() / 1000);
-      if (play.fresh && m.me) { play.fresh = false; stage.view.yaw = m.me.h; play.thr = m.me.thr; }
+      if (play.fresh && m.me) { play.fresh = false; stage.view.side = 0; stage.view.yaw = m.me.h; play.thr = m.me.thr; }
       noteContacts(m);
       break;
     case 'ev': if (round) onEvent(m.ev); break;
@@ -461,6 +463,15 @@ function toggleAuto() { settings.auto = !settings.auto; save(); sound.click(); h
 const ownWeapons = () => { const s = interp.latest, own = (l) => l.filter((q) => q.o).sort((a, b) => b.i - a.i); return s ? [...own([...s.tp, ...s.ml, ...s.an]), ...own(s.mn)] : []; };
 const nextWeapon = () => { const l = ownWeapons(); if (!play.chase) return l[0]; const k = l.findIndex((q) => q.i === play.chase.id); return k < 0 ? l.find((q) => play.chase.mine ? q.l && q.i < play.chase.id : q.l || q.i < play.chase.id) : l[k + 1]; };
 
+// At periscope depth the view can be from above the water or below it, whichever side the boat is on
+const canSwitchSide = (me) => me?.alive && -me.y <= SUB.periscopeDepth && !play.scan && !play.chase && !play.kill;
+function switchSide() {
+  const me = interp.latest?.me;
+  if (!me?.alive || play.scan || play.chase || play.kill) return;
+  if (!canSwitchSide(me)) { refuse(`Rise to ${SUB.periscopeDepth} m to look above the water`); return; }
+  stage.view.side = stage.side > 0 ? -1 : 1; sound.click();
+}
+
 const KEYS = {
   Digit4: droneKey, KeyN: droneNoise,
   KeyW: () => { if (play.scan) return; play.thr = Math.min(THROTTLES.length - 1, play.thr + 1); play.moved = true; sound.click(); },
@@ -472,7 +483,7 @@ const KEYS = {
   KeyF: () => { const m = interp.latest?.me; if (m?.sys[1] > 0) refuse('Sonar is damaged'); else if (m?.pcd > 0) refuse('Ping is recharging'); else act('ping'); },
   KeyR: () => { const m = interp.latest?.me; if (m?.rcd > 0) refuse('Damage control is recharging'); else act('repair'); },
   KeyB: () => { if (interp.latest?.me?.bcd > 0) refuse('Emergency surface is recharging'); else act('blow'); },
-  KeyT: lockSuggested, KeyX: switchTarget,
+  KeyT: lockSuggested, KeyX: switchTarget, KeyP: switchSide,
   KeyV: () => {
     rideDrone(false);
     if (play.kill) { play.skipped = play.kill.id; play.kill = null; return; }
@@ -643,6 +654,8 @@ function gameFrame(dt, t) {
     if (me.fl > 0 && me.rt === 0) hud.alert('flood', me.rcd === 0 ? 'Flooding. Press R for damage control.' : 'Flooding', 'danger');
     if (me.rt > 0) hud.alert('dc', 'Damage control at work', 'ok');
     if (me.cav && me.thr >= 4) hud.alert('cav', 'Propeller is cavitating. Very loud. Slow down or go deeper.');
+    if (-me.y > SUB.periscopeDepth) stage.view.side = 0;
+    if (canSwitchSide(me)) hud.alert('side', `P · view ${stage.side > 0 ? 'below' : 'above'} the water`, 'ok');
     if (me.mast) hud.alert('mast', me.scd > 0 ? `Mast up · next satellite report in ${Math.ceil(me.scd)} s` : `Mast up · receiving satellite report ${Math.ceil(SATELLITE.time - me.sat)} s`, 'ok');
     if (me.exp > 0) hud.alert('exp', 'Your position is revealed');
   }
@@ -677,7 +690,7 @@ try {
   stage.onIgnite = (m) => sound.rocket(sound.at(m.x, 0, m.z));
   hud = new Hud(hudEl, $('#overlay'), terrain);
   stage.setQuality(settings.quality);
-  if (import.meta.env.DEV || import.meta.env.VITE_DEBUG) window.game = { stage, hud, interp, play, frame, sendHelm, THREE, sound, sub: createSubmarine, dart: createDart, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent };
+  if (import.meta.env.DEV || import.meta.env.VITE_DEBUG) window.game = { stage, hud, interp, play, frame, sendHelm, THREE, sound, sub: createSubmarine, dart: createDart, tails: { createTorpedo, createMissile, createBooster, createDrone, createMine }, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent };
   menu();
   // Have the graphics card get everything ready before the menu opens, so that nothing stutters in play
   await loading.step(0.55, 'Getting your graphics card ready');
