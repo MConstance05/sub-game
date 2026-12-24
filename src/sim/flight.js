@@ -2,14 +2,19 @@
 // follows one smooth arc over to the target, higher the further it goes. It enters the water at the angle
 // of that arc, just short of the target, and curves down to it. It does not steer round land: an island
 // that reaches up into the arc stops it (see hitsLand).
-import { clamp, missileFlightTime } from './constants.js';
+import { ICBM, clamp, missileFlightTime } from './constants.js';
 
 export const IGNITION = 0.45; // seconds between leaving the water and the booster lighting
 export const SINK = 48; // average speed downwards under water, metres a second
 const RISE = 0.65, PEAK = (RISE / (1 + RISE)) ** RISE / (1 + RISE); // the arc's shape: steep off the water, long and even on the way down
 
-export function planFlight(x0, z0, x1, z1, depth = 60) {
+// A ballistic missile climbs almost straight up, far higher, and falls steeply onto its spot, where it goes off
+const planArc = (d) => ({ big: true, d, T: ICBM.flight, reach: d, burnout: 6, top: clamp(900 + d * 0.15, 900, 1500), sinkTime: 0 });
+const CLIMB = 1.6, OUT = 2.2; // how slowly it sets off upwards, and outwards
+
+export function planFlight(x0, z0, x1, z1, depth = 60, big = false) {
   const d = Math.hypot(x1 - x0, z1 - z0), T = missileFlightTime(d);
+  if (big) return planArc(d);
   const burnout = IGNITION + Math.min(2.9, T * 0.3);
   const plan = (reach) => {
     const speed = reach / (T - IGNITION - (burnout - IGNITION) / 2); // steady speed once the booster is spent
@@ -23,6 +28,10 @@ export function planFlight(x0, z0, x1, z1, depth = 60) {
 
 // Distance covered and height at time t. stage: 1 coasting, 2 booster burning, 3 cruising
 export function flightAt(f, t) {
+  if (f.big) {
+    const k = clamp(t / f.T, 0, 1);
+    return { s: f.reach * k ** OUT, y: (1 + 6 * Math.sin(Math.min(1, t / 0.9) * 1.57)) * (1 - k) + f.top * Math.sin(Math.PI * k ** CLIMB), stage: t < IGNITION ? 1 : t < f.burnout ? 2 : 3 };
+  }
   const burn = f.burnout - IGNITION, b = clamp((t - IGNITION) / burn, 0, 1);
   const s = t < f.burnout ? (f.speed * burn * b * b) / 2 : Math.min(f.reach, f.boosted + f.speed * (t - f.burnout));
   const u = s / f.reach, y = (1 + 8 * Math.sin(Math.min(1, t / 0.9) * 1.57)) * (1 - u) + (f.top / PEAK) * u ** RISE * (1 - u);

@@ -92,6 +92,7 @@ export function createBreakup(stage) {
         w.pieces.push({ g: sail, o: null, v: new THREE.Vector3(side * 11, 9, -2).applyQuaternion(w.turn), w: new THREE.Vector3(0.5, 0.2, -side * 1.3), sink: 11, burn: 0, ends: [], size: 5 });
       }], [1.3, () => thump(w.pieces[2], 1)], [2.4, () => thump(w.pieces[0], 0.7)]];
     },
+    icbm(w) { return PLANS.missile(w); },
     flooding(w) {
       const down = w.z < 0 ? -1 : 1; // the end that goes first
       const plan = [[0.01, () => {

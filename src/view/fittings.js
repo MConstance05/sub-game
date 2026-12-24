@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HULL_RADIUS, radiusAt } from './hull.js';
+import { ICBM } from '../sim/constants.js';
 
 const R = HULL_RADIUS;
 export const DECK = R * 0.965; // height of the flat walking deck
@@ -203,6 +204,48 @@ function hatchCasing() {
   return g;
 }
 
+// The hump over the ballistic missile bays: a flat top with sloping sides that run down into the hull
+export const HUMP = { from: 11.55, to: 17.95, top: 0.36 };
+function hump() {
+  const n = 40, half = 2.2, slope = 0.5, pos = [], idx = [], along = [], across = [];
+  for (const s of [0, 0.35, 0.7, 1]) along.push(HUMP.from + s * slope, HUMP.to - s * slope);
+  for (let i = 1; i < n; i++) along.push(HUMP.from + slope + (i / n) * (HUMP.to - HUMP.from - 2 * slope));
+  for (const s of [0, 0.35, 0.7, 1]) across.push(-half + s * slope, half - s * slope);
+  for (let i = 1; i < 24; i++) across.push(-half + slope + (i / 24) * 2 * (half - slope));
+  for (const l of [along, across]) l.sort((a, b) => a - b);
+  const w = across.length;
+  for (const z of along) for (const x of across) {
+    const [, y] = onDeck(z, x, 0), k = Math.min(1, (z - HUMP.from) / slope, (HUMP.to - z) / slope) * Math.min(1, (half - Math.abs(x)) / slope);
+    pos.push(x, y - 0.06 + (DECK + HUMP.top - y + 0.06) * Math.max(0, k), z);
+  }
+  for (let j = 0; j < along.length - 1; j++) for (let i = 0; i < w - 1; i++) { const a = j * w + i; idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
+// The door of a bay. It lies about its hinge, which is on the starboard side
+export const HINGE = 1.5;
+export function buildBayDoor() {
+  const { add, done } = collector(), r = 1.32, turn = (l) => new THREE.LatheGeometry(l.map(([x, y]) => new THREE.Vector2(x, y)), 56);
+  add(turn([[0.001, -0.1], [r - 0.16, -0.1], [r - 0.06, -0.06], [r, 0], [r, 0.09], [r - 0.05, 0.15], [r - 0.3, 0.2], [0.5, 0.235], [0.001, 0.24]]), 'plain', -HINGE, 0, 0);
+  add(ring(r - 0.13, 0.05, 56), 'rubber', -HINGE, -0.1, 0, HALF); // its seal
+  add(ring(0.98, 0.016, 48), 'dark', -HINGE, 0.215, 0, HALF);
+  for (const a of [0, HALF]) add(box, 'dark', -HINGE, -0.13, 0, 0, a, 0, 2, 0.12, 0.14); // stiffened underneath
+  for (const z of [-0.42, 0.42]) { add(box, 'plain', -0.32, 0.14, z, 0, 0, -0.12, 0.85, 0.16, 0.2); add(tube(0.12, 0.12, 14), 'metal', 0, 0.05, z, HALF, 0, 0, 1, 0.3, 1); } // hinge arms
+  for (const [x, z] of [[-0.7, 0.7], [-0.7, -0.7], [0.55, 0.85], [0.55, -0.85]]) add(ring(0.07, 0.018, 12), 'metal', -HINGE + x, 0.21, z);
+  return done();
+}
+// What shows once the door is open: a deep tube with its rings and lamps, and the cover over the missile
+export function buildBayTube() {
+  const { add, done } = collector(), r = ICBM.bore + 0.02, wall = new THREE.CylinderGeometry(r, r, 8, 48, 1, true);
+  wall.index.array.reverse(); wall.computeVertexNormals();
+  add(wall, 'dark', 0, -4, 0);
+  add(new THREE.CircleGeometry(r, 40), 'rubber', 0, -7.98, 0, -HALF);
+  for (const y of [-0.5, -1.9, -3.3, -4.7, -6.1]) add(ring(r - 0.02, 0.05, 48), 'metal', 0, y, 0, HALF);
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.28319 + 0.2; add(box, 'metal', Math.sin(a) * (r - 0.05), -3.9, Math.cos(a) * (r - 0.05), 0, a, 0, 0.09, 7.6, 0.07); }
+  return done();
+}
+
 export function buildSail() {
   const { add, done } = collector(), Z = SAIL_Z, top = DECK + 7.2;
   add(finGeometry(SAIL), 'plain', 0, DECK - 0.2, Z);
@@ -242,6 +285,14 @@ export function buildFittings() {
     add(tube(0.4, 0.43, 32), 'dark', x, y, z, 0, 0, 0, 1, 0.1, 1); add(tube(0.33, 0.35, 32), 'plain', x, y + 0.03, z, 0, 0, 0, 1, 0.12, 1);
     add(box, 'metal', x + Math.sign(x) * 0.41, y + 0.05, z, 0, 0, 0, 0.12, 0.08, 0.22);
   }
+  // The two bays for ballistic missiles further aft, on a hump of their own
+  add(hump(), 'plain');
+  for (const z of ICBM.bays) {
+    const y = DECK + HUMP.top;
+    add(ring(1.36, 0.045, 60), 'dark', 0, y + 0.01, z, HALF); // the seat the door closes on
+    for (const s of [-0.42, 0.42]) add(box, 'dark', HINGE + 0.06, y - 0.02, z + s, 0, 0, 0, 0.3, 0.16, 0.42);
+    add(box, 'metal', -1.5, y + 0.02, z, 0, 0, 0, 0.14, 0.1, 0.3); // latch
+  }
   // Escape hatches with the white rescue ring, and the weapon loading hatch
   for (const z of [2, 21]) {
     add(tube(0.78, 0.86, 36), 'plain', 0, DECK + 0.06, z, 0, 0, 0, 1, 0.22, 1);
@@ -251,7 +302,7 @@ export function buildFittings() {
   }
   add(plate(onDeck, -37.05, 0, 1.25, 0.58, 0.03), 'dark'); add(plate(onDeck, -37.05, 0, 1.17, 0.5, 0.06), 'plain');
   // Retracting cleats, the capstan and deck lights
-  for (const z of [-40.2, -5.5, 8, 14.5, 27]) for (const s of [-1, 1]) {
+  for (const z of [-40.2, -5.5, 8, 18.7, 27]) for (const s of [-1, 1]) {
     const y = onDeck(z, 1.7, 0)[1];
     add(plate(onDeck, z, s * 1.7, 0.55, 0.21, 0.03), 'dark');
     for (const d of [-0.25, 0.25]) add(tube(0.06, 0.07, 10), 'metal', s * 1.7, y + 0.08, z + d, 0, 0, 0, 1, 0.2, 1);

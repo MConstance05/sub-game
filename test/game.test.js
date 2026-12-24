@@ -596,8 +596,8 @@ test('creeping along the sea floor hides you, and rock hides you until you are v
 test('each practice captain fights in its own way, and all of them stay off the rocks', () => {
   const play = (captain, seed, thr, seconds = 240) => {
     const g = new Game({ players: [{ id: 'a' }], terrain: real, random: seeded(seed), practice: true, captains: Array(3).fill(captain) }); g.time = 0;
-    const n = { fireTorpedo: 0, fireMissile: 0, dropMine: 0 }, strike = g.strike.bind(g); let low = 0, count = 0;
-    for (const k of Object.keys(n)) { const f = g[k].bind(g); g[k] = (s, m) => { n[k]++; if (k === 'fireMissile') assert.ok(-s.y <= SUB.missileDepth, 'they rise to launch, as you do'); f(s, m); }; }
+    const n = { fireTorpedo: 0, fireMissile: 0, fireIcbm: 0, dropMine: 0 }, strike = g.strike.bind(g); let low = 0, count = 0;
+    for (const k of Object.keys(n)) { const f = g[k].bind(g); g[k] = (s, m) => { n[k]++; if (k === 'fireMissile' || (k === 'fireIcbm' && !m.off)) assert.ok(-s.y <= SUB.missileDepth, 'they rise to launch, as you do'); f(s, m); }; }
     g.strike = (s, d, by, cause, ...r) => { if (s.id !== 'a') assert.fail(`${captain} ${s.id} hurt by ${by}, ${cause}`); strike(s, d, by, cause, ...r); };
     run(g, seconds, (i) => {
       const a = g.subs.get('a'), ahead = [120, 250].some((f) => real.heightAt(a.x + Math.sin(a.hdg) * f, a.z - Math.cos(a.hdg) * f) > a.y - 30 || Math.hypot(a.x + Math.sin(a.hdg) * f, a.z - Math.cos(a.hdg) * f) > 2500);
@@ -609,7 +609,7 @@ test('each practice captain fights in its own way, and all of them stay off the 
   const sum = (captain) => [1, 2, 3].map((k) => play(captain, k * 91, 4)).reduce((a, b) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + b[k]])));
   const [hunter, ghost, gunner, trapper] = ['hunter', 'ghost', 'gunner', 'trapper'].map(sum);
   assert.ok(hunter.fireTorpedo > gunner.fireTorpedo, JSON.stringify([hunter, gunner]));
-  assert.ok(gunner.fireMissile > hunter.fireMissile && gunner.fireMissile >= 4, JSON.stringify([hunter, gunner]));
+  assert.ok(gunner.fireMissile > hunter.fireMissile && gunner.fireMissile + gunner.fireIcbm >= 4, JSON.stringify([hunter, gunner]));
   assert.ok(trapper.dropMine > hunter.dropMine, JSON.stringify([hunter, trapper]));
   assert.ok(ghost.low / 3 > 0.5 && hunter.low / 3 < 0.2, JSON.stringify([hunter, ghost]));
   // Three different ones each time, picked at random
@@ -925,4 +925,51 @@ test('a long match with players dropping out, returning and leaving keeps every 
   }
   assert.ok(rounds >= 6, `${rounds} rounds`);
   assert.ok(small < whole * 0.6, `${small} of ${whole}`);
+});
+
+// ---- nuclear missiles --------------------------------------------------------
+const strike = (g, x, z) => g.action('a', { a: 'icbm', x, z });
+function nukeGame(spots) {
+  const g = new Game({ players: Object.keys(spots).map((id) => ({ id, name: id, color: '#fff' })), terrain: { heightAt: () => -400, lineBlocked: () => false }, random: () => 0.5 });
+  g.time = 0;
+  for (const [id, [x, z, depth]] of Object.entries(spots)) Object.assign(g.subs.get(id), { x, z, y: -depth, orderY: -depth, v: 0, thr: 1 });
+  return g;
+}
+const events = (g, seconds) => { const out = []; for (let i = 0; i < seconds * 30; i++) { g.tick(1 / 30); for (const q of g.takeEvents()) out.push({ at: g.time, ...q.ev, to: q.to }); } return out; };
+
+test('a nuclear missile: 8 seconds of doors, 20 of flight, one a round, from 30 m, and it goes off on the surface', () => {
+  const g = nukeGame({ a: [0, 0, 40], b: [0, -2000, 20] }), a = g.subs.get('a');
+  strike(g, 0, -1900); assert.equal(a.bay, null, 'too deep');
+  Object.assign(a, { y: -28, orderY: -28 }); strike(g, 0, -100); assert.equal(a.bay, null, 'too close to itself');
+  strike(g, 0, -1900); const log = events(g, 40), at = (e, k) => log.find((q) => q.e === e && (!k || q.k === k));
+  assert.ok(Math.abs(at('icbm').at - 8) < 0.1, 'leaves after 8 s');
+  const boom = at('boom', 'nuclear'); assert.ok(boom.at - at('icbm').at > 20 && boom.at - at('icbm').at < 22.5, `flew ${boom.at - at('icbm').at}`);
+  assert.ok(boom.y === 0 && Math.hypot(boom.x, boom.z + 1900) < 5, 'on the surface, where it was aimed');
+  assert.equal(at('icbm').to, null, 'everyone hears it');
+  assert.ok(!g.subs.get('b').alive || g.over);
+  strike(g, 0, -1900); assert.equal(a.icbms, 0); assert.equal(a.bay, null);
+});
+
+test('the blast sinks near the centre, hurts out to 300 m and spares anyone below 150 m', () => {
+  const g = nukeGame({ a: [0, 0, 20], near: [0, -1500, 25], rim: [285, -1500, 25], out: [330, -1500, 5], low: [0, -1510, 155], top: [0, -1790, 4] });
+  strike(g, 0, -1500); g.subs.get('low').thr = 1; for (let i = 0; i < 30 * 31; i++) { g.tick(1 / 30); if (g.time < 28) for (const [id, x, z, d] of [['near', 0, -1500, 25], ['rim', 285, -1500, 25], ['out', 330, -1500, 5], ['low', 0, -1510, 155], ['top', 0, -1790, 4]]) Object.assign(g.subs.get(id), { x, z, y: -d, orderY: -d, v: 0 }); }
+  const hull = (id) => g.subs.get(id).hull;
+  assert.equal(g.subs.get('near').alive, false); assert.ok(hull('rim') < 95 && hull('rim') > 50, `${hull('rim')}`); assert.ok(hull('top') < 95 && g.subs.get('top').alive);
+  assert.equal(hull('out'), 100); assert.equal(hull('low'), 100);
+});
+
+test('satellites warn those with a mast up that bay doors are opening, and diving calls the launch off', () => {
+  const g = nukeGame({ a: [0, 0, 25], up: [2000, 0, 10], down: [-2000, 0, 60] });
+  strike(g, 0, -1500); const log = events(g, 2).filter((q) => q.e === 'doors');
+  assert.equal(log.length, 1); assert.deepEqual([...log[0].to], ['up']);
+  Object.assign(g.subs.get('a'), { y: -40, orderY: -40 }); const later = events(g, 10);
+  assert.ok(!later.some((q) => q.e === 'icbm')); assert.equal(g.subs.get('a').icbms, 1); assert.equal(g.subs.get('a').bay, null);
+});
+
+test('nothing shoots down a nuclear missile, and its wave moves boats near the surface without harm', () => {
+  const g = nukeGame({ a: [0, 0, 20], b: [600, -1500, 8], c: [-600, -1500, 80] }), b = g.subs.get('b'), c = g.subs.get('c');
+  b.auto = true; strike(g, 0, -1500); events(g, 20); g.action('b', { a: 'anti' }); assert.equal(g.antis.length, 0);
+  assert.equal(g.snapshotFor('b').ml[0].to, undefined, 'only its owner sees where it will land'); assert.ok(g.snapshotFor('a').ml[0].to);
+  let roll = 0; const x = b.x, cx = c.x; for (let i = 0; i < 30 * 30; i++) { g.tick(1 / 30); roll = Math.max(roll, Math.abs(b.roll)); }
+  assert.ok(b.x > x + 8, `pushed ${b.x - x}`); assert.ok(roll > 0.05, `rolled ${roll}`); assert.equal(b.hull, 100); assert.ok(Math.abs(c.x - cx) < 1);
 });

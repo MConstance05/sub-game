@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 19;
+export const PROTOCOL = 20;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -61,6 +61,30 @@ export const MISSILE = {
   count: 12, cooldown: 4.5, restock: 20, // one for each hatch on the hull; practice refills the lot when they are gone
   minRange: 350, maxRange: 3600, speed: 200, blast: 85, damage: 62, // two direct hits sink an undamaged boat
 };
+// Ballistic missiles, from the two bays behind the sail (practice uses them in turn), aimed at a spot on the map. The door opens at once and the missile
+// leaves `prepare` seconds after the order, if the boat stays shallow. It goes off as a nuclear blast on the surface
+// where it comes down. That reaches `radius` metres across and `safe` metres down.
+export const ICBM = {
+  count: 1, prepare: 8, flight: 20, restock: 60, minRange: 400, radius: 300, safe: 150,
+  damage: 140, edge: 0.8, deep: 0.75, // full damage at the centre, and the share of it lost at the rim and just above the safe depth
+  abort: 36, // diving deeper than this before it leaves calls the launch off
+  bays: [13.15, 16.35], bore: 1.12, // where the bays are along the hull (stern positive), and the radius of the opening
+  open: 7.5, stay: 3, shut: 5, // seconds the door takes to open, stays open after the launch, and takes to close
+  exposed: 15, // the launch shows you to everyone for this long
+};
+// The tidal wave that runs out from the blast. It rocks and carries boats near the surface but does not harm them.
+export const TIDE = { speed: 52, from: 30, reach: 2300, high: 24, width: 46, deep: 45, push: 26, roll: 0.55 };
+// How high the sea stands `r` metres from the blast, `age` seconds after it: a steep crest with a trough behind it
+export function tideAt(r, age) {
+  const R = TIDE.from + TIDE.speed * age, u = (r - R) / TIDE.width, left = 1 - R / TIDE.reach;
+  if (left <= 0 || u > 3 || u < -7) return 0;
+  const front = u > 0 ? u * 1.7 : u;
+  return TIDE.high * Math.min(1, age / 1.5) * Math.exp(-R / 1100) * Math.min(1, left * 4) * (Math.exp(-front * front) - 0.35 * Math.exp(-(((u + 2.3) / 1.4) ** 2)));
+}
+export function nuclearDamage(distance, depth) {
+  if (distance > ICBM.radius || depth >= ICBM.safe) return 0;
+  return ICBM.damage * (1 - ICBM.edge * (distance / ICBM.radius) ** 2) * (1 - ICBM.deep * (Math.max(0, depth) / ICBM.safe) ** 2);
+}
 // Anti-missile missiles shoot down missiles in the air. The chance is best when fired `early` or more seconds before
 // the missile arrives, and falls towards `least` with only `late` seconds left.
 export const ANTI = {
@@ -127,14 +151,15 @@ export const PRACTICE = {
   raid: { between: 25, near: 500, depth: 24, give: 45, scatter: 85 },
   antiDelay: [1.2, 3], antiRise: 100, // they take a moment to react to a missile, and only come up for it from this depth
   roam: 1300, // how far from the middle they search in a free for all
-  // How each kind of captain fights. thr: cruising speed; depth and sway, or floor: height above the ground;
+  icbm: { from: 90, scatter: 160, react: [1.5, 5], heed: 0.65 }, // none in the first minute and a half. When one is launched at them, this share of them dive for safety after a moment
+  // How each kind of captain fights. icbm: how often a missile attack is a ballistic one; thr: cruising speed; depth and sway, or floor: height above the ground;
   // react: seconds from hearing you to acting; reload, range: torpedoes; missiles: how often they choose them;
   // mineEvery: seconds between mines along their way; tailEvery: between those dropped in front of a pursuer;
   // pingEvery: between pings when searching in a free for all
   captains: {
-    hunter: { thr: 2, depth: 80, sway: 30, react: 3, reload: 22, range: 1700, missiles: 0.08, salvo: 1, raidEvery: 90, mineEvery: [80, 130], tailEvery: 30, pingEvery: [30, 50] }, // closes in with torpedoes
+    hunter: { icbm: 0.2, thr: 2, depth: 80, sway: 30, react: 3, reload: 22, range: 1700, missiles: 0.08, salvo: 1, raidEvery: 90, mineEvery: [80, 130], tailEvery: 30, pingEvery: [30, 50] }, // closes in with torpedoes
     ghost: { thr: 2, floor: 20, react: 4, reload: 30, range: 1000, missiles: 0, salvo: 0, raidEvery: 0, mineEvery: [50, 80], tailEvery: 30 }, // hides on the sea floor and ambushes
-    gunner: { thr: 2, depth: 45, sway: 8, react: 4, reload: 40, range: 900, missiles: 0.85, salvo: 3, raidEvery: 40, mineEvery: [70, 110], tailEvery: 20, pingEvery: [50, 80] }, // keeps away and uses missiles
+    gunner: { icbm: 0.35, thr: 2, depth: 45, sway: 8, react: 4, reload: 40, range: 900, missiles: 0.85, salvo: 3, raidEvery: 40, mineEvery: [70, 110], tailEvery: 20, pingEvery: [50, 80] }, // keeps away and uses missiles
     trapper: { thr: 2, depth: 90, sway: 25, react: 4, reload: 38, range: 1300, missiles: 0.15, salvo: 1, raidEvery: 120, mineEvery: [25, 45], tailEvery: 12, pingEvery: [60, 90] }, // lays mines and leads you over them
   },
   targets: [

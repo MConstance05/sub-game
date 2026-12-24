@@ -1,6 +1,7 @@
 // Sky, ocean surface and everything that makes it look like you are under the sea.
 // These shaders write display colours directly, matching how three.js applies fog.
 import * as THREE from 'three';
+import { TIDE, tideAt } from '../sim/constants.js';
 
 // [direction, amplitude, wavelength], mostly running with one wind
 const WAVES = [
@@ -10,10 +11,17 @@ const WAVES = [
   return { x: Math.cos(dir) * k, z: Math.sin(dir) * k, a, w: Math.sqrt(9.81 * k), len };
 });
 export function waveHeight(x, z, t) {
-  let h = 0;
+  const T = shared.uTide.value; let h = t < T.w ? tideAt(Math.hypot(x - T.x, z - T.y), t - T.z) : 0;
   for (const w of WAVES) h += w.a * Math.sin(w.x * x + w.z * z + w.w * t);
   return h;
 }
+
+const TIDAL = /* glsl */ `uniform vec4 uTide; float tide(float r, float age) { // as tideAt in constants.js
+  float R = ${TIDE.from.toFixed(1)} + ${TIDE.speed.toFixed(1)} * age, u = (r - R) / ${TIDE.width.toFixed(1)}, left = 1.0 - R / ${TIDE.reach.toFixed(1)}; if (left <= 0.0 || u > 3.0 || u < -7.0) return 0.0;
+  float f = u > 0.0 ? u * 1.7 : u, b = (u + 2.3) / 1.4;
+  return ${TIDE.high.toFixed(1)} * min(1.0, age / 1.5) * exp(-R / 1100.0) * min(1.0, left * 4.0) * (exp(-f * f) - 0.35 * exp(-b * b));
+}`;
+export const startTide = (x, z) => shared.uTide.value.set(x, z, shared.uTime.value, shared.uTime.value + (TIDE.reach - TIDE.from) / TIDE.speed);
 
 export const SUN = new THREE.Vector3(-0.45, 0.62, -0.64).normalize();
 
@@ -32,6 +40,7 @@ export const shared = {
   uSee: { value: 200 }, // how far you can see from there under water, in metres: less the deeper it is
   uLamp: { value: new THREE.Vector4(0, 0, 0, 0) }, // a drone's headlights: where they are and how bright
   uLampDir: { value: new THREE.Vector3(0, 0, -1) },
+  uTide: { value: new THREE.Vector4(0, 0, 0, -1) }, // the last tidal wave: where it began, when it began and when it is over
   uFlare: { value: new THREE.Vector4(0, 0, 0, 0) }, // the last explosion: position and brightness
   uScale: { value: 800 }, // pixels covered by one metre at one metre away
   uLight: { value: 1 }, // daylight left at the boat's depth, 1 at the surface
@@ -236,17 +245,17 @@ export function createOcean() {
   const mat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide, transparent: true, fog: false, uniforms: shared,
     vertexShader: /* glsl */ `
-      uniform float uTime; varying vec3 vW; varying vec2 vP;
+      uniform float uTime; varying vec3 vW; varying vec2 vP; ${TIDAL}
       void main() {
         vec3 w = (modelMatrix * vec4(position, 1.0)).xyz; vec2 p = w.xz; float h = 0.0; vec2 s = vec2(0.0);
         ${lift}
         float fade = 1.0 - smoothstep(500.0, 2600.0, length(position.xz));
-        vP = p; w.y = h * fade; w.xz += s * fade; vW = w;
+        vP = p; w.y = h * fade; w.xz += s * fade; if (uTime < uTide.w) w.y += tide(distance(p, uTide.xy), uTime - uTide.z); vW = w;
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       varying vec3 vW; varying vec2 vP;
-      uniform float uTime, uUnder, uFogDensity, uLight; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals, uRipple, uNoise;
+      uniform float uTime, uUnder, uFogDensity, uLight; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals, uRipple, uNoise; ${TIDAL}
       ${SKY}
       ${MURK}
       vec2 chop(vec2 p, float size, float turn, float speed) {
@@ -258,6 +267,13 @@ export function createOcean() {
         vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 v = toCam / dist;
         vec2 p = vP, g = vec2(0.0); float crest = 0.0;
         ${slope}
+        float surf = 0.0; // the tidal wave: a steep green face with white water tumbling down it
+        if (uTime < uTide.w) {
+          vec2 o = p - uTide.xy; float r = max(length(o), 1.0), age = uTime - uTide.z, h = tide(r, age), dh = tide(r + 2.0, age) - tide(r - 2.0, age);
+          g += o / r * dh * 0.25; crest += max(h, 0.0) * 0.05;
+          float tall = max(h, 0.0) / ${TIDE.high.toFixed(1)}, torn = texture2D(uNoise, vec2(atan(o.y, o.x) * r / 90.0, r / 60.0 - age * 0.9)).r * 0.6 + texture2D(uNoise, p / 17.0).r * 0.4;
+          surf = smoothstep(0.42, 0.62, torn + tall * 0.75 - 0.32) * smoothstep(0.03, 0.2, tall) * (0.45 + 0.55 * step(dh, 0.0)) + 0.4 * smoothstep(0.5, 0.75, torn) * exp(-max(0.0, ${TIDE.from.toFixed(1)} + ${TIDE.speed.toFixed(1)} * age - r) / 260.0) * step(r, ${TIDE.from.toFixed(1)} + ${TIDE.speed.toFixed(1)} * age);
+        }
         // Gusts: patches of rougher and smoother water
         float gust = 0.65 + 0.7 * texture2D(uNoise, p / 1100.0 + uTime * 0.0012).r;
         vec2 small = chop(p, 13.0, 0.35, 1.5), mid = chop(p, 41.0, 0.75, 2.6), big = chop(p, 137.0, 0.1, 4.6);
@@ -302,7 +318,7 @@ export function createOcean() {
         float grain = texture2D(uNoise, p / 46.0 + uTime * 0.004).g * 0.55 + texture2D(uNoise, mat2(0.8, -0.6, 0.6, 0.8) * p / 21.0).b * 0.45;
         float patchy = texture2D(uNoise, p / 260.0 + uTime * 0.003).r;
         float cap = smoothstep(1.02, 1.5, crest + (patchy - 0.5) * 1.5) * smoothstep(0.42, 0.68, grain + (crest - 1.1) * 0.18);
-        col = mix(col, vec3(0.86, 0.92, 0.95), cap * 0.85 * (1.0 - far * 0.6));
+        col = mix(col, vec3(0.86, 0.92, 0.95), max(cap * 0.85 * (1.0 - far * 0.6), min(surf, 0.94)));
         float fogK = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
         gl_FragColor = vec4(mix(col, uFog, fogK), mix(0.88, 1.0, clamp(fres * 2.0 + dist * 0.002 + cap, 0.0, 1.0)));
       }`,

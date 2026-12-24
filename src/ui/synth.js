@@ -161,6 +161,30 @@ export const RECIPES = {
   crunch: () => { const t = new Take(4, 35); t.knock({ dur: 1.6, notes: HULL, soft: 0.005, gain: 1 }).noise({ dur: 1.2, from: 420, to: 90, attack: 0.004, fade: 0.2, gain: 1 }).drive(1.3); t.creak({ at: 0.1, dur: 1.8, slow: 26, fast: 95, notes: FRAME, gain: 0.7 }).noise({ at: 0.1, dur: 2, type: 'band', from: 700, to: 420, q: 0.6, attack: 0.1, fade: 0.5, gain: 0.4, rough: 1 }); clatter(t, 0.2, 1, 9, 0.14); return t.done(); },
   eject: () => { const t = new Take(3.6, 41); t.knock({ dur: 0.6, notes: LATCH, gain: 0.3 }).noise({ at: 0.06, dur: 1.6, from: 900, to: 120, attack: 0.01, hold: 0.16, fade: 0.26, gain: 1.3 }).noise({ at: 0.06, dur: 1.4, from: 95, to: 60, attack: 0.02, hold: 0.15, fade: 0.25, gain: 1.2 }).drive(1.3).knock({ at: 0.07, dur: 1.4, notes: HULL, soft: 0.007, gain: 0.4 }); water(t, 0.35, 3, 0.4); return t.done(); },
   rocket: () => new Take(6.5, 42).noise({ dur: 0.12, type: 'high', from: 1500, attack: 0.001, fade: 0.03, gain: 0.8 }).noise({ dur: 6.4, from: 2600, to: 260, attack: 0.05, hold: 1.4, fade: 1.6, gain: 1, rough: 0.45, q: 0.5 }).noise({ dur: 6.4, from: 170, to: 80, attack: 0.05, hold: 1.8, fade: 1.6, gain: 1.1, rough: 0.6 }).drive(1.5).done(),
+  // A bay door, eight metres of steel on hydraulics: locks drawn back, pumps taking up the load, water rushing in, and the stop
+  bay: () => {
+    const t = new Take(9.5, 48); for (let i = 0; i < 4; i++) t.knock({ at: 0.05 + i * 0.13, dur: 0.6, notes: i % 2 ? FRAME : LATCH, soft: 0.002, gain: 0.5 }); t.knock({ at: 0.62, dur: 1.4, notes: HULL, soft: 0.005, gain: 0.8 });
+    t.notes({ at: 0.5, dur: 6.9, list: [[73, 1], [146, 0.6], [219, 0.25], [292.5, 0.16], [438, 0.05]], attack: 0.5, hold: 5.7, fade: 0.18, gain: 0.2, pulse: (s) => 0.9 + 0.1 * Math.sin(TAU * 11 * s) }).noise({ at: 0.5, dur: 7, type: 'band', from: 620, to: 540, q: 1.6, attack: 0.4, hold: 5.9, fade: 0.16, gain: 0.2 });
+    t.noise({ at: 0.7, dur: 5.5, type: 'band', from: 1300, to: 420, q: 0.5, attack: 0.25, hold: 0.8, fade: 1.3, gain: 0.5, rough: 0.6 }).bubbles({ at: 0.7, dur: 5.5, n: 2200, low: 190, high: 1700, gain: 0.42, bias: 1.5 }).creak({ at: 1.6, dur: 4.4, slow: 5, fast: 22, notes: HULL, gain: 0.26 });
+    return t.knock({ at: 7.35, dur: 2, notes: HULL, soft: 0.006, gain: 1 }).knock({ at: 7.42, dur: 1, notes: FRAME, soft: 0.003, gain: 0.45 }).noise({ at: 7.35, dur: 1, from: 210, to: 80, attack: 0.005, fade: 0.16, gain: 0.6 }).done();
+  },
+  // Thrown out by steam, a breath of quiet as it hangs above the sea, then a first stage that crackles and shakes the air
+  icbm: () => {
+    const t = new Take(17, 49); t.noise({ dur: 2.4, from: 1100, to: 90, attack: 0.008, hold: 0.25, fade: 0.42, gain: 1.3 }).noise({ dur: 2.6, from: 85, to: 48, attack: 0.02, hold: 0.4, fade: 0.45, gain: 1.5, q: 1.1 }).knock({ at: 0.02, dur: 1.8, notes: HULL, soft: 0.008, gain: 0.5 }); water(t, 0.5, 2.6, 0.45);
+    t.noise({ at: 1.75, dur: 0.14, type: 'high', from: 1200, attack: 0.001, fade: 0.04, gain: 0.6 }).noise({ at: 1.75, dur: 15, from: 2100, to: 150, attack: 0.05, hold: 2.6, fade: 3.4, gain: 1, rough: 0.35, q: 0.5 }).noise({ at: 1.75, dur: 15, from: 105, to: 52, attack: 0.08, hold: 4, fade: 3.6, gain: 1.15, rough: 0.55, q: 0.9 });
+    const end = 7.5; for (let i = 0; i < 260; i++) { const k = t.r() ** 1.3; t.noise({ at: 1.9 + k * end, dur: 0.05, from: 2400 - 1500 * k, attack: 0.0006, fade: 0.008 + t.r() * 0.01, gain: (0.12 + 0.5 * t.r() ** 3) * (1 - k * 0.8) }); } // the crackle of a very loud jet
+    return t.drive(1.4).done(1);
+  },
+  // The crack of the shock front, a pressure wave you feel more than hear, its echo, and thunder that rolls on and on
+  nuclear: () => {
+    const t = new Take(24, 50); t.noise({ dur: 0.16, type: 'high', from: 900, attack: 0.0004, fade: 0.025, gain: 1.2 }).noise({ dur: 4, from: 2600, to: 70, attack: 0.001, hold: 0.12, fade: 0.5, gain: 1.9 }).noise({ dur: 7, from: 72, to: 40, attack: 0.015, hold: 0.7, fade: 1.5, gain: 1.3, q: 1.2 });
+    t.noise({ at: 0.75, dur: 5, from: 620, to: 60, attack: 0.02, hold: 0.1, fade: 0.8, gain: 1.1 }).noise({ at: 0.75, dur: 6, from: 60, to: 42, attack: 0.05, hold: 0.5, fade: 1.4, gain: 0.85, q: 1.1 }).drive(1.7);
+    t.noise({ at: 0.6, dur: 23, from: 330, to: 52, attack: 1, hold: 4, fade: 5.2, gain: 0.8, rough: 0.85, q: 0.6 }).noise({ at: 1, dur: 22, from: 70, to: 45, attack: 1.4, hold: 5, fade: 5.5, gain: 0.55, rough: 0.7 });
+    for (const [at, g] of [[3.1, 0.5], [5.4, 0.4], [8.3, 0.3], [11.6, 0.2]]) t.noise({ at, dur: 4.5, from: 240, to: 55, attack: 0.35, fade: 1.1, gain: g, rough: 0.6 }); // thrown back by the islands
+    return t.noise({ at: 2.2, dur: 18, type: 'band', from: 900, to: 380, q: 0.4, attack: 2.4, hold: 2, fade: 4.5, gain: 0.16, rough: 0.9 }).done(1); // wind drawn in behind it
+  },
+  // The wave: a low growl swelling, the crest breaking over everything, and white water draining away
+  tide: () => { const t = new Take(9, 51); t.noise({ dur: 8.6, from: 130, to: 70, attack: 2.1, hold: 0.7, fade: 1.6, gain: 1.4, rough: 0.5 }).noise({ at: 0.4, dur: 8, from: 700, to: 1500, attack: 1.8, hold: 0.5, fade: 1.5, gain: 0.9, rough: 0.55 }); return t.bubbles({ at: 1.6, dur: 6.5, n: 3000, low: 240, high: 2400, gain: 0.5, bias: 1.4 }).knock({ at: 2.2, dur: 1.6, notes: HULL, soft: 0.01, gain: 0.3 }).done(); },
   // The anti-missile missile: a sharp charge of gas, then its motor cracking alight and tearing away
   dart: () => { const t = new Take(3.4, 46); t.knock({ dur: 0.5, notes: LATCH, soft: 0.0008, gain: 0.4 }).noise({ at: 0.03, dur: 0.8, from: 1300, to: 200, attack: 0.004, hold: 0.05, fade: 0.11, gain: 1.2 }).knock({ at: 0.04, dur: 0.9, notes: FRAME, soft: 0.004, gain: 0.35 }); t.bubbles({ at: 0.15, dur: 1.4, n: 520, low: 320, high: 2400, gain: 0.34, bias: 1.5 }); return t.noise({ at: 0.75, dur: 2.6, from: 3000, to: 420, attack: 0.02, hold: 0.25, fade: 0.55, gain: 0.8, rough: 0.4, q: 0.5 }).drive(1.3).done(); },
   // A blast in open air: a crack, a short heavy thump, and pieces hissing down

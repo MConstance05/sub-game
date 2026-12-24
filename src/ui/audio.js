@@ -136,6 +136,16 @@ export class Sound {
   crunch(k = 1) { this.play('crunch', { gain: 0.35 + 0.55 * k, wet: 0.08, rate: 0.9 + Math.random() * 0.2 }); }
   eject(p) { this.play('eject', { gain: 0.12 + 0.75 * p.near ** 1.5, pan: p.pan, wet: 0.2 }); }
   rocket(p) { this.play('rocket', { gain: 0.1 + 0.8 * p.near ** 1.5, pan: p.pan, dull: this.ear.under ? 420 : 0, wet: this.ear.under ? 0.4 : 0.05 }); }
+  bay() { this.play('bay', { gain: 0.6, wet: 0.12 }); }
+  // Everyone hears a ballistic missile leave, however far away: the sea carries it
+  icbm(p) { const n = p.near; this.play('icbm', { gain: 0.4 + 0.6 * n ** 1.5, pan: p.pan * 0.7, dull: this.ear.under ? 300 + 900 * n : n > 0.5 ? 0 : 1500, wet: this.ear.under ? 0.45 : 0.1 }); }
+  // A nuclear blast. Under water its shock arrives first and hardest. In air it comes rolling in later.
+  nuclear(p, distance) {
+    const n = p.near, under = this.ear.under;
+    this.play('nuclear', { gain: 0.45 + 0.55 * n, pan: p.pan * 0.4, delay: Math.min(under ? 2.5 : 5, distance / (under ? 1500 : 340)), dull: under ? 380 + 2600 * n ** 3 : n > 0.6 ? 0 : 900 + 3000 * n, wet: under ? 0.5 : 0.25 });
+    if (n > 0.6) setTimeout(() => this.stun(Math.min(1, (n - 0.6) * 3)), Math.min(5000, (distance / (under ? 1500 : 340)) * 1000));
+  }
+  tide(k) { this.play('tide', { gain: 0.25 + 0.7 * k, dull: this.ear.under ? 700 : 0, wet: 0.15 }); }
   dart(p) { this.play('dart', { gain: 0.1 + 0.7 * p.near ** 1.5, pan: p.pan, wet: 0.15 }); }
   airburst(p, k = 1) { this.play('airburst', { gain: k * (0.12 + 0.7 * p.near), pan: p.pan, delay: (1 - p.near) * 0.7, dull: this.ear.under ? 420 : 0, wet: this.ear.under ? 0.5 : 0.1 }); }
   incoming() { this.play('incoming', { gain: 0.34, inside: true }); }

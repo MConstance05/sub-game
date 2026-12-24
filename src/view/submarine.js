@@ -1,12 +1,13 @@
 // A modern nuclear attack submarine, about 110 m long, built in code. The bow points at -Z.
 import * as THREE from 'three';
 import { PODS } from '../sim/pods.js';
+import { ICBM, clamp } from '../sim/constants.js';
 import { shared } from './water.js';
 
 let podMaterial;
 import { throughWater } from './seabed.js';
 import { MAX_SCARS, hullPoint, hullMaterial, tornPlates, bendAt } from './hull.js';
-import { DECK, SAIL_Z, hullTexture, tileTexture, hullGeometry, finGeometry, buildSail, buildFittings, buildRotor, buildMasts, buildLooseEnds } from './fittings.js';
+import { DECK, SAIL_Z, hullTexture, tileTexture, hullGeometry, finGeometry, buildSail, buildFittings, buildRotor, buildMasts, buildLooseEnds, buildBayDoor, buildBayTube, HUMP, HINGE } from './fittings.js';
 import { createPort } from './drone.js';
 import { buildInterior } from './interior.js';
 
@@ -22,10 +23,11 @@ function buildKit() {
     ripped: m({ color: 0x1b1c1c, roughness: 0.7, metalness: 0.35, side: THREE.DoubleSide }),
     plain: m({ map: tiles, color: 0x24292d, roughness: 0.78, metalness: 0, side: THREE.DoubleSide }),
     hole: m({ color: 0x23292c, roughness: 0.7, metalness: 0.3, side: THREE.DoubleSide }), lip: m({ color: 0x565d60, roughness: 0.5, metalness: 0.5, side: THREE.DoubleSide }),
+    capping: m({ color: 0x3c5866, roughness: 0.55, metalness: 0.1 }), // the light cover that keeps the sea off a missile
     lamp: m({ color: 0xffffff, emissive: 0xffe2b0, emissiveIntensity: 1.6, side: THREE.DoubleSide }),
     red: m({ map: tiles, color: 0x4a211a, roughness: 0.7, side: THREE.DoubleSide }),
     rooms: { vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.4 },
-    hull: hullGeometry(), sail: buildSail(), fittings: buildFittings(), rotor: buildRotor(), masts: buildMasts(),
+    hull: hullGeometry(), sail: buildSail(), fittings: buildFittings(), rotor: buildRotor(), masts: buildMasts(), bayDoor: buildBayDoor(), bayTube: buildBayTube(),
     plane: finGeometry({ chord: 3.6, tip: 2.6, thick: 0.62, span: 5.2, sweep: 0.7, n: 20 }),
     tail: finGeometry({ chord: 4.2, tip: 3.0, thick: 0.72, span: 6.4, sweep: 1.2, n: 20 }),
   };
@@ -52,7 +54,9 @@ export function createSubmarine() {
   rudders.push(add(k.tail, k.plain, 0, 1.6, 43));
   const low = add(k.tail, k.red, 0, -1.6, 43); low.rotation.z = Math.PI; low.scale.y = 0.92; rudders.push(low);
   for (const s of [-1, 1]) { const p = add(k.tail, k.plain, s * 1.6, 0, 43); p.rotation.z = -s * Math.PI / 2; sterns.push(p); }
-  const movers = [prop, ...bow, ...rudders, ...sterns], fixed = new Map(movers.map((o) => [o, o.position.clone()]));
+  // Doors over the ballistic missiles, and the tubes under them, which only show when a door is open
+  const bays = ICBM.bays.map((z) => ({ door: add(k.bayDoor, k.parts, HINGE, DECK + HUMP.top + 0.05, z), tube: null, cap: null }));
+  const movers = [prop, ...bow, ...rudders, ...sterns, ...bays.map((b) => b.door)], fixed = new Map(movers.map((o) => [o, o.position.clone()]));
 
   // Hits: [distance along the hull, angle, size]. The hull shader cuts the holes, plates go round them
   let known = 0, plates = [];
@@ -91,6 +95,14 @@ export function createSubmarine() {
   };
   // The SeaScan's door: 0 shut, 1 open
   u.hatch = (v) => { damage.uPort.value = v; port.userData.inside.visible = v > 0; };
+  // `bay`: [which one, how far open, whether its missile has gone], or nothing when both are shut
+  u.bays = (bay) => bays.forEach((b, i) => {
+    const v = bay?.[0] === i ? bay[1] : 0;
+    b.at = (b.at ?? 0) + clamp(v - (b.at ?? 0), -0.08, 0.08); // eases between the host's reports
+    b.door.rotation.z = -1.9 * b.at * b.at * (3 - 2 * b.at);
+    if (b.at > 0 && !b.tube) { b.tube = add(k.bayTube, k.parts, 0, DECK + HUMP.top, ICBM.bays[i]); b.cap = add((k.bayCap ??= new THREE.SphereGeometry(1.08, 40, 12, 0, 6.2832, 0, 1.2)), k.capping, 0, -1.75, 0, b.tube); b.cap.scale.y = 0.6; }
+    if (b.tube) { b.tube.visible = b.at > 0; b.cap.visible = !(bay?.[0] === i && bay[2]) && !b.gone; if (bay?.[0] === i) b.gone = !!bay[2]; }
+  });
   u.burn = (v) => { damage.uBurn.value = v; };
   u.dispose = () => { skin.dispose(); plating.dispose(); inside?.material.dispose(); for (const o of g.children) if (o.userData.own) o.geometry.dispose(); for (const p of plates) p.geometry.dispose(); };
 
@@ -245,6 +257,60 @@ export function createDart() {
 function exhaust(r, z, deep) {
   const g = new THREE.LatheGeometry([[r, z], [r * 0.97, z + 0.02], [r * 0.82, z + 0.02], [r * 0.74, z - deep], [0.001, z - deep]].map(([x, y]) => new THREE.Vector2(x, y)), 28);
   return g.rotateX(Math.PI / 2);
+}
+
+// The ballistic missile: a wide first stage that falls away, and a slimmer upper part that carries on alone
+function icbmSkin(second) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; // x runs along the body, y round it
+  const g = c.getContext('2d');
+  g.fillStyle = '#c3c6c4'; g.fillRect(0, 0, 1024, 512);
+  for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(${i % 2 ? '255,255,255' : '60,66,68'},${0.015 + 0.045 * Math.abs(Math.sin(i * 7.1))})`; g.fillRect((i * 137.5) % 1024, (i * 61.7) % 512, 20 + ((i * 31) % 160), 1 + (i % 6)); }
+  const joint = (x, w = 3) => { g.fillStyle = 'rgba(25,29,32,0.8)'; g.fillRect(x, 0, w, 512); for (let y = 8; y < 512; y += 32) { g.fillStyle = 'rgba(70,76,80,0.8)'; g.fillRect(x + 9, y, 4, 4); } };
+  if (second) { g.fillStyle = '#2b3034'; g.fillRect(0, 0, 330, 512); for (const x of [330, 610, 860]) joint(x); g.fillStyle = '#2b3034'; g.fillRect(960, 0, 64, 512); } else {
+    g.fillStyle = '#2b3034'; for (let i = 0; i < 4; i += 2) g.fillRect(60, i * 128, 190, 128); g.fillRect(900, 0, 124, 512); // checks that show its roll
+    for (const x of [30, 270, 560, 890]) joint(x);
+  }
+  g.fillStyle = 'rgba(30,34,38,0.7)'; g.fillRect(second ? 340 : 280, 246, 600, 20); // the cable duct down its side
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return t;
+}
+function buildIcbmKit() {
+  const k = missilePart(), turned = (line, a, b) => { // z from a (front) to b
+    const g = new THREE.LatheGeometry(line.map(([x, y]) => new THREE.Vector2(Math.max(0.001, x), y)), 48), uv = g.attributes.uv, pos = g.attributes.position;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getY(i) - a) / (b - a), uv.getX(i));
+    return g.rotateX(Math.PI / 2);
+  };
+  const nose = [[0, -5.6]]; for (let i = 1; i <= 14; i++) { const q = i / 14; nose.push([0.86 * Math.sqrt(1 - (1 - q) ** 1.9), -5.6 + 2.5 * q]); }
+  const paint = (second) => throughWater(new THREE.MeshStandardMaterial({ map: icbmSkin(second), roughness: 0.5, metalness: 0.12 }));
+  const bell = new THREE.CylinderGeometry(0.3, 0.62, 0.8, 32, 1, true); bell.rotateX(-Math.PI / 2);
+  const spike = new THREE.CylinderGeometry(0.1, 0.035, 1.1, 12); spike.rotateX(Math.PI / 2);
+  const big = (geo, a, b) => { const g = geo.clone(); g.scale(a, a, b); return g; };
+  return {
+    upper: turned([...nose, [0.86, -0.9], [0.8, -0.86]], -5.6, -0.9), upperTail: exhaust(0.8, -0.86, 0.4), first: turned([[0.8, -0.84], [0.88, -0.8], [0.88, 4.3], [0.84, 4.4]], -0.84, 4.4), firstTail: exhaust(0.84, 4.4, 0.45), lid: new THREE.CircleGeometry(0.8, 32).rotateX(Math.PI).translate(0, 0, -0.84),
+    white: paint(true), body: paint(false), bell, spike, core: big(k.core, 1.9, 2.1), shroud: big(k.shroud, 1.75, 2.2),
+  };
+}
+let icbmKit;
+const icbmPart = () => (icbmKit ??= buildIcbmKit());
+// The spent first stage, which falls into the sea
+export function createStage() {
+  const k = icbmPart(), g = new THREE.Group(), add = (geo, mat, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.z = z; g.add(o); };
+  add(k.first, k.body); add(k.firstTail, missilePart().burnt); add(k.lid, missilePart().burnt); add(k.bell, missilePart().burnt, 4.6);
+  return g;
+}
+export function createIcbm() {
+  const k = icbmPart(), g = new THREE.Group(), add = (geo, mat, z = 0, to = g) => { const o = new THREE.Mesh(geo, mat); o.position.z = z; to.add(o); return o; };
+  add(k.upper, k.white); add(k.upperTail, missilePart().burnt); const spike = add(k.spike, missilePart().case, -6);
+  const first = createStage(); g.add(first);
+  const flame = new THREE.Group(); flame.position.z = 5; g.add(flame);
+  add(k.shroud, missilePart().warm, 0, flame); add(k.core, missilePart().hot, 0, flame);
+  const halo = new THREE.Sprite(missilePart().halo); halo.position.z = 2; flame.add(halo);
+  g.rotation.order = 'YXZ'; g.scale.setScalar(1.15);
+  g.userData.animate = (dt, stage) => {
+    first.visible = stage < 3; spike.visible = stage > 0 && stage < 3; flame.visible = stage === 2;
+    if (flame.visible) { const j = 0.88 + Math.random() * 0.24; flame.scale.set(j, j, 0.85 + Math.random() * 0.35); halo.scale.setScalar(26 * j); }
+  };
+  return g;
 }
 
 let missileKit;

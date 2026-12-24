@@ -2,7 +2,8 @@
 // graphics card moves them, so thousands cost almost nothing.
 import * as THREE from 'three';
 import { WAVE_SPEED } from './sonar.js';
-import { shared, SEEN } from './water.js';
+import { shared, SEEN, startTide } from './water.js';
+import { createCloud } from './nuclear.js';
 
 const MAX = 24000;
 const KIND = { bubble: 0, spray: 1, smoke: 2, fire: 3, foam: 4, cloud: 5, trail: 6, pocket: 7, soot: 8, glow: 9, sheet: 10, mist: 11 };
@@ -68,6 +69,7 @@ export function createEffects(scene) {
         vFlat = vK > 3.5 && vK < 4.5 ? max(0.12, abs(normalize(p - cameraPosition).y)) : 1.0; // foam lies on the water
         if (vK > 4.5 && vK < 5.5) { p.y += age * 2.6; if (p.y > -0.5) vA = 0.0; }
         if (vK > 5.5 && vK < 6.5) { p += vec3(sin(age * 0.9 + p.y * 0.35), 0.5 * sin(age * 0.7 + p.x * 0.4), cos(age * 0.8 + p.z * 0.35)) * 0.14 * age; if (p.y > -0.5) vA = 0.0; }
+        if (uUnder > 0.5 && vSoot < -0.5 && p.y > 0.0) vA = 0.0; // spray in the air can't be made out from below
         vM = uUnder > 0.5 && (vK < 2.5 || vK > 3.5) ? seen(p) : 1.0; // fire makes its own light
         vec4 mv = viewMatrix * vec4(p, 1.0); vD = -mv.z;
         gl_Position = vA > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
@@ -106,11 +108,11 @@ export function createEffects(scene) {
         }
         else if (vK < 2.5) { // billowing smoke, lit from the sun's side
           vec2 r = q * mat2(cos(vS * 6.28), -sin(vS * 6.28), sin(vS * 6.28), cos(vS * 6.28));
-          float n = texture2D(uNoise, r * 0.34 + vS * 7.0 + vT * 0.05).r, m = texture2D(uNoise, r * 1.1 + vS * 3.0 - vT * 0.08).r, k = n * 0.62 + m * 0.38;
+          float n = texture2D(uNoise, r * 0.34 + vS * 7.0 + vT * 0.05).r, m = texture2D(uNoise, r * 1.1 + vS * 3.0 - vT * 0.08).r, k = n * 0.62 + m * 0.38; if (vSoot < -0.5) k = 0.5 + (k - 0.5) * 1.9;
           a = smoothstep(0.95, 0.15, d + (k - 0.5) * 1.7) * smoothstep(1.0, 0.8, d) * 0.9;
           float lit = smoothstep(-0.5, 0.5, -q.y * 0.95 - q.x * 0.4 + (k - 0.5) * 1.5);
           c = mix(mix(vec3(0.52, 0.55, 0.58), vec3(0.94, 0.93, 0.91), lit), mix(vec3(0.045, 0.042, 0.04), vec3(0.30, 0.28, 0.26), lit) + 0.12 * vT, max(0.0, vSoot));
-          if (vSoot < -0.5) c = mix(vec3(0.68, 0.78, 0.84), vec3(0.97, 0.99, 1.0), lit);
+          if (vSoot < -0.5) { a *= smoothstep(0.22, 0.62, k + 0.25 * (1.0 - d)); c = mix(vec3(0.68, 0.78, 0.84), vec3(0.97, 0.99, 1.0), lit); }
         }
         else if (vK < 3.5) { // fire: torn tongues, white-hot at first, ending as soot
           float n = texture2D(uNoise, gl_PointCoord * 0.3 + vec2(vS * 7.0, vT * 0.35)).r, n2 = texture2D(uNoise, gl_PointCoord * 0.75 + vec2(vT * 0.5, vS * 3.0)).r, k = n * 0.65 + n2 * 0.35;
@@ -237,10 +239,31 @@ export function createEffects(scene) {
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, q = Math.sqrt(Math.random()) * r; emit('foam', x + Math.cos(a) * q, 0.3, z + Math.sin(a) * q, Math.cos(a) * 3, 0, Math.sin(a) * 3, rand(3, 9), rand(5, 11), 1.4, 0.4); }
   }
 
+  const cloud = createCloud(scene);
+  // A nuclear burst on the surface: a blinding flash, a cloud that climbs and rolls over into a cap (nuclear.js), a wall of mist racing out across the sea, and a shock that goes down into the water
+  function nuclear(x, y, z) {
+    const ring = (n, make) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28; make(Math.cos(a), Math.sin(a), Math.random()); } }, top = Math.max(y, 0);
+    flash(x, top + 60, z, 400000, 3.5, 0xfff0d6);
+    const mine = shared.uFlare.value, own = (nuclear.last = {}); // the light reaches far down
+    live.push({ t: 0, time: 5, step: (t) => { if (nuclear.last === own) mine.set(x, -8, z, 14 * (1 - t) ** 3); }, end: () => { if (nuclear.last === own) mine.w = 0; } });
+    shell(x, -2, z, 0xbfe6f0, { radius: 1500, time: 1.6, start: 20, power: 7, strength: 0.2, ease: 0.9 });
+    cloud.start(x, top, z);
+    if (y < 1) startTide(x, z);
+    ring(560, (c, s, q) => { const v = 60 + 420 * Math.sqrt(q) * rand(0.75, 1.1), h = rand(0, 1) ** 2; emit('mist', x + c * 20, 4 + h * 40, z + s * 20, c * v, 4 + h * 60, s * v, rand(18, 60) * (1 - 0.4 * h), rand(6, 15), 1.6, 0.42); });
+    ring(260, (c, s, q) => { const v = 90 + 260 * q; emit('foam', x + c * 15, 0.3, z + s * 15, c * v, 0, s * v, rand(14, 34), rand(6, 13), 1.6, 0.55); });
+    if (y < 1) { // over water: a column of sea goes up with it, and a hollow full of foam is left below
+      ring(520, (c, s, q) => emit('spray', x + c * 45 * q, 0, z + s * 45 * q, c * rand(4, 40), rand(40, 150) * (1 - 0.6 * q), s * rand(4, 40), rand(2, 6), rand(3, 6), 1.5, 0.28));
+      burst('cloud', 240, x, -22, z, 130, 42, 9, { growth: 1.6, alpha: 0.42, spread: 30 });
+      burst('bubble', 700, x, -30, z, 170, 5, 10, { growth: 0.8, alpha: 0.85, spread: 25 });
+      burst('pocket', 26, x, -25, z, 70, 10, 5, { growth: 0.6, alpha: 0.9, spread: 20 });
+    } else burst('soot', 120, x, top + 5, z, 80, 24, 9, { growth: 2, up: 70, alpha: 0.85, spread: 12 });
+  }
+
   return {
     emit, burst, foamPatch, flash,
-    samples: () => [shellMaterial(0xffffff, 1, 1), gasMaterial()].map((m) => new THREE.Mesh(ball, m)), // see warm.js
+    samples: () => [shellMaterial(0xffffff, 1, 1), gasMaterial()].map((m) => new THREE.Mesh(ball, m)).concat(cloud.samples()), // see warm.js
     explosion(x, y, z, kind) {
+      if (kind === 'nuclear') { nuclear(x, y, z); return; }
       if (kind === 'land') { // a warhead against rock: fireball, earth thrown up and a tall column of smoke
         flash(x, y + 4, z, 120000, 0.6);
         burst('fire', 120, x, y + 4, z, 30, 13, 1.1, { growth: 1.5, up: 26, spread: 3 });
@@ -306,13 +329,14 @@ export function createEffects(scene) {
       foamPatch(x, z, 17, 90);
     },
     // The booster lights just above the sea and blasts smoke out across it
-    ignite(x, y, z) {
-      flash(x, y, z, 5000, 0.6, 0xffc27a);
+    ignite(x, y, z, big) {
+      flash(x, y, z, big ? 3000 : 5000, big ? 1.4 : 0.6, 0xffc27a);
       burst('fire', 16, x, y - 5, z, 9, 3, 0.25, { growth: 1.6, spread: 2 });
-      for (let i = 0; i < 130; i++) { const a = Math.random() * 6.28, v = rand(8, 34); emit('smoke', x + Math.cos(a) * 2, rand(0.5, Math.max(1, y)), z + Math.sin(a) * 2, Math.cos(a) * v, rand(0, 5), Math.sin(a) * v, rand(3, 7), rand(7, 14), 2.6, 0.55); }
+      for (let i = 0; i < (big ? 260 : 130); i++) { const a = Math.random() * 6.28, v = rand(8, 34) * (big ? 1.7 : 1); emit('smoke', x + Math.cos(a) * 2, rand(0.5, Math.max(1, y)), z + Math.sin(a) * 2, Math.cos(a) * v, rand(0, 5), Math.sin(a) * v, rand(3, 7), rand(7, 14), 2.6, 0.55); }
     },
     ping(x, y, z, own, reach = 1300) { shell(x, y, z, own ? 0x8fd0ff : 0xff6a4a, { radius: reach, time: reach / WAVE_SPEED, start: 8, power: 4, strength: own ? 0.24 : 0.42 }); },
-    update(dt, height, fov) {
+    update(dt, height, fov, under, steps) {
+      cloud.update(dt, under, steps);
       shared.uScale.value = height / (2 * Math.tan((fov * Math.PI) / 360));
       for (let i = live.length - 1; i >= 0; i--) {
         const f = live[i];
@@ -321,6 +345,6 @@ export function createEffects(scene) {
       }
       flush();
     },
-    clear() { for (const f of live) f.end(); live.length = 0; for (let i = 0; i < MAX; i++) info.setX(i, -1e6); info.clearUpdateRanges(); info.needsUpdate = true; first = -1; count = 0; whole = true; },
+    clear() { cloud.clear(); shared.uTide.value.w = -1; for (const f of live) f.end(); live.length = 0; for (let i = 0; i < MAX; i++) info.setX(i, -1e6); info.clearUpdateRanges(); info.needsUpdate = true; first = -1; count = 0; whole = true; },
   };
 }

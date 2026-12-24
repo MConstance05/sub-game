@@ -1,0 +1,132 @@
+// The cloud of a nuclear blast. It is worked out in the shader as a real volume: a rolling ring under a dome, on
+// a stem of steam and water, lit by the sun from one side and by its own heat from within. It is one square that
+// always faces the camera, so it costs nothing when there is no blast.
+import * as THREE from 'three';
+import { SUN, shared } from './water.js';
+
+const LAST = 48; // seconds until the last of it has blown away
+export const soft = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+
+// Billows in three dimensions that repeat without a seam: round lumps, large to small, as in a cauliflower
+let lumps = null;
+function billows() {
+  if (lumps) return lumps;
+  const N = 48, out = new Uint8Array(N ** 3); let seed = 41; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const sum = new Float32Array(N ** 3);
+  for (const [cells, amp] of [[4, 0.62], [8, 0.38]]) {
+    const at = Float32Array.from({ length: cells ** 3 * 3 }, rnd), size = N / cells;
+    for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i++) {
+      const cx = Math.floor(x / size), cy = Math.floor(y / size), cz = Math.floor(z / size), fx = x / size - cx, fy = y / size - cy, fz = z / size - cz; let near = 9;
+      for (let k = -1; k < 2; k++) for (let j = -1; j < 2; j++) for (let l = -1; l < 2; l++) {
+        const c = (((cz + k + cells) % cells) * cells + ((cy + j + cells) % cells)) * cells + ((cx + l + cells) % cells), a = l + at[c * 3] - fx, b = j + at[c * 3 + 1] - fy, d = k + at[c * 3 + 2] - fz, q = a * a + b * b + d * d;
+        if (q < near) near = q;
+      }
+      sum[i] += amp * Math.max(0, 1 - near * 1.15); // round on top, with sharp creases between
+    }
+  }
+  for (let i = 0; i < out.length; i++) out[i] = Math.min(255, Math.max(0, sum[i] * 262));
+  const t = new THREE.Data3DTexture(out, N, N, N);
+  t.format = THREE.RedFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true;
+  return (lumps = t);
+}
+
+function cloudMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, glslVersion: THREE.GLSL3,
+    uniforms: { uSun: { value: SUN }, uFog: shared.uFog, uFogDensity: shared.uFogDensity, uLumps: { value: billows() }, uAt: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector4(1, 1, 1, 1) }, uStem: { value: new THREE.Vector3(1, 1, 0) }, uHeat: { value: new THREE.Vector4() }, uGone: { value: 0 }, uBound: { value: new THREE.Vector2(1, 1) }, uAge: { value: 0 }, uSteps: { value: 44 } },
+    vertexShader: /* glsl */ `
+      uniform vec3 uAt; uniform vec2 uBound; out vec3 vRay;
+      void main() {
+        vec3 c = (viewMatrix * vec4(uAt + vec3(0.0, uBound.y * 0.5, 0.0), 1.0)).xyz; float r = length(vec2(uBound.x, uBound.y * 0.5)) * 1.12, near = max(-c.z, 0.0);
+        vec3 v = length(c) < r * 1.35 ? vec3(position.xy * 4.0, -2.0) : vec3(c.xy + position.xy * r * 1.45, c.z);
+        vRay = transpose(mat3(viewMatrix)) * v;
+        gl_Position = projectionMatrix * vec4(v, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      precision highp sampler3D;
+      uniform sampler3D uLumps; uniform vec3 uSun, uAt, uStem, uFog; uniform vec4 uSize, uHeat; uniform vec2 uBound; uniform float uGone, uAge, uFogDensity, uSteps; in vec3 vRay; out vec4 outColor;
+      // uSize: height of the ring, its radius, its thickness, how far it has rolled. uStem: width, height it has reached, how far it has risen
+      // x: how thick the cloud is here. y: how near the hot heart of the ring. z: about how far it is to the cloud. w: from the creases (0) to the tops of the billows (1)
+      vec4 cloud(vec3 p, bool fine) {
+        float r = length(p.xz); vec2 dir = p.xz / max(r, 0.01), t = vec2(r - uSize.y, (p.y - uSize.x) * 1.12);
+        float away = length(t), turn = uSize.w * (1.0 - smoothstep(0.3, 1.0, away / uSize.y)), c = cos(turn), s = sin(turn);
+        vec2 q = mat2(c, -s, s, c) * t; // the ring rolls: up through the middle, out over the top and down the outside
+        vec3 at = vec3(dir * (uSize.y + q.x), q.y).xzy / uSize.z;
+        float ring = away - uSize.z, dome = (length(vec3(p.x, (p.y - uSize.x - uSize.z * 0.1) * 1.55, p.z)) - uSize.y - uSize.z * 0.62) * 0.8;
+        float cap = min(ring, dome), up = clamp(p.y / max(uSize.x, 1.0), 0.0, 1.0);
+        float wide = uStem.x * (1.0 + 1.5 * exp(-p.y / (uStem.x * 1.3)) + 0.55 * smoothstep(0.6, 1.0, up)) , stem = max(r - wide, p.y - uStem.y);
+        float k = smoothstep(-0.5, 0.5, (stem - cap) / (uSize.z * 0.5)); // 1 in the cap, 0 in the stem
+        vec3 low = vec3(p.x, p.y - uStem.z, p.z) / (uStem.x * 2.2);
+        float n = mix(texture(uLumps, low * 0.55).r, texture(uLumps, at * 0.42).r, k);
+        if (fine) n = n * 0.72 + 0.28 * mix(texture(uLumps, low * 1.7 + 0.3).r, texture(uLumps, at * 1.3 + 0.2).r, k) + 0.1 * (mix(texture(uLumps, low * 4.6).r, texture(uLumps, at * 3.7).r, k) - 0.5);
+        float size = mix(uStem.x, uSize.z, k), d = mix(stem, cap, k) - (n - 0.6) * size * 1.7 + uGone * size * 1.3;
+        return vec4(clamp(-d / (size * 0.16), 0.0, 1.0), clamp(-cap / uSize.z + (n - 0.4) * 1.1, 0.0, 1.0) * k + 0.4 * (1.0 - k) * clamp(-stem / uStem.x, 0.0, 1.0), d, smoothstep(0.4, 0.95, n));
+      }
+      vec3 hot(float h) { return mix(mix(vec3(0.5, 0.07, 0.01), vec3(1.0, 0.36, 0.07), smoothstep(0.05, 0.4, h)), vec3(1.0, 0.93, 0.76), smoothstep(0.4, 1.0, h)); }
+      void main() {
+        vec3 ray = normalize(vRay), eye = cameraPosition - uAt, lo = vec3(-uBound.x, 0.0, -uBound.x), hi = vec3(uBound.x, uBound.y, uBound.x);
+        vec3 a = (lo - eye) / ray, b = (hi - eye) / ray, n = min(a, b), f = max(a, b);
+        float from = max(max(n.x, n.y), max(n.z, 0.0)), to = min(f.x, min(f.y, f.z)); if (to <= from) discard;
+        float least = uSize.z * 2.6 / uSteps, ds = least, t = from + ds * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), left = 1.0, far = 0.0;
+        vec3 sum = vec3(0.0); float thick = 9.0 / uSize.z, reach = uSize.z * 0.2;
+        for (float i = 0.0; i < uSteps * 1.6; i++) { if (t > to) break;
+          vec3 p = eye + ray * t; vec4 c = cloud(p, true); ds = c.x > 0.01 ? least * (0.8 + 0.4 * c.x) : max(least * 0.8, c.z * 0.5);
+          if (c.x > 0.01) {
+            float shade = cloud(p + uSun * reach, true).x * 0.5 + cloud(p + uSun * reach * 4.0, false).x * 0.5, lit = exp(-shade * 2.3) * (0.7 + 0.3 * (1.0 - c.x));
+            float up = clamp(p.y / uBound.y, 0.0, 1.0);
+            vec3 white = mix(mix(vec3(0.13, 0.15, 0.19), vec3(0.27, 0.31, 0.38), up) * (0.5 + 1.15 * c.w), vec3(1.0, 0.95, 0.87), lit); white = mix(white, white * vec3(0.92, 0.76, 0.6), uHeat.z);
+            float h = clamp(c.y * uHeat.y + uHeat.x, 0.0, 1.0);
+            vec3 col = white * (1.0 - uHeat.w) + hot(h) * h * h * uHeat.w * 2.6 + vec3(1.0, 0.45, 0.16) * c.y * uHeat.w * 0.35;
+            float o = 1.0 - exp(-c.x * thick * ds); sum += col * o * left; far += t * o * left; left *= 1.0 - o; if (left < 0.02) break;
+          }
+          t += ds;
+        }
+        float o = 1.0 - left; if (o < 0.004) discard;
+        vec3 col = sum / o; float haze = exp(-pow(far / o * uFogDensity, 2.0));
+        outColor = vec4(mix(uFog, col, haze), min(1.0, o * 1.03) * (1.0 - smoothstep(0.6, 1.0, uGone)));
+      }`,
+  });
+}
+
+// The shell of mist that the shock wave squeezes out of damp air, there for two seconds
+const domeMaterial = () => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uA: { value: 0 }, uNoise: shared.uNoise },
+  vertexShader: 'varying vec3 vN, vV, vP; void main() { vP = position; vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vec4 p = viewMatrix * w; vV = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
+  fragmentShader: 'varying vec3 vN, vV, vP; uniform float uA; uniform sampler2D uNoise; void main() { float edge = 1.0 - abs(dot(normalize(vN), normalize(vV))), n = texture2D(uNoise, vP.xz * 0.35 + vP.y * 0.2).r; gl_FragColor = vec4(vec3(0.93, 0.96, 1.0), uA * (0.12 + 0.88 * pow(edge, 2.4)) * smoothstep(0.0, 0.12, vP.y) * (0.15 + 1.5 * n * n)); }',
+});
+
+// The first light: a ball too bright to look at, whose glare washes over everything around it
+const glareMaterial = () => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { uA: { value: new THREE.Vector2(0, 1) } },
+  vertexShader: 'varying vec2 vP; void main() { vP = position.xy; vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); float s = length(modelMatrix[0].xyz); gl_Position = projectionMatrix * vec4(c.xy + position.xy * s, c.z, 1.0); }',
+  fragmentShader: 'varying vec2 vP; uniform vec2 uA; void main() { float r = length(vP), rim = 1.0 - smoothstep(0.55, 1.0, r), core = 1.0 - smoothstep(0.055, 0.1, r), halo = 0.03 / (r * r + 0.022); vec3 c = mix(vec3(1.0, 0.62, 0.3), vec3(1.0, 0.97, 0.9), clamp(uA.y, 0.0, 1.0)); gl_FragColor = vec4((c * halo + vec3(1.0, 0.98, 0.94) * core * 2.0) * rim * uA.x, 1.0); }',
+});
+
+export function createCloud(scene) {
+  const square = new THREE.PlaneGeometry(2, 2), bowl = new THREE.SphereGeometry(1, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2), live = [];
+  const end = (c) => { scene.remove(c.o, c.dome, c.glare); c.glare.material.dispose(); c.o.material.dispose(); c.dome.material.dispose(); };
+  const shape = (c) => {
+    const s = c.t, u = c.o.material.uniforms, grown = 1 - Math.exp(-s / 6.5), fire = 1 - Math.exp(-s / 0.45);
+    const thick = 36 * fire + 72 * grown, height = c.y + 26 * fire + 640 * (1 - Math.exp(-s / 9.5)), wide = 8 + 150 * grown;
+    u.uSize.value.set(height - c.y, wide, thick, 1.1 * (1 - Math.exp(-s / 14)));
+    u.uStem.value.set(20 + 26 * grown, Math.min(height - c.y, 40 + s * 95), 300 * (1 - Math.exp(-s / 8)));
+    // It begins as a ball of white light, cools to orange deep inside, and ends as plain cloud
+    u.uHeat.value.set(1.2 * Math.exp(-s / 1.1), 1.35 * Math.exp(-s / 7), 0.55 * soft(1, 4, s) * (1 - soft(8, 20, s)), Math.min(1, 1.25 * Math.exp(-s / 5.5)));
+    u.uGone.value = soft(26, LAST, s); u.uAge.value = s;
+    u.uBound.value.set(wide + thick * 1.75, height - c.y + thick * 1.75);
+    c.dome.visible &&= s < 2.6; c.dome.scale.setScalar(60 + 390 * s); c.dome.material.uniforms.uA.value = 0.6 * soft(0.15, 0.5, s) * (1 - soft(0.7, 2.5, s));
+    c.glare.visible &&= s < 3.2; c.glare.scale.setScalar(700 + 420 * soft(0, 0.5, s)); c.glare.position.y = height; c.glare.material.uniforms.uA.value.set(1.5 * Math.min(1, s / 0.05 + 0.4) * Math.exp(-((s / 1.35) ** 2) * 1.6), Math.exp(-s / 1.1) * 1.3);
+  };
+  return {
+    start(x, y, z) {
+      const o = new THREE.Mesh(square, cloudMaterial()), dome = new THREE.Mesh(bowl, domeMaterial()), glare = new THREE.Mesh(square, glareMaterial());
+      o.frustumCulled = false; o.renderOrder = 5.5; o.material.uniforms.uAt.value.set(x, y, z); dome.position.set(x, y, z); dome.renderOrder = 5.4; glare.position.set(x, y, z); glare.frustumCulled = false; glare.renderOrder = 9;
+      const c = { o, dome, glare, y, t: 0 }; shape(c); scene.add(o, dome, glare); live.push(c);
+    },
+    update(dt, under, steps) {
+      for (let i = live.length - 1; i >= 0; i--) { const c = live[i]; c.t += dt; if (c.t > LAST) { end(c); live.splice(i, 1); continue; } shape(c); c.o.visible = !under; c.dome.visible = !under && c.t < 2.6; c.glare.visible = !under && c.t < 3.2; c.o.material.uniforms.uSteps.value = steps; }
+    },
+    clear() { for (const c of live) end(c); live.length = 0; },
+    samples: () => [new THREE.Mesh(square, cloudMaterial()), new THREE.Mesh(bowl, domeMaterial()), new THREE.Mesh(square, glareMaterial())], // see warm.js
+  };
+}
