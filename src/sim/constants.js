@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 16;
+export const PROTOCOL = 17;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -79,7 +79,9 @@ export const SCAN = {
   sight: 250, creeping: 120, // it finds submarines this near, or this near when they hide against the sea floor
   mines: 250, ram: 10, // it finds enemy mines this near, and sets one off by flying into it
   watch: 0.5, // left alone it stops and keeps watch, which drains the battery at this rate
-  lure: { speed: 18, noise: 0.85 }, // sounding like a submarine slows it down, and it finds nothing meanwhile
+  // Sounding like a submarine, it also handles like one: slow, with a throttle, a rudder and a depth to hold. It is a
+  // little louder than a submarine at the same throttle, so that it draws attention, and finds nothing meanwhile.
+  lure: { speed: 10 * KNOT, accel: 1.1, turn: 0.16, throttle: 4, louder: 0.2 },
   pinged: 0.6, shown: 7, // an enemy ping finds it from this share of the usual distance, for this many seconds
   seen: 250, blast: 45, // how near others must be to find it, and how near a blast must be to wreck it
   tube: { x: 3.7, y: -1.5, z: -42.5 }, // where it lies in the bow (bow negative), and the way out: a little outwards

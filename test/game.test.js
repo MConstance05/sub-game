@@ -763,12 +763,39 @@ test('enemies see the SeaScan only close up or when their ping finds it', () => 
 test('the fake submarine noise passes for an unknown contact, and stops the scanning', () => {
   const { g, a, d } = scouted(900); a.x = -2500;
   run(g, 1); assert.equal(g.snapshotFor('b').c.length, 0);
-  g.action('a', { a: 'lure' }); run(g, 1);
+  g.action('a', { a: 'lure' }); run(g, 9);
   const [c] = g.snapshotFor('b').c; assert.equal(c.l, 1); assert.deepEqual(Object.keys(c).sort(), ['err', 'k', 'l', 'x', 'y', 'z']);
   assert.ok(Math.hypot(c.x - d.x, c.z - d.z) < 420);
-  g.input('a', { scan: 0 }); run(g, 5); assert.ok(Math.abs(d.v - SCAN.lure.speed) < 0.1);
+  g.input('a', { scan: 0, dthr: 5 }); run(g, 12); assert.ok(Math.abs(d.v - SCAN.lure.speed) < 0.1);
   Object.assign(g.subs.get('b'), { x: d.x + 200, z: d.z, y: d.y, orderY: d.y }); g.contact('a', 'b').until = -1; g.takeEvents(); run(g, 0.5);
   assert.equal(g.snapshotFor('b').c.length, 0); assert.ok(!g.takeEvents().some(({ ev }) => ev.e === 'scanSaw')); // up close it is seen for what it is
+});
+
+test('with the fake noise on, the SeaScan sails like a slow submarine', () => {
+  const { g, d } = scouted(1200, { depth: -340 });
+  assert.ok(SCAN.lure.speed < SUB.vmax * 0.35);
+  g.action('a', { a: 'lure' }); const h = d.hdg, y = d.y;
+  const steer = (o, t) => { for (let i = 0; i < t; i++) { g.input('a', { scan: 2, ...o }); run(g, 1); } };
+  steer({ dthr: 5 }, 15); assert.ok(Math.abs(d.hdg - h) < 0.01, 'the cursor no longer steers it'); assert.ok(Math.abs(d.v - SCAN.lure.speed) < 0.1);
+  steer({ drud: 1 }, 5); assert.ok(d.hdg - h > 0.4 && d.hdg - h < 1);
+  steer({ ddive: 1 }, 12); steer({}, 30); assert.ok(d.y > y + 100, `${d.y}`); // risen, and it stays there
+  const up = d.y; steer({}, 5); assert.ok(Math.abs(d.y - up) < 3);
+  const bat = d.left, x = d.x, z = d.z, on = d.hdg; g.input('a', {}); run(g, 10);
+  assert.ok(Math.hypot(d.x - x, d.z - z) > 50 && Math.abs(d.hdg - on) < 0.3); assert.ok(bat - d.left > 9.5); // left alone it sails on
+  steer({ ddive: -1 }, 60); assert.ok(d.y > -395); // never into the sea floor
+  d.left = 150; g.action('a', { a: 'scanGo', x: d.x + 250, z: d.z }); const goal = { x: d.x + 250, z: d.z }; run(g, 60);
+  assert.ok(!d.goal && Math.hypot(d.x - goal.x, d.z - goal.z) < 230, `circles where it was sent ${[d.x, d.z, goal.x, goal.z, !!d.goal, d.v, d.thr]}`);
+  g.action('a', { a: 'lure' }); run(g, 20); assert.ok(d.v < 0.1 && Math.abs(d.y + 400 - SCAN.height) < 2); // quiet again: back to keeping watch
+});
+
+test('a torpedo fired by hand goes up or down to the point under the cursor, and on along that line', () => {
+  for (const [x, y, z] of [[300, -260, -900], [-200, -20, -700], [500, -330, 300], [0, -200, -400]]) {
+    const { g, a } = duel({ distance: 3000 }); Object.assign(a, { x: 0, z: 0, y: -100, orderY: -100, hdg: 0, thr: 1, v: 0 }); g.subs.get('b').x = 2400;
+    g.action('a', { a: 'torpedo', hdg: bearingTo(0, 0, x, z), depth: 100, x, y, z }); const [t] = g.torpedoes;
+    let near = 1e9; run(g, 40, () => { if (!t.dead) near = Math.min(near, Math.hypot(t.x - x, t.y - y, t.z - z)); });
+    assert.ok(near < 6, `${[x, y, z]}: ${near}`);
+    if (y < -150) assert.ok(t.dead && t.y < y, 'it keeps going down until it meets the floor'); else assert.ok(t.y > -12);
+  }
 });
 
 test('the fake noise draws practice enemies to it', () => {
@@ -777,8 +804,8 @@ test('the fake noise draws practice enemies to it', () => {
     const g = new Game({ players: [{ id: 'a' }], terrain: flat, random: seeded(seed), practice: true, captains: ['hunter', 'ghost', 'ghost'] });
     g.time = 0; const a = g.subs.get('a'), e = g.subs.get('enemy-1');
     g.action('a', { a: 'scan' }); run(g, 6); const d = g.drones[0];
-    Object.assign(a, { x: -2400, z: 0, v: 0, thr: 1, y: -200, orderY: -200 }); Object.assign(d, { x: 900, z: 0 }); Object.assign(e, { x: 900, z: 800 });
-    g.action('a', { a: 'lure' }); let low = 1e9; run(g, 50, () => { low = Math.min(low, Math.hypot(e.x - d.x, e.z - d.z)); });
+    Object.assign(a, { x: -2400, z: 0, v: 0, thr: 1, y: -200, orderY: -200 }); Object.assign(d, { x: 900, z: 0, y: -100 }); Object.assign(e, { x: 900, z: 800, y: -100, orderY: -100 });
+    g.action('a', { a: 'lure' }); let low = 1e9; run(g, 80, () => { low = Math.min(low, Math.hypot(e.x - d.x, e.z - d.z)); });
     if (low < 450) nearer++;
   }
   assert.ok(nearer >= 4, `${nearer}`);

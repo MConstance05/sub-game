@@ -340,7 +340,7 @@ export class Hud {
       stage.project(q.x, q.y + 3, q.z, p);
       if (p.on) { const col = q.o ? '#ffe08a' : RED; g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath(); g.arc(p.x, p.y, 5, 0, 7); g.stroke(); text(`${q.o ? 'SeaScan' : 'Enemy drone'} ${km(Math.hypot(q.x - from.x, q.y - from.y, q.z - from.z))}`, p.x, p.y + 17, col, 13, 500); }
     }
-    if (riding?.f >= 1) this.cursor(g, stage, riding, W, H, text);
+    if (riding?.f >= 1 && !riding.q) this.cursor(g, stage, riding, W, H, text);
     if (me?.alive && !spectating && !riding) {
       const cx = W / 2, cy = H / 2;
       if (aim) { // firing by hand: put the crosshair on this ring so that the torpedo and the target meet
