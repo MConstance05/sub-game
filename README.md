@@ -21,7 +21,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | Space, C | Rise, dive (hold) |
 | Mouse, wheel, right button | Look and aim, camera distance, zoom |
 | Left button or 1 | Fire a torpedo where you aim |
-| Tab | Load the torpedo tubes with Tomahawks or torpedoes. A Tomahawk's capsule climbs to the surface, then the missile flies to its target |
+| Tab | Load the torpedo tubes with Tomahawks or torpedoes. A Tomahawk leaves in a capsule, curves up to the surface on its booster, then flies to its target. Fired at a spot, it locks on to a surfaced enemy within 800 m, or one at periscope depth within 300 m |
 | 2 | Launch a missile at the locked target (30 m deep or shallower) |
 | 3 | Drop a decoy (a burst of glowing pods that draws torpedoes away) |
 | 4 | Launch the SeaScan drone, then switch between it and your submarine. It maps the sea floor |

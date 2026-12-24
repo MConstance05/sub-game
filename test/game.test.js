@@ -1195,3 +1195,35 @@ test('a torpedo that runs into a ship goes off, and a submarine under one is pre
   g.action('a', { a: 'torpedo', hdg: 0, depth: 6 }); run(g, 14); assert.equal(g.torpedoes.length, 0); assert.equal(g.traffic.length >= 1, true);
   Object.assign(a, { x: 0, z: -500, y: -12, orderY: -7 }); run(g, 6); assert.ok(a.hull < SUB.hull); assert.ok(a.y < -15);
 });
+
+test('a Tomahawk climbs once, stays level and dives once, even over islands', () => {
+  const isles = { heightAt: (x) => (x > 900 && x < 1100 ? 120 : x > 1500 && x < 1600 ? 70 : -100) };
+  for (const land of [flat, isles]) {
+    const f = planCruise(0, 0, 2600, 0, 60, land); let last = null, way = 0, turns = 0;
+    for (let t = 0; t <= f.T; t += DT) { const { y } = flightAt(f, t), d = last === null || Math.abs(y - last) < 0.01 ? 0 : Math.sign(y - last); if (d && d !== way) { turns++; way = d; } last = y; }
+    assert.equal(turns, 2);
+  }
+});
+
+test('a Tomahawk fired at a spot locks on to a surfaced boat within 800 m, one at periscope depth within 300 m, and never a deeper one', () => {
+  for (const [y, off, hit] of [[-5, 600, true], [-5, 1000, false], [-16, 240, true], [-16, 450, false], [-30, 150, false]]) {
+    const { g, a, b } = duel({ distance: 2300 }); a.load = 1;
+    Object.assign(b, { x: off, z: a.z - 1500, y, orderY: y, v: 0, thr: 1, hdg: 1 });
+    g.action('a', { a: 'torpedo', x: 0, z: a.z - 2600 }); let homed = false;
+    run(g, 50, () => { homed ||= !!g.missiles[0]?.homing; });
+    assert.equal(homed, hit, `${y} ${off}`); assert.equal(b.hull < 60, hit, `${y} ${off} ${b.hull}`);
+  }
+});
+
+test('a Tomahawk leaves the tube running ahead, curves up smoothly and lights its booster before it breaks the surface', () => {
+  for (const [y, x, z] of [[-110, 0, -1500], [-20, 0, -1500], [-5, 0, 2300], [-60, 1500, 1500]]) {
+    const { g, a } = duel({ distance: 1000 }); Object.assign(a, { y, orderY: y, load: 1 });
+    g.action('a', { a: 'torpedo', x: a.x + x, z: a.z + z }); const [m] = g.missiles, stages = [0], way = { h: m.hdg, p: m.pitch };
+    run(g, 40, () => {
+      if (m.dead || m.phase === 2) return;
+      if (stages.at(-1) !== m.stage) stages.push(m.stage);
+      assert.ok(Math.abs(m.pitch - way.p) < 0.09, `pitch ${way.p} ${m.pitch} at ${m.stage} ${m.t}`); assert.ok(Math.abs(wrapAngle(m.hdg - way.h)) < 0.09, `heading ${m.stage}`); way.h = m.hdg; way.p = m.pitch;
+    });
+    assert.deepEqual(stages, [0, 5, 2, 6, 3], `${y}`);
+  }
+});

@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 26;
+export const PROTOCOL = 27;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -81,8 +81,12 @@ export const SWAP = { undo: 3 }; // changing takes as long as a reload. Pressed 
 // sea, climbs over any land in its way, and dives on its target. It hits as hard as the missiles in the hatches.
 export const TOMAHAWK = {
   count: 4, restock: 20, deepest: 120, minRange: 600, maxRange: 4500, speed: 150,
-  climb: 18, steep: 1.0, // the capsule's speed, and how steeply it rises
-  low: 24, clear: 40, pop: 260, dive: 0.75, // cruising height, height over land, and the last climb and dive: how far out it peaks, and how steep it ends
+  // The capsule leaves the tube fast, runs on ahead, then curves upwards. Near the surface it opens and the booster takes over
+  eject: 24, climb: 17, steep: 0.92, ahead: 0.9, curve: 0.5, veer: 0.7, light: 34, kick: 28, fastest: 44, // speeds in m/s, angles in radians, depth where the booster lights
+  boost: 1.3, push: 2.1, // seconds the booster burns above the water, and then the second stage
+  low: 60, clear: 40, dive: 0.75, // cruising height, height over land, and how steep the dive at the end is
+  // Its own seeker: how far away it locks on to a boat on the surface, and to one at periscope depth. Any deeper and it sees nothing
+  seeSurfaced: 800, seeMast: 300, awash: 9, turn: 0.8, chase: 25, // `awash`: this shallow counts as surfaced; how fast it turns, and how long it can chase
 };
 // Ballistic missiles, from the two bays behind the sail (practice uses them in turn), aimed at a spot on the map. The door opens at once and the missile
 // leaves `prepare` seconds after the order, if the boat stays shallow. It goes off as a nuclear blast on the surface

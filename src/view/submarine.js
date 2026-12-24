@@ -361,14 +361,15 @@ export function createMissile() {
   g.scale.setScalar(1.25); // a little over life size, so it reads from a distance
   let open = 0, tail = 0;
   g.userData.animate = (dt, stage) => {
-    tail = Math.min(1, tail + (stage >= 1 && stage < 4 ? dt * 4 : 0));
-    open = Math.min(1, open + (stage === 3 ? dt * 2.2 : 0));
+    tail = Math.min(1, tail + (stage >= 1 && stage !== 4 && stage !== 5 ? dt * 4 : 0));
+    open = Math.min(1, open + (stage === 3 || stage === 6 ? dt * 2.2 : 0));
     for (const f of fins) f.rotation.x = (1 - tail) * 1.5;
-    for (const w of wings) { w.rotation.x = (1 - open) * 1.55; w.visible = stage < 4; }
+    for (const w of wings) { w.rotation.x = (1 - open) * 1.55; w.visible = stage !== 4; }
     scoop.visible = open > 0.3;
-    booster.visible = stage < 3;
-    flame.visible = stage === 2;
-    if (flame.visible) { const j = 0.85 + Math.random() * 0.3; flame.scale.set(j, j, 0.85 + Math.random() * 0.35); halo.scale.setScalar(11 * j); }
+    booster.visible = stage < 3 || stage === 5;
+    flame.visible = stage === 2 || stage === 5 || stage === 6;
+    const second = stage === 6 ? 0.55 : 1; flame.position.z = stage === 6 ? 3.45 : 5.3; // the second stage burns out of the missile's own tail, smaller and cleaner
+    if (flame.visible) { const j = 0.85 + Math.random() * 0.3; flame.scale.set(j * second, j * second, (0.85 + Math.random() * 0.35) * second); halo.scale.setScalar(11 * j); }
   };
   return g;
 }

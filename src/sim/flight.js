@@ -2,7 +2,7 @@
 // follows one smooth arc over to the target, higher the further it goes. It enters the water at the angle
 // of that arc, just short of the target, and curves down to it. It does not steer round land: an island
 // that reaches up into the arc stops it (see hitsLand).
-import { ICBM, TOMAHAWK, clamp, missileFlightTime } from './constants.js';
+import { ICBM, TOMAHAWK, clamp, wrapAngle, bearingTo, missileFlightTime } from './constants.js';
 
 export const IGNITION = 0.45; // seconds between leaving the water and the booster lighting
 export const SINK = 48; // average speed downwards under water, metres a second
@@ -26,41 +26,85 @@ export function planFlight(x0, z0, x1, z1, depth = 60, big = false) {
   return { ...plan(d - run), depth, run, sinkTime: depth / SINK };
 }
 
-// A Tomahawk keeps low and follows the ground: its height is worked out for the whole way when it leaves the water
-export function planCruise(x0, z0, x1, z1, depth, terrain) {
+// The lower of two heights, with the corner between them rounded off over `k` metres
+const blend = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - (h * h * k) / 4; };
+// The last part of a Tomahawk's flight: level, then one smooth tip over into a straight dive, `left` metres from the water entry
+const dive = (level, left) => blend(level, left * TOMAHAWK.dive, 60);
+
+// A Tomahawk climbs once, flies level and dives once. Its height is worked out for the whole way when it leaves
+// the water: high enough for the land on the way, without ever sinking only to climb again.
+// It comes out of the sea with its booster already burning: `out` is how fast it moves along then, and how steeply it rises.
+export function planCruise(x0, z0, x1, z1, depth, terrain, out = { v: 26, rise: 1.3 }) {
   const K = TOMAHAWK, d = Math.hypot(x1 - x0, z1 - z0), slope = K.dive, run = Math.min(70, (0.6 * depth) / slope), reach = d - run;
-  const T = Math.max(6, d / K.speed), burnout = IGNITION + Math.min(2.4, T * 0.3), speed = reach / (T - IGNITION - (burnout - IGNITION) / 2);
-  const n = Math.max(24, Math.ceil(reach / 15)), step = reach / n, prof = [], ground = [];
-  for (let i = -5; i <= n + 5; i++) { const k = (i * step) / d; ground.push(Math.max(0, terrain.heightAt(x0 + (x1 - x0) * k, z0 + (z1 - z0) * k))); }
-  for (let i = 0; i <= n; i++) {
-    const s = i * step, over = Math.max(...ground.slice(i, i + 11)), left = reach - s;
-    const boost = 55 * Math.sin(Math.PI * clamp(s / 700, 0, 1)) ** 2, pop = left > 2.3 * K.pop ? 0 : left > K.pop ? (K.pop * slope * 0.5) * (0.5 + 0.5 * Math.cos((Math.PI * (left - K.pop)) / (1.3 * K.pop))) : 0;
-    prof.push(Math.max(K.low, over ? over + K.clear : 0, boost, pop));
-  }
-  for (let i = 1; i <= n; i++) prof[i] = Math.max(prof[i], prof[i - 1] - 0.5 * step); // never too steep, up or down
-  for (let i = n - 1; i >= 0; i--) prof[i] = Math.max(prof[i], prof[i + 1] - 0.6 * step);
-  for (let i = 0; i <= n; i++) {
-    const s = i * step, left = reach - s;
-    prof[i] = Math.min(prof[i], 9 + s * 1.1);
-    if (left < K.pop) prof[i] = Math.min(prof[i] + left * 0.1, left * slope * (1 - left / (2 * K.pop)) + Math.max(0, prof[i] - (K.pop * slope) / 2) * (left / K.pop) ** 2);
-  }
-  return { d, T, reach, burnout, speed, boosted: (speed * (burnout - IGNITION)) / 2, slope, depth, run, sinkTime: depth / SINK, prof };
+  const burnout = K.boost + K.push, speed = K.speed, slow = out.v, boosted = ((slow + speed) / 2) * burnout;
+  const T = burnout + Math.max(0, reach - boosted) / speed;
+  const n = Math.max(60, Math.ceil(reach / 6)), step = reach / n, wide = Math.ceil(70 / step);
+  const level = []; for (let i = 0; i <= n; i++) { const k = (i * step) / d, h = terrain.heightAt(x0 + (x1 - x0) * k, z0 + (z1 - z0) * k); level.push(h > 0 ? Math.max(K.low, h + K.clear) : K.low); }
+  // Fill the dips between two rises, then make the slopes gentle, then round them off
+  const right = [...level]; for (let i = n - 1; i >= 0; i--) right[i] = Math.max(right[i], right[i + 1]);
+  for (let i = 0, left = 0; i <= n; i++) { left = Math.max(left, level[i]); level[i] = Math.min(left, right[i]); }
+  for (let i = 1; i <= n; i++) level[i] = Math.max(level[i], level[i - 1] - 0.15 * step);
+  for (let i = n - 1; i >= 0; i--) level[i] = Math.max(level[i], level[i + 1] - 0.4 * step);
+  const at = (a, i) => a[clamp(i, 0, n)];
+  let prof = level.map((_, i) => { let h = 0; for (let q = -2 * wide; q <= 2 * wide; q++) h = Math.max(h, at(level, i + q)); return h; });
+  for (let pass = 0; pass < 2; pass++) { const from = prof; prof = from.map((_, i) => { let sum = 0; for (let q = -wide; q <= wide; q++) sum += at(from, i + q); return sum / (2 * wide + 1); }); }
+  prof = prof.map((h, i) => Math.max(0, dive(blend(h, 1 + i * step * out.rise, 60), reach - i * step)));
+  return { d, T, reach, burnout, speed, slow, boosted, slope, depth, run, sinkTime: depth / SINK, prof };
 }
 
-// Distance covered and height at time t. stage: 1 coasting, 2 booster burning, 3 cruising
+// A Tomahawk that has locked on: from where it is now it turns towards the target and dives on it. `aim` is the
+// target now, with its speed. The whole way is worked out ahead, so that others can meet the missile on it.
+export function planHoming(m, aim, terrain) {
+  const K = TOMAHAWK, dt = 1 / 30, depth = Math.max(2, -aim.y), slope = K.dive, run = Math.min(70, (0.6 * depth) / slope), way = [];
+  let { x, y, z, hdg, pitch } = m, level = Math.max(K.low, y), t = 0;
+  for (; t < K.chase && y > 0; t += dt) {
+    way.push({ x, y, z, hdg, pitch });
+    const wait = t + depth / SINK, left0 = Math.hypot(aim.x - x, aim.z - z) / K.speed; // meets it where it will be
+    const tx = aim.x + aim.vx * (wait + left0), tz = aim.z + aim.vz * (wait + left0), left = Math.hypot(tx - x, tz - z) - run, off = wrapAngle(bearingTo(x, z, tx, tz) - hdg);
+    hdg = wrapAngle(hdg + clamp(off * 4, -K.turn, K.turn) * dt);
+    let land = 0; for (let s = 20; s <= 320; s += 50) if (s < left + run) land = Math.max(land, terrain.heightAt(x + Math.sin(hdg) * s, z - Math.cos(hdg) * s));
+    if (land > 0) level = Math.max(level, land + K.clear);
+    const want = Math.abs(off) < 0.5 ? dive(level, left) : level, next = Math.abs(off) < 0.5 ? dive(level, left - 15) : level; // here, and a tenth of a second on
+    const climb = clamp(Math.atan2(next - want, 15) + (want - y) * 0.02, -0.85, 0.6);
+    pitch += clamp(climb - pitch, -1.6 * dt, 1.6 * dt);
+    const v = K.speed * dt; x += Math.sin(hdg) * Math.cos(pitch) * v; z -= Math.cos(hdg) * Math.cos(pitch) * v; y += Math.sin(pitch) * v;
+    if (t > K.chase - 3) level = 0; // out of fuel
+  }
+  way.push({ x, y: Math.min(y, 0), z, hdg, pitch });
+  return { t0: m.t, T: m.t + (way.length - 1) * dt, reach: 0, run, depth, slope: Math.tan(clamp(-pitch, 0.3, 1.2)), sinkTime: depth / SINK, way, step: dt, end: { x, z, hdg } };
+}
+
+// Where missile `m` is t seconds after it left the water, and `stage` as in flightAt
+export function placeAt(m, t) {
+  const w = m.flight.way;
+  if (!w) { const f = flightAt(m.flight, t); return { ...along(m, f.s), y: f.y, stage: f.stage }; }
+  const q = clamp((t - m.flight.t0) / m.flight.step, 0, w.length - 1), i = Math.min(w.length - 2, Math.floor(q)), k = q - i, a = w[i], b = w[i + 1], mix = (n) => a[n] + (b[n] - a[n]) * k;
+  return { x: mix('x'), y: mix('y'), z: mix('z'), hdg: b.hdg, stage: 3 };
+}
+// The point `s` metres along its way. Once it has locked on, that is counted from where it enters the water
+export function along(m, s) {
+  const { end, d } = m.flight;
+  if (end) return { x: end.x + Math.sin(end.hdg) * s, z: end.z - Math.cos(end.hdg) * s };
+  const k = s / d; return { x: m.sx + (m.tx - m.sx) * k, z: m.sz + (m.tz - m.sz) * k };
+}
+
+// Distance covered and height at time t. stage: 1 coasting, 2 booster burning, 3 cruising. A Tomahawk drops its
+// booster part of the way, and its second stage (6) takes it up to speed. Under water with its booster lit it is at stage 5
 export function flightAt(f, t) {
   if (f.big) {
     const k = clamp(t / f.T, 0, 1);
     return { s: f.reach * k ** OUT, y: (1 + 6 * Math.sin(Math.min(1, t / 0.9) * 1.57)) * (1 - k) + f.top * Math.sin(Math.PI * k ** CLIMB), stage: t < IGNITION ? 1 : t < f.burnout ? 2 : 3 };
   }
-  const burn = f.burnout - IGNITION, b = clamp((t - IGNITION) / burn, 0, 1);
-  const s = t < f.burnout ? (f.speed * burn * b * b) / 2 : Math.min(f.reach, f.boosted + f.speed * (t - f.burnout));
   if (f.prof) {
-    const q = (s / f.reach) * (f.prof.length - 1), i = Math.min(f.prof.length - 2, Math.floor(q)), y = f.prof[i] + (f.prof[i + 1] - f.prof[i]) * (q - i);
-    return { s, y: (y * (1 + 8 * Math.sin(Math.min(1, t / 0.9) * 1.57))) / 9, stage: t < IGNITION ? 1 : t < f.burnout ? 2 : 3 };
+    const s = t < f.burnout ? f.slow * t + ((f.speed - f.slow) * t * t) / (2 * f.burnout) : Math.min(f.reach, f.boosted + f.speed * (t - f.burnout));
+    const q = (s / f.reach) * (f.prof.length - 1), i = Math.min(f.prof.length - 2, Math.floor(q));
+    return { s, y: f.prof[i] + (f.prof[i + 1] - f.prof[i]) * (q - i), stage: t < TOMAHAWK.boost ? 2 : t < f.burnout ? 6 : 3 };
   }
+  const burn = f.burnout - IGNITION, stage = t < IGNITION ? 1 : t < f.burnout ? 2 : 3;
+  const b = clamp((t - IGNITION) / burn, 0, 1);
+  const s = t < f.burnout ? (f.speed * burn * b * b) / 2 : Math.min(f.reach, f.boosted + f.speed * (t - f.burnout));
   const u = s / f.reach, y = (1 + 8 * Math.sin(Math.min(1, t / 0.9) * 1.57)) * (1 - u) + (f.top / PEAK) * u ** RISE * (1 - u);
-  return { s, y, stage: t < IGNITION ? 1 : t < f.burnout ? 2 : 3 };
+  return { s, y, stage };
 }
 
 // The path under water, t seconds after the splash: fast at first and slowing, ending steeply over the target

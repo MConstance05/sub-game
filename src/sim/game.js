@@ -9,7 +9,7 @@ import { startTraffic, moveTraffic, identify, shipAt, trafficHeard } from './tra
 import { command, pickCaptain } from './captains.js';
 import { PODS, podAt } from './pods.js';
 import { planIntercept, curveAt, flown } from './intercept.js';
-import { planFlight, planCruise, flightAt, sinkAt, hitsLand } from './flight.js';
+import { planFlight, planCruise, planHoming, placeAt, along, sinkAt, hitsLand } from './flight.js';
 
 const r1 = (v) => Math.round(v * 10) / 10;
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -201,22 +201,27 @@ export class Game {
     }
     const side = tube % 2 ? 1 : -1, sin = Math.sin(s.hdg), cos = Math.cos(s.hdg), f = 58;
     this.missiles.push({
-      id: this.nextId++, owner: s.id, capsule: true, phase: 0, stage: 0, t: 0, v: Math.max(12, s.v + 6), hdg: s.hdg, pitch: s.pitch,
+      id: this.nextId++, owner: s.id, capsule: true, phase: 0, stage: 0, t: 0, v: TOMAHAWK.eject + Math.max(0, s.v), hdg: s.hdg, pitch: s.pitch,
       x: s.x + sin * f + cos * side * 2.5, y: s.y + Math.sin(s.pitch) * f, z: s.z - cos * f + sin * side * 2.5,
       tx: s.x + dx * k, tz: s.z + dz * k, ty: clamp(-(Number.isFinite(m.depth) ? m.depth : 40), -400, -2), lock: this.whoIs(s, m.lock),
     });
     this.emit({ e: 'launch', x: r1(s.x), z: r1(s.z), own: s.id }, this.hearing(s, 1800, true));
   }
 
-  // The capsule runs clear of the boat, turns towards the target and climbs until it breaks the surface
+  // The capsule shoots out ahead, swings round towards the target in a wide curve and arcs upwards. Close to the
+  // surface it falls open, and the booster lights and drives the missile out of the sea.
   liftCapsule(m, dt) {
-    const K = TOMAHAWK, way = wrapAngle(bearingTo(m.x, m.z, m.tx, m.tz) - m.hdg);
-    m.v = approach(m.v, K.climb, 8 * dt);
-    if (m.t > 0.8) { m.hdg = wrapAngle(m.hdg + clamp(way, -0.7 * dt, 0.7 * dt)); m.pitch = approach(m.pitch, K.steep, 0.6 * dt); }
-    m.x += Math.sin(m.hdg) * Math.cos(m.pitch) * m.v * dt; m.z -= Math.cos(m.hdg) * Math.cos(m.pitch) * m.v * dt; m.y += Math.sin(m.pitch) * m.v * dt;
+    const K = TOMAHAWK, way = wrapAngle(bearingTo(m.x, m.z, m.tx, m.tz) - m.hdg), lit = m.stage === 5;
+    m.v = approach(m.v, lit ? K.fastest : K.climb, (lit ? K.kick : 5) * dt);
+    if (m.t > K.ahead) {
+      const ease = Math.min(1, (m.t - K.ahead) / 1.2), rise = Math.abs(way) < 0.35 || lit ? K.steep : clamp((-16 - m.y) * 0.04, -0.3, 0.3); // it does not come up until it points the right way
+      m.hdg = wrapAngle(m.hdg + clamp(way * 2, -K.veer, K.veer) * ease * dt); m.pitch = approach(m.pitch, rise, K.curve * ease * dt);
+      if (!lit && m.y > -K.light && m.pitch > 0.4) m.stage = 5;
+    }
+    m.x += Math.sin(m.hdg) * Math.cos(m.pitch) * m.v * dt; m.z -= Math.cos(m.hdg) * Math.cos(m.pitch) * m.v * dt; m.y = Math.min(m.y + Math.sin(m.pitch) * m.v * dt, lit ? 1 : -1.5);
     if (this.terrain.heightAt(m.x, m.z) > m.y - 1) { m.dead = true; this.emit({ e: 'capsuleLost' }, [m.owner]); return; }
     if (m.y < 0) return;
-    Object.assign(m, { phase: 1, stage: 1, t: 0, y: 1, sx: m.x, sz: m.z, hdg: bearingTo(m.x, m.z, m.tx, m.tz), flight: planCruise(m.x, m.z, m.tx, m.tz, -m.ty, this.terrain) });
+    Object.assign(m, { phase: 1, stage: 2, t: 0, y: 1, sx: m.x, sz: m.z, hdg: bearingTo(m.x, m.z, m.tx, m.tz), flight: planCruise(m.x, m.z, m.tx, m.tz, -m.ty, this.terrain, { v: Math.cos(m.pitch) * m.v, rise: Math.tan(m.pitch) }) });
     this.emit({ e: 'breach', x: r1(m.x), z: r1(m.z) });
     for (const o of this.subs.values()) this.emit({ e: 'surfaced', x: r1(m.x), z: r1(m.z), ...(o.id === m.owner ? { own: o.id } : {}) }, [o.id]); // enemies are not told whose it is
   }
@@ -1100,7 +1105,26 @@ export class Game {
   }
 
   // Where the point `s` metres along a missile's course is
-  alongFlight(m, s) { const k = s / m.flight.d; return { x: m.sx + (m.tx - m.sx) * k, z: m.sz + (m.tz - m.sz) * k }; }
+  alongFlight(m, s) { return along(m, s); }
+
+  // A Tomahawk's own seeker finds boats on the surface, and close by those at periscope depth. Fired at a target,
+  // it looks only for that one. Fired without, it takes the nearest.
+  tomahawkSeeks(m) {
+    const K = TOMAHAWK;
+    if (m.y < 15 || (m.looked !== undefined && m.t - m.looked < 0.4)) return;
+    if (this.antis.some((a) => a.target === m && a.hit && !a.dead)) return; // about to be shot down
+    m.looked = m.t;
+    let best = null, range = Infinity;
+    for (const s of this.subs.values()) {
+      if (!s.alive || this.sameSide(s.id, m.owner) || (m.lock && m.lock !== s.id)) continue;
+      const d = Math.hypot(s.x - m.x, s.z - m.z), see = -s.y <= K.awash ? K.seeSurfaced : this.mastUp(s) ? K.seeMast : 0;
+      if (d < see && d < range && !this.terrain.lineBlocked(m.x, m.y, m.z, s.x, 6, s.z)) { best = s; range = d; }
+    }
+    if (!best) return;
+    m.flight = planHoming(m, { x: best.x, y: best.y, z: best.z, vx: Math.sin(best.hdg) * best.v, vz: -Math.cos(best.hdg) * best.v }, this.terrain);
+    m.tx = m.flight.end.x; m.tz = m.flight.end.z;
+    if (!m.homing) { m.homing = true; m.lock = best.id; this.emit({ e: 'seekerLock' }, [m.owner]); }
+  }
 
   moveMissile(m, dt) {
     m.t += dt;
@@ -1111,12 +1135,12 @@ export class Game {
       return;
     }
     if (m.phase === 1) {
-      const f = flightAt(m.flight, m.t);
-      const px = m.x, py = m.y, pz = m.z, land = hitsLand(this.terrain, m.flight, m.sx, m.sz, m.tx, m.tz, Math.max(0, m.t - dt), m.t);
+      if (m.capsule && m.stage === 3) this.tomahawkSeeks(m);
+      const f = placeAt(m, m.t);
+      const px = m.x, py = m.y, pz = m.z, land = m.flight.way ? this.terrain.heightAt(f.x, f.z) > Math.max(0, f.y) && { x: f.x, y: this.terrain.heightAt(f.x, f.z), z: f.z } : hitsLand(this.terrain, m.flight, m.sx, m.sz, m.tx, m.tz, Math.max(0, m.t - dt), m.t);
       if (land && m.big) { m.x = land.x; m.z = land.z; this.nuclear(m, land.y); return; }
       if (land) { Object.assign(m, land, { dead: true }); this.boom(m, 'land'); return; }
-      m.stage = f.stage;
-      Object.assign(m, this.alongFlight(m, f.s), { y: f.y });
+      Object.assign(m, f);
       m.pitch = Math.atan2(m.y - py, Math.hypot(m.x - px, m.z - pz) || 0.001);
       if (m.big && m.t >= m.flight.T) { this.nuclear(m, this.terrain.heightAt(m.x, m.z)); return; }
       if (m.t >= m.flight.T) { m.phase = 2; m.stage = 4; m.t = 0; m.y = 0; m.pitch = -Math.atan(m.flight.slope); this.emit({ e: 'splash', x: r1(m.x), z: r1(m.z) }); }

@@ -2,7 +2,7 @@
 // missile it is after is going to be. A missile in the air follows a path that is already settled, so the
 // meeting point can be worked out when it is fired.
 import { ANTI, clamp } from './constants.js';
-import { flightAt } from './flight.js';
+import { placeAt } from './flight.js';
 
 const START = 70, UP = 0.9; // metres a second as it leaves the water, and seconds until it is at full speed
 // How far it has flown t seconds after leaving the water
@@ -15,7 +15,7 @@ export function curveAt(p, u, o = {}) {
   return o;
 }
 
-export const missileAt = (m, t) => { const f = flightAt(m.flight, t), k = f.s / m.flight.d; return { x: m.sx + (m.tx - m.sx) * k, y: f.y, z: m.sz + (m.tz - m.sz) * k }; };
+export const missileAt = placeAt;
 
 // The first place it can meet missile `m`, starting `wait` seconds from now at x, z. Null if it would come too
 // late or land is in the way.
