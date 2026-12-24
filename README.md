@@ -10,7 +10,7 @@ A 3D multiplayer submarine hunt for 2 to 4 players, in the browser. Everyone com
 2. Send your friends the invite link or the four-letter room code.
 3. Press **Start match** when everyone is in.
 
-**Practise alone** gives you unlimited weapons and three targets that never shoot back: one still, one slow and one fast. They return after you sink them.
+**Practise alone** gives you weapons that refill and three enemies that fight back with torpedoes, missiles, mines and decoys. Each has its own kind of captain, picked at random: a hunter closes in, a hider waits on the sea floor, a missile captain keeps its distance and a trapper lays mines. A sunk enemy is replaced after a few seconds.
 
 The host's browser runs the match, so the host has to keep the tab open. If the host leaves, the match ends.
 

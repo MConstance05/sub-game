@@ -373,26 +373,26 @@ test('practice targets move, stay off the rocks, leave a quiet player alone and 
     for (const t of PRACTICE.targets) {
       const s = g.subs.get(t.id), from = start.get(t.id);
       assert.equal(s.hull, 100, `${t.id} ran aground with seed ${seed}`);
-      if (t.thr > 1) assert.ok(Math.hypot(s.x - from.x, s.z - from.z) > 100, t.id);
+      if (s.captain !== 'ghost') assert.ok(Math.hypot(s.x - from.x, s.z - from.z) > 100, t.id);
     }
-    // The still target has to be found like any other quiet boat
-    const a = g.subs.get('a'), t = g.subs.get('target-still'), shown = () => g.snapshotFor('a').c.find((c) => c.k === 'target-still');
+    // They have to be found like any other quiet boat
+    const a = g.subs.get('a'), t = g.subs.get('enemy-1'), shown = () => g.snapshotFor('a').c.find((c) => c.k === 'enemy-1');
     assert.ok(Math.hypot(a.x - t.x, a.z - t.z) < 700 || !shown(), `seen without a ping with seed ${seed}`);
   }
   const g = new Game({ players: [{ id: 'a' }], terrain: flat, random: seeded(), practice: true });
   g.time = 0;
   const a = g.subs.get('a');
   g.action('a', { a: 'torpedo', hdg: 0 });
-  g.strike(g.subs.get('target-still'), 200, 'a', 'torpedo', 1);
+  g.strike(g.subs.get('enemy-1'), 200, 'a', 'torpedo', 1);
   g.scuttle('a');
   run(g, PRACTICE.respawn + 1);
-  assert.ok(g.subs.get('target-still').alive && g.subs.get('a').alive);
+  assert.ok(g.subs.get('enemy-1').alive && g.subs.get('a').alive);
   assert.equal(g.over, null);
 });
 
 test('practice enemies stay quiet until they hear you, then shoot at you and not each other', () => {
   const fight = (setup, seconds) => {
-    const g = new Game({ players: [{ id: 'a' }], terrain: flat, random: seeded(5), practice: true });
+    const g = new Game({ players: [{ id: 'a' }], terrain: flat, random: seeded(5), practice: true, captains: ['hunter', 'hunter', 'trapper'] });
     g.time = 0; const shots = [], at = []; setup(g);
     const fire = g.fireTorpedo.bind(g); g.fireTorpedo = (s, m) => { shots.push(s.id); at.push(g.time); fire(s, m); };
     const strike = g.strike.bind(g), hits = []; g.strike = (s, d, by, ...r) => { hits.push([by, s.id]); strike(s, d, by, ...r); };
@@ -407,7 +407,7 @@ test('practice enemies stay quiet until they hear you, then shoot at you and not
   for (let i = 1; i < loud.at.length; i++) assert.ok(loud.at[i] - loud.at[i - 1] >= PRACTICE.between - 0.1, 'never two at once');
   assert.ok(loud.hits.every(([, to]) => to === 'a'), JSON.stringify(loud.hits));
 
-  const { g } = fight(() => {}, 0), s = g.subs.get('target-slow'), a = g.subs.get('a');
+  const { g } = fight(() => {}, 0), s = g.subs.get('enemy-2'), a = g.subs.get('a');
   Object.assign(a, { x: 0, z: 0, hdg: 0 }); Object.assign(s, { x: 0, z: -600, y: a.y });
   g.action('a', { a: 'torpedo', hdg: 0, depth: -a.y, lock: s.id });
   let dropped = false; for (let i = 0; i < 30 * 12 && !dropped; i++) { g.tick(1 / 30); dropped = g.decoys.some((d) => d.owner === s.id); }
@@ -591,4 +591,27 @@ test('creeping along the sea floor hides you, and rock hides you until you are v
   q.g.contact('a', 'b').heard = { x: 0, y: -100, z: -2000, at: q.g.time }; q.g.updateContacts();
   assert.equal(q.g.snapshotFor('a').me.cv, 1);
   const low = at(-178, 0, 2000); low.g.updateContacts(); assert.equal(low.g.snapshotFor('b').me.cv, 2);
+});
+test('each practice captain fights in its own way, and all of them stay off the rocks', () => {
+  const play = (captain, seed, thr, seconds = 240) => {
+    const g = new Game({ players: [{ id: 'a' }], terrain: real, random: seeded(seed), practice: true, captains: Array(3).fill(captain) }); g.time = 0;
+    const n = { fireTorpedo: 0, fireMissile: 0, dropMine: 0 }, strike = g.strike.bind(g); let low = 0, count = 0;
+    for (const k of Object.keys(n)) { const f = g[k].bind(g); g[k] = (s, m) => { n[k]++; if (k === 'fireMissile') assert.ok(-s.y <= SUB.missileDepth, 'they rise to launch, as you do'); f(s, m); }; }
+    g.strike = (s, d, by, cause, ...r) => { if (s.id !== 'a') assert.fail(`${captain} ${s.id} hurt by ${by}, ${cause}`); strike(s, d, by, cause, ...r); };
+    run(g, seconds, (i) => {
+      const a = g.subs.get('a'), ahead = [120, 250].some((f) => real.heightAt(a.x + Math.sin(a.hdg) * f, a.z - Math.cos(a.hdg) * f) > a.y - 30 || Math.hypot(a.x + Math.sin(a.hdg) * f, a.z - Math.cos(a.hdg) * f) > 2500);
+      if (i % 30 === 0) { g.input('a', { thr, rud: ahead ? 1 : 0 }); for (const s of g.subs.values()) if (s.target && g.time > 60) { count++; low += g.floorCover(s) >= 0.5; } }
+    });
+    assert.ok(Math.max(...[...g.subs.values()].map((s) => [...g.mines].filter((m) => m.owner === s.id).length)) <= 4, 'four mines each, as you have');
+    return { ...n, low: low / count };
+  };
+  const sum = (captain) => [1, 2, 3].map((k) => play(captain, k * 91, 4)).reduce((a, b) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + b[k]])));
+  const [hunter, ghost, gunner, trapper] = ['hunter', 'ghost', 'gunner', 'trapper'].map(sum);
+  assert.ok(hunter.fireTorpedo > gunner.fireTorpedo, JSON.stringify([hunter, gunner]));
+  assert.ok(gunner.fireMissile > hunter.fireMissile && gunner.fireMissile >= 4, JSON.stringify([hunter, gunner]));
+  assert.ok(trapper.dropMine > hunter.dropMine, JSON.stringify([hunter, trapper]));
+  assert.ok(ghost.low / 3 > 0.5 && hunter.low / 3 < 0.2, JSON.stringify([hunter, ghost]));
+  // Three different ones each time, picked at random
+  const crews = new Set(); for (let k = 1; k < 30; k++) { const g = new Game({ players: [{ id: 'a' }], terrain: flat, random: seeded(k), practice: true }), c = [...g.subs.values()].filter((s) => s.target).map((s) => s.captain); assert.equal(new Set(c).size, 3); crews.add(c.join()); }
+  assert.ok(crews.size > 6);
 });
