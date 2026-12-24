@@ -48,7 +48,8 @@ export function createEffects(scene) {
       void main() {
         float age = uTime - aInfo.x, t = age / aInfo.y;
         if (t > 1.0 || age < 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; } // not in use
-        vK = aInfo.w; vSoot = step(7.5, vK); if (vK > 10.5) { vSoot = -1.0; vK = 2.0; } else if (vK > 9.5) { vSoot = 3.0; vK = 1.0; } else if (vK > 8.5) { vSoot = 2.0; vK = 3.0; } else if (vSoot > 0.5) vK = 2.0; // glow is a white flash, sheet is water running off a hull, mist is fine spray vT = t; vS = fract(aInfo.x * 7.13 + aInfo.z * 3.7);
+        vK = aInfo.w; vSoot = step(7.5, vK); if (vK > 10.5) { vSoot = -1.0; vK = 2.0; } else if (vK > 9.5) { vSoot = 3.0; vK = 1.0; } else if (vK > 8.5) { vSoot = 2.0; vK = 3.0; } else if (vSoot > 0.5) vK = 2.0; // glow is a white flash, sheet is water running off a hull, mist is fine spray
+        vT = t; vS = fract(aInfo.x * 7.13 + aInfo.z * 3.7);
         float drag = vK < 0.5 ? 1.9 : vK > 6.5 ? 1.2 : vK < 1.5 ? 0.25 : vK < 3.5 ? 1.1 : 0.7;
         vec3 p = position + aVel * (1.0 - exp(-drag * age)) / drag;
         if (vK < 0.5) { // small bubbles lag, big ones race ahead, and all of them wander in the wake of the rest
