@@ -132,7 +132,7 @@ export class Hud {
     const ready = me.tubes.filter((q) => q === 0).length;
     const dive = -me.y > SUB.missileDepth;
     const load = LOADS[me.ld] ?? 'torpedo', sub = load === 'tomahawk';
-    if (this.last.load !== load) { this.last.load = load; const e = this.slots.torpedo.el; e.querySelector('svg').outerHTML = icons[load]; e.title = { torpedo: 'Torpedo', tomahawk: 'Tomahawk, fired from a torpedo tube', needle: 'Needle: very fast, turns wide' }[load] + '. Tab changes what is loaded'; }
+    if (this.last.load !== load) { this.last.load = load; const e = this.slots.torpedo.el; e.querySelector('svg').outerHTML = icons[load]; e.title = { torpedo: 'Torpedo', tomahawk: 'Tomahawk, fired from a torpedo tube', needle: 'Needle: very fast, runs dead straight, no homing' }[load] + '. Tab changes what is loaded'; }
     this.slot('torpedo', sub ? me.tk : '∞', ready ? 0 : 1, ready > 0 && (!sub || -me.y <= TOMAHAWK.deepest));
     this.tubes.forEach((e, i) => { const q = me.tubes[i]; e.style.setProperty('--p', 1 - q / TORPEDO.reload); e.className = q === 0 ? 'ready' : ''; });
     this.slot('missile', me.ms, me.mcd / MISSILE.cooldown, me.ms > 0 && me.mcd === 0 && !dive);

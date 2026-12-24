@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 29;
+export const PROTOCOL = 30;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -56,12 +56,14 @@ export const TORPEDO = {
   lag: 2, blind: 80, recover: 3, knuckle: 3, again: 26,
 };
 // The Needle: a rocket torpedo that runs inside a bubble of its own gas, so nothing but its nose touches the water. More
-// than twice as fast, but it turns in a circle about four times as wide, has no wire, barely looks to the side and does not
-// come round again after a miss. It leaves the tube slowly, points itself the right way, and only then lights its rocket.
+// than twice as fast, but the noise deafens it: it can't home, has no wire, and runs dead straight at the point it was
+// given. It leaves the tube slowly, points itself at that point, and only then lights its rocket.
 export const NEEDLE = {
-  ...TORPEDO, speed: 130, life: 26, enableRun: 100, tooClose: 350, turnRate: 0.27, homingTurnRate: 0.27, seekerCone: 0.55,
-  lag: 1.6, blind: 345, again: 5, swing: 0.75, coast: 3.2, thrust: 75, heard: 3500, // swing: how fast it points itself before the rocket lights, at the latest after `coast` seconds
+  ...TORPEDO, speed: 130, life: 26, tooClose: 120, turnRate: 0.2,
+  swing: 0.75, coast: 4.6, thrust: 75, heard: 3500, warn: 30, // swing: how fast it points itself before the rocket lights, at the latest after `coast` seconds; warn: a boat it will pass this near is told
 };
+// Seconds from firing until it is `d` metres from the boat that fired it, when it first has to turn through `turn` radians
+export const needleTime = (d, turn) => Math.max(1.13, Math.abs(turn) / NEEDLE.swing + 0.1) + 0.75 + Math.max(0, d - 80) / NEEDLE.speed;
 export const torpedoOf = (load) => (LOADS[load] === 'needle' ? NEEDLE : TORPEDO);
 // The shooter's camera rides with a torpedo that is this close and certain to sink its target
 export const KILL_CAM = { range: 330, spread: 3, dive: 2.6 };
@@ -69,11 +71,12 @@ export const MISSILE = {
   count: 12, cooldown: 4.5, restock: 20, // one for each hatch on the hull; practice refills the lot when they are gone
   minRange: 350, maxRange: 3600, speed: 200, blast: 85, damage: 62, // two direct hits sink an undamaged boat
 };
-// Every homing torpedo trails a guidance wire. While it holds, the shooter can steer the torpedo, which overrides its own
+// Every torpedo but the Needle trails a guidance wire. While it holds, the shooter can steer the torpedo, which overrides its own
 // homing until `hold` seconds after they let go, and it follows a locked target by the shooter's sonar until it finds
 // it itself. Going faster than `speed`, holding a hard turn or climbing or diving faster than `climb` strains the wires, and after
-// `snap` seconds of it they part. The torpedo then carries on alone.
-export const WIRE = { speed: 9.4, rudder: 0.7, turning: 4, climb: 4.6, snap: 3, hold: 1.2, pitch: 0.55 }; // turning: only above this speed does a hard turn count
+// `snap` seconds of it they part. The wire is `length` metres long, and when it has run out it parts as well. The
+// torpedo then carries on alone, and decoys can fool it.
+export const WIRE = { length: 800, speed: 9.4, rudder: 0.7, turning: 4, climb: 4.6, snap: 3, hold: 1.2, pitch: 0.55 }; // turning: only above this speed does a hard turn count
 // Whales and cargo ships, which clutter what you hear
 export const TRAFFIC = {
   edge: 3150, seen: 250, // where ships come and go, and from how near you see what is making a sound
@@ -83,7 +86,7 @@ export const TRAFFIC = {
 export const seaRoom = WORLD.battleRadius - 150; // whales turn back here
 // What the torpedo tubes can be loaded with, in the order the key steps through. All tubes hold the same kind.
 export const LOADS = ['torpedo', 'tomahawk', 'needle'];
-export const SWAP = { undo: 3 }; // changing takes as long as a reload. Pressed again within this many seconds, the first kind is still in the tubes
+export const SWAP = { undo: 3 }; // changing takes as long as a reload. Coming back round to the first kind within this many seconds of the last press, it is still in the tubes
 // A Tomahawk leaves a tube in a capsule that climbs to the surface by itself, and only there does the missile come out.
 // So it can be fired from deep down, and it shows where the capsule came up and not where the boat is. It skims the
 // sea, climbs over any land in its way, and dives on its target. It hits as hard as the missiles in the hatches.

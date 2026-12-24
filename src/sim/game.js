@@ -172,7 +172,7 @@ export class Game {
       x: s.x + sin * f + cos * side * 2.5, y: s.y + Math.sin(s.pitch) * f, z: s.z - cos * f + sin * side * 2.5,
       hdg: s.hdg, pitch: s.pitch, v: Math.max(14, s.v + 8), age: 0, run: 0,
       cmd: wrapAngle(m.hdg), depthY: Number.isFinite(m.depth) ? clamp(-m.depth, -430, -4) : Math.min(-4, s.y),
-      lock: typeof m.lock === 'string' && m.lock !== s.id ? m.lock : null, mine: this.mines.find((q) => `m${q.id}` === m.lock && q.known.get(s.id) >= 2) ?? null, to: [m.x, m.y, m.z].every(Number.isFinite) ? { x: m.x, y: clamp(m.y, -430, -4), z: m.z } : null, slope: null, target: null, decoy: null, pod: 0, fooledBy: new Set(), lost: 0, held: 0, wire: !fast && Math.abs(s.v) <= WIRE.speed, fast, lit: false,
+      lock: typeof m.lock === 'string' && m.lock !== s.id ? m.lock : null, mine: this.mines.find((q) => `m${q.id}` === m.lock && q.known.get(s.id) >= 2 && !fast) ?? null, to: [m.x, m.y, m.z].every(Number.isFinite) ? { x: m.x, y: clamp(m.y, -430, -4), z: m.z } : null, slope: null, target: null, decoy: null, pod: 0, fooledBy: new Set(), lost: 0, held: 0, wire: !fast && Math.abs(s.v) <= WIRE.speed, fast, lit: false,
     });
     s.transient = 0.35;
     this.emit({ e: 'launch', x: r1(s.x), z: r1(s.z), own: s.id }, this.hearing(s, 1800, true));
@@ -181,13 +181,13 @@ export class Game {
   // Empties the tubes and loads the next kind, which takes as long as any reload
   changeLoad(s) {
     if (s.quietOn || s.quiet > 0) return; // too noisy for silent running
-    if (s.swap && this.time - s.swap.at < SWAP.undo) { s.load = s.swap.load; s.tubes = s.swap.tubes; s.swap = null; } else {
-      let next = s.load;
-      do next = (next + 1) % LOADS.length; while (LOADS[next] === 'tomahawk' && s.tomahawks <= 0);
-      if (next === s.load) return;
-      s.swap = { at: this.time, load: s.load, tubes: [...s.tubes] };
-      s.load = next; s.tubes = s.tubes.map(() => TORPEDO.reload);
-    }
+    let next = s.load;
+    do next = (next + 1) % LOADS.length; while (LOADS[next] === 'tomahawk' && s.tomahawks <= 0);
+    const was = s.swap && this.time - s.swap.at < SWAP.undo ? s.swap : { load: s.load, tubes: [...s.tubes] }; // pressed again quickly it goes on to the next kind
+    if (next === s.load) return;
+    s.load = next;
+    if (next === was.load) { s.tubes = was.tubes; s.swap = null; } // back where it began: nothing was unloaded yet
+    else { s.swap = { ...was, at: this.time }; s.tubes = s.tubes.map(() => TORPEDO.reload); }
     this.emit({ e: 'load', k: s.load }, [s.id]);
   }
 
@@ -640,9 +640,10 @@ export class Game {
     t.target = t.decoy = t.mine = t.search = t.course = t.slope = t.to = null; t.lost = t.rest = 0; t.held = WIRE.hold;
     t.cmd = t.hdg; t.depthY = t.y;
   }
+  endOfWire(t) { t.wire = false; this.emit({ e: 'wireCut', end: 1 }, [t.owner]); }
   // What the boat does to the wires of the torpedoes it has out
   workWires(s, dt) {
-    const mine = this.torpedoes.filter((t) => t.wire && t.owner === s.id);
+    const mine = this.torpedoes.filter((t) => t.wire && t.owner === s.id && (t.run < WIRE.length || this.endOfWire(t)));
     if (!mine.length) { s.strain = 0; return; }
     const hard = Math.abs(s.v) > WIRE.speed || Math.abs(s.vy) > WIRE.climb || (Math.abs(s.rud) > WIRE.rudder && Math.abs(s.v) > WIRE.turning);
     s.strain = Math.max(0, s.strain + (hard ? dt : -dt) / WIRE.snap);
@@ -930,7 +931,7 @@ export class Game {
     t.age += dt;
     t.v = dark ? Math.max(15, t.v - 6 * dt) : Math.min(N.speed, t.v + (t.fast ? N.thrust : 22) * dt);
     let wantHdg = t.cmd;
-    let wantPitch = clamp((t.depthY - t.y) * (t.fast ? 0.005 : 0.012), -0.5, 0.5);
+    let wantPitch = clamp((t.depthY - t.y) * 0.012, -0.5, 0.5);
     let turn = dark ? N.swing : N.turnRate;
     // Fired by hand it makes for the point under the cursor, up or down, and carries on along the same line
     if (t.to) {
@@ -949,7 +950,7 @@ export class Game {
       const q = this.subs.get(t.lock), lead = Math.min(20, Math.hypot(q.x - t.x, q.z - t.z) / t.v);
       wantHdg = t.cmd = bearingTo(t.x, t.z, q.x + Math.sin(q.hdg) * q.v * lead, q.z - Math.cos(q.hdg) * q.v * lead); t.depthY = q.y;
     }
-    if (t.run > N.enableRun && !t.mine && !t.held) {
+    if (t.fast) { if (t.lit) this.lookAhead(t); } else if (t.run > N.enableRun && !t.mine && !t.held) {
       this.seek(t, dt);
       const target = t.decoy ? podAt(t.decoy, t.pod, t.decoy.age, this.terrain) : (t.target && this.subs.get(t.target));
       if (target) {
@@ -980,7 +981,8 @@ export class Game {
     }
     t.hdg = wrapAngle(t.hdg + clamp(wrapAngle(wantHdg - t.hdg), -turn * dt, turn * dt));
     t.pitch = clamp(t.pitch + clamp(wantPitch - t.pitch, -turn * dt, turn * dt), -1, 1);
-    if (dark && ((t.age > 1.1 && Math.abs(wrapAngle(wantHdg - t.hdg)) < 0.03) || t.age > N.coast)) { t.lit = true; this.emit({ e: 'lit', i: t.id, x: r1(t.x), y: r1(t.y), z: r1(t.z), own: t.owner }, this.hearing(this.subs.get(t.owner) ?? t, N.heard, true)); }
+    if (dark && ((t.age > 1.1 && Math.abs(wrapAngle(wantHdg - t.hdg)) < 0.03) || t.age > N.coast)) { // from here on it holds this line
+      t.lit = true; t.cmd = wantHdg; t.slope = t.to ? wantPitch : 0; t.to = null; this.emit({ e: 'lit', i: t.id, x: r1(t.x), y: r1(t.y), z: r1(t.z), own: t.owner }, this.hearing(this.subs.get(t.owner) ?? t, N.heard, true)); }
     const cp = Math.cos(t.pitch), step = t.v * dt;
     t.x += Math.sin(t.hdg) * cp * step;
     t.y = Math.min(-2, t.y + Math.sin(t.pitch) * step);
@@ -1011,11 +1013,24 @@ export class Game {
     if (t.age > Math.min(N.life, t.until ?? N.life) || Math.hypot(t.x, t.z) > WORLD.half - 50) t.dead = true;
   }
 
+  // A Needle steers by nothing, but whoever it will hit, or only just miss, hears it coming. `kill` asks for a sure hit
+  lookAhead(t, kill) {
+    const cp = Math.cos(t.pitch), v = [Math.sin(t.hdg) * cp * t.v, Math.sin(t.pitch) * t.v, -Math.cos(t.hdg) * cp * t.v]; let best = null, soon = 9;
+    for (const s of this.subs.values()) {
+      if (!s.alive || this.sameSide(s.id, t.owner)) continue;
+      const u = [v[0] - Math.sin(s.hdg) * s.v, v[1] - s.vy, v[2] + Math.cos(s.hdg) * s.v], d = [s.x - t.x, s.y - t.y, s.z - t.z], when = (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / Math.max(1, u[0] ** 2 + u[1] ** 2 + u[2] ** 2);
+      if (when > 0 && when < soon && this.hullPoint(s, t.x + u[0] * when, t.y + u[1] * when, t.z + u[2] * when).d < (kill ? SUB.radius : NEEDLE.warn)) { best = s.id; soon = when; }
+    }
+    if (kill) return best;
+    if (best && best !== t.target) this.emit({ e: 'homing' }, [best]);
+    t.target = best;
+  }
+
   // True while a torpedo is close to a sub that even its weakest hit would sink
   killShot(t) {
     const N = t.fast ? NEEDLE : TORPEDO;
     const s = !t.decoy && t.target && this.subs.get(t.target);
-    return !!s && s.alive && s.hull <= N.damage - KILL_CAM.spread && Math.hypot(s.x - t.x, s.y - t.y, s.z - t.z) < KILL_CAM.range;
+    return !!s && s.alive && (!t.fast || this.lookAhead(t, true) === s.id) && s.hull <= N.damage - KILL_CAM.spread && Math.hypot(s.x - t.x, s.y - t.y, s.z - t.z) < KILL_CAM.range;
   }
 
   // The sub that a missile in its final dive is about to sink, if the weakest hit it can expect is enough
@@ -1035,16 +1050,16 @@ export class Game {
 
   // The torpedo no longer knows where its target is. It runs on, then turns back towards where that was and searches.
   shake(t) {
-    const N = t.fast ? NEEDLE : TORPEDO;
+    const N = TORPEDO;
     if (!t.target) return;
     const s = this.subs.get(t.target);
     if (s?.alive) this.emit({ e: 'shook' }, [t.target]);
     t.target = null; t.course = null; t.rest = N.recover; t.until ??= t.age + N.again;
-    t.search = s && !t.fast ? { x: s.x, y: s.y, z: s.z } : null;
+    t.search = s ? { x: s.x, y: s.y, z: s.z } : null;
   }
 
   seek(t, dt) {
-    const N = t.fast ? NEEDLE : TORPEDO;
+    const N = TORPEDO;
     if ((t.rest = Math.max(0, (t.rest ?? 0) - dt)) > 0) return;
     const sees = (o, range, cone) => {
       const d = Math.hypot(o.x - t.x, o.y - t.y, o.z - t.z);
@@ -1397,8 +1412,8 @@ export class Game {
       }),
       tp: this.torpedoes.filter((t) => near(t, t.lit ? torpRange * 2 : torpRange)).map((t) => ({
         i: t.id, o: t.owner === id ? 1 : 0, x: r1(t.x), y: r1(t.y), z: r1(t.z), h: r3(t.hdg), p: r3(t.pitch),
-        ...(t.wire && t.owner === id ? { wr: 1 } : {}), ...(t.fast ? { nd: t.lit ? 2 : 1 } : {}),
-        hm: t.target && (t.target === id || t.owner === id) ? 1 : 0,
+        ...(t.wire && t.owner === id ? { wr: Math.max(1, Math.ceil((WIRE.length - t.run) / 20) * 20) } : {}), ...(t.fast ? { nd: t.lit ? 2 : 1 } : {}),
+        hm: t.target && (t.target === id || (t.owner === id && !t.fast)) ? 1 : 0,
         ...(t.kill && t.owner === id ? { ks: t.target } : {}), // only the shooter is told
       })),
       ml: this.missiles.filter((m) => m.phase > 0 || near(m, 900)).map((m) => ({

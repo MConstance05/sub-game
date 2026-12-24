@@ -6,7 +6,7 @@ import { buildTerrain } from '../src/sim/terrain.js';
 import { Game } from '../src/sim/game.js';
 import { Room } from '../src/sim/room.js';
 import { Filler } from '../src/net/slim.js';
-import { ROUND, SUB, TORPEDO, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, LISTEN, ARRAY, THROTTLES, TOMAHAWK, LOADS, bearingTo, wrapAngle } from '../src/sim/constants.js';
+import { ROUND, SUB, TORPEDO, needleTime, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, LISTEN, ARRAY, THROTTLES, TOMAHAWK, LOADS, bearingTo, wrapAngle } from '../src/sim/constants.js';
 
 const real = buildTerrain();
 const flat = { heightAt: () => -400, lineBlocked: () => false };
@@ -1080,7 +1080,7 @@ test('a Tomahawk climbs to the surface in its capsule, comes out there and hits 
 
 test('changing what the tubes hold can be undone at once, is refused in silent running, and the last Tomahawk brings torpedoes back', () => {
   const { g, a } = duel({ distance: 2300 }), load = () => g.action('a', { a: 'load' }), full = [0, 0, 0, 0];
-  load(); run(g, 1); load(); assert.equal(a.load, 0); assert.deepEqual(a.tubes, full);
+  load(); run(g, 1); load(); assert.equal(LOADS[a.load], 'needle'); run(g, 1); load(); assert.equal(a.load, 0); assert.deepEqual(a.tubes, full);
   g.action('a', { a: 'quiet' }); load(); assert.equal(a.load, 0); g.action('a', { a: 'quiet' }); run(g, 5);
   load(); run(g, 23); for (let i = 0; i < 4; i++) g.action('a', { a: 'torpedo', x: 0, z: 1500 });
   assert.equal(g.missiles.length, 4); assert.equal(a.load, 0); load(); assert.equal(LOADS[a.load], 'needle'); load(); run(g, 23); assert.deepEqual(a.tubes, full);
@@ -1139,7 +1139,7 @@ test('a satellite report misses a submarine running silent below 100 m, and only
 test('a torpedo on its wire can be steered, pulled off a decoy and sent to a place, until the wire snaps', () => {
   const { g, a } = duel({ distance: 3000 });
   g.action('a', { a: 'torpedo', hdg: 0, depth: 60 }); run(g, 4);
-  const [t] = g.torpedoes; assert.ok(t.wire); assert.equal(g.snapshotFor('a').tp[0].wr, 1); assert.equal(g.snapshotFor('b').tp.find((q) => q.wr), undefined);
+  const [t] = g.torpedoes; assert.ok(t.wire); assert.ok(g.snapshotFor('a').tp[0].wr > 500); assert.equal(g.snapshotFor('b').tp.find((q) => q.wr), undefined);
   t.decoy = { spent: false, life: 9, age: 2, x: 0, y: -60, z: -900 };
   g.input('a', { fish: t.id, frud: 1, fdive: -1 }); run(g, 2);
   assert.equal(t.decoy, null); assert.ok(t.hdg > 0.5); assert.ok(t.y < -65);
@@ -1228,23 +1228,31 @@ test('a Tomahawk leaves the tube running ahead, curves up smoothly and lights it
   }
 });
 
-test('a Needle points itself, lights its rocket, runs far faster than a torpedo, has no wire and does not come back after a miss', () => {
-  const { g, a, b } = duel({ distance: 1500 }); a.load = LOADS.indexOf('needle'); Object.assign(b, { v: 0, thr: 1 });
-  g.action('a', { a: 'torpedo', hdg: 0.3, depth: 60 }); const [t] = g.torpedoes; assert.ok(!t.wire);
+const leadOn = (a, b) => { let x = b.x, z = b.z; for (let i = 0; i < 6; i++) { const q = needleTime(Math.hypot(x - a.x, z - a.z), wrapAngle(bearingTo(a.x, a.z, x, z) - a.hdg)); x = b.x + Math.sin(b.hdg) * b.v * q; z = b.z - Math.cos(b.hdg) * b.v * q; } return { x, y: b.y, z, hdg: bearingTo(a.x, a.z, x, z) }; };
+test('a Needle points itself, lights its rocket and runs dead straight past boats and decoys', () => {
+  const { g, a, b } = duel({ distance: 1500 }); a.load = LOADS.indexOf('needle'); Object.assign(b, { v: 0, thr: 1, x: a.x + 60, z: a.z - 700, y: -60, orderY: -60 });
+  g.action('a', { a: 'torpedo', hdg: 0.3, x: a.x + 300, y: -110, z: a.z - 970, lock: 'b' }); const [t] = g.torpedoes; assert.ok(!t.wire);
   run(g, 0.5); assert.ok(!t.lit && t.v < 25); assert.equal(g.snapshotFor('a').tp[0].nd, 1);
-  run(g, 4); assert.ok(t.lit && t.v > 120); assert.equal(g.snapshotFor('a').tp[0].nd, 2);
-  const h = t.hdg; Object.assign(t, { cmd: h + 1.5, to: null }); run(g, 1); const turned = Math.abs(wrapAngle(t.hdg - h)); const wider = 130 / turned / (TORPEDO.speed / TORPEDO.turnRate); assert.ok(wider > 3.6 && wider < 4.2, `${wider}`);
-  t.target = 'b'; g.shake(t); assert.equal(t.search, null);
+  run(g, 2.5); assert.ok(t.lit && t.v > 100); assert.equal(g.snapshotFor('a').tp[0].nd, 2);
+  const h = t.hdg, p = t.pitch; let near = 1e9; assert.ok(p < 0);
+  run(g, 6, () => { if (!t.dead) { near = Math.min(near, Math.hypot(t.x - a.x - 300, t.y + 110, t.z - a.z + 970)); assert.ok(Math.abs(wrapAngle(t.hdg - h)) < 1e-6 && Math.abs(t.pitch - p) < 1e-6); } });
+  assert.ok(near < 12, `${near}`); assert.equal(b.hull, SUB.hull);
 });
 
-test('a Needle hits a boat that keeps going straight, and mostly misses one that turns hard and dives in time', () => {
-  let straight = 0, dodged = 0;
+test('a Needle hits a boat that keeps going straight, warns it, and misses one that turns away', () => {
+  let straight = 0, dodged = 0, told = 0;
   for (let n = 0; n < 60; n++) for (const dodge of [false, true]) {
     const { g, a, b } = duel({ distance: 1200, random: seeded(n * 53 + 7) }); a.load = LOADS.indexOf('needle'); Object.assign(b, { hdg: n, thr: 5, v: SUB.vmax, y: -110, orderY: -110 });
-    let x = b.x - a.x, z = b.z - a.z; for (let i = 0; i < 5; i++) { const q = Math.hypot(x, z) / 127 + 1.5; x = b.x - a.x + Math.sin(b.hdg) * b.v * q; z = b.z - a.z - Math.cos(b.hdg) * b.v * q; }
-    g.action('a', { a: 'torpedo', hdg: Math.atan2(x, -z), depth: 110, lock: 'b' }); const [t] = g.torpedoes;
-    run(g, 20, () => { if (t.target === 'b' && dodge) { g.input('b', { thr: 5, rud: 1 }); b.orderY = -200; } else g.input('b', { thr: 5 }); });
-    if (b.hull < 100) dodge ? dodged++ : straight++;
+    g.action('a', { a: 'torpedo', depth: 110, lock: 'b', ...leadOn(a, b) }); const [t] = g.torpedoes; let heard = false;
+    run(g, 20, () => { heard ||= t.target === 'b'; if (heard && dodge) { g.input('b', { thr: 5, rud: 1 }); b.orderY = -200; } else g.input('b', { thr: 5 }); });
+    if (heard) told++; if (b.hull < 100) dodge ? dodged++ : straight++;
   }
-  assert.ok(straight > 45, `${straight}`); assert.ok(dodged < 28, `${dodged}`);
+  assert.ok(straight > 45, `${straight}`); assert.ok(dodged < 28, `${dodged}`); assert.ok(told > 100, `${told}`);
+});
+
+test('the guidance wire runs out after 800 m, and then a decoy can fool the torpedo', () => {
+  const { g, a } = duel({ distance: 3000 }); g.action('a', { a: 'torpedo', hdg: 0, depth: 60 }); const [t] = g.torpedoes; let end = 0, ended = 0;
+  run(g, 25, () => { if (!t.wire && !end) end = t.run; ended += g.takeEvents().filter((e) => e.ev.e === 'wireCut' && e.ev.end).length; });
+  assert.ok(end >= 800 && end < 805, `${end}`); assert.equal(ended, 1); assert.ok(!t.dead);
+  g.input('a', { fish: t.id, frud: 1 }); const h = t.hdg; run(g, 1); assert.ok(Math.abs(wrapAngle(t.hdg - h)) < 0.05);
 });
