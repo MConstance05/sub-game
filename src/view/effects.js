@@ -35,7 +35,7 @@ function fizzTexture() {
   return t;
 }
 
-export function createEffects(scene) {
+export function createEffects(scene, terrain) {
   shared.uFizz.value ??= fizzTexture();
   const geo = new THREE.BufferGeometry();
   const attr = (name, size) => { const a = new THREE.BufferAttribute(new Float32Array(MAX * size), size); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(name, a); return a; };
@@ -239,7 +239,7 @@ export function createEffects(scene) {
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, q = Math.sqrt(Math.random()) * r; emit('foam', x + Math.cos(a) * q, 0.3, z + Math.sin(a) * q, Math.cos(a) * 3, 0, Math.sin(a) * 3, rand(3, 9), rand(5, 11), 1.4, 0.4); }
   }
 
-  const cloud = createCloud(scene);
+  const cloud = createCloud(scene, terrain);
   // A nuclear burst on the surface: a blinding flash, a cloud that climbs and rolls over into a cap (nuclear.js), a wall of mist racing out across the sea, and a shock that goes down into the water
   function nuclear(x, y, z) {
     const ring = (n, make) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28; make(Math.cos(a), Math.sin(a), Math.random()); } }, top = Math.max(y, 0);

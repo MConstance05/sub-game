@@ -33,19 +33,20 @@ function billows() {
 function cloudMaterial() {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, glslVersion: THREE.GLSL3,
-    uniforms: { uSun: { value: SUN }, uFog: shared.uFog, uFogDensity: shared.uFogDensity, uLumps: { value: billows() }, uAt: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector4(1, 1, 1, 1) }, uStem: { value: new THREE.Vector3(1, 1, 0) }, uHeat: { value: new THREE.Vector4() }, uGone: { value: 0 }, uBound: { value: new THREE.Vector2(1, 1) }, uAge: { value: 0 }, uSteps: { value: 44 } },
+    uniforms: { uSun: { value: SUN }, uFog: shared.uFog, uFogDensity: shared.uFogDensity, uLumps: { value: billows() }, uAt: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector4(1, 1, 1, 1) }, uStem: { value: new THREE.Vector3(1, 1, 0) }, uHeat: { value: new THREE.Vector4() }, uGone: { value: 0 }, uBound: { value: new THREE.Vector2(1, 1) }, uAge: { value: 0 }, uFoot: { value: 0 }, uSteps: { value: 44 } },
     vertexShader: /* glsl */ `
-      uniform vec3 uAt; uniform vec2 uBound; out vec3 vRay;
+      uniform vec3 uAt; uniform vec2 uBound; uniform float uFoot; out vec3 vRay;
       void main() {
-        vec3 c = (viewMatrix * vec4(uAt + vec3(0.0, uBound.y * 0.5, 0.0), 1.0)).xyz; float r = length(vec2(uBound.x, uBound.y * 0.5)) * 1.12, near = max(-c.z, 0.0);
+        vec3 c = (viewMatrix * vec4(uAt + vec3(0.0, (uBound.y + uFoot) * 0.5, 0.0), 1.0)).xyz; float r = length(vec2(uBound.x, (uBound.y - uFoot) * 0.5)) * 1.12, near = max(-c.z, 0.0);
         vec3 v = length(c) < r * 1.35 ? vec3(position.xy * 4.0, -2.0) : vec3(c.xy + position.xy * r * 1.45, c.z);
         vRay = transpose(mat3(viewMatrix)) * v;
         gl_Position = projectionMatrix * vec4(v, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       precision highp sampler3D;
-      uniform sampler3D uLumps; uniform vec3 uSun, uAt, uStem, uFog; uniform vec4 uSize, uHeat; uniform vec2 uBound; uniform float uGone, uAge, uFogDensity, uSteps; in vec3 vRay; out vec4 outColor;
-      // uSize: height of the ring, its radius, its thickness, how far it has rolled. uStem: width, height it has reached, how far it has risen
+      uniform sampler3D uLumps; uniform vec3 uSun, uAt, uStem, uFog; uniform vec4 uSize, uHeat; uniform vec2 uBound; uniform float uGone, uAge, uFoot, uFogDensity, uSteps; uniform mat4 projectionMatrix; in vec3 vRay; out vec4 outColor;
+      // uSize: height of the ring, its radius, its thickness, how far it has rolled. uStem: width, height it has reached, how far it has risen. uFoot: where the
+      // stem ends, measured from where it went off. After a blast on a hill the smoke rolls down to the sea.
       // x: how thick the cloud is here. y: how near the hot heart of the ring. z: about how far it is to the cloud. w: from the creases (0) to the tops of the billows (1)
       vec4 cloud(vec3 p, bool fine) {
         float r = length(p.xz); vec2 dir = p.xz / max(r, 0.01), t = vec2(r - uSize.y, (p.y - uSize.x) * 1.12);
@@ -54,7 +55,7 @@ function cloudMaterial() {
         vec3 at = vec3(dir * (uSize.y + q.x), q.y).xzy / uSize.z;
         float ring = away - uSize.z, dome = (length(vec3(p.x, (p.y - uSize.x - uSize.z * 0.1) * 1.55, p.z)) - uSize.y - uSize.z * 0.62) * 0.8;
         float cap = min(ring, dome), up = clamp(p.y / max(uSize.x, 1.0), 0.0, 1.0);
-        float wide = uStem.x * (1.0 + 1.5 * exp(-p.y / (uStem.x * 1.3)) + 0.55 * smoothstep(0.6, 1.0, up)) , stem = max(r - wide, p.y - uStem.y);
+        float wide = uStem.x * (1.0 + 1.5 * exp(-max(p.y - uFoot, 0.0) / (uStem.x * 1.3)) + 0.55 * smoothstep(0.6, 1.0, up)) , stem = max(r - wide, max(p.y - uStem.y, uFoot - p.y));
         float k = smoothstep(-0.5, 0.5, (stem - cap) / (uSize.z * 0.5)); // 1 in the cap, 0 in the stem
         vec3 low = vec3(p.x, p.y - uStem.z, p.z) / (uStem.x * 2.2);
         float n = mix(texture(uLumps, low * 0.55).r, texture(uLumps, at * 0.42).r, k);
@@ -64,10 +65,10 @@ function cloudMaterial() {
       }
       vec3 hot(float h) { return mix(mix(vec3(0.5, 0.07, 0.01), vec3(1.0, 0.36, 0.07), smoothstep(0.05, 0.4, h)), vec3(1.0, 0.93, 0.76), smoothstep(0.4, 1.0, h)); }
       void main() {
-        vec3 ray = normalize(vRay), eye = cameraPosition - uAt, lo = vec3(-uBound.x, 0.0, -uBound.x), hi = vec3(uBound.x, uBound.y, uBound.x);
+        vec3 ray = normalize(vRay), eye = cameraPosition - uAt, lo = vec3(-uBound.x, uFoot - 40.0, -uBound.x), hi = vec3(uBound.x, uBound.y, uBound.x);
         vec3 a = (lo - eye) / ray, b = (hi - eye) / ray, n = min(a, b), f = max(a, b);
         float from = max(max(n.x, n.y), max(n.z, 0.0)), to = min(f.x, min(f.y, f.z)); if (to <= from) discard;
-        float least = uSize.z * 2.6 / uSteps, ds = least, t = from + ds * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), left = 1.0, far = 0.0;
+        float least = uSize.z * 2.6 / uSteps, ds = least, t = from + ds * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), left = 1.0, far = 0.0, front = -1.0;
         vec3 sum = vec3(0.0); float thick = 9.0 / uSize.z, reach = uSize.z * 0.2;
         for (float i = 0.0; i < uSteps * 1.6; i++) { if (t > to) break;
           vec3 p = eye + ray * t; vec4 c = cloud(p, true); ds = c.x > 0.01 ? least * (0.8 + 0.4 * c.x) : max(least * 0.8, c.z * 0.5);
@@ -77,11 +78,12 @@ function cloudMaterial() {
             vec3 white = mix(mix(vec3(0.13, 0.15, 0.19), vec3(0.27, 0.31, 0.38), up) * (0.5 + 1.15 * c.w), vec3(1.0, 0.95, 0.87), lit); white = mix(white, white * vec3(0.92, 0.76, 0.6), uHeat.z);
             float h = clamp(c.y * uHeat.y + uHeat.x, 0.0, 1.0);
             vec3 col = white * (1.0 - uHeat.w) + hot(h) * h * h * uHeat.w * 2.6 + vec3(1.0, 0.45, 0.16) * c.y * uHeat.w * 0.35;
-            float o = 1.0 - exp(-c.x * thick * ds); sum += col * o * left; far += t * o * left; left *= 1.0 - o; if (left < 0.02) break;
+            float o = 1.0 - exp(-c.x * thick * ds); sum += col * o * left; far += t * o * left; left *= 1.0 - o; if (front < 0.0 && left < 0.75) front = t; if (left < 0.02) break;
           }
           t += ds;
         }
         float o = 1.0 - left; if (o < 0.004) discard;
+        vec4 clip = projectionMatrix * viewMatrix * vec4(cameraPosition + ray * (front > 0.0 ? front : far / o), 1.0); gl_FragDepth = clamp(clip.z / clip.w * 0.5 + 0.5, 0.0, 1.0); // so that rock stands in front of the smoke or inside it
         vec3 col = sum / o; float haze = exp(-pow(far / o * uFogDensity, 2.0));
         outColor = vec4(mix(uFog, col, haze), min(1.0, o * 1.03) * (1.0 - smoothstep(0.6, 1.0, uGone)));
       }`,
@@ -102,7 +104,7 @@ const glareMaterial = () => new THREE.ShaderMaterial({
   fragmentShader: 'varying vec2 vP; uniform vec2 uA; void main() { float r = length(vP), rim = 1.0 - smoothstep(0.55, 1.0, r), core = 1.0 - smoothstep(0.055, 0.1, r), halo = 0.03 / (r * r + 0.022); vec3 c = mix(vec3(1.0, 0.62, 0.3), vec3(1.0, 0.97, 0.9), clamp(uA.y, 0.0, 1.0)); gl_FragColor = vec4((c * halo + vec3(1.0, 0.98, 0.94) * core * 2.0) * rim * uA.x, 1.0); }',
 });
 
-export function createCloud(scene) {
+export function createCloud(scene, terrain) {
   const square = new THREE.PlaneGeometry(2, 2), bowl = new THREE.SphereGeometry(1, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2), live = [];
   const end = (c) => { scene.remove(c.o, c.dome, c.glare); c.glare.material.dispose(); c.o.material.dispose(); c.dome.material.dispose(); };
   const shape = (c) => {
@@ -112,16 +114,19 @@ export function createCloud(scene) {
     u.uStem.value.set(20 + 26 * grown, Math.min(height - c.y, 40 + s * 95), 300 * (1 - Math.exp(-s / 8)));
     // It begins as a ball of white light, cools to orange deep inside, and ends as plain cloud
     u.uHeat.value.set(1.2 * Math.exp(-s / 1.1), 1.35 * Math.exp(-s / 7), 0.55 * soft(1, 4, s) * (1 - soft(8, 20, s)), Math.min(1, 1.25 * Math.exp(-s / 5.5)));
-    u.uGone.value = soft(26, LAST, s); u.uAge.value = s;
+    u.uGone.value = soft(26, LAST, s); u.uAge.value = s; u.uFoot.value = -c.y * soft(0.4, 4, s) - 14;
     u.uBound.value.set(wide + thick * 1.75, height - c.y + thick * 1.75);
     c.dome.visible &&= s < 2.6; c.dome.scale.setScalar(60 + 390 * s); c.dome.material.uniforms.uA.value = 0.6 * soft(0.15, 0.5, s) * (1 - soft(0.7, 2.5, s));
-    c.glare.visible &&= s < 3.2; c.glare.scale.setScalar(700 + 420 * soft(0, 0.5, s)); c.glare.position.y = height; c.glare.material.uniforms.uA.value.set(1.5 * Math.min(1, s / 0.05 + 0.4) * Math.exp(-((s / 1.35) ** 2) * 1.6), Math.exp(-s / 1.1) * 1.3);
+    c.glare.visible &&= s < 3.2; c.glare.scale.setScalar(700 + 420 * soft(0, 0.5, s)); c.glare.position.y = height; c.bright = 1.5 * Math.min(1, s / 0.05 + 0.4) * Math.exp(-((s / 1.35) ** 2) * 1.6); c.glare.material.uniforms.uA.value.y = Math.exp(-s / 1.1) * 1.3;
   };
   return {
     start(x, y, z) {
       const o = new THREE.Mesh(square, cloudMaterial()), dome = new THREE.Mesh(bowl, domeMaterial()), glare = new THREE.Mesh(square, glareMaterial());
       o.frustumCulled = false; o.renderOrder = 5.5; o.material.uniforms.uAt.value.set(x, y, z); dome.position.set(x, y, z); dome.renderOrder = 5.4; glare.position.set(x, y, z); glare.frustumCulled = false; glare.renderOrder = 9;
-      const c = { o, dome, glare, y, t: 0 }; shape(c); scene.add(o, dome, glare); live.push(c);
+      const c = { o, dome, glare, y, t: 0 }; shape(c); scene.add(o, dome, glare);
+      // Behind an island only its glow reaches round the rock
+      glare.onBeforeRender = (r, sc, cam) => { const p = cam.position, q = glare.position; glare.material.uniforms.uA.value.x = c.bright * (terrain?.lineBlocked(p.x, p.y, p.z, q.x, q.y + 30, q.z) ? 0.22 : 1); };
+      live.push(c);
     },
     update(dt, under, steps) {
       for (let i = live.length - 1; i >= 0; i--) { const c = live[i]; c.t += dt; if (c.t > LAST) { end(c); live.splice(i, 1); continue; } shape(c); c.o.visible = !under; c.dome.visible = !under && c.t < 2.6; c.glare.visible = !under && c.t < 3.2; c.o.material.uniforms.uSteps.value = steps; }

@@ -56,7 +56,7 @@ export class Stage {
     this.survey = createSurvey(this.scene, terrain, seabed.userData.rocks);
     this.echoes = createEchoes(this.scene, terrain, this.sonar);
     await step(0.85, 'Mixing the bubbles');
-    this.effects = createEffects(this.scene);
+    this.effects = createEffects(this.scene, terrain);
     this.breakup = createBreakup(this);
 
     this.waterline = createWaterline(this.renderer);
