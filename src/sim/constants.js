@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 13;
+export const PROTOCOL = 14;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -56,6 +56,9 @@ export const MISSILE = {
   minRange: 350, maxRange: 3600, speed: 200, blast: 85, damage: 42,
 };
 export const DECOY = { count: 5, cooldown: 12, life: 22, range: 450, chance: 0.72, fade: 1.5 };
+// Hiding in the terrain. Creeping close to the sea floor blurs a boat into the echoes and the noise coming off it.
+// Anyone this `near` is always found, or only once `close` when there is rock in between: sound finds its way round that near.
+export const COVER = { floor: 25, fade: 15, speed: 0.3, hear: 0.55, ping: 0.6, near: 260, close: 100, remember: 20 };
 export const PING = { cooldown: 12, range: 2600, soundSpeed: 1500 };
 // The points of light a ping leaves last `linger` seconds if you lie still, and wear off up to 1 + `rush` times
 // faster as you speed up. On a submarine they wear off as much again for its own speed.

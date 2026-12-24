@@ -568,3 +568,27 @@ test('a torpedo locked on a known mine clears it', () => {
     assert.equal(g.mines.length, 0, `${off}`); assert.equal(b.hull, 100);
   }
 });
+test('creeping along the sea floor hides you, and rock hides you until you are very close', () => {
+  const ground = { heightAt: () => -200, lineBlocked: () => false };
+  const at = (y, v, distance, terrain = ground) => {
+    const { g, a, b } = duel({ terrain, distance }); // a listens, b hides
+    Object.assign(a, { x: 0, z: 0, y: -100, v: 0, hdg: 0, orderY: -100 }); Object.assign(b, { x: 0, z: -distance, y, v, pitch: 0, hdg: 0, orderY: y, noise: 0.3 });
+    return { g, a, b };
+  };
+  const near = at(-178, 4, 1000), high = at(-150, 4, 1000), fast = at(-178, SUB.vmax * 0.5, 1000);
+  assert.equal(near.g.floorCover(near.b), 1); assert.equal(high.g.floorCover(high.b), 0); assert.equal(fast.g.floorCover(fast.b), 0);
+  const heard = (q) => q.g.passiveRange(q.a, q.b);
+  assert.ok(heard(near) < heard(high) * 0.6 && heard(fast) === heard(high));
+  const pinged = (q) => { q.a.pingCd = 0; q.g.delayed = []; q.g.ping(q.a); return q.g.delayed.some((e) => e.viewer === 'a'); };
+  assert.ok(pinged(at(-150, 0, 1800)) && !pinged(at(-178, 0, 1800)) && pinged(at(-178, 0, 1100)));
+  // Rock in between: found inside 100 m only, where open water gives 260
+  const rock = { heightAt: () => -400, lineBlocked: () => true };
+  const level = (d, terrain) => { const q = at(-100, 0, d, terrain); q.b.noise = 0; q.g.updateContacts(); return q.g.contact('a', 'b').level; };
+  assert.equal(level(240, { ...rock, lineBlocked: () => false }), 2); assert.notEqual(level(240, rock), 2); assert.equal(level(90, rock), 2);
+  // The symbol never hints at an enemy that has not been detected
+  const q = at(-100, 0, 2000, rock); q.b.noise = 0; q.g.updateContacts();
+  assert.equal(q.g.snapshotFor('a').me.cv, 0);
+  q.g.contact('a', 'b').heard = { x: 0, y: -100, z: -2000, at: q.g.time }; q.g.updateContacts();
+  assert.equal(q.g.snapshotFor('a').me.cv, 1);
+  const low = at(-178, 0, 2000); low.g.updateContacts(); assert.equal(low.g.snapshotFor('b').me.cv, 2);
+});

@@ -5,7 +5,7 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
 import { planFlight, hitsLand, SINK } from './sim/flight.js';
-import { THROTTLES, SCAN, MINE, SATELLITE, SUB, TORPEDO, MISSILE, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
+import { THROTTLES, SCAN, MINE, COVER, SATELLITE, SUB, TORPEDO, MISSILE, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
 import { Session } from './net/session.js';
 import { Interpolator } from './net/interp.js';
@@ -48,7 +48,7 @@ const controlsHtml = () => `<dl class="controls">${CONTROLS.map(([k, v]) => `<di
 const TIPS = `<ul class="tips">
   <li><b>Slow is quiet.</b> Speed carries your sound for kilometres and deafens your own sonar.</li>
   <li><b>Pick a target.</b> The game suggests the best enemy you have detected. T locks it, X switches to another, and T again goes back to free aim.</li>
-  <li><b>Hide.</b> Mountains, canyons and the thermal layer at ${WORLD.layerDepth} m all block sonar.</li>
+  <li><b>Hide.</b> Mountains, canyons and the thermal layer at ${WORLD.layerDepth} m all block sonar. Creeping within ${COVER.floor} m of the sea floor at 1/3 speed or slower also makes you harder to hear and to ping. A small mountain symbol by your hull bar shows when terrain hides you.</li>
   <li><b>A ping finds everyone nearby</b> and lights up the sea floor, but shows everyone where you are. It gets darker the deeper you go, and by 300 m a ping is the only way to see.</li>
   <li><b>Come up for a satellite report.</b> Hold at ${SUB.periscopeDepth} m or shallower for ${SATELLITE.time} seconds to see roughly where everyone is. Your mast can be spotted from ${(SATELLITE.spotRange / 1000).toFixed(1)} km.</li>
   <li><b>Missiles</b> need you at ${SUB.missileDepth} m or shallower, and the launch gives you away. They explode if an island is in the way.</li>
@@ -585,7 +585,7 @@ function gameFrame(dt, t) {
     }
     if (-me.y > SUB.crushDepth - 25) { hud.alert('deep', -me.y > SUB.crushDepth ? 'Hull is being crushed. Rise now.' : 'Close to crush depth', -me.y > SUB.crushDepth ? 'danger' : 'warn'); if (-me.y > SUB.crushDepth && t - groaned > 2600) { groaned = t; sound.creak(0.7); if (Math.random() < 0.4) sound.crunch(0.1); } }
     const f = Math.sign(me.v || 1) * 150, under = me.y - terrain.heightAt(me.x, me.z), ahead = me.y - terrain.heightAt(me.x + Math.sin(me.h) * f, me.z - Math.cos(me.h) * f);
-    if (Math.min(under, ahead) < 22 && Math.abs(me.v) > 3) hud.alert('ground', ahead < 22 ? 'Terrain ahead' : 'Shallow bottom');
+    if (Math.min(under, ahead) < (me.cv & 2 ? 12 : 22) && Math.abs(me.v) > 3) hud.alert('ground', ahead < under ? 'Terrain ahead' : 'Shallow bottom');
     if (Math.hypot(me.x, me.z) > WORLD.battleRadius) hud.alert('edge', 'Edge of the battle area. Turn back.');
     if (me.fl > 0 && me.rt === 0) hud.alert('flood', me.rcd === 0 ? 'Flooding. Press R for damage control.' : 'Flooding', 'danger');
     if (me.rt > 0) hud.alert('dc', 'Damage control at work', 'ok');

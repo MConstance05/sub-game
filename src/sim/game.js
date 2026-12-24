@@ -1,7 +1,7 @@
 // One round of play. Pure simulation: no sockets and no clocks, so it can be tested directly.
 // Clients only ever receive what their own sonar has earned (see snapshotFor).
 import {
-  WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, DECOY, PING, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, systemsAt, ROUND, PRACTICE,
+  WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, DECOY, PING, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, systemsAt, ROUND, PRACTICE,
   noiseLevel, clamp, wrapAngle, bearingTo,
 } from './constants.js';
 import { PODS, podAt } from './pods.js';
@@ -334,12 +334,12 @@ export class Game {
       if (o === s || !o.alive) continue;
       const d = Math.hypot(o.x - s.x, o.y - s.y, o.z - s.z);
       const blocked = this.terrain.lineBlocked(s.x, s.y, s.z, o.x, o.y, o.z);
-      const reach = PING.range * (this.acrossLayer(s, o) ? 0.75 : 1);
+      const reach = PING.range * (this.acrossLayer(s, o) ? 0.75 : 1), found = reach * (1 - (1 - COVER.ping) * this.floorCover(o));
       // Everyone hears a ping from much further away than it can find them
       if (d < reach * 1.8 && !blocked) {
         this.delayed.push({ at: this.time + d / PING.soundSpeed, viewer: o.id, target: s.id, hold: 9, heard: true });
       }
-      if (d < reach && !blocked) {
+      if (d < found && !blocked) {
         this.delayed.push({ at: this.time + (2 * d) / PING.soundSpeed, viewer: s.id, target: o.id, hold: 7 });
       }
     }
@@ -819,6 +819,23 @@ export class Game {
     return ids;
   }
 
+  // How well a boat is hidden by the sea floor it creeps along: 0 not at all, 1 fully
+  floorCover(s) {
+    if (Math.abs(s.v) > SUB.vmax * COVER.speed || -s.y < SUB.periscopeDepth) return 0;
+    let floor = -1e9;
+    for (const f of [-52, -26, 0, 26, 52]) floor = Math.max(floor, this.terrain.heightAt(s.x + Math.sin(s.hdg) * f, s.z - Math.cos(s.hdg) * f) - Math.sin(s.pitch) * f);
+    return clamp((COVER.floor + COVER.fade - (s.y - floor)) / COVER.fade, 0, 1);
+  }
+
+  // The kinds of cover a captain is told about: 1 rock between them and every enemy they know of, 2 the sea floor.
+  // It goes only by where they themselves last heard those enemies, so it gives away nothing about the others.
+  cover(s) {
+    if (!s.alive || s.exposed > 0 || -s.y < SUB.periscopeDepth) return 0;
+    const known = [...this.contacts.get(s.id)].filter(([id, c]) => c.heard && this.time - c.heard.at < COVER.remember && this.subs.get(id)?.alive).map(([, c]) => c.heard);
+    const rock = known.length && known.every((q) => Math.hypot(q.x - s.x, q.y - s.y, q.z - s.z) > COVER.close && this.terrain.lineBlocked(s.x, s.y, s.z, q.x, q.y, q.z));
+    return (rock ? 1 : 0) + (this.floorCover(s) >= 0.5 ? 2 : 0);
+  }
+
   // How far away `viewer` can hear `target` on passive sonar
   passiveRange(viewer, target) {
     let r = 350 + 2400 * target.noise;
@@ -828,6 +845,7 @@ export class Game {
     const behind = Math.abs(wrapAngle(bearingTo(viewer.x, viewer.z, target.x, target.z) - viewer.hdg));
     if (behind > 2.6) r *= 0.45; // the baffles: deaf straight astern
     if (this.terrain.lineBlocked(viewer.x, viewer.y, viewer.z, target.x, target.y, target.z)) r *= 0.35;
+    r *= 1 - (1 - COVER.hear) * this.floorCover(target);
     return r;
   }
 
@@ -854,7 +872,8 @@ export class Game {
         const r = this.passiveRange(v, s);
         const sight = -s.y < 9 ? 2200 : this.mastUp(s) ? SATELLITE.spotRange : 0;
         const seenOnSurface = d < sight && !this.terrain.lineBlocked(v.x, 12, v.z, s.x, 12, s.z);
-        if (d < r * 0.5 || d < 260 || s.exposed > 0 || seenOnSurface) c.until = Math.max(c.until, this.time + 2.5);
+        const always = d < COVER.close || (d < COVER.near && !this.terrain.lineBlocked(v.x, v.y, v.z, s.x, s.y, s.z));
+        if (d < r * 0.5 || always || s.exposed > 0 || seenOnSurface) c.until = Math.max(c.until, this.time + 2.5);
         if (c.until > this.time) c.level = 2;
         else if (d < r) {
           if (c.level !== 1 || this.time >= c.next) {
@@ -867,7 +886,9 @@ export class Game {
           }
           c.level = 1;
         } else c.level = 0;
+        if (c.level) { const q = c.level === 2 ? s : c; c.heard = { x: q.x, y: q.y, z: q.z, at: this.time }; }
       }
+      v.cover = this.cover(v);
     }
   }
 
@@ -899,7 +920,7 @@ export class Game {
         thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), alive: me.alive, sc: me.scars, fl: r2(me.flood),
         sys: SYSTEMS.map((k) => r1(me.sys[k])), tubes: me.tubes.map(r1),
         ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), xcd: r1(me.scanCd), mn: me.mines, ncd: r1(me.mineCd), mast: this.mastUp(me),
-        rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed),
+        rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed), cv: me.cover ?? 0,
       },
       c: contacts, pr: [...(me?.prints ?? [])].map(([k, worn]) => [k, r3(worn)]),
       sd: this.drones.filter((d) => d.owner === id || (near(d, SCAN.seen) && (all || !this.terrain.lineBlocked(me.x, me.y, me.z, d.x, d.y, d.z)))).map((d) => ({

@@ -25,7 +25,7 @@ export class Hud {
       <div class="ribbons" data-r="ribbons"></div>
       <div class="feed" data-r="feed"></div>
       <div class="ship panel">
-        <div class="systems" data-r="systems">${[...SYSTEMS, 'flood'].map((s) => `<span data-s="${s}" title="${s}">${icons[s]}</span>`).join('')}</div>
+        <div class="systems" data-r="systems">${[...SYSTEMS, 'flood'].map((s) => `<span data-s="${s}" title="${s}">${icons[s]}</span>`).join('')}<span class="cover" data-r="cover" title="Hidden by terrain">${icons.cover}</span></div>
         <div class="hullrow">${icons.sub}<div><div class="hullbar"><i data-r="hull"></i></div><span class="hullnum" data-r="hullnum"></span></div></div>
         <div class="helm">
           <div class="telegraph" data-r="telegraph">${[...THROTTLES].reverse().map((t) => `<span>${t.name}</span>`).join('')}</div>
@@ -123,6 +123,7 @@ export class Hud {
     this.set(r.heard, 'text', `heard to ${km(350 + 2400 * me.n)}`);
     this.tele.forEach((e, i) => e.classList.toggle('on', i === me.thr));
     SYSTEMS.forEach((k, i) => { const v = me.sys[i]; this.sys[k].className = v > 0 ? 'bad' : ''; this.sys[k].style.setProperty('--p', v > 0 ? 1 - v / SYSTEM_REPAIR : 1); });
+    this.set(r.cover, 'class', me.cv ? 'cover on' : 'cover');
     this.sys.flood.className = me.fl > 0 ? 'bad flash' : '';
 
     const ready = me.tubes.filter((q) => q === 0).length;

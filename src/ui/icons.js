@@ -13,5 +13,6 @@ export const icons = {
   sonar: svg('<path d="M16 16 27 7A14 14 0 1 0 30 16z" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="12" cy="20" r="2.5"/>'),
   tubes: svg('<circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="22" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="10" cy="22" r="6" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="22" cy="22" r="6" fill="none" stroke="currentColor" stroke-width="3"/>'),
   rudder: svg('<path d="M6 4h7v24H6zM15 7l11 4v10l-11 4z"/>'),
+  cover: svg('<path d="M1 28 9 14l4 5 6-13 12 22z"/><path d="M5 5.500a9 9 0 0 1 9-3M6.500 10a5 5 0 0 1 5-3" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/>'),
   flood: svg('<path d="M16 3c5 7 8 11 8 16a8 8 0 0 1-16 0c0-5 3-9 8-16z"/>'),
 };
