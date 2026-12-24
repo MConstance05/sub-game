@@ -21,7 +21,8 @@ function buildKit() {
     parts: hullMaterial({ map: tiles, vertexColors: true, roughness: 0.75, metalness: 0 }, null, true), // never damaged itself
     ripped: m({ color: 0x1b1c1c, roughness: 0.7, metalness: 0.35, side: THREE.DoubleSide }),
     plain: m({ map: tiles, color: 0x24292d, roughness: 0.78, metalness: 0, side: THREE.DoubleSide }),
-    hole: m({ color: 0x020303, roughness: 1, side: THREE.DoubleSide }), lip: m({ color: 0x565d60, roughness: 0.5, metalness: 0.5, side: THREE.DoubleSide }),
+    hole: m({ color: 0x23292c, roughness: 0.7, metalness: 0.3, side: THREE.DoubleSide }), lip: m({ color: 0x565d60, roughness: 0.5, metalness: 0.5, side: THREE.DoubleSide }),
+    lamp: m({ color: 0xffffff, emissive: 0xffe2b0, emissiveIntensity: 1.6, side: THREE.DoubleSide }),
     red: m({ map: tiles, color: 0x4a211a, roughness: 0.7, side: THREE.DoubleSide }),
     rooms: { vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.4 },
     hull: hullGeometry(), sail: buildSail(), fittings: buildFittings(), rotor: buildRotor(), masts: buildMasts(),
@@ -41,7 +42,7 @@ export function createSubmarine() {
 
   let inside; // the rooms inside are only there once something has opened the hull
   const open = () => { if (inside) return; k.interior ??= buildInterior(); inside = add(k.interior, hullMaterial(k.rooms, damage, 'inside')); };
-  const port = createPort(k.hole, k.lip); g.add(port);
+  const port = createPort(k.hole, k.lip, k.lamp); g.add(port);
   const masts = add(k.masts, k.parts); // they rise near the surface
   masts.position.y = DECK + 1.6;
   const prop = add(k.rotor, k.parts, 0, 0, 52.1);
@@ -88,6 +89,8 @@ export function createSubmarine() {
     sail.visible = masts.visible = sailToo && has(SAIL_Z);
     for (const [z, s] of [[from, -1], [to, 1]]) if (Math.abs(z) < 50) { const o = add(buildLooseEnds(z, s, Math.abs(Math.round(z)) + 1), k.parts); o.userData.own = true; }
   };
+  // The SeaScan's door: 0 shut, 1 open
+  u.hatch = (v) => { damage.uPort.value = v; port.userData.inside.visible = v > 0; };
   u.burn = (v) => { damage.uBurn.value = v; };
   u.dispose = () => { skin.dispose(); plating.dispose(); inside?.material.dispose(); for (const o of g.children) if (o.userData.own) o.geometry.dispose(); for (const p of plates) p.geometry.dispose(); };
 

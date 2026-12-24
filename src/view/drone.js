@@ -5,7 +5,8 @@ import { SCAN } from '../sim/constants.js';
 import { throughWater } from './seabed.js';
 import { shared } from './water.js';
 import { finGeometry } from './fittings.js';
-import { hullPoint } from './hull.js';
+import { radiusAt } from './hull.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const R = 0.5, NOSE = -3.2;
 // The headlights, at twelve, three and nine o'clock
@@ -82,37 +83,47 @@ export function createDrone() {
   const k = (kit ??= buildKit()), g = new THREE.Group(), add = (geo, mat, x = 0, y = 0, z = 0, to = g) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); to.add(o); return o; };
   add(k.body, k.paint); add(k.face, k.dark); add(k.rim, k.steel); add(k.lens, k.glass); add(k.duct, k.dark);
   for (const p of LAMPS) { add(k.cup, k.steel, p.x, p.y, NOSE); add(k.bulb, k.lit, p.x, p.y, NOSE - 0.037); }
-  for (let i = 0; i < 4; i++) { const f = new THREE.Group(); f.rotation.z = Math.PI / 4 + (i * Math.PI) / 2; add(k.fin, k.dark, 0, 0.32, 2.55, f); g.add(f); }
+  const fins = []; // folded in until it is clear of the tube
+  for (let i = 0; i < 4; i++) { const f = new THREE.Group(); f.rotation.z = Math.PI / 4 + (i * Math.PI) / 2; fins.push(add(k.fin, k.dark, 0, 0.32, 2.55, f)); g.add(f); }
   const rotor = new THREE.Group(); rotor.position.z = 3.25; g.add(rotor);
   for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.28319, b = add(k.blade, k.steel, -Math.sin(a) * 0.27, Math.cos(a) * 0.27, 0, rotor); b.rotation.z = a; b.rotateY(0.7); }
   const glow = new THREE.Points(k.glow, k.glare); glow.renderOrder = 8; g.add(glow);
   const haze = add(k.beam, k.haze, 0, 0, NOSE); haze.rotation.x = -0.32; haze.renderOrder = 5;
   g.rotation.order = 'YXZ';
   g.scale.setScalar(1.25); // a little over life size, like the torpedoes
-  g.userData.animate = (dt) => { rotor.rotation.z += dt * 24; };
+  g.userData.animate = (dt, spread = 1) => { rotor.rotation.z += dt * 24; for (const f of fins) f.scale.y = 0.25 + 0.75 * spread; };
   g.userData.haze = haze;
   return g;
 }
 
-// The way out of the bow: a dark slot in the side with a worn metal lip, lying on the curve of the hull
+// The way out of the bow: a tube just wide enough for it, which meets the skin of the hull at a slant. Its door is
+// a piece of the hull's own skin (see PORT in hull.js), so while it is shut only a fine frame shows.
 let port;
-export function createPort(dark, metal) {
+export function createPort(wall, metal, lamp) {
   if (!port) {
-    const z0 = SCAN.tube.z - 8.6, z1 = SCAN.tube.z + 1.2, mid = 1.86, half = 0.17, n = 40, m = 8;
-    const at = (t, s, grow, lift) => { // t along the slot, s across it; pointed ends
-      const w = (half + grow) * Math.sqrt(Math.max(0, 1 - Math.abs(t * 2 - 1) ** 3.2)), stretch = grow * 5;
-      return hullPoint(z0 - stretch + t * (z1 - z0 + 2 * stretch), mid + s * w, lift);
-    };
-    const grid = (fn, cols) => {
+    const T = SCAN.tube, sin = Math.sin(SCAN.out), cos = Math.cos(SCAN.out), n = 56, back = -6;
+    const at = (a, r, s) => new THREE.Vector3(T.x + Math.cos(a) * cos * r + sin * s, T.y + Math.sin(a) * r, T.z + Math.cos(a) * sin * r - cos * s); // round the tube, out from its middle, along it
+    const out = (q) => Math.hypot(q.x, q.y) - radiusAt(q.z);
+    const mouth = (a, r) => { let lo = 0, hi = 12; for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (out(at(a, r, m)) < 0) lo = m; else hi = m; } return at(a, r, lo); };
+    const strip = (rows, turn = (i) => (i / n) * Math.PI * 2) => { // each row runs once round the tube
       const pos = [], idx = [];
-      for (let i = 0; i <= n; i++) for (let j = 0; j <= cols; j++) { const p = fn(0.5 - 0.5 * Math.cos((i / n) * Math.PI), j / cols); // finer at the rounded ends
-        pos.push(p.x, p.y, p.z); }
-      for (let i = 0; i < n; i++) for (let j = 0; j < cols; j++) { const a = i * (cols + 1) + j; idx.push(a, a + 1, a + cols + 1, a + 1, a + cols + 2, a + cols + 1); }
+      for (const row of rows) for (let i = 0; i <= n; i++) pos.push(...row(turn(i)));
+      for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; idx.push(a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
     };
-    port = { hole: grid((t, j) => at(t, j * 2 - 1, 0, 0.035), m), lip: grid((t, j) => at(t, j * 2 - 1, 0.016, 0.02), m) };
+    const proud = (r, h) => (a) => { const q = mouth(a, r), k = 1 + h / Math.hypot(q.x, q.y); return [q.x * k, q.y * k, q.z]; }, ringAt = (r, s) => (a) => at(a, r, s).toArray(), R = SCAN.bore;
+    port = {
+      frame: strip([proud(R, -0.12), proud(R, 0.02), proud(R + 0.07, 0.02), proud(R + 0.09, -0.05)]),
+      wall: strip([proud(R, -0.02), ringAt(R, 3), ringAt(R, 0), ringAt(R, back), ringAt(0.001, back)]),
+      // Guide rings and rails down the tube, and a ring of work lights at the far end
+      fittings: mergeGeometries([...[-4.5, -3, -1.5, 0, 1.5].map((s) => strip([ringAt(R, s), ringAt(R - 0.07, s), ringAt(R - 0.07, s + 0.16), ringAt(R, s + 0.16)])),
+        ...[0.8, 2.35, 3.95, 5.5].map((a) => strip([-0.05, -0.03, 0.03, 0.05].map((w, k) => (q) => at(a + w, R - (k % 3 ? 0.06 : 0), back + (q / 6.2832) * (2.5 - back)).toArray())))]),
+      lights: strip([ringAt(R - 0.1, back + 0.05), ringAt(R - 0.22, back + 0.05)]),
+    };
   }
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(port.lip, metal), new THREE.Mesh(port.hole, dark));
+  const g = new THREE.Group(), inside = new THREE.Group();
+  inside.add(new THREE.Mesh(port.wall, wall), new THREE.Mesh(port.fittings, metal), new THREE.Mesh(port.lights, lamp)); inside.visible = false;
+  g.add(new THREE.Mesh(port.frame, wall), inside);
+  g.userData.inside = inside;
   return g;
 }

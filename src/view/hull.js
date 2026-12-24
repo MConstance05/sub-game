@@ -2,6 +2,7 @@
 // hit, crumpling when the sea crushes it, and the clean break when it comes apart.
 import * as THREE from 'three';
 import { throughWater } from './seabed.js';
+import { SCAN } from '../sim/constants.js';
 
 export const HULL_RADIUS = 5.6, MAX_SCARS = 6;
 
@@ -30,6 +31,14 @@ const COMMON = /* glsl */ `
   // Distance along the hull with the ragged line of a break worked in
   float ragged(vec3 p) { return p.z + (lumps(vec3(atan(p.x, p.y) * 2.2, p.xy * 0.8)) - 0.5) * 6.0 + (lumps(p * 1.9) - 0.5) * 1.6; }`;
 
+// The SeaScan's door slides back under the skin: the front of the opening clears first. uPort: 0 shut, 1 open
+const D = [Math.sin(SCAN.out), 0, -Math.cos(SCAN.out)], v3 = (a) => `vec3(${a.map((v) => v.toFixed(4)).join(', ')})`;
+const PORT = /* glsl */ `
+  if (uPort > 0.0 && vHull.x > 0.0 && vHull.z < -44.0) {
+    vec3 q = vHull - ${v3([SCAN.tube.x, SCAN.tube.y, SCAN.tube.z])}; float s = dot(q, ${v3(D)});
+    if (length(q - ${v3(D)} * s) < ${SCAN.bore.toFixed(3)} && s > 9.0 - 6.6 * uPort) discard;
+  }`;
+
 export const WHOLE = [-99, 99];
 export const bendAt = (z, z0, amount) => -amount * (Math.sqrt((z - z0) ** 2 + 9) - 3); // how far a breaking back moves up or down
 
@@ -37,7 +46,7 @@ export const bendAt = (z, z0, amount) => -amount * (Math.sqrt((z - z0) ** 2 + 9)
 // or 'inside' for the interior, which is lit by its own lamps and by whatever is burning
 export function hullMaterial(options, share, parts = false) {
   const mat = throughWater(new THREE.MeshStandardMaterial({ ...options, side: THREE.DoubleSide }));
-  const u = share ?? { uScars: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4()) }, uCrush: { value: 0 }, uBurn: { value: 0 }, uCut: { value: new THREE.Vector2(...WHOLE) }, uBend: { value: new THREE.Vector2() } };
+  const u = share ?? { uScars: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4()) }, uCrush: { value: 0 }, uBurn: { value: 0 }, uCut: { value: new THREE.Vector2(...WHOLE) }, uBend: { value: new THREE.Vector2() }, uPort: { value: 0 } };
   mat.defines.OWN_LIGHT = parts === 'inside' ? '0.55' : '0.3';
   if (parts === 'inside') mat.defines.INSIDE = 1;
   const water = mat.onBeforeCompile;
@@ -67,8 +76,8 @@ export function hullMaterial(options, share, parts = false) {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShine;')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.34, min(1.0, vShine));').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(metalness, 0.8, vShine > 1.5 ? 0.0 : vShine);');
     }
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}\nuniform float uTime; float inside = 0.0, torn = 0.0, scorch = 0.0;`)
-      .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}\nuniform float uTime, uPort; float inside = 0.0, torn = 0.0, scorch = 0.0;`)
+      .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>${parts ? '' : PORT}
         float broken = 0.0; if (uCut.x > -90.0 || uCut.y < 90.0) { float at = ragged(vHull), room = min(at - uCut.x, uCut.y - at); if (room < 0.0) discard; broken = 1.0 - smoothstep(0.0, 9.0, room); torn = 1.0 - smoothstep(0.1, 0.4, room); scorch = 0.9 * (1.0 - smoothstep(0.6, 4.5, room)); }
         float rough = lumps(vHull * 1.7) * 0.6 + lumps(vHull * 4.3) * 0.4, glow = 0.0, nearHole = 0.0;
         for (int i = 0; i < ${MAX_SCARS}; i++) {

@@ -386,7 +386,7 @@ export class Stage {
 
   drawDrone(d, dt, seen) {
     const o = this.place('q' + d.i, createDrone, d, seen), u = o.userData, fx = this.effects, j = (k) => (Math.random() - 0.5) * k;
-    u.animate(dt);
+    u.animate(dt, clamp((d.age - 2) / 0.7, 0, 1));
     const sin = Math.sin(d.h), cos = Math.cos(d.h), out = d.f < 1, turn = Math.max(-1, Math.min(1, wrapAngle(d.h - (u.was ?? d.h)) / Math.max(dt, 0.001))); u.was = d.h;
     u.bank = (u.bank ?? 0) + (turn * 0.5 - (u.bank ?? 0)) * Math.min(1, dt * 3); o.rotation.z = -u.bank;
     u.haze.visible = !out || d.age > 1.4;
@@ -431,7 +431,10 @@ export class Stage {
     shared.uTime.value = this.time;
     const seen = new Set(), fx = this.effects;
     if (state) {
-      if (state.me) this.drawSub('me', state.me, seen, dt);
+      if (state.me) { // the SeaScan's door opens before it leaves and shuts once it is well away
+        const own = state.sd?.find((d) => d.o), ease = (v) => { const k = clamp(v, 0, 1); return k * k * (3 - 2 * k); };
+        this.drawSub('me', state.me, seen, dt)?.userData.hatch(own ? ease(own.age / 0.65) * (1 - ease((own.age - 3) / 0.9)) : 0);
+      }
       for (const c of state.c) if (c.l === 2 && c.alive) this.drawSub('s' + c.k, c, seen, dt);
       for (const t of state.tp) {
         const o = this.place('t' + t.i, createTorpedo, t, seen);

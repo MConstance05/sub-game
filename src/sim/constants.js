@@ -70,7 +70,7 @@ export const SCAN = {
   sight: 190, // its owner sees submarines this close to it
   seen: 450, blast: 45, // how near others must be to find it, and how near a blast must be to wreck it
   tube: { x: 3.7, y: -1.5, z: -42.5 }, // where it lies in the bow (bow negative), and the way out: a little outwards
-  out: 0.16,
+  out: 0.16, bore: 0.82,
 };
 // Sonar mines hang where they were let go. While an enemy is in range one pings now and then, which shows its
 // owner where they are. A slow boat is only found from `near`, one at full speed from `far`. The enemy learns
