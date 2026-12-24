@@ -283,49 +283,49 @@ function intercept(me, c) {
 const NAMES = { engine: 'engine', sonar: 'sonar', tubes: 'torpedo tubes', rudder: 'steering' };
 const CAUSES = { torpedo: 'a torpedo', missile: 'a missile', mine: 'a mine', flooding: 'flooding', collision: 'a collision', grounding: 'running aground', 'crush depth': 'diving too deep', abandoned: 'leaving the match' };
 function onEvent(e) {
-  const fx = stage.effects, ear = stage.camera.position;
-  const near = (x, y, z) => clamp(1 - Math.hypot(x - ear.x, y - ear.y, z - ear.z) / 1500, 0, 1);
+  const fx = stage.effects;
   const mine = e.own === meId;
   switch (e.e) {
     case 'boom': {
       fx.explosion(e.x, e.y, e.z, e.k);
-      const n = near(e.x, e.y, e.z);
-      sound.boom(n);
+      const at = sound.at(e.x, e.y, e.z), n = at.near;
+      sound.boom(at, e.k === 'missile' || e.k === 'land' ? 1.1 : 1);
       if (n > 0.6) stage.shake = Math.max(stage.shake, (n - 0.6) * 2.2);
       break;
     }
     case 'scan': sound.drone(); rideDrone(true); break;
     case 'scanEnd':
+      if (e.why === 'wrecked') sound.scrap(sound.at(e.x, e.y, e.z));
       if (e.why !== 'flat') { fx.burst('bubble', 120, e.x, e.y, e.z, 9, 0.7, 3, { up: 3, alpha: 0.7, spread: 2 }); fx.burst('soot', 8, e.x, e.y, e.z, 5, 2, 2, { growth: 1.6, alpha: 0.3 }); }
       if (mine) { rideDrone(false); if (interp.latest?.me?.alive) hud.note({ flat: 'SeaScan battery is flat', wrecked: 'SeaScan destroyed' }[e.why] ?? 'SeaScan lost', 'ribbons', 4000, e.why === 'flat' ? '' : 'bad'); }
       break;
     case 'mine': sound.mine(); if (!play.mined) { play.mined = true; hud.note('Mine away. Press V to look at it', 'feed', 6000); } break;
     case 'minePing': stage.minePing(e); sound.minePing(true); hud.note('A mine has found an enemy', 'ribbons', 3500, 'good'); break;
-    case 'minePinged': fx.ping(e.x, e.y, e.z, false, 650); sound.minePing(false); hud.note(e.n === 1 ? 'Pinged by a mine. Its rough position is marked' : e.n === 2 ? 'Pinged again. The mine is located, and you can target it' : 'Pinged by a mine again', 'feed', 7000, 'warn'); break;
-    case 'mineEnd': fx.burst('bubble', 60, e.x, e.y, e.z, 7, 0.5, 3, { up: 3, alpha: 0.7, spread: 1 }); hud.note(mine ? 'One of your mines was destroyed' : 'Mine destroyed', 'ribbons', 4000, mine ? 'bad' : 'good'); break;
+    case 'minePinged': fx.ping(e.x, e.y, e.z, false, 650); sound.minePing(false, sound.at(e.x, e.y, e.z)); hud.note(e.n === 1 ? 'Pinged by a mine. Its rough position is marked' : e.n === 2 ? 'Pinged again. The mine is located, and you can target it' : 'Pinged by a mine again', 'feed', 7000, 'warn'); break;
+    case 'mineEnd': sound.scrap(sound.at(e.x, e.y, e.z)); fx.burst('bubble', 60, e.x, e.y, e.z, 7, 0.5, 3, { up: 3, alpha: 0.7, spread: 1 }); hud.note(mine ? 'One of your mines was destroyed' : 'Mine destroyed', 'ribbons', 4000, mine ? 'bad' : 'good'); break;
     case 'splash': fx.splash(e.x, e.z); break;
-    case 'breach': fx.breach(e.x, e.z); sound.breach(near(e.x, 0, e.z), stage.under); break;
+    case 'breach': fx.breach(e.x, e.z); sound.breach(sound.at(e.x, 0, e.z)); break;
     case 'launch':
       if (mine) sound.torpedo();
-      else { const me = interp.latest?.me; if (me?.alive) { sound.warn(); hud.note(`Torpedo launch heard, bearing ${String(Math.round((bearingTo(me.x, me.z, e.x, e.z) * 180) / Math.PI + 360) % 360).padStart(3, '0')}`, 'feed', 6000, 'warn'); } }
+      else { const me = interp.latest?.me; if (me?.alive) { sound.launch(sound.at(e.x, me.y, e.z, 2200)); hud.note(`Torpedo launch heard, bearing ${String(Math.round((bearingTo(me.x, me.z, e.x, e.z) * 180) / Math.PI + 360) % 360).padStart(3, '0')}`, 'feed', 6000, 'warn'); } }
       break;
-    case 'missile': sound.eject(near(e.x, 0, e.z)); if (!mine) hud.note(`${who(e.own)} launched a missile`, 'feed', 7000, 'warn'); break;
+    case 'missile': sound.eject(sound.at(e.x, -20, e.z)); if (!mine) hud.note(`${who(e.own)} launched a missile`, 'feed', 7000, 'warn'); break;
     case 'decoy': sound.decoy(); break;
-    case 'ping': fx.ping(e.x, e.y, e.z, true); stage.ping(e.x, e.y, e.z); sound.ping(true); break;
-    case 'pinged': fx.ping(e.x, e.y, e.z, false); sound.ping(false); hud.note('Enemy ping. Their position is marked.', 'feed', 6000, 'warn'); break;
-    case 'echo': stage.echoes.answer(e.k, e); sound.echoBack(); hud.note('Contact by ping', 'ribbons', 3500, 'good'); break;
+    case 'ping': fx.ping(e.x, e.y, e.z, true); stage.ping(e.x, e.y, e.z); sound.ping(); break;
+    case 'pinged': fx.ping(e.x, e.y, e.z, false); sound.pinged(sound.at(e.x, e.y, e.z)); hud.note('Enemy ping. Their position is marked.', 'feed', 6000, 'warn'); break;
+    case 'echo': stage.echoes.answer(e.k, e); sound.echoBack(sound.at(e.x, e.y, e.z, 2800)); hud.note('Contact by ping', 'ribbons', 3500, 'good'); break;
     case 'respawn':
       play.sunk.delete(e.id);
       stage.gone.delete(e.id === meId ? 'me' : `s${e.id}`); stage.echoes.drop(e.id);
       if (e.id === meId) { play.fresh = true; play.dead = 0; play.banner = null; play.lock = null; play.scan = null; play.contacts.clear(); interp.reset(); stage.clearDots(); } else hud.note(`${who(e.id)} is back`, 'feed', 5000);
       break;
     case 'satellite': sound.report(); hud.note(e.n ? 'Satellite report received' : 'Satellite report: no enemies found', 'ribbons', 4000, 'good'); break;
-    case 'sweep': sound.ping(false); hud.note('Surveillance sweep: every submarine is revealed', 'feed', 7000, 'warn'); break;
-    case 'blow': if (mine) sound.blow(); else hud.note('Ballast tanks blowing nearby', 'feed'); break;
-    case 'homing': sound.warn(); break;
+    case 'sweep': sound.sweep(); hud.note('Surveillance sweep: every submarine is revealed', 'feed', 7000, 'warn'); break;
+    case 'blow': if (mine) sound.blow(); else sound.blowFar(); if (!mine) hud.note('Ballast tanks blowing nearby', 'feed'); break;
+    case 'homing': sound.alarm(); break;
     case 'fooled': hud.note('Decoy worked', 'ribbons', 4000, 'good'); sound.good(); break;
-    case 'repaired': hud.note('Repairs complete', 'ribbons', 3500, 'good'); sound.good(); break;
-    case 'bump': stage.shake = 0.9; sound.boom(0.6); sound.groan(0.2); hud.note(`Hull struck: ${Math.round(e.d)}% damage`, 'ribbons', 4000, 'bad'); break;
+    case 'repaired': hud.note('Repairs complete', 'ribbons', 3500, 'good'); sound.repaired(); break;
+    case 'bump': stage.shake = 0.9; sound.crunch(Math.min(1, 0.3 + e.d / 25)); sound.creak(0.3, 0.9); hud.note(`Hull struck: ${Math.round(e.d)}% damage`, 'ribbons', 4000, 'bad'); break;
     case 'hit':
       if (e.to === meId) {
         stage.shake = 1.5; sound.hit();
@@ -338,11 +338,11 @@ function onEvent(e) {
       const mineSunk = e.id === meId, wreck = { x: e.x, y: e.y, z: e.z, h: e.h, p: e.p, r: e.r, v: e.v, sc: e.sc, k: e.k }, key = mineSunk ? 'me' : `s${e.id}`;
       if (e.crushed) {
         stage.implode(key, wreck);
-        sound.implode(near(e.x, e.y, e.z));
-      } else stage.wreck(key, wreck);
+        sound.implode(sound.at(e.x, e.y, e.z));
+      } else { stage.wreck(key, wreck); sound.breakup(sound.at(e.x, e.y, e.z)); }
       hud.note(e.by ? `${who(e.by)} sank ${e.id === meId ? '<b>you</b>' : who(e.id)}` : `${who(e.id)} ${e.id === meId ? 'were' : 'was'} lost to ${CAUSES[e.k] ?? 'the sea'}`, 'feed', 10000);
       if (e.by === meId) hud.note('Submarine sunk', 'ribbons', 6000, 'good big');
-      if (e.id === meId) { play.dead = performance.now(); if (!e.crushed) { sound.groan(0.4); sound.groan(1.8); } play.banner = { title: e.crushed ? 'The sea crushed your hull' : 'You were sunk', text: round.practice ? 'You get a new submarine in a moment.' : 'Watching the rest of the round. Click to change view.', until: performance.now() + 6000 }; }
+      if (e.id === meId) { play.dead = performance.now(); play.banner = { title: e.crushed ? 'The sea crushed your hull' : 'You were sunk', text: round.practice ? 'You get a new submarine in a moment.' : 'Watching the rest of the round. Click to change view.', until: performance.now() + 6000 }; }
       refreshRoster();
       break;
     }
@@ -504,7 +504,7 @@ function hintText(s) {
   if (!s?.me?.alive || s.now < 0) return s?.now < 0 ? 'W and S set your speed · A and D steer · C dives' : '';
   if (!play.moved) return 'Press W to speed up and S to slow down. Faster is louder.';
   if (!play.dived) return 'Hold C to dive or Space to rise.';
-  if (!play.contacts.size && s.now > 25 && s.now < 60) return 'No contacts yet. Rise to 18 m for a satellite report, or press F to ping.';
+  if (!play.contacts.size && s.now > (round.practice ? 12 : 25) && s.now < 60) return 'No contacts yet. Rise to 18 m for a satellite report, or press F to ping.';
   if (!play.lock && play.suggest && !play.fired) return 'Press T to lock the suggested target, or X to pick another.';
   if (!play.fired && play.contacts.get(play.lock)?.l === 2) return 'Click to fire a torpedo at your locked target, or press 2 near the surface for a missile.';
   return '';
@@ -512,7 +512,7 @@ function hintText(s) {
 
 // ---- main loop ---------------------------------------------------------------
 const target = new THREE.Vector3();
-let last = performance.now(), slow = 0, gap = 0, warned = 0, groaned = 0, idleYaw = 0.6;
+let last = performance.now(), slow = 0, gap = 0, groaned = 0, idleYaw = 0.6;
 function frame(t = performance.now()) {
   gap = (t - last) / 1000;
   const dt = Math.min(0.1, Math.max(0.001, gap));
@@ -526,9 +526,15 @@ function idleFrame(dt) {
   idleState.now += dt;
   Object.assign(stage.view, { yaw: idleYaw, pitch: -0.1, dist: 150, zoom: 0 });
   stage.update(dt, idleState, target.set(idleState.me.x, idleState.me.y, idleState.me.z));
-  sound.ambience({ on: false, speed: 0, under: false });
+  hear({ on: false });
 }
 const idleState = { now: 0, me: { x: -60, y: -SUB.surfaceDepth, z: 330, h: -0.9, p: 0, r: 0, v: 7, vy: 0, rud: 0, alive: true }, c: [], tp: [], ml: [], dc: [], mn: [] };
+
+// Tell the sound where you are listening from: the camera, wherever it is looking
+const facing = new THREE.Vector3();
+function hear(state) { stage.camera.getWorldDirection(facing); sound.listen(stage.camera.position, Math.atan2(facing.x, -facing.z), stage.under); sound.ambience(state); }
+// The nearest of these to you, and where it is
+function nearest(list, range) { let best = null, low = Infinity; const c = stage.camera.position; for (const q of list) { const d = Math.hypot(q.x - c.x, q.y - c.y, q.z - c.z); if (d < low && d < range) { low = d; best = q; } } return best && { ...sound.at(best.x, best.y, best.z, range), of: best }; }
 
 function gameFrame(dt, t) {
   const s = interp.sample(t / 1000), me = s?.me;
@@ -575,9 +581,8 @@ function gameFrame(dt, t) {
     if (homing.length) {
       const d = Math.min(...homing.map((q) => Math.hypot(q.x - me.x, q.y - me.y, q.z - me.z)));
       hud.alert('homing', `Torpedo homing on you · ${Math.round(d / 10) * 10} m`, 'danger');
-      if (t - warned > 300 + d * 0.9) { warned = t; sound.warn(); }
     }
-    if (-me.y > SUB.crushDepth - 25) { hud.alert('deep', -me.y > SUB.crushDepth ? 'Hull is being crushed. Rise now.' : 'Close to crush depth', -me.y > SUB.crushDepth ? 'danger' : 'warn'); if (t - groaned > 4000) { groaned = t; sound.groan(); } }
+    if (-me.y > SUB.crushDepth - 25) { hud.alert('deep', -me.y > SUB.crushDepth ? 'Hull is being crushed. Rise now.' : 'Close to crush depth', -me.y > SUB.crushDepth ? 'danger' : 'warn'); if (-me.y > SUB.crushDepth && t - groaned > 2600) { groaned = t; sound.creak(0.7); if (Math.random() < 0.4) sound.crunch(0.1); } }
     const f = Math.sign(me.v || 1) * 150, under = me.y - terrain.heightAt(me.x, me.z), ahead = me.y - terrain.heightAt(me.x + Math.sin(me.h) * f, me.z - Math.cos(me.h) * f);
     if (Math.min(under, ahead) < 22 && Math.abs(me.v) > 3) hud.alert('ground', ahead < 22 ? 'Terrain ahead' : 'Shallow bottom');
     if (Math.hypot(me.x, me.z) > WORLD.battleRadius) hud.alert('edge', 'Edge of the battle area. Turn back.');
@@ -593,8 +598,17 @@ function gameFrame(dt, t) {
   hud.update({ me, drone, now: s?.now ?? -1, round: round.n, practice: round.practice, hint: hintText(s), terrain });
   hud.drawMap({ me, contacts, state: s, yaw: v.yaw, players: round.players, meId, survey: stage.survey.layer, riding });
   hud.drawOverlay({ stage, me, contacts, lock: play.lock, suggest: play.suggest, aim, state: s, players: round.players, yaw: v.yaw, zoom: v.zoom, spectating: !me?.alive || !!play.chase || !!play.kill || !!riding, riding });
-  const ear = stage.camera.position;
-  sound.ambience({ on: !!me?.alive, speed: Math.min(1, Math.abs(me?.v ?? 0) / SUB.vmax), cav: me?.cav, under: stage.under, jet: Math.max(0, ...(s?.ml ?? []).filter((m) => m.f === 3).map((m) => clamp(1 - Math.hypot(m.x - ear.x, m.y - ear.y, m.z - ear.z) / 420, 0, 1) ** 2)) });
+  const ready = me?.alive ? me.tubes.filter((q) => q === 0).length : 0;
+  if (me?.alive && ready > (play.ready ?? 9)) sound.reload(); // you can hear a tube being loaded again
+  play.ready = me?.alive ? ready : 9;
+  const fast = (v) => Math.min(1, Math.abs(v ?? 0) / SUB.vmax), ship = nearest((s?.c ?? []).filter((c) => c.l === 2 && c.alive && c !== watching), 900);
+  const chaser = me?.alive ? nearest(s.tp.filter((q) => !q.o && q.hm), 1500) : null;
+  if (chaser) chaser.distance = Math.hypot(chaser.of.x - me.x, chaser.of.y - me.y, chaser.of.z - me.z);
+  hear({
+    on: !!at?.alive, speed: fast(at?.v), cav: at?.cav, flood: me?.alive ? me.fl : 0, depth: me?.alive ? -me.y : 0, chaser,
+    ship: ship && { ...ship, speed: fast(ship.of.v) }, fish: nearest((s?.tp ?? []).filter((q) => !q.o), 700), jet: nearest((s?.ml ?? []).filter((m) => m.f === 3), 420),
+    drone: !!riding && riding.f >= 1, ride: !!(play.chase && !play.chase.missile && !play.chase.mine && play.chase.at === t),
+  });
 
   // Drop the quality once if this computer cannot keep up. One long pause, such as a window that was covered, does not count.
   slow = gap > 0.4 || !stage.warm.ready ? slow : dt > 0.04 ? slow + dt : Math.max(0, slow - dt * 0.5);
@@ -603,13 +617,13 @@ function gameFrame(dt, t) {
 
 try {
   stage = await new Stage(view, terrain).build((part, text) => loading.step(0.2 + part * 0.35, text));
-  stage.onBlast = (p, k) => { const c = stage.camera.position; sound.boom(k * clamp(1 - Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) / 900, 0, 1)); };
-  stage.onSplash = (p, k) => { const c = stage.camera.position; sound.splash(clamp(1 - Math.hypot(p.x - c.x, p.z - c.z) / 900, 0, 1) * Math.min(1, k)); };
+  stage.onBlast = (p, k) => sound.boom(sound.at(p.x, p.y, p.z, 900), k);
+  stage.onSplash = (p, k) => sound.splash(sound.at(p.x, 0, p.z, 900), Math.min(1, k));
   stage.onCross = (up) => sound.cross(up);
-  stage.onIgnite = (m) => { const c = stage.camera.position; sound.rocket(clamp(1 - Math.hypot(m.x - c.x, m.z - c.z) / 1500, 0, 1), stage.under); };
+  stage.onIgnite = (m) => sound.rocket(sound.at(m.x, 0, m.z));
   hud = new Hud(hudEl, $('#overlay'), terrain);
   stage.setQuality(settings.quality);
-  if (import.meta.env.DEV || import.meta.env.VITE_DEBUG) window.game = { stage, hud, interp, play, frame, sendHelm, THREE, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent };
+  if (import.meta.env.DEV || import.meta.env.VITE_DEBUG) window.game = { stage, hud, interp, play, frame, sendHelm, THREE, sound, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent };
   menu();
   // Have the graphics card get everything ready before the menu opens, so that nothing stutters in play
   await loading.step(0.55, 'Getting your graphics card ready');

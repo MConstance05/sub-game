@@ -89,7 +89,6 @@ export class Game {
   }
 
   steerTarget(s) {
-    if (s.target.marked) s.exposed = 1;
     if (s.target.thr <= 1) return;
     const clear = (a) => {
       for (let f = 80; f <= 480; f += 50) {

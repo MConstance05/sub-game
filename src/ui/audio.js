@@ -1,150 +1,169 @@
-// Every sound is synthesised, so there are no audio files to download.
+// Plays the sounds made in synth.js: where they come from, how far off they are, and how they mix. The sea
+// outside and the hull around you pass through `world`, which goes dull for a moment after a hit. The control
+// room does not.
+import { RATE } from './synth.js';
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const pick = (n) => Math.floor(Math.random() * n);
+const HERE = { near: 1, pan: 0 };
+
 export class Sound {
-  constructor(volume) { this.volume = volume; }
+  constructor(volume) {
+    this.volume = volume;
+    this.made = new Map();
+    this.beds = {};
+    this.ear = { x: 0, y: 0, z: 0, yaw: 0, under: false };
+    this.nextTick = this.nextCreak = this.nextSeek = 0;
+    const w = new Worker(new URL('./synth-worker.js', import.meta.url), { type: 'module' });
+    w.onmessage = ({ data }) => {
+      const b = new AudioBuffer({ length: data.sides[0].length, numberOfChannels: data.sides.length, sampleRate: RATE });
+      data.sides.forEach((s, i) => b.copyToChannel(s, i));
+      this.made.set(data.name, b);
+      if (data.name === 'room') this.fitRoom();
+    };
+    w.onerror = (e) => console.warn('No sound', e.message);
+  }
 
   // Browsers only allow sound after a click or key press
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
-    const c = (this.ctx = new AudioContext());
-    this.master = c.createGain();
-    this.master.gain.value = this.volume;
-    const limit = c.createDynamicsCompressor();
-    this.master.connect(limit).connect(c.destination);
-    const len = c.sampleRate * 3;
-    this.noise = c.createBuffer(1, len, c.sampleRate);
-    const d = this.noise.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    this.echo = c.createDelay(1); this.echo.delayTime.value = 0.34;
-    const fb = c.createGain(); fb.gain.value = 0.42;
-    const tone = c.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 1500;
-    this.echo.connect(tone).connect(fb).connect(this.echo);
-    tone.connect(this.master);
-
-    // Constant beds: the sea, the reactor hum and the propeller
-    this.sea = this.bed('lowpass', 260, 0);
-    this.prop = this.bed('bandpass', 90, 0);
-    // Cavitation: a low churn that throbs with the propeller blades
-    this.churn = this.bed('lowpass', 150, 0);
-    this.throb = c.createOscillator(); this.throb.frequency.value = 3;
-    this.throbDepth = c.createGain(); this.throbDepth.gain.value = 0;
-    this.throb.connect(this.throbDepth).connect(this.churn.g.gain); this.throb.start();
-    this.jet = this.bed('bandpass', 700, 0); // a cruise missile passing overhead
-    this.hum = c.createOscillator(); this.hum.type = 'triangle'; this.hum.frequency.value = 48;
-    this.humGain = c.createGain(); this.humGain.gain.value = 0;
-    this.hum.connect(this.humGain).connect(this.master); this.hum.start();
+    const c = (this.ctx = new AudioContext()), gain = (v, to) => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; };
+    const limit = new DynamicsCompressorNode(c, { threshold: -11, knee: 10, ratio: 6, attack: 0.002, release: 0.22 });
+    limit.connect(c.destination);
+    this.master = gain(this.volume, limit);
+    this.console = gain(1, this.master);
+    this.ears = new BiquadFilterNode(c, { type: 'lowpass', frequency: 18000, Q: 0.5 }); this.ears.connect(this.master);
+    this.world = gain(1, this.ears);
+    this.low = gain(1, this.world); // the constant sounds, which step back behind a blast
+    this.room = new ConvolverNode(c, { disableNormalization: false }); this.room.connect(gain(0.9, this.world));
+    this.fitRoom();
   }
-  bed(type, freq, gain) {
-    const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-    s.buffer = this.noise; s.loop = true; f.type = type; f.frequency.value = freq; g.gain.value = gain;
-    s.connect(f).connect(g).connect(this.master); s.start();
-    return { f, g };
+  // The browser only takes an echo that runs at its own rate
+  fitRoom() {
+    const from = this.made.get('room');
+    if (!from || !this.ctx) return;
+    const rate = this.ctx.sampleRate, k = RATE / rate, b = new AudioBuffer({ length: Math.floor(from.length / k) - 1, numberOfChannels: 2, sampleRate: rate });
+    for (let side = 0; side < 2; side++) { const a = from.getChannelData(side), o = b.getChannelData(side); for (let i = 0; i < o.length; i++) { const x = i * k, j = Math.floor(x); o[i] = a[j] + (a[j + 1] - a[j]) * (x - j); } }
+    this.room.buffer = b;
   }
   setVolume(v) { this.volume = v; if (this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
 
-  ambience({ speed, cav, under, on, jet = 0 }) {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime, set = (p, v) => p.setTargetAtTime(v, t, 0.3);
-    set(this.sea.g.gain, on ? (under ? 0.16 : 0.1) : 0.05);
-    set(this.sea.f.frequency, under ? 190 : 900);
-    set(this.humGain.gain, on ? 0.025 + speed * 0.04 : 0);
-    set(this.hum.frequency, 42 + speed * 34);
-    set(this.prop.g.gain, on ? speed * speed * 0.24 : 0);
-    set(this.prop.f.frequency, 70 + speed * 130);
-    this.jet.g.gain.setTargetAtTime(jet * (under ? 0.1 : 0.5), t, 0.08);
-    this.jet.f.frequency.setTargetAtTime((under ? 220 : 620) + jet * 500, t, 0.08);
-    // Noticeable as it starts, then it settles into the background
-    if (!on || !cav) this.cavSince = null; else this.cavSince ??= t;
-    const churn = this.cavSince === null ? 0 : t - this.cavSince < 2.5 ? 0.3 : 0.17;
-    this.churn.g.gain.setTargetAtTime(churn, t, 0.8);
-    this.throbDepth.gain.setTargetAtTime(churn * 0.55, t, 0.8);
-    set(this.throb.frequency, 1.6 + speed * 2.2);
+  // ---- where things are ----
+  listen(p, yaw, under) { Object.assign(this.ear, { x: p.x, y: p.y, z: p.z, yaw, under }); }
+  // How near a place is, from 0 at `range` to 1 right here, and how far to one side
+  at(x, y, z, range = 1500) {
+    const e = this.ear, dx = x - e.x, dz = z - e.z, flat = Math.hypot(dx, dz), d = Math.hypot(flat, y - e.y);
+    return { near: clamp(1 - d / range, 0, 1), pan: flat < 1 ? 0 : Math.sin(Math.atan2(dx, -dz) - e.yaw) * Math.min(1, d / 40) * 0.8 };
   }
 
-  tone(freq, dur, { gain = 0.2, type = 'sine', to = freq, delay = 0, echo = false } = {}) {
-    if (!this.ctx || gain < 0.0005) return; // too far away to hear
-    const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
-    o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(this.master); if (echo) g.connect(this.echo);
-    o.start(t); o.stop(t + dur + 0.05);
+  // ---- playing ----
+  // wet: how much of it the open sea throws back. dull: a ceiling on its pitch, for things far off or behind steel.
+  play(name, { gain = 1, pan = 0, rate = 1, delay = 0, wet = 0.15, dull = 0, inside = false } = {}) {
+    const c = this.ctx, buffer = this.made.get(name);
+    if (!buffer || !c || c.state !== 'running' || gain < 0.004) return;
+    const s = new AudioBufferSourceNode(c, { buffer, playbackRate: rate }), g = new GainNode(c, { gain }), p = new StereoPannerNode(c, { pan: clamp(pan, -1, 1) });
+    let tail = s;
+    if (dull) { const f = new BiquadFilterNode(c, { type: 'lowpass', frequency: dull, Q: 0.4 }); s.connect(f); tail = f; }
+    tail.connect(g).connect(p).connect(inside ? this.console : this.world);
+    if (wet && !inside) { const w = new GainNode(c, { gain: wet }); p.connect(w).connect(this.room); }
+    s.start(c.currentTime + delay);
   }
-  hiss(dur, { gain = 0.4, from = 800, to = 100, type = 'lowpass', attack = 0.01, delay = 0, hold = 0 } = {}) { // hold: seconds before it starts to die away
-    if (!this.ctx || gain < 0.0005) return; // too far away to hear
-    const c = this.ctx, t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-    s.buffer = this.noise; s.loop = true; f.type = type;
-    f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); if (hold) g.gain.exponentialRampToValueAtTime(gain * 0.55, t + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f).connect(g).connect(this.master); s.start(t, Math.random() * 2); s.stop(t + dur + 0.05);
-  }
-
-  ping(own) { this.tone(own ? 1180 : 1420, 1.3, { gain: own ? 0.24 : 0.34, to: own ? 1130 : 1390, echo: true }); }
-  echoBack() { this.tone(1150, 0.7, { gain: 0.09, to: 1130, echo: true }); }
-  torpedo() {
-    this.tone(105, 0.5, { gain: 0.6, to: 36 }); // the slug of water that pushes it out
-    this.hiss(0.9, { gain: 0.5, from: 520, to: 90, attack: 0.05 }); // water rushing through the tube
-    for (let i = 0; i < 6; i++) { // bubbles from the open tube
-      const f = 210 + Math.random() * 260;
-      this.tone(f, 0.09, { gain: 0.05, to: f * 1.6, delay: 0.3 + i * 0.09 + Math.random() * 0.06 });
+  // A sound that runs all the time. `gain` 0 leaves it silent, and it only starts once it is first needed.
+  bed(name, { gain, rate = 1, pan = 0, pitch = 18000, ease = 0.3 }) {
+    const c = this.ctx, t = c.currentTime;
+    let b = this.beds[name];
+    if (!b) {
+      const buffer = this.made.get(name);
+      if (gain < 0.002 || !buffer) return;
+      const s = new AudioBufferSourceNode(c, { buffer, loop: true, playbackRate: rate }), f = new BiquadFilterNode(c, { type: 'lowpass', frequency: pitch, Q: 0.4 }), g = new GainNode(c, { gain: 0 }), p = new StereoPannerNode(c, { pan });
+      s.connect(f).connect(g).connect(p).connect(this.low); s.start(t, Math.random() * buffer.duration);
+      b = this.beds[name] = { s, f, g, p };
     }
-    this.tone(235, 2.6, { gain: 0.05, to: 330, type: 'triangle', delay: 0.4 }); // its motor, fading as it runs out
-    this.tone(118, 2.4, { gain: 0.07, to: 160, delay: 0.4 });
+    b.g.gain.setTargetAtTime(gain, t, ease); b.s.playbackRate.setTargetAtTime(rate, t, ease); b.f.frequency.setTargetAtTime(pitch, t, ease); b.p.pan.setTargetAtTime(clamp(pan, -1, 1), t, 0.12);
   }
-  drone() { // the bow door, a push of water, then a small electric motor winding up
-    this.tone(74, 0.35, { gain: 0.35, to: 52 }); this.hiss(1.6, { gain: 0.22, from: 420, to: 140, attack: 0.25, delay: 0.5 });
-    for (let i = 0; i < 8; i++) { const f = 320 + Math.random() * 380; this.tone(f, 0.08, { gain: 0.03, to: f * 1.6, delay: 0.7 + i * 0.12 + Math.random() * 0.06 }); }
-    this.tone(210, 3, { gain: 0.045, to: 520, type: 'triangle', delay: 1 });
+  // A blast close by dulls your hearing, and the hum of the boat drops out behind it
+  stun(k) {
+    if (!this.ctx || k < 0.05) return;
+    const t = this.ctx.currentTime, f = this.ears.frequency, g = this.low.gain;
+    f.cancelScheduledValues(t); f.setValueAtTime(18000, t); f.setValueAtTime(18000, t + 0.12); f.exponentialRampToValueAtTime(18000 * (520 / 18000) ** k, t + 0.5); f.setTargetAtTime(18000, t + 0.9 + k, 1.1);
+    g.cancelScheduledValues(t); g.setTargetAtTime(1 - 0.75 * k, t, 0.02); g.setTargetAtTime(1, t + 0.8 + k, 0.9);
   }
-  mine() { // a small hatch, a puff of air, then the ribs clicking open
-    this.tone(96, 0.22, { gain: 0.3, to: 58 }); this.hiss(0.8, { gain: 0.16, from: 700, to: 200, attack: 0.05, delay: 0.1 });
-    for (let i = 0; i < 6; i++) this.tone(900 + i * 40, 0.03, { gain: 0.03, type: 'triangle', delay: 1.7 + i * 0.09 });
+
+  // ---- what you hear all the time ----
+  // me: your boat. ship: the nearest detected submarine. fish: the nearest torpedo that is not yours.
+  // chaser: how far off the nearest one homing on you is.
+  ambience({ on, speed = 0, cav = false, flood = 0, depth = 0, jet = null, ship = null, fish = null, chaser = null, drone = false, ride = false }) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const under = this.ear.under, now = this.ctx.currentTime, deep = clamp(depth / 320, 0, 1);
+    this.bed('sea', { gain: under ? 0.34 + 0.16 * deep : 0.05, pitch: under ? 900 - 450 * deep : 700, rate: 1 - 0.18 * deep });
+    this.bed('wind', { gain: under ? 0 : on ? 0.3 : 0.16, ease: 0.12 });
+    this.bed('machinery', { gain: on ? 0.09 + 0.07 * speed : 0, rate: 0.96 + 0.1 * speed });
+    // Its beat tells you your speed, and a boat that is found gives itself away in the same way
+    this.bed('propeller', { gain: on ? 0.05 * Math.min(1, speed * 6) + speed ** 1.5 * 0.42 : 0, rate: 0.55 + speed * 0.75 });
+    if (!on || !cav) this.cavSince = null; else this.cavSince ??= now;
+    this.bed('cavitation', { gain: this.cavSince === null ? 0 : now - this.cavSince < 2.5 ? 0.5 : 0.27, rate: 0.8 + speed * 0.35, ease: 0.6 }); // noticeable as it starts, then it settles
+    this.bed('flooding', { gain: on && flood > 0 ? 0.1 + 0.09 * Math.min(3, flood) : 0, pitch: 3800, ease: 0.5 });
+    this.bed('jet', { gain: jet ? jet.near ** 2 * (under ? 0.14 : 0.75) : 0, pan: jet?.pan ?? 0, rate: 0.8 + (jet?.near ?? 0) * 0.4, pitch: under ? 500 : 9000, ease: 0.08 });
+    this.other('ship', 'propeller', ship && { ...ship, gain: ship.near ** 2 * (0.1 + 0.6 * ship.speed), rate: 0.6 + ship.speed * 0.8, pitch: 260 + 900 * ship.near });
+    this.other('fish', 'runner', fish && { ...fish, gain: fish.near ** 2 * 0.75, rate: 1, pitch: 350 + 3600 * fish.near ** 2 });
+    this.bed('thruster', { gain: drone ? 0.13 : 0, pitch: 2400, ease: 0.7 });
+    if (ride) this.other('ride', 'runner', { near: 1, pan: 0, gain: 0.3, rate: 1, pitch: 2600 }); else this.other('ride', 'runner', null);
+    if (drone && now > this.nextTick) { this.nextTick = now + 0.62; this.play('scanTick', { gain: 0.045, wet: 0.5 }); }
+    // The nearer a torpedo gets, the faster its sonar looks for you
+    if (chaser && now > this.nextSeek) { this.nextSeek = now + clamp(chaser.distance / 620, 0.13, 1.5); this.play('seeker', { gain: 0.12 + 0.4 * chaser.near ** 2, pan: chaser.pan, wet: 0.3 }); }
+    // Steel under pressure: now and then from 120 m, and more often the deeper you go
+    if (!on || depth < 120) this.nextCreak = Math.max(this.nextCreak, now + 4);
+    else if (now > this.nextCreak) { const k = clamp((depth - 120) / 210, 0, 1); this.nextCreak = now + (26 - 20 * k) * (0.5 + Math.random()); this.creak(0.1 + 0.4 * k * k); }
   }
-  minePing(own) { for (const d of [0, 0.22]) this.tone(own ? 1560 : 1700, 0.5, { gain: own ? 0.13 : 0.26, to: own ? 1520 : 1640, delay: d, echo: true }); }
-  // near: 1 right here, 0 far away. Heard from under water, everything above it is dull and quiet
-  eject(near) { // gas throwing the missile out of its tube
-    const g = 0.15 + near * 0.6;
-    this.tone(82, 0.7, { gain: g, to: 30 });
-    this.hiss(1.6, { gain: g * 0.8, from: 420, to: 130, attack: 0.03 });
-    for (let i = 0; i < 9; i++) { const f = 130 + Math.random() * 220; this.tone(f, 0.12, { gain: g * 0.1, to: f * 1.5, delay: 0.2 + i * 0.11 + Math.random() * 0.06 }); }
+  // The same recording can run for two things at once, so each has a bed under its own name
+  other(key, name, o) {
+    if (!this.beds[key] && o && this.made.has(name)) this.made.set(key, this.made.get(name));
+    this.bed(key, o ? { gain: o.gain, pan: o.pan, rate: o.rate, pitch: o.pitch, ease: 0.15 } : { gain: 0, ease: 0.25, pan: 0 });
   }
-  // The camera going through the surface: water closing over it, or draining off
-  cross(up) { this.hiss(up ? 1.3 : 0.9, { gain: 0.12, from: up ? 500 : 2200, to: up ? 2600 : 260, attack: up ? 0.12 : 0.03 }); }
-  breach(near, under) { this.hiss(1.9, { gain: near * (under ? 0.2 : 0.4), from: under ? 500 : 2600, to: under ? 150 : 500, attack: 0.06 }); }
-  splash(near) { // a hull breaking the surface: a heavy slap of water, then it runs off
-    if (near < 0.03) return;
-    this.hiss(2.6, { gain: near * 0.6, from: 1900, to: 240, attack: 0.05 }); this.tone(58, 0.9, { gain: near * 0.5, to: 26 });
+
+  // ---- weapons ----
+  torpedo() { this.play('torpedo', { gain: 0.8, wet: 0.12 }); }
+  launch(p) { this.play('launchFar', { gain: 0.3 + 0.4 * p.near, pan: p.pan, dull: 700, wet: 0.5 }); this.alarm(0.4); }
+  reload() { this.play('reload', { gain: 0.2, wet: 0.05 }); }
+  // Close by you hear the crack and the water. Far off only the rumble gets through, a moment later.
+  boom(p, size = 1) {
+    const n = p.near, name = n > 0.72 ? 'blastNear' : n > 0.35 ? 'blastMid' : 'blastFar', air = !this.ear.under;
+    this.play(name, { gain: size * (0.16 + 0.84 * n ** 1.5), pan: p.pan * 0.7, rate: 0.92 + Math.random() * 0.14, delay: (1 - n) * 0.9, wet: 0.3 + 0.4 * (1 - n), dull: air ? 500 : 0 });
+    if (n > 0.8) this.stun((n - 0.8) * 2.5 * size);
   }
-  rocket(near, under) { // a crack as the booster lights, then a roar that falls away as it climbs
-    const g = (0.1 + near * 0.75) * (under ? 0.5 : 1), k = under ? 0.25 : 1;
-    this.hiss(0.25, { gain: g, from: 3800 * k, to: 500 * k });
-    this.hiss(4.6, { gain: g, from: 1500 * k, to: 170 * k, attack: 0.12, hold: 2.2 });
-    this.hiss(5.4, { gain: g * 0.9, from: 190, to: 50, attack: 0.08, hold: 2.6 });
-    this.tone(58, 3.4, { gain: g * 0.45, to: 34, type: 'triangle' });
-  }
-  boom(near) { // near: 1 right here, 0 far away
-    const g = 0.12 + near * 0.95;
-    this.hiss(2.8, { gain: g, from: 260 + near * 1100, to: 38 });
-    this.tone(72, 1.6, { gain: g * 0.9, to: 24 });
-    if (near > 0.4) this.hiss(0.18, { gain: 0.6, from: 5000, to: 700 });
-  }
-  implode(near) { // plates cracking, a huge dull slam, then the rebound rolling away
-    const g = 0.12 + near * 0.9;
-    for (const [d, f] of [[0, 210], [0.17, 160], [0.31, 250], [0.42, 130], [0.5, 190]]) { this.tone(f, 0.16, { gain: g * 0.2, to: f * 0.4, type: 'triangle', delay: d }); this.hiss(0.07, { gain: g * 0.35, from: 2400, to: 500, delay: d }); }
-    this.tone(74, 1.5, { gain: g, to: 17, delay: 0.85 });
-    this.hiss(0.5, { gain: g, from: 1800, to: 60, delay: 0.85 });
-    this.hiss(5, { gain: g * 0.9, from: 170, to: 34, attack: 0.25, delay: 1.0, hold: 2 });
-    this.groan(1.6); this.groan(2.7);
-  }
-  hit() { this.boom(1); this.tone(310, 0.7, { gain: 0.16, to: 90, type: 'square' }); this.groan(0.6); }
-  groan(delay = 0) { this.tone(128, 1.7, { gain: 0.13, to: 78, type: 'sawtooth', delay, echo: true }); }
-  decoy() { // a ripple of soft thumps as the pods leave, then fizzing
-    for (let i = 0; i < 7; i++) this.tone(150 + Math.random() * 60, 0.16, { gain: 0.16, to: 60, delay: i * 0.12 + Math.random() * 0.05 });
-    this.hiss(2.6, { gain: 0.14, from: 1100, to: 420, type: 'bandpass', attack: 0.3 });
-  }
-  blow() { this.hiss(6, { gain: 0.6, from: 700, to: 2600, type: 'bandpass', attack: 0.3 }); }
-  warn() { this.tone(880, 0.12, { gain: 0.16, type: 'square' }); this.tone(660, 0.12, { gain: 0.16, type: 'square', delay: 0.15 }); }
-  click() { this.tone(520, 0.05, { gain: 0.06, type: 'triangle' }); }
-  denied() { this.tone(190, 0.14, { gain: 0.1, type: 'square' }); }
-  report() { [660, 880, 660, 990, 880].forEach((f, i) => this.tone(f, 0.07, { gain: 0.07, type: 'triangle', delay: i * 0.09 })); }
-  contact() { this.tone(620, 0.09, { gain: 0.1 }); this.tone(930, 0.13, { gain: 0.1, delay: 0.09 }); }
-  good() { this.tone(520, 0.12, { gain: 0.12 }); this.tone(780, 0.22, { gain: 0.12, delay: 0.1 }); }
+  hit() { this.play('struck', { gain: 1, wet: 0.1 }); this.stun(1); this.creak(0.35, 2.6); }
+  crunch(k = 1) { this.play('crunch', { gain: 0.35 + 0.55 * k, wet: 0.08, rate: 0.9 + Math.random() * 0.2 }); }
+  eject(p) { this.play('eject', { gain: 0.12 + 0.75 * p.near ** 1.5, pan: p.pan, wet: 0.2 }); }
+  rocket(p) { this.play('rocket', { gain: 0.1 + 0.8 * p.near ** 1.5, pan: p.pan, dull: this.ear.under ? 420 : 0, wet: this.ear.under ? 0.4 : 0.05 }); }
+  decoy() { this.play('decoy', { gain: 0.5 }); }
+  drone() { this.play('seascan', { gain: 0.65, wet: 0.12 }); }
+  mine() { this.play('mine', { gain: 0.5 }); }
+  scrap(p) { this.play('scrap', { gain: 0.15 + 0.6 * p.near, pan: p.pan }); }
+
+  // ---- the hull and the sea ----
+  creak(gain = 0.3, delay = 0) { this.play(Math.random() < 0.3 ? `pop${pick(2)}` : `creak${pick(4)}`, { gain, delay, pan: Math.random() - 0.5, rate: 0.82 + Math.random() * 0.3, wet: 0.35 }); }
+  breakup(p, delay = 0.8) { this.play('breakup', { gain: 0.15 + 0.7 * p.near, pan: p.pan, delay, wet: 0.5, dull: 500 + 3500 * p.near }); }
+  implode(p) { this.play('implode', { gain: 0.2 + 0.8 * p.near, pan: p.pan, wet: 0.4, dull: p.near > 0.7 ? 0 : 300 + 1500 * p.near }); if (p.near > 0.7) setTimeout(() => this.stun(1), 800); }
+  blow() { this.play('blow', { gain: 0.6, wet: 0.1 }); }
+  blowFar() { this.play('blow', { gain: 0.16, dull: 700, wet: 0.5 }); }
+  splash(p, k = 1) { this.play('splash', { gain: 0.75 * p.near * k, pan: p.pan, dull: this.ear.under ? 600 : 0 }); }
+  breach(p) { this.play('surface', { gain: 0.6 * p.near, pan: p.pan, dull: this.ear.under ? 700 : 0 }); }
+  cross(up) { this.play(up ? 'surface' : 'submerge', { gain: 0.32, wet: 0.05 }); }
+
+  // ---- sonar ----
+  ping() { this.play('ping', { gain: 0.42, wet: 0.4 }); }
+  pinged(p = HERE) { this.play('pinged', { gain: 0.5, pan: p.pan, wet: 0.4 }); }
+  // An echo comes back later and fainter the further away the boat is
+  echoBack(p = HERE) { this.play('answer', { gain: 0.14 + 0.2 * p.near, pan: p.pan, wet: 0.5 }); }
+  minePing(own, p = HERE) { this.play('minePing', { gain: own ? 0.16 : 0.42, pan: p.pan, wet: 0.45, dull: own ? 3000 : 0 }); }
+  sweep() { this.play('sweep', { gain: 0.4, wet: 0.6 }); }
+
+  // ---- the control room ----
+  alarm(gain = 0.5) { this.play('alarm', { gain: gain * 0.7, inside: true }); }
+  contact() { this.play('contact', { gain: 0.16, inside: true }); }
+  good() { this.play('confirm', { gain: 0.2, inside: true }); }
+  click() { this.play('lever', { gain: 0.22, rate: 0.95 + Math.random() * 0.1, inside: true }); }
+  denied() { this.play('denied', { gain: 0.24, inside: true }); }
+  report() { this.play('report', { gain: 0.14, inside: true }); }
+  repaired() { this.play('repaired', { gain: 0.4, wet: 0.1 }); }
 }

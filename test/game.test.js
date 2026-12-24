@@ -375,7 +375,9 @@ test('practice targets move, stay off the rocks, leave a quiet player alone and 
       assert.equal(s.hull, 100, `${t.id} ran aground with seed ${seed}`);
       if (t.thr > 1) assert.ok(Math.hypot(s.x - from.x, s.z - from.z) > 100, t.id);
     }
-    assert.equal(g.snapshotFor('a').c.find((c) => c.k === 'target-still')?.l, 2, 'the still target is marked');
+    // The still target has to be found like any other quiet boat
+    const a = g.subs.get('a'), t = g.subs.get('target-still'), shown = () => g.snapshotFor('a').c.find((c) => c.k === 'target-still');
+    assert.ok(Math.hypot(a.x - t.x, a.z - t.z) < 700 || !shown(), `seen without a ping with seed ${seed}`);
   }
   const g = new Game({ players: [{ id: 'a' }], terrain: flat, random: seeded(), practice: true });
   g.time = 0;

@@ -1,0 +1,210 @@
+// The recipes for every sound in the game. Nothing is recorded, so there are no files to download. Each one is
+// built from what makes the real thing sound as it does: turbulent water, clouds of small bubbles, thick steel
+// that rings for a moment on many unrelated notes, and plates that stick and slip under load. Notes never slide
+// up or down, because that is what makes a sound effect come across as a cartoon.
+export const RATE = 32000;
+const TAU = Math.PI * 2;
+
+function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+const ease = (a, b, k) => a * (b / a) ** k; // from a to b in even steps of pitch
+
+class Take {
+  constructor(seconds, seed) { this.d = new Float32Array(Math.ceil(seconds * RATE)); this.r = rng(seed * 7919 + 17); for (let i = 0; i < 8; i++) this.r(); }
+  // Mix a layer in, with its loudest moment at `gain`
+  mix(layer, at, gain) {
+    let peak = 0; for (const v of layer) peak = Math.max(peak, Math.abs(v));
+    if (!peak) return this;
+    const from = Math.round(at * RATE), k = gain / peak;
+    for (let i = 0; i < layer.length && from + i < this.d.length; i++) this.d[from + i] += layer[i] * k;
+    return this;
+  }
+  // Noise through a filter that moves from one pitch to another: water, air and the body of a blast
+  noise({ at = 0, dur = this.d.length / RATE - at, type = 'low', from = 500, to = from, q = 0.7, attack = 0.005, hold = 0, fade = dur / 4, gain = 1, rough = 0, pulse = null }) {
+    const n = Math.min(Math.ceil(dur * RATE), this.d.length - Math.round(at * RATE)), out = new Float32Array(Math.max(0, n));
+    let s1 = 0, s2 = 0, g = 0, a1 = 0, a2 = 0, a3 = 0, gust = 0.5, goal = 0.5;
+    const k = 1 / q;
+    for (let i = 0; i < n; i++) {
+      const t = i / RATE;
+      if (!(i & 31)) { g = Math.tan(Math.PI * Math.min(0.45, ease(from, to, i / n) / RATE)); a1 = 1 / (1 + g * (g + k)); a2 = g * a1; a3 = g * a2; if (!(i % 1600)) goal = this.r(); gust += (goal - gust) * 0.03; }
+      const x = this.r() * 2 - 1, v3 = x - s2, b = a1 * s1 + a2 * v3, l = s2 + a2 * s1 + a3 * v3;
+      s1 = 2 * b - s1; s2 = 2 * l - s2;
+      const e = t < attack ? (t / attack) ** 1.5 : t < attack + hold ? 1 : Math.exp(-(t - attack - hold) / fade);
+      out[i] = (type === 'low' ? l : type === 'band' ? b * k : x - k * b - l) * e * (1 - rough + rough * 2 * gust) * (hold > 90 ? 1 : Math.min(1, (n - i) / (n * 0.15))) * (pulse ? pulse(t) : 1);
+    }
+    return this.mix(out, at, gain);
+  }
+  // Many small bubbles, each a tiny note that dies in a few thousandths of a second. In numbers they are water.
+  bubbles({ at = 0, dur, n, low = 300, high = 2400, gain = 0.3, bias = 1 }) {
+    const out = new Float32Array(Math.ceil((dur + 0.15) * RATE));
+    for (let b = 0; b < n; b++) {
+      const f = ease(low, high, this.r()), start = Math.floor(this.r() ** bias * dur * RATE), life = 5.5 / f + 0.004, amp = this.r() ** 2 * (low / f) ** 0.4 * (bias === 1 ? 1 : (1 - start / (dur * RATE)) ** 1.6 * Math.min(1, start / (dur * RATE * 0.06) + 0.1)), // thinning out as they go
+         m = Math.min(out.length - start, Math.floor(life * 6 * RATE)), ph = this.r() * TAU;
+      for (let i = 0; i < m; i++) { const t = i / RATE; out[start + i] += amp * Math.sin(TAU * f * t + ph) * Math.exp(-t / life) * Math.min(1, t * 900); }
+    }
+    return this.mix(out, at, gain);
+  }
+  // Steel answering whatever strikes or drags on it: `blow` is run through every one of its notes at once
+  ring(blow, notes, at, gain) {
+    const out = new Float32Array(blow.length);
+    for (const [f, amp, tau] of notes) {
+      const r = Math.exp(-1 / (tau * RATE)), a = 2 * r * Math.cos((TAU * f) / RATE), b = -r * r, k = amp * Math.sin((TAU * f) / RATE); let y1 = 0, y2 = 0;
+      for (let i = 0; i < blow.length; i++) { const y = blow[i] * k + a * y1 + b * y2; y2 = y1; y1 = y; out[i] += y * Math.min(1, (blow.length - i) / (blow.length * 0.25)); }
+    }
+    return this.mix(out, at, gain);
+  }
+  // A hard knock on steel. `soft` is how long the two are in contact: longer is duller.
+  knock({ at = 0, dur = 1.2, notes, soft = 0.0015, gain = 1 }) {
+    const blow = new Float32Array(Math.ceil(dur * RATE)), n = Math.max(2, Math.floor(soft * RATE));
+    for (let i = 0; i < n; i++) blow[i] = Math.sin((Math.PI * i) / n) * (0.6 + 0.8 * this.r());
+    return this.ring(blow, notes, at, gain);
+  }
+  // Plates under load, sticking and slipping: a ragged run of tiny cracks that the hull rings to
+  creak({ at = 0, dur, slow = 14, fast = 60, notes, gain = 0.6 }) {
+    const blow = new Float32Array(Math.ceil((dur + 0.5) * RATE)); let t = 0.02, rate = slow + (fast - slow) * this.r();
+    while (t < dur) {
+      const k = t / dur, swell = Math.sin(Math.PI * k ** 0.7), amp = swell * (0.25 + this.r()), i0 = Math.floor(t * RATE), n = 6 + Math.floor(this.r() * 26);
+      for (let i = 0; i < n; i++) blow[i0 + i] += amp * (this.r() * 2 - 1);
+      rate = Math.max(slow, Math.min(fast, rate + (this.r() - 0.5) * (fast - slow) * 0.35));
+      t += (0.65 + 0.7 * this.r()) / rate + (this.r() < 0.05 ? 0.06 + this.r() * 0.12 : 0);
+    }
+    return this.ring(blow, notes, at, gain);
+  }
+  // Steady notes, for machinery and sonar: [pitch, loudness]
+  notes({ at = 0, dur, list, attack = 0.01, hold = 0, fade = 1, gain = 0.2, pulse = null }) {
+    const out = new Float32Array(Math.ceil(dur * RATE));
+    for (const [f, amp] of list) { const ph = this.r() * TAU; for (let i = 0; i < out.length; i++) out[i] += amp * Math.sin((TAU * f * i) / RATE + ph); }
+    for (let i = 0; i < out.length; i++) { const t = i / RATE; out[i] *= (t < attack ? t / attack : t < attack + hold ? 1 : Math.exp(-(t - attack - hold) / fade)) * Math.min(1, (out.length - i) / 900) * (pulse ? pulse(t) : 1); }
+    return this.mix(out, at, gain);
+  }
+  // Squash the loudest parts, as an overloaded hydrophone or eardrum does. This also gives deep blasts
+  // some body on small speakers.
+  drive(k) { for (let i = 0; i < this.d.length; i++) this.d[i] = Math.tanh(this.d[i] * k); return this; }
+  done(peak = 0.9) {
+    let top = 0, low = 0; const d = this.d;
+    for (let i = 0; i < d.length; i++) { low += (d[i] - low) * 0.003; d[i] -= low; top = Math.max(top, Math.abs(d[i])); } // nothing below hearing
+    for (let i = 0; i < d.length; i++) d[i] *= (peak / (top || 1)) * Math.min(1, (d.length - 1 - i) / 320);
+    return d;
+  }
+  // Make it run round without a seam, by laying its last part over its first
+  loop(lap = 0.4, bend = 0.5, peak = 0.9) { // bend: 1 for steady notes, which line up, 0.5 for noise, which does not
+    const n = Math.floor(lap * RATE), len = this.d.length - n, out = this.d.slice(0, len); let top = 0;
+    for (let i = 0; i < n; i++) { const k = i / n; out[i] = this.d[i] * k ** bend + this.d[len + i] * (1 - k) ** bend; }
+    for (const v of out) top = Math.max(top, Math.abs(v));
+    for (let i = 0; i < len; i++) out[i] *= peak / (top || 1);
+    return out;
+  }
+}
+
+// The notes a piece of steel rings on. They have no harmony, and the higher they are the sooner they die.
+function steel(seed, count, low, high, longest) {
+  const r = rng(seed); for (let i = 0; i < 9; i++) r();
+  return Array.from({ length: count }, (_, i) => { const f = ease(low, high, (i + r()) / count); return [f, (0.4 + 0.6 * r()) * (low / f) ** 0.35, longest * (low / f) ** 0.75 * (0.6 + 0.6 * r())]; });
+}
+const HULL = steel(3, 46, 58, 1500, 0.34), FRAME = steel(8, 26, 95, 900, 0.16), LATCH = steel(5, 22, 260, 3400, 0.07), LOOSE = steel(6, 18, 700, 5200, 0.05), PIPE = steel(12, 16, 320, 2600, 0.16);
+
+function blast(t, k, dull) { // an explosion under water: the shock, the gas bubble opening, then the sea closing on it
+  t.noise({ dur: 0.05, type: 'high', from: 1800, attack: 0.0004, fade: 0.008, gain: 0.9 * (1 - dull) });
+  t.noise({ dur: 2.6, from: 1500 - 1150 * dull, to: 90, attack: 0.002 + 0.03 * dull, hold: 0.05, fade: 0.34 * k, gain: 1.5, q: 0.8 });
+  t.noise({ dur: 3.4, from: 120, to: 48, attack: 0.012, hold: 0.12, fade: 0.55 * k, gain: 1.8, q: 1.2 });
+  t.noise({ at: 0.55 * k, dur: 2, from: 210, to: 60, attack: 0.09, fade: 0.3, gain: 0.62, q: 0.9 }); // the bubble collapses
+  t.drive(1.5);
+  t.noise({ at: 0.12, dur: 4.8 * k, from: 420 - 220 * dull, to: 70, attack: 0.3, fade: 1.3, gain: 0.34, rough: 0.7 }); // and the rumble rolls away
+  return t;
+}
+function water(t, at, dur, gain) { t.noise({ at, dur, from: 1400, to: 320, attack: dur * 0.12, fade: dur * 0.32, gain, rough: 0.8 }).bubbles({ at: at + dur * 0.1, dur: dur * 0.85, n: Math.round(260 * dur), low: 260, high: 1900, gain: gain * 0.8, bias: 1.5 }); }
+function clatter(t, at, dur, n, gain) { for (let i = 0; i < n; i++) t.knock({ at: at + t.r() ** 1.6 * dur, dur: 0.35, notes: i % 3 ? LOOSE : LATCH, soft: 0.0004 + t.r() * 0.0008, gain: gain * (0.3 + 0.7 * t.r()) }); }
+// A sonar pulse: a clean note, then the sea throwing it back from everywhere at once
+function pulse(t, f, { at = 0, len = 0.16, gain = 0.9, tail = 0.35, fade = 1.0 }) {
+  t.notes({ at, dur: len + 0.5, list: [[f, 1], [f * 1.004, 0.25]], attack: 0.006, hold: len, fade: 0.07, gain });
+  t.noise({ at: at + 0.03, dur: fade * 3.6, type: 'band', from: f, q: 60, attack: len + 0.08, fade, gain: tail, rough: 0.5 });
+}
+const screw = (rate, depth, blades = 7) => { const each = Array.from({ length: blades }, (_, i) => 0.7 + 0.3 * Math.sin(i * 2.4 + 1)); return (t) => { const p = t * rate, k = p % 1; return 1 - depth + depth * each[Math.floor(p) % blades] * Math.exp(-k * 3.2) * Math.min(1, k * 12); }; };
+
+export const RECIPES = {
+  // ---- always running, blended by what the boat is doing ----
+  sea: () => new Take(9, 1).noise({ from: 190, q: 0.6, attack: 0, hold: 99, gain: 0.8, rough: 0.6 }).noise({ type: 'band', from: 420, q: 0.5, attack: 0, hold: 99, gain: 0.14, rough: 0.9 }).loop(1.5),
+  wind: () => new Take(9, 2).noise({ type: 'band', from: 480, q: 0.4, attack: 0, hold: 99, gain: 0.7, rough: 0.9 }).noise({ type: 'high', from: 2600, attack: 0, hold: 99, gain: 0.07, rough: 0.9 }).loop(1.5),
+  machinery: () => { // pumps, fans and turbines through the deck. All its notes fit the loop exactly.
+    const t = new Take(4.5, 3); t.notes({ dur: 4.5, list: [[50, 1], [100, 0.55], [150, 0.22], [58.5, 0.5], [117, 0.25], [233.5, 0.07], [391, 0.03]], attack: 0, hold: 99, gain: 0.7 });
+    return t.noise({ from: 260, q: 0.8, attack: 0, hold: 99, gain: 0.2, pulse: (s) => 0.85 + 0.15 * Math.sin(TAU * 4 * s) }).noise({ type: 'band', from: 900, q: 2, attack: 0, hold: 99, gain: 0.035 }).loop(0.5, 1);
+  },
+  propeller: () => new Take(7.4, 4).noise({ from: 150, q: 0.9, attack: 0, hold: 99, gain: 1, pulse: screw(5, 0.62) }).noise({ type: 'band', from: 420, q: 0.6, attack: 0, hold: 99, gain: 0.16, pulse: screw(5, 0.8) }).loop(0.4),
+  cavitation: () => new Take(6.0, 5).noise({ from: 700, q: 0.6, attack: 0, hold: 99, gain: 0.5, pulse: screw(5, 0.8), rough: 0.3 }).bubbles({ dur: 5.9, n: 5200, low: 350, high: 3600, gain: 0.6 }).noise({ from: 130, attack: 0, hold: 99, gain: 0.5, pulse: screw(5, 0.7) }).loop(0.4),
+  flooding: () => new Take(5, 6).noise({ type: 'band', from: 1500, q: 0.5, attack: 0, hold: 99, gain: 0.6, rough: 0.35 }).noise({ from: 330, attack: 0, hold: 99, gain: 0.5, rough: 0.6 }).bubbles({ dur: 4.9, n: 2600, low: 240, high: 2200, gain: 0.5 }).loop(0.6),
+  jet: () => new Take(4, 7).noise({ from: 1100, q: 0.5, attack: 0, hold: 99, gain: 0.8, rough: 0.25 }).noise({ from: 160, attack: 0, hold: 99, gain: 0.7, rough: 0.4 }).loop(0.5),
+  // A torpedo running: fast screws, a hard edge of broken water, and the thin whine of its motor
+  runner: () => { const t = new Take(3.4, 8); t.noise({ type: 'band', from: 850, q: 0.6, attack: 0, hold: 99, gain: 0.8, pulse: screw(24, 0.6, 6) }).noise({ from: 230, attack: 0, hold: 99, gain: 0.5, pulse: screw(24, 0.5, 6) }); return t.notes({ dur: 3.4, list: [[612, 1], [1224, 0.4], [918, 0.3]], attack: 0, hold: 99, gain: 0.09 }).loop(0.4); },
+  thruster: () => { const t = new Take(4.4, 9); t.notes({ dur: 4.4, list: [[165, 0.8], [330, 1], [495, 0.35], [667.5, 0.2]], attack: 0, hold: 99, gain: 0.3, pulse: (s) => 0.9 + 0.1 * Math.sin(TAU * 7.5 * s) }); return t.noise({ type: 'band', from: 520, q: 0.7, attack: 0, hold: 99, gain: 0.5, rough: 0.4 }).loop(0.4, 1); },
+
+  // ---- weapons ----
+  // Heard from inside the bow: the valve, compressed air ramming it out, the sea rushing in behind it, then
+  // its screws going away
+  torpedo: () => {
+    const t = new Take(5.2, 21); t.knock({ dur: 0.5, notes: LATCH, soft: 0.001, gain: 0.32 });
+    t.noise({ at: 0.05, dur: 1.4, from: 760, to: 110, attack: 0.006, hold: 0.09, fade: 0.17, gain: 1.25, q: 0.8 }).noise({ at: 0.05, dur: 1.2, from: 105, to: 60, attack: 0.012, hold: 0.1, fade: 0.2, gain: 1.4, q: 1.1 }).drive(1.3);
+    t.knock({ at: 0.06, dur: 1.4, notes: HULL, soft: 0.006, gain: 0.42 });
+    t.noise({ at: 0.12, dur: 2.2, type: 'band', from: 900, to: 380, q: 0.5, attack: 0.16, fade: 0.5, gain: 0.42, rough: 0.6 }).bubbles({ at: 0.3, dur: 1.9, n: 560, low: 240, high: 1500, gain: 0.3, bias: 1.7 });
+    t.noise({ at: 0.5, dur: 4.6, type: 'band', from: 900, to: 330, q: 0.7, attack: 0.5, fade: 1.2, gain: 0.26, pulse: screw(24, 0.6, 6) });
+    return t.knock({ at: 1.55, dur: 0.7, notes: FRAME, soft: 0.003, gain: 0.26 }).done();
+  },
+  launchFar: () => new Take(3.6, 22).noise({ dur: 1.6, from: 300, to: 90, attack: 0.02, hold: 0.05, fade: 0.3, gain: 1, q: 0.9 }).noise({ at: 0.35, dur: 3.2, type: 'band', from: 620, to: 520, q: 0.8, attack: 0.5, fade: 1.1, gain: 0.42, pulse: screw(24, 0.65, 6) }).done(),
+  reload: () => new Take(1.7, 23).noise({ dur: 0.8, type: 'band', from: 480, q: 1.2, attack: 0.12, hold: 0.3, fade: 0.12, gain: 0.18 }).knock({ at: 0.72, notes: FRAME, dur: 0.6, soft: 0.004, gain: 0.8 }).knock({ at: 0.98, notes: LATCH, dur: 0.5, soft: 0.0012, gain: 0.45 }).done(),
+  blastNear: () => { const t = blast(new Take(6, 31), 1.1, 0); water(t, 0.5, 4, 0.3); return t.done(1); },
+  blastMid: () => { const t = blast(new Take(6, 32), 1.1, 0.55); return t.done(); },
+  blastFar: () => blast(new Take(6.4, 33), 1.25, 1).done(),
+  // A weapon going off against your own hull, from inside
+  struck: () => {
+    const t = blast(new Take(6.5, 34), 0.9, 0.1); t.knock({ at: 0.004, dur: 2.2, notes: HULL, soft: 0.0025, gain: 1.15 }).knock({ at: 0.03, dur: 1.4, notes: FRAME, soft: 0.002, gain: 0.7 }).drive(1.2);
+    clatter(t, 0.12, 1.5, 26, 0.2); t.creak({ at: 0.75, dur: 2.2, slow: 10, fast: 44, notes: HULL, gain: 0.42 });
+    t.noise({ at: 0.5, dur: 5, type: 'band', from: 1500, to: 900, q: 0.5, attack: 0.5, hold: 1, fade: 1.2, gain: 0.16, rough: 0.4 }); return t.done(1);
+  },
+  crunch: () => { const t = new Take(4, 35); t.knock({ dur: 1.6, notes: HULL, soft: 0.005, gain: 1 }).noise({ dur: 1.2, from: 420, to: 90, attack: 0.004, fade: 0.2, gain: 1 }).drive(1.3); t.creak({ at: 0.1, dur: 1.8, slow: 26, fast: 95, notes: FRAME, gain: 0.7 }).noise({ at: 0.1, dur: 2, type: 'band', from: 700, to: 420, q: 0.6, attack: 0.1, fade: 0.5, gain: 0.4, rough: 1 }); clatter(t, 0.2, 1, 9, 0.14); return t.done(); },
+  eject: () => { const t = new Take(3.6, 41); t.knock({ dur: 0.6, notes: LATCH, gain: 0.3 }).noise({ at: 0.06, dur: 1.6, from: 900, to: 120, attack: 0.01, hold: 0.16, fade: 0.26, gain: 1.3 }).noise({ at: 0.06, dur: 1.4, from: 95, to: 60, attack: 0.02, hold: 0.15, fade: 0.25, gain: 1.2 }).drive(1.3).knock({ at: 0.07, dur: 1.4, notes: HULL, soft: 0.007, gain: 0.4 }); water(t, 0.35, 3, 0.4); return t.done(); },
+  rocket: () => new Take(6.5, 42).noise({ dur: 0.12, type: 'high', from: 1500, attack: 0.001, fade: 0.03, gain: 0.8 }).noise({ dur: 6.4, from: 2600, to: 260, attack: 0.05, hold: 1.4, fade: 1.6, gain: 1, rough: 0.45, q: 0.5 }).noise({ dur: 6.4, from: 170, to: 80, attack: 0.05, hold: 1.8, fade: 1.6, gain: 1.1, rough: 0.6 }).drive(1.5).done(),
+  decoy: () => { const t = new Take(4.2, 43); for (let i = 0; i < 6; i++) t.noise({ at: i * 0.11 + t.r() * 0.04, dur: 0.4, from: 420, to: 130, attack: 0.004, fade: 0.05, gain: 0.7 }).knock({ at: i * 0.11, dur: 0.3, notes: LATCH, soft: 0.002, gain: 0.16 }); return t.noise({ at: 0.3, dur: 3.9, type: 'band', from: 1900, to: 1300, q: 0.5, attack: 0.4, hold: 0.8, fade: 1, gain: 0.3, rough: 0.5 }).bubbles({ at: 0.3, dur: 3.6, n: 4200, low: 500, high: 4200, gain: 0.5, bias: 1.3 }).done(); },
+  // The SeaScan: a hydraulic door, the tube filling, a firm push of water, and it is away
+  seascan: () => {
+    const t = new Take(4.6, 44); t.noise({ dur: 0.75, type: 'band', from: 340, q: 3, attack: 0.08, hold: 0.45, fade: 0.06, gain: 0.3 }).notes({ dur: 0.72, list: [[118, 1], [236, 0.5], [354, 0.2]], attack: 0.08, hold: 0.5, fade: 0.05, gain: 0.1 });
+    t.knock({ at: 0.7, dur: 0.9, notes: FRAME, soft: 0.004, gain: 0.62 }).knock({ at: 0.73, dur: 0.5, notes: LATCH, soft: 0.0015, gain: 0.2 });
+    t.noise({ at: 0.72, dur: 2.4, type: 'band', from: 980, to: 420, q: 0.5, attack: 0.25, fade: 0.6, gain: 0.5, rough: 0.6 }).noise({ at: 0.85, dur: 1.6, from: 170, to: 80, attack: 0.14, fade: 0.35, gain: 0.7 });
+    return t.bubbles({ at: 0.9, dur: 2.6, n: 900, low: 280, high: 1900, gain: 0.34, bias: 1.5 }).done();
+  },
+  mine: () => { const t = new Take(3, 45); t.knock({ dur: 0.6, notes: FRAME, soft: 0.003, gain: 0.7 }).noise({ at: 0.05, dur: 1, type: 'band', from: 760, to: 360, q: 0.6, attack: 0.03, fade: 0.2, gain: 0.5 }).bubbles({ at: 0.1, dur: 1.4, n: 300, low: 320, high: 1800, gain: 0.25, bias: 1.6 }); for (let i = 0; i < 6; i++) t.knock({ at: 1.65 + i * 0.12, dur: 0.25, notes: LATCH, soft: 0.0007, gain: 0.13 + t.r() * 0.06 }); return t.done(); },
+
+  // ---- the hull and the sea ----
+  ...Object.fromEntries([0, 1, 2, 3].map((k) => [`creak${k}`, () => { const t = new Take(3.6, 50 + k); t.creak({ dur: 1.6 + k * 0.4, slow: 7 + k * 3, fast: 26 + k * 11, notes: k % 2 ? FRAME : HULL, gain: 0.9 }); if (k > 1) t.knock({ at: 0.5 + k * 0.3, dur: 1, notes: HULL, soft: 0.005, gain: 0.5 }); return t.done(); }])),
+  ...Object.fromEntries([0, 1].map((k) => [`pop${k}`, () => new Take(1.5, 56 + k).knock({ dur: 1.4, notes: k ? FRAME : HULL, soft: 0.003, gain: 0.9 }).noise({ dur: 0.3, from: 240, attack: 0.003, fade: 0.04, gain: 0.35 }).done()])),
+  breakup: () => { const t = new Take(9, 60); for (const [at, g] of [[0, 0.8], [1.3, 0.6], [2.1, 1], [3.7, 0.7], [5.4, 0.5]]) t.knock({ at, dur: 1.8, notes: HULL, soft: 0.007, gain: g }).noise({ at, dur: 1.6, from: 260, to: 70, attack: 0.01, fade: 0.28, gain: g }); t.creak({ at: 0.4, dur: 3, slow: 6, fast: 30, notes: HULL, gain: 0.7 }).creak({ at: 3.6, dur: 3.8, slow: 9, fast: 42, notes: FRAME, gain: 0.55 }); return t.noise({ at: 0.6, dur: 8.2, from: 330, to: 110, attack: 1, fade: 2.4, gain: 0.4, rough: 0.8 }).bubbles({ at: 0.8, dur: 7.4, n: 2600, low: 160, high: 1000, gain: 0.35, bias: 1.3 }).done(); },
+  implode: () => {
+    const t = new Take(8, 61); for (const [at, g] of [[0, 0.4], [0.19, 0.3], [0.33, 0.5], [0.45, 0.4], [0.56, 0.6], [0.7, 0.7]]) t.knock({ at, dur: 0.9, notes: at > 0.4 ? HULL : FRAME, soft: 0.0015, gain: g });
+    t.noise({ at: 0.86, dur: 0.06, type: 'high', from: 1500, attack: 0.0005, fade: 0.01, gain: 0.8 }).noise({ at: 0.86, dur: 2.6, from: 1300, to: 70, attack: 0.002, hold: 0.06, fade: 0.36, gain: 1.7 }).noise({ at: 0.86, dur: 3, from: 100, to: 45, attack: 0.01, hold: 0.2, fade: 0.6, gain: 1.9, q: 1.2 }).knock({ at: 0.87, dur: 2.4, notes: HULL, soft: 0.004, gain: 1 }).drive(1.4);
+    return t.noise({ at: 1.2, dur: 6.6, from: 300, to: 60, attack: 0.4, fade: 1.8, gain: 0.45, rough: 0.8 }).creak({ at: 2, dur: 2.8, slow: 6, fast: 28, notes: HULL, gain: 0.35 }).bubbles({ at: 1.2, dur: 5.8, n: 1800, low: 170, high: 1100, gain: 0.3, bias: 1.4 }).done(1);
+  },
+  blow: () => { const t = new Take(9, 62); t.knock({ dur: 0.8, notes: PIPE, soft: 0.001, gain: 0.5 }).knock({ at: 0.16, dur: 0.8, notes: FRAME, soft: 0.003, gain: 0.5 }); return t.noise({ at: 0.18, dur: 8.6, type: 'band', from: 1700, to: 800, q: 0.4, attack: 0.12, hold: 3, fade: 2, gain: 0.85, rough: 0.2 }).noise({ at: 0.18, dur: 8.6, from: 240, to: 130, attack: 0.3, hold: 3, fade: 2, gain: 0.9, rough: 0.6 }).bubbles({ at: 0.6, dur: 7.6, n: 4200, low: 180, high: 1300, gain: 0.5, bias: 1.2 }).done(); },
+  splash: () => { const t = new Take(5, 63); t.noise({ dur: 1.6, from: 1500, to: 200, attack: 0.012, hold: 0.05, fade: 0.26, gain: 1.2 }).noise({ dur: 1.4, from: 100, to: 60, attack: 0.015, fade: 0.25, gain: 1 }).drive(1.2); return t.noise({ at: 0.2, dur: 4.6, type: 'band', from: 2600, to: 1300, q: 0.4, attack: 0.3, fade: 1.1, gain: 0.45, rough: 0.7 }).bubbles({ at: 0.3, dur: 3.6, n: 1500, low: 350, high: 2600, gain: 0.25, bias: 1.5 }).done(); },
+  surface: () => new Take(2.6, 64).noise({ dur: 2.4, type: 'band', from: 900, to: 2300, q: 0.4, attack: 0.18, fade: 0.55, gain: 0.7, rough: 0.7 }).bubbles({ dur: 2, n: 500, low: 500, high: 2800, gain: 0.35, bias: 1.4 }).done(),
+  submerge: () => new Take(2.6, 65).noise({ dur: 2.2, from: 2200, to: 260, attack: 0.03, fade: 0.4, gain: 0.8, rough: 0.5 }).bubbles({ at: 0.05, dur: 2, n: 800, low: 260, high: 1800, gain: 0.5, bias: 1.7 }).done(),
+  scrap: () => { const t = new Take(3, 66); t.knock({ dur: 0.9, notes: FRAME, soft: 0.002, gain: 0.7 }).noise({ dur: 1.2, from: 520, to: 140, attack: 0.004, fade: 0.16, gain: 0.8 }); clatter(t, 0.03, 0.7, 7, 0.2); return t.bubbles({ at: 0.15, dur: 2.4, n: 500, low: 260, high: 1700, gain: 0.35, bias: 1.5 }).done(); },
+
+  // ---- sonar ----
+  ping: () => { const t = new Take(4.6, 71); pulse(t, 1085, { len: 0.2, fade: 1.05, tail: 0.3 }); return t.noise({ dur: 0.12, from: 180, attack: 0.004, fade: 0.03, gain: 0.3 }).done(); },
+  pinged: () => { const t = new Take(4.6, 72); pulse(t, 1390, { len: 0.26, fade: 0.95, tail: 0.32 }); return t.knock({ dur: 0.9, notes: HULL, soft: 0.0008, gain: 0.3 }).done(); }, // it strikes the hull as it passes
+  answer: () => { const t = new Take(2.4, 73); t.notes({ dur: 0.7, list: [[1085, 1], [1091, 0.5], [1078, 0.4]], attack: 0.05, hold: 0.08, fade: 0.13, gain: 0.8 }); return t.noise({ dur: 2.2, type: 'band', from: 1085, q: 45, attack: 0.08, fade: 0.5, gain: 0.4, rough: 0.6 }).done(); },
+  minePing: () => { const t = new Take(3, 74); pulse(t, 2140, { len: 0.045, fade: 0.55, tail: 0.24 }); pulse(t, 2140, { at: 0.2, len: 0.045, fade: 0.6, tail: 0.24, gain: 0.8 }); return t.done(); },
+  seeker: () => { const t = new Take(0.9, 75); pulse(t, 2780, { len: 0.03, fade: 0.16, tail: 0.3 }); return t.done(); }, // a torpedo's own sonar, looking for you
+  sweep: () => { const t = new Take(6, 76); pulse(t, 465, { len: 0.9, fade: 1.4, tail: 0.5, gain: 0.8 }); return t.done(); },
+  scanTick: () => new Take(0.3, 77).noise({ dur: 0.25, type: 'band', from: 3300, q: 6, attack: 0.001, fade: 0.018, gain: 1 }).done(),
+
+  // ---- the control room ----
+  // A bridge alarm through a small, tired speaker: three urgent bursts
+  alarm: () => { const t = new Take(1.5, 81), list = [[438, 1], [876, 0.7], [1314, 0.55], [545, 0.8], [1090, 0.5], [2190, 0.12]]; for (let i = 0; i < 3; i++) t.notes({ at: i * 0.4, dur: 0.26, list, attack: 0.008, hold: 0.2, fade: 0.02, gain: 0.8, pulse: (s) => 0.7 + 0.3 * Math.sign(Math.sin(TAU * 27 * s)) }); return t.done(); },
+  contact: () => { const t = new Take(1, 82); t.notes({ dur: 0.11, list: [[742, 1], [1484, 0.14]], attack: 0.004, hold: 0.07, fade: 0.012, gain: 0.8 }).notes({ at: 0.17, dur: 0.11, list: [[742, 1], [1484, 0.14]], attack: 0.004, hold: 0.07, fade: 0.012, gain: 0.6 }); return t.noise({ dur: 0.9, type: 'band', from: 742, q: 30, attack: 0.05, fade: 0.2, gain: 0.08 }).done(); },
+  confirm: () => { const t = new Take(0.8, 83); t.knock({ dur: 0.3, notes: LATCH, soft: 0.0012, gain: 0.35 }); return t.notes({ at: 0.03, dur: 0.3, list: [[587, 1], [880.5, 0.35]], attack: 0.006, hold: 0.12, fade: 0.05, gain: 0.55 }).done(); },
+  lever: () => new Take(0.35, 84).knock({ dur: 0.16, notes: LATCH, soft: 0.0016, gain: 0.8 }).knock({ at: 0.045, dur: 0.25, notes: FRAME, soft: 0.003, gain: 0.5 }).done(),
+  denied: () => new Take(0.5, 85).knock({ dur: 0.3, notes: FRAME, soft: 0.004, gain: 0.9 }).notes({ at: 0.01, dur: 0.2, list: [[122, 1], [244, 0.7], [366, 0.5], [610, 0.3]], attack: 0.004, hold: 0.12, fade: 0.02, gain: 0.35 }).done(),
+  report: () => { const t = new Take(1.7, 86); t.noise({ dur: 1.5, type: 'band', from: 1700, q: 0.7, attack: 0.02, hold: 1.2, fade: 0.08, gain: 0.12 }); for (let i = 0; i < 64; i++) t.notes({ at: 0.08 + i * 0.019, dur: 0.019, list: [[t.r() < 0.5 ? 1270 : 2125, 1]], attack: 0.001, hold: 0.015, fade: 0.002, gain: 0.3 }); return t.knock({ at: 1.38, dur: 0.3, notes: LATCH, gain: 0.3 }).done(); }, // a burst of data from the satellite
+  repaired: () => { const t = new Take(2.2, 87); for (let i = 0; i < 7; i++) t.knock({ at: i * 0.075, dur: 0.2, notes: LATCH, soft: 0.0006, gain: 0.35 }); return t.noise({ at: 0.55, dur: 0.7, type: 'band', from: 1500, q: 0.7, attack: 0.02, fade: 0.14, gain: 0.3 }).knock({ at: 0.75, dur: 1.2, notes: PIPE, soft: 0.002, gain: 0.7 }).done(); },
+
+  // ---- the space around them ----
+  room: () => { const t = new Take(4, 91), r = new Take(4, 92); return [t, r].map((q) => q.noise({ dur: 4, from: 1500, to: 170, attack: 0.012, fade: 0.85, gain: 1 }).done(0.5)); }, // open water, in stereo
+};

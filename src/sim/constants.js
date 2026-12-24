@@ -88,13 +88,13 @@ export const systemsAt = (z) => (z < -14 ? ['sonar', 'tubes'] : z > 10 ? ['engin
 
 export const ROUND = { countdown: 6, sweepStart: 240, sweepEvery: 25, limit: 480, endPause: 7, maxRounds: 9 };
 
-// Unarmed submarines to shoot at when practising alone. They never fire back.
+// Submarines to fight when practising alone. They have to be found by sonar, as in a real match.
 export const PRACTICE = {
   respawn: 8,
   // How the enemies fight: they hold fire at first, take a while to react, and leave gaps between shots
   peace: 25, react: 4, reload: 28, between: 11, range: 1700, aimError: 0.07, decoyRange: 330,
   targets: [
-    { id: 'target-still', name: 'Still target', color: '#ff8a50', distance: 900, thr: 1, marked: true },
+    { id: 'target-still', name: 'Still target', color: '#ff8a50', distance: 900, thr: 1 },
     { id: 'target-slow', name: 'Slow target', color: '#8be05a', distance: 1500, thr: 2 },
     { id: 'target-fast', name: 'Fast target', color: '#e58bff', distance: 2000, thr: 3, weave: true },
   ],
