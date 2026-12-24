@@ -5,7 +5,7 @@ import { PODS, podAt } from '../src/sim/pods.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { Game } from '../src/sim/game.js';
 import { Room } from '../src/sim/room.js';
-import { ROUND, SUB, TORPEDO, SYSTEMS, PRACTICE, MISSILE, bearingTo } from '../src/sim/constants.js';
+import { ROUND, SUB, TORPEDO, SYSTEMS, PRACTICE, MISSILE, bearingTo, wrapAngle } from '../src/sim/constants.js';
 
 const real = buildTerrain();
 const flat = { heightAt: () => -400, lineBlocked: () => false };
@@ -464,5 +464,40 @@ test('where a hit lands decides which systems it breaks', () => {
       Object.entries(b.sys).forEach(([k, t]) => { if (t > 0) seen.add(k); });
     }
     assert.deepEqual([...seen].sort(), [...can].sort(), `hit at ${z}`);
+  }
+});
+
+test('the SeaScan leaves the bow, follows the cursor at its set height, and can be shot', () => {
+  const { g, a } = duel({ distance: 2300 });
+  g.action('a', { a: 'scan' });
+  g.action('a', { a: 'scan' });
+  assert.equal(g.drones.length, 1);
+  run(g, 0.5);
+  let d = g.drones[0];
+  assert.ok(g.hullPoint(a, d.x, d.y, d.z).d < SUB.radius); // still in its tube
+  run(g, 4);
+  assert.ok(g.hullPoint(a, d.x, d.y, d.z).d > SUB.radius + 1);
+  const want = wrapAngle(d.hdg + 2);
+  g.input('a', { scan: want });
+  let low = Infinity;
+  for (let t = 0; t < 40; t += 0.5) { run(g, 0.5); if (d.dead) break; low = Math.min(low, d.y - g.terrain.heightAt(d.x, d.z)); if (Math.abs(t - 6) < 0.3) assert.ok(Math.abs(wrapAngle(d.hdg - want)) < 0.6 || Math.hypot(d.x, d.z) > 2000); }
+  assert.ok(low > 5, `${low}`);
+  assert.equal(g.snapshotFor('a').sd.length, 1);
+  assert.equal(g.snapshotFor('b').sd.length, 0);
+  g.boom({ x: d.x + 10, y: d.y, z: d.z }, 'torpedo');
+  run(g, 0.1);
+  assert.equal(g.drones.length, 0);
+  g.action('a', { a: 'scan' });
+  assert.equal(g.drones.length, 0); // the next one is still being loaded
+});
+
+test('a SeaScan flown blindly for its whole battery never goes through the ground', () => {
+  for (let k = 0; k < 12; k++) {
+    const { g } = duel({ distance: 2300 });
+    g.action('a', { a: 'scan' }); run(g, 3);
+    const d = g.drones[0], heights = [];
+    for (let t = 0; t < 145 && !d.dead; t += 0.25) { if (Math.round(t * 4) % 40 === 0) g.input('a', { scan: k * 1.7 + t }); g.moveDrone(d, 1 / 30); for (let i = 0; i < 6; i++) g.moveDrone(d, 1 / 30); heights.push(d.y - g.terrain.heightAt(d.x, d.z)); assert.ok(d.y < -1 && heights.at(-1) > 0.5, `${d.x} ${d.y} ${d.z}`); }
+    heights.sort((x, y) => x - y);
+    assert.ok(Math.abs(heights[heights.length >> 1] - 28) < 14, `${heights[heights.length >> 1]}`);
   }
 });

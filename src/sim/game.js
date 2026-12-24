@@ -1,7 +1,7 @@
 // One round of play. Pure simulation: no sockets and no clocks, so it can be tested directly.
 // Clients only ever receive what their own sonar has earned (see snapshotFor).
 import {
-  WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, DECOY, PING, PRINT, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, systemsAt, ROUND, PRACTICE,
+  WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, DECOY, PING, PRINT, SCAN, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, systemsAt, ROUND, PRACTICE,
   noiseLevel, clamp, wrapAngle, bearingTo,
 } from './constants.js';
 import { PODS, podAt } from './pods.js';
@@ -23,6 +23,7 @@ export class Game {
     this.torpedoes = [];
     this.missiles = [];
     this.decoys = [];
+    this.drones = [];
     this.delayed = []; // sonar echoes still travelling
     this.events = []; // { to: Set | null, ev }
     this.contacts = new Map(); // viewer -> target -> contact
@@ -63,7 +64,7 @@ export class Game {
       tubes: Array(TORPEDO.tubes).fill(0),
       missiles: MISSILE.count, missileCd: 0, decoys: DECOY.count, decoyCd: 0,
       pingCd: 0, sat: 0, satCd: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0,
-      noise: 0.1, transient: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, crushTick: 0, scars: [], prints: new Map(),
+      noise: 0.1, transient: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, crushTick: 0, scars: [], prints: new Map(), scanCd: 0,
     });
     this.contacts.set(id, new Map());
     return this.subs.get(id);
@@ -147,6 +148,8 @@ export class Game {
     if (!s || !s.alive) return;
     if (Number.isInteger(m.thr)) s.thr = clamp(m.thr, 0, THROTTLES.length - 1);
     if (Number.isFinite(m.rud)) s.rudCmd = clamp(m.rud, -1, 1);
+    const drone = Number.isFinite(m.scan) && this.drones.find((d) => d.owner === id);
+    if (drone) drone.cmd = wrapAngle(m.scan);
     if (Number.isFinite(m.dive)) s.dive = clamp(m.dive, -1, 1);
   }
 
@@ -157,6 +160,7 @@ export class Game {
     else if (m.a === 'missile') this.fireMissile(s, m);
     else if (m.a === 'decoy') this.dropDecoy(s);
     else if (m.a === 'ping') this.ping(s);
+    else if (m.a === 'scan') this.launchDrone(s);
     else if (m.a === 'repair') this.repair(s);
     else if (m.a === 'blow') this.blow(s);
   }
@@ -216,6 +220,56 @@ export class Game {
     this.emit({ e: 'decoy' }, [s.id]);
   }
 
+  // ---- the SeaScan drone ---------------------------------------------------
+  launchDrone(s) {
+    if (s.scanCd > 0 || this.drones.some((d) => d.owner === s.id)) return;
+    const d = { id: this.nextId++, owner: s.id, age: 0, cmd: s.hdg, hdg: s.hdg, pitch: 0, x: 0, y: 0, z: 0 };
+    this.drones.push(d);
+    this.moveDrone(d, 0);
+    this.emit({ e: 'scan', own: s.id }, [s.id]);
+  }
+
+  moveDrone(d, dt) {
+    const s = this.subs.get(d.owner);
+    if (!s?.alive) { this.endDrone(d, 'lost'); return; }
+    d.age += dt;
+    if (d.age < SCAN.launch) { // sliding out of the bow, carried along by the submarine
+      const T = SCAN.tube, k = Math.max(0, d.age - 0.7) / (SCAN.launch - 0.7), run = 24 * k * k;
+      const right = T.x + Math.sin(SCAN.out) * run, ahead = -T.z + Math.cos(SCAN.out) * run, cp = Math.cos(s.pitch), sp = Math.sin(s.pitch), sin = Math.sin(s.hdg), cos = Math.cos(s.hdg);
+      const f = ahead * cp - T.y * sp;
+      Object.assign(d, { x: s.x + sin * f + cos * right, y: s.y + ahead * sp + T.y * cp, z: s.z - cos * f + sin * right, hdg: wrapAngle(s.hdg + SCAN.out), pitch: s.pitch, v: Math.max(0, s.v) + 23 * k });
+      if (this.terrain.heightAt(d.x, d.z) > d.y - 1.5) d.y = this.terrain.heightAt(d.x, d.z) + 1.5;
+      return;
+    }
+    d.v = approach(d.v, SCAN.speed, 14 * dt);
+    // Steer for the captain's cursor, but round islands and back from the edge of the map
+    const clear = (a) => { for (const f of [30, 70, 120]) { const x = d.x + Math.sin(a) * f, z = d.z - Math.cos(a) * f; if (Math.hypot(x, z) > WORLD.battleRadius + 100 || this.terrain.heightAt(x, z) > -14) return false; } return true; };
+    let want = d.cmd;
+    if (Math.hypot(d.x, d.z) > WORLD.battleRadius) want = bearingTo(d.x, d.z, 0, 0);
+    else for (let k = 1; k < 16 && !clear(want); k++) want = d.cmd + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.4;
+    d.hdg = wrapAngle(d.hdg + clamp(wrapAngle(want - d.hdg) * 2.2, -SCAN.turn, SCAN.turn) * dt);
+    d.x += Math.sin(d.hdg) * d.v * dt; d.z -= Math.cos(d.hdg) * d.v * dt;
+    // Hold its height above the highest ground just ahead
+    let floor = -1e3;
+    for (const f of [0, 12, 26, 42]) floor = Math.max(floor, this.terrain.heightAt(d.x + Math.sin(d.hdg) * f, d.z - Math.cos(d.hdg) * f) - f * 0.1);
+    const goal = Math.min(-3.5, floor + SCAN.height), step = clamp((goal - d.y) * 1.6, -SCAN.climb, SCAN.climb) * dt;
+    d.y = Math.max(d.y + step, Math.min(-1.5, this.terrain.heightAt(d.x, d.z) + 7));
+    d.pitch += (clamp(Math.atan2(step / (dt || 1), d.v), -0.6, 0.6) - d.pitch) * Math.min(1, dt * 3);
+    for (const o of this.subs.values()) {
+      if (o.alive && this.hullPoint(o, d.x, d.y, d.z).d < SUB.radius + 1 && d.age > SCAN.launch + 1.5) { this.endDrone(d, 'wrecked'); return; }
+      if (o !== s && o.alive && Math.hypot(o.x - d.x, o.y - d.y, o.z - d.z) < SCAN.sight && !this.terrain.lineBlocked(d.x, d.y, d.z, o.x, o.y, o.z)) this.reveal(s.id, o.id, 1.5); // in its lights
+    }
+    if (d.age > SCAN.life + SCAN.launch) this.endDrone(d, 'flat');
+  }
+
+  endDrone(d, why) {
+    if (d.dead) return;
+    d.dead = true;
+    const s = this.subs.get(d.owner);
+    if (s) s.scanCd = SCAN.reload;
+    this.emit({ e: 'scanEnd', own: d.owner, why, x: r1(d.x), y: r1(d.y), z: r1(d.z) }, this.hearing(d, 1500, true).concat(d.owner));
+  }
+
   ping(s) {
     if (s.pingCd > 0 || s.sys.sonar > 0) return;
     s.pingCd = PING.cooldown;
@@ -260,6 +314,8 @@ export class Game {
     this.ramming();
     for (const t of this.torpedoes) this.moveTorpedo(t, dt);
     for (const m of this.missiles) this.moveMissile(m, dt);
+    for (const d of this.drones) this.moveDrone(d, dt);
+    this.drones = this.drones.filter((d) => !d.dead);
     for (const d of this.decoys) { d.life -= dt; d.age += dt; }
     for (const t of this.torpedoes) if ((t.kill = !t.dead && this.killShot(t)) && this.subs.has(t.owner)) this.reveal(t.owner, t.target, 0.5); // the camera needs something to look at
     this.torpedoes = this.torpedoes.filter((t) => !t.dead);
@@ -312,7 +368,7 @@ export class Game {
   }
 
   moveSub(s, dt) {
-    for (const k of ['missileCd', 'decoyCd', 'pingCd', 'satCd', 'dcCd', 'blowCd', 'blowT', 'exposed', 'bumpCd']) s[k] = Math.max(0, s[k] - dt);
+    for (const k of ['missileCd', 'decoyCd', 'pingCd', 'satCd', 'scanCd', 'dcCd', 'blowCd', 'blowT', 'exposed', 'bumpCd']) s[k] = Math.max(0, s[k] - dt);
     s.transient = Math.max(0, s.transient - dt * 0.12);
     const ok = (k) => s.sys[k] <= 0;
 
@@ -515,6 +571,7 @@ export class Game {
         return;
       }
     }
+    for (const d of this.drones) if (d.owner !== t.owner && Math.hypot(d.x - t.x, d.y - t.y, d.z - t.z) < 9) { t.dead = true; this.boom(t, 'torpedo'); return; }
     if (t.decoy) {
       const p = podAt(t.decoy, t.pod, t.decoy.age, this.terrain);
       if (Math.hypot(p.x - t.x, p.y - t.y, p.z - t.z) < 12) {
@@ -629,7 +686,10 @@ export class Game {
     }
   }
 
-  boom(p, kind) { this.emit({ e: 'boom', k: kind, x: r1(p.x), y: r1(p.y), z: r1(p.z) }); }
+  boom(p, kind) {
+    this.emit({ e: 'boom', k: kind, x: r1(p.x), y: r1(p.y), z: r1(p.z) });
+    for (const d of this.drones) if (Math.hypot(d.x - p.x, d.y - p.y, d.z - p.z) < SCAN.blast) this.endDrone(d, 'wrecked');
+  }
 
   // A weapon hit: hull damage, flooding and one or two broken systems
   // Where on the hull a weapon went off: distance along it (bow negative), angle from the top, size
@@ -768,10 +828,13 @@ export class Game {
         x: r2(me.x), y: r2(me.y), z: r2(me.z), h: r3(me.hdg), p: r3(me.pitch), r: r3(me.roll), v: r2(me.v), vy: r2(me.vy),
         thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), alive: me.alive, sc: me.scars, fl: r2(me.flood),
         sys: SYSTEMS.map((k) => r1(me.sys[k])), tubes: me.tubes.map(r1),
-        ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), mast: this.mastUp(me),
+        ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), xcd: r1(me.scanCd), mast: this.mastUp(me),
         rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed),
       },
       c: contacts, pr: [...(me?.prints ?? [])].map(([k, worn]) => [k, r3(worn)]),
+      sd: this.drones.filter((d) => d.owner === id || (near(d, SCAN.seen) && (all || !this.terrain.lineBlocked(me.x, me.y, me.z, d.x, d.y, d.z)))).map((d) => ({
+        i: d.id, o: d.owner === id ? 1 : 0, x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.hdg), p: r3(d.pitch), f: d.age < SCAN.launch ? 0 : 1, age: r2(d.age),
+      })),
       tp: this.torpedoes.filter((t) => near(t, torpRange)).map((t) => ({
         i: t.id, o: t.owner === id ? 1 : 0, x: r1(t.x), y: r1(t.y), z: r1(t.z), h: r3(t.hdg), p: r3(t.pitch),
         hm: t.target && (t.target === id || t.owner === id) ? 1 : 0,

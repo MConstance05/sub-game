@@ -7,6 +7,7 @@ let podMaterial;
 import { throughWater } from './seabed.js';
 import { MAX_SCARS, hullPoint, hullMaterial, tornPlates, bendAt } from './hull.js';
 import { DECK, SAIL_Z, hullTexture, tileTexture, hullGeometry, finGeometry, buildSail, buildFittings, buildRotor, buildMasts, buildLooseEnds } from './fittings.js';
+import { createPort } from './drone.js';
 import { buildInterior } from './interior.js';
 
 let kit;
@@ -20,6 +21,7 @@ function buildKit() {
     parts: hullMaterial({ map: tiles, vertexColors: true, roughness: 0.75, metalness: 0 }, null, true), // never damaged itself
     ripped: m({ color: 0x1b1c1c, roughness: 0.7, metalness: 0.35, side: THREE.DoubleSide }),
     plain: m({ map: tiles, color: 0x24292d, roughness: 0.78, metalness: 0, side: THREE.DoubleSide }),
+    hole: m({ color: 0x020303, roughness: 1, side: THREE.DoubleSide }), lip: m({ color: 0x565d60, roughness: 0.5, metalness: 0.5, side: THREE.DoubleSide }),
     red: m({ map: tiles, color: 0x4a211a, roughness: 0.7, side: THREE.DoubleSide }),
     rooms: { vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.4 },
     hull: hullGeometry(), sail: buildSail(), fittings: buildFittings(), rotor: buildRotor(), masts: buildMasts(),
@@ -39,6 +41,7 @@ export function createSubmarine() {
 
   let inside; // the rooms inside are only there once something has opened the hull
   const open = () => { if (inside) return; k.interior ??= buildInterior(); inside = add(k.interior, hullMaterial(k.rooms, damage, 'inside')); };
+  const port = createPort(k.hole, k.lip); g.add(port);
   const masts = add(k.masts, k.parts); // they rise near the surface
   masts.position.y = DECK + 1.6;
   const prop = add(k.rotor, k.parts, 0, 0, 52.1);
@@ -69,7 +72,7 @@ export function createSubmarine() {
       o.position.set(p.x * (1 - 0.5 * near), p.y * (1 - 0.52 * near), p.z * (1 - 0.16 * c));
       o.scale.setScalar(1 - 0.22 * near); if (o !== prop) o.rotation.x = Math.sin(i * 12.9) * 0.6 * near;
     }
-    if (c > 0.3) masts.visible = false;
+    port.visible = c <= 0; if (c > 0.3) masts.visible = false;
   };
   // A back that is about to break: up in the middle when `amount` is above zero, sagging below it
   u.bend = (z0, amount) => {
@@ -81,6 +84,7 @@ export function createSubmarine() {
     damage.uCut.value.set(from, to); open();
     const has = (z) => z > from && z < to;
     for (const o of [...movers, ...plates]) o.visible = has(o.userData.z ?? o.position.z);
+    port.visible = from < -54 && to > -40;
     sail.visible = masts.visible = sailToo && has(SAIL_Z);
     for (const [z, s] of [[from, -1], [to, 1]]) if (Math.abs(z) < 50) { const o = add(buildLooseEnds(z, s, Math.abs(Math.round(z)) + 1), k.parts); o.userData.own = true; }
   };

@@ -1,6 +1,6 @@
 // The 3D view: owns the renderer and camera and draws whatever the latest game state contains.
 import * as THREE from 'three';
-import { SUB, clamp } from '../sim/constants.js';
+import { SUB, clamp, wrapAngle } from '../sim/constants.js';
 import { daylight, shared, SUN, waveHeight, createSky, createOcean, createSnow, createShafts } from './water.js';
 import { createSeabed } from './seabed.js';
 import { hullPoint } from './hull.js';
@@ -8,6 +8,8 @@ import { PODS, podAt } from '../sim/pods.js';
 import { createSubmarine, createTorpedo, createMissile, createBooster, createScrap, createDecoy } from './submarine.js';
 import { createWaterline } from './waterline.js';
 import { createSonar } from './sonar.js';
+import { createDrone } from './drone.js';
+import { createSurvey } from './survey.js';
 import { createEchoes } from './echoes.js';
 import { createBreakup } from './breakup.js';
 import { createEffects } from './effects.js';
@@ -42,6 +44,7 @@ export class Stage {
     const seabed = createSeabed(terrain);
     this.scene.add(seabed);
     this.sonar = createSonar(this.scene, terrain, seabed.userData.rocks);
+    this.survey = createSurvey(this.scene, terrain, seabed.userData.rocks);
     this.echoes = createEchoes(this.scene, terrain, this.sonar);
     this.effects = createEffects(this.scene);
     this.breakup = createBreakup(this);
@@ -74,6 +77,7 @@ export class Stage {
 
   setQuality(q) {
     this.quality = q;
+    this.survey.detail = { low: 0.4, medium: 0.7, high: 1 }[q] ?? 1;
     this.sonar.detail = { low: 0.6, medium: 0.8, high: 1 }[q] ?? 1;
     this.scale = { low: 0.65, medium: 1, high: 2 }[q] ?? 1;
     this.resize();
@@ -93,14 +97,14 @@ export class Stage {
     this.wrecks = []; this.breakup.clear(); this.doomed = null;
     for (const b of this.debris) this.scene.remove(b.o);
     for (const b of this.scraps) this.scene.remove(b.o);
-    this.debris = []; this.scraps = []; this.gone.clear(); this.kill = this.chase = this.chaseFrom = null;
+    this.debris = []; this.scraps = []; this.gone.clear(); this.scan = this.kill = this.chase = this.chaseFrom = null;
     this.effects.clear(); this.clearDots(); this.waterline.clear(); this.side = 0;
     this.focusReady = false;
   }
 
   // Your own ping: a wave that lights the sea floor, submarines and torpedoes
   ping(x, y, z) { this.sonar.scan(x, y, z); this.echoes.ping(x, y, z); }
-  clearDots() { this.sonar.clear(); this.echoes.clear(); }
+  clearDots() { this.sonar.clear(); this.echoes.clear(); this.survey.clear(); }
 
   // Place an object, creating it the first time it is seen
   place(key, make, e, seen) {
@@ -347,6 +351,45 @@ export class Stage {
     u.age = Math.max(u.age, d.age);
   }
 
+  drawDrone(d, dt, seen) {
+    const o = this.place('q' + d.i, createDrone, d, seen), u = o.userData, fx = this.effects, j = (k) => (Math.random() - 0.5) * k;
+    u.animate(dt);
+    const sin = Math.sin(d.h), cos = Math.cos(d.h), out = d.f < 1, turn = Math.max(-1, Math.min(1, wrapAngle(d.h - (u.was ?? d.h)) / Math.max(dt, 0.001))); u.was = d.h;
+    u.bank = (u.bank ?? 0) + (turn * 0.5 - (u.bank ?? 0)) * Math.min(1, dt * 3); o.rotation.z = -u.bank;
+    u.haze.visible = !out || d.age > 1.4;
+    for (let n = dt * (out ? (d.age > 0.4 ? 190 : 60) : 16); Math.random() < n; n--) { // air shaken out of the tube, then a thin wake
+      const b = out ? 4 + Math.random() * 5 : 4.4;
+      fx.emit('bubble', d.x - sin * b + j(out ? 2.4 : 0.6), d.y + j(out ? 2 : 0.6), d.z + cos * b + j(out ? 2.4 : 0.6), j(2.4), 0.6, j(2.4), out ? 0.12 + Math.random() * 0.4 : 0.1 + Math.random() * 0.16, out ? 2.2 + Math.random() * 2 : 1.2, 0.6, 0.6);
+    }
+  }
+
+  // The SeaScan leaving its tube, seen from just off the bow, then the view from behind it
+  droneCamera(dt, d, me) {
+    const cam = this.camera, v = this.view, look = (this.tmp6 ??= new THREE.Vector3()), want = (this.tmp2 ??= new THREE.Vector3());
+    if (this.scanFrom?.id !== d.i) this.scanFrom = { id: d.i, k: d.f >= 1 ? 1 : 0, at: new THREE.Vector3(), look: new THREE.Vector3() };
+    const c = this.scanFrom;
+    if (d.f < 1 && me) {
+      const sin = Math.sin(me.h), cos = Math.cos(me.h), at = (right, up, ahead, q) => q.set(me.x + sin * ahead + cos * right, me.y + Math.sin(me.p) * ahead + up, me.z - cos * ahead + sin * right);
+      at(11.5, -0.4, 66, c.at); at(4.6, -1.3, 46, look);
+      const k = clamp((d.age - 1.7) / 1.1, 0, 1); look.lerp(want.set(d.x, d.y, d.z), k * k * 0.9); c.look.copy(look);
+    } else {
+      c.k = Math.min(1, c.k + dt / 1.3);
+      const e = c.k * c.k * (3 - 2 * c.k), pitch = clamp(v.pitch, -1.2, 0.35), cp = Math.cos(pitch), fx = Math.sin(v.yaw) * cp, fy = Math.sin(pitch), fz = -Math.cos(v.yaw) * cp, back = 17 + v.dist * 0.05;
+      want.set(d.x - fx * back, d.y - fy * back + 4.4, d.z - fz * back);
+      want.y = Math.max(want.y, this.terrain.heightAt(want.x, want.z) + 3); want.y = Math.min(want.y, -2.5);
+      look.set(want.x + fx * 60, want.y + fy * 60, want.z + fz * 60);
+      if (e < 1) { cam.position.lerpVectors(c.at, want, e); look.lerpVectors(c.look, look, e); } else cam.position.copy(want);
+      if (e >= 1) c.look.copy(look);
+      if (Math.abs(cam.fov - 58) > 0.05) { cam.fov = 58; cam.updateProjectionMatrix(); }
+      cam.lookAt(look);
+      this.focusReady = false; return;
+    }
+    cam.position.copy(c.at); cam.position.y = Math.max(cam.position.y, this.terrain.heightAt(cam.position.x, cam.position.z) + 1);
+    if (Math.abs(cam.fov - 46) > 0.05) { cam.fov = 46; cam.updateProjectionMatrix(); }
+    cam.lookAt(c.look);
+    this.focusReady = false;
+  }
+
   // Sunk by a weapon, flooding or a collision: it comes apart to suit (see breakup.js)
   wreck(key, e) { this.gone.add(key); this.doomed = this.breakup.start(e); }
 
@@ -370,6 +413,7 @@ export class Stage {
       for (const m of state.ml) {
         this.drawMissile(m, dt, seen);
       }
+      for (const d of state.sd ?? []) this.drawDrone(d, dt, seen);
       for (const d of state.dc) {
         this.drawPods(d, seen);
       }
@@ -399,6 +443,7 @@ export class Stage {
     this.rocket.intensity = this.rocketOn ? 1500 * (0.8 + Math.random() * 0.4) : 0;
     this.rocketOn = 0;
     if (this.kill) this.killCamera(dt, this.kill);
+    else if (this.scan) this.droneCamera(dt, this.scan, state.me);
     else if (this.chase) this.chaseCamera(dt, this.chase);
     else if (camTarget) { this.chaseFrom = null; this.moveCamera(dt, camTarget); }
     this.eyeAt = camTarget;
@@ -408,6 +453,9 @@ export class Stage {
     }
     this.sonar.update(dt, Math.abs(state?.me?.v ?? 0) / SUB.vmax);
     this.echoes.update(this.objects, state?.pr);
+    const mine = state?.sd?.find((d) => d.o), lit = mine ?? state?.sd?.[0], L = shared.uLamp.value;
+    this.survey.update(mine);
+    if (lit) { const a = lit.p - 0.42; L.set(lit.x + Math.sin(lit.h) * 5, lit.y, lit.z - Math.cos(lit.h) * 5, Math.min(1, lit.age * 0.6)); shared.uLampDir.value.set(Math.sin(lit.h) * Math.cos(a), Math.sin(a), -Math.cos(lit.h) * Math.cos(a)); } else L.w = 0;
     this.under = this.camera.position.y < waveHeight(this.camera.position.x, this.camera.position.z, this.time);
     this.waterline.update(dt, this.camera, this.time, (up) => this.crossed(up));
     this.light();
@@ -538,12 +586,12 @@ export class Stage {
     const c = this.camera.position;
     shared.uUnder.value = under ? 1 : 0;
     // The light follows the depth of the boat, or of whatever the kill cam follows, not of the camera
-    const k0 = this.kill, eye = k0 ? (this.killFrom?.held && k0.over && this.doomed ? this.breakup.middle(this.doomed, (this.tmp5 ??= new THREE.Vector3())) : (this.killFrom?.held && k0.prey) || k0.last) : this.chase ?? this.eyeAt;
+    const k0 = this.kill, eye = k0 ? (this.killFrom?.held && k0.over && this.doomed ? this.breakup.middle(this.doomed, (this.tmp5 ??= new THREE.Vector3())) : (this.killFrom?.held && k0.prey) || k0.last) : this.chase ?? (this.scan && this.scan.f >= 1 ? this.scan : null) ?? this.eyeAt;
     if (eye) shared.uEye.value.set(eye.x, eye.y, eye.z); else shared.uEye.value.copy(c);
     const light = under ? daylight(shared.uEye.value.y) : 1, k = 1 - light;
     shared.uLight.value = light;
     // How far you can see: about 600 m near the surface, easing down to a small pool of light in the dark
-    shared.uSee.value = (k0 || this.chase ? 230 : 110) + 500 * light;
+    shared.uSee.value = (k0 || this.chase ? 230 : this.scan?.f >= 1 ? 150 : 110) + 500 * light;
     const a = under ? SHALLOW : ABOVE, b = under ? DEEP : ABOVE;
     lerp3(shared.uFog.value, a.fog, b.fog, k);
     lerp3(shared.uUp.value, a.up, b.up, k);

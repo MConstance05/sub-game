@@ -89,6 +89,11 @@ export class Sound {
     this.tone(235, 2.6, { gain: 0.05, to: 330, type: 'triangle', delay: 0.4 }); // its motor, fading as it runs out
     this.tone(118, 2.4, { gain: 0.07, to: 160, delay: 0.4 });
   }
+  drone() { // the bow door, a push of water, then a small electric motor winding up
+    this.tone(74, 0.35, { gain: 0.35, to: 52 }); this.hiss(1.6, { gain: 0.22, from: 420, to: 140, attack: 0.25, delay: 0.5 });
+    for (let i = 0; i < 8; i++) { const f = 320 + Math.random() * 380; this.tone(f, 0.08, { gain: 0.03, to: f * 1.6, delay: 0.7 + i * 0.12 + Math.random() * 0.06 }); }
+    this.tone(210, 3, { gain: 0.045, to: 520, type: 'triangle', delay: 1 });
+  }
   // near: 1 right here, 0 far away. Heard from under water, everything above it is dull and quiet
   eject(near) { // gas throwing the missile out of its tube
     const g = 0.15 + near * 0.6;

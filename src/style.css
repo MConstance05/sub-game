@@ -102,7 +102,7 @@ canvas.depth { position: absolute; left: 14px; top: 50%; transform: translateY(-
 .slot svg { width: 34px; height: 34px; position: absolute; left: 18px; top: 16px; } .slot.ok { color: var(--ink); border-color: rgba(127, 227, 196, 0.55); }
 .slot .cool { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); } .slot kbd { position: absolute; left: 4px; top: 3px; font-size: 13px; padding: 0 4px; line-height: 16px; } .slot em { position: absolute; right: 6px; top: 2px; font-style: normal; font-weight: 700; font-size: 17px; }
 .slot[data-w="repair"] em { font-size: 12px; } .slot.urge { border-color: var(--red); background: rgba(150, 34, 20, 0.7); }
-.slot:nth-child(3) { margin-right: 12px; }
+.slot:nth-child(4) { margin-right: 12px; } .slot.out { color: #ffe08a; border-color: #ffe08a; }
 .tubes { position: absolute; left: 5px; right: 5px; bottom: 5px; display: flex; gap: 3px; } .tubes i { flex: 1; height: 6px; background: linear-gradient(90deg, var(--amber) calc(var(--p, 0) * 100%), rgba(0, 0, 0, 0.55) 0); } .tubes i.ready { background: var(--sea); }
 .hint { position: absolute; bottom: 106px; left: 50%; transform: translateX(-50%); font-size: 19px; white-space: nowrap; }
 canvas.map { position: absolute; right: 18px; bottom: 18px; width: min(270px, 30vh); aspect-ratio: 1; border: 1px solid rgba(190, 220, 230, 0.4); border-radius: 4px; }

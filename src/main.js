@@ -4,7 +4,7 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
 import { planFlight, hitsLand, SINK } from './sim/flight.js';
-import { THROTTLES, SATELLITE, SUB, TORPEDO, MISSILE, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
+import { THROTTLES, SCAN, SATELLITE, SUB, TORPEDO, MISSILE, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
 import { Session } from './net/session.js';
 import { Interpolator } from './net/interp.js';
@@ -33,12 +33,12 @@ let meId = null;
 let result = null; // last match result, shown in the lobby
 let status = null;
 let paused = false;
-const play = { thr: 2, lock: null, suggest: null, chase: null, kill: null, skipped: 0, contacts: new Map(), sunk: new Set(), keys: new Set(), sent: '', dead: 0, watch: 0, banner: null, moved: false, dived: false, fired: false };
+const play = { thr: 2, lock: null, suggest: null, chase: null, kill: null, scan: null, skipped: 0, contacts: new Map(), sunk: new Set(), keys: new Set(), sent: '', dead: 0, watch: 0, banner: null, moved: false, dived: false, fired: false };
 
 // ---- screens ---------------------------------------------------------------
 const CONTROLS = [
   ['W S', 'Speed up, slow down'], ['A D', 'Steer'], ['Space C', 'Rise, dive (hold)'], ['Mouse', 'Look and aim'], ['Wheel', 'Camera distance'], ['Right button', 'Zoom in'],
-  ['Left button or 1', 'Fire a torpedo at the locked target, or where you aim if none is locked'], ['2', 'Launch a missile at the locked target'], ['3', 'Drop a decoy'], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to another target'], ['V', 'Ride along with your torpedoes and missiles, newest first, or skip the kill cam'],
+  ['Left button or 1', 'Fire a torpedo at the locked target, or where you aim if none is locked'], ['2', 'Launch a missile at the locked target'], ['3', 'Drop a decoy'], ['4', 'Launch the SeaScan drone, then switch between it and your submarine. It follows your cursor and maps the sea floor'], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to another target'], ['V', 'Ride along with your torpedoes and missiles, newest first, or skip the kill cam'],
   ['F', 'Active sonar ping'], ['R', 'Damage control'], ['B', 'Emergency surface'], ['M', 'Large map'], ['G', 'Full screen on or off'], ['Esc', 'Menu'],
 ];
 const controlsHtml = () => `<dl class="controls">${CONTROLS.map(([k, v]) => `<div><dt>${k.split(' ').length <= 2 && !/button|Mouse|Wheel/.test(k) ? k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('') : `<kbd>${k}</kbd>`}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
@@ -205,7 +205,7 @@ function startRound(m) {
   round = { ...m, players: [...m.players, ...m.targets] };
   result = null;
   interp.reset(); stage.clear();
-  Object.assign(play, { lock: null, suggest: null, chase: null, kill: null, contacts: new Map(), sunk: new Set(), dead: 0, watch: 0, sent: '', banner: null, fresh: true, thr: 2 });
+  Object.assign(play, { lock: null, suggest: null, chase: null, kill: null, scan: null, contacts: new Map(), sunk: new Set(), dead: 0, watch: 0, sent: '', banner: null, fresh: true, thr: 2 });
   hudEl.hidden = false;
   hud.clearNotes(); hud.resize();
   refreshRoster();
@@ -289,6 +289,11 @@ function onEvent(e) {
       if (n > 0.6) stage.shake = Math.max(stage.shake, (n - 0.6) * 2.2);
       break;
     }
+    case 'scan': sound.drone(); rideDrone(true); break;
+    case 'scanEnd':
+      if (e.why !== 'flat') { fx.burst('bubble', 120, e.x, e.y, e.z, 9, 0.7, 3, { up: 3, alpha: 0.7, spread: 2 }); fx.burst('soot', 8, e.x, e.y, e.z, 5, 2, 2, { growth: 1.6, alpha: 0.3 }); }
+      if (mine) { rideDrone(false); if (interp.latest?.me?.alive) hud.note({ flat: 'SeaScan battery is flat', wrecked: 'SeaScan destroyed' }[e.why] ?? 'SeaScan lost', 'ribbons', 4000, e.why === 'flat' ? '' : 'bad'); }
+      break;
     case 'splash': fx.splash(e.x, e.z); break;
     case 'breach': fx.breach(e.x, e.z); sound.breach(near(e.x, 0, e.z), stage.under); break;
     case 'launch':
@@ -303,7 +308,7 @@ function onEvent(e) {
     case 'respawn':
       play.sunk.delete(e.id);
       stage.gone.delete(e.id === meId ? 'me' : `s${e.id}`); stage.echoes.drop(e.id);
-      if (e.id === meId) { play.fresh = true; play.dead = 0; play.banner = null; play.lock = null; play.contacts.clear(); interp.reset(); stage.clearDots(); } else hud.note(`${who(e.id)} is back`, 'feed', 5000);
+      if (e.id === meId) { play.fresh = true; play.dead = 0; play.banner = null; play.lock = null; play.scan = null; play.contacts.clear(); interp.reset(); stage.clearDots(); } else hud.note(`${who(e.id)} is back`, 'feed', 5000);
       break;
     case 'satellite': sound.report(); hud.note(e.n ? 'Satellite report received' : 'Satellite report: no enemies found', 'ribbons', 4000, 'good'); break;
     case 'sweep': sound.ping(false); hud.note('Surveillance sweep: every submarine is revealed', 'feed', 7000, 'warn'); break;
@@ -336,6 +341,21 @@ function onEvent(e) {
   }
 }
 
+// ---- the SeaScan drone --------------------------------------------------------
+const ownDrone = () => interp.latest?.sd?.find((d) => d.o) ?? null;
+// Take or leave the drone's controls. The submarine holds its course and speed meanwhile, and the view of
+// each is kept for when you come back to it.
+function rideDrone(on) {
+  if (on === !!play.scan) return;
+  const v = stage.view;
+  if (on) { play.scan = { yaw: v.yaw, pitch: v.pitch, dist: v.dist }; const d = ownDrone(); v.yaw = d ? d.h : interp.latest?.me?.h ?? v.yaw; v.pitch = -0.3; play.chase = null; play.keys.clear(); } else { Object.assign(v, play.scan); play.scan = null; }
+}
+function droneKey() {
+  const me = interp.latest?.me;
+  if (!me?.alive || interp.latest.now < 0) return;
+  if (ownDrone()) { rideDrone(!play.scan); sound.click(); } else if (me.xcd > 0) refuse(`Next SeaScan ready in ${Math.ceil(me.xcd)} s`); else act('scan');
+}
+
 // ---- input -----------------------------------------------------------------
 const act = (a, extra) => session?.send({ t: 'act', a, ...extra });
 const refuse = (text) => { sound.denied(); hud.note(text, 'ribbons', 2500, 'bad'); };
@@ -351,6 +371,7 @@ function handAim(me) {
 function fireTorpedo() {
   const me = interp.latest?.me;
   if (!me?.alive || interp.latest.now < 0) return;
+  if (play.scan) { refuse('Press 4 to go back to your submarine first'); return; }
   if (!me.tubes.includes(0)) { refuse('Tubes are reloading'); return; }
   const c = play.contacts.get(play.lock), yaw = stage.view.yaw;
   let hdg = yaw, depth = Math.max(4, -me.y), lock;
@@ -370,6 +391,7 @@ function fireTorpedo() {
 function fireMissile() {
   const s = interp.latest, me = s?.me;
   if (!me?.alive || s.now < 0) return;
+  if (play.scan) { refuse('Press 4 to go back to your submarine first'); return; }
   if (me.ms <= 0) { refuse(round.practice ? 'All 12 hatches are empty. Reloading' : 'No missiles left'); return; }
   if (me.mcd > 0) { refuse('Missile not ready'); return; }
   if (-me.y > SUB.missileDepth) { refuse(`Rise to ${SUB.missileDepth} m to launch missiles`); return; }
@@ -390,8 +412,9 @@ function fireMissile() {
 const ownWeapons = () => { const s = interp.latest; return s ? [...s.tp, ...s.ml].filter((q) => q.o).sort((a, b) => b.i - a.i) : []; };
 
 const KEYS = {
-  KeyW: () => { play.thr = Math.min(THROTTLES.length - 1, play.thr + 1); play.moved = true; sound.click(); },
-  KeyS: () => { play.thr = Math.max(0, play.thr - 1); sound.click(); },
+  Digit4: droneKey,
+  KeyW: () => { if (play.scan) return; play.thr = Math.min(THROTTLES.length - 1, play.thr + 1); play.moved = true; sound.click(); },
+  KeyS: () => { if (play.scan) return; play.thr = Math.max(0, play.thr - 1); sound.click(); },
   Digit1: fireTorpedo, Digit2: fireMissile,
   Digit3: () => { const m = interp.latest?.me; if (m?.dec <= 0) refuse('No decoys left'); else if (m?.dcd > 0) refuse('Decoy not ready'); else act('decoy'); },
   KeyF: () => { const m = interp.latest?.me; if (m?.sys[1] > 0) refuse('Sonar is damaged'); else if (m?.pcd > 0) refuse('Ping is recharging'); else act('ping'); },
@@ -399,6 +422,7 @@ const KEYS = {
   KeyB: () => { if (interp.latest?.me?.bcd > 0) refuse('Emergency surface is recharging'); else act('blow'); },
   KeyT: lockSuggested, KeyX: switchTarget,
   KeyV: () => {
+    rideDrone(false);
     if (play.kill) { play.skipped = play.kill.id; play.kill = null; return; }
     // Newest first, then the next older one, then back to the submarine
     const mine = ownWeapons().filter((q) => !play.chase || q.i < play.chase.id)[0];
@@ -452,15 +476,15 @@ window.addEventListener('beforeunload', (e) => { if (session?.isHost && !session
 window.addEventListener('pagehide', () => { if (session?.isHost) session.close(); });
 
 function sendHelm() {
-  const k = play.keys, on = (...c) => c.some((q) => k.has(q));
+  const k = play.keys, on = (...c) => !play.scan && c.some((q) => k.has(q)); // it holds its course while you fly the drone
   const rud = (on('KeyD', 'ArrowRight') ? 1 : 0) - (on('KeyA', 'ArrowLeft') ? 1 : 0);
   const dive = (on('Space', 'ArrowUp') ? 1 : 0) - (on('KeyC', 'ArrowDown') ? 1 : 0);
   if (dive) play.dived = true;
-  const s = `${play.thr},${rud},${dive}`;
+  const scan = play.scan ? Math.round(stage.view.yaw * 100) / 100 : undefined, s = `${play.thr},${rud},${dive},${scan}`;
   // Repeat now and then in case the host just restarted the round
-  if (s === play.sent && performance.now() - play.sentAt < 500) return;
+  if (performance.now() - play.sentAt < (s === play.sent ? 500 : scan !== undefined ? 50 : 0)) return;
   play.sent = s; play.sentAt = performance.now();
-  session.send({ t: 'in', thr: play.thr, rud, dive });
+  session.send({ t: 'in', thr: play.thr, rud, dive, scan });
 }
 
 function hintText(s) {
@@ -520,6 +544,9 @@ function gameFrame(dt, t) {
   const prey = play.kill && s.c.find((c) => c.k === play.kill.target && c.l === 2);
   if (prey) Object.assign(play.kill, { prey: { x: prey.x, y: prey.y, z: prey.z }, preyH: prey.h });
   stage.kill = play.kill;
+  const drone = s?.sd?.find((d) => d.o), riding = play.scan && !play.kill ? drone : null;
+  if (play.scan && me && !me.alive) rideDrone(false);
+  stage.scan = riding;
   stage.update(dt, s, at ? target : null);
 
   const contacts = [...play.contacts.values()].map((c) => (!c.lost && s?.c.find((q) => q.k === c.k)) || c);
@@ -527,6 +554,7 @@ function gameFrame(dt, t) {
 
   if (play.kill) hud.alert('kill', play.kill.over ? 'Target destroyed · V to return' : 'Kill shot · V to skip', 'ok');
   else if (play.chase) hud.alert('chase', `Watching your ${play.chase.missile ? 'missile' : 'torpedo'} · V ${ownWeapons().some((q) => q.i < play.chase.id) ? 'for the next one' : 'to return'}`, 'ok');
+  else if (riding) hud.alert('scan', riding.f < 1 ? 'SeaScan launching' : `SeaScan ${Math.round(riding.y - terrain.heightAt(riding.x, riding.z))} m above the sea floor · battery ${Math.ceil(SCAN.life + SCAN.launch - riding.age)} s · 4 to return`, 'ok');
   if (status) hud.alert('net', esc(status));
   if (playing() && !document.pointerLockElement) hud.alert('click', 'Click to take the helm', 'ok');
   if (me?.alive && s.now > 0) {
@@ -549,9 +577,9 @@ function gameFrame(dt, t) {
   if (play.banner && t < play.banner.until) hud.alert('banner', `<strong>${esc(play.banner.title)}</strong>${esc(play.banner.text)}`, 'banner');
   if (s && s.now < 0) hud.alert('count', `<strong>${Math.ceil(-s.now)}</strong>Get ready`, 'banner');
 
-  hud.update({ me, now: s?.now ?? -1, round: round.n, practice: round.practice, hint: hintText(s), terrain });
-  hud.drawMap({ me, contacts, state: s, yaw: v.yaw, players: round.players, meId });
-  hud.drawOverlay({ stage, me, contacts, lock: play.lock, suggest: play.suggest, aim, state: s, players: round.players, yaw: v.yaw, zoom: v.zoom, spectating: !me?.alive || !!play.chase || !!play.kill });
+  hud.update({ me, drone, now: s?.now ?? -1, round: round.n, practice: round.practice, hint: hintText(s), terrain });
+  hud.drawMap({ me, contacts, state: s, yaw: v.yaw, players: round.players, meId, survey: stage.survey.layer, riding });
+  hud.drawOverlay({ stage, me, contacts, lock: play.lock, suggest: play.suggest, aim, state: s, players: round.players, yaw: v.yaw, zoom: v.zoom, spectating: !me?.alive || !!play.chase || !!play.kill || !!riding, riding });
   const ear = stage.camera.position;
   sound.ambience({ on: !!me?.alive, speed: Math.min(1, Math.abs(me?.v ?? 0) / SUB.vmax), cav: me?.cav, under: stage.under, jet: Math.max(0, ...(s?.ml ?? []).filter((m) => m.f === 3).map((m) => clamp(1 - Math.hypot(m.x - ear.x, m.y - ear.y, m.z - ear.z) / 420, 0, 1) ** 2)) });
 

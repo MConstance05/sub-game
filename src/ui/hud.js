@@ -1,5 +1,5 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
-import { THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, DECOY, PING, DAMAGE_CONTROL, BLOW, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
+import { THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, DECOY, PING, SCAN, DAMAGE_CONTROL, BLOW, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
 import { icons } from './icons.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -10,7 +10,7 @@ export const km = (m) => (m / 1000).toFixed(m < 9950 ? 1 : 0) + ' km';
 const DEPTH_MAX = 440;
 
 const SLOTS = [
-  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Missile'], ['decoy', '3', 'Decoy'],
+  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Missile'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone'],
   ['ping', 'F', 'Active ping'], ['repair', 'R', 'Damage control'], ['blow', 'B', 'Emergency surface'],
 ];
 
@@ -99,7 +99,7 @@ export class Hud {
   alert(key, text, cls = 'warn') { (this.alerts ??= new Map()).set(key, { text, cls, until: performance.now() + 400 }); }
   clearNotes() { for (const k of ['feed', 'ribbons', 'alerts']) this.r[k].innerHTML = ''; this.last = {}; }
 
-  update({ me, now, round, practice, hint, terrain }) {
+  update({ me, drone, now, round, practice, hint, terrain }) {
     const r = this.r;
     const left = now < 0 ? Math.ceil(-now) : now < ROUND.sweepStart ? ROUND.sweepStart - now : Math.max(0, ROUND.limit - now);
     this.set(r.time, 'text', practice && now >= 0 ? 'PRACTICE' : now < 0 ? String(left) : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`);
@@ -131,6 +131,8 @@ export class Hud {
     this.tubes.forEach((e, i) => { const q = me.tubes[i]; e.style.setProperty('--p', 1 - q / TORPEDO.reload); e.className = q === 0 ? 'ready' : ''; });
     this.slot('missile', me.ms, me.mcd / MISSILE.cooldown, me.ms > 0 && me.mcd === 0 && !dive);
     this.slot('decoy', me.dec, me.dcd / DECOY.cooldown, me.dec > 0 && me.dcd === 0);
+    this.slot('scan', drone ? Math.ceil(SCAN.life + SCAN.launch - drone.age) : '', drone ? 1 - (SCAN.life + SCAN.launch - drone.age) / SCAN.life : me.xcd / SCAN.reload, !!drone || me.xcd === 0);
+    this.slots.scan.el.classList.toggle('out', !!drone);
     this.slot('ping', '', me.pcd / PING.cooldown, me.pcd === 0 && me.sys[1] <= 0);
     const broken = me.fl > 0 || me.sys.some((q) => q > 0);
     this.slot('repair', me.rt > 0 ? 'working' : '', me.rcd / DAMAGE_CONTROL.cooldown, me.rcd === 0 && broken);
@@ -175,13 +177,14 @@ export class Hud {
   }
 
   // ---- chart -------------------------------------------------------------
-  drawMap({ me, contacts, state, yaw, players, meId }) {
+  drawMap({ me, contacts, state, yaw, players, meId, survey, riding }) {
     const c = this.r.map, g = c.getContext('2d'), d = this.dpr;
     if (!c.width) return;
     const w = c.width / d, s = w / (WORLD.hardRadius * 2);
     g.setTransform(d, 0, 0, d, 0, 0);
     const X = (x) => (x + WORLD.hardRadius) * s;
     g.drawImage(this.chart, 0, 0, w, w);
+    if (survey) g.drawImage(survey, 0, 0, w, w); // the floor your SeaScan has charted
     g.strokeStyle = 'rgba(220,238,242,0.13)'; g.lineWidth = 1;
     const cells = 8;
     g.beginPath();
@@ -193,10 +196,10 @@ export class Hud {
 
     const color = (id) => players.find((p) => p.id === id)?.color ?? WHITE;
     if (me?.alive) {
-      const x = X(me.x), y = X(me.z);
+      const from = riding ?? me, x = X(from.x), y = X(from.z);
       const cone = g.createRadialGradient(x, y, 0, x, y, 900 * s); cone.addColorStop(0, 'rgba(255,255,255,0.3)'); cone.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = cone; g.beginPath(); g.moveTo(x, y); g.arc(x, y, 900 * s, yaw - Math.PI / 2 - 0.45, yaw - Math.PI / 2 + 0.45); g.fill();
-      g.strokeStyle = 'rgba(127,227,196,0.55)'; g.setLineDash([4, 4]); g.beginPath(); g.arc(x, y, (350 + 2400 * me.n) * s, 0, 7); g.stroke(); g.setLineDash([]);
+      g.strokeStyle = 'rgba(127,227,196,0.55)'; g.setLineDash([4, 4]); g.beginPath(); g.arc(X(me.x), X(me.z), (350 + 2400 * me.n) * s, 0, 7); g.stroke(); g.setLineDash([]);
     }
     for (const q of contacts) {
       const x = X(q.x), y = X(q.z);
@@ -206,6 +209,7 @@ export class Hud {
     }
     for (const t of state?.tp ?? []) { g.fillStyle = t.o ? OWN : RED; g.save(); g.translate(X(t.x), X(t.z)); g.rotate(t.h); g.fillRect(-1, -4, 2, 8); g.restore(); }
     for (const m of state?.ml ?? []) { g.strokeStyle = m.o ? OWN : RED; g.lineWidth = 2; g.beginPath(); g.arc(X(m.x), X(m.z), 3.5, 0, 7); g.stroke(); g.lineWidth = 1; }
+    for (const q of state?.sd ?? []) { g.fillStyle = q.o ? '#ffe08a' : RED; g.save(); g.translate(X(q.x), X(q.z)); g.rotate(q.h); g.beginPath(); g.moveTo(0, -5); g.lineTo(3, 4); g.lineTo(-3, 4); g.fill(); g.restore(); }
     for (const q of state?.dc ?? []) { g.fillStyle = q.o ? OWN : RED; g.fillRect(X(q.x) - 1.5, X(q.z) - 1.5, 3, 3); }
     if (me) this.mapSub(g, X(me.x), X(me.z), me.h, color(meId), true);
   }
@@ -240,7 +244,7 @@ export class Hud {
     draw(3.2, 'rgba(2,18,27,0.5)'); draw(1.4); // a soft dark edge keeps it clear against the sky
   }
 
-  drawOverlay({ stage, me, contacts, lock, suggest, aim, state, players, yaw, zoom, spectating }) {
+  drawOverlay({ stage, me, contacts, lock, suggest, aim, state, players, yaw, zoom, spectating, riding }) {
     const g = this.g, d = this.dpr, W = window.innerWidth, H = window.innerHeight;
     g.setTransform(d, 0, 0, d, 0, 0);
     g.clearRect(0, 0, W, H);
@@ -280,7 +284,13 @@ export class Hud {
       if (p.on) { g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(p.x, p.y + 6); g.lineTo(p.x + 7, p.y - 6); g.lineTo(p.x - 7, p.y - 6); g.closePath(); g.stroke(); text(t.o ? (t.hm ? 'homing' : km(range)) : `Torpedo ${km(range)}`, p.x, p.y + 17, col, 13); } else if (!t.o && range < 1300) this.edgeArrow(g, W, H, p, RED, true);
     }
 
-    if (me?.alive && !spectating) {
+    for (const q of state?.sd ?? []) {
+      if (q.o && riding) continue;
+      stage.project(q.x, q.y + 3, q.z, p);
+      if (p.on) { const col = q.o ? '#ffe08a' : RED; g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath(); g.arc(p.x, p.y, 5, 0, 7); g.stroke(); text(`${q.o ? 'SeaScan' : 'Enemy drone'} ${km(Math.hypot(q.x - from.x, q.y - from.y, q.z - from.z))}`, p.x, p.y + 17, col, 13, 500); }
+    }
+    if (riding?.f >= 1) this.cursor(g, stage, riding, W, H, text);
+    if (me?.alive && !spectating && !riding) {
       const cx = W / 2, cy = H / 2;
       if (aim) { // firing by hand: put the crosshair on this ring so that the torpedo and the target meet
         stage.project(aim.x, aim.y, aim.z, p);
@@ -290,6 +300,25 @@ export class Hud {
       g.beginPath(); g.moveTo(cx, cy - 4); g.lineTo(cx, cy + 12); g.moveTo(cx - 26, cy); g.lineTo(cx - 6, cy); g.moveTo(cx + 6, cy); g.lineTo(cx + 26, cy); g.stroke();
       if (zoom > 0.5) { g.globalAlpha = 0.6; g.beginPath(); for (let i = -10; i <= 10; i++) { if (!i) continue; const x = cx + i * W * 0.035; g.moveTo(x, cy); g.lineTo(x, cy + (i % 5 ? 5 : 11)); } g.moveTo(cx - W * 0.35, cy); g.lineTo(cx + W * 0.35, cy); g.stroke(); g.globalAlpha = 1; }
     }
+  }
+
+  // Steering a drone: a fine ring lies on the sea floor where the cursor points, and the drone makes for it
+  cursor(g, stage, d, W, H, text) {
+    const cam = stage.camera, cx = W / 2, cy = H / 2, look = (this.look ??= cam.position.clone()), p = {};
+    cam.getWorldDirection(look);
+    let t = 12, hit = null;
+    for (let i = 0; i < 80 && !hit; i++, t *= 1.05) { const x = cam.position.x + look.x * t, z = cam.position.z + look.z * t, y = stage.terrain.heightAt(x, z); if (y > cam.position.y + look.y * t) hit = { x, y, z }; }
+    if (hit) {
+      const r = clamp(t * 0.05, 3, 14), ring = (width, col) => {
+        g.lineWidth = width; g.strokeStyle = col; g.beginPath(); let pen = false;
+        for (let i = 0; i <= 36; i++) { const a = (i / 36) * 6.2832, x = hit.x + Math.sin(a) * r, z = hit.z + Math.cos(a) * r; stage.project(x, stage.terrain.heightAt(x, z) + 0.4, z, p); if (p.behind) { pen = false; continue; } if (pen) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); pen = true; }
+        g.stroke();
+      };
+      ring(3.4, 'rgba(4,14,20,0.5)'); ring(1.5, '#ffe08a');
+    }
+    g.fillStyle = 'rgba(4,14,20,0.6)'; g.beginPath(); g.arc(cx, cy, 3.4, 0, 7); g.fill();
+    g.fillStyle = WHITE; g.beginPath(); g.arc(cx, cy, 2, 0, 7); g.fill();
+    if (!hit) text('Point at the sea floor to steer', cx, cy + 22, WHITE, 13, 500);
   }
 
   diamond(g, x, y, r, col, full) { // a detected submarine, in its captain's colour, solid once locked

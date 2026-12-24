@@ -12,7 +12,7 @@ export const SEEN_THROUGH_WATER = /* glsl */ `
   #define OWN_LIGHT 0.05
   #endif
   // How bright things stay with no daylight left: rock almost nothing, a hull just enough to steer by
-  if (uUnder > 0.5) gl_FragColor.rgb = murk(gl_FragColor.rgb * mix(OWN_LIGHT, 1.0, pow(daylight(uEye.y), 0.6)), vSeaPos, uFog);`;
+  if (uUnder > 0.5) gl_FragColor.rgb = murk(gl_FragColor.rgb * mix(OWN_LIGHT, 1.0, max(pow(daylight(uEye.y), 0.6), lamp(vSeaPos))) * (1.0 + lamp(vSeaPos) * vec3(4.4, 1.9, 1.3)), vSeaPos, uFog);`;
 
 // Land as it is drawn: the simulation's smooth hills broken up into ridges and gullies. Only well above
 // the water, where no boat can touch it.

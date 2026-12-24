@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 10;
+export const PROTOCOL = 11;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -60,6 +60,15 @@ export const PING = { cooldown: 12, range: 2600, soundSpeed: 1500 };
 // The points of light a ping leaves last `linger` seconds if you lie still, and wear off up to 1 + `rush` times
 // faster as you speed up. On a submarine they wear off as much again for its own speed.
 export const PRINT = { linger: 300, rush: 9 };
+// The SeaScan: a drone from a tube in the bow that follows the sea floor at a set height and charts it
+export const SCAN = {
+  height: 28, speed: 36, turn: 1.1, climb: 32, life: 150, reload: 20, launch: 2.8, // seconds to slide out of its tube
+  swath: 105, // how far to each side it charts
+  sight: 190, // its owner sees submarines this close to it
+  seen: 450, blast: 45, // how near others must be to find it, and how near a blast must be to wreck it
+  tube: { x: 3.7, y: -1.5, z: -42.5 }, // where it lies in the bow (bow negative), and the way out: a little outwards
+  out: 0.16,
+};
 // Holding at periscope depth raises a mast and downloads rough enemy positions
 export const SATELLITE = { time: 8, cooldown: 45, error: 230, shown: 20, spotRange: 1200, depth: 60 };
 export const DAMAGE_CONTROL = { cooldown: 60, duration: 4 };

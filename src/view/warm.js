@@ -4,15 +4,16 @@
 // then drawn once in a single pixel so that its shapes and textures are on the card too.
 import * as THREE from 'three';
 import { createSubmarine, createSail, createScrap, createTorpedo, createBooster, createMissile, createDecoy } from './submarine.js';
+import { createDrone } from './drone.js';
 
-export function createWarmUp({ renderer, scene, camera, effects, echoes, waterline }) {
+export function createWarmUp({ renderer, scene, camera, effects, echoes, survey, waterline }) {
   const spare = new THREE.Group(); // kept for good: a program is thrown away once nothing uses it
   let queue = null, ready = false;
 
   async function start() {
     const boat = createSubmarine();
     boat.userData.scars([[-4, 0.6, 5]]); // opens the hull, which builds the rooms inside and the torn plates
-    spare.add(boat, createSail(), createScrap(), createTorpedo(), createBooster(), createMissile(), createDecoy(), ...effects.samples(), ...echoes.samples());
+    spare.add(boat, createSail(), createScrap(), createTorpedo(), createBooster(), createMissile(), createDecoy(), ...effects.samples(), ...echoes.samples(), ...survey.samples(), createDrone());
     spare.traverse((o) => { o.visible = true; o.frustumCulled = false; });
     await Promise.all([renderer.compileAsync(spare, camera, scene), renderer.compileAsync(scene, camera), waterline.warm()]);
     const seen = new Set();

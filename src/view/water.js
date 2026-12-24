@@ -30,6 +30,8 @@ export const shared = {
   uRipple: { value: null },
   uEye: { value: new THREE.Vector3() }, // the boat (or torpedo) the player is looking around
   uSee: { value: 200 }, // how far you can see from there under water, in metres: less the deeper it is
+  uLamp: { value: new THREE.Vector4(0, 0, 0, 0) }, // a drone's headlights: where they are and how bright
+  uLampDir: { value: new THREE.Vector3(0, 0, -1) },
   uFlare: { value: new THREE.Vector4(0, 0, 0, 0) }, // the last explosion: position and brightness
   uScale: { value: 800 }, // pixels covered by one metre at one metre away
   uLight: { value: 1 }, // daylight left at the boat's depth, 1 at the surface
@@ -137,15 +139,20 @@ export const daylight = (y) => Math.exp(-((Math.min(0, y) / FADE) ** 2));
 // Everything here is measured from the boat (uEye), never the camera, so looking around does not change
 // the light. Light that reaches something deeper than the boat has to climb back up to be seen too.
 export const SEEN = /* glsl */ `
-  uniform vec3 uEye; uniform float uSee; uniform vec4 uFlare;
+  uniform vec3 uEye, uLampDir; uniform float uSee; uniform vec4 uFlare, uLamp;
   float daylight(float y) { float d = min(y, 0.0) / ${FADE.toFixed(2)}; return exp(-d * d); }
   float below(float y) {
     float d = max(uEye.y - y, 0.0) / 115.0;
     return min(1.0, daylight(y) / max(daylight(uEye.y), 0.001)) * exp(-d * d);
   }
+  float lamp(vec3 w) { // three beams run together into one soft pool of light
+    if (uLamp.w <= 0.0) return 0.0;
+    vec3 r = w - uLamp.xyz; float d = max(length(r), 0.1);
+    return uLamp.w * smoothstep(0.62, 0.95, dot(r / d, uLampDir)) * exp(-d / 55.0);
+  }
   float seen(vec3 w) {
     float d = distance(w, uEye) / uSee, f = distance(w, uFlare.xyz) / 190.0;
-    return max(exp(-d * d * d) * below(w.y), uFlare.w * exp(-f * f));
+    return max(max(exp(-d * d * d) * below(w.y), uFlare.w * exp(-f * f)), lamp(w));
   }
 `;
 export const MURK = SEEN + /* glsl */ `
