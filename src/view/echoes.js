@@ -67,7 +67,8 @@ const paint = (full, least) => new THREE.ShaderMaterial({
 });
 
 export function createEchoes(scene, terrain, sonar) {
-  const subShape = cover(createSubmarine(), 22000), fishShape = cover(createTorpedo(), 700);
+  // Rubber tiles soak up most of a ping, so a hull answers with few points for its size
+  const subShape = cover(createSubmarine(), 2200), fishShape = cover(createTorpedo(), 700);
   const make = (geo, full, least) => { const o = new THREE.Points(geo, paint(full, least)); o.frustumCulled = false; o.renderOrder = 6; o.visible = false; scene.add(o); return o; };
   const free = { s: Array.from({ length: SUBS }, () => make(subShape, 230, 0.02)), t: Array.from({ length: FISH }, () => make(fishShape, 110, 0.4)) };
   const lit = new Map(); // key of the object -> its print

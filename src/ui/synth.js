@@ -229,6 +229,14 @@ export const RECIPES = {
   pinged: () => { const t = new Take(4.6, 72); pulse(t, 1390, { len: 0.26, fade: 0.95, tail: 0.32 }); return t.knock({ dur: 0.9, notes: HULL, soft: 0.0008, gain: 0.3 }).done(); }, // it strikes the hull as it passes
   answer: () => { const t = new Take(2.4, 73); t.notes({ dur: 0.7, list: [[1085, 1], [1091, 0.5], [1078, 0.4]], attack: 0.05, hold: 0.08, fade: 0.13, gain: 0.8 }); return t.noise({ dur: 2.2, type: 'band', from: 1085, q: 45, attack: 0.08, fade: 0.5, gain: 0.4, rough: 0.6 }).done(); },
   minePing: () => { const t = new Take(3, 74); pulse(t, 2140, { len: 0.045, fade: 0.55, tail: 0.24 }); pulse(t, 2140, { at: 0.2, len: 0.045, fade: 0.6, tail: 0.24, gain: 0.8 }); return t.done(); },
+  // A whale far off: long low moans, each on its own steady note, with silence between
+  whale: () => {
+    const t = new Take(21, 81), moan = (at, f, dur, gain) => t.notes({ at, dur, list: [[f, 1], [f * 1.503, 0.12], [f * 2, 0.42], [f * 3.01, 0.2], [f * 4.02, 0.07]], attack: 0.55, hold: dur * 0.45, fade: dur * 0.17, gain, pulse: (s) => 0.8 + 0.2 * Math.sin(s * 9 + f) });
+    moan(0.2, 118, 3.4, 0.5); moan(4.1, 88, 3.8, 0.55); moan(8.6, 147, 2.4, 0.34); moan(11.3, 98, 4.2, 0.5);
+    return t.loop(1.2);
+  },
+  // A merchant ship: one big slow screw thumping under a heavy diesel
+  freighter: () => new Take(8, 82).noise({ from: 95, q: 1, attack: 0, hold: 99, gain: 1, pulse: screw(5, 0.72) }).noise({ from: 260, q: 0.6, attack: 0, hold: 99, gain: 0.3, rough: 0.3 }).loop(0.4),
   seeker: () => { const t = new Take(0.9, 75); pulse(t, 2780, { len: 0.03, fade: 0.16, tail: 0.3 }); return t.done(); }, // a torpedo's own sonar, looking for you
   sweep: () => { const t = new Take(6, 76); pulse(t, 465, { len: 0.9, fade: 1.4, tail: 0.5, gain: 0.8 }); return t.done(); },
   scanTick: () => new Take(0.3, 77).noise({ dur: 0.25, type: 'band', from: 3300, q: 6, attack: 0.001, fade: 0.018, gain: 1 }).done(),

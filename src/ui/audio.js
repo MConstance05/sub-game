@@ -92,7 +92,7 @@ export class Sound {
   // ---- what you hear all the time ----
   // me: your boat. ship: the nearest detected submarine. fish: the nearest torpedo that is not yours.
   // chaser: how far off the nearest one homing on you is.
-  ambience({ on, speed = 0, cav = false, flood = 0, depth = 0, jet = null, ship = null, fish = null, chaser = null, drone = false, ride = false, quiet = 0, lure = null }) {
+  ambience({ on, speed = 0, cav = false, flood = 0, depth = 0, jet = null, ship = null, fish = null, chaser = null, drone = false, ride = false, quiet = 0, lure = null, whale = null, freighter = null }) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const under = this.ear.under, now = this.ctx.currentTime, deep = clamp(depth / 320, 0, 1);
     this.bed('sea', { gain: under ? 0.34 + 0.16 * deep : 0.05, pitch: under ? 900 - 450 * deep : 700, rate: 1 - 0.18 * deep });
@@ -108,6 +108,8 @@ export class Sound {
     this.bed('jet', { gain: jet ? jet.near ** 2 * (under ? 0.14 : 0.75) : 0, pan: jet?.pan ?? 0, rate: 0.8 + (jet?.near ?? 0) * 0.4, pitch: under ? 500 : 9000, ease: 0.08 });
     this.other('ship', 'propeller', ship && { ...ship, gain: ship.near ** 2 * (0.1 + 0.6 * ship.speed), rate: 0.6 + ship.speed * 0.8, pitch: 260 + 900 * ship.near });
     this.other('lure', 'propeller', lure && { ...lure, gain: lure.near ** 2 * 0.4, rate: 0.95, pitch: 300 + 800 * lure.near });
+    this.bed('whale', whale ? { gain: whale.near ** 1.5 * 0.42 * (under ? 1 : 0.15), pan: whale.pan, pitch: 300 + 1500 * whale.near, ease: 1.2 } : { gain: 0, ease: 1.2 });
+    this.bed('freighter', freighter ? { gain: freighter.near ** 1.6 * 0.6 * (under ? 1 : 0.4), pan: freighter.pan, pitch: 180 + 900 * freighter.near, ease: 0.5 } : { gain: 0, ease: 0.5 });
     this.other('fish', 'runner', fish && { ...fish, gain: fish.near ** 2 * 0.75, rate: 1, pitch: 350 + 3600 * fish.near ** 2 });
     this.bed('thruster', { gain: drone ? 0.13 : 0, pitch: 2400, ease: 0.7 });
     if (ride) this.other('ride', 'runner', { near: 1, pan: 0, gain: 0.3, rate: 1, pitch: 2600 }); else this.other('ride', 'runner', null);

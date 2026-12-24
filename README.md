@@ -41,6 +41,8 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | M | Large map. Amber lines show the direction of what you hear; where lines from different places cross is the enemy. Click to send the SeaScan there, or hold Shift and click several places to give it a route |
 | Esc | Menu |
 
+Whales and cargo ships also make noise. They sound like any other contact until you get close, see them from periscope depth or ping them. A ping lights up the sea floor, and a submarine in the way leaves a dark shadow on it.
+
 Hold at 18 m or shallower for 8 seconds to download a satellite report, which shows roughly where every enemy is, except those running silent below 100 m. Your mast can be spotted while it is up.
 
 ## Working on it

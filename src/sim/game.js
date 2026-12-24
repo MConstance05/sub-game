@@ -5,6 +5,7 @@ import {
   noiseLevel, clamp, wrapAngle, bearingTo,
   QUIET, WIRE, ARRAY, LISTEN, LOADS, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
 } from './constants.js';
+import { startTraffic, moveTraffic, identify, shipAt, trafficHeard } from './traffic.js';
 import { command, pickCaptain } from './captains.js';
 import { PODS, podAt } from './pods.js';
 import { planIntercept, curveAt, flown } from './intercept.js';
@@ -16,7 +17,7 @@ const r3 = (v) => Math.round(v * 1000) / 1000;
 const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
 
 export class Game {
-  constructor({ players, terrain, random = Math.random, practice = false, captains = null, ffa = false }) {
+  constructor({ players, terrain, random = Math.random, practice = false, captains = null, ffa = false, traffic = false }) {
     this.ffa = ffa; // practice where the enemies fight each other as well
     this.captains = captains; // which captain each practice enemy has; picked at random if not given
     this.terrain = terrain;
@@ -37,10 +38,11 @@ export class Game {
     this.contacts = new Map(); // viewer -> target -> contact
     this.contactTimer = 0;
     this.nextSweep = ROUND.sweepStart;
-    this.over = null;
+    this.over = null; this.traffic = [];
     const turn = random() * Math.PI * 2;
     players.forEach((p, i) => this.spawn(p, turn + (i * Math.PI * 2) / players.length));
     if (practice) for (const t of PRACTICE.targets) this.spawnTarget(t);
+    if (traffic) startTraffic(this);
   }
 
   openWater(x, z) {
@@ -574,8 +576,14 @@ export class Game {
   ping(s) {
     if (s.pingCd > 0 || s.sys.sonar > 0) return;
     s.pingCd = PING.cooldown;
-    this.emit({ e: 'ping', x: r1(s.x), y: r1(s.y), z: r1(s.z), own: s.id }, [s.id]);
+    // Every hull in the way of the ping leaves a shadow on the ground behind it, also one that the ping does not find
+    const shade = [...this.subs.values()].filter((o) => o !== s && o.alive && Math.hypot(o.x - s.x, o.y - s.y, o.z - s.z) < PING.range / 2 && !this.terrain.lineBlocked(s.x, s.y, s.z, o.x, o.y, o.z)).map((o) => [r1(o.x), r1(o.y), r1(o.z), r3(o.hdg), r3(o.pitch)]);
+    this.emit({ e: 'ping', x: r1(s.x), y: r1(s.y), z: r1(s.z), own: s.id, ...(shade.length ? { sh: shade } : {}) }, [s.id]);
     this.pingDrones(s);
+    for (const q of this.traffic) { // an echo with the wrong shape for a submarine
+      const d = Math.hypot(q.x - s.x, q.y - s.y, q.z - s.z);
+      if (d < PING.range && !this.terrain.lineBlocked(s.x, s.y, s.z, q.x, Math.min(q.y, -4), q.z)) this.delayed.push({ at: this.time + (2 * d) / PING.soundSpeed, viewer: s.id, sort: q });
+    }
     for (const o of this.subs.values()) {
       if (o === s || !o.alive) continue;
       const d = Math.hypot(o.x - s.x, o.y - s.y, o.z - s.z);
@@ -669,6 +677,7 @@ export class Game {
     if (this.tides.length) this.tides = this.tides.filter((w) => w.age * TIDE.speed < TIDE.reach);
     if (this.practice) this.respawnSunk(dt);
     this.ramming();
+    if (this.traffic.length) moveTraffic(this, dt);
     for (const s of this.subs.values()) this.workWires(s, dt);
     for (const t of this.torpedoes) this.moveTorpedo(t, dt);
     for (const m of this.missiles) this.moveMissile(m, dt);
@@ -687,6 +696,7 @@ export class Game {
 
     this.delayed = this.delayed.filter((p) => {
       if (p.at > this.time) return true;
+      if (p.sort) { identify(this, p.viewer, p.sort); return false; }
       const target = this.subs.get(p.target);
       if (!target?.alive) return false;
       this.reveal(p.viewer, p.target, p.hold);
@@ -973,6 +983,7 @@ export class Game {
         return;
       }
     }
+    if (this.traffic.length && shipAt(this, t)) { t.dead = true; this.boom(t, 'torpedo'); return; } // a ship shrugs it off
     for (const d of this.drones) if (d.owner !== t.owner && Math.hypot(d.x - t.x, d.y - t.y, d.z - t.z) < 9) { t.dead = true; this.boom(t, 'torpedo'); return; }
     for (const m of this.mines) if (!m.dead && m.age > 1 && m.owner !== t.owner && Math.hypot(m.x - t.x, m.y - t.y, m.z - t.z) < 9) { t.dead = true; this.boom(t, 'torpedo'); return; }
     if (t.decoy) {
@@ -1215,6 +1226,11 @@ export class Game {
     return (rock ? 1 : 0) + (this.floorCover(s) >= 0.5 ? 2 : 0) + (this.lyingLow(s) ? 4 : 0);
   }
 
+  // How far a silent boat has come to rest, from 0 to 1
+  atRest(s) { return s.quiet * (1 - Math.min(1, Math.abs(s.v) / (THROTTLES[QUIET.throttle].f * SUB.vmax))); }
+  // How near a boat has to be before anyone is sure of it
+  sureOf(s) { return COVER.near + (QUIET.near - COVER.near) * s.quiet + (QUIET.still - QUIET.near) * this.atRest(s); }
+
   // How far away `viewer` can hear `target` on passive sonar
   passiveRange(viewer, target) {
     let r = heardFrom(target.noise);
@@ -1226,6 +1242,7 @@ export class Game {
     if (behind > 2.6 && !towed) r *= 0.45; // the baffles: deaf straight astern, unless the array hangs out there
     if (this.terrain.lineBlocked(viewer.x, viewer.y, viewer.z, target.x, target.y, target.z)) r *= 0.35;
     if (target.hull) r *= 1 - (1 - COVER.hear) * this.floorCover(target);
+    if (target.quiet) r += (Math.min(r, QUIET.still) - r) * this.atRest(target);
     return r;
   }
 
@@ -1264,7 +1281,7 @@ export class Game {
         const r = this.passiveRange(v, s);
         const sight = -s.y < 9 ? 2200 : this.mastUp(s) ? SATELLITE.spotRange : 0;
         const seenOnSurface = d < sight && !this.terrain.lineBlocked(v.x, 12, v.z, s.x, 12, s.z);
-        const always = d < COVER.close || (d < COVER.near && !this.terrain.lineBlocked(v.x, v.y, v.z, s.x, s.y, s.z));
+        const near = this.sureOf(s), always = d < Math.min(near, COVER.close) || (d < near && !this.terrain.lineBlocked(v.x, v.y, v.z, s.x, s.y, s.z));
         if (always || s.exposed > 0 || (s.flare > 0 && d < ANTI.heard) || seenOnSurface) c.until = Math.max(c.until, this.time + 2.5);
         if (c.until > this.time) { c.level = 2; c.solved = 1; c.heard = { x: s.x, y: s.y, z: s.z, at: this.time }; } else if (d < r) {
           this.listen(v, c, s, d, r); c.level = 1;
@@ -1317,6 +1334,7 @@ export class Game {
       }
     }
     if (!all) for (const c of me.lures?.values() ?? []) if (c.on) contacts.push(this.heardAs(c));
+    if (!all) contacts.push(...trafficHeard(this, id));
     const near = (o, range) => all || o.owner === id || Math.hypot(o.x - me.x, o.y - me.y, o.z - me.z) < range;
     const inbound = (m) => { const t = me ? this.threat(me, m) : null; return t === null ? {} : { in: r1(t) }; }; // seconds, for a missile coming down on you
     const torpRange = me?.sys.sonar > 0 ? 700 : 1500;
@@ -1334,6 +1352,7 @@ export class Game {
         i: d.id, o: d.owner === id ? 1 : 0, x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.hdg), p: r3(d.pitch), f: d.age < SCAN.launch ? 0 : 1, age: r2(d.age),
         ...(d.owner === id ? { bat: Math.ceil(d.left), q: d.lure ? 1 : 0, ...(d.lure ? { thr: d.thr, v: r1(d.v), oy: r1(d.orderY) } : {}), idle: d.manual || d.goal || d.lure ? 0 : 1, ...(d.goal ? { to: [Math.round(d.goal.x), Math.round(d.goal.z)] } : {}), ...(d.route.length ? { way: d.route.map((p) => [Math.round(p.x), Math.round(p.z)]) } : {}) } : {}),
       })),
+      tr: this.traffic.filter((q) => all || Math.hypot(q.x - me.x, q.z - me.z) < (q.kind === 'ship' ? 2800 : 700)).map((q) => ({ i: q.id, k: q.kind === 'ship' ? 1 : 0, x: r1(q.x), y: r1(q.y), z: r1(q.z), h: r3(q.hdg), p: r3(q.pitch), v: r1(q.v), s: q.calls ? 1 : 0, ...(me && q.known.has(id) ? { n: 1 } : {}) })),
       mn: this.mines.flatMap((m) => {
         // l: 2 its place is known, 1 only roughly, 0 merely in sight
         const own = m.owner === id, n = own ? 2 : all ? 0 : m.known.get(id) ?? 0, out = [];

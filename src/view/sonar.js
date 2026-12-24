@@ -9,6 +9,7 @@ import { shared } from './water.js';
 export const WAVE_SPEED = 600; // metres a second: slower than real sound, so it can be watched
 const MAX = 200000, SPLIT = 9, BINS = 900;
 const BRIEF = 11; // seconds that points lit by a torpedo's seeker last. Your own pings: see PRINT
+const HULL = { half: 54, radius: 6.5 }; // a submarine, as far as its shadow goes
 const CELL = 5, WIDE = Math.ceil((WORLD.half * 2) / CELL); // a grid over the map, to find the points a new ping replaces
 
 export const LOOK = /* glsl */ `
@@ -86,12 +87,34 @@ export function createSonar(scene, terrain, rocks) {
     count++;
   }
 
+  // The hulls in the way of a wave, as the line down the middle of each. `hidden` tells whether one of them keeps a place dark
+  const outline = (hulls = []) => hulls.map(([x, y, z, h, p]) => { const c = Math.cos(p) * HULL.half; return { x, y, z, ax: Math.sin(h) * c, ay: Math.sin(p) * HULL.half, az: -Math.cos(h) * c }; });
+  function hidden(s, x, y, z) {
+    for (const k of s.hulls) {
+      // Where the line from the wave's source to this place comes closest to the hull's middle line
+      const ux = x - s.x, uy = y - s.y, uz = z - s.z, wx = s.x - k.x, wy = s.y - k.y, wz = s.z - k.z;
+      const a = ux * ux + uy * uy + uz * uz, b = ux * k.ax + uy * k.ay + uz * k.az, c = HULL.half * HULL.half, d = ux * wx + uy * wy + uz * wz, e = k.ax * wx + k.ay * wy + k.az * wz, den = a * c - b * b;
+      const v = clamp(den > 1e-3 ? (a * e - b * d) / den : 0, -1, 1), t = clamp((b * v - d) / a, 0, 1);
+      const r = HULL.radius * Math.sqrt(1 - 0.8 * v ** 6); // slimmer towards the ends
+      if (t < 0.99 && (wx + ux * t - k.ax * v) ** 2 + (wy + uy * t - k.ay * v) ** 2 + (wz + uz * t - k.az * v) ** 2 < r * r) return true;
+    }
+    return false;
+  }
+  // Older points do not stay lit in a fresh shadow
+  function darken(x, z, spread) {
+    const n = Math.max(1, Math.min(3, Math.round((spread * 0.5) / CELL))), c0 = cellAt(x, z);
+    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+      const c = c0 + j * WIDE + i; if (c < 0 || c >= head.length) continue;
+      for (let k = head[c], after; k >= 0; k = after) { after = link[k]; if (Math.hypot(pos.getX(k) - x, pos.getZ(k) - z) > spread * 0.75) continue; info.setX(k, -1e6); info.setZ(k, -1); forget(k); patched = true; }
+    }
+  }
+
   return {
     detail: 1,
     // Start a wave. The work is spread out: each frame draws only what the wave has just reached.
-    scan(x, y, z, range = 1300, strength = 1, linger = true) {
+    scan(x, y, z, range = 1300, strength = 1, linger = true, hulls) {
       if (scans.length > 3) scans.shift();
-      scans.push({ id: ++ids, linger, x, y, z, range, strength, r: 7, t0: shared.uTime.value, high: new Float32Array(BINS).fill(-1e9), lastY: new Float32Array(BINS).fill(NaN), lastR: 7,
+      scans.push({ id: ++ids, hulls: outline(hulls), linger, x, y, z, range, strength, r: 7, t0: shared.uTime.value, high: new Float32Array(BINS).fill(-1e9), lastY: new Float32Array(BINS).fill(NaN), lastR: 7,
         rocks: rocks.filter((k) => Math.hypot(k[0] - x, k[2] - z) < Math.min(range, 800)).sort((a, b) => Math.hypot(a[0] - x, a[2] - z) - Math.hypot(b[0] - x, b[2] - z)) });
     },
     // `haste` is the boat's speed from 0 to 1: moving wears the points away
@@ -112,6 +135,7 @@ export function createSonar(scene, terrain, rocks) {
             if (rise < s.high[bin] - 0.004) continue; // behind a ridge: no echo
             s.high[bin] = Math.max(s.high[bin], rise);
             if (h > -1.5) continue;
+            if (s.hulls.length && hidden(s, px, h, pz)) { if (s.linger) darken(px, pz, Math.max(gap, step)); continue; }
             // Ground that faces the boat answers loudest
             const slope = before === before ? (h - before) / Math.max(0.5, r - s.lastR) : 0, face = (slope + (s.y - h) / q) / Math.sqrt(1 + slope * slope);
             const bright = fade * Math.min(1.15, 0.34 + 0.95 * Math.max(0, face)) * (0.45 + Math.random() * 0.75);
@@ -126,6 +150,7 @@ export function createSonar(scene, terrain, rocks) {
         }
         while (s.rocks.length && Math.hypot(s.rocks[0][0] - s.x, s.rocks[0][2] - s.z) < reach) {
           const [kx, ky, kz, size] = s.rocks.shift(), d = Math.hypot(kx - s.x, ky - s.y, kz - s.z) || 1, ux = (s.x - kx) / d, uy = (s.y - ky) / d, uz = (s.z - kz) / d;
+          if (s.hulls.length && hidden(s, kx, ky, kz)) continue;
           for (let i = Math.min(110, Math.ceil(size * size * 0.8)); i > 0; i--) {
             const b = Math.random() * 6.283, c = Math.random(), w = Math.sqrt(1 - c * c), vx = Math.cos(b) * w, vz = Math.sin(b) * w, facing = vx * ux + c * uy + vz * uz;
             if (facing > 0.05) put(s, kx + vx * size * 1.1, ky + c * size * 0.8, kz + vz * size * 1.1, s.t0 + d / WAVE_SPEED, s.strength * (0.3 + facing * 0.7) * (1 - 0.6 * (d / s.range)), clamp(-vx / (c + 0.2), -3, 3), clamp(-vz / (c + 0.2), -3, 3), size * 0.16);

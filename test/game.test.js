@@ -1158,3 +1158,40 @@ test('a wired torpedo follows a target that its shooter keeps in sight', () => {
   run(g, 45, () => { g.reveal('a', 'b', 1); });
   assert.ok(b.hull < SUB.hull);
 });
+
+test('a silent submarine with its engine stopped is only detected within 80 m', () => {
+  for (const [d, silent, level] of [[95, true, 0], [70, true, 2], [200, false, 2]]) {
+    const { g, a, b } = duel({ distance: d + 300 });
+    Object.assign(a, { x: 0, z: 0, thr: 1, v: 0 }); Object.assign(b, { x: d, z: 0, thr: 1, v: 0, hdg: 0 });
+    if (silent) { b.quietOn = true; b.quiet = 1; }
+    run(g, 6);
+    assert.equal(g.contact('a', 'b').level, level, `${d} ${silent}`);
+  }
+  const { g, a, b } = duel({ distance: 600 }); g.action('a', { a: 'ping' });
+  const e = g.takeEvents().find((q) => q.ev.e === 'ping'); assert.equal(e.ev.sh.length, 1); assert.ok(a && b);
+});
+
+test('whales and ships sound like submarines until they are identified, and cannot be mistaken afterwards', () => {
+  const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: real, random: seeded(5), traffic: true });
+  g.time = 0;
+  assert.equal(g.traffic.filter((q) => q.kind === 'ship').length, 2); assert.equal(g.traffic.filter((q) => q.kind === 'whale').length, 3);
+  const a = g.subs.get('a'), ship = g.traffic.find((q) => q.kind === 'ship');
+  Object.assign(g.subs.get('b'), { x: -a.x, z: -a.z });
+  run(g, 1);
+  Object.assign(ship, { x: a.x * 0.7, z: a.z * 0.7, hdg: 0 }); a.v = 0; a.thr = 1;
+  let c; run(g, 8, () => { c = g.snapshotFor('a').c.find((q) => q.k === ship.heard.get('a').key) ?? c; });
+  assert.ok(c); assert.equal(c.id, undefined); assert.equal(c.l, 1); assert.ok(Number.isFinite(c.b)); assert.equal(c.kind, undefined);
+  Object.assign(ship, { x: a.x * 0.9, z: a.z * 0.9 }); run(g, 1);
+  assert.equal(g.snapshotFor('a').c.find((q) => q.k === ship.heard.get('a').key).id, 'ship');
+  assert.ok(!g.snapshotFor('b').c.some((q) => q.id));
+  run(g, 400); // they keep clear of the ground, and new ships come
+  for (const q of g.traffic) { assert.ok([q.x, q.y, q.z, q.hdg].every(Number.isFinite)); assert.ok(g.terrain.heightAt(q.x, q.z) < q.y - 5 || q.kind === 'ship', `${q.kind} ${q.y} ${g.terrain.heightAt(q.x, q.z)}`); if (q.kind === 'ship') assert.ok(g.terrain.heightAt(q.x, q.z) < -12); }
+});
+
+test('a torpedo that runs into a ship goes off, and a submarine under one is pressed down', () => {
+  const { g, a } = duel({ distance: 2500 });
+  g.traffic = [{ id: 99, kind: 'ship', x: 0, y: 0, z: -500, hdg: Math.PI / 2, v: 0.001, left: 1e6, noise: 0.5, known: new Set(), heard: new Map() }];
+  Object.assign(a, { y: -9, orderY: -9 });
+  g.action('a', { a: 'torpedo', hdg: 0, depth: 6 }); run(g, 14); assert.equal(g.torpedoes.length, 0); assert.equal(g.traffic.length >= 1, true);
+  Object.assign(a, { x: 0, z: -500, y: -12, orderY: -7 }); run(g, 6); assert.ok(a.hull < SUB.hull); assert.ok(a.y < -15);
+});

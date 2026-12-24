@@ -38,7 +38,7 @@ let meId = null;
 let result = null; // last match result, shown in the lobby
 let status = null;
 let paused = false;
-const play = { thr: 2, lock: null, suggest: null, chase: null, kill: null, scan: null, skipped: 0, contacts: new Map(), sunk: new Set(), lines: new Map(), names: new Map(), keys: new Set(), sent: '', dead: 0, watch: 0, banner: null, moved: false, dived: false, fired: false };
+const play = { thr: 2, lock: null, suggest: null, chase: null, kill: null, scan: null, skipped: 0, contacts: new Map(), sunk: new Set(), lines: new Map(), names: new Map(), heardAt: new Map(), keys: new Set(), sent: '', dead: 0, watch: 0, banner: null, moved: false, dived: false, fired: false };
 
 // ---- screens ---------------------------------------------------------------
 const CONTROLS = [
@@ -50,12 +50,13 @@ const controlsHtml = () => `<dl class="controls">${CONTROLS.map(([k, v]) => `<di
 const TIPS = `<ul class="tips">
   <li><b>Slow is quiet.</b> Speed carries your sound for kilometres and deafens your own sonar.</li>
   <li><b>Listening is safe but only gives a direction.</b> Amber lines on the map point at what you hear, wider when it is faint. Move sideways and listen again: where the lines cross is the enemy. The strip above the map shows the last 40 seconds of sound by direction. Slow down to hear further, and run silent to hear furthest. Lying still or running silent, a submarine makes almost no sound.</li>
+  <li><b>Not every sound is an enemy.</b> Whales call for a while and then fall silent. Cargo ships are loud, steady and keep a straight course. Get close, look around at periscope depth or ping, and the game marks them for what they are. Torpedoes don't home on either.</li>
   <li><b>Pick a target.</b> The game suggests the best enemy you have detected. T locks it, X switches to another, and T again goes back to free aim.</li>
-  <li><b>Run silent when you hide or stalk.</b> Q hushes your submarine: enemies hear it from half as far, and torpedoes must come closer to find it. Meanwhile you go no faster than 1/3, tubes don't reload and nothing gets repaired. It takes ${QUIET.shift} seconds to start or end. Deeper than ${QUIET.unseen} m, satellite reports miss you as well.</li>
+  <li><b>Run silent when you hide or stalk.</b> Q hushes your submarine: enemies hear it from half as far, and torpedoes must come closer to find it. Meanwhile you go no faster than 1/3, tubes don't reload and nothing gets repaired. It takes ${QUIET.shift} seconds to start or end. Stop your engines as well and nobody detects you until they are ${QUIET.still} m away. Deeper than ${QUIET.unseen} m, satellite reports miss you as well.</li>
   <li><b>Steer your torpedoes.</b> Each one trails a guidance wire. Ride along with V and use the arrow keys, or open the map and right-click where it should go. Steering overrides its homing, so you can pull it off a decoy. Let go and it hunts by itself again. The wire snaps if you go faster than ${THROTTLES[3].name}, turn hard or change depth fast, and the torpedo then carries on alone.</li>
   <li><b>Tow an array to hear further.</b> H lets out microphones on a long cable. In ${ARRAY.time} seconds you hear ${Math.round((ARRAY.hear - 1) * 100)}% further, straight behind you too, and even with a damaged sonar. But the cable slows you down and holds you at ${THROTTLES[ARRAY.throttle].name} until it is back in. In a hurry you can cut it, but the next one takes ${ARRAY.spare / 60} minutes.</li>
   <li><b>Hide.</b> Mountains, canyons and the thermal layer at ${WORLD.layerDepth} m all block sonar. Creeping within ${COVER.floor} m of the sea floor at 1/3 speed or slower also makes you harder to hear and to ping. A small mountain symbol by your hull bar shows when terrain hides you. Stop the engine there and it glows: torpedoes that have not locked onto you yet will pass you by.</li>
-  <li><b>A ping gives exact positions,</b> which you need to lock a target. It finds everyone nearby and lights up the sea floor, but shows everyone where you are. It gets darker the deeper you go, and by 300 m a ping is the only way to see.</li>
+  <li><b>A ping gives exact positions,</b> which you need to lock a target. It finds everyone nearby and lights up the sea floor, but shows everyone where you are. A submarine also throws a dark shadow across the lit sea floor behind it, so look for shapes that don't belong there. It gets darker the deeper you go, and by 300 m a ping is the only way to see.</li>
   <li><b>Come up for a satellite report.</b> Hold at ${SUB.periscopeDepth} m or shallower for ${SATELLITE.time} seconds to see roughly where everyone is, except submarines running silent below ${QUIET.unseen} m. Your mast can be spotted from ${(SATELLITE.spotRange / 1000).toFixed(1)} km.</li>
   <li><b>Missiles</b> need you at ${SUB.missileDepth} m or shallower, and the launch gives you away. They explode if an island is in the way.</li>
   <li><b>Tomahawks</b> go in the torpedo tubes, ${TOMAHAWK.count} a round. Press Tab to load them. They can leave from ${TOMAHAWK.deepest} m down and give away where the capsule surfaces, not where you are. They fly low and climb over islands, but they are slower than the missiles in the hatches.</li>
@@ -226,7 +227,7 @@ function startRound(m) {
   round = { ...m, players: [...m.players, ...m.targets] };
   result = null;
   interp.reset(); stage.clear();
-  Object.assign(play, { lock: null, suggest: null, chase: null, kill: null, scan: null, contacts: new Map(), lines: new Map(), names: new Map(), sunk: new Set(), dead: 0, watch: 0, sent: '', banner: null, fresh: true, thr: 2, skipped: 0, spy: 0, dthr: null, ready: 9 }); // numbers of torpedoes and drones start again from 1
+  Object.assign(play, { lock: null, suggest: null, chase: null, kill: null, scan: null, contacts: new Map(), lines: new Map(), names: new Map(), heardAt: new Map(), sunk: new Set(), dead: 0, watch: 0, sent: '', banner: null, fresh: true, thr: 2, skipped: 0, spy: 0, dthr: null, ready: 9 }); // numbers of torpedoes and drones start again from 1
   hudEl.hidden = false;
   hud.clearNotes(); hud.resize();
   refreshRoster();
@@ -262,13 +263,16 @@ function plot(c, now) {
   return l.fix;
 }
 
+const SORTS = { whale: 'Whale', ship: 'Cargo ship' };
 // Remember where contacts were last heard, for a while after they fade
 function noteContacts(m) {
   const now = m.now, live = new Set(), locked = play.contacts.get(play.lock);
   for (const c of m.c) {
     if (c.l === 2 && !c.alive) continue;
     const old = play.contacts.get(c.k);
-    if (!old || old.lost) { if (m.me?.alive && now > 0) sound.contact(); }
+    const quietly = c.id || now - (play.heardAt.get(c.k) ?? -99) < 60; play.heardAt.set(c.k, now); // a whale that calls again is not news
+    if (!old || old.lost) { if (m.me?.alive && now > 0 && !quietly) sound.contact(); }
+    if (c.id) { play.contacts.set(c.k, { ...c, calm: true, seen: now, lost: false, name: SORTS[c.id] }); play.lines.delete(c.k); live.add(c.k); if (play.lock === c.k) play.lock = null; continue; }
     const heard = c.l === 1 && !c.sat && m.me?.alive;
     play.contacts.set(c.k, { ...c, seen: now, lost: false, ...(heard ? { fix: plot(c, now), name: `Contact ${play.names.get(c.k)}` } : {}) });
     live.add(c.k);
@@ -292,7 +296,7 @@ function suggestTarget(me) {
   const score = (c) => Math.hypot(c.x - me.x, c.z - me.z) / 1000 + (c.l === 1 ? 3 : 0) + (c.mine ? 6 : 0) + Math.abs(wrapAngle(bearingTo(me.x, me.z, c.x, c.z) - me.h)) * 0.2 - (c.l === 2 ? (100 - c.hull) * 0.009 : 0);
   let best = null, low = Infinity;
   for (const c of play.contacts.values()) {
-    if (c.lost) continue;
+    if (c.lost || c.calm) continue;
     const s = score(c) - (c.k === play.suggest ? 0.25 : 0); // do not flicker between two equal targets
     if (s < low) { low = s; best = c.k; }
   }
@@ -307,7 +311,7 @@ function lockSuggested() {
 
 // X takes the target you are looking at, or steps through the rest from left to right
 function switchTarget() {
-  const me = interp.latest?.me, list = [...play.contacts.values()];
+  const me = interp.latest?.me, list = [...play.contacts.values()].filter((c) => !c.calm);
   if (!me?.alive || !list.length) { refuse('No target detected'); return; }
   const off = (c) => wrapAngle(bearingTo(me.x, me.z, c.x, c.z) - stage.view.yaw);
   const seen = list.filter((c) => Math.abs(off(c)) < 0.12).sort((a, b) => Math.abs(off(a)) - Math.abs(off(b)))[0];
@@ -375,6 +379,8 @@ function onEvent(e) {
       break;
     case 'missile': sound.eject(sound.at(e.x, -20, e.z)); if (!mine) hud.note(`${who(e.own)} launched a missile`, 'feed', 7000, 'warn'); break;
     case 'load': sound.reload(); hud.note(e.last ? 'That was the last Tomahawk<small>Loading torpedoes</small>' : `Loading ${LOADS[e.k] === 'tomahawk' ? 'Tomahawks' : 'torpedoes'}`, 'ribbons', 3500); break;
+    case 'known': { const n = play.names.get(e.k); hud.note(n ? `Contact ${n} is ${e.id === 'ship' ? 'a cargo ship' : 'a whale'}` : `${SORTS[e.id]} identified`, 'feed', 6000); break; }
+    case 'spout': stage.spout(e.x, e.z); break;
     case 'wireCut': sound.click(); hud.note('Guidance wire snapped<small>Your torpedo carries on by itself</small>', 'ribbons', 4000, 'warn'); break;
     case 'arrayCut': sound.click(); hud.note(`Towed array cut loose<small>The next one is ready in ${ARRAY.spare / 60} minutes</small>`, 'ribbons', 4000, 'warn'); break;
     case 'surfaced': {
@@ -395,7 +401,7 @@ function onEvent(e) {
     case 'antiHit': if (mine) { hud.note('Missile shot down', 'ribbons', 4000, 'good'); sound.good(); } else hud.note(`${who(e.own)} shot down your missile`, 'ribbons', 5000, 'bad'); break;
     case 'antiMiss': hud.note('Anti-missile missed', 'ribbons', 3000, 'bad'); break;
     case 'decoy': sound.decoy(); break;
-    case 'ping': fx.ping(e.x, e.y, e.z, true); stage.ping(e.x, e.y, e.z); sound.ping(); break;
+    case 'ping': fx.ping(e.x, e.y, e.z, true); stage.ping(e.x, e.y, e.z, e.sh); sound.ping(); break;
     case 'pinged': fx.ping(e.x, e.y, e.z, false); sound.pinged(sound.at(e.x, e.y, e.z)); hud.note('Enemy ping. Their position is marked.', 'feed', 6000, 'warn'); break;
     case 'echo': stage.echoes.answer(e.k, e); sound.echoBack(sound.at(e.x, e.y, e.z, 2800)); hud.note('Contact by ping', 'ribbons', 3500, 'good'); break;
     case 'respawn':
@@ -880,7 +886,7 @@ function gameFrame(dt, t) {
   hear({
     on: !!at?.alive, speed: fast(at?.v), cav: at?.cav, flood: me?.alive ? me.fl : 0, depth: me?.alive ? -me.y : 0, chaser,
     ship: ship && { ...ship, speed: fast(ship.of.v) }, fish: nearest((s?.tp ?? []).filter((q) => !q.o), 700), jet: nearest((s?.ml ?? []).filter((m) => m.f === 3), 420),
-    quiet: me?.alive ? me.qp : 0, lure: drone?.q ? nearest([drone], 500) : null, drone: !!riding && riding.f >= 1, ride: !!(play.chase && !play.chase.missile && !play.chase.anti && !play.chase.mine && play.chase.at === t),
+    quiet: me?.alive ? me.qp : 0, whale: nearest((s?.tr ?? []).filter((q) => !q.k && q.s), 700), freighter: nearest((s?.tr ?? []).filter((q) => q.k), 1300), lure: drone?.q ? nearest([drone], 500) : null, drone: !!riding && riding.f >= 1, ride: !!(play.chase && !play.chase.missile && !play.chase.anti && !play.chase.mine && play.chase.at === t),
   });
 
   // Drop the quality once if this computer cannot keep up. One long pause, such as a window that was covered, does not count.

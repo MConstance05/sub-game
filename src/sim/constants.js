@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 25;
+export const PROTOCOL = 26;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -66,6 +66,13 @@ export const MISSILE = {
 // it itself. Going faster than `speed`, holding a hard turn or climbing or diving faster than `climb` strains the wires, and after
 // `snap` seconds of it they part. The torpedo then carries on alone.
 export const WIRE = { speed: 9.4, rudder: 0.7, turning: 4, climb: 4.6, snap: 3, hold: 1.2, pitch: 0.55 }; // turning: only above this speed does a hard turn count
+// Whales and cargo ships, which clutter what you hear
+export const TRAFFIC = {
+  edge: 3150, seen: 250, // where ships come and go, and from how near you see what is making a sound
+  ship: { count: 2, speed: 6.5, noise: 0.55, length: 190, beam: 28, draught: 10, off: 1700, wait: 25, bump: 14, mast: 2600 }, // mast: how far off you make one out from periscope depth
+  whale: { count: 3, speed: 2.6, noise: 0.3, call: [9, 16], hush: [12, 30], dive: [70, 160], shy: 110 },
+};
+export const seaRoom = WORLD.battleRadius - 150; // whales turn back here
 // What the torpedo tubes can be loaded with, in the order the key steps through. All tubes hold the same kind.
 export const LOADS = ['torpedo', 'tomahawk'];
 export const SWAP = { undo: 3 }; // changing takes as long as a reload. Pressed again within this many seconds, the first kind is still in the tubes
@@ -200,7 +207,8 @@ export function noiseLevel(speed, depth) {
 }
 // Silent running: the machinery is hushed, for as long as you like. Meanwhile the boat goes no faster than this throttle
 // setting, and tubes and repairs wait. It takes `shift` seconds to begin or end, and only counts in part until then.
-export const QUIET = { throttle: 2, shift: 4, hear: 0.5, seek: 0.65, unseen: 100 }; // heard from, and picked up by torpedoes from, this part of the usual distance. Deeper than `unseen` metres, satellites miss it
+export const QUIET = { throttle: 2, shift: 4, hear: 0.5, seek: 0.65, unseen: 100, near: 150, still: 80 }; // heard from, and picked up by torpedoes from, this part of the usual distance. Deeper than `unseen` metres, satellites miss it.
+// Others are only sure of it once they are `near`, and with its engine stopped they can neither hear nor see it until `still`
 // Passive sonar. Listening tells you which way a sound comes from and how strong it is, never how far off it is. The
 // bearing is out by up to `rough` radians for a faint sound and `fine` for a strong one, and is taken every `every` seconds.
 export const LISTEN = {

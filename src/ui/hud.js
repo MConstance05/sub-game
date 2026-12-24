@@ -3,7 +3,7 @@ import { THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, ICBM, ANTI, DECOY, PING,
 import { icons } from './icons.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const AMBER = '#ffc452', RED = '#ff5a45', WHITE = '#e9f1f3', OWN = '#7fe3c4', ICE = '#9fd8ff';
+const AMBER = '#ffc452', RED = '#ff5a45', WHITE = '#e9f1f3', OWN = '#7fe3c4', ICE = '#9fd8ff', CALM = '#a9b8bd';
 const FONT = '"Barlow Condensed", "Arial Narrow", sans-serif';
 const deg3 = (a) => String(Math.round(((a * 180) / Math.PI + 360) % 360) % 360).padStart(3, '0');
 export const km = (m) => (m / 1000).toFixed(m < 9950 ? 1 : 0) + ' km';
@@ -274,7 +274,7 @@ export class Hud {
     }
     if (me?.alive && lines) this.bearings(g, X, s, lines, names);
     for (const q of contacts) {
-      if (q.mine || q.b !== undefined) continue;
+      if (q.mine || q.calm || q.b !== undefined) continue;
       const x = X(q.x), y = X(q.z);
       g.globalAlpha = q.lost ? 0.45 : 1;
       if (q.l === 1) { g.strokeStyle = AMBER; g.fillStyle = 'rgba(255,196,82,0.14)'; g.beginPath(); g.arc(x, y, Math.max(5, q.err * s), 0, 7); g.fill(); g.stroke(); g.fillStyle = AMBER; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', x, y + 0.5); } else this.mapSub(g, x, y, q.h, color(q.k));
@@ -285,6 +285,7 @@ export class Hud {
       if (q.l === 1) { g.strokeStyle = RED; g.fillStyle = 'rgba(255,90,69,0.14)'; g.setLineDash([3, 3]); g.beginPath(); g.arc(X(q.x), X(q.z), Math.max(5, q.err * s), 0, 7); g.fill(); g.stroke(); g.setLineDash([]); }
       this.mineMark(g, X(q.x), X(q.z), this.bigMap ? 6 : 4, q.o ? ICE : RED);
     }
+    for (const q of state?.tr ?? []) if (q.n) { g.fillStyle = CALM; g.save(); g.translate(X(q.x), X(q.z)); g.rotate(q.h); g.beginPath(); if (q.k) { g.moveTo(0, -7); g.lineTo(2.6, -3); g.lineTo(2.6, 6); g.lineTo(-2.6, 6); g.lineTo(-2.6, -3); } else g.ellipse(0, 0, 1.8, 4, 0, 0, 7); g.fill(); g.restore(); }
     for (const t of state?.tp ?? []) { g.fillStyle = t.o ? OWN : RED; g.save(); g.translate(X(t.x), X(t.z)); g.rotate(t.h); g.fillRect(-1, -4, 2, 8); if (t.wr && this.bigMap) { g.strokeStyle = OWN; g.beginPath(); g.arc(0, 0, 8, 0, 7); g.stroke(); } g.restore(); }
     for (const m of state?.ml ?? []) { g.strokeStyle = m.o ? OWN : RED; g.lineWidth = 2; g.beginPath(); g.arc(X(m.x), X(m.z), 3.5, 0, 7); g.stroke(); g.lineWidth = 1; }
     for (const m of state?.an ?? []) { g.fillStyle = m.o ? OWN : RED; g.beginPath(); g.arc(X(m.x), X(m.z), 1.8, 0, 7); g.fill(); }
@@ -384,6 +385,7 @@ export class Hud {
       const range = Math.hypot(q.x - from.x, q.z - from.z), mine = q.k === lock;
       stage.project(q.x, q.y + (q.l === 2 && !q.mine ? 14 : 0), q.z, p);
       if (!p.on) { if (mine) this.edgeArrow(g, W, H, p, col); continue; }
+      if (q.calm) { g.globalAlpha = 0.75; text(q.name, p.x, p.y, CALM, 13, 500); g.globalAlpha = 1; continue; }
       const known = q.l === 2, offered = q.k === suggest && !spectating;
       g.globalAlpha = q.lost ? 0.5 : 1;
       if (q.b !== undefined) { // only a direction: a band as wide as the bearing may be out

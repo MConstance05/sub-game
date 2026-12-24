@@ -9,6 +9,7 @@ import { createSubmarine, createTorpedo, createMissile, createCapsule, createIcb
 import { createWaterline } from './waterline.js';
 import { createSonar } from './sonar.js';
 import { createDrone } from './drone.js';
+import { createShip, createWhale } from './traffic.js';
 import { createArray } from './array.js';
 import { createMine } from './mine.js';
 import { createSurvey } from './survey.js';
@@ -119,7 +120,7 @@ export class Stage {
   }
 
   // Your own ping: a wave that lights the sea floor, submarines and torpedoes
-  ping(x, y, z) { this.sonar.scan(x, y, z); this.echoes.ping(x, y, z); }
+  ping(x, y, z, hulls) { this.sonar.scan(x, y, z, undefined, undefined, undefined, hulls); this.echoes.ping(x, y, z); }
   // A ping from one of your mines, and the submarines it found
   minePing(e) { this.effects.ping(e.x, e.y, e.z, true, 650); this.sonar.scan(e.x, e.y, e.z, 650, 0.8); for (const q of e.el) this.echoes.answer(q.k, q, e); }
   clearDots() { this.sonar.clear(); this.echoes.clear(); this.survey.clear(); }
@@ -157,6 +158,25 @@ export class Stage {
     this.subWake(o, e, dt); this.surfacing(o, e, dt); this.tow(key, o, e, seen, dt);
     return o;
   }
+
+  // A cargo ship with its bow wave and wake, or a whale
+  drawTraffic(q, seen, dt) {
+    const p = this.camera.position, far = Math.hypot(q.x - p.x, q.z - p.z), fx = this.effects, sin = Math.sin(q.h), cos = Math.cos(q.h), j = (k) => (Math.random() - 0.5) * k;
+    if (!q.k) { if (far < 700) { const o = this.place('q' + q.i, createWhale, q, seen); if (q.y > -3) o.position.y += waveHeight(q.x, q.z, this.time) * 0.4; } return; }
+    if (p.y < 0 && far > 900) return; // lost in the murk
+    const o = this.place('q' + q.i, createShip, q, seen); o.userData.animate(dt);
+    o.position.y = Math.sin(this.time * 0.45 + q.i) * 0.35; o.rotation.x = Math.sin(this.time * 0.38 + q.i) * 0.006; o.rotation.z = Math.sin(this.time * 0.5 + q.i * 2) * 0.012;
+    if (far > 1800) return;
+    for (let n = 110 * dt; Math.random() < n; n--) {
+      const s = Math.random() < 0.5 ? 1 : -1, d = Math.random(), z = -100 + d * 195, x = s * (3 + 11.5 * Math.min(1, d * 4)); // along the hull from the stem
+      if (p.y > -30) fx.emit('foam', q.x - sin * z + cos * x, 0.3, q.z + cos * z + sin * x, cos * s * 2.2, 0, sin * s * 2.2, 1.5 + Math.random() * 2.5, 5 + Math.random() * 6, 1.6, d < 0.12 ? 0.4 : 0.14);
+      const a = 96 + Math.random() * 6, w = j(16); // churned up astern
+      if (p.y > -30) fx.emit('foam', q.x - sin * a + cos * w, 0.3, q.z + cos * a + sin * w, j(1), 0, j(1), 3 + Math.random() * 3, 10 + Math.random() * 12, 1.3, 0.24);
+      if (p.y < 2 && Math.random() < 0.7) fx.emit('bubble', q.x - sin * (91 + j(3)) + cos * j(6), -6 + j(6), q.z + cos * (91 + j(3)) + sin * j(6), j(1.5) - sin * 2, 0.7, j(1.5) + cos * 2, 0.15 + Math.random() * 0.5, 4 + Math.random() * 4, 0.5, 0.5);
+    }
+  }
+  // A whale breathing out: a tall soft plume that drifts off
+  spout(x, z) { for (let i = 0; i < 70; i++) { const h = Math.random(); this.effects.emit('mist', x + (Math.random() - 0.5) * 0.8, 0.8 + h * 2.5, z + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 1.6 + 0.8, 3 + h * 7, (Math.random() - 0.5) * 1.6, 0.5 + Math.random() * 0.9, 1.6 + Math.random() * 1.8, 1.1, 0.22); } }
 
   // The towed array, out of a tube in the end plate of the tail plane. Cut loose, it sinks away
   tow(key, o, e, seen, dt) {
@@ -492,6 +512,7 @@ export class Stage {
         this.drawSub('me', state.me, seen, dt)?.userData.hatch(own ? ease(own.age / 0.65) * (1 - ease((own.age - 3) / 0.9)) : 0);
       }
       for (const c of state.c) if (c.l === 2 && c.alive) this.drawSub('s' + c.k, c, seen, dt);
+      for (const q of state.tr ?? []) this.drawTraffic(q, seen, dt);
       for (const t of state.tp) {
         const o = this.place('t' + t.i, createTorpedo, t, seen);
         o.userData.animate(dt);
