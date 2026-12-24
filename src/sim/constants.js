@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 12;
+export const PROTOCOL = 13;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;

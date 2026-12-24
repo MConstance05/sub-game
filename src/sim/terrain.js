@@ -102,7 +102,8 @@ export function buildTerrain() {
     const fz = clamp((z + WORLD.half) / size, 0, WORLD.cells - 0.001);
     const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * n + i;
     const a = data[k], b = data[k + 1], c = data[k + n], d = data[k + n + 1];
-    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+    // Two flat triangles to a cell, split the way the sea floor is drawn, so that what is seen, hit and lit by sonar is one surface
+    return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
   };
   const lineBlocked = (ax, ay, az, bx, by, bz) => {
     const steps = Math.max(2, Math.ceil(Math.hypot(bx - ax, bz - az) / 30));
