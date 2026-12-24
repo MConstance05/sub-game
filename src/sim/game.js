@@ -118,7 +118,7 @@ export class Game {
     if (Number.isInteger(m.thr)) s.thr = clamp(m.thr, 0, THROTTLES.length - 1);
     if (Number.isFinite(m.rud)) s.rudCmd = clamp(m.rud, -1, 1);
     const drone = Number.isFinite(m.scan) && this.drones.find((d) => d.owner === id);
-    if (drone) drone.cmd = wrapAngle(m.scan);
+    if (drone) { drone.cmd = wrapAngle(m.scan); drone.manual = true; drone.goal = null; } else for (const d of this.drones) if (d.owner === id) d.manual = false; // nobody is steering it
     if (typeof m.auto === 'boolean') s.auto = m.auto;
     if (Number.isFinite(m.dive)) s.dive = clamp(m.dive, -1, 1);
   }
@@ -131,7 +131,9 @@ export class Game {
     else if (m.a === 'anti') this.fireAnti(s);
     else if (m.a === 'decoy') this.dropDecoy(s);
     else if (m.a === 'ping') this.ping(s);
-    else if (m.a === 'scan') this.launchDrone(s);
+    else if (m.a === 'scan') this.launchDrone(s, m);
+    else if (m.a === 'scanGo') this.sendDrone(this.drones.find((d) => d.owner === id), m);
+    else if (m.a === 'lure') { const d = this.drones.find((q) => q.owner === id); if (d && d.age >= SCAN.launch) d.lure = !d.lure; }
     else if (m.a === 'mine') this.dropMine(s);
     else if (m.a === 'repair') this.repair(s);
     else if (m.a === 'blow') this.blow(s);
@@ -258,12 +260,12 @@ export class Game {
   }
 
   // ---- the SeaScan drone ---------------------------------------------------
-  launchDrone(s) {
+  launchDrone(s, m = {}) {
     if (s.scanCd > 0 || this.drones.some((d) => d.owner === s.id)) return;
-    const d = { id: this.nextId++, owner: s.id, age: 0, cmd: s.hdg, hdg: s.hdg, pitch: 0, x: 0, y: 0, z: 0 };
-    this.drones.push(d);
+    const d = { id: this.nextId++, owner: s.id, age: 0, cmd: s.hdg, hdg: s.hdg, pitch: 0, x: 0, y: 0, z: 0, left: SCAN.life, manual: false, goal: null, lure: false, saw: new Map(), shown: new Map() };
+    this.drones.push(d); this.sendDrone(d, m);
     this.moveDrone(d, 0);
-    this.emit({ e: 'scan', own: s.id }, [s.id]);
+    this.emit({ e: 'scan', own: s.id, sent: d.goal ? 1 : 0 }, [s.id]);
   }
 
   moveDrone(d, dt) {
@@ -278,25 +280,70 @@ export class Game {
       if (this.terrain.heightAt(d.x, d.z) > d.y - 1.5) d.y = this.terrain.heightAt(d.x, d.z) + 1.5;
       return;
     }
-    d.v = approach(d.v, SCAN.speed, 14 * dt);
-    // Steer for the captain's cursor, but round islands and back from the edge of the map
+    // Going where its captain points or sent it, or else stopped and keeping watch
+    const idle = !d.manual && !d.goal, top = idle ? 0 : d.lure ? SCAN.lure.speed : SCAN.speed;
+    d.left -= dt * (idle ? SCAN.watch : 1);
+    const target = d.goal && !d.manual ? this.mines.find((m) => !m.dead && !this.sameSide(m.owner, d.owner) && m.known.get(d.owner) >= 2 && Math.hypot(m.x - d.goal.x, m.z - d.goal.z) < 60) : null; // sent to a mine: run into it
+    if (target) Object.assign(d.goal, { x: target.x, z: target.z });
+    d.v = approach(d.v, target && Math.hypot(target.x - d.x, target.z - d.z) < 90 && Math.abs(wrapAngle(bearingTo(d.x, d.z, target.x, target.z) - d.hdg)) > 0.3 ? 9 : top, 14 * dt);
+    if (d.goal && !d.manual) {
+      const far = Math.hypot(d.goal.x - d.x, d.goal.z - d.z);
+      if (far < d.goal.best - 5) Object.assign(d.goal, { best: far, tries: 0 }); else d.goal.tries += dt;
+      if ((far < 40 && !target) || d.goal.tries > 15) d.goal = null; else d.cmd = bearingTo(d.x, d.z, d.goal.x, d.goal.z); // there, or it cannot get any nearer
+    }
+    // Steer that way, but round islands and back from the edge of the map
     const clear = (a) => { for (const f of [30, 70, 120]) { const x = d.x + Math.sin(a) * f, z = d.z - Math.cos(a) * f; if (Math.hypot(x, z) > WORLD.battleRadius + 100 || this.terrain.heightAt(x, z) > -14) return false; } return true; };
-    let want = d.cmd;
+    // Pointed straight at a mine it has found, it leaves its usual height and runs into it
+    const aimed = idle ? null : this.mines.find((m) => !m.dead && !this.sameSide(m.owner, d.owner) && m.known.get(d.owner) >= 2 && Math.hypot(m.x - d.x, m.z - d.z) < 300 && (Math.hypot(m.x - d.x, m.z - d.z) < 25 || Math.abs(wrapAngle(bearingTo(d.x, d.z, m.x, m.z) - d.cmd)) < 0.2));
+    let want = aimed ? bearingTo(d.x, d.z, aimed.x, aimed.z) : d.cmd;
+    const course = want;
     if (Math.hypot(d.x, d.z) > WORLD.battleRadius) want = bearingTo(d.x, d.z, 0, 0);
-    else for (let k = 1; k < 16 && !clear(want); k++) want = d.cmd + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.4;
-    d.hdg = wrapAngle(d.hdg + clamp(wrapAngle(want - d.hdg) * 2.2, -SCAN.turn, SCAN.turn) * dt);
+    else for (let k = 1; k < 16 && !clear(want); k++) want = course + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.4;
+    if (!idle) d.hdg = wrapAngle(d.hdg + clamp(wrapAngle(want - d.hdg) * 2.2, -SCAN.turn, SCAN.turn) * dt);
     d.x += Math.sin(d.hdg) * d.v * dt; d.z -= Math.cos(d.hdg) * d.v * dt;
     // Hold its height above the highest ground just ahead
     let floor = -1e3;
     for (const f of [0, 12, 26, 42]) floor = Math.max(floor, this.terrain.heightAt(d.x + Math.sin(d.hdg) * f, d.z - Math.cos(d.hdg) * f) - f * 0.1);
-    const goal = Math.min(-3.5, floor + SCAN.height), step = clamp((goal - d.y) * 1.6, -SCAN.climb, SCAN.climb) * dt;
+    const level = aimed ? Math.max(aimed.y, floor + 7) : Math.min(-3.5, floor + SCAN.height), step = clamp((level - d.y) * 1.6, -SCAN.climb, SCAN.climb) * dt;
     d.y = Math.max(d.y + step, Math.min(-1.5, this.terrain.heightAt(d.x, d.z) + 7));
-    d.pitch += (clamp(Math.atan2(step / (dt || 1), d.v), -0.6, 0.6) - d.pitch) * Math.min(1, dt * 3);
+    d.pitch += (clamp(Math.atan2(step / (dt || 1), Math.max(d.v, 15)), -0.6, 0.6) - d.pitch) * Math.min(1, dt * 3);
+    for (const o of this.subs.values()) if (o.alive && d.age > SCAN.launch + 1.5 && this.hullPoint(o, d.x, d.y, d.z).d < SUB.radius + 1) { this.endDrone(d, 'wrecked'); return; }
+    for (const m of this.mines) if (!m.dead && m.age > MINE.arm && !this.sameSide(m.owner, d.owner) && Math.hypot(m.x - d.x, m.y - d.y, m.z - d.z) < SCAN.ram) { this.ramMine(d, m); return; }
+    if (!d.lure) this.droneLooks(d);
+    if (d.left <= 0) this.endDrone(d, 'flat');
+  }
+
+  // Submarines show for as long as the drone has them in view, and mines for good
+  droneLooks(d) {
+    const sees = (o, range) => Math.hypot(o.x - d.x, o.z - d.z) < range && !this.terrain.lineBlocked(d.x, d.y, d.z, o.x, o.y, o.z);
     for (const o of this.subs.values()) {
-      if (o.alive && this.hullPoint(o, d.x, d.y, d.z).d < SUB.radius + 1 && d.age > SCAN.launch + 1.5) { this.endDrone(d, 'wrecked'); return; }
-      if (o !== s && o.alive && Math.hypot(o.x - d.x, o.y - d.y, o.z - d.z) < SCAN.sight && !this.terrain.lineBlocked(d.x, d.y, d.z, o.x, o.y, o.z)) this.reveal(s.id, o.id, 1.5); // in its lights
+      if (o.id === d.owner || !o.alive || !sees(o, SCAN.sight) || (!sees(o, SCAN.creeping) && this.floorCover(o) >= 0.5)) continue;
+      this.reveal(d.owner, o.id, 0.6);
+      this.contact(d.owner, o.id).drone = this.time;
+      if (this.time - (d.saw.get(o.id) ?? -99) > 8) this.emit({ e: 'scanSaw', k: o.id }, [d.owner]);
+      d.saw.set(o.id, this.time);
     }
-    if (d.age > SCAN.life + SCAN.launch) this.endDrone(d, 'flat');
+    for (const m of this.mines) {
+      if (m.dead || this.sameSide(m.owner, d.owner) || m.known.get(d.owner) >= 2 || !sees(m, SCAN.mines)) continue;
+      m.known.set(d.owner, 2);
+      this.emit({ e: 'scanMine' }, [d.owner]);
+    }
+  }
+
+  // The mine goes off and takes the drone with it, along with a good part of anyone who is right beside it
+  ramMine(d, m) {
+    this.endMine(m);
+    this.emit({ e: 'mineEnd', own: m.owner, x: r1(m.x), y: r1(m.y), z: r1(m.z) }, [m.owner, ...m.known.keys()]);
+    this.endDrone(d, 'wrecked');
+    this.boom(m, 'mine');
+    for (const s of this.subs.values()) if (s.alive && this.hullPoint(s, m.x, m.y, m.z).d < MINE.fuse) this.strike(s, MINE.damage, s.id === d.owner ? null : d.owner, 'mine', 1, m);
+  }
+
+  // Send it to a place on the chart. It goes there by itself, then keeps watch.
+  sendDrone(d, m) {
+    if (!d || ![m.x, m.z].every(Number.isFinite)) return;
+    const k = Math.min(1, (WORLD.battleRadius - 20) / (Math.hypot(m.x, m.z) || 1));
+    d.goal = { x: m.x * k, z: m.z * k, best: Infinity, tries: 0 }; d.manual = false;
   }
 
   endDrone(d, why) {
@@ -366,6 +413,7 @@ export class Game {
     if (s.pingCd > 0 || s.sys.sonar > 0) return;
     s.pingCd = PING.cooldown;
     this.emit({ e: 'ping', x: r1(s.x), y: r1(s.y), z: r1(s.z), own: s.id }, [s.id]);
+    this.pingDrones(s);
     for (const o of this.subs.values()) {
       if (o === s || !o.alive) continue;
       const d = Math.hypot(o.x - s.x, o.y - s.y, o.z - s.z);
@@ -379,6 +427,21 @@ export class Game {
         this.delayed.push({ at: this.time + (2 * d) / PING.soundSpeed, viewer: s.id, target: o.id, hold: 7 });
       }
     }
+  }
+
+  // Enemy drones that a ping from `s` finds
+  pingDrones(s) {
+    for (const d of this.drones) {
+      if (this.sameSide(d.owner, s.id)) continue;
+      const far = Math.hypot(d.x - s.x, d.y - s.y, d.z - s.z);
+      if (far > PING.range * SCAN.pinged * (this.acrossLayer(s, d) ? 0.75 : 1) || this.terrain.lineBlocked(s.x, s.y, s.z, d.x, d.y, d.z)) continue;
+      const from = this.time + (2 * far) / PING.soundSpeed;
+      d.shown.set(s.id, { from, to: from + SCAN.shown });
+    }
+  }
+  seesDrone(s, d) {
+    const q = d.shown.get(s.id);
+    return (q && this.time >= q.from && this.time < q.to) || (Math.hypot(d.x - s.x, d.z - s.z) < SCAN.seen && !this.terrain.lineBlocked(s.x, s.y, s.z, d.x, d.y, d.z));
   }
 
   repair(s) {
@@ -886,7 +949,7 @@ export class Game {
     const behind = Math.abs(wrapAngle(bearingTo(viewer.x, viewer.z, target.x, target.z) - viewer.hdg));
     if (behind > 2.6) r *= 0.45; // the baffles: deaf straight astern
     if (this.terrain.lineBlocked(viewer.x, viewer.y, viewer.z, target.x, target.y, target.z)) r *= 0.35;
-    r *= 1 - (1 - COVER.hear) * this.floorCover(target);
+    if (target.hull) r *= 1 - (1 - COVER.hear) * this.floorCover(target);
     return r;
   }
 
@@ -929,7 +992,25 @@ export class Game {
         } else c.level = 0;
         if (c.level) { const q = c.level === 2 ? s : c; c.heard = { x: q.x, y: q.y, z: q.z, at: this.time }; }
       }
+      this.hearLures(v);
       v.cover = this.cover(v);
+    }
+  }
+
+  // A drone playing the sound of a submarine passes for an unknown contact, until you see what is making it
+  hearLures(v) {
+    v.lures ??= new Map();
+    for (const id of v.lures.keys()) if (!this.drones.some((d) => d.id === id)) v.lures.delete(id);
+    for (const d of this.drones) {
+      if (this.sameSide(d.owner, v.id)) continue;
+      const c = v.lures.get(d.id) ?? { key: Math.floor(this.random() * 1e9).toString(36), next: -1e9 }, far = Math.hypot(d.x - v.x, d.y - v.y, d.z - v.z);
+      c.on = v.alive && d.lure && !this.seesDrone(v, d) && far < this.passiveRange(v, { x: d.x, y: d.y, z: d.z, noise: SCAN.lure.noise });
+      if (c.on && this.time >= c.next) {
+        c.err = clamp(far * 0.2, 60, 420); c.next = this.time + 3;
+        const a = this.random() * Math.PI * 2, q = Math.sqrt(this.random()) * c.err * 0.85;
+        Object.assign(c, { x: d.x + Math.sin(a) * q, z: d.z + Math.cos(a) * q, y: clamp(d.y + (this.random() - 0.5) * 80, -300, -5) });
+      }
+      v.lures.set(d.id, c);
     }
   }
 
@@ -944,7 +1025,7 @@ export class Game {
       if (all || c?.level === 2) {
         contacts.push({
           k: s.id, l: 2, x: r2(s.x), y: r2(s.y), z: r2(s.z), h: r3(s.hdg), p: r3(s.pitch), r: r3(s.roll),
-          v: r2(s.v), vy: r2(s.vy), hull: Math.ceil(s.hull), alive: s.alive, cav: s.cav, fl: s.flood > 0, sc: s.scars,
+          v: r2(s.v), vy: r2(s.vy), hull: Math.ceil(s.hull), alive: s.alive, cav: s.cav, fl: s.flood > 0, sc: s.scars, ...(c && this.time - c.drone < 1 ? { dr: 1 } : {}),
         });
       } else if (c?.level === 1) {
         contacts.push({ k: c.key, l: 1, x: r1(c.x), y: r1(c.y), z: r1(c.z), err: Math.round(c.err) });
@@ -952,6 +1033,7 @@ export class Game {
         contacts.push({ k: c.key, l: 1, sat: 1, x: r1(c.sat.x), y: -SATELLITE.depth, z: r1(c.sat.z), err: SATELLITE.error });
       }
     }
+    if (!all) for (const c of me.lures?.values() ?? []) if (c.on) contacts.push({ k: c.key, l: 1, x: r1(c.x), y: r1(c.y), z: r1(c.z), err: Math.round(c.err) });
     const near = (o, range) => all || o.owner === id || Math.hypot(o.x - me.x, o.y - me.y, o.z - me.z) < range;
     const inbound = (m) => { const t = me ? this.threat(me, m) : null; return t === null ? {} : { in: r1(t) }; }; // seconds, for a missile coming down on you
     const torpRange = me?.sys.sonar > 0 ? 700 : 1500;
@@ -965,8 +1047,9 @@ export class Game {
         rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed), cv: me.cover ?? 0,
       },
       c: contacts, pr: [...(me?.prints ?? [])].map(([k, worn]) => [k, r3(worn)]),
-      sd: this.drones.filter((d) => d.owner === id || (near(d, SCAN.seen) && (all || !this.terrain.lineBlocked(me.x, me.y, me.z, d.x, d.y, d.z)))).map((d) => ({
+      sd: this.drones.filter((d) => d.owner === id || all || this.seesDrone(me, d)).map((d) => ({
         i: d.id, o: d.owner === id ? 1 : 0, x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.hdg), p: r3(d.pitch), f: d.age < SCAN.launch ? 0 : 1, age: r2(d.age),
+        ...(d.owner === id ? { bat: Math.ceil(d.left), q: d.lure ? 1 : 0, idle: d.manual || d.goal ? 0 : 1, ...(d.goal ? { to: [Math.round(d.goal.x), Math.round(d.goal.z)] } : {}) } : {}),
       })),
       mn: this.mines.flatMap((m) => {
         // l: 2 its place is known, 1 only roughly, 0 merely in sight

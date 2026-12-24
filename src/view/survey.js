@@ -93,7 +93,7 @@ export function createSurvey(scene, terrain, rocks) {
     // `d` is your own drone, or nothing
     update(d) {
       geo.setDrawRange(0, Math.ceil(SPLIT * this.detail));
-      fan.visible = !!d && d.f >= 1;
+      fan.visible = !!d && d.f >= 1 && !d.q;
       if (fan.visible) {
         if (!last || Math.hypot(d.x - last.x, d.z - last.z) > 60) last = { x: d.x, y: d.y, z: d.z, h: d.h };
         const turn = wrapAngle(d.h - last.h), n = Math.min(60, Math.floor((Math.hypot(d.x - last.x, d.z - last.z) + Math.abs(turn) * 110) / LINE)); // a turn swings the ends of the fan a long way

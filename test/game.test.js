@@ -5,7 +5,7 @@ import { PODS, podAt } from '../src/sim/pods.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { Game } from '../src/sim/game.js';
 import { Room } from '../src/sim/room.js';
-import { ROUND, SUB, TORPEDO, SYSTEMS, PRACTICE, MISSILE, ANTI, bearingTo, wrapAngle } from '../src/sim/constants.js';
+import { ROUND, SUB, TORPEDO, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, bearingTo, wrapAngle } from '../src/sim/constants.js';
 
 const real = buildTerrain();
 const flat = { heightAt: () => -400, lineBlocked: () => false };
@@ -704,4 +704,91 @@ test('practice enemies shoot down missiles, and get no more than you do', () => 
     run(g, 9); used += ANTI.count - e.antis;
   }
   assert.ok(used >= 3, `${used}`);
+});
+
+// b's submarine held still at `off` metres from a's drone, which is left on watch over a flat floor
+function scouted(off, { depth, creep = false } = {}) {
+  const { g, a, b } = duel({ distance: 2300 });
+  g.action('a', { a: 'scan' }); run(g, 5);
+  const d = g.drones[0]; Object.assign(d, { x: 800, z: 0, y: -372 });
+  run(g, 4); g.takeEvents(); g.contacts.get('a').clear();
+  Object.assign(b, { x: d.x + off, z: d.z, y: depth ?? d.y, orderY: depth ?? d.y, v: 0, thr: 1, hull: 1e6, hdg: 0 });
+  if (creep) g.floorCover = (s) => (s === b ? 1 : 0);
+  return { g, a, b, d };
+}
+
+test('the SeaScan finds submarines from 250 m, and ones hiding on the sea floor only close up', () => {
+  const found = (off, o) => { const { g, d } = scouted(off, { depth: -340, ...o }); g.droneLooks(d); return g.takeEvents().some(({ ev }) => ev.e === 'scanSaw'); };
+  assert.ok(found(240)); assert.ok(!found(270));
+  assert.ok(!found(200, { creep: true })); assert.ok(found(110, { creep: true }));
+});
+
+test('left alone the SeaScan stops, and its battery lasts twice as long', () => {
+  const { g } = duel({ distance: 2300 });
+  g.action('a', { a: 'scan' }); run(g, SCAN.launch);
+  const d = g.drones[0]; run(g, 5); const at = d.x, left = d.left;
+  run(g, 20); assert.ok(d.v === 0 && d.x === at); assert.ok(Math.abs(left - d.left - 10) < 0.2);
+  g.input('a', { scan: 0 }); run(g, 10); assert.ok(d.v > 30); assert.ok(Math.abs(left - d.left - 20) < 0.3);
+  g.input('a', { thr: 1 }); run(g, 6); assert.equal(d.v, 0);
+  run(g, d.left * 2 + 1); assert.equal(g.drones.length, 0); assert.ok(g.subs.get('a').scanCd > 58);
+});
+
+test('sent to a place on the map, the SeaScan goes there by itself and keeps watch', () => {
+  for (const [x, z] of [[900, -700], [-1500, 600], [300, 1400]]) {
+    const { g } = duel({ distance: 2300, terrain: real }); g.touches = () => false;
+    g.action('a', { a: 'scan', x, z }); run(g, 90);
+    const d = g.drones[0]; assert.ok(Math.hypot(d.x - x, d.z - z) < 90, `${d.x} ${d.z}`); assert.equal(d.goal, null); assert.ok(d.v < 1);
+  }
+});
+
+test('the SeaScan marks enemy mines and can set one off', () => {
+  const { g, a, b } = duel({ distance: 700 });
+  g.action('b', { a: 'mine' }); run(g, 7);
+  g.action('a', { a: 'scan' }); run(g, 4);
+  const d = g.drones[0], m = g.mines[0]; Object.assign(d, { x: m.x - 230, z: m.z, y: m.y - 60 });
+  g.droneLooks(d); assert.equal(m.known.get('a'), 2);
+  b.x = 1500; a.x = -1500;
+  g.action('a', { a: 'scanGo', x: m.x, z: m.z }); run(g, 14);
+  assert.equal(g.mines.length, 0); assert.equal(g.drones.length, 0); assert.deepEqual([a.hull, b.hull], [100, 100]);
+});
+
+test('enemies see the SeaScan only close up or when their ping finds it', () => {
+  const at = (off) => { const s = scouted(off); return s.g.snapshotFor('b').sd.length; };
+  assert.equal(at(240), 1); assert.equal(at(300), 0);
+  const { g } = scouted(1200, { depth: -340 }); g.action('b', { a: 'ping' }); run(g, 3); assert.equal(g.snapshotFor('b').sd.length, 1);
+  run(g, 8); assert.equal(g.snapshotFor('b').sd.length, 0);
+  const far = scouted(1700, { depth: -340 }); far.g.action('b', { a: 'ping' }); run(far.g, 3); assert.equal(far.g.snapshotFor('b').sd.length, 0);
+});
+
+test('the fake submarine noise passes for an unknown contact, and stops the scanning', () => {
+  const { g, a, d } = scouted(900); a.x = -2500;
+  run(g, 1); assert.equal(g.snapshotFor('b').c.length, 0);
+  g.action('a', { a: 'lure' }); run(g, 1);
+  const [c] = g.snapshotFor('b').c; assert.equal(c.l, 1); assert.deepEqual(Object.keys(c).sort(), ['err', 'k', 'l', 'x', 'y', 'z']);
+  assert.ok(Math.hypot(c.x - d.x, c.z - d.z) < 420);
+  g.input('a', { scan: 0 }); run(g, 5); assert.ok(Math.abs(d.v - SCAN.lure.speed) < 0.1);
+  Object.assign(g.subs.get('b'), { x: d.x + 200, z: d.z, y: d.y, orderY: d.y }); g.contact('a', 'b').until = -1; g.takeEvents(); run(g, 0.5);
+  assert.equal(g.snapshotFor('b').c.length, 0); assert.ok(!g.takeEvents().some(({ ev }) => ev.e === 'scanSaw')); // up close it is seen for what it is
+});
+
+test('the fake noise draws practice enemies to it', () => {
+  let nearer = 0;
+  for (let seed = 1; seed < 6; seed++) {
+    const g = new Game({ players: [{ id: 'a' }], terrain: flat, random: seeded(seed), practice: true, captains: ['hunter', 'ghost', 'ghost'] });
+    g.time = 0; const a = g.subs.get('a'), e = g.subs.get('enemy-1');
+    g.action('a', { a: 'scan' }); run(g, 6); const d = g.drones[0];
+    Object.assign(a, { x: -2400, z: 0, v: 0, thr: 1, y: -200, orderY: -200 }); Object.assign(d, { x: 900, z: 0 }); Object.assign(e, { x: 900, z: 800 });
+    g.action('a', { a: 'lure' }); let low = 1e9; run(g, 50, () => { low = Math.min(low, Math.hypot(e.x - d.x, e.z - d.z)); });
+    if (low < 450) nearer++;
+  }
+  assert.ok(nearer >= 4, `${nearer}`);
+});
+
+test('two direct missile hits sink an undamaged submarine, and one does not', () => {
+  for (let seed = 1; seed < 9; seed++) {
+    const { g, a, b } = duel({ distance: 1500, random: seeded(seed) }); a.y = a.orderY = -20; b.thr = 1; b.v = 0;
+    const fire = () => { a.missileCd = 0; g.action('a', { a: 'missile', x: b.x, z: b.z, depth: -b.y, lock: 'b' }); };
+    fire(); run(g, 12); assert.ok(b.alive && b.hull < 55, `${b.hull}`);
+    b.flood = 0; b.hull = Math.min(50, b.hull); fire(); run(g, 12); assert.ok(!b.alive, `${b.hull}`);
+  }
 });

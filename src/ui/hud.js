@@ -10,7 +10,7 @@ export const km = (m) => (m / 1000).toFixed(m < 9950 ? 1 : 0) + ' km';
 const DEPTH_MAX = 440;
 
 const SLOTS = [
-  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Missile'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone'], ['mine', '5', 'Sonar mine'], ['anti', '6', 'Anti-missile missile. Z turns auto fire on or off'],
+  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Missile'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone. N turns its fake submarine noise on or off'], ['mine', '5', 'Sonar mine'], ['anti', '6', 'Anti-missile missile. Z turns auto fire on or off'],
   ['ping', 'F', 'Active ping'], ['repair', 'R', 'Damage control'], ['blow', 'B', 'Emergency surface'],
 ];
 
@@ -38,7 +38,7 @@ export class Hud {
         </div>
       </div>
       <canvas class="depth" data-r="gauge"></canvas>
-      <div class="weapons" data-r="weapons">${SLOTS.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em>${id === 'anti' ? '<b class="auto">Auto</b>' : ''}${id === 'torpedo' ? '<div class="tubes"><i></i><i></i><i></i><i></i></div>' : ''}</div>`).join('')}</div>
+      <div class="weapons" data-r="weapons">${SLOTS.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em>${id === 'anti' ? '<b class="auto">Auto</b>' : id === 'scan' ? '<b class="auto"></b>' : ''}${id === 'torpedo' ? '<div class="tubes"><i></i><i></i><i></i><i></i></div>' : ''}</div>`).join('')}</div>
       <div class="hint" data-r="hint"></div>
       <canvas class="map" data-r="map"></canvas>`;
     this.r = Object.fromEntries([...root.querySelectorAll('[data-r]')].map((e) => [e.dataset.r, e]));
@@ -46,7 +46,7 @@ export class Hud {
     this.sys = Object.fromEntries([...root.querySelectorAll('[data-s]')].map((e) => [e.dataset.s, e]));
     this.tele = [...this.r.telegraph.children].reverse();
     this.tubes = [...root.querySelectorAll('.tubes i')];
-    this.bigMap = false;
+    this.bigMap = false; this.mapAt = { x: 0, z: 0 };
     this.chart = this.drawChart(terrain);
     this.last = {};
     this.resize();
@@ -132,8 +132,9 @@ export class Hud {
     this.tubes.forEach((e, i) => { const q = me.tubes[i]; e.style.setProperty('--p', 1 - q / TORPEDO.reload); e.className = q === 0 ? 'ready' : ''; });
     this.slot('missile', me.ms, me.mcd / MISSILE.cooldown, me.ms > 0 && me.mcd === 0 && !dive);
     this.slot('decoy', me.dec, me.dcd / DECOY.cooldown, me.dec > 0 && me.dcd === 0);
-    this.slot('scan', drone ? Math.ceil(SCAN.life + SCAN.launch - drone.age) : '', drone ? 1 - (SCAN.life + SCAN.launch - drone.age) / SCAN.life : me.xcd / SCAN.reload, !!drone || me.xcd === 0);
-    this.slots.scan.el.classList.toggle('out', !!drone);
+    this.slot('scan', drone ? drone.bat : '', drone ? 1 - drone.bat / SCAN.life : me.xcd / SCAN.reload, !!drone || me.xcd === 0);
+    this.slots.scan.el.classList.toggle('out', !!drone); this.slots.scan.el.classList.toggle('auto', !!drone);
+    const doing = !drone ? '' : drone.q ? 'Noise' : drone.idle ? 'Watch' : 'Moving'; if (this.last.doing !== doing) { this.last.doing = doing; this.slots.scan.el.querySelector('b').textContent = doing; }
     this.slot('mine', me.mn, me.ncd / MINE.cooldown, me.mn > 0 && me.ncd === 0);
     this.slot('anti', me.an, me.acd / ANTI.cooldown, me.an > 0 && me.acd === 0 && -me.y <= ANTI.depth);
     this.slots.anti.el.classList.toggle('auto', !!auto); this.slots.anti.el.classList.toggle('urge', !!incoming && !auto && me.an > 0 && me.acd === 0 && -me.y <= ANTI.depth && Math.hypot(incoming.x - me.x, incoming.y - me.y, incoming.z - me.z) < ANTI.range);
@@ -223,9 +224,19 @@ export class Hud {
     for (const t of state?.tp ?? []) { g.fillStyle = t.o ? OWN : RED; g.save(); g.translate(X(t.x), X(t.z)); g.rotate(t.h); g.fillRect(-1, -4, 2, 8); g.restore(); }
     for (const m of state?.ml ?? []) { g.strokeStyle = m.o ? OWN : RED; g.lineWidth = 2; g.beginPath(); g.arc(X(m.x), X(m.z), 3.5, 0, 7); g.stroke(); g.lineWidth = 1; }
     for (const m of state?.an ?? []) { g.fillStyle = m.o ? OWN : RED; g.beginPath(); g.arc(X(m.x), X(m.z), 1.8, 0, 7); g.fill(); }
-    for (const q of state?.sd ?? []) { g.fillStyle = q.o ? '#ffe08a' : RED; g.save(); g.translate(X(q.x), X(q.z)); g.rotate(q.h); g.beginPath(); g.moveTo(0, -5); g.lineTo(3, 4); g.lineTo(-3, 4); g.fill(); g.restore(); }
+    for (const q of state?.sd ?? []) { 
+      if (q.o && q.f >= 1) { // how far it sees, and where it was sent
+        g.strokeStyle = 'rgba(255,224,138,0.5)'; g.fillStyle = 'rgba(255,224,138,0.07)'; g.beginPath(); g.arc(X(q.x), X(q.z), SCAN.sight * s, 0, 7); if (!q.q) { g.fill(); g.stroke(); }
+        if (q.to) { const x = X(q.to[0]), y = X(q.to[1]); g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(q.x), X(q.z)); g.lineTo(x, y); g.stroke(); g.setLineDash([]); g.strokeStyle = '#ffe08a'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - 4, y - 4); g.lineTo(x + 4, y + 4); g.moveTo(x + 4, y - 4); g.lineTo(x - 4, y + 4); g.stroke(); g.lineWidth = 1; }
+      }
+      g.fillStyle = q.o ? '#ffe08a' : RED; g.save(); g.translate(X(q.x), X(q.z)); g.rotate(q.h); g.beginPath(); g.moveTo(0, -5); g.lineTo(3, 4); g.lineTo(-3, 4); g.fill(); g.restore(); }
     for (const q of state?.dc ?? []) { g.fillStyle = q.o ? OWN : RED; g.fillRect(X(q.x) - 1.5, X(q.z) - 1.5, 3, 3); }
     if (me) this.mapSub(g, X(me.x), X(me.z), me.h, color(meId), true);
+    if (this.bigMap && me?.alive) { // the pointer for sending the SeaScan somewhere
+      const x = X(this.mapAt.x), y = X(this.mapAt.z), draw = (width, col) => { g.lineWidth = width; g.strokeStyle = col; g.beginPath(); g.arc(x, y, 7, 0, 7); for (const [i, j] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { g.moveTo(x + i * 4, y + j * 4); g.lineTo(x + i * 12, y + j * 12); } g.stroke(); };
+      draw(3.4, 'rgba(4,14,20,0.7)'); draw(1.5, '#ffe08a'); g.lineWidth = 1;
+      g.fillStyle = 'rgba(4,14,20,0.72)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffe08a'; g.fillText('Click to send your SeaScan there · M to close', w / 2, w - 14);
+    }
   }
   mapSub(g, x, y, h, col, own) {
     const k = this.bigMap ? 1.5 : 1;
@@ -238,7 +249,12 @@ export class Hud {
     const draw = () => { g.beginPath(); for (const a of [-1, 0, 1]) { g.moveTo(x + a * r * 0.45, y - r * 0.5); g.lineTo(x + a * r * 1.15, y - r * (1.35 - 0.45 * Math.abs(a))); } g.moveTo(x + r * 0.5, y + r * 0.2); g.arc(x, y + r * 0.2, r * 0.5, 0, 7); g.stroke(); };
     g.lineWidth = 3.4; g.strokeStyle = 'rgba(4,14,20,0.6)'; draw(); g.lineWidth = 1.5; g.strokeStyle = col; draw(); g.fillStyle = col; g.fill(); g.lineWidth = 1;
   }
-  toggleMap() { this.bigMap = !this.bigMap; this.r.map.classList.toggle('large', this.bigMap); this.resize(); }
+  // While the large map is up the mouse moves a pointer on it
+  pointMap(dx, dy) {
+    const k = (WORLD.hardRadius * 2) / (this.r.map.width / this.dpr), R = WORLD.hardRadius * 0.98;
+    this.mapAt.x = clamp(this.mapAt.x + dx * k, -R, R); this.mapAt.z = clamp(this.mapAt.z + dy * k, -R, R);
+  }
+  toggleMap(from) { this.bigMap = !this.bigMap; if (this.bigMap && from) this.mapAt = { x: from.x, z: from.z }; this.r.map.classList.toggle('large', this.bigMap); this.resize(); }
 
   // ---- markers over the 3D view -------------------------------------------
   // How far the corners have closed on the locked target, from 0 to 1 over a fifth of a second

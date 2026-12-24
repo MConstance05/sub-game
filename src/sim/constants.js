@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 15;
+export const PROTOCOL = 16;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -53,7 +53,7 @@ export const TORPEDO = {
 export const KILL_CAM = { range: 330, spread: 3, dive: 2.6 };
 export const MISSILE = {
   count: 12, cooldown: 4.5, restock: 20, // one for each hatch on the hull; practice refills the lot when they are gone
-  minRange: 350, maxRange: 3600, speed: 200, blast: 85, damage: 42,
+  minRange: 350, maxRange: 3600, speed: 200, blast: 85, damage: 62, // two direct hits sink an undamaged boat
 };
 // Anti-missile missiles shoot down missiles in the air. The chance is best when fired `early` or more seconds before
 // the missile arrives, and falls towards `least` with only `late` seconds left.
@@ -73,10 +73,15 @@ export const PING = { cooldown: 12, range: 2600, soundSpeed: 1500 };
 export const PRINT = { linger: 300, rush: 9 };
 // The SeaScan: a drone from a tube in the bow that follows the sea floor at a set height and charts it
 export const SCAN = {
-  height: 28, speed: 36, turn: 1.1, climb: 32, life: 150, reload: 20, launch: 2.8, // seconds to slide out of its tube
+  height: 28, speed: 36, turn: 1.1, climb: 32, life: 180, reload: 60, launch: 2.8, // seconds to slide out of its tube
   swath: 105, // how far to each side it charts
-  sight: 190, // its owner sees submarines this close to it
-  seen: 450, blast: 45, // how near others must be to find it, and how near a blast must be to wreck it
+  // Distances here are measured along the map, because it hugs the floor and most submarines run far above it
+  sight: 250, creeping: 120, // it finds submarines this near, or this near when they hide against the sea floor
+  mines: 250, ram: 10, // it finds enemy mines this near, and sets one off by flying into it
+  watch: 0.5, // left alone it stops and keeps watch, which drains the battery at this rate
+  lure: { speed: 18, noise: 0.85 }, // sounding like a submarine slows it down, and it finds nothing meanwhile
+  pinged: 0.6, shown: 7, // an enemy ping finds it from this share of the usual distance, for this many seconds
+  seen: 250, blast: 45, // how near others must be to find it, and how near a blast must be to wreck it
   tube: { x: 3.7, y: -1.5, z: -42.5 }, // where it lies in the bow (bow negative), and the way out: a little outwards
   out: 0.16, bore: 0.82,
 };

@@ -116,7 +116,7 @@ export function command(g, s, dt) {
   s.fireCd = Math.max(0, (s.fireCd ?? 0) - dt); s.raidCd = Math.max(0, (s.raidCd ?? 0) - dt);
   if (chaser && s.decoyCd <= 0 && g.random() < dt * 0.8) g.dropDecoy(s);
   const me = choosePrey(g, s, chaser), inbound = watchSky(g, s, dt);
-  if (!me) { s.aware = 0; endRaid(s); steer(g, s, null, chaser, dt); if (inbound) comeUp(s); lookAround(g, s, dt); return; }
+  if (!me) { s.aware = 0; endRaid(s); steer(g, s, null, chaser, dt); if (inbound) comeUp(s); if (!chaser) followLure(g, s, shots); lookAround(g, s, dt); return; }
   // Being shot at gives the shooter away
   const c = g.contact(s.id, me.id), hunted = g.torpedoes.some((t) => t.owner === me.id && t.target === s.id);
   s.aware = c.level === 2 || hunted ? Math.min(C.react + 12, (s.aware ?? 0) + dt) : Math.max(0, (s.aware ?? 0) - dt * 0.5);
@@ -124,6 +124,7 @@ export function command(g, s, dt) {
   steer(g, s, aware ? me : null, chaser, dt); if (inbound) comeUp(s);
   if (!shots.has(me.id)) shots.set(me.id, { next: 0, raid: 0 });
   const gap = shots.get(me.id); // nobody has everyone shooting at them at once
+  if (!aware && !chaser && !s.raid && c.level < 1) followLure(g, s, shots);
   if (g.time < PRACTICE.peace) return;
   layMine(g, s, aware ? me : null, dt);
   if (s.raid) { raid(g, s, me, gap, c.level === 2, chaser, dt); return; }
@@ -140,6 +141,20 @@ export function command(g, s, dt) {
   g.fireTorpedo(s, { hdg: bearingTo(s.x, s.z, x, z) + (g.random() * 2 - 1) * PRACTICE.aimError, depth: -me.y, lock: me.id });
   s.fireCd = C.reload * (0.85 + g.random() * 0.4); s.lying = 0; s.moveOn = false; s.nextPlace = 0;
   gap.next = g.time + PRACTICE.between;
+}
+
+// Goes to look at a drone that sounds like a submarine, and may waste a torpedo on it. Once it has seen what
+// it is, the same drone does not fool it again.
+function followLure(g, s, shots) {
+  const C = PRACTICE.captains[s.captain], wise = (s.wise ??= new Set());
+  for (const d of g.drones) if (!g.sameSide(d.owner, s.id) && g.seesDrone(s, d)) wise.add(d.id);
+  const [, c] = [...(s.lures ?? [])].find(([id, q]) => q.on && !wise.has(id)) ?? [];
+  if (!c) return;
+  if (s.captain !== 'ghost') { if (g.time > (s.lookAt ?? 0)) { s.lookAt = g.time + 2; steerFor(g, s, bearingTo(s.x, s.z, c.x, c.z)); } s.thr = Math.max(s.thr, 3); }
+  const id = g.player()?.id, gap = shots.get(id) ?? { next: 0, raid: 0 };
+  if (g.time < PRACTICE.peace || s.fireCd > 0 || g.time < gap.next || Math.hypot(c.x - s.x, c.z - s.z) > C.range * 0.7 || g.terrain.lineBlocked(s.x, s.y, s.z, c.x, c.y, c.z)) return;
+  g.fireTorpedo(s, { hdg: bearingTo(s.x, s.z, c.x, c.z), depth: -c.y });
+  s.fireCd = C.reload; gap.next = g.time + PRACTICE.between; shots.set(id, gap);
 }
 
 // Shoots at missiles coming down on it, after a moment to react. One that is not far too deep comes up for it.
