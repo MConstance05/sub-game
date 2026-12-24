@@ -6,6 +6,8 @@ import { HULL_RADIUS, radiusAt } from './hull.js';
 import { ICBM } from '../sim/constants.js';
 
 const R = HULL_RADIUS;
+import { addPodHousing } from './pod.js';
+
 export const DECK = R * 0.965; // height of the flat walking deck
 export const SAIL_Z = -14.5;
 export const random = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -124,8 +126,8 @@ export function finGeometry({ chord, tip = chord, thick, span, sweep = 0, cap = 
 
 // ---- collecting parts into one mesh ----------------------------------------
 const COLORS = { plain: 0x24292d, dark: 0x101316, red: 0x4a211a, metal: 0x8a8d86, bronze: 0x8a6a3a, glass: 0x0a1216, white: 0xb4b8b2, zinc: 0x9aa0a0, rubber: 0x1b1f22,
-  wall: 0x9c9f92, deck: 0x3c4246, machine: 0x5f7f74, lagging: 0xb9b3a0, pipe: 0x86603a, valve: 0x9a2a1e, weapon: 0x2f5a3c, cable: 0x15181a, bunk: 0x3a4f72, lamp: 0xffb060, screen: 0x49c8d8 };
-const SHINE = { metal: 1, bronze: 1, zinc: 0.6, glass: 0.85, pipe: 0.7, lamp: 2, screen: 2 };
+  wall: 0x9c9f92, deck: 0x3c4246, machine: 0x5f7f74, lagging: 0xb9b3a0, pipe: 0x86603a, valve: 0x9a2a1e, weapon: 0x2f5a3c, cable: 0x15181a, bunk: 0x3a4f72, crate: 0x59636a, chrome: 0x50575b, mark: 0xb98d22, signal: 0xff2a1c, lamp: 0xffb060, screen: 0x49c8d8 };
+const SHINE = { metal: 1, bronze: 1, zinc: 0.6, glass: 0.85, pipe: 0.7, lamp: 2, screen: 2, signal: 2, chrome: 1 };
 export function collector() {
   const parts = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(), at = new THREE.Vector3();
   const add = (geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => {
@@ -301,15 +303,16 @@ export function buildFittings() {
     for (let i = 0; i < 4; i++) { const a = i * HALF + 0.785; add(tube(0.07, 0.07, 8), 'metal', Math.sin(a) * 1.6, onDeck(z + Math.cos(a) * 1.6, Math.sin(a) * 1.6, 0.03)[1], z + Math.cos(a) * 1.6, 0, 0, 0, 1, 0.12, 1); }
   }
   add(plate(onDeck, -37.05, 0, 1.25, 0.58, 0.03), 'dark'); add(plate(onDeck, -37.05, 0, 1.17, 0.5, 0.06), 'plain');
+  addPodHousing(add);
   // Retracting cleats, the capstan and deck lights
-  for (const z of [-40.2, -5.5, 8, 18.7, 27]) for (const s of [-1, 1]) {
+  for (const z of [-40.2, -5.5, 8, 18.7, 34]) for (const s of [-1, 1]) {
     const y = onDeck(z, 1.7, 0)[1];
     add(plate(onDeck, z, s * 1.7, 0.55, 0.21, 0.03), 'dark');
     for (const d of [-0.25, 0.25]) add(tube(0.06, 0.07, 10), 'metal', s * 1.7, y + 0.08, z + d, 0, 0, 0, 1, 0.2, 1);
     add(tube(0.055, 0.055, 10), 'metal', s * 1.7, y + 0.18, z, HALF, 0, 0, 1, 0.9, 1);
   }
   add(tube(0.3, 0.36, 20), 'metal', 0, DECK + 0.12, -40.6, 0, 0, 0, 1, 0.3, 1);
-  for (const z of [-39.3, -4.6, 29]) add(new THREE.SphereGeometry(0.12, 12, 8), 'glass', ...onDeck(z, 0, 0.03));
+  for (const z of [-39.3, -4.6, 33.5]) add(new THREE.SphereGeometry(0.12, 12, 8), 'glass', ...onDeck(z, 0, 0.03));
   for (const s of [-1, 1]) {
     // Wide flank arrays: a low housing that follows the hull, with seven sonar tiles on it
     for (const z of [-27, -9, 9]) {

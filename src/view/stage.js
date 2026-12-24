@@ -5,7 +5,7 @@ import { daylight, shared, SUN, waveHeight, createSky, createOcean, createSnow, 
 import { createSeabed } from './seabed.js';
 import { hullPoint } from './hull.js';
 import { PODS, podAt } from '../sim/pods.js';
-import { createSubmarine, createTorpedo, createMissile, createCapsule, createIcbm, createStage, createDart, createBooster, createScrap, createDecoy } from './submarine.js';
+import { createSubmarine, createTorpedo, createMissile, createCapsule, createIcbm, createStage, createDart, createSeaRocket, createBooster, createScrap, createDecoy } from './submarine.js';
 import { createNeedle } from './needle.js';
 import { createWaterline } from './waterline.js';
 import { createSonar } from './sonar.js';
@@ -141,7 +141,7 @@ export class Stage {
     const o = this.place(key, createSubmarine, e, seen);
     if (o.userData.hits !== undefined && e.sc?.length > o.userData.hits) this.scrapsFrom(o, e.sc.at(-1));
     o.userData.hits = e.sc?.length ?? 0;
-    o.userData.scars(e.sc); o.userData.bays(e.bay);
+    o.userData.scars(e.sc); o.userData.bays(e.bay); o.userData.pod(e.pd, dt);
     if (e.bay && !e.bay[2] && e.bay[1] < 1 && e.y < -4) { // air trapped under the door streams out as it lifts
       const z = ICBM.bays[e.bay[0]] + (Math.random() - 0.5) * 2.4, p = (this.tmp7 ??= new THREE.Vector3());
       for (let i = dt * 130 * (1.1 - e.bay[1]); Math.random() < i; i--) { p.set((Math.random() - 0.5) * 2.6 - 0.4, 6 + e.bay[1] * 0.6, z).applyMatrix4(o.matrixWorld); this.effects.emit('bubble', p.x, p.y, p.z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.25 + Math.random() * 0.5, 3.5, 0.5, 0.75); }
@@ -395,6 +395,23 @@ export class Stage {
     if (lit && !this.rocketOn) { this.rocket.position.set(t.x - dx * 8, t.y - dy * 8, t.z - dz * 8); this.rocketOn = 0.35; }
   }
 
+  // A rocket from the pod. rf: 0 burning, 1 coasting, 2 sinking
+  drawRocket(m, dt, seen) {
+    const o = this.place('r' + m.i, createSeaRocket, m, seen), u = o.userData, fx = this.effects, cp = Math.cos(m.p), dx = Math.sin(m.h) * cp, dy = Math.sin(m.p), dz = -Math.cos(m.h) * cp, j = (k) => (Math.random() - 0.5) * k;
+    if (!u.last) { u.last = { x: m.x, y: m.y, z: m.z }; if (m.rf === 0) { fx.burst('smoke', 12, m.x - dx * 6, m.y - dy * 6, m.z - dz * 6, 10, 2, 2, { growth: 1.8, alpha: 0.4, spread: 1.2 }); } }
+    u.animate(dt, m.rf);
+    const q = u.last, len = Math.min(120, Math.hypot(m.x - q.x, m.y - q.y, m.z - q.z));
+    u.trail += len / (m.rf === 0 ? 0.7 : m.rf === 1 ? 6 : 0.14);
+    const n = Math.min(160, Math.floor(u.trail)); u.trail -= Math.floor(u.trail);
+    for (let i = 0; i < n; i++) {
+      const k = (i + Math.random()) / n, back = m.rf === 0 ? 10 : 3, x = q.x + (m.x - q.x) * k - dx * back, y = q.y + (m.y - q.y) * k - dy * back, z = q.z + (m.z - q.z) * k - dz * back;
+      if (m.rf === 0) { if (y > 0) fx.emit('smoke', x, y, z, j(2.4) - dx * 10, j(2.4) - dy * 10, j(2.4) - dz * 10, 1.1 + Math.random() * 0.8, 4.5 + Math.random() * 3, 2.1, 0.5); }
+      else if (m.rf === 1) fx.emit('mist', x, y, z, j(0.6), j(0.6), j(0.6), 0.8, 1.4, 1.3, 0.14); // spent: only a wisp
+      else if (y < -0.5) fx.emit(i % 14 ? 'bubble' : 'cloud', x + j(1), y + j(1), z + j(1), j(2), 2 + j(2), j(2), i % 14 ? 0.35 + Math.random() * 0.8 : 1.4, 2.4 + Math.random() * 1.6, 0.7, i % 14 ? 0.65 : 0.25);
+    }
+    Object.assign(q, { x: m.x, y: m.y, z: m.z });
+  }
+
   // An anti-missile missile. w: still under water
   drawDart(m, dt, seen) {
     const o = this.place('a' + m.i, createDart, m, seen), u = o.userData, fx = this.effects, cp = Math.cos(m.p), dx = Math.sin(m.h) * cp, dy = Math.sin(m.p), dz = -Math.cos(m.h) * cp;
@@ -553,6 +570,7 @@ export class Stage {
         this.drawMissile(m, dt, seen);
       }
       for (const m of state.an ?? []) this.drawDart(m, dt, seen);
+      for (const m of state.rk ?? []) this.drawRocket(m, dt, seen);
       for (const d of state.sd ?? []) this.drawDrone(d, dt, seen);
       for (const m of state.mn ?? []) if (m.l !== 1) this.drawMine(m, dt, seen);
       for (const d of state.dc) {

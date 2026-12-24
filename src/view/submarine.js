@@ -8,6 +8,7 @@ let podMaterial;
 import { throughWater } from './seabed.js';
 import { MAX_SCARS, hullPoint, hullMaterial, tornPlates, bendAt } from './hull.js';
 import { DECK, SAIL_Z, hullTexture, tileTexture, hullGeometry, finGeometry, buildSail, buildFittings, buildRotor, buildMasts, buildLooseEnds, buildBayDoor, buildBayTube, HUMP, HINGE } from './fittings.js';
+import { createPod, createRocket } from './pod.js';
 import { createPort } from './drone.js';
 import { buildInterior } from './interior.js';
 
@@ -56,7 +57,8 @@ export function createSubmarine() {
   for (const s of [-1, 1]) { const p = add(k.tail, k.plain, s * 1.6, 0, 43); p.rotation.z = -s * Math.PI / 2; sterns.push(p); }
   // Doors over the ballistic missiles, and the tubes under them, which only show when a door is open
   const bays = ICBM.bays.map((z) => ({ door: add(k.bayDoor, k.parts, HINGE, DECK + HUMP.top + 0.05, z), tube: null, cap: null }));
-  const movers = [prop, ...bow, ...rudders, ...sterns, ...bays.map((b) => b.door)], fixed = new Map(movers.map((o) => [o, o.position.clone()]));
+  const pod = createPod(k.parts); g.add(pod);
+  const movers = [pod, prop, ...bow, ...rudders, ...sterns, ...bays.map((b) => b.door)], fixed = new Map(movers.map((o) => [o, o.position.clone()]));
 
   // Hits: [distance along the hull, angle, size]. The hull shader cuts the holes, plates go round them
   let known = 0, plates = [];
@@ -103,6 +105,7 @@ export function createSubmarine() {
     if (b.at > 0 && !b.tube) { b.tube = add(k.bayTube, k.parts, 0, DECK + HUMP.top, ICBM.bays[i]); b.cap = add((k.bayCap ??= new THREE.SphereGeometry(1.08, 40, 12, 0, 6.2832, 0, 1.2)), k.capping, 0, -1.75, 0, b.tube); b.cap.scale.y = 0.6; }
     if (b.tube) { b.tube.visible = b.at > 0; b.cap.visible = !(bay?.[0] === i && bay[2]) && !b.gone; if (bay?.[0] === i) b.gone = !!bay[2]; }
   });
+  u.pod = pod.userData.pose;
   u.burn = (v) => { damage.uBurn.value = v; };
   u.dispose = () => { skin.dispose(); plating.dispose(); inside?.material.dispose(); for (const o of g.children) if (o.userData.own) o.geometry.dispose(); for (const p of plates) p.geometry.dispose(); };
 
@@ -347,6 +350,8 @@ export function rocketFlame() {
   halo.position.z = 1.2; g.add(new THREE.Mesh(k.shroud, k.warm), new THREE.Mesh(k.core, k.hot), halo); g.userData.halo = halo;
   return g;
 }
+
+export const createSeaRocket = () => createRocket(rocketFlame());
 
 export function createMissile() {
   const k = missilePart(), g = new THREE.Group(), add = (geo, mat, x = 0, y = 0, z = 0, to = g) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); to.add(o); return o; };

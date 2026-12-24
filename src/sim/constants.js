@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 28;
+export const PROTOCOL = 29;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -123,6 +123,17 @@ export function nuclearDamage(distance, depth) {
   if (distance > ICBM.radius || depth >= ICBM.safe) return 0;
   return ICBM.damage * (1 - ICBM.edge * (distance / ICBM.radius) ** 2) * (1 - ICBM.deep * (Math.max(0, depth) / ICBM.safe) ** 2);
 }
+// The rocket pod: a box of six rockets under two flaps on the after deck. It only works on the surface. The rockets fly
+// in an arc, come down spread out round the aim point, sink, and go off beside a hull, at their set depth or on the sea floor.
+export const ROCKETS = {
+  count: 6, salvos: 3, reload: 45, restock: 20, minRange: 250, maxRange: 1400,
+  awash: 4.5, fold: 8, // it can be raised this shallow, and folds away when the boat goes deeper than `fold`
+  open: 1.4, rise: 1.8, turn: 1.5, tilt: 0.9, tilted: 0.733, every: 0.45, // seconds to open and to rise, radians a second to turn and tilt, how far it tilts up, seconds between rockets
+  spread: 46, blast: 42, damage: 26, near: 13, deepest: 100, sink: 24, // how near a hull one goes off, the deepest one can go, and how fast it sinks
+  z: 27.6, pivot: 7.68, muzzle: 2.4, // where the box turns: metres aft of the middle, height above the keel line, and from there to the ends of its tubes
+  heard: 3000,
+};
+export const rocketTime = (d) => 2.4 + d / 165; // seconds from the box to the water
 // Anti-missile missiles shoot down missiles in the air. The chance is best when fired `early` or more seconds before
 // the missile arrives, and falls towards `least` with only `late` seconds left.
 export const ANTI = {

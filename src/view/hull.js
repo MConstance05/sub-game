@@ -2,7 +2,7 @@
 // hit, crumpling when the sea crushes it, and the clean break when it comes apart.
 import * as THREE from 'three';
 import { throughWater } from './seabed.js';
-import { SCAN, ICBM } from '../sim/constants.js';
+import { SCAN, ICBM, ROCKETS } from '../sim/constants.js';
 
 export const HULL_RADIUS = 5.6, MAX_SCARS = 6;
 
@@ -40,7 +40,7 @@ const PORT = /* glsl */ `
   }`;
 
 // The ballistic missile bays go through the skin, the casing on top and the rooms inside. The doors hide them.
-const BAYS = /* glsl */ `if (vHull.y > 4.4 && min(${ICBM.bays.map((z) => `length(vHull.xz - vec2(0.0, ${z.toFixed(3)}))`).join(', ')}) < ${ICBM.bore.toFixed(3)}) discard;`;
+const BAYS = /* glsl */ `if (vHull.y > 4.4 && min(${ICBM.bays.map((z) => `length(vHull.xz - vec2(0.0, ${z.toFixed(3)}))`).join(', ')}) < ${ICBM.bore.toFixed(3)}) discard; if (vHull.y > 2.75 && abs(vHull.x) < 1.4 && abs(vHull.z - ${ROCKETS.z.toFixed(2)}) < 2.75) discard;`;
 
 export const WHOLE = [-99, 99];
 export const bendAt = (z, z0, amount) => -amount * (Math.sqrt((z - z0) ** 2 + 9) - 3); // how far a breaking back moves up or down

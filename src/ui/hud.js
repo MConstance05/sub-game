@@ -1,5 +1,5 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
-import { THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, ICBM, ANTI, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
+import { THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, ICBM, ROCKETS, ANTI, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
 import { icons } from './icons.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -10,7 +10,7 @@ export const km = (m) => (m / 1000).toFixed(m < 9950 ? 1 : 0) + ' km';
 const DEPTH_MAX = 440;
 
 const SLOTS = [
-  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Missile'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone. N turns its fake submarine noise on or off'], ['mine', '5', 'Sonar mine'], ['anti', '6', 'Anti-missile missile. Z turns auto fire on or off'], ['icbm', '7', 'Nuclear missile, aimed on the map'],
+  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Missile'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone. N turns its fake submarine noise on or off'], ['mine', '5', 'Sonar mine'], ['anti', '6', 'Anti-missile missile. Z turns auto fire on or off'], ['icbm', '7', 'Nuclear missile, aimed on the map'], ['rockets', '8', 'Rocket pod: six rockets, only on the surface'],
   ['ping', 'F', 'Active ping'], ['array', 'H', 'Towed sonar array'], ['quiet', 'Q', 'Silent running'], ['repair', 'R', 'Damage control'], ['blow', 'B', 'Emergency surface'],
 ];
 
@@ -145,6 +145,7 @@ export class Hud {
     this.slots.anti.el.classList.toggle('auto', !!auto); this.slots.anti.el.classList.toggle('urge', !!incoming && !auto && me.an > 0 && me.acd === 0 && -me.y <= ANTI.depth && Math.hypot(incoming.x - me.x, incoming.y - me.y, incoming.z - me.z) < ANTI.range);
     this.slot('icbm', me.ib, me.ip ? me.ip[0] / ICBM.prepare : 0, me.ib > 0 && !dive);
     this.slots.icbm.el.classList.toggle('urge', !!me.ip);
+    this.slot('rockets', me.rs, me.pdc / ROCKETS.reload, me.rs > 0 && me.pdc === 0 && -me.y <= ROCKETS.awash); this.slots.rockets.el.classList.toggle('out', !!me.pd);
     this.slot('ping', '', me.pcd / PING.cooldown, me.pcd === 0 && me.sys[1] <= 0);
     const hush = me.qo ? (me.qp < 1 ? `${Math.ceil((1 - me.qp) * QUIET.shift)} s` : 'On') : me.qp > 0 ? `${Math.ceil(me.qp * QUIET.shift)} s` : '';
     this.slot('quiet', '', me.qp > 0 && me.qp < 1 ? (me.qo ? 1 - me.qp : me.qp) : 0, true);
@@ -302,10 +303,11 @@ export class Hud {
     if (me?.ip) blast(me.ip[1], me.ip[2], true);
     for (const m of state?.ml ?? []) if (m.to) blast(m.to[0], m.to[1], true);
     if (this.bigMap && this.strike && me?.alive) {
-      const { x, z } = this.mapAt, d = Math.hypot(x - me.x, z - me.z), tom = this.strike === 'tomahawk', least = tom ? TOMAHAWK.minRange : ICBM.minRange, near = d < least;
+      const { x, z } = this.mapAt, d = Math.hypot(x - me.x, z - me.z), tom = this.strike === 'tomahawk', pod = this.strike === 'rockets', least = tom ? TOMAHAWK.minRange : pod ? ROCKETS.minRange : ICBM.minRange, far = pod && d > ROCKETS.maxRange, near = d < least || far;
+      if (pod) { g.strokeStyle = 'rgba(255,178,122,0.6)'; g.setLineDash([6, 6]); for (const r of [ROCKETS.minRange, ROCKETS.maxRange]) { g.beginPath(); g.arc(X(me.x), X(me.z), r * s, 0, 7); g.stroke(); } g.setLineDash([]); g.strokeStyle = '#ffb27a'; g.fillStyle = 'rgba(255,178,122,0.18)'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), X(z), Math.max(7, (ROCKETS.spread + 14) * s), 0, 7); g.fill(); g.stroke(); g.lineWidth = 1; } else
       if (tom) { g.strokeStyle = '#ffb27a'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), X(z), 9, 0, 7); g.moveTo(X(x) - 14, X(z)); g.lineTo(X(x) + 14, X(z)); g.moveTo(X(x), X(z) - 14); g.lineTo(X(x), X(z) + 14); g.stroke(); g.lineWidth = 1; } else blast(x, z);
       g.strokeStyle = 'rgba(255,255,255,0.5)'; g.setLineDash([4, 5]); g.beginPath(); g.moveTo(X(me.x), X(me.z)); g.lineTo(X(x), X(z)); g.stroke(); g.setLineDash([]);
-      g.fillStyle = 'rgba(4,14,20,0.78)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = near ? RED : '#ffb27a'; g.fillText(near ? `Too close to you. Pick a spot at least ${least} m away` : tom ? `Click to send a Tomahawk here, ${km(d)} away · M to cancel` : `Click to launch the nuclear missile here, ${km(d)} away · 7 to cancel`, w / 2, w - 15);
+      g.fillStyle = 'rgba(4,14,20,0.78)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = near ? RED : '#ffb27a'; g.fillText(far ? `Too far. The rockets reach ${km(ROCKETS.maxRange)}` : near ? `Too close to you. Pick a spot at least ${least} m away` : tom ? `Click to send a Tomahawk here, ${km(d)} away · M to cancel` : pod ? `Click to fire six rockets here, ${km(d)} away · 8 to cancel` : `Click to launch the nuclear missile here, ${km(d)} away · 7 to cancel`, w / 2, w - 15);
     } else if (this.bigMap && me?.alive) { // the pointer for sending the SeaScan somewhere
       const x = X(this.mapAt.x), y = X(this.mapAt.z), draw = (width, col) => { g.lineWidth = width; g.strokeStyle = col; g.beginPath(); g.arc(x, y, 7, 0, 7); for (const [i, j] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { g.moveTo(x + i * 4, y + j * 4); g.lineTo(x + i * 12, y + j * 12); } g.stroke(); };
       draw(3.4, 'rgba(4,14,20,0.7)'); draw(1.5, '#ffe08a'); g.lineWidth = 1;

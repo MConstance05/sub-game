@@ -150,6 +150,7 @@ export class Sound {
     if (n > 0.6) setTimeout(() => this.stun(Math.min(1, (n - 0.6) * 3)), Math.min(5000, (distance / (under ? 1500 : 340)) * 1000));
   }
   tide(k) { this.play('tide', { gain: 0.25 + 0.7 * k, dull: this.ear.under ? 700 : 0, wet: 0.15 }); }
+  rocket(p) { this.play('rocket', { gain: 0.08 + 0.6 * p.near ** 1.5, pan: p.pan, dull: this.ear.under ? 500 : 0, wet: this.ear.under ? 0.4 : 0.1 }); }
   dart(p) { this.play('dart', { gain: 0.1 + 0.7 * p.near ** 1.5, pan: p.pan, wet: 0.15 }); }
   airburst(p, k = 1) { this.play('airburst', { gain: k * (0.12 + 0.7 * p.near), pan: p.pan, delay: (1 - p.near) * 0.7, dull: this.ear.under ? 420 : 0, wet: this.ear.under ? 0.5 : 0.1 }); }
   incoming() { this.play('incoming', { gain: 0.34, inside: true }); }

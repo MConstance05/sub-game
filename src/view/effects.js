@@ -290,7 +290,7 @@ export function createEffects(scene, terrain) {
         burst('soot', 60, x, y, z, 20, 11, 6, { growth: 2.6, up: 7, alpha: 0.8 }); burst('smoke', 40, x, y, z, 14, 13, 6, { growth: 2.6, up: 6, alpha: 0.5 });
         return;
       }
-      const k = kind === 'missile' ? 1.35 : 1;
+      const k = kind === 'missile' ? 1.35 : kind === 'rocket' ? 0.72 : 1;
       flash(x, y, z, 11000 * k, 0.3, 0xe4f4ff);
       emit('glow', x, y, z, 0, 0, 0, 44 * k, 0.16, 0.8, 1);
       shell(x, y, z, 0xbfe6f0, { radius: 210 * k, time: 0.3, start: 5, power: 6, strength: 0.16, ease: 0.8 }); // the shock wave, gone in a blink
@@ -311,7 +311,7 @@ export function createEffects(scene, terrain) {
       line(260, (a, b, c) => { const [i, j, k] = ball(), v = rand(20, 85); emit('cloud', a, b, c, i * v, j * v + 6, k * v, rand(5, 13), rand(2.5, 6), 1.7, 0.26); });
       line(800, (a, b, c) => { const [i, j, k] = ball(), v = rand(25, 120); emit('bubble', a, b, c, i * v, j * v + 8, k * v, rand(0.8, 3), rand(3, 7), 0.8, 0.85); });
     },
-    splash(x, z) { column(x, z, 0.45); },
+    splash(x, z, k = 0.45) { column(x, z, k); },
 // A missile leaves its tube in a ball of gas
     eject(x, y, z) { burst('cloud', 46, x, y, z, 11, 6, 2.6, { growth: 1.7, up: 12, alpha: 0.4, spread: 3 }); burst('bubble', 260, x, y, z, 15, 1.7, 4, { up: 14, alpha: 0.8, spread: 4 }); },
     // It drags a dome and a plume of water up with it
