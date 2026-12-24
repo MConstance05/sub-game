@@ -994,3 +994,46 @@ test('a torpedo passes a boat lying on the sea floor with its engine stopped, un
   assert.ok(shot({ y: -120 }).log.includes('homing'), 'high above the floor');
   assert.ok(shot({ late: true }).hull < 100, 'homing already');
 });
+
+test('silent running takes a moment, holds the boat at 1/3, and halves how far it is heard', () => {
+  const { g, a, b } = duel({ distance: 1000 });
+  b.thr = 2; b.v = SUB.vmax * 0.27; run(g, 5); const loud = g.passiveRange(a, b);
+  g.action('b', { a: 'quiet' }); run(g, 2); assert.ok(b.quiet > 0.4 && b.quiet < 0.6);
+  run(g, 3); assert.equal(b.quiet, 1);
+  assert.ok(Math.abs(g.passiveRange(a, b) / loud - 0.5) < 0.03, `${g.passiveRange(a, b)} ${loud}`);
+  g.input('b', { thr: 5 }); run(g, 20); assert.ok(b.v <= SUB.vmax * 0.271, `${b.v}`);
+  g.action('b', { a: 'quiet' }); run(g, 30); assert.ok(b.quiet === 0 && b.v > SUB.vmax * 0.8);
+});
+
+test('silent running stops reloading and repairs until it has ended', () => {
+  const { g, a } = duel({ distance: 2300 });
+  g.action('a', { a: 'torpedo', hdg: Math.PI / 2 }); a.sys.engine = 20; a.sys.sonar = 20;
+  g.action('a', { a: 'quiet' }); run(g, 0.1); const tubes = [...a.tubes], sys = { ...a.sys };
+  run(g, 30); assert.deepEqual(a.tubes, tubes); assert.deepEqual(a.sys, sys);
+  g.action('a', { a: 'repair' }); assert.equal(a.dcCd, 0); assert.equal(a.dcT, 0);
+  g.action('a', { a: 'quiet' }); run(g, 2); g.action('a', { a: 'repair' }); assert.equal(a.dcT, 0);
+  run(g, 2.5); g.action('a', { a: 'repair' }); assert.ok(a.dcT > 0); run(g, 23); assert.ok(a.tubes.every((t) => t === 0) && a.sys.engine === 0);
+});
+
+test('a torpedo has to come closer to find a boat that runs silent, and an emergency blow ends it', () => {
+  const finds = (quiet) => {
+    const { g, b } = duel({ distance: 2300 }); b.quietOn = quiet; b.quiet = quiet ? 1 : 0;
+    g.action('a', { a: 'torpedo', hdg: 0 });
+    for (let i = 0; i < 4000; i++) { g.tick(DT); const t = g.torpedoes[0]; if (!t) return 0; if (t.target === 'b') return Math.hypot(t.x - b.x, t.y - b.y, t.z - b.z); }
+  };
+  const near = finds(true), far = finds(false); assert.ok(near > 100 && near < far * 0.75, `${near} ${far}`);
+  const { g, a } = duel(); g.action('a', { a: 'quiet' }); run(g, 5); g.action('a', { a: 'blow' }); assert.equal(a.quietOn, false);
+});
+
+test('the SeaScan visits every stop of its route in turn, and a plain click replaces it', () => {
+  const { g } = duel({ distance: 2300 }), stops = [[300, -200], [300, 200], [-200, 300]];
+  g.action('a', { a: 'scan', x: stops[0][0], z: stops[0][1] }); // the next clicks can arrive before the player sees the drone
+  for (const [x, z] of stops.slice(1)) g.action('a', { a: 'scan', x, z, add: true });
+  const d = g.drones[0], near = []; assert.deepEqual(g.snapshotFor('a').sd[0].way, stops.slice(1));
+  for (let i = 0; i < 60 && d.goal; i += DT) { g.tick(DT); stops.forEach(([x, z], k) => { if (!near.includes(k) && Math.hypot(d.x - x, d.z - z) < 45) near.push(k); }); }
+  assert.deepEqual(near, [0, 1, 2]); assert.equal(d.goal, null);
+  for (let k = 0; k < 20; k++) g.action('a', { a: 'scanGo', x: 100 + k, z: 0, add: true });
+  assert.equal(d.route.length, SCAN.stops - 1);
+  g.action('a', { a: 'scanGo', x: -400, z: 0 }); assert.equal(d.route.length, 0); assert.equal(d.goal.x, -400);
+  g.action('a', { a: 'scanGo', x: -500, z: 0, add: true }); g.input('a', { scan: 0 }); assert.ok(!d.goal && !d.route.length);
+});

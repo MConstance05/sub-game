@@ -2,7 +2,7 @@
 // nothing tells the player which. They go by what their own sonar tells them, as a player would, so staying
 // quiet works, and they are held to the same weapons and limits. They hunt only the player and never harm each
 // other, unless practice is set to every sub for itself (`ffa`).
-import { SUB, TORPEDO, MISSILE, ICBM, ANTI, WORLD, PRACTICE, clamp, wrapAngle, bearingTo, missileFlightTime } from './constants.js';
+import { SUB, TORPEDO, MISSILE, ICBM, ANTI, QUIET, WORLD, PRACTICE, clamp, wrapAngle, bearingTo, missileFlightTime } from './constants.js';
 import { planFlight, hitsLand, SINK } from './flight.js';
 
 const DEEPEST = 300; // they keep clear of crush depth
@@ -133,7 +133,11 @@ function lookAround(g, s, dt) {
   if (s.pingIn <= 0) { g.ping(s); s.pingIn = between(g, C.pingEvery); }
 }
 
-export function command(g, s, dt) { decide(g, s, dt); takeShelter(g, s, dt); }
+export function command(g, s, dt) {
+  decide(g, s, dt); takeShelter(g, s, dt);
+  // The one that hides runs silent, but not while it flees or has tubes to load or damage to mend
+  s.quietOn = s.captain === 'ghost' && !s.dodging && s.thr <= QUIET.throttle && !(s.backing > 0) && !s.tubes.some((t) => t > 0) && !s.flood && !Object.values(s.sys).some((v) => v > 0);
+}
 function decide(g, s, dt) {
   const C = PRACTICE.captains[s.captain], shots = (g.shots ??= new Map());
   const chaser = g.torpedoes.find((t) => t.target === s.id && Math.hypot(t.x - s.x, t.y - s.y, t.z - s.z) < PRACTICE.decoyRange);

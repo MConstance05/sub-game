@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 20;
+export const PROTOCOL = 21;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -111,6 +111,7 @@ export const PING = { cooldown: 12, range: 2600, soundSpeed: 1500 };
 export const PRINT = { linger: 300, rush: 9 };
 // The SeaScan: a drone from a tube in the bow that follows the sea floor at a set height and charts it
 export const SCAN = {
+  stops: 12, // places on one route
   height: 28, speed: 36, turn: 1.1, climb: 32, life: 180, reload: 60, launch: 2.8, // seconds to slide out of its tube
   swath: 105, // how far to each side it charts
   // Distances here are measured along the map, because it hugs the floor and most submarines run far above it
@@ -181,6 +182,11 @@ export function noiseLevel(speed, depth) {
   const cavitating = Math.abs(speed) > cavitationSpeed(depth);
   return { noise: 0.08 + 0.75 * f ** 1.6 + (cavitating ? 0.25 : 0), cavitating };
 }
+// Silent running: the machinery is hushed, for as long as you like. Meanwhile the boat goes no faster than this throttle
+// setting, and tubes and repairs wait. It takes `shift` seconds to begin or end, and only counts in part until then.
+export const QUIET = { throttle: 2, shift: 4, hear: 0.5, seek: 0.65 }; // heard from, and picked up by torpedoes from, this part of the usual distance
+export const heardFrom = (noise) => 350 + 2400 * noise;
+export const hushed = (noise, quiet) => noise - ((1 - QUIET.hear) * quiet * heardFrom(noise)) / 2400;
 export const cavitationSpeed = (depth) => SUB.vmax * (0.5 + 0.55 * Math.min(1, Math.max(0, depth) / 200));
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

@@ -7,7 +7,7 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
 import { planFlight, hitsLand, SINK } from './sim/flight.js';
-import { THROTTLES, KNOT, SCAN, MINE, COVER, SATELLITE, SUB, TORPEDO, MISSILE, ICBM, ANTI, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
+import { THROTTLES, KNOT, SCAN, QUIET, MINE, COVER, SATELLITE, SUB, TORPEDO, MISSILE, ICBM, ANTI, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
 import { Session } from './net/session.js';
 import { Interpolator } from './net/interp.js';
@@ -43,13 +43,14 @@ const play = { thr: 2, lock: null, suggest: null, chase: null, kill: null, scan:
 // ---- screens ---------------------------------------------------------------
 const CONTROLS = [
   ['W S', 'Speed up, slow down'], ['A D', 'Steer'], ['Space C', 'Rise, dive (hold)'], ['Mouse', 'Look and aim'], ['Wheel', 'Camera distance'], ['Right button', 'Zoom in'],
-  ['Click or 1', 'Fire a torpedo at the locked target, or at the point under your cursor, up or down, if none is locked'], ['2', 'Launch a missile at the locked target'], ['3', 'Drop a decoy'], ['4', 'Launch the SeaScan drone, then switch between it and your submarine. It follows your cursor, and keeps watch when you leave it'], ['N', 'Make the SeaScan sound like a submarine, to lure enemies. It then sails like one, slowly: steer it with W S, A D, Space and C. Left alone it holds its course and depth. It finds nothing meanwhile'], ['5', 'Drop a sonar mine. It hangs where you leave it, pings when an enemy comes in range and explodes if they get really close'], ['6', 'Fire an anti-missile missile at the closest missile heading for you'], ['Z', 'Turn auto fire for anti-missile missiles on or off'], ['7', 'Aim a nuclear missile on the map, then click to launch it. Press 7 again to call it off before it leaves'], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to another target'], ['V', 'Ride along with your torpedoes, missiles and anti-missile missiles, newest first, then look at your mines. Also skips the kill cam'],
-  ['P', `Switch between the view above and below the water, at ${SUB.periscopeDepth} m or shallower`], ['F', 'Active sonar ping'], ['R', 'Damage control'], ['B', 'Emergency surface'], ['M', 'Large map. Click it to send the SeaScan there while you drive your submarine'], ['G', 'Full screen on or off'], ['Esc', 'Menu'],
+  ['Click or 1', 'Fire a torpedo at the locked target, or at the point under your cursor, up or down, if none is locked'], ['2', 'Launch a missile at the locked target'], ['3', 'Drop a decoy'], ['4', 'Launch the SeaScan drone, then switch between it and your submarine. It follows your cursor, and keeps watch when you leave it'], ['N', 'Make the SeaScan sound like a submarine, to lure enemies. It then sails like one, slowly: steer it with W S, A D, Space and C. Left alone it holds its course and depth. It finds nothing meanwhile'], ['5', 'Drop a sonar mine. It hangs where you leave it, pings when an enemy comes in range and explodes if they get really close'], ['6', 'Fire an anti-missile missile at the closest missile heading for you'], ['Z', 'Turn auto fire for anti-missile missiles on or off'], ['7', 'Aim a nuclear missile on the map, then click to launch it. Press 7 again to call it off before it leaves'], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to another target'], ['V', 'Ride along with your torpedoes, missiles and anti-missile missiles, newest first, then look at your mines. Also skips the kill cam'], ['E', 'Straight back to your submarine from any other view'],
+  ['P', `Switch between the view above and below the water, at ${SUB.periscopeDepth} m or shallower`], ['F', 'Active sonar ping'], ['Q', 'Silent running on or off'], ['R', 'Damage control'], ['B', 'Emergency surface'], ['M', 'Large map. Click it to send the SeaScan there while you drive your submarine. Hold Shift and click several places to give it a route'], ['G', 'Full screen on or off'], ['Esc', 'Menu'],
 ];
 const controlsHtml = () => `<dl class="controls">${CONTROLS.map(([k, v]) => `<div><dt>${k.split(' ').length <= 2 && !/button|Mouse|Wheel/.test(k) ? k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('') : `<kbd>${k}</kbd>`}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 const TIPS = `<ul class="tips">
   <li><b>Slow is quiet.</b> Speed carries your sound for kilometres and deafens your own sonar.</li>
   <li><b>Pick a target.</b> The game suggests the best enemy you have detected. T locks it, X switches to another, and T again goes back to free aim.</li>
+  <li><b>Run silent when you hide or stalk.</b> Q hushes your submarine: enemies hear it from half as far, and torpedoes must come closer to find it. Meanwhile you go no faster than 1/3, tubes don't reload and nothing gets repaired. It takes ${QUIET.shift} seconds to start or end.</li>
   <li><b>Hide.</b> Mountains, canyons and the thermal layer at ${WORLD.layerDepth} m all block sonar. Creeping within ${COVER.floor} m of the sea floor at 1/3 speed or slower also makes you harder to hear and to ping. A small mountain symbol by your hull bar shows when terrain hides you. Stop the engine there and it glows: torpedoes that have not locked onto you yet will pass you by.</li>
   <li><b>A ping finds everyone nearby</b> and lights up the sea floor, but shows everyone where you are. It gets darker the deeper you go, and by 300 m a ping is the only way to see.</li>
   <li><b>Come up for a satellite report.</b> Hold at ${SUB.periscopeDepth} m or shallower for ${SATELLITE.time} seconds to see roughly where everyone is. Your mast can be spotted from ${(SATELLITE.spotRange / 1000).toFixed(1)} km.</li>
@@ -410,11 +411,12 @@ function droneKey() {
 }
 
 // A click on the large map sends the drone there, launching it first if need be. You stay with the submarine.
-function sendDrone() {
-  const s = interp.latest, me = s?.me, { x, z } = hud.mapAt;
+function sendDrone(add) {
+  const s = interp.latest, me = s?.me, { x, z } = hud.mapAt, d = ownDrone();
   if (!me?.alive || s.now < 0) return;
   if (Math.hypot(x, z) > WORLD.battleRadius || terrain.heightAt(x, z) > -20) { refuse('The SeaScan cannot go there'); return; }
-  if (ownDrone()) act('scanGo', { x, z }); else if (me.xcd > 0) { refuse(`Next SeaScan ready in ${Math.ceil(me.xcd)} s`); return; } else act('scan', { x, z });
+  if (add && d?.to && 1 + (d.way?.length ?? 0) >= SCAN.stops) { refuse(`A route can have ${SCAN.stops} stops`); return; }
+  if (d) act('scanGo', { x, z, add }); else if (me.xcd > 0) { refuse(`Next SeaScan ready in ${Math.ceil(me.xcd)} s`); return; } else act('scan', { x, z, add });
   rideDrone(false); sound.click();
 }
 // With the fake noise on, W and S step its throttle as they do the submarine's
@@ -461,7 +463,7 @@ function fireTorpedo() {
   const me = interp.latest?.me;
   if (!me?.alive || interp.latest.now < 0) return;
   if (play.scan) { refuse('Press 4 to go back to your submarine first'); return; }
-  if (!me.tubes.includes(0)) { refuse('Tubes are reloading'); return; }
+  if (!me.tubes.includes(0)) { refuse(me.qo ? 'Tubes do not reload in silent running. Q ends it' : 'Tubes are reloading'); return; }
   const c = play.contacts.get(play.lock), yaw = stage.view.yaw;
   let hdg = yaw, depth = Math.max(4, -me.y), lock, to = null;
   if (c?.l === 2 && !c.lost) { // identified: run to meet it, and prefer it to anything else on the way
@@ -548,14 +550,19 @@ function switchSide() {
 const helm = () => { const s = interp.latest; return s?.me?.alive && s.now >= 0 ? s.me : null; };
 const KEYS = {
   Digit4: droneKey, KeyN: droneNoise,
-  KeyW: () => { if (play.scan) return droneSpeed(1); play.thr = Math.min(THROTTLES.length - 1, play.thr + 1); play.moved = true; sound.click(); },
+  KeyW: () => { if (play.scan) return droneSpeed(1); if (interp.latest?.me?.qo && play.thr >= QUIET.throttle) return refuse(`Silent running keeps you at ${THROTTLES[QUIET.throttle].name}. Q ends it`); play.thr = Math.min(THROTTLES.length - 1, play.thr + 1); play.moved = true; sound.click(); },
   KeyS: () => { if (play.scan) return droneSpeed(-1); play.thr = Math.max(0, play.thr - 1); sound.click(); },
   Digit1: fireTorpedo, Digit2: fireMissile,
   Digit3: () => { const m = helm(); if (!m) return; if (m.dec <= 0) refuse('No decoys left'); else if (m.dcd > 0) refuse('Decoy not ready'); else act('decoy'); },
   Digit5: () => { const m = helm(); if (!m) return; if (m.mn <= 0) refuse(round.practice ? 'All 4 mines are out' : 'No mines left'); else if (m.ncd > 0) refuse('Mine not ready'); else act('mine'); },
   Digit7: aimIcbm, Digit6: fireAnti, KeyZ: toggleAuto,
   KeyF: () => { const m = helm(); if (!m) return; if (m.sys[1] > 0) refuse('Sonar is damaged'); else if (m.pcd > 0) refuse('Ping is recharging'); else act('ping'); },
-  KeyR: () => { const m = helm(); if (!m) return; if (m.rcd > 0) refuse('Damage control is recharging'); else if (!m.fl && !m.sys.some((q) => q > 0)) refuse('Nothing to repair'); else act('repair'); },
+  KeyQ: () => {
+    const m = helm(); if (!m) return;
+    if (!m.qo) play.thr = Math.min(play.thr, QUIET.throttle);
+    act('quiet'); sound.click(); hud.note(m.qo ? 'Ending silent running' : 'Rigging for silent running', 'ribbons', 2500, m.qo ? '' : 'good');
+  },
+  KeyR: () => { const m = helm(); if (!m) return; if (m.qo) refuse('No repairs in silent running. Q ends it'); else if (m.qp > 0) refuse('Silent running is still ending'); else if (m.rcd > 0) refuse('Damage control is recharging'); else if (!m.fl && !m.sys.some((q) => q > 0)) refuse('Nothing to repair'); else act('repair'); },
   KeyB: () => { const m = helm(); if (!m) return; if (m.bcd > 0) refuse('Emergency surface is recharging'); else act('blow'); },
   KeyT: lockSuggested, KeyX: switchTarget, KeyP: switchSide,
   KeyV: () => {
@@ -566,6 +573,11 @@ const KEYS = {
     if (!mine) { if (play.chase) play.chase = null; else refuse('You have no weapon to watch'); return; }
     play.chase = { id: mine.i, last: mine, at: performance.now(), missile: mine.f !== undefined, anti: mine.w !== undefined, mine: !!mine.l };
     if (mine.l) stage.view.pitch = -0.12; play.watched = true;
+  },
+  KeyE: () => { // straight back to the submarine, whatever you are looking at
+    if (!play.kill && !play.chase && !play.scan && !hud.bigMap) return;
+    if (play.kill) { play.skipped = play.kill.id; play.kill = null; }
+    rideDrone(false); play.chase = null; if (hud.bigMap) hud.toggleMap(); sound.click();
   },
   KeyM: () => hud.toggleMap(ownDrone() ?? interp.latest?.me),
 };
@@ -598,7 +610,7 @@ window.addEventListener('mousedown', (e) => {
   if (!playing() || screen.contains(e.target)) return;
   sound.start();
   if (!document.pointerLockElement) { lockPointer(); return; }
-  if (e.button === 0 && hud.bigMap && interp.latest?.me?.alive) { if (hud.strike) launchIcbm(); else sendDrone(); return; }
+  if (e.button === 0 && hud.bigMap && interp.latest?.me?.alive) { if (hud.strike) launchIcbm(); else sendDrone(e.shiftKey); return; }
   if (e.button === 0) { if (interp.latest?.me?.alive) fireTorpedo(); else play.watch++; }
 });
 window.addEventListener('mouseup', (e) => { buttons = e.buttons; });
@@ -701,11 +713,11 @@ function gameFrame(dt, t) {
   const aim = me?.alive && s.now >= 0 ? handAim(me) : null;
 
   if (play.kill) hud.alert('kill', play.kill.over ? 'Target destroyed · V to return' : 'Kill shot · V to skip', 'ok');
-  else if (play.chase) hud.alert('chase', `Watching your ${play.chase.mine ? 'mine' : play.chase.missile ? 'missile' : play.chase.anti ? 'anti-missile missile' : 'torpedo'} · V ${nextWeapon() ? 'for the next one' : 'to return'}`, 'ok');
+  else if (play.chase) hud.alert('chase', `Watching your ${play.chase.mine ? 'mine' : play.chase.missile ? 'missile' : play.chase.anti ? 'anti-missile missile' : 'torpedo'} · V ${nextWeapon() ? 'for the next one · E back to your submarine' : 'to return'}`, 'ok');
   else if (riding?.q) {
     hud.alert('scan', `SeaScan as a submarine · ${THROTTLES[play.dthr ?? riding.thr].name} · ${Math.round(riding.v / KNOT)} kn · ${Math.round(-riding.y)} m deep${Math.abs(riding.oy - riding.y) > 3 ? `, going to ${Math.round(-riding.oy)} m` : ''} · battery ${riding.bat} s`, 'ok');
-    hud.alert('sail', 'W S speed · A D steer · Space C rise, dive · N noise off · 4 leave it', 'ok');
-  } else if (riding) hud.alert('scan', riding.f < 1 ? 'SeaScan launching' : `SeaScan · battery ${riding.bat} s · N ${riding.q ? 'stops the fake noise' : 'fake submarine noise'} · 4 leave on watch`, 'ok');
+    hud.alert('sail', 'W S speed · A D steer · Space C rise, dive · N noise off · 4 or E leave it', 'ok');
+  } else if (riding) hud.alert('scan', riding.f < 1 ? 'SeaScan launching' : `SeaScan · battery ${riding.bat} s · N ${riding.q ? 'stops the fake noise' : 'fake submarine noise'} · 4 or E leave on watch`, 'ok');
   // An enemy drone comes into view
   const spy = me?.alive && s.sd.find((d) => !d.o); if (spy && spy.i !== play.spy) hud.note('Enemy SeaScan spotted', 'feed', 6000, 'warn'); if (spy) play.spy = spy.i;
   if (status) hud.alert('net', esc(status));
@@ -738,8 +750,9 @@ function gameFrame(dt, t) {
     const f = Math.sign(me.v || 1) * 150, under = me.y - terrain.heightAt(me.x, me.z), ahead = me.y - terrain.heightAt(me.x + Math.sin(me.h) * f, me.z - Math.cos(me.h) * f);
     if (Math.min(under, ahead) < (me.cv & 2 ? 12 : 22) && Math.abs(me.v) > 3) hud.alert('ground', ahead < under ? 'Terrain ahead' : 'Shallow bottom');
     if (Math.hypot(me.x, me.z) > WORLD.battleRadius) hud.alert('edge', 'Edge of the battle area. Turn back.');
-    if (me.fl > 0 && me.rt === 0) hud.alert('flood', me.rcd === 0 ? 'Flooding. Press R for damage control.' : 'Flooding', 'danger');
-    if (me.rt > 0) hud.alert('dc', 'Damage control at work', 'ok');
+    if (me.fl > 0 && me.rt === 0) hud.alert('flood', me.rcd > 0 ? 'Flooding' : me.qo ? 'Flooding. Press Q to end silent running, then R for damage control.' : 'Flooding. Press R for damage control.', 'danger');
+    if (me.rt > 0) hud.alert('dc', me.qo ? 'Damage control waits until silent running ends' : 'Damage control at work', me.qo ? 'warn' : 'ok');
+    if (me.qo) hud.alert('quiet', me.qp < 1 ? 'Going silent' : 'Running silent · no reloading or repairs · Q ends it', 'ok');
     if (me.cav && me.thr >= 4) hud.alert('cav', 'Propeller is cavitating. Very loud. Slow down or go deeper.');
     if (-me.y > SUB.periscopeDepth) stage.view.side = 0;
     if (me.mast) hud.alert('mast', me.scd > 0 ? `Mast up · next satellite report in ${Math.ceil(me.scd)} s` : `Mast up · receiving satellite report ${Math.ceil(SATELLITE.time - me.sat)} s`, 'ok');
@@ -750,6 +763,7 @@ function gameFrame(dt, t) {
 
   hud.viewHint(canSwitchSide(me) && s.now > 0 ? `<kbd>P</kbd> View ${stage.side > 0 ? 'below' : 'above'} water` : '');
   hud.update({ me, drone, now: s?.now ?? -1, round: round.n, practice: round.practice, ffa: round.ffa, hint: hintText(s), terrain, auto: settings.auto, incoming });
+  hud.adding = play.keys.has('ShiftLeft') || play.keys.has('ShiftRight');
   hud.drawMap({ me, contacts, state: s, yaw: v.yaw, players: round.players, meId, survey: stage.survey.layer, riding });
   hud.drawOverlay({ stage, me, contacts, lock: play.lock, suggest: play.suggest, aim, state: s, players: round.players, yaw: v.yaw, zoom: v.zoom, spectating: !me?.alive || !!play.chase || !!play.kill || !!riding, riding });
   const ready = me?.alive ? me.tubes.filter((q) => q === 0).length : 0;
@@ -761,7 +775,7 @@ function gameFrame(dt, t) {
   hear({
     on: !!at?.alive, speed: fast(at?.v), cav: at?.cav, flood: me?.alive ? me.fl : 0, depth: me?.alive ? -me.y : 0, chaser,
     ship: ship && { ...ship, speed: fast(ship.of.v) }, fish: nearest((s?.tp ?? []).filter((q) => !q.o), 700), jet: nearest((s?.ml ?? []).filter((m) => m.f === 3), 420),
-    lure: drone?.q ? nearest([drone], 500) : null, drone: !!riding && riding.f >= 1, ride: !!(play.chase && !play.chase.missile && !play.chase.anti && !play.chase.mine && play.chase.at === t),
+    quiet: me?.alive ? me.qp : 0, lure: drone?.q ? nearest([drone], 500) : null, drone: !!riding && riding.f >= 1, ride: !!(play.chase && !play.chase.missile && !play.chase.anti && !play.chase.mine && play.chase.at === t),
   });
 
   // Drop the quality once if this computer cannot keep up. One long pause, such as a window that was covered, does not count.

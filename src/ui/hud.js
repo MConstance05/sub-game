@@ -1,5 +1,5 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
-import { THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, ICBM, ANTI, DECOY, PING, SCAN, MINE, DAMAGE_CONTROL, BLOW, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
+import { THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, ICBM, ANTI, DECOY, PING, SCAN, QUIET, heardFrom, MINE, DAMAGE_CONTROL, BLOW, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
 import { icons } from './icons.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -11,7 +11,7 @@ const DEPTH_MAX = 440;
 
 const SLOTS = [
   ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Missile'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone. N turns its fake submarine noise on or off'], ['mine', '5', 'Sonar mine'], ['anti', '6', 'Anti-missile missile. Z turns auto fire on or off'], ['icbm', '7', 'Nuclear missile, aimed on the map'],
-  ['ping', 'F', 'Active ping'], ['repair', 'R', 'Damage control'], ['blow', 'B', 'Emergency surface'],
+  ['ping', 'F', 'Active ping'], ['quiet', 'Q', 'Silent running'], ['repair', 'R', 'Damage control'], ['blow', 'B', 'Emergency surface'],
 ];
 
 export class Hud {
@@ -38,7 +38,7 @@ export class Hud {
         </div>
       </div>
       <canvas class="depth" data-r="gauge"></canvas><div class="sidehint" data-r="side"></div>
-      <div class="weapons" data-r="weapons">${SLOTS.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em>${id === 'anti' ? '<b class="auto">Auto</b>' : id === 'scan' ? '<b class="auto"></b>' : ''}${id === 'torpedo' ? '<div class="tubes"><i></i><i></i><i></i><i></i></div>' : ''}</div>`).join('')}</div>
+      <div class="weapons" data-r="weapons">${SLOTS.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em>${id === 'anti' ? '<b class="auto">Auto</b>' : id === 'scan' || id === 'quiet' ? '<b class="auto"></b>' : ''}${id === 'torpedo' ? '<div class="tubes"><i></i><i></i><i></i><i></i></div>' : ''}</div>`).join('')}</div>
       <div class="hint" data-r="hint"></div>
       <canvas class="map" data-r="map"></canvas>`;
     this.r = Object.fromEntries([...root.querySelectorAll('[data-r]')].map((e) => [e.dataset.r, e]));
@@ -120,10 +120,10 @@ export class Hud {
     this.set(r.speed, 'text', (me.v / KNOT).toFixed(0));
     this.set(r.depth, 'text', String(Math.round(-me.y)));
     this.set(r.rudder, 'left', 50 + me.rud * 46 + '%');
-    this.set(r.noise, 'width', Math.min(100, me.n * 78) + '%');
+    this.set(r.noise, 'width', clamp(me.n * 78, 0, 100) + '%');
     this.set(r.noise, 'class', me.n > 0.75 ? 'low' : me.n > 0.4 ? 'mid' : '');
-    this.set(r.heard, 'text', `heard to ${km(350 + 2400 * me.n)}`);
-    this.tele.forEach((e, i) => e.classList.toggle('on', i === me.thr));
+    this.set(r.heard, 'text', `heard to ${km(heardFrom(me.n))}`);
+    this.tele.forEach((e, i) => { e.classList.toggle('on', i === (me.qo ? Math.min(me.thr, QUIET.throttle) : me.thr)); e.classList.toggle('off', !!me.qo && i > QUIET.throttle); });
     SYSTEMS.forEach((k, i) => { const v = me.sys[i]; this.sys[k].className = v > 0 ? 'bad' : ''; this.sys[k].style.setProperty('--p', v > 0 ? 1 - v / SYSTEM_REPAIR : 1); });
     this.set(r.cover, 'class', me.cv ? (me.cv & 4 ? 'cover on low' : 'cover on') : 'cover'); r.cover.title = me.cv & 4 ? 'Hidden by terrain, and torpedoes will pass you by' : 'Hidden by terrain';
     this.sys.flood.className = me.fl > 0 ? 'bad flash' : '';
@@ -143,8 +143,11 @@ export class Hud {
     this.slot('icbm', me.ib, me.ip ? me.ip[0] / ICBM.prepare : 0, me.ib > 0 && !dive);
     this.slots.icbm.el.classList.toggle('urge', !!me.ip);
     this.slot('ping', '', me.pcd / PING.cooldown, me.pcd === 0 && me.sys[1] <= 0);
-    const broken = me.fl > 0 || me.sys.some((q) => q > 0);
-    this.slot('repair', me.rt > 0 ? 'working' : '', me.rcd / DAMAGE_CONTROL.cooldown, me.rcd === 0 && broken);
+    const hush = me.qo ? (me.qp < 1 ? `${Math.ceil((1 - me.qp) * QUIET.shift)} s` : 'On') : me.qp > 0 ? `${Math.ceil(me.qp * QUIET.shift)} s` : '';
+    this.slot('quiet', '', me.qp > 0 && me.qp < 1 ? (me.qo ? 1 - me.qp : me.qp) : 0, true);
+    this.slots.quiet.el.classList.toggle('auto', !!hush); if (this.last.hush !== hush) { this.last.hush = hush; this.slots.quiet.el.querySelector('b').textContent = hush; }
+    const still = me.qo || me.qp > 0, broken = me.fl > 0 || me.sys.some((q) => q > 0);
+    this.slot('repair', me.rt > 0 ? 'working' : '', me.rcd / DAMAGE_CONTROL.cooldown, me.rcd === 0 && broken && !still);
     this.slots.repair.el.classList.toggle('urge', me.rcd === 0 && broken);
     this.slot('blow', '', me.bcd / BLOW.cooldown, me.bcd === 0 && -me.y > 12);
     this.drawGauge(me, terrain);
@@ -237,7 +240,7 @@ export class Hud {
     for (const q of state?.sd ?? []) { 
       if (q.o && q.f >= 1) { // how far it sees, and where it was sent
         g.strokeStyle = 'rgba(255,224,138,0.5)'; g.fillStyle = 'rgba(255,224,138,0.07)'; g.beginPath(); g.arc(X(q.x), X(q.z), SCAN.sight * s, 0, 7); if (!q.q) { g.fill(); g.stroke(); }
-        if (q.to) { const x = X(q.to[0]), y = X(q.to[1]); g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(q.x), X(q.z)); g.lineTo(x, y); g.stroke(); g.setLineDash([]); g.strokeStyle = '#ffe08a'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - 4, y - 4); g.lineTo(x + 4, y + 4); g.moveTo(x + 4, y - 4); g.lineTo(x - 4, y + 4); g.stroke(); g.lineWidth = 1; }
+        if (q.to) this.route(g, X, q);
       }
       g.fillStyle = q.o ? '#ffe08a' : RED; g.save(); g.translate(X(q.x), X(q.z)); g.rotate(q.h); g.beginPath(); g.moveTo(0, -5); g.lineTo(3, 4); g.lineTo(-3, 4); g.fill(); g.restore(); }
     for (const q of state?.dc ?? []) { g.fillStyle = q.o ? OWN : RED; g.fillRect(X(q.x) - 1.5, X(q.z) - 1.5, 3, 3); }
@@ -253,8 +256,21 @@ export class Hud {
     } else if (this.bigMap && me?.alive) { // the pointer for sending the SeaScan somewhere
       const x = X(this.mapAt.x), y = X(this.mapAt.z), draw = (width, col) => { g.lineWidth = width; g.strokeStyle = col; g.beginPath(); g.arc(x, y, 7, 0, 7); for (const [i, j] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { g.moveTo(x + i * 4, y + j * 4); g.lineTo(x + i * 12, y + j * 12); } g.stroke(); };
       draw(3.4, 'rgba(4,14,20,0.7)'); draw(1.5, '#ffe08a'); g.lineWidth = 1;
-      g.fillStyle = 'rgba(4,14,20,0.72)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffe08a'; g.fillText('Click to send your SeaScan there · M to close', w / 2, w - 14);
+      g.fillStyle = 'rgba(4,14,20,0.72)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffe08a'; g.fillText(this.adding ? 'Click to add a stop to the SeaScan route' : 'Click to send your SeaScan there · hold Shift for a route · M to close', w / 2, w - 14);
     }
+  }
+  // The way the SeaScan will go: a cross where it ends, and numbered dots on the way
+  route(g, X, q) {
+    const stops = [q.to, ...(q.way ?? [])].map(([x, z]) => [X(x), X(z)]), last = stops.length - 1, next = this.bigMap && this.adding && last < SCAN.stops - 1;
+    g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(q.x), X(q.z)); for (const [x, y] of stops) g.lineTo(x, y); g.stroke();
+    if (next) { g.globalAlpha = 0.6; g.beginPath(); g.moveTo(...stops[last]); g.lineTo(X(this.mapAt.x), X(this.mapAt.z)); g.stroke(); g.globalAlpha = 1; } // where another click would take it
+    g.setLineDash([]); g.strokeStyle = g.fillStyle = '#ffe08a'; g.lineWidth = 1.5; g.font = `600 14px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle';
+    stops.forEach(([x, y], i) => {
+      g.beginPath();
+      if (i === last) { g.moveTo(x - 4, y - 4); g.lineTo(x + 4, y + 4); g.moveTo(x + 4, y - 4); g.lineTo(x - 4, y + 4); g.stroke(); } else { g.arc(x, y, 2.6, 0, 7); g.fill(); }
+      if (last && this.bigMap) g.fillText(i + 1, x + 8, y - 7);
+    });
+    g.lineWidth = 1;
   }
   mapSub(g, x, y, h, col, own) {
     const k = this.bigMap ? 1.5 : 1;

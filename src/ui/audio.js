@@ -92,16 +92,16 @@ export class Sound {
   // ---- what you hear all the time ----
   // me: your boat. ship: the nearest detected submarine. fish: the nearest torpedo that is not yours.
   // chaser: how far off the nearest one homing on you is.
-  ambience({ on, speed = 0, cav = false, flood = 0, depth = 0, jet = null, ship = null, fish = null, chaser = null, drone = false, ride = false, lure = null }) {
+  ambience({ on, speed = 0, cav = false, flood = 0, depth = 0, jet = null, ship = null, fish = null, chaser = null, drone = false, ride = false, quiet = 0, lure = null }) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const under = this.ear.under, now = this.ctx.currentTime, deep = clamp(depth / 320, 0, 1);
     this.bed('sea', { gain: under ? 0.34 + 0.16 * deep : 0.05, pitch: under ? 900 - 450 * deep : 700, rate: 1 - 0.18 * deep });
     this.bed('wind', { gain: under ? 0 : 0.1, ease: 0.12 });
     this.bed('waves', { gain: under ? 0 : on ? 0.34 : 0.22, ease: 0.12 });
-    this.bed('machinery', { gain: on ? 0.09 + 0.07 * speed : 0, rate: 0.96 + 0.1 * speed });
+    this.bed('machinery', { gain: on ? (0.09 + 0.07 * speed) * (1 - 0.8 * quiet) : 0, rate: 0.96 + 0.1 * speed });
     // Its beat tells you your speed, and a boat that is found gives itself away in the same way
     const wet = under ? 1 : 0.22; // from above the water the screw is only a thud through the hull
-    this.bed('propeller', { gain: on ? wet * (0.05 * Math.min(1, speed * 6) + speed ** 1.5 * 0.42) : 0, rate: 0.55 + speed * 0.75, pitch: under ? 18000 : 260 });
+    this.bed('propeller', { gain: on ? (1 - 0.55 * quiet) * wet * (0.05 * Math.min(1, speed * 6) + speed ** 1.5 * 0.42) : 0, rate: 0.55 + speed * 0.75, pitch: under ? 18000 : 260 });
     if (!on || !cav) this.cavSince = null; else this.cavSince ??= now;
     this.bed('cavitation', { gain: this.cavSince === null || !under ? 0 : now - this.cavSince < 2.5 ? 0.5 : 0.27, rate: 0.8 + speed * 0.35, ease: 0.6 }); // noticeable as it starts, then it settles
     this.bed('flooding', { gain: on && flood > 0 ? 0.1 + 0.09 * Math.min(3, flood) : 0, pitch: 3800, ease: 0.5 });

@@ -3,6 +3,7 @@
 import {
   WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, ANTI, DECOY, PING, ICBM, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, systemsAt, nuclearDamage, tideDamage, TIDE, tideAt, ROUND, PRACTICE,
   noiseLevel, clamp, wrapAngle, bearingTo,
+  QUIET, heardFrom, hushed,
 } from './constants.js';
 import { command, pickCaptain } from './captains.js';
 import { PODS, podAt } from './pods.js';
@@ -71,7 +72,7 @@ export class Game {
       tubes: Array(TORPEDO.tubes).fill(0),
       missiles: MISSILE.count, missileCd: 0, icbms: ICBM.count, bay: null, antis: ANTI.count, antiCd: 0, auto: false, flare: 0, decoys: DECOY.count, decoyCd: 0,
       pingCd: 0, sat: 0, satCd: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0,
-      noise: 0.1, transient: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, crushTick: 0, scars: [], prints: new Map(), scanCd: 0, mines: MINE.count, mineCd: 0,
+      noise: 0.1, transient: 0, quietOn: false, quiet: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, crushTick: 0, scars: [], prints: new Map(), scanCd: 0, mines: MINE.count, mineCd: 0,
     });
     // Nobody still knows where a boat is that has only just arrived in place of one that was sunk
     this.contacts.set(id, new Map());
@@ -121,7 +122,7 @@ export class Game {
     if (Number.isInteger(m.thr)) s.thr = clamp(m.thr, 0, THROTTLES.length - 1);
     if (Number.isFinite(m.rud)) s.rudCmd = clamp(m.rud, -1, 1);
     const drone = Number.isFinite(m.scan) && this.drones.find((d) => d.owner === id);
-    if (drone) { drone.cmd = wrapAngle(m.scan); drone.manual = true; drone.goal = null;
+    if (drone) { drone.cmd = wrapAngle(m.scan); drone.manual = true; drone.goal = null; drone.route = [];
       if (Number.isInteger(m.dthr)) drone.thr = clamp(m.dthr, 1, THROTTLES.length - 1);
       drone.rudCmd = Number.isFinite(m.drud) ? clamp(m.drud, -1, 1) : 0; drone.dive = Number.isFinite(m.ddive) ? clamp(m.ddive, -1, 1) : 0;
     } else for (const d of this.drones) if (d.owner === id) d.manual = false; // nobody is steering it
@@ -138,11 +139,14 @@ export class Game {
     else if (m.a === 'anti') this.fireAnti(s);
     else if (m.a === 'decoy') this.dropDecoy(s);
     else if (m.a === 'ping') this.ping(s);
-    else if (m.a === 'scan') this.launchDrone(s, m);
-    else if (m.a === 'scanGo') this.sendDrone(this.drones.find((d) => d.owner === id), m);
+    else if (m.a === 'scan' || m.a === 'scanGo') {
+      const d = this.drones.find((q) => q.owner === id);
+      if (d) this.sendDrone(d, m); else if (m.a === 'scan') this.launchDrone(s, m);
+    }
     else if (m.a === 'lure') { const d = this.drones.find((q) => q.owner === id); if (d && d.age >= SCAN.launch) this.toggleLure(d); }
     else if (m.a === 'mine') this.dropMine(s);
     else if (m.a === 'repair') this.repair(s);
+    else if (m.a === 'quiet') s.quietOn = !s.quietOn;
     else if (m.a === 'blow') this.blow(s);
   }
 
@@ -338,7 +342,7 @@ export class Game {
     if (s.scanCd > 0 || this.drones.some((d) => d.owner === s.id)) return;
     const way = s.hdg + SCAN.out; // it needs open water in front of the tube
     if ([65, 85, 110].some((f) => this.terrain.heightAt(s.x + Math.sin(way) * f, s.z - Math.cos(way) * f) > -12)) { this.emit({ e: 'scanNo' }, [s.id]); return; }
-    const d = { id: this.nextId++, owner: s.id, age: 0, cmd: s.hdg, hdg: s.hdg, pitch: 0, x: 0, y: 0, z: 0, left: SCAN.life, manual: false, goal: null, lure: false, thr: SCAN.lure.throttle, rudCmd: 0, rud: 0, dive: 0, orderY: 0, vy: 0, circling: false, saw: new Map(), shown: new Map() };
+    const d = { id: this.nextId++, owner: s.id, age: 0, cmd: s.hdg, hdg: s.hdg, pitch: 0, x: 0, y: 0, z: 0, left: SCAN.life, manual: false, goal: null, route: [], lure: false, thr: SCAN.lure.throttle, rudCmd: 0, rud: 0, dive: 0, orderY: 0, vy: 0, circling: false, saw: new Map(), shown: new Map() };
     this.drones.push(d); this.sendDrone(d, m);
     this.moveDrone(d, 0);
     this.emit({ e: 'scan', own: s.id, sent: d.goal ? 1 : 0 }, [s.id]);
@@ -365,7 +369,7 @@ export class Game {
     if (d.goal && !d.manual) {
       const far = Math.hypot(d.goal.x - d.x, d.goal.z - d.z);
       if (far < d.goal.best - 5) Object.assign(d.goal, { best: far, tries: 0 }); else d.goal.tries += dt;
-      if ((far < (d.lure ? 75 : 40) && !target) || d.goal.tries > (d.lure ? 25 : 15)) { d.goal = null; d.circling = d.lure; } else d.cmd = bearingTo(d.x, d.z, d.goal.x, d.goal.z); // there, or it cannot get any nearer
+      if ((far < (d.lure ? 75 : 40) && !target) || d.goal.tries > (d.lure ? 25 : 15)) { d.goal = d.route.shift() ?? null; d.circling = d.lure && !d.goal; } else d.cmd = bearingTo(d.x, d.z, d.goal.x, d.goal.z); // there, or it cannot get any nearer
     }
     // Steer that way, but round islands and back from the edge of the map
     const clear = (a) => { for (const f of [30, 70, 120]) { const x = d.x + Math.sin(a) * f, z = d.z - Math.cos(a) * f; if (Math.hypot(x, z) > WORLD.battleRadius + 100 || this.terrain.heightAt(x, z) > -14) return false; } return true; };
@@ -444,11 +448,14 @@ export class Game {
     for (const s of this.subs.values()) if (s.alive && this.hullPoint(s, m.x, m.y, m.z).d < MINE.fuse) this.strike(s, MINE.damage, s.id === d.owner ? null : d.owner, 'mine', 1, m);
   }
 
-  // Send it to a place on the chart. It goes there by itself, then keeps watch.
+  // Send it to a place on the chart. It goes there by itself, then keeps watch. With `add`, that place comes after
+  // the ones it already has, and it visits them in turn.
   sendDrone(d, m) {
     if (!d || ![m.x, m.z].every(Number.isFinite)) return;
     const k = Math.min(1, (WORLD.battleRadius - 20) / (Math.hypot(m.x, m.z) || 1));
-    d.goal = { x: m.x * k, z: m.z * k, best: Infinity, tries: 0 }; d.manual = d.circling = false;
+    const place = { x: m.x * k, z: m.z * k, best: Infinity, tries: 0 };
+    if (m.add && d.goal) { if (d.route.length < SCAN.stops - 1) d.route.push(place); return; }
+    d.goal = place; d.route = []; d.manual = d.circling = false;
   }
 
   endDrone(d, why) {
@@ -550,7 +557,7 @@ export class Game {
   }
 
   repair(s) {
-    if (s.dcCd > 0 || (s.flood === 0 && !SYSTEMS.some((k) => s.sys[k] > 0))) return;
+    if (s.quiet > 0 || s.quietOn || s.dcCd > 0 || (s.flood === 0 && !SYSTEMS.some((k) => s.sys[k] > 0))) return;
     s.dcCd = DAMAGE_CONTROL.cooldown;
     s.dcT = DAMAGE_CONTROL.duration;
   }
@@ -559,6 +566,7 @@ export class Game {
     if (s.blowCd > 0 || -s.y < 12) return;
     s.blowCd = BLOW.cooldown;
     s.blowT = BLOW.duration;
+    s.quietOn = false; // nothing about it is quiet
     this.emit({ e: 'blow', x: r1(s.x), y: r1(s.y), z: r1(s.z), own: s.id }, this.hearing(s, 2200, true));
   }
 
@@ -639,9 +647,11 @@ export class Game {
     const ok = (k) => s.sys[k] <= 0;
 
     if (s.alive) {
+      s.quiet = clamp(s.quiet + (s.quietOn ? dt : -dt) / QUIET.shift, 0, 1);
+      const work = s.quiet > 0 || s.quietOn ? 0 : dt; // loading and repairs make noise, so they wait
       const rate = ok('tubes') ? 1 : 0.45;
-      s.tubes = s.tubes.map((t) => (t > 0 ? Math.max(0, t - dt * rate) : t));
-      for (const k of SYSTEMS) s.sys[k] = Math.max(0, s.sys[k] - dt);
+      s.tubes = s.tubes.map((t) => (t > 0 ? Math.max(0, t - work * rate) : t));
+      for (const k of SYSTEMS) s.sys[k] = Math.max(0, s.sys[k] - work);
       this.satellite(s, dt);
       if (s.bay) this.workBay(s, dt);
       if (s.icbmRestock > 0 && (s.icbmRestock -= dt) <= 0) s.icbms = ICBM.count;
@@ -649,7 +659,7 @@ export class Game {
       if (s.antiRestock > 0 && (s.antiRestock -= dt) <= 0) s.antis = ANTI.count;
       if (s.auto && !s.target && s.antis > 0 && s.antiCd === 0 && this.missiles.length) this.fireAnti(s, true);
       if (s.dcT > 0) {
-        s.dcT -= dt;
+        s.dcT -= work;
         if (s.dcT <= 0) {
           s.dcT = 0; s.flood = 0;
           for (const k of SYSTEMS) s.sys[k] = 0;
@@ -664,7 +674,7 @@ export class Game {
       if (over > 0) this.hurt(s, (0.8 + over * 0.07) * dt, null, 'crush depth');
     }
 
-    const target = s.alive ? THROTTLES[s.thr].f * SUB.vmax * (ok('engine') ? 1 : 0.5) * (1 - 0.18 * Math.abs(s.rud)) : 0;
+    const target = s.alive ? THROTTLES[s.quietOn ? Math.min(s.thr, QUIET.throttle) : s.thr].f * SUB.vmax * (ok('engine') ? 1 : 0.5) * (1 - 0.18 * Math.abs(s.rud)) : 0;
     s.v = approach(s.v, target, SUB.accel * (Math.abs(target) < Math.abs(s.v) ? 1.3 : 1) * dt);
     s.rud = approach(s.rud, s.alive ? s.rudCmd * (ok('rudder') ? 1 : 0.4) : 0, 0.8 * dt);
     const yawRate = s.rud * SUB.turnRate * clamp(s.v / (SUB.vmax * 0.35), -0.6, 1);
@@ -705,7 +715,7 @@ export class Game {
 
     const n = noiseLevel(s.v, -s.y);
     s.cav = s.alive && n.cavitating;
-    s.noise = s.alive ? Math.min(1.5, n.noise + s.transient + (s.blowT > 0 ? 0.6 : 0) + (s.flood > 0 ? 0.1 : 0)) : 0;
+    s.noise = s.alive ? Math.min(1.5, hushed(n.noise, s.quiet) + s.transient + (s.blowT > 0 ? 0.6 : 0) + (s.flood > 0 ? 0.1 : 0)) : 0;
   }
 
   satellite(s, dt) {
@@ -936,7 +946,7 @@ export class Game {
       }
       if (chased) this.emit({ e: 'ignored', why: roll >= DECOY.best || !why ? 'luck' : why }, [d.owner]);
     }
-    const reach = (s) => TORPEDO.seekerRange * clamp(0.55 + s.noise * 0.7, 0.5, 1.25);
+    const reach = (s) => TORPEDO.seekerRange * clamp(0.55 + s.noise * 0.7, 0.5, 1.25) * (1 - (1 - QUIET.seek) * s.quiet);
     const chosen = t.lock && t.target !== t.lock && this.subs.get(t.lock);
     if (chosen?.alive && !this.lyingLow(chosen) && sees(chosen, reach(chosen), TORPEDO.seekerCone) < Infinity) t.target = null; // drop another sub for the chosen one
     if (t.target) {
@@ -1108,7 +1118,7 @@ export class Game {
 
   // How far away `viewer` can hear `target` on passive sonar
   passiveRange(viewer, target) {
-    let r = 350 + 2400 * target.noise;
+    let r = heardFrom(target.noise);
     r *= 1 - 0.55 * Math.min(1, Math.abs(viewer.v) / SUB.vmax);
     if (viewer.sys.sonar > 0) r *= 0.45;
     if (this.acrossLayer(viewer, target)) r *= 0.6;
@@ -1210,12 +1220,12 @@ export class Game {
         thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), alive: me.alive, sc: [...me.scars], ...this.bayOf(me), ib: me.icbms, ...(me.bay && !me.bay.gone ? { ip: [r1(ICBM.prepare - me.bay.t), Math.round(me.bay.x), Math.round(me.bay.z)] } : {}),  fl: r2(me.flood),
         sys: SYSTEMS.map((k) => r1(me.sys[k])), tubes: me.tubes.map(r1),
         an: me.antis, acd: r1(me.antiCd), flr: r1(me.flare), ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), xcd: r1(me.scanCd), mn: me.mines, ncd: r1(me.mineCd), mast: this.mastUp(me),
-        rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed), cv: me.cover ?? 0,
+        rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), qo: me.quietOn ? 1 : 0, qp: r2(me.quiet), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed), cv: me.cover ?? 0,
       },
       c: contacts, pr: [...(me?.prints ?? [])].map(([k, worn]) => [k, r3(worn)]),
       sd: this.drones.filter((d) => d.owner === id || all || this.seesDrone(me, d)).map((d) => ({
         i: d.id, o: d.owner === id ? 1 : 0, x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.hdg), p: r3(d.pitch), f: d.age < SCAN.launch ? 0 : 1, age: r2(d.age),
-        ...(d.owner === id ? { bat: Math.ceil(d.left), q: d.lure ? 1 : 0, ...(d.lure ? { thr: d.thr, v: r1(d.v), oy: r1(d.orderY) } : {}), idle: d.manual || d.goal || d.lure ? 0 : 1, ...(d.goal ? { to: [Math.round(d.goal.x), Math.round(d.goal.z)] } : {}) } : {}),
+        ...(d.owner === id ? { bat: Math.ceil(d.left), q: d.lure ? 1 : 0, ...(d.lure ? { thr: d.thr, v: r1(d.v), oy: r1(d.orderY) } : {}), idle: d.manual || d.goal || d.lure ? 0 : 1, ...(d.goal ? { to: [Math.round(d.goal.x), Math.round(d.goal.z)] } : {}), ...(d.route.length ? { way: d.route.map((p) => [Math.round(p.x), Math.round(p.z)]) } : {}) } : {}),
       })),
       mn: this.mines.flatMap((m) => {
         // l: 2 its place is known, 1 only roughly, 0 merely in sight

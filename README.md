@@ -29,10 +29,12 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | T | Lock the suggested target, or unlock to aim by hand |
 | X | Switch to another detected target |
 | V | Ride along with your torpedoes and missiles, look at your mines, or skip the kill cam |
+| E | Straight back to your submarine from any other view |
 | F | Active sonar ping |
+| Q | Silent running on or off: heard from half as far, but 1/3 speed at most, no reloading and no repairs |
 | R | Damage control |
 | B | Emergency surface |
-| M | Large map |
+| M | Large map. Click to send the SeaScan there, or hold Shift and click several places to give it a route |
 | Esc | Menu |
 
 Hold at 18 m or shallower for 8 seconds to download a satellite report, which shows roughly where every enemy is. Your mast can be spotted while it is up.

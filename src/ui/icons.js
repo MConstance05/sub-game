@@ -9,6 +9,7 @@ export const icons = {
   mine: svg('<path d="M13.5 9h5v18.500a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1zM14.300 7.500 15 3h2l.7 4.500z"/><path d="M13 10 3 14M19 10l10 4M13 11.500 6.500 19M19 11.500 25.500 19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>'),
   ping: svg('<circle cx="16" cy="16" r="3"/><path d="M16 8a8 8 0 0 1 8 8M16 3a13 13 0 0 1 13 13M16 24a8 8 0 0 1-8-8M16 29A13 13 0 0 1 3 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'),
   repair: svg('<path d="M28 9.5 23.5 14 18 8.5 22.5 4a8 8 0 0 0-10 10.500L3.6 23.400a3.5 3.5 0 0 0 5 5L17.5 19.500A8 8 0 0 0 28 9.500z"/>'),
+  quiet: svg('<path d="M4 12.500v7h5l7 6v-19l-7 6z"/><path d="M20.500 12.500l7 7M27.500 12.500l-7 7" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/>'),
   blow: svg('<path d="M16 3l8 9h-5v7h-6v-7H8z"/><path d="M4 23c3 0 3 2 6 2s3-2 6-2 3 2 6 2 3-2 6-2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
   sub: svg('<path d="M2 13c0-3 3-5 8-5h7V4h7v4h13c5 0 9 2 12 4l5-3v8l-5-3c-3 2-7 4-12 4H10c-5 0-8-2-8-5z"/>', '0 0 56 20'),
   engine: svg('<path d="M16 13a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM15 2c6 0 7 4 4 8a7 7 0 0 0-6 .5C10 7 11 2 15 2zM30 15c0 6-4 7-8 4a7 7 0 0 0-.5-6C25 10 30 11 30 15zM17 30c-6 0-7-4-4-8a7 7 0 0 0 6-.5c3 3.5 2 8.5-2 8.500zM2 17c0-6 4-7 8-4a7 7 0 0 0 .5 6C7 22 2 21 2 17z"/>'),
