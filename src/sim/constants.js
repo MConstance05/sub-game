@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 11;
+export const PROTOCOL = 12;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -68,6 +68,14 @@ export const SCAN = {
   seen: 450, blast: 45, // how near others must be to find it, and how near a blast must be to wreck it
   tube: { x: 3.7, y: -1.5, z: -42.5 }, // where it lies in the bow (bow negative), and the way out: a little outwards
   out: 0.16,
+};
+// Sonar mines hang where they were let go. While an enemy is in range one pings now and then, which shows its
+// owner where they are. A slow boat is only found from `near`, one at full speed from `far`. The enemy learns
+// roughly where the mine is from the first ping, and exactly from the second.
+export const MINE = {
+  count: 4, cooldown: 3, arm: 5, near: 150, far: 600, every: 10, hold: 6, error: 130,
+  fuse: 40, damage: 37, blast: 45, // it goes off this close to an enemy's hull, and is wrecked by a blast this close to it
+  seen: 90, // its own light can be made out from here
 };
 // Holding at periscope depth raises a mast and downloads rough enemy positions
 export const SATELLITE = { time: 8, cooldown: 45, error: 230, shown: 20, spotRange: 1200, depth: 60 };

@@ -501,3 +501,68 @@ test('a SeaScan flown blindly for its whole battery never goes through the groun
     assert.ok(Math.abs(heights[heights.length >> 1] - 28) < 14, `${heights[heights.length >> 1]}`);
   }
 });
+
+// One mine of a's in open water, and b's submarine held `off` metres from it at speed `v`
+function mined(off, v) {
+  const { g, a, b } = duel({ distance: 2300 });
+  g.action('a', { a: 'mine' }); run(g, 5.2);
+  const m = g.mines[0];
+  const hold = (d = off) => { let k = 0; do { const q = b.hold ?? k; Object.assign(b, { x: m.x + Math.sin(q) * d, y: m.y, z: m.z - Math.cos(q) * d, hdg: q + Math.PI / 2, pitch: 0, v, orderY: m.y }); k += 0.2; b.hold ??= g.terrain.lineBlocked(m.x, m.y, m.z, b.x, b.y, b.z) ? undefined : q; } while (b.hold === undefined && k < 6.3); };
+  const wait = (s, d) => { const evs = []; for (let i = 0; i < s * 30; i++) { hold(d); g.tick(1 / 30); evs.push(...g.takeEvents()); } return evs; };
+  g.takeEvents();
+  return { g, a, b, m, wait };
+}
+
+test('a boat carries four mines and they stay where they were let go', () => {
+  const { g, a } = duel({ distance: 2300 });
+  for (let i = 0; i < 6; i++) { g.action('a', { a: 'mine' }); g.action('a', { a: 'mine' }); run(g, 3.2); }
+  assert.equal(g.mines.length, 4); assert.equal(a.mines, 0);
+  run(g, 4);
+  const at = g.mines.map((m) => [m.x, m.y, m.z]); run(g, 10);
+  assert.deepEqual(g.mines.map((m) => [m.x, m.y, m.z]), at);
+  assert.equal(g.snapshotFor('a').mn.length, 4); assert.equal(g.snapshotFor('b').mn.length, 0);
+});
+
+test('mines hear fast boats from further off, up to a limit', () => {
+  const pings = (off, k) => mined(off, SUB.vmax * k).wait(2).filter((e) => e.ev.e === 'minePing').length;
+  assert.equal(pings(130, 0), 1); assert.equal(pings(300, 0), 0);
+  assert.equal(pings(560, 1), 1); assert.equal(pings(680, 1), 0);
+});
+
+test('a mine ping shows its owner the enemy, who learns where the mine is on the second', () => {
+  const { g, m, wait } = mined(400, SUB.vmax);
+  const seen = () => g.snapshotFor('b').mn;
+  let evs = wait(1);
+  const ping = evs.find((e) => e.ev.e === 'minePing');
+  assert.deepEqual([...ping.to], ['a']); assert.equal(ping.ev.el[0].k, 'b');
+  assert.equal(g.contact('a', 'b').level, 2); assert.equal(g.subs.get('a').prints.size, 1);
+  assert.equal(seen().length, 1); assert.equal(seen()[0].l, 1);
+  const off = Math.hypot(seen()[0].x - m.x, seen()[0].z - m.z); assert.ok(off > 0 && off < 130);
+  const told = evs.find((e) => e.ev.e === 'minePinged').ev; assert.ok(Math.hypot(told.x - m.x, told.z - m.z) > 0.5 || off < 1); // the first does not give it away
+  evs = wait(10);
+  assert.equal(evs.filter((e) => e.ev.e === 'minePing').length, 1);
+  assert.equal(seen().length, 1); assert.equal(seen()[0].l, 2); assert.ok(Math.abs(seen()[0].x - m.x) < 0.1);
+});
+
+test('a mine goes off beside an enemy, never beside its owner', () => {
+  const { g, a, b, m, wait } = mined(200, 5);
+  Object.assign(a, { x: m.x, y: m.y + 8, z: m.z, v: 0, thr: 1 }); run(g, 1);
+  assert.equal(g.mines.length, 1);
+  Object.assign(a, { x: m.x + 900 });
+  const evs = wait(1, 30);
+  assert.equal(g.mines.length, 0);
+  assert.ok(b.hull < 70 && b.hull > 55, `${b.hull}`); assert.equal(a.hull, 100);
+  assert.equal(evs.find((e) => e.ev.e === 'hit').ev.k, 'mine');
+});
+
+test('a torpedo locked on a known mine clears it', () => {
+  for (const off of [0, 0.7]) {
+    const { g, a, b, m, wait } = mined(420, SUB.vmax);
+    a.x += 1200; // its owner is out of the way
+    wait(11);
+    Object.assign(b, { v: 0, thr: 1, hdg: b.hold + Math.PI + off, orderY: b.y });
+    g.action('b', { a: 'torpedo', hdg: b.hold + Math.PI, depth: -m.y, lock: `m${m.id}` });
+    run(g, 16);
+    assert.equal(g.mines.length, 0, `${off}`); assert.equal(b.hull, 100);
+  }
+});

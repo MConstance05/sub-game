@@ -71,7 +71,7 @@ export function createEchoes(scene, terrain, sonar) {
   const make = (geo, full, least) => { const o = new THREE.Points(geo, paint(full, least)); o.frustumCulled = false; o.renderOrder = 6; o.visible = false; scene.add(o); return o; };
   const free = { s: Array.from({ length: SUBS }, () => make(subShape, 230, 0.02)), t: Array.from({ length: FISH }, () => make(fishShape, 110, 0.4)) };
   const lit = new Map(); // key of the object -> its print
-  let wave = null;
+  let ping = null; // your own latest one
 
   function drop(key) { const q = lit.get(key); if (!q) return; if (q.o) { q.o.visible = false; free[key[0]].push(q.o); } lit.delete(key); }
   function light(key, q, power) {
@@ -85,9 +85,11 @@ export function createEchoes(scene, terrain, sonar) {
   const aim = (q) => { q.o.updateMatrixWorld(); q.o.material.uniforms.uFrom.value.copy(q.from).applyMatrix4(q.o.matrixWorld.clone().invert()); };
 
   return {
-    ping(x, y, z) { wave = { from: new THREE.Vector3(x, y, z), start: shared.uTime.value, met: new Set() }; },
+    ping(x, y, z) { ping = { from: new THREE.Vector3(x, y, z), start: shared.uTime.value, met: new Set() }; },
     // The host says a submarine answered, and where. The wave on screen is slower, so it lights up when that arrives.
-    answer(id, pose) {
+    // A mine's ping gives its own place as `origin`.
+    answer(id, pose, origin) {
+      const wave = origin ? { from: new THREE.Vector3(origin.x, origin.y, origin.z), start: shared.uTime.value } : ping;
       if (!wave) return;
       const key = 's' + id, q = lit.get(key) ?? { o: null };
       const d = wave.from.distanceTo(pose);
@@ -98,6 +100,7 @@ export function createEchoes(scene, terrain, sonar) {
     // `objects` holds what is drawn just now, and `worn` how far the host says each submarine's print has faded
     update(objects, worn = []) {
       const now = shared.uTime.value;
+      const wave = ping;
       if (wave && now - wave.start < 3) for (const [key, o] of objects) {
         if (key[0] !== 't' || wave.met.has(key)) continue;
         const d = o.position.distanceTo(wave.from);
@@ -135,6 +138,6 @@ export function createEchoes(scene, terrain, sonar) {
     },
     samples: () => [new THREE.Points(fishShape, free.t[0].material)],
     get lit() { return lit; },
-    clear() { for (const key of [...lit.keys()]) drop(key); wave = null; },
+    clear() { for (const key of [...lit.keys()]) drop(key); ping = null; },
   };
 }

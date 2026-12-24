@@ -9,6 +9,7 @@ import { createSubmarine, createTorpedo, createMissile, createBooster, createScr
 import { createWaterline } from './waterline.js';
 import { createSonar } from './sonar.js';
 import { createDrone } from './drone.js';
+import { createMine } from './mine.js';
 import { createSurvey } from './survey.js';
 import { createEchoes } from './echoes.js';
 import { createBreakup } from './breakup.js';
@@ -114,6 +115,8 @@ export class Stage {
 
   // Your own ping: a wave that lights the sea floor, submarines and torpedoes
   ping(x, y, z) { this.sonar.scan(x, y, z); this.echoes.ping(x, y, z); }
+  // A ping from one of your mines, and the submarines it found
+  minePing(e) { this.effects.ping(e.x, e.y, e.z, true, 650); this.sonar.scan(e.x, e.y, e.z, 650, 0.8); for (const q of e.el) this.echoes.answer(q.k, q, e); }
   clearDots() { this.sonar.clear(); this.echoes.clear(); this.survey.clear(); }
 
   // Place an object, creating it the first time it is seen
@@ -361,6 +364,26 @@ export class Stage {
     u.age = Math.max(u.age, d.age);
   }
 
+  drawMine(m, seen) {
+    const p = this.camera.position, far = Math.hypot(m.x - p.x, m.y - p.y, m.z - p.z);
+    if (far > 160 && m.age > 6) return; // a metre tall: nothing to see from here
+    const o = this.place('n' + m.i, createMine, m, seen), open = clamp((m.age - 1.6) / 1.9, 0, 1), sway = this.time * 0.7 + m.i, fx = this.effects, j = (k) => (Math.random() - 0.5) * k;
+    if (o.userData.open !== open) { o.userData.open = open; o.userData.pose(open); }
+    o.position.y += Math.sin(sway) * 0.03; o.rotation.x = Math.sin(sway * 0.8) * 0.025 + Math.max(0, 1 - m.age / 2.5) * 0.9; o.rotation.z = Math.cos(sway * 0.63) * 0.025;
+    const rate = m.age < 1 ? 1.6 : m.age < 4 ? 0.7 : 0.03; // air shaken off as it leaves and as the ribs unfold
+    for (let n = rate; Math.random() < n; n--) fx.emit('bubble', m.x + j(0.7), m.y + j(0.9), m.z + j(0.7), j(0.3), 0.5, j(0.3), 0.012 + Math.random() * 0.035, 1.5 + Math.random() * 1.5, 0.4, 0.7);
+  }
+
+  // Beside one of your mines, turning with the mouse
+  mineCamera(m) {
+    const cam = this.camera, v = this.view, pitch = clamp(v.pitch, -1.1, 0.7), cp = Math.cos(pitch), back = m.over ? 26 : 1.5 + v.dist * 0.006;
+    cam.position.set(m.x - Math.sin(v.yaw) * cp * back, m.y - Math.sin(pitch) * back, m.z + Math.cos(v.yaw) * cp * back);
+    cam.position.y = Math.min(-0.8, Math.max(cam.position.y, this.terrain.heightAt(cam.position.x, cam.position.z) + 0.6));
+    if (Math.abs(cam.fov - 50) > 0.05) { cam.fov = 50; cam.updateProjectionMatrix(); }
+    cam.lookAt(m.x, m.y, m.z);
+    this.focusReady = false;
+  }
+
   drawDrone(d, dt, seen) {
     const o = this.place('q' + d.i, createDrone, d, seen), u = o.userData, fx = this.effects, j = (k) => (Math.random() - 0.5) * k;
     u.animate(dt);
@@ -424,6 +447,7 @@ export class Stage {
         this.drawMissile(m, dt, seen);
       }
       for (const d of state.sd ?? []) this.drawDrone(d, dt, seen);
+      for (const m of state.mn ?? []) if (m.l !== 1) this.drawMine(m, seen);
       for (const d of state.dc) {
         this.drawPods(d, seen);
       }
@@ -454,10 +478,10 @@ export class Stage {
     this.rocketOn = 0;
     if (this.kill) this.killCamera(dt, this.kill);
     else if (this.scan) this.droneCamera(dt, this.scan, state.me);
-    else if (this.chase) this.chaseCamera(dt, this.chase);
+    else if (this.chase?.mine) { this.chaseFrom = null; this.mineCamera(this.chase); } else if (this.chase) this.chaseCamera(dt, this.chase);
     else if (camTarget) { this.chaseFrom = null; this.moveCamera(dt, camTarget); }
     this.eyeAt = camTarget;
-    const ride = this.kill ? !this.kill.over && this.kill.last : this.chase && !this.chase.over && this.chase;
+    const ride = this.kill ? !this.kill.over && this.kill.last : this.chase && !this.chase.over && !this.chase.mine && this.chase;
     if (ride && ride.y < 0 && this.time > (this.nextChirp ?? 0)) { // the torpedo's own seeker lights its way
       this.nextChirp = this.time + 1.5; this.sonar.scan(ride.x, ride.y, ride.z, 420, 0.8, false);
     }

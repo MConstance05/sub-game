@@ -94,6 +94,11 @@ export class Sound {
     for (let i = 0; i < 8; i++) { const f = 320 + Math.random() * 380; this.tone(f, 0.08, { gain: 0.03, to: f * 1.6, delay: 0.7 + i * 0.12 + Math.random() * 0.06 }); }
     this.tone(210, 3, { gain: 0.045, to: 520, type: 'triangle', delay: 1 });
   }
+  mine() { // a small hatch, a puff of air, then the ribs clicking open
+    this.tone(96, 0.22, { gain: 0.3, to: 58 }); this.hiss(0.8, { gain: 0.16, from: 700, to: 200, attack: 0.05, delay: 0.1 });
+    for (let i = 0; i < 6; i++) this.tone(900 + i * 40, 0.03, { gain: 0.03, type: 'triangle', delay: 1.7 + i * 0.09 });
+  }
+  minePing(own) { for (const d of [0, 0.22]) this.tone(own ? 1560 : 1700, 0.5, { gain: own ? 0.13 : 0.26, to: own ? 1520 : 1640, delay: d, echo: true }); }
   // near: 1 right here, 0 far away. Heard from under water, everything above it is dull and quiet
   eject(near) { // gas throwing the missile out of its tube
     const g = 0.15 + near * 0.6;

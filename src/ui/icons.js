@@ -4,6 +4,7 @@ export const icons = {
   missile: svg('<path d="M27 5c-6 0-11 3-14.5 7.500L7 13l-3 4 5 .8 5.2 5.2.8 5 4-3 .5-5.500C24 16 27 11 27 5zM8 22l-4 6 6-4z"/>'),
   decoy: svg('<circle cx="12" cy="19" r="6"/><circle cx="22" cy="11" r="4"/><circle cx="23" cy="22" r="2.6"/><circle cx="12" cy="7" r="2.2"/>'),
   scan: svg('<path d="M3 10.500c0-2 1.500-3.500 3.500-3.500H22l5-3v13l-5-3H6.500C4.500 14 3 12.500 3 10.500z"/><path d="M13 17 5 27M15.500 17v11M18 17l8 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
+  mine: svg('<path d="M13.5 9h5v18.500a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1zM14.300 7.500 15 3h2l.7 4.500z"/><path d="M13 10 3 14M19 10l10 4M13 11.500 6.500 19M19 11.500 25.500 19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>'),
   ping: svg('<circle cx="16" cy="16" r="3"/><path d="M16 8a8 8 0 0 1 8 8M16 3a13 13 0 0 1 13 13M16 24a8 8 0 0 1-8-8M16 29A13 13 0 0 1 3 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'),
   repair: svg('<path d="M28 9.5 23.5 14 18 8.5 22.5 4a8 8 0 0 0-10 10.500L3.6 23.400a3.5 3.5 0 0 0 5 5L17.5 19.500A8 8 0 0 0 28 9.500z"/>'),
   blow: svg('<path d="M16 3l8 9h-5v7h-6v-7H8z"/><path d="M4 23c3 0 3 2 6 2s3-2 6-2 3 2 6 2 3-2 6-2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),

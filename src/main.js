@@ -4,7 +4,7 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
 import { planFlight, hitsLand, SINK } from './sim/flight.js';
-import { THROTTLES, SCAN, SATELLITE, SUB, TORPEDO, MISSILE, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
+import { THROTTLES, SCAN, MINE, SATELLITE, SUB, TORPEDO, MISSILE, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
 import { Session } from './net/session.js';
 import { Interpolator } from './net/interp.js';
@@ -40,7 +40,7 @@ const play = { thr: 2, lock: null, suggest: null, chase: null, kill: null, scan:
 // ---- screens ---------------------------------------------------------------
 const CONTROLS = [
   ['W S', 'Speed up, slow down'], ['A D', 'Steer'], ['Space C', 'Rise, dive (hold)'], ['Mouse', 'Look and aim'], ['Wheel', 'Camera distance'], ['Right button', 'Zoom in'],
-  ['Left button or 1', 'Fire a torpedo at the locked target, or where you aim if none is locked'], ['2', 'Launch a missile at the locked target'], ['3', 'Drop a decoy'], ['4', 'Launch the SeaScan drone, then switch between it and your submarine. It follows your cursor and maps the sea floor'], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to another target'], ['V', 'Ride along with your torpedoes and missiles, newest first, or skip the kill cam'],
+  ['Left button or 1', 'Fire a torpedo at the locked target, or where you aim if none is locked'], ['2', 'Launch a missile at the locked target'], ['3', 'Drop a decoy'], ['4', 'Launch the SeaScan drone, then switch between it and your submarine. It follows your cursor and maps the sea floor'], ['5', 'Drop a sonar mine. It hangs where you leave it, pings when an enemy comes in range and explodes if they get really close'], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to another target'], ['V', 'Ride along with your torpedoes and missiles, newest first, then look at your mines. Also skips the kill cam'],
   ['F', 'Active sonar ping'], ['R', 'Damage control'], ['B', 'Emergency surface'], ['M', 'Large map'], ['G', 'Full screen on or off'], ['Esc', 'Menu'],
 ];
 const controlsHtml = () => `<dl class="controls">${CONTROLS.map(([k, v]) => `<div><dt>${k.split(' ').length <= 2 && !/button|Mouse|Wheel/.test(k) ? k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('') : `<kbd>${k}</kbd>`}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
@@ -51,6 +51,7 @@ const TIPS = `<ul class="tips">
   <li><b>A ping finds everyone nearby</b> and lights up the sea floor, but shows everyone where you are. It gets darker the deeper you go, and by 300 m a ping is the only way to see.</li>
   <li><b>Come up for a satellite report.</b> Hold at ${SUB.periscopeDepth} m or shallower for ${SATELLITE.time} seconds to see roughly where everyone is. Your mast can be spotted from ${(SATELLITE.spotRange / 1000).toFixed(1)} km.</li>
   <li><b>Missiles</b> need you at ${SUB.missileDepth} m or shallower, and the launch gives you away. They explode if an island is in the way.</li>
+  <li><b>Mines hear fast boats from ${MINE.far} m,</b> but a creeping one only from ${MINE.near} m. If one finds you, its second ping gives you its exact place. Lock it with X and clear it with a torpedo, from more than ${MINE.fuse} m away.</li>
   <li><b>Where you are hit matters.</b> A hit at the stern breaks the engine or steering, one at the bow breaks the sonar or torpedo tubes.</li>
   <li><b>After ${ROUND.sweepStart / 60} minutes</b> sweeps start revealing every submarine.</li></ul>`;
 
@@ -226,7 +227,9 @@ function noteContacts(m) {
     play.contacts.set(c.k, { ...c, seen: now, lost: false });
     live.add(c.k);
   }
-  for (const [k, c] of play.contacts) if (!live.has(k)) { if (c.l === 1 || now - c.seen > 25 || play.sunk.has(k)) play.contacts.delete(k); else c.lost = true; }
+  // Enemy mines whose exact place you know can be targeted like a submarine
+  if (m.me?.alive) for (const q of m.mn) if (q.l === 2 && !q.o) { const k = `m${q.i}`; play.contacts.set(k, { k, mine: true, l: 2, x: q.x, y: q.y, z: q.z, h: 0, v: 0, hull: 100, seen: now, lost: false }); live.add(k); }
+  for (const [k, c] of play.contacts) if (!live.has(k)) { if (c.mine || c.l === 1 || now - c.seen > 25 || play.sunk.has(k)) play.contacts.delete(k); else c.lost = true; }
   if (play.lock && !play.contacts.has(play.lock)) {
     // An unknown contact gets a new name once it is identified, so carry the lock across
     const same = locked && [...play.contacts.values()].find((c) => c.k !== play.lock && !c.lost && Math.hypot(c.x - locked.x, c.z - locked.z) < 350);
@@ -239,7 +242,7 @@ function noteContacts(m) {
 // Only contacts the sonar or a satellite has found are ever in this list.
 function suggestTarget(me) {
   if (!me?.alive) { play.suggest = null; return; }
-  const score = (c) => Math.hypot(c.x - me.x, c.z - me.z) / 1000 + (c.l === 1 ? 3 : 0) + Math.abs(wrapAngle(bearingTo(me.x, me.z, c.x, c.z) - me.h)) * 0.2 - (c.l === 2 ? (100 - c.hull) * 0.009 : 0);
+  const score = (c) => Math.hypot(c.x - me.x, c.z - me.z) / 1000 + (c.l === 1 ? 3 : 0) + (c.mine ? 6 : 0) + Math.abs(wrapAngle(bearingTo(me.x, me.z, c.x, c.z) - me.h)) * 0.2 - (c.l === 2 ? (100 - c.hull) * 0.009 : 0);
   let best = null, low = Infinity;
   for (const c of play.contacts.values()) {
     if (c.lost) continue;
@@ -248,7 +251,7 @@ function suggestTarget(me) {
   }
   play.suggest = best;
 }
-const contactName = (c) => (c.l === 1 ? (c.sat ? 'satellite contact' : 'unknown contact') : round.players.find((p) => p.id === c.k)?.name ?? 'contact');
+const contactName = (c) => (c.mine ? 'mine' : c.l === 1 ? (c.sat ? 'satellite contact' : 'unknown contact') : round.players.find((p) => p.id === c.k)?.name ?? 'contact');
 function lockSuggested() {
   if (play.lock && (play.lock === play.suggest || !play.suggest)) { play.lock = null; sound.click(); return; } // free aim again
   if (!play.suggest) { refuse('No target detected'); return; }
@@ -278,7 +281,7 @@ function intercept(me, c) {
 }
 
 const NAMES = { engine: 'engine', sonar: 'sonar', tubes: 'torpedo tubes', rudder: 'steering' };
-const CAUSES = { torpedo: 'a torpedo', missile: 'a missile', flooding: 'flooding', collision: 'a collision', grounding: 'running aground', 'crush depth': 'diving too deep', abandoned: 'leaving the match' };
+const CAUSES = { torpedo: 'a torpedo', missile: 'a missile', mine: 'a mine', flooding: 'flooding', collision: 'a collision', grounding: 'running aground', 'crush depth': 'diving too deep', abandoned: 'leaving the match' };
 function onEvent(e) {
   const fx = stage.effects, ear = stage.camera.position;
   const near = (x, y, z) => clamp(1 - Math.hypot(x - ear.x, y - ear.y, z - ear.z) / 1500, 0, 1);
@@ -296,6 +299,10 @@ function onEvent(e) {
       if (e.why !== 'flat') { fx.burst('bubble', 120, e.x, e.y, e.z, 9, 0.7, 3, { up: 3, alpha: 0.7, spread: 2 }); fx.burst('soot', 8, e.x, e.y, e.z, 5, 2, 2, { growth: 1.6, alpha: 0.3 }); }
       if (mine) { rideDrone(false); if (interp.latest?.me?.alive) hud.note({ flat: 'SeaScan battery is flat', wrecked: 'SeaScan destroyed' }[e.why] ?? 'SeaScan lost', 'ribbons', 4000, e.why === 'flat' ? '' : 'bad'); }
       break;
+    case 'mine': sound.mine(); if (!play.mined) { play.mined = true; hud.note('Mine away. Press V to look at it', 'feed', 6000); } break;
+    case 'minePing': stage.minePing(e); sound.minePing(true); hud.note('A mine has found an enemy', 'ribbons', 3500, 'good'); break;
+    case 'minePinged': fx.ping(e.x, e.y, e.z, false, 650); sound.minePing(false); hud.note(e.n === 1 ? 'Pinged by a mine. Its rough position is marked' : e.n === 2 ? 'Pinged again. The mine is located, and you can target it' : 'Pinged by a mine again', 'feed', 7000, 'warn'); break;
+    case 'mineEnd': fx.burst('bubble', 60, e.x, e.y, e.z, 7, 0.5, 3, { up: 3, alpha: 0.7, spread: 1 }); hud.note(mine ? 'One of your mines was destroyed' : 'Mine destroyed', 'ribbons', 4000, mine ? 'bad' : 'good'); break;
     case 'splash': fx.splash(e.x, e.z); break;
     case 'breach': fx.breach(e.x, e.z); sound.breach(near(e.x, 0, e.z), stage.under); break;
     case 'launch':
@@ -324,7 +331,7 @@ function onEvent(e) {
         stage.shake = 1.5; sound.hit();
         const parts = [...e.broken.map((k) => NAMES[k]), ...(e.flood ? ['flooding'] : [])];
         hud.note(`Hit by ${CAUSES[e.k]}: ${e.d}% damage${parts.length ? `<small>${parts.join(', ')}</small>` : ''}`, 'ribbons', 5000, 'bad');
-      } else { hud.note(`${e.k === 'missile' ? 'Missile' : 'Torpedo'} hit: ${e.d}%${e.broken.length ? `<small>${e.broken.map((k) => NAMES[k]).join(', ')} damaged</small>` : ''}`, 'ribbons', 5000, 'good'); sound.good(); }
+      } else { hud.note(`${{ missile: 'Missile', mine: 'Mine' }[e.k] ?? 'Torpedo'} hit: ${e.d}%${e.broken.length ? `<small>${e.broken.map((k) => NAMES[k]).join(', ')} damaged</small>` : ''}`, 'ribbons', 5000, 'good'); sound.good(); }
       break;
     case 'sunk': {
       play.sunk.add(e.id); stage.echoes.drop(e.id); play.contacts.delete(e.id);
@@ -411,7 +418,9 @@ function fireMissile() {
   if (!play.watched) hud.note('Press V to watch your missile', 'feed', 6000);
 }
 
-const ownWeapons = () => { const s = interp.latest; return s ? [...s.tp, ...s.ml].filter((q) => q.o).sort((a, b) => b.i - a.i) : []; };
+// What V steps through: torpedoes and missiles, newest first, then mines
+const ownWeapons = () => { const s = interp.latest, own = (l) => l.filter((q) => q.o).sort((a, b) => b.i - a.i); return s ? [...own([...s.tp, ...s.ml]), ...own(s.mn)] : []; };
+const nextWeapon = () => { const l = ownWeapons(); if (!play.chase) return l[0]; const k = l.findIndex((q) => q.i === play.chase.id); return k < 0 ? l.find((q) => play.chase.mine ? q.l && q.i < play.chase.id : q.l || q.i < play.chase.id) : l[k + 1]; };
 
 const KEYS = {
   Digit4: droneKey,
@@ -419,6 +428,7 @@ const KEYS = {
   KeyS: () => { if (play.scan) return; play.thr = Math.max(0, play.thr - 1); sound.click(); },
   Digit1: fireTorpedo, Digit2: fireMissile,
   Digit3: () => { const m = interp.latest?.me; if (m?.dec <= 0) refuse('No decoys left'); else if (m?.dcd > 0) refuse('Decoy not ready'); else act('decoy'); },
+  Digit5: () => { const m = interp.latest?.me; if (!m?.alive || interp.latest.now < 0) return; if (m.mn <= 0) refuse(round.practice ? 'All 4 mines are out' : 'No mines left'); else if (m.ncd > 0) refuse('Mine not ready'); else act('mine'); },
   KeyF: () => { const m = interp.latest?.me; if (m?.sys[1] > 0) refuse('Sonar is damaged'); else if (m?.pcd > 0) refuse('Ping is recharging'); else act('ping'); },
   KeyR: () => { const m = interp.latest?.me; if (m?.rcd > 0) refuse('Damage control is recharging'); else act('repair'); },
   KeyB: () => { if (interp.latest?.me?.bcd > 0) refuse('Emergency surface is recharging'); else act('blow'); },
@@ -427,9 +437,10 @@ const KEYS = {
     rideDrone(false);
     if (play.kill) { play.skipped = play.kill.id; play.kill = null; return; }
     // Newest first, then the next older one, then back to the submarine
-    const mine = ownWeapons().filter((q) => !play.chase || q.i < play.chase.id)[0];
-    if (!mine) { if (play.chase) play.chase = null; else refuse('You have no torpedo or missile in the water'); return; }
-    play.chase = { id: mine.i, last: mine, at: performance.now(), missile: mine.f !== undefined }; play.watched = true;
+    const mine = nextWeapon();
+    if (!mine) { if (play.chase) play.chase = null; else refuse('You have no torpedo, missile or mine in the water'); return; }
+    play.chase = { id: mine.i, last: mine, at: performance.now(), missile: mine.f !== undefined, mine: !!mine.l };
+    if (mine.l) stage.view.pitch = -0.12; play.watched = true;
   },
   KeyM: () => hud.toggleMap(),
 };
@@ -517,7 +528,7 @@ function idleFrame(dt) {
   stage.update(dt, idleState, target.set(idleState.me.x, idleState.me.y, idleState.me.z));
   sound.ambience({ on: false, speed: 0, under: false });
 }
-const idleState = { now: 0, me: { x: -60, y: -SUB.surfaceDepth, z: 330, h: -0.9, p: 0, r: 0, v: 7, vy: 0, rud: 0, alive: true }, c: [], tp: [], ml: [], dc: [] };
+const idleState = { now: 0, me: { x: -60, y: -SUB.surfaceDepth, z: 330, h: -0.9, p: 0, r: 0, v: 7, vy: 0, rud: 0, alive: true }, c: [], tp: [], ml: [], dc: [], mn: [] };
 
 function gameFrame(dt, t) {
   const s = interp.sample(t / 1000), me = s?.me;
@@ -539,10 +550,10 @@ function gameFrame(dt, t) {
     if (play.sunk.has(play.kill.target)) { if (!play.kill.over) Object.assign(play.kill, { over: true, at: t }); if (t - play.kill.at > 8000) play.kill = null; } else if (t - play.kill.at > 250) play.kill = null;
   }
   if (play.chase) {
-    const m = (play.chase.missile ? s?.ml : s?.tp)?.find((q) => q.i === play.chase.id);
+    const m = (play.chase.mine ? s?.mn : play.chase.missile ? s?.ml : s?.tp)?.find((q) => q.i === play.chase.id);
     if (m) Object.assign(play.chase, { last: m, at: t }); else if (t - play.chase.at > 2600) play.chase = null; // stay for the impact
   }
-  stage.chase = play.chase && { ...play.chase.last, ...(play.chase.missile ? { f: play.chase.at === t ? play.chase.last.f : 4 } : { over: play.chase.at !== t }) };
+  stage.chase = play.chase && { ...play.chase.last, ...(play.chase.mine ? { mine: true, over: play.chase.at !== t } : play.chase.missile ? { f: play.chase.at === t ? play.chase.last.f : 4 } : { over: play.chase.at !== t }) };
   const prey = play.kill && s.c.find((c) => c.k === play.kill.target && c.l === 2);
   if (prey) Object.assign(play.kill, { prey: { x: prey.x, y: prey.y, z: prey.z }, preyH: prey.h });
   stage.kill = play.kill;
@@ -555,7 +566,7 @@ function gameFrame(dt, t) {
   const aim = me?.alive && s.now >= 0 ? handAim(me) : null;
 
   if (play.kill) hud.alert('kill', play.kill.over ? 'Target destroyed · V to return' : 'Kill shot · V to skip', 'ok');
-  else if (play.chase) hud.alert('chase', `Watching your ${play.chase.missile ? 'missile' : 'torpedo'} · V ${ownWeapons().some((q) => q.i < play.chase.id) ? 'for the next one' : 'to return'}`, 'ok');
+  else if (play.chase) hud.alert('chase', `Watching your ${play.chase.mine ? 'mine' : play.chase.missile ? 'missile' : 'torpedo'} · V ${nextWeapon() ? 'for the next one' : 'to return'}`, 'ok');
   else if (riding) hud.alert('scan', riding.f < 1 ? 'SeaScan launching' : `SeaScan ${Math.round(riding.y - terrain.heightAt(riding.x, riding.z))} m above the sea floor · battery ${Math.ceil(SCAN.life + SCAN.launch - riding.age)} s · 4 to return`, 'ok');
   if (status) hud.alert('net', esc(status));
   if (playing() && !document.pointerLockElement) hud.alert('click', 'Click to take the helm', 'ok');

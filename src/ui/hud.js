@@ -1,16 +1,16 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
-import { THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, DECOY, PING, SCAN, DAMAGE_CONTROL, BLOW, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
+import { THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, DECOY, PING, SCAN, MINE, DAMAGE_CONTROL, BLOW, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
 import { icons } from './icons.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const AMBER = '#ffc452', RED = '#ff5a45', WHITE = '#e9f1f3', OWN = '#7fe3c4';
+const AMBER = '#ffc452', RED = '#ff5a45', WHITE = '#e9f1f3', OWN = '#7fe3c4', ICE = '#9fd8ff';
 const FONT = '"Barlow Condensed", "Arial Narrow", sans-serif';
 const deg3 = (a) => String(Math.round(((a * 180) / Math.PI + 360) % 360) % 360).padStart(3, '0');
 export const km = (m) => (m / 1000).toFixed(m < 9950 ? 1 : 0) + ' km';
 const DEPTH_MAX = 440;
 
 const SLOTS = [
-  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Missile'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone'],
+  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Missile'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone'], ['mine', '5', 'Sonar mine'],
   ['ping', 'F', 'Active ping'], ['repair', 'R', 'Damage control'], ['blow', 'B', 'Emergency surface'],
 ];
 
@@ -133,6 +133,7 @@ export class Hud {
     this.slot('decoy', me.dec, me.dcd / DECOY.cooldown, me.dec > 0 && me.dcd === 0);
     this.slot('scan', drone ? Math.ceil(SCAN.life + SCAN.launch - drone.age) : '', drone ? 1 - (SCAN.life + SCAN.launch - drone.age) / SCAN.life : me.xcd / SCAN.reload, !!drone || me.xcd === 0);
     this.slots.scan.el.classList.toggle('out', !!drone);
+    this.slot('mine', me.mn, me.ncd / MINE.cooldown, me.mn > 0 && me.ncd === 0);
     this.slot('ping', '', me.pcd / PING.cooldown, me.pcd === 0 && me.sys[1] <= 0);
     const broken = me.fl > 0 || me.sys.some((q) => q > 0);
     this.slot('repair', me.rt > 0 ? 'working' : '', me.rcd / DAMAGE_CONTROL.cooldown, me.rcd === 0 && broken);
@@ -195,6 +196,7 @@ export class Hud {
     g.strokeStyle = 'rgba(255,90,69,0.55)'; g.beginPath(); g.arc(w / 2, w / 2, WORLD.battleRadius * s, 0, 7); g.stroke();
 
     const color = (id) => players.find((p) => p.id === id)?.color ?? WHITE;
+    for (const q of state?.mn ?? []) if (q.o) { g.strokeStyle = 'rgba(159,216,255,0.4)'; g.fillStyle = 'rgba(159,216,255,0.05)'; g.beginPath(); g.arc(X(q.x), X(q.z), MINE.far * s, 0, 7); g.fill(); g.stroke(); }
     if (me?.alive) {
       const from = riding ?? me, x = X(from.x), y = X(from.z);
       const cone = g.createRadialGradient(x, y, 0, x, y, 900 * s); cone.addColorStop(0, 'rgba(255,255,255,0.3)'); cone.addColorStop(1, 'rgba(255,255,255,0)');
@@ -202,10 +204,16 @@ export class Hud {
       g.strokeStyle = 'rgba(127,227,196,0.55)'; g.setLineDash([4, 4]); g.beginPath(); g.arc(X(me.x), X(me.z), (350 + 2400 * me.n) * s, 0, 7); g.stroke(); g.setLineDash([]);
     }
     for (const q of contacts) {
+      if (q.mine) continue;
       const x = X(q.x), y = X(q.z);
       g.globalAlpha = q.lost ? 0.45 : 1;
       if (q.l === 1) { g.strokeStyle = AMBER; g.fillStyle = 'rgba(255,196,82,0.14)'; g.beginPath(); g.arc(x, y, Math.max(5, q.err * s), 0, 7); g.fill(); g.stroke(); g.fillStyle = AMBER; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', x, y + 0.5); } else this.mapSub(g, x, y, q.h, color(q.k));
       g.globalAlpha = 1;
+    }
+    for (const q of state?.mn ?? []) {
+      if (!q.l) continue;
+      if (q.l === 1) { g.strokeStyle = RED; g.fillStyle = 'rgba(255,90,69,0.14)'; g.setLineDash([3, 3]); g.beginPath(); g.arc(X(q.x), X(q.z), Math.max(5, q.err * s), 0, 7); g.fill(); g.stroke(); g.setLineDash([]); }
+      this.mineMark(g, X(q.x), X(q.z), this.bigMap ? 6 : 4, q.o ? ICE : RED);
     }
     for (const t of state?.tp ?? []) { g.fillStyle = t.o ? OWN : RED; g.save(); g.translate(X(t.x), X(t.z)); g.rotate(t.h); g.fillRect(-1, -4, 2, 8); g.restore(); }
     for (const m of state?.ml ?? []) { g.strokeStyle = m.o ? OWN : RED; g.lineWidth = 2; g.beginPath(); g.arc(X(m.x), X(m.z), 3.5, 0, 7); g.stroke(); g.lineWidth = 1; }
@@ -218,6 +226,11 @@ export class Hud {
     g.save(); g.translate(x, y); g.rotate(h); g.scale(k, k);
     g.beginPath(); g.moveTo(0, -8); g.lineTo(4.5, 6); g.lineTo(0, 3.5); g.lineTo(-4.5, 6); g.closePath();
     g.lineWidth = own ? 2.5 : 1.5; g.strokeStyle = own ? '#fff' : 'rgba(0,0,0,0.85)'; g.stroke(); g.fillStyle = col; g.fill(); g.restore();
+  }
+  // A sonar mine: a small dot under an umbrella of three strokes
+  mineMark(g, x, y, r, col) {
+    const draw = () => { g.beginPath(); for (const a of [-1, 0, 1]) { g.moveTo(x + a * r * 0.45, y - r * 0.5); g.lineTo(x + a * r * 1.15, y - r * (1.35 - 0.45 * Math.abs(a))); } g.moveTo(x + r * 0.5, y + r * 0.2); g.arc(x, y + r * 0.2, r * 0.5, 0, 7); g.stroke(); };
+    g.lineWidth = 3.4; g.strokeStyle = 'rgba(4,14,20,0.6)'; draw(); g.lineWidth = 1.5; g.strokeStyle = col; draw(); g.fillStyle = col; g.fill(); g.lineWidth = 1;
   }
   toggleMap() { this.bigMap = !this.bigMap; this.r.map.classList.toggle('large', this.bigMap); this.resize(); }
 
@@ -258,9 +271,9 @@ export class Hud {
     const from = me ?? stage.camera.position;
 
     for (const q of contacts) {
-      const pl = players.find((o) => o.id === q.k), col = q.l === 1 ? AMBER : pl?.color ?? WHITE;
+      const pl = players.find((o) => o.id === q.k), col = q.mine ? RED : q.l === 1 ? AMBER : pl?.color ?? WHITE;
       const range = Math.hypot(q.x - from.x, q.z - from.z), mine = q.k === lock;
-      stage.project(q.x, q.y + (q.l === 2 ? 14 : 0), q.z, p);
+      stage.project(q.x, q.y + (q.l === 2 && !q.mine ? 14 : 0), q.z, p);
       if (!p.on) { if (mine) this.edgeArrow(g, W, H, p, col); continue; }
       const known = q.l === 2, offered = q.k === suggest && !spectating;
       g.globalAlpha = q.lost ? 0.5 : 1;
@@ -268,16 +281,25 @@ export class Hud {
         g.strokeStyle = AMBER; g.lineWidth = 1.3; g.setLineDash([5, 5]); g.beginPath(); g.arc(p.x, p.y, clamp((q.err / Math.max(range, 1)) * (H / 1.1), 14, 120), 0, 7); g.stroke(); g.setLineDash([]);
       }
       if (mine || offered) this.corners(g, p.x, p.y, mine ? this.lockOn(q.k) : 0);
-      this.diamond(g, p.x, p.y, 7, col, mine);
-      if (known && !q.lost) {
+      if (q.mine) this.mineMark(g, p.x, p.y, 8, RED); else this.diamond(g, p.x, p.y, 7, col, mine);
+      if (known && !q.lost && !q.mine) {
         g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(p.x - 32, p.y - 58, 64, 2.5);
         g.fillStyle = q.hull > 60 ? '#5fe39a' : q.hull > 30 ? AMBER : RED; g.fillRect(p.x - 32, p.y - 58, (64 * q.hull) / 100, 2.5);
       }
-      text(known ? pl?.name ?? 'Contact' : q.sat ? 'Satellite report' : 'Unknown', p.x, p.y - 70, WHITE, 14, 500);
-      text(km(range), p.x, p.y + 62, WHITE, 13, 500);
+      text(q.mine ? 'Mine' : known ? pl?.name ?? 'Contact' : q.sat ? 'Satellite report' : 'Unknown', p.x, p.y - (q.mine ? 21 : 70), WHITE, 14, 500);
+      text(km(range), p.x, p.y + (q.mine ? 20 : 62), WHITE, 13, 500);
       g.globalAlpha = 1;
     }
 
+    for (const q of state?.mn ?? []) { // your own mines, and any you know only roughly
+      if (!(q.o || q.l === 1)) continue;
+      stage.project(q.x, q.y, q.z, p);
+      if (!p.on) continue;
+      const range = Math.hypot(q.x - from.x, q.y - from.y, q.z - from.z), col = q.o ? ICE : RED;
+      if (q.o && range < 6) continue; // looking right at it
+      if (q.l === 1) { g.strokeStyle = RED; g.lineWidth = 1.3; g.setLineDash([5, 5]); g.beginPath(); g.arc(p.x, p.y, clamp((q.err / Math.max(range, 1)) * (H / 1.1), 14, 160), 0, 7); g.stroke(); g.setLineDash([]); }
+      this.mineMark(g, p.x, p.y, 7, col); text(q.o ? km(range) : `Mine near here ${km(range)}`, p.x, p.y + 17, col, 13, 500);
+    }
     for (const t of state?.tp ?? []) {
       stage.project(t.x, t.y, t.z, p);
       const range = Math.hypot(t.x - from.x, t.y - from.y, t.z - from.z), col = t.o ? OWN : RED;
@@ -346,7 +368,7 @@ export class Hud {
     g.globalAlpha = 1;
     if (me) {
       const x = at(me.h); if (x !== null) { g.fillStyle = OWN; g.beginPath(); g.moveTo(x, y + 1); g.lineTo(x - 5, y - 7); g.lineTo(x + 5, y - 7); g.fill(); }
-      for (const q of contacts) { const b = at(bearingTo(me.x, me.z, q.x, q.z)); if (b !== null) { g.fillStyle = q.l === 1 ? AMBER : players.find((o) => o.id === q.k)?.color ?? WHITE; g.beginPath(); g.arc(b, y - 4, 3.5, 0, 7); g.fill(); } }
+      for (const q of contacts) { const b = at(bearingTo(me.x, me.z, q.x, q.z)); if (b !== null) { g.fillStyle = q.mine ? RED : q.l === 1 ? AMBER : players.find((o) => o.id === q.k)?.color ?? WHITE; g.beginPath(); g.arc(b, y - 4, 3.5, 0, 7); g.fill(); } }
     }
     g.font = `700 15px ${FONT}`; g.fillStyle = '#fff'; g.fillText(deg3(yaw), cx, y + 38);
     g.shadowBlur = 0;
