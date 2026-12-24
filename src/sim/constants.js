@@ -56,11 +56,11 @@ export const TORPEDO = {
   lag: 2, blind: 80, recover: 3, knuckle: 3, again: 26,
 };
 // The Needle: a rocket torpedo that runs inside a bubble of its own gas, so nothing but its nose touches the water. More
-// than twice as fast, but it turns in a circle five times as wide, has no wire, barely looks to the side and does not
+// than twice as fast, but it turns in a circle about four times as wide, has no wire, barely looks to the side and does not
 // come round again after a miss. It leaves the tube slowly, points itself the right way, and only then lights its rocket.
 export const NEEDLE = {
-  ...TORPEDO, speed: 130, life: 26, enableRun: 100, tooClose: 350, turnRate: 0.2, homingTurnRate: 0.2, seekerCone: 0.45,
-  lag: 2, blind: 380, again: 5, swing: 0.75, coast: 3.2, thrust: 75, heard: 3500, // swing: how fast it points itself before the rocket lights, at the latest after `coast` seconds
+  ...TORPEDO, speed: 130, life: 26, enableRun: 100, tooClose: 350, turnRate: 0.27, homingTurnRate: 0.27, seekerCone: 0.55,
+  lag: 1.6, blind: 345, again: 5, swing: 0.75, coast: 3.2, thrust: 75, heard: 3500, // swing: how fast it points itself before the rocket lights, at the latest after `coast` seconds
 };
 export const torpedoOf = (load) => (LOADS[load] === 'needle' ? NEEDLE : TORPEDO);
 // The shooter's camera rides with a torpedo that is this close and certain to sink its target

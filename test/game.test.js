@@ -1233,7 +1233,7 @@ test('a Needle points itself, lights its rocket, runs far faster than a torpedo,
   g.action('a', { a: 'torpedo', hdg: 0.3, depth: 60 }); const [t] = g.torpedoes; assert.ok(!t.wire);
   run(g, 0.5); assert.ok(!t.lit && t.v < 25); assert.equal(g.snapshotFor('a').tp[0].nd, 1);
   run(g, 4); assert.ok(t.lit && t.v > 120); assert.equal(g.snapshotFor('a').tp[0].nd, 2);
-  const h = t.hdg; Object.assign(t, { cmd: h + 1.5, to: null }); run(g, 1); const turned = Math.abs(wrapAngle(t.hdg - h)); assert.ok(130 / turned > 5 * (TORPEDO.speed / TORPEDO.turnRate) - 30, `${130 / turned}`);
+  const h = t.hdg; Object.assign(t, { cmd: h + 1.5, to: null }); run(g, 1); const turned = Math.abs(wrapAngle(t.hdg - h)); const wider = 130 / turned / (TORPEDO.speed / TORPEDO.turnRate); assert.ok(wider > 3.6 && wider < 4.2, `${wider}`);
   t.target = 'b'; g.shake(t); assert.equal(t.search, null);
 });
 
