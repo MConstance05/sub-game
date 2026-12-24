@@ -49,6 +49,7 @@ export class Hud {
     this.bigMap = false; this.mapAt = { x: 0, z: 0 };
     this.chart = this.drawChart(terrain);
     this.last = {};
+    document.fonts?.addEventListener?.('loadingdone', () => { this.gaugeKey = null; });
     this.resize();
   }
 
@@ -56,6 +57,7 @@ export class Hud {
     const d = Math.min(window.devicePixelRatio || 1, 2);
     this.dpr = d;
     this.overlay.width = window.innerWidth * d; this.overlay.height = window.innerHeight * d;
+    this.gaugeKey = null; this.mapDrawn = 0;
     for (const k of ['map', 'gauge']) { const c = this.r[k], b = c.getBoundingClientRect(); if (b.width) { c.width = b.width * d; c.height = b.height * d; } }
   }
 
@@ -159,6 +161,9 @@ export class Hud {
     g.setTransform(d, 0, 0, d, 0, 0);
     const w = c.width / d, h = c.height / d, top = 14, bot = h - 14, x = w - 34;
     const y = (dep) => top + (clamp(dep, 0, DEPTH_MAX) / DEPTH_MAX) * (bot - top);
+    const floor = -terrain.heightAt(me.x, me.z), key = [w, h, d, ...[y(floor), y(-me.oy), y(-me.y)].map((q) => Math.round(q * d * 2))].join();
+    if (this.gaugeKey === key) return; // nothing has moved by half a pixel
+    this.gaugeKey = key;
     g.clearRect(0, 0, w, h);
     g.fillStyle = 'rgba(8,24,33,0.6)'; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(4,14,20,0.7)'; g.fillRect(x, top, 22, bot - top);
@@ -166,7 +171,6 @@ export class Hud {
     g.fillStyle = 'rgba(159,216,255,0.28)'; g.fillRect(x, y(SUB.missileDepth), 22, y(ANTI.depth) - y(SUB.missileDepth));
     g.fillStyle = 'rgba(233,241,243,0.45)'; g.fillRect(x, y(0), 22, y(SUB.periscopeDepth) - y(0));
     g.fillStyle = 'rgba(255,90,69,0.4)'; g.fillRect(x, y(SUB.crushDepth), 22, bot - y(SUB.crushDepth));
-    const floor = -terrain.heightAt(me.x, me.z);
     g.fillStyle = '#7d705a'; g.fillRect(x, y(floor), 22, bot - y(floor));
     g.font = `500 12px ${FONT}`; g.textAlign = 'right'; g.textBaseline = 'middle';
     g.shadowColor = 'rgba(0,0,0,0.8)'; g.shadowBlur = 3;
@@ -187,6 +191,10 @@ export class Hud {
   drawMap({ me, contacts, state, yaw, players, meId, survey, riding }) {
     const c = this.r.map, g = c.getContext('2d'), d = this.dpr;
     if (!c.width) return;
+    // 25 times a second is plenty for a small chart. The large one has a pointer on it, so it keeps up with the mouse
+    const now = performance.now();
+    if (!this.bigMap && now - (this.mapDrawn ?? 0) < 38) return;
+    this.mapDrawn = now;
     const w = c.width / d, s = w / (WORLD.hardRadius * 2);
     g.setTransform(d, 0, 0, d, 0, 0);
     const X = (x) => (x + WORLD.hardRadius) * s;

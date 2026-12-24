@@ -133,9 +133,10 @@ export function createEchoes(scene, terrain, sonar) {
             q.o.material.uniforms.uWorn.value = w[1];
           }
         }
-        q.o.visible = true;
+        q.o.visible = q.shown = true;
       }
     },
+    show(under) { for (const q of lit.values()) if (q.o) q.o.visible = under && !!q.from && q.shown; },
     samples: () => [new THREE.Points(fishShape, free.t[0].material)],
     get lit() { return lit; },
     clear() { for (const key of [...lit.keys()]) drop(key); ping = null; },

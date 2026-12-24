@@ -49,7 +49,7 @@ export class Stage {
     this.snow = createSnow();
     this.scene.add(skyDome, this.ocean, this.shafts, this.snow);
     await step(0.25, 'Raising the islands');
-    const seabed = createSeabed(terrain);
+    const seabed = (this.seabed = createSeabed(terrain));
     this.scene.add(seabed);
     await step(0.6, 'Building the submarines');
     this.sonar = createSonar(this.scene, terrain, seabed.userData.rocks);
@@ -101,14 +101,15 @@ export class Stage {
     this.camera.updateProjectionMatrix();
   }
 
+  discard(o) { this.scene.remove(o); o.userData.dispose?.(); if (o.isPoints) o.geometry.dispose(); }
   clear() {
-    for (const o of this.objects.values()) { this.scene.remove(o); o.userData.dispose?.(); }
+    for (const o of this.objects.values()) this.discard(o);
     this.objects.clear();
     for (const w of this.wrecks) if (w.o) { this.scene.remove(w.o); w.o.userData.dispose(); }
     this.wrecks = []; this.breakup.clear(); this.doomed = null;
     for (const b of this.debris) this.scene.remove(b.o);
     for (const b of this.scraps) this.scene.remove(b.o);
-    this.debris = []; this.scraps = []; this.gone.clear(); this.scan = this.kill = this.chase = this.chaseFrom = null;
+    this.debris = []; this.scraps = []; this.gone.clear(); this.scan = this.kill = this.chase = this.chaseFrom = this.scanFrom = this.killFrom = this.chaseEnd = null; this.shake = this.rocketOn = this.nextChirp = 0;
     this.effects.clear(); this.clearDots(); this.waterline.clear(); this.side = 0;
     this.focusReady = false;
   }
@@ -392,14 +393,14 @@ export class Stage {
     u.age = Math.max(u.age, d.age);
   }
 
-  drawMine(m, seen) {
+  drawMine(m, dt, seen) {
     const p = this.camera.position, far = Math.hypot(m.x - p.x, m.y - p.y, m.z - p.z);
     if (far > 160 && m.age > 6) return; // a metre tall: nothing to see from here
     const o = this.place('n' + m.i, createMine, m, seen), open = clamp((m.age - 1.6) / 1.9, 0, 1), sway = this.time * 0.7 + m.i, fx = this.effects, j = (k) => (Math.random() - 0.5) * k;
     if (o.userData.open !== open) { o.userData.open = open; o.userData.pose(open); }
     o.position.y += Math.sin(sway) * 0.03; o.rotation.x = Math.sin(sway * 0.8) * 0.025 + Math.max(0, 1 - m.age / 2.5) * 0.9; o.rotation.z = Math.cos(sway * 0.63) * 0.025;
     const rate = m.age < 1 ? 1.6 : m.age < 4 ? 0.7 : 0.03; // air shaken off as it leaves and as the ribs unfold
-    for (let n = rate; Math.random() < n; n--) fx.emit('bubble', m.x + j(0.7), m.y + j(0.9), m.z + j(0.7), j(0.3), 0.5, j(0.3), 0.012 + Math.random() * 0.035, 1.5 + Math.random() * 1.5, 0.4, 0.7);
+    for (let n = rate * dt * 60; Math.random() < n; n--) fx.emit('bubble', m.x + j(0.7), m.y + j(0.9), m.z + j(0.7), j(0.3), 0.5, j(0.3), 0.012 + Math.random() * 0.035, 1.5 + Math.random() * 1.5, 0.4, 0.7);
   }
 
   // Beside one of your mines, turning with the mouse
@@ -479,12 +480,12 @@ export class Stage {
       }
       for (const m of state.an ?? []) this.drawDart(m, dt, seen);
       for (const d of state.sd ?? []) this.drawDrone(d, dt, seen);
-      for (const m of state.mn ?? []) if (m.l !== 1) this.drawMine(m, seen);
+      for (const m of state.mn ?? []) if (m.l !== 1) this.drawMine(m, dt, seen);
       for (const d of state.dc) {
         this.drawPods(d, seen);
       }
     }
-    for (const [k, o] of this.objects) if (!seen.has(k)) { this.scene.remove(o); o.userData.dispose?.(); if (o.isPoints) o.geometry.dispose(); this.objects.delete(k); }
+    for (const [k, o] of this.objects) if (!seen.has(k)) { this.discard(o); this.objects.delete(k); }
 
     this.drift(dt);
     this.breakup.update(dt);
@@ -675,6 +676,9 @@ export class Stage {
     this.ocean.position.set(c.x, 0, c.z);
     this.shafts.userData.update(c);
     this.snow.visible = under;
+    if (!this.warm?.ready) return; // everything is drawn once first, so that it is on the graphics card
+    this.seabed.userData.show(under);
+    this.sonar.show(under); this.survey.show(under); this.echoes.show(under);
   }
 
   // The lens has just gone through the surface

@@ -4,6 +4,7 @@
 import { TICK_RATE, SNAPSHOT_RATE, MAX_PLAYERS, PLAYER_COLORS, ROUND, PRACTICE } from './constants.js';
 import { buildTerrain } from './terrain.js';
 import { Game } from './game.js';
+import { Slimmer } from '../net/slim.js';
 
 const terrain = buildTerrain();
 const RECONNECT_GRACE = 45_000;
@@ -39,6 +40,7 @@ export class Room {
       this.hostId ??= p.id;
     }
     conn.player = p;
+    conn.slim = new Slimmer(); // a new connection starts with a whole snapshot
     conn.room = this;
     this.send(p, { t: 'joined', code: this.code, id: p.id, token: p.token });
     this.sendLobby();
@@ -147,7 +149,7 @@ export class Room {
 
   sendSnapshots() {
     // A slow connection skips snapshots instead of building a backlog
-    for (const p of this.players) if (p.conn && !p.conn.busy) this.send(p, this.game.snapshotFor(p.id));
+    for (const p of this.players) if (p.conn && !p.conn.busy) this.send(p, p.conn.slim.pack(this.game.snapshotFor(p.id)));
   }
 
   endMatch(winner) {

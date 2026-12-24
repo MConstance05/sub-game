@@ -47,6 +47,7 @@ export function createEffects(scene) {
       uniform float uTime, uScale, uUnder; varying float vA, vK, vT, vD, vS, vM, vSoot, vFlat, vFar; ${SEEN}
       void main() {
         float age = uTime - aInfo.x, t = age / aInfo.y;
+        if (t > 1.0 || age < 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; } // not in use
         vK = aInfo.w; vSoot = step(7.5, vK); if (vK > 10.5) { vSoot = -1.0; vK = 2.0; } else if (vK > 9.5) { vSoot = 3.0; vK = 1.0; } else if (vK > 8.5) { vSoot = 2.0; vK = 3.0; } else if (vSoot > 0.5) vK = 2.0; // glow is a white flash, sheet is water running off a hull, mist is fine spray vT = t; vS = fract(aInfo.x * 7.13 + aInfo.z * 3.7);
         float drag = vK < 0.5 ? 1.9 : vK > 6.5 ? 1.2 : vK < 1.5 ? 0.25 : vK < 3.5 ? 1.1 : 0.7;
         vec3 p = position + aVel * (1.0 - exp(-drag * age)) / drag;
@@ -58,7 +59,6 @@ export function createEffects(scene) {
         else if (vK < 2.5) { p.y += age * 0.9; p.x += age * 1.5; }
         else if (vK < 3.5) p.y += age * 2.2;
         vA = aShape.y * (1.0 - smoothstep(0.45, 1.0, t)) * (vK > 1.5 && vK < 2.5 ? smoothstep(0.0, 0.1, age) : smoothstep(0.0, 0.06, t));
-        if (t > 1.0 || age < 0.0) vA = 0.0;
         if ((vK < 0.5 || vK > 6.5) && p.y > 0.3) vA = 0.0;
         if (vK > 6.5) { p.y += age * 7.5; p.x += sin(age * 2.6 + vS * 30.0) * 0.9; p.z += cos(age * 2.2 + vS * 20.0) * 0.7; if (p.y > -0.3) vA = 0.0; }
         if (vK > 0.5 && vK < 1.5 && p.y < -0.5) vA = 0.0;

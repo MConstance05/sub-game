@@ -270,7 +270,7 @@ export function createMissile() {
   };
   const wings = [hinge(k.wing, -0.4, Math.PI / 2), hinge(k.wing, -0.4, -Math.PI / 2)];
   const fins = [0, 1, 2, 3].map((i) => hinge(k.fin, 2.7, Math.PI / 4 + (i * Math.PI) / 2));
-  const scoop = add(new THREE.BoxGeometry(0.42, 0.34, 1.1), k.burnt, 0, -0.45, 1.5);
+  const scoop = add((k.scoop ??= new THREE.BoxGeometry(0.42, 0.34, 1.1)), k.burnt, 0, -0.45, 1.5);
   const flame = new THREE.Group(); flame.position.z = 5.3; g.add(flame);
   add(k.shroud, k.warm, 0, 0, 0, flame); add(k.core, k.hot, 0, 0, 0, flame);
   const halo = new THREE.Sprite(k.halo); halo.position.z = 1.2; flame.add(halo);

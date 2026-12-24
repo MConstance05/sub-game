@@ -72,7 +72,11 @@ export class Game {
       pingCd: 0, sat: 0, satCd: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0,
       noise: 0.1, transient: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, crushTick: 0, scars: [], prints: new Map(), scanCd: 0, mines: MINE.count, mineCd: 0,
     });
+    // Nobody still knows where a boat is that has only just arrived in place of one that was sunk
     this.contacts.set(id, new Map());
+    for (const seen of this.contacts.values()) seen.delete(id);
+    for (const o of this.subs.values()) o.prints.delete(id);
+    this.delayed = this.delayed.filter((p) => p.viewer !== id && p.target !== id);
     return this.subs.get(id);
   }
 
@@ -90,8 +94,6 @@ export class Game {
     const s = this.addSub(t.id, x, z, this.random() * Math.PI * 2 - Math.PI);
     Object.assign(s, { target: t, captain: this.captains?.[PRACTICE.targets.indexOf(t)] ?? pickCaptain(this), course: s.hdg });
     s.thr = PRACTICE.captains[s.captain].thr; s.v = THROTTLES[s.thr].f * SUB.vmax;
-    for (const seen of this.contacts.values()) seen.delete(t.id);
-    for (const o of this.subs.values()) o.prints.delete(t.id);
   }
 
   player() { return [...this.subs.values()].find((s) => !s.target); }
@@ -265,6 +267,8 @@ export class Game {
   // ---- the SeaScan drone ---------------------------------------------------
   launchDrone(s, m = {}) {
     if (s.scanCd > 0 || this.drones.some((d) => d.owner === s.id)) return;
+    const way = s.hdg + SCAN.out; // it needs open water in front of the tube
+    if ([65, 85, 110].some((f) => this.terrain.heightAt(s.x + Math.sin(way) * f, s.z - Math.cos(way) * f) > -12)) { this.emit({ e: 'scanNo' }, [s.id]); return; }
     const d = { id: this.nextId++, owner: s.id, age: 0, cmd: s.hdg, hdg: s.hdg, pitch: 0, x: 0, y: 0, z: 0, left: SCAN.life, manual: false, goal: null, lure: false, thr: SCAN.lure.throttle, rudCmd: 0, rud: 0, dive: 0, orderY: 0, vy: 0, circling: false, saw: new Map(), shown: new Map() };
     this.drones.push(d); this.sendDrone(d, m);
     this.moveDrone(d, 0);
@@ -280,7 +284,7 @@ export class Game {
       const right = T.x + Math.sin(SCAN.out) * run, ahead = -T.z + Math.cos(SCAN.out) * run, cp = Math.cos(s.pitch), sp = Math.sin(s.pitch), sin = Math.sin(s.hdg), cos = Math.cos(s.hdg);
       const f = ahead * cp - T.y * sp;
       Object.assign(d, { x: s.x + sin * f + cos * right, y: s.y + ahead * sp + T.y * cp, z: s.z - cos * f + sin * right, hdg: wrapAngle(s.hdg + SCAN.out), pitch: s.pitch, v: Math.max(0, s.v) + 23 * k });
-      if (this.terrain.heightAt(d.x, d.z) > d.y - 1.5) d.y = this.terrain.heightAt(d.x, d.z) + 1.5;
+      if (this.terrain.heightAt(d.x, d.z) > d.y - 1.5) d.y = Math.min(-1.5, this.terrain.heightAt(d.x, d.z) + 1.5);
       return;
     }
     // Going where its captain points or sent it, or else stopped and keeping watch
@@ -305,7 +309,12 @@ export class Game {
     else for (let k = 1; k < 16 && !clear(want); k++) want = course + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.4;
     if (d.lure) this.sailLure(d, want, want !== course, dt);
     else if (!idle) d.hdg = wrapAngle(d.hdg + clamp(wrapAngle(want - d.hdg) * 2.2, -SCAN.turn, SCAN.turn) * dt);
-    d.x += Math.sin(d.hdg) * d.v * dt; d.z -= Math.cos(d.hdg) * d.v * dt;
+    const nx = d.x + Math.sin(d.hdg) * d.v * dt, nz = d.z - Math.cos(d.hdg) * d.v * dt, shore = this.terrain.heightAt(nx, nz);
+    if (shore > -10 && shore > this.terrain.heightAt(d.x, d.z)) { // too shallow to go on: it stops short and swings round to the deepest water nearby
+      let low = Infinity, out = d.hdg;
+      for (let k = 0; k < 12; k++) { const a = (k * Math.PI) / 6, h = this.terrain.heightAt(d.x + Math.sin(a) * 45, d.z - Math.cos(a) * 45); if (h < low) { low = h; out = a; } }
+      d.v = 0; d.hdg = wrapAngle(d.hdg + clamp(wrapAngle(out - d.hdg), -SCAN.turn * dt, SCAN.turn * dt));
+    } else { d.x = nx; d.z = nz; }
     // Hold its height above the highest ground just ahead
     let floor = -1e3;
     for (const f of [0, 12, 26, 42]) floor = Math.max(floor, this.terrain.heightAt(d.x + Math.sin(d.hdg) * f, d.z - Math.cos(d.hdg) * f) - f * 0.1);
@@ -1099,7 +1108,7 @@ export class Game {
       if (all || c?.level === 2) {
         contacts.push({
           k: s.id, l: 2, x: r2(s.x), y: r2(s.y), z: r2(s.z), h: r3(s.hdg), p: r3(s.pitch), r: r3(s.roll),
-          v: r2(s.v), vy: r2(s.vy), hull: Math.ceil(s.hull), alive: s.alive, cav: s.cav, fl: s.flood > 0, sc: s.scars, ...(c && this.time - c.drone < 1 ? { dr: 1 } : {}),
+          v: r2(s.v), vy: r2(s.vy), hull: Math.ceil(s.hull), alive: s.alive, cav: s.cav, fl: s.flood > 0, sc: [...s.scars], ...(c && this.time - c.drone < 1 ? { dr: 1 } : {}),
         });
       } else if (c?.level === 1) {
         contacts.push({ k: c.key, l: 1, x: r1(c.x), y: r1(c.y), z: r1(c.z), err: Math.round(c.err) });
@@ -1115,7 +1124,7 @@ export class Game {
       t: 's', now: r3(this.time),
       me: me && {
         x: r2(me.x), y: r2(me.y), z: r2(me.z), h: r3(me.hdg), p: r3(me.pitch), r: r3(me.roll), v: r2(me.v), vy: r2(me.vy),
-        thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), alive: me.alive, sc: me.scars, fl: r2(me.flood),
+        thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), alive: me.alive, sc: [...me.scars], fl: r2(me.flood),
         sys: SYSTEMS.map((k) => r1(me.sys[k])), tubes: me.tubes.map(r1),
         an: me.antis, acd: r1(me.antiCd), flr: r1(me.flare), ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), xcd: r1(me.scanCd), mn: me.mines, ncd: r1(me.mineCd), mast: this.mastUp(me),
         rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed), cv: me.cover ?? 0,
@@ -1128,7 +1137,7 @@ export class Game {
       mn: this.mines.flatMap((m) => {
         // l: 2 its place is known, 1 only roughly, 0 merely in sight
         const own = m.owner === id, n = own ? 2 : all ? 0 : m.known.get(id) ?? 0, out = [];
-        if (own || all || n > 1 || (near(m, MINE.seen) && !this.terrain.lineBlocked(me.x, me.y, me.z, m.x, m.y, m.z))) out.push({ i: m.id, o: own ? 1 : 0, l: n > 1 ? 2 : 0, x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r2(m.hdg), age: r1(Math.min(m.age, 60)) });
+        if (own || all || n > 1 || (near(m, MINE.seen) && !this.terrain.lineBlocked(me.x, me.y, me.z, m.x, m.y, m.z))) out.push({ i: m.id, o: own ? 1 : 0, l: n > 1 ? 2 : 0, x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r2(m.hdg), age: r1(Math.min(m.age, 10)) });
         if (n === 1) { const q = m.rough.get(id); out.push({ i: `r${m.id}`, o: 0, l: 1, x: r1(q.x), y: r1(m.y), z: r1(q.z), err: MINE.error }); }
         return out;
       }),
@@ -1145,7 +1154,7 @@ export class Game {
       an: this.antis.filter((a) => near(a, ANTI.heard) || (a.target.owner === id && a.t > 0 && Math.hypot(a.x - a.target.x, a.y - a.target.y, a.z - a.target.z) < 600)).map((a) => ({
         i: a.id, o: a.owner === id ? 1 : 0, w: a.t < 0 ? 1 : 0, x: r1(a.x), y: r1(a.y), z: r1(a.z), h: r3(a.hdg), p: r3(a.pitch),
       })),
-      dc: this.decoys.filter((d) => near(d, 1200)).map((d) => ({ i: d.id, x: r1(d.x), y: r1(d.y), z: r1(d.z), h: r3(d.h), v: r1(d.v), age: r3(d.age), f: r3(Math.min(1, d.life / DECOY.fade)) })),
+      dc: this.decoys.filter((d) => near(d, 1200)).map((d) => ({ i: d.id, o: d.owner === id ? 1 : 0, x: r1(d.x), y: r1(d.y), z: r1(d.z), h: r3(d.h), v: r1(d.v), age: r3(d.age), f: r3(Math.min(1, d.life / DECOY.fade)) })),
     };
   }
 }

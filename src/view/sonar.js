@@ -32,6 +32,8 @@ export function createSonar(scene, terrain, rocks) {
         float age = uTime - aInfo.x, t = aInfo.z < 0.0 ? age / ${BRIEF.toFixed(1)} : uWear - aInfo.z; // worn by time and by moving
         vB = aInfo.y * (1.35 * pow(max(0.0, 1.0 - t), 1.15) + 1.3 * exp(-max(age, 0.0) * 5.0));
         if (age < 0.0 || t > 1.0 || uUnder < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; vB = 0.0; return; }
+        vec3 c = (viewMatrix * vec4(aAt.xyz, 1.0)).xyz; vec2 k = vec2(projectionMatrix[0][0], projectionMatrix[1][1]);
+        if (any(greaterThan((abs(c.xy) * k + c.z) / sqrt(k * k + 1.0), vec2(aLie.z * 1.1 + 2.0)))) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; vB = 0.0; return; } // its whole patch is out of view
         float a = roll(1.0) * 6.2832, q = sqrt(roll(2.0)) * aLie.z; vec2 o = vec2(cos(a), sin(a)) * q;
         o /= sqrt(1.0 + dot(aLie.xy, aLie.xy)); // as even up a cliff as on the flat
         vB *= 0.5 + 1.35 * roll(3.0) * roll(3.0) + 0.35 * roll(4.0);
@@ -47,6 +49,7 @@ export function createSonar(scene, terrain, rocks) {
   points.renderOrder = 6;
   scene.add(points);
 
+  let lasting = -1e6, brief = -1e6; // when the newest points of each kind were made: worn, and in seconds
   let next = 0, used = 0, first = -1, count = 0, scans = [], ids = 0, patched = false;
   // Each grid cell keeps a chain of the lasting points in it
   const head = new Int32Array(WIDE * WIDE).fill(-1), link = new Int32Array(MAX).fill(-1), home = new Int32Array(MAX).fill(-1), from = new Int32Array(MAX), again = new Int32Array(MAX);
@@ -68,7 +71,7 @@ export function createSonar(scene, terrain, rocks) {
           after = link[k];
           if (again[k] === scan.id) lit = true;
           if (from[k] === scan.id) { if (lie.getZ(k) < spread * 0.7) lit = true; continue; }
-          if (lie.getZ(k) <= spread * 1.15 && wear.value - info.getZ(k) < 1) { info.setXYZ(k, born, bright, wear.value); from[k] = again[k] = scan.id; lit = true; } else { info.setX(k, -1e6); info.setZ(k, -1); forget(k); }
+          if (lie.getZ(k) <= spread * 1.15 && wear.value - info.getZ(k) < 1) { info.setXYZ(k, born, bright, wear.value); lasting = wear.value; from[k] = again[k] = scan.id; lit = true; } else { info.setX(k, -1e6); info.setZ(k, -1); forget(k); }
           patched = true;
         }
       }
@@ -77,6 +80,7 @@ export function createSonar(scene, terrain, rocks) {
     const i = next; next = (next + 1) % MAX; used = Math.max(used, i + 1);
     forget(i);
     pos.setXYZ(i, x, y, z); info.setXYZ(i, born, bright, scan.linger ? wear.value : -1); lie.setXYZ(i, sx, sz, spread);
+    if (scan.linger) lasting = wear.value; else brief = Math.max(brief, born);
     if (scan.linger) { const c = cellAt(x, z); link[i] = head[c]; head[c] = i; home[i] = c; from[i] = scan.id; again[i] = 0; }
     if (first < 0) first = i;
     count++;
@@ -137,7 +141,9 @@ export function createSonar(scene, terrain, rocks) {
       geo.instanceCount = used;
       first = -1; count = 0; patched = false;
     },
+    // Points that have all faded, or that are looked at from above the water, need not be drawn
+    show(under) { points.visible = under && (wear.value - lasting <= 1 || shared.uTime.value - brief <= BRIEF); },
     get used() { return used; }, get worn() { return wear.value; },
-    clear() { scans = []; wear.value = 0; head.fill(-1); home.fill(-1); for (let i = 0; i < used; i++) { info.setX(i, -1e6); info.setZ(i, -1); } patched = true; /* so all of it is sent again, even if a ping starts at once */ next = 0; first = -1; count = 0; },
+    clear() { scans = []; wear.value = 0; lasting = brief = -1e6; head.fill(-1); home.fill(-1); for (let i = 0; i < used; i++) { info.setX(i, -1e6); info.setZ(i, -1); } patched = true; /* so all of it is sent again, even if a ping starts at once */ next = 0; first = -1; count = 0; },
   };
 }

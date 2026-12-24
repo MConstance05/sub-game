@@ -254,6 +254,7 @@ export function createOcean() {
         return ((texture2D(uRipple, (m * p) / size - vec2(uTime * speed / size, 0.0)).xy - 0.502) * 3.5) * m;
       }
       void main() {
+        if (uUnder > 0.5 && seen(vW) < 0.004) { gl_FragColor = vec4(murk(vec3(0.0), vW, uFog), 1.0); return; } // lost in the dark
         vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 v = toCam / dist;
         vec2 p = vP, g = vec2(0.0); float crest = 0.0;
         ${slope}

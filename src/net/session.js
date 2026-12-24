@@ -3,6 +3,7 @@
 // browsers by room code; game traffic does not pass through it.
 import { Peer } from 'peerjs';
 import { PROTOCOL } from '../sim/constants.js';
+import { Filler } from './slim.js';
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O, they read as numbers
 const PREFIX = 'sub-game-v1-';
@@ -33,6 +34,7 @@ export class Session {
     this.on = handlers;
     this.closed = false;
     this.latency = 0;
+    this.filler = new Filler();
     this.beat = setInterval(() => this.send({ t: 'time', c: performance.now() }), 2000);
   }
 
@@ -41,7 +43,7 @@ export class Session {
     this.heard = performance.now();
     if (m?.t === 'time') { this.latency = performance.now() - m.c; return; }
     if (m?.t === 'joined') this.token = m.token;
-    this.on.message(m);
+    this.on.message(m?.t === 's' ? this.filler.fill(m) : m);
   }
 
   // ---- hosting -----------------------------------------------------------

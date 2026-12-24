@@ -169,7 +169,8 @@ function leavePlay() {
   round = null; paused = false;
   hudEl.hidden = true;
   hud?.clearOverlay();
-  play.contacts.clear(); play.keys.clear(); play.banner = null;
+  rideDrone(false); if (hud?.bigMap) hud.toggleMap();
+  play.contacts.clear(); play.keys.clear(); play.banner = play.chase = play.kill = null;
   interp.reset(); stage?.clear();
   if (document.pointerLockElement) document.exitPointerLock();
 }
@@ -215,10 +216,11 @@ function onMessage(m) {
 
 function startRound(m) {
   const first = !round;
+  rideDrone(false); if (hud.bigMap) hud.toggleMap();
   round = { ...m, players: [...m.players, ...m.targets] };
   result = null;
   interp.reset(); stage.clear();
-  Object.assign(play, { lock: null, suggest: null, chase: null, kill: null, scan: null, contacts: new Map(), sunk: new Set(), dead: 0, watch: 0, sent: '', banner: null, fresh: true, thr: 2 });
+  Object.assign(play, { lock: null, suggest: null, chase: null, kill: null, scan: null, contacts: new Map(), sunk: new Set(), dead: 0, watch: 0, sent: '', banner: null, fresh: true, thr: 2, skipped: 0, spy: 0, dthr: null, ready: 9 }); // numbers of torpedoes and drones start again from 1
   hudEl.hidden = false;
   hud.clearNotes(); hud.resize();
   refreshRoster();
@@ -310,7 +312,8 @@ function onEvent(e) {
       if (n > 0.6) stage.shake = Math.max(stage.shake, (n - 0.6) * 2.2);
       break;
     }
-    case 'scan': sound.drone(); if (!e.sent) rideDrone(true); break;
+    case 'scan': sound.drone(); if (!e.sent && interp.latest?.me?.alive) rideDrone(true); break;
+    case 'scanNo': refuse('No room to launch the SeaScan: terrain ahead'); break;
     case 'scanSaw': sound.contact(); hud.note(`SeaScan has found ${who(e.k)}`, 'ribbons', 4500, 'good'); break;
     case 'scanMine': sound.contact(); hud.note('SeaScan has found a mine', 'ribbons', 4000, 'good'); break;
     case 'scanEnd':
@@ -340,7 +343,7 @@ function onEvent(e) {
     case 'respawn':
       play.sunk.delete(e.id);
       stage.gone.delete(e.id === meId ? 'me' : `s${e.id}`); stage.echoes.drop(e.id);
-      if (e.id === meId) { play.fresh = true; play.dead = 0; play.banner = null; play.lock = null; play.scan = null; play.contacts.clear(); interp.reset(); stage.clearDots(); } else hud.note(`${who(e.id)} is back`, 'feed', 5000);
+      if (e.id === meId) { play.fresh = true; play.dead = 0; play.banner = null; play.lock = null; rideDrone(false); play.chase = play.kill = null; play.contacts.clear(); interp.reset(); stage.clearDots(); } else hud.note(`${who(e.id)} is back`, 'feed', 5000);
       break;
     case 'satellite': sound.report(); hud.note(e.n ? 'Satellite report received' : 'Satellite report: no enemies found', 'ribbons', 4000, 'good'); break;
     case 'sweep': sound.sweep(); hud.note('Surveillance sweep: every submarine is revealed', 'feed', 7000, 'warn'); break;
@@ -367,7 +370,7 @@ function onEvent(e) {
       } else { stage.wreck(key, wreck); sound.breakup(sound.at(e.x, e.y, e.z)); }
       hud.note(e.by ? `${who(e.by)} sank ${e.id === meId ? '<b>you</b>' : who(e.id)}` : `${who(e.id)} ${e.id === meId ? 'were' : 'was'} lost to ${CAUSES[e.k] ?? 'the sea'}`, 'feed', 10000);
       if (e.by === meId) hud.note('Submarine sunk', 'ribbons', 6000, 'good big');
-      if (e.id === meId) { play.dead = performance.now(); play.banner = { title: e.crushed ? 'The sea crushed your hull' : 'You were sunk', text: round.practice ? 'You get a new submarine in a moment.' : 'Watching the rest of the round. Click to change view.', until: performance.now() + 6000 }; }
+      if (e.id === meId) { rideDrone(false); play.chase = null; play.dead = performance.now(); play.banner = { title: e.crushed ? 'The sea crushed your hull' : 'You were sunk', text: round.practice ? 'You get a new submarine in a moment.' : 'Watching the rest of the round. Click to change view.', until: performance.now() + 6000 }; }
       refreshRoster();
       break;
     }
@@ -502,17 +505,19 @@ function switchSide() {
   stage.view.side = stage.side > 0 ? -1 : 1; sound.click();
 }
 
+// Your own submarine, while there is one to give orders to
+const helm = () => { const s = interp.latest; return s?.me?.alive && s.now >= 0 ? s.me : null; };
 const KEYS = {
   Digit4: droneKey, KeyN: droneNoise,
   KeyW: () => { if (play.scan) return droneSpeed(1); play.thr = Math.min(THROTTLES.length - 1, play.thr + 1); play.moved = true; sound.click(); },
   KeyS: () => { if (play.scan) return droneSpeed(-1); play.thr = Math.max(0, play.thr - 1); sound.click(); },
   Digit1: fireTorpedo, Digit2: fireMissile,
-  Digit3: () => { const m = interp.latest?.me; if (m?.dec <= 0) refuse('No decoys left'); else if (m?.dcd > 0) refuse('Decoy not ready'); else act('decoy'); },
-  Digit5: () => { const m = interp.latest?.me; if (!m?.alive || interp.latest.now < 0) return; if (m.mn <= 0) refuse(round.practice ? 'All 4 mines are out' : 'No mines left'); else if (m.ncd > 0) refuse('Mine not ready'); else act('mine'); },
+  Digit3: () => { const m = helm(); if (!m) return; if (m.dec <= 0) refuse('No decoys left'); else if (m.dcd > 0) refuse('Decoy not ready'); else act('decoy'); },
+  Digit5: () => { const m = helm(); if (!m) return; if (m.mn <= 0) refuse(round.practice ? 'All 4 mines are out' : 'No mines left'); else if (m.ncd > 0) refuse('Mine not ready'); else act('mine'); },
   Digit6: fireAnti, KeyZ: toggleAuto,
-  KeyF: () => { const m = interp.latest?.me; if (m?.sys[1] > 0) refuse('Sonar is damaged'); else if (m?.pcd > 0) refuse('Ping is recharging'); else act('ping'); },
-  KeyR: () => { const m = interp.latest?.me; if (m?.rcd > 0) refuse('Damage control is recharging'); else act('repair'); },
-  KeyB: () => { if (interp.latest?.me?.bcd > 0) refuse('Emergency surface is recharging'); else act('blow'); },
+  KeyF: () => { const m = helm(); if (!m) return; if (m.sys[1] > 0) refuse('Sonar is damaged'); else if (m.pcd > 0) refuse('Ping is recharging'); else act('ping'); },
+  KeyR: () => { const m = helm(); if (!m) return; if (m.rcd > 0) refuse('Damage control is recharging'); else if (!m.fl && !m.sys.some((q) => q > 0)) refuse('Nothing to repair'); else act('repair'); },
+  KeyB: () => { const m = helm(); if (!m) return; if (m.bcd > 0) refuse('Emergency surface is recharging'); else act('blow'); },
   KeyT: lockSuggested, KeyX: switchTarget, KeyP: switchSide,
   KeyV: () => {
     rideDrone(false);

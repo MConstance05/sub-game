@@ -19,6 +19,8 @@ export function createSurvey(scene, terrain, rocks) {
       attribute vec4 aAt; attribute vec3 aLie; uniform float uTime, uScale, uUnder, uSee; varying float vB;
       float roll(float k) { return fract(sin(dot(vec3(aAt.xz, position.x + k * 11.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
       void main() {
+        vec3 c = (viewMatrix * vec4(aAt.xyz, 1.0)).xyz; vec2 k = vec2(projectionMatrix[0][0], projectionMatrix[1][1]);
+        if (any(greaterThan((abs(c.xy) * k + c.z) / sqrt(k * k + 1.0), vec2(14.4)))) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; vB = 0.0; return; } // its whole patch is out of view
         float age = uTime - aAt.w;
         vec2 o = (vec2(roll(1.0), roll(2.0)) - 0.5) * ${(CELL * 1.5).toFixed(1)}; o /= sqrt(1.0 + dot(aLie.xy, aLie.xy) * 0.5);
         vec4 mv = viewMatrix * vec4(aAt.xyz + vec3(o.x, dot(o, aLie.xy), o.y), 1.0); float d = max(1.0, -mv.z), show = clamp(420.0 / d, 0.16, 1.0); // fewer far off, so they stay separate points
@@ -113,6 +115,7 @@ export function createSurvey(scene, terrain, rocks) {
       }
       geo.instanceCount = used; count = 0;
     },
+    show(under) { points.visible = under && used > 0; },
     get used() { return used; },
     samples: () => [new THREE.Mesh(sheet, fan.material)],
     clear() { next = used = count = 0; last = null; geo.instanceCount = 0; done.fill(0); owner.fill(-1); boulders = new Set(); pen.clearRect(0, 0, N, N); fan.visible = false; },

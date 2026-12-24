@@ -5,6 +5,7 @@ import { PODS, podAt } from '../src/sim/pods.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { Game } from '../src/sim/game.js';
 import { Room } from '../src/sim/room.js';
+import { Filler } from '../src/net/slim.js';
 import { ROUND, SUB, TORPEDO, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, bearingTo, wrapAngle } from '../src/sim/constants.js';
 
 const real = buildTerrain();
@@ -856,4 +857,72 @@ test('rock in between makes a torpedo lose its target', () => {
   let wall = false; const terrain = { heightAt: () => -400, lineBlocked: () => wall };
   const { seen } = attacked(4, (b, left) => { if (left < 6) wall = true; }, { terrain }); wall = false;
   assert.ok(seen.shook >= 1);
+});
+
+test('a SeaScan never drives into an island, and is not let go with land in front of the tube', () => {
+  const T = buildTerrain(), random = seeded(5);
+  let refused = 0;
+  for (let k = 0; k < 40; k++) {
+    const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: T, random }), a = g.subs.get('a');
+    g.time = 0;
+    for (;;) { const x = (random() - 0.5) * 3000, z = (random() - 0.5) * 3000; if (T.heightAt(x, z) < -60 && Math.hypot(x, z) < 1800) { Object.assign(a, { x, z, y: -30, orderY: -30, hdg: random() * 6.28, thr: 1 }); break; } }
+    let cmd = random() * 6.28;
+    g.action('a', { a: 'scan' });
+    if (!g.drones.length) { refused++; assert.ok(g.takeEvents().some((e) => e.ev.e === 'scanNo')); continue; }
+    for (let i = 0; i < 30 * 40 && g.drones.length; i++) {
+      if (i % 60 === 0) cmd += random() * 2 - 1;
+      if (i === 200 && k % 3 === 0) g.action('a', { a: 'lure' });
+      g.input('a', { scan: cmd, dthr: 4 }); g.tick(1 / 30);
+      for (const d of g.drones) if (d.age > 3) assert.ok(d.y > T.heightAt(d.x, d.z), `${k}: ${d.y} in ${T.heightAt(d.x, d.z)}`);
+    }
+  }
+  assert.ok(refused < 12, `${refused} refused`);
+});
+
+test('nobody knows where a boat is that comes back in practice', () => {
+  const g = new Game({ players: [{ id: 'a' }], terrain: flat, random: seeded(3), practice: true }), e = g.subs.get('enemy-1');
+  g.time = 0;
+  g.reveal('enemy-1', 'a', 60); g.reveal('a', 'enemy-1', 60);
+  g.delayed.push({ at: 1e9, viewer: 'enemy-1', target: 'a', hold: 9 });
+  g.hurt(g.subs.get('a'), 1000, null, 'torpedo');
+  for (let i = 0; i < 30 * 60 && !g.subs.get('a').alive; i++) { e.x = 5000; g.respawnSunk(1 / 30); }
+  assert.ok(g.subs.get('a').alive);
+  assert.equal(g.contacts.get('enemy-1').has('a'), false);
+  assert.equal(g.contacts.get('a').size, 0);
+  assert.equal(g.delayed.length, 0);
+});
+
+// Everything a match can go through, with players leaving, coming back and doing anything at any time
+test('a long match with players dropping out, returning and leaving keeps every screen right', () => {
+  const random = seeded(77), conn = () => ({ open: true, busy: false, filler: new Filler(), state: null, n: 0, got: {}, send(m) { m = JSON.parse(JSON.stringify(m)); this.got[m.t] = m; if (m.t === 's') this.state = this.filler.fill(m); }, close() { this.open = false; } });
+  let small = 0, whole = 0, rounds = 0;
+  for (let game = 0; game < 6; game++) {
+    const room = new Room('TEST', () => {}), people = [];
+    for (let i = 0; i < 2 + (game % 3); i++) { const c = conn(); assert.equal(room.add(c, `P${i}`), null); people.push({ c, p: c.player }); }
+    room.wins = 2;
+    room.handle(people[0].p, { t: 'start' });
+    clearInterval(room.timer); room.timer = 1; // stepped by hand
+    for (let i = 0; i < 30 * 700 && room.phase === 'playing'; i++) {
+      if (room.game.time > 30 && random() < 0.0008) { const s = [...room.game.subs.values()].filter((q) => q.alive); if (s.length > 1) room.game.hurt(s[Math.floor(random() * s.length)], 1000, s[0].id, 'torpedo'); }
+      for (const q of people) {
+        if (q.left) continue;
+        const r = random();
+        if (q.c && r < 0.0006 && q !== people[0]) { room.disconnected(q.p, q.c); clearTimeout(q.p.dropTimer); q.c = null; } else if (!q.c && r < 0.004) { q.c = conn(); assert.equal(room.add(q.c, 'P', q.p.token), null); assert.ok(q.c.got.round); } else if (!q.c && r > 0.9995) { room.remove(q.p); q.left = true; } else if (q.c && r < 0.03) room.handle(q.p, { t: 'act', a: ['torpedo', 'missile', 'anti', 'decoy', 'ping', 'scan', 'lure', 'mine', 'repair', 'blow'][Math.floor(random() * 10)], hdg: random() * 6, depth: 60, x: random() * 2000 - 1000, z: random() * 2000 - 1000 });
+        else if (q.c && r < 0.05) room.handle(q.p, { t: 'in', thr: Math.floor(random() * 6), rud: random() * 2 - 1, dive: Math.floor(random() * 3) - 1, scan: random() < 0.5 ? random() * 6 : undefined, auto: true });
+        if (!room.game) break;
+      }
+      if (!room.game) break;
+      const before = room.round; room.step(1 / 30); if (room.round !== before) rounds++;
+      if (!room.game || i % 2) continue;
+      room.sendSnapshots();
+      if (i % 30 === 0) for (const q of people) if (q.c) {
+        const want = JSON.parse(JSON.stringify(room.game.snapshotFor(q.p.id)));
+        assert.deepEqual(q.c.state, want);
+        whole += JSON.stringify(want).length; small += JSON.stringify(q.c.got.s).length;
+      }
+    }
+    room.stop(); for (const p of room.players) clearTimeout(p.dropTimer);
+  }
+  assert.ok(rounds >= 6, `${rounds} rounds`);
+  assert.ok(small < whole * 0.6, `${small} of ${whole}`);
 });
