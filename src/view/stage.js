@@ -6,6 +6,7 @@ import { createSeabed } from './seabed.js';
 import { hullPoint } from './hull.js';
 import { PODS, podAt } from '../sim/pods.js';
 import { createSubmarine, createTorpedo, createMissile, createCapsule, createIcbm, createStage, createDart, createBooster, createScrap, createDecoy } from './submarine.js';
+import { createNeedle } from './needle.js';
 import { createWaterline } from './waterline.js';
 import { createSonar } from './sonar.js';
 import { createDrone } from './drone.js';
@@ -378,6 +379,22 @@ export class Stage {
     if (m.f === 2 || m.f === 5 || m.f === 6) { this.rocket.position.set(m.x - dx * 8, m.y - dy * 8, m.z - dz * 8); this.rocketOn = m.b ? 0.45 : 1; }
   }
 
+  // nd: 1 before its rocket lights, 2 running in its bubble
+  drawNeedle(t, dt, seen) {
+    const o = this.place('t' + t.i, createNeedle, t, seen), u = o.userData, fx = this.effects, lit = t.nd === 2, cp = Math.cos(t.p), dx = Math.sin(t.h) * cp, dy = Math.sin(t.p), dz = -Math.cos(t.h) * cp;
+    u.animate(dt, lit);
+    const q = (u.last ??= { x: t.x, y: t.y, z: t.z }), len = Math.min(60, Math.hypot(t.x - q.x, t.y - q.y, t.z - q.z)), j = (k) => (Math.random() - 0.5) * k;
+    u.trail += len * (lit ? 5 : 1.2); const n = Math.min(160, Math.floor(u.trail)); u.trail -= Math.floor(u.trail);
+    for (let i = 0; i < n; i++) { // a white column of gas that hangs in the water and slowly rises
+      const k = (i + Math.random()) / n, back = lit ? 1.5 : 5, x = q.x + (t.x - q.x) * k - dx * back, y = q.y + (t.y - q.y) * k - dy * back, z = q.z + (t.z - q.z) * k - dz * back, w = lit ? 1.5 : 0.5;
+      if (y > -0.5) continue;
+      if (lit && i % 9 === 0) fx.emit('cloud', x + j(0.8), y + j(0.8), z + j(0.8), j(2) + dx * 6, j(2) + dy * 6, j(2) + dz * 6, 1.4, 2.6, 1.5, 0.3);
+      else fx.emit('bubble', x + j(w), y + j(w), z + j(w), j(3) + dx * (lit ? 14 : 0), j(3) + dy * (lit ? 14 : 0), j(3) + dz * (lit ? 14 : 0), 0.4 + Math.random() * 0.9, 1.6 + Math.random() * 1.6, 0.8, 0.65);
+    }
+    Object.assign(q, { x: t.x, y: t.y, z: t.z });
+    if (lit && !this.rocketOn) { this.rocket.position.set(t.x - dx * 8, t.y - dy * 8, t.z - dz * 8); this.rocketOn = 0.35; }
+  }
+
   // An anti-missile missile. w: still under water
   drawDart(m, dt, seen) {
     const o = this.place('a' + m.i, createDart, m, seen), u = o.userData, fx = this.effects, cp = Math.cos(m.p), dx = Math.sin(m.h) * cp, dy = Math.sin(m.p), dz = -Math.cos(m.h) * cp;
@@ -522,6 +539,7 @@ export class Stage {
       for (const c of state.c) if (c.l === 2 && c.alive) this.drawSub('s' + c.k, c, seen, dt);
       for (const q of state.tr ?? []) this.drawTraffic(q, seen, dt);
       for (const t of state.tp) {
+        if (t.nd) { this.drawNeedle(t, dt, seen); continue; }
         const o = this.place('t' + t.i, createTorpedo, t, seen);
         o.userData.animate(dt);
         o.userData.trail += dt * 85;
@@ -632,7 +650,7 @@ export class Stage {
   rideCamera(dt, t) {
     const cam = this.camera, sin = Math.sin(t.h), cos = Math.cos(t.h), cp = Math.cos(t.p), dy = Math.sin(t.p);
     const off = (this.tmp2 ??= new THREE.Vector3()), look = (this.tmp6 ??= new THREE.Vector3());
-    const back = t.over ? 60 : 15, want = off.set(-sin * cp * back + cos * 3.6, 3.8 - dy * back + (t.over ? 9 : 0), cos * cp * back + sin * 3.6);
+    const back = t.over ? 60 : t.nd ? 30 : 15, side = t.nd ? 7 : 3.6, want = off.set(-sin * cp * back + cos * side, (t.nd ? 7 : 3.8) - dy * back + (t.over ? 9 : 0), cos * cp * back + sin * side);
     if (this.chaseFrom?.id !== t.i) { this.chaseFrom = { id: t.i }; this.chaseAt = want.clone(); }
     this.chaseAt.lerp(want, 1 - Math.exp(-dt * (t.over ? 1.6 : 3.2)));
     cam.position.set(t.x, t.y, t.z).add(this.chaseAt);

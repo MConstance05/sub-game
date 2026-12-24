@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 27;
+export const PROTOCOL = 28;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -55,6 +55,14 @@ export const TORPEDO = {
   // home again, and has fuel for `again` more seconds.
   lag: 2, blind: 80, recover: 3, knuckle: 3, again: 26,
 };
+// The Needle: a rocket torpedo that runs inside a bubble of its own gas, so nothing but its nose touches the water. More
+// than twice as fast, but it turns in a circle five times as wide, has no wire, barely looks to the side and does not
+// come round again after a miss. It leaves the tube slowly, points itself the right way, and only then lights its rocket.
+export const NEEDLE = {
+  ...TORPEDO, speed: 130, life: 26, enableRun: 100, tooClose: 350, turnRate: 0.2, homingTurnRate: 0.2, seekerCone: 0.45,
+  lag: 2, blind: 380, again: 5, swing: 0.75, coast: 3.2, thrust: 75, heard: 3500, // swing: how fast it points itself before the rocket lights, at the latest after `coast` seconds
+};
+export const torpedoOf = (load) => (LOADS[load] === 'needle' ? NEEDLE : TORPEDO);
 // The shooter's camera rides with a torpedo that is this close and certain to sink its target
 export const KILL_CAM = { range: 330, spread: 3, dive: 2.6 };
 export const MISSILE = {
@@ -74,7 +82,7 @@ export const TRAFFIC = {
 };
 export const seaRoom = WORLD.battleRadius - 150; // whales turn back here
 // What the torpedo tubes can be loaded with, in the order the key steps through. All tubes hold the same kind.
-export const LOADS = ['torpedo', 'tomahawk'];
+export const LOADS = ['torpedo', 'tomahawk', 'needle'];
 export const SWAP = { undo: 3 }; // changing takes as long as a reload. Pressed again within this many seconds, the first kind is still in the tubes
 // A Tomahawk leaves a tube in a capsule that climbs to the surface by itself, and only there does the missile come out.
 // So it can be fired from deep down, and it shows where the capsule came up and not where the boat is. It skims the
@@ -188,7 +196,7 @@ export const PRACTICE = {
   // mineEvery: seconds between mines along their way; tailEvery: between those dropped in front of a pursuer;
   // pingEvery: between pings when searching in a free for all
   captains: {
-    hunter: { icbm: 0.2, thr: 2, depth: 80, sway: 30, react: 3, reload: 22, range: 1700, missiles: 0.08, salvo: 1, raidEvery: 90, mineEvery: [80, 130], tailEvery: 30, pingEvery: [30, 50] }, // closes in with torpedoes
+    hunter: { icbm: 0.2, thr: 2, depth: 80, sway: 30, react: 3, reload: 22, range: 1700, missiles: 0.08, salvo: 1, raidEvery: 90, mineEvery: [80, 130], tailEvery: 30, pingEvery: [30, 50], needles: 0.35 }, // closes in with torpedoes, some of them Needles
     ghost: { thr: 2, floor: 20, react: 4, reload: 30, range: 1000, missiles: 0, salvo: 0, raidEvery: 0, mineEvery: [50, 80], tailEvery: 30 }, // hides on the sea floor and ambushes
     gunner: { icbm: 0.35, thr: 2, depth: 45, sway: 8, react: 4, reload: 40, range: 900, missiles: 0.85, salvo: 3, raidEvery: 40, mineEvery: [70, 110], tailEvery: 20, pingEvery: [50, 80] }, // keeps away and uses missiles
     trapper: { thr: 2, depth: 90, sway: 25, react: 4, reload: 38, range: 1300, missiles: 0.15, salvo: 1, raidEvery: 120, mineEvery: [25, 45], tailEvery: 12, pingEvery: [60, 90] }, // lays mines and leads you over them

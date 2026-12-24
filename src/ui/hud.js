@@ -132,7 +132,7 @@ export class Hud {
     const ready = me.tubes.filter((q) => q === 0).length;
     const dive = -me.y > SUB.missileDepth;
     const load = LOADS[me.ld] ?? 'torpedo', sub = load === 'tomahawk';
-    if (this.last.load !== load) { this.last.load = load; const e = this.slots.torpedo.el; e.querySelector('svg').outerHTML = icons[load]; e.title = sub ? 'Tomahawk, fired from a torpedo tube. Tab loads torpedoes' : 'Torpedo. Tab loads Tomahawks'; }
+    if (this.last.load !== load) { this.last.load = load; const e = this.slots.torpedo.el; e.querySelector('svg').outerHTML = icons[load]; e.title = { torpedo: 'Torpedo', tomahawk: 'Tomahawk, fired from a torpedo tube', needle: 'Needle: very fast, turns wide' }[load] + '. Tab changes what is loaded'; }
     this.slot('torpedo', sub ? me.tk : '∞', ready ? 0 : 1, ready > 0 && (!sub || -me.y <= TOMAHAWK.deepest));
     this.tubes.forEach((e, i) => { const q = me.tubes[i]; e.style.setProperty('--p', 1 - q / TORPEDO.reload); e.className = q === 0 ? 'ready' : ''; });
     this.slot('missile', me.ms, me.mcd / MISSILE.cooldown, me.ms > 0 && me.mcd === 0 && !dive);
@@ -416,7 +416,7 @@ export class Hud {
     for (const t of state?.tp ?? []) {
       stage.project(t.x, t.y, t.z, p);
       const range = Math.hypot(t.x - from.x, t.y - from.y, t.z - from.z), col = t.o ? OWN : RED;
-      if (p.on) { g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(p.x, p.y + 6); g.lineTo(p.x + 7, p.y - 6); g.lineTo(p.x - 7, p.y - 6); g.closePath(); g.stroke(); text(t.o ? (t.hm ? 'homing' : km(range)) : `Torpedo ${km(range)}`, p.x, p.y + 17, col, 13); } else if (!t.o && range < 1300) this.edgeArrow(g, W, H, p, RED, true);
+      if (p.on) { g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(p.x, p.y + 6); g.lineTo(p.x + 7, p.y - 6); g.lineTo(p.x - 7, p.y - 6); g.closePath(); g.stroke(); text(t.o ? (t.hm ? 'homing' : km(range)) : `${t.nd ? 'Needle' : 'Torpedo'} ${km(range)}`, p.x, p.y + 17, col, 13); } else if (!t.o && range < 1300) this.edgeArrow(g, W, H, p, RED, true);
     }
 
     for (const m of state?.ml ?? []) { // a missile that is coming for you, wherever you are looking

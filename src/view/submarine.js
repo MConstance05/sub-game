@@ -341,6 +341,13 @@ export function createCapsule(part) {
   return g;
 }
 
+// The flame of a small rocket, pointing backwards
+export function rocketFlame() {
+  const k = missilePart(), g = new THREE.Group(), halo = new THREE.Sprite(k.halo);
+  halo.position.z = 1.2; g.add(new THREE.Mesh(k.shroud, k.warm), new THREE.Mesh(k.core, k.hot), halo); g.userData.halo = halo;
+  return g;
+}
+
 export function createMissile() {
   const k = missilePart(), g = new THREE.Group(), add = (geo, mat, x = 0, y = 0, z = 0, to = g) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); to.add(o); return o; };
   add(k.body, k.skin); add(k.tail, k.burnt);
@@ -354,9 +361,7 @@ export function createMissile() {
   const wings = [hinge(k.wing, -0.4, Math.PI / 2), hinge(k.wing, -0.4, -Math.PI / 2)];
   const fins = [0, 1, 2, 3].map((i) => hinge(k.fin, 2.7, Math.PI / 4 + (i * Math.PI) / 2));
   const scoop = add((k.scoop ??= new THREE.BoxGeometry(0.42, 0.34, 1.1)), k.burnt, 0, -0.45, 1.5);
-  const flame = new THREE.Group(); flame.position.z = 5.3; g.add(flame);
-  add(k.shroud, k.warm, 0, 0, 0, flame); add(k.core, k.hot, 0, 0, 0, flame);
-  const halo = new THREE.Sprite(k.halo); halo.position.z = 1.2; flame.add(halo);
+  const flame = rocketFlame(), { halo } = flame.userData; flame.position.z = 5.3; g.add(flame);
   g.rotation.order = 'YXZ';
   g.scale.setScalar(1.25); // a little over life size, so it reads from a distance
   let open = 0, tail = 0;

@@ -2,7 +2,7 @@
 // nothing tells the player which. They go by what their own sonar tells them, as a player would, so staying
 // quiet works, and they are held to the same weapons and limits. They hunt only the player and never harm each
 // other, unless practice is set to every sub for itself (`ffa`).
-import { SUB, TORPEDO, MISSILE, ICBM, ANTI, QUIET, ARRAY, WORLD, PRACTICE, clamp, wrapAngle, bearingTo, missileFlightTime } from './constants.js';
+import { SUB, TORPEDO, torpedoOf, LOADS, MISSILE, ICBM, ANTI, QUIET, ARRAY, WORLD, PRACTICE, clamp, wrapAngle, bearingTo, missileFlightTime } from './constants.js';
 import { planFlight, hitsLand, SINK } from './flight.js';
 
 const DEEPEST = 300; // they keep clear of crush depth
@@ -169,7 +169,8 @@ function decide(g, s, dt) {
     return;
   }
   if (!open || (s.captain === 'ghost' && !placed)) return;
-  const lead = d / TORPEDO.speed, x = me.x + Math.sin(me.hdg) * me.v * lead, z = me.z - Math.cos(me.hdg) * me.v * lead;
+  if (C.needles) s.load = placed && g.random() < C.needles ? LOADS.indexOf('needle') : 0; // it had time to change them since its last shot
+  const lead = d / torpedoOf(s.load).speed, x = me.x + Math.sin(me.hdg) * me.v * lead, z = me.z - Math.cos(me.hdg) * me.v * lead;
   g.fireTorpedo(s, { hdg: bearingTo(s.x, s.z, x, z) + (g.random() * 2 - 1) * PRACTICE.aimError * (c.level === 2 ? 1 : 2), depth: -me.y, lock: me.id });
   s.fireCd = C.reload * (0.85 + g.random() * 0.4); s.lying = 0; s.moveOn = false; s.nextPlace = 0;
   gap.next = g.time + PRACTICE.between;

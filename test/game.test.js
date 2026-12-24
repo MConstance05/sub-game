@@ -1083,7 +1083,7 @@ test('changing what the tubes hold can be undone at once, is refused in silent r
   load(); run(g, 1); load(); assert.equal(a.load, 0); assert.deepEqual(a.tubes, full);
   g.action('a', { a: 'quiet' }); load(); assert.equal(a.load, 0); g.action('a', { a: 'quiet' }); run(g, 5);
   load(); run(g, 23); for (let i = 0; i < 4; i++) g.action('a', { a: 'torpedo', x: 0, z: 1500 });
-  assert.equal(g.missiles.length, 4); assert.equal(a.load, 0); load(); assert.equal(a.load, 0); run(g, 23); assert.deepEqual(a.tubes, full);
+  assert.equal(g.missiles.length, 4); assert.equal(a.load, 0); load(); assert.equal(LOADS[a.load], 'needle'); load(); run(g, 23); assert.deepEqual(a.tubes, full);
   g.action('a', { a: 'torpedo', hdg: 0 }); assert.equal(g.torpedoes.length, 1);
 });
 
@@ -1226,4 +1226,25 @@ test('a Tomahawk leaves the tube running ahead, curves up smoothly and lights it
     });
     assert.deepEqual(stages, [0, 5, 2, 6, 3], `${y}`);
   }
+});
+
+test('a Needle points itself, lights its rocket, runs far faster than a torpedo, has no wire and does not come back after a miss', () => {
+  const { g, a, b } = duel({ distance: 1500 }); a.load = LOADS.indexOf('needle'); Object.assign(b, { v: 0, thr: 1 });
+  g.action('a', { a: 'torpedo', hdg: 0.3, depth: 60 }); const [t] = g.torpedoes; assert.ok(!t.wire);
+  run(g, 0.5); assert.ok(!t.lit && t.v < 25); assert.equal(g.snapshotFor('a').tp[0].nd, 1);
+  run(g, 4); assert.ok(t.lit && t.v > 120); assert.equal(g.snapshotFor('a').tp[0].nd, 2);
+  const h = t.hdg; Object.assign(t, { cmd: h + 1.5, to: null }); run(g, 1); const turned = Math.abs(wrapAngle(t.hdg - h)); assert.ok(130 / turned > 5 * (TORPEDO.speed / TORPEDO.turnRate) - 30, `${130 / turned}`);
+  t.target = 'b'; g.shake(t); assert.equal(t.search, null);
+});
+
+test('a Needle hits a boat that keeps going straight, and mostly misses one that turns hard and dives in time', () => {
+  let straight = 0, dodged = 0;
+  for (let n = 0; n < 60; n++) for (const dodge of [false, true]) {
+    const { g, a, b } = duel({ distance: 1200, random: seeded(n * 53 + 7) }); a.load = LOADS.indexOf('needle'); Object.assign(b, { hdg: n, thr: 5, v: SUB.vmax, y: -110, orderY: -110 });
+    let x = b.x - a.x, z = b.z - a.z; for (let i = 0; i < 5; i++) { const q = Math.hypot(x, z) / 127 + 1.5; x = b.x - a.x + Math.sin(b.hdg) * b.v * q; z = b.z - a.z - Math.cos(b.hdg) * b.v * q; }
+    g.action('a', { a: 'torpedo', hdg: Math.atan2(x, -z), depth: 110, lock: 'b' }); const [t] = g.torpedoes;
+    run(g, 20, () => { if (t.target === 'b' && dodge) { g.input('b', { thr: 5, rud: 1 }); b.orderY = -200; } else g.input('b', { thr: 5 }); });
+    if (b.hull < 100) dodge ? dodged++ : straight++;
+  }
+  assert.ok(straight > 45, `${straight}`); assert.ok(dodged < 28, `${dodged}`);
 });

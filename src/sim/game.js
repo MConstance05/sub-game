@@ -3,7 +3,7 @@
 import {
   WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, ANTI, DECOY, PING, ICBM, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, systemsAt, nuclearDamage, tideDamage, TIDE, tideAt, ROUND, PRACTICE,
   noiseLevel, clamp, wrapAngle, bearingTo,
-  QUIET, WIRE, ARRAY, LISTEN, LOADS, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
+  QUIET, WIRE, NEEDLE, ARRAY, LISTEN, LOADS, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
 } from './constants.js';
 import { startTraffic, moveTraffic, identify, shipAt, trafficHeard } from './traffic.js';
 import { command, pickCaptain } from './captains.js';
@@ -162,7 +162,7 @@ export class Game {
     const tube = s.tubes.findIndex((t) => t === 0);
     if (tube < 0) return;
     s.tubes[tube] = TORPEDO.reload; // there is always another torpedo; only the reload holds you back
-    const side = tube % 2 ? 1 : -1;
+    const side = tube % 2 ? 1 : -1, fast = LOADS[s.load] === 'needle';
     const f = SUB.halfLength + 6;
     const sin = Math.sin(s.hdg), cos = Math.cos(s.hdg);
     this.torpedoes.push({
@@ -170,7 +170,7 @@ export class Game {
       x: s.x + sin * f + cos * side * 2.5, y: s.y + Math.sin(s.pitch) * f, z: s.z - cos * f + sin * side * 2.5,
       hdg: s.hdg, pitch: s.pitch, v: Math.max(14, s.v + 8), age: 0, run: 0,
       cmd: wrapAngle(m.hdg), depthY: Number.isFinite(m.depth) ? clamp(-m.depth, -430, -4) : Math.min(-4, s.y),
-      lock: typeof m.lock === 'string' && m.lock !== s.id ? m.lock : null, mine: this.mines.find((q) => `m${q.id}` === m.lock && q.known.get(s.id) >= 2) ?? null, to: [m.x, m.y, m.z].every(Number.isFinite) ? { x: m.x, y: clamp(m.y, -430, -4), z: m.z } : null, slope: null, target: null, decoy: null, pod: 0, fooledBy: new Set(), lost: 0, held: 0, wire: Math.abs(s.v) <= WIRE.speed,
+      lock: typeof m.lock === 'string' && m.lock !== s.id ? m.lock : null, mine: this.mines.find((q) => `m${q.id}` === m.lock && q.known.get(s.id) >= 2) ?? null, to: [m.x, m.y, m.z].every(Number.isFinite) ? { x: m.x, y: clamp(m.y, -430, -4), z: m.z } : null, slope: null, target: null, decoy: null, pod: 0, fooledBy: new Set(), lost: 0, held: 0, wire: !fast && Math.abs(s.v) <= WIRE.speed, fast, lit: false,
     });
     s.transient = 0.35;
     this.emit({ e: 'launch', x: r1(s.x), z: r1(s.z), own: s.id }, this.hearing(s, 1800, true));
@@ -920,11 +920,12 @@ export class Game {
   }
 
   moveTorpedo(t, dt) {
+    const N = t.fast ? NEEDLE : TORPEDO, dark = t.fast && !t.lit; // dark: its rocket has yet to light
     t.age += dt;
-    t.v = Math.min(TORPEDO.speed, t.v + 22 * dt);
+    t.v = dark ? Math.max(15, t.v - 6 * dt) : Math.min(N.speed, t.v + (t.fast ? N.thrust : 22) * dt);
     let wantHdg = t.cmd;
-    let wantPitch = clamp((t.depthY - t.y) * 0.012, -0.5, 0.5);
-    let turn = TORPEDO.turnRate;
+    let wantPitch = clamp((t.depthY - t.y) * (t.fast ? 0.005 : 0.012), -0.5, 0.5);
+    let turn = dark ? N.swing : N.turnRate;
     // Fired by hand it makes for the point under the cursor, up or down, and carries on along the same line
     if (t.to) {
       const d = Math.hypot(t.to.x - t.x, t.to.z - t.z), b = bearingTo(t.x, t.z, t.to.x, t.to.z);
@@ -942,17 +943,17 @@ export class Game {
       const q = this.subs.get(t.lock), lead = Math.min(20, Math.hypot(q.x - t.x, q.z - t.z) / t.v);
       wantHdg = t.cmd = bearingTo(t.x, t.z, q.x + Math.sin(q.hdg) * q.v * lead, q.z - Math.cos(q.hdg) * q.v * lead); t.depthY = q.y;
     }
-    if (t.run > TORPEDO.enableRun && !t.mine && !t.held) {
+    if (t.run > N.enableRun && !t.mine && !t.held) {
       this.seek(t, dt);
       const target = t.decoy ? podAt(t.decoy, t.pod, t.decoy.age, this.terrain) : (t.target && this.subs.get(t.target));
       if (target) {
         const d = Math.hypot(target.x - t.x, target.y - t.y, target.z - t.z);
         if (t.decoy) { wantHdg = bearingTo(t.x, t.z, target.x, target.z); wantPitch = Math.atan2(target.y - t.y, Math.hypot(target.x - t.x, target.z - t.z)); }
         else {
-          const now = [Math.sin(target.hdg) * target.v, target.vy, -Math.cos(target.hdg) * target.v], k = 1 - Math.exp(-dt / (TORPEDO.lag * (1 + TORPEDO.knuckle * Math.abs(target.rud) * clamp(target.v / (SUB.vmax * 0.6), 0, 1))));
+          const now = [Math.sin(target.hdg) * target.v, target.vy, -Math.cos(target.hdg) * target.v], k = 1 - Math.exp(-dt / (N.lag * (1 + N.knuckle * Math.abs(target.rud) * clamp(target.v / (SUB.vmax * 0.6), 0, 1))));
           t.course = t.course?.id === t.target ? t.course : { id: t.target, v: now };
           t.course.v = t.course.v.map((q, i) => q + (now[i] - q) * k);
-          if (this.hullPoint(target, t.x, t.y, t.z).d < TORPEDO.blind) { wantHdg = t.hdg; wantPitch = t.pitch; } else {
+          if (this.hullPoint(target, t.x, t.y, t.z).d < N.blind) { wantHdg = t.hdg; wantPitch = t.pitch; } else {
             const [vx, vy, vz] = t.course.v, dx = target.x - t.x, dy = target.y - t.y, dz = target.z - t.z;
             const c = vx * vx + vy * vy + vz * vz - t.v * t.v, b = dx * vx + dy * vy + dz * vz, lead = Math.min(9, (-b - Math.sqrt(Math.max(0, b * b - c * d * d))) / Math.min(-1, c)); // when the two will meet
             wantHdg = bearingTo(t.x, t.z, target.x + vx * lead, target.z + vz * lead);
@@ -961,7 +962,7 @@ export class Game {
           // Past it: it has missed, and has to come round again
           if (d < 150 && Math.sin(t.hdg) * (target.x - t.x) - Math.cos(t.hdg) * (target.z - t.z) < 0) { this.shake(t); wantHdg = t.hdg; wantPitch = t.pitch; }
         }
-        turn = TORPEDO.homingTurnRate;
+        turn = N.homingTurnRate;
         t.cmd = t.hdg; t.depthY = target.y; t.to = t.slope = null; // keep going this way if the lock breaks
       }
     }
@@ -973,6 +974,7 @@ export class Game {
     }
     t.hdg = wrapAngle(t.hdg + clamp(wrapAngle(wantHdg - t.hdg), -turn * dt, turn * dt));
     t.pitch = clamp(t.pitch + clamp(wantPitch - t.pitch, -turn * dt, turn * dt), -1, 1);
+    if (dark && ((t.age > 1.1 && Math.abs(wrapAngle(wantHdg - t.hdg)) < 0.03) || t.age > N.coast)) { t.lit = true; this.emit({ e: 'lit', i: t.id, x: r1(t.x), y: r1(t.y), z: r1(t.z), own: t.owner }, this.hearing(this.subs.get(t.owner) ?? t, N.heard, true)); }
     const cp = Math.cos(t.pitch), step = t.v * dt;
     t.x += Math.sin(t.hdg) * cp * step;
     t.y = Math.min(-2, t.y + Math.sin(t.pitch) * step);
@@ -984,7 +986,7 @@ export class Game {
       if (this.hullPoint(s, t.x, t.y, t.z).d < SUB.radius + 3) {
         t.dead = true;
         this.boom(t, 'torpedo');
-        this.strike(s, TORPEDO.damage + (this.random() * 2 - 1) * KILL_CAM.spread, t.owner, 'torpedo', 1, t);
+        this.strike(s, N.damage + (this.random() * 2 - 1) * KILL_CAM.spread, t.owner, 'torpedo', 1, t);
         return;
       }
     }
@@ -1000,13 +1002,14 @@ export class Game {
       }
     }
     if (this.terrain.heightAt(t.x, t.z) > t.y - 1) { t.dead = true; this.boom(t, 'torpedo'); return; }
-    if (t.age > Math.min(TORPEDO.life, t.until ?? TORPEDO.life) || Math.hypot(t.x, t.z) > WORLD.half - 50) t.dead = true;
+    if (t.age > Math.min(N.life, t.until ?? N.life) || Math.hypot(t.x, t.z) > WORLD.half - 50) t.dead = true;
   }
 
   // True while a torpedo is close to a sub that even its weakest hit would sink
   killShot(t) {
+    const N = t.fast ? NEEDLE : TORPEDO;
     const s = !t.decoy && t.target && this.subs.get(t.target);
-    return !!s && s.alive && s.hull <= TORPEDO.damage - KILL_CAM.spread && Math.hypot(s.x - t.x, s.y - t.y, s.z - t.z) < KILL_CAM.range;
+    return !!s && s.alive && s.hull <= N.damage - KILL_CAM.spread && Math.hypot(s.x - t.x, s.y - t.y, s.z - t.z) < KILL_CAM.range;
   }
 
   // The sub that a missile in its final dive is about to sink, if the weakest hit it can expect is enough
@@ -1026,14 +1029,16 @@ export class Game {
 
   // The torpedo no longer knows where its target is. It runs on, then turns back towards where that was and searches.
   shake(t) {
+    const N = t.fast ? NEEDLE : TORPEDO;
     if (!t.target) return;
     const s = this.subs.get(t.target);
     if (s?.alive) this.emit({ e: 'shook' }, [t.target]);
-    t.target = null; t.course = null; t.rest = TORPEDO.recover; t.until ??= t.age + TORPEDO.again;
-    t.search = s ? { x: s.x, y: s.y, z: s.z } : null;
+    t.target = null; t.course = null; t.rest = N.recover; t.until ??= t.age + N.again;
+    t.search = s && !t.fast ? { x: s.x, y: s.y, z: s.z } : null;
   }
 
   seek(t, dt) {
+    const N = t.fast ? NEEDLE : TORPEDO;
     if ((t.rest = Math.max(0, (t.rest ?? 0) - dt)) > 0) return;
     const sees = (o, range, cone) => {
       const d = Math.hypot(o.x - t.x, o.y - t.y, o.z - t.z);
@@ -1060,12 +1065,12 @@ export class Game {
       }
       if (chased) this.emit({ e: 'ignored', why: roll >= DECOY.best || !why ? 'luck' : why }, [d.owner]);
     }
-    const reach = (s) => TORPEDO.seekerRange * clamp(0.55 + s.noise * 0.7, 0.5, 1.25) * (1 - (1 - QUIET.seek) * s.quiet);
+    const reach = (s) => N.seekerRange * clamp(0.55 + s.noise * 0.7, 0.5, 1.25) * (1 - (1 - QUIET.seek) * s.quiet);
     const chosen = t.lock && t.target !== t.lock && this.subs.get(t.lock);
-    if (chosen?.alive && !this.lyingLow(chosen) && sees(chosen, reach(chosen), TORPEDO.seekerCone) < Infinity) t.target = null; // drop another sub for the chosen one
+    if (chosen?.alive && !this.lyingLow(chosen) && sees(chosen, reach(chosen), N.seekerCone) < Infinity) t.target = null; // drop another sub for the chosen one
     if (t.target) {
       const s = this.subs.get(t.target);
-      if (s?.alive && sees(s, reach(s) * 1.25, TORPEDO.seekerCone * 1.25) < Infinity) { t.lost = 0; return; }
+      if (s?.alive && sees(s, reach(s) * 1.25, N.seekerCone * 1.25) < Infinity) { t.lost = 0; return; }
       t.lost += dt;
       if (s?.alive && t.lost < 1) return;
       this.shake(t);
@@ -1074,7 +1079,7 @@ export class Game {
     let best = Infinity;
     for (const s of this.subs.values()) {
       if (!s.alive || this.sameSide(s.id, t.owner)) continue;
-      let d = sees(s, reach(s), TORPEDO.seekerCone);
+      let d = sees(s, reach(s), N.seekerCone);
       if (d < Infinity && this.lyingLow(s)) { // one that is already homing keeps its lock, but a new one can't get it
         if (s.id === t.lock && !t.blind) { t.blind = true; this.emit({ e: 'blind' }, [t.owner]); }
         continue;
@@ -1384,9 +1389,9 @@ export class Game {
         if (n === 1) { const q = m.rough.get(id); out.push({ i: `r${m.id}`, o: 0, l: 1, x: r1(q.x), y: r1(m.y), z: r1(q.z), err: MINE.error }); }
         return out;
       }),
-      tp: this.torpedoes.filter((t) => near(t, torpRange)).map((t) => ({
+      tp: this.torpedoes.filter((t) => near(t, t.lit ? torpRange * 2 : torpRange)).map((t) => ({
         i: t.id, o: t.owner === id ? 1 : 0, x: r1(t.x), y: r1(t.y), z: r1(t.z), h: r3(t.hdg), p: r3(t.pitch),
-        ...(t.wire && t.owner === id ? { wr: 1 } : {}),
+        ...(t.wire && t.owner === id ? { wr: 1 } : {}), ...(t.fast ? { nd: t.lit ? 2 : 1 } : {}),
         hm: t.target && (t.target === id || t.owner === id) ? 1 : 0,
         ...(t.kill && t.owner === id ? { ks: t.target } : {}), // only the shooter is told
       })),
