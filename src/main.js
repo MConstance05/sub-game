@@ -43,7 +43,7 @@ const play = { thr: 2, lock: null, suggest: null, chase: null, kill: null, scan:
 // ---- screens ---------------------------------------------------------------
 const CONTROLS = [
   ['W S', 'Speed up, slow down'], ['A D', 'Steer'], ['Space C', 'Rise, dive (hold)'], ['Mouse', 'Look and aim'], ['Wheel', 'Camera distance'], ['Right button', 'Zoom in'],
-  ['Click or 1', 'Fire a torpedo at the locked target, or at the point under your cursor, up or down, if none is locked'], ['2', 'Launch a missile at the locked target'], ['3', 'Drop a decoy'], ['4', 'Launch the SeaScan drone, then switch between it and your submarine. It follows your cursor, and keeps watch when you leave it'], ['N', 'Make the SeaScan sound like a submarine, to lure enemies. It then sails like one, slowly: steer it with W S, A D, Space and C. Left alone it holds its course and depth. It finds nothing meanwhile'], ['5', 'Drop a sonar mine. It hangs where you leave it, pings when an enemy comes in range and explodes if they get really close'], ['6', 'Fire an anti-missile missile at the closest missile heading for you'], ['Z', 'Turn auto fire for anti-missile missiles on or off'], ['7', 'Aim a nuclear missile on the map, then click to launch it. Press 7 again to call it off before it leaves'], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to another target'], ['V', 'Ride along with your torpedoes, missiles and anti-missile missiles, newest first, then look at your mines. Also skips the kill cam'], ['E', 'Straight back to your submarine from any other view'],
+  ['Click or 1', 'Fire a torpedo at the locked target, or at the point under your cursor, up or down, if none is locked'], ['2', 'Launch a missile at the locked target'], ['3', 'Drop a decoy'], ['4', 'Launch the SeaScan drone, then switch between it and your submarine. It follows your cursor, and keeps watch when you leave it'], ['N', 'Make the SeaScan sound like a submarine, to lure enemies. It then sails like one, slowly: steer it with W S, A D, Space and C. Left alone it holds its course and depth. It finds nothing meanwhile'], ['5', 'Drop a sonar mine. It hangs where you leave it, pings when an enemy comes in range and explodes if they get really close'], ['6', 'Fire an anti-missile missile at the closest missile heading for you'], ['Z', 'Turn auto fire for anti-missile missiles on or off'], ['7', 'Aim a nuclear missile on the map, then click to launch it. Press 7 again to call it off before it leaves'], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to another target'], ['V', 'Ride along with your torpedoes, missiles and anti-missile missiles, newest first, then look at your mines. Also skips the kill cam'], ['← →', 'After you are sunk, switch between the players you watch'], ['E', 'Straight back to your submarine from any other view'],
   ['P', `Switch between the view above and below the water, at ${SUB.periscopeDepth} m or shallower`], ['F', 'Active sonar ping'], ['Q', 'Silent running on or off'], ['R', 'Damage control'], ['B', 'Emergency surface'], ['M', 'Large map. Click it to send the SeaScan there while you drive your submarine. Hold Shift and click several places to give it a route'], ['G', 'Full screen on or off'], ['Esc', 'Menu'],
 ];
 const controlsHtml = () => `<dl class="controls">${CONTROLS.map(([k, v]) => `<div><dt>${k.split(' ').length <= 2 && !/button|Mouse|Wheel/.test(k) ? k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('') : `<kbd>${k}</kbd>`}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
@@ -387,7 +387,7 @@ function onEvent(e) {
       } else { stage.wreck(key, wreck); sound.breakup(sound.at(e.x, e.y, e.z)); }
       hud.note(e.by ? `${who(e.by)} sank ${e.id === meId ? '<b>you</b>' : who(e.id)}` : `${who(e.id)} ${e.id === meId ? 'were' : 'was'} lost to ${CAUSES[e.k] ?? 'the sea'}`, 'feed', 10000);
       if (e.by === meId) hud.note('Submarine sunk', 'ribbons', 6000, 'good big');
-      if (e.id === meId) { rideDrone(false); play.chase = null; play.dead = performance.now(); play.banner = { title: e.crushed ? 'The sea crushed your hull' : 'You were sunk', text: round.practice ? 'You get a new submarine in a moment.' : 'Watching the rest of the round. Click to change view.', until: performance.now() + 6000 }; }
+      if (e.id === meId) { rideDrone(false); play.chase = null; play.dead = performance.now(); play.banner = { title: e.crushed ? 'The sea crushed your hull' : 'You were sunk', text: round.practice ? 'You get a new submarine in a moment.' : 'Watching the rest of the round. Left and right arrows change player.', until: performance.now() + 6000 }; }
       refreshRoster();
       break;
     }
@@ -535,6 +535,13 @@ function toggleAuto() { settings.auto = !settings.auto; save(); sound.click(); h
 
 // What V steps through: torpedoes and missiles, newest first, then mines
 const ownWeapons = () => { const s = interp.latest, own = (l) => l.filter((q) => q.o).sort((a, b) => b.i - a.i); return s ? [...own([...s.tp, ...s.ml, ...s.an]), ...own(s.mn)] : []; };
+// Sunk, you watch the others: each click or arrow key goes on to another player who is still alive
+const survivors = (s) => { const alive = s?.c.filter((c) => c.l === 2 && c.alive) ?? []; return round.players.map((p) => alive.find((c) => c.k === p.id)).filter(Boolean); };
+function watchNext(by) {
+  const s = interp.latest, list = survivors(s); if (!s?.me || s.me.alive || !list.length) return;
+  const k = list.findIndex((c) => c.k === play.watch);
+  play.watch = list[k < 0 ? 0 : (k + by + list.length) % list.length].k; sound.click();
+}
 const nextWeapon = () => { const l = ownWeapons(); if (!play.chase) return l[0]; const k = l.findIndex((q) => q.i === play.chase.id); return k < 0 ? l.find((q) => play.chase.mine ? q.l && q.i < play.chase.id : q.l || q.i < play.chase.id) : l[k + 1]; };
 
 // At periscope depth the view can be from above the water or below it, whichever side the boat is on
@@ -566,6 +573,7 @@ const KEYS = {
   KeyB: () => { const m = helm(); if (!m) return; if (m.bcd > 0) refuse('Emergency surface is recharging'); else act('blow'); },
   KeyT: lockSuggested, KeyX: switchTarget, KeyP: switchSide,
   KeyV: () => {
+    const seen = interp.latest?.me; if (seen && !seen.alive) { if (survivors(interp.latest).length > 1) refuse('Left and right arrows change who you watch'); return; }
     rideDrone(false);
     if (play.kill) { play.skipped = play.kill.id; play.kill = null; return; }
     // Newest first, then the next older one, then back to the submarine
@@ -574,6 +582,7 @@ const KEYS = {
     play.chase = { id: mine.i, last: mine, at: performance.now(), missile: mine.f !== undefined, anti: mine.w !== undefined, mine: !!mine.l };
     if (mine.l) stage.view.pitch = -0.12; play.watched = true;
   },
+  ArrowLeft: () => watchNext(-1), ArrowRight: () => watchNext(1),
   KeyE: () => { // straight back to the submarine, whatever you are looking at
     if (!play.kill && !play.chase && !play.scan && !hud.bigMap) return;
     if (play.kill) { play.skipped = play.kill.id; play.kill = null; }
@@ -611,7 +620,7 @@ window.addEventListener('mousedown', (e) => {
   sound.start();
   if (!document.pointerLockElement) { lockPointer(); return; }
   if (e.button === 0 && hud.bigMap && interp.latest?.me?.alive) { if (hud.strike) launchIcbm(); else sendDrone(e.shiftKey); return; }
-  if (e.button === 0) { if (interp.latest?.me?.alive) fireTorpedo(); else play.watch++; }
+  if (e.button === 0) { if (interp.latest?.me?.alive) fireTorpedo(); else watchNext(1); }
 });
 window.addEventListener('mouseup', (e) => { buttons = e.buttons; });
 window.addEventListener('mousemove', (e) => {
@@ -684,9 +693,10 @@ function gameFrame(dt, t) {
   v.zoom += ((playing() && buttons & 2 ? 1 : 0) - v.zoom) * Math.min(1, dt * 12);
 
   let watching = null;
-  if (me && !me.alive && t - play.dead > 5000) {
-    const list = s.c.filter((c) => c.l === 2 && c.alive);
-    watching = list[play.watch % (list.length || 1)] ?? null;
+  if (me?.alive) play.watch = null;
+  else if (me && (play.watch || t - play.dead > 5000)) { // your own wreck first, unless you go on sooner
+    const list = survivors(s); watching = list.find((c) => c.k === play.watch) ?? list[0] ?? null; play.watch = watching?.k ?? null;
+    if (watching) hud.alert('watch', `Watching ${who(watching.k)}${list.length > 1 ? ' · left and right arrows change player' : ''}`, 'ok');
   }
   const at = watching ?? me;
   if (at) target.set(at.x, at.y, at.z);
