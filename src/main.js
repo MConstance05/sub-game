@@ -681,13 +681,13 @@ function gameFrame(dt, t) {
     if (me.rt > 0) hud.alert('dc', 'Damage control at work', 'ok');
     if (me.cav && me.thr >= 4) hud.alert('cav', 'Propeller is cavitating. Very loud. Slow down or go deeper.');
     if (-me.y > SUB.periscopeDepth) stage.view.side = 0;
-    if (canSwitchSide(me)) hud.alert('side', `P · view ${stage.side > 0 ? 'below' : 'above'} the water`, 'ok');
     if (me.mast) hud.alert('mast', me.scd > 0 ? `Mast up · next satellite report in ${Math.ceil(me.scd)} s` : `Mast up · receiving satellite report ${Math.ceil(SATELLITE.time - me.sat)} s`, 'ok');
     if (me.exp > 0) hud.alert('exp', 'Your position is revealed');
   }
   if (play.banner && t < play.banner.until) hud.alert('banner', `<strong>${esc(play.banner.title)}</strong>${esc(play.banner.text)}`, 'banner');
   if (s && s.now < 0) hud.alert('count', `<strong>${Math.ceil(-s.now)}</strong>Get ready`, 'banner');
 
+  hud.viewHint(canSwitchSide(me) && s.now > 0 ? `<kbd>P</kbd> View ${stage.side > 0 ? 'below' : 'above'} water` : '');
   hud.update({ me, drone, now: s?.now ?? -1, round: round.n, practice: round.practice, ffa: round.ffa, hint: hintText(s), terrain, auto: settings.auto, incoming });
   hud.drawMap({ me, contacts, state: s, yaw: v.yaw, players: round.players, meId, survey: stage.survey.layer, riding });
   hud.drawOverlay({ stage, me, contacts, lock: play.lock, suggest: play.suggest, aim, state: s, players: round.players, yaw: v.yaw, zoom: v.zoom, spectating: !me?.alive || !!play.chase || !!play.kill || !!riding, riding });

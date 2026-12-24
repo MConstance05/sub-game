@@ -37,7 +37,7 @@ export class Hud {
           </div>
         </div>
       </div>
-      <canvas class="depth" data-r="gauge"></canvas>
+      <canvas class="depth" data-r="gauge"></canvas><div class="sidehint" data-r="side"></div>
       <div class="weapons" data-r="weapons">${SLOTS.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em>${id === 'anti' ? '<b class="auto">Auto</b>' : id === 'scan' ? '<b class="auto"></b>' : ''}${id === 'torpedo' ? '<div class="tubes"><i></i><i></i><i></i><i></i></div>' : ''}</div>`).join('')}</div>
       <div class="hint" data-r="hint"></div>
       <canvas class="map" data-r="map"></canvas>`;
@@ -254,6 +254,7 @@ export class Hud {
     const k = (WORLD.hardRadius * 2) / (this.r.map.width / this.dpr), R = WORLD.hardRadius * 0.98;
     this.mapAt.x = clamp(this.mapAt.x + dx * k, -R, R); this.mapAt.z = clamp(this.mapAt.z + dy * k, -R, R);
   }
+  viewHint(html) { if (this.last.side !== html) { this.last.side = html; this.r.side.innerHTML = html; } } // beside the top of the depth gauge
   toggleMap(from) { this.bigMap = !this.bigMap; if (this.bigMap && from) this.mapAt = { x: from.x, z: from.z }; this.r.map.classList.toggle('large', this.bigMap); this.resize(); }
 
   // ---- markers over the 3D view -------------------------------------------
