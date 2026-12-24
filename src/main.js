@@ -1,3 +1,4 @@
+import { createSubmarine } from './view/submarine.js';
 import '@fontsource/barlow-condensed/latin-500.css';
 import '@fontsource/barlow-condensed/latin-600.css';
 import '@fontsource/barlow-condensed/latin-700.css';
@@ -623,7 +624,7 @@ try {
   stage.onIgnite = (m) => sound.rocket(sound.at(m.x, 0, m.z));
   hud = new Hud(hudEl, $('#overlay'), terrain);
   stage.setQuality(settings.quality);
-  if (import.meta.env.DEV || import.meta.env.VITE_DEBUG) window.game = { stage, hud, interp, play, frame, sendHelm, THREE, sound, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent };
+  if (import.meta.env.DEV || import.meta.env.VITE_DEBUG) window.game = { stage, hud, interp, play, frame, sendHelm, THREE, sound, sub: createSubmarine, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent };
   menu();
   // Have the graphics card get everything ready before the menu opens, so that nothing stutters in play
   await loading.step(0.55, 'Getting your graphics card ready');

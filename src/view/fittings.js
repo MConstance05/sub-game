@@ -45,12 +45,12 @@ export function hullTexture() {
   for (const s of [-1, 1]) {
     for (let z = -33; z < 27; z += 1.15) slot(z, s * 1.02, 24, 9); // free-flood holes under the deck casing
     for (const z of [-44, -41.5, 27.5, 30.8, 34]) for (let i = 0; i < 5; i++) slot(z, s * (2.62 + i * 0.045), 62, 8); // ballast tank grates by the keel
-    for (const z of [-24, -10, 3, 16]) panel(z, s * 1.35, 90, 120);
+    for (const z of [-24, -10, 3, 16]) panel(z, s * 1.25, 90, 120);
     for (const z of [-37, 9, 23]) panel(z, s * 0.62, 130, 80);
     slot(14, s * 1.95, 74, 46); slot(17, s * 1.95, 74, 46); // sea water intakes
-    // Draught marks at bow and stern
+    // Draught marks at bow and stern, clear of the bow openings
     g.fillStyle = 'rgba(205,208,200,0.8)'; g.font = '700 21px sans-serif'; g.textAlign = 'center';
-    for (const z of [-45.6, 35]) for (let i = 0; i < 9; i++) { g.save(); g.translate(X(z), Y(s * (1.12 + i * 0.13))); g.rotate(s > 0 ? 0 : Math.PI); g.fillText(String(32 - i * 2), 0, 8); g.fillRect(16, -1, 14, 2.5); g.restore(); }
+    for (const z of [-40, 35]) for (let i = 0; i < 9; i++) { g.save(); g.translate(X(z), Y(s * (1.12 + i * 0.13))); g.rotate(s > 0 ? 0 : Math.PI); g.fillText(String(32 - i * 2), 0, 8); g.fillRect(16, -1, 14, 2.5); g.restore(); }
   }
   // Worn walkway and the safety rail let into the deck
   g.fillStyle = 'rgba(110,116,116,0.1)'; for (const a of [-0.13, 0.05]) g.fillRect(X(-34), Y(a) % H, X(29) - X(-34), H * 0.013);
@@ -114,7 +114,7 @@ export function finGeometry({ chord, tip = chord, thick, span, sweep = 0, cap = 
   }
   for (let l = 0; l < levels.length - 1; l++) for (let i = 0; i < m; i++) { const a = l * m + i, b = l * m + ((i + 1) % m); idx.push(a, a + m, b, b, a + m, b + m); }
   const top = (levels.length - 1) * m;
-  for (let i = 1; i < m - 1; i++) idx.push(top, top + i + 1, top + i);
+  for (let i = 1; i < m - 1; i++) idx.push(top, top + i + 1, top + i, 0, i, i + 1); // closed at both ends
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeVertexNormals();
@@ -131,10 +131,9 @@ export function collector() {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     g.applyMatrix4(m.compose(at.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), one.set(sx, sy, sz)));
     const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2), col = new Float32Array(p.count * 3), shine = new Float32Array(p.count).fill(SHINE[color] ?? 0), c = new THREE.Color(COLORS[color]);
-    for (let i = 0; i < p.count; i++) {
-      const side = Math.abs(n.getY(i)) > 0.7 ? p.getX(i) : p.getY(i);
-      uv[i * 2] = p.getZ(i) * 0.19; uv[i * 2 + 1] = side * 0.19;
-      c.toArray(col, i * 3);
+    for (let i = 0; i < p.count; i += 3) { // each face is tiled from the direction it looks
+      const facing = (k) => Math.abs(k(i) + k(i + 1) + k(i + 2)) / 3, end = facing((j) => n.getZ(j)) > 0.75, flat = facing((j) => n.getY(j)) > 0.7;
+      for (let j = i; j < i + 3; j++) { uv[j * 2] = (end ? p.getX(j) : p.getZ(j)) * 0.19; uv[j * 2 + 1] = (flat ? p.getX(j) : p.getY(j)) * 0.19; c.toArray(col, j * 3); }
     }
     for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aShine', new THREE.BufferAttribute(shine, 1));
@@ -145,21 +144,79 @@ export function collector() {
 export const box = new THREE.BoxGeometry(1, 1, 1), tube = (r, r2 = r, seg = 16) => new THREE.CylinderGeometry(r, r2, 1, seg), ring = (r, t, seg = 36) => new THREE.TorusGeometry(r, t, 8, seg);
 export const HALF = Math.PI / 2;
 
+// ---- the surfaces that things are fixed to ----------------------------------
+// Each gives a point for a place along the boat, a place across it, and a height above the plating
+const onDeck = (z, x, h) => [x, Math.min(DECK, Math.sqrt(Math.max(0, radiusAt(z) ** 2 - x * x))) + h, z];
+const onSide = (z, a, h) => { const q = radiusAt(z) + h; return [Math.sin(a) * q, Math.cos(a) * q, z]; };
+const SAIL = { chord: 15, tip: 14.4, thick: 6.1, span: 7.4, sweep: 0.25, cap: 0.3, n: 26 };
+const sailHalf = (z, y) => { // half the width of the sail, `z` from its middle, `y` above the deck
+  const h = (y + 0.2) / SAIL.span, c = SAIL.chord + (SAIL.tip - SAIL.chord) * h, t = Math.min(1, Math.max(0, (z - SAIL.sweep * h) / c + 0.5));
+  return (0.2969 * Math.sqrt(t) - 0.126 * t - 0.3516 * t * t + 0.2843 * t ** 3 - 0.1036 * t ** 4) * 2.5 * SAIL.thick * (c / SAIL.chord);
+};
+const onSail = (s) => (z, y, h) => [s * (sailHalf(z, y) + h), DECK + y, SAIL_Z + z];
+
+// A plate that follows the surface it lies on, with an edge that goes down into it, so that nothing can stand
+// clear of the hull or show an underside. `du`, `dv`: half its size; `square`: 2 is round, more is squarer;
+// `hollow`: the share left open in the middle
+function plate(on, u, v, du, dv, lift, { square = 8, hollow = 0, seg = 32, rings = 3, sink = 0.12 } = {}) {
+  const pos = [], idx = [], p = 2 / square, bend = (c) => Math.sign(c) * Math.abs(c) ** p;
+  const loop = (k, h) => { for (let i = 0; i < seg; i++) { const a = ((i + 0.5) / seg) * Math.PI * 2; pos.push(...on(u + bend(Math.cos(a)) * du * k, v + bend(Math.sin(a)) * dv * k, h)); } };
+  const strip = (j) => { for (let i = 0; i < seg; i++) { const a = j * seg + i, b = j * seg + ((i + 1) % seg); idx.push(a, a + seg, b, b, a + seg, b + seg); } };
+  let n = 0; const add = (k, h) => { loop(k, h); return n++; };
+  if (hollow) { add(hollow, -sink); strip(add(hollow, lift) - 1); }
+  for (let j = 0; j <= rings; j++) { const k = hollow + (1 - hollow) * (j / rings); if (j) strip(add(k, lift) - 1); else add(k, lift); }
+  add(1, lift); strip(add(1, -sink) - 1);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
+// The hollow curve where the sail grows out of the deck
+function sailFillet() {
+  const line = [], n = 40, W = 1.35, H = 1.5, rows = 10, half = (z) => sailHalf(z, 0), end = SAIL.chord / 2;
+  for (let i = 0; i <= n; i++) { const z = -end + SAIL.chord * (i / n) ** 1.7; line.push([half(z), z]); }
+  const side = line.map(([x, z], i) => { // each point with the way out from the sail
+    const a = line[Math.max(0, i - 1)], b = line[Math.min(n, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return i === 0 ? [x, z, 0, -1] : [x, z, (b[1] - a[1]) / l, -(b[0] - a[0]) / l];
+  });
+  for (let i = 1; i <= 6; i++) { const [x, z, nx, nz] = side[n], a0 = Math.atan2(nz, nx), a = a0 + (Math.PI / 2 - a0) * (i / 6); side.push([x * (1 - i / 6), z, Math.cos(a), Math.sin(a)]); }
+  const all = [...side, ...side.slice(1, -1).reverse().map(([x, z, nx, nz]) => [-x, z, -nx, nz])], m = all.length, pos = [], idx = [];
+  for (let j = 0; j <= rows; j++) {
+    const t = (j / rows) * HALF, out = W * (1 - Math.sin(t)), up = H * (1 - Math.cos(t));
+    const lean = (up + 0.2) / SAIL.span, k = 1 + (SAIL.tip / SAIL.chord - 1) * lean, tuck = j === rows ? 0.05 : 0; // it meets the sail at its own height, and ends just inside it
+    for (const [x, z, nx, nz] of all) pos.push(...onDeck(SAIL_Z + z * k + SAIL.sweep * lean + nz * (out - tuck), x * k + nx * (out - tuck), up - (j ? 0 : 0.1)));
+  }
+  for (let j = 0; j < rows; j++) for (let i = 0; i < m; i++) { const a = j * m + i, b = j * m + ((i + 1) % m); idx.push(a, a + m, b, b, a + m, b + m); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
+// The level casing round the missile hatches, sloping down to the hull on both sides and at both ends
+export const CASING = 0.05;
+function hatchCasing() {
+  const across = [-2.75, -2.6, -2.35, -2.1, -2.02, -1, 0, 1, 2.02, 2.1, 2.35, 2.6, 2.75], along = [-35.65, -35.5, -35.35, -33, -30, -27, -24, -23.62, -23.5, -23.4], pos = [], idx = [], w = across.length;
+  for (const z of along) for (const x of across) {
+    const [, y] = onDeck(z, x, 0), slope = Math.min(1, Math.max(0, (2.72 - Math.abs(x)) / 0.65)), end = Math.min(1, (z + 35.65) / 0.3, (-23.4 - z) / 0.2), k = Math.max(0, Math.min(1, end)) * slope;
+    pos.push(x, y - 0.06 + (DECK + CASING - y + 0.06) * k, z);
+  }
+  for (let j = 0; j < along.length - 1; j++) for (let i = 0; i < w - 1; i++) { const a = j * w + i; idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
 export function buildSail() {
   const { add, done } = collector(), Z = SAIL_Z, top = DECK + 7.2;
-  add(finGeometry({ chord: 15, tip: 14.4, thick: 3.05, span: 7.4, sweep: 0.25, cap: 0.3, n: 26 }), 'plain', 0, DECK - 0.2, Z);
-  // The curved fairing where the sail meets the deck, longest at the front
-  [[19.5, 5.4, 0.75], [18, 4.3, 1.25], [16.8, 3.65, 1.9]].forEach(([chord, thick, span]) => add(finGeometry({ chord, tip: chord * 0.88, thick, span, cap: 1, n: 20 }), 'plain', 0, DECK - 0.35, Z - (chord - 15) * 0.32));
+  add(finGeometry(SAIL), 'plain', 0, DECK - 0.2, Z);
+  add(sailFillet(), 'plain');
   add(box, 'dark', 0, top - 0.08, Z - 3.4, 0, 0, 0, 1.45, 0.3, 2.4); // bridge cockpit
   add(box, 'plain', 0, top + 0.08, Z - 4.75, 0, 0, 0, 1.5, 0.5, 0.14);
   add(box, 'glass', 0, top + 0.42, Z - 4.8, -0.35, 0, 0, 1.3, 0.42, 0.05);
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 2; i++) add(box, 'glass', s * (0.98 + i * 0.22), top - 1.0, Z - 5.85 + i * 0.95, 0, s * 0.18, 0, 0.12, 0.36, 0.7);
-    add(box, 'dark', s * 1.5, DECK + 1.5, Z - 1.4, 0, 0, s * 0.02, 0.06, 1.75, 0.85); // access door, with its frame
-    for (const [dy, dz, h, w] of [[0.9, 0, 0.08, 1.0], [-0.9, 0, 0.08, 1.0], [0, 0.46, 1.8, 0.08], [0, -0.46, 1.8, 0.08]]) add(box, 'plain', s * 1.53, DECK + 1.5 + dy, Z - 1.4 + dz, 0, 0, 0, 0.1, h, w);
-    add(tube(0.17, 0.17, 14), 'glass', s * 1.42, DECK + 4.9, Z - 0.4, 0, 0, HALF, 1, 0.24, 1); // side light
-    for (let i = 0; i < 6; i++) add(box, 'metal', s * 1.45, DECK + 2.8 + i * 0.6, Z + 1.3, 0, 0, 0, 0.12, 0.05, 0.42); // rungs
-    for (let i = 0; i < 4; i++) add(box, 'dark', s * (1.38 - i * 0.05), DECK + 1 + i * 0.35, Z + 3.6, 0, -s * 0.09, 0, 0.08, 0.13, 1.5); // drains
+    const on = onSail(s);
+    for (let i = 0; i < 2; i++) add(plate(on, -5.6 + i * 0.95, 6.1, 0.36, 0.18, 0.03), 'glass');
+    add(plate(on, -1.4, 2.5, 0.52, 0.98, 0.05), 'plain'); add(plate(on, -1.4, 2.5, 0.42, 0.88, 0.07), 'dark'); // access door in its frame
+    add(plate(on, -0.4, 4.9, 0.2, 0.2, 0.06, { square: 2 }), 'glass'); // side light
+    for (let i = 0; i < 6; i++) add(plate(on, 1.3, 2.8 + i * 0.6, 0.21, 0.03, 0.09, { rings: 1, seg: 16 }), 'metal'); // rungs
+    for (let i = 0; i < 4; i++) add(plate(on, 3.6, 2 + i * 0.35, 0.75, 0.065, 0.02), 'dark'); // drains
   }
   // Doors over the masts
   for (const [x, z, w, l] of [[0, -1.15, 0.9, 0.9], [0.42, 0.3, 0.7, 0.8], [-0.42, 0.6, 0.75, 0.9], [0, 2, 1, 1.1], [0.3, 3.2, 0.5, 0.6]]) { add(box, 'dark', x, top + 0.0, Z + z, 0, 0, 0, w, 0.1, l); add(box, 'plain', x, top + 0.03, Z + z, 0, 0, 0, w * 0.86, 0.1, l * 0.88); }
@@ -167,51 +224,44 @@ export function buildSail() {
 }
 
 export function buildFittings() {
-  const { add, done } = collector(), onHull = (z, a, h = 0) => { const r = radiusAt(z) + h; return [Math.sin(a) * r, Math.cos(a) * r, z]; };
+  const { add, done } = collector(), onHull = (z, a, h = 0) => onSide(z, a, h), TOP = DECK + CASING;
+  add(hatchCasing(), 'plain');
   // Twelve vertical launch hatches forward of the sail, each with a rim, hinge and lifting eye
   for (let i = 0; i < 12; i++) {
     const x = i % 2 ? 0.93 : -0.93, z = -24.6 - Math.floor(i / 2) * 1.95;
-    add(tube(0.9, 0.96, 40), 'dark', x, DECK - 0.08, z, 0, 0, 0, 1, 0.26, 1);
-    add(tube(0.77, 0.8, 40), 'plain', x, DECK - 0.03, z, 0, 0, 0, 1, 0.26, 1);
-    add(ring(0.84, 0.03, 40), 'rubber', x, DECK + 0.07, z, HALF);
-    add(box, 'plain', x + Math.sign(x) * 0.92, DECK + 0.02, z, 0, 0, 0, 0.3, 0.16, 0.5);
-    add(ring(0.08, 0.02, 12), 'metal', x, DECK + 0.13, z);
+    add(tube(0.9, 0.96, 40), 'dark', x, TOP - 0.08, z, 0, 0, 0, 1, 0.26, 1);
+    add(tube(0.77, 0.8, 40), 'plain', x, TOP - 0.03, z, 0, 0, 0, 1, 0.26, 1);
+    add(ring(0.84, 0.03, 40), 'rubber', x, TOP + 0.07, z, HALF);
+    add(box, 'plain', x + Math.sign(x) * 0.9, TOP + 0.02, z, 0, 0, 0, 0.24, 0.16, 0.5);
+    add(ring(0.08, 0.02, 12), 'metal', x, TOP + 0.13, z);
   }
   // Escape hatches with the white rescue ring, and the weapon loading hatch
   for (const z of [2, 21]) {
     add(tube(0.78, 0.86, 36), 'plain', 0, DECK + 0.06, z, 0, 0, 0, 1, 0.22, 1);
-    add(ring(0.8, 0.05), 'dark', 0, DECK + 0.13, z, HALF); add(new THREE.RingGeometry(1.25, 1.42, 48), 'white', 0, DECK + 0.02, z, -HALF);
+    add(ring(0.8, 0.05), 'dark', 0, DECK + 0.13, z, HALF); add(plate(onDeck, z, 0, 1.42, 1.42, 0.02, { square: 2, hollow: 0.88, seg: 56, rings: 1 }), 'white');
     add(tube(0.14, 0.14, 12), 'metal', 0, DECK + 0.2, z, 0, 0, 0, 1, 0.12, 1);
-    for (let i = 0; i < 4; i++) { const a = i * HALF + 0.785; add(tube(0.07, 0.07, 8), 'metal', Math.sin(a) * 1.6, DECK + 0.05, z + Math.cos(a) * 1.6, 0, 0, 0, 1, 0.12, 1); }
+    for (let i = 0; i < 4; i++) { const a = i * HALF + 0.785; add(tube(0.07, 0.07, 8), 'metal', Math.sin(a) * 1.6, onDeck(z + Math.cos(a) * 1.6, Math.sin(a) * 1.6, 0.03)[1], z + Math.cos(a) * 1.6, 0, 0, 0, 1, 0.12, 1); }
   }
-  add(box, 'dark', 0, DECK - 0.03, -37, 0.03, 0, 0, 1.15, 0.12, 2.6); add(box, 'plain', 0, DECK + 0.0, -37, 0.03, 0, 0, 1.0, 0.12, 2.45);
+  add(plate(onDeck, -37.05, 0, 1.25, 0.58, 0.03), 'dark'); add(plate(onDeck, -37.05, 0, 1.17, 0.5, 0.06), 'plain');
   // Retracting cleats, the capstan and deck lights
   for (const z of [-40.2, -5.5, 8, 14.5, 27]) for (const s of [-1, 1]) {
-    const y = z < -39 || z > 17 ? Math.min(DECK, Math.sqrt(Math.max(0, radiusAt(z) ** 2 - 1.75 ** 2))) : DECK;
-    add(box, 'dark', s * 1.7, y - 0.02, z, 0, 0, 0, 0.42, 0.06, 1.1);
+    const y = onDeck(z, 1.7, 0)[1];
+    add(plate(onDeck, z, s * 1.7, 0.55, 0.21, 0.03), 'dark');
     for (const d of [-0.25, 0.25]) add(tube(0.06, 0.07, 10), 'metal', s * 1.7, y + 0.08, z + d, 0, 0, 0, 1, 0.2, 1);
     add(tube(0.055, 0.055, 10), 'metal', s * 1.7, y + 0.18, z, HALF, 0, 0, 1, 0.9, 1);
   }
   add(tube(0.3, 0.36, 20), 'metal', 0, DECK + 0.12, -40.6, 0, 0, 0, 1, 0.3, 1);
-  for (const z of [-22.5, -5.8, 29]) add(new THREE.SphereGeometry(0.12, 12, 8), 'glass', 0, DECK - (z > 17 ? DECK - Math.min(DECK, radiusAt(z)) : 0) + 0.04, z);
-  // The chin array under the bow, seen as a faired bulge
-  add(new THREE.SphereGeometry(1, 40, 20), 'red', 0, -3.6, -46.2, 0.12, 0, 0, 1.9, 1.35, 4.2);
+  for (const z of [-39.3, -4.6, 29]) add(new THREE.SphereGeometry(0.12, 12, 8), 'glass', ...onDeck(z, 0, 0.03));
   for (const s of [-1, 1]) {
-    // Wide flank arrays in raised frames
-    for (const z of [-27, -1.5, 14]) {
-      const y = -0.75, x = Math.sqrt(R * R - y * y) - 0.02;
-      add(new THREE.CapsuleGeometry(1, 5.6, 6, 24), 'plain', s * (x - 0.12), y, z, HALF, 0, s * 0.13, 0.42, 1.12, 1.35);
-      for (let i = -3; i <= 3; i++) add(box, 'rubber', s * (x + 0.27), y - 0.02, z + i * 0.95, 0, 0, s * 0.13, 0.05, 1.75, 0.8);
+    // Wide flank arrays: a low housing that follows the hull, with seven sonar tiles on it
+    for (const z of [-27, -9, 9]) {
+      add(plate(onSide, z, s * 1.66, 3.7, 0.15, 0.13, { square: 7, seg: 48, rings: 5 }), 'plain');
+      for (let i = -3; i <= 3; i++) add(plate(onSide, z + i * 0.95, s * 1.66, 0.42, 0.115, 0.17, { square: 12 }), 'rubber');
     }
-    // Torpedo tube shutters, two a side, set into the curve of the bow
-    for (const a of [1.38, 1.85]) {
-      const p = onHull(-43.2, s * a, 0.0), k = new THREE.Vector3(p[0], p[1], 0).normalize();
-      const yaw = Math.atan2(k.x, -0.42), len = Math.hypot(k.x, 0.42);
-      add(new THREE.RingGeometry(0.5, 0.62, 32), 'dark', p[0] * 1.012, p[1] * 1.012, p[2] - 0.05, -Math.atan2(k.y, len) * 1, yaw, 0, 1, 1.25, 1);
-      add(new THREE.CircleGeometry(0.5, 32), 'rubber', p[0] * 1.01, p[1] * 1.01, p[2] - 0.05, -Math.atan2(k.y, len) * 1, yaw, 0, 1, 1.25, 1);
-    }
+    // Torpedo tube shutters, two a side, lying in the curve of the bow, above the SeaScan's opening
+    for (const a of [1.19, 1.5]) { add(plate(onSide, -43.6, s * a, 1.35, 0.125, 0.02, { square: 2.6, seg: 48, rings: 5 }), 'dark'); add(plate(onSide, -43.6, s * a, 1.22, 0.105, 0.035, { square: 2.6, seg: 48, rings: 5 }), 'rubber'); }
     // Sacrificial zinc blocks and water scoops towards the stern
-    for (let z = 31; z < 47; z += 1.7) { const p = onHull(z, s * 2.35, 0.02); add(box, 'zinc', p[0], p[1], p[2], -0.12, 0, -s * 2.35, 0.16, 0.09, 0.55); }
+    for (let z = 31; z < 47; z += 1.7) add(plate(onSide, z, s * 2.35, 0.28, 0.022, 0.06, { rings: 1, seg: 16 }), 'zinc');
     const q = onHull(22, s * 2.25, 0.05); add(new THREE.CapsuleGeometry(0.42, 1.6, 6, 16), 'red', q[0], q[1], q[2], HALF, 0, 0, 1, 1, 0.8);
   }
   // The long tube for the towed array, running aft along the shoulder
@@ -219,9 +269,11 @@ export function buildFittings() {
   // Fixed roots of the tail, the end plates and their array dispensers
   for (const [ang, col] of [[0, 'plain'], [HALF, 'plain'], [Math.PI, 'red'], [-HALF, 'plain']]) add(finGeometry({ chord: 4.4, tip: 3.6, thick: 1.0, span: 2.6, sweep: 0.5, cap: 0.05, n: 18 }), col, -Math.sin(ang) * 1.5, Math.cos(ang) * 1.5, 39.7, 0, 0, ang);
   for (const s of [-1, 1]) {
-    add(finGeometry({ chord: 4.6, tip: 3.6, thick: 0.42, span: 3.6, sweep: 0.4, n: 18 }), 'plain', s * 7.95, -1.8, 43.5);
+    for (const up of [0, Math.PI]) add(finGeometry({ chord: 4.4, tip: 3.6, thick: 0.6, span: 1.85, sweep: 0.3, n: 18 }), 'plain', s * 7.95, 0, 43.5, 0, 0, up);
     add(new THREE.CapsuleGeometry(0.21, 4.2, 6, 14), 'plain', s * 7.95, 0, 43.9, HALF); add(tube(0.12, 0.2, 14), 'dark', s * 7.95, 0, 46.4, HALF, 0, 0, 1, 0.4, 1);
   }
+  // The hull's end closes in to the rotor's hub
+  add(new THREE.LatheGeometry([[0.76, 51.2], [0.95, 50.95], [1.4, 50.55], [1.8, 50.2], [radiusAt(49.9), 49.9]].map(([q, z]) => new THREE.Vector2(q, z)), 48), 'plain', 0, 0, 0, HALF);
   // Pump-jet duct with a real aerofoil section, stator vanes and guards
   const duct = [];
   for (let i = 0; i <= 24; i++) { const t = i / 24; duct.push([2.98 - 0.62 * t ** 1.6 + 0.34 * Math.sqrt(t) * (1 - t) * 1.3, 48.7 + 5.7 * t]); }

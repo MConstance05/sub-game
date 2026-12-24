@@ -105,7 +105,8 @@ export function createPort(dark, metal) {
     };
     const grid = (fn, cols) => {
       const pos = [], idx = [];
-      for (let i = 0; i <= n; i++) for (let j = 0; j <= cols; j++) { const p = fn(i / n, j / cols); pos.push(p.x, p.y, p.z); }
+      for (let i = 0; i <= n; i++) for (let j = 0; j <= cols; j++) { const p = fn(0.5 - 0.5 * Math.cos((i / n) * Math.PI), j / cols); // finer at the rounded ends
+        pos.push(p.x, p.y, p.z); }
       for (let i = 0; i < n; i++) for (let j = 0; j < cols; j++) { const a = i * (cols + 1) + j; idx.push(a, a + 1, a + cols + 1, a + 1, a + cols + 2, a + cols + 1); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
     };
