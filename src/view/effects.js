@@ -248,6 +248,18 @@ export function createEffects(scene) {
         for (let i = 0; i < 110; i++) { const h = Math.random(); emit(Math.random() < 0.65 ? 'soot' : 'smoke', x + rand(-6, 6), y + h * 12, z + rand(-6, 6), rand(-4, 4), 10 + h * 34, rand(-4, 4), rand(5, 10), rand(8, 15), 2.8, 0.7); }
         return;
       }
+      if (kind === 'puff') { // an anti-missile missile that missed blows itself up
+        flash(x, y, z, 9000, 0.2, 0xfff0d8); emit('glow', x, y, z, 0, 0, 0, 10, 0.1, 0.6, 1);
+        burst('soot', 14, x, y, z, 9, 3, 2.6, { growth: 2, alpha: 0.6, spread: 1 }); burst('smoke', 10, x, y, z, 7, 3, 2.6, { growth: 2, alpha: 0.4, spread: 1 });
+        return;
+      }
+      if (kind === 'intercept') { // a missile hit in the air: one hard white flash, then black smoke thrown out in streaks
+        flash(x, y, z, 90000, 0.35, 0xfff2dc); emit('glow', x, y, z, 0, 0, 0, 58, 0.14, 0.7, 1); emit('glow', x, y, z, 0, 0, 0, 26, 0.24, 0.4, 1);
+        burst('fire', 60, x, y, z, 30, 7, 0.55, { growth: 1.5 });
+        for (let i = 0; i < 16; i++) { const a = Math.random() * 6.28, b = Math.acos(rand(-1, 1)), v = rand(24, 70); for (let j = 1; j < 24; j++) { const w = v * Math.random() ** 0.8, o = () => rand(-1.6, 1.6); emit('soot', x, y, z, Math.sin(b) * Math.cos(a) * w + o(), Math.cos(b) * w + o(), Math.sin(b) * Math.sin(a) * w + o(), rand(1.4, 3.4) * (1.2 - w / 110), rand(1.6, 4.2), 2.4, 0.42); } }
+        burst('soot', 70, x, y, z, 17, 8, 6.5, { growth: 2.4, up: 4, alpha: 0.85 }); burst('smoke', 16, x, y, z, 13, 9, 5, { growth: 2.4, up: 4, alpha: 0.3 });
+        return;
+      }
       if (kind === 'air' || y > 1) {
         flash(x, y, z, 90000, 0.5);
         burst('fire', 90, x, y, z, 26, 10, 1, { growth: 1.5 });
@@ -279,7 +291,12 @@ export function createEffects(scene) {
 // A missile leaves its tube in a ball of gas
     eject(x, y, z) { burst('cloud', 46, x, y, z, 11, 6, 2.6, { growth: 1.7, up: 12, alpha: 0.4, spread: 3 }); burst('bubble', 260, x, y, z, 15, 1.7, 4, { up: 14, alpha: 0.8, spread: 4 }); },
     // It drags a dome and a plume of water up with it
-    breach(x, z) {
+    breach(x, z, small) {
+      if (small) { // something slim, out in an instant
+        for (let i = 0; i < 170; i++) { const a = Math.random() * 6.28, q = Math.random(); emit('spray', x + Math.cos(a) * q * 1.6, 0, z + Math.sin(a) * q * 1.6, Math.cos(a) * rand(1, 5) * (0.3 + q), rand(6, 27) * (1 - q * 0.65), Math.sin(a) * rand(1, 5) * (0.3 + q), rand(0.3, 1.3), rand(1.2, 3), 1.1, rand(0.3, 0.7)); }
+        burst('mist', 9, x, 2, z, 4, 3, 2.4, { growth: 1.8, up: 10, alpha: 0.35, spread: 1 }); foamPatch(x, z, 7, 34);
+        return;
+      }
       for (let i = 0; i < 520; i++) {
         const a = Math.random() * 6.28, q = Math.random(), up = rand(5, 30) * (1 - q * 0.65);
         emit('spray', x + Math.cos(a) * q * 5, 0, z + Math.sin(a) * q * 5, Math.cos(a) * rand(1, 8) * (0.3 + q), up, Math.sin(a) * rand(1, 8) * (0.3 + q), rand(0.4, 2.2), rand(1.6, 4), 1.1, rand(0.3, 0.75));

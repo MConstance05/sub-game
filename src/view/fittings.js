@@ -235,6 +235,13 @@ export function buildFittings() {
     add(box, 'plain', x + Math.sign(x) * 0.9, TOP + 0.02, z, 0, 0, 0, 0.24, 0.16, 0.5);
     add(ring(0.08, 0.02, 12), 'metal', x, TOP + 0.13, z);
   }
+  // Six small hatches aft of the sail for the anti-missile missiles, in a low frame
+  add(plate(onDeck, 9.3, 0, 2.15, 1.12, 0.05, { square: 8, rings: 4 }), 'plain');
+  for (let i = 0; i < 6; i++) {
+    const x = i % 2 ? 0.5 : -0.5, z = 8 + Math.floor(i / 2) * 1.3, y = onDeck(z, x, 0.05)[1];
+    add(tube(0.4, 0.43, 32), 'dark', x, y, z, 0, 0, 0, 1, 0.1, 1); add(tube(0.33, 0.35, 32), 'plain', x, y + 0.03, z, 0, 0, 0, 1, 0.12, 1);
+    add(box, 'metal', x + Math.sign(x) * 0.41, y + 0.05, z, 0, 0, 0, 0.12, 0.08, 0.22);
+  }
   // Escape hatches with the white rescue ring, and the weapon loading hatch
   for (const z of [2, 21]) {
     add(tube(0.78, 0.86, 36), 'plain', 0, DECK + 0.06, z, 0, 0, 0, 1, 0.22, 1);

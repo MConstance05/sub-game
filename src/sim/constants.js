@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 14;
+export const PROTOCOL = 15;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -55,6 +55,14 @@ export const MISSILE = {
   count: 12, cooldown: 4.5, restock: 20, // one for each hatch on the hull; practice refills the lot when they are gone
   minRange: 350, maxRange: 3600, speed: 200, blast: 85, damage: 42,
 };
+// Anti-missile missiles shoot down missiles in the air. The chance is best when fired `early` or more seconds before
+// the missile arrives, and falls towards `least` with only `late` seconds left.
+export const ANTI = {
+  count: 6, cooldown: 3, restock: 20, depth: 60, range: 1500, speed: 520, rise: 45,
+  chance: 0.8, least: 0.3, early: 4.8, late: 2.2, low: 14, // it cannot hit anything lower than this
+  heard: 1800, exposed: 4, // launching shows you to enemies this near, for this many seconds
+  threat: 200, // a missile coming down this close to a boat counts as heading for it
+};
 export const DECOY = { count: 5, cooldown: 12, life: 22, range: 450, chance: 0.72, fade: 1.5 };
 // Hiding in the terrain. Creeping close to the sea floor blurs a boat into the echoes and the noise coming off it.
 // Anyone this `near` is always found, or only once `close` when there is rock in between: sound finds its way round that near.
@@ -98,6 +106,7 @@ export const PRACTICE = {
   peace: 25, between: 11, aimError: 0.07, decoyRange: 330,
   // Missiles: they have to come up to launch, as you do, which gives them away
   raid: { between: 25, near: 500, depth: 24, give: 45, scatter: 85 },
+  antiDelay: [1.2, 3], antiRise: 100, // they take a moment to react to a missile, and only come up for it from this depth
   roam: 1300, // how far from the middle they search in a free for all
   // How each kind of captain fights. thr: cruising speed; depth and sway, or floor: height above the ground;
   // react: seconds from hearing you to acting; reload, range: torpedoes; missiles: how often they choose them;

@@ -2,6 +2,7 @@ const svg = (body, box = '0 0 32 32') => `<svg viewBox="${box}" aria-hidden="tru
 export const icons = {
   torpedo: svg('<path d="M3 16c0-2.6 2-4 5-4h16l5-4v5.4l1.5 1.100v3l-1.5 1.100V24l-5-4H8c-3 0-5-1.4-5-4z"/>'),
   missile: svg('<path d="M27 5c-6 0-11 3-14.5 7.500L7 13l-3 4 5 .8 5.2 5.2.8 5 4-3 .5-5.500C24 16 27 11 27 5zM8 22l-4 6 6-4z"/>'),
+  anti: svg('<path d="M19 3 23 7 12.500 17.500 13 21l-3 3-1.500-4.500L4 18l3-3 3.500.5z"/><path d="M25 13l1.200 3.300 3.300 1.200-3.300 1.200L25 22l-1.200-3.300-3.300-1.200 3.300-1.200z"/><path d="M6 26l3-3M4 22.500l2-2" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/>'),
   decoy: svg('<circle cx="12" cy="19" r="6"/><circle cx="22" cy="11" r="4"/><circle cx="23" cy="22" r="2.6"/><circle cx="12" cy="7" r="2.2"/>'),
   scan: svg('<path d="M3 10.500c0-2 1.500-3.500 3.500-3.500H22l5-3v13l-5-3H6.500C4.500 14 3 12.500 3 10.500z"/><path d="M13 17 5 27M15.500 17v11M18 17l8 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
   mine: svg('<path d="M13.5 9h5v18.500a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1zM14.300 7.500 15 3h2l.7 4.500z"/><path d="M13 10 3 14M19 10l10 4M13 11.500 6.500 19M19 11.500 25.500 19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>'),

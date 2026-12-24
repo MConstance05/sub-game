@@ -5,7 +5,7 @@ import { PODS, podAt } from '../src/sim/pods.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { Game } from '../src/sim/game.js';
 import { Room } from '../src/sim/room.js';
-import { ROUND, SUB, TORPEDO, SYSTEMS, PRACTICE, MISSILE, bearingTo, wrapAngle } from '../src/sim/constants.js';
+import { ROUND, SUB, TORPEDO, SYSTEMS, PRACTICE, MISSILE, ANTI, bearingTo, wrapAngle } from '../src/sim/constants.js';
 
 const real = buildTerrain();
 const flat = { heightAt: () => -400, lineBlocked: () => false };
@@ -624,4 +624,84 @@ test('in a free for all, practice enemies hunt and sink each other as well as th
     run(g, 400, (i) => { const a = g.subs.get('a'); if (i % 30 === 0) g.input('a', { thr: 4, rud: [120, 250].some((f) => real.heightAt(a.x + Math.sin(a.hdg) * f, a.z - Math.cos(a.hdg) * f) > a.y - 30 || Math.hypot(a.x + Math.sin(a.hdg) * f, a.z - Math.cos(a.hdg) * f) > 2500) ? 1 : 0 }); });
   }
   assert.ok(among >= 5 && player >= 2 && kills.size >= 2, `${among} ${player} ${kills.size}`);
+});
+
+// A missile from b on its way to a, `left` seconds from arriving
+function underFire({ depth = 40, distance = 2400, left = 5.2, terrain = flat, seed = 1, lock = 'a' } = {}) {
+  const s = duel({ distance, terrain, random: seeded(seed) }), { g, a, b } = s;
+  a.y = a.orderY = -depth; b.y = b.orderY = -20;
+  g.action('b', { a: 'missile', x: a.x, z: a.z, depth, lock });
+  const m = g.missiles[0];
+  while (!(m.phase === 1 && m.flight.T - m.t <= left)) g.tick(DT);
+  return { ...s, m };
+}
+
+test('anti-missile missiles hit about 80% of the time, and less when fired late', () => {
+  const rate = (left) => {
+    let hits = 0, shots = 0;
+    for (let i = 0; i < 150; i++) {
+      const { g, a, m } = underFire({ left, seed: i * 977 + 3 });
+      g.action('a', { a: 'anti' });
+      if (!g.antis.length) continue;
+      shots++; run(g, left); if (m.dead && a.hull === 100) hits++;
+    }
+    assert.ok(shots > 140, `${shots} shots with ${left} s left`);
+    return hits / shots;
+  };
+  const early = rate(5.2), late = rate(3.3);
+  assert.ok(early > 0.7 && early < 0.9, `early ${early}`);
+  assert.ok(late < early - 0.12, `late ${late}`);
+});
+
+test('anti-missile missiles: six, 60 m or shallower, three seconds apart, and none for your own missiles', () => {
+  let { g, a } = underFire({ depth: 70 });
+  g.action('a', { a: 'anti' }); assert.equal(g.antis.length, 0);
+  ({ g, a } = underFire({ depth: 58 }));
+  g.action('a', { a: 'anti' }); assert.equal(g.antis.length, 1); assert.equal(a.antis, ANTI.count - 1);
+  run(g, 1); g.action('a', { a: 'anti' }); assert.equal(a.antis, ANTI.count - 1);
+  run(g, 2.1); assert.equal(a.antiCd, 0);
+  const own = underFire({});
+  own.g.action('b', { a: 'anti' }); assert.equal(own.b.antis, ANTI.count);
+  assert.ok(own.g.takeEvents().some(({ ev }) => ev.e === 'antiNo'));
+});
+
+test('an anti-missile launch shows you briefly, and only to enemies fairly near', () => {
+  for (const [distance, shown] of [[1500, true], [2500, false]]) {
+    const { g, a } = underFire({ distance, left: 4 });
+    Object.assign(a, { v: 0, thr: 1 }); g.contacts.get('b').clear();
+    a.alert = 0; g.action('a', { a: 'anti' }); assert.equal(g.antis.length, 1);
+    a.transient = 0; run(g, 0.5);
+    assert.equal(g.contact('b', 'a').level === 2, shown, `at ${distance} m`);
+    run(g, ANTI.exposed + 3.5); assert.notEqual(g.contact('b', 'a').level, 2);
+  }
+});
+
+test('auto fire shoots only when it is switched on, at missiles locked onto you', () => {
+  const on = underFire(); on.g.input('a', { auto: true }); run(on.g, 1.5);
+  assert.equal(on.a.antis, ANTI.count - 1);
+  const off = underFire(); run(off.g, 1.5); assert.equal(off.a.antis, ANTI.count);
+  const other = underFire({ lock: 'enemy' }); other.g.input('a', { auto: true }); run(other.g, 1.5); assert.equal(other.a.antis, ANTI.count); // it lands near you, but was not aimed at you
+  other.g.action('a', { a: 'anti' }); assert.equal(other.a.antis, ANTI.count - 1);
+  const passing = underFire(); passing.a.x = 700; passing.g.input('a', { auto: true }); run(passing.g, 1.5);
+  assert.equal(passing.a.antis, ANTI.count);
+  passing.g.action('a', { a: 'anti' }); assert.equal(passing.a.antis, ANTI.count - 1); // but you may help somebody else
+});
+
+test('you are warned of a missile that is coming for you, with the time left', () => {
+  const { g } = underFire({ left: 5 });
+  assert.ok(Math.abs(g.snapshotFor('a').ml[0].in - 5.8) < 0.4);
+  assert.equal(g.snapshotFor('b').ml[0].in, undefined);
+});
+
+test('practice enemies shoot down missiles, and get no more than you do', () => {
+  let used = 0;
+  for (let seed = 1; seed < 7; seed++) {
+    const g = new Game({ players: [{ id: 'a' }], terrain: flat, random: seeded(seed), practice: true, captains: ['gunner', 'hunter', 'trapper'] });
+    g.time = 0; const a = g.subs.get('a'), e = g.subs.get('enemy-1');
+    Object.assign(e, { y: -50, orderY: -50 });
+    a.y = a.orderY = -20; const lead = Math.hypot(e.x - a.x, e.z - a.z) / 200 + 1;
+    g.action('a', { a: 'missile', x: e.x + Math.sin(e.hdg) * e.v * lead, z: e.z - Math.cos(e.hdg) * e.v * lead, depth: 50, lock: 'enemy-1' });
+    run(g, 9); used += ANTI.count - e.antis;
+  }
+  assert.ok(used >= 3, `${used}`);
 });

@@ -135,6 +135,9 @@ export class Sound {
   crunch(k = 1) { this.play('crunch', { gain: 0.35 + 0.55 * k, wet: 0.08, rate: 0.9 + Math.random() * 0.2 }); }
   eject(p) { this.play('eject', { gain: 0.12 + 0.75 * p.near ** 1.5, pan: p.pan, wet: 0.2 }); }
   rocket(p) { this.play('rocket', { gain: 0.1 + 0.8 * p.near ** 1.5, pan: p.pan, dull: this.ear.under ? 420 : 0, wet: this.ear.under ? 0.4 : 0.05 }); }
+  dart(p) { this.play('dart', { gain: 0.1 + 0.7 * p.near ** 1.5, pan: p.pan, wet: 0.15 }); }
+  airburst(p, k = 1) { this.play('airburst', { gain: k * (0.12 + 0.7 * p.near), pan: p.pan, delay: (1 - p.near) * 0.7, dull: this.ear.under ? 420 : 0, wet: this.ear.under ? 0.5 : 0.1 }); }
+  incoming() { this.play('incoming', { gain: 0.34, inside: true }); }
   decoy() { this.play('decoy', { gain: 0.5 }); }
   drone() { this.play('seascan', { gain: 0.65, wet: 0.12 }); }
   mine() { this.play('mine', { gain: 0.5 }); }

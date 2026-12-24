@@ -1,5 +1,5 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
-import { THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, DECOY, PING, SCAN, MINE, DAMAGE_CONTROL, BLOW, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
+import { THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, ANTI, DECOY, PING, SCAN, MINE, DAMAGE_CONTROL, BLOW, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
 import { icons } from './icons.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -10,7 +10,7 @@ export const km = (m) => (m / 1000).toFixed(m < 9950 ? 1 : 0) + ' km';
 const DEPTH_MAX = 440;
 
 const SLOTS = [
-  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Missile'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone'], ['mine', '5', 'Sonar mine'],
+  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Missile'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone'], ['mine', '5', 'Sonar mine'], ['anti', '6', 'Anti-missile missile. Z turns auto fire on or off'],
   ['ping', 'F', 'Active ping'], ['repair', 'R', 'Damage control'], ['blow', 'B', 'Emergency surface'],
 ];
 
@@ -38,7 +38,7 @@ export class Hud {
         </div>
       </div>
       <canvas class="depth" data-r="gauge"></canvas>
-      <div class="weapons" data-r="weapons">${SLOTS.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em>${id === 'torpedo' ? '<div class="tubes"><i></i><i></i><i></i><i></i></div>' : ''}</div>`).join('')}</div>
+      <div class="weapons" data-r="weapons">${SLOTS.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em>${id === 'anti' ? '<b class="auto">Auto</b>' : ''}${id === 'torpedo' ? '<div class="tubes"><i></i><i></i><i></i><i></i></div>' : ''}</div>`).join('')}</div>
       <div class="hint" data-r="hint"></div>
       <canvas class="map" data-r="map"></canvas>`;
     this.r = Object.fromEntries([...root.querySelectorAll('[data-r]')].map((e) => [e.dataset.r, e]));
@@ -99,7 +99,7 @@ export class Hud {
   alert(key, text, cls = 'warn') { (this.alerts ??= new Map()).set(key, { text, cls, until: performance.now() + 400 }); }
   clearNotes() { for (const k of ['feed', 'ribbons', 'alerts']) this.r[k].innerHTML = ''; this.last = {}; }
 
-  update({ me, drone, now, round, practice, ffa, hint, terrain }) {
+  update({ me, drone, now, round, practice, ffa, hint, terrain, auto, incoming }) {
     const r = this.r;
     const left = now < 0 ? Math.ceil(-now) : now < ROUND.sweepStart ? ROUND.sweepStart - now : Math.max(0, ROUND.limit - now);
     this.set(r.time, 'text', practice && now >= 0 ? 'PRACTICE' : now < 0 ? String(left) : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`);
@@ -135,6 +135,8 @@ export class Hud {
     this.slot('scan', drone ? Math.ceil(SCAN.life + SCAN.launch - drone.age) : '', drone ? 1 - (SCAN.life + SCAN.launch - drone.age) / SCAN.life : me.xcd / SCAN.reload, !!drone || me.xcd === 0);
     this.slots.scan.el.classList.toggle('out', !!drone);
     this.slot('mine', me.mn, me.ncd / MINE.cooldown, me.mn > 0 && me.ncd === 0);
+    this.slot('anti', me.an, me.acd / ANTI.cooldown, me.an > 0 && me.acd === 0 && -me.y <= ANTI.depth);
+    this.slots.anti.el.classList.toggle('auto', !!auto); this.slots.anti.el.classList.toggle('urge', !!incoming && !auto && me.an > 0 && me.acd === 0 && -me.y <= ANTI.depth && Math.hypot(incoming.x - me.x, incoming.y - me.y, incoming.z - me.z) < ANTI.range);
     this.slot('ping', '', me.pcd / PING.cooldown, me.pcd === 0 && me.sys[1] <= 0);
     const broken = me.fl > 0 || me.sys.some((q) => q > 0);
     this.slot('repair', me.rt > 0 ? 'working' : '', me.rcd / DAMAGE_CONTROL.cooldown, me.rcd === 0 && broken);
@@ -160,6 +162,7 @@ export class Hud {
     g.fillStyle = 'rgba(8,24,33,0.6)'; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(4,14,20,0.7)'; g.fillRect(x, top, 22, bot - top);
     g.fillStyle = 'rgba(127,227,196,0.35)'; g.fillRect(x, y(0), 22, y(SUB.missileDepth) - y(0));
+    g.fillStyle = 'rgba(159,216,255,0.28)'; g.fillRect(x, y(SUB.missileDepth), 22, y(ANTI.depth) - y(SUB.missileDepth));
     g.fillStyle = 'rgba(233,241,243,0.45)'; g.fillRect(x, y(0), 22, y(SUB.periscopeDepth) - y(0));
     g.fillStyle = 'rgba(255,90,69,0.4)'; g.fillRect(x, y(SUB.crushDepth), 22, bot - y(SUB.crushDepth));
     const floor = -terrain.heightAt(me.x, me.z);
@@ -170,6 +173,7 @@ export class Hud {
     for (let q = 0; q <= 400; q += 100) { g.fillRect(x - 5, y(q) - 0.5, 5, 1); if (q) g.fillText(q, x - 9, y(q)); }
     g.fillStyle = WHITE; g.fillText('Satellite', x - 9, y(0) + 2);
     g.fillStyle = OWN; g.fillText('Missiles', x - 9, y(SUB.missileDepth) - 2);
+    g.fillStyle = ICE; g.fillText('Anti-missile', x - 9, y(ANTI.depth) - 1);
     g.fillStyle = '#8fc7dd'; g.fillText('Layer', x - 9, y(WORLD.layerDepth) + 1);
     g.setLineDash([3, 3]); g.strokeStyle = '#8fc7dd'; g.beginPath(); g.moveTo(x - 6, y(WORLD.layerDepth)); g.lineTo(x + 22, y(WORLD.layerDepth)); g.stroke(); g.setLineDash([]);
     g.fillStyle = RED; g.fillText('Crush', x - 9, y(SUB.crushDepth + 22));
@@ -218,6 +222,7 @@ export class Hud {
     }
     for (const t of state?.tp ?? []) { g.fillStyle = t.o ? OWN : RED; g.save(); g.translate(X(t.x), X(t.z)); g.rotate(t.h); g.fillRect(-1, -4, 2, 8); g.restore(); }
     for (const m of state?.ml ?? []) { g.strokeStyle = m.o ? OWN : RED; g.lineWidth = 2; g.beginPath(); g.arc(X(m.x), X(m.z), 3.5, 0, 7); g.stroke(); g.lineWidth = 1; }
+    for (const m of state?.an ?? []) { g.fillStyle = m.o ? OWN : RED; g.beginPath(); g.arc(X(m.x), X(m.z), 1.8, 0, 7); g.fill(); }
     for (const q of state?.sd ?? []) { g.fillStyle = q.o ? '#ffe08a' : RED; g.save(); g.translate(X(q.x), X(q.z)); g.rotate(q.h); g.beginPath(); g.moveTo(0, -5); g.lineTo(3, 4); g.lineTo(-3, 4); g.fill(); g.restore(); }
     for (const q of state?.dc ?? []) { g.fillStyle = q.o ? OWN : RED; g.fillRect(X(q.x) - 1.5, X(q.z) - 1.5, 3, 3); }
     if (me) this.mapSub(g, X(me.x), X(me.z), me.h, color(meId), true);
@@ -307,6 +312,13 @@ export class Hud {
       if (p.on) { g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(p.x, p.y + 6); g.lineTo(p.x + 7, p.y - 6); g.lineTo(p.x - 7, p.y - 6); g.closePath(); g.stroke(); text(t.o ? (t.hm ? 'homing' : km(range)) : `Torpedo ${km(range)}`, p.x, p.y + 17, col, 13); } else if (!t.o && range < 1300) this.edgeArrow(g, W, H, p, RED, true);
     }
 
+    for (const m of state?.ml ?? []) { // a missile that is coming for you, wherever you are looking
+      if (m.in === undefined || spectating) continue;
+      stage.project(m.x, m.y, m.z, p);
+      if (!p.on) { this.edgeArrow(g, W, H, p, RED, true); continue; }
+      const draw = (width, col) => { g.lineWidth = width; g.strokeStyle = col; g.beginPath(); for (const s of [-1, 1]) { g.moveTo(p.x + s * 13, p.y - 7); g.lineTo(p.x + s * 13, p.y - 13); g.lineTo(p.x + s * 7, p.y - 13); g.moveTo(p.x + s * 13, p.y + 7); g.lineTo(p.x + s * 13, p.y + 13); g.lineTo(p.x + s * 7, p.y + 13); } g.stroke(); };
+      draw(3.4, 'rgba(4,14,20,0.6)'); draw(1.6, RED); text(`Missile ${Math.max(0, Math.ceil(m.in))} s`, p.x, p.y + 25, '#ff9384', 14);
+    }
     for (const q of state?.sd ?? []) {
       if (q.o && riding) continue;
       stage.project(q.x, q.y + 3, q.z, p);

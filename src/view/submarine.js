@@ -216,6 +216,31 @@ function buildMissileKit() {
   };
 }
 
+// The anti-missile missile: slim and white, with small fins at the tail and smaller ones to steer by
+function buildDartKit() {
+  const k = missilePart(), r = 0.15, line = [[0, -2.3], [r * 0.35, -2.2], [r * 0.62, -2], [r * 0.85, -1.72], [r, -1.4], [r, 1.75], [r * 0.86, 1.85]];
+  const body = new THREE.LatheGeometry(line.map(([x, y]) => new THREE.Vector2(Math.max(0.001, x), y)), 24); body.rotateX(Math.PI / 2);
+  const band = (len) => { const g = new THREE.CylinderGeometry(r * 1.015, r * 1.015, len, 24, 1, true); g.rotateX(Math.PI / 2); return g; };
+  const paint = (color, roughness) => throughWater(new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.1 }));
+  const flame = (geo, k2) => { const g = geo.clone(); g.scale(k2, k2, 1); return g; };
+  const fire = k.warm.clone(); fire.uniforms = { uTime: shared.uTime, uHot: { value: new THREE.Vector3(1.0, 0.62, 0.42) }, uCool: { value: new THREE.Vector3(0.85, 0.3, 0.2) } };
+  return { body, white: paint(0xe9ecec, 0.45), dark: paint(0x3b4146, 0.55), thin: band(0.05), wide: band(0.16),
+    fin: finGeometry({ chord: 0.42, tip: 0.26, thick: 0.03, span: 0.34, sweep: 0.1 }), nose: finGeometry({ chord: 0.2, tip: 0.1, thick: 0.02, span: 0.2, sweep: 0.06 }),
+    core: flame(k.core, 0.42), shroud: flame(k.shroud, 0.4), fire };
+}
+let dartKit;
+export function createDart() {
+  const k = (dartKit ??= buildDartKit()), g = new THREE.Group(), add = (geo, mat, z = 0, to = g) => { const o = new THREE.Mesh(geo, mat); o.position.z = z; to.add(o); return o; };
+  add(k.body, k.white); add(k.thin, k.dark, -1.1); add(k.thin, k.dark, 0.35); add(k.wide, k.dark, 1.2);
+  for (let i = 0; i < 4; i++) { const f = new THREE.Group(); f.rotation.z = Math.PI / 4 + (i * Math.PI) / 2; add(k.fin, k.white, 1.4, f).position.y = 0.1; add(k.nose, k.dark, -1.35, f).position.y = 0.1; g.add(f); }
+  const flame = new THREE.Group(); flame.position.z = 1.85; g.add(flame);
+  add(k.shroud, k.fire, 0, flame); add(k.core, missilePart().hot, 0, flame);
+  const halo = new THREE.Sprite(missilePart().halo); halo.position.z = 0.6; flame.add(halo);
+  g.rotation.order = 'YXZ'; g.scale.setScalar(1.6); // over life size, so it reads from a distance
+  g.userData.animate = (burning) => { flame.visible = burning; if (burning) { const j = 0.85 + Math.random() * 0.3; flame.scale.set(j, j, 0.7 + Math.random() * 0.35); halo.scale.setScalar(4.2 * j); } };
+  return g;
+}
+
 let missileKit;
 const missilePart = () => (missileKit ??= buildMissileKit());
 

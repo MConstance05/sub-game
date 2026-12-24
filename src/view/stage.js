@@ -5,7 +5,7 @@ import { daylight, shared, SUN, waveHeight, createSky, createOcean, createSnow, 
 import { createSeabed } from './seabed.js';
 import { hullPoint } from './hull.js';
 import { PODS, podAt } from '../sim/pods.js';
-import { createSubmarine, createTorpedo, createMissile, createBooster, createScrap, createDecoy } from './submarine.js';
+import { createSubmarine, createTorpedo, createMissile, createDart, createBooster, createScrap, createDecoy } from './submarine.js';
 import { createWaterline } from './waterline.js';
 import { createSonar } from './sonar.js';
 import { createDrone } from './drone.js';
@@ -221,6 +221,10 @@ export class Stage {
       b.vx *= drag; b.vz *= drag; b.vy = water ? -2.6 + (b.vy + 2.6) * drag : b.vy - 9.8 * dt;
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
       b.o.position.set(b.x, b.y, b.z); b.o.rotation.set(b.a * (1 + b.t * 0.5), b.b * (1 + b.t * 0.35), b.a);
+      if (b.burn && b.t < b.burn) { // a burning piece leaves fire and black smoke behind it until the sea puts it out
+        if (water) { b.burn = 0; this.effects.burst('spray', 26, b.x, 0.4, b.z, 3, 0.8, 1.4, { up: 9, growth: 1, alpha: 0.6 }); this.effects.foamPatch(b.x, b.z, 2.5, 5); }
+        else for (let n = dt * 110; Math.random() < n; n--) { const k = Math.random() * dt, hot = Math.random() < 0.45; this.effects.emit(hot ? 'fire' : 'soot', b.x - b.vx * k, b.y - b.vy * k, b.z - b.vz * k, b.vx * (hot ? 0.7 : 0.1), b.vy * (hot ? 0.7 : 0.1), b.vz * (hot ? 0.7 : 0.1) + Math.random() - 0.5, (hot ? 0.5 : 0.6) + Math.random() * 0.9, hot ? 0.12 + Math.random() * 0.2 : 1.2 + Math.random() * 1.6, 1.9, hot ? 0.8 : 0.36); }
+      }
       if (Math.random() < dt * 3 && water) this.effects.emit('bubble', b.x, b.y, b.z, 0, 0, 0, 0.4, 2.5, 0.5, 0.5);
       if (b.t < 22 && b.y > this.terrain.heightAt(b.x, b.z)) return true;
       this.scene.remove(b.o);
@@ -316,6 +320,29 @@ export class Stage {
     if (m.f === 1) for (let i = dt * 160; Math.random() < i; i--) fx.emit('spray', m.x + j(1.5), m.y - 4 + j(8), m.z + j(1.5), j(3), 2, j(3), 0.7, 1.4, 0.8, 0.5); // water streaming off
     Object.assign(q, { x: m.x, y: m.y, z: m.z });
     if (m.f === 2) { this.rocket.position.set(m.x - dx * 8, m.y - dy * 8, m.z - dz * 8); this.rocketOn = 1; }
+  }
+
+  // An anti-missile missile. w: still under water
+  drawDart(m, dt, seen) {
+    const o = this.place('a' + m.i, createDart, m, seen), u = o.userData, fx = this.effects, cp = Math.cos(m.p), dx = Math.sin(m.h) * cp, dy = Math.sin(m.p), dz = -Math.cos(m.h) * cp;
+    if (!u.last) { u.last = { x: m.x, y: m.y, z: m.z }; if (m.w) { fx.burst('cloud', 14, m.x, m.y, m.z, 7, 3, 2, { growth: 1.7, up: 8, alpha: 0.35, spread: 1 }); fx.burst('bubble', 90, m.x, m.y, m.z, 9, 1, 3, { up: 12, alpha: 0.8, spread: 1.5 }); } }
+    u.animate(!m.w);
+    const q = u.last, len = Math.min(140, Math.hypot(m.x - q.x, m.y - q.y, m.z - q.z)), j = (k) => (Math.random() - 0.5) * k;
+    u.trail += len / (m.w ? 0.35 : 0.45);
+    const n = Math.min(200, Math.floor(u.trail)); u.trail -= Math.floor(u.trail);
+    for (let i = 0; i < n; i++) {
+      const k = (i + Math.random()) / n, back = m.w ? 3 : 7, x = q.x + (m.x - q.x) * k - dx * back, y = q.y + (m.y - q.y) * k - dy * back, z = q.z + (m.z - q.z) * k - dz * back;
+      if (m.w) fx.emit('bubble', x + j(1.2), y + j(1.5), z + j(1.2), j(2.5), 2, j(2.5), 0.35 + Math.random() * 0.6, 2.2, 0.6, 0.7);
+      else if (y > 0) fx.emit('mist', x + j(0.5), y + j(0.5), z + j(0.5), j(0.9), j(0.9), j(0.9), 0.6 + Math.random() * 0.7, 3 + Math.random() * 3, 1.6, 0.5); // a thin white line in the sky
+    }
+    Object.assign(q, { x: m.x, y: m.y, z: m.z });
+    if (!m.w && !this.rocketOn) { this.rocket.position.set(m.x - dx * 4, m.y - dy * 4, m.z - dz * 4); this.rocketOn = 0.4; }
+  }
+
+  // A missile shot down in the air: what is left of it falls burning into the sea
+  shotDown(e) {
+    this.scatter(e, 13, 1.5, { x: Math.sin(e.h) * 1.6, y: 0.2, z: -Math.cos(e.h) * 1.6 }, 34);
+    for (const b of this.scraps.slice(-13)) b.burn = Math.random() < 0.7 ? 5 + Math.random() * 9 : 0;
   }
 
   // Spent boosters tumble into the sea
@@ -449,6 +476,7 @@ export class Stage {
       for (const m of state.ml) {
         this.drawMissile(m, dt, seen);
       }
+      for (const m of state.an ?? []) this.drawDart(m, dt, seen);
       for (const d of state.sd ?? []) this.drawDrone(d, dt, seen);
       for (const m of state.mn ?? []) if (m.l !== 1) this.drawMine(m, seen);
       for (const d of state.dc) {
@@ -477,7 +505,7 @@ export class Stage {
     });
 
     this.fall(dt);
-    this.rocket.intensity = this.rocketOn ? 1500 * (0.8 + Math.random() * 0.4) : 0;
+    this.rocket.intensity = this.rocketOn ? 1500 * this.rocketOn * (0.8 + Math.random() * 0.4) : 0;
     this.rocketOn = 0;
     if (this.kill) this.killCamera(dt, this.kill);
     else if (this.scan) this.droneCamera(dt, this.scan, state.me);
@@ -565,7 +593,7 @@ export class Stage {
     }
     const c = this.chaseFrom, off = this.chaseAt, want = (this.tmp2 ??= new THREE.Vector3());
     const wet = m.f === 4, ty = wet ? m.y : Math.max(0, m.y);
-    if (m.f < 3) { want.set(c.x - m.x, c.y - ty, c.z - m.z).clampLength(0, 130); off.lerp(want, 1 - Math.exp(-dt * 20)); } else if (m.f === 3) { const cp = Math.cos(m.p); want.set(-sin * cp * 30 + cos * 9, 7 - Math.sin(m.p) * 24, cos * cp * 30 + sin * 9); off.lerp(want, 1 - Math.exp(-dt * 1.7)); this.chaseEnd = null; } else {
+    if (m.f < 3) { want.set(c.x - m.x, c.y - ty, c.z - m.z).clampLength(0, 130); off.lerp(want, 1 - Math.exp(-dt * 20)); } else if (m.f === 3) { const cp = Math.cos(m.p); const far = m.over ? 3 : 1; want.set((-sin * cp * 30 + cos * 9) * far, 7 * far - Math.sin(m.p) * 24, (cos * cp * 30 + sin * 9) * far); off.lerp(want, 1 - Math.exp(-dt * (m.quick ? 4 : 1.7))); this.chaseEnd = null; } else {
       // into the water after it, then off to one side to see it curve down and go off
       this.chaseEnd ??= { x: m.x - sin * 34 + cos * 62, z: m.z + cos * 34 + sin * 62 };
       want.set(this.chaseEnd.x - m.x, Math.min(-9, m.y * 0.6) - ty, this.chaseEnd.z - m.z); off.lerp(want, 1 - Math.exp(-dt * 4));
@@ -573,7 +601,7 @@ export class Stage {
     cam.position.set(m.x + off.x, ty + off.y, m.z + off.z);
     cam.position.y = Math.max(cam.position.y, this.terrain.heightAt(cam.position.x, cam.position.z) + 5, wet ? -1e3 : waveHeight(cam.position.x, cam.position.z, this.time) + 3.5);
     if (Math.abs(cam.fov - 58) > 0.05) { cam.fov = 58; cam.updateProjectionMatrix(); }
-    cam.lookAt(m.x, ty + 1.5, m.z);
+    cam.lookAt(m.x, ty + (m.over ? 18 : 1.5), m.z); // below the messages at the top of the screen
     this.focusReady = false;
   }
 

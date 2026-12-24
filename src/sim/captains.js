@@ -2,7 +2,7 @@
 // nothing tells the player which. They go by what their own sonar tells them, as a player would, so staying
 // quiet works, and they are held to the same weapons and limits. They hunt only the player and never harm each
 // other, unless practice is set to every sub for itself (`ffa`).
-import { SUB, TORPEDO, MISSILE, WORLD, PRACTICE, clamp, wrapAngle, bearingTo, missileFlightTime } from './constants.js';
+import { SUB, TORPEDO, MISSILE, ANTI, WORLD, PRACTICE, clamp, wrapAngle, bearingTo, missileFlightTime } from './constants.js';
 import { planFlight, hitsLand, SINK } from './flight.js';
 
 const DEEPEST = 300; // they keep clear of crush depth
@@ -115,13 +115,13 @@ export function command(g, s, dt) {
   const chaser = g.torpedoes.find((t) => t.target === s.id && Math.hypot(t.x - s.x, t.y - s.y, t.z - s.z) < PRACTICE.decoyRange);
   s.fireCd = Math.max(0, (s.fireCd ?? 0) - dt); s.raidCd = Math.max(0, (s.raidCd ?? 0) - dt);
   if (chaser && s.decoyCd <= 0 && g.random() < dt * 0.8) g.dropDecoy(s);
-  const me = choosePrey(g, s, chaser);
-  if (!me) { s.aware = 0; endRaid(s); steer(g, s, null, chaser, dt); lookAround(g, s, dt); return; }
+  const me = choosePrey(g, s, chaser), inbound = watchSky(g, s, dt);
+  if (!me) { s.aware = 0; endRaid(s); steer(g, s, null, chaser, dt); if (inbound) comeUp(s); lookAround(g, s, dt); return; }
   // Being shot at gives the shooter away
   const c = g.contact(s.id, me.id), hunted = g.torpedoes.some((t) => t.owner === me.id && t.target === s.id);
   s.aware = c.level === 2 || hunted ? Math.min(C.react + 12, (s.aware ?? 0) + dt) : Math.max(0, (s.aware ?? 0) - dt * 0.5);
   const aware = s.aware >= C.react, d = Math.hypot(me.x - s.x, me.z - s.z);
-  steer(g, s, aware ? me : null, chaser, dt);
+  steer(g, s, aware ? me : null, chaser, dt); if (inbound) comeUp(s);
   if (!shots.has(me.id)) shots.set(me.id, { next: 0, raid: 0 });
   const gap = shots.get(me.id); // nobody has everyone shooting at them at once
   if (g.time < PRACTICE.peace) return;
@@ -142,6 +142,16 @@ export function command(g, s, dt) {
   gap.next = g.time + PRACTICE.between;
 }
 
+// Shoots at missiles coming down on it, after a moment to react. One that is not far too deep comes up for it.
+function watchSky(g, s, dt) {
+  const coming = g.missiles.some((m) => m.phase === 1 && m.lock === s.id && g.threat(s, m) !== null);
+  if (!coming) { s.alarmed = null; return false; }
+  s.alarmed ??= between(g, PRACTICE.antiDelay);
+  if ((s.alarmed -= dt) <= 0 && s.antiCd === 0) g.fireAnti(s, true);
+  return s.antis > 0 && s.captain !== 'ghost' && -s.y < PRACTICE.antiRise && !(s.backing > 0);
+}
+const comeUp = (s) => { s.orderY = Math.max(s.orderY, 6 - ANTI.depth); };
+
 // Rises to launch depth, which gives it away, fires a short salvo at where its target should be, and goes back down
 function raid(g, s, me, gap, seen, chaser, dt) {
   const R = PRACTICE.raid, q = s.raid;
@@ -151,7 +161,7 @@ function raid(g, s, me, gap, seen, chaser, dt) {
   const wait = -s.y / 24 + missileFlightTime(Math.hypot(me.x - s.x, me.z - s.z)) - me.y / SINK, a = g.random() * Math.PI * 2, off = Math.sqrt(g.random()) * R.scatter;
   const x = me.x + Math.sin(me.hdg) * me.v * wait + Math.sin(a) * off, z = me.z - Math.cos(me.hdg) * me.v * wait + Math.cos(a) * off;
   if (Math.hypot(x - s.x, z - s.z) < MISSILE.minRange || hitsLand(g.terrain, planFlight(s.x, s.z, x, z, -me.y), s.x, s.z, x, z)) { endRaid(s); return; }
-  g.fireMissile(s, { x, z, depth: -me.y });
+  g.fireMissile(s, { x, z, depth: -me.y, lock: me.id });
   q.shots++; q.left = Math.max(q.left, MISSILE.cooldown + 2);
   gap.next = g.time + PRACTICE.between; // no torpedoes on top of it
 }

@@ -1,11 +1,12 @@
 // One round of play. Pure simulation: no sockets and no clocks, so it can be tested directly.
 // Clients only ever receive what their own sonar has earned (see snapshotFor).
 import {
-  WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, DECOY, PING, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, systemsAt, ROUND, PRACTICE,
+  WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, ANTI, DECOY, PING, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, systemsAt, ROUND, PRACTICE,
   noiseLevel, clamp, wrapAngle, bearingTo,
 } from './constants.js';
 import { command, pickCaptain } from './captains.js';
 import { PODS, podAt } from './pods.js';
+import { planIntercept, curveAt, flown } from './intercept.js';
 import { planFlight, flightAt, sinkAt, hitsLand } from './flight.js';
 
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -25,6 +26,7 @@ export class Game {
     this.subs = new Map();
     this.torpedoes = [];
     this.missiles = [];
+    this.antis = [];
     this.decoys = [];
     this.drones = [];
     this.mines = [];
@@ -66,7 +68,7 @@ export class Game {
       thr: 2, rudCmd: 0, rud: 0, dive: 0, orderY: y,
       hull: SUB.hull, flood: 0, alive: true, sys: Object.fromEntries(SYSTEMS.map((s) => [s, 0])),
       tubes: Array(TORPEDO.tubes).fill(0),
-      missiles: MISSILE.count, missileCd: 0, decoys: DECOY.count, decoyCd: 0,
+      missiles: MISSILE.count, missileCd: 0, antis: ANTI.count, antiCd: 0, auto: false, flare: 0, decoys: DECOY.count, decoyCd: 0,
       pingCd: 0, sat: 0, satCd: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0,
       noise: 0.1, transient: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, crushTick: 0, scars: [], prints: new Map(), scanCd: 0, mines: MINE.count, mineCd: 0,
     });
@@ -117,6 +119,7 @@ export class Game {
     if (Number.isFinite(m.rud)) s.rudCmd = clamp(m.rud, -1, 1);
     const drone = Number.isFinite(m.scan) && this.drones.find((d) => d.owner === id);
     if (drone) drone.cmd = wrapAngle(m.scan);
+    if (typeof m.auto === 'boolean') s.auto = m.auto;
     if (Number.isFinite(m.dive)) s.dive = clamp(m.dive, -1, 1);
   }
 
@@ -125,6 +128,7 @@ export class Game {
     if (!s || !s.alive || this.time < 0 || this.over) return;
     if (m.a === 'torpedo') this.fireTorpedo(s, m);
     else if (m.a === 'missile') this.fireMissile(s, m);
+    else if (m.a === 'anti') this.fireAnti(s);
     else if (m.a === 'decoy') this.dropDecoy(s);
     else if (m.a === 'ping') this.ping(s);
     else if (m.a === 'scan') this.launchDrone(s);
@@ -171,10 +175,75 @@ export class Game {
     const ty = clamp(-m.depth, -400, -2);
     this.missiles.push({
       id: this.nextId++, owner: s.id, phase: 0, x, y: s.y + 6, z, sx: x, sz: z,
-      tx: s.x + dx, tz: s.z + dz, ty, t: 0,
+      tx: s.x + dx, tz: s.z + dz, ty, t: 0, lock: this.whoIs(s, m.lock),
       flight: planFlight(x, z, s.x + dx, s.z + dz, -ty), stage: 0, hdg: Math.atan2(dx, -dz), pitch: Math.PI / 2,
     });
     this.emit({ e: 'missile', x: r1(x), z: r1(z), own: s.id });
+  }
+
+  // ---- anti-missile missiles -----------------------------------------------
+  // Seconds until a missile in the air goes off, if it is going to come down on this boat. Otherwise null.
+  threat(s, m) {
+    if (!s.alive || m.phase === 0 || m.dead || this.sameSide(m.owner, s.id)) return null;
+    const left = m.phase === 1 ? m.flight.T - m.t + m.flight.sinkTime : m.flight.sinkTime - m.t;
+    const off = (t) => Math.hypot(m.tx - s.x - Math.sin(s.hdg) * s.v * t, m.tz - s.z + Math.cos(s.hdg) * s.v * t);
+    return left > 0 && Math.min(off(0), off(left)) < ANTI.threat ? left : null;
+  }
+
+  // Goes for the missile that will reach you first. With none coming your way, the nearest enemy one in range.
+  // `auto` only ever fires at missiles that are locked onto you and will come down near you, one shot at a time.
+  fireAnti(s, auto = false) {
+    if (s.antis <= 0 || s.antiCd > 0 || -s.y > ANTI.depth) return false;
+    const row = ANTI.count - s.antis, along = -8 - Math.floor(row / 2) * 1.3, side = row % 2 ? 0.5 : -0.5; // its own small hatch, as in fittings.js
+    const x = s.x + Math.sin(s.hdg) * along + Math.cos(s.hdg) * side, z = s.z - Math.cos(s.hdg) * along + Math.sin(s.hdg) * side, y = Math.min(0, s.y + 5.5), wait = -y / ANTI.rise;
+    const list = [];
+    for (const m of this.missiles) {
+      if (m.phase !== 1 || m.dead || this.sameSide(m.owner, s.id)) continue;
+      const d = Math.hypot(m.x - s.x, m.y - s.y, m.z - s.z), left = this.threat(s, m), busy = this.antis.some((a) => a.owner === s.id && a.target === m);
+      if (d > ANTI.range || (auto && (m.lock !== s.id || left === null || busy))) continue;
+      list.push({ m, score: (busy ? 1e6 : 0) + (left === null ? 1e4 + d : left) });
+    }
+    list.sort((a, b) => a.score - b.score);
+    for (const { m } of list) {
+      const path = planIntercept(m, x, z, wait, this.terrain);
+      if (!path) continue;
+      const left = m.flight.T - m.t, chance = ANTI.least + (ANTI.chance - ANTI.least) * clamp((left - ANTI.late) / (ANTI.early - ANTI.late), 0, 1), hit = this.random() < chance;
+      this.antis.push({ id: this.nextId++, owner: s.id, target: m, hit, path, wait, x, y, z, hdg: bearingTo(x, z, path.x1, path.z1), pitch: Math.PI / 2, t: -wait });
+      s.antis--; s.antiCd = ANTI.cooldown;
+      if (this.practice && s.antis === 0) s.antiRestock = ANTI.restock;
+      s.transient = Math.max(s.transient, 0.4);
+      s.flare = ANTI.exposed; // shown to the enemies near enough to notice, in updateContacts
+      this.emit({ e: 'anti', x: r1(x), y: r1(y), z: r1(z), own: s.id }, this.hearing(s, ANTI.heard, true));
+      return true;
+    }
+    if (!auto) this.emit({ e: 'antiNo', late: list.length > 0 }, [s.id]);
+    return false;
+  }
+
+  moveAnti(a, dt) {
+    const px = a.x, py = a.y, pz = a.z, was = a.t;
+    a.t += dt;
+    if (a.t < 0) { a.y += ANTI.rise * dt; return; }
+    if (was < 0) this.emit({ e: 'breach', x: r1(a.x), z: r1(a.z), s: 1 }, this.hearing(this.subs.get(a.owner) ?? a, ANTI.heard, true));
+    curveAt(a.path, Math.min(1, flown(a.t) / a.path.length), a);
+    a.pitch = Math.atan2(a.y - py, Math.hypot(a.x - px, a.z - pz) || 0.001);
+    if (a.t < a.path.air) return;
+    a.dead = true;
+    const m = a.target, gone = m.dead || m.phase !== 1;
+    if (!gone && a.hit) {
+      m.dead = true;
+      this.emit({ e: 'boom', k: 'intercept', x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r2(m.hdg) });
+      this.emit({ e: 'antiHit', own: a.owner }, [...new Set([a.owner, m.owner])]);
+      return;
+    }
+    this.emit({ e: 'boom', k: 'puff', x: r1(a.x), y: r1(a.y), z: r1(a.z) });
+    if (!gone) this.emit({ e: 'antiMiss' }, [a.owner]);
+  }
+
+  // The submarine behind a name the captain uses: its own, or the made-up one of a contact not yet identified
+  whoIs(s, name) {
+    if (typeof name !== 'string') return null;
+    return this.subs.has(name) ? name : [...this.contacts.get(s.id)].find(([, c]) => c.key === name)?.[0] ?? null;
   }
 
   dropDecoy(s) {
@@ -337,6 +406,8 @@ export class Game {
     this.ramming();
     for (const t of this.torpedoes) this.moveTorpedo(t, dt);
     for (const m of this.missiles) this.moveMissile(m, dt);
+    for (const a of this.antis) this.moveAnti(a, dt);
+    this.antis = this.antis.filter((a) => !a.dead);
     for (const d of this.drones) this.moveDrone(d, dt);
     this.drones = this.drones.filter((d) => !d.dead);
     for (const m of this.mines) if (!m.dead) this.moveMine(m, dt);
@@ -393,7 +464,7 @@ export class Game {
   }
 
   moveSub(s, dt) {
-    for (const k of ['missileCd', 'decoyCd', 'pingCd', 'satCd', 'scanCd', 'mineCd', 'dcCd', 'blowCd', 'blowT', 'exposed', 'bumpCd']) s[k] = Math.max(0, s[k] - dt);
+    for (const k of ['missileCd', 'antiCd', 'flare', 'decoyCd', 'pingCd', 'satCd', 'scanCd', 'mineCd', 'dcCd', 'blowCd', 'blowT', 'exposed', 'bumpCd']) s[k] = Math.max(0, s[k] - dt);
     s.transient = Math.max(0, s.transient - dt * 0.12);
     const ok = (k) => s.sys[k] <= 0;
 
@@ -403,6 +474,8 @@ export class Game {
       for (const k of SYSTEMS) s.sys[k] = Math.max(0, s.sys[k] - dt);
       this.satellite(s, dt);
       if (s.restock > 0 && (s.restock -= dt) <= 0) s.missiles = MISSILE.count;
+      if (s.antiRestock > 0 && (s.antiRestock -= dt) <= 0) s.antis = ANTI.count;
+      if (s.auto && !s.target && s.antis > 0 && s.antiCd === 0 && this.missiles.length) this.fireAnti(s, true);
       if (s.dcT > 0) {
         s.dcT -= dt;
         if (s.dcT <= 0) {
@@ -841,7 +914,7 @@ export class Game {
         const sight = -s.y < 9 ? 2200 : this.mastUp(s) ? SATELLITE.spotRange : 0;
         const seenOnSurface = d < sight && !this.terrain.lineBlocked(v.x, 12, v.z, s.x, 12, s.z);
         const always = d < COVER.close || (d < COVER.near && !this.terrain.lineBlocked(v.x, v.y, v.z, s.x, s.y, s.z));
-        if (d < r * 0.5 || always || s.exposed > 0 || seenOnSurface) c.until = Math.max(c.until, this.time + 2.5);
+        if (d < r * 0.5 || always || s.exposed > 0 || (s.flare > 0 && d < ANTI.heard) || seenOnSurface) c.until = Math.max(c.until, this.time + 2.5);
         if (c.until > this.time) c.level = 2;
         else if (d < r) {
           if (c.level !== 1 || this.time >= c.next) {
@@ -880,6 +953,7 @@ export class Game {
       }
     }
     const near = (o, range) => all || o.owner === id || Math.hypot(o.x - me.x, o.y - me.y, o.z - me.z) < range;
+    const inbound = (m) => { const t = me ? this.threat(me, m) : null; return t === null ? {} : { in: r1(t) }; }; // seconds, for a missile coming down on you
     const torpRange = me?.sys.sonar > 0 ? 700 : 1500;
     return {
       t: 's', now: r3(this.time),
@@ -887,7 +961,7 @@ export class Game {
         x: r2(me.x), y: r2(me.y), z: r2(me.z), h: r3(me.hdg), p: r3(me.pitch), r: r3(me.roll), v: r2(me.v), vy: r2(me.vy),
         thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), alive: me.alive, sc: me.scars, fl: r2(me.flood),
         sys: SYSTEMS.map((k) => r1(me.sys[k])), tubes: me.tubes.map(r1),
-        ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), xcd: r1(me.scanCd), mn: me.mines, ncd: r1(me.mineCd), mast: this.mastUp(me),
+        an: me.antis, acd: r1(me.antiCd), flr: r1(me.flare), ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), xcd: r1(me.scanCd), mn: me.mines, ncd: r1(me.mineCd), mast: this.mastUp(me),
         rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed), cv: me.cover ?? 0,
       },
       c: contacts, pr: [...(me?.prints ?? [])].map(([k, worn]) => [k, r3(worn)]),
@@ -908,7 +982,11 @@ export class Game {
       })),
       ml: this.missiles.filter((m) => m.phase > 0 || near(m, 900)).map((m) => ({
         i: m.id, o: m.owner === id ? 1 : 0, f: m.stage, x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch),
-        ...(m.kill && m.owner === id ? { ks: m.kill } : {}),
+        ...(m.kill && m.owner === id ? { ks: m.kill } : {}), ...(m.owner === id ? {} : inbound(m)),
+      })),
+      // Seen by those near where it was fired from, and by whoever is about to lose a missile to it
+      an: this.antis.filter((a) => near(a, ANTI.heard) || (a.target.owner === id && a.t > 0 && Math.hypot(a.x - a.target.x, a.y - a.target.y, a.z - a.target.z) < 600)).map((a) => ({
+        i: a.id, o: a.owner === id ? 1 : 0, w: a.t < 0 ? 1 : 0, x: r1(a.x), y: r1(a.y), z: r1(a.z), h: r3(a.hdg), p: r3(a.pitch),
       })),
       dc: this.decoys.filter((d) => near(d, 1200)).map((d) => ({ i: d.id, x: r1(d.x), y: r1(d.y), z: r1(d.z), h: r3(d.h), v: r1(d.v), age: r3(d.age), f: r3(Math.min(1, d.life / DECOY.fade)) })),
     };
