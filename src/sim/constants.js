@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 9;
+export const PROTOCOL = 10;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -57,6 +57,9 @@ export const MISSILE = {
 };
 export const DECOY = { count: 5, cooldown: 12, life: 22, range: 450, chance: 0.72, fade: 1.5 };
 export const PING = { cooldown: 12, range: 2600, soundSpeed: 1500 };
+// The points of light a ping leaves last `linger` seconds if you lie still, and wear off up to 1 + `rush` times
+// faster as you speed up. On a submarine they wear off as much again for its own speed.
+export const PRINT = { linger: 300, rush: 9 };
 // Holding at periscope depth raises a mast and downloads rough enemy positions
 export const SATELLITE = { time: 8, cooldown: 45, error: 230, shown: 20, spotRange: 1200, depth: 60 };
 export const DAMAGE_CONTROL = { cooldown: 60, duration: 4 };

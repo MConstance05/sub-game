@@ -3,17 +3,15 @@
 // The processor finds where the wave lands. The graphics card then scatters SPLIT fine specks over the
 // slope around each of those places, so a ping can show over a million of them.
 import * as THREE from 'three';
-import { WORLD, clamp } from '../sim/constants.js';
+import { WORLD, PRINT, clamp } from '../sim/constants.js';
 import { shared } from './water.js';
 
 export const WAVE_SPEED = 600; // metres a second: slower than real sound, so it can be watched
 const MAX = 200000, SPLIT = 9, BINS = 900;
-// Points from your own pings last 5 minutes if you lie still, and about 30 seconds at full speed.
-// Those lit by a torpedo's seeker are gone in 11.
-export const LINGER = 300, RUSH = 9, BRIEF = 11;
+const BRIEF = 11; // seconds that points lit by a torpedo's seeker last. Your own pings: see PRINT
 const CELL = 5, WIDE = Math.ceil((WORLD.half * 2) / CELL); // a grid over the map, to find the points a new ping replaces
 
-const LOOK = /* glsl */ `
+export const LOOK = /* glsl */ `
   vec3 echo(float b) { return mix(vec3(0.13, 0.42, 0.85), vec3(0.68, 0.89, 1.0), clamp(b, 0.0, 1.0)); }
   float dotShape() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; return 1.0 - d * d * d; }`;
 
@@ -94,7 +92,7 @@ export function createSonar(scene, terrain, rocks) {
     },
     // `haste` is the boat's speed from 0 to 1: moving wears the points away
     update(dt = 0, haste = 0) {
-      wear.value += (dt / LINGER) * (1 + RUSH * Math.min(1, haste));
+      wear.value += (dt / PRINT.linger) * (1 + PRINT.rush * Math.min(1, haste));
       geo.setDrawRange(0, Math.ceil(SPLIT * this.detail));
       const now = shared.uTime.value, gap = 2.2 / this.detail;
       scans = scans.filter((s) => {

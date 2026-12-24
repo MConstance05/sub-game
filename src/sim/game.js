@@ -1,7 +1,7 @@
 // One round of play. Pure simulation: no sockets and no clocks, so it can be tested directly.
 // Clients only ever receive what their own sonar has earned (see snapshotFor).
 import {
-  WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, DECOY, PING, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, systemsAt, ROUND, PRACTICE,
+  WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, DECOY, PING, PRINT, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, systemsAt, ROUND, PRACTICE,
   noiseLevel, clamp, wrapAngle, bearingTo,
 } from './constants.js';
 import { PODS, podAt } from './pods.js';
@@ -63,7 +63,7 @@ export class Game {
       tubes: Array(TORPEDO.tubes).fill(0),
       missiles: MISSILE.count, missileCd: 0, decoys: DECOY.count, decoyCd: 0,
       pingCd: 0, sat: 0, satCd: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0,
-      noise: 0.1, transient: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, crushTick: 0, scars: [],
+      noise: 0.1, transient: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, crushTick: 0, scars: [], prints: new Map(),
     });
     this.contacts.set(id, new Map());
     return this.subs.get(id);
@@ -83,6 +83,7 @@ export class Game {
     const s = this.addSub(t.id, x, z, this.random() * Math.PI * 2 - Math.PI);
     Object.assign(s, { target: t, thr: t.thr, v: THROTTLES[t.thr].f * SUB.vmax, course: s.hdg });
     for (const seen of this.contacts.values()) seen.delete(t.id);
+    for (const o of this.subs.values()) o.prints.delete(t.id);
   }
 
   steerTarget(s) {
@@ -272,7 +273,10 @@ export class Game {
       if (!target?.alive) return false;
       this.reveal(p.viewer, p.target, p.hold);
       if (p.heard) this.emit({ e: 'pinged', x: r1(target.x), y: r1(target.y), z: r1(target.z) }, [p.viewer]);
-      else this.emit({ e: 'echo' }, [p.viewer]);
+      else {
+        this.subs.get(p.viewer)?.prints.set(p.target, 0);
+        this.emit({ e: 'echo', k: p.target, x: r1(target.x), y: r1(target.y), z: r1(target.z), h: r3(target.hdg), p: r3(target.pitch), r: r3(target.roll) }, [p.viewer]);
+      }
       return false;
     });
     if (!this.practice && this.time >= this.nextSweep) {
@@ -280,9 +284,19 @@ export class Game {
       for (const s of this.subs.values()) if (s.alive) s.exposed = Math.max(s.exposed, 6);
       this.emit({ e: 'sweep' });
     }
+    this.wearPrints(dt);
     this.contactTimer -= dt;
     if (this.contactTimer <= 0) { this.contactTimer += 0.2; this.updateContacts(); }
     this.checkOver();
+  }
+
+  // The points your ping left on a submarine fade faster the more either of you moves
+  wearPrints(dt) {
+    const haste = (s) => Math.min(1, Math.abs(s.v) / SUB.vmax);
+    for (const s of this.subs.values()) for (const [id, worn] of s.prints) {
+      const o = this.subs.get(id), now = worn + (dt / PRINT.linger) * (1 + PRINT.rush * (haste(s) + (o ? haste(o) : 0)));
+      if (!s.alive || !o?.alive || now >= 1) s.prints.delete(id); else s.prints.set(id, now);
+    }
   }
 
   checkOver() {
@@ -757,7 +771,7 @@ export class Game {
         ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), mast: this.mastUp(me),
         rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed),
       },
-      c: contacts,
+      c: contacts, pr: [...(me?.prints ?? [])].map(([k, worn]) => [k, r3(worn)]),
       tp: this.torpedoes.filter((t) => near(t, torpRange)).map((t) => ({
         i: t.id, o: t.owner === id ? 1 : 0, x: r1(t.x), y: r1(t.y), z: r1(t.z), h: r3(t.hdg), p: r3(t.pitch),
         hm: t.target && (t.target === id || t.owner === id) ? 1 : 0,

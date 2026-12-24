@@ -8,6 +8,7 @@ import { PODS, podAt } from '../sim/pods.js';
 import { createSubmarine, createTorpedo, createMissile, createBooster, createScrap, createDecoy } from './submarine.js';
 import { createWaterline } from './waterline.js';
 import { createSonar } from './sonar.js';
+import { createEchoes } from './echoes.js';
 import { createBreakup } from './breakup.js';
 import { createEffects } from './effects.js';
 import { createWarmUp } from './warm.js';
@@ -41,6 +42,7 @@ export class Stage {
     const seabed = createSeabed(terrain);
     this.scene.add(seabed);
     this.sonar = createSonar(this.scene, terrain, seabed.userData.rocks);
+    this.echoes = createEchoes(this.scene, terrain, this.sonar);
     this.effects = createEffects(this.scene);
     this.breakup = createBreakup(this);
 
@@ -92,9 +94,13 @@ export class Stage {
     for (const b of this.debris) this.scene.remove(b.o);
     for (const b of this.scraps) this.scene.remove(b.o);
     this.debris = []; this.scraps = []; this.gone.clear(); this.kill = this.chase = this.chaseFrom = null;
-    this.effects.clear(); this.sonar.clear(); this.waterline.clear(); this.side = 0;
+    this.effects.clear(); this.clearDots(); this.waterline.clear(); this.side = 0;
     this.focusReady = false;
   }
+
+  // Your own ping: a wave that lights the sea floor, submarines and torpedoes
+  ping(x, y, z) { this.sonar.scan(x, y, z); this.echoes.ping(x, y, z); }
+  clearDots() { this.sonar.clear(); this.echoes.clear(); }
 
   // Place an object, creating it the first time it is seen
   place(key, make, e, seen) {
@@ -401,6 +407,7 @@ export class Stage {
       this.nextChirp = this.time + 1.5; this.sonar.scan(ride.x, ride.y, ride.z, 420, 0.8, false);
     }
     this.sonar.update(dt, Math.abs(state?.me?.v ?? 0) / SUB.vmax);
+    this.echoes.update(this.objects, state?.pr);
     this.under = this.camera.position.y < waveHeight(this.camera.position.x, this.camera.position.z, this.time);
     this.waterline.update(dt, this.camera, this.time, (up) => this.crossed(up));
     this.light();

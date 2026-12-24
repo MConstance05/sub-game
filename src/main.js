@@ -297,13 +297,13 @@ function onEvent(e) {
       break;
     case 'missile': sound.eject(near(e.x, 0, e.z)); if (!mine) hud.note(`${who(e.own)} launched a missile`, 'feed', 7000, 'warn'); break;
     case 'decoy': sound.decoy(); break;
-    case 'ping': fx.ping(e.x, e.y, e.z, true); stage.sonar.scan(e.x, e.y, e.z); sound.ping(true); break;
+    case 'ping': fx.ping(e.x, e.y, e.z, true); stage.ping(e.x, e.y, e.z); sound.ping(true); break;
     case 'pinged': fx.ping(e.x, e.y, e.z, false); sound.ping(false); hud.note('Enemy ping. Their position is marked.', 'feed', 6000, 'warn'); break;
-    case 'echo': sound.echoBack(); hud.note('Contact by ping', 'ribbons', 3500, 'good'); break;
+    case 'echo': stage.echoes.answer(e.k, e); sound.echoBack(); hud.note('Contact by ping', 'ribbons', 3500, 'good'); break;
     case 'respawn':
       play.sunk.delete(e.id);
-      stage.gone.delete(e.id === meId ? 'me' : `s${e.id}`);
-      if (e.id === meId) { play.fresh = true; play.dead = 0; play.banner = null; play.lock = null; play.contacts.clear(); interp.reset(); stage.sonar.clear(); } else hud.note(`${who(e.id)} is back`, 'feed', 5000);
+      stage.gone.delete(e.id === meId ? 'me' : `s${e.id}`); stage.echoes.drop(e.id);
+      if (e.id === meId) { play.fresh = true; play.dead = 0; play.banner = null; play.lock = null; play.contacts.clear(); interp.reset(); stage.clearDots(); } else hud.note(`${who(e.id)} is back`, 'feed', 5000);
       break;
     case 'satellite': sound.report(); hud.note(e.n ? 'Satellite report received' : 'Satellite report: no enemies found', 'ribbons', 4000, 'good'); break;
     case 'sweep': sound.ping(false); hud.note('Surveillance sweep: every submarine is revealed', 'feed', 7000, 'warn'); break;
@@ -320,7 +320,7 @@ function onEvent(e) {
       } else { hud.note(`${e.k === 'missile' ? 'Missile' : 'Torpedo'} hit: ${e.d}%${e.broken.length ? `<small>${e.broken.map((k) => NAMES[k]).join(', ')} damaged</small>` : ''}`, 'ribbons', 5000, 'good'); sound.good(); }
       break;
     case 'sunk': {
-      play.sunk.add(e.id); play.contacts.delete(e.id);
+      play.sunk.add(e.id); stage.echoes.drop(e.id); play.contacts.delete(e.id);
       const mineSunk = e.id === meId, wreck = { x: e.x, y: e.y, z: e.z, h: e.h, p: e.p, r: e.r, v: e.v, sc: e.sc, k: e.k }, key = mineSunk ? 'me' : `s${e.id}`;
       if (e.crushed) {
         stage.implode(key, wreck);

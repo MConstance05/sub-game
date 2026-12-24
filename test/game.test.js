@@ -276,6 +276,25 @@ test('an active ping finds the enemy and gives the pinger away', () => {
   assert.equal(g.snapshotFor('a').c[0]?.l, 2);
 });
 
+test('what a ping leaves on an enemy lasts 5 minutes if both lie still, and less the more either moves', () => {
+  const lasts = (mine, theirs) => {
+    const { g, a, b } = duel({ distance: 600 });
+    for (const [s, v] of [[a, mine], [b, theirs]]) { s.thr = 1; s.v = 0; g.moveSub = () => {}; s.v = v * SUB.vmax; }
+    a.pingCd = 0;
+    g.action('a', { a: 'ping' });
+    run(g, 1);
+    assert.equal(g.snapshotFor('a').pr[0][0], 'b');
+    assert.equal(g.snapshotFor('b').pr.length, 0);
+    let t = 1;
+    while (a.prints.size && t < 400) { g.wearPrints(1); t++; }
+    return t;
+  };
+  const still = lasts(0, 0), they = lasts(0, 1), me = lasts(1, 0), both = lasts(1, 1), slow = lasts(0, 0.3);
+  assert.ok(Math.abs(still - 300) < 4, `${still}`);
+  assert.ok(Math.abs(they - 30) < 4 && Math.abs(me - 30) < 4, `${they} ${me}`);
+  assert.ok(both < they && slow > they && slow < still);
+});
+
 test('periscope depth earns a rough satellite report, then has to recharge', () => {
   const { g, a, b } = duel({ distance: 2400 });
   b.y = b.orderY = -200;
