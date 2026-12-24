@@ -1,6 +1,7 @@
 // The enemies in practice. Each boat is given a captain with a way of fighting (PRACTICE.captains), and
 // nothing tells the player which. They go by what their own sonar tells them, as a player would, so staying
-// quiet works, and they are held to the same weapons and limits. They never harm each other.
+// quiet works, and they are held to the same weapons and limits. They hunt only the player and never harm each
+// other, unless practice is set to every sub for itself (`ffa`).
 import { SUB, TORPEDO, MISSILE, WORLD, PRACTICE, clamp, wrapAngle, bearingTo, missileFlightTime } from './constants.js';
 import { planFlight, hitsLand, SINK } from './flight.js';
 
@@ -31,8 +32,20 @@ function steerFor(g, s, a) {
   for (let k = 0; k < 16; k++) { const q = (k / 16) * Math.PI * 2 - Math.PI, h = Math.max(...[90, 170, 260].map((f) => g.terrain.heightAt(s.x + Math.sin(q) * f, s.z - Math.cos(q) * f))); if (h < low) { low = h; s.course = q; } }
 }
 
-function steer(g, s, aware, chaser, dt) {
-  const C = PRACTICE.captains[s.captain], heard = aware ? g.contacts.get(s.id).get(g.player()?.id)?.heard : null;
+// Whom to hunt. In a free for all that is whoever it hears nearest by, or whoever is shooting at it, and it
+// sticks with them until it loses them or somebody comes much closer
+function choosePrey(g, s, chaser) {
+  if (!g.ffa) { const p = g.player(); return p?.alive ? p : null; }
+  const known = (id) => { const c = g.contacts.get(s.id).get(id)?.heard; return g.subs.get(id)?.alive && c && g.time - c.at < 12 ? Math.hypot(c.x - s.x, c.z - s.z) : Infinity; };
+  let best = s.prey && known(s.prey) < Infinity ? s.prey : null, d = best ? known(best) * 0.6 : Infinity;
+  for (const o of g.subs.values()) if (o !== s && known(o.id) < d) { best = o.id; d = known(o.id); }
+  if (chaser && g.subs.get(chaser.owner)?.alive && chaser.owner !== s.id) best = chaser.owner;
+  if (best !== s.prey) { s.prey = best; s.aware = 0; s.raid = null; }
+  return best ? g.subs.get(best) : null;
+}
+
+function steer(g, s, prey, chaser, dt) {
+  const C = PRACTICE.captains[s.captain], heard = prey ? g.contacts.get(s.id).get(prey.id)?.heard : null;
   const away = heard ? bearingTo(heard.x, heard.z, s.x, s.z) : 0, d = heard ? Math.hypot(heard.x - s.x, heard.z - s.z) : Infinity;
   s.thr = C.thr;
   if (chaser) {
@@ -44,12 +57,14 @@ function steer(g, s, aware, chaser, dt) {
     else if (heard && s.captain === 'gunner') steerFor(g, s, away + (d < 1300 ? 0.4 : d > 1900 ? Math.PI : 1.6)); // keeps its distance
     else if (heard && s.captain === 'trapper') steerFor(g, s, away); // runs, and leaves its mines in between
     else if (s.captain === 'ghost') hide(g, s, heard, away);
+    else if (g.ffa && !heard) roam(g, s);
   }
   if (!chaser && heard) {
     if (s.captain === 'hunter' && d > 650) s.thr = 3;
     if (s.captain === 'gunner' && d < 1300) s.thr = 3;
     if (s.captain === 'trapper' && d < 1200) s.thr = 3;
   }
+  if (!chaser && !heard && g.ffa && s.captain !== 'ghost') s.thr = 3;
   if (!chaser && s.captain === 'ghost' && s.lying > 0) { s.lying -= dt; s.thr = 1; }
   s.dodging = !!chaser;
   // Held fast against the ground: back off, then try another way
@@ -82,37 +97,53 @@ function hide(g, s, heard, away) {
   s.course = way;
 }
 
+// With everyone against everyone they go looking: from place to place around the middle of the map, pinging now
+// and then, which lights up whoever is near and tells them who is asking
+function roam(g, s) {
+  if (!s.goal || Math.hypot(s.goal.x - s.x, s.goal.z - s.z) < 300) { const a = g.random() * Math.PI * 2, q = Math.sqrt(g.random()) * PRACTICE.roam; s.goal = { x: Math.sin(a) * q, z: Math.cos(a) * q }; }
+  steerFor(g, s, bearingTo(s.x, s.z, s.goal.x, s.goal.z));
+}
+function lookAround(g, s, dt) {
+  const C = PRACTICE.captains[s.captain];
+  if (!g.ffa || !C.pingEvery || g.time < PRACTICE.peace) return;
+  s.pingIn = (s.pingIn ?? between(g, C.pingEvery) * 0.5) - dt;
+  if (s.pingIn <= 0) { g.ping(s); s.pingIn = between(g, C.pingEvery); }
+}
+
 export function command(g, s, dt) {
-  const C = PRACTICE.captains[s.captain], me = g.player();
+  const C = PRACTICE.captains[s.captain], shots = (g.shots ??= new Map());
   const chaser = g.torpedoes.find((t) => t.target === s.id && Math.hypot(t.x - s.x, t.y - s.y, t.z - s.z) < PRACTICE.decoyRange);
   s.fireCd = Math.max(0, (s.fireCd ?? 0) - dt); s.raidCd = Math.max(0, (s.raidCd ?? 0) - dt);
   if (chaser && s.decoyCd <= 0 && g.random() < dt * 0.8) g.dropDecoy(s);
-  if (!me?.alive) { s.aware = 0; endRaid(s); steer(g, s, false, chaser, dt); return; }
+  const me = choosePrey(g, s, chaser);
+  if (!me) { s.aware = 0; endRaid(s); steer(g, s, null, chaser, dt); lookAround(g, s, dt); return; }
   // Being shot at gives the shooter away
   const c = g.contact(s.id, me.id), hunted = g.torpedoes.some((t) => t.owner === me.id && t.target === s.id);
   s.aware = c.level === 2 || hunted ? Math.min(C.react + 12, (s.aware ?? 0) + dt) : Math.max(0, (s.aware ?? 0) - dt * 0.5);
   const aware = s.aware >= C.react, d = Math.hypot(me.x - s.x, me.z - s.z);
-  steer(g, s, aware, chaser, dt);
+  steer(g, s, aware ? me : null, chaser, dt);
+  if (!shots.has(me.id)) shots.set(me.id, { next: 0, raid: 0 });
+  const gap = shots.get(me.id); // nobody has everyone shooting at them at once
   if (g.time < PRACTICE.peace) return;
   layMine(g, s, aware ? me : null, dt);
-  if (s.raid) { raid(g, s, me, c.level === 2, chaser, dt); return; }
-  if (!aware || s.fireCd > 0 || g.time < (g.nextShot ?? 0)) return;
+  if (s.raid) { raid(g, s, me, gap, c.level === 2, chaser, dt); return; }
+  if (!aware || s.fireCd > 0 || g.time < gap.next) return;
   const open = d < C.range && !g.terrain.lineBlocked(s.x, s.y, s.z, me.x, me.y, me.z);
   // A missile reaches further than a torpedo, and over whatever is in between
-  if (C.missiles > 0 && !chaser && c.level === 2 && s.missiles > 0 && s.raidCd <= 0 && g.time >= (g.nextRaid ?? 0) && d > PRACTICE.raid.near && d < MISSILE.maxRange && (!open || g.random() < C.missiles)) {
+  if (C.missiles > 0 && !chaser && c.level === 2 && s.missiles > 0 && s.raidCd <= 0 && g.time >= gap.raid && d > PRACTICE.raid.near && d < MISSILE.maxRange && (!open || g.random() < C.missiles)) {
     s.raid = { left: PRACTICE.raid.give, shots: 0 };
-    s.raidCd = C.raidEvery; g.nextRaid = g.time + PRACTICE.raid.between; // one boat at a time
+    s.raidCd = C.raidEvery; gap.raid = g.time + PRACTICE.raid.between; // one boat at a time
     return;
   }
   if (!open || (s.captain === 'ghost' && c.level < 2)) return;
   const lead = d / TORPEDO.speed, x = me.x + Math.sin(me.hdg) * me.v * lead, z = me.z - Math.cos(me.hdg) * me.v * lead;
   g.fireTorpedo(s, { hdg: bearingTo(s.x, s.z, x, z) + (g.random() * 2 - 1) * PRACTICE.aimError, depth: -me.y, lock: me.id });
   s.fireCd = C.reload * (0.85 + g.random() * 0.4); s.lying = 0; s.moveOn = false; s.nextPlace = 0;
-  g.nextShot = g.time + PRACTICE.between;
+  gap.next = g.time + PRACTICE.between;
 }
 
-// Rises to launch depth, which gives it away, fires a short salvo at where you should be, and goes back down
-function raid(g, s, me, seen, chaser, dt) {
+// Rises to launch depth, which gives it away, fires a short salvo at where its target should be, and goes back down
+function raid(g, s, me, gap, seen, chaser, dt) {
   const R = PRACTICE.raid, q = s.raid;
   s.orderY = -R.depth;
   if ((q.left -= dt) <= 0 || chaser || q.shots >= PRACTICE.captains[s.captain].salvo || s.missiles <= 0) { endRaid(s); return; }
@@ -122,11 +153,11 @@ function raid(g, s, me, seen, chaser, dt) {
   if (Math.hypot(x - s.x, z - s.z) < MISSILE.minRange || hitsLand(g.terrain, planFlight(s.x, s.z, x, z, -me.y), s.x, s.z, x, z)) { endRaid(s); return; }
   g.fireMissile(s, { x, z, depth: -me.y });
   q.shots++; q.left = Math.max(q.left, MISSILE.cooldown + 2);
-  g.nextShot = g.time + PRACTICE.between; // no torpedoes on top of it
+  gap.next = g.time + PRACTICE.between; // no torpedoes on top of it
 }
 function endRaid(s) { s.raid = null; } // its captain's usual depth takes over again
 
-// Now and then along its way, and in your path when you are on its tail
+// Now and then along its way, and in the path of anyone on its tail
 function layMine(g, s, me, dt) {
   const C = PRACTICE.captains[s.captain];
   s.mineIn = (s.mineIn ?? between(g, C.mineEvery) * 0.6) - dt; s.tailIn = Math.max(0, (s.tailIn ?? 0) - dt);

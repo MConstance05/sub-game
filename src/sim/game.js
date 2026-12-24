@@ -14,7 +14,8 @@ const r3 = (v) => Math.round(v * 1000) / 1000;
 const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
 
 export class Game {
-  constructor({ players, terrain, random = Math.random, practice = false, captains = null }) {
+  constructor({ players, terrain, random = Math.random, practice = false, captains = null, ffa = false }) {
+    this.ffa = ffa; // practice where the enemies fight each other as well
     this.captains = captains; // which captain each practice enemy has; picked at random if not given
     this.terrain = terrain;
     this.random = random;
@@ -92,7 +93,7 @@ export class Game {
   }
 
   player() { return [...this.subs.values()].find((s) => !s.target); }
-  sameSide(a, b) { return a === b || (this.practice && !!this.subs.get(a)?.target && !!this.subs.get(b)?.target); }
+  sameSide(a, b) { return a === b || (this.practice && !this.ffa && !!this.subs.get(a)?.target && !!this.subs.get(b)?.target); }
 
   respawnSunk(dt) {
     for (const s of [...this.subs.values()]) {

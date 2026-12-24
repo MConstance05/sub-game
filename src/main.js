@@ -19,7 +19,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('sub-game.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('sub-game.' + k, JSON.stringify(v)); } catch { /* private window */ } },
 };
-const settings = { name: '', volume: 0.7, quality: 'high', sensitivity: 1, ...store.get('settings', {}) };
+const settings = { name: '', volume: 0.7, quality: 'high', sensitivity: 1, ffa: false, ...store.get('settings', {}) };
 const save = () => store.set('settings', settings);
 
 const screen = $('#screen'), hudEl = $('#hud'), view = $('#view');
@@ -70,12 +70,14 @@ function menu(error) {
       ${code ? `<button class="primary" name="join">Join room ${code}</button><div class="or"><button type="button" id="other">Do something else</button></div>` : `
       <button class="primary" type="button" id="host">Host a match</button>
       <div class="join"><label>Room code<input id="code" maxlength="4" autocomplete="off" spellcheck="false"></label><button name="join">Join</button></div>
-      <button type="button" class="quiet" id="alone">Practise alone</button>`}
+      <button type="button" class="quiet" id="alone">Practise alone</button>
+      <fieldset class="pick" aria-label="Enemies in practice"><label><input type="radio" name="ffa" value="" ${settings.ffa ? '' : 'checked'}><span>Enemies hunt only you</span></label><label><input type="radio" name="ffa" value="1" ${settings.ffa ? 'checked' : ''}><span>Every sub for itself</span></label></fieldset>`}
     </form>
   </main>`);
   const name = () => { settings.name = $('#name').value.trim(); save(); sound.start(); return settings.name; };
   $('#go').onsubmit = (e) => { e.preventDefault(); const c = code || $('#code').value.trim(); if (c.length === 4) join(c, name()); else $('#code').focus(); };
   if ($('#host')) $('#host').onclick = () => host(name());
+  for (const r of document.querySelectorAll('.pick input')) r.onchange = () => { settings.ffa = !!r.value; save(); };
   if ($('#alone')) $('#alone').onclick = () => host(name(), true);
   if ($('#other')) $('#other').onclick = () => { history.replaceState(null, '', location.pathname); menu(); };
 }
@@ -175,7 +177,7 @@ function onMessage(m) {
       break;
     case 'lobby':
       lobby = m;
-      if (session.alone) { if (m.phase === 'lobby' && !session.started) { session.started = true; session.send({ t: 'start' }); } } else if (m.phase === 'lobby') lobbyScreen();
+      if (session.alone) { if (m.phase === 'lobby' && !session.started) { session.started = true; session.send({ t: 'start', ffa: settings.ffa }); } } else if (m.phase === 'lobby') lobbyScreen();
       if (round) refreshRoster();
       break;
     case 'round': startRound(m); break;
@@ -596,7 +598,7 @@ function gameFrame(dt, t) {
   if (play.banner && t < play.banner.until) hud.alert('banner', `<strong>${esc(play.banner.title)}</strong>${esc(play.banner.text)}`, 'banner');
   if (s && s.now < 0) hud.alert('count', `<strong>${Math.ceil(-s.now)}</strong>Get ready`, 'banner');
 
-  hud.update({ me, drone, now: s?.now ?? -1, round: round.n, practice: round.practice, hint: hintText(s), terrain });
+  hud.update({ me, drone, now: s?.now ?? -1, round: round.n, practice: round.practice, ffa: round.ffa, hint: hintText(s), terrain });
   hud.drawMap({ me, contacts, state: s, yaw: v.yaw, players: round.players, meId, survey: stage.survey.layer, riding });
   hud.drawOverlay({ stage, me, contacts, lock: play.lock, suggest: play.suggest, aim, state: s, players: round.players, yaw: v.yaw, zoom: v.zoom, spectating: !me?.alive || !!play.chase || !!play.kill || !!riding, riding });
   const ready = me?.alive ? me.tubes.filter((q) => q === 0).length : 0;

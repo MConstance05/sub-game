@@ -99,11 +99,11 @@ export class Hud {
   alert(key, text, cls = 'warn') { (this.alerts ??= new Map()).set(key, { text, cls, until: performance.now() + 400 }); }
   clearNotes() { for (const k of ['feed', 'ribbons', 'alerts']) this.r[k].innerHTML = ''; this.last = {}; }
 
-  update({ me, drone, now, round, practice, hint, terrain }) {
+  update({ me, drone, now, round, practice, ffa, hint, terrain }) {
     const r = this.r;
     const left = now < 0 ? Math.ceil(-now) : now < ROUND.sweepStart ? ROUND.sweepStart - now : Math.max(0, ROUND.limit - now);
     this.set(r.time, 'text', practice && now >= 0 ? 'PRACTICE' : now < 0 ? String(left) : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`);
-    this.set(r.round, 'text', practice ? 'Weapons refill' : now < 0 ? `Round ${round} starts` : now < ROUND.sweepStart ? `Round ${round} · until sweeps` : 'Sweeps active · time left');
+    this.set(r.round, 'text', practice ? (ffa ? 'Every sub for itself' : 'Weapons refill') : now < 0 ? `Round ${round} starts` : now < ROUND.sweepStart ? `Round ${round} · until sweeps` : 'Sweeps active · time left');
     this.set(r.hint, 'text', hint ?? '');
     const t = performance.now();
     let html = '';

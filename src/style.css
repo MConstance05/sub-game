@@ -37,6 +37,9 @@ button.quiet:hover:not(:disabled), .or button:hover { background: none; color: v
 form { display: grid; gap: 16px; justify-items: start; }
 label { display: grid; gap: 4px; color: var(--dim); font-size: 17px; width: 100%; }
 input:not([type="range"]), select { background: rgba(4, 14, 20, 0.7); border: 1px solid rgba(190, 220, 230, 0.36); padding: 10px 12px; font-size: 21px; color: var(--ink); width: 100%; }
+.pick { display: flex; border: 1px solid var(--line); border-radius: 4px; padding: 0; margin: 0; overflow: hidden; }
+.pick label { flex: 1; } .pick input { position: absolute; opacity: 0; } .pick span { display: block; padding: 7px 10px; text-align: center; font-size: 17px; color: var(--dim); cursor: pointer; white-space: nowrap; }
+.pick input:checked + span { background: rgba(127, 227, 196, 0.16); color: var(--ink); } .pick input:focus-visible + span { outline: 2px solid var(--sea); outline-offset: -2px; }
 .join { display: flex; gap: 10px; align-items: end; width: 100%; }
 .join input { text-transform: uppercase; letter-spacing: 0.22em; font-weight: 700; }
 .join button { padding: 10px 26px; font-size: 21px; }

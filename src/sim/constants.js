@@ -98,14 +98,16 @@ export const PRACTICE = {
   peace: 25, between: 11, aimError: 0.07, decoyRange: 330,
   // Missiles: they have to come up to launch, as you do, which gives them away
   raid: { between: 25, near: 500, depth: 24, give: 45, scatter: 85 },
+  roam: 1300, // how far from the middle they search in a free for all
   // How each kind of captain fights. thr: cruising speed; depth and sway, or floor: height above the ground;
   // react: seconds from hearing you to acting; reload, range: torpedoes; missiles: how often they choose them;
-  // mineEvery: seconds between mines along their way; tailEvery: between those dropped in front of a pursuer
+  // mineEvery: seconds between mines along their way; tailEvery: between those dropped in front of a pursuer;
+  // pingEvery: between pings when searching in a free for all
   captains: {
-    hunter: { thr: 2, depth: 80, sway: 30, react: 3, reload: 22, range: 1700, missiles: 0.08, salvo: 1, raidEvery: 90, mineEvery: [80, 130], tailEvery: 30 }, // closes in with torpedoes
+    hunter: { thr: 2, depth: 80, sway: 30, react: 3, reload: 22, range: 1700, missiles: 0.08, salvo: 1, raidEvery: 90, mineEvery: [80, 130], tailEvery: 30, pingEvery: [30, 50] }, // closes in with torpedoes
     ghost: { thr: 2, floor: 20, react: 4, reload: 30, range: 1000, missiles: 0, salvo: 0, raidEvery: 0, mineEvery: [50, 80], tailEvery: 30 }, // hides on the sea floor and ambushes
-    gunner: { thr: 2, depth: 45, sway: 8, react: 4, reload: 40, range: 900, missiles: 0.85, salvo: 3, raidEvery: 40, mineEvery: [70, 110], tailEvery: 20 }, // keeps away and uses missiles
-    trapper: { thr: 2, depth: 90, sway: 25, react: 4, reload: 38, range: 1300, missiles: 0.15, salvo: 1, raidEvery: 120, mineEvery: [25, 45], tailEvery: 12 }, // lays mines and leads you over them
+    gunner: { thr: 2, depth: 45, sway: 8, react: 4, reload: 40, range: 900, missiles: 0.85, salvo: 3, raidEvery: 40, mineEvery: [70, 110], tailEvery: 20, pingEvery: [50, 80] }, // keeps away and uses missiles
+    trapper: { thr: 2, depth: 90, sway: 25, react: 4, reload: 38, range: 1300, missiles: 0.15, salvo: 1, raidEvery: 120, mineEvery: [25, 45], tailEvery: 12, pingEvery: [60, 90] }, // lays mines and leads you over them
   },
   targets: [
     { id: 'enemy-1', name: 'Kestrel', color: '#ff8a50', distance: 1100 },

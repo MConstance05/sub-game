@@ -615,3 +615,13 @@ test('each practice captain fights in its own way, and all of them stay off the 
   const crews = new Set(); for (let k = 1; k < 30; k++) { const g = new Game({ players: [{ id: 'a' }], terrain: flat, random: seeded(k), practice: true }), c = [...g.subs.values()].filter((s) => s.target).map((s) => s.captain); assert.equal(new Set(c).size, 3); crews.add(c.join()); }
   assert.ok(crews.size > 6);
 });
+test('in a free for all, practice enemies hunt and sink each other as well as the player', () => {
+  let among = 0, player = 0; const kills = new Set();
+  for (let k = 1; k <= 6; k++) {
+    const g = new Game({ players: [{ id: 'a' }], terrain: real, random: seeded(k * 53), practice: true, ffa: true }); g.time = 0;
+    const strike = g.strike.bind(g); g.strike = (s, d, by, ...r) => { if (by && by !== s.id && by !== 'a') { if (s.id === 'a') player++; else among++; } strike(s, d, by, ...r); };
+    const emit = g.emit.bind(g); g.emit = (e, to) => { if (e.e === 'sunk') kills.add(`${e.by} ${e.id} ${e.k}`); emit(e, to); };
+    run(g, 400, (i) => { const a = g.subs.get('a'); if (i % 30 === 0) g.input('a', { thr: 4, rud: [120, 250].some((f) => real.heightAt(a.x + Math.sin(a.hdg) * f, a.z - Math.cos(a.hdg) * f) > a.y - 30 || Math.hypot(a.x + Math.sin(a.hdg) * f, a.z - Math.cos(a.hdg) * f) > 2500) ? 1 : 0 }); });
+  }
+  assert.ok(among >= 5 && player >= 2 && kills.size >= 2, `${among} ${player} ${kills.size}`);
+});
