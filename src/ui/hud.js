@@ -125,7 +125,7 @@ export class Hud {
     this.set(r.heard, 'text', `heard to ${km(350 + 2400 * me.n)}`);
     this.tele.forEach((e, i) => e.classList.toggle('on', i === me.thr));
     SYSTEMS.forEach((k, i) => { const v = me.sys[i]; this.sys[k].className = v > 0 ? 'bad' : ''; this.sys[k].style.setProperty('--p', v > 0 ? 1 - v / SYSTEM_REPAIR : 1); });
-    this.set(r.cover, 'class', me.cv ? 'cover on' : 'cover');
+    this.set(r.cover, 'class', me.cv ? (me.cv & 4 ? 'cover on low' : 'cover on') : 'cover'); r.cover.title = me.cv & 4 ? 'Hidden by terrain, and torpedoes will pass you by' : 'Hidden by terrain';
     this.sys.flood.className = me.fl > 0 ? 'bad flash' : '';
 
     const ready = me.tubes.filter((q) => q === 0).length;

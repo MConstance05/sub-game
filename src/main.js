@@ -50,7 +50,7 @@ const controlsHtml = () => `<dl class="controls">${CONTROLS.map(([k, v]) => `<di
 const TIPS = `<ul class="tips">
   <li><b>Slow is quiet.</b> Speed carries your sound for kilometres and deafens your own sonar.</li>
   <li><b>Pick a target.</b> The game suggests the best enemy you have detected. T locks it, X switches to another, and T again goes back to free aim.</li>
-  <li><b>Hide.</b> Mountains, canyons and the thermal layer at ${WORLD.layerDepth} m all block sonar. Creeping within ${COVER.floor} m of the sea floor at 1/3 speed or slower also makes you harder to hear and to ping. A small mountain symbol by your hull bar shows when terrain hides you.</li>
+  <li><b>Hide.</b> Mountains, canyons and the thermal layer at ${WORLD.layerDepth} m all block sonar. Creeping within ${COVER.floor} m of the sea floor at 1/3 speed or slower also makes you harder to hear and to ping. A small mountain symbol by your hull bar shows when terrain hides you. Stop the engine there and it glows: torpedoes that have not locked onto you yet will pass you by.</li>
   <li><b>A ping finds everyone nearby</b> and lights up the sea floor, but shows everyone where you are. It gets darker the deeper you go, and by 300 m a ping is the only way to see.</li>
   <li><b>Come up for a satellite report.</b> Hold at ${SUB.periscopeDepth} m or shallower for ${SATELLITE.time} seconds to see roughly where everyone is. Your mast can be spotted from ${(SATELLITE.spotRange / 1000).toFixed(1)} km.</li>
   <li><b>Missiles</b> need you at ${SUB.missileDepth} m or shallower, and the launch gives you away. They explode if an island is in the way.</li>
@@ -365,6 +365,7 @@ function onEvent(e) {
     case 'blow': if (mine) sound.blow(); else sound.blowFar(); if (!mine) hud.note('Ballast tanks blowing nearby', 'feed'); break;
     case 'homing': sound.alarm(); break;
     case 'shook': hud.note('Torpedo has lost you. It will search', 'ribbons', 4000, 'good'); sound.good(); break;
+    case 'blind': hud.note('Torpedo can\'t pick out your target<small>It lies on the sea floor with its engine stopped</small>', 'ribbons', 6000, 'bad'); break;
     case 'ignored': hud.note(IGNORED[e.why] ?? IGNORED.luck, 'ribbons', 6000, 'bad'); break;
     case 'fooled': hud.note('Decoy worked', 'ribbons', 4000, 'good'); sound.good(); break;
     case 'repaired': hud.note('Repairs complete', 'ribbons', 3500, 'good'); sound.repaired(); break;

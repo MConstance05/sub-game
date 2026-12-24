@@ -938,7 +938,7 @@ export class Game {
     }
     const reach = (s) => TORPEDO.seekerRange * clamp(0.55 + s.noise * 0.7, 0.5, 1.25);
     const chosen = t.lock && t.target !== t.lock && this.subs.get(t.lock);
-    if (chosen?.alive && sees(chosen, reach(chosen), TORPEDO.seekerCone) < Infinity) t.target = null; // drop another sub for the chosen one
+    if (chosen?.alive && !this.lyingLow(chosen) && sees(chosen, reach(chosen), TORPEDO.seekerCone) < Infinity) t.target = null; // drop another sub for the chosen one
     if (t.target) {
       const s = this.subs.get(t.target);
       if (s?.alive && sees(s, reach(s) * 1.25, TORPEDO.seekerCone * 1.25) < Infinity) { t.lost = 0; return; }
@@ -951,6 +951,10 @@ export class Game {
     for (const s of this.subs.values()) {
       if (!s.alive || this.sameSide(s.id, t.owner)) continue;
       let d = sees(s, reach(s), TORPEDO.seekerCone);
+      if (d < Infinity && this.lyingLow(s)) { // one that is already homing keeps its lock, but a new one can't get it
+        if (s.id === t.lock && !t.blind) { t.blind = true; this.emit({ e: 'blind' }, [t.owner]); }
+        continue;
+      }
       if (s.id === t.lock && d < Infinity) d = 0; // the shooter's chosen target comes first
       if (d < best) { best = d; t.target = s.id; t.lost = 0; }
     }
@@ -1089,13 +1093,17 @@ export class Game {
     return clamp((COVER.floor + COVER.fade - (s.y - floor)) / COVER.fade, 0, 1);
   }
 
-  // The kinds of cover a captain is told about: 1 rock between them and every enemy they know of, 2 the sea floor.
+  // Lying against the sea floor with the engine stopped, a boat is one more rock to a torpedo's seeker
+  lyingLow(s) { return s.alive && THROTTLES[s.thr].f === 0 && this.floorCover(s) >= 0.5; }
+
+  // The kinds of cover a captain is told about: 1 rock between them and every enemy they know of, 2 the sea floor,
+  // 4 lying low there, so that torpedoes pass by.
   // It goes only by where they themselves last heard those enemies, so it gives away nothing about the others.
   cover(s) {
     if (!s.alive || s.exposed > 0 || -s.y < SUB.periscopeDepth) return 0;
     const known = [...this.contacts.get(s.id)].filter(([id, c]) => c.heard && this.time - c.heard.at < COVER.remember && this.subs.get(id)?.alive).map(([, c]) => c.heard);
     const rock = known.length && known.every((q) => Math.hypot(q.x - s.x, q.y - s.y, q.z - s.z) > COVER.close && this.terrain.lineBlocked(s.x, s.y, s.z, q.x, q.y, q.z));
-    return (rock ? 1 : 0) + (this.floorCover(s) >= 0.5 ? 2 : 0);
+    return (rock ? 1 : 0) + (this.floorCover(s) >= 0.5 ? 2 : 0) + (this.lyingLow(s) ? 4 : 0);
   }
 
   // How far away `viewer` can hear `target` on passive sonar

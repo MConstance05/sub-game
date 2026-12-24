@@ -591,7 +591,7 @@ test('creeping along the sea floor hides you, and rock hides you until you are v
   assert.equal(q.g.snapshotFor('a').me.cv, 0);
   q.g.contact('a', 'b').heard = { x: 0, y: -100, z: -2000, at: q.g.time }; q.g.updateContacts();
   assert.equal(q.g.snapshotFor('a').me.cv, 1);
-  const low = at(-178, 0, 2000); low.g.updateContacts(); assert.equal(low.g.snapshotFor('b').me.cv, 2);
+  const low = at(-178, 0, 2000); low.g.updateContacts(); assert.equal(low.g.snapshotFor('b').me.cv, 6);
 });
 test('each practice captain fights in its own way, and all of them stay off the rocks', () => {
   const play = (captain, seed, thr, seconds = 240) => {
@@ -979,4 +979,18 @@ test('the tidal wave hurts boats near the surface only within 300 m of the blast
   g.tides.push({ x: 0, z: -1500, age: 0, by: 'a', hit: new Set() }); const hits = events(g, 15).filter((q) => q.e === 'hit');
   assert.deepEqual(hits.map((q) => q.k), ['tide']); assert.ok(hull('near') > 70 && hull('near') < 90, `${hull('near')}`);
   assert.equal(hull('far'), 100); assert.equal(hull('deep'), 100);
+});
+
+test('a torpedo passes a boat lying on the sea floor with its engine stopped, unless it is homing already or runs into it', () => {
+  const shot = ({ thr = 1, y = -180, aside = 60, late = false, lock = 'b' }) => {
+    const { g, a, b } = duel({ distance: 900, terrain: { heightAt: () => -200, lineBlocked: () => false } }), log = [], emit = g.emit.bind(g); g.emit = (e, to) => { log.push(e.e); emit(e, to); };
+    Object.assign(a, { y: -170, orderY: -170 }); Object.assign(b, { x: aside, y, orderY: y, thr: late ? 2 : thr });
+    g.torpedoes.length = 0; g.action('a', { a: 'torpedo', hdg: 0 }); g.torpedoes[0].lock = lock; g.torpedoes[0].cmd = 0;
+    run(g, 40, () => { if (late && log.includes('homing')) b.thr = 1; if (!late) Object.assign(b, { x: aside, v: 0, thr }); });
+    return { log, hull: b.hull };
+  };
+  const low = shot({}); assert.equal(low.hull, 100); assert.ok(!low.log.includes('homing')); assert.ok(low.log.includes('blind'), 'the shooter is told why');
+  assert.ok(shot({ thr: 2 }).log.includes('homing'), 'engine running');
+  assert.ok(shot({ y: -120 }).log.includes('homing'), 'high above the floor');
+  assert.ok(shot({ late: true }).hull < 100, 'homing already');
 });
