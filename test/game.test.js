@@ -819,3 +819,41 @@ test('two direct missile hits sink an undamaged submarine, and one does not', ()
     b.flood = 0; b.hull = Math.min(50, b.hull); fire(); run(g, 12); assert.ok(!b.alive, `${b.hull}`);
   }
 });
+
+// A torpedo homes on b, who reacts through `act(b, seconds left, torpedo, game)`. Counts the hits and events.
+function attacked(n, act, { thr = 4, terrain = flat, stop } = {}) {
+  let hits = 0; const seen = {};
+  for (let i = 1; i <= n; i++) {
+    const random = seeded(i * 7919), { g, a, b } = duel({ distance: 900, random, terrain }), v = [0, 0, 8, 15, 23, 30][thr];
+    Object.assign(b, { y: -150, orderY: -150, hdg: i * 1.7, thr, v }); Object.assign(a, { y: -150, orderY: -150, thr: 1, v: 0, hdg: bearingTo(a.x, a.z, b.x, b.z) });
+    g.reveal('a', 'b', 5); g.action('a', { a: 'torpedo', hdg: a.hdg, depth: 150, lock: 'b' }); g.takeEvents();
+    run(g, 66, () => {
+      const [t] = g.torpedoes; if (!t || stop?.(g)) return;
+      const d = Math.hypot(t.x - b.x, t.y - b.y, t.z - b.z);
+      act(b, t.target === 'b' ? d / Math.max(20, t.v - b.v * Math.cos(t.hdg - b.hdg)) : Infinity, t, g, d);
+      for (const { ev } of g.takeEvents()) { const k = ev.e === 'ignored' ? ev.why : ev.e; seen[k] = (seen[k] ?? 0) + 1; }
+    });
+    if (b.hull < 100) hits++;
+  }
+  return { hits, seen };
+}
+
+test('a torpedo hits a submarine that does not react, and a hard turn with a change of depth at the right moment shakes it off', () => {
+  for (const thr of [2, 5]) assert.equal(attacked(12, () => {}, { thr }).hits, 12);
+  const dodge = (from) => (b, left) => { if (left < from) { b.rudCmd = 1; b.dive = -1; } else if (left > from + 4) { b.rudCmd = 0; b.dive = 0; } };
+  const good = attacked(40, dodge(3.5)); assert.ok(good.hits < 28, `${good.hits}`); assert.ok(good.seen.shook >= 18, `${good.seen.shook}`);
+  assert.ok(attacked(20, dodge(1)).hits >= 18); // too late
+});
+
+test('a decoy used early and quietly nearly always works, a late and loud one rarely, and the reason is given', () => {
+  const drop = (at, quiet) => (b, left, t, g, d) => { if (t.target !== 'b') return; if (quiet && d < at + 120) b.thr = 2; if (d < at) { if (quiet) b.rudCmd = 1; if (b.decoys === 5) g.action('b', { a: 'decoy' }); } };
+  const good = attacked(40, drop(350, true)), bad = attacked(40, drop(120, false), { thr: 5 });
+  assert.ok(good.seen.fooled >= 32, `${good.seen.fooled}`); assert.ok((bad.seen.fooled ?? 0) <= 14, `${bad.seen.fooled}`);
+  assert.ok(bad.seen.late > 3); assert.ok((good.seen.late ?? 0) + (good.seen.loud ?? 0) < 4);
+});
+
+test('rock in between makes a torpedo lose its target', () => {
+  let wall = false; const terrain = { heightAt: () => -400, lineBlocked: () => wall };
+  const { seen } = attacked(4, (b, left) => { if (left < 6) wall = true; }, { terrain }); wall = false;
+  assert.ok(seen.shook >= 1);
+});

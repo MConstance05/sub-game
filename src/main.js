@@ -54,6 +54,7 @@ const TIPS = `<ul class="tips">
   <li><b>A ping finds everyone nearby</b> and lights up the sea floor, but shows everyone where you are. It gets darker the deeper you go, and by 300 m a ping is the only way to see.</li>
   <li><b>Come up for a satellite report.</b> Hold at ${SUB.periscopeDepth} m or shallower for ${SATELLITE.time} seconds to see roughly where everyone is. Your mast can be spotted from ${(SATELLITE.spotRange / 1000).toFixed(1)} km.</li>
   <li><b>Missiles</b> need you at ${SUB.missileDepth} m or shallower, and the launch gives you away. They explode if an island is in the way.</li>
+  <li><b>You can shake off a torpedo.</b> Drop a decoy early, about 300 m away, while you slow down and turn. If that fails, keep your speed up, and 3 to 4 seconds before it hits turn hard and dive or rise. It overshoots, then searches and may try again. Rock in between breaks its lock too.</li>
   <li><b>The SeaScan finds things for you.</b> It shows submarines within ${SCAN.sight} m, or ${SCAN.creeping} m if they hide on the sea floor, and you can lock on while it has them in view. It also marks mines within ${SCAN.mines} m. Fly it straight at one to set it off. Left alone it keeps watch and its battery lasts twice as long. Enemies see it from ${SCAN.seen} m, or with a ping.</li>
   <li><b>Anti-missile missiles</b> work from ${ANTI.depth} m or shallower and reach ${ANTI.range / 1000} km. Fire early: the chance to hit is ${ANTI.chance * 100}% at best and falls as the missile gets close. Launching shows you to enemies within ${ANTI.heard / 1000} km for ${ANTI.exposed} seconds. You can also shoot down missiles aimed at someone else.</li>
   <li><b>Mines hear fast boats from ${MINE.far} m,</b> but a creeping one only from ${MINE.near} m. If one finds you, its second ping gives you its exact place. Lock it with X and clear it with a torpedo, from more than ${MINE.fuse} m away.</li>
@@ -289,6 +290,12 @@ function intercept(me, c) {
   return time < TORPEDO.life ? { x, y: c.y, z, hdg: bearingTo(me.x, me.z, x, z) } : null;
 }
 
+// Why a decoy did not work, from what its owner did
+const IGNORED = {
+  late: 'Decoy ignored: dropped too late<small>The torpedo was already close</small>', loud: 'Decoy ignored: you were too loud<small>Slow down before you drop it</small>',
+  straight: 'Decoy ignored: you kept straight on<small>Turn away as you drop it</small>', view: 'Decoy missed: the torpedo was not facing it',
+  rock: 'Decoy missed: rock hid it from the torpedo', luck: 'Decoy ignored: just bad luck<small>You used it well</small>',
+};
 const NAMES = { engine: 'engine', sonar: 'sonar', tubes: 'torpedo tubes', rudder: 'steering' };
 const CAUSES = { torpedo: 'a torpedo', missile: 'a missile', mine: 'a mine', flooding: 'flooding', collision: 'a collision', grounding: 'running aground', 'crush depth': 'diving too deep', abandoned: 'leaving the match' };
 function onEvent(e) {
@@ -339,6 +346,8 @@ function onEvent(e) {
     case 'sweep': sound.sweep(); hud.note('Surveillance sweep: every submarine is revealed', 'feed', 7000, 'warn'); break;
     case 'blow': if (mine) sound.blow(); else sound.blowFar(); if (!mine) hud.note('Ballast tanks blowing nearby', 'feed'); break;
     case 'homing': sound.alarm(); break;
+    case 'shook': hud.note('Torpedo has lost you. It will search', 'ribbons', 4000, 'good'); sound.good(); break;
+    case 'ignored': hud.note(IGNORED[e.why] ?? IGNORED.luck, 'ribbons', 6000, 'bad'); break;
     case 'fooled': hud.note('Decoy worked', 'ribbons', 4000, 'good'); sound.good(); break;
     case 'repaired': hud.note('Repairs complete', 'ribbons', 3500, 'good'); sound.repaired(); break;
     case 'bump': stage.shake = 0.9; sound.crunch(Math.min(1, 0.3 + e.d / 25)); sound.creak(0.3, 0.9); hud.note(`Hull struck: ${Math.round(e.d)}% damage`, 'ribbons', 4000, 'bad'); break;
@@ -663,7 +672,9 @@ function gameFrame(dt, t) {
     const homing = s.tp.filter((q) => !q.o && q.hm);
     if (homing.length) {
       const d = Math.min(...homing.map((q) => Math.hypot(q.x - me.x, q.y - me.y, q.z - me.z)));
-      hud.alert('homing', `Torpedo homing on you · ${Math.round(d / 10) * 10} m`, 'danger');
+      // Turning hard and changing depth works best a few seconds before it hits
+      const q = homing.reduce((a, b) => (Math.hypot(b.x - me.x, b.y - me.y, b.z - me.z) < Math.hypot(a.x - me.x, a.y - me.y, a.z - me.z) ? b : a)), left = d / Math.max(20, TORPEDO.speed - me.v * Math.cos(q.h - me.h));
+      hud.alert('homing', `Torpedo homing on you · ${Math.round(d / 10) * 10} m${left < 5 ? ' · turn hard and change depth now' : ''}`, 'danger');
     }
     if (incoming) {
       const left = incoming.in, far = Math.hypot(incoming.x - me.x, incoming.y - me.y, incoming.z - me.z), b = bearingTo(me.x, me.z, incoming.x, incoming.z), side = wrapAngle(b - v.yaw);

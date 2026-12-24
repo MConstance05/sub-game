@@ -44,6 +44,17 @@ function choosePrey(g, s, chaser) {
   return best ? g.subs.get(best) : null;
 }
 
+// Just before a torpedo hits, some of them turn hard and change depth at the same time
+function jink(g, s, t) {
+  const D = PRACTICE.dodge, d = Math.hypot(t.x - s.x, t.y - s.y, t.z - s.z), left = d / Math.max(20, t.v - s.v * Math.cos(t.hdg - s.hdg));
+  if (left > D.from + 2) s.jinked = null; // it is coming round again
+  if (s.jinked === t.id || left > D.from || left < D.to) return;
+  s.jinked = t.id;
+  if (g.random() > D.chance) return;
+  const floor = g.terrain.heightAt(s.x, s.z), side = Math.sin(t.hdg - s.hdg) > 0 ? 1 : -1;
+  s.jink = { left: D.hold, side: canGo(g, s, s.hdg + side * 0.6) ? side : -side, y: s.y - floor > 110 && s.y > 60 - DEEPEST && (s.y > -70 || g.random() < 0.5) ? s.y - 55 : Math.min(-12, s.y + 55) };
+}
+
 function steer(g, s, prey, chaser, dt) {
   const C = PRACTICE.captains[s.captain], heard = prey ? g.contacts.get(s.id).get(prey.id)?.heard : null;
   const away = heard ? bearingTo(heard.x, heard.z, s.x, s.z) : 0, d = heard ? Math.hypot(heard.x - s.x, heard.z - s.z) : Infinity;
@@ -71,6 +82,9 @@ function steer(g, s, prey, chaser, dt) {
   s.stuck = s.thr > 1 && Math.abs(s.v) < 1.5 ? (s.stuck ?? 0) + dt : 0;
   if (s.stuck > 3) s.backing = 12;
   if (s.backing > 0) { s.backing -= dt; s.thr = 0; s.rudCmd = 0; s.orderY = Math.min(-30, s.y + 10); return; }
+  if (chaser) jink(g, s, chaser); else s.jinked = null;
+  if (s.jink && (s.jink.left -= dt) > 0) { s.rudCmd = s.jink.side; s.orderY = s.jink.y; return; }
+  s.jink = null;
   if (!canGo(g, s, s.course)) steerFor(g, s, s.course);
   s.rudCmd = clamp(wrapAngle(s.course - s.hdg) * 2, -1, 1);
   if (s.raid) return;

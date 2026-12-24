@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 17;
+export const PROTOCOL = 18;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -48,6 +48,12 @@ export const THROTTLES = [
 export const TORPEDO = {
   tubes: 4, reload: 22, speed: 52, life: 64, enableRun: 100, tooClose: 240,
   turnRate: 0.42, homingTurnRate: 0.3, seekerRange: 560, seekerCone: 0.9, damage: 37,
+  // Homing, it aims at where its target is going to be. It works out the target's course from echoes, `lag` seconds
+  // behind, and closer than `blind` to its hull the echoes run together and it can only run straight on. So a hard turn with a
+  // change of depth shortly before that makes it miss. A fast turn also churns up a knuckle of water that muddles the
+  // echoes, which makes it up to 1 + `knuckle` times slower to follow. It then needs `recover` seconds before it can
+  // home again, and has fuel for `again` more seconds.
+  lag: 2, blind: 80, recover: 3, knuckle: 3, again: 26,
 };
 // The shooter's camera rides with a torpedo that is this close and certain to sink its target
 export const KILL_CAM = { range: 330, spread: 3, dive: 2.6 };
@@ -63,7 +69,12 @@ export const ANTI = {
   heard: 1800, exposed: 4, // launching shows you to enemies this near, for this many seconds
   threat: 200, // a missile coming down this close to a boat counts as heading for it
 };
-export const DECOY = { count: 5, cooldown: 12, life: 22, range: 450, chance: 0.72, fade: 1.5 };
+// A torpedo falls for a decoy by chance: `best` at most, less if it was already close to its target, if the target is
+// loud, or if the target carries straight on. Never less than `worst`.
+export const DECOY = {
+  count: 5, cooldown: 12, life: 22, range: 450, fade: 1.5, best: 0.92, worst: 0.25,
+  late: { from: 260, to: 100, cost: 0.4 }, loud: { from: 0.33, to: 0.8, cost: 0.3 }, straight: { turn: 0.12, cost: 0.12 },
+};
 // Hiding in the terrain. Creeping close to the sea floor blurs a boat into the echoes and the noise coming off it.
 // Anyone this `near` is always found, or only once `close` when there is rock in between: sound finds its way round that near.
 export const COVER = { floor: 25, fade: 15, speed: 0.3, hear: 0.55, ping: 0.6, near: 260, close: 100, remember: 20 };
@@ -110,7 +121,8 @@ export const ROUND = { countdown: 6, sweepStart: 240, sweepEvery: 25, limit: 480
 export const PRACTICE = {
   respawn: 8,
   // They hold fire at first and leave gaps between shots, whoever is shooting
-  peace: 25, between: 11, aimError: 0.07, decoyRange: 330,
+  peace: 25, between: 11, aimError: 0.07, decoyRange: 300,
+  dodge: { chance: 0.55, from: 4.5, to: 2.5, hold: 5 }, // how often they throw a hard turn at a torpedo, how many seconds before it hits, and for how long
   // Missiles: they have to come up to launch, as you do, which gives them away
   raid: { between: 25, near: 500, depth: 24, give: 45, scatter: 85 },
   antiDelay: [1.2, 3], antiRise: 100, // they take a moment to react to a missile, and only come up for it from this depth

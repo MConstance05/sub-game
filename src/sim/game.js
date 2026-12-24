@@ -733,17 +733,29 @@ export class Game {
       wantHdg = t.cmd = b; wantPitch = clamp(Math.atan2(t.to.y - t.y, d), -1, 1);
       if (d < 12 || (d < 250 && t.run > 60 && Math.abs(wrapAngle(b - t.hdg)) > 1.4)) { t.slope = t.pitch; t.cmd = t.hdg; t.to = null; }
     } else if (t.slope !== null) wantPitch = t.slope > 0 ? Math.min(t.slope, (-5 - t.y) * 0.03) : t.slope;
+    if (t.search && !t.target && !t.decoy && !t.rest) { // back to where it lost its target, then round in circles
+      if (Math.hypot(t.search.x - t.x, t.search.z - t.z) < 90) t.search.there = true;
+      wantHdg = t.cmd = t.search.there ? t.hdg + 1 : bearingTo(t.x, t.z, t.search.x, t.search.z); t.depthY = t.search.y;
+    }
     if (t.run > TORPEDO.enableRun && !t.mine) {
       this.seek(t, dt);
       const target = t.decoy ? podAt(t.decoy, t.pod, t.decoy.age, this.terrain) : (t.target && this.subs.get(t.target));
       if (target) {
         const d = Math.hypot(target.x - t.x, target.y - t.y, target.z - t.z);
-        const lead = t.decoy ? 0 : Math.min(4, d / t.v);
-        const v = target.v ?? 0;
-        const ax = target.x + Math.sin(target.hdg ?? 0) * v * lead;
-        const az = target.z - Math.cos(target.hdg ?? 0) * v * lead;
-        wantHdg = bearingTo(t.x, t.z, ax, az);
-        wantPitch = Math.atan2(target.y + (target.vy ?? 0) * lead - t.y, Math.hypot(ax - t.x, az - t.z));
+        if (t.decoy) { wantHdg = bearingTo(t.x, t.z, target.x, target.z); wantPitch = Math.atan2(target.y - t.y, Math.hypot(target.x - t.x, target.z - t.z)); }
+        else {
+          const now = [Math.sin(target.hdg) * target.v, target.vy, -Math.cos(target.hdg) * target.v], k = 1 - Math.exp(-dt / (TORPEDO.lag * (1 + TORPEDO.knuckle * Math.abs(target.rud) * clamp(target.v / (SUB.vmax * 0.6), 0, 1))));
+          t.course = t.course?.id === t.target ? t.course : { id: t.target, v: now };
+          t.course.v = t.course.v.map((q, i) => q + (now[i] - q) * k);
+          if (this.hullPoint(target, t.x, t.y, t.z).d < TORPEDO.blind) { wantHdg = t.hdg; wantPitch = t.pitch; } else {
+            const [vx, vy, vz] = t.course.v, dx = target.x - t.x, dy = target.y - t.y, dz = target.z - t.z;
+            const c = vx * vx + vy * vy + vz * vz - t.v * t.v, b = dx * vx + dy * vy + dz * vz, lead = Math.min(9, (-b - Math.sqrt(Math.max(0, b * b - c * d * d))) / Math.min(-1, c)); // when the two will meet
+            wantHdg = bearingTo(t.x, t.z, target.x + vx * lead, target.z + vz * lead);
+            wantPitch = Math.atan2(dy + vy * lead, Math.hypot(dx + vx * lead, dz + vz * lead));
+          }
+          // Past it: it has missed, and has to come round again
+          if (d < 150 && Math.sin(t.hdg) * (target.x - t.x) - Math.cos(t.hdg) * (target.z - t.z) < 0) { this.shake(t); wantHdg = t.hdg; wantPitch = t.pitch; }
+        }
         turn = TORPEDO.homingTurnRate;
         t.cmd = t.hdg; t.depthY = target.y; t.to = t.slope = null; // keep going this way if the lock breaks
       }
@@ -782,7 +794,7 @@ export class Game {
       }
     }
     if (this.terrain.heightAt(t.x, t.z) > t.y - 1) { t.dead = true; this.boom(t, 'torpedo'); return; }
-    if (t.age > TORPEDO.life || Math.hypot(t.x, t.z) > WORLD.half - 50) t.dead = true;
+    if (t.age > Math.min(TORPEDO.life, t.until ?? TORPEDO.life) || Math.hypot(t.x, t.z) > WORLD.half - 50) t.dead = true;
   }
 
   // True while a torpedo is close to a sub that even its weakest hit would sink
@@ -806,7 +818,17 @@ export class Game {
     return null;
   }
 
+  // The torpedo no longer knows where its target is. It runs on, then turns back towards where that was and searches.
+  shake(t) {
+    if (!t.target) return;
+    const s = this.subs.get(t.target);
+    if (s?.alive) this.emit({ e: 'shook' }, [t.target]);
+    t.target = null; t.course = null; t.rest = TORPEDO.recover; t.until ??= t.age + TORPEDO.again;
+    t.search = s ? { x: s.x, y: s.y, z: s.z } : null;
+  }
+
   seek(t, dt) {
+    if ((t.rest = Math.max(0, (t.rest ?? 0) - dt)) > 0) return;
     const sees = (o, range, cone) => {
       const d = Math.hypot(o.x - t.x, o.y - t.y, o.z - t.z);
       if (d > range) return Infinity;
@@ -816,13 +838,21 @@ export class Game {
     if (t.decoy && (t.decoy.spent || t.decoy.life <= 0)) t.decoy = null;
     if (t.decoy) return;
     for (const d of this.decoys) {
-      if (d.spent || d.owner === t.owner || t.fooledBy.has(d.id) || sees(d, DECOY.range, 1.2) === Infinity) continue;
-      t.fooledBy.add(d.id); // each decoy gets one roll against each torpedo
-      if (this.random() < DECOY.chance) {
-        t.decoy = d; t.target = null; t.pod = this.nearestPod(d, t);
+      if (d.spent || d.owner === t.owner || t.fooledBy.has(d.id)) continue;
+      const chased = t.target === d.owner, far = Math.hypot(d.x - t.x, d.y - t.y, d.z - t.z);
+      if (sees(d, DECOY.range, 1.2) === Infinity) { // tell its owner once why it is no use
+        if (chased && d.age > 1 && far < DECOY.range) { t.fooledBy.add(d.id); this.emit({ e: 'ignored', why: sees(d, DECOY.range, 4) === Infinity ? 'rock' : 'view' }, [d.owner]); }
+        continue;
+      }
+      if (d.age < 1 && far > 80) continue; // the pods need a moment to spread
+      t.fooledBy.add(d.id); // each decoy gets one chance against each torpedo
+      const { chance, why } = this.decoyChance(t, d), roll = this.random();
+      if (roll < chance) {
+        t.decoy = d; t.target = null; t.course = t.search = null; t.pod = this.nearestPod(d, t);
         this.emit({ e: 'fooled' }, [d.owner]);
         return;
       }
+      if (chased) this.emit({ e: 'ignored', why: roll >= DECOY.best || !why ? 'luck' : why }, [d.owner]);
     }
     const reach = (s) => TORPEDO.seekerRange * clamp(0.55 + s.noise * 0.7, 0.5, 1.25);
     const chosen = t.lock && t.target !== t.lock && this.subs.get(t.lock);
@@ -832,7 +862,8 @@ export class Game {
       if (s?.alive && sees(s, reach(s) * 1.25, TORPEDO.seekerCone * 1.25) < Infinity) { t.lost = 0; return; }
       t.lost += dt;
       if (s?.alive && t.lost < 1) return;
-      t.target = null;
+      this.shake(t);
+      return;
     }
     let best = Infinity;
     for (const s of this.subs.values()) {
@@ -842,6 +873,16 @@ export class Game {
       if (d < best) { best = d; t.target = s.id; t.lost = 0; }
     }
     if (t.target) this.emit({ e: 'homing' }, [t.target]);
+  }
+
+  // How likely a torpedo is to fall for a decoy, and what its owner did that counted most against it
+  decoyChance(t, d) {
+    const s = this.subs.get(d.owner), D = DECOY;
+    if (!s?.alive) return { chance: D.best };
+    const part = (v, { from, to, cost }) => clamp((v - from) / (to - from), 0, 1) * cost, away = Math.hypot(s.x - t.x, s.y - t.y, s.z - t.z);
+    const costs = { late: part(away, D.late), loud: part(s.noise, D.loud), straight: (1 - clamp(Math.max(Math.abs(s.rud), Math.abs(wrapAngle(s.hdg - d.h)) / D.straight.turn), 0, 1)) * D.straight.cost };
+    const why = Object.keys(costs).reduce((a, b) => (costs[b] > costs[a] ? b : a));
+    return { chance: Math.max(D.worst, D.best - costs.late - costs.loud - costs.straight), why: costs[why] > 0.04 ? why : null };
   }
 
   nearestPod(d, t) {
