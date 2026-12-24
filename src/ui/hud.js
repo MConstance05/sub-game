@@ -296,7 +296,7 @@ export class Hud {
       stage.project(q.x, q.y, q.z, p);
       if (!p.on) continue;
       const range = Math.hypot(q.x - from.x, q.y - from.y, q.z - from.z), col = q.o ? ICE : RED;
-      if (q.o && range < 6) continue; // looking right at it
+      if (stage.chase?.mine && stage.chase.i === q.i) continue; // looking right at it
       if (q.l === 1) { g.strokeStyle = RED; g.lineWidth = 1.3; g.setLineDash([5, 5]); g.beginPath(); g.arc(p.x, p.y, clamp((q.err / Math.max(range, 1)) * (H / 1.1), 14, 160), 0, 7); g.stroke(); g.setLineDash([]); }
       this.mineMark(g, p.x, p.y, 7, col); text(q.o ? km(range) : `Mine near here ${km(range)}`, p.x, p.y + 17, col, 13, 500);
     }
