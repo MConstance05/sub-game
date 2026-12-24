@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 21;
+export const PROTOCOL = 22;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -185,6 +185,14 @@ export function noiseLevel(speed, depth) {
 // Silent running: the machinery is hushed, for as long as you like. Meanwhile the boat goes no faster than this throttle
 // setting, and tubes and repairs wait. It takes `shift` seconds to begin or end, and only counts in part until then.
 export const QUIET = { throttle: 2, shift: 4, hear: 0.5, seek: 0.65 }; // heard from, and picked up by torpedoes from, this part of the usual distance
+// Passive sonar. Listening tells you which way a sound comes from and how strong it is, never how far off it is. The
+// bearing is out by up to `rough` radians for a faint sound and `fine` for a strong one, and is taken every `every` seconds.
+export const LISTEN = {
+  every: 3, rough: 0.14, fine: 0.03, reach: 1500, // reach: how far out the marker for a bearing is put. It says nothing about the enemy
+  deaf: 0.65, silent: 0.35, // hearing lost to your own noise at full speed, and gained when you run silent
+  solve: 12, // seconds a practice captain has to listen to a strong sound before it has worked out the place
+};
+export const hearingOf = (speed, quiet) => (1 - LISTEN.deaf * Math.min(1, Math.abs(speed) / SUB.vmax)) * (1 + LISTEN.silent * quiet);
 export const heardFrom = (noise) => 350 + 2400 * noise;
 export const hushed = (noise, quiet) => noise - ((1 - QUIET.hear) * quiet * heardFrom(noise)) / 2400;
 export const cavitationSpeed = (depth) => SUB.vmax * (0.5 + 0.55 * Math.min(1, Math.max(0, depth) / 200));

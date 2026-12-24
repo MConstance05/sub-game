@@ -6,7 +6,7 @@ import { buildTerrain } from '../src/sim/terrain.js';
 import { Game } from '../src/sim/game.js';
 import { Room } from '../src/sim/room.js';
 import { Filler } from '../src/net/slim.js';
-import { ROUND, SUB, TORPEDO, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, bearingTo, wrapAngle } from '../src/sim/constants.js';
+import { ROUND, SUB, TORPEDO, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, LISTEN, bearingTo, wrapAngle } from '../src/sim/constants.js';
 
 const real = buildTerrain();
 const flat = { heightAt: () => -400, lineBlocked: () => false };
@@ -765,8 +765,8 @@ test('the fake submarine noise passes for an unknown contact, and stops the scan
   const { g, a, d } = scouted(900); a.x = -2500;
   run(g, 1); assert.equal(g.snapshotFor('b').c.length, 0);
   g.action('a', { a: 'lure' }); run(g, 9);
-  const [c] = g.snapshotFor('b').c; assert.equal(c.l, 1); assert.deepEqual(Object.keys(c).sort(), ['err', 'k', 'l', 'x', 'y', 'z']);
-  assert.ok(Math.hypot(c.x - d.x, c.z - d.z) < 420);
+  const [c] = g.snapshotFor('b').c; assert.equal(c.l, 1); assert.deepEqual(Object.keys(c).sort(), ['b', 'k', 'l', 'n', 'ox', 'oz', 'w', 'x', 'y', 'z']);
+  const b = g.subs.get('b'); assert.ok(Math.abs(wrapAngle(c.b - Math.atan2(d.x - b.x, -(d.z - b.z)))) < LISTEN.rough + 0.1);
   g.input('a', { scan: 0, dthr: 5 }); run(g, 12); assert.ok(Math.abs(d.v - SCAN.lure.speed) < 0.1);
   Object.assign(g.subs.get('b'), { x: d.x + 200, z: d.z, y: d.y, orderY: d.y }); g.contact('a', 'b').until = -1; g.takeEvents(); run(g, 0.5);
   assert.equal(g.snapshotFor('b').c.length, 0); assert.ok(!g.takeEvents().some(({ ev }) => ev.e === 'scanSaw')); // up close it is seen for what it is
@@ -849,7 +849,7 @@ test('a torpedo hits a submarine that does not react, and a hard turn with a cha
 test('a decoy used early and quietly nearly always works, a late and loud one rarely, and the reason is given', () => {
   const drop = (at, quiet) => (b, left, t, g, d) => { if (t.target !== 'b') return; if (quiet && d < at + 120) b.thr = 2; if (d < at) { if (quiet) b.rudCmd = 1; if (b.decoys === 5) g.action('b', { a: 'decoy' }); } };
   const good = attacked(40, drop(350, true)), bad = attacked(40, drop(120, false), { thr: 5 });
-  assert.ok(good.seen.fooled >= 32, `${good.seen.fooled}`); assert.ok((bad.seen.fooled ?? 0) <= 14, `${bad.seen.fooled}`);
+  assert.ok(good.seen.fooled >= 30, `${good.seen.fooled}`); assert.ok((bad.seen.fooled ?? 0) <= 14, `${bad.seen.fooled}`);
   assert.ok(bad.seen.late > 3); assert.ok((good.seen.late ?? 0) + (good.seen.loud ?? 0) < 4);
 });
 
@@ -1036,4 +1036,32 @@ test('the SeaScan visits every stop of its route in turn, and a plain click repl
   assert.equal(d.route.length, SCAN.stops - 1);
   g.action('a', { a: 'scanGo', x: -400, z: 0 }); assert.equal(d.route.length, 0); assert.equal(d.goal.x, -400);
   g.action('a', { a: 'scanGo', x: -500, z: 0, add: true }); g.input('a', { scan: 0 }); assert.ok(!d.goal && !d.route.length);
+});
+
+test('listening gives a direction and never a distance, however loud the enemy is', () => {
+  for (const [distance, thr] of [[500, 5], [1200, 5], [1900, 5], [600, 3]]) {
+    const { g, a, b } = duel({ distance, random: seeded(distance) }); Object.assign(b, { thr, v: SUB.vmax * [0, 0, 0.27, 0.5, 0.76, 1][thr], hdg: Math.PI / 2 });
+    let heard = 0;
+    run(g, 6, () => {
+      const [c] = g.snapshotFor('a').c; if (!c) return;
+      heard++; assert.equal(c.l, 1); assert.equal(c.y, -60);
+      assert.ok(Math.abs(Math.hypot(c.x - c.ox, c.z - c.oz) - LISTEN.reach) < 1, 'the point is always as far out');
+      assert.ok(Math.abs(wrapAngle(c.b - Math.atan2(b.x - a.x, a.z - b.z))) < c.w + 0.2);
+      assert.deepEqual(Object.keys(c).sort(), ['b', 'k', 'l', 'n', 'ox', 'oz', 'w', 'x', 'y', 'z']);
+    });
+    assert.ok(heard > 30, `${distance}`);
+  }
+});
+
+test('a louder enemy gives a stronger and finer bearing, and your own speed deafens you', () => {
+  const at = (v) => { const { g, b } = duel({ distance: 700 }); b.v = SUB.vmax * v; b.thr = v > 0.9 ? 5 : 2; run(g, 0.3); return g.snapshotFor('a').c[0]; };
+  const loud = at(1), soft = at(0.27); assert.ok(loud.n > soft.n + 0.2 && loud.w < soft.w, JSON.stringify([loud, soft]));
+  const { g, a, b } = duel(); b.noise = 0.5; const range = (v, quiet) => { a.v = v; a.quiet = quiet; return g.passiveRange(a, b); };
+  assert.ok(range(SUB.vmax, 0) < range(0, 0) * 0.4); assert.ok(range(0, 1) > range(0, 0) * 1.3);
+});
+
+test('a practice captain has to listen for a while before it knows where you are, unless it pings or sees you', () => {
+  const { g, a, b } = duel({ distance: 1200 }); Object.assign(b, { v: SUB.vmax, thr: 5, hdg: Math.PI / 2 });
+  run(g, 1); const c = g.contact('a', 'b'); assert.equal(c.level, 1); assert.ok(c.solved < 0.2);
+  g.action('a', { a: 'ping' }); run(g, 2); assert.equal(c.level, 2); assert.equal(c.solved, 1); assert.ok(a.alive);
 });

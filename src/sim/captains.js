@@ -147,7 +147,9 @@ function decide(g, s, dt) {
   if (!me) { s.aware = 0; endRaid(s); steer(g, s, null, chaser, dt); if (inbound) comeUp(s); if (!chaser) followLure(g, s, shots); lookAround(g, s, dt); return; }
   // Being shot at gives the shooter away
   const c = g.contact(s.id, me.id), hunted = g.torpedoes.some((t) => t.owner === me.id && t.target === s.id);
-  s.aware = c.level === 2 || hunted ? Math.min(C.react + 12, (s.aware ?? 0) + dt) : Math.max(0, (s.aware ?? 0) - dt * 0.5);
+  // Listening gives it only bearings, so it needs a while to work out where the sound is, and aims less well then
+  const placed = c.level === 2 || (c.level === 1 && c.solved >= 1);
+  s.aware = placed || hunted ? Math.min(C.react + 12, (s.aware ?? 0) + dt) : Math.max(0, (s.aware ?? 0) - dt * 0.5);
   const aware = s.aware >= C.react, d = Math.hypot(me.x - s.x, me.z - s.z);
   steer(g, s, aware ? me : null, chaser, dt); if (inbound) comeUp(s);
   if (!shots.has(me.id)) shots.set(me.id, { next: 0, raid: 0 });
@@ -155,18 +157,18 @@ function decide(g, s, dt) {
   if (!aware && !chaser && !s.raid && c.level < 1) followLure(g, s, shots);
   if (g.time < PRACTICE.peace) return;
   layMine(g, s, aware ? me : null, dt);
-  if (s.raid) { raid(g, s, me, gap, c.level === 2, chaser, dt); return; }
+  if (s.raid) { raid(g, s, me, gap, placed, chaser, dt); return; }
   if (!aware || s.fireCd > 0 || g.time < gap.next) return;
   const open = d < C.range && !g.terrain.lineBlocked(s.x, s.y, s.z, me.x, me.y, me.z);
   // A missile reaches further than a torpedo, and over whatever is in between
-  if (C.missiles > 0 && !chaser && c.level === 2 && s.missiles > 0 && s.raidCd <= 0 && g.time >= gap.raid && d > PRACTICE.raid.near && d < MISSILE.maxRange && (!open || g.random() < C.missiles)) {
+  if (C.missiles > 0 && !chaser && placed && s.missiles > 0 && s.raidCd <= 0 && g.time >= gap.raid && d > PRACTICE.raid.near && d < MISSILE.maxRange && (!open || g.random() < C.missiles)) {
     s.raid = { left: PRACTICE.raid.give, shots: 0 };
     s.raidCd = C.raidEvery; gap.raid = g.time + PRACTICE.raid.between; // one boat at a time
     return;
   }
-  if (!open || (s.captain === 'ghost' && c.level < 2)) return;
+  if (!open || (s.captain === 'ghost' && !placed)) return;
   const lead = d / TORPEDO.speed, x = me.x + Math.sin(me.hdg) * me.v * lead, z = me.z - Math.cos(me.hdg) * me.v * lead;
-  g.fireTorpedo(s, { hdg: bearingTo(s.x, s.z, x, z) + (g.random() * 2 - 1) * PRACTICE.aimError, depth: -me.y, lock: me.id });
+  g.fireTorpedo(s, { hdg: bearingTo(s.x, s.z, x, z) + (g.random() * 2 - 1) * PRACTICE.aimError * (c.level === 2 ? 1 : 2), depth: -me.y, lock: me.id });
   s.fireCd = C.reload * (0.85 + g.random() * 0.4); s.lying = 0; s.moveOn = false; s.nextPlace = 0;
   gap.next = g.time + PRACTICE.between;
 }

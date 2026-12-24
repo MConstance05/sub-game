@@ -35,7 +35,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | Q | Silent running on or off: heard from half as far, but 1/3 speed at most, no reloading and no repairs |
 | R | Damage control |
 | B | Emergency surface |
-| M | Large map. Click to send the SeaScan there, or hold Shift and click several places to give it a route |
+| M | Large map. Amber lines show the direction of what you hear; where lines from different places cross is the enemy. Click to send the SeaScan there, or hold Shift and click several places to give it a route |
 | Esc | Menu |
 
 Hold at 18 m or shallower for 8 seconds to download a satellite report, which shows roughly where every enemy is. Your mast can be spotted while it is up.

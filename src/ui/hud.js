@@ -1,5 +1,5 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
-import { THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, ICBM, ANTI, DECOY, PING, SCAN, QUIET, heardFrom, MINE, DAMAGE_CONTROL, BLOW, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
+import { THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, ICBM, ANTI, DECOY, PING, SCAN, QUIET, LISTEN, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
 import { icons } from './icons.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -40,7 +40,7 @@ export class Hud {
       <canvas class="depth" data-r="gauge"></canvas><div class="sidehint" data-r="side"></div>
       <div class="weapons" data-r="weapons">${SLOTS.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em>${id === 'anti' ? '<b class="auto">Auto</b>' : id === 'scan' || id === 'quiet' ? '<b class="auto"></b>' : ''}${id === 'torpedo' ? '<div class="tubes"><i></i><i></i><i></i><i></i></div>' : ''}</div>`).join('')}</div>
       <div class="hint" data-r="hint"></div>
-      <canvas class="map" data-r="map"></canvas>`;
+      <canvas class="fall" data-r="fall" title="Passive sonar: what you hear, by direction, newest at the top"></canvas><canvas class="map" data-r="map"></canvas>`;
     this.r = Object.fromEntries([...root.querySelectorAll('[data-r]')].map((e) => [e.dataset.r, e]));
     this.slots = Object.fromEntries([...root.querySelectorAll('[data-w]')].map((e) => [e.dataset.w, { el: e, cool: e.querySelector('.cool'), n: e.querySelector('em') }]));
     this.sys = Object.fromEntries([...root.querySelectorAll('[data-s]')].map((e) => [e.dataset.s, e]));
@@ -193,7 +193,50 @@ export class Hud {
   }
 
   // ---- chart -------------------------------------------------------------
-  drawMap({ me, contacts, state, yaw, players, meId, survey, riding }) {
+  // Lines of bearing: where each sound came from, strong or faint, and the ones before it so that you can see them cross
+  bearings(g, X, s, lines, names) {
+    const long = WORLD.hardRadius * 1.2;
+    for (const [k, l] of lines) {
+      const all = [...l.old, l.live], tip = (q, b, d) => [X(q.ox + Math.sin(b) * d), X(q.oz - Math.cos(b) * d)];
+      all.forEach((q, i) => {
+        const live = i === all.length - 1 && !l.over, age = clamp(1 - (l.live.t - q.t) / 75, 0.15, 1), x = X(q.ox), y = X(q.oz);
+        const fade = (a) => { const f = g.createRadialGradient(x, y, 0, x, y, long * s); f.addColorStop(0, `rgba(255,196,82,${a})`); f.addColorStop(0.6, `rgba(255,196,82,${a * 0.55})`); f.addColorStop(1, 'rgba(255,196,82,0)'); return f; };
+        if (live) { g.fillStyle = fade(0.14 + 0.3 * q.n); g.beginPath(); g.moveTo(x, y); g.arc(x, y, long * s, q.b - q.w - Math.PI / 2, q.b + q.w - Math.PI / 2); g.fill(); }
+        g.strokeStyle = fade(live ? 0.55 + 0.45 * q.n : 0.4 * age); g.lineWidth = live ? 1 + 1.4 * q.n : 1; g.beginPath(); g.moveTo(x, y); g.lineTo(...tip(q, q.b, long)); g.stroke();
+      });
+      g.lineWidth = 1; g.fillStyle = g.strokeStyle = AMBER; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `600 ${this.bigMap ? 15 : 11}px ${FONT}`;
+      if (l.fix && !l.over) { // about here, going by where they cross
+        const x = X(l.fix.x), y = X(l.fix.z); g.setLineDash([3, 3]); g.beginPath(); g.arc(x, y, Math.max(6, l.fix.err * s), 0, 7); g.stroke(); g.setLineDash([]); g.fillText(names.get(k), x, y + 0.5);
+      } else g.fillText(names.get(k), ...tip(l.live, l.live.b + (this.bigMap ? 0.05 : 0.09), 900));
+    }
+  }
+
+  // The listening display: direction from left to right, north in the middle, and time running down
+  drawFall({ me, contacts, state, yaw }) {
+    const c = this.r.fall; if (!me?.alive) return;
+    const now = performance.now(), N = 180, ROWS = 80, f = (this.fall ??= Object.assign(document.createElement('canvas'), { width: N, height: ROWS })), q = f.getContext('2d', { willReadFrequently: true });
+    if (now - (this.fallAt ?? 0) < 500) return;
+    this.fallAt = now;
+    if (this.fallFor !== this.last) { this.fallFor = this.last; q.clearRect(0, 0, N, ROWS); } // a new round
+    const ears = clamp(hearingOf(me.v, me.qp ?? 0) * (me.sys[1] > 0 ? 0.45 : 1), 0, 1.4), own = Math.min(1, Math.abs(me.v) / SUB.vmax), row = q.createImageData(N, 1), sound = new Float32Array(N), alarm = new Float32Array(N);
+    const put = (to, b, w, n) => { const at = ((b / (Math.PI * 2) + 0.5) * N + N) % N, wide = Math.max(1.1, (w / (Math.PI * 2)) * N * 0.7); for (let k = -8; k <= 8; k++) { const i = (Math.floor(at) + k + N) % N, off = (k - (at % 1) + 0.5) / wide; to[i] = Math.max(to[i], n * Math.exp(-off * off)); } };
+    for (const o of contacts) if (!o.lost && !o.mine && !o.sat) { if (o.b !== undefined) put(sound, o.b, o.w, 0.4 + 0.6 * o.n); else if (o.v !== undefined) put(sound, bearingTo(me.x, me.z, o.x, o.z), 0.03, 0.3 + 0.7 * Math.min(1, Math.abs(o.v) / SUB.vmax)); }
+    for (const t of state?.tp ?? []) if (!t.o) put(alarm, bearingTo(me.x, me.z, t.x, t.z), 0.03, 1);
+    for (let i = 0; i < N; i++) {
+      const b = (i / N - 0.5) * Math.PI * 2, deaf = Math.abs(wrapAngle(b - me.h)) > 2.6 ? 0.45 : 1; // straight astern your own screw drowns it all
+      const v = clamp((0.05 + Math.random() * (0.09 + 0.24 * own)) * (0.6 + 0.4 * deaf) + sound[i] * (1 - 0.25 * Math.random()), 0, 1), a = alarm[i];
+      row.data.set([20 + 235 * Math.max(a, v ** 2.2 * 0.75), 40 + 205 * v * (1 - a * 0.7), 46 + 150 * v * (1 - a * 0.7), 255], i * 4);
+    }
+    q.globalCompositeOperation = 'copy'; q.drawImage(f, 0, 1); q.globalCompositeOperation = 'source-over'; q.putImageData(row, 0, 0);
+    const d = this.dpr, w = c.clientWidth, h = c.clientHeight; if (c.width !== Math.round(w * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
+    const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = '#0a1c24'; g.fillRect(0, 0, w, h); g.imageSmoothingEnabled = true; g.drawImage(f, 0, 17, w, h - 32);
+    g.font = `600 12px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = 'rgba(233,241,243,0.85)'; g.fillText('Listening', 6, 9);
+    g.textAlign = 'right'; g.fillStyle = ears < 0.6 ? AMBER : OWN; g.fillText(`Hearing ${Math.round(ears * 100)}%`, w - 6, 9);
+    g.textAlign = 'center'; g.fillStyle = 'rgba(233,241,243,0.7)'; for (const [n, k] of [['S', 0.02], ['W', 0.25], ['N', 0.5], ['E', 0.75], ['S', 0.98]]) g.fillText(n, w * k, h - 7);
+    const look = (wrapAngle(yaw) / (Math.PI * 2) + 0.5) * w; g.fillStyle = WHITE; g.beginPath(); g.moveTo(look, 23); g.lineTo(look - 4, 17); g.lineTo(look + 4, 17); g.fill();
+  }
+
+  drawMap({ me, contacts, state, yaw, players, meId, survey, riding, lines, names }) {
     const c = this.r.map, g = c.getContext('2d'), d = this.dpr;
     if (!c.width) return;
     // 25 times a second is plenty for a small chart. The large one has a pointer on it, so it keeps up with the mouse
@@ -222,8 +265,9 @@ export class Hud {
       g.fillStyle = cone; g.beginPath(); g.moveTo(x, y); g.arc(x, y, 900 * s, yaw - Math.PI / 2 - 0.45, yaw - Math.PI / 2 + 0.45); g.fill();
       g.strokeStyle = 'rgba(127,227,196,0.55)'; g.setLineDash([4, 4]); g.beginPath(); g.arc(X(me.x), X(me.z), (350 + 2400 * me.n) * s, 0, 7); g.stroke(); g.setLineDash([]);
     }
+    if (me?.alive && lines) this.bearings(g, X, s, lines, names);
     for (const q of contacts) {
-      if (q.mine) continue;
+      if (q.mine || q.b !== undefined) continue;
       const x = X(q.x), y = X(q.z);
       g.globalAlpha = q.lost ? 0.45 : 1;
       if (q.l === 1) { g.strokeStyle = AMBER; g.fillStyle = 'rgba(255,196,82,0.14)'; g.beginPath(); g.arc(x, y, Math.max(5, q.err * s), 0, 7); g.fill(); g.stroke(); g.fillStyle = AMBER; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', x, y + 0.5); } else this.mapSub(g, x, y, q.h, color(q.k));
@@ -334,7 +378,9 @@ export class Hud {
       if (!p.on) { if (mine) this.edgeArrow(g, W, H, p, col); continue; }
       const known = q.l === 2, offered = q.k === suggest && !spectating;
       g.globalAlpha = q.lost ? 0.5 : 1;
-      if (!known) { // somewhere in here
+      if (q.b !== undefined) { // only a direction: a band as wide as the bearing may be out
+        const half = clamp((q.w * H) / 1.1, 10, 140), a = (0.35 + 0.5 * q.n) * (q.lost ? 0.5 : 1); g.strokeStyle = AMBER; g.lineWidth = 1 + 1.2 * q.n; g.globalAlpha = a; g.beginPath(); for (const e of [-1, 1]) { g.moveTo(p.x + e * (half - 5), p.y - 16); g.lineTo(p.x + e * half, p.y - 16); g.lineTo(p.x + e * half, p.y + 16); g.lineTo(p.x + e * (half - 5), p.y + 16); } g.stroke(); g.globalAlpha = 1;
+      } else if (!known) { // somewhere in here
         g.strokeStyle = AMBER; g.lineWidth = 1.3; g.setLineDash([5, 5]); g.beginPath(); g.arc(p.x, p.y, clamp((q.err / Math.max(range, 1)) * (H / 1.1), 14, 120), 0, 7); g.stroke(); g.setLineDash([]);
       }
       if (mine || offered) this.corners(g, p.x, p.y, mine ? this.lockOn(q.k) : 0);
@@ -343,8 +389,8 @@ export class Hud {
         g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(p.x - 32, p.y - 58, 64, 2.5);
         g.fillStyle = q.hull > 60 ? '#5fe39a' : q.hull > 30 ? AMBER : RED; g.fillRect(p.x - 32, p.y - 58, (64 * q.hull) / 100, 2.5);
       }
-      text(q.mine ? 'Mine' : known ? pl?.name ?? 'Contact' : q.sat ? 'Satellite report' : 'Unknown', p.x, p.y - (q.mine ? 21 : 70), WHITE, 14, 500);
-      text(km(range), p.x, p.y + (q.mine ? 20 : 62), WHITE, 13, 500);
+      text(q.mine ? 'Mine' : known ? pl?.name ?? 'Contact' : q.sat ? 'Satellite report' : q.name ?? 'Unknown', p.x, p.y - (q.mine ? 21 : 70), WHITE, 14, 500);
+      text(q.b === undefined ? km(range) : q.fix ? `about ${km(Math.hypot(q.fix.x - from.x, q.fix.z - from.z))}` : q.n > 0.55 ? 'Loud · direction only' : q.n > 0.25 ? 'Direction only' : 'Faint · direction only', p.x, p.y + (q.mine ? 20 : 62), WHITE, 13, 500);
       g.globalAlpha = 1;
     }
 

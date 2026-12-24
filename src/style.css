@@ -114,10 +114,11 @@ canvas.depth { position: absolute; left: 14px; top: 50%; transform: translateY(-
 .tubes { position: absolute; left: 5px; right: 5px; bottom: 5px; display: flex; gap: 3px; } .tubes i { flex: 1; height: 6px; background: linear-gradient(90deg, var(--amber) calc(var(--p, 0) * 100%), rgba(0, 0, 0, 0.55) 0); } .tubes i.ready { background: var(--sea); }
 .hint { position: absolute; bottom: 106px; left: 50%; transform: translateX(-50%); font-size: 19px; white-space: nowrap; }
 canvas.map { position: absolute; right: 18px; bottom: 18px; width: min(270px, 30vh); aspect-ratio: 1; border: 1px solid rgba(190, 220, 230, 0.4); border-radius: 4px; }
+canvas.fall { position: absolute; right: 18px; bottom: calc(26px + min(270px, 30vh)); width: min(270px, 30vh); height: 104px; border: 1px solid rgba(190, 220, 230, 0.4); border-radius: 4px; }
 canvas.map.large { width: min(660px, 66vh); right: 50%; bottom: 50%; transform: translate(50%, 50%); }
-.dead .ship, .dead .weapons, .dead canvas.depth, .dead .sidehint { display: none; }
+.dead .ship, .dead .weapons, .dead canvas.depth, .dead canvas.fall, .dead .sidehint { display: none; }
 @media (max-width: 1500px) { .weapons { gap: 3px; } .slot { width: 56px; height: 62px; } .slot svg { left: 11px; top: 14px; } }
-@media (max-width: 1080px) { canvas.map { width: 200px; } .ship { width: 262px; } }
+@media (max-width: 1080px) { canvas.map, canvas.fall { width: 200px; } canvas.fall { bottom: 226px; } .ship { width: 262px; } }
 @media (max-width: 900px) { .weapons { bottom: 232px; } .hint { bottom: 306px; } .ribbons { bottom: 340px; } }
 @media (prefers-reduced-motion: reduce) { .flash { animation: none; } }
 

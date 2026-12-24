@@ -3,7 +3,7 @@
 import {
   WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, ANTI, DECOY, PING, ICBM, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, systemsAt, nuclearDamage, tideDamage, TIDE, tideAt, ROUND, PRACTICE,
   noiseLevel, clamp, wrapAngle, bearingTo,
-  QUIET, heardFrom, hushed,
+  QUIET, LISTEN, heardFrom, hushed, hearingOf,
 } from './constants.js';
 import { command, pickCaptain } from './captains.js';
 import { PODS, podAt } from './pods.js';
@@ -616,7 +616,7 @@ export class Game {
     }
     this.wearPrints(dt);
     this.contactTimer -= dt;
-    if (this.contactTimer <= 0) { this.contactTimer += 0.2; this.updateContacts(); }
+    if (this.contactTimer <= 0) { this.contactTimer += 0.2; this.updateContacts(0.2); }
     this.checkOver();
   }
 
@@ -1119,7 +1119,7 @@ export class Game {
   // How far away `viewer` can hear `target` on passive sonar
   passiveRange(viewer, target) {
     let r = heardFrom(target.noise);
-    r *= 1 - 0.55 * Math.min(1, Math.abs(viewer.v) / SUB.vmax);
+    r *= hearingOf(viewer.v, viewer.quiet);
     if (viewer.sys.sonar > 0) r *= 0.45;
     if (this.acrossLayer(viewer, target)) r *= 0.6;
     const behind = Math.abs(wrapAngle(bearingTo(viewer.x, viewer.z, target.x, target.z) - viewer.hdg));
@@ -1138,35 +1138,42 @@ export class Game {
   contact(viewerId, targetId) {
     const m = this.contacts.get(viewerId);
     // The key is random so an unidentified contact never gives away who it is
-    if (!m.has(targetId)) m.set(targetId, { key: Math.floor(this.random() * 1e9).toString(36), level: 0, until: -1e9, ex: 0, ez: 0, ey: 0, err: 0, next: -1e9, x: 0, y: 0, z: 0 });
+    if (!m.has(targetId)) m.set(targetId, { key: Math.floor(this.random() * 1e9).toString(36), level: 0, until: -1e9, next: -1e9, solved: 0 });
     return m.get(targetId);
   }
 
-  updateContacts() {
+  // Take a bearing on a sound: `c` gets the direction, how far that may be out, how strong it is and where it was heard from
+  listen(v, c, q, d, r) {
+    if (c.level === 1 && this.time < c.next) return;
+    c.loud = clamp(1 - d / r, 0, 1); c.wide = LISTEN.rough + (LISTEN.fine - LISTEN.rough) * Math.min(1, c.loud * 1.4);
+    c.way = wrapAngle(bearingTo(v.x, v.z, q.x, q.z) + (this.random() - this.random()) * c.wide);
+    Object.assign(c, { fromX: v.x, fromY: v.y, fromZ: v.z, next: this.time + LISTEN.every });
+  }
+  // The same for every sound, so that nothing in it tells a drone from a submarine. The point is always as far out.
+  heardAs(c) {
+    return { k: c.key, l: 1, x: r1(c.fromX + Math.sin(c.way) * LISTEN.reach), y: r1(c.fromY), z: r1(c.fromZ - Math.cos(c.way) * LISTEN.reach), b: r3(c.way), w: r3(c.wide), n: r1(c.loud), ox: r1(c.fromX), oz: r1(c.fromZ) };
+  }
+
+  updateContacts(dt = 0) {
     for (const v of this.subs.values()) {
       for (const s of this.subs.values()) {
         if (s === v) continue;
         const c = this.contact(v.id, s.id);
-        if (!s.alive) { c.level = 0; continue; }
+        if (!s.alive) { c.level = c.solved = 0; continue; }
         const d = Math.hypot(s.x - v.x, s.y - v.y, s.z - v.z);
         const r = this.passiveRange(v, s);
         const sight = -s.y < 9 ? 2200 : this.mastUp(s) ? SATELLITE.spotRange : 0;
         const seenOnSurface = d < sight && !this.terrain.lineBlocked(v.x, 12, v.z, s.x, 12, s.z);
         const always = d < COVER.close || (d < COVER.near && !this.terrain.lineBlocked(v.x, v.y, v.z, s.x, s.y, s.z));
-        if (d < r * 0.5 || always || s.exposed > 0 || (s.flare > 0 && d < ANTI.heard) || seenOnSurface) c.until = Math.max(c.until, this.time + 2.5);
-        if (c.until > this.time) c.level = 2;
-        else if (d < r) {
-          if (c.level !== 1 || this.time >= c.next) {
-            // A rough fix that gets better as the contact gets louder or closer
-            c.err = clamp(d * 0.3 * (d / r), 60, 420);
-            const a = this.random() * Math.PI * 2, q = Math.sqrt(this.random()) * c.err * 0.85;
-            c.x = s.x + Math.sin(a) * q; c.z = s.z + Math.cos(a) * q;
-            c.y = clamp(s.y + (this.random() - 0.5) * 80, -400, -5);
-            c.next = this.time + 3;
-          }
-          c.level = 1;
-        } else c.level = 0;
-        if (c.level) { const q = c.level === 2 ? s : c; c.heard = { x: q.x, y: q.y, z: q.z, at: this.time }; }
+        if (always || s.exposed > 0 || (s.flare > 0 && d < ANTI.heard) || seenOnSurface) c.until = Math.max(c.until, this.time + 2.5);
+        if (c.until > this.time) { c.level = 2; c.solved = 1; c.heard = { x: s.x, y: s.y, z: s.z, at: this.time }; } else if (d < r) {
+          this.listen(v, c, s, d, r); c.level = 1;
+          // What a practice captain makes of it: a guess at the distance, which bearings from different places put right
+          if (!c.solved) c.guess = 0.55 + this.random() * 0.9;
+          c.solved = Math.min(1, (c.solved || 0.001) + (dt / LISTEN.solve) * Math.min(1, 0.25 + c.loud * 1.5));
+          const far = d * ((c.guess ?? 1) + (1 - (c.guess ?? 1)) * c.solved);
+          c.heard = { x: c.fromX + Math.sin(c.way) * far, y: v.y, z: c.fromZ - Math.cos(c.way) * far, at: this.time };
+        } else c.level = c.solved = 0;
       }
       this.hearLures(v);
       v.cover = this.cover(v);
@@ -1180,12 +1187,12 @@ export class Game {
     for (const d of this.drones) {
       if (this.sameSide(d.owner, v.id)) continue;
       const c = v.lures.get(d.id) ?? { key: Math.floor(this.random() * 1e9).toString(36), next: -1e9 }, far = Math.hypot(d.x - v.x, d.y - v.y, d.z - v.z);
-      c.on = v.alive && d.lure && !this.seesDrone(v, d) && far < this.passiveRange(v, { x: d.x, y: d.y, z: d.z, noise: noiseLevel((d.v / SCAN.lure.speed) * SUB.vmax, -d.y).noise + SCAN.lure.louder });
-      if (c.on && this.time >= c.next) {
-        c.err = clamp(far * 0.2, 60, 420); c.next = this.time + 3;
-        const a = this.random() * Math.PI * 2, q = Math.sqrt(this.random()) * c.err * 0.85;
-        Object.assign(c, { x: d.x + Math.sin(a) * q, z: d.z + Math.cos(a) * q, y: clamp(d.y + (this.random() - 0.5) * 80, -300, -5) });
-      }
+      const r = this.passiveRange(v, { x: d.x, y: d.y, z: d.z, noise: noiseLevel((d.v / SCAN.lure.speed) * SUB.vmax, -d.y).noise + SCAN.lure.louder });
+      c.on = v.alive && d.lure && !this.seesDrone(v, d) && far < r;
+      if (c.on) {
+        this.listen(v, c, d, far, r); c.level = 1; c.guess ??= 0.7 + this.random() * 0.6;
+        const out = far * c.guess; Object.assign(c, { x: c.fromX + Math.sin(c.way) * out, y: v.y, z: c.fromZ - Math.cos(c.way) * out });
+      } else c.level = 0;
       v.lures.set(d.id, c);
     }
   }
@@ -1204,12 +1211,12 @@ export class Game {
           v: r2(s.v), vy: r2(s.vy), hull: Math.ceil(s.hull), alive: s.alive, cav: s.cav, fl: s.flood > 0, sc: [...s.scars], ...this.bayOf(s), ...(c && this.time - c.drone < 1 ? { dr: 1 } : {}),
         });
       } else if (c?.level === 1) {
-        contacts.push({ k: c.key, l: 1, x: r1(c.x), y: r1(c.y), z: r1(c.z), err: Math.round(c.err) });
+        contacts.push(this.heardAs(c));
       } else if (s.alive && c?.sat?.until > this.time) {
         contacts.push({ k: c.key, l: 1, sat: 1, x: r1(c.sat.x), y: -SATELLITE.depth, z: r1(c.sat.z), err: SATELLITE.error });
       }
     }
-    if (!all) for (const c of me.lures?.values() ?? []) if (c.on) contacts.push({ k: c.key, l: 1, x: r1(c.x), y: r1(c.y), z: r1(c.z), err: Math.round(c.err) });
+    if (!all) for (const c of me.lures?.values() ?? []) if (c.on) contacts.push(this.heardAs(c));
     const near = (o, range) => all || o.owner === id || Math.hypot(o.x - me.x, o.y - me.y, o.z - me.z) < range;
     const inbound = (m) => { const t = me ? this.threat(me, m) : null; return t === null ? {} : { in: r1(t) }; }; // seconds, for a missile coming down on you
     const torpRange = me?.sys.sonar > 0 ? 700 : 1500;
