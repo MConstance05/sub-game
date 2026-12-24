@@ -123,7 +123,17 @@ const screw = (rate, depth, blades = 7) => { const each = Array.from({ length: b
 export const RECIPES = {
   // ---- always running, blended by what the boat is doing ----
   sea: () => new Take(9, 1).noise({ from: 190, q: 0.6, attack: 0, hold: 99, gain: 0.8, rough: 0.6 }).noise({ type: 'band', from: 420, q: 0.5, attack: 0, hold: 99, gain: 0.14, rough: 0.9 }).loop(1.5),
-  wind: () => new Take(9, 2).noise({ type: 'band', from: 480, q: 0.4, attack: 0, hold: 99, gain: 0.7, rough: 0.9 }).noise({ type: 'high', from: 2600, attack: 0, hold: 99, gain: 0.07, rough: 0.9 }).loop(1.5),
+  // Above the water. An even hiss sounds like a radio between stations, so the wind is low and comes in gusts,
+  // and what you mostly hear is one wave after another washing along the hull, with quiet in between
+  wind: () => new Take(13, 2).noise({ from: 210, q: 0.8, attack: 0, hold: 99, gain: 0.8, rough: 0.95 }).noise({ type: 'band', from: 330, q: 1.6, attack: 0, hold: 99, gain: 0.22, rough: 1 }).loop(2),
+  waves: () => {
+    const t = new Take(23, 58);
+    for (const [at, k, len] of [[0.3, 0.8, 4.6], [4.4, 1, 5.4], [9.4, 0.6, 4], [12.7, 0.95, 5.2], [17, 0.7, 4.4]]) {
+      t.noise({ at, dur: len, from: 260, to: 150, attack: len * 0.34, fade: len * 0.2, gain: 0.8 * k, rough: 0.4 }).noise({ at: at + len * 0.18, dur: len * 0.8, from: 900, to: 330, attack: len * 0.22, fade: len * 0.17, gain: 0.34 * k, rough: 0.6, q: 0.5 });
+      t.bubbles({ at: at + len * 0.3, dur: len * 0.65, n: Math.round(420 * k), low: 260, high: 1500, gain: 0.3 * k, bias: 1.6 });
+    }
+    return t.loop(1);
+  },
   machinery: () => { // pumps, fans and turbines through the deck. All its notes fit the loop exactly.
     const t = new Take(4.5, 3); t.notes({ dur: 4.5, list: [[50, 1], [100, 0.55], [150, 0.22], [58.5, 0.5], [117, 0.25], [233.5, 0.07], [391, 0.03]], attack: 0, hold: 99, gain: 0.7 });
     return t.noise({ from: 260, q: 0.8, attack: 0, hold: 99, gain: 0.2, pulse: (s) => 0.85 + 0.15 * Math.sin(TAU * 4 * s) }).noise({ type: 'band', from: 900, q: 2, attack: 0, hold: 99, gain: 0.035 }).loop(0.5, 1);
