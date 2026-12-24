@@ -3,7 +3,7 @@
 // game. So one of each is built while the menu is up, in the background where the browser allows it, and
 // then drawn once in a single pixel so that its shapes and textures are on the card too.
 import * as THREE from 'three';
-import { createSubmarine, createSail, createScrap, createTorpedo, createBooster, createMissile, createDart, createDecoy, createIcbm, createStage } from './submarine.js';
+import { createSubmarine, createSail, createScrap, createTorpedo, createBooster, createMissile, createCapsule, createDart, createDecoy, createIcbm, createStage } from './submarine.js';
 import { createDrone } from './drone.js';
 import { createMine } from './mine.js';
 
@@ -15,7 +15,7 @@ export function createWarmUp({ renderer, scene, camera, effects, echoes, survey,
     const boat = createSubmarine();
     boat.userData.scars([[-4, 0.6, 5]]); // opens the hull, which builds the rooms inside and the torn plates
     boat.userData.bays([0, 1, 0]); boat.userData.bays([1, 1, 0]);
-    spare.add(boat, createIcbm(), createStage(), createSail(), createScrap(), createTorpedo(), createBooster(), createMissile(), createDart(), createDecoy(), ...effects.samples(), ...echoes.samples(), ...survey.samples(), createDrone(), createMine());
+    spare.add(boat, createIcbm(), createStage(), createSail(), createScrap(), createTorpedo(), createBooster(), createMissile(), createCapsule(), createDart(), createDecoy(), ...effects.samples(), ...echoes.samples(), ...survey.samples(), createDrone(), createMine());
     spare.traverse((o) => { o.visible = true; o.frustumCulled = false; if (o.material) waiting.push(o.material); });
     scene.traverse((o) => { if (o.material) waiting.push(o.material); });
     waiting = [...new Set(waiting.flat())];

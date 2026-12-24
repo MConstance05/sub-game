@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 22;
+export const PROTOCOL = 23;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -60,6 +60,17 @@ export const KILL_CAM = { range: 330, spread: 3, dive: 2.6 };
 export const MISSILE = {
   count: 12, cooldown: 4.5, restock: 20, // one for each hatch on the hull; practice refills the lot when they are gone
   minRange: 350, maxRange: 3600, speed: 200, blast: 85, damage: 62, // two direct hits sink an undamaged boat
+};
+// What the torpedo tubes can be loaded with, in the order the key steps through. All tubes hold the same kind.
+export const LOADS = ['torpedo', 'tomahawk'];
+export const SWAP = { undo: 3 }; // changing takes as long as a reload. Pressed again within this many seconds, the first kind is still in the tubes
+// A Tomahawk leaves a tube in a capsule that climbs to the surface by itself, and only there does the missile come out.
+// So it can be fired from deep down, and it shows where the capsule came up and not where the boat is. It skims the
+// sea, climbs over any land in its way, and dives on its target. It hits as hard as the missiles in the hatches.
+export const TOMAHAWK = {
+  count: 4, restock: 20, deepest: 120, minRange: 600, maxRange: 4500, speed: 150,
+  climb: 18, steep: 1.0, // the capsule's speed, and how steeply it rises
+  low: 24, clear: 40, pop: 260, dive: 0.75, // cruising height, height over land, and the last climb and dive: how far out it peaks, and how steep it ends
 };
 // Ballistic missiles, from the two bays behind the sail (practice uses them in turn), aimed at a spot on the map. The door opens at once and the missile
 // leaves `prepare` seconds after the order, if the boat stays shallow. It goes off as a nuclear blast on the surface

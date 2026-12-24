@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planFlight, flightAt, sinkAt, hitsLand } from '../src/sim/flight.js';
+import { planFlight, planCruise, flightAt, sinkAt, hitsLand } from '../src/sim/flight.js';
 import { PODS, podAt } from '../src/sim/pods.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { Game } from '../src/sim/game.js';
 import { Room } from '../src/sim/room.js';
 import { Filler } from '../src/net/slim.js';
-import { ROUND, SUB, TORPEDO, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, LISTEN, bearingTo, wrapAngle } from '../src/sim/constants.js';
+import { ROUND, SUB, TORPEDO, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, LISTEN, TOMAHAWK, LOADS, bearingTo, wrapAngle } from '../src/sim/constants.js';
 
 const real = buildTerrain();
 const flat = { heightAt: () => -400, lineBlocked: () => false };
@@ -1064,4 +1064,49 @@ test('a practice captain has to listen for a while before it knows where you are
   const { g, a, b } = duel({ distance: 1200 }); Object.assign(b, { v: SUB.vmax, thr: 5, hdg: Math.PI / 2 });
   run(g, 1); const c = g.contact('a', 'b'); assert.equal(c.level, 1); assert.ok(c.solved < 0.2);
   g.action('a', { a: 'ping' }); run(g, 2); assert.equal(c.level, 2); assert.equal(c.solved, 1); assert.ok(a.alive);
+});
+
+test('a Tomahawk climbs to the surface in its capsule, comes out there and hits from deep down', () => {
+  const { g, a, b } = duel({ distance: 1800 }); Object.assign(a, { y: -110, orderY: -110 });
+  g.action('a', { a: 'load' }); assert.equal(LOADS[a.load], 'tomahawk'); assert.ok(a.tubes.every((t) => t === TORPEDO.reload));
+  g.action('a', { a: 'torpedo', x: b.x, z: b.z, depth: 60 }); assert.equal(g.missiles.length, 0, 'not loaded yet');
+  run(g, TORPEDO.reload + 0.1); g.takeEvents(); g.action('a', { a: 'torpedo', x: b.x, z: b.z, depth: 60, lock: 'b' });
+  const [m] = g.missiles; assert.equal(a.tomahawks, 3); assert.equal(g.torpedoes.length, 0);
+  let out = 0, high = 0; run(g, 60, () => { if (m.phase === 0) out += DT; else if (m.phase === 1 && m.stage === 3) high = Math.max(high, m.y); });
+  assert.ok(out > 5 && out < 14, `${out}`); assert.ok(high < 130, `${high}`); assert.ok(b.hull < 60, `${b.hull}`); assert.equal(a.exposed, 0);
+  const evs = g.takeEvents(), told = evs.filter(({ ev }) => ev.e === 'surfaced'); assert.equal(told.length, 2);
+  assert.ok(told.every(({ ev, to }) => to.has('a') === (ev.own === 'a')), 'the enemy is not told whose it is');
+});
+
+test('changing what the tubes hold can be undone at once, is refused in silent running, and the last Tomahawk brings torpedoes back', () => {
+  const { g, a } = duel({ distance: 2300 }), load = () => g.action('a', { a: 'load' }), full = [0, 0, 0, 0];
+  load(); run(g, 1); load(); assert.equal(a.load, 0); assert.deepEqual(a.tubes, full);
+  g.action('a', { a: 'quiet' }); load(); assert.equal(a.load, 0); g.action('a', { a: 'quiet' }); run(g, 5);
+  load(); run(g, 23); for (let i = 0; i < 4; i++) g.action('a', { a: 'torpedo', x: 0, z: 1500 });
+  assert.equal(g.missiles.length, 4); assert.equal(a.load, 0); load(); assert.equal(a.load, 0); run(g, 23); assert.deepEqual(a.tubes, full);
+  g.action('a', { a: 'torpedo', hdg: 0 }); assert.equal(g.torpedoes.length, 1);
+});
+
+test('a Tomahawk flies low over the sea and climbs over every island on the real map', () => {
+  const random = seeded(77); let over = 0;
+  for (let n = 0; n < 300; n++) {
+    const p = () => { for (;;) { const x = (random() - 0.5) * 4400, z = (random() - 0.5) * 4400; if (real.heightAt(x, z) < -40 && Math.hypot(x, z) < 2300) return [x, z]; } };
+    const [x0, z0] = p(), [x1, z1] = p(); if (Math.hypot(x1 - x0, z1 - z0) < TOMAHAWK.minRange) continue;
+    // Close to a cliff at either end it cannot always climb in time, as with any missile
+    const near = (x, z, dx, dz) => [100, 200, 300, 400].some((s) => real.heightAt(x + dx * s, z + dz * s) > 0), d = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / d, uz = (z1 - z0) / d;
+    if (near(x0, z0, ux, uz) || near(x1, z1, -ux, -uz)) continue;
+    const f = planCruise(x0, z0, x1, z1, 60, real); let land = 0, last = null;
+    for (let t = 0; t <= f.T; t += DT) { const q = flightAt(f, t); if (real.heightAt(x0 + (x1 - x0) * q.s / d, z0 + (z1 - z0) * q.s / d) > 0) land++; if (last) assert.ok(Math.abs(q.y - last.y) < 9 && q.s >= last.s); last = q; }
+    assert.equal(hitsLand(real, f, x0, z0, x1, z1), null, `${[x0, z0, x1, z1].map(Math.round)}`); assert.ok(last.y < 6); if (land) over++;
+  }
+  assert.ok(over > 20, `${over}`);
+});
+
+test('anti-missile missiles can shoot down a Tomahawk', () => {
+  let down = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const { g, a, b } = duel({ distance: 2300, random: seeded(seed * 31) }); a.y = a.orderY = -30; b.load = 1;
+    g.action('b', { a: 'torpedo', x: a.x, z: a.z, depth: 30, lock: 'a' }); const [m] = g.missiles; a.auto = true; run(g, 45); if (a.hull === 100) down++;
+  }
+  assert.ok(down >= 10, `${down}`);
 });

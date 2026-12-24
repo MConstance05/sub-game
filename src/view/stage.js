@@ -5,7 +5,7 @@ import { daylight, shared, SUN, waveHeight, createSky, createOcean, createSnow, 
 import { createSeabed } from './seabed.js';
 import { hullPoint } from './hull.js';
 import { PODS, podAt } from '../sim/pods.js';
-import { createSubmarine, createTorpedo, createMissile, createIcbm, createStage, createDart, createBooster, createScrap, createDecoy } from './submarine.js';
+import { createSubmarine, createTorpedo, createMissile, createCapsule, createIcbm, createStage, createDart, createBooster, createScrap, createDecoy } from './submarine.js';
 import { createWaterline } from './waterline.js';
 import { createSonar } from './sonar.js';
 import { createDrone } from './drone.js';
@@ -296,18 +296,23 @@ export class Stage {
 
   // f: 0 rising under water, 1 clear of the sea, 2 booster burning, 3 cruising, 4 warhead sinking
   drawMissile(m, dt, seen) {
-    const o = this.place('m' + m.i, m.b ? createIcbm : createMissile, m, seen), u = o.userData, fx = this.effects;
+    const shell = m.k && m.f === 0; // a Tomahawk still in its capsule
+    const o = this.place((shell ? 'k' : 'm') + m.i, shell ? createCapsule : m.b ? createIcbm : createMissile, m, seen), u = o.userData, fx = this.effects;
     const first = u.stage === undefined, cp = Math.cos(m.p), dx = Math.sin(m.h) * cp, dy = Math.sin(m.p), dz = -Math.cos(m.h) * cp;
-    if (first) { u.stage = m.f; u.last = { x: m.x, y: m.y, z: m.z }; if (m.f === 0) { fx.eject(m.x, m.y, m.z); if (m.b) fx.eject(m.x, m.y + 5, m.z); } }
+    if (first) { u.stage = m.f; u.last = { x: m.x, y: m.y, z: m.z }; 
+      if (m.k && m.f === 1) for (const [part, up, out] of [['cap', 17, 9], ['tube', 3, 1.5]]) { // out of the water: the cap flies off, and the empty tube falls back
+        this.debris.push({ o: this.scene.add(createCapsule(part)).children.at(-1), x: m.x, y: Math.max(2, m.y), z: m.z, vx: Math.cos(m.h) * out, vy: up, vz: Math.sin(m.h) * out, h: m.h, p: 1.2, t: 0, cold: true });
+      }
+      if (m.f === 0 && !m.k) { fx.eject(m.x, m.y, m.z); if (m.b) fx.eject(m.x, m.y + 5, m.z); } }
     if (m.f !== u.stage) {
       if (m.f === 2) { fx.ignite(m.x, m.y, m.z, m.b); this.onIgnite?.(m); }
       if (m.f === 3 && u.stage === 2) this.debris.push({ big: m.b, o: this.scene.add(m.b ? createStage() : createBooster()).children.at(-1), x: m.x - dx * 5, y: m.y - dy * 5, z: m.z - dz * 5, vx: dx * 95, vy: m.b ? dy * 110 : 12, vz: dz * 95, h: m.h, p: m.p, t: 0 });
       u.stage = m.f;
     }
-    u.animate(dt, m.f);
+    u.animate?.(dt, m.f);
     // Lay the trail along the path flown since the last frame, however long that frame was
     const q = u.last, len = Math.min(120, Math.hypot(m.x - q.x, m.y - q.y, m.z - q.z)), j = (k) => (Math.random() - 0.5) * k;
-    const gap = m.f === 0 || m.f === 4 ? 0.16 : m.f === 2 ? (m.b ? 1.5 : 0.8) : m.f === 3 ? (m.b ? 0.8 : 5) : 1e9;
+    const gap = m.f === 0 && m.k ? 0.7 : m.f === 0 || m.f === 4 ? 0.16 : m.f === 2 ? (m.b ? 1.5 : 0.8) : m.f === 3 ? (m.b ? 0.8 : 5) : 1e9;
     u.trail += len / gap;
     const n = Math.min(260, Math.floor(u.trail));
     u.trail -= Math.floor(u.trail);
@@ -364,7 +369,7 @@ export class Stage {
       b.o.position.set(b.x, b.y, b.z);
       b.o.rotation.set(b.p + b.t * 3.1, -b.h + b.t * 0.7, 0);
       b.o.scale.setScalar(b.big ? 1.15 : 1.25);
-      if (b.t < 2.2 && Math.random() < dt * 40) this.effects.emit('smoke', b.x, b.y, b.z, 0, 0, 0, 0.8, 3, 2, 0.35);
+      if (!b.cold && b.t < 2.2 && Math.random() < dt * 40) this.effects.emit('smoke', b.x, b.y, b.z, 0, 0, 0, 0.8, 3, 2, 0.35);
       if (b.y > 0 && b.t < 30) return true;
       if (b.y <= 0) { if (b.big) this.effects.splash(b.x, b.z); this.effects.burst('spray', 60, b.x, 0.5, b.z, 5, 1, 1.6, { up: 13, growth: 1, alpha: 0.6 }); this.effects.foamPatch(b.x, b.z, 4, 12); }
       this.scene.remove(b.o);
@@ -596,9 +601,9 @@ export class Stage {
 
   // Watch a missile: a fixed view of the launch, then flying along behind it, then the impact
   chaseCamera(dt, m) {
-    if (m.f === undefined) { this.rideCamera(dt, m); return; }
+    if (m.f === undefined || (m.k && m.f === 0)) { this.rideCamera(dt, m); return; } // with a Tomahawk's capsule until it surfaces
     const cam = this.camera, sin = Math.sin(m.h), cos = Math.cos(m.h);
-    if (this.chaseFrom?.id !== m.i) {
+    if (this.chaseFrom?.id !== m.i || this.chaseFrom.x === undefined) {
       this.chaseFrom = { id: m.i, x: m.x - sin * 48 + cos * 34, y: 9, z: m.z + cos * 48 + sin * 34 };
       this.chaseAt = new THREE.Vector3(this.chaseFrom.x - m.x, 9 - Math.max(0, m.y), this.chaseFrom.z - m.z);
     }

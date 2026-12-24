@@ -1,5 +1,5 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
-import { THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, ICBM, ANTI, DECOY, PING, SCAN, QUIET, LISTEN, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
+import { THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, ICBM, ANTI, DECOY, PING, SCAN, QUIET, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
 import { icons } from './icons.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -130,7 +130,9 @@ export class Hud {
 
     const ready = me.tubes.filter((q) => q === 0).length;
     const dive = -me.y > SUB.missileDepth;
-    this.slot('torpedo', '∞', ready ? 0 : 1, ready > 0);
+    const load = LOADS[me.ld] ?? 'torpedo', sub = load === 'tomahawk';
+    if (this.last.load !== load) { this.last.load = load; const e = this.slots.torpedo.el; e.querySelector('svg').outerHTML = icons[load]; e.title = sub ? 'Tomahawk, fired from a torpedo tube. Tab loads torpedoes' : 'Torpedo. Tab loads Tomahawks'; }
+    this.slot('torpedo', sub ? me.tk : '∞', ready ? 0 : 1, ready > 0 && (!sub || -me.y <= TOMAHAWK.deepest));
     this.tubes.forEach((e, i) => { const q = me.tubes[i]; e.style.setProperty('--p', 1 - q / TORPEDO.reload); e.className = q === 0 ? 'ready' : ''; });
     this.slot('missile', me.ms, me.mcd / MISSILE.cooldown, me.ms > 0 && me.mcd === 0 && !dive);
     this.slot('decoy', me.dec, me.dcd / DECOY.cooldown, me.dec > 0 && me.dcd === 0);
@@ -294,9 +296,10 @@ export class Hud {
     if (me?.ip) blast(me.ip[1], me.ip[2], true);
     for (const m of state?.ml ?? []) if (m.to) blast(m.to[0], m.to[1], true);
     if (this.bigMap && this.strike && me?.alive) {
-      const { x, z } = this.mapAt, d = Math.hypot(x - me.x, z - me.z), near = d < ICBM.minRange; blast(x, z);
+      const { x, z } = this.mapAt, d = Math.hypot(x - me.x, z - me.z), tom = this.strike === 'tomahawk', least = tom ? TOMAHAWK.minRange : ICBM.minRange, near = d < least;
+      if (tom) { g.strokeStyle = '#ffb27a'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), X(z), 9, 0, 7); g.moveTo(X(x) - 14, X(z)); g.lineTo(X(x) + 14, X(z)); g.moveTo(X(x), X(z) - 14); g.lineTo(X(x), X(z) + 14); g.stroke(); g.lineWidth = 1; } else blast(x, z);
       g.strokeStyle = 'rgba(255,255,255,0.5)'; g.setLineDash([4, 5]); g.beginPath(); g.moveTo(X(me.x), X(me.z)); g.lineTo(X(x), X(z)); g.stroke(); g.setLineDash([]);
-      g.fillStyle = 'rgba(4,14,20,0.78)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = near ? RED : '#ffb27a'; g.fillText(near ? `Too close to you. Pick a spot at least ${ICBM.minRange} m away` : `Click to launch the nuclear missile here, ${km(d)} away · 7 to cancel`, w / 2, w - 15);
+      g.fillStyle = 'rgba(4,14,20,0.78)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = near ? RED : '#ffb27a'; g.fillText(near ? `Too close to you. Pick a spot at least ${least} m away` : tom ? `Click to send a Tomahawk here, ${km(d)} away · M to cancel` : `Click to launch the nuclear missile here, ${km(d)} away · 7 to cancel`, w / 2, w - 15);
     } else if (this.bigMap && me?.alive) { // the pointer for sending the SeaScan somewhere
       const x = X(this.mapAt.x), y = X(this.mapAt.z), draw = (width, col) => { g.lineWidth = width; g.strokeStyle = col; g.beginPath(); g.arc(x, y, 7, 0, 7); for (const [i, j] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { g.moveTo(x + i * 4, y + j * 4); g.lineTo(x + i * 12, y + j * 12); } g.stroke(); };
       draw(3.4, 'rgba(4,14,20,0.7)'); draw(1.5, '#ffe08a'); g.lineWidth = 1;

@@ -3,12 +3,12 @@
 import {
   WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, ANTI, DECOY, PING, ICBM, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, systemsAt, nuclearDamage, tideDamage, TIDE, tideAt, ROUND, PRACTICE,
   noiseLevel, clamp, wrapAngle, bearingTo,
-  QUIET, LISTEN, heardFrom, hushed, hearingOf,
+  QUIET, LISTEN, LOADS, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
 } from './constants.js';
 import { command, pickCaptain } from './captains.js';
 import { PODS, podAt } from './pods.js';
 import { planIntercept, curveAt, flown } from './intercept.js';
-import { planFlight, flightAt, sinkAt, hitsLand } from './flight.js';
+import { planFlight, planCruise, flightAt, sinkAt, hitsLand } from './flight.js';
 
 const r1 = (v) => Math.round(v * 10) / 10;
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -69,7 +69,7 @@ export class Game {
       id, x, y, z, hdg, pitch: 0, roll: 0, v: 8, vy: 0,
       thr: 2, rudCmd: 0, rud: 0, dive: 0, orderY: y,
       hull: SUB.hull, flood: 0, alive: true, sys: Object.fromEntries(SYSTEMS.map((s) => [s, 0])),
-      tubes: Array(TORPEDO.tubes).fill(0),
+      tubes: Array(TORPEDO.tubes).fill(0), load: 0, swap: null, tomahawks: TOMAHAWK.count, tomahawkRestock: 0,
       missiles: MISSILE.count, missileCd: 0, icbms: ICBM.count, bay: null, antis: ANTI.count, antiCd: 0, auto: false, flare: 0, decoys: DECOY.count, decoyCd: 0,
       pingCd: 0, sat: 0, satCd: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0,
       noise: 0.1, transient: 0, quietOn: false, quiet: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, crushTick: 0, scars: [], prints: new Map(), scanCd: 0, mines: MINE.count, mineCd: 0,
@@ -146,11 +146,13 @@ export class Game {
     else if (m.a === 'lure') { const d = this.drones.find((q) => q.owner === id); if (d && d.age >= SCAN.launch) this.toggleLure(d); }
     else if (m.a === 'mine') this.dropMine(s);
     else if (m.a === 'repair') this.repair(s);
+    else if (m.a === 'load') this.changeLoad(s);
     else if (m.a === 'quiet') s.quietOn = !s.quietOn;
     else if (m.a === 'blow') this.blow(s);
   }
 
   fireTorpedo(s, m) {
+    if (LOADS[s.load] === 'tomahawk') { this.fireTomahawk(s, m); return; }
     if (!Number.isFinite(m.hdg)) return;
     const tube = s.tubes.findIndex((t) => t === 0);
     if (tube < 0) return;
@@ -167,6 +169,51 @@ export class Game {
     });
     s.transient = 0.35;
     this.emit({ e: 'launch', x: r1(s.x), z: r1(s.z), own: s.id }, this.hearing(s, 1800, true));
+  }
+
+  // Empties the tubes and loads the next kind, which takes as long as any reload
+  changeLoad(s) {
+    if (s.quietOn || s.quiet > 0) return; // too noisy for silent running
+    if (s.swap && this.time - s.swap.at < SWAP.undo) { s.load = s.swap.load; s.tubes = s.swap.tubes; s.swap = null; } else {
+      let next = s.load;
+      do next = (next + 1) % LOADS.length; while (LOADS[next] === 'tomahawk' && s.tomahawks <= 0);
+      if (next === s.load) return;
+      s.swap = { at: this.time, load: s.load, tubes: [...s.tubes] };
+      s.load = next; s.tubes = s.tubes.map(() => TORPEDO.reload);
+    }
+    this.emit({ e: 'load', k: s.load }, [s.id]);
+  }
+
+  fireTomahawk(s, m) {
+    const tube = s.tubes.findIndex((t) => t === 0), K = TOMAHAWK;
+    if (tube < 0 || s.tomahawks <= 0 || -s.y > K.deepest || ![m.x, m.z].every(Number.isFinite)) return;
+    const dx = m.x - s.x, dz = m.z - s.z, d = Math.hypot(dx, dz), k = Math.min(1, K.maxRange / d);
+    if (d < K.minRange) return;
+    s.tubes[tube] = TORPEDO.reload; s.tomahawks--; s.swap = null; s.transient = 0.35;
+    if (s.tomahawks === 0) { // the last one: back to torpedoes
+      s.load = 0; s.tubes = s.tubes.map(() => TORPEDO.reload); this.emit({ e: 'load', k: 0, last: 1 }, [s.id]);
+      if (this.practice) s.tomahawkRestock = K.restock;
+    }
+    const side = tube % 2 ? 1 : -1, sin = Math.sin(s.hdg), cos = Math.cos(s.hdg), f = 58;
+    this.missiles.push({
+      id: this.nextId++, owner: s.id, capsule: true, phase: 0, stage: 0, t: 0, v: Math.max(12, s.v + 6), hdg: s.hdg, pitch: s.pitch,
+      x: s.x + sin * f + cos * side * 2.5, y: s.y + Math.sin(s.pitch) * f, z: s.z - cos * f + sin * side * 2.5,
+      tx: s.x + dx * k, tz: s.z + dz * k, ty: clamp(-(Number.isFinite(m.depth) ? m.depth : 40), -400, -2), lock: this.whoIs(s, m.lock),
+    });
+    this.emit({ e: 'launch', x: r1(s.x), z: r1(s.z), own: s.id }, this.hearing(s, 1800, true));
+  }
+
+  // The capsule runs clear of the boat, turns towards the target and climbs until it breaks the surface
+  liftCapsule(m, dt) {
+    const K = TOMAHAWK, way = wrapAngle(bearingTo(m.x, m.z, m.tx, m.tz) - m.hdg);
+    m.v = approach(m.v, K.climb, 8 * dt);
+    if (m.t > 0.8) { m.hdg = wrapAngle(m.hdg + clamp(way, -0.7 * dt, 0.7 * dt)); m.pitch = approach(m.pitch, K.steep, 0.6 * dt); }
+    m.x += Math.sin(m.hdg) * Math.cos(m.pitch) * m.v * dt; m.z -= Math.cos(m.hdg) * Math.cos(m.pitch) * m.v * dt; m.y += Math.sin(m.pitch) * m.v * dt;
+    if (this.terrain.heightAt(m.x, m.z) > m.y - 1) { m.dead = true; this.emit({ e: 'capsuleLost' }, [m.owner]); return; }
+    if (m.y < 0) return;
+    Object.assign(m, { phase: 1, stage: 1, t: 0, y: 1, sx: m.x, sz: m.z, hdg: bearingTo(m.x, m.z, m.tx, m.tz), flight: planCruise(m.x, m.z, m.tx, m.tz, -m.ty, this.terrain) });
+    this.emit({ e: 'breach', x: r1(m.x), z: r1(m.z) });
+    for (const o of this.subs.values()) this.emit({ e: 'surfaced', x: r1(m.x), z: r1(m.z), ...(o.id === m.owner ? { own: o.id } : {}) }, [o.id]); // enemies are not told whose it is
   }
 
   fireMissile(s, m) {
@@ -656,6 +703,7 @@ export class Game {
       if (s.bay) this.workBay(s, dt);
       if (s.icbmRestock > 0 && (s.icbmRestock -= dt) <= 0) s.icbms = ICBM.count;
       if (s.restock > 0 && (s.restock -= dt) <= 0) s.missiles = MISSILE.count;
+      if (s.tomahawkRestock > 0 && (s.tomahawkRestock -= dt) <= 0) s.tomahawks = TOMAHAWK.count;
       if (s.antiRestock > 0 && (s.antiRestock -= dt) <= 0) s.antis = ANTI.count;
       if (s.auto && !s.target && s.antis > 0 && s.antiCd === 0 && this.missiles.length) this.fireAnti(s, true);
       if (s.dcT > 0) {
@@ -995,6 +1043,7 @@ export class Game {
 
   moveMissile(m, dt) {
     m.t += dt;
+    if (m.capsule && m.phase === 0) { this.liftCapsule(m, dt); return; }
     if (m.phase === 0) { // rising out of the tube in a gas bubble
       m.y += 24 * dt;
       if (m.y >= 1) { m.phase = 1; m.stage = 1; m.t = 0; this.emit({ e: 'breach', x: r1(m.x), z: r1(m.z), ...(m.big ? { b: 1 } : {}) }); }
@@ -1227,7 +1276,7 @@ export class Game {
         thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), alive: me.alive, sc: [...me.scars], ...this.bayOf(me), ib: me.icbms, ...(me.bay && !me.bay.gone ? { ip: [r1(ICBM.prepare - me.bay.t), Math.round(me.bay.x), Math.round(me.bay.z)] } : {}),  fl: r2(me.flood),
         sys: SYSTEMS.map((k) => r1(me.sys[k])), tubes: me.tubes.map(r1),
         an: me.antis, acd: r1(me.antiCd), flr: r1(me.flare), ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), xcd: r1(me.scanCd), mn: me.mines, ncd: r1(me.mineCd), mast: this.mastUp(me),
-        rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), qo: me.quietOn ? 1 : 0, qp: r2(me.quiet), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed), cv: me.cover ?? 0,
+        rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), ld: me.load, tk: me.tomahawks, qo: me.quietOn ? 1 : 0, qp: r2(me.quiet), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed), cv: me.cover ?? 0,
       },
       c: contacts, pr: [...(me?.prints ?? [])].map(([k, worn]) => [k, r3(worn)]),
       sd: this.drones.filter((d) => d.owner === id || all || this.seesDrone(me, d)).map((d) => ({
@@ -1247,7 +1296,7 @@ export class Game {
         ...(t.kill && t.owner === id ? { ks: t.target } : {}), // only the shooter is told
       })),
       ml: this.missiles.filter((m) => m.phase > 0 || near(m, 900)).map((m) => ({
-        i: m.id, o: m.owner === id ? 1 : 0, f: m.stage, ...(m.big ? { b: 1 } : {}), x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch),
+        i: m.id, o: m.owner === id ? 1 : 0, f: m.stage, ...(m.big ? { b: 1 } : {}), ...(m.capsule ? { k: 1 } : {}), x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch),
         ...(m.kill && m.owner === id ? { ks: m.kill } : {}), ...(m.owner === id ? {} : inbound(m)), ...(m.big ? { left: r1(m.phase ? m.flight.T - m.t : m.flight.T + 1), ...(m.owner === id ? { to: [Math.round(m.tx), Math.round(m.tz)] } : {}) } : {}), // only its owner knows where it will come down
       })),
       // Seen by those near where it was fired from, and by whoever is about to lose a missile to it

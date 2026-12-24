@@ -324,6 +324,23 @@ export function createBooster() {
   return g;
 }
 
+// The capsule that carries a Tomahawk from a torpedo tube to the surface: a plain steel tube with a rounded cap, which
+// falls away in two parts, the cap and the empty tube
+let capsuleKit;
+const capsulePart = () => (capsuleKit ??= (() => {
+  const turned = (line) => new THREE.LatheGeometry(line.map(([x, y]) => new THREE.Vector2(Math.max(0.001, x), y)), 32).rotateX(Math.PI / 2), r = 0.62;
+  const cap = [[0, -4.35]]; for (let i = 1; i <= 10; i++) { const q = i / 10; cap.push([r * Math.sqrt(1 - (1 - q) ** 2), -4.35 + 0.62 * q]); }
+  const hoop = (z) => new THREE.CylinderGeometry(r * 1.03, r * 1.03, 0.14, 32, 1).rotateX(Math.PI / 2).translate(0, 0, z);
+  return { cap: turned([...cap, [r, -3.2], [r * 0.93, -3.2], [r * 0.93, -3.6], [0, -3.7]]), tube: turned([[r * 0.93, -2.4], [r * 0.93, -3.2], [r, -3.2], [r, 5.2], [r * 0.82, 5.55], [0, 5.55]]), well: turned([[0, -2.4], [r * 0.93, -2.4]]), hoops: [-2.6, 0.9, 4.4].map(hoop) };
+})());
+export function createCapsule(part) {
+  const k = capsulePart(), m = missilePart(), g = new THREE.Group(), add = (geo, mat) => g.add(new THREE.Mesh(geo, mat));
+  if (part !== 'tube') add(k.cap, m.case);
+  if (part !== 'cap') { add(k.tube, m.case); add(k.well, m.burnt); for (const h of k.hoops) add(h, m.burnt); }
+  g.rotation.order = 'YXZ'; g.scale.setScalar(1.25);
+  return g;
+}
+
 export function createMissile() {
   const k = missilePart(), g = new THREE.Group(), add = (geo, mat, x = 0, y = 0, z = 0, to = g) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); to.add(o); return o; };
   add(k.body, k.skin); add(k.tail, k.burnt);
