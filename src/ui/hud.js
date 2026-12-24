@@ -1,5 +1,5 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
-import { THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, ICBM, ANTI, DECOY, PING, SCAN, QUIET, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
+import { THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, ICBM, ANTI, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
 import { icons } from './icons.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -11,7 +11,7 @@ const DEPTH_MAX = 440;
 
 const SLOTS = [
   ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Missile'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone. N turns its fake submarine noise on or off'], ['mine', '5', 'Sonar mine'], ['anti', '6', 'Anti-missile missile. Z turns auto fire on or off'], ['icbm', '7', 'Nuclear missile, aimed on the map'],
-  ['ping', 'F', 'Active ping'], ['quiet', 'Q', 'Silent running'], ['repair', 'R', 'Damage control'], ['blow', 'B', 'Emergency surface'],
+  ['ping', 'F', 'Active ping'], ['array', 'H', 'Towed sonar array'], ['quiet', 'Q', 'Silent running'], ['repair', 'R', 'Damage control'], ['blow', 'B', 'Emergency surface'],
 ];
 
 export class Hud {
@@ -38,7 +38,7 @@ export class Hud {
         </div>
       </div>
       <canvas class="depth" data-r="gauge"></canvas><div class="sidehint" data-r="side"></div>
-      <div class="weapons" data-r="weapons">${SLOTS.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em>${id === 'anti' ? '<b class="auto">Auto</b>' : id === 'scan' || id === 'quiet' ? '<b class="auto"></b>' : ''}${id === 'torpedo' ? '<div class="tubes"><i></i><i></i><i></i><i></i></div>' : ''}</div>`).join('')}</div>
+      <div class="weapons" data-r="weapons">${SLOTS.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em>${id === 'anti' ? '<b class="auto">Auto</b>' : id === 'scan' || id === 'quiet' || id === 'array' ? '<b class="auto"></b>' : ''}${id === 'torpedo' ? '<div class="tubes"><i></i><i></i><i></i><i></i></div>' : ''}</div>`).join('')}</div>
       <div class="hint" data-r="hint"></div>
       <canvas class="fall" data-r="fall" title="Passive sonar: what you hear, by direction, newest at the top"></canvas><canvas class="map" data-r="map"></canvas>`;
     this.r = Object.fromEntries([...root.querySelectorAll('[data-r]')].map((e) => [e.dataset.r, e]));
@@ -123,7 +123,8 @@ export class Hud {
     this.set(r.noise, 'width', clamp(me.n * 78, 0, 100) + '%');
     this.set(r.noise, 'class', me.n > 0.75 ? 'low' : me.n > 0.4 ? 'mid' : '');
     this.set(r.heard, 'text', `heard to ${km(heardFrom(me.n))}`);
-    this.tele.forEach((e, i) => { e.classList.toggle('on', i === (me.qo ? Math.min(me.thr, QUIET.throttle) : me.thr)); e.classList.toggle('off', !!me.qo && i > QUIET.throttle); });
+    const most = me.qo ? QUIET.throttle : me.ao || me.ar > 0 ? ARRAY.throttle : 9;
+    this.tele.forEach((e, i) => { e.classList.toggle('on', i === Math.min(me.thr, most)); e.classList.toggle('off', i > most); });
     SYSTEMS.forEach((k, i) => { const v = me.sys[i]; this.sys[k].className = v > 0 ? 'bad' : ''; this.sys[k].style.setProperty('--p', v > 0 ? 1 - v / SYSTEM_REPAIR : 1); });
     this.set(r.cover, 'class', me.cv ? (me.cv & 4 ? 'cover on low' : 'cover on') : 'cover'); r.cover.title = me.cv & 4 ? 'Hidden by terrain, and torpedoes will pass you by' : 'Hidden by terrain';
     this.sys.flood.className = me.fl > 0 ? 'bad flash' : '';
@@ -148,6 +149,9 @@ export class Hud {
     const hush = me.qo ? (me.qp < 1 ? `${Math.ceil((1 - me.qp) * QUIET.shift)} s` : 'On') : me.qp > 0 ? `${Math.ceil(me.qp * QUIET.shift)} s` : '';
     this.slot('quiet', '', me.qp > 0 && me.qp < 1 ? (me.qo ? 1 - me.qp : me.qp) : 0, true);
     this.slots.quiet.el.classList.toggle('auto', !!hush); if (this.last.hush !== hush) { this.last.hush = hush; this.slots.quiet.el.querySelector('b').textContent = hush; }
+    const tow = me.ao ? (me.ar < 1 ? `${Math.ceil((1 - me.ar) * ARRAY.time)} s` : 'Out') : me.ar > 0 ? `${Math.ceil(me.ar * ARRAY.time)} s` : '';
+    this.slot('array', '', me.acr > 0 ? me.acr / ARRAY.spare : me.ar > 0 && me.ar < 1 ? (me.ao ? 1 - me.ar : me.ar) : 0, me.acr === 0);
+    this.slots.array.el.classList.toggle('auto', !!tow); if (this.last.tow !== tow) { this.last.tow = tow; this.slots.array.el.querySelector('b').textContent = tow; }
     const still = me.qo || me.qp > 0, broken = me.fl > 0 || me.sys.some((q) => q > 0);
     this.slot('repair', me.rt > 0 ? 'working' : '', me.rcd / DAMAGE_CONTROL.cooldown, me.rcd === 0 && broken && !still);
     this.slots.repair.el.classList.toggle('urge', me.rcd === 0 && broken);
@@ -220,12 +224,13 @@ export class Hud {
     if (now - (this.fallAt ?? 0) < 500) return;
     this.fallAt = now;
     if (this.fallFor !== this.last) { this.fallFor = this.last; q.clearRect(0, 0, N, ROWS); } // a new round
-    const ears = clamp(hearingOf(me.v, me.qp ?? 0) * (me.sys[1] > 0 ? 0.45 : 1), 0, 1.4), own = Math.min(1, Math.abs(me.v) / SUB.vmax), row = q.createImageData(N, 1), sound = new Float32Array(N), alarm = new Float32Array(N);
+    const towed = me.ar > 0.9;
+    const ears = clamp(hearingOf(me.v, me.qp ?? 0, me.ar) * (me.sys[1] > 0 && !towed ? 0.45 : 1), 0, 2.2), own = Math.min(1, Math.abs(me.v) / SUB.vmax), row = q.createImageData(N, 1), sound = new Float32Array(N), alarm = new Float32Array(N);
     const put = (to, b, w, n) => { const at = ((b / (Math.PI * 2) + 0.5) * N + N) % N, wide = Math.max(1.1, (w / (Math.PI * 2)) * N * 0.7); for (let k = -8; k <= 8; k++) { const i = (Math.floor(at) + k + N) % N, off = (k - (at % 1) + 0.5) / wide; to[i] = Math.max(to[i], n * Math.exp(-off * off)); } };
     for (const o of contacts) if (!o.lost && !o.mine && !o.sat) { if (o.b !== undefined) put(sound, o.b, o.w, 0.4 + 0.6 * o.n); else if (o.v !== undefined) put(sound, bearingTo(me.x, me.z, o.x, o.z), 0.03, 0.3 + 0.7 * Math.min(1, Math.abs(o.v) / SUB.vmax)); }
     for (const t of state?.tp ?? []) if (!t.o) put(alarm, bearingTo(me.x, me.z, t.x, t.z), 0.03, 1);
     for (let i = 0; i < N; i++) {
-      const b = (i / N - 0.5) * Math.PI * 2, deaf = Math.abs(wrapAngle(b - me.h)) > 2.6 ? 0.45 : 1; // straight astern your own screw drowns it all
+      const b = (i / N - 0.5) * Math.PI * 2, deaf = !towed && Math.abs(wrapAngle(b - me.h)) > 2.6 ? 0.45 : 1; // straight astern your own screw drowns it all
       const v = clamp((0.05 + Math.random() * (0.09 + 0.24 * own)) * (0.6 + 0.4 * deaf) + sound[i] * (1 - 0.25 * Math.random()), 0, 1), a = alarm[i];
       row.data.set([20 + 235 * Math.max(a, v ** 2.2 * 0.75), 40 + 205 * v * (1 - a * 0.7), 46 + 150 * v * (1 - a * 0.7), 255], i * 4);
     }

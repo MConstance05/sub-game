@@ -3,7 +3,7 @@
 import {
   WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, ANTI, DECOY, PING, ICBM, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, systemsAt, nuclearDamage, tideDamage, TIDE, tideAt, ROUND, PRACTICE,
   noiseLevel, clamp, wrapAngle, bearingTo,
-  QUIET, LISTEN, LOADS, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
+  QUIET, ARRAY, LISTEN, LOADS, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
 } from './constants.js';
 import { command, pickCaptain } from './captains.js';
 import { PODS, podAt } from './pods.js';
@@ -72,7 +72,7 @@ export class Game {
       tubes: Array(TORPEDO.tubes).fill(0), load: 0, swap: null, tomahawks: TOMAHAWK.count, tomahawkRestock: 0,
       missiles: MISSILE.count, missileCd: 0, icbms: ICBM.count, bay: null, antis: ANTI.count, antiCd: 0, auto: false, flare: 0, decoys: DECOY.count, decoyCd: 0,
       pingCd: 0, sat: 0, satCd: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0,
-      noise: 0.1, transient: 0, quietOn: false, quiet: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, crushTick: 0, scars: [], prints: new Map(), scanCd: 0, mines: MINE.count, mineCd: 0,
+      noise: 0.1, transient: 0, quietOn: false, quiet: 0, arrayOn: false, array: 0, arrayCd: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, crushTick: 0, scars: [], prints: new Map(), scanCd: 0, mines: MINE.count, mineCd: 0,
     });
     // Nobody still knows where a boat is that has only just arrived in place of one that was sunk
     this.contacts.set(id, new Map());
@@ -148,6 +148,7 @@ export class Game {
     else if (m.a === 'repair') this.repair(s);
     else if (m.a === 'load') this.changeLoad(s);
     else if (m.a === 'quiet') s.quietOn = !s.quietOn;
+    else if (m.a === 'array') this.workArray(s);
     else if (m.a === 'blow') this.blow(s);
   }
 
@@ -609,6 +610,18 @@ export class Game {
     s.dcT = DAMAGE_CONTROL.duration;
   }
 
+  // Pay out the towed array or reel it in. Asking again while it is still coming in cuts it loose
+  workArray(s) {
+    if (s.arrayOn) s.arrayOn = false;
+    else if (s.array > 0) this.cutArray(s);
+    else if (s.arrayCd === 0) s.arrayOn = true;
+  }
+  cutArray(s) {
+    if (s.array === 0) return;
+    s.arrayOn = false; s.array = 0; s.arrayCd = ARRAY.spare;
+    this.emit({ e: 'arrayCut' }, [s.id]);
+  }
+
   blow(s) {
     if (s.blowCd > 0 || -s.y < 12) return;
     s.blowCd = BLOW.cooldown;
@@ -689,12 +702,13 @@ export class Game {
   }
 
   moveSub(s, dt) {
-    for (const k of ['missileCd', 'antiCd', 'flare', 'decoyCd', 'pingCd', 'satCd', 'scanCd', 'mineCd', 'dcCd', 'blowCd', 'blowT', 'exposed', 'bumpCd']) s[k] = Math.max(0, s[k] - dt);
+    for (const k of ['missileCd', 'antiCd', 'flare', 'decoyCd', 'pingCd', 'satCd', 'scanCd', 'mineCd', 'dcCd', 'blowCd', 'blowT', 'exposed', 'bumpCd', 'arrayCd']) s[k] = Math.max(0, s[k] - dt);
     s.transient = Math.max(0, s.transient - dt * 0.12);
     const ok = (k) => s.sys[k] <= 0;
 
     if (s.alive) {
       s.quiet = clamp(s.quiet + (s.quietOn ? dt : -dt) / QUIET.shift, 0, 1);
+      s.array = clamp(s.array + (s.arrayOn ? dt : -dt) / ARRAY.time, 0, 1);
       const work = s.quiet > 0 || s.quietOn ? 0 : dt; // loading and repairs make noise, so they wait
       const rate = ok('tubes') ? 1 : 0.45;
       s.tubes = s.tubes.map((t) => (t > 0 ? Math.max(0, t - work * rate) : t));
@@ -722,7 +736,8 @@ export class Game {
       if (over > 0) this.hurt(s, (0.8 + over * 0.07) * dt, null, 'crush depth');
     }
 
-    const target = s.alive ? THROTTLES[s.quietOn ? Math.min(s.thr, QUIET.throttle) : s.thr].f * SUB.vmax * (ok('engine') ? 1 : 0.5) * (1 - 0.18 * Math.abs(s.rud)) : 0;
+    const towing = s.array > 0 || s.arrayOn, most = s.quietOn ? QUIET.throttle : towing ? ARRAY.throttle : THROTTLES.length - 1;
+    const target = s.alive ? THROTTLES[Math.min(s.thr, most)].f * SUB.vmax * (towing ? ARRAY.drag : 1) * (ok('engine') ? 1 : 0.5) * (1 - 0.18 * Math.abs(s.rud)) : 0;
     s.v = approach(s.v, target, SUB.accel * (Math.abs(target) < Math.abs(s.v) ? 1.3 : 1) * dt);
     s.rud = approach(s.rud, s.alive ? s.rudCmd * (ok('rudder') ? 1 : 0.4) : 0, 0.8 * dt);
     const yawRate = s.rud * SUB.turnRate * clamp(s.v / (SUB.vmax * 0.35), -0.6, 1);
@@ -775,7 +790,7 @@ export class Game {
     s.satCd = SATELLITE.cooldown;
     let n = 0;
     for (const o of this.subs.values()) {
-      if (o === s || !o.alive) continue;
+      if (o === s || !o.alive || (o.quietOn && o.quiet === 1 && -o.y > QUIET.unseen)) continue;
       const a = this.random() * Math.PI * 2, q = Math.sqrt(this.random()) * SATELLITE.error * 0.9;
       // A snapshot of where they were. It never says who they are or how deep.
       this.contact(s.id, o.id).sat = { x: o.x + Math.sin(a) * q, z: o.z + Math.cos(a) * q, until: this.time + SATELLITE.shown };
@@ -1168,11 +1183,12 @@ export class Game {
   // How far away `viewer` can hear `target` on passive sonar
   passiveRange(viewer, target) {
     let r = heardFrom(target.noise);
-    r *= hearingOf(viewer.v, viewer.quiet);
-    if (viewer.sys.sonar > 0) r *= 0.45;
+    const towed = viewer.array > 0.9;
+    r *= hearingOf(viewer.v, viewer.quiet, viewer.array);
+    if (viewer.sys.sonar > 0 && !towed) r *= 0.45;
     if (this.acrossLayer(viewer, target)) r *= 0.6;
     const behind = Math.abs(wrapAngle(bearingTo(viewer.x, viewer.z, target.x, target.z) - viewer.hdg));
-    if (behind > 2.6) r *= 0.45; // the baffles: deaf straight astern
+    if (behind > 2.6 && !towed) r *= 0.45; // the baffles: deaf straight astern, unless the array hangs out there
     if (this.terrain.lineBlocked(viewer.x, viewer.y, viewer.z, target.x, target.y, target.z)) r *= 0.35;
     if (target.hull) r *= 1 - (1 - COVER.hear) * this.floorCover(target);
     return r;
@@ -1257,7 +1273,7 @@ export class Game {
       if (all || c?.level === 2) {
         contacts.push({
           k: s.id, l: 2, x: r2(s.x), y: r2(s.y), z: r2(s.z), h: r3(s.hdg), p: r3(s.pitch), r: r3(s.roll),
-          v: r2(s.v), vy: r2(s.vy), hull: Math.ceil(s.hull), alive: s.alive, cav: s.cav, fl: s.flood > 0, sc: [...s.scars], ...this.bayOf(s), ...(c && this.time - c.drone < 1 ? { dr: 1 } : {}),
+          v: r2(s.v), vy: r2(s.vy), hull: Math.ceil(s.hull), alive: s.alive, cav: s.cav, ...(s.array > 0 ? { ar: r2(s.array) } : {}), fl: s.flood > 0, sc: [...s.scars], ...this.bayOf(s), ...(c && this.time - c.drone < 1 ? { dr: 1 } : {}),
         });
       } else if (c?.level === 1) {
         contacts.push(this.heardAs(c));
@@ -1276,7 +1292,7 @@ export class Game {
         thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), alive: me.alive, sc: [...me.scars], ...this.bayOf(me), ib: me.icbms, ...(me.bay && !me.bay.gone ? { ip: [r1(ICBM.prepare - me.bay.t), Math.round(me.bay.x), Math.round(me.bay.z)] } : {}),  fl: r2(me.flood),
         sys: SYSTEMS.map((k) => r1(me.sys[k])), tubes: me.tubes.map(r1),
         an: me.antis, acd: r1(me.antiCd), flr: r1(me.flare), ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), xcd: r1(me.scanCd), mn: me.mines, ncd: r1(me.mineCd), mast: this.mastUp(me),
-        rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), ld: me.load, tk: me.tomahawks, qo: me.quietOn ? 1 : 0, qp: r2(me.quiet), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed), cv: me.cover ?? 0,
+        rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), ld: me.load, tk: me.tomahawks, qo: me.quietOn ? 1 : 0, qp: r2(me.quiet), ao: me.arrayOn ? 1 : 0, ar: r2(me.array), acr: r1(me.arrayCd), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed), cv: me.cover ?? 0,
       },
       c: contacts, pr: [...(me?.prints ?? [])].map(([k, worn]) => [k, r3(worn)]),
       sd: this.drones.filter((d) => d.owner === id || all || this.seesDrone(me, d)).map((d) => ({

@@ -7,7 +7,7 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
 import { planFlight, hitsLand, SINK } from './sim/flight.js';
-import { THROTTLES, KNOT, SCAN, QUIET, LOADS, TOMAHAWK, MINE, COVER, SATELLITE, SUB, TORPEDO, MISSILE, ICBM, ANTI, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
+import { THROTTLES, KNOT, SCAN, QUIET, ARRAY, LOADS, TOMAHAWK, MINE, COVER, SATELLITE, SUB, TORPEDO, MISSILE, ICBM, ANTI, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
 import { Session } from './net/session.js';
 import { Interpolator } from './net/interp.js';
@@ -44,17 +44,18 @@ const play = { thr: 2, lock: null, suggest: null, chase: null, kill: null, scan:
 const CONTROLS = [
   ['W S', 'Speed up, slow down'], ['A D', 'Steer'], ['Space C', 'Rise, dive (hold)'], ['Mouse', 'Look and aim'], ['Wheel', 'Camera distance'], ['Right button', 'Zoom in'],
   ['Click or 1', 'Fire a torpedo at the locked target, or at the point under your cursor, up or down, if none is locked'], ['Tab', `Load the torpedo tubes with Tomahawks or torpedoes. Changing takes as long as a reload. A Tomahawk can be fired from ${TOMAHAWK.deepest} m or shallower: its capsule climbs to the surface, then the missile flies to the locked target. With none locked, pick a spot on the map`], ['2', 'Launch a missile at the locked target'], ['3', 'Drop a decoy'], ['4', 'Launch the SeaScan drone, then switch between it and your submarine. It follows your cursor, and keeps watch when you leave it'], ['N', 'Make the SeaScan sound like a submarine, to lure enemies. It then sails like one, slowly: steer it with W S, A D, Space and C. Left alone it holds its course and depth. It finds nothing meanwhile'], ['5', 'Drop a sonar mine. It hangs where you leave it, pings when an enemy comes in range and explodes if they get really close'], ['6', 'Fire an anti-missile missile at the closest missile heading for you'], ['Z', 'Turn auto fire for anti-missile missiles on or off'], ['7', 'Aim a nuclear missile on the map, then click to launch it. Press 7 again to call it off before it leaves'], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to another target'], ['V', 'Ride along with your torpedoes, missiles and anti-missile missiles, newest first, then look at your mines. Also skips the kill cam'], ['← →', 'After you are sunk, switch between the players you watch'], ['E', 'Straight back to your submarine from any other view'],
-  ['P', `Switch between the view above and below the water, at ${SUB.periscopeDepth} m or shallower`], ['F', 'Active sonar ping'], ['Q', 'Silent running on or off'], ['R', 'Damage control'], ['B', 'Emergency surface'], ['M', 'Large map. Click it to send the SeaScan there while you drive your submarine. Hold Shift and click several places to give it a route'], ['G', 'Full screen on or off'], ['Esc', 'Menu'],
+  ['P', `Switch between the view above and below the water, at ${SUB.periscopeDepth} m or shallower`], ['F', 'Active sonar ping'], ['Q', 'Silent running on or off'], ['H', `Towed sonar array out or in. Pressing it again while the array is coming in cuts it loose`], ['R', 'Damage control'], ['B', 'Emergency surface'], ['M', 'Large map. Click it to send the SeaScan there while you drive your submarine. Hold Shift and click several places to give it a route'], ['G', 'Full screen on or off'], ['Esc', 'Menu'],
 ];
 const controlsHtml = () => `<dl class="controls">${CONTROLS.map(([k, v]) => `<div><dt>${k.split(' ').length <= 2 && !/button|Mouse|Wheel/.test(k) ? k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('') : `<kbd>${k}</kbd>`}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 const TIPS = `<ul class="tips">
   <li><b>Slow is quiet.</b> Speed carries your sound for kilometres and deafens your own sonar.</li>
   <li><b>Listening is safe but only gives a direction.</b> Amber lines on the map point at what you hear, wider when it is faint. Move sideways and listen again: where the lines cross is the enemy. The strip above the map shows the last 40 seconds of sound by direction. Slow down to hear further, and run silent to hear furthest. Lying still or running silent, a submarine makes almost no sound.</li>
   <li><b>Pick a target.</b> The game suggests the best enemy you have detected. T locks it, X switches to another, and T again goes back to free aim.</li>
-  <li><b>Run silent when you hide or stalk.</b> Q hushes your submarine: enemies hear it from half as far, and torpedoes must come closer to find it. Meanwhile you go no faster than 1/3, tubes don't reload and nothing gets repaired. It takes ${QUIET.shift} seconds to start or end.</li>
+  <li><b>Run silent when you hide or stalk.</b> Q hushes your submarine: enemies hear it from half as far, and torpedoes must come closer to find it. Meanwhile you go no faster than 1/3, tubes don't reload and nothing gets repaired. It takes ${QUIET.shift} seconds to start or end. Deeper than ${QUIET.unseen} m, satellite reports miss you as well.</li>
+  <li><b>Tow an array to hear further.</b> H lets out microphones on a long cable. In ${ARRAY.time} seconds you hear ${Math.round((ARRAY.hear - 1) * 100)}% further, straight behind you too, and even with a damaged sonar. But the cable slows you down and holds you at ${THROTTLES[ARRAY.throttle].name} until it is back in. In a hurry you can cut it, but the next one takes ${ARRAY.spare / 60} minutes.</li>
   <li><b>Hide.</b> Mountains, canyons and the thermal layer at ${WORLD.layerDepth} m all block sonar. Creeping within ${COVER.floor} m of the sea floor at 1/3 speed or slower also makes you harder to hear and to ping. A small mountain symbol by your hull bar shows when terrain hides you. Stop the engine there and it glows: torpedoes that have not locked onto you yet will pass you by.</li>
   <li><b>A ping gives exact positions,</b> which you need to lock a target. It finds everyone nearby and lights up the sea floor, but shows everyone where you are. It gets darker the deeper you go, and by 300 m a ping is the only way to see.</li>
-  <li><b>Come up for a satellite report.</b> Hold at ${SUB.periscopeDepth} m or shallower for ${SATELLITE.time} seconds to see roughly where everyone is. Your mast can be spotted from ${(SATELLITE.spotRange / 1000).toFixed(1)} km.</li>
+  <li><b>Come up for a satellite report.</b> Hold at ${SUB.periscopeDepth} m or shallower for ${SATELLITE.time} seconds to see roughly where everyone is, except submarines running silent below ${QUIET.unseen} m. Your mast can be spotted from ${(SATELLITE.spotRange / 1000).toFixed(1)} km.</li>
   <li><b>Missiles</b> need you at ${SUB.missileDepth} m or shallower, and the launch gives you away. They explode if an island is in the way.</li>
   <li><b>Tomahawks</b> go in the torpedo tubes, ${TOMAHAWK.count} a round. Press Tab to load them. They can leave from ${TOMAHAWK.deepest} m down and give away where the capsule surfaces, not where you are. They fly low and climb over islands, but they are slower than the missiles in the hatches.</li>
   <li><b>Everyone has one nuclear missile a round.</b> Press 7 at ${SUB.missileDepth} m or shallower and pick a spot on the map. The bay doors take ${ICBM.prepare} seconds to open and the flight takes ${ICBM.flight}. It hits everything within ${ICBM.radius} m, wave included, that is less than ${ICBM.safe} m deep, you included, and nothing can shoot it down. Everyone hears it leave. Keep a mast up and satellites warn you as soon as the doors open.</li>
@@ -373,6 +374,7 @@ function onEvent(e) {
       break;
     case 'missile': sound.eject(sound.at(e.x, -20, e.z)); if (!mine) hud.note(`${who(e.own)} launched a missile`, 'feed', 7000, 'warn'); break;
     case 'load': sound.reload(); hud.note(e.last ? 'That was the last Tomahawk<small>Loading torpedoes</small>' : `Loading ${LOADS[e.k] === 'tomahawk' ? 'Tomahawks' : 'torpedoes'}`, 'ribbons', 3500); break;
+    case 'arrayCut': sound.click(); hud.note(`Towed array cut loose<small>The next one is ready in ${ARRAY.spare / 60} minutes</small>`, 'ribbons', 4000, 'warn'); break;
     case 'surfaced': {
       const me = interp.latest?.me, own = e.own === meId;
       if (own) hud.note('Your Tomahawk is out of the water', 'ribbons', 3000, 'good'); else if (me?.alive) hud.note(`Tomahawk launched, bearing ${String(Math.round((bearingTo(me.x, me.z, e.x, e.z) * 180) / Math.PI + 360) % 360).padStart(3, '0')}`, 'feed', 7000, 'warn');
@@ -617,9 +619,10 @@ function switchSide() {
 
 // Your own submarine, while there is one to give orders to
 const helm = () => { const s = interp.latest; return s?.me?.alive && s.now >= 0 ? s.me : null; };
+const towing = (me) => me?.alive && (me.ao || me.ar > 0);
 const KEYS = {
   Digit4: droneKey, KeyN: droneNoise,
-  KeyW: () => { if (play.scan) return droneSpeed(1); if (interp.latest?.me?.qo && play.thr >= QUIET.throttle) return refuse(`Silent running keeps you at ${THROTTLES[QUIET.throttle].name}. Q ends it`); play.thr = Math.min(THROTTLES.length - 1, play.thr + 1); play.moved = true; sound.click(); },
+  KeyW: () => { if (play.scan) return droneSpeed(1); if (interp.latest?.me?.qo && play.thr >= QUIET.throttle) return refuse(`Silent running keeps you at ${THROTTLES[QUIET.throttle].name}. Q ends it`); if (towing(interp.latest?.me) && play.thr >= ARRAY.throttle) return refuse(`The towed array holds you at ${THROTTLES[ARRAY.throttle].name}. H reels it in`); play.thr = Math.min(THROTTLES.length - 1, play.thr + 1); play.moved = true; sound.click(); },
   KeyS: () => { if (play.scan) return droneSpeed(-1); play.thr = Math.max(0, play.thr - 1); sound.click(); },
   Digit1: fireTorpedo, Digit2: fireMissile,
   Digit3: () => { const m = helm(); if (!m) return; if (m.dec <= 0) refuse('No decoys left'); else if (m.dcd > 0) refuse('Decoy not ready'); else act('decoy'); },
@@ -630,6 +633,13 @@ const KEYS = {
     const m = helm(); if (!m) return;
     if (!m.qo) play.thr = Math.min(play.thr, QUIET.throttle);
     act('quiet'); sound.click(); hud.note(m.qo ? 'Ending silent running' : 'Rigging for silent running', 'ribbons', 2500, m.qo ? '' : 'good');
+  },
+  KeyH: () => {
+    const m = helm(); if (!m) return;
+    if (m.acr > 0) { refuse(`The next towed array is ready in ${Math.ceil(m.acr)} s`); return; }
+    if (!towing(m)) play.thr = Math.min(play.thr, ARRAY.throttle);
+    act('array'); sound.click();
+    if (m.ao) hud.note('Reeling in the towed array<small>H again cuts it loose</small>', 'ribbons', 3000); else if (!m.ar) hud.note('Paying out the towed array', 'ribbons', 2500, 'good');
   },
   KeyR: () => { const m = helm(); if (!m) return; if (m.qo) refuse('No repairs in silent running. Q ends it'); else if (m.qp > 0) refuse('Silent running is still ending'); else if (m.rcd > 0) refuse('Damage control is recharging'); else if (!m.fl && !m.sys.some((q) => q > 0)) refuse('Nothing to repair'); else act('repair'); },
   KeyB: () => { const m = helm(); if (!m) return; if (m.bcd > 0) refuse('Emergency surface is recharging'); else act('blow'); },
@@ -825,7 +835,8 @@ function gameFrame(dt, t) {
     if (Math.hypot(me.x, me.z) > WORLD.battleRadius) hud.alert('edge', 'Edge of the battle area. Turn back.');
     if (me.fl > 0 && me.rt === 0) hud.alert('flood', me.rcd > 0 ? 'Flooding' : me.qo ? 'Flooding. Press Q to end silent running, then R for damage control.' : 'Flooding. Press R for damage control.', 'danger');
     if (me.rt > 0) hud.alert('dc', me.qo ? 'Damage control waits until silent running ends' : 'Damage control at work', me.qo ? 'warn' : 'ok');
-    if (me.qo) hud.alert('quiet', me.qp < 1 ? 'Going silent' : 'Running silent · no reloading or repairs · Q ends it', 'ok');
+    if (me.qo) hud.alert('quiet', me.qp < 1 ? 'Going silent' : `Running silent${-me.y > QUIET.unseen ? ' · satellites miss you' : ''} · no reloading or repairs · Q ends it`, 'ok');
+    if (me.ao || me.ar > 0) hud.alert('array', me.ar >= 1 ? 'Towed array out · H reels it in' : me.ao ? 'Towed array going out' : 'Reeling in · H cuts it loose', 'ok');
     if (me.cav && me.thr >= 4) hud.alert('cav', 'Propeller is cavitating. Very loud. Slow down or go deeper.');
     if (-me.y > SUB.periscopeDepth) stage.view.side = 0;
     if (me.mast) hud.alert('mast', me.scd > 0 ? `Mast up · next satellite report in ${Math.ceil(me.scd)} s` : `Mast up · receiving satellite report ${Math.ceil(SATELLITE.time - me.sat)} s`, 'ok');

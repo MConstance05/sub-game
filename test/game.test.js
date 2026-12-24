@@ -6,7 +6,7 @@ import { buildTerrain } from '../src/sim/terrain.js';
 import { Game } from '../src/sim/game.js';
 import { Room } from '../src/sim/room.js';
 import { Filler } from '../src/net/slim.js';
-import { ROUND, SUB, TORPEDO, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, LISTEN, TOMAHAWK, LOADS, bearingTo, wrapAngle } from '../src/sim/constants.js';
+import { ROUND, SUB, TORPEDO, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, LISTEN, ARRAY, THROTTLES, TOMAHAWK, LOADS, bearingTo, wrapAngle } from '../src/sim/constants.js';
 
 const real = buildTerrain();
 const flat = { heightAt: () => -400, lineBlocked: () => false };
@@ -1109,4 +1109,29 @@ test('anti-missile missiles can shoot down a Tomahawk', () => {
     g.action('b', { a: 'torpedo', x: a.x, z: a.z, depth: 30, lock: 'a' }); const [m] = g.missiles; a.auto = true; run(g, 45); if (a.hull === 100) down++;
   }
   assert.ok(down >= 10, `${down}`);
+});
+
+test('the towed array hears further and astern, holds you back, and can be cut loose', () => {
+  const { g, a, b } = duel(), run = (t) => { for (let i = 0; i < t * 30; i++) g.tick(DT); };
+  Object.assign(a, { x: 0, z: 0, y: -90, orderY: -90, hdg: 0, thr: 2 }); Object.assign(b, { x: 0, z: 900, y: -90, orderY: -90, thr: 2 });
+  const before = g.passiveRange(a, b);
+  a.sys.sonar = 100;
+  g.action('a', { a: 'array' }); run(ARRAY.time + 1);
+  assert.equal(a.array, 1); assert.ok(g.passiveRange(a, b) > before * 2.5); // b is astern, where the bow sonar is nearly deaf
+  a.thr = 5; run(25);
+  assert.ok(a.v <= THROTTLES[ARRAY.throttle].f * SUB.vmax * ARRAY.drag + 0.01);
+  g.action('a', { a: 'array' }); run(2); assert.ok(a.array > 0 && a.array < 1);
+  g.action('a', { a: 'array' }); assert.equal(a.array, 0); assert.ok(a.arrayCd > 0);
+  g.action('a', { a: 'array' }); run(1); assert.equal(a.array, 0);
+  run(20); assert.ok(a.v > SUB.vmax * 0.8);
+});
+
+test('a satellite report misses a submarine running silent below 100 m, and only then', () => {
+  for (const [y, silent, found] of [[-120, true, false], [-90, true, true], [-120, false, true]]) {
+    const { g, a, b } = duel({ distance: 3000 });
+    Object.assign(a, { y: -15, orderY: -15 }); Object.assign(b, { y, orderY: y });
+    if (silent) g.action('b', { a: 'quiet' });
+    run(g, 12);
+    assert.equal(!!g.contact('a', 'b').sat, found, `${y} ${silent}`);
+  }
 });

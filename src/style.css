@@ -117,8 +117,9 @@ canvas.map { position: absolute; right: 18px; bottom: 18px; width: min(270px, 30
 canvas.fall { position: absolute; right: 18px; bottom: calc(26px + min(270px, 30vh)); width: min(270px, 30vh); height: 104px; border: 1px solid rgba(190, 220, 230, 0.4); border-radius: 4px; }
 canvas.map.large { width: min(660px, 66vh); right: 50%; bottom: 50%; transform: translate(50%, 50%); }
 .dead .ship, .dead .weapons, .dead canvas.depth, .dead canvas.fall, .dead .sidehint { display: none; }
-@media (max-width: 1500px) { .weapons { gap: 3px; } .slot { width: 56px; height: 62px; } .slot svg { left: 11px; top: 14px; } }
+@media (max-width: 1570px) { .weapons { gap: 3px; } .slot { width: 56px; height: 62px; } .slot svg { left: 11px; top: 14px; } }
 @media (max-width: 1080px) { canvas.map, canvas.fall { width: 200px; } canvas.fall { bottom: 226px; } .ship { width: 262px; } }
+@media (max-width: 1360px) { .slot { width: 49px; } .slot svg { left: 7px; } }
 @media (max-width: 900px) { .weapons { bottom: 232px; } .hint { bottom: 306px; } .ribbons { bottom: 340px; } }
 @media (prefers-reduced-motion: reduce) { .flash { animation: none; } }
 

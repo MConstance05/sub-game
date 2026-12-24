@@ -9,6 +9,7 @@ import { createSubmarine, createTorpedo, createMissile, createCapsule, createIcb
 import { createWaterline } from './waterline.js';
 import { createSonar } from './sonar.js';
 import { createDrone } from './drone.js';
+import { createArray } from './array.js';
 import { createMine } from './mine.js';
 import { createSurvey } from './survey.js';
 import { createEchoes } from './echoes.js';
@@ -20,6 +21,8 @@ const ABOVE = { fog: [0.75, 0.82, 0.87], up: [0.4, 0.6, 0.8] };
 const SHALLOW = { fog: [0.055, 0.33, 0.43], up: [0.2, 0.6, 0.7] };
 const DEEP = { fog: [0.005, 0.023, 0.038], up: [0.008, 0.04, 0.066] };
 const lerp3 = (out, a, b, t) => out.setRGB(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, THREE.LinearSRGBColorSpace);
+
+const ARRAY_PORT = [7.95, 0, 45.2];
 
 export class Stage {
   constructor(canvas, terrain) {
@@ -65,7 +68,7 @@ export class Stage {
     this.focus = new THREE.Vector3();
     this.shake = 0;
     this.objects = new Map();
-    this.wrecks = []; this.debris = []; this.scraps = []; this.gone = new Set(); this.kill = this.chase = null; // chase: the torpedo or missile the camera is following
+    this.adrift = []; this.wrecks = []; this.debris = []; this.scraps = []; this.gone = new Set(); this.kill = this.chase = null; // chase: the torpedo or missile the camera is following
     this.rocket = new THREE.PointLight(0xffa860, 0, 420, 1.2); this.scene.add(this.rocket);
     this.time = 0;
     this.scale = 1;
@@ -109,7 +112,8 @@ export class Stage {
     this.wrecks = []; this.breakup.clear(); this.doomed = null;
     for (const b of this.debris) this.scene.remove(b.o);
     for (const b of this.scraps) this.scene.remove(b.o);
-    this.debris = []; this.scraps = []; this.gone.clear(); this.scan = this.kill = this.chase = this.chaseFrom = this.scanFrom = this.killFrom = this.chaseEnd = null; this.shake = this.rocketOn = this.nextChirp = 0;
+    for (const a of this.adrift) this.discard(a.o);
+    this.adrift = []; this.debris = []; this.scraps = []; this.gone.clear(); this.scan = this.kill = this.chase = this.chaseFrom = this.scanFrom = this.killFrom = this.chaseEnd = null; this.shake = this.rocketOn = this.nextChirp = 0;
     this.effects.clear(); this.clearDots(); this.waterline.clear(); this.side = 0;
     this.focusReady = false;
   }
@@ -150,8 +154,18 @@ export class Stage {
       o.rotation.z += Math.sin(this.time * 0.7 + e.x * 0.01) * 0.018 * k;
     }
     o.userData.animate(dt, { speed: e.v, rudder: e.rud ?? 0, climb: clamp((e.vy ?? 0) / 8, -1, 1), depth });
-    this.subWake(o, e, dt); this.surfacing(o, e, dt);
+    this.subWake(o, e, dt); this.surfacing(o, e, dt); this.tow(key, o, e, seen, dt);
     return o;
+  }
+
+  // The towed array, out of a tube in the end plate of the tail plane. Cut loose, it sinks away
+  tow(key, o, e, seen, dt) {
+    if (!(e.ar > 0)) return;
+    const k = 'w' + key; let line = this.objects.get(k);
+    if (!line) { line = createArray(); this.objects.set(k, line); this.scene.add(line); }
+    seen.add(k); line.userData.out = e.ar; o.updateMatrixWorld();
+    const from = (this.tmp8 ??= new THREE.Vector3()).set(...ARRAY_PORT).applyMatrix4(o.matrixWorld), back = (this.tmp9 ??= new THREE.Vector3()).set(0, 0, 1).transformDirection(o.matrixWorld);
+    line.userData.follow(from, back, e.ar, e.v ?? 0, dt, this.floorAt ??= (x, z) => this.terrain.heightAt(x, z));
   }
 
   // Breaking the surface. The bow throws up water as it bursts through, water pours off whatever is in the
@@ -498,7 +512,8 @@ export class Stage {
         this.drawPods(d, seen);
       }
     }
-    for (const [k, o] of this.objects) if (!seen.has(k)) { this.discard(o); this.objects.delete(k); }
+    for (const [k, o] of this.objects) if (!seen.has(k)) { this.objects.delete(k); if (o.userData.out > 0.15) this.adrift.push({ o, left: 14 }); else this.discard(o); }
+    this.adrift = this.adrift.filter((a) => { if ((a.left -= dt) <= 0) this.discard(a.o); else a.o.userData.follow(null, null, a.o.userData.out, 0, dt, this.floorAt); return a.left > 0; });
 
     this.drift(dt);
     this.breakup.update(dt);
