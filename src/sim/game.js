@@ -6,7 +6,7 @@ import {
   QUIET, ROCKETS, WIRE, NEEDLE, ARRAY, LISTEN, LOADS, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
 } from './constants.js';
 import { startTraffic, moveTraffic, identify, shipAt, shipSeen, afloat, trafficHeard } from './traffic.js';
-import { airKit, airAction, moveAir, blastAir, nukeAir, sinkMine, airSeen } from './air.js';
+import { airKit, airAction, moveAir, blastAir, nukeAir, airSeen } from './air.js';
 import { hitShip, wreckShip, toShip } from './shipwreck.js';
 import { warHears, warArms } from './warship.js';
 import { command, pickCaptain } from './captains.js';
@@ -43,7 +43,7 @@ export class Game {
     this.contacts = new Map(); // viewer -> target -> contact
     this.contactTimer = 0;
     this.nextSweep = ROUND.sweepStart;
-    this.over = null; this.traffic = []; this.shells = []; this.buoys = []; this.aircraft = []; this.sams = [];
+    this.over = null; this.traffic = []; this.shells = []; this.buoys = []; this.aircraft = []; this.sams = []; this.chutes = []; this.fires = []; this.shields = [];
     const turn = random() * Math.PI * 2;
     players.forEach((p, i) => this.spawn(p, turn + (i * Math.PI * 2) / players.length));
     if (practice) for (const t of PRACTICE.targets) this.spawnTarget(t);
@@ -344,7 +344,7 @@ export class Game {
     const x = s.x + Math.sin(s.hdg) * along + Math.cos(s.hdg) * side, z = s.z - Math.cos(s.hdg) * along + Math.sin(s.hdg) * side, y = Math.min(0, s.y + 5.5), wait = -y / ANTI.rise;
     const list = [];
     for (const m of this.missiles) {
-      if (m.phase !== 1 || m.dead || m.big || this.sameSide(m.owner, s.id)) continue; // nothing stops a ballistic one
+      if (m.phase !== 1 || m.dead || m.big || this.sameSide(m.owner, s.id)) continue; // only the destroyer can stop a ballistic one
       const d = Math.hypot(m.x - s.x, m.y - s.y, m.z - s.z), left = this.threat(s, m), busy = this.antis.some((a) => a.owner === s.id && a.target === m);
       if (d > ANTI.range || (auto && (m.lock !== s.id || left === null || busy))) continue;
       list.push({ m, score: (busy ? 1e6 : 0) + (left === null ? 1e4 + d : left) });
@@ -548,7 +548,7 @@ export class Game {
 
   moveMine(m, dt) {
     m.age += dt;
-    if (m.fall) { if (sinkMine(this, m, dt)) return; } else if (m.age < 6) { // it drifts to a stop just below where it was let go, then hangs there
+    if (m.age < 6) { // it drifts to a stop just below where it was let go, then hangs there
       const slow = Math.exp(-m.age * 1.4);
       m.x += m.vx * slow * dt; m.z += m.vz * slow * dt;
       m.y = Math.min(-2.5, Math.max(m.y - 3.4 * slow * dt, this.terrain.heightAt(m.x, m.z) + 1.5));
@@ -1421,7 +1421,7 @@ export class Game {
         an: me.antis, acd: r1(me.antiCd), flr: r1(me.flare), ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), xcd: r1(me.scanCd), mn: me.mines, ncd: r1(me.mineCd), mast: this.mastUp(me),
         rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), ld: me.load, tk: me.tomahawks, qo: me.quietOn ? 1 : 0, qp: r2(me.quiet), ws: r1(me.strain), ao: me.arrayOn ? 1 : 0, ar: r2(me.array), acr: r1(me.arrayCd), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed), cv: me.cover ?? 0, ...air.me,
       },
-      by: air.by, ac: air.ac, sa: air.sa,
+      by: air.by, ac: air.ac, sa: air.sa, ch: air.ch, hf: air.hf,
       c: contacts, pr: [...(me?.prints ?? [])].map(([k, worn]) => [k, r3(worn)]),
       sd: this.drones.filter((d) => d.owner === id || all || this.seesDrone(me, d)).map((d) => ({
         i: d.id, o: d.owner === id ? 1 : 0, x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.hdg), p: r3(d.pitch), f: d.age < SCAN.launch ? 0 : 1, age: r2(d.age),
@@ -1437,7 +1437,7 @@ export class Game {
       }),
       tp: this.torpedoes.filter((t) => near(t, t.lit ? torpRange * 2 : torpRange)).map((t) => ({
         i: t.id, o: t.owner === id ? 1 : 0, x: r1(t.x), y: r1(t.y), z: r1(t.z), h: r3(t.hdg), p: r3(t.pitch),
-        ...(t.wire && t.owner === id ? { wr: Math.max(1, Math.ceil((WIRE.length - t.run) / 20) * 20) } : {}), ...(t.fast ? { nd: t.lit ? 2 : 1 } : {}),
+        ...(t.wire && t.owner === id ? { wr: Math.max(1, Math.ceil((WIRE.length - t.run) / 20) * 20) } : {}), ...(t.fast ? { nd: t.lit ? 2 : 1 } : {}), ...(t.harm ? { lt: 1 } : {}),
         hm: t.target && (t.target === id || (t.owner === id && !t.fast)) ? 1 : 0,
         ...(t.kill && t.owner === id ? { ks: t.target } : {}), // only the shooter is told
       })),

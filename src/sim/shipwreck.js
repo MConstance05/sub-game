@@ -28,9 +28,9 @@ export function shipAt(g, p) {
 export function hitShip(g, q, p, kind, owner) {
   const T = build(q), D = T.damage, HALF = T.length / 2, WIDE = T.beam / 2;
   const l = inShip(q, p), low = kind === 'torpedo' || l.y < 0, big = D[kind], z = clamp(l.z, -HALF + 6, HALF - 6), fore = clamp((z + HALF) / 32, 0, 1) ** 0.6;
-  const side = Math.abs(l.x) > 1 ? Math.sign(l.x) : g.random() < 0.5 ? 1 : -1, x = low ? side * WIDE * fore : clamp(l.x, -WIDE + 3, WIDE - 3), y = low ? clamp(l.y, 2 - T.draught, -2) : kind === 'rocket' ? l.y : Math.max(3, l.y - 6);
+  const side = Math.abs(l.x) > 1 ? Math.sign(l.x) : g.random() < 0.5 ? 1 : -1, x = low ? side * WIDE * fore : clamp(l.x, -WIDE + 3, WIDE - 3), y = low ? clamp(l.y, 2 - T.draught, -2) : kind === 'rocket' || kind === 'hellfire' ? l.y : Math.max(3, l.y - 6);
   if (q.hits.length >= D.most) q.hits.splice(q.hits.findIndex((h) => h[4] === 2) >= 0 ? q.hits.findIndex((h) => h[4] === 2) : 0, 1);
-  q.hits.push([Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(z * 10) / 10, big.hole, { torpedo: 0, missile: 1, rocket: 2 }[kind]]);
+  q.hits.push([Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(z * 10) / 10, big.hole, { torpedo: 0, missile: 1, rocket: 2, hellfire: 2 }[kind]]);
   q.hull = Math.max(0, q.hull - big.harm); q.lean += (low ? side : 0) * big.leak;
   const k = clamp(Math.floor((z + HALF) / (HALF / 3)), 0, 5), leak = big.leak * (low ? 1 : 0.35);
   q.leaks[k] += leak; if (k > 0) q.leaks[k - 1] += leak * 0.25; if (k < 5) q.leaks[k + 1] += leak * 0.25;

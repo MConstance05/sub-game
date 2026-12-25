@@ -16,7 +16,7 @@ const SLOTS = [
 ];
 
 // What the radio buoy brings, in a short row of its own above the submarine's panel
-const AIR = [['buoy', '9', 'Radio buoy. Links you with aircraft while you are deeper than your mast reaches'], ['plane', '0', 'Radar plane, called to your buoy or to you'], ['heli', 'J', 'Submarine-hunting helicopter, sent to a spot on the map'], ['sam', 'K', 'Surface-to-air missile']];
+const AIR = [['buoy', '9', 'Radio buoy. Links you with aircraft while you are deeper than your mast reaches'], ['plane', '0', 'Radar plane, called to your buoy or to you'], ['heli', 'J', 'Submarine-hunting helicopter, sent to a spot on the map. J again moves it'], ['sam', 'K', 'Surface-to-air missile']];
 
 export class Hud {
   constructor(root, overlay, terrain) {
@@ -152,7 +152,7 @@ export class Hud {
     this.slot('rockets', me.rs, me.pdc / ROCKETS.reload, me.rs > 0 && me.pdc === 0 && -me.y <= ROCKETS.awash); this.slots.rockets.el.classList.toggle('out', !!me.pd);
     this.slot('buoy', me.bn, me.bw ? 0 : me.bcl / BUOY.cooldown, me.bw || (me.bn > 0 && me.bcl === 0 && -me.y <= BUOY.deepest)); this.slots.buoy.el.classList.toggle('out', !!me.bw); this.tag('buoy', me.bw === 2 ? clock(buoy?.left ?? 0) : me.bw ? 'Rising' : '');
     this.slot('plane', me.aw, 0, plane || (me.aw > 0 && me.lk)); this.slots.plane.el.classList.toggle('out', !!plane); this.tag('plane', plane ? (plane.on ? clock(plane.left) : plane.left > 0 ? 'Coming' : 'Leaving') : '');
-    this.slot('heli', me.hc, 0, heli || (me.hc > 0 && me.lk)); this.slots.heli.el.classList.toggle('out', !!heli); this.tag('heli', heli ? (heli.left > 0 ? clock(heli.left) : 'Leaving') : '');
+    this.slot('heli', '', heli ? 0 : me.hcd / HELI.again, heli || (me.hc > 0 && me.lk)); this.slots.heli.el.classList.toggle('out', !!heli); this.tag('heli', heli ? (heli.left > 0 ? clock(heli.left) : 'Leaving') : me.hcd > 0 ? clock(me.hcd) : '');
     this.slot('sam', me.sm, me.smc / SAM.cooldown, me.sm > 0 && me.smc === 0 && -me.y <= SAM.depth); this.slots.sam.el.classList.toggle('urge', enemyAir && me.sm > 0 && me.smc === 0 && -me.y <= SAM.depth);
     this.slot('ping', '', me.pcd / PING.cooldown, me.pcd === 0 && me.sys[1] <= 0);
     const hush = me.qo ? (me.qp < 1 ? `${Math.ceil((1 - me.qp) * QUIET.shift)} s` : 'On') : me.qp > 0 ? `${Math.ceil(me.qp * QUIET.shift)} s` : '';
@@ -283,6 +283,9 @@ export class Hud {
     for (const q of state?.ac ?? []) if (q.o && q.on) { // how far your radar plane sees
       g.strokeStyle = 'rgba(159,216,255,0.75)'; g.fillStyle = 'rgba(159,216,255,0.09)'; g.setLineDash([6, 4]); g.beginPath(); g.arc(X(q.cx), Y(q.cz), AWACS.sees * s, 0, 7); g.fill(); g.stroke(); g.setLineDash([]);
     }
+    for (const q of state?.ac ?? []) if (q.o && q.sp && q.left > 0) { // the spot your helicopter hunts around
+      g.strokeStyle = 'rgba(159,216,255,0.6)'; g.setLineDash([3, 4]); g.beginPath(); g.arc(X(q.cx), Y(q.cz), 340 * s, 0, 7); g.stroke(); g.setLineDash([]);
+    }
     if (me?.alive) {
       const from = riding ?? me, x = X(from.x), y = Y(from.z);
       const cone = g.createRadialGradient(x, y, 0, x, y, 900 * s); cone.addColorStop(0, 'rgba(255,255,255,0.3)'); cone.addColorStop(1, 'rgba(255,255,255,0)');
@@ -324,7 +327,7 @@ export class Hud {
     if (this.bigMap) { const tag = zoom > 1 ? `${zoom.toFixed(1)}×` : 'Scroll to zoom'; g.font = `500 14px ${FONT}`; g.textAlign = 'right'; g.textBaseline = 'top'; const long = g.measureText(tag).width; g.fillStyle = 'rgba(4,14,20,0.6)'; g.fillRect(w - long - 14, 18, long + 14, 22); g.fillStyle = 'rgba(233,241,243,0.85)'; g.fillText(tag, w - 7, 22); }
     if (this.bigMap && this.strike === 'heli' && me?.alive) {
       const { x, z } = this.mapAt, ok = this.canHover(this.mapAt); g.strokeStyle = ok ? ICE : RED; g.fillStyle = ok ? 'rgba(159,216,255,0.16)' : 'rgba(255,90,69,0.12)'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), HELI.reach * s, 0, 7); g.fill(); g.stroke(); this.airMark(g, X(x), Y(z), 1.6, ok ? ICE : RED, { ak: 1, h: 0 });
-      g.fillStyle = 'rgba(4,14,20,0.78)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ok ? ICE : RED; g.fillText(ok ? 'Click to send the helicopter here · J to cancel' : 'The helicopter needs open water inside the battle area', w / 2, w - 14);
+      g.fillStyle = 'rgba(4,14,20,0.78)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ok ? ICE : RED; g.fillText(ok ? `Click to ${state.ac.some((q) => q.o && q.sp) ? 'move' : 'send'} the helicopter here · J to cancel` : 'The helicopter needs open water inside the battle area', w / 2, w - 14);
     } else if (this.bigMap && this.strike && me?.alive) {
       const { x, z } = this.mapAt, d = Math.hypot(x - me.x, z - me.z), tom = this.strike === 'tomahawk', pod = this.strike === 'rockets', least = tom ? TOMAHAWK.minRange : pod ? ROCKETS.minRange : ICBM.minRange, far = pod && d > ROCKETS.maxRange, near = d < least || far;
       if (pod) { g.strokeStyle = 'rgba(255,178,122,0.6)'; g.setLineDash([6, 6]); for (const r of [ROCKETS.minRange, ROCKETS.maxRange]) { g.beginPath(); g.arc(X(me.x), Y(me.z), r * s, 0, 7); g.stroke(); } g.setLineDash([]); g.strokeStyle = '#ffb27a'; g.fillStyle = 'rgba(255,178,122,0.18)'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), Math.max(7, (ROCKETS.spread + 14) * s), 0, 7); g.fill(); g.stroke(); g.lineWidth = 1; } else

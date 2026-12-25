@@ -44,7 +44,7 @@ const play = { thr: 2, lock: null, suggest: null, chase: null, kill: null, scan:
 const CONTROLS = [
   ['W S', 'Speed up, slow down'], ['A D', 'Steer'], ['Space C', 'Rise, dive (hold)'], ['Mouse', 'Look and aim'], ['Wheel', 'Camera distance'], ['Right button', 'Zoom in'],
   ['Click or 1', 'Fire a torpedo at the locked target, or at the point under your cursor, up or down, if none is locked'], ['Tab', `Step through what the torpedo tubes hold: torpedoes, Tomahawks or Needles. Changing takes as long as a reload. A Needle is a rocket torpedo, more than twice as fast, that runs dead straight and can't home. A Tomahawk can be fired from ${TOMAHAWK.deepest} m or shallower: its capsule climbs to the surface, then the missile flies to the locked target. With none locked, pick a spot on the map. On the way it locks on to a surfaced enemy within ${TOMAHAWK.seeSurfaced} m, or one at periscope depth within ${TOMAHAWK.seeMast} m, but never a deeper one`], ['2', 'Launch a missile at the locked target'], ['3', 'Drop a decoy'], ['4', 'Launch the SeaScan drone, then switch between it and your submarine. It follows your cursor, and keeps watch when you leave it'], ['N', 'Make the SeaScan sound like a submarine, to lure enemies. It then sails like one, slowly: steer it with W S, A D, Space and C. Left alone it holds its course and depth. It finds nothing meanwhile'], ['5', 'Drop a sonar mine. It hangs where you leave it, pings when an enemy comes in range and explodes if they get really close'], ['6', 'Fire an anti-missile missile at the closest missile heading for you'], ['Z', 'Turn auto fire for anti-missile missiles on or off'], ['7', 'Aim a nuclear missile on the map, then click to launch it. Press 7 again to call it off before it leaves'], ['8', `Rocket pod, on the surface only: six rockets at the locked target, or at a spot you pick on the map, ${ROCKETS.minRange} to ${ROCKETS.maxRange} m away`], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to another target'], ['V', 'Ride along with your torpedoes, missiles and anti-missile missiles, newest first, then look at your mines. Also skips the kill cam'], ['← → ↑ ↓', `Steer the torpedo you are watching, while its guidance wire holds. On the large map, the right button sends it to a spot. Otherwise they steer your submarine`], ['← →', 'After you are sunk, switch between the players you watch'], ['E', 'Straight back to your submarine from any other view'],
-  ['9', `Release a radio buoy, from ${BUOY.deepest} m or shallower and at ${Math.round(BUOY.fastest / KNOT)} knots or slower. Aircraft can be called while it works, or without one at periscope depth or shallower`], ['0', 'Call the radar plane to your buoy'], ['J', 'Call the submarine-hunting helicopter to a spot on the map'], ['K', `Fire a surface-to-air missile at an enemy aircraft you can see, from ${SAM.depth} m or shallower`],
+  ['9', `Release a radio buoy, from ${BUOY.deepest} m or shallower and at ${Math.round(BUOY.fastest / KNOT)} knots or slower. Aircraft can be called while it works, or without one at periscope depth or shallower`], ['0', 'Call the radar plane to your buoy'], ['J', 'Call the submarine-hunting helicopter to a spot on the map. While it is flying, J again moves it to another spot'], ['K', `Fire a surface-to-air missile at an enemy aircraft you can see, from ${SAM.depth} m or shallower`],
   ['P', `Switch between the view above and below the water, at ${SUB.periscopeDepth} m or shallower`], ['F', 'Active sonar ping'], ['Q', 'Silent running on or off'], ['H', `Towed sonar array out or in. Pressing it again while the array is coming in cuts it loose`], ['R', 'Damage control'], ['B', 'Emergency surface'], ['M', 'Large map. Click it to send the SeaScan there while you drive your submarine. Hold Shift and click several places to give it a route'], ['G', 'Full screen on or off'], ['Esc', 'Menu'],
 ];
 const controlsHtml = () => `<dl class="controls">${CONTROLS.map(([k, v]) => `<div><dt>${k.split(' ').length <= 2 && !/button|Mouse|Wheel/.test(k) ? k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('') : `<kbd>${k}</kbd>`}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
@@ -64,10 +64,10 @@ const TIPS = `<ul class="tips">
   <li><b>Needles</b> are rocket torpedoes. Press Tab until they load. They leave little time to react, but they are deaf: they run dead straight to where you aimed and decoys mean nothing to them. With a target locked, the game aims ahead of it for you. To dodge one, change course or depth as soon as you hear it.</li>
   <li><b>Tomahawks</b> go in the torpedo tubes, ${TOMAHAWK.count} a round. Press Tab until they load. They can leave from ${TOMAHAWK.deepest} m down and give away where the capsule surfaces, not where you are. They fly low and climb over islands, but they are slower than the missiles in the hatches.</li>
   <li><b>The rocket pod</b> behind the sail only works on the surface. Press 8 and it opens, rises, turns to your target and fires six rockets, up to ${ROCKETS.maxRange / 1000} km. They land spread out, sink and explode next to a submarine or at ${ROCKETS.deepest} m at the latest, so anyone deeper is safe. You have ${ROCKETS.salvos} loads a round. Without a locked target you pick a spot on the map.</li>
-  <li><b>Everyone has one nuclear missile a round.</b> Press 7 at ${SUB.missileDepth} m or shallower and pick a spot on the map. The bay doors take ${ICBM.prepare} seconds to open and the flight takes ${ICBM.flight}. It hits everything within ${ICBM.radius} m, wave included, that is less than ${ICBM.safe} m deep, you included, and nothing can shoot it down. Everyone hears it leave. Keep a mast up and satellites warn you as soon as the doors open.</li>
+  <li><b>Everyone has one nuclear missile a round.</b> Press 7 at ${SUB.missileDepth} m or shallower and pick a spot on the map. The bay doors take ${ICBM.prepare} seconds to open and the flight takes ${ICBM.flight}. It hits everything within ${ICBM.radius} m, wave included, that is less than ${ICBM.safe} m deep, you included. Only a destroyer can shoot it down: it has ${WARSHIP.shield.count} missiles for that, for nukes that would come down near it, and each works ${WARSHIP.shield.chance * 100}% of the time. Everyone hears it leave. Keep a mast up and satellites warn you as soon as the doors open.</li>
   <li><b>Call for aircraft.</b> Press 9 to release a radio buoy. It floats up from as deep as ${BUOY.deepest} m, so you can stay hidden, and works for ${BUOY.life / 60} minutes. Every call shows enemies where the buoy is, but not where you are. At ${SUB.periscopeDepth} m or shallower your own mast does the same job, but then a call gives you away. Go deeper without a buoy and you lose contact with your aircraft. Enemies can destroy the buoy. Without contact you can't call anyone or see what the plane sees.</li>
   <li><b>The radar plane</b> circles your buoy for ${AWACS.stay / 60} minutes. It shows you ships, missiles, aircraft and roughly where submarines are, within ${(AWACS.sees / 1000).toFixed(1)} km and no deeper than ${AWACS.depth} m. You get one a round.</li>
-  <li><b>The helicopter</b> hunts for ${HELI.stay} seconds around the spot you pick. It lowers a sonar into the sea and drops mines on what it finds, down to any depth. It has ${HELI.mines} mines. If one finds you, turn and speed away at once. You can hear it coming at ${HELI.heardTo} m or shallower.</li>
+  <li><b>The helicopter</b> hunts for ${HELI.stay / 60} minutes around the spot you pick. Press J again to move it, as long as you have contact. It lowers a sonar into the sea and drops a homing torpedo by parachute on what it finds. It also fires Hellfire missiles at submarines on the surface and at the destroyer, and at a cargo ship if you send it right to one. It has ${HELI.torpedo.count} of each. Once it has left, the next one takes ${HELI.again / 60} minutes. If one finds you, dodge its torpedo like any other. You can hear it coming at ${HELI.heardTo} m or shallower.</li>
   <li><b>Shoot aircraft down</b> with K, from ${SAM.depth} m or shallower. You have to know where they are: raise your mast, get close enough to hear them, or have your own radar plane up. The helicopter throws out flares, which work about half the time. A nuclear blast takes down everything flying over it.</li>
   <li><b>You can shake off a torpedo.</b> Drop a decoy early, about 300 m away, while you slow down and turn. If that fails, keep your speed up, and 3 to 4 seconds before it hits turn hard and dive or rise. It overshoots, then searches and may try again. Rock in between breaks its lock too.</li>
   <li><b>The SeaScan finds things for you.</b> It shows submarines within ${SCAN.sight} m, or ${SCAN.creeping} m if they hide on the sea floor, and you can lock on while it has them in view. It also marks mines within ${SCAN.mines} m. Fly it straight at one to set it off. Left alone it keeps watch and its battery lasts twice as long. Enemies see it from ${SCAN.seen} m, or with a ping.</li>
@@ -362,7 +362,7 @@ const IGNORED = {
 };
 const bearingText = (e) => { const me = interp.latest?.me; return me ? String(Math.round((bearingTo(me.x, me.z, e.x, e.z) * 180) / Math.PI + 360) % 360).padStart(3, '0') : ''; };
 const NAMES = { engine: 'engine', sonar: 'sonar', tubes: 'torpedo tubes', rudder: 'steering' };
-const CAUSES = { torpedo: 'a torpedo', missile: 'a missile', icbm: 'a nuclear missile', rocket: 'a rocket', gun: 'a naval gun', tide: 'a tidal wave', mine: 'a mine', flooding: 'flooding', collision: 'a collision', grounding: 'running aground', 'crush depth': 'diving too deep', abandoned: 'leaving the match' };
+const CAUSES = { torpedo: 'a torpedo', missile: 'a missile', icbm: 'a nuclear missile', hellfire: 'a Hellfire missile', rocket: 'a rocket', gun: 'a naval gun', tide: 'a tidal wave', mine: 'a mine', flooding: 'flooding', collision: 'a collision', grounding: 'running aground', 'crush depth': 'diving too deep', abandoned: 'leaving the match' };
 function onEvent(e) {
   const fx = stage.effects;
   const mine = e.own === meId;
@@ -404,7 +404,7 @@ function onEvent(e) {
     case 'missile': sound.eject(sound.at(e.x, -20, e.z)); if (!mine) hud.note(`${who(e.own)} launched a missile`, 'feed', 7000, 'warn'); break;
     case 'load': sound.reload(); hud.note(e.last ? 'That was the last Tomahawk<small>Loading torpedoes</small>' : `Loading ${KINDS[LOADS[e.k]]}`, 'ribbons', 3500); break;
     case 'known': { const n = play.names.get(e.k); hud.note(n ? `Contact ${n} is ${{ ship: 'a cargo ship', war: 'a destroyer. It hunts you' }[e.id] ?? 'a whale'}` : `${SORTS[e.id]} identified`, 'feed', 6000, e.id === 'war' ? 'warn' : ''); break; }
-    case 'shipHit': stage.shipHit(e); if (mine) { sound.good(); hud.note(`${e.k === 'rocket' ? 'Rocket hit' : e.k === 'missile' ? 'Missile hit' : 'Torpedo hit'} on the ${boatName(e)}`, 'ribbons', 3000, 'good'); } break;
+    case 'shipHit': stage.shipHit(e); if (mine) { sound.good(); hud.note(`${e.k === 'hellfire' ? 'Hellfire hit' : e.k === 'rocket' ? 'Rocket hit' : e.k === 'missile' ? 'Missile hit' : 'Torpedo hit'} on the ${boatName(e)}`, 'ribbons', 3000, 'good'); } break;
     case 'shipBreak': sound.breakup(sound.at(e.x, 0, e.z, 2600), 0.3); if (!play.sankAt || play.sankAt !== e.i) { play.sankAt = e.i; hud.note(`The ${boatName(e)} has broken in two`, 'feed', 6000); } break;
     case 'shipLost': { const q = interp.latest?.tr?.find((o) => o.i === e.i); if (q) { sound.breakup(sound.at(q.x, 0, q.z, 2600), 2.5); if (!e.w) stage.overboard(q.x, q.z, 8, 60); } if (e.own) hud.note(`${who(e.own)} sank ${e.w ? 'the destroyer' : 'a cargo ship'}`, 'feed', e.w ? 10000 : 6000); if (mine && e.w) { sound.good(); hud.note('Destroyer sunk', 'ribbons', 6000, 'good big'); } break; }
     case 'shipSunk': sound.breakup(sound.at(e.x, -30, e.z, 2600), 0); if (!e.w) stage.overboard(e.x, e.z, 6, 50); break;
@@ -414,8 +414,11 @@ function onEvent(e) {
     // The destroyer at work
     case 'warPing': fx.ping(e.x, e.y, e.z, false, 1700); sound.warPing(sound.at(e.x, e.y, e.z, 2600)); hud.note('Destroyer sonar. It is hunting near you', 'feed', 6000, 'warn'); break;
     case 'asroc': stage.warRocket(e); sound.salvo(sound.at(e.x, e.y, e.z, 2800)); hud.note('Destroyer fired a torpedo rocket', 'feed', 6000, 'warn'); break;
+    case 'abm': stage.warRocket(e); sound.salvo(sound.at(e.x, e.y, e.z, 3500)); hud.note('Destroyer fired at the nuclear missile', 'feed', 6000, 'warn'); break;
+    case 'abmMiss': hud.note('The destroyer missed the nuclear missile', 'feed', 6000, 'warn'); break;
+    case 'abmHit': if (mine) { sound.denied(); hud.note('The destroyer shot down your nuclear missile', 'ribbons', 6000, 'bad'); } else sound.good(); hud.note(`The destroyer shot down ${mine ? 'your' : who(e.own) + '’s'} nuclear missile`, 'feed', 9000); break;
     case 'warTube': stage.warTube(e); break;
-    case 'warDrop': hud.note(`Torpedo in the water, bearing ${bearingText(e)}`, 'feed', 6000, 'warn'); break;
+    case 'warDrop': if (!mine) hud.note(`Torpedo in the water, bearing ${bearingText(e)}`, 'feed', 6000, 'warn'); break;
     case 'gun': stage.warGun(e); sound.cannon(sound.at(e.x, e.y, e.z, 3000)); break;
     case 'shell': stage.warShell(e); if (e.h || e.y !== undefined) sound.airburst(sound.at(e.x, 0, e.z, 1600), 0.7); else sound.splash(sound.at(e.x, 0, e.z, 1200)); if (sound.at(e.x, 0, e.z, 260).near > 0.3) stage.shake = Math.max(stage.shake, 0.35); break;
     case 'guard': stage.warGuard(e); sound.gatling(sound.at(e.x, 0, e.z, 2600)); break;
@@ -445,8 +448,12 @@ function onEvent(e) {
     case 'leaving': hud.note(e.k === 'heli' ? 'Your helicopter is heading home' : 'Your radar plane is heading home', 'ribbons', 3500); break;
     case 'rotor': sound.alarm(0.4); hud.note(`Helicopter overhead, bearing ${bearingText(e)}<small>Its sonar can find you. Move away, or lie still on the sea floor</small>`, 'ribbons', 5500, 'bad'); break;
     case 'dipPing': fx.ping(e.x, e.y, e.z, mine, HELI.reach); sound.minePing(mine, sound.at(e.x, e.y, e.z)); break;
-    case 'dipFound': if (mine) { sound.contact(); hud.note('Your helicopter has found a submarine', 'ribbons', 3500, 'good'); } else { sound.alarm(0.8); hud.note('The helicopter has found you<small>Turn hard and speed away before its mines land</small>', 'ribbons', 5000, 'bad'); } break;
-    case 'heliDrop': sound.splash(sound.at(e.x, 0, e.z, 1500)); hud.note(mine ? 'Your helicopter dropped a mine' : 'Helicopter dropped a mine', 'feed', 5000, mine ? '' : 'warn'); break;
+    case 'dipFound': if (mine) { sound.contact(); hud.note('Your helicopter has found a submarine', 'ribbons', 3500, 'good'); } else { sound.alarm(0.8); hud.note('The helicopter has found you<small>A torpedo comes next. Get ready to dodge it</small>', 'ribbons', 5000, 'bad'); } break;
+    case 'heliDrop': hud.note(mine ? 'Your helicopter dropped a torpedo. V follows it' : 'Helicopter dropped a torpedo', 'feed', 5000, mine ? '' : 'warn'); break;
+    case 'heliMoved': sound.report(); hud.note('Helicopter moving to the new spot', 'ribbons', 3000, 'good'); break;
+    case 'hellfire':
+      sound.dart(sound.at(e.x, e.y, e.z, 2200));
+      if (e.to === meId) { sound.alarm(0.9); hud.note('Hellfire missile incoming<small>Dive</small>', 'ribbons', 4500, 'bad'); } else if (mine) hud.note(`Your helicopter fired a Hellfire at ${e.to === 'ship' ? 'the cargo ship' : e.to === 'destroyer' ? 'the destroyer' : who(e.to)}`, 'feed', 5000); break;
     case 'sam': sound.dart(sound.at(e.x, e.y, e.z)); if (!mine) hud.note(`${who(e.own)} fired a surface-to-air missile`, 'feed', 6000, 'warn'); break;
     case 'samNo': refuse('No enemy aircraft in sight'); break;
     case 'flares': stage.flares(e); sound.flares(sound.at(e.x, e.y, e.z, 1800)); break;
@@ -656,7 +663,7 @@ function aimIcbm() {
   if (-me.y > SUB.missileDepth) { refuse(`Rise to ${SUB.missileDepth} m to launch the nuclear missile`); return; }
   rideDrone(false); play.chase = null;
   const c = play.contacts.get(play.lock);
-  if (!hud.bigMap) hud.toggleMap((c?.b !== undefined ? c.fix : c) ?? me);
+  if (!hud.bigMap) hud.toggleMap((c?.b !== undefined ? c.fix : c) ?? out ?? me);
   hud.strike = 'icbm'; sound.click();
 }
 // Six rockets at the locked target, or at a spot picked on the map. Pressed again before they fly, it folds the pod away
@@ -696,12 +703,12 @@ function callPlane() {
   if (me.aw <= 0) { refuse(round.practice ? 'The next radar plane is not ready yet' : 'Your radar plane is used up for this round'); return; }
   if (radio(me)) act('awacs');
 }
-// The first press opens the map, and a click there sends the helicopter
+// The first press opens the map, and a click there sends the helicopter, or moves the one that is flying
 function callHeli(spot) {
   const me = helm(), aimed = Number.isFinite(spot?.x); if (!me) return;
   if (hud.strike && !aimed) { hud.toggleMap(); return; }
-  if (ownAir(1)) { refuse('Your helicopter is already flying'); return; }
-  if (me.hc <= 0) { refuse(round.practice ? 'The next helicopter is not ready yet' : 'Your helicopter is used up for this round'); return; }
+  const out = ownAir(1); if (out && (out.fa || !out.left)) { refuse('Your helicopter is on its way home'); return; }
+  if (!out && me.hc <= 0) { refuse(`The next helicopter is ready in ${Math.floor(me.hcd / 60)}:${String(me.hcd % 60).padStart(2, '0')}`); return; }
   if (!radio(me)) return;
   if (!aimed) { const c = play.contacts.get(play.lock); rideDrone(false); play.chase = null; if (!hud.bigMap) hud.toggleMap((c?.b !== undefined ? c.fix : c) ?? me); hud.strike = 'heli'; sound.click(); return; }
   if (!hud.canHover(spot)) { refuse('The helicopter needs open water inside the battle area'); return; }

@@ -1,0 +1,31 @@
+// The helicopter, the torpedo and the missile it carries, and the radio buoy, from their model files. Noses point at -z.
+// Every node keeps the way it stands in the file, and turns from there.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { throughWater } from './seabed.js';
+import helicopter from '../assets/helicopter.glb?url';
+import torpedo from '../assets/torpedo.glb?url';
+import hellfire from '../assets/hellfire.glb?url';
+import buoy from '../assets/buoy.glb?url';
+
+const models = {}, mats = new Map();
+function paint(m) { // the files share their paints, so the game does too
+  const key = m.map ? m.uuid : m.name + !!m.vertexColors;
+  if (!mats.has(key)) { if (m.map) m.map.anisotropy = 8; mats.set(key, throughWater(new THREE.MeshStandardMaterial({ map: m.map, color: m.color, vertexColors: m.vertexColors, roughness: m.roughness, metalness: m.metalness, emissive: m.emissive, side: THREE.DoubleSide }))); }
+  return mats.get(key);
+}
+// Fetched while the loading screen is up
+export async function loadAirModels() {
+  const loader = new GLTFLoader();
+  await Promise.all(Object.entries({ helicopter, torpedo, hellfire, buoy }).map(async ([name, file]) => {
+    if (models[name]) return;
+    const { scene } = await loader.loadAsync(file); scene.traverse((o) => { if (o.isMesh) o.material = paint(o.material); });
+    models[name] = scene.children.length === 1 ? scene.children[0] : scene;
+  }));
+}
+// One of them, with its parts by name. `turn` turns a part about its own axis, counted from how it stands in the file
+export function airModel(name) {
+  const g = new THREE.Group(), part = {}, q = new THREE.Quaternion(); g.rotation.order = 'YXZ'; if (!models[name]) return null;
+  const o = models[name].clone(); g.add(o); o.traverse((c) => { if (c !== o && c.name) { part[c.name] = c; c.userData = { base: c.quaternion.clone() }; } });
+  return { g, part, turn: (n, axis, a) => part[n].quaternion.copy(part[n].userData.base).multiply(q.setFromAxisAngle(axis, a)) };
+}

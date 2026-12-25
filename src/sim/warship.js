@@ -14,7 +14,7 @@ export function addWarship(g) {
     const a = g.random() * 6.283, d = (0.25 + 0.6 * g.random()) * WORLD.battleRadius, x = Math.sin(a) * d, z = -Math.cos(a) * d;
     const far = Math.min(1e4, ...[...g.subs.values()].filter((s) => s.alive).map((s) => Math.hypot(s.x - x, s.z - z)));
     if (far < 1700 - k * 4) continue;
-    const q = { id: g.nextId++, kind: 'ship', war: true, x, y: 0, z, hdg: g.random() * 6.283 - 3.1416, v: W.patrol, left: 1, noise: 0.6, known: new Set(), heard: new Map(), ...whole(), course: 0, rud: 0, goal: null, prey: null, aware: 0, lookIn: 0, pingIn: 8, rocketIn: 0, tubeIn: 0, gunIn: 0, gunAt: 0, rockets: W.rocket.count, cell: 0, datum: null, seen: new Set(), dodge: 0, ciws: [0, 0] };
+    const q = { id: g.nextId++, kind: 'ship', war: true, x, y: 0, z, hdg: g.random() * 6.283 - 3.1416, v: W.patrol, left: 1, noise: 0.6, known: new Set(), heard: new Map(), ...whole(), course: 0, rud: 0, goal: null, prey: null, aware: 0, lookIn: 0, pingIn: 8, rocketIn: 0, tubeIn: 0, gunIn: 0, gunAt: 0, rockets: W.rocket.count, cell: 0, datum: null, seen: new Set(), dodge: 0, ciws: [0, 0], shield: W.shield.count };
     if ([0, 1, 2, 3, 4, 5, 6, 7].some((n) => g.terrain.heightAt(x + Math.sin(n * 0.785) * 160, z - Math.cos(n * 0.785) * 160) > -W.draught - W.room)) continue;
     q.course = q.hdg; g.contacts.set(W.id, new Map()); g.traffic.push(q); return q;
   }
@@ -127,9 +127,10 @@ function fire(g, q, id) {
     q.cell = (q.cell + 5) % 24; g.emit({ e: 'asroc', i: q.id, n: q.cell, x: r0(x0), y: 9, z: r0(z0) }, g.hearing({ ...q, id: null }, 2600, false));
   }
 }
-function drop(g, x, z, hdg, h, id) {
-  g.torpedoes.push({ id: g.nextId++, owner: W.id, x, y: -3, z, hdg, pitch: -0.5, v: 18, age: 0, run: TORPEDO.enableRun - 40, cmd: hdg, depthY: Math.min(-8, h.y ?? -40), lock: id, mine: null, ship: null, spot: 0, to: null, slope: null, target: null, decoy: null, pod: 0, fooledBy: new Set(), lost: 0, held: 0, wire: false, fast: false, lit: false, harm: W.torpedo.harm, until: W.torpedo.life });
-  g.emit({ e: 'splash', x: r0(x), z: r0(z), s: 1 }); g.emit({ e: 'warDrop', x: r0(x), z: r0(z) }, g.hearing({ x, z }, 1800, false));
+// A torpedo that comes down from above: from the destroyer, or under a parachute from a helicopter
+export function drop(g, x, z, hdg, h, id, owner = W.id, kind = W.torpedo) {
+  g.torpedoes.push({ id: g.nextId++, owner, x, y: -3, z, hdg, pitch: -0.5, v: 18, age: 0, run: TORPEDO.enableRun - 40, cmd: hdg, depthY: Math.min(-8, h.y ?? -40), lock: id, mine: null, ship: null, spot: 0, to: null, slope: null, target: null, decoy: null, pod: 0, fooledBy: new Set(), lost: 0, held: 0, wire: false, fast: false, lit: false, harm: kind.harm, until: kind.life });
+  g.emit({ e: 'splash', x: r0(x), z: r0(z), s: 1 }); g.emit({ e: 'warDrop', x: r0(x), z: r0(z), ...(owner !== W.id && { own: owner }) }, g.hearing({ x, y: -5, z }, 1800, false));
 }
 // The rocket that carries a torpedo: straight up out of its cell, over in an arc, and a splash where the torpedo comes down
 export function flyTorpedo(g, r, dt) {
@@ -150,6 +151,31 @@ function gun(g, q, s, sure, d, b) {
   g.emit({ e: 'gun', i: q.id, x: r0(m[0]), y: 11, z: r0(m[1]), tx: r0(o.x), tz: r0(o.z), t: Math.round(T * 100) / 100 });
 }
 
+// Two big missiles a round against ballistic ones. It keeps them for those that would reach it
+function shield(g, q) {
+  const S = W.shield; if (q.shield <= 0 || q.hull < 10) return;
+  for (const m of g.missiles) {
+    if (!m.big || m.phase !== 1 || m.dead || m.t < S.after || g.shields.some((o) => o.target === m)) continue;
+    const left = m.flight.T - m.t, x = q.x + Math.sin(q.hdg) * q.v * left, z = q.z - Math.cos(q.hdg) * q.v * left; if (left < S.spare || Math.hypot(m.tx - x, m.tz - z) > S.near) continue;
+    q.shield--; q.cell = (q.cell + 5) % 24; const o = { id: g.nextId++, target: m, x: q.x + Math.sin(q.hdg) * 40, y: 9, z: q.z - Math.cos(q.hdg) * 40, hdg: bearingTo(q.x, q.z, m.x, m.z), pitch: 1.5, v: 40, t: 0 }; g.shields.push(o);
+    g.emit({ e: 'abm', i: q.id, n: q.cell, x: r0(o.x), y: 9, z: r0(o.z) }); return;
+  }
+}
+// Straight up out of its cell, then after the ballistic missile, whose warhead does not go off if it is hit
+function flyShield(g, o, dt) {
+  const S = W.shield, m = o.target; o.t += dt; o.v = Math.min(S.speed, o.v + S.boost * dt);
+  if (m.dead) { o.dead = true; g.emit({ e: 'boom', k: 'puff', x: r0(o.x), y: r0(o.y), z: r0(o.z) }); return; }
+  const d = Math.hypot(m.x - o.x, m.y - o.y, m.z - o.z);
+  if (o.t > S.up) {
+    const w = S.turn * (1 + o.t * 0.5) * dt, T = d / (o.v + 120), k = Math.min(T, 4), vx = (m.x - (o.px ?? m.x)) / dt, vy = (m.y - (o.py ?? m.y)) / dt, vz = (m.z - (o.pz ?? m.z)) / dt, x = m.x + vx * k, y = Math.max(20, m.y + vy * k), z = m.z + vz * k;
+    o.hdg = wrapAngle(o.hdg + clamp(wrapAngle(bearingTo(o.x, o.z, x, z) - o.hdg), -w * 2, w * 2)); o.pitch += clamp(Math.atan2(y - o.y, Math.hypot(x - o.x, z - o.z)) - o.pitch, -w, w);
+  }
+  o.px = m.x; o.py = m.y; o.pz = m.z; const step = o.v * dt, c = Math.cos(o.pitch); o.x += Math.sin(o.hdg) * c * step; o.z -= Math.cos(o.hdg) * c * step; o.y = Math.max(2, o.y + Math.sin(o.pitch) * step);
+  if (d > step + 28) return;
+  o.dead = true; if (g.random() >= S.chance) { g.emit({ e: 'boom', k: 'puff', x: r0(o.x), y: r0(o.y), z: r0(o.z) }); g.emit({ e: 'abmMiss', own: m.owner }); return; }
+  m.dead = true; g.emit({ e: 'boom', k: 'intercept', x: r0(m.x), y: r0(m.y), z: r0(m.z), h: m.hdg }); g.emit({ e: 'abmHit', own: m.owner });
+}
+
 // Every tick: its shells in the air, the guns that guard it, and the noisemaker behind it
 export function warArms(g, dt) {
   const G = W.gun;
@@ -158,8 +184,10 @@ export function warArms(g, dt) {
     let hit = false; for (const s of g.subs.values()) if (s.alive && -s.y <= G.awash + 2 && g.hullPoint(s, o.x, Math.min(0, s.y + 4), o.z).d < G.blast) { hit = true; g.strike(s, G.harm, W.id, 'gun', g.random() < 0.12 ? 1 : 0, { x: o.x, y: s.y + 4, z: o.z }); }
     g.emit({ e: 'shell', x: r0(o.x), z: r0(o.z), ...(hit ? { h: 1 } : {}), ...(g.terrain.heightAt(o.x, o.z) > 0 ? { y: r0(g.terrain.heightAt(o.x, o.z)) } : {}) }); return false;
   });
+  for (const o of g.shields) flyShield(g, o, dt); g.shields = g.shields.filter((o) => !o.dead);
   const q = warship(g); if (!q) return;
   if (!q.aimed) q.gunWant = 0; q.gunAt = wrapAngle(q.gunAt + clamp(wrapAngle((q.gunWant ?? 0) - q.gunAt), -G.turn * dt, G.turn * dt));
+  shield(g, q);
   // Two close-in guns. Each takes on one missile at a time, and a gun with a hole where it stood is out of action
   const K = W.guard; for (let n = 0; n < 2; n++) q.ciws[n] = Math.max(0, q.ciws[n] - dt);
   for (const m of q.hull < 10 || q.lost ? [] : g.missiles) {

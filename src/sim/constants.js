@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 35;
+export const PROTOCOL = 36;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -82,14 +82,14 @@ export const TRAFFIC = {
   edge: 3150, seen: 250, // where ships come and go, and from how near you see what is making a sound
   ship: { count: 2, speed: 6.5, noise: 0.55, length: 190, beam: 28, draught: 10, off: 1700, wait: 25, bump: 14, mast: 2600, // mast: how far off you make one out from periscope depth
     // Each hit takes `harm` off its hull of 100, tears a hole this wide, lets water into one of six holds at `leak` a second and sets it burning
-    damage: { torpedo: { harm: 34, hole: 7, leak: 0.045, fire: 0 }, missile: { harm: 34, hole: 5.5, leak: 0.03, fire: 0.5 }, rocket: { harm: 8, hole: 2.6, leak: 0, fire: 0.15 },
+    damage: { torpedo: { harm: 34, hole: 7, leak: 0.045, fire: 0 }, missile: { harm: 34, hole: 5.5, leak: 0.03, fire: 0.5 }, rocket: { harm: 8, hole: 2.6, leak: 0, fire: 0.15 }, hellfire: { harm: 15, hole: 3.6, leak: 0, fire: 0.35 },
       most: 8, snap: 36, sinks: 0.5, seep: 0.35, doom: 0.018, fall: 7, fold: 0.75 } }, // snap: two torpedoes this close together break its back; sinks: this full of water it is lost; fall: how fast it goes down
   whale: { count: 4, speed: 2.8, noise: 0.42, call: [12, 22], hush: [8, 22], dive: [45, 100], shy: 60, pulse: [28, 55], reach: 2400, shown: 12, leap: 0.4 }, // pulse: seconds between the sonar pulses that give a whale away as far as `reach`, for `shown` seconds; leap: how often it jumps clear of the water when it comes up,
 };
 // The destroyer: a warship on the surface that nobody commands. It patrols, listens like a submarine does, and hunts whatever it hears.
 export const WARSHIP = {
   id: 'destroyer', length: 156, beam: 20.4, draught: 6.4, bump: 14, mast: 2600, off: 1700,
-  damage: { torpedo: { harm: 36, hole: 6.5, leak: 0.05, fire: 0.1 }, missile: { harm: 26, hole: 5, leak: 0.02, fire: 0.6 }, rocket: { harm: 8, hole: 2.4, leak: 0, fire: 0.15 }, most: 8, snap: 30, sinks: 0.5, seep: 0.35, doom: 0.02, fall: 7, fold: 0.75 },
+  damage: { torpedo: { harm: 36, hole: 6.5, leak: 0.05, fire: 0.1 }, missile: { harm: 26, hole: 5, leak: 0.02, fire: 0.6 }, rocket: { harm: 8, hole: 2.4, leak: 0, fire: 0.15 }, hellfire: { harm: 13, hole: 3.4, leak: 0, fire: 0.35 }, most: 8, snap: 30, sinks: 0.5, seep: 0.35, doom: 0.02, fall: 7, fold: 0.75 },
   patrol: 7.2, hunt: 9.5, dash: 14.5, accel: 0.5, turn: 0.075, room: 14, // speeds in m/s; room: water it wants under the keel
   noise: [0.38, 0.032], // at rest, and for each m/s
   tow: 9, // up to this speed its towed array hears well, astern too
@@ -101,6 +101,7 @@ export const WARSHIP = {
   torpedo: { harm: 25, life: 42, most: 2 }, // smaller than a submarine's; no more than `most` in the water at once
   gun: { every: 2.6, far: 2400, near: 120, speed: 620, spread: 0.02, harm: 6, awash: 9, blast: 13, turn: 0.7 }, // at boats on the surface
   guard: { from: 950, near: 180, burst: 1.3, busy: 2.4, chance: 0.5, at: [-26, 42] }, // its two close-in guns: each takes one missile at a time and hits half of them
+  shield: { count: 2, chance: 0.6, after: 5, near: 340, speed: 420, boost: 190, turn: 1.5, up: 1.1, spare: 2.5 }, // missiles against ballistic ones, only for those that would come down this `near`: one at a time, from `after` seconds into the flight while `spare` are left
   lure: { from: 330, chance: 0.3 }, // the noisemaker it tows, against each torpedo
   again: 100, // practice: seconds until the next one sails in
 };
@@ -208,12 +209,15 @@ export const MINE = {
 export const BUOY = { count: 3, deepest: 150, fastest: 15 * KNOT, rise: 7, start: 2, life: 480, boat: 10, cooldown: 5, restock: 20 }; // rise: metres a second; start: seconds at the surface before it works; life: seconds of battery; boat: how long a call without one shows your submarine
 // The radar plane: once a round, for five minutes, over one part of the map. Satellites miss a silent boat deeper than 100 m; this misses every boat deeper than 50 m
 export const AWACS = { count: 1, stay: 300, height: 380, speed: 105, circle: 620, turn: 0.24, sees: 1300, depth: 50, every: 4, error: 70, restock: 45, flares: 2 };
-// The helicopter: once a round, for a minute, to a spot on the map. It dips a sonar into the sea, and only drops mines on what that finds
+// The helicopter: for two minutes, to a spot on the map that you can move while you have contact with it, then not again for five
+// minutes. It dips a sonar into the sea and drops homing torpedoes on what that finds, and fires Hellfires at what is on the surface
 export const HELI = {
-  count: 1, stay: 60, from: 1500, cruise: 60, hover: 20, speed: 78, dash: 42, accel: 14, brake: 13, turn: 1.1, shallow: 25,
+  stay: 120, again: 300, from: 1500, cruise: 60, hover: 20, speed: 78, dash: 42, accel: 14, brake: 13, turn: 1.1, shallow: 25,
   dip: 45, lower: 3, reel: 1.6, every: 1.8, pings: 3, reach: 420, finds: 0.75, shows: 6, // reach: how far off that sonar finds a boat; less for one that is hiding
-  mines: 4, drop: 2, sink: 13, miss: 26, flares: 6, dodge: 0.5, // dodge: how often its flares draw a missile away
-  heard: 1200, heardTo: 60, restock: 45, // boats no deeper than this hear it
+  flares: 6, dodge: 0.5, // dodge: how often its flares draw a missile away
+  torpedo: { count: 2, harm: 30, life: 45, short: 120, miss: 14, sink: 11 }, // short: how far from the boat it is let go; sink: metres a second under its parachute
+  hellfire: { count: 2, harm: 18, range: 950, near: 90, every: 7, speed: 240, boost: 200, turn: 1.6, awash: 5, life: 9, mark: 170 }, // awash: boats no deeper than this can be hit; mark: a ship this near the spot you pick becomes its target
+  heard: 1200, heardTo: 60, // boats no deeper than this hear it
 };
 export const SAM = { count: 4, cooldown: 4, depth: 60, range: 2400, rise: 45, speed: 340, boost: 260, turn: 2.4, life: 14, fuse: 9, warned: 260, restock: 20 };
 // Holding at periscope depth raises a mast and downloads rough enemy positions

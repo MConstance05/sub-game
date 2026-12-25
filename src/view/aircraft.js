@@ -1,9 +1,11 @@
 // The aircraft and what goes with them: a four-engined radar plane with a turning disc on its back, a naval helicopter with a
-// sonar on a cable, and the radio buoy. Noses point at -z.
+// sonar on a cable, its torpedoes and missiles, and the radio buoy. Noses point at -z.
 import * as THREE from 'three';
 import { throughWater } from './seabed.js';
 import { finGeometry } from './fittings.js';
 import { gather } from './traffic.js';
+import { airModel } from './airmodels.js';
+import { createTorpedo } from './submarine.js';
 import { HELI } from '../sim/constants.js';
 
 const M4 = THREE.Matrix4, place = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new M4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
@@ -38,30 +40,8 @@ function build() {
   for (const s of [-1, 1]) p.add(wing({ chord: 2.4, tip: 1.8, thick: 0.3, span: 3.5, sweep: 0.2 }), GREY, place(s * 0.75, 1.7, 7, 0, 0, -s * 0.12));
   const dish = gather(); dish.add(new THREE.LatheGeometry([[0.01, 0.92], [2, 0.86], [3.6, 0.62], [4.45, 0.24], [4.55, 0], [4.45, -0.24], [3.6, -0.62], [2, -0.86], [0.01, -0.92]].map(([x, y]) => new THREE.Vector2(x, -y)), 40), 0x2b3035); dish.add(box, 0xc4c8c8, place(0, 0, 0, 0, 0, 0, 9, 0.5, 1.5)); dish.add(box, 0xc4c8c8, place(0, 0, 0, 0, 0, 0, 5.4, 1.62, 1.5));
 
-  // ---- the helicopter: 15 m of body under a 16 m rotor
-  const NAVY = 0x737d82, UNDER = 0x8d969a, GLASS = 0x0d151a, h = gather();
-  h.add(loft([[-7.1, 0.25, -0.75, -0.2, 2.3], [-6.5, 0.75, -1.15, 0.3, 2.6], [-5.5, 1.05, -1.3, 0.95, 3], [-4.4, 1.15, -1.35, 1.25, 3.4], [-1, 1.18, -1.35, 1.3, 3.6], [1.6, 1.12, -1.3, 1.3, 3.4], [3.2, 0.72, -0.75, 1.25, 2.8], [5.4, 0.42, 0.05, 1.05, 2.4], [8.4, 0.28, 0.45, 1.0, 2.2]]), NAVY);
-  h.add(loft([[-3.4, 0.2, 1.1, 1.35, 3], [-2.6, 0.85, 1.05, 1.95, 3], [0, 0.95, 1.05, 2.1, 3], [2.2, 0.8, 1.05, 1.85, 3], [3.4, 0.25, 1.05, 1.4, 3]]), NAVY); // engines and gearbox
-  for (const s of [-1, 1]) {
-    h.add(tube(0.3, 0.35), 0x15191b, place(s * 0.62, 1.55, -2.85)); h.add(tube(0.27, 0.6), 0x26292a, place(s * 0.85, 1.5, 2.6, 0, s * 0.5, 0));
-    h.add(box, GLASS, place(s * 0.46, 0.62, -5.72, -0.78, -s * 0.12, 0, 0.82, 0.1, 1.15)); h.add(box, GLASS, place(s * 1.1, 0.45, -4.75, 0, s * 0.07, 0, 0.08, 0.72, 1.05)); h.add(box, GLASS, place(s * 1.18, 0.4, -0.6, 0, 0, 0, 0.05, 0.62, 0.8));
-    h.add(box, 0x5f686d, place(s * 1.19, -0.1, -0.6, 0, 0, 0, 0.03, 1.9, 1.7));
-    h.add(box, NAVY, place(s * 1.55, -1.05, -3.3, 0, 0, s * 0.35, 1, 0.16, 0.3)); h.add(new THREE.CylinderGeometry(0.36, 0.36, 0.28, 18).rotateZ(Math.PI / 2), 0x14171a, place(s * 1.95, -1.5, -3.3)); h.add(box, NAVY, place(s * 1.95, -1.15, -3.3, 0, 0, 0, 0.1, 0.7, 0.12));
-    h.add(box, NAVY, place(s * 1.75, 0.35, 0.7, 0, 0, 0, 1.3, 0.12, 0.8)); // the stub wings carry its mines
-    for (const z of [0.35, 1.05]) h.add(tube(0.2, 1.7), 0x2c3338, place(s * (z < 1 ? 1.75 : 2.2), 0.08, 0.7));
-    h.add(wing({ chord: 1.05, tip: 0.8, thick: 0.13, span: 2.2, sweep: 0.15, cap: 0.2 }), NAVY, place(0, 0.75, 8.1, 0, 0, -s * Math.PI / 2));
-  }
-  h.add(wing({ chord: 1.7, tip: 1.05, thick: 0.26, span: 3, sweep: 1.5, cap: 0.2 }), NAVY, place(0, 0.7, 8.0)); h.add(tube(0.17, 0.2), 0x14171a, place(0, -0.45, 6.9)); h.add(box, NAVY, place(0, -0.1, 6.7, 0.3, 0, 0, 0.1, 0.8, 0.12));
-  h.add(ball, 0x23292d, place(0, -1.05, -6.55, 0, 0, 0, 0.32, 0.32, 0.32)); h.add(new THREE.CylinderGeometry(0.75, 0.75, 0.32, 22), UNDER, place(0, -1.42, -4.5)); h.add(new THREE.CylinderGeometry(0.2, 0.3, 0.75, 14), 0x2a3034, place(0, 2.4, -0.3)); h.add(new THREE.CylinderGeometry(0.42, 0.42, 0.22, 16), 0x2a3034, place(0, 2.75, -0.3));
-  const rotor = gather(), tail = gather(), blade = wing({ chord: 0.56, tip: 0.5, thick: 0.09, span: 8, sweep: 0, cap: 0.06 }), small = wing({ chord: 0.26, tip: 0.24, thick: 0.05, span: 1.55, sweep: 0, cap: 0.1 });
-  for (let k = 0; k < 4; k++) { rotor.add(blade, 0x23282b, new M4().makeRotationY((k * Math.PI) / 2).multiply(place(0.1, 0, 0, 0, 0, -Math.PI / 2 + 0.05))); tail.add(small, 0x2b3033, new M4().makeRotationX((k * Math.PI) / 2)); }
-  const sonar = gather(); sonar.add(new THREE.CapsuleGeometry(0.42, 1.1, 8, 18), 0xb9742a); sonar.add(new THREE.CylinderGeometry(0.45, 0.45, 0.5, 20), 0x202427, place(0, -0.3, 0)); sonar.add(new THREE.CylinderGeometry(0.12, 0.3, 0.5, 14), 0x8b9093, place(0, 1.1, 0));
-
-  // ---- the buoy: a float with a collar and a whip aerial
-  const b = gather(); b.add(new THREE.CylinderGeometry(0.3, 0.3, 1.9, 20), 0xc9541c, place(0, -0.5, 0)); b.add(new THREE.CylinderGeometry(0.31, 0.31, 0.22, 20), 0xd9dcd8, place(0, -0.2, 0)); b.add(new THREE.TorusGeometry(0.55, 0.24, 12, 28).rotateX(Math.PI / 2), 0xd8691f, place(0, 0.15, 0)); b.add(new THREE.CylinderGeometry(0.2, 0.28, 0.3, 18), 0x2a2f33, place(0, 0.6, 0));
-  const whip = gather(); whip.add(new THREE.CylinderGeometry(0.02, 0.045, 2.6, 8), 0x15191c, place(0, 1.95, 0)); whip.add(new THREE.CylinderGeometry(0.06, 0.06, 0.5, 10), 0x15191c, place(0, 0.95, 0));
   const blur = new THREE.MeshBasicMaterial({ color: 0x20262a, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false });
-  kit = { metal, plane: p.done(), dish: dish.done(), heli: h.done(), rotor: rotor.done(), tail: tail.done(), sonar: sonar.done(), buoy: b.done(), whip: whip.done(), blur, disc: new THREE.RingGeometry(0.6, 8.1, 56, 1).rotateX(-Math.PI / 2), disk: new THREE.RingGeometry(0.1, 1.6, 28, 1).rotateY(Math.PI / 2), cable: new THREE.CylinderGeometry(0.045, 0.045, 1, 6).translate(0, -0.5, 0), wire: throughWater(new THREE.MeshStandardMaterial({ color: 0x0d0f10, roughness: 0.8 })), lamp: new THREE.MeshBasicMaterial({ color: 0xffc070 }), bulb: new THREE.SphereGeometry(0.1, 10, 8) };
+  kit = { metal, plane: p.done(), dish: dish.done(), blur, disc: new THREE.RingGeometry(0.6, 8.1, 56, 1).rotateX(-Math.PI / 2), disk: new THREE.RingGeometry(0.1, 1.6, 28, 1).rotateX(-Math.PI / 2), cable: new THREE.CylinderGeometry(0.045, 0.045, 1, 6).translate(0, -0.5, 0), wire: throughWater(new THREE.MeshStandardMaterial({ color: 0x0d0f10, roughness: 0.8 })) };
   return kit;
 }
 const body = (geo) => { const g = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(new THREE.Mesh(geo, kit.metal)); return g; };
@@ -70,18 +50,32 @@ export function createPlane() {
   g.userData.animate = (dt) => { dish.rotation.y += dt * 1.1; }; return g;
 }
 const haze = (geo) => { const o = new THREE.Mesh(geo, kit.blur); o.renderOrder = 6; return o; }; // drawn after the sea behind it
+const UP = new THREE.Vector3(0, 1, 0), NOSE = new THREE.Vector3(1, 0, 0) /* as the files have it */, bare = () => { const g = new THREE.Group(); g.userData.animate = () => {}; return g; }; // no model could be fetched
 export function createHeli() {
-  kit ?? build(); const g = body(kit.heli), top = new THREE.Group(), back = new THREE.Group(), line = new THREE.Mesh(kit.cable, kit.wire), sonar = new THREE.Mesh(kit.sonar, kit.metal);
-  top.position.set(0, 2.85, -0.3); back.position.set(0.42, 3.2, 9.5); top.add(new THREE.Mesh(kit.rotor, kit.metal), haze(kit.disc)); back.add(new THREE.Mesh(kit.tail, kit.metal), haze(kit.disk)); g.add(top, back);
-  const hang = new THREE.Group(); hang.add(line, sonar); g.add(hang); hang.position.set(0, -1.35, 0.4);
-  g.userData.animate = (dt, out = 0, height = HELI.hover, dead = false) => {
-    top.rotation.y -= dt * (dead ? 9 : 27); back.rotation.x -= dt * (dead ? 2 : 41);
+  kit ?? build(); const m = airModel('helicopter'); if (!m) return bare();
+  const { g, part, turn } = m, hang = new THREE.Group(), line = new THREE.Mesh(kit.cable, kit.wire); let a = 0, b = 0, t = 0;
+  part.main_rotor.add(haze(kit.disc)); part.tail_rotor.add(haze(kit.disk)); part.hellfire_port_2.visible = part.hellfire_starboard_2.visible = false; // it carries two missiles
+  hang.position.copy(part.cable_top.position); hang.add(line, part.sonar); part.sonar.position.set(0, 0, 0); g.add(hang);
+  g.userData.animate = (dt, out = 0, height = HELI.hover, dead = false, fish = 2, darts = 2, far = 0) => {
+    t += dt; turn('main_rotor', UP, (a = (a + dt * (dead ? 9 : 27)) % 6.28319)); turn('tail_rotor', UP, (b = (b + dt * (dead ? 2 : 41)) % 6.28319)); turn('camera', UP, Math.sin(t * 0.5) * 0.9 + Math.sin(t * 0.17) * 0.6);
+    part.torpedo_port.visible = fish > 1; part.torpedo_starboard.visible = fish > 0; part.hellfire_port_1.visible = darts > 1; part.hellfire_starboard_1.visible = darts > 0; part.details.visible = far < 260;
     hang.visible = out > 0.005; if (!hang.visible) return;
-    const long = 1 + out * (height + HELI.dip - 2); line.scale.y = long; sonar.position.y = -long - 1.2; hang.rotation.set(-g.rotation.x, 0, -g.rotation.z); // it hangs straight down however the helicopter leans
+    const long = 0.4 + out * (height + HELI.dip - 1.5); line.scale.y = long; part.sonar.position.y = -long; hang.rotation.set(-g.rotation.x, 0, -g.rotation.z); // it hangs straight down however the helicopter leans
   };
   return g;
 }
+// The light torpedo that aircraft and rockets carry, with a parachute while it is in the air
+export function createLightTorpedo() {
+  const m = airModel('torpedo'); if (!m) return createTorpedo(); const { g, part, turn } = m; let a = 0;
+  part.parachute.visible = false;
+  g.userData.animate = (dt, chute = 0) => {
+    if (!chute) { a = (a + dt * 34) % 6.28319; turn('propeller_front', NOSE, a); turn('propeller_back', NOSE, -a); }
+    part.parachute.visible = chute > 0.02; part.parachute.scale.set(0.5 + 0.5 * chute, 0.25 + 0.75 * chute, 0.25 + 0.75 * chute);
+  };
+  return g;
+}
+export function createHellfire() { const m = airModel('hellfire'); if (!m) return bare(); m.g.userData.animate = () => {}; return m.g; }
 export function createBuoy() {
-  kit ?? build(); const g = body(kit.buoy), whip = new THREE.Mesh(kit.whip, kit.metal), lamp = new THREE.Mesh(kit.bulb, kit.lamp); lamp.position.y = 0.8; g.add(whip, lamp); g.scale.setScalar(1.8); // over life size, so it can be found
-  g.userData.animate = (t, up) => { whip.visible = up; lamp.visible = up && t % 1.6 < 0.25; }; return g;
+  const m = airModel('buoy'); if (!m) return bare(); const { g, part } = m; g.scale.setScalar(1.8); // over life size, so it can be found
+  g.userData.animate = (t, up, afloat = up) => { part.whip.visible = up; part.lamp.visible = up && t % 1.6 < 0.25; part.collar.visible = afloat; }; return g;
 }

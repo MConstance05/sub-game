@@ -47,14 +47,26 @@ test('a surface-to-air missile brings the radar plane down, and so does a nuclea
 test('it can only be shot at when you can see it, from 60 m or shallower', () => {
   const { g, b } = withLink(); g.action('a', { a: 'awacs' }); run(g, 45); b.y = b.orderY = -40; Object.assign(g.aircraft[0], { x: 2600, z: 0 }); assert.equal(fireSam(g, b), false); b.y = b.orderY = -70; b.x = 2500; assert.equal(fireSam(g, b), false); assert.equal(b.sams, SAM.count);
 });
-test('the helicopter hunts with its sonar, drops mines on a boat it finds and goes home after a minute', () => {
+test('the helicopter hunts with its sonar, drops torpedoes on a boat it finds, goes home after two minutes and needs five more', () => {
   let hits = 0, found = 0;
   for (let k = 1; k <= 6; k++) {
-    const { g, b } = withLink(k * 31); b.thr = 2; b.v = 8; g.action('a', { a: 'heli', x: 600, z: 0 }); assert.equal(g.aircraft.length, 1);
-    const seen = run(g, 150, () => { for (const q of g.aircraft) assert.ok(Number.isFinite(q.x + q.y + q.z + q.pitch)); });
-    assert.equal(g.aircraft.length, 0, 'gone home'); assert.ok(seen.some((e) => e.e === 'rotor' && e.to.has('b'))); found += seen.some((e) => e.e === 'dipFound'); hits += seen.some((e) => e.e === 'hit' || e.e === 'boom' && e.k === 'mine');
+    const { g, a, b } = withLink(k * 31); b.thr = 2; b.v = 8; g.action('a', { a: 'heli', x: 600, z: 0 }); assert.equal(g.aircraft.length, 1);
+    const seen = run(g, 270, () => { for (const q of [...g.aircraft, ...g.chutes]) assert.ok(Number.isFinite(q.x + q.y + q.z)); });
+    assert.equal(g.aircraft.length, 0, 'gone home'); assert.ok(a.heliCd > 100 && a.heliCd <= HELI.again); assert.ok(!g.mines.length); assert.ok(seen.filter((e) => e.e === 'heliDrop').length <= 2);
+    assert.ok(seen.some((e) => e.e === 'rotor' && e.to.has('b'))); found += seen.some((e) => e.e === 'dipFound'); hits += seen.some((e) => e.e === 'hit' && e.k === 'torpedo');
+    if (a.alive) { g.action('a', { a: 'heli', x: 600, z: 0 }); assert.equal(g.aircraft.length, 0, 'not yet'); }
   }
   assert.ok(found >= 5, `${found}`); assert.ok(hits >= 3, `${hits}`);
+});
+test('its spot can be moved while there is contact, and not without', () => {
+  const { g, a, b } = withLink(); Object.assign(b, { x: 2300, z: 0, y: -120, orderY: -120 }); g.action('a', { a: 'heli', x: 0, z: -600 }); run(g, 40);
+  g.action('a', { a: 'heli', x: 500, z: 200 }); assert.equal(g.aircraft.length, 1); run(g, 35); const q = g.aircraft[0]; assert.ok(Math.hypot(q.x - 500, q.z - 200) < 400, 'there');
+  g.buoys = []; Object.assign(a, { y: -100, orderY: -100 }); g.action('a', { a: 'heli', x: -600, z: 0 }); assert.equal(q.cx, 500);
+});
+test('Hellfires go for boats on the surface, and hurt less than a torpedo', () => {
+  const { g, b } = withLink(77); Object.assign(b, { x: 700, z: 0, y: -2, orderY: -2, thr: 1, v: 0 }); g.action('a', { a: 'heli', x: 500, z: 0 });
+  const seen = run(g, 60, () => { b.y = Math.max(b.y, -3); }), hit = seen.filter((e) => e.e === 'hit' && e.k === 'hellfire');
+  assert.equal(seen.filter((e) => e.e === 'hellfire').length, 2); assert.equal(hit.length, 2); assert.ok(hit[0].d < 25, `${hit[0].d}`);
 });
 test('with nobody there it drops nothing, and a deep boat does not hear it', () => {
   const { g, b } = withLink(); Object.assign(b, { x: 2300, z: 0, y: -120, orderY: -120 }); g.action('a', { a: 'heli', x: 0, z: -600 });

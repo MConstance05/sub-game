@@ -10,8 +10,9 @@ import { createNeedle } from './needle.js';
 import { createWaterline } from './waterline.js';
 import { createSonar } from './sonar.js';
 import { createDrone } from './drone.js';
-import { createPlane, createHeli, createBuoy } from './aircraft.js';
+import { createPlane, createHeli, createBuoy, createLightTorpedo, createHellfire } from './aircraft.js';
 import { createShip, createWhale, createContainer } from './traffic.js';
+import { loadAirModels } from './airmodels.js';
 import { createWarship, loadWarship, warshipReady } from './warship.js';
 const createCow = () => createWhale(1.05), createCalf = () => createWhale(0.55);
 import { createArray } from './array.js';
@@ -44,7 +45,7 @@ export class Stage {
 
   // Builds the world. `step` is called before each part with how far along it is, from 0 to 1.
   async build(step) {
-    const { terrain } = this, model = loadWarship().catch((e) => console.warn('No destroyer model', e)); // fetched while the rest is made
+    const { terrain } = this, model = Promise.all([loadWarship().catch((e) => console.warn('No destroyer model', e)), loadAirModels().catch((e) => console.warn('No aircraft models', e))]); // fetched while the rest is made
     await step(0, 'Filling the ocean');
     this.sun = new THREE.DirectionalLight(0xfff0d8, 3);
     this.sun.position.copy(SUN);
@@ -519,7 +520,7 @@ export class Stage {
   // A radar plane or a helicopter. The rotor wash whitens the sea under a low one, and one that is hit trails fire
   drawAircraft(q, dt, seen) {
     const o = this.place('A' + q.i, q.ak ? createHeli : createPlane, q, seen), fx = this.effects, j = (k) => (Math.random() - 0.5) * k; o.visible = this.camera.position.y > -20 || q.y < 60;
-    o.userData.animate(dt, q.cb ?? 0, q.y, !!q.fa);
+    o.userData.animate(dt, q.cb ?? 0, q.y, !!q.fa, q.tl, q.hl, this.camera.position.distanceTo(o.position));
     if (q.fa) { for (let n = dt * 70; Math.random() < n; n--) { const s = q.ak ? 0.6 : 1.3; fx.emit('soot', q.x + j(3), q.y + j(2), q.z + j(3), j(3), 2, j(3), (2 + Math.random() * 2) * s, 5 + Math.random() * 3, 2.4, 0.8); if (Math.random() < 0.6) fx.emit('fire', q.x + j(3), q.y + 1, q.z + j(3), Math.sin(q.h) * q.v * 0.8 + j(3), j(3) - 4, -Math.cos(q.h) * q.v * 0.8 + j(3), (1.4 + Math.random() * 2) * s, 0.5, 1.3, 0.95); } return; }
     if (!q.ak) { if (this.camera.position.y > 0) for (let n = dt * 30; Math.random() < n; n--) for (const s of [-14.6, 14.6]) fx.emit('mist', q.x + Math.cos(q.h) * s, q.y - 1.5, q.z + Math.sin(q.h) * s, j(1), j(1), j(1), 0.7, 5, 1.2, 0.1); return; }
     if (q.y < 34 && this.terrain.heightAt(q.x, q.z) < -1 && this.camera.position.distanceTo(o.position) < 1200) for (let n = dt * 150; Math.random() < n; n--) { // a ring of spray blown outwards
@@ -528,8 +529,16 @@ export class Stage {
     }
     if (q.cb > 0.9 && this.camera.position.y > -90) { if (Math.random() < dt * 12) fx.emit('bubble', q.x + j(1), -HELI.dip + j(2), q.z + j(1), 0, 1, 0, 0.3, 3, 0.6, 0.5); }
   }
+  // A torpedo on its way down from a helicopter
+  drawChute(c, dt, seen) { const o = this.place('p' + c.i, createLightTorpedo, c, seen), u = o.userData; u.open = c.op ? Math.min(1, (u.open ?? 0) + dt * 1.8) : 0; u.animate(dt, u.open); o.scale.setScalar(1.5); }
+  drawHellfire(m, dt, seen) {
+    const o = this.place('h' + m.i, createHellfire, m, seen), u = o.userData, fx = this.effects, c = Math.cos(m.p), d = [Math.sin(m.h) * c, Math.sin(m.p), -Math.cos(m.h) * c], q = (u.last ??= { x: m.x, y: m.y, z: m.z }), j = (k) => (Math.random() - 0.5) * k; o.scale.setScalar(1.6);
+    u.trail += Math.min(120, Math.hypot(m.x - q.x, m.y - q.y, m.z - q.z)) / 1.1; const n = Math.floor(u.trail); u.trail -= n;
+    for (let i = 0; i < n; i++) { const k = (i + Math.random()) / n, at = (a, e) => q[a] + (m[a] - q[a]) * k - e * 2; fx.emit('mist', at('x', d[0]) + j(0.4), at('y', d[1]) + j(0.4), at('z', d[2]) + j(0.4), j(0.8), j(0.8), j(0.8), 0.6 + Math.random() * 0.6, 2.5 + Math.random() * 2, 1.8, 0.5); }
+    fx.emit('glow', m.x - d[0] * 1.8, m.y - d[1] * 1.8, m.z - d[2] * 1.8, 0, 0, 0, 1.5 + Math.random(), 0.05, 0, 0.9); fx.emit('fire', m.x - d[0] * 2, m.y - d[1] * 2, m.z - d[2] * 2, 0, 0, 0, 0.7, 0.09, 1, 0.9); Object.assign(q, { x: m.x, y: m.y, z: m.z });
+  }
   drawBuoy(q, dt, seen) {
-    const o = this.place('B' + q.i, createBuoy, q, seen); o.userData.animate(this.time, !!q.up);
+    const o = this.place('B' + q.i, createBuoy, q, seen); o.userData.animate(this.time, !!q.up, q.y > -1);
     if (q.y > -1) { o.position.y = waveHeight(q.x, q.z, this.time) * 0.9; o.rotation.set(Math.sin(this.time * 1.1 + q.i) * 0.16, 0, Math.sin(this.time * 0.9 + q.i * 2) * 0.18); } else if (Math.random() < dt * 40) this.effects.emit('bubble', q.x, q.y - 1.5, q.z, 0, 1, 0, 0.3 + Math.random() * 0.4, 3, 0.6, 0.6);
   }
   // Flares thrown out to both sides: hot white points that drop away trailing smoke
@@ -677,7 +686,7 @@ export class Stage {
       for (const q of state.tr ?? []) this.drawTraffic(q, seen, dt);
       for (const t of state.tp) {
         if (t.nd) { this.drawNeedle(t, dt, seen); continue; }
-        const o = this.place('t' + t.i, createTorpedo, t, seen);
+        const o = this.place('t' + t.i, t.lt ? createLightTorpedo : createTorpedo, t, seen); if (t.lt) o.scale.setScalar(1.5);
         o.userData.animate(dt);
         o.userData.trail += dt * 85;
         while (o.userData.trail >= 1) {
@@ -690,8 +699,10 @@ export class Stage {
         this.drawMissile(m, dt, seen);
       }
       for (const m of state.an ?? []) this.drawDart(m, dt, seen);
-      for (const m of state.sa ?? []) this.drawDart(m, dt, seen, 1.9);
+      for (const m of state.sa ?? []) this.drawDart(m, dt, seen, m.big ? 3.2 : 1.9);
       for (const q of state.ac ?? []) this.drawAircraft(q, dt, seen);
+      for (const c of state.ch ?? []) this.drawChute(c, dt, seen);
+      for (const m of state.hf ?? []) this.drawHellfire(m, dt, seen);
       for (const q of state.by ?? []) this.drawBuoy(q, dt, seen);
       for (const m of state.rk ?? []) this.drawRocket(m, dt, seen);
       for (const d of state.sd ?? []) this.drawDrone(d, dt, seen);

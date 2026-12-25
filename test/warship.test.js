@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { WARSHIP } from '../src/sim/constants.js';
-import { warship } from '../src/sim/warship.js';
+import { warship, addWarship } from '../src/sim/warship.js';
 
 const terrain = buildTerrain(), sea = { heightAt: () => -400, lineBlocked: () => false };
 const rng = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -69,4 +69,15 @@ test('each close-in gun takes on one missile at a time, so several at once get t
     const ev = run(16, () => { q.v = 0; q.hdg = 0; q.aware = 0; }); assert.ok(ev.filter((e) => e.e === 'guarded').length <= 4); if (ev.some((e) => e.e === 'shipHit')) through++;
   }
   assert.ok(through >= 7, `${through} of 8`);
+});
+test('it fires two missiles at a nuke that would hit it, each works about 60% of the time, and ignores one going elsewhere', () => {
+  let one = 0, both = 0, fired = 0; const N = 60;
+  for (let k = 0; k < N; k++) {
+    const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: { heightAt: () => -300, lineBlocked: () => false, hit: () => null }, random: rng(k * 91 + 7), war: true }); g.time = 0;
+    g.traffic = []; const q = addWarship(g), a = g.subs.get('a'); Object.assign(q, { x: 900, z: 0 }); Object.assign(a, { x: 0, z: 0, y: -15, orderY: -15, v: 0 });
+    g.action('a', { a: 'icbm', x: k ? 950 : 1500, z: k ? 60 : 1500 }); let shots = 0, down = false;
+    for (let i = 0; i < 30 * 30; i++) { g.tick(1 / 30); for (const { ev } of g.takeEvents()) { shots += ev.e === 'abm'; down ||= ev.e === 'abmHit'; } }
+    if (!k) { assert.equal(shots, 0); continue; } assert.ok(shots <= 2); fired += shots; if (shots === 1 && down) one++; if (down) both++;
+  }
+  assert.ok(one > N * 0.4 && one < N * 0.8, `${one}`); assert.ok(both > N * 0.6, `${both}`); assert.ok(fired > N * 1.1);
 });
