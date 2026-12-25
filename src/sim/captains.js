@@ -4,6 +4,7 @@
 // other, unless practice is set to every sub for itself (`ffa`).
 import { SUB, TORPEDO, torpedoOf, NEEDLE, needleTime, LOADS, MISSILE, ICBM, ANTI, QUIET, ARRAY, WORLD, PRACTICE, clamp, wrapAngle, bearingTo, missileFlightTime } from './constants.js';
 import { planFlight, hitsLand, SINK } from './flight.js';
+import { captainAir } from './air.js';
 
 const DEEPEST = 300; // they keep clear of crush depth
 const between = (g, [a, b]) => a + g.random() * (b - a);
@@ -134,7 +135,7 @@ function lookAround(g, s, dt) {
 }
 
 export function command(g, s, dt) {
-  decide(g, s, dt); takeShelter(g, s, dt);
+  decide(g, s, dt); takeShelter(g, s, dt); captainAir(g, s, g.player(), dt);
   // The one that hides runs silent, but not while it flees or has tubes to load or damage to mend
   s.quietOn = s.captain === 'ghost' && !s.dodging && s.thr <= QUIET.throttle && !(s.backing > 0) && !s.tubes.some((t) => t > 0) && !s.flood && !Object.values(s.sys).some((v) => v > 0);
   // It also listens on a towed array, and cuts it loose when it has to run

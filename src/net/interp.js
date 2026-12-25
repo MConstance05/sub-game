@@ -40,7 +40,7 @@ export class Interpolator {
     const t = b === a ? 1 : Math.min(1.5, Math.max(0, (at - a.now) / (b.now - a.now)));
     return {
       now: at, pr: b.pr, me: b.me && (a.me ? blend(a.me, b.me, t) : b.me),
-      c: blendList(a.c, b.c, 'k', t), tp: blendList(a.tp, b.tp, 'i', t), ml: blendList(a.ml, b.ml, 'i', t), an: blendList(a.an, b.an, 'i', t), rk: blendList(a.rk ?? [], b.rk ?? [], 'i', t), dc: blendList(a.dc, b.dc, 'i', t), sd: blendList(a.sd, b.sd, 'i', t), tr: blendList(a.tr ?? [], b.tr ?? [], 'i', t), mn: blendList(a.mn, b.mn, 'i', t),
+      c: blendList(a.c, b.c, 'k', t), tp: blendList(a.tp, b.tp, 'i', t), ml: blendList(a.ml, b.ml, 'i', t), an: blendList(a.an, b.an, 'i', t), rk: blendList(a.rk ?? [], b.rk ?? [], 'i', t), dc: blendList(a.dc, b.dc, 'i', t), sd: blendList(a.sd, b.sd, 'i', t), tr: blendList(a.tr ?? [], b.tr ?? [], 'i', t), by: blendList(a.by ?? [], b.by ?? [], 'i', t), ac: blendList(a.ac ?? [], b.ac ?? [], 'i', t), sa: blendList(a.sa ?? [], b.sa ?? [], 'i', t), mn: blendList(a.mn, b.mn, 'i', t),
     };
   }
 }

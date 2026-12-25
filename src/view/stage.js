@@ -1,6 +1,6 @@
 // The 3D view: owns the renderer and camera and draws whatever the latest game state contains.
 import * as THREE from 'three';
-import { SUB, clamp, wrapAngle, ICBM, TIDE, tideAt } from '../sim/constants.js';
+import { SUB, HELI, clamp, wrapAngle, ICBM, TIDE, tideAt } from '../sim/constants.js';
 import { daylight, shared, SUN, waveHeight, createSky, createOcean, createSnow, createShafts } from './water.js';
 import { createSeabed } from './seabed.js';
 import { hullPoint } from './hull.js';
@@ -10,6 +10,7 @@ import { createNeedle } from './needle.js';
 import { createWaterline } from './waterline.js';
 import { createSonar } from './sonar.js';
 import { createDrone } from './drone.js';
+import { createPlane, createHeli, createBuoy } from './aircraft.js';
 import { createShip, createWhale, createContainer } from './traffic.js';
 const createCow = () => createWhale(1.05), createCalf = () => createWhale(0.55);
 import { createArray } from './array.js';
@@ -71,7 +72,7 @@ export class Stage {
     this.focus = new THREE.Vector3();
     this.shake = 0;
     this.objects = new Map();
-    this.adrift = []; this.wrecks = []; this.debris = []; this.scraps = []; this.flotsam = []; this.gone = new Set(); this.kill = this.chase = null; // chase: the torpedo or missile the camera is following
+    this.adrift = []; this.wrecks = []; this.debris = []; this.scraps = []; this.flotsam = []; this.sparks = []; this.gone = new Set(); this.kill = this.chase = null; // chase: the torpedo or missile the camera is following
     this.rocket = new THREE.PointLight(0xffa860, 0, 420, 1.2); this.scene.add(this.rocket);
     this.time = 0;
     this.scale = 1;
@@ -116,7 +117,7 @@ export class Stage {
     for (const b of this.debris) this.scene.remove(b.o);
     for (const b of this.scraps) this.scene.remove(b.o);
     for (const b of this.flotsam) this.scene.remove(b.o);
-    this.flotsam = [];
+    this.flotsam = []; this.sparks = [];
     for (const a of this.adrift) this.discard(a.o);
     this.adrift = []; this.debris = []; this.scraps = []; this.gone.clear(); this.scan = this.kill = this.chase = this.chaseFrom = this.scanFrom = this.killFrom = this.chaseEnd = null; this.shake = this.rocketOn = this.nextChirp = 0;
     this.effects.clear(); this.clearDots(); this.waterline.clear(); this.side = 0;
@@ -460,8 +461,8 @@ export class Stage {
   }
 
   // An anti-missile missile. w: still under water
-  drawDart(m, dt, seen) {
-    const o = this.place('a' + m.i, createDart, m, seen), u = o.userData, fx = this.effects, cp = Math.cos(m.p), dx = Math.sin(m.h) * cp, dy = Math.sin(m.p), dz = -Math.cos(m.h) * cp;
+  drawDart(m, dt, seen, size) {
+    const o = this.place('a' + m.i, createDart, m, seen); if (size) o.scale.setScalar(1.6 * size); const u = o.userData, fx = this.effects, cp = Math.cos(m.p), dx = Math.sin(m.h) * cp, dy = Math.sin(m.p), dz = -Math.cos(m.h) * cp;
     if (!u.last) { u.last = { x: m.x, y: m.y, z: m.z }; if (m.w) { fx.burst('cloud', 14, m.x, m.y, m.z, 7, 3, 2, { growth: 1.7, up: 8, alpha: 0.35, spread: 1 }); fx.burst('bubble', 90, m.x, m.y, m.z, 9, 1, 3, { up: 12, alpha: 0.8, spread: 1.5 }); } }
     u.animate(!m.w);
     const q = u.last, len = Math.min(140, Math.hypot(m.x - q.x, m.y - q.y, m.z - q.z)), j = (k) => (Math.random() - 0.5) * k;
@@ -474,6 +475,39 @@ export class Stage {
     }
     Object.assign(q, { x: m.x, y: m.y, z: m.z });
     if (!m.w && !this.rocketOn) { this.rocket.position.set(m.x - dx * 4, m.y - dy * 4, m.z - dz * 4); this.rocketOn = 0.4; }
+  }
+
+  // A radar plane or a helicopter. The rotor wash whitens the sea under a low one, and one that is hit trails fire
+  drawAircraft(q, dt, seen) {
+    const o = this.place('A' + q.i, q.ak ? createHeli : createPlane, q, seen), fx = this.effects, j = (k) => (Math.random() - 0.5) * k; o.visible = this.camera.position.y > -20 || q.y < 60;
+    o.userData.animate(dt, q.cb ?? 0, q.y, !!q.fa);
+    if (q.fa) { for (let n = dt * 70; Math.random() < n; n--) { const s = q.ak ? 0.6 : 1.3; fx.emit('soot', q.x + j(3), q.y + j(2), q.z + j(3), j(3), 2, j(3), (2 + Math.random() * 2) * s, 5 + Math.random() * 3, 2.4, 0.8); if (Math.random() < 0.6) fx.emit('fire', q.x + j(3), q.y + 1, q.z + j(3), Math.sin(q.h) * q.v * 0.8 + j(3), j(3) - 4, -Math.cos(q.h) * q.v * 0.8 + j(3), (1.4 + Math.random() * 2) * s, 0.5, 1.3, 0.95); } return; }
+    if (!q.ak) { if (this.camera.position.y > 0) for (let n = dt * 30; Math.random() < n; n--) for (const s of [-14.6, 14.6]) fx.emit('mist', q.x + Math.cos(q.h) * s, q.y - 1.5, q.z + Math.sin(q.h) * s, j(1), j(1), j(1), 0.7, 5, 1.2, 0.1); return; }
+    if (q.y < 34 && this.terrain.heightAt(q.x, q.z) < -1 && this.camera.position.distanceTo(o.position) < 1200) for (let n = dt * 150; Math.random() < n; n--) { // a ring of spray blown outwards
+      const a = Math.random() * 6.28, r = 7 + Math.random() * 9, s = Math.sin(a), c = Math.cos(a), v = 9 + Math.random() * 10;
+      if (Math.random() < 0.55) fx.emit('foam', q.x + s * r, 0.3, q.z + c * r, s * v, 0, c * v, 1.2 + Math.random() * 2, 1.4 + Math.random(), 1.4, 0.3); else fx.emit('mist', q.x + s * r, 0.8, q.z + c * r, s * v, 1 + Math.random() * 2.5, c * v, 1.2 + Math.random() * 2.2, 1.3 + Math.random(), 1.8, 0.16);
+    }
+    if (q.cb > 0.9 && this.camera.position.y > -90) { if (Math.random() < dt * 12) fx.emit('bubble', q.x + j(1), -HELI.dip + j(2), q.z + j(1), 0, 1, 0, 0.3, 3, 0.6, 0.5); }
+  }
+  drawBuoy(q, dt, seen) {
+    const o = this.place('B' + q.i, createBuoy, q, seen); o.userData.animate(this.time, !!q.up);
+    if (q.y > -1) { o.position.y = waveHeight(q.x, q.z, this.time) * 0.9; o.rotation.set(Math.sin(this.time * 1.1 + q.i) * 0.16, 0, Math.sin(this.time * 0.9 + q.i * 2) * 0.18); } else if (Math.random() < dt * 40) this.effects.emit('bubble', q.x, q.y - 1.5, q.z, 0, 1, 0, 0.3 + Math.random() * 0.4, 3, 0.6, 0.6);
+  }
+  // Flares thrown out to both sides: hot white points that drop away trailing smoke
+  flares(e) {
+    for (let i = 0; i < 12; i++) { const s = i % 2 ? 1 : -1, v = 13 + Math.random() * 12, back = 4 + i * 1.5; this.sparks.push({ x: e.x, y: e.y, z: e.z, vx: Math.cos(e.h) * s * v - Math.sin(e.h) * back, vy: 5 + Math.random() * 5, vz: Math.sin(e.h) * s * v + Math.cos(e.h) * back, t: -i * 0.09 }); }
+    this.effects.flash(e.x, e.y, e.z, 26000, 0.8, 0xfff0d0);
+  }
+  burnFlares(dt) {
+    this.sparks = this.sparks.filter((b) => {
+      if ((b.t += dt) < 0) return true; const d = Math.exp(-dt * 0.9); b.vx *= d; b.vz *= d; b.vy -= 7 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+      if (b.y < 0 || b.t > 4.5) return false;
+      this.effects.emit('glow', b.x, b.y, b.z, b.vx, b.vy, b.vz, 3.4 + Math.random() * 2, 0.09, 0, 1); if (Math.random() < dt * 40) this.effects.emit('smoke', b.x, b.y, b.z, 0.6, 0.6, 0, 0.8, 3.5, 1.8, 0.45); return true;
+    });
+  }
+  crash(e) {
+    const v = (this.tmp11 ??= new THREE.Vector3()).set(0, 1, 0), big = e.k === 'plane';
+    this.scatter({ x: e.x, y: Math.max(1, e.y), z: e.z }, big ? 16 : 9, big ? 2.6 : 1.4, v, 24); this.effects.explosion(e.x, e.y + 2, e.z, 'deck'); if (e.w) { this.effects.splash(e.x, e.z, big ? 0.9 : 0.5); this.effects.foamPatch(e.x, e.z, 26, 60); }
   }
 
   // A missile shot down in the air: what is left of it falls burning into the sea
@@ -617,6 +651,9 @@ export class Stage {
         this.drawMissile(m, dt, seen);
       }
       for (const m of state.an ?? []) this.drawDart(m, dt, seen);
+      for (const m of state.sa ?? []) this.drawDart(m, dt, seen, 1.9);
+      for (const q of state.ac ?? []) this.drawAircraft(q, dt, seen);
+      for (const q of state.by ?? []) this.drawBuoy(q, dt, seen);
       for (const m of state.rk ?? []) this.drawRocket(m, dt, seen);
       for (const d of state.sd ?? []) this.drawDrone(d, dt, seen);
       for (const m of state.mn ?? []) if (m.l !== 1) this.drawMine(m, dt, seen);
@@ -627,7 +664,7 @@ export class Stage {
     for (const [k, o] of this.objects) if (!seen.has(k)) { this.objects.delete(k); if (o.userData.out > 0.15) this.adrift.push({ o, left: 14 }); else this.discard(o); }
     this.adrift = this.adrift.filter((a) => { if ((a.left -= dt) <= 0) this.discard(a.o); else a.o.userData.follow(null, null, a.o.userData.out, 0, dt, this.floorAt); return a.left > 0; });
 
-    this.drift(dt); this.float(dt);
+    this.drift(dt); this.float(dt); this.burnFlares(dt);
     this.breakup.update(dt);
     for (const w of [...this.wrecks]) if (w.crush) this.crushStep(w, dt);
     this.wrecks = this.wrecks.filter((w) => {
@@ -736,13 +773,13 @@ export class Stage {
     }
     const c = this.chaseFrom, off = this.chaseAt, want = (this.tmp2 ??= new THREE.Vector3());
     const wet = m.f === 4, ty = wet ? m.y : Math.max(0, m.y);
-    if (m.f < 3) { want.set(c.x - m.x, c.y - ty, c.z - m.z).clampLength(0, m.b ? 190 : 130); off.lerp(want, 1 - Math.exp(-dt * 20)); } else if (m.f === 3 || m.f === 6) { const cp = Math.cos(m.p); const far = m.over ? (m.b ? 40 : 3) : m.b ? 1.5 : 1; want.set((-sin * cp * 30 + cos * 9) * far, m.over && m.b ? 95 : 7 * far - Math.sin(m.p) * 24, (cos * cp * 30 + sin * 9) * far); off.lerp(want, 1 - Math.exp(-dt * (m.quick || (m.b && m.over) ? 4 : 1.7))); this.chaseEnd = null; } else {
+    if (m.f < 3) { want.set(c.x - m.x, c.y - ty, c.z - m.z).clampLength(0, m.b ? 190 : 130); off.lerp(want, 1 - Math.exp(-dt * 20)); } else if (m.f === 3 || m.f === 6) { const cp = Math.cos(m.p); const far = m.wide ?? (m.over ? (m.b ? 40 : 3) : m.b ? 1.5 : 1); want.set((-sin * cp * 30 + cos * 9) * far, m.over && m.b ? 95 : 7 * far - Math.sin(m.p) * 24, (cos * cp * 30 + sin * 9) * far); off.lerp(want, 1 - Math.exp(-dt * (m.quick || (m.b && m.over) ? 4 : 1.7))); this.chaseEnd = null; } else {
       // into the water after it, then off to one side to see it curve down and go off
       this.chaseEnd ??= { x: m.x - sin * 34 + cos * 62, z: m.z + cos * 34 + sin * 62 };
       want.set(this.chaseEnd.x - m.x, Math.min(-9, m.y * 0.6) - ty, this.chaseEnd.z - m.z); off.lerp(want, 1 - Math.exp(-dt * 4));
     }
     cam.position.set(m.x + off.x, ty + off.y, m.z + off.z);
-    cam.position.y = Math.max(cam.position.y, this.terrain.heightAt(cam.position.x, cam.position.z) + 5, wet ? -1e3 : waveHeight(cam.position.x, cam.position.z, this.time) + 3.5);
+    cam.position.y = Math.max(cam.position.y, this.terrain.heightAt(cam.position.x, cam.position.z) + (m.wide ? 26 : 5), wet ? -1e3 : waveHeight(cam.position.x, cam.position.z, this.time) + 3.5);
     if (Math.abs(cam.fov - 58) > 0.05) { cam.fov = 58; cam.updateProjectionMatrix(); }
     this.climb = m.over && m.b ? Math.min(1, (this.climb ?? 0) + dt / 9) : 0; // the view follows the cloud up
     cam.lookAt(m.x, ty + (m.over ? (m.b ? 30 + 330 * this.climb : 18) : 1.5), m.z); // below the messages at the top of the screen

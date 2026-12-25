@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 32;
+export const PROTOCOL = 33;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -186,6 +186,18 @@ export const MINE = {
   fuse: 40, damage: 37, blast: 45, // it goes off this close to an enemy's hull, and is wrecked by a blast this close to it
   seen: 90, // its own light can be made out from here
 };
+// The radio buoy, let go like the real SLOT 281: from down to 150 m, at up to 15 knots. It floats up, puts out an aerial and links the boat with aircraft
+export const BUOY = { count: 3, deepest: 150, fastest: 15 * KNOT, rise: 7, start: 2, life: 480, cooldown: 5, restock: 20 }; // rise: metres a second; start: seconds at the surface before it works; life: seconds of battery
+// The radar plane: once a round, for five minutes, over one part of the map. Satellites miss a silent boat deeper than 100 m; this misses every boat deeper than 50 m
+export const AWACS = { count: 1, stay: 300, height: 380, speed: 105, circle: 620, turn: 0.24, sees: 1300, depth: 50, every: 4, error: 70, restock: 45 };
+// The helicopter: once a round, for a minute, to a spot on the map. It dips a sonar into the sea, and only drops mines on what that finds
+export const HELI = {
+  count: 1, stay: 60, from: 1500, cruise: 60, hover: 20, speed: 78, dash: 42, accel: 14, brake: 13, turn: 1.1, shallow: 25,
+  dip: 45, lower: 3, reel: 1.6, every: 1.8, pings: 3, reach: 420, finds: 0.75, shows: 6, // reach: how far off that sonar finds a boat; less for one that is hiding
+  mines: 4, drop: 2, sink: 13, miss: 26, flares: 6, dodge: 0.5, // dodge: how often its flares draw a missile away
+  heard: 1200, heardTo: 60, restock: 45, // boats no deeper than this hear it
+};
+export const SAM = { count: 4, cooldown: 4, depth: 60, range: 2400, rise: 45, speed: 340, boost: 260, turn: 2.4, life: 14, fuse: 9, warned: 260, restock: 20 };
 // Holding at periscope depth raises a mast and downloads rough enemy positions
 export const SATELLITE = { time: 8, cooldown: 45, error: 230, shown: 20, spotRange: 1200, depth: 60 };
 export const DAMAGE_CONTROL = { cooldown: 60, duration: 4 };
@@ -206,6 +218,7 @@ export const PRACTICE = {
   // Missiles: they have to come up to launch, as you do, which gives them away
   raid: { between: 25, near: 500, depth: 24, give: 45, scatter: 85 },
   antiDelay: [1.2, 3], antiRise: 100, // they take a moment to react to a missile, and only come up for it from this depth
+  air: { from: 60, every: [90, 170], scatter: 220, shoots: 0.08 }, // when they start using radio buoys, how often, how far off they send the helicopter, and how readily they shoot at yours
   roam: 1300, // how far from the middle they search in a free for all
   icbm: { from: 90, scatter: 160, react: [1.5, 5], heed: 0.65 }, // none in the first minute and a half. When one is launched at them, this share of them dive for safety after a moment
   // How each kind of captain fights. icbm: how often a missile attack is a ballistic one; thr: cruising speed; depth and sway, or floor: height above the ground;

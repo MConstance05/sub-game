@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Game } from '../src/sim/game.js';
+import { AWACS, BUOY, HELI, KNOT, SAM } from '../src/sim/constants.js';
+import { fireSam } from '../src/sim/air.js';
+
+const flat = { heightAt: () => -300, lineBlocked: () => false, hit: () => null };
+const seeded = (a) => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+function pair(seed = 5) {
+  const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: flat, random: seeded(seed) }); g.time = 0;
+  const a = g.subs.get('a'), b = g.subs.get('b');
+  Object.assign(a, { x: 0, z: 0, y: -100, orderY: -100, thr: 1, v: 0 }); Object.assign(b, { x: 700, z: 0, y: -40, orderY: -40, thr: 1, v: 0 });
+  return { g, a, b };
+}
+const run = (g, s, f) => { const seen = []; for (let i = 0; i < s * 30; i++) { g.tick(1 / 30); seen.push(...g.takeEvents().map((e) => ({ ...e.ev, to: e.to }))); f?.(); } return seen; };
+const withLink = (seed) => { const o = pair(seed); o.g.action('a', { a: 'buoy' }); run(o.g, 20); return o; };
+
+test('a radio buoy goes out from 150 m at up to 15 knots, floats up and only then works', () => {
+  const { g, a } = pair();
+  a.y = a.orderY = -160; g.action('a', { a: 'buoy' }); assert.equal(g.buoys.length, 0);
+  a.y = a.orderY = -140; a.v = 16 * KNOT; g.action('a', { a: 'buoy' }); assert.equal(g.buoys.length, 0);
+  a.v = 14 * KNOT; g.action('a', { a: 'buoy' }); assert.equal(g.buoys.length, 1); assert.equal(a.buoys, BUOY.count - 1);
+  run(g, 5); assert.equal(g.snapshotFor('a').me.bw, 1); assert.equal(g.snapshotFor('b').by.length, 0, 'nobody else knows of it until it is used');
+  g.action('a', { a: 'awacs' }); assert.equal(g.aircraft.length, 0); run(g, 20); assert.equal(g.snapshotFor('a').me.bw, 2);
+});
+test('the radar plane sees shallow boats in its circle, only through the buoy, for five minutes, once', () => {
+  const { g, a, b } = withLink(); g.action('a', { a: 'awacs' }); assert.equal(g.aircraft.length, 1);
+  assert.equal(g.snapshotFor('b').by.length, 1, 'the signal gives the buoy away'); run(g, 60);
+  const spot = () => g.snapshotFor('a').c.find((c) => c.rd); assert.ok(spot()); assert.ok(Math.hypot(spot().x - b.x, spot().z - b.z) <= AWACS.error);
+  b.y = b.orderY = -60; run(g, 8); assert.ok(!spot(), 'too deep'); b.y = b.orderY = -40; run(g, 8); assert.ok(spot());
+  b.x = 2000; run(g, 8); assert.ok(!spot(), 'outside its circle'); b.x = 700; run(g, 6); assert.ok(spot());
+  g.buoys[0].dead = true; run(g, 8); assert.ok(!spot(), 'no buoy, no reports'); assert.equal(g.aircraft.length, 1);
+  g.action('a', { a: 'buoy' }); run(g, 24); assert.ok(spot(), 'a new buoy brings it back');
+  g.action('a', { a: 'awacs' }); assert.equal(g.aircraft.length, 1, 'one a round');
+  const q = g.aircraft[0]; let far = 0; run(g, 100, () => { far = Math.max(far, Math.hypot(q.x - q.cx, q.z - q.cz)); }); assert.ok(far > 450 && far < 900, `${far}`);
+  run(g, 200); assert.equal(g.aircraft.length, 0);
+});
+test('a torpedo or a missile blast destroys a buoy', () => {
+  const { g, b } = withLink(); g.action('a', { a: 'awacs' }); const q = g.buoys[0]; Object.assign(b, { x: q.x + 600, z: q.z, hdg: -Math.PI / 2, y: -20, orderY: -20 });
+  g.action('b', { a: 'torpedo', hdg: -Math.PI / 2, depth: 3, lock: `b${q.id}` }); const seen = run(g, 25); assert.equal(g.buoys.length, 0); assert.ok(seen.some((e) => e.e === 'buoyEnd' && e.to.has('a')));
+});
+test('a surface-to-air missile brings the radar plane down, and so does a nuclear blast', () => {
+  const { g, b } = withLink(); g.action('a', { a: 'awacs' }); run(g, 45); b.y = b.orderY = -15; g.action('b', { a: 'sam' }); assert.equal(g.sams.length, 1); assert.equal(b.sams, SAM.count - 1);
+  const seen = run(g, 40); assert.ok(seen.some((e) => e.e === 'airDown' && e.by === 'b')); assert.ok(seen.some((e) => e.e === 'crash')); assert.equal(g.aircraft.length, 0);
+  const o = withLink(9); o.g.action('a', { a: 'awacs' }); run(o.g, 45); const q = o.g.aircraft[0]; o.g.nuclear({ x: q.x + 200, y: 0, z: q.z, owner: 'b' }, -300); assert.equal(q.state, 'fall');
+});
+test('it can only be shot at when you can see it, from 60 m or shallower', () => {
+  const { g, b } = withLink(); g.action('a', { a: 'awacs' }); run(g, 45); b.y = b.orderY = -40; Object.assign(g.aircraft[0], { x: 2600, z: 0 }); assert.equal(fireSam(g, b), false); b.y = b.orderY = -70; b.x = 2500; assert.equal(fireSam(g, b), false); assert.equal(b.sams, SAM.count);
+});
+test('the helicopter hunts with its sonar, drops mines on a boat it finds and goes home after a minute', () => {
+  let hits = 0, found = 0;
+  for (let k = 1; k <= 6; k++) {
+    const { g, b } = withLink(k * 31); b.thr = 2; b.v = 8; g.action('a', { a: 'heli', x: 600, z: 0 }); assert.equal(g.aircraft.length, 1);
+    const seen = run(g, 150, () => { for (const q of g.aircraft) assert.ok(Number.isFinite(q.x + q.y + q.z + q.pitch)); });
+    assert.equal(g.aircraft.length, 0, 'gone home'); assert.ok(seen.some((e) => e.e === 'rotor' && e.to.has('b'))); found += seen.some((e) => e.e === 'dipFound'); hits += seen.some((e) => e.e === 'hit' || e.e === 'boom' && e.k === 'mine');
+  }
+  assert.ok(found >= 5, `${found}`); assert.ok(hits >= 3, `${hits}`);
+});
+test('with nobody there it drops nothing, and a deep boat does not hear it', () => {
+  const { g, b } = withLink(); Object.assign(b, { x: 2300, z: 0, y: -120, orderY: -120 }); g.action('a', { a: 'heli', x: 0, z: -600 });
+  const seen = run(g, 120); assert.ok(!seen.some((e) => e.e === 'heliDrop' || e.e === 'rotor')); assert.ok(seen.some((e) => e.e === 'dipPing'));
+});
+test('flares save it about half the time', () => {
+  let down = 0; const N = 60;
+  for (let k = 0; k < N; k++) {
+    const { g, b } = withLink(1000 + k * 77); g.action('a', { a: 'heli', x: 600, z: 200 }); run(g, 40); Object.assign(b, { x: 0, z: 0, y: -15, orderY: -15 });
+    assert.ok(fireSam(g, b)); down += run(g, 12).some((e) => e.e === 'airDown');
+  }
+  assert.ok(down > N * 0.33 && down < N * 0.67, `${down} of ${N}`);
+});

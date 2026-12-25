@@ -240,6 +240,13 @@ export const RECIPES = {
   // Sperm whale style sonar: a few heavy clicks, each a sharp knock with a short low ring behind it
   whalePulse: () => { const t = new Take(4.2, 83); for (let i = 0; i < 5; i++) { const at = 0.05 + i * 0.34, g = [0.75, 0.9, 1, 0.85, 0.6][i]; t.noise({ at, dur: 0.03, type: 'high', from: 1600, attack: 0.0004, fade: 0.006, gain: 0.9 * g }).noise({ at, dur: 0.5, type: 'band', from: 420, q: 3, attack: 0.001, fade: 0.06, gain: 1.3 * g }).noise({ at: at + 0.012, dur: 0.7, from: 170, attack: 0.002, fade: 0.09, gain: 1 * g }); } return t.done(); },
   spout: () => new Take(2.6, 84).noise({ dur: 0.7, type: 'band', from: 900, q: 0.5, attack: 0.03, hold: 0.1, fade: 0.16, gain: 1, rough: 0.5 }).noise({ at: 1.1, dur: 1.3, type: 'band', from: 420, q: 0.7, attack: 0.25, hold: 0.15, fade: 0.2, gain: 0.45, rough: 0.3 }).done(),
+  // A helicopter: four blades slapping the air 17 times a second, over the rush of the disc and two turbines
+  rotor: () => { const slap = (t) => { const k = (t * 17.25) % 1; return 0.12 + (k < 0.5 ? Math.exp(-k * 9) * (1 - Math.exp(-k * 60)) * 1.5 : 0) * (0.86 + 0.14 * Math.cos(TAU * t * 4.3125)); };
+    return new Take(4.64, 85).noise({ from: 130, q: 1.1, attack: 0, hold: 99, gain: 1, pulse: slap }).noise({ type: 'band', from: 620, q: 0.6, attack: 0, hold: 99, gain: 0.34, pulse: slap }).noise({ from: 2600, q: 0.5, attack: 0, hold: 99, gain: 0.09, rough: 0.2 }).loop(0.4638); }, // the loop is a whole number of turns
+  // Four jet engines a long way up: a broad rumble that wanders with the wind
+  airliner: () => new Take(9, 86).noise({ from: 210, q: 0.8, attack: 0, hold: 99, gain: 1, rough: 0.5 }).noise({ type: 'band', from: 900, q: 0.4, attack: 0, hold: 99, gain: 0.3, rough: 0.6 }).loop(0.8),
+  // Flares shot out one after the other: soft thumps, each with a hiss
+  flares: () => { const t = new Take(2.6, 87); for (let i = 0; i < 12; i++) { const at = 0.02 + i * 0.09, g = 0.75 + 0.25 * t.r(); t.noise({ at, dur: 0.12, from: 520, to: 160, attack: 0.001, fade: 0.022, gain: g }).noise({ at: at + 0.01, dur: 0.9, type: 'high', from: 2400, attack: 0.008, fade: 0.2, gain: 0.13 * g }); } return t.done(); },
   // A merchant ship: one big slow screw thumping under a heavy diesel
   freighter: () => new Take(8, 82).noise({ from: 95, q: 1, attack: 0, hold: 99, gain: 1, pulse: screw(5, 0.72) }).noise({ from: 260, q: 0.6, attack: 0, hold: 99, gain: 0.3, rough: 0.3 }).loop(0.4),
   seeker: () => { const t = new Take(0.9, 75); pulse(t, 2780, { len: 0.03, fade: 0.16, tail: 0.3 }); return t.done(); }, // a torpedo's own sonar, looking for you

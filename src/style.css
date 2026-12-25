@@ -111,6 +111,8 @@ canvas.depth { position: absolute; left: 14px; top: 50%; transform: translateY(-
 .slot .cool { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); } .slot kbd { position: absolute; left: 4px; top: 3px; font-size: 13px; padding: 0 4px; line-height: 16px; } .slot em { position: absolute; right: 6px; top: 2px; font-style: normal; font-weight: 700; font-size: 17px; }
 .slot[data-w="repair"] em { font-size: 12px; } .slot.urge { border-color: var(--red); background: rgba(150, 34, 20, 0.7); }
 .slot:nth-child(8) { margin-right: 12px; } .slot .auto { display: none; position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 12px; line-height: 14px; color: var(--sea); } .slot.auto .auto { display: block; } .slot.out { color: #ffe08a; border-color: #ffe08a; }
+.air { position: absolute; right: -1px; bottom: calc(100% + 8px); display: flex; gap: 4px; } .air .slot { width: 43px; height: 50px; margin: 0; } .air .slot svg { width: 26px; height: 26px; left: 8px; top: 14px; } .air .slot.auto svg { top: 11px; }
+.air .slot kbd { left: 2px; top: 2px; font-size: 12px; line-height: 13px; padding: 0 3px; } .air .slot em { right: 4px; top: 0; font-size: 14px; } .air .slot .auto { bottom: 0; font-size: 11px; line-height: 13px; }
 .tubes { position: absolute; left: 5px; right: 5px; bottom: 5px; display: flex; gap: 3px; } .tubes i { flex: 1; height: 6px; background: linear-gradient(90deg, var(--amber) calc(var(--p, 0) * 100%), rgba(0, 0, 0, 0.55) 0); } .tubes i.ready { background: var(--sea); }
 .hint { position: absolute; bottom: 106px; left: 50%; transform: translateX(-50%); font-size: 19px; white-space: nowrap; }
 canvas.map { position: absolute; right: 18px; bottom: 18px; width: min(270px, 30vh); aspect-ratio: 1; border: 1px solid rgba(190, 220, 230, 0.4); border-radius: 4px; }
@@ -119,6 +121,7 @@ canvas.map.large { width: min(660px, 66vh); right: 50%; bottom: 50%; transform: 
 .dead .ship, .dead .weapons, .dead canvas.depth, .dead canvas.fall, .dead .sidehint { display: none; }
 @media (max-width: 1660px) { .weapons { gap: 3px; } .slot { width: 56px; height: 62px; } .slot svg { left: 11px; top: 14px; } }
 @media (max-width: 1080px) { canvas.map, canvas.fall { width: 200px; } canvas.fall { bottom: 226px; } .ship { width: 262px; } }
+@media (max-width: 1080px) { .air { gap: 2px; } .air .slot { width: 37px; } .air .slot svg { left: 5px; } }
 @media (max-width: 1420px) { .slot { width: 49px; } .slot svg { left: 7px; } }
 @media (max-width: 1340px) { .slot { width: 45px; } .slot svg { left: 5px; } }
 @media (max-width: 900px) { .weapons { bottom: 232px; } .hint { bottom: 306px; } .ribbons { bottom: 340px; } }

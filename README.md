@@ -28,9 +28,13 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | 5 | Drop a sonar mine. It pings when an enemy comes in range and explodes if they get really close |
 | 7 | Aim the round's one nuclear missile on the map, then click to launch it (30 m or shallower). Press 7 again to call it off |
 | 8 | Rocket pod, on the surface only: six rockets at the locked target, or at a spot picked on the map, 250 to 1400 m away |
+| 9 | Release a radio buoy (150 m deep or shallower, 15 knots or slower). Aircraft can only be called while it works |
+| 0 | Call the radar plane. It circles your buoy for five minutes and shows ships, missiles, aircraft and submarines down to 50 m |
+| J | Call the helicopter to a spot on the map. It hunts for a minute with a dipping sonar and drops mines on what it finds |
+| K | Fire a surface-to-air missile at an enemy aircraft you can see (60 m or shallower) |
 | T | Lock the suggested target, or unlock to aim by hand |
 | X | Switch to another detected target |
-| V | Ride along with your torpedoes and missiles, look at your mines, or skip the kill cam |
+| V | Ride along with your torpedoes, missiles and aircraft, look at your mines, or skip the kill cam |
 | Left, right arrow | After you are sunk, switch between the players you watch |
 | E | Straight back to your submarine from any other view |
 | F | Active sonar ping |

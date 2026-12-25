@@ -14,7 +14,7 @@ function rng(s) { return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
 function paint(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), rng(91)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; }
 
 // Collects shapes with one colour each into a single mesh
-function gather() {
+export function gather() {
   const parts = [], c = new THREE.Color();
   return {
     add(geo, color, m) {
