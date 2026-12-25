@@ -33,8 +33,8 @@ export function buildInterior() {
   for (let z = -42.5; z < 45; z += 1.5) add(new THREE.TorusGeometry(inner(z) - 0.12, 0.09, 4, 40), 'zinc', 0, 0, z);
   for (let i = 0; i + 1 < ROOMS.length; i++) {
     const a = ROOMS[i], b = ROOMS[i + 1], m = Math.min(inner(a), inner(b));
-    for (let k = 0; k < 15; k++) { // some runs stop short, some have valves
-      const t = 0.55 + rnd() * 1.75, s = rnd() < 0.5 ? -1 : 1, q = m - 0.32 - rnd() * 0.3, r = 0.05 + rnd() ** 2 * 0.17, z0 = a + 0.2, z1 = rnd() < 0.7 ? b - 0.2 : a + (b - a) * (0.4 + rnd() * 0.5);
+    for (let k = 0; k < 15; k++) { // some runs stop short, some have valves. In the missile room they pass below the slanting tubes
+      const t0 = 0.55 + rnd() * 1.75, t = i === 1 && t0 > 0.68 && t0 < 1.2 ? t0 + 0.52 : t0, s = rnd() < 0.5 ? -1 : 1, q = m - 0.32 - rnd() * 0.3, r = 0.05 + rnd() ** 2 * 0.17, z0 = a + 0.2, z1 = rnd() < 0.7 ? b - 0.2 : a + (b - a) * (0.4 + rnd() * 0.5);
       const x = s * Math.sin(t) * q, y = Math.cos(t) * q;
       along(r, pick('pipe', 'zinc', 'lagging', 'lagging', 'cable', 'machine'), x, y, z0, z1, 8);
       for (let z = z0 + 1; z < z1; z += 3.2) flange(r, 'zinc', x, y, z);
@@ -83,9 +83,9 @@ export function buildInterior() {
     const z = -35.3 + i * 1.62; upright(0.71, 'wall', x, -2.95, 4.7, z, 24);
     for (const y of [-2.3, -0.4, 1.5, 3.4]) add(tube(0.78, 0.78, 24), 'zinc', x, y, z, 0, 0, 0, 1, 0.14, 1);
     upright(0.08, pick('pipe', 'valve', 'lagging'), x + Math.sign(x) * 0.62, -2.8, 4, z + 0.81, 8);
-    if (i < 2 || x < 0 && i > 3) block('dark', Math.sign(x) * 2.25, 0.3, z, 0.5, 1.5, 0.9);
+    if (i < 2 || x < 0 && i > 3) block('dark', Math.sign(x) * 2.25, 0.3, i > 3 ? z - 0.3 : z, 0.5, 1.5, 0.9); // cabinets, clear of the slanting tubes
   }
-  for (const s of [-1, 1]) for (const z of [-31.9, -30.1]) { slant(0.3, 'wall', [s * 3.966, 3.966, z], [s * 0.342, 0.9397, 0], -4, -0.75); for (const q of [-3.4, -2.2]) slant(0.36, 'bronze', [s * 3.966, 3.966, z], [s * 0.342, 0.9397, 0], q, q + 0.12); }
+  for (const s of [-1, 1]) for (const z of [-31.9, -30.1, -28.3, -26.5]) { slant(0.3, 'wall', [s * 3.966, 3.966, z], [s * 0.342, 0.9397, 0], -3.6, -0.75); for (const q of [-3.3, -2.2]) slant(0.36, 'bronze', [s * 3.966, 3.966, z], [s * 0.342, 0.9397, 0], q, q + 0.12); }
   deck(LOW - 1.65, -36.7, -23.7);
   for (const s of [-1, 1]) block('deck', s * 3.3, HIGH - 0.2, -34.4, 1.7, 0.08, 4.4);
   breech(0.82, [5.434, -1.355, -33.4], [0.301, -0.07, -0.9511], -12.8, -3.4); // the SeaScan's tube, low on the right

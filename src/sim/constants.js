@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 44;
+export const PROTOCOL = 45;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -115,6 +115,10 @@ export const WARSHIP = {
 export const seaRoom = WORLD.battleRadius - 150; // whales turn back here
 // What the torpedo tubes can be loaded with, in the order the key steps through. All tubes hold the same kind.
 export const LOADS = ['torpedo', 'tomahawk', 'needle'];
+// With limited torpedoes every captain chooses what to take: so many of each, in the order of LOADS, and no more than RACKS.most together
+export const RACKS = { most: 24, usual: [14, 4, 6], bot: [18, 0, 6], restock: 20 };
+export const cleanRacks = (r) => (Array.isArray(r) ? LOADS.map((_, i) => (Number.isInteger(r[i]) ? Math.min(RACKS.most, Math.max(0, r[i])) : 0)) : [...RACKS.usual]);
+export const fitRacks = (r, off = []) => { let free = RACKS.most; return cleanRacks(r).map((n, i) => { const k = off.includes(LOADS[i]) ? 0 : Math.min(n, free); free -= k; return k; }); }; // what of it can be taken along
 export const SWAP = { undo: 3 }; // changing takes as long as a reload. Coming back round to the first kind within this many seconds of the last press, it is still in the tubes
 // A Tomahawk leaves a tube in a capsule that climbs to the surface by itself, and only there does the missile come out.
 // So it can be fired from deep down, and it shows where the capsule came up and not where the boat is. It skims the
@@ -262,7 +266,7 @@ export const HELI = {
   guns: { range: 150, every: 1.9, burst: 1.1, chance: 0.5, harm: [14, 26] }, // door guns, only against other helicopters: a hit takes this much of its 100
   heard: 1200, heardTo: 60, // boats no deeper than this hear it
 };
-export const SAM = { count: 4, cooldown: 4, depth: 60, range: 2400, rise: 45, speed: 340, boost: 260, turn: 2.4, life: 14, fuse: 9, warned: 260, restock: 20 };
+export const SAM = { count: 8, cooldown: 4, depth: 60, range: 2400, rise: 45, speed: 340, boost: 260, turn: 2.4, life: 14, fuse: 9, warned: 260, restock: 20 };
 // Holding at periscope depth raises a mast and downloads rough enemy positions
 export const SATELLITE = { time: 8, cooldown: 45, error: 230, shown: 20, spotRange: 1200, depth: 60 };
 export const DAMAGE_CONTROL = { cooldown: 60, duration: 4 };

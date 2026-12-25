@@ -8,8 +8,8 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
 import { planFlight, hitsLand, SINK } from './sim/flight.js';
-import { MOST, KINDS as FIGHTERS, WEAPONS, START, cleanRules, describe } from './sim/rules.js';
-import { WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, torpedoOf, TOMAHAWK, NEEDLE, needleTime, WIRE, MINE, COVER, SATELLITE, SUB, PLUNGE, TORPEDO, MISSILE, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
+import { MOST, KINDS as FIGHTERS, WEAPONS, START, cleanRules, describe, tubesUsed } from './sim/rules.js';
+import { WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, cleanRacks, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, needleTime, WIRE, MINE, COVER, SATELLITE, SUB, PLUNGE, TORPEDO, MISSILE, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
 import { Session } from './net/session.js';
 import { Interpolator } from './net/interp.js';
@@ -23,7 +23,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('sub-game.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('sub-game.' + k, JSON.stringify(v)); } catch { /* private window */ } },
 };
-const settings = { name: '', volume: 0.7, quality: 'high', sensitivity: 1, ffa: false, war: true, auto: false, craft: 'sub', guard: true, wins: 1, custom: START, ...store.get('settings', {}) };
+const settings = { name: '', volume: 0.7, quality: 'high', sensitivity: 1, ffa: false, war: true, auto: false, craft: 'sub', guard: true, wins: 1, custom: START, limited: false, racks: RACKS.usual, ...store.get('settings', {}) }; settings.racks = cleanRacks(settings.racks);
 settings.custom = cleanRules(settings.custom) ?? cleanRules(START);
 let creating = null; // the screen for a match of your own is open: 'menu', or 'lobby' when a room already is
 const save = () => store.set('settings', settings);
@@ -70,7 +70,8 @@ const TIPS = `<ul class="tips">
   <li><b>Come up for a satellite report.</b> Hold at ${SUB.periscopeDepth} m or shallower for ${SATELLITE.time} seconds to see roughly where everyone is, except submarines running silent below ${QUIET.unseen} m. Your mast can be spotted from ${(SATELLITE.spotRange / 1000).toFixed(1)} km.</li>
   <li><b>Missiles</b> need you at ${SUB.missileDepth} m or shallower, and the launch gives you away. They explode if an island is in the way.</li>
   <li><b>Needles</b> are rocket torpedoes. Press Tab until they load. They leave little time to react, but they are deaf: they run dead straight to where you aimed and decoys mean nothing to them. With a target locked, the game aims ahead of it for you. To dodge one, change course or depth as soon as you hear it.</li>
-  <li><b>Tomahawks</b> go in the torpedo tubes, ${TOMAHAWK.count} a round. Press Tab until they load. They can leave from ${TOMAHAWK.deepest} m down and give away where the capsule surfaces, not where you are. They fly low and climb over islands, but they are slower than the missiles in the hatches.</li>
+  <li><b>Limited torpedoes</b> is a setting of the match. Then every captain chooses beforehand how many torpedoes, Tomahawks and Needles to take, up to ${RACKS.most} together. What is left shows above the torpedo button. Every round starts with a full load.</li>
+  <li><b>Tomahawks</b> go in the torpedo tubes, ${TOMAHAWK.count} a round unless torpedoes are limited. Press Tab until they load. They can leave from ${TOMAHAWK.deepest} m down and give away where the capsule surfaces, not where you are. They fly low and climb over islands, but they are slower than the missiles in the hatches.</li>
   <li><b>The canister launcher</b> behind the sail only works on the surface. Press 8 and the deck opens, it rises, turns to your target and throws ${ROCKETS.count} explosive canisters one after another, up to ${ROCKETS.maxRange / 1000} km. They land spread out, sink and explode next to a submarine or at ${ROCKETS.deepest} m at the latest, so anyone deeper is safe. You have ${ROCKETS.salvos} loads a round. With a locked target they are aimed ahead of it, at where it will be when they get there. Without one you pick a spot on the map.</li>
   <li><b>The second big bay holds a deep nuclear missile.</b> Press U and pick a spot on the map. It comes down, sinks to just above the sea floor and goes off there. It sinks submarines nearby and reaches ${DEEPNUKE.radius} m, but rock takes most of it, and ${DEEPNUKE.calm[0]} m deep or shallower you feel little. So diving saves you from the first kind, and coming up saves you from this one. When the blast breaks through the surface it sends out a wave, which damages ships and shallow submarines within ${DEEPWAVE.near} m.</li>
   <li><b>Everyone has one nuclear missile for the surface a round.</b> Press 7 at ${SUB.missileDepth} m or shallower and pick a spot on the map. It takes ${ICBM.prepare} seconds to get ready, with the bay doors opening for the last ${ICBM.doors}, and the flight takes ${ICBM.flight}. It hits everything within ${ICBM.radius} m, wave included, that is less than ${ICBM.safe} m deep, you included. Only a destroyer can shoot it down: it has ${WARSHIP.shield.count} missiles for that, for nukes that would come down near it, and each works ${WARSHIP.shield.chance * 100}% of the time. Everyone hears it leave. Keep a mast up and satellites warn you as soon as the doors open.</li>
@@ -132,7 +133,9 @@ function creator(from) {
       <div class="row"><div>Cargo ships</div>${step('cargo', r.cargo, MOST.cargo, 'Cargo ships')}</div></section>
     <section><h3>The match</h3>
       <div class="row"><div>When a sub is sunk</div>${pick('ends', r.ends ? '1' : '0', [['1', 'Out for the round'], ['0', 'Comes back']])}</div>
-      ${r.ends && from === 'menu' ? `<div class="row"><div>Rounds to win</div>${pick('wins', String(settings.wins), [['1', '1'], ['2', '2'], ['3', '3']])}</div>` : ''}</section>
+      ${r.ends && from === 'menu' ? `<div class="row"><div>Rounds to win</div>${pick('wins', String(settings.wins), [['1', '1'], ['2', '2'], ['3', '3']])}</div>` : ''}
+      <div class="row"><div>Torpedoes<small>Limited: everyone chooses up to ${RACKS.most}</small></div>${pick('limited', r.limited ? '1' : '0', LIMITS)}</div></section>
+    ${racksHtml()}
     <section><h3>Weapons allowed <button type="button" class="quiet" id="all">${r.off.length ? 'Allow all' : 'Clear all'}</button></h3>
       <div class="arms">${WEAPONS.map(([k, n]) => `<label class="check"><input type="checkbox" data-arm="${k}" ${r.off.includes(k) ? '' : 'checked'}>${n}</label>`).join('')}</div></section>
     ${from === 'menu' ? `<div class="command"><span>You command a</span>${craftPick()}</div><button class="primary" id="solo">Play alone</button><button class="wide" id="room">Host for friends</button><button class="quiet" id="back">Back</button>` : '<button class="primary" id="done">Use these rules</button>'}
@@ -144,14 +147,32 @@ function creator(from) {
     const bots = [...r.bots]; if (by > 0) bots.push(k); else bots.splice(bots.lastIndexOf(k), 1);
     change({ bots: FIGHTERS.flatMap(([q]) => bots.filter((o) => o === q)) });
   };
-  for (const b of screen.querySelectorAll('.creator .pick:not(.craftpick) input')) b.onchange = () => { if (b.name === 'wins') { settings.wins = Number(b.value); save(); } else change(b.name === 'ends' ? { ends: b.value === '1' } : { sides: b.value }); };
-  for (const b of screen.querySelectorAll('[data-arm]')) b.onchange = () => { settings.custom = cleanRules({ ...settings.custom, off: b.checked ? settings.custom.off.filter((k) => k !== b.dataset.arm) : [...settings.custom.off, b.dataset.arm] }); save(); $('#all').textContent = settings.custom.off.length ? 'Allow all' : 'Clear all'; };
+  for (const b of screen.querySelectorAll('.creator .pick:not(.craftpick) input')) b.onchange = () => { if (b.name === 'wins') { settings.wins = Number(b.value); save(); } else change(b.name === 'ends' ? { ends: b.value === '1' } : b.name === 'limited' ? { limited: b.value === '1' } : { sides: b.value }); };
+  for (const b of screen.querySelectorAll('[data-arm]')) b.onchange = () => { settings.custom = cleanRules({ ...settings.custom, off: b.checked ? settings.custom.off.filter((k) => k !== b.dataset.arm) : [...settings.custom.off, b.dataset.arm] }); save(); $('#all').textContent = settings.custom.off.length ? 'Allow all' : 'Clear all'; showRacks(); };
+  const showRacks = () => onRacks(settings.custom.limited && tubesUsed(settings.custom), settings.custom.off); showRacks();
   $('#all').onclick = () => change({ off: settings.custom.off.length ? [] : WEAPONS.map(([k]) => k) });
-  onCraft();
+  onCraft(showRacks);
   if ($('#solo')) $('#solo').onclick = () => { creating = null; host(settings.name, true, true); };
   if ($('#room')) $('#room').onclick = () => { creating = null; host(settings.name, false, true); };
   if ($('#back')) $('#back').onclick = () => menu();
   if ($('#done')) $('#done').onclick = () => { creating = null; session.send({ t: 'rules', rules: settings.custom }); lobbyScreen(); };
+}
+
+// Limited torpedoes: how many of each this player takes along
+const LIMITS = [['0', 'Unlimited'], ['1', 'Limited']], RACKNAMES = [['Torpedoes', 'Home in on their target'], ['Tomahawks', 'Fly to a target far away'], ['Needles', 'Very fast, dead straight']];
+const racksHtml = () => `<section class="racks" id="racks" hidden><h3>Your torpedoes <span></span></h3>${RACKNAMES.map(([n, what], i) => `<label><span>${n}<small>${what}</small></span><input type="range" min="0" max="${RACKS.most}" step="1" data-rack="${i}"><b></b></label>`).join('')}</section>`;
+function onRacks(on, off, then) {
+  const box = $('#racks'), inputs = [...box.querySelectorAll('input')]; off ??= []; box.hidden = !on || settings.craft === 'destroyer'; if (box.hidden) return;
+  const draw = () => {
+    const now = fitRacks(settings.racks, off), sum = now.reduce((a, n) => a + n, 0);
+    box.querySelector('h3 span').textContent = `${sum} of ${RACKS.most}`;
+    inputs.forEach((e, i) => { e.closest('label').hidden = off.includes(LOADS[i]); e.value = now[i]; e.nextElementSibling.textContent = now[i]; });
+  };
+  inputs.forEach((e, i) => {
+    e.oninput = () => { const now = fitRacks(settings.racks, off), rest = now.reduce((a, n, k) => a + (k === i ? 0 : n), 0); now[i] = Math.min(Number(e.value), RACKS.most - rest); settings.racks = now; draw(); };
+    e.onchange = () => { save(); then?.(); };
+  });
+  draw();
 }
 
 // Submarine or destroyer, for this player
@@ -177,7 +198,7 @@ function host(name, alone = false, custom = false) {
 function startAlone() {
   session.started = true;
   if (session.custom) { session.send({ t: 'rules', rules: settings.custom }); session.send({ t: 'wins', n: settings.wins }); }
-  session.send({ t: 'craft', craft: settings.craft }); session.send({ t: 'start', ffa: settings.ffa, war: settings.war });
+  session.send({ t: 'racks', racks: settings.racks }); session.send({ t: 'craft', craft: settings.craft }); session.send({ t: 'start', ffa: settings.ffa, war: settings.war });
 }
 function resultHtml() {
   if (!result) return ''; const w = result.winner, title = w === 'bots' ? 'The enemy submarines win the match' : w === 'players' ? (result.players.filter((p) => !p.bot).length > 1 ? 'Your side wins the match' : 'You win the match') : w ? `${esc(result.name)} wins the match` : 'The match is a draw';
@@ -218,11 +239,15 @@ function lobbyScreen() {
     <div class="command"><span>Match</span>${isHost ? `<fieldset class="pick kind" aria-label="Match">${[['', 'Standard'], ['1', 'Custom']].map(([v, t]) => `<label><input type="radio" name="kind" value="${v}" ${!!custom === !!v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>` : `<b>${custom ? 'Custom' : 'Standard'}</b>`}</div>
     ${custom ? `<ul class="rules">${describe(custom).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${isHost ? '<button class="wide" id="edit">Change the match</button>' : ''}` : ''}
     ${custom && !custom.ends ? '' : '<div class="wins"><span>Rounds to win</span>'}${custom && !custom.ends ? '' : [1, 2, 3].map((k) => `<button data-n="${k}" ${isHost ? '' : 'disabled'} class="${k === lobby.wins ? 'on' : ''}">${k}</button>`).join('') + '</div>'}
+    ${tubesUsed(custom) ? `<div class="command"><span>Torpedoes</span>${isHost ? `<fieldset class="pick limit" aria-label="Torpedoes">${LIMITS.map(([v, t]) => `<label><input type="radio" name="limit" value="${v}" ${lobby.limited === (v === '1') ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>` : `<b>${lobby.limited ? 'Limited' : 'Unlimited'}</b>`}</div>` : ''}
+    ${racksHtml()}
     ${isHost ? `${custom ? '' : `<label class="check war"><input type="checkbox" id="war" ${settings.war ? 'checked' : ''}>A destroyer patrols the surface and hunts everyone</label>`}<button class="primary" id="start" ${few ? 'disabled' : ''}>Start match</button><p class="fine">You are hosting, so keep this tab open until the match ends.</p>` : `<p class="lede">${esc(byId(lobby.host)?.name ?? 'The host')} will start the match.</p>`}
     <button class="quiet" id="leave">Leave room</button>
     <details><summary>Controls and tips</summary>${controlsHtml()}${TIPS}</details>
   </main>`);
   onCraft(() => session.send({ t: 'craft', craft: settings.craft }));
+  onRacks(lobby.limited && tubesUsed(custom), custom?.off, () => session.send({ t: 'racks', racks: settings.racks }));
+  for (const b of screen.querySelectorAll('.limit input')) b.onchange = () => { const on = b.value === '1'; if (custom) settings.custom.limited = on; else settings.limited = on; save(); session.send({ t: 'limit', on }); };
   for (const b of screen.querySelectorAll('.kind input')) b.onchange = () => session.send({ t: 'rules', rules: b.value ? settings.custom : null });
   if ($('#edit')) $('#edit').onclick = () => creator('lobby');
   $('#copy').onclick = async (e) => { try { await navigator.clipboard.writeText(url); e.target.textContent = 'Link copied'; } catch { prompt('Copy this link', url); } };
@@ -279,7 +304,7 @@ function onMessage(m) {
       break;
     case 'lobby':
       lobby = m;
-      if (m.phase === 'lobby' && !session.told) { session.told = true; if (settings.craft === 'destroyer') session.send({ t: 'craft', craft: settings.craft }); if (session.custom && !session.alone) { session.send({ t: 'rules', rules: settings.custom }); session.send({ t: 'wins', n: settings.wins }); } }
+      if (m.phase === 'lobby' && !session.told) { session.told = true; session.send({ t: 'racks', racks: settings.racks }); if (session.isHost && settings.limited && !session.alone) session.send({ t: 'limit', on: true }); if (settings.craft === 'destroyer') session.send({ t: 'craft', craft: settings.craft }); if (session.custom && !session.alone) { session.send({ t: 'rules', rules: settings.custom }); session.send({ t: 'wins', n: settings.wins }); } }
       if (session.alone) { if (m.phase === 'lobby') { if (!session.started) startAlone(); else if (result) againScreen(); } } else if (m.phase === 'lobby' && creating !== 'lobby') lobbyScreen();
       if (round) refreshRoster();
       break;
@@ -435,6 +460,7 @@ function pickOnMap() {
   if (me?.alive) for (const c of play.contacts.values()) { const p = c.fix ?? c; if (c.calm || (c.b !== undefined && !c.fix)) continue; const d = Math.hypot(p.x - x, p.z - z); if (d < near) { near = d; best = c; } }
   if (best) takeTarget(best);
 }
+const ONE = { torpedo: 'torpedo', tomahawk: 'Tomahawk', needle: 'Needle' };
 const KINDS = { torpedo: 'torpedoes', tomahawk: 'Tomahawks', needle: 'Needles' };
 // Where to aim so that a torpedo and the target meet
 function intercept(me, c) {
@@ -498,7 +524,7 @@ function onEvent(e) {
       else { const me = interp.latest?.me; if (me?.alive) { sound.launch(sound.at(e.x, me.y, e.z, 2200)); hud.note(`Torpedo launch heard, bearing ${String(Math.round((bearingTo(me.x, me.z, e.x, e.z) * 180) / Math.PI + 360) % 360).padStart(3, '0')}`, 'feed', 6000, 'warn'); } }
       break;
     case 'missile': sound.eject(sound.at(e.x, -20, e.z)); if (!mine) hud.note(`${who(e.own)} launched a missile`, 'feed', 7000, 'warn'); break;
-    case 'load': sound.reload(); hud.note(e.last ? 'That was the last Tomahawk<small>Loading torpedoes</small>' : `Loading ${KINDS[LOADS[e.k]]}`, 'ribbons', 3500); break;
+    case 'load': sound.reload(); hud.note(e.was !== undefined ? `That was your last ${ONE[LOADS[e.was]]}<small>${e.k < 0 ? (round.practice ? `More in ${RACKS.restock} seconds` : 'Nothing left for the torpedo tubes') : `Loading ${KINDS[LOADS[e.k]]}`}</small>` : `Loading ${KINDS[LOADS[e.k]]}`, 'ribbons', 3500); break;
     case 'known': { const n = play.names.get(e.k); hud.note(e.cp ? `${n ? `Contact ${n} is` : 'You have found'} ${who(e.cp)}'s destroyer` : n ? `Contact ${n} is ${{ ship: 'a cargo ship', war: 'a destroyer. It hunts you' }[e.id] ?? 'a whale'}` : `${SORTS[e.id]} identified`, 'feed', 6000, e.id === 'war' ? 'warn' : ''); break; }
     case 'shipHit': stage.shipHit(e); if (e.i === interp.latest?.me?.wd?.i) { const small = e.k === 'gun'; stage.shake = small ? 0.5 : 1.5; sound.hit(); hud.note(`Hit by ${CAUSES[e.k] ?? 'the enemy'}<small>Hull ${e.hl}%</small>`, 'ribbons', 5000, 'bad'); } else if (mine) { sound.good(); hud.note(`${e.k === 'hellfire' ? 'Hellfire hit' : e.k === 'gun' ? 'Shell hit' : e.k === 'rocket' ? 'Rocket hit' : e.k === 'missile' ? 'Missile hit' : e.k === 'tide' ? 'Your wave broke' : 'Torpedo hit'} on the ${boatName(e)}`, 'ribbons', 3000, 'good'); } break;
     case 'shipBreak': sound.breakup(sound.at(e.x, 0, e.z, 2600), 0.3); if (!play.sankAt || play.sankAt !== e.i) { play.sankAt = e.i; hud.note(`The ${boatName(e)} has broken in two`, 'feed', 6000); } break;
@@ -706,6 +732,7 @@ function fireTorpedo() {
   const me = interp.latest?.me;
   if (!me?.alive || interp.latest.now < 0) return;
   if (play.scan) { refuse('Press 4 to go back to your submarine first'); return; }
+  if (me.rk && me.rk[me.ld] <= 0) { refuse(round.practice ? 'Torpedoes are being restocked' : 'No torpedoes left'); return; }
   if (!me.tubes.includes(0)) { refuse(me.qo ? 'Tubes do not reload in silent running. Q ends it' : 'Tubes are reloading'); return; }
   if (LOADS[me.ld] === 'tomahawk') {
     if (!stage.view.aim) { fireTomahawk(me); return; }
@@ -752,6 +779,7 @@ function fireTomahawk(me, spot) {
 function changeLoad() {
   const me = helm(); if (!me) return;
   if (me.qo || me.qp > 0) { refuse('Loading is too noisy for silent running. Q ends it'); return; }
+  if (me.rk && !me.rk.some((n, i) => n > 0 && i !== me.ld)) { refuse('Nothing else left to load'); return; }
   act('load');
 }
 function fireMissile() {

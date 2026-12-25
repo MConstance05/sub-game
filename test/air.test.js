@@ -112,3 +112,8 @@ test('helicopters of different sides within 150 m shoot at each other until one 
   }
   const mean = times.reduce((s, t) => s + t) / times.length; assert.ok(mean > 6 && mean < 35, `${mean} s`); assert.ok(wins.a > 4 && wins.b > 4, JSON.stringify(wins));
 });
+test('eight surface-to-air missiles, each out of a hatch of its own', () => {
+  const { g, b } = withLink(3); g.action('a', { a: 'awacs' }); run(g, 45); assert.equal(b.sams, 8); const from = new Set();
+  for (let i = 0; i < 8; i++) { b.y = b.orderY = -15; b.samCd = 0; const n = g.sams.length; g.action('b', { a: 'sam' }); if (g.sams.length > n) from.add(g.sams.at(-1).at.join()); }
+  assert.equal(from.size, 8); assert.equal(b.sams, 0);
+});

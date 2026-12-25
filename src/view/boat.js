@@ -38,7 +38,7 @@ const KINDS = {
   t: ['torpedo', (n) => `torpedo${TUBES[n][0] < 0 ? '-' : ''}${n < 2 ? '186' : '1105'}`], b: ['buoy', () => 'buoy'], p: ['drone', () => 'drone'],
   d: ['decoy', (n) => `decoy${both([10, 11, 12, 13, 14])[n]}`], m: ['mine', (n) => (n ? 'mine-1' : 'mine1')],
 };
-const COUNT = { c: 12, s: 4, a: 6, n: 16, t: 4, b: 1, p: 1, d: 10, m: 2 };
+const COUNT = { c: 12, s: 8, a: 6, n: 16, t: 4, b: 1, p: 1, d: 10, m: 2 };
 const OPENS = 1.7, SHUTS = 0.8; // how much of the way a hatch moves in a second
 const LOWERED = -4.2; // the masts, inside the sail
 const PIN = plan.parts.podbox, POST = plan.parts.podpost.at[1], RISE = 1.8;

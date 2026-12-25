@@ -49,7 +49,7 @@ export class Hud {
         </div>
       </div>
       <canvas class="depth" data-r="gauge"></canvas><div class="sidehint" data-r="side"></div>
-      <div class="weapons" data-r="weapons">${SLOTS.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em>${id === 'anti' ? '<b class="auto">Auto</b>' : id === 'scan' || id === 'quiet' || id === 'array' || id === 'plunge' ? '<b class="auto"></b>' : ''}${id === 'torpedo' ? '<div class="tubes"><i></i><i></i><i></i><i></i></div>' : ''}</div>`).join('')}</div>
+      <div class="weapons" data-r="weapons">${SLOTS.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em>${id === 'anti' ? '<b class="auto">Auto</b>' : id === 'scan' || id === 'quiet' || id === 'array' || id === 'plunge' ? '<b class="auto"></b>' : ''}${id === 'torpedo' ? '<div class="tubes"><i></i><i></i><i></i><i></i></div>' : ''}</div>`).join('')}<div class="racks" data-r="racks"></div></div>
       <div class="weapons fleet">${FLEET.map(([id, key, name]) => `<div class="slot${key ? '' : ' own'}" data-w="${id}" title="${name}"><i class="cool"></i>${icons[FLEET_ICONS[id] ?? id]}${key ? `<kbd>${key}</kbd>` : ''}<em></em><b class="auto"></b></div>`).join('')}</div>
       <div class="hint" data-r="hint"></div>
       <canvas class="fall" data-r="fall" title="Passive sonar: what you hear, by direction, newest at the top"></canvas><canvas class="map" data-r="map"></canvas>`;
@@ -154,7 +154,8 @@ export class Hud {
     const dive = -me.y > SUB.missileDepth, { buoy, plane, heli, enemyAir } = air;
     const load = LOADS[me.ld] ?? 'torpedo', sub = load === 'tomahawk';
     if (this.last.load !== load) { this.last.load = load; const e = this.slots.torpedo.el; e.querySelector('svg').outerHTML = icons[load]; e.title = { torpedo: 'Torpedo', tomahawk: 'Tomahawk, fired from a torpedo tube', needle: 'Needle: very fast, runs dead straight, no homing' }[load] + '. Tab changes what is loaded'; }
-    this.slot('torpedo', sub ? me.tk : '∞', ready ? 0 : 1, ready > 0 && (!sub || -me.y <= TOMAHAWK.deepest));
+    const stock = me.rk ? me.rk[me.ld] : sub ? me.tk : Infinity; this.racks(me);
+    this.slot('torpedo', stock === Infinity ? '∞' : stock, ready ? 0 : 1, ready > 0 && stock > 0 && (!sub || -me.y <= TOMAHAWK.deepest));
     this.tubes.forEach((e, i) => { const q = me.tubes[i]; e.style.setProperty('--p', 1 - q / TORPEDO.reload); e.className = q === 0 ? 'ready' : ''; });
     this.slot('missile', me.ms, me.mcd / MISSILE.cooldown, me.ms > 0 && me.mcd === 0 && !dive);
     this.slot('decoy', me.dec, me.dcd / DECOY.cooldown, me.dec > 0 && me.dcd === 0);
@@ -187,6 +188,12 @@ export class Hud {
   }
 
   // The destroyer's row
+  // Limited torpedoes: how many of each kind are left, the one in the tubes marked
+  racks(me) {
+    const key = me.rk ? `${me.ld}:${me.rk}` : ''; if (this.last.racks === key) return; this.last.racks = key;
+    this.r.racks.innerHTML = me.rk ? LOADS.map((k, i) => (me.rk[i] || i === me.ld ? `<span class="${i === me.ld ? 'on' : ''}">${icons[k]}<b>${me.rk[i]}</b></span>` : '')).join('') : '';
+  }
+
   fleet(me, { heli }, auto, incoming) {
     const w = me.wd, W = WARSHIP, full = w.wt >= W.torpedo.most, over = w.tb === 0, up = w.rc === 0 && w.rk > 0;
     this.slot('asroc', w.rk, full ? 0 : Math.min(w.tb / W.tubes.reload, w.rk ? w.rc / W.rocket.reload : 1), !full && (over || up)); this.tag('asroc', full ? 'Full' : over && up ? '' : over ? 'Side' : up ? 'Rocket' : '');

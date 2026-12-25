@@ -3,7 +3,7 @@
 import {
   WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, ANTI, DECOY, PING, ICBM, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEM_REPAIR, SYSTEMS, systemsAt, crushDepthOf, nuclearDamage, tideDamage, DEEPNUKE, deepDamage, DEEPWAVE, deepWaveAt, shipWaveDamage, surfacesAfter, TIDE, tideAt, ROUND, PRACTICE,
   noiseLevel, clamp, wrapAngle, bearingTo,
-  QUIET, ROCKETS, WIRE, TRAFFIC, NEEDLE, ARRAY, LISTEN, LOADS, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
+  QUIET, ROCKETS, WIRE, TRAFFIC, NEEDLE, ARRAY, LISTEN, LOADS, RACKS, fitRacks, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
 } from './constants.js';
 import { startTraffic, moveTraffic, identify, shipAt, shipSeen, afloat, trafficHeard } from './traffic.js';
 import { airKit, airAction, moveAir, blastAir, nukeAir, airSeen } from './air.js';
@@ -29,9 +29,10 @@ const inTube = (n) => { const [x, y, z] = TUBES[n], side = Math.sign(x); return 
 const readyTube = (s, hdg) => { const side = wrapAngle(hdg - s.hdg) < 0 ? 0 : 1, free = s.tubes.flatMap((t, i) => (t === 0 ? [i] : [])); return free.find((i) => i % 2 === side) ?? free[0] ?? -1; };
 
 export class Game {
-  constructor({ players, terrain, random = Math.random, practice = false, captains = null, ffa = false, traffic = false, war = false, targets = practice ? PRACTICE.targets : [], off = [], cargo = TRAFFIC.ship.count }) {
+  constructor({ players, terrain, random = Math.random, practice = false, captains = null, ffa = false, traffic = false, war = false, targets = practice ? PRACTICE.targets : [], off = [], limited = false, cargo = TRAFFIC.ship.count }) {
     this.war = Number(war); // how many destroyers are on patrol
     this.targets = targets; // the boats that the computer commands
+    this.limited = limited; // everyone takes a chosen number of torpedoes, Tomahawks and Needles, or has as many as they like
     this.off = new Set(off); // weapons that nobody may use in this match
     this.cargo = cargo;
     this.ffa = ffa; // practice where the enemies fight each other as well
@@ -79,7 +80,14 @@ export class Game {
       if (this.openWater(x, z)) break;
     }
     const s = this.addSub(p.id, x, z, bearingTo(x, z, 0, 0));
+    this.stock(s, p.racks);
     if (p.craft === 'destroyer') { s.craft = p.craft; takeBridge(this, s); }
+  }
+
+  // Limited torpedoes: what this boat has taken along
+  stock(s, racks) {
+    if (!this.limited) return;
+    s.taken = racks; s.racks = fitRacks(racks, [...this.off]); s.load = Math.max(0, LOADS.findIndex((_, i) => this.canLoad(s, i)));
   }
 
   addSub(id, x, z, hdg) {
@@ -91,7 +99,7 @@ export class Game {
       tubes: Array(TORPEDO.tubes).fill(0), load: Math.max(0, LOADS.findIndex((k) => this.allowed(k))), swap: null, tomahawks: TOMAHAWK.count, tomahawkRestock: 0, salvos: ROCKETS.salvos, salvoRestock: 0, podCd: 0, pod: null,
       missiles: MISSILE.count, missileCd: 0, icbms: ICBM.count, deeps: DEEPNUKE.count, bay: null, antis: ANTI.count, antiCd: 0, auto: false, flare: 0, decoys: DECOY.count, decoyCd: 0,
       pingCd: 0, sat: 0, satCd: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0, plungeCd: 0, plunging: false,
-      noise: 0.1, transient: 0, quietOn: false, quiet: 0, strain: 0, steer: null, arrayOn: false, array: 0, arrayCd: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, limit: SUB.crushDepth, scars: [], prints: new Map(), scanCd: 0, mines: MINE.count, mineCd: 0, ...airKit(),
+      noise: 0.1, transient: 0, quietOn: false, quiet: 0, strain: 0, steer: null, arrayOn: false, array: 0, arrayCd: 0, racks: null, racksRestock: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, limit: SUB.crushDepth, scars: [], prints: new Map(), scanCd: 0, mines: MINE.count, mineCd: 0, ...airKit(),
     });
     // Nobody still knows where a boat is that has only just arrived in place of one that was sunk
     this.contacts.set(id, new Map());
@@ -115,7 +123,7 @@ export class Game {
       z = me.z - Math.cos(a) * d;
       if (Math.hypot(x, z) < WORLD.battleRadius - 300 && this.openWater(x, z)) break;
     }
-    const s = this.addSub(t.id, x, z, this.random() * Math.PI * 2 - Math.PI);
+    const s = this.addSub(t.id, x, z, this.random() * Math.PI * 2 - Math.PI); this.stock(s, RACKS.bot);
     Object.assign(s, { target: t, captain: t.captain ?? this.captains?.[this.targets.indexOf(t)] ?? pickCaptain(this), course: s.hdg });
     s.thr = PRACTICE.captains[s.captain].thr; s.v = THROTTLES[s.thr].f * SUB.vmax;
   }
@@ -190,12 +198,11 @@ export class Game {
   }
 
   fireTorpedo(s, m) {
-    if (!this.allowed(LOADS[s.load])) return;
+    if (!this.canLoad(s, s.load)) return;
     if (LOADS[s.load] === 'tomahawk') { this.fireTomahawk(s, m); return; }
     if (!Number.isFinite(m.hdg)) return;
     const tube = readyTube(s, m.hdg);
     if (tube < 0) return;
-    s.tubes[tube] = TORPEDO.reload; // there is always another torpedo; only the reload holds you back
     const side = tube % 2 ? 1 : -1, fast = LOADS[s.load] === 'needle', at = inTube(tube), out = outAt(s, at), way = s.hdg + side * SPLAY;
     this.torpedoes.push({
       id: this.nextId++, owner: s.id,
@@ -204,15 +211,29 @@ export class Game {
       cmd: wrapAngle(m.hdg), depthY: Number.isFinite(m.depth) ? clamp(-m.depth, -430, -4) : Math.min(-4, s.y),
       lock: typeof m.lock === 'string' && m.lock !== s.id && !this.subs.get(m.lock)?.ship ? m.lock : null, mine: fast ? null : this.mines.find((q) => `m${q.id}` === m.lock && q.known.get(s.id) >= 2) ?? this.buoys.find((q) => `b${q.id}` === m.lock) ?? null, ship: fast ? null : this.shipNamed(s, m.lock), spot: (this.random() - 0.5) * 80, to: [m.x, m.y, m.z].every(Number.isFinite) ? { x: m.x, y: clamp(m.y, -430, -4), z: m.z } : null, slope: null, target: null, decoy: null, pod: 0, fooledBy: new Set(), lost: 0, held: 0, wire: !fast && Math.abs(s.v) <= WIRE.speed, fast, lit: false,
     });
-    openPort(s, 't' + tube, HOLD.tube); s.transient = 0.35;
+    openPort(s, 't' + tube, HOLD.tube); s.transient = 0.35; this.spend(s, tube);
     this.emit({ e: 'launch', x: r1(s.x), z: r1(s.z), own: s.id }, this.hearing(s, 1800, true));
+  }
+
+  left(s, load) { return s.racks ? s.racks[load] : LOADS[load] === 'tomahawk' ? s.tomahawks : Infinity; } // how many of this kind are aboard
+  canLoad(s, load) { return this.allowed(LOADS[load]) && this.left(s, load) > 0; }
+
+  // One has left this tube. After the last of its kind the tubes go on to the next kind there is
+  spend(s, tube) {
+    const k = s.load; s.tubes[tube] = TORPEDO.reload;
+    if (s.racks) s.racks[k]--; else if (LOADS[k] === 'tomahawk') s.tomahawks--;
+    if (this.left(s, k) > 0) return;
+    if (this.practice && !s.racks) s.tomahawkRestock = TOMAHAWK.restock;
+    const next = LOADS.findIndex((_, i) => this.canLoad(s, i));
+    if (next < 0) { if (this.practice && s.racks) s.racksRestock = RACKS.restock; this.emit({ e: 'load', k: -1, was: k }, [s.id]); return; }
+    s.load = next; s.swap = null; s.tubes = s.tubes.map(() => TORPEDO.reload); this.emit({ e: 'load', k: next, was: k }, [s.id]);
   }
 
   // Empties the tubes and loads the next kind, which takes as long as any reload
   changeLoad(s) {
     if (s.quietOn || s.quiet > 0) return; // too noisy for silent running
     let next = s.load;
-    do next = (next + 1) % LOADS.length; while (next !== s.load && (!this.allowed(LOADS[next]) || (LOADS[next] === 'tomahawk' && s.tomahawks <= 0)));
+    do next = (next + 1) % LOADS.length; while (next !== s.load && !this.canLoad(s, next));
     const was = s.swap && this.time - s.swap.at < SWAP.undo ? s.swap : { load: s.load, tubes: [...s.tubes] }; // pressed again quickly it goes on to the next kind
     if (next === s.load) return;
     s.load = next;
@@ -223,14 +244,10 @@ export class Game {
 
   fireTomahawk(s, m) {
     const K = TOMAHAWK, tube = readyTube(s, bearingTo(s.x, s.z, m.x, m.z));
-    if (tube < 0 || s.tomahawks <= 0 || -s.y > K.deepest || ![m.x, m.z].every(Number.isFinite)) return;
+    if (tube < 0 || -s.y > K.deepest || ![m.x, m.z].every(Number.isFinite)) return;
     const dx = m.x - s.x, dz = m.z - s.z, d = Math.hypot(dx, dz), k = Math.min(1, K.maxRange / d);
     if (d < K.minRange) return;
-    s.tubes[tube] = TORPEDO.reload; s.tomahawks--; s.swap = null; s.transient = 0.35;
-    if (s.tomahawks === 0) { // the last one: back to torpedoes
-      s.load = 0; s.tubes = s.tubes.map(() => TORPEDO.reload); this.emit({ e: 'load', k: 0, last: 1 }, [s.id]);
-      if (this.practice) s.tomahawkRestock = K.restock;
-    }
+    s.swap = null; s.transient = 0.35; this.spend(s, tube);
     const side = tube % 2 ? 1 : -1, at = inTube(tube); openPort(s, 't' + tube, HOLD.tube);
     this.missiles.push({
       id: this.nextId++, owner: s.id, capsule: true, phase: 0, stage: 0, t: 0, v: TOMAHAWK.eject + Math.max(0, s.v), hdg: s.hdg + side * SPLAY, pitch: s.pitch, ...outAt(s, at), at, hold: HOLD.tube, turned: side * SPLAY,
@@ -875,6 +892,7 @@ export class Game {
       if (s.deepRestock > 0 && (s.deepRestock -= dt) <= 0) s.deeps = DEEPNUKE.count;
       if (s.restock > 0 && (s.restock -= dt) <= 0) s.missiles = MISSILE.count;
       if (s.tomahawkRestock > 0 && (s.tomahawkRestock -= dt) <= 0) s.tomahawks = TOMAHAWK.count;
+      if (s.racksRestock > 0 && (s.racksRestock -= dt) <= 0) this.stock(s, s.taken);
       if (s.antiRestock > 0 && (s.antiRestock -= dt) <= 0) s.antis = ANTI.count;
       if (s.auto && !s.target && s.antis > 0 && s.antiCd === 0 && this.missiles.length) this.fireAnti(s, true);
       if (s.dcT > 0) {
@@ -1538,7 +1556,7 @@ export class Game {
         thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), ...(me.ship ? {} : { cr: Math.round(crushDepthOf(me.hull)) }), alive: me.alive, sc: [...me.scars], ...this.bayOf(me), ...podOf(me), ...portsOf(me), rs: me.salvos, pdc: r1(me.podCd), ib: me.icbms, ud: me.deeps, ...(me.bay && !me.bay.gone ? { ip: [r1(ICBM.prepare - me.bay.t), Math.round(me.bay.x), Math.round(me.bay.z), me.bay.deep ? 1 : 0] } : {}),  fl: r2(me.flood),
         sys: SYSTEMS.map((k) => r1(me.sys[k])), tubes: me.tubes.map(r1),
         an: me.antis, acd: r1(me.antiCd), flr: r1(me.flare), ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), xcd: r1(me.scanCd), mn: me.mines, ncd: r1(me.mineCd), mast: this.mastUp(me),
-        rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), dvt: me.plunging ? Math.round(this.plungeTo(me)) : 0, dvc: r1(me.plungeCd), ld: me.load, tk: me.tomahawks, qo: me.quietOn ? 1 : 0, qp: r2(me.quiet), ws: r1(me.strain), ao: me.arrayOn ? 1 : 0, ar: r2(me.array), acr: r1(me.arrayCd), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed), cv: me.cover ?? 0, ...air.me, ...(me.ship ? bridgeSeen(this, me) : {}),
+        rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), dvt: me.plunging ? Math.round(this.plungeTo(me)) : 0, dvc: r1(me.plungeCd), ld: me.load, tk: me.tomahawks, ...(me.racks && !me.ship && { rk: [...me.racks] }), qo: me.quietOn ? 1 : 0, qp: r2(me.quiet), ws: r1(me.strain), ao: me.arrayOn ? 1 : 0, ar: r2(me.array), acr: r1(me.arrayCd), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed), cv: me.cover ?? 0, ...air.me, ...(me.ship ? bridgeSeen(this, me) : {}),
       },
       by: air.by, ac: air.ac, sa: air.sa, ch: air.ch, hf: air.hf,
       c: contacts, pr: [...(me?.prints ?? [])].map(([k, worn]) => [k, r3(worn)]),

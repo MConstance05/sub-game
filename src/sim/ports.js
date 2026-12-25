@@ -4,7 +4,7 @@ const pairs = (zs, x, y) => zs.flatMap((z) => [[-x, y, z], [x, y, z]]);
 const along = (from, step, n) => Array.from({ length: n }, (_, i) => from + step * i);
 
 export const CRUISE = pairs(along(-35.3, 1.62, 6), 0.982, 5.51); // square hatches on the bow
-export const AIRDEFENCE = pairs([-31.9, -30.1], 3.965, 3.965); // on the shoulders below them, leaning outwards by LEAN
+export const AIRDEFENCE = pairs(along(-31.9, 1.8, 4), 3.965, 3.965); // on the shoulders below them, leaning outwards by LEAN
 export const LEAN = 0.349;
 export const SILOS = pairs(along(-3.6, 2.75, 8), 1.5, 5.95); // two rows of eight behind the sail: port for the surface nuke, starboard for the deep one
 export const COUNTERS = pairs([19.55, 20.75, 21.95], 0.74, 5.95); // anti-missile missiles

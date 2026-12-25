@@ -166,7 +166,7 @@ function decide(g, s, dt) {
   if (!aware || s.fireCd > 0 || g.time < gap.next) return;
   const open = d < C.range && !g.terrain.lineBlocked(s.x, s.y, s.z, me.x, me.y, me.z);
   // A missile reaches further than a torpedo, and over whatever is in between
-  const unarmed = !['torpedo', 'needle'].some((k) => g.allowed(k)), rises = g.allowed('missile') ? C.missiles : g.allowed('icbm') ? C.icbm ?? 0 : 0;
+  const unarmed = ![0, 2].some((k) => g.canLoad(s, k)), rises = g.allowed('missile') ? C.missiles : g.allowed('icbm') ? C.icbm ?? 0 : 0;
   if (rises > 0 && !chaser && placed && s.missiles > 0 && s.raidCd <= 0 && g.time >= gap.raid && d > PRACTICE.raid.near && d < MISSILE.maxRange && (!open || unarmed || g.random() < C.missiles)) {
     s.raid = { left: PRACTICE.raid.give, shots: 0 };
     s.raidCd = C.raidEvery; gap.raid = g.time + PRACTICE.raid.between; // one boat at a time
@@ -175,7 +175,7 @@ function decide(g, s, dt) {
   if (!open || (s.captain === 'ghost' && !placed)) return;
   if (C.needles) s.load = placed && g.random() < C.needles ? LOADS.indexOf('needle') : 0; // it had time to change them since its last shot
   if (unarmed) return;
-  if (!g.allowed(LOADS[s.load])) s.load = LOADS.indexOf(['torpedo', 'needle'].find((k) => g.allowed(k)));
+  if (!g.canLoad(s, s.load) || LOADS[s.load] === 'tomahawk') s.load = g.canLoad(s, 0) ? 0 : 2;
   const N = torpedoOf(s.load), fast = N === NEEDLE, lead = fast ? needleTime(d, wrapAngle(bearingTo(s.x, s.z, me.x, me.z) - s.hdg)) : d / N.speed, off = (g.random() * 2 - 1) * PRACTICE.aimError * (c.level === 2 ? 1 : 2) * (fast ? 0.4 : 1);
   const x = me.x + Math.sin(me.hdg) * me.v * lead, z = me.z - Math.cos(me.hdg) * me.v * lead, hdg = bearingTo(s.x, s.z, x, z) + off, far = Math.hypot(x - s.x, z - s.z);
   g.fireTorpedo(s, { hdg, depth: -me.y, lock: me.id, ...(fast ? { x: s.x + Math.sin(hdg) * far, y: me.y, z: s.z - Math.cos(hdg) * far } : {}) });

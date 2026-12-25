@@ -33,3 +33,19 @@ test('with every sub for itself an enemy can win by name', () => {
 test('where sunk subs come back, only the host ends the match', () => {
   const t = room(2); t.say(0, { t: 'rules', rules: { ...START, ends: false } }); t.say(0, { t: 'start' }); clearInterval(t.r.timer); const g = t.r.game; g.time = 1; sinkAll(g, () => true, null); t.run(15); assert.equal(g.over, null); assert.ok([...g.subs.values()].every((s) => s.alive)); t.say(1, { t: 'end' }); assert.equal(t.r.phase, 'playing'); t.say(0, { t: 'end' }); assert.equal(t.r.phase, 'lobby');
 });
+test('limited torpedoes: each player takes a mix of their own, it runs out, and a new round fills it up again', () => {
+  const t = room(2); t.say(1, { t: 'limit', on: true }); assert.equal(t.last('lobby').limited, false); t.say(0, { t: 'limit', on: true }); assert.equal(t.last('lobby').limited, true);
+  t.say(0, { t: 'racks', racks: [1, 0, 2] }); t.say(1, { t: 'racks', racks: [20, 20, 20] }); assert.ok(!JSON.stringify(t.last('lobby')).includes('racks'), 'nobody is told what the others take');
+  t.say(0, { t: 'start' }); clearInterval(t.r.timer); let g = t.r.game; const a = () => g.subs.get(t.ids[0]), fire = () => { a().tubes.fill(0); g.action(t.ids[0], { a: 'torpedo', hdg: 0, depth: 60, x: 0, y: -60, z: 0 }); };
+  assert.deepEqual(g.subs.get(t.ids[1]).racks, [20, 4, 0]); assert.deepEqual(g.snapshotFor(t.ids[0]).me.rk, [1, 0, 2]); g.time = 1; g.torpedoes.length = 0;
+  fire(); assert.deepEqual(a().racks, [0, 0, 2]); assert.equal(a().load, 2); assert.ok(a().tubes.every((q) => q > 0), 'the next kind has to be loaded'); g.action(t.ids[0], { a: 'load' }); assert.equal(a().load, 2, 'nothing else to load');
+  fire(); fire(); fire(); assert.equal(g.torpedoes.length, 3); assert.deepEqual(a().racks, [0, 0, 0]);
+  t.say(0, { t: 'end' }); t.r.nextRound(); g = t.r.game; assert.deepEqual(a().racks, [1, 0, 2]); t.r.stop();
+});
+test('limited torpedoes with enemy submarines and in practice, and unlimited ones as before', () => {
+  const t = room(1); t.say(0, { t: 'racks', racks: [2, 0, 5] }); t.say(0, { t: 'rules', rules: { ...START, ends: false, limited: true, off: ['needle'] } }); assert.ok(describe(t.last('lobby').rules).some((q) => q.includes('24'))); t.say(0, { t: 'start' }); clearInterval(t.r.timer);
+  const g = t.r.game, s = g.subs.get(t.ids[0]); assert.deepEqual(s.racks, [2, 0, 0]); assert.deepEqual(g.subs.get('enemy-1').racks, [18, 0, 0]);
+  s.racks = [1, 0, 0]; g.time = 1; g.action(s.id, { a: 'torpedo', hdg: 0, depth: 60 }); assert.equal(s.racks[0], 0); for (let i = 0; i < 21 * 30; i++) { s.hull = 100; g.tick(1 / 30); } assert.deepEqual(s.racks, [2, 0, 0], 'restocked where weapons refill'); t.r.stop();
+  const u = room(2); u.say(0, { t: 'start' }); clearInterval(u.r.timer); const q = u.r.game.subs.get(u.ids[0]); assert.equal(q.racks, null); assert.equal(u.r.game.snapshotFor(q.id).me.rk, undefined); u.r.game.time = 1;
+  for (let i = 0; i < 30; i++) { q.tubes.fill(0); u.r.game.action(q.id, { a: 'torpedo', hdg: 0, depth: 60 }); } assert.equal(u.r.game.torpedoes.length, 30); u.r.stop();
+});
