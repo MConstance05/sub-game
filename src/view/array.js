@@ -31,8 +31,9 @@ export function createArray() {
       way.subVectors(p, before);
       const d = way.length();
       if (d > link) p.copy(before).addScaledVector(way, link / d); // pulled along, never pushed
-      if (from && i < 9) { // it leaves the tube straight aft and bends from there, so it never lies across the fins or the propeller
-        way.subVectors(p, from); const along = way.dot(back), wide = way.addScaledVector(back, -along).length(), least = Math.max(wide * (i === 1 ? 1.4 : 0.35), 0);
+      const near = i * link < 16; // the first metres run past the propeller, which is to one side of the tube, so they bend least
+      if (from && (near || i < 9)) { // it leaves the tube straight aft and bends from there, so it never lies across the fins or the propeller
+        way.subVectors(p, from); const along = way.dot(back), wide = way.addScaledVector(back, -along).length(), least = Math.max(wide * (near ? 2.1 : 0.35), 0);
         if (along < least) p.copy(from).addScaledVector(back, least).add(way);
         way.subVectors(p, before); const l = way.length(); if (l > link) p.copy(before).addScaledVector(way, link / l);
       }

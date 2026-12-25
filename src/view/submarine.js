@@ -1,9 +1,7 @@
 // What the submarine fires, and the scraps that come off it. The boat itself is in boat.js. Noses point at -Z.
 import * as THREE from 'three';
-import { PODS } from '../sim/pods.js';
 import { shared } from './water.js';
 
-let podMaterial;
 import { throughWater } from './seabed.js';
 import { finGeometry } from './fittings.js';
 import { createRocket } from './rocketmodel.js';
@@ -262,34 +260,4 @@ export function createMissile() {
     if (flame.visible) { const j = 0.85 + Math.random() * 0.3; flame.scale.set(j * second, j * second, (0.85 + Math.random() * 0.35) * second); halo.scale.setScalar(11 * j); }
   };
   return g;
-}
-
-// The pods of one decoy, drawn as points of light that stay visible a long way off
-export function createDecoy() {
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PODS * 3), 3).setUsage(THREE.DynamicDrawUsage));
-  geo.setAttribute('aSize', new THREE.BufferAttribute(new Float32Array(PODS), 1).setUsage(THREE.DynamicDrawUsage));
-  geo.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(PODS), 1).setUsage(THREE.DynamicDrawUsage));
-  const o = new THREE.Points(geo, podMaterial ??= new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: shared,
-    vertexShader: `
-      attribute float aGlow, aSize; varying float vGlow, vCore; uniform float uFogDensity, uScale;
-      void main() {
-        vec4 mv = viewMatrix * vec4(position, 1.0); float d = max(-mv.z, 1.0);
-        gl_Position = projectionMatrix * mv;
-        float core = max(1.1 * aSize * uScale / d, 3.6 * aSize); // the pod itself, never smaller than a few pixels
-        gl_PointSize = min(core * 9.0, 380.0); vCore = core / gl_PointSize;
-        vGlow = aGlow * exp(-pow(d * uFogDensity * 0.62, 2.0));
-      }`,
-    fragmentShader: `
-      varying float vGlow, vCore;
-      void main() {
-        float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
-        float core = smoothstep(vCore, vCore * 0.45, d), halo = pow(1.0 - d, 3.0);
-        gl_FragColor = vec4((vec3(0.8, 0.97, 1.0) * core + vec3(0.07, 0.42, 0.55) * halo * 0.75) * vGlow, 1.0);
-      }`,
-  }));
-  o.frustumCulled = false;
-  o.renderOrder = 7;
-  return o;
 }

@@ -5,10 +5,10 @@ import { SUB, ROCKETS, HELI, WARSHIP, TOMAHAWK, MISSILE, clamp, wrapAngle, TIDE,
 import { daylight, shared, SUN, waveHeight, createSky, createOcean, createSnow, createShafts, greatAt, GREAT } from './water.js';
 import { createSeabed } from './seabed.js';
 import { hullPoint } from './hull.js';
-import { PODS, podAt } from '../sim/pods.js';
+import { PODS, podAt, muzzle } from '../sim/pods.js';
 import { createSubmarine, createCanister, loadSubmarine, ARRAY_PORT } from './boat.js';
 import { SILOS, BUOYHATCH } from '../sim/ports.js';
-import { createTorpedo, createMissile, createCapsule, createIcbm, createStage, createDart, createSeaRocket, createBooster, createScrap, createDecoy } from './submarine.js';
+import { createTorpedo, createMissile, createCapsule, createIcbm, createStage, createDart, createSeaRocket, createBooster, createScrap } from './submarine.js';
 import { createNeedle } from './needle.js';
 import { createWaterline } from './waterline.js';
 import { createSonar } from './sonar.js';
@@ -20,6 +20,7 @@ import { createWarship, loadWarship, warshipReady } from './warship.js';
 const createCow = () => createWhale(1.05), createCalf = () => createWhale(0.55);
 import { createArray } from './array.js';
 import { createMine } from './mine.js';
+import { createDecoy } from './decoy.js';
 import { createSurvey } from './survey.js';
 import { createEchoes } from './echoes.js';
 import { createBreakup } from './breakup.js';
@@ -358,7 +359,7 @@ export class Stage {
   // A whale breathing out: a tall soft plume that drifts off
   spout(x, z) { for (let i = 0; i < 70; i++) { const h = Math.random(); this.effects.emit('mist', x + (Math.random() - 0.5) * 0.8, 0.8 + h * 2.5, z + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 1.6 + 0.8, 3 + h * 7, (Math.random() - 0.5) * 1.6, 0.5 + Math.random() * 0.9, 1.6 + Math.random() * 1.8, 1.1, 0.22); } }
 
-  // The towed array, out of the tube in the tip of the tail cone. Cut loose, it sinks away
+  // The towed array, out of the tube on the outer edge of the starboard tail fin. Cut loose, it sinks away
   tow(key, o, e, seen, dt) {
     if (!(e.ar > 0)) return;
     const k = 'w' + key; let line = this.objects.get(k);
@@ -698,13 +699,13 @@ export class Stage {
 
   drawPods(d, seen) {
     const o = this.place('d' + d.i, createDecoy, d, seen), u = o.userData, fx = this.effects;
-    o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); // the points carry world positions
+    o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); // the capsules carry world positions
     if (u.age === undefined) {
       u.age = Math.max(0, d.age - 5); // someone who arrives late still sees the recent trails
       u.last = Array.from({ length: PODS }, (_, k) => podAt(d, k, u.age, this.terrain));
     }
     const steps = Math.min(100, Math.ceil(Math.max(0, d.age - u.age) / 0.05)), p = {};
-    const { position, aGlow, aSize } = o.geometry.attributes;
+    const next = {}, out = (this.tmp8 ??= new THREE.Vector3()), dir = (this.tmp9 ??= new THREE.Vector3());
     for (let k = 0; k < PODS; k++) {
       const q = u.last[k];
       for (let n = 1; n <= steps; n++) {
@@ -719,10 +720,11 @@ export class Stage {
       }
       podAt(d, k, d.age, this.terrain, p);
       if (p.t >= 0.05 && !(u.out ??= new Set()).has(k)) { if (p.t < 1) fx.podOut(p.x, p.y, p.z, d.v * Math.sin(d.h), -d.v * Math.cos(d.h), !u.out.size); u.out.add(k); }
-      position.setXYZ(k, p.x, p.y, p.z); aSize.setX(k, clamp(0.2 + p.t * 2, 0.2, 1)); // small enough for its tube, then at full glow
-      aGlow.setX(k, clamp(p.t * 6 + 0.1, 0, 1) * d.f * (0.8 + 0.2 * Math.sin(this.time * (17 + k) + k * 2)));
+      podAt(d, k, d.age + 0.05, this.terrain, next); muzzle(d, k, out); // it lies in line with its tube at first, then turns the way it goes
+      dir.set(next.x - p.x, next.y - p.y, next.z - p.z).normalize().lerp(out, clamp(1 - p.t / 0.8, 0, 1));
+      u.pose(k, p, dir, clamp(p.t * 6 + 0.1, 0, 1) * d.f * (0.8 + 0.2 * Math.sin(this.time * (17 + k) + k * 2)));
     }
-    position.needsUpdate = aGlow.needsUpdate = aSize.needsUpdate = true;
+    u.done();
     u.age = Math.max(u.age, d.age);
   }
 

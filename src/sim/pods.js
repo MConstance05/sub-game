@@ -44,6 +44,8 @@ export function podAt(d, k, age, terrain, out = {}) {
   out.t = since;
   return out;
 }
+// The way its tube points, as a unit vector. `out` is anything with x, y and z
+export const muzzle = (d, k, out) => turned(Math.sign(DECOYS[k % DECOYS.length][0]) * AWAY[0], AWAY[1], AWAY[2], d.h + (d.w ?? 0) * leaves(((d.id ?? d.i) % 997) * 13 + k, k), d.p ?? 0, d.r ?? 0, out);
 const A = {}, B = {};
 // A place on the boat, turned with it as the model is: rolled, pitched, then headed
 export function turned(x, y, z, h, p, r, o) {

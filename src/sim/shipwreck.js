@@ -99,4 +99,4 @@ export function toShip(t) {
 }
 
 // The part of it that a player's game needs for drawing: fv is the fire, ht the holes, br the break and fo how far it has folded
-export const shipSeen = (q) => ({ ...(q.war ? { w: 1, gy: Math.round(q.gunAt * 100) / 100, ru: Math.round(q.rud * 100) / 100, ...(q.pad ? { hd: 1 } : {}) } : {}), r: Math.round(q.roll * 1000) / 1000, hl: Math.round(q.hull), ...(q.hits.length ? { ht: q.hits } : {}), ...(q.fire > 0 ? { fv: Math.round(q.fire * 20) / 20 } : {}), ...(q.cut !== null ? { br: q.cut, fo: Math.round(q.fold * 1000) / 1000 } : {}), ...(q.lost ? { lo: 1 } : {}) });
+export const shipSeen = (q) => ({ ...(q.war ? { w: 1, gy: Math.round(q.gunAt * 100) / 100, ru: Math.round(q.rud * 100) / 100, ...(q.pad ? { hd: 1 } : {}) } : {}), r: Math.round(q.roll * 1000) / 1000, hl: Math.round(q.hull), ...(q.hits.length ? { ht: [...q.hits] } : {}), ...(q.fire > 0 ? { fv: Math.round(q.fire * 20) / 20 } : {}), ...(q.cut !== null ? { br: q.cut, fo: Math.round(q.fold * 1000) / 1000 } : {}), ...(q.lost ? { lo: 1 } : {}) });
