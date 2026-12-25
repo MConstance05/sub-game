@@ -24,6 +24,7 @@ import { createBreakup } from './breakup.js';
 import { createEffects } from './effects.js';
 import { createWarmUp } from './warm.js';
 import { createDeepNuke, rideSea } from './deepnuke.js';
+import { createFlares } from './flares.js';
 
 const ABOVE = { fog: [0.75, 0.82, 0.87], up: [0.4, 0.6, 0.8] };
 const SHALLOW = { fog: [0.055, 0.33, 0.43], up: [0.2, 0.6, 0.7] };
@@ -69,7 +70,7 @@ export class Stage {
     this.survey = createSurvey(this.scene, terrain, seabed.userData.rocks);
     this.echoes = createEchoes(this.scene, terrain, this.sonar);
     await step(0.85, 'Mixing the bubbles');
-    this.effects = createEffects(this.scene, terrain); this.deepNuke = createDeepNuke(this.scene, this.effects, terrain);
+    this.effects = createEffects(this.scene, terrain); this.deepNuke = createDeepNuke(this.scene, this.effects, terrain); this.torches = createFlares(this.scene, this.effects);
     this.breakup = createBreakup(this);
 
     this.waterline = createWaterline(this.renderer);
@@ -78,7 +79,7 @@ export class Stage {
     this.focus = new THREE.Vector3();
     this.shake = 0;
     this.objects = new Map();
-    this.adrift = []; this.wrecks = []; this.debris = []; this.scraps = []; this.flotsam = []; this.sparks = []; this.shells = []; this.streams = []; this.volleys = []; this.bursts = []; this.gone = new Set(); this.kill = this.chase = null; // chase: the torpedo or missile the camera is following
+    this.adrift = []; this.wrecks = []; this.debris = []; this.scraps = []; this.flotsam = []; this.shells = []; this.streams = []; this.volleys = []; this.bursts = []; this.gone = new Set(); this.kill = this.chase = null; // chase: the torpedo or missile the camera is following
     this.rocket = new THREE.PointLight(0xffa860, 0, 420, 1.2); this.scene.add(this.rocket);
     this.time = 0;
     this.scale = 1;
@@ -117,7 +118,7 @@ export class Stage {
 
   discard(o) { this.scene.remove(o); o.userData.dispose?.(); if (o.isPoints) o.geometry.dispose(); }
   clear() {
-    this.deepNuke?.clear();
+    this.deepNuke?.clear(); this.torches?.clear();
     for (const o of this.objects.values()) this.discard(o);
     this.objects.clear();
     for (const w of this.wrecks) if (w.o) { this.scene.remove(w.o); w.o.userData.dispose(); }
@@ -125,7 +126,7 @@ export class Stage {
     for (const b of this.debris) this.scene.remove(b.o);
     for (const b of this.scraps) this.scene.remove(b.o);
     for (const b of this.flotsam) this.scene.remove(b.o);
-    this.flotsam = []; this.sparks = []; this.shells = []; this.streams = []; this.volleys = []; this.bursts = [];
+    this.flotsam = []; this.shells = []; this.streams = []; this.volleys = []; this.bursts = [];
     for (const a of this.adrift) this.discard(a.o);
     this.adrift = []; this.debris = []; this.scraps = []; this.gone.clear(); this.scan = this.kill = this.chase = this.chaseFrom = this.scanFrom = this.killFrom = this.chaseEnd = null; this.shake = this.rocketOn = this.nextChirp = 0;
     this.effects.clear(); this.clearDots(); this.waterline.clear(); this.side = 0;
@@ -289,7 +290,7 @@ export class Stage {
         fx.emit('tracer', from.x, from.y, from.z, (to.x - from.x + r(w)) / T, (to.y - from.y + r(w)) / T, (to.z - from.z + r(w)) / T, 0.8, T * 1.15, 0, 1);
         if (s.made % 5 === 0) { fx.emit('fire', from.x, from.y, from.z, r(3), r(3), r(3), 1.3, 0.08, 1, 1); fx.emit('smoke', from.x, from.y, from.z, r(3), 1, r(3), 0.8, 1.6, 2, 0.25); }
       }
-      return s.t < 1.45;
+      return s.t < 1.2;
     });
   }
   overboard(x, z, count, spread) {
@@ -603,18 +604,8 @@ export class Stage {
       s.t += this.step ?? 0.016; return s.t < 1.1;
     });
   }
-  // Flares thrown out to both sides: hot white points that drop away trailing smoke
-  flares(e) {
-    for (let i = 0; i < 12; i++) { const s = i % 2 ? 1 : -1, v = 13 + Math.random() * 12, back = 4 + i * 1.5; this.sparks.push({ x: e.x, y: e.y, z: e.z, vx: Math.cos(e.h) * s * v - Math.sin(e.h) * back, vy: 5 + Math.random() * 5, vz: Math.sin(e.h) * s * v + Math.cos(e.h) * back, t: -i * 0.09 }); }
-    this.effects.flash(e.x, e.y, e.z, 26000, 0.8, 0xfff0d0);
-  }
-  burnFlares(dt) {
-    this.sparks = this.sparks.filter((b) => {
-      if ((b.t += dt) < 0) return true; const d = Math.exp(-dt * 0.9); b.vx *= d; b.vz *= d; b.vy -= 7 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-      if (b.y < 0 || b.t > 4.5) return false;
-      this.effects.emit('glow', b.x, b.y, b.z, b.vx, b.vy, b.vz, 3.4 + Math.random() * 2, 0.09, 0, 1); if (Math.random() < dt * 40) this.effects.emit('smoke', b.x, b.y, b.z, 0.6, 0.6, 0, 0.8, 3.5, 1.8, 0.45); return true;
-    });
-  }
+  // The aircraft goes on while its flares leave it one after another
+  flares(e) { const key = 'A' + e.i; this.torches.start(e, () => { const o = this.objects.get(key); return o && { x: o.position.x, y: o.position.y, z: o.position.z, h: -o.rotation.y, v: e.v }; }); }
   crash(e) {
     const v = (this.tmp11 ??= new THREE.Vector3()).set(0, 1, 0), big = e.k === 'plane';
     this.scatter({ x: e.x, y: Math.max(1, e.y), z: e.z }, big ? 16 : 9, big ? 2.6 : 1.4, v, 24); this.effects.explosion(e.x, e.y + 2, e.z, 'deck'); if (e.w) { this.effects.splash(e.x, e.z, big ? 0.9 : 0.5); this.effects.foamPatch(e.x, e.z, 26, 60); }
@@ -777,7 +768,7 @@ export class Stage {
     for (const [k, o] of this.objects) if (!seen.has(k)) { this.objects.delete(k); if (o.userData.out > 0.15) this.adrift.push({ o, left: 14 }); else this.discard(o); }
     this.adrift = this.adrift.filter((a) => { if ((a.left -= dt) <= 0) this.discard(a.o); else a.o.userData.follow(null, null, a.o.userData.out, 0, dt, this.floorAt); return a.left > 0; });
 
-    this.drift(dt); this.float(dt); this.burnFlares(dt); this.drawFire(dt, state?.ml);
+    this.drift(dt); this.float(dt); this.drawFire(dt, state && [...state.ml, ...(state.hf ?? [])]);
     this.breakup.update(dt);
     for (const w of [...this.wrecks]) if (w.crush) this.crushStep(w, dt);
     this.wrecks = this.wrecks.filter((w) => {
@@ -816,6 +807,7 @@ export class Stage {
     this.under = this.camera.position.y < waveHeight(this.camera.position.x, this.camera.position.z, this.time);
     this.waterline.update(dt, this.camera, this.time, (up) => this.crossed(up));
     this.light(); { const n = this.deepNuke, was = n.on ? n.t : -1; n.update(dt, this.camera, this.under); if (n.on) for (const [what, at] of [['strike', n.striking], ['burst', n.surfacing]]) if (was < at && n.t >= at) this.onDeep?.(what, n.at); }
+    this.torches.update(dt, this.camera, this.under, (x, z) => waveHeight(x, z, this.time));
     fx.update(dt, this.renderer.domElement.height, this.camera.fov, this.under, { low: 22, medium: 32, high: 44 }[this.quality] ?? 32);
     this.surf(dt);
   }

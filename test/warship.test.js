@@ -52,14 +52,22 @@ test('torpedoes sink it, and in practice another one comes', async () => {
   assert.ok(q.lost); assert.equal(warship(g), null); const ev = run(120); assert.ok(has(ev, 'shipSunk')); assert.ok(q.y < -30);
   assert.equal(warship(g), null); g.practice = true; run(WARSHIP.again + 5); assert.ok(warship(g));
 });
-test('its close-in guns stop some missiles but not all', async () => {
+test('its close-in guns stop most missiles but not all', async () => {
   let down = 0, hit = 0;
   for (let seed = 1; seed < 26; seed++) {
     const { g, q, a, run } = await meet({ seed, away: 1500, y: -20 }); q.known.add('a'); a.missileCd = 0;
     g.fireMissile(a, { x: q.x, z: q.z - 60, depth: 4, lock: `f${q.id}` }); const ev = run(16, () => { q.v = 0; q.hdg = 0; q.aware = 0; });
     if (has(ev, 'guarded')) down++; if (ev.some((e) => e.e === 'shipHit')) hit++;
   }
-  assert.ok(down > 4 && hit > 4, `${down} shot down, ${hit} hit`);
+  assert.ok(down >= 18 && hit > 0, `${down} shot down, ${hit} hit`);
+});
+test('they fire on Hellfires too, and a second burst follows a miss', async () => {
+  let bursts = 0, down = 0;
+  for (let seed = 1; seed < 21; seed++) {
+    const { g, q, run } = await meet({ seed, away: 2400, y: -200 }), m = { id: 9000, owner: 'a', target: q, sub: false, x: 0, y: 60, z: -900, hdg: Math.PI, pitch: 0, v: 200, t: 0 }; g.fires.push(m);
+    const ev = run(8, () => { q.v = 0; q.hdg = 0; }), n = ev.filter((e) => e.e === 'guard' && e.m === 9000).length; bursts = Math.max(bursts, n); down += has(ev, 'guarded');
+  }
+  assert.ok(bursts > 1 && down >= 10, `${bursts}, ${down}`);
 });
 test('each close-in gun takes on one missile at a time, so several at once get through', async () => {
   let through = 0;

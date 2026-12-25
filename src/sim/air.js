@@ -262,7 +262,7 @@ function moveSam(g, m, dt) {
   const near = Math.hypot(q.x - m.x, q.y - m.y, q.z - m.z);
   if (!m.flare && !m.tried && near < M.warned && m.target.flares > 0) { // it throws out flares, which may or may not draw the missile off
     m.tried = true; const h = m.target; h.flares--; const fooled = g.random() < HELI.dodge;
-    g.emit({ e: 'flares', x: r1(h.x), y: r1(h.y), z: r1(h.z), h: r3(h.hdg) });
+    g.emit({ e: 'flares', i: h.id, k: h.kind, v: r1(h.v), x: r1(h.x), y: r1(h.y), z: r1(h.z), h: r3(h.hdg) });
     if (fooled) { m.flare = { x: h.x - Math.sin(h.hdg) * 24 + Math.cos(h.hdg) * 26, y: h.y - 6, z: h.z + Math.cos(h.hdg) * 24 + Math.sin(h.hdg) * 26 }; g.emit({ e: 'samFooled', own: m.owner, k: h.kind }, [m.owner, h.owner]); return; }
   }
   if (near < M.fuse + step * 0.6) {
