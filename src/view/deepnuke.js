@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { SUN, shared, daylight, GREAT, GREAT_GLSL, greatAt, closeNet, startGreat, endGreat, waveHeight } from './water.js';
 import { billows, soft } from './nuclear.js';
+import { DEEPPACE } from '../sim/constants.js';
 
 export const DEEP = { radius: 200, swell: 6.25, last: 82, blinding: 700, dazzle: 3000, reach: 600 }; // metres the hollow reaches, seconds until it has fallen in, seconds in all, metres within which the screen goes white all over, metres beyond which it does not, metres within which it does harm
 const K = DEEP.radius / 130, C = 5, PACE = C / DEEP.swell, SHOCK = 420, // it is all worked out for a hollow of 130 m that takes 5 s, then drawn K times bigger and PACE times as fast
@@ -431,7 +432,8 @@ export function createDeepNuke(scene, effects, terrain) {
   const all = [glare, siltFar, bright, clear, siltNear, gas, plume, burst, spray, fizz, specks, veil];
   const lamp = new THREE.PointLight(0x8fd2ff, 0, 1400, 1.1); scene.add(lamp);
   const at = new THREE.Vector3(), rand = (a, b) => a + Math.random() * (b - a), ball = () => { const a = Math.random() * 6.2832, y = rand(-1, 1), s = Math.sqrt(1 - y * y); return [Math.cos(a) * s, y, Math.sin(a) * s]; };
-  let t = -1, on = false, kind = 'bright', hug = 0, foot = -999, waved = false;
+  let t = -1, real = -1, on = false, // t runs through the script at the pace of DEEPPACE, `real` is seconds, and the shock waves go by that
+    kind = 'bright', hug = 0, foot = -999, waved = false;
   const over = { scene: new THREE.Scene(), cam: new THREE.Camera(), v: new THREE.Vector3() };
   const flat = (uniforms, fragmentShader, more) => { const o = new THREE.Mesh(square, new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms, vertexShader: 'varying vec2 vN; void main() { vN = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader, ...more })); o.frustumCulled = false; over.scene.add(o); return o; };
   const bend = flat({ uAir: { value: null }, uAt: { value: new THREE.Vector3() }, uRing: { value: new THREE.Vector4() }, uAspect: { value: 1 } }, /* glsl */ `varying vec2 vN; uniform sampler2D uAir; uniform vec3 uAt; uniform vec4 uRing; uniform float uAspect;
@@ -451,22 +453,22 @@ export function createDeepNuke(scene, effects, terrain) {
       for (let i = 0; i < 90; i++) { const [a, b, c] = ball(), v = rand(20, 90); effects.emit('cloud', at.x + a * 68, at.y + 30 * hug + Math.abs(b) * 68, at.z + c * 68, a * v * 1.3, Math.abs(b) * v * 1.3, c * v * 1.3, rand(20, 50), rand(3, 7), 1.7, 0.16); }
     }],
   ];
-  let climb = 0, bits = []; const strikeAt = () => C + climb * PACE, surfaceAt = () => strikeAt() + PUSH * PACE, from = () => at.y + 40 * hug; // where the plume starts from
+  let climb = 0, bits = []; const strikeAt = () => C + climb * PACE, surfaceAt = () => strikeAt() + PUSH * PACE, from = () => at.y + 40 * hug, FELL = DEEP.swell / DEEPPACE.fall, realAt = (q) => FELL + (q - C) / PACE / DEEPPACE.climb, paceAt = (q) => (q < C ? DEEPPACE.fall : q < surfaceAt() ? DEEPPACE.climb : 1 + (DEEPPACE.climb - 1) * Math.exp((surfaceAt() - q) / 0.25)); // FELL: seconds until it has fallen in. where the plume starts from
   return {
-    at, get t() { return t < 0 ? t : t / PACE; }, get on() { return on; }, get R() { return on ? K * pushAt(t) : 0; }, get striking() { return strikeAt() / PACE; }, get surfacing() { return surfaceAt() / PACE; }, get dome() { return hug; },
+    at, get t() { return real; }, get fallen() { return FELL; }, get on() { return on; }, get R() { return on ? K * pushAt(t) : 0; }, get striking() { return realAt(strikeAt()); }, get surfacing() { return realAt(surfaceAt()); }, get dome() { return hug; },
     // Builds its programs ahead of time, so that the first blast does not freeze the picture
     async warm(renderer, camera) { startGreat(at.x, at.z); endGreat(); surveyGround(terrain, at); grab(renderer); bend.material.uniforms.uAir.value = copy.value; for (const o of all) o.visible = true; await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(over.scene, over.cam)]); renderer.render(scene, camera); for (const o of all) o.visible = false; },
     // Where something that was at p before the blast has been carried to
     carry(p, out) { const d = out.copy(p).sub(at), r = d.length() || 1; return d.multiplyScalar(Math.cbrt(r ** 3 + this.R ** 3) / r).add(at); },
     // kind: 'bright' for the dome of pale light, 'clear' for the hollow of air
     start(x, y, z, how = 'bright') {
-      at.set(x, y, z); t = 0; on = true; kind = how; waved = false; shared.uReach.value = 500; events.forEach((e) => (e.done = false)); surveyGround(terrain, at); closeNet(true);
+      at.set(x, y, z); t = real = 0; on = true; kind = how; waved = false; shared.uReach.value = 500; events.forEach((e) => (e.done = false)); surveyGround(terrain, at); closeNet(true);
       foot = terrain ? (terrain.heightAt(x, z) - y) / K : -999; hug = soft(1.1, 0.35, -foot / 130); climb = planPlume(path, -from());
       bits = Array.from({ length: PLUME.bits }, (_, i) => ({ born: climb * (0.16 + 0.68 * (i + Math.random() * 0.7) / PLUME.bits), turn: i * 2.4 + Math.random(), size: rand(0.12, 0.22), lag: rand(0.35, 0.6), low: rand(-0.45, 0.15) }));
     },
-    clear() { shared.uShock.value.w = shared.uShockTwo.value.x = 0; on = false; t = -1; for (const o of all) o.visible = false; lamp.intensity = 0; shared.uFlare.value.w = 0; shared.uReach.value = 190; shared.uDeepGlow.value.z = shared.uMound.value.z = shared.uWhite.value = shared.uCrack.value = shared.uSlam.value.y = 0; if (waved) endGreat(); closeNet(false); waved = false; },
+    clear() { shared.uShock.value.w = shared.uShockTwo.value.x = 0; on = false; t = real = -1; for (const o of all) o.visible = false; lamp.intensity = 0; shared.uFlare.value.w = 0; shared.uReach.value = 190; shared.uDeepGlow.value.z = shared.uMound.value.z = shared.uWhite.value = shared.uCrack.value = shared.uSlam.value.y = 0; if (waved) endGreat(); closeNet(false); waved = false; },
     update(dt, camera, under, steps = 56) {
-      if (!on) return; dt *= PACE; t += dt; if (t > DEEP.last * PACE) { this.clear(); return; }
+      if (!on) return; real += dt; const slow = dt * PACE, t0 = t; for (let left = slow; left > 1e-6;) { const k = paceAt(t), edge = t < C ? C : t < surfaceAt() ? surfaceAt() : 1e9, q = Math.min(left * k, edge - t + 1e-7); t += q; left -= q / k; } dt = t - t0; if (t > DEEP.last * PACE) { this.clear(); return; }
       for (const e of events) if (!e.done && t >= e[0]) { e.done = true; e[1](); }
       const R = cavityAt(t), s = t - C, L = lightAt(t, kind), out = Math.min(1, t / C), f = frothAt(s), since = Math.max(0, s) / PACE, start = from(), swell = shared.uMound.value.z;
       const mid = s <= 0 ? at.y : since < climb ? start + along(path, since, 0) : start + along(path, climb, 0) + domeAt(Math.min(since - climb - PUSH, 0.9)) - domeAt(-PUSH) + 24 * soft(0, 1.3, since - climb); // once it has struck, it goes up with the water it is pushing
@@ -497,16 +499,16 @@ export function createDeepNuke(scene, effects, terrain) {
           for (let i = 0; i < 700; i++) { const a = Math.random() * 6.2832, v = rand(30, 150), c = Math.cos(a), z = Math.sin(a), r = rand(10, 45); effects.emit('bubble', at.x + c * r, sky * 0.5 - rand(4, 26), at.z + z * r, c * v, rand(-34, 10), z * v, rand(0.2, 0.8), rand(2, 5), 1.1, 0.6); }
           for (let i = 0; i < 60; i++) { const a = Math.random() * 6.2832, v = rand(25, 85), c = Math.cos(a), z = Math.sin(a); effects.emit('cloud', at.x + c * 30, -rand(6, 22), at.z + z * 30, c * v, rand(-16, 2), z * v, rand(14, 30), rand(2.5, 5), 1.3, 0.16); } }
         shared.uSlam.value.set(h > -0.12 ? 30 + 310 * (1 - Math.exp(-(h + 0.12) / 1.2)) : 0, soft(-0.12, 0.18, h) * (1 - soft(2.5, 9, h))); }
-      this.above(dt, L, s, under);
+      this.above(dt, L, s, under, slow);
     },
     // What is seen from above
-    above(dt, L, s, under) {
-      const first = -at.y / SHOCK, second = C + first, S = surfaceAt(), a = t - first, b = t - second, e = (t - S) / PACE, glow = shared.uDeepGlow.value, mound = shared.uMound.value;
-      shared.uShock.value.set(at.x, at.z, -at.y, Math.max(0, t) * SHOCK); shared.uShockTwo.value.set(Math.max(0, t - C) * SHOCK, 0.38);
+    above(dt, L, s, under, slow) {
+      const now = real * PACE, first = -at.y / SHOCK, second = FELL * PACE + first, S = surfaceAt(), a = now - first, b = now - second, e = (t - S) / PACE, glow = shared.uDeepGlow.value, mound = shared.uMound.value;
+      shared.uShock.value.set(at.x, at.z, -at.y, Math.max(0, now) * SHOCK); shared.uShockTwo.value.set(Math.max(0, now - FELL * PACE) * SHOCK, 0.38);
       glow.set(at.x, at.z, Math.min(1.5, L * 0.62), 320 + 170 * Math.min(1, L));
       const lift = (q, k) => (q > 0 && q < 5 ? k * Math.max(0, Math.sin((q / 5) * Math.PI)) * Math.exp(-q * 0.25) : 0), crack = soft(-2.4, 0.3, e) * (1 - soft(1.5, 5, e)), // the plume pushes the sea up ahead of it into a dome, faster and faster. The crown tears white, gives way, and the shoulders sink back round what comes out
         dome = domeAt(e);
-      mound.set(at.x, at.z, lift(a, 24) + lift(b, 5) + dome, 290 - 120 * soft(-4.2, -2.4, e) + 60 * soft(-1.2, 1.0, e)); shared.uCrack.value = crack;
+      mound.set(at.x, at.z, lift(a * 1.8, 24) + lift(b * 1.8, 5) + dome, 290 - 120 * soft(-4.2, -2.4, e) + 60 * soft(-1.2, 1.0, e)); shared.uCrack.value = crack;
       if (e > 0 && !waved) { waved = true; startGreat(at.x, at.z); } // the wave that carries on across the sea
       shared.uWhite.value = Math.max(a > 0 ? 0.42 * soft(0, 0.5, a) * (1 - soft(1.2, 5, a)) : 0, b > 0 ? 0.12 * soft(0, 0.5, b) * (1 - soft(1.0, 3, b)) : 0, 0.95 * soft(0.2, 3.0, e) * (1 - 0.6 * soft(8, 26, e)));
       plume.visible = !under && a > 0 && a < 4.6 && e < 0; let u = plume.material.uniforms;
@@ -516,7 +518,7 @@ export function createDeepNuke(scene, effects, terrain) {
       burst.visible = !under && e > 0.03 && e < 40; for (const o of [burst, spray]) o.material.uniforms.uDome.value.set(mound.z, mound.w, 18 + 420 * soft(0, 2.0, e) ** 1.1); u = burst.material.uniforms; const rolled = Math.max(0, e - 5), roll = 170 + 520 * (1 - Math.exp(-rolled / 13)), rise = 30 + 74 * soft(5, 15, e);
       if (burst.visible) { u.uAt.value.set(at.x, 0, at.z); u.uE.value = e; u.uReach.value = flung; u.uTorn.value.set(1.05 * soft(7.5, 22, e), soft(6, 11, e) * (1 - soft(24, 34, e)), 1 - soft(21, 31, e), soft(4, 10, e) * 0.62 * (1 - soft(13, 25, e))); u.uRoll.value.set(roll, rise, 1.6 * (1 - Math.exp(-rolled / 12)), 0); u.uTall.value = Math.max(top * 1.05, rise * 1.9); u.uSide.value = Math.max(WIDE * 1.2 * (1 + flung * 0.36), roll + rise * 1.6); }
       spray.visible = !under && e > 0 && e < 34; u = spray.material.uniforms; if (spray.visible) { u.uAt.value.set(at.x, 0, at.z); u.uE.value = e; u.uCol.value.set(WIDE * 0.8 * (1 + flung * 0.12) * (1 - soft(12, 20, e)) + 1, top * 0.62); }
-      const hit = (q) => q > 0 && q <= dt; if (under) return;
+      const hit = (q) => q > 0 && q <= slow; if (under) return;
       // Spurts through the crown before it goes, more and more of them
       if (e > -1.3 && e < 0.7) for (let n = dt / PACE * 1500 * soft(-1.3, 0.1, e) * (1 - soft(0.3, 0.7, e)); n > 0; n--) { if (n < 1 && Math.random() > n) break; const g = Math.random() * 6.2832, r = (30 + 95 * soft(-1.3, 0.5, e)) * Math.sqrt(Math.random()), k = 1 - r / 170, c = Math.cos(g), z = Math.sin(g); effects.emit('spray', at.x + c * r, mound.z * Math.exp(-((r / mound.w) ** 3)) - 2, at.z + z * r, c * rand(2, 16), (rand(12, 34) + 60 * soft(-0.8, 0.4, e) * Math.random()) * k + 20, z * rand(2, 16), rand(4, 12), rand(1.6, 3.2), 1.6, 0.5); }
       if (hit(a) || hit(b)) { const k = hit(a) ? 1 : 0.55; for (let i = 0; i < 1500 * k; i++) { const g = Math.random() * 6.2832, r = 250 * Math.sqrt(Math.random()); effects.emit('spray', at.x + Math.cos(g) * r, 1, at.z + Math.sin(g) * r, Math.cos(g) * rand(0, 6), rand(8, 44) * (1 - (r / 270) ** 2) * k + 3, Math.sin(g) * rand(0, 6), rand(1.2, 5), rand(2.5, 6), 1.2, 0.4); } }
@@ -524,7 +526,7 @@ export function createDeepNuke(scene, effects, terrain) {
     // The shock wave and the dazzle, drawn over the finished picture. `dazzle` turns the second one down
     post(renderer, camera, under, dazzle = 1) {
       if (!on) return; const p = over.v.copy(at); p.y += 45 * hug; const dist = camera.position.distanceTo(p), f = 1 / Math.tan((camera.fov * Math.PI) / 360); p.project(camera); const ahead = p.z < 1;
-      if (under && ahead) for (const [t0, k] of [[0, 1], [C, 0.35], [strikeAt(), 0.30]]) { if (t0 > C) { p.copy(at).setY(0).project(camera); if (p.z >= 1) continue; } const r = (t - t0) * SHOCK; if (r < 14 || r > dist * 0.985) continue; const ring = (f * r) / Math.sqrt(dist * dist - r * r); if (ring > 4) continue;
+      if (under && ahead) for (const [t0, k] of [[0, 1], [FELL, 0.35], [realAt(strikeAt()), 0.30]]) { if (t0 > FELL) { p.copy(at).setY(0).project(camera); if (p.z >= 1) continue; } const r = (real - t0) * PACE * SHOCK; if (r < 14 || r > dist * 0.985) continue; const ring = (f * r) / Math.sqrt(dist * dist - r * r); if (ring > 4) continue;
         const u = bend.material.uniforms; u.uAir.value = grab(renderer); u.uAt.value.copy(p); u.uAspect.value = camera.aspect; u.uRing.value.set(ring, 0.025 + 0.03 * ring, 0.05 * k * Math.min(1, 160 / r + 0.25), (t0 ? 0.05 : 0.22) * Math.min(1, 120 / r)); pass(renderer, bend); }
       const W = dazzleAt(dist) * dazzle * (under ? 1 : 0.35), hold = 0.15 + 0.45 * W, w = W * Math.exp(-Math.max(0, t - hold) / (0.3 + 0.85 * W));
       if (w > 0.0001) { const u = blind.material.uniforms; u.uW.value = w; u.uAspect.value = camera.aspect; if (ahead) u.uAt.value.set(clamp(p.x, -1.6, 1.6), clamp(p.y, -1.6, 1.6)); else u.uAt.value.set(0, 0); pass(renderer, blind); }

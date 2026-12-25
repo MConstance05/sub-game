@@ -7,7 +7,6 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
 import { planFlight, hitsLand, SINK } from './sim/flight.js';
-import { DEEP } from './view/deepnuke.js';
 import { MOST, KINDS as FIGHTERS, WEAPONS, START, cleanRules, describe } from './sim/rules.js';
 import { WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, torpedoOf, TOMAHAWK, NEEDLE, needleTime, WIRE, MINE, COVER, SATELLITE, SUB, TORPEDO, MISSILE, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
@@ -461,7 +460,7 @@ function onEvent(e) {
       if (e.k === 'deep') { // the flash and the push at once, the crash of the bubble falling in later
         stage.deepNuke.start(e.x, e.y, e.z, 'clear');
         const c = stage.camera.position, d = Math.hypot(c.x - e.x, c.y - e.y, c.z - e.z), jolt = (k) => { stage.shake = Math.max(stage.shake, clamp(1.9 - d / 700, 0.2, 1.8) * k); }, p = sound.at(e.x, e.y, e.z, 4200), then = round;
-        sound.nuclear(p, d); jolt(1); setTimeout(() => { if (round === then) { sound.implode(sound.at(e.x, e.y, e.z, 2600)); jolt(0.7); } }, DEEP.swell * 1000 + Math.min(1500, d / 1.5));
+        sound.nuclear(p, d); jolt(1); setTimeout(() => { if (round === then) { sound.implode(sound.at(e.x, e.y, e.z, 2600)); jolt(0.7); } }, stage.deepNuke.fallen * 1000 + Math.min(1500, d / 1.5));
         break;
       }
       if (e.k === 'nuclear') {

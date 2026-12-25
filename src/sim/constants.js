@@ -173,16 +173,18 @@ export function deepWaveAt(r, age) { // 0 to 1, how much of its full height stan
   return Math.min(1, age / W.build) * Math.exp(-Math.max(0, R - 230) / 1000) * Math.min(1, (W.reach - R) / 500) * Math.exp(-((u / (u > 0 ? W.front : W.back)) ** 2));
 }
 export const shipWaveDamage = (distance) => { const W = DEEPWAVE; return distance > W.near ? 0 : distance <= W.core ? 100 : W.harm[0] + (W.harm[1] - W.harm[0]) * ((distance - W.core) / (W.near - W.core)); };
+// The blast was first drawn slower than this. How many times as fast it now falls in, and as fast what is left climbs until it breaks out
+export const DEEPPACE = { fall: 1.8, climb: 2.3 };
 // Seconds from a deep blast until it breaks out at the surface: it falls in, and then what is left climbs. It follows PLUME, PUSH and
 // domeAt in deepnuke.js. y: height of the blast (negative). ground: height of the sea floor under it
 export function surfacesAfter(y, ground) {
   const ease = (a, b, x) => { const q = clamp((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); }, depth = -(y + 40 * ease(1.1, 0.35, (y - ground) / 200)), fallen = 6.25, push = 1.1; let up = 0;
   for (let i = 0; i < 400; i++) {
     const t = i * 0.1, done = Math.min(1, up / Math.max(30, depth - 24)), R = 77 * (1 - Math.exp(-(t + 0.1) / 0.5)) * (1 + 0.12 * Math.exp(-t / 2.4) * Math.cos(t * 2.3)) * (1 - 0.56 * done);
-    if (i && up + R * 1.5 > depth + 74 * (3.1 / 4.2) ** 3) return fallen + t + push;
+    if (i && up + R * 1.5 > depth + 74 * (3.1 / 4.2) ** 3) return fallen / DEEPPACE.fall + (t + push) / DEEPPACE.climb;
     up += 35 * (1 - Math.exp(-t / 1.1)) * (1 - 0.4 * done + 1.7 * ease(0.72, 1, done)) * 0.1;
   }
-  return fallen + 40 + push;
+  return fallen / DEEPPACE.fall + (40 + push) / DEEPPACE.climb;
 }
 export function nuclearDamage(distance, depth) {
   if (distance > ICBM.radius || depth >= ICBM.safe) return 0;

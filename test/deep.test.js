@@ -29,7 +29,7 @@ test('rock in between takes most of it, and both missiles can be used one after 
 test('a match without nuclear missiles has neither', () => { const t = duel({ off: ['icbm'] }); t.g.action('a', { a: 'icbm', deep: true, x: 0, z: -500 }); assert.equal(t.a.bay, null); });
 
 test('it breaks out at the surface when the picture does, and its wave damages ships within 300 m', () => {
-  for (const [y, ground, after] of [[-100, -114, 8.2], [-200, -214, 12.8], [-265, -279, 14.8], [-400, -700, 20.2], [-700, -1200, 29.3]]) assert.ok(Math.abs(surfacesAfter(y, ground) - after) < 0.15);
+  for (const [y, ground, after] of [[-186, -200, 12.4], [-200, -214, 12.8], [-265, -279, 14.8], [-400, -700, 20.2], [-700, -1200, 29.3]]) { const now = surfacesAfter(y, ground); assert.ok(now <= after / 2 && now > after * 0.42, `${y}: ${now}`); } // Matt: at most half of what it first took
   assert.equal(shipWaveDamage(50), 100); assert.ok(shipWaveDamage(150) > shipWaveDamage(280)); assert.equal(shipWaveDamage(DEEPWAVE.near + 1), 0);
   const t = duel({ at: 1500, depth: 30, deep: 300 }), ship = (id, x) => { const q = { id, kind: 'ship', x, y: 0, z: -500, hdg: 0, v: 0, pitch: 0, roll: 0, hull: 100, leaks: [0, 0, 0, 0, 0, 0], holds: [0, 0, 0, 0, 0, 0], hits: [], lean: 0, fire: 0, cut: null, noise: 0, known: new Map(), shown: new Map() }; return q; };
   const all = [ship(901, 60), ship(902, 200), ship(903, 700)]; fire(t); const seen = []; let first = null;

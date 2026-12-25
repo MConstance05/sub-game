@@ -796,7 +796,7 @@ export class Stage {
     else if (camTarget) { this.chaseFrom = null; this.moveCamera(dt, this.lifted(camTarget, state?.me)); }
     this.eyeAt = camTarget;
     const ride = this.kill ? !this.kill.over && this.kill.last : this.chase && !this.chase.over && !this.chase.mine && this.chase;
-    if (ride && ride.y < 0 && this.time > (this.nextChirp ?? 0)) { // the torpedo's own seeker lights its way
+    if (ride && ride.y < 0 && !ride.dp && this.time > (this.nextChirp ?? 0)) { // the torpedo's own seeker lights its way
       this.nextChirp = this.time + 1.5; this.sonar.scan(ride.x, ride.y, ride.z, 420, 0.8, false);
     }
     this.sonar.update(dt, Math.abs(state?.me?.v ?? 0) / SUB.vmax);
@@ -916,10 +916,10 @@ export class Stage {
     const cam = this.camera, n = this.deepNuke, T = this.terrain, bed = T.heightAt(m.x, m.z); this.focusReady = false;
     if (Math.abs(cam.fov - 60) > 0.05) { cam.fov = 60; cam.updateProjectionMatrix(); }
     const c = (this.chaseEnd?.deep ? this.chaseEnd : null) ?? (this.chaseEnd = { deep: true, near: 1, up: this.clearSide(m, 25, Math.atan2(cos, sin), 1050, 50), ...this.clearSide(m, bed + 70, Math.atan2(cos, sin)) });
-    if (m.over && n.on && n.t > n.surfacing - 1.4) { // a cut, not a move
+    if (m.over && n.on && n.t > n.surfacing - 1) { // a cut, not a move
       const x = m.x + c.up.x * c.up.far, z = m.z + c.up.z * c.up.far; cam.position.set(x, Math.max(T.heightAt(x, z) + 12, waveHeight(x, z, this.time) + 26), z); cam.lookAt(m.x, 25 + 215 * clamp((n.t - n.surfacing) / 5, 0, 1), m.z); return;
     }
-    const sunk = clamp((-20 - m.y) / Math.max(40, -20 - bed), 0, 1), far = 70 + (Math.max(320, c.far) - 70) * clamp((sunk - 0.25) / 0.65, 0, 1) ** 1.4, x = m.x + c.x * far, z = m.z + c.z * far, climb = m.over && n.on ? clamp((n.t - 7) / Math.max(1, n.surfacing - 8), 0, 1) : 0;
+    const sunk = clamp((-20 - m.y) / Math.max(40, -20 - bed), 0, 1), far = 70 + (Math.max(320, c.far) - 70) * clamp((sunk - 0.25) / 0.65, 0, 1) ** 1.4, x = m.x + c.x * far, z = m.z + c.z * far, climb = m.over && n.on ? clamp((n.t - n.fallen) / Math.max(1, n.surfacing - n.fallen - 1), 0, 1) : 0;
     const y = clamp(m.y + 10 + 60 * (far / 480) + (-m.y * 0.45) * climb, T.heightAt(x, z) + 8, -9), want = (this.tmp2 ??= new THREE.Vector3()).set(x, y, z);
     if (c.near) { cam.position.copy(want); c.near = 0; } else cam.position.lerp(want, 1 - Math.exp(-dt * 4));
     cam.position.y = Math.max(cam.position.y, T.heightAt(cam.position.x, cam.position.z) + 6);
