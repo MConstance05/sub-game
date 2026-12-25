@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Game } from '../src/sim/game.js';
+import { buildTerrain } from '../src/sim/terrain.js';
+import { WARSHIP } from '../src/sim/constants.js';
+import { warship } from '../src/sim/warship.js';
+
+const terrain = buildTerrain(), sea = { heightAt: () => -400, lineBlocked: () => false };
+const rng = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+function meet({ seed = 3, ground = sea, away = 900, y = -60, thr = 1 } = {}) {
+  const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: ground, random: rng(seed), traffic: false, war: true });
+  g.traffic = []; g.time = 0; return start(g, away, y, thr);
+}
+async function start(g, away, y, thr) {
+  const { addWarship } = await import('../src/sim/warship.js'), q = addWarship(g), a = g.subs.get('a'), b = g.subs.get('b');
+  Object.assign(q, { x: 0, z: 0, hdg: 0, course: 0 }); Object.assign(a, { x: 0, z: -away, y, orderY: y, hdg: 0, thr, v: 0 }); Object.assign(b, { x: 2300, z: 2300, y: -200, orderY: -200, thr: 1, v: 0, quietOn: true, quiet: 1 });
+  return { g, q, a, b, run(s, each) { const all = []; for (let i = 0; i < s * 30; i++) { each?.(); g.tick(1 / 30); all.push(...g.takeEvents().map((e) => e.ev)); } return all; } };
+}
+const has = (l, e) => l.some((q) => q.e === e);
+
+test('it is there only when the match has one', () => {
+  const none = new Game({ players: [{ id: 'a' }], terrain, random: rng(1), traffic: true, practice: true });
+  assert.equal(warship(none), null);
+  const g = new Game({ players: [{ id: 'a' }], terrain, random: rng(1), traffic: true, practice: true, war: true });
+  assert.ok(warship(g)); assert.ok(terrain.heightAt(warship(g).x, warship(g).z) < -WARSHIP.draught);
+});
+test('it patrols without running aground', () => {
+  for (const seed of [1, 2, 3]) {
+    const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain, random: rng(seed), traffic: true, war: true });
+    for (const s of g.subs.values()) { s.thr = 1; s.v = 0; s.quietOn = true; }
+    for (let i = 0; i < 30 * 240; i++) { g.tick(1 / 30); const q = warship(g); if (q && i % 30 === 0) assert.ok(terrain.heightAt(q.x, q.z) < -WARSHIP.draught, `aground at ${g.time}`); }
+    assert.ok(warship(g).v > 2);
+  }
+});
+test('a loud boat is heard, pinged and shot at', async () => {
+  const { g, a, run } = await meet({ away: 1000 }), ev = run(110, () => { a.thr = 3; });
+  assert.ok(has(ev, 'warPing')); assert.ok(has(ev, 'asroc') || has(ev, 'warTube')); assert.ok(has(ev, 'warDrop'));
+  assert.ok(g.traffic.find((q) => q.war).known.has('a'), 'its ping gives it away');
+});
+test('a silent boat lying still at a distance is left alone', async () => {
+  const { a, run } = await meet({ away: 900, y: -200 }); a.quietOn = true; a.quiet = 1;
+  const ev = run(60); assert.ok(!has(ev, 'warPing') && !has(ev, 'asroc') && !has(ev, 'gun'));
+});
+test('it shells boats on the surface, and they are safe below it', async () => {
+  const one = await meet({ away: 1200, y: -4 }), up = one.run(90); assert.ok(has(up, 'gun') && has(up, 'shell')); assert.ok(up.some((e) => e.e === 'hit' && e.k === 'gun'));
+  const two = await meet({ away: 1200, y: -40 }); assert.ok(!has(two.run(90), 'gun'));
+});
+test('torpedoes sink it, and in practice another one comes', async () => {
+  const { hitShip } = await import('../src/sim/shipwreck.js'), { g, q, run } = await meet();
+  hitShip(g, q, { x: 10, y: -4, z: -30 }, 'torpedo', 'a'); assert.ok(q.hull > 0 && q.hull < 100);
+  hitShip(g, q, { x: 10, y: -4, z: 60 }, 'torpedo', 'a'); hitShip(g, q, { x: 10, y: -4, z: 0 }, 'torpedo', 'a');
+  assert.ok(q.lost); assert.equal(warship(g), null); const ev = run(120); assert.ok(has(ev, 'shipSunk')); assert.ok(q.y < -30);
+  assert.equal(warship(g), null); g.practice = true; run(WARSHIP.again + 5); assert.ok(warship(g));
+});
+test('its close-in guns stop some missiles but not all', async () => {
+  let down = 0, hit = 0;
+  for (let seed = 1; seed < 26; seed++) {
+    const { g, q, a, run } = await meet({ seed, away: 1500, y: -20 }); q.known.add('a'); a.missileCd = 0;
+    g.fireMissile(a, { x: q.x, z: q.z - 60, depth: 4, lock: `f${q.id}` }); const ev = run(16, () => { q.v = 0; q.hdg = 0; q.aware = 0; });
+    if (has(ev, 'guarded')) down++; if (ev.some((e) => e.e === 'shipHit')) hit++;
+  }
+  assert.ok(down > 4 && hit > 4, `${down} shot down, ${hit} hit`);
+});
+test('each close-in gun takes on one missile at a time, so several at once get through', async () => {
+  let through = 0;
+  for (let seed = 1; seed < 9; seed++) {
+    const { g, q, a, run } = await meet({ seed, away: 1500, y: -20 }); q.known.add('a');
+    for (let n = 0; n < 5; n++) { a.missileCd = 0; g.fireMissile(a, { x: q.x, z: q.z - 60, depth: 4, lock: `f${q.id}` }); }
+    const ev = run(16, () => { q.v = 0; q.hdg = 0; q.aware = 0; }); assert.ok(ev.filter((e) => e.e === 'guarded').length <= 4); if (ev.some((e) => e.e === 'shipHit')) through++;
+  }
+  assert.ok(through >= 7, `${through} of 8`);
+});

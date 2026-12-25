@@ -1,8 +1,9 @@
 // Whales and cargo ships. On passive sonar they are sounds like any other, so a captain has to work out which ones are
 // submarines: a whale calls for a while and falls silent, and a ship keeps up a steady noise on a straight course. Once a
 // captain has seen one or found it with a ping, it is marked for what it is. Practice captains take no notice of them.
-import { whole, afloat, flood, shipSeen, shipAt } from './shipwreck.js';
-import { TRAFFIC, WORLD, SUB, clamp, wrapAngle, bearingTo, seaRoom } from './constants.js';
+import { whole, afloat, flood, build, shipSeen, shipAt } from './shipwreck.js';
+import { addWarship, sailWarship } from './warship.js';
+import { TRAFFIC, WARSHIP, WORLD, SUB, clamp, wrapAngle, bearingTo, seaRoom } from './constants.js';
 
 const between = (g, [a, b]) => a + (b - a) * g.random();
 
@@ -35,35 +36,37 @@ export function startTraffic(g) {
   g.traffic = [];
   for (let i = 0; i < TRAFFIC.ship.count; i++) addShip(g, true);
   for (let i = 0; i < TRAFFIC.whale.count; i++) addWhale(g);
+  if (g.war) addWarship(g);
 }
 
 export function moveTraffic(g, dt) {
   for (const q of g.traffic) {
-    if (q.kind === 'ship') { sail(g, q, dt); if (q.hits.length || q.lost) flood(g, q, dt); continue; }
+    if (q.kind === 'ship') { if (q.war && !q.lost) sailWarship(g, q, dt); sail(g, q, dt); if (q.hits.length || q.lost) flood(g, q, dt); continue; }
     swim(g, q, dt);
   }
   const wrecks = g.traffic.filter((q) => q.down);
-  g.traffic = g.traffic.filter((q) => q.kind !== 'ship' || (q.down ? wrecks.indexOf(q) >= wrecks.length - 3 : q.left > 0 || q.lost)); // the last few wrecks stay on the sea floor
-  if (g.traffic.filter((q) => q.kind === 'ship' && !q.lost).length < TRAFFIC.ship.count && g.random() < dt / TRAFFIC.ship.wait) addShip(g, false);
+  g.traffic = g.traffic.filter((q) => q.kind !== 'ship' || (q.down ? wrecks.indexOf(q) >= wrecks.length - 3 : q.left > 0 || q.lost || q.war)); // the last few wrecks stay on the sea floor
+  if (g.traffic.filter((q) => q.kind === 'ship' && !q.war && !q.lost).length < TRAFFIC.ship.count && g.random() < dt / TRAFFIC.ship.wait) addShip(g, false);
+  if (g.war && g.practice && !g.traffic.some((q) => q.war && !q.lost) && (g.warIn = (g.warIn ?? WARSHIP.again) - dt) <= 0) { g.warIn = null; addWarship(g); }
   for (const v of g.subs.values()) listen(g, v);
 }
 
 function sail(g, q, dt) {
   if (q.down) return;
-  q.x += Math.sin(q.hdg) * q.v * dt; q.z -= Math.cos(q.hdg) * q.v * dt; q.left -= q.v * dt;
+  q.x += Math.sin(q.hdg) * q.v * dt; q.z -= Math.cos(q.hdg) * q.v * dt; if (!q.war) q.left -= q.v * dt;
   // A submarine that comes up under a ship is struck and pressed down
   for (const s of g.subs.values()) {
-    if (!s.alive || s.y < q.y - TRAFFIC.ship.draught - SUB.radius || s.y > q.y + 20) continue;
+    if (!s.alive || s.y < q.y - build(q).draught - SUB.radius || s.y > q.y + 20) continue;
     if (![-50, -25, 0, 25, 50].some((f) => inHull(q, s.x + Math.sin(s.hdg) * f, s.z - Math.cos(s.hdg) * f, SUB.radius))) continue;
-    s.vy = Math.min(s.vy, -4); s.orderY = Math.min(s.orderY, -TRAFFIC.ship.draught - SUB.radius - 6); s.blowT = 0; s.y -= 3 * dt;
+    s.vy = Math.min(s.vy, -4); s.orderY = Math.min(s.orderY, -build(q).draught - SUB.radius - 6); s.blowT = 0; s.y -= 3 * dt;
     if (s.bumpCd > 0) continue;
-    s.bumpCd = 2.5; g.hurt(s, TRAFFIC.ship.bump, null, 'collision'); g.emit({ e: 'bump', d: TRAFFIC.ship.bump }, [s.id]);
+    s.bumpCd = 2.5; g.hurt(s, build(q).bump, null, 'collision'); g.emit({ e: 'bump', d: build(q).bump }, [s.id]);
   }
 }
 // Whether a place lies inside a ship's outline, seen from above
 function inHull(q, x, z, extra = 0) {
   const dx = x - q.x, dz = z - q.z, along = dx * Math.sin(q.hdg) - dz * Math.cos(q.hdg), across = dx * Math.cos(q.hdg) + dz * Math.sin(q.hdg);
-  return Math.abs(along) < TRAFFIC.ship.length / 2 + extra && Math.abs(across) < TRAFFIC.ship.beam / 2 + extra;
+  return Math.abs(along) < build(q).length / 2 + extra && Math.abs(across) < build(q).beam / 2 + extra;
 }
 export { shipAt, shipSeen, afloat };
 
@@ -117,8 +120,8 @@ function sees(g, v, q, d) {
 }
 export function identify(g, id, q) {
   if (q.known.has(id)) return;
-  q.known.add(id); g.emit({ e: 'known', k: q.heard.get(id)?.key, id: q.kind }, [id]);
+  q.known.add(id); g.emit({ e: 'known', k: q.heard.get(id)?.key, id: q.war ? 'war' : q.kind }, [id]);
 }
 
 // What one captain hears of it all
-export const trafficHeard = (g, id) => g.traffic.flatMap((q) => { const c = q.heard.get(id); return c?.on ? [{ ...g.heardAs(c), ...(q.known.has(id) ? { id: q.kind } : {}) }] : []; });
+export const trafficHeard = (g, id) => g.traffic.flatMap((q) => { const c = q.heard.get(id); return c?.on ? [{ ...g.heardAs(c), ...(q.known.has(id) ? { id: q.war ? 'war' : q.kind } : {}) }] : []; });

@@ -8,10 +8,12 @@ import { createSubmarine, createSail, createScrap, createTorpedo, createBooster,
 import { createDrone } from './drone.js';
 import { createPlane, createHeli, createBuoy } from './aircraft.js';
 import { createShip, createWhale, createContainer } from './traffic.js';
+import { createWarship, warshipReady } from './warship.js';
 import { createArray } from './array.js';
 import { createMine } from './mine.js';
 
 const hurtShip = () => { const o = createShip(); o.userData.damage({ i: 0, ht: [[14, -5, 0, 7, 0], [0, 12, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); return o; }; // holes, the inside and both halves
+const warships = () => { if (!warshipReady()) return []; const a = createWarship(), b = createWarship(); a.userData.animate(0, {}, 0); b.userData.damage({ i: 0, ht: [[10, -3, 0, 6, 0], [0, 12, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); return [a, b]; };
 
 export function createWarmUp({ renderer, scene, camera, effects, echoes, survey, waterline }) {
   const spare = new THREE.Group(); // kept for good: a program is thrown away once nothing uses it
@@ -22,7 +24,7 @@ export function createWarmUp({ renderer, scene, camera, effects, echoes, survey,
     boat.userData.scars([[-4, 0.6, 5]]); // opens the hull, which builds the rooms inside and the torn plates
     boat.userData.bays([0, 1, 0]); boat.userData.bays([1, 1, 0]);
     boat.userData.pod([1, 1, 0, 0.7, 0]);
-    spare.add(boat, createSeaRocket(), createIcbm(), createStage(), createSail(), createScrap(), createTorpedo(), createNeedle(), createBooster(), createMissile(), createCapsule(), createDart(), createDecoy(), createArray(), hurtShip(), createContainer(), createPlane(), createHeli(), createBuoy(), createWhale(), ...effects.samples(), ...echoes.samples(), ...survey.samples(), createDrone(), createMine());
+    spare.add(boat, createSeaRocket(), createIcbm(), createStage(), createSail(), createScrap(), createTorpedo(), createNeedle(), createBooster(), createMissile(), createCapsule(), createDart(), createDecoy(), createArray(), hurtShip(), ...warships(), createContainer(), createPlane(), createHeli(), createBuoy(), createWhale(), ...effects.samples(), ...echoes.samples(), ...survey.samples(), createDrone(), createMine());
     spare.traverse((o) => { o.visible = true; o.frustumCulled = false; if (o.material) waiting.push(o.material); });
     scene.traverse((o) => { if (o.material) waiting.push(o.material); });
     waiting = [...new Set(waiting.flat())];

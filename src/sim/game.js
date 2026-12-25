@@ -8,6 +8,7 @@ import {
 import { startTraffic, moveTraffic, identify, shipAt, shipSeen, afloat, trafficHeard } from './traffic.js';
 import { airKit, airAction, moveAir, blastAir, nukeAir, sinkMine, airSeen } from './air.js';
 import { hitShip, wreckShip, toShip } from './shipwreck.js';
+import { warHears, warArms } from './warship.js';
 import { command, pickCaptain } from './captains.js';
 import { PODS, podAt } from './pods.js';
 import { planIntercept, curveAt, flown } from './intercept.js';
@@ -20,7 +21,8 @@ const r3 = (v) => Math.round(v * 1000) / 1000;
 const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
 
 export class Game {
-  constructor({ players, terrain, random = Math.random, practice = false, captains = null, ffa = false, traffic = false }) {
+  constructor({ players, terrain, random = Math.random, practice = false, captains = null, ffa = false, traffic = false, war = false }) {
+    this.war = war; // whether a destroyer is on patrol
     this.ffa = ffa; // practice where the enemies fight each other as well
     this.captains = captains; // which captain each practice enemy has; picked at random if not given
     this.terrain = terrain;
@@ -41,7 +43,7 @@ export class Game {
     this.contacts = new Map(); // viewer -> target -> contact
     this.contactTimer = 0;
     this.nextSweep = ROUND.sweepStart;
-    this.over = null; this.traffic = []; this.buoys = []; this.aircraft = []; this.sams = [];
+    this.over = null; this.traffic = []; this.shells = []; this.buoys = []; this.aircraft = []; this.sams = [];
     const turn = random() * Math.PI * 2;
     players.forEach((p, i) => this.spawn(p, turn + (i * Math.PI * 2) / players.length));
     if (practice) for (const t of PRACTICE.targets) this.spawnTarget(t);
@@ -592,7 +594,7 @@ export class Game {
     // Every hull in the way of the ping leaves a shadow on the ground behind it, also one that the ping does not find
     const shade = [...this.subs.values()].filter((o) => o !== s && o.alive && Math.hypot(o.x - s.x, o.y - s.y, o.z - s.z) < PING.range / 2 && !this.terrain.lineBlocked(s.x, s.y, s.z, o.x, o.y, o.z)).map((o) => [r1(o.x), r1(o.y), r1(o.z), r3(o.hdg), r3(o.pitch)]);
     this.emit({ e: 'ping', x: r1(s.x), y: r1(s.y), z: r1(s.z), own: s.id, ...(shade.length ? { sh: shade } : {}) }, [s.id]);
-    this.pingDrones(s);
+    this.pingDrones(s); warHears(this, s);
     for (const q of this.traffic) { // an echo with the wrong shape for a submarine
       const d = Math.hypot(q.x - s.x, q.y - s.y, q.z - s.z);
       if (d < PING.range && !this.terrain.lineBlocked(s.x, s.y, s.z, q.x, Math.min(q.y, -4), q.z)) this.delayed.push({ at: this.time + (2 * d) / PING.soundSpeed, viewer: s.id, sort: q });
@@ -692,6 +694,7 @@ export class Game {
     if (this.practice) this.respawnSunk(dt);
     this.ramming();
     if (this.traffic.length) moveTraffic(this, dt);
+    if (this.war) warArms(this, dt);
     moveAir(this, dt);
     for (const s of this.subs.values()) this.workWires(s, dt);
     for (const t of this.torpedoes) this.moveTorpedo(t, dt);
@@ -1002,7 +1005,7 @@ export class Game {
       if (this.hullPoint(s, t.x, t.y, t.z).d < SUB.radius + 3) {
         t.dead = true;
         this.boom(t, 'torpedo');
-        this.strike(s, N.damage + (this.random() * 2 - 1) * KILL_CAM.spread, t.owner, 'torpedo', 1, t);
+        this.strike(s, (t.harm ?? N.damage) + (this.random() * 2 - 1) * KILL_CAM.spread, t.owner, 'torpedo', 1, t);
         return;
       }
     }
@@ -1351,17 +1354,21 @@ export class Game {
         const near = this.sureOf(s), always = d < Math.min(near, COVER.close) || (d < near && !this.terrain.lineBlocked(v.x, v.y, v.z, s.x, s.y, s.z));
         if (always || s.exposed > 0 || (s.flare > 0 && d < ANTI.heard) || seenOnSurface) c.until = Math.max(c.until, this.time + 2.5);
         if (c.until > this.time) { c.level = 2; c.solved = 1; c.heard = { x: s.x, y: s.y, z: s.z, at: this.time }; } else if (d < r) {
-          this.listen(v, c, s, d, r); c.level = 1;
-          // What a practice captain makes of it: a guess at the distance, which bearings from different places put right
-          if (!c.solved) c.guess = 0.55 + this.random() * 0.9;
-          c.solved = Math.min(1, (c.solved || 0.001) + (dt / LISTEN.solve) * Math.min(1, 0.25 + c.loud * 1.5));
-          const far = d * ((c.guess ?? 1) + (1 - (c.guess ?? 1)) * c.solved);
-          c.heard = { x: c.fromX + Math.sin(c.way) * far, y: v.y, z: c.fromZ - Math.cos(c.way) * far, at: this.time };
+          this.workOut(v, c, s, d, r, dt);
         } else c.level = c.solved = 0;
       }
       this.hearLures(v);
       v.cover = this.cover(v);
     }
+  }
+
+  // What a captain run by the computer makes of a sound: a guess at the distance, which bearings from different places put right
+  workOut(v, c, s, d, r, dt) {
+    this.listen(v, c, s, d, r); c.level = 1;
+    if (!c.solved) c.guess = 0.55 + this.random() * 0.9;
+    c.solved = Math.min(1, (c.solved || 0.001) + (dt / LISTEN.solve) * Math.min(1, 0.25 + c.loud * 1.5));
+    const far = d * ((c.guess ?? 1) + (1 - (c.guess ?? 1)) * c.solved);
+    c.heard = { x: c.fromX + Math.sin(c.way) * far, y: v.y, z: c.fromZ - Math.cos(c.way) * far, at: this.time };
   }
 
   // A drone playing the sound of a submarine passes for an unknown contact, until you see what is making it
@@ -1438,7 +1445,7 @@ export class Game {
         i: m.id, o: m.owner === id ? 1 : 0, f: m.stage, ...(m.big ? { b: 1 } : {}), ...(m.capsule ? { k: 1 } : {}), x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch),
         ...(m.kill && m.owner === id ? { ks: m.kill } : {}), ...(m.owner === id ? {} : inbound(m)), ...(m.big ? { left: r1(m.phase ? m.flight.T - m.t : m.flight.T + 1), ...(m.owner === id ? { to: [Math.round(m.tx), Math.round(m.tz)] } : {}) } : {}), // only its owner knows where it will come down
       })),
-      rk: this.rockets.filter((q) => q.f < 2 || near(q, 900)).map((q) => ({ i: q.id, o: q.owner === id ? 1 : 0, rf: q.f, x: r1(q.x), y: r1(q.y), z: r1(q.z), h: r3(q.hdg), p: r3(q.pitch) })),
+      rk: this.rockets.filter((q) => q.f < 2 || near(q, 900)).map((q) => ({ i: q.id, o: q.owner === id ? 1 : 0, rf: q.f, ...(q.war ? { w: 1 } : {}), x: r1(q.x), y: r1(q.y), z: r1(q.z), h: r3(q.hdg), p: r3(q.pitch) })),
       // Seen by those near where it was fired from, and by whoever is about to lose a missile to it
       an: this.antis.filter((a) => near(a, ANTI.heard) || (a.target.owner === id && a.t > 0 && Math.hypot(a.x - a.target.x, a.y - a.target.y, a.z - a.target.z) < 600)).map((a) => ({
         i: a.id, o: a.owner === id ? 1 : 0, w: a.t < 0 ? 1 : 0, x: r1(a.x), y: r1(a.y), z: r1(a.z), h: r3(a.hdg), p: r3(a.pitch),

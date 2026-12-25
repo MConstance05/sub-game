@@ -82,3 +82,34 @@ export function peeled([x, y, z, r], wide) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
 }
+
+// Holes, fire and the break, from what the host says about a ship. `half(cut)` draws the whole ship, or one of the two parts of a
+// broken one; `moved(aft, cutAt)` hands over whatever turns or moves on the part behind the break
+export function breakable(g, hits, { half, wide, bentMat, fix = (h) => h, holed = () => {}, moved }) {
+  const u = g.userData, fore = half(new THREE.Vector2(-999, 999)), bent = new THREE.Group(); let aft = null, shown = 0, cutAt = null;
+  g.add(fore, bent); g.rotation.order = 'YXZ';
+  u.fore = fore;
+  u.damage = (q) => {
+    const list = q.ht ?? [];
+    hits.uBurning.value = q.fv ?? 0; hits.uRoll.value = q.r ?? 0; hits.uTrim.value = q.p ?? 0;
+    const mark = list.length ? list.length * 1000 + list.at(-1)[2] : 0;
+    if (mark !== shown) {
+      shown = mark; hits.uCount.value = Math.min(MOST, list.length); for (const o of bent.children) o.geometry.dispose(); bent.clear();
+      list.slice(0, MOST).forEach((h, i) => {
+        const [x, y, z, r, kind] = fix(h), low = kind === 0, X = low ? Math.sign(x || 1) * wide(z, y) : x;
+        hits.uHits.value[i].set(X, y, z, r * (kind === 1 ? 1.25 : 1)); hits.uKinds.value[i] = kind;
+        if (low) bent.add(new THREE.Mesh(peeled([X, y, z, r], wide), bentMat));
+      });
+      fore.userData.inner.visible = list.length > 0; holed(hits.uHits.value.slice(0, hits.uCount.value));
+    }
+    if (q.br !== undefined && !aft) { // its back is broken: from now on two parts, each turning about the keel at the break
+      cutAt = q.br; aft = half(new THREE.Vector2(cutAt, 999)); fore.userData.own.uCut.value.set(-999, cutAt); g.add(aft); moved(aft, cutAt); fore.userData.inner.visible = aft.userData.inner.visible = true;
+      const near = [...bent.children]; for (const m of near) (m.geometry.boundingSphere ?? (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere)).center.z > cutAt && aft.add(m);
+    }
+    if (aft) { // both broken ends sink lowest
+      const f = q.fo ?? 0, gap = q.y < -20 ? 5 : f * 7;
+      for (const [o, a, away] of [[fore, f * 0.42, -gap], [aft, f * -0.5, gap]]) { o.rotation.x = a; o.position.set(0, Math.sin(a) * cutAt - f * 5, cutAt * (1 - Math.cos(a)) + away); }
+    }
+  };
+  u.unbend = () => { for (const o of bent.children) o.geometry.dispose(); };
+}

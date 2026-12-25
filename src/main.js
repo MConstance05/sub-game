@@ -7,7 +7,7 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
 import { planFlight, hitsLand, SINK } from './sim/flight.js';
-import { THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, torpedoOf, TOMAHAWK, NEEDLE, needleTime, WIRE, MINE, COVER, SATELLITE, SUB, TORPEDO, MISSILE, ICBM, ROCKETS, ANTI, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
+import { WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, torpedoOf, TOMAHAWK, NEEDLE, needleTime, WIRE, MINE, COVER, SATELLITE, SUB, TORPEDO, MISSILE, ICBM, ROCKETS, ANTI, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
 import { Session } from './net/session.js';
 import { Interpolator } from './net/interp.js';
@@ -21,7 +21,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('sub-game.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('sub-game.' + k, JSON.stringify(v)); } catch { /* private window */ } },
 };
-const settings = { name: '', volume: 0.7, quality: 'high', sensitivity: 1, ffa: false, auto: false, ...store.get('settings', {}) };
+const settings = { name: '', volume: 0.7, quality: 'high', sensitivity: 1, ffa: false, war: true, auto: false, ...store.get('settings', {}) };
 const save = () => store.set('settings', settings);
 
 const screen = $('#screen'), hudEl = $('#hud'), view = $('#view'), flashEl = $('#flash');
@@ -52,6 +52,7 @@ const TIPS = `<ul class="tips">
   <li><b>Slow is quiet.</b> Speed carries your sound for kilometres and deafens your own sonar.</li>
   <li><b>Listening is safe but only gives a direction.</b> Amber lines on the map point at what you hear, wider when it is faint. Move sideways and listen again: where the lines cross is the enemy. The strip above the map shows the last 40 seconds of sound by direction. Slow down to hear further, and run silent to hear furthest. Lying still or running silent, a submarine makes almost no sound.</li>
   <li><b>Not every sound is an enemy.</b> Whales call for a while and then fall silent, and now and then one sends out a sonar pulse that shows you where it is. Cargo ships are loud, steady and keep a straight course. Get close, look around at periscope depth or ping, and the game marks them for what they are. Torpedoes don't home on either.</li>
+  <li><b>A destroyer may be hunting too.</b> The host can switch it off before the match. The computer sails it, and it is after everyone. It finds submarines by the same sonar rules as you: it listens, and pings once it is on to something. From far off it sends torpedoes over on rockets, close by it drops them over its side, and on the surface it shells you. Slow down, go silent and stay away from it, or sink it: three torpedoes do, or two close together near its middle. Its two close-in guns take on one missile each at a time and stop about half of them, so several at once get through. They can't stop torpedoes, but it may fool one with a noisemaker.</li>
   <li><b>Pick a target.</b> The game suggests the best enemy you have detected. T locks it, X switches to another, and T again goes back to free aim.</li>
   <li><b>Run silent when you hide or stalk.</b> Q hushes your submarine: enemies hear it from half as far, and torpedoes must come closer to find it. Meanwhile you go no faster than 1/3, tubes don't reload and nothing gets repaired. It takes ${QUIET.shift} seconds to start or end. Stop your engines as well and nobody detects you until they are ${QUIET.still} m away. Deeper than ${QUIET.unseen} m, satellite reports miss you as well.</li>
   <li><b>Steer your torpedoes.</b> Each one trails a guidance wire. Ride along with V and use the arrow keys, or open the map and right-click where it should go. Steering overrides its homing, so you can pull it off a decoy. Let go and it hunts by itself again. The wire snaps if you go faster than ${THROTTLES[3].name}, turn hard or change depth fast, and it runs out after ${WIRE.length} m. The torpedo then carries on alone, and decoys can fool it.</li>
@@ -90,12 +91,14 @@ function menu(error) {
       <button class="primary" type="button" id="host">Host a match</button>
       <div class="join"><label>Room code<input id="code" maxlength="4" autocomplete="off" spellcheck="false"></label><button name="join">Join</button></div>
       <button type="button" class="quiet" id="alone">Practise alone</button>
-      <fieldset class="pick" aria-label="Enemies in practice"><label><input type="radio" name="ffa" value="" ${settings.ffa ? '' : 'checked'}><span>Enemies hunt only you</span></label><label><input type="radio" name="ffa" value="1" ${settings.ffa ? 'checked' : ''}><span>Every sub for itself</span></label></fieldset>`}
+      <fieldset class="pick" aria-label="Enemies in practice"><label><input type="radio" name="ffa" value="" ${settings.ffa ? '' : 'checked'}><span>Enemies hunt only you</span></label><label><input type="radio" name="ffa" value="1" ${settings.ffa ? 'checked' : ''}><span>Every sub for itself</span></label></fieldset>
+      <label class="check war"><input type="checkbox" id="war" ${settings.war ? 'checked' : ''}>A destroyer patrols the surface and hunts everyone</label>`}
     </form>
   </main>`);
   const name = () => { settings.name = $('#name').value.trim(); save(); sound.start(); return settings.name; };
   $('#go').onsubmit = (e) => { e.preventDefault(); const c = code || $('#code').value.trim(); if (c.length === 4) join(c, name()); else $('#code').focus(); };
   if ($('#host')) $('#host').onclick = () => host(name());
+  if ($('#war')) $('#war').onchange = (e) => { settings.war = e.target.checked; save(); };
   for (const r of document.querySelectorAll('.pick input')) r.onchange = () => { settings.ffa = !!r.value; save(); };
   if ($('#alone')) $('#alone').onclick = () => host(name(), true);
   if ($('#other')) $('#other').onclick = () => { history.replaceState(null, '', location.pathname); menu(); };
@@ -144,13 +147,14 @@ function lobbyScreen() {
     <ul class="crew">${lobby.players.map((p) => `<li><i style="background:${p.color}"></i>${esc(p.name)}${p.id === meId ? ' (you)' : ''}<span>${p.online ? (p.id === lobby.host ? 'Host' : 'Ready') : 'Disconnected'}</span></li>`).join('')}
       ${n < 4 ? `<li class="empty">${n === 1 ? 'Waiting for another captain to join' : `Room for ${4 - n} more`}</li>` : ''}</ul>
     <div class="wins"><span>Rounds to win</span>${[1, 2, 3].map((k) => `<button data-n="${k}" ${isHost ? '' : 'disabled'} class="${k === lobby.wins ? 'on' : ''}">${k}</button>`).join('')}</div>
-    ${isHost ? `<button class="primary" id="start" ${n < 2 ? 'disabled' : ''}>Start match</button><p class="fine">You are hosting, so keep this tab open until the match ends.</p>` : `<p class="lede">${esc(byId(lobby.host)?.name ?? 'The host')} will start the match.</p>`}
+    ${isHost ? `<label class="check war"><input type="checkbox" id="war" ${settings.war ? 'checked' : ''}>A destroyer patrols the surface and hunts everyone</label><button class="primary" id="start" ${n < 2 ? 'disabled' : ''}>Start match</button><p class="fine">You are hosting, so keep this tab open until the match ends.</p>` : `<p class="lede">${esc(byId(lobby.host)?.name ?? 'The host')} will start the match.</p>`}
     <button class="quiet" id="leave">Leave room</button>
     <details><summary>Controls and tips</summary>${controlsHtml()}${TIPS}</details>
   </main>`);
   $('#copy').onclick = async (e) => { try { await navigator.clipboard.writeText(url); e.target.textContent = 'Link copied'; } catch { prompt('Copy this link', url); } };
   for (const b of screen.querySelectorAll('[data-n]')) b.onclick = () => session.send({ t: 'wins', n: Number(b.dataset.n) });
-  if ($('#start')) $('#start').onclick = () => session.send({ t: 'start' });
+  if ($('#war')) $('#war').onchange = (e) => { settings.war = e.target.checked; save(); };
+  if ($('#start')) $('#start').onclick = () => session.send({ t: 'start', war: settings.war });
   $('#leave').onclick = leave;
 }
 
@@ -199,7 +203,7 @@ function onMessage(m) {
       break;
     case 'lobby':
       lobby = m;
-      if (session.alone) { if (m.phase === 'lobby' && !session.started) { session.started = true; session.send({ t: 'start', ffa: settings.ffa }); } } else if (m.phase === 'lobby') lobbyScreen();
+      if (session.alone) { if (m.phase === 'lobby' && !session.started) { session.started = true; session.send({ t: 'start', ffa: settings.ffa, war: settings.war }); } } else if (m.phase === 'lobby') lobbyScreen();
       if (round) refreshRoster();
       break;
     case 'round': startRound(m); break;
@@ -241,7 +245,7 @@ function startRound(m) {
   if (first) { show(''); paused = false; if (!document.pointerLockElement) lockPointer(); }
 }
 const refreshRoster = () => hud.setRoster(round.practice ? [] : lobby?.players?.map((p) => ({ ...p, ...round.players.find((q) => q.id === p.id), online: p.online })) ?? round.players, meId, round.wins, play.sunk);
-const who = (id) => { const p = round.players.find((q) => q.id === id); return p ? `<b style="color:${p.color}">${id === meId ? 'You' : esc(p.name)}</b>` : 'Someone'; };
+const who = (id) => { if (id === WARSHIP.id) return '<b style="color:#c3ccd2">The destroyer</b>'; const p = round.players.find((q) => q.id === id); return p ? `<b style="color:${p.color}">${id === meId ? 'You' : esc(p.name)}</b>` : 'Someone'; };
 
 // Bearings on a sound, kept for a while so that you can see where lines taken from different places cross. If they
 // cross at a good angle, that also gives an estimate of the place, which gets worse as the lines get older.
@@ -270,7 +274,7 @@ function plot(c, now) {
   return l.fix;
 }
 
-const SORTS = { whale: 'Whale', ship: 'Cargo ship' };
+const SORTS = { whale: 'Whale', ship: 'Cargo ship', war: 'Destroyer' };
 // Remember where contacts were last heard, for a while after they fade
 function noteContacts(m) {
   const now = m.now, live = new Set(), locked = play.contacts.get(play.lock);
@@ -279,7 +283,7 @@ function noteContacts(m) {
     const old = play.contacts.get(c.k);
     const quietly = c.id || now - (play.heardAt.get(c.k) ?? -99) < 60; play.heardAt.set(c.k, now); // a whale that calls again is not news
     if (!old || old.lost) { if (m.me?.alive && now > 0 && !quietly) sound.contact(); }
-    if (c.id) { play.contacts.set(c.k, { ...c, calm: true, seen: now, lost: false, name: SORTS[c.id] }); play.lines.delete(c.k); live.add(c.k); if (play.lock === c.k) play.lock = null; continue; }
+    if (c.id) { play.contacts.set(c.k, { ...c, calm: true, war: c.id === 'war', seen: now, lost: false, name: SORTS[c.id] }); play.lines.delete(c.k); live.add(c.k); if (play.lock === c.k) play.lock = null; continue; }
     const heard = c.l === 1 && !c.sat && m.me?.alive;
     play.contacts.set(c.k, { ...c, seen: now, lost: false, ...(heard ? { fix: plot(c, now), name: `Contact ${play.names.get(c.k)}` } : {}) });
     live.add(c.k);
@@ -290,8 +294,8 @@ function noteContacts(m) {
   // So can a cargo ship, once you know it for what it is
   const ships = m.me?.alive ? m.tr.filter((q) => q.k && q.n && q.y > -14) : [];
   for (const q of ships) {
-    const k = `f${q.i}`; play.contacts.set(k, { k, ship: true, l: 2, x: q.x, y: q.y - 6, z: q.z, h: q.h, v: q.v, hull: q.hl, seen: now, lost: false }); live.add(k);
-    for (const c of m.c) if (c.id === 'ship' && Math.abs(wrapAngle((c.b ?? 0) - bearingTo(m.me.x, m.me.z, q.x, q.z))) < 0.35) { play.contacts.delete(c.k); live.add(c.k); } // the sound of the same ship
+    const k = `f${q.i}`; play.contacts.set(k, { k, ship: true, war: !!q.w, l: 2, x: q.x, y: q.y - 6, z: q.z, h: q.h, v: q.v, hull: q.hl, seen: now, lost: false }); live.add(k);
+    for (const c of m.c) if (c.id === (q.w ? 'war' : 'ship') && Math.abs(wrapAngle((c.b ?? 0) - bearingTo(m.me.x, m.me.z, q.x, q.z))) < 0.35) { play.contacts.delete(c.k); live.add(c.k); } // the sound of the same ship
   }
   for (const [k, c] of play.contacts) if (!live.has(k)) { if (c.mine || c.ship || c.l === 1 || now - c.seen > (c.dr ? 60 : 25) || play.sunk.has(k)) play.contacts.delete(k); else c.lost = true; }
   for (const [k, l] of play.lines) if (now - l.seen > LINES.after) play.lines.delete(k); else if (now - l.seen > 0.5) l.over = true; else l.over = false;
@@ -307,16 +311,17 @@ function noteContacts(m) {
 // Only contacts the sonar or a satellite has found are ever in this list.
 function suggestTarget(me) {
   if (!me?.alive) { play.suggest = null; return; }
-  const score = (c) => Math.hypot(c.x - me.x, c.z - me.z) / 1000 + (c.l === 1 ? 3 : 0) + (c.mine ? 6 : 0) + (c.buoy ? 6 : 0) + Math.abs(wrapAngle(bearingTo(me.x, me.z, c.x, c.z) - me.h)) * 0.2 - (c.l === 2 ? (100 - c.hull) * 0.009 : 0);
+  const score = (c) => Math.hypot(c.x - me.x, c.z - me.z) / 1000 + (c.l === 1 ? 3 : 0) + (c.mine ? 6 : 0) + (c.buoy ? 6 : 0) + (c.war ? 1.2 : 0) + Math.abs(wrapAngle(bearingTo(me.x, me.z, c.x, c.z) - me.h)) * 0.2 - (c.l === 2 ? (100 - c.hull) * 0.009 : 0);
   let best = null, low = Infinity;
   for (const c of play.contacts.values()) {
-    if (c.lost || c.calm || c.ship) continue;
+    if (c.lost || c.calm || (c.ship && (!c.war || c.hull <= 0))) continue;
     const s = score(c) - (c.k === play.suggest ? 0.25 : 0); // do not flicker between two equal targets
     if (s < low) { low = s; best = c.k; }
   }
   play.suggest = best;
 }
-const contactName = (c) => (c.buoy ? 'radio buoy' : c.mine ? 'mine' : c.ship ? 'cargo ship' : c.l === 1 ? (c.rd ? 'radar contact' : c.sat ? 'satellite contact' : 'unknown sound') : round.players.find((p) => p.id === c.k)?.name ?? 'contact');
+const boatName = (e) => (e.w ? 'destroyer' : 'cargo ship');
+const contactName = (c) => (c.buoy ? 'radio buoy' : c.mine ? 'mine' : c.ship ? (c.war ? 'destroyer' : 'cargo ship') : c.l === 1 ? (c.rd ? 'radar contact' : c.sat ? 'satellite contact' : 'unknown sound') : round.players.find((p) => p.id === c.k)?.name ?? 'contact');
 function lockSuggested() {
   if (play.lock && (play.lock === play.suggest || !play.suggest)) { play.lock = null; sound.click(); return; } // free aim again
   const me = interp.latest?.me, ship = !play.suggest && me && [...play.contacts.values()].find((c) => c.ship && Math.abs(wrapAngle(bearingTo(me.x, me.z, c.x, c.z) - stage.view.yaw)) < 0.12);
@@ -332,7 +337,7 @@ function switchTarget() {
   const seen = list.filter((c) => Math.abs(off(c)) < 0.12).sort((a, b) => Math.abs(off(a)) - Math.abs(off(b)))[0];
   if (seen && seen.k !== play.lock) play.lock = seen.k;
   else {
-    const subs = list.filter((c) => !c.ship); if (subs.length) list.splice(0, list.length, ...subs); // stepping through skips the merchant ships: look at one to pick it
+    const subs = list.filter((c) => !c.ship || (c.war && c.hull > 0)); if (subs.length) list.splice(0, list.length, ...subs); // stepping through skips the merchant ships: look at one to pick it
     list.sort((a, b) => bearingTo(me.x, me.z, a.x, a.z) - bearingTo(me.x, me.z, b.x, b.z));
     const k = list.findIndex((c) => c.k === play.lock);
     if (k >= 0 && list.length === 1) { refuse('No other target detected'); return; }
@@ -357,7 +362,7 @@ const IGNORED = {
 };
 const bearingText = (e) => { const me = interp.latest?.me; return me ? String(Math.round((bearingTo(me.x, me.z, e.x, e.z) * 180) / Math.PI + 360) % 360).padStart(3, '0') : ''; };
 const NAMES = { engine: 'engine', sonar: 'sonar', tubes: 'torpedo tubes', rudder: 'steering' };
-const CAUSES = { torpedo: 'a torpedo', missile: 'a missile', icbm: 'a nuclear missile', rocket: 'a rocket', tide: 'a tidal wave', mine: 'a mine', flooding: 'flooding', collision: 'a collision', grounding: 'running aground', 'crush depth': 'diving too deep', abandoned: 'leaving the match' };
+const CAUSES = { torpedo: 'a torpedo', missile: 'a missile', icbm: 'a nuclear missile', rocket: 'a rocket', gun: 'a naval gun', tide: 'a tidal wave', mine: 'a mine', flooding: 'flooding', collision: 'a collision', grounding: 'running aground', 'crush depth': 'diving too deep', abandoned: 'leaving the match' };
 function onEvent(e) {
   const fx = stage.effects;
   const mine = e.own === meId;
@@ -398,14 +403,23 @@ function onEvent(e) {
       break;
     case 'missile': sound.eject(sound.at(e.x, -20, e.z)); if (!mine) hud.note(`${who(e.own)} launched a missile`, 'feed', 7000, 'warn'); break;
     case 'load': sound.reload(); hud.note(e.last ? 'That was the last Tomahawk<small>Loading torpedoes</small>' : `Loading ${KINDS[LOADS[e.k]]}`, 'ribbons', 3500); break;
-    case 'known': { const n = play.names.get(e.k); hud.note(n ? `Contact ${n} is ${e.id === 'ship' ? 'a cargo ship' : 'a whale'}` : `${SORTS[e.id]} identified`, 'feed', 6000); break; }
-    case 'shipHit': stage.shipHit(e); if (mine) { sound.good(); hud.note(`${e.k === 'rocket' ? 'Rocket hit' : e.k === 'missile' ? 'Missile hit' : 'Torpedo hit'} on the cargo ship`, 'ribbons', 3000, 'good'); } break;
-    case 'shipBreak': sound.breakup(sound.at(e.x, 0, e.z, 2600), 0.3); if (!play.sankAt || play.sankAt !== e.i) { play.sankAt = e.i; hud.note('The cargo ship has broken in two', 'feed', 6000); } break;
-    case 'shipLost': { const q = interp.latest?.tr?.find((o) => o.i === e.i); if (q) { sound.breakup(sound.at(q.x, 0, q.z, 2600), 2.5); stage.overboard(q.x, q.z, 8, 60); } if (e.own) hud.note(`${who(e.own)} sank a cargo ship`, 'feed', 6000); break; }
-    case 'shipSunk': sound.breakup(sound.at(e.x, -30, e.z, 2600), 0); stage.overboard(e.x, e.z, 6, 50); break;
+    case 'known': { const n = play.names.get(e.k); hud.note(n ? `Contact ${n} is ${{ ship: 'a cargo ship', war: 'a destroyer. It hunts you' }[e.id] ?? 'a whale'}` : `${SORTS[e.id]} identified`, 'feed', 6000, e.id === 'war' ? 'warn' : ''); break; }
+    case 'shipHit': stage.shipHit(e); if (mine) { sound.good(); hud.note(`${e.k === 'rocket' ? 'Rocket hit' : e.k === 'missile' ? 'Missile hit' : 'Torpedo hit'} on the ${boatName(e)}`, 'ribbons', 3000, 'good'); } break;
+    case 'shipBreak': sound.breakup(sound.at(e.x, 0, e.z, 2600), 0.3); if (!play.sankAt || play.sankAt !== e.i) { play.sankAt = e.i; hud.note(`The ${boatName(e)} has broken in two`, 'feed', 6000); } break;
+    case 'shipLost': { const q = interp.latest?.tr?.find((o) => o.i === e.i); if (q) { sound.breakup(sound.at(q.x, 0, q.z, 2600), 2.5); if (!e.w) stage.overboard(q.x, q.z, 8, 60); } if (e.own) hud.note(`${who(e.own)} sank ${e.w ? 'the destroyer' : 'a cargo ship'}`, 'feed', e.w ? 10000 : 6000); if (mine && e.w) { sound.good(); hud.note('Destroyer sunk', 'ribbons', 6000, 'good big'); } break; }
+    case 'shipSunk': sound.breakup(sound.at(e.x, -30, e.z, 2600), 0); if (!e.w) stage.overboard(e.x, e.z, 6, 50); break;
     case 'shipDown': sound.crunch(0.3 * sound.at(e.x, e.y, e.z, 1500).near); stage.effects.burst('cloud', 60, e.x, e.y + 4, e.z, 26, 11, 8, { growth: 1.4, up: 6, alpha: 0.4, spread: 50 }); break;
     case 'spout': stage.spout(e.x, e.z); sound.spout(sound.at(e.x, 0, e.z, 900)); break;
     case 'slap': fx.breach(e.x, e.z); sound.breach(sound.at(e.x, 0, e.z)); break;
+    // The destroyer at work
+    case 'warPing': fx.ping(e.x, e.y, e.z, false, 1700); sound.warPing(sound.at(e.x, e.y, e.z, 2600)); hud.note('Destroyer sonar. It is hunting near you', 'feed', 6000, 'warn'); break;
+    case 'asroc': stage.warRocket(e); sound.salvo(sound.at(e.x, e.y, e.z, 2800)); hud.note('Destroyer fired a torpedo rocket', 'feed', 6000, 'warn'); break;
+    case 'warTube': stage.warTube(e); break;
+    case 'warDrop': hud.note(`Torpedo in the water, bearing ${bearingText(e)}`, 'feed', 6000, 'warn'); break;
+    case 'gun': stage.warGun(e); sound.cannon(sound.at(e.x, e.y, e.z, 3000)); break;
+    case 'shell': stage.warShell(e); if (e.h || e.y !== undefined) sound.airburst(sound.at(e.x, 0, e.z, 1600), 0.7); else sound.splash(sound.at(e.x, 0, e.z, 1200)); if (sound.at(e.x, 0, e.z, 260).near > 0.3) stage.shake = Math.max(stage.shake, 0.35); break;
+    case 'guard': stage.warGuard(e); sound.gatling(sound.at(e.x, 0, e.z, 2600)); break;
+    case 'guarded': hud.note(e.k === 'missile' ? 'The destroyer shot down your missile' : 'The destroyer fooled your torpedo with a noisemaker', 'ribbons', 4000, 'bad'); break;
     case 'whalePulse': stage.whalePulse(e); sound.whalePulse(sound.at(e.x, e.y, e.z, 2600)); break;
     case 'lit': stage.effects.burst('bubble', 90, e.x, e.y, e.z, 12, 1.4, 2.5, { up: 4, alpha: 0.8, spread: 2 }); sound.rocket(sound.at(e.x, e.y, e.z, 3500)); if (!mine) hud.note('Rocket torpedo in the water', 'feed', 6000, 'warn'); break;
     case 'wireCut': sound.click(); hud.note(`${e.end ? 'Guidance wire ran out' : 'Guidance wire snapped'}<small>Your torpedo carries on by itself, and decoys can fool it</small>`, 'ribbons', 4000, 'warn'); break;
@@ -1012,7 +1026,7 @@ function gameFrame(dt, t) {
     on: !!at?.alive, speed: fast(at?.v), cav: at?.cav, flood: me?.alive ? me.fl : 0, depth: me?.alive ? -me.y : 0, chaser,
     ship: ship && { ...ship, speed: fast(ship.of.v) }, fish: nearest((s?.tp ?? []).filter((q) => !q.o), 700), jet: nearest((s?.ml ?? []).filter((m) => m.f === 3 || m.f === 6), 420),
     rotor: nearest((s?.ac ?? []).filter((q) => q.ak && !q.fa), 1500), plane: nearest((s?.ac ?? []).filter((q) => !q.ak && !q.fa), 1600),
-    quiet: me?.alive ? me.qp : 0, whale: nearest((s?.tr ?? []).filter((q) => !q.k && q.s), 1700), freighter: nearest((s?.tr ?? []).filter((q) => q.k && q.v > 0.8 && q.y > -8), 1300), lure: drone?.q ? nearest([drone], 500) : null, drone: !!riding && riding.f >= 1, ride: !!(play.chase && !play.chase.missile && !play.chase.anti && !play.chase.air && !play.chase.mine && play.chase.at === t),
+    quiet: me?.alive ? me.qp : 0, whale: nearest((s?.tr ?? []).filter((q) => !q.k && q.s), 1700), warship: nearest((s?.tr ?? []).filter((q) => q.w && q.v > 0.8 && q.y > -8), 1700), freighter: nearest((s?.tr ?? []).filter((q) => q.k && !q.w && q.v > 0.8 && q.y > -8), 1300), lure: drone?.q ? nearest([drone], 500) : null, drone: !!riding && riding.f >= 1, ride: !!(play.chase && !play.chase.missile && !play.chase.anti && !play.chase.air && !play.chase.mine && play.chase.at === t),
   });
 
   // Drop the quality once if this computer cannot keep up. One long pause, such as a window that was covered, does not count.

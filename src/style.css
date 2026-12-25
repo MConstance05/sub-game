@@ -69,6 +69,7 @@ details { margin-top: 12px; } summary { cursor: pointer; color: var(--dim); }
 kbd { font: inherit; font-weight: 700; font-size: 0.88em; border: 1px solid rgba(190, 220, 230, 0.45); border-radius: 3px; padding: 0 6px; background: rgba(4, 14, 20, 0.6); white-space: nowrap; }
 .tips { padding-left: 18px; color: #d3e2e7; font-size: 17px; display: grid; gap: 5px; } .tips b { color: var(--ink); }
 .settings .check { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; order: 1; } .settings .check input { width: auto; }
+.check.war { display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; font-size: 17px; color: var(--dim); cursor: pointer; } .check.war input { width: auto; flex: none; }
 .settings { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin: 22px 0; } .settings input { accent-color: var(--sea); width: 100%; }
 
 /* In the game */

@@ -6,7 +6,7 @@ import { shared, SEEN, startTide } from './water.js';
 import { createCloud } from './nuclear.js';
 
 const MAX = 24000;
-const KIND = { bubble: 0, spray: 1, smoke: 2, fire: 3, foam: 4, cloud: 5, trail: 6, pocket: 7, soot: 8, glow: 9, sheet: 10, mist: 11 };
+const KIND = { bubble: 0, spray: 1, smoke: 2, fire: 3, foam: 4, cloud: 5, trail: 6, pocket: 7, soot: 8, glow: 9, sheet: 10, mist: 11, tracer: 12 };
 const rand = (a, b) => a + Math.random() * (b - a);
 
 // Four different clusters of bubbles, from pinheads to a hand's width, each lit from the surface above.
@@ -49,9 +49,9 @@ export function createEffects(scene, terrain) {
       void main() {
         float age = uTime - aInfo.x, t = age / aInfo.y;
         if (t > 1.0 || age < 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; } // not in use
-        vK = aInfo.w; vSoot = step(7.5, vK); if (vK > 10.5) { vSoot = -1.0; vK = 2.0; } else if (vK > 9.5) { vSoot = 3.0; vK = 1.0; } else if (vK > 8.5) { vSoot = 2.0; vK = 3.0; } else if (vSoot > 0.5) vK = 2.0; // glow is a white flash, sheet is water running off a hull, mist is fine spray
+        vK = aInfo.w; vSoot = step(7.5, vK); if (vK > 11.5) { vSoot = 4.0; vK = 3.0; } else if (vK > 10.5) { vSoot = -1.0; vK = 2.0; } else if (vK > 9.5) { vSoot = 3.0; vK = 1.0; } else if (vK > 8.5) { vSoot = 2.0; vK = 3.0; } else if (vSoot > 0.5) vK = 2.0; // glow is a white flash, sheet is water running off a hull, mist is fine spray
         vT = t; vS = fract(aInfo.x * 7.13 + aInfo.z * 3.7);
-        float drag = vK < 0.5 ? 1.9 : vK > 6.5 ? 1.2 : vK < 1.5 ? 0.25 : vK < 3.5 ? 1.1 : 0.7;
+        float drag = vK < 0.5 ? 1.9 : vK > 6.5 ? 1.2 : vK < 1.5 ? 0.25 : vSoot > 3.5 ? 0.01 : vK < 3.5 ? 1.1 : 0.7;
         vec3 p = position + aVel * (1.0 - exp(-drag * age)) / drag;
         if (vK < 0.5) { // small bubbles lag, big ones race ahead, and all of them wander in the wake of the rest
           p.y += age * (1.6 + 2.6 * fract(vS * 9.7) + 0.35 * min(aInfo.z, 3.0));
@@ -59,7 +59,7 @@ export function createEffects(scene, terrain) {
         }
         else if (vK < 1.5) p.y -= 4.9 * age * age;
         else if (vK < 2.5) { p.y += age * 0.9; p.x += age * 1.5; }
-        else if (vK < 3.5) p.y += age * 2.2;
+        else if (vK < 3.5 && vSoot < 3.5) p.y += age * 2.2;
         vA = aShape.y * (1.0 - smoothstep(0.45, 1.0, t)) * (vK > 1.5 && vK < 2.5 ? smoothstep(0.0, 0.1, age) : smoothstep(0.0, 0.06, t));
         if ((vK < 0.5 || vK > 6.5) && p.y > 0.3) vA = 0.0;
         if (vK > 6.5) { p.y += age * 7.5; p.x += sin(age * 2.6 + vS * 30.0) * 0.9; p.z += cos(age * 2.2 + vS * 20.0) * 0.7; if (p.y > -0.3) vA = 0.0; }
@@ -118,7 +118,7 @@ export function createEffects(scene, terrain) {
           float n = texture2D(uNoise, gl_PointCoord * 0.3 + vec2(vS * 7.0, vT * 0.35)).r, n2 = texture2D(uNoise, gl_PointCoord * 0.75 + vec2(vT * 0.5, vS * 3.0)).r, k = n * 0.65 + n2 * 0.35;
           a = smoothstep(0.95, 0.25, d + (k - 0.5) * 1.9 + vT * 0.35); if (vSoot > 1.5) { a = (1.0 - d) * (1.0 - d) * 1.6; } float heat = clamp(1.25 - vT * 1.5 - d * 0.55 + (k - 0.5) * 1.6, 0.0, 1.0);
           c = mix(mix(vec3(0.07, 0.05, 0.045), vec3(0.8, 0.2, 0.03), smoothstep(0.08, 0.4, heat)), mix(vec3(1.0, 0.58, 0.16), vec3(1.0, 0.95, 0.8), smoothstep(0.65, 1.0, heat)), smoothstep(0.35, 0.7, heat));
-          if (vSoot > 1.5) c = vec3(0.86, 0.96, 1.0);
+          if (vSoot > 1.5) c = vSoot > 3.5 ? vec3(1.0, 0.74, 0.38) : vec3(0.86, 0.96, 1.0);
         }
         else if (vK < 4.5) { // foam: lace that opens up as it dies
           float n = texture2D(uNoise, q * 0.42 + vS * 5.0).g * 0.6 + texture2D(uNoise, q * 1.3 + vS * 3.0).g * 0.4;
@@ -337,6 +337,11 @@ export function createEffects(scene, terrain) {
       flash(x, y, z, big ? 3000 : 5000, big ? 1.4 : 0.6, 0xffc27a);
       burst('fire', 16, x, y - 5, z, 9, 3, 0.25, { growth: 1.6, spread: 2 });
       for (let i = 0; i < (big ? 260 : 130); i++) { const a = Math.random() * 6.28, v = rand(8, 34) * (big ? 1.7 : 1); emit('smoke', x + Math.cos(a) * 2, rand(0.5, Math.max(1, y)), z + Math.sin(a) * 2, Math.cos(a) * v, rand(0, 5), Math.sin(a) * v, rand(3, 7), rand(7, 14), 2.6, 0.55); }
+    },
+    // A naval gun: a tongue of fire along the barrel and a hard flash
+    muzzle(x, y, z, dx, dz) {
+      flash(x, y, z, 14000, 0.12, 0xffd9a0); emit('glow', x + dx * 2, y, z + dz * 2, 0, 0, 0, 7, 0.07, 0.4, 1);
+      for (let i = 0; i < 34; i++) { const k = Math.random(); emit('fire', x + dx * k * 7, y + k * 0.8, z + dz * k * 7, dx * 34 * k + rand(-3, 3), rand(-2, 4), dz * 34 * k + rand(-3, 3), rand(1.6, 3.4) * (1.1 - k * 0.6), rand(0.1, 0.26), 1.2, 1); }
     },
     ping(x, y, z, own, reach = 1300) { shell(x, y, z, own === 'whale' ? 0x9fe8d8 : own ? 0x8fd0ff : 0xff6a4a, { radius: reach, time: reach / WAVE_SPEED, start: 8, power: 4, strength: own ? 0.24 : 0.42 }); },
     update(dt, height, fov, under, steps) {

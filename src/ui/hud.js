@@ -300,7 +300,7 @@ export class Hud {
       if (q.l === 1) { g.strokeStyle = RED; g.fillStyle = 'rgba(255,90,69,0.14)'; g.setLineDash([3, 3]); g.beginPath(); g.arc(X(q.x), X(q.z), Math.max(5, q.err * s), 0, 7); g.fill(); g.stroke(); g.setLineDash([]); }
       this.mineMark(g, X(q.x), X(q.z), this.bigMap ? 6 : 4, q.o ? ICE : RED);
     }
-    for (const q of state?.tr ?? []) if (q.n) { g.fillStyle = CALM; g.save(); g.translate(X(q.x), X(q.z)); g.rotate(q.h); g.beginPath(); if (q.k) { g.moveTo(0, -7); g.lineTo(2.6, -3); g.lineTo(2.6, 6); g.lineTo(-2.6, 6); g.lineTo(-2.6, -3); } else g.ellipse(0, 0, 1.8, 4, 0, 0, 7); g.fill(); g.restore(); }
+    for (const q of state?.tr ?? []) if (q.n) { g.fillStyle = q.w ? RED : CALM; g.save(); g.translate(X(q.x), X(q.z)); g.rotate(q.h); g.beginPath(); if (q.w) { g.moveTo(0, -9); g.lineTo(2.4, -3); g.lineTo(2.4, 5); g.lineTo(1.5, 7); g.lineTo(-1.5, 7); g.lineTo(-2.4, 5); g.lineTo(-2.4, -3); } else if (q.k) { g.moveTo(0, -7); g.lineTo(2.6, -3); g.lineTo(2.6, 6); g.lineTo(-2.6, 6); g.lineTo(-2.6, -3); } else g.ellipse(0, 0, 1.8, 4, 0, 0, 7); g.fill(); g.restore(); }
     for (const t of state?.tp ?? []) { g.fillStyle = t.o ? OWN : RED; g.save(); g.translate(X(t.x), X(t.z)); g.rotate(t.h); g.fillRect(-1, -4, 2, 8); if (t.wr && this.bigMap) { g.strokeStyle = OWN; g.beginPath(); g.arc(0, 0, 8, 0, 7); g.stroke(); } g.restore(); }
     for (const m of state?.ml ?? []) { g.strokeStyle = m.o ? OWN : RED; g.lineWidth = 2; g.beginPath(); g.arc(X(m.x), X(m.z), 3.5, 0, 7); g.stroke(); g.lineWidth = 1; }
     for (const m of state?.an ?? []) { g.fillStyle = m.o ? OWN : RED; g.beginPath(); g.arc(X(m.x), X(m.z), 1.8, 0, 7); g.fill(); }
@@ -414,11 +414,11 @@ export class Hud {
     const from = me ?? stage.camera.position;
 
     for (const q of contacts) {
-      const pl = players.find((o) => o.id === q.k), col = q.mine ? RED : q.ship ? CALM : q.l === 1 ? AMBER : pl?.color ?? WHITE;
+      const pl = players.find((o) => o.id === q.k), col = q.mine || q.war ? RED : q.ship ? CALM : q.l === 1 ? AMBER : pl?.color ?? WHITE;
       const range = Math.hypot(q.x - from.x, q.z - from.z), mine = q.k === lock;
       stage.project(q.x, q.y + (q.ship ? 38 : q.l === 2 && !q.mine ? 14 : 0), q.z, p);
       if (!p.on) { if (mine) this.edgeArrow(g, W, H, p, col); continue; }
-      if (q.calm) { g.globalAlpha = 0.75; text(q.name, p.x, p.y, CALM, 13, 500); g.globalAlpha = 1; continue; }
+      if (q.calm) { g.globalAlpha = 0.75; text(q.name, p.x, p.y, q.war ? RED : CALM, 13, 500); g.globalAlpha = 1; continue; }
       const known = q.l === 2, offered = q.k === suggest && !spectating;
       g.globalAlpha = q.lost ? 0.5 : 1;
       if (q.b !== undefined) { // only a direction: a band as wide as the bearing may be out
@@ -432,7 +432,7 @@ export class Hud {
         g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(p.x - 32, p.y - 58, 64, 2.5);
         g.fillStyle = q.hull > 60 ? '#5fe39a' : q.hull > 30 ? AMBER : RED; g.fillRect(p.x - 32, p.y - 58, (64 * q.hull) / 100, 2.5);
       }
-      text(q.buoy ? 'Radio buoy' : q.mine ? 'Mine' : q.ship ? (q.hull > 0 ? 'Cargo ship' : 'Cargo ship, sinking') : known ? pl?.name ?? 'Contact' : q.rd ? 'Radar plane report' : q.sat ? 'Satellite report' : q.name ?? 'Unknown', p.x, p.y - (q.mine ? 21 : 70), WHITE, 14, 500);
+      text(q.buoy ? 'Radio buoy' : q.mine ? 'Mine' : q.ship ? (q.war ? 'Destroyer' : 'Cargo ship') + (q.hull > 0 ? '' : ', sinking') : known ? pl?.name ?? 'Contact' : q.rd ? 'Radar plane report' : q.sat ? 'Satellite report' : q.name ?? 'Unknown', p.x, p.y - (q.mine ? 21 : 70), WHITE, 14, 500);
       text(q.b === undefined ? km(range) : q.fix ? `about ${km(Math.hypot(q.fix.x - from.x, q.fix.z - from.z))}` : q.n > 0.55 ? 'Loud · direction only' : q.n > 0.25 ? 'Direction only' : 'Faint · direction only', p.x, p.y + (q.mine ? 20 : 62), WHITE, 13, 500);
       g.globalAlpha = 1;
     }
@@ -534,7 +534,7 @@ export class Hud {
     g.globalAlpha = 1;
     if (me) {
       const x = at(me.h); if (x !== null) { g.fillStyle = OWN; g.beginPath(); g.moveTo(x, y + 1); g.lineTo(x - 5, y - 7); g.lineTo(x + 5, y - 7); g.fill(); }
-      for (const q of contacts) { const b = at(bearingTo(me.x, me.z, q.x, q.z)); if (b !== null) { g.fillStyle = q.mine ? RED : q.ship ? CALM : q.l === 1 ? AMBER : players.find((o) => o.id === q.k)?.color ?? WHITE; g.beginPath(); g.arc(b, y - 4, 3.5, 0, 7); g.fill(); } }
+      for (const q of contacts) { const b = at(bearingTo(me.x, me.z, q.x, q.z)); if (b !== null) { g.fillStyle = q.mine || q.war ? RED : q.ship ? CALM : q.l === 1 ? AMBER : players.find((o) => o.id === q.k)?.color ?? WHITE; g.beginPath(); g.arc(b, y - 4, 3.5, 0, 7); g.fill(); } }
     }
     g.font = `700 15px ${FONT}`; g.fillStyle = '#fff'; g.fillText(deg3(yaw), cx, y + 38);
     g.shadowBlur = 0;

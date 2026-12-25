@@ -249,6 +249,14 @@ export const RECIPES = {
   flares: () => { const t = new Take(2.6, 87); for (let i = 0; i < 12; i++) { const at = 0.02 + i * 0.09, g = 0.75 + 0.25 * t.r(); t.noise({ at, dur: 0.12, from: 520, to: 160, attack: 0.001, fade: 0.022, gain: g }).noise({ at: at + 0.01, dur: 0.9, type: 'high', from: 2400, attack: 0.008, fade: 0.2, gain: 0.13 * g }); } return t.done(); },
   // A merchant ship: one big slow screw thumping under a heavy diesel
   freighter: () => new Take(8, 82).noise({ from: 95, q: 1, attack: 0, hold: 99, gain: 1, pulse: screw(5, 0.72) }).noise({ from: 260, q: 0.6, attack: 0, hold: 99, gain: 0.3, rough: 0.3 }).loop(0.4),
+  // The destroyer: two fast screws a little out of step, over the whine of gas turbines
+  warship: () => new Take(8, 91).noise({ from: 150, q: 1, attack: 0, hold: 99, gain: 1, pulse: screw(12.5, 0.6, 5) }).noise({ type: 'band', from: 520, q: 0.7, attack: 0, hold: 99, gain: 0.4, pulse: screw(12.75, 0.5, 5) }).noise({ type: 'band', from: 1150, q: 9, attack: 0, hold: 99, gain: 0.2, rough: 0.15 }).loop(0.4),
+  // Its sonar: two hard notes, one after the other, well above a submarine's
+  warPing: () => { const t = new Take(4.6, 92); pulse(t, 1810, { len: 0.18, fade: 0.5, tail: 0.2 }); pulse(t, 2150, { at: 0.24, len: 0.2, fade: 0.9, tail: 0.32 }); return t.knock({ dur: 0.7, notes: HULL, soft: 0.0008, gain: 0.2 }).done(); },
+  // A naval gun: one hard crack with a deep thump under it, rolling away over the sea
+  cannon: () => { const t = new Take(3.4, 93); t.noise({ dur: 0.05, type: 'high', from: 900, attack: 0.0003, fade: 0.009, gain: 1 }).noise({ dur: 0.9, from: 1500, attack: 0.0008, hold: 0.015, fade: 0.09, gain: 1.4 }).noise({ dur: 1.2, from: 150, attack: 0.002, hold: 0.04, fade: 0.2, gain: 1.5 }).drive(1.7); return t.noise({ at: 0.12, dur: 3.2, from: 380, attack: 0.03, fade: 0.7, gain: 0.3, rough: 0.8 }).done(); },
+  // A close-in gun: 75 rounds a second run together into a tearing growl
+  gatling: () => { const t = new Take(2.3, 94), shot = (s) => 0.25 + Math.exp(-((s * 75) % 1) * 4.5) * (0.85 + 0.15 * Math.sin(s * 57)); return t.noise({ at: 0.25, dur: 1.35, from: 2100, attack: 0.012, hold: 1.18, fade: 0.05, gain: 1, pulse: shot }).noise({ at: 0.25, dur: 1.4, from: 240, attack: 0.015, hold: 1.18, fade: 0.07, gain: 1.1, pulse: shot }).drive(1.4).noise({ at: 1.5, dur: 0.8, from: 500, attack: 0.01, fade: 0.2, gain: 0.25 }).done(); },
   seeker: () => { const t = new Take(0.9, 75); pulse(t, 2780, { len: 0.03, fade: 0.16, tail: 0.3 }); return t.done(); }, // a torpedo's own sonar, looking for you
   sweep: () => { const t = new Take(6, 76); pulse(t, 465, { len: 0.9, fade: 1.4, tail: 0.5, gain: 0.8 }); return t.done(); },
   scanTick: () => new Take(0.3, 77).noise({ dur: 0.25, type: 'band', from: 3300, q: 6, attack: 0.001, fade: 0.018, gain: 1 }).done(),

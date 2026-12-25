@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { throughWater } from './seabed.js';
 import { finGeometry } from './fittings.js';
 import { shared } from './water.js';
-import { shipMaterial, damageUniforms, peeled, MOST } from './shipdamage.js';
+import { shipMaterial, damageUniforms, breakable } from './shipdamage.js';
 import { TRAFFIC } from '../sim/constants.js';
 
 const HALF_LONG = TRAFFIC.ship.length / 2, HALF_WIDE = TRAFFIC.ship.beam / 2, DRAUGHT = TRAFFIC.ship.draught, DECK = 9;
@@ -120,31 +120,11 @@ export function createShip() {
     const mats = { hull: shipMaterial(opt({ map: k.weathered, roughness: 0.6, side: THREE.DoubleSide }), 'hull', own), steel: shipMaterial(opt({ roughness: 0.65, metalness: 0.1, side: THREE.DoubleSide }), 'steel', own), cargo: shipMaterial(opt({ map: k.ribbed, roughness: 0.7 }), 'cargo', own), inner: shipMaterial(opt({ map: k.weathered, roughness: 0.85, side: THREE.DoubleSide }), 'inner', own) };
     const inner = new THREE.Mesh(k.inner, mats.inner), cargo = new THREE.Mesh(k.cargo, mats.cargo); inner.visible = false; cargo.frustumCulled = false; o.add(new THREE.Mesh(k.hull, mats.hull), new THREE.Mesh(k.steel, mats.steel), cargo, inner); o.userData = { own, inner }; made.push(...Object.values(mats)); return o;
   };
-  const fore = half(new THREE.Vector2(-999, 999)), screw = new THREE.Mesh(k.screw, k.plain), bent = new THREE.Group(); let aft = null, shown = 0, cutAt = null;
-  screw.position.set(0, -6, HALF_LONG - 6.4); g.add(fore, screw, bent); g.rotation.order = 'YXZ';
+  const screw = new THREE.Mesh(k.screw, k.plain); screw.position.set(0, -6, HALF_LONG - 6.4); g.add(screw);
   u.animate = (dt, speed = 1) => { screw.rotation.z += dt * 8 * speed; };
-  // Holes, fire, and the break, from what the host says about this ship
-  u.damage = (q) => {
-    const list = q.ht ?? [];
-    hits.uBurning.value = q.fv ?? 0; hits.uRoll.value = q.r ?? 0; hits.uTrim.value = q.p ?? 0;
-    const mark = list.length ? list.length * 1000 + list.at(-1)[2] : 0;
-    if (mark !== shown) {
-      shown = mark; hits.uCount.value = Math.min(MOST, list.length); for (const o of bent.children) o.geometry.dispose(); bent.clear();
-      list.slice(0, MOST).forEach(([x, y, z, r, kind], i) => {
-        const low = kind === 0, Y = low || z > 46 ? y : Math.min(y, DECK + 1.5), X = low ? Math.sign(x || 1) * wide(z, y) : x; hits.uHits.value[i].set(X, Y, z, r * (kind === 1 ? 1.25 : 1)); hits.uKinds.value[i] = kind;
-        if (low) bent.add(new THREE.Mesh(peeled([X, y, z, r], wide), k.bent));
-      });
-      fore.userData.inner.visible = list.length > 0;
-    }
-    if (q.br !== undefined && !aft) { // its back is broken: from now on two parts, each turning about the keel at the break
-      cutAt = q.br; aft = half(new THREE.Vector2(cutAt, 999)); fore.userData.own.uCut.value.set(-999, cutAt); g.add(aft); aft.add(screw); fore.userData.inner.visible = aft.userData.inner.visible = true;
-      const near = [...bent.children]; for (const m of near) (m.geometry.boundingSphere ?? (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere)).center.z > cutAt && aft.add(m);
-    }
-    if (aft) { // both broken ends sink lowest
-const f = q.fo ?? 0, gap = q.y < -20 ? 5 : f * 7; for (const [o, a, away] of [[fore, f * 0.42, -gap], [aft, f * -0.5, gap]]) { o.rotation.x = a; o.position.set(0, Math.sin(a) * cutAt - f * 5, cutAt * (1 - Math.cos(a)) + away); }
-    }
-  };
-  u.dispose = () => { for (const m of made) m.dispose(); for (const o of bent.children) o.geometry.dispose(); };
+  const fix = ([x, y, z, r, kind]) => [x, kind === 0 || z > 46 ? y : Math.min(y, DECK + 1.5), z, r, kind];
+  breakable(g, hits, { half, wide, bentMat: k.bent, fix, moved: (aft) => aft.add(screw) });
+  u.dispose = () => { for (const m of made) m.dispose(); u.unbend(); };
   return g;
 }
 

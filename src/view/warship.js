@@ -1,0 +1,132 @@
+// The destroyer: a modern guided-missile destroyer, 156 m long, from the model file. The paint, the fittings and the small details
+// take damage through the same shader as the cargo ships. The gun, the guns that guard it, the radar, tubes, screws, rudders and
+// missile hatches move by themselves. Bow at -z, the waterline at y = 0.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { throughWater } from './seabed.js';
+import { shared } from './water.js';
+import { shipMaterial, damageUniforms, breakable } from './shipdamage.js';
+import file from '../assets/destroyer.glb?url';
+
+const BOW = -76.5, DZ = 3, NZ = 52, LOW = -6.3, DY = 1.55, NY = 25; // where the width of the hull and the houses on it is measured
+const MOVING = /^(gun_1|ciws_|director_|radar_|torpedo_tubes_|propeller_|rudder_)/;
+let kit = null;
+export const warshipReady = () => !!kit;
+
+// Half the width of the ship at every place along it and every height, from the skin of the model itself
+function measure(geo) {
+  const P = geo.attributes.position, I = geo.index, w = new Float32Array(NZ * NY), v = [0, 1, 2].map(() => new THREE.Vector3());
+  for (let t = 0; t < I.count; t += 3) {
+    const [a, b, c] = v; v.forEach((p, k) => p.fromBufferAttribute(P, I.getX(t + k)));
+    const d = (b.y - a.y) * (c.z - a.z) - (c.y - a.y) * (b.z - a.z); if (Math.abs(d) < 1e-7) continue;
+    const span = (k, from, size, n) => [Math.max(0, Math.ceil((Math.min(a[k], b[k], c[k]) - from) / size)), Math.min(n - 1, Math.floor((Math.max(a[k], b[k], c[k]) - from) / size))];
+    const [z0, z1] = span('z', BOW, DZ, NZ), [y0, y1] = span('y', LOW, DY, NY);
+    for (let i = z0; i <= z1; i++) for (let j = y0; j <= y1; j++) {
+      const z = BOW + i * DZ, y = LOW + j * DY, m = ((y - a.y) * (c.z - a.z) - (c.y - a.y) * (z - a.z)) / d, n = ((b.y - a.y) * (z - a.z) - (y - a.y) * (b.z - a.z)) / d;
+      if (m >= -1e-5 && n >= -1e-5 && m + n <= 1.00001) w[i * NY + j] = Math.max(w[i * NY + j], Math.abs(a.x + m * (b.x - a.x) + n * (c.x - a.x)));
+    }
+  }
+  return (i, j) => (i < 0 || j < 0 || i >= NZ || j >= NY ? 0 : w[i * NY + j]);
+}
+const between = (w) => (z, y) => { // the same, anywhere
+  const a = Math.min(NZ - 1.001, Math.max(0, (z - BOW) / DZ)), b = Math.min(NY - 1.001, Math.max(0, (y - LOW) / DY)), i = Math.floor(a), j = Math.floor(b), f = a - i, h = b - j;
+  return (w(i, j) * (1 - f) + w(i + 1, j) * f) * (1 - h) + (w(i, j + 1) * (1 - f) + w(i + 1, j + 1) * f) * h;
+};
+// What a hole lays open: a deck every three metres, a bulkhead every nine, passages down the middle and machinery low down
+function rooms(w) {
+  const pos = [], col = [], c = new THREE.Color(), IN = 0.94;
+  const quad = (a, b, d, e, hex) => { pos.push(...a, ...b, ...d, ...b, ...e, ...d); c.set(hex); for (let k = 0; k < 6; k++) col.push(c.r, c.g, c.b); };
+  for (let i = 0; i < NZ - 1; i++) {
+    const z = BOW + i * DZ, Z = z + DZ;
+    for (let j = 1; j < NY - 1; j += 2) {
+      const y = LOW + j * DY, a = Math.min(w(i, j), w(i, j + 1) || 0) * IN, b = Math.min(w(i + 1, j), w(i + 1, j + 1) || 0) * IN; if (a < 0.6 || b < 0.6) continue;
+      quad([-a, y, z], [a, y, z], [-b, y, Z], [b, y, Z], y < 7 ? 0x6b6f6c : 0x7d827f);
+      if (w(i, j + 2) * IN > 2.2 && w(i + 1, j + 2) * IN > 2.2) for (const s of a > 6 ? [-1.1, 1.1, -5, 5] : [-1.1, 1.1]) quad([s, y, z], [s, y + 2 * DY, z], [s, y, Z], [s, y + 2 * DY, Z], 0x9a9f98); // walls of the passages
+    }
+    if (i % 3 === 0) for (let j = 0; j < NY - 1; j++) { const a = w(i, j) * IN, b = w(i, j + 1) * IN; if (a > 0.4 && b > 0.4) quad([-a, LOW + j * DY, z], [a, LOW + j * DY, z], [-b, LOW + (j + 1) * DY, z], [b, LOW + (j + 1) * DY, z], 0x8d918b); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+  const parts = [g]; for (const x of [-1, 1]) for (const [z, r, l] of [[2, 1.5, 7], [13, 1.8, 5], [24, 1.5, 7], [33, 1.8, 5]]) { // turbines and gearboxes
+    const m = new THREE.CylinderGeometry(r, r, l, 14).toNonIndexed(); m.rotateX(Math.PI / 2); m.translate(x * 3.6, -2.2, z); m.deleteAttribute('uv'); c.set(0x4d5a50); m.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: m.attributes.position.count }, () => [c.r, c.g, c.b]).flat(), 3)); parts.push(m);
+  }
+  return mergeGeometries(parts);
+}
+
+// Fetched while the loading screen is up
+export async function loadWarship() {
+  if (kit) return;
+  const { scene } = await new GLTFLoader().loadAsync(file); scene.updateMatrixWorld(true);
+  const fixed = {}, movers = [], hatches = []; let map = null, hatch = null;
+  scene.traverse((o) => {
+    if (/_hatch_/.test(o.name)) { hatches.push(o.matrixWorld.clone()); hatch ??= o.geometry; return; }
+    let top = o; while (top && !MOVING.test(top.name)) top = top.parent;
+    if (top || !o.isMesh) { if (top === o && o.name !== 'gun_1_barrel') movers.push(o); return; }
+    const geo = o.geometry.clone().applyMatrix4(o.matrixWorld), name = o.material.name; // everything that stands still goes into the ship's own space
+    fixed[name === 'body' ? 'body' : name.startsWith('glass') ? 'glass' : /^details/.test(o.name) || /^details/.test(o.parent?.name) ? 'details' : 'fittings'] = geo;
+    if (name === 'body') map = o.material.map;
+  });
+  map.anisotropy = 8;
+  const plain = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })), bronze = throughWater(new THREE.MeshStandardMaterial({ color: 0x9c7f50, roughness: 0.35, metalness: 0.9 }));
+  const dress = (o) => { o.traverse((m) => { if (m.isMesh) m.material = /propeller/.test(o.name) ? bronze : plain; }); return o; };
+  const w = measure(fixed.body);
+  kit = { ...fixed, map, plain, hatch, hatches, movers: movers.map(dress), inner: rooms(w), wide: between(w), bent: throughWater(new THREE.MeshStandardMaterial({ color: 0x2b2a28, roughness: 0.7, metalness: 0.4, side: THREE.DoubleSide })) };
+}
+
+export function createWarship() {
+  const k = kit, g = new THREE.Group(), u = g.userData, hits = damageUniforms(shared.uTime), made = [];
+  const half = (cut) => {
+    const own = { ...hits, uCut: { value: cut } }, o = new THREE.Group(), both = { side: THREE.DoubleSide };
+    const mats = {
+      hull: shipMaterial({ map: k.map, roughness: 0.6, ...both }, 'hull', own), steel: shipMaterial({ vertexColors: true, roughness: 0.6, ...both }, 'steel', own),
+      glass: shipMaterial({ color: 0x1c2529, roughness: 0.08, ...both }, 'steel', own), inner: shipMaterial({ vertexColors: true, roughness: 0.85, ...both }, 'inner', own),
+    };
+    const inner = new THREE.Mesh(k.inner, mats.inner), details = new THREE.Mesh(k.details, mats.steel); inner.visible = false;
+    o.add(new THREE.Mesh(k.body, mats.hull), new THREE.Mesh(k.fittings, mats.steel), new THREE.Mesh(k.glass, mats.glass), details, inner); o.userData = { own, inner, details }; made.push(...Object.values(mats)); return o;
+  };
+  // Moving parts keep the way they stand in the model, and turn from there
+  const part = {}, lids = new THREE.InstancedMesh(k.hatch, k.plain, k.hatches.length), open = new Map(), m4 = new THREE.Matrix4(), turn = new THREE.Matrix4(), q4 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), ON = new THREE.Vector3(1, 0, 0);
+  const lidAt = k.hatches.map((m) => new THREE.Vector3().setFromMatrixPosition(m)), lost = new Set(); let halves = null, tail = null;
+  for (const o of k.movers) { const c = o.clone(); c.userData = { base: o.quaternion.clone(), a: 0 }; part[o.name] = c; g.add(c); }
+  const barrel = part.gun_1.getObjectByName('gun_1_barrel'), set = (name, axis, a) => { const o = part[name]; o.quaternion.copy(o.userData.base).multiply(q4.setFromAxisAngle(axis, a)); };
+  k.hatches.forEach((m, i) => lids.setMatrixAt(i, m)); lids.frustumCulled = false; g.add(lids);
+  const lay = (i, a) => { m4.copy(k.hatches[i]); if (lost.has(i)) m4.scale(new THREE.Vector3(1e-4, 1e-4, 1e-4)); else m4.multiply(turn.makeRotationZ(a)); lids.setMatrixAt(i, m4); lids.instanceMatrix.needsUpdate = true; };
+  breakable(g, hits, {
+    half, wide: k.wide, bentMat: k.bent,
+    // Whatever stood where the hole is now has gone
+    holed(list) {
+      const gone = (p) => list.some((h) => { const dx = (p.x - h.x) * 0.6, dy = p.y - h.y, dz = (p.z - h.z) * 0.85; return Math.hypot(dx, dy, dz) < h.w * 0.62; });
+      for (const o of Object.values(part)) if (gone(o.position)) o.visible = false;
+      lidAt.forEach((p, i) => { if (!lost.has(i) && gone(p)) { lost.add(i); lay(i, 0); } });
+    },
+    moved(aft, cut) { // each part goes with the end it stands on
+      const fore = u.fore; for (const o of Object.values(part)) (o.position.z > cut ? aft : fore).add(o);
+      tail = lids.clone(); tail.instanceMatrix = lids.instanceMatrix.clone(); halves = true; const none = new THREE.Matrix4().makeScale(1e-4, 1e-4, 1e-4);
+      lidAt.forEach((p, i) => (p.z > cut ? lids : tail).setMatrixAt(i, none)); lids.instanceMatrix.needsUpdate = tail.instanceMatrix.needsUpdate = true; fore.add(lids); aft.add(tail);
+    },
+  });
+  let gun = 0, lift = 0.05, kick = 0;
+  // `q`: what the host says. `far`: how far the camera is
+  u.animate = (dt, q = {}, far = 0) => {
+    const spin = dt * (q.v ?? 0) * 1.1, turned = (part.propeller_port.userData.a += spin);
+    set('propeller_port', ON, turned); set('propeller_starboard', ON, -turned); for (const s of ['rudder_port', 'rudder_starboard']) set(s, UP, (q.ru ?? 0) * 0.6);
+    if (!q.lo) set('radar_1', UP, (part.radar_1.userData.a += dt * 2.6));
+    gun += (-(q.gy ?? 0) - gun) * Math.min(1, dt * 12); set('gun_1', UP, gun); lift += ((q.gy ? 0.22 : 0.05) - lift) * Math.min(1, dt * 2); barrel.rotation.z = lift; kick = Math.max(0, kick - dt * 2.5); barrel.position.x = 1.5 - 0.7 * kick;
+    for (const [i, t] of open) { const n = t + dt; if (n > 7) { open.delete(i); lay(i, 0); } else { open.set(i, n); if (!halves) lay(i, 1.7 * Math.min(1, n / 0.35, (7 - n) / 1.2)); } }
+    for (const [s, name] of [[-1, 'torpedo_tubes_1'], [1, 'torpedo_tubes_2']]) { const o = part[name].userData; if (o.t > 0) { o.t -= dt; o.a += ((o.t > 2 ? 1 : 0) - o.a) * Math.min(1, dt * 1.6); set(name, UP, -s * o.a * 1.2); } }
+    for (const n of ['ciws_1', 'ciws_2']) { const o = part[n].userData; if (o.want !== undefined) { o.a += Math.atan2(Math.sin(o.want - o.a), Math.cos(o.want - o.a)) * Math.min(1, dt * 14); set(n, UP, o.a); } }
+    const near = far < 900; for (const o of [u.fore, tail?.parent]) if (o) o.userData.details.visible = near; lids.visible = near; if (tail) tail.visible = near;
+  };
+  u.launch = (n) => open.set(n % 48, 0); // the hatch swings open and shuts again
+  u.fire = () => { kick = 1; };
+  u.tubes = (side) => { part[side > 0 ? 'torpedo_tubes_2' : 'torpedo_tubes_1'].userData.t = 6; };
+  const v = new THREE.Vector3();
+  // Turns one of the two close-in guns towards something, and says where its muzzle is
+  u.guard = (p, n) => {
+    g.updateMatrixWorld(); const to = g.worldToLocal(v.copy(p)).clone(), name = n ? 'ciws_2' : 'ciws_1', o = part[name]; if (!o.visible) return null;
+    const base = 2 * Math.atan2(o.userData.base.y, o.userData.base.w), a = Math.atan2(-(to.z - o.position.z), to.x - o.position.x); o.userData.want = a - base; // its barrels point along +x when it isn't turned
+    return o.localToWorld(new THREE.Vector3(2.3, 2.2, 0));
+  };
+  u.dispose = () => { for (const m of made) m.dispose(); u.unbend(); lids.dispose(); tail?.dispose(); };
+  return g;
+}

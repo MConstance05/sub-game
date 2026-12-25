@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 33;
+export const PROTOCOL = 34;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -85,6 +85,24 @@ export const TRAFFIC = {
     damage: { torpedo: { harm: 34, hole: 7, leak: 0.045, fire: 0 }, missile: { harm: 34, hole: 5.5, leak: 0.03, fire: 0.5 }, rocket: { harm: 8, hole: 2.6, leak: 0, fire: 0.15 },
       most: 8, snap: 36, sinks: 0.5, seep: 0.35, doom: 0.018, fall: 7, fold: 0.75 } }, // snap: two torpedoes this close together break its back; sinks: this full of water it is lost; fall: how fast it goes down
   whale: { count: 4, speed: 2.8, noise: 0.42, call: [12, 22], hush: [8, 22], dive: [45, 100], shy: 60, pulse: [28, 55], reach: 2400, shown: 12, leap: 0.4 }, // pulse: seconds between the sonar pulses that give a whale away as far as `reach`, for `shown` seconds; leap: how often it jumps clear of the water when it comes up,
+};
+// The destroyer: a warship on the surface that nobody commands. It patrols, listens like a submarine does, and hunts whatever it hears.
+export const WARSHIP = {
+  id: 'destroyer', length: 156, beam: 20.4, draught: 6.4, bump: 14, mast: 2600, off: 1700,
+  damage: { torpedo: { harm: 36, hole: 6.5, leak: 0.05, fire: 0.1 }, missile: { harm: 26, hole: 5, leak: 0.02, fire: 0.6 }, rocket: { harm: 8, hole: 2.4, leak: 0, fire: 0.15 }, most: 8, snap: 30, sinks: 0.5, seep: 0.35, doom: 0.02, fall: 7, fold: 0.75 },
+  patrol: 7.2, hunt: 9.5, dash: 14.5, accel: 0.5, turn: 0.075, room: 14, // speeds in m/s; room: water it wants under the keel
+  noise: [0.38, 0.032], // at rest, and for each m/s
+  tow: 9, // up to this speed its towed array hears well, astern too
+  peace: 45, react: 3, forget: 90, // seconds: before it first fires, to act on a contact, and that it goes on searching once it has lost one
+  ping: { every: [16, 26], range: 1700 }, // only while it is hunting, and it gives the ship away
+  spots: 2600, // how far off it sees a missile leave the sea
+  rocket: { count: 10, reload: 34, near: 450, far: 2300, speed: 190, spread: 55 }, // carries a torpedo through the air
+  tubes: { reload: 20, far: 520 },
+  torpedo: { harm: 25, life: 42, most: 2 }, // smaller than a submarine's; no more than `most` in the water at once
+  gun: { every: 2.6, far: 2400, near: 120, speed: 620, spread: 0.02, harm: 6, awash: 9, blast: 13, turn: 0.7 }, // at boats on the surface
+  guard: { from: 950, near: 180, burst: 1.3, busy: 2.4, chance: 0.5, at: [-26, 42] }, // its two close-in guns: each takes one missile at a time and hits half of them
+  lure: { from: 330, chance: 0.3 }, // the noisemaker it tows, against each torpedo
+  again: 100, // practice: seconds until the next one sails in
 };
 export const seaRoom = WORLD.battleRadius - 150; // whales turn back here
 // What the torpedo tubes can be loaded with, in the order the key steps through. All tubes hold the same kind.

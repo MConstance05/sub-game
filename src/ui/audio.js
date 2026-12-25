@@ -92,7 +92,7 @@ export class Sound {
   // ---- what you hear all the time ----
   // me: your boat. ship: the nearest detected submarine. fish: the nearest torpedo that is not yours.
   // chaser: how far off the nearest one homing on you is.
-  ambience({ on, speed = 0, cav = false, flood = 0, depth = 0, jet = null, ship = null, fish = null, chaser = null, drone = false, ride = false, quiet = 0, lure = null, whale = null, freighter = null, rotor = null, plane = null }) {
+  ambience({ on, speed = 0, cav = false, flood = 0, depth = 0, jet = null, ship = null, fish = null, chaser = null, drone = false, ride = false, quiet = 0, lure = null, whale = null, freighter = null, rotor = null, plane = null, warship = null }) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const under = this.ear.under, now = this.ctx.currentTime, deep = clamp(depth / 320, 0, 1);
     this.bed('sea', { gain: under ? 0.34 + 0.16 * deep : 0.05, pitch: under ? 900 - 450 * deep : 700, rate: 1 - 0.18 * deep });
@@ -110,6 +110,7 @@ export class Sound {
     this.other('lure', 'propeller', lure && { ...lure, gain: lure.near ** 2 * 0.4, rate: 0.95, pitch: 300 + 800 * lure.near });
     this.bed('whale', whale ? { gain: (0.05 + 0.75 * whale.near ** 1.4) * (under ? 1 : 0.3), pan: whale.pan, pitch: 420 + 2400 * whale.near, ease: 1.2 } : { gain: 0, ease: 1.2 });
     this.bed('freighter', freighter ? { gain: freighter.near ** 1.6 * 0.6 * (under ? 1 : 0.4), pan: freighter.pan, pitch: 180 + 900 * freighter.near, ease: 0.5 } : { gain: 0, ease: 0.5 });
+    this.bed('warship', warship ? { gain: warship.near ** 1.6 * 0.6 * (under ? 1 : 0.4) * Math.min(1, 0.4 + warship.of.v / 14), pan: warship.pan, pitch: 260 + 1600 * warship.near, ease: 0.5 } : { gain: 0, ease: 0.5 });
     // Aircraft: blades that beat the air, and jets high up. Under water only the lowest part of either gets through
     this.bed('rotor', rotor ? { gain: rotor.near ** 1.8 * (under ? 0.45 : 0.8), pan: rotor.pan, pitch: under ? 160 + 260 * rotor.near : 500 + 5000 * rotor.near ** 2, ease: 0.25 } : { gain: 0, ease: 0.4 });
     this.bed('airliner', plane ? { gain: plane.near ** 1.5 * (under ? 0.05 : 0.5), pan: plane.pan, pitch: under ? 200 : 350 + 2600 * plane.near ** 2, ease: 0.4 } : { gain: 0, ease: 0.6 });
@@ -175,6 +176,9 @@ export class Sound {
 
   // ---- sonar ----
   ping() { this.play('ping', { gain: 0.42, wet: 0.4 }); }
+  warPing(p) { this.play('warPing', { gain: 0.14 + 0.5 * p.near, pan: p.pan, dull: 1500 + 7000 * p.near, wet: 0.5 }); }
+  cannon(p) { this.play('cannon', { gain: 0.1 + 0.8 * p.near ** 1.4, pan: p.pan, delay: (1 - p.near) * 1.2, dull: this.ear.under ? 380 : 900 + 9000 * p.near, wet: this.ear.under ? 0.4 : 0.15 }); }
+  gatling(p) { this.play('gatling', { gain: 0.05 + 0.6 * p.near ** 1.5, pan: p.pan, dull: this.ear.under ? 320 : 700 + 9000 * p.near, wet: 0.12 }); }
   pinged(p = HERE) { this.play('pinged', { gain: 0.5, pan: p.pan, wet: 0.4 }); }
   // An echo comes back later and fainter the further away the boat is
   // A whale: slow heavy clicks through the water, and its breath at the surface

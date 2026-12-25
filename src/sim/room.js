@@ -76,7 +76,7 @@ export class Room {
 
   roster() { return this.players.map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, kills: p.kills, online: !!p.conn })); }
   sendLobby() { this.broadcast({ t: 'lobby', code: this.code, host: this.hostId, wins: this.wins, phase: this.phase, players: this.roster() }); }
-  roundMessage() { return { t: 'round', n: this.round, wins: this.wins, practice: this.practice, ffa: !!this.ffa, players: this.roster(), targets: this.practice ? PRACTICE.targets : [] }; }
+  roundMessage() { return { t: 'round', n: this.round, wins: this.wins, practice: this.practice, ffa: !!this.ffa, war: this.war, players: this.roster(), targets: this.practice ? PRACTICE.targets : [] }; }
 
   handle(p, m) {
     const isHost = p.id === this.hostId;
@@ -84,14 +84,15 @@ export class Room {
       case 'in': this.game?.input(p.id, m); break;
       case 'act': this.game?.action(p.id, m); break;
       case 'wins': if (isHost && this.phase === 'lobby' && [1, 2, 3].includes(m.n)) { this.wins = m.n; this.sendLobby(); } break;
-      case 'start': if (isHost && this.phase === 'lobby') this.startMatch(!!m.ffa); break;
+      case 'start': if (isHost && this.phase === 'lobby') this.startMatch(!!m.ffa, m.war !== false); break;
       case 'end': if (isHost && this.practice && this.phase === 'playing') this.endMatch(null); break;
       case 'leave': this.remove(p); break;
       default:
     }
   }
 
-  startMatch(ffa = false) {
+  startMatch(ffa = false, war = true) {
+    this.war = war;
     this.practice = this.players.length < 2;
     this.ffa = this.practice && ffa;
     this.phase = 'playing';
@@ -117,7 +118,7 @@ export class Room {
   nextRound() {
     this.round++;
     this.pause = 0;
-    this.game = new Game({ players: this.players, terrain, practice: this.practice, ffa: this.ffa, traffic: true });
+    this.game = new Game({ players: this.players, terrain, practice: this.practice, ffa: this.ffa, traffic: true, war: this.war });
     this.broadcast(this.roundMessage());
   }
 

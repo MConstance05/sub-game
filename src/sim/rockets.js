@@ -1,4 +1,5 @@
 // The rocket pod: raising it, turning it, firing its six rockets, and their way through the air and down into the sea.
+import { flyTorpedo } from './warship.js';
 import { shipAt, hitShip } from './shipwreck.js';
 import { ROCKETS, clamp, wrapAngle, bearingTo, rocketTime } from './constants.js';
 
@@ -66,6 +67,7 @@ export function rocketAt(r, k) {
   return { x: r.x0 + (r.tx - r.x0) * u, z: r.z0 + (r.tz - r.z0) * u, y: r.y0 * (1 - u) + r.d * Math.tan(ROCKETS.tilted) * u * (1 - u) };
 }
 export function moveRocket(g, r, dt) {
+  if (r.war) { flyTorpedo(g, r, dt); return; }
   const R = ROCKETS; r.t += dt;
   if (r.f < 2) {
     const px = r.x, py = r.y, pz = r.z; Object.assign(r, rocketAt(r, Math.min(1, r.t / r.T)));
