@@ -1,7 +1,7 @@
 // The 3D view: owns the renderer and camera and draws whatever the latest game state contains.
 import * as THREE from 'three';
 import { createTowed, createBait } from './guards.js';
-import { SUB, HELI, WARSHIP, clamp, wrapAngle, ICBM, TIDE, tideAt } from '../sim/constants.js';
+import { SUB, HELI, WARSHIP, TOMAHAWK, MISSILE, clamp, wrapAngle, ICBM, TIDE, tideAt } from '../sim/constants.js';
 import { daylight, shared, SUN, waveHeight, createSky, createOcean, createSnow, createShafts } from './water.js';
 import { createSeabed } from './seabed.js';
 import { hullPoint } from './hull.js';
@@ -885,7 +885,8 @@ export class Stage {
     if (!this.focusReady || this.focus.distanceTo(t) > 400) { this.focus.set(t.x, t.y, t.z); this.focusReady = true; }
     this.focus.lerp(t, 1 - Math.exp(-dt * 14));
     const v = this.view, cam = this.camera;
-    const fov = 58 - 38 * v.zoom;
+    this.rise = (this.rise ?? 0) + ((v.aim ? 1 : 0) - (this.rise ?? 0)) * (1 - Math.exp(-dt * 7)); if (this.rise < 0.002) this.rise = 0; // aiming at the sea, the view goes up
+    const fov = 58 - (v.aim ? 22 : 38 - 16 * this.rise) * v.zoom, asked = v.aim ? 1 : v.side;
     if (Math.abs(fov - cam.fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 12); cam.updateProjectionMatrix(); }
     const cp = Math.cos(v.pitch), fx = Math.sin(v.yaw) * cp, fy = Math.sin(v.pitch), fz = -Math.cos(v.yaw) * cp;
     const lift = 9 + v.dist * 0.13;
@@ -902,25 +903,37 @@ export class Stage {
     // side. While the boat is submerged the camera stays under with it.
     const w = waveHeight(cam.position.x, cam.position.z, this.time);
     let want = cam.position.y - w;
-    if (v.side > 0) want = Math.max(want, 2.8); else if (v.side < 0) want = Math.min(want, -8); else if (this.focus.y < -10) want = Math.min(want, -4.5);
+    if (asked > 0) want = Math.max(want, 2.8); else if (asked < 0) want = Math.min(want, -8); else if (this.focus.y < -10) want = Math.min(want, -4.5);
     const side = !this.side ? (want < 0 ? -1 : 1) : this.side > 0 ? (want < -0.4 ? -1 : 1) : want > 0.4 ? 1 : -1;
     want = side > 0 ? Math.max(want, 2.8) : Math.min(want, -2.8);
-    if (this.side && (side !== this.side || v.side !== this.asked)) { this.slipFrom = this.height; this.slipT = 0; this.slipFor = 1.4 + Math.min(0.8, Math.abs(this.height - want) * 0.025); }
+    if (this.side && (side !== this.side || asked !== this.asked)) { this.slipFrom = this.height; this.slipT = 0; this.slipFor = 1.4 + Math.min(0.8, Math.abs(this.height - want) * 0.025); }
     if (!this.side) this.slipT = 1;
-    this.side = side; this.asked = v.side;
+    this.side = side; this.asked = asked;
     if (this.slipT < 1) { // moving evenly in the root of the height, so it slows as the waterline goes past
       this.slipT = Math.min(1, this.slipT + dt / this.slipFor);
       const root = (h) => Math.sign(h) * Math.sqrt(Math.abs(h)), k = this.slipT * this.slipT * (3 - 2 * this.slipT), u = root(this.slipFrom) * (1 - k) + root(want) * k;
       want = u * Math.abs(u);
     }
     this.height = want;
-    cam.position.y = w + want;
+    cam.position.y = w + want + TOMAHAWK.aim * this.rise * this.rise * (3 - 2 * this.rise); if (this.rise) cam.position.y = Math.max(cam.position.y, this.terrain.heightAt(cam.position.x, cam.position.z) + 4);
     cam.rotation.set(v.pitch, -v.yaw, 0);
     this.shake = Math.max(0, this.shake - dt * 1.3);
     if (this.shake > 0) {
       const s = this.shake ** 2 * 0.03;
       cam.rotation.x += (Math.random() - 0.5) * s; cam.rotation.y += (Math.random() - 0.5) * s; cam.rotation.z = (Math.random() - 0.5) * s * 1.5;
     }
+  }
+
+  // Where the middle of the raised view meets the sea, as far from `me` as a Tomahawk can go
+  seaPoint(me) {
+    const v = this.view, o = this.camera.position, cp = Math.cos(v.pitch), dx = Math.sin(v.yaw) * cp, dy = Math.min(-0.012, Math.sin(v.pitch)), dz = -Math.cos(v.yaw) * cp, T = -o.y / dy; let land = false;
+    let x = o.x + dx * T, z = o.z + dz * T; for (let t = 60; t < Math.min(T, 6000) && !land; t += 25) if (this.terrain.heightAt(o.x + dx * t, o.z + dz * t) > o.y + dy * t) { land = true; x = o.x + dx * t; z = o.z + dz * t; }
+    const d = Math.hypot(x - me.x, z - me.z), k = Math.min(1, TOMAHAWK.maxRange / d); return { x: me.x + (x - me.x) * k, z: me.z + (z - me.z) * k, d: d * k, land };
+  }
+  // The rings on the water: the spot being aimed at, and those that Tomahawks are on their way to
+  ringSea(aim, sent) {
+    const M = shared.uMarks.value; if (aim) M[0].set(aim.x, aim.z, MISSILE.blast, aim.bad ? 2 : 1); else M[0].w = 0;
+    for (let i = 1; i < M.length; i++) { const p = sent[i - 1]; if (p) M[i].set(p[0], p[1], MISSILE.blast, 1); else M[i].w = 0; }
   }
 
   light(under = this.camera.position.y < waveHeight(this.camera.position.x, this.camera.position.z, this.time)) {

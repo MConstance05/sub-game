@@ -428,7 +428,7 @@ export class Hud {
     draw(3.2, 'rgba(2,18,27,0.5)'); draw(1.4); // a soft dark edge keeps it clear against the sky
   }
 
-  drawOverlay({ stage, me, contacts, lock, suggest, aim, state, players, yaw, zoom, spectating, riding }) {
+  drawOverlay({ sea, stage, me, contacts, lock, suggest, aim, state, players, yaw, zoom, spectating, riding }) {
     const g = this.g, d = this.dpr, W = window.innerWidth, H = window.innerHeight;
     g.setTransform(d, 0, 0, d, 0, 0);
     g.clearRect(0, 0, W, H);
@@ -508,6 +508,13 @@ export class Hud {
     if (riding?.f >= 1 && !riding.q) this.cursor(g, stage, riding, W, H, text);
     if (me?.alive && !spectating && !riding) {
       const cx = W / 2, cy = H / 2;
+      if (sea) { // aiming a Tomahawk at the sea: the ring on the water shows where, and this how far
+        for (const [w, col] of [[3, 'rgba(4,14,20,0.35)'], [1.4, sea.bad ? '#ff9384' : 'rgba(255,255,255,0.95)']]) {
+          g.strokeStyle = col; g.lineWidth = w; g.beginPath(); for (const sx of [-1, 1]) for (const sy of [-1, 1]) { g.moveTo(cx + sx * 42, cy + sy * 34); g.lineTo(cx + sx * 42, cy + sy * 42); g.lineTo(cx + sx * 34, cy + sy * 42); }
+          for (const [x, y] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) { g.moveTo(cx + x * 6, cy + y * 6); g.lineTo(cx + x * 16, cy + y * 16); } g.stroke();
+        }
+        text(sea.bad ?? km(sea.d), cx, cy + 60, sea.bad ? '#ff9384' : WHITE, 15, 500); return;
+      }
       if (aim) { // firing by hand: put the crosshair on this ring so that the torpedo and the target meet
         stage.project(aim.x, aim.y, aim.z, p);
         if (p.on) { const col = aim.good ? '#5fd38d' : WHITE; g.strokeStyle = col; g.lineWidth = 2.5; g.beginPath(); g.arc(p.x, p.y, 10, 0, 7); g.stroke(); text('intercept', p.x, p.y + 23, col, 12, 500); }

@@ -42,6 +42,8 @@ export const shared = {
   uLampDir: { value: new THREE.Vector3(0, 0, -1) },
   uTide: { value: new THREE.Vector4(0, 0, 0, -1) }, // the last tidal wave: where it began, when it began and when it is over
   uFlare: { value: new THREE.Vector4(0, 0, 0, 0) }, // the last explosion: position and brightness
+  // Rings on the sea where Tomahawks will come down: place, radius, and 1 lit, 2 out of reach, 0 none. The first is for aiming
+  uMarks: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector4(0, 0, 85, 0)) },
   uScale: { value: 800 }, // pixels covered by one metre at one metre away
   uLight: { value: 1 }, // daylight left at the boat's depth, 1 at the surface
 };
@@ -255,7 +257,8 @@ export function createOcean() {
       }`,
     fragmentShader: /* glsl */ `
       varying vec3 vW; varying vec2 vP;
-      uniform float uTime, uUnder, uFogDensity, uLight; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals, uRipple, uNoise; ${TIDAL}
+      uniform vec4 uMarks[5]; uniform float uScale, uTime, uUnder, uFogDensity, uLight; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals, uRipple, uNoise; ${TIDAL}
+      float hair(float d, float w, float px) { return smoothstep(px + 0.8, px - 0.2, abs(d) / max(w, 1e-4)); }
       ${SKY}
       ${MURK}
       vec2 chop(vec2 p, float size, float turn, float speed) {
@@ -314,12 +317,21 @@ export function createOcean() {
         vec3 hv = normalize(uSun + v);
         float nh = max(dot(N, hv), 0.0);
         col += vec3(1.0, 0.93, 0.78) * (pow(nh, mix(900.0, 160.0, far)) * mix(1.8, 0.5, far) + pow(nh, 60.0) * 0.07);
+        // A fine ring with four ticks and a dot, clear water inside
+        float mark = 0.0; vec2 wide = vec2(length(dFdx(p)), length(dFdy(p))); float px = clamp(uScale / 1400.0, 0.7, 1.4);
+        for (int i = 0; i < 5; i++) {
+          if (uMarks[i].w < 0.5) continue;
+          vec2 o = p - uMarks[i].xy; float R = uMarks[i].z, r = length(o); vec2 way = normalize(uMarks[i].xy - cameraPosition.xz + 0.01), a = abs(vec2(dot(o, vec2(-way.y, way.x)), dot(o, way)));
+          float l = max(hair(r - R, length(vec2(dFdx(r), dFdy(r))), px), hair(min(a.x, a.y), length(wide) * 0.7, px * 0.8) * step(R * 0.8, r) * step(r, R));
+          l = max(l, smoothstep(R * 0.045, R * 0.025, r)); vec3 tint = uMarks[i].w > 1.5 ? vec3(0.78, 0.2, 0.15) : vec3(0.62, 1.0, 0.93);
+          col = mix(col, tint, exp(-pow((r - R) / (R * 0.16), 2.0)) * 0.22); col = mix(col, uMarks[i].w > 1.5 ? tint : mix(tint, vec3(1.0), 0.45), l * 0.95); mark = max(mark, l);
+        }
         // Whitecaps, only on the highest crests
         float grain = texture2D(uNoise, p / 46.0 + uTime * 0.004).g * 0.55 + texture2D(uNoise, mat2(0.8, -0.6, 0.6, 0.8) * p / 21.0).b * 0.45;
         float patchy = texture2D(uNoise, p / 260.0 + uTime * 0.003).r;
         float cap = smoothstep(1.02, 1.5, crest + (patchy - 0.5) * 1.5) * smoothstep(0.42, 0.68, grain + (crest - 1.1) * 0.18);
         col = mix(col, vec3(0.86, 0.92, 0.95), max(cap * 0.85 * (1.0 - far * 0.6), min(surf, 0.94)));
-        float fogK = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
+        float fogK = (1.0 - exp(-pow(dist * uFogDensity, 2.0))) * (1.0 - 0.75 * mark);
         gl_FragColor = vec4(mix(col, uFog, fogK), mix(0.88, 1.0, clamp(fres * 2.0 + dist * 0.002 + cap, 0.0, 1.0)));
       }`,
   });

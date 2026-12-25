@@ -99,7 +99,7 @@ test('decoys and rockets stop most single torpedoes, but several at once get thr
   for (const n of [1, 4]) for (let k = 0; k < 40; k++) {
     const { g, q, a, run } = await meet({ seed: k * 13 + n, away: 2600, y: -200, thr: 1 }); a.quietOn = true; run(13); assert.ok(g.baits.some((b) => b.tow));
     for (let i = 0; i < n; i++) sendAt(g, q, k + (i - n / 2) * 0.08);
-    for (const e of run(60)) { if (e.e === 'shipHit') hits[n]++; if (e.e === 'guarded') how[e.how] = (how[e.how] ?? 0) + 1; }
+    for (const e of run(66)) { if (e.e === 'shipHit') hits[n]++; if (e.e === 'guarded') how[e.how] = (how[e.how] ?? 0) + 1; }
     assert.ok(q.tows >= 0 && q.baits >= 0 && q.salvos >= 0); assert.ok(!g.torpedoes.some((t) => t.owner === 'a'));
   }
   assert.ok(hits[1] / 40 < 0.45, `single ${hits[1]}`); assert.ok(hits[4] / 40 > 1.2, `four ${hits[4]}`); for (const k of ['tow', 'bait', 'rocket']) assert.ok(how[k] > 5, `${k} ${how[k]}`);

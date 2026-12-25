@@ -120,6 +120,7 @@ export const TOMAHAWK = {
   count: 4, restock: 20, deepest: 120, minRange: 600, maxRange: 4500, speed: 150,
   // The capsule leaves the tube fast, runs on ahead, then curves upwards. Near the surface it opens and the booster takes over
   eject: 24, climb: 17, steep: 0.92, ahead: 0.9, curve: 0.5, veer: 0.7, light: 34, kick: 28, fastest: 44, // speeds in m/s, angles in radians, depth where the booster lights
+  aim: 130, // aiming with the view raised by this much, in metres
   boost: 1.3, push: 2.1, // seconds the booster burns above the water, and then the second stage
   low: 60, clear: 40, dive: 0.75, // cruising height, height over land, and how steep the dive at the end is
   // Its own seeker: how far away it locks on to a boat on the surface, and to one at periscope depth. Any deeper and it sees nothing

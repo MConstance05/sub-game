@@ -42,7 +42,7 @@ const play = { thr: 2, lock: null, suggest: null, chase: null, kill: null, scan:
 
 // ---- screens ---------------------------------------------------------------
 const CONTROLS = [
-  ['W S', 'Speed up, slow down'], ['A D', 'Steer'], ['Space C', 'Rise, dive (hold)'], ['Mouse', 'Look and aim'], ['Wheel', 'Camera distance'], ['Right button', 'Zoom in'],
+  ['W S', 'Speed up, slow down'], ['A D', 'Steer'], ['Space C', 'Rise, dive (hold)'], ['Mouse', 'Look and aim'], ['Wheel', 'Camera distance'], ['Right button', 'Zoom in. Near the surface with Tomahawks loaded, it raises the view and puts a ring on the sea: click to fire at that spot'],
   ['Click or 1', 'Fire a torpedo at the locked target, or at the point under your cursor, up or down, if none is locked'], ['Tab', `Step through what the torpedo tubes hold: torpedoes, Tomahawks or Needles. Changing takes as long as a reload. A Needle is a rocket torpedo, more than twice as fast, that runs dead straight and can't home. A Tomahawk can be fired from ${TOMAHAWK.deepest} m or shallower: its capsule climbs to the surface, then the missile flies to the locked target. With none locked, pick a spot on the map. On the way it locks on to a surfaced enemy within ${TOMAHAWK.seeSurfaced} m, or one at periscope depth within ${TOMAHAWK.seeMast} m, but never a deeper one`], ['2', 'Launch a missile at the locked target'], ['3', 'Drop a decoy'], ['4', 'Launch the SeaScan drone, then switch between it and your submarine. It follows your cursor, and keeps watch when you leave it'], ['N', 'Make the SeaScan sound like a submarine, to lure enemies. It then sails like one, slowly: steer it with W S, A D, Space and C. Left alone it holds its course and depth. It finds nothing meanwhile'], ['5', 'Drop a sonar mine. It hangs where you leave it, pings when an enemy comes in range and explodes if they get really close'], ['6', 'Fire an anti-missile missile at the closest missile heading for you'], ['Z', 'Turn auto fire for anti-missile missiles on or off'], ['7', 'Aim a nuclear missile on the map, then click to launch it. Press 7 again to call it off before it leaves'], ['8', `Rocket pod, on the surface only: six rockets at the locked target, or at a spot you pick on the map, ${ROCKETS.minRange} to ${ROCKETS.maxRange} m away`], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to another target'], ['V', 'Ride along with your torpedoes, missiles and anti-missile missiles, newest first, then your aircraft and mines. The mouse looks around an aircraft or a mine, and the wheel moves closer to an aircraft or further off. Also skips the kill cam'], ['← → ↑ ↓', `Steer the torpedo you are watching, while its guidance wire holds. On the large map, the right button sends it to a spot. Otherwise they steer your submarine`], ['← →', 'After you are sunk, switch between the players you watch'], ['E', 'Straight back to your submarine from any other view'],
   ['9', `Release a radio buoy, from ${BUOY.deepest} m or shallower and at ${Math.round(BUOY.fastest / KNOT)} knots or slower. Aircraft can be called while it works, or without one at periscope depth or shallower`], ['0', 'Call the radar plane to your buoy'], ['J', 'Call the submarine-hunting helicopter to a spot on the map. While it is flying, J again moves it to another spot'], ['K', `Fire a surface-to-air missile at an enemy aircraft you can see, from ${SAM.depth} m or shallower`],
   ['P', `Switch between the view above and below the water, at ${SUB.periscopeDepth} m or shallower`], ['F', 'Active sonar ping'], ['Q', 'Silent running on or off'], ['H', `Towed sonar array out or in. Pressing it again while the array is coming in cuts it loose`], ['R', 'Damage control'], ['B', 'Emergency surface'], ['M', 'Large map. The wheel zooms, and holding the wheel button moves the map. To send the SeaScan, switch it on with 4 or the button on the map, then click where it should go. Hold Shift and click several places to give it a route'], ['G', 'Full screen on or off'], ['Esc', 'Menu'],
@@ -597,7 +597,10 @@ function fireTorpedo() {
   if (!me?.alive || interp.latest.now < 0) return;
   if (play.scan) { refuse('Press 4 to go back to your submarine first'); return; }
   if (!me.tubes.includes(0)) { refuse(me.qo ? 'Tubes do not reload in silent running. Q ends it' : 'Tubes are reloading'); return; }
-  if (LOADS[me.ld] === 'tomahawk') { fireTomahawk(me); return; }
+  if (LOADS[me.ld] === 'tomahawk') {
+    if (!stage.view.aim) { fireTomahawk(me); return; }
+    const p = seaTarget(me); if (p.bad) refuse(p.land ? 'Land is in the way' : `Too close for a Tomahawk. It needs ${TOMAHAWK.minRange} m`); else fireTomahawk(me, p); return;
+  }
   const c = play.contacts.get(play.lock), yaw = stage.view.yaw;
   const fast = LOADS[me.ld] === 'needle'; // a Needle runs straight at a point, so it always needs one
   let hdg = yaw, depth = Math.max(4, -me.y), lock, to = null;
@@ -614,6 +617,11 @@ function fireTorpedo() {
   play.fired = true;
   if (!play.watched) hud.note(LOADS[me.ld] === 'needle' ? 'Press V to ride along with your Needle' : 'Press V to ride along with your torpedo and steer it', 'feed', 6000);
 }
+// Near the surface with Tomahawks in the tubes, the right button raises the view and puts a ring on the sea where the next one will hit
+const seaAiming = (me) => me?.alive && playing() && buttons & 2 && !hud.bigMap && LOADS[me.ld] === 'tomahawk' && !play.scan && !play.chase && !play.kill && (-me.y <= TOMAHAWK.awash || (canSwitchSide(me) && stage.camera.position.y > 0));
+function seaTarget(me) {
+  const p = stage.seaPoint(me), why = p.land ? 'Land is in the way' : p.d < TOMAHAWK.minRange ? 'Too close' : null; return { ...p, bad: why };
+}
 // Flies to the locked target or to where your lines of bearing cross. With no target locked, you pick a spot on the map
 function fireTomahawk(me, spot) {
   if (-me.y > TOMAHAWK.deepest) { refuse(`Rise to ${TOMAHAWK.deepest} m to fire a Tomahawk`); return; }
@@ -626,7 +634,7 @@ function fireTomahawk(me, spot) {
   }
   if (Math.hypot(x - me.x, z - me.z) < TOMAHAWK.minRange) { refuse(`Too close for a Tomahawk. It needs ${TOMAHAWK.minRange} m`); return; }
   act('torpedo', { x, z, depth: c && !c.fix ? Math.max(2, -c.y) : 40, lock: c?.k });
-  if (spot) hud.toggleMap();
+  if (spot && hud.bigMap) hud.toggleMap();
   play.fired = true;
   if (!play.watched) hud.note('Press V to watch your Tomahawk', 'feed', 6000);
 }
@@ -939,6 +947,7 @@ function gameFrame(dt, t) {
   const s = interp.sample(t / 1000), me = s?.me;
   if (playing()) sendHelm();
   const v = stage.view;
+  v.aim = !!seaAiming(me);
   v.zoom += ((playing() && buttons & 2 && !hud.bigMap ? 1 : 0) - v.zoom) * Math.min(1, dt * 12);
 
   let watching = null;
@@ -967,6 +976,7 @@ function gameFrame(dt, t) {
   if (play.scan && me && !me.alive) rideDrone(false);
   stage.scan = riding;
   stage.update(dt, s, at ? target : null);
+  const sea = v.aim ? seaTarget(me) : null; stage.ringSea(sea, (s?.ml ?? []).filter((m) => m.at).map((m) => m.at));
 
   const contacts = [...play.contacts.values()].map((c) => { if (c.ship) { const o = s?.tr?.find((e) => `f${e.i}` === c.k); return o ? { ...c, x: o.x, y: o.y - 6, z: o.z } : c; } const q = !c.lost && c.b === undefined && s?.c.find((o) => o.k === c.k); return q && q.b === undefined ? q : c; });
   const aim = me?.alive && s.now >= 0 ? handAim(me) : null;
@@ -1032,7 +1042,7 @@ function gameFrame(dt, t) {
   hud.adding = play.keys.has('ShiftLeft') || play.keys.has('ShiftRight');
   hud.drawMap({ me, contacts, state: s, yaw: v.yaw, players: round.players, meId, survey: stage.survey.layer, riding, lines: play.lines, names: play.names });
   hud.drawFall({ me, contacts, state: s, yaw: v.yaw });
-  hud.drawOverlay({ stage, me, contacts, lock: play.lock, suggest: play.suggest, aim, state: s, players: round.players, yaw: v.yaw, zoom: v.zoom, spectating: !me?.alive || !!play.chase || !!play.kill || !!riding, riding });
+  hud.drawOverlay({ sea, stage, me, contacts, lock: play.lock, suggest: play.suggest, aim, state: s, players: round.players, yaw: v.yaw, zoom: v.zoom, spectating: !me?.alive || !!play.chase || !!play.kill || !!riding, riding });
   const ready = me?.alive ? me.tubes.filter((q) => q === 0).length : 0;
   if (me?.alive && ready > (play.ready ?? 9)) sound.reload(); // you can hear a tube being loaded again
   play.ready = me?.alive ? ready : 9;

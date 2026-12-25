@@ -19,7 +19,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | W, S | Speed up, slow down |
 | A, D | Steer |
 | Space, C | Rise, dive (hold) |
-| Mouse, wheel, right button | Look and aim, camera distance, zoom |
+| Mouse, wheel, right button | Look and aim, camera distance, zoom. On the surface with Tomahawks loaded, hold the right button to aim at a spot on the sea and click to fire there |
 | Left button or 1 | Fire a torpedo where you aim |
 | Tab | Change what the torpedo tubes hold: torpedoes, Tomahawks or Needles (rocket torpedoes: far faster, but they run dead straight and can’t home). A Tomahawk leaves in a capsule, curves up to the surface on its booster, then flies to its target. Fired at a spot, it locks on to a surfaced enemy within 800 m, or one at periscope depth within 300 m |
 | 2 | Launch a missile at the locked target (30 m deep or shallower) |
