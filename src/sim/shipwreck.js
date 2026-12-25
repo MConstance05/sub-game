@@ -50,6 +50,13 @@ function doom(g, q) {
 }
 export function wreckShip(g, q, by) { if (q.kind === 'ship' && !q.down) { q.by = by; q.cause ??= 'icbm'; q.cut ??= Math.round((g.random() - 0.5) * 40); q.hull = 0; q.leaks = q.leaks.map(() => 0.12); q.fire = 1; doom(g, q); } }
 
+// A great wave breaks over it: the hull is wrenched and cargo goes, and enough of that is the end of it
+export function waveHit(g, q, harm, by) {
+  q.hull = Math.max(0, q.hull - harm); q.noise = 0.85; if (by) q.by = by; q.cause = 'tide';
+  g.emit({ e: 'shipHit', i: q.id, ...(q.war && { w: 1 }), own: by, k: 'tide', x: Math.round(q.x), y: 6, z: Math.round(q.z), hl: Math.round(q.hull) });
+  if (q.hull <= 0) wreckShip(g, q, by);
+}
+
 // Water coming in, and what it does to how the ship lies
 export function flood(g, q, dt) {
   const T = build(q), D = T.damage, middle = (k) => (k - 2.5) * (T.length / 6); // where a hold is, from the bow (-) to the stern (+)

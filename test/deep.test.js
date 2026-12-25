@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Game } from '../src/sim/game.js';
+import { DEEPNUKE, DEEPWAVE, ICBM, WARSHIP, deepDamage, surfacesAfter, shipWaveDamage } from '../src/sim/constants.js';
+
+const sea = (deep) => ({ heightAt: () => -deep, lineBlocked: () => false });
+function duel({ deep = 420, at = 0, depth = 200, ground, ...more } = {}) {
+  const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: ground ?? sea(deep), random: () => 0.5, ...more }); g.time = 1; const a = g.subs.get('a'), b = g.subs.get('b');
+  Object.assign(a, { x: 0, z: 1500, y: -15, orderY: -15, v: 0, thr: 1 }); Object.assign(b, { x: at, z: -500, y: -depth, orderY: -depth, v: 0, thr: 1 });
+  return { g, a, b, run(s, until) { const all = []; for (let i = 0; i < s * 30; i++) { b.x = at; b.z = -500; b.y = b.orderY = -depth; g.tick(1 / 30); for (const { ev } of g.takeEvents()) { all.push(ev); if (until?.(ev)) return all; } } return all; } };
+}
+const fire = (t) => { t.g.action('a', { a: 'icbm', deep: true, x: 0, z: -500 }); return t.run(ICBM.prepare + ICBM.flight + 12, (e) => e.e === 'boom'); };
+
+test('the second nuclear missile comes down, sinks and goes off just above the sea floor', () => {
+  const t = duel({ at: 900 }), seen = fire(t), b = seen.at(-1); assert.equal(b.k, 'deep'); assert.ok(Math.abs(b.y + 420 - DEEPNUKE.spare) < 3); assert.ok(seen.some((e) => e.e === 'icbm' && e.dp)); assert.ok(seen.some((e) => e.e === 'splash')); assert.equal(t.a.deeps, 0); assert.equal(t.a.icbms, 1);
+  const s = duel({ at: 900, deep: 230, depth: 60 }); assert.ok(Math.abs(fire(s).at(-1).y + 230 - DEEPNUKE.spare) < 3);
+  const land = duel({ deep: 150, depth: 30 }); land.g.action('a', { a: 'icbm', deep: true, x: 0, z: -500 }); assert.equal(land.a.bay, null, 'too shallow for it');
+});
+test('it sinks those in the deep and hardly touches those near the surface, the opposite of the first', () => {
+  const low = duel({ depth: 230 }); fire(low); low.run(1); assert.equal(low.b.alive, false);
+  const high = duel({ depth: 12 }); fire(high); high.run(1); assert.ok(high.b.hull > 80, `${high.b.hull}`);
+  const wide = duel({ depth: 230, at: DEEPNUKE.radius + 10 }); fire(wide); wide.run(1); assert.equal(wide.b.hull, 100);
+  assert.ok(deepDamage(250, 200) > deepDamage(500, 200)); assert.ok(deepDamage(100, 5) < 40);
+});
+test('rock in between takes most of it, and both missiles can be used one after the other', () => {
+  const t = duel({ depth: 230, at: 120, ground: { heightAt: () => -420, lineBlocked: () => true } }); fire(t); t.run(1); assert.ok(t.b.alive && t.b.hull > 40, `${t.b.hull}`);
+  t.run(6); t.g.action('a', { a: 'icbm', x: 0, z: -500 }); assert.equal(t.a.bay.n, 0); t.run(ICBM.prepare + 1); assert.equal(t.a.icbms, 0);
+});
+test('a match without nuclear missiles has neither', () => { const t = duel({ off: ['icbm'] }); t.g.action('a', { a: 'icbm', deep: true, x: 0, z: -500 }); assert.equal(t.a.bay, null); });
+
+test('it breaks out at the surface when the picture does, and its wave damages ships within 300 m', () => {
+  for (const [y, ground, after] of [[-100, -114, 8.2], [-200, -214, 12.8], [-265, -279, 14.8], [-400, -700, 20.2], [-700, -1200, 29.3]]) assert.ok(Math.abs(surfacesAfter(y, ground) - after) < 0.15);
+  assert.equal(shipWaveDamage(50), 100); assert.ok(shipWaveDamage(150) > shipWaveDamage(280)); assert.equal(shipWaveDamage(DEEPWAVE.near + 1), 0);
+  const t = duel({ at: 1500, depth: 30, deep: 300 }), ship = (id, x) => { const q = { id, kind: 'ship', x, y: 0, z: -500, hdg: 0, v: 0, pitch: 0, roll: 0, hull: 100, leaks: [0, 0, 0, 0, 0, 0], holds: [0, 0, 0, 0, 0, 0], hits: [], lean: 0, fire: 0, cut: null, noise: 0, known: new Map(), shown: new Map() }; return q; };
+  const all = [ship(901, 60), ship(902, 200), ship(903, 700)]; fire(t); const seen = []; let first = null;
+  for (let i = 0; i < 30 * 45; i++) { t.g.time += 1 / 30; t.g.traffic = all; for (const w of t.g.greats) t.g.moveGreat(w, 1 / 30); for (const { ev } of t.g.takeEvents()) { seen.push(ev); if (ev.e === 'shipHit') first ??= i / 30; } }
+  assert.equal(all[0].hull, 0); assert.ok(all[1].hull > 30 && all[1].hull < 75, `${all[1].hull}`); assert.equal(all[2].hull, 100);
+  assert.equal(seen.filter((e) => e.e === 'shipHit' && e.k === 'tide').length, 2); assert.ok(first > surfacesAfter(-286, -300) && first < surfacesAfter(-286, -300) + 4, `${first}`);
+});
+test('the wave strikes a boat on the surface nearby, and only rocks one further off', () => {
+  const near = duel({ at: 200, depth: 4, deep: 300 }); fire(near); const before = near.b.hull; near.run(30); assert.ok(near.b.hull < before - 8, `${near.b.hull}`);
+  const far = duel({ at: 640, depth: 4, deep: 300 }); fire(far); far.run(45); assert.equal(far.b.hull, 100);
+});

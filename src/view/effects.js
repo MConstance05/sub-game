@@ -45,7 +45,7 @@ export function createEffects(scene, terrain) {
     transparent: true, depthWrite: false, uniforms: shared,
     vertexShader: /* glsl */ `
       attribute vec3 aVel; attribute vec4 aInfo; attribute vec2 aShape; // born, life, size, kind | growth, alpha
-      uniform float uTime, uScale, uUnder; varying float vA, vK, vT, vD, vS, vM, vSoot, vFlat, vFar; ${SEEN}
+      uniform float uTime, uScale, uUnder; varying float vA, vK, vT, vD, vS, vM, vSoot, vFlat, vFar, vLit; ${SEEN}
       void main() {
         float age = uTime - aInfo.x, t = age / aInfo.y;
         if (t > 1.0 || age < 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; } // not in use
@@ -71,6 +71,7 @@ export function createEffects(scene, terrain) {
         if (vK > 5.5 && vK < 6.5) { p += vec3(sin(age * 0.9 + p.y * 0.35), 0.5 * sin(age * 0.7 + p.x * 0.4), cos(age * 0.8 + p.z * 0.35)) * 0.14 * age; if (p.y > -0.5) vA = 0.0; }
         if (uUnder > 0.5 && vSoot < -0.5 && p.y > 0.0) vA = 0.0; // spray in the air can't be made out from below
         vM = uUnder > 0.5 && (vK < 2.5 || vK > 3.5) ? seen(p) : 1.0; // fire makes its own light
+        { float q = distance(p, uFlare.xyz) / uReach; vLit = uFlare.w * exp(-q * q); } // a blast lights the bubbles around it
         vec4 mv = viewMatrix * vec4(p, 1.0); vD = -mv.z;
         gl_Position = vA > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
         gl_PointSize = min(aInfo.z * (vK < 0.5 ? 2.7 : 1.0) * (1.0 + aShape.x * t) * uScale / max(vD, 1.0), 460.0);
@@ -79,7 +80,7 @@ export function createEffects(scene, terrain) {
         if (vK > 5.5 && vK < 6.5) { vA *= clamp(gl_PointSize / 1.6, 0.6, 1.0); gl_PointSize = max(gl_PointSize, 1.6); vA *= 0.3 + 0.7 * smoothstep(10.0, 130.0, vD); }
       }`,
     fragmentShader: /* glsl */ `
-      varying float vA, vK, vT, vD, vS, vM, vSoot, vFlat, vFar; uniform vec3 uFog; uniform float uFogDensity, uLight, uUnder; uniform sampler2D uNoise, uFizz;
+      varying float vA, vK, vT, vD, vS, vM, vSoot, vFlat, vFar, vLit; uniform vec3 uFog; uniform float uFogDensity, uLight, uUnder; uniform sampler2D uNoise, uFizz;
       void main() {
         vec2 q = gl_PointCoord - 0.5; q.y /= vFlat; float d = length(q) * 2.0; if (d > 1.0) discard;
         vec3 c; float a;
@@ -129,7 +130,8 @@ export function createEffects(scene, terrain) {
           a = smoothstep(0.95, -0.25, d + (n - 0.5) * 3.4) * smoothstep(1.0, 0.0, d) * 1.9;
           c = mix(vec3(0.17, 0.44, 0.52), vec3(0.78, 0.93, 0.95), smoothstep(-0.5, 0.55, -q.y * 0.35 + (n - 0.5) * 2.2)) * (1.0 - 0.25 * vT);
         }
-        if (vK < 0.5 || vK > 6.5) c *= 0.1 + 0.9 * uLight; else if (vK > 4.5) c *= 0.45 + 0.55 * uLight;
+        if (vK < 0.5 || vK > 6.5) c *= 0.1 + 0.9 * max(uLight, vLit); else if (vK > 4.5) c *= 0.45 + 0.55 * max(uLight, vLit);
+        c *= mix(vec3(1.0), vec3(0.42, 0.88, 1.0), min(1.0, vLit * 1.5) * (1.0 - uLight));
         float f = exp(-pow(vD * uFogDensity, 2.0));
         gl_FragColor = vec4(mix(uFog, c, f) * vM, a * vA * (0.25 + 0.75 * f) * min(1.0, vM * 1.6));
       }`,
@@ -261,6 +263,8 @@ export function createEffects(scene, terrain) {
 
   return {
     emit, burst, foamPatch, flash,
+    // Everything within r metres is gone: the cavity of a deep blast has swallowed it
+    swallow(x, y, z, r) { for (let i = 0; i < MAX; i++) if (Math.hypot(pos.getX(i) - x, pos.getY(i) - y, pos.getZ(i) - z) < r) info.setY(i, 0.001); whole = true; count = Math.max(count, 1); if (first < 0) first = 0; },
     samples: () => [shellMaterial(0xffffff, 1, 1), gasMaterial()].map((m) => new THREE.Mesh(ball, m)).concat(cloud.samples()), // see warm.js
     explosion(x, y, z, kind) {
       if (kind === 'nuclear') { nuclear(x, y, z); return; }

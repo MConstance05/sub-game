@@ -327,7 +327,7 @@ export function moveAir(g, dt) {
 }
 // A blast takes buoys with it. A nuclear one also takes everything flying inside its damage zone
 export function blastAir(g, p, reach) { for (const b of g.buoys) if (Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z) < reach) endBuoy(g, b, 'hit'); }
-export function nukeAir(g, p, by) { blastAir(g, p, ICBM.radius); for (const q of g.aircraft) if (Math.hypot(q.x - p.x, q.z - p.z) < ICBM.radius) down(g, q, by, 'nuke'); }
+export function nukeAir(g, p, by, reach = ICBM.radius) { blastAir(g, p, reach); for (const q of g.aircraft) if (Math.hypot(q.x - p.x, q.z - p.z) < reach) down(g, q, by, 'nuke'); }
 
 // Practice captains use the radio too, now and then, and shoot at whatever they can see flying
 export function captainAir(g, s, me, dt) {

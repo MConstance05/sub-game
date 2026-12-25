@@ -9,7 +9,7 @@ export const soft = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (
 
 // Billows in three dimensions that repeat without a seam: round lumps, large to small, as in a cauliflower
 let lumps = null;
-function billows() {
+export function billows() {
   if (lumps) return lumps;
   const N = 48, out = new Uint8Array(N ** 3); let seed = 41; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const sum = new Float32Array(N ** 3);

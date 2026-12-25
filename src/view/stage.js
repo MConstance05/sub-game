@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { createTowed, createBait, createTether } from './guards.js';
 import { SUB, HELI, WARSHIP, TOMAHAWK, MISSILE, clamp, wrapAngle, ICBM, TIDE, tideAt } from '../sim/constants.js';
-import { daylight, shared, SUN, waveHeight, createSky, createOcean, createSnow, createShafts } from './water.js';
+import { daylight, shared, SUN, waveHeight, createSky, createOcean, createSnow, createShafts, greatAt, GREAT } from './water.js';
 import { createSeabed } from './seabed.js';
 import { hullPoint } from './hull.js';
 import { PODS, podAt } from '../sim/pods.js';
@@ -23,6 +23,7 @@ import { createEchoes } from './echoes.js';
 import { createBreakup } from './breakup.js';
 import { createEffects } from './effects.js';
 import { createWarmUp } from './warm.js';
+import { createDeepNuke, rideSea } from './deepnuke.js';
 
 const ABOVE = { fog: [0.75, 0.82, 0.87], up: [0.4, 0.6, 0.8] };
 const SHALLOW = { fog: [0.055, 0.33, 0.43], up: [0.2, 0.6, 0.7] };
@@ -32,6 +33,7 @@ const lerp3 = (out, a, b, t) => out.setRGB(a[0] + (b[0] - a[0]) * t, a[1] + (b[1
 const ARRAY_PORT = [7.95, 0, 45.2];
 
 const SALVO = WARSHIP.salvo;
+const STILL = { h: 0, x: 0, y: 0, z: 0 };
 export class Stage {
   constructor(canvas, terrain) {
     this.terrain = terrain;
@@ -67,7 +69,7 @@ export class Stage {
     this.survey = createSurvey(this.scene, terrain, seabed.userData.rocks);
     this.echoes = createEchoes(this.scene, terrain, this.sonar);
     await step(0.85, 'Mixing the bubbles');
-    this.effects = createEffects(this.scene, terrain);
+    this.effects = createEffects(this.scene, terrain); this.deepNuke = createDeepNuke(this.scene, this.effects, terrain);
     this.breakup = createBreakup(this);
 
     this.waterline = createWaterline(this.renderer);
@@ -115,6 +117,7 @@ export class Stage {
 
   discard(o) { this.scene.remove(o); o.userData.dispose?.(); if (o.isPoints) o.geometry.dispose(); }
   clear() {
+    this.deepNuke?.clear();
     for (const o of this.objects.values()) this.discard(o);
     this.objects.clear();
     for (const w of this.wrecks) if (w.o) { this.scene.remove(w.o); w.o.userData.dispose(); }
@@ -157,16 +160,23 @@ export class Stage {
     }
     this.leak(o, e, dt);
     const depth = -e.y;
+    const great = this.greatLift(e.x, e.y, e.z); o.position.y += great.y; o.position.x += great.x; o.position.z += great.z;
     if (depth < 14) { // ride the swell near the surface
       const k = clamp(1 - Math.abs(depth) / 14, 0, 1), s = Math.sin(e.h) * 35, c = -Math.cos(e.h) * 35;
       const bow = waveHeight(e.x + s, e.z + c, this.time), stern = waveHeight(e.x - s, e.z - c, this.time);
-      o.position.y += ((bow + stern) / 2) * 0.55 * k;
+      o.position.y += ((bow + stern) / 2 - great.h) * 0.55 * k;
       o.rotation.x += ((bow - stern) / 70) * 0.5 * k;
       o.rotation.z += Math.sin(this.time * 0.7 + e.x * 0.01) * 0.018 * k;
     }
     o.userData.animate(dt, { speed: e.v, rudder: e.rud ?? 0, climb: clamp((e.vy ?? 0) / 8, -1, 1), depth });
     this.subWake(o, e, dt); this.surfacing(o, e, dt); this.tow(key, o, e, seen, dt);
     return o;
+  }
+
+  // The great wave from a deep blast lifts what is near the surface with it, and less the deeper it is. h: how high the sea itself stands there
+  greatLift(x, y, z) {
+    if (shared.uGreat.value.w <= 0) return STILL; const g = greatAt(x, z, this.time), k = clamp(1 + y / 90, 0, 1);
+    return { h: g.h, x: g.x * g.push * 0.5 * k, y: g.h * k, z: g.z * g.push * 0.5 * k };
   }
 
   // A cargo ship with its bow wave and wake, or a whale
@@ -184,7 +194,7 @@ export class Stage {
     if (p.y < 0 && far > 900) return; // lost in the murk
     const war = q.w && warshipReady(), o = this.place('q' + q.i, war ? createWarship : createShip, q, seen), sway = clamp(1 + q.y / 12, 0, 1), L = war ? 0.78 : 1, B = war ? 0.68 : 1;
     if (war) o.userData.animate(dt, q, far); else o.userData.animate(dt, clamp(q.v / 5, 0, 1)); o.userData.damage(q); o.userData.long = L; o.userData.wide = B; o.userData.war = !!q.w;
-    o.position.y += Math.sin(this.time * 0.45 + q.i) * 0.35 * sway; o.rotation.x += Math.sin(this.time * 0.38 + q.i) * 0.006 * sway; o.rotation.z += Math.sin(this.time * 0.5 + q.i * 2) * 0.012 * sway;
+    { const s = rideSea(o.userData.sea ??= {}, q.x, q.z, q.h, dt, this.time); o.position.x += s.dx * sway; o.position.y += s.y * sway; o.position.z += s.dz * sway; o.rotation.x += s.p * sway; o.rotation.z -= s.r * sway; } // it rides the sea with all its weight
     if (far > 2800) return;
     if (q.ht || q.lo) this.shipSuffers(o, q, dt);
     if (far > 1800 || q.y < -8 || q.v < 0.8) return;
@@ -792,7 +802,7 @@ export class Stage {
     if (this.kill) this.killCamera(dt, this.kill);
     else if (this.scan) this.droneCamera(dt, this.scan, state.me);
     else if (this.chase?.mine) { this.chaseFrom = null; this.mineCamera(this.chase); } else if (this.chase) this.chaseCamera(dt, this.chase);
-    else if (camTarget) { this.chaseFrom = null; this.moveCamera(dt, camTarget); }
+    else if (camTarget) { this.chaseFrom = null; this.moveCamera(dt, this.lifted(camTarget, state?.me)); }
     this.eyeAt = camTarget;
     const ride = this.kill ? !this.kill.over && this.kill.last : this.chase && !this.chase.over && !this.chase.mine && this.chase;
     if (ride && ride.y < 0 && this.time > (this.nextChirp ?? 0)) { // the torpedo's own seeker lights its way
@@ -805,9 +815,15 @@ export class Stage {
     if (lit) { const a = lit.p - 0.42; L.set(lit.x + Math.sin(lit.h) * 5, lit.y, lit.z - Math.cos(lit.h) * 5, Math.min(1, lit.age * 0.6)); shared.uLampDir.value.set(Math.sin(lit.h) * Math.cos(a), Math.sin(a), -Math.cos(lit.h) * Math.cos(a)); } else L.w = 0;
     this.under = this.camera.position.y < waveHeight(this.camera.position.x, this.camera.position.z, this.time);
     this.waterline.update(dt, this.camera, this.time, (up) => this.crossed(up));
-    this.light();
+    this.light(); { const n = this.deepNuke, was = n.on ? n.t : -1; n.update(dt, this.camera, this.under); if (n.on) for (const [what, at] of [['strike', n.striking], ['burst', n.surfacing]]) if (was < at && n.t >= at) this.onDeep?.(what, n.at); }
     fx.update(dt, this.renderer.domElement.height, this.camera.fov, this.under, { low: 22, medium: 32, high: 44 }[this.quality] ?? 32);
     this.surf(dt);
+  }
+
+  // Where the view is centred, once the great wave has had its way with the boat or ship there
+  lifted(t, me) {
+    const s = me?.wd && this.objects.get('q' + me.wd.i)?.userData.sea?.o; if (!s && shared.uGreat.value.w <= 0) return t;
+    const g = s ? { x: s.dx, y: s.y, z: s.dz } : this.greatLift(t.x, t.y, t.z); return (this.tmp16 ??= new THREE.Vector3()).set(t.x + g.x, t.y + g.y, t.z + g.z);
   }
 
   // Behind the torpedo's tail, then holding back just before it strikes so the hit can be seen
@@ -887,6 +903,7 @@ export class Stage {
       this.chaseAt = new THREE.Vector3(this.chaseFrom.x - m.x, 9 - Math.max(0, m.y), this.chaseFrom.z - m.z);
     }
     const c = this.chaseFrom, off = this.chaseAt, want = (this.tmp2 ??= new THREE.Vector3());
+    if (m.dp && m.f === 4) { this.deepCamera(dt, m, sin, cos); return; }
     const wet = m.f === 4, ty = wet ? m.y : Math.max(0, m.y);
     if (m.f < 3) { want.set(c.x - m.x, c.y - ty, c.z - m.z).clampLength(0, m.b ? 190 : 130); off.lerp(want, 1 - Math.exp(-dt * 20)); } else if (m.f === 3 || m.f === 6) { const cp = Math.cos(m.p); const far = m.wide ?? (m.over ? (m.b ? 40 : 3) : m.b ? 1.5 : 1); want.set((-sin * cp * 30 + cos * 9) * far, m.over && m.b ? 95 : 7 * far - Math.sin(m.p) * 24, (cos * cp * 30 + sin * 9) * far); off.lerp(want, 1 - Math.exp(-dt * (m.quick || (m.b && m.over) ? 4 : 1.7))); this.chaseEnd = null; } else {
       // into the water after it, then off to one side to see it curve down and go off
@@ -899,6 +916,33 @@ export class Stage {
     this.climb = m.over && m.b ? Math.min(1, (this.climb ?? 0) + dt / 9) : 0; // the view follows the cloud up
     cam.lookAt(m.x, ty + (m.over ? (m.b ? 30 + 330 * this.climb : 18) : 1.5), m.z); // below the messages at the top of the screen
     this.focusReady = false;
+  }
+
+  // The deep missile: beside it as it sinks, then back far enough to see the whole blast, up with what rises out of it, and above the
+  // sea in time for it to break out
+  deepCamera(dt, m, sin, cos) {
+    const cam = this.camera, n = this.deepNuke, T = this.terrain, bed = T.heightAt(m.x, m.z); this.focusReady = false;
+    if (Math.abs(cam.fov - 60) > 0.05) { cam.fov = 60; cam.updateProjectionMatrix(); }
+    const c = (this.chaseEnd?.deep ? this.chaseEnd : null) ?? (this.chaseEnd = { deep: true, near: 1, up: this.clearSide(m, 25, Math.atan2(cos, sin), 1050, 50), ...this.clearSide(m, bed + 70, Math.atan2(cos, sin)) });
+    if (m.over && n.on && n.t > n.surfacing - 1.4) { // a cut, not a move
+      const x = m.x + c.up.x * c.up.far, z = m.z + c.up.z * c.up.far; cam.position.set(x, Math.max(T.heightAt(x, z) + 12, waveHeight(x, z, this.time) + 26), z); cam.lookAt(m.x, 25 + 215 * clamp((n.t - n.surfacing) / 5, 0, 1), m.z); return;
+    }
+    const sunk = clamp((-20 - m.y) / Math.max(40, -20 - bed), 0, 1), far = 70 + (Math.max(320, c.far) - 70) * clamp((sunk - 0.25) / 0.65, 0, 1) ** 1.4, x = m.x + c.x * far, z = m.z + c.z * far, climb = m.over && n.on ? clamp((n.t - 7) / Math.max(1, n.surfacing - 8), 0, 1) : 0;
+    const y = clamp(m.y + 10 + 60 * (far / 480) + (-m.y * 0.45) * climb, T.heightAt(x, z) + 8, -9), want = (this.tmp2 ??= new THREE.Vector3()).set(x, y, z);
+    if (c.near) { cam.position.copy(want); c.near = 0; } else cam.position.lerp(want, 1 - Math.exp(-dt * 4));
+    cam.position.y = Math.max(cam.position.y, T.heightAt(cam.position.x, cam.position.z) + 6);
+    cam.lookAt(m.x, m.y + 50 * (far / 480) + (-m.y - 60) * 0.75 * climb, m.z);
+    if (this.shake > 0) { const q = this.shake ** 2 * 0.008; cam.rotation.x += (Math.random() - 0.5) * q; cam.rotation.y += (Math.random() - 0.5) * q; this.shake = Math.max(0, this.shake - dt * 1.3); }
+  }
+  // The direction, nearest to the one asked for, in which rock leaves a place in sight from `far` metres away, or from as far as it can be
+  clearSide(m, y, a, far = 480, step = 30) {
+    const T = this.terrain; let best = null;
+    for (let i = 0; i < 16; i++) {
+      const q = a + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 8), x = Math.cos(q), z = Math.sin(q); let r = step * 2;
+      while (r < far && ![0, 0.22, -0.22].some((w) => T.heightAt(m.x + (x - z * w) * r, m.z + (z + x * w) * r) > y - 20)) r += step; // a little to either side as well
+      if (r >= far) return { x, z, far }; if (!best || r > best.far) best = { x, z, far: Math.max(step * 2, r - step) };
+    }
+    return best;
   }
 
   moveCamera(dt, t) {
@@ -990,6 +1034,10 @@ export class Stage {
 
   // The moment a tidal wave goes over the camera, or past the boat it follows
   surf(dt) {
+    const G = shared.uGreat.value; if (G.w > 0) { // the great wave is slower, and far wider
+      const c = this.camera.position, R = GREAT.from + GREAT.speed * (this.time - G.z), gap = Math.hypot(c.x - G.x, c.z - G.y) - R, k = Math.exp(-R / 1000) * clamp(1 + c.y / 90, 0, 1);
+      if (this.greatWas > 150 && gap <= 150) this.onTide?.(k); this.greatWas = gap; this.shake = Math.max(this.shake, 0.4 * k * Math.exp(-((gap / 120) ** 2)));
+    } else this.greatWas = null;
     const T = shared.uTide.value, age = this.time - T.z, c = this.camera.position;
     if (this.time >= T.w || age <= 0) { this.tideWas = null; return; }
     const gap = Math.hypot(c.x - T.x, c.z - T.y) - TIDE.from - TIDE.speed * age;
@@ -1014,7 +1062,7 @@ export class Stage {
       this.effects.emit('bubble', c.x + Math.sin(a) * d, c.y - 3 + R() * 3.5, c.z - Math.cos(a) * d, (R() - 0.5) * 1.5, 0.5 + R(), (R() - 0.5) * 1.5, 0.04 + R() * 0.12, 0.8 + R() * 1.3, 0.1, 0.55);
     }
   }
-  render() { const t = performance.now(); do this.warm.step(); while (this.warm.busy && performance.now() - t < 20); this.waterline.render(this.scene, this.camera, this.time, (under) => this.light(under)); }
+  render() { const t = performance.now(); do this.warm.step(); while (this.warm.busy && performance.now() - t < 20); this.waterline.render(this.scene, this.camera, this.time, (under) => this.light(under)); this.deepNuke.post(this.renderer, this.camera, this.under, this.chase?.dp ? 0.25 : 1); }
 
   // World position to screen pixels; `behind` is true when it is out of view
   project(x, y, z, out = {}) {

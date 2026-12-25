@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 41;
+export const PROTOCOL = 42;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -137,6 +137,18 @@ export const ICBM = {
   open: 7.5, stay: 3, shut: 5, // seconds the door takes to open, stays open after the launch, and takes to close
   exposed: 15, // the launch shows you to everyone for this long
 };
+// The other bay holds one that comes down, sinks and goes off just above the sea floor. It is the opposite of the first:
+// it catches those who hide in the deep, and its blast hardly reaches those near the surface.
+export const DEEPNUKE = {
+  count: 1, spare: 14, shallowest: 200, sink: 72, minRange: 650, // metres kept above the sea floor, the least depth of sea it needs, and metres a second on the way down
+  damage: 140, core: 200, radius: 600, // full damage within `core` metres, which is the blast itself, then less, out to `radius`
+  calm: [20, 90], top: 0.2, // from the deeper of these up to the shallower a boat takes less and less of it, down to this share
+  shade: 0.35, // the share that reaches you with rock in between
+};
+export function deepDamage(distance, depth) {
+  const N = DEEPNUKE; if (distance >= N.radius) return 0;
+  return N.damage * Math.min(1, 1 - (distance - N.core) / (N.radius - N.core)) * (N.top + (1 - N.top) * clamp((depth - N.calm[0]) / (N.calm[1] - N.calm[0]), 0, 1));
+}
 // The tidal wave that runs out from the blast. It rocks and carries boats near the surface but does not harm them.
 export const TIDE = { speed: 52, from: 30, reach: 2300, high: 24, width: 46, deep: 45, push: 26, roll: 0.55, damage: 25, near: 300 }; // `damage`: hull lost when it breaks over a boat on the surface, only within `near` metres
 // How high the sea stands `r` metres from the blast, `age` seconds after it: a steep crest with a trough behind it
@@ -148,6 +160,26 @@ export function tideAt(r, age) {
 }
 export function tideDamage(distance, depth) {
   return distance > TIDE.near ? 0 : TIDE.damage * (1 - 0.5 * (distance / TIDE.near)) * Math.max(0, 1 - Math.max(0, depth) / TIDE.deep);
+}
+// The great wave from a deep blast, which begins when what is left of it breaks out at the surface. It is higher and slower than the
+// tidal wave above, and it breaks ships as well: those near the middle go down, the others lose less the further off they are.
+// The view draws it from GREAT in water.js, which has the same speed and size.
+export const DEEPWAVE = { speed: 27, from: 30, reach: 2000, front: 112, back: 160, build: 5.5, deep: 60, push: 9, roll: 0.22, near: 300, core: 110, harm: [70, 20] };
+export function deepWaveAt(r, age) { // 0 to 1, how much of its full height stands there
+  const W = DEEPWAVE, R = W.from + W.speed * age, u = r - R; if (age <= 0 || R > W.reach) return 0;
+  return Math.min(1, age / W.build) * Math.exp(-Math.max(0, R - 230) / 1000) * Math.min(1, (W.reach - R) / 500) * Math.exp(-((u / (u > 0 ? W.front : W.back)) ** 2));
+}
+export const shipWaveDamage = (distance) => { const W = DEEPWAVE; return distance > W.near ? 0 : distance <= W.core ? 100 : W.harm[0] + (W.harm[1] - W.harm[0]) * ((distance - W.core) / (W.near - W.core)); };
+// Seconds from a deep blast until it breaks out at the surface: it falls in, and then what is left climbs. It follows PLUME, PUSH and
+// domeAt in deepnuke.js. y: height of the blast (negative). ground: height of the sea floor under it
+export function surfacesAfter(y, ground) {
+  const ease = (a, b, x) => { const q = clamp((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); }, depth = -(y + 40 * ease(1.1, 0.35, (y - ground) / 200)), fallen = 6.25, push = 1.1; let up = 0;
+  for (let i = 0; i < 400; i++) {
+    const t = i * 0.1, done = Math.min(1, up / Math.max(30, depth - 24)), R = 77 * (1 - Math.exp(-(t + 0.1) / 0.5)) * (1 + 0.12 * Math.exp(-t / 2.4) * Math.cos(t * 2.3)) * (1 - 0.56 * done);
+    if (i && up + R * 1.5 > depth + 74 * (3.1 / 4.2) ** 3) return fallen + t + push;
+    up += 35 * (1 - Math.exp(-t / 1.1)) * (1 - 0.4 * done + 1.7 * ease(0.72, 1, done)) * 0.1;
+  }
+  return fallen + 40 + push;
 }
 export function nuclearDamage(distance, depth) {
   if (distance > ICBM.radius || depth >= ICBM.safe) return 0;
