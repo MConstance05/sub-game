@@ -12,7 +12,7 @@ import { warHears, warArms } from './warship.js';
 import { toBait, baitsSeen } from './guards.js';
 import { takeBridge, follow, bridgeInput, bridgeAction, bridgeSeen, abandon } from './bridge.js';
 import { command, pickCaptain } from './captains.js';
-import { PODS, podAt } from './pods.js';
+import { PODS, podAt, STERN, turned } from './pods.js';
 import { planIntercept, curveAt, flown } from './intercept.js';
 import { outAt, HOLD, openPort, waits, rises, portsOf, CRUISE, SILOS, COUNTERS, TUBES, SPLAY, DECOYS, MINEPORTS } from './ports.js';
 import { raisePod, workPod, moveRocket, podOf } from './rockets.js';
@@ -486,10 +486,11 @@ export class Game {
     if (s.decoys <= 0 || s.decoyCd > 0) return;
     if (!this.practice) s.decoys--;
     s.decoyCd = DECOY.cooldown;
-    const n = (s.shed = (s.shed ?? -1) + 1) % DECOYS.length, at = outAt(s, DECOYS[n]); openPort(s, 'd' + n, 0);
+    DECOYS.forEach((_, n) => openPort(s, 'd' + n, 0.2));
+    const at = turned(...STERN, s.hdg, s.pitch, s.roll, {});
     this.decoys.push({
       id: this.nextId++, owner: s.id, life: DECOY.life,
-      ...at, h: s.hdg, v: s.v, age: 0, spent: false,
+      x: s.x + at.x, y: s.y + at.y, z: s.z + at.z, h: s.hdg, v: s.v, p: s.pitch, r: s.roll, w: s.yaw ?? 0, u: s.vy, q: s.gain ?? 0, age: 0, spent: false,
     });
     this.emit({ e: 'decoy' }, [s.id]);
   }
@@ -918,7 +919,7 @@ export class Game {
 
     const towing = s.array > 0 || s.arrayOn, most = s.quietOn ? QUIET.throttle : towing ? ARRAY.throttle : THROTTLES.length - 1;
     const target = s.alive ? THROTTLES[Math.min(s.thr, most)].f * SUB.vmax * (towing ? ARRAY.drag : 1) * (ok('engine') ? 1 : 0.5) * (1 - 0.18 * Math.abs(s.rud)) : 0;
-    s.v = approach(s.v, target, SUB.accel * (Math.abs(target) < Math.abs(s.v) ? 1.3 : 1) * dt);
+    const before = s.v; s.v = approach(s.v, target, SUB.accel * (Math.abs(target) < Math.abs(s.v) ? 1.3 : 1) * dt); s.gain = (s.v - before) / dt;
     s.rud = approach(s.rud, s.alive ? s.rudCmd * (ok('rudder') ? 1 : 0.4) : 0, 0.8 * dt);
     const yawRate = s.rud * SUB.turnRate * clamp(s.v / (SUB.vmax * 0.35), -0.6, 1);
 
@@ -943,7 +944,7 @@ export class Game {
     const wantRoll = s.alive ? s.rud * 0.13 * clamp(s.v / SUB.vmax, 0, 1) : 0.6;
     s.roll += (wantRoll - s.roll) * Math.min(1, dt * 0.7);
 
-    const hdg = wrapAngle(s.hdg + yawRate * dt);
+    s.yaw = yawRate; const hdg = wrapAngle(s.hdg + yawRate * dt);
     let x = s.x + Math.sin(hdg) * s.v * dt;
     let z = s.z - Math.cos(hdg) * s.v * dt;
     let y = s.y + s.vy * dt;
@@ -1606,7 +1607,7 @@ export class Game {
         i: a.id, o: a.owner === id ? 1 : 0, w: a.t < 0 ? 1 : 0, x: r1(a.x), y: r1(a.y), z: r1(a.z), h: r3(a.hdg), p: r3(a.pitch),
       })),
       bt: baitsSeen(this, (b) => near(b, 1400)),
-      dc: this.decoys.filter((d) => near(d, 1200)).map((d) => ({ i: d.id, o: d.owner === id ? 1 : 0, x: r1(d.x), y: r1(d.y), z: r1(d.z), h: r3(d.h), v: r1(d.v), age: r3(d.age), f: r3(Math.min(1, d.life / DECOY.fade)) })),
+      dc: this.decoys.filter((d) => near(d, 1200)).map((d) => ({ i: d.id, o: d.owner === id ? 1 : 0, x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.h), v: r2(d.v), p: r3(d.p), r: r3(d.r), w: r3(d.w), u: r2(d.u), q: r2(d.q), age: r3(d.age), f: r3(Math.min(1, d.life / DECOY.fade)) })),
     };
   }
 }

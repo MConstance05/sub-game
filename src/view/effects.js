@@ -316,7 +316,13 @@ export function createEffects(scene, terrain) {
       if (y > -75) column(x, z, k * (1 - -y / 110));
     },
     // The gas charge that throws a decoy's pods out of the stern
-    pods(x, y, z) { flash(x, y + 6, z, 2400, 1.2, 0x7fdcff); burst('cloud', 34, x, y, z, 13, 5, 4, { growth: 1.8, up: 3, alpha: 0.15, spread: 3 }); burst('bubble', 90, x, y, z, 16, 0.9, 3, { up: 4, alpha: 0.6, spread: 3 }); },
+// One pod leaves its tube: a puff of gas and bubbles that the sea stops at once. The first one lights up the stern
+    podOut(x, y, z, vx, vz, first) {
+      if (first) flash(x, y + 6, z, 2400, 1.2, 0x7fdcff);
+      const j = (k) => (Math.random() - 0.5) * k, at = (kind, size, life, grow, alpha, v) => emit(kind, x + j(0.8), y + j(0.8), z + j(0.8), vx * 0.4 + j(v), 2 + j(v), vz * 0.4 + j(v), size, life, grow, alpha);
+      for (let n = 0; n < 3; n++) at('cloud', 1.6 + Math.random() * 1.6, 3 + Math.random() * 2, 1.8, 0.15, 7);
+      for (let n = 0; n < 10; n++) at('bubble', 0.3 + Math.random() * 0.8, 2 + Math.random() * 2, 0.4, 0.6, 10);
+    },
     implosion(x, y, z, line, ball) {
       flash(x, y, z, 5200, 0.3, 0xd8efff); flash(x, y + 6, z, 2600, 0.9, 0x86d4ff);
       shell(x, y, z, 0xbfe6f0, { radius: 420, time: 0.75, start: 12, power: 6, strength: 0.22, ease: 0.8 });

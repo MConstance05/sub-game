@@ -268,15 +268,16 @@ export function createMissile() {
 export function createDecoy() {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PODS * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(new Float32Array(PODS), 1).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(PODS), 1).setUsage(THREE.DynamicDrawUsage));
   const o = new THREE.Points(geo, podMaterial ??= new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: shared,
     vertexShader: `
-      attribute float aGlow; varying float vGlow, vCore; uniform float uFogDensity, uScale;
+      attribute float aGlow, aSize; varying float vGlow, vCore; uniform float uFogDensity, uScale;
       void main() {
         vec4 mv = viewMatrix * vec4(position, 1.0); float d = max(-mv.z, 1.0);
         gl_Position = projectionMatrix * mv;
-        float core = max(1.1 * uScale / d, 3.6); // the pod itself, never smaller than a few pixels
+        float core = max(1.1 * aSize * uScale / d, 3.6 * aSize); // the pod itself, never smaller than a few pixels
         gl_PointSize = min(core * 9.0, 380.0); vCore = core / gl_PointSize;
         vGlow = aGlow * exp(-pow(d * uFogDensity * 0.62, 2.0));
       }`,

@@ -1,4 +1,4 @@
-import { HOLD } from '../src/sim/ports.js';
+import { HOLD, DECOYS } from '../src/sim/ports.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planFlight, planCruise, flightAt, sinkAt, hitsLand } from '../src/sim/flight.js';
@@ -83,13 +83,22 @@ test('decoys pull most torpedoes away', () => {
   assert.ok(fooled > 18 && fooled < 40, `${fooled}/40`);
 });
 
+test('each decoy pod leaves through a tube of its own side, also at full speed in a turn, and clears the hull', () => {
+  const { g, b } = duel(); Object.assign(b, { thr: 4, y: -120, orderY: -120 }); run(g, 10, () => { b.rudCmd = 1; }); g.action('b', { a: 'decoy' }); const d = g.decoys[0], used = new Set(); assert.equal(b.ports.size, DECOYS.length);
+  run(g, 4, () => { for (let k = 0; k < PODS; k++) {
+    const p = podAt(d, k, d.age, flat, {}), dx = p.x - b.x, dz = p.z - b.z, x = dx * Math.cos(b.hdg) + dz * Math.sin(b.hdg), z = -(dx * Math.sin(b.hdg) - dz * Math.cos(b.hdg)), off = Math.hypot(x, p.y - b.y);
+    if (p.t > 0.05 && p.t < 0.12) { const [mx, , mz] = DECOYS[k % DECOYS.length]; assert.equal(Math.sign(x), Math.sign(mx)); assert.ok(Math.abs(z - mz) < 1.5, `${k} ${z} ${mz}`); used.add(k % DECOYS.length); }
+    if (p.t > 0.4 && Math.abs(z) < 55) assert.ok(off > 6, `${k} ${off}`);
+  } }); assert.equal(used.size, DECOYS.length);
+});
+
 test('decoy pods leave from the stern, stay in the water and never jump', () => {
   const { g, b } = duel();
   g.action('b', { a: 'decoy' });
   const d = g.decoys[0];
   for (let k = 0; k < PODS; k++) {
     let last = podAt(d, k, 0, g.terrain);
-    assert.ok(Math.hypot(last.x - d.x, last.z - d.z) < 1);
+    assert.ok(Math.hypot(last.x - d.x, last.z - d.z) < 5);
     for (let t = 0.05; t < 22; t += 0.05) {
       const p = podAt(d, k, t, g.terrain);
       assert.ok(p.y <= -3 && p.y >= g.terrain.heightAt(p.x, p.z));

@@ -702,14 +702,14 @@ export class Stage {
     if (u.age === undefined) {
       u.age = Math.max(0, d.age - 5); // someone who arrives late still sees the recent trails
       u.last = Array.from({ length: PODS }, (_, k) => podAt(d, k, u.age, this.terrain));
-      if (d.age < 1) fx.pods(d.x, d.y, d.z);
     }
     const steps = Math.min(100, Math.ceil(Math.max(0, d.age - u.age) / 0.05)), p = {};
-    const { position, aGlow } = o.geometry.attributes;
+    const { position, aGlow, aSize } = o.geometry.attributes;
     for (let k = 0; k < PODS; k++) {
       const q = u.last[k];
       for (let n = 1; n <= steps; n++) {
         podAt(d, k, u.age + ((d.age - u.age) * n) / steps, this.terrain, p);
+        if (p.t < 0.05) { Object.assign(q, p); continue; } // still in its tube
         const gap = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z), puffs = Math.floor(gap / 0.4);
         for (let m = 1; m <= puffs; m++) {
           const f = m / puffs, j = () => (Math.random() - 0.5) * 0.35;
@@ -718,10 +718,11 @@ export class Stage {
         if (puffs) Object.assign(q, p);
       }
       podAt(d, k, d.age, this.terrain, p);
-      position.setXYZ(k, p.x, p.y, p.z);
-      aGlow.setX(k, Math.min(1, d.age * 4) * d.f * (0.8 + 0.2 * Math.sin(this.time * (17 + k) + k * 2)));
+      if (p.t >= 0.05 && !(u.out ??= new Set()).has(k)) { if (p.t < 1) fx.podOut(p.x, p.y, p.z, d.v * Math.sin(d.h), -d.v * Math.cos(d.h), !u.out.size); u.out.add(k); }
+      position.setXYZ(k, p.x, p.y, p.z); aSize.setX(k, clamp(0.2 + p.t * 2, 0.2, 1)); // small enough for its tube, then at full glow
+      aGlow.setX(k, clamp(p.t * 6 + 0.1, 0, 1) * d.f * (0.8 + 0.2 * Math.sin(this.time * (17 + k) + k * 2)));
     }
-    position.needsUpdate = aGlow.needsUpdate = true;
+    position.needsUpdate = aGlow.needsUpdate = aSize.needsUpdate = true;
     u.age = Math.max(u.age, d.age);
   }
 
