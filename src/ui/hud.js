@@ -11,7 +11,7 @@ const DEPTH_MAX = 440;
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
 
 const SLOTS = [
-  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Missile'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone. N turns its fake submarine noise on or off'], ['mine', '5', 'Sonar mine'], ['anti', '6', 'Anti-missile missile. Z turns auto fire on or off'], ['icbm', '7', 'Nuclear missile for the surface, aimed on the map'], ['deep', 'U', 'Nuclear missile that sinks and goes off deep under water, aimed on the map'], ['rockets', '8', 'Canister launcher: twelve explosive canisters, only on the surface'],
+  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Missile'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone. N turns its fake submarine noise on or off, O whether it attacks mines'], ['mine', '5', 'Sonar mine'], ['anti', '6', 'Anti-missile missile. Z turns auto fire on or off'], ['icbm', '7', 'Nuclear missile for the surface, aimed on the map'], ['deep', 'U', 'Nuclear missile that sinks and goes off deep under water, aimed on the map'], ['rockets', '8', 'Canister launcher: twelve explosive canisters, only on the surface'],
   ['ping', 'F', 'Active ping'], ['array', 'H', 'Towed sonar array'], ['quiet', 'Q', 'Silent running'], ['repair', 'R', 'Damage control'], ['blow', 'B', 'Emergency surface'], ['plunge', 'L', 'Emergency dive: floods the ballast tanks and sinks to 150 m. L again levels off'],
 ];
 
@@ -24,7 +24,7 @@ const FLEET_ICONS = { bait: 'decoy', wping: 'ping', hawk: 'heli', ciws: 'guns', 
 // What the radio buoy brings, in a short row of its own above the submarine's panel
 const AIR = [['buoy', '9', 'Radio buoy. Links you with aircraft while you are deeper than your mast reaches'], ['plane', '0', 'Radar plane, called to your buoy or to you'], ['heli', 'J', 'Submarine-hunting helicopter, sent to a spot on the map. J again moves it'], ['sam', 'K', 'Surface-to-air missile']];
 
-const SCAN_BUTTON = { x: 30, y: 30, w: 138, h: 32 }; // on the large map
+const SCAN_BUTTON = { x: 30, y: 30, w: 138, h: 32 }, RAM_BUTTON = { x: 30, y: 68, w: 196, h: 32 }; // on the large map
 export class Hud {
   constructor(root, overlay, terrain) {
     this.root = root;
@@ -376,10 +376,15 @@ export class Hud {
     } else if (this.bigMap && me?.alive) { // the pointer. With the SeaScan switched on, a click sends it there
       const on = this.scanOn, x = X(this.mapAt.x), y = Y(this.mapAt.z), draw = (width, col) => { g.lineWidth = width; g.strokeStyle = col; g.beginPath(); if (on) g.arc(x, y, 7, 0, 7); for (const [i, j] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { g.moveTo(x + i * 4, y + j * 4); g.lineTo(x + i * 12, y + j * 12); } g.stroke(); };
       draw(3.4, 'rgba(4,14,20,0.7)'); draw(1.5, on ? '#ffe08a' : '#e9f1f3'); g.lineWidth = 1;
-      const B = SCAN_BUTTON, over = this.overScan(); g.fillStyle = on ? '#ffe08a' : 'rgba(4,14,20,0.8)'; g.fillRect(B.x, B.y, B.w, B.h); g.strokeStyle = on || over ? '#ffe08a' : 'rgba(233,241,243,0.5)'; g.lineWidth = over ? 2 : 1; g.strokeRect(B.x, B.y, B.w, B.h); g.lineWidth = 1;
-      g.font = `600 16px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = on ? '#08141a' : '#e9f1f3'; g.fillText(`4 · SeaScan ${on ? 'on' : 'off'}`, B.x + B.w / 2, B.y + B.h / 2 + 1); draw(1.5, on ? '#ffe08a' : '#e9f1f3'); g.lineWidth = 1;
+      const over = this.overScan(), overRam = this.overRam();
+      g.font = `600 16px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (const [B, lit, hot, col, text] of [[SCAN_BUTTON, on, over, '#ffe08a', `4 · SeaScan ${on ? 'on' : 'off'}`], [RAM_BUTTON, this.ram, overRam, '#ffb27a', `O · Attack mines ${this.ram ? 'on' : 'off'}`]]) {
+        g.fillStyle = lit ? col : 'rgba(4,14,20,0.8)'; g.fillRect(B.x, B.y, B.w, B.h); g.strokeStyle = lit || hot ? col : 'rgba(233,241,243,0.5)'; g.lineWidth = hot ? 2 : 1; g.strokeRect(B.x, B.y, B.w, B.h);
+        g.fillStyle = lit ? '#08141a' : '#e9f1f3'; g.fillText(text, B.x + B.w / 2, B.y + B.h / 2 + 1);
+      }
+      draw(1.5, on ? '#ffe08a' : '#e9f1f3'); g.lineWidth = 1;
       g.fillStyle = 'rgba(4,14,20,0.72)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const wired = state?.tp?.some((t) => t.wr); g.fillStyle = on ? '#ffe08a' : '#e9f1f3';
-      g.fillText(over ? `Click to switch SeaScan clicks ${on ? 'off' : 'on'}` : on ? (this.adding ? 'Click to add a stop to the SeaScan route' : 'Click to send your SeaScan there · hold Shift for a route · 4 to stop') : wired ? 'Right-click to send your torpedo there · M to close' : 'Click a target to lock it · hold the mouse wheel to move the map · M to close', w / 2, w - 14);
+      g.fillText(overRam ? (this.ram ? 'Click to make the SeaScan leave mines alone' : 'Click to let the SeaScan fly into enemy mines') : over ? `Click to switch SeaScan clicks ${on ? 'off' : 'on'}` : on ? (this.adding ? 'Click to add a stop to the SeaScan route' : 'Click to send your SeaScan there · hold Shift for a route · 4 to stop') : wired ? 'Right-click to send your torpedo there · M to close' : 'Click a target to lock it · hold the mouse wheel to move the map · M to close', w / 2, w - 14);
     }
   }
   // The way the SeaScan will go: a cross where it ends, and numbered dots on the way
@@ -417,9 +422,10 @@ export class Hud {
     const draw = () => { g.beginPath(); if (q.ak) { g.moveTo(0, -3.5); g.lineTo(0, 7); g.moveTo(-2, 7); g.lineTo(2, 7); g.moveTo(-5, -5); g.lineTo(5, 5); g.moveTo(5, -5); g.lineTo(-5, 5); } else { g.moveTo(0, -7); g.lineTo(0, 7); g.moveTo(-7, 2); g.lineTo(0, -2.5); g.lineTo(7, 2); g.moveTo(-3, 7.5); g.lineTo(0, 5.5); g.lineTo(3, 7.5); } g.stroke(); };
     g.lineWidth = 3.6; g.strokeStyle = 'rgba(4,14,20,0.7)'; draw(); g.lineWidth = 1.7; g.strokeStyle = col; draw(); g.restore();
   }
-  // Whether the pointer is on the button in the corner of the large map
-  overScan() {
-    const w = this.r.map.width / this.dpr, k = (w / (WORLD.hardRadius * 2)) * this.mapZoom, x = w / 2 + (this.mapAt.x - this.mapMid.x) * k, y = w / 2 + (this.mapAt.z - this.mapMid.z) * k, B = SCAN_BUTTON;
+  // Whether the pointer is on one of the buttons in the corner of the large map
+  overRam() { return this.overScan(RAM_BUTTON); }
+  overScan(B = SCAN_BUTTON) {
+    const w = this.r.map.width / this.dpr, k = (w / (WORLD.hardRadius * 2)) * this.mapZoom, x = w / 2 + (this.mapAt.x - this.mapMid.x) * k, y = w / 2 + (this.mapAt.z - this.mapMid.z) * k;
     return x > B.x && x < B.x + B.w && y > B.y && y < B.y + B.h;
   }
   // Held by the wheel button, the map moves with the mouse and the pointer stays on the same place

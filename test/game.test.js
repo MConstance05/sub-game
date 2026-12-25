@@ -796,13 +796,26 @@ test('sent to a place on the map, the SeaScan goes there by itself and keeps wat
   }
 });
 
-test('the SeaScan marks enemy mines and can set one off', () => {
+test('the SeaScan leaves mines alone unless told to attack them, however close it passes', () => {
+  for (const how of ['steered', 'sent', 'left alone', 'noisy']) {
+    const { g, a, b } = duel({ distance: 700 });
+    g.action('b', { a: 'mine' }); run(g, 7); g.action('a', { a: 'scan' }); run(g, 4);
+    const d = g.drones[0], m = g.mines[0]; b.x = 1500; a.x = -1500;
+    Object.assign(d, how === 'left alone' ? { x: m.x + 3, y: m.y, z: m.z } : { x: m.x - 230, y: m.y, z: m.z, hdg: Math.PI / 2, cmd: Math.PI / 2 }); g.droneLooks(d); assert.equal(m.known.get('a'), 2);
+    if (how === 'sent') g.action('a', { a: 'scanGo', x: m.x, z: m.z }); if (how === 'noisy') g.action('a', { a: 'lure' });
+    let near = Infinity;
+    for (let i = 0; i < 20 * 30; i++) { if (how === 'steered') g.input('a', { scan: Math.PI / 2 }); d.y = m.y; g.tick(1 / 30); if (how === 'noisy') d.x += 0.4; near = Math.min(near, Math.hypot(d.x - m.x, d.y - m.y, d.z - m.z)); }
+    assert.ok(near < 45, `${how} ${near}`); assert.equal(g.mines.length, 1, how); assert.equal(g.drones.length, 1, how);
+  }
+});
+
+test('told to attack mines, the SeaScan marks enemy mines and can set one off', () => {
   const { g, a, b } = duel({ distance: 700 });
   g.action('b', { a: 'mine' }); run(g, 7);
   g.action('a', { a: 'scan' }); run(g, 4);
   const d = g.drones[0], m = g.mines[0]; Object.assign(d, { x: m.x - 230, z: m.z, y: m.y - 60 });
   g.droneLooks(d); assert.equal(m.known.get('a'), 2);
-  b.x = 1500; a.x = -1500;
+  b.x = 1500; a.x = -1500; g.input('a', { ram: true });
   g.action('a', { a: 'scanGo', x: m.x, z: m.z }); run(g, 14);
   assert.equal(g.mines.length, 0); assert.equal(g.drones.length, 0); assert.deepEqual([a.hull, b.hull], [100, 100]);
 });

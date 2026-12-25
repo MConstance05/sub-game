@@ -168,6 +168,7 @@ export class Game {
     } else for (const d of this.drones) if (d.owner === id) d.manual = false; // nobody is steering it
     s.steer = Number.isInteger(m.fish) ? { i: m.fish, rud: clamp(Number(m.frud) || 0, -1, 1), dive: clamp(Number(m.fdive) || 0, -1, 1) } : null;
     if (typeof m.auto === 'boolean') s.auto = m.auto;
+    if (typeof m.ram === 'boolean') s.ram = m.ram; // whether its SeaScan goes for enemy mines
     if (Number.isFinite(m.dive)) s.dive = clamp(m.dive, -1, 1);
   }
 
@@ -521,7 +522,7 @@ export class Game {
     // Going where its captain points or sent it, or else stopped and keeping watch
     const idle = !d.manual && !d.goal && !d.lure, top = idle ? 0 : SCAN.speed;
     d.left -= dt * (idle ? SCAN.watch : 1);
-    const target = d.goal && !d.manual ? this.mines.find((m) => !m.dead && !this.sameSide(m.owner, d.owner) && m.known.get(d.owner) >= 2 && Math.hypot(m.x - d.goal.x, m.z - d.goal.z) < 60) : null; // sent to a mine: run into it
+    const target = s.ram && d.goal && !d.manual ? this.mines.find((m) => !m.dead && !this.sameSide(m.owner, d.owner) && m.known.get(d.owner) >= 2 && Math.hypot(m.x - d.goal.x, m.z - d.goal.z) < 60) : null; // sent to a mine: run into it
     if (target) Object.assign(d.goal, { x: target.x, z: target.z });
     if (!d.lure) d.v = approach(d.v, target && Math.hypot(target.x - d.x, target.z - d.z) < 90 && Math.abs(wrapAngle(bearingTo(d.x, d.z, target.x, target.z) - d.hdg)) > 0.3 ? 9 : top, 14 * dt);
     if (d.goal && !d.manual) {
@@ -531,8 +532,8 @@ export class Game {
     }
     // Steer that way, but round islands and back from the edge of the map
     const clear = (a) => { for (const f of [30, 70, 120]) { const x = d.x + Math.sin(a) * f, z = d.z - Math.cos(a) * f; if (Math.hypot(x, z) > WORLD.battleRadius + 100 || this.terrain.heightAt(x, z) > -14) return false; } return true; };
-    // Pointed straight at a mine it has found, it leaves its usual height and runs into it
-    const aimed = idle || (d.lure && !d.goal) ? null : this.mines.find((m) => !m.dead && !this.sameSide(m.owner, d.owner) && m.known.get(d.owner) >= 2 && Math.hypot(m.x - d.x, m.z - d.z) < 300 && (Math.hypot(m.x - d.x, m.z - d.z) < 25 || Math.abs(wrapAngle(bearingTo(d.x, d.z, m.x, m.z) - d.cmd)) < 0.2));
+    // Told to go for mines and pointed straight at one it has found, it leaves its usual height and runs into it
+    const aimed = !s.ram || idle || (d.lure && !d.goal) ? null : this.mines.find((m) => !m.dead && !this.sameSide(m.owner, d.owner) && m.known.get(d.owner) >= 2 && Math.hypot(m.x - d.x, m.z - d.z) < 300 && (Math.hypot(m.x - d.x, m.z - d.z) < 25 || Math.abs(wrapAngle(bearingTo(d.x, d.z, m.x, m.z) - d.cmd)) < 0.2));
     if (d.lure && !d.goal && (d.manual || d.circling)) d.cmd = d.hdg;
     let want = aimed ? bearingTo(d.x, d.z, aimed.x, aimed.z) : d.cmd;
     const course = want;
@@ -559,7 +560,7 @@ export class Game {
     d.y = Math.max(d.y + step, Math.min(-1.5, this.terrain.heightAt(d.x, d.z) + 7));
     d.pitch += (clamp(Math.atan2(step / (dt || 1), Math.max(d.v, 15)), -0.6, 0.6) - d.pitch) * Math.min(1, dt * 3);
     for (const o of this.boats()) if (o.alive && d.age > SCAN.launch + 1.5 && this.hullPoint(o, d.x, d.y, d.z).d < SUB.radius + 1) { this.endDrone(d, 'wrecked'); return; }
-    for (const m of this.mines) if (!m.dead && m.age > MINE.arm && !this.sameSide(m.owner, d.owner) && Math.hypot(m.x - d.x, m.y - d.y, m.z - d.z) < SCAN.ram) { this.ramMine(d, m); return; }
+    if (s.ram) for (const m of this.mines) if (!m.dead && m.age > MINE.arm && !this.sameSide(m.owner, d.owner) && Math.hypot(m.x - d.x, m.y - d.y, m.z - d.z) < SCAN.ram) { this.ramMine(d, m); return; }
     if (!d.lure) this.droneLooks(d);
     if (d.left <= 0) this.endDrone(d, 'flat');
   }

@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 49;
+export const PROTOCOL = 50;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -236,7 +236,7 @@ export const SCAN = {
   swath: 105, // how far to each side it charts
   // Distances here are measured along the map, because it hugs the floor and most submarines run far above it
   sight: 250, creeping: 120, // it finds submarines this near, or this near when they hide against the sea floor
-  mines: 250, ram: 10, // it finds enemy mines this near, and sets one off by flying into it
+  mines: 250, ram: 10, // it finds enemy mines this near, and flies into one to set it off if its captain wants that
   watch: 0.5, // left alone it stops and keeps watch, which drains the battery at this rate
   // Sounding like a submarine, it also handles like one: slow, with a throttle, a rudder and a depth to hold. It is a
   // little louder than a submarine at the same throttle, so that it draws attention, and finds nothing meanwhile.
