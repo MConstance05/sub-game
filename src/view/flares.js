@@ -7,7 +7,7 @@ const MAX = 48, rand = (a, b) => a + Math.random() * (b - a), soft = (a, b, v) =
 // How they leave each aircraft. `at` are the launchers, to the right, up and back from its middle; out, down and back are speeds in m/s
 const KINDS = {
   heli: { count: 14, every: 0.16, at: [1.3, -0.4, 6.5], out: [15, 21], down: [2, 7], back: [3, 9], keep: 0.9, size: 1, burn: [3.4, 4.4] },
-  plane: { count: 24, every: 0.12, at: [3.2, -2.4, 12], out: [16, 34], down: [9, 17], back: [2, 8], keep: 0.75, size: 1.35, burn: [4, 5.2] },
+  plane: { count: 24, every: 0.12, at: [1.75, -0.45, 13.25], out: [16, 34], down: [9, 17], back: [2, 8], keep: 0.75, size: 1.35, burn: [4, 5.2] },
 };
 
 export function createFlares(scene, effects) {
