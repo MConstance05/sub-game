@@ -9,6 +9,7 @@ import { startTraffic, moveTraffic, identify, shipAt, shipSeen, afloat, trafficH
 import { airKit, airAction, moveAir, blastAir, nukeAir, airSeen } from './air.js';
 import { hitShip, wreckShip, toShip } from './shipwreck.js';
 import { warHears, warArms } from './warship.js';
+import { toBait, baitsSeen } from './guards.js';
 import { command, pickCaptain } from './captains.js';
 import { PODS, podAt } from './pods.js';
 import { planIntercept, curveAt, flown } from './intercept.js';
@@ -46,7 +47,7 @@ export class Game {
     this.contacts = new Map(); // viewer -> target -> contact
     this.contactTimer = 0;
     this.nextSweep = ROUND.sweepStart;
-    this.over = null; this.traffic = []; this.shells = []; this.buoys = []; this.aircraft = []; this.sams = []; this.chutes = []; this.fires = []; this.shields = [];
+    this.over = null; this.traffic = []; this.shells = []; this.buoys = []; this.aircraft = []; this.sams = []; this.chutes = []; this.fires = []; this.shields = []; this.baits = []; this.salvos = [];
     const turn = random() * Math.PI * 2;
     players.forEach((p, i) => this.spawn(p, turn + (i * Math.PI * 2) / players.length));
     for (const t of targets) this.spawnTarget(t);
@@ -664,7 +665,7 @@ export class Game {
   }
   // The shooter's orders come before whatever the torpedo was after
   takeOver(t) {
-    t.target = t.decoy = t.mine = t.ship = t.search = t.course = t.slope = t.to = null; t.lost = t.rest = 0; t.held = WIRE.hold;
+    t.target = t.decoy = t.mine = t.ship = t.bait = t.search = t.course = t.slope = t.to = null; t.lost = t.rest = 0; t.held = WIRE.hold;
     t.cmd = t.hdg; t.depthY = t.y;
   }
   endOfWire(t) { t.wire = false; this.emit({ e: 'wireCut', end: 1 }, [t.owner]); }
@@ -985,7 +986,7 @@ export class Game {
       const q = this.subs.get(t.lock), lead = Math.min(20, Math.hypot(q.x - t.x, q.z - t.z) / t.v);
       wantHdg = t.cmd = bearingTo(t.x, t.z, q.x + Math.sin(q.hdg) * q.v * lead, q.z - Math.cos(q.hdg) * q.v * lead); t.depthY = q.y;
     }
-    if (t.fast) { if (t.lit) this.lookAhead(t); } else if (t.run > N.enableRun && !t.mine && !t.ship && !t.held) {
+    if (t.fast) { if (t.lit) this.lookAhead(t); } else if (t.run > N.enableRun && !t.mine && !t.ship && !t.bait && !t.held) {
       this.seek(t, dt);
       const target = t.decoy ? podAt(t.decoy, t.pod, t.decoy.age, this.terrain) : (t.target && this.subs.get(t.target));
       if (target) {
@@ -1008,7 +1009,7 @@ export class Game {
         t.cmd = t.hdg; t.depthY = target.y; t.to = t.slope = null; // keep going this way if the lock breaks
       }
     }
-    const at = t.ship && toShip(t); if (at) { wantHdg = t.cmd = at.hdg; wantPitch = at.pitch; }
+    const at = t.bait ? toBait(this, t) : t.ship && toShip(t); if (t.dead) return; if (at) { wantHdg = t.cmd = at.hdg; wantPitch = at.pitch; }
     if (t.mine?.dead) t.mine = null;
     if (t.mine) { // sent to clear a mine: run straight at it
       const m = t.mine, d = Math.hypot(m.x - t.x, m.z - t.z);
@@ -1476,6 +1477,7 @@ export class Game {
       an: this.antis.filter((a) => near(a, ANTI.heard) || (a.target.owner === id && a.t > 0 && Math.hypot(a.x - a.target.x, a.y - a.target.y, a.z - a.target.z) < 600)).map((a) => ({
         i: a.id, o: a.owner === id ? 1 : 0, w: a.t < 0 ? 1 : 0, x: r1(a.x), y: r1(a.y), z: r1(a.z), h: r3(a.hdg), p: r3(a.pitch),
       })),
+      bt: baitsSeen(this, (b) => near(b, 1400)),
       dc: this.decoys.filter((d) => near(d, 1200)).map((d) => ({ i: d.id, o: d.owner === id ? 1 : 0, x: r1(d.x), y: r1(d.y), z: r1(d.z), h: r3(d.h), v: r1(d.v), age: r3(d.age), f: r3(Math.min(1, d.life / DECOY.fade)) })),
     };
   }

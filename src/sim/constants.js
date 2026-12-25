@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 37;
+export const PROTOCOL = 38;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -103,7 +103,10 @@ export const WARSHIP = {
   guard: { from: 950, near: 180, burst: 1.3, busy: 2.4, chance: 0.5, at: [-26, 42] }, // its two close-in guns: each takes one missile at a time and hits half of them
   shield: { count: 2, chance: 0.6, after: 5, near: 340, speed: 420, boost: 190, turn: 1.5, up: 1.1, spare: 2.5 }, // missiles against ballistic ones, only for those that would come down this `near`: one at a time, from `after` seconds into the flight while `spare` are left
   hawk: { pad: [65, 9], spin: 7, climb: 4, rearm: 180, near: 350, far: 2500, moved: 300 }, // its helicopter: metres aft of the middle and height of the wheels' place on deck, seconds to start the rotor, and to rearm once it is back; it is sent this far
-  lure: { from: 330, chance: 0.3 }, // the noisemaker it tows, against each torpedo
+  // Against torpedoes. All three have one chance at each torpedo
+  decoy: { count: 2, again: 60, astern: 150, deep: 8, pay: 13, from: 330, chance: 0.5 }, // the towed decoy: seconds until the next is out, metres astern and under water, and how fast its cable runs out
+  bait: { count: 3, every: 9, fly: 1.8, life: 32, deep: 9, from: 560, chance: 0.35, out: [[70, 40], [95, 75]] }, // launched noisemakers, in pairs: how far to the side and astern each comes down
+  salvo: { count: 2, every: 14, ready: 1, speed: 125, from: 430, near: 85, far: 620, miss: 45, chance: 0.4 }, // rockets into the water in front of it
   again: 100, // practice: seconds until the next one sails in
 };
 export const seaRoom = WORLD.battleRadius - 150; // whales turn back here

@@ -6,6 +6,7 @@ import { WARSHIP, WORLD, TORPEDO, SATELLITE, COVER, PING, clamp, wrapAngle, bear
 import { whole } from './shipwreck.js';
 import { identify } from './traffic.js';
 import { sendHawk } from './air.js';
+import { guards, workGuards, workBaits } from './guards.js';
 
 const W = WARSHIP, r0 = Math.round, between = (g, [a, b]) => a + (b - a) * g.random();
 export const warships = (g) => g.traffic.filter((q) => q.war && !q.lost);
@@ -20,7 +21,7 @@ export function addWarship(g) {
     const far = Math.min(1e4, ...[...g.subs.values()].filter((s) => s.alive).map((s) => Math.hypot(s.x - x, s.z - z)));
     if (far < 1700 - k * 4) continue;
     const cid = ['', 2, 3, 4].map((n) => W.id + n).find((c) => !warships(g).some((o) => o.cid === c)); // each has its own ears and answers for its own weapons
-    const q = { id: g.nextId++, cid, kind: 'ship', war: true, x, y: 0, z, hdg: g.random() * 6.283 - 3.1416, v: W.patrol, left: 1, noise: 0.6, known: new Set(), heard: new Map(), ...whole(), course: 0, rud: 0, goal: null, prey: null, aware: 0, lookIn: 0, pingIn: 8, rocketIn: 0, tubeIn: 0, gunIn: 0, gunAt: 0, rockets: W.rocket.count, cell: 0, datum: null, seen: new Set(), dodge: 0, ciws: [0, 0], shield: W.shield.count, hawk: { wait: 0, lost: false } };
+    const q = { id: g.nextId++, cid, kind: 'ship', war: true, x, y: 0, z, hdg: g.random() * 6.283 - 3.1416, v: W.patrol, left: 1, noise: 0.6, known: new Set(), heard: new Map(), ...whole(), course: 0, rud: 0, goal: null, prey: null, aware: 0, lookIn: 0, pingIn: 8, rocketIn: 0, tubeIn: 0, gunIn: 0, gunAt: 0, rockets: W.rocket.count, cell: 0, datum: null, seen: new Set(), dodge: 0, ciws: [0, 0], shield: W.shield.count, ...guards(), hawk: { wait: 0, lost: false } };
     if ([0, 1, 2, 3, 4, 5, 6, 7].some((n) => g.terrain.heightAt(x + Math.sin(n * 0.785) * 160, z - Math.cos(n * 0.785) * 160) > -W.draught - W.room)) continue;
     q.course = q.hdg; g.contacts.set(q.cid, new Map()); g.traffic.push(q); return q;
   }
@@ -186,7 +187,7 @@ function flyShield(g, o, dt) {
   m.dead = true; g.emit({ e: 'boom', k: 'intercept', x: r0(m.x), y: r0(m.y), z: r0(m.z), h: m.hdg }); g.emit({ e: 'abmHit', own: m.owner });
 }
 
-// Every tick: its shells in the air, the guns that guard it, and the noisemaker behind it
+// Every tick: its shells in the air, the guns that guard it, and what it has against torpedoes
 export function warArms(g, dt) {
   const G = W.gun;
   g.shells = g.shells.filter((o) => {
@@ -196,6 +197,7 @@ export function warArms(g, dt) {
   });
   for (const o of g.shields) flyShield(g, o, dt); g.shields = g.shields.filter((o) => !o.dead);
   for (const q of warships(g)) defend(g, q, dt);
+  workBaits(g, dt);
 }
 function defend(g, q, dt) {
   const G = W.gun;
@@ -214,8 +216,5 @@ function defend(g, q, dt) {
       m.dead = true; g.emit({ e: 'boom', k: 'intercept', x: r0(m.x), y: r0(m.y), z: r0(m.z), h: m.hdg }); g.emit({ e: 'guarded', k: 'missile' }, [m.owner]);
     }
   }
-  for (const t of g.torpedoes) {
-    if (t.fast || isWar(t.owner) || t.baited || t.ship !== q || Math.hypot(t.x - q.x, t.z - q.z) > W.lure.from) continue;
-    t.baited = true; if (g.random() < W.lure.chance) { t.ship = null; t.cmd = wrapAngle(t.hdg + (g.random() < 0.5 ? 0.5 : -0.5)); g.emit({ e: 'guarded', k: 'torpedo' }, [t.owner]); }
-  }
+  workGuards(g, q, dt);
 }

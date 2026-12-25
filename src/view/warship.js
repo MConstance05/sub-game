@@ -8,6 +8,7 @@ import { throughWater } from './seabed.js';
 import { shared } from './water.js';
 import { shipMaterial, damageUniforms, breakable } from './shipdamage.js';
 import { createHeli } from './aircraft.js';
+import { createLauncher, LAUNCHERS } from './guards.js';
 import { WARSHIP } from '../sim/constants.js';
 import file from '../assets/destroyer.glb?url';
 
@@ -91,6 +92,7 @@ export function createWarship() {
   const lidAt = k.hatches.map((m) => new THREE.Vector3().setFromMatrixPosition(m)), lost = new Set(); let halves = null, tail = null;
   for (const o of k.movers) { const c = o.clone(); c.userData = { base: o.quaternion.clone(), a: 0 }; part[o.name] = c; g.add(c); }
   const hawk = (part.hawk = createHeli()); hawk.position.set(0, WARSHIP.hawk.pad[1], WARSHIP.hawk.pad[0]); g.add(hawk); // its helicopter, while it stands on deck
+  const launchers = LAUNCHERS.map((p, i) => { const o = (part[`launcher_${i + 1}`] = createLauncher()); o.position.set(...p); o.userData.a = Math.PI + (i ? -0.12 : 0.12); o.userData.up = 0.12; o.userData.point(o.userData.a, 0.12); g.add(o); return o; }); // rockets against torpedoes
   const barrel = part.gun_1.getObjectByName('gun_1_barrel'), set = (name, axis, a) => { const o = part[name]; o.quaternion.copy(o.userData.base).multiply(q4.setFromAxisAngle(axis, a)); };
   k.hatches.forEach((m, i) => lids.setMatrixAt(i, m)); lids.frustumCulled = false; g.add(lids);
   const lay = (i, a) => { m4.copy(k.hatches[i]); if (lost.has(i)) m4.scale(new THREE.Vector3(1e-4, 1e-4, 1e-4)); else m4.multiply(turn.makeRotationZ(a)); lids.setMatrixAt(i, m4); lids.instanceMatrix.needsUpdate = true; };
@@ -131,6 +133,8 @@ export function createWarship() {
     const base = 2 * Math.atan2(o.userData.base.y, o.userData.base.w), a = Math.atan2(-(to.z - o.position.z), to.x - o.position.x); o.userData.want = a - base; // its barrels point along +x when it isn't turned
     return o.localToWorld(new THREE.Vector3(2.3, 2.2, 0));
   };
+  // Turns a rocket launcher to a bearing from the bow, and says where one of its ten tubes ends
+  u.rockets = (n, a, up, k) => { const o = launchers[n % 2], d = o.userData; if (!o.visible) return null; d.a += Math.atan2(Math.sin(a - d.a), Math.cos(a - d.a)) * k; d.up += (up - d.up) * k; d.point(d.a, d.up); return (tube, out) => { o.updateWorldMatrix(true, true); return d.muzzle(tube, out); }; };
   u.dispose = () => { for (const m of made) m.dispose(); u.unbend(); lids.dispose(); tail?.dispose(); };
   return g;
 }

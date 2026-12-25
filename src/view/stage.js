@@ -1,6 +1,7 @@
 // The 3D view: owns the renderer and camera and draws whatever the latest game state contains.
 import * as THREE from 'three';
-import { SUB, HELI, clamp, wrapAngle, ICBM, TIDE, tideAt } from '../sim/constants.js';
+import { createTowed, createBait } from './guards.js';
+import { SUB, HELI, WARSHIP, clamp, wrapAngle, ICBM, TIDE, tideAt } from '../sim/constants.js';
 import { daylight, shared, SUN, waveHeight, createSky, createOcean, createSnow, createShafts } from './water.js';
 import { createSeabed } from './seabed.js';
 import { hullPoint } from './hull.js';
@@ -30,6 +31,7 @@ const lerp3 = (out, a, b, t) => out.setRGB(a[0] + (b[0] - a[0]) * t, a[1] + (b[1
 
 const ARRAY_PORT = [7.95, 0, 45.2];
 
+const SALVO = WARSHIP.salvo;
 export class Stage {
   constructor(canvas, terrain) {
     this.terrain = terrain;
@@ -74,7 +76,7 @@ export class Stage {
     this.focus = new THREE.Vector3();
     this.shake = 0;
     this.objects = new Map();
-    this.adrift = []; this.wrecks = []; this.debris = []; this.scraps = []; this.flotsam = []; this.sparks = []; this.shells = []; this.streams = []; this.gone = new Set(); this.kill = this.chase = null; // chase: the torpedo or missile the camera is following
+    this.adrift = []; this.wrecks = []; this.debris = []; this.scraps = []; this.flotsam = []; this.sparks = []; this.shells = []; this.streams = []; this.volleys = []; this.gone = new Set(); this.kill = this.chase = null; // chase: the torpedo or missile the camera is following
     this.rocket = new THREE.PointLight(0xffa860, 0, 420, 1.2); this.scene.add(this.rocket);
     this.time = 0;
     this.scale = 1;
@@ -120,7 +122,7 @@ export class Stage {
     for (const b of this.debris) this.scene.remove(b.o);
     for (const b of this.scraps) this.scene.remove(b.o);
     for (const b of this.flotsam) this.scene.remove(b.o);
-    this.flotsam = []; this.sparks = []; this.shells = []; this.streams = [];
+    this.flotsam = []; this.sparks = []; this.shells = []; this.streams = []; this.volleys = [];
     for (const a of this.adrift) this.discard(a.o);
     this.adrift = []; this.debris = []; this.scraps = []; this.gone.clear(); this.scan = this.kill = this.chase = this.chaseFrom = this.scanFrom = this.killFrom = this.chaseEnd = null; this.shake = this.rocketOn = this.nextChirp = 0;
     this.effects.clear(); this.clearDots(); this.waterline.clear(); this.side = 0;
@@ -236,7 +238,37 @@ export class Stage {
   warShell(e) { if (e.h) this.effects.explosion(e.x, 4, e.z, 'pop'); else if (e.y !== undefined) this.effects.explosion(e.x, e.y + 2, e.z, 'puff'); else this.effects.splash(e.x, e.z, 0.24); }
   // One of its close-in guns: a stream of tracer that follows the missile
   warGuard(e) { this.streams.push({ i: e.i, n: e.n, m: e.m, at: new THREE.Vector3(e.x, e.y, e.z), was: null, t: 0, made: 0 }); }
+  // Ten rockets against a torpedo: the launcher swings round, they leave one after the other and come down spread out
+  warSalvo(e) { this.volleys.push({ ...e, t: 0, gone: 0, shots: Array.from({ length: 10 }, (_, k) => ({ t0: SALVO.ready - 0.25 + k * 0.075, dx: (Math.random() - 0.5) * 44, dz: (Math.random() - 0.5) * 44 })) }); }
+  drawVolleys(dt) {
+    const fx = this.effects, r = (k) => (Math.random() - 0.5) * k, v = (this.tmp13 ??= new THREE.Vector3());
+    this.volleys = this.volleys.filter((s) => {
+      s.t += dt; const o = this.objects.get('q' + s.i); let left = 0;
+      const tube = o?.userData.rockets?.(s.n, Math.atan2(s.x - o.position.x, -(s.z - o.position.z)) + o.rotation.y, 0.62, Math.min(1, dt * 7));
+      for (const [k, m] of s.shots.entries()) {
+        const f = (s.t - m.t0) / (s.T - SALVO.ready + 0.25); if (m.done) continue; left++; if (f < 0) continue;
+        if (!m.from) { m.from = (tube ? tube(k, v) : v.set(s.x, 12, s.z)).clone(); m.x = m.from.x; m.y = m.from.y; m.z = m.from.z; const d = Math.hypot(s.x - m.x, s.z - m.z) || 1; m.dx0 = (s.x - m.x) / d; m.dz0 = (s.z - m.z) / d; for (let i = 0; i < 9; i++) fx.emit('smoke', m.x, m.y, m.z, -m.dx0 * (6 + Math.random() * 12) + r(4), r(3), -m.dz0 * (6 + Math.random() * 12) + r(4), 0.8 + Math.random(), 1.8 + Math.random() * 1.6, 2.2, 0.42); fx.emit('fire', m.x, m.y, m.z, 0, 0, 0, 2.2, 0.12, 1, 1); }
+        if (f >= 1) { m.done = true; fx.splash(s.x + m.dx, s.z + m.dz, 0.2); fx.burst('bubble', 40, s.x + m.dx, Math.max(-14, s.y), s.z + m.dz, 14, 1, 3, { up: 6, alpha: 0.7, spread: 4 }); continue; }
+        const d = Math.hypot(s.x - m.from.x, s.z - m.from.z), x = m.from.x + (s.x + m.dx - m.from.x) * f, z = m.from.z + (s.z + m.dz - m.from.z) * f, y = m.from.y * (1 - f) + d * 0.62 * f * (1 - f), n = Math.min(12, Math.ceil(Math.hypot(x - m.x, y - m.y, z - m.z) / 1.6));
+        for (let i = 1; i <= n; i++) { const q = i / n; fx.emit('smoke', m.x + (x - m.x) * q, m.y + (y - m.y) * q, m.z + (z - m.z) * q, r(0.8), r(0.8), r(0.8), f < 0.45 ? 0.6 : 0.3, f < 0.45 ? 1.8 : 0.9, 1.9, f < 0.45 ? 0.36 : 0.12); }
+        Object.assign(m, { x, y, z }); fx.emit('glow', x, y, z, 0, 0, 0, f < 0.45 ? 1.5 : 0.7, 0.06, 0, 1);
+      }
+      return left > 0;
+    });
+  }
+  // The decoy it tows, and the noisemakers it has thrown into the sea
+  drawBait(b, dt, seen) {
+    const fx = this.effects, r = (k) => (Math.random() - 0.5) * k; if (b.tw) {
+      const o = this.place('n' + b.i, createTowed, b, seen), ship = this.objects.get('q' + b.q); if (ship) { ship.updateMatrixWorld(); o.userData.haul((this.tmp14 ??= new THREE.Vector3()).set(0, 4.6, 77.6).applyMatrix4(ship.matrixWorld)); }
+      for (let n = dt * 16; Math.random() < n; n--) fx.emit('bubble', b.x - Math.sin(b.h) * 2 + r(0.5), b.y + r(0.5), b.z + Math.cos(b.h) * 2 + r(0.5), r(0.6), 0.5, r(0.6), 0.06 + Math.random() * 0.16, 1.6, 0.4, 0.55); return;
+    }
+    const o = this.place('n' + b.i, createBait, b, seen); if (b.fl) { o.userData.can.rotation.set(this.time * 7 + b.i, 0, 0); return; }
+    o.userData.can.rotation.set(Math.sin(this.time * 1.7 + b.i) * 0.12, this.time * 0.5, Math.sin(this.time * 1.3 + b.i) * 0.12); // it hisses, and the bubbles climb
+    for (let n = dt * 85; Math.random() < n; n--) fx.emit('bubble', b.x + r(0.6), b.y - 0.4 + r(0.4), b.z + r(0.6), r(3.2), 1.5 + Math.random() * 2, r(3.2), 0.12 + Math.random() * 0.4, 2.5 + Math.random() * 2, 0.7, 0.7);
+    if (this.camera.position.y > -20) for (let n = dt * 9; Math.random() < n; n--) fx.emit('foam', b.x + r(7), 0.3, b.z + r(7), r(1), 0, r(1), 1 + Math.random() * 1.6, 3.5, 1.4, 0.32);
+  }
   drawFire(dt, flying) {
+    this.drawVolleys(dt);
     const fx = this.effects, r = (k) => (Math.random() - 0.5) * k;
     this.shells = this.shells.filter((s) => { s.t += dt; const k = s.t / s.T; if (k >= 1) return false; fx.emit('glow', s.x + (s.X - s.x) * k, s.y * (1 - k) + 4.9 * s.t * (s.T - s.t), s.z + (s.Z - s.z) * k, 0, 0, 0, 1.6, 0.09, 0, 1); return true; });
     this.streams = this.streams.filter((s) => {
@@ -707,6 +739,7 @@ export class Stage {
       for (const m of state.rk ?? []) this.drawRocket(m, dt, seen);
       for (const d of state.sd ?? []) this.drawDrone(d, dt, seen);
       for (const m of state.mn ?? []) if (m.l !== 1) this.drawMine(m, dt, seen);
+      for (const b of state.bt ?? []) this.drawBait(b, dt, seen);
       for (const d of state.dc) {
         this.drawPods(d, seen);
       }

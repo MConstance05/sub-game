@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { WARSHIP } from '../src/sim/constants.js';
-import { warship, addWarship } from '../src/sim/warship.js';
+import { warship, addWarship, drop } from '../src/sim/warship.js';
 
 const terrain = buildTerrain(), sea = { heightAt: () => -400, lineBlocked: () => false };
 const rng = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -92,4 +92,23 @@ test('its helicopter takes off from the pad, hunts, comes back down on the movin
     flew += states.has('move'); assert.ok(jump < 100, `${jump}`);
   }
   assert.ok(flew >= 3, `flew ${flew}`); assert.ok(back >= 3, `back ${back}`); assert.ok(dropped >= 2, `dropped ${dropped}`);
+});
+const sendAt = (g, q, a, more = {}) => { const x = q.x + Math.sin(a) * 1000, z = q.z - Math.cos(a) * 1000; drop(g, x, z, a + Math.PI, { y: -10 }, null, 'a'); return Object.assign(g.torpedoes.at(-1), { harm: undefined, until: undefined, ship: q, ...more }); };
+test('decoys and rockets stop most single torpedoes, but several at once get through, and they run out', async () => {
+  const hits = { 1: 0, 4: 0 }, how = {};
+  for (const n of [1, 4]) for (let k = 0; k < 40; k++) {
+    const { g, q, a, run } = await meet({ seed: k * 13 + n, away: 2600, y: -200, thr: 1 }); a.quietOn = true; run(13); assert.ok(g.baits.some((b) => b.tow));
+    for (let i = 0; i < n; i++) sendAt(g, q, k + (i - n / 2) * 0.08);
+    for (const e of run(60)) { if (e.e === 'shipHit') hits[n]++; if (e.e === 'guarded') how[e.how] = (how[e.how] ?? 0) + 1; }
+    assert.ok(q.tows >= 0 && q.baits >= 0 && q.salvos >= 0); assert.ok(!g.torpedoes.some((t) => t.owner === 'a'));
+  }
+  assert.ok(hits[1] / 40 < 0.45, `single ${hits[1]}`); assert.ok(hits[4] / 40 > 1.2, `four ${hits[4]}`); for (const k of ['tow', 'bait', 'rocket']) assert.ok(how[k] > 5, `${k} ${how[k]}`);
+});
+test('only its rockets work on a Needle', async () => {
+  const how = new Set(); let hit = 0;
+  for (let k = 0; k < 30; k++) { const { g, q, run } = await meet({ seed: k + 50, away: 2600, y: -200 }); run(13); const T = 7.7, x = q.x + 1000, z = q.z, h = Math.atan2(q.x + Math.sin(q.hdg) * q.v * T - x, -(q.z - Math.cos(q.hdg) * q.v * T - z)); sendAt(g, q, 1.5708, { ship: null, fast: true, lit: true, v: 130, hdg: h, cmd: h, y: -4, pitch: 0, slope: 0 }); for (const e of run(12)) { if (e.e === 'guarded') how.add(e.how); hit += e.e === 'shipHit'; } }
+  assert.deepEqual([...how], ['rocket']); assert.ok(hit > 8, `${hit}`);
+});
+test('steering a torpedo by its wire takes it off a decoy', async () => {
+  const { g, q, run } = await meet({ away: 2600, y: -200 }); run(13); const t = sendAt(g, q, 2.5); t.bait = g.baits.find((b) => b.tow); t.ship = null; g.takeOver(t); assert.equal(t.bait, null);
 });
