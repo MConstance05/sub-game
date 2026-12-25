@@ -275,7 +275,7 @@ export class Hud {
     }
     if (me?.alive && lines) this.bearings(g, X, s, lines, names);
     for (const q of contacts) {
-      if (q.mine || q.calm || q.b !== undefined) continue;
+      if (q.mine || q.ship || q.calm || q.b !== undefined) continue;
       const x = X(q.x), y = X(q.z);
       g.globalAlpha = q.lost ? 0.45 : 1;
       if (q.l === 1) { g.strokeStyle = AMBER; g.fillStyle = 'rgba(255,196,82,0.14)'; g.beginPath(); g.arc(x, y, Math.max(5, q.err * s), 0, 7); g.fill(); g.stroke(); g.fillStyle = AMBER; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', x, y + 0.5); } else this.mapSub(g, x, y, q.h, color(q.k));
@@ -383,9 +383,9 @@ export class Hud {
     const from = me ?? stage.camera.position;
 
     for (const q of contacts) {
-      const pl = players.find((o) => o.id === q.k), col = q.mine ? RED : q.l === 1 ? AMBER : pl?.color ?? WHITE;
+      const pl = players.find((o) => o.id === q.k), col = q.mine ? RED : q.ship ? CALM : q.l === 1 ? AMBER : pl?.color ?? WHITE;
       const range = Math.hypot(q.x - from.x, q.z - from.z), mine = q.k === lock;
-      stage.project(q.x, q.y + (q.l === 2 && !q.mine ? 14 : 0), q.z, p);
+      stage.project(q.x, q.y + (q.ship ? 38 : q.l === 2 && !q.mine ? 14 : 0), q.z, p);
       if (!p.on) { if (mine) this.edgeArrow(g, W, H, p, col); continue; }
       if (q.calm) { g.globalAlpha = 0.75; text(q.name, p.x, p.y, CALM, 13, 500); g.globalAlpha = 1; continue; }
       const known = q.l === 2, offered = q.k === suggest && !spectating;
@@ -401,7 +401,7 @@ export class Hud {
         g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(p.x - 32, p.y - 58, 64, 2.5);
         g.fillStyle = q.hull > 60 ? '#5fe39a' : q.hull > 30 ? AMBER : RED; g.fillRect(p.x - 32, p.y - 58, (64 * q.hull) / 100, 2.5);
       }
-      text(q.mine ? 'Mine' : known ? pl?.name ?? 'Contact' : q.sat ? 'Satellite report' : q.name ?? 'Unknown', p.x, p.y - (q.mine ? 21 : 70), WHITE, 14, 500);
+      text(q.mine ? 'Mine' : q.ship ? (q.hull > 0 ? 'Cargo ship' : 'Cargo ship, sinking') : known ? pl?.name ?? 'Contact' : q.sat ? 'Satellite report' : q.name ?? 'Unknown', p.x, p.y - (q.mine ? 21 : 70), WHITE, 14, 500);
       text(q.b === undefined ? km(range) : q.fix ? `about ${km(Math.hypot(q.fix.x - from.x, q.fix.z - from.z))}` : q.n > 0.55 ? 'Loud · direction only' : q.n > 0.25 ? 'Direction only' : 'Faint · direction only', p.x, p.y + (q.mine ? 20 : 62), WHITE, 13, 500);
       g.globalAlpha = 1;
     }
@@ -494,7 +494,7 @@ export class Hud {
     g.globalAlpha = 1;
     if (me) {
       const x = at(me.h); if (x !== null) { g.fillStyle = OWN; g.beginPath(); g.moveTo(x, y + 1); g.lineTo(x - 5, y - 7); g.lineTo(x + 5, y - 7); g.fill(); }
-      for (const q of contacts) { const b = at(bearingTo(me.x, me.z, q.x, q.z)); if (b !== null) { g.fillStyle = q.mine ? RED : q.l === 1 ? AMBER : players.find((o) => o.id === q.k)?.color ?? WHITE; g.beginPath(); g.arc(b, y - 4, 3.5, 0, 7); g.fill(); } }
+      for (const q of contacts) { const b = at(bearingTo(me.x, me.z, q.x, q.z)); if (b !== null) { g.fillStyle = q.mine ? RED : q.ship ? CALM : q.l === 1 ? AMBER : players.find((o) => o.id === q.k)?.color ?? WHITE; g.beginPath(); g.arc(b, y - 4, 3.5, 0, 7); g.fill(); } }
     }
     g.font = `700 15px ${FONT}`; g.fillStyle = '#fff'; g.fillText(deg3(yaw), cx, y + 38);
     g.shadowBlur = 0;

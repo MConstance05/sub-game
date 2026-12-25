@@ -5,7 +5,8 @@ import {
   noiseLevel, clamp, wrapAngle, bearingTo,
   QUIET, ROCKETS, WIRE, NEEDLE, ARRAY, LISTEN, LOADS, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
 } from './constants.js';
-import { startTraffic, moveTraffic, identify, shipAt, trafficHeard } from './traffic.js';
+import { startTraffic, moveTraffic, identify, shipAt, shipSeen, afloat, trafficHeard } from './traffic.js';
+import { hitShip, wreckShip, toShip } from './shipwreck.js';
 import { command, pickCaptain } from './captains.js';
 import { PODS, podAt } from './pods.js';
 import { planIntercept, curveAt, flown } from './intercept.js';
@@ -172,7 +173,7 @@ export class Game {
       x: s.x + sin * f + cos * side * 2.5, y: s.y + Math.sin(s.pitch) * f, z: s.z - cos * f + sin * side * 2.5,
       hdg: s.hdg, pitch: s.pitch, v: Math.max(14, s.v + 8), age: 0, run: 0,
       cmd: wrapAngle(m.hdg), depthY: Number.isFinite(m.depth) ? clamp(-m.depth, -430, -4) : Math.min(-4, s.y),
-      lock: typeof m.lock === 'string' && m.lock !== s.id ? m.lock : null, mine: this.mines.find((q) => `m${q.id}` === m.lock && q.known.get(s.id) >= 2 && !fast) ?? null, to: [m.x, m.y, m.z].every(Number.isFinite) ? { x: m.x, y: clamp(m.y, -430, -4), z: m.z } : null, slope: null, target: null, decoy: null, pod: 0, fooledBy: new Set(), lost: 0, held: 0, wire: !fast && Math.abs(s.v) <= WIRE.speed, fast, lit: false,
+      lock: typeof m.lock === 'string' && m.lock !== s.id ? m.lock : null, mine: this.mines.find((q) => `m${q.id}` === m.lock && q.known.get(s.id) >= 2 && !fast) ?? null, ship: fast ? null : this.shipNamed(s, m.lock), spot: (this.random() - 0.5) * 80, to: [m.x, m.y, m.z].every(Number.isFinite) ? { x: m.x, y: clamp(m.y, -430, -4), z: m.z } : null, slope: null, target: null, decoy: null, pod: 0, fooledBy: new Set(), lost: 0, held: 0, wire: !fast && Math.abs(s.v) <= WIRE.speed, fast, lit: false,
     });
     s.transient = 0.35;
     this.emit({ e: 'launch', x: r1(s.x), z: r1(s.z), own: s.id }, this.hearing(s, 1800, true));
@@ -205,7 +206,7 @@ export class Game {
     this.missiles.push({
       id: this.nextId++, owner: s.id, capsule: true, phase: 0, stage: 0, t: 0, v: TOMAHAWK.eject + Math.max(0, s.v), hdg: s.hdg, pitch: s.pitch,
       x: s.x + sin * f + cos * side * 2.5, y: s.y + Math.sin(s.pitch) * f, z: s.z - cos * f + sin * side * 2.5,
-      tx: s.x + dx * k, tz: s.z + dz * k, ty: clamp(-(Number.isFinite(m.depth) ? m.depth : 40), -400, -2), lock: this.whoIs(s, m.lock),
+      tx: s.x + dx * k, tz: s.z + dz * k, ty: clamp(-(Number.isFinite(m.depth) ? m.depth : 40), -400, -2), lock: this.whoIs(s, m.lock), ship: this.shipNamed(s, m.lock),
     });
     this.emit({ e: 'launch', x: r1(s.x), z: r1(s.z), own: s.id }, this.hearing(s, 1800, true));
   }
@@ -312,6 +313,7 @@ export class Game {
     if (ground < 0) this.tides.push({ x: m.x, z: m.z, age: 0, by: m.owner, hit: new Set() });
     for (const d of this.drones) if (felt(d) > 0) this.endDrone(d, 'wrecked');
     for (const q of this.mines) if (!q.dead && felt(q) > 0) { this.endMine(q); this.emit({ e: 'mineEnd', own: q.owner, x: r1(q.x), y: r1(q.y), z: r1(q.z) }, [q.owner, ...q.known.keys()]); }
+    for (const q of this.traffic) if (q.kind === 'ship' && !q.down && felt({ x: q.x, y: q.y - 4, z: q.z }) > 15) wreckShip(this, q, m.owner);
     for (const t of this.torpedoes) if (felt(t) > 0) t.dead = true;
     for (const s of this.subs.values()) {
       if (!s.alive || (s.id !== m.owner && this.sameSide(s.id, m.owner))) continue;
@@ -380,6 +382,7 @@ export class Game {
   }
 
   // The submarine behind a name the captain uses: its own, or the made-up one of a contact not yet identified
+  shipNamed(s, name) { return this.traffic.find((q) => `f${q.id}` === name && q.known.has(s.id) && afloat(q)) ?? null; }
   whoIs(s, name) {
     if (typeof name !== 'string') return null;
     return this.subs.has(name) ? name : [...this.contacts.get(s.id)].find(([, c]) => c.key === name)?.[0] ?? null;
@@ -637,7 +640,7 @@ export class Game {
   }
   // The shooter's orders come before whatever the torpedo was after
   takeOver(t) {
-    t.target = t.decoy = t.mine = t.search = t.course = t.slope = t.to = null; t.lost = t.rest = 0; t.held = WIRE.hold;
+    t.target = t.decoy = t.mine = t.ship = t.search = t.course = t.slope = t.to = null; t.lost = t.rest = 0; t.held = WIRE.hold;
     t.cmd = t.hdg; t.depthY = t.y;
   }
   endOfWire(t) { t.wire = false; this.emit({ e: 'wireCut', end: 1 }, [t.owner]); }
@@ -950,7 +953,7 @@ export class Game {
       const q = this.subs.get(t.lock), lead = Math.min(20, Math.hypot(q.x - t.x, q.z - t.z) / t.v);
       wantHdg = t.cmd = bearingTo(t.x, t.z, q.x + Math.sin(q.hdg) * q.v * lead, q.z - Math.cos(q.hdg) * q.v * lead); t.depthY = q.y;
     }
-    if (t.fast) { if (t.lit) this.lookAhead(t); } else if (t.run > N.enableRun && !t.mine && !t.held) {
+    if (t.fast) { if (t.lit) this.lookAhead(t); } else if (t.run > N.enableRun && !t.mine && !t.ship && !t.held) {
       this.seek(t, dt);
       const target = t.decoy ? podAt(t.decoy, t.pod, t.decoy.age, this.terrain) : (t.target && this.subs.get(t.target));
       if (target) {
@@ -973,6 +976,7 @@ export class Game {
         t.cmd = t.hdg; t.depthY = target.y; t.to = t.slope = null; // keep going this way if the lock breaks
       }
     }
+    const at = t.ship && toShip(t); if (at) { wantHdg = t.cmd = at.hdg; wantPitch = at.pitch; }
     if (t.mine?.dead) t.mine = null;
     if (t.mine) { // sent to clear a mine: run straight at it
       const m = t.mine, d = Math.hypot(m.x - t.x, m.z - t.z);
@@ -998,7 +1002,7 @@ export class Game {
         return;
       }
     }
-    if (this.traffic.length && shipAt(this, t)) { t.dead = true; this.boom(t, 'torpedo'); return; } // a ship shrugs it off
+    const struck = this.traffic.length && shipAt(this, t); if (struck) { t.dead = true; this.boom(t, 'torpedo'); hitShip(this, struck, t, 'torpedo', t.owner); return; }
     for (const d of this.drones) if (d.owner !== t.owner && Math.hypot(d.x - t.x, d.y - t.y, d.z - t.z) < 9) { t.dead = true; this.boom(t, 'torpedo'); return; }
     for (const m of this.mines) if (!m.dead && m.age > 1 && m.owner !== t.owner && Math.hypot(m.x - t.x, m.y - t.y, m.z - t.z) < 9) { t.dead = true; this.boom(t, 'torpedo'); return; }
     if (t.decoy) {
@@ -1140,6 +1144,12 @@ export class Game {
     if (m.y < 15 || (m.looked !== undefined && m.t - m.looked < 0.4)) return;
     if (this.antis.some((a) => a.target === m && a.hit && !a.dead)) return; // about to be shot down
     m.looked = m.t;
+    if (m.ship) { // sent at a ship: it makes sure of that one
+      const q = m.ship; if (!afloat(q) || Math.hypot(q.x - m.x, q.z - m.z) > K.seeSurfaced) return;
+      m.flight = planHoming(m, { x: q.x, y: -4, z: q.z, vx: Math.sin(q.hdg) * q.v, vz: -Math.cos(q.hdg) * q.v }, this.terrain); m.tx = m.flight.end.x; m.tz = m.flight.end.z;
+      if (!m.homing) { m.homing = true; this.emit({ e: 'seekerLock' }, [m.owner]); }
+      return;
+    }
     let best = null, range = Infinity;
     for (const s of this.subs.values()) {
       if (!s.alive || this.sameSide(s.id, m.owner) || (m.lock && m.lock !== s.id)) continue;
@@ -1166,6 +1176,7 @@ export class Game {
       const px = m.x, py = m.y, pz = m.z, land = m.flight.way ? this.terrain.heightAt(f.x, f.z) > Math.max(0, f.y) && { x: f.x, y: this.terrain.heightAt(f.x, f.z), z: f.z } : hitsLand(this.terrain, m.flight, m.sx, m.sz, m.tx, m.tz, Math.max(0, m.t - dt), m.t);
       if (land && m.big) { m.x = land.x; m.z = land.z; this.nuclear(m, land.y); return; }
       if (land) { Object.assign(m, land, { dead: true }); this.boom(m, 'land'); return; }
+      const ship = !m.big && this.traffic.length && (!m.capsule || m.stage === 3) && shipAt(this, f); if (ship) { Object.assign(m, f, { dead: true }); this.boom(m, 'deck'); hitShip(this, ship, m, 'missile', m.owner); return; }
       Object.assign(m, f);
       m.pitch = Math.atan2(m.y - py, Math.hypot(m.x - px, m.z - pz) || 0.001);
       if (m.big && m.t >= m.flight.T) { this.nuclear(m, this.terrain.heightAt(m.x, m.z)); return; }
@@ -1179,7 +1190,7 @@ export class Game {
     for (const s of this.subs.values()) if (s.alive && !this.sameSide(s.id, m.owner)) near = Math.min(near, this.hullPoint(s, m.x, m.y, m.z).d);
     if (m.t < m.flight.sinkTime && near > 16 && this.terrain.heightAt(m.x, m.z) < m.y) return;
     m.dead = true;
-    this.boom(m, 'missile');
+    this.boom(m, 'missile'); const ship = this.traffic.length && shipAt(this, m); if (ship) hitShip(this, ship, m, 'missile', m.owner);
     for (const s of this.subs.values()) {
       if (!s.alive || friend(s)) continue;
       const d = this.hullPoint(s, m.x, m.y, m.z).d;
@@ -1402,7 +1413,7 @@ export class Game {
         i: d.id, o: d.owner === id ? 1 : 0, x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.hdg), p: r3(d.pitch), f: d.age < SCAN.launch ? 0 : 1, age: r2(d.age),
         ...(d.owner === id ? { bat: Math.ceil(d.left), q: d.lure ? 1 : 0, ...(d.lure ? { thr: d.thr, v: r1(d.v), oy: r1(d.orderY) } : {}), idle: d.manual || d.goal || d.lure ? 0 : 1, ...(d.goal ? { to: [Math.round(d.goal.x), Math.round(d.goal.z)] } : {}), ...(d.route.length ? { way: d.route.map((p) => [Math.round(p.x), Math.round(p.z)]) } : {}) } : {}),
       })),
-      tr: this.traffic.filter((q) => all || Math.hypot(q.x - me.x, q.z - me.z) < (q.kind === 'ship' ? 2800 : q.shown.get(id) > this.time ? 2600 : q.y > -6 ? 1500 : 800)).map((q) => ({ i: q.id, k: q.kind === 'ship' ? 1 : 0, x: r1(q.x), y: r1(q.y), z: r1(q.z), h: r3(q.hdg), p: r3(q.pitch), v: r1(q.v), ...(q.kind === 'ship' ? {} : { s: q.calls ? 1 : 0, c: q.pod, ...(q.shown.get(id) > this.time ? { pl: 1 } : {}) }), ...(me && q.known.has(id) ? { n: 1 } : {}) })),
+      tr: this.traffic.filter((q) => all || Math.hypot(q.x - me.x, q.z - me.z) < (q.kind === 'ship' ? (q.y < -40 ? 900 : 2800) : q.shown.get(id) > this.time ? 2600 : q.y > -6 ? 1500 : 800)).map((q) => ({ i: q.id, k: q.kind === 'ship' ? 1 : 0, x: r1(q.x), y: r1(q.y), z: r1(q.z), h: r3(q.hdg), p: r3(q.pitch), v: r1(q.v), ...(q.kind === 'ship' ? shipSeen(q) : { s: q.calls ? 1 : 0, c: q.pod, ...(q.shown.get(id) > this.time ? { pl: 1 } : {}) }), ...(me && q.known.has(id) ? { n: 1 } : {}) })),
       mn: this.mines.flatMap((m) => {
         // l: 2 its place is known, 1 only roughly, 0 merely in sight
         const own = m.owner === id, n = own ? 2 : all ? 0 : m.known.get(id) ?? 0, out = [];

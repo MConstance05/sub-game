@@ -10,7 +10,7 @@ import { createNeedle } from './needle.js';
 import { createWaterline } from './waterline.js';
 import { createSonar } from './sonar.js';
 import { createDrone } from './drone.js';
-import { createShip, createWhale } from './traffic.js';
+import { createShip, createWhale, createContainer } from './traffic.js';
 const createCow = () => createWhale(1.05), createCalf = () => createWhale(0.55);
 import { createArray } from './array.js';
 import { createMine } from './mine.js';
@@ -71,7 +71,7 @@ export class Stage {
     this.focus = new THREE.Vector3();
     this.shake = 0;
     this.objects = new Map();
-    this.adrift = []; this.wrecks = []; this.debris = []; this.scraps = []; this.gone = new Set(); this.kill = this.chase = null; // chase: the torpedo or missile the camera is following
+    this.adrift = []; this.wrecks = []; this.debris = []; this.scraps = []; this.flotsam = []; this.gone = new Set(); this.kill = this.chase = null; // chase: the torpedo or missile the camera is following
     this.rocket = new THREE.PointLight(0xffa860, 0, 420, 1.2); this.scene.add(this.rocket);
     this.time = 0;
     this.scale = 1;
@@ -115,6 +115,8 @@ export class Stage {
     this.wrecks = []; this.breakup.clear(); this.doomed = null;
     for (const b of this.debris) this.scene.remove(b.o);
     for (const b of this.scraps) this.scene.remove(b.o);
+    for (const b of this.flotsam) this.scene.remove(b.o);
+    this.flotsam = [];
     for (const a of this.adrift) this.discard(a.o);
     this.adrift = []; this.debris = []; this.scraps = []; this.gone.clear(); this.scan = this.kill = this.chase = this.chaseFrom = this.scanFrom = this.killFrom = this.chaseEnd = null; this.shake = this.rocketOn = this.nextChirp = 0;
     this.effects.clear(); this.clearDots(); this.waterline.clear(); this.side = 0;
@@ -174,9 +176,11 @@ export class Stage {
       return;
     }
     if (p.y < 0 && far > 900) return; // lost in the murk
-    const o = this.place('q' + q.i, createShip, q, seen); o.userData.animate(dt);
-    o.position.y = Math.sin(this.time * 0.45 + q.i) * 0.35; o.rotation.x = Math.sin(this.time * 0.38 + q.i) * 0.006; o.rotation.z = Math.sin(this.time * 0.5 + q.i * 2) * 0.012;
-    if (far > 1800) return;
+    const o = this.place('q' + q.i, createShip, q, seen), sway = clamp(1 + q.y / 12, 0, 1); o.userData.animate(dt, clamp(q.v / 5, 0, 1)); o.userData.damage(q);
+    o.position.y += Math.sin(this.time * 0.45 + q.i) * 0.35 * sway; o.rotation.x += Math.sin(this.time * 0.38 + q.i) * 0.006 * sway; o.rotation.z += Math.sin(this.time * 0.5 + q.i * 2) * 0.012 * sway;
+    if (far > 2800) return;
+    if (q.ht || q.lo) this.shipSuffers(o, q, dt);
+    if (far > 1800 || q.y < -8 || q.v < 0.8) return;
     for (let n = 110 * dt; Math.random() < n; n--) {
       const s = Math.random() < 0.5 ? 1 : -1, d = Math.random(), z = -100 + d * 195, x = s * (3 + 11.5 * Math.min(1, d * 4)); // along the hull from the stem
       if (p.y > -30) fx.emit('foam', q.x - sin * z + cos * x, 0.3, q.z + cos * z + sin * x, cos * s * 2.2, 0, sin * s * 2.2, 1.5 + Math.random() * 2.5, 5 + Math.random() * 6, 1.6, d < 0.12 ? 0.4 : 0.14);
@@ -184,6 +188,38 @@ export class Stage {
       if (p.y > -30) fx.emit('foam', q.x - sin * a + cos * w, 0.3, q.z + cos * a + sin * w, j(1), 0, j(1), 3 + Math.random() * 3, 10 + Math.random() * 12, 1.3, 0.24);
       if (p.y < 2 && Math.random() < 0.7) fx.emit('bubble', q.x - sin * (91 + j(3)) + cos * j(6), -6 + j(6), q.z + cos * (91 + j(3)) + sin * j(6), j(1.5) - sin * 2, 0.7, j(1.5) + cos * 2, 0.15 + Math.random() * 0.5, 4 + Math.random() * 4, 0.5, 0.5);
     }
+  }
+  // Fire and smoke from the wrecked cargo, water boiling round the hull as it fills, and air pouring out on its way down
+  shipSuffers(o, q, dt) {
+    const fx = this.effects, r = (k) => (Math.random() - 0.5) * k, v = (this.tmp10 ??= new THREE.Vector3()), spots = (q.ht ?? []).filter((h) => h[4] > 0).slice(-3); o.updateMatrixWorld();
+    if (q.fv > 0 && this.camera.position.y > -12) for (const h of spots.length ? spots : [[0, 14, -30, 6], [4, 14, 20, 6]]) {
+      v.set(h[0] + r(h[3] * 1.6), Math.max(10, h[1]) + 1, h[2] + r(h[3] * 2.4)).applyMatrix4(o.matrixWorld); if (v.y < 0.5) continue;
+      const size = (h[4] === 2 ? 0.5 : 1) * (0.5 + 0.7 * q.fv);
+      for (let n = dt * 26; Math.random() < n; n--) fx.emit('fire', v.x + r(3), v.y, v.z + r(3), r(2) + 1.5, 5 + Math.random() * 7, r(2), (1.8 + Math.random() * 3.4) * size, 0.6 + Math.random() * 0.8, 1.2, 0.95);
+      for (let n = dt * 9; Math.random() < n; n--) fx.emit('soot', v.x + r(3), v.y + 5, v.z + r(3), 3.5 + r(2), 9 + Math.random() * 6, 1.5 + r(2), (4 + Math.random() * 4) * size, 9 + Math.random() * 6, 3.2, 0.62);
+    }
+    const deep = q.y < -14, busy = q.lo ? (deep ? 1 : 0.7) : 0.15; if (q.y < -200 && q.v < 0.1 && this.floorAt?.(q.x, q.z) > q.y - 14) return;
+    for (let n = dt * 90 * busy; Math.random() < n; n--) { v.set(r(24), deep ? r(14) : -3 - Math.random() * 6, r(175)).applyMatrix4(o.matrixWorld); fx.emit('bubble', v.x, Math.min(-0.5, v.y), v.z, r(2), 3 + Math.random() * 5, r(2), 0.5 + Math.random() * 1.6, 4 + Math.random() * 4, 0.7, 0.7); }
+    if (q.lo && q.y < -4 && q.y > -70) for (let n = dt * 60; Math.random() < n; n--) { v.set(r(34), 0, r(185)).applyMatrix4(o.matrixWorld); fx.emit('foam', v.x, 0.3, v.z, r(3), 0, r(3), 3 + Math.random() * 6, 5 + Math.random() * 5, 1.5, 0.4); }
+    if (q.lo && q.y > -30 && Math.random() < dt * 1.4) { v.set(r(20), 8, r(170)).applyMatrix4(o.matrixWorld); if (v.y < 3) fx.splash(v.x, v.z, 0.1 + Math.random() * 0.12); } // hatches blowing out
+  }
+  // Something has hit a ship: bits of it fly, and containers go into the sea, where they float for a while
+  shipHit(e) {
+    const o = this.objects.get('q' + e.i), out = (this.tmp11 ??= new THREE.Vector3()).set(0, 1, 0);
+    this.scatter(e, e.k === 'rocket' ? 4 : 11, e.k === 'rocket' ? 1 : 2.2, out, e.k === 'rocket' ? 14 : 30);
+    if (o && e.k !== 'torpedo') this.overboard(e.x, e.z, e.k === 'rocket' ? 1 : 7, 26);
+  }
+  overboard(x, z, count, spread) {
+    for (let i = 0; i < count; i++) { const o = createContainer(), a = Math.random() * 6.28, d = 20 + Math.random() * spread; this.scene.add(o); this.flotsam.push({ o, x: x + Math.sin(a) * d, z: z + Math.cos(a) * d, y: 12 + Math.random() * 10, vy: 6 * Math.random(), a: Math.random() * 6.28, b: Math.random() * 6, t: 0, life: 70 + Math.random() * 60, low: 0.4 + Math.random() * 0.9 }); }
+    while (this.flotsam.length > 36) this.scene.remove(this.flotsam.shift().o);
+  }
+  float(dt) {
+    this.flotsam = this.flotsam.filter((b) => {
+      b.t += dt;
+      if (b.y > 0 && !b.wet) { b.vy -= 9.8 * dt; b.y += b.vy * dt; b.o.rotation.set(b.b + b.t * 2, b.a, b.t * 1.4); if (b.y <= 0) { b.wet = true; this.effects.splash(b.x, b.z, 0.1); } }
+      else { b.wet = true; const gone = Math.max(0, b.t - b.life); b.y = waveHeight(b.x, b.z, this.time) * 0.8 - b.low - gone * 0.4; b.x += 0.3 * dt; b.o.rotation.set(Math.sin(this.time * 0.7 + b.a) * 0.12, b.a + b.t * 0.01, Math.sin(this.time * 0.9 + b.b) * 0.14 + 0.1); if (gone > 60) { this.scene.remove(b.o); return false; } }
+      b.o.position.set(b.x, b.y, b.z); return true;
+    });
   }
   // The sonar pulse of a whale: a ring through the water, and points of light on the animal
   whalePulse(e) { this.effects.ping(e.x, e.y, e.z, 'whale', 520); this.echoes.whale(e.i, this.camera.position, 12); }
@@ -591,7 +627,7 @@ export class Stage {
     for (const [k, o] of this.objects) if (!seen.has(k)) { this.objects.delete(k); if (o.userData.out > 0.15) this.adrift.push({ o, left: 14 }); else this.discard(o); }
     this.adrift = this.adrift.filter((a) => { if ((a.left -= dt) <= 0) this.discard(a.o); else a.o.userData.follow(null, null, a.o.userData.out, 0, dt, this.floorAt); return a.left > 0; });
 
-    this.drift(dt);
+    this.drift(dt); this.float(dt);
     this.breakup.update(dt);
     for (const w of [...this.wrecks]) if (w.crush) this.crushStep(w, dt);
     this.wrecks = this.wrecks.filter((w) => {

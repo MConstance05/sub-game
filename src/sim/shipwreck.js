@@ -1,0 +1,94 @@
+// What weapons do to a cargo ship. The hull is six holds with watertight walls between them. A hole below the water floods
+// the hold it opens, and the weight there pulls the ship down, over to one side, and down by the bow or the stern. Hits above
+// the water wreck the cargo and start fires. Two torpedoes close together near the middle break its back.
+import { TRAFFIC, clamp, wrapAngle, bearingTo } from './constants.js';
+
+const D = TRAFFIC.ship.damage, HALF = TRAFFIC.ship.length / 2, WIDE = TRAFFIC.ship.beam / 2;
+const middle = (k) => (k - 2.5) * (HALF / 3); // where a hold is, from the bow (-) to the stern (+)
+
+export const whole = () => ({ hull: 100, pitch: 0, holds: [0, 0, 0, 0, 0, 0], leaks: [0, 0, 0, 0, 0, 0], hits: [], roll: 0, vy: 0, fire: 0, cut: null, fold: 0, lost: false, down: false, rest: 0, lean: 0 });
+export const afloat = (q) => q.kind === 'ship' && !q.down && q.y > -14;
+
+// A place in the ship's own directions: x to starboard, y up from the waterline, z from the bow (-) to the stern (+)
+export function inShip(q, p) {
+  const dx = p.x - q.x, dz = p.z - q.z, s = Math.sin(q.hdg), c = Math.cos(q.hdg), z = -(dx * s - dz * c);
+  return { x: dx * c + dz * s, y: p.y - q.y + Math.sin(q.pitch) * z, z };
+}
+// How high the ship stands above the water at a place along it
+const height = (z) => (z > 48 && z < 72 ? 34 : z > 74 || z < -78 ? 14 : z < -60 ? 16 : 21);
+// The ship a weapon has run into, if any
+export function shipAt(g, p) {
+  for (const q of g.traffic) {
+    if (q.kind !== 'ship' || q.down || Math.abs(p.x - q.x) > 110 || Math.abs(p.z - q.z) > 110) continue;
+    const l = inShip(q, p), fore = clamp((l.z + HALF) / 32, 0, 1) ** 0.6; // narrow at the bow
+    if (Math.abs(l.z) < HALF && Math.abs(l.x) < WIDE * fore + 1 && l.y > -TRAFFIC.ship.draught - 1.5 && l.y < height(l.z)) return q;
+  }
+  return null;
+}
+
+export function hitShip(g, q, p, kind, owner) {
+  const l = inShip(q, p), low = kind === 'torpedo' || l.y < 0, big = D[kind], z = clamp(l.z, -HALF + 6, HALF - 6), fore = clamp((z + HALF) / 32, 0, 1) ** 0.6;
+  const side = Math.abs(l.x) > 1 ? Math.sign(l.x) : g.random() < 0.5 ? 1 : -1, x = low ? side * WIDE * fore : clamp(l.x, -11, 11), y = low ? clamp(l.y, -8, -2) : kind === 'rocket' ? l.y : Math.max(3, l.y - 6);
+  if (q.hits.length >= D.most) q.hits.splice(q.hits.findIndex((h) => h[4] === 2) >= 0 ? q.hits.findIndex((h) => h[4] === 2) : 0, 1);
+  q.hits.push([Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(z * 10) / 10, big.hole, { torpedo: 0, missile: 1, rocket: 2 }[kind]]);
+  q.hull = Math.max(0, q.hull - big.harm); q.lean += (low ? side : 0) * big.leak;
+  const k = clamp(Math.floor((z + HALF) / (HALF / 3)), 0, 5), leak = big.leak * (low ? 1 : 0.35);
+  q.leaks[k] += leak; if (k > 0) q.leaks[k - 1] += leak * 0.25; if (k < 5) q.leaks[k + 1] += leak * 0.25;
+  if (!low) q.fire = Math.min(1, q.fire + big.fire);
+  const near = low && Math.abs(z) < 48 && q.hits.filter((h) => h[4] === 0 && Math.abs(h[2] - z) < D.snap).length >= 2;
+  if (near && q.cut === null) { q.cut = Math.round(z); q.hull = 0; g.emit({ e: 'shipBreak', x: Math.round(q.x), z: Math.round(q.z), i: q.id }); }
+  q.noise = 0.85; // everyone hears it
+  if (owner) q.by = owner;
+  g.emit({ e: 'shipHit', i: q.id, own: owner, k: kind, x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z), hl: Math.round(q.hull) });
+  if (q.hull <= 0) doom(g, q);
+}
+function doom(g, q) {
+  if (q.lost) return;
+  q.lost = true; q.lostAt = g.time;
+  g.emit({ e: 'shipLost', i: q.id, own: q.by ?? null });
+}
+export function wreckShip(g, q, by) { if (q.kind === 'ship' && !q.down) { q.by = by; q.cut ??= Math.round((g.random() - 0.5) * 40); q.hull = 0; q.leaks = q.leaks.map(() => 0.12); q.fire = 1; doom(g, q); } }
+
+// Water coming in, and what it does to how the ship lies
+export function flood(g, q, dt) {
+  const T = TRAFFIC.ship;
+  if (q.down) return;
+  let sum = 0, pull = 0;
+  for (let k = 0; k < 6; k++) {
+    if (q.lost) q.leaks[k] = Math.max(q.leaks[k], D.doom * (q.cut === null ? 1 : 1.7) * (1 + 0.6 * Math.sign(q.trim ?? 0) * (k - 2.5) / 2.5)); // the walls give way one after another
+    q.holds[k] = Math.min(q.lost || q.leaks[k] > 0.03 ? 1 : D.seep, q.holds[k] + q.leaks[k] * dt * (1 - 0.5 * q.holds[k])); sum += q.holds[k]; pull += q.holds[k] * middle(k);
+  }
+  const full = sum / 6; q.trim ??= 0; if (Math.abs(pull) > 1) q.trim = Math.sign(pull);
+  if (!q.lost && full > D.sinks) { q.hull = 0; doom(g, q); }
+  // Down by the end where the water is, and over to the side that was hit
+  const over = full > D.sinks ? (full - D.sinks) / (1 - D.sinks) : 0, tip = clamp(pull * 0.00085, -0.16, 0.16) * (q.cut === null ? 1 : 0.3), lean = clamp(q.lean * 1.6, -0.3, 0.3) * Math.min(1, full * 4);
+  const steep = q.cut === null ? q.trim * over ** 1.5 * 0.75 : 0;
+  q.pitch += (tip + steep - q.pitch) * Math.min(1, dt * 0.35); q.roll += (lean * (1 + over * 2) - q.roll) * Math.min(1, dt * 0.25);
+  if (q.cut !== null) q.fold = q.rest > 0 ? Math.max(0.12, q.fold - dt * 0.12) : Math.min(D.fold, q.fold + dt * 0.035 * (1 + q.fold * 3));
+  q.v = Math.max(0, q.v - (q.lost ? 0.35 : Math.max(0, q.v - T.speed * clamp(q.hull / 100 - 0.15, 0, 1)) * 0.1) * dt);
+  q.fire = Math.max(0, q.fire - dt * (q.y < -9 ? 0.3 : 0.0035));
+  if (!q.lost || q.y > -9 && over < 0.55) { q.y += (-full * 11 - q.y) * Math.min(1, dt * 0.3); q.vy = 0; }
+  else { q.vy = Math.max(-D.fall, q.vy - 0.55 * dt); q.y += q.vy * dt; }
+  if (!q.gone && q.y < -30) { q.gone = true; q.noise = 0; g.emit({ e: 'shipSunk', i: q.id, own: q.by ?? null, x: Math.round(q.x), z: Math.round(q.z) }); }
+  const floor = g.terrain.heightAt(q.x, q.z);
+  if (q.y < -20 && q.y - T.draught < floor + 2) { // it settles on the sea floor
+    q.y = Math.max(q.y, floor + T.draught - 4); q.vy = 0; q.rest += dt; q.v = 0;
+    const s = Math.sin(q.hdg), c = Math.cos(q.hdg), a = g.terrain.heightAt(q.x + s * 60, q.z - c * 60), b = g.terrain.heightAt(q.x - s * 60, q.z + c * 60);
+    q.pitch += (clamp(Math.atan2(a - b, 120), -0.5, 0.5) - q.pitch) * Math.min(1, dt * 0.8);
+    if (q.rest === dt || !q.thud) { q.thud = true; g.emit({ e: 'shipDown', x: Math.round(q.x), y: Math.round(floor), z: Math.round(q.z) }); }
+    if (q.rest > 6) q.down = true;
+  }
+}
+
+// Steers a torpedo that was fired at a ship: where it has to go to meet it
+export function toShip(t) {
+  const q = t.ship; if (!afloat(q)) { t.ship = null; return null; }
+  const s = Math.sin(q.hdg), c = Math.cos(q.hdg), bx = q.x + s * t.spot, bz = q.z - c * t.spot;
+  let x = bx, z = bz; for (let i = 0; i < 3; i++) { const w = Math.hypot(x - t.x, z - t.z) / Math.max(20, t.v); x = bx + s * q.v * w; z = bz - c * q.v * w; }
+  const d = Math.hypot(x - t.x, z - t.z), b = bearingTo(t.x, t.z, x, z);
+  if (d < 130 && d > 25 && Math.abs(wrapAngle(b - t.hdg)) > 1.5) { t.ship = null; return null; } // gone past
+  return { hdg: b, pitch: Math.atan2(q.y - 6 - t.y, d) };
+}
+
+// The part of it that a player's game needs for drawing: fv is the fire, ht the holes, br the break and fo how far it has folded
+export const shipSeen = (q) => ({ r: Math.round(q.roll * 1000) / 1000, hl: Math.round(q.hull), ...(q.hits.length ? { ht: q.hits } : {}), ...(q.fire > 0 ? { fv: Math.round(q.fire * 20) / 20 } : {}), ...(q.cut !== null ? { br: q.cut, fo: Math.round(q.fold * 1000) / 1000 } : {}), ...(q.lost ? { lo: 1 } : {}) });

@@ -284,6 +284,10 @@ export function createEffects(scene, terrain) {
         burst('soot', 70, x, y, z, 17, 8, 6.5, { growth: 2.4, up: 4, alpha: 0.85 }); burst('smoke', 16, x, y, z, 13, 9, 5, { growth: 2.4, up: 4, alpha: 0.3 });
         return;
       }
+      if (kind === 'pop') { // a rocket on a ship's deck
+        flash(x, y, z, 30000, 0.3); burst('fire', 40, x, y, z, 14, 4.5, 0.7, { growth: 1.5 }); burst('soot', 26, x, y, z, 12, 5, 4, { growth: 2.4, up: 6, alpha: 0.75 });
+        return;
+      }
       if (kind === 'air' || y > 1) {
         flash(x, y, z, 90000, 0.5);
         burst('fire', 90, x, y, z, 26, 10, 1, { growth: 1.5 });

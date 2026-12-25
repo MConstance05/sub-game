@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { planFlight, planCruise, flightAt, sinkAt, hitsLand } from '../src/sim/flight.js';
 import { PODS, podAt } from '../src/sim/pods.js';
 import { buildTerrain } from '../src/sim/terrain.js';
+import { whole } from '../src/sim/shipwreck.js';
 import { Game } from '../src/sim/game.js';
 import { Room } from '../src/sim/room.js';
 import { Filler } from '../src/net/slim.js';
@@ -1190,7 +1191,7 @@ test('whales and ships sound like submarines until they are identified, and cann
 
 test('a torpedo that runs into a ship goes off, and a submarine under one is pressed down', () => {
   const { g, a } = duel({ distance: 2500 });
-  g.traffic = [{ id: 99, kind: 'ship', x: 0, y: 0, z: -500, hdg: Math.PI / 2, v: 0.001, left: 1e6, noise: 0.5, known: new Set(), heard: new Map() }];
+  g.traffic = [{ id: 99, kind: 'ship', x: 0, y: 0, z: -500, hdg: Math.PI / 2, v: 0.001, left: 1e6, noise: 0.5, known: new Set(), heard: new Map(), ...whole() }];
   Object.assign(a, { y: -9, orderY: -9 });
   g.action('a', { a: 'torpedo', hdg: 0, depth: 6 }); run(g, 14); assert.equal(g.torpedoes.length, 0); assert.equal(g.traffic.length >= 1, true);
   Object.assign(a, { x: 0, z: -500, y: -12, orderY: -7 }); run(g, 6); assert.ok(a.hull < SUB.hull); assert.ok(a.y < -15);

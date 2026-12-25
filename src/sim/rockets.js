@@ -1,4 +1,5 @@
 // The rocket pod: raising it, turning it, firing its six rockets, and their way through the air and down into the sea.
+import { shipAt, hitShip } from './shipwreck.js';
 import { ROCKETS, clamp, wrapAngle, bearingTo, rocketTime } from './constants.js';
 
 // Six places round the aim point, in shares of the spread, and the depths they are set to when no target's depth is known
@@ -71,6 +72,7 @@ export function moveRocket(g, r, dt) {
     r.pitch = Math.atan2(r.y - py, Math.hypot(r.x - px, r.z - pz) || 0.001); r.f = r.t < Math.min(2.6, r.T * 0.4) ? 0 : 1;
     const land = g.terrain.heightAt(r.x, r.z);
     if (land > Math.max(0, r.y)) { r.y = land; r.dead = true; g.boom(r, 'land'); return; }
+    const ship = g.traffic.length && shipAt(g, r); if (ship) { r.dead = true; g.boom(r, 'pop'); hitShip(g, ship, r, 'rocket', r.owner); return; }
     if (r.t >= r.T) { Object.assign(r, { f: 2, y: 0, v: 62, t: 0 }); g.emit({ e: 'splash', x: r.x, z: r.z, s: 1 }); warn(g, r); }
     return;
   }

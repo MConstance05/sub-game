@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 31;
+export const PROTOCOL = 32;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -80,7 +80,10 @@ export const WIRE = { length: 800, speed: 9.4, rudder: 0.7, turning: 4, climb: 4
 // Whales and cargo ships, which clutter what you hear
 export const TRAFFIC = {
   edge: 3150, seen: 250, // where ships come and go, and from how near you see what is making a sound
-  ship: { count: 2, speed: 6.5, noise: 0.55, length: 190, beam: 28, draught: 10, off: 1700, wait: 25, bump: 14, mast: 2600 }, // mast: how far off you make one out from periscope depth
+  ship: { count: 2, speed: 6.5, noise: 0.55, length: 190, beam: 28, draught: 10, off: 1700, wait: 25, bump: 14, mast: 2600, // mast: how far off you make one out from periscope depth
+    // Each hit takes `harm` off its hull of 100, tears a hole this wide, lets water into one of six holds at `leak` a second and sets it burning
+    damage: { torpedo: { harm: 34, hole: 7, leak: 0.045, fire: 0 }, missile: { harm: 34, hole: 5.5, leak: 0.03, fire: 0.5 }, rocket: { harm: 8, hole: 2.6, leak: 0, fire: 0.15 },
+      most: 8, snap: 36, sinks: 0.5, seep: 0.35, doom: 0.018, fall: 7, fold: 0.75 } }, // snap: two torpedoes this close together break its back; sinks: this full of water it is lost; fall: how fast it goes down
   whale: { count: 4, speed: 2.8, noise: 0.42, call: [12, 22], hush: [8, 22], dive: [45, 100], shy: 60, pulse: [28, 55], reach: 2400, shown: 12, leap: 0.4 }, // pulse: seconds between the sonar pulses that give a whale away as far as `reach`, for `shown` seconds; leap: how often it jumps clear of the water when it comes up,
 };
 export const seaRoom = WORLD.battleRadius - 150; // whales turn back here

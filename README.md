@@ -42,7 +42,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | M | Large map. Amber lines show the direction of what you hear; where lines from different places cross is the enemy. Click to send the SeaScan there, or hold Shift and click several places to give it a route |
 | Esc | Menu |
 
-Whales and cargo ships also make noise. They sound like any other contact until you get close, see them from periscope depth or ping them. A ping lights up the sea floor, and a submarine in the way leaves a dark shadow on it.
+Whales and cargo ships also make noise. They sound like any other contact until you get close, see them from periscope depth or ping them. A cargo ship you have identified can be a target: look at it and press X or T, then fire. Torpedoes flood its holds until it lists and goes down by the end that was hit, two close together near the middle break its back, and missiles and rockets set the cargo on fire. Now and then a whale sends out a sonar pulse that shows everyone near it where it is. A ping lights up the sea floor, and a submarine in the way leaves a dark shadow on it.
 
 Hold at 18 m or shallower for 8 seconds to download a satellite report, which shows roughly where every enemy is, except those running silent below 100 m. Your mast can be spotted while it is up.
 

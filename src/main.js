@@ -281,11 +281,17 @@ function noteContacts(m) {
   }
   // Enemy mines whose exact place you know can be targeted like a submarine
   if (m.me?.alive) for (const q of m.mn) if (q.l === 2 && !q.o) { const k = `m${q.i}`; play.contacts.set(k, { k, mine: true, l: 2, x: q.x, y: q.y, z: q.z, h: 0, v: 0, hull: 100, seen: now, lost: false }); live.add(k); }
-  for (const [k, c] of play.contacts) if (!live.has(k)) { if (c.mine || c.l === 1 || now - c.seen > (c.dr ? 60 : 25) || play.sunk.has(k)) play.contacts.delete(k); else c.lost = true; }
+  // So can a cargo ship, once you know it for what it is
+  const ships = m.me?.alive ? m.tr.filter((q) => q.k && q.n && q.y > -14) : [];
+  for (const q of ships) {
+    const k = `f${q.i}`; play.contacts.set(k, { k, ship: true, l: 2, x: q.x, y: q.y - 6, z: q.z, h: q.h, v: q.v, hull: q.hl, seen: now, lost: false }); live.add(k);
+    for (const c of m.c) if (c.id === 'ship' && Math.abs(wrapAngle((c.b ?? 0) - bearingTo(m.me.x, m.me.z, q.x, q.z))) < 0.35) { play.contacts.delete(c.k); live.add(c.k); } // the sound of the same ship
+  }
+  for (const [k, c] of play.contacts) if (!live.has(k)) { if (c.mine || c.ship || c.l === 1 || now - c.seen > (c.dr ? 60 : 25) || play.sunk.has(k)) play.contacts.delete(k); else c.lost = true; }
   for (const [k, l] of play.lines) if (now - l.seen > LINES.after) play.lines.delete(k); else if (now - l.seen > 0.5) l.over = true; else l.over = false;
   if (play.lock && !play.contacts.has(play.lock)) {
     // An unknown contact gets a new name once it is identified, so carry the lock across
-    const same = locked && [...play.contacts.values()].find((c) => c.k !== play.lock && !c.lost && !c.mine && (locked.b !== undefined || c.b !== undefined ? m.me && Math.abs(wrapAngle(bearingTo(m.me.x, m.me.z, c.x, c.z) - bearingTo(m.me.x, m.me.z, locked.x, locked.z))) < 0.2 : Math.hypot(c.x - locked.x, c.z - locked.z) < 350));
+    const same = locked && [...play.contacts.values()].find((c) => c.k !== play.lock && !c.lost && !c.mine && !c.ship && !locked.ship && (locked.b !== undefined || c.b !== undefined ? m.me && Math.abs(wrapAngle(bearingTo(m.me.x, m.me.z, c.x, c.z) - bearingTo(m.me.x, m.me.z, locked.x, locked.z))) < 0.2 : Math.hypot(c.x - locked.x, c.z - locked.z) < 350));
     play.lock = same?.k ?? null;
   }
   suggestTarget(m.me);
@@ -298,17 +304,18 @@ function suggestTarget(me) {
   const score = (c) => Math.hypot(c.x - me.x, c.z - me.z) / 1000 + (c.l === 1 ? 3 : 0) + (c.mine ? 6 : 0) + Math.abs(wrapAngle(bearingTo(me.x, me.z, c.x, c.z) - me.h)) * 0.2 - (c.l === 2 ? (100 - c.hull) * 0.009 : 0);
   let best = null, low = Infinity;
   for (const c of play.contacts.values()) {
-    if (c.lost || c.calm) continue;
+    if (c.lost || c.calm || c.ship) continue;
     const s = score(c) - (c.k === play.suggest ? 0.25 : 0); // do not flicker between two equal targets
     if (s < low) { low = s; best = c.k; }
   }
   play.suggest = best;
 }
-const contactName = (c) => (c.mine ? 'mine' : c.l === 1 ? (c.sat ? 'satellite contact' : 'unknown sound') : round.players.find((p) => p.id === c.k)?.name ?? 'contact');
+const contactName = (c) => (c.mine ? 'mine' : c.ship ? 'cargo ship' : c.l === 1 ? (c.sat ? 'satellite contact' : 'unknown sound') : round.players.find((p) => p.id === c.k)?.name ?? 'contact');
 function lockSuggested() {
   if (play.lock && (play.lock === play.suggest || !play.suggest)) { play.lock = null; sound.click(); return; } // free aim again
-  if (!play.suggest) { refuse('No target detected'); return; }
-  play.lock = play.suggest; sound.contact();
+  const me = interp.latest?.me, ship = !play.suggest && me && [...play.contacts.values()].find((c) => c.ship && Math.abs(wrapAngle(bearingTo(me.x, me.z, c.x, c.z) - stage.view.yaw)) < 0.12);
+  if (!play.suggest && !ship) { refuse('No target detected'); return; }
+  play.lock = play.suggest ?? ship.k; sound.contact();
 }
 
 // X takes the target you are looking at, or steps through the rest from left to right
@@ -319,6 +326,7 @@ function switchTarget() {
   const seen = list.filter((c) => Math.abs(off(c)) < 0.12).sort((a, b) => Math.abs(off(a)) - Math.abs(off(b)))[0];
   if (seen && seen.k !== play.lock) play.lock = seen.k;
   else {
+    const subs = list.filter((c) => !c.ship); if (subs.length) list.splice(0, list.length, ...subs); // stepping through skips the merchant ships: look at one to pick it
     list.sort((a, b) => bearingTo(me.x, me.z, a.x, a.z) - bearingTo(me.x, me.z, b.x, b.z));
     const k = list.findIndex((c) => c.k === play.lock);
     if (k >= 0 && list.length === 1) { refuse('No other target detected'); return; }
@@ -384,6 +392,11 @@ function onEvent(e) {
     case 'missile': sound.eject(sound.at(e.x, -20, e.z)); if (!mine) hud.note(`${who(e.own)} launched a missile`, 'feed', 7000, 'warn'); break;
     case 'load': sound.reload(); hud.note(e.last ? 'That was the last Tomahawk<small>Loading torpedoes</small>' : `Loading ${KINDS[LOADS[e.k]]}`, 'ribbons', 3500); break;
     case 'known': { const n = play.names.get(e.k); hud.note(n ? `Contact ${n} is ${e.id === 'ship' ? 'a cargo ship' : 'a whale'}` : `${SORTS[e.id]} identified`, 'feed', 6000); break; }
+    case 'shipHit': stage.shipHit(e); if (mine) { sound.good(); hud.note(`${e.k === 'rocket' ? 'Rocket hit' : e.k === 'missile' ? 'Missile hit' : 'Torpedo hit'} on the cargo ship`, 'ribbons', 3000, 'good'); } break;
+    case 'shipBreak': sound.breakup(sound.at(e.x, 0, e.z, 2600), 0.3); if (!play.sankAt || play.sankAt !== e.i) { play.sankAt = e.i; hud.note('The cargo ship has broken in two', 'feed', 6000); } break;
+    case 'shipLost': { const q = interp.latest?.tr?.find((o) => o.i === e.i); if (q) { sound.breakup(sound.at(q.x, 0, q.z, 2600), 2.5); stage.overboard(q.x, q.z, 8, 60); } if (e.own) hud.note(`${who(e.own)} sank a cargo ship`, 'feed', 6000); break; }
+    case 'shipSunk': sound.breakup(sound.at(e.x, -30, e.z, 2600), 0); stage.overboard(e.x, e.z, 6, 50); break;
+    case 'shipDown': sound.crunch(0.3 * sound.at(e.x, e.y, e.z, 1500).near); stage.effects.burst('cloud', 60, e.x, e.y + 4, e.z, 26, 11, 8, { growth: 1.4, up: 6, alpha: 0.4, spread: 50 }); break;
     case 'spout': stage.spout(e.x, e.z); sound.spout(sound.at(e.x, 0, e.z, 900)); break;
     case 'slap': fx.breach(e.x, e.z); sound.breach(sound.at(e.x, 0, e.z)); break;
     case 'whalePulse': stage.whalePulse(e); sound.whalePulse(sound.at(e.x, e.y, e.z, 2600)); break;
@@ -846,7 +859,7 @@ function gameFrame(dt, t) {
   stage.scan = riding;
   stage.update(dt, s, at ? target : null);
 
-  const contacts = [...play.contacts.values()].map((c) => { const q = !c.lost && c.b === undefined && s?.c.find((o) => o.k === c.k); return q && q.b === undefined ? q : c; });
+  const contacts = [...play.contacts.values()].map((c) => { if (c.ship) { const o = s?.tr?.find((e) => `f${e.i}` === c.k); return o ? { ...c, x: o.x, y: o.y - 6, z: o.z } : c; } const q = !c.lost && c.b === undefined && s?.c.find((o) => o.k === c.k); return q && q.b === undefined ? q : c; });
   const aim = me?.alive && s.now >= 0 ? handAim(me) : null;
 
   if (play.kill) hud.alert('kill', play.kill.over ? 'Target destroyed · V to return' : 'Kill shot · V to skip', 'ok');
@@ -917,7 +930,7 @@ function gameFrame(dt, t) {
   hear({
     on: !!at?.alive, speed: fast(at?.v), cav: at?.cav, flood: me?.alive ? me.fl : 0, depth: me?.alive ? -me.y : 0, chaser,
     ship: ship && { ...ship, speed: fast(ship.of.v) }, fish: nearest((s?.tp ?? []).filter((q) => !q.o), 700), jet: nearest((s?.ml ?? []).filter((m) => m.f === 3 || m.f === 6), 420),
-    quiet: me?.alive ? me.qp : 0, whale: nearest((s?.tr ?? []).filter((q) => !q.k && q.s), 1700), freighter: nearest((s?.tr ?? []).filter((q) => q.k), 1300), lure: drone?.q ? nearest([drone], 500) : null, drone: !!riding && riding.f >= 1, ride: !!(play.chase && !play.chase.missile && !play.chase.anti && !play.chase.mine && play.chase.at === t),
+    quiet: me?.alive ? me.qp : 0, whale: nearest((s?.tr ?? []).filter((q) => !q.k && q.s), 1700), freighter: nearest((s?.tr ?? []).filter((q) => q.k && q.v > 0.8 && q.y > -8), 1300), lure: drone?.q ? nearest([drone], 500) : null, drone: !!riding && riding.f >= 1, ride: !!(play.chase && !play.chase.missile && !play.chase.anti && !play.chase.mine && play.chase.at === t),
   });
 
   // Drop the quality once if this computer cannot keep up. One long pause, such as a window that was covered, does not count.
