@@ -44,6 +44,18 @@ const SHOCK_GLSL = /* glsl */ `
   vec3 shock(float r, float deep, float gone) {
     float s = sqrt(r * r + deep * deep), q = s - gone; if (gone <= 0.0 || q > 90.0) return vec3(0.0); float k = pow(deep / s, 0.75) * exp(-s / 2400.0) * smoothstep(3600.0, 1900.0, s), b = max(-q, 0.0), lean = smoothstep(0.0, 0.5, r / s), f = q > 0.0 ? q / 15.0 : q / 30.0;
     return vec3((exp(-f * f) * 6.0 + sin(-q * 0.105) * 3.4 * exp(-b / 105.0) * smoothstep(0.0, 26.0, b)) * lean, exp(-b / 210.0) * smoothstep(6.0, -30.0, q), 1.0) * k; }`;
+const f = (v) => v.toFixed(6), phase = (w) => `float q = ${f(w.x)} * p.x + ${f(w.z)} * p.y + ${f(w.w)} * uTime;`;
+// Where the water that belongs at p stands now. Points move sideways as well as up, which gives sharp crests and broad troughs. fade: 0 far
+// out, where the net is too coarse for waves. Anything that lies on the sea has to use this too, or it would not lie on it
+export const SURFACE_GLSL = /* glsl */ `uniform float uTime; uniform vec4 uMound, uGreat, uShock; uniform vec2 uShockTwo; ${TIDAL} ${GREAT_GLSL} ${SHOCK_GLSL}
+  vec3 surface(vec2 p, float fade) {
+    vec3 w = vec3(p.x, 0.0, p.y); float h = 0.0; vec2 s = vec2(0.0);
+    ${WAVES.filter((w) => w.len > 11).map((w) => { const k = Math.hypot(w.x, w.z); return `{ ${phase(w)} h += ${f(w.a)} * sin(q); s += vec2(${f(w.x / k)}, ${f(w.z / k)}) * ${f(w.a * 1.5)} * cos(q); }`; }).join('\n')}
+    if (uGreat.w > 0.0) { vec2 o = p - uGreat.xy; vec3 G = great(o, uTime - uGreat.z); float k = 1.0 + 1.2 * clamp(G.x / ${G.high}, 0.0, 1.0); h *= k; s = s * k + o / max(length(o), 1.0) * G.y / max(fade, 0.05); w.y = h * fade + G.x; } else w.y = h * fade;
+    if (uShock.w > 0.0) { float r = distance(p, uShock.xy); w.y += shock(r, uShock.z, uShock.w).x + shock(r, uShock.z, uShockTwo.x).x * uShockTwo.y; }
+    w.xz += s * fade; if (uTime < uTide.w) w.y += tide(distance(p, uTide.xy), uTime - uTide.z); { float q = distance(p, uMound.xy) / uMound.w; w.y += uMound.z * exp(-q * q * q); }
+    return w;
+  }`;
 const sst = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 function greatRaw(ox, oz, age) { // as in the shader
   const r = Math.max(Math.hypot(ox, oz), 1), a = Math.atan2(oz, ox), s = Math.sin, R = GREAT.from + GREAT.speed * age, e = (v) => Math.exp(-v * v);
@@ -281,21 +293,14 @@ export function createOcean() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
   };
   const geo = net(120, 160, (r) => 2.5 * r + 9000 * (r / 120) ** 5);
-  const f = (v) => v.toFixed(6);
-  const phase = (w) => `float q = ${f(w.x)} * p.x + ${f(w.z)} * p.y + ${f(w.w)} * uTime;`;
-  // Move points sideways as well as up, which gives sharp crests and broad troughs
-  const lift = WAVES.filter((w) => w.len > 11).map((w) => { const k = Math.hypot(w.x, w.z); return `{ ${phase(w)} h += ${f(w.a)} * sin(q); s += vec2(${f(w.x / k)}, ${f(w.z / k)}) * ${f(w.a * 1.5)} * cos(q); }`; }).join('\n');
   const slope = WAVES.map((w) => `{ ${phase(w)} float k = ${f(w.a)} * (1.0 - smoothstep(${f(w.len * 14)}, ${f(w.len * 60)}, dist)); g += vec2(${f(w.x)}, ${f(w.z)}) * k * cos(q) * (1.0 + 0.45 * sin(q)); crest += k * sin(q); }`).join('\n');
   const mat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide, transparent: true, fog: false, uniforms: shared,
     vertexShader: /* glsl */ `
-      uniform float uTime; uniform vec4 uMound, uGreat, uShock; uniform vec2 uShockTwo; varying vec3 vW; varying vec2 vP; ${TIDAL} ${GREAT_GLSL} ${SHOCK_GLSL}
+      varying vec3 vW; varying vec2 vP; ${SURFACE_GLSL}
       void main() {
-        vec3 w = (modelMatrix * vec4(position, 1.0)).xyz; vec2 p = w.xz; float h = 0.0; vec2 s = vec2(0.0);
-        ${lift}
-        float fade = 1.0 - smoothstep(500.0, 2600.0, length(position.xz));
-        vP = p; if (uGreat.w > 0.0) { vec2 o = p - uGreat.xy; vec3 G = great(o, uTime - uGreat.z); float k = 1.0 + 1.2 * clamp(G.x / ${G.high}, 0.0, 1.0); h *= k; s = s * k + o / max(length(o), 1.0) * G.y / max(fade, 0.05); w.y = h * fade + G.x; } else w.y = h * fade; if (uShock.w > 0.0) { float r = distance(p, uShock.xy); w.y += shock(r, uShock.z, uShock.w).x + shock(r, uShock.z, uShockTwo.x).x * uShockTwo.y; } w.xz += s * fade; if (uTime < uTide.w) w.y += tide(distance(p, uTide.xy), uTime - uTide.z); { float q = distance(p, uMound.xy) / uMound.w; w.y += uMound.z * exp(-q * q * q); } vW = w;
-        gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+        vec2 p = (modelMatrix * vec4(position, 1.0)).xz; vP = p; vW = surface(p, 1.0 - smoothstep(500.0, 2600.0, length(position.xz)));
+        gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       varying vec3 vW; varying vec2 vP;
