@@ -96,8 +96,15 @@ export class Hud {
     return c;
   }
 
+  // Weapons that are switched off in this match have no button
+  bar(off) {
+    const none = (...k) => k.every((q) => off.includes(q)), gone = { torpedo: none('torpedo', 'needle', 'tomahawk'), buoy: none('plane', 'heli'), asroc: none('torpedo'), bait: none('decoy'), hawk: none('heli') };
+    for (const [id, q] of Object.entries(this.slots)) q.el.hidden = gone[id] ?? off.includes(id);
+  }
+
   setRoster(players, meId, wins, sunk) {
     const card = (p) => `<div class="player ${sunk.has(p.id) ? 'sunk' : ''} ${p.online ? '' : 'away'}" style="--c:${p.color}">${p.craft ? icons.destroyer : icons.sub}<span>${esc(p.name)}${p.id === meId ? ' <small>you</small>' : ''}</span><span class="pips">${Array.from({ length: wins }, (_, i) => `<i class="${i < p.score ? 'on' : ''}"></i>`).join('')}</span></div>`;
+    this.r.left.parentElement.classList.toggle('many', players.length > 6);
     const half = Math.ceil(players.length / 2);
     this.r.left.innerHTML = players.slice(0, half).map(card).join('');
     this.r.right.innerHTML = players.slice(half).map(card).join('');
@@ -113,10 +120,10 @@ export class Hud {
   alert(key, text, cls = 'warn') { (this.alerts ??= new Map()).set(key, { text, cls, until: performance.now() + 400 }); }
   clearNotes() { for (const k of ['feed', 'ribbons', 'alerts']) this.r[k].innerHTML = ''; this.last = {}; }
 
-  update({ me, air = {}, drone, now, round, practice, ffa, hint, terrain, auto, incoming }) {
+  update({ me, air = {}, drone, now, round, practice, custom, ffa, hint, terrain, auto, incoming }) {
     const r = this.r;
     const left = now < 0 ? Math.ceil(-now) : now < ROUND.sweepStart ? ROUND.sweepStart - now : Math.max(0, ROUND.limit - now);
-    this.set(r.time, 'text', practice && now >= 0 ? 'PRACTICE' : now < 0 ? String(left) : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`);
+    this.set(r.time, 'text', practice && now >= 0 ? (custom ? 'CUSTOM MATCH' : 'PRACTICE') : now < 0 ? String(left) : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`);
     this.set(r.round, 'text', practice ? (ffa ? 'Every sub for itself' : 'Weapons refill') : now < 0 ? `Round ${round} starts` : now < ROUND.sweepStart ? `Round ${round} · until sweeps` : 'Sweeps active · time left');
     this.set(r.hint, 'text', hint ?? '');
     const t = performance.now();
@@ -316,7 +323,7 @@ export class Hud {
     }
     if (me?.alive && lines) this.bearings(g, X, Y, s, lines, names);
     for (const q of contacts) {
-      if (q.mine || (q.ship && !q.alive) || q.calm || q.b !== undefined) continue;
+      if (q.mine || (q.ship && !q.alive) || (q.calm && !q.friend) || q.b !== undefined) continue;
       const x = X(q.x), y = Y(q.z);
       g.globalAlpha = q.lost ? 0.45 : 1;
       if (q.l === 1) { g.strokeStyle = AMBER; g.fillStyle = 'rgba(255,196,82,0.14)'; g.beginPath(); g.arc(x, y, Math.max(5, q.err * s), 0, 7); g.fill(); g.stroke(); g.fillStyle = AMBER; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', x, y + 0.5); } else this.mapSub(g, x, y, q.h, color(q.k), false, !!q.ship);

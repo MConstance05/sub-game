@@ -46,6 +46,18 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | M | Large map, the mouse wheel zooms. Amber lines show the direction of what you hear; where lines from different places cross is the enemy. Hold the wheel button to move it. Press 4 or the button on the map to switch the SeaScan on, then click where to send it, or hold Shift and click several places to give it a route |
 | Esc | Menu |
 
+### Your own match
+
+"Create a custom match" on the menu lets you choose up to six enemy submarines and how each one fights, whether the players stand together against them, up to three destroyers, the cargo ships, whether sunk submarines come back, and which weapons are allowed, nuclear missiles included. Play it alone, or host it for friends. In a room the host can switch between a standard and a custom match.
+
+| Enemy | How it fights |
+| --- | --- |
+| Hunter | Comes after you with torpedoes |
+| Ghost | Hides on the sea floor and ambushes |
+| Gunner | Keeps its distance and fires missiles |
+| Trapper | Lays mines and leads you over them |
+| Surprise | Any of the four |
+
 ### Captain the destroyer
 
 Before a match, or when you practise alone, each player picks a submarine or the destroyer. The destroyer stays on the surface, so everyone can see it once they are near, and three torpedoes sink it.
