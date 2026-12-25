@@ -1,6 +1,7 @@
 // The orbital ship as the player sees it: the ship, its scanning light, the missile it drops and the strike. Everything is made once while the
 // world is built and only hidden and shown after that, so no program has to be built in the middle of a fight.
 import * as THREE from 'three';
+import { shared } from './water.js';
 import { createOrbitalShip, createOrbitalMissile, SHIP } from './orbitalship.js';
 import { createScan, lightUniforms } from './orbitalscan.js';
 import { createStrike, BLAST } from './orbitalblast.js';
@@ -14,7 +15,9 @@ export function createOrbitalView({ scene, terrain, ocean, seabed }) {
   const ship = createOrbitalShip(), missile = createOrbitalMissile(), scan = createScan(scene, ocean, seabed), strike = createStrike(scene, terrain), lamp = new THREE.PointLight(0xffb060, 0, 5200, 1.0); // the lamp lights ships and boats
   ship.visible = missile.visible = false; scene.add(ship, missile, lamp);
   const tips = new THREE.Vector3(), tint = new THREE.Color(1, 1, 1), fire = { at: new THREE.Vector3(), r: 1, k: 0, col: new THREE.Color() }, aim = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-  let shown = 0, dusk = 0, power = 0, falling = 0, spread = 0, last = [];
+  let shown = 0, dusk = 0, power = 0, falling = 0, spread = 0, last = [], look = null, wasUnder = false, warming = false;
+  // With the lens half under water the game draws the scene twice, once in air and once in water, and everything here has to suit the one being drawn
+  const before = scene.onBeforeRender; scene.onBeforeRender = function (...a) { before.apply(this, a); const under = shared.uUnder.value > 0.5; if (look && !warming && under !== wasUnder) look(under, 0, a[2]); };
   return {
     ship, missile, strike, get dusk() { return dusk; },
     // of: { ship: { x, y, z, h } or null, sheets: [[x1, z1, x2, z2], ...], drop: { x, y, z, k } or null }. detail: 0 to 1, how finely the blast is drawn
@@ -25,20 +28,21 @@ export function createOrbitalView({ scene, terrain, ocean, seabed }) {
       dusk = ease(dusk, s || (blast && t < 6) ? MOOD.dusk : 0, s ? 2.5 : 5);
       ship.updateMatrixWorld(); tips.set(...SHIP.prong).applyMatrix4(ship.matrixWorld); if (on) last = lit;
       const beams = power > 0.01 && wide > 0.02 ? last.map(([a, b, c, d], i) => ({ x: (a + c) / 2, z: (b + d) / 2, a: Math.atan2(d - b, c - a), l: Math.max(Math.hypot(c - a, d - b) / 2 * wide, 4), p: power * Math.min(1, wide * 3) * (0.96 + 0.04 * Math.sin(time * 31 + i)), s: i + 1 })) : [];
-      ship.userData.set(under ? 0 : shown, power, dusk, fire, wide);
-      const m = of?.drop; missile.visible = !!m && !under; if (m) { falling += dt; aim.set(missile.position.x - m.x, missile.position.y - m.y, missile.position.z - m.z); if (falling > dt * 1.5 && aim.y > 0.01) missile.quaternion.setFromUnitVectors(UP, aim.normalize()); else if (falling <= dt * 1.5) missile.quaternion.identity(); missile.position.set(m.x, m.y, m.z); // nose along the way it falls
+      const m = of?.drop; if (m) { falling += dt; aim.set(missile.position.x - m.x, missile.position.y - m.y, missile.position.z - m.z); if (falling > dt * 1.5 && aim.y > 0.01) missile.quaternion.setFromUnitVectors(UP, aim.normalize()); else if (falling <= dt * 1.5) missile.quaternion.identity(); missile.position.set(m.x, m.y, m.z); // nose along the way it falls
       missile.userData.set(falling, 1); } else falling = 0;
-      strike.update(dt, camera, under, dusk, detail); strike.light(fire); const L = lightUniforms; L.uFire.value.set(fire.at.x, fire.at.y, fire.at.z, fire.r); L.uFireCol.value.set(fire.col.r, fire.col.g, fire.col.b, fire.k);
+      look = (under, dt, camera) => { wasUnder = under; missile.visible = !!m && !under; ship.userData.set(under ? 0 : shown, power, dusk, fire, wide);
+      strike.update(dt, camera, under, dusk, detail); strike.light(fire); const L = lightUniforms; L.uFire.value.set(fire.at.x, fire.at.y, fire.at.z, fire.r); { const s = strike.state.t, go = 60 + 620 * s; L.uBang.value.set(go, strike.state.on && s < 4 ? 0.42 * Math.exp(-s / 1.1) * soft(0, 0.1, s) : 0); } L.uFireCol.value.set(fire.col.r, fire.col.g, fire.col.b, fire.k);
       lamp.position.copy(fire.at); lamp.color.copy(fire.col); lamp.intensity = fire.k * 9000 * (under ? 0.15 : 1);
       if (fire.k < 0.02 && beams.length) { // no fire: the same lamp stands at the nearest foot of a wall, so that its blue falls on boats beside it
         let near = 1e9; for (const b of beams) { const cx = Math.cos(b.a), cz = Math.sin(b.a), along = Math.max(-b.l, Math.min(b.l, (camera.position.x - b.x) * cx + (camera.position.z - b.z) * cz)), x = b.x + cx * along, z = b.z + cz * along, d = Math.hypot(camera.position.x - x, camera.position.z - z); if (d < near) { near = d; lamp.position.set(x, under ? -6 : 26, z); } }
         lamp.color.setRGB(0.16, 0.50, 1.0, THREE.LinearSRGBColorSpace); lamp.intensity = power * (under ? 500 : 3600) * Math.exp(-near / 260); }
-      const iris = blast ? 0.52 * soft(0.9, 2.2, t) * (1 - soft(4.5, 10, t)) * (0.4 + 0.6 * dusk) : 0, warm = blast ? Math.exp(-((t / 1.05) ** 1.5)) : 0; tint.setRGB(...[0, 1, 2].map((i) => { const k = DUSK[i] + (WARM[i] - DUSK[i]) * warm; return (1 + (k - 1) * dusk) * (1 - iris); }), THREE.LinearSRGBColorSpace);
-      scan.set(beams, tips, tint, under, camera.position, dusk);
+      const iris = blast ? 0.3 * soft(0.9, 2.2, t) * (1 - soft(4.5, 10, t)) * (0.4 + 0.6 * dusk) * (1 - 0.85 * strike.state.inside) : 0, warm = blast ? Math.exp(-((t / 1.05) ** 1.5)) : 0; tint.setRGB(...[0, 1, 2].map((i) => { const k = DUSK[i] + (WARM[i] - DUSK[i]) * warm; return (1 + (k - 1) * dusk) * (1 - iris); }), THREE.LinearSRGBColorSpace);
+      scan.set(beams, tips, tint, under, camera.position, dusk, ship.position, shown); };
+      look(under, dt, camera);
     },
     strikeAt(x, y, z) { strike.start(x, y, z); falling = 0; },
-    clear() { strike.stop(); shown = dusk = power = spread = 0; last = []; ship.visible = missile.visible = false; lamp.intensity = 0; lightUniforms.uFireCol.value.w = 0; scan.set([], tips, tint.setRGB(1, 1, 1), false, tips); },
+    clear() { look = null; strike.stop(); shown = dusk = power = spread = 0; last = []; ship.visible = missile.visible = false; lamp.intensity = 0; lightUniforms.uFireCol.value.w = lightUniforms.uBang.value.y = 0; scan.set([], tips, tint.setRGB(1, 1, 1), false, tips); },
     // Builds every program and draws each thing once
-    async warm(renderer, camera) { const all = [ship, missile, ...scan.all, ...strike.all], was = all.map((o) => o.visible); all.forEach((o) => (o.visible = true)); await Promise.all([renderer.compileAsync(scene, camera), strike.warm(renderer, camera)]); renderer.render(scene, camera); all.forEach((o, i) => (o.visible = was[i])); },
+    async warm(renderer, camera) { warming = true; const all = [ship, missile, ...scan.all, ...strike.all], was = all.map((o) => o.visible); all.forEach((o) => (o.visible = true)); await Promise.all([renderer.compileAsync(scene, camera), strike.warm(renderer, camera)]); renderer.render(scene, camera); all.forEach((o, i) => (o.visible = was[i])); warming = false; },
   };
 }

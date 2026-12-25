@@ -324,8 +324,8 @@ export function createOcean() {
         float surf = 0.0, solid = 0.0; // the tidal wave: a steep green face with white water tumbling down it
         if (uTime < uTide.w) {
           vec2 o = p - uTide.xy; float r = max(length(o), 1.0), age = uTime - uTide.z, h = tide(r, age), dh = tide(r + 2.0, age) - tide(r - 2.0, age);
-          g += o / r * dh * 0.25; crest += max(h, 0.0) * 0.05;
-          float tall = max(h, 0.0) / ${TIDE.high.toFixed(1)}, torn = lane(atan(o.y, o.x), ${TIDE.from.toFixed(1)} + ${TIDE.speed.toFixed(1)} * age, r / 60.0 - age * 0.9) * 0.6 + texture2D(uNoise, p / 17.0).r * 0.4;
+          g += o / r * dh * 0.25; crest += max(h, 0.0) * 0.05 / uTideSize;
+          float tall = max(h, 0.0) / (${TIDE.high.toFixed(1)} * uTideSize), torn = lane(atan(o.y, o.x), ${TIDE.from.toFixed(1)} + ${TIDE.speed.toFixed(1)} * age, r / 60.0 - age * 0.9) * 0.6 + texture2D(uNoise, p / 17.0).r * 0.4;
           surf = smoothstep(0.42, 0.62, torn + tall * 0.75 - 0.32) * smoothstep(0.03, 0.2, tall) * (0.45 + 0.55 * step(dh, 0.0)) + 0.4 * smoothstep(0.5, 0.75, torn) * exp(-max(0.0, ${TIDE.from.toFixed(1)} + ${TIDE.speed.toFixed(1)} * age - r) / 260.0) * step(r, ${TIDE.from.toFixed(1)} + ${TIDE.speed.toFixed(1)} * age);
         }
         vec3 foamy = vec3(0.86, 0.92, 0.95);

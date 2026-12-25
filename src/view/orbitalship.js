@@ -100,7 +100,7 @@ export function createOrbitalShip() {
         vec3 base = mix(vec3(0.115, 0.125, 0.14), vec3(0.20, 0.205, 0.21), stripe) * plate * vT * (0.72 + 0.28 * seam);
         float sun = max(dot(n, uSun), 0.0), sky = 0.5 + 0.5 * n.y; vec3 c = base * (vec3(0.55, 0.62, 0.75) + vec3(0.7, 0.75, 0.8) * sky + vec3(2.2, 2.0, 1.7) * sun);
         float d = length(vec2(abs(vP.x) - 0.15, vP.z - 1.36)); c += vec3(0.25, 0.6, 1.0) * uPower * exp(-d * 5.0) * smoothstep(0.4, -1.8, vP.y) * 1.4; // lit by its own beam
-        float haze = 1.0 - exp(-pow(far * 0.000135, 2.0)); c = mix(c, uFog * vec3(0.78, 0.88, 1.0), haze) * mix(vec3(1.0), vec3(0.105, 0.150, 0.185), uDusk); c += base * uDusk * (vec3(0.16, 0.30, 0.46) * pow(1.0 - abs(dot(n, ray)), 2.0) * 2.0 + vec3(0.05, 0.09, 0.13)) + base * uGlow * (0.3 + 2.4 * max(-n.y, 0.0));
+        float haze = 1.0 - exp(-pow(far * 0.000135, 2.0)); c = mix(c, uFog * vec3(0.78, 0.88, 1.0), haze * (1.0 - 0.8 * uDusk)) * mix(vec3(1.0), vec3(0.050, 0.066, 0.085), uDusk); c += base * uDusk * (vec3(0.16, 0.30, 0.46) * pow(1.0 - abs(dot(n, ray)), 3.0) * 1.3 + vec3(0.02, 0.035, 0.05)) + base * uGlow * (0.3 + 2.4 * max(-n.y, 0.0));
         gl_FragColor = vec4(c, uShow * (1.0 - 0.62 * cloudAt(ray))); }`,
   }));
   body.renderOrder = 8.06; body.frustumCulled = false; g.add(body);
@@ -111,10 +111,10 @@ export function createOrbitalShip() {
   const lamps = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     uniforms: { ...pick, ...own, uPx: shared.uScale }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
     vertexShader: /* glsl */ `attribute vec3 at; attribute vec2 size; attribute float kind; varying vec3 vC, vW; varying vec2 vQ; uniform float uPx, uTime, uDusk;
-      void main() { float k = floor(kind), r = fract(kind) / 0.9; vec4 w = modelMatrix * vec4(at, 1.0); vW = w.xyz; vec4 v = viewMatrix * w; float s = length(modelMatrix[0].xyz), px = -v.z / uPx * 0.62; vec2 real = size * s * 0.5, big = max(real * 1.25, vec2(px * 1.15)); float dim = clamp(real.x * real.y / (big.x * big.y), 0.10, 1.0);
+      void main() { float k = floor(kind), r = fract(kind) / 0.9; vec4 w = modelMatrix * vec4(at, 1.0); vW = w.xyz; vec4 v = viewMatrix * w; float s = length(modelMatrix[0].xyz), px = -v.z / uPx * 0.62; vec2 real = size * s * 0.5, big = max(real * 1.25, vec2(px * 1.45)); float dim = clamp(real.x * real.y / (big.x * big.y), 0.10, 1.0);
         vec3 right = mat3(viewMatrix) * normalize(modelMatrix[0].xyz); vQ = position.xy; v.xy += right.xy * position.x * big.x + vec2(-right.y, right.x) * position.y * big.y; v.z += s * 0.03;
-        vC = k < 0.5 ? mix(vec3(0.72, 0.86, 1.0), vec3(1.0, 0.95, 0.82), r) : k < 1.5 ? vec3(1.0, 0.60 + 0.12 * r, 0.30) : vec3(1.0, 0.10, 0.06) * (0.15 + 2.2 * smoothstep(0.55, 1.0, sin(uTime * 2.4 + r * 6.0)));
-        vC *= (0.55 + 0.7 * r) * pow(dim, 0.6) * mix(0.55, 2.1, uDusk); gl_Position = projectionMatrix * v; }`,
+        vC = k < 0.5 ? mix(vec3(0.95, 0.90, 0.86), vec3(1.0, 0.80, 0.55), r) : k < 1.5 ? vec3(1.0, 0.50 + 0.12 * r, 0.24) : vec3(1.0, 0.10, 0.06) * (0.15 + 2.2 * smoothstep(0.55, 1.0, sin(uTime * 2.4 + r * 6.0)));
+        vC *= (0.55 + 0.7 * r) * pow(dim, 0.6) * mix(0.55, 2.9, uDusk); gl_Position = projectionMatrix * v; }`,
     fragmentShader: `varying vec3 vC, vW; varying vec2 vQ; uniform float uShow, uUnder; ${CLOUD} void main() { if (uUnder > 0.5) discard; vec2 a = 1.0 - smoothstep(0.55, 1.0, abs(vQ)); gl_FragColor = vec4(vC * a.x * a.y * uShow * (1.0 - 0.8 * cloudAt(normalize(vW - cameraPosition))), 1.0); }`,
   }));
   lamps.renderOrder = 8.1; lamps.frustumCulled = false; g.add(lamps);
