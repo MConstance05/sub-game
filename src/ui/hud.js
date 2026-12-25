@@ -151,7 +151,7 @@ export class Hud {
     this.slot('icbm', me.ib, me.ip ? me.ip[0] / ICBM.prepare : 0, me.ib > 0 && !dive);
     this.slots.icbm.el.classList.toggle('urge', !!me.ip);
     this.slot('rockets', me.rs, me.pdc / ROCKETS.reload, me.rs > 0 && me.pdc === 0 && -me.y <= ROCKETS.awash); this.slots.rockets.el.classList.toggle('out', !!me.pd);
-    this.slot('buoy', me.bn, me.bw ? 0 : me.bcl / BUOY.cooldown, me.bw || (me.bn > 0 && me.bcl === 0 && -me.y <= BUOY.deepest)); this.slots.buoy.el.classList.toggle('out', !!me.bw); this.tag('buoy', me.bw === 2 ? clock(buoy?.left ?? 0) : me.bw ? 'Rising' : '');
+    this.slot('buoy', me.bn, me.bw ? 0 : me.bcl / BUOY.cooldown, me.bw || (me.bn > 0 && me.bcl === 0 && -me.y <= BUOY.deepest)); this.slots.buoy.el.classList.toggle('out', !!me.bw); this.tag('buoy', me.bw === 2 ? (buoy?.left < 60 ? clock(buoy.left) : `${buoy?.cl ?? 0} m`) : me.bw ? 'Rising' : '');
     this.slot('plane', me.aw, 0, plane || (me.aw > 0 && me.lk)); this.slots.plane.el.classList.toggle('out', !!plane); this.tag('plane', plane ? (plane.on ? clock(plane.left) : plane.left > 0 ? 'Coming' : 'Leaving') : '');
     this.slot('heli', '', heli ? 0 : me.hcd / HELI.again, heli || (me.hc > 0 && me.lk)); this.slots.heli.el.classList.toggle('out', !!heli); this.tag('heli', heli ? (heli.left > 0 ? clock(heli.left) : 'Leaving') : me.hcd > 0 ? clock(me.hcd) : '');
     this.slot('sam', me.sm, me.smc / SAM.cooldown, me.sm > 0 && me.smc === 0 && -me.y <= SAM.depth); this.slots.sam.el.classList.toggle('urge', enemyAir && me.sm > 0 && me.smc === 0 && -me.y <= SAM.depth);

@@ -41,6 +41,12 @@ export function createTowed() {
   };
   g.userData.dispose = () => geo.dispose(); return g;
 }
+// The cable between a boat and its radio buoy. It trails behind the boat and climbs to the buoy at the end
+export function createTether() {
+  const k = parts(), geo = new THREE.BufferGeometry(), N = 40; geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((N + 1) * 3), 3)); const a = geo.attributes.position, o = new THREE.Line(geo, (k.fibre ??= throughWater(new THREE.LineBasicMaterial({ color: 0xd8a24a })))); o.frustumCulled = false;
+  o.userData.haul = (s, b) => { for (let i = 0; i <= N; i++) { const f = i / N; a.setXYZ(i, s.x + (b.x - s.x) * f - o.position.x, s.y + (b.y - s.y) * f ** 2.2 - o.position.y, s.z + (b.z - s.z) * f - o.position.z); } a.needsUpdate = true; };
+  o.userData.dispose = () => geo.dispose(); return o;
+}
 export function createBait() { const k = parts(), g = new THREE.Group(), o = new THREE.Mesh(k.can, k.metal); g.add(o); g.userData.can = o; return g; }
 export function createLauncher() {
   const k = parts(), g = new THREE.Group(), turn = new THREE.Group(), tilt = new THREE.Group(); tilt.position.y = PIVOT; tilt.add(new THREE.Mesh(k.tubes, k.metal)); turn.add(new THREE.Mesh(k.fork, k.metal), tilt); g.add(new THREE.Mesh(k.base, k.metal), turn);

@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 38;
+export const PROTOCOL = 39;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -211,7 +211,7 @@ export const MINE = {
   seen: 90, // its own light can be made out from here
 };
 // The radio buoy, let go like the real SLOT 281: from down to 150 m, at up to 15 knots. It floats up, puts out an aerial and links the boat with aircraft
-export const BUOY = { count: 3, deepest: 150, fastest: 15 * KNOT, rise: 7, start: 2, life: 480, boat: 10, cooldown: 5, restock: 20 }; // rise: metres a second; start: seconds at the surface before it works; life: seconds of battery; boat: how long a call without one shows your submarine
+export const BUOY = { count: 3, deepest: 150, fastest: 15 * KNOT, rise: 7, start: 2, life: 480, boat: 10, cooldown: 5, restock: 20, cable: 800, hold: 3 }; // cable: how far the boat can go from it; hold: seconds the cable stands more than the top speed; rise: metres a second; start: seconds at the surface before it works; life: seconds of battery; boat: how long a call without one shows your submarine
 // The radar plane: once a round, for five minutes, over one part of the map. Satellites miss a silent boat deeper than 100 m; this misses every boat deeper than 50 m
 export const AWACS = { count: 1, stay: 300, height: 380, speed: 105, circle: 620, turn: 0.24, sees: 1300, depth: 50, every: 4, error: 70, restock: 45, flares: 2 };
 // The helicopter: for two minutes, to a spot on the map that you can move while you have contact with it, then not again for five
@@ -222,6 +222,7 @@ export const HELI = {
   flares: 6, dodge: 0.5, // dodge: how often its flares draw a missile away
   torpedo: { count: 2, harm: 30, life: 45, short: 120, miss: 14, sink: 11 }, // short: how far from the boat it is let go; sink: metres a second under its parachute
   hellfire: { count: 2, harm: 18, range: 950, near: 90, every: 7, speed: 240, boost: 200, turn: 1.6, awash: 5, life: 9, mark: 170 }, // awash: boats no deeper than this can be hit; mark: a ship this near the spot you pick becomes its target
+  guns: { range: 150, every: 1.9, burst: 1.1, chance: 0.5, harm: [14, 26] }, // door guns, only against other helicopters: a hit takes this much of its 100
   heard: 1200, heardTo: 60, // boats no deeper than this hear it
 };
 export const SAM = { count: 4, cooldown: 4, depth: 60, range: 2400, rise: 45, speed: 340, boost: 260, turn: 2.4, life: 14, fuse: 9, warned: 260, restock: 20 };

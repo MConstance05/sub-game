@@ -97,3 +97,18 @@ test('the radar plane throws two lots of flares', () => {
   }
   assert.ok(fooled > 5 && down > 5, `${fooled} fooled, ${down} down`);
 });
+test('the buoy hangs on an 800 m cable that breaks when the boat goes too far, or too fast for long', () => {
+  let { g, a } = withLink(); const q = g.buoys[0]; assert.ok(q); assert.ok(g.snapshotFor('a').by[0].cl > 600); assert.equal(g.snapshotFor('b').by.length, 0);
+  a.x = q.x + 780; run(g, 0.2); assert.equal(g.buoys.length, 1); assert.ok(g.snapshotFor('a').by[0].cl <= 20); a.x = q.x + 805; const seen = run(g, 0.2); assert.equal(g.buoys.length, 0); assert.equal(seen.find((e) => e.e === 'buoyEnd').why, 'cable'); assert.equal(g.snapshotFor('a').me.lk, 0);
+  ({ g, a } = withLink(6)); const fast = () => { a.v = 20 * KNOT; }; run(g, 2, fast); assert.equal(g.buoys.length, 1, 'a short dash is fine'); a.v = 0; run(g, 5); const late = run(g, 4, fast); assert.equal(late.find((e) => e.e === 'buoyEnd').why, 'fast');
+});
+test('helicopters of different sides within 150 m shoot at each other until one falls', () => {
+  const wins = { a: 0, b: 0 }, times = [];
+  for (let k = 0; k < 24; k++) {
+    const { g, a, b } = pair(k * 3 + 1); for (const s of [a, b]) Object.assign(s, { y: -12, orderY: -12, x: s === a ? -900 : 900, z: 900 });
+    g.action('a', { a: 'heli', x: 0, z: 0 }); g.action('b', { a: 'heli', x: 60, z: 0 }); const [p, q] = g.aircraft; Object.assign(p, { x: 0, z: 0, y: 25, state: 'dip', v: 0, t: 0, pings: 0 }); Object.assign(q, { x: 400, z: 0, y: 25, state: 'dip', v: 0, t: 0, pings: 0 });
+    const hold = (x) => () => { for (const [h, at] of [[p, 0], [q, x]]) Object.assign(h, { x: at, z: 0, tx: at, tz: 0, cx: at, cz: 0, v: 0 }); }; const far = run(g, 3, hold(400)); assert.ok(!far.some((e) => e.e === 'doorGun'));
+    let t = 0; while (![p, q].some((h) => h.state === 'fall') && t < 90) { run(g, 1, hold(100)); t++; } times.push(t); assert.ok(t < 90); if (p.state !== 'fall') wins.a++; else wins.b++;
+  }
+  const mean = times.reduce((s, t) => s + t) / times.length; assert.ok(mean > 6 && mean < 35, `${mean} s`); assert.ok(wins.a > 4 && wins.b > 4, JSON.stringify(wins));
+});
