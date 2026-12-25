@@ -46,6 +46,24 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | M | Large map, the mouse wheel zooms. Amber lines show the direction of what you hear; where lines from different places cross is the enemy. Hold the wheel button to move it. Press 4 or the button on the map to switch the SeaScan on, then click where to send it, or hold Shift and click several places to give it a route |
 | Esc | Menu |
 
+### Captain the destroyer
+
+Before a match, or when you practise alone, each player picks a submarine or the destroyer. The destroyer stays on the surface, so everyone can see it once they are near, and three torpedoes sink it.
+
+| Key | What it does |
+| --- | --- |
+| W, S, A, D | Speed and rudder |
+| Click or 1 | Torpedo at the locked target, or at the spot under the cursor. Over the side within 520 m, on a rocket up to 2.3 km |
+| 2 (hold) | Deck gun, against ships and submarines at the surface |
+| Right button | Looks from higher up, with a ring on the sea where you aim |
+| 3 | Noisemakers |
+| 4 | Rockets against a torpedo |
+| Z | Your crew uses 3 and 4 by themselves, or not |
+| F | Active ping |
+| J | Sends the helicopter to a spot on the map |
+
+The towed decoy, the close-in guns and the missiles against nuclear missiles work by themselves.
+
 Whales and cargo ships also make noise. They sound like any other contact until you get close, see them from periscope depth or ping them. A cargo ship you have identified can be a target: look at it and press X or T, then fire. Torpedoes flood its holds until it lists and goes down by the end that was hit, two close together near the middle break its back, and missiles and rockets set the cargo on fire. A guided-missile destroyer patrols too, unless the host switches it off. The computer sails it, it hunts every submarine by the same sonar rules as the players, and it can be sunk. Its helicopter, torpedo rockets, side tubes, gun, two close-in guns, two missiles against nuclear ones, and its decoys and rockets against torpedoes are described in the game's tips. Now and then a whale sends out a sonar pulse that shows everyone near it where it is. A ping lights up the sea floor, and a submarine in the way leaves a dark shadow on it.
 
 Hold at 18 m or shallower for 8 seconds to download a satellite report, which shows roughly where every enemy is, except those running silent below 100 m. Your mast can be spotted while it is up.

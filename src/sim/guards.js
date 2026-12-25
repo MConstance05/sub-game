@@ -31,7 +31,7 @@ export function workGuards(g, q, dt) {
   const close = near(coming.filter((t) => !t.bait && (t.fast || gap(t, q) < SALVO.from) && !g.salvos.some((s) => s.t === t))); if (close) fireSalvo(g, q, close);
 }
 function lure(g, t, bait, chance, how) {
-  if (g.random() >= chance) return; t.was = t.ship; t.ship = null; t.bait = bait; g.emit({ e: 'guarded', k: 'torpedo', how }, [t.owner]);
+  if (g.random() >= chance) return; t.was = t.ship; t.ship = null; t.bait = bait; g.emit({ e: 'guarded', k: 'torpedo', how, own: t.owner }, [t.owner, t.was.cid]);
 }
 
 // Two noisemakers over the side the torpedo comes from, which stay behind while the ship runs on
@@ -59,7 +59,7 @@ export function fireSalvo(g, q, t) {
   if (q.salvos <= 0 || q.salvoIn > 0) return false;
   const vx = Math.sin(t.hdg) * t.v, vz = -Math.cos(t.hdg) * t.v; let T = 2; for (let i = 0; i < 8; i++) T = SALVO.ready + Math.hypot(t.x + vx * T - q.x, t.z + vz * T - q.z) / SALVO.speed;
   const x = t.x + vx * T, z = t.z + vz * T, d = Math.hypot(x - q.x, z - q.z); if (d < SALVO.near || d > SALVO.far || (vx * (q.x - x) + vz * (q.z - z)) < 0) return false;
-  const n = SALVO.count - q.salvos; q.salvos--; q.salvoIn = SALVO.every; g.salvos.push({ t, x, z, y: t.y, at: g.time + T });
+  const n = SALVO.count - q.salvos; q.salvos--; q.salvoIn = SALVO.every; g.salvos.push({ t, by: q.cid, x, z, y: t.y, at: g.time + T });
   g.emit({ e: 'udav', i: q.id, n, x: r0(x), y: r0(Math.min(-4, t.y)), z: r0(z), T: Math.round(T * 100) / 100 }, null); return true;
 }
 
@@ -67,7 +67,7 @@ export function workBaits(g, dt) {
   for (const b of g.baits) { if (!afloat(b.ship)) { if (b.tow) b.dead = true; } if (!b.tow && !b.dead) moveBait(g, b, dt); }
   g.salvos = g.salvos.filter((s) => {
     if (s.at > g.time) return true; const t = s.t; g.boom({ x: s.x, y: Math.min(-4, s.y), z: s.z }, 'rocket');
-    if (!t.dead && gap(t, s) < SALVO.miss && g.random() < SALVO.chance) { t.dead = true; g.emit({ e: 'guarded', k: 'torpedo', how: 'rocket' }, [t.owner]); }
+    if (!t.dead && gap(t, s) < SALVO.miss && g.random() < SALVO.chance) { t.dead = true; g.emit({ e: 'guarded', k: 'torpedo', how: 'rocket', own: t.owner }, [t.owner, s.by]); }
     return false;
   });
   g.baits = g.baits.filter((b) => !b.dead);

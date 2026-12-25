@@ -214,7 +214,7 @@ export class Stage {
   // Something has hit a ship: bits of it fly, and containers go into the sea, where they float for a while
   shipHit(e) {
     const o = this.objects.get('q' + e.i), out = (this.tmp11 ??= new THREE.Vector3()).set(0, 1, 0);
-    this.scatter(e, e.k === 'rocket' ? 4 : 11, e.k === 'rocket' ? 1 : 2.2, out, e.k === 'rocket' ? 14 : 30);
+    const small = e.k === 'rocket' || e.k === 'gun'; this.scatter(e, small ? 4 : 11, small ? 1 : 2.2, out, small ? 14 : 30);
     if (o && !o.userData.war && e.k !== 'torpedo') this.overboard(e.x, e.z, e.k === 'rocket' ? 1 : 7, 26);
   }
   // The white water a fast ship throws off its bow, and the two lines of it that spread out behind
@@ -732,9 +732,9 @@ export class Stage {
     if (state) {
       if (state.me) { // the SeaScan's door opens before it leaves and shuts once it is well away
         const own = state.sd?.find((d) => d.o), ease = (v) => { const k = clamp(v, 0, 1); return k * k * (3 - 2 * k); };
-        this.drawSub('me', state.me, seen, dt)?.userData.hatch(own ? ease(own.age / 0.65) * (1 - ease((own.age - 3) / 0.9)) : 0);
+        if (!state.me.wd) this.drawSub('me', state.me, seen, dt)?.userData.hatch(own ? ease(own.age / 0.65) * (1 - ease((own.age - 3) / 0.9)) : 0);
       }
-      for (const c of state.c) if (c.l === 2 && c.alive) this.drawSub('s' + c.k, c, seen, dt);
+      for (const c of state.c) if (c.l === 2 && c.alive && !c.ship) this.drawSub('s' + c.k, c, seen, dt);
       for (const q of state.tr ?? []) this.drawTraffic(q, seen, dt);
       for (const t of state.tp) {
         if (t.nd) { this.drawNeedle(t, dt, seen); continue; }
@@ -952,7 +952,7 @@ export class Stage {
   }
   // The rings on the water: the spot being aimed at, and those that Tomahawks are on their way to
   ringSea(aim, sent) {
-    const M = shared.uMarks.value; if (aim) M[0].set(aim.x, aim.z, MISSILE.blast, aim.bad ? 2 : 1); else M[0].w = 0;
+    const M = shared.uMarks.value; if (aim) M[0].set(aim.x, aim.z, aim.r ?? MISSILE.blast, aim.bad ? 2 : 1); else M[0].w = 0;
     for (let i = 1; i < M.length; i++) { const p = sent[i - 1]; if (p) M[i].set(p[0], p[1], MISSILE.blast, 1); else M[i].w = 0; }
   }
 

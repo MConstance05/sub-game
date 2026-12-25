@@ -33,7 +33,6 @@ function addWhale(g) {
 }
 
 export function startTraffic(g) {
-  g.traffic = [];
   for (let i = 0; i < g.cargo; i++) addShip(g, true);
   for (let i = 0; i < TRAFFIC.whale.count; i++) addWhale(g);
   for (let i = 0; i < g.war; i++) addWarship(g);
@@ -46,8 +45,8 @@ export function moveTraffic(g, dt) {
   }
   const wrecks = g.traffic.filter((q) => q.down);
   g.traffic = g.traffic.filter((q) => q.kind !== 'ship' || (q.down ? wrecks.indexOf(q) >= wrecks.length - 3 : q.left > 0 || q.lost || q.war)); // the last few wrecks stay on the sea floor
-  if (g.traffic.filter((q) => q.kind === 'ship' && !q.war && !q.lost).length < g.cargo && g.random() < dt / TRAFFIC.ship.wait) addShip(g, false);
-  if (g.war && g.practice && g.traffic.filter((q) => q.war && !q.lost).length < g.war && (g.warIn = (g.warIn ?? WARSHIP.again) - dt) <= 0) { g.warIn = null; addWarship(g); }
+  if (g.sea && g.traffic.filter((q) => q.kind === 'ship' && !q.war && !q.lost).length < g.cargo && g.random() < dt / TRAFFIC.ship.wait) addShip(g, false);
+  if (g.war && g.practice && g.traffic.filter((q) => q.war && !q.lost && !q.captain).length < g.war && (g.warIn = (g.warIn ?? WARSHIP.again) - dt) <= 0) { g.warIn = null; addWarship(g); }
   for (const v of g.subs.values()) listen(g, v);
 }
 
@@ -55,12 +54,12 @@ function sail(g, q, dt) {
   if (q.down) return;
   q.x += Math.sin(q.hdg) * q.v * dt; q.z -= Math.cos(q.hdg) * q.v * dt; if (!q.war) q.left -= q.v * dt;
   // A submarine that comes up under a ship is struck and pressed down
-  for (const s of g.subs.values()) {
+  for (const s of g.boats()) {
     if (!s.alive || s.y < q.y - build(q).draught - SUB.radius || s.y > q.y + 20) continue;
     if (![-50, -25, 0, 25, 50].some((f) => inHull(q, s.x + Math.sin(s.hdg) * f, s.z - Math.cos(s.hdg) * f, SUB.radius))) continue;
     s.vy = Math.min(s.vy, -4); s.orderY = Math.min(s.orderY, -build(q).draught - SUB.radius - 6); s.blowT = 0; s.y -= 3 * dt;
     if (s.bumpCd > 0) continue;
-    s.bumpCd = 2.5; g.hurt(s, build(q).bump, null, 'collision'); g.emit({ e: 'bump', d: build(q).bump }, [s.id]);
+    s.bumpCd = 2.5; g.hurt(s, build(q).bump, q.captain?.id ?? null, 'collision'); g.emit({ e: 'bump', d: build(q).bump }, [s.id]);
   }
 }
 // Whether a place lies inside a ship's outline, seen from above
@@ -95,7 +94,7 @@ function swim(g, q, dt) {
   if (floor > -45) want = q.hdg + (g.terrain.heightAt(q.x + Math.sin(q.hdg + 0.8) * 140, q.z - Math.cos(q.hdg + 0.8) * 140) < g.terrain.heightAt(q.x + Math.sin(q.hdg - 0.8) * 140, q.z - Math.cos(q.hdg - 0.8) * 140) ? 1.5 : -1.5);
   if (Math.hypot(q.x, q.z) > seaRoom) want = bearingTo(q.x, q.z, 0, 0);
   let hurry = 1;
-  for (const s of g.subs.values()) if (s.alive && Math.hypot(s.x - q.x, s.y - q.y, s.z - q.z) < W.shy) { want = bearingTo(s.x, s.z, q.x, q.z); hurry = 2.2; }
+  for (const s of g.boats()) if (s.alive && Math.hypot(s.x - q.x, s.y - q.y, s.z - q.z) < W.shy) { want = bearingTo(s.x, s.z, q.x, q.z); hurry = 2.2; }
   q.v += (W.speed * hurry - q.v) * Math.min(1, dt * 0.6);
   q.hdg = wrapAngle(q.hdg + clamp(wrapAngle(want - q.hdg), -0.16 * dt, 0.16 * dt));
   const y = Math.min(-1.5, Math.max(-q.depth, floor + 25)), climb = clamp((y - q.y) * 0.1, -0.35, 0.35);
@@ -106,6 +105,8 @@ function swim(g, q, dt) {
 
 function listen(g, v) {
   for (const q of g.traffic) {
+    if (q.captain === v) continue;
+    if (q.captain && !v.target && g.sameSide(v.id, q.cid)) q.known.add(v.id);
     let c = q.heard.get(v.id);
     if (!c) q.heard.set(v.id, (c = { key: Math.floor(g.random() * 1e9).toString(36), next: -1e9, level: 0 }));
     const d = Math.hypot(q.x - v.x, q.y - v.y, q.z - v.z), r = q.noise > 0 ? g.passiveRange(v, { x: q.x, y: Math.min(q.y, -4), z: q.z, noise: q.noise }) : 0;
@@ -120,7 +121,7 @@ function sees(g, v, q, d) {
 }
 export function identify(g, id, q) {
   if (q.known.has(id)) return;
-  q.known.add(id); g.emit({ e: 'known', k: q.heard.get(id)?.key, id: q.war ? 'war' : q.kind }, [id]);
+  q.known.add(id); g.emit({ e: 'known', ...(q.captain && { cp: q.cid }), k: q.heard.get(id)?.key, id: q.war ? 'war' : q.kind }, [id]);
 }
 
 // What one captain hears of it all

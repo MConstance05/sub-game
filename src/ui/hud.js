@@ -1,5 +1,5 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
-import { THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, ICBM, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
+import { WARSHIP, THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, ICBM, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
 import { icons } from './icons.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -15,6 +15,12 @@ const SLOTS = [
   ['ping', 'F', 'Active ping'], ['array', 'H', 'Towed sonar array'], ['quiet', 'Q', 'Silent running'], ['repair', 'R', 'Damage control'], ['blow', 'B', 'Emergency surface'],
 ];
 
+// What a destroyer has instead. Those without a key work by themselves
+const FLEET = [
+  ['asroc', '1', 'Torpedo: over the side close by, on a rocket further off'], ['gun', '2', 'Deck gun. Hold the key to fire at what is on the surface'], ['bait', '3', 'Noisemakers against torpedoes'], ['salvo', '4', 'Rockets against torpedoes'], ['wping', 'F', 'Active ping'], ['hawk', 'J', 'Your helicopter, sent to a spot on the map. J again moves it'], ['guard', 'Z', 'Turns automatic noisemakers and rockets on or off'],
+  ['towed', '', 'Decoy towed behind you. The next goes out by itself'], ['ciws', '', 'Close-in guns, which fire at missiles by themselves'], ['shield', '', 'Missiles against nuclear missiles. They launch by themselves'],
+];
+const FLEET_ICONS = { bait: 'decoy', wping: 'ping', hawk: 'heli', ciws: 'guns', shield: 'icbm' };
 // What the radio buoy brings, in a short row of its own above the submarine's panel
 const AIR = [['buoy', '9', 'Radio buoy. Links you with aircraft while you are deeper than your mast reaches'], ['plane', '0', 'Radar plane, called to your buoy or to you'], ['heli', 'J', 'Submarine-hunting helicopter, sent to a spot on the map. J again moves it'], ['sam', 'K', 'Surface-to-air missile']];
 
@@ -31,7 +37,7 @@ export class Hud {
       <div class="feed" data-r="feed"></div>
       <div class="ship panel"><div class="air">${AIR.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em><b class="auto"></b></div>`).join('')}</div>
         <div class="systems" data-r="systems">${[...SYSTEMS, 'flood'].map((s) => `<span data-s="${s}" title="${s}">${icons[s]}</span>`).join('')}<span class="cover" data-r="cover" title="Hidden by terrain">${icons.cover}</span></div>
-        <div class="hullrow">${icons.sub}<div><div class="hullbar"><i data-r="hull"></i></div><span class="hullnum" data-r="hullnum"></span></div></div>
+        <div class="hullrow"><span class="craft">${icons.sub}${icons.destroyer}</span><div><div class="hullbar"><i data-r="hull"></i></div><span class="hullnum" data-r="hullnum"></span></div></div>
         <div class="helm">
           <div class="telegraph" data-r="telegraph">${[...THROTTLES].reverse().map((t) => `<span>${t.name}</span>`).join('')}</div>
           <div class="read">
@@ -44,6 +50,7 @@ export class Hud {
       </div>
       <canvas class="depth" data-r="gauge"></canvas><div class="sidehint" data-r="side"></div>
       <div class="weapons" data-r="weapons">${SLOTS.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em>${id === 'anti' ? '<b class="auto">Auto</b>' : id === 'scan' || id === 'quiet' || id === 'array' ? '<b class="auto"></b>' : ''}${id === 'torpedo' ? '<div class="tubes"><i></i><i></i><i></i><i></i></div>' : ''}</div>`).join('')}</div>
+      <div class="weapons fleet">${FLEET.map(([id, key, name]) => `<div class="slot${key ? '' : ' own'}" data-w="${id}" title="${name}"><i class="cool"></i>${icons[FLEET_ICONS[id] ?? id]}${key ? `<kbd>${key}</kbd>` : ''}<em></em><b class="auto"></b></div>`).join('')}</div>
       <div class="hint" data-r="hint"></div>
       <canvas class="fall" data-r="fall" title="Passive sonar: what you hear, by direction, newest at the top"></canvas><canvas class="map" data-r="map"></canvas>`;
     this.r = Object.fromEntries([...root.querySelectorAll('[data-r]')].map((e) => [e.dataset.r, e]));
@@ -90,7 +97,7 @@ export class Hud {
   }
 
   setRoster(players, meId, wins, sunk) {
-    const card = (p) => `<div class="player ${sunk.has(p.id) ? 'sunk' : ''} ${p.online ? '' : 'away'}" style="--c:${p.color}">${icons.sub}<span>${esc(p.name)}${p.id === meId ? ' <small>you</small>' : ''}</span><span class="pips">${Array.from({ length: wins }, (_, i) => `<i class="${i < p.score ? 'on' : ''}"></i>`).join('')}</span></div>`;
+    const card = (p) => `<div class="player ${sunk.has(p.id) ? 'sunk' : ''} ${p.online ? '' : 'away'}" style="--c:${p.color}">${p.craft ? icons.destroyer : icons.sub}<span>${esc(p.name)}${p.id === meId ? ' <small>you</small>' : ''}</span><span class="pips">${Array.from({ length: wins }, (_, i) => `<i class="${i < p.score ? 'on' : ''}"></i>`).join('')}</span></div>`;
     const half = Math.ceil(players.length / 2);
     this.r.left.innerHTML = players.slice(0, half).map(card).join('');
     this.r.right.innerHTML = players.slice(half).map(card).join('');
@@ -117,6 +124,7 @@ export class Hud {
     for (const [k, a] of this.alerts ?? []) { if (a.until < t) this.alerts.delete(k); else html += `<div class="${a.cls}">${a.text}</div>`; }
     if (this.last.alertHtml !== html) { this.last.alertHtml = html; r.alerts.innerHTML = html; }
     this.root.classList.toggle('dead', !me?.alive);
+    this.root.classList.toggle('bridge', !!me?.wd);
     if (!me) return;
 
     this.set(r.hull, 'width', me.hull + '%');
@@ -134,6 +142,7 @@ export class Hud {
     this.set(r.cover, 'class', me.cv ? (me.cv & 4 ? 'cover on low' : 'cover on') : 'cover'); r.cover.title = me.cv & 4 ? 'Hidden by terrain, and torpedoes will pass you by' : 'Hidden by terrain';
     this.sys.flood.className = me.fl > 0 ? 'bad flash' : '';
 
+    if (me.wd) { this.fleet(me, air, auto, incoming); return; }
     const ready = me.tubes.filter((q) => q === 0).length;
     const dive = -me.y > SUB.missileDepth, { buoy, plane, heli, enemyAir } = air;
     const load = LOADS[me.ld] ?? 'torpedo', sub = load === 'tomahawk';
@@ -167,6 +176,16 @@ export class Hud {
     this.slots.repair.el.classList.toggle('urge', me.rcd === 0 && broken);
     this.slot('blow', '', me.bcd / BLOW.cooldown, me.bcd === 0 && -me.y > 12);
     this.drawGauge(me, terrain);
+  }
+
+  // The destroyer's row
+  fleet(me, { heli }, auto, incoming) {
+    const w = me.wd, W = WARSHIP, full = w.wt >= W.torpedo.most, over = w.tb === 0, up = w.rc === 0 && w.rk > 0;
+    this.slot('asroc', w.rk, full ? 0 : Math.min(w.tb / W.tubes.reload, w.rk ? w.rc / W.rocket.reload : 1), !full && (over || up)); this.tag('asroc', full ? 'Full' : over && up ? '' : over ? 'Side' : up ? 'Rocket' : '');
+    this.slot('gun', '∞', w.gc / W.gun.every, true); this.slot('bait', w.bt, w.bc / W.bait.every, w.bt > 0 && w.bc === 0); this.slot('salvo', w.sv, w.sc / W.salvo.every, w.sv > 0 && w.sc === 0);
+    this.slot('wping', '', me.pcd / PING.cooldown, me.pcd === 0 && me.sys[1] <= 0); this.slot('guard', '', 0, auto); this.tag('guard', auto ? 'Auto' : 'Off');
+    this.slot('hawk', '', heli ? 0 : me.hcd / W.hawk.rearm, heli || me.hc > 0); this.slots.hawk.el.classList.toggle('out', !!heli); this.tag('hawk', heli ? (heli.left > 0 ? clock(heli.left) : 'Landing') : me.hx ? 'Lost' : me.hcd > 0 ? clock(me.hcd) : '');
+    this.slot('towed', w.tw, w.ti / W.decoy.again, w.tw > 0 && w.ti === 0); this.slot('ciws', w.gn, 0, w.gn > 0); this.slots.ciws.el.classList.toggle('urge', !!incoming && w.gn > 0); this.slot('shield', w.sh, 0, w.sh > 0);
   }
 
   slot(id, n, cool, ok) {
@@ -297,10 +316,10 @@ export class Hud {
     }
     if (me?.alive && lines) this.bearings(g, X, Y, s, lines, names);
     for (const q of contacts) {
-      if (q.mine || q.ship || q.calm || q.b !== undefined) continue;
+      if (q.mine || (q.ship && !q.alive) || q.calm || q.b !== undefined) continue;
       const x = X(q.x), y = Y(q.z);
       g.globalAlpha = q.lost ? 0.45 : 1;
-      if (q.l === 1) { g.strokeStyle = AMBER; g.fillStyle = 'rgba(255,196,82,0.14)'; g.beginPath(); g.arc(x, y, Math.max(5, q.err * s), 0, 7); g.fill(); g.stroke(); g.fillStyle = AMBER; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', x, y + 0.5); } else this.mapSub(g, x, y, q.h, color(q.k));
+      if (q.l === 1) { g.strokeStyle = AMBER; g.fillStyle = 'rgba(255,196,82,0.14)'; g.beginPath(); g.arc(x, y, Math.max(5, q.err * s), 0, 7); g.fill(); g.stroke(); g.fillStyle = AMBER; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', x, y + 0.5); } else this.mapSub(g, x, y, q.h, color(q.k), false, !!q.ship);
       g.globalAlpha = 1;
     }
     for (const q of state?.mn ?? []) {
@@ -308,7 +327,7 @@ export class Hud {
       if (q.l === 1) { g.strokeStyle = RED; g.fillStyle = 'rgba(255,90,69,0.14)'; g.setLineDash([3, 3]); g.beginPath(); g.arc(X(q.x), Y(q.z), Math.max(5, q.err * s), 0, 7); g.fill(); g.stroke(); g.setLineDash([]); }
       this.mineMark(g, X(q.x), Y(q.z), this.bigMap ? 6 : 4, q.o ? ICE : RED);
     }
-    for (const q of state?.tr ?? []) if (q.n) { g.fillStyle = q.w ? RED : CALM; g.save(); g.translate(X(q.x), Y(q.z)); g.rotate(q.h); g.beginPath(); if (q.w) { g.moveTo(0, -9); g.lineTo(2.4, -3); g.lineTo(2.4, 5); g.lineTo(1.5, 7); g.lineTo(-1.5, 7); g.lineTo(-2.4, 5); g.lineTo(-2.4, -3); } else if (q.k) { g.moveTo(0, -7); g.lineTo(2.6, -3); g.lineTo(2.6, 6); g.lineTo(-2.6, 6); g.lineTo(-2.6, -3); } else g.ellipse(0, 0, 1.8, 4, 0, 0, 7); g.fill(); g.restore(); }
+    for (const q of state?.tr ?? []) if (q.fr && !q.lo) this.mapSub(g, X(q.x), Y(q.z), q.h, color(q.cp), false, true); else if (q.n && q.cp !== meId) { g.fillStyle = q.w ? RED : CALM; g.save(); g.translate(X(q.x), Y(q.z)); g.rotate(q.h); g.beginPath(); if (q.w) { g.moveTo(0, -9); g.lineTo(2.4, -3); g.lineTo(2.4, 5); g.lineTo(1.5, 7); g.lineTo(-1.5, 7); g.lineTo(-2.4, 5); g.lineTo(-2.4, -3); } else if (q.k) { g.moveTo(0, -7); g.lineTo(2.6, -3); g.lineTo(2.6, 6); g.lineTo(-2.6, 6); g.lineTo(-2.6, -3); } else g.ellipse(0, 0, 1.8, 4, 0, 0, 7); g.fill(); g.restore(); }
     for (const t of state?.tp ?? []) { g.fillStyle = t.o ? OWN : RED; g.save(); g.translate(X(t.x), Y(t.z)); g.rotate(t.h); g.fillRect(-1, -4, 2, 8); if (t.wr && this.bigMap) { g.strokeStyle = OWN; g.beginPath(); g.arc(0, 0, 8, 0, 7); g.stroke(); } g.restore(); }
     for (const m of state?.ml ?? []) { g.strokeStyle = m.o ? OWN : RED; g.lineWidth = 2; g.beginPath(); g.arc(X(m.x), Y(m.z), 3.5, 0, 7); g.stroke(); g.lineWidth = 1; }
     for (const m of state?.an ?? []) { g.fillStyle = m.o ? OWN : RED; g.beginPath(); g.arc(X(m.x), Y(m.z), 1.8, 0, 7); g.fill(); }
@@ -324,7 +343,7 @@ export class Hud {
     for (const m of state?.sa ?? []) { g.fillStyle = m.o ? OWN : RED; g.beginPath(); g.arc(X(m.x), Y(m.z), 1.8, 0, 7); g.fill(); }
     const held = lock && contacts.find((c) => c.k === lock && (c.b === undefined || c.fix)); // four corners round the locked target
     if (held && me?.alive) { const { x, z } = held.fix ?? held, b = this.bigMap ? 15 : 10, l = b * 0.45; for (const [w, col] of [[3.6, 'rgba(4,14,20,0.7)'], [1.7, OWN]]) { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); for (const i of [-1, 1]) for (const j of [-1, 1]) { g.moveTo(X(x) + i * (b - l), Y(z) + j * b); g.lineTo(X(x) + i * b, Y(z) + j * b); g.lineTo(X(x) + i * b, Y(z) + j * (b - l)); } g.stroke(); } g.lineWidth = 1; }
-    if (me) this.mapSub(g, X(me.x), Y(me.z), me.h, color(meId), true);
+    if (me) this.mapSub(g, X(me.x), Y(me.z), me.h, color(meId), true, !!me.wd);
     // Where your own nuclear missile will come down, and how far the blast reaches
     const blast = (x, z, live) => { g.strokeStyle = '#ff8a3c'; g.fillStyle = live ? 'rgba(255,110,40,0.24)' : 'rgba(255,110,40,0.13)'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), ICBM.radius * s, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(X(x) - 5, Y(z)); g.lineTo(X(x) + 5, Y(z)); g.moveTo(X(x), Y(z) - 5); g.lineTo(X(x), Y(z) + 5); g.stroke(); g.lineWidth = 1; };
     if (me?.ip) blast(me.ip[1], me.ip[2], true);
@@ -361,10 +380,10 @@ export class Hud {
     });
     g.lineWidth = 1;
   }
-  mapSub(g, x, y, h, col, own) {
+  mapSub(g, x, y, h, col, own, ship) {
     const k = this.bigMap ? 1.5 : 1;
     g.save(); g.translate(x, y); g.rotate(h); g.scale(k, k);
-    g.beginPath(); g.moveTo(0, -8); g.lineTo(4.5, 6); g.lineTo(0, 3.5); g.lineTo(-4.5, 6); g.closePath();
+    g.beginPath(); if (ship) { g.moveTo(0, -10); g.lineTo(3, -3); g.lineTo(3, 6); g.lineTo(-3, 6); g.lineTo(-3, -3); g.closePath(); } else { g.moveTo(0, -8); g.lineTo(4.5, 6); g.lineTo(0, 3.5); g.lineTo(-4.5, 6); g.closePath(); }
     g.lineWidth = own ? 2.5 : 1.5; g.strokeStyle = own ? '#fff' : 'rgba(0,0,0,0.85)'; g.stroke(); g.fillStyle = col; g.fill(); g.restore();
   }
   // A sonar mine: a small dot under an umbrella of three strokes
@@ -450,7 +469,7 @@ export class Hud {
       const range = Math.hypot(q.x - from.x, q.z - from.z), mine = q.k === lock;
       stage.project(q.x, q.y + (q.ship ? 38 : q.l === 2 && !q.mine ? 14 : 0), q.z, p);
       if (!p.on) { if (mine) this.edgeArrow(g, W, H, p, col); continue; }
-      if (q.calm) { g.globalAlpha = 0.75; text(q.name, p.x, p.y, q.war ? RED : CALM, 13, 500); g.globalAlpha = 1; continue; }
+      if (q.calm) { g.globalAlpha = 0.75; text(q.name, p.x, p.y, q.friend ? OWN : q.war ? RED : CALM, 13, 500); g.globalAlpha = 1; continue; }
       const known = q.l === 2, offered = q.k === suggest && !spectating;
       g.globalAlpha = q.lost ? 0.5 : 1;
       if (q.b !== undefined) { // only a direction: a band as wide as the bearing may be out
@@ -464,7 +483,7 @@ export class Hud {
         g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(p.x - 32, p.y - 58, 64, 2.5);
         g.fillStyle = q.hull > 60 ? '#5fe39a' : q.hull > 30 ? AMBER : RED; g.fillRect(p.x - 32, p.y - 58, (64 * q.hull) / 100, 2.5);
       }
-      text(q.buoy ? 'Radio buoy' : q.mine ? 'Mine' : q.ship ? (q.war ? 'Destroyer' : 'Cargo ship') + (q.hull > 0 ? '' : ', sinking') : known ? pl?.name ?? 'Contact' : q.rd ? 'Radar plane report' : q.sat ? 'Satellite report' : q.name ?? 'Unknown', p.x, p.y - (q.mine ? 21 : 70), WHITE, 14, 500);
+      text(q.buoy ? 'Radio buoy' : q.mine ? 'Mine' : q.ship ? (q.name ?? (q.war ? 'Destroyer' : 'Cargo ship')) + (q.hull > 0 ? '' : ', sinking') : known ? pl?.name ?? 'Contact' : q.rd ? 'Radar plane report' : q.sat ? 'Satellite report' : q.name ?? 'Unknown', p.x, p.y - (q.mine ? 21 : 70), WHITE, 14, 500);
       text(q.b === undefined ? km(range) : q.fix ? `about ${km(Math.hypot(q.fix.x - from.x, q.fix.z - from.z))}` : q.n > 0.55 ? 'Loud · direction only' : q.n > 0.25 ? 'Direction only' : 'Faint · direction only', p.x, p.y + (q.mine ? 20 : 62), WHITE, 13, 500);
       g.globalAlpha = 1;
     }
@@ -517,7 +536,7 @@ export class Hud {
           g.strokeStyle = col; g.lineWidth = w; g.beginPath(); for (const sx of [-1, 1]) for (const sy of [-1, 1]) { g.moveTo(cx + sx * 42, cy + sy * 34); g.lineTo(cx + sx * 42, cy + sy * 42); g.lineTo(cx + sx * 34, cy + sy * 42); }
           for (const [x, y] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) { g.moveTo(cx + x * 6, cy + y * 6); g.lineTo(cx + x * 16, cy + y * 16); } g.stroke();
         }
-        text(sea.bad ?? km(sea.d), cx, cy + 60, sea.bad ? '#ff9384' : WHITE, 15, 500); return;
+        text(sea.bad ?? `${km(sea.d)}${sea.ship ? ` · ${sea.ship.toLowerCase()}` : ''}`, cx, cy + 60, sea.bad ? '#ff9384' : WHITE, 15, 500); return;
       }
       if (aim) { // firing by hand: put the crosshair on this ring so that the torpedo and the target meet
         stage.project(aim.x, aim.y, aim.z, p);

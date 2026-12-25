@@ -83,10 +83,10 @@ export function moveRocket(g, r, dt) {
   r.v += (R.sink - r.v) * (1 - Math.exp(-dt * 2.2)); r.pitch += (-1.45 - r.pitch) * (1 - Math.exp(-dt * 1.5));
   r.x += Math.sin(r.hdg) * Math.cos(r.pitch) * r.v * dt; r.z -= Math.cos(r.hdg) * Math.cos(r.pitch) * r.v * dt; r.y += Math.sin(r.pitch) * r.v * dt;
   let near = Infinity;
-  for (const s of g.subs.values()) if (s.alive && !g.sameSide(s.id, r.owner)) near = Math.min(near, g.hullPoint(s, r.x, r.y, r.z).d);
+  for (const s of g.boats()) if (s.alive && !g.sameSide(s.id, r.owner)) near = Math.min(near, g.hullPoint(s, r.x, r.y, r.z).d);
   if (near > R.near && -r.y < r.set && g.terrain.heightAt(r.x, r.z) < r.y - 1) return;
   r.dead = true; r.y = Math.max(r.y, -R.deepest); g.boom(r, 'rocket');
-  for (const s of g.subs.values()) {
+  for (const s of g.boats()) {
     if (!s.alive || (s.id !== r.owner && g.sameSide(s.id, r.owner))) continue;
     const d = g.hullPoint(s, r.x, r.y, r.z).d;
     if (d < R.blast) g.strike(s, R.damage * (1 - 0.8 * (d / R.blast)), r.owner, 'rocket', d < 16 ? 0.5 : 0, r);
@@ -94,5 +94,5 @@ export function moveRocket(g, r, dt) {
 }
 // Whoever is under them hears the first ones hit the water
 function warn(g, r) {
-  for (const s of g.subs.values()) if (s.alive && !g.sameSide(s.id, r.owner) && Math.hypot(s.x - r.x, s.z - r.z) < 260 && !(g.time - (s.rained ?? -99) < 8)) { s.rained = g.time; g.emit({ e: 'rain' }, [s.id]); }
+  for (const s of g.boats()) if (s.alive && !g.sameSide(s.id, r.owner) && Math.hypot(s.x - r.x, s.z - r.z) < 260 && !(g.time - (s.rained ?? -99) < 8)) { s.rained = g.time; g.emit({ e: 'rain' }, [s.id]); }
 }

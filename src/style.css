@@ -52,6 +52,7 @@ input:not([type="range"]), select { background: rgba(4, 14, 20, 0.7); border: 1p
 .crew li span { margin-left: auto; color: var(--dim); font-weight: 500; font-size: 17px; }
 .crew .empty { color: var(--dim); font-weight: 500; }
 .crew i, .result i { width: 13px; height: 13px; border-radius: 50%; display: inline-block; flex: none; }
+.command { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; } .command > span { margin-right: auto; color: var(--dim); } .craftpick { margin-bottom: 8px; } .command .craftpick { margin: 0; min-width: 250px; }
 .wins { display: flex; align-items: center; gap: 6px; margin-bottom: 20px; }
 .wins span { margin-right: auto; color: var(--dim); }
 .wins button { padding: 6px 17px; }
@@ -115,6 +116,10 @@ canvas.depth { position: absolute; left: 14px; top: 50%; transform: translateY(-
 .air { position: absolute; right: -1px; bottom: calc(100% + 8px); display: flex; gap: 4px; } .air .slot { width: 43px; height: 50px; margin: 0; } .air .slot svg { width: 26px; height: 26px; left: 8px; top: 14px; } .air .slot.auto svg { top: 11px; }
 .air .slot kbd { left: 2px; top: 2px; font-size: 12px; line-height: 13px; padding: 0 3px; } .air .slot em { right: 4px; top: 0; font-size: 14px; } .air .slot .auto { bottom: 0; font-size: 11px; line-height: 13px; }
 .tubes { position: absolute; left: 5px; right: 5px; bottom: 5px; display: flex; gap: 3px; } .tubes i { flex: 1; height: 6px; background: linear-gradient(90deg, var(--amber) calc(var(--p, 0) * 100%), rgba(0, 0, 0, 0.55) 0); } .tubes i.ready { background: var(--sea); }
+/* On the bridge of a destroyer */
+.fleet, .craft svg:last-child, .bridge .craft svg:first-child, .bridge .weapons:not(.fleet), .bridge .air, .bridge .systems, .bridge canvas.depth, .bridge .sidehint, .bridge .big:nth-child(2) { display: none; }
+.bridge .fleet { display: flex; } .bridge .craft svg:last-child { display: block; } .craft svg { display: block; }
+.fleet .slot:nth-child(8) { margin: 0 0 0 12px; } .fleet .own { opacity: 0.8; }
 .hint { position: absolute; bottom: 106px; left: 50%; transform: translateX(-50%); font-size: 19px; white-space: nowrap; }
 canvas.map { position: absolute; right: 18px; bottom: 18px; width: min(270px, 30vh); aspect-ratio: 1; border: 1px solid rgba(190, 220, 230, 0.4); border-radius: 4px; }
 canvas.fall { position: absolute; right: 18px; bottom: calc(26px + min(270px, 30vh)); width: min(270px, 30vh); height: 104px; border: 1px solid rgba(190, 220, 230, 0.4); border-radius: 4px; }

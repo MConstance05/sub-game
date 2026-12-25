@@ -76,7 +76,7 @@ export class Room {
   send(p, msg) { if (p.conn?.open) p.conn.send(msg); }
   broadcast(msg) { for (const p of this.players) this.send(p, msg); }
 
-  roster() { return this.players.map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, kills: p.kills, online: !!p.conn })); }
+  roster() { return this.players.map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, kills: p.kills, online: !!p.conn, ...(p.craft && { craft: p.craft }) })); }
   sendLobby() { this.broadcast({ t: 'lobby', code: this.code, host: this.hostId, wins: this.wins, phase: this.phase, rules: this.rules, players: this.roster() }); }
   roundMessage() { return { t: 'round', n: this.round, wins: this.wins, practice: this.practice, ffa: !!this.ffa, war: this.war, custom: this.custom, off: this.custom ? this.rules.off : [], players: this.roster(), targets: this.bots.map(({ id, name, color }) => ({ id, name, color, score: this.botScore.get(id) ?? 0 })), botWins: this.botWins }; }
 
@@ -87,6 +87,7 @@ export class Room {
       case 'act': this.game?.action(p.id, m); break;
       case 'wins': if (isHost && this.phase === 'lobby' && [1, 2, 3].includes(m.n)) { this.wins = m.n; this.sendLobby(); } break;
       case 'rules': if (isHost && this.phase === 'lobby') { this.rules = cleanRules(m.rules); this.sendLobby(); } break;
+      case 'craft': if (this.phase === 'lobby') { p.craft = m.craft === 'destroyer' ? 'destroyer' : undefined; this.sendLobby(); } break; // what this player commands
       case 'start': if (isHost && this.phase === 'lobby') this.startMatch(!!m.ffa, m.war !== false); break;
       case 'end': if (isHost && this.practice && this.phase === 'playing') this.endMatch(null); break;
       case 'leave': this.remove(p); break;

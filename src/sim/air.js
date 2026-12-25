@@ -14,6 +14,7 @@ const working = (g, id) => g.buoys.find((b) => b.owner === id && !b.dead && b.up
 export const linked = (g, id) => { const b = working(g, id), s = g.subs.get(id); return b ?? (s?.alive && -s.y <= SUB.periscopeDepth ? { owner: id, x: s.x, z: s.z, boat: s } : null); };
 
 export function airAction(g, s, m) {
+  if (s.ship) return false;
   if (m.a === 'buoy') dropBuoy(g, s); else if (m.a === 'awacs') callPlane(g, s); else if (m.a === 'heli') callHeli(g, s, m); else if (m.a === 'sam') fireSam(g, s, m); else return false;
   return true;
 }
@@ -101,7 +102,7 @@ function movePlane(g, q, dt) {
   if (q.state !== 'on' || (q.look -= dt) > 0) return;
   q.look = A.every; if (!linked(g, q.owner)) return; // nobody is receiving
   const s = g.subs.get(q.owner); if (!s?.alive) return;
-  for (const o of g.subs.values()) if (o !== s && o.alive && !g.sameSide(o.id, s.id) && -o.y <= A.depth && inSight(q, o)) {
+  for (const o of g.boats()) if (o !== s && o.alive && !g.sameSide(o.id, s.id) && -o.y <= A.depth && inSight(q, o)) {
     const a = g.random() * 6.283, r = Math.sqrt(g.random()) * A.error * 0.8;
     g.contact(s.id, o.id).sat = { x: o.x + Math.sin(a) * r, z: o.z + Math.cos(a) * r, until: g.time + A.every + 1.5, err: A.error, radar: true };
   }
@@ -152,12 +153,12 @@ function moveHeli(g, q, dt) {
   const y = Math.max(high, clear(g, q.x, q.z, [Math.sin(q.hdg), -Math.cos(q.hdg)], high * 0.8)); q.y += clamp(y - q.y, -9 * dt, 12 * dt);
   q.pitch += (clamp(((was - q.v) / dt) * 0.028 - q.v * 0.0016, -0.3, 0.28) - q.pitch) * Math.min(1, dt * 2.5); q.roll += (clamp(wrapAngle(b - q.hdg), -1, 1) * (far > 12 ? clamp(q.v / 60, 0, 1) * 0.6 : 0) - q.roll) * Math.min(1, dt * 2);
   // Boats near the surface hear the rotor
-  for (const s of g.subs.values()) if (s.alive && s.id !== q.owner && -s.y <= H.heardTo && Math.hypot(s.x - q.x, s.z - q.z) < H.heard && !(g.time - (s.rotor ?? -99) < 25)) { s.rotor = g.time; g.emit({ e: 'rotor', x: r0(q.x), z: r0(q.z) }, [s.id]); }
+  for (const s of g.boats()) if (s.alive && s.id !== q.owner && -s.y <= H.heardTo && Math.hypot(s.x - q.x, s.z - q.z) < H.heard && !(g.time - (s.rotor ?? -99) < 25)) { s.rotor = g.time; g.emit({ e: 'rotor', x: r0(q.x), z: r0(q.z) }, [s.id]); }
 }
 // One pulse of the sonar on the cable. Those it reaches hear it, whether it finds them or not
 function listen(g, q, at) {
   const H = HELI; let best = null, near = Infinity; const to = [];
-  for (const s of g.subs.values()) {
+  for (const s of g.boats()) {
     if (!s.alive) continue;
     const d = Math.hypot(s.x - at.x, s.y - at.y, s.z - at.z); if (d < H.reach * 2.2 || s.id === q.owner) to.push(s.id);
     if (g.sameSide(s.id, q.owner)) continue;
@@ -194,8 +195,8 @@ function strikeSurface(g, q, dt) {
   const F = HELI.hellfire; if ((q.dartIn = Math.max(0, q.dartIn - dt)) > 0 || q.darts <= 0) return;
   const can = (o, h) => { const d = Math.hypot(o.x - q.x, o.z - q.z); return d < F.range && d > F.near && !g.terrain.lineBlocked(q.x, q.y, q.z, o.x, h, o.z) ? d : null; };
   let best = null, low = Infinity;
-  for (const o of g.subs.values()) if (o.alive && !g.sameSide(o.id, q.owner) && o.id !== q.owner && -o.y <= F.awash) { const d = can(o, 5); if (d !== null && d < low) { best = o; low = d; } }
-  if (!best) for (const o of g.traffic) if (o.kind === 'ship' && !o.lost && o.y > -5 && !q.home && (o.war || o === q.mark)) { const d = can(o, 12); if (d !== null && d < low) { best = o; low = d; } }
+  for (const o of g.boats()) if (o.alive && !g.sameSide(o.id, q.owner) && o.id !== q.owner && -o.y <= F.awash) { const d = can(o, 5); if (d !== null && d < low) { best = o; low = d; } }
+  if (!best) for (const o of g.traffic) if (o.kind === 'ship' && !o.lost && o.y > -5 && (o.war ? o !== q.home && !g.sameSide(o.cid, q.owner) && (!q.home || !!q.home.captain || !!o.captain) : o === q.mark)) { const d = can(o, 12); if (d !== null && d < low) { best = o; low = d; } }
   if (!best) return;
   const off = wrapAngle(bearingTo(q.x, q.z, best.x, best.z) - q.hdg); // it has to face it
   if (Math.abs(off) > 0.8) { if (q.state === 'dip' || q.state === 'reel') q.hdg = wrapAngle(q.hdg + clamp(off, -HELI.turn * dt, HELI.turn * dt)); return; }

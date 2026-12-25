@@ -1,6 +1,7 @@
 // What weapons do to a cargo ship. The hull is six holds with watertight walls between them. A hole below the water floods
 // the hold it opens, and the weight there pulls the ship down, over to one side, and down by the bow or the stern. Hits above
 // the water wreck the cargo and start fires. Two torpedoes close together near the middle break its back.
+import { loseBridge } from './bridge.js';
 import { TRAFFIC, WARSHIP, clamp, wrapAngle, bearingTo } from './constants.js';
 
 export const build = (q) => (q.war ? WARSHIP : TRAFFIC.ship); // its size, and how it stands up to damage
@@ -28,9 +29,9 @@ export function shipAt(g, p) {
 export function hitShip(g, q, p, kind, owner) {
   const T = build(q), D = T.damage, HALF = T.length / 2, WIDE = T.beam / 2;
   const l = inShip(q, p), low = kind === 'torpedo' || l.y < 0, big = D[kind], z = clamp(l.z, -HALF + 6, HALF - 6), fore = clamp((z + HALF) / 32, 0, 1) ** 0.6;
-  const side = Math.abs(l.x) > 1 ? Math.sign(l.x) : g.random() < 0.5 ? 1 : -1, x = low ? side * WIDE * fore : clamp(l.x, -WIDE + 3, WIDE - 3), y = low ? clamp(l.y, 2 - T.draught, -2) : kind === 'rocket' || kind === 'hellfire' ? l.y : Math.max(3, l.y - 6);
+  const side = Math.abs(l.x) > 1 ? Math.sign(l.x) : g.random() < 0.5 ? 1 : -1, x = low ? side * WIDE * fore : clamp(l.x, -WIDE + 3, WIDE - 3), y = low ? clamp(l.y, 2 - T.draught, -2) : kind === 'rocket' || kind === 'hellfire' || kind === 'gun' ? l.y : Math.max(3, l.y - 6);
   if (q.hits.length >= D.most) q.hits.splice(q.hits.findIndex((h) => h[4] === 2) >= 0 ? q.hits.findIndex((h) => h[4] === 2) : 0, 1);
-  q.hits.push([Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(z * 10) / 10, big.hole, { torpedo: 0, missile: 1, rocket: 2, hellfire: 2 }[kind]]);
+  q.hits.push([Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(z * 10) / 10, big.hole, { torpedo: 0, missile: 1, rocket: 2, hellfire: 2, gun: 2 }[kind]]);
   q.hull = Math.max(0, q.hull - big.harm); q.lean += (low ? side : 0) * big.leak;
   const k = clamp(Math.floor((z + HALF) / (HALF / 3)), 0, 5), leak = big.leak * (low ? 1 : 0.35);
   q.leaks[k] += leak; if (k > 0) q.leaks[k - 1] += leak * 0.25; if (k < 5) q.leaks[k + 1] += leak * 0.25;
@@ -38,16 +39,16 @@ export function hitShip(g, q, p, kind, owner) {
   const near = low && Math.abs(z) < 48 && q.hits.filter((h) => h[4] === 0 && Math.abs(h[2] - z) < D.snap).length >= 2;
   if (near && q.cut === null) { q.cut = Math.round(z); q.hull = 0; g.emit({ e: 'shipBreak', x: Math.round(q.x), z: Math.round(q.z), i: q.id, ...(q.war && { w: 1 }) }); }
   q.noise = 0.85; // everyone hears it
-  if (owner) q.by = owner;
+  if (owner) q.by = owner; q.cause = kind;
   g.emit({ e: 'shipHit', i: q.id, ...(q.war && { w: 1 }), own: owner, k: kind, x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z), hl: Math.round(q.hull) });
   if (q.hull <= 0) doom(g, q);
 }
 function doom(g, q) {
   if (q.lost) return;
-  q.lost = true; q.lostAt = g.time;
-  g.emit({ e: 'shipLost', i: q.id, ...(q.war && { w: 1 }), own: q.by ?? null });
+  q.lost = true; q.lostAt = g.time; loseBridge(g, q);
+  g.emit({ e: 'shipLost', i: q.id, ...(q.war && { w: 1 }), ...(q.captain && { cp: q.cid }), own: q.by ?? null });
 }
-export function wreckShip(g, q, by) { if (q.kind === 'ship' && !q.down) { q.by = by; q.cut ??= Math.round((g.random() - 0.5) * 40); q.hull = 0; q.leaks = q.leaks.map(() => 0.12); q.fire = 1; doom(g, q); } }
+export function wreckShip(g, q, by) { if (q.kind === 'ship' && !q.down) { q.by = by; q.cause ??= 'icbm'; q.cut ??= Math.round((g.random() - 0.5) * 40); q.hull = 0; q.leaks = q.leaks.map(() => 0.12); q.fire = 1; doom(g, q); } }
 
 // Water coming in, and what it does to how the ship lies
 export function flood(g, q, dt) {
