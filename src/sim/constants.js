@@ -208,7 +208,7 @@ export const rocketTime = (d) => Math.sqrt((2 * d * Math.tan(ROCKETS.tilted)) / 
 // Anti-missile missiles shoot down missiles in the air. The chance is best when fired `early` or more seconds before
 // the missile arrives, and falls towards `least` with only `late` seconds left.
 export const ANTI = {
-  count: 6, cooldown: 3, restock: 20, depth: 60, range: 1500, speed: 520, rise: 45,
+  count: 6, cooldown: 2, restock: 20, depth: 60, range: 1500, speed: 520, rise: 45,
   chance: 0.8, least: 0.3, early: 4.8, late: 2.2, low: 14, // it cannot hit anything lower than this
   heard: 1800, exposed: 4, // launching shows you to enemies this near, for this many seconds
   threat: 200, // a missile coming down this close to a boat counts as heading for it
