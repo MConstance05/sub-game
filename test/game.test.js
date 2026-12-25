@@ -346,6 +346,12 @@ test('a damaged hull is crushed at less depth, slowly enough to climb out of it,
   const up = duel({ terrain: deep }); up.b.y = -290; up.b.hull = 40; up.b.orderY = -290; up.b.thr = 3; for (let i = 0; i < 30 * 30; i++) { up.b.orderY = Math.min(-150, up.b.y + 40); up.g.tick(1 / 30); } assert.ok(up.b.alive && up.b.hull > 25, `${up.b.hull}`);
 });
 
+test('sweeps come at 6, 7 and 8 minutes, then every half minute until the round ends at 10', () => {
+  const { g } = duel({ distance: 2400 }), at = []; g.touches = () => false; g.moveSub = () => {};
+  for (g.time = ROUND.sweepStart - 2; !g.over;) { g.tick(1 / 30); for (const e of g.takeEvents()) if (e.ev.e === 'sweep') at.push(Math.round(g.time)); }
+  assert.deepEqual(at, [360, 420, 480, 510, 540, 570]); assert.equal(Math.round(g.time), 600);
+});
+
 test('a round always ends, by sweep and then by time', () => {
   const { g } = duel({ distance: 2400 });
   g.time = ROUND.sweepStart - 1;

@@ -1,7 +1,7 @@
 // One round of play. Pure simulation: no sockets and no clocks, so it can be tested directly.
 // Clients only ever receive what their own sonar has earned (see snapshotFor).
 import {
-  WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, ANTI, DECOY, PING, ICBM, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEM_REPAIR, SYSTEMS, systemsAt, crushDepthOf, nuclearDamage, tideDamage, DEEPNUKE, deepDamage, DEEPWAVE, deepWaveAt, shipWaveDamage, surfacesAfter, TIDE, tideAt, ROUND, PRACTICE,
+  WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, ANTI, DECOY, PING, ICBM, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEM_REPAIR, SYSTEMS, systemsAt, crushDepthOf, nuclearDamage, tideDamage, DEEPNUKE, deepDamage, DEEPWAVE, deepWaveAt, shipWaveDamage, surfacesAfter, TIDE, tideAt, ROUND, SWEEPS, PRACTICE,
   noiseLevel, clamp, wrapAngle, bearingTo,
   QUIET, ROCKETS, WIRE, TRAFFIC, NEEDLE, ARRAY, LISTEN, LOADS, RACKS, fitRacks, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
 } from './constants.js';
@@ -54,7 +54,7 @@ export class Game {
     this.events = []; // { to: Set | null, ev }
     this.contacts = new Map(); // viewer -> target -> contact
     this.contactTimer = 0;
-    this.nextSweep = ROUND.sweepStart;
+    this.nextSweep = SWEEPS[0];
     this.over = null; this.traffic = []; this.sea = traffic; this.shells = []; this.buoys = []; this.aircraft = []; this.sams = []; this.chutes = []; this.fires = []; this.shields = []; this.baits = []; this.salvos = [];
     const turn = random() * Math.PI * 2;
     players.forEach((p, i) => this.spawn(p, turn + (i * Math.PI * 2) / players.length));
@@ -839,7 +839,7 @@ export class Game {
       return false;
     });
     if (!this.practice && this.time >= this.nextSweep) {
-      this.nextSweep += ROUND.sweepEvery;
+      this.nextSweep = SWEEPS.find((t) => t > this.time) ?? Infinity;
       for (const s of this.subs.values()) if (s.alive) s.exposed = Math.max(s.exposed, 6);
       this.emit({ e: 'sweep' });
     }

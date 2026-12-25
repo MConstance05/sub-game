@@ -1,5 +1,5 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
-import { WARSHIP, THROTTLES, SUB, WORLD, KNOT, TORPEDO, MISSILE, ICBM, DEEPNUKE, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
+import { WARSHIP, THROTTLES, SWEEPS, SUB, WORLD, KNOT, TORPEDO, MISSILE, ICBM, DEEPNUKE, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
 import { icons } from './icons.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -124,7 +124,8 @@ export class Hud {
     const r = this.r;
     const left = now < 0 ? Math.ceil(-now) : now < ROUND.sweepStart ? ROUND.sweepStart - now : Math.max(0, ROUND.limit - now);
     this.set(r.time, 'text', practice && now >= 0 ? (custom ? 'CUSTOM MATCH' : 'PRACTICE') : now < 0 ? String(left) : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`);
-    this.set(r.round, 'text', practice ? (ffa ? 'Every sub for itself' : 'Weapons refill') : now < 0 ? `Round ${round} starts` : now < ROUND.sweepStart ? `Round ${round} · until sweeps` : 'Sweeps active · time left');
+    const next = SWEEPS.find((t) => t > now);
+    this.set(r.round, 'text', practice ? (ffa ? 'Every sub for itself' : 'Weapons refill') : now < 0 ? `Round ${round} starts` : now < ROUND.sweepStart ? `Round ${round} · until sweeps` : `Time left · ${next ? `sweep in ${Math.ceil(next - now)} s` : 'last sweep is over'}`);
     this.set(r.hint, 'text', hint ?? '');
     const t = performance.now();
     let html = '';

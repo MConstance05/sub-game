@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 50;
+export const PROTOCOL = 51;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -283,7 +283,10 @@ export const SYSTEMS = ['engine', 'sonar', 'tubes', 'rudder'];
 // Sonar, torpedo room and missile tubes forward; reactor and engine room behind the silos
 export const systemsAt = (z) => (z < -22 ? ['sonar', 'tubes'] : z > 16 ? ['engine', 'rudder'] : SYSTEMS);
 
-export const ROUND = { countdown: 6, sweepStart: 240, sweepEvery: 25, limit: 480, endPause: 7, maxRounds: 9 };
+// Sweeps show everyone: the first at `sweepStart`, then every `sweepEvery` seconds, and every `sweepSoon` seconds from `sweepLate` on
+export const ROUND = { countdown: 6, sweepStart: 360, sweepEvery: 60, sweepLate: 480, sweepSoon: 30, limit: 600, endPause: 7, maxRounds: 9 };
+export const SWEEPS = []; // when they come, in seconds
+for (let t = ROUND.sweepStart; t < ROUND.limit; t += t < ROUND.sweepLate ? ROUND.sweepEvery : ROUND.sweepSoon) SWEEPS.push(t);
 
 // Submarines to fight when practising alone. They have to be found by sonar, as in a real match.
 export const PRACTICE = {
