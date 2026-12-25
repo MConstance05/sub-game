@@ -4,7 +4,8 @@
 // then drawn once in a single pixel so that its shapes and textures are on the card too.
 import * as THREE from 'three';
 import { createNeedle } from './needle.js';
-import { createSubmarine, createSail, createScrap, createTorpedo, createBooster, createMissile, createCapsule, createDart, createDecoy, createIcbm, createStage, createSeaRocket } from './submarine.js';
+import { createSubmarine, createSail, createCanister } from './boat.js';
+import { createScrap, createTorpedo, createBooster, createMissile, createCapsule, createDart, createDecoy, createIcbm, createStage, createSeaRocket } from './submarine.js';
 import { createDrone } from './drone.js';
 import { createPlane, createHeli, createBuoy, createLightTorpedo, createHellfire } from './aircraft.js';
 import { createShip, createWhale, createContainer } from './traffic.js';
@@ -23,9 +24,8 @@ export function createWarmUp({ renderer, scene, camera, effects, echoes, survey,
   async function start() {
     const boat = createSubmarine();
     boat.userData.scars([[-4, 0.6, 5]]); // opens the hull, which builds the rooms inside and the torn plates
-    boat.userData.bays([0, 1, 0]); boat.userData.bays([1, 1, 0]);
-    boat.userData.pod([1, 1, 0, 0.7, 0]);
-    spare.add(boat, createSeaRocket(), createIcbm(), createStage(), createSail(), createScrap(), createTorpedo(), createNeedle(), createBooster(), createMissile(), createCapsule(), createDart(), createDecoy(), createArray(), hurtShip(), ...warships(), createContainer(), createTowed(), createBait(), createTether(), createPlane(), createHeli(), createLightTorpedo(), createHellfire(), createBuoy(), createWhale(), ...effects.samples(), ...echoes.samples(), ...survey.samples(), createDrone(), createMine());
+    boat.userData.ports(['c0', 's0', 'a0', 't0', 'b0', 'p0', 'd0', 'm0'], [0, 1, 0]); boat.userData.pod([1, 1, 0, 0.5, 0]);
+    spare.add(boat, createSeaRocket(), createCanister(), createIcbm('regular'), createIcbm('deep'), createSail(), createScrap(), createTorpedo(), createNeedle(), createBooster(), createMissile(), createCapsule(), createDart(), createDecoy(), createArray(), hurtShip(), ...warships(), createContainer(), createTowed(), createBait(), createTether(), createPlane(), createHeli(), createLightTorpedo(), createHellfire(), createBuoy(), createWhale(), ...effects.samples(), ...echoes.samples(), ...survey.samples(), createDrone(), createMine());
     spare.traverse((o) => { o.visible = true; o.frustumCulled = false; if (o.material) waiting.push(o.material); });
     scene.traverse((o) => { if (o.material) waiting.push(o.material); });
     waiting = [...new Set(waiting.flat())];

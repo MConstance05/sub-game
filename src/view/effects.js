@@ -64,6 +64,7 @@ export function createEffects(scene, terrain) {
         if ((vK < 0.5 || vK > 6.5) && p.y > 0.3) vA = 0.0;
         if (vK > 6.5) { p.y += age * 7.5; p.x += sin(age * 2.6 + vS * 30.0) * 0.9; p.z += cos(age * 2.2 + vS * 20.0) * 0.7; if (p.y > -0.3) vA = 0.0; }
         if (vK > 0.5 && vK < 1.5 && p.y < -0.5) vA = 0.0;
+        if (vSoot > 2.5 && vSoot < 3.5) vA *= uUnder > 0.5 ? 0.0 : smoothstep(0.2, 1.1, p.y / (aInfo.z * 0.5)); // running water fades out before it meets the sea
         if (vK > 2.5 && vK < 3.5 && position.y < 0.0 && p.y > 0.0) vA = 0.0; // the sea puts it out
         if (vK > 3.5 && vK < 4.5) p.y = 0.35;
         vFlat = vK > 3.5 && vK < 4.5 ? max(0.12, abs(normalize(p - cameraPosition).y)) : 1.0; // foam lies on the water
@@ -74,6 +75,10 @@ export function createEffects(scene, terrain) {
         { float q = distance(p, uFlare.xyz) / uReach; vLit = uFlare.w * exp(-q * q); } // a blast lights the bubbles around it
         vec4 mv = viewMatrix * vec4(p, 1.0); vD = -mv.z;
         gl_Position = vA > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
+        if (vA > 0.0 && vFlat > 0.99) { // drawn a little in front of itself, so a hull does not slice it in a hard line
+          float wide = aInfo.z * (vK < 0.5 ? 2.7 : 1.0) * (1.0 + aShape.x * t), z = mv.z + min(min(wide * 0.45, 2.2), vD * 0.4);
+          vec4 q = projectionMatrix * vec4(mv.xy, z, 1.0); gl_Position.z = q.z / q.w * gl_Position.w;
+        }
         gl_PointSize = min(aInfo.z * (vK < 0.5 ? 2.7 : 1.0) * (1.0 + aShape.x * t) * uScale / max(vD, 1.0), 460.0);
         vFar = smoothstep(130.0, 30.0, gl_PointSize); // too small to show single bubbles, so it is drawn as churned water
         if (vK < 0.5 || (vK > 4.5 && vK < 5.5) || vK > 6.5) vA *= smoothstep(1.5, 9.0, vD); // nothing pops against the lens
@@ -311,7 +316,7 @@ export function createEffects(scene, terrain) {
       if (y > -75) column(x, z, k * (1 - -y / 110));
     },
     // The gas charge that throws a decoy's pods out of the stern
-    pods(x, y, z) { flash(x, y + 5, z, 9000, 1.4, 0x7fdcff); burst('cloud', 34, x, y, z, 13, 5, 4, { growth: 1.8, up: 3, alpha: 0.15, spread: 3 }); burst('bubble', 90, x, y, z, 16, 0.9, 3, { up: 4, alpha: 0.6, spread: 3 }); },
+    pods(x, y, z) { flash(x, y + 6, z, 2400, 1.2, 0x7fdcff); burst('cloud', 34, x, y, z, 13, 5, 4, { growth: 1.8, up: 3, alpha: 0.15, spread: 3 }); burst('bubble', 90, x, y, z, 16, 0.9, 3, { up: 4, alpha: 0.6, spread: 3 }); },
     implosion(x, y, z, line, ball) {
       flash(x, y, z, 5200, 0.3, 0xd8efff); flash(x, y + 6, z, 2600, 0.9, 0x86d4ff);
       shell(x, y, z, 0xbfe6f0, { radius: 420, time: 0.75, start: 12, power: 6, strength: 0.22, ease: 0.8 });
@@ -320,8 +325,20 @@ export function createEffects(scene, terrain) {
       line(800, (a, b, c) => { const [i, j, k] = ball(), v = rand(25, 120); emit('bubble', a, b, c, i * v, j * v + 8, k * v, rand(0.8, 3), rand(3, 7), 0.8, 0.85); });
     },
     splash(x, z, k = 0.45) { column(x, z, k); },
-// A missile leaves its tube in a ball of gas
+    // A canister is thrown out of its tube: a short tongue of fire at the mouth, and grey smoke that rolls on ahead and hangs
+    puff(p, d) {
+      flash(p.x + d.x, p.y + d.y, p.z + d.z, 1500, 0.11, 0xffd29a); emit('glow', p.x + d.x * 0.5, p.y + d.y * 0.5, p.z + d.z * 0.5, 0, 0, 0, 2.6, 0.08, 0.4, 1);
+      for (let i = 0; i < 12; i++) { const k = Math.random(), v = 26 * k; emit('fire', p.x + d.x * k * 1.6, p.y + d.y * k * 1.6, p.z + d.z * k * 1.6, d.x * v + rand(-1, 1), d.y * v + rand(-1, 1), d.z * v + rand(-1, 1), rand(0.45, 0.95) * (1.15 - k * 0.6), rand(0.05, 0.11), 1.1, 1); }
+      for (let i = 0; i < 20; i++) { const v = rand(2, 17); emit('smoke', p.x + d.x * rand(0.2, 1.4), p.y + d.y * rand(0.2, 1.4), p.z + d.z * rand(0.2, 1.4), d.x * v + rand(-1.6, 1.6), d.y * v + rand(-1, 1.6), d.z * v + rand(-1.6, 1.6), rand(0.35, 0.9), rand(1.1, 2.6), 2.6, 0.42); }
+    },
+    // A missile leaves its tube in a ball of gas
     eject(x, y, z) { burst('cloud', 46, x, y, z, 11, 6, 2.6, { growth: 1.7, up: 12, alpha: 0.4, spread: 3 }); burst('bubble', 260, x, y, z, 15, 1.7, 4, { up: 14, alpha: 0.8, spread: 4 }); },
+    // A nuclear missile is pushed out of its silo by steam: a skirt of gas spreads from the mouth and the missile stands clear of it
+    silo(x, y, z) {
+      flash(x, y + 1, z, 1400, 0.3, 0xcfeaff);
+      for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, v = rand(5, 12); emit('cloud', x + Math.cos(a) * 1.6, y + rand(-1, 1), z + Math.sin(a) * 1.6, Math.cos(a) * v, rand(1, 7), Math.sin(a) * v, rand(2.2, 4), rand(1.8, 3), 1.8, 0.3); }
+      for (let i = 0; i < 230; i++) { const a = Math.random() * 6.28, v = rand(3, 13), up = Math.random(); emit('bubble', x + Math.cos(a) * 1.5, y + rand(-1, 2), z + Math.sin(a) * 1.5, Math.cos(a) * v * (1.1 - up * 0.6), rand(2, 6) + up * 15, Math.sin(a) * v * (1.1 - up * 0.6), rand(0.6, 1.9), rand(2, 4.5), 1.2, 0.7); }
+    },
     // It drags a dome and a plume of water up with it
     breach(x, z, small) {
       if (small) { // something slim, out in an instant
@@ -340,7 +357,11 @@ export function createEffects(scene, terrain) {
     ignite(x, y, z, big) {
       flash(x, y, z, big ? 3000 : 5000, big ? 1.4 : 0.6, 0xffc27a);
       burst('fire', 16, x, y - 5, z, 9, 3, 0.25, { growth: 1.6, spread: 2 });
-      for (let i = 0; i < (big ? 260 : 130); i++) { const a = Math.random() * 6.28, v = rand(8, 34) * (big ? 1.7 : 1); emit('smoke', x + Math.cos(a) * 2, rand(0.5, Math.max(1, y)), z + Math.sin(a) * 2, Math.cos(a) * v, rand(0, 5), Math.sin(a) * v, rand(3, 7), rand(7, 14), 2.6, 0.55); }
+      for (let i = 0; i < (big ? 200 : 130); i++) { const a = Math.random() * 6.28, v = rand(8, 34) * (big ? 1.7 : 1); emit('smoke', x + Math.cos(a) * 2, rand(0.5, Math.max(1, y)), z + Math.sin(a) * 2, Math.cos(a) * v, rand(0, 5), Math.sin(a) * v, rand(3, 7), rand(7, 14), 2.6, 0.55); }
+      if (!big) return;
+      emit('glow', x, y - 6, z, 0, 0, 0, 34, 0.16, 0.5, 0.9); // the motor catches, flattens the sea and boils it to steam
+      for (let i = 0; i < 130; i++) { const a = Math.random() * 6.28, v = rand(18, 46); emit('mist', x + Math.cos(a) * 5, rand(0.5, 2.5), z + Math.sin(a) * 5, Math.cos(a) * v, rand(0, 7), Math.sin(a) * v, rand(3, 6), rand(2.5, 5), 2.2, 0.42); }
+      foamPatch(x, z, 26, 60);
     },
     // A naval gun: a tongue of fire along the barrel and a hard flash
     muzzle(x, y, z, dx, dz) {

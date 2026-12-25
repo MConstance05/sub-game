@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { clamp } from '../sim/constants.js';
 import { shared } from './water.js';
 import { WAVE_SPEED, LOOK } from './sonar.js';
-import { createSubmarine, createTorpedo } from './submarine.js';
+import { createSubmarine } from './boat.js';
+import { createTorpedo } from './submarine.js';
 import { createWhale, SWIM } from './traffic.js';
 
 const SUBS = 3, FISH = 16, WHALES = 12; // the most of each that can be lit at once
@@ -16,7 +17,7 @@ function cover(model, count) {
   model.updateMatrixWorld(true);
   const tris = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
   let total = 0;
-  model.traverse((o) => {
+  model.traverseVisible((o) => {
     if (!o.isMesh) return;
     const p = o.geometry.attributes.position, nor = o.geometry.attributes.normal, idx = o.geometry.index, turn = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
     for (let i = 0; i < (idx ? idx.count : p.count); i += 3) {

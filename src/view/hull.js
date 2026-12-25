@@ -2,7 +2,6 @@
 // hit, crumpling when the sea crushes it, and the clean break when it comes apart.
 import * as THREE from 'three';
 import { throughWater } from './seabed.js';
-import { SCAN, ICBM, ROCKETS } from '../sim/constants.js';
 
 export const HULL_RADIUS = 5.6, MAX_SCARS = 6;
 
@@ -31,57 +30,75 @@ const COMMON = /* glsl */ `
   // Distance along the hull with the ragged line of a break worked in
   float ragged(vec3 p) { return p.z + (lumps(vec3(atan(p.x, p.y) * 2.2, p.xy * 0.8)) - 0.5) * 6.0 + (lumps(p * 1.9) - 0.5) * 1.6; }`;
 
-// The SeaScan's door slides back under the skin: the front of the opening clears first. uPort: 0 shut, 1 open
-const D = [Math.sin(SCAN.out), 0, -Math.cos(SCAN.out)], v3 = (a) => `vec3(${a.map((v) => v.toFixed(4)).join(', ')})`;
-const PORT = /* glsl */ `
-  if (uPort > 0.0 && vHull.x > 0.0 && vHull.z < -44.0) {
-    vec3 q = vHull - ${v3([SCAN.tube.x, SCAN.tube.y, SCAN.tube.z])}; float s = dot(q, ${v3(D)});
-    if (length(q - ${v3(D)} * s) < ${SCAN.bore.toFixed(3)} && s > 9.0 - 6.6 * uPort) discard;
-  }`;
+// The paint of the new hull. There are no textures: colour is per vertex, and _paint is [roughness * 255, metalness * 255, pattern].
+// The pattern is drawn from the place on the hull. 0 fittings, 1 hull tiles with red below the waterline, 2 sail tiles, 3 fin
+// tiles, 4 deck coating, 5 nuclear missile
+export const PAINT = /* glsl */ `
+  varying vec4 vPaint;
+  float tile3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+  float soft3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(tile3(i),tile3(i+vec3(1,0,0)),f.x),mix(tile3(i+vec3(0,1,0)),tile3(i+vec3(1,1,0)),f.x),f.y),mix(mix(tile3(i+vec3(0,0,1)),tile3(i+vec3(1,0,1)),f.x),mix(tile3(i+vec3(0,1,1)),tile3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+  float grit(vec3 p){return soft3(p)*.5+soft3(p*2.1)*.27+soft3(p*4.3)*.15+soft3(p*8.7)*.08;}
+  float paintHull(inout vec3 c, vec3 hull, float kind){ // returns a grain from 0 to 1 for the roughness
+    vec3 p=vec3(-hull.z,-hull.x,hull.y);float grain=.5;
+    if(kind<.5){grain=grit(p*2.2);c*=1.-.22*smoothstep(.42,.7,grain);}
+    else if(kind<3.5){
+      vec2 uv=kind<1.5?vec2(p.x,atan(p.y,p.z)*5.6):kind<2.5?vec2(p.x,p.z):vec2(p.x,max(abs(p.y),abs(p.z)));
+      float row=floor(uv.y/.62);vec2 q=vec2(uv.x/.92+.5*mod(row,2.),uv.y/.62),id=floor(q),f=abs(fract(q)-.5),aw=min(fwidth(q),vec2(.5));
+      float ln=max(smoothstep(.5-.022-aw.x,.5-.012,f.x)*min(1.,.05/max(aw.x,.05)),smoothstep(.5-.03-aw.y,.5-.016,f.y)*min(1.,.07/max(aw.y,.07))),tl=tile3(vec3(id,3.)),st=smoothstep(.46,.72,grit(p*vec3(.7,.63,.09)*1.6));
+      vec3 o=c;c*=mix(.84,1.2,tl);c=mix(c,vec3(.075,.078,.076),st*.42);c=mix(c,o*1.6,.45*smoothstep(.4,.7,grit(p*.3)));c=mix(c,o*.32,ln*.6);
+      if(kind<1.5)c=mix(c,mix(vec3(.105,.027,.021),vec3(.055,.024,.020),smoothstep(.35,.7,grit(p*.6))),smoothstep(-1.70,-1.76,p.z));
+      grain=tl;}
+    else if(kind<4.5){grain=soft3(p*30.);c*=.8+.45*grain;c=mix(c,vec3(.05,.052,.052),.6*smoothstep(.42,.7,grit(p*.8)));}
+    else{grain=grit(p*2.);float s0=smoothstep(.44,.74,grit(p*vec3(5.,5.,.5)));c=mix(c,c*.45+vec3(.03,.027,.022),s0*.5);c*=1.-.25*smoothstep(.45,.7,grain);}
+    return grain;}`;
 
-// The ballistic missile bays go through the skin, the casing on top and the rooms inside. The doors hide them.
-const BAYS = /* glsl */ `if (vHull.y > 4.4 && min(${ICBM.bays.map((z) => `length(vHull.xz - vec2(0.0, ${z.toFixed(3)}))`).join(', ')}) < ${ICBM.bore.toFixed(3)}) discard; if (vHull.y > 2.75 && abs(vHull.x) < 1.4 && abs(vHull.z - ${ROCKETS.z.toFixed(2)}) < 2.75) discard;`;
+// The sail is part of the hull's mesh. uSail: 0 whole, 1 the sail is gone, 2 only the sail
+const SAIL = /* glsl */ `if (uSail > 0.5) { bool onSail = vHull.y > 6.05 && vHull.z < -9.0 && vHull.z > -22.0; if (onSail == (uSail < 1.5)) discard; }`;
 
 export const WHOLE = [-99, 99];
 export const bendAt = (z, z0, amount) => -amount * (Math.sqrt((z - z0) ** 2 + 9) - 3); // how far a breaking back moves up or down
 
-// `share` gives a second material the damage of the first. `parts`: the merged fittings, with colours of their own,
-// or 'inside' for the interior, which is lit by its own lamps and by whatever is burning
+// `share` gives a second material the damage of the first. `parts`: false for the skin and 'fixed' for what is bolted onto it;
+// 'moving' for doors, planes and the launcher, which carry the place on the hull where they rest in _rest; 'loose' for
+// the torn ends of a broken boat; 'inside' for the interior, which is lit by its own lamps and by whatever is burning
 export function hullMaterial(options, share, parts = false) {
   const mat = throughWater(new THREE.MeshStandardMaterial({ ...options, side: THREE.DoubleSide }));
-  const u = share ?? { uScars: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uCrush: { value: 0 }, uBurn: { value: 0 }, uCut: { value: new THREE.Vector2(...WHOLE) }, uBend: { value: new THREE.Vector2() }, uPort: { value: 0 } };
+  const u = share ?? { uScars: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uCrush: { value: 0 }, uBurn: { value: 0 }, uCut: { value: new THREE.Vector2(...WHOLE) }, uBend: { value: new THREE.Vector2() }, uSail: { value: 0 } };
   mat.defines.OWN_LIGHT = parts === 'inside' ? '0.55' : '0.3';
   if (parts === 'inside') mat.defines.INSIDE = 1;
-  const water = mat.onBeforeCompile;
+  const old = parts === 'inside' || parts === 'loose', water = mat.onBeforeCompile;
   mat.userData.damage = u;
   mat.customProgramCacheKey = () => `hull ${parts}`;
   mat.onBeforeCompile = (s) => {
     water(s);
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${COMMON}`).replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
-      vHull = position; vBent = 0.0;
-      vec3 inward = -vec3(position.xy, 0.0) / max(length(position.xy), 0.01);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${COMMON}\n${old ? '' : `attribute vec4 _paint; varying vec4 vPaint;${parts === 'moving' ? ' attribute vec3 _rest;' : ''}`}`).replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
+      vHull = ${parts === 'moving' ? '_rest' : 'position'}; vBent = 0.0; vec3 was = vHull; ${old ? '' : 'vPaint = _paint;'}
+      if (uScars[0].w > 0.0 || uCrush > 0.0 || uBend.y != 0.0) {
+      vec3 moved = was, inward = -vec3(was.xy, 0.0) / max(length(was.xy), 0.01);
       for (int i = 0; i < ${MAX_SCARS}; i++) {
         vec4 s = uScars[i]; if (s.w <= 0.0) continue;
-        float k = exp(-pow(distance(position, s.xyz) / (s.w * 1.05), 2.0));
-        transformed += inward * s.w * 0.36 * k * (0.7 + 0.6 * lumps(position * 0.9)); vBent += k;
+        float k = exp(-pow(distance(was, s.xyz) / (s.w * 1.05), 2.0));
+        moved += inward * s.w * 0.36 * k * (0.7 + 0.6 * lumps(was * 0.9)); vBent += k;
       }
       if (uCrush > 0.0) { // the hull folds in from amidships towards both ends
-        float a = atan(position.x, position.y), here = clamp(uCrush * 2.0 - abs(position.z + 4.0) / 55.0, 0.0, 1.0);
+        float a = atan(was.x, was.y), here = clamp(uCrush * 2.0 - abs(was.z + 4.0) / 55.0, 0.0, 1.0);
         here = here * here * (3.0 - 2.0 * here);
-        float fold = abs(sin(a * 2.5 + position.z * 0.16 + sin(position.z * 0.41) * 1.3)), ring = abs(sin(position.z * 0.55 + sin(a * 3.0) * 0.9));
-        transformed.xy *= 1.0 - here * (0.2 + 0.38 * fold + 0.24 * ring * (0.5 + lumps(position * 0.5)));
-        transformed.z *= 1.0 - 0.16 * uCrush; vBent += here;
+        float fold = abs(sin(a * 2.5 + was.z * 0.16 + sin(was.z * 0.41) * 1.3)), ring = abs(sin(was.z * 0.55 + sin(a * 3.0) * 0.9));
+        moved.xy *= 1.0 - here * (0.2 + 0.38 * fold + 0.24 * ring * (0.5 + lumps(was * 0.5)));
+        moved.z *= 1.0 - 0.16 * uCrush; vBent += here;
       }
-      if (uBend.y != 0.0) transformed.y -= uBend.y * (sqrt((position.z - uBend.x) * (position.z - uBend.x) + 9.0) - 3.0);`);
-    if (parts) {
+      if (uBend.y != 0.0) moved.y -= uBend.y * (sqrt((was.z - uBend.x) * (was.z - uBend.x) + 9.0) - 3.0);
+      transformed += moved - was; }`);
+    if (old) {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aShine; varying float vShine;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vShine = aShine;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShine;')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.34, min(1.0, vShine));').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(metalness, 0.8, vShine > 1.5 ? 0.0 : vShine);');
-    }
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}\nuniform float uTime, uPort; float inside = 0.0, torn = 0.0, scorch = 0.0;`)
+    } else s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vPaint.x / 255.0 + (grain - 0.5) * 0.16 + scorch * 0.3, 0.05, 1.0);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPaint.y / 255.0 * (1.0 - scorch);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}\n${old ? '' : PAINT}\nuniform float uTime, uSail; float inside = 0.0, torn = 0.0, scorch = 0.0;`)
       .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
-        ${parts ? '' : PORT} ${BAYS}
+        ${old ? '' : `${SAIL}\n        diffuseColor.rgb *= vColor.rgb; float grain = paintHull(diffuseColor.rgb, vHull, floor(vPaint.z + 0.5));`}
         float broken = 0.0; if (uCut.x > -90.0 || uCut.y < 90.0) { float at = ragged(vHull), room = min(at - uCut.x, uCut.y - at); if (room < 0.0) discard; broken = 1.0 - smoothstep(0.0, 9.0, room); torn = 1.0 - smoothstep(0.1, 0.4, room); scorch = 0.9 * (1.0 - smoothstep(0.6, 4.5, room)); }
         float rough = lumps(vHull * 1.7) * 0.6 + lumps(vHull * 4.3) * 0.4, glow = 0.0, nearHole = 0.0;
         for (int i = 0; i < ${MAX_SCARS}; i++) {
@@ -112,6 +129,19 @@ export function hullMaterial(options, share, parts = false) {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (vBent > 0.02) normal = normalize(mix(normal, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), clamp(vBent * 1.6, 0.0, 0.85)));')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.0, 0.36, 0.09) * (glow * inside * 0.42 * (1.0 - uCrush) + uBurn * broken * (0.25 + 1.6 * inside) * (0.5 + 0.5 * lumps(vHull * 0.8 + uTime * 2.0)));'
         + (parts === 'inside' ? '\n { float on = step(1.5, vShine) * step(0.45, hash3(floor(vHull * 0.7))) * (1.0 - scorch); totalEmissiveRadiance = min(totalEmissiveRadiance, vec3(0.42, 0.15, 0.04)) * 0.4 + diffuseColor.rgb * (0.05 + 1.1 * on * (0.75 + 0.25 * sin(uTime * 31.0 + floor(vHull.z)))); }' : ''));
+  };
+  return mat;
+}
+
+// The same paint for what is never damaged: missiles and canisters
+export function paintMaterial() {
+  const mat = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide })), water = mat.onBeforeCompile;
+  mat.customProgramCacheKey = () => 'painted';
+  mat.onBeforeCompile = (s) => {
+    water(s);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _paint; varying vec4 vPaint; varying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vPaint = _paint; vRest = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${PAINT}\nvarying vec3 vRest;`).replace('#include <color_fragment>', '#include <color_fragment>\n float grain = paintHull(diffuseColor.rgb, vRest, floor(vPaint.z + 0.5));')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vPaint.x / 255.0 + (grain - 0.5) * 0.16, 0.05, 1.0);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPaint.y / 255.0;');
   };
   return mat;
 }

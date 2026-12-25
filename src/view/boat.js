@@ -1,0 +1,190 @@
+// The submarine: about 110 m long, bow at -Z, from its model files. Every weapon has its own hatch or shutter, which are
+// separate parts that only show while something of that kind is open. The skin and what is bolted to it are single meshes in
+// the hull's own coordinates, so that holes, dents and breaks can be worked out from the place on the hull.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clamp, wrapAngle } from '../sim/constants.js';
+import { TUBES } from '../sim/ports.js';
+import { throughWater } from './seabed.js';
+import { MAX_SCARS, hullPoint, hullMaterial, paintMaterial, tornPlates, bendAt } from './hull.js';
+import { SAIL_Z, tileTexture, buildLooseEnds } from './fittings.js';
+import { buildInterior } from './interior.js';
+import plan from '../assets/submarine.json';
+import boat from '../assets/boat.pack?url';
+import launcher from '../assets/launcher.pack?url';
+import canister from '../assets/canister.pack?url';
+import regular from '../assets/nuke-regular.pack?url';
+import deep from '../assets/nuke-deep.pack?url';
+
+const models = {};
+// The files are packed with gzip, which makes them a quarter of the size to fetch
+async function fetchModel(url) {
+  const reply = await fetch(url); if (!reply.ok) throw new Error(`${url}: ${reply.status}`);
+  const raw = await reply.arrayBuffer(), head = new Uint8Array(raw, 0, 2), packed = head[0] === 0x1f && head[1] === 0x8b; // some servers unpack them on the way
+  return packed ? new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw;
+}
+export async function loadSubmarine() {
+  const loader = new GLTFLoader();
+  await Promise.all(Object.entries({ boat, launcher, canister, regular, deep }).map(async ([name, url]) => {
+    const data = await fetchModel(url).catch(() => fetchModel(url)); // once more if the line dropped
+    models[name] = (await loader.parseAsync(data, '')).scene;
+  }));
+}
+
+// What each letter in a snapshot's list of open ports stands for: the model's shut doors, and the door for each number
+const both = (list) => list.flatMap((n) => [n, `-${n}`]);
+const KINDS = {
+  c: ['cruise', (n) => `cruise${n + 1}`], s: ['sam', (n) => `sam${n + 1}`], a: ['anti', (n) => `anti${n + 1}`], n: ['nuke', (n) => `silo${n + 1}`],
+  t: ['torpedo', (n) => `torpedo${TUBES[n][0] < 0 ? '-' : ''}${n < 2 ? '186' : '1105'}`], b: ['buoy', () => 'buoy'], p: ['drone', () => 'drone'],
+  d: ['decoy', (n) => `decoy${both([10, 11, 12, 13, 14])[n]}`], m: ['mine', (n) => (n ? 'mine-1' : 'mine1')],
+};
+const COUNT = { c: 12, s: 4, a: 6, n: 16, t: 4, b: 1, p: 1, d: 10, m: 2 };
+const OPENS = 1.7, SHUTS = 0.8; // how much of the way a hatch moves in a second
+const LOWERED = -4.2; // the masts, inside the sail
+const PIN = plan.parts.podbox, POST = plan.parts.podpost.at[1], RISE = 1.8;
+
+const ease = (k) => k * k * (3 - 2 * k), T = new THREE.Vector3(), A = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4();
+let kit;
+function shared() {
+  if (kit) return kit;
+  const m = (o) => throughWater(new THREE.MeshStandardMaterial(o));
+  return (kit = {
+    loose: hullMaterial({ map: tileTexture(), vertexColors: true, roughness: 0.75, metalness: 0 }, null, 'loose'), // never damaged itself
+    ripped: m({ color: 0x1b1c1c, roughness: 0.7, metalness: 0.35, side: THREE.DoubleSide }),
+    rooms: { vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.4 },
+  });
+}
+export const rippedMetal = () => shared().ripped;
+
+function parts(model, fixed, moving) { // copies of the model's parts by name
+  const part = {}, root = models[model].clone();
+  root.traverse((o) => { if (!o.isMesh) return; part[o.name] = o; o.material = o.geometry.attributes._rest ? moving : fixed; o.userData = { at: o.position.clone() }; });
+  return { part, list: [...root.children] };
+}
+function pose(o, moves, v) { // one after the other, each over its own share of the way
+  o.position.copy(o.userData.at); o.quaternion.identity();
+  for (const { slide, turn, axis, during: [a, b] } of moves) {
+    const k = ease(clamp((v - a) / (b - a), 0, 1));
+    if (slide) o.position.add(T.fromArray(slide).multiplyScalar(k).applyQuaternion(o.quaternion));
+    else o.quaternion.multiply(Q.setFromAxisAngle(A.fromArray(axis), THREE.MathUtils.degToRad(turn) * k));
+  }
+}
+
+// The canister launcher. It lies folded under its two doors, and is only made for a boat that uses it
+function createLauncher(moving) {
+  const { part, list } = parts('launcher', moving, moving), can = models.canister.children[0], tubes = plan.canisters;
+  const cans = new THREE.InstancedMesh(can.geometry, paintMaterial(), tubes.length); cans.frustumCulled = false; part.podbox.add(cans);
+  const at = [0, 0, 0, 0]; let gone = -1, kick = 0;
+  const load = (n) => { if (n === gone) return; if (n > gone && gone >= 0) kick = 0.07; gone = n; tubes.forEach((p, i) => cans.setMatrixAt(i, i < n ? M.makeScale(0, 0, 0) : M.makeTranslation(...p))); cans.instanceMatrix.needsUpdate = true; };
+  load(0);
+  return {
+    list, part, cans,
+    // [how far open, how far up, which way it faces, its tilt, tubes empty], easing between the host's reports. Says if it is still out
+    pose(p, dt) {
+      const want = p ?? [0, 0, 0, 0, gone], e = 1 - Math.exp(-dt * 14);
+      for (let i = 0; i < 4; i++) { const d = i === 2 ? wrapAngle(want[2] - at[2]) : want[i] - at[i]; at[i] = Math.abs(d) < 0.0008 ? want[i] : i === 2 ? wrapAngle(at[2] + d * e) : at[i] + d * e; }
+      const fold = THREE.MathUtils.degToRad(160) * ease(clamp(at[0], 0, 1)), up = RISE * ease(clamp(at[1], 0, 1)); kick *= Math.exp(-dt * 9);
+      part.podleaf1.rotation.z = fold; part['podleaf-1'].rotation.z = -fold;
+      part.podpost.position.y = POST + up; part.podlift.position.y = up; part.podlift.rotation.y = -at[2];
+      part.podbox.rotation.x = at[3]; part.podbox.position.set(0, PIN.at[1] - POST - kick * Math.sin(at[3]), PIN.at[2] - plan.parts.podpost.at[2] + kick * Math.cos(at[3]));
+      if (p) load(p[4]);
+      return !!p || at[0] > 0;
+    },
+  };
+}
+
+// Everything drawn is shared between boats; only the damage on the skin belongs to each one
+export function createSubmarine() {
+  const k = shared(), g = new THREE.Group();
+  const skin = hullMaterial({ vertexColors: true }), damage = skin.userData.damage, fixed = hullMaterial({ vertexColors: true }, damage, 'fixed'), moving = hullMaterial({ vertexColors: true }, damage, 'moving');
+  const { part, list } = parts('boat', fixed, moving); part.skin.material = skin; g.add(...list);
+  const doors = {}; for (const [kind, [system, name]] of Object.entries(KINDS)) doors[kind] = Array.from({ length: COUNT[kind] }, (_, n) => part[name(n)]);
+  for (const o of Object.values(doors).flat()) o.visible = false;
+  for (const n in part) if (n.startsWith('cap_')) part[n].visible = false;
+  part.wells.visible = false; part.masts.position.y = LOWERED;
+
+  let inside; // the rooms inside are only there once something has opened the hull
+  const holed = () => { if (inside) return; k.interior ??= buildInterior(); inside = new THREE.Mesh(k.interior, hullMaterial(k.rooms, damage, 'inside')); g.add(inside); };
+  const add = (geo, mat) => { const o = new THREE.Mesh(geo, mat); g.add(o); return o; };
+
+  // Hits: [distance along the hull, angle, size]. The hull shader cuts the holes, plates go round them
+  let known = 0, plates = [];
+  const u = g.userData;
+  u.scars = (hits = []) => {
+    if (hits.length === known && hits.at(-1)?.[0] === u.newest) return;
+    known = hits.length; u.newest = hits.at(-1)?.[0];
+    for (const p of plates) { g.remove(p); p.geometry.dispose(); }
+    plates = hits.map((q) => { const o = tornPlates(q, k.ripped); o.userData.z = q[0]; return o; });
+    if (plates.length) { g.add(...plates); holed(); }
+    for (let i = 0; i < MAX_SCARS; i++) { const q = hits[i], v = damage.uScars.value[i]; if (q) { const p = hullPoint(q[0], q[1]); v.set(p.x, p.y, p.z, q[2]); } else v.set(0, 0, 0, 0); }
+  };
+  // 0 is whole, 1 is crushed flat
+  u.crush = (c) => { damage.uCrush.value = c; if (c > 0.3) part.masts.visible = false; };
+  // A back that is about to break: up in the middle when `amount` is above zero, sagging below it
+  u.bend = (z0, amount) => { damage.uBend.value.set(z0, amount); for (const o of plates) o.position.y = bendAt(o.userData.z, z0, amount); };
+  // Keep only the part of the hull between two places, with its insides showing at the broken ends
+  u.slice = (from, to, sailToo = true) => {
+    damage.uCut.value.set(from, to); holed();
+    for (const o of plates) o.visible = o.userData.z > from && o.userData.z < to;
+    if (!sailToo) { damage.uSail.value = 1; part.masts.visible = part.sailplane1.visible = part['sailplane-1'].visible = false; }
+    for (const [z, s] of [[from, -1], [to, 1]]) if (Math.abs(z) < 50) add(buildLooseEnds(z, s, Math.abs(Math.round(z)) + 1), k.loose).userData.own = true;
+  };
+
+  // Hatches. `list` names the ones standing open, like 'c3'; `bay`: [which silo, how far open, whether its missile has gone]
+  const open = new Map(), stand = (kind, n, v) => pose(doors[kind][n], plan.parts[doors[kind][n].name].moves, v);
+  const showing = {}; let silo = null;
+  u.ports = (names = [], bay, dt = 1) => {
+    if (!names.length && !bay && !open.size) return;
+    for (const p of names) if (!open.has(p)) open.set(p, 0);
+    if (bay) { silo = `n${bay[0]}`; open.set(silo, bay[1]); const cap = part[`cap_silo${bay[0] + 1}`]; cap.visible = !bay[2]; } else if (silo) { part[`cap_silo${+silo.slice(1) + 1}`].visible = false; silo = null; }
+    for (const [p, was] of open) {
+      const kind = p[0], v = p === silo ? was : clamp(was + (names.includes(p) ? OPENS : -SHUTS) * dt, 0, 1);
+      if (v === 0 && p !== silo) open.delete(p); else open.set(p, v);
+      stand(kind, +p.slice(1), v);
+    }
+    for (const kind in KINDS) {
+      let any = false; for (const p of open.keys()) if (p[0] === kind) any = true;
+      if (any === !!showing[kind]) continue;
+      showing[kind] = any; part[`shut_${KINDS[kind][0]}`].visible = !any;
+      doors[kind].forEach((o, n) => { o.visible = any; if (any && !open.has(kind + n)) stand(kind, n, 0); });
+    }
+    part.wells.visible = open.size > 0;
+  };
+  // The canister launcher, posed as the host reports it. `tubeAt` is where a tube's mouth is now
+  let pod = null, out = false;
+  u.pod = (p, dt = 1) => {
+    if (!p && !out) return;
+    if (!pod) { pod = createLauncher(moving); g.add(...pod.list); }
+    const now = pod.pose(p, dt); if (now !== out) { out = now; for (const o of pod.list) o.visible = now; part.shut_launcher.visible = !now; }
+  };
+  u.tubeAt = (n, p, way) => { if (!pod) return false; pod.part.podbox.updateWorldMatrix(true, false); p.fromArray(plan.canisters[n]); p.z -= 0.18; p.applyMatrix4(pod.part.podbox.matrixWorld); way.set(0, 0, -1).transformDirection(pod.part.podbox.matrixWorld); return true; };
+  u.burn = (v) => { damage.uBurn.value = v; };
+  u.dispose = () => { for (const m of [skin, fixed, moving, inside?.material, pod?.cans.material]) m?.dispose(); pod?.cans.dispose(); for (const o of g.children) if (o.userData.own) o.geometry.dispose(); for (const p of plates) p.geometry.dispose(); };
+
+  g.rotation.order = 'YXZ';
+  const turn = (name, a) => part[name].quaternion.setFromAxisAngle(A.fromArray(plan.parts[name].axis), a);
+  let spin = 0, helm = 0, dive = 0;
+  u.animate = (dt, { speed = 0, rudder = 0, climb = 0, depth = 100 }) => {
+    const e = 1 - Math.exp(-dt * 5); helm += (rudder - helm) * e; dive += (climb - dive) * e; // the planes take a moment to turn
+    turn('rotor', (spin -= dt * speed * 0.55));
+    turn('flap0', helm * 0.5); turn('flap180', -helm * 0.5); turn('flap90', -dive * 0.4); turn('flap-90', dive * 0.4); turn('sailplane-1', dive * 0.35); turn('sailplane1', -dive * 0.35);
+    part.masts.position.y += ((depth < 17 ? 0 : LOWERED) - part.masts.position.y) * Math.min(1, dt * 0.9);
+  };
+  return g;
+}
+
+// The sail on its own, for when it is blown off
+export function createSail() {
+  const g = new THREE.Group(), skin = hullMaterial({ vertexColors: true }), damage = skin.userData.damage, moving = hullMaterial({ vertexColors: true }, damage, 'moving'); damage.uSail.value = 2;
+  const { part } = parts('boat', hullMaterial({ vertexColors: true }, damage, 'fixed'), moving); part.skin.material = skin;
+  for (const n of ['skin', 'fittings', 'sailplane1', 'sailplane-1']) { const o = part[n]; o.position.add(T.set(0, -9, -SAIL_Z)); g.add(o); }
+  g.rotation.order = 'YXZ';
+  return g;
+}
+
+export const createCanister = () => { const g = new THREE.Group(); g.add(new THREE.Mesh(models.canister.children[0].geometry, (kit.can ??= paintMaterial()))); g.children[0].position.z = -0.5; g.rotation.order = 'YXZ'; return g; };
+// The ballistic missile's parts by name: upper, first (stage), bell, spikeIn and spikeOut (the spike on its nose, folded and out)
+export function nukeParts(kind) {
+  const paint = (shared().nuke ??= paintMaterial());
+  return parts(kind, paint, paint).part;
+}

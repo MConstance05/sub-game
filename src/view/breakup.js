@@ -7,7 +7,7 @@
 // The crushing of a hull below its limit is in stage.js.
 import * as THREE from 'three';
 import { bendAt } from './hull.js';
-import { createSubmarine, createSail } from './submarine.js';
+import { createSubmarine, createSail } from './boat.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const LAST = 60; // seconds a wreck stays

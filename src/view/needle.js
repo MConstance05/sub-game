@@ -60,10 +60,12 @@ export function createNeedle() {
   }
   for (let i = 0; i < 4; i++) { const f = new THREE.Group(); f.rotation.z = Math.PI / 4 + (i * Math.PI) / 2; add(k.fin, k.steel, 0, 0.43, 3.45, f); g.add(f); }
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; add(k.jet, k.dark, Math.cos(a) * 0.34, Math.sin(a) * 0.34, 4.22); }
+  const fins = g.children.filter((o) => o.isGroup).flatMap((o) => o.children); let out = 0; // folded in until it is clear of its tube
   const flame = rocketFlame(); flame.position.z = 4.55; g.add(flame);
   const bubble = add(k.bubble, k.film); bubble.renderOrder = 2;
   g.rotation.order = 'YXZ'; let grown = 0;
   g.userData.animate = (dt, lit) => {
+    if (out < 1.4) { out += dt; const f = 0.2 + 0.8 * Math.min(1, Math.max(0, (out - 0.8) / 0.5)); for (const q of fins) q.scale.y = f; }
     grown = Math.min(1, grown + (lit ? dt * 2.2 : 0)); flame.visible = lit; bubble.visible = grown > 0;
     const j = 0.85 + Math.random() * 0.3; flame.scale.set(0.6 * j, 0.6 * j, 0.2 + Math.random() * 0.06); flame.userData.halo.scale.setScalar(9 * j);
     bubble.scale.set(0.3 + 0.7 * grown, 0.3 + 0.7 * grown, 1); bubble.rotation.z += dt * 2;

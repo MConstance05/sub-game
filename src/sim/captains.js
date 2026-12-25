@@ -225,7 +225,7 @@ function raid(g, s, me, gap, seen, chaser, dt) {
   }
   if (q.big) { if (!s.bay || s.bay.gone) endRaid(s); return; }
   if (!g.allowed('missile')) { endRaid(s); return; }
-  const wait = -s.y / 24 + missileFlightTime(Math.hypot(me.x - s.x, me.z - s.z)) - me.y / SINK, a = g.random() * Math.PI * 2, off = Math.sqrt(g.random()) * R.scatter;
+  const wait = 0.7 - s.y / 24 + missileFlightTime(Math.hypot(me.x - s.x, me.z - s.z)) - me.y / SINK, a = g.random() * Math.PI * 2, off = Math.sqrt(g.random()) * R.scatter;
   const x = me.x + Math.sin(me.hdg) * me.v * wait + Math.sin(a) * off, z = me.z - Math.cos(me.hdg) * me.v * wait + Math.cos(a) * off;
   if (Math.hypot(x - s.x, z - s.z) < MISSILE.minRange || hitsLand(g.terrain, planFlight(s.x, s.z, x, z, -me.y), s.x, s.z, x, z)) { endRaid(s); return; }
   g.fireMissile(s, { x, z, depth: -me.y, lock: me.id });

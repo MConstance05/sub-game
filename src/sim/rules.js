@@ -5,7 +5,7 @@ export const KINDS = [ // how a computer captain fights (PRACTICE.captains); `an
   ['gunner', 'Gunner', 'Keeps its distance and fires missiles'], ['trapper', 'Trapper', 'Lays mines and leads you over them'], ['any', 'Surprise', 'Any of the four, you find out which'],
 ];
 export const WEAPONS = [
-  ['icbm', 'Nuclear missiles'], ['torpedo', 'Torpedoes'], ['needle', 'Needles'], ['tomahawk', 'Tomahawks'], ['missile', 'Missiles'], ['rockets', 'Rocket pod'], ['mine', 'Mines'],
+  ['icbm', 'Nuclear missiles'], ['torpedo', 'Torpedoes'], ['needle', 'Needles'], ['tomahawk', 'Tomahawks'], ['missile', 'Missiles'], ['rockets', 'Canister launcher'], ['mine', 'Mines'],
   ['anti', 'Anti-missile missiles'], ['decoy', 'Decoys'], ['scan', 'SeaScan drone'], ['plane', 'Radar plane'], ['heli', 'Helicopter'], ['sam', 'Surface-to-air missiles'],
 ];
 export const BOTS = [['Kestrel', '#ffd75e', 1100], ['Marlin', '#ff6b86', 1500], ['Viper', '#5fe0c0', 2000], ['Osprey', '#a9b4ff', 1300], ['Barracuda', '#d6a06a', 1750], ['Mako', '#c3ccd2', 2200]];

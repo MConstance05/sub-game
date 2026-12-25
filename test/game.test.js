@@ -1,3 +1,4 @@
+import { HOLD } from '../src/sim/ports.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planFlight, planCruise, flightAt, sinkAt, hitsLand } from '../src/sim/flight.js';
@@ -146,7 +147,7 @@ test('torpedoes never run out, and each tube takes its time to reload', () => {
   const fire = () => { for (let i = 0; i < 6; i++) { const n = g.torpedoes.length; g.action('a', { a: 'torpedo', hdg: 1 }); fired += g.torpedoes.length - n; } };
   fire(); assert.equal(fired, TORPEDO.tubes);
   run(g, TORPEDO.reload - 1); fire(); assert.equal(fired, TORPEDO.tubes, 'still reloading');
-  for (let i = 0; i < 9; i++) { run(g, TORPEDO.reload + 1); a.hull = 100; fire(); }
+  for (let i = 0; i < 9; i++) { run(g, TORPEDO.reload + 1); a.hull = 100; g.subs.get('b').hull = 1000; fire(); }
   assert.equal(fired, TORPEDO.tubes * 10);
 });
 
@@ -1241,10 +1242,10 @@ const leadOn = (a, b) => { let x = b.x, z = b.z; for (let i = 0; i < 6; i++) { c
 test('a Needle points itself, lights its rocket and runs dead straight past boats and decoys', () => {
   const { g, a, b } = duel({ distance: 1500 }); a.load = LOADS.indexOf('needle'); Object.assign(b, { v: 0, thr: 1, x: a.x + 60, z: a.z - 700, y: -60, orderY: -60 });
   g.action('a', { a: 'torpedo', hdg: 0.3, x: a.x + 300, y: -110, z: a.z - 970, lock: 'b' }); const [t] = g.torpedoes; assert.ok(!t.wire);
-  run(g, 0.5); assert.ok(!t.lit && t.v < 25); assert.equal(g.snapshotFor('a').tp[0].nd, 1);
+  run(g, HOLD.tube + 0.1); assert.ok(!t.lit && t.v < 25); assert.equal(g.snapshotFor('a').tp[0].nd, 1);
   run(g, 2.5); assert.ok(t.lit && t.v > 100); assert.equal(g.snapshotFor('a').tp[0].nd, 2);
   const h = t.hdg, p = t.pitch; let near = 1e9; assert.ok(p < 0);
-  run(g, 6, () => { if (!t.dead) { near = Math.min(near, Math.hypot(t.x - a.x - 300, t.y + 110, t.z - a.z + 970)); assert.ok(Math.abs(wrapAngle(t.hdg - h)) < 1e-6 && Math.abs(t.pitch - p) < 1e-6); } });
+  run(g, 7, () => { if (!t.dead) { near = Math.min(near, Math.hypot(t.x - a.x - 300, t.y + 110, t.z - a.z + 970)); assert.ok(Math.abs(wrapAngle(t.hdg - h)) < 1e-6 && Math.abs(t.pitch - p) < 1e-6); } });
   assert.ok(near < 12, `${near}`); assert.equal(b.hull, SUB.hull);
 });
 

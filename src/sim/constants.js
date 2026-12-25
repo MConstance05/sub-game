@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 42;
+export const PROTOCOL = 43;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -66,7 +66,7 @@ export const NEEDLE = {
   swing: 0.75, coast: 4.6, thrust: 75, heard: 3500, warn: 30, // swing: how fast it points itself before the rocket lights, at the latest after `coast` seconds; warn: a boat it will pass this near is told
 };
 // Seconds from firing until it is `d` metres from the boat that fired it, when it first has to turn through `turn` radians
-export const needleTime = (d, turn) => Math.max(1.13, Math.abs(turn) / NEEDLE.swing + 0.1) + 0.75 + Math.max(0, d - 80) / NEEDLE.speed;
+export const needleTime = (d, turn) => Math.max(1.13, Math.abs(turn) / NEEDLE.swing + 0.1) + 1.4 + 0.3 * Math.abs(turn) + Math.max(0, d - 80) / NEEDLE.speed;
 export const torpedoOf = (load) => (LOADS[load] === 'needle' ? NEEDLE : TORPEDO);
 // The shooter's camera rides with a torpedo that is this close and certain to sink its target
 export const KILL_CAM = { range: 330, spread: 3, dive: 2.6 };
@@ -137,7 +137,6 @@ export const ICBM = {
   restock: 60, minRange: 400, radius: 300, safe: 150,
   damage: 140, edge: 0.8, deep: 0.75, // full damage at the centre, and the share of it lost at the rim and just above the safe depth
   abort: 36, // diving deeper than this before it leaves calls the launch off
-  bays: [13.15, 16.35], bore: 1.12, // where the bays are along the hull (stern positive), and the radius of the opening
   open: 7.5, stay: 3, shut: 5, // seconds the door takes to open, stays open after the launch, and takes to close
   exposed: 15, // the launch shows you to everyone for this long
 };
@@ -191,17 +190,17 @@ export function nuclearDamage(distance, depth) {
   if (distance > ICBM.radius || depth >= ICBM.safe) return 0;
   return ICBM.damage * (1 - ICBM.edge * (distance / ICBM.radius) ** 2) * (1 - ICBM.deep * (Math.max(0, depth) / ICBM.safe) ** 2);
 }
-// The rocket pod: a box of six rockets under two flaps on the after deck. It only works on the surface. The rockets fly
-// in an arc, come down spread out round the aim point, sink, and go off beside a hull, at their set depth or on the sea floor.
+// The canister launcher: 24 tubes on a lift under two deck doors. It only works on the surface, and empties half its tubes in
+// one volley, a canister every `every` seconds. A charge throws each one out; it has no motor, so it flies a plain arc.
+// They come down spread out round the aim point, sink, and go off beside a hull, at their set depth or on the sea floor.
 export const ROCKETS = {
-  count: 6, salvos: 3, reload: 45, restock: 20, minRange: 250, maxRange: 1400,
+  count: 12, salvos: 3, reload: 45, restock: 20, minRange: 250, maxRange: 1400,
   awash: 4.5, fold: 8, // it can be raised this shallow, and folds away when the boat goes deeper than `fold`
-  open: 1.4, rise: 1.8, turn: 1.5, tilt: 0.9, tilted: 0.733, every: 0.45, // seconds to open and to rise, radians a second to turn and tilt, how far it tilts up, seconds between rockets
-  spread: 46, blast: 42, damage: 26, near: 13, deepest: 100, sink: 24, // how near a hull one goes off, the deepest one can go, and how fast it sinks
-  z: 27.6, pivot: 7.68, muzzle: 2.4, // where the box turns: metres aft of the middle, height above the keel line, and from there to the ends of its tubes
-  heard: 3000,
+  open: 1.4, rise: 2, turn: 1.5, tilt: 0.75, tilted: 0.559, every: 0.2, // seconds to open and to rise, radians a second to turn and tilt, how far it tilts up, seconds between canisters
+  spread: 58, blast: 38, damage: 18, near: 13, deepest: 100, sink: 24, // how near a hull one goes off, the deepest one can go, and how fast it sinks
+  fall: 14, heard: 3000, // fall: how hard gravity pulls on the arc, a little more than in life so that it is not too slow a fight
 };
-export const rocketTime = (d) => 2.4 + d / 165; // seconds from the box to the water
+export const rocketTime = (d) => Math.sqrt((2 * d * Math.tan(ROCKETS.tilted)) / ROCKETS.fall); // seconds from the box to the water
 // Anti-missile missiles shoot down missiles in the air. The chance is best when fired `early` or more seconds before
 // the missile arrives, and falls towards `least` with only `late` seconds left.
 export const ANTI = {
@@ -237,8 +236,8 @@ export const SCAN = {
   lure: { speed: 10 * KNOT, accel: 1.1, turn: 0.16, throttle: 4, louder: 0.2 },
   pinged: 0.6, shown: 7, // an enemy ping finds it from this share of the usual distance, for this many seconds
   seen: 250, blast: 45, // how near others must be to find it, and how near a blast must be to wreck it
-  tube: { x: 3.7, y: -1.5, z: -42.5 }, // where it lies in the bow (bow negative), and the way out: a little outwards
-  out: 0.16, bore: 0.82,
+  tube: { x: 3.07, y: -0.81, z: -25.93 }, // where it lies in the bow (bow negative), and the way out: outwards and a little down
+  out: 0.307, down: 0.073, bore: 0.82,
 };
 // Sonar mines hang where they were let go. While an enemy is in range one pings now and then, which shows its
 // owner where they are. A slow boat is only found from `near`, one at full speed from `far`. The enemy learns
@@ -271,7 +270,8 @@ export const BLOW = { cooldown: 60, duration: 16 };
 export const SYSTEM_REPAIR = 35;
 export const SYSTEMS = ['engine', 'sonar', 'tubes', 'rudder'];
 // What a hit can break, by where it lands along the hull (metres from the middle, bow negative)
-export const systemsAt = (z) => (z < -14 ? ['sonar', 'tubes'] : z > 10 ? ['engine', 'rudder'] : SYSTEMS);
+// Sonar, torpedo room and missile tubes forward; reactor and engine room behind the silos
+export const systemsAt = (z) => (z < -22 ? ['sonar', 'tubes'] : z > 16 ? ['engine', 'rudder'] : SYSTEMS);
 
 export const ROUND = { countdown: 6, sweepStart: 240, sweepEvery: 25, limit: 480, endPause: 7, maxRounds: 9 };
 

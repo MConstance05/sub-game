@@ -40,7 +40,7 @@ test('a torpedo or a missile blast destroys a buoy', () => {
   g.action('b', { a: 'torpedo', hdg: -Math.PI / 2, depth: 3, lock: `b${q.id}` }); const seen = run(g, 25); assert.equal(g.buoys.length, 0); assert.ok(seen.some((e) => e.e === 'buoyEnd' && e.to.has('a')));
 });
 test('a surface-to-air missile brings the radar plane down, and so does a nuclear blast', () => {
-  const { g, b } = withLink(); g.action('a', { a: 'awacs' }); run(g, 45); b.y = b.orderY = -15; g.action('b', { a: 'sam' }); assert.equal(g.sams.length, 1); assert.equal(b.sams, SAM.count - 1);
+  const { g, b } = withLink(3); g.action('a', { a: 'awacs' }); run(g, 45); b.y = b.orderY = -15; g.action('b', { a: 'sam' }); assert.equal(g.sams.length, 1); assert.equal(b.sams, SAM.count - 1);
   const seen = run(g, 40); assert.ok(seen.some((e) => e.e === 'airDown' && e.by === 'b')); assert.ok(seen.some((e) => e.e === 'crash')); assert.equal(g.aircraft.length, 0);
   const o = withLink(9); o.g.action('a', { a: 'awacs' }); run(o.g, 45); const q = o.g.aircraft[0]; o.g.nuclear({ x: q.x + 200, y: 0, z: q.z, owner: 'b' }, -300); assert.equal(q.state, 'fall');
 });

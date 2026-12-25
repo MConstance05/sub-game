@@ -1,10 +1,11 @@
-// The rocket pod: raising it, turning it, firing its six rockets, and their way through the air and down into the sea.
+// The canister launcher: raising it, turning it, firing twelve canisters, and their way through the air and down into the sea.
+import { LAUNCHER, TUBEAT } from './ports.js';
 import { flyTorpedo } from './warship.js';
 import { shipAt, hitShip } from './shipwreck.js';
 import { ROCKETS, clamp, wrapAngle, bearingTo, rocketTime } from './constants.js';
 
-// Six places round the aim point, in shares of the spread, and the depths they are set to when no target's depth is known
-const SPOTS = [[0.1, 0.05], [0.95, 0.2], [-0.55, 0.8], [0.35, -0.95], [-0.95, -0.25], [0.5, 0.85]], DEPTHS = [100, 45, 80, 60, 25, 95];
+// Twelve places round the aim point, in shares of the spread, and the depths they are set to when no target's depth is known
+const SPOTS = [[0.08, 0.05], [0.95, 0.25], [-0.5, 0.35], [0.3, -0.95], [-0.9, -0.35], [0.45, 0.45], [-0.3, -0.55], [0.15, 0.95], [0.55, -0.4], [-0.95, 0.3], [0.85, -0.55], [-0.45, 0.9]], DEPTHS = [100, 45, 80, 60, 25, 95, 70, 35, 90, 50, 100, 75];
 
 export function raisePod(g, s, m) {
   if (!g.allowed('rockets')) return;
@@ -40,7 +41,7 @@ export function workPod(g, s, dt) {
     p.wait -= dt;
     if (p.wait <= 0 && p.el >= R.tilted - 0.01 && Math.abs(off) < 0.06) {
       if (p.n >= R.count) { lowerPod(g, s); return; }
-      launch(g, s, p); p.n++; p.wait = p.n >= R.count ? 1.6 : R.every;
+      launch(g, s, p); p.n++; p.wait = p.n >= R.count ? 1.6 : R.every + p.wait;
     }
     return;
   }
@@ -49,30 +50,31 @@ export function workPod(g, s, dt) {
   if (p.lift === 0) p.open = Math.max(0, p.open - dt / R.open);
   if (p.open === 0) s.pod = null;
 }
-// [how far open, how far up, which way it faces, its tilt, rockets gone], for drawing
-export const podOf = (s) => (s.pod ? { pd: [s.pod.open, s.pod.lift, s.pod.yaw, s.pod.el, s.pod.n].map((v) => Math.round(v * 1000) / 1000) } : {});
+// Which half of the tubes is next: the launcher is only filled again once both have flown
+const half = (s) => ((ROCKETS.salvos - s.salvos) % 2) * ROCKETS.count;
+// [how far open, how far up, which way it faces, its tilt, tubes empty], for drawing
+export const podOf = (s) => (s.pod ? { pd: [s.pod.open, s.pod.lift, s.pod.yaw, s.pod.el, half(s) + s.pod.n].map((v) => Math.round(v * 1000) / 1000) } : {});
 
 function launch(g, s, p) {
-  const R = ROCKETS, way = s.hdg + p.yaw, side = ((p.n % 3) - 1) * 0.76, up = p.n < 3 ? 0.36 : -0.36, reach = R.muzzle * Math.cos(p.el) - up * Math.sin(p.el);
-  const x = s.x - Math.sin(s.hdg) * R.z + Math.sin(way) * reach + Math.cos(way) * side, z = s.z + Math.cos(s.hdg) * R.z - Math.cos(way) * reach + Math.sin(way) * side, y = s.y + R.pivot + R.muzzle * Math.sin(p.el) + up * Math.cos(p.el);
+  const R = ROCKETS, L = LAUNCHER, way = s.hdg + p.yaw, [side, up] = TUBEAT[half(s) + p.n], reach = L.reach * Math.cos(p.el) - up * Math.sin(p.el) - L.back;
+  const x = s.x - Math.sin(s.hdg) * L.z + Math.sin(way) * reach + Math.cos(way) * side, z = s.z + Math.cos(s.hdg) * L.z - Math.cos(way) * reach + Math.sin(way) * side, y = s.y + L.up + L.reach * Math.sin(p.el) + up * Math.cos(p.el);
   const [u, v] = SPOTS[p.n], c = Math.cos(p.turned), k = Math.sin(p.turned), j = () => (g.random() - 0.5) * 0.3, a = (u + j()) * R.spread, b = (v + j()) * R.spread;
   const tx = p.x + a * c - b * k, tz = p.z + a * k + b * c, d = Math.hypot(tx - x, tz - z);
   g.rockets.push({ id: g.nextId++, owner: s.id, x, y, z, x0: x, y0: y, z0: z, tx, tz, d, T: rocketTime(d), t: 0, f: 0, hdg: bearingTo(x, z, tx, tz), pitch: p.el, set: Math.min(R.deepest, p.depth === null ? DEPTHS[p.n] : p.depth + (p.n % 3) * 4), v: 0, last: p.n === R.count - 1 });
   s.transient = Math.max(s.transient, 0.5); s.exposed = Math.max(s.exposed, 6);
-  g.emit({ e: 'rocket', x: Math.round(x), y: Math.round(y), z: Math.round(z), own: s.id, n: p.n }, p.n ? null : g.hearing(s, R.heard, true));
+  g.emit({ e: 'rocket', x: Math.round(x), y: Math.round(y), z: Math.round(z), own: s.id, n: p.n, g: half(s) + p.n, h: Math.round(way * 100) / 100 }, p.n ? null : g.hearing(s, R.heard, true));
 }
 
-// Height and distance along the arc, `k` of the way through its flight. It is slow off the rail
+// Height and distance along the arc, `k` of the way through its flight
 export function rocketAt(r, k) {
-  const u = 0.75 * k + 0.25 * k * k;
-  return { x: r.x0 + (r.tx - r.x0) * u, z: r.z0 + (r.tz - r.z0) * u, y: r.y0 * (1 - u) + r.d * Math.tan(ROCKETS.tilted) * u * (1 - u) };
+  return { x: r.x0 + (r.tx - r.x0) * k, z: r.z0 + (r.tz - r.z0) * k, y: r.y0 * (1 - k) + r.d * Math.tan(ROCKETS.tilted) * k * (1 - k) };
 }
 export function moveRocket(g, r, dt) {
   if (r.war) { flyTorpedo(g, r, dt); return; }
   const R = ROCKETS; r.t += dt;
   if (r.f < 2) {
     const px = r.x, py = r.y, pz = r.z; Object.assign(r, rocketAt(r, Math.min(1, r.t / r.T)));
-    r.pitch = Math.atan2(r.y - py, Math.hypot(r.x - px, r.z - pz) || 0.001); r.f = r.t < Math.min(2.6, r.T * 0.4) ? 0 : 1;
+    r.pitch = Math.atan2(r.y - py, Math.hypot(r.x - px, r.z - pz) || 0.001); r.f = 1;
     const land = g.terrain.heightAt(r.x, r.z);
     if (land > Math.max(0, r.y)) { r.y = land; r.dead = true; g.boom(r, 'land'); return; }
     const ship = g.traffic.length && shipAt(g, r); if (ship) { r.dead = true; g.boom(r, 'pop'); hitShip(g, ship, r, 'rocket', r.owner); return; }
@@ -89,7 +91,7 @@ export function moveRocket(g, r, dt) {
   for (const s of g.boats()) {
     if (!s.alive || (s.id !== r.owner && g.sameSide(s.id, r.owner))) continue;
     const d = g.hullPoint(s, r.x, r.y, r.z).d;
-    if (d < R.blast) g.strike(s, R.damage * (1 - 0.8 * (d / R.blast)), r.owner, 'rocket', d < 16 ? 0.5 : 0, r);
+    if (d < R.blast) g.strike(s, R.damage * (1 - 0.8 * (d / R.blast)), r.owner, 'rocket', d < 14 ? 0.3 : 0, r);
   }
 }
 // Whoever is under them hears the first ones hit the water
