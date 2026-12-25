@@ -6,7 +6,7 @@ import { daylight, shared, SUN, waveHeight, createSky, createOcean, createSnow, 
 import { createSeabed } from './seabed.js';
 import { hullPoint } from './hull.js';
 import { PODS, podAt } from '../sim/pods.js';
-import { createSubmarine, createCanister, loadSubmarine } from './boat.js';
+import { createSubmarine, createCanister, loadSubmarine, ARRAY_PORT } from './boat.js';
 import { SILOS, BUOYHATCH } from '../sim/ports.js';
 import { createTorpedo, createMissile, createCapsule, createIcbm, createStage, createDart, createSeaRocket, createBooster, createScrap, createDecoy } from './submarine.js';
 import { createNeedle } from './needle.js';
@@ -34,7 +34,6 @@ const SHALLOW = { fog: [0.055, 0.33, 0.43], up: [0.2, 0.6, 0.7] };
 const DEEP = { fog: [0.005, 0.023, 0.038], up: [0.008, 0.04, 0.066] };
 const lerp3 = (out, a, b, t) => out.setRGB(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, THREE.LinearSRGBColorSpace);
 
-const ARRAY_PORT = [7.95, 0, 45.2];
 
 const SALVO = WARSHIP.salvo;
 const STILL = { h: 0, x: 0, y: 0, z: 0 };
@@ -359,7 +358,7 @@ export class Stage {
   // A whale breathing out: a tall soft plume that drifts off
   spout(x, z) { for (let i = 0; i < 70; i++) { const h = Math.random(); this.effects.emit('mist', x + (Math.random() - 0.5) * 0.8, 0.8 + h * 2.5, z + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 1.6 + 0.8, 3 + h * 7, (Math.random() - 0.5) * 1.6, 0.5 + Math.random() * 0.9, 1.6 + Math.random() * 1.8, 1.1, 0.22); } }
 
-  // The towed array, out of a tube in the end plate of the tail plane. Cut loose, it sinks away
+  // The towed array, out of the tube in the tip of the tail cone. Cut loose, it sinks away
   tow(key, o, e, seen, dt) {
     if (!(e.ar > 0)) return;
     const k = 'w' + key; let line = this.objects.get(k);

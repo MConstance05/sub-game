@@ -93,11 +93,21 @@ function createLauncher(moving) {
   };
 }
 
+// Where the towed array leaves the boat: a short tube in the tip of the tail cone, behind the propeller and clear of every fin
+export const ARRAY_PORT = [0, 0, 57.98];
+function fairlead() {
+  const rings = [[0.62, 56.55, 0.05], [0.44, 57.1, 0.06], [0.4, 57.5, 0.08], [0.4, 57.93, 0.1], [0.36, 58, 0.14], [0.29, 57.95, 0.1], [0.27, 57.78, 0.015], [0, 57.74, 0.005]]; // radius, place along the boat, how light it is
+  const geo = new THREE.LatheGeometry(rings.map(([r, z]) => new THREE.Vector2(r, z)), 20), n = geo.attributes.position.count, colour = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) colour.fill(rings[i % rings.length][2], i * 3, i * 3 + 3);
+  geo.setAttribute('color', new THREE.BufferAttribute(colour, 3)); geo.deleteAttribute('uv'); return geo.rotateX(Math.PI / 2);
+}
+
 // Everything drawn is shared between boats; only the damage on the skin belongs to each one
 export function createSubmarine() {
   const k = shared(), g = new THREE.Group();
   const skin = hullMaterial({ vertexColors: true }), damage = skin.userData.damage, fixed = hullMaterial({ vertexColors: true }, damage, 'fixed'), moving = hullMaterial({ vertexColors: true }, damage, 'moving');
   const { part, list } = parts('boat', fixed, moving); part.skin.material = skin; g.add(...list);
+  g.add(new THREE.Mesh((k.fairlead ??= fairlead()), fixed));
   const doors = {}; for (const [kind, [system, name]] of Object.entries(KINDS)) doors[kind] = Array.from({ length: COUNT[kind] }, (_, n) => part[name(n)]);
   for (const o of Object.values(doors).flat()) o.visible = false;
   for (const n in part) if (n.startsWith('cap_')) part[n].visible = false;
