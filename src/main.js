@@ -13,7 +13,7 @@ import { Session } from './net/session.js';
 import { Interpolator } from './net/interp.js';
 import { Stage } from './view/stage.js';
 import { loading } from './ui/loading.js';
-import { Hud, esc } from './ui/hud.js';
+import { Hud, esc, km } from './ui/hud.js';
 import { Sound } from './ui/audio.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -43,7 +43,7 @@ const play = { thr: 2, lock: null, suggest: null, chase: null, kill: null, scan:
 // ---- screens ---------------------------------------------------------------
 const CONTROLS = [
   ['W S', 'Speed up, slow down'], ['A D', 'Steer'], ['Space C', 'Rise, dive (hold)'], ['Mouse', 'Look and aim'], ['Wheel', 'Camera distance'], ['Right button', 'Zoom in. Near the surface with Tomahawks loaded, it raises the view and puts a ring on the sea: click to fire at that spot'],
-  ['Click or 1', 'Fire a torpedo at the locked target, or at the point under your cursor, up or down, if none is locked'], ['Tab', `Step through what the torpedo tubes hold: torpedoes, Tomahawks or Needles. Changing takes as long as a reload. A Needle is a rocket torpedo, more than twice as fast, that runs dead straight and can't home. A Tomahawk can be fired from ${TOMAHAWK.deepest} m or shallower: its capsule climbs to the surface, then the missile flies to the locked target. With none locked, pick a spot on the map. On the way it locks on to a surfaced enemy within ${TOMAHAWK.seeSurfaced} m, or one at periscope depth within ${TOMAHAWK.seeMast} m, but never a deeper one`], ['2', 'Launch a missile at the locked target'], ['3', 'Drop a decoy'], ['4', 'Launch the SeaScan drone, then switch between it and your submarine. It follows your cursor, and keeps watch when you leave it'], ['N', 'Make the SeaScan sound like a submarine, to lure enemies. It then sails like one, slowly: steer it with W S, A D, Space and C. Left alone it holds its course and depth. It finds nothing meanwhile'], ['5', 'Drop a sonar mine. It hangs where you leave it, pings when an enemy comes in range and explodes if they get really close'], ['6', 'Fire an anti-missile missile at the closest missile heading for you'], ['Z', 'Turn auto fire for anti-missile missiles on or off'], ['7', 'Aim a nuclear missile on the map, then click to launch it. Press 7 again to call it off before it leaves'], ['8', `Rocket pod, on the surface only: six rockets at the locked target, or at a spot you pick on the map, ${ROCKETS.minRange} to ${ROCKETS.maxRange} m away`], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to another target'], ['V', 'Ride along with your torpedoes, missiles and anti-missile missiles, newest first, then your aircraft and mines. The mouse looks around an aircraft or a mine, and the wheel moves closer to an aircraft or further off. Also skips the kill cam'], ['← → ↑ ↓', `Steer the torpedo you are watching, while its guidance wire holds. On the large map, the right button sends it to a spot. Otherwise they steer your submarine`], ['← →', 'After you are sunk, switch between the players you watch'], ['E', 'Straight back to your submarine from any other view'],
+  ['Click or 1', 'Fire a torpedo at the locked target, or at the point under your cursor, up or down, if none is locked'], ['Tab', `Step through what the torpedo tubes hold: torpedoes, Tomahawks or Needles. Changing takes as long as a reload. A Needle is a rocket torpedo, more than twice as fast, that runs dead straight and can't home. A Tomahawk can be fired from ${TOMAHAWK.deepest} m or shallower: its capsule climbs to the surface, then the missile flies to the locked target. With none locked, pick a spot on the map. On the way it locks on to a surfaced enemy within ${TOMAHAWK.seeSurfaced} m, or one at periscope depth within ${TOMAHAWK.seeMast} m, but never a deeper one`], ['2', 'Launch a missile at the locked target'], ['3', 'Drop a decoy'], ['4', 'Launch the SeaScan drone, then switch between it and your submarine. It follows your cursor, and keeps watch when you leave it'], ['N', 'Make the SeaScan sound like a submarine, to lure enemies. It then sails like one, slowly: steer it with W S, A D, Space and C. Left alone it holds its course and depth. It finds nothing meanwhile'], ['5', 'Drop a sonar mine. It hangs where you leave it, pings when an enemy comes in range and explodes if they get really close'], ['6', 'Fire an anti-missile missile at the closest missile heading for you'], ['Z', 'Turn auto fire for anti-missile missiles on or off'], ['7', 'Aim a nuclear missile on the map, then click to launch it. Press 7 again to call it off before it leaves'], ['8', `Rocket pod, on the surface only: six rockets at the locked target, or at a spot you pick on the map, ${ROCKETS.minRange} to ${ROCKETS.maxRange} m away`], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to the target you look at, or to the next one you know of. Shift and X goes back. A click on the large map also picks a target'], ['V', 'Ride along with your torpedoes, missiles and anti-missile missiles, newest first, then your aircraft and mines. The mouse looks around an aircraft or a mine, and the wheel moves closer to an aircraft or further off. Also skips the kill cam'], ['← → ↑ ↓', `Steer the torpedo you are watching, while its guidance wire holds. On the large map, the right button sends it to a spot. Otherwise they steer your submarine`], ['← →', 'After you are sunk, switch between the players you watch'], ['E', 'Straight back to your submarine from any other view'],
   ['9', `Release a radio buoy, from ${BUOY.deepest} m or shallower and at ${Math.round(BUOY.fastest / KNOT)} knots or slower. It stays joined to you by a ${BUOY.cable} m cable, which breaks if you go further or faster. Aircraft can be called while it works, or without one at periscope depth or shallower`], ['0', 'Call the radar plane to your buoy'], ['J', 'Call the submarine-hunting helicopter to a spot on the map. While it is flying, J again moves it to another spot'], ['K', `Fire a surface-to-air missile at an enemy aircraft you can see, from ${SAM.depth} m or shallower`],
   ['P', `Switch between the view above and below the water, at ${SUB.periscopeDepth} m or shallower`], ['F', 'Active sonar ping'], ['Q', 'Silent running on or off'], ['H', `Towed sonar array out or in. Pressing it again while the array is coming in cuts it loose`], ['R', 'Damage control'], ['B', 'Emergency surface'], ['M', 'Large map. The wheel zooms, and holding the wheel button moves the map. To send the SeaScan, switch it on with 4 or the button on the map, then click where it should go. Hold Shift and click several places to give it a route'], ['G', 'Full screen on or off'], ['Esc', 'Menu'],
 ];
@@ -53,7 +53,7 @@ const TIPS = `<ul class="tips">
   <li><b>Listening is safe but only gives a direction.</b> Amber lines on the map point at what you hear, wider when it is faint. Move sideways and listen again: where the lines cross is the enemy. The strip above the map shows the last 40 seconds of sound by direction. Slow down to hear further, and run silent to hear furthest. Lying still or running silent, a submarine makes almost no sound.</li>
   <li><b>Not every sound is an enemy.</b> Whales call for a while and then fall silent, and now and then one sends out a sonar pulse that shows you where it is. Cargo ships are loud, steady and keep a straight course. Get close, look around at periscope depth or ping, and the game marks them for what they are. Torpedoes don't home on either.</li>
   <li><b>A destroyer may be hunting too.</b> The host can switch it off before the match. The computer sails it, and it is after everyone. It finds submarines by the same sonar rules as you: it listens, and pings once it is on to something. From far off it sends torpedoes over on rockets, close by it drops them over its side, and on the surface it shells you. Slow down, go silent and stay away from it, or sink it: three torpedoes do, or two close together near its middle. Its two close-in guns take on one missile each at a time and stop about half of them, so several at once get through. They can't stop torpedoes. Against those it has ${WARSHIP.decoy.count} decoys to tow, each of which fools half the torpedoes that home but is lost when one hits it, ${WARSHIP.bait.count} pairs of noisemakers it throws over the side, and ${WARSHIP.salvo.count} salvos of rockets that stop two torpedoes in five, Needles included. Fire several from different sides, and steer round the decoys while the wire holds. Its own helicopter takes off from the pad on its stern to hunt you, with ${HELI.torpedo.count} torpedoes and ${HELI.hellfire.count} Hellfires. You can shoot it down like any other. If it gets back to the ship, it can fly again ${WARSHIP.hawk.rearm / 60} minutes later.</li>
-  <li><b>Pick a target.</b> The game suggests the best enemy you have detected. T locks it, X switches to another, and T again goes back to free aim.</li>
+  <li><b>Pick a target.</b> The game suggests the best enemy you have detected. T locks it, and T again goes back to free aim. X steps through everything else you know of, and Shift with X steps back. Look straight at something and press X to lock onto that, or click it on the large map.</li>
   <li><b>Run silent when you hide or stalk.</b> Q hushes your submarine: enemies hear it from half as far, and torpedoes must come closer to find it. Meanwhile you go no faster than 1/3, tubes don't reload and nothing gets repaired. It takes ${QUIET.shift} seconds to start or end. Stop your engines as well and nobody detects you until they are ${QUIET.still} m away. Deeper than ${QUIET.unseen} m, satellite reports miss you as well.</li>
   <li><b>Steer your torpedoes.</b> Each one trails a guidance wire. Ride along with V and use W, A, S and D or the arrow keys: W is up, S is down. Your submarine holds its course and speed meanwhile. Or or open the map and right-click where it should go. Steering overrides its homing, so you can pull it off a decoy. Let go and it hunts by itself again. The wire snaps if you go faster than ${THROTTLES[3].name}, turn hard or change depth fast, and it runs out after ${WIRE.length} m. The torpedo then carries on alone, and decoys can fool it.</li>
   <li><b>Tow an array to hear further.</b> H lets out microphones on a long cable. In ${ARRAY.time} seconds you hear ${Math.round((ARRAY.hear - 1) * 100)}% further, straight behind you too, and even with a damaged sonar. But the cable slows you down and holds you at ${THROTTLES[ARRAY.throttle].name} until it is back in. In a hurry you can cut it, but the next one takes ${ARRAY.spare / 60} minutes.</li>
@@ -329,21 +329,30 @@ function lockSuggested() {
   play.lock = play.suggest ?? ship.k; sound.contact();
 }
 
-// X takes the target you are looking at, or steps through the rest from left to right
+// X takes the target you are looking at. Pressed again without looking elsewhere it steps on through everything whose
+// place or direction you know: submarines and destroyers first, then buoys and mines, then merchant ships. Shift steps back
 function switchTarget() {
-  const me = interp.latest?.me, list = [...play.contacts.values()].filter((c) => !c.calm);
+  const me = interp.latest?.me, list = [...play.contacts.values()].filter((c) => !c.calm && !(c.ship && c.hull <= 0));
   if (!me?.alive || !list.length) { refuse('No target detected'); return; }
-  const off = (c) => wrapAngle(bearingTo(me.x, me.z, c.x, c.z) - stage.view.yaw);
-  const seen = list.filter((c) => Math.abs(off(c)) < 0.12).sort((a, b) => Math.abs(off(a)) - Math.abs(off(b)))[0];
-  if (seen && seen.k !== play.lock) play.lock = seen.k;
-  else {
-    const subs = list.filter((c) => !c.ship || (c.war && c.hull > 0)); if (subs.length) list.splice(0, list.length, ...subs); // stepping through skips the merchant ships: look at one to pick it
-    list.sort((a, b) => bearingTo(me.x, me.z, a.x, a.z) - bearingTo(me.x, me.z, b.x, b.z));
-    const k = list.findIndex((c) => c.k === play.lock);
-    if (k >= 0 && list.length === 1) { refuse('No other target detected'); return; }
-    play.lock = list[(k + 1) % list.length].k;
-  }
-  sound.click();
+  const way = (c) => bearingTo(me.x, me.z, c.x, c.z), off = (c) => Math.abs(wrapAngle(way(c) - stage.view.yaw)), kind = (c) => (c.mine ? 1 : c.ship && !c.war ? 2 : 0);
+  const v = stage.view, looked = !play.stepped || Math.abs(wrapAngle(v.yaw - play.stepped)) > 0.06; play.stepped = v.yaw;
+  const seen = looked && list.filter((c) => off(c) < 0.12).sort((a, b) => off(a) - off(b))[0];
+  if (seen && seen.k !== play.lock) { takeTarget(seen); return; }
+  list.sort((a, b) => kind(a) - kind(b) || wrapAngle(way(a)) - wrapAngle(way(b)));
+  const k = list.findIndex((c) => c.k === play.lock), by = play.keys.has('ShiftLeft') || play.keys.has('ShiftRight') ? -1 : 1;
+  if (k >= 0 && list.length === 1) { refuse('No other target detected'); return; }
+  takeTarget(list[k < 0 ? (by > 0 ? 0 : list.length - 1) : (k + by + list.length) % list.length]);
+}
+function takeTarget(c) {
+  play.lock = c.k; sound.click();
+  const me = interp.latest.me, name = contactName(c); hud.r.ribbons.querySelector('.target')?.remove();
+  hud.note(`Target: ${esc(c.l === 1 ? c.name ?? name : name)}<small>${c.b === undefined || c.fix ? `${km(Math.hypot((c.fix ?? c).x - me.x, (c.fix ?? c).z - me.z))}, bearing` : 'Bearing'} ${bearingText(c)}</small>`, 'ribbons', 2200, 'target');
+}
+// On the large map a click on something you know of locks onto it
+function pickOnMap() {
+  const me = interp.latest?.me, reach = hud.metres(16), { x, z } = hud.mapAt; let best = null, near = reach;
+  if (me?.alive) for (const c of play.contacts.values()) { const p = c.fix ?? c; if (c.calm || (c.b !== undefined && !c.fix)) continue; const d = Math.hypot(p.x - x, p.z - z); if (d < near) { near = d; best = c; } }
+  if (best) takeTarget(best);
 }
 const KINDS = { torpedo: 'torpedoes', tomahawk: 'Tomahawks', needle: 'Needles' };
 // Where to aim so that a torpedo and the target meet
@@ -860,7 +869,7 @@ window.addEventListener('mousedown', (e) => {
   if (!playing() || screen.contains(e.target)) return;
   sound.start();
   if (!document.pointerLockElement) { lockPointer(); return; }
-  if (e.button === 0 && hud.bigMap && interp.latest?.me?.alive) { if (hud.strike === 'tomahawk') fireTomahawk(interp.latest.me, { ...hud.mapAt }); else if (hud.strike === 'rockets') fireRockets({ ...hud.mapAt }); else if (hud.strike === 'heli') callHeli({ ...hud.mapAt }); else if (hud.strike) launchIcbm(); else if (hud.overScan()) scanClicks(); else if (hud.scanOn) sendDrone(e.shiftKey); return; }
+  if (e.button === 0 && hud.bigMap && interp.latest?.me?.alive) { if (hud.strike === 'tomahawk') fireTomahawk(interp.latest.me, { ...hud.mapAt }); else if (hud.strike === 'rockets') fireRockets({ ...hud.mapAt }); else if (hud.strike === 'heli') callHeli({ ...hud.mapAt }); else if (hud.strike) launchIcbm(); else if (hud.overScan()) scanClicks(); else if (hud.scanOn) sendDrone(e.shiftKey); else pickOnMap(); return; }
   if (e.button === 1) { e.preventDefault(); return; }
   if (e.button === 2 && hud.bigMap && helm()) { guideTorpedo(); return; }
   if (e.button === 0) { if (interp.latest?.me?.alive) fireTorpedo(); else watchNext(1); }
@@ -1043,7 +1052,7 @@ function gameFrame(dt, t) {
   const air = s && { buoy: s.by.find((q) => q.o), plane: s.ac.find((q) => q.o && !q.ak && !q.fa), heli: s.ac.find((q) => q.o && q.ak && !q.fa), enemyAir: s.ac.some((q) => !q.o && !q.fa && me && Math.hypot(q.x - me.x, q.z - me.z) < SAM.range) };
   hud.update({ me, air: air ?? undefined, drone, now: s?.now ?? -1, round: round.n, practice: round.practice, ffa: round.ffa, hint: hintText(s), terrain, auto: settings.auto, incoming });
   hud.adding = play.keys.has('ShiftLeft') || play.keys.has('ShiftRight');
-  hud.drawMap({ me, contacts, state: s, yaw: v.yaw, players: round.players, meId, survey: stage.survey.layer, riding, lines: play.lines, names: play.names });
+  hud.drawMap({ lock: play.lock, me, contacts, state: s, yaw: v.yaw, players: round.players, meId, survey: stage.survey.layer, riding, lines: play.lines, names: play.names });
   hud.drawFall({ me, contacts, state: s, yaw: v.yaw });
   hud.drawOverlay({ sea, stage, me, contacts, lock: play.lock, suggest: play.suggest, aim, state: s, players: round.players, yaw: v.yaw, zoom: v.zoom, spectating: !me?.alive || !!play.chase || !!play.kill || !!riding, riding });
   const ready = me?.alive ? me.tubes.filter((q) => q === 0).length : 0;

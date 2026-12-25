@@ -33,7 +33,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | J | Call the helicopter to a spot on the map. It hunts for two minutes with a dipping sonar, drops homing torpedoes on what it finds and fires Hellfires at what is on the surface. J again moves it. The next one takes five minutes |
 | K | Fire a surface-to-air missile at an enemy aircraft you can see (60 m or shallower) |
 | T | Lock the suggested target, or unlock to aim by hand |
-| X | Switch to another detected target |
+| X | Lock the target you look at, or step on through everything you know of (Shift and X steps back). A click on the large map also picks a target |
 | V | Ride along with your torpedoes, missiles and aircraft, look at your mines, or skip the kill cam |
 | Left, right arrow | After you are sunk, switch between the players you watch |
 | E | Straight back to your submarine from any other view |

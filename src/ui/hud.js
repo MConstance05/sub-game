@@ -256,7 +256,9 @@ export class Hud {
     const look = (wrapAngle(yaw) / (Math.PI * 2) + 0.5) * w; g.fillStyle = WHITE; g.beginPath(); g.moveTo(look, 23); g.lineTo(look - 4, 17); g.lineTo(look + 4, 17); g.fill();
   }
 
-  drawMap({ me, contacts, state, yaw, players, meId, survey, riding, lines, names }) {
+  // How many metres so many pixels are on the map as it is zoomed now
+  metres(px) { return (px * WORLD.hardRadius * 2) / (this.r.map.width / this.dpr) / this.mapZoom; }
+  drawMap({ lock, me, contacts, state, yaw, players, meId, survey, riding, lines, names }) {
     const c = this.r.map, g = c.getContext('2d'), d = this.dpr;
     if (!c.width) return;
     // 25 times a second is plenty for a small chart. The large one has a pointer on it, so it keeps up with the mouse
@@ -320,6 +322,8 @@ export class Hud {
     for (const q of state?.by ?? []) this.buoyMark(g, X(q.x), Y(q.z), this.bigMap ? 7 : 5, q.o ? ICE : RED);
     for (const q of state?.ac ?? []) this.airMark(g, X(q.x), Y(q.z), this.bigMap ? 1.5 : 1, q.o ? ICE : RED, q);
     for (const m of state?.sa ?? []) { g.fillStyle = m.o ? OWN : RED; g.beginPath(); g.arc(X(m.x), Y(m.z), 1.8, 0, 7); g.fill(); }
+    const held = lock && contacts.find((c) => c.k === lock && (c.b === undefined || c.fix)); // four corners round the locked target
+    if (held && me?.alive) { const { x, z } = held.fix ?? held, b = this.bigMap ? 15 : 10, l = b * 0.45; for (const [w, col] of [[3.6, 'rgba(4,14,20,0.7)'], [1.7, OWN]]) { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); for (const i of [-1, 1]) for (const j of [-1, 1]) { g.moveTo(X(x) + i * (b - l), Y(z) + j * b); g.lineTo(X(x) + i * b, Y(z) + j * b); g.lineTo(X(x) + i * b, Y(z) + j * (b - l)); } g.stroke(); } g.lineWidth = 1; }
     if (me) this.mapSub(g, X(me.x), Y(me.z), me.h, color(meId), true);
     // Where your own nuclear missile will come down, and how far the blast reaches
     const blast = (x, z, live) => { g.strokeStyle = '#ff8a3c'; g.fillStyle = live ? 'rgba(255,110,40,0.24)' : 'rgba(255,110,40,0.13)'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), ICBM.radius * s, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(X(x) - 5, Y(z)); g.lineTo(X(x) + 5, Y(z)); g.moveTo(X(x), Y(z) - 5); g.lineTo(X(x), Y(z) + 5); g.stroke(); g.lineWidth = 1; };
@@ -341,7 +345,7 @@ export class Hud {
       const B = SCAN_BUTTON, over = this.overScan(); g.fillStyle = on ? '#ffe08a' : 'rgba(4,14,20,0.8)'; g.fillRect(B.x, B.y, B.w, B.h); g.strokeStyle = on || over ? '#ffe08a' : 'rgba(233,241,243,0.5)'; g.lineWidth = over ? 2 : 1; g.strokeRect(B.x, B.y, B.w, B.h); g.lineWidth = 1;
       g.font = `600 16px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = on ? '#08141a' : '#e9f1f3'; g.fillText(`4 · SeaScan ${on ? 'on' : 'off'}`, B.x + B.w / 2, B.y + B.h / 2 + 1); draw(1.5, on ? '#ffe08a' : '#e9f1f3'); g.lineWidth = 1;
       g.fillStyle = 'rgba(4,14,20,0.72)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const wired = state?.tp?.some((t) => t.wr); g.fillStyle = on ? '#ffe08a' : '#e9f1f3';
-      g.fillText(over ? `Click to switch SeaScan clicks ${on ? 'off' : 'on'}` : on ? (this.adding ? 'Click to add a stop to the SeaScan route' : 'Click to send your SeaScan there · hold Shift for a route · 4 to stop') : wired ? 'Right-click to send your torpedo there · M to close' : 'Hold the mouse wheel to move the map · M to close', w / 2, w - 14);
+      g.fillText(over ? `Click to switch SeaScan clicks ${on ? 'off' : 'on'}` : on ? (this.adding ? 'Click to add a stop to the SeaScan route' : 'Click to send your SeaScan there · hold Shift for a route · 4 to stop') : wired ? 'Right-click to send your torpedo there · M to close' : 'Click a target to lock it · hold the mouse wheel to move the map · M to close', w / 2, w - 14);
     }
   }
   // The way the SeaScan will go: a cross where it ends, and numbered dots on the way
