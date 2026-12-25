@@ -25,7 +25,7 @@ function addWhale(g) {
   for (let k = 0; k < 60; k++) {
     const a = g.random() * Math.PI * 2, r = 500 + g.random() * 1700, x = Math.sin(a) * r, z = Math.cos(a) * r;
     if (g.terrain.heightAt(x, z) > -140) continue;
-    g.traffic.push({ id: g.nextId++, kind: 'whale', x, y: -40 - g.random() * 40, z, hdg: g.random() * Math.PI * 2, pitch: 0, v: TRAFFIC.whale.speed, turn: 0, noise: 0, calls: false, wait: g.random() * 20, air: between(g, TRAFFIC.whale.dive), depth: 60, known: new Set(), heard: new Map() });
+    g.traffic.push({ id: g.nextId++, kind: 'whale', x, y: -40 - g.random() * 40, z, hdg: g.random() * Math.PI * 2, pitch: 0, v: TRAFFIC.whale.speed, turn: 0, noise: 0, calls: false, wait: g.random() * 20, pulse: between(g, TRAFFIC.whale.pulse), pod: 1 + Math.floor(g.random() * 3), shown: new Map(), leap: null, breaths: 3, air: between(g, TRAFFIC.whale.dive), depth: 60, known: new Set(), heard: new Map() });
     return;
   }
 }
@@ -69,9 +69,21 @@ function swim(g, q, dt) {
   const W = TRAFFIC.whale;
   if ((q.wait -= dt) <= 0) { q.calls = !q.calls; q.wait = between(g, q.calls ? W.call : W.hush); }
   q.noise = q.calls ? W.noise : 0;
-  // Every few minutes it comes up to breathe
+  // Now and then it sends out a sonar pulse, and everyone within reach learns where it is
+  if ((q.pulse -= dt) <= 0) {
+    q.pulse = between(g, W.pulse); const to = [];
+    for (const s of g.subs.values()) if (Math.hypot(s.x - q.x, s.y - q.y, s.z - q.z) < W.reach) { q.known.add(s.id); q.shown.set(s.id, g.time + W.shown); to.push(s.id); }
+    if (to.length) g.emit({ e: 'whalePulse', i: q.id, x: Math.round(q.x), y: Math.round(q.y), z: Math.round(q.z) }, to);
+  }
+  if (q.leap !== null) { // in the air: thrown up and out, and down again on its side
+    q.leap += dt; const vy = 11.5 - 9.8 * q.leap;
+    q.x += Math.sin(q.hdg) * 4 * dt; q.z -= Math.cos(q.hdg) * 4 * dt; q.y += vy * dt; q.pitch = clamp(vy * 0.11, -0.7, 1.15);
+    if (vy < 0 && q.y < -2) { q.leap = null; g.emit({ e: 'slap', x: Math.round(q.x), z: Math.round(q.z) }); }
+    return;
+  }
+  // Every minute or two it comes up to breathe
   q.air -= dt;
-  if (q.air < 0) { q.depth = 1.5; if (q.y > -3) { g.emit({ e: 'spout', x: Math.round(q.x), z: Math.round(q.z) }); q.breaths = (q.breaths ?? 3) - 1; q.air = -0.01 + (q.breaths > 0 ? 9 : 0); if (q.breaths <= 0) { q.breaths = null; q.air = between(g, W.dive); q.depth = 25 + g.random() * 70; } } }
+  if (q.air < 0) { q.depth = 1.5; if (q.y > -3 && q.breaths === 3 && g.random() < W.leap) { q.leap = 0; q.breaths--; return; } if (q.y > -3) { g.emit({ e: 'spout', x: Math.round(q.x), z: Math.round(q.z) }); q.breaths = q.breaths - 1; q.air = q.breaths > 0 ? 9 : -0.01; if (q.breaths <= 0) { q.breaths = 3; q.air = between(g, W.dive); q.depth = 25 + g.random() * 70; } } }
   q.turn = clamp(q.turn + (g.random() - 0.5) * dt * 0.12, -0.05, 0.05);
   let want = q.hdg + q.turn * 4, floor = -1e9;
   for (const f of [0, 60, 140]) floor = Math.max(floor, g.terrain.heightAt(q.x + Math.sin(q.hdg) * f, q.z - Math.cos(q.hdg) * f));

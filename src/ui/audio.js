@@ -108,7 +108,7 @@ export class Sound {
     this.bed('jet', { gain: jet ? jet.near ** 2 * (under ? 0.14 : 0.75) : 0, pan: jet?.pan ?? 0, rate: 0.8 + (jet?.near ?? 0) * 0.4, pitch: under ? 500 : 9000, ease: 0.08 });
     this.other('ship', 'propeller', ship && { ...ship, gain: ship.near ** 2 * (0.1 + 0.6 * ship.speed), rate: 0.6 + ship.speed * 0.8, pitch: 260 + 900 * ship.near });
     this.other('lure', 'propeller', lure && { ...lure, gain: lure.near ** 2 * 0.4, rate: 0.95, pitch: 300 + 800 * lure.near });
-    this.bed('whale', whale ? { gain: whale.near ** 1.5 * 0.42 * (under ? 1 : 0.15), pan: whale.pan, pitch: 300 + 1500 * whale.near, ease: 1.2 } : { gain: 0, ease: 1.2 });
+    this.bed('whale', whale ? { gain: (0.05 + 0.75 * whale.near ** 1.4) * (under ? 1 : 0.3), pan: whale.pan, pitch: 420 + 2400 * whale.near, ease: 1.2 } : { gain: 0, ease: 1.2 });
     this.bed('freighter', freighter ? { gain: freighter.near ** 1.6 * 0.6 * (under ? 1 : 0.4), pan: freighter.pan, pitch: 180 + 900 * freighter.near, ease: 0.5 } : { gain: 0, ease: 0.5 });
     this.other('fish', 'runner', fish && { ...fish, gain: fish.near ** 2 * 0.75, rate: 1, pitch: 350 + 3600 * fish.near ** 2 });
     this.bed('thruster', { gain: drone ? 0.13 : 0, pitch: 2400, ease: 0.7 });
@@ -150,7 +150,7 @@ export class Sound {
     if (n > 0.6) setTimeout(() => this.stun(Math.min(1, (n - 0.6) * 3)), Math.min(5000, (distance / (under ? 1500 : 340)) * 1000));
   }
   tide(k) { this.play('tide', { gain: 0.25 + 0.7 * k, dull: this.ear.under ? 700 : 0, wet: 0.15 }); }
-  rocket(p) { this.play('rocket', { gain: 0.08 + 0.6 * p.near ** 1.5, pan: p.pan, dull: this.ear.under ? 500 : 0, wet: this.ear.under ? 0.4 : 0.1 }); }
+  salvo(p) { this.play('salvo', { gain: 0.08 + 0.6 * p.near ** 1.5, pan: p.pan, dull: this.ear.under ? 500 : 0, wet: this.ear.under ? 0.4 : 0.1 }); }
   dart(p) { this.play('dart', { gain: 0.1 + 0.7 * p.near ** 1.5, pan: p.pan, wet: 0.15 }); }
   airburst(p, k = 1) { this.play('airburst', { gain: k * (0.12 + 0.7 * p.near), pan: p.pan, delay: (1 - p.near) * 0.7, dull: this.ear.under ? 420 : 0, wet: this.ear.under ? 0.5 : 0.1 }); }
   incoming() { this.play('incoming', { gain: 0.34, inside: true }); }
@@ -173,6 +173,9 @@ export class Sound {
   ping() { this.play('ping', { gain: 0.42, wet: 0.4 }); }
   pinged(p = HERE) { this.play('pinged', { gain: 0.5, pan: p.pan, wet: 0.4 }); }
   // An echo comes back later and fainter the further away the boat is
+  // A whale: slow heavy clicks through the water, and its breath at the surface
+  whalePulse(p) { this.play('whalePulse', { gain: 0.12 + 0.6 * p.near ** 1.3, pan: p.pan, dull: 900 + 7000 * p.near, wet: 0.55 }); }
+  spout(p) { this.play('spout', { gain: 0.4 * p.near ** 1.5 * (this.ear.under ? 0.3 : 1), pan: p.pan, dull: this.ear.under ? 700 : 0, wet: 0.1 }); }
   echoBack(p = HERE) { this.play('answer', { gain: 0.14 + 0.2 * p.near, pan: p.pan, wet: 0.5 }); }
   minePing(own, p = HERE) { this.play('minePing', { gain: own ? 0.16 : 0.42, pan: p.pan, wet: 0.45, dull: own ? 3000 : 0 }); }
   sweep() { this.play('sweep', { gain: 0.4, wet: 0.6 }); }

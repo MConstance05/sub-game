@@ -50,7 +50,7 @@ const controlsHtml = () => `<dl class="controls">${CONTROLS.map(([k, v]) => `<di
 const TIPS = `<ul class="tips">
   <li><b>Slow is quiet.</b> Speed carries your sound for kilometres and deafens your own sonar.</li>
   <li><b>Listening is safe but only gives a direction.</b> Amber lines on the map point at what you hear, wider when it is faint. Move sideways and listen again: where the lines cross is the enemy. The strip above the map shows the last 40 seconds of sound by direction. Slow down to hear further, and run silent to hear furthest. Lying still or running silent, a submarine makes almost no sound.</li>
-  <li><b>Not every sound is an enemy.</b> Whales call for a while and then fall silent. Cargo ships are loud, steady and keep a straight course. Get close, look around at periscope depth or ping, and the game marks them for what they are. Torpedoes don't home on either.</li>
+  <li><b>Not every sound is an enemy.</b> Whales call for a while and then fall silent, and now and then one sends out a sonar pulse that shows you where it is. Cargo ships are loud, steady and keep a straight course. Get close, look around at periscope depth or ping, and the game marks them for what they are. Torpedoes don't home on either.</li>
   <li><b>Pick a target.</b> The game suggests the best enemy you have detected. T locks it, X switches to another, and T again goes back to free aim.</li>
   <li><b>Run silent when you hide or stalk.</b> Q hushes your submarine: enemies hear it from half as far, and torpedoes must come closer to find it. Meanwhile you go no faster than 1/3, tubes don't reload and nothing gets repaired. It takes ${QUIET.shift} seconds to start or end. Stop your engines as well and nobody detects you until they are ${QUIET.still} m away. Deeper than ${QUIET.unseen} m, satellite reports miss you as well.</li>
   <li><b>Steer your torpedoes.</b> Each one trails a guidance wire. Ride along with V and use the arrow keys, or open the map and right-click where it should go. Steering overrides its homing, so you can pull it off a decoy. Let go and it hunts by itself again. The wire snaps if you go faster than ${THROTTLES[3].name}, turn hard or change depth fast, and it runs out after ${WIRE.length} m. The torpedo then carries on alone, and decoys can fool it.</li>
@@ -384,7 +384,9 @@ function onEvent(e) {
     case 'missile': sound.eject(sound.at(e.x, -20, e.z)); if (!mine) hud.note(`${who(e.own)} launched a missile`, 'feed', 7000, 'warn'); break;
     case 'load': sound.reload(); hud.note(e.last ? 'That was the last Tomahawk<small>Loading torpedoes</small>' : `Loading ${KINDS[LOADS[e.k]]}`, 'ribbons', 3500); break;
     case 'known': { const n = play.names.get(e.k); hud.note(n ? `Contact ${n} is ${e.id === 'ship' ? 'a cargo ship' : 'a whale'}` : `${SORTS[e.id]} identified`, 'feed', 6000); break; }
-    case 'spout': stage.spout(e.x, e.z); break;
+    case 'spout': stage.spout(e.x, e.z); sound.spout(sound.at(e.x, 0, e.z, 900)); break;
+    case 'slap': fx.breach(e.x, e.z); sound.breach(sound.at(e.x, 0, e.z)); break;
+    case 'whalePulse': stage.whalePulse(e); sound.whalePulse(sound.at(e.x, e.y, e.z, 2600)); break;
     case 'lit': stage.effects.burst('bubble', 90, e.x, e.y, e.z, 12, 1.4, 2.5, { up: 4, alpha: 0.8, spread: 2 }); sound.rocket(sound.at(e.x, e.y, e.z, 3500)); if (!mine) hud.note('Rocket torpedo in the water', 'feed', 6000, 'warn'); break;
     case 'wireCut': sound.click(); hud.note(`${e.end ? 'Guidance wire ran out' : 'Guidance wire snapped'}<small>Your torpedo carries on by itself, and decoys can fool it</small>`, 'ribbons', 4000, 'warn'); break;
     case 'arrayCut': sound.click(); hud.note(`Towed array cut loose<small>The next one is ready in ${ARRAY.spare / 60} minutes</small>`, 'ribbons', 4000, 'warn'); break;
@@ -398,7 +400,7 @@ function onEvent(e) {
     case 'bay': sound.bay(); break;
     case 'pod': sound.bay(); break;
     case 'podDown': if (!e.n) hud.note('Rocket pod folded away, no rockets fired', 'ribbons', 4000); break;
-    case 'rocket': sound.rocket(sound.at(e.x, e.y, e.z, 2600)); if (!mine && !e.n) hud.note(`${who(e.own)} fired rockets`, 'feed', 6000, 'warn'); break;
+    case 'rocket': sound.salvo(sound.at(e.x, e.y, e.z, 2600)); if (!mine && !e.n) hud.note(`${who(e.own)} fired rockets`, 'feed', 6000, 'warn'); break;
     case 'rain': sound.alarm(0.7); hud.note(`Rockets falling around you<small>They sink to ${ROCKETS.deepest} m at most. Move away or go deeper</small>`, 'ribbons', 6000, 'bad'); break;
     case 'bayOff': sound.denied(); hud.note('Nuclear launch called off', 'ribbons', 4000); break;
     case 'doors': sound.alarm(0.8); play.doors = { who: e.own, until: performance.now() + e.t * 1000 }; hud.note(`Satellite warning: ${who(e.own)} opened nuclear missile doors`, 'feed', 9000, 'warn'); break;
@@ -915,7 +917,7 @@ function gameFrame(dt, t) {
   hear({
     on: !!at?.alive, speed: fast(at?.v), cav: at?.cav, flood: me?.alive ? me.fl : 0, depth: me?.alive ? -me.y : 0, chaser,
     ship: ship && { ...ship, speed: fast(ship.of.v) }, fish: nearest((s?.tp ?? []).filter((q) => !q.o), 700), jet: nearest((s?.ml ?? []).filter((m) => m.f === 3 || m.f === 6), 420),
-    quiet: me?.alive ? me.qp : 0, whale: nearest((s?.tr ?? []).filter((q) => !q.k && q.s), 700), freighter: nearest((s?.tr ?? []).filter((q) => q.k), 1300), lure: drone?.q ? nearest([drone], 500) : null, drone: !!riding && riding.f >= 1, ride: !!(play.chase && !play.chase.missile && !play.chase.anti && !play.chase.mine && play.chase.at === t),
+    quiet: me?.alive ? me.qp : 0, whale: nearest((s?.tr ?? []).filter((q) => !q.k && q.s), 1700), freighter: nearest((s?.tr ?? []).filter((q) => q.k), 1300), lure: drone?.q ? nearest([drone], 500) : null, drone: !!riding && riding.f >= 1, ride: !!(play.chase && !play.chase.missile && !play.chase.anti && !play.chase.mine && play.chase.at === t),
   });
 
   // Drop the quality once if this computer cannot keep up. One long pause, such as a window that was covered, does not count.

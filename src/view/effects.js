@@ -334,7 +334,7 @@ export function createEffects(scene, terrain) {
       burst('fire', 16, x, y - 5, z, 9, 3, 0.25, { growth: 1.6, spread: 2 });
       for (let i = 0; i < (big ? 260 : 130); i++) { const a = Math.random() * 6.28, v = rand(8, 34) * (big ? 1.7 : 1); emit('smoke', x + Math.cos(a) * 2, rand(0.5, Math.max(1, y)), z + Math.sin(a) * 2, Math.cos(a) * v, rand(0, 5), Math.sin(a) * v, rand(3, 7), rand(7, 14), 2.6, 0.55); }
     },
-    ping(x, y, z, own, reach = 1300) { shell(x, y, z, own ? 0x8fd0ff : 0xff6a4a, { radius: reach, time: reach / WAVE_SPEED, start: 8, power: 4, strength: own ? 0.24 : 0.42 }); },
+    ping(x, y, z, own, reach = 1300) { shell(x, y, z, own === 'whale' ? 0x9fe8d8 : own ? 0x8fd0ff : 0xff6a4a, { radius: reach, time: reach / WAVE_SPEED, start: 8, power: 4, strength: own ? 0.24 : 0.42 }); },
     update(dt, height, fov, under, steps) {
       cloud.update(dt, under, steps);
       shared.uScale.value = height / (2 * Math.tan((fov * Math.PI) / 360));

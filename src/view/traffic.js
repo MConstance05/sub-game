@@ -101,7 +101,7 @@ const WHALE = 7; // half its length
 let whale;
 function buildWhale() {
   const N = 60, M = 32, pos = [], col = [], uv = [], idx = [], dark = new THREE.Color(0x23282c), pale = new THREE.Color(0xa9aca6), c = new THREE.Color();
-  const girth = (u) => Math.max(0.02, (1.62 * Math.min(1, (u / 0.3)) ** 0.4) * (u < 0.36 ? 1 : mix(1, 0.13, ((u - 0.36) / 0.64) ** 1.15)));
+  const girth = (u) => Math.max(0.02, u < 0.36 ? 1.62 * Math.sin((u / 0.36) * Math.PI / 2) ** 0.52 : mix(1.62, 0.2, step(0.36, 1.08, u) ** 0.9));
   for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) {
     const u = i / N, a = (j / M) * Math.PI * 2, r = girth(u), s = Math.sin(a), k = Math.cos(a), below = Math.max(0, -k); // a runs from the back, round
     const pleat = u < 0.55 && u > 0.03 ? below ** 0.6 * 0.035 * Math.sin(a * 34) * step(0.55, 0.42, u) * step(0.03, 0.1, u) : 0, jaw = u < 0.3 ? below * 0.2 * step(0.02, 0.2, u) : 0;
@@ -133,8 +133,8 @@ function buildWhale() {
   whale = { body, fins: fins.done(), mat };
   return whale;
 }
-export function createWhale() {
-  const k = whale ?? buildWhale(), g = new THREE.Group();
+export function createWhale(grown = 1.25) { // a big one is 17 m long
+  const k = whale ?? buildWhale(), g = new THREE.Group(); g.scale.setScalar(grown || 1);
   g.add(new THREE.Mesh(k.body, k.mat), new THREE.Mesh(k.fins, k.mat));
   g.rotation.order = 'YXZ'; return g;
 }

@@ -1174,7 +1174,7 @@ test('a silent submarine with its engine stopped is only detected within 80 m', 
 test('whales and ships sound like submarines until they are identified, and cannot be mistaken afterwards', () => {
   const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: real, random: seeded(5), traffic: true });
   g.time = 0;
-  assert.equal(g.traffic.filter((q) => q.kind === 'ship').length, 2); assert.equal(g.traffic.filter((q) => q.kind === 'whale').length, 3);
+  assert.equal(g.traffic.filter((q) => q.kind === 'ship').length, 2); assert.equal(g.traffic.filter((q) => q.kind === 'whale').length, 4);
   const a = g.subs.get('a'), ship = g.traffic.find((q) => q.kind === 'ship');
   Object.assign(g.subs.get('b'), { x: -a.x, z: -a.z });
   run(g, 1);
@@ -1255,4 +1255,13 @@ test('the guidance wire runs out after 800 m, and then a decoy can fool the torp
   run(g, 25, () => { if (!t.wire && !end) end = t.run; ended += g.takeEvents().filter((e) => e.ev.e === 'wireCut' && e.ev.end).length; });
   assert.ok(end >= 800 && end < 805, `${end}`); assert.equal(ended, 1); assert.ok(!t.dead);
   g.input('a', { fish: t.id, frud: 1 }); const h = t.hdg; run(g, 1); assert.ok(Math.abs(wrapAngle(t.hdg - h)) < 0.05);
+});
+
+test('a whale gives itself away with a sonar pulse now and then, and jumps', () => {
+  const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: real, random: seeded(8), traffic: true }); g.time = 0;
+  const w = g.traffic.find((q) => q.kind === 'whale'), a = g.subs.get('a'); g.traffic = [w]; Object.assign(a, { x: w.x + 1200, z: w.z });
+  w.pulse = 1; run(g, 0.5); assert.ok(!g.snapshotFor('a').tr.some((q) => q.pl)); run(g, 1); assert.equal(g.snapshotFor('a').tr[0].pl, 1); assert.ok(g.takeEvents().some((e) => e.ev.e === 'whalePulse' && e.to.has('a')));
+  run(g, 14); assert.ok(!g.snapshotFor('a').tr.some((q) => q.pl));
+  let high = -99, spouts = 0; run(g, 500, () => { high = Math.max(high, w.y); spouts += g.takeEvents().filter((e) => e.ev.e === 'spout').length; assert.ok(Number.isFinite(w.x + w.y + w.z)); });
+  assert.ok(high > 2 && high < 9, `${high}`); assert.ok(spouts > 4 && spouts < 40, `${spouts}`);
 });

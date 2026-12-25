@@ -6,8 +6,9 @@ import { clamp } from '../sim/constants.js';
 import { shared } from './water.js';
 import { WAVE_SPEED, LOOK } from './sonar.js';
 import { createSubmarine, createTorpedo } from './submarine.js';
+import { createWhale } from './traffic.js';
 
-const SUBS = 3, FISH = 16; // the most of each that can be lit at once
+const SUBS = 3, FISH = 16, WHALES = 4; // the most of each that can be lit at once
 const REGAIN = 45; // a print this close to its submarine catches hold of it again
 
 // Points spread evenly over everything a model is made of
@@ -68,9 +69,9 @@ const paint = (full, least) => new THREE.ShaderMaterial({
 
 export function createEchoes(scene, terrain, sonar) {
   // Rubber tiles soak up most of a ping, so a hull answers with few points for its size
-  const subShape = cover(createSubmarine(), 2200), fishShape = cover(createTorpedo(), 700);
+  const subShape = cover(createSubmarine(), 2200), fishShape = cover(createTorpedo(), 700), whaleShape = cover(createWhale(false), 1500);
   const make = (geo, full, least) => { const o = new THREE.Points(geo, paint(full, least)); o.frustumCulled = false; o.renderOrder = 6; o.visible = false; scene.add(o); return o; };
-  const free = { s: Array.from({ length: SUBS }, () => make(subShape, 230, 0.02)), t: Array.from({ length: FISH }, () => make(fishShape, 110, 0.4)) };
+  const free = { s: Array.from({ length: SUBS }, () => make(subShape, 230, 0.02)), t: Array.from({ length: FISH }, () => make(fishShape, 110, 0.4)), q: Array.from({ length: WHALES }, () => make(whaleShape, 160, 0.12)) };
   const lit = new Map(); // key of the object -> its print
   let ping = null; // your own latest one
 
@@ -97,6 +98,8 @@ export function createEchoes(scene, terrain, sonar) {
       q.next = { pose, from: wave.from, start: wave.start, at: wave.start + Math.max(0, d - 60) / WAVE_SPEED, power: 1.7 - 0.5 * Math.min(1, d / 2600) };
       lit.set(key, q);
     },
+    // A whale's own pulse lights up the side of it that you see. It wears off in `seconds`
+    whale(id, eye, seconds) { lit.set('q' + id, { ...(lit.get('q' + id) ?? { o: null }), fresh: true, from: eye.clone(), start: shared.uTime.value - 60, until: shared.uTime.value + seconds, last: seconds }); },
     drop: (id) => drop('s' + id),
     // `objects` holds what is drawn just now, and `worn` how far the host says each submarine's print has faded
     update(objects, worn = []) {
@@ -114,7 +117,13 @@ export function createEchoes(scene, terrain, sonar) {
       }
       for (const [key, q] of [...lit]) {
         const real = objects.get(key);
-        if (key[0] === 't') {
+        if (key[0] === 'q') {
+          if (now > q.until || (!real && !q.fresh)) { drop(key); continue; }
+          if (!real) continue;
+          if (q.fresh) { q.fresh = false; q.start = real.position.distanceTo(q.from) / -WAVE_SPEED + now; if (!light(key, q, 2.6)) continue; }
+          q.o.position.copy(real.position); q.o.quaternion.copy(real.quaternion); q.o.scale.copy(real.scale); aim(q);
+          q.o.material.uniforms.uWorn.value = clamp(1 - (q.until - now) / q.last, 0, 1);
+        } else if (key[0] === 't') {
           if (!real) { drop(key); continue; }
           q.o.position.copy(real.position); q.o.quaternion.copy(real.quaternion);
           q.o.material.uniforms.uWorn.value = clamp(sonar.worn - q.born, 0, 1);

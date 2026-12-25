@@ -11,6 +11,7 @@ import { createWaterline } from './waterline.js';
 import { createSonar } from './sonar.js';
 import { createDrone } from './drone.js';
 import { createShip, createWhale } from './traffic.js';
+const createCow = () => createWhale(1.05), createCalf = () => createWhale(0.55);
 import { createArray } from './array.js';
 import { createMine } from './mine.js';
 import { createSurvey } from './survey.js';
@@ -163,7 +164,15 @@ export class Stage {
   // A cargo ship with its bow wave and wake, or a whale
   drawTraffic(q, seen, dt) {
     const p = this.camera.position, far = Math.hypot(q.x - p.x, q.z - p.z), fx = this.effects, sin = Math.sin(q.h), cos = Math.cos(q.h), j = (k) => (Math.random() - 0.5) * k;
-    if (!q.k) { if (far < 700) { const o = this.place('q' + q.i, createWhale, q, seen); if (q.y > -3) o.position.y += waveHeight(q.x, q.z, this.time) * 0.4; } return; }
+    if (!q.k) { if (far > (q.pl ? 2600 : p.y < 0 ? 800 : 1500)) return;
+      const o = this.place('q' + q.i, createWhale, q, seen), u = o.userData, wash = q.y > -3 && q.y < 0 ? waveHeight(q.x, q.z, this.time) * 0.4 : 0; o.position.y += wash;
+      if (q.y > -1) { o.rotation.z = Math.min(1.6, (u.roll = (u.roll ?? 0) + dt * 0.8)); for (let n = 160 * dt; Math.random() < n; n--) fx.emit('spray', q.x + j(5), Math.max(0.2, q.y - 3 + j(3)), q.z + j(5), j(3), 1 + j(3), j(3), 0.5 + Math.random() * 0.8, 1.3, 1, 0.5); if (!u.up) { u.up = true; fx.splash(q.x, q.z, 0.2); } } else { u.up = false; u.roll = 0; }
+      for (let n = 0; n < (q.c ?? 0); n++) { // the rest of its pod keeps close, each a little behind and to one side
+        const calf = n === 2, s = n % 2 ? -1 : 1, t = this.time * 0.13 + n * 2 + q.i, a = 9 + n * 5 + Math.sin(t) * 3, b = calf ? 4 : s * (9 + Math.cos(t * 0.8) * 2.5), y = Math.min(-1.4, (q.y > -1 ? -4 : q.y) + (calf ? 1.8 : Math.sin(t * 1.3) * 2.5 - 1)), x = q.x - sin * a + cos * b, z = q.z + cos * a + sin * b;
+        this.place('q' + q.i + '.' + n, calf ? createCalf : createCow, { x, y: Math.max(y, this.terrain.heightAt(x, z) + 3), z, h: q.h + Math.sin(t) * 0.07, p: (q.y > -1 ? 0 : q.p) + Math.cos(t * 1.3) * 0.05 }, seen);
+      }
+      return;
+    }
     if (p.y < 0 && far > 900) return; // lost in the murk
     const o = this.place('q' + q.i, createShip, q, seen); o.userData.animate(dt);
     o.position.y = Math.sin(this.time * 0.45 + q.i) * 0.35; o.rotation.x = Math.sin(this.time * 0.38 + q.i) * 0.006; o.rotation.z = Math.sin(this.time * 0.5 + q.i * 2) * 0.012;
@@ -176,6 +185,8 @@ export class Stage {
       if (p.y < 2 && Math.random() < 0.7) fx.emit('bubble', q.x - sin * (91 + j(3)) + cos * j(6), -6 + j(6), q.z + cos * (91 + j(3)) + sin * j(6), j(1.5) - sin * 2, 0.7, j(1.5) + cos * 2, 0.15 + Math.random() * 0.5, 4 + Math.random() * 4, 0.5, 0.5);
     }
   }
+  // The sonar pulse of a whale: a ring through the water, and points of light on the animal
+  whalePulse(e) { this.effects.ping(e.x, e.y, e.z, 'whale', 520); this.echoes.whale(e.i, this.camera.position, 12); }
   // A whale breathing out: a tall soft plume that drifts off
   spout(x, z) { for (let i = 0; i < 70; i++) { const h = Math.random(); this.effects.emit('mist', x + (Math.random() - 0.5) * 0.8, 0.8 + h * 2.5, z + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 1.6 + 0.8, 3 + h * 7, (Math.random() - 0.5) * 1.6, 0.5 + Math.random() * 0.9, 1.6 + Math.random() * 1.8, 1.1, 0.22); } }
 

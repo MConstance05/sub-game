@@ -406,6 +406,10 @@ export class Hud {
       g.globalAlpha = 1;
     }
 
+    for (const q of state?.tr ?? []) if (q.pl) { // a whale that has just given itself away
+      stage.project(q.x, q.y, q.z, p); if (!p.on) continue;
+      g.strokeStyle = CALM; g.lineWidth = 1.6; g.beginPath(); g.ellipse(p.x, p.y, 13, 7, 0, 0, 7); g.stroke(); text(`${q.c ? 'Whales' : 'Whale'} ${km(Math.hypot(q.x - from.x, q.y - from.y, q.z - from.z))}`, p.x, p.y + 21, CALM, 13, 500);
+    }
     for (const q of state?.mn ?? []) { // your own mines, and any you know only roughly
       if (!(q.o || q.l === 1)) continue;
       stage.project(q.x, q.y, q.z, p);
