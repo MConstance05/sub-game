@@ -252,7 +252,7 @@ export class Game {
     const side = tube % 2 ? 1 : -1, at = inTube(tube); openPort(s, 't' + tube, HOLD.tube);
     this.missiles.push({
       id: this.nextId++, owner: s.id, capsule: true, phase: 0, stage: 0, t: 0, v: TOMAHAWK.eject + Math.max(0, s.v), hdg: s.hdg + side * SPLAY, pitch: s.pitch, ...outAt(s, at), at, hold: HOLD.tube, turned: side * SPLAY,
-      tx: s.x + dx * k, tz: s.z + dz * k, ty: clamp(-(Number.isFinite(m.depth) ? m.depth : 40), -400, -2), lock: this.whoIs(s, m.lock), ship: this.shipNamed(s, m.lock),
+      tx: s.x + dx * k, tz: s.z + dz * k, ty: clamp(-(Number.isFinite(m.depth) ? m.depth : 40), -K.dives, -2), lock: this.whoIs(s, m.lock), ship: this.shipNamed(s, m.lock),
     });
     this.emit({ e: 'launch', x: r1(s.x), z: r1(s.z), own: s.id }, this.hearing(s, 1800, true));
   }
@@ -1270,7 +1270,7 @@ export class Game {
   }
 
   // A Tomahawk's own seeker finds boats on the surface, and close by those at periscope depth. Fired at a target,
-  // it looks only for that one, however deep it is. Fired without, it takes the nearest.
+  // it looks only for that one, down to the depth it can reach. Fired without, it takes the nearest.
   tomahawkSeeks(m) {
     const K = TOMAHAWK;
     if (m.y < 15 || (m.looked !== undefined && m.t - m.looked < 0.4)) return;
@@ -1284,22 +1284,22 @@ export class Game {
     }
     let best = null, range = Infinity;
     for (const s of this.boats()) {
-      if (!s.alive || this.sameSide(s.id, m.owner) || (m.lock && m.lock !== s.id)) continue;
+      if (!s.alive || this.sameSide(s.id, m.owner) || (m.lock && m.lock !== s.id) || -s.y > K.dives + 3) continue;
       const d = Math.hypot(s.x - m.x, s.z - m.z), see = m.lock || -s.y <= K.awash ? K.seeSurfaced : this.mastUp(s) ? K.seeMast : 0;
       if (d < see && d < range && !this.terrain.lineBlocked(m.x, m.y, m.z, s.x, 6, s.z)) { best = s; range = d; }
     }
     if (!best) return;
-    m.flight = planHoming(m, { x: best.x, y: best.y, z: best.z, vx: Math.sin(best.hdg) * best.v, vz: -Math.cos(best.hdg) * best.v }, this.terrain);
+    m.flight = planHoming(m, { x: best.x, y: Math.max(best.y, -K.dives), z: best.z, vx: Math.sin(best.hdg) * best.v, vz: -Math.cos(best.hdg) * best.v }, this.terrain);
     m.tx = m.flight.end.x; m.tz = m.flight.end.z;
     if (!m.homing) { m.homing = true; m.lock = best.id; this.emit({ e: 'seekerLock' }, [m.owner]); }
   }
 
-  // Once in the sea it goes for the boat it was after, or for any that is close by, at any depth. Hugging the sea floor hides you, silent running helps
+  // Once in the sea it goes for the boat it was after, or for any that is close by, as deep as it can go. Hugging the sea floor hides you, silent running helps
   tomahawkSwims(m) {
     const K = TOMAHAWK; if (m.ship || (m.looked !== undefined && m.flight.under && m.t - m.flight.under.t0 < 0.2)) return;
     let best = null, range = Infinity;
     for (const s of this.boats()) {
-      if (!s.alive || this.sameSide(s.id, m.owner) || (m.homing && m.lock !== s.id) || this.lyingLow(s)) continue;
+      if (!s.alive || this.sameSide(s.id, m.owner) || -s.y > K.dives + 3 || (m.homing && m.lock !== s.id) || this.lyingLow(s)) continue;
       const d = this.hullPoint(s, m.x, m.y, m.z).d; if (d < K.near * (m.homing ? 2 : 1 - 0.5 * s.quiet) && d < range && !this.terrain.lineBlocked(m.x, m.y, m.z, s.x, s.y, s.z)) { best = s; range = d; }
     }
     if (!best) return;

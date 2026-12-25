@@ -1248,12 +1248,12 @@ test('a Tomahawk fired at a spot locks on to a surfaced boat within 800 m, one a
   }
 });
 
-test('a Tomahawk sent at a locked target follows it at any depth, also when it turns away', () => {
-  for (const y of [-60, -150]) {
+test('a Tomahawk sent at a locked target follows it when it turns away, but not deeper than it can dive', () => {
+  for (const [y, hit] of [[-20, true], [-58, true], [-90, false], [-160, false]]) {
     const { g, a, b } = duel({ distance: 1800 }); a.load = 1; Object.assign(b, { y, orderY: y, hdg: 1, v: 8, thr: 4 });
-    g.action('a', { a: 'torpedo', x: b.x + 300, z: b.z, depth: -y, lock: 'b' }); const m = g.missiles[0]; let turned = false;
-    run(g, 50, () => { if (g.time < 12) b.rudCmd = 1; else b.rudCmd = 0; turned ||= m.homing; });
-    assert.ok(turned); assert.ok(b.hull < 60, `${y} ${b.hull}`);
+    g.action('a', { a: 'torpedo', x: b.x + 300, z: b.z, depth: -y, lock: 'b' }); const m = g.missiles[0]; let turned = false, low = 0;
+    run(g, 50, () => { if (g.time < 12) b.rudCmd = 1; else b.rudCmd = 0; turned ||= !!m.homing; low = Math.min(low, m.y); });
+    assert.equal(turned, hit); assert.equal(b.hull < 60, hit, `${y} ${b.hull}`); assert.ok(low > -61, `${low}`);
   }
 });
 

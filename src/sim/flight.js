@@ -82,7 +82,7 @@ export function planSwim(m, aim) {
     const ex = aim.x + aim.vx * t, ey = aim.y + aim.vy * t, ez = aim.z + aim.vz * t, d = Math.hypot(ex - x, ey - y, ez - z); if (d < 5 || d > best + 25) break; best = Math.min(best, d);
     const v = 46 + 34 * Math.exp(-(m.t + t) * 1.2), on = d / v, tx = ex + aim.vx * on, tz = ez + aim.vz * on, ty = ey + aim.vy * on, turn = K.swim * dt;
     hdg = wrapAngle(hdg + clamp(wrapAngle(bearingTo(x, z, tx, tz) - hdg), -turn, turn)); pitch += clamp(Math.atan2(ty - y, Math.hypot(tx - x, tz - z)) - pitch, -turn * 1.5, turn * 1.5);
-    x += Math.sin(hdg) * Math.cos(pitch) * v * dt; z -= Math.cos(hdg) * Math.cos(pitch) * v * dt; y = Math.min(-0.5, y + Math.sin(pitch) * v * dt);
+    x += Math.sin(hdg) * Math.cos(pitch) * v * dt; z -= Math.cos(hdg) * Math.cos(pitch) * v * dt; y = clamp(y + Math.sin(pitch) * v * dt, -K.dives, -0.5);
   }
   return { t0: m.t, step: dt, way };
 }

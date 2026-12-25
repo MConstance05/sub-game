@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 47;
+export const PROTOCOL = 48;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -130,8 +130,9 @@ export const TOMAHAWK = {
   aim: 130, // aiming with the view raised by this much, in metres
   boost: 1.3, push: 2.1, // seconds the booster burns above the water, and then the second stage
   low: 60, clear: 40, dive: 0.75, // cruising height, height over land, and how steep the dive at the end is
-  // Its own seeker: how far away it locks on to a boat on the surface, and to one at periscope depth. The one it was sent at it finds at any depth
-  seeSurfaced: 800, seeMast: 300, awash: 9, turn: 0.8, chase: 25, near: 150, swim: 0.95, last: 6, // `awash`: this shallow counts as surfaced; how fast it turns, and how long it can chase. In the sea it finds any boat this `near`, turns by `swim` and runs on for `last` seconds at most
+  // Its own seeker: how far away it locks on to a boat on the surface, and to one at periscope depth. The one it was sent at it finds down to `dives` metres,
+  // which is as deep as it goes itself. There it goes off
+  seeSurfaced: 800, seeMast: 300, awash: 9, turn: 0.8, chase: 25, dives: 60, near: 150, swim: 0.95, last: 6, // `awash`: this shallow counts as surfaced; how fast it turns, and how long it can chase. In the sea it finds any boat this `near`, turns by `swim` and runs on for `last` seconds at most
 };
 // Ballistic missiles, from the two bays behind the sail (practice uses them in turn), aimed at a spot on the map. The door opens at once and the missile
 // leaves `prepare` seconds after the order, if the boat stays shallow. It goes off as a nuclear blast on the surface
