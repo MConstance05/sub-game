@@ -11,7 +11,7 @@ const DEPTH_MAX = 440;
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
 
 const SLOTS = [
-  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Missile'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone. N turns its fake submarine noise on or off, O whether it attacks mines'], ['mine', '5', 'Sonar mine'], ['anti', '6', 'Anti-missile missile. Z turns auto fire on or off'], ['icbm', '7', 'Nuclear missile for the surface, aimed on the map'], ['deep', 'U', 'Nuclear missile that sinks and goes off deep under water, aimed on the map'], ['rockets', '8', 'Canister launcher: twelve explosive canisters, only on the surface'],
+  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Missile'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone. N turns its fake submarine noise on or off, Y whether it attacks mines'], ['mine', '5', 'Sonar mine'], ['anti', '6', 'Anti-missile missile. Z turns auto fire on or off'], ['icbm', '7', 'Nuclear missile for the surface, aimed on the map'], ['deep', 'U', 'Nuclear missile that sinks and goes off deep under water, aimed on the map'], ['rockets', '8', 'Canister launcher: twelve explosive canisters, only on the surface'],
   ['ping', 'F', 'Active ping'], ['array', 'H', 'Towed sonar array'], ['quiet', 'Q', 'Silent running'], ['repair', 'R', 'Damage control'], ['blow', 'B', 'Emergency surface'], ['plunge', 'L', 'Emergency dive: floods the ballast tanks and sinks to 150 m. L again levels off'],
 ];
 
@@ -378,7 +378,7 @@ export class Hud {
       draw(3.4, 'rgba(4,14,20,0.7)'); draw(1.5, on ? '#ffe08a' : '#e9f1f3'); g.lineWidth = 1;
       const over = this.overScan(), overRam = this.overRam();
       g.font = `600 16px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      for (const [B, lit, hot, col, text] of [[SCAN_BUTTON, on, over, '#ffe08a', `4 · SeaScan ${on ? 'on' : 'off'}`], [RAM_BUTTON, this.ram, overRam, '#ffb27a', `O · Attack mines ${this.ram ? 'on' : 'off'}`]]) {
+      for (const [B, lit, hot, col, text] of [[SCAN_BUTTON, on, over, '#ffe08a', `4 · SeaScan ${on ? 'on' : 'off'}`], [RAM_BUTTON, this.ram, overRam, '#ffb27a', `Y · Attack mines ${this.ram ? 'on' : 'off'}`]]) {
         g.fillStyle = lit ? col : 'rgba(4,14,20,0.8)'; g.fillRect(B.x, B.y, B.w, B.h); g.strokeStyle = lit || hot ? col : 'rgba(233,241,243,0.5)'; g.lineWidth = hot ? 2 : 1; g.strokeRect(B.x, B.y, B.w, B.h);
         g.fillStyle = lit ? '#08141a' : '#e9f1f3'; g.fillText(text, B.x + B.w / 2, B.y + B.h / 2 + 1);
       }
