@@ -25,7 +25,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | 2 | Launch a missile at the locked target (30 m deep or shallower) |
 | 3 | Drop a decoy (a burst of glowing pods that draws torpedoes away) |
 | 4 | Launch the SeaScan drone, then switch between it and your submarine. It maps the sea floor |
-| 5 | Drop a sonar mine. It pings when an enemy comes in range and explodes if they get really close |
+| 5 | Drop a sonar mine. It pings when an enemy comes in range and explodes when they come within 70 m |
 | 7 | Aim the round's one nuclear missile on the map, then click to launch it (30 m or shallower). It leaves 40 seconds later. Press 7 again to call it off |
 | U | The same with the round's one deep nuclear missile. It sinks to just above the sea floor and goes off there. It is deadly to submarines in the deep and does little near the surface, but its wave damages ships and shallow submarines close by |
 | 8 | Canister launcher, on the surface only: twelve explosive canisters at the locked target, or at a spot picked on the map, 250 to 1400 m away |

@@ -1250,12 +1250,21 @@ export class Game {
     if (t.target) this.emit({ e: 'homing' }, [t.target]);
   }
 
+  // What the owner of a decoy did that makes it work less well: too much noise, or going straight on
+  decoyFaults(d) {
+    const s = this.subs.get(d.owner), D = DECOY;
+    if (!s?.alive) return { loud: 0, straight: 0, cost: 0, why: null };
+    const loud = clamp((s.noise - D.loud.from) / (D.loud.to - D.loud.from), 0, 1) * D.loud.cost;
+    const straight = (1 - clamp(Math.max(Math.abs(s.rud), Math.abs(wrapAngle(s.hdg - d.h)) / D.straight.turn), 0, 1)) * D.straight.cost;
+    return { loud, straight, cost: loud + straight, why: Math.max(loud, straight) > 0.04 ? (loud >= straight ? 'loud' : 'straight') : null };
+  }
+
   // How likely a torpedo is to fall for a decoy, and what its owner did that counted most against it
   decoyChance(t, d) {
     const s = this.subs.get(d.owner), D = DECOY;
     if (!s?.alive) return { chance: D.best };
-    const part = (v, { from, to, cost }) => clamp((v - from) / (to - from), 0, 1) * cost, away = Math.hypot(s.x - t.x, s.y - t.y, s.z - t.z);
-    const costs = { late: part(away, D.late), loud: part(s.noise, D.loud), straight: (1 - clamp(Math.max(Math.abs(s.rud), Math.abs(wrapAngle(s.hdg - d.h)) / D.straight.turn), 0, 1)) * D.straight.cost };
+    const { loud, straight } = this.decoyFaults(d), away = Math.hypot(s.x - t.x, s.y - t.y, s.z - t.z);
+    const costs = { late: clamp((away - D.late.from) / (D.late.to - D.late.from), 0, 1) * D.late.cost, loud, straight };
     const why = Object.keys(costs).reduce((a, b) => (costs[b] > costs[a] ? b : a));
     return { chance: Math.max(D.worst, D.best - costs.late - costs.loud - costs.straight), why: costs[why] > 0.04 ? why : null };
   }
@@ -1296,7 +1305,7 @@ export class Game {
 
   // Once in the sea it goes for the boat it was after, or for any that is close by, as deep as it can go. Hugging the sea floor hides you, silent running helps
   tomahawkSwims(m) {
-    const K = TOMAHAWK; if (m.ship || (m.looked !== undefined && m.flight.under && m.t - m.flight.under.t0 < 0.2)) return;
+    const K = TOMAHAWK; if (m.ship || m.decoy || this.tomahawkFooled(m) || (m.looked !== undefined && m.flight.under && m.t - m.flight.under.t0 < 0.2)) return;
     let best = null, range = Infinity;
     for (const s of this.boats()) {
       if (!s.alive || this.sameSide(s.id, m.owner) || -s.y > K.dives + 3 || (m.homing && m.lock !== s.id) || this.lyingLow(s)) continue;
@@ -1306,6 +1315,23 @@ export class Game {
     const under = planSwim(m, { x: best.x, y: best.y, z: best.z, vx: Math.sin(best.hdg) * best.v, vy: best.vy, vz: -Math.cos(best.hdg) * best.v }), end = under.way.at(-1);
     m.looked = m.t; m.flight = { ...m.flight, under, sinkTime: under.t0 + (under.way.length - 1) * under.step }; m.tx = end.x; m.tz = end.z;
     if (!m.homing) { m.homing = true; m.lock = best.id; this.emit({ e: 'seekerLock' }, [m.owner]); }
+  }
+
+  // A decoy can draw it off, but only once it is in the sea. Each decoy gets one chance
+  tomahawkFooled(m) {
+    const K = TOMAHAWK;
+    for (const d of this.decoys) {
+      if (d.age < 1 || d.spent || this.sameSide(d.owner, m.owner) || m.fooledBy?.has(d.id) || (m.lock && m.lock !== d.owner)) continue;
+      if (Math.hypot(d.x - m.x, d.y - m.y, d.z - m.z) > K.near * 2 || this.terrain.lineBlocked(m.x, m.y, m.z, d.x, d.y, d.z)) continue;
+      (m.fooledBy ??= new Set()).add(d.id);
+      const { cost, why } = this.decoyFaults(d);
+      if (this.random() >= K.decoy - cost) { if (m.lock === d.owner) this.emit({ e: 'ignored', why: why ?? 'luck' }, [d.owner]); continue; }
+      const under = planSwim(m, { x: d.x, y: d.y, z: d.z, vx: 0, vy: 0, vz: 0 }), end = under.way.at(-1);
+      m.decoy = d.id; m.flight = { ...m.flight, under, sinkTime: under.t0 + (under.way.length - 1) * under.step }; m.tx = end.x; m.tz = end.z;
+      this.emit({ e: 'fooled' }, [d.owner]);
+      return true;
+    }
+    return false;
   }
 
   moveMissile(m, dt) {

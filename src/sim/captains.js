@@ -147,7 +147,7 @@ function decide(g, s, dt) {
   const C = PRACTICE.captains[s.captain], shots = (g.shots ??= new Map());
   const chaser = g.torpedoes.find((t) => t.target === s.id && Math.hypot(t.x - s.x, t.y - s.y, t.z - s.z) < PRACTICE.decoyRange);
   s.fireCd = Math.max(0, (s.fireCd ?? 0) - dt); s.raidCd = Math.max(0, (s.raidCd ?? 0) - dt);
-  if (chaser && s.decoyCd <= 0 && g.random() < dt * 0.8) g.dropDecoy(s);
+  if (s.decoyCd <= 0 && g.random() < dt * 0.8 && (chaser || g.missiles.some((m) => m.capsule && m.homing && m.lock === s.id && !m.dead))) g.dropDecoy(s);
   const me = choosePrey(g, s, chaser), inbound = watchSky(g, s, dt);
   if (!me) { s.aware = 0; endRaid(s); steer(g, s, null, chaser, dt); if (inbound) comeUp(s); if (!chaser) followLure(g, s, shots); lookAround(g, s, dt); return; }
   // Being shot at gives the shooter away

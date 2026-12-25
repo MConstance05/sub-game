@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 48;
+export const PROTOCOL = 49;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -133,6 +133,8 @@ export const TOMAHAWK = {
   // Its own seeker: how far away it locks on to a boat on the surface, and to one at periscope depth. The one it was sent at it finds down to `dives` metres,
   // which is as deep as it goes itself. There it goes off
   seeSurfaced: 800, seeMast: 300, awash: 9, turn: 0.8, chase: 25, dives: 60, near: 150, swim: 0.95, last: 6, // `awash`: this shallow counts as surfaced; how fast it turns, and how long it can chase. In the sea it finds any boat this `near`, turns by `swim` and runs on for `last` seconds at most
+  // In the sea decoys can fool it, but not as well as they fool a torpedo: `decoy` is the chance at best, less when loud or going straight on. Diving is better
+  decoy: 0.6,
 };
 // Ballistic missiles, from the two bays behind the sail (practice uses them in turn), aimed at a spot on the map. The door opens at once and the missile
 // leaves `prepare` seconds after the order, if the boat stays shallow. It goes off as a nuclear blast on the surface
@@ -249,7 +251,7 @@ export const SCAN = {
 // roughly where the mine is from the first ping, and exactly from the second.
 export const MINE = {
   count: 4, cooldown: 3, arm: 5, near: 150, far: 600, every: 10, hold: 6, error: 130,
-  fuse: 40, damage: 37, blast: 45, // it goes off this close to an enemy's hull, and is wrecked by a blast this close to it
+  fuse: 70, damage: 37, blast: 45, // it goes off this close to an enemy's hull, and is wrecked by a blast this close to it
   seen: 90, // its own light can be made out from here
 };
 // The radio buoy, let go like the real SLOT 281: from down to 150 m, at up to 15 knots. It floats up, puts out an aerial and links the boat with aircraft

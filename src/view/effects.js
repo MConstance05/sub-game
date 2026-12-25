@@ -303,7 +303,7 @@ export function createEffects(scene, terrain) {
         burst('soot', 60, x, y, z, 20, 11, 6, { growth: 2.6, up: 7, alpha: 0.8 }); burst('smoke', 40, x, y, z, 14, 13, 6, { growth: 2.6, up: 6, alpha: 0.5 });
         return;
       }
-      const k = kind === 'missile' ? 1.35 : kind === 'rocket' ? 0.72 : 1;
+      const k = kind === 'missile' || kind === 'mine' ? 1.35 : kind === 'rocket' ? 0.72 : 1;
       flash(x, y, z, 11000 * k, 0.3, 0xe4f4ff);
       emit('glow', x, y, z, 0, 0, 0, 44 * k, 0.16, 0.8, 1);
       shell(x, y, z, 0xbfe6f0, { radius: 210 * k, time: 0.3, start: 5, power: 6, strength: 0.16, ease: 0.8 }); // the shock wave, gone in a blink

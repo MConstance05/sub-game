@@ -8,7 +8,7 @@ import { whole } from '../src/sim/shipwreck.js';
 import { Game } from '../src/sim/game.js';
 import { Room } from '../src/sim/room.js';
 import { Filler } from '../src/net/slim.js';
-import { ROUND, SUB, crushDepthOf, TORPEDO, needleTime, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, LISTEN, ARRAY, THROTTLES, TOMAHAWK, LOADS, bearingTo, wrapAngle } from '../src/sim/constants.js';
+import { ROUND, SUB, crushDepthOf, TORPEDO, needleTime, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, LISTEN, ARRAY, THROTTLES, TOMAHAWK, LOADS, MINE, bearingTo, wrapAngle } from '../src/sim/constants.js';
 
 const real = buildTerrain();
 const flat = { heightAt: () => -400, lineBlocked: () => false };
@@ -588,6 +588,28 @@ test('a mine goes off beside an enemy, never beside its owner', () => {
   assert.equal(g.mines.length, 0);
   assert.ok(b.hull < 70 && b.hull > 55, `${b.hull}`); assert.equal(a.hull, 100);
   assert.equal(evs.find((e) => e.ev.e === 'hit').ev.k, 'mine');
+});
+
+test('a mine goes off 70 m from an enemy hull, not further out, and not through rock', () => {
+  const left = (off, rock) => { const { g, b, m, wait } = mined(off, 0); if (rock) g.terrain = { ...g.terrain, lineBlocked: () => true }; wait(1); return g.mines.length; };
+  const clear = mined(200, 0); clear.wait(0.2, 90); const gap = 90 - clear.g.hullPoint(clear.b, clear.m.x, clear.m.y, clear.m.z).d; // from the middle of the boat to its side
+  assert.equal(left(MINE.fuse + gap + 4), 1); assert.equal(left(MINE.fuse + gap - 4), 0); assert.equal(left(50, true), 1);
+});
+
+test('decoys can fool a Tomahawk, but only once it is in the water', () => {
+  const shot = (decoy, y = -40) => {
+    const { g, a, b } = duel({ distance: 1800, terrain: { heightAt: () => -400, lineBlocked: () => false } }); g.random = () => 0; g.time = 5;
+    Object.assign(a, { y: -50, orderY: -50, load: 1 }); Object.assign(b, { y, orderY: y, v: 0, thr: 1 });
+    g.action('a', { a: 'torpedo', x: b.x, z: b.z, depth: -y, lock: 'b' }); const m = g.missiles[0]; let when = null;
+    for (let i = 0; i < 45 * 30 && !m.dead; i++) {
+      if (decoy && !g.decoys.length && m.phase === 1 && m.flight.T - m.t < 4) { g.action('b', { a: 'decoy' }); Object.assign(g.decoys[0], { x: b.x + 110, z: b.z, v: 0 }); }
+      g.tick(1 / 30); if (when === null && g.takeEvents().some((e) => e.ev.e === 'fooled' && [...e.to].includes('b'))) when = m.phase;
+    }
+    return { hull: b.hull, when };
+  };
+  const plain = shot(false), fooled = shot(true);
+  assert.equal(plain.when, null); assert.ok(plain.hull < 60, `${plain.hull}`);
+  assert.equal(fooled.when, 2); assert.ok(fooled.hull > plain.hull + 20, `${fooled.hull}`);
 });
 
 test('a torpedo locked on a known mine clears it', () => {
