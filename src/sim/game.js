@@ -280,24 +280,25 @@ export class Game {
   }
 
   // ---- ballistic missiles ----------------------------------------------------
-  // The order opens a bay and starts the count. A second order, or diving, calls it off and keeps the missile.
+  // The order starts the count, and the bay opens for the last seconds of it. A second order, or diving, calls it off and keeps the missile.
   fireIcbm(s, m) {
     if (!this.allowed('icbm')) return;
     if (s.bay && !s.bay.gone) { if (m.off) this.shutBay(s); return; }
     if (m.off || s.bay || s.pod || (m.deep ? s.deeps : s.icbms) <= 0 || -s.y > SUB.missileDepth || ![m.x, m.z].every(Number.isFinite)) return;
     if (Math.hypot(m.x - s.x, m.z - s.z) < (m.deep ? DEEPNUKE.minRange : ICBM.minRange) || Math.hypot(m.x, m.z) > WORLD.hardRadius || (m.deep && this.terrain.heightAt(m.x, m.z) > -DEEPNUKE.shallowest)) return;
     s.bay = { n: m.deep ? 1 : 0, ...(m.deep && { deep: true }), t: 0, gone: false, x: m.x, z: m.z, end: 1e9, told: new Set() };
-    this.emit({ e: 'bay' }, [s.id]);
+    this.emit({ e: 'count' }, [s.id]);
   }
-  shutBay(s) { s.bay.gone = true; s.bay.kept = true; s.bay.end = s.bay.t; this.emit({ e: 'bayOff' }, [s.id]); }
+  shutBay(s) { s.bay.gone = true; s.bay.kept = true; s.bay.end = s.bay.open ? s.bay.t : -ICBM.shut; this.emit({ e: 'bayOff' }, [s.id]); }
 
   workBay(s, dt) {
     const b = s.bay;
     b.t += dt;
     if (!b.gone) {
       if (-s.y > ICBM.abort) { this.shutBay(s); return; }
+      if (!b.open && b.t >= ICBM.prepare - ICBM.doors) { b.open = true; this.emit({ e: 'bay' }, [s.id]); }
       // Satellites see the open door, and tell every enemy who has a mast up
-      for (const o of this.subs.values()) if (!b.told.has(o.id) && this.mastUp(o) && !this.sameSide(o.id, s.id)) { b.told.add(o.id); this.emit({ e: 'doors', own: s.id, t: Math.ceil(ICBM.prepare - b.t), ...(b.deep && { dp: 1 }) }, [o.id]); }
+      if (b.open) for (const o of this.subs.values()) if (!b.told.has(o.id) && this.mastUp(o) && !this.sameSide(o.id, s.id)) { b.told.add(o.id); this.emit({ e: 'doors', own: s.id, t: Math.ceil(ICBM.prepare - b.t), ...(b.deep && { dp: 1 }) }, [o.id]); }
       if (b.t >= ICBM.prepare) {
         b.gone = true; b.end = b.t + ICBM.stay;
         const along = ICBM.bays[b.n], x = s.x - Math.sin(s.hdg) * along, z = s.z + Math.cos(s.hdg) * along;
@@ -314,7 +315,7 @@ export class Game {
     if (b.t > b.end + ICBM.shut) s.bay = null;
   }
   // [which bay, how far its door is open, whether the missile has left], for drawing
-  bayOf(s) { const b = s.bay; return b ? { bay: [b.n, r2(clamp(Math.min(b.t / ICBM.open, (b.end + ICBM.shut - b.t) / ICBM.shut), 0, 1)), b.gone && !b.kept ? 1 : 0] } : {}; }
+  bayOf(s) { const b = s.bay; return b?.open ? { bay: [b.n, r2(clamp(Math.min((b.t - ICBM.prepare + ICBM.doors) / ICBM.open, (b.end + ICBM.shut - b.t) / ICBM.shut), 0, 1)), b.gone && !b.kept ? 1 : 0] } : {}; }
 
   // The wave lifts, rolls and carries along whoever is near the surface as it goes by
   ride(s, w, dt) {

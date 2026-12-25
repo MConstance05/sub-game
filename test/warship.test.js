@@ -84,7 +84,7 @@ test('it fires two missiles at a nuke that would hit it, each works about 60% of
     const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: { heightAt: () => -300, lineBlocked: () => false, hit: () => null }, random: rng(k * 91 + 7), war: true }); g.time = 0;
     g.traffic = []; const q = addWarship(g), a = g.subs.get('a'); Object.assign(q, { x: 900, z: 0 }); Object.assign(a, { x: 0, z: 0, y: -15, orderY: -15, v: 0 });
     g.action('a', { a: 'icbm', x: k ? 950 : 1500, z: k ? 60 : 1500 }); let shots = 0, down = false;
-    for (let i = 0; i < 30 * 30; i++) { g.tick(1 / 30); for (const { ev } of g.takeEvents()) { shots += ev.e === 'abm'; down ||= ev.e === 'abmHit'; } }
+    for (let i = 0; i < 30 * 62; i++) { if (i < 1190) Object.assign(q, { x: 900, z: 0 }); g.tick(1 / 30); for (const { ev } of g.takeEvents()) { shots += ev.e === 'abm'; down ||= ev.e === 'abmHit'; } }
     if (!k) { assert.equal(shots, 0); continue; } assert.ok(shots <= 2); fired += shots; if (shots === 1 && down) one++; if (down) both++;
   }
   assert.ok(one > N * 0.4 && one < N * 0.8, `${one}`); assert.ok(both > N * 0.6, `${both}`); assert.ok(fired > N * 1.1);

@@ -133,7 +133,8 @@ export const TOMAHAWK = {
 // leaves `prepare` seconds after the order, if the boat stays shallow. It goes off as a nuclear blast on the surface
 // where it comes down. That reaches `radius` metres across and `safe` metres down.
 export const ICBM = {
-  count: 1, prepare: 8, flight: 20, restock: 60, minRange: 400, radius: 300, safe: 150,
+  count: 1, prepare: 40, doors: 8, flight: 20, // seconds from the order to the launch, and how long before the launch the bay door starts to open
+  restock: 60, minRange: 400, radius: 300, safe: 150,
   damage: 140, edge: 0.8, deep: 0.75, // full damage at the centre, and the share of it lost at the rim and just above the safe depth
   abort: 36, // diving deeper than this before it leaves calls the launch off
   bays: [13.15, 16.35], bore: 1.12, // where the bays are along the hull (stern positive), and the radius of the opening

@@ -945,12 +945,12 @@ function nukeGame(spots) {
 }
 const events = (g, seconds) => { const out = []; for (let i = 0; i < seconds * 30; i++) { g.tick(1 / 30); for (const q of g.takeEvents()) out.push({ at: g.time, ...q.ev, to: q.to }); } return out; };
 
-test('a nuclear missile: 8 seconds of doors, 20 of flight, one a round, from 30 m, and it goes off on the surface', () => {
+test('a nuclear missile: 40 seconds to get ready, 20 of flight, one a round, from 30 m, and it goes off on the surface', () => {
   const g = nukeGame({ a: [0, 0, 40], b: [0, -2000, 20] }), a = g.subs.get('a');
   strike(g, 0, -1900); assert.equal(a.bay, null, 'too deep');
   Object.assign(a, { y: -28, orderY: -28 }); strike(g, 0, -100); assert.equal(a.bay, null, 'too close to itself');
-  strike(g, 0, -1900); const log = events(g, 40), at = (e, k) => log.find((q) => q.e === e && (!k || q.k === k));
-  assert.ok(Math.abs(at('icbm').at - 8) < 0.1, 'leaves after 8 s');
+  strike(g, 0, -1900); const log = events(g, 72), at = (e, k) => log.find((q) => q.e === e && (!k || q.k === k));
+  assert.ok(Math.abs(at('icbm').at - 40) < 0.1, 'leaves after 40 s'); assert.ok(Math.abs(at('bay').at - 32) < 0.1, 'the doors open for the last 8 s');
   const boom = at('boom', 'nuclear'); assert.ok(boom.at - at('icbm').at > 20 && boom.at - at('icbm').at < 22.5, `flew ${boom.at - at('icbm').at}`);
   assert.ok(boom.y === 0 && Math.hypot(boom.x, boom.z + 1900) < 5, 'on the surface, where it was aimed');
   assert.equal(at('icbm').to, null, 'everyone hears it');
@@ -960,7 +960,7 @@ test('a nuclear missile: 8 seconds of doors, 20 of flight, one a round, from 30 
 
 test('the blast sinks near the centre, hurts out to 300 m and spares anyone below 150 m', () => {
   const g = nukeGame({ a: [0, 0, 20], near: [0, -1500, 25], rim: [285, -1500, 25], out: [330, -1500, 5], low: [0, -1510, 155], top: [0, -1790, 4] });
-  strike(g, 0, -1500); g.subs.get('low').thr = 1; for (let i = 0; i < 30 * 31; i++) { g.tick(1 / 30); if (g.time < 28) for (const [id, x, z, d] of [['near', 0, -1500, 25], ['rim', 285, -1500, 25], ['out', 330, -1500, 5], ['low', 0, -1510, 155], ['top', 0, -1790, 4]]) Object.assign(g.subs.get(id), { x, z, y: -d, orderY: -d, v: 0 }); }
+  strike(g, 0, -1500); g.subs.get('low').thr = 1; for (let i = 0; i < 30 * 63; i++) { g.tick(1 / 30); if (g.time < 60) for (const [id, x, z, d] of [['near', 0, -1500, 25], ['rim', 285, -1500, 25], ['out', 330, -1500, 5], ['low', 0, -1510, 155], ['top', 0, -1790, 4]]) Object.assign(g.subs.get(id), { x, z, y: -d, orderY: -d, v: 0 }); }
   const hull = (id) => g.subs.get(id).hull;
   assert.equal(g.subs.get('near').alive, false); assert.ok(hull('rim') < 95 && hull('rim') > 50, `${hull('rim')}`); assert.ok(hull('top') < 95 && g.subs.get('top').alive);
   assert.equal(hull('out'), 100); assert.equal(hull('low'), 100);
@@ -968,7 +968,8 @@ test('the blast sinks near the centre, hurts out to 300 m and spares anyone belo
 
 test('satellites warn those with a mast up that bay doors are opening, and diving calls the launch off', () => {
   const g = nukeGame({ a: [0, 0, 25], up: [2000, 0, 10], down: [-2000, 0, 60] });
-  strike(g, 0, -1500); const log = events(g, 2).filter((q) => q.e === 'doors');
+  strike(g, 0, -1500); assert.equal(events(g, 31).filter((q) => q.e === 'doors').length, 0, 'nothing to see before the doors move'); assert.equal(g.snapshotFor('a').me.bay, undefined);
+  const log = events(g, 3).filter((q) => q.e === 'doors');
   assert.equal(log.length, 1); assert.deepEqual([...log[0].to], ['up']);
   Object.assign(g.subs.get('a'), { y: -40, orderY: -40 }); const later = events(g, 10);
   assert.ok(!later.some((q) => q.e === 'icbm')); assert.equal(g.subs.get('a').icbms, 1); assert.equal(g.subs.get('a').bay, null);
@@ -976,7 +977,7 @@ test('satellites warn those with a mast up that bay doors are opening, and divin
 
 test('nothing shoots down a nuclear missile, and its wave moves boats near the surface without harm', () => {
   const g = nukeGame({ a: [0, 0, 20], b: [600, -1500, 8], c: [-600, -1500, 80] }), b = g.subs.get('b'), c = g.subs.get('c');
-  b.auto = true; strike(g, 0, -1500); events(g, 20); g.action('b', { a: 'anti' }); assert.equal(g.antis.length, 0);
+  b.auto = true; strike(g, 0, -1500); events(g, 52); g.action('b', { a: 'anti' }); assert.equal(g.antis.length, 0);
   assert.equal(g.snapshotFor('b').ml[0].to, undefined, 'only its owner sees where it will land'); assert.ok(g.snapshotFor('a').ml[0].to);
   let roll = 0; const x = b.x, cx = c.x; for (let i = 0; i < 30 * 30; i++) { g.tick(1 / 30); roll = Math.max(roll, Math.abs(b.roll)); }
   assert.ok(b.x > x + 8, `pushed ${b.x - x}`); assert.ok(roll > 0.05, `rolled ${roll}`); assert.equal(b.hull, 100); assert.ok(Math.abs(c.x - cx) < 1);

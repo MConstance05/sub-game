@@ -42,7 +42,7 @@ function choosePrey(g, s, chaser) {
   let best = s.prey && known(s.prey) < Infinity ? s.prey : null, d = best ? known(best) * 0.6 : Infinity;
   for (const o of foes) if (known(o.id) < d) { best = o.id; d = known(o.id); }
   if (chaser && g.subs.get(chaser.owner)?.alive && !g.sameSide(chaser.owner, s.id)) best = chaser.owner;
-  if (best !== s.prey) { s.prey = best; s.aware = 0; s.raid = null; }
+  if (best !== s.prey) { s.prey = best; s.aware = 0; if (!counting(s)) s.raid = null; }
   return best ? g.subs.get(best) : null;
 }
 
@@ -211,7 +211,7 @@ const comeUp = (s) => { s.orderY = Math.max(s.orderY, 6 - ANTI.depth); };
 function raid(g, s, me, gap, seen, chaser, dt) {
   const R = PRACTICE.raid, q = s.raid;
   s.orderY = -R.depth;
-  if ((q.left -= dt) <= 0 || (chaser && !q.big) || q.shots >= PRACTICE.captains[s.captain].salvo || (s.missiles <= 0 && !q.big)) { endRaid(s); return; }
+  if ((q.left -= dt) <= 0 || (chaser && !(q.big && s.bay && s.bay.t > ICBM.prepare - ICBM.doors)) || q.shots >= PRACTICE.captains[s.captain].salvo || (s.missiles <= 0 && !q.big)) { endRaid(s); return; }
   if (!seen || -s.y > SUB.missileDepth || s.missileCd > 0) return;
   const N = PRACTICE.icbm;
   if (q.big === undefined) {
@@ -232,6 +232,7 @@ function raid(g, s, me, gap, seen, chaser, dt) {
   q.shots++; q.left = Math.max(q.left, MISSILE.cooldown + 2);
   gap.next = g.time + PRACTICE.between; // no torpedoes on top of it
 }
+const counting = (s) => s.raid?.big && s.bay && !s.bay.gone; // a nuclear launch under way is seen through
 function endRaid(s) { s.raid = null; } // its captain's usual depth takes over again
 
 // Now and then along its way, and in the path of anyone on its tail
