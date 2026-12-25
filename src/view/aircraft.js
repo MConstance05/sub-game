@@ -54,12 +54,12 @@ const UP = new THREE.Vector3(0, 1, 0), NOSE = new THREE.Vector3(1, 0, 0) /* as t
 export function createHeli() {
   kit ?? build(); const m = airModel('helicopter'); if (!m) return bare();
   const { g, part, turn } = m, hang = new THREE.Group(), line = new THREE.Mesh(kit.cable, kit.wire); let a = 0, b = 0, t = 0;
-  part.main_rotor.add(haze(kit.disc)); part.tail_rotor.add(haze(kit.disk)); part.hellfire_port_2.visible = part.hellfire_starboard_2.visible = false; // it carries two missiles
+  const blurs = [haze(kit.disc), haze(kit.disk)]; part.main_rotor.add(blurs[0]); part.tail_rotor.add(blurs[1]); part.hellfire_port_2.visible = part.hellfire_starboard_2.visible = false; // it carries two missiles
   hang.position.copy(part.cable_top.position); hang.add(line, part.sonar); part.sonar.position.set(0, 0, 0); g.add(hang);
-  g.userData.animate = (dt, out = 0, height = HELI.hover, dead = false, fish = 2, darts = 2, far = 0) => {
-    t += dt; turn('main_rotor', UP, (a = (a + dt * (dead ? 9 : 27)) % 6.28319)); turn('tail_rotor', UP, (b = (b + dt * (dead ? 2 : 41)) % 6.28319)); turn('camera', UP, Math.sin(t * 0.5) * 0.9 + Math.sin(t * 0.17) * 0.6);
+  g.userData.animate = (dt, out = 0, height = HELI.hover, dead = false, fish = 2, darts = 2, far = 0, power = 1) => {
+    t += dt; turn('main_rotor', UP, (a = (a + dt * (dead ? 9 : 27 * power)) % 6.28319)); turn('tail_rotor', UP, (b = (b + dt * (dead ? 2 : 41 * power)) % 6.28319)); turn('camera', UP, Math.sin(t * 0.5) * 0.9 + Math.sin(t * 0.17) * 0.6);
     part.torpedo_port.visible = fish > 1; part.torpedo_starboard.visible = fish > 0; part.hellfire_port_1.visible = darts > 1; part.hellfire_starboard_1.visible = darts > 0; part.details.visible = far < 260;
-    hang.visible = out > 0.005; if (!hang.visible) return;
+    blurs[0].visible = blurs[1].visible = power > 0.5; hang.visible = out > 0.005; if (!hang.visible) return;
     const long = 0.4 + out * (height + HELI.dip - 1.5); line.scale.y = long; part.sonar.position.y = -long; hang.rotation.set(-g.rotation.x, 0, -g.rotation.z); // it hangs straight down however the helicopter leans
   };
   return g;

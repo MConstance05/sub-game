@@ -34,9 +34,9 @@ function addWhale(g) {
 
 export function startTraffic(g) {
   g.traffic = [];
-  for (let i = 0; i < TRAFFIC.ship.count; i++) addShip(g, true);
+  for (let i = 0; i < g.cargo; i++) addShip(g, true);
   for (let i = 0; i < TRAFFIC.whale.count; i++) addWhale(g);
-  if (g.war) addWarship(g);
+  for (let i = 0; i < g.war; i++) addWarship(g);
 }
 
 export function moveTraffic(g, dt) {
@@ -46,8 +46,8 @@ export function moveTraffic(g, dt) {
   }
   const wrecks = g.traffic.filter((q) => q.down);
   g.traffic = g.traffic.filter((q) => q.kind !== 'ship' || (q.down ? wrecks.indexOf(q) >= wrecks.length - 3 : q.left > 0 || q.lost || q.war)); // the last few wrecks stay on the sea floor
-  if (g.traffic.filter((q) => q.kind === 'ship' && !q.war && !q.lost).length < TRAFFIC.ship.count && g.random() < dt / TRAFFIC.ship.wait) addShip(g, false);
-  if (g.war && g.practice && !g.traffic.some((q) => q.war && !q.lost) && (g.warIn = (g.warIn ?? WARSHIP.again) - dt) <= 0) { g.warIn = null; addWarship(g); }
+  if (g.traffic.filter((q) => q.kind === 'ship' && !q.war && !q.lost).length < g.cargo && g.random() < dt / TRAFFIC.ship.wait) addShip(g, false);
+  if (g.war && g.practice && g.traffic.filter((q) => q.war && !q.lost).length < g.war && (g.warIn = (g.warIn ?? WARSHIP.again) - dt) <= 0) { g.warIn = null; addWarship(g); }
   for (const v of g.subs.values()) listen(g, v);
 }
 

@@ -7,6 +7,7 @@ import { ROCKETS, clamp, wrapAngle, bearingTo, rocketTime } from './constants.js
 const SPOTS = [[0.1, 0.05], [0.95, 0.2], [-0.55, 0.8], [0.35, -0.95], [-0.95, -0.25], [0.5, 0.85]], DEPTHS = [100, 45, 80, 60, 25, 95];
 
 export function raisePod(g, s, m) {
+  if (!g.allowed('rockets')) return;
   const R = ROCKETS;
   if (s.pod) { if (s.pod.stage === 'up' && !s.pod.n) lowerPod(g, s); return; } // a second press before it fires puts it away again
   if (s.salvos <= 0 || s.podCd > 0 || -s.y > R.awash || s.bay || ![m.x, m.z].every(Number.isFinite)) return;

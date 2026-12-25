@@ -3,7 +3,7 @@
 import {
   WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, ANTI, DECOY, PING, ICBM, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, systemsAt, nuclearDamage, tideDamage, TIDE, tideAt, ROUND, PRACTICE,
   noiseLevel, clamp, wrapAngle, bearingTo,
-  QUIET, ROCKETS, WIRE, NEEDLE, ARRAY, LISTEN, LOADS, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
+  QUIET, ROCKETS, WIRE, TRAFFIC, NEEDLE, ARRAY, LISTEN, LOADS, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
 } from './constants.js';
 import { startTraffic, moveTraffic, identify, shipAt, shipSeen, afloat, trafficHeard } from './traffic.js';
 import { airKit, airAction, moveAir, blastAir, nukeAir, airSeen } from './air.js';
@@ -21,8 +21,11 @@ const r3 = (v) => Math.round(v * 1000) / 1000;
 const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
 
 export class Game {
-  constructor({ players, terrain, random = Math.random, practice = false, captains = null, ffa = false, traffic = false, war = false }) {
-    this.war = war; // whether a destroyer is on patrol
+  constructor({ players, terrain, random = Math.random, practice = false, captains = null, ffa = false, traffic = false, war = false, targets = practice ? PRACTICE.targets : [], off = [], cargo = TRAFFIC.ship.count }) {
+    this.war = Number(war); // how many destroyers are on patrol
+    this.targets = targets; // the boats that the computer commands
+    this.off = new Set(off); // weapons that nobody may use in this match
+    this.cargo = cargo;
     this.ffa = ffa; // practice where the enemies fight each other as well
     this.captains = captains; // which captain each practice enemy has; picked at random if not given
     this.terrain = terrain;
@@ -46,7 +49,7 @@ export class Game {
     this.over = null; this.traffic = []; this.shells = []; this.buoys = []; this.aircraft = []; this.sams = []; this.chutes = []; this.fires = []; this.shields = [];
     const turn = random() * Math.PI * 2;
     players.forEach((p, i) => this.spawn(p, turn + (i * Math.PI * 2) / players.length));
-    if (practice) for (const t of PRACTICE.targets) this.spawnTarget(t);
+    for (const t of targets) this.spawnTarget(t);
     if (traffic) startTraffic(this);
   }
 
@@ -76,7 +79,7 @@ export class Game {
       id, x, y, z, hdg, pitch: 0, roll: 0, v: 8, vy: 0,
       thr: 2, rudCmd: 0, rud: 0, dive: 0, orderY: y,
       hull: SUB.hull, flood: 0, alive: true, sys: Object.fromEntries(SYSTEMS.map((s) => [s, 0])),
-      tubes: Array(TORPEDO.tubes).fill(0), load: 0, swap: null, tomahawks: TOMAHAWK.count, tomahawkRestock: 0, salvos: ROCKETS.salvos, salvoRestock: 0, podCd: 0, pod: null,
+      tubes: Array(TORPEDO.tubes).fill(0), load: Math.max(0, LOADS.findIndex((k) => this.allowed(k))), swap: null, tomahawks: TOMAHAWK.count, tomahawkRestock: 0, salvos: ROCKETS.salvos, salvoRestock: 0, podCd: 0, pod: null,
       missiles: MISSILE.count, missileCd: 0, icbms: ICBM.count, bay: null, antis: ANTI.count, antiCd: 0, auto: false, flare: 0, decoys: DECOY.count, decoyCd: 0,
       pingCd: 0, sat: 0, satCd: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0,
       noise: 0.1, transient: 0, quietOn: false, quiet: 0, strain: 0, steer: null, arrayOn: false, array: 0, arrayCd: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, crushTick: 0, scars: [], prints: new Map(), scanCd: 0, mines: MINE.count, mineCd: 0, ...airKit(),
@@ -91,9 +94,12 @@ export class Game {
 
   // ---- practice ----------------------------------------------------------
   spawnTarget(t) {
-    const me = this.player();
+    const all = [...this.subs.values()], people = all.filter((s) => !s.target), me = people[0];
     let x = 0, z = 0;
-    for (let k = 0; k < 200; k++) { // ahead of the player if possible, then anywhere around them
+    if (people.length > 1) for (let k = 0; k < 300; k++) { // away from everyone
+      const a = this.random() * Math.PI * 2, d = Math.sqrt(this.random()) * (WORLD.battleRadius - 300), clear = (list, far) => list.every((s) => !s.alive || Math.hypot(s.x - x, s.z - z) > far - k * 3);
+      x = Math.sin(a) * d; z = Math.cos(a) * d; if (this.openWater(x, z) && clear(people, 1200) && clear(all, 500)) break;
+    } else for (let k = 0; k < 200; k++) { // ahead of the player if possible, then anywhere around them
       const a = me.hdg + (this.random() - 0.5) * Math.min(6.28, 0.6 + k * 0.06);
       const d = t.distance * (0.85 + this.random() * 0.3);
       x = me.x + Math.sin(a) * d;
@@ -101,12 +107,18 @@ export class Game {
       if (Math.hypot(x, z) < WORLD.battleRadius - 300 && this.openWater(x, z)) break;
     }
     const s = this.addSub(t.id, x, z, this.random() * Math.PI * 2 - Math.PI);
-    Object.assign(s, { target: t, captain: this.captains?.[PRACTICE.targets.indexOf(t)] ?? pickCaptain(this), course: s.hdg });
+    Object.assign(s, { target: t, captain: t.captain ?? this.captains?.[this.targets.indexOf(t)] ?? pickCaptain(this), course: s.hdg });
     s.thr = PRACTICE.captains[s.captain].thr; s.v = THROTTLES[s.thr].f * SUB.vmax;
   }
 
   player() { return [...this.subs.values()].find((s) => !s.target); }
-  sameSide(a, b) { return a === b || (this.practice && !this.ffa && !!this.subs.get(a)?.target && !!this.subs.get(b)?.target); }
+  // Unless it is every sub for itself, the computer's boats are one side and the players the other
+  sameSide(a, b) {
+    if (a === b) return true;
+    if (this.ffa || !this.targets.length) return false;
+    const p = this.subs.get(a), q = this.subs.get(b); return !!p && !!q && !p.target === !q.target;
+  }
+  allowed(weapon) { return !this.off.has(weapon); }
 
   respawnSunk(dt) {
     for (const s of [...this.subs.values()]) {
@@ -164,6 +176,7 @@ export class Game {
   }
 
   fireTorpedo(s, m) {
+    if (!this.allowed(LOADS[s.load])) return;
     if (LOADS[s.load] === 'tomahawk') { this.fireTomahawk(s, m); return; }
     if (!Number.isFinite(m.hdg)) return;
     const tube = s.tubes.findIndex((t) => t === 0);
@@ -187,7 +200,7 @@ export class Game {
   changeLoad(s) {
     if (s.quietOn || s.quiet > 0) return; // too noisy for silent running
     let next = s.load;
-    do next = (next + 1) % LOADS.length; while (LOADS[next] === 'tomahawk' && s.tomahawks <= 0);
+    do next = (next + 1) % LOADS.length; while (next !== s.load && (!this.allowed(LOADS[next]) || (LOADS[next] === 'tomahawk' && s.tomahawks <= 0)));
     const was = s.swap && this.time - s.swap.at < SWAP.undo ? s.swap : { load: s.load, tubes: [...s.tubes] }; // pressed again quickly it goes on to the next kind
     if (next === s.load) return;
     s.load = next;
@@ -234,6 +247,7 @@ export class Game {
   }
 
   fireMissile(s, m) {
+    if (!this.allowed('missile')) return;
     if (s.missiles <= 0 || s.missileCd > 0 || -s.y > SUB.missileDepth) return;
     if (![m.x, m.z, m.depth].every(Number.isFinite)) return;
     let dx = m.x - s.x, dz = m.z - s.z;
@@ -261,6 +275,7 @@ export class Game {
   // ---- ballistic missiles ----------------------------------------------------
   // The order opens a bay and starts the count. A second order, or diving, calls it off and keeps the missile.
   fireIcbm(s, m) {
+    if (!this.allowed('icbm')) return;
     if (s.bay && !s.bay.gone) { if (m.off) this.shutBay(s); return; }
     if (m.off || s.bay || s.pod || s.icbms <= 0 || -s.y > SUB.missileDepth || ![m.x, m.z].every(Number.isFinite)) return;
     if (Math.hypot(m.x - s.x, m.z - s.z) < ICBM.minRange || Math.hypot(m.x, m.z) > WORLD.hardRadius) return;
@@ -339,6 +354,7 @@ export class Game {
   // Goes for the missile that will reach you first. With none coming your way, the nearest enemy one in range.
   // `auto` only ever fires at missiles that are locked onto you and will come down near you, one shot at a time.
   fireAnti(s, auto = false) {
+    if (!this.allowed('anti')) return;
     if (s.antis <= 0 || s.antiCd > 0 || -s.y > ANTI.depth) return false;
     const row = ANTI.count - s.antis, along = -8 - Math.floor(row / 2) * 1.3, side = row % 2 ? 0.5 : -0.5; // its own small hatch, as in fittings.js
     const x = s.x + Math.sin(s.hdg) * along + Math.cos(s.hdg) * side, z = s.z - Math.cos(s.hdg) * along + Math.sin(s.hdg) * side, y = Math.min(0, s.y + 5.5), wait = -y / ANTI.rise;
@@ -394,6 +410,7 @@ export class Game {
   }
 
   dropDecoy(s) {
+    if (!this.allowed('decoy')) return;
     if (s.decoys <= 0 || s.decoyCd > 0) return;
     if (!this.practice) s.decoys--;
     s.decoyCd = DECOY.cooldown;
@@ -406,6 +423,7 @@ export class Game {
 
   // ---- the SeaScan drone ---------------------------------------------------
   launchDrone(s, m = {}) {
+    if (!this.allowed('scan')) return;
     if (s.scanCd > 0 || this.drones.some((d) => d.owner === s.id)) return;
     const way = s.hdg + SCAN.out; // it needs open water in front of the tube
     if ([65, 85, 110].some((f) => this.terrain.heightAt(s.x + Math.sin(way) * f, s.z - Math.cos(way) * f) > -12)) { this.emit({ e: 'scanNo' }, [s.id]); return; }
@@ -535,6 +553,7 @@ export class Game {
 
   // ---- sonar mines ---------------------------------------------------------
   dropMine(s) {
+    if (!this.allowed('mine')) return;
     if (s.mines <= 0 || s.mineCd > 0) return;
     s.mines--;
     s.mineCd = MINE.cooldown;
@@ -750,6 +769,12 @@ export class Game {
   checkOver() {
     if (this.over || this.practice) return;
     const alive = [...this.subs.values()].filter((s) => s.alive);
+    if (this.targets.length && !this.ffa) { // two sides: it ends when one of them is gone
+      const bots = alive.filter((s) => s.target).length, people = alive.length - bots;
+      if (!bots || !people) this.over = { winner: people ? 'players' : bots ? 'bots' : null, reason: people || bots ? 'last' : 'draw' };
+      else if (this.time >= ROUND.limit) this.over = { winner: null, reason: 'time' };
+      return;
+    }
     if (alive.length === 0) this.over = { winner: null, reason: 'draw' };
     else if (alive.length === 1) this.over = { winner: alive[0].id, reason: 'last' };
     else if (this.time >= ROUND.limit) {
@@ -1346,6 +1371,7 @@ export class Game {
       for (const s of this.subs.values()) {
         if (s === v) continue;
         const c = this.contact(v.id, s.id);
+        if (s.alive && !v.target && !s.target && this.sameSide(v.id, s.id)) c.until = Math.max(c.until, this.time + 2.5); // players on one side tell each other where they are
         if (!s.alive) { c.level = c.solved = 0; continue; }
         const d = Math.hypot(s.x - v.x, s.y - v.y, s.z - v.z);
         const r = this.passiveRange(v, s);
@@ -1399,7 +1425,7 @@ export class Game {
       if (all || c?.level === 2) {
         contacts.push({
           k: s.id, l: 2, x: r2(s.x), y: r2(s.y), z: r2(s.z), h: r3(s.hdg), p: r3(s.pitch), r: r3(s.roll),
-          v: r2(s.v), vy: r2(s.vy), hull: Math.ceil(s.hull), alive: s.alive, cav: s.cav, ...(s.array > 0 ? { ar: r2(s.array) } : {}), fl: s.flood > 0, sc: [...s.scars], ...this.bayOf(s), ...podOf(s), ...(c && this.time - c.drone < 1 ? { dr: 1 } : {}),
+          v: r2(s.v), vy: r2(s.vy), hull: Math.ceil(s.hull), alive: s.alive, ...(me && s.id !== id && this.sameSide(id, s.id) ? { fr: 1 } : {}), cav: s.cav, ...(s.array > 0 ? { ar: r2(s.array) } : {}), fl: s.flood > 0, sc: [...s.scars], ...this.bayOf(s), ...podOf(s), ...(c && this.time - c.drone < 1 ? { dr: 1 } : {}),
         });
       } else if (c?.level === 1 && !(c.sat?.radar && c.sat.until > this.time)) { // a radar fix says more than a bearing
         contacts.push(this.heardAs(c));

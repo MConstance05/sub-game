@@ -5,8 +5,13 @@
 import { WARSHIP, WORLD, TORPEDO, SATELLITE, COVER, PING, clamp, wrapAngle, bearingTo } from './constants.js';
 import { whole } from './shipwreck.js';
 import { identify } from './traffic.js';
+import { sendHawk } from './air.js';
 
 const W = WARSHIP, r0 = Math.round, between = (g, [a, b]) => a + (b - a) * g.random();
+export const warships = (g) => g.traffic.filter((q) => q.war && !q.lost);
+export const isWar = (id) => String(id).startsWith(W.id);
+// Where the wheels of its helicopter stand, on the pad at its stern
+export const padOf = (q) => ({ x: q.x - Math.sin(q.hdg) * W.hawk.pad[0], y: q.y + W.hawk.pad[1], z: q.z + Math.cos(q.hdg) * W.hawk.pad[0] });
 export const warship = (g) => g.traffic.find((q) => q.war && !q.lost) ?? null;
 
 export function addWarship(g) {
@@ -14,9 +19,10 @@ export function addWarship(g) {
     const a = g.random() * 6.283, d = (0.25 + 0.6 * g.random()) * WORLD.battleRadius, x = Math.sin(a) * d, z = -Math.cos(a) * d;
     const far = Math.min(1e4, ...[...g.subs.values()].filter((s) => s.alive).map((s) => Math.hypot(s.x - x, s.z - z)));
     if (far < 1700 - k * 4) continue;
-    const q = { id: g.nextId++, kind: 'ship', war: true, x, y: 0, z, hdg: g.random() * 6.283 - 3.1416, v: W.patrol, left: 1, noise: 0.6, known: new Set(), heard: new Map(), ...whole(), course: 0, rud: 0, goal: null, prey: null, aware: 0, lookIn: 0, pingIn: 8, rocketIn: 0, tubeIn: 0, gunIn: 0, gunAt: 0, rockets: W.rocket.count, cell: 0, datum: null, seen: new Set(), dodge: 0, ciws: [0, 0], shield: W.shield.count };
+    const cid = ['', 2, 3, 4].map((n) => W.id + n).find((c) => !warships(g).some((o) => o.cid === c)); // each has its own ears and answers for its own weapons
+    const q = { id: g.nextId++, cid, kind: 'ship', war: true, x, y: 0, z, hdg: g.random() * 6.283 - 3.1416, v: W.patrol, left: 1, noise: 0.6, known: new Set(), heard: new Map(), ...whole(), course: 0, rud: 0, goal: null, prey: null, aware: 0, lookIn: 0, pingIn: 8, rocketIn: 0, tubeIn: 0, gunIn: 0, gunAt: 0, rockets: W.rocket.count, cell: 0, datum: null, seen: new Set(), dodge: 0, ciws: [0, 0], shield: W.shield.count, hawk: { wait: 0, lost: false } };
     if ([0, 1, 2, 3, 4, 5, 6, 7].some((n) => g.terrain.heightAt(x + Math.sin(n * 0.785) * 160, z - Math.cos(n * 0.785) * 160) > -W.draught - W.room)) continue;
-    q.course = q.hdg; g.contacts.set(W.id, new Map()); g.traffic.push(q); return q;
+    q.course = q.hdg; g.contacts.set(q.cid, new Map()); g.traffic.push(q); return q;
   }
   return null;
 }
@@ -26,7 +32,7 @@ const ears = (q) => ({ x: q.x, y: -5, z: q.z, hdg: q.hdg, v: q.v, quiet: 0, arra
 function listen(g, q, dt) {
   const v = ears(q);
   for (const s of g.subs.values()) {
-    const c = g.contact(W.id, s.id); if (!s.alive) { c.level = c.solved = 0; c.heard = null; continue; }
+    const c = g.contact(q.cid, s.id); if (!s.alive) { c.level = c.solved = 0; c.heard = null; continue; }
     const d = Math.hypot(s.x - q.x, s.y - v.y, s.z - q.z), r = g.passiveRange(v, s), blocked = () => g.terrain.lineBlocked(q.x, v.y, q.z, s.x, s.y, s.z);
     const sight = -s.y < W.gun.awash ? 2600 : g.mastUp(s) ? SATELLITE.spotRange : 0, near = g.sureOf(s);
     if ((d < sight && !g.terrain.lineBlocked(q.x, 14, q.z, s.x, 12, s.z)) || d < Math.min(near, COVER.close) || (d < near && !blocked())) c.until = Math.max(c.until, g.time + 2.5);
@@ -40,8 +46,9 @@ function listen(g, q, dt) {
 const hint = (g, q, x, z) => { q.datum = { x, z, at: g.time }; };
 // A captain who pings tells the destroyer as well
 export function warHears(g, s) {
-  const q = warship(g); if (!q) return;
-  const d = Math.hypot(q.x - s.x, q.z - s.z); if (d < PING.range * 1.8 && !g.terrain.lineBlocked(s.x, s.y, s.z, q.x, -5, q.z)) g.delayed.push({ at: g.time + d / PING.soundSpeed, viewer: W.id, target: s.id, hold: 9 });
+  for (const q of warships(g)) {
+    const d = Math.hypot(q.x - s.x, q.z - s.z); if (d < PING.range * 1.8 && !g.terrain.lineBlocked(s.x, s.y, s.z, q.x, -5, q.z)) g.delayed.push({ at: g.time + d / PING.soundSpeed, viewer: q.cid, target: s.id, hold: 9 });
+  }
 }
 function ping(g, q) {
   const P = W.ping, to = [];
@@ -49,7 +56,7 @@ function ping(g, q) {
     if (!s.alive) continue; const d = Math.hypot(s.x - q.x, s.y + 5, s.z - q.z);
     if (d > P.range * 1.8 || g.terrain.lineBlocked(q.x, -5, q.z, s.x, s.y, s.z)) continue;
     to.push(s.id); identify(g, s.id, q); // nothing else sounds like that
-    if (d < P.range * (g.acrossLayer({ y: -5 }, s) ? 0.75 : 1) * (1 - (1 - COVER.ping) * g.floorCover(s))) g.delayed.push({ at: g.time + (2 * d) / PING.soundSpeed, viewer: W.id, target: s.id, hold: 7 });
+    if (d < P.range * (g.acrossLayer({ y: -5 }, s) ? 0.75 : 1) * (1 - (1 - COVER.ping) * g.floorCover(s))) g.delayed.push({ at: g.time + (2 * d) / PING.soundSpeed, viewer: q.cid, target: s.id, hold: 7 });
   }
   if (to.length) g.emit({ e: 'warPing', x: r0(q.x), y: -6, z: r0(q.z) }, to);
 }
@@ -72,13 +79,15 @@ function steerFor(g, q, a) {
 // Whom it is after: the nearest boat whose place it has worked out
 function choose(g, q) {
   let best = null, low = Infinity;
-  for (const s of g.subs.values()) { const c = g.contact(W.id, s.id); if (!s.alive || !c.heard || c.solved < 0.6 || g.time - c.heard.at > 6) continue; const d = Math.hypot(c.heard.x - q.x, c.heard.z - q.z) * (s.id === q.prey ? 0.7 : 1); if (d < low) { low = d; best = s.id; } }
-  if (best) { q.prey = best; const h = g.contact(W.id, best).heard; hint(g, q, h.x, h.z); }
+  for (const s of g.subs.values()) { const c = g.contact(q.cid, s.id); if (!s.alive || !c.heard || c.solved < 0.6 || g.time - c.heard.at > 6) continue; const d = Math.hypot(c.heard.x - q.x, c.heard.z - q.z) * (s.id === q.prey ? 0.7 : 1); if (d < low) { low = d; best = s.id; } }
+  if (best) { q.prey = best; const h = g.contact(q.cid, best).heard; hint(g, q, h.x, h.z); }
   return best;
 }
 
 export function sailWarship(g, q, dt) {
   if (g.time < 0) return;
+  q.hawk.wait = Math.max(0, q.hawk.wait - dt); if (!q.hawk.lost && q.hits.some((h) => h[2] > W.hawk.pad[0] - h[3] - 5) && !g.aircraft.some((o) => o.home === q)) q.hawk.lost = true; // hit where it stands
+  q.pad = !q.hawk.lost && !g.aircraft.some((o) => o.home === q); // it is standing there
   for (const k of ['rocketIn', 'tubeIn', 'gunIn', 'dodge']) q[k] = Math.max(0, q[k] - dt);
   if ((q.lookIn -= dt) <= 0) { q.lookIn += 0.25; listen(g, q, 0.25); think(g, q); }
   const want = clamp(wrapAngle(q.course - q.hdg) * 2.2, -1, 1); q.rud += clamp(want - q.rud, -dt * 0.8, dt * 0.8);
@@ -91,7 +100,7 @@ export function sailWarship(g, q, dt) {
 function think(g, q) {
   const id = choose(g, q); q.aware = id ? Math.min(20, q.aware + 0.25) : Math.max(0, q.aware - 0.1);
   const was = q.hunting; q.hunting = !!q.datum && g.time - q.datum.at < W.forget; if (q.hunting && !was) q.pingIn = Math.min(q.pingIn, 5);
-  const inbound = g.torpedoes.find((t) => t.ship === q || (!t.dead && t.owner !== W.id && Math.hypot(t.x - q.x, t.z - q.z) < 750 && Math.abs(wrapAngle(bearingTo(t.x, t.z, q.x, q.z) - t.hdg)) < 0.25));
+  const inbound = g.torpedoes.find((t) => t.ship === q || (!t.dead && !isWar(t.owner) && Math.hypot(t.x - q.x, t.z - q.z) < 750 && Math.abs(wrapAngle(bearingTo(t.x, t.z, q.x, q.z) - t.hdg)) < 0.25));
   if (inbound && Math.hypot(inbound.x - q.x, inbound.z - q.z) < 1100 && !g.terrain.lineBlocked(q.x, -5, q.z, inbound.x, inbound.y, inbound.z)) {
     if (!q.hunting) hint(g, q, inbound.x - Math.sin(inbound.hdg) * 500, inbound.z + Math.cos(inbound.hdg) * 500); // it came from over there
     if (q.dodge <= 0) steerFor(g, q, inbound.hdg + (Math.sin(inbound.hdg - q.hdg) > 0 ? -0.35 : 0.35)); // turns its stern to it and runs
@@ -106,31 +115,32 @@ function think(g, q) {
     if (!q.goal || Math.hypot(q.goal.x - q.x, q.goal.z - q.z) < 350) { const a = g.random() * 6.283, d = Math.sqrt(g.random()) * (WORLD.battleRadius - 450); q.goal = { x: Math.sin(a) * d, z: Math.cos(a) * d }; }
     steerFor(g, q, bearingTo(q.x, q.z, q.goal.x, q.goal.z));
   }
+  if (q.hunting && g.time > W.peace && g.time - q.datum.at < 15) { const d = Math.hypot(q.datum.x - q.x, q.datum.z - q.z); if (d > W.hawk.near && d < W.hawk.far) sendHawk(g, q, q.datum); }
   fire(g, q, id);
 }
 
 // ---- weapons ------------------------------------------------------------------------
 function fire(g, q, id) {
-  const s = id && g.subs.get(id), c = s && g.contact(W.id, id), h = c?.heard; if (!s?.alive || !h || g.time < W.peace) { q.aimed = false; return; }
+  const s = id && g.subs.get(id), c = s && g.contact(q.cid, id), h = c?.heard; if (!s?.alive || !h || g.time < W.peace) { q.aimed = false; return; }
   const d = Math.hypot(h.x - q.x, h.z - q.z), b = bearingTo(q.x, q.z, h.x, h.z), sure = c.level === 2;
   gun(g, q, s, sure, d, b);
-  if (q.aware < W.react || c.solved < 1 || g.torpedoes.filter((t) => t.owner === W.id).length + g.rockets.filter((r) => r.war).length >= W.torpedo.most) return;
+  if (q.aware < W.react || c.solved < 1 || g.torpedoes.filter((t) => t.owner === q.cid).length + g.rockets.filter((r) => r.owner === q.cid).length >= W.torpedo.most) return;
   if (d < W.tubes.far && q.tubeIn <= 0) { // over the side, on whichever side the boat is
     const side = Math.sin(b - q.hdg) > 0 ? 1 : -1, out = W.beam / 2 + 6, x = q.x + Math.cos(q.hdg) * side * out - Math.sin(q.hdg) * 30, z = q.z + Math.sin(q.hdg) * side * out + Math.cos(q.hdg) * 30;
-    q.tubeIn = W.tubes.reload; drop(g, x, z, b, h, id); g.emit({ e: 'warTube', i: q.id, sd: side }, g.hearing({ ...q, id: null }, 1800, false)); return;
+    q.tubeIn = W.tubes.reload; drop(g, x, z, b, h, id, q.cid); g.emit({ e: 'warTube', i: q.id, sd: side }, g.hearing({ ...q, id: null }, 1800, false)); return;
   }
   if (d > W.rocket.near && d < W.rocket.far && q.rocketIn <= 0 && q.rockets > 0) {
     const R = W.rocket, T = 2 + d / R.speed, j = () => (g.random() - 0.5) * 2 * R.spread * (sure ? 0.6 : 1.4), x0 = q.x + Math.sin(q.hdg) * 40, z0 = q.z - Math.cos(q.hdg) * 40;
     const tx = h.x + (h.vx ?? 0) * T + j(), tz = h.z + (h.vz ?? 0) * T + j(); if (g.terrain.heightAt(tx, tz) > -25) return;
     q.rocketIn = R.reload * (0.85 + 0.3 * g.random()); q.rockets--; if (g.practice && !q.rockets) q.rockets = R.count;
-    g.rockets.push({ id: g.nextId++, owner: W.id, war: true, x: x0, y: 9, z: z0, x0, z0, tx, tz, T, t: 0, f: 0, hdg: bearingTo(x0, z0, tx, tz), pitch: 1.5, prey: id, deep: h.y < -8 ? h.y : -40 });
+    g.rockets.push({ id: g.nextId++, owner: q.cid, war: true, x: x0, y: 9, z: z0, x0, z0, tx, tz, T, t: 0, f: 0, hdg: bearingTo(x0, z0, tx, tz), pitch: 1.5, prey: id, deep: h.y < -8 ? h.y : -40 });
     q.cell = (q.cell + 5) % 24; g.emit({ e: 'asroc', i: q.id, n: q.cell, x: r0(x0), y: 9, z: r0(z0) }, g.hearing({ ...q, id: null }, 2600, false));
   }
 }
 // A torpedo that comes down from above: from the destroyer, or under a parachute from a helicopter
-export function drop(g, x, z, hdg, h, id, owner = W.id, kind = W.torpedo) {
+export function drop(g, x, z, hdg, h, id, owner, kind = W.torpedo) {
   g.torpedoes.push({ id: g.nextId++, owner, x, y: -3, z, hdg, pitch: -0.5, v: 18, age: 0, run: TORPEDO.enableRun - 40, cmd: hdg, depthY: Math.min(-8, h.y ?? -40), lock: id, mine: null, ship: null, spot: 0, to: null, slope: null, target: null, decoy: null, pod: 0, fooledBy: new Set(), lost: 0, held: 0, wire: false, fast: false, lit: false, harm: kind.harm, until: kind.life });
-  g.emit({ e: 'splash', x: r0(x), z: r0(z), s: 1 }); g.emit({ e: 'warDrop', x: r0(x), z: r0(z), ...(owner !== W.id && { own: owner }) }, g.hearing({ x, y: -5, z }, 1800, false));
+  g.emit({ e: 'splash', x: r0(x), z: r0(z), s: 1 }); g.emit({ e: 'warDrop', x: r0(x), z: r0(z), ...(!isWar(owner) && { own: owner }) }, g.hearing({ x, y: -5, z }, 1800, false));
 }
 // The rocket that carries a torpedo: straight up out of its cell, over in an arc, and a splash where the torpedo comes down
 export function flyTorpedo(g, r, dt) {
@@ -139,15 +149,15 @@ export function flyTorpedo(g, r, dt) {
   r.pitch = Math.atan2(r.y - py, Math.hypot(r.x - px, r.z - pz) || 1e-3);
   if (k < 1 && g.terrain.heightAt(r.x, r.z) <= r.y) return;
   r.dead = true; if (g.terrain.heightAt(r.x, r.z) > 0) { g.boom(r, 'land'); return; }
-  const c = g.contacts.get(W.id)?.get(r.prey), h = c?.heard && g.time - c.heard.at < 15 ? c.heard : { x: r.tx, y: r.deep, z: r.tz };
-  drop(g, r.x, r.z, Math.hypot(h.x - r.x, h.z - r.z) > 40 ? bearingTo(r.x, r.z, h.x, h.z) : r.hdg, { y: r.deep }, r.prey);
+  const c = g.contacts.get(r.owner)?.get(r.prey), h = c?.heard && g.time - c.heard.at < 15 ? c.heard : { x: r.tx, y: r.deep, z: r.tz };
+  drop(g, r.x, r.z, Math.hypot(h.x - r.x, h.z - r.z) > 40 ? bearingTo(r.x, r.z, h.x, h.z) : r.hdg, { y: r.deep }, r.prey, r.owner);
 }
 function gun(g, q, s, sure, d, b) {
   const G = W.gun, up = sure && -s.y <= G.awash && d < G.far && d > G.near; q.aimed = up; if (!up) return;
   const T = d / G.speed + 0.2, x = s.x + Math.sin(s.hdg) * s.v * T, z = s.z - Math.cos(s.hdg) * s.v * T; q.gunWant = wrapAngle(bearingTo(q.x, q.z, x, z) - q.hdg);
   if (q.gunIn > 0 || Math.abs(wrapAngle(q.gunWant - q.gunAt)) > 0.05 || Math.abs(q.gunWant) > 2.55 || g.terrain.lineBlocked(q.x, 14, q.z, s.x, 8, s.z)) return;
   q.gunIn = G.every; const e = () => (g.random() + g.random() - 1) * d * G.spread * 1.6, m = [q.x + Math.sin(q.hdg) * 50 + Math.sin(b) * 9, q.z - Math.cos(q.hdg) * 50 - Math.cos(b) * 9];
-  const o = { x: x + e(), z: z + e(), at: g.time + T }; g.shells.push(o);
+  const o = { x: x + e(), z: z + e(), at: g.time + T, by: q.cid }; g.shells.push(o);
   g.emit({ e: 'gun', i: q.id, x: r0(m[0]), y: 11, z: r0(m[1]), tx: r0(o.x), tz: r0(o.z), t: Math.round(T * 100) / 100 });
 }
 
@@ -181,11 +191,14 @@ export function warArms(g, dt) {
   const G = W.gun;
   g.shells = g.shells.filter((o) => {
     if (o.at > g.time) return true;
-    let hit = false; for (const s of g.subs.values()) if (s.alive && -s.y <= G.awash + 2 && g.hullPoint(s, o.x, Math.min(0, s.y + 4), o.z).d < G.blast) { hit = true; g.strike(s, G.harm, W.id, 'gun', g.random() < 0.12 ? 1 : 0, { x: o.x, y: s.y + 4, z: o.z }); }
+    let hit = false; for (const s of g.subs.values()) if (s.alive && -s.y <= G.awash + 2 && g.hullPoint(s, o.x, Math.min(0, s.y + 4), o.z).d < G.blast) { hit = true; g.strike(s, G.harm, o.by, 'gun', g.random() < 0.12 ? 1 : 0, { x: o.x, y: s.y + 4, z: o.z }); }
     g.emit({ e: 'shell', x: r0(o.x), z: r0(o.z), ...(hit ? { h: 1 } : {}), ...(g.terrain.heightAt(o.x, o.z) > 0 ? { y: r0(g.terrain.heightAt(o.x, o.z)) } : {}) }); return false;
   });
   for (const o of g.shields) flyShield(g, o, dt); g.shields = g.shields.filter((o) => !o.dead);
-  const q = warship(g); if (!q) return;
+  for (const q of warships(g)) defend(g, q, dt);
+}
+function defend(g, q, dt) {
+  const G = W.gun;
   if (!q.aimed) q.gunWant = 0; q.gunAt = wrapAngle(q.gunAt + clamp(wrapAngle((q.gunWant ?? 0) - q.gunAt), -G.turn * dt, G.turn * dt));
   shield(g, q);
   // Two close-in guns. Each takes on one missile at a time, and a gun with a hole where it stood is out of action
@@ -202,7 +215,7 @@ export function warArms(g, dt) {
     }
   }
   for (const t of g.torpedoes) {
-    if (t.fast || t.owner === W.id || t.baited || t.ship !== q || Math.hypot(t.x - q.x, t.z - q.z) > W.lure.from) continue;
+    if (t.fast || isWar(t.owner) || t.baited || t.ship !== q || Math.hypot(t.x - q.x, t.z - q.z) > W.lure.from) continue;
     t.baited = true; if (g.random() < W.lure.chance) { t.ship = null; t.cmd = wrapAngle(t.hdg + (g.random() < 0.5 ? 0.5 : -0.5)); g.emit({ e: 'guarded', k: 'torpedo' }, [t.owner]); }
   }
 }

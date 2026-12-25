@@ -36,11 +36,12 @@ function steerFor(g, s, a) {
 // Whom to hunt. In a free for all that is whoever it hears nearest by, or whoever is shooting at it, and it
 // sticks with them until it loses them or somebody comes much closer
 function choosePrey(g, s, chaser) {
-  if (!g.ffa) { const p = g.player(); return p?.alive ? p : null; }
+  const foes = [...g.subs.values()].filter((o) => !g.sameSide(o.id, s.id));
+  if (!g.ffa && foes.length < 2) { s.prey = foes[0]?.alive ? foes[0].id : null; return s.prey ? foes[0] : null; }
   const known = (id) => { const c = g.contacts.get(s.id).get(id)?.heard; return g.subs.get(id)?.alive && c && g.time - c.at < 12 ? Math.hypot(c.x - s.x, c.z - s.z) : Infinity; };
   let best = s.prey && known(s.prey) < Infinity ? s.prey : null, d = best ? known(best) * 0.6 : Infinity;
-  for (const o of g.subs.values()) if (o !== s && known(o.id) < d) { best = o.id; d = known(o.id); }
-  if (chaser && g.subs.get(chaser.owner)?.alive && chaser.owner !== s.id) best = chaser.owner;
+  for (const o of foes) if (known(o.id) < d) { best = o.id; d = known(o.id); }
+  if (chaser && g.subs.get(chaser.owner)?.alive && !g.sameSide(chaser.owner, s.id)) best = chaser.owner;
   if (best !== s.prey) { s.prey = best; s.aware = 0; s.raid = null; }
   return best ? g.subs.get(best) : null;
 }
@@ -135,7 +136,7 @@ function lookAround(g, s, dt) {
 }
 
 export function command(g, s, dt) {
-  decide(g, s, dt); takeShelter(g, s, dt); captainAir(g, s, g.player(), dt);
+  decide(g, s, dt); takeShelter(g, s, dt); captainAir(g, s, g.subs.get(s.prey), dt);
   // The one that hides runs silent, but not while it flees or has tubes to load or damage to mend
   s.quietOn = s.captain === 'ghost' && !s.dodging && s.thr <= QUIET.throttle && !(s.backing > 0) && !s.tubes.some((t) => t > 0) && !s.flood && !Object.values(s.sys).some((v) => v > 0);
   // It also listens on a towed array, and cuts it loose when it has to run
@@ -164,13 +165,16 @@ function decide(g, s, dt) {
   if (!aware || s.fireCd > 0 || g.time < gap.next) return;
   const open = d < C.range && !g.terrain.lineBlocked(s.x, s.y, s.z, me.x, me.y, me.z);
   // A missile reaches further than a torpedo, and over whatever is in between
-  if (C.missiles > 0 && !chaser && placed && s.missiles > 0 && s.raidCd <= 0 && g.time >= gap.raid && d > PRACTICE.raid.near && d < MISSILE.maxRange && (!open || g.random() < C.missiles)) {
+  const unarmed = !['torpedo', 'needle'].some((k) => g.allowed(k)), rises = g.allowed('missile') ? C.missiles : g.allowed('icbm') ? C.icbm ?? 0 : 0;
+  if (rises > 0 && !chaser && placed && s.missiles > 0 && s.raidCd <= 0 && g.time >= gap.raid && d > PRACTICE.raid.near && d < MISSILE.maxRange && (!open || unarmed || g.random() < C.missiles)) {
     s.raid = { left: PRACTICE.raid.give, shots: 0 };
     s.raidCd = C.raidEvery; gap.raid = g.time + PRACTICE.raid.between; // one boat at a time
     return;
   }
   if (!open || (s.captain === 'ghost' && !placed)) return;
   if (C.needles) s.load = placed && g.random() < C.needles ? LOADS.indexOf('needle') : 0; // it had time to change them since its last shot
+  if (unarmed) return;
+  if (!g.allowed(LOADS[s.load])) s.load = LOADS.indexOf(['torpedo', 'needle'].find((k) => g.allowed(k)));
   const N = torpedoOf(s.load), fast = N === NEEDLE, lead = fast ? needleTime(d, wrapAngle(bearingTo(s.x, s.z, me.x, me.z) - s.hdg)) : d / N.speed, off = (g.random() * 2 - 1) * PRACTICE.aimError * (c.level === 2 ? 1 : 2) * (fast ? 0.4 : 1);
   const x = me.x + Math.sin(me.hdg) * me.v * lead, z = me.z - Math.cos(me.hdg) * me.v * lead, hdg = bearingTo(s.x, s.z, x, z) + off, far = Math.hypot(x - s.x, z - s.z);
   g.fireTorpedo(s, { hdg, depth: -me.y, lock: me.id, ...(fast ? { x: s.x + Math.sin(hdg) * far, y: me.y, z: s.z - Math.cos(hdg) * far } : {}) });
@@ -186,7 +190,7 @@ function followLure(g, s, shots) {
   const [, c] = [...(s.lures ?? [])].find(([id, q]) => q.on && !wise.has(id)) ?? [];
   if (!c) return;
   if (s.captain !== 'ghost') { if (g.time > (s.lookAt ?? 0)) { s.lookAt = g.time + 2; steerFor(g, s, bearingTo(s.x, s.z, c.x, c.z)); } s.thr = Math.max(s.thr, 3); }
-  const id = g.player()?.id, gap = shots.get(id) ?? { next: 0, raid: 0 };
+  const id = s.prey ?? g.player()?.id, gap = shots.get(id) ?? { next: 0, raid: 0 };
   if (g.time < PRACTICE.peace || s.fireCd > 0 || g.time < gap.next || Math.hypot(c.x - s.x, c.z - s.z) > C.range * 0.7 || g.terrain.lineBlocked(s.x, s.y, s.z, c.x, c.y, c.z)) return;
   g.fireTorpedo(s, { hdg: bearingTo(s.x, s.z, c.x, c.z), depth: -c.y });
   s.fireCd = C.reload; gap.next = g.time + PRACTICE.between; shots.set(id, gap);
@@ -218,6 +222,7 @@ function raid(g, s, me, gap, seen, chaser, dt) {
     }
   }
   if (q.big) { if (!s.bay || s.bay.gone) endRaid(s); return; }
+  if (!g.allowed('missile')) { endRaid(s); return; }
   const wait = -s.y / 24 + missileFlightTime(Math.hypot(me.x - s.x, me.z - s.z)) - me.y / SINK, a = g.random() * Math.PI * 2, off = Math.sqrt(g.random()) * R.scatter;
   const x = me.x + Math.sin(me.hdg) * me.v * wait + Math.sin(a) * off, z = me.z - Math.cos(me.hdg) * me.v * wait + Math.cos(a) * off;
   if (Math.hypot(x - s.x, z - s.z) < MISSILE.minRange || hitsLand(g.terrain, planFlight(s.x, s.z, x, z, -me.y), s.x, s.z, x, z)) { endRaid(s); return; }

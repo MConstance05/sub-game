@@ -7,6 +7,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { throughWater } from './seabed.js';
 import { shared } from './water.js';
 import { shipMaterial, damageUniforms, breakable } from './shipdamage.js';
+import { createHeli } from './aircraft.js';
+import { WARSHIP } from '../sim/constants.js';
 import file from '../assets/destroyer.glb?url';
 
 const BOW = -76.5, DZ = 3, NZ = 52, LOW = -6.3, DY = 1.55, NY = 25; // where the width of the hull and the houses on it is measured
@@ -88,6 +90,7 @@ export function createWarship() {
   const part = {}, lids = new THREE.InstancedMesh(k.hatch, k.plain, k.hatches.length), open = new Map(), m4 = new THREE.Matrix4(), turn = new THREE.Matrix4(), q4 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), ON = new THREE.Vector3(1, 0, 0);
   const lidAt = k.hatches.map((m) => new THREE.Vector3().setFromMatrixPosition(m)), lost = new Set(); let halves = null, tail = null;
   for (const o of k.movers) { const c = o.clone(); c.userData = { base: o.quaternion.clone(), a: 0 }; part[o.name] = c; g.add(c); }
+  const hawk = (part.hawk = createHeli()); hawk.position.set(0, WARSHIP.hawk.pad[1], WARSHIP.hawk.pad[0]); g.add(hawk); // its helicopter, while it stands on deck
   const barrel = part.gun_1.getObjectByName('gun_1_barrel'), set = (name, axis, a) => { const o = part[name]; o.quaternion.copy(o.userData.base).multiply(q4.setFromAxisAngle(axis, a)); };
   k.hatches.forEach((m, i) => lids.setMatrixAt(i, m)); lids.frustumCulled = false; g.add(lids);
   const lay = (i, a) => { m4.copy(k.hatches[i]); if (lost.has(i)) m4.scale(new THREE.Vector3(1e-4, 1e-4, 1e-4)); else m4.multiply(turn.makeRotationZ(a)); lids.setMatrixAt(i, m4); lids.instanceMatrix.needsUpdate = true; };
@@ -115,6 +118,7 @@ export function createWarship() {
     for (const [i, t] of open) { const n = t + dt; if (n > 7) { open.delete(i); lay(i, 0); } else { open.set(i, n); if (!halves) lay(i, 1.7 * Math.min(1, n / 0.35, (7 - n) / 1.2)); } }
     for (const [s, name] of [[-1, 'torpedo_tubes_1'], [1, 'torpedo_tubes_2']]) { const o = part[name].userData; if (o.t > 0) { o.t -= dt; o.a += ((o.t > 2 ? 1 : 0) - o.a) * Math.min(1, dt * 1.6); set(name, UP, -s * o.a * 1.2); } }
     for (const n of ['ciws_1', 'ciws_2']) { const o = part[n].userData; if (o.want !== undefined) { o.a += Math.atan2(Math.sin(o.want - o.a), Math.cos(o.want - o.a)) * Math.min(1, dt * 14); set(n, UP, o.a); } }
+    hawk.visible = !!q.hd && far < 2000; if (hawk.visible) hawk.userData.animate(0, 0, 0, false, 2, 2, far, 0);
     const near = far < 900; for (const o of [u.fore, tail?.parent]) if (o) o.userData.details.visible = near; lids.visible = near; if (tail) tail.visible = near;
   };
   u.launch = (n) => open.set(n % 48, 0); // the hatch swings open and shuts again

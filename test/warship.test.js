@@ -81,3 +81,15 @@ test('it fires two missiles at a nuke that would hit it, each works about 60% of
   }
   assert.ok(one > N * 0.4 && one < N * 0.8, `${one}`); assert.ok(both > N * 0.6, `${both}`); assert.ok(fired > N * 1.1);
 });
+test('its helicopter takes off from the pad, hunts, comes back down on the moving ship, and waits before the next flight', async () => {
+  let flew = 0, back = 0, dropped = 0;
+  for (let k = 1; k <= 4; k++) {
+    const m = await meet({ seed: k * 17, away: 1100, y: -70, thr: 3 }), { g, q, b } = m; b.alive = true; q.rockets = 0; let states = new Set(), last = null, jump = 0;
+    for (let i = 0; i < 30 * 330; i++) {
+      m.a.hull = 100; q.hull = 100; g.over = null; g.tick(1 / 30); for (const { ev } of g.takeEvents()) dropped += ev.e === 'heliDrop';
+      const h = g.aircraft.find((o) => o.home === q); if (h) { states.add(h.state); if (last) jump = Math.max(jump, Math.hypot(h.x - last.x, h.y - last.y, h.z - last.z) * 30); last = { x: h.x, y: h.y, z: h.z }; } else { if (last && states.has('land')) { back++; assert.ok(q.hawk.wait > 0); break; } last = null; }
+    }
+    flew += states.has('move'); assert.ok(jump < 100, `${jump}`);
+  }
+  assert.ok(flew >= 3, `flew ${flew}`); assert.ok(back >= 3, `back ${back}`); assert.ok(dropped >= 2, `dropped ${dropped}`);
+});

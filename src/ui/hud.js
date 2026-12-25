@@ -18,6 +18,7 @@ const SLOTS = [
 // What the radio buoy brings, in a short row of its own above the submarine's panel
 const AIR = [['buoy', '9', 'Radio buoy. Links you with aircraft while you are deeper than your mast reaches'], ['plane', '0', 'Radar plane, called to your buoy or to you'], ['heli', 'J', 'Submarine-hunting helicopter, sent to a spot on the map. J again moves it'], ['sam', 'K', 'Surface-to-air missile']];
 
+const SCAN_BUTTON = { x: 30, y: 30, w: 138, h: 32 }; // on the large map
 export class Hud {
   constructor(root, overlay, terrain) {
     this.root = root;
@@ -334,15 +335,18 @@ export class Hud {
       if (tom) { g.strokeStyle = '#ffb27a'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), 9, 0, 7); g.moveTo(X(x) - 14, Y(z)); g.lineTo(X(x) + 14, Y(z)); g.moveTo(X(x), Y(z) - 14); g.lineTo(X(x), Y(z) + 14); g.stroke(); g.lineWidth = 1; } else blast(x, z);
       g.strokeStyle = 'rgba(255,255,255,0.5)'; g.setLineDash([4, 5]); g.beginPath(); g.moveTo(X(me.x), Y(me.z)); g.lineTo(X(x), Y(z)); g.stroke(); g.setLineDash([]);
       g.fillStyle = 'rgba(4,14,20,0.78)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = near ? RED : '#ffb27a'; g.fillText(far ? `Too far. The rockets reach ${km(ROCKETS.maxRange)}` : near ? `Too close to you. Pick a spot at least ${least} m away` : tom ? `Click to send a Tomahawk here, ${km(d)} away · M to cancel` : pod ? `Click to fire six rockets here, ${km(d)} away · 8 to cancel` : `Click to launch the nuclear missile here, ${km(d)} away · 7 to cancel`, w / 2, w - 15);
-    } else if (this.bigMap && me?.alive) { // the pointer for sending the SeaScan somewhere
-      const x = X(this.mapAt.x), y = Y(this.mapAt.z), draw = (width, col) => { g.lineWidth = width; g.strokeStyle = col; g.beginPath(); g.arc(x, y, 7, 0, 7); for (const [i, j] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { g.moveTo(x + i * 4, y + j * 4); g.lineTo(x + i * 12, y + j * 12); } g.stroke(); };
-      draw(3.4, 'rgba(4,14,20,0.7)'); draw(1.5, '#ffe08a'); g.lineWidth = 1;
-      g.fillStyle = 'rgba(4,14,20,0.72)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffe08a'; g.fillText(this.adding ? 'Click to add a stop to the SeaScan route' : state?.tp?.some((t) => t.wr) ? 'Right-click to send your torpedo there · click for the SeaScan · M to close' : 'Click to send your SeaScan there · hold Shift for a route · M to close', w / 2, w - 14);
+    } else if (this.bigMap && me?.alive) { // the pointer. With the SeaScan switched on, a click sends it there
+      const on = this.scanOn, x = X(this.mapAt.x), y = Y(this.mapAt.z), draw = (width, col) => { g.lineWidth = width; g.strokeStyle = col; g.beginPath(); if (on) g.arc(x, y, 7, 0, 7); for (const [i, j] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { g.moveTo(x + i * 4, y + j * 4); g.lineTo(x + i * 12, y + j * 12); } g.stroke(); };
+      draw(3.4, 'rgba(4,14,20,0.7)'); draw(1.5, on ? '#ffe08a' : '#e9f1f3'); g.lineWidth = 1;
+      const B = SCAN_BUTTON, over = this.overScan(); g.fillStyle = on ? '#ffe08a' : 'rgba(4,14,20,0.8)'; g.fillRect(B.x, B.y, B.w, B.h); g.strokeStyle = on || over ? '#ffe08a' : 'rgba(233,241,243,0.5)'; g.lineWidth = over ? 2 : 1; g.strokeRect(B.x, B.y, B.w, B.h); g.lineWidth = 1;
+      g.font = `600 16px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = on ? '#08141a' : '#e9f1f3'; g.fillText(`4 · SeaScan ${on ? 'on' : 'off'}`, B.x + B.w / 2, B.y + B.h / 2 + 1); draw(1.5, on ? '#ffe08a' : '#e9f1f3'); g.lineWidth = 1;
+      g.fillStyle = 'rgba(4,14,20,0.72)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const wired = state?.tp?.some((t) => t.wr); g.fillStyle = on ? '#ffe08a' : '#e9f1f3';
+      g.fillText(over ? `Click to switch SeaScan clicks ${on ? 'off' : 'on'}` : on ? (this.adding ? 'Click to add a stop to the SeaScan route' : 'Click to send your SeaScan there · hold Shift for a route · 4 to stop') : wired ? 'Right-click to send your torpedo there · M to close' : 'Hold the mouse wheel to move the map · M to close', w / 2, w - 14);
     }
   }
   // The way the SeaScan will go: a cross where it ends, and numbered dots on the way
   route(g, X, Y, q) {
-    const stops = [q.to, ...(q.way ?? [])].map(([x, z]) => [X(x), Y(z)]), last = stops.length - 1, next = this.bigMap && this.adding && last < SCAN.stops - 1;
+    const stops = [q.to, ...(q.way ?? [])].map(([x, z]) => [X(x), Y(z)]), last = stops.length - 1, next = this.bigMap && this.scanOn && this.adding && last < SCAN.stops - 1;
     g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(q.x), Y(q.z)); for (const [x, y] of stops) g.lineTo(x, y); g.stroke();
     if (next) { g.globalAlpha = 0.6; g.beginPath(); g.moveTo(...stops[last]); g.lineTo(X(this.mapAt.x), Y(this.mapAt.z)); g.stroke(); g.globalAlpha = 1; } // where another click would take it
     g.setLineDash([]); g.strokeStyle = g.fillStyle = '#ffe08a'; g.lineWidth = 1.5; g.font = `600 14px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle';
@@ -375,6 +379,17 @@ export class Hud {
     const draw = () => { g.beginPath(); if (q.ak) { g.moveTo(0, -3.5); g.lineTo(0, 7); g.moveTo(-2, 7); g.lineTo(2, 7); g.moveTo(-5, -5); g.lineTo(5, 5); g.moveTo(5, -5); g.lineTo(-5, 5); } else { g.moveTo(0, -7); g.lineTo(0, 7); g.moveTo(-7, 2); g.lineTo(0, -2.5); g.lineTo(7, 2); g.moveTo(-3, 7.5); g.lineTo(0, 5.5); g.lineTo(3, 7.5); } g.stroke(); };
     g.lineWidth = 3.6; g.strokeStyle = 'rgba(4,14,20,0.7)'; draw(); g.lineWidth = 1.7; g.strokeStyle = col; draw(); g.restore();
   }
+  // Whether the pointer is on the button in the corner of the large map
+  overScan() {
+    const w = this.r.map.width / this.dpr, k = (w / (WORLD.hardRadius * 2)) * this.mapZoom, x = w / 2 + (this.mapAt.x - this.mapMid.x) * k, y = w / 2 + (this.mapAt.z - this.mapMid.z) * k, B = SCAN_BUTTON;
+    return x > B.x && x < B.x + B.w && y > B.y && y < B.y + B.h;
+  }
+  // Held by the wheel button, the map moves with the mouse and the pointer stays on the same place
+  dragMap(dx, dy) {
+    if (this.mapZoom === 1) { this.pointMap(dx, dy); return; }
+    const R = WORLD.hardRadius, k = (R * 2) / (this.r.map.width / this.dpr) / this.mapZoom, A = this.mapAt, M = this.mapMid, half = (R / this.mapZoom) * 0.9;
+    M.x -= dx * k; M.z -= dy * k; this.keepMap(); A.x = clamp(A.x, M.x - half, M.x + half); A.z = clamp(A.z, M.z - half, M.z + half);
+  }
   // While the large map is up the mouse moves a pointer on it, and pushes the view along at the edges when it is zoomed in
   pointMap(dx, dy) {
     const R = WORLD.hardRadius, k = (R * 2) / (this.r.map.width / this.dpr) / this.mapZoom, A = this.mapAt, M = this.mapMid, half = (R / this.mapZoom) * 0.9;
@@ -388,7 +403,7 @@ export class Hud {
   }
   keepMap() { const most = WORLD.hardRadius * (1 - 1 / this.mapZoom); this.mapMid.x = clamp(this.mapMid.x, -most, most); this.mapMid.z = clamp(this.mapMid.z, -most, most); }
   viewHint(html) { if (this.last.side !== html) { this.last.side = html; this.r.side.innerHTML = html; } } // beside the top of the depth gauge
-  toggleMap(from) { this.bigMap = !this.bigMap; if (this.bigMap && from) { this.mapAt = { x: from.x, z: from.z }; this.mapMid = { x: from.x, z: from.z }; this.keepMap(); } if (!this.bigMap) this.strike = false; this.r.map.classList.toggle('large', this.bigMap); this.resize(); }
+  toggleMap(from) { this.bigMap = !this.bigMap; this.scanOn = false; if (this.bigMap && from) { this.mapAt = { x: from.x, z: from.z }; this.mapMid = { x: from.x, z: from.z }; this.keepMap(); } if (!this.bigMap) this.strike = false; this.r.map.classList.toggle('large', this.bigMap); this.resize(); }
 
   // ---- markers over the 3D view -------------------------------------------
   // How far the corners have closed on the locked target, from 0 to 1 over a fifth of a second

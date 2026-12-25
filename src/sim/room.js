@@ -4,6 +4,7 @@
 import { TICK_RATE, SNAPSHOT_RATE, MAX_PLAYERS, PLAYER_COLORS, ROUND, PRACTICE } from './constants.js';
 import { buildTerrain } from './terrain.js';
 import { Game } from './game.js';
+import { cleanRules, botsOf } from './rules.js';
 import { Slimmer } from '../net/slim.js';
 
 const terrain = buildTerrain();
@@ -19,6 +20,7 @@ export class Room {
     this.players = [];
     this.hostId = null;
     this.wins = 2;
+    this.rules = null; // the host's own match, or null for a standard one
     this.phase = 'lobby'; // lobby | playing
     this.game = null;
     this.timer = null;
@@ -67,7 +69,7 @@ export class Room {
     if (p.conn) { p.conn.player = null; p.conn.room = null; }
     if (this.players.length === 0) { this.stop(); this.onEmpty(this); return; }
     if (this.hostId === p.id) this.hostId = (this.players.find((q) => q.conn) ?? this.players[0]).id;
-    if (this.phase === 'playing' && !this.practice && this.players.length < 2) this.endMatch(this.players[0].id);
+    if (this.phase === 'playing' && !this.practice && this.players.length < 2 && !this.bots.length) this.endMatch(this.players[0].id);
     this.sendLobby();
   }
 
@@ -75,8 +77,8 @@ export class Room {
   broadcast(msg) { for (const p of this.players) this.send(p, msg); }
 
   roster() { return this.players.map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, kills: p.kills, online: !!p.conn })); }
-  sendLobby() { this.broadcast({ t: 'lobby', code: this.code, host: this.hostId, wins: this.wins, phase: this.phase, players: this.roster() }); }
-  roundMessage() { return { t: 'round', n: this.round, wins: this.wins, practice: this.practice, ffa: !!this.ffa, war: this.war, players: this.roster(), targets: this.practice ? PRACTICE.targets : [] }; }
+  sendLobby() { this.broadcast({ t: 'lobby', code: this.code, host: this.hostId, wins: this.wins, phase: this.phase, rules: this.rules, players: this.roster() }); }
+  roundMessage() { return { t: 'round', n: this.round, wins: this.wins, practice: this.practice, ffa: !!this.ffa, war: this.war, custom: this.custom, off: this.custom ? this.rules.off : [], players: this.roster(), targets: this.bots.map(({ id, name, color }) => ({ id, name, color, score: this.botScore.get(id) ?? 0 })), botWins: this.botWins }; }
 
   handle(p, m) {
     const isHost = p.id === this.hostId;
@@ -84,6 +86,7 @@ export class Room {
       case 'in': this.game?.input(p.id, m); break;
       case 'act': this.game?.action(p.id, m); break;
       case 'wins': if (isHost && this.phase === 'lobby' && [1, 2, 3].includes(m.n)) { this.wins = m.n; this.sendLobby(); } break;
+      case 'rules': if (isHost && this.phase === 'lobby') { this.rules = cleanRules(m.rules); this.sendLobby(); } break;
       case 'start': if (isHost && this.phase === 'lobby') this.startMatch(!!m.ffa, m.war !== false); break;
       case 'end': if (isHost && this.practice && this.phase === 'playing') this.endMatch(null); break;
       case 'leave': this.remove(p); break;
@@ -92,9 +95,12 @@ export class Room {
   }
 
   startMatch(ffa = false, war = true) {
-    this.war = war;
-    this.practice = this.players.length < 2;
-    this.ffa = this.practice && ffa;
+    const r = this.rules, alone = this.players.length < 2; this.custom = !!r;
+    this.practice = r ? !r.ends || (alone && !r.bots.length) : alone; // practice: sunk boats come back and weapons refill
+    this.ffa = r ? r.sides === 'ffa' : this.practice && ffa;
+    this.war = r ? r.warships : war;
+    this.bots = r ? botsOf(r) : this.practice ? PRACTICE.targets : [];
+    this.botWins = 0; this.botScore = new Map(); // rounds won by the enemy submarines together, and by each of them
     this.phase = 'playing';
     this.round = 0;
     for (const p of this.players) { p.score = 0; p.kills = 0; }
@@ -118,7 +124,7 @@ export class Room {
   nextRound() {
     this.round++;
     this.pause = 0;
-    this.game = new Game({ players: this.players, terrain, practice: this.practice, ffa: this.ffa, traffic: true, war: this.war });
+    this.game = new Game({ players: this.players, terrain, practice: this.practice, ffa: this.ffa, traffic: true, war: this.war, targets: this.bots, ...(this.custom && { off: this.rules.off, cargo: this.rules.cargo }) });
     this.broadcast(this.roundMessage());
   }
 
@@ -134,17 +140,21 @@ export class Room {
     if (!this.game.over) return;
     if (!this.pause) {
       this.pause = ROUND.endPause;
-      const winner = this.players.find((p) => p.id === this.game.over.winner);
-      if (winner) winner.score++;
-      const final = (winner && winner.score >= this.wins) || this.round >= ROUND.maxRounds;
-      this.broadcast({ t: 'roundEnd', winner: winner?.id ?? null, reason: this.game.over.reason, final, players: this.roster() });
+      const won = this.game.over.winner, winner = this.players.find((p) => p.id === won); let score = 0;
+      if (winner) score = ++winner.score;
+      else if (won === 'players') { for (const p of this.players) p.score++; score = this.players[0].score; }
+      else if (won === 'bots') score = ++this.botWins;
+      else if (won) { score = (this.botScore.get(won) ?? 0) + 1; this.botScore.set(won, score); }
+      const final = score >= this.wins || this.round >= ROUND.maxRounds;
+      this.broadcast({ t: 'roundEnd', winner: won, reason: this.game.over.reason, final, players: this.roster(), botWins: this.botWins });
       this.finalNext = final;
     }
     this.pause -= dt;
     if (this.pause > 0) return;
     if (this.finalNext) {
-      const best = [...this.players].sort((a, b) => b.score - a.score);
-      this.endMatch(best.length > 1 && best[0].score === best[1].score ? null : best[0]?.id ?? null);
+      const sides = this.bots.length && !this.ffa ? [['players', this.players[0]?.score ?? 0], ['bots', this.botWins]] : [...this.players.map((p) => [p.id, p.score]), ...this.botScore];
+      const best = sides.sort((a, b) => b[1] - a[1]);
+      this.endMatch(best.length > 1 && best[0][1] === best[1][1] ? null : best[0]?.[0] ?? null);
     } else this.nextRound();
   }
 
@@ -155,7 +165,7 @@ export class Room {
 
   endMatch(winner) {
     this.stop();
-    this.broadcast({ t: 'matchEnd', winner, practice: this.practice, players: this.roster() });
+    this.broadcast({ t: 'matchEnd', winner, practice: this.practice, custom: this.custom, players: this.roster(), targets: this.bots.map(({ id, name, color }) => ({ id, name, color, score: this.botScore.get(id) ?? 0 })) });
     this.phase = 'lobby';
     for (const p of [...this.players]) if (!p.conn) this.remove(p);
     this.sendLobby();

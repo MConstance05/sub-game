@@ -520,10 +520,10 @@ export class Stage {
   // A radar plane or a helicopter. The rotor wash whitens the sea under a low one, and one that is hit trails fire
   drawAircraft(q, dt, seen) {
     const o = this.place('A' + q.i, q.ak ? createHeli : createPlane, q, seen), fx = this.effects, j = (k) => (Math.random() - 0.5) * k; o.visible = this.camera.position.y > -20 || q.y < 60;
-    o.userData.animate(dt, q.cb ?? 0, q.y, !!q.fa, q.tl, q.hl, this.camera.position.distanceTo(o.position));
+    o.userData.animate(dt, q.cb ?? 0, q.y, !!q.fa, q.tl, q.hl, this.camera.position.distanceTo(o.position), q.rp ?? 1);
     if (q.fa) { for (let n = dt * 70; Math.random() < n; n--) { const s = q.ak ? 0.6 : 1.3; fx.emit('soot', q.x + j(3), q.y + j(2), q.z + j(3), j(3), 2, j(3), (2 + Math.random() * 2) * s, 5 + Math.random() * 3, 2.4, 0.8); if (Math.random() < 0.6) fx.emit('fire', q.x + j(3), q.y + 1, q.z + j(3), Math.sin(q.h) * q.v * 0.8 + j(3), j(3) - 4, -Math.cos(q.h) * q.v * 0.8 + j(3), (1.4 + Math.random() * 2) * s, 0.5, 1.3, 0.95); } return; }
     if (!q.ak) { if (this.camera.position.y > 0) for (let n = dt * 30; Math.random() < n; n--) for (const s of [-14.6, 14.6]) fx.emit('mist', q.x + Math.cos(q.h) * s, q.y - 1.5, q.z + Math.sin(q.h) * s, j(1), j(1), j(1), 0.7, 5, 1.2, 0.1); return; }
-    if (q.y < 34 && this.terrain.heightAt(q.x, q.z) < -1 && this.camera.position.distanceTo(o.position) < 1200) for (let n = dt * 150; Math.random() < n; n--) { // a ring of spray blown outwards
+    if (q.y < 34 && !(q.rp < 1) && this.terrain.heightAt(q.x, q.z) < -1 && this.camera.position.distanceTo(o.position) < 1200) for (let n = dt * 150; Math.random() < n; n--) { // a ring of spray blown outwards
       const a = Math.random() * 6.28, r = 7 + Math.random() * 9, s = Math.sin(a), c = Math.cos(a), v = 9 + Math.random() * 10;
       if (Math.random() < 0.55) fx.emit('foam', q.x + s * r, 0.3, q.z + c * r, s * v, 0, c * v, 1.2 + Math.random() * 2, 1.4 + Math.random(), 1.4, 0.3); else fx.emit('mist', q.x + s * r, 0.8, q.z + c * r, s * v, 1 + Math.random() * 2.5, c * v, 1.2 + Math.random() * 2.2, 1.3 + Math.random(), 1.8, 0.16);
     }
@@ -814,7 +814,19 @@ export class Stage {
   }
 
   // Watch a missile: a fixed view of the launch, then flying along behind it, then the impact
+  // Round one of your aircraft, turning with the mouse. It keeps its place beside the aircraft as that turns
+  airCamera(dt, m) {
+    const cam = this.camera, l = m.look; if (this.airOf !== m.i || !this.focusAir) { this.airOf = m.i; this.airYaw = m.h; this.focusAir = true; }
+    this.airYaw = wrapAngle(this.airYaw + wrapAngle(m.h - this.airYaw) * (1 - Math.exp(-dt * 2.5)));
+    const yaw = this.airYaw + l.yaw, cp = Math.cos(l.pitch), d = l.dist * 31 * m.wide;
+    cam.position.set(m.x - Math.sin(yaw) * cp * d, m.y - Math.sin(l.pitch) * d, m.z + Math.cos(yaw) * cp * d);
+    cam.position.y = Math.max(cam.position.y, this.terrain.heightAt(cam.position.x, cam.position.z) + 5, waveHeight(cam.position.x, cam.position.z, this.time) + 2.5);
+    if (Math.abs(cam.fov - 58) > 0.05) { cam.fov = 58; cam.updateProjectionMatrix(); }
+    cam.lookAt(m.x, m.y + 1.5, m.z); this.focusReady = false;
+  }
+
   chaseCamera(dt, m) {
+    if (m.look && m.y > 0) { this.chaseFrom = null; this.airCamera(dt, m); return; } this.focusAir = false;
     if (m.f === undefined || (m.k && (m.f === 0 || m.f === 5))) { this.rideCamera(dt, m); return; } // with a Tomahawk until it surfaces
     const cam = this.camera, sin = Math.sin(m.h), cos = Math.cos(m.h);
     if (this.chaseFrom?.id !== m.i || this.chaseFrom.x === undefined) {

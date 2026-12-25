@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 36;
+export const PROTOCOL = 37;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -102,6 +102,7 @@ export const WARSHIP = {
   gun: { every: 2.6, far: 2400, near: 120, speed: 620, spread: 0.02, harm: 6, awash: 9, blast: 13, turn: 0.7 }, // at boats on the surface
   guard: { from: 950, near: 180, burst: 1.3, busy: 2.4, chance: 0.5, at: [-26, 42] }, // its two close-in guns: each takes one missile at a time and hits half of them
   shield: { count: 2, chance: 0.6, after: 5, near: 340, speed: 420, boost: 190, turn: 1.5, up: 1.1, spare: 2.5 }, // missiles against ballistic ones, only for those that would come down this `near`: one at a time, from `after` seconds into the flight while `spare` are left
+  hawk: { pad: [65, 9], spin: 7, climb: 4, rearm: 180, near: 350, far: 2500, moved: 300 }, // its helicopter: metres aft of the middle and height of the wheels' place on deck, seconds to start the rotor, and to rearm once it is back; it is sent this far
   lure: { from: 330, chance: 0.3 }, // the noisemaker it tows, against each torpedo
   again: 100, // practice: seconds until the next one sails in
 };
