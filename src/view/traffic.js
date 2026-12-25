@@ -129,6 +129,9 @@ export function createShip() {
 }
 
 // ---- the humpback: 14 m, knobbled head, pleated throat and very long flippers ----
+// It swims by beating its tail up and down: a slow wave that grows towards the flukes
+export const SWIM = /* glsl */ `float back = clamp((position.z + 2.5) / 9.0, 0.0, 1.0), beat = uTime * 1.5 + modelMatrix[3].x * 0.05 + modelMatrix[3].z * 0.03;
+        transformed.y += sin(beat - position.z * 0.28) * 1.15 * back * back + sin(beat * 0.5) * 0.09 * max(0.0, abs(position.x) - 1.6);`;
 const WHALE = 7; // half its length
 let whale;
 function buildWhale() {
@@ -152,14 +155,11 @@ function buildWhale() {
   for (const s of [-1, 1]) fins.add(new THREE.SphereGeometry(0.09, 10, 8), 0x05070a, T(s * EYE, -0.42, -4.3));
   const skin = paint(256, 256, (g, r) => { g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 1500; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '255,255,250' : '40,44,46'},${0.04 + 0.12 * r()})`; g.beginPath(); g.ellipse(r() * 256, r() * 256, 1 + r() * 7, 0.6 + r() * 2, r() * 3, 0, 7); g.fill(); } g.strokeStyle = 'rgba(255,255,255,0.35)'; for (let i = 0; i < 26; i++) { const x = r() * 256, y = r() * 256; g.lineWidth = 0.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 70, y + (r() - 0.5) * 24); g.stroke(); } });
   const mat = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, map: skin, roughness: 0.5, metalness: 0 })), wet = mat.onBeforeCompile;
-  // It swims by beating its tail up and down: a slow wave that grows towards the flukes
   mat.onBeforeCompile = (s) => {
     wet(s); s.uniforms.uTime = shared.uTime;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        float back = clamp((position.z + 2.5) / 9.0, 0.0, 1.0), beat = uTime * 1.5 + modelMatrix[3].x * 0.05 + modelMatrix[3].z * 0.03;
-        transformed.y += sin(beat - position.z * 0.28) * 1.15 * back * back;
-        transformed.y += sin(beat * 0.5) * 0.09 * max(0.0, abs(position.x) - 1.6);`);
+        ${SWIM}`);
   };
   mat.customProgramCacheKey = () => 'whale';
   whale = { body, fins: fins.done(), mat };
@@ -168,5 +168,5 @@ function buildWhale() {
 export function createWhale(grown = 1.25) { // a big one is 17 m long
   const k = whale ?? buildWhale(), g = new THREE.Group(); g.scale.setScalar(grown || 1);
   g.add(new THREE.Mesh(k.body, k.mat), new THREE.Mesh(k.fins, k.mat));
-  g.rotation.order = 'YXZ'; return g;
+  g.rotation.order = 'YXZ'; g.userData.whale = true; return g;
 }

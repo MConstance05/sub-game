@@ -68,3 +68,20 @@ test('flares save it about half the time', () => {
   }
   assert.ok(down > N * 0.33 && down < N * 0.67, `${down} of ${N}`);
 });
+
+test('at periscope depth the boat calls aircraft itself, which shows where it is, and going deeper cuts the link', () => {
+  const { g, a, b } = pair(); g.action('a', { a: 'awacs' }); assert.equal(g.aircraft.length, 0, 'too deep');
+  a.y = a.orderY = -12; run(g, 0.2); assert.equal(g.snapshotFor('a').me.lk, 1); g.action('a', { a: 'awacs' }); assert.equal(g.aircraft.length, 1);
+  const call = g.takeEvents().map((e) => e.ev).find((e) => e.e === 'called'); assert.equal(call.s, 1); assert.equal(g.contact('b', 'a').level, 2, 'the enemy knows where it is');
+  run(g, 50); assert.ok(g.snapshotFor('a').c.some((c) => c.rd)); const from = g.time;
+  a.y = a.orderY = -100; run(g, 12); assert.equal(g.snapshotFor('a').me.lk, 0); assert.ok(!g.snapshotFor('a').c.some((c) => c.rd), 'no reports without a link');
+  g.action('a', { a: 'buoy' }); run(g, 30); assert.equal(g.snapshotFor('a').me.lk, 1); assert.ok(g.snapshotFor('a').c.some((c) => c.rd), 'and back through a buoy'); assert.ok(g.time > from && b.alive);
+});
+test('the radar plane throws two lots of flares', () => {
+  let fooled = 0, down = 0;
+  for (let seed = 1; seed < 25; seed++) {
+    const { g, a, b } = pair(seed); a.y = a.orderY = -12; run(g, 0.1); g.action('a', { a: 'awacs' }); const q = g.aircraft[0]; assert.equal(q.flares, AWACS.flares); Object.assign(q, { x: 900, z: -500 });
+    b.y = b.orderY = -10; fireSam(g, b); const ev = run(g, 12); if (ev.some((e) => e.e === 'samFooled' && e.k === 'plane')) { fooled++; assert.equal(q.flares, AWACS.flares - 1); } if (ev.some((e) => e.e === 'airDown')) down++;
+  }
+  assert.ok(fooled > 5 && down > 5, `${fooled} fooled, ${down} down`);
+});

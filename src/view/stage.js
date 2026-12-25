@@ -261,8 +261,8 @@ export class Stage {
       b.o.position.set(b.x, b.y, b.z); return true;
     });
   }
-  // The sonar pulse of a whale: a ring through the water, and points of light on the animal
-  whalePulse(e) { this.effects.ping(e.x, e.y, e.z, 'whale', 520); this.echoes.whale(e.i, this.camera.position, 12); }
+  // The sonar pulse of a whale: a ring through the water
+  whalePulse(e) { this.effects.ping(e.x, e.y, e.z, 'whale', 520); }
   // A whale breathing out: a tall soft plume that drifts off
   spout(x, z) { for (let i = 0; i < 70; i++) { const h = Math.random(); this.effects.emit('mist', x + (Math.random() - 0.5) * 0.8, 0.8 + h * 2.5, z + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 1.6 + 0.8, 3 + h * 7, (Math.random() - 0.5) * 1.6, 0.5 + Math.random() * 0.9, 1.6 + Math.random() * 1.8, 1.1, 0.22); } }
 

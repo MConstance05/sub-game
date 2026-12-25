@@ -1,4 +1,4 @@
-// The points of light a ping leaves on enemy submarines and on torpedoes. They cover the side that faced
+// The points of light a ping leaves on enemy submarines, on torpedoes and on whales. They cover the side that faced
 // the ping and ride along for as long as the object can be seen. Once a submarine is lost they stay where
 // it was, as a fading print of where it was last found.
 import * as THREE from 'three';
@@ -6,9 +6,9 @@ import { clamp } from '../sim/constants.js';
 import { shared } from './water.js';
 import { WAVE_SPEED, LOOK } from './sonar.js';
 import { createSubmarine, createTorpedo } from './submarine.js';
-import { createWhale } from './traffic.js';
+import { createWhale, SWIM } from './traffic.js';
 
-const SUBS = 3, FISH = 16, WHALES = 4; // the most of each that can be lit at once
+const SUBS = 3, FISH = 16, WHALES = 12; // the most of each that can be lit at once
 const REGAIN = 45; // a print this close to its submarine catches hold of it again
 
 // Points spread evenly over everything a model is made of
@@ -47,15 +47,16 @@ function cover(model, count) {
 }
 
 // uFull: how near it must be for all its points to show. Further off fewer do, so they stay separate points.
-const paint = (full, least) => new THREE.ShaderMaterial({
+const paint = (full, least, swims) => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   uniforms: { ...shared, uFrom: { value: new THREE.Vector3() }, uStart: { value: -1e6 }, uWorn: { value: 0 }, uPower: { value: 1 }, uFull: { value: full }, uLeast: { value: least } },
   vertexShader: /* glsl */ `
     attribute vec3 aFace; attribute float aRoll; varying float vB;
     uniform vec3 uFrom; uniform float uStart, uWorn, uPower, uFull, uLeast, uTime, uScale, uUnder, uSee;
     void main() {
+      vec3 spot = position; ${swims ? SWIM.replaceAll('transformed', 'spot') : ''}
       vec3 to = uFrom - position; float run = length(to), age = uTime - uStart - run / ${WAVE_SPEED.toFixed(1)}, facing = dot(aFace, to / run);
-      vec4 mv = modelViewMatrix * vec4(position, 1.0); float d = max(1.0, -mv.z), show = clamp(uFull * uFull / (d * d), uLeast, 1.0);
+      vec4 mv = modelViewMatrix * vec4(spot, 1.0); float d = max(1.0, -mv.z), show = clamp(uFull * uFull / (d * d), uLeast, 1.0);
       if (age < 0.0 || uWorn >= 1.0 || uUnder < 0.5 || facing < 0.04 || aRoll > show) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; vB = 0.0; return; }
       float lucky = fract(aRoll * 7919.0);
       vB = uPower * (1.35 * pow(1.0 - uWorn, 1.15) + 1.3 * exp(-age * 5.0)) * (0.45 + 0.75 * facing) * (0.6 + 0.9 * lucky * lucky);
@@ -70,8 +71,8 @@ const paint = (full, least) => new THREE.ShaderMaterial({
 export function createEchoes(scene, terrain, sonar) {
   // Rubber tiles soak up most of a ping, so a hull answers with few points for its size
   const subShape = cover(createSubmarine(), 2200), fishShape = cover(createTorpedo(), 700), whaleShape = cover(createWhale(false), 1500);
-  const make = (geo, full, least) => { const o = new THREE.Points(geo, paint(full, least)); o.frustumCulled = false; o.renderOrder = 6; o.visible = false; scene.add(o); return o; };
-  const free = { s: Array.from({ length: SUBS }, () => make(subShape, 230, 0.02)), t: Array.from({ length: FISH }, () => make(fishShape, 110, 0.4)), q: Array.from({ length: WHALES }, () => make(whaleShape, 160, 0.12)) };
+  const make = (geo, full, least, swims) => { const o = new THREE.Points(geo, paint(full, least, swims)); o.frustumCulled = false; o.renderOrder = 6; o.visible = false; scene.add(o); return o; };
+  const free = { s: Array.from({ length: SUBS }, () => make(subShape, 230, 0.02)), t: Array.from({ length: FISH }, () => make(fishShape, 110, 0.4)), q: Array.from({ length: WHALES }, () => make(whaleShape, 130, 0.08, true)) };
   const lit = new Map(); // key of the object -> its print
   let ping = null; // your own latest one
 
@@ -98,32 +99,24 @@ export function createEchoes(scene, terrain, sonar) {
       q.next = { pose, from: wave.from, start: wave.start, at: wave.start + Math.max(0, d - 60) / WAVE_SPEED, power: 1.7 - 0.5 * Math.min(1, d / 2600) };
       lit.set(key, q);
     },
-    // A whale's own pulse lights up the side of it that you see. It wears off in `seconds`
-    whale(id, eye, seconds) { lit.set('q' + id, { ...(lit.get('q' + id) ?? { o: null }), fresh: true, from: eye.clone(), start: shared.uTime.value - 60, until: shared.uTime.value + seconds, last: seconds }); },
     drop: (id) => drop('s' + id),
     // `objects` holds what is drawn just now, and `worn` how far the host says each submarine's print has faded
     update(objects, worn = []) {
       const now = shared.uTime.value;
       const wave = ping;
       if (wave && now - wave.start < 3) for (const [key, o] of objects) {
-        if (key[0] !== 't' || wave.met.has(key)) continue;
+        if ((key[0] !== 't' && !o.userData.whale) || wave.met.has(key)) continue;
         const d = o.position.distanceTo(wave.from);
         if (d > (now - wave.start) * WAVE_SPEED) continue;
         wave.met.add(key);
         if (terrain.lineBlocked(wave.from.x, wave.from.y, wave.from.z, o.position.x, o.position.y, o.position.z)) continue;
         const q = lit.get(key) ?? { o: null };
         Object.assign(q, { from: wave.from, start: wave.start, born: sonar.worn }); lit.set(key, q);
-        if (light(key, q, 2.4)) { q.o.position.copy(o.position); q.o.quaternion.copy(o.quaternion); aim(q); }
+        if (light(key, q, 2.4)) { q.o.position.copy(o.position); q.o.quaternion.copy(o.quaternion); q.o.scale.copy(o.scale); aim(q); }
       }
       for (const [key, q] of [...lit]) {
         const real = objects.get(key);
-        if (key[0] === 'q') {
-          if (now > q.until || (!real && !q.fresh)) { drop(key); continue; }
-          if (!real) continue;
-          if (q.fresh) { q.fresh = false; q.start = real.position.distanceTo(q.from) / -WAVE_SPEED + now; if (!light(key, q, 2.6)) continue; }
-          q.o.position.copy(real.position); q.o.quaternion.copy(real.quaternion); q.o.scale.copy(real.scale); aim(q);
-          q.o.material.uniforms.uWorn.value = clamp(1 - (q.until - now) / q.last, 0, 1);
-        } else if (key[0] === 't') {
+        if (key[0] === 't' || key[0] === 'q') {
           if (!real) { drop(key); continue; }
           q.o.position.copy(real.position); q.o.quaternion.copy(real.quaternion);
           q.o.material.uniforms.uWorn.value = clamp(sonar.worn - q.born, 0, 1);

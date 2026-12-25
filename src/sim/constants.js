@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 34;
+export const PROTOCOL = 35;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -205,9 +205,9 @@ export const MINE = {
   seen: 90, // its own light can be made out from here
 };
 // The radio buoy, let go like the real SLOT 281: from down to 150 m, at up to 15 knots. It floats up, puts out an aerial and links the boat with aircraft
-export const BUOY = { count: 3, deepest: 150, fastest: 15 * KNOT, rise: 7, start: 2, life: 480, cooldown: 5, restock: 20 }; // rise: metres a second; start: seconds at the surface before it works; life: seconds of battery
+export const BUOY = { count: 3, deepest: 150, fastest: 15 * KNOT, rise: 7, start: 2, life: 480, boat: 10, cooldown: 5, restock: 20 }; // rise: metres a second; start: seconds at the surface before it works; life: seconds of battery; boat: how long a call without one shows your submarine
 // The radar plane: once a round, for five minutes, over one part of the map. Satellites miss a silent boat deeper than 100 m; this misses every boat deeper than 50 m
-export const AWACS = { count: 1, stay: 300, height: 380, speed: 105, circle: 620, turn: 0.24, sees: 1300, depth: 50, every: 4, error: 70, restock: 45 };
+export const AWACS = { count: 1, stay: 300, height: 380, speed: 105, circle: 620, turn: 0.24, sees: 1300, depth: 50, every: 4, error: 70, restock: 45, flares: 2 };
 // The helicopter: once a round, for a minute, to a spot on the map. It dips a sonar into the sea, and only drops mines on what that finds
 export const HELI = {
   count: 1, stay: 60, from: 1500, cruise: 60, hover: 20, speed: 78, dash: 42, accel: 14, brake: 13, turn: 1.1, shallow: 25,
