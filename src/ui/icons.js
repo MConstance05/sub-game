@@ -19,6 +19,7 @@ export const icons = {
   repair: svg('<path d="M28 9.5 23.5 14 18 8.5 22.5 4a8 8 0 0 0-10 10.500L3.6 23.400a3.5 3.5 0 0 0 5 5L17.5 19.500A8 8 0 0 0 28 9.500z"/>'),
   array: svg('<path d="M3 9.500h9c4 0 4 13 9 13h8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 6.500h7v6h-7z"/><circle cx="21" cy="22.500" r="2.600"/><circle cx="27.500" cy="22.500" r="2.600"/><path d="M20 16.500a7 7 0 0 1 8.500 0M17.500 12.800a11.500 11.500 0 0 1 13 0" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/>'),
   quiet: svg('<path d="M4 12.500v7h5l7 6v-19l-7 6z"/><path d="M20.500 12.500l7 7M27.500 12.500l-7 7" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/>'),
+  plunge: svg('<path d="M16 29l8-9h-5v-7h-6v7H8z"/><path d="M4 7c3 0 3 2 6 2s3-2 6-2 3 2 6 2 3-2 6-2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
   blow: svg('<path d="M16 3l8 9h-5v7h-6v-7H8z"/><path d="M4 23c3 0 3 2 6 2s3-2 6-2 3 2 6 2 3-2 6-2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
   sub: svg('<path d="M2 13c0-3 3-5 8-5h7V4h7v4h13c5 0 9 2 12 4l5-3v8l-5-3c-3 2-7 4-12 4H10c-5 0-8-2-8-5z"/>', '0 0 56 20'),
   destroyer: svg('<path d="M1 11h6l1-3h6V6h4v2h4V3l2-3 2 3v2h5v3h5l1 3h18l-4 7H5z"/>', '0 0 56 20'),

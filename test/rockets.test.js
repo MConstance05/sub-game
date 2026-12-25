@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';
+import { workPod } from '../src/sim/rockets.js';
 import { ROCKETS } from '../src/sim/constants.js';
 
 function match(depth = 0, over = {}) {
@@ -37,4 +38,15 @@ test('a salvo hurts a submarine under it, and one deep below is safe', () => {
   for (const [y, hurt] of [[-60, true], [-170, false]]) {
     const { g, b } = match(3, { y, orderY: y }); g.action('a', { a: 'rockets', x: 700, z: 0 }); run(g, 45); assert.equal(b.hull < 100, hurt, `${y} ${b.hull}`);
   }
+});
+test('locked on, the launcher aims ahead of a moving target, also once it has lost sight of it, and ahead of a ship', () => {
+  const volley = (over, see = () => 2, lock = 'b') => {
+    const { g, a, b } = match(3, over), real = g.contact.bind(g); g.contact = (x, y) => (x === 'a' && y === 'b' ? { ...real(x, y), level: see(g) } : real(x, y)); b.hull = 1000;
+    g.action('a', { a: 'rockets', x: b.x, z: b.z, depth: -b.y, lock }); run(g, 40, () => { b.v = over.v; }); return { g, a, lost: 1000 - b.hull };
+  };
+  for (const hdg of [0, 1.6, 3.1]) assert.ok(volley({ v: 16, thr: 5, hdg }).lost > 45, `at full speed on course ${hdg}`);
+  assert.ok(volley({ v: 16, thr: 5 }, (g) => (g.time < 7 ? 2 : 0)).lost > 45, 'by its last known course');
+  assert.ok(volley({ v: 16, thr: 5 }, () => 0).lost < 10, 'never seen, so it goes where it was told');
+  const { g, a } = match(3), q = { id: 900, x: 800, z: 0, hdg: 0, v: 6.5, known: new Set(['a']) }; g.shipNamed = (s, n) => (n === 'f900' ? q : null);
+  g.action('a', { a: 'rockets', x: 800, z: 0, lock: 'f900' }); for (let i = 0; i < 30 * 4; i++) workPod(g, a, 1 / 30); assert.ok(a.pod.z < -40 && Math.abs(a.pod.x - 800) < 5, `aims at ${a.pod.x}, ${a.pod.z}`);
 });

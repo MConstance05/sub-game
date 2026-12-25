@@ -1,7 +1,7 @@
 // One round of play. Pure simulation: no sockets and no clocks, so it can be tested directly.
 // Clients only ever receive what their own sonar has earned (see snapshotFor).
 import {
-  WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, ANTI, DECOY, PING, ICBM, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, SYSTEM_REPAIR, SYSTEMS, systemsAt, crushDepthOf, nuclearDamage, tideDamage, DEEPNUKE, deepDamage, DEEPWAVE, deepWaveAt, shipWaveDamage, surfacesAfter, TIDE, tideAt, ROUND, PRACTICE,
+  WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, ANTI, DECOY, PING, ICBM, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEM_REPAIR, SYSTEMS, systemsAt, crushDepthOf, nuclearDamage, tideDamage, DEEPNUKE, deepDamage, DEEPWAVE, deepWaveAt, shipWaveDamage, surfacesAfter, TIDE, tideAt, ROUND, PRACTICE,
   noiseLevel, clamp, wrapAngle, bearingTo,
   QUIET, ROCKETS, WIRE, TRAFFIC, NEEDLE, ARRAY, LISTEN, LOADS, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
 } from './constants.js';
@@ -90,7 +90,7 @@ export class Game {
       hull: SUB.hull, flood: 0, alive: true, sys: Object.fromEntries(SYSTEMS.map((s) => [s, 0])),
       tubes: Array(TORPEDO.tubes).fill(0), load: Math.max(0, LOADS.findIndex((k) => this.allowed(k))), swap: null, tomahawks: TOMAHAWK.count, tomahawkRestock: 0, salvos: ROCKETS.salvos, salvoRestock: 0, podCd: 0, pod: null,
       missiles: MISSILE.count, missileCd: 0, icbms: ICBM.count, deeps: DEEPNUKE.count, bay: null, antis: ANTI.count, antiCd: 0, auto: false, flare: 0, decoys: DECOY.count, decoyCd: 0,
-      pingCd: 0, sat: 0, satCd: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0,
+      pingCd: 0, sat: 0, satCd: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0, plungeCd: 0, plunging: false,
       noise: 0.1, transient: 0, quietOn: false, quiet: 0, strain: 0, steer: null, arrayOn: false, array: 0, arrayCd: 0, cav: false, exposed: 0, bumpCd: 0, lastHitBy: null, limit: SUB.crushDepth, scars: [], prints: new Map(), scanCd: 0, mines: MINE.count, mineCd: 0, ...airKit(),
     });
     // Nobody still knows where a boat is that has only just arrived in place of one that was sunk
@@ -186,6 +186,7 @@ export class Game {
     else if (m.a === 'array') this.workArray(s);
     else if (m.a === 'guide') this.guide(s, m);
     else if (m.a === 'blow') this.blow(s);
+    else if (m.a === 'plunge') this.plunge(s);
   }
 
   fireTorpedo(s, m) {
@@ -747,10 +748,25 @@ export class Game {
   blow(s) {
     if (s.blowCd > 0 || -s.y < 12) return;
     s.blowCd = BLOW.cooldown;
-    s.blowT = BLOW.duration;
+    s.blowT = BLOW.duration; s.plunging = false;
     s.quietOn = false; // nothing about it is quiet
     this.emit({ e: 'blow', x: r1(s.x), y: r1(s.y), z: r1(s.z), own: s.id }, this.hearing(s, 2200, true));
   }
+
+  // How deep an emergency dive may take it from where it is, in metres
+  plungeTo(s) {
+    let floor = -Infinity; const run = Math.max(0, s.v) * PLUNGE.ahead, sin = Math.sin(s.hdg), cos = Math.cos(s.hdg);
+    for (let d = -SUB.halfLength; d <= SUB.halfLength + run; d += 22) for (const side of [-12, 12]) floor = Math.max(floor, this.terrain.heightAt(s.x + sin * d + cos * side, s.z - cos * d + sin * side));
+    return Math.max(SUB.surfaceDepth, Math.min(PLUNGE.depth, crushDepthOf(s.hull) - PLUNGE.spare, -floor - PLUNGE.clear));
+  }
+  // Floods the ballast tanks. Pressed again, or steered upwards, it pumps them out and levels off where it is
+  plunge(s) {
+    if (s.plunging) { this.endPlunge(s); return; }
+    if (s.plungeCd > 0 || this.plungeTo(s) + s.y < PLUNGE.least) return;
+    s.plunging = true; s.plungeCd = PLUNGE.cooldown; s.blowT = 0; s.quietOn = false;
+    this.emit({ e: 'plunge', x: r1(s.x), y: r1(s.y), z: r1(s.z), own: s.id }, this.hearing(s, 1500, true));
+  }
+  endPlunge(s, y = s.y + s.vy * 1.4) { s.plunging = false; s.orderY = Math.min(-SUB.surfaceDepth, Math.max(y, -this.plungeTo(s))); }
 
   // ---- simulation --------------------------------------------------------
   tick(dt) {
@@ -839,7 +855,7 @@ export class Game {
   }
 
   moveSub(s, dt) {
-    for (const k of ['missileCd', 'antiCd', 'flare', 'decoyCd', 'pingCd', 'satCd', 'scanCd', 'mineCd', 'dcCd', 'blowCd', 'blowT', 'exposed', 'bumpCd', 'arrayCd', 'podCd']) s[k] = Math.max(0, s[k] - dt);
+    for (const k of ['missileCd', 'antiCd', 'flare', 'decoyCd', 'pingCd', 'satCd', 'scanCd', 'mineCd', 'dcCd', 'blowCd', 'blowT', 'plungeCd', 'exposed', 'bumpCd', 'arrayCd', 'podCd']) s[k] = Math.max(0, s[k] - dt);
     s.transient = Math.max(0, s.transient - dt * 0.12);
     const ok = (k) => s.sys[k] <= 0;
 
@@ -886,7 +902,9 @@ export class Game {
     const yawRate = s.rud * SUB.turnRate * clamp(s.v / (SUB.vmax * 0.35), -0.6, 1);
 
     let vyTarget;
+    if (s.plunging) { const to = -this.plungeTo(s); if (!s.alive || s.dive > 0 || s.leap || s.y - to < 1.5) this.endPlunge(s, s.dive > 0 ? undefined : to); else s.orderY = to; }
     if (!s.alive) vyTarget = -9;
+    else if (s.plunging) vyTarget = -Math.min(PLUNGE.rate, (s.y - s.orderY) * 0.32 + 0.4);
     else if (s.blowT > 0) { vyTarget = 15; s.orderY = -SUB.surfaceDepth; } else {
       s.orderY = clamp(s.orderY + s.dive * 13 * dt, -420, -SUB.surfaceDepth);
       s.orderY = clamp(s.orderY, s.y - 60, s.y + 60);
@@ -898,7 +916,7 @@ export class Game {
       s.vy += (s.y > rest ? -9 : clamp((rest - s.y) * 2.2, 0, 9)) * dt;
       if (s.y < rest) s.vy *= Math.exp(-dt * 1.1);
       if (s.leap < 0 && Math.abs(s.y - rest) < 0.35 && Math.abs(s.vy) < 0.6) s.leap = 0;
-    } else s.vy = approach(s.vy, vyTarget, (s.blowT > 0 ? 4 : 2.6) * dt);
+    } else s.vy = approach(s.vy, vyTarget, (s.blowT > 0 || s.plunging ? 4 : 2.6) * dt);
     const wantPitch = s.leap ? (s.vy > 1.5 ? (s.leap > 0 ? 0.45 : 0.14) : s.vy < -1.5 && s.leap > 0 ? -0.1 : 0) : s.alive ? clamp(Math.atan2(s.vy, Math.max(Math.abs(s.v), 11)), -0.45, 0.45) : -0.5;
     s.pitch += (wantPitch - s.pitch) * Math.min(1, dt * (s.leap && s.vy < 1.5 ? 1.7 : 0.9));
     const wantRoll = s.alive ? s.rud * 0.13 * clamp(s.v / SUB.vmax, 0, 1) : 0.6;
@@ -921,7 +939,7 @@ export class Game {
 
     const n = noiseLevel(s.v, -s.y);
     s.cav = s.alive && n.cavitating;
-    s.noise = s.alive ? Math.min(1.5, hushed(n.noise, s.quiet) + s.transient + (s.blowT > 0 ? 0.6 : 0) + (s.flood > 0 ? 0.1 : 0)) : 0;
+    s.noise = s.alive ? Math.min(1.5, hushed(n.noise, s.quiet) + s.transient + (s.blowT > 0 ? 0.6 : s.plunging ? PLUNGE.noise : 0) + (s.flood > 0 ? 0.1 : 0)) : 0;
   }
 
   satellite(s, dt) {
@@ -1520,7 +1538,7 @@ export class Game {
         thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), ...(me.ship ? {} : { cr: Math.round(crushDepthOf(me.hull)) }), alive: me.alive, sc: [...me.scars], ...this.bayOf(me), ...podOf(me), ...portsOf(me), rs: me.salvos, pdc: r1(me.podCd), ib: me.icbms, ud: me.deeps, ...(me.bay && !me.bay.gone ? { ip: [r1(ICBM.prepare - me.bay.t), Math.round(me.bay.x), Math.round(me.bay.z), me.bay.deep ? 1 : 0] } : {}),  fl: r2(me.flood),
         sys: SYSTEMS.map((k) => r1(me.sys[k])), tubes: me.tubes.map(r1),
         an: me.antis, acd: r1(me.antiCd), flr: r1(me.flare), ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), xcd: r1(me.scanCd), mn: me.mines, ncd: r1(me.mineCd), mast: this.mastUp(me),
-        rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), ld: me.load, tk: me.tomahawks, qo: me.quietOn ? 1 : 0, qp: r2(me.quiet), ws: r1(me.strain), ao: me.arrayOn ? 1 : 0, ar: r2(me.array), acr: r1(me.arrayCd), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed), cv: me.cover ?? 0, ...air.me, ...(me.ship ? bridgeSeen(this, me) : {}),
+        rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), dvt: me.plunging ? Math.round(this.plungeTo(me)) : 0, dvc: r1(me.plungeCd), ld: me.load, tk: me.tomahawks, qo: me.quietOn ? 1 : 0, qp: r2(me.quiet), ws: r1(me.strain), ao: me.arrayOn ? 1 : 0, ar: r2(me.array), acr: r1(me.arrayCd), n: r2(me.noise), cav: me.cav, exp: r1(me.exposed), cv: me.cover ?? 0, ...air.me, ...(me.ship ? bridgeSeen(this, me) : {}),
       },
       by: air.by, ac: air.ac, sa: air.sa, ch: air.ch, hf: air.hf,
       c: contacts, pr: [...(me?.prints ?? [])].map(([k, worn]) => [k, r3(worn)]),

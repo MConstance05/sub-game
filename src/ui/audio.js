@@ -170,6 +170,7 @@ export class Sound {
   breakup(p, delay = 0.8) { this.play('breakup', { gain: 0.15 + 0.7 * p.near, pan: p.pan, delay, wet: 0.5, dull: 500 + 3500 * p.near }); }
   implode(p) { this.play('implode', { gain: 0.2 + 0.8 * p.near, pan: p.pan, wet: 0.4, dull: p.near > 0.7 ? 0 : 300 + 1500 * p.near }); if (p.near > 0.7) setTimeout(() => this.stun(1), 800); }
   blow() { this.play('blow', { gain: 0.6, wet: 0.1 }); }
+  plunge(far) { this.play('plunge', far ? { gain: 0.15, dull: 700, wet: 0.5 } : { gain: 0.6, wet: 0.1 }); }
   blowFar() { this.play('blow', { gain: 0.16, dull: 700, wet: 0.5 }); }
   splash(p, k = 1) { this.play('splash', { gain: 0.75 * p.near * k, pan: p.pan, dull: this.ear.under ? 600 : 0 }); }
   breach(p) { this.play('surface', { gain: 0.6 * p.near, pan: p.pan, dull: this.ear.under ? 700 : 0 }); }

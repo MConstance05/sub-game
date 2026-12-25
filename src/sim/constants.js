@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 43;
+export const PROTOCOL = 44;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -197,7 +197,7 @@ export const ROCKETS = {
   count: 12, salvos: 3, reload: 45, restock: 20, minRange: 250, maxRange: 1400,
   awash: 4.5, fold: 8, // it can be raised this shallow, and folds away when the boat goes deeper than `fold`
   open: 1.4, rise: 2, turn: 1.5, tilt: 0.75, tilted: 0.559, every: 0.2, // seconds to open and to rise, radians a second to turn and tilt, how far it tilts up, seconds between canisters
-  spread: 58, blast: 38, damage: 21, near: 13, deepest: 100, sink: 24, // how near a hull one goes off, the deepest one can go, and how fast it sinks
+  spread: 64, blast: 38, damage: 21, near: 13, deepest: 100, sink: 24, // how near a hull one goes off, the deepest one can go, and how fast it sinks
   fall: 14, heard: 3000, // fall: how hard gravity pulls on the arc, a little more than in life so that it is not too slow a fight
 };
 export const rocketTime = (d) => Math.sqrt((2 * d * Math.tan(ROCKETS.tilted)) / ROCKETS.fall); // seconds from the box to the water
@@ -267,6 +267,9 @@ export const SAM = { count: 4, cooldown: 4, depth: 60, range: 2400, rise: 45, sp
 export const SATELLITE = { time: 8, cooldown: 45, error: 230, shown: 20, spotRange: 1200, depth: 60 };
 export const DAMAGE_CONTROL = { cooldown: 60, duration: 4 };
 export const BLOW = { cooldown: 60, duration: 16 };
+// Emergency dive: the ballast tanks are flooded and the boat sinks at `rate` m/s, whatever its speed, until it is `depth` metres down. It stops
+// `clear` metres above a sea floor that is nearer, looking `ahead` seconds along its course, and `spare` above what a damaged hull can stand
+export const PLUNGE = { depth: 150, rate: 11, cooldown: 60, clear: 26, ahead: 14, spare: 8, least: 15, noise: 0.35 };
 export const SYSTEM_REPAIR = 35;
 export const SYSTEMS = ['engine', 'sonar', 'tubes', 'rudder'];
 // What a hit can break, by where it lands along the hull (metres from the middle, bow negative)

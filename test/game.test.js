@@ -435,6 +435,20 @@ test('an emergency blow throws the boat out of the sea, and it settles; a slow r
   }
 });
 
+test('an emergency dive sinks fast to 150 m, or stops above the floor and above what a damaged hull stands, and can be called off', () => {
+  const dive = (floor, more = {}, sec = 45, between) => {
+    const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: { ...flat, heightAt: () => floor }, random: seeded() }), a = g.subs.get('a');
+    g.time = 0; Object.assign(a, { x: 0, z: 0, y: -10, orderY: -10, v: 0, thr: 1 }, more); g.subs.get('b').x = 3000; g.action('a', { a: 'plunge' }); let t = null, low = 0;
+    for (let i = 0; i < 30 * sec; i++) { between?.(g, a, i); g.tick(1 / 30); low = Math.min(low, a.y); if (t === null && a.y < -145) t = i / 30; } return { g, a, t, low };
+  };
+  for (const thr of [1, 5]) { const { a, t, low } = dive(-400, { thr }); assert.ok(t < 20, `took ${t} s`); assert.ok(Math.abs(a.y + 150) < 2 && low > -153, `ended at ${a.y}, lowest ${low}`); assert.ok(!a.plunging && a.hull === 100); }
+  { const { a, low } = dive(-110); assert.ok(Math.abs(a.y + 84) < 2 && low > -87 && a.hull === 100, `over a floor at 110 m it ended at ${a.y}`); }
+  { const { a, low } = dive(-400, { hull: 10 }, 60); assert.ok(low > -149 && a.hull === 10, `a weak hull went to ${low}, ${a.hull} left`); }
+  assert.equal(dive(-40).a.plunging, false); // no room for it
+  { const { a } = dive(-400, {}, 20, (g, a, i) => { if (i === 150) g.action('a', { a: 'plunge' }); }); assert.ok(a.y > -90 && a.y < -30 && Math.abs(a.vy) < 0.3, `called off, it settled at ${a.y}`); }
+  { const { a } = dive(-400, {}, 30, (g, a, i) => { if (i === 150) g.action('a', { a: 'blow' }); }); assert.ok(a.y > -15, `blowing the tanks brings it up, ${a.y}`); }
+});
+
 test('a room runs a match, keeps a seat for a dropped player and refuses a fifth', () => {
   const conn = () => ({ open: true, busy: false, got: [], send(m) { this.got.push(m); }, close() { this.open = false; } });
   const room = new Room('TEST', () => {});

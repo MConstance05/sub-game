@@ -491,6 +491,11 @@ export class Stage {
     const fx = this.effects, f = Math.abs(e.v) / SUB.vmax, sin = Math.sin(e.h), cos = Math.cos(e.h);
     const back = (d, side, up) => [e.x - sin * d + cos * side, e.y + up - Math.sin(e.p) * d, e.z + cos * d + sin * side];
     const every = (rate, fn) => { o.userData.trail += rate * dt; while (o.userData.trail >= 1) { o.userData.trail -= 1; fn(); } };
+    if (e.dvt > 0 && e.vy !== 0) for (let n = dt * (e.y < -120 ? 160 : 420); Math.random() < n; n--) { // air driven out of the vents along the back as the tanks fill
+      const d = [-36, -22, 20, 33][Math.floor(Math.random() * 4)] + Math.random() * 2, side = Math.random() < 0.5 ? 1 : -1, [x, y, z] = back(d, side * 2.6, d > 18 && d < 30 ? 5.6 : 5), r = () => Math.random() - 0.5;
+      if (y > 0) { fx.emit('spray', x, y, z, cos * side * (1 + Math.random() * 3) + r() * 2, 6 + Math.random() * 13, sin * side * (1 + Math.random() * 3) + r() * 2, 0.4 + Math.random() * 1.1, 0.9 + Math.random() * 1.1, 2.2, 0.4); if (Math.random() < 0.12) fx.emit('mist', x, y + 1, z, cos * side * 2, 6 + Math.random() * 8, sin * side * 2, 1 + Math.random() * 1.4, 1.2 + Math.random(), 2, 0.3); }
+      else fx.emit('bubble', x, y, z, cos * side * (2 + Math.random() * 3) + r() * 2, 4 + Math.random() * 7, sin * side * (2 + Math.random() * 3) + r() * 2, 0.4 + Math.random() * 1.3, 2 + Math.random() * 3, 0.8, 0.7);
+    }
     if (e.y > -8 && f > 0.12) {
       every(120 * f, () => {
         const side = Math.random() < 0.5 ? 1 : -1, d = -50 + Math.random() * 105;
