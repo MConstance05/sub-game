@@ -7,7 +7,8 @@ export const PODS = 12;
 
 const hash = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
-const AWAY = [0.88, 0.46, 0.115], DEEP = 1.1, PUSH = 13, CLEAR = 3.2; // the way the tubes point (to starboard), how deep in them the pods wait, and how fast and how far they are thrown
+export const AWAY = [0.88, 0.46, 0.115];
+const DEEP = 1.1, PUSH = 13, CLEAR = 3.2; // the way the tubes point (to starboard), how deep in them the pods wait, and how fast and how far they are thrown
 export const STERN = [0, 1.5, 34.2]; // the middle of the tubes, which is where the decoy counts as dropped
 const OPEN = 0.45; // the hatches need this long
 // When pod `k` leaves, in seconds: in a ripple, not all at once. Two tubes throw a second one

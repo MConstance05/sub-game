@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clamp, wrapAngle } from '../sim/constants.js';
-import { TUBES } from '../sim/ports.js';
+import { TUBES, DECOYS } from '../sim/ports.js';
+import { AWAY } from '../sim/pods.js';
 import { throughWater } from './seabed.js';
 import { MAX_SCARS, hullPoint, hullMaterial, paintMaterial, tornPlates, bendAt } from './hull.js';
 import { SAIL_Z, tileTexture, buildLooseEnds } from './fittings.js';
@@ -23,12 +24,25 @@ async function fetchModel(url) {
   const raw = await reply.arrayBuffer(), head = new Uint8Array(raw, 0, 2), packed = head[0] === 0x1f && head[1] === 0x8b; // some servers unpack them on the way
   return packed ? new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw;
 }
+// The model has a capsule lying in each decoy tube. The game draws its own, so that the tube is empty once they have left
+function emptyDecoyTubes(o) {
+  const p = o.geometry.attributes.position;
+  for (const [x, y, z] of DECOYS) {
+    const [ax, ay, az] = [Math.sign(x) * AWAY[0], AWAY[1], AWAY[2]];
+    for (let i = 0; i < p.count; i++) {
+      const dx = p.getX(i) + o.position.x - x, dy = p.getY(i) + o.position.y - y, dz = p.getZ(i) + o.position.z - z, s = dx * ax + dy * ay + dz * az;
+      if (s < -0.2 && s > -1 && Math.hypot(dx - s * ax, dy - s * ay, dz - s * az) < 0.135) p.setXYZ(i, x - ax * 1.5 - o.position.x, y - ay * 1.5 - o.position.y, z - az * 1.5 - o.position.z); // folded away to nothing at the bottom
+    }
+  }
+  p.needsUpdate = true;
+}
 export async function loadSubmarine() {
   const loader = new GLTFLoader();
   await Promise.all(Object.entries({ boat, launcher, canister, regular, deep }).map(async ([name, url]) => {
     const data = await fetchModel(url).catch(() => fetchModel(url)); // once more if the line dropped
     models[name] = (await loader.parseAsync(data, '')).scene;
   }));
+  models.boat.traverse((o) => { if (o.name === 'fittings') emptyDecoyTubes(o); });
 }
 
 // What each letter in a snapshot's list of open ports stands for: the model's shut doors, and the door for each number
