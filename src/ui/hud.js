@@ -210,7 +210,7 @@ export class Hud {
     g.setTransform(d, 0, 0, d, 0, 0);
     const w = c.width / d, h = c.height / d, top = 14, bot = h - 14, x = w - 34;
     const y = (dep) => top + (clamp(dep, 0, DEPTH_MAX) / DEPTH_MAX) * (bot - top);
-    const floor = -terrain.heightAt(me.x, me.z), key = [w, h, d, ...[y(floor), y(-me.oy), y(-me.y)].map((q) => Math.round(q * d * 2))].join();
+    const floor = -terrain.heightAt(me.x, me.z), crush = me.cr ?? SUB.crushDepth, key = [w, h, d, ...[y(floor), y(crush), y(-me.oy), y(-me.y)].map((q) => Math.round(q * d * 2))].join();
     if (this.gaugeKey === key) return; // nothing has moved by half a pixel
     this.gaugeKey = key;
     g.clearRect(0, 0, w, h);
@@ -219,7 +219,7 @@ export class Hud {
     g.fillStyle = 'rgba(127,227,196,0.35)'; g.fillRect(x, y(0), 22, y(SUB.missileDepth) - y(0));
     g.fillStyle = 'rgba(159,216,255,0.28)'; g.fillRect(x, y(SUB.missileDepth), 22, y(ANTI.depth) - y(SUB.missileDepth));
     g.fillStyle = 'rgba(233,241,243,0.45)'; g.fillRect(x, y(0), 22, y(SUB.periscopeDepth) - y(0));
-    g.fillStyle = 'rgba(255,90,69,0.4)'; g.fillRect(x, y(SUB.crushDepth), 22, bot - y(SUB.crushDepth));
+    g.fillStyle = 'rgba(255,90,69,0.4)'; g.fillRect(x, y(crush), 22, bot - y(crush));
     g.fillStyle = '#7d705a'; g.fillRect(x, y(floor), 22, bot - y(floor));
     g.font = `500 12px ${FONT}`; g.textAlign = 'right'; g.textBaseline = 'middle';
     g.shadowColor = 'rgba(0,0,0,0.8)'; g.shadowBlur = 3;
@@ -230,7 +230,7 @@ export class Hud {
     g.fillStyle = ICE; g.fillText('Anti-missile', x - 9, y(ANTI.depth) - 1);
     g.fillStyle = '#8fc7dd'; g.fillText('Layer', x - 9, y(WORLD.layerDepth) + 1);
     g.setLineDash([3, 3]); g.strokeStyle = '#8fc7dd'; g.beginPath(); g.moveTo(x - 6, y(WORLD.layerDepth)); g.lineTo(x + 22, y(WORLD.layerDepth)); g.stroke(); g.setLineDash([]);
-    g.fillStyle = RED; g.fillText('Crush', x - 9, y(SUB.crushDepth + 22));
+    g.fillStyle = RED; g.fillRect(x - 5, y(crush) - 1, 27, 2); { const at = crush + 22, near = Math.round(at / 100) * 100; g.fillText(crush < SUB.crushDepth - 4 ? `Crush ${crush}` : 'Crush', x - 9, y(Math.abs(at - near) < 20 ? near + (at < near ? -22 : 22) : at)); }
     g.shadowBlur = 0;
     const oy = y(-me.oy); g.strokeStyle = AMBER; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 3, oy); g.lineTo(x + 25, oy); g.stroke(); g.lineWidth = 1;
     const my = y(-me.y); g.fillStyle = WHITE; g.beginPath(); g.moveTo(x + 22, my); g.lineTo(x + 32, my - 6); g.lineTo(x + 32, my + 6); g.fill(); g.fillRect(x, my - 1, 22, 2);

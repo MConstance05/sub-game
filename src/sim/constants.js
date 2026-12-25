@@ -28,13 +28,16 @@ export const SUB = {
   radius: 5.6,
   hull: 100,
   surfaceDepth: 2.4,
-  periscopeDepth: 18,
+  periscopeDepth: 20,
   missileDepth: 30,
-  crushDepth: 330,
+  crushDepth: 330, // for a sound hull. See crushDepthOf for a damaged one
+  weak: { depth: 150, sound: 85, worst: 15, give: 5 }, // a hull above `sound` % is as strong as new; at `worst` % it only stands the sea down to `depth`. It gives way over a few seconds: `give` metres in each
   vmax: 33 * KNOT,
   accel: 1.5,
   turnRate: 0.105,
 };
+// How deep a boat can go: the more damaged its hull, the less
+export const crushDepthOf = (hull) => { const W = SUB.weak; return W.depth + (SUB.crushDepth - W.depth) * Math.min(1, Math.max(0, (hull - W.worst) / (W.sound - W.worst))); };
 
 export const THROTTLES = [
   { name: 'BACK', f: -0.3 },

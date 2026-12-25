@@ -7,7 +7,7 @@ import { whole } from '../src/sim/shipwreck.js';
 import { Game } from '../src/sim/game.js';
 import { Room } from '../src/sim/room.js';
 import { Filler } from '../src/net/slim.js';
-import { ROUND, SUB, TORPEDO, needleTime, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, LISTEN, ARRAY, THROTTLES, TOMAHAWK, LOADS, bearingTo, wrapAngle } from '../src/sim/constants.js';
+import { ROUND, SUB, crushDepthOf, TORPEDO, needleTime, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, LISTEN, ARRAY, THROTTLES, TOMAHAWK, LOADS, bearingTo, wrapAngle } from '../src/sim/constants.js';
 
 const real = buildTerrain();
 const flat = { heightAt: () => -400, lineBlocked: () => false };
@@ -327,6 +327,13 @@ test('going too deep crushes the hull', () => {
   a.y = a.orderY = -400;
   run(g, 10);
   assert.ok(a.hull < 60);
+});
+
+test('a damaged hull is crushed at less depth, slowly enough to climb out of it, and captains keep above that', () => {
+  assert.equal(crushDepthOf(100), SUB.crushDepth); assert.ok(crushDepthOf(50) < 260 && crushDepthOf(25) < crushDepthOf(50)); assert.equal(crushDepthOf(5), SUB.weak.depth);
+  const deep = { ...flat, heightAt: () => -440 }, { g, a, b } = duel({ terrain: deep }); a.y = a.orderY = b.y = b.orderY = -290; b.hull = 40; run(g, 20); assert.equal(a.hull, 100); assert.ok(b.hull < 40 && b.alive, `${b.hull}`);
+  assert.equal(g.snapshotFor('b').me.cr, Math.round(crushDepthOf(b.hull)));
+  const up = duel({ terrain: deep }); up.b.y = -290; up.b.hull = 40; up.b.orderY = -290; up.b.thr = 3; for (let i = 0; i < 30 * 30; i++) { up.b.orderY = Math.min(-150, up.b.y + 40); up.g.tick(1 / 30); } assert.ok(up.b.alive && up.b.hull > 25, `${up.b.hull}`);
 });
 
 test('a round always ends, by sweep and then by time', () => {

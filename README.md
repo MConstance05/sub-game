@@ -29,7 +29,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | 7 | Aim the round's one nuclear missile on the map, then click to launch it (30 m or shallower). Press 7 again to call it off |
 | U | The same with the round's one deep nuclear missile. It sinks to just above the sea floor and goes off there. It is deadly to submarines in the deep and does little near the surface, but its wave damages ships and shallow submarines close by |
 | 8 | Rocket pod, on the surface only: six rockets at the locked target, or at a spot picked on the map, 250 to 1400 m away |
-| 9 | Release a radio buoy (150 m deep or shallower, 15 knots or slower). A cable joins you to it, which breaks if you go more than 800 m away or stay above 15 knots. It links you with your aircraft while you are deeper than 18 m. Shallower than that your own mast does |
+| 9 | Release a radio buoy (150 m deep or shallower, 15 knots or slower). A cable joins you to it, which breaks if you go more than 800 m away or stay above 15 knots. It links you with your aircraft while you are deeper than 20 m. Shallower than that your own mast does |
 | 0 | Call the radar plane. It circles your buoy for five minutes and shows ships, missiles, aircraft and submarines down to 50 m |
 | J | Call the helicopter to a spot on the map. It hunts for two minutes with a dipping sonar, drops homing torpedoes on what it finds and fires Hellfires at what is on the surface. J again moves it. The next one takes five minutes |
 | K | Fire a surface-to-air missile at an enemy aircraft you can see (60 m or shallower) |
@@ -79,7 +79,7 @@ The towed decoy, the close-in guns and the missiles against nuclear missiles wor
 
 Whales and cargo ships also make noise. They sound like any other contact until you get close, see them from periscope depth or ping them. A cargo ship you have identified can be a target: look at it and press X or T, then fire. Torpedoes flood its holds until it lists and goes down by the end that was hit, two close together near the middle break its back, and missiles and rockets set the cargo on fire. A guided-missile destroyer patrols too, unless the host switches it off. The computer sails it, it hunts every submarine by the same sonar rules as the players, and it can be sunk. Its helicopter, torpedo rockets, side tubes, gun, two close-in guns, two missiles against nuclear ones, and its decoys and rockets against torpedoes are described in the game's tips. Now and then a whale sends out a sonar pulse that shows everyone near it where it is. A ping lights up the sea floor, and a submarine in the way leaves a dark shadow on it.
 
-Hold at 18 m or shallower for 8 seconds to download a satellite report, which shows roughly where every enemy is, except those running silent below 100 m. Your mast can be spotted while it is up.
+Hold at 20 m or shallower for 8 seconds to download a satellite report, which shows roughly where every enemy is, except those running silent below 100 m. Your mast can be spotted while it is up.
 
 ## Working on it
 

@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { planFlight, hitsLand, SINK } from './sim/flight.js';
 import { DEEP } from './view/deepnuke.js';
 import { MOST, KINDS as FIGHTERS, WEAPONS, START, cleanRules, describe } from './sim/rules.js';
-import { WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, torpedoOf, TOMAHAWK, NEEDLE, needleTime, WIRE, MINE, COVER, SATELLITE, SUB, TORPEDO, MISSILE, ICBM, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
+import { WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, torpedoOf, TOMAHAWK, NEEDLE, needleTime, WIRE, MINE, COVER, SATELLITE, SUB, TORPEDO, MISSILE, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
 import { Session } from './net/session.js';
 import { Interpolator } from './net/interp.js';
@@ -64,6 +64,7 @@ const TIPS = `<ul class="tips">
   <li><b>Run silent when you hide or stalk.</b> Q hushes your submarine: enemies hear it from half as far, and torpedoes must come closer to find it. Meanwhile you go no faster than 1/3, tubes don't reload and nothing gets repaired. It takes ${QUIET.shift} seconds to start or end. Stop your engines as well and nobody detects you until they are ${QUIET.still} m away. Deeper than ${QUIET.unseen} m, satellite reports miss you as well.</li>
   <li><b>Steer your torpedoes.</b> Each one trails a guidance wire. Ride along with V and use W, A, S and D or the arrow keys: W is up, S is down. Your submarine holds its course and speed meanwhile. Or or open the map and right-click where it should go. Steering overrides its homing, so you can pull it off a decoy. Let go and it hunts by itself again. The wire snaps if you go faster than ${THROTTLES[3].name}, turn hard or change depth fast, and it runs out after ${WIRE.length} m. The torpedo then carries on alone, and decoys can fool it.</li>
   <li><b>Tow an array to hear further.</b> H lets out microphones on a long cable. In ${ARRAY.time} seconds you hear ${Math.round((ARRAY.hear - 1) * 100)}% further, straight behind you too, and even with a damaged sonar. But the cable slows you down and holds you at ${THROTTLES[ARRAY.throttle].name} until it is back in. In a hurry you can cut it, but the next one takes ${ARRAY.spare / 60} minutes.</li>
+  <li><b>Mind your hull.</b> A sound submarine can go down to ${SUB.crushDepth} m. A damaged one can't: at half its hull it is crushed below about ${Math.round(crushDepthOf(50) / 10) * 10} m, and at a quarter below about ${Math.round(crushDepthOf(25) / 10) * 10} m. The red part of the depth gauge shows your own limit. Enemy submarines have the same limit, so a damaged one can't hide in the deep.</li>
   <li><b>Hide.</b> Mountains, canyons and the thermal layer at ${WORLD.layerDepth} m all block sonar. Creeping within ${COVER.floor} m of the sea floor at 1/3 speed or slower also makes you harder to hear and to ping. A small mountain symbol by your hull bar shows when terrain hides you. Stop the engine there and it glows: torpedoes that have not locked onto you yet will pass you by.</li>
   <li><b>A ping gives exact positions,</b> which you need to lock a target. It finds everyone nearby and lights up the sea floor, but shows everyone where you are. A submarine also throws a dark shadow across the lit sea floor behind it, so look for shapes that don't belong there. It gets darker the deeper you go, and by 300 m a ping is the only way to see.</li>
   <li><b>Come up for a satellite report.</b> Hold at ${SUB.periscopeDepth} m or shallower for ${SATELLITE.time} seconds to see roughly where everyone is, except submarines running silent below ${QUIET.unseen} m. Your mast can be spotted from ${(SATELLITE.spotRange / 1000).toFixed(1)} km.</li>
@@ -1062,7 +1063,7 @@ function hintText(s) {
   if (!s?.me?.alive || s.now < 0) return s?.now < 0 ? 'W and S set your speed · A and D steer · C dives' : '';
   if (!play.moved) return 'Press W to speed up and S to slow down. Faster is louder.';
   if (!play.dived) return 'Hold C to dive or Space to rise.';
-  if (!play.contacts.size && s.now > (round.practice ? 12 : 25) && s.now < 60) return 'Nothing heard yet. Slow down to listen, rise to 18 m for a satellite report, or press F to ping.';
+  if (!play.contacts.size && s.now > (round.practice ? 12 : 25) && s.now < 60) return 'Nothing heard yet. Slow down to listen, rise to ' + SUB.periscopeDepth + ' m for a satellite report, or press F to ping.';
   if (!play.lock && play.suggest && !play.fired) return 'Press T to lock the suggested target, or X to pick another.';
   if (!play.fired && play.contacts.get(play.lock)?.l === 2) return 'Click to fire a torpedo at your locked target, or press 2 near the surface for a missile.';
   return '';
@@ -1170,7 +1171,10 @@ function gameFrame(dt, t) {
     if (me.pd && !me.pd[4] && me.pd[0] < 1) hud.alert('pod', `Rocket pod rising · stay on the surface · 8 puts it away`);
     else if (me.ip) hud.alert('bay', `Bay doors opening · launch in ${Math.max(0, Math.ceil(me.ip[0]))} s · stay above ${ICBM.abort} m · ${me.ip[3] ? 'U' : '7'} calls it off`);
     if (me.flr > 0) hud.alert('flare', `Your launch shows you to enemies within ${ANTI.heard / 1000} km`);
-    if (-me.y > SUB.crushDepth - 25) { hud.alert('deep', -me.y > SUB.crushDepth ? 'Hull is being crushed. Rise now.' : 'Close to crush depth', -me.y > SUB.crushDepth ? 'danger' : 'warn'); if (-me.y > SUB.crushDepth && t - groaned > 2600) { groaned = t; sound.creak(0.7); if (Math.random() < 0.4) sound.crunch(0.1); } }
+    const deepest = me.cr ?? SUB.crushDepth, weak = deepest < SUB.crushDepth - 4;
+    if (weak && deepest < (play.deepest ?? SUB.crushDepth) - 12) hud.note(`Hull weakened<small>Stay above ${deepest} m</small>`, 'ribbons', 5000, 'warn');
+    if (!weak || Math.abs(deepest - (play.deepest ?? SUB.crushDepth)) > 12) play.deepest = deepest;
+    if (-me.y > deepest - 25) { hud.alert('deep', -me.y > deepest ? `Hull is being crushed. Rise${weak ? ` above ${deepest} m` : ''} now.` : weak ? `Close to ${deepest} m, as deep as your damaged hull can go` : 'Close to crush depth', -me.y > deepest ? 'danger' : 'warn'); if (-me.y > deepest && t - groaned > 2600) { groaned = t; sound.creak(0.7); if (Math.random() < 0.4) sound.crunch(0.1); } }
     const f = Math.sign(me.v || 1) * 150, under = me.y - terrain.heightAt(me.x, me.z), ahead = me.y - terrain.heightAt(me.x + Math.sin(me.h) * f, me.z - Math.cos(me.h) * f);
     if (Math.min(under, ahead) < (me.cv & 2 ? 12 : 22) && Math.abs(me.v) > 3) hud.alert('ground', ahead < under ? 'Terrain ahead' : 'Shallow bottom');
     if (Math.hypot(me.x, me.z) > WORLD.battleRadius) hud.alert('edge', 'Edge of the battle area. Turn back.');
