@@ -74,6 +74,24 @@ export function planHoming(m, aim, terrain) {
   return { t0: m.t, T: m.t + (way.length - 1) * dt, reach: 0, run, depth, slope: Math.tan(clamp(-pitch, 0.3, 1.2)), sinkTime: depth / SINK, way, step: dt, end: { x, z, hdg } };
 }
 
+// In the sea a Tomahawk that sees a boat swims at it, turning only so fast. The way is worked out ahead again and again as the boat moves
+export function planSwim(m, aim) {
+  const K = TOMAHAWK, dt = 1 / 30, way = []; let { x, y, z, hdg, pitch } = m, best = Infinity;
+  for (let t = 0; m.t + t < K.last; t += dt) {
+    way.push({ x, y, z, hdg, pitch });
+    const ex = aim.x + aim.vx * t, ey = aim.y + aim.vy * t, ez = aim.z + aim.vz * t, d = Math.hypot(ex - x, ey - y, ez - z); if (d < 5 || d > best + 25) break; best = Math.min(best, d);
+    const v = 46 + 34 * Math.exp(-(m.t + t) * 1.2), on = d / v, tx = ex + aim.vx * on, tz = ez + aim.vz * on, ty = ey + aim.vy * on, turn = K.swim * dt;
+    hdg = wrapAngle(hdg + clamp(wrapAngle(bearingTo(x, z, tx, tz) - hdg), -turn, turn)); pitch += clamp(Math.atan2(ty - y, Math.hypot(tx - x, tz - z)) - pitch, -turn * 1.5, turn * 1.5);
+    x += Math.sin(hdg) * Math.cos(pitch) * v * dt; z -= Math.cos(hdg) * Math.cos(pitch) * v * dt; y = Math.min(-0.5, y + Math.sin(pitch) * v * dt);
+  }
+  return { t0: m.t, step: dt, way };
+}
+// Where missile `m` is t seconds after it went into the sea
+export function underAt(m, t) {
+  const u = m.flight.under; if (!u) { const f = sinkAt(m.flight, t); return { ...along(m, f.s), y: f.y, pitch: f.pitch }; }
+  return u.way[clamp(Math.round((t - u.t0) / u.step), 0, u.way.length - 1)];
+}
+
 // Where missile `m` is t seconds after it left the water, and `stage` as in flightAt
 export function placeAt(m, t) {
   const w = m.flight.way;

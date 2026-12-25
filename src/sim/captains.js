@@ -123,9 +123,9 @@ function roam(g, s) {
 function takeShelter(g, s, dt) {
   const m = g.missiles.find((q) => q.big && !g.sameSide(q.owner, s.id));
   if (!m) { s.shelter = null; return; }
-  if (s.shelter?.id !== m.id) s.shelter = { id: m.id, wait: g.random() < PRACTICE.icbm.heed ? between(g, PRACTICE.icbm.react) : Infinity };
+  if (s.shelter?.id !== m.id) s.shelter = { id: m.id, deep: g.random() < 0.35, wait: g.random() < PRACTICE.icbm.heed ? between(g, PRACTICE.icbm.react) : Infinity };
   if ((s.shelter.wait -= dt) > 0 || s.backing > 0) return;
-  if (m.deep) { s.orderY = Math.max(s.orderY, -DEEPNUKE.calm[0] + 2); s.thr = Math.max(s.thr, 3); return; } // from that one the shelter is up
+  if (s.shelter.deep) { s.orderY = Math.max(s.orderY, -DEEPNUKE.calm[0] + 2); s.thr = Math.max(s.thr, 3); return; } // nobody can tell which kind it is, so some come up instead
   const floor = Math.max(...[0, 60, 130].map((f) => g.terrain.heightAt(s.x + Math.sin(s.hdg) * f, s.z - Math.cos(s.hdg) * f)));
   s.orderY = Math.min(s.orderY, Math.max(-ICBM.safe - 15, floor + 20)); s.thr = Math.max(s.thr, 3);
 }

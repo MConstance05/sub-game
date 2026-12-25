@@ -126,16 +126,16 @@ test('missiles only launch near the surface, expose the shooter and land on the 
   assert.ok(b.hull < 70, `hull ${b.hull}`);
 });
 
-test('twelve missiles, one from each hatch, about four and a half seconds apart', () => {
+test('twelve missiles, one from each hatch, two seconds apart', () => {
   for (const practice of [false, true]) {
     const g = new Game({ players: practice ? [{ id: 'a' }] : [{ id: 'a' }, { id: 'b' }], terrain: flat, random: seeded(), practice }), a = g.subs.get('a'), from = new Set(), when = [];
     Object.assign(a, { x: 0, z: 0, hdg: 0, y: -10, orderY: -10, v: 0, thr: 1 }); g.time = 0;
-    for (let t = 0; t < 30 * 62; t++) {
+    for (let t = 0; t < 30 * 30; t++) {
       a.hull = 100; const n = a.missiles; g.action('a', { a: 'missile', x: 1500, z: 1500, depth: 60 });
       if (a.missiles < n) { const m = g.missiles.at(-1); from.add(`${(m.x - a.x).toFixed(1)} ${(m.z - a.z).toFixed(1)}`); when.push(g.time); }
       g.tick(1 / 30);
     }
-    assert.equal(from.size, 12); assert.equal(when.length, 12); assert.ok(when[1] - when[0] < 5 && when[1] - when[0] >= 4);
+    assert.equal(from.size, 12); assert.equal(when.length, 12); assert.ok(when[1] - when[0] < 2.5 && when[1] - when[0] >= 2);
     run(g, MISSILE.restock);
     assert.equal(a.missiles, practice ? 12 : 0);
   }
@@ -968,7 +968,7 @@ test('a nuclear missile: 40 seconds to get ready, 20 of flight, one a round, fro
   assert.ok(Math.abs(at('icbm').at - 40) < 0.1, 'leaves after 40 s'); assert.ok(Math.abs(at('bay').at - 32) < 0.1, 'the doors open for the last 8 s');
   const boom = at('boom', 'nuclear'); assert.ok(boom.at - at('icbm').at > 20 && boom.at - at('icbm').at < 22.5, `flew ${boom.at - at('icbm').at}`);
   assert.ok(boom.y === 0 && Math.hypot(boom.x, boom.z + 1900) < 5, 'on the surface, where it was aimed');
-  assert.equal(at('icbm').to, null, 'everyone hears it');
+  assert.ok(log.filter((q) => q.e === 'icbm').flatMap((q) => [...q.to]).sort().join() === 'a,b', 'everyone hears it');
   assert.ok(!g.subs.get('b').alive || g.over);
   strike(g, 0, -1900); assert.equal(a.icbms, 0); assert.equal(a.bay, null);
 });
@@ -1229,13 +1229,32 @@ test('a Tomahawk climbs once, stays level and dives once, even over islands', ()
   }
 });
 
-test('a Tomahawk fired at a spot locks on to a surfaced boat within 800 m, one at periscope depth within 300 m, and never a deeper one', () => {
-  for (const [y, off, hit] of [[-5, 600, true], [-5, 1000, false], [-16, 240, true], [-16, 450, false], [-30, 150, false]]) {
+test('a Tomahawk fired at a spot locks on to a surfaced boat within 800 m, one at periscope depth within 300 m, and a deeper one only once it is in the sea close by', () => {
+  for (const [y, off, hit, far = 2600] of [[-5, 600, true], [-5, 1000, false], [-16, 240, true], [-16, 450, false], [-30, 150, false], [-30, 110, true, 1500], [-30, 320, false, 1500]]) {
     const { g, a, b } = duel({ distance: 2300 }); a.load = 1;
     Object.assign(b, { x: off, z: a.z - 1500, y, orderY: y, v: 0, thr: 1, hdg: 1 });
-    g.action('a', { a: 'torpedo', x: 0, z: a.z - 2600 }); let homed = false;
+    g.action('a', { a: 'torpedo', x: 0, z: a.z - far }); let homed = false;
     run(g, 50, () => { homed ||= !!g.missiles[0]?.homing; });
     assert.equal(homed, hit, `${y} ${off}`); assert.equal(b.hull < 60, hit, `${y} ${off} ${b.hull}`);
+  }
+});
+
+test('a Tomahawk sent at a locked target follows it at any depth, also when it turns away', () => {
+  for (const y of [-60, -150]) {
+    const { g, a, b } = duel({ distance: 1800 }); a.load = 1; Object.assign(b, { y, orderY: y, hdg: 1, v: 8, thr: 4 });
+    g.action('a', { a: 'torpedo', x: b.x + 300, z: b.z, depth: -y, lock: 'b' }); const m = g.missiles[0]; let turned = false;
+    run(g, 50, () => { if (g.time < 12) b.rudCmd = 1; else b.rudCmd = 0; turned ||= m.homing; });
+    assert.ok(turned); assert.ok(b.hull < 60, `${y} ${b.hull}`);
+  }
+});
+
+test('nobody learns which kind of nuclear missile is coming, and boats without a mast up only hear it', () => {
+  for (const deep of [false, true]) {
+    const g = nukeGame({ a: [0, 0, 20], up: [2000, 0, 10], down: [-2000, 0, 60] }); g.action('a', { a: 'icbm', x: 0, z: -1500, deep }); const log = events(g, 41);
+    const of = (id, e) => log.filter((q) => q.e === e && q.to?.has(id)); assert.equal(of('up', 'icbm')[0].own, 'a'); assert.ok(!('dp' in of('up', 'icbm')[0]));
+    assert.equal(of('down', 'doors').length, 0); assert.deepEqual(Object.keys(of('down', 'icbm')[0]).filter((k) => !['to', 'at'].includes(k)), ['e', 'x', 'y', 'z']);
+    events(g, 3); const seen = (id) => g.snapshotFor(id).ml.filter((m) => m.b); assert.equal(seen('up').length, 1); assert.equal(seen('up')[0].dp, undefined); assert.ok(Math.abs(seen('up')[0].left - 16) < 1.5, `${seen('up')[0].left}`); assert.equal(seen('down').length, 0);
+    assert.equal(g.contact('up', 'a').level, 2); assert.notEqual(g.contact('down', 'a').level, 2);
   }
 });
 

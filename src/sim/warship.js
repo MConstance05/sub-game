@@ -185,7 +185,7 @@ function shield(g, q) {
     if (!m.big || m.phase !== 1 || m.dead || m.t < S.after || g.shields.some((o) => o.target === m)) continue;
     const left = m.flight.T - m.t, x = q.x + Math.sin(q.hdg) * q.v * left, z = q.z - Math.cos(q.hdg) * q.v * left; if (left < S.spare || Math.hypot(m.tx - x, m.tz - z) > S.near) continue;
     q.shield--; q.cell = (q.cell + 5) % 24; const o = { id: g.nextId++, target: m, x: q.x + Math.sin(q.hdg) * 40, y: 9, z: q.z - Math.cos(q.hdg) * 40, hdg: bearingTo(q.x, q.z, m.x, m.z), pitch: 1.5, v: 40, t: 0 }; g.shields.push(o);
-    g.emit({ e: 'abm', i: q.id, n: q.cell, x: r0(o.x), y: 9, z: r0(o.z) }); return;
+    g.emit({ e: 'abm', i: q.id, n: q.cell, x: r0(o.x), y: 9, z: r0(o.z) }, g.inTouch(o.target.owner)); return;
   }
 }
 // Straight up out of its cell, then after the ballistic missile, whose warhead does not go off if it is hit
@@ -199,8 +199,8 @@ function flyShield(g, o, dt) {
   }
   o.px = m.x; o.py = m.y; o.pz = m.z; const step = o.v * dt, c = Math.cos(o.pitch); o.x += Math.sin(o.hdg) * c * step; o.z -= Math.cos(o.hdg) * c * step; o.y = Math.max(2, o.y + Math.sin(o.pitch) * step);
   if (d > step + 28) return;
-  o.dead = true; if (g.random() >= S.chance) { g.emit({ e: 'boom', k: 'puff', x: r0(o.x), y: r0(o.y), z: r0(o.z) }); g.emit({ e: 'abmMiss', own: m.owner }); return; }
-  m.dead = true; g.emit({ e: 'boom', k: 'intercept', x: r0(m.x), y: r0(m.y), z: r0(m.z), h: m.hdg }); g.emit({ e: 'abmHit', own: m.owner });
+  o.dead = true; if (g.random() >= S.chance) { g.emit({ e: 'boom', k: 'puff', x: r0(o.x), y: r0(o.y), z: r0(o.z) }); g.emit({ e: 'abmMiss', own: m.owner }, g.inTouch(m.owner)); return; }
+  m.dead = true; g.emit({ e: 'boom', k: 'intercept', x: r0(m.x), y: r0(m.y), z: r0(m.z), h: m.hdg }); g.emit({ e: 'abmHit', own: m.owner }, g.inTouch(m.owner));
 }
 
 // Every tick: its shells in the air, the guns that guard it, and what it has against torpedoes

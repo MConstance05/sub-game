@@ -12,7 +12,7 @@ function duel({ deep = 420, at = 0, depth = 200, ground, ...more } = {}) {
 const fire = (t) => { t.g.action('a', { a: 'icbm', deep: true, x: 0, z: -500 }); return t.run(ICBM.prepare + ICBM.flight + 12, (e) => e.e === 'boom'); };
 
 test('the second nuclear missile comes down, sinks and goes off just above the sea floor', () => {
-  const t = duel({ at: 900 }), seen = fire(t), b = seen.at(-1); assert.equal(b.k, 'deep'); assert.ok(Math.abs(b.y + 420 - DEEPNUKE.spare) < 3); assert.ok(seen.some((e) => e.e === 'icbm' && e.dp)); assert.ok(seen.some((e) => e.e === 'splash')); assert.equal(t.a.deeps, 0); assert.equal(t.a.icbms, 1);
+  const t = duel({ at: 900 }), seen = fire(t), b = seen.at(-1); assert.equal(b.k, 'deep'); assert.ok(Math.abs(b.y + 420 - DEEPNUKE.spare) < 3); assert.ok(seen.some((e) => e.e === 'icbm' && !('dp' in e))); assert.ok(seen.some((e) => e.e === 'splash')); assert.equal(t.a.deeps, 0); assert.equal(t.a.icbms, 1);
   const s = duel({ at: 900, deep: 230, depth: 60 }); assert.ok(Math.abs(fire(s).at(-1).y + 230 - DEEPNUKE.spare) < 3);
   const land = duel({ deep: 150, depth: 30 }); land.g.action('a', { a: 'icbm', deep: true, x: 0, z: -500 }); assert.equal(land.a.bay, null, 'too shallow for it');
 });
