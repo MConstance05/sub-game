@@ -29,7 +29,7 @@ const WALL = /* glsl */ `
       float k = float(i), r = h1(s + k * 3.7), q = h1(s * 1.7 + k * 5.1), x = H * (-0.66 + 0.44 * k + 0.30 * (r - 0.5) + 0.12 * sin(t * (0.25 + 0.4 * q) + r * 6.3)), on = smoothstep(0.12, 0.45, h1(k + s * 2.3 + floor(t * 0.45 + r * 3.0))) * mix(0.35, 1.0, few), p = 0.22 + 0.62 * q;
       lines += (gauss(a - x, w * (0.7 + 0.4 * q)) + 0.17 * gauss(a - x, w * 3.6)) * p * on; halo += (exp(-abs(a - x) / (hw * (0.6 + q))) * 0.80 + exp(-abs(a - x) / (hw * 3.0)) * 0.30) * p * on; body += (step(x, a) - 0.5) * (h1(s + k * 7.9) - 0.5) * 0.95; }
     float f = a / H * 7.0 + s * 9.0, streak = sin(f * 3.1 + 1.6 * sin(f * 1.3 + t * 0.25)) * sin(f * 7.7 - t * 0.4) * 0.6 + sin(f * 23.0 + sin(f * 5.0) * 2.0) * sin(f * 9.1 + t * 0.2) * 0.4; float broad = sin(f * 1.7 + 2.0 * sin(f * 0.6 - t * 0.18)); body *= 0.92 + 0.16 * broad + 0.10 * streak - 0.26 * smoothstep(0.5, 0.85, streak);
-    body *= mix(0.55, 0.88, few); return vec2(max(body, 0.12) * inside + halo * (0.30 + 0.70 * inside), lines);
+    body *= mix(0.62, 1.12, few); return vec2(max(body, 0.12) * inside + halo * (0.30 + 0.70 * inside), lines);
   }
   vec3 glow(vec2 k) { return vec3(0.006, 0.086, 0.350) * k.x + vec3(0.035, 0.135, 0.130) * k.x * k.x + vec3(0.36, 0.72, 0.90) * k.y + vec3(0.24, 0.18, 0.10) * k.y * k.y; }`;
 
@@ -56,7 +56,7 @@ function wallMesh() {
         k.x *= mist * mix(1.0, 0.42, smoothstep(0.02, 0.9, up)) + low; float px = far / uScale, foot = gauss(vW.y - 1.2, 0.8 + px * 1.1); k.y = k.y * (mix(1.0, 0.75, up) + low + 0.9 * exp(-max(vW.y, 0.0) / (3.0 + px * 4.0))) + foot * (0.80 + 0.30 * k.y) * step(abs(a), b.x) + exp(-max(vW.y, 0.0) / (4.0 + px * 6.0)) * k.x * 0.10; // the foot of the wall burns brightest, most of all under each line
         k *= mix(1.0, 0.4, cloudAt(ray) * smoothstep(0.35, 1.0, up)) * (1.0 - smoothstep(0.30, 0.92, up)); // through the clouds in front of it
         k *= exp(-pow(far * 0.000115, 2.0)) * drop;
-        gl_FragColor = vec4(glow(k) * b.y, clamp(k.x * 0.36 + k.y * 0.5, 0.0, 0.62) * b.y); }`,
+        gl_FragColor = vec4(glow(k) * b.y, clamp(k.x * 0.40 + k.y * 0.5, 0.0, 0.66) * b.y); }`,
   }));
   o.frustumCulled = false; o.renderOrder = 8.2; return o;
 }

@@ -32,11 +32,11 @@ export function createOrbitalView({ scene, terrain, ocean, seabed }) {
       missile.userData.set(falling, 1); } else falling = 0;
       look = (under, dt, camera) => { wasUnder = under; missile.visible = !!m && !under; ship.userData.set(under ? 0 : shown, power, dusk, fire, wide);
       strike.update(dt, camera, under, dusk, detail); strike.light(fire); const L = lightUniforms; L.uFire.value.set(fire.at.x, fire.at.y, fire.at.z, fire.r); { const s = strike.state.t, go = 60 + 620 * s; L.uBang.value.set(go, strike.state.on && s < 4 ? 0.42 * Math.exp(-s / 1.1) * soft(0, 0.1, s) : 0); } L.uFireCol.value.set(fire.col.r, fire.col.g, fire.col.b, fire.k);
-      lamp.position.copy(fire.at); lamp.color.copy(fire.col); lamp.intensity = fire.k * 9000 * (under ? 0.15 : 1);
+      lamp.position.copy(fire.at); lamp.color.copy(fire.col); lamp.intensity = fire.k * 9000 * (1 + 1.6 * soft(6, 12, strike.state.t)) * (under ? 0.15 : 1);
       if (fire.k < 0.02 && beams.length) { // no fire: the same lamp stands at the nearest foot of a wall, so that its blue falls on boats beside it
         let near = 1e9; for (const b of beams) { const cx = Math.cos(b.a), cz = Math.sin(b.a), along = Math.max(-b.l, Math.min(b.l, (camera.position.x - b.x) * cx + (camera.position.z - b.z) * cz)), x = b.x + cx * along, z = b.z + cz * along, d = Math.hypot(camera.position.x - x, camera.position.z - z); if (d < near) { near = d; lamp.position.set(x, under ? -6 : 26, z); } }
         lamp.color.setRGB(0.16, 0.50, 1.0, THREE.LinearSRGBColorSpace); lamp.intensity = power * (under ? 500 : 3600) * Math.exp(-near / 260); }
-      const iris = blast ? 0.3 * soft(0.9, 2.2, t) * (1 - soft(4.5, 10, t)) * (0.4 + 0.6 * dusk) * (1 - 0.85 * strike.state.inside) : 0, warm = blast ? Math.exp(-((t / 1.05) ** 1.5)) : 0; tint.setRGB(...[0, 1, 2].map((i) => { const k = DUSK[i] + (WARM[i] - DUSK[i]) * warm; return (1 + (k - 1) * dusk) * (1 - iris); }), THREE.LinearSRGBColorSpace);
+      const iris = blast ? 0.30 * soft(0.9, 2.2, t) * (1 - soft(4.5, 10, t)) * (0.4 + 0.6 * dusk) * (1 - 0.85 * strike.state.inside) : 0, warm = blast ? Math.exp(-((t / 1.05) ** 1.5)) : 0; tint.setRGB(...[0, 1, 2].map((i) => { const k = DUSK[i] + (WARM[i] - DUSK[i]) * warm + (blast ? [0.25, 0.15, 0.055][i] * fire.k * soft(5, 10, t) : 0); return (1 + (k - 1) * dusk) * (1 - iris); }), THREE.LinearSRGBColorSpace);
       scan.set(beams, tips, tint, under, camera.position, dusk, ship.position, shown); };
       look(under, dt, camera);
     },

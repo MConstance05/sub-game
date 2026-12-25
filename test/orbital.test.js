@@ -56,3 +56,6 @@ test('the pass and the shot reach the others as they are, also between two snaps
   for (const s of g.boats()) put(s, 2300, 0, -250); for (let i = 0; i < 20; i++) { g.tick(DT); g.tick(DT); I.push(fill.fill(JSON.parse(JSON.stringify(slim.pack(g.snapshotFor('a'))))), g.time); }
   const s = I.sample(g.time); assert.deepEqual(s.ob.pass, g.orbital.pass); assert.ok(sheetsAt(s.ob.pass, s.now).length); assert.ok(Number.isFinite(s.ob.x + s.ob.z + s.ob.h)); assert.equal(s.ob.m, null);
 });
+test('two snapshots from the same moment do not spoil the picture', () => {
+  const g = game(), I = new Interpolator(); g.time = 1; I.push(g.snapshotFor('a'), 1); I.push(g.snapshotFor('a'), 1.05); const s = I.sample(1.11); assert.ok(Number.isFinite(s.me.x + s.me.y + s.ob.x));
+});
