@@ -128,7 +128,7 @@ export class Room {
   nextRound() {
     this.round++;
     this.pause = 0;
-    this.game = new Game({ players: this.players, terrain, practice: this.practice, ffa: this.ffa, traffic: true, war: this.war, targets: this.bots, limited: this.rules ? this.rules.limited : this.limited, ...(this.custom && { off: this.rules.off, cargo: this.rules.cargo }) });
+    this.game = new Game({ players: this.players, terrain, practice: this.practice, ffa: this.ffa, traffic: true, war: this.war, targets: this.bots, limited: this.rules ? this.rules.limited : this.limited, ...(this.custom && { off: this.rules.off, orbital: this.rules.orbital, cargo: this.rules.cargo }) });
     this.broadcast(this.roundMessage());
   }
 

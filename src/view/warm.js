@@ -18,7 +18,7 @@ import { createDecoy } from './decoy.js';
 const hurtShip = () => { const o = createShip(); o.userData.damage({ i: 0, ht: [[14, -5, 0, 7, 0], [0, 12, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); return o; }; // holes, the inside and both halves
 const warships = () => { if (!warshipReady()) return []; const a = createWarship(), b = createWarship(); a.userData.animate(0, {}, 0); b.userData.damage({ i: 0, ht: [[10, -3, 0, 6, 0], [0, 12, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); return [a, b]; };
 
-export function createWarmUp({ renderer, scene, camera, effects, echoes, survey, waterline, deepNuke }) {
+export function createWarmUp({ renderer, scene, camera, effects, echoes, survey, waterline, deepNuke, orbital }) {
   const spare = new THREE.Group(); // kept for good: a program is thrown away once nothing uses it
   let queue = null, ready = false, all = 1, waiting = [];
 
@@ -30,7 +30,7 @@ export function createWarmUp({ renderer, scene, camera, effects, echoes, survey,
     spare.traverse((o) => { o.visible = true; o.frustumCulled = false; if (o.material) waiting.push(o.material); });
     scene.traverse((o) => { if (o.material) waiting.push(o.material); });
     waiting = [...new Set(waiting.flat())];
-    await Promise.all([renderer.compileAsync(spare, camera, scene), renderer.compileAsync(scene, camera), waterline.warm(), deepNuke.warm(renderer, camera)]);
+    await Promise.all([renderer.compileAsync(spare, camera, scene), renderer.compileAsync(scene, camera), waterline.warm(), deepNuke.warm(renderer, camera), orbital.warm(renderer, camera)]);
     const seen = new Set();
     queue = [];
     spare.traverse((o) => { if (!o.material) return; const key = o.geometry.uuid + o.material.uuid; if (!seen.has(key)) { seen.add(key); queue.push(o); } });

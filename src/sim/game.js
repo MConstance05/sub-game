@@ -15,6 +15,7 @@ import { command, pickCaptain } from './captains.js';
 import { PODS, podAt, STERN, turned } from './pods.js';
 import { planIntercept, curveAt, flown } from './intercept.js';
 import { outAt, HOLD, openPort, waits, rises, portsOf, CRUISE, SILOS, COUNTERS, TUBES, SPLAY, DECOYS, MINEPORTS } from './ports.js';
+import { startOrbital, moveOrbital, orbitalSeen } from './orbital.js';
 import { raisePod, workPod, moveRocket, podOf } from './rockets.js';
 import { planFlight, planCruise, planHoming, placeAt, planSwim, underAt, hitsLand } from './flight.js';
 
@@ -29,7 +30,7 @@ const inTube = (n) => { const [x, y, z] = TUBES[n], side = Math.sign(x); return 
 const readyTube = (s, hdg) => { const side = wrapAngle(hdg - s.hdg) < 0 ? 0 : 1, free = s.tubes.flatMap((t, i) => (t === 0 ? [i] : [])); return free.find((i) => i % 2 === side) ?? free[0] ?? -1; };
 
 export class Game {
-  constructor({ players, terrain, random = Math.random, practice = false, captains = null, ffa = false, traffic = false, war = false, targets = practice ? PRACTICE.targets : [], off = [], limited = false, cargo = TRAFFIC.ship.count }) {
+  constructor({ players, terrain, random = Math.random, practice = false, captains = null, ffa = false, traffic = false, war = false, targets = practice ? PRACTICE.targets : [], off = [], limited = false, orbital = false, cargo = TRAFFIC.ship.count }) {
     this.war = Number(war); // how many destroyers are on patrol
     this.targets = targets; // the boats that the computer commands
     this.limited = limited; // everyone takes a chosen number of torpedoes, Tomahawks and Needles, or has as many as they like
@@ -60,6 +61,7 @@ export class Game {
     players.forEach((p, i) => this.spawn(p, turn + (i * Math.PI * 2) / players.length));
     for (const t of targets) this.spawnTarget(t);
     if (traffic) startTraffic(this);
+    this.orbital = null; if (orbital) startOrbital(this);
   }
 
   openWater(x, z) {
@@ -343,7 +345,7 @@ export class Game {
 
   // The wave lifts, rolls and carries along whoever is near the surface as it goes by
   ride(s, w, dt) {
-    const dx = s.x - w.x, dz = s.z - w.z, r = Math.hypot(dx, dz) || 1, k = clamp(tideAt(r, w.age) / TIDE.high, 0, 1) * clamp(1 + s.y / TIDE.deep, 0, 1);
+    const dx = s.x - w.x, dz = s.z - w.z, r = Math.hypot(dx, dz) || 1, k = clamp(tideAt(r, w.age, w.size) / TIDE.high, 0, 1.3) * clamp(1 + s.y / TIDE.deep, 0, 1);
     if (k < 0.01) return;
     const away = Math.atan2(dx, -dz) - s.hdg, x = s.x + (dx / r) * k * TIDE.push * dt, z = s.z + (dz / r) * k * TIDE.push * dt;
     if (!this.touches(x, s.y, z, s.hdg, s.pitch) && Math.hypot(x, z) < WORLD.hardRadius) { s.x = x; s.z = z; }
@@ -799,7 +801,7 @@ export class Game {
       if (s.ship) follow(this, s, dt); else this.moveSub(s, dt);
     }
     for (const w of this.tides) { w.age += dt; for (const s of this.boats()) if (s.alive) this.ride(s, w, dt); }
-    if (this.tides.length) this.tides = this.tides.filter((w) => w.age * TIDE.speed < TIDE.reach);
+    if (this.tides.length) this.tides = this.tides.filter((w) => w.age * TIDE.speed < TIDE.reach * (w.size ?? 1));
     for (const w of this.greats) this.moveGreat(w, dt);
     if (this.greats.length) this.greats = this.greats.filter((w) => w.age * DEEPWAVE.speed < DEEPWAVE.reach);
     if (this.practice) this.respawnSunk(dt);
@@ -807,6 +809,7 @@ export class Game {
     if (this.traffic.length) moveTraffic(this, dt);
     warArms(this, dt);
     moveAir(this, dt);
+    moveOrbital(this, dt);
     for (const s of this.subs.values()) this.workWires(s, dt);
     for (const t of this.torpedoes) this.moveTorpedo(t, dt);
     for (const m of this.missiles) this.moveMissile(m, dt);
@@ -1602,7 +1605,7 @@ export class Game {
         an: me.antis, acd: r1(me.antiCd), flr: r1(me.flare), ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), xcd: r1(me.scanCd), mn: me.mines, ncd: r1(me.mineCd), mast: this.mastUp(me),
         rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), dvt: me.plunging ? Math.round(this.plungeTo(me)) : 0, dvc: r1(me.plungeCd), ld: me.load, tk: me.tomahawks, ...(me.racks && !me.ship && { rk: [...me.racks] }), qo: me.quietOn ? 1 : 0, qp: r2(me.quiet), ws: r1(me.strain), ao: me.arrayOn ? 1 : 0, ar: r2(me.array), acr: r1(me.arrayCd), n: r2(me.noise), cav: me.cav, exp: r1(Math.max(me.exposed, me.sky)), cv: me.cover ?? 0, ...air.me, ...(me.ship ? bridgeSeen(this, me) : {}),
       },
-      by: air.by, ac: air.ac, sa: air.sa, ch: air.ch, hf: air.hf,
+      ...(this.orbital && { ob: orbitalSeen(this) }), by: air.by, ac: air.ac, sa: air.sa, ch: air.ch, hf: air.hf,
       c: contacts, pr: [...(me?.prints ?? [])].map(([k, worn]) => [k, r3(worn)]),
       sd: this.drones.filter((d) => d.owner === id || all || this.seesDrone(me, d)).map((d) => ({
         i: d.id, o: d.owner === id ? 1 : 0, x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.hdg), p: r3(d.pitch), f: d.age < SCAN.launch ? 0 : 1, age: r2(d.age),

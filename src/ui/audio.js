@@ -153,6 +153,15 @@ export class Sound {
     this.play('nuclear', { gain: 0.45 + 0.55 * n, pan: p.pan * 0.4, delay: Math.min(under ? 2.5 : 5, distance / (under ? 1500 : 340)), dull: under ? 380 + 2600 * n ** 3 : n > 0.6 ? 0 : 900 + 3000 * n, wet: under ? 0.5 : 0.25 });
     if (n > 0.6) setTimeout(() => this.stun(Math.min(1, (n - 0.6) * 3)), Math.min(5000, (distance / (under ? 1500 : 340)) * 1000));
   }
+  // `near`: how close the nearest sheet of light is, 0 to 1
+  sheets(near, pan) { if (this.ctx) this.bed('sheet', { gain: 0.42 * near ** 1.6, pan, pitch: this.ear.under ? 420 : 9000, ease: 0.12 }); }
+  sheetOn(p) { this.play('sheetOn', { gain: 0.12 + 0.6 * p.near, pan: p.pan, delay: (1 - p.near) * 1.5, dull: this.ear.under ? 300 : 0, wet: 0.5 }); }
+  orbitLock(you) { this.play('orbitLock', { gain: you ? 0.6 : 0.34, inside: true }); }
+  orbitFall(p) { this.play('orbitFall', { gain: 0.1 + 0.8 * p.near, pan: p.pan * 0.5, dull: this.ear.under ? 500 : 500 + 9000 * p.near ** 2, wet: 0.3 }); }
+  orbitBlast(p, wait) {
+    const n = p.near, under = this.ear.under; this.play('orbitBlast', { gain: 0.6 + 0.4 * n, pan: p.pan * 0.4, delay: wait, dull: under ? 420 + 2600 * n ** 3 : n > 0.6 ? 0 : 900 + 3500 * n, wet: under ? 0.5 : 0.3 });
+    if (n > 0.45) setTimeout(() => this.stun(Math.min(1, (n - 0.45) * 2.5)), wait * 1000);
+  }
   tide(k) { this.play('tide', { gain: 0.25 + 0.7 * k, dull: this.ear.under ? 700 : 0, wet: 0.15 }); }
   thump(p) { this.play('thump', { gain: 0.1 + 0.7 * p.near ** 1.5, pan: p.pan, dull: this.ear.under ? 500 : 0, wet: this.ear.under ? 0.4 : 0.1 }); }
   salvo(p) { this.play('salvo', { gain: 0.08 + 0.6 * p.near ** 1.5, pan: p.pan, dull: this.ear.under ? 500 : 0, wet: this.ear.under ? 0.4 : 0.1 }); }

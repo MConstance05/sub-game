@@ -193,6 +193,26 @@ export const RECIPES = {
     for (const [at, g] of [[3.1, 0.5], [5.4, 0.4], [8.3, 0.3], [11.6, 0.2]]) t.noise({ at, dur: 4.5, from: 240, to: 55, attack: 0.35, fade: 1.1, gain: g, rough: 0.6 }); // thrown back by the islands
     return t.noise({ at: 2.2, dur: 18, type: 'band', from: 900, to: 380, q: 0.4, attack: 2.4, hold: 2, fade: 4.5, gain: 0.16, rough: 0.9 }).done(1); // wind drawn in behind it
   },
+  // The sheets of light from the orbital ship: a heavy current standing in the air, with a crackle on it where they meet the sea
+  sheet: () => {
+    const t = new Take(5, 97); t.notes({ dur: 5, list: [[50, 1], [100, 0.8], [150, 0.35], [200, 0.45], [301, 0.2], [402, 0.12]], attack: 0, hold: 99, gain: 0.5, pulse: (s) => 0.88 + 0.12 * Math.sin(TAU * 3 * s) });
+    t.noise({ from: 120, q: 0.9, attack: 0, hold: 99, gain: 0.45, rough: 0.3 }).noise({ type: 'band', from: 2300, q: 0.7, attack: 0, hold: 99, gain: 0.09, rough: 0.8 });
+    for (let i = 0; i < 150; i++) t.noise({ at: t.r() * 4.9, dur: 0.03, type: 'high', from: 2600, attack: 0.0005, fade: 0.004, gain: 0.03 + 0.13 * t.r() ** 3 }); return t.loop(0.5, 1);
+  },
+  // The light comes on: a great switch thrown far overhead, felt in the chest
+  sheetOn: () => new Take(3.2, 98).noise({ dur: 0.4, from: 900, to: 90, attack: 0.002, fade: 0.06, gain: 0.7 }).noise({ dur: 3, from: 66, to: 44, attack: 0.02, hold: 0.25, fade: 0.7, gain: 1 }).noise({ dur: 2.2, type: 'band', from: 1800, q: 0.7, attack: 0.03, fade: 0.4, gain: 0.16, rough: 0.7 }).done(),
+  // It has found something: two hard low blasts, unlike any other warning on board
+  orbitLock: () => { const t = new Take(3, 99), list = [[98, 1], [147, 0.7], [196, 0.8], [294, 0.4], [392, 0.3], [588, 0.14]]; for (const at of [0, 0.75]) t.notes({ at, dur: 0.55, list, attack: 0.02, hold: 0.4, fade: 0.05, gain: 0.8 }).noise({ at, dur: 0.6, from: 160, attack: 0.01, hold: 0.35, fade: 0.08, gain: 0.35 }); return t.drive(1.3).done(); },
+  // The missile coming down: nothing much at first, then a tearing roar that ends where the blast begins
+  orbitFall: () => { const t = new Take(13, 100), grow = (s) => (s / 13) ** 2.2; return t.noise({ dur: 13, from: 260, q: 0.6, attack: 0.01, hold: 89, gain: 1.2, rough: 0.5, pulse: grow }).noise({ dur: 13, type: 'band', from: 1300, q: 0.5, attack: 0.01, hold: 89, gain: 0.5, rough: 0.7, pulse: grow }).noise({ dur: 13, from: 75, attack: 0.01, hold: 89, gain: 1, rough: 0.4, pulse: grow }).done(1); },
+  // Far beyond the nuclear one: the sky splits, the ground shock, a wall of pressure, and half a minute of thunder
+  orbitBlast: () => {
+    const t = new Take(32, 101); t.noise({ dur: 0.2, type: 'high', from: 700, attack: 0.0004, fade: 0.035, gain: 1.3 }).noise({ dur: 6, from: 2200, to: 50, attack: 0.001, hold: 0.25, fade: 0.9, gain: 2 }).noise({ dur: 10, from: 58, to: 34, attack: 0.02, hold: 1.4, fade: 2.4, gain: 1.8, q: 1.3 });
+    for (const [at, g] of [[0.5, 1.2], [1.3, 0.9]]) t.noise({ at, dur: 7, from: 760, to: 46, attack: 0.015, hold: 0.2, fade: 1.2, gain: g });
+    t.noise({ at: 0.8, dur: 31, from: 280, to: 44, attack: 1.2, hold: 7, fade: 7, gain: 0.95, rough: 0.9, q: 0.6 }).noise({ at: 1, dur: 30, from: 58, to: 38, attack: 1.4, hold: 8, fade: 7.5, gain: 0.8, rough: 0.7 });
+    for (const [at, g] of [[3.4, 0.6], [6, 0.5], [9.4, 0.42], [13.5, 0.32], [18, 0.22]]) t.noise({ at, dur: 6, from: 200, to: 48, attack: 0.4, fade: 1.5, gain: g, rough: 0.6 });
+    return t.noise({ at: 2.4, dur: 26, type: 'band', from: 700, to: 300, q: 0.4, attack: 2.6, hold: 4, fade: 6, gain: 0.2, rough: 0.9 }).drive(1.9).done(1);
+  },
   // The wave: a low growl swelling, the crest breaking over everything, and white water draining away
   tide: () => { const t = new Take(9, 51); t.noise({ dur: 8.6, from: 130, to: 70, attack: 2.1, hold: 0.7, fade: 1.6, gain: 1.4, rough: 0.5 }).noise({ at: 0.4, dur: 8, from: 700, to: 1500, attack: 1.8, hold: 0.5, fade: 1.5, gain: 0.9, rough: 0.55 }); return t.bubbles({ at: 1.6, dur: 6.5, n: 3000, low: 240, high: 2400, gain: 0.5, bias: 1.4 }).knock({ at: 2.2, dur: 1.6, notes: HULL, soft: 0.01, gain: 0.3 }).done(); },
   // The anti-missile missile: a sharp charge of gas, then its motor cracking alight and tearing away

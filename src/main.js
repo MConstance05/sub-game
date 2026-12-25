@@ -8,8 +8,9 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
 import { planFlight, hitsLand, SINK } from './sim/flight.js';
+import { sheetsAt, awayFrom, fallAt, lands } from './sim/orbital.js';
 import { MOST, KINDS as FIGHTERS, WEAPONS, START, cleanRules, describe, tubesUsed } from './sim/rules.js';
-import { WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, cleanRacks, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, needleTime, WIRE, MINE, COVER, SATELLITE, SUB, PLUNGE, TORPEDO, MISSILE, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
+import { WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, cleanRacks, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, needleTime, WIRE, MINE, COVER, SATELLITE, SUB, PLUNGE, TORPEDO, MISSILE, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, ORBITAL, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
 import { Session } from './net/session.js';
 import { Interpolator } from './net/interp.js';
@@ -84,6 +85,7 @@ const TIPS = `<ul class="tips">
   <li><b>Anti-missile missiles</b> work from ${ANTI.depth} m or shallower and reach ${ANTI.range / 1000} km. Fire early: the chance to hit is ${ANTI.chance * 100}% at best and falls as the missile gets close. Launching shows you to enemies within ${ANTI.heard / 1000} km for ${ANTI.exposed} seconds. You can also shoot down missiles aimed at someone else.</li>
   <li><b>Mines hear fast boats from ${MINE.far} m,</b> but a creeping one only from ${MINE.near} m. If one finds you, its second ping gives you its exact place. Lock it with X and clear it with a torpedo, from more than ${MINE.fuse} m away.</li>
   <li><b>Where you are hit matters.</b> A hit at the stern breaks the engine or steering, one at the bow breaks the sonar or torpedo tubes.</li>
+  <li><b>The orbital ship</b> is an option of a custom match. Its sheets of blue light search the sea and find submarines down to ${ORBITAL.sees} m, and destroyers. Then everyone is warned, and a missile hits that spot ${ORBITAL.lock + ORBITAL.fall} seconds later. Get far away from it, or dive below ${ORBITAL.under} m.</li>
   <li><b>A round lasts up to ${ROUND.limit / 60} minutes.</b> After ${ROUND.sweepStart / 60} minutes a sweep shows every submarine to everyone for a few seconds. The next ones come every minute, and every ${ROUND.sweepSoon} seconds from ${ROUND.sweepLate / 60} minutes on.</li></ul>`;
 
 function show(html, cls = '') { screen.className = cls; screen.innerHTML = html; screen.hidden = !html; }
@@ -134,7 +136,8 @@ function creator(from) {
     <section><h3>The match</h3>
       <div class="row"><div>When a sub is sunk</div>${pick('ends', r.ends ? '1' : '0', [['1', 'Out for the round'], ['0', 'Comes back']])}</div>
       ${r.ends && from === 'menu' ? `<div class="row"><div>Rounds to win</div>${pick('wins', String(settings.wins), [['1', '1'], ['2', '2'], ['3', '3']])}</div>` : ''}
-      <div class="row"><div>Torpedoes<small>Limited: everyone chooses up to ${RACKS.most}</small></div>${pick('limited', r.limited ? '1' : '0', LIMITS)}</div></section>
+      <div class="row"><div>Torpedoes<small>Limited: everyone chooses up to ${RACKS.most}</small></div>${pick('limited', r.limited ? '1' : '0', LIMITS)}</div>
+      <div class="row"><div>Orbital ship<small>Scans the sea from high above. What it finds within ${ORBITAL.sees} m of the surface, it strikes</small></div>${pick('orbital', r.orbital ? '1' : '0', [['0', 'Off'], ['1', 'On']])}</div></section>
     ${racksHtml()}
     <section><h3>Weapons allowed <button type="button" class="quiet" id="all">${r.off.length ? 'Allow all' : 'Clear all'}</button></h3>
       <div class="arms">${WEAPONS.map(([k, n]) => `<label class="check"><input type="checkbox" data-arm="${k}" ${r.off.includes(k) ? '' : 'checked'}>${n}</label>`).join('')}</div></section>
@@ -147,7 +150,7 @@ function creator(from) {
     const bots = [...r.bots]; if (by > 0) bots.push(k); else bots.splice(bots.lastIndexOf(k), 1);
     change({ bots: FIGHTERS.flatMap(([q]) => bots.filter((o) => o === q)) });
   };
-  for (const b of screen.querySelectorAll('.creator .pick:not(.craftpick) input')) b.onchange = () => { if (b.name === 'wins') { settings.wins = Number(b.value); save(); } else change(b.name === 'ends' ? { ends: b.value === '1' } : b.name === 'limited' ? { limited: b.value === '1' } : { sides: b.value }); };
+  for (const b of screen.querySelectorAll('.creator .pick:not(.craftpick) input')) b.onchange = () => { if (b.name === 'wins') { settings.wins = Number(b.value); save(); } else change(b.name === 'ends' ? { ends: b.value === '1' } : b.name === 'limited' ? { limited: b.value === '1' } : b.name === 'orbital' ? { orbital: b.value === '1' } : { sides: b.value }); };
   for (const b of screen.querySelectorAll('[data-arm]')) b.onchange = () => { settings.custom = cleanRules({ ...settings.custom, off: b.checked ? settings.custom.off.filter((k) => k !== b.dataset.arm) : [...settings.custom.off, b.dataset.arm] }); save(); $('#all').textContent = settings.custom.off.length ? 'Allow all' : 'Clear all'; showRacks(); };
   const showRacks = () => onRacks(settings.custom.limited && tubesUsed(settings.custom), settings.custom.off); showRacks();
   $('#all').onclick = () => change({ off: settings.custom.off.length ? [] : WEAPONS.map(([k]) => k) });
@@ -480,7 +483,7 @@ const IGNORED = {
 };
 const bearingText = (e) => { const me = interp.latest?.me; return me ? String(Math.round((bearingTo(me.x, me.z, e.x, e.z) * 180) / Math.PI + 360) % 360).padStart(3, '0') : ''; };
 const NAMES = { engine: 'engine', sonar: 'sonar', tubes: 'torpedo tubes', rudder: 'steering' };
-const CAUSES = { torpedo: 'a torpedo', missile: 'a missile', icbm: 'a nuclear missile', deep: 'a deep nuclear blast', hellfire: 'a Hellfire missile', rocket: 'an explosive canister', gun: 'a naval gun', tide: 'a tidal wave', mine: 'a mine', flooding: 'flooding', collision: 'a collision', grounding: 'running aground', 'crush depth': 'diving too deep', abandoned: 'leaving the match' };
+const CAUSES = { torpedo: 'a torpedo', missile: 'a missile', icbm: 'a nuclear missile', deep: 'a deep nuclear blast', hellfire: 'a Hellfire missile', rocket: 'an explosive canister', gun: 'a naval gun', tide: 'a tidal wave', orbital: 'the orbital ship', mine: 'a mine', flooding: 'flooding', collision: 'a collision', grounding: 'running aground', 'crush depth': 'diving too deep', abandoned: 'leaving the match' };
 function onEvent(e) {
   const fx = stage.effects;
   const mine = e.own === meId;
@@ -490,6 +493,14 @@ function onEvent(e) {
         stage.deepNuke.start(e.x, e.y, e.z, 'clear');
         const c = stage.camera.position, d = Math.hypot(c.x - e.x, c.y - e.y, c.z - e.z), jolt = (k) => { stage.shake = Math.max(stage.shake, clamp(1.9 - d / 700, 0.2, 1.8) * k); }, p = sound.at(e.x, e.y, e.z, 4200), then = round;
         sound.nuclear(p, d); jolt(1); setTimeout(() => { if (round === then) { sound.implode(sound.at(e.x, e.y, e.z, 2600)); jolt(0.7); } }, stage.deepNuke.fallen * 1000 + Math.min(1500, d / 1.5));
+        break;
+      }
+      if (e.k === 'orbital') { // light first, then the shock front goes out over the sea
+        stage.orbital.strike(e.x, e.y, e.z);
+        const c = stage.camera.position, d = Math.hypot(c.x - e.x, c.y - e.y, c.z - e.z), wait = Math.min(5, d / ORBITAL.shock), then = round, k = c.y < 0 ? clamp(1 + c.y / 220, 0.1, 1) * 0.8 : 1;
+        flashEl.animate([{ opacity: k, background: '#fff' }, { opacity: k * 0.9, background: '#fff3d0', offset: 0.1 }, { opacity: k * 0.35, background: '#ffc35a', offset: 0.45 }, { opacity: 0, background: '#ff9a30' }], { duration: 3200, easing: 'ease-out' });
+        sound.orbitBlast(sound.at(e.x, e.y, e.z, 5200), wait); stage.shake = Math.max(stage.shake, 0.3);
+        setTimeout(() => { if (round === then) stage.shake = Math.max(stage.shake, clamp(2.4 - d / 1300, 0.35, 2.3)); }, wait * 1000);
         break;
       }
       if (e.k === 'nuclear') {
@@ -506,6 +517,7 @@ function onEvent(e) {
       if (n > 0.6) stage.shake = Math.max(stage.shake, (n - 0.6) * 2.2);
       break;
     }
+    case 'orbitLock': sound.orbitLock(e.you); hud.note(e.you ? 'The orbital ship has acquired <b>you</b> as its target' : 'The orbital ship has acquired a target', 'ribbons', 6000, e.you ? 'bad' : 'warn'); break;
     case 'scan': sound.drone(); if (!e.sent && interp.latest?.me?.alive) rideDrone(true); break;
     case 'scanNo': refuse('No room to launch the SeaScan: terrain ahead'); break;
     case 'scanSaw': sound.contact(); hud.note(`SeaScan has found ${who(e.k)}`, 'ribbons', 4500, 'good'); break;
@@ -637,7 +649,7 @@ function onEvent(e) {
         stage.shake = 1.5; sound.hit();
         const parts = [...e.broken.map((k) => NAMES[k]), ...(e.flood ? ['flooding'] : [])];
         hud.note(`Hit by ${CAUSES[e.k]}: ${e.d}% damage${parts.length ? `<small>${parts.join(', ')}</small>` : ''}`, 'ribbons', 5000, 'bad');
-      } else { hud.note(`${{ missile: 'Missile', icbm: 'Nuclear blast', deep: 'Deep nuclear blast', rocket: 'Canister', tide: 'Tidal wave', mine: 'Mine' }[e.k] ?? 'Torpedo'} hit: ${e.d}%${e.broken.length ? `<small>${e.broken.map((k) => NAMES[k]).join(', ')} damaged</small>` : ''}`, 'ribbons', 5000, 'good'); sound.good(); }
+      } else { hud.note(`${{ missile: 'Missile', icbm: 'Nuclear blast', deep: 'Deep nuclear blast', rocket: 'Canister', tide: 'Tidal wave', orbital: 'Orbital strike', mine: 'Mine' }[e.k] ?? 'Torpedo'} hit: ${e.d}%${e.broken.length ? `<small>${e.broken.map((k) => NAMES[k]).join(', ')} damaged</small>` : ''}`, 'ribbons', 5000, 'good'); sound.good(); }
       break;
     case 'sunk': {
       play.sunk.add(e.id); stage.echoes.drop(e.id); play.contacts.delete(e.id);
@@ -1130,7 +1142,15 @@ const idleState = { now: 0, me: { x: -60, y: -SUB.surfaceDepth, z: 330, h: -0.9,
 
 // Tell the sound where you are listening from: the camera, wherever it is looking
 const facing = new THREE.Vector3();
-function hear(state) { stage.camera.getWorldDirection(facing); sound.listen(stage.camera.position, Math.atan2(facing.x, -facing.z), stage.under); sound.ambience(state); }
+// The light of the orbital ship hums, louder the nearer it is, and its missile tears the air on the way down
+function hearOrbital(state) {
+  const { pass: p, m } = state?.ob ?? {}, now = state?.now ?? 0, c = stage.camera.position; let near = 0, pan = 0;
+  for (const q of sheetsAt(p, now)) { const k = clamp(1 - awayFrom(q, c.x, c.z) / 900, 0, 1); if (k > near) { near = k; pan = sound.at((q[0] + q[2]) / 2, 0, (q[1] + q[3]) / 2).pan; } }
+  sound.sheets(near, pan * 0.6 * (1 - near));
+  if (p && play.scan !== p.at) { play.scan = p.at; if (now - p.at < 2) sound.sheetOn(sound.at(p.x, 0, p.z, 3200)); }
+  if (m && play.fall !== m.at && now >= m.at + ORBITAL.lock) { play.fall = m.at; if (now < m.at + ORBITAL.lock + 2) { const f = fallAt(m, lands(m)); sound.orbitFall(sound.at(f.x, 200, f.z, 3000)); } }
+}
+function hear(state) { hearOrbital(state); stage.camera.getWorldDirection(facing); sound.listen(stage.camera.position, Math.atan2(facing.x, -facing.z), stage.under); sound.ambience(state); }
 // The nearest of these to you, and where it is
 function nearest(list, range) { let best = null, low = Infinity; const c = stage.camera.position; for (const q of list) { const d = Math.hypot(q.x - c.x, q.y - c.y, q.z - c.z); if (d < low && d < range) { low = d; best = q; } } return best && { ...sound.at(best.x, best.y, best.z, range), of: best }; }
 
@@ -1201,6 +1221,13 @@ function gameFrame(dt, t) {
       const todo = me.wd ? (me.wd.gn ? ' · your guns will fire at it' : '') : me.an <= 0 || incoming.f === 4 ? '' : -me.y > ANTI.depth ? ` · rise to ${ANTI.depth} m to shoot it down` : settings.auto ? ' · auto fire is on' : far > ANTI.range ? ' · not in range yet' : s.an.some((q) => q.o) || me.acd > 0 ? '' : ' · press 6';
       hud.alert('missile', `Incoming missile ${where}, bearing ${String(Math.round((b * 180) / Math.PI + 360) % 360).padStart(3, '0')} · ${Math.max(0, Math.ceil(left))} s${todo}`, 'danger');
       if (t > (play.pips ?? 0)) { play.pips = t + clamp(left * 170, 640, 1500); sound.incoming(); }
+    }
+    if (s.ob?.m) {
+      const m = s.ob.m, left = Math.max(0, Math.ceil(lands(m) - s.now)), d = Math.hypot(m.x - me.x, m.z - me.z), deep = -me.y >= ORBITAL.under, b = bearingTo(me.x, me.z, m.x, m.z), way = String(Math.round((b * 180) / Math.PI + 360) % 360).padStart(3, '0');
+      hud.alert('orbit', d < 900 && !deep ? `Orbital strike ${d < 150 ? 'on this spot' : `${Math.round(d / 50) * 50} m from you`} in ${left} s · ${me.wd ? 'get away from it' : `get away or dive below ${ORBITAL.under} m`}` : `Orbital strike in ${left} s · ${d < 900 ? 'you are deep enough' : `${km(d)} away, bearing ${way}`}`, d < 900 && !deep ? 'danger' : '');
+    } else if (s.ob?.pass && -me.y <= ORBITAL.sees + 5) {
+      const d = Math.min(...sheetsAt(s.ob.pass, s.now).map((q) => awayFrom(q, me.x, me.z)));
+      if (d < 600) hud.alert('orbit', `Orbital scan ${Math.round(d / 50) * 50} m away · ${me.wd ? 'keep out of the light' : `dive below ${ORBITAL.sees} m`}`, 'danger');
     }
     const nuke = s.ml.filter((q) => q.b && q.left !== undefined).sort((a, b) => a.left - b.left)[0];
     if (nuke && !nuke.o) hud.alert('nuke', `Enemy nuclear missile comes down in ${Math.max(0, Math.ceil(nuke.left))} s`, 'danger'); // which kind it is, nobody but its owner knows

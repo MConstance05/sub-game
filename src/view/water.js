@@ -11,18 +11,18 @@ const WAVES = [
   return { x: Math.cos(dir) * k, z: Math.sin(dir) * k, a, w: Math.sqrt(9.81 * k), len };
 });
 export function waveHeight(x, z, t) {
-  const T = shared.uTide.value; let h = t < T.w ? tideAt(Math.hypot(x - T.x, z - T.y), t - T.z) : 0, k = 1;
+  const T = shared.uTide.value; let h = t < T.w ? tideAt(Math.hypot(x - T.x, z - T.y), t - T.z, shared.uTideSize.value) : 0, k = 1;
   if (shared.uGreat.value.w > 0) { const g = greatAt(x, z, t); h += g.h; k += 1.2 * g.lift; }
   for (const w of WAVES) h += k * w.a * Math.sin(w.x * x + w.z * z + w.w * t);
   return h;
 }
 
-const TIDAL = /* glsl */ `uniform vec4 uTide; float tide(float r, float age) { // as tideAt in constants.js
-  float R = ${TIDE.from.toFixed(1)} + ${TIDE.speed.toFixed(1)} * age, u = (r - R) / ${TIDE.width.toFixed(1)}, left = 1.0 - R / ${TIDE.reach.toFixed(1)}; if (left <= 0.0 || u > 3.0 || u < -7.0) return 0.0;
+const TIDAL = /* glsl */ `uniform vec4 uTide; uniform float uTideSize; float tide(float r, float age) { // as tideAt in constants.js
+  float R = ${TIDE.from.toFixed(1)} + ${TIDE.speed.toFixed(1)} * age, u = (r - R) / (${TIDE.width.toFixed(1)} * uTideSize), left = 1.0 - R / (${TIDE.reach.toFixed(1)} * uTideSize); if (left <= 0.0 || u > 3.0 || u < -7.0) return 0.0;
   float f = u > 0.0 ? u * 1.7 : u, b = (u + 2.3) / 1.4;
-  return ${TIDE.high.toFixed(1)} * min(1.0, age / 1.5) * exp(-R / 1100.0) * min(1.0, left * 4.0) * (exp(-f * f) - 0.35 * exp(-b * b));
+  return ${TIDE.high.toFixed(1)} * uTideSize * min(1.0, age / 1.5) * exp(-R / (1100.0 * uTideSize)) * min(1.0, left * 4.0) * (exp(-f * f) - 0.35 * exp(-b * b));
 }`;
-export const startTide = (x, z) => { shared.uTide.value.set(x, z, shared.uTime.value, shared.uTime.value + (TIDE.reach - TIDE.from) / TIDE.speed); };
+export const startTide = (x, z, size = 1) => { shared.uTideSize.value = size; shared.uTide.value.set(x, z, shared.uTime.value, shared.uTime.value + (TIDE.reach * size - TIDE.from) / TIDE.speed); };
 
 // The great wave from a deep blast. It is not a thing of its own: the sea itself is lifted and pushed outwards by it, so the waves
 // that were already there ride up over it and its foam lies on the water. A steep front, a long back, a trough and lower waves behind.
@@ -92,6 +92,7 @@ export const shared = {
   uSee: { value: 200 }, // how far you can see from there under water, in metres: less the deeper it is
   uLamp: { value: new THREE.Vector4(0, 0, 0, 0) }, // a drone's headlights: where they are and how bright
   uLampDir: { value: new THREE.Vector3(0, 0, -1) },
+  uTideSize: { value: 1 }, // see tideAt
   uTide: { value: new THREE.Vector4(0, 0, 0, -1) }, // the last tidal wave: where it began, when it began and when it is over
   uGreat: { value: new THREE.Vector4(0, 0, 0, 0) }, // the great wave from a deep blast: where and when it began, and 1 while it runs
   uFlare: { value: new THREE.Vector4(0, 0, 0, 0) }, // the last explosion: position and brightness

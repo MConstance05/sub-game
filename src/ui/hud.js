@@ -1,5 +1,6 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
-import { WARSHIP, THROTTLES, SWEEPS, SUB, WORLD, KNOT, TORPEDO, MISSILE, ICBM, DEEPNUKE, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEMS, SYSTEM_REPAIR, ROUND, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
+import { WARSHIP, THROTTLES, SWEEPS, SUB, WORLD, KNOT, TORPEDO, MISSILE, ICBM, DEEPNUKE, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEMS, SYSTEM_REPAIR, ROUND, ORBITAL, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
+import { sheetsAt, lands } from '../sim/orbital.js';
 import { icons } from './icons.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -353,6 +354,7 @@ export class Hud {
         if (q.to) this.route(g, X, Y, q);
       }
       g.fillStyle = q.o ? '#ffe08a' : RED; g.save(); g.translate(X(q.x), Y(q.z)); g.rotate(q.h); g.beginPath(); g.moveTo(0, -5); g.lineTo(3, 4); g.lineTo(-3, 4); g.fill(); g.restore(); }
+    if (state?.ob) this.orbit(g, X, Y, s, state);
     for (const q of state?.dc ?? []) { g.fillStyle = q.o ? OWN : RED; g.fillRect(X(q.x) - 1.5, Y(q.z) - 1.5, 3, 3); }
     for (const q of state?.by ?? []) this.buoyMark(g, X(q.x), Y(q.z), this.bigMap ? 7 : 5, q.o ? ICE : RED);
     for (const q of state?.ac ?? []) this.airMark(g, X(q.x), Y(q.z), this.bigMap ? 1.5 : 1, q.o ? ICE : RED, q);
@@ -389,6 +391,16 @@ export class Hud {
     }
   }
   // The way the SeaScan will go: a cross where it ends, and numbered dots on the way
+  // The light of the orbital ship on the sea, and where its missile comes down
+  orbit(g, X, Y, s, state) {
+    const { pass: p, m } = state.ob; g.save(); g.lineCap = 'round';
+    for (const [w, c] of [[6, 'rgba(60,140,255,0.28)'], [2, '#9fd4ff']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); for (const [a, b, d, e] of sheetsAt(p, state.now)) { g.moveTo(X(a), Y(b)); g.lineTo(X(d), Y(e)); } g.stroke(); }
+    if (m) {
+      const x = X(m.x), y = Y(m.z), left = clamp((lands(m) - state.now) / (ORBITAL.lock + ORBITAL.fall), 0, 1); g.lineWidth = 1.8; g.strokeStyle = '#ff7a2c'; g.fillStyle = 'rgba(255,110,40,0.2)';
+      g.beginPath(); g.arc(x, y, ORBITAL.core * s, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.arc(x, y, Math.max(3, ORBITAL.core * s * left), 0, 7); g.stroke();
+    }
+    g.restore();
+  }
   route(g, X, Y, q) {
     const stops = [q.to, ...(q.way ?? [])].map(([x, z]) => [X(x), Y(z)]), last = stops.length - 1, next = this.bigMap && this.scanOn && this.adding && last < SCAN.stops - 1;
     g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(q.x), Y(q.z)); for (const [x, y] of stops) g.lineTo(x, y); g.stroke();

@@ -1,0 +1,150 @@
+// The orbital ship: two very long thin wings, an open ring between them, and two prongs hanging from the ring that the scanning light comes
+// out of. It is always kilometres away, so it is one small mesh with the plating worked out in the shader, and one for its lights.
+// Also the missile it drops. Local axes: x along the wings, y up, z towards the prongs. One unit is the radius of the ring.
+import * as THREE from 'three';
+import { shared } from './water.js';
+
+export const SHIP = { scale: 105, height: 1500, exit: [0.92, -0.25, 0.35], prong: [0, -1.82, 1.36] }; // metres to a unit, metres above the sea, and where the light leaves it (in units)
+
+let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), mix = (a, b, t) => a + (b - a) * t;
+
+function builder() {
+  const pos = [], tone = [], tri = (a, b, c, k) => { pos.push(...a, ...b, ...c); tone.push(k, k, k); }, quad = (a, b, c, d, k) => { tri(a, b, c, k); tri(a, c, d, k); };
+  return {
+    pos, tone, quad,
+    loft(rings, k = 1, caps = true) { // rings of points, one after another. Each has the same number, going round the same way
+      const n = rings[0].length; for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < n; j++) quad(rings[i][j], rings[i][(j + 1) % n], rings[i + 1][(j + 1) % n], rings[i + 1][j], k);
+      if (caps) for (const [r, back] of [[rings[0], 1], [rings[rings.length - 1], 0]]) for (let j = 1; j + 1 < n; j++) (back ? tri(r[0], r[j + 1], r[j], k) : tri(r[0], r[j], r[j + 1], k));
+    },
+    box(x, y, z, w, h, d, k = 1, turn = 0) {
+      const c = Math.cos(turn), s = Math.sin(turn), at = (a, b, e) => [x + (a * c - e * s) * 0.5, y + b * 0.5, z + (a * s + e * c) * 0.5];
+      const r = (b) => [at(-w, b, -d), at(w, b, -d), at(w, b, d), at(-w, b, d)]; this.loft([r(-h), r(h)], k);
+    },
+    mesh() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('tone', new THREE.Float32BufferAttribute(tone, 1)); g.computeVertexNormals(); return g; },
+  };
+}
+
+// The front edge of a wing runs from the ring out to the tip, swept back and drooping a little. s: 0 at the ring, 1 at the tip
+const EDGE = 8.6;
+const wingAt = (s) => { const x = mix(0.62, EDGE, s), th = mix(0.46, 0.05, Math.min(1, s * 1.12) ** 0.8); return { x, z: 1.22 - 0.42 * s - 0.16 * s * s, y: -0.10 * s * s * 1.5, h: th, deep: mix(0.58, 0.14, s ** 0.7) }; };
+
+function shape() {
+  const b = builder(), L = []; // L: lights, as [x, y, z, along, high, kind]
+  // The ring: a flat band, higher outside than in, with teeth round the inside of its lower lip
+  { const N = 96, R = []; for (let i = 0; i <= N; i++) { const a = (i / N) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), thick = 0.17 + 0.05 * Math.max(0, -s), p = (r, y) => [c * r, y, s * r]; R.push([p(1.0, 0.10), p(1.12, thick), p(1.30, thick * 0.8), p(1.36, 0.0), p(1.30, -0.17), p(1.08, -0.15), p(0.98, -0.04)]); }
+    b.loft(R, 0.95, false);
+    for (let i = 0; i < 60; i++) { const a = (i / 60) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); b.box(c * 0.965, -0.035, s * 0.965, 0.10, 0.10, 0.045, 0.62, a); }
+    for (let i = 0; i < 26; i++) { const a = i * 0.2417 + 0.1; b.box(Math.cos(a) * 1.21, 0.19, Math.sin(a) * 1.21, 0.10 + 0.06 * rnd(), 0.05 + 0.05 * rnd(), 0.14 + 0.12 * rnd(), 0.8 + 0.3 * rnd(), a); } }
+  for (const m of [-1, 1]) {
+    const flip = (r) => (m > 0 ? r : r.slice().reverse()), X = (x) => m * x;
+    // Front beam of the wing, with a sunken gallery along its face where the lights are
+    const cut = []; for (let i = 0; i <= 26; i++) { const s = i / 26, w = wingAt(s), h = w.h, step = s > 0.36 && s < 0.55 ? 0.86 : s >= 0.55 ? 0.68 : 1, u = h * step; const z0 = w.z, d = w.deep;
+      cut.push(flip([[X(w.x), w.y + u * 0.34, z0 - 0.05], [X(w.x), w.y + u * 0.42, z0 - d * 0.55], [X(w.x), w.y + u * 0.30, z0 - d], [X(w.x), w.y - u * 0.36, z0 - d], [X(w.x), w.y - u * 0.52, z0 - d * 0.5], [X(w.x), w.y - u * 0.42, z0 - 0.03], [X(w.x), w.y - u * 0.18, z0 - 0.10], [X(w.x), w.y + u * 0.04, z0 - 0.10], [X(w.x), w.y + u * 0.10, z0]])); }
+    b.loft(cut, 1);
+    // Rear spar: from the back of the ring out to meet the front beam, which leaves a long three-cornered gap, with struts across it
+    const spar = []; for (let i = 0; i <= 12; i++) { const s = i / 12, x = mix(0.72, 5.3, s), w = wingAt((x - 0.62) / (EDGE - 0.62)), z = mix(-1.16, w.z - w.deep * 0.6, s ** 0.92), h = mix(0.30, 0.16, s), d = mix(0.40, 0.22, s); spar.push(flip([[X(x), w.y + h * 0.35, z + d * 0.5], [X(x), w.y + h * 0.5, z], [X(x), w.y + h * 0.3, z - d * 0.5], [X(x), w.y - h * 0.45, z - d * 0.4], [X(x), w.y - h * 0.45, z + d * 0.45]])); }
+    b.loft(spar, 0.9);
+    b.loft([flip([[X(1.0), 0.12, 1.0], [X(1.0), 0.14, -1.05], [X(1.0), -0.17, -1.05], [X(1.0), -0.20, 1.0]]), flip([[X(1.62), 0.10, 0.62], [X(1.62), 0.11, -0.72], [X(1.62), -0.13, -0.72], [X(1.62), -0.16, 0.62]])], 0.86); // the root, a solid deck beside the ring
+    for (const [x, t] of [[2.3, 0.3], [3.1, -0.35], [3.9, 0.3]]) { const s = (x - 0.62) / (EDGE - 0.62), w = wingAt(s), z2 = mix(-1.16, wingAt((5.3 - 0.62) / (EDGE - 0.62)).z - 0.2, ((x - 0.72) / 4.58) ** 0.92), z1 = w.z - w.deep; b.box(X(x), w.y - 0.02, (z1 + z2) / 2, 0.07, 0.07, Math.abs(z1 - z2) * 1.25 + 0.1, 0.8, m * t); }
+    // The prong: in and down from the elbow, then straight down beside its twin
+    const arm = (x, y, z, w, d, lean) => flip([[X(x - w), y + lean, z + d], [X(x + w), y - lean, z + d], [X(x + w), y - lean, z - d], [X(x - w), y + lean, z - d]]);
+    b.loft([arm(0.86, 0.02, 1.12, 0.26, 0.26, 0.0), arm(0.66, -0.12, 1.20, 0.26, 0.24, 0.10), arm(0.24, -0.78, 1.33, 0.15, 0.17, 0.10), arm(0.17, -0.98, 1.36, 0.10, 0.15, 0.03), arm(0.155, -1.46, 1.36, 0.085, 0.13, 0.0), arm(0.145, -1.78, 1.36, 0.05, 0.10, 0.03)], 1.05);
+    b.loft([arm(0.92, -0.10, 0.98, 0.10, 0.10, 0.0), arm(0.36, -0.86, 1.19, 0.06, 0.07, 0.03), arm(0.27, -1.18, 1.22, 0.04, 0.05, 0.0)], 0.75); // a brace behind it
+    // Our own fittings: a stepped tower, domes, masts and an upright fin near the tip
+    { const lump = (x, y, z, w, h, d, k, top = 0.62) => { const at = (f, yy, back) => flip([[X(x - w * f), yy, z - d * f + back], [X(x + w * f), yy, z - d * f + back], [X(x + w * f), yy, z + d * f + back], [X(x - w * f), yy, z + d * f + back]]).reverse(); b.loft([at(0.5, y, 0), at(0.47, y + h * 0.45, -d * 0.02), at(0.5 * top, y + h, -d * 0.12)], k); };
+      lump(1.62, 0.10, 0.42, 0.62, 0.15, 0.52, 1.0); lump(1.60, 0.22, 0.38, 0.30, 0.10, 0.28, 1.1); lump(2.35, 0.08, 0.32, 0.44, 0.09, 0.26, 0.9); b.box(X(1.58), 0.42, 0.36, 0.022, 0.26, 0.022, 0.8); b.box(X(1.70), 0.36, 0.33, 0.014, 0.16, 0.014, 0.8); }
+    { const w = wingAt(0.80); b.loft([flip([[X(w.x - 0.34), w.y, w.z - 0.02], [X(w.x + 0.30), w.y, w.z - 0.02], [X(w.x + 0.30), w.y, w.z - 0.09], [X(w.x - 0.34), w.y, w.z - 0.09]]).reverse(), flip([[X(w.x + 0.10), w.y + 0.36, w.z - 0.04], [X(w.x + 0.32), w.y + 0.36, w.z - 0.04], [X(w.x + 0.32), w.y + 0.36, w.z - 0.07], [X(w.x + 0.10), w.y + 0.36, w.z - 0.07]]).reverse()], 1.0); }
+    for (let i = 0; i < 90; i++) { const s = rnd() ** 1.3 * 0.86, w = wingAt(s), under = rnd() < 0.5, h = 0.02 + 0.05 * rnd() * (1 - s); b.box(X(w.x + rnd() * 0.1), w.y + (under ? -w.h * 0.46 : w.h * 0.36) + (under ? -h : h) * 0.3, w.z - w.deep * (0.2 + 0.6 * rnd()), 0.06 + 0.22 * rnd(), h, 0.04 + 0.12 * rnd(), 0.65 + 0.55 * rnd()); }
+    for (let i = 0; i < 16; i++) { const s = 0.05 + 0.05 * i, w = wingAt(s); b.box(X(w.x), w.y - w.h * 0.12, w.z - 0.06, 0.03, w.h * 0.34, 0.10, 0.8); } // ribs across the gallery
+    // Rows of lit windows in the gallery, on the deck edge and on the back of the spar
+    const row = (s0, s1, up, kind, gap = 0.013, z = 0.0) => { for (let s = s0; s < s1; s += gap * (0.6 + 0.9 * rnd())) { if (rnd() < 0.22) { s += gap * 2.4 * rnd(); continue; } const w = wingAt(s); L.push([X(w.x), w.y + w.h * up, w.z + 0.012 + z, 0.018 + 0.05 * rnd() ** 2, 0.016 + 0.012 * rnd(), kind]); } };
+    row(0.045, 0.15, -0.02, 0); row(0.17, 0.30, -0.08, 0); row(0.31, 0.40, -0.02, 1); row(0.42, 0.46, -0.10, 0, 0.02); row(0.10, 0.27, 0.37, 1, 0.022, -0.05); row(0.05, 0.13, -0.44, 0, 0.012, -0.06); row(0.15, 0.34, -0.47, 1, 0.012, -0.10); row(0.55, 0.62, -0.05, 1, 0.03);
+    for (let i = 0; i < 40; i++) { const s = 0.08 + 0.8 * rnd(), x = mix(0.72, 5.3, s); if (rnd() < 0.3) continue; const w = wingAt((x - 0.62) / (EDGE - 0.62)), z = mix(-1.16, wingAt(0.5865).z - 0.2, s ** 0.92); L.push([X(x), w.y - mix(0.15, 0.08, s), z + 0.02, 0.04, 0.03, i % 3 ? 1 : 0]); }
+    { const w = wingAt(1); L.push([X(w.x), w.y, w.z, 0.05, 0.05, 2]); } L.push([X(1.58), 0.56, 0.36, 0.03, 0.03, 2]);
+  }
+  return { hull: b.mesh(), lights: L };
+}
+
+const CLOUD = /* glsl */ `
+  uniform sampler2D uNoise; uniform float uTime;
+  float cloudAt(vec3 d) { if (d.y < 0.02) return 0.0; vec2 p = d.xz / (d.y + 0.16) * 0.085 + uTime * 0.0003, w = (texture2D(uNoise, p * 0.7 + 0.4).rg - 0.5) * 0.05, q = p + w; // the same clouds as the sky in water.js
+    return smoothstep(0.455, 0.72, texture2D(uNoise, q).r * 0.62 + texture2D(uNoise, q * 3.1 + 0.3).r * 0.26 + texture2D(uNoise, q * 8.3).r * 0.12) * smoothstep(0.02, 0.1, d.y); }`;
+export { CLOUD };
+
+let made = null; const model = () => (made ??= shape());
+
+// The light as it leaves the ship: a pair of hard beams from the tips of the prongs, and a fainter curtain on either side from the roots of the wings
+function rays(pick, own) {
+  const g = new THREE.BufferGeometry(), at = [], q = [], k = [], idx = [], [px, py, pz] = SHIP.prong, put = (x, y, z, x2, kind) => { const n = at.length / 3; for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { at.push(kind ? (u < 0 ? x : x2) : x, y - v * 9.5, z); q.push(u, v); k.push(kind); } idx.push(n, n + 1, n + 2, n, n + 2, n + 3); };
+  for (const s of [-1, 1]) { const x = Math.max(Math.abs(px), 0.15) * s; put(x - 0.035, py, pz, 0, 0); put(x + 0.035, py, pz, 0, 0); put(x * 1.3, py + 1.0, pz - 0.05, s * 0.62, 1); }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('q', new THREE.Float32BufferAttribute(q, 2)); g.setAttribute('kind', new THREE.Float32BufferAttribute(k, 1)); g.setIndex(idx);
+  const o = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...pick, ...own, uPx: shared.uScale }, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'attribute vec2 q; attribute float kind; varying vec2 vQ; varying float vK, vC; varying vec3 vW; uniform float uPx, uSpread; void main() { vQ = q; vK = kind; vec3 p0 = position; if (kind > 0.5 && q.x > 0.0) p0.x = mix(sign(p0.x) * 0.195, p0.x, uSpread); vec4 w = modelMatrix * vec4(p0, 1.0); if (kind < 0.5) { vec3 e = w.xyz - cameraPosition, r = normalize(cross(e, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 0.0)); float far = length(e), real = 2.2, big = max(real, far / uPx * 0.9); vC = real / big; w.xyz += r * q.x * big * 5.0; } else vC = 1.0; vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `varying vec2 vQ; varying float vK, vC; varying vec3 vW; uniform float uShow, uPower, uUnder, uSpread; ${CLOUD} void main() { if (uUnder > 0.5) discard; float down = smoothstep(0.0, 0.01, vQ.y) * (1.0 - smoothstep(0.35, 1.0, vQ.y)), x = abs(vQ.x); vec3 c = vK < 0.5 ? vec3(0.62, 0.86, 1.0) * exp(-x * x * 30.0) * sqrt(vC) * 0.85 + vec3(0.05, 0.22, 0.55) * exp(-x * 4.5) * (1.0 - x) * 0.8 * vC : vec3(0.06, 0.20, 0.50) * (0.30 + 0.18 * sin(vQ.x * 9.0 + 1.0) * sin(vQ.x * 23.0)) + vec3(0.40, 0.66, 0.95) * smoothstep(0.955, 0.985, vQ.x); if (vK > 0.5) c *= min(1.0, uSpread * 2.5); gl_FragColor = vec4(c * down * uShow * uPower * (1.0 - 0.75 * cloudAt(normalize(vW - cameraPosition))), 1.0); }` }));
+  o.frustumCulled = false; o.renderOrder = 8.12; return o;
+}
+
+export function createOrbitalShip() {
+  const { hull, lights } = model(), g = new THREE.Group(), own = { uShow: { value: 1 }, uPower: { value: 0 }, uSpread: { value: 1 }, uDusk: { value: 0 }, uGlow: { value: new THREE.Color(0, 0, 0) } };
+  const pick = { uNoise: shared.uNoise, uTime: shared.uTime, uFog: shared.uFog, uSun: shared.uSun, uUnder: shared.uUnder };
+  const body = new THREE.Mesh(hull, new THREE.ShaderMaterial({
+    uniforms: { ...pick, ...own }, transparent: true, side: THREE.DoubleSide, toneMapped: false,
+    vertexShader: 'attribute float tone; varying vec3 vP, vN, vW; varying float vT; void main() { vP = position; vT = tone; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: /* glsl */ `varying vec3 vP, vN, vW; varying float vT; uniform vec3 uFog, uSun; uniform float uShow, uPower, uUnder, uDusk; uniform vec3 uGlow; ${CLOUD}
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main() {
+        if (uUnder > 0.5) discard;
+        vec3 ray = vW - cameraPosition; float far = length(ray); ray /= far; vec3 n = normalize(vN); if (dot(n, ray) > 0.0) n = -n;
+        vec2 q = abs(n.y) > 0.6 ? vP.xz : abs(n.x) > 0.7 ? vP.zy : vP.xy; vec2 cell = q * vec2(7.0, 11.0); cell.x += 0.5 * mod(floor(cell.y), 2.0); vec2 f = fract(cell), big = floor(q * vec2(1.7, 3.1));
+        float seam = step(0.045, f.x) * step(0.06, f.y), plate = 0.82 + 0.22 * hash(floor(cell)) + 0.2 * (hash(big) - 0.5), stripe = step(0.93, hash(big + 7.0)) * 0.5;
+        vec3 base = mix(vec3(0.115, 0.125, 0.14), vec3(0.20, 0.205, 0.21), stripe) * plate * vT * (0.72 + 0.28 * seam);
+        float sun = max(dot(n, uSun), 0.0), sky = 0.5 + 0.5 * n.y; vec3 c = base * (vec3(0.55, 0.62, 0.75) + vec3(0.7, 0.75, 0.8) * sky + vec3(2.2, 2.0, 1.7) * sun);
+        float d = length(vec2(abs(vP.x) - 0.15, vP.z - 1.36)); c += vec3(0.25, 0.6, 1.0) * uPower * exp(-d * 5.0) * smoothstep(0.4, -1.8, vP.y) * 1.4; // lit by its own beam
+        float haze = 1.0 - exp(-pow(far * 0.000135, 2.0)); c = mix(c, uFog * vec3(0.78, 0.88, 1.0), haze) * mix(vec3(1.0), vec3(0.105, 0.150, 0.185), uDusk); c += base * uDusk * (vec3(0.16, 0.30, 0.46) * pow(1.0 - abs(dot(n, ray)), 2.0) * 2.0 + vec3(0.05, 0.09, 0.13)) + base * uGlow * (0.3 + 2.4 * max(-n.y, 0.0));
+        gl_FragColor = vec4(c, uShow * (1.0 - 0.62 * cloudAt(ray))); }`,
+  }));
+  body.renderOrder = 8.06; body.frustumCulled = false; g.add(body);
+  // Windows and beacons, as small upright squares that never get smaller than a pixel or so
+  const n = lights.length, at = new Float32Array(n * 3), size = new Float32Array(n * 2), kind = new Float32Array(n), geo = new THREE.InstancedBufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
+  lights.forEach(([x, y, z, w, h, k], i) => { at.set([x, y, z], i * 3); size.set([w, h], i * 2); kind[i] = k + rnd() * 0.9; });
+  geo.setAttribute('at', new THREE.InstancedBufferAttribute(at, 3)); geo.setAttribute('size', new THREE.InstancedBufferAttribute(size, 2)); geo.setAttribute('kind', new THREE.InstancedBufferAttribute(kind, 1)); geo.instanceCount = n;
+  const lamps = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+    uniforms: { ...pick, ...own, uPx: shared.uScale }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+    vertexShader: /* glsl */ `attribute vec3 at; attribute vec2 size; attribute float kind; varying vec3 vC, vW; varying vec2 vQ; uniform float uPx, uTime, uDusk;
+      void main() { float k = floor(kind), r = fract(kind) / 0.9; vec4 w = modelMatrix * vec4(at, 1.0); vW = w.xyz; vec4 v = viewMatrix * w; float s = length(modelMatrix[0].xyz), px = -v.z / uPx * 0.62; vec2 real = size * s * 0.5, big = max(real * 1.25, vec2(px * 1.15)); float dim = clamp(real.x * real.y / (big.x * big.y), 0.10, 1.0);
+        vec3 right = mat3(viewMatrix) * normalize(modelMatrix[0].xyz); vQ = position.xy; v.xy += right.xy * position.x * big.x + vec2(-right.y, right.x) * position.y * big.y; v.z += s * 0.03;
+        vC = k < 0.5 ? mix(vec3(0.72, 0.86, 1.0), vec3(1.0, 0.95, 0.82), r) : k < 1.5 ? vec3(1.0, 0.60 + 0.12 * r, 0.30) : vec3(1.0, 0.10, 0.06) * (0.15 + 2.2 * smoothstep(0.55, 1.0, sin(uTime * 2.4 + r * 6.0)));
+        vC *= (0.55 + 0.7 * r) * pow(dim, 0.6) * mix(0.55, 2.1, uDusk); gl_Position = projectionMatrix * v; }`,
+    fragmentShader: `varying vec3 vC, vW; varying vec2 vQ; uniform float uShow, uUnder; ${CLOUD} void main() { if (uUnder > 0.5) discard; vec2 a = 1.0 - smoothstep(0.55, 1.0, abs(vQ)); gl_FragColor = vec4(vC * a.x * a.y * uShow * (1.0 - 0.8 * cloudAt(normalize(vW - cameraPosition))), 1.0); }`,
+  }));
+  lamps.renderOrder = 8.1; lamps.frustumCulled = false; g.add(lamps);
+  g.add(rays(pick, own)); g.scale.setScalar(SHIP.scale); g.userData = { set(show, power, dusk, fire, spread = 1) { own.uSpread.value = spread; if (fire) own.uGlow.value.copy(fire.col).multiplyScalar(fire.k); own.uShow.value = show; own.uPower.value = power; own.uDusk.value = dusk; g.visible = show > 0.002; } };
+  return g;
+}
+
+// The missile: a dark dart falling nose first, a white-hot spark at its tail, and a long flame standing above it
+export function createOrbitalMissile() {
+  const g = new THREE.Group(), u = { uK: { value: new THREE.Vector3(0, 1, 1) }, uTime: shared.uTime, uPx: shared.uScale }; // seconds burning, brightness, how far it has come down (0 to 1)
+  const dart = new THREE.Mesh(new THREE.LatheGeometry([[0, -21], [1.1, -17], [2.1, -11], [2.4, -4], [2.4, 7], [3.0, 9.5], [2.3, 11], [0, 11]].map(([x, y]) => new THREE.Vector2(x, y)), 18), new THREE.MeshStandardMaterial({ color: 0x2b2d30, roughness: 0.55, metalness: 0.5 }));
+  for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.BoxGeometry(5.4, 7, 0.4), dart.material); f.position.set(Math.cos(i * Math.PI / 2) * 4, 7, Math.sin(i * Math.PI / 2) * 4); f.rotation.y = -i * Math.PI / 2; g.add(f); }
+  g.add(dart);
+  const plane = new THREE.PlaneGeometry(2, 2), sheet = (vertex, fragment, order) => { const o = new THREE.Mesh(plane, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, vertexShader: vertex, fragmentShader: fragment })); o.renderOrder = order; o.frustumCulled = false; g.add(o); return o; };
+  sheet(/* glsl */ `varying vec2 vP; uniform float uPx; uniform vec3 uK; void main() { vP = position.xy; vec4 a = modelMatrix * vec4(0.0, 10.0, 0.0, 1.0); vec3 up = normalize(modelMatrix[1].xyz), side = normalize(cross(up, cameraPosition - a.xyz)); float px = distance(cameraPosition, a.xyz) / uPx, w = max(11.0, px * 2.4), l = max(210.0, px * 34.0) * (0.55 + 0.45 * smoothstep(0.0, 1.2, uK.x)); gl_Position = projectionMatrix * viewMatrix * vec4(a.xyz + side * position.x * w + up * (position.y * 0.5 + 0.47) * l, 1.0); }`,
+    /* glsl */ `varying vec2 vP; uniform vec3 uK; uniform float uTime; void main() { float y = vP.y * 0.5 + 0.5, wob = 0.16 * sin(y * 24.0 - uTime * 41.0) * y + 0.10 * sin(y * 61.0 - uTime * 77.0) * y, x = abs(vP.x + wob), w = mix(0.62, 0.20, smoothstep(0.0, 1.0, y)) * smoothstep(-0.02, 0.05, y); float core = exp(-pow(x / (w * 0.42), 2.0)), body = exp(-pow(x / w, 2.0)), fade = pow(1.0 - y, 1.5);
+      vec3 c = vec3(1.0, 0.86, 0.62) * core * exp(-y * 4.5) * 2.2 + mix(vec3(1.0, 0.55, 0.18), vec3(0.85, 0.20, 0.05), smoothstep(0.1, 0.8, y)) * body * fade * 1.35; gl_FragColor = vec4(c * uK.y, 1.0); }`, 8.3);
+  sheet(/* glsl */ `varying vec2 vP; uniform float uPx; void main() { vP = position.xy; vec4 v = viewMatrix * modelMatrix * vec4(0.0, 11.0, 0.0, 1.0); float s = max(46.0, -v.z / uPx * 46.0); v.xy += position.xy * s; gl_Position = projectionMatrix * v; }`,
+    /* glsl */ `varying vec2 vP; uniform vec3 uK; uniform float uTime; void main() { float r = length(vP), rim = 1.0 - smoothstep(0.5, 1.0, r), beat = 0.88 + 0.12 * sin(uTime * 53.0); vec3 c = vec3(1.0, 0.93, 0.85) * 0.010 / (r * r + 0.0035) + vec3(1.0, 0.45, 0.22) * exp(-r * 7.0) * 0.42 + vec3(0.62, 0.42, 0.95) * exp(-abs(vP.y) * 46.0) * exp(-abs(vP.x) * 3.4) * 0.55; gl_FragColor = vec4(c * rim * beat * uK.y, 1.0); }`, 8.35);
+  // The glowing air that wraps round it: a thin cap pressed against the nose, and two skins that follow the hull and tear away behind it
+  for (const [grow, long, order, hot] of [[0, 1, 8.28, 1], [1, 1.7, 8.27, 0]]) { const at = [], idx = [], A = 40, B = 46; for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) at.push(i / A, j / B, 0); for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const n = j * (A + 1) + i; idx.push(n, n + 1, n + A + 2, n, n + A + 2, n + A + 1); }
+    const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); e.setIndex(idx);
+    const skin = new THREE.Mesh(e, new THREE.ShaderMaterial({ uniforms: { ...u, uNoise: shared.uNoise, uSkin: { value: new THREE.Vector3(grow, long, hot) } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false,
+      vertexShader: /* glsl */ `uniform vec3 uSkin, uK; uniform float uTime; uniform sampler2D uNoise; varying vec2 vS; varying float vE, vN2;
+        vec3 place(vec2 s) { float a = s.x * 6.28318, t = s.y, nose = clamp(t / 0.22, 0.0, 1.0), back = max(t - 0.22, 0.0) / 0.78, y = mix(-25.0 - uSkin.x * 3.0, -9.0, nose * nose) + back * 24.0 + back * back * 105.0 * uSkin.y, r = (3.7 + uSkin.x * 1.8) * sqrt(max(1.0 - (1.0 - nose) * (1.0 - nose), 0.0)) + 0.4 * nose;
+          float fin = pow(abs(cos(a * 2.0)), 6.0) * smoothstep(0.32, 0.46, t) * 3.4, tear = texture2D(uNoise, vec2(floor(s.x * 40.0 + 0.5) / 40.0 * 3.0, t * 1.1 - uTime * 1.9)).r - 0.45; r += fin * (1.0 - back * 0.7) + tear * 9.0 * back + back * 1.8; r *= 1.0 - 0.45 * back * back; return vec3(cos(a) * r, y, sin(a) * r); }
+        void main() { vec3 p = place(position.xy), q = place(position.xy + vec2(0.004, 0.0)) - p, w = place(position.xy + vec2(0.0, 0.01)) - p; vec3 n = normalize(mat3(modelMatrix) * cross(q, w) + 1e-5), W = (modelMatrix * vec4(p, 1.0)).xyz; vE = 1.0 - abs(dot(n, normalize(cameraPosition - W))); vS = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4(W, 1.0); }`,
+      fragmentShader: /* glsl */ `uniform vec3 uSkin, uK; uniform float uTime; uniform sampler2D uNoise; varying vec2 vS; varying float vE; void main() { float t = vS.y, nose = 1.0 - smoothstep(0.0, 0.26, t), n = texture2D(uNoise, vec2(vS.x * 4.0, t * 0.8 - uTime * 2.3)).r * 0.6 + texture2D(uNoise, vec2(vS.x * 11.0, t * 1.7 - uTime * 4.1)).g * 0.4, streak = smoothstep(0.30, 0.72, n + 0.25 * nose);
+        float air = (0.22 + 1.1 * pow(vE, 2.2)) * mix(streak, 1.0, nose * 0.7) * pow(1.0 - t, 1.3); vec3 c = mix(mix(vec3(1.0, 0.46, 0.13), vec3(0.95, 0.20, 0.10), t), vec3(1.0, 0.90, 0.72), nose * 0.8) * uSkin.z + vec3(0.62, 0.26, 0.62) * (1.0 - uSkin.z); gl_FragColor = vec4(c * air * mix(0.42, 1.15, uSkin.z) * uK.y * smoothstep(0.1, 0.9, uK.x), 1.0); }`.replace('varying float vE; void', 'varying float vE; void') }));
+    skin.material.vertexShader = skin.material.vertexShader.replace(', vN2;', ';'); skin.renderOrder = order; skin.frustumCulled = false; g.add(skin); }
+  g.userData = { set(age, bright) { u.uK.value.x = age; u.uK.value.y = bright; } };
+  return g;
+}

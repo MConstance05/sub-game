@@ -27,6 +27,7 @@ import { createBreakup } from './breakup.js';
 import { createEffects } from './effects.js';
 import { createWarmUp } from './warm.js';
 import { createDeepNuke, rideSea } from './deepnuke.js';
+import { createOrbital } from './orbitalglue.js';
 import { createWakes, pushAt, halfAt, STEM, DRAUGHT } from './wake.js';
 import { createFlares } from './flares.js';
 
@@ -75,7 +76,7 @@ export class Stage {
     this.survey = createSurvey(this.scene, terrain, seabed.userData.rocks);
     this.echoes = createEchoes(this.scene, terrain, this.sonar);
     await step(0.85, 'Mixing the bubbles');
-    this.effects = createEffects(this.scene, terrain); this.deepNuke = createDeepNuke(this.scene, this.effects, terrain); this.torches = createFlares(this.scene, this.effects);
+    this.effects = createEffects(this.scene, terrain); this.deepNuke = createDeepNuke(this.scene, this.effects, terrain); this.torches = createFlares(this.scene, this.effects); this.orbital = createOrbital(this);
     this.breakup = createBreakup(this); this.wakes = createWakes(this.scene);
 
     this.waterline = createWaterline(this.renderer);
@@ -123,7 +124,7 @@ export class Stage {
 
   discard(o) { this.scene.remove(o); o.userData.dispose?.(); if (o.isPoints) o.geometry.dispose(); }
   clear() {
-    this.deepNuke?.clear(); this.torches?.clear(); this.wakes?.clear();
+    this.deepNuke?.clear(); this.orbital?.clear(); this.torches?.clear(); this.wakes?.clear();
     for (const o of this.objects.values()) this.discard(o);
     this.objects.clear();
     for (const w of this.wrecks) if (w.o) { this.scene.remove(w.o); w.o.userData.dispose(); }
@@ -869,6 +870,7 @@ export class Stage {
     this.under = this.camera.position.y < waveHeight(this.camera.position.x, this.camera.position.z, this.time);
     this.waterline.update(dt, this.camera, this.time, (up) => this.crossed(up));
     this.light(); { const n = this.deepNuke, was = n.on ? n.t : -1; n.update(dt, this.camera, this.under); if (n.on) for (const [what, at] of [['strike', n.striking], ['burst', n.surfacing]]) if (was < at && n.t >= at) this.onDeep?.(what, n.at); }
+    this.orbital.update(dt, state?.ob, state?.now ?? 0, this.time, this.camera, this.under, { low: 0.3, medium: 0.65, high: 1 }[this.quality] ?? 0.65);
     this.torches.update(dt, this.camera, this.under, (x, z) => waveHeight(x, z, this.time));
     fx.update(dt, this.renderer.domElement.height, this.camera.fov, this.under, { low: 22, medium: 32, high: 44 }[this.quality] ?? 32);
     this.surf(dt);
@@ -1095,11 +1097,11 @@ export class Stage {
     const T = shared.uTide.value, age = this.time - T.z, c = this.camera.position;
     if (this.time >= T.w || age <= 0) { this.tideWas = null; return; }
     const gap = Math.hypot(c.x - T.x, c.z - T.y) - TIDE.from - TIDE.speed * age;
-    if (this.tideWas > 90 && gap <= 90) this.onTide?.(Math.exp(-(TIDE.from + TIDE.speed * age) / 1100) * clamp(1 + c.y / 70, 0, 1));
+    if (this.tideWas > 90 && gap <= 90) this.onTide?.(Math.exp(-(TIDE.from + TIDE.speed * age) / (1100 * shared.uTideSize.value)) * clamp(1 + c.y / 70, 0, 1));
     this.tideWas = gap;
     const k = Math.exp(-((gap / 70) ** 2)) * clamp(1 + c.y / 60, 0, 1); if (k > 0.05) this.shake = Math.max(this.shake, k * 0.7);
     // Spray torn off the crest, near enough to see
-    const R = TIDE.from + TIDE.speed * age, mid = Math.atan2(c.x - T.x, c.z - T.y), h = tideAt(R, age);
+    const R = TIDE.from + TIDE.speed * age, mid = Math.atan2(c.x - T.x, c.z - T.y), h = tideAt(R, age, shared.uTideSize.value);
     if (!this.under && h > 3) for (let i = dt * 1100; Math.random() < i; i--) {
       const a = mid + (Math.random() - 0.5) * Math.min(6.28, 1500 / R), r = R - 12 + Math.random() * 14;
       this.effects.emit('mist', T.x + Math.sin(a) * r, h * (0.7 + Math.random() * 0.35), T.y + Math.cos(a) * r, Math.sin(a) * 40, 3 + Math.random() * 9, Math.cos(a) * 40, 3 + Math.random() ** 2 * 11, 1 + Math.random() * 1.8, 1.2, 0.3);
