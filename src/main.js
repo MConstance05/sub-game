@@ -776,7 +776,7 @@ function aimIcbm() {
   if (-me.y > SUB.missileDepth) { refuse(`Rise to ${SUB.missileDepth} m to launch the nuclear missile`); return; }
   rideDrone(false); play.chase = null;
   const c = play.contacts.get(play.lock);
-  if (!hud.bigMap) hud.toggleMap((c?.b !== undefined ? c.fix : c) ?? out ?? me);
+  if (!hud.bigMap) hud.toggleMap((c?.b !== undefined ? c.fix : c) ?? me);
   hud.strike = 'icbm'; sound.click();
 }
 // Six rockets at the locked target, or at a spot picked on the map. Pressed again before they fly, it folds the pod away
