@@ -1,5 +1,6 @@
 // The 3D view: owns the renderer and camera and draws whatever the latest game state contains.
 import * as THREE from 'three';
+import { coarseness } from './coarse.js';
 import { createTowed, createBait, createTether } from './guards.js';
 import { SUB, ROCKETS, HELI, WARSHIP, TOMAHAWK, MISSILE, clamp, wrapAngle, TIDE, tideAt } from '../sim/constants.js';
 import { daylight, shared, SUN, waveHeight, createSky, createOcean, createSnow, createShafts, greatAt, GREAT } from './water.js';
@@ -109,7 +110,7 @@ export class Stage {
   }
 
   setQuality(q) {
-    this.quality = q;
+    this.quality = coarseness.quality = q; this.coarse = coarseness;
     this.survey.detail = { low: 0.4, medium: 0.7, high: 1 }[q] ?? 1;
     this.sonar.detail = { low: 0.6, medium: 0.8, high: 1 }[q] ?? 1;
     this.scale = { low: 0.65, medium: 1, high: 2 }[q] ?? 1;

@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { SUN, shared, daylight, GREAT, GREAT_GLSL, greatAt, closeNet, startGreat, endGreat, waveHeight } from './water.js';
 import { billows, soft } from './nuclear.js';
+import { coarse } from './coarse.js';
 import { DEEPPACE } from '../sim/constants.js';
 
 export const DEEP = { radius: 200, swell: 6.25, last: 82, blinding: 700, dazzle: 3000, reach: 600, plain: 900, faint: 1700, unseen: 2400 }; // metres the hollow reaches, seconds until it has fallen in, seconds in all, metres within which the screen goes white all over, metres beyond which it does not, metres within which it does harm. Under water: metres beyond which it is drawn more coarsely, begins to fade, and is not drawn at all
@@ -433,7 +434,7 @@ export function createDeepNuke(scene, effects, terrain) {
     renderer.getDrawingBufferSize(size); if (!copy.value || copy.value.image.width !== size.x || copy.value.image.height !== size.y) { copy.value?.dispose(); copy.value = new THREE.FramebufferTexture(size.x, size.y); copy.value.minFilter = copy.value.magFilter = THREE.LinearFilter; }
     renderer.copyFramebufferToTexture(copy.value); return copy.value;
   };
-  const glare = add(glareMaterial(false), 5.5), siltFar = add(siltMaterial(0), 5.55), bright = add(brightMaterial(), 5.6), clear = add(clearMaterial(copy), 5.6), siltNear = add(siltMaterial(1), 5.65), path = plumePath(), gas = add(steamMaterial(), 5.7), plume = add(plumeMaterial(), 5.8), burst = add(burstMaterial(), 5.85), spray = add(createSpray(), 5.9), fizz = add(createFizz(path), 5.78), specks = add(createSpecks(), 6.5), veil = add(glareMaterial(true), 9);
+  const glare = add(glareMaterial(false), 5.5), siltFar = add(coarse(siltMaterial(0), square), 5.55), bright = add(brightMaterial(), 5.6), clear = add(clearMaterial(copy), 5.6), siltNear = add(coarse(siltMaterial(1), square), 5.65), path = plumePath(), gas = add(coarse(steamMaterial(), square), 5.7), plume = add(coarse(plumeMaterial(), square), 5.8), burst = add(coarse(burstMaterial(), square), 5.85), spray = add(createSpray(), 5.9), fizz = add(createFizz(path), 5.78), specks = add(createSpecks(), 6.5), veil = add(glareMaterial(true), 9);
   clear.onBeforeRender = (renderer) => grab(renderer);
   const all = [glare, siltFar, bright, clear, siltNear, gas, plume, burst, spray, fizz, specks, veil];
   const lamp = new THREE.PointLight(0x8fd2ff, 0, 1400, 1.1); scene.add(lamp);
@@ -463,7 +464,7 @@ export function createDeepNuke(scene, effects, terrain) {
   return {
     at, get t() { return real; }, get fallen() { return FELL; }, get on() { return on; }, get R() { return on ? K * pushAt(t) : 0; }, get striking() { return realAt(strikeAt()); }, get surfacing() { return realAt(surfaceAt()); }, get dome() { return hug; },
     // Builds its programs ahead of time, so that the first blast does not freeze the picture
-    async warm(renderer, camera) { startGreat(at.x, at.z); endGreat(); surveyGround(terrain, at); grab(renderer); bend.material.uniforms.uAir.value = copy.value; for (const o of all) o.visible = true; await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(over.scene, over.cam)]); closeNet(true); renderer.render(scene, camera); closeNet(false); for (const o of all) o.visible = false; }, // with the closer net of the sea, so that it is on the card as well
+    async warm(renderer, camera) { startGreat(at.x, at.z); endGreat(); surveyGround(terrain, at); grab(renderer); bend.material.uniforms.uAir.value = copy.value; for (const o of all) o.visible = true; await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(over.scene, over.cam), ...[siltFar, siltNear, gas, plume, burst].map((o) => o.compile(renderer, camera))]); closeNet(true); renderer.render(scene, camera); closeNet(false); for (const o of all) o.visible = false; }, // with the closer net of the sea, so that it is on the card as well
     // Where something that was at p before the blast has been carried to
     carry(p, out) { const d = out.copy(p).sub(at), r = d.length() || 1; return d.multiplyScalar(Math.cbrt(r ** 3 + this.R ** 3) / r).add(at); },
     // kind: 'bright' for the dome of pale light, 'clear' for the hollow of air

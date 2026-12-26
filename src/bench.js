@@ -47,7 +47,7 @@ export function takeOver(game, { fps = 60 } = {}) {
     next(before = () => {}) {
       clock += 1000 / fps; const t = clock / 1000 - 1; let said = '';
       while (i < list.length && list[i][0] <= t) { const m = list[i++][1]; if (m.t === 'ev') said += ` ${m.ev.e}${typeof m.ev.k === 'string' ? `:${m.ev.k}` : ''}`; if (m.t !== 'roundEnd' && m.t !== 'matchEnd') game.onMessage(m); }
-      Object.assign(game.stage.view, view); game.play.scan = null; before(); game.frame(clock); return said;
+      Object.assign(game.stage.view, view, { side: t > 20 && t < 122 ? 1 : 0 }); game.play.scan = null; before(); game.frame(clock); return said;
     },
     stop() { performance.now = real; Math.random = chance; },
   };
