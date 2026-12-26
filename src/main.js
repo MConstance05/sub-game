@@ -1299,7 +1299,8 @@ try {
   stage.onIgnite = (m) => { if (!m.b) sound.rocket(sound.at(m.x, 0, m.z)); };
   hud = new Hud(hudEl, $('#overlay'), terrain);
   stage.setQuality(settings.quality);
-  if (import.meta.env.DEV || import.meta.env.VITE_DEBUG) window.game = { stage, hud, interp, play, frame, sendHelm, THREE, sound, sub: createSubmarine, dart: createDart, tails: { createTorpedo, createMissile, createBooster, createDrone, createMine }, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent };
+  const bench = /^#bench/.test(location.hash);
+  if (import.meta.env.DEV || import.meta.env.VITE_DEBUG || bench) window.game = { onMessage, playAs(s) { session = s; }, stage, hud, interp, play, frame, sendHelm, THREE, sound, sub: createSubmarine, dart: createDart, tails: { createTorpedo, createMissile, createBooster, createDrone, createMine }, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent };
   menu();
   // Have the graphics card get everything ready before the menu opens, so that nothing stutters in play
   await loading.step(0.55, 'Getting your graphics card ready');
@@ -1311,6 +1312,7 @@ try {
     if (performance.now() - begun > 12000) loading.offerSkip(() => loading.done());
     if (stage.warm.ready) { clearInterval(watch); loading.done(); }
   }, 60);
+  if (bench) { const wait = setInterval(() => { if (!stage.warm.ready) return; clearInterval(wait); import('./bench.js').then((b) => { window.bench = b; if (location.hash === '#bench') b.run(window.game); }); }, 200); }
   stage.warm.compiled.then(() => { last = performance.now(); stage.renderer.setAnimationLoop(frame); });
 } catch (err) {
   console.error(err);

@@ -1,0 +1,87 @@
+// Opened with #bench at the end of the address. Plays the same two minute fight on any computer, with every kind of
+// blast in it, as fast as the computer can draw it, and shows how long the processor and the graphics card take.
+import { Room } from './sim/room.js';
+import { START } from './sim/rules.js';
+import { Filler } from './net/slim.js';
+
+export const PARTS = [[4, 'Quiet, under water'], [20, 'Torpedoes and decoys'], [31, 'Surface, missiles'], [40, 'Nuclear blast'], [50, 'Its smoke and wave'], [70, 'Deep nuclear blast'], [89, 'Its plume and wave'], [97, 'Orbital blast'], [112, 'Its smoke and wave'], [122, 'Submarine breaking up'], [135, 'Deep down, sonar']];
+const yields = new MessageChannel(), waiting = []; // not slowed down in a tab that is out of sight, unlike a timer
+yields.port1.onmessage = () => waiting.shift()?.();
+export const breathe = () => new Promise((r) => { waiting.push(r); yields.port2.postMessage(0); });
+const seeded = (q) => () => { q = (q * 16807) % 2147483647; return q / 2147483647; };
+
+// Works the fight out beforehand: a list of [time, message] as the host would send them
+function script(game) {
+  const list = [], filler = new Filler(), conn = { open: true, send(m) { m = structuredClone(m); list.push([now, m.t === 's' ? filler.fill(m) : m]); }, close() {} }, room = new Room('BNCH', () => {}); let now = -1;
+  room.add(conn, 'Bench'); const p = room.players[0];
+  room.handle(p, { t: 'rules', rules: { ...START, ends: false, orbital: true } }); room.handle(p, { t: 'start' });
+  clearInterval(room.timer);
+  const g = room.game, me = g.subs.get(p.id), others = [...g.subs.values()].filter((s) => s !== me), act = (o) => g.action(p.id, o), sink = others[1] ?? others[0];
+  g.time = 0; Object.assign(me, { x: 0, z: 900, y: -60, orderY: -60, hdg: 0, v: 5, thr: 2 });
+  const missile = (x, z, depth) => act({ a: 'missile', x, z, depth });
+  const plan = [[4, () => act({ a: 'ping' })], [7, () => act({ a: 'torpedo', hdg: 0.05, depth: 60 })], [8, () => act({ a: 'torpedo', hdg: -0.05, depth: 60 })], [9, () => act({ a: 'torpedo', hdg: 0.1, depth: 60, lock: others[0]?.id })],
+    [13, () => act({ a: 'decoy' })], [16, () => act({ a: 'mine' })], [17, () => act({ a: 'scan' })], [20, () => { me.y = me.orderY = -6; }],
+    [22, () => missile(150, -200, 10)], [24.2, () => missile(-150, -200, 40)], [26.4, () => missile(0, -100, 10)], [28.6, () => missile(150, -250, 10)], [30, () => act({ a: 'rockets', x: 300, z: 0 })],
+    [31, () => g.nuclear({ x: 150, z: -350, owner: 'none', y: 0 }, -200)], [40, () => { me.y = me.orderY = -10; act({ a: 'icbm', x: -900, z: -900 }); }], [50, () => g.deepBlast({ x: 200, z: -300, to: -200, owner: 'none' })],
+    [89, () => { g.orbital.pass = null; g.orbital.next = 1e9; g.orbital.shot = { at: g.time - 16, x: 0, z: -300, y: 0, sx: 0, sz: -300 }; }],
+    [112, () => Object.assign(sink, { x: 120, z: 500, y: -30, orderY: -30 })], [113, () => g.strike(sink, 400, p.id, 'torpedo', 2, { x: 120, y: -30, z: 500 })], [122, () => { me.y = me.orderY = -120; }], [126, () => act({ a: 'ping' })]];
+  for (let i = 0; i < 30 * 135; i++) {
+    now = i / 30;
+    while (plan.length && plan[0][0] <= now) plan.shift()[1]();
+    g.over = null; me.hull = 100; me.flood = 0; if (now < 111) for (const o of others) o.hull = Math.max(o.hull, 60);
+    room.step(1 / 30); if (i % 3 !== 1) room.sendSnapshots();
+  }
+  clearInterval(room.timer); room.game = null;
+  return list;
+}
+
+// Puts the game in the hands of the script. Returns next(), which draws one more frame, and the clock
+export function takeOver(game, { fps = 60 } = {}) {
+  const chance = Math.random, real = performance.now.bind(performance); let clock = 1000, i = 0;
+  Math.random = seeded(7); const list = script(game); Math.random = seeded(11);
+  game.pauseLoop(); game.playAs({ send() {}, close() {}, alone: true, started: true, isHost: true });
+  performance.now = () => clock;
+  const view = { yaw: 0, pitch: -0.05, dist: 135 };
+  return {
+    real, view, get time() { return clock / 1000 - 1; },
+    next(before = () => {}) {
+      clock += 1000 / fps; const t = clock / 1000 - 1; let said = '';
+      while (i < list.length && list[i][0] <= t) { const m = list[i++][1]; if (m.t === 'ev') said += ` ${m.ev.e}${typeof m.ev.k === 'string' ? `:${m.ev.k}` : ''}`; if (m.t !== 'roundEnd' && m.t !== 'matchEnd') game.onMessage(m); }
+      Object.assign(game.stage.view, view); before(); game.frame(clock); return said;
+    },
+    stop() { performance.now = real; Math.random = chance; },
+  };
+}
+
+const at = (list, k) => { const q = [...list].sort((a, b) => a - b); return q[Math.min(q.length - 1, Math.floor(q.length * k))] ?? 0; };
+const mean = (q) => q.reduce((a, b) => a + b, 0) / (q.length || 1);
+
+export async function run(game, { width = innerWidth, height = innerHeight, quality, until = 135, step = 1 } = {}) {
+  const { stage } = game, gl = stage.renderer.getContext(), timer = gl.getExtension('EXT_disjoint_timer_query_webgl2'), show = Object.assign(document.createElement('pre'), { style: 'position:fixed;inset:0;margin:0;padding:24px;z-index:99;background:#071318;color:#cfe3e8;font:14px/1.5 monospace;overflow:auto' });
+  document.body.append(show); show.textContent = 'Working out the fight…'; await breathe();
+  if (quality) stage.setQuality(quality);
+  const b = takeOver(game); stage.renderer.setSize(width, height, false); stage.camera.aspect = width / height; stage.camera.updateProjectionMatrix(); stage.resize = () => {};
+  const frames = [], open = [];
+  const collect = async (all) => {
+    while (open.length > (all ? 0 : 2)) {
+      const f = open[0]; if (!gl.getQueryParameter(f.q, gl.QUERY_RESULT_AVAILABLE)) { await breathe(); continue; }
+      f.gpu = gl.getQueryParameter(f.q, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(f.q); f.q = null; open.shift();
+    }
+  };
+  while (b.time < until) {
+    const f = { t: b.time }, a = b.real();
+    if (timer) { f.q = gl.createQuery(); gl.beginQuery(timer.TIME_ELAPSED_EXT, f.q); }
+    f.said = b.next();
+    if (timer) { gl.endQuery(timer.TIME_ELAPSED_EXT); open.push(f); }
+    f.cpu = b.real() - a; frames.push(f); await collect(); if (!timer) await breathe();
+    f.all = b.real() - a;
+    if (frames.length % 120 === 0) { show.textContent = `${Math.round((b.time / until) * 100)}%`; await breathe(); }
+  }
+  await collect(true); b.stop();
+  let from = -1; const rows = PARTS.map(([to, name]) => { const q = frames.filter((f) => f.t >= from && f.t < to); from = to; return { name, cpu: mean(q.map((f) => f.cpu)), cpu99: at(q.map((f) => f.cpu), 0.99), gpu: mean(q.map((f) => f.gpu ?? 0)), gpu99: at(q.map((f) => f.gpu ?? 0), 0.99), worst: Math.max(...q.map((f) => Math.max(f.cpu, f.gpu ?? 0))) }; });
+  const n = (v) => v.toFixed(2).padStart(8), head = `${'Milliseconds a frame'.padEnd(26)}     cpu cpu 99%     gpu gpu 99%   worst`;
+  const table = [head, ...rows.map((r) => `${r.name.padEnd(26)}${n(r.cpu)}${n(r.cpu99)}${n(r.gpu)}${n(r.gpu99)}${n(r.worst)}`)].join('\n');
+  const slow = [...frames].sort((x, y) => Math.max(y.cpu, y.gpu ?? 0) - Math.max(x.cpu, x.gpu ?? 0)).slice(0, 14).map((f) => `${f.t.toFixed(2)} s  cpu ${f.cpu.toFixed(1)}  gpu ${(f.gpu ?? 0).toFixed(1)} ${f.said}`).join('\n');
+  show.textContent = `${width} x ${height}, ${stage.quality}${timer ? '' : ', no graphics card timer in this browser'}\n\n${table}\n\nSlowest frames\n${slow}`;
+  return (window.benched = { rows, frames, text: show.textContent });
+}
