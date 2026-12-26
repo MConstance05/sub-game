@@ -20,7 +20,7 @@ export function waveHeight(x, z, t) {
 const TIDAL = /* glsl */ `uniform vec4 uTide; uniform float uTideSize; float tide(float r, float age) { // as tideAt in constants.js
   float R = ${TIDE.from.toFixed(1)} + ${TIDE.speed.toFixed(1)} * age, u = (r - R) / (${TIDE.width.toFixed(1)} * uTideSize), left = 1.0 - R / (${TIDE.reach.toFixed(1)} * uTideSize); if (left <= 0.0 || u > 3.0 || u < -7.0) return 0.0;
   float f = u > 0.0 ? u * 1.7 : u, b = (u + 2.3) / 1.4;
-  return ${TIDE.high.toFixed(1)} * uTideSize * min(1.0, age / 1.5) * exp(-R / (1100.0 * uTideSize)) * min(1.0, left * 4.0) * (exp(-f * f) - 0.35 * exp(-b * b));
+  return ${TIDE.high.toFixed(1)} * uTideSize * pow(clamp(age / (uTideSize > 1.0 ? 5.0 : 1.5), 0.0, 1.0), uTideSize) * exp(-R / (1100.0 * uTideSize)) * min(1.0, left * 4.0) * (exp(-f * f) - 0.35 * exp(-b * b));
 }`;
 export const startTide = (x, z, size = 1) => { shared.uTideSize.value = size; shared.uTide.value.set(x, z, shared.uTime.value, shared.uTime.value + (TIDE.reach * size - TIDE.from) / TIDE.speed); };
 

@@ -167,7 +167,7 @@ export function tideAt(r, age, size = 1) {
   const R = TIDE.from + TIDE.speed * age, u = (r - R) / (TIDE.width * size), left = 1 - R / (TIDE.reach * size);
   if (left <= 0 || u > 3 || u < -7) return 0;
   const front = u > 0 ? u * 1.7 : u;
-  return TIDE.high * size * Math.min(1, age / 1.5) * Math.exp(-R / (1100 * size)) * Math.min(1, left * 4) * (Math.exp(-front * front) - 0.35 * Math.exp(-(((u + 2.3) / 1.4) ** 2)));
+  return TIDE.high * size * Math.min(1, age / (size > 1 ? 5 : 1.5)) ** size * Math.exp(-R / (1100 * size)) * Math.min(1, left * 4) * (Math.exp(-front * front) - 0.35 * Math.exp(-(((u + 2.3) / 1.4) ** 2)));
 }
 export function tideDamage(distance, depth) {
   return distance > TIDE.near ? 0 : TIDE.damage * (1 - 0.5 * (distance / TIDE.near)) * Math.max(0, 1 - Math.max(0, depth) / TIDE.deep);
@@ -202,7 +202,7 @@ export function nuclearDamage(distance, depth) {
 // of a sheet. `first`: seconds before it starts, `gap`: between two passes, `rest`: after a shot. From the find the missile waits `lock` seconds and
 // falls for `fall`. The blast sinks anything on the surface within `core`, and still does `slight` harm at `edge`; right under it, it reaches `under`
 // metres down, but further out than about `drop` only `around`. The shock front goes `shock` metres a second.
-export const ORBITAL = { high: 1500, sees: 50, width: 34, first: 40, gap: 5, rest: 30, lock: 3, fall: 13, speed: 70, turn: 0.004, damage: 160, core: 480, slight: 4, edge: 2620, under: 150, around: 50, drop: 260, shock: 650, wave: 2.1 };
+export const ORBITAL = { high: 1500, sees: 50, width: 34, first: 40, gap: 5, rest: 30, lock: 3, fall: 13, speed: 70, turn: 0.004, damage: 160, core: 480, slight: 4, edge: 2620, under: 150, around: 50, drop: 260, shock: 650, wave: 2.7 };
 // The canister launcher: 24 tubes on a lift under two deck doors. It only works on the surface, and empties half its tubes in
 // one volley, a canister every `every` seconds. A charge throws each one out; it has no motor, so it flies a plain arc.
 // They come down spread out round the aim point, sink, and go off beside a hull, at their set depth or on the sea floor.

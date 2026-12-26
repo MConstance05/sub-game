@@ -8,6 +8,9 @@ import { billows, soft } from './nuclear.js';
 export const BLAST = { last: 46 }; // seconds until the last of the smoke is gone
 const K = { value: 1 };
 
+// How far the shock has gone through the air. It does its harm as it passes, at the speed of ORBITAL.shock in src/sim/constants.js
+export const frontAt = (s) => 60 + 650 * s;
+
 // How big everything is, `s` seconds after it went off
 export function blastAt(s) {
   const grown = 1 - Math.exp(-((s / 0.36) ** 0.74)), late = 1 - Math.exp(-s / 11), roll = soft(2.2, 13, s);
@@ -116,12 +119,28 @@ export function createStrike(scene, terrain) {
         vec2 l = p + uWhere.xy * vec2(uAspect, 1.0) * 0.55; float e = length(l * vec2(0.62, 1.15)); c += vec3(0.72, 0.46, 0.14) * uW.z * (0.18 * smoothstep(1.10, 1.24, e) * smoothstep(2.6, 1.3, e)); if (uWhere.w > 0.004) { float a = atan(o.y, o.x), q = length(o), ray = (0.5 + 0.5 * sin(a * 7.0 + 1.3 + 0.6 * sin(a * 3.0))) * (0.5 + 0.5 * sin(a * 17.0 - 0.8)) * 0.7 + pow(0.5 + 0.5 * sin(a * 29.0 + 2.0), 3.0) * 0.3; c += vec3(1.0, 0.66, 0.27) * uWhere.w * ray * exp(-q * 1.15) * smoothstep(0.02, 0.30, q) * smoothstep(0.25, -0.35, o.y); } // golden shafts, down through the water
         gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }` }));
   veil.renderOrder = 9.2; veil.frustumCulled = false; veil.visible = false; scene.add(veil);
-  // The front of the shock: a thin shell of mist that sweeps out over the sea
-  const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 24, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, uniforms: { uA: { value: 0 }, uTone: { value: new THREE.Color() }, uNoise: shared.uNoise },
-    vertexShader: 'varying vec3 vN, vV, vP; void main() { vP = position; vec4 w = viewMatrix * modelMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-w.xyz); gl_Position = projectionMatrix * w; }',
-    fragmentShader: 'varying vec3 vN, vV, vP; uniform float uA; uniform vec3 uTone; uniform sampler2D uNoise; void main() { float e = 1.0 - abs(dot(normalize(vN), normalize(vV))), n = texture2D(uNoise, vec2(atan(vP.z, vP.x) * 0.9, vP.y * 0.8)).r; gl_FragColor = vec4(uTone, uA * pow(e, 4.0) * (0.35 + n) * smoothstep(1.0, 0.55, vP.y)); }' }));
+  // The front of the shock. The air behind it is thin for a moment, and the moisture in it turns to vapour: a white skin that races outwards, thick
+  // near the blast and only a breath further off, with a softer, torn layer behind it where it dries again. Seen edge on there is more of it, so its rim shows best
+  const skin = new THREE.SphereGeometry(1, 128, 40, 0, Math.PI * 2, 0, Math.PI / 2), mist = (late) => new THREE.Mesh(skin, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
+    uniforms: { uR: { value: 1 }, uThick: { value: 30 }, uWet: { value: 0 }, uLate: { value: late }, uAge: { value: 0 }, uTone: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uNoise: shared.uNoise },
+    vertexShader: 'varying vec3 vN, vV, vP; void main() { vP = position; vec4 w = viewMatrix * modelMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = w.xyz; gl_Position = projectionMatrix * w; }',
+    fragmentShader: /* glsl */ `varying vec3 vN, vV, vP; uniform float uR, uThick, uWet, uLate, uAge; uniform vec3 uTone, uGlow; uniform sampler2D uNoise;
+      float n(vec2 p) { return texture2D(uNoise, p).r; }
+      void main() {
+        float far = length(vV), face = abs(dot(normalize(vN), vV / far)), y = vP.y * uR, path = uThick / max(face, sqrt(uThick / (2.0 * uR))); // metres of vapour looked through
+        vec3 q = normalize(vP); vec2 a = q.xz / (1.0 + q.y), b = a * uR / 700.0; float up = q.y * uR / 520.0; // patches keep their size in metres as it grows
+        float big = n(b * 0.55 + vec2(0.13, up * 0.25)), mid = n(b * 1.9 + vec2(up * 0.6, 0.37) + big * 0.12), fine = n(b * 6.3 - vec2(0.21, up * 1.7) + mid * 0.10), layer = n(vec2(0.31, y / 760.0) + b * 0.06);
+        float damp = smoothstep(0.30, 0.72, big * 0.45 + mid * 0.35 + layer * 0.35 - 0.04 + 0.10 * uWet) * (0.55 + 0.9 * fine);
+        damp = mix(damp, smoothstep(0.44, 0.78, mid * 0.6 + fine * 0.45) * 1.1, uLate); // torn to rags behind the front
+        float low = exp(-max(y, 0.0) / 420.0), spray = exp(-max(y, 0.0) / 26.0) * (0.5 + 0.8 * fine); // damper air low down, and water whipped off the sea at its foot
+        float thick = uWet * (damp * (0.30 + 0.70 * low) + spray * 1.3 * (1.0 - 0.5 * uLate)) * path * 0.011; thick *= mix(1.0, smoothstep(0.03, 0.42, face), uLate); // no second rim inside the first
+        float o = (1.0 - exp(-thick)) * smoothstep(6.0, 90.0, far) * exp(-pow(far * 0.00016, 2.0));
+        float rim = pow(1.0 - face, 9.0) * (1.0 - uLate) * uWet; // the front itself, a finer line
+        gl_FragColor = vec4(uTone + uGlow * (0.55 + 0.45 * low), min(o * 0.86 + rim * 0.16 * low, 0.88)); if (gl_FragColor.a < 0.003) discard;
+      }` })), shell = mist(0), rags = mist(1);
+  rags.renderOrder = 8.37; rags.visible = false; scene.add(rags);
   shell.renderOrder = 8.38; shell.visible = false; scene.add(shell);
-  const p = new THREE.Vector3(), all = [show, veil, shell];
+  const p = new THREE.Vector3(), all = [show, veil, shell, rags];
   return {
     all, at, state, warm: (renderer, camera) => renderer.compileAsync(inner, camera),
     start(x, y, z) { at.set(x, y, z); state.t = 0; state.on = true; },
@@ -140,7 +159,11 @@ export function createStrike(scene, terrain) {
       w.uWhere.value.set(ahead ? p.x : 0, ahead ? p.y : 0, Math.max(0.62 * Math.exp(-s / 0.35) + 0.1, ahead ? (f * b.R) / Math.max(dist, 50) : 3), 0); w.uAspect.value = camera.aspect;
       w.uW.value.set((1.35 * Math.exp(-((s / 0.30) ** 1.4)) + 0.40 * Math.exp(-((s / 1.5) ** 1.6))) * (0.35 + 0.65 * close) * (ahead ? 1 : 0.4), (1.15 * Math.exp(-((s / 1.75) ** 1.5)) + (under ? 0.55 : 0.05) * Math.exp(-s / 3.2)) * (0.25 + 0.75 * close), 1.0 * Math.exp(-s / 1.0) * (ahead ? 1 : 0)).multiplyScalar(hid * wet); if (under) { const n = Math.exp(-dist / 900) * Math.exp(c.y / 130); w.uW.value.set(1.5 * n * (Math.exp(-s / 0.9) + 0.35 * Math.exp(-s / 5)) * (ahead ? 1 : 0.25), n * (0.55 * Math.exp(-s / 1.2) + 0.20 * Math.exp(-s / 5)), 0); w.uWhere.value.z = Math.max(0.35, (f * b.R * 0.8) / Math.max(dist, 60)); w.uWhere.value.w = ahead ? Math.exp(-dist / 1300) * Math.exp(c.y / 130) * 1.1 * Math.min(1, b.heat) * soft(0.1, 0.6, s) * (1 - soft(3, 9, s)) : 0; const gap = (dist - 60 - 620 * s) / 90; w.uW.value.y += 0.16 * Math.exp(-gap * gap) * Math.exp(-dist / 1500); } // under water: a burning patch above, swallowed by the distance
       veil.visible = w.uW.value.x + w.uW.value.y > 0.004;
-      const go = 60 + 650 * s; shell.visible = !under && s > 0.12 && s < 3; shell.position.copy(at); shell.scale.set(go, go * 0.62, go); shell.material.uniforms.uA.value = 0.05 * soft(0.12, 0.5, s) * (1 - soft(0.8, 3.0, s)); shell.material.uniforms.uTone.value.setRGB(0.95, 0.80 + 0.12 * day, 0.62 + 0.33 * day, THREE.LinearSRGBColorSpace);
+      const go = frontAt(s), wetness = 1.5 * soft(0.06, 0.3, s) * Math.exp(-Math.max(0, go - 350) / 720) * (1 - soft(2300, 3300, go));
+      for (const [o, r, k, thick] of [[shell, go, 1, 26 + go * 0.012], [rags, go - 20 - go * 0.045, 1.0, 40 + go * 0.03]]) {
+        o.visible = !under && wetness > 0.004 && r > 60; o.position.copy(at); o.scale.set(r, r * 0.86, r); const m = o.material.uniforms; m.uR.value = r; m.uThick.value = thick; m.uWet.value = wetness * k; m.uAge.value = s;
+        const fire = Math.exp(-s / 2.2); m.uTone.value.setRGB(0.30 + 0.48 * day, 0.34 + 0.46 * day, 0.40 + 0.42 * day, THREE.LinearSRGBColorSpace); m.uGlow.value.setRGB(0.62 * fire, 0.53 * fire, 0.40 * fire, THREE.LinearSRGBColorSpace);
+      }
     },
   };
 }
