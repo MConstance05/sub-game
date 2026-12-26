@@ -7,7 +7,7 @@
 // The crushing of a hull below its limit is in stage.js.
 import * as THREE from 'three';
 import { bendAt } from './hull.js';
-import { createSubmarine, createSail } from './boat.js';
+import { createSubmarine, createSail, looseEnds, looseKey } from './boat.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const LAST = 60; // seconds a wreck stays
@@ -31,16 +31,20 @@ export function createBreakup(stage) {
     w.pieces.push(p);
     return p;
   }
+  // The pieces are made one a frame while the hull still bends, because all at once would hold up the picture
+  function prepare(w, cuts) {
+    for (const z of cuts) { w.ahead.push(() => w.spare.push(boat(w))); for (const s of [1, -1]) if (Math.abs(z) < 50) w.ahead.push(() => w.loose.set(looseKey(z, s), looseEnds(z, s))); }
+  }
   function split(w, cuts, motions, sailToo = true) {
     scene.remove(w.o);
     const [z0, amount] = w.bend; // each piece carries on from the angle the bending hull had reached
     const edges = [-99, ...cuts, 99];
     for (let i = 0; i < edges.length - 1; i++) {
-      const o = i ? boat(w) : w.o, from = edges[i], to = edges[i + 1];
-      o.userData.bend(0, 0); o.userData.slice(from, to, sailToo);
+      const o = i ? w.spare.shift() ?? boat(w) : w.o, from = edges[i], to = edges[i + 1];
+      o.userData.bend(0, 0); o.userData.slice(from, to, sailToo, w.loose);
       piece(w, o, (Math.max(from, -52) + Math.min(to, 52)) / 2, { lift: bendAt((Math.max(from, -52) + Math.min(to, 52)) / 2, z0, amount), tilt: i === 0 ? -amount : i === edges.length - 2 ? amount : 0, size: (Math.min(to, 52) - Math.max(from, -52)) / 2, ...motions[i] }, [from, to].filter((z) => Math.abs(z) < 90));
     }
-    w.o = null;
+    w.o = null; w.ahead = []; for (const o of w.spare) o.userData.dispose(); w.spare = [];
   }
   const local = (w, x, y, z) => tmp.set(x, y, z).applyQuaternion(w.turn).add(w.at);
   function burstAt(w, z, size = 1) { // air, oil and wreckage out of a break
@@ -58,7 +62,7 @@ export function createBreakup(stage) {
   const PLANS = {
     torpedo(w) {
       const z = w.z, bow = z < -24, stern = z > 19, cut = bow ? Math.max(z, -38) + 4 : z;
-      w.bend = [cut, 0.17, 0.5];
+      w.bend = [cut, 0.17, 0.5]; prepare(w, [cut]);
       const plan = [[0.5, () => {
         burstAt(w, cut, 1.2); stage.shakeFrom(w.at, 1.5);
         split(w, [cut], bow
@@ -79,7 +83,7 @@ export function createBreakup(stage) {
     },
     missile(w) {
       const z = Math.min(26, Math.max(-28, w.z)), a = z - 9, b = z + 9;
-      w.bend = [z, -0.2, 0.34];
+      w.bend = [z, -0.2, 0.34]; prepare(w, [a, b]);
       return [[0.34, () => {
         burstAt(w, a, 0.9); burstAt(w, b, 0.9); stage.shakeFrom(w.at, 2.2);
         split(w, [a, b], [
@@ -163,7 +167,7 @@ export function createBreakup(stage) {
     // e: where the boat was, its angles, its hits, and what sank it (k)
     start(e) {
       const o = createSubmarine(); o.userData.scars(e.sc);
-      const w = { e: { ...e }, o, t: 0, pieces: [], speed: e.v ?? 4, z: e.sc?.at(-1)?.[0] ?? -4, at: new THREE.Vector3(e.x, e.y, e.z), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(e.p ?? 0, -(e.h ?? 0), -(e.r ?? 0), 'YXZ')) };
+      const w = { e: { ...e }, o, t: 0, pieces: [], ahead: [], spare: [], loose: new Map(), speed: e.v ?? 4, z: e.sc?.at(-1)?.[0] ?? -4, at: new THREE.Vector3(e.x, e.y, e.z), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(e.p ?? 0, -(e.h ?? 0), -(e.r ?? 0), 'YXZ')) };
       o.position.copy(w.at); o.quaternion.copy(w.turn); scene.add(o);
       w.plan = (PLANS[e.k] ?? PLANS.flooding)(w);
       wrecks.push(w);
@@ -171,7 +175,7 @@ export function createBreakup(stage) {
     },
     update(dt) {
       wrecks = wrecks.filter((w) => {
-        w.t += dt;
+        w.t += dt; w.ahead.shift()?.();
         if (w.o && w.bend) { const [z, amount, time] = w.bend, k = Math.min(1, w.t / time); w.o.userData.bend(z, amount * k * k); w.o.position.y = w.at.y + Math.sign(amount) * 3.5 * Math.sin(k * 1.57); }
         while (w.plan.length && w.t >= w.plan[0][0]) { if (w.bend && w.o) w.at.y = w.o.position.y; w.plan.shift()[1](); }
         for (const p of w.pieces) move(p, w, dt);
@@ -188,5 +192,5 @@ export function createBreakup(stage) {
       return n ? out.divideScalar(n) : out.copy(w.at);
     },
   };
-  function remove(w) { if (w.o) { scene.remove(w.o); w.o.userData.dispose(); } for (const p of w.pieces) { scene.remove(p.g); p.o?.userData.dispose(); } }
+  function remove(w) { w.ahead = []; for (const o of w.spare) o.userData.dispose(); w.spare = []; if (w.o) { scene.remove(w.o); w.o.userData.dispose(); } for (const p of w.pieces) { scene.remove(p.g); p.o?.userData.dispose(); } }
 }

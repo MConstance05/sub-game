@@ -47,7 +47,7 @@ export function takeOver(game, { fps = 60 } = {}) {
     next(before = () => {}) {
       clock += 1000 / fps; const t = clock / 1000 - 1; let said = '';
       while (i < list.length && list[i][0] <= t) { const m = list[i++][1]; if (m.t === 'ev') said += ` ${m.ev.e}${typeof m.ev.k === 'string' ? `:${m.ev.k}` : ''}`; if (m.t !== 'roundEnd' && m.t !== 'matchEnd') game.onMessage(m); }
-      Object.assign(game.stage.view, view); before(); game.frame(clock); return said;
+      Object.assign(game.stage.view, view); game.play.scan = null; before(); game.frame(clock); return said;
     },
     stop() { performance.now = real; Math.random = chance; },
   };
@@ -62,8 +62,8 @@ export async function run(game, { width = innerWidth, height = innerHeight, qual
   if (quality) stage.setQuality(quality);
   const b = takeOver(game); stage.renderer.setSize(width, height, false); stage.camera.aspect = width / height; stage.camera.updateProjectionMatrix(); stage.resize = () => {};
   const frames = [], open = [];
-  const collect = async (all) => {
-    while (open.length > (all ? 0 : 2)) {
+  const collect = async () => {
+    while (open.length) {
       const f = open[0]; if (!gl.getQueryParameter(f.q, gl.QUERY_RESULT_AVAILABLE)) { await breathe(); continue; }
       f.gpu = gl.getQueryParameter(f.q, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(f.q); f.q = null; open.shift();
     }
@@ -74,14 +74,14 @@ export async function run(game, { width = innerWidth, height = innerHeight, qual
     f.said = b.next();
     if (timer) { gl.endQuery(timer.TIME_ELAPSED_EXT); open.push(f); }
     f.cpu = b.real() - a; frames.push(f); await collect(); if (!timer) await breathe();
-    f.all = b.real() - a;
+    f.all = b.real() - a; // until the graphics card has finished it, with any wait for the driver in between
     if (frames.length % 120 === 0) { show.textContent = `${Math.round((b.time / until) * 100)}%`; await breathe(); }
   }
-  await collect(true); b.stop();
-  let from = -1; const rows = PARTS.map(([to, name]) => { const q = frames.filter((f) => f.t >= from && f.t < to); from = to; return { name, cpu: mean(q.map((f) => f.cpu)), cpu99: at(q.map((f) => f.cpu), 0.99), gpu: mean(q.map((f) => f.gpu ?? 0)), gpu99: at(q.map((f) => f.gpu ?? 0), 0.99), worst: Math.max(...q.map((f) => Math.max(f.cpu, f.gpu ?? 0))) }; });
+  b.stop();
+  let from = -1; const rows = PARTS.map(([to, name]) => { const q = frames.filter((f) => f.t >= from && f.t < to); from = to; return { name, cpu: mean(q.map((f) => f.cpu)), cpu99: at(q.map((f) => f.cpu), 0.99), gpu: mean(q.map((f) => f.gpu ?? 0)), gpu99: at(q.map((f) => f.gpu ?? 0), 0.99), worst: Math.max(...q.map((f) => f.all)) }; });
   const n = (v) => v.toFixed(2).padStart(8), head = `${'Milliseconds a frame'.padEnd(26)}     cpu cpu 99%     gpu gpu 99%   worst`;
   const table = [head, ...rows.map((r) => `${r.name.padEnd(26)}${n(r.cpu)}${n(r.cpu99)}${n(r.gpu)}${n(r.gpu99)}${n(r.worst)}`)].join('\n');
-  const slow = [...frames].sort((x, y) => Math.max(y.cpu, y.gpu ?? 0) - Math.max(x.cpu, x.gpu ?? 0)).slice(0, 14).map((f) => `${f.t.toFixed(2)} s  cpu ${f.cpu.toFixed(1)}  gpu ${(f.gpu ?? 0).toFixed(1)} ${f.said}`).join('\n');
+  const slow = [...frames].sort((x, y) => y.all - x.all).slice(0, 14).map((f) => `${f.t.toFixed(2)} s  whole ${f.all.toFixed(1)}  cpu ${f.cpu.toFixed(1)}  gpu ${(f.gpu ?? 0).toFixed(1)} ${f.said}`).join('\n');
   show.textContent = `${width} x ${height}, ${stage.quality}${timer ? '' : ', no graphics card timer in this browser'}\n\n${table}\n\nSlowest frames\n${slow}`;
   return (window.benched = { rows, frames, text: show.textContent });
 }

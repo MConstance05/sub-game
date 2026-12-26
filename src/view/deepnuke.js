@@ -463,7 +463,7 @@ export function createDeepNuke(scene, effects, terrain) {
   return {
     at, get t() { return real; }, get fallen() { return FELL; }, get on() { return on; }, get R() { return on ? K * pushAt(t) : 0; }, get striking() { return realAt(strikeAt()); }, get surfacing() { return realAt(surfaceAt()); }, get dome() { return hug; },
     // Builds its programs ahead of time, so that the first blast does not freeze the picture
-    async warm(renderer, camera) { startGreat(at.x, at.z); endGreat(); surveyGround(terrain, at); grab(renderer); bend.material.uniforms.uAir.value = copy.value; for (const o of all) o.visible = true; await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(over.scene, over.cam)]); renderer.render(scene, camera); for (const o of all) o.visible = false; },
+    async warm(renderer, camera) { startGreat(at.x, at.z); endGreat(); surveyGround(terrain, at); grab(renderer); bend.material.uniforms.uAir.value = copy.value; for (const o of all) o.visible = true; await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(over.scene, over.cam)]); closeNet(true); renderer.render(scene, camera); closeNet(false); for (const o of all) o.visible = false; }, // with the closer net of the sea, so that it is on the card as well
     // Where something that was at p before the blast has been carried to
     carry(p, out) { const d = out.copy(p).sub(at), r = d.length() || 1; return d.multiplyScalar(Math.cbrt(r ** 3 + this.R ** 3) / r).add(at); },
     // kind: 'bright' for the dome of pale light, 'clear' for the hollow of air

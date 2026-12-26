@@ -110,6 +110,8 @@ function createLauncher(moving) {
 // Where the towed array leaves the boat: the open tube on the outer edge of the starboard tail fin, part of the boat model
 export const ARRAY_PORT = [7.8, 0, 49.5];
 
+export const looseKey = (z, s) => `${z}/${s}`, looseEnds = (z, s) => buildLooseEnds(z, s, Math.abs(Math.round(z)) + 1);
+
 // Everything drawn is shared between boats; only the damage on the skin belongs to each one
 export function createSubmarine() {
   const k = shared(), g = new THREE.Group();
@@ -140,11 +142,11 @@ export function createSubmarine() {
   // A back that is about to break: up in the middle when `amount` is above zero, sagging below it
   u.bend = (z0, amount) => { damage.uBend.value.set(z0, amount); for (const o of plates) o.position.y = bendAt(o.userData.z, z0, amount); };
   // Keep only the part of the hull between two places, with its insides showing at the broken ends
-  u.slice = (from, to, sailToo = true) => {
+  u.slice = (from, to, sailToo = true, ends = null) => { // `ends`: loose ends made earlier, by looseKey
     damage.uCut.value.set(from, to); holed();
     for (const o of plates) o.visible = o.userData.z > from && o.userData.z < to;
     if (!sailToo) { damage.uSail.value = 1; part.masts.visible = part.sailplane1.visible = part['sailplane-1'].visible = false; }
-    for (const [z, s] of [[from, -1], [to, 1]]) if (Math.abs(z) < 50) add(buildLooseEnds(z, s, Math.abs(Math.round(z)) + 1), k.loose).userData.own = true;
+    for (const [z, s] of [[from, -1], [to, 1]]) if (Math.abs(z) < 50) add(ends?.get(looseKey(z, s)) ?? looseEnds(z, s), k.loose).userData.own = true;
   };
 
   // Hatches. `list` names the ones standing open, like 'c3'; `bay`: [which silo, how far open, whether its missile has gone]
