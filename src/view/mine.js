@@ -84,7 +84,7 @@ function buildKit() {
         void main() {
           float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0 || vG < 0.01) discard;
           float e = 1.0 - d;
-          gl_FragColor = vec4((vec3(1.0, 0.1, 0.04) * e * e * e * 0.42 + vec3(1.0, 0.45, 0.35) * exp(-d * d * 70.0) * 0.5) * vG, 1.0);
+          gl_FragColor = vec4((vec3(1.0, 0.1, 0.04) * e * e * e * 0.42 + vec3(1.0, 0.45, 0.35) * exp(-pow(abs(d), 2.0) * 70.0) * 0.5) * vG, 1.0);
         }`,
     }),
   };

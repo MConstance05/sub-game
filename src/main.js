@@ -1414,6 +1414,8 @@ try {
     let opened = false; const go = () => { if (opened) return; opened = true; if (!covered) loading.done(); stage.warm.finish(); };
     requestAnimationFrame(() => setTimeout(go, 50)); setTimeout(go, 1000); // the menu is on the screen before the rest starts. A hidden tab draws nothing, so it does not wait for that
   });
+  // The browser hardly draws a window that is behind another one, so there the rest is got ready by a clock instead
+  const behind = setInterval(() => { if (stage.warm.ready) clearInterval(behind); else if (performance.now() - last > 200) for (const until = performance.now() + (document.hidden ? 400 : 25); stage.warm.busy && performance.now() < until;) stage.warm.step(); }, 40);
   if (bench) { const wait = setInterval(() => { if (!stage.warm.ready) return; clearInterval(wait); import('./bench.js').then((b) => { window.bench = b; if (location.hash === '#bench') b.run(window.game); }); }, 200); }
 } catch (err) {
   console.error(err);

@@ -37,12 +37,12 @@ const trackMaterial = () => new THREE.ShaderMaterial({
     attribute vec4 aWake; attribute vec2 aMore; uniform vec2 uMid; varying vec3 vW; varying vec2 vP; varying vec4 vWake; varying vec2 vMore; ${SURFACE_GLSL} ${NEARER}
     void main() {
       vP = position.xz; vWake = aWake; vMore = aMore; vec3 w = surface(vP, 1.0 - smoothstep(500.0, 2600.0, distance(vP, uMid)));
-      float d = aWake.y, off = (abs(aWake.x) - (2.0 + 0.30 * d)) / (2.5 + 0.03 * d); w.y += exp(-off * off) * aWake.w * 1.1 * exp(-d / 110.0) * smoothstep(20.0, 60.0, d); // the arms are waves, they stand up a little
+      float d = aWake.y, off = (abs(aWake.x) - (2.0 + 0.30 * d)) / (2.5 + 0.03 * d); w.y += exp(-pow(abs(off), 2.0)) * aWake.w * 1.1 * exp(-d / 110.0) * smoothstep(20.0, 60.0, d); // the arms are waves, they stand up a little
       vW = w; gl_Position = nearer(w, 0.35);
     }`,
   fragmentShader: /* glsl */ `
     varying vec4 vWake; varying vec2 vMore; ${LACE} // across, behind the stem, age, how hard the ship pushed | extra foam, fading at the end
-    float bell(float x) { return exp(-x * x); }
+    float bell(float x) { return exp(-pow(abs(x), 2.0)); }
     void main() {
       float L = abs(vWake.x), d = vWake.y, age = vWake.z, k = vWake.w, astern = max(0.0, d - ${LONG.toFixed(1)}), ragged = (texture2D(uNoise, vP / 61.0).r - 0.5) + (texture2D(uNoise, vP / 23.0).r - 0.5) * 0.5;
       float side = d < 72.0 ? 10.2 * (1.0 - pow(1.0 - max(d, 0.0) / 72.0, 2.0)) : 10.2 - 2.0 * clamp((d - 110.0) / 45.0, 0.0, 1.0);

@@ -20,7 +20,7 @@ export const lightUniforms = u;
 const WALL = /* glsl */ `
   uniform vec4 uBeamA[${BEAMS}], uBeamB[${BEAMS}]; uniform int uCount;
   float h1(float n) { return fract(sin(n * 91.345) * 47453.5453); }
-  float gauss(float d, float w) { d /= w; return exp(-d * d); }
+  float gauss(float d, float w) { d /= w; return exp(-pow(abs(d), 2.0)); }
   // One wall is a few bright lines, each in a soft halo, with panes of different brightness between them and thin dark streaks
   vec2 wall(float a, vec4 b, float m, float t) {
     float H = b.x, s = b.z; if (abs(a) > H + 60.0) return vec2(0.0); float inside = smoothstep(m, -m, abs(a) - H), few = smoothstep(60.0, 330.0, H), w = max(0.8 + H * 0.0022, m * 0.95), hw = H * 0.016 + 3.0, lines = 0.0, halo = 0.0, body = 0.62, e = abs(a) - H;
@@ -76,7 +76,7 @@ const SHINE = /* glsl */ `
     if (uFireCol.w > 0.001) { vec3 L = uFire.xyz - P; float D = length(L); L /= D; float near = uFire.w / D, fall = min(near * near * 2.6, 1.4) + 0.20 * exp(-D / 2600.0);
       if (wet > 0.5) { vec3 r = reflect(-v, N); r.y = abs(r.y) + 0.01; float c = dot(r, L), miss = sqrt(max(1.0 - c * c, 0.0)) * D / uFire.w, hit = c > 0.0 ? 1.0 - smoothstep(0.55, 1.45, miss) : 0.0, f = 0.10 + 0.90 * pow(1.0 - max(dot(N, v), 0.0), 3.0); sum += uFireCol.rgb * uFireCol.w * (hit * f * 1.05 + fall * 0.10 * (0.6 + 0.8 * grain)) * exp(-dist / 5200.0); }
       else if (P.y < 5.0 && N.y < 0.0) { // the sea's ceiling, seen from below: the fire burns through it, brightest right under the ball
-        float Q = length(P.xz - uFire.xz) / uFire.w, big = texture2D(uNoise, (P.xz - uFire.xz) / uFire.w * 0.42 + 0.3).r; sum += uFireCol.rgb * vec3(1.15, 0.78, 0.42) * uFireCol.w * ((exp(-Q * Q * 0.75) * smoothstep(0.18, 0.75, big + 0.35 * exp(-Q * Q * 3.0)) * 1.5 + min(fall, 0.8) * 0.20) * (0.60 + 0.7 * grain)); }
+        float Q = length(P.xz - uFire.xz) / uFire.w, big = texture2D(uNoise, (P.xz - uFire.xz) / uFire.w * 0.42 + 0.3).r; sum += uFireCol.rgb * vec3(1.15, 0.78, 0.42) * uFireCol.w * ((exp(-pow(abs(Q), 2.0) * 0.75) * smoothstep(0.18, 0.75, big + 0.35 * exp(-pow(abs(Q), 2.0) * 3.0)) * 1.5 + min(fall, 0.8) * 0.20) * (0.60 + 0.7 * grain)); }
       else sum += uFireCol.rgb * uFireCol.w * fall * (0.06 + 0.60 * max(dot(N, L), 0.0)) * (0.6 + 0.7 * grain); }
     return sum;
   }`;

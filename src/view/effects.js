@@ -76,7 +76,7 @@ export function createEffects(scene, terrain) {
         if (vK > 5.5 && vK < 6.5) { p += vec3(sin(age * 0.9 + p.y * 0.35), 0.5 * sin(age * 0.7 + p.x * 0.4), cos(age * 0.8 + p.z * 0.35)) * 0.14 * age; if (p.y > -0.5) vA = 0.0; }
         if (uUnder > 0.5 && vSoot < -0.5 && p.y > 0.0) vA = 0.0; // spray in the air can't be made out from below
         vM = uUnder > 0.5 && (vK < 2.5 || vK > 3.5) ? seen(p) : 1.0; // fire makes its own light
-        { float q = distance(p, uFlare.xyz) / uReach; vLit = uFlare.w * exp(-q * q); } // a blast lights the bubbles around it
+        { float q = distance(p, uFlare.xyz) / uReach; vLit = uFlare.w * exp(-pow(abs(q), 2.0)); } // a blast lights the bubbles around it
         vec4 mv = viewMatrix * vec4(p, 1.0); vD = -mv.z;
         gl_Position = vA > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
         if (vA > 0.0 && vFlat > 0.99) { // drawn a little in front of itself, so a hull does not slice it in a hard line

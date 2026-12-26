@@ -28,7 +28,7 @@ export function createFlares(scene, effects) {
       varying vec4 vI; varying float vHaze;
       void main() {
         vec2 q = (gl_PointCoord - 0.5) * 2.0; float d = length(q); if (d > 1.0) discard;
-        float edge = 1.0 - smoothstep(0.55, 1.0, d), core = exp(-d * d * 520.0) * 2.6 + exp(-d * d * 120.0) * 0.9, haze = exp(-d * 9.0) * 0.50 + exp(-d * 3.6) * 0.055; // white-hot heart, bright skin, haze
+        float edge = 1.0 - smoothstep(0.55, 1.0, d), core = exp(-pow(abs(d), 2.0) * 520.0) * 2.6 + exp(-pow(abs(d), 2.0) * 120.0) * 0.9, haze = exp(-d * 9.0) * 0.50 + exp(-d * 3.6) * 0.055; // white-hot heart, bright skin, haze
         float rays = 0.0; for (int i = 0; i < 3; i++) { float a = vI.z * 6.28 + float(i) * 1.047; vec2 r = vec2(cos(a), sin(a)); rays += exp(-abs(dot(q, r)) * 95.0) * exp(-abs(dot(q, vec2(-r.y, r.x))) * 7.0); } // what the lens makes of it
         vec3 c = vec3(1.0, 0.97, 0.90) * core + mix(vec3(1.0, 0.66, 0.32), vec3(1.0, 0.36, 0.10), vI.w) * (haze + rays * 0.24);
         gl_FragColor = vec4(c * vI.x * edge, 1.0);

@@ -65,7 +65,7 @@ export function createWreck(scene, terrain) {
         vec3 v = normalize(o - cameraPosition), r = normalize(cross(v, vec3(0.0, 1.0, 0.02))), u = cross(r, v); vR = r; vU = u; vE = -v; gl_Position = projectionMatrix * viewMatrix * vec4(o + (r * position.x + u * position.y) * s, 1.0); }`,
     fragmentShader: /* glsl */ `varying vec2 vQ; varying float vA, vO; varying vec3 vR, vU, vE; uniform sampler3D uLumps; uniform vec3 uTone, uFog, uSun; uniform float uFade; ${CLEAR}
       void main() { if (uUnder > 0.5 || vA < 0.0) discard; float r = length(vQ); if (r > 1.0) discard; vec3 q = vec3(vQ * 0.42 + vO * 5.0, vO * 3.0 + vA * 0.012); float a = texture(uLumps, q).r, b = texture(uLumps, q * 2.6 + 0.2).r, n = a * 0.62 + b * 0.38;
-        float thick = smoothstep(0.0, 0.42, 1.0 - r - (0.86 - n) * 1.05), age = vA / 17.0, o = thick * exp(-age * age * 1.5) * 0.80 * uFade; if (o < 0.006) discard;
+        float thick = smoothstep(0.0, 0.42, 1.0 - r - (0.86 - n) * 1.05), age = vA / 17.0, o = thick * exp(-pow(abs(age), 2.0) * 1.5) * 0.80 * uFade; if (o < 0.006) discard;
         vec3 N = normalize(vR * vQ.x + vU * vQ.y + vE * (sqrt(max(1.0 - r * r, 0.0)) + 0.2) + (n - 0.6) * 0.8); vec3 c = uTone * (0.45 + 0.35 * N.y + 0.75 * max(dot(N, uSun), 0.0)) * (0.45 + 0.75 * n) * mix(0.55, 1.15, smoothstep(0.0, 8.0, vA)); // black at first, then thinner and paler
         float glow = exp(-vA * 1.15); c += mix(vec3(0.85, 0.16, 0.02), vec3(1.0, 0.62, 0.22), glow * n) * glow * smoothstep(0.35, 0.85, 1.15 - n * 0.5 + glow * 0.3) * 1.15; gl_FragColor = vec4(c, o); }` })), 8.26);
 
@@ -114,7 +114,7 @@ export function createWreck(scene, terrain) {
   const glare = { uAt: burst.uAt, uG: { value: new THREE.Vector4(1, 0, 0, 0) } };
   const light = put(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ ...add, depthTest: true, uniforms: { ...base, ...glare },
     vertexShader: 'varying vec2 vQ; uniform vec3 uAt; uniform vec4 uG; void main() { vQ = position.xy; vec3 v = normalize(uAt - cameraPosition), r = normalize(cross(v, vec3(0.0, 1.0, 0.02))), u = cross(r, v); gl_Position = projectionMatrix * viewMatrix * vec4(uAt + (r * position.x + u * position.y) * uG.x, 1.0); }',
-    fragmentShader: /* glsl */ `varying vec2 vQ; uniform vec4 uG; uniform sampler2D uNoise; ${CLEAR} void main() { float r = length(vQ); if (r > 1.0) discard; float e = 1.0 - smoothstep(0.55, 1.0, r), a = atan(vQ.y, vQ.x), w = 0.012 + 0.03 * uG.w, x = (r - uG.w) / w, ring = exp(-x * x) + 0.22 * smoothstep(uG.w, uG.w * 0.55, r) * 0.0 + 0.30 * exp(-pow(max(uG.w - r, 0.0) / 0.10, 1.2)) * step(r, uG.w);
+    fragmentShader: /* glsl */ `varying vec2 vQ; uniform vec4 uG; uniform sampler2D uNoise; ${CLEAR} void main() { float r = length(vQ); if (r > 1.0) discard; float e = 1.0 - smoothstep(0.55, 1.0, r), a = atan(vQ.y, vQ.x), w = 0.012 + 0.03 * uG.w, x = (r - uG.w) / w, ring = exp(-pow(abs(x), 2.0)) + 0.22 * smoothstep(uG.w, uG.w * 0.55, r) * 0.0 + 0.30 * exp(-pow(max(uG.w - r, 0.0) / 0.10, 1.2)) * step(r, uG.w);
         vec3 c = vec3(1.0, 0.93, 0.80) * uG.y * (0.020 / (r * r + 0.012) * 0.6 + 0.35 * exp(-r * 3.2)) * e + vec3(0.55, 0.72, 1.0) * uG.z * ring * (0.75 + 0.5 * texture2D(uNoise, vec2(a * 0.6, r * 0.7)).r) * smoothstep(1.0, 0.9, r); gl_FragColor = vec4(c * (uUnder > 0.5 ? 0.25 : 1.0), 1.0); }` })), 8.34);
 
   // ---- where everything is

@@ -62,7 +62,7 @@ function buildKit() {
         void main() {
           vec2 q = (gl_PointCoord - 0.5) * 2.0; float d = length(q); if (d > 1.0 || vG < 0.01) discard;
           float edge = 1.0 - d, streak = exp(-abs(q.y) * 34.0) + 0.6 * exp(-abs(q.x * 0.5 + q.y * 0.87) * 40.0);
-          gl_FragColor = vec4((vec3(1.0, 0.98, 0.92) * exp(-d * d * 190.0) * 1.6 + vec3(0.62, 0.62, 0.5) * pow(edge, 4.0) * 0.5 + vec3(0.8, 0.68, 0.4) * streak * edge * edge * 0.34) * vG, 1.0);
+          gl_FragColor = vec4((vec3(1.0, 0.98, 0.92) * exp(-pow(abs(d), 2.0) * 190.0) * 1.6 + vec3(0.62, 0.62, 0.5) * pow(edge, 4.0) * 0.5 + vec3(0.8, 0.68, 0.4) * streak * edge * edge * 0.34) * vG, 1.0);
         }`,
     }),
     haze: new THREE.ShaderMaterial({ // light caught by the water in front of the lamps

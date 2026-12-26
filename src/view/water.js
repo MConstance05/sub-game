@@ -20,7 +20,7 @@ export function waveHeight(x, z, t) {
 const TIDAL = /* glsl */ `uniform vec4 uTide; uniform float uTideSize; float tide(float r, float age) { // as tideAt in constants.js
   float R = ${TIDE.from.toFixed(1)} + ${TIDE.speed.toFixed(1)} * age, u = (r - R) / (${TIDE.width.toFixed(1)} * uTideSize), left = 1.0 - R / (${TIDE.reach.toFixed(1)} * uTideSize); if (left <= 0.0 || u > 3.0 || u < -7.0) return 0.0;
   float f = u > 0.0 ? u * 1.7 : u, b = (u + 2.3) / 1.4;
-  return ${TIDE.high.toFixed(1)} * uTideSize * pow(clamp(age / (uTideSize > 1.0 ? 5.0 : 1.5), 0.0, 1.0), uTideSize) * exp(-R / (1100.0 * uTideSize)) * min(1.0, left * 4.0) * (exp(-f * f) - 0.35 * exp(-b * b));
+  return ${TIDE.high.toFixed(1)} * uTideSize * pow(clamp(age / (uTideSize > 1.0 ? 5.0 : 1.5), 0.0, 1.0), uTideSize) * exp(-R / (1100.0 * uTideSize)) * min(1.0, left * 4.0) * (exp(-pow(abs(f), 2.0)) - 0.35 * exp(-pow(abs(b), 2.0)));
 }`;
 export const startTide = (x, z, size = 1) => { shared.uTideSize.value = size; shared.uTide.value.set(x, z, shared.uTime.value, shared.uTime.value + (TIDE.reach * size - TIDE.from) / TIDE.speed); };
 
@@ -35,15 +35,15 @@ export const GREAT_GLSL = /* glsl */ `
   // Height, how far the water is pushed outwards, and metres ahead of the crest
   vec3 great(vec2 o, float age) {
     float r = max(length(o), 1.0), a = atan(o.y, o.x), H = greatTall(age) * (1.0 + 0.13 * sin(a * 4.0 + 1.0) + 0.09 * sin(a * 9.0 + 4.1) + 0.05 * sin(a * 21.0 + 0.6)), u = r - greatCrest(a, age), q = u > 0.0 ? u / ${G.front} : u / ${G.back};
-    float f = exp(-q * q), in_ = smoothstep(20.0, 320.0, r), b = u / ${G.back}, x1 = (u / ${G.front} - 2.0) / 0.9, x2 = (b + 2.0) / 0.85, x3 = (b + 3.7) / 0.95, x4 = (b + 5.4) / 0.9, x5 = (b + 7.0) / 0.95;
-    return vec3(H * (f - 0.10 * exp(-x1 * x1) + in_ * (-0.26 * exp(-x2 * x2) + 0.32 * exp(-x3 * x3) - 0.10 * exp(-x4 * x4) + 0.14 * exp(-x5 * x5))), H * f * (0.52 + 0.42 * greatBreak(a, age)), u); }`;
+    float f = exp(-pow(abs(q), 2.0)), in_ = smoothstep(20.0, 320.0, r), b = u / ${G.back}, x1 = (u / ${G.front} - 2.0) / 0.9, x2 = (b + 2.0) / 0.85, x3 = (b + 3.7) / 0.95, x4 = (b + 5.4) / 0.9, x5 = (b + 7.0) / 0.95;
+    return vec3(H * (f - 0.10 * exp(-pow(abs(x1), 2.0)) + in_ * (-0.26 * exp(-pow(abs(x2), 2.0)) + 0.32 * exp(-pow(abs(x3), 2.0)) - 0.10 * exp(-pow(abs(x4), 2.0)) + 0.14 * exp(-pow(abs(x5), 2.0)))), H * f * (0.52 + 0.42 * greatBreak(a, age)), u); }`;
 // A shock wave in the sea, where it meets the surface. It spreads as a sphere from the blast, so on the surface it opens as a ring, very
 // fast at first. The squeezed water is thrown up in a low hump with a few ripples after it, and the sea behind lies dark and smooth, the
 // "slick" seen at real tests. It weakens the further it has come. x: height, y: how far the sea behind it has gone dark, z: how strong it is
 const SHOCK_GLSL = /* glsl */ `
   vec3 shock(float r, float deep, float gone) {
     float s = sqrt(r * r + deep * deep), q = s - gone; if (gone <= 0.0 || q > 90.0) return vec3(0.0); float k = pow(deep / s, 0.75) * exp(-s / 2400.0) * smoothstep(3600.0, 1900.0, s), b = max(-q, 0.0), lean = smoothstep(0.0, 0.5, r / s), f = q > 0.0 ? q / 15.0 : q / 30.0;
-    return vec3((exp(-f * f) * 6.0 + sin(-q * 0.105) * 3.4 * exp(-b / 105.0) * smoothstep(0.0, 26.0, b)) * lean, exp(-b / 210.0) * smoothstep(6.0, -30.0, q), 1.0) * k; }`;
+    return vec3((exp(-pow(abs(f), 2.0)) * 6.0 + sin(-q * 0.105) * 3.4 * exp(-b / 105.0) * smoothstep(0.0, 26.0, b)) * lean, exp(-b / 210.0) * smoothstep(6.0, -30.0, q), 1.0) * k; }`;
 const f = (v) => v.toFixed(6), phase = (w) => `float q = ${f(w.x)} * p.x + ${f(w.z)} * p.y + ${f(w.w)} * uTime;`;
 // Where the water that belongs at p stands now. Points move sideways as well as up, which gives sharp crests and broad troughs. fade: 0 far
 // out, where the net is too coarse for waves. Anything that lies on the sea has to use this too, or it would not lie on it
@@ -53,7 +53,7 @@ export const SURFACE_GLSL = /* glsl */ `uniform float uTime; uniform vec4 uMound
     ${WAVES.filter((w) => w.len > 11).map((w) => { const k = Math.hypot(w.x, w.z); return `{ ${phase(w)} h += ${f(w.a)} * sin(q); s += vec2(${f(w.x / k)}, ${f(w.z / k)}) * ${f(w.a * 1.5)} * cos(q); }`; }).join('\n')}
     if (uGreat.w > 0.0) { vec2 o = p - uGreat.xy; vec3 G = great(o, uTime - uGreat.z); float k = 1.0 + 1.2 * clamp(G.x / ${G.high}, 0.0, 1.0); h *= k; s = s * k + o / max(length(o), 1.0) * G.y / max(fade, 0.05); w.y = h * fade + G.x; } else w.y = h * fade;
     if (uShock.w > 0.0) { float r = distance(p, uShock.xy); w.y += shock(r, uShock.z, uShock.w).x + shock(r, uShock.z, uShockTwo.x).x * uShockTwo.y; }
-    w.xz += s * fade; if (uTime < uTide.w) w.y += tide(distance(p, uTide.xy), uTime - uTide.z); { float q = distance(p, uMound.xy) / uMound.w; w.y += uMound.z * exp(-q * q * q); }
+    w.xz += s * fade; if (uTime < uTide.w) w.y += tide(distance(p, uTide.xy), uTime - uTide.z); { float q = distance(p, uMound.xy) / uMound.w; w.y += uMound.z * exp(-pow(abs(q), 3.0)); }
     return w;
   }`;
 const sst = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -212,12 +212,15 @@ export const daylight = (y) => Math.exp(-((Math.min(0, y) / FADE) ** 2));
 
 // Everything here is measured from the boat (uEye), never the camera, so looking around does not change
 // the light. Light that reaches something deeper than the boat has to climb back up to be seen too.
+//
+// Shaders here and in the other files say exp(-pow(abs(x), 2.0)) and not exp(-x * x). Where x is a distance divided by something, the second
+// is the same picture, but Windows takes seconds instead of milliseconds to build the program (one took 14 s, then 0.5 s).
 export const SEEN = /* glsl */ `
   uniform vec3 uEye, uLampDir; uniform float uSee, uReach; uniform vec4 uFlare, uLamp;
-  float daylight(float y) { float d = min(y, 0.0) / ${FADE.toFixed(2)}; return exp(-d * d); }
+  float daylight(float y) { float d = min(y, 0.0) / ${FADE.toFixed(2)}; return exp(-pow(abs(d), 2.0)); }
   float below(float y) {
     float d = max(uEye.y - y, 0.0) / 115.0;
-    return min(1.0, daylight(y) / max(daylight(uEye.y), 0.001)) * exp(-d * d);
+    return min(1.0, daylight(y) / max(daylight(uEye.y), 0.001)) * exp(-pow(abs(d), 2.0));
   }
   float lamp(vec3 w) { // three beams run together into one soft pool of light
     if (uLamp.w <= 0.0) return 0.0;
@@ -225,16 +228,16 @@ export const SEEN = /* glsl */ `
     return uLamp.w * smoothstep(0.62, 0.95, dot(r / d, uLampDir)) * exp(-d / 55.0);
   }
   float seen(vec3 w) {
-    float d = distance(w, uEye) / uSee, f = distance(w, uFlare.xyz) / uReach;
-    return max(max(exp(-d * d * d) * below(w.y), uFlare.w * exp(-f * f)), lamp(w));
+    vec3 a = w - uEye, b = w - uFlare.xyz; // squares, not distance() / uSee: with that, each program took the graphics card's driver seconds longer to build
+    return max(max(exp(-pow(dot(a, a) / (uSee * uSee), 1.5)) * below(w.y), uFlare.w * exp(-dot(b, b) / (uReach * uReach))), lamp(w));
   }
 `;
 export const MURK = SEEN + /* glsl */ `
   vec3 murk(vec3 col, vec3 w, vec3 water) {
     vec3 r = w - cameraPosition; float len = max(length(r), 0.01); r /= len;
-    float s = seen(w), h = distance(cameraPosition + r * clamp(dot(uEye - cameraPosition, r), 0.0, len), uEye) / uSee;
+    float s = seen(w); vec3 q = cameraPosition + r * clamp(dot(uEye - cameraPosition, r), 0.0, len) - uEye; float h = dot(q, q) / (uSee * uSee);
     // Lit water around the boat glows a little, and near the surface daylight fills the distance too
-    float glow = max(exp(-h * h * 3.4) * 0.6, 0.9 * smoothstep(0.3, 1.0, daylight(uEye.y)));
+    float glow = max(exp(-h * 3.4) * 0.6, 0.9 * smoothstep(0.3, 1.0, daylight(uEye.y)));
     glow *= below(uEye.y + r.y * min(len, 260.0)); // but the water below is as dark as it is deep
     float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5; // hides banding in the dark
     return col * s + water * (1.0 - s) * glow + grain / 200.0;
@@ -356,13 +359,13 @@ export function createOcean() {
           vec2 o = p - uMound.xy; float a = atan(o.y, o.x), tear = texture2D(uNoise, vec2(abs(a) * 1.1, length(o) / 300.0 - uTime * 0.02)).r * 0.5 + texture2D(uNoise, p / 37.0).g * 0.3 + texture2D(uNoise, p / 9.0).b * 0.2;
           white = uWhite * smoothstep(0.0, 0.22, tear + uWhite * 0.35 - 0.2 - away * away * 0.32); surf = max(surf, white);
         }
-        if (BLAST(uMound.z > 0.5 && away < 2.4)) { vec2 o = p - uMound.xy; g -= o / max(length(o), 1.0) * uMound.z / uMound.w * 3.0 * away * away * exp(-away * away * away); }
+        if (BLAST(uMound.z > 0.5 && away < 2.4)) { vec2 o = p - uMound.xy; g -= o / max(length(o), 1.0) * uMound.z / uMound.w * 3.0 * away * away * exp(-pow(abs(away), 3.0)); }
         if (BLAST(uCrack > 0.0 && away < 1.6)) { // the dome tears: threads of white at the crown first, stretched downhill, that join up as it gives way
           vec2 o = p - uMound.xy; float a = atan(o.y, o.x), r = length(o), s0 = texture2D(uNoise, p / 230.0 + 0.7).r - 0.5, n1 = texture2D(uNoise, mat2(0.80, 0.60, -0.60, 0.80) * p / 173.0 + s0 * 0.35).g, n2 = texture2D(uNoise, mat2(0.34, 0.94, -0.94, 0.34) * p / 71.0 + s0 * 0.8).b, n3 = mix(0.5, texture2D(uNoise, mat2(0.95, -0.31, 0.31, 0.95) * p / 31.0 + s0 * 1.6).r, exp(-dist / 900.0)), run = lane(a, max(r, 40.0), r / 170.0 - uTime * 0.16) * 0.6 + lane(a * 3.0, max(r, 40.0), r / 70.0 - uTime * 0.30) * 0.4;
           float web = 1.0 - abs(texture2D(uNoise, p / 97.0 + (vec2(n2, n3) - 0.5) * 0.30).r - 0.5) * 6.0, pat = mix(n1, run, smoothstep(0.12, 0.45, away)) * 0.50 + n2 * 0.28 + n3 * 0.22 + 0.10 * max(web, 0.0), tear = smoothstep(0.0, 0.40, pat + uCrack * 1.05 - 0.86 - away * away * 0.42);
           float light = clamp(0.50 + (n1 * 0.7 + n2 * 0.8 + run * 0.6 + n3 * 0.9 - 1.5) + dot(o / max(r, 1.0), normalize(uSun.xz)) * away * 0.35, 0.0, 1.0); vec3 torn_ = mix(vec3(0.44, 0.56, 0.65), vec3(0.97, 0.98, 0.98), light); foamy = mix(foamy, torn_, clamp(tear / max(max(surf, tear), 0.01), 0.0, 1.0)); surf = max(surf, tear);
         }
-        vec3 deep = vec3(0.0); { float q = distance(p, uDeepGlow.xy) / uDeepGlow.w; deep = uDeepGlow.z * (vec3(0.10, 0.62, 0.72) * exp(-q * q * 1.1) + vec3(0.55, 0.42, 0.30) * exp(-q * q * 7.0) * min(1.0, uDeepGlow.z)); } // light from far below
+        vec3 deep = vec3(0.0); { float q = distance(p, uDeepGlow.xy) / uDeepGlow.w; deep = uDeepGlow.z * (vec3(0.10, 0.62, 0.72) * exp(-pow(abs(q), 2.0) * 1.1) + vec3(0.55, 0.42, 0.30) * exp(-pow(abs(q), 2.0) * 7.0) * min(1.0, uDeepGlow.z)); } // light from far below
         // Gusts: patches of rougher and smoother water
         float gust = 0.65 + 0.7 * texture2D(uNoise, p / 1100.0 + uTime * 0.0012).r;
         vec2 small = chop(p, 13.0, 0.35, 1.5), mid = chop(p, 41.0, 0.75, 2.6), big = chop(p, 137.0, 0.1, 4.6);

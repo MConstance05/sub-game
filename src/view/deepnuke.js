@@ -89,7 +89,7 @@ const brightMaterial = () => new THREE.ShaderMaterial({
           vec3 q = drape(p, above); q.y -= uHug * uR * 0.05; float r = length(q) / uR; vec3 dir = q / max(length(q), 0.01); 
           // Streaks: the same pattern all the way out along each line from the heart, so that everything rakes outwards
           float s = texture(uLumps, dir * 1.35 + vec3(0.0, r * 0.16 - uAge * 0.03, 0.0)).r * 0.55 + texture(uLumps, dir * 3.7 + r * 0.22 - uAge * 0.05).r * 0.30 + texture(uLumps, dir * 7.0 + r * 0.3).r * 0.15, st = smoothstep(0.46, 0.80, s);
-          float edge = smoothstep(-0.13, -0.02, d) * (0.15 + 1.9 * st), low = uHug * exp(-above / (uR * 0.20)), heart = exp(-r * r * 7.5);
+          float edge = smoothstep(-0.13, -0.02, d) * (0.15 + 1.9 * st), low = uHug * exp(-above / (uR * 0.20)), heart = exp(-pow(abs(r), 2.0) * 7.5);
           float dark = low * smoothstep(0.60, 0.40, texture(uLumps, vec3(dir.x, 0.35 + r * 0.15, dir.z) * 1.9).r) * smoothstep(0.22, 0.5, r); // silt torn up between the streaks
           float e = heart * uHeat * 3.6 + uGlow * (0.03 + 1.75 * st * st) * exp(-r * 1.0) * 1.5 + edge * uShell * 1.5; e *= 1.0 - 0.92 * dark;
           float k = ds / uR; sum += left * tint(heart * uHeat * 1.1 + st * uGlow * 0.55 * (1.15 - r) + edge * uShell * 0.42) * e * k * 2.6 + left * dark * k * vec3(0.10, 0.13, 0.15) * (uGlow + 0.2);
@@ -188,7 +188,7 @@ const burstMaterial = () => new THREE.ShaderMaterial({
     // uTorn: how far the column has come apart, how much of it is rain, how thin it all is, how thick the mist is. uRoll: the mist's radius, height, how far it has turned
     // x: how thick, y: bumps, z: how much of it is rain, w: about how far away it is
     vec4 water(vec3 p, bool sharp) {
-      float r = length(p.xz); vec2 dir = p.xz / max(r, 0.01); { float k = r / uDome.y; p.y -= uDome.x * exp(-k * k * k); } // it stands on the dome it has broken through. uDome: height, radius, how wide the break is
+      float r = length(p.xz); vec2 dir = p.xz / max(r, 0.01); { float k = r / uDome.y; p.y -= uDome.x * exp(-pow(abs(k), 3.0)); } // it stands on the dome it has broken through. uDome: height, radius, how wide the break is
       // Heavy water falls faster than fine, so the column tears into curtains on the way down
       float vary = texture(uLumps, vec3(p.xz / 330.0, 0.37)).r, sink = ${SINK.toFixed(1)} * (0.72 + 0.50 * vary);
       float q = ((p.y + sink * uE) / uReach - sink) / ${TOP.toFixed(1)}, open_ = 1.0 + uReach * (0.040 + 0.25 * pow(clamp(q, 0.0, 1.2), 1.4)); vec2 x0 = p.xz / open_; float r0 = length(x0);
@@ -240,7 +240,7 @@ function createSpray() {
         if (aB.x < 0.5) { age = uE - aA.w - (aB.z - 50.0) / 95.0 * 0.75; if (age <= 0.02) return; float k = 0.17 + 0.05 * fract(aB.w * 7.0), sink = mix(46.0, 72.0, fract(aB.w * 13.0)) * (1.0 - 0.26 * aB.y), E = (1.0 - exp(-k * age)) / k, V = aA.z * (1.0 - 0.60 * pow(aB.y, 0.85));
           float out_ = sin(aA.y) * V, up = cos(aA.y) * V; p = vec3(way.x, 0.0, way.y) * (aB.z + out_ * E); p.y = (up + sink) * E - sink * age; v = vec3(way.x * out_, up + sink, way.y * out_) * exp(-k * age) - vec3(0.0, sink, 0.0);
           float w = aB.y * 9.0 + aB.w * 50.0; p += vec3(sin(w * 2.1) + 0.5 * sin(w * 5.3), 0.7 * sin(w * 3.7 + 1.0), cos(w * 2.6) + 0.5 * cos(w * 4.7)) * min(age, 9.0) * 1.15; // the air pulls the trail about
-          float odd = fract(aB.w * 9173.0), stout = 0.45 + 0.9 * fract(aB.w * 29.0); p += (vec3(fract(odd * 17.0), fract(odd * 43.0), fract(odd * 71.0)) - 0.5) * (2.0 + 2.6 * age) * stout; size = (1.6 + 5.0 * aB.y + 0.95 * min(age, 12.0) * (0.35 + aB.y)) * (0.45 + 1.1 * odd * odd) * stout * 1.5; see = smoothstep(0.0, 0.5, age) * (0.80 - 0.35 * aB.y) * (1.0 - 0.80 * smoothstep(4.0, 15.0, age)) * (1.0 - smoothstep(16.0, 24.0, uE)); if (p.y < 0.0) return; { float k = length(p.xz) / uDome.y; p.y += uDome.x * exp(-k * k * k); } { float Rj = length(p.xz), front = ${GREAT.from.toFixed(1)} + ${GREAT.speed.toFixed(1)} * uE; see *= mix(1.0, smoothstep(20.0, 130.0, p.y), smoothstep(-90.0, -10.0, Rj - front) * smoothstep(2.0, 5.0, uE)); } }
+          float odd = fract(aB.w * 9173.0), stout = 0.45 + 0.9 * fract(aB.w * 29.0); p += (vec3(fract(odd * 17.0), fract(odd * 43.0), fract(odd * 71.0)) - 0.5) * (2.0 + 2.6 * age) * stout; size = (1.6 + 5.0 * aB.y + 0.95 * min(age, 12.0) * (0.35 + aB.y)) * (0.45 + 1.1 * odd * odd) * stout * 1.5; see = smoothstep(0.0, 0.5, age) * (0.80 - 0.35 * aB.y) * (1.0 - 0.80 * smoothstep(4.0, 15.0, age)) * (1.0 - smoothstep(16.0, 24.0, uE)); if (p.y < 0.0) return; { float k = length(p.xz) / uDome.y; p.y += uDome.x * exp(-pow(abs(k), 3.0)); } { float Rj = length(p.xz), front = ${GREAT.from.toFixed(1)} + ${GREAT.speed.toFixed(1)} * uE; see *= mix(1.0, smoothstep(20.0, 130.0, p.y), smoothstep(-90.0, -10.0, Rj - front) * smoothstep(2.0, 5.0, uE)); } }
         else { float life = aB.x < 1.5 ? 2.4 + 2.6 * aA.y : 1.6 + 1.8 * aA.y, n = floor(uE / life + aA.z), born = (n - aA.z) * life; age = uE - born; if (born < 0.7) return; float h = fract(sin(n * 12.98 + aA.w * 78.2) * 43758.5), h2 = fract(h * 57.3), ang = aA.x + h * 6.2832; way = vec2(cos(ang), sin(ang));
           float Rc = greatCrest(ang, born), brk = greatBreak(ang, born); vec3 G = great(way * Rc, born); if (G.x < 9.0 || brk < 0.15 + 0.5 * aB.y) return; float m = sqrt(G.x / 80.0); // torn off the crest where it breaks, and blown back over it
           p = vec3(way.x, 0.0, way.y) * (Rc + G.y + 26.0 * (aB.y - 0.7)); p.y = G.x * (1.0 - 0.10 * aB.y); v = vec3(way.x, 0.0, way.y) * mix(4.0, 30.0, aB.z) + vec3(0.0, (2.0 + 15.0 * h2 * h2) * m, 0.0); size = ((1.0 + 3.0 * aB.w * aB.w) + 2.4 * age) * m; see = 0.34;
@@ -300,7 +300,7 @@ const steamMaterial = () => new THREE.ShaderMaterial({
         if (f.x < 0.0) { float thick = smoothstep(0.0, -mix(0.17, 0.42, uThin) * uR, f.x) * mix(1.0, 0.22, smoothstep(-0.6, -1.7, p.y / uR)), o = 1.0 - exp(-thick * ds / uR * mix(15.0, 8.0, uThin));
           vec3 up = lean(p + vec3(0.18, 0.42, 0.10) * uR); float shade = smoothstep(-0.55, 0.40, body(up) / uR), day = exp(-pow(max(uSky.y - p.y, 0.0) / 270.0, 2.0)), m = smoothstep(0.46, 0.80, f.y);
           vec3 col = mix(vec3(0.10, 0.50, 0.60), vec3(0.58, 0.90, 0.97), 0.06 + 0.86 * m * m) * (0.26 + 0.38 * day) * (0.62 + 0.62 * min(shade, 0.85)) * (0.85 + 0.35 * m) * uLit; // lit from above, darker in the creases
-          float r = length(p) / uR; col += mix(vec3(0.30, 0.78, 1.0), vec3(0.85, 0.97, 1.0), exp(-r * r * 2.0)) * uGlow * (0.25 + 1.2 * exp(-r * r * 1.6)) * (0.4 + m); // what is left of the heat
+          float r = length(p) / uR; col += mix(vec3(0.30, 0.78, 1.0), vec3(0.85, 0.97, 1.0), exp(-pow(abs(r), 2.0) * 2.0)) * uGlow * (0.25 + 1.2 * exp(-pow(abs(r), 2.0) * 1.6)) * (0.4 + m); // what is left of the heat
           sum += left * o * col; left *= 1.0 - o; if (front < 0.0 && left < 0.75) front = t; t += ds; }
         else t += max(ds * 0.3, f.x * 0.5); }
       float o = 1.0 - left; if (o < 0.004) discard; float d = front > 0.0 ? front : t, see = murk(d, 0.0012); place(cameraPosition + ray * max(d - 1.0, 1.0));
@@ -445,12 +445,12 @@ export function createDeepNuke(scene, effects, terrain) {
   const flat = (uniforms, fragmentShader, more) => { const o = new THREE.Mesh(square, new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms, vertexShader: 'varying vec2 vN; void main() { vN = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader, ...more })); o.frustumCulled = false; over.scene.add(o); return o; };
   const bend = flat({ uAir: { value: null }, uAt: { value: new THREE.Vector3() }, uRing: { value: new THREE.Vector4() }, uAspect: { value: 1 } }, /* glsl */ `varying vec2 vN; uniform sampler2D uAir; uniform vec3 uAt; uniform vec4 uRing; uniform float uAspect;
       void main() { // the shock squeezes the water, and squeezed water bends light
-        vec2 d = (vN - uAt.xy) * vec2(uAspect, 1.0); float r = length(d), k = (r - uRing.x) / uRing.y, push = k * exp(-k * k) * uRing.z; vec2 uv = vN * 0.5 + 0.5, o = d / max(r, 0.001) / vec2(uAspect, 1.0) * push;
+        vec2 d = (vN - uAt.xy) * vec2(uAspect, 1.0); float r = length(d), k = (r - uRing.x) / uRing.y, push = k * exp(-pow(abs(k), 2.0)) * uRing.z; vec2 uv = vN * 0.5 + 0.5, o = d / max(r, 0.001) / vec2(uAspect, 1.0) * push;
         vec3 c = vec3(texture2D(uAir, clamp(uv + o * 0.94, 0.001, 0.999)).r, texture2D(uAir, clamp(uv + o, 0.001, 0.999)).g, texture2D(uAir, clamp(uv + o * 1.06, 0.001, 0.999)).b);
-        gl_FragColor = vec4(c * (1.0 + uRing.w * exp(-k * k * 2.0)), 1.0); }`);
+        gl_FragColor = vec4(c * (1.0 + uRing.w * exp(-pow(abs(k), 2.0) * 2.0)), 1.0); }`);
   const blind = flat({ uW: { value: 0 }, uAt: { value: new THREE.Vector2() }, uAspect: { value: 1 } }, /* glsl */ `varying vec2 vN; uniform float uW, uAspect; uniform vec2 uAt;
       void main() { // the eye is dazzled: white all over when it is close, and strongest towards the blast when it is not
-        vec2 d = (vN - uAt) * vec2(uAspect, 1.0); float r = length(d), band = exp(-d.y * d.y * 26.0) * exp(-abs(d.x) * 0.55), a = pow(uW, 0.72) * (0.72 + 0.28 * exp(-r * r * 0.9) + 0.22 * band); a = mix(a, 1.0, smoothstep(0.80, 1.0, uW));
+        vec2 d = (vN - uAt) * vec2(uAspect, 1.0); float r = length(d), band = exp(-d.y * d.y * 26.0) * exp(-abs(d.x) * 0.55), a = pow(uW, 0.72) * (0.72 + 0.28 * exp(-pow(abs(r), 2.0) * 0.9) + 0.22 * band); a = mix(a, 1.0, smoothstep(0.80, 1.0, uW));
         gl_FragColor = vec4(clamp(a * mix(vec3(0.80, 0.93, 0.98), vec3(1.0), smoothstep(0.2, 0.8, a)), 0.0, 1.0), 1.0); }`, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor });
   const pass = (renderer, o) => { bend.visible = o === bend; blind.visible = o === blind; const auto = renderer.autoClear; renderer.autoClear = false; renderer.render(over.scene, over.cam); renderer.autoClear = auto; };
   const events = [
