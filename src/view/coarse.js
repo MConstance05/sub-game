@@ -19,7 +19,7 @@ export function coarse(volume, geometry) {
     .replace(/void place\(vec3 w\) \{[^}]*\}/, 'void place(vec3 w) { outFar = vec4((projectionMatrix * viewMatrix * vec4(w, 1.0)).w, 0.0, 0.0, 1.0); }')
     .replace('void main()', 'void volume()') + `\nvoid main() { outFar = vec4(0.0); volume(); outColor = clamp(outColor, 0.0, 1.0); ${volume.premultipliedAlpha ? '' : 'outColor.rgb *= outColor.a;'} }`;
   Object.assign(volume, { blending: THREE.NoBlending, transparent: false, depthTest: false, depthWrite: false });
-  const inner = new THREE.Scene(), body = new THREE.Mesh(geometry, volume); body.frustumCulled = false; inner.add(body);
+  const inner = new THREE.Scene(), body = new THREE.Mesh(geometry, volume); body.frustumCulled = false; body.layers.enableAll(); inner.add(body); // on every layer, so that warm.js, which draws on one of its own, draws this too: the card gets a program fully ready only when it is first drawn with
   const u = { ...volume.uniforms, uCol: { value: target.textures[0] }, uFar: { value: target.textures[1] }, uTexel: { value: new THREE.Vector2() } };
   const show = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, premultipliedAlpha: true, glslVersion: THREE.GLSL3, uniforms: u, vertexShader: volume.vertexShader,
