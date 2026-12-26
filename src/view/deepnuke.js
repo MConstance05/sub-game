@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { SUN, shared, daylight, GREAT, GREAT_GLSL, greatAt, closeNet, startGreat, endGreat, waveHeight } from './water.js';
 import { billows, soft } from './nuclear.js';
-import { coarse } from './coarse.js';
+import { coarse, coarseness } from './coarse.js';
 import { DEEPPACE } from '../sim/constants.js';
 
 export const DEEP = { radius: 200, swell: 6.25, last: 82, blinding: 700, dazzle: 3000, reach: 600, plain: 900, faint: 1700, unseen: 2400 }; // metres the hollow reaches, seconds until it has fallen in, seconds in all, metres within which the screen goes white all over, metres beyond which it does not, metres within which it does harm. Under water: metres beyond which it is drawn more coarsely, begins to fade, and is not drawn at all
@@ -523,6 +523,7 @@ export function createDeepNuke(scene, effects, terrain) {
       // The burst: thrown up, hangs, comes apart from the top and rains down, and the mist rolls out from where it lands
       const flung = reachOf(e), top = Math.max(20, (TOP * 1.12 + SINK * 0.8) * flung - SINK * 0.8 * e);
       burst.visible = !under && e > 0.03 && e < 40; for (const o of [burst, spray]) o.material.uniforms.uDome.value.set(mound.z, mound.w, 18 + 420 * soft(0, 2.0, e) ** 1.1); u = burst.material.uniforms; const rolled = Math.max(0, e - 5), roll = 170 + 520 * (1 - Math.exp(-rolled / 13)), rise = 30 + 74 * soft(5, 15, e);
+      coarseness.share = !burst.visible || e < 8 ? 1 : e < 14 ? 0.7 : 0.45; // the falling column thins out and needs fewer pixels
       if (burst.visible) { u.uAt.value.set(at.x, 0, at.z); u.uE.value = e; u.uCrest.value = GREAT.from + GREAT.speed * e; u.uReach.value = flung; u.uTorn.value.set(1.05 * soft(7.5, 22, e), soft(6, 11, e) * (1 - soft(24, 34, e)), 1 - soft(21, 31, e), soft(4, 10, e) * 0.62 * (1 - soft(13, 25, e))); u.uRoll.value.set(roll, rise, 1.6 * (1 - Math.exp(-rolled / 12)), 0); u.uTall.value = Math.max(top * 1.05, rise * 1.9); u.uSide.value = Math.max(WIDE * 1.2 * (1 + flung * 0.36), roll + rise * 1.6); }
       spray.visible = !under && e > 0 && e < 34; u = spray.material.uniforms; if (spray.visible) { u.uAt.value.set(at.x, 0, at.z); u.uE.value = e; u.uCol.value.set(WIDE * 0.8 * (1 + flung * 0.12) * (1 - soft(12, 20, e)) + 1, top * 0.62); }
       const hit = (q) => q > 0 && q <= slow; if (under) return;

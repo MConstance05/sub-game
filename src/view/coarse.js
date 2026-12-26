@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 const MOST = { low: 0.6e6, medium: 1e6, high: 2.6e6 }; // pixels in the smaller picture
-export const coarseness = { quality: 'high', most: 0 }; // most: for trying out other numbers of pixels
+export const coarseness = { quality: 'high', most: 0, share: 1 }; // most: for trying out other numbers of pixels. share: less of them, for what is thin and blurred. The same for everything in a frame, since the picture is made anew when its size changes
 let target = null;
 const size = new THREE.Vector2(), was = new THREE.Color();
 
@@ -31,7 +31,7 @@ export function coarse(volume, geometry) {
   }));
   show.onBeforeRender = (renderer, _, camera) => {
     renderer.getDrawingBufferSize(size); u.uTexel.value.set(1 / size.x, 1 / size.y);
-    const k = Math.min(1, Math.sqrt((show.userData.share ?? 1) * (coarseness.most || (MOST[coarseness.quality] ?? MOST.high)) / (size.x * size.y))), w = Math.max(2, Math.round(size.x * k)), h = Math.max(2, Math.round(size.y * k));
+    const k = Math.min(1, Math.sqrt(coarseness.share * (coarseness.most || (MOST[coarseness.quality] ?? MOST.high)) / (size.x * size.y))), w = Math.max(2, Math.round(size.x * k)), h = Math.max(2, Math.round(size.y * k));
     if (target.width !== w || target.height !== h) target.setSize(w, h);
     const to = renderer.getRenderTarget(), auto = renderer.autoClear, alpha = renderer.getClearAlpha(); renderer.getClearColor(was);
     renderer.setRenderTarget(target); renderer.setClearColor(0, 0); renderer.autoClear = true; renderer.render(inner, camera);
