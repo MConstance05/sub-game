@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 61;
+export const PROTOCOL = 62;
 // The day and night cycle, a match option: how long it takes, and when the sun goes down in every round. It is up again just before a round of ten minutes ends
 export const DAY = { cycle: 1200, sunset: 75 };
 
@@ -252,7 +252,7 @@ export const SCAN = {
   swath: 105, // how far to each side it charts
   // Distances here are measured along the map, because it hugs the floor and most submarines run far above it
   sight: 250, creeping: 120, // it finds submarines this near, or this near when they hide against the sea floor
-  mines: 250, ram: 10, // it finds enemy mines this near, and flies into one to set it off if its captain wants that
+  mines: 250, // it finds enemy mines this near. It only marks them, and they leave it alone
   watch: 0.5, // left alone it stops and keeps watch, which drains the battery at this rate
   // Sounding like a submarine, it also handles like one: slow, with a throttle, a rudder and a depth to hold. It is a
   // little louder than a submarine at the same throttle, so that it draws attention, and finds nothing meanwhile.

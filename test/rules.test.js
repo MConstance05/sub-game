@@ -12,7 +12,7 @@ const sinkAll = (g, pick, by) => { for (const s of [...g.subs.values()]) if (pic
 
 test('rules from outside are made sensible', () => {
   assert.equal(cleanRules('x'), null); const r = cleanRules({ bots: [...Array(9).fill('ghost'), 'nonsense'], warships: 99, cargo: -4, off: ['icbm', 'icbm', 'lasers'], sides: 'odd' });
-  assert.equal(r.bots.length, 6); assert.equal(r.warships, 3); assert.equal(r.cargo, 0); assert.deepEqual(r.off, ['icbm']); assert.equal(r.sides, 'team'); assert.ok(describe(r).includes('No nuclear missiles')); assert.ok(describe(cleanRules(START)).length > 4);
+  assert.equal(r.bots.length, 6); assert.equal(r.warships, 3); assert.equal(r.cargo, 0); assert.deepEqual(r.off, ['icbm']); assert.equal(r.sides, 'team'); assert.ok(describe(r).includes('No SLBMs')); assert.ok(describe(cleanRules(START)).length > 4);
 });
 test('only the host sets the rules, and everyone sees them', () => {
   const t = room(2); t.say(1, { t: 'rules', rules: START }); assert.equal(t.last('lobby').rules, null); t.say(0, { t: 'rules', rules: { ...START, warships: 2 } }); assert.equal(t.last('lobby').rules.warships, 2); t.say(0, { t: 'rules', rules: null }); assert.equal(t.last('lobby').rules, null);
@@ -67,7 +67,7 @@ test('a loadout from outside is made sensible, and the two nuclear missiles shar
   assert.deepEqual(cleanRules({ ...START, loadout: 'x' }).loadout, START.loadout); assert.equal(START.full, false);
   const l = cleanRules(loaded({ icbm: 12, deep: 12, missile: 99, decoy: -7, mine: -1, sam: 2.5 })).loadout;
   assert.equal(l.icbm, 12); assert.equal(l.deep, 4); assert.equal(l.missile, 12); assert.equal(l.decoy, 0); assert.equal(l.mine, UNLIMITED); assert.equal(l.sam, 8);
-  const free = cleanRules(loaded({ icbm: UNLIMITED, deep: 16 })).loadout; assert.equal(free.deep, 16); assert.ok(describe(cleanRules(loaded(free))).some((t) => /nuclear missiles ∞/.test(t)));
+  const free = cleanRules(loaded({ icbm: UNLIMITED, deep: 16 })).loadout; assert.equal(free.deep, 16); assert.ok(describe(cleanRules(loaded(free))).some((t) => /SLBMs ∞/.test(t)));
 });
 test('every submarine, the computer’s too, carries what the host set, whatever the setting for limited torpedoes says', () => {
   const t = room(1), l = { ...START.loadout, icbm: 5, deep: 3, missile: 0, torpedo: 7, tomahawk: UNLIMITED, needle: 0, decoy: 2, mine: 9, anti: UNLIMITED };

@@ -25,10 +25,9 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | 2 | Launch a missile at the locked target (30 m deep or shallower) |
 | 3 | Drop a decoy (a burst of glowing pods that draws torpedoes away) |
 | 4 | Launch the SeaScan drone, then switch between it and your submarine. It maps the sea floor |
-| Y | Whether the SeaScan flies into enemy mines to set them off, or only marks them (as it starts) |
 | 5 | Drop a sonar mine. It pings when an enemy comes in range and explodes when they come within 70 m |
-| 7 | Aim the round's one nuclear missile on the map, then click to launch it (30 m or shallower). It leaves 40 seconds later. Press 7 again to call it off |
-| U | The same with the round's one deep nuclear missile. It sinks to just above the sea floor and goes off there. It is deadly to submarines in the deep and does little near the surface, but its wave damages ships and shallow submarines close by |
+| 7 | Aim the round's one SLBM (a nuclear missile) on the map, then click to launch it (30 m or shallower). It leaves 40 seconds later. Press 7 again to call it off |
+| U | The same with the round's one deep SLBM. It sinks to just above the sea floor and goes off there. It is deadly to submarines in the deep and does little near the surface, but its wave damages ships and shallow submarines close by |
 | 8 | Canister launcher, on the surface only: twelve explosive canisters at the locked target, or at a spot picked on the map, 250 to 1400 m away |
 | 9 | Release a radio buoy (150 m deep or shallower, 15 knots or slower). A cable joins you to it, which breaks if you go more than 800 m away or stay above 15 knots. It links you with your aircraft while you are deeper than 20 m. Shallower than that your own mast does |
 | 0 | Call the radar plane. It circles your buoy for five minutes and shows ships, missiles, aircraft and submarines down to 50 m |
@@ -51,7 +50,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 
 ### Your own match
 
-"Create a custom match" on the menu lets you choose up to six enemy submarines and how each one fights, whether the players stand together against them, up to three destroyers, the cargo ships, whether sunk submarines come back, and which weapons are allowed, nuclear missiles included. Play it alone, or host it for friends. In a room the host can switch between a standard and a custom match.
+"Create a custom match" on the menu lets you choose up to six enemy submarines and how each one fights, whether the players stand together against them, up to three destroyers, the cargo ships, whether sunk submarines come back, and which weapons are allowed, SLBMs included. Play it alone, or host it for friends. In a room the host can switch between a standard and a custom match.
 
 | Enemy | How it fights |
 | --- | --- |
@@ -77,9 +76,9 @@ Before a match, or when you practise alone, each player picks a submarine or the
 | F | Active ping |
 | J | Sends the helicopter to a spot on the map |
 
-The towed decoy, the close-in guns and the missiles against nuclear missiles work by themselves.
+The towed decoy, the close-in guns and the missiles against SLBMs work by themselves.
 
-Whales and cargo ships also make noise. They sound like any other contact until you get close, see them from periscope depth or ping them. A cargo ship you have identified can be a target: look at it and press X or T, then fire. Torpedoes flood its holds until it lists and goes down by the end that was hit, two close together near the middle break its back, and missiles and rockets set the cargo on fire. A guided-missile destroyer patrols too, unless the host switches it off. The computer sails it, it hunts every submarine by the same sonar rules as the players, and it can be sunk. Its helicopter, torpedo rockets, side tubes, gun, two close-in guns, two missiles against nuclear ones, and its decoys and rockets against torpedoes are described in the game's tips. Now and then a whale sends out a sonar pulse that shows everyone near it where it is. A ping lights up the sea floor, and a submarine in the way leaves a dark shadow on it.
+Whales and cargo ships also make noise. They sound like any other contact until you get close, see them from periscope depth or ping them. A cargo ship you have identified can be a target: look at it and press X or T, then fire. Torpedoes flood its holds until it lists and goes down by the end that was hit, two close together near the middle break its back, and missiles and rockets set the cargo on fire. A guided-missile destroyer patrols too, unless the host switches it off. The computer sails it, it hunts every submarine by the same sonar rules as the players, and it can be sunk. Its helicopter, torpedo rockets, side tubes, gun, two close-in guns, two missiles against SLBMs, and its decoys and rockets against torpedoes are described in the game's tips. Now and then a whale sends out a sonar pulse that shows everyone near it where it is. A ping lights up the sea floor, and a submarine in the way leaves a dark shadow on it.
 
 Hold at 20 m or shallower for 8 seconds to download a satellite report, which shows roughly where every enemy is, except those running silent below 100 m. Your mast can be spotted while it is up.
 
