@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 56;
+export const PROTOCOL = 57;
 // The day and night cycle, a match option: how long it takes, and when the sun goes down in every round. It is up again well before the end
 export const DAY = { cycle: 900, sunset: 150 };
 
@@ -235,7 +235,7 @@ export const ANTI = {
 // A torpedo falls for a decoy by chance: `best` at most, less if it was already close to its target, if the target is
 // loud, or if the target carries straight on. Never less than `worst`.
 export const DECOY = {
-  count: 5, cooldown: 12, life: 22, range: 450, fade: 1.5, best: 0.92, worst: 0.25,
+  cooldown: 12, life: 22, range: 450, fade: 1.5, best: 0.92, worst: 0.25,
   late: { from: 260, to: 100, cost: 0.4 }, loud: { from: 0.33, to: 0.8, cost: 0.3 }, straight: { turn: 0.12, cost: 0.12 },
 };
 // Hiding in the terrain. Creeping close to the sea floor blurs a boat into the echoes and the noise coming off it.

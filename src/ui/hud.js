@@ -161,7 +161,7 @@ export class Hud {
     this.slot('torpedo', stock === Infinity ? '∞' : stock, ready ? 0 : 1, ready > 0 && stock > 0 && (!sub || -me.y <= TOMAHAWK.deepest));
     this.tubes.forEach((e, i) => { const q = me.tubes[i]; e.style.setProperty('--p', 1 - q / TORPEDO.reload); e.className = q === 0 ? 'ready' : ''; });
     this.slot('missile', me.ms, me.mcd / MISSILE.cooldown, me.ms > 0 && me.mcd === 0 && !dive);
-    this.slot('decoy', me.dec, me.dcd / DECOY.cooldown, me.dec > 0 && me.dcd === 0);
+    this.slot('decoy', '∞', me.dcd / DECOY.cooldown, me.dcd === 0);
     this.slot('scan', drone ? drone.bat : '', drone ? 1 - drone.bat / SCAN.life : me.xcd / SCAN.reload, !!drone || me.xcd === 0);
     this.slots.scan.el.classList.toggle('out', !!drone); this.slots.scan.el.classList.toggle('auto', !!drone);
     const doing = !drone ? '' : drone.q ? 'Noise' : drone.idle ? 'Watch' : 'Moving'; if (this.last.doing !== doing) { this.last.doing = doing; this.slots.scan.el.querySelector('b').textContent = doing; }

@@ -652,7 +652,6 @@ function onEvent(e) {
     case 'antiNo': refuse(e.late ? 'Too late to hit that missile' : 'No missile in range'); break;
     case 'antiHit': if (mine) { hud.note('Missile shot down', 'ribbons', 4000, 'good'); sound.good(); } else hud.note(`${who(e.own)} shot down your missile`, 'ribbons', 5000, 'bad'); break;
     case 'antiMiss': hud.note('Anti-missile missed', 'ribbons', 3000, 'bad'); break;
-    case 'decoy': sound.decoy(); break;
     case 'ping': fx.ping(e.x, e.y, e.z, true); stage.ping(e.x, e.y, e.z, e.sh); sound.ping(); break;
     case 'pinged': fx.ping(e.x, e.y, e.z, false); sound.pinged(sound.at(e.x, e.y, e.z)); hud.note('Enemy ping. Their position is marked.', 'feed', 6000, 'warn'); break;
     case 'echo': stage.echoes.answer(e.k, e); sound.echoBack(sound.at(e.x, e.y, e.z, 2800)); hud.note('Contact by ping', 'ribbons', 3500, 'good'); break;
@@ -1069,7 +1068,7 @@ const KEYS = {
     if (interp.latest?.me?.qo && play.thr >= QUIET.throttle) return refuse(`Silent running keeps you at ${THROTTLES[QUIET.throttle].name}. Q ends it`); if (towing(interp.latest?.me) && play.thr >= ARRAY.throttle) return refuse(`The towed array holds you at ${THROTTLES[ARRAY.throttle].name}. H reels it in`); play.thr = Math.min(THROTTLES.length - 1, play.thr + 1); play.moved = true; sound.click(); },
   KeyS: () => { if (play.scan) return droneSpeed(-1); if (wired()) return; play.thr = Math.max(0, play.thr - 1); sound.click(); },
   Digit1: fireTorpedo, Digit2: fireMissile,
-  Digit3: () => { const m = helm(); if (!m) return; if (m.dec <= 0) refuse('No decoys left'); else if (m.dcd > 0) refuse('Decoy not ready'); else act('decoy'); },
+  Digit3: () => { const m = helm(); if (!m) return; if (m.dcd > 0) refuse('Decoy not ready'); else act('decoy'); },
   Digit5: () => { const m = helm(); if (!m) return; if (m.mn <= 0) refuse(round.practice ? 'All 4 mines are out' : 'No mines left'); else if (m.ncd > 0) refuse('Mine not ready'); else act('mine'); },
   Digit9: dropBuoy, Digit0: callPlane, KeyJ: () => callHeli(), KeyK: fireSam, KeyI: planMap,
   Digit8: fireRockets, Digit7: () => aimIcbm(), KeyU: () => aimIcbm(true), Digit6: fireAnti, KeyZ: toggleAuto,
@@ -1392,6 +1391,7 @@ try {
   stage = await new Stage(view, terrain).build((part, text) => loading.step(0.2 + part * 0.35, text));
   stage.onBlast = (p, k) => sound.boom(sound.at(p.x, p.y, p.z, 900), k);
   stage.onSplash = (p, k) => sound.splash(sound.at(p.x, 0, p.z, 900), Math.min(1, k));
+  stage.onPod = (p, first) => sound.canister(sound.at(p.x, p.y, p.z, 420), first);
   stage.onCross = (up) => sound.cross(up);
   // The deep blast at the surface: the plume strikes it from below, then the column goes up
   stage.onDeep = (what, at) => {

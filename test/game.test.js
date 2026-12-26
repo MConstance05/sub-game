@@ -8,7 +8,7 @@ import { whole } from '../src/sim/shipwreck.js';
 import { Game } from '../src/sim/game.js';
 import { Room } from '../src/sim/room.js';
 import { Filler } from '../src/net/slim.js';
-import { ROUND, SUB, crushDepthOf, TORPEDO, needleTime, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, LISTEN, ARRAY, THROTTLES, TOMAHAWK, LOADS, MINE, bearingTo, wrapAngle } from '../src/sim/constants.js';
+import { ROUND, SUB, crushDepthOf, TORPEDO, needleTime, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, LISTEN, ARRAY, THROTTLES, TOMAHAWK, LOADS, MINE, bearingTo, wrapAngle, DECOY } from '../src/sim/constants.js';
 
 const real = buildTerrain();
 const flat = { heightAt: () => -400, lineBlocked: () => false };
@@ -920,7 +920,7 @@ test('a torpedo hits a submarine that does not react, and a hard turn with a cha
 });
 
 test('a decoy used early and quietly nearly always works, a late and loud one rarely, and the reason is given', () => {
-  const drop = (at, quiet) => (b, left, t, g, d) => { if (t.target !== 'b') return; if (quiet && d < at + 120) b.thr = 2; if (d < at) { if (quiet) b.rudCmd = 1; if (b.decoys === 5) g.action('b', { a: 'decoy' }); } };
+  const drop = (at, quiet) => (b, left, t, g, d) => { if (t.target !== 'b') return; if (quiet && d < at + 120) b.thr = 2; if (d < at) { if (quiet) b.rudCmd = 1; if (!b.dropped) { b.dropped = true; g.action('b', { a: 'decoy' }); } } };
   const good = attacked(40, drop(350, true)), bad = attacked(40, drop(120, false), { thr: 5 });
   assert.ok(good.seen.fooled >= 30, `${good.seen.fooled}`); assert.ok((bad.seen.fooled ?? 0) <= 14, `${bad.seen.fooled}`);
   assert.ok(bad.seen.late > 3); assert.ok((good.seen.late ?? 0) + (good.seen.loud ?? 0) < 4);
@@ -1357,4 +1357,10 @@ test('a whale gives itself away with a sonar pulse now and then, and jumps', () 
   run(g, 14); assert.ok(!g.snapshotFor('a').tr.some((q) => q.pl));
   let high = -99, spouts = 0; run(g, 500, () => { high = Math.max(high, w.y); spouts += g.takeEvents().filter((e) => e.ev.e === 'spout').length; assert.ok(Number.isFinite(w.x + w.y + w.z)); });
   assert.ok(high > 2 && high < 9, `${high}`); assert.ok(spouts > 4 && spouts < 40, `${spouts}`);
+});
+
+test('decoys never run out, but there is a wait between them', () => {
+  const { g, b } = duel(); let thrown = 0;
+  run(g, 8 * DECOY.cooldown, () => { const n = g.decoys.length, d = b.decoyCd; g.action('b', { a: 'decoy' }); if (g.decoys.length > n) { thrown++; assert.equal(d, 0); } });
+  assert.ok(thrown >= 7 && thrown <= 9, `${thrown}`);
 });

@@ -1,6 +1,6 @@
 // The capsules of one decoy, built like real expendable countermeasures: a plain metal cylinder with a black rubber sound head
 // at one end, holes that let the sea into its battery, and a small propeller in a ring at the other end. Close by you see the
-// capsule itself, from further off a bright blue point of light.
+// capsule itself, from further off a bright blue point of light. Close by, the light stands behind the capsule as a soft glow and never covers it.
 import * as THREE from 'three';
 import { glows } from './glow.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -45,26 +45,26 @@ function build() { // along Z, nose first (towards -Z). A closed skin all round,
   // Its light: a small lens at either end
   lathe(lamp, [[NOSE - 0.008, 0], [NOSE - 0.006, 0.009], [NOSE, 0.0165]], 0xffffff, 16); lathe(lamp, [[0.349, r * 0.15], [0.357, r * 0.1], [TAIL, 0]], 0xffffff, 12);
   const m = (o) => { const q = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, ...o })); q.defines.OWN_LIGHT = '0.4'; return q; };
-  const light = throughWater(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.02, 0.5, 1) })); (light.defines ??= {}).OWN_LIGHT = '1.0';
+  const light = throughWater(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.10, 0.85, 1.5) })); (light.defines ??= {}).OWN_LIGHT = '1.0';
   return {
-    body: mergeGeometries(body), lamp: mergeGeometries(lamp), paint: m({ map: skin(), roughness: 0.5, metalness: 0.35 }), light,
+    body: mergeGeometries(body), lamp: mergeGeometries(lamp), paint: ((map) => m({ map, roughness: 0.5, metalness: 0.35, emissiveMap: map, emissive: new THREE.Color(0.20, 0.34, 0.40) }))(skin()), light,
     glow: new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: shared,
       vertexShader: `
         attribute float aGlow, aSize; varying float vGlow, vCore, vNear; uniform float uFogDensity, uScale;
         void main() {
           vec4 mv = viewMatrix * vec4(position, 1.0); float d = max(-mv.z, 1.0);
-          float core = max(1.1 * aSize * uScale / d, 3.6 * aSize); // the pod itself, never smaller than a few pixels
-          gl_PointSize = min(core * 9.0, 560.0); vCore = core / gl_PointSize;
-          vNear = 1.0 - smoothstep(9.0, 30.0, d); // from close by you see the capsule itself, from afar only its light
-          gl_Position = projectionMatrix * mv; mv.z += 0.5 * (1.0 - vNear); vec4 q = projectionMatrix * mv; gl_Position.z = q.z / q.w * gl_Position.w; // the light lies over the capsule, except from close by
+          vNear = 1.0 - smoothstep(12.0, 34.0, d); // from close by you see the capsule itself, from afar only its light
+          float core = max(1.1 * aSize * uScale / d, 3.6 * aSize); // the light, never smaller than a few pixels
+          gl_PointSize = min(core * mix(9.0, 4.2, vNear), 560.0); vCore = core / gl_PointSize;
+          gl_Position = projectionMatrix * mv; mv.z += mix(0.5, -0.7, smoothstep(0.35, 0.65, vNear)); vec4 q = projectionMatrix * mv; gl_Position.z = q.z / q.w * gl_Position.w; // the light lies over the capsule from afar, and behind it from close by
           vGlow = aGlow * exp(-pow(d * uFogDensity * 0.62, 2.0));
         }`,
       fragmentShader: `
         varying float vGlow, vCore, vNear;
         void main() {
           float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
-          float core = smoothstep(vCore, vCore * 0.45, d) * (1.0 - 0.97 * vNear), halo = pow(1.0 - d, 3.0) * mix(1.25, 0.8 * smoothstep(0.0, 0.35, d), vNear);
+          float far = 1.0 - vNear, core = mix(pow(1.0 - d, 5.0) * 0.55, smoothstep(vCore, vCore * 0.45, d), far * far) * (0.12 + 0.88 * far), halo = pow(1.0 - d, 3.0) * mix(0.9, 1.25, far); // no edge to it up close
           gl_FragColor = vec4((vec3(0.62, 0.94, 1.0) * core + vec3(0.07, 0.42, 0.55) * halo * 0.75) * vGlow, 1.0);
         }`,
     }),

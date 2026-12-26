@@ -720,12 +720,16 @@ export class Stage {
         const gap = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z), puffs = Math.floor(gap / 0.4);
         for (let m = 1; m <= puffs; m++) {
           const f = m / puffs, j = () => (Math.random() - 0.5) * 0.35;
+          if (p.t < 1.4) fx.emit('bubble', q.x + (p.x - q.x) * f, q.y + (p.y - q.y) * f, q.z + (p.z - q.z) * f, j() * 3, j() * 3, j() * 3, 0.1 + Math.random() * 0.16, 1 + Math.random(), 0.8, 0.6 * (1.4 - p.t));
           fx.emit('trail', q.x + (p.x - q.x) * f + j(), q.y + (p.y - q.y) * f + j(), q.z + (p.z - q.z) * f + j(), j(), j(), j(), 0.7 + Math.random() * 0.5, 8 + Math.random() * 4, 1.5, 0.27);
         }
         if (puffs) Object.assign(q, p);
       }
       podAt(d, k, d.age, this.terrain, p);
-      if (p.t >= 0.05 && !(u.out ??= new Set()).has(k)) { if (p.t < 1) fx.podOut(p.x, p.y, p.z, d.v * Math.sin(d.h), -d.v * Math.cos(d.h), !u.out.size); u.out.add(k); }
+      if (p.t >= 0.085 && !(u.out ??= new Set()).has(k)) { // its nose is at the mouth of the tube
+        if (p.t < 1) { fx.podOut(p.x, p.y, p.z, muzzle(d, k, out), d.v * Math.sin(d.h), -d.v * Math.cos(d.h), !u.out.size); if (d.o) this.onPod?.(p, !u.out.size); }
+        u.out.add(k);
+      }
       podAt(d, k, d.age + 0.05, this.terrain, next); muzzle(d, k, out); // it lies in line with its tube at first, then turns the way it goes
       dir.set(next.x - p.x, next.y - p.y, next.z - p.z).normalize().lerp(out, clamp(1 - p.t / 0.8, 0, 1));
       u.pose(k, p, dir, clamp(p.t * 6 + 0.1, 0, 1) * d.f * (0.8 + 0.2 * Math.sin(this.time * (17 + k) + k * 2)));
