@@ -13,7 +13,7 @@ export function raisePod(g, s, m) {
   if (!g.allowed('rockets')) return;
   const R = ROCKETS;
   if (s.pod) { if (s.pod.stage === 'up' && !s.pod.n) lowerPod(g, s); return; } // a second press before it fires puts it away again
-  if (s.salvos <= 0 || s.podCd > 0 || -s.y > R.awash || s.bay || ![m.x, m.z].every(Number.isFinite)) return;
+  if (s.salvos <= 0 || s.podCd > 0 || -s.y > R.awash || s.bay || s.bay2 || ![m.x, m.z].every(Number.isFinite)) return;
   const d = Math.hypot(m.x - s.x, m.z - s.z);
   if (d < R.minRange || d > R.maxRange) return;
   s.pod = { stage: 'up', open: 0, lift: 0, yaw: 0, el: 0, n: 0, wait: 0, x: m.x, z: m.z, lock: g.whoIs(s, m.lock), ship: g.shipNamed(s, m.lock), depth: Number.isFinite(m.depth) ? clamp(m.depth, 8, R.deepest) : null, turned: g.random() * 6.28 };

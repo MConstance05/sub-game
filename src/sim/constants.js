@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 54;
+export const PROTOCOL = 55;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -194,6 +194,9 @@ export function surfacesAfter(y, ground) {
   }
   return fallen / DEEPPACE.fall + (40 + push) / DEEPPACE.climb;
 }
+// A strike plan: targets for the cruise missiles and both nuclear missiles, picked on the map beforehand. Both nukes get ready at once and leave `apart` seconds
+// after each other. Together, the first cruise missile leaves `lead` seconds before the first nuke, when its door stands open. A cruise missile goes off `depth` metres down
+export const PLAN = { apart: 3, lead: 1, depth: 15 };
 export function nuclearDamage(distance, depth) {
   if (distance > ICBM.radius || depth >= ICBM.safe) return 0;
   return ICBM.damage * (1 - ICBM.edge * (distance / ICBM.radius) ** 2) * (1 - ICBM.deep * (Math.max(0, depth) / ICBM.safe) ** 2);

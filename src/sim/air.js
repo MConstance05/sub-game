@@ -236,12 +236,13 @@ function fall(g, q, dt) {
 
 // ---- surface-to-air missiles ----------------------------------------------------
 export const seesAir = (g, s, q) => q.owner === s.id || g.mastUp(s) || (-s.y <= HELI.heardTo && Math.hypot(q.x - s.x, q.z - s.z) < HELI.heard) || radarSees(g, s.id, q);
-export function fireSam(g, s, m = {}) {
+// `auto`: by itself, at what the captain could shoot at, and never two of your own after the same aircraft
+export function fireSam(g, s, m = {}, auto = false) {
   if (!g.allowed('sam')) return;
   const M = SAM; if (s.sams <= 0 || s.samCd > 0 || -s.y > M.depth) return false;
-  const list = g.aircraft.filter((q) => q.state !== 'fall' && !g.sameSide(q.owner, s.id) && seesAir(g, s, q) && Math.hypot(q.x - s.x, q.y - s.y, q.z - s.z) < M.range);
+  const list = g.aircraft.filter((q) => q.state !== 'fall' && !g.sameSide(q.owner, s.id) && seesAir(g, s, q) && Math.hypot(q.x - s.x, q.y - s.y, q.z - s.z) < M.range && !(auto && g.sams.some((o) => o.owner === s.id && !o.dead && o.target === q)));
   const q = list.find((o) => `a${o.id}` === m.lock) ?? list.sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0];
-  if (!q) { g.emit({ e: 'samNo' }, [s.id]); return false; }
+  if (!q) { if (!auto) g.emit({ e: 'samNo' }, [s.id]); return false; }
   const port = (SAM.count - s.sams) % SAM.count, at = AIRDEFENCE[port].map((v, i) => v - [Math.sign(v) * Math.sin(LEAN), Math.cos(LEAN), 0][i] * 2.15), { x, y, z } = outAt(s, at), turned = (port % 2 ? 1 : -1) * Math.PI / 2, hdg = s.hdg + turned; // it leans out over the side as it leaves
   openPort(s, 's' + port, HOLD.sam); s.sams--; s.samCd = M.cooldown; s.transient = Math.max(s.transient, 0.4); s.flare = Math.max(s.flare, ANTI.exposed);
   if (g.practice && s.sams === 0) s.samRestock = M.restock;

@@ -149,16 +149,17 @@ export function createSubmarine() {
     for (const [z, s] of [[from, -1], [to, 1]]) if (Math.abs(z) < 50) add(ends?.get(looseKey(z, s)) ?? looseEnds(z, s), k.loose).userData.own = true;
   };
 
-  // Hatches. `list` names the ones standing open, like 'c3'; `bay`: [which silo, how far open, whether its missile has gone]
+  // Hatches. `list` names the ones standing open, like 'c3'; `bays`: up to two of [which silo, how far open, whether its missile has gone]
   const open = new Map(), stand = (kind, n, v) => pose(doors[kind][n], plan.parts[doors[kind][n].name].moves, v);
-  const showing = {}; let silo = null;
-  u.ports = (names = [], bay, dt = 1) => {
-    if (!names.length && !bay && !open.size) return;
+  const showing = {}, silos = new Map(); // the silos in use now, and whether their missile has gone
+  u.ports = (names = [], bays, dt = 1) => {
+    if (!names.length && !bays?.length && !open.size) return;
     for (const p of names) if (!open.has(p)) open.set(p, 0);
-    if (bay) { silo = `n${bay[0]}`; open.set(silo, bay[1]); const cap = part[`cap_silo${bay[0] + 1}`]; cap.visible = !bay[2]; } else if (silo) { part[`cap_silo${+silo.slice(1) + 1}`].visible = false; silo = null; }
+    for (const p of silos.keys()) if (!bays?.some((b) => `n${b[0]}` === p)) { part[`cap_silo${+p.slice(1) + 1}`].visible = false; silos.delete(p); }
+    for (const b of bays ?? []) { silos.set(`n${b[0]}`, b[2]); open.set(`n${b[0]}`, b[1]); part[`cap_silo${b[0] + 1}`].visible = !b[2]; }
     for (const [p, was] of open) {
-      const kind = p[0], v = p === silo ? was : clamp(was + (names.includes(p) ? OPENS : -SHUTS) * dt, 0, 1);
-      if (v === 0 && p !== silo) open.delete(p); else open.set(p, v);
+      const kind = p[0], v = silos.has(p) ? was : clamp(was + (names.includes(p) ? OPENS : -SHUTS) * dt, 0, 1);
+      if (v === 0 && !silos.has(p)) open.delete(p); else open.set(p, v);
       stand(kind, +p.slice(1), v);
     }
     for (const kind in KINDS) {

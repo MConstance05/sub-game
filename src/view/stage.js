@@ -164,10 +164,10 @@ export class Stage {
     const o = this.place(key, createSubmarine, e, seen);
     if (o.userData.hits !== undefined && e.sc?.length > o.userData.hits) this.scrapsFrom(o, e.sc.at(-1));
     o.userData.hits = e.sc?.length ?? 0;
-    o.userData.scars(e.sc); o.userData.ports(e.pt, e.bay, dt); o.userData.pod(e.pd, dt);
-    if (e.bay && !e.bay[2] && e.bay[1] < 1 && e.y < -4) { // air trapped under the door streams out as it lifts
-      const [x, , z] = SILOS[e.bay[0]], p = (this.tmp7 ??= new THREE.Vector3());
-      for (let i = dt * 130 * (1.1 - e.bay[1]); Math.random() < i; i--) { p.set(x + (Math.random() - 0.5) * 2.2, 6 + e.bay[1] * 0.6, z + (Math.random() - 0.5) * 2.2).applyMatrix4(o.matrixWorld); this.effects.emit('bubble', p.x, p.y, p.z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.25 + Math.random() * 0.5, 3.5, 0.5, 0.75); }
+    o.userData.scars(e.sc); const bays = [e.bay, e.bay2].filter(Boolean); o.userData.ports(e.pt, bays, dt); o.userData.pod(e.pd, dt);
+    for (const bay of bays) if (!bay[2] && bay[1] < 1 && e.y < -4) { // air trapped under the door streams out as it lifts
+      const [x, , z] = SILOS[bay[0]], p = (this.tmp7 ??= new THREE.Vector3());
+      for (let i = dt * 130 * (1.1 - bay[1]); Math.random() < i; i--) { p.set(x + (Math.random() - 0.5) * 2.2, 6 + bay[1] * 0.6, z + (Math.random() - 0.5) * 2.2).applyMatrix4(o.matrixWorld); this.effects.emit('bubble', p.x, p.y, p.z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.25 + Math.random() * 0.5, 3.5, 0.5, 0.75); }
     }
     this.leak(o, e, dt);
     const depth = -e.y;

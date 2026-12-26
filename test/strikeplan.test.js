@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Game } from '../src/sim/game.js';
+import { buildTerrain } from '../src/sim/terrain.js';
+import { ICBM, MISSILE, PLAN } from '../src/sim/constants.js';
+
+const DT = 1 / 30, terrain = buildTerrain(7);
+function begin(y = -12, more = {}) {
+  const g = new Game({ players: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], terrain, random: () => 0.4, ...more }), a = g.subs.get('a'), b = g.subs.get('b'), log = [], emit = g.emit.bind(g); g.time = 1; let depth = y;
+  g.emit = (e, to) => { if (['missile', 'icbm', 'planEnd', 'planOn', 'bayOff', 'orbitHunt', 'sam', 'samNo'].includes(e.e)) log.push({ ...e, at: g.time }); emit(e, to); };
+  const hold = () => { Object.assign(a, { x: 0, z: 900, y: depth, orderY: depth, v: 0, vy: 0, thr: 1, hull: 100 }); Object.assign(b, { x: -2000, z: 0, y: -260, orderY: -260, v: 0, hull: 100 }); g.over = null; }; hold();
+  return { g, a, b, log, hold, run: (s) => { for (let i = 0; i < s / DT; i++) { hold(); g.tick(DT); } }, dive: (d) => { depth = d; hold(); }, count: (e) => log.filter((q) => q.e === e).length };
+}
+const cruise = (n) => Array.from({ length: n }, (_, i) => ({ k: 'm', x: -900 + i * 150, z: -600 })), nukes = [{ k: 'n', x: 1200, z: -800 }, { k: 'd', x: -1100, z: -1200 }];
+const deep = [[-1100, -1200], [1500, 1500], [-1500, 1200], [0, -1500], [600, -1500]].find(([x, z]) => terrain.heightAt(x, z) < -170); Object.assign(nukes[1], { x: deep[0], z: deep[1] });
+
+test('together: cruise missiles wait for the open doors, then go two seconds apart, with both nukes a few seconds after each other', () => {
+  const t = begin(); t.g.action('a', { a: 'plan', sync: true, shots: [...cruise(6), ...nukes] }); assert.ok(t.a.bay && t.a.bay2); t.run(ICBM.prepare - PLAN.lead - 1); assert.equal(t.count('missile'), 0); assert.equal(t.g.snapshotFor('a').me.sp[2], 1); assert.ok(t.g.snapshotFor('a').me.bay2);
+  t.run(16); const m = t.log.filter((q) => q.e === 'missile').map((q) => q.at), n = t.log.filter((q) => q.e === 'icbm' && q.own).map((q) => q.at); assert.equal(m.length, 6); assert.equal(n.length, 2);
+  for (let i = 1; i < 6; i++) assert.ok(Math.abs(m[i] - m[i - 1] - MISSILE.cooldown) < 0.1); assert.ok(Math.abs(n[0] - m[0] - PLAN.lead) < 0.1); assert.ok(Math.abs(n[1] - n[0] - PLAN.apart) < 0.1);
+  assert.equal(t.a.missiles, MISSILE.count - 6); assert.equal(t.a.icbms, 0); assert.equal(t.a.deeps, 0); assert.equal(t.a.plan, null); assert.equal(t.log.find((q) => q.e === 'planEnd').why, 'done');
+});
+test('not together: the cruise missiles leave at once, the nukes when they are ready', () => {
+  const t = begin(); t.g.action('a', { a: 'plan', sync: false, shots: [...cruise(12), nukes[0]] }); t.run(24); assert.equal(t.count('missile'), 12); assert.equal(t.count('icbm'), 0); t.run(18); assert.ok(t.count('icbm') > 0); assert.equal(t.a.plan, null);
+});
+test('it starts only shallow enough, and going deeper ends it and keeps what has not left', () => {
+  const t = begin(-60); t.g.action('a', { a: 'plan', sync: false, shots: cruise(4) }); assert.ok(!t.a.plan); t.dive(-28); t.g.action('a', { a: 'plan', sync: false, shots: [...cruise(6), ...nukes] }); t.run(5); const sent = t.count('missile'); assert.ok(sent >= 2 && sent < 6); t.dive(-ICBM.abort - 4); t.run(1);
+  const end = t.log.find((q) => q.e === 'planEnd'); assert.equal(end.why, 'deep'); assert.equal(end.m, sent); t.run(60); assert.equal(t.count('missile'), sent); assert.equal(t.count('icbm'), 0); assert.equal(t.a.missiles, MISSILE.count - sent); assert.equal(t.a.icbms, 1); assert.equal(t.a.deeps, 1); assert.ok(!t.a.bay && !t.a.bay2);
+});
+test('it can be called off, and nonsense does nothing', () => {
+  const t = begin(); t.g.action('a', { a: 'plan', sync: true, shots: [...cruise(3), ...nukes] }); t.run(5); t.g.action('a', { a: 'plan', off: true }); assert.equal(t.a.plan, null); t.run(50); assert.equal(t.count('missile') + t.count('icbm'), 0);
+  for (const shots of [null, 'x', [null, 5, { k: 'm' }, { k: 'q', x: 1, z: 1 }, { k: 'm', x: 'a', z: NaN }], [{ k: 'n', ship: true }]]) { t.g.action('a', { a: 'plan', shots }); assert.ok(!t.a.plan); }
+  t.g.action('a', { a: 'plan', shots: cruise(40) }); t.run(40); assert.equal(t.a.missiles, 0); assert.equal(t.count('missile'), 12);
+});
+test('a missile too close to its target is passed over, and the rest still go', () => {
+  const t = begin(); t.g.action('a', { a: 'plan', shots: [{ k: 'm', x: 0, z: 800 }, ...cruise(2)] }); t.run(8); assert.equal(t.count('missile'), 2); const end = t.log.find((q) => q.e === 'planEnd'); assert.equal(end.lost, 1); assert.equal(t.a.missiles, MISSILE.count - 2);
+});
+test('a plan can aim at the orbital ship, and open doors are seen once', () => {
+  const t = begin(-12, { orbital: true }); t.g.action('a', { a: 'plan', sync: true, shots: [{ k: 'n', ship: true }, nukes[1]] }); t.run(37); assert.equal(t.g.snapshotFor('a').me.ip[4], 1); assert.equal(t.count('orbitHunt'), 1); t.run(7); assert.ok(t.g.missiles.some((m) => m.sky)); assert.ok(t.g.missiles.some((m) => m.deep));
+});

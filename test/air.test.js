@@ -117,3 +117,7 @@ test('eight surface-to-air missiles, each out of a hatch of its own', () => {
   for (let i = 0; i < 8; i++) { b.y = b.orderY = -15; b.samCd = 0; const n = g.sams.length; g.action('b', { a: 'sam' }); if (g.sams.length > n) from.add(g.sams.at(-1).at.join()); }
   assert.equal(from.size, 8); assert.equal(b.sams, 0);
 });
+test('surface-to-air missiles leave by themselves only when that is switched on, one for each aircraft at a time', () => {
+  const tried = (on) => { const { g, b } = withLink(3); g.action('a', { a: 'awacs' }); run(g, 45); b.y = b.orderY = -15; g.input('b', { autoSam: on }); let most = 0; for (let i = 0; i < 20; i++) { run(g, 0.5); b.y = b.orderY = -15; most = Math.max(most, g.sams.filter((m) => m.owner === 'b').length); } return { most, used: SAM.count - b.sams }; };
+  assert.equal(tried(false).used, 0); const on = tried(true); assert.ok(on.used >= 1); assert.equal(on.most, 1);
+});
