@@ -138,7 +138,7 @@ export function createHull(own) {
           float hot = uFlow.w * (0.10 + 0.95 * pow(front, 1.4)) * (0.65 + 0.6 * n1); c += ember(clamp(hot * 0.95, 0.0, 1.0)) * smoothstep(0.08, 0.5, hot); // and the edges that meet the air glow
           c *= uHurt.x > 0.99 ? 1.0 : 1.0 + 2.0 * uHurt.x;
           if (uUnder > 0.5) { // a dark hulk in the water, lit from above, with embers in it until they go cold
-            float day = exp(min(vW.y, 0.0) / 260.0) * mix(1.0, 0.62, uDusk); vec3 sunk = base * mix(1.0, 0.45, clamp(near, 0.0, 1.0)) * (0.35 + 0.9 * max(n.y, 0.0)) * vec3(1.5, 3.6, 4.0) * day + c * vec3(0.62, 0.40, 0.24) * burn; gl_FragColor = vec4(sunk, uShow * exp(-pow(far * uFogDensity * 0.45, 1.6))); return; }
+            float day = (0.14 + 0.86 * exp(min(vW.y, 0.0) / 260.0)) * mix(1.0, 0.62, uDusk); vec3 sunk = base * mix(1.0, 0.45, clamp(near, 0.0, 1.0)) * (0.35 + 0.9 * max(n.y, 0.0)) * vec3(1.5, 3.6, 4.0) * day + c * vec3(0.62, 0.40, 0.24) * burn; gl_FragColor = vec4(sunk, uShow * exp(-pow(far * uFogDensity * 0.45, 1.6))); return; }
         }
         float veil = air(vW); c = mix(c, mix(vec3(0.34, 0.46, 0.60), vec3(0.046, 0.092, 0.142), uDusk), min(0.95 * veil, 0.8) * (1.0 - uHurt.x * 0.6)); gl_FragColor = vec4(c, uShow * (1.0 - 0.62 * cloudAt(ray)) * (1.0 - veil * mix(0.62, 0.25, uHurt.x))); }`,
   }));
