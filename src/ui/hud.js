@@ -13,8 +13,8 @@ const many = (n) => (n === Infinity ? '∞' : n);
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
 
 const SLOTS = [
-  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Missile'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone. N turns its fake submarine noise on or off, Y whether it attacks mines'], ['mine', '5', 'Sonar mine'], ['anti', '6', 'Anti-missile missile. Z turns auto fire on or off'], ['icbm', '7', 'SLBM for the surface, aimed on the map'], ['deep', 'U', 'SLBM that sinks and goes off deep under water, aimed on the map'], ['rockets', '8', 'Canister launcher: twelve explosive canisters, only on the surface'],
-  ['ping', 'F', 'Active ping'], ['array', 'H', 'Towed sonar array'], ['quiet', 'Q', 'Silent running'], ['repair', '', 'Damage control. It starts by itself when something is damaged, then takes a minute to recharge'], ['blow', 'B', 'Emergency surface'], ['plunge', 'L', 'Emergency dive: floods the ballast tanks and sinks to 150 m. L again levels off'],
+  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Missile'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone. N turns its fake submarine noise on or off'], ['mine', '5', 'Sonar mine'], ['anti', '6', 'Anti-missile missile. Z turns auto fire on or off'], ['rockets', '7', 'Canister launcher: twelve explosive canisters, only on the surface'], ['icbm', '8', 'SLBM for the surface, aimed on the map'], ['deep', '9', 'SLBM that sinks and goes off deep under water, aimed on the map'],
+  ['ping', 'F', 'Active ping'], ['array', 'H', 'Towed sonar array'], ['quiet', 'Q', 'Silent running'], ['repair', '', 'Damage control. It starts by itself when something is damaged, then takes a minute to recharge'], ['blow', '⇧ Space', 'Emergency surface: Shift with Space'], ['plunge', '⇧ C', 'Emergency dive: Shift with C floods the ballast tanks and sinks to 150 m. Again levels off'],
 ];
 
 // What a destroyer has instead. Those without a key work by themselves
@@ -24,7 +24,7 @@ const FLEET = [
 ];
 const FLEET_ICONS = { bait: 'decoy', wping: 'ping', hawk: 'heli', ciws: 'guns', shield: 'icbm' };
 // What the radio buoy brings, in a short row of its own above the submarine's panel
-const AIR = [['buoy', '9', 'Radio buoy. Links you with aircraft while you are deeper than your mast reaches'], ['plane', '0', 'Radar plane, called to your buoy or to you'], ['heli', 'J', 'Submarine-hunting helicopter, sent to a spot on the map. J again moves it'], ['sam', 'K', 'Surface-to-air missile. Shift with K turns automatic fire on or off']];
+const AIR = [['buoy', 'R', 'Radio buoy. Links you with aircraft while you are deeper than your mast reaches'], ['plane', '0', 'Radar plane, called to your buoy or to you'], ['heli', 'J', 'Submarine-hunting helicopter, sent to a spot on the map. J again moves it'], ['sam', 'K', 'Surface-to-air missile. Shift with K turns automatic fire on or off']];
 
 const PLAN_BUTTON = { x: 30, y: 68, w: 138, h: 32 };
 const SCAN_BUTTON = { x: 30, y: 30, w: 138, h: 32 }; // on the large map
@@ -383,7 +383,7 @@ export class Hud {
       if (!up) if (pod) { g.strokeStyle = 'rgba(255,178,122,0.6)'; g.setLineDash([6, 6]); for (const r of [ROCKETS.minRange, ROCKETS.maxRange]) { g.beginPath(); g.arc(X(me.x), Y(me.z), r * s, 0, 7); g.stroke(); } g.setLineDash([]); g.strokeStyle = '#ffb27a'; g.fillStyle = 'rgba(255,178,122,0.18)'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), Math.max(7, (ROCKETS.spread + 14) * s), 0, 7); g.fill(); g.stroke(); g.lineWidth = 1; } else
       if (tom || cruise) { g.strokeStyle = '#ffb27a'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), 9, 0, 7); g.moveTo(X(x) - 14, Y(z)); g.lineTo(X(x) + 14, Y(z)); g.moveTo(X(x), Y(z) - 14); g.lineTo(X(x), Y(z) + 14); g.stroke(); g.lineWidth = 1; } else blast(x, z, false, deep);
       g.strokeStyle = 'rgba(255,255,255,0.5)'; g.setLineDash([4, 5]); g.beginPath(); g.moveTo(X(me.x), Y(me.z)); g.lineTo(X(x), Y(z)); g.stroke(); g.setLineDash([]);
-      g.fillStyle = 'rgba(4,14,20,0.78)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = near ? RED : deep ? '#9fd8ff' : '#ffb27a'; g.fillText(up ? 'Click to launch the SLBM at the orbital ship · 7 to cancel' : shoal ? 'The sea is too shallow there for the deep missile' : far ? (cruise ? `Too far. Cruise missiles reach ${km(MISSILE.maxRange)}` : `Too far. The canisters reach ${km(ROCKETS.maxRange)}`) : near ? `Too close to you. Pick a spot at least ${least} m away` : tom ? `Click to send a Tomahawk here, ${km(d)} away · M to cancel` : cruise ? `Click to send a cruise missile here, ${km(d)} away · 2 to cancel` : pod ? `Click to launch canisters here, ${km(d)} away · 8 to cancel` : deep ? `Click to launch the deep missile here, ${km(d)} away. It goes off at ${Math.round((floor - DEEPNUKE.spare) / 5) * 5} m · U to cancel` : `Click to launch the SLBM here, ${km(d)} away${this.shipAt ? ', or on the orbital ship' : ''} · 7 to cancel`, w / 2, w - 15);
+      g.fillStyle = 'rgba(4,14,20,0.78)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = near ? RED : deep ? '#9fd8ff' : '#ffb27a'; g.fillText(up ? 'Click to launch the SLBM at the orbital ship · 8 to cancel' : shoal ? 'The sea is too shallow there for the deep missile' : far ? (cruise ? `Too far. Cruise missiles reach ${km(MISSILE.maxRange)}` : `Too far. The canisters reach ${km(ROCKETS.maxRange)}`) : near ? `Too close to you. Pick a spot at least ${least} m away` : tom ? `Click to send a Tomahawk here, ${km(d)} away · M to cancel` : cruise ? `Click to send a cruise missile here, ${km(d)} away · 2 to cancel` : pod ? `Click to launch canisters here, ${km(d)} away · 7 to cancel` : deep ? `Click to launch the deep missile here, ${km(d)} away. It goes off at ${Math.round((floor - DEEPNUKE.spare) / 5) * 5} m · 9 to cancel` : `Click to launch the SLBM here, ${km(d)} away${this.shipAt ? ', or on the orbital ship' : ''} · 8 to cancel`, w / 2, w - 15);
     } else if (this.bigMap && me?.alive) { // the pointer. With the SeaScan switched on, a click sends it there
       const on = this.scanOn, x = X(this.mapAt.x), y = Y(this.mapAt.z), draw = (width, col) => { g.lineWidth = width; g.strokeStyle = col; g.beginPath(); if (on) g.arc(x, y, 7, 0, 7); for (const [i, j] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { g.moveTo(x + i * 4, y + j * 4); g.lineTo(x + i * 12, y + j * 12); } g.stroke(); };
       draw(3.4, 'rgba(4,14,20,0.7)'); draw(1.5, on ? '#ffe08a' : '#e9f1f3'); g.lineWidth = 1;
@@ -457,8 +457,8 @@ export class Hud {
   planButtons(me) {
     const P = this.plan, n = (k) => P.shots.filter((q) => q.k === k).length, off = this.off ?? [], list = [];
     if (!off.includes('missile')) list.push(['m', '2 · Cruise', `${n('m')} of ${this.planMost('m', me)}`, P.kind === 'm']);
-    if (!off.includes('icbm') && !off.includes('surface')) list.push(['n', '7 · SLBM', `${n('n')} of ${this.planMost('n', me)}`, P.kind === 'n']);
-    if (!off.includes('icbm') && !off.includes('deep')) list.push(['d', 'U · Deep SLBM', `${n('d')} of ${this.planMost('d', me)}`, P.kind === 'd']);
+    if (!off.includes('icbm') && !off.includes('surface')) list.push(['n', '8 · SLBM', `${n('n')} of ${this.planMost('n', me)}`, P.kind === 'n']);
+    if (!off.includes('icbm') && !off.includes('deep')) list.push(['d', '9 · Deep SLBM', `${n('d')} of ${this.planMost('d', me)}`, P.kind === 'd']);
     list.push(['sync', 'Y · Together', P.sync ? 'on' : 'off', P.sync], ['clear', 'Backspace', 'clear all', false], ['go', 'Enter', me.sp ? 'call it off' : 'start strike', false]);
     const all = this.r.map.width / this.dpr, w = Math.min(124, (all - 20) / list.length - 5), left = (all - list.length * (w + 5) + 5) / 2;
     return list.map(([id, a, b, lit], i) => ({ id, a, b, lit, x: left + i * (w + 5), y: 22, w, h: 42 }));
@@ -509,6 +509,11 @@ export class Hud {
     const R = WORLD.hardRadius, k = (R * 2) / (this.r.map.width / this.dpr) / this.mapZoom, A = this.mapAt, M = this.mapMid, half = (R / this.mapZoom) * 0.9;
     A.x = clamp(A.x + dx * k, -R * 0.98, R * 0.98); A.z = clamp(A.z + dy * k, -R * 0.98, R * 0.98);
     M.x = clamp(M.x, A.x - half, A.x + half); M.z = clamp(M.z, A.z - half, A.z + half); this.keepMap();
+  }
+  // Puts the pointer where the free cursor is
+  placePointer(px, py) {
+    const b = this.r.map.getBoundingClientRect(), R = WORLD.hardRadius, k = (R * 2) / b.width / this.mapZoom;
+    this.mapAt.x = clamp(this.mapMid.x + (px - b.left - b.width / 2) * k, -R * 0.98, R * 0.98); this.mapAt.z = clamp(this.mapMid.z + (py - b.top - b.height / 2) * k, -R * 0.98, R * 0.98);
   }
   // The wheel zooms in on whatever is under the pointer
   zoomMap(turn) {

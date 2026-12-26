@@ -9,6 +9,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0a1c26; }
 #view, #overlay { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #overlay, #hud { pointer-events: none; user-select: none; }
 svg { fill: currentColor; display: block; }
+/* While Ctrl is held the cursor is free, and these can be clicked */
+.free .slot:not(.own):not([data-w="repair"]), .free .telegraph span, .free .sidehint, .free canvas.map { pointer-events: auto; cursor: pointer; } .free canvas.map.large { cursor: crosshair; }
+.free .slot:not(.own):hover, .free .telegraph span:hover, .free .sidehint:hover, .free canvas.map:hover { outline: 2px solid var(--sea); }
 
 /* Menus */
 .busy { height: 4px; background: rgba(160, 205, 220, 0.16); overflow: hidden; margin-bottom: 14px; } .busy i { display: block; width: 34%; height: 100%; background: var(--sea); animation: busy 1.3s ease-in-out infinite alternate; }
@@ -126,21 +129,21 @@ canvas.depth { position: absolute; left: 14px; top: 50%; transform: translateY(-
 .slot svg { width: 34px; height: 34px; position: absolute; left: 18px; top: 16px; } .slot.ok { color: var(--ink); border-color: rgba(127, 227, 196, 0.55); }
 .slot .cool { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); } .slot kbd { position: absolute; left: 4px; top: 3px; font-size: 13px; padding: 0 4px; line-height: 16px; } .slot em { position: absolute; right: 6px; top: 2px; font-style: normal; font-weight: 700; font-size: 17px; } .slot kbd:empty { display: none; }
 .slot[data-w="repair"] em { font-size: 12px; } .slot.urge { border-color: var(--red); background: rgba(150, 34, 20, 0.7); }
-.slot:nth-child(8) { margin-right: 12px; } .slot .auto { display: none; position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 12px; line-height: 14px; color: var(--sea); } .slot.auto .auto { display: block; } .slot.out { color: #ffe08a; border-color: #ffe08a; }
+.slot:nth-child(9) { margin-right: 12px; } .slot .auto { display: none; position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 12px; line-height: 14px; color: var(--sea); } .slot.auto .auto { display: block; } .slot.out { color: #ffe08a; border-color: #ffe08a; }
 .air { position: absolute; right: -1px; bottom: calc(100% + 8px); display: flex; gap: 4px; } .air .slot { width: 43px; height: 50px; margin: 0; } .air .slot svg { width: 26px; height: 26px; left: 8px; top: 14px; } .air .slot.auto svg { top: 11px; }
 .air .slot kbd { left: 2px; top: 2px; font-size: 12px; line-height: 13px; padding: 0 3px; } .air .slot em { right: 4px; top: 0; font-size: 14px; } .air .slot .auto { bottom: 0; font-size: 11px; line-height: 13px; }
 .tubes { position: absolute; left: 5px; right: 5px; bottom: 5px; display: flex; gap: 3px; } .tubes i { flex: 1; height: 6px; background: linear-gradient(90deg, var(--amber) calc(var(--p, 0) * 100%), rgba(0, 0, 0, 0.55) 0); } .tubes i.ready { background: var(--sea); }
 /* On the bridge of a destroyer */
 .fleet, .craft svg:last-child, .bridge .craft svg:first-child, .bridge .weapons:not(.fleet), .bridge .air, .bridge .systems, .bridge canvas.depth, .bridge .sidehint, .bridge .big:nth-child(2) { display: none; }
 .bridge .fleet { display: flex; } .bridge .craft svg:last-child { display: block; } .craft svg { display: block; }
-.fleet .slot:nth-child(8) { margin: 0 0 0 12px; } .fleet .own { opacity: 0.8; }
+.fleet .slot:nth-child(8) { margin: 0 0 0 12px; } .fleet .slot:nth-child(9) { margin: 0; } .fleet .own { opacity: 0.8; }
 .hint { position: absolute; bottom: 106px; left: 50%; transform: translateX(-50%); font-size: 19px; white-space: nowrap; }
 canvas.map { position: absolute; right: 18px; bottom: 18px; width: min(270px, 30vh); aspect-ratio: 1; border: 1px solid rgba(190, 220, 230, 0.4); border-radius: 4px; }
 canvas.fall, .look { position: absolute; right: 18px; bottom: calc(26px + min(270px, 30vh)); width: min(270px, 30vh); height: 104px; border: 1px solid rgba(190, 220, 230, 0.4); border-radius: 4px; }
 .look { border-color: transparent; pointer-events: none; will-change: transform; } .look::before { content: ''; position: absolute; top: 17px; left: 50%; margin-left: -4px; border: 4px solid transparent; border-top: 6px solid #fff; border-bottom: 0; }
 canvas.map.large { width: min(660px, 66vh); right: 50%; bottom: 50%; transform: translate(50%, 50%); }
 .dead .ship, .dead .weapons, .dead canvas.depth, .dead canvas.fall, .dead .look, .dead .sidehint { display: none; }
-@media (max-width: 1800px) { .weapons { gap: 2px; left: calc(50% + 38px); } .slot { width: 56px; height: 62px; } .slot svg { left: 11px; top: 14px; } }
+@media (max-width: 1800px) { .weapons { gap: 2px; left: calc(50% + 38px); } .slot { width: 56px; height: 62px; } .slot svg { left: 11px; top: 14px; } .slot[data-w="blow"] kbd { left: 1px; padding: 0 1px; font-size: 11px; word-spacing: -2px; } }
 @media (max-width: 1080px) { canvas.map, canvas.fall, .look { width: 200px; } canvas.fall, .look { bottom: 226px; } .ship { width: 262px; } }
 @media (max-width: 1080px) { .air { gap: 2px; } .air .slot { width: 37px; } .air .slot svg { left: 5px; } }
 @media (max-width: 1540px) { .slot { width: 49px; } .slot svg { left: 7px; } }

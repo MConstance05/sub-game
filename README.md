@@ -26,10 +26,10 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | 3 | Drop a decoy (a burst of glowing pods that draws torpedoes away). Two are ready at a time, 3 seconds apart, and both are back 14 seconds after the last one |
 | 4 | Launch the SeaScan drone, then switch between it and your submarine. It maps the sea floor |
 | 5 | Drop a sonar mine. It pings when an enemy comes in range and explodes when they come within 70 m |
-| 7 | Aim the round's one SLBM (a nuclear missile) on the map, then click to launch it (30 m or shallower). It leaves 40 seconds later. Press 7 again to call it off |
-| U | The same with the round's one deep SLBM. It sinks to just above the sea floor and goes off there. It is deadly to submarines in the deep and does little near the surface, but its wave damages ships and shallow submarines close by |
-| 8 | Canister launcher, on the surface only: twelve explosive canisters at the locked target, or at a spot picked on the map, 250 to 1400 m away |
-| 9 | Release a radio buoy (150 m deep or shallower, 15 knots or slower). A cable joins you to it, which breaks if you go more than 800 m away or stay above 15 knots. It links you with your aircraft while you are deeper than 20 m. Shallower than that your own mast does |
+| 7 | Canister launcher, on the surface only: twelve explosive canisters at the locked target, or at a spot picked on the map, 250 to 1400 m away |
+| 8 | Aim the round's one SLBM (a nuclear missile) on the map, then click to launch it (30 m or shallower). It leaves 40 seconds later. Press 8 again to call it off |
+| 9 | The same with the round's one deep SLBM. It sinks to just above the sea floor and goes off there. It is deadly to submarines in the deep and does little near the surface, but its wave damages ships and shallow submarines close by |
+| R | Release a radio buoy (150 m deep or shallower, 15 knots or slower). A cable joins you to it, which breaks if you go more than 800 m away or stay above 15 knots. It links you with your aircraft while you are deeper than 20 m. Shallower than that your own mast does |
 | 0 | Call the radar plane. It circles your buoy for five minutes and shows ships, missiles, aircraft and submarines down to 50 m |
 | J | Call the helicopter to a spot on the map. It hunts for two minutes with a dipping sonar, drops homing torpedoes on what it finds and fires Hellfires at what is on the surface. J again moves it. The next one takes five minutes |
 | K | Fire a surface-to-air missile at an enemy aircraft you can see (60 m or shallower) |
@@ -42,9 +42,10 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | Q | Silent running on or off: heard from half as far, but 1/3 speed at most, no reloading and no repairs |
 | W, A, S, D or arrow keys | Steer the torpedo you are watching (W up, S down) while its wire holds, which is 800 m at most, or right-click a spot on the large map. Otherwise they steer the submarine |
 | H | Towed sonar array out or in. It hears further, but slows you down. Again while it comes in: cut it loose |
-| B | Emergency surface |
-| L | Emergency dive to 150 m |
+| Shift with Space | Emergency surface |
+| Shift with C | Emergency dive to 150 m |
 | M | Large map, the mouse wheel zooms. Amber lines show the direction of what you hear; where lines from different places cross is the enemy. Hold the wheel button to move it. Press 4 or the button on the map to switch the SeaScan on, then click where to send it, or hold Shift and click several places to give it a route |
+| Hold Ctrl | Free the cursor to click the buttons, the speeds and the map |
 | Esc | Menu |
 
 ### Your own match
