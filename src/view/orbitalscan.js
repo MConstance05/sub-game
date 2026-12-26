@@ -6,16 +6,19 @@ import { SHIP, CLOUD } from './orbitalship.js';
 import { ORBITAL } from '../sim/constants.js';
 
 export const BEAMS = 8, SCAN_DEPTH = ORBITAL.sees; // walls at once, and metres down that the light reaches
-const MOUTH = '60.0'; // half the width of a wall where it leaves the ship, metres
 
 const u = {
   uBeamA: { value: Array.from({ length: BEAMS }, () => new THREE.Vector4()) }, // middle x, z, and the way the wall runs: x, z
   uBeamB: { value: Array.from({ length: BEAMS }, () => new THREE.Vector4(1, 0, 0, 0)) }, // half its length, brightness, seed, how far it has dropped into place (0 to 1)
-  uCount: { value: 0 }, uShip: { value: new THREE.Vector3() },
+  uCount: { value: 0 }, uShip: { value: new THREE.Vector3() }, uArm: { value: new THREE.Vector2(16, 0) }, // the point between the two lamps under the ship, and from there to one of them: x, z
   uBang: { value: new THREE.Vector2(0, 0) }, // the shock front in the water: how far it has come, how bright
   uFire: { value: new THREE.Vector4(0, 0, 0, 1) }, uFireCol: { value: new THREE.Vector4(1, 0.7, 0.3, 0) }, // the fireball: where, its radius; its colour and how much light it gives
 };
 export const lightUniforms = u;
+
+// Every wall hangs between the two lamps under the ship and opens out to its line on the sea, so both its edges start in a lamp and leave it at their own angle.
+// Which way it runs k of the way up, from its middle to its edge, in metres
+const SPAN = 'vec2 span(vec4 a, float H, float k) { return mix(a.zw * H, uArm * (dot(a.zw, uArm) < 0.0 ? -1.0 : 1.0), k); }';
 
 // x: the light between the lines, y: the lines themselves. a: metres along the wall from its middle, m: metres to a pixel
 const WALL = /* glsl */ `
@@ -36,16 +39,17 @@ const WALL = /* glsl */ `
   vec3 glow(vec2 k) { return vec3(0.006, 0.086, 0.350) * k.x + vec3(0.035, 0.135, 0.130) * k.x * k.x + vec3(0.36, 0.72, 0.90) * k.y + vec3(0.24, 0.18, 0.10) * k.y * k.y; }`;
 
 function wallMesh() {
-  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = 0;
+  const g = new THREE.InstancedBufferGeometry(); const at = [], idx = [], N = 28, X = [-2, ...Array.from({ length: 17 }, (_, i) => i / 8 - 1), 2], C = X.length; for (let r = -1; r <= N; r++) for (const x of X) at.push(x, r < 0 ? -1 : 1 - (1 - r / N) ** 2.6, 0); for (let r = 0; r <= N; r++) for (let c = 0; c < C - 1; c++) { const n = r * C + c; idx.push(n, n + 1, n + C + 1, n, n + C + 1, n + C); } // rows, closest together near the ship, where it turns from the line of the lamps to its own, and columns, one along each edge, so that its lines stay straight there. 2 is the soft rim outside the edge
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(idx); g.instanceCount = 0;
   g.setAttribute('which', new THREE.InstancedBufferAttribute(Float32Array.from({ length: BEAMS }, (_, i) => i), 1));
   const o = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: { ...shared, ...u }, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    vertexShader: /* glsl */ `attribute float which; uniform vec4 uBeamA[${BEAMS}], uBeamB[${BEAMS}]; uniform vec3 uShip; varying vec3 vW; varying float vA, vUp, vNear; flat varying int vI;
-      void main() { int i = int(which); vI = i; vec4 a = uBeamA[i], b = uBeamB[i]; float side = position.x * (1.0 + 50.0 / b.x), y = mix(-${SCAN_DEPTH}.0, uShip.y, position.y), k = clamp(y / max(uShip.y, 1.0), 0.0, 1.0), thin = mix(1.0, min(1.0, ${MOUTH} / b.x), k); // it comes out from under the ship and spreads down to its line on the sea
-        vec2 c = mix(a.xy, uShip.xz, k); vA = side * b.x; vUp = position.y; vNear = thin; vW = vec3(c.x + a.z * side * b.x * thin, y, c.y + a.w * side * b.x * thin); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
-    fragmentShader: /* glsl */ `varying vec3 vW; varying float vA, vUp, vNear; flat varying int vI; uniform vec3 uShip, uEye; uniform float uUnder, uSee, uScale; ${WALL} ${CLOUD}
+    vertexShader: /* glsl */ `attribute float which; uniform vec4 uBeamA[${BEAMS}], uBeamB[${BEAMS}]; uniform vec3 uShip; uniform vec2 uArm; varying vec3 vW; flat varying int vI; ${SPAN}
+      void main() { int i = int(which); vI = i; vec4 a = uBeamA[i], b = uBeamB[i]; float k = max(position.y, 0.0); vec2 p = mix(a.xy, uShip.xz, k) + span(a, b.x, k) * (abs(position.x) > 1.5 ? sign(position.x) * (1.0 + 50.0 / b.x) : position.x);
+        vW = vec3(p.x, position.y < 0.0 ? -${SCAN_DEPTH}.0 : k * uShip.y, p.y); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
+    fragmentShader: /* glsl */ `varying vec3 vW; flat varying int vI; uniform vec3 uShip, uEye; uniform vec2 uArm; uniform float uUnder, uSee, uScale; ${WALL} ${CLOUD} ${SPAN}
       void main() {
-        vec4 b = uBeamB[vI], A = uBeamA[vI]; float k0 = clamp(vW.y / max(uShip.y, 1.0), 0.0, 1.0), a = dot(vW.xz - mix(A.xy, uShip.xz, k0), A.zw) / mix(1.0, min(1.0, ${MOUTH} / b.x), k0), m = min(fwidth(a) * 0.75, 40.0), // worked out here, so that the lines stay straight
+        vec4 b = uBeamB[vI], A = uBeamA[vI]; float k0 = clamp(vW.y / max(uShip.y, 1.0), 0.0, 1.0); vec2 S = span(A, b.x, k0); float wide = dot(S, S), a = dot(vW.xz - mix(A.xy, uShip.xz, k0), S) * b.x / wide, m = min(fwidth(a) * 0.75, 40.0 * b.x / sqrt(wide)), // worked out here, so that the lines stay straight
           far = distance(vW, cameraPosition); vec3 ray = (vW - cameraPosition) / far;
         vec2 k = wall(a, b, m, uTime); float up = clamp(vW.y / uShip.y, 0.0, 1.0);
         if (uUnder > 0.5) { // from below: shafts that fade to nothing at the depth the light reaches, with no edge there
@@ -56,7 +60,7 @@ function wallMesh() {
         float drop = smoothstep(-0.05, 0.0, b.w - (1.0 - up)); // it comes down from the ship
         float mist = 0.78 + 0.5 * texture2D(uNoise, vec2(a / 900.0 + b.z, vW.y / 1300.0 - uTime * 0.004)).r, low = exp(-vW.y / 34.0) * 0.45; // thin cloud in it, and brighter just above the water
         k.x *= mist * mix(1.0, 0.42, smoothstep(0.02, 0.9, up)) + low; float px = far / uScale, foot = gauss(vW.y - 1.2, 0.8 + px * 1.1); k.y = k.y * (mix(1.0, 0.75, up) + low + 0.9 * exp(-max(vW.y, 0.0) / (3.0 + px * 4.0))) + foot * (0.80 + 0.30 * k.y) * step(abs(a), b.x) + exp(-max(vW.y, 0.0) / (4.0 + px * 6.0)) * k.x * 0.10; // the foot of the wall burns brightest, most of all under each line
-        k *= mix(1.0, 0.4, cloudAt(ray) * smoothstep(0.35, 1.0, up)) * mix(1.0, 0.50, smoothstep(0.25, 0.85, up)); k.x *= 1.0 - 0.35 * smoothstep(0.5, 1.0, up); // through the clouds in front of it, and paler with the height
+        k *= mix(1.0, 0.4, cloudAt(ray) * smoothstep(0.35, 1.0, up)) * mix(1.0, 0.50, smoothstep(0.25, 0.85, up)); k.x *= 1.0 - 0.35 * smoothstep(0.5, 1.0, up); k.y *= 1.0 + 1.1 * smoothstep(0.80, 1.0, up); // through the clouds in front of it, and paler with the height, but as bright as the lamps where it leaves them
         k *= exp(-pow(far * 0.000115, 2.0)) * drop;
         gl_FragColor = vec4(glow(k) * b.y, clamp(k.x * 0.40 + k.y * 0.5, 0.0, 0.66) * b.y); }`,
   }));
@@ -129,10 +133,10 @@ export function createScan(scene, ocean, seabed) {
   return {
     all,
     // beams: [{ x, z, a, l, p, s }]: middle, the way it runs (radians from x towards z), half its length in metres, brightness 0 to 1, any number that tells it apart, and optionally d: 0 to 1, how far down from the ship it has come
-    set(beams, ship, tint, under, eye, evening = 0, hull = ship, shown = 0) {
+    set(beams, ship, tint, under, eye, evening = 0, hull = ship, shown = 0, arm = null) {
       const G = gloom.material.uniforms, F = u.uFire.value; G.uGloom.value = evening; at.set(F.x - eye.x, F.y - eye.y, F.z - eye.z).normalize(); G.uWarm.value.set(at.x, at.y, at.z, u.uFireCol.value.w); gloom.visible = evening > 0.01 && !under; afire.visible = gloom.visible && u.uFireCol.value.w > 0.005; at.copy(hull).sub(eye).normalize(); G.uBack.value.set(at.x, at.y, at.z, shown);
       const n = Math.min(BEAMS, beams.length); let on = 0; for (let i = 0; i < n; i++) { const b = beams[i]; u.uBeamA.value[i].set(b.x, b.z, Math.cos(b.a), Math.sin(b.a)); u.uBeamB.value[i].set(Math.max(1, b.l), b.p, (b.s ?? i) * 0.618 + 1.3, b.d ?? 1); on = Math.max(on, b.p); }
-      u.uCount.value = n; u.uShip.value.copy(ship); const fire = u.uFireCol.value.w > 0.001;
+      u.uCount.value = n; u.uShip.value.copy(ship); if (arm) u.uArm.value.set(arm.x, arm.z); const fire = u.uFireCol.value.w > 0.001;
       walls.geometry.instanceCount = n; walls.visible = on > 0.002; sea.visible = walls.visible || fire; for (const o of land) o.visible = walls.visible || (fire && (!under || u.uBang.value.y > 0.004));
       sea.geometry = ocean.geometry; sea.position.set(eye.x, 0, eye.z); // where the sea will be in this frame
       shared.uDusk.value.copy(tint); dusk.visible = tint.r + tint.g + tint.b < 2.985;

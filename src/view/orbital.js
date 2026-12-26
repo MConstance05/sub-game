@@ -18,7 +18,7 @@ const DUSK = [0.130, 0.185, 0.228], WARM = [0.64, 0.40, 0.24];
 export function createOrbitalView({ scene, terrain, ocean, seabed }) {
   const ship = createOrbitalShip(), missile = createOrbitalMissile(), scan = createScan(scene, ocean, seabed), strike = createStrike(scene, terrain), wreck = createWreck(scene, terrain), guard = createGuard(scene), lamp = new THREE.PointLight(0xffb060, 0, 5200, 1.0); // the lamp lights ships and boats
   ship.visible = missile.visible = false; scene.add(ship, missile, lamp);
-  const tips = new THREE.Vector3(), tint = new THREE.Color(1, 1, 1), fire = { at: new THREE.Vector3(), r: 1, k: 0, col: new THREE.Color() }, aim = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  const tips = new THREE.Vector3(), arm = new THREE.Vector3(), tint = new THREE.Color(1, 1, 1), fire = { at: new THREE.Vector3(), r: 1, k: 0, col: new THREE.Color() }, aim = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   let shown = 0, dusk = 0, power = 0, falling = 0, spread = 0, last = [], look = null, wasUnder = false, before_ = -1; // before_: the wreck's seconds at the last frame
   // With the lens half under water the game draws the scene twice, once in air and once in water, and everything here has to suit the one being drawn
   const before = scene.onBeforeRender; scene.onBeforeRender = function (...a) { before.apply(this, a); const under = shared.uUnder.value > 0.5; if (look && under !== wasUnder) look(under, 0, a[2]); };
@@ -34,7 +34,7 @@ export function createOrbitalView({ scene, terrain, ocean, seabed }) {
       const lit = of?.sheets ?? [], on = lit.length > 0, blast = strike.state.on, t = strike.state.t + dt; spread = on ? ease(spread, 1, 0.12) : Math.max(0, spread - dt / 0.7); power = on ? ease(power, 1, 0.12) : spread > 0 ? power : ease(power, 0, 0.09); const wide = spread * spread * (3 - 2 * spread); // when it stops, the walls draw in to the twin beams, and those go dark last
       guard.set(of?.shots, s?.h ?? of?.wreck?.h ?? 0);
       dusk = ease(dusk, s || w || (blast && t < 6) ? MOOD.dusk : 0, s || w ? 2.5 : 5);
-      ship.updateMatrixWorld(); tips.set(...SHIP.prong).applyMatrix4(ship.matrixWorld); if (on) last = lit;
+      ship.updateMatrixWorld(); tips.set(...SHIP.prong).applyMatrix4(ship.matrixWorld); arm.setFromMatrixColumn(ship.matrixWorld, 0).multiplyScalar(SHIP.lamp); if (on) last = lit;
       const beams = power > 0.01 && wide > 0.02 ? last.map(([a, b, c, d], i) => ({ x: (a + c) / 2, z: (b + d) / 2, a: Math.atan2(d - b, c - a), l: Math.max(Math.hypot(c - a, d - b) / 2 * wide, 4), p: power * Math.min(1, wide * 3) * (0.96 + 0.04 * Math.sin(time * 31 + i)), s: i + 1 })) : [];
       const m = of?.drop; if (m) { falling += dt; aim.set(missile.position.x - m.x, missile.position.y - m.y, missile.position.z - m.z); if (falling > dt * 1.5 && aim.y > 0.01) missile.quaternion.setFromUnitVectors(UP, aim.normalize()); else if (falling <= dt * 1.5) missile.quaternion.identity(); missile.position.set(m.x, m.y, m.z); // nose along the way it falls
       missile.userData.set(falling, 1); } else falling = 0;
@@ -45,7 +45,7 @@ export function createOrbitalView({ scene, terrain, ocean, seabed }) {
         let near = 1e9; for (const b of beams) { const cx = Math.cos(b.a), cz = Math.sin(b.a), along = Math.max(-b.l, Math.min(b.l, (camera.position.x - b.x) * cx + (camera.position.z - b.z) * cz)), x = b.x + cx * along, z = b.z + cz * along, d = Math.hypot(camera.position.x - x, camera.position.z - z); if (d < near) { near = d; lamp.position.set(x, under ? -6 : 26, z); } }
         lamp.color.setRGB(0.16, 0.50, 1.0, THREE.LinearSRGBColorSpace); lamp.intensity = power * (under ? 500 : 3600) * Math.exp(-near / 260); }
       const iris = blast ? 0.30 * soft(0.9, 2.2, t) * (1 - soft(4.5, 10, t)) * (0.4 + 0.6 * dusk) * (1 - 0.85 * strike.state.inside) : 0, warm = blast ? Math.exp(-((t / 1.05) ** 1.5)) : 0; tint.setRGB(...[0, 1, 2].map((i) => { const k = DUSK[i] + (WARM[i] - DUSK[i]) * warm + (blast ? [0.25, 0.15, 0.055][i] * fire.k * soft(5, 10, t) : 0); return (1 + (k - 1) * dusk) * (1 - iris) * (1 + (w ? 2.6 * Math.exp(-((ws / 0.45) ** 1.2)) : 0)); }), THREE.LinearSRGBColorSpace);
-      scan.set(beams, tips, tint, under, camera.position, dusk, ship.position, shown); };
+      scan.set(beams, tips, tint, under, camera.position, dusk, ship.position, shown, arm); };
       look(under, dt, camera);
     },
     strikeAt(x, y, z) { strike.start(x, y, z); falling = 0; },

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { shared } from './water.js';
 import { billows } from './nuclear.js';
 
-export const SHIP = { scale: 105, height: 3000, exit: [0.92, -0.25, 0.35], prong: [0, -1.82, 1.36] }; // metres to a unit, metres above the sea, and where the light leaves it (in units)
+export const SHIP = { scale: 105, height: 3000, exit: [0.92, -0.25, 0.35], prong: [0, -1.80, 1.36], lamp: 0.145 }; // metres to a unit, metres above the sea, where the missile leaves it, the point between the two lamps of the scanning light, and how far each is to the side of that (in units)
 
 let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), mix = (a, b, t) => a + (b - a) * t;
 
@@ -97,15 +97,15 @@ export { CLOUD, AIR };
 
 let made = null; const model = () => (made ??= shape());
 
-// The light as it leaves the ship: a pair of hard beams from the tips of the prongs, and a fainter curtain on either side from the roots of the wings
+// The two lamps the scanning light comes out of, at the tips of the prongs: a small hot point in a soft glow. The walls of light in orbitalscan.js start in them
 function rays(pick, own) {
-  const g = new THREE.BufferGeometry(), at = [], q = [], k = [], idx = [], [px, py, pz] = SHIP.prong, put = (x, y, z, x2, kind) => { const n = at.length / 3; for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { at.push(kind ? (u < 0 ? x : x2) : x, y - v * 1.7, z); q.push(u, v); k.push(kind); } idx.push(n, n + 1, n + 2, n, n + 2, n + 3); };
-  for (const s of [-1, 1]) { const x = Math.max(Math.abs(px), 0.15) * s; put(x - 0.035, py, pz, 0, 0); put(x + 0.035, py, pz, 0, 0); put(x * 1.3, py + 1.0, pz - 0.05, s * 0.62, 1); }
-  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('q', new THREE.Float32BufferAttribute(q, 2)); g.setAttribute('kind', new THREE.Float32BufferAttribute(k, 1)); g.setIndex(idx);
+  const g = new THREE.BufferGeometry(), at = [], q = [], idx = [], [px, py, pz] = SHIP.prong;
+  for (const s of [-1, 1]) { const n = at.length / 3; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { at.push(px + s * SHIP.lamp, py, pz); q.push(u, v); } idx.push(n, n + 1, n + 2, n, n + 2, n + 3); }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('q', new THREE.Float32BufferAttribute(q, 2)); g.setIndex(idx);
   const o = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...pick, ...own, uPx: shared.uScale }, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending,
-    vertexShader: 'attribute vec2 q; attribute float kind; varying vec2 vQ; varying float vK, vC; varying vec3 vW; uniform float uPx, uSpread; void main() { vQ = q; vK = kind; vec3 p0 = position; if (kind > 0.5 && q.x > 0.0) p0.x = mix(sign(p0.x) * 0.195, p0.x, uSpread); vec4 w = modelMatrix * vec4(p0, 1.0); if (kind < 0.5) { vec3 e = w.xyz - cameraPosition, r = normalize(cross(e, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 0.0)); float far = length(e), real = 2.2, big = max(real, far / uPx * 0.9); vC = real / big; w.xyz += r * q.x * big * 5.0; } else vC = 1.0; vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `varying vec2 vQ; varying float vK, vC; varying vec3 vW; uniform float uShow, uPower, uUnder, uSpread; ${CLOUD} ${AIR} void main() { if (uUnder > 0.5) discard; float down = smoothstep(0.0, 0.01, vQ.y) * (1.0 - smoothstep(0.35, 1.0, vQ.y)), x = abs(vQ.x); vec3 c = vK < 0.5 ? vec3(0.62, 0.86, 1.0) * exp(-pow(abs(x), 2.0) * 30.0) * sqrt(vC) * 0.85 + vec3(0.05, 0.22, 0.55) * exp(-x * 4.5) * (1.0 - x) * 0.8 * vC : vec3(0.06, 0.20, 0.50) * (0.30 + 0.18 * sin(vQ.x * 9.0 + 1.0) * sin(vQ.x * 23.0)) + vec3(0.40, 0.66, 0.95) * smoothstep(0.955, 0.985, vQ.x); if (vK > 0.5) c *= min(1.0, uSpread * 2.5); gl_FragColor = vec4(c * down * uShow * uPower * (1.0 - 0.75 * cloudAt(normalize(vW - cameraPosition))) * (1.0 - 0.6 * air(vW)), 1.0); }` }));
-  o.frustumCulled = false; o.renderOrder = 8.12; return o;
+    vertexShader: 'attribute vec2 q; varying vec2 vQ; varying vec3 vW; uniform float uPx; void main() { vQ = q; vec4 w = modelMatrix * vec4(position, 1.0); vec3 e = w.xyz - cameraPosition; float far = length(e); e /= far; vec3 r = normalize(cross(e, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 0.0)), u = cross(r, e); w.xyz += (r * q.x + u * q.y) * max(30.0, far / uPx * 9.0) - e * 12.0; vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `varying vec2 vQ; varying vec3 vW; uniform float uShow, uPower, uUnder; ${CLOUD} void main() { float r = length(vQ); if (uUnder > 0.5 || r > 1.0) discard; float e = (1.0 - r) * (1.0 - r); vec3 c = vec3(0.70, 0.90, 1.0) * exp(-pow(abs(r), 2.0) * 90.0) * 1.1 + vec3(0.12, 0.38, 0.75) * exp(-r * 7.0) * e * 0.9; gl_FragColor = vec4(c * uShow * uPower * (1.0 - 0.6 * cloudAt(normalize(vW - cameraPosition))), 1.0); }` }));
+  o.frustumCulled = false; o.renderOrder = 8.21; return o;
 }
 
 const pick = { uNoise: shared.uNoise, uTime: shared.uTime, uFog: shared.uFog, uFogDensity: shared.uFogDensity, uSun: shared.uSun, uUnder: shared.uUnder };
@@ -113,8 +113,8 @@ export const plain = () => ({ uShow: { value: 1 }, uPower: { value: 0 }, uSpread
 export const hullShape = () => model().hull;
 
 // The hull, whole or damaged. All pieces use the same program
-export function createHull(own) {
-  const body = new THREE.Mesh(model().hull, new THREE.ShaderMaterial({
+export function createHull(own, shape = model().hull) {
+  const body = new THREE.Mesh(shape, new THREE.ShaderMaterial({
     uniforms: { ...pick, ...own }, transparent: true, side: THREE.DoubleSide, toneMapped: false,
     vertexShader: 'attribute float tone; varying vec3 vP, vN, vW; varying float vT; void main() { vP = position; vT = tone; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: /* glsl */ `varying vec3 vP, vN, vW; varying float vT; uniform vec3 uFog, uSun; uniform float uShow, uPower, uUnder, uDusk; uniform vec3 uGlow; uniform float uFogDensity, uCold; ${CLOUD} ${AIR} ${HURT}
