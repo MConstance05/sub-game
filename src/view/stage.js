@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { coarseness } from './coarse.js';
 import { createTowed, createBait, createTether } from './guards.js';
 import { SUB, ROCKETS, HELI, WARSHIP, TOMAHAWK, MISSILE, clamp, wrapAngle, TIDE, tideAt } from '../sim/constants.js';
+import { daytime } from './day.js';
 import { daylight, shared, SUN, waveHeight, createSky, createOcean, createSnow, createShafts, greatAt, GREAT } from './water.js';
 import { createSeabed } from './seabed.js';
 import { hullPoint } from './hull.js';
@@ -102,7 +103,7 @@ export class Stage {
   makeEnvironment() {
     // Reflections come from the same sky the player sees
     const s = new THREE.Scene();
-    shared.uUnder.value = 0;
+    shared.uUnder.value = 0; daytime(null);
     shared.uFog.value.setRGB(...ABOVE.fog, THREE.LinearSRGBColorSpace);
     s.add(createSky());
     const pm = new THREE.PMREMGenerator(this.renderer);
@@ -874,7 +875,7 @@ export class Stage {
     this.under = this.camera.position.y < waveHeight(this.camera.position.x, this.camera.position.z, this.time);
     this.waterline.update(dt, this.camera, this.time, (up) => this.crossed(up));
     this.light(); { const n = this.deepNuke, was = n.on ? n.t : -1; n.update(dt, this.camera, this.under); if (n.on) for (const [what, at] of [['strike', n.striking], ['burst', n.surfacing]]) if (was < at && n.t >= at) this.onDeep?.(what, n.at); }
-    this.orbital.update(dt, state?.ob, state?.now ?? 0, this.time, this.camera, this.under, { low: 0.3, medium: 0.65, high: 1 }[this.quality] ?? 0.65, fx.blaze());
+    this.orbital.update(dt, state?.ob, state?.now ?? 0, this.time, this.camera, this.under, { low: 0.3, medium: 0.65, high: 1 }[this.quality] ?? 0.65, fx.blaze(), this.night);
     this.torches.update(dt, this.camera, this.under, (x, z) => waveHeight(x, z, this.time));
     fx.update(dt, this.renderer.domElement.height, this.camera.fov, this.under, { low: 22, medium: 32, high: 44 }[this.quality] ?? 32);
     this.surf(dt);
@@ -1066,23 +1067,31 @@ export class Stage {
     // The light follows the depth of the boat, or of whatever the kill cam follows, not of the camera
     const k0 = this.kill, eye = k0 ? (this.killFrom?.held && k0.over && this.doomed ? this.breakup.middle(this.doomed, (this.tmp5 ??= new THREE.Vector3())) : (this.killFrom?.held && k0.prey) || k0.last) : this.chase ?? (this.scan && this.scan.f >= 1 ? this.scan : null) ?? this.eyeAt;
     if (eye) shared.uEye.value.set(eye.x, eye.y, eye.z); else shared.uEye.value.copy(c);
-    const light = under ? daylight(shared.uEye.value.y) : 1, k = 1 - light;
+    const day = daytime(this.clock ?? null), dim = day.fixed ? 1 : day.level; // clock: seconds into the round when the day goes by, otherwise null
+    const light = under ? daylight(shared.uEye.value.y) * dim : 1, k = 1 - daylight(under ? shared.uEye.value.y : 0);
+    this.night = clamp((0.62 - dim) / 0.35, 0, 1);
     shared.uLight.value = light;
     // How far you can see: about 600 m near the surface, easing down to a small pool of light in the dark
     shared.uSee.value = (k0 || this.chase ? 230 : this.scan?.f >= 1 ? 150 : 110) + 500 * light;
     const a = under ? SHALLOW : ABOVE, b = under ? DEEP : ABOVE;
     lerp3(shared.uFog.value, a.fog, b.fog, k);
     lerp3(shared.uUp.value, a.up, b.up, k);
+    if (!day.fixed) { // the sea is lit by the same sky
+      if (under) for (const u of [shared.uFog.value, shared.uUp.value]) { u.r *= 0.12 + 0.88 * day.air[0]; u.g *= 0.12 + 0.88 * day.air[1]; u.b *= 0.12 + 0.88 * day.air[2]; }
+      else { shared.uFog.value.setRGB(...day.hor, THREE.LinearSRGBColorSpace); shared.uUp.value.setRGB(...day.mid, THREE.LinearSRGBColorSpace); }
+    }
+    shared.uAir.value.set(...(under ? [1, 1, 1] : day.air)); this.sun.position.copy(SUN);
     // three.js mixes fog in after colour conversion, so hand it the matching linear colour
     this.scene.fog.color.copy(shared.uFog.value).convertSRGBToLinear();
     const density = under ? 0.0029 + 0.0007 * k : 0.00024;
     this.scene.fog.density = shared.uFogDensity.value = density;
-    this.sun.intensity = under ? 3.9 * light : 3.1;
-    this.sun.color.set(under ? 0xb4e6e4 : 0xfff0d8);
-    this.sky.intensity = under ? 1.95 - 0.1 * light : 1.0;
+    this.sun.intensity = under ? 3.9 * light : day.power;
+    if (under) this.sun.color.set(0xb4e6e4); else this.sun.color.setRGB(...day.sun, THREE.LinearSRGBColorSpace);
+    this.sky.intensity = under ? (1.95 - 0.1 * light) * (0.35 + 0.65 * dim) : day.amb;
     this.sky.color.set(under ? 0x6cc3d4 : 0xbfd8ee);
     this.sky.groundColor.set(under ? 0x1a4450 : 0x3a4238);
-    this.scene.environmentIntensity = under ? 0.03 + 0.25 * light : 0.4;
+    if (!under && !day.fixed) { const c = this.sky.color; c.r *= day.air[0]; c.g *= day.air[1]; c.b *= day.air[2]; this.sky.groundColor.multiplyScalar(dim); }
+    this.scene.environmentIntensity = under ? 0.03 + 0.25 * light : 0.4 * (0.2 + 0.8 * dim);
     this.renderer.toneMappingExposure = 1.05;
     this.ocean.position.set(c.x, 0, c.z);
     this.shafts.userData.update(c);

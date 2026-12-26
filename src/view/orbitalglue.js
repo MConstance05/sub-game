@@ -11,9 +11,9 @@ export function createOrbital({ scene, terrain, ocean, seabed }) {
   return {
     view,
     // `ob` as in a snapshot, `now` the time on the host
-    update(dt, ob, now, time, camera, under, detail, blaze) { // blaze: the light of a nuclear blast, if there is one
+    update(dt, ob, now, time, camera, under, detail, blaze, night = 0) { // blaze: the light of a nuclear blast, if there is one. night: 0 by day to 1, how much of it can be seen on the sea without the ship's own dusk
       const w = ob?.w, shots = ob?.sh?.map((q) => ({ ...q, s: now - q.at })); wreck = w && now >= w.at ? { ...w, s: now - w.at } : null;
-      if (!ob) { view.update(dt, time, camera, under, none, detail); return; }
+      if (!ob) { view.update(dt, time, camera, under, { ...none, blaze, night }, detail); return; }
       const f = ob.m && fallAt(ob.m, now); let drop = null;
       if (f?.k > 0) { // out of the ring, and then to the place it was sent to
         const c = Math.cos(ob.h), s = Math.sin(ob.h), left = Math.max(0, 1 - f.k * 2) ** 2; drop = { x: f.x + (c * EXIT[0] - s * EXIT[2]) * left, y: f.y + EXIT[1] * (1 - f.k), z: f.z + (s * EXIT[0] + c * EXIT[2]) * left, k: f.k };

@@ -79,7 +79,7 @@ export class Room {
 
   roster() { return this.players.map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, kills: p.kills, online: !!p.conn, ...(p.craft && { craft: p.craft }) })); }
   sendLobby() { this.broadcast({ t: 'lobby', code: this.code, host: this.hostId, wins: this.wins, phase: this.phase, rules: this.rules, limited: this.rules ? this.rules.limited : this.limited, players: this.roster() }); }
-  roundMessage() { return { t: 'round', n: this.round, wins: this.wins, practice: this.practice, ffa: !!this.ffa, war: this.war, custom: this.custom, off: this.custom ? this.rules.off : [], players: this.roster(), targets: this.bots.map(({ id, name, color }) => ({ id, name, color, score: this.botScore.get(id) ?? 0 })), botWins: this.botWins }; }
+  roundMessage() { return { t: 'round', n: this.round, wins: this.wins, practice: this.practice, ffa: !!this.ffa, war: this.war, custom: this.custom, off: this.custom ? this.rules.off : [], day: !!this.custom && this.rules.day && !this.rules.orbital, players: this.roster(), targets: this.bots.map(({ id, name, color }) => ({ id, name, color, score: this.botScore.get(id) ?? 0 })), botWins: this.botWins }; }
 
   handle(p, m) {
     const isHost = p.id === this.hostId;

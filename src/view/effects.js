@@ -89,7 +89,7 @@ export function createEffects(scene, terrain) {
         if (vK > 5.5 && vK < 6.5) { vA *= clamp(gl_PointSize / 1.6, 0.6, 1.0); gl_PointSize = max(gl_PointSize, 1.6); vA *= 0.3 + 0.7 * smoothstep(10.0, 130.0, vD); }
       }`,
     fragmentShader: /* glsl */ `
-      varying float vA, vK, vT, vD, vS, vM, vSoot, vFlat, vFar, vLit; uniform vec3 uFog; uniform float uFogDensity, uLight, uUnder; uniform sampler2D uNoise, uFizz;
+      varying float vA, vK, vT, vD, vS, vM, vSoot, vFlat, vFar, vLit; uniform vec3 uFog, uAir; uniform float uFogDensity, uLight, uUnder; uniform sampler2D uNoise, uFizz;
       void main() {
         vec2 q = gl_PointCoord - 0.5; q.y /= vFlat; float d = length(q) * 2.0; if (d > 1.0) discard;
         vec3 c; float a;
@@ -144,6 +144,7 @@ export function createEffects(scene, terrain) {
         }
         if (vK < 0.5 || vK > 6.5) c *= 0.1 + 0.9 * max(uLight, vLit); else if (vK > 4.5) c *= 0.45 + 0.55 * max(uLight, vLit);
         c *= mix(vec3(1.0), vec3(0.42, 0.88, 1.0), min(1.0, vLit * 1.5) * (1.0 - uLight));
+        if (vK < 2.5 || vK > 3.5) c *= uAir; // fire gives its own light
         float f = exp(-pow(vD * uFogDensity, 2.0));
         gl_FragColor = vec4(mix(uFog, c, f) * vM, a * vA * (0.25 + 0.75 * f) * min(1.0, vM * 1.6));
       }`,
@@ -213,12 +214,12 @@ export function createEffects(scene, terrain) {
         vec4 mv = modelViewMatrix * vec4(p, 1.0); vN = normalize(normalMatrix * n); vV = normalize(-mv.xyz); vF = -mv.z; gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uAge, uSeed, uLight, uFogDensity; uniform vec3 uFog; uniform sampler2D uNoise; varying vec3 vN, vV; varying float vL, vF; varying vec2 vU;
+      uniform float uAge, uSeed, uLight, uFogDensity; uniform vec3 uFog, uAir; uniform sampler2D uNoise; varying vec3 vN, vV; varying float vL, vF; varying vec2 vU;
       void main() {
         vec2 u = vec2(abs(vU.x) * 2.0, vU.y); float n = texture2D(uNoise, u * vec2(2.2, 2.8) + uSeed - vec2(0.0, uAge * 0.3)).r, f = texture2D(uNoise, u * vec2(6.0, 7.0) + uSeed).g;
         float face = abs(dot(normalize(vN), normalize(vV))), rim = 1.0 - face, up = 0.5 + 0.5 * normalize(vN).y, foam = smoothstep(0.42, 0.7, n * 0.6 + f * 0.25 + rim * 0.3 + uAge * 0.12);
         vec3 c = mix(vec3(0.05, 0.16, 0.2), vec3(0.5, 0.74, 0.8), up * 0.7 + (vL - 0.5)); // a dark, glassy cavity, mirrored where it faces up
-        c = mix(c, vec3(0.88, 0.97, 0.98), foam); c *= 0.18 + 0.82 * uLight;
+        c = mix(c, vec3(0.88, 0.97, 0.98), foam); c *= (0.18 + 0.82 * uLight) * uAir;
         c += vec3(0.9, 0.97, 1.0) * 1.6 * exp(-uAge * 16.0); // lit from inside for an instant
         float a = (0.55 + 0.45 * foam) * smoothstep(0.0, 0.35, face) * (1.0 - smoothstep(0.55, 1.0, uAge + (n - 0.5) * 0.5));
         gl_FragColor = vec4(mix(uFog, c, exp(-pow(vF * uFogDensity, 2.0))), a);

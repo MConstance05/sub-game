@@ -16,7 +16,7 @@ export const pushAt = (v) => clamp((v - 2) / 12.5, 0, 1.1);
 const CURL = [[-0.12, 0.7], [0.02, 0.95], [0.16, 1.04], [0.32, 1], [0.5, 0.82], [0.68, 0.58], [0.86, 0.33], [1.06, 0.13], [1.35, 0.03], [1.7, 0]];
 
 const LACE = /* glsl */ `
-  uniform sampler2D uNoise; uniform float uTime, uUnder, uFogDensity, uLight; uniform vec3 uFog, uSun; varying vec3 vW; varying vec2 vP; ${SEEN}
+  uniform sampler2D uNoise; uniform float uTime, uUnder, uFogDensity, uLight; uniform vec3 uFog, uSun, uAir; varying vec3 vW; varying vec2 vP; ${SEEN}
   // Foam on water: a froth where there is much of it, a net with ever wider holes as it thins out
   float lace(vec2 p, float much) {
     vec2 warp = vec2(texture2D(uNoise, p / 37.0).r, texture2D(uNoise, p / 37.0 + 0.41).r) - 0.5;
@@ -26,7 +26,7 @@ const LACE = /* glsl */ `
   vec4 onSea(vec3 col, float a) {
     float dist = distance(vW, cameraPosition), f = exp(-pow(dist * uFogDensity, 2.0));
     if (uUnder > 0.5) { float s = seen(vW); return vec4(mix(uFog, vec3(0.36, 0.68, 0.76) * (0.45 + 0.55 * uLight), f) * s, a * 0.55 * min(1.0, s * 1.6)); } // from below it only dims the light
-    return vec4(mix(uFog, col, f), a);
+    return vec4(mix(uFog, col * uAir, f), a);
   }`;
 // Drawn a little nearer than it is, more so far off, where the net of the sea is coarse and would cut through it
 const NEARER = /* glsl */ `vec4 nearer(vec3 w, float by) { vec4 mv = viewMatrix * vec4(w, 1.0), q; float d = length(mv.xyz); q = projectionMatrix * mv; vec4 z = projectionMatrix * vec4(mv.xyz * (1.0 - min((by + d * d * 5e-5) / d, 0.3)), 1.0); q.z = z.z / z.w * q.w; return q; }`;

@@ -180,11 +180,11 @@ const reachOf = (e) => (1 - Math.exp(-DRAG * e)) / DRAG;
 // The column. A volume of torn water, sheets of rain falling out of it, and the mist that rolls out from its foot when that rain lands
 const burstMaterial = () => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, glslVersion: THREE.GLSL3,
-  uniforms: { uAt: { value: new THREE.Vector3() }, uE: { value: 0 }, uDome: { value: new THREE.Vector3(0, 200, 1) }, uReach: { value: 0 }, uTall: { value: 1 }, uSide: { value: 1 }, uRoll: { value: new THREE.Vector4(1, 1, 0, 0) }, uTorn: { value: new THREE.Vector4() }, uCrest: { value: 1e5 }, uLumps: { value: billows() }, uFog: shared.uFog, uFogDensity: shared.uFogDensity, uSun: { value: SUN }, uSteps: { value: 96 } },
+  uniforms: { uAt: { value: new THREE.Vector3() }, uE: { value: 0 }, uDome: { value: new THREE.Vector3(0, 200, 1) }, uReach: { value: 0 }, uTall: { value: 1 }, uSide: { value: 1 }, uRoll: { value: new THREE.Vector4(1, 1, 0, 0) }, uTorn: { value: new THREE.Vector4() }, uCrest: { value: 1e5 }, uLumps: { value: billows() }, uFog: shared.uFog, uAir: shared.uAir, uFogDensity: shared.uFogDensity, uSun: { value: SUN }, uSteps: { value: 96 } },
   vertexShader: /* glsl */ `uniform vec3 uAt; uniform float uSide, uTall; out vec3 vRay;
     void main() { vec3 c = (viewMatrix * vec4(uAt + vec3(0.0, uTall * 0.5, 0.0), 1.0)).xyz; float r = length(vec2(uSide, uTall * 0.5)) * 1.1 + 90.0; vec3 v = length(c) < r * 1.35 ? vec3(position.xy * 4.0, -2.0) : vec3(c.xy + position.xy * r * 1.45, c.z); vRay = transpose(mat3(viewMatrix)) * v; gl_Position = projectionMatrix * vec4(v, 1.0); }`,
   fragmentShader: /* glsl */ `
-    precision highp sampler3D; in vec3 vRay; out vec4 outColor; uniform sampler3D uLumps; uniform vec3 uAt, uSun, uFog, uDome; uniform vec4 uRoll, uTorn; uniform float uE, uReach, uTall, uSide, uSteps, uFogDensity, uCrest; uniform mat4 projectionMatrix; ${DEPTH}
+    precision highp sampler3D; in vec3 vRay; out vec4 outColor; uniform sampler3D uLumps; uniform vec3 uAt, uSun, uFog, uAir, uDome; uniform vec4 uRoll, uTorn; uniform float uE, uReach, uTall, uSide, uSteps, uFogDensity, uCrest; uniform mat4 projectionMatrix; ${DEPTH}
     // uTorn: how far the column has come apart, how much of it is rain, how thin it all is, how thick the mist is. uRoll: the mist's radius, height, how far it has turned
     // x: how thick, y: bumps, z: how much of it is rain, w: about how far away it is
     vec4 water(vec3 p, bool sharp) {
@@ -215,7 +215,7 @@ const burstMaterial = () => new THREE.ShaderMaterial({
           float o = 1.0 - exp(-f.x * ds * mix(0.060, 0.024, f.z)); sum += col * o * left; far += t * o * left; left *= 1.0 - o; if (front < 0.0 && left < 0.7) front = t; if (left < 0.02) break; }
         t += ds; }
       float o = 1.0 - left; if (o < 0.004) discard; float d = far / o; place(cameraPosition + ray * (front > 0.0 ? front : d));
-      outColor = vec4(mix(uFog, sum / o, exp(-pow(d * uFogDensity, 2.0))), min(1.0, o * 1.03));
+      outColor = vec4(mix(uFog, sum / o * uAir, exp(-pow(d * uFogDensity, 2.0))), min(1.0, o * 1.03));
     }`,
 });
 
@@ -233,7 +233,7 @@ function createSpray() {
   geo.setAttribute('aA', new THREE.InstancedBufferAttribute(a, 4)); geo.setAttribute('aB', new THREE.InstancedBufferAttribute(b, 4)); geo.instanceCount = N;
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, glslVersion: THREE.GLSL3,
-    uniforms: { uAt: { value: new THREE.Vector3() }, uE: { value: 0 }, uDome: { value: new THREE.Vector3(0, 200, 1) }, uCol: { value: new THREE.Vector2(1, 1) }, uLumps: { value: billows() }, uFog: shared.uFog, uFogDensity: shared.uFogDensity, uSun: { value: SUN } },
+    uniforms: { uAt: { value: new THREE.Vector3() }, uE: { value: 0 }, uDome: { value: new THREE.Vector3(0, 200, 1) }, uCol: { value: new THREE.Vector2(1, 1) }, uLumps: { value: billows() }, uFog: shared.uFog, uAir: shared.uAir, uFogDensity: shared.uFogDensity, uSun: { value: SUN } },
     vertexShader: /* glsl */ `in vec4 aA, aB; uniform vec3 uAt, uSun, uDome; uniform float uE; uniform vec2 uCol; out vec2 vQ; out vec4 vC; out vec3 vL; out float vD, vF; ${GREAT_GLSL}
       void main() {
         vec3 p, v; float size, see, age; vec2 way = vec2(cos(aA.x), sin(aA.x)); gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vQ = vec2(0.0); vC = vec4(0.0); vL = vec3(0.0); vD = vF = 0.0;
@@ -251,11 +251,11 @@ function createSpray() {
         c.xy += (vec2(fall.y, -fall.x) * position.x + fall * position.y * long_) * size; vQ = position.xy; vC = vec4(aB.w * 31.7, aB.y + aA.w * 3.0, see * smoothstep(30.0, 220.0, -c.z), long_); vD = length(c.xyz); vF = aB.x < 0.5 ? 0.75 * smoothstep(1.5, 7.0, age) : 1.0;
         vL = vec3(dot((viewMatrix * vec4(uSun, 0.0)).xy, vec2(fall.y, -fall.x)), dot((viewMatrix * vec4(uSun, 0.0)).xy, fall), (viewMatrix * vec4(uSun, 0.0)).z); gl_Position = projectionMatrix * c;
       }`,
-    fragmentShader: /* glsl */ `precision highp sampler3D; in vec2 vQ; in vec4 vC; in vec3 vL; in float vD, vF; out vec4 outColor; uniform sampler3D uLumps; uniform vec3 uFog; uniform float uFogDensity;
+    fragmentShader: /* glsl */ `precision highp sampler3D; in vec2 vQ; in vec4 vC; in vec3 vL; in float vD, vF; out vec4 outColor; uniform sampler3D uLumps; uniform vec3 uFog, uAir; uniform float uFogDensity;
       void main() { float r = dot(vQ, vQ); if (r > 1.0 || vC.z < 0.01) discard; vec3 s = vec3(vQ * vec2(0.42, 0.42 * vC.w) + vC.x, vC.y); float n = texture(uLumps, s).r * 0.55 + texture(uLumps, s * 2.7).r * 0.45;
         float a = smoothstep(0.0, 0.55, (1.0 - sqrt(r)) * 1.25 + (n - 0.66) * 1.8); { float d = 1.0 - r, g = texture(uLumps, s * 5.3 + 0.4).r * 0.6 + texture(uLumps, s * 11.0).r * 0.4; a = mix(a, d * d * smoothstep(0.50, 0.86, g + 0.22 * d), vF); } // it frays into drops as it flies
         vec3 N = normalize(vec3(vQ + (n - 0.6) * 0.8, sqrt(max(0.05, 1.0 - r)))); float lit = clamp(dot(N, normalize(vL)) * 0.6 + 0.5, 0.0, 1.0);
-        vec3 col = mix(vec3(0.44, 0.54, 0.64), vec3(1.0, 0.99, 0.965), lit * (0.55 + 0.6 * n)); a *= vC.z; if (a < 0.01) discard; outColor = vec4(mix(uFog, col, exp(-pow(vD * uFogDensity, 2.0))), a); }`,
+        vec3 col = mix(vec3(0.44, 0.54, 0.64), vec3(1.0, 0.99, 0.965), lit * (0.55 + 0.6 * n)); a *= vC.z; if (a < 0.01) discard; outColor = vec4(mix(uFog, col * uAir, exp(-pow(vD * uFogDensity, 2.0))), a); }`,
   });
   const o = new THREE.Mesh(geo, mat); o.frustumCulled = false; return o;
 }
@@ -381,11 +381,11 @@ function createSpecks() {
 // The sea over it: a white dome when the shock arrives, and later the foam breaking out in plumes that fall back and roll outwards
 const plumeMaterial = () => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, glslVersion: THREE.GLSL3,
-  uniforms: { uAt: { value: new THREE.Vector3() }, uBound: { value: 1 }, uLumps: { value: billows() }, uFog: shared.uFog, uFogDensity: shared.uFogDensity, uSun: { value: SUN }, uTall: { value: new THREE.Vector3(1, 1, 0) }, uSurge: { value: new THREE.Vector3(1, 1, 0) }, uThin: { value: 0 }, uUp: { value: 0 }, uGlow: { value: 0 }, uSteps: { value: 56 } },
+  uniforms: { uAt: { value: new THREE.Vector3() }, uBound: { value: 1 }, uLumps: { value: billows() }, uFog: shared.uFog, uAir: shared.uAir, uFogDensity: shared.uFogDensity, uSun: { value: SUN }, uTall: { value: new THREE.Vector3(1, 1, 0) }, uSurge: { value: new THREE.Vector3(1, 1, 0) }, uThin: { value: 0 }, uUp: { value: 0 }, uGlow: { value: 0 }, uSteps: { value: 56 } },
   vertexShader: BOX,
   fragmentShader: /* glsl */ `
     precision highp sampler3D; in vec3 vRay; out vec4 outColor;
-    uniform sampler3D uLumps; uniform vec3 uAt, uSun, uFog, uTall, uSurge; uniform float uThin, uUp, uGlow, uSteps, uBound, uFogDensity; uniform mat4 projectionMatrix; ${SCALE} ${DEPTH}
+    uniform sampler3D uLumps; uniform vec3 uAt, uSun, uFog, uAir, uTall, uSurge; uniform float uThin, uUp, uGlow, uSteps, uBound, uFogDensity; uniform mat4 projectionMatrix; ${SCALE} ${DEPTH}
     // uTall: width, height, 1 when it is torn into jets. uSurge: how far the mist has rolled out, how high it stands, how thick
     vec2 spray(vec3 p, bool fine) {
       float r = length(p.xz); vec2 dir = p.xz / max(r, 0.01);
@@ -407,7 +407,7 @@ const plumeMaterial = () => new THREE.ShaderMaterial({
           float o = 1.0 - exp(-f.x * ds * 8.0 / size); sum += col * o * left; far += t * o * left; left *= 1.0 - o; if (front < 0.0 && left < 0.7) front = t; if (left < 0.02) break; }
         t += ds; }
       float o = 1.0 - left; if (o < 0.004) discard; float d = far / o; place(cameraPosition + ray * (front > 0.0 ? front : d) * K);
-      outColor = vec4(mix(uFog, sum / o, exp(-pow(d * uFogDensity, 2.0))), min(1.0, o * 1.03) * (1.0 - smoothstep(0.7, 1.0, uThin)));
+      outColor = vec4(mix(uFog, sum / o * uAir, exp(-pow(d * uFogDensity, 2.0))), min(1.0, o * 1.03) * (1.0 - smoothstep(0.7, 1.0, uThin)));
     }`,
 });
 

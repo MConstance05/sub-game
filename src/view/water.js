@@ -108,16 +108,26 @@ export const shared = {
   // Rings on the sea where Tomahawks will come down: place, radius, and 1 lit, 2 out of reach, 0 none. The first is for aiming
   uMarks: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector4(0, 0, 85, 0)) },
   uScale: { value: 800 }, // pixels covered by one metre at one metre away
+  // The time of day (day.js). uSun is whatever gives the light, the sun or the moon
+  uSunAt: { value: SUN.clone() }, uMoonAt: { value: SUN.clone().negate() }, uStars: { value: 0 }, uLow: { value: 0 }, // uLow: how low the sun stands, 1 at the horizon
+  uDisc: { value: new THREE.Vector4(1.5, 1.425, 1.275, 0.9994) },
+  uHor: { value: new THREE.Vector3() }, uMid: { value: new THREE.Vector3() }, uZen: { value: new THREE.Vector3() }, uGlow: { value: new THREE.Vector3() }, uHalo: { value: new THREE.Vector3() },
+  uLit: { value: new THREE.Vector3() }, uDark: { value: new THREE.Vector3() }, uKey: { value: new THREE.Vector3(1, 1, 1) },
+  uAir: { value: new THREE.Vector3(1, 1, 1) }, // the colour of anything white in the open air, such as foam and smoke: 1 by day
   uLight: { value: 1 }, // daylight left at the boat's depth, 1 at the surface
 };
 
 export const SKY = /* glsl */ `
+  uniform vec3 uHor, uMid, uZen, uGlow, uHalo, uSunAt, uMoonAt, uKey, uAir; uniform float uStars, uLow;
+  float towards(vec3 d) { float a = dot(d.xz, uSunAt.xz) / max(length(d.xz) * length(uSunAt.xz), 0.001) * 0.5 + 0.5; return a * a * a; } // 1 on the side of the sun
+  vec3 hazeAt(vec3 d) { return max(uFog + uGlow * towards(d), 0.0); } // what the distance fades into
   vec3 skyColor(vec3 d) {
     float h = max(d.y, 0.0);
-    vec3 c = mix(vec3(0.75, 0.82, 0.87), vec3(0.44, 0.61, 0.78), smoothstep(0.0, 0.26, h));
-    c = mix(c, vec3(0.17, 0.33, 0.55), smoothstep(0.2, 0.95, h));
-    float s = max(dot(d, uSun), 0.0);
-    return c + vec3(1.0, 0.86, 0.62) * (pow(s, 6.0) * 0.12 + pow(s, 90.0) * 0.3);
+    vec3 c = mix(uHor, uMid, smoothstep(0.0, 0.26, h));
+    c = mix(c, uZen, smoothstep(0.2, 0.95, h));
+    c = max(c + uGlow * towards(d) * exp(-h * 6.0), 0.0);
+    float s = max(dot(d, uSunAt), 0.0), m = max(dot(d, uMoonAt), 0.0);
+    return c + uHalo * (pow(s, 6.0) * 0.12 + pow(s, 90.0) * 0.3) + vec3(0.42, 0.52, 0.70) * uStars * (pow(m, 14.0) * 0.07 + pow(m, 260.0) * 0.30);
   }`;
 
 // Tiling normal map built from sine waves that all fit the tile exactly
@@ -250,8 +260,9 @@ export function createSky() {
     side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: shared,
     vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position = p.xyww; }',
     fragmentShader: /* glsl */ `
-      varying vec3 vD; uniform float uUnder, uTime; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals, uNoise;
+      varying vec3 vD; uniform float uUnder, uTime; uniform vec3 uSun, uFog, uUp, uLit, uDark; uniform vec4 uDisc; uniform sampler2D uNormals, uNoise;
       ${SKY}
+      float hash3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
       ${MURK}
       void main() {
         vec3 d = normalize(vD);
@@ -263,20 +274,30 @@ export function createSky() {
           return;
         }
         vec3 c = skyColor(d);
-        float s = max(dot(d, uSun), 0.0);
-        c += vec3(1.0, 0.95, 0.85) * smoothstep(0.9994, 0.9998, s) * 1.5;
+        float s = max(dot(d, uSunAt), 0.0), m_ = dot(d, uMoonAt);
+        if (uStars > 0.01) {
+          vec3 p = d * 95.0, id = floor(p), o = p - id - 0.5; float r = hash3(id), big = hash3(id + 7.0); o += (vec3(hash3(id + 3.0), hash3(id + 5.0), hash3(id + 9.0)) - 0.5) * 0.7; // one place for a star in every little box
+          float band = smoothstep(0.42, 0.0, abs(dot(d, vec3(0.55, 0.42, -0.72)))) * (0.35 + 1.1 * texture2D(uNoise, d.xy * 0.9 + d.z * 0.4).r); // the Milky Way
+          float star = step(0.86 - 0.10 * band, r) * smoothstep(0.10 + 0.07 * big, 0.02, length(o)) * (0.25 + 1.1 * big * big * big) * (0.82 + 0.18 * sin(uTime * (2.0 + 4.0 * big) + r * 900.0));
+          c += (mix(vec3(1.0, 0.86, 0.72), vec3(0.76, 0.87, 1.0), hash3(id + 11.0)) * star + vec3(0.050, 0.058, 0.082) * band) * uStars * smoothstep(0.0, 0.22, d.y);
+        }
+        if (m_ > 0.99) { // a full moon, with its seas
+          vec3 q = (d - uMoonAt * m_) / 0.0215; float r = length(q), seas = texture2D(uNoise, q.xy * 0.11 + q.z * 0.07 + 0.35).r * 0.7 + texture2D(uNoise, q.zy * 0.31 + 0.12).r * 0.3;
+          c = mix(c, vec3(0.95, 0.96, 0.93) * mix(0.62, 1.0, smoothstep(0.36, 0.58, seas)) * (1.0 - 0.18 * r * r) * min(1.0, 0.35 + uStars), smoothstep(1.0, 0.93, r) * smoothstep(0.0, 0.25, uStars));
+        }
+        c += uDisc.rgb * smoothstep(uDisc.w, uDisc.w + 0.0004, s) + uHalo * uLow * (pow(s, 900.0) * 0.45 + pow(s, 7000.0) * 0.6);
         if (d.y > 0.01) { // broken cloud: bright towards the sun, grey underneath, thinning out to wisps
           vec2 p = d.xz / (d.y + 0.16) * 0.085 + uTime * 0.0003, w = (texture2D(uNoise, p * 0.7 + 0.4).rg - 0.5) * 0.05;
-          vec2 q = p + w, l = normalize(uSun.xz) * 0.014;
+          vec2 q = p + w, l = normalize(uSun.xz) * 0.014; float side = towards(d);
           float n = texture2D(uNoise, q).r * 0.62 + texture2D(uNoise, q * 3.1 + 0.3).r * 0.26 + texture2D(uNoise, q * 8.3).r * 0.12;
           float m = texture2D(uNoise, q + l).r * 0.62 + texture2D(uNoise, (q + l) * 3.1 + 0.3).r * 0.26 + 0.06;
           float k = smoothstep(0.455, 0.72, n), lit = clamp(0.62 + (n - m) * 4.5 - smoothstep(0.62, 0.9, n) * 0.3, 0.0, 1.0);
-          vec3 cloud = mix(vec3(0.60, 0.66, 0.73), vec3(1.0, 0.99, 0.97), lit) + vec3(0.14, 0.11, 0.07) * pow(s, 10.0);
+          vec3 cloud = mix(uDark, uLit, lit * mix(1.0, 0.35 + 0.65 * side, min(uGlow.r * 2.5, 1.0))) + uHalo * vec3(0.14, 0.128, 0.113) * pow(s, 10.0) + max(uGlow, 0.0) * side * (0.15 + 0.5 * lit) * k; // a low sun lights them from below, on its own side
           float wisp = smoothstep(0.45, 0.95, texture2D(uNoise, vec2(p.x * 0.5 + p.y * 0.2, p.y * 1.9)).r) * 0.28;
-          c = mix(c, vec3(0.93, 0.95, 0.97), wisp * smoothstep(0.05, 0.4, d.y));
-          c = mix(c, mix(vec3(0.80, 0.85, 0.89), cloud, smoothstep(0.02, 0.22, d.y)), k * 0.92 * smoothstep(0.01, 0.1, d.y));
+          c = mix(c, max(uLit * vec3(0.93, 0.96, 1.0) + uGlow * 0.3 * side, 0.0), wisp * smoothstep(0.05, 0.4, d.y));
+          c = mix(c, mix(max(uHor * vec3(1.067, 1.037, 1.023) + uGlow * side * 0.8, 0.0), cloud, smoothstep(0.02, 0.22, d.y)), k * 0.92 * smoothstep(0.01, 0.1, d.y));
         }
-        c = mix(uFog, c, smoothstep(-0.005, 0.06, d.y));
+        c = mix(hazeAt(d), c, smoothstep(-0.005, 0.06, d.y)); c += uDisc.rgb * smoothstep(uDisc.w, uDisc.w + 0.0004, s) * 0.6 * smoothstep(0.06, 0.0, d.y) * step(0.01, uGlow.r);
         gl_FragColor = vec4(c, 1.0);
       }`,
   });
@@ -383,7 +404,7 @@ export function createOcean() {
           vec3 col = mix(mirror, sky * vec3(0.58, 0.9, 0.97) * 1.05, win);
           // The sun, broken up by the waves
           float s = k > 0.0 ? max(dot(through, uSun), 0.0) : 0.0;
-          col += vec3(1.0, 1.0, 0.92) * (pow(s, 220.0) * 1.3 + pow(s, 14.0) * 0.22) * win;
+          col += vec3(1.0, 1.0, 0.92) * uKey * (pow(s, 220.0) * 1.3 + pow(s, 14.0) * 0.22) * win;
           col += uUp * 0.35 * smoothstep(0.15, 0.75, dot(n, uSun.xz) * 3.0 + 0.2) * (1.0 - win);
           float fogK = 1.0 - exp(-pow(dist * uFogDensity * 0.85, 2.0));
           float up = smoothstep(0.0, 1.0, look.y);
@@ -408,11 +429,11 @@ export function createOcean() {
         // Light passing through thin crests turns them green
         float back = pow(max(dot(-v.xz, normalize(uSun.xz)) * 0.5 + 0.5, 0.0), 2.0);
         vec3 body = vec3(0.012, 0.085, 0.135) + vec3(0.012, 0.17, 0.165) * clamp(crest * 0.42 + 0.22 + n.x * 0.5, 0.0, 1.0) * (0.35 + 0.65 * back);
-        body += deep * (0.75 + 0.5 * clamp(crest * 0.4 + n.x * 1.6, -0.6, 1.0));
+        body *= uAir; body += deep * (0.75 + 0.5 * clamp(crest * 0.4 + n.x * 1.6, -0.6, 1.0));
         vec3 col = mix(body, sky, clamp(fres, 0.0, 1.0));
         vec3 hv = normalize(uSun + v);
         float nh = max(dot(N, hv), 0.0);
-        col += vec3(1.0, 0.93, 0.78) * (pow(nh, mix(900.0, 160.0, far)) * mix(1.8, 0.5, far) + pow(nh, 60.0) * 0.07);
+        col += vec3(1.0, 0.93, 0.78) * uKey * (pow(nh, mix(900.0, 160.0, far)) * mix(1.8, 0.5, far) + pow(nh, 60.0) * 0.07 + uLow * (pow(nh, 130.0) * 0.16 + pow(nh, 420.0) * 0.45 * (1.0 - 0.5 * far)));
         col *= 1.0 - 0.40 * min(jolt.y, 1.0); col += vec3(0.42, 0.56, 0.62) * max(jolt.x, 0.0) * 0.016; // the hump catches the sky, the slick does not
         // A fine ring with four ticks and a dot, clear water inside
         float mark = 0.0; vec2 wide = vec2(length(dFdx(p)), length(dFdy(p))); float px = clamp(uScale / 1400.0, 0.7, 1.4);
@@ -427,9 +448,9 @@ export function createOcean() {
         float grain = texture2D(uNoise, p / 46.0 + uTime * 0.004).g * 0.55 + texture2D(uNoise, mat2(0.8, -0.6, 0.6, 0.8) * p / 21.0).b * 0.45;
         float patchy = texture2D(uNoise, p / 260.0 + uTime * 0.003).r;
         float cap = smoothstep(1.02, 1.5, crest + (patchy - 0.5) * 1.5) * smoothstep(0.42, 0.68, grain + (crest - 1.1) * 0.18);
-        col = mix(col, foamy, max(cap * 0.85 * (1.0 - far * 0.6), min(surf, 0.94)));
+        col = mix(col, foamy * uAir, max(cap * 0.85 * (1.0 - far * 0.6), min(surf, 0.94)));
         float fogK = (1.0 - exp(-pow(dist * uFogDensity, 2.0))) * (1.0 - 0.75 * mark);
-        gl_FragColor = vec4(mix(col, uFog, fogK), mix(0.88, 1.0, clamp(fres * 2.0 + dist * 0.002 + cap + solid, 0.0, 1.0)));
+        gl_FragColor = vec4(mix(col, hazeAt(-v), fogK), mix(0.88, 1.0, clamp(fres * 2.0 + dist * 0.002 + cap + solid, 0.0, 1.0)));
       }`,
   });
   // Nearly always the sea is calm, so it is drawn without anything that belongs to a blast. That draws the same picture, and the graphics
@@ -499,13 +520,14 @@ export function createShafts() {
     m.renderOrder = 7;
     g.add(m);
   }
-  const lean = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(SUN.x * 0.5, 1, SUN.z * 0.5).normalize());
+  const lean = new THREE.Quaternion(), slant = new THREE.Vector3();
   const spin = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
   g.userData.update = (cam) => {
     const s = cam.y < 0 ? 0.2 * shared.uLight.value ** 1.5 : 0;
     mat.uniforms.uStrength.value = s;
     g.visible = s > 0.002;
     if (!g.visible) return;
+    lean.setFromUnitVectors(Y, slant.set(SUN.x * 0.5, 1, SUN.z * 0.5).normalize());
     for (const m of g.children) {
       const [ax, az] = m.userData.at;
       const x = cam.x + ((((ax - cam.x) % span) + span) % span) - span / 2;

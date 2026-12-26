@@ -8,6 +8,9 @@ import { shared, MURK } from './water.js';
 export const SEEN_THROUGH_WATER = /* glsl */ `
   if (uUnder < 0.5 && vSeaPos.y < 0.0) gl_FragColor.rgb = mix(vec3(0.012, 0.10, 0.17), gl_FragColor.rgb, exp(vSeaPos.y * 0.055));
   #include <fog_fragment>
+  #ifdef USE_FOG
+  if (uUnder < 0.5) { vec2 away = vSeaPos.xz - cameraPosition.xz; float a = dot(away, uSunAt.xz) / max(length(away) * length(uSunAt.xz), 0.001) * 0.5 + 0.5; gl_FragColor.rgb = max(gl_FragColor.rgb + uGlow * a * a * a * fogFactor, 0.0); } // distant hills fade into the colours of the evening
+  #endif
   #ifndef OWN_LIGHT
   #define OWN_LIGHT 0.05
   #endif
@@ -34,7 +37,7 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; varying vec3 vSeaN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSeaPos = position; vSeaN = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; varying vec3 vSeaN; uniform sampler2D uNormals, uNoise; uniform float uTime, uUnder; uniform vec3 uSun, uFog;' + MURK)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; varying vec3 vSeaN; uniform sampler2D uNormals, uNoise; uniform float uTime, uUnder; uniform vec3 uSun, uFog, uGlow, uSunAt;' + MURK)
       .replace('#include <clipping_planes_fragment>', 'if (uUnder > 0.5 && seen(vSeaPos) < 0.004) { gl_FragColor = vec4(murk(vec3(0.0), vSeaPos, uFog), 1.0); return; } // lost in the dark: most of the floor, so skip the work')
       .replace('#include <color_fragment>', /* glsl */ `
         vec3 wp = vSeaPos; vec3 wn = normalize(vSeaN);
@@ -140,7 +143,7 @@ function throughWater(mat) {
     Object.assign(s.uniforms, shared);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvec4 seaP = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nseaP = instanceMatrix * seaP;\n#endif\nvSeaPos = (modelMatrix * seaP).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; uniform float uUnder; uniform vec3 uFog;' + MURK)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; uniform float uUnder; uniform vec3 uFog, uGlow, uSunAt;' + MURK)
       .replace('#include <fog_fragment>', SEEN_THROUGH_WATER);
   };
   return mat;

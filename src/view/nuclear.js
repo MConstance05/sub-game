@@ -33,7 +33,7 @@ export function billows() {
 function cloudMaterial() {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, glslVersion: THREE.GLSL3,
-    uniforms: { uSun: { value: SUN }, uFog: shared.uFog, uFogDensity: shared.uFogDensity, uTint: { value: new THREE.Color(1, 1, 1) }, uLumps: { value: billows() }, uAt: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector4(1, 1, 1, 1) }, uStem: { value: new THREE.Vector3(1, 1, 0) }, uHeat: { value: new THREE.Vector4() }, uGone: { value: 0 }, uBound: { value: new THREE.Vector2(1, 1) }, uAge: { value: 0 }, uFoot: { value: 0 }, uSteps: { value: 44 } },
+    uniforms: { uSun: { value: SUN }, uFog: shared.uFog, uAir: shared.uAir, uFogDensity: shared.uFogDensity, uTint: { value: new THREE.Color(1, 1, 1) }, uLumps: { value: billows() }, uAt: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector4(1, 1, 1, 1) }, uStem: { value: new THREE.Vector3(1, 1, 0) }, uHeat: { value: new THREE.Vector4() }, uGone: { value: 0 }, uBound: { value: new THREE.Vector2(1, 1) }, uAge: { value: 0 }, uFoot: { value: 0 }, uSteps: { value: 44 } },
     vertexShader: /* glsl */ `
       uniform vec3 uAt; uniform vec2 uBound; uniform float uFoot; out vec3 vRay;
       void main() {
@@ -44,7 +44,7 @@ function cloudMaterial() {
       }`,
     fragmentShader: /* glsl */ `
       precision highp sampler3D;
-      uniform sampler3D uLumps; uniform vec3 uSun, uAt, uStem, uFog, uTint; uniform vec4 uSize, uHeat; uniform vec2 uBound; uniform float uGone, uAge, uFoot, uFogDensity, uSteps; uniform mat4 projectionMatrix; in vec3 vRay; out vec4 outColor;
+      uniform sampler3D uLumps; uniform vec3 uSun, uAt, uStem, uFog, uTint, uAir; uniform vec4 uSize, uHeat; uniform vec2 uBound; uniform float uGone, uAge, uFoot, uFogDensity, uSteps; uniform mat4 projectionMatrix; in vec3 vRay; out vec4 outColor;
       // uSize: height of the ring, its radius, its thickness, how far it has rolled. uStem: width, height it has reached, how far it has risen. uFoot: where the
       // stem ends, measured from where it went off. After a blast on a hill the smoke rolls down to the sea.
       // x: how thick the cloud is here. y: how near the hot heart of the ring. z: about how far it is to the cloud. w: from the creases (0) to the tops of the billows (1)
@@ -77,7 +77,7 @@ function cloudMaterial() {
             float up = clamp(p.y / uBound.y, 0.0, 1.0);
             vec3 white = mix(mix(vec3(0.13, 0.15, 0.19), vec3(0.27, 0.31, 0.38), up) * (0.5 + 1.15 * c.w), vec3(1.0, 0.95, 0.87), lit); white = mix(white, white * vec3(0.92, 0.76, 0.6), uHeat.z);
             float h = clamp(c.y * uHeat.y + uHeat.x, 0.0, 1.0);
-            vec3 col = white * uTint * (1.0 - uHeat.w) + hot(h) * h * h * uHeat.w * 2.6 + vec3(1.0, 0.45, 0.16) * c.y * uHeat.w * 0.35;
+            vec3 col = white * uTint * uAir * (1.0 - uHeat.w) + hot(h) * h * h * uHeat.w * 2.6 + vec3(1.0, 0.45, 0.16) * c.y * uHeat.w * 0.35;
             float o = 1.0 - exp(-c.x * thick * ds); sum += col * o * left; far += t * o * left; left *= 1.0 - o; if (front < 0.0 && left < 0.75) front = t; if (left < 0.02) break;
           }
           t += ds;

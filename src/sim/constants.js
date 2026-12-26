@@ -3,7 +3,9 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 55;
+export const PROTOCOL = 56;
+// The day and night cycle, a match option: how long it takes, and when the sun goes down in every round. It is up again well before the end
+export const DAY = { cycle: 900, sunset: 150 };
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;

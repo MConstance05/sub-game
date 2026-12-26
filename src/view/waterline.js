@@ -6,12 +6,12 @@ import { shared, waveHeight } from './water.js';
 const LENS = 2.4, RUN_OFF = 2.6; // metres to the glass; seconds for it to clear
 
 export function createWaterline(renderer) {
-  const u = { uAir: { value: null }, uLine: { value: new THREE.Vector4() }, uWave: { value: new THREE.Vector3() }, uSplit: { value: 0 }, uWet: { value: 0 }, uAdapt: { value: 0 }, uAspect: { value: 1 }, uTime: shared.uTime, uNormals: shared.uNormals };
+  const u = { uAir: { value: null }, uLine: { value: new THREE.Vector4() }, uWave: { value: new THREE.Vector3() }, uSplit: { value: 0 }, uWet: { value: 0 }, uAdapt: { value: 0 }, uAspect: { value: 1 }, uTime: shared.uTime, uNormals: shared.uNormals, uDaylight: shared.uAir };
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: u, depthTest: false, depthWrite: false, transparent: true, toneMapped: false,
     vertexShader: 'varying vec2 vN; void main() { vN = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: /* glsl */ `
-      varying vec2 vN; uniform sampler2D uAir, uNormals; uniform vec4 uLine; uniform vec3 uWave; uniform float uSplit, uWet, uAdapt, uAspect, uTime;
+      varying vec2 vN; uniform sampler2D uAir, uNormals; uniform vec4 uLine; uniform vec3 uWave, uDaylight; uniform float uSplit, uWet, uAdapt, uAspect, uTime;
       float film(vec2 p) { // sheets and rivulets sliding down the glass
         float a = texture2D(uNormals, vec2(p.x * 0.42 + 0.03 * sin(p.y * 5.0), p.y * 0.09 + uTime * 0.11)).b;
         float b = texture2D(uNormals, vec2(p.x * 1.1, p.y * 0.3 + uTime * 0.2)).b;
@@ -36,7 +36,7 @@ export function createWaterline(renderer) {
           bend += g * 0.042; shine = clamp(g.y - g.x, 0.0, 1.0) * 0.22 * uWet;
         }
         vec3 c = texture2D(uAir, clamp(uv + bend, 0.001, 0.999)).rgb;
-        c = c * (1.0 + uAdapt) + shine + vec3(0.55, 0.8, 0.85) * edge * 0.28;
+        c = c * (1.0 + uAdapt) + (shine + vec3(0.55, 0.8, 0.85) * edge * 0.28) * uDaylight;
         gl_FragColor = vec4(c, uSplit > 0.5 ? clamp(h / max(fwidth(h), 0.0001), 0.0, 1.0) : 1.0);
       }`,
   }));

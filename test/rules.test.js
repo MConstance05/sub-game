@@ -49,3 +49,14 @@ test('limited torpedoes with enemy submarines and in practice, and unlimited one
   const u = room(2); u.say(0, { t: 'start' }); clearInterval(u.r.timer); const q = u.r.game.subs.get(u.ids[0]); assert.equal(q.racks, null); assert.equal(u.r.game.snapshotFor(q.id).me.rk, undefined); u.r.game.time = 1;
   for (let i = 0; i < 30; i++) { q.tubes.fill(0); u.r.game.action(q.id, { a: 'torpedo', hdg: 0, depth: 60 }); } assert.equal(u.r.game.torpedoes.length, 30); u.r.stop();
 });
+
+test('day and night is an option that is off by default', () => {
+  assert.equal(START.day, false); assert.equal(cleanRules({}).day, false); assert.equal(cleanRules({ day: 1 }).day, false); assert.equal(cleanRules({ day: true }).day, true);
+});
+
+test('every full round has a sunset and a sunrise, and a day takes the time it should', async () => {
+  const { sunHeight } = await import('../src/view/day.js'), { DAY, ROUND } = await import('../src/sim/constants.js');
+  const crossings = []; for (let t = 1; t <= ROUND.limit; t++) if (sunHeight(t) > 0 !== sunHeight(t - 1) > 0) crossings.push(sunHeight(t) > 0 ? 'up' : 'down');
+  assert.deepEqual(crossings, ['down', 'up']);
+  assert.ok(Math.abs(sunHeight(40) - sunHeight(40 + DAY.cycle)) < 0.01 && DAY.cycle === 900);
+});
