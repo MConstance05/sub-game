@@ -20,10 +20,10 @@ test('it is an option of a match of your own, and off unless it is chosen', () =
   const g = new Game({ players: [{ id: 'a', name: 'A' }], terrain }); assert.equal(g.orbital, null); assert.equal(g.snapshotFor('a').ob, undefined);
 });
 test('it searches in different shapes, and covers most of the map in a round', () => {
-  const g = game(), all = new Set(), kinds = new Set(); let was = null, passes = 0; g.time = 0;
-  run(g, 590, () => { for (const id of ['a', 'b']) { const s = g.subs.get(id); s.y = s.orderY = -200; s.hull = 100; } g.over = null; const p = g.orbital.pass; if (p && p !== was) { passes++; assert.notEqual(p.k, was?.k); was = p; kinds.add(p.k); } for (const c of g.orbital.seen) all.add(c); });
+  const g = game(), all = new Set(), kinds = new Set(); let was = null, passes = 0, far = 0; g.time = 0;
+  run(g, 590, () => { for (const id of ['a', 'b']) { const s = g.subs.get(id); s.y = s.orderY = -200; s.hull = 100; } g.over = null; const p = g.orbital.pass; if (p && p !== was) { passes++; assert.notEqual(p.k, was?.k); was = p; kinds.add(p.k); } if (p) for (const [a, b, c, d] of sheetsAt(p, g.time)) far = Math.max(far, Math.hypot((a + c) / 2 - g.orbital.x, (b + d) / 2 - g.orbital.z)); for (const c of g.orbital.seen) all.add(c); });
   let sea = 0, done = 0; for (let x = -13; x <= 13; x++) for (let z = -13; z <= 13; z++) if (Math.hypot(x, z) * 200 < WORLD.battleRadius) { sea++; if (all.has(`${x},${z}`)) done++; }
-  assert.equal(kinds.size, SCANS.length); assert.ok(passes > 18, `${passes} passes`); assert.ok(done / sea > 0.6, `covered ${Math.round((100 * done) / sea)}%`); console.log(`# ${passes} passes, ${Math.round((100 * done) / sea)}% covered`);
+  assert.ok(far < 900, `sheets ${Math.round(far)} m from below the ship`); assert.equal(kinds.size, SCANS.length); assert.ok(passes > 18, `${passes} passes`); assert.ok(done / sea > 0.6, `covered ${Math.round((100 * done) / sea)}%`); console.log(`# ${passes} passes, ${Math.round((100 * done) / sea)}% covered, sheets up to ${Math.round(far)} m from below it`);
 });
 test('every shape has sheets for as long as it lasts and none after', () => {
   for (const k of SCANS) { const p = { k, x: 0, z: 0, a: 1, at: 10, n: 1 }; for (let t = 0; t <= passTime(k); t += 0.5) assert.ok(sheetsAt(p, 10 + t).length); assert.equal(sheetsAt(p, 9.9).length, 0); assert.equal(sheetsAt(p, 10.1 + passTime(k)).length, 0); }
@@ -36,7 +36,7 @@ function scanned(depth) { // boat `a` in the way of a wall, `b` far off and deep
 test('a boat down to 50 m is found, everyone is told, and the missile comes down where it was', () => {
   const { g, a, b, seen, hold } = scanned(45); run(g, 12, hold); assert.ok(g.orbital.shot); assert.equal(g.orbital.pass, null, 'its light is out');
   const locks = seen.filter(([e]) => e.e === 'orbitLock'); assert.equal(locks.length, 2); assert.equal(locks.filter(([e]) => e.you).length, 1); assert.deepEqual(locks.find(([e]) => e.you)[1], ['a']);
-  const shot = g.orbital.shot, snap = g.snapshotFor('b').ob; assert.deepEqual(snap.m, shot); assert.ok(fallAt(shot, shot.at).y > 1400); assert.ok(Math.abs(fallAt(shot, lands(shot)).x - shot.x) < 1); assert.equal(fallAt(shot, lands(shot)).y, 0);
+  const shot = g.orbital.shot, snap = g.snapshotFor('b').ob; assert.deepEqual(snap.m, shot); assert.ok(fallAt(shot, shot.at).y > 2900); assert.ok(Math.abs(fallAt(shot, lands(shot)).x - shot.x) < 1); assert.equal(fallAt(shot, lands(shot)).y, 0);
   run(g, 16, hold); assert.ok(seen.some(([e]) => e.e === 'boom')); assert.equal(a.alive, false); assert.equal(b.alive, true); assert.equal(b.hull, 100);
 });
 test('a boat below 50 m is not found', () => { const { g, seen, hold } = scanned(56); run(g, 14, hold); assert.equal(seen.length, 0); assert.equal(g.orbital.shot, null); });

@@ -60,20 +60,20 @@ export function orbitalDamage(distance, depth) {
 }
 
 // ---- on the host -----------------------------------------------------------
-const CELL = 200;
+const CELL = 200, COAST = 1.6; // seconds in which the ship gathers or loses most of its speed
 export function startOrbital(g) {
   const a = g.random() * 2 * PI;
-  g.orbital = { x: sin(a) * 700, z: cos(a) * 700, h: g.random() * 2 * PI, from: null, to: null, pass: null, shot: null, next: ORBITAL.first, n: 0, seen: new Set(), last: null, shocks: [] };
+  g.orbital = { x: sin(a) * 700, z: cos(a) * 700, h: g.random() * 2 * PI, from: null, to: null, pass: null, shot: null, next: ORBITAL.first, vx: 0, vz: 0, n: 0, seen: new Set(), last: null, shocks: [] };
 }
 const cell = (x, z) => `${Math.round(x / CELL)},${Math.round(z / CELL)}`;
 
-// The next place is the one of a few at random with the most sea around it that has not been searched yet
+// The next place is the one of a few at random with the most sea around it that has not been searched yet, and not too far for the ship to go
 function choose(g) {
   const o = g.orbital, kinds = SCANS.filter((k) => k !== o.last), k = kinds[Math.floor(g.random() * kinds.length)], reach = SHAPES[k].reach; let best = null;
   for (let i = 0; i < 26; i++) {
     const q = g.random() * 2 * PI, r = Math.sqrt(g.random()) * (WORLD.battleRadius - reach * 0.5), x = sin(q) * r, z = cos(q) * r; let fresh = 0;
     for (let a = -reach; a <= reach; a += CELL) for (let b = -reach; b <= reach; b += CELL) if (hypot(x + a, z + b) < WORLD.battleRadius && !o.seen.has(cell(x + a, z + b))) fresh++;
-    if (!best || fresh > best.fresh) best = { x, z, fresh };
+    const good = fresh - hypot(x - o.x, z - o.z) / 180; if (!best || good > best.good) best = { x, z, fresh, good };
   }
   if (best.fresh < 6) o.seen.clear(); // the whole map is done: begin again
   o.last = k; return { n: ++o.n, k, x: Math.round(best.x), z: Math.round(best.z), a: Math.round(g.random() * 628) / 100 };
@@ -86,13 +86,21 @@ function targets(g) {
   return [...g.boats().filter((s) => s.alive && -s.y <= ORBITAL.sees), ...g.traffic.filter((q) => q.war && !q.down && !q.lost)];
 }
 
+// The place below which the ship wants to be: the middle of its sheets, so that they always come from straight under it
+function over(p, now) {
+  const S = sheetsAt(p, clamp(now, p.at, p.at + passTime(p.k))); let x = 0, z = 0, all = 0;
+  for (const [a, b, c, d] of S) { const l = hypot(c - a, d - b); x += ((a + c) / 2) * l; z += ((b + d) / 2) * l; all += l; }
+  return { x: x / all, z: z / all };
+}
+
 export function moveOrbital(g, dt) {
   const o = g.orbital, now = g.time; if (!o) return;
   for (const w of o.shocks) spread(g, w, w.r, w.r += ORBITAL.shock * dt);
   o.shocks = o.shocks.filter((w) => w.r < ORBITAL.edge + 100);
-  // It drifts towards the place it searches, and always turns a little
-  const goal = o.pass ?? o.ahead; o.h = wrapAngle(o.h + ORBITAL.turn * dt);
-  if (goal && !o.shot) { const dx = goal.x * 0.7 - o.x, dz = goal.z * 0.7 - o.z, d = hypot(dx, dz), v = min(ORBITAL.speed, d * 0.25); if (d > 1) { o.x += (dx / d) * v * dt; o.z += (dz / d) * v * dt; } }
+  // It goes to where its next sheets begin and then along with them. It is heavy: it gathers and loses speed over seconds
+  const next = o.pass ?? (o.ahead && { ...o.ahead, at: now }), goal = next && !o.shot ? over(next, now) : null, k = 1 - exp(-dt / COAST); o.h = wrapAngle(o.h + ORBITAL.turn * dt);
+  const dx = goal ? goal.x - o.x : 0, dz = goal ? goal.z - o.z : 0, d = hypot(dx, dz), v = min(ORBITAL.speed, d * 0.3);
+  o.vx += ((d > 1 ? (dx / d) * v : 0) - o.vx) * k; o.vz += ((d > 1 ? (dz / d) * v : 0) - o.vz) * k; o.x += o.vx * dt; o.z += o.vz * dt;
   if (o.shot) {
     if (now >= lands(o.shot)) { const s = o.shot; o.shot = null; o.next = now + ORBITAL.rest; blast(g, s); }
     return;
@@ -106,12 +114,12 @@ export function moveOrbital(g, dt) {
     return;
   }
   o.ahead ??= choose(g);
-  if (now >= o.next && !g.over) { o.pass = { ...o.ahead, at: Math.round(now * 1000) / 1000 }; o.ahead = null; }
+  if (now >= o.next && !g.over && d < ORBITAL.near) { o.pass = { ...o.ahead, at: Math.round(now * 1000) / 1000 }; o.ahead = null; }
 }
 
 function find(g, q) {
-  const o = g.orbital; o.pass = null;
-  o.shot = { at: Math.round(g.time * 1000) / 1000, x: Math.round(q.x), z: Math.round(q.z), y: max(0, Math.round(g.terrain.heightAt(q.x, q.z))), sx: Math.round(o.x), sz: Math.round(o.z) };
+  const o = g.orbital, coast = COAST * (1 - exp(-ORBITAL.lock / COAST)); o.pass = null; // the missile leaves from where the ship will be by then
+  o.shot = { at: Math.round(g.time * 1000) / 1000, x: Math.round(q.x), z: Math.round(q.z), y: max(0, Math.round(g.terrain.heightAt(q.x, q.z))), sx: Math.round(o.x + o.vx * coast), sz: Math.round(o.z + o.vz * coast) };
   const id = g.subs.has(q.id) ? q.id : q.cid ?? null; // a warship may have a player on its bridge
   for (const s of g.subs.values()) g.emit({ e: 'orbitLock', x: o.shot.x, z: o.shot.z, in: ORBITAL.lock + ORBITAL.fall, ...(s.id === id ? { you: 1 } : {}) }, [s.id]);
 }

@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 52;
+export const PROTOCOL = 53;
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -199,10 +199,10 @@ export function nuclearDamage(distance, depth) {
   return ICBM.damage * (1 - ICBM.edge * (distance / ICBM.radius) ** 2) * (1 - ICBM.deep * (Math.max(0, depth) / ICBM.safe) ** 2);
 }
 // The orbital ship, a match option (src/sim/orbital.js). It is `high` metres up, its light finds boats down to `sees` metres and within `width`
-// of a sheet. `first`: seconds before it starts, `gap`: between two passes, `rest`: after a shot. From the find the missile waits `lock` seconds and
+// of a sheet. `first`: seconds before it starts, `gap`: between two passes (it also has to be within `near` metres of where the next begins), `rest`: after a shot. From the find the missile waits `lock` seconds and
 // falls for `fall`. The blast sinks anything on the surface within `core`, and still does `slight` harm at `edge`; right under it, it reaches `under`
 // metres down, but further out than about `drop` only `around`. The shock front goes `shock` metres a second.
-export const ORBITAL = { high: 1500, sees: 50, width: 34, first: 40, gap: 5, rest: 30, lock: 3, fall: 13, speed: 70, turn: 0.004, damage: 160, core: 480, slight: 4, edge: 2620, under: 150, around: 50, drop: 260, shock: 650, wave: 2.7 };
+export const ORBITAL = { high: 3000, sees: 50, width: 34, first: 40, gap: 5, rest: 30, lock: 3, fall: 13, speed: 170, near: 300, turn: 0.004, damage: 160, core: 480, slight: 4, edge: 2620, under: 150, around: 50, drop: 260, shock: 650, wave: 2.7 };
 // The canister launcher: 24 tubes on a lift under two deck doors. It only works on the surface, and empties half its tubes in
 // one volley, a canister every `every` seconds. A charge throws each one out; it has no motor, so it flies a plain arc.
 // They come down spread out round the aim point, sink, and go off beside a hull, at their set depth or on the sea floor.

@@ -5,6 +5,7 @@ import { shared, SURFACE_GLSL } from './water.js';
 import { SHIP, CLOUD } from './orbitalship.js';
 
 export const BEAMS = 8, SCAN_DEPTH = 50; // walls at once, and metres down that the light reaches
+const MOUTH = '60.0'; // half the width of a wall where it leaves the ship, metres
 
 const u = {
   uBeamA: { value: Array.from({ length: BEAMS }, () => new THREE.Vector4()) }, // middle x, z, and the way the wall runs: x, z
@@ -39,11 +40,11 @@ function wallMesh() {
   const o = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: { ...shared, ...u }, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: /* glsl */ `attribute float which; uniform vec4 uBeamA[${BEAMS}], uBeamB[${BEAMS}]; uniform vec3 uShip; varying vec3 vW; varying float vA, vUp, vNear; flat varying int vI;
-      void main() { int i = int(which); vI = i; vec4 a = uBeamA[i], b = uBeamB[i]; float side = position.x * (1.0 + 50.0 / b.x), y = mix(-${SCAN_DEPTH}.0, uShip.y, position.y), k = clamp(y / max(uShip.y, 1.0), 0.0, 1.0), thin = 1.0 - 0.07 * k; // it narrows a little towards the ship
-        vec2 c = mix(a.xy, uShip.xz, 0.12 * k * k); vA = side * b.x; vUp = position.y; vNear = thin; vW = vec3(c.x + a.z * side * b.x * thin, y, c.y + a.w * side * b.x * thin); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
+      void main() { int i = int(which); vI = i; vec4 a = uBeamA[i], b = uBeamB[i]; float side = position.x * (1.0 + 50.0 / b.x), y = mix(-${SCAN_DEPTH}.0, uShip.y, position.y), k = clamp(y / max(uShip.y, 1.0), 0.0, 1.0), thin = mix(1.0, min(1.0, ${MOUTH} / b.x), k); // it comes out from under the ship and spreads down to its line on the sea
+        vec2 c = mix(a.xy, uShip.xz, k); vA = side * b.x; vUp = position.y; vNear = thin; vW = vec3(c.x + a.z * side * b.x * thin, y, c.y + a.w * side * b.x * thin); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
     fragmentShader: /* glsl */ `varying vec3 vW; varying float vA, vUp, vNear; flat varying int vI; uniform vec3 uShip, uEye; uniform float uUnder, uSee, uScale; ${WALL} ${CLOUD}
       void main() {
-        vec4 b = uBeamB[vI], A = uBeamA[vI]; float k0 = clamp(vW.y / max(uShip.y, 1.0), 0.0, 1.0), a = dot(vW.xz - mix(A.xy, uShip.xz, 0.12 * k0 * k0), A.zw) / (1.0 - 0.07 * k0), m = min(fwidth(a) * 0.75, 40.0), // worked out here, so that the lines stay straight
+        vec4 b = uBeamB[vI], A = uBeamA[vI]; float k0 = clamp(vW.y / max(uShip.y, 1.0), 0.0, 1.0), a = dot(vW.xz - mix(A.xy, uShip.xz, k0), A.zw) / mix(1.0, min(1.0, ${MOUTH} / b.x), k0), m = min(fwidth(a) * 0.75, 40.0), // worked out here, so that the lines stay straight
           far = distance(vW, cameraPosition); vec3 ray = (vW - cameraPosition) / far;
         vec2 k = wall(a, b, m, uTime); float up = clamp(vW.y / uShip.y, 0.0, 1.0);
         if (uUnder > 0.5) { // from below: shafts that thin out with the depth, and the water swallows them
@@ -54,7 +55,7 @@ function wallMesh() {
         float drop = smoothstep(-0.05, 0.0, b.w - (1.0 - up)); // it comes down from the ship
         float mist = 0.78 + 0.5 * texture2D(uNoise, vec2(a / 900.0 + b.z, vW.y / 1300.0 - uTime * 0.004)).r, low = exp(-vW.y / 34.0) * 0.45; // thin cloud in it, and brighter just above the water
         k.x *= mist * mix(1.0, 0.42, smoothstep(0.02, 0.9, up)) + low; float px = far / uScale, foot = gauss(vW.y - 1.2, 0.8 + px * 1.1); k.y = k.y * (mix(1.0, 0.75, up) + low + 0.9 * exp(-max(vW.y, 0.0) / (3.0 + px * 4.0))) + foot * (0.80 + 0.30 * k.y) * step(abs(a), b.x) + exp(-max(vW.y, 0.0) / (4.0 + px * 6.0)) * k.x * 0.10; // the foot of the wall burns brightest, most of all under each line
-        k *= mix(1.0, 0.4, cloudAt(ray) * smoothstep(0.35, 1.0, up)) * (1.0 - smoothstep(0.30, 0.92, up)); // through the clouds in front of it
+        k *= mix(1.0, 0.4, cloudAt(ray) * smoothstep(0.35, 1.0, up)) * mix(1.0, 0.50, smoothstep(0.25, 0.85, up)); k.x *= 1.0 - 0.35 * smoothstep(0.5, 1.0, up); // through the clouds in front of it, and paler with the height
         k *= exp(-pow(far * 0.000115, 2.0)) * drop;
         gl_FragColor = vec4(glow(k) * b.y, clamp(k.x * 0.40 + k.y * 0.5, 0.0, 0.66) * b.y); }`,
   }));

@@ -3,8 +3,9 @@
 // Also the missile it drops. Local axes: x along the wings, y up, z towards the prongs. One unit is the radius of the ring.
 import * as THREE from 'three';
 import { shared } from './water.js';
+import { billows } from './nuclear.js';
 
-export const SHIP = { scale: 105, height: 1500, exit: [0.92, -0.25, 0.35], prong: [0, -1.82, 1.36] }; // metres to a unit, metres above the sea, and where the light leaves it (in units)
+export const SHIP = { scale: 105, height: 3000, exit: [0.92, -0.25, 0.35], prong: [0, -1.82, 1.36] }; // metres to a unit, metres above the sea, and where the light leaves it (in units)
 
 let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), mix = (a, b, t) => a + (b - a) * t;
 
@@ -52,7 +53,7 @@ function shape() {
     b.loft([arm(0.92, -0.10, 0.98, 0.10, 0.10, 0.0), arm(0.36, -0.86, 1.19, 0.06, 0.07, 0.03), arm(0.27, -1.18, 1.22, 0.04, 0.05, 0.0)], 0.75); // a brace behind it
     // Our own fittings: a stepped tower, domes, masts and an upright fin near the tip
     { const lump = (x, y, z, w, h, d, k, top = 0.62) => { const at = (f, yy, back) => flip([[X(x - w * f), yy, z - d * f + back], [X(x + w * f), yy, z - d * f + back], [X(x + w * f), yy, z + d * f + back], [X(x - w * f), yy, z + d * f + back]]).reverse(); b.loft([at(0.5, y, 0), at(0.47, y + h * 0.45, -d * 0.02), at(0.5 * top, y + h, -d * 0.12)], k); };
-      lump(1.62, 0.10, 0.42, 0.62, 0.15, 0.52, 1.0); lump(1.60, 0.22, 0.38, 0.30, 0.10, 0.28, 1.1); lump(2.35, 0.08, 0.32, 0.44, 0.09, 0.26, 0.9); b.box(X(1.58), 0.42, 0.36, 0.022, 0.26, 0.022, 0.8); b.box(X(1.70), 0.36, 0.33, 0.014, 0.16, 0.014, 0.8); }
+      lump(1.62, 0.10, 0.42, 0.62, 0.15, 0.52, 1.0); lump(1.60, 0.22, 0.38, 0.30, 0.10, 0.28, 1.1); lump(2.35, 0.07, 0.86, 0.44, 0.09, 0.26, 0.9); b.box(X(1.58), 0.42, 0.36, 0.022, 0.26, 0.022, 0.8); b.box(X(1.70), 0.36, 0.33, 0.014, 0.16, 0.014, 0.8); }
     { const w = wingAt(0.80); b.loft([flip([[X(w.x - 0.34), w.y, w.z - 0.02], [X(w.x + 0.30), w.y, w.z - 0.02], [X(w.x + 0.30), w.y, w.z - 0.09], [X(w.x - 0.34), w.y, w.z - 0.09]]).reverse(), flip([[X(w.x + 0.10), w.y + 0.36, w.z - 0.04], [X(w.x + 0.32), w.y + 0.36, w.z - 0.04], [X(w.x + 0.32), w.y + 0.36, w.z - 0.07], [X(w.x + 0.10), w.y + 0.36, w.z - 0.07]]).reverse()], 1.0); }
     for (let i = 0; i < 90; i++) { const s = rnd() ** 1.3 * 0.86, w = wingAt(s), under = rnd() < 0.5, h = 0.02 + 0.05 * rnd() * (1 - s); b.box(X(w.x + rnd() * 0.1), w.y + (under ? -w.h * 0.46 : w.h * 0.36) + (under ? -h : h) * 0.3, w.z - w.deep * (0.2 + 0.6 * rnd()), 0.06 + 0.22 * rnd(), h, 0.04 + 0.12 * rnd(), 0.65 + 0.55 * rnd()); }
     for (let i = 0; i < 16; i++) { const s = 0.05 + 0.05 * i, w = wingAt(s); b.box(X(w.x), w.y - w.h * 0.12, w.z - 0.06, 0.03, w.h * 0.34, 0.10, 0.8); } // ribs across the gallery
@@ -65,35 +66,62 @@ function shape() {
   return { hull: b.mesh(), lights: L };
 }
 
+// ---- damage ----------------------------------------------------------------
+// uHurt: how badly it is hit (0 whole, 1 torn open), seconds since, which piece (0 all of it, 1 the ship without its left wing, -1 that wing), how much of the piece has burnt away.
+// uFlow: the way it falls, and how hot the air makes it
+const HURT = /* glsl */ `
+  uniform vec4 uHurt, uFlow; uniform sampler3D uLumps;
+  float cutAt(vec3 p) { float c = -2.75 + 0.9 * (texture(uLumps, vec3(p.yz * 0.9, 0.3)).r - 0.6) + 0.25 * (texture(uLumps, vec3(p.yz * 3.1, 0.7)).r - 0.6); return uHurt.z < 0.0 ? min(c, -2.68) : max(c, -2.80); } // kept clear of the struts on either side, so that no piece of them is left hanging
+  // How far a point is from the nearest hole: under 1 it is gone
+  float wound(vec3 p) { // the wing's holes run straight along it, which leaves no loose chips
+    vec3 f = uHurt.z < 0.0 ? vec3(0.37, p.yz) : p; float a = texture(uLumps, f * 0.55 + 0.2).r, b = texture(uLumps, p * 1.7 + 0.5).r, w = 9.0, g = 0.55 + 0.45 * smoothstep(0.0, 1.2, uHurt.y);
+    w = min(w, length((p - vec3(-1.40, 0.0, 0.40)) * vec3(1.0, 1.3, 1.0)) / (0.72 * g)); w = min(w, length(p - vec3(0.72, 0.0, -1.0)) / (0.40 * g)); w = min(w, length(p - vec3(1.30, 0.1, 0.95)) / (0.27 * g)); w = min(w, length(p - vec3(3.55, 0.1, 0.62)) / (0.24 * g)); w = min(w, length(p - vec3(6.0, 0.05, 0.50)) / (0.15 * g));
+    if (uHurt.z != 0.0) w = min(w, 1.0 + max((p.x - cutAt(p)) * uHurt.z, 0.0) * 3.2);
+    if (uHurt.z > 0.0) { w = min(w, 1.0 + max((8.75 - 0.11 * uHurt.y) - p.x, 0.0) * 3.0); if (p.x < 0.0) w = min(w, 1.0 + max(p.y + 0.30 + 0.2 * (b - 0.6), 0.0) * 7.0); }
+    if ((p.x < -1.45 && p.x > -1.95 && p.y > 0.26) || distance(p, vec3(0.36, -0.07, -0.86)) < 0.16 || distance(p, vec3(-0.83, -0.18, 0.71)) < 0.05) return 0.0; // the masts on the side that was hit, whose tower is gone, and two crumbs that would hang in the air
+    return w - ((a - 0.62) * 0.5 + (b - 0.62) * 0.2) - uHurt.w * (1.0 + 2.6 * a);
+  }
+  bool away(vec3 p) { if (uHurt.z == 0.0) return false; if ((p.x - cutAt(p)) * uHurt.z < 0.0) return true; return uHurt.z > 0.0 && (p.x > 8.75 - 0.11 * uHurt.y || (p.x < 0.0 && p.y < -0.30 - 0.2 * (texture(uLumps, p * 1.7 + 0.5).r - 0.6))); }
+  vec3 ember(float t) { return t < 0.5 ? mix(vec3(0.05, 0.004, 0.0), vec3(0.95, 0.22, 0.03), t * 2.0) : mix(vec3(0.95, 0.22, 0.03), vec3(1.0, 0.86, 0.55), t * 2.0 - 1.0); }`;
+export { HURT };
+export const unhurt = () => ({ uHurt: { value: new THREE.Vector4(0, 0, 0, 0) }, uFlow: { value: new THREE.Vector4(0, -1, 0, 0) }, uCold: { value: 0 }, uLumps: { value: billows() } });
+
 const CLOUD = /* glsl */ `
   uniform sampler2D uNoise; uniform float uTime;
   float cloudAt(vec3 d) { if (d.y < 0.02) return 0.0; vec2 p = d.xz / (d.y + 0.16) * 0.085 + uTime * 0.0003, w = (texture2D(uNoise, p * 0.7 + 0.4).rg - 0.5) * 0.05, q = p + w; // the same clouds as the sky in water.js
     return smoothstep(0.455, 0.72, texture2D(uNoise, q).r * 0.62 + texture2D(uNoise, q * 3.1 + 0.3).r * 0.26 + texture2D(uNoise, q * 8.3).r * 0.12) * smoothstep(0.02, 0.1, d.y); }`;
-export { CLOUD };
+// How much of a thing high up is lost in the air between it and the eye: more of it the higher it is, the flatter you look, and in drifting wisps
+const AIR = /* glsl */ `
+  float air(vec3 P) { vec3 d = P - cameraPosition; float up = max(d.y, 1.0), slant = min(length(d) / up, 2.6), k = clamp((P.y - 500.0) / 2500.0, 0.0, 1.3), n = texture2D(uNoise, P.xz / 5200.0 + uTime * 0.0011).r * 0.6 + texture2D(uNoise, P.xz / 1500.0 + vec2(uTime * 0.0023, 0.3)).r * 0.4; return 1.0 - exp(-k * sqrt(slant) * (0.26 + 0.85 * smoothstep(0.30, 0.72, n))); }`;
+export { CLOUD, AIR };
 
 let made = null; const model = () => (made ??= shape());
 
 // The light as it leaves the ship: a pair of hard beams from the tips of the prongs, and a fainter curtain on either side from the roots of the wings
 function rays(pick, own) {
-  const g = new THREE.BufferGeometry(), at = [], q = [], k = [], idx = [], [px, py, pz] = SHIP.prong, put = (x, y, z, x2, kind) => { const n = at.length / 3; for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { at.push(kind ? (u < 0 ? x : x2) : x, y - v * 9.5, z); q.push(u, v); k.push(kind); } idx.push(n, n + 1, n + 2, n, n + 2, n + 3); };
+  const g = new THREE.BufferGeometry(), at = [], q = [], k = [], idx = [], [px, py, pz] = SHIP.prong, put = (x, y, z, x2, kind) => { const n = at.length / 3; for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { at.push(kind ? (u < 0 ? x : x2) : x, y - v * 1.7, z); q.push(u, v); k.push(kind); } idx.push(n, n + 1, n + 2, n, n + 2, n + 3); };
   for (const s of [-1, 1]) { const x = Math.max(Math.abs(px), 0.15) * s; put(x - 0.035, py, pz, 0, 0); put(x + 0.035, py, pz, 0, 0); put(x * 1.3, py + 1.0, pz - 0.05, s * 0.62, 1); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('q', new THREE.Float32BufferAttribute(q, 2)); g.setAttribute('kind', new THREE.Float32BufferAttribute(k, 1)); g.setIndex(idx);
   const o = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...pick, ...own, uPx: shared.uScale }, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending,
     vertexShader: 'attribute vec2 q; attribute float kind; varying vec2 vQ; varying float vK, vC; varying vec3 vW; uniform float uPx, uSpread; void main() { vQ = q; vK = kind; vec3 p0 = position; if (kind > 0.5 && q.x > 0.0) p0.x = mix(sign(p0.x) * 0.195, p0.x, uSpread); vec4 w = modelMatrix * vec4(p0, 1.0); if (kind < 0.5) { vec3 e = w.xyz - cameraPosition, r = normalize(cross(e, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 0.0)); float far = length(e), real = 2.2, big = max(real, far / uPx * 0.9); vC = real / big; w.xyz += r * q.x * big * 5.0; } else vC = 1.0; vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `varying vec2 vQ; varying float vK, vC; varying vec3 vW; uniform float uShow, uPower, uUnder, uSpread; ${CLOUD} void main() { if (uUnder > 0.5) discard; float down = smoothstep(0.0, 0.01, vQ.y) * (1.0 - smoothstep(0.35, 1.0, vQ.y)), x = abs(vQ.x); vec3 c = vK < 0.5 ? vec3(0.62, 0.86, 1.0) * exp(-x * x * 30.0) * sqrt(vC) * 0.85 + vec3(0.05, 0.22, 0.55) * exp(-x * 4.5) * (1.0 - x) * 0.8 * vC : vec3(0.06, 0.20, 0.50) * (0.30 + 0.18 * sin(vQ.x * 9.0 + 1.0) * sin(vQ.x * 23.0)) + vec3(0.40, 0.66, 0.95) * smoothstep(0.955, 0.985, vQ.x); if (vK > 0.5) c *= min(1.0, uSpread * 2.5); gl_FragColor = vec4(c * down * uShow * uPower * (1.0 - 0.75 * cloudAt(normalize(vW - cameraPosition))), 1.0); }` }));
+    fragmentShader: `varying vec2 vQ; varying float vK, vC; varying vec3 vW; uniform float uShow, uPower, uUnder, uSpread; ${CLOUD} ${AIR} void main() { if (uUnder > 0.5) discard; float down = smoothstep(0.0, 0.01, vQ.y) * (1.0 - smoothstep(0.35, 1.0, vQ.y)), x = abs(vQ.x); vec3 c = vK < 0.5 ? vec3(0.62, 0.86, 1.0) * exp(-x * x * 30.0) * sqrt(vC) * 0.85 + vec3(0.05, 0.22, 0.55) * exp(-x * 4.5) * (1.0 - x) * 0.8 * vC : vec3(0.06, 0.20, 0.50) * (0.30 + 0.18 * sin(vQ.x * 9.0 + 1.0) * sin(vQ.x * 23.0)) + vec3(0.40, 0.66, 0.95) * smoothstep(0.955, 0.985, vQ.x); if (vK > 0.5) c *= min(1.0, uSpread * 2.5); gl_FragColor = vec4(c * down * uShow * uPower * (1.0 - 0.75 * cloudAt(normalize(vW - cameraPosition))) * (1.0 - 0.6 * air(vW)), 1.0); }` }));
   o.frustumCulled = false; o.renderOrder = 8.12; return o;
 }
 
-export function createOrbitalShip() {
-  const { hull, lights } = model(), g = new THREE.Group(), own = { uShow: { value: 1 }, uPower: { value: 0 }, uSpread: { value: 1 }, uDusk: { value: 0 }, uGlow: { value: new THREE.Color(0, 0, 0) } };
-  const pick = { uNoise: shared.uNoise, uTime: shared.uTime, uFog: shared.uFog, uSun: shared.uSun, uUnder: shared.uUnder };
-  const body = new THREE.Mesh(hull, new THREE.ShaderMaterial({
+const pick = { uNoise: shared.uNoise, uTime: shared.uTime, uFog: shared.uFog, uFogDensity: shared.uFogDensity, uSun: shared.uSun, uUnder: shared.uUnder };
+export const plain = () => ({ uShow: { value: 1 }, uPower: { value: 0 }, uSpread: { value: 1 }, uDusk: { value: 0 }, uGlow: { value: new THREE.Color(0, 0, 0) }, ...unhurt() });
+export const hullShape = () => model().hull;
+
+// The hull, whole or damaged. All pieces use the same program
+export function createHull(own) {
+  const body = new THREE.Mesh(model().hull, new THREE.ShaderMaterial({
     uniforms: { ...pick, ...own }, transparent: true, side: THREE.DoubleSide, toneMapped: false,
     vertexShader: 'attribute float tone; varying vec3 vP, vN, vW; varying float vT; void main() { vP = position; vT = tone; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: /* glsl */ `varying vec3 vP, vN, vW; varying float vT; uniform vec3 uFog, uSun; uniform float uShow, uPower, uUnder, uDusk; uniform vec3 uGlow; ${CLOUD}
+    fragmentShader: /* glsl */ `varying vec3 vP, vN, vW; varying float vT; uniform vec3 uFog, uSun; uniform float uShow, uPower, uUnder, uDusk; uniform vec3 uGlow; uniform float uFogDensity, uCold; ${CLOUD} ${AIR} ${HURT}
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main() {
-        if (uUnder > 0.5) discard;
+        if (uUnder > 0.5 && (uHurt.x < 0.01 || vW.y > 2.0)) discard;
+        float W = 9.0; if (uHurt.x > 0.0) { if (away(vP)) discard; W = wound(vP); if (W < 1.0) { vec3 r = abs(fract(vP * vec3(6.0, 9.0, 7.0)) - 0.5); if (W < 0.90 || min(r.x, min(r.y, r.z)) > 0.07) discard; } } // a hole, with the frames of the ship still standing at its edge
         vec3 ray = vW - cameraPosition; float far = length(ray); ray /= far; vec3 n = normalize(vN); if (dot(n, ray) > 0.0) n = -n;
         vec2 q = abs(n.y) > 0.6 ? vP.xz : abs(n.x) > 0.7 ? vP.zy : vP.xy; vec2 cell = q * vec2(7.0, 11.0); cell.x += 0.5 * mod(floor(cell.y), 2.0); vec2 f = fract(cell), big = floor(q * vec2(1.7, 3.1));
         float seam = step(0.045, f.x) * step(0.06, f.y), plate = 0.82 + 0.22 * hash(floor(cell)) + 0.2 * (hash(big) - 0.5), stripe = step(0.93, hash(big + 7.0)) * 0.5;
@@ -101,24 +129,53 @@ export function createOrbitalShip() {
         float sun = max(dot(n, uSun), 0.0), sky = 0.5 + 0.5 * n.y; vec3 c = base * (vec3(0.55, 0.62, 0.75) + vec3(0.7, 0.75, 0.8) * sky + vec3(2.2, 2.0, 1.7) * sun);
         float d = length(vec2(abs(vP.x) - 0.15, vP.z - 1.36)); c += vec3(0.25, 0.6, 1.0) * uPower * exp(-d * 5.0) * smoothstep(0.4, -1.8, vP.y) * 1.4; // lit by its own beam
         float haze = 1.0 - exp(-pow(far * 0.000135, 2.0)); c = mix(c, uFog * vec3(0.78, 0.88, 1.0), haze * (1.0 - 0.8 * uDusk)) * mix(vec3(1.0), vec3(0.050, 0.066, 0.085), uDusk); c += base * uDusk * (vec3(0.16, 0.30, 0.46) * pow(1.0 - abs(dot(n, ray)), 3.0) * 1.3 + vec3(0.02, 0.035, 0.05)) + base * uGlow * (0.3 + 2.4 * max(-n.y, 0.0));
-        gl_FragColor = vec4(c, uShow * (1.0 - 0.62 * cloudAt(ray))); }`,
+        if (uHurt.x > 0.0) {
+          float n1 = texture(uLumps, vP * 2.3 + vec3(0.0, uTime * 0.012, 0.0)).r, n2 = texture(uLumps, vP * 6.1 + 0.3).r, beat = 0.80 + 0.20 * sin(uTime * 9.0 + vP.x * 5.0) * sin(uTime * 23.0 + vP.z * 7.0);
+          float near = 1.0 - smoothstep(1.0, 2.6, W), rim = 1.0 - smoothstep(0.98, 1.13, W), crack = smoothstep(0.62, 0.40, n1 * 0.55 + n2 * 0.45) * near, inside = gl_FrontFacing ? 0.0 : 1.0, front = max(dot(n, uFlow.xyz), 0.0);
+          float burn = (1.0 - uCold) * (uUnder > 0.5 ? 0.75 : 1.0); c *= mix(1.0, 0.16 + 0.25 * n2, clamp(near * 1.5 + 0.35 * n1, 0.0, 1.0)); beat *= burn; // soot
+          c += ember(clamp(0.40 + 0.55 * n1 - 0.25 * (W - 1.0), 0.0, 1.0)) * inside * near * beat * 0.9 + ember(0.62 + 0.38 * n2) * rim * beat + ember(0.30 + 0.30 * n2) * crack * crack * 0.9 * beat; // burning inside, along the torn edges and in the cracks
+          c += base * (vec3(2.6, 1.1, 0.35) * near * beat * 1.5 + vec3(0.9, 0.42, 0.16) * exp(-(W - 1.0) * 0.55) * beat * 1.6 + vec3(0.10, 0.14, 0.20) * (0.6 - 0.4 * n.y)); // lit by its own fires
+          float hot = uFlow.w * (0.10 + 0.95 * pow(front, 1.4)) * (0.65 + 0.6 * n1); c += ember(clamp(hot * 0.95, 0.0, 1.0)) * smoothstep(0.08, 0.5, hot); // and the edges that meet the air glow
+          c *= uHurt.x > 0.99 ? 1.0 : 1.0 + 2.0 * uHurt.x;
+          if (uUnder > 0.5) { // a dark hulk in the water, lit from above, with embers in it until they go cold
+            float day = exp(min(vW.y, 0.0) / 260.0) * mix(1.0, 0.62, uDusk); vec3 sunk = base * mix(1.0, 0.45, clamp(near, 0.0, 1.0)) * (0.35 + 0.9 * max(n.y, 0.0)) * vec3(1.5, 3.6, 4.0) * day + c * vec3(0.62, 0.40, 0.24) * burn; gl_FragColor = vec4(sunk, uShow * exp(-pow(far * uFogDensity * 0.45, 1.6))); return; }
+        }
+        float veil = air(vW); c = mix(c, mix(vec3(0.34, 0.46, 0.60), vec3(0.046, 0.092, 0.142), uDusk), min(0.95 * veil, 0.8) * (1.0 - uHurt.x * 0.6)); gl_FragColor = vec4(c, uShow * (1.0 - 0.62 * cloudAt(ray)) * (1.0 - veil * mix(0.62, 0.25, uHurt.x))); }`,
   }));
-  body.renderOrder = 8.06; body.frustumCulled = false; g.add(body);
+  body.renderOrder = 8.06; body.frustumCulled = false; return body;
+}
+
+// Windows and beacons. uHurt: they flicker and go out one by one
+export function createLamps(own) {
+  const { lights } = model();
   // Windows and beacons, as small upright squares that never get smaller than a pixel or so
   const n = lights.length, at = new Float32Array(n * 3), size = new Float32Array(n * 2), kind = new Float32Array(n), geo = new THREE.InstancedBufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
   lights.forEach(([x, y, z, w, h, k], i) => { at.set([x, y, z], i * 3); size.set([w, h], i * 2); kind[i] = k + rnd() * 0.9; });
   geo.setAttribute('at', new THREE.InstancedBufferAttribute(at, 3)); geo.setAttribute('size', new THREE.InstancedBufferAttribute(size, 2)); geo.setAttribute('kind', new THREE.InstancedBufferAttribute(kind, 1)); geo.instanceCount = n;
   const lamps = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     uniforms: { ...pick, ...own, uPx: shared.uScale }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
-    vertexShader: /* glsl */ `attribute vec3 at; attribute vec2 size; attribute float kind; varying vec3 vC, vW; varying vec2 vQ; uniform float uPx, uTime, uDusk;
+    vertexShader: /* glsl */ `attribute vec3 at; attribute vec2 size; attribute float kind; varying vec3 vC, vW; varying vec2 vQ; uniform float uPx, uTime, uDusk; uniform vec4 uHurt;
       void main() { float k = floor(kind), r = fract(kind) / 0.9; vec4 w = modelMatrix * vec4(at, 1.0); vW = w.xyz; vec4 v = viewMatrix * w; float s = length(modelMatrix[0].xyz), px = -v.z / uPx * 0.62; vec2 real = size * s * 0.5, big = max(real * 1.25, vec2(px * 1.45)); float dim = clamp(real.x * real.y / (big.x * big.y), 0.10, 1.0);
         vec3 right = mat3(viewMatrix) * normalize(modelMatrix[0].xyz); vQ = position.xy; v.xy += right.xy * position.x * big.x + vec2(-right.y, right.x) * position.y * big.y; v.z += s * 0.03;
         vC = k < 0.5 ? mix(vec3(0.95, 0.90, 0.86), vec3(1.0, 0.80, 0.55), r) : k < 1.5 ? vec3(1.0, 0.50 + 0.12 * r, 0.24) : vec3(1.0, 0.10, 0.06) * (0.15 + 2.2 * smoothstep(0.55, 1.0, sin(uTime * 2.4 + r * 6.0)));
-        vC *= (0.55 + 0.7 * r) * pow(dim, 0.6) * mix(0.55, 2.9, uDusk); gl_Position = projectionMatrix * v; }`,
-    fragmentShader: `varying vec3 vC, vW; varying vec2 vQ; uniform float uShow, uUnder; ${CLOUD} void main() { if (uUnder > 0.5) discard; vec2 a = 1.0 - smoothstep(0.55, 1.0, abs(vQ)); gl_FragColor = vec4(vC * a.x * a.y * uShow * (1.0 - 0.8 * cloudAt(normalize(vW - cameraPosition))), 1.0); }`,
+        vC *= (0.55 + 0.7 * r) * pow(dim, 0.6) * mix(0.55, 2.9, uDusk); if (uHurt.x > 0.0) { float until = 0.4 + 11.0 * r * r; vC *= at.x < -2.4 || uHurt.y > until ? 0.0 : step(0.35 + 0.4 * smoothstep(until - 3.0, until, uHurt.y), fract(sin(floor(uTime * 14.0) * 12.9 + r * 78.0) * 43758.5)); } gl_Position = projectionMatrix * v; }`,
+    fragmentShader: `varying vec3 vC, vW; varying vec2 vQ; uniform float uShow, uUnder; ${CLOUD} ${AIR} void main() { if (uUnder > 0.5) discard; vec2 a = 1.0 - smoothstep(0.55, 1.0, abs(vQ)); gl_FragColor = vec4(vC * a.x * a.y * uShow * (1.0 - 0.8 * cloudAt(normalize(vW - cameraPosition))) * (1.0 - 0.65 * air(vW)), 1.0); }`,
   }));
-  lamps.renderOrder = 8.1; lamps.frustumCulled = false; g.add(lamps);
-  g.add(rays(pick, own)); g.scale.setScalar(SHIP.scale); g.userData = { set(show, power, dusk, fire, spread = 1) { own.uSpread.value = spread; if (fire) own.uGlow.value.copy(fire.col).multiplyScalar(fire.k); own.uShow.value = show; own.uPower.value = power; own.uDusk.value = dusk; g.visible = show > 0.002; } };
+  lamps.renderOrder = 8.1; lamps.frustumCulled = false; return lamps;
+}
+
+// The air itself: thin wisps of haze that drift between you and the ship, faintly lit
+function hazeMesh(own) {
+  const o = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { ...pick, ...own }, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+    vertexShader: 'varying vec2 vQ; varying vec3 vW; void main() { vQ = position.xy; vec3 o = modelMatrix[3].xyz, v = normalize(o - cameraPosition), r = normalize(cross(v, vec3(0.0, 1.0, 0.02))), u = cross(r, v); o -= v * 260.0; vW = o + (r * position.x + u * position.y) * 1900.0; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }',
+    fragmentShader: /* glsl */ `varying vec2 vQ; varying vec3 vW; uniform float uShow, uUnder, uDusk, uPower; uniform sampler2D uNoise; uniform float uTime;
+      void main() { float r = length(vQ); if (uUnder > 0.5 || r > 1.0 || vW.y < 60.0) discard; vec2 p = vW.xz / 2600.0 + vQ * 0.22; float a = texture2D(uNoise, p * vec2(0.42, 0.95) + uTime * 0.0012).r, b = texture2D(uNoise, p * vec2(1.1, 2.7) + a * 0.12 - uTime * 0.0021).r, c = texture2D(uNoise, p * vec2(3.1, 6.2) + b * 0.1).r, wisp = smoothstep(0.36, 0.74, a * 0.5 + b * 0.32 + c * 0.18), edge = pow(1.0 - smoothstep(0.15, 1.0, r), 1.3);
+        vec3 col = mix(vec3(0.72, 0.80, 0.88), vec3(0.115, 0.180, 0.245), uDusk) + vec3(0.03, 0.10, 0.20) * uPower * exp(-r * 6.0); gl_FragColor = vec4(col, edge * (0.20 + 0.58 * wisp) * uShow * smoothstep(60.0, 700.0, vW.y)); }` }));
+  o.frustumCulled = false; o.renderOrder = 8.13; return o;
+}
+
+export function createOrbitalShip() {
+  const g = new THREE.Group(), own = plain(); g.add(createHull(own), createLamps(own), rays(pick, own), hazeMesh(own)); g.scale.setScalar(SHIP.scale); g.userData = { set(show, power, dusk, fire, spread = 1) { own.uSpread.value = spread; if (fire) own.uGlow.value.copy(fire.col).multiplyScalar(fire.k); own.uShow.value = show; own.uPower.value = power; own.uDusk.value = dusk; g.visible = show > 0.002; } };
   return g;
 }
 
