@@ -58,7 +58,7 @@ test('every full round has a sunset and a sunrise, and a day takes the time it s
   const { sunHeight } = await import('../src/view/day.js'), { DAY, ROUND } = await import('../src/sim/constants.js');
   const crossings = []; for (let t = 1; t <= ROUND.limit; t++) if (sunHeight(t) > 0 !== sunHeight(t - 1) > 0) crossings.push(sunHeight(t) > 0 ? 'up' : 'down');
   assert.deepEqual(crossings, ['down', 'up']);
-  assert.ok(Math.abs(sunHeight(40) - sunHeight(40 + DAY.cycle)) < 0.01 && DAY.cycle === 900);
+  assert.ok(Math.abs(sunHeight(40) - sunHeight(40 + DAY.cycle)) < 0.01 && DAY.cycle === 1200);
 });
 
 // ---- the full custom loadout ----
@@ -85,4 +85,9 @@ test('decoys, mines and missiles run out at the number set, or never', () => {
   let decoys = 0; for (let i = 0; i < 5; i++) { s.decoyCd = 0; const n = g.decoys.length; g.dropDecoy(s); decoys += g.decoys.length - n; } assert.equal(decoys, 2);
   for (let i = 0; i < 15; i++) { s.mineCd = 0; g.dropMine(s); } assert.equal(g.mines.length, 15);
   s.y = s.orderY = -15; for (let i = 0; i < 30; i++) { s.missileCd = 0; g.fireMissile(s, { x: s.x * 0.4, z: s.z * 0.4, depth: 20 }); } assert.equal(g.missiles.length, 30); assert.ok(g.missiles.every((m) => m.at.every(Number.isFinite)));
+});
+test('the host picks how long a round is, from 5 to 20 minutes or without a limit', () => {
+  const m = (v) => cleanRules({ ...START, minutes: v }).minutes; assert.equal(START.minutes, 10); assert.deepEqual([m(1), m(5), m(13), m(99), m(-1), m('x'), m(undefined)], [5, 5, 13, 20, UNLIMITED, 10, 10]);
+  for (const [v, s] of [[7, 420], [UNLIMITED, Infinity]]) { const t = room(1); t.say(0, { t: 'rules', rules: { ...START, minutes: v } }); t.say(0, { t: 'start' }); t.run(0); assert.equal(t.r.game.limit, s); assert.equal(t.last('round').minutes, v); }
+  const t = room(2); t.say(0, { t: 'start' }); t.run(0); assert.equal(t.r.game.limit, 600); assert.equal(t.last('round').minutes, 10);
 });

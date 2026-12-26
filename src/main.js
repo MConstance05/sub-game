@@ -10,8 +10,8 @@ import * as THREE from 'three';
 import { planFlight, hitsLand, SINK } from './sim/flight.js';
 import { sheetsAt, awayFrom, fallAt, lands } from './sim/orbital.js';
 import { FALL } from './view/orbitalfall.js';
-import { MOST, KINDS as FIGHTERS, WEAPONS, START, cleanRules, describe, tubesUsed, LOADOUT, UNLIMITED, SILOCOUNT, emptyOf } from './sim/rules.js';
-import { WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, cleanRacks, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, needleTime, WIRE, MINE, COVER, SATELLITE, SUB, PLUNGE, TORPEDO, MISSILE, PLAN, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, DAY, ORBITAL, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
+import { MOST, KINDS as FIGHTERS, WEAPONS, START, cleanRules, describe, tubesUsed, LOADOUT, UNLIMITED, SILOCOUNT, emptyOf, limitOf } from './sim/rules.js';
+import { WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, cleanRacks, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, needleTime, WIRE, MINE, COVER, SATELLITE, SUB, PLUNGE, TORPEDO, MISSILE, PLAN, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, sweepsOf, DAY, ORBITAL, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
 import { Session } from './net/session.js';
 import { Interpolator } from './net/interp.js';
@@ -88,7 +88,7 @@ const TIPS = `<ul class="tips">
   <li><b>Mines hear fast boats from ${MINE.far} m,</b> but a creeping one only from ${MINE.near} m. If one finds you, its second ping gives you its exact place. Lock it with X and clear it with a torpedo, from more than ${MINE.fuse} m away.</li>
   <li><b>Where you are hit matters.</b> A hit at the stern breaks the engine or steering, one at the bow breaks the sonar or torpedo tubes.</li>
   <li><b>The orbital ship</b> is an option of a custom match. Its sheets of blue light search the sea and find submarines down to ${ORBITAL.sees} m, and destroyers. Then everyone is warned, and a missile hits that spot ${ORBITAL.lock + ORBITAL.fall} seconds later. Get far away from it, or dive below ${ORBITAL.under} m. It drifts slowly and only searches near itself: the dashed circle on the map. It hears very loud submarines above ${ORBITAL.ear} m, though only roughly where they are, and searches there next. It sees nuclear missile doors open and comes over that submarine to search. You can bring it down: press 7, then click its mark on the map. It shoots down about ${ORBITAL.saved * 100}% of the missiles sent at it. If yours gets through, stay away from where it falls.</li>
-  <li><b>A round lasts up to ${ROUND.limit / 60} minutes.</b> After ${ROUND.sweepStart / 60} minutes a sweep shows every submarine to everyone for a few seconds. The next ones come every minute, and every ${ROUND.sweepSoon} seconds from ${ROUND.sweepLate / 60} minutes on.</li></ul>`;
+  <li><b>A round lasts up to ${ROUND.limit / 60} minutes.</b> ${ROUND.sweepLast / 60} minutes before the end a sweep shows every submarine to everyone for a few seconds. The next ones come every minute, and every ${ROUND.sweepSoon} seconds in the last ${ROUND.sweepLate / 60} minutes. In a custom match the host can pick ${ROUND.least} to ${ROUND.most} minutes, or no limit, and then there are no sweeps.</li></ul>`;
 
 function show(html, cls = '') { screen.className = cls; screen.innerHTML = html; screen.hidden = !html; }
 
@@ -138,10 +138,11 @@ function creator(from) {
     <section><h3>The match</h3>
       <div class="row"><div>When a sub is sunk</div>${pick('ends', r.ends ? '1' : '0', [['1', 'Out for the round'], ['0', 'Comes back']])}</div>
       ${r.ends && from === 'menu' ? `<div class="row"><div>Rounds to win</div>${pick('wins', String(settings.wins), [['1', '1'], ['2', '2'], ['3', '3']])}</div>` : ''}
+      ${r.ends ? `<div class="row"><div>Round length<small id="lengthnote"></small></div><div class="length"><input type="range" id="length" min="${ROUND.least}" max="${ROUND.most + 1}" step="1" aria-label="Round length in minutes" value="${r.minutes === UNLIMITED ? ROUND.most + 1 : r.minutes}"><b></b></div></div>` : ''}
       <div class="row"><div>Torpedoes<small>${r.full ? 'Decided by the full custom loadout' : `Limited: everyone chooses up to ${RACKS.most}`}</small></div>${r.full ? '<b class="set">See below</b>' : pick('limited', r.limited ? '1' : '0', LIMITS)}</div>
       <div class="row"><div>Full custom loadout<small>You set how many of each weapon every sub carries</small></div>${pick('full', r.full ? '1' : '0', [['0', 'Off'], ['1', 'On']])}</div>
       <div class="row"><div>Orbital ship<small>Scans the sea from high above. What it finds within ${ORBITAL.sees} m of the surface, it strikes</small></div>${pick('orbital', r.orbital ? '1' : '0', [['0', 'Off'], ['1', 'On']])}</div>
-      <div class="row"><div>Day and night<small>${r.orbital ? 'Always dusk while the orbital ship is on' : `A full day takes ${DAY.cycle / 60} minutes, with a sunset and a sunrise in every full round`}</small></div>${pick('day', r.day ? '1' : '0', [['0', 'Off'], ['1', 'On']])}</div></section>
+      <div class="row"><div>Day and night<small>${r.orbital ? 'Always dusk while the orbital ship is on' : `A full day takes ${DAY.cycle / 60} minutes, with a sunset and a sunrise in the first ten`}</small></div>${pick('day', r.day ? '1' : '0', [['0', 'Off'], ['1', 'On']])}</div></section>
     ${racksHtml()}${r.full ? loadoutHtml(r) : ''}
     <section><h3>Weapons allowed <button type="button" class="quiet" id="all">${r.off.length ? 'Allow all' : 'Clear all'}</button></h3>
       <div class="arms">${WEAPONS.map(([k, n]) => `<label class="check"><input type="checkbox" data-arm="${k}" ${r.off.includes(k) ? '' : 'checked'}>${n}</label>`).join('')}</div></section>
@@ -156,6 +157,8 @@ function creator(from) {
   };
   for (const b of screen.querySelectorAll('.creator .pick:not(.craftpick) input')) b.onchange = () => { if (b.name === 'wins') { settings.wins = Number(b.value); save(); } else change(b.name === 'ends' ? { ends: b.value === '1' } : b.name === 'limited' ? { limited: b.value === '1' } : b.name === 'full' ? { full: b.value === '1' } : b.name === 'orbital' ? { orbital: b.value === '1' } : b.name === 'day' ? { day: b.value === '1' } : { sides: b.value }); };
   for (const b of screen.querySelectorAll('[data-arm]')) b.onchange = () => { settings.custom = cleanRules({ ...settings.custom, off: b.checked ? settings.custom.off.filter((k) => k !== b.dataset.arm) : [...settings.custom.off, b.dataset.arm] }); save(); $('#all').textContent = settings.custom.off.length ? 'Allow all' : 'Clear all'; showRacks(); };
+  const length = $('#length'), showLength = () => { const m = settings.custom.minutes, free = m === UNLIMITED; length.nextElementSibling.textContent = free ? 'Unlimited' : `${m} min`; $('#lengthnote').textContent = free ? 'Until one side is left. No sweeps' : `Everyone is shown now and then from ${clockOf(sweepsOf(m * 60)[0])} on`; };
+  if (length) { length.oninput = () => { const n = Number(length.value); settings.custom = cleanRules({ ...settings.custom, minutes: n > ROUND.most ? UNLIMITED : n }); save(); showLength(); }; showLength(); }
   const showRacks = () => { onRacks(settings.custom.limited && !settings.custom.full && tubesUsed(settings.custom), settings.custom.off); if (settings.custom.full) onLoadout(); }; showRacks();
   $('#all').onclick = () => change({ off: settings.custom.off.length ? [] : WEAPONS.map(([k]) => k) });
   onCraft(showRacks);
@@ -165,6 +168,7 @@ function creator(from) {
   if ($('#done')) $('#done').onclick = () => { creating = null; session.send({ t: 'rules', rules: settings.custom }); lobbyScreen(); };
 }
 
+const clockOf = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 // The full custom loadout: a slider for each weapon, and a box that makes it unlimited
 const loadoutHtml = (r) => `<section class="racks loadout" id="loadout"><h3>Every sub carries <button type="button" class="quiet" id="usual">Back to normal</button></h3>${LOADOUT.map(([k, , name, most]) => `<label data-load="${k}"><span>${name}${NOTES[k] ? `<small>${NOTES[k]}</small>` : ''}</span><input type="range" min="0" max="${most}" step="1" aria-label="${name}"><b></b></label><label class="check" data-free="${k}"><input type="checkbox" ${r.loadout[k] === UNLIMITED ? 'checked' : ''}>Unlimited</label>`).join('')}<p class="fine">Radio buoys, the radar plane, the helicopter and the SeaScan stay as they are.</p></section>`;
 const NOTES = { icbm: `Both kinds share ${SILOCOUNT} silos`, rockets: `${ROCKETS.count} canisters in each` };
@@ -1395,7 +1399,7 @@ function gameFrame(dt, t) {
   const own = me?.alive && s.by.find((q) => q.o); if (own?.st) hud.alert('cable', `Too fast for the buoy's cable. Slow down to ${Math.round(BUOY.fastest / KNOT)} knots`); else if (own?.cl <= 150) hud.alert('cable', `Buoy cable: ${own.cl} m left. Turn back or lose the buoy`);
   hud.viewHint(canSwitchSide(me) && s.now > 0 ? `<kbd>P</kbd> View ${stage.side > 0 ? 'below' : 'above'} water` : '');
   const air = s && { buoy: s.by.find((q) => q.o), plane: s.ac.find((q) => q.o && !q.ak && !q.fa), heli: s.ac.find((q) => q.o && q.ak && !q.fa), enemyAir: s.ac.some((q) => !q.o && !q.fa && me && Math.hypot(q.x - me.x, q.z - me.z) < SAM.range) };
-  hud.ram = settings.ram; hud.autoSam = settings.autoSam; hud.update({ me, air: air ?? undefined, drone, now: s?.now ?? -1, round: round.n, practice: round.practice, custom: round.custom, ffa: round.ffa, hint: hintText(s), terrain, auto: me?.wd ? settings.guard : settings.auto, incoming });
+  hud.ram = settings.ram; hud.autoSam = settings.autoSam; hud.update({ me, air: air ?? undefined, drone, now: s?.now ?? -1, round: round.n, practice: round.practice, custom: round.custom, limit: limitOf(round), ffa: round.ffa, hint: hintText(s), terrain, auto: me?.wd ? settings.guard : settings.auto, incoming });
   hud.adding = play.keys.has('ShiftLeft') || play.keys.has('ShiftRight');
   hud.drawMap({ lock: play.lock, me, contacts, state: s, yaw: v.yaw, players: round.players, meId, survey: stage.survey.layer, riding, lines: play.lines, names: play.names });
   hud.drawFall({ me, contacts, state: s, yaw: v.yaw });

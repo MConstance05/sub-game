@@ -3,9 +3,9 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 59;
-// The day and night cycle, a match option: how long it takes, and when the sun goes down in every round. It is up again well before the end
-export const DAY = { cycle: 900, sunset: 150 };
+export const PROTOCOL = 60;
+// The day and night cycle, a match option: how long it takes, and when the sun goes down in every round. It is up again just before a round of ten minutes ends
+export const DAY = { cycle: 1200, sunset: 75 };
 
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 20;
@@ -299,10 +299,15 @@ export const SYSTEMS = ['engine', 'sonar', 'tubes', 'rudder'];
 // Sonar, torpedo room and missile tubes forward; reactor and engine room behind the silos
 export const systemsAt = (z) => (z < -22 ? ['sonar', 'tubes'] : z > 16 ? ['engine', 'rudder'] : SYSTEMS);
 
-// Sweeps show everyone: the first at `sweepStart`, then every `sweepEvery` seconds, and every `sweepSoon` seconds from `sweepLate` on
-export const ROUND = { countdown: 6, sweepStart: 360, sweepEvery: 60, sweepLate: 480, sweepSoon: 30, limit: 600, endPause: 7, maxRounds: 9 };
-export const SWEEPS = []; // when they come, in seconds
-for (let t = ROUND.sweepStart; t < ROUND.limit; t += t < ROUND.sweepLate ? ROUND.sweepEvery : ROUND.sweepSoon) SWEEPS.push(t);
+// Sweeps show everyone: the first `sweepLast` seconds before the time is up, but not in the first `sweepNever` of the round, then every
+// `sweepEvery` seconds, and every `sweepSoon` seconds in the last `sweepLate`. limit: how long a round is unless the host picks another
+// number of minutes, from least to most. A round without a limit has no sweeps
+export const ROUND = { countdown: 6, sweepLast: 240, sweepNever: 0.6, sweepEvery: 60, sweepLate: 120, sweepSoon: 30, limit: 600, least: 5, most: 20, endPause: 7, maxRounds: 9 };
+export function sweepsOf(limit) { // when they come, in seconds
+  const out = []; if (limit === Infinity) return out;
+  for (let t = Math.max(limit - ROUND.sweepLast, limit * ROUND.sweepNever); t < limit; t += t < limit - ROUND.sweepLate ? ROUND.sweepEvery : ROUND.sweepSoon) out.push(t);
+  return out;
+}
 
 // Submarines to fight when practising alone. They have to be found by sonar, as in a real match.
 export const PRACTICE = {

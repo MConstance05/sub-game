@@ -1,5 +1,5 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
-import { WARSHIP, THROTTLES, SWEEPS, SUB, WORLD, KNOT, TORPEDO, MISSILE, PLAN, ICBM, DEEPNUKE, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEMS, SYSTEM_REPAIR, ROUND, ORBITAL, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
+import { WARSHIP, THROTTLES, sweepsOf, SUB, WORLD, KNOT, TORPEDO, MISSILE, PLAN, ICBM, DEEPNUKE, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEMS, SYSTEM_REPAIR, ROUND, ORBITAL, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
 import { sheetsAt, lands } from '../sim/orbital.js';
 import { icons } from './icons.js';
 
@@ -123,12 +123,13 @@ export class Hud {
   alert(key, text, cls = 'warn') { (this.alerts ??= new Map()).set(key, { text, cls, until: performance.now() + 400 }); }
   clearNotes() { for (const k of ['feed', 'ribbons', 'alerts']) this.r[k].innerHTML = ''; this.last = {}; }
 
-  update({ me, air = {}, drone, now, round, practice, custom, ffa, hint, terrain, auto, incoming }) {
+  update({ me, air = {}, drone, now, round, practice, custom, limit = ROUND.limit, ffa, hint, terrain, auto, incoming }) {
     const r = this.r;
-    const left = now < 0 ? Math.ceil(-now) : now < ROUND.sweepStart ? ROUND.sweepStart - now : Math.max(0, ROUND.limit - now);
+    if (this.limit !== limit) { this.limit = limit; this.sweeps = sweepsOf(limit); }
+    const left = now < 0 ? Math.ceil(-now) : limit === Infinity ? now : now < this.sweeps[0] ? this.sweeps[0] - now : Math.max(0, limit - now); // without a limit it counts up
     this.set(r.time, 'text', practice && now >= 0 ? (custom ? 'CUSTOM MATCH' : 'PRACTICE') : now < 0 ? String(left) : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`);
-    const next = SWEEPS.find((t) => t > now);
-    this.set(r.round, 'text', practice ? (ffa ? 'Every sub for itself' : 'Weapons refill') : now < 0 ? `Round ${round} starts` : now < ROUND.sweepStart ? `Round ${round} · until sweeps` : `Time left · ${next ? `sweep in ${Math.ceil(next - now)} s` : 'last sweep is over'}`);
+    const next = this.sweeps.find((t) => t > now);
+    this.set(r.round, 'text', practice ? (ffa ? 'Every sub for itself' : 'Weapons refill') : now < 0 ? `Round ${round} starts` : limit === Infinity ? `Round ${round} · no time limit` : now < this.sweeps[0] ? `Round ${round} · until sweeps` : `Time left · ${next ? `sweep in ${Math.ceil(next - now)} s` : 'last sweep is over'}`);
     this.set(r.hint, 'text', hint ?? '');
     const t = performance.now();
     let html = '';

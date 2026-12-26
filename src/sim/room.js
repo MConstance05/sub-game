@@ -4,7 +4,7 @@
 import { TICK_RATE, SNAPSHOT_RATE, MAX_PLAYERS, PLAYER_COLORS, ROUND, PRACTICE, cleanRacks } from './constants.js';
 import { buildTerrain } from './terrain.js';
 import { Game } from './game.js';
-import { cleanRules, botsOf } from './rules.js';
+import { cleanRules, botsOf, limitOf } from './rules.js';
 import { Slimmer } from '../net/slim.js';
 
 const terrain = buildTerrain();
@@ -79,7 +79,7 @@ export class Room {
 
   roster() { return this.players.map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, kills: p.kills, online: !!p.conn, ...(p.craft && { craft: p.craft }) })); }
   sendLobby() { this.broadcast({ t: 'lobby', code: this.code, host: this.hostId, wins: this.wins, phase: this.phase, rules: this.rules, limited: this.rules ? this.rules.limited && !this.rules.full : this.limited, players: this.roster() }); }
-  roundMessage() { return { t: 'round', n: this.round, wins: this.wins, practice: this.practice, ffa: !!this.ffa, war: this.war, custom: this.custom, off: this.custom ? this.rules.off : [], loadout: this.custom && this.rules.full ? this.rules.loadout : null, day: !!this.custom && this.rules.day && !this.rules.orbital, players: this.roster(), targets: this.bots.map(({ id, name, color }) => ({ id, name, color, score: this.botScore.get(id) ?? 0 })), botWins: this.botWins }; }
+  roundMessage() { return { t: 'round', n: this.round, wins: this.wins, practice: this.practice, ffa: !!this.ffa, war: this.war, custom: this.custom, off: this.custom ? this.rules.off : [], minutes: this.custom ? this.rules.minutes : ROUND.limit / 60, loadout: this.custom && this.rules.full ? this.rules.loadout : null, day: !!this.custom && this.rules.day && !this.rules.orbital, players: this.roster(), targets: this.bots.map(({ id, name, color }) => ({ id, name, color, score: this.botScore.get(id) ?? 0 })), botWins: this.botWins }; }
 
   handle(p, m) {
     const isHost = p.id === this.hostId;
@@ -128,7 +128,7 @@ export class Room {
   nextRound() {
     this.round++;
     this.pause = 0;
-    this.game = new Game({ players: this.players, terrain, practice: this.practice, ffa: this.ffa, traffic: true, war: this.war, targets: this.bots, limited: this.rules ? this.rules.limited && !this.rules.full : this.limited, ...(this.custom && { loadout: this.rules.full ? this.rules.loadout : null, off: this.rules.off, orbital: this.rules.orbital, cargo: this.rules.cargo }) });
+    this.game = new Game({ players: this.players, terrain, practice: this.practice, ffa: this.ffa, traffic: true, war: this.war, targets: this.bots, limited: this.rules ? this.rules.limited && !this.rules.full : this.limited, ...(this.custom && { limit: limitOf(this.rules), loadout: this.rules.full ? this.rules.loadout : null, off: this.rules.off, orbital: this.rules.orbital, cargo: this.rules.cargo }) });
     this.broadcast(this.roundMessage());
   }
 

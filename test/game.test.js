@@ -8,7 +8,7 @@ import { whole } from '../src/sim/shipwreck.js';
 import { Game } from '../src/sim/game.js';
 import { Room } from '../src/sim/room.js';
 import { Filler } from '../src/net/slim.js';
-import { ROUND, SUB, crushDepthOf, TORPEDO, needleTime, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, LISTEN, ARRAY, THROTTLES, TOMAHAWK, LOADS, MINE, bearingTo, wrapAngle, DECOY } from '../src/sim/constants.js';
+import { ROUND, sweepsOf, SUB, crushDepthOf, TORPEDO, needleTime, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, LISTEN, ARRAY, THROTTLES, TOMAHAWK, LOADS, MINE, bearingTo, wrapAngle, DECOY } from '../src/sim/constants.js';
 
 const real = buildTerrain();
 const flat = { heightAt: () => -400, lineBlocked: () => false };
@@ -348,13 +348,19 @@ test('a damaged hull is crushed at less depth, slowly enough to climb out of it,
 
 test('sweeps come at 6, 7 and 8 minutes, then every half minute until the round ends at 10', () => {
   const { g } = duel({ distance: 2400 }), at = []; g.touches = () => false; g.moveSub = () => {};
-  for (g.time = ROUND.sweepStart - 2; !g.over;) { g.tick(1 / 30); for (const e of g.takeEvents()) if (e.ev.e === 'sweep') at.push(Math.round(g.time)); }
+  for (g.time = 358; !g.over;) { g.tick(1 / 30); for (const e of g.takeEvents()) if (e.ev.e === 'sweep') at.push(Math.round(g.time)); }
   assert.deepEqual(at, [360, 420, 480, 510, 540, 570]); assert.equal(Math.round(g.time), 600);
+});
+
+test('sweeps keep to the end of a shorter or longer round, and one without a limit goes on without them', () => {
+  assert.deepEqual(sweepsOf(300), [180, 210, 240, 270]); assert.deepEqual(sweepsOf(1200), [960, 1020, 1080, 1110, 1140, 1170]); assert.deepEqual(sweepsOf(Infinity), []);
+  const over = (limit, time) => { const { g } = duel({ distance: 2400 }); g.limit = limit; g.sweeps = sweepsOf(limit); g.nextSweep = g.sweeps[0] ?? Infinity; g.touches = () => false; g.moveSub = () => {}; g.time = time; run(g, 1); return g.over?.reason ?? null; };
+  assert.equal(over(300, 299.5), 'time'); assert.equal(over(1200, 700), null); assert.equal(over(Infinity, 90000), null);
 });
 
 test('a round always ends, by sweep and then by time', () => {
   const { g } = duel({ distance: 2400 });
-  g.time = ROUND.sweepStart - 1;
+  g.time = 359;
   run(g, 2);
   assert.equal(g.snapshotFor('a').c[0]?.l, 2);
   g.subs.get('b').hull = 50;

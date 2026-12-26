@@ -1,7 +1,7 @@
 // One round of play. Pure simulation: no sockets and no clocks, so it can be tested directly.
 // Clients only ever receive what their own sonar has earned (see snapshotFor).
 import {
-  WORLD, ORBITAL, SAM, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, ANTI, DECOY, PING, ICBM, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEM_REPAIR, SYSTEMS, systemsAt, crushDepthOf, nuclearDamage, tideDamage, DEEPNUKE, deepDamage, DEEPWAVE, deepWaveAt, shipWaveDamage, surfacesAfter, TIDE, tideAt, ROUND, SWEEPS, PRACTICE,
+  WORLD, ORBITAL, SAM, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, ANTI, DECOY, PING, ICBM, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEM_REPAIR, SYSTEMS, systemsAt, crushDepthOf, nuclearDamage, tideDamage, DEEPNUKE, deepDamage, DEEPWAVE, deepWaveAt, shipWaveDamage, surfacesAfter, TIDE, tideAt, ROUND, sweepsOf, PRACTICE,
   noiseLevel, clamp, wrapAngle, bearingTo,
   QUIET, ROCKETS, WIRE, TRAFFIC, NEEDLE, ARRAY, LISTEN, LOADS, RACKS, fitRacks, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
 } from './constants.js';
@@ -36,10 +36,11 @@ const FULL = { icbm: ICBM.count, deep: DEEPNUKE.count, missile: MISSILE.count, t
 const some = (n) => (n === Infinity ? UNLIMITED : n); // a message can't hold Infinity
 
 export class Game {
-  constructor({ players, terrain, random = Math.random, practice = false, captains = null, ffa = false, traffic = false, war = false, targets = practice ? PRACTICE.targets : [], off = [], limited = false, loadout = null, orbital = false, cargo = TRAFFIC.ship.count }) {
+  constructor({ players, terrain, random = Math.random, practice = false, captains = null, ffa = false, traffic = false, war = false, targets = practice ? PRACTICE.targets : [], off = [], limited = false, loadout = null, limit = ROUND.limit, orbital = false, cargo = TRAFFIC.ship.count }) {
     this.war = Number(war); // how many destroyers are on patrol
     this.targets = targets; // the boats that the computer commands
     this.limited = limited; // everyone takes a chosen number of torpedoes, Tomahawks and Needles, or has as many as they like
+    this.limit = limit; this.sweeps = sweepsOf(limit); // seconds until the time is up, and when everyone is shown before that
     this.loadout = loadout; // or the host has set how many of each weapon every submarine carries
     this.off = new Set(off); // weapons that nobody may use in this match
     this.cargo = cargo;
@@ -62,7 +63,7 @@ export class Game {
     this.events = []; // { to: Set | null, ev }
     this.contacts = new Map(); // viewer -> target -> contact
     this.contactTimer = 0;
-    this.nextSweep = SWEEPS[0];
+    this.nextSweep = this.sweeps[0] ?? Infinity;
     this.over = null; this.traffic = []; this.sea = traffic; this.shells = []; this.buoys = []; this.aircraft = []; this.sams = []; this.chutes = []; this.fires = []; this.shields = []; this.baits = []; this.salvos = [];
     const turn = random() * Math.PI * 2;
     players.forEach((p, i) => this.spawn(p, turn + (i * Math.PI * 2) / players.length));
@@ -866,7 +867,7 @@ export class Game {
       return false;
     });
     if (!this.practice && this.time >= this.nextSweep) {
-      this.nextSweep = SWEEPS.find((t) => t > this.time) ?? Infinity;
+      this.nextSweep = this.sweeps.find((t) => t > this.time) ?? Infinity;
       for (const s of this.subs.values()) if (s.alive) s.exposed = Math.max(s.exposed, 6);
       this.emit({ e: 'sweep' });
     }
@@ -891,12 +892,12 @@ export class Game {
     if (this.targets.length && !this.ffa) { // two sides: it ends when one of them is gone
       const bots = alive.filter((s) => s.target).length, people = alive.length - bots;
       if (!bots || !people) this.over = { winner: people ? 'players' : bots ? 'bots' : null, reason: people || bots ? 'last' : 'draw' };
-      else if (this.time >= ROUND.limit) this.over = { winner: null, reason: 'time' };
+      else if (this.time >= this.limit) this.over = { winner: null, reason: 'time' };
       return;
     }
     if (alive.length === 0) this.over = { winner: null, reason: 'draw' };
     else if (alive.length === 1) this.over = { winner: alive[0].id, reason: 'last' };
-    else if (this.time >= ROUND.limit) {
+    else if (this.time >= this.limit) {
       alive.sort((a, b) => b.hull - a.hull);
       const tie = Math.round(alive[0].hull) === Math.round(alive[1].hull);
       this.over = { winner: tie ? null : alive[0].id, reason: 'time' };
