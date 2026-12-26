@@ -1,5 +1,6 @@
 // What the submarine fires, and the scraps that come off it. The boat itself is in boat.js. Noses point at -Z.
 import * as THREE from 'three';
+import { glows } from './glow.js';
 import { shared } from './water.js';
 
 import { throughWater } from './seabed.js';
@@ -87,15 +88,15 @@ function buildMissileKit() {
   const booster = new THREE.CylinderGeometry(r * 0.98, r * 0.98, 1.5, 28); booster.rotateX(Math.PI / 2);
   const nozzle = new THREE.CylinderGeometry(0.24, 0.4, 0.5, 20, 1, true); nozzle.rotateX(-Math.PI / 2);
   const plume = (radius, length) => { const g = new THREE.CylinderGeometry(radius * 0.25, radius, length, 18, 8, true); g.translate(0, -length / 2, 0); g.rotateX(-Math.PI / 2); return g; };
-  const fire = (hot, cool, power) => new THREE.ShaderMaterial({
+  const fire = (hot, cool, power) => glows(new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     uniforms: { uTime: shared.uTime, uHot: { value: new THREE.Vector3(...hot) }, uCool: { value: new THREE.Vector3(...cool) } },
     vertexShader: 'varying float vL; varying vec3 vN, vV; uniform float uTime; void main(){ vL = 1.0 - uv.y; vec3 q = position; q.xy *= 1.0 + 0.16 * vL * sin(uTime * 71.0 + vL * 19.0) + 0.1 * vL * sin(uTime * 43.0 + vL * 31.0); vec4 p = modelViewMatrix * vec4(q, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
     fragmentShader: `varying float vL; varying vec3 vN, vV; uniform vec3 uHot, uCool; void main(){ float f = pow(abs(dot(normalize(vN), normalize(vV))), ${power}) * pow(1.0 - vL, 1.5) * smoothstep(0.0, 0.03, vL); gl_FragColor = vec4(mix(uHot, uCool, smoothstep(0.0, 0.6, vL)) * f, 1.0); }`,
-  });
+  }));
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d'), grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, 'rgba(255,250,230,1)'); grad.addColorStop(0.12, 'rgba(255,214,140,0.75)'); grad.addColorStop(0.4, 'rgba(255,130,50,0.2)'); grad.addColorStop(1, 'rgba(255,90,20,0)');
+  grad.addColorStop(0, 'rgba(255,250,230,1)'); grad.addColorStop(0.12, 'rgba(255,214,140,0.75)'); grad.addColorStop(0.4, 'rgba(255,130,50,0.18)'); grad.addColorStop(0.68, 'rgba(255,110,35,0.05)'); grad.addColorStop(1, 'rgba(255,90,20,0)');
   g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
   return {
     body, booster, nozzle, tail: exhaust(r * 0.7, 3.5, 0.3),
@@ -106,7 +107,7 @@ function buildMissileKit() {
     fin: finGeometry({ chord: 0.7, tip: 0.5, thick: 0.07, span: 0.95, sweep: 0.25 }),
     core: plume(0.5, 6), shroud: plume(1.25, 13),
     hot: fire([1.6, 1.5, 1.2], [1.3, 0.75, 0.25], '1.2'), warm: fire([1.0, 0.55, 0.2], [0.7, 0.2, 0.04], '2.0'),
-    halo: new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false }),
+    halo: glows(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false, toneMapped: false })), // tone mapping would turn its orange to grey
   };
 }
 
@@ -167,7 +168,7 @@ let flameKit;
 function nukeFlame() {
   flameKit ??= (() => {
     const cone = (rows, seg = 28) => { const geo = new THREE.LatheGeometry(rows.map(([r, z]) => new THREE.Vector2(r, z)), seg); return geo.rotateX(Math.PI / 2); };
-    const fire = (hot, cool, long, rough, edge) => new THREE.ShaderMaterial({
+    const fire = (hot, cool, long, rough, edge) => glows(new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime: shared.uTime, uHot: { value: new THREE.Vector3(...hot) }, uCool: { value: new THREE.Vector3(...cool) } },
       vertexShader: `varying float vL; varying vec3 vN, vV, vP; uniform float uTime;
         void main() {
@@ -183,7 +184,7 @@ function nukeFlame() {
           float face = pow(abs(dot(normalize(vN), normalize(vV))), ${edge.toFixed(1)}), f = face * smoothstep(1.0, 0.25, vL + (licks - 0.5) * 0.7 * vL) * (0.65 + 0.7 * licks) * smoothstep(0.0, 0.012, vL);
           gl_FragColor = vec4(mix(uHot, uCool, smoothstep(0.05, 0.8, vL + 0.2 * (0.5 - licks))) * f, 1.0);
         }`,
-    });
+    }));
     return {
       core: cone([[0.42, 0], [0.62, 1], [0.78, 2.6], [0.8, 5], [0.66, 9], [0.3, 13], [0.02, 15]]), sheath: cone([[0.5, 0], [1.0, 1.4], [1.45, 4], [1.8, 9], [1.9, 15], [1.5, 22], [0.5, 28]]),
       hot: fire([2.6, 2.3, 1.75], [1.7, 1.0, 0.35], 15, 0.05, 0.9), warm: fire([1.35, 0.78, 0.3], [0.75, 0.24, 0.05], 28, 0.1, 1.5),

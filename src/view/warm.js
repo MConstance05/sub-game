@@ -26,7 +26,8 @@ export function createWarmUp({ renderer, scene, camera, effects, echoes, survey,
     const boat = createSubmarine();
     boat.userData.scars([[-4, 0.6, 5]]); // opens the hull, which builds the rooms inside and the torn plates
     boat.userData.ports(['c0', 's0', 'a0', 't0', 'b0', 'p0', 'd0', 'm0'], [0, 1, 0]); boat.userData.pod([1, 1, 0, 0.5, 0]);
-    spare.add(boat, createSeaRocket(), createCanister(), createIcbm('regular'), createIcbm('deep'), createSail(), createScrap(), createTorpedo(), createNeedle(), createBooster(), createMissile(), createCapsule(), createDart(), createDecoy(), createArray(), hurtShip(), ...warships(), createContainer(), createTowed(), createBait(), createTether(), createPlane(), createHeli(), createLightTorpedo(), createHellfire(), createBuoy(), createWhale(), ...effects.samples(), ...echoes.samples(), ...survey.samples(), createDrone(), createMine());
+    const half = createSubmarine(); half.userData.slice(-99, 0); // with the torn ends of a boat that has broken in two
+    spare.add(boat, half, createSeaRocket(), createCanister(), createIcbm('regular'), createIcbm('deep'), createSail(), createScrap(), createTorpedo(), createNeedle(), createBooster(), createMissile(), createCapsule(), createDart(), createDecoy(), createArray(), hurtShip(), ...warships(), createContainer(), createTowed(), createBait(), createTether(), createPlane(), createHeli(), createLightTorpedo(), createHellfire(), createBuoy(), createWhale(), ...effects.samples(), ...echoes.samples(), ...survey.samples(), createDrone(), createMine());
     spare.traverse((o) => { o.visible = true; o.frustumCulled = false; if (o.material) waiting.push(o.material); });
     scene.traverse((o) => { if (o.material) waiting.push(o.material); });
     waiting = [...new Set(waiting.flat())];

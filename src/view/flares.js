@@ -2,6 +2,7 @@
 // it, which falls in an arc, spits sparks, leaves a thick rope of white smoke that hangs in the air, and glitters on the sea below.
 import * as THREE from 'three';
 import { shared } from './water.js';
+import { glows } from './glow.js';
 
 const MAX = 48, rand = (a, b) => a + Math.random() * (b - a), soft = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 // How they leave each aircraft. `at` are the launchers, to the right, up and back from its middle; out, down and back are speeds in m/s
@@ -41,7 +42,7 @@ export function createFlares(scene, effects) {
         float w = 0.10 + 0.10 * (q.y + 1.0) * 0.5 + (n - 0.5) * 0.22, a = exp(-pow(q.x / max(w, 0.04), 2.0)) * exp(-q.y * q.y * 3.2) * smoothstep(0.44, 0.66, n * 0.55 + n2 * 0.45) * (1.0 - smoothstep(0.7, 1.0, length(q)));
         gl_FragColor = vec4(vec3(1.0, 0.80, 0.52) * a * vI.x, 1.0);
       }` }));
-  for (const o of [glare, glitter]) { o.frustumCulled = false; scene.add(o); } glare.renderOrder = 6.5; glitter.renderOrder = 3; geo.setDrawRange(0, 0); geo2.setDrawRange(0, 0);
+  for (const o of [glare, glitter]) { glows(o.material); o.frustumCulled = false; scene.add(o); } glare.renderOrder = 6.5; glitter.renderOrder = 3; geo.setDrawRange(0, 0); geo2.setDrawRange(0, 0);
 
   let list = [];
   const wrap = (b, t) => 0.80 + 0.13 * Math.sin(t * 47 + b.seed * 90) + 0.07 * Math.sin(t * 121 + b.seed * 50); // it sputters

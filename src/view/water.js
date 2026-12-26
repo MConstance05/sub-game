@@ -97,6 +97,7 @@ export const shared = {
   uGreat: { value: new THREE.Vector4(0, 0, 0, 0) }, // the great wave from a deep blast: where and when it began, and 1 while it runs
   uFlare: { value: new THREE.Vector4(0, 0, 0, 0) }, // the last explosion: position and brightness
   uReach: { value: 190 }, // how far that light carries, in metres
+  uDusk: { value: new THREE.Color(1, 1, 1) }, // how far the evening that comes with the orbital ship dims everything (orbitalscan.js)
   uShock: { value: new THREE.Vector4(0, 0, 200, 0) }, // the shock wave from a deep blast: x, z, how deep it was, how many metres it has gone. None when that is 0
   uShockTwo: { value: new THREE.Vector2(0, 0) }, // the weaker one from the collapse: how far it has gone, how strong it is
   uDeepGlow: { value: new THREE.Vector4(0, 0, 0, 300) }, // light coming up through the sea from a deep blast: x, z, brightness, radius

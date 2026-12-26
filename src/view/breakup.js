@@ -97,6 +97,11 @@ export function createBreakup(stage) {
       }], [1.3, () => thump(w.pieces[2], 1)], [2.4, () => thump(w.pieces[0], 0.7)]];
     },
     icbm(w) { return PLANS.missile(w); },
+    orbital(w) { // the shock front crushes it from outside, and then its own weapons go off
+      const plan = PLANS.missile(w), split = plan[0][1];
+      plan[0][1] = () => { split(); fx().explosion(w.at.x, w.at.y, w.at.z, 'missile'); stage.onBlast?.(w.at, 1); };
+      return plan;
+    },
     flooding(w) {
       const down = w.z < 0 ? -1 : 1; // the end that goes first
       const plan = [[0.01, () => {
@@ -118,6 +123,8 @@ export function createBreakup(stage) {
   };
   PLANS.grounding = PLANS.collision;
   PLANS.abandoned = PLANS.flooding;
+  PLANS.deep = PLANS.orbital; PLANS.tide = PLANS.collision;
+  for (const k of ['mine', 'rocket', 'hellfire', 'gun']) PLANS[k] = PLANS.torpedo;
 
   // A bulkhead or tank giving way inside a piece
   function thump(p, k) {

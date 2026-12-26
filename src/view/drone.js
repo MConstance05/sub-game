@@ -1,6 +1,7 @@
 // The SeaScan: a torpedo-shaped drone in worn ochre paint, with a camera in its flat nose and three
 // headlights round it, and the tube in the bow that it slides out of.
 import * as THREE from 'three';
+import { glows } from './glow.js';
 import { SCAN } from '../sim/constants.js';
 import { throughWater } from './seabed.js';
 import { shared } from './water.js';
@@ -85,7 +86,7 @@ export function createDrone() {
   for (let i = 0; i < 4; i++) { const f = new THREE.Group(); f.rotation.z = Math.PI / 4 + (i * Math.PI) / 2; fins.push(add(k.fin, k.dark, 0, 0.32, 2.55, f)); g.add(f); }
   const rotor = new THREE.Group(); rotor.position.z = 3.25; g.add(rotor);
   for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.28319, b = add(k.blade, k.steel, -Math.sin(a) * 0.27, Math.cos(a) * 0.27, 0, rotor); b.rotation.z = a; b.rotateY(0.7); }
-  const glow = new THREE.Points(k.glow, k.glare); glow.renderOrder = 8; g.add(glow);
+  const glow = new THREE.Points(k.glow, k.glare); glow.renderOrder = 8; glows(glow.material); g.add(glow);
   const haze = add(k.beam, k.haze, 0, 0, NOSE); haze.rotation.x = -0.32; haze.renderOrder = 5;
   g.rotation.order = 'YXZ';
   g.scale.setScalar(1.25); // a little over life size, like the torpedoes

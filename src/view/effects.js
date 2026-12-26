@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { WAVE_SPEED } from './sonar.js';
 import { shared, SEEN, startTide } from './water.js';
 import { createCloud } from './nuclear.js';
+import { glows, evening } from './glow.js';
 
 const MAX = 24000;
 const KIND = { bubble: 0, spray: 1, smoke: 2, fire: 3, foam: 4, cloud: 5, trail: 6, pocket: 7, soot: 8, glow: 9, sheet: 10, mist: 11, tracer: 12 };
@@ -49,6 +50,9 @@ export function createEffects(scene, terrain) {
       void main() {
         float age = uTime - aInfo.x, t = age / aInfo.y;
         if (t > 1.0 || age < 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; } // not in use
+        #ifdef EMBERS
+        if (abs(aInfo.w - 3.0) > 0.5 && abs(aInfo.w - 9.0) > 0.5 && abs(aInfo.w - 12.0) > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; }
+        #endif
         vK = aInfo.w; vSoot = step(7.5, vK); if (vK > 11.5) { vSoot = 4.0; vK = 3.0; } else if (vK > 10.5) { vSoot = -1.0; vK = 2.0; } else if (vK > 9.5) { vSoot = 3.0; vK = 1.0; } else if (vK > 8.5) { vSoot = 2.0; vK = 3.0; } else if (vSoot > 0.5) vK = 2.0; // glow is a white flash, sheet is water running off a hull, mist is fine spray
         vT = t; vS = fract(aInfo.x * 7.13 + aInfo.z * 3.7);
         float drag = vK < 0.5 ? 1.9 : vK > 6.5 ? 1.2 : vK < 1.5 ? 0.25 : vSoot > 3.5 ? 0.01 : vK < 3.5 ? 1.1 : 0.7;
@@ -124,6 +128,9 @@ export function createEffects(scene, terrain) {
           float n = texture2D(uNoise, gl_PointCoord * 0.3 + vec2(vS * 7.0, vT * 0.35)).r, n2 = texture2D(uNoise, gl_PointCoord * 0.75 + vec2(vT * 0.5, vS * 3.0)).r, k = n * 0.65 + n2 * 0.35;
           a = smoothstep(0.95, 0.25, d + (k - 0.5) * 1.9 + vT * 0.35); if (vSoot > 1.5) { a = (1.0 - d) * (1.0 - d) * 1.6; } float heat = clamp(1.25 - vT * 1.5 - d * 0.55 + (k - 0.5) * 1.6, 0.0, 1.0);
           c = mix(mix(vec3(0.07, 0.05, 0.045), vec3(0.8, 0.2, 0.03), smoothstep(0.08, 0.4, heat)), mix(vec3(1.0, 0.58, 0.16), vec3(1.0, 0.95, 0.8), smoothstep(0.65, 1.0, heat)), smoothstep(0.35, 0.7, heat));
+          #ifdef EMBERS
+          if (vSoot < 1.5) a *= smoothstep(0.12, 0.45, heat); // its soot does not shine
+          #endif
           if (vSoot > 1.5) c = vSoot > 3.5 ? vec3(1.0, 0.74, 0.38) : vec3(0.86, 0.96, 1.0);
         }
         else if (vK < 4.5) { // foam: lace that opens up as it dies
@@ -144,7 +151,10 @@ export function createEffects(scene, terrain) {
   const points = new THREE.Points(geo, mat);
   points.frustumCulled = false;
   points.renderOrder = 6;
-  scene.add(points);
+  // At dusk whatever burns is drawn once more after the dimming, at its full brightness
+  const burning = glows(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: shared, vertexShader: mat.vertexShader, fragmentShader: mat.fragmentShader, defines: { EMBERS: 1 } }));
+  const embers = new THREE.Points(geo, burning); embers.frustumCulled = false; embers.renderOrder = 6; embers.visible = false;
+  scene.add(points, embers);
 
   let next = 0, first = -1, count = 0, whole = false;
   function emit(kind, x, y, z, vx, vy, vz, size, life, growth = 0, alpha = 1) {
@@ -376,7 +386,7 @@ export function createEffects(scene, terrain) {
     },
     ping(x, y, z, own, reach = 1300) { shell(x, y, z, own === 'whale' ? 0x9fe8d8 : own ? 0x8fd0ff : 0xff6a4a, { radius: reach, time: reach / WAVE_SPEED, start: 8, power: 4, strength: own ? 0.24 : 0.42 }); },
     update(dt, height, fov, under, steps) {
-      cloud.update(dt, under, steps);
+      cloud.update(dt, under, steps); embers.visible = evening();
       shared.uScale.value = height / (2 * Math.tan((fov * Math.PI) / 360));
       for (let i = live.length - 1; i >= 0; i--) {
         const f = live[i];
@@ -385,6 +395,7 @@ export function createEffects(scene, terrain) {
       }
       flush();
     },
+    blaze: () => cloud.light(),
     clear() { cloud.clear(); shared.uTide.value.w = -1; for (const f of live) f.end(); live.length = 0; for (let i = 0; i < MAX; i++) info.setX(i, -1e6); info.clearUpdateRanges(); info.needsUpdate = true; first = -1; count = 0; whole = true; },
   };
 }

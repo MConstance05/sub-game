@@ -97,39 +97,43 @@ const landMaterial = () => new THREE.ShaderMaterial({ ...add, uniforms: { ...sha
       vec3 c = shine(vW, normalize(vN), v, dist, m, 0.0, grain) * (0.75 + 0.5 * grain); if (uUnder > 0.5) c *= smoothstep(-${SCAN_DEPTH}.0, -8.0, vW.y) * exp(-pow(dist / uSee, 1.5)); if (uUnder > 0.5) c += pulse(vW) * exp(-dist / (uSee * 2.0)); gl_FragColor = vec4(c, 1.0); }` });
 
 // Turns day into dusk by darkening everything drawn so far. The light, the fire and the lamps of the ship are drawn after it
-const duskMaterial = () => new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, uniforms: { uTint: { value: new THREE.Color(1, 1, 1) }, uUnder: shared.uUnder },
+const duskMaterial = () => new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, uniforms: { uTint: shared.uDusk, uUnder: shared.uUnder },
   vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'varying vec2 vP; uniform vec3 uTint; uniform float uUnder; void main() { vec3 t = uUnder > 0.5 ? mix(vec3(1.0), uTint, 0.45) : uTint; gl_FragColor = vec4(t * mix(vec3(1.0), vec3(1.0 - 0.10 * dot(vP, vP)), 1.0 - min(t.g, 1.0)), 1.0); }' });
 
 // The evening sky that comes with it: ragged dark banks of cloud, a little light on their undersides, and a violet band along the horizon.
-// It is drawn at the far plane, so it shows only where there is nothing but sky
-const gloomMaterial = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uNoise: shared.uNoise, uTime: shared.uTime, uGloom: { value: 0 }, uSun: shared.uSun, uBack: { value: new THREE.Vector4(0, 1, 0, 0) }, uWarm: { value: new THREE.Vector4(0, 0, 0, 0) } },
-  vertexShader: 'varying vec3 vR; void main() { vec4 v = inverse(projectionMatrix) * vec4(position.xy, 1.0, 1.0); vR = transpose(mat3(viewMatrix)) * (v.xyz / v.w); gl_Position = vec4(position.xy, 0.99999, 1.0); }',
-  fragmentShader: /* glsl */ `varying vec3 vR; uniform sampler2D uNoise; uniform float uTime, uGloom; uniform vec4 uWarm, uBack; uniform vec3 uSun;
+// It is drawn at the far plane, so it shows only where there is nothing but sky, and before the sea and all smoke, which then stand in front of it.
+// The dusk comes over it later, so it is drawn brighter by as much. What the fireball lights up in it is laid over that at the end
+const gloomMaterial = (fire) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uNoise: shared.uNoise, uTime: shared.uTime, uGloom: { value: 0 }, uSun: shared.uSun, uBack: { value: new THREE.Vector4(0, 1, 0, 0) }, uWarm: { value: new THREE.Vector4(0, 0, 0, 0) }, uDusk: shared.uDusk },
+  vertexShader: 'varying vec3 vR; varying vec2 vP; void main() { vP = position.xy; vec4 v = inverse(projectionMatrix) * vec4(position.xy, 1.0, 1.0); vR = transpose(mat3(viewMatrix)) * (v.xyz / v.w); gl_Position = vec4(position.xy, 0.99999, 1.0); }',
+  fragmentShader: /* glsl */ `varying vec3 vR; varying vec2 vP; uniform vec3 uDusk; uniform sampler2D uNoise; uniform float uTime, uGloom; uniform vec4 uWarm, uBack; uniform vec3 uSun;
     float bank(vec2 q) { return texture2D(uNoise, q).r * 0.50 + texture2D(uNoise, q * 2.3 + 0.37).r * 0.27 + texture2D(uNoise, q * 5.9 + 0.11).r * 0.15 + texture2D(uNoise, q * 14.0).r * 0.08; }
     void main() { vec3 d = normalize(vR); if (d.y < -0.01) discard; vec2 q = d.xz / (d.y + 0.16) * 0.115 * (1.0 + 2.2 * smoothstep(0.35, 0.85, d.y)) + vec2(uTime * 0.0006, 0.0); q.x *= 0.62; float n = bank(q), m = bank(q + vec2(-0.0080, -0.0114)), c = smoothstep(0.43, 0.62, n + 0.05 * smoothstep(0.5, 0.0, d.y) + (0.09 + 0.30 * (texture2D(uNoise, d.xz * 0.31 + 0.62).r - 0.42)) * smoothstep(0.25, 0.8, d.y)), rim = clamp((n - m) * 5.0 + 0.25, 0.0, 1.0) * c * (1.0 - c * 0.6);
-      float low = exp(-max(d.y, 0.0) * 9.0), toFire = uWarm.w * exp(-(1.0 - dot(d, uWarm.xyz)) * 3.0); vec3 lit = vec3(0.060, 0.066, 0.088) * rim + vec3(0.050, 0.036, 0.058) * low * smoothstep(0.0, 0.07, d.y) * (1.0 - c * 0.7) + vec3(0.42, 0.20, 0.06) * toFire * (0.25 + rim * 1.6) * c;
+      float low = exp(-max(d.y, 0.0) * 9.0), toFire = uWarm.w * exp(-(1.0 - dot(d, uWarm.xyz)) * 3.0);
+      ${fire ? 'gl_FragColor = vec4(vec3(0.42, 0.20, 0.06) * toFire * (0.25 + rim * 1.6) * c * uGloom, 0.0); return;' : ''}
+      vec3 lit = vec3(0.060, 0.066, 0.088) * rim + vec3(0.050, 0.036, 0.058) * low * smoothstep(0.0, 0.07, d.y) * (1.0 - c * 0.7);
       float toSun = acos(clamp(dot(d, normalize(uSun)), -1.0, 1.0)), veil = smoothstep(0.30, 0.06, toSun + (0.5 - n) * 0.34); // a bank of cloud stands in front of the sun
       lit += vec3(0.019, 0.044, 0.066) * uBack.w * exp(-(1.0 - dot(d, uBack.xyz)) * 11.0) * (1.0 - 0.75 * c) * (0.7 + 0.6 * n); // paler sky behind the ship, so that it stands out dark
       float a = max(c * 0.80, veil * 0.97); vec3 grey = mix(vec3(0.011, 0.016, 0.026) * c * 0.8, vec3(0.050, 0.086, 0.142) * (0.45 + 0.85 * m), veil);
-      gl_FragColor = vec4((lit + grey) * uGloom, a * uGloom * smoothstep(0.0, 0.06, d.y)); }` });
+      vec3 t = uDusk * mix(vec3(1.0), vec3(1.0 - 0.10 * dot(vP, vP)), 1.0 - min(uDusk.g, 1.0));
+      gl_FragColor = vec4((lit + grey) * uGloom / t, a * uGloom * smoothstep(0.0, 0.06, d.y)); }` });
 
 export function createScan(scene, ocean, seabed) {
   const walls = wallMesh(), sea = new THREE.Mesh(ocean.geometry, seaMaterial()), dusk = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), duskMaterial()), land = [];
   sea.renderOrder = 8.05; dusk.renderOrder = 8; dusk.frustumCulled = sea.frustumCulled = false;
   const lm = landMaterial(); seabed.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.normal) { const c = new THREE.Mesh(o.geometry, lm); c.position.copy(o.position); c.renderOrder = 8.04; land.push(c); } });
-  const gloom = new THREE.Mesh(dusk.geometry, gloomMaterial()); gloom.renderOrder = 8.01; gloom.frustumCulled = false;
-  const all = [walls, sea, dusk, gloom, ...land]; for (const o of all) { o.visible = false; scene.add(o); }
+  const gloom = new THREE.Mesh(dusk.geometry, gloomMaterial(false)), afire = new THREE.Mesh(dusk.geometry, gloomMaterial(true)); gloom.renderOrder = -9; afire.renderOrder = 8.01; gloom.frustumCulled = afire.frustumCulled = false; afire.material.uniforms.uWarm = gloom.material.uniforms.uWarm; afire.material.uniforms.uGloom = gloom.material.uniforms.uGloom;
+  const all = [walls, sea, dusk, gloom, afire, ...land]; for (const o of all) { o.visible = false; scene.add(o); }
   const at = new THREE.Vector3();
   return {
     all,
     // beams: [{ x, z, a, l, p, s }]: middle, the way it runs (radians from x towards z), half its length in metres, brightness 0 to 1, any number that tells it apart, and optionally d: 0 to 1, how far down from the ship it has come
     set(beams, ship, tint, under, eye, evening = 0, hull = ship, shown = 0) {
-      const G = gloom.material.uniforms, F = u.uFire.value; G.uGloom.value = evening; at.set(F.x - eye.x, F.y - eye.y, F.z - eye.z).normalize(); G.uWarm.value.set(at.x, at.y, at.z, u.uFireCol.value.w); gloom.visible = evening > 0.01 && !under; at.copy(hull).sub(eye).normalize(); G.uBack.value.set(at.x, at.y, at.z, shown);
+      const G = gloom.material.uniforms, F = u.uFire.value; G.uGloom.value = evening; at.set(F.x - eye.x, F.y - eye.y, F.z - eye.z).normalize(); G.uWarm.value.set(at.x, at.y, at.z, u.uFireCol.value.w); gloom.visible = evening > 0.01 && !under; afire.visible = gloom.visible && u.uFireCol.value.w > 0.005; at.copy(hull).sub(eye).normalize(); G.uBack.value.set(at.x, at.y, at.z, shown);
       const n = Math.min(BEAMS, beams.length); let on = 0; for (let i = 0; i < n; i++) { const b = beams[i]; u.uBeamA.value[i].set(b.x, b.z, Math.cos(b.a), Math.sin(b.a)); u.uBeamB.value[i].set(Math.max(1, b.l), b.p, (b.s ?? i) * 0.618 + 1.3, b.d ?? 1); on = Math.max(on, b.p); }
       u.uCount.value = n; u.uShip.value.copy(ship); const fire = u.uFireCol.value.w > 0.001;
       walls.geometry.instanceCount = n; walls.visible = on > 0.002; sea.visible = walls.visible || fire; for (const o of land) o.visible = walls.visible || (fire && (!under || u.uBang.value.y > 0.004));
       sea.geometry = ocean.geometry; sea.position.set(eye.x, 0, eye.z); // where the sea will be in this frame
-      dusk.material.uniforms.uTint.value.copy(tint); dusk.visible = tint.r + tint.g + tint.b < 2.985;
+      shared.uDusk.value.copy(tint); dusk.visible = tint.r + tint.g + tint.b < 2.985;
     },
   };
 }

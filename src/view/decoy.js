@@ -2,6 +2,7 @@
 // at one end, holes that let the sea into its battery, and a small propeller in a ring at the other end. Close by you see the
 // capsule itself, from further off a bright blue point of light.
 import * as THREE from 'three';
+import { glows } from './glow.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PODS } from '../sim/pods.js';
 import { throughWater } from './seabed.js';
@@ -73,7 +74,7 @@ function build() { // along Z, nose first (towards -Z). A closed skin all round,
 export function createDecoy() {
   const k = (kit ??= build()), g = new THREE.Group(), geo = new THREE.BufferGeometry();
   for (const [name, n] of [['position', 3], ['aSize', 1], ['aGlow', 1]]) geo.setAttribute(name, new THREE.BufferAttribute(new Float32Array(PODS * n), n).setUsage(THREE.DynamicDrawUsage));
-  const points = new THREE.Points(geo, k.glow); points.renderOrder = 7;
+  const points = new THREE.Points(geo, k.glow); points.renderOrder = 7; glows(points.material);
   const set = (shape, mat) => { const o = new THREE.InstancedMesh(shape, mat, PODS); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); return o; };
   const body = set(k.body, k.paint), lamp = set(k.lamp, k.light), shade = new THREE.Color();
   for (let i = 0; i < PODS; i++) lamp.setColorAt(i, shade.setScalar(1));

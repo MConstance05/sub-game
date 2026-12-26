@@ -1,6 +1,7 @@
 // The sonar mine: a slim canister a metre tall that hangs in the water with six ribs spread round its head
 // like an umbrella. Built in the units of its design, then scaled to size.
 import * as THREE from 'three';
+import { glows } from './glow.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { throughWater } from './seabed.js';
 import { shared } from './water.js';
@@ -98,7 +99,7 @@ export function createMine() {
     arm.rotation.y = (i / 6) * Math.PI * 2; rib.position.set(0, 1.42, R + 0.03); strut.position.set(0, 0.67, R + 0.04);
     rib.add(new THREE.Mesh(k.geo.ribSteel, k.steel), new THREE.Mesh(k.geo.ribDark, k.dark)); arm.add(rib, strut); body.add(arm); ribs.push({ rib, strut });
   }
-  const glow = new THREE.Points(k.lights, k.glow); glow.renderOrder = 8; body.add(glow);
+  const glow = new THREE.Points(k.lights, k.glow); glow.renderOrder = 8; glows(glow.material); body.add(glow);
   // `open` runs from 0, folded against the body, to 1. The ribs swing up one just after another.
   g.userData.pose = (open) => ribs.forEach(({ rib, strut }, i) => {
     const t = Math.max(0, Math.min(1, open * 1.35 - (i % 3) * 0.12)), e = 1 - (1 - t) ** 3 * Math.cos(t * 4), a = SHUT + (OPEN - SHUT) * e;

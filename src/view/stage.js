@@ -29,6 +29,7 @@ import { createEffects } from './effects.js';
 import { createWarmUp } from './warm.js';
 import { createDeepNuke, rideSea } from './deepnuke.js';
 import { createOrbital } from './orbitalglue.js';
+import { duskOrder } from './glow.js';
 import { createWakes, pushAt, halfAt, STEM, DRAUGHT } from './wake.js';
 import { createFlares } from './flares.js';
 
@@ -47,6 +48,7 @@ export class Stage {
     this.renderer.debug.checkShaderErrors = !!(import.meta.env.DEV || import.meta.env.VITE_DEBUG); // asking makes the game wait for the graphics card
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
+    this.renderer.setTransparentSort(duskOrder);
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(0x88aacc, 0.0002);
     this.camera = new THREE.PerspectiveCamera(58, 1, 1, 12000);
@@ -872,7 +874,7 @@ export class Stage {
     this.under = this.camera.position.y < waveHeight(this.camera.position.x, this.camera.position.z, this.time);
     this.waterline.update(dt, this.camera, this.time, (up) => this.crossed(up));
     this.light(); { const n = this.deepNuke, was = n.on ? n.t : -1; n.update(dt, this.camera, this.under); if (n.on) for (const [what, at] of [['strike', n.striking], ['burst', n.surfacing]]) if (was < at && n.t >= at) this.onDeep?.(what, n.at); }
-    this.orbital.update(dt, state?.ob, state?.now ?? 0, this.time, this.camera, this.under, { low: 0.3, medium: 0.65, high: 1 }[this.quality] ?? 0.65);
+    this.orbital.update(dt, state?.ob, state?.now ?? 0, this.time, this.camera, this.under, { low: 0.3, medium: 0.65, high: 1 }[this.quality] ?? 0.65, fx.blaze());
     this.torches.update(dt, this.camera, this.under, (x, z) => waveHeight(x, z, this.time));
     fx.update(dt, this.renderer.domElement.height, this.camera.fov, this.under, { low: 22, medium: 32, high: 44 }[this.quality] ?? 32);
     this.surf(dt);
