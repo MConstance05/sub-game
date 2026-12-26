@@ -180,11 +180,11 @@ const reachOf = (e) => (1 - Math.exp(-DRAG * e)) / DRAG;
 // The column. A volume of torn water, sheets of rain falling out of it, and the mist that rolls out from its foot when that rain lands
 const burstMaterial = () => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, glslVersion: THREE.GLSL3,
-  uniforms: { uAt: { value: new THREE.Vector3() }, uE: { value: 0 }, uDome: { value: new THREE.Vector3(0, 200, 1) }, uReach: { value: 0 }, uTall: { value: 1 }, uSide: { value: 1 }, uRoll: { value: new THREE.Vector4(1, 1, 0, 0) }, uTorn: { value: new THREE.Vector4() }, uLumps: { value: billows() }, uFog: shared.uFog, uFogDensity: shared.uFogDensity, uSun: { value: SUN }, uSteps: { value: 96 } },
+  uniforms: { uAt: { value: new THREE.Vector3() }, uE: { value: 0 }, uDome: { value: new THREE.Vector3(0, 200, 1) }, uReach: { value: 0 }, uTall: { value: 1 }, uSide: { value: 1 }, uRoll: { value: new THREE.Vector4(1, 1, 0, 0) }, uTorn: { value: new THREE.Vector4() }, uCrest: { value: 1e5 }, uLumps: { value: billows() }, uFog: shared.uFog, uFogDensity: shared.uFogDensity, uSun: { value: SUN }, uSteps: { value: 96 } },
   vertexShader: /* glsl */ `uniform vec3 uAt; uniform float uSide, uTall; out vec3 vRay;
     void main() { vec3 c = (viewMatrix * vec4(uAt + vec3(0.0, uTall * 0.5, 0.0), 1.0)).xyz; float r = length(vec2(uSide, uTall * 0.5)) * 1.1 + 90.0; vec3 v = length(c) < r * 1.35 ? vec3(position.xy * 4.0, -2.0) : vec3(c.xy + position.xy * r * 1.45, c.z); vRay = transpose(mat3(viewMatrix)) * v; gl_Position = projectionMatrix * vec4(v, 1.0); }`,
   fragmentShader: /* glsl */ `
-    precision highp sampler3D; in vec3 vRay; out vec4 outColor; uniform sampler3D uLumps; uniform vec3 uAt, uSun, uFog, uDome; uniform vec4 uRoll, uTorn; uniform float uE, uReach, uTall, uSide, uSteps, uFogDensity; uniform mat4 projectionMatrix; ${DEPTH}
+    precision highp sampler3D; in vec3 vRay; out vec4 outColor; uniform sampler3D uLumps; uniform vec3 uAt, uSun, uFog, uDome; uniform vec4 uRoll, uTorn; uniform float uE, uReach, uTall, uSide, uSteps, uFogDensity, uCrest; uniform mat4 projectionMatrix; ${DEPTH}
     // uTorn: how far the column has come apart, how much of it is rain, how thin it all is, how thick the mist is. uRoll: the mist's radius, height, how far it has turned
     // x: how thick, y: bumps, z: how much of it is rain, w: about how far away it is
     vec4 water(vec3 p, bool sharp) {
@@ -202,7 +202,7 @@ const burstMaterial = () => new THREE.ShaderMaterial({
       if (uTorn.y > 0.0) { float w = ${WIDE.toFixed(1)} * open_ * 1.12, k = smoothstep(w, w * 0.45, r) * smoothstep(top + 0.22, top - 0.10, q) * uTorn.y * smoothstep(0.52, 0.78, hair) * 0.42; if (k > best.x) best = vec4(k, 0.45 + 0.4 * hair, 1.0, best.w); best.w = min(best.w, max(0.0, r - w)); }
       // Mist rolling outwards along the sea
       if (uTorn.w > 0.0) { vec2 c = vec2(r - uRoll.x, p.y - uRoll.y * 0.30); float inner = smoothstep(uRoll.x * 0.2, uRoll.x, r); vec3 m = vec3(p.x, p.y * 1.2, p.z) / 120.0 - vec3(dir * uRoll.z, 0.0).xzy; float o = texture(uLumps, m).r * 0.56 + texture(uLumps, m * 2.6 + 0.2).r * 0.28 + (sharp ? texture(uLumps, m * 6.6).r : 0.5) * 0.16, high = uRoll.y * (0.10 + 1.35 * texture(uLumps, vec3(p.xz / 640.0, 0.8)).r);
-        float k = 1.0 - length(vec2(c.x / (c.x > 0.0 ? uRoll.y * 0.95 : max(uRoll.x * 0.72, uRoll.y)), max(c.y, 0.0) / high)) + (o - 0.64) * 2.5; k = clamp(k * 1.0, 0.0, 1.0) * uTorn.w; if (k > best.x) best = vec4(k, o, 0.0, 0.0); best.w = min(best.w, max(0.0, max(r - uRoll.x - uRoll.y * 1.5, p.y - uRoll.y * 1.9))); }
+        float k = 1.0 - length(vec2(c.x / (c.x > 0.0 ? uRoll.y * 0.95 : max(uRoll.x * 0.72, uRoll.y)), max(c.y, 0.0) / high)) + (o - 0.64) * 2.5; k = clamp(k * 1.0, 0.0, 1.0) * uTorn.w * (1.0 - smoothstep(uCrest - 110.0, uCrest - 35.0, r)); /* it stays behind the great wave, instead of being cut off along the front of it */ if (k > best.x) best = vec4(k, o, 0.0, 0.0); best.w = min(best.w, max(0.0, max(r - uRoll.x - uRoll.y * 1.5, p.y - uRoll.y * 1.9))); }
       return best;
     }
     void main() {
@@ -523,7 +523,7 @@ export function createDeepNuke(scene, effects, terrain) {
       // The burst: thrown up, hangs, comes apart from the top and rains down, and the mist rolls out from where it lands
       const flung = reachOf(e), top = Math.max(20, (TOP * 1.12 + SINK * 0.8) * flung - SINK * 0.8 * e);
       burst.visible = !under && e > 0.03 && e < 40; for (const o of [burst, spray]) o.material.uniforms.uDome.value.set(mound.z, mound.w, 18 + 420 * soft(0, 2.0, e) ** 1.1); u = burst.material.uniforms; const rolled = Math.max(0, e - 5), roll = 170 + 520 * (1 - Math.exp(-rolled / 13)), rise = 30 + 74 * soft(5, 15, e);
-      if (burst.visible) { u.uAt.value.set(at.x, 0, at.z); u.uE.value = e; u.uReach.value = flung; u.uTorn.value.set(1.05 * soft(7.5, 22, e), soft(6, 11, e) * (1 - soft(24, 34, e)), 1 - soft(21, 31, e), soft(4, 10, e) * 0.62 * (1 - soft(13, 25, e))); u.uRoll.value.set(roll, rise, 1.6 * (1 - Math.exp(-rolled / 12)), 0); u.uTall.value = Math.max(top * 1.05, rise * 1.9); u.uSide.value = Math.max(WIDE * 1.2 * (1 + flung * 0.36), roll + rise * 1.6); }
+      if (burst.visible) { u.uAt.value.set(at.x, 0, at.z); u.uE.value = e; u.uCrest.value = GREAT.from + GREAT.speed * e; u.uReach.value = flung; u.uTorn.value.set(1.05 * soft(7.5, 22, e), soft(6, 11, e) * (1 - soft(24, 34, e)), 1 - soft(21, 31, e), soft(4, 10, e) * 0.62 * (1 - soft(13, 25, e))); u.uRoll.value.set(roll, rise, 1.6 * (1 - Math.exp(-rolled / 12)), 0); u.uTall.value = Math.max(top * 1.05, rise * 1.9); u.uSide.value = Math.max(WIDE * 1.2 * (1 + flung * 0.36), roll + rise * 1.6); }
       spray.visible = !under && e > 0 && e < 34; u = spray.material.uniforms; if (spray.visible) { u.uAt.value.set(at.x, 0, at.z); u.uE.value = e; u.uCol.value.set(WIDE * 0.8 * (1 + flung * 0.12) * (1 - soft(12, 20, e)) + 1, top * 0.62); }
       const hit = (q) => q > 0 && q <= slow; if (under) return;
       // Spurts through the crown before it goes, more and more of them
