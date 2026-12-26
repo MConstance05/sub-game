@@ -165,7 +165,7 @@ export class Stage {
     const o = this.place(key, createSubmarine, e, seen);
     if (o.userData.hits !== undefined && e.sc?.length > o.userData.hits) this.scrapsFrom(o, e.sc.at(-1));
     o.userData.hits = e.sc?.length ?? 0;
-    o.userData.scars(e.sc); const bays = [e.bay, e.bay2].filter(Boolean); o.userData.ports(e.pt, bays, dt); o.userData.pod(e.pd, dt);
+    o.userData.scars(e.sc); const bays = [e.bay, ...(e.bays ?? [])].filter(Boolean); o.userData.ports(e.pt, bays, dt); o.userData.pod(e.pd, dt);
     for (const bay of bays) if (!bay[2] && bay[1] < 1 && e.y < -4) { // air trapped under the door streams out as it lifts
       const [x, , z] = SILOS[bay[0]], p = (this.tmp7 ??= new THREE.Vector3());
       for (let i = dt * 130 * (1.1 - bay[1]); Math.random() < i; i--) { p.set(x + (Math.random() - 0.5) * 2.2, 6 + bay[1] * 0.6, z + (Math.random() - 0.5) * 2.2).applyMatrix4(o.matrixWorld); this.effects.emit('bubble', p.x, p.y, p.z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.25 + Math.random() * 0.5, 3.5, 0.5, 0.75); }
@@ -981,6 +981,16 @@ export class Stage {
     this.climb = m.over && m.b ? Math.min(1, (this.climb ?? 0) + dt / 9) : 0; // the view follows the cloud up
     cam.lookAt(m.x, ty + (m.over ? (m.b ? 30 + 330 * this.climb : 18) : 1.5), m.z); // below the messages at the top of the screen
     this.focusReady = false;
+  }
+
+  // One deep blast is drawn in full at a time: with several at once the nearest, and the others in a simpler way from afar
+  deepBlast(x, y, z) {
+    const n = this.deepNuke, far = (q) => this.camera.position.distanceTo(q), rise = -y / 60;
+    if (n.on && n.t < n.surfacing + 6) {
+      if (far(n.at) <= far((this.tmp3 ??= new THREE.Vector3()).set(x, y, z))) { this.effects.deepAway(x, y, z, rise); return; }
+      this.effects.deepAway(n.at.x, n.at.y, n.at.z, Math.max(0, n.surfacing - n.t));
+    }
+    n.start(x, y, z, 'clear');
   }
 
   // The deep missile: beside it as it sinks, then back far enough to see the whole blast, up with what rises out of it, and above the

@@ -10,8 +10,23 @@ export const WEAPONS = [
   ['icbm', 'Nuclear missiles'], ['torpedo', 'Torpedoes'], ['needle', 'Needles'], ['tomahawk', 'Tomahawks'], ['missile', 'Missiles'], ['rockets', 'Canister launcher'], ['mine', 'Mines'],
   ['anti', 'Anti-missile missiles'], ['decoy', 'Decoys'], ['scan', 'SeaScan drone'], ['plane', 'Radar plane'], ['heli', 'Helicopter'], ['sam', 'Surface-to-air missiles'],
 ];
+// The full custom loadout: how many of each a submarine carries, chosen by the host for everyone. UNLIMITED never runs out.
+// [name, which of WEAPONS it belongs to, what it is called, the most there can be (as many as there are hatches, if it has its own), what a submarine normally has]
+export const UNLIMITED = -1, SILOCOUNT = 16;
+export const LOADOUT = [
+  ['icbm', 'icbm', 'Nuclear missiles', SILOCOUNT, 1], ['deep', 'icbm', 'Deep nuclear missiles', SILOCOUNT, 1], ['missile', 'missile', 'Cruise missiles', 12, 12],
+  ['torpedo', 'torpedo', 'Torpedoes', 24, UNLIMITED], ['tomahawk', 'tomahawk', 'Tomahawks', 24, 4], ['needle', 'needle', 'Needles', 24, UNLIMITED],
+  ['rockets', 'rockets', 'Canister launcher loads', 6, 2], ['mine', 'mine', 'Mines', 12, 4], ['decoy', 'decoy', 'Decoys', 20, UNLIMITED], ['anti', 'anti', 'Anti-missile missiles', 6, 6], ['sam', 'sam', 'Surface-to-air missiles', 8, 8],
+];
+export function cleanLoadout(l) {
+  const out = Object.fromEntries(LOADOUT.map(([k, , , most, usual]) => { const n = l?.[k]; return [k, n === UNLIMITED ? n : Number.isInteger(n) ? Math.min(most, Math.max(0, n)) : usual]; }));
+  if (out.icbm > 0 && out.deep > 0) out.deep = Math.min(out.deep, SILOCOUNT - out.icbm); // the two kinds share the silos
+  return out;
+}
+// Weapons that nobody's submarine carries any of, on top of those that are switched off
+export const emptyOf = (l) => (l ? [...new Set(LOADOUT.map(([, w]) => w))].filter((w) => LOADOUT.every(([k, of]) => of !== w || l[k] === 0)) : []);
 export const BOTS = [['Kestrel', '#ffd75e', 1100], ['Marlin', '#ff6b86', 1500], ['Viper', '#5fe0c0', 2000], ['Osprey', '#a9b4ff', 1300], ['Barracuda', '#d6a06a', 1750], ['Mako', '#c3ccd2', 2200]];
-export const START = { bots: ['hunter', 'ghost', 'gunner'], sides: 'team', ends: true, warships: 1, cargo: 2, limited: false, orbital: false, day: false, off: [] };
+export const START = { bots: ['hunter', 'ghost', 'gunner'], sides: 'team', ends: true, warships: 1, cargo: 2, limited: false, orbital: false, day: false, off: [], full: false, loadout: cleanLoadout() };
 
 // Whatever arrives, this gives back rules that make sense
 export function cleanRules(r) {
@@ -20,6 +35,7 @@ export function cleanRules(r) {
   return {
     bots: (Array.isArray(r.bots) ? r.bots : []).filter((k) => known(KINDS, k)).slice(0, MOST.bots), sides: r.sides === 'ffa' ? 'ffa' : 'team', ends: r.ends !== false,
     warships: whole(r.warships, MOST.warships, 1), cargo: whole(r.cargo, MOST.cargo, 2), limited: r.limited === true, orbital: r.orbital === true, day: r.day === true, off: [...new Set((Array.isArray(r.off) ? r.off : []).filter((k) => known(WEAPONS, k)))],
+    full: r.full === true, loadout: cleanLoadout(r.loadout),
   };
 }
 export const botsOf = (r) => r.bots.map((k, i) => ({ id: `enemy-${i + 1}`, name: BOTS[i][0], color: BOTS[i][1], distance: BOTS[i][2], ...(k !== 'any' && { captain: k }) }));
@@ -30,9 +46,9 @@ export function describe(r) {
   return [
     r.bots.length ? `${some(r.bots.length, 'enemy submarine', 'enemy submarines')} (${list.join(', ')})` : 'No enemy submarines',
     ...(r.bots.length ? [r.sides === 'ffa' ? 'Every sub for itself' : 'Players against the enemy submarines'] : []), r.ends ? 'Last one alive wins the round' : 'Sunk subs come back and weapons refill',
-    some(r.warships, 'destroyer', 'destroyers'), some(r.cargo, 'cargo ship', 'cargo ships'), r.off.includes('icbm') ? 'No nuclear missiles' : 'Nuclear missiles allowed',
+    some(r.warships, 'destroyer', 'destroyers'), some(r.cargo, 'cargo ship', 'cargo ships'), r.off.includes('icbm') || (r.full && emptyOf(r.loadout).includes('icbm')) ? 'No nuclear missiles' : 'Nuclear missiles allowed',
     ...(r.orbital ? ['Orbital ship: it scans the sea and strikes what it finds'] : r.day ? ['Day and night go by, with a sunset and a sunrise'] : []),
-    ...(tubesUsed(r) ? [r.limited ? `Limited torpedoes: up to ${RACKS.most} each` : 'Unlimited torpedoes'] : []),
+    ...(r.full ? [`Every sub carries: ${LOADOUT.filter(([, w]) => !r.off.includes(w)).map(([k, , name]) => `${name.toLowerCase()} ${r.loadout[k] === UNLIMITED ? '∞' : r.loadout[k]}`).join(', ')}`] : tubesUsed(r) ? [r.limited ? `Limited torpedoes: up to ${RACKS.most} each` : 'Unlimited torpedoes'] : []),
     ...(r.off.some((k) => k !== 'icbm') ? [`Switched off: ${WEAPONS.filter(([k]) => k !== 'icbm' && r.off.includes(k)).map(([, n]) => n.toLowerCase().replace('seascan', 'SeaScan')).join(', ')}`] : []),
   ];
 }

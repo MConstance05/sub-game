@@ -13,7 +13,7 @@ export function raisePod(g, s, m) {
   if (!g.allowed('rockets')) return;
   const R = ROCKETS;
   if (s.pod) { if (s.pod.stage === 'up' && !s.pod.n) lowerPod(g, s); return; } // a second press before it fires puts it away again
-  if (s.salvos <= 0 || s.podCd > 0 || -s.y > R.awash || s.bay || s.bay2 || ![m.x, m.z].every(Number.isFinite)) return;
+  if (s.salvos <= 0 || s.podCd > 0 || -s.y > R.awash || s.bay || s.bays.length || ![m.x, m.z].every(Number.isFinite)) return;
   const d = Math.hypot(m.x - s.x, m.z - s.z);
   if (d < R.minRange || d > R.maxRange) return;
   s.pod = { stage: 'up', open: 0, lift: 0, yaw: 0, el: 0, n: 0, wait: 0, x: m.x, z: m.z, lock: g.whoIs(s, m.lock), ship: g.shipNamed(s, m.lock), depth: Number.isFinite(m.depth) ? clamp(m.depth, 8, R.deepest) : null, turned: g.random() * 6.28 };
@@ -21,7 +21,7 @@ export function raisePod(g, s, m) {
 }
 function lowerPod(g, s) {
   const p = s.pod, R = ROCKETS; p.stage = 'down';
-  if (p.n) { s.salvos--; s.podCd = R.reload; if (g.practice && s.salvos === 0) s.salvoRestock = R.restock; }
+  if (p.n) { s.salvos--; s.used.rockets++; s.podCd = R.reload; if (g.practice && s.salvos === 0) s.salvoRestock = R.restock; }
   g.emit({ e: 'podDown', n: p.n }, [s.id]);
 }
 
@@ -69,7 +69,7 @@ export function workPod(g, s, dt) {
   if (p.open === 0) s.pod = null;
 }
 // Which half of the tubes is next: the launcher is only filled again once both have flown
-const half = (s) => ((ROCKETS.salvos - s.salvos) % 2) * ROCKETS.count;
+const half = (s) => (s.used.rockets % 2) * ROCKETS.count;
 // [how far open, how far up, which way it faces, its tilt, tubes empty], for drawing
 export const podOf = (s) => (s.pod ? { pd: [s.pod.open, s.pod.lift, s.pod.yaw, s.pod.el, half(s) + s.pod.n].map((v) => Math.round(v * 1000) / 1000) } : {});
 

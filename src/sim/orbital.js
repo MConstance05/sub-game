@@ -136,7 +136,7 @@ export function doorsSeen(g, s) {
 }
 function hunt(g, o) {
   const h = o.hunt; if (!h) return;
-  const s = g.subs.get(h.id); if (s?.alive && [s.bay, s.bay2].some((b) => b?.open && !b.gone)) { h.x = s.x; h.z = s.z; }
+  const s = g.subs.get(h.id); if (s?.alive && [s.bay, ...s.bays].some((b) => b?.open && !b.gone)) { h.x = s.x; h.z = s.z; }
   if (!h.on) { if (o.shot) return; h.on = true; o.pass = null; o.next = min(o.next, g.time + 1.2); o.ahead = { n: ++o.n, k: CLOSE[Math.floor(g.random() * CLOSE.length)], a: Math.round(g.random() * 628) / 100 }; }
   o.ahead.x = Math.round(h.x); o.ahead.z = Math.round(h.z);
 }

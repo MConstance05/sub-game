@@ -279,6 +279,13 @@ export function createEffects(scene, terrain) {
 
   return {
     emit, burst, foamPatch, flash,
+    // A deep nuclear blast while a nearer one is being drawn: light and a cloud of bubbles down there, and after `wait` seconds the water it throws up
+    deepAway(x, y, z, wait) {
+      flash(x, y, z, 260000, 2.5, 0xd8ecff); burst('bubble', 420, x, y, z, 110, 7, 7, { growth: 1.4, alpha: 0.8, spread: 50 });
+      live.push({ t: 0, time: Math.max(0.1, wait), step() {}, end() {
+        for (let i = 0; i < 420; i++) { const a = Math.random() * 6.28, q = Math.random(), c = Math.cos(a), s = Math.sin(a); emit('spray', x + c * 60 * q, 0, z + s * 60 * q, c * rand(4, 45), rand(40, 140) * (1 - 0.6 * q), s * rand(4, 45), rand(3, 8), rand(4, 8), 1.4, 0.3); if (i % 2) emit('mist', x + c * 30, 6, z + s * 30, c * rand(60, 260), rand(4, 40), s * rand(60, 260), rand(20, 55), rand(6, 13), 1.6, 0.4); }
+      } });
+    },
     // Everything within r metres is gone: the cavity of a deep blast has swallowed it
     swallow(x, y, z, r) { for (let i = 0; i < MAX; i++) if (Math.hypot(pos.getX(i) - x, pos.getY(i) - y, pos.getZ(i) - z) < r) info.setY(i, 0.001); whole = true; count = Math.max(count, 1); if (first < 0) first = 0; },
     samples: () => [shellMaterial(0xffffff, 1, 1), gasMaterial()].map((m) => new THREE.Mesh(ball, m)).concat(cloud.samples()), // see warm.js

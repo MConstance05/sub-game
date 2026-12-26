@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Room } from '../src/sim/room.js';
-import { cleanRules, describe, START } from '../src/sim/rules.js';
+import { cleanRules, describe, START, UNLIMITED } from '../src/sim/rules.js';
 
 function room(n) {
   const r = new Room('TEST', () => {}), got = [], conns = [];
@@ -59,4 +59,30 @@ test('every full round has a sunset and a sunrise, and a day takes the time it s
   const crossings = []; for (let t = 1; t <= ROUND.limit; t++) if (sunHeight(t) > 0 !== sunHeight(t - 1) > 0) crossings.push(sunHeight(t) > 0 ? 'up' : 'down');
   assert.deepEqual(crossings, ['down', 'up']);
   assert.ok(Math.abs(sunHeight(40) - sunHeight(40 + DAY.cycle)) < 0.01 && DAY.cycle === 900);
+});
+
+// ---- the full custom loadout ----
+const loaded = (l, more = {}) => ({ ...START, bots: ['hunter'], warships: 0, cargo: 0, full: true, loadout: l, ...more });
+test('a loadout from outside is made sensible, and the two nuclear missiles share the silos', () => {
+  assert.deepEqual(cleanRules({ ...START, loadout: 'x' }).loadout, START.loadout); assert.equal(START.full, false);
+  const l = cleanRules(loaded({ icbm: 12, deep: 12, missile: 99, decoy: -7, mine: -1, sam: 2.5 })).loadout;
+  assert.equal(l.icbm, 12); assert.equal(l.deep, 4); assert.equal(l.missile, 12); assert.equal(l.decoy, 0); assert.equal(l.mine, UNLIMITED); assert.equal(l.sam, 8);
+  const free = cleanRules(loaded({ icbm: UNLIMITED, deep: 16 })).loadout; assert.equal(free.deep, 16); assert.ok(describe(cleanRules(loaded(free))).some((t) => /nuclear missiles ∞/.test(t)));
+});
+test('every submarine, the computer’s too, carries what the host set, whatever the setting for limited torpedoes says', () => {
+  const t = room(1), l = { ...START.loadout, icbm: 5, deep: 3, missile: 0, torpedo: 7, tomahawk: UNLIMITED, needle: 0, decoy: 2, mine: 9, anti: UNLIMITED };
+  t.say(0, { t: 'rules', rules: loaded(l, { limited: true }) }); assert.equal(t.last('lobby').limited, false); t.say(0, { t: 'start' }); t.run(6);
+  assert.equal(t.last('round').loadout.icbm, 5); assert.equal(t.r.game.subs.size, 2);
+  for (const s of t.r.game.subs.values()) { assert.equal(s.icbms, 5); assert.equal(s.deeps, 3); assert.equal(s.missiles, 0); assert.deepEqual(s.racks, [7, Infinity, 0]); assert.equal(s.decoys, 2); assert.equal(s.mines, 9); assert.equal(s.antis, Infinity); }
+  const me = t.r.game.snapshotFor(t.ids[0]).me; assert.equal(me.an, UNLIMITED); assert.deepEqual(me.rk, [7, UNLIMITED, 0]); assert.deepEqual(JSON.parse(JSON.stringify(me)), me);
+});
+test('with the loadout switched off everything is as it always was', () => {
+  const t = room(1); t.say(0, { t: 'rules', rules: loaded({ icbm: 9, missile: 1 }, { full: false }) }); t.say(0, { t: 'start' }); t.run(0); const s = t.r.game.subs.get(t.ids[0]);
+  assert.equal(t.last('round').loadout, null); assert.equal(s.icbms, 1); assert.equal(s.missiles, 12); assert.equal(s.racks, null); assert.equal(s.decoys, Infinity); assert.equal(s.mines, 4);
+});
+test('decoys, mines and missiles run out at the number set, or never', () => {
+  const t = room(1); t.say(0, { t: 'rules', rules: loaded({ ...START.loadout, decoy: 2, mine: UNLIMITED, missile: UNLIMITED }) }); t.say(0, { t: 'start' }); t.run(0); const g = t.r.game, s = g.subs.get(t.ids[0]); g.time = 1;
+  let decoys = 0; for (let i = 0; i < 5; i++) { s.decoyCd = 0; const n = g.decoys.length; g.dropDecoy(s); decoys += g.decoys.length - n; } assert.equal(decoys, 2);
+  for (let i = 0; i < 15; i++) { s.mineCd = 0; g.dropMine(s); } assert.equal(g.mines.length, 15);
+  s.y = s.orderY = -15; for (let i = 0; i < 30; i++) { s.missileCd = 0; g.fireMissile(s, { x: s.x * 0.4, z: s.z * 0.4, depth: 20 }); } assert.equal(g.missiles.length, 30); assert.ok(g.missiles.every((m) => m.at.every(Number.isFinite)));
 });

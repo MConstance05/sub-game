@@ -1,5 +1,5 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
-import { WARSHIP, THROTTLES, SWEEPS, SUB, WORLD, KNOT, TORPEDO, MISSILE, ICBM, DEEPNUKE, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEMS, SYSTEM_REPAIR, ROUND, ORBITAL, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
+import { WARSHIP, THROTTLES, SWEEPS, SUB, WORLD, KNOT, TORPEDO, MISSILE, PLAN, ICBM, DEEPNUKE, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEMS, SYSTEM_REPAIR, ROUND, ORBITAL, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
 import { sheetsAt, lands } from '../sim/orbital.js';
 import { icons } from './icons.js';
 
@@ -9,6 +9,7 @@ const FONT = '"Barlow Condensed", "Arial Narrow", sans-serif';
 const deg3 = (a) => String(Math.round(((a * 180) / Math.PI + 360) % 360) % 360).padStart(3, '0');
 export const km = (m) => (m / 1000).toFixed(m < 9950 ? 1 : 0) + ' km';
 const DEPTH_MAX = 440;
+const many = (n) => (n === Infinity ? '∞' : n);
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
 
 const SLOTS = [
@@ -100,7 +101,7 @@ export class Hud {
 
   // Weapons that are switched off in this match have no button
   bar(off) {
-    const none = (...k) => k.every((q) => off.includes(q)), gone = { torpedo: none('torpedo', 'needle', 'tomahawk'), buoy: none('plane', 'heli'), asroc: none('torpedo'), bait: none('decoy'), hawk: none('heli') };
+    const none = (...k) => k.every((q) => off.includes(q)), gone = { icbm: none('icbm') || none('surface'), deep: none('icbm') || none('deep'), torpedo: none('torpedo', 'needle', 'tomahawk'), buoy: none('plane', 'heli'), asroc: none('torpedo'), bait: none('decoy'), hawk: none('heli') };
     for (const [id, q] of Object.entries(this.slots)) q.el.hidden = gone[id] ?? off.includes(id);
   }
 
@@ -158,17 +159,17 @@ export class Hud {
     const load = LOADS[me.ld] ?? 'torpedo', sub = load === 'tomahawk';
     if (this.last.load !== load) { this.last.load = load; const e = this.slots.torpedo.el; e.querySelector('svg').outerHTML = icons[load]; e.title = { torpedo: 'Torpedo', tomahawk: 'Tomahawk, fired from a torpedo tube', needle: 'Needle: very fast, runs dead straight, no homing' }[load] + '. Tab changes what is loaded'; }
     const stock = me.rk ? me.rk[me.ld] : sub ? me.tk : Infinity; this.racks(me);
-    this.slot('torpedo', stock === Infinity ? '∞' : stock, ready ? 0 : 1, ready > 0 && stock > 0 && (!sub || -me.y <= TOMAHAWK.deepest));
+    this.slot('torpedo', stock, ready ? 0 : 1, ready > 0 && stock > 0 && (!sub || -me.y <= TOMAHAWK.deepest));
     this.tubes.forEach((e, i) => { const q = me.tubes[i]; e.style.setProperty('--p', 1 - q / TORPEDO.reload); e.className = q === 0 ? 'ready' : ''; });
     this.slot('missile', me.ms, me.mcd / MISSILE.cooldown, me.ms > 0 && me.mcd === 0 && !dive);
-    this.slot('decoy', '∞', me.dcd / DECOY.cooldown, me.dcd === 0);
+    this.slot('decoy', me.dn, me.dcd / DECOY.cooldown, me.dcd === 0 && me.dn > 0);
     this.slot('scan', drone ? drone.bat : '', drone ? 1 - drone.bat / SCAN.life : me.xcd / SCAN.reload, !!drone || me.xcd === 0);
     this.slots.scan.el.classList.toggle('out', !!drone); this.slots.scan.el.classList.toggle('auto', !!drone);
     const doing = !drone ? '' : drone.q ? 'Noise' : drone.idle ? 'Watch' : 'Moving'; if (this.last.doing !== doing) { this.last.doing = doing; this.slots.scan.el.querySelector('b').textContent = doing; }
     this.slot('mine', me.mn, me.ncd / MINE.cooldown, me.mn > 0 && me.ncd === 0);
     this.slot('anti', me.an, me.acd / ANTI.cooldown, me.an > 0 && me.acd === 0 && -me.y <= ANTI.depth);
     this.slots.anti.el.classList.toggle('auto', !!auto); this.slots.anti.el.classList.toggle('urge', !!incoming && !auto && me.an > 0 && me.acd === 0 && -me.y <= ANTI.depth && Math.hypot(incoming.x - me.x, incoming.y - me.y, incoming.z - me.z) < ANTI.range);
-    for (const [id, n, deep] of [['icbm', me.ib, 0], ['deep', me.ud, 1]]) { const on = [me.ip, me.iq].find((q) => q && q[3] === deep); this.slot(id, n, on ? Math.min(1, on[0] / ICBM.prepare) : 0, n > 0 && !dive); this.slots[id].el.classList.toggle('urge', !!on); }
+    for (const [id, n, deep] of [['icbm', me.ib, 0], ['deep', me.ud, 1]]) { const on = [me.ip, ...(me.iq ?? [])].find((q) => q && q[3] === deep); this.slot(id, n, on ? Math.min(1, on[0] / ICBM.prepare) : 0, n > 0 && !dive); this.slots[id].el.classList.toggle('urge', !!on); }
     this.slot('rockets', me.rs, me.pdc / ROCKETS.reload, me.rs > 0 && me.pdc === 0 && -me.y <= ROCKETS.awash); this.slots.rockets.el.classList.toggle('out', !!me.pd);
     this.slot('buoy', me.bn, me.bw ? 0 : me.bcl / BUOY.cooldown, me.bw || (me.bn > 0 && me.bcl === 0 && -me.y <= BUOY.deepest)); this.slots.buoy.el.classList.toggle('out', !!me.bw); this.tag('buoy', me.bw === 2 ? (buoy?.left < 60 ? clock(buoy.left) : `${buoy?.cl ?? 0} m`) : me.bw ? 'Rising' : '');
     this.slot('plane', me.aw, 0, plane || (me.aw > 0 && me.lk)); this.slots.plane.el.classList.toggle('out', !!plane); this.tag('plane', plane ? (plane.on ? clock(plane.left) : plane.left > 0 ? 'Coming' : 'Leaving') : '');
@@ -194,7 +195,7 @@ export class Hud {
   // Limited torpedoes: how many of each kind are left, the one in the tubes marked
   racks(me) {
     const key = me.rk ? `${me.ld}:${me.rk}` : ''; if (this.last.racks === key) return; this.last.racks = key;
-    this.r.racks.innerHTML = me.rk ? LOADS.map((k, i) => (me.rk[i] || i === me.ld ? `<span class="${i === me.ld ? 'on' : ''}">${icons[k]}<b>${me.rk[i]}</b></span>` : '')).join('') : '';
+    this.r.racks.innerHTML = me.rk ? LOADS.map((k, i) => (me.rk[i] || i === me.ld ? `<span class="${i === me.ld ? 'on' : ''}">${icons[k]}<b>${many(me.rk[i])}</b></span>` : '')).join('') : '';
   }
 
   fleet(me, { heli }, auto, incoming) {
@@ -208,7 +209,7 @@ export class Hud {
 
   slot(id, n, cool, ok) {
     const s = this.slots[id];
-    if (s.v !== n) { s.v = n; s.n.textContent = n; }
+    if (s.v !== n) { s.v = n; s.n.textContent = many(n); }
     s.cool.style.height = clamp(cool, 0, 1) * 100 + '%';
     s.el.classList.toggle('ok', !!ok);
   }
@@ -366,7 +367,7 @@ export class Hud {
     // Where your own nuclear missile will come down, and how far the blast reaches
     const plan = this.plan, planning = this.bigMap && this.strike === 'plan';
     const blast = (x, z, live, deep) => { g.strokeStyle = deep ? '#7fc8ff' : '#ff8a3c'; g.fillStyle = `rgba(${deep ? '90,180,255' : '255,110,40'},${live ? 0.24 : 0.13})`; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), (deep ? DEEPNUKE.radius : ICBM.radius) * s, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(X(x) - 5, Y(z)); g.lineTo(X(x) + 5, Y(z)); g.moveTo(X(x), Y(z) - 5); g.lineTo(X(x), Y(z) + 5); g.stroke(); g.lineWidth = 1; };
-    for (const q of [me?.ip, me?.iq]) if (q && !q[4]) blast(q[1], q[2], true, q[3]);
+    for (const q of [me?.ip, ...(me?.iq ?? [])]) if (q && !q[4]) blast(q[1], q[2], true, q[3]);
     if (this.bigMap && me?.alive && !me.wd && plan?.shots.length) this.planMarks(g, X, Y, me, blast, planning);
     for (const m of state?.ml ?? []) if (m.to) blast(m.to[0], m.to[1], true, m.dp);
     if (this.bigMap && !planning) { const tag = zoom > 1 ? `${zoom.toFixed(1)}×` : 'Scroll to zoom'; g.font = `500 14px ${FONT}`; g.textAlign = 'right'; g.textBaseline = 'top'; const long = g.measureText(tag).width; g.fillStyle = 'rgba(4,14,20,0.6)'; g.fillRect(w - long - 14, 18, long + 14, 22); g.fillStyle = 'rgba(233,241,243,0.85)'; g.fillText(tag, w - 7, 22); }
@@ -452,12 +453,15 @@ export class Hud {
   // The buttons along the top of the map while you plan, two short lines each: [what it does, its lines, lit]
   planButtons(me) {
     const P = this.plan, n = (k) => P.shots.filter((q) => q.k === k).length, off = this.off ?? [], list = [];
-    if (!off.includes('missile')) list.push(['m', '2 · Cruise', `${n('m')} of ${me.ms}`, P.kind === 'm']);
-    if (!off.includes('icbm')) list.push(['n', '7 · Nuclear', `${n('n')} of ${Math.min(1, me.ib)}`, P.kind === 'n'], ['d', 'U · Deep nuke', `${n('d')} of ${Math.min(1, me.ud)}`, P.kind === 'd']);
+    if (!off.includes('missile')) list.push(['m', '2 · Cruise', `${n('m')} of ${this.planMost('m', me)}`, P.kind === 'm']);
+    if (!off.includes('icbm') && !off.includes('surface')) list.push(['n', '7 · Nuclear', `${n('n')} of ${this.planMost('n', me)}`, P.kind === 'n']);
+    if (!off.includes('icbm') && !off.includes('deep')) list.push(['d', 'U · Deep nuke', `${n('d')} of ${this.planMost('d', me)}`, P.kind === 'd']);
     list.push(['sync', 'Y · Together', P.sync ? 'on' : 'off', P.sync], ['clear', 'Backspace', 'clear all', false], ['go', 'Enter', me.sp ? 'call it off' : 'start strike', false]);
     const all = this.r.map.width / this.dpr, w = Math.min(124, (all - 20) / list.length - 5), left = (all - list.length * (w + 5) + 5) / 2;
     return list.map(([id, a, b, lit], i) => ({ id, a, b, lit, x: left + i * (w + 5), y: 22, w, h: 42 }));
   }
+  // How many of this kind the plan can take: what is on board, and no more than there are hatches
+  planMost(k, me) { return k === 'm' ? Math.min(me.ms, PLAN.cruise) : Math.min(k === 'n' ? me.ib : me.ud, PLAN.nukes - this.plan.shots.filter((q) => q.k !== 'm' && q.k !== k).length); }
   overPlan(me) { return this.planButtons(me).find((b) => this.overScan(b))?.id ?? null; }
   overPlanButton() { return this.overScan(PLAN_BUTTON); }
   planMarks(g, X, Y, me, blast, live) {

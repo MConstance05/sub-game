@@ -15,7 +15,7 @@ const cruise = (n) => Array.from({ length: n }, (_, i) => ({ k: 'm', x: -900 + i
 const deep = [[-1100, -1200], [1500, 1500], [-1500, 1200], [0, -1500], [600, -1500]].find(([x, z]) => terrain.heightAt(x, z) < -170); Object.assign(nukes[1], { x: deep[0], z: deep[1] });
 
 test('together: cruise missiles wait for the open doors, then go two seconds apart, with both nukes a few seconds after each other', () => {
-  const t = begin(); t.g.action('a', { a: 'plan', sync: true, shots: [...cruise(6), ...nukes] }); assert.ok(t.a.bay && t.a.bay2); t.run(ICBM.prepare - PLAN.lead - 1); assert.equal(t.count('missile'), 0); assert.equal(t.g.snapshotFor('a').me.sp[2], 1); assert.ok(t.g.snapshotFor('a').me.bay2);
+  const t = begin(); t.g.action('a', { a: 'plan', sync: true, shots: [...cruise(6), ...nukes] }); assert.ok(t.a.bay && t.a.bays.length === 1); t.run(ICBM.prepare - PLAN.lead - 1); assert.equal(t.count('missile'), 0); assert.equal(t.g.snapshotFor('a').me.sp[2], 1); assert.ok(t.g.snapshotFor('a').me.bays?.length === 1);
   t.run(16); const m = t.log.filter((q) => q.e === 'missile').map((q) => q.at), n = t.log.filter((q) => q.e === 'icbm' && q.own).map((q) => q.at); assert.equal(m.length, 6); assert.equal(n.length, 2);
   for (let i = 1; i < 6; i++) assert.ok(Math.abs(m[i] - m[i - 1] - MISSILE.cooldown) < 0.1); assert.ok(Math.abs(n[0] - m[0] - PLAN.lead) < 0.1); assert.ok(Math.abs(n[1] - n[0] - PLAN.apart) < 0.1);
   assert.equal(t.a.missiles, MISSILE.count - 6); assert.equal(t.a.icbms, 0); assert.equal(t.a.deeps, 0); assert.equal(t.a.plan, null); assert.equal(t.log.find((q) => q.e === 'planEnd').why, 'done');
@@ -37,4 +37,17 @@ test('a missile too close to its target is passed over, and the rest still go', 
 });
 test('a plan can aim at the orbital ship, and open doors are seen once', () => {
   const t = begin(-12, { orbital: true }); t.g.action('a', { a: 'plan', sync: true, shots: [{ k: 'n', ship: true }, nukes[1]] }); t.run(37); assert.equal(t.g.snapshotFor('a').me.ip[4], 1); assert.equal(t.count('orbitHunt'), 1); t.run(7); assert.ok(t.g.missiles.some((m) => m.sky)); assert.ok(t.g.missiles.some((m) => m.deep));
+});
+test('with more nuclear missiles aboard a plan sends as many of each kind as there are, each from a silo of its own', () => {
+  const t = begin(-12, { loadout: { icbm: 10, deep: 6 } }), all = [...Array.from({ length: 11 }, (_, i) => ({ k: 'n', x: 1200, z: -800 - i * 20 })), ...Array.from({ length: 6 }, () => nukes[1])]; t.g.action('a', { a: 'plan', shots: all });
+  assert.equal(t.a.bays.length, 15); const silos = [t.a.bay, ...t.a.bays].map((b) => b.n); assert.equal(new Set(silos).size, 16); assert.ok(silos.every((n) => n >= 0 && n < 16)); t.g.action('a', { a: 'icbm', x: 0, z: -900 }); // one more order now calls the first one off, or does nothing
+  assert.ok(t.g.snapshotFor('a').me.iq.length >= 14);
+});
+test('sixteen leave one after another, and the captain is told how many of each did', () => {
+  const t = begin(-12, { loadout: { icbm: 10, deep: 6 } }); t.g.action('a', { a: 'plan', shots: [...Array.from({ length: 10 }, () => nukes[0]), ...Array.from({ length: 6 }, () => nukes[1])] }); t.run(ICBM.prepare + 16 * PLAN.apart + 2);
+  assert.equal(t.log.filter((q) => q.e === 'icbm' && q.own).length, 16); assert.equal(t.a.icbms, 0); assert.equal(t.a.deeps, 0); const end = t.log.find((q) => q.e === 'planEnd'); assert.equal(end.why, 'done'); assert.equal(end.n, 10); assert.equal(end.d, 6); t.run(12); assert.equal(t.a.bay, null); assert.equal(t.a.bays.length, 0);
+});
+test('called off halfway, what has not left stays on board', () => {
+  const t = begin(-12, { loadout: { icbm: 6, deep: -1 } }); t.g.action('a', { a: 'plan', shots: Array.from({ length: 6 }, () => nukes[0]) }); t.run(ICBM.prepare + 2 * PLAN.apart + 1); t.dive(-45); t.run(1);
+  const end = t.log.find((q) => q.e === 'planEnd'); assert.equal(end.why, 'deep'); assert.equal(end.n, 3); assert.equal(t.a.icbms, 3); assert.equal(t.a.deeps, Infinity);
 });

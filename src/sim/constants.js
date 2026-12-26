@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 58;
+export const PROTOCOL = 59;
 // The day and night cycle, a match option: how long it takes, and when the sun goes down in every round. It is up again well before the end
 export const DAY = { cycle: 900, sunset: 150 };
 
@@ -198,7 +198,7 @@ export function surfacesAfter(y, ground) {
 }
 // A strike plan: targets for the cruise missiles and both nuclear missiles, picked on the map beforehand. Both nukes get ready at once and leave `apart` seconds
 // after each other. Together, the first cruise missile leaves `lead` seconds before the first nuke, when its door stands open. A cruise missile goes off `depth` metres down
-export const PLAN = { apart: 3, lead: 1, depth: 15 };
+export const PLAN = { apart: 3, lead: 1, depth: 15, cruise: 12, nukes: 16 }; // no more than this many at once, one for each hatch
 export function nuclearDamage(distance, depth) {
   if (distance > ICBM.radius || depth >= ICBM.safe) return 0;
   return ICBM.damage * (1 - ICBM.edge * (distance / ICBM.radius) ** 2) * (1 - ICBM.deep * (Math.max(0, depth) / ICBM.safe) ** 2);
@@ -235,7 +235,7 @@ export const ANTI = {
 // A torpedo falls for a decoy by chance: `best` at most, less if it was already close to its target, if the target is
 // loud, or if the target carries straight on. Never less than `worst`.
 export const DECOY = {
-  cooldown: 12, life: 22, range: 450, fade: 1.5, best: 0.92, worst: 0.25,
+  cooldown: 12, restock: 20, life: 22, range: 450, fade: 1.5, best: 0.92, worst: 0.25,
   late: { from: 260, to: 100, cost: 0.4 }, loud: { from: 0.33, to: 0.8, cost: 0.3 }, straight: { turn: 0.12, cost: 0.12 },
 };
 // Hiding in the terrain. Creeping close to the sea floor blurs a boat into the echoes and the noise coming off it.
