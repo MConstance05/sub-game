@@ -2,6 +2,7 @@
 // thrown out round its foot, climbs on a stem into a dark cloud, and blows away. It is worked out as a real volume, at a lower resolution
 // than the screen, and laid over the picture with its own depth, so islands and ships stand in front of it or inside it.
 import * as THREE from 'three';
+import { buildFor } from './coarse.js';
 import { shared } from './water.js';
 import { billows, soft } from './nuclear.js';
 
@@ -142,7 +143,7 @@ export function createStrike(scene, terrain) {
   shell.renderOrder = 8.38; shell.visible = false; scene.add(shell);
   const p = new THREE.Vector3(), all = [show, veil, shell, rags];
   return {
-    all, at, state, warm: (renderer, camera) => renderer.compileAsync(inner, camera),
+    all, at, state, warm: (renderer, camera) => buildFor(renderer, inner, camera, rt),
     // size: 1 is the missile's blast, less is a smaller one. from: seconds it has been going already
     start(x, y, z, size = 1, from = 0) { at.set(x, y, z); state.t = from; state.on = true; state.size = vol.uniforms.uSize.value = size; },
     stop() { state.on = false; for (const o of all) o.visible = false; },

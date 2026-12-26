@@ -1087,7 +1087,6 @@ export class Stage {
     this.ocean.position.set(c.x, 0, c.z);
     this.shafts.userData.update(c);
     this.snow.visible = under;
-    if (!this.warm?.ready) return; // everything is drawn once first, so that it is on the graphics card
     this.seabed.userData.show(under);
     this.sonar.show(under); this.survey.show(under); this.echoes.show(under);
   }
@@ -1122,7 +1121,7 @@ export class Stage {
       this.effects.emit('bubble', c.x + Math.sin(a) * d, c.y - 3 + R() * 3.5, c.z - Math.cos(a) * d, (R() - 0.5) * 1.5, 0.5 + R(), (R() - 0.5) * 1.5, 0.04 + R() * 0.12, 0.8 + R() * 1.3, 0.1, 0.55);
     }
   }
-  render() { const t = performance.now(); do this.warm.step(); while (this.warm.busy && performance.now() - t < 20); this.waterline.render(this.scene, this.camera, this.time, (under) => this.light(under)); this.deepNuke.post(this.renderer, this.camera, this.under, this.chase?.dp ? 0.25 : 1); }
+  render() { const t = performance.now(), long = this.hurry ? 25 : 4; do this.warm.step(); while (this.warm.busy && performance.now() - t < long); this.ocean.userData.choose(); this.waterline.render(this.scene, this.camera, this.time, (under) => this.light(under)); this.deepNuke.post(this.renderer, this.camera, this.under, this.chase?.dp ? 0.25 : 1); }
 
   // World position to screen pixels; `behind` is true when it is out of view
   project(x, y, z, out = {}) {

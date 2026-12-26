@@ -19,9 +19,9 @@ export function createOrbitalView({ scene, terrain, ocean, seabed }) {
   const ship = createOrbitalShip(), missile = createOrbitalMissile(), scan = createScan(scene, ocean, seabed), strike = createStrike(scene, terrain), wreck = createWreck(scene, terrain), guard = createGuard(scene), lamp = new THREE.PointLight(0xffb060, 0, 5200, 1.0); // the lamp lights ships and boats
   ship.visible = missile.visible = false; scene.add(ship, missile, lamp);
   const tips = new THREE.Vector3(), tint = new THREE.Color(1, 1, 1), fire = { at: new THREE.Vector3(), r: 1, k: 0, col: new THREE.Color() }, aim = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-  let shown = 0, dusk = 0, power = 0, falling = 0, spread = 0, last = [], look = null, wasUnder = false, warming = false, before_ = -1; // before_: the wreck's seconds at the last frame
+  let shown = 0, dusk = 0, power = 0, falling = 0, spread = 0, last = [], look = null, wasUnder = false, before_ = -1; // before_: the wreck's seconds at the last frame
   // With the lens half under water the game draws the scene twice, once in air and once in water, and everything here has to suit the one being drawn
-  const before = scene.onBeforeRender; scene.onBeforeRender = function (...a) { before.apply(this, a); const under = shared.uUnder.value > 0.5; if (look && !warming && under !== wasUnder) look(under, 0, a[2]); };
+  const before = scene.onBeforeRender; scene.onBeforeRender = function (...a) { before.apply(this, a); const under = shared.uUnder.value > 0.5; if (look && under !== wasUnder) look(under, 0, a[2]); };
   return {
     ship, missile, strike, get dusk() { return dusk; }, get wing() { return wreck.state.on ? wreck.state.fall : null; },
     // of: { ship: { x, y, z, h } or null, sheets: [[x1, z1, x2, z2], ...], drop: { x, y, z, k } or null, wreck: { s, x, y, z, h, tx, tz } or null }. detail: 0 to 1, how finely the blast is drawn
@@ -51,6 +51,6 @@ export function createOrbitalView({ scene, terrain, ocean, seabed }) {
     strikeAt(x, y, z) { strike.start(x, y, z); falling = 0; },
     clear() { look = null; strike.stop(); wreck.clear(); guard.set(null); before_ = -1; shown = dusk = power = spread = 0; last = []; ship.visible = missile.visible = false; lamp.intensity = 0; lightUniforms.uFireCol.value.w = lightUniforms.uBang.value.y = 0; scan.set([], tips, tint.setRGB(1, 1, 1), false, tips); },
     // Builds every program and draws each thing once
-    async warm(renderer, camera) { warming = true; const all = [ship, missile, ...scan.all, ...strike.all, ...wreck.all, ...guard.all], was = all.map((o) => o.visible); all.forEach((o) => (o.visible = true)); await Promise.all([renderer.compileAsync(scene, camera), strike.warm(renderer, camera)]); renderer.render(scene, camera); all.forEach((o, i) => (o.visible = was[i])); warming = false; },
+    async warm(renderer, camera) { await strike.warm(renderer, camera); }, // the rest is built and drawn once in warm.js
   };
 }

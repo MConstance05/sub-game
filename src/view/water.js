@@ -305,6 +305,11 @@ export function createOcean() {
         gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
       }`,
     fragmentShader: /* glsl */ `
+      #ifdef CALM
+        #define BLAST(x) false
+      #else
+        #define BLAST(x) (x)
+      #endif
       varying vec3 vW; varying vec2 vP;
       uniform vec4 uMarks[5]; uniform float uScale, uTime, uUnder, uFogDensity, uLight, uWhite, uCrack; uniform vec4 uDeepGlow, uMound, uGreat, uShock; uniform vec2 uShockTwo, uSlam; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals, uRipple, uNoise; ${TIDAL} ${GREAT_GLSL} ${SHOCK_GLSL}
       float hair(float d, float w, float px) { return smoothstep(px + 0.8, px - 0.2, abs(d) / max(w, 1e-4)); }
@@ -323,14 +328,14 @@ export function createOcean() {
         vec2 p = vP, g = vec2(0.0); float crest = 0.0;
         ${slope}
         float surf = 0.0, solid = 0.0; // the tidal wave: a steep green face with white water tumbling down it
-        if (uTime < uTide.w) {
+        if (BLAST(uTime < uTide.w)) {
           vec2 o = p - uTide.xy; float r = max(length(o), 1.0), age = uTime - uTide.z, h = tide(r, age), dh = tide(r + 2.0, age) - tide(r - 2.0, age);
           g += o / r * dh * 0.25; crest += max(h, 0.0) * 0.05 / uTideSize;
           float tall = max(h, 0.0) / (${TIDE.high.toFixed(1)} * uTideSize), torn = lane(atan(o.y, o.x), ${TIDE.from.toFixed(1)} + ${TIDE.speed.toFixed(1)} * age, r / 60.0 - age * 0.9) * 0.6 + texture2D(uNoise, p / 17.0).r * 0.4;
           surf = smoothstep(0.42, 0.62, torn + tall * 0.75 - 0.32) * smoothstep(0.03, 0.2, tall) * (0.45 + 0.55 * step(dh, 0.0)) + 0.4 * smoothstep(0.5, 0.75, torn) * exp(-max(0.0, ${TIDE.from.toFixed(1)} + ${TIDE.speed.toFixed(1)} * age - r) / 260.0) * step(r, ${TIDE.from.toFixed(1)} + ${TIDE.speed.toFixed(1)} * age);
         }
         vec3 foamy = vec3(0.86, 0.92, 0.95);
-        if (uGreat.w > 0.0) { // the great wave: the same water, lifted. Foam breaks off its crest, tumbles down the front, and is left lying on the sea as the wave goes on
+        if (BLAST(uGreat.w > 0.0)) { // the great wave: the same water, lifted. Foam breaks off its crest, tumbles down the front, and is left lying on the sea as the wave goes on
           vec2 o = p - uGreat.xy, way = o / max(length(o), 1.0), across = vec2(-way.y, way.x); float r = max(length(o), 1.0), age = uTime - uGreat.z, a = atan(o.y, o.x);
           vec3 G = great(o, age), Ga = great(o + way * 3.0, age), Gb = great(o - way * 3.0, age), Gc = great(o + across * 6.0, age); float lift = clamp(G.x / ${G.high}, 0.0, 1.2), steep = (Ga.x - Gb.x) / max(6.0 + Ga.y - Gb.y, 1.2);
           g *= 1.0 + 1.2 * min(lift, 1.0); g += way * steep + across * (Gc.x - G.x) / 6.0; crest += lift * 1.1; solid = smoothstep(0.02, 0.12, lift);
@@ -344,15 +349,15 @@ export function createOcean() {
           torn = max(torn, 0.55 * smoothstep(0.60, 0.74, still + 0.15 * lift) * smoothstep(0.1, 0.5, lift)); surf = max(surf, torn);
           float light = clamp(0.55 + (w1 * 0.7 + w2 * 0.7 + t2 * 0.8 + fleck * 1.7 - 1.95) * 1.0 - steep * dot(way, normalize(uSun.xz)) * 0.35, 0.0, 1.0); foamy = mix(vec3(0.44, 0.56, 0.65), vec3(0.97, 0.98, 0.98), light);
         }
-        vec3 jolt = vec3(0.0); if (uShock.w > 0.0) { vec2 o = p - uShock.xy; float r = max(length(o), 1.0); float rough = 0.55 + 0.9 * texture2D(uNoise, p / 170.0).r; jolt = shock(r, uShock.z, uShock.w) + shock(r, uShock.z, uShockTwo.x) * uShockTwo.y;
+        vec3 jolt = vec3(0.0); if (BLAST(uShock.w > 0.0)) { vec2 o = p - uShock.xy; float r = max(length(o), 1.0); float rough = 0.55 + 0.9 * texture2D(uNoise, p / 170.0).r; jolt = shock(r, uShock.z, uShock.w) + shock(r, uShock.z, uShockTwo.x) * uShockTwo.y;
           float ahead = shock(r + 3.0, uShock.z, uShock.w).x + shock(r + 3.0, uShock.z, uShockTwo.x).x * uShockTwo.y; g += o / r * (ahead - jolt.x) / 3.0 * 1.05 * rough; }
         float away = distance(p, uMound.xy) / uMound.w, white = 0.0, churn;
-        if (uWhite > 0.0 && away < 2.4) { // shattered white water over a deep blast, torn into streaks from the middle outwards
+        if (BLAST(uWhite > 0.0 && away < 2.4)) { // shattered white water over a deep blast, torn into streaks from the middle outwards
           vec2 o = p - uMound.xy; float a = atan(o.y, o.x), tear = texture2D(uNoise, vec2(abs(a) * 1.1, length(o) / 300.0 - uTime * 0.02)).r * 0.5 + texture2D(uNoise, p / 37.0).g * 0.3 + texture2D(uNoise, p / 9.0).b * 0.2;
           white = uWhite * smoothstep(0.0, 0.22, tear + uWhite * 0.35 - 0.2 - away * away * 0.32); surf = max(surf, white);
         }
-        if (uMound.z > 0.5 && away < 2.4) { vec2 o = p - uMound.xy; g -= o / max(length(o), 1.0) * uMound.z / uMound.w * 3.0 * away * away * exp(-away * away * away); }
-        if (uCrack > 0.0 && away < 1.6) { // the dome tears: threads of white at the crown first, stretched downhill, that join up as it gives way
+        if (BLAST(uMound.z > 0.5 && away < 2.4)) { vec2 o = p - uMound.xy; g -= o / max(length(o), 1.0) * uMound.z / uMound.w * 3.0 * away * away * exp(-away * away * away); }
+        if (BLAST(uCrack > 0.0 && away < 1.6)) { // the dome tears: threads of white at the crown first, stretched downhill, that join up as it gives way
           vec2 o = p - uMound.xy; float a = atan(o.y, o.x), r = length(o), s0 = texture2D(uNoise, p / 230.0 + 0.7).r - 0.5, n1 = texture2D(uNoise, mat2(0.80, 0.60, -0.60, 0.80) * p / 173.0 + s0 * 0.35).g, n2 = texture2D(uNoise, mat2(0.34, 0.94, -0.94, 0.34) * p / 71.0 + s0 * 0.8).b, n3 = mix(0.5, texture2D(uNoise, mat2(0.95, -0.31, 0.31, 0.95) * p / 31.0 + s0 * 1.6).r, exp(-dist / 900.0)), run = lane(a, max(r, 40.0), r / 170.0 - uTime * 0.16) * 0.6 + lane(a * 3.0, max(r, 40.0), r / 70.0 - uTime * 0.30) * 0.4;
           float web = 1.0 - abs(texture2D(uNoise, p / 97.0 + (vec2(n2, n3) - 0.5) * 0.30).r - 0.5) * 6.0, pat = mix(n1, run, smoothstep(0.12, 0.45, away)) * 0.50 + n2 * 0.28 + n3 * 0.22 + 0.10 * max(web, 0.0), tear = smoothstep(0.0, 0.40, pat + uCrack * 1.05 - 0.86 - away * away * 0.42);
           float light = clamp(0.50 + (n1 * 0.7 + n2 * 0.8 + run * 0.6 + n3 * 0.9 - 1.5) + dot(o / max(r, 1.0), normalize(uSun.xz)) * away * 0.35, 0.0, 1.0); vec3 torn_ = mix(vec3(0.44, 0.56, 0.65), vec3(0.97, 0.98, 0.98), light); foamy = mix(foamy, torn_, clamp(tear / max(max(surf, tear), 0.01), 0.0, 1.0)); surf = max(surf, tear);
@@ -382,7 +387,7 @@ export function createOcean() {
           vec3 seen = murk(mix(col, mix(uFog, uUp, up * up), fogK), vW, uFog);
           churn = texture2D(uNoise, p / 210.0 + uTime * 0.004).r * 0.45 + texture2D(uNoise, p.yx / 83.0 - uTime * 0.006).g * 0.33 + texture2D(uNoise, p / 29.0).b * 0.22;
           seen = mix(seen, vec3(0.20, 0.47, 0.54) * (0.45 + 1.1 * smoothstep(0.30, 0.70, churn)), min(1.0, uWhite * 1.3) * smoothstep(0.0, 0.30, churn + 0.12 - away * 0.62) * exp(-pow(dist / 950.0, 2.0))); // foam spreading over a deep blast, from below
-          if (uSlam.y > 0.0) { // the plume strikes from below: white froth bursts out along the underside, thickest at its running edge
+          if (BLAST(uSlam.y > 0.0)) { // the plume strikes from below: white froth bursts out along the underside, thickest at its running edge
             float d = distance(p, uMound.xy), swirl = texture2D(uNoise, p / 160.0 - uTime * 0.01).r - 0.5, fine = texture2D(uNoise, mat2(0.80, 0.60, -0.60, 0.80) * p / 97.0 + swirl * 0.5 + uTime * 0.008).r * 0.45 + texture2D(uNoise, mat2(0.34, 0.94, -0.94, 0.34) * p / 41.0 + swirl * 0.9).g * 0.35 + mix(0.5, texture2D(uNoise, p.yx / 17.0 + swirl).b, exp(-dist / 250.0)) * 0.20, k = d / max(uSlam.x, 1.0) + (churn - 0.5) * 1.1 + (fine - 0.5) * 0.45, disc = smoothstep(1.0, 0.72, k), rim = exp(-pow((k - 0.80) / 0.16, 2.0));
             seen = mix(seen, vec3(0.42, 0.76, 0.84) * (0.30 + 0.95 * smoothstep(0.25, 0.75, fine * 0.6 + churn * 0.4)) * (0.80 + 0.45 * rim), disc * uSlam.y * (0.72 + 0.28 * rim) * exp(-pow(dist / 950.0, 2.0))); }
           gl_FragColor = vec4(seen, 1.0);
@@ -424,7 +429,12 @@ export function createOcean() {
         gl_FragColor = vec4(mix(col, uFog, fogK), mix(0.88, 1.0, clamp(fres * 2.0 + dist * 0.002 + cap + solid, 0.0, 1.0)));
       }`,
   });
-  const m = new THREE.Mesh(geo, mat);
+  // Nearly always the sea is calm, so it is drawn without anything that belongs to a blast. That draws the same picture, and the graphics
+  // card builds it in a third of the time, so the menu can open sooner
+  const calm = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, fog: false, uniforms: shared, vertexShader: mat.vertexShader, fragmentShader: mat.fragmentShader, defines: { CALM: 1 } });
+  const m = new THREE.Mesh(geo, calm);
+  m.userData.stormy = mat;
+  m.userData.choose = () => { const v = (k) => shared[k].value; m.material = v('uTime') < v('uTide').w || v('uGreat').w > 0 || v('uShock').w > 0 || v('uWhite') > 0 || v('uCrack') > 0 || v('uSlam').y > 0 || v('uMound').z > 0.5 ? mat : calm; };
   m.frustumCulled = false;
   m.renderOrder = 5; let fine = null;
   m.userData.plain = geo; m.userData.fine = () => (fine ??= net(430, 640, (r) => (r <= 80 ? 2.5 * r : 200 * (9000 / 200) ** ((r - 80) / 350)))); sea = m;

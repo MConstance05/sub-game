@@ -314,7 +314,7 @@ function onMessage(m) {
     case 'lobby':
       lobby = m;
       if (m.phase === 'lobby' && !session.told) { session.told = true; session.send({ t: 'racks', racks: settings.racks }); if (session.isHost && settings.limited && !session.alone) session.send({ t: 'limit', on: true }); if (settings.craft === 'destroyer') session.send({ t: 'craft', craft: settings.craft }); if (session.custom && !session.alone) { session.send({ t: 'rules', rules: settings.custom }); session.send({ t: 'wins', n: settings.wins }); } }
-      if (session.alone) { if (m.phase === 'lobby') { if (!session.started) startAlone(); else if (result) againScreen(); } } else if (m.phase === 'lobby' && creating !== 'lobby') lobbyScreen();
+      if (session.alone) { if (m.phase === 'lobby') { if (!session.started) { const s = session; s.started = true; whenReady(() => { if (session === s) startAlone(); }); } else if (result) againScreen(); } } else if (m.phase === 'lobby' && creating !== 'lobby') lobbyScreen();
       if (round) refreshRoster();
       break;
     case 'round': startRound(m); break;
@@ -344,7 +344,15 @@ function onMessage(m) {
   }
 }
 
+// A match needs everything on the graphics card, or it would freeze when something new appears. If that is not finished yet, the loading screen comes back until it is
+let covered = false;
+function whenReady(then) {
+  if (stage?.warm?.ready) { then?.(); return; }
+  covered = true; loading.cover('Getting the match ready');
+  const watch = setInterval(() => { if (!stage?.warm) return; stage.hurry = true; loading.set(stage.warm.progress); if (stage.warm.ready) { clearInterval(watch); covered = stage.hurry = false; loading.done(); then?.(); } }, 60);
+}
 function startRound(m) {
+  if (!stage.warm.ready && !covered) whenReady();
   const first = !round;
   rideDrone(false); if (hud.bigMap) hud.toggleMap();
   round = { ...m, players: [...m.players, ...m.targets] }; hud.bar(m.off ?? []); hud.plan = freshPlan();
@@ -1399,15 +1407,14 @@ try {
   // Have the graphics card get everything ready before the menu opens, so that nothing stutters in play
   await loading.step(0.55, 'Getting your graphics card ready');
   idleFrame(0.01);
-  const begun = performance.now();
-  stage.warm.start();
-  const watch = setInterval(() => {
-    loading.set(0.55 + 0.45 * stage.warm.progress);
-    if (performance.now() - begun > 12000) loading.offerSkip(() => loading.done());
-    if (stage.warm.ready) { clearInterval(watch); loading.done(); }
-  }, 60);
+  stage.light(false);
+  const watch = setInterval(() => loading.set(0.55 + 0.45 * Math.min(1, stage.warm.progress / 0.7)), 60);
+  stage.warm.open().then(() => {
+    clearInterval(watch); last = performance.now(); stage.renderer.setAnimationLoop(frame);
+    let opened = false; const go = () => { if (opened) return; opened = true; if (!covered) loading.done(); stage.warm.finish(); };
+    requestAnimationFrame(() => setTimeout(go, 50)); setTimeout(go, 1000); // the menu is on the screen before the rest starts. A hidden tab draws nothing, so it does not wait for that
+  });
   if (bench) { const wait = setInterval(() => { if (!stage.warm.ready) return; clearInterval(wait); import('./bench.js').then((b) => { window.bench = b; if (location.hash === '#bench') b.run(window.game); }); }, 200); }
-  stage.warm.compiled.then(() => { last = performance.now(); stage.renderer.setAnimationLoop(frame); });
 } catch (err) {
   console.error(err);
   loading.done();

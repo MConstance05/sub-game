@@ -22,10 +22,11 @@ const COMMON = /* glsl */ `
   uniform vec4 uScars[${MAX_SCARS}]; uniform float uCrush, uBurn; uniform vec2 uCut, uBend;
   varying vec3 vHull; varying float vBent;
   float hash3(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-  float lumps(vec3 x) {
+  float lumps(vec3 x) { // the four corners of each face at once: written out one by one, the graphics card took many seconds to build it
     vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
-      mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z);
+    vec2 X = fract(vec2(i.x, i.x + 1.0) * 0.3183 + 0.1) * 17.0, Y = fract(vec2(i.y, i.y + 1.0) * 0.3183 + 0.1) * 17.0, Z = fract(vec2(i.z, i.z + 1.0) * 0.3183 + 0.1) * 17.0;
+    vec4 xy = X.xyxy * Y.xxyy, sum = X.xyxy + Y.xxyy, c = mix(fract(xy * Z.x * (sum + Z.x)), fract(xy * Z.y * (sum + Z.y)), f.z); vec2 d = mix(c.xy, c.zw, f.y);
+    return mix(d.x, d.y, f.x);
   }
   // Distance along the hull with the ragged line of a break worked in
   float ragged(vec3 p) { return p.z + (lumps(vec3(atan(p.x, p.y) * 2.2, p.xy * 0.8)) - 0.5) * 6.0 + (lumps(p * 1.9) - 0.5) * 1.6; }`;
@@ -36,20 +37,27 @@ const COMMON = /* glsl */ `
 export const PAINT = /* glsl */ `
   varying vec4 vPaint;
   float tile3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-  float soft3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(tile3(i),tile3(i+vec3(1,0,0)),f.x),mix(tile3(i+vec3(0,1,0)),tile3(i+vec3(1,1,0)),f.x),f.y),mix(mix(tile3(i+vec3(0,0,1)),tile3(i+vec3(1,0,1)),f.x),mix(tile3(i+vec3(0,1,1)),tile3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+  float soft3(vec3 x) {
+    vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+    vec2 X = fract(vec2(i.x, i.x + 1.0) * 0.3183 + 0.1) * 17.0, Y = fract(vec2(i.y, i.y + 1.0) * 0.3183 + 0.1) * 17.0, Z = fract(vec2(i.z, i.z + 1.0) * 0.3183 + 0.1) * 17.0;
+    vec4 xy = X.xyxy * Y.xxyy, sum = X.xyxy + Y.xxyy, c = mix(fract(xy * Z.x * (sum + Z.x)), fract(xy * Z.y * (sum + Z.y)), f.z); vec2 d = mix(c.xy, c.zw, f.y);
+    return mix(d.x, d.y, f.x);
+  }
   float grit(vec3 p){return soft3(p)*.5+soft3(p*2.1)*.27+soft3(p*4.3)*.15+soft3(p*8.7)*.08;}
-  float paintHull(inout vec3 c, vec3 hull, float kind){ // returns a grain from 0 to 1 for the roughness
-    vec3 p=vec3(-hull.z,-hull.x,hull.y);float grain=.5;
-    if(kind<.5){grain=grit(p*2.2);c*=1.-.22*smoothstep(.42,.7,grain);}
-    else if(kind<3.5){
-      vec2 uv=kind<1.5?vec2(p.x,atan(p.y,p.z)*5.6):kind<2.5?vec2(p.x,p.z):vec2(p.x,max(abs(p.y),abs(p.z)));
-      float row=floor(uv.y/.62);vec2 q=vec2(uv.x/.92+.5*mod(row,2.),uv.y/.62),id=floor(q),f=abs(fract(q)-.5),aw=min(fwidth(q),vec2(.5));
-      float ln=max(smoothstep(.5-.022-aw.x,.5-.012,f.x)*min(1.,.05/max(aw.x,.05)),smoothstep(.5-.03-aw.y,.5-.016,f.y)*min(1.,.07/max(aw.y,.07))),tl=tile3(vec3(id,3.)),st=smoothstep(.46,.72,grit(p*vec3(.7,.63,.09)*1.6));
-      vec3 o=c;c*=mix(.84,1.2,tl);c=mix(c,vec3(.075,.078,.076),st*.42);c=mix(c,o*1.6,.45*smoothstep(.4,.7,grit(p*.3)));c=mix(c,o*.32,ln*.6);
-      if(kind<1.5)c=mix(c,mix(vec3(.105,.027,.021),vec3(.055,.024,.020),smoothstep(.35,.7,grit(p*.6))),smoothstep(-1.70,-1.76,p.z));
-      grain=tl;}
-    else if(kind<4.5){grain=soft3(p*30.);c*=.8+.45*grain;c=mix(c,vec3(.05,.052,.052),.6*smoothstep(.42,.7,grit(p*.8)));}
-    else{grain=grit(p*2.);float s0=smoothstep(.44,.74,grit(p*vec3(5.,5.,.5)));c=mix(c,c*.45+vec3(.03,.027,.022),s0*.5);c*=1.-.25*smoothstep(.45,.7,grain);}
+  float paintHull(inout vec3 c, vec3 hull, float kind){ // returns a grain from 0 to 1 for the roughness. grit is called in as few places as possible, because every call is built separately
+    vec3 p=vec3(-hull.z,-hull.x,hull.y),o=c;float grain;bool tiles=kind>=.5&&kind<3.5;
+    vec2 uv=kind<1.5?vec2(p.x,atan(p.y,p.z)*5.6):kind<2.5?vec2(p.x,p.z):vec2(p.x,max(abs(p.y),abs(p.z)));
+    float row=floor(uv.y/.62);vec2 q=vec2(uv.x/.92+.5*mod(row,2.),uv.y/.62),aw=min(fwidth(q),vec2(.5));
+    float g1=grit(kind<.5?p*2.2:tiles?p*vec3(.7,.63,.09)*1.6:kind<4.5?p*.8:p*2.),g2=0.;
+    if(tiles||kind>=4.5)g2=grit(tiles?p*.3:p*vec3(5.,5.,.5));
+    if(kind<.5){grain=g1;c*=1.-.22*smoothstep(.42,.7,grain);}
+    else if(tiles){
+      vec2 id=floor(q),f=abs(fract(q)-.5);
+      float ln=max(smoothstep(.5-.022-aw.x,.5-.012,f.x)*min(1.,.05/max(aw.x,.05)),smoothstep(.5-.03-aw.y,.5-.016,f.y)*min(1.,.07/max(aw.y,.07)));grain=tile3(vec3(id,3.));
+      c*=mix(.84,1.2,grain);c=mix(c,vec3(.075,.078,.076),smoothstep(.46,.72,g1)*.42);c=mix(c,o*1.6,.45*smoothstep(.4,.7,g2));c=mix(c,o*.32,ln*.6);
+      if(kind<1.5&&p.z<-1.7)c=mix(c,mix(vec3(.105,.027,.021),vec3(.055,.024,.020),smoothstep(.35,.7,grit(p*.6))),1.-smoothstep(-1.76,-1.70,p.z));}
+    else if(kind<4.5){grain=soft3(p*30.);c*=.8+.45*grain;c=mix(c,vec3(.05,.052,.052),.6*smoothstep(.42,.7,g1));}
+    else{grain=g1;c=mix(c,c*.45+vec3(.03,.027,.022),smoothstep(.44,.74,g2)*.5);c*=1.-.25*smoothstep(.45,.7,grain);}
     return grain;}`;
 
 // The sail is part of the hull's mesh. uSail: 0 whole, 1 the sail is gone, 2 only the sail

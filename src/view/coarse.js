@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 
 const MOST = { low: 0.6e6, medium: 1e6, high: 2.6e6 }; // pixels in the smaller picture
+// Builds the programs for drawing `inner` into `to`. For the screen they would be different ones
+export function buildFor(renderer, inner, camera, to) { const was = renderer.getRenderTarget(); renderer.setRenderTarget(to); const done = renderer.compileAsync(inner, camera); renderer.setRenderTarget(was); return done; }
 export const coarseness = { quality: 'high', most: 0, share: 1 }; // most: for trying out other numbers of pixels. share: less of them, for what is thin and blurred. The same for everything in a frame, since the picture is made anew when its size changes
 let target = null;
 const size = new THREE.Vector2(), was = new THREE.Color();
@@ -37,6 +39,6 @@ export function coarse(volume, geometry) {
     renderer.setRenderTarget(target); renderer.setClearColor(0, 0); renderer.autoClear = true; renderer.render(inner, camera);
     renderer.setClearColor(was, alpha); renderer.autoClear = auto; renderer.setRenderTarget(to);
   };
-  show.compile = (renderer, camera) => renderer.compileAsync(inner, camera);
+  show.compile = (renderer, camera) => buildFor(renderer, inner, camera, target);
   return show;
 }
