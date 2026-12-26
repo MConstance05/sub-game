@@ -354,7 +354,7 @@ export class Hud {
         if (q.to) this.route(g, X, Y, q);
       }
       g.fillStyle = q.o ? '#ffe08a' : RED; g.save(); g.translate(X(q.x), Y(q.z)); g.rotate(q.h); g.beginPath(); g.moveTo(0, -5); g.lineTo(3, 4); g.lineTo(-3, 4); g.fill(); g.restore(); }
-    if (state?.ob) this.orbit(g, X, Y, s, state);
+    this.shipAt = null; if (state?.ob) this.orbit(g, X, Y, s, state);
     for (const q of state?.dc ?? []) { g.fillStyle = q.o ? OWN : RED; g.fillRect(X(q.x) - 1.5, Y(q.z) - 1.5, 3, 3); }
     for (const q of state?.by ?? []) this.buoyMark(g, X(q.x), Y(q.z), this.bigMap ? 7 : 5, q.o ? ICE : RED);
     for (const q of state?.ac ?? []) this.airMark(g, X(q.x), Y(q.z), this.bigMap ? 1.5 : 1, q.o ? ICE : RED, q);
@@ -364,18 +364,18 @@ export class Hud {
     if (me) this.mapSub(g, X(me.x), Y(me.z), me.h, color(meId), true, !!me.wd);
     // Where your own nuclear missile will come down, and how far the blast reaches
     const blast = (x, z, live, deep) => { g.strokeStyle = deep ? '#7fc8ff' : '#ff8a3c'; g.fillStyle = `rgba(${deep ? '90,180,255' : '255,110,40'},${live ? 0.24 : 0.13})`; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), (deep ? DEEPNUKE.radius : ICBM.radius) * s, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(X(x) - 5, Y(z)); g.lineTo(X(x) + 5, Y(z)); g.moveTo(X(x), Y(z) - 5); g.lineTo(X(x), Y(z) + 5); g.stroke(); g.lineWidth = 1; };
-    if (me?.ip) blast(me.ip[1], me.ip[2], true, me.ip[3]);
+    if (me?.ip && !me.ip[4]) blast(me.ip[1], me.ip[2], true, me.ip[3]);
     for (const m of state?.ml ?? []) if (m.to) blast(m.to[0], m.to[1], true, m.dp);
     if (this.bigMap) { const tag = zoom > 1 ? `${zoom.toFixed(1)}×` : 'Scroll to zoom'; g.font = `500 14px ${FONT}`; g.textAlign = 'right'; g.textBaseline = 'top'; const long = g.measureText(tag).width; g.fillStyle = 'rgba(4,14,20,0.6)'; g.fillRect(w - long - 14, 18, long + 14, 22); g.fillStyle = 'rgba(233,241,243,0.85)'; g.fillText(tag, w - 7, 22); }
     if (this.bigMap && this.strike === 'heli' && me?.alive) {
       const { x, z } = this.mapAt, ok = this.canHover(this.mapAt); g.strokeStyle = ok ? ICE : RED; g.fillStyle = ok ? 'rgba(159,216,255,0.16)' : 'rgba(255,90,69,0.12)'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), HELI.reach * s, 0, 7); g.fill(); g.stroke(); this.airMark(g, X(x), Y(z), 1.6, ok ? ICE : RED, { ak: 1, h: 0 });
       g.fillStyle = 'rgba(4,14,20,0.78)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ok ? ICE : RED; g.fillText(ok ? `Click to ${state.ac.some((q) => q.o && q.sp) ? 'move' : 'send'} the helicopter here · J to cancel` : 'The helicopter needs open water inside the battle area', w / 2, w - 14);
     } else if (this.bigMap && this.strike && me?.alive) {
-      const { x, z } = this.mapAt, d = Math.hypot(x - me.x, z - me.z), tom = this.strike === 'tomahawk', pod = this.strike === 'rockets', deep = this.strike === 'deep', floor = deep ? -this.terrain.heightAt(x, z) : 999, shoal = floor < DEEPNUKE.shallowest, least = tom ? TOMAHAWK.minRange : pod ? ROCKETS.minRange : deep ? DEEPNUKE.minRange : ICBM.minRange, far = pod && d > ROCKETS.maxRange, near = d < least || far || shoal;
-      if (pod) { g.strokeStyle = 'rgba(255,178,122,0.6)'; g.setLineDash([6, 6]); for (const r of [ROCKETS.minRange, ROCKETS.maxRange]) { g.beginPath(); g.arc(X(me.x), Y(me.z), r * s, 0, 7); g.stroke(); } g.setLineDash([]); g.strokeStyle = '#ffb27a'; g.fillStyle = 'rgba(255,178,122,0.18)'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), Math.max(7, (ROCKETS.spread + 14) * s), 0, 7); g.fill(); g.stroke(); g.lineWidth = 1; } else
+      const { x, z } = this.mapAt, d = Math.hypot(x - me.x, z - me.z), tom = this.strike === 'tomahawk', pod = this.strike === 'rockets', deep = this.strike === 'deep', floor = deep ? -this.terrain.heightAt(x, z) : 999, shoal = floor < DEEPNUKE.shallowest, least = tom ? TOMAHAWK.minRange : pod ? ROCKETS.minRange : deep ? DEEPNUKE.minRange : ICBM.minRange, far = pod && d > ROCKETS.maxRange, up = this.strike === 'icbm' && this.overShip(), near = !up && (d < least || far || shoal);
+      if (!up) if (pod) { g.strokeStyle = 'rgba(255,178,122,0.6)'; g.setLineDash([6, 6]); for (const r of [ROCKETS.minRange, ROCKETS.maxRange]) { g.beginPath(); g.arc(X(me.x), Y(me.z), r * s, 0, 7); g.stroke(); } g.setLineDash([]); g.strokeStyle = '#ffb27a'; g.fillStyle = 'rgba(255,178,122,0.18)'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), Math.max(7, (ROCKETS.spread + 14) * s), 0, 7); g.fill(); g.stroke(); g.lineWidth = 1; } else
       if (tom) { g.strokeStyle = '#ffb27a'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), 9, 0, 7); g.moveTo(X(x) - 14, Y(z)); g.lineTo(X(x) + 14, Y(z)); g.moveTo(X(x), Y(z) - 14); g.lineTo(X(x), Y(z) + 14); g.stroke(); g.lineWidth = 1; } else blast(x, z, false, deep);
       g.strokeStyle = 'rgba(255,255,255,0.5)'; g.setLineDash([4, 5]); g.beginPath(); g.moveTo(X(me.x), Y(me.z)); g.lineTo(X(x), Y(z)); g.stroke(); g.setLineDash([]);
-      g.fillStyle = 'rgba(4,14,20,0.78)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = near ? RED : deep ? '#9fd8ff' : '#ffb27a'; g.fillText(shoal ? 'The sea is too shallow there for the deep missile' : far ? `Too far. The canisters reach ${km(ROCKETS.maxRange)}` : near ? `Too close to you. Pick a spot at least ${least} m away` : tom ? `Click to send a Tomahawk here, ${km(d)} away · M to cancel` : pod ? `Click to launch canisters here, ${km(d)} away · 8 to cancel` : deep ? `Click to launch the deep missile here, ${km(d)} away. It goes off at ${Math.round((floor - DEEPNUKE.spare) / 5) * 5} m · U to cancel` : `Click to launch the nuclear missile here, ${km(d)} away · 7 to cancel`, w / 2, w - 15);
+      g.fillStyle = 'rgba(4,14,20,0.78)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = near ? RED : deep ? '#9fd8ff' : '#ffb27a'; g.fillText(up ? 'Click to launch the nuclear missile at the orbital ship · 7 to cancel' : shoal ? 'The sea is too shallow there for the deep missile' : far ? `Too far. The canisters reach ${km(ROCKETS.maxRange)}` : near ? `Too close to you. Pick a spot at least ${least} m away` : tom ? `Click to send a Tomahawk here, ${km(d)} away · M to cancel` : pod ? `Click to launch canisters here, ${km(d)} away · 8 to cancel` : deep ? `Click to launch the deep missile here, ${km(d)} away. It goes off at ${Math.round((floor - DEEPNUKE.spare) / 5) * 5} m · U to cancel` : `Click to launch the nuclear missile here, ${km(d)} away${this.shipAt ? ', or on the orbital ship' : ''} · 7 to cancel`, w / 2, w - 15);
     } else if (this.bigMap && me?.alive) { // the pointer. With the SeaScan switched on, a click sends it there
       const on = this.scanOn, x = X(this.mapAt.x), y = Y(this.mapAt.z), draw = (width, col) => { g.lineWidth = width; g.strokeStyle = col; g.beginPath(); if (on) g.arc(x, y, 7, 0, 7); for (const [i, j] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { g.moveTo(x + i * 4, y + j * 4); g.lineTo(x + i * 12, y + j * 12); } g.stroke(); };
       draw(3.4, 'rgba(4,14,20,0.7)'); draw(1.5, on ? '#ffe08a' : '#e9f1f3'); g.lineWidth = 1;
@@ -391,9 +391,18 @@ export class Hud {
     }
   }
   // The way the SeaScan will go: a cross where it ends, and numbered dots on the way
-  // The light of the orbital ship on the sea, and where its missile comes down
+  // The orbital ship itself and its light on the sea, where its missile comes down, and where it falls once it has been hit
+  overShip() { const q = this.shipAt; return !!q && Math.hypot(this.mapAt.x - q.x, this.mapAt.z - q.z) * q.s < 26; }
   orbit(g, X, Y, s, state) {
-    const { pass: p, m } = state.ob; g.save(); g.lineCap = 'round';
+    const { pass: p, m, w, x: ox, z: oz, h = 0 } = state.ob; this.shipAt = w ? null : { x: ox, z: oz, s }; g.save(); g.lineCap = 'round';
+    if (!w) {
+      if (this.bigMap) { g.strokeStyle = 'rgba(159,212,255,0.35)'; g.lineWidth = 1.2; g.setLineDash([3, 6]); g.beginPath(); g.arc(X(ox), Y(oz), ORBITAL.range * s, 0, 7); g.stroke(); g.setLineDash([]); } // how far its light reaches
+      const aim = this.bigMap && this.strike === 'icbm', over = aim && this.overShip(), sent = !!state.me?.ip?.[4], k = this.bigMap ? 1.5 : 1, col = over || sent ? '#ff8a3c' : aim ? '#ffd08a' : '#9fd4ff';
+      g.save(); g.translate(X(ox), Y(oz)); g.rotate(h); g.scale(k, k); for (const [q, c] of [[4.4, 'rgba(4,14,20,0.75)'], [1.8, col]]) { g.lineWidth = q; g.strokeStyle = c; g.beginPath(); g.arc(0, 0, 3.4, 0, 7); g.moveTo(-3.4, 0); g.lineTo(-12, 3); g.moveTo(3.4, 0); g.lineTo(12, 3); g.stroke(); }
+      g.restore(); if (aim || sent) { g.strokeStyle = col; g.lineWidth = 1.6; g.setLineDash(over || sent ? [] : [4, 4]); g.beginPath(); g.arc(X(ox), Y(oz), 26, 0, 7); g.stroke(); g.setLineDash([]); }
+    } else if (state.now < w.at + ORBITAL.down) {
+      const left = (w.at + ORBITAL.down - state.now) / ORBITAL.down, r = ORBITAL.core * ORBITAL.crash * s; g.lineWidth = 1.8; g.strokeStyle = '#ff7a2c'; g.fillStyle = 'rgba(255,110,40,0.2)'; g.beginPath(); g.arc(X(w.tx), Y(w.tz), r, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.arc(X(w.tx), Y(w.tz), Math.max(3, r * left), 0, 7); g.stroke();
+    }
     for (const [w, c] of [[6, 'rgba(60,140,255,0.28)'], [2, '#9fd4ff']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); for (const [a, b, d, e] of sheetsAt(p, state.now)) { g.moveTo(X(a), Y(b)); g.lineTo(X(d), Y(e)); } g.stroke(); }
     if (m) {
       const x = X(m.x), y = Y(m.z), left = clamp((lands(m) - state.now) / (ORBITAL.lock + ORBITAL.fall), 0, 1); g.lineWidth = 1.8; g.strokeStyle = '#ff7a2c'; g.fillStyle = 'rgba(255,110,40,0.2)';

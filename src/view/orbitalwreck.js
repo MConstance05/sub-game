@@ -143,7 +143,7 @@ export function createWreck(scene, terrain) {
   const D = new THREE.Vector3();
   prepare({ x: 0, y: SHIP.height, z: 0, h: 0, tx: 300, tz: 200 }); // once while the game loads, so that the first real one is quick
   return {
-    all, state: { on: false },
+    all, state: { on: false, get fall() { return rest; } },
     // How the wreck lights everything round it, in the same form as the blast
     light(out, s) { const flash = Math.exp(-((s / 0.75) ** 1.3)), k = Math.max(1.5 * flash, 0.30 * soft(0.2, 1.5, s) + 0.45 * soft(8, FALL.time, s)) * (1 - soft(0, 1.5, s - FALL.time)); out.at.copy(flash > 0.12 ? burst.uAt.value : ship.g.position); out.r = flash > 0.12 ? 330 : 150; out.k = k; out.col.setRGB(1, 0.56 + 0.40 * flash, 0.20 + 0.68 * flash, THREE.LinearSRGBColorSpace); return out; },
     set(w, s, camera, under, dusk) {

@@ -9,6 +9,7 @@ import './style.css';
 import * as THREE from 'three';
 import { planFlight, hitsLand, SINK } from './sim/flight.js';
 import { sheetsAt, awayFrom, fallAt, lands } from './sim/orbital.js';
+import { FALL } from './view/orbitalfall.js';
 import { MOST, KINDS as FIGHTERS, WEAPONS, START, cleanRules, describe, tubesUsed } from './sim/rules.js';
 import { WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, cleanRacks, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, needleTime, WIRE, MINE, COVER, SATELLITE, SUB, PLUNGE, TORPEDO, MISSILE, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, ORBITAL, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
@@ -85,7 +86,7 @@ const TIPS = `<ul class="tips">
   <li><b>Anti-missile missiles</b> work from ${ANTI.depth} m or shallower and reach ${ANTI.range / 1000} km. Fire early: the chance to hit is ${ANTI.chance * 100}% at best and falls as the missile gets close. Launching shows you to enemies within ${ANTI.heard / 1000} km for ${ANTI.exposed} seconds. You can also shoot down missiles aimed at someone else.</li>
   <li><b>Mines hear fast boats from ${MINE.far} m,</b> but a creeping one only from ${MINE.near} m. If one finds you, its second ping gives you its exact place. Lock it with X and clear it with a torpedo, from more than ${MINE.fuse} m away.</li>
   <li><b>Where you are hit matters.</b> A hit at the stern breaks the engine or steering, one at the bow breaks the sonar or torpedo tubes.</li>
-  <li><b>The orbital ship</b> is an option of a custom match. Its sheets of blue light search the sea and find submarines down to ${ORBITAL.sees} m, and destroyers. Then everyone is warned, and a missile hits that spot ${ORBITAL.lock + ORBITAL.fall} seconds later. Get far away from it, or dive below ${ORBITAL.under} m.</li>
+  <li><b>The orbital ship</b> is an option of a custom match. Its sheets of blue light search the sea and find submarines down to ${ORBITAL.sees} m, and destroyers. Then everyone is warned, and a missile hits that spot ${ORBITAL.lock + ORBITAL.fall} seconds later. Get far away from it, or dive below ${ORBITAL.under} m. It drifts slowly and only searches near itself: the dashed circle on the map. It hears very loud submarines above ${ORBITAL.ear} m, though only roughly where they are, and searches there next. It sees nuclear missile doors open and comes over that submarine to search. You can bring it down: press 7, then click its mark on the map. It shoots down about ${ORBITAL.saved * 100}% of the missiles sent at it. If yours gets through, stay away from where it falls.</li>
   <li><b>A round lasts up to ${ROUND.limit / 60} minutes.</b> After ${ROUND.sweepStart / 60} minutes a sweep shows every submarine to everyone for a few seconds. The next ones come every minute, and every ${ROUND.sweepSoon} seconds from ${ROUND.sweepLate / 60} minutes on.</li></ul>`;
 
 function show(html, cls = '') { screen.className = cls; screen.innerHTML = html; screen.hidden = !html; }
@@ -503,6 +504,12 @@ function onEvent(e) {
         setTimeout(() => { if (round === then) stage.shake = Math.max(stage.shake, clamp(2.4 - d / 1300, 0.35, 2.3)); }, wait * 1000);
         break;
       }
+      if (e.k === 'wreck') { // the orbital ship meets the sea. The picture of it is worked out from the snapshots
+        stage.orbital.crash(e.x, e.z); const c = stage.camera.position, d = Math.hypot(c.x - e.x, c.y, c.z - e.z), wait = Math.min(5, d / ORBITAL.shock), then = round, k = c.y < 0 ? clamp(1 + c.y / 220, 0.1, 1) * 0.6 : 0.8;
+        flashEl.animate([{ opacity: k, background: '#fff' }, { opacity: k * 0.35, background: '#ffc35a', offset: 0.35 }, { opacity: 0, background: '#ff9a30' }], { duration: 2400, easing: 'ease-out' });
+        sound.orbitBlast(sound.at(e.x, 0, e.z, 4400), wait); setTimeout(() => { if (round === then) stage.shake = Math.max(stage.shake, clamp(1.9 - d / 1100, 0.25, 1.8)); }, wait * 1000);
+        break;
+      }
       if (e.k === 'nuclear') {
         fx.explosion(e.x, e.y, e.z, e.k);
         const c = stage.camera.position, d = Math.hypot(c.x - e.x, c.y - e.y, c.z - e.z), k = clamp(1.25 - d / 4500, 0.2, 1) * (c.y < 0 ? clamp(1 + c.y / 160, 0, 1) * 0.75 : 1);
@@ -517,6 +524,11 @@ function onEvent(e) {
       if (n > 0.6) stage.shake = Math.max(stage.shake, (n - 0.6) * 2.2);
       break;
     }
+    case 'orbitHunt': sound.orbitLock(true); hud.note(`The orbital ship has seen your missile doors<small>It is coming over you to search. Dive below ${ORBITAL.sees} m once you have launched</small>`, 'ribbons', 7000, 'bad'); break;
+    case 'orbitHear': hud.note(`The orbital ship can hear you<small>Slow down or go below ${ORBITAL.ear} m. It only knows roughly where you are</small>`, 'ribbons', 5000, 'warn'); break;
+    case 'orbitGuard': { const then = round; sound.dart(sound.at(e.x, e.y, e.z, 5000)); setTimeout(() => { if (round === then) sound.airburst(sound.at(e.x, e.y, e.z, 5200), 0.7); }, e.in * 1000); break; }
+    case 'orbitSaved': hud.note(mine ? 'The orbital ship shot down your nuclear missile' : 'The orbital ship shot down a nuclear missile', mine ? 'ribbons' : 'feed', 6000, mine ? 'bad' : ''); break;
+    case 'orbitHit': sound.nuclear(sound.at(e.x, e.y, e.z, 6000), 2600); if (mine) sound.good(); hud.note(`${mine ? 'You hit the orbital ship' : 'The orbital ship has been hit'}<small>It is coming down</small>`, 'ribbons', 7000, 'good'); break;
     case 'orbitLock': sound.orbitLock(e.you); hud.note(e.you ? 'The orbital ship has acquired <b>you</b> as its target' : 'The orbital ship has acquired a target', 'ribbons', 6000, e.you ? 'bad' : 'warn'); break;
     case 'scan': sound.drone(); if (!e.sent && interp.latest?.me?.alive) rideDrone(true); break;
     case 'scanNo': refuse('No room to launch the SeaScan: terrain ahead'); break;
@@ -902,6 +914,7 @@ function launchIcbm() {
   const me = helm(), { x, z } = hud.mapAt;
   if (!me) return;
   if (-me.y > SUB.missileDepth) { refuse(`Rise to ${SUB.missileDepth} m to launch the nuclear missile`); return; }
+  if (hud.strike === 'icbm' && hud.overShip()) { act('icbm', { ship: true }); hud.toggleMap(); return; }
   const least = hud.strike === 'deep' ? DEEPNUKE.minRange : ICBM.minRange;
   if (Math.hypot(x - me.x, z - me.z) < least) { refuse(`Pick a spot at least ${least} m away`); return; }
   if (Math.hypot(x, z) > WORLD.hardRadius) { refuse('Pick a spot on the battle map'); return; }
@@ -1149,6 +1162,14 @@ function hearOrbital(state) {
   sound.sheets(near, pan * 0.6 * (1 - near));
   if (p && play.scan !== p.at) { play.scan = p.at; if (now - p.at < 2) sound.sheetOn(sound.at(p.x, 0, p.z, 3200)); }
   if (m && play.fall !== m.at && now >= m.at + ORBITAL.lock) { play.fall = m.at; if (now < m.at + ORBITAL.lock + 2) { const f = fallAt(m, lands(m)); sound.orbitFall(sound.at(f.x, 200, f.z, 3000)); } }
+  const w = state?.ob?.w, f = w && stage.orbital.wing; if (!w || !f) { play.wreck = null; return; }
+  if (play.wreck?.at !== w.at) play.wreck = { at: w.at, was: now, roar: now > w.at + 14 };
+  const q = play.wreck, since = now - w.at - FALL.wing, was = q.was - w.at - FALL.wing; q.was = now;
+  if (!q.roar && now > w.at + ORBITAL.down - 13) { q.roar = true; sound.orbitFall(sound.at(w.tx, 200, w.tz, 3600)); }
+  if (since - was < 1) { // the broken wing: each part of it as it meets the water, and then the sea floor
+    f.hits.forEach((h, i) => { if (h && i % 3 === 0 && h.s > was && h.s <= since) sound.splash(sound.at(f.x + f.cx * h.d, 0, f.z + f.cz * h.d, 2600), 1.2); });
+    f.lands.forEach((h, i) => { if (h && i % 4 === 0 && h.s > was && h.s <= since) sound.boom(sound.at(f.x + f.cx * h.d, f.y, f.z + f.cz * h.d, 1400), 0.5); });
+  }
 }
 function hear(state) { hearOrbital(state); stage.camera.getWorldDirection(facing); sound.listen(stage.camera.position, Math.atan2(facing.x, -facing.z), stage.under); sound.ambience(state); }
 // The nearest of these to you, and where it is
@@ -1222,7 +1243,10 @@ function gameFrame(dt, t) {
       hud.alert('missile', `Incoming missile ${where}, bearing ${String(Math.round((b * 180) / Math.PI + 360) % 360).padStart(3, '0')} · ${Math.max(0, Math.ceil(left))} s${todo}`, 'danger');
       if (t > (play.pips ?? 0)) { play.pips = t + clamp(left * 170, 640, 1500); sound.incoming(); }
     }
-    if (s.ob?.m) {
+    if (s.ob?.w && s.now < s.ob.w.at + ORBITAL.down) {
+      const w = s.ob.w, d = Math.hypot(w.tx - me.x, w.tz - me.z), deep = -me.y >= ORBITAL.under * ORBITAL.crash, left = Math.max(0, Math.ceil(w.at + ORBITAL.down - s.now));
+      hud.alert('orbit', `The orbital ship hits the sea in ${left} s, ${Math.round(d / 50) * 50} m from you${d < 700 && !deep ? (me.wd ? ' · get away' : ` · get away or dive below ${Math.ceil((ORBITAL.under * ORBITAL.crash) / 10) * 10} m`) : ''}`, d < 700 && !deep ? 'danger' : '');
+    } else if (s.ob?.m) {
       const m = s.ob.m, left = Math.max(0, Math.ceil(lands(m) - s.now)), d = Math.hypot(m.x - me.x, m.z - me.z), deep = -me.y >= ORBITAL.under, b = bearingTo(me.x, me.z, m.x, m.z), way = String(Math.round((b * 180) / Math.PI + 360) % 360).padStart(3, '0');
       hud.alert('orbit', d < 900 && !deep ? `Orbital strike ${d < 150 ? 'on this spot' : `${Math.round(d / 50) * 50} m from you`} in ${left} s · ${me.wd ? 'get away from it' : `get away or dive below ${ORBITAL.under} m`}` : `Orbital strike in ${left} s · ${d < 900 ? 'you are deep enough' : `${km(d)} away, bearing ${way}`}`, d < 900 && !deep ? 'danger' : '');
     } else if (s.ob?.pass && -me.y <= ORBITAL.sees + 5) {
@@ -1230,13 +1254,14 @@ function gameFrame(dt, t) {
       if (d < 600) hud.alert('orbit', `Orbital scan ${Math.round(d / 50) * 50} m away · ${me.wd ? 'keep out of the light' : `dive below ${ORBITAL.sees} m`}`, 'danger');
     }
     const nuke = s.ml.filter((q) => q.b && q.left !== undefined).sort((a, b) => a.left - b.left)[0];
-    if (nuke && !nuke.o) hud.alert('nuke', `Enemy nuclear missile comes down in ${Math.max(0, Math.ceil(nuke.left))} s`, 'danger'); // which kind it is, nobody but its owner knows
+    if (nuke?.sk) hud.alert('nuke', `${nuke.o ? 'Your' : 'A'} nuclear missile reaches the orbital ship in ${Math.max(0, Math.ceil(nuke.left))} s`, nuke.o ? 'ok' : '');
+    else if (nuke && !nuke.o) hud.alert('nuke', `Enemy nuclear missile comes down in ${Math.max(0, Math.ceil(nuke.left))} s`, 'danger'); // which kind it is, nobody but its owner knows
     else if (nuke) {
       const safe = nuke.dp ? -me.y <= DEEPNUKE.calm[0] : -me.y >= ICBM.safe, own = nuke.o && nuke.to && Math.hypot(nuke.to[0] - me.x, nuke.to[1] - me.z) > (nuke.dp ? DEEPNUKE.radius : ICBM.radius) + 60;
       hud.alert('nuke', `Your ${nuke.dp ? 'deep ' : ''}nuclear missile ${nuke.dp ? 'goes off' : 'hits'} in ${Math.max(0, Math.ceil(nuke.left))} s${own ? '' : nuke.dp ? (me.wd ? '' : safe ? ' · you are shallow enough' : ` · come up to ${DEEPNUKE.calm[0]} m or get away`) : me.wd ? ` · ${me.wd.sh ? 'your missiles try to stop it if it comes near' : 'get away from it'}` : safe ? ' · you are deep enough' : ` · dive below ${ICBM.safe} m`}`, own || safe ? 'ok' : 'danger');
     } else if (play.doors && t < play.doors.until && (me.wd || -me.y <= SUB.periscopeDepth)) hud.alert('nuke', `${who(play.doors.who)} is opening nuclear missile doors`, 'danger');
     if (me.pd && !me.pd[4] && me.pd[0] < 1) hud.alert('pod', `Canister launcher rising · stay on the surface · 8 puts it away`);
-    else if (me.ip) hud.alert('bay', `${me.ip[0] > ICBM.doors ? 'Preparing nuclear missile' : 'Bay doors opening'} · launch in ${Math.max(0, Math.ceil(me.ip[0]))} s · ${Math.hypot(me.ip[1] - me.x, me.ip[2] - me.z) < (me.ip[3] ? DEEPNUKE.radius : ICBM.radius) + 60 ? 'you are inside its blast area' : `stay above ${ICBM.abort} m`} · ${me.ip[3] ? 'U' : '7'} calls it off`);
+    else if (me.ip) hud.alert('bay', `${me.ip[0] > ICBM.doors ? 'Preparing nuclear missile' : 'Bay doors opening'} · launch in ${Math.max(0, Math.ceil(me.ip[0]))} s · ${me.ip[4] ? `aimed at the orbital ship · stay above ${ICBM.abort} m` : Math.hypot(me.ip[1] - me.x, me.ip[2] - me.z) < (me.ip[3] ? DEEPNUKE.radius : ICBM.radius) + 60 ? 'you are inside its blast area' : `stay above ${ICBM.abort} m`} · ${me.ip[3] ? 'U' : '7'} calls it off`);
     if (me.flr > 0) hud.alert('flare', `Your launch shows you to enemies within ${ANTI.heard / 1000} km`);
     const deepest = me.cr ?? SUB.crushDepth, weak = deepest < SUB.crushDepth - 4;
     if (weak && deepest < (play.deepest ?? SUB.crushDepth) - 12) hud.note(`Hull weakened<small>Stay above ${deepest} m</small>`, 'ribbons', 5000, 'warn');

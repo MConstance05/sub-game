@@ -122,7 +122,7 @@ function roam(g, s) {
 }
 // Everyone hears a ballistic missile leave. Some captains dive for shelter, after a moment, where the sea is deep enough
 function takeShelter(g, s, dt) {
-  const m = g.missiles.find((q) => q.big && !g.sameSide(q.owner, s.id));
+  const m = g.missiles.find((q) => q.big && !q.sky && !g.sameSide(q.owner, s.id));
   if (!m) { s.shelter = null; return; }
   if (s.shelter?.id !== m.id) s.shelter = { id: m.id, deep: g.random() < 0.35, wait: g.random() < PRACTICE.icbm.heed ? between(g, PRACTICE.icbm.react) : Infinity };
   if ((s.shelter.wait -= dt) > 0 || s.backing > 0) return;

@@ -182,7 +182,7 @@ export function shoot(g, q, s) {
 function shield(g, q) {
   const S = W.shield; if (q.shield <= 0 || q.hull < 10) return;
   for (const m of g.missiles) {
-    if (!m.big || m.phase !== 1 || m.dead || m.t < S.after || g.shields.some((o) => o.target === m)) continue;
+    if (!m.big || m.sky || m.phase !== 1 || m.dead || m.t < S.after || g.shields.some((o) => o.target === m)) continue;
     const left = m.flight.T - m.t, x = q.x + Math.sin(q.hdg) * q.v * left, z = q.z - Math.cos(q.hdg) * q.v * left; if (left < S.spare || Math.hypot(m.tx - x, m.tz - z) > S.near) continue;
     q.shield--; q.cell = (q.cell + 5) % 24; const o = { id: g.nextId++, target: m, x: q.x + Math.sin(q.hdg) * 40, y: 9, z: q.z - Math.cos(q.hdg) * 40, hdg: bearingTo(q.x, q.z, m.x, m.z), pitch: 1.5, v: 40, t: 0 }; g.shields.push(o);
     g.emit({ e: 'abm', i: q.id, n: q.cell, x: r0(o.x), y: 9, z: r0(o.z) }, g.inTouch(o.target.owner)); return;

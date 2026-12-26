@@ -1,7 +1,7 @@
 // One round of play. Pure simulation: no sockets and no clocks, so it can be tested directly.
 // Clients only ever receive what their own sonar has earned (see snapshotFor).
 import {
-  WORLD, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, ANTI, DECOY, PING, ICBM, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEM_REPAIR, SYSTEMS, systemsAt, crushDepthOf, nuclearDamage, tideDamage, DEEPNUKE, deepDamage, DEEPWAVE, deepWaveAt, shipWaveDamage, surfacesAfter, TIDE, tideAt, ROUND, SWEEPS, PRACTICE,
+  WORLD, ORBITAL, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, ANTI, DECOY, PING, ICBM, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEM_REPAIR, SYSTEMS, systemsAt, crushDepthOf, nuclearDamage, tideDamage, DEEPNUKE, deepDamage, DEEPWAVE, deepWaveAt, shipWaveDamage, surfacesAfter, TIDE, tideAt, ROUND, SWEEPS, PRACTICE,
   noiseLevel, clamp, wrapAngle, bearingTo,
   QUIET, ROCKETS, WIRE, TRAFFIC, NEEDLE, ARRAY, LISTEN, LOADS, RACKS, fitRacks, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
 } from './constants.js';
@@ -15,7 +15,7 @@ import { command, pickCaptain } from './captains.js';
 import { PODS, podAt, STERN, turned } from './pods.js';
 import { planIntercept, curveAt, flown } from './intercept.js';
 import { outAt, HOLD, openPort, waits, rises, portsOf, CRUISE, SILOS, COUNTERS, TUBES, SPLAY, DECOYS, MINEPORTS } from './ports.js';
-import { startOrbital, moveOrbital, orbitalSeen } from './orbital.js';
+import { startOrbital, moveOrbital, orbitalSeen, doorsSeen, climb } from './orbital.js';
 import { raisePod, workPod, moveRocket, podOf } from './rockets.js';
 import { planFlight, planCruise, planHoming, placeAt, planSwim, underAt, hitsLand } from './flight.js';
 
@@ -307,10 +307,11 @@ export class Game {
   fireIcbm(s, m) {
     if (!this.allowed('icbm')) return;
     if (s.bay && !s.bay.gone) { if (m.off) this.shutBay(s); return; }
+    const ship = m.ship === true && !m.deep; if (ship) { if (!this.orbital || this.orbital.wreck) return; m = { x: this.orbital.x, z: this.orbital.z, ship }; } // at the orbital ship
     if (m.off || s.bay || s.pod || (m.deep ? s.deeps : s.icbms) <= 0 || -s.y > SUB.missileDepth || ![m.x, m.z].every(Number.isFinite)) return;
-    if (Math.hypot(m.x - s.x, m.z - s.z) < (m.deep ? DEEPNUKE.minRange : ICBM.minRange) || Math.hypot(m.x, m.z) > WORLD.hardRadius || (m.deep && this.terrain.heightAt(m.x, m.z) > -DEEPNUKE.shallowest)) return;
+    if (!ship && (Math.hypot(m.x - s.x, m.z - s.z) < (m.deep ? DEEPNUKE.minRange : ICBM.minRange) || Math.hypot(m.x, m.z) > WORLD.hardRadius || (m.deep && this.terrain.heightAt(m.x, m.z) > -DEEPNUKE.shallowest))) return;
     const shot = m.deep ? (s.sunk = (s.sunk ?? -1) + 1) : (s.flown = (s.flown ?? -1) + 1);
-    s.bay = { n: (shot % (SILOS.length / 2)) * 2 + (m.deep ? 1 : 0), ...(m.deep && { deep: true }), t: 0, gone: false, x: m.x, z: m.z, end: 1e9, told: new Set() };
+    s.bay = { n: (shot % (SILOS.length / 2)) * 2 + (m.deep ? 1 : 0), ...(m.deep && { deep: true }), ...(ship && { ship }), t: 0, gone: false, x: m.x, z: m.z, end: 1e9, told: new Set() };
     this.emit({ e: 'count' }, [s.id]);
   }
   shutBay(s) { if (s.bay.deep) s.sunk--; else s.flown--; s.bay.gone = true; s.bay.kept = true; s.bay.end = s.bay.open ? s.bay.t : -ICBM.shut; this.emit({ e: 'bayOff' }, [s.id]); }
@@ -319,8 +320,9 @@ export class Game {
     const b = s.bay;
     b.t += dt;
     if (!b.gone) {
-      if (-s.y > ICBM.abort) { this.shutBay(s); return; }
-      if (!b.open && b.t >= ICBM.prepare - ICBM.doors) { b.open = true; this.emit({ e: 'bay' }, [s.id]); }
+      if (-s.y > ICBM.abort || (b.ship && this.orbital.wreck)) { this.shutBay(s); return; }
+      if (b.ship) { b.x = this.orbital.x; b.z = this.orbital.z; }
+      if (!b.open && b.t >= ICBM.prepare - ICBM.doors) { b.open = true; this.emit({ e: 'bay' }, [s.id]); doorsSeen(this, s); }
       // Satellites see the open door, and tell every enemy who has a mast up
       if (b.open) for (const o of this.subs.values()) if (!b.told.has(o.id) && this.mastUp(o) && !this.sameSide(o.id, s.id)) { b.told.add(o.id); this.emit({ e: 'doors', own: s.id, t: Math.ceil(ICBM.prepare - b.t) }, [o.id]); }
       if (b.t >= ICBM.prepare) {
@@ -330,8 +332,8 @@ export class Game {
         s.transient = 0.8;
         s.sky = ICBM.exposed;
         this.missiles.push({
-          id: this.nextId++, owner: s.id, big: true, ...(b.deep && { deep: true }), phase: 0, x, y, z, at: [SILOS[b.n][0], 0.35, SILOS[b.n][2]], sx: x, sz: z, tx: b.x, tz: b.z, ty: 0, t: 0, lock: null,
-          flight: planFlight(x, z, b.x, b.z, 0, true), stage: 0, hdg: bearingTo(x, z, b.x, b.z), pitch: Math.PI / 2,
+          id: this.nextId++, owner: s.id, big: true, ...(b.deep && { deep: true }), phase: 0, x, y, z, at: [SILOS[b.n][0], 0.35, SILOS[b.n][2]], sx: x, sz: z, tx: b.x, tz: b.z, ty: b.ship ? ORBITAL.high : 0, ...(b.ship && { sky: true }), t: 0, lock: null,
+          flight: b.ship ? { big: true, T: ORBITAL.climb, burnout: ORBITAL.climb } : planFlight(x, z, b.x, b.z, 0, true), stage: 0, hdg: bearingTo(x, z, b.x, b.z), pitch: Math.PI / 2,
         });
         // Those in touch with the satellites are told whose it is, but never which kind. Everyone else only hears it
         const told = this.inTouch(s.id), at = { e: 'icbm', x: r1(x), y: r1(s.y), z: r1(z) };
@@ -1349,12 +1351,13 @@ export class Game {
       if (rises(m, s, dt, 24, m.big ? 9.5 : 7)) { m.hdg = s.hdg; m.pitch = Math.PI / 2 + s.pitch; return; } // in line with its tube until it is clear of it
       const ease = Math.min(1, dt * 4); m.hdg = wrapAngle(m.hdg + wrapAngle(way - m.hdg) * ease); m.pitch += (Math.PI / 2 - m.pitch) * ease;
       if (m.y >= 1) { // its flight is worked out from wherever the boat has got to
-        Object.assign(m, { sx: m.x, sz: m.z, hdg: way, pitch: Math.PI / 2, flight: planFlight(m.x, m.z, m.tx, m.tz, m.big ? 0 : -m.ty, !!m.big) });
+        Object.assign(m, { sx: m.x, sz: m.z, hdg: way, pitch: Math.PI / 2, ...(!m.sky && { flight: planFlight(m.x, m.z, m.tx, m.tz, m.big ? 0 : -m.ty, !!m.big) }) });
         m.phase = 1; m.stage = 1; m.t = 0; while (m.t < 0.9 && placeAt(m, m.t).y < m.y) m.t += 0.02; // fired on the surface, it is already in the air
         this.emit({ e: 'breach', x: r1(m.x), z: r1(m.z), ...(m.big ? { b: 1 } : {}) }); }
       return;
     }
     if (m.phase === 1) {
+      if (m.sky) { climb(this, m); return; }
       if (m.capsule && m.stage === 3) this.tomahawkSeeks(m);
       const f = placeAt(m, m.t);
       const px = m.x, py = m.y, pz = m.z, land = m.flight.way ? this.terrain.heightAt(f.x, f.z) > Math.max(0, f.y) && { x: f.x, y: this.terrain.heightAt(f.x, f.z), z: f.z } : hitsLand(this.terrain, m.flight, m.sx, m.sz, m.tx, m.tz, Math.max(0, m.t - dt), m.t);
@@ -1600,7 +1603,7 @@ export class Game {
       t: 's', now: r3(this.time),
       me: me && {
         x: r2(me.x), y: r2(me.y), z: r2(me.z), h: r3(me.hdg), p: r3(me.pitch), r: r3(me.roll), v: r2(me.v), vy: r2(me.vy),
-        thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), ...(me.ship ? {} : { cr: Math.round(crushDepthOf(me.hull)) }), alive: me.alive, sc: [...me.scars], ...this.bayOf(me), ...podOf(me), ...portsOf(me), rs: me.salvos, pdc: r1(me.podCd), ib: me.icbms, ud: me.deeps, ...(me.bay && !me.bay.gone ? { ip: [r1(ICBM.prepare - me.bay.t), Math.round(me.bay.x), Math.round(me.bay.z), me.bay.deep ? 1 : 0] } : {}),  fl: r2(me.flood),
+        thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), ...(me.ship ? {} : { cr: Math.round(crushDepthOf(me.hull)) }), alive: me.alive, sc: [...me.scars], ...this.bayOf(me), ...podOf(me), ...portsOf(me), rs: me.salvos, pdc: r1(me.podCd), ib: me.icbms, ud: me.deeps, ...(me.bay && !me.bay.gone ? { ip: [r1(ICBM.prepare - me.bay.t), Math.round(me.bay.x), Math.round(me.bay.z), me.bay.deep ? 1 : 0, me.bay.ship ? 1 : 0] } : {}),  fl: r2(me.flood),
         sys: SYSTEMS.map((k) => r1(me.sys[k])), tubes: me.tubes.map(r1),
         an: me.antis, acd: r1(me.antiCd), flr: r1(me.flare), ms: me.missiles, mcd: r1(me.missileCd), dec: me.decoys, dcd: r1(me.decoyCd), pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), xcd: r1(me.scanCd), mn: me.mines, ncd: r1(me.mineCd), mast: this.mastUp(me),
         rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), dvt: me.plunging ? Math.round(this.plungeTo(me)) : 0, dvc: r1(me.plungeCd), ld: me.load, tk: me.tomahawks, ...(me.racks && !me.ship && { rk: [...me.racks] }), qo: me.quietOn ? 1 : 0, qp: r2(me.quiet), ws: r1(me.strain), ao: me.arrayOn ? 1 : 0, ar: r2(me.array), acr: r1(me.arrayCd), n: r2(me.noise), cav: me.cav, exp: r1(Math.max(me.exposed, me.sky)), cv: me.cover ?? 0, ...air.me, ...(me.ship ? bridgeSeen(this, me) : {}),
@@ -1627,9 +1630,9 @@ export class Game {
         hm: (t.ship && t.ship === me?.ship) || (t.target && (t.target === id || (t.owner === id && !t.fast))) ? 1 : 0,
         ...(t.kill && t.owner === id ? { ks: t.target } : {}), // only the shooter is told
       })),
-      ml: this.missiles.filter((m) => !(m.hold > 0) && ((m.phase > 0 && (!m.big || all || this.mastUp(me))) || near(m, 900))).map((m) => ({
-        i: m.id, o: m.owner === id ? 1 : 0, f: m.stage, ...(m.big ? { b: 1 } : {}), ...(m.capsule ? { k: 1 } : {}), ...(m.capsule && m.owner === id && !m.lock && !m.ship ? { at: [Math.round(m.tx), Math.round(m.tz)] } : {}), x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch),
-        ...(m.kill && m.owner === id ? { ks: m.kill } : {}), ...(m.owner === id ? {} : inbound(m)), ...(m.big && m.owner !== id ? (m.phase === 2 ? {} : { left: r1(m.phase ? m.flight.T - m.t : m.flight.T + 1) }) : m.big ? { left: r1(m.deep ? (m.phase === 2 ? (m.y - m.to) / DEEPNUKE.sink : (m.phase ? m.flight.T - m.t : m.flight.T + 1) + this.burstDepth(m.tx, m.tz) / DEEPNUKE.sink) : m.phase ? m.flight.T - m.t : m.flight.T + 1), ...(m.deep && { dp: 1 }), ...(m.owner === id ? { to: [Math.round(m.tx), Math.round(m.tz)] } : {}) } : {}), // only its owner knows where it will come down
+      ml: this.missiles.filter((m) => !(m.hold > 0) && ((m.phase > 0 && (!m.big || m.sky || all || this.mastUp(me))) || near(m, 900))).map((m) => ({
+        i: m.id, o: m.owner === id ? 1 : 0, f: m.stage, ...(m.big ? { b: 1 } : {}), ...(m.sky ? { sk: 1 } : {}), ...(m.capsule ? { k: 1 } : {}), ...(m.capsule && m.owner === id && !m.lock && !m.ship ? { at: [Math.round(m.tx), Math.round(m.tz)] } : {}), x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch),
+        ...(m.kill && m.owner === id ? { ks: m.kill } : {}), ...(m.owner === id ? {} : inbound(m)), ...(m.big && m.owner !== id ? (m.phase === 2 ? {} : { left: r1(m.phase ? m.flight.T - m.t : m.flight.T + 1) }) : m.big ? { left: r1(m.deep ? (m.phase === 2 ? (m.y - m.to) / DEEPNUKE.sink : (m.phase ? m.flight.T - m.t : m.flight.T + 1) + this.burstDepth(m.tx, m.tz) / DEEPNUKE.sink) : m.phase ? m.flight.T - m.t : m.flight.T + 1), ...(m.deep && { dp: 1 }), ...(m.owner === id && !m.sky ? { to: [Math.round(m.tx), Math.round(m.tz)] } : {}) } : {}), // only its owner knows where it will come down
       })),
       rk: this.rockets.filter((q) => q.f < 2 || near(q, 900)).map((q) => ({ i: q.id, o: q.owner === id ? 1 : 0, rf: q.f, ...(q.war ? { w: 1 } : {}), x: r1(q.x), y: r1(q.y), z: r1(q.z), h: r3(q.hdg), p: r3(q.pitch) })),
       // Seen by those near where it was fired from, and by whoever is about to lose a missile to it

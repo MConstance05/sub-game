@@ -23,7 +23,7 @@ export function createOrbitalView({ scene, terrain, ocean, seabed }) {
   // With the lens half under water the game draws the scene twice, once in air and once in water, and everything here has to suit the one being drawn
   const before = scene.onBeforeRender; scene.onBeforeRender = function (...a) { before.apply(this, a); const under = shared.uUnder.value > 0.5; if (look && !warming && under !== wasUnder) look(under, 0, a[2]); };
   return {
-    ship, missile, strike, get dusk() { return dusk; },
+    ship, missile, strike, get dusk() { return dusk; }, get wing() { return wreck.state.on ? wreck.state.fall : null; },
     // of: { ship: { x, y, z, h } or null, sheets: [[x1, z1, x2, z2], ...], drop: { x, y, z, k } or null, wreck: { s, x, y, z, h, tx, tz } or null }. detail: 0 to 1, how finely the blast is drawn
     // shots: [{ id, s, T, sx, sy, sz, x, y, z, hit }]: interceptors fired at a nuke. s: seconds since, T: seconds until they meet it, from where (s*) and at what point, and whether it hits. Leave one in until s is T + 5
     // wreck: it has been shot down. s: seconds since the hit, then where it was, and where in the sea it comes down. ship is null from then on. The crash goes off by itself

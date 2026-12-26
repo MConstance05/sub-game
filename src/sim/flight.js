@@ -92,8 +92,14 @@ export function underAt(m, t) {
   return u.way[clamp(Math.round((t - u.t0) / u.step), 0, u.way.length - 1)];
 }
 
+// A nuclear missile on its way to the orbital ship at tx, ty, tz: straight up at first, then leaning over towards it, faster and faster
+export function climbAt(m, t) {
+  const k = clamp(t / m.flight.T, 0, 1), over = k ** 2.2;
+  return { x: m.sx + (m.tx - m.sx) * over, y: 1 + (m.ty - 1) * k ** 1.7, z: m.sz + (m.tz - m.sz) * over, stage: t < IGNITION ? 1 : 2 };
+}
 // Where missile `m` is t seconds after it left the water, and `stage` as in flightAt
 export function placeAt(m, t) {
+  if (m.sky) return climbAt(m, t);
   const w = m.flight.way;
   if (!w) { const f = flightAt(m.flight, t); return { ...along(m, f.s), y: f.y, stage: f.stage }; }
   const q = clamp((t - m.flight.t0) / m.flight.step, 0, w.length - 1), i = Math.min(w.length - 2, Math.floor(q)), k = q - i, a = w[i], b = w[i + 1], mix = (n) => a[n] + (b[n] - a[n]) * k;
