@@ -91,3 +91,11 @@ test('the host picks how long a round is, from 5 to 20 minutes or without a limi
   for (const [v, s] of [[7, 420], [UNLIMITED, Infinity]]) { const t = room(1); t.say(0, { t: 'rules', rules: { ...START, minutes: v } }); t.say(0, { t: 'start' }); t.run(0); assert.equal(t.r.game.limit, s); assert.equal(t.last('round').minutes, v); }
   const t = room(2); t.say(0, { t: 'start' }); t.run(0); assert.equal(t.r.game.limit, 600); assert.equal(t.last('round').minutes, 10);
 });
+test('surveillance sweeps come towards the end of a round, and the host can switch them off', () => {
+  assert.equal(cleanRules({}).sweeps, true); assert.equal(START.sweeps, true);
+  const round = (sweeps, minutes, more = {}) => { const t = room(1); t.say(0, { t: 'rules', rules: { ...START, bots: ['ghost'], warships: 0, minutes, sweeps, ...more } }); t.say(0, { t: 'start' }); t.run(0); const g = t.r.game, at = [], emit = g.emit.bind(g); g.emit = (e, to) => { if (e.e === 'sweep') at.push(Math.floor(g.time)); emit(e, to); }; assert.equal(t.last('round').sweeps, sweeps);
+    const end = minutes === UNLIMITED ? 1500 : minutes * 60; for (let s = 1; s < end - 1; s++) { g.time = s; g.over = null; for (const q of g.subs.values()) { q.hull = 100; q.alive = true; } g.tick(1 / 30); } return at; };
+  assert.deepEqual(round(true, 5), [180, 210, 240, 270]); assert.deepEqual(round(true, 8), [288, 348, 408, 438, 468]); assert.deepEqual(round(true, 20), [960, 1020, 1080, 1110, 1140, 1170]);
+  assert.deepEqual(round(false, 5), []); assert.deepEqual(round(false, 20), []); assert.deepEqual(round(true, UNLIMITED), []);
+  const t = room(2); t.say(0, { t: 'start' }); t.run(0); assert.equal(t.r.game.nextSweep, 360); assert.equal(t.last('round').sweeps, true); // a standard match keeps them
+});

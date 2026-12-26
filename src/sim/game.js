@@ -36,11 +36,11 @@ const FULL = { icbm: ICBM.count, deep: DEEPNUKE.count, missile: MISSILE.count, t
 const some = (n) => (n === Infinity ? UNLIMITED : n); // a message can't hold Infinity
 
 export class Game {
-  constructor({ players, terrain, random = Math.random, practice = false, captains = null, ffa = false, traffic = false, war = false, targets = practice ? PRACTICE.targets : [], off = [], limited = false, loadout = null, limit = ROUND.limit, orbital = false, cargo = TRAFFIC.ship.count }) {
+  constructor({ players, terrain, random = Math.random, practice = false, captains = null, ffa = false, traffic = false, war = false, targets = practice ? PRACTICE.targets : [], off = [], limited = false, loadout = null, limit = ROUND.limit, sweeps = true, orbital = false, cargo = TRAFFIC.ship.count }) {
     this.war = Number(war); // how many destroyers are on patrol
     this.targets = targets; // the boats that the computer commands
     this.limited = limited; // everyone takes a chosen number of torpedoes, Tomahawks and Needles, or has as many as they like
-    this.limit = limit; this.sweeps = sweepsOf(limit); // seconds until the time is up, and when everyone is shown before that
+    this.limit = limit; this.sweeps = sweeps ? sweepsOf(limit) : []; // seconds until the time is up, and when everyone is shown before that
     this.loadout = loadout; // or the host has set how many of each weapon every submarine carries
     this.off = new Set(off); // weapons that nobody may use in this match
     this.cargo = cargo;

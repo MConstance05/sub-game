@@ -123,13 +123,13 @@ export class Hud {
   alert(key, text, cls = 'warn') { (this.alerts ??= new Map()).set(key, { text, cls, until: performance.now() + 400 }); }
   clearNotes() { for (const k of ['feed', 'ribbons', 'alerts']) this.r[k].innerHTML = ''; this.last = {}; }
 
-  update({ me, air = {}, drone, now, round, practice, custom, limit = ROUND.limit, ffa, hint, terrain, auto, incoming }) {
+  update({ me, air = {}, drone, now, round, practice, custom, limit = ROUND.limit, sweeps = true, ffa, hint, terrain, auto, incoming }) {
     const r = this.r;
-    if (this.limit !== limit) { this.limit = limit; this.sweeps = sweepsOf(limit); }
+    if (this.limit !== limit || this.swept !== sweeps) { this.limit = limit; this.swept = sweeps; this.sweeps = sweeps ? sweepsOf(limit) : []; }
     const left = now < 0 ? Math.ceil(-now) : limit === Infinity ? now : now < this.sweeps[0] ? this.sweeps[0] - now : Math.max(0, limit - now); // without a limit it counts up
     this.set(r.time, 'text', practice && now >= 0 ? (custom ? 'CUSTOM MATCH' : 'PRACTICE') : now < 0 ? String(left) : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`);
     const next = this.sweeps.find((t) => t > now);
-    this.set(r.round, 'text', practice ? (ffa ? 'Every sub for itself' : 'Weapons refill') : now < 0 ? `Round ${round} starts` : limit === Infinity ? `Round ${round} · no time limit` : now < this.sweeps[0] ? `Round ${round} · until sweeps` : `Time left · ${next ? `sweep in ${Math.ceil(next - now)} s` : 'last sweep is over'}`);
+    this.set(r.round, 'text', practice ? (ffa ? 'Every sub for itself' : 'Weapons refill') : now < 0 ? `Round ${round} starts` : limit === Infinity ? `Round ${round} · no time limit` : !this.sweeps.length ? `Round ${round} · time left` : now < this.sweeps[0] ? `Round ${round} · until sweeps` : `Time left · ${next ? `sweep in ${Math.ceil(next - now)} s` : 'last sweep is over'}`);
     this.set(r.hint, 'text', hint ?? '');
     const t = performance.now();
     let html = '';
