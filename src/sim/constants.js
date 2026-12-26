@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 57;
+export const PROTOCOL = 58;
 // The day and night cycle, a match option: how long it takes, and when the sun goes down in every round. It is up again well before the end
 export const DAY = { cycle: 900, sunset: 150 };
 
@@ -207,7 +207,7 @@ export function nuclearDamage(distance, depth) {
 // of a sheet. `first`: seconds before it starts, `gap`: between two passes (`speed`: how fast it drifts over the map, `chase`: when it is after an open missile door. Its light only reaches `range` metres from the spot below it), `rest`: after a shot. From the find the missile waits `lock` seconds and
 // falls for `fall`. The blast sinks anything on the surface within `core`, and still does `slight` harm at `edge`; right under it, it reaches `under`
 // metres down, but further out than about `drop` only `around`. The shock front goes `shock` metres a second.
-export const ORBITAL = { high: 3000, sees: 50, width: 34, first: 40, gap: 5, rest: 30, lock: 3, fall: 13, speed: 25, chase: 70, range: 1300, turn: 0.004, damage: 160, core: 480, slight: 4, edge: 2620, under: 150, around: 50, drop: 260, shock: 650, wave: 2.7,
+export const ORBITAL = { high: 3000, sees: 80, width: 34, first: 40, gap: 5, rest: 30, lock: 3, fall: 13, speed: 25, chase: 70, range: 1300, turn: 0.004, damage: 160, core: 480, slight: 4, edge: 2620, under: 150, around: 50, drop: 260, shock: 650, wave: 2.7,
   // It hears a boat within `hears` metres that is louder than `loud` and no deeper than `ear`, but only roughly where: up to `rough` metres off. That draws its next pass
   hears: 2400, loud: 0.6, ear: 80, rough: 600,
   // A nuke sent at it takes `climb` seconds. It fires three interceptors at it, each under way for `dart` seconds and meeting it at `meets`; all together they stop `saved` of them.

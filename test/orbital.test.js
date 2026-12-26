@@ -41,7 +41,7 @@ test('a boat down to 50 m is found, everyone is told, and the missile comes down
   const shot = g.orbital.shot, snap = g.snapshotFor('b').ob; assert.deepEqual(snap.m, shot); assert.ok(fallAt(shot, shot.at).y > 2900); assert.ok(Math.abs(fallAt(shot, lands(shot)).x - shot.x) < 1); assert.equal(fallAt(shot, lands(shot)).y, 0);
   run(g, 16, hold); assert.ok(seen.some(([e]) => e.e === 'boom')); assert.equal(a.alive, false); assert.equal(b.alive, true); assert.equal(b.hull, 100);
 });
-test('a boat below 50 m is not found', () => { const { g, seen, hold } = scanned(56); run(g, 14, hold); assert.equal(seen.length, 0); assert.equal(g.orbital.shot, null); });
+test('a boat below the reach of the light is not found', () => { const { g, seen, hold } = scanned(ORBITAL.sees + 6); run(g, 14, hold); assert.equal(seen.length, 0); assert.equal(g.orbital.shot, null); });
 test('the blast: far wider than the others, slight at the edge of the map from the middle, and never below 150 m', () => {
   assert.ok(orbitalDamage(0, 0) > 100); assert.ok(orbitalDamage(ORBITAL.core, 0) >= 100); assert.ok(orbitalDamage(1000, 0) > 30 && orbitalDamage(1000, 0) < 80);
   const edge = orbitalDamage(WORLD.battleRadius, 3); assert.ok(edge > 1 && edge < 8, `${edge}`); assert.equal(orbitalDamage(WORLD.battleRadius + 300, 0), 0);

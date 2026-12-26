@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { shared, SURFACE_GLSL } from './water.js';
 import { SHIP, CLOUD } from './orbitalship.js';
+import { ORBITAL } from '../sim/constants.js';
 
-export const BEAMS = 8, SCAN_DEPTH = 50; // walls at once, and metres down that the light reaches
+export const BEAMS = 8, SCAN_DEPTH = ORBITAL.sees; // walls at once, and metres down that the light reaches
 const MOUTH = '60.0'; // half the width of a wall where it leaves the ship, metres
 
 const u = {
@@ -47,9 +48,9 @@ function wallMesh() {
         vec4 b = uBeamB[vI], A = uBeamA[vI]; float k0 = clamp(vW.y / max(uShip.y, 1.0), 0.0, 1.0), a = dot(vW.xz - mix(A.xy, uShip.xz, k0), A.zw) / mix(1.0, min(1.0, ${MOUTH} / b.x), k0), m = min(fwidth(a) * 0.75, 40.0), // worked out here, so that the lines stay straight
           far = distance(vW, cameraPosition); vec3 ray = (vW - cameraPosition) / far;
         vec2 k = wall(a, b, m, uTime); float up = clamp(vW.y / uShip.y, 0.0, 1.0);
-        if (uUnder > 0.5) { // from below: shafts that thin out with the depth, and the water swallows them
+        if (uUnder > 0.5) { // from below: shafts that fade to nothing at the depth the light reaches, with no edge there
           float d = clamp(-vW.y / ${SCAN_DEPTH}.0, 0.0, 1.0), rays = 0.55 + 0.9 * texture2D(uNoise, vec2(a / 47.0 + uTime * 0.02, vW.y / 900.0 + b.z)).r * texture2D(uNoise, vec2(a / 13.0 - uTime * 0.03, vW.y / 500.0)).r * 2.0;
-          float in_ = smoothstep(m, -m, abs(a) - b.x), px2 = far / uScale, end = 1.0 - smoothstep(0.95, 1.0, d); k = vec2(k.x * rays * 0.75 + 0.62 * in_, k.y * 0.8) * mix(1.0, 0.42, d) * end; k.y += in_ * 0.34 * gauss((d - 0.965) * ${SCAN_DEPTH}.0, 0.5 + px2 * 1.2); // one sheet from edge to edge, with a faint hem where it ends, so that you can see how deep it reaches
+          float in_ = smoothstep(m, -m, abs(a) - b.x), fade = pow(1.0 - d * d, 1.4); k = vec2(k.x * rays * 0.75 + 0.62 * in_, k.y * 0.8) * fade; // one sheet from edge to edge
           k *= exp(-pow(far / (uSee * 1.3), 1.5)); vec3 c = glow(k * 1.15) * b.y * vec3(0.8, 1.1, 1.0); gl_FragColor = vec4(c, min(0.55, k.x * 0.42) * b.y); return; }
         if (vW.y < -4.0) discard;
         float drop = smoothstep(-0.05, 0.0, b.w - (1.0 - up)); // it comes down from the ship
