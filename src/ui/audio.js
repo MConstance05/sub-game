@@ -95,9 +95,9 @@ export class Sound {
   ambience({ on, speed = 0, cav = false, flood = 0, depth = 0, jet = null, ship = null, fish = null, chaser = null, drone = false, ride = false, quiet = 0, lure = null, whale = null, freighter = null, rotor = null, plane = null, warship = null }) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const under = this.ear.under, now = this.ctx.currentTime, deep = clamp(depth / 320, 0, 1);
-    this.bed('sea', { gain: under ? 0.34 + 0.16 * deep : 0.05, pitch: under ? 900 - 450 * deep : 700, rate: 1 - 0.18 * deep });
-    this.bed('wind', { gain: under ? 0 : 0.1, ease: 0.12 });
-    this.bed('waves', { gain: under ? 0 : on ? 0.34 : 0.22, ease: 0.12 });
+    this.bed('sea', { gain: under ? 0.34 + 0.16 * deep : 0.05, pitch: under ? 900 - 450 * deep : 380, rate: 1 - 0.18 * deep });
+    this.bed('wind', { gain: under ? 0 : 0.09, ease: 0.12 });
+    this.bed('waves', { gain: under ? 0 : on ? 0.28 : 0.18, ease: 0.12 });
     this.bed('machinery', { gain: on ? (0.09 + 0.07 * speed) * (1 - 0.8 * quiet) : 0, rate: 0.96 + 0.1 * speed });
     // Its beat tells you your speed, and a boat that is found gives itself away in the same way
     const wet = under ? 1 : 0.22; // from above the water the screw is only a thud through the hull
