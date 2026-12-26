@@ -1354,8 +1354,10 @@ test('a whale gives itself away with a sonar pulse now and then, and jumps', () 
   assert.ok(high > 2 && high < 9, `${high}`); assert.ok(spouts > 4 && spouts < 40, `${spouts}`);
 });
 
-test('decoys never run out, but there is a wait between them', () => {
-  const { g, b } = duel(); let thrown = 0;
-  run(g, 8 * DECOY.cooldown, () => { const n = g.decoys.length, d = b.decoyCd; g.action('b', { a: 'decoy' }); if (g.decoys.length > n) { thrown++; assert.equal(d, 0); } });
-  assert.ok(thrown >= 7 && thrown <= 9, `${thrown}`);
+test('two decoys are ready at a time, three seconds apart, and 14 seconds after the last one both are again', () => {
+  const { g, b } = duel(), at = []; let on = true;
+  const go = (s) => run(g, s, () => { const n = g.decoys.at(-1)?.id; if (on) g.action('b', { a: 'decoy' }); if (g.decoys.length && g.decoys.at(-1).id !== n) at.push(g.time); });
+  go(36); const gaps = at.slice(1).map((q, i) => Math.round((q - at[i]) * 10) / 10); assert.deepEqual(gaps, [3, 14, 3, 14]);
+  on = false; go(15); assert.equal(b.decoyUp, 2); on = true; go(0.1); on = false; assert.equal(b.decoyUp, 1); assert.deepEqual(g.snapshotFor('b').me.dq[0], 1); // only one used: it is back all the same
+  go(13.5); assert.equal(b.decoyUp, 1); assert.equal(b.decoyCd, 0); go(0.6); assert.equal(b.decoyUp, 2); assert.equal(b.decoys, Infinity);
 });

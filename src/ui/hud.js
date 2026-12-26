@@ -52,7 +52,7 @@ export class Hud {
         </div>
       </div>
       <canvas class="depth" data-r="gauge"></canvas><div class="sidehint" data-r="side"></div>
-      <div class="weapons" data-r="weapons">${SLOTS.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em>${id === 'anti' ? '<b class="auto">Auto</b>' : id === 'scan' || id === 'quiet' || id === 'array' || id === 'plunge' ? '<b class="auto"></b>' : ''}${id === 'torpedo' ? '<div class="tubes"><i></i><i></i><i></i><i></i></div>' : ''}</div>`).join('')}<div class="racks" data-r="racks"></div></div>
+      <div class="weapons" data-r="weapons">${SLOTS.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em>${id === 'anti' ? '<b class="auto">Auto</b>' : id === 'scan' || id === 'quiet' || id === 'array' || id === 'plunge' ? '<b class="auto"></b>' : ''}${id === 'torpedo' ? '<div class="tubes"><i></i><i></i><i></i><i></i></div>' : id === 'decoy' ? '<div class="tubes"><i></i><i></i></div>' : ''}</div>`).join('')}<div class="racks" data-r="racks"></div></div>
       <div class="weapons fleet">${FLEET.map(([id, key, name]) => `<div class="slot${key ? '' : ' own'}" data-w="${id}" title="${name}"><i class="cool"></i>${icons[FLEET_ICONS[id] ?? id]}${key ? `<kbd>${key}</kbd>` : ''}<em></em><b class="auto"></b></div>`).join('')}</div>
       <div class="hint" data-r="hint"></div>
       <canvas class="fall" data-r="fall" title="Passive sonar: what you hear, by direction, newest at the top"></canvas><div class="look" data-r="look"></div><canvas class="map" data-r="map"></canvas>`;
@@ -60,7 +60,7 @@ export class Hud {
     this.slots = Object.fromEntries([...root.querySelectorAll('[data-w]')].map((e) => [e.dataset.w, { el: e, cool: e.querySelector('.cool'), n: e.querySelector('em') }]));
     this.sys = Object.fromEntries([...root.querySelectorAll('[data-s]')].map((e) => [e.dataset.s, e]));
     this.tele = [...this.r.telegraph.children].reverse();
-    this.tubes = [...root.querySelectorAll('.tubes i')];
+    this.tubes = [...root.querySelectorAll('[data-w=torpedo] .tubes i')]; this.pair = [...root.querySelectorAll('[data-w=decoy] .tubes i')];
     this.bigMap = false; this.mapAt = { x: 0, z: 0 }; this.mapZoom = 1; this.mapMid = { x: 0, z: 0 };
     this.terrain = terrain; this.chart = this.drawChart(terrain);
     this.last = {};
@@ -163,7 +163,8 @@ export class Hud {
     this.slot('torpedo', stock, ready ? 0 : 1, ready > 0 && stock > 0 && (!sub || -me.y <= TOMAHAWK.deepest));
     this.tubes.forEach((e, i) => { const q = me.tubes[i]; e.style.setProperty('--p', 1 - q / TORPEDO.reload); e.className = q === 0 ? 'ready' : ''; });
     this.slot('missile', me.ms, me.mcd / MISSILE.cooldown, me.ms > 0 && me.mcd === 0 && !dive);
-    this.slot('decoy', me.dn, me.dcd / DECOY.cooldown, me.dcd === 0 && me.dn > 0);
+    this.slot('decoy', me.dn, me.dcd / (me.dq[0] > 0 ? DECOY.gap : DECOY.reload), me.dcd === 0 && me.dn > 0);
+    this.pair.forEach((e, i) => { const up = i < Math.min(me.dq[0], me.dn); e.style.setProperty('--p', i < me.dn ? 1 - me.dq[1] / DECOY.reload : 0); e.className = up ? 'ready' : ''; });
     this.slot('scan', drone ? drone.bat : '', drone ? 1 - drone.bat / SCAN.life : me.xcd / SCAN.reload, !!drone || me.xcd === 0);
     this.slots.scan.el.classList.toggle('out', !!drone); this.slots.scan.el.classList.toggle('auto', !!drone);
     const doing = !drone ? '' : drone.q ? 'Noise' : drone.idle ? 'Watch' : 'Moving'; if (this.last.doing !== doing) { this.last.doing = doing; this.slots.scan.el.querySelector('b').textContent = doing; }
