@@ -55,7 +55,7 @@ const KINDS = {
 const COUNT = { c: 12, s: 8, a: 6, n: 16, t: 4, b: 1, p: 1, d: 10, m: 2 };
 const OPENS = 1.7, SHUTS = 0.8; // how much of the way a hatch moves in a second
 const LOWERED = -4.2; // the masts, inside the sail
-const PIN = plan.parts.podbox, POST = plan.parts.podpost.at[1], RISE = 1.8;
+const PIN = plan.parts.podbox, POST = plan.parts.podpost.at[1], RISE = 1.8, FLUSH = 1.78; // FLUSH: how far the platform slides on up the piston, to end level with the deck
 
 const ease = (k) => k * k * (3 - 2 * k), T = new THREE.Vector3(), A = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4();
 let kit;
@@ -99,7 +99,7 @@ function createLauncher(moving) {
       for (let i = 0; i < 4; i++) { const d = i === 2 ? wrapAngle(want[2] - at[2]) : want[i] - at[i]; at[i] = Math.abs(d) < 0.0008 ? want[i] : i === 2 ? wrapAngle(at[2] + d * e) : at[i] + d * e; }
       const fold = THREE.MathUtils.degToRad(160) * ease(clamp(at[0], 0, 1)), up = RISE * ease(clamp(at[1], 0, 1)); kick *= Math.exp(-dt * 9);
       part.podleaf1.rotation.z = fold; part['podleaf-1'].rotation.z = -fold;
-      part.podpost.position.y = POST + up; part.podlift.position.y = up; part.podlift.rotation.y = -at[2];
+      part.podpost.position.y = POST + up; part.podlift.position.y = up; part.podplat.position.y = up * (FLUSH / RISE); part.podlift.rotation.y = -at[2];
       part.podbox.rotation.x = at[3]; part.podbox.position.set(0, PIN.at[1] - POST - kick * Math.sin(at[3]), PIN.at[2] - plan.parts.podpost.at[2] + kick * Math.cos(at[3]));
       if (p) load(p[4]);
       return !!p || at[0] > 0;
