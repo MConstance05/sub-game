@@ -169,8 +169,8 @@ export class Sound {
   dart(p) { this.play('dart', { gain: 0.1 + 0.7 * p.near ** 1.5, pan: p.pan, wet: 0.15 }); }
   airburst(p, k = 1) { this.play('airburst', { gain: k * (0.12 + 0.7 * p.near), pan: p.pan, delay: (1 - p.near) * 0.7, dull: this.ear.under ? 420 : 0, wet: this.ear.under ? 0.5 : 0.1 }); }
   incoming() { this.play('incoming', { gain: 0.34, inside: true }); }
-  // One canister leaves its tube, heard as it does. The first also starts the fizz of them all
-  canister(p, first) { this.play(`canister${pick(3)}`, { gain: 0.06 + 0.34 * p.near, pan: p.pan, rate: 0.9 + Math.random() * 0.22, wet: 0.2 }); if (first) this.play('fizz', { gain: 0.1 + 0.4 * p.near, pan: p.pan * 0.5 }); }
+  // One canister leaves its tube, heard as it does: a small thump
+  canister(p) { this.play(`canister${pick(3)}`, { gain: 0.1 + 0.5 * p.near, pan: p.pan, rate: 0.88 + Math.random() * 0.26, wet: 0.1 }); }
   drone() { this.play('seascan', { gain: 0.65, wet: 0.12 }); }
   mine() { this.play('mine', { gain: 0.5 }); }
   scrap(p) { this.play('scrap', { gain: 0.15 + 0.6 * p.near, pan: p.pan }); }

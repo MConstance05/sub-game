@@ -1391,7 +1391,7 @@ try {
   stage = await new Stage(view, terrain).build((part, text) => loading.step(0.2 + part * 0.35, text));
   stage.onBlast = (p, k) => sound.boom(sound.at(p.x, p.y, p.z, 900), k);
   stage.onSplash = (p, k) => sound.splash(sound.at(p.x, 0, p.z, 900), Math.min(1, k));
-  stage.onPod = (p, first) => sound.canister(sound.at(p.x, p.y, p.z, 420), first);
+  stage.onPod = (p) => sound.canister(sound.at(p.x, p.y, p.z, 420));
   stage.onCross = (up) => sound.cross(up);
   // The deep blast at the surface: the plume strikes it from below, then the column goes up
   stage.onDeep = (what, at) => {

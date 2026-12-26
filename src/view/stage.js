@@ -727,7 +727,7 @@ export class Stage {
       }
       podAt(d, k, d.age, this.terrain, p);
       if (p.t >= 0.085 && !(u.out ??= new Set()).has(k)) { // its nose is at the mouth of the tube
-        if (p.t < 1) { fx.podOut(p.x, p.y, p.z, muzzle(d, k, out), d.v * Math.sin(d.h), -d.v * Math.cos(d.h), !u.out.size); if (d.o) this.onPod?.(p, !u.out.size); }
+        if (p.t < 1) { fx.podOut(p.x, p.y, p.z, muzzle(d, k, out), d.v * Math.sin(d.h), -d.v * Math.cos(d.h), !u.out.size); if (d.o) this.onPod?.(p); }
         u.out.add(k);
       }
       podAt(d, k, d.age + 0.05, this.terrain, next); muzzle(d, k, out); // it lies in line with its tube at first, then turns the way it goes
