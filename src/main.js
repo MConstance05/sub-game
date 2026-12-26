@@ -1010,7 +1010,11 @@ function planUndo() {
 }
 function planDo(what) {
   const me = helm(), P = hud.plan; if (!me) return;
-  if (what === 'sync') P.sync = !P.sync; else if (what === 'clear') P.shots = []; else if (what === 'go') { planGo(me); return; } else P.kind = what;
+  if (what === 'sync') {
+    if (me.sp && !me.sp[3]) { refuse('The first missile has left, so Together stays as it is for this strike'); return; }
+    P.sync = !P.sync;
+    if (me.sp) { act('plan', { sync: P.sync }); if (me.sp[1] && me.ip) hud.note(P.sync ? 'Together on<small>The cruise missiles wait for the nuclear missile</small>' : 'Together off<small>The cruise missiles leave now</small>', 'ribbons', 3500, 'good'); }
+  } else if (what === 'clear') P.shots = []; else if (what === 'go') { planGo(me); return; } else P.kind = what;
   sound.click();
 }
 function planGo(me) {

@@ -51,3 +51,11 @@ test('called off halfway, what has not left stays on board', () => {
   const t = begin(-12, { loadout: { icbm: 6, deep: -1 } }); t.g.action('a', { a: 'plan', shots: Array.from({ length: 6 }, () => nukes[0]) }); t.run(ICBM.prepare + 2 * PLAN.apart + 1); t.dive(-45); t.run(1);
   const end = t.log.find((q) => q.e === 'planEnd'); assert.equal(end.why, 'deep'); assert.equal(end.n, 3); assert.equal(t.a.icbms, 3); assert.equal(t.a.deeps, Infinity);
 });
+test('together can be switched on a plan under way until its first missile leaves, and not after', () => {
+  const t = begin(), order = (more) => t.g.action('a', { a: 'plan', ...more }), sp = () => t.g.snapshotFor('a').me.sp;
+  order({ sync: true, shots: [...cruise(4), nukes[0]] }); t.run(10); assert.equal(t.count('missile'), 0); assert.deepEqual(sp(), [0, 4, 1, 1]);
+  order({ sync: false }); t.run(1); assert.equal(t.count('missile'), 1); assert.equal(sp()[3], 0); assert.ok(t.a.bay && !t.a.bay.gone);
+  order({ sync: true }); t.run(8); assert.equal(t.count('missile'), 4); assert.equal(t.a.plan.sync, false); t.run(30); assert.equal(t.a.icbms, 0); assert.equal(t.log.find((q) => q.e === 'planEnd').why, 'done');
+  const u = begin(); u.a.missileCd = 5; u.g.action('a', { a: 'plan', sync: false, shots: [...cruise(2), nukes[0]] }); u.run(2); assert.equal(u.count('missile'), 0);
+  u.g.action('a', { a: 'plan', sync: true }); u.run(ICBM.prepare - PLAN.lead - 4); assert.equal(u.count('missile'), 0); u.run(8); assert.equal(u.count('missile'), 2); assert.equal(u.a.icbms, 0);
+});
