@@ -2,7 +2,7 @@
 // follows one smooth arc over to the target, higher the further it goes. It enters the water at the angle
 // of that arc, just short of the target, and curves down to it. It does not steer round land: an island
 // that reaches up into the arc stops it (see hitsLand).
-import { ICBM, TOMAHAWK, clamp, wrapAngle, bearingTo, missileFlightTime } from './constants.js';
+import { ICBM, MISSILE, TOMAHAWK, clamp, wrapAngle, bearingTo, missileFlightTime } from './constants.js';
 
 export const IGNITION = 0.45; // seconds between leaving the water and the booster lighting
 export const SINK = 48; // average speed downwards under water, metres a second
@@ -52,6 +52,7 @@ export function planCruise(x0, z0, x1, z1, depth, terrain, out = { v: 26, rise: 
   return { d, T, reach, burnout, speed, slow, boosted, slope, depth, run, sinkTime: depth / SINK, prof };
 }
 
+// Both of the next two begin where the missile was a moment ago (t0), so that it does not stand still while they are worked out again.
 // A Tomahawk that has locked on: from where it is now it turns towards the target and dives on it. `aim` is the
 // target now, with its speed. The whole way is worked out ahead, so that others can meet the missile on it.
 export function planHoming(m, aim, terrain) {
@@ -71,7 +72,22 @@ export function planHoming(m, aim, terrain) {
     if (t > K.chase - 3) level = 0; // out of fuel
   }
   way.push({ x, y: Math.min(y, 0), z, hdg, pitch });
-  return { t0: m.t, T: m.t + (way.length - 1) * dt, reach: 0, run, depth, slope: Math.tan(clamp(-pitch, 0.3, 1.2)), sinkTime: depth / SINK, way, step: dt, end: { x, z, hdg } };
+  return { t0: m.t - dt, T: m.t + (way.length - 2) * dt, reach: 0, run, depth, slope: Math.tan(clamp(-pitch, 0.3, 1.2)), sinkTime: depth / SINK, way, step: dt, end: { x, z, hdg } };
+}
+
+// A cruise missile from the hatches that has found a boat on its way in: it bends straight towards it, at the speed it has
+export function planTurn(m, aim) {
+  const K = MISSILE, dt = 1 / 30, depth = Math.max(2, -aim.y), way = [], v = Math.min(260, m.flight.speed ?? m.speed ?? K.speed); let { x, y, z, hdg, pitch } = m, t = 0;
+  for (; t < 12 && y > 0; t += dt) {
+    way.push({ x, y, z, hdg, pitch });
+    const on = Math.hypot(aim.x - x, aim.z - z, y) / v, wait = t + on + depth / SINK, tx = aim.x + aim.vx * wait, tz = aim.z + aim.vz * wait, far = Math.hypot(tx - x, tz - z), run = Math.min(70, 0.6 * depth);
+    const off = wrapAngle(bearingTo(x, z, tx, tz) - hdg), missed = Math.abs(off) > 1.4; // past it by now: straight on and down
+    if (!missed) hdg = wrapAngle(hdg + clamp(off * 5, -K.turn, K.turn) * dt);
+    pitch += clamp((missed ? -0.9 : -clamp(Math.atan2(y, Math.max(4, far - run)), 0.05, 1.3)) - pitch, -K.turn * dt, K.turn * dt);
+    x += Math.sin(hdg) * Math.cos(pitch) * v * dt; z -= Math.cos(hdg) * Math.cos(pitch) * v * dt; y += Math.sin(pitch) * v * dt;
+  }
+  way.push({ x, y: Math.min(y, 0), z, hdg, pitch });
+  const slope = Math.tan(clamp(-pitch, 0.15, 1.2)); return { t0: m.t - dt, T: m.t + (way.length - 2) * dt, speed: v, reach: 0, run: Math.min(70, (0.6 * depth) / slope), depth, slope, sinkTime: depth / SINK, way, step: dt, end: { x, z, hdg } };
 }
 
 // In the sea a Tomahawk that sees a boat swims at it, turning only so fast. The way is worked out ahead again and again as the boat moves

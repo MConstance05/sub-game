@@ -22,7 +22,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | Mouse, wheel, right button | Look and aim, camera distance, zoom. On the surface with Tomahawks loaded, hold the right button to aim at a spot on the sea and click to fire there |
 | Left button or 1 | Fire a torpedo where you aim |
 | Tab | Change what the torpedo tubes hold: torpedoes, Tomahawks or Needles (rocket torpedoes: far faster, but they run dead straight and can’t home). A Tomahawk leaves in a capsule, curves up to the surface on its booster, then flies to its target. Fired at a spot, it locks on to a surfaced enemy within 800 m, or one at periscope depth within 300 m, and once in the sea to anything within 150 m. Fired at a locked target, it steers after it, down to 60 m, which is as deep as it can dive |
-| 2 | Launch a missile at the locked target (30 m deep or shallower) |
+| 2 | Launch a cruise missile at the locked target (30 m deep or shallower). With none locked, pick a spot on the map |
 | 3 | Drop a decoy (a burst of glowing pods that draws torpedoes away). Two are ready at a time, 3 seconds apart, and both are back 14 seconds after the last one |
 | 4 | Launch the SeaScan drone, then switch between it and your submarine. It maps the sea floor |
 | 5 | Drop a sonar mine. It pings when an enemy comes in range and explodes when they come within 70 m |
@@ -42,7 +42,6 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | Q | Silent running on or off: heard from half as far, but 1/3 speed at most, no reloading and no repairs |
 | W, A, S, D or arrow keys | Steer the torpedo you are watching (W up, S down) while its wire holds, which is 800 m at most, or right-click a spot on the large map. Otherwise they steer the submarine |
 | H | Towed sonar array out or in. It hears further, but slows you down. Again while it comes in: cut it loose |
-| R | Damage control |
 | B | Emergency surface |
 | L | Emergency dive to 150 m |
 | M | Large map, the mouse wheel zooms. Amber lines show the direction of what you hear; where lines from different places cross is the enemy. Hold the wheel button to move it. Press 4 or the button on the map to switch the SeaScan on, then click where to send it, or hold Shift and click several places to give it a route |

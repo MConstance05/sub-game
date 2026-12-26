@@ -8,7 +8,7 @@ import { whole } from '../src/sim/shipwreck.js';
 import { Game } from '../src/sim/game.js';
 import { Room } from '../src/sim/room.js';
 import { Filler } from '../src/net/slim.js';
-import { ROUND, sweepsOf, SUB, crushDepthOf, TORPEDO, needleTime, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, LISTEN, ARRAY, THROTTLES, TOMAHAWK, LOADS, MINE, bearingTo, wrapAngle, DECOY } from '../src/sim/constants.js';
+import { ROUND, sweepsOf, SUB, crushDepthOf, TORPEDO, needleTime, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, LISTEN, ARRAY, THROTTLES, TOMAHAWK, LOADS, MINE, bearingTo, wrapAngle, DECOY, DAMAGE_CONTROL } from '../src/sim/constants.js';
 
 const real = buildTerrain();
 const flat = { heightAt: () => -400, lineBlocked: () => false };
@@ -63,7 +63,7 @@ test('a torpedo hits a sub it was aimed at, and two or three hits sink it', () =
     run(g, 25);
     if (shots === 0) {
       assert.ok(b.hull < 100 - TORPEDO.damage + 5);
-      assert.ok(SYSTEMS.some((k) => b.sys[k] > 0));
+      assert.ok(b.dcCd > 0 || SYSTEMS.some((k) => b.sys[k] > 0));
     }
   }
   assert.ok(!b.alive);
@@ -110,16 +110,15 @@ test('decoy pods leave from the stern, stay in the water and never jump', () => 
   }
 });
 
-test('damage control stops flooding and restores systems, then has to recharge', () => {
+test('damage control starts by itself, stops flooding and restores systems, then has to recharge', () => {
   const { g, b } = duel();
-  g.strike(b, 37, 'a', 'torpedo', 1);
-  g.action('b', { a: 'repair' });
-  run(g, 5);
+  g.strike(b, 37, 'a', 'torpedo', 1); assert.ok(b.flood > 0);
+  run(g, 2); assert.ok(b.dcT > 1.9); g.strike(b, 5, 'a', 'torpedo', 1); assert.equal(b.dcT, DAMAGE_CONTROL.duration); // hit again meanwhile, they start over
+  run(g, 4.2);
   assert.equal(b.flood, 0);
   assert.ok(SYSTEMS.every((k) => b.sys[k] === 0));
-  g.strike(b, 5, 'a', 'torpedo', 1);
-  g.action('b', { a: 'repair' });
-  assert.equal(b.dcT, 0);
+  g.strike(b, 5, 'a', 'torpedo', 1); run(g, 1);
+  assert.equal(b.dcT, 0); b.hull = 100; b.flood = 1; b.dcCd = 0.5; run(g, 5); assert.equal(b.flood, 0);
 });
 
 test('missiles only launch near the surface, expose the shooter and land on the target', () => {
@@ -374,7 +373,7 @@ test('random play on the real map never breaks the simulation', () => {
     const rnd = seeded(seed * 99);
     const ids = ['a', 'b', 'c', 'd'];
     const g = new Game({ players: ids.map((id) => ({ id })), terrain: real, random: rnd });
-    const acts = ['torpedo', 'missile', 'decoy', 'ping', 'repair', 'blow'];
+    const acts = ['torpedo', 'missile', 'decoy', 'ping', 'blow'];
     run(g, ROUND.limit + 10, (n) => {
       if (n % 20) return;
       for (const id of ids) {
@@ -880,6 +879,15 @@ test('the fake noise draws practice enemies to it', () => {
   assert.ok(nearer >= 4, `${nearer}`);
 });
 
+test('a missile fired at a spot homes in on a boat near it that is on the surface or has its mast up, and on none deeper', () => {
+  const fire = (y, off, more = {}) => {
+    const { g, a, b } = duel({ distance: 1500 }); a.y = a.orderY = -20; g.touches = () => false; let locks = 0, still = 0; const emit = g.emit.bind(g); g.emit = (e, to) => { if (e.e === 'seekerLock') locks++; emit(e, to); };
+    g.action('a', { a: 'missile', x: b.x + off, z: b.z, depth: 15, ...more }); const m = g.missiles[0];
+    for (let i = 0; i < 30 * 14; i++) { Object.assign(b, { y, orderY: y, v: 5 }); const { x, z, phase } = m; g.tick(1 / 30); if (phase === 1 && m.phase === 1 && m.t > 1 && Math.hypot(m.x - x, m.z - z) < 1) still++; } assert.equal(still, 0); return [locks, b.hull < 100];
+  };
+  assert.deepEqual(fire(-6, 400), [1, true]); assert.deepEqual(fire(-16, 180), [1, true]); assert.deepEqual(fire(-45, 300), [0, false]); assert.deepEqual(fire(-6, 1300), [0, false]);
+  assert.equal(fire(-6, 400, { lock: 'b' })[0], 0); assert.equal(fire(-6, 400, { lock: 'b', seek: true })[0], 1);
+});
 test('two direct missile hits sink an undamaged submarine, and one does not', () => {
   for (let seed = 1; seed < 9; seed++) {
     const { g, a, b } = duel({ distance: 1500, random: seeded(seed) }); a.y = a.orderY = -20; b.thr = 1; b.v = 0;
@@ -1079,9 +1087,9 @@ test('silent running stops reloading and repairs until it has ended', () => {
   g.action('a', { a: 'torpedo', hdg: Math.PI / 2 }); a.sys.engine = 20; a.sys.sonar = 20;
   g.action('a', { a: 'quiet' }); run(g, 0.1); const tubes = [...a.tubes], sys = { ...a.sys };
   run(g, 30); assert.deepEqual(a.tubes, tubes); assert.deepEqual(a.sys, sys);
-  g.action('a', { a: 'repair' }); assert.equal(a.dcCd, 0); assert.equal(a.dcT, 0);
-  g.action('a', { a: 'quiet' }); run(g, 2); g.action('a', { a: 'repair' }); assert.equal(a.dcT, 0);
-  run(g, 2.5); g.action('a', { a: 'repair' }); assert.ok(a.dcT > 0); run(g, 23); assert.ok(a.tubes.every((t) => t === 0) && a.sys.engine === 0);
+  assert.equal(a.dcCd, 0); assert.equal(a.dcT, 0);
+  g.action('a', { a: 'quiet' }); run(g, 2); assert.equal(a.dcT, 0);
+  run(g, 2.5); assert.ok(a.dcT > 0); run(g, 23); assert.ok(a.tubes.every((t) => t === 0) && a.sys.engine === 0);
 });
 
 test('a torpedo has to come closer to find a boat that runs silent, and an emergency blow ends it', () => {

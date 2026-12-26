@@ -50,9 +50,9 @@ const play = { thr: 2, lock: null, suggest: null, chase: null, kill: null, scan:
 // ---- screens ---------------------------------------------------------------
 const CONTROLS = [
   ['W S', 'Speed up, slow down'], ['A D', 'Steer'], ['Space C', 'Rise, dive (hold)'], ['Mouse', 'Look and aim'], ['Wheel', 'Camera distance'], ['Right button', 'Zoom in. Near the surface with Tomahawks loaded, it raises the view and puts a ring on the sea: click to fire at that spot'],
-  ['Click or 1', 'Fire a torpedo at the locked target, or at the point under your cursor, up or down, if none is locked'], ['Tab', `Step through what the torpedo tubes hold: torpedoes, Tomahawks or Needles. Changing takes as long as a reload. A Needle is a rocket torpedo, more than twice as fast, that runs dead straight and can't home. A Tomahawk can be fired from ${TOMAHAWK.deepest} m or shallower: its capsule climbs to the surface, then the missile flies to the locked target. With none locked, pick a spot on the map. On the way it locks on to a surfaced enemy within ${TOMAHAWK.seeSurfaced} m, or one at periscope depth within ${TOMAHAWK.seeMast} m, but never a deeper one`], ['2', 'Launch a missile at the locked target'], ['3', `Drop a decoy. Two are ready at a time, ${DECOY.gap} seconds apart. ${DECOY.reload} seconds after the last one you have two again`], ['4', 'Launch the SeaScan drone, then switch between it and your submarine. It follows your cursor, and keeps watch when you leave it'], ['N', 'Make the SeaScan sound like a submarine, to lure enemies. It then sails like one, slowly: steer it with W S, A D, Space and C. Left alone it holds its course and depth. It finds nothing meanwhile'], ['5', 'Drop a sonar mine. It hangs where you leave it, pings when an enemy comes in range and explodes if they get really close'], ['6', 'Fire an anti-missile missile at the closest missile heading for you'], ['Z', 'Turn auto fire for anti-missile missiles on or off'], ['7', 'Aim an SLBM on the map, then click to launch it. Press 7 again to call it off before it leaves'], ['U', 'The same with the missile that goes off deep under water'], ['8', `Canister launcher, on the surface only: ${ROCKETS.count} explosive canisters at the locked target, or at a spot you pick on the map, ${ROCKETS.minRange} to ${ROCKETS.maxRange} m away`], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to the target you look at, or to the next one you know of. Shift and X goes back. A click on the large map also picks a target'], ['V', 'Ride along with your torpedoes, missiles and anti-missile missiles, newest first, then your aircraft and mines. The mouse looks around an aircraft or a mine, and the wheel moves closer to an aircraft or further off. Also skips the kill cam'], ['← → ↑ ↓', `Steer the torpedo you are watching, while its guidance wire holds. On the large map, the right button sends it to a spot. Otherwise they steer your submarine`], ['← →', 'After you are sunk, switch between the players you watch'], ['E', 'Straight back to your submarine from any other view'],
+  ['Click or 1', 'Fire a torpedo at the locked target, or at the point under your cursor, up or down, if none is locked'], ['Tab', `Step through what the torpedo tubes hold: torpedoes, Tomahawks or Needles. Changing takes as long as a reload. A Needle is a rocket torpedo, more than twice as fast, that runs dead straight and can't home. A Tomahawk can be fired from ${TOMAHAWK.deepest} m or shallower: its capsule climbs to the surface, then the missile flies to the locked target. With none locked, pick a spot on the map. On the way it locks on to a surfaced enemy within ${TOMAHAWK.seeSurfaced} m, or one at periscope depth within ${TOMAHAWK.seeMast} m, but never a deeper one`], ['2', 'Launch a cruise missile at the locked target. With none locked, pick a spot on the map: near it, the missile homes in on a surfaced boat or one at periscope depth'], ['3', `Drop a decoy. Two are ready at a time, ${DECOY.gap} seconds apart. ${DECOY.reload} seconds after the last one you have two again`], ['4', 'Launch the SeaScan drone, then switch between it and your submarine. It follows your cursor, and keeps watch when you leave it'], ['N', 'Make the SeaScan sound like a submarine, to lure enemies. It then sails like one, slowly: steer it with W S, A D, Space and C. Left alone it holds its course and depth. It finds nothing meanwhile'], ['5', 'Drop a sonar mine. It hangs where you leave it, pings when an enemy comes in range and explodes if they get really close'], ['6', 'Fire an anti-missile missile at the closest missile heading for you'], ['Z', 'Turn auto fire for anti-missile missiles on or off'], ['7', 'Aim an SLBM on the map, then click to launch it. Press 7 again to call it off before it leaves'], ['U', 'The same with the missile that goes off deep under water'], ['8', `Canister launcher, on the surface only: ${ROCKETS.count} explosive canisters at the locked target, or at a spot you pick on the map, ${ROCKETS.minRange} to ${ROCKETS.maxRange} m away`], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to the target you look at, or to the next one you know of. Shift and X goes back. A click on the large map also picks a target'], ['V', 'Ride along with your torpedoes, missiles and anti-missile missiles, newest first, then your aircraft and mines. The mouse looks around an aircraft or a mine, and the wheel moves closer to an aircraft or further off. Also skips the kill cam'], ['← → ↑ ↓', `Steer the torpedo you are watching, while its guidance wire holds. On the large map, the right button sends it to a spot. Otherwise they steer your submarine`], ['← →', 'After you are sunk, switch between the players you watch'], ['E', 'Straight back to your submarine from any other view'],
   ['9', `Release a radio buoy, from ${BUOY.deepest} m or shallower and at ${Math.round(BUOY.fastest / KNOT)} knots or slower. It stays joined to you by a ${BUOY.cable} m cable, which breaks if you go further or faster. Aircraft can be called while it works, or without one at periscope depth or shallower`], ['0', 'Call the radar plane to your buoy'], ['J', 'Call the submarine-hunting helicopter to a spot on the map. While it is flying, J again moves it to another spot'], ['I', 'Strike plan: give your cruise missiles and SLBMs their targets on the map, then launch them all with Enter'], ['Shift with K', 'Automatic surface-to-air missiles on or off'], ['K', `Fire a surface-to-air missile at an enemy aircraft you can see, from ${SAM.depth} m or shallower`],
-  ['P', `Switch between the view above and below the water, at ${SUB.periscopeDepth} m or shallower`], ['F', 'Active sonar ping'], ['Q', 'Silent running on or off'], ['H', `Towed sonar array out or in. Pressing it again while the array is coming in cuts it loose`], ['R', 'Damage control'], ['B', 'Emergency surface'], ['L', `Emergency dive. Floods the ballast tanks and sinks fast to ${PLUNGE.depth} m, or to a safe depth above a nearer sea floor. L again, or Space, levels off sooner`], ['M', 'Large map. The wheel zooms, and holding the wheel button moves the map. To send the SeaScan, switch it on with 4 or the button on the map, then click where it should go. Hold Shift and click several places to give it a route'], ['G', 'Full screen on or off'], ['Esc', 'Menu'],
+  ['P', `Switch between the view above and below the water, at ${SUB.periscopeDepth} m or shallower`], ['F', 'Active sonar ping'], ['Q', 'Silent running on or off'], ['H', `Towed sonar array out or in. Pressing it again while the array is coming in cuts it loose`], ['B', 'Emergency surface'], ['L', `Emergency dive. Floods the ballast tanks and sinks fast to ${PLUNGE.depth} m, or to a safe depth above a nearer sea floor. L again, or Space, levels off sooner`], ['M', 'Large map. The wheel zooms, and holding the wheel button moves the map. To send the SeaScan, switch it on with 4 or the button on the map, then click where it should go. Hold Shift and click several places to give it a route'], ['G', 'Full screen on or off'], ['Esc', 'Menu'],
 ];
 const controlsHtml = () => `<dl class="controls">${CONTROLS.map(([k, v]) => `<div><dt>${k.split(' ').length <= 2 && !/button|Mouse|Wheel/.test(k) ? k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('') : `<kbd>${k}</kbd>`}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 const TIPS = `<ul class="tips">
@@ -629,7 +629,7 @@ function onEvent(e) {
       if (own) hud.note('Your Tomahawk is out of the water', 'ribbons', 3000, 'good'); else if (me?.alive) hud.note(`Tomahawk launched, bearing ${String(Math.round((bearingTo(me.x, me.z, e.x, e.z) * 180) / Math.PI + 360) % 360).padStart(3, '0')}`, 'feed', 7000, 'warn');
       break;
     }
-    case 'seekerLock': sound.click(); hud.note('Your Tomahawk has locked on', 'ribbons', 3500, 'good'); break;
+    case 'seekerLock': sound.click(); hud.note(`Your ${e.k === 'm' ? 'cruise missile' : 'Tomahawk'} has locked on`, 'ribbons', 3500, 'good'); break;
     case 'capsuleLost': sound.denied(); hud.note('Your Tomahawk hit the ground on its way up', 'ribbons', 4000, 'bad'); break;
     case 'buoy': sound.mine(); hud.note('Radio buoy on its way up', 'ribbons', 3000, 'good'); break;
     case 'buoyUp': sound.report(); hud.note('Radio buoy working<small>0 calls the radar plane, J the helicopter</small>', 'ribbons', 5000, 'good'); break;
@@ -852,25 +852,30 @@ function changeLoad() {
   if (me.rk && !me.rk.some((n, i) => n > 0 && i !== me.ld)) { refuse('Nothing else left to load'); return; }
   act('load');
 }
-function fireMissile() {
+// At the locked target. With none, or only a direction to it, you pick a spot on the map. A click on something you know of there aims at that
+function fireMissile(spot) {
+  const aimed = Number.isFinite(spot?.x);
+  if (hud.strike && !aimed) { hud.toggleMap(); return; }
   const s = interp.latest, me = s?.me;
   if (!me?.alive || s.now < 0) return;
   if (play.scan) { refuse('Press 4 to go back to your submarine first'); return; }
   if (me.ms <= 0) { refuse(round.practice ? 'The hatches are empty. Reloading' : 'No missiles left'); return; }
   if (me.mcd > 0) { refuse('Missile not ready'); return; }
   if (-me.y > SUB.missileDepth) { refuse(`Rise to ${SUB.missileDepth} m to launch missiles`); return; }
-  const c = play.contacts.get(play.lock);
-  if (!c) { refuse(play.suggest ? 'Press T to lock a target first' : 'Missiles need a detected target'); return; }
-  if (c.b !== undefined && !c.fix) { refuse('You only have a direction. Ping, or move and listen until the lines cross'); return; }
-  let { x, z } = c.fix ?? c;
-  if (!c.fix) for (let i = 0; i < 3; i++) { // aim where the target will be when the warhead gets there
-    const t = 0.7 - me.y / 24 + missileFlightTime(Math.hypot(x - me.x, z - me.z)) + -c.y / SINK, v = c.lost ? 0 : c.v ?? 0;
+  const c = aimed ? knownOnMap() : play.contacts.get(play.lock), p = c?.fix ?? (c && c.b === undefined ? c : spot), deep = Number.isFinite(c?.y) ? Math.max(2, -c.y) : PLAN.depth;
+  if (!Number.isFinite(p?.x)) { if (!hud.bigMap) hud.toggleMap(me); hud.scanOn = false; hud.strike = 'cruise'; sound.click(); return; }
+  let { x, z } = p;
+  if (c && !c.fix) for (let i = 0; i < 3; i++) { // aim where the target will be when the warhead gets there
+    const t = 0.7 - me.y / 24 + missileFlightTime(Math.hypot(x - me.x, z - me.z)) + deep / SINK, v = c.lost ? 0 : c.v ?? 0;
     x = c.x + Math.sin(c.h ?? 0) * v * t; z = c.z - Math.cos(c.h ?? 0) * v * t;
   }
-  if (Math.hypot(x - me.x, z - me.z) < MISSILE.minRange) { refuse('Target is too close for a missile'); return; }
-  const flight = planFlight(me.x, me.z, x, z, Math.max(2, -c.y));
-  if (hitsLand(terrain, flight, me.x, me.z, x, z) && performance.now() - (play.risked ?? -1e4) > 4000) { play.risked = performance.now(); refuse('Land is in the way. Press 2 again to launch anyway'); return; }
-  act('missile', { x, z, depth: -c.y, lock: c.k });
+  if (Math.hypot(x - me.x, z - me.z) < MISSILE.minRange) { refuse(c ? 'Target is too close for a missile' : `Too close for a missile. Pick a spot at least ${MISSILE.minRange} m away`); return; }
+  if (aimed && Math.hypot(x - me.x, z - me.z) > MISSILE.maxRange) { refuse(`Too far. Cruise missiles reach ${km(MISSILE.maxRange)}`); return; }
+  if (aimed && Math.hypot(x, z) > WORLD.hardRadius) { refuse('Pick a spot on the battle map'); return; }
+  const flight = planFlight(me.x, me.z, x, z, deep);
+  if (hitsLand(terrain, flight, me.x, me.z, x, z) && performance.now() - (play.risked ?? -1e4) > 4000) { play.risked = performance.now(); refuse(`Land is in the way. ${aimed ? 'Click' : 'Press 2'} again to launch anyway`); return; }
+  act('missile', { x, z, depth: deep, lock: c?.k, ...(aimed && { seek: true }) });
+  if (aimed && hud.bigMap) hud.toggleMap();
   if (!play.watched) hud.note('Press V to watch your missile', 'feed', 6000);
 }
 
@@ -1104,7 +1109,7 @@ const KEYS = {
   KeyW: () => { if (play.scan) return droneSpeed(1); if (wired()) return; // it steers the torpedo you ride
     if (interp.latest?.me?.qo && play.thr >= QUIET.throttle) return refuse(`Silent running keeps you at ${THROTTLES[QUIET.throttle].name}. Q ends it`); if (towing(interp.latest?.me) && play.thr >= ARRAY.throttle) return refuse(`The towed array holds you at ${THROTTLES[ARRAY.throttle].name}. H reels it in`); play.thr = Math.min(THROTTLES.length - 1, play.thr + 1); play.moved = true; sound.click(); },
   KeyS: () => { if (play.scan) return droneSpeed(-1); if (wired()) return; play.thr = Math.max(0, play.thr - 1); sound.click(); },
-  Digit1: fireTorpedo, Digit2: fireMissile,
+  Digit1: fireTorpedo, Digit2: () => fireMissile(),
   Digit3: () => { const m = helm(); if (!m) return; if (m.dn <= 0) refuse(round.practice ? 'Decoys are being restocked' : 'No decoys left'); else if (m.dcd > 0) refuse(m.dq[0] > 0 ? 'The next decoy is not ready yet' : `Decoys are reloading. Ready in ${Math.ceil(m.dcd)} s`); else act('decoy'); },
   Digit5: () => { const m = helm(); if (!m) return; if (m.mn <= 0) refuse(round.practice ? 'All your mines are out' : 'No mines left'); else if (m.ncd > 0) refuse('Mine not ready'); else act('mine'); },
   Digit9: dropBuoy, Digit0: callPlane, KeyJ: () => callHeli(), KeyK: fireSam, KeyI: planMap,
@@ -1122,7 +1127,6 @@ const KEYS = {
     act('array'); sound.click();
     if (m.ao) hud.note('Reeling in the towed array<small>H again cuts it loose</small>', 'ribbons', 3000); else if (!m.ar) hud.note('Paying out the towed array', 'ribbons', 2500, 'good');
   },
-  KeyR: () => { const m = helm(); if (!m) return; if (m.qo) refuse('No repairs in silent running. Q ends it'); else if (m.qp > 0) refuse('Silent running is still ending'); else if (m.rcd > 0) refuse('Damage control is recharging'); else if (!m.fl && !m.sys.some((q) => q > 0)) refuse('Nothing to repair'); else act('repair'); },
   KeyL: () => {
     const m = helm(); if (!m) return; if (m.dvt) { act('plunge'); return; }
     if (-m.y > PLUNGE.depth - PLUNGE.least) refuse(`Already near ${PLUNGE.depth} m`); else if (m.dvc > 0) refuse(`Ballast tanks not ready, ${Math.ceil(m.dvc)} s`); else if (-terrain.heightAt(m.x, m.z) - PLUNGE.clear + m.y < PLUNGE.least) refuse('Sea too shallow to dive here'); else act('plunge');
@@ -1178,7 +1182,7 @@ window.addEventListener('mousedown', (e) => {
   if (!playing() || screen.contains(e.target)) return;
   sound.start();
   if (!document.pointerLockElement) { lockPointer(); return; }
-  if (e.button === 0 && hud.bigMap && interp.latest?.me?.alive) { if (hud.strike === 'plan') planClick(); else if (hud.strike === 'tomahawk') fireTomahawk(interp.latest.me, { ...hud.mapAt }); else if (hud.strike === 'rockets') fireRockets({ ...hud.mapAt }); else if (hud.strike === 'heli') callHeli({ ...hud.mapAt }); else if (hud.strike) launchIcbm(); else if (!captaining() && hud.overPlanButton()) planMap(); else if (hud.overScan()) scanClicks(); else if (hud.scanOn) sendDrone(e.shiftKey); else pickOnMap(); return; }
+  if (e.button === 0 && hud.bigMap && interp.latest?.me?.alive) { if (hud.strike === 'plan') planClick(); else if (hud.strike === 'tomahawk') fireTomahawk(interp.latest.me, { ...hud.mapAt }); else if (hud.strike === 'cruise') fireMissile({ ...hud.mapAt }); else if (hud.strike === 'rockets') fireRockets({ ...hud.mapAt }); else if (hud.strike === 'heli') callHeli({ ...hud.mapAt }); else if (hud.strike) launchIcbm(); else if (!captaining() && hud.overPlanButton()) planMap(); else if (hud.overScan()) scanClicks(); else if (hud.scanOn) sendDrone(e.shiftKey); else pickOnMap(); return; }
   if (e.button === 1) { e.preventDefault(); return; }
   if (e.button === 2 && hud.strike === 'plan' && helm()) { planUndo(); return; }
   if (e.button === 2 && hud.bigMap && helm()) { guideTorpedo(); return; }
@@ -1384,7 +1388,7 @@ function gameFrame(dt, t) {
     const f = Math.sign(me.v || 1) * 150, under = me.y - terrain.heightAt(me.x, me.z), ahead = me.y - terrain.heightAt(me.x + Math.sin(me.h) * f, me.z - Math.cos(me.h) * f);
     if (Math.min(under, ahead) < (me.cv & 2 ? 12 : 22) && Math.abs(me.v) > 3) hud.alert('ground', ahead < under ? 'Terrain ahead' : 'Shallow bottom');
     if (Math.hypot(me.x, me.z) > WORLD.battleRadius) hud.alert('edge', 'Edge of the battle area. Turn back.');
-    if (me.fl > 0 && me.rt === 0) hud.alert('flood', me.rcd > 0 ? 'Flooding' : me.qo ? 'Flooding. Press Q to end silent running, then R for damage control.' : 'Flooding. Press R for damage control.', 'danger');
+    if (me.fl > 0 && me.rt === 0) hud.alert('flood', me.qo || me.qp > 0 ? 'Flooding. Repairs wait until silent running ends · Q' : me.rcd > 0 ? `Flooding. Damage control is ready in ${Math.ceil(me.rcd)} s` : 'Flooding', 'danger');
     if (me.rt > 0) hud.alert('dc', me.qo ? 'Damage control waits until silent running ends' : 'Damage control at work', me.qo ? 'warn' : 'ok');
     if (me.qo) hud.alert('quiet', me.qp < 1 ? 'Going silent' : `Running silent${-me.y > QUIET.unseen ? ' · satellites miss you' : ''} · no reloading or repairs · Q ends it`, 'ok');
     if (wired()) hud.alert('wire', `W S up, down · A D turn · ${wired().wr} m of wire left`, 'ok');

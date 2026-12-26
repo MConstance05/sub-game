@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 64;
+export const PROTOCOL = 65;
 // The day and night cycle, a match option: how long it takes, and when the sun goes down in every round. It is up again just before a round of ten minutes ends
 export const DAY = { cycle: 1200, sunset: 75 };
 
@@ -75,6 +75,8 @@ export const KILL_CAM = { range: 330, spread: 3, dive: 2.6 };
 export const MISSILE = {
   count: 12, cooldown: 2, restock: 20, // one for each hatch on the hull; practice refills the lot when they are gone
   minRange: 350, maxRange: 3600, speed: 200, blast: 85, damage: 62, // two direct hits sink an undamaged boat
+  // Fired at a spot, it looks for a boat by itself over the last `seek` metres, as far off as a Tomahawk would see it. It turns and tips by up to `turn` a second
+  seek: 900, turn: 0.9,
 };
 // Every torpedo but the Needle trails a guidance wire. While it holds, the shooter can steer the torpedo, which overrides its own
 // homing until `hold` seconds after they let go, and it follows a locked target by the shooter's sonar until it finds

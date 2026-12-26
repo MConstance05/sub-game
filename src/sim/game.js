@@ -19,7 +19,7 @@ import { UNLIMITED } from './rules.js';
 import { startPlan, workPlan, endPlan, planOf } from './strikeplan.js';
 import { startOrbital, moveOrbital, orbitalSeen, doorsSeen, climb } from './orbital.js';
 import { raisePod, workPod, moveRocket, podOf } from './rockets.js';
-import { planFlight, planCruise, planHoming, placeAt, planSwim, underAt, hitsLand } from './flight.js';
+import { planFlight, planCruise, planHoming, planTurn, placeAt, planSwim, underAt, hitsLand } from './flight.js';
 
 const r1 = (v) => Math.round(v * 10) / 10;
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -205,7 +205,6 @@ export class Game {
     }
     else if (m.a === 'lure') { const d = this.drones.find((q) => q.owner === id); if (d && d.age >= SCAN.launch) this.toggleLure(d); }
     else if (m.a === 'mine') this.dropMine(s);
-    else if (m.a === 'repair') this.repair(s);
     else if (m.a === 'load') this.changeLoad(s);
     else if (m.a === 'quiet') s.quietOn = !s.quietOn;
     else if (m.a === 'array') this.workArray(s);
@@ -309,7 +308,7 @@ export class Game {
     const ty = clamp(-m.depth, -400, -2);
     this.missiles.push({
       id: this.nextId++, owner: s.id, phase: 0, x, y, z, at, hold: HOLD.cruise, sx: x, sz: z,
-      tx: s.x + dx, tz: s.z + dz, ty, t: 0, lock: this.whoIs(s, m.lock),
+      tx: s.x + dx, tz: s.z + dz, ty, t: 0, lock: this.whoIs(s, m.lock), seek: m.seek === true || typeof m.lock !== 'string',
       flight: planFlight(x, z, s.x + dx, s.z + dz, -ty), stage: 0, hdg: Math.atan2(dx, -dz), pitch: Math.PI / 2,
     });
     this.emit({ e: 'missile', x: r1(x), z: r1(z), own: s.id });
@@ -735,6 +734,7 @@ export class Game {
     return (q && this.time >= q.from && this.time < q.to) || (Math.hypot(d.x - s.x, d.z - s.z) < SCAN.seen && !this.terrain.lineBlocked(s.x, s.y, s.z, d.x, d.y, d.z));
   }
 
+  // Damage control starts by itself as soon as something is broken, if it has recharged
   repair(s) {
     if (s.quiet > 0 || s.quietOn || s.dcCd > 0 || (s.flood === 0 && !SYSTEMS.some((k) => s.sys[k] > 0))) return;
     s.dcCd = DAMAGE_CONTROL.cooldown;
@@ -918,6 +918,7 @@ export class Game {
       if (s.antiRestock > 0 && (s.antiRestock -= dt) <= 0) s.antis = this.full('anti');
       if (s.autoSam && !s.target && !s.ship && s.sams > 0 && s.samCd <= 0 && -s.y <= SAM.depth && this.aircraft.length) fireSam(this, s, {}, true);
       if (s.auto && !s.target && s.antis > 0 && s.antiCd === 0 && this.missiles.length) this.fireAnti(s, true);
+      if (!s.target && !s.ship) this.repair(s);
       if (s.dcT > 0) {
         s.dcT -= work;
         if (s.dcT <= 0) {
@@ -1322,6 +1323,21 @@ export class Game {
     if (!m.homing) { m.homing = true; m.lock = best.id; this.emit({ e: 'seekerLock' }, [m.owner]); }
   }
 
+  // A cruise missile fired at a spot takes the nearest boat it sees around there on its way in, by the same rules as a Tomahawk fired without a target
+  cruiseSeeks(m) {
+    const K = TOMAHAWK, left = (m.flight.T - m.t) * m.flight.speed; if (left > MISSILE.seek || m.y < 12 || m.pitch > 0 || (m.looked !== undefined && m.t - m.looked < 0.3)) return;
+    if (this.antis.some((a) => a.target === m && a.hit && !a.dead)) return; // about to be shot down
+    m.looked = m.t; let best = null, range = Infinity;
+    for (const s of this.boats()) {
+      if (!s.alive || this.sameSide(s.id, m.owner) || (m.homing && m.lock !== s.id)) continue;
+      const d = Math.hypot(s.x - m.x, s.z - m.z), see = -s.y <= K.awash ? K.seeSurfaced : this.mastUp(s) ? K.seeMast : 0;
+      if (d < see && d < range && Math.abs(wrapAngle(bearingTo(m.x, m.z, s.x, s.z) - m.hdg)) < 1.2 && !this.terrain.lineBlocked(m.x, m.y, m.z, s.x, 6, s.z)) { best = s; range = d; }
+    }
+    if (!best) return;
+    m.flight = planTurn(m, { x: best.x, y: best.y, z: best.z, vx: Math.sin(best.hdg) * best.v, vz: -Math.cos(best.hdg) * best.v }); m.tx = m.flight.end.x; m.tz = m.flight.end.z;
+    if (!m.homing) { m.homing = true; m.lock = best.id; this.emit({ e: 'seekerLock', k: 'm' }, [m.owner]); }
+  }
+
   // Once in the sea it goes for the boat it was after, or for any that is close by, as deep as it can go. Hugging the sea floor hides you, silent running helps
   tomahawkSwims(m) {
     const K = TOMAHAWK; if (m.ship || m.decoy || this.tomahawkFooled(m) || (m.looked !== undefined && m.flight.under && m.t - m.flight.under.t0 < 0.2)) return;
@@ -1371,7 +1387,7 @@ export class Game {
     }
     if (m.phase === 1) {
       if (m.sky) { climb(this, m); return; }
-      if (m.capsule && m.stage === 3) this.tomahawkSeeks(m);
+      if (m.capsule && m.stage === 3) this.tomahawkSeeks(m); else if (m.seek && !m.big && !m.capsule && m.stage === 3) this.cruiseSeeks(m);
       const f = placeAt(m, m.t);
       const px = m.x, py = m.y, pz = m.z, land = m.flight.way ? this.terrain.heightAt(f.x, f.z) > Math.max(0, f.y) && { x: f.x, y: this.terrain.heightAt(f.x, f.z), z: f.z } : hitsLand(this.terrain, m.flight, m.sx, m.sz, m.tx, m.tz, Math.max(0, m.t - dt), m.t);
       if (land && m.big) { m.x = land.x; m.z = land.z; this.nuclear(m, land.y); return; }
@@ -1438,7 +1454,7 @@ export class Game {
         s.sys[k] = SYSTEM_REPAIR;
         broken.push(k);
       }
-      s.dcT = 0;
+      if (s.dcT > 0) s.dcT = DAMAGE_CONTROL.duration; // repairs under way start over
     }
     if (by && by !== s.id) s.lastHitBy = by;
     this.emit({ e: 'hit', to: s.id, by, k: cause, d: Math.round(damage), broken, flood: !!flood }, by ? [s.id, by] : [s.id]);
