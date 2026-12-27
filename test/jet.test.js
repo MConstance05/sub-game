@@ -141,6 +141,9 @@ test('the afterburner uses fuel three times as fast, and only with the key for i
 test('the computer patrols without the burner, and lights it to get away from a missile', () => {
   const o = set(), q = o.over(); o.run(20, () => { assert.equal(q.burn, 0); }); Object.assign(o.b, { x: 300, z: -700 }); o.by = -12; let lit = false; o.g.action('b', { a: 'sam' }); o.run(9, () => { lit ||= q.burn === 1; }); assert.ok(lit || !o.has('samFired'), 'burner');
 });
+test('pushing the nose down is no pull', () => {
+  const o = set(), q = o.over(); o.fly(); o.run(2); o.stick.p = -0.5; let most = 0; o.run(0.4, () => { most = Math.max(most, q.pull); }); assert.ok(q.pitch < -0.05); assert.ok(most < 0.2, `${most}`); o.stick.p = 0.6; o.run(0.5, () => { most = Math.max(most, q.pull); }); assert.ok(most > 0.6, `${most}`);
+});
 test('vapour over the wings: only in a hard turn at speed, and sooner low down', () => {
   assert.equal(vapour({ pl: 0, v: 240, y: 50 }), 0); assert.equal(vapour({ pl: 0.3, v: 240, y: 50 }), 0); assert.equal(vapour({ pl: 1, v: 105, y: 300 }), 0);
   assert.ok(vapour({ pl: 1, v: 200, y: 60 }) > 0.9); assert.ok(vapour({ pl: 0.8, v: 180, y: 60 }) > vapour({ pl: 0.8, v: 180, y: 600 })); assert.ok(vapour({ pl: 0.75, v: 240, y: 200 }) > vapour({ pl: 0.75, v: 180, y: 200 }));

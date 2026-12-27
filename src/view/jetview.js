@@ -92,7 +92,7 @@ const VAPOUR = BOX + `uniform vec3 uSun, uLit, uShade;
     float d = shape * 0.86 + (n - 0.5) * 3.1 - 0.18; d = clamp(d, 0.0, 1.0); return d * (0.35 + 0.65 * d) * smoothstep(0.02, 0.35, shape); }
   void main() {
     vec3 d = normalize(vP - vC); vec2 s = span(vC, d); if (s.y <= s.x) discard; float st = (s.y - s.x) / 30.0, t = s.x + st * hash(gl_FragCoord.xy), clear = 1.0; vec3 c = vec3(0.0);
-    for (int i = 0; i < 30; i++, t += st) { vec3 p = vC + d * t; float a = thick(p); if (a <= 0.004) continue; float sh = exp(-(thick(p + uSun * 0.25) + thick(p + uSun * 0.7)) * 1.9), o = 1.0 - exp(-a * st * 2.5); c += clear * o * mix(uShade, uLit, sh); clear *= 1.0 - o; if (clear < 0.03) break; }
+    for (int i = 0; i < 30; i++, t += st) { vec3 p = vC + d * t; float a = thick(p); if (a <= 0.004) continue; float sh = exp(-(thick(p + uSun * 0.25) + thick(p + uSun * 0.7)) * 1.9), o = 1.0 - exp(-a * st * 3.6); c += clear * o * mix(uShade, uLit, sh); clear *= 1.0 - o; if (clear < 0.03) break; }
     if (clear > 0.995) discard; gl_FragColor = vec4(c, 1.0 - clear);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
