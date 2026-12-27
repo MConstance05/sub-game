@@ -169,6 +169,7 @@ export class Sound {
   salvo(p) { this.play('salvo', { gain: 0.08 + 0.6 * p.near ** 1.5, pan: p.pan, dull: this.ear.under ? 500 : 0, wet: this.ear.under ? 0.4 : 0.1 }); }
   flares(p) { this.play('flares', { gain: 0.08 + 0.55 * p.near ** 1.4, pan: p.pan, dull: this.ear.under ? 400 : 0, wet: 0.12 }); }
   dart(p) { this.play('dart', { gain: 0.1 + 0.7 * p.near ** 1.5, pan: p.pan, wet: 0.15 }); }
+  sonic(p, distance) { this.play('sonic', { gain: 0.15 + 0.85 * p.near ** 1.2, pan: p.pan, delay: Math.min(6, distance / 343), dull: this.ear.under ? 260 : 1200 + 9000 * p.near, wet: this.ear.under ? 0.45 : 0.16 }); }
   airburst(p, k = 1) { this.play('airburst', { gain: k * (0.12 + 0.7 * p.near), pan: p.pan, delay: (1 - p.near) * 0.7, dull: this.ear.under ? 420 : 0, wet: this.ear.under ? 0.5 : 0.1 }); }
   incoming() { this.play('incoming', { gain: 0.34, inside: true }); }
   // One canister leaves its tube, heard as it does: a small thump

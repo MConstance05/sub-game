@@ -22,7 +22,7 @@ import { mapPick, mapRow, onMap, floorPick, floorRow, onFloor, lengths } from '.
 import { Session } from './net/session.js';
 import { crewHtml, goHtml } from './ui/lobby.js';
 import { remembered, hosting, forget, isUsual, orders, WINS } from './ui/remember.js';
-import { Interpolator } from './net/interp.js';
+import { Interpolator, DELAY } from './net/interp.js';
 import { Stage } from './view/stage.js';
 import { createJetFlight, eitherFlight, JETWHY } from './jetfly.js';
 import { KINDS as JETLOADS } from './sim/jetaim.js';
@@ -580,6 +580,7 @@ function dazzle(k) {
   dazzled?.cancel(); dazzled = flashEl.animate([{ opacity: k }, { opacity: k * 0.85, offset: 0.08 }, { opacity: 0 }], { duration: 900 + 1500 * k, easing: 'ease-out' });
 }
 function onEvent(e) {
+  if (e.hy && (e.e === 'boom' || e.e === 'splash')) { const then = round; setTimeout(() => { if (round === then) onEvent({ ...e, hy: 0 }); }, DELAY * 1000); return; } // everything that flies is drawn a moment late, and in that moment a hypersonic goes more than a hundred metres
   const fx = stage.effects;
   const mine = e.own === meId;
   if (jetEvent(e, mine, { stage, sound, hud, refuse, who, meId, bearingText, why: JETWHY, latest: interp.latest })) return; // jetnews.js
@@ -1576,6 +1577,7 @@ try {
     if (what === 'strike') sound.boom(sound.at(at.x, 0, at.z, 2600), 0.8); else { sound.nuclear(sound.at(at.x, 0, at.z, 3600), d); sound.breach(sound.at(at.x, 0, at.z, 3600)); }
   };
   stage.onTide = (k) => { sound.tide(k); if (interp.latest?.me?.alive && k > 0.25) hud.note('Tidal wave', 'ribbons', 3000); };
+  stage.onBang = (m, d) => { sound.sonic(sound.at(m.x, m.y, m.z, 2600), d); const then = round; setTimeout(() => { if (round === then) stage.shake = Math.max(stage.shake, clamp(0.9 - d / 900, 0, 0.8)); }, (Math.min(6, d / HYPER.sound)) * 1000); }; // the bang of the sound barrier, as late as the distance makes it
   stage.onIgnite = (m) => { if (!m.b) sound.rocket(sound.at(m.x, 0, m.z)); };
   hud = new Hud(hudEl, $('#overlay'), terrain);
   const stick = { act, refuse, sound, stage, hud, play, interp, helm, leaveOthers() { rideDrone(false); play.chase = null; }, trigger: () => playing() && !cursorFree && !!document.pointerLockElement && !!(buttons & 1) };

@@ -11,7 +11,9 @@ const WRECK = [[3, 'Getting ready'], [34, 'Scan'], [58.5, 'Fall'], [69, 'Crash']
 const STRIKE = [[11, 'Getting ready'], [31, 'Launches'], [45, 'First blasts'], [60, 'More blasts'], [78, 'The last of them'], [100, 'Smoke and waves']];
 // `salvo`: sixteen cruise missiles leave one submarine together and come down a kilometre in front of it
 const SALVO = [[3, 'Quiet'], [5, 'All leave the water'], [8, 'On their way'], [14, 'Coming down']];
-const FIGHTS = { salvo: SALVO, strike: STRIKE, wreck: WRECK }, lasts = (show) => (FIGHTS[show] ?? PARTS).at(-1)[0];
+// `hyper`: a hypersonic missile leaves, and later another submarine's comes down a little in front
+const FAST = [[2, 'Quiet'], [6, 'It climbs'], [12, 'It comes down'], [15, 'Another leaves'], [25, 'It comes down here']];
+const FIGHTS = { hyper: FAST, salvo: SALVO, strike: STRIKE, wreck: WRECK }, lasts = (show) => (FIGHTS[show] ?? PARTS).at(-1)[0];
 const yields = new MessageChannel(), waiting = []; // not slowed down in a tab that is out of sight, unlike a timer
 yields.port1.onmessage = () => waiting.shift()?.();
 export const breathe = () => new Promise((r) => { waiting.push(r); yields.port2.postMessage(0); });
@@ -21,13 +23,14 @@ const seeded = (q) => () => { q = (q * 16807) % 2147483647; return q / 214748364
 function script(game, show, map) {
   const strike = show === 'strike', wreck = show === 'wreck', until = lasts(show), list = [], filler = new Filler(), conn = { open: true, send(m) { m = structuredClone(m); list.push([now, m.t === 's' ? filler.fill(m) : m]); }, close() {} }, room = new Room('BNCH', () => {}); let now = -1;
   room.add(conn, 'Bench'); const p = room.players[0];
-  if (map) room.handle(p, { t: 'map', map }); room.handle(p, { t: 'rules', rules: { ...START, ends: false, orbital: !strike, ...((strike || wreck) && { full: true, loadout: { icbm: 8, deep: 8 } }) } }); room.handle(p, { t: 'start' });
+  if (map) room.handle(p, { t: 'map', map }); room.handle(p, { t: 'rules', rules: { ...START, ends: false, orbital: !strike && show !== 'hyper', ...((strike || wreck) && { full: true, loadout: { icbm: 8, deep: 8 } }) } }); room.handle(p, { t: 'start' });
   clearInterval(room.timer);
   const g = room.game, me = g.subs.get(p.id), others = [...g.subs.values()].filter((s) => s !== me), act = (o) => g.action(p.id, o), sink = others[1] ?? others[0];
   g.time = 0; Object.assign(me, { x: 0, z: 900, y: -60, orderY: -60, hdg: 0, v: 5, thr: 2 });
   const missile = (x, z, depth) => act({ a: 'missile', x, z, depth });
   const spots = []; for (let r = 700; r < 1700 && spots.length < 16; r += 60) for (const a of [-0.5, -0.2, 0.1, 0.4]) { const x = Math.sin(a + r) * r * 0.6, z = 900 - r; if (spots.length < 16 && g.terrain.heightAt(x, z) < -210) spots.push({ k: spots.length % 2 ? 'd' : 'n', x, z }); }
-  const plan = show === 'salvo' ? [[0, () => { me.y = me.orderY = -10; }], [2, () => { for (let i = 0; i < 16; i++) { Object.assign(me, { missiles: 1, missileCd: 0 }); missile((i % 4) * 130 - 195, -100 - Math.floor(i / 4) * 110, 5); } }]] : wreck ? [[0, () => { me.y = me.orderY = -10; g.orbital.next = 2; }], [20, () => { act({ a: 'icbm', ship: true }); me.bay.t = 39; }]] : strike ? [[0, () => { me.y = me.orderY = -10; }], [1, () => { act({ a: 'plan', shots: spots }); for (const b of [me.bay, ...me.bays]) b.t += 30; }]] : [[4, () => act({ a: 'ping' })], [7, () => act({ a: 'torpedo', hdg: 0.05, depth: 60 })], [8, () => act({ a: 'torpedo', hdg: -0.05, depth: 60 })], [9, () => act({ a: 'torpedo', hdg: 0.1, depth: 60, lock: others[0]?.id })],
+  const plan = show === 'hyper' ? [[0, () => { me.y = me.orderY = -10; g.traffic.length = 0; for (const o of others) o.missiles = o.hypers = 0; }], [1, () => act({ a: 'hyper', x: 0, z: -2400, depth: 12 })],
+    [14, () => { const o = others[0]; Object.assign(o, { x: 900, z: -2300, y: -10, orderY: -10, v: 0, hypers: 1, missileCd: 0 }); g.fireMissile(o, { x: 20, z: 560, depth: 12 }, true); }]] : show === 'salvo' ? [[0, () => { me.y = me.orderY = -10; }], [2, () => { for (let i = 0; i < 16; i++) { Object.assign(me, { missiles: 1, missileCd: 0 }); missile((i % 4) * 130 - 195, -100 - Math.floor(i / 4) * 110, 5); } }]] : wreck ? [[0, () => { me.y = me.orderY = -10; g.orbital.next = 2; }], [20, () => { act({ a: 'icbm', ship: true }); me.bay.t = 39; }]] : strike ? [[0, () => { me.y = me.orderY = -10; }], [1, () => { act({ a: 'plan', shots: spots }); for (const b of [me.bay, ...me.bays]) b.t += 30; }]] : [[4, () => act({ a: 'ping' })], [7, () => act({ a: 'torpedo', hdg: 0.05, depth: 60 })], [8, () => act({ a: 'torpedo', hdg: -0.05, depth: 60 })], [9, () => act({ a: 'torpedo', hdg: 0.1, depth: 60, lock: others[0]?.id })],
     [13, () => act({ a: 'decoy' })], [16, () => act({ a: 'mine' })], [17, () => act({ a: 'scan' })], [20, () => { me.y = me.orderY = -6; }],
     [22, () => missile(150, -200, 10)], [24.2, () => missile(-150, -200, 40)], [26.4, () => missile(0, -100, 10)], [28.6, () => missile(150, -250, 10)], [30, () => act({ a: 'rockets', x: 300, z: 0 })],
     [31, () => g.nuclear({ x: 150, z: -350, owner: 'none', y: 0 }, -200)], [40, () => { me.y = me.orderY = -10; act({ a: 'icbm', x: -900, z: -900 }); }], [50, () => g.deepBlast({ x: 200, z: -300, to: -200, owner: 'none' })],

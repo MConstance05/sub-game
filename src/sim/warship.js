@@ -206,7 +206,7 @@ function flyShield(g, o, dt) {
   o.px = m.x; o.py = m.y; o.pz = m.z; const step = o.v * dt, c = Math.cos(o.pitch); o.x += Math.sin(o.hdg) * c * step; o.z -= Math.cos(o.hdg) * c * step; o.y = Math.max(2, o.y + Math.sin(o.pitch) * step);
   if (d > step + 28) return;
   o.dead = true; if (g.random() >= S.chance) { g.emit({ e: 'boom', k: 'puff', x: r0(o.x), y: r0(o.y), z: r0(o.z) }); g.emit({ e: 'abmMiss', own: m.owner }, g.inTouch(m.owner)); return; }
-  m.dead = true; g.emit({ e: 'boom', k: 'intercept', x: r0(m.x), y: r0(m.y), z: r0(m.z), h: m.hdg }); g.emit({ e: 'abmHit', own: m.owner }, g.inTouch(m.owner));
+  m.dead = true; g.emit({ e: 'boom', k: 'intercept', x: r0(m.x), y: r0(m.y), z: r0(m.z), h: m.hdg, ...(m.hyper && { hy: 1 }) }); g.emit({ e: 'abmHit', own: m.owner }, g.inTouch(m.owner));
 }
 
 // Every tick: its shells in the air, the guns that guard it, and what it has against torpedoes
@@ -235,7 +235,7 @@ function defend(g, q, dt) {
     if (m.fired) {
       if (g.time < m.fired) continue; m.fired = 0;
       if (g.random() < (m.hyper ? HYPER.burst : K.chance)) {
-        m.dead = true; g.emit({ e: 'boom', k: 'intercept', x: r0(m.x), y: r0(m.y), z: r0(m.z), h: m.hdg }); g.emit({ e: 'guarded', k: 'missile' }, [m.owner]); continue;
+        m.dead = true; g.emit({ e: 'boom', k: 'intercept', x: r0(m.x), y: r0(m.y), z: r0(m.z), h: m.hdg, ...(m.hyper && { hy: 1 }) }); g.emit({ e: 'guarded', k: 'missile' }, [m.owner]); continue;
       }
     }
     const d = off(m), n = d > (m.hyper ? K.from + 1000 : m.w === 'ship' || m.w === 'sdb' ? K.low : K.from) || d < K.near ? undefined : up.find((k) => q.ciws[k] <= 0); if (n === undefined) continue;

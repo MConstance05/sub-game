@@ -14,7 +14,7 @@ const fades = (u, burning, dt) => (u.smoke = burning ? 1 : Math.max(0, (u.smoke 
 function light(stage, m, d, back, k) { if (stage.rocketOn) return; stage.rocket.position.set(m.x - d[0] * back, m.y - d[1] * back, m.z - d[2] * back); stage.rocketOn = k; }
 
 // The thick white smoke of solid fuel, driven down on the sea: it spreads over the water in a heap, stays there and drifts off slowly
-function billows(fx, x, y, z, d, n, s) {
+export function billows(fx, x, y, z, d, n, s) {
   for (let i = 0; i < n; i++) {
     const a = Math.random() * 6.283, q = Math.random(), v = rand(3, 24) * s * q, up = q < 0.35 ? Math.random() * Math.min(16, Math.max(2, y)) : rand(1, 4) * s; // some of it hangs in the way down, the rest runs out over the water
     fx.emit('billow', x + Math.cos(a) * 2 * s - d[0] * (y - up), up, z + Math.sin(a) * 2 * s - d[2] * (y - up), Math.cos(a) * v, rand(0.5, 5) * (1.3 - q), Math.sin(a) * v, rand(5, 9.5) * s, rand(9, 20), rand(1.1, 1.8), 0.78);
@@ -30,11 +30,11 @@ export function lights(stage, x, y, z, d, k = 1) {
   billows(fx, x, y, z, d, Math.round(80 * k * low), s); fx.foamPatch(x, z, 15 * s, Math.round(40 * k));
 }
 // Water it has carried up with it, running off the skin and falling behind
-function streams(stage, m, d, dt, len, k = 1) {
+export function streams(stage, m, d, dt, len, k = 1) {
   const fx = stage.effects; for (let n = dt * 230 * k; Math.random() < n; n--) { const s = rand(-0.5, 0.6) * len; fx.emit('sheet', m.x + d[0] * s + j(1.2), m.y + d[1] * s, m.z + d[2] * s + j(1.2), d[0] * 6 + j(2.5), 5 + j(5), d[2] * 6 + j(2.5), rand(0.5, 1.7) * k, rand(0.5, 1.2), 0.8, 0.5); if (Math.random() < 0.22) fx.emit('mist', m.x + d[0] * s, m.y + d[1] * s, m.z + d[2] * s, d[0] * 5 + j(3), 4 + j(3), d[2] * 5 + j(3), rand(0.8, 1.7) * k, rand(0.9, 1.9), 2, 0.28); }
 }
 // Bubbles along the way it has come since the last frame, however long that frame was
-function wake(stage, u, m, d, gap, back, one) {
+export function wake(stage, u, m, d, gap, back, one) {
   const q = u.last, len = Math.min(120, Math.hypot(m.x - q.x, m.y - q.y, m.z - q.z)); u.trail += len / gap; const n = Math.min(260, Math.floor(u.trail)); u.trail -= Math.floor(u.trail);
   for (let i = 0; i < n; i++) { const k = (i + Math.random()) / n; one(stage.effects, q.x + (m.x - q.x) * k - d[0] * back, q.y + (m.y - q.y) * k - d[1] * back, q.z + (m.z - q.z) * k - d[2] * back, i); } return len;
 }

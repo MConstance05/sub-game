@@ -523,7 +523,7 @@ export class Game {
     const m = a.target, gone = m.dead || m.phase !== 1;
     if (!gone && a.hit) {
       m.dead = true;
-      this.emit({ e: 'boom', k: 'intercept', x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r2(m.hdg) });
+      this.emit({ e: 'boom', k: 'intercept', x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r2(m.hdg), ...(m.hyper && { hy: 1 }) });
       this.emit({ e: 'antiHit', own: a.owner }, [...new Set([a.owner, m.owner])]);
       return;
     }
@@ -1434,7 +1434,7 @@ export class Game {
         m.phase = 2; m.stage = 4; m.t = 0; m.y = 0; m.pitch = -Math.PI / 2; m.to = -this.burstDepth(m.x, m.z); this.emit({ e: 'splash', x: r1(m.x), z: r1(m.z) }); return;
       }
       if (m.big && m.t >= m.flight.T) { this.nuclear(m, this.terrain.heightAt(m.x, m.z)); return; }
-      if (m.t >= m.flight.T) { m.phase = 2; m.stage = 4; m.t = 0; m.y = 0; m.pitch = -Math.atan(m.flight.slope); this.emit({ e: 'splash', x: r1(m.x), z: r1(m.z) }); }
+      if (m.t >= m.flight.T) { m.phase = 2; m.stage = 4; m.t = 0; m.y = 0; m.pitch = -Math.atan(m.flight.slope); this.emit({ e: 'splash', x: r1(m.x), z: r1(m.z), ...(m.hyper && { hy: 1 }) }); }
       return;
     }
     if (m.deep) { m.y -= DEEPNUKE.sink * dt; if (m.y <= m.to) this.deepBlast(m); return; }
@@ -1454,7 +1454,7 @@ export class Game {
   }
 
   boom(p, kind) {
-    this.emit({ e: 'boom', k: kind, x: r1(p.x), y: r1(p.y), z: r1(p.z) });
+    this.emit({ e: 'boom', k: kind, x: r1(p.x), y: r1(p.y), z: r1(p.z), ...(p.hyper && { hy: 1 }) });
     if (kind !== 'deck' && kind !== 'pop') blastAir(this, p, MINE.blast);
     for (const d of this.drones) if (Math.hypot(d.x - p.x, d.y - p.y, d.z - p.z) < SCAN.blast) this.endDrone(d, 'wrecked');
     for (const m of this.mines) {
