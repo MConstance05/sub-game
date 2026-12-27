@@ -4,6 +4,7 @@
 // background where the browser allows it, and then drawn once in a single pixel so that its shapes and textures are on the card too.
 import * as THREE from 'three';
 import { createNeedle } from './needle.js';
+import { createNukeTorp } from './nuketorp.js';
 import { createSubmarine, createSail, createCanister } from './boat.js';
 import { createScrap, createTorpedo, createIcbm, createStage } from './submarine.js';
 import { createBooster, createMissile, createCapsule, createDart, createSeaRocket, createSalvoRocket } from './missiles.js';
@@ -45,7 +46,7 @@ export function createWarmUp({ renderer, scene, camera, ocean, effects, echoes, 
     spare.add(boat, half, storm); await pause();
     // A few at a time, so that the menu keeps moving
     for (const make of [
-      () => [createSeaRocket(), createCanister(), createIcbm('regular'), createIcbm('deep'), createSail(), createScrap(), createTorpedo(), createNeedle(), createBooster(), createMissile('cruise'), createMissile('tomahawk'), createCapsule(), createCapsule('cap'), createCapsule('tube'), createSalvoRocket(), createDart('anti'), createDart('sam'), createDart('shield'), createDecoy(), createArray()],
+      () => [createSeaRocket(), createCanister(), createIcbm('regular'), createIcbm('deep'), createSail(), createScrap(), createTorpedo(), createNeedle(), createNukeTorp(), createBooster(), createMissile('cruise'), createMissile('tomahawk'), createCapsule(), createCapsule('cap'), createCapsule('tube'), createSalvoRocket(), createDart('anti'), createDart('sam'), createDart('shield'), createDecoy(), createArray()],
       () => [hurtShip()], warships, () => [createContainer(), createTowed(), createBait(), createTether(), createPlane(), createHeli(), createLightTorpedo(), createHellfire(), createBuoy(), createWhale()], jetsWarm,
       () => [...effects.samples(), ...echoes.samples(), ...survey.samples(), createDrone(), createMine()],
     ]) { spare.add(...make(), new THREE.Group()); await pause(); }

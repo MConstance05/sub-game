@@ -116,9 +116,9 @@ export class Sound {
     this.bed('airliner', plane ? { gain: plane.near ** 1.5 * (under ? 0.05 : 0.5), pan: plane.pan, pitch: under ? 200 : 350 + 2600 * plane.near ** 2, ease: 0.4 } : { gain: 0, ease: 0.6 });
     this.bed('fighter', fighter ? { gain: (fighter.own ? 0.3 : fighter.near ** 1.8 * 0.95) * (0.7 + 0.45 * fighter.burn) * (under ? 0.12 : 1), pan: fighter.own ? 0 : fighter.pan, pitch: under ? 260 : (fighter.own ? 1500 : 500 + 6500 * fighter.near ** 2) * (1 + 0.8 * fighter.burn), rate: 0.9 + 0.2 * fighter.burn, ease: fighter.own ? 0.3 : 0.12 } : { gain: 0, ease: 0.5 });
     this.bed('cannon6', cannon ? { gain: (cannon.own ? 0.62 : 0.9 * cannon.near ** 1.6) * (under ? 0.15 : 1), pan: cannon.own ? 0 : cannon.pan, pitch: under ? 300 : cannon.own ? 5200 : 700 + 8000 * cannon.near, ease: 0.02 } : { gain: 0, ease: 0.05 });
-    this.other('fish', 'runner', fish && { ...fish, gain: fish.near ** 2 * 0.75, rate: 1, pitch: 350 + 3600 * fish.near ** 2 });
+    this.other('fish', 'runner', fish && { ...fish, gain: fish.near ** 2 * 0.75, rate: fish.of?.nk ? 0.55 : 1, pitch: 350 + 3600 * fish.near ** 2 });
     this.bed('thruster', { gain: drone ? 0.13 : 0, pitch: 2400, ease: 0.7 });
-    if (ride) this.other('ride', 'runner', { near: 1, pan: 0, gain: 0.3, rate: 1, pitch: 2600 }); else this.other('ride', 'runner', null);
+    if (ride) this.other('ride', 'runner', { near: 1, pan: 0, gain: 0.3, rate: ride === 'slow' ? 0.55 : 1, pitch: 2600 }); else this.other('ride', 'runner', null);
     if (drone && now > this.nextTick) { this.nextTick = now + 0.62; this.play('scanTick', { gain: 0.045, wet: 0.5 }); }
     // The nearer a torpedo gets, the faster its sonar looks for you
     if (chaser && now > this.nextSeek) { this.nextSeek = now + clamp(chaser.distance / 620, 0.13, 1.5); this.play('seeker', { gain: 0.12 + 0.4 * chaser.near ** 2, pan: chaser.pan, wet: 0.3 }); }
@@ -133,8 +133,8 @@ export class Sound {
   }
 
   // ---- weapons ----
-  torpedo() { this.play('torpedo', { gain: 0.8, wet: 0.12 }); }
-  launch(p) { this.play('launchFar', { gain: 0.3 + 0.4 * p.near, pan: p.pan, dull: 700, wet: 0.5 }); this.alarm(0.4); }
+  torpedo(heavy) { this.play('torpedo', { gain: heavy ? 1 : 0.8, wet: 0.12, rate: heavy ? 0.74 : 1 }); } // heavy: a nuclear one, lower and slower
+  launch(p, heavy) { this.play('launchFar', { rate: heavy ? 0.7 : 1, gain: 0.3 + 0.4 * p.near, pan: p.pan, dull: 700, wet: 0.5 }); this.alarm(0.4); }
   reload() { this.play('reload', { gain: 0.2, wet: 0.05 }); }
   // Close by you hear the crack and the water. Far off only the rumble gets through, a moment later.
   boom(p, size = 1) {
@@ -150,9 +150,9 @@ export class Sound {
   // Everyone hears a ballistic missile leave, however far away: the sea carries it
   icbm(p) { const n = p.near; this.play('icbm', { gain: 0.4 + 0.6 * n ** 1.5, pan: p.pan * 0.7, dull: this.ear.under ? 300 + 900 * n : n > 0.5 ? 0 : 1500, wet: this.ear.under ? 0.45 : 0.1 }); }
   // A nuclear blast. Under water its shock arrives first and hardest. In air it comes rolling in later.
-  nuclear(p, distance) {
+  nuclear(p, distance, size = 1) { // size: a nuclear torpedo's is smaller, so it is over sooner
     const n = p.near, under = this.ear.under;
-    this.play('nuclear', { gain: 0.45 + 0.55 * n, pan: p.pan * 0.4, delay: Math.min(under ? 2.5 : 5, distance / (under ? 1500 : 340)), dull: under ? 380 + 2600 * n ** 3 : n > 0.6 ? 0 : 900 + 3000 * n, wet: under ? 0.5 : 0.25 });
+    this.play('nuclear', { rate: 1 + 0.35 * (1 - size), gain: (0.45 + 0.55 * n) * (0.6 + 0.4 * size), pan: p.pan * 0.4, delay: Math.min(under ? 2.5 : 5, distance / (under ? 1500 : 340)), dull: under ? 380 + 2600 * n ** 3 : n > 0.6 ? 0 : 900 + 3000 * n, wet: under ? 0.5 : 0.25 });
     if (n > 0.6) setTimeout(() => this.stun(Math.min(1, (n - 0.6) * 3)), Math.min(5000, (distance / (under ? 1500 : 340)) * 1000));
   }
   // `near`: how close the nearest sheet of light is, 0 to 1

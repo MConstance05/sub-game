@@ -123,7 +123,7 @@ export function createBreakup(stage) {
   };
   PLANS.grounding = PLANS.collision;
   PLANS.abandoned = PLANS.flooding;
-  PLANS.deep = PLANS.orbital; PLANS.tide = PLANS.collision;
+  PLANS.deep = PLANS.nuketorp = PLANS.orbital; PLANS.tide = PLANS.collision;
   for (const k of ['mine', 'rocket', 'hellfire', 'gun']) PLANS[k] = PLANS.torpedo;
 
   // A bulkhead or tank giving way inside a piece

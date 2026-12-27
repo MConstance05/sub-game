@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { coarseness } from './coarse.js';
 import { createTowed, createBait, createTether } from './guards.js';
-import { SUB, ROCKETS, HELI, WARSHIP, TOMAHAWK, MISSILE, clamp, wrapAngle, TIDE, tideAt } from '../sim/constants.js';
+import { SUB, ROCKETS, HELI, WARSHIP, TOMAHAWK, MISSILE, NUKETORP, clamp, wrapAngle, TIDE, tideAt } from '../sim/constants.js';
 import { daytime } from './day.js';
 import { createTracers, GUNS } from './tracers.js';
 import { daylight, shared, SUN, waveHeight, createSky, createOcean, createSnow, createShafts, greatAt, rolling, waves, crestOf, wayOf, landfalls, startTide, useTerrain, moveWaves, drawWaves, GREAT } from './water.js';
@@ -16,6 +16,7 @@ import { createPlumes } from './plumes.js';
 import { createFireballs } from './fireballs.js';
 import { flyMissile, flyRocket, flyDart, flyHellfire, flyVolleys, dropVolleys, lights } from './missileflight.js';
 import { createNeedle } from './needle.js';
+import { createNukeTorp } from './nuketorp.js';
 import { createWaterline } from './waterline.js';
 import { createSonar } from './sonar.js';
 import { createDrone } from './drone.js';
@@ -560,6 +561,25 @@ export class Stage {
     if (lit && !this.rocketOn) { this.rocket.position.set(t.x - dx * 8, t.y - dy * 8, t.z - dz * 8); this.rocketOn = 0.35; }
   }
 
+  // nk: 1 while its warhead is asleep, 2 awake. A slow, heavy thing: a pale rope of warm water hangs where it has been, with bubbles wound round it by its screw
+  drawNukeTorp(t, dt, seen) {
+    const o = this.place('t' + t.i, createNukeTorp, t, seen), u = o.userData, fx = this.effects, cp = Math.cos(t.p), sin = Math.sin(t.h), cos = Math.cos(t.h), dx = sin * cp, dy = Math.sin(t.p), dz = -cos * cp;
+    u.animate(dt, t.nk === 2);
+    const q = (u.last ??= { x: t.x, y: t.y, z: t.z, turn: 0, far: 0 }), len = Math.min(40, Math.hypot(t.x - q.x, t.y - q.y, t.z - q.z)), j = (k) => (Math.random() - 0.5) * k, ux = -sin * dy, uy = cp, uz = cos * dy; // u: up across its body, (cos, 0, sin): to its right
+    u.trail += len * 13; const n = Math.min(260, Math.floor(u.trail)); u.trail -= Math.floor(u.trail);
+    for (let i = 0; i < n; i++) {
+      const k = (i + Math.random()) / n, core = i % 3 === 0, a = q.turn + k * len * 1.5, arm = core ? Math.random() * 6.283 : (i & 1 ? 0 : Math.PI) + a + j(0.5), c = Math.cos(arm), s = Math.sin(arm), r = core ? 0.4 * Math.random() : 0.42, back = 5.6, x = q.x + (t.x - q.x) * k - dx * back, y = q.y + (t.y - q.y) * k - dy * back, z = q.z + (t.z - q.z) * k - dz * back; if (y > -0.6) continue;
+      const ox = cos * c + ux * s, oy = uy * s, oz = sin * c + uz * s; // thrown off in two threads that wind round each other and slowly spread
+      fx.emit('bubble', x + ox * r, y + oy * r, z + oz * r, ox * 0.5 - dx * 1.5 + j(0.5), oy * 0.5 + 0.12 + j(0.5), oz * 0.5 - dz * 1.5 + j(0.5), 0.1 + Math.random() ** 3 * 0.42, 2.5 + Math.random() * 4, 0.5, core ? 0.4 : 0.6);
+    }
+    q.turn += len * 1.5; q.far += len;
+    for (; q.far > 0.45; q.far -= 0.45) if (t.y < -3) { const b = 5.4 + q.far; fx.emit('cloud', t.x - dx * b + j(0.4), t.y - dy * b + j(0.4), t.z - dz * b + j(0.4), j(0.5), 0.15, j(0.5), 0.7 + Math.random() * 0.5, 3 + Math.random() * 3, 0.7, 0.07); }
+    for (let i = Math.min(40, dt * 420) + Math.random(); i >= 1; i--) { const a = Math.random() * 6.283, r = 0.5 * Math.random() ** 0.5, b = 4.9 + Math.random() * 0.9, w = 9 + Math.random() * 9, c = Math.cos(a) * r, s = Math.sin(a) * r; if (t.y < -1) fx.emit('bubble', t.x - dx * b + cos * c + ux * s, t.y - dy * b + uy * s, t.z - dz * b + sin * c + uz * s, dx * w + j(1.2), dy * w + j(1.2), dz * w + j(1.2), 0.09 + Math.random() * 0.2, 0.35 + Math.random() * 0.75, 0.9, 0.6); } // the white wash right behind its duct: lasts a moment, and joins it to the long trail
+    if (u.age < 1.5) for (let i = dt * 260 * (1.5 - u.age); Math.random() < i; i--) { const b = 5 * Math.random() ** 0.5 - (u.age > 0.3 ? 0 : 4), a = Math.random() * 6.283, r = 0.55 + Math.random() * 0.35; fx.emit('bubble', t.x - dx * b + cos * Math.cos(a) * r, t.y - dy * b + Math.sin(a) * r, t.z - dz * b + sin * Math.cos(a) * r, dx * 5 + j(3), 1 + j(2), dz * 5 + j(3), 0.25 + Math.random() * 0.8, 1.8 + Math.random() * 2, 0.9, 0.65); } // the air and water that threw it out of its tube come off it
+    if (u.shed) { u.shed = false; fx.burst('bubble', 70, t.x + dx * 5, t.y + dy * 5, t.z + dz * 5, 5, 0.3, 2, { up: 2, alpha: 0.7, spread: 0.8 }); } // the cap comes off its nose
+    Object.assign(q, { x: t.x, y: t.y, z: t.z });
+  }
+
   // One canister leaves the launcher: flash and smoke at the open end of its tube, and nowhere else
   canisterShot(e) {
     const o = this.objects.get(e.own) ?? null, fx = this.effects, p = (this.tmp16 ??= new THREE.Vector3()), d = (this.tmp17 ??= new THREE.Vector3());
@@ -739,6 +759,7 @@ export class Stage {
       this.wakes.update(this.time, this.camera.position);
       for (const t of state.tp) {
         if (t.nd) { this.drawNeedle(t, dt, seen); continue; }
+        if (t.nk) { this.drawNukeTorp(t, dt, seen); continue; }
         const o = this.place('t' + t.i, t.lt ? createLightTorpedo : createTorpedo, t, seen); if (t.lt) o.scale.setScalar(1.5);
         o.userData.animate(dt);
         o.userData.trail += dt * 85;
@@ -869,7 +890,8 @@ export class Stage {
   rideCamera(dt, t) {
     const cam = this.camera, sin = Math.sin(t.h), cos = Math.cos(t.h), cp = Math.cos(t.p), dy = Math.sin(t.p);
     const off = (this.tmp2 ??= new THREE.Vector3()), look = (this.tmp6 ??= new THREE.Vector3());
-    const back = t.over ? 60 : t.nd ? 30 : 15, side = t.nd ? 7 : 3.6, want = off.set(-sin * cp * back + cos * side, (t.nd ? 7 : 3.8) - dy * back + (t.over ? 9 : 0), cos * cp * back + sin * side);
+    if (t.nk && t.over && this.deepNuke.of(t)) { this.deepCamera(dt, t, sin, cos); return; } this.chaseEnd = null;
+    const back = t.over ? 60 : t.nd ? 30 : t.nk ? 17 : 15, side = t.nd ? 7 : 3.6, want = off.set(-sin * cp * back + cos * side, (t.nd ? 7 : 3.8) - dy * back + (t.over ? 9 : 0), cos * cp * back + sin * side);
     if (this.chaseFrom?.id !== t.i) { this.chaseFrom = { id: t.i }; this.chaseAt = want.clone(); }
     this.chaseAt.lerp(want, 1 - Math.exp(-dt * (t.over ? 1.6 : 3.2)));
     cam.position.set(t.x, t.y, t.z).add(this.chaseAt);
@@ -934,11 +956,12 @@ export class Stage {
   deepCamera(dt, m, sin, cos) {
     const cam = this.camera, n = m.over ? this.deepNuke.of(m) : null, T = this.terrain, bed = T.heightAt(m.x, m.z); this.focusReady = false;
     if (Math.abs(cam.fov - 60) > 0.05) { cam.fov = 60; cam.updateProjectionMatrix(); }
-    const c = (this.chaseEnd?.deep ? this.chaseEnd : null) ?? (this.chaseEnd = { deep: true, near: 1, up: this.clearSide(m, 25, Math.atan2(cos, sin), 1050, 50), ...this.clearSide(m, bed + 70, Math.atan2(cos, sin)) });
+    const big = m.nk ? NUKETORP.size : 1, k480 = 480 * big ** 0.7; // a nuclear torpedo's blast is smaller, and is seen from nearer
+    const c = (this.chaseEnd?.deep ? this.chaseEnd : null) ?? (this.chaseEnd = { deep: true, near: 1, up: this.clearSide(m, 25, Math.atan2(cos, sin), 1050 * big ** 0.8, 50), ...this.clearSide(m, Math.max(bed + 70 * big, m.nk ? m.y - 40 : -1e9), Math.atan2(cos, sin), k480) });
     if (n && n.t > n.surfacing - 1) { // a cut, not a move
-      const x = m.x + c.up.x * c.up.far, z = m.z + c.up.z * c.up.far; cam.position.set(x, Math.max(T.heightAt(x, z) + 12, waveHeight(x, z, this.time) + 26), z); cam.lookAt(m.x, 25 + 215 * clamp((n.t - n.surfacing) / 5, 0, 1), m.z); return;
+      const x = m.x + c.up.x * c.up.far, z = m.z + c.up.z * c.up.far; cam.position.set(x, Math.max(T.heightAt(x, z) + 12, waveHeight(x, z, this.time) + 26), z); cam.lookAt(m.x, (25 + 215 * clamp((n.t - n.surfacing) / 5, 0, 1)) * big, m.z); return;
     }
-    const sunk = clamp((-20 - m.y) / Math.max(40, -20 - bed), 0, 1), far = 70 + (Math.max(320, c.far) - 70) * clamp((sunk - 0.25) / 0.65, 0, 1) ** 1.4, x = m.x + c.x * far, z = m.z + c.z * far, climb = n ? clamp((n.t - n.fallen) / Math.max(1, n.surfacing - n.fallen - 1), 0, 1) : 0;
+    const sunk = m.nk ? 1 : clamp((-20 - m.y) / Math.max(40, -20 - bed), 0, 1), far = 70 + (Math.max(320 * big, c.far) - 70) * clamp((sunk - 0.25) / 0.65, 0, 1) ** 1.4, x = m.x + c.x * far, z = m.z + c.z * far, climb = n ? clamp((n.t - n.fallen) / Math.max(1, n.surfacing - n.fallen - 1), 0, 1) : 0;
     const y = clamp(m.y + 10 + 60 * (far / 480) + (-m.y * 0.45) * climb, T.heightAt(x, z) + 8, -9), want = (this.tmp2 ??= new THREE.Vector3()).set(x, y, z);
     if (c.near) { cam.position.copy(want); c.near = 0; } else cam.position.lerp(want, 1 - Math.exp(-dt * 4));
     cam.position.y = Math.max(cam.position.y, T.heightAt(cam.position.x, cam.position.z) + 6);

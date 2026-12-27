@@ -588,7 +588,7 @@ export function createDeepNukes(scene, effects, terrain) {
     clear() { for (const n of all) if (n.on) n.clear(); gather(null); },
     // told(what, at): the moment one strikes the surface from below, and the moment it breaks out
     update(dt, camera, under, told) {
-      for (const n of all) { if (!n.on) continue; const from = n.t; n.update(dt, camera, under); if (n.on) for (const [what, at] of [['strike', n.striking], ['burst', n.surfacing]]) if (from < at && n.t >= at) told?.(what, n.at); }
+      for (const n of all) { if (!n.on) continue; const from = n.t; n.update(dt, camera, under); if (n.on) for (const [what, at] of [['strike', n.striking], ['burst', n.surfacing]]) if (from < at && n.t >= at) told?.(what, n.at, n.size); }
       gather(camera.position);
     },
     post(renderer, camera, under, dazzle) { for (const n of all) n.post(renderer, camera, under, dazzle); },
