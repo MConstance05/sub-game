@@ -842,7 +842,7 @@ export class Stage {
     else if (this.fly) flyCamera(this, dt, this.fly);
     else if (this.chase?.mine) { this.chaseFrom = null; this.mineCamera(this.chase); } else if (this.chase) this.chaseCamera(dt, this.chase);
     else if (camTarget) { this.chaseFrom = null; this.moveCamera(dt, this.lifted(camTarget)); }
-    const about = this.kill ? { ...(this.kill.prey ?? this.kill.last), over: true, look: this.kill.look } : !this.scan && !this.fly && !this.focusAir && this.chase && !this.chase.mine ? { x: this.chase.x, y: this.chase.f === undefined || this.chase.f === 4 || this.chase.f === 5 ? this.chase.y : Math.max(0, this.chase.y), z: this.chase.z, over: this.chase.over, look: this.chase.turn } : null;
+    const about = this.kill ? { ...(this.kill.prey ?? this.kill.last), over: true, look: this.kill.look } : !this.scan && !this.fly && !this.focusAir && this.chase && !this.chase.mine ? { x: this.chase.x, y: this.camera.position.y < 0 ? this.chase.y : Math.max(0, this.chase.y), z: this.chase.z, over: this.chase.over, look: this.chase.turn } : null;
     this.plain = about?.look ? (this.plain ?? new THREE.Vector3()).copy(this.camera.position) : null; if (about?.look) this.swing(about, about.look);
     this.eyeAt = camTarget;
     const ride = this.kill ? !this.kill.over && this.kill.last : this.chase && !this.chase.over && !this.chase.mine && this.chase;
