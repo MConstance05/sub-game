@@ -9,7 +9,7 @@ export const USUAL = 'medium';
 export const MAPS = {
   small: {
     name: '2 × 2 km', note: 'Close quarters, rounds of 8 minutes',
-    world: { half: 2250, cells: 225, battleRadius: 1000, hardRadius: 1060, spawnRadius: 730, edge: 1500, wide: 0.385, apart: 0.5, whales: 2, minutes: 8, woods: 4000 },
+    world: { half: 2250, cells: 225, battleRadius: 1000, hardRadius: 1060, spawnRadius: 730, edge: 1500, wide: 0.385, apart: 0.5, whales: 2, drift: 1, light: 1, lull: 2.5, minutes: 8, woods: 4000 },
     land: {
       shift: [5200, -3100],
       islands: [[-290, -240, 380, 84], [340, 210, 340, 56], [-1640, 820, 420, 96], [1500, -1180, 460, 120]],
@@ -36,7 +36,7 @@ export const MAPS = {
   },
   large: {
     name: '8 × 8 km', note: 'A long hunt, rounds of 15 minutes',
-    world: { half: 4950, cells: 495, battleRadius: 4000, hardRadius: 4200, spawnRadius: 2900, edge: 4550, wide: 1.54, apart: 1.4, whales: 8, minutes: 15, woods: 7800 },
+    world: { half: 4950, cells: 495, battleRadius: 4000, hardRadius: 4200, spawnRadius: 2900, edge: 4550, wide: 1.54, apart: 1.4, whales: 8, drift: 2.2, light: 1.4, lull: 0.4, minutes: 15, woods: 7800 },
     land: {
       shift: [-9400, 7700],
       islands: [

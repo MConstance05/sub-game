@@ -6,6 +6,7 @@ import { MAPS, USUAL, cleanMap } from '../src/sim/maps.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { Game } from '../src/sim/game.js';
 import { Room } from '../src/sim/room.js';
+import { moveOrbital, sheetsAt, lightRange } from '../src/sim/orbital.js';
 import { BOTS } from '../src/sim/rules.js';
 
 const terrain = buildTerrain();
@@ -90,4 +91,18 @@ test('a custom match keeps its own length on any map', () => {
   const r = new Room('ABCD', () => {}), a = conn(); r.add(a, 'A'); const [p] = r.players;
   r.handle(p, { t: 'map', map: 'small' }); r.handle(p, { t: 'rules', rules: { bots: ['hunter'], minutes: 12 } }); r.handle(p, { t: 'start' });
   assert.equal(r.game.limit, 720); assert.equal(a.last('round').minutes, 12); assert.equal(a.last('round').map, 'small'); assert.equal(WORLD.battleRadius, 1000); r.stop();
+});
+
+test('the orbital ship covers most of every map in a round, and leaves more time between strikes on the smallest', () => {
+  assert.deepEqual([MAPS.medium.world.drift, MAPS.medium.world.light, MAPS.medium.world.lull], [1, 1, 1], 'the usual map is as it was');
+  for (const map of Object.keys(MAPS)) {
+    terrain.use(map); const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain, random: seeded(991), orbital: true }), all = new Set(); let sea = 0, done = 0;
+    for (g.time = 0; g.time < WORLD.minutes * 60; g.time += 0.1) {
+      for (const s of g.subs.values()) { s.y = -300; s.noise = 0; } moveOrbital(g, 0.1); const o = g.orbital; for (const c of o.seen) all.add(c);
+      for (const [a, b, c, d] of sheetsAt(o.pass, g.time)) assert.ok(Math.max(Math.hypot(a - o.x, b - o.z), Math.hypot(c - o.x, d - o.z)) < lightRange());
+    }
+    for (let x = -20; x <= 20; x++) for (let z = -20; z <= 20; z++) if (Math.hypot(x, z) * 200 < WORLD.battleRadius) { sea++; if (all.has(`${x},${z}`)) done++; }
+    assert.ok(done / sea > 0.6, `${map}: ${Math.round((100 * done) / sea)}%`);
+  }
+  assert.ok(MAPS.small.world.lull > 1);
 });

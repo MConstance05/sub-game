@@ -1,7 +1,7 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
 import { Deck } from './deck.js';
 import { WARSHIP, THROTTLES, sweepsOf, SUB, WORLD, KNOT, TORPEDO, MISSILE, PLAN, ICBM, DEEPNUKE, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEMS, SYSTEM_REPAIR, ROUND, ORBITAL, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
-import { sheetsAt, lands } from '../sim/orbital.js';
+import { lightRange, sheetsAt, lands } from '../sim/orbital.js';
 import { icons } from './icons.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -412,7 +412,7 @@ export class Hud {
   orbit(g, X, Y, s, state) {
     const { pass: p, m, w, x: ox, z: oz, h = 0 } = state.ob; this.shipAt = w ? null : { x: ox, z: oz, s }; g.save(); g.lineCap = 'round';
     if (!w) {
-      if (this.bigMap) { g.strokeStyle = 'rgba(159,212,255,0.35)'; g.lineWidth = 1.2; g.setLineDash([3, 6]); g.beginPath(); g.arc(X(ox), Y(oz), ORBITAL.range * s, 0, 7); g.stroke(); g.setLineDash([]); } // how far its light reaches
+      if (this.bigMap) { g.strokeStyle = 'rgba(159,212,255,0.35)'; g.lineWidth = 1.2; g.setLineDash([3, 6]); g.beginPath(); g.arc(X(ox), Y(oz), lightRange() * s, 0, 7); g.stroke(); g.setLineDash([]); } // how far its light reaches
       const aim = this.bigMap && this.strike === 'icbm', over = aim && this.overShip(), sent = !!state.me?.ip?.[4], k = this.bigMap ? 1.5 : 1, col = over || sent ? '#ff8a3c' : aim ? '#ffd08a' : '#9fd4ff';
       g.save(); g.translate(X(ox), Y(oz)); g.rotate(h); g.scale(k, k); for (const [q, c] of [[4.4, 'rgba(4,14,20,0.75)'], [1.8, col]]) { g.lineWidth = q; g.strokeStyle = c; g.beginPath(); g.arc(0, 0, 3.4, 0, 7); g.moveTo(-3.4, 0); g.lineTo(-12, 3); g.moveTo(3.4, 0); g.lineTo(12, 3); g.stroke(); }
       g.restore(); if (aim || sent) { g.strokeStyle = col; g.lineWidth = 1.6; g.setLineDash(over || sent ? [] : [4, 4]); g.beginPath(); g.arc(X(ox), Y(oz), 26, 0, 7); g.stroke(); g.setLineDash([]); }

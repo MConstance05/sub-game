@@ -27,6 +27,7 @@ export const WORLD = {
   wide: 1, // how wide the battle area is beside the usual one
   apart: 1, // how far off the computer's submarines begin, beside the usual distance
   whales: 4,
+  drift: 1, light: 1, lull: 1, // the orbital ship: how fast it drifts, how far its light reaches and how long it waits between passes (and after a shot, but never less than usual there), beside the usual
   minutes: 10, // how long a round lasts in a standard match
   woods: 4600, // trees grow within a square this wide
   layerDepth: 130, // the thermal layer weakens sonar across it
