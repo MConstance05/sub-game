@@ -110,13 +110,13 @@ export function createWarship() {
       lidAt.forEach((p, i) => (p.z > cut ? lids : tail).setMatrixAt(i, none)); lids.instanceMatrix.needsUpdate = tail.instanceMatrix.needsUpdate = true; fore.add(lids); aft.add(tail);
     },
   });
-  let gun = 0, lift = 0.05, kick = 0;
+  let gun = 0, lift = 0.05, kick = 0, aim = -0.07; const RISE = 0.102; // how far the barrel already points up in the model
   // `q`: what the host says. `far`: how far the camera is
   u.animate = (dt, q = {}, far = 0) => {
     const spin = dt * (q.v ?? 0) * 1.1, turned = (part.propeller_port.userData.a += spin);
     set('propeller_port', ON, turned); set('propeller_starboard', ON, -turned); for (const s of ['rudder_port', 'rudder_starboard']) set(s, UP, (q.ru ?? 0) * 0.6);
     if (!q.lo) set('radar_1', UP, (part.radar_1.userData.a += dt * 2.6));
-    gun += (-(q.gy ?? 0) - gun) * Math.min(1, dt * 12); set('gun_1', UP, gun); lift += ((q.gy ? 0.22 : 0.05) - lift) * Math.min(1, dt * 2); barrel.rotation.z = lift; kick = Math.max(0, kick - dt * 2.5); barrel.position.x = 1.5 - 0.7 * kick;
+    gun += (-(q.gy ?? 0) - gun) * Math.min(1, dt * 12); set('gun_1', UP, gun); lift += ((q.gy ? aim : 0.05) - lift) * Math.min(1, dt * 2); barrel.rotation.z = lift; kick = Math.max(0, kick - dt * 2.5); barrel.position.x = 1.5 - 0.7 * kick;
     for (const [i, t] of open) { const n = t + dt; if (n > 7) { open.delete(i); lay(i, 0); } else { open.set(i, n); if (!halves) lay(i, 1.7 * Math.min(1, n / 0.35, (7 - n) / 1.2)); } }
     for (const [s, name] of [[-1, 'torpedo_tubes_1'], [1, 'torpedo_tubes_2']]) { const o = part[name].userData; if (o.t > 0) { o.t -= dt; o.a += ((o.t > 2 ? 1 : 0) - o.a) * Math.min(1, dt * 1.6); set(name, UP, -s * o.a * 1.2); } }
     for (const n of ['ciws_1', 'ciws_2']) { const o = part[n].userData; if (o.want !== undefined) { o.a += Math.atan2(Math.sin(o.want - o.a), Math.cos(o.want - o.a)) * Math.min(1, dt * 14); set(n, UP, o.a); } }
@@ -125,13 +125,15 @@ export function createWarship() {
   };
   u.launch = (n) => open.set(n % 48, 0); // the hatch swings open and shuts again
   u.fire = () => { kick = 1; };
+  // Where the barrel of the deck gun ends, raised to `up` radians for this shot, or null when the gun is gone
+  u.muzzle = (out, up) => { if (!part.gun_1.visible) return null; barrel.rotation.z = lift = aim = up - RISE; barrel.updateWorldMatrix(true, false); return barrel.localToWorld(out.set(7.15, 0.725, 0)); };
   u.tubes = (side) => { part[side > 0 ? 'torpedo_tubes_2' : 'torpedo_tubes_1'].userData.t = 6; };
   const v = new THREE.Vector3();
   // Turns one of the two close-in guns towards something, and says where its muzzle is
   u.guard = (p, n) => {
     g.updateMatrixWorld(); const to = g.worldToLocal(v.copy(p)).clone(), name = n ? 'ciws_2' : 'ciws_1', o = part[name]; if (!o.visible) return null;
     const base = 2 * Math.atan2(o.userData.base.y, o.userData.base.w), a = Math.atan2(-(to.z - o.position.z), to.x - o.position.x); o.userData.want = a - base; // its barrels point along +x when it isn't turned
-    return o.localToWorld(new THREE.Vector3(2.3, 2.2, 0));
+    return o.localToWorld(new THREE.Vector3(2.36, 1.85, 0));
   };
   // Turns a rocket launcher to a bearing from the bow, and says where one of its ten tubes ends
   u.rockets = (n, a, up, k) => { const o = launchers[n % 2], d = o.userData; if (!o.visible) return null; d.a += Math.atan2(Math.sin(a - d.a), Math.cos(a - d.a)) * k; d.up += (up - d.up) * k; d.point(d.a, d.up); return (tube, out) => { o.updateWorldMatrix(true, true); return d.muzzle(tube, out); }; };

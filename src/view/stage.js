@@ -4,6 +4,7 @@ import { coarseness } from './coarse.js';
 import { createTowed, createBait, createTether } from './guards.js';
 import { SUB, ROCKETS, HELI, WARSHIP, TOMAHAWK, MISSILE, clamp, wrapAngle, TIDE, tideAt } from '../sim/constants.js';
 import { daytime } from './day.js';
+import { createTracers, GUNS } from './tracers.js';
 import { daylight, shared, SUN, waveHeight, createSky, createOcean, createSnow, createShafts, greatAt, GREAT } from './water.js';
 import { createSeabed } from './seabed.js';
 import { hullPoint } from './hull.js';
@@ -81,7 +82,7 @@ export class Stage {
     this.survey = createSurvey(this.scene, terrain, seabed.userData.rocks);
     this.echoes = createEchoes(this.scene, terrain, this.sonar);
     await step(0.85, 'Mixing the bubbles');
-    this.effects = createEffects(this.scene, terrain); this.deepNuke = createDeepNuke(this.scene, this.effects, terrain); this.torches = createFlares(this.scene, this.effects); this.orbital = createOrbital(this);
+    this.effects = createEffects(this.scene, terrain); this.deepNuke = createDeepNuke(this.scene, this.effects, terrain); this.torches = createFlares(this.scene, this.effects); this.orbital = createOrbital(this); this.tracers = createTracers(this.scene, this.effects);
     this.breakup = createBreakup(this); this.wakes = createWakes(this.scene);
 
     this.waterline = createWaterline(this.renderer);
@@ -90,7 +91,7 @@ export class Stage {
     this.focus = new THREE.Vector3();
     this.shake = 0;
     this.objects = new Map();
-    this.adrift = []; this.wrecks = []; this.debris = []; this.scraps = []; this.flotsam = []; this.shells = []; this.streams = []; this.volleys = []; this.bursts = []; this.gone = new Set(); this.kill = this.chase = null; // chase: the torpedo or missile the camera is following
+    this.adrift = []; this.wrecks = []; this.debris = []; this.scraps = []; this.flotsam = []; this.streams = []; this.volleys = []; this.bursts = []; this.gone = new Set(); this.kill = this.chase = null; // chase: the torpedo or missile the camera is following
     this.rocket = new THREE.PointLight(0xffa860, 0, 420, 1.2); this.scene.add(this.rocket);
     this.time = 0;
     this.scale = 1;
@@ -131,7 +132,7 @@ export class Stage {
   newMap() { this.seabed.userData.remake(); this.clear(); }
   discard(o) { this.scene.remove(o); o.userData.dispose?.(); if (o.isPoints) o.geometry.dispose(); }
   clear() {
-    this.deepNuke?.clear(); this.orbital?.clear(); this.torches?.clear(); this.wakes?.clear();
+    this.deepNuke?.clear(); this.orbital?.clear(); this.torches?.clear(); this.tracers?.clear(); this.wakes?.clear();
     for (const o of this.objects.values()) this.discard(o);
     this.objects.clear();
     for (const w of this.wrecks) if (w.o) { this.scene.remove(w.o); w.o.userData.dispose(); }
@@ -139,7 +140,7 @@ export class Stage {
     for (const b of this.debris) this.scene.remove(b.o);
     for (const b of this.scraps) this.scene.remove(b.o);
     for (const b of this.flotsam) this.scene.remove(b.o);
-    this.flotsam = []; this.shells = []; this.streams = []; this.volleys = []; this.bursts = [];
+    this.flotsam = []; this.streams = []; this.volleys = []; this.bursts = [];
     for (const a of this.adrift) this.discard(a.o);
     this.adrift = []; this.debris = []; this.scraps = []; this.gone.clear(); this.scan = this.kill = this.chase = this.chaseFrom = this.scanFrom = this.killFrom = this.chaseEnd = null; this.shake = this.rocketOn = this.nextChirp = 0;
     this.effects.clear(); this.clearDots(); this.waterline.clear(); this.side = 0;
@@ -299,13 +300,12 @@ export class Stage {
   }
   warTube(e) { const o = this.objects.get('q' + e.i); if (!o?.userData.tubes) return; o.userData.tubes(e.sd); const p = o.localToWorld(new THREE.Vector3(e.sd * 10, 8.6, 29)); for (let i = 0; i < 16; i++) this.effects.emit('smoke', p.x, p.y, p.z, Math.cos(o.rotation.y) * e.sd * 6 * Math.random(), 1 + Math.random(), -Math.sin(o.rotation.y) * e.sd * 6 * Math.random(), 0.7, 1.6, 2, 0.4); }
   warGun(e) {
-    const fx = this.effects, d = Math.hypot(e.tx - e.x, e.tz - e.z) || 1, dx = (e.tx - e.x) / d, dz = (e.tz - e.z) / d, r = (k) => (Math.random() - 0.5) * k; this.objects.get('q' + e.i)?.userData.fire?.();
-    fx.muzzle(e.x, e.y, e.z, dx, dz); for (let i = 0; i < 26; i++) fx.emit('smoke', e.x, e.y, e.z, dx * 26 * Math.random() + r(4), r(3) + 1, dz * 26 * Math.random() + r(4), 1.4 + Math.random() * 1.6, 2 + Math.random() * 2.5, 2.2, 0.4);
-    this.shells.push({ x: e.x, y: e.y, z: e.z, X: e.tx, Z: e.tz, T: e.t, t: 0 });
+    const d = Math.hypot(e.tx - e.x, e.tz - e.z) || 1, up = Math.atan2(4.9 * e.t - e.y / e.t, d / e.t), gun = this.objects.get('q' + e.i)?.userData, at = gun?.muzzle?.(new THREE.Vector3(), up) ?? e; // from the barrel itself, wherever the waves have put it
+    gun?.fire?.(); this.tracers.blast(at, (e.tx - e.x) / d, Math.sin(up), (e.tz - e.z) / d); this.tracers.shell(at, { x: e.tx, z: e.tz }, e.t);
   }
-  warShell(e) { if (e.h) this.effects.explosion(e.x, 4, e.z, 'pop'); else if (e.y !== undefined) this.effects.explosion(e.x, e.y + 2, e.z, 'puff'); else this.effects.splash(e.x, e.z, 0.24); }
+  warShell(e) { this.tracers.lands(e.x, e.h ? 4 : e.y ?? 0, e.z, e.h ? 'hit' : e.y !== undefined ? 'land' : 'sea'); if (e.h) this.effects.explosion(e.x, 4, e.z, 'pop'); else if (e.y !== undefined) this.effects.explosion(e.x, e.y + 2, e.z, 'puff'); else this.effects.splash(e.x, e.z, 0.24); }
   // One of its close-in guns: a stream of tracer that follows the missile
-  warGuard(e) { this.streams.push({ i: e.i, n: e.n, m: e.m, at: new THREE.Vector3(e.x, e.y, e.z), was: null, t: 0, made: 0 }); }
+  warGuard(e) { this.streams.push({ i: e.i, n: e.n, m: e.m, at: new THREE.Vector3(e.x, e.y, e.z), v: null, t: 0, hold: {} }); }
   // Ten rockets against a torpedo: the launcher swings round, they leave one after the other and come down spread out
   warSalvo(e) { this.volleys.push({ ...e, t: 0, gone: 0, shots: Array.from({ length: 10 }, (_, k) => ({ t0: SALVO.ready - 0.25 + k * 0.075, dx: (Math.random() - 0.5) * 44, dz: (Math.random() - 0.5) * 44 })) }); }
   drawVolleys(dt) {
@@ -337,16 +337,11 @@ export class Stage {
   }
   drawFire(dt, flying) {
     this.drawVolleys(dt); this.step = dt; this.drawBursts();
-    const fx = this.effects, r = (k) => (Math.random() - 0.5) * k;
-    this.shells = this.shells.filter((s) => { s.t += dt; const k = s.t / s.T; if (k >= 1) return false; fx.emit('glow', s.x + (s.X - s.x) * k, s.y * (1 - k) + 4.9 * s.t * (s.T - s.t), s.z + (s.Z - s.z) * k, 0, 0, 0, 1.6, 0.09, 0, 1); return true; });
     this.streams = this.streams.filter((s) => {
-      s.t += dt; const m = flying?.find((o) => o.i === s.m); if (m) { (s.was ??= new THREE.Vector3(m.x, m.y, m.z)).copy(s.at); s.at.set(m.x, m.y, m.z); } else if (s.t > 0.4) return false;
+      s.t += dt; const m = flying?.find((o) => o.i === s.m); if (m) { if (dt > 0 && s.seen) { const v = (this.tmp18 ??= new THREE.Vector3()).set(m.x, m.y, m.z).sub(s.at).divideScalar(dt).clampLength(0, 500); if (s.v) s.v.lerp(v, Math.min(1, dt * 9)); else s.v = v.clone(); } s.seen = true; s.at.set(m.x, m.y, m.z); } else if (s.t > 0.4) return false;
       const from = this.objects.get('q' + s.i)?.userData.guard?.(s.at, s.n); if (!from) return false; if (s.t < 0.25) return true; // swinging round
-      const d = from.distanceTo(s.at), T = d / 900, lead = s.was && m && dt > 0 ? T / dt : 0, w = d * 0.02, to = (this.tmp12 ??= new THREE.Vector3()).copy(s.at); if (lead) to.addScaledVector(s.was.sub(s.at), -Math.min(lead, 200));
-      for (const n = (s.t - 0.25) * 130; s.made < n; s.made++) {
-        fx.emit('tracer', from.x, from.y, from.z, (to.x - from.x + r(w)) / T, (to.y - from.y + r(w)) / T, (to.z - from.z + r(w)) / T, 0.8, T * 1.15, 0, 1);
-        if (s.made % 5 === 0) { fx.emit('fire', from.x, from.y, from.z, r(3), r(3), r(3), 1.3, 0.08, 1, 1); fx.emit('smoke', from.x, from.y, from.z, r(3), 1, r(3), 0.8, 1.6, 2, 0.25); }
-      }
+      const to = (this.tmp12 ??= new THREE.Vector3()).copy(s.at); if (s.v) for (let k = 0; k < 2; k++) to.copy(s.at).addScaledVector(s.v, from.distanceTo(to) / GUNS.ciws.speed); // ahead of the missile, where it will be
+      this.tracers.fire('ciws', from, to, { dt, hold: s.hold });
       return s.t < 1.2;
     });
   }
@@ -661,16 +656,11 @@ export class Stage {
     o.userData.haul({ x: me.x - Math.sin(me.h) * c * BUOYHATCH[2], y: me.y + 5.8 - Math.sin(me.p ?? 0) * BUOYHATCH[2], z: me.z + Math.cos(me.h) * c * BUOYHATCH[2] }, b);
   }
   // One helicopter's door gun on another: bursts of tracer
-  doorGun(e) { this.bursts.push({ i: e.i, j: e.j, t: 0, made: 0 }); }
+  doorGun(e) { this.bursts.push({ i: e.i, j: e.j, t: 0, hold: {} }); }
   drawBursts() {
-    const fx = this.effects, r = (k) => (Math.random() - 0.5) * k;
     this.bursts = this.bursts.filter((s) => {
       const a = this.objects.get('A' + s.i), b = this.objects.get('A' + s.j); if (!a?.userData.shoot || !b) return false;
-      const from = a.userData.shoot(b.position, (this.tmp16 ??= new THREE.Vector3())), d = from.distanceTo(b.position), T = d / 420, w = 2 + d * 0.035;
-      for (const n = s.t * 60; s.made < n; s.made++) {
-        fx.emit('tracer', from.x, from.y, from.z, (b.position.x - from.x + r(w)) / T, (b.position.y - from.y + r(w)) / T, (b.position.z - from.z + r(w)) / T, 0.8, T * 1.5, 0, 1); fx.emit('fire', from.x, from.y, from.z, r(2), r(2), r(2), 0.7, 0.06, 1, 1);
-        if (s.made % 4 === 0) fx.emit('smoke', from.x, from.y, from.z, r(2), 1, r(2), 0.4, 1.2, 2, 0.22); if (Math.random() < 0.1) fx.emit('glow', b.position.x + r(3), b.position.y + r(2), b.position.z + r(3), 0, 0, 0, 1.1, 0.07, 0, 1);
-      }
+      this.tracers.fire('door', a.userData.shoot(b.position, (this.tmp16 ??= new THREE.Vector3())), b.position, { dt: this.step ?? 0.016, hold: s.hold });
       s.t += this.step ?? 0.016; return s.t < 1.1;
     });
   }
@@ -883,6 +873,7 @@ export class Stage {
     this.light(); { const n = this.deepNuke, was = n.on ? n.t : -1; n.update(dt, this.camera, this.under); if (n.on) for (const [what, at] of [['strike', n.striking], ['burst', n.surfacing]]) if (was < at && n.t >= at) this.onDeep?.(what, n.at); }
     this.orbital.update(dt, state?.ob, state?.now ?? 0, this.time, this.camera, this.under, { low: 0.3, medium: 0.65, high: 1 }[this.quality] ?? 0.65, fx.blaze(), this.night);
     this.torches.update(dt, this.camera, this.under, (x, z) => waveHeight(x, z, this.time));
+    this.tracers.update(dt, this.camera);
     fx.update(dt, this.renderer.domElement.height, this.camera.fov, this.under, { low: 22, medium: 32, high: 44 }[this.quality] ?? 32);
     this.surf(dt);
   }
