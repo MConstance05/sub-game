@@ -2,11 +2,11 @@
 // graphics card moves them, so thousands cost almost nothing.
 import * as THREE from 'three';
 import { WAVE_SPEED } from './sonar.js';
-import { shared, SEEN, startTide } from './water.js';
+import { shared, SEEN, startTide, clearWaves, SWELL_GLSL } from './water.js';
 import { createCloud } from './nuclear.js';
 import { glows, evening } from './glow.js';
 
-const MAX = 24000;
+const MAX = 40000;
 const KIND = { bubble: 0, spray: 1, smoke: 2, fire: 3, foam: 4, cloud: 5, trail: 6, pocket: 7, soot: 8, glow: 9, sheet: 10, mist: 11, tracer: 12 };
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -46,7 +46,7 @@ export function createEffects(scene, terrain) {
     transparent: true, depthWrite: false, uniforms: shared,
     vertexShader: /* glsl */ `
       attribute vec3 aVel; attribute vec4 aInfo; attribute vec2 aShape; // born, life, size, kind | growth, alpha
-      uniform float uTime, uScale, uUnder; varying float vA, vK, vT, vD, vS, vM, vSoot, vFlat, vFar, vLit; ${SEEN}
+      uniform float uTime, uScale, uUnder; varying float vA, vK, vT, vD, vS, vM, vSoot, vFlat, vFar, vLit, vOver; ${SWELL_GLSL} ${SEEN}
       void main() {
         float age = uTime - aInfo.x, t = age / aInfo.y;
         if (t > 1.0 || age < 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; } // not in use
@@ -83,13 +83,14 @@ export function createEffects(scene, terrain) {
           float wide = aInfo.z * (vK < 0.5 ? 2.7 : 1.0) * (1.0 + aShape.x * t), z = mv.z + min(min(wide * 0.45, 2.2), vD * 0.4);
           vec4 q = projectionMatrix * vec4(mv.xy, z, 1.0); gl_Position.z = q.z / q.w * gl_Position.w;
         }
+        vOver = 9.0; if (vSoot < -0.5 && uUnder < 0.5) { float wide = aInfo.z * (1.0 + aShape.x * t); vOver = (p.y - (uWaves > 0 ? swell(p.xz).x : 0.0)) / wide + 9.0 * (1.0 - smoothstep(5.0, 14.0, wide)); } // mist: how far its middle is above the sea, for its own width. Small puffs, such as splashes of shells, stay as they are
         gl_PointSize = min(aInfo.z * (vK < 0.5 ? 2.7 : 1.0) * (1.0 + aShape.x * t) * uScale / max(vD, 1.0), 460.0);
         vFar = smoothstep(130.0, 30.0, gl_PointSize); // too small to show single bubbles, so it is drawn as churned water
         if (vK < 0.5 || (vK > 4.5 && vK < 5.5) || vK > 6.5) vA *= smoothstep(1.5, 9.0, vD); // nothing pops against the lens
         if (vK > 5.5 && vK < 6.5) { vA *= clamp(gl_PointSize / 1.6, 0.6, 1.0); gl_PointSize = max(gl_PointSize, 1.6); vA *= 0.3 + 0.7 * smoothstep(10.0, 130.0, vD); }
       }`,
     fragmentShader: /* glsl */ `
-      varying float vA, vK, vT, vD, vS, vM, vSoot, vFlat, vFar, vLit; uniform vec3 uFog, uAir; uniform float uFogDensity, uLight, uUnder; uniform sampler2D uNoise, uFizz;
+      varying float vA, vK, vT, vD, vS, vM, vSoot, vFlat, vFar, vLit, vOver; uniform vec3 uFog, uAir; uniform float uFogDensity, uLight, uUnder; uniform sampler2D uNoise, uFizz;
       void main() {
         vec2 q = gl_PointCoord - 0.5; q.y /= vFlat; float d = length(q) * 2.0; if (d > 1.0) discard;
         vec3 c; float a;
@@ -122,7 +123,7 @@ export function createEffects(scene, terrain) {
           a = smoothstep(0.95, 0.15, d + (k - 0.5) * 1.7) * smoothstep(1.0, 0.8, d) * 0.9;
           float lit = smoothstep(-0.5, 0.5, -q.y * 0.95 - q.x * 0.4 + (k - 0.5) * 1.5);
           c = mix(mix(vec3(0.52, 0.55, 0.58), vec3(0.94, 0.93, 0.91), lit), mix(vec3(0.045, 0.042, 0.04), vec3(0.30, 0.28, 0.26), lit) + 0.12 * vT, max(0.0, vSoot));
-          if (vSoot < -0.5) { a *= smoothstep(0.22, 0.62, k + 0.25 * (1.0 - d)); c = mix(vec3(0.68, 0.78, 0.84), vec3(0.97, 0.99, 1.0), lit); }
+          if (vSoot < -0.5) { a *= smoothstep(0.22, 0.62, k + 0.25 * (1.0 - d)) * smoothstep(0.02, 0.38, vOver - q.y + (k - 0.5) * 0.25); /* it thins out towards the water instead of being cut by it */ c = mix(vec3(0.68, 0.78, 0.84), vec3(0.97, 0.99, 1.0), lit); }
         }
         else if (vK < 3.5) { // fire: torn tongues, white-hot at first, ending as soot
           float n = texture2D(uNoise, gl_PointCoord * 0.3 + vec2(vS * 7.0, vT * 0.35)).r, n2 = texture2D(uNoise, gl_PointCoord * 0.75 + vec2(vT * 0.5, vS * 3.0)).r, k = n * 0.65 + n2 * 0.35;
@@ -235,9 +236,10 @@ export function createEffects(scene, terrain) {
   }
   // A fixed set of lights, because adding lights later makes every material recompile
   const lamps = Array.from({ length: 2 }, () => { const l = new THREE.PointLight(0xffd9a0, 0, 500, 1.2); scene.add(l); return l; });
-  let lamp = 0;
+  let lamp = 0; const at = new THREE.Vector3(), suns = new Set(); // suns: the light of each nuclear blast on the sea
   function flash(x, y, z, power, time, color = 0xffd9a0) {
-    const l = lamps[lamp++ % lamps.length];
+    const eye = shared.uEye.value, felt = (p, q) => q / (1 + p.distanceToSquared(eye) / 1e5); let l = lamps[lamp++ % lamps.length];
+    if (l.intensity > 0) { const now = lamps.map((o) => felt(o.position, o.intensity)), weak = now[0] <= now[1] ? 0 : 1; if (now[weak] > felt(at.set(x, y, z), power)) return; l = lamps[weak]; } // both are taken: the one that matters least goes out
     l.position.set(x, y, z); l.color.set(color);
     const mine = {}; l.userData.owner = mine;
     if (y < 0 && power > 5000) shared.uFlare.value.set(x, y, z, 0); // a blast lights up the water around it
@@ -260,10 +262,11 @@ export function createEffects(scene, terrain) {
   const cloud = createCloud(scene, terrain);
   // A nuclear burst on the surface: a blinding flash, a cloud that climbs and rolls over into a cap (nuclear.js), a wall of mist racing out across the sea, and a shock that goes down into the water
   function nuclear(x, y, z) {
-    const ring = (n, make) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28; make(Math.cos(a), Math.sin(a), Math.random()); } }, top = Math.max(y, 0);
+    const eye = shared.uEye.value, share = Math.hypot(x - eye.x, z - eye.z) > 2600 ? 0.6 : 1; // from the far side fewer specks do
+    const ring = (n, make) => { for (let i = 0; i < n * share; i++) { const a = Math.random() * 6.28; make(Math.cos(a), Math.sin(a), Math.random()); } }, top = Math.max(y, 0);
     flash(x, top + 60, z, 400000, 3.5, 0xfff0d6);
-    const mine = shared.uFlare.value, own = (nuclear.last = {}); // the light reaches far down
-    live.push({ t: 0, time: 5, step: (t) => { if (nuclear.last === own) mine.set(x, -8, z, 14 * (1 - t) ** 3); }, end: () => { if (nuclear.last === own) mine.w = 0; } });
+    const sun = { x, z, w: 0 }; suns.add(sun); // the light reaches far down
+    live.push({ t: 0, time: 5, step: (t) => { sun.w = 14 * (1 - t) ** 3; }, end: () => { suns.delete(sun); shared.uFlare.value.w = 0; } });
     shell(x, -2, z, 0xbfe6f0, { radius: 1500, time: 1.6, start: 20, power: 7, strength: 0.2, ease: 0.9 });
     cloud.start(x, top, z);
     if (y < 1) startTide(x, z);
@@ -279,13 +282,7 @@ export function createEffects(scene, terrain) {
 
   return {
     emit, burst, foamPatch, flash,
-    // A deep nuclear blast while a nearer one is being drawn: light and a cloud of bubbles down there, and after `wait` seconds the water it throws up
-    deepAway(x, y, z, wait) {
-      flash(x, y, z, 260000, 2.5, 0xd8ecff); burst('bubble', 420, x, y, z, 110, 7, 7, { growth: 1.4, alpha: 0.8, spread: 50 });
-      live.push({ t: 0, time: Math.max(0.1, wait), step() {}, end() {
-        for (let i = 0; i < 420; i++) { const a = Math.random() * 6.28, q = Math.random(), c = Math.cos(a), s = Math.sin(a); emit('spray', x + c * 60 * q, 0, z + s * 60 * q, c * rand(4, 45), rand(40, 140) * (1 - 0.6 * q), s * rand(4, 45), rand(3, 8), rand(4, 8), 1.4, 0.3); if (i % 2) emit('mist', x + c * 30, 6, z + s * 30, c * rand(60, 260), rand(4, 40), s * rand(60, 260), rand(20, 55), rand(6, 13), 1.6, 0.4); }
-      } });
-    },
+    cloudAt: (x, y, z, age) => cloud.start(x, y, z, age), warm: (renderer, camera) => cloud.warm(renderer, camera),
     // Everything within r metres is gone: the cavity of a deep blast has swallowed it
     swallow(x, y, z, r) { for (let i = 0; i < MAX; i++) if (Math.hypot(pos.getX(i) - x, pos.getY(i) - y, pos.getZ(i) - z) < r) info.setY(i, 0.001); whole = true; count = Math.max(count, 1); if (first < 0) first = 0; },
     samples: () => [shellMaterial(0xffffff, 1, 1), gasMaterial()].map((m) => new THREE.Mesh(ball, m)).concat(cloud.samples()), // see warm.js
@@ -400,17 +397,18 @@ export function createEffects(scene, terrain) {
       for (let i = 0; i < 34; i++) { const k = Math.random(); emit('fire', x + dx * k * 7, y + k * 0.8, z + dz * k * 7, dx * 34 * k + rand(-3, 3), rand(-2, 4), dz * 34 * k + rand(-3, 3), rand(1.6, 3.4) * (1.1 - k * 0.6), rand(0.1, 0.26), 1.2, 1); }
     },
     ping(x, y, z, own, reach = 1300) { shell(x, y, z, own === 'whale' ? 0x9fe8d8 : own ? 0x8fd0ff : 0xff6a4a, { radius: reach, time: reach / WAVE_SPEED, start: 8, power: 4, strength: own ? 0.24 : 0.42 }); },
-    update(dt, height, fov, under, steps) {
-      cloud.update(dt, under, steps); embers.visible = evening();
+    update(dt, height, fov, under, steps, eye) {
+      cloud.update(dt, under, steps, eye); embers.visible = evening();
       shared.uScale.value = height / (2 * Math.tan((fov * Math.PI) / 360));
       for (let i = live.length - 1; i >= 0; i--) {
         const f = live[i];
         f.t += dt / f.time;
         if (f.t >= 1) { f.end(); live.splice(i, 1); } else f.step(f.t);
       }
+      if (suns.size) { let best = null, most = -1; for (const s of suns) { const k = s.w / (1 + ((s.x - eye.x) ** 2 + (s.z - eye.z) ** 2) / 4e5); if (k > most) { most = k; best = s; } } shared.uFlare.value.set(best.x, -8, best.z, best.w); }
       flush();
     },
     blaze: () => cloud.light(),
-    clear() { cloud.clear(); shared.uTide.value.w = -1; for (const f of live) f.end(); live.length = 0; for (let i = 0; i < MAX; i++) info.setX(i, -1e6); info.clearUpdateRanges(); info.needsUpdate = true; first = -1; count = 0; whole = true; },
+    clear() { cloud.clear(); clearWaves(); for (const f of live) f.end(); live.length = 0; suns.clear(); for (let i = 0; i < MAX; i++) info.setX(i, -1e6); info.clearUpdateRanges(); info.needsUpdate = true; first = -1; count = 0; whole = true; },
   };
 }

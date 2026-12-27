@@ -14,6 +14,7 @@ import { createTowed, createBait, createTether } from './guards.js';
 import { createArray } from './array.js';
 import { createMine } from './mine.js';
 import { createDecoy } from './decoy.js';
+import { warmWaves } from './water.js';
 
 const hurtShip = () => { const o = createShip(); o.userData.damage({ i: 0, ht: [[14, -5, 0, 7, 0], [0, 12, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); return o; }; // holes, the inside and both halves
 const warships = () => { if (!warshipReady()) return []; const a = createWarship(), b = createWarship(); a.userData.animate(0, {}, 0); b.userData.damage({ i: 0, ht: [[10, -3, 0, 6, 0], [0, 12, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); return [a, b]; };
@@ -49,7 +50,7 @@ export function createWarmUp({ renderer, scene, camera, ocean, effects, echoes, 
     spare.traverse((o) => { o.visible = true; });
     const things = []; spare.traverse((o) => { if (o.material) things.push(o); }); scene.traverse((o) => { if (o.material && !shown.has(o)) things.push(o); });
     waiting = [...new Set(things.flatMap((o) => o.material))];
-    await Promise.all([renderer.compileAsync(spare, camera, scene), renderer.compileAsync(scene, camera), deepNuke.warm(renderer, camera), orbital.warm(renderer, camera)]);
+    await Promise.all([renderer.compileAsync(spare, camera, scene), renderer.compileAsync(scene, camera), effects.warm(renderer, camera), warmWaves(renderer), deepNuke.warm(renderer, camera), orbital.warm(renderer, camera)]);
     const seen = new Set();
     queue = things.filter((o) => { const key = o.geometry.uuid + [].concat(o.material).map((m) => m.uuid); return !seen.has(key) && seen.add(key); });
     all = queue.length || 1;
