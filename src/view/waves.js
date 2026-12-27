@@ -4,10 +4,10 @@
 // costs the same however many waves there are.
 import * as THREE from 'three';
 import { TIDE, WORLD, tideAt } from '../sim/constants.js';
-import { CELLS, MERGE, merged, waveField, wayTo } from '../sim/waves.js';
+import { CELLS, CHOP, ECHO, ECHOES, MERGE, echoStep, merged, shoreAt, waveField, wayTo } from '../sim/waves.js';
 import { shared, closeNet } from './water.js';
 
-const WAVES = 16, BEYOND = 1300; // how many at once, and how far past the edge of the terrain the map goes
+const BLASTS = 16, WAVES = BLASTS + ECHOES, BEYOND = 1300; // how many at once, with places kept for what the shores throw back, and how far past the edge of the terrain the map goes
 const N = (v) => v.toFixed(1);
 
 // As tideAt in constants.js. env: how much foam it has, on the crest and lying behind it
@@ -43,13 +43,13 @@ function greatRaw(r, a, age) { // as in the shader
 }
 
 // ---- which waves there are ------------------------------------------------
-const list = [], free = Array.from({ length: WAVES }, (_, i) => i), layers = new Uint16Array(CELLS * CELLS * 4 * WAVES);
+const list = [], free = Array.from({ length: BLASTS }, (_, i) => i), spare = Array.from({ length: ECHOES }, (_, i) => BLASTS + i), layers = new Uint16Array(CELLS * CELLS * 4 * WAVES);
 const fields = new THREE.DataArrayTexture(layers, CELLS, CELLS, WAVES); Object.assign(fields, { format: THREE.RGBAFormat, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); fields.needsUpdate = true;
 const target = new THREE.WebGLRenderTarget(8, 8, { count: 2, type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false }); target.textures[1].type = THREE.UnsignedByteType;
 export const waveUniforms = {
   uWaves: { value: 0 }, // how many
   uWaveAt: { value: Array.from({ length: WAVES }, () => new THREE.Vector4()) }, // where and when each began, and its size: 0 for a great wave
-  uWaveTo: { value: Array.from({ length: WAVES }, () => new THREE.Vector2()) }, // its place in uFields, and whether islands are in its way
+  uWaveTo: { value: Array.from({ length: WAVES }, () => new THREE.Vector2()) }, // its place in uFields, 1 if islands are in its way, 2 for what a shore threw back
   uFields: { value: fields }, uSea: { value: target.textures[0] }, uCrests: { value: target.textures[1] },
   uSeaSpan: { value: new THREE.Vector4(9800, 7200, 6.4, 0) }, // width of the map and of the terrain, metres to a pixel
 };
@@ -60,42 +60,48 @@ export const rolling = () => greats > 0; // whether a great wave is under way
 export const crestOf = (w, t) => (w.size ? TIDE.from + TIDE.speed * (t - w.t0) : GREAT.from + GREAT.speed * (t - w.t0));
 export const wayOf = (w, x, z) => wayTo(w.field, w.x, w.z, x, z);
 function start(x, z, size, age) {
-  if (!free.length) drop(list.reduce((a, b) => (b.end < a.end ? b : a))); // the one that is nearly over makes room
+  if (!free.length) drop(list.filter((w) => !w.of).reduce((a, b) => (b.end < a.end ? b : a))); // the one that is nearly over makes room
   const t0 = shared.uTime.value - age, field = terrain ? waveField(terrain, x, z) : null;
   list.push({ n: order++, x, z, size, t0, slot: free.pop(), field, sent: false, end: t0 + (size ? (TIDE.reach * size - TIDE.from) / TIDE.speed : (GREAT.reach - GREAT.from) / GREAT.speed) }); tell();
 }
-const drop = (w) => { list.splice(list.indexOf(w), 1); free.push(w.slot); };
+const drop = (w) => { list.splice(list.indexOf(w), 1); (w.of ? spare : free).push(w.slot); const back = list.find((q) => q.of === w); if (back) drop(back); };
 function tell() {
   const u = waveUniforms; u.uWaves.value = list.length; greats = 0;
-  list.forEach((w, i) => { u.uWaveAt.value[i].set(w.x, w.z, w.t0, w.size); u.uWaveTo.value[i].set(w.slot, +w.sent); if (!w.size) greats++; });
+  list.forEach((w, i) => { u.uWaveAt.value[i].set(w.x, w.z, w.t0, w.size); u.uWaveTo.value[i].set(w.slot, w.sent ? (w.of ? 2 : 1) : 0); if (!w.size) greats++; });
 }
 export const startTide = (x, z, size = 1, age = 0) => start(x, z, size, age);
 export const startGreat = (x, z, age = 0) => start(x, z, 0, age);
-export function clearWaves() { for (const w of [...list]) drop(w); tell(); }
+export function clearWaves() { while (list.length) drop(list[0]); tell(); }
 
-// Every place on a shore, once, at the moment the wave runs into it: [metres the wave has come, x, z, how much of it is left, the way it runs there]
+// Every place on a shore, once, at the moment the wave runs into it: [metres the wave has come, x, z, how much of it is left, the way it runs there, 0 for a beach to 1 for a cliff]
 const shores = new WeakMap(), NONE = [];
 function shoreOf(t) {
   const key = t.data ?? t; if (shores.has(key)) return shores.get(key); const h = (WORLD.half * 2) / (CELLS - 1), all = [], at = (i, j) => t.heightAt(i * h - WORLD.half, j * h - WORLD.half);
-  for (let j = 1; j < CELLS - 1; j++) for (let i = 1; i < CELLS - 1; i++) { if (at(i, j) > 0) continue; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (at(i + a, j + b) > 0) { let lo = 0, hi = 1; for (let k = 0; k < 5; k++) { const m = (lo + hi) / 2; if (at(i + a * m, j + b * m) > 0) hi = m; else lo = m; } all.push([(i + a * lo) * h - WORLD.half, (j + b * lo) * h - WORLD.half]); } }
+  for (let j = 1; j < CELLS - 1; j++) for (let i = 1; i < CELLS - 1; i++) { if (at(i, j) > 0) continue; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (at(i + a, j + b) > 0) { let lo = 0, hi = 1; for (let k = 0; k < 5; k++) { const m = (lo + hi) / 2; if (at(i + a * m, j + b * m) > 0) hi = m; else lo = m; } const x = (i + a * lo) * h - WORLD.half, z = (j + b * lo) * h - WORLD.half; all.push([x, z, shoreAt(t, x, z)[0] / ECHO.most]); } }
   shores.set(key, all); return all;
 }
 export function landfalls(w, R) {
-  if (!w.sent) return NONE; if (!w.shore) { w.shore = shoreOf(terrain).map(([x, z]) => { const o = wayOf(w, x, z); return [o.r, x, z, o.k, o.x, o.z]; }).sort((a, b) => a[0] - b[0]); w.met = 0; while (w.shore[w.met]?.[0] < R - 60) w.met++; }
+  if (!w.sent) return NONE; if (!w.shore) { w.shore = (w.of ? [] : shoreOf(terrain)).map(([x, z, steep]) => { const o = wayOf(w, x, z); return [o.r, x, z, o.k, o.x, o.z, steep]; }).sort((a, b) => a[0] - b[0]); w.met = 0; while (w.shore[w.met]?.[0] < R - 60) w.met++; }
   const from = w.met; while (w.shore[w.met]?.[0] <= R) w.met++; return from === w.met ? NONE : w.shore.slice(from, w.met);
 }
 
 // ---- how high the sea stands, for whatever floats on it ---------------------
+// Short, steep peaks where waves cross: each wave has ripples running with it, and only where two sets of them meet does the water jump up. As in the map
+const RIPPLE = (Math.PI * 2) / CHOP.long, PACE = Math.sqrt(9.8 * RIPPLE);
+const chop = (c1, c2, most) => { const v = most > 0.2 ? (CHOP.high * (c1 * c1 - c2) * 0.5) / most : 0; return v / (1 + Math.abs(v) / CHOP.most); };
+const steepness = (w, r, age) => { const gone = crestOf(w, w.t0 + age) - r; return (w.size ? TIDE.high * w.size * Math.max(0, tallAt(crestOf(w, w.t0 + age), age, w.size)) : GREAT.high * 0.45 * sst(0, 5.5, age) * Math.exp(-Math.max(0, r + gone - 230) / 1000)) * (gone > 0 ? Math.exp(-gone / 130) : Math.exp(-((gone / 45) ** 2))); };
+const tallAt = (R, age, size) => { const left = 1 - R / (TIDE.reach * size); return left <= 0 ? 0 : Math.min(1, age / (size > 1 ? 5 : 1.5)) ** size * Math.exp(-R / (1100 * size)) * Math.min(1, left * 4); };
 const sum = { h: 0, g: 0, x: 0, z: 0 };
 function swellRaw(x, z, t) {
-  let most = 0, up = 0, down = 0, gMost = 0, gUp = 0, gDown = 0, px = 0, pz = 0, pMost = 0, pUp = 0;
+  let most = 0, up = 0, down = 0, gMost = 0, gUp = 0, gDown = 0, px = 0, pz = 0, pMost = 0, pUp = 0, c1 = 0, c2 = 0, cMost = 0;
   for (const w of list) {
     const age = t - w.t0; if (age <= 0 || t > w.end) continue; const o = wayTo(w.field, w.x, w.z, x, z); let h;
     if (w.size) h = tideAt(o.r, age, w.size) * o.k;
     else { const g = greatRaw(o.r, Math.atan2(z - w.z, x - w.x), age), p = g.push * o.k; h = g.h * o.k; gMost = Math.max(gMost, h); if (h > 0) gUp += h; else gDown += h; px += o.x * p; pz += o.z * p; pUp += p; pMost = Math.max(pMost, p); }
     most = Math.max(most, h); if (h > 0) up += h; else down += h;
+    { const e = steepness(w, o.r, age) * o.k, c = e * Math.cos(o.r * RIPPLE - t * PACE); c1 += c; c2 += c * c; cMost = Math.max(cMost, e); }
   }
-  const k = pUp > pMost ? merged(pMost, pUp) / pUp : 1; sum.h = merged(most, up) + down; sum.g = merged(gMost, gUp) + gDown; sum.x = px * k; sum.z = pz * k; return sum;
+  const k = pUp > pMost ? merged(pMost, pUp) / pUp : 1; sum.h = merged(most, up) + down + chop(c1, c2, cMost); sum.g = merged(gMost, gUp) + gDown; sum.x = px * k; sum.z = pz * k; return sum;
 }
 const swell = { h: 0, g: 0, x: 0, z: 0 };
 // h: how high all of them lift the sea at x, z, g: the great ones alone, x, z: how far they have carried the water that is there now
@@ -126,7 +132,7 @@ const painter = new THREE.ShaderMaterial({
   fragmentShader: /* glsl */ `in vec2 vAt; layout(location = 0) out vec4 oSea; layout(location = 1) out vec4 oCrests; uniform float uTime; ${LIST_GLSL} ${TIDAL} ${GREAT_GLSL}
     float both(float most, float all) { return most <= 0.0 ? 0.0 : most * (1.0 + ${MERGE.toFixed(2)} * (1.0 - exp(-(all - most) / (${MERGE.toFixed(2)} * most)))); } // as merged() in the rules
     void main() {
-      vec2 p = vAt * uSeaSpan.x * 0.5, push = vec2(0.0), best = vec2(0.0), next = vec2(0.0), id = vec2(0.0); vec3 H = vec3(0.0), L = vec3(0.0), P = vec3(0.0); // each the highest, the sum of what is up, the sum of what is down
+      vec2 p = vAt * uSeaSpan.x * 0.5, push = vec2(0.0), best = vec2(0.0), next = vec2(0.0), id = vec2(0.0); vec3 H = vec3(0.0), L = vec3(0.0), P = vec3(0.0), C = vec3(0.0); // each the highest, the sum of what is up, the sum of what is down. C: the ripples, see chop()
       for (int i = 0; i < WAVES; i++) {
         if (i >= uWaves) break; vec4 A = uWaveAt[i]; vec2 o = p - A.xy; float r = max(length(o), 1.0), age = uTime - A.z, h, env; if (age <= 0.0) continue; bool isTide = A.w > 0.0;
         float R = isTide ? ${N(TIDE.from)} + ${N(TIDE.speed)} * age : ${G.from} + ${G.speed} * age; if (r > R + (isTide ? ${N(TIDE.width * 3)} * A.w : 460.0)) continue; // it has not got here yet
@@ -134,9 +140,11 @@ const painter = new THREE.ShaderMaterial({
         if (isTide) { h = tide(w, age, A.w) * F.y; env = tideTall(R, age, A.w) * F.y * (gone > 0.0 ? exp(-gone / 260.0) : exp(-pow(abs(gone / (30.0 * A.w)), 2.0))); if (env > best.x) { next.x = best.x; best.x = env; id.x = float(i + 1); } else next.x = max(next.x, env); }
         else { vec3 g = great(o * (w / r), age); h = g.x * F.y; float q = g.y * F.y; push += F.zw * q; P = vec3(max(P.x, q), P.y + q, 0.0); L = vec3(max(L.x, h), L.y + max(h, 0.0), L.z + min(h, 0.0)); env = greatTall(age) / ${G.high} * F.y * (g.z < 0.0 ? exp(g.z / 210.0) : exp(-pow(abs(g.z / 70.0), 2.0))); if (env > best.y) { next.y = best.y; best.y = env; id.y = float(i + 1); } else next.y = max(next.y, env); }
         H = vec3(max(H.x, h), H.y + max(h, 0.0), H.z + min(h, 0.0));
+        float e = F.y * (isTide ? ${N(TIDE.high)} * A.w * tideTall(R, age, A.w) : ${N(GREAT.high * 0.45)} * smoothstep(0.0, 5.5, age) * exp(-max(0.0, R - 230.0) / 1000.0)) * (gone > 0.0 ? exp(-gone / 130.0) : exp(-pow(abs(gone / 45.0), 2.0))), c = e * cos(w * ${RIPPLE.toFixed(6)} - uTime * ${PACE.toFixed(6)}); C = vec3(C.x + c, C.y + c * c, max(C.z, e));
       }
       float edge = smoothstep(1.0, 0.94, max(abs(vAt.x), abs(vAt.y))); vec2 sure = (best - next) / max(best, 1e-4);
-      oSea = vec4(both(H.x, H.y) + H.z, push * (P.y > P.x ? both(P.x, P.y) / P.y : 1.0), (both(L.x, L.y) + L.z) / ${G.high}) * edge; oCrests = vec4(id.x / 255.0, sure.x, id.y / 255.0, sure.y);
+      float chop = C.z > 0.2 ? ${CHOP.high.toFixed(2)} * (C.x * C.x - C.y) * 0.5 / C.z : 0.0; chop /= 1.0 + abs(chop) / ${N(CHOP.most)};
+      oSea = vec4(both(H.x, H.y) + H.z + chop, push * (P.y > P.x ? both(P.x, P.y) / P.y : 1.0), (both(L.x, L.y) + L.z) / ${G.high}) * edge; oCrests = vec4(id.x / 255.0, sure.x, id.y / 255.0, sure.y);
     }`,
 });
 const scene = new THREE.Scene(), eye = new THREE.Camera(), sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), painter); sheet.frustumCulled = false; scene.add(sheet);
@@ -149,7 +157,10 @@ export function moveWaves(time) {
   const over = list.filter((w) => time > w.end); for (const w of over) drop(w);
   const wait = list.filter((w) => w.field && !w.sent), some = wait.slice(0, Math.ceil(wait.length / 3)); // more at a time when many went off together
   for (const w of some) if (w.field.done) send(w); else w.field.step(1500);
-  if (over.length || some.length) tell();
+  // What the shores throw back comes last. It is a wave like the others, with the blast it came from in `of`
+  const next = wait.length ? null : list.find((w) => w.field && !w.of && w.echo !== null && !w.back);
+  if (next) { echoStep(terrain, next, list.filter((w) => w.echo).length, 1500); if (next.echo?.done && spare.length) { const { x, z, size, t0, end } = next, w = (next.back = { n: order++, x, z, size, t0, end, slot: spare.pop(), field: next.echo, sent: false, of: next, echo: null }); send(w); list.push(w); } }
+  if (over.length || some.length || next?.back) tell();
 }
 // Before the sea is drawn. sharp: 1, or less on a slow computer
 export function drawWaves(renderer, time, sharp = 1) {
