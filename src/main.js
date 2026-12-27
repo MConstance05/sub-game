@@ -51,7 +51,7 @@ const play = { thr: 2, lock: null, suggest: null, chase: null, kill: null, scan:
 const CONTROLS = [
   ['W S', 'Speed up, slow down'], ['A D', 'Steer'], ['Space C', 'Rise, dive (hold)'], ['Mouse', 'Look and aim'], ['Wheel', 'Camera distance'], ['Right button', 'Zoom in. Near the surface with Tomahawks loaded, it raises the view and puts a ring on the sea: click to fire at that spot'],
   ['Click or 1', 'Fire a torpedo at the locked target, or at the point under your cursor, up or down, if none is locked'], ['Tab', `Step through what the torpedo tubes hold: torpedoes, Tomahawks or Needles. Changing takes as long as a reload. A Needle is a rocket torpedo, more than twice as fast, that runs dead straight and can't home. A Tomahawk can be fired from ${TOMAHAWK.deepest} m or shallower: its capsule climbs to the surface, then the missile flies to the locked target. With none locked, pick a spot on the map. On the way it locks on to a surfaced enemy within ${TOMAHAWK.seeSurfaced} m, or one at periscope depth within ${TOMAHAWK.seeMast} m, but never a deeper one`], ['2', 'Launch a cruise missile at the locked target. With none locked, pick a spot on the map: near it, the missile homes in on a surfaced boat or one at periscope depth'], ['3', `Drop a decoy. Two are ready at a time, ${DECOY.gap} seconds apart. ${DECOY.reload} seconds after the last one you have two again`], ['4', 'Launch the SeaScan drone, then switch between it and your submarine. It follows your cursor, and keeps watch when you leave it'], ['N', 'Make the SeaScan sound like a submarine, to lure enemies. It then sails like one, slowly: steer it with W S, A D, Space and C. Left alone it holds its course and depth. It finds nothing meanwhile'], ['5', 'Drop a sonar mine. It hangs where you leave it, pings when an enemy comes in range and explodes if they get really close'], ['6', 'Fire an anti-missile missile at the closest missile heading for you'], ['Z', 'Turn auto fire for anti-missile missiles on or off'], ['7', `Canister launcher, on the surface only: ${ROCKETS.count} explosive canisters at the locked target, or at a spot you pick on the map, ${ROCKETS.minRange} to ${ROCKETS.maxRange} m away`], ['8', 'Aim an SLBM on the map, then click to launch it. Press 8 again to call it off before it leaves'], ['9', 'The same with the missile that goes off deep under water'], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to the target you look at, or to the next one you know of. Shift and X goes back. A click on the large map also picks a target'], ['V', 'Ride along with your torpedoes, missiles and anti-missile missiles, newest first, then your aircraft and mines. The mouse looks around an aircraft or a mine, and the wheel moves closer to an aircraft or further off. Also skips the kill cam'], ['← → ↑ ↓', `Steer the torpedo you are watching, while its guidance wire holds. On the large map, the right button sends it to a spot. Otherwise they steer your submarine`], ['← →', 'After you are sunk, switch between the players you watch'], ['E', 'Straight back to your submarine from any other view'],
-  ['R', `Release a radio buoy, from ${BUOY.deepest} m or shallower and at ${Math.round(BUOY.fastest / KNOT)} knots or slower. It stays joined to you by a ${BUOY.cable} m cable, which breaks if you go further or faster. Aircraft can be called while it works, or without one at periscope depth or shallower`], ['0', 'Call the radar plane to your buoy'], ['J', 'Call the submarine-hunting helicopter to a spot on the map. While it is flying, J again moves it to another spot'], ['I', 'Strike plan: give your cruise missiles and SLBMs their targets on the map, then launch them all with Enter'], ['Shift with K', 'Automatic surface-to-air missiles on or off'], ['K', `Fire a surface-to-air missile at an enemy aircraft you can see, from ${SAM.depth} m or shallower`],
+  ['R', `Release a radio buoy, from ${BUOY.deepest} m or shallower and at ${Math.round(BUOY.fastest / KNOT)} knots or slower. It stays joined to you by a ${BUOY.cable} m cable, which breaks if you go further or faster. Aircraft can be called while it works, or without one at periscope depth or shallower`], ['0', 'Call the radar plane to your buoy'], ['J', 'Call the submarine-hunting helicopter to a spot on the map. While it is flying, J again moves it to another spot'], ['I', 'Strike plan: give your cruise missiles and SLBMs their targets on the map, then launch them all with Enter. Click an enemy you have found, or press L for the locked target, and they follow it until they leave'], ['Shift with K', 'Automatic surface-to-air missiles on or off'], ['K', `Fire a surface-to-air missile at an enemy aircraft you can see, from ${SAM.depth} m or shallower`],
   ['P', `Switch between the view above and below the water, at ${SUB.periscopeDepth} m or shallower`], ['F', 'Active sonar ping'], ['Q', 'Silent running on or off'], ['H', `Towed sonar array out or in. Pressing it again while the array is coming in cuts it loose`], ['⇧ Space', 'Shift with Space, emergency surface. Blows the ballast tanks, and the submarine shoots up'], ['⇧ C', `Shift with C, emergency dive. Floods the ballast tanks and sinks fast to ${PLUNGE.depth} m, or to a safe depth above a nearer sea floor. The same again, or Space, levels off sooner`], ['M', 'Large map. The wheel zooms, and holding the wheel button moves the map. To send the SeaScan, switch it on with 4 or the button on the map, then click where it should go. Hold Shift and click several places to give it a route'], ['Ctrl', 'Hold it to free the cursor, so you can click the buttons, the speeds and the map. Let go to look around again. Ctrl with W closes the browser tab, which only full screen can prevent in Chrome and Edge. Elsewhere the browser asks first'], ['G', 'Full screen on or off'], ['Esc', 'Menu'],
 ];
 const controlsHtml = () => `<dl class="controls">${CONTROLS.map(([k, v]) => `<div><dt>${k.split(' ').length <= 2 && !/button|Mouse|Wheel/.test(k) ? k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('') : `<kbd>${k}</kbd>`}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
@@ -70,7 +70,7 @@ const TIPS = `<ul class="tips">
   <li><b>Hide.</b> Mountains, canyons and the thermal layer at ${WORLD.layerDepth} m all block sonar. Creeping within ${COVER.floor} m of the sea floor at 1/3 speed or slower also makes you harder to hear and to ping. A small mountain symbol by your hull bar shows when terrain hides you. Stop the engine there and it glows: torpedoes that have not locked onto you yet will pass you by.</li>
   <li><b>A ping gives exact positions,</b> which you need to lock a target. It finds everyone nearby and lights up the sea floor, but shows everyone where you are. A submarine also throws a dark shadow across the lit sea floor behind it, so look for shapes that don't belong there. It gets darker the deeper you go, and by 300 m a ping is the only way to see.</li>
   <li><b>Come up for a satellite report.</b> Hold at ${SUB.periscopeDepth} m or shallower for ${SATELLITE.time} seconds to see roughly where everyone is, except submarines running silent below ${QUIET.unseen} m. Your mast can be spotted from ${(SATELLITE.spotRange / 1000).toFixed(1)} km.</li>
-  <li><b>Plan a strike.</b> Press I and click on the map to give each cruise missile and SLBM a target: 2, 8 and 9 pick which kind the next click places. Then press Enter at ${SUB.missileDepth} m or shallower and it all leaves by itself. With Together on, the cruise missiles wait until the bay doors stand open, so that everything leaves at about the same time. Go deeper than ${ICBM.abort} m and the strike ends. What has not left stays on board.</li>
+  <li><b>Plan a strike.</b> Press I and click on the map to give each cruise missile and SLBM a target: 2, 8 and 9 pick which kind the next click places. Click an enemy you have found, or press L for the locked target, and the missile follows it until it leaves. If contact is lost before that, it goes to where the target was last seen. Then press Enter at ${SUB.missileDepth} m or shallower and it all leaves by itself. With Together on, the cruise missiles wait until the bay doors stand open, so that everything leaves at about the same time. Go deeper than ${ICBM.abort} m and the strike ends. What has not left stays on board.</li>
   <li><b>Missiles</b> need you at ${SUB.missileDepth} m or shallower, and the launch gives you away. They explode if an island is in the way.</li>
   <li><b>Needles</b> are rocket torpedoes. Press Tab until they load. They leave little time to react, but they are deaf: they run dead straight to where you aimed and decoys mean nothing to them. With a target locked, the game aims ahead of it for you. To dodge one, change course or depth as soon as you hear it.</li>
   <li><b>Limited torpedoes</b> is a setting of the match. Then every captain chooses beforehand how many torpedoes, Tomahawks and Needles to take, up to ${RACKS.most} together. What is left shows above the torpedo button. Every round starts with a full load.</li>
@@ -349,7 +349,7 @@ function onMessage(m) {
       if (!round) break;
       if (m.me) boundless(m.me); interp.push(m, performance.now() / 1000);
       if (play.fresh && m.me) { play.fresh = false; stage.view.side = 0; stage.view.yaw = m.me.h; play.thr = m.me.thr; }
-      noteContacts(m);
+      noteContacts(m); planFollow(m.now);
       break;
     case 'ev': if (round) onEvent(m.ev); break;
     case 'roundEnd': {
@@ -707,7 +707,7 @@ function onEvent(e) {
       } else { hud.note(`${{ missile: 'Missile', icbm: 'SLBM', deep: 'Deep SLBM', rocket: 'Canister', tide: 'Tidal wave', orbital: 'Orbital strike', mine: 'Mine' }[e.k] ?? 'Torpedo'} hit: ${e.d}%${e.broken.length ? `<small>${e.broken.map((k) => NAMES[k]).join(', ')} damaged</small>` : ''}`, 'ribbons', 5000, 'good'); sound.good(); }
       break;
     case 'sunk': {
-      play.sunk.add(e.id); stage.echoes.drop(e.id); play.contacts.delete(e.id);
+      play.sunk.add(e.id); stage.echoes.drop(e.id); play.contacts.delete(e.id); planSunk(e.ship ? `f${e.ship}` : e.id);
       const boat = e.ship ? 'Destroyer' : 'Submarine';
       const mineSunk = e.id === meId, wreck = { x: e.x, y: e.y, z: e.z, h: e.h, p: e.p, r: e.r, v: e.v, sc: e.sc, k: e.k }, key = mineSunk ? 'me' : `s${e.id}`;
       if (e.ship) { if (mineSunk) stage.shake = 1.5; } else if (e.crushed) {
@@ -978,7 +978,7 @@ function planMap() {
   const me = helm(); if (!me) return;
   if (hud.strike === 'plan') { hud.toggleMap(); return; }
   rideDrone(false); play.chase = null; if (!hud.bigMap) hud.toggleMap(me);
-  hud.scanOn = false; hud.strike = 'plan'; hud.off = round.off ?? []; hud.planNo = planNo; if (barred('Digit2') && hud.plan.kind === 'm') hud.plan.kind = 'n'; sound.click();
+  hud.scanOn = false; hud.strike = 'plan'; hud.off = round.off ?? []; hud.planNo = planNo; hud.planOn = knownOnMap; hud.planTarget = () => { const c = play.contacts.get(play.lock); return c ? contactName(c) : null; }; hud.nameOf = contactName; if (barred('Digit2') && hud.plan.kind === 'm') hud.plan.kind = 'n'; sound.click();
 }
 const freshPlan = () => ({ shots: [], sync: true, kind: 'm' });
 const planned = (k) => hud.plan.shots.filter((q) => q.k === k).length;
@@ -987,7 +987,9 @@ function planNo(k, x, z, ship) {
   const me = helm(); if (!me) return null;
   const left = { m: me.ms, n: me.ib, d: me.ud }[k]; if (left <= 0) return k === 'm' ? 'No cruise missiles left' : 'None of those SLBMs left';
   const most = hud.planMost(k, me); if (planned(k) >= most && !(k !== 'm' && left === 1 && most === 1)) return most < left ? `A plan takes up to ${k === 'm' ? PLAN.cruise : PLAN.nukes} ${k === 'm' ? 'cruise missiles' : 'SLBMs'}` : `All ${left} ${{ m: 'cruise missiles', n: 'SLBMs', d: 'deep SLBMs' }[k]} have a target. Right-click takes one off`;
-  if (ship) return null;
+  return ship ? null : planFar(k, x, z, me);
+}
+function planFar(k, x, z, me) {
   const d = Math.hypot(x - me.x, z - me.z), least = { m: MISSILE.minRange, n: ICBM.minRange, d: DEEPNUKE.minRange }[k];
   if (Math.hypot(x, z) > WORLD.hardRadius) return 'Pick a spot on the battle map';
   if (d < least) return `Too close to you. Pick a spot at least ${least} m away`;
@@ -998,10 +1000,51 @@ function planNo(k, x, z, ship) {
 function planClick() {
   const me = helm(), P = hud.plan, over = me && hud.overPlan(me); if (!me) return;
   if (over) { planDo(over); return; }
-  const c = P.kind === 'm' ? knownOnMap() : null, at = c ? c.fix ?? c : hud.mapAt, ship = P.kind === 'n' && hud.overShip(), why = planNo(P.kind, at.x, at.z, ship); if (why) { refuse(why); return; }
+  const ship = P.kind === 'n' && hud.overShip(), c = ship ? null : knownOnMap(); planAdd(c, c ? c.fix ?? c : hud.mapAt, ship);
+}
+// One more missile on the plan: at a spot, at the orbital ship or at `c`, something you know of, which it follows for as long as it is on board
+let shotNo = 0;
+function planAdd(c, at, ship) {
+  const me = helm(), P = hud.plan, why = planNo(P.kind, at.x, at.z, ship); if (why) { refuse(why); return; }
   if (P.kind !== 'm' && me[P.kind === 'n' ? 'ib' : 'ud'] === 1) P.shots = P.shots.filter((q) => q.k !== P.kind); // with only one of them, another click moves it
-  P.shots.push(ship ? { k: 'n', ship: true } : { k: P.kind, x: at.x, z: at.z, ...(c && Number.isFinite(c.y) && { depth: Math.max(2, -c.y) }) }); sound.click();
+  P.shots.push({ k: P.kind, i: shotNo++, ...(ship ? { ship: true } : { x: at.x, z: at.z }), ...(c && { on: c.k, name: contactName(c), ...sighting(c) }) }); sound.click();
   if (P.kind === 'm' && hitsLand(terrain, planFlight(me.x, me.z, at.x, at.z, 10), me.x, me.z, at.x, at.z)) hud.note(`Land is in the way of missile ${planned('m')} from here`, 'ribbons', 3500, 'warn');
+}
+// The locked target, from anywhere on the plan
+function planLocked() {
+  const c = play.contacts.get(play.lock), at = c && (c.b === undefined ? c : c.fix);
+  if (!c) refuse('No target locked. T or X locks one'); else if (!at) refuse('You only have a direction to that target. Ping, or move and listen until the lines cross'); else planAdd(c, at);
+}
+// What is known of a target now: how deep it is, and its course while it is in contact
+const sighting = (c) => ({ depth: Number.isFinite(c.y) ? Math.max(2, -c.y) : PLAN.depth, h: c.h ?? 0, v: c.lost || c.b !== undefined ? 0 : c.v ?? 0, lost: !!c.lost });
+// Missiles still on board keep up with their targets. One that is lost leaves them the place where it was last seen, and if it is found again they go on
+function planFollow(now) {
+  const P = hud.plan, me = interp.latest?.me, all = play.contacts; if (!P) return;
+  for (const q of P.shots) if (q.on) {
+    let c = all.get(q.on);
+    if (!c) { c = [...all.values()].find((o) => !o.lost && !o.mine && !o.ship && !play.knew?.has(o.k) && o.b === undefined && !q.lost && Math.hypot(o.x - q.x, o.z - q.z) < 350); if (c) q.on = c.k; } // the same one, now that it is known for what it is
+    const at = c && (c.b === undefined ? c : c.fix), was = q.lost;
+    if (at && !c.lost) Object.assign(q, { x: at.x, z: at.z, name: contactName(c) }, sighting(c)); else Object.assign(q, { lost: true, v: 0 });
+    if (q.lost && !was && me?.sp) hud.note('Contact lost<small>Missiles still on board go to where the target was last seen</small>', 'ribbons', 4500, 'warn');
+  }
+  play.knew = new Set(all.keys());
+  const list = me?.alive && me.sp ? P.shots.filter((q) => q.on) : []; if (!list.length || Math.abs(now - (play.aimed ?? -9)) < 0.25) return;
+  play.aimed = now; act('plan', { aim: list.map((q) => shotAt(q, me)) });
+}
+// Where a missile leaving now is to come down: ahead of a target that is in contact, by as far as it will have moved on
+function shotAt(q, me) {
+  if (q.ship) return { k: q.k, i: q.i, ship: true };
+  let { x, z } = q; const depth = q.depth ?? PLAN.depth;
+  if (q.v) {
+    for (let n = 0; n < 3; n++) { const t = q.k === 'm' ? 0.7 - me.y / 24 + missileFlightTime(Math.hypot(x - me.x, z - me.z)) + depth / SINK : ICBM.flight + (q.k === 'd' ? -terrain.heightAt(x, z) / DEEPNUKE.sink : 0); x = q.x + Math.sin(q.h) * q.v * t; z = q.z - Math.cos(q.h) * q.v * t; }
+    if (planFar(q.k, x, z, me)) ({ x, z } = q); // it can't be sent there
+  }
+  return { k: q.k, i: q.i, x: Math.round(x), z: Math.round(z), depth: Math.round(depth), ...(q.on && !q.lost && { lock: q.on }) };
+}
+// A target has sunk: what was meant for it stays on board
+function planSunk(id) {
+  const P = hud.plan, gone = P?.shots.filter((q) => q.on === id) ?? []; if (!gone.length) return;
+  P.shots = P.shots.filter((q) => q.on !== id); if (interp.latest?.me?.sp) act('plan', { aim: gone.map((q) => ({ i: q.i, off: true })) });
 }
 // For the message while a strike is under way: when each SLBM leaves, or how many there are and when the next one does
 function nukesDue(me) {
@@ -1009,7 +1052,7 @@ function nukesDue(me) {
   return list.length > 2 ? ` · ${list.length} SLBMs, the next in ${Math.min(...list.map(at))} s` : list.map((q) => ` · ${q[3] ? 'deep ' : ''}SLBM in ${at(q)} s`).join('');
 }
 function planUndo() {
-  const P = hud.plan, { x, z } = hud.mapAt, near = (q) => { const p = q.ship ? hud.shipAt : q; return p ? Math.hypot(p.x - x, p.z - z) : Infinity; }, best = [...P.shots].sort((a, b) => near(a) - near(b))[0];
+  const P = hud.plan, { x, z } = hud.mapAt, near = (q) => { const p = q.ship ? hud.shipAt : q; return p ? Math.hypot(p.x - x, p.z - z) : Infinity; }, best = [...P.shots].reverse().sort((a, b) => near(a) - near(b))[0];
   if (best && near(best) < hud.metres(24)) { P.shots = P.shots.filter((q) => q !== best); sound.click(); }
 }
 function planDo(what) {
@@ -1018,7 +1061,7 @@ function planDo(what) {
     if (me.sp && !me.sp[3]) { refuse('The first missile has left, so Together stays as it is for this strike'); return; }
     P.sync = !P.sync;
     if (me.sp) { act('plan', { sync: P.sync }); if (me.sp[1] && me.ip) hud.note(P.sync ? 'Together on<small>The cruise missiles wait for the SLBM</small>' : 'Together off<small>The cruise missiles leave now</small>', 'ribbons', 3500, 'good'); }
-  } else if (what === 'clear') P.shots = []; else if (what === 'go') { planGo(me); return; } else P.kind = what;
+  } else if (what === 'clear') P.shots = []; else if (what === 'go') { planGo(me); return; } else if (what === 'lock') { planLocked(); return; } else P.kind = what;
   sound.click();
 }
 function planGo(me) {
@@ -1027,12 +1070,13 @@ function planGo(me) {
   if (-me.y > SUB.missileDepth) { refuse(`Rise to ${SUB.missileDepth} m to start the strike. The plan stays as it is`); return; }
   if (me.pd) { refuse('The canister launcher is in the way. Press 7 to fold it away'); return; }
   if (shots.some((q) => q.k !== 'm') && (me.bay || me.bays || me.ip || me.iq)) { refuse(me.ip || me.iq ? 'An SLBM is already being prepared' : 'The bay door is still closing'); return; }
-  act('plan', { sync: P.sync, shots: shots.map(({ k, x, z, depth, ship }) => (ship ? { k, ship } : { k, x: Math.round(x), z: Math.round(z), ...(depth && { depth: Math.round(depth) }) })) }); hud.toggleMap();
+  const bad = shots.find((q) => q.k !== 'm' && !q.ship && planFar(q.k, q.x, q.z, me)); if (bad) { refuse(`${bad.k === 'd' ? 'Deep SLBM' : 'SLBM'}: ${planFar(bad.k, bad.x, bad.z, me)}`); return; }
+  act('plan', { sync: P.sync, shots: shots.map((q) => shotAt(q, me)) }); hud.toggleMap();
 }
-const PLAN_KEYS = { Digit2: 'm', Digit8: 'n', Digit9: 'd', KeyY: 'sync', Backspace: 'clear', Enter: 'go', NumpadEnter: 'go' };
+const PLAN_KEYS = { Digit2: 'm', Digit8: 'n', Digit9: 'd', KeyY: 'sync', KeyL: 'lock', Backspace: 'clear', Enter: 'go', NumpadEnter: 'go' };
 // What has left is taken off the plan, the rest stays on it
 function planOver(e) {
-  const gone = { m: e.m, n: e.n, d: e.d }; if (hud.plan) hud.plan.shots = hud.plan.shots.filter((q) => gone[q.k]-- <= 0);
+  if (hud.plan) hud.plan.shots = hud.plan.shots.filter((q) => !e.i?.includes(q.i));
   const sent = e.m - (e.lost ?? 0), lost = e.lost ? `<small>${e.lost} could not be launched: too close to the target, or none left</small>` : '';
   if (e.why === 'done') hud.note(`Strike complete${lost}`, 'ribbons', 4000, 'good'); else if (e.why === 'none') refuse('Nothing on the plan can be launched from here');
   else { sound.denied(); hud.note(`${e.why === 'deep' ? 'Too deep. Strike called off' : 'Strike called off'}<small>${sent ? `${sent} cruise missile${sent > 1 ? 's' : ''} launched. ` : ''}${e.n + e.d ? `${e.n + e.d} SLBM${e.n + e.d > 1 ? 's' : ''} launched. ` : ''}The rest stays on board and on the plan</small>`, 'ribbons', 6000, 'bad'); }

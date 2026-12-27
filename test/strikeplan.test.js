@@ -59,3 +59,15 @@ test('together can be switched on a plan under way until its first missile leave
   const u = begin(); u.a.missileCd = 5; u.g.action('a', { a: 'plan', sync: false, shots: [...cruise(2), nukes[0]] }); u.run(2); assert.equal(u.count('missile'), 0);
   u.g.action('a', { a: 'plan', sync: true }); u.run(ICBM.prepare - PLAN.lead - 4); assert.equal(u.count('missile'), 0); u.run(8); assert.equal(u.count('missile'), 2); assert.equal(u.a.icbms, 0);
 });
+test('a shot with a number can be moved until its missile leaves, and goes to the last place it was given', () => {
+  const t = begin(), order = (more) => t.g.action('a', { a: 'plan', ...more });
+  order({ sync: true, shots: [...cruise(3).map((q, i) => ({ ...q, i })), { ...nukes[0], i: 7 }, { ...nukes[1], i: 8 }] }); t.run(20);
+  order({ aim: [{ i: 1, x: 500, z: -700, depth: 60, lock: 'b' }, { i: 7, x: -1300, z: -400 }, { i: 8, x: 0, z: 800 }, { i: 99, x: 1, z: 1 }, null, { i: 2, x: 'a', z: 4 }] }); t.run(24);
+  const at = t.g.missiles.map((m) => [Math.round(m.tx), Math.round(m.tz)].join()), all = t.log.find((q) => q.e === 'planEnd'); assert.ok(at.includes('500,-700')); assert.ok(at.includes('-1300,-400')); assert.ok(at.includes(`${deep[0]},${deep[1]}`)); // too close to yourself: it keeps its place
+  const m = t.g.missiles.find((q) => Math.round(q.tx) === 500); assert.equal(m.lock, 'b'); assert.equal(m.ty, -60); assert.equal(m.seek, true); assert.deepEqual([...all.i].sort(), [0, 1, 2, 7, 8]);
+});
+test('missiles whose target has sunk stay on board, and the rest still go together', () => {
+  const t = begin(), order = (more) => t.g.action('a', { a: 'plan', ...more });
+  order({ sync: true, shots: [...cruise(4).map((q, i) => ({ ...q, i })), { ...nukes[0], i: 7 }, { ...nukes[1], i: 8 }] }); t.run(10); order({ aim: [{ i: 0, off: true }, { i: 3, off: true }, { i: 7, off: true }] }); t.run(20); assert.equal(t.count('missile'), 0); t.run(25);
+  assert.equal(t.count('missile'), 2); assert.equal(t.a.icbms, 1); assert.equal(t.a.deeps, 0); const end = t.log.find((q) => q.e === 'planEnd'); assert.equal(end.why, 'done'); assert.deepEqual([...end.i].sort(), [1, 2, 8]);
+});

@@ -320,15 +320,16 @@ export class Game {
   fireIcbm(s, m, late = null) {
     if (!this.allowed('icbm')) return;
     if (late === null && s.bay && !s.bay.gone) { if (m.off) { this.shutBay(s); if (s.plan) endPlan(this, s, 'off'); } return; }
-    const ship = m.ship === true && !m.deep; if (ship) { if (!this.orbital || this.orbital.wreck) return; m = { x: this.orbital.x, z: this.orbital.z, ship }; } // at the orbital ship
+    const ship = m.ship === true && !m.deep; if (ship) { if (!this.orbital || this.orbital.wreck) return; m = { x: this.orbital.x, z: this.orbital.z, ship, i: m.i }; } // at the orbital ship
     const ready = [s.bay, ...s.bays].filter((b) => b && !b.gone && !b.deep === !m.deep).length; // these are spoken for
     if (m.off || (!late && (s.bay || s.bays.length)) || s.pod || (m.deep ? s.deeps : s.icbms) <= ready || -s.y > SUB.missileDepth || ![m.x, m.z].every(Number.isFinite)) return;
-    if (!ship && (Math.hypot(m.x - s.x, m.z - s.z) < (m.deep ? DEEPNUKE.minRange : ICBM.minRange) || Math.hypot(m.x, m.z) > WORLD.hardRadius || (m.deep && this.terrain.heightAt(m.x, m.z) > -DEEPNUKE.shallowest))) return;
+    if (!ship && !this.canStrike(s, m.x, m.z, m.deep)) return;
     const shot = m.deep ? (s.sunk = (s.sunk ?? -1) + 1) : (s.flown = (s.flown ?? -1) + 1);
-    const b = { n: this.siloFor(s, !!m.deep, shot), planned: late !== null, ...(m.deep && { deep: true }), ...(ship && { ship }), t: -(late ?? 0), gone: false, x: m.x, z: m.z, end: 1e9, told: new Set() };
+    const b = { n: this.siloFor(s, !!m.deep, shot), planned: late !== null, i: m.i ?? null, ...(m.deep && { deep: true }), ...(ship && { ship }), t: -(late ?? 0), gone: false, x: m.x, z: m.z, end: 1e9, told: new Set() };
     if (!late) { s.bay = b; this.emit({ e: 'count' }, [s.id]); } else { b.told = s.bay?.told ?? b.told; s.bays.push(b); }
     return true;
   }
+  canStrike(s, x, z, deep) { return Math.hypot(x - s.x, z - s.z) >= (deep ? DEEPNUKE.minRange : ICBM.minRange) && Math.hypot(x, z) <= WORLD.hardRadius && (!deep || this.terrain.heightAt(x, z) <= -DEEPNUKE.shallowest); }
   // Each kind has a row of its own, and once that is empty it goes on along the other row from the far end
   siloFor(s, deep, shot) {
     const half = SILOS.length / 2, most = this.full(deep ? 'deep' : 'icbm'), busy = new Set([s.bay, ...s.bays].filter(Boolean).map((b) => b.n));
@@ -349,7 +350,7 @@ export class Game {
       if (b.t >= ICBM.prepare) {
         b.gone = true; b.end = b.t + ICBM.stay;
         const { x, y, z } = outAt(s, [SILOS[b.n][0], 0.35, SILOS[b.n][2]]); // the missile is as long as the boat is high
-        if (b.planned && s.plan) s.plan[b.deep ? 'd' : 'k']++;
+        if (b.planned && s.plan) { s.plan[b.deep ? 'd' : 'k']++; if (b.i !== null) s.plan.sent.push(b.i); }
         if (b.deep) { s.deeps--; if (this.practice && s.deeps === 0) s.deepRestock = ICBM.restock; } else { s.icbms--; if (this.practice && s.icbms === 0) s.icbmRestock = ICBM.restock; }
         s.transient = 0.8;
         s.sky = ICBM.exposed;
