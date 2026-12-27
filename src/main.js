@@ -24,6 +24,8 @@ import { crewHtml, goHtml } from './ui/lobby.js';
 import { remembered, hosting, forget, isUsual, orders, SETUPS, setupOf } from './ui/remember.js';
 import { Interpolator, DELAY } from './net/interp.js';
 import { Stage } from './view/stage.js';
+import { createShowcase, SHOWN } from './view/showcase.js';
+import { createGuide } from './ui/guide.js';
 import { createJetFlight, eitherFlight, JETWHY } from './jetfly.js';
 import { KINDS as JETLOADS } from './sim/jetaim.js';
 import { jetEvent } from './jetnews.js';
@@ -67,10 +69,11 @@ const CONTROLS = [
 ];
 const controlsHtml = () => `<dl class="controls">${CONTROLS.map(([k, v]) => `<div><dt>${k.split(' ').length <= 2 && !/button|Mouse|Wheel/.test(k) ? k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('') : `<kbd>${k}</kbd>`}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 const TIPS = `<ul class="tips">
+  <li><b>What each ship, aircraft and weapon does,</b> and what helps against it, is in the guide. Here is how to use them.</li>
   <li><b>Slow is quiet.</b> Speed carries your sound for kilometres and deafens your own sonar.</li>
   <li><b>Listening is safe but only gives a direction.</b> Amber lines on the map point at what you hear, wider when it is faint. Move sideways and listen again: where the lines cross is the enemy. The strip above the map shows the last 40 seconds of sound by direction. Slow down to hear further, and run silent to hear furthest. Lying still or running silent, a submarine makes almost no sound.</li>
-  <li><b>Not every sound is an enemy.</b> Whales call for a while and then fall silent, and now and then one sends out a sonar pulse that shows you where it is. Cargo ships are loud, steady and keep a straight course. Get close, look around at periscope depth or ping, and the game marks them for what they are. Torpedoes don't home on either.</li>
-  <li><b>A destroyer may be hunting too.</b> The host can switch it off before the match. The computer sails it, and it is after everyone. It finds submarines by the same sonar rules as you: it listens, and pings once it is on to something. From far off it sends torpedoes over on rockets, close by it drops them over its side, and on the surface it shells you. Slow down, go silent and stay away from it, or sink it: three torpedoes do, or two close together near its middle. Its two close-in guns take on one missile each at a time and stop about half of them, so several at once get through. They can't stop torpedoes. Against those it has ${WARSHIP.decoy.count} decoys to tow, each of which fools half the torpedoes that home but is lost when one hits it, ${WARSHIP.bait.count} pairs of noisemakers it throws over the side, and ${WARSHIP.salvo.count} salvos of rockets that stop two torpedoes in five, Needles included. Fire several from different sides, and steer round the decoys while the wire holds. Its own helicopter takes off from the pad on its stern to hunt you, with ${HELI.torpedo.count} torpedoes and ${HELI.hellfire.count} Hellfires. You can shoot it down like any other. Out of weapons it lands on the ship to reload, which takes ${WARSHIP.hawk.rearm / 60} minutes, or stays a while to scan for the ship's own torpedoes. Hit the pad and it can't land any more.</li>
+  <li><b>Not every sound is an enemy.</b> Whales and cargo ships make noise too. Get close, look around at periscope depth or ping, and the game marks them for what they are.</li>
+  <li><b>A destroyer may be hunting too.</b> The host can switch it off before the match. The computer sails it, and it is after everyone, by the same sonar rules as you. Slow down, go silent and stay away from it, or sink it: fire several torpedoes from different sides, and steer round its decoys while the wire holds. Its helicopter lands on the stern to reload or stays there a while to listen. Hit the pad and it can't land any more.</li>
   <li><b>Make your own match.</b> Press Play alone, or pick a custom match in a room you host: choose the enemy submarines and how each one fights, how many destroyers and cargo ships there are, and which weapons are allowed.</li>
   <li><b>Pick a target.</b> The game suggests the best enemy you have detected. T locks it, and T again goes back to free aim. X steps through everything else you know of, and Shift with X steps back. Look straight at something and press X to lock onto that, or click it on the large map.</li>
   <li><b>Run silent when you hide or stalk.</b> Q hushes your submarine: enemies hear it from half as far, and torpedoes must come closer to find it. Meanwhile you go no faster than 1/3, tubes don't reload and nothing gets repaired. It takes ${QUIET.shift} seconds to start or end. Stop your engines as well and nobody detects you until they are ${QUIET.still} m away. Deeper than ${QUIET.unseen} m, satellite reports miss you as well.</li>
@@ -83,26 +86,25 @@ const TIPS = `<ul class="tips">
   <li><b>Plan a strike.</b> Press I and click on the map to give each cruise missile and SLBM a target: 2, Shift with 2, 8 and 9 pick which kind the next click places. Click an enemy you have found, or press L for the locked target, and the missile follows it until it leaves. If contact is lost before that, it goes to where the target was last seen. Then press Enter at ${SUB.missileDepth} m or shallower and it all leaves by itself. With Together on, the cruise missiles wait until the bay doors stand open, so that everything leaves at about the same time. Go deeper than ${ICBM.abort} m and the strike ends. What has not left stays on board.</li>
   <li><b>Missiles</b> need you at ${SUB.missileDepth} m or shallower, and the launch gives you away. They explode if an island is in the way.</li>
   <li><b>Hypersonic missiles</b> share the ${HYPER.count + 8} missile hatches with cruise missiles. Before the match you choose how many of each you take, and that stays so. Shift with 2 fires one. They go through the speed of sound right after launch and reach a target 5 km away in about 8 seconds, but they need ${HYPER.minRange / 1000} km and fly dead straight to where you aimed. They hit hardest down to ${HYPER.full} m, half as hard at ${HYPER.half} m and do nothing below ${HYPER.deepest} m. If one is coming for you, turn and dive at once: that is the best way out of it. An anti-missile missile stops only about one in ${Math.round(1 / HYPER.caught)}.</li>
-  <li><b>Needles</b> are rocket torpedoes. Press Tab until they load. They leave little time to react, but they are deaf: they run dead straight to where you aimed and decoys mean nothing to them. With a target locked, the game aims ahead of it for you. To dodge one, change course or depth as soon as you hear it.</li>
-  <li><b>Nuclear torpedoes.</b> You have ${NUKETORP.count}. Press Tab until they load. One runs at about ${Math.round(NUKETORP.speed / KNOT)} knots, slower than a submarine at full speed, homes only a little and turns slowly. It needs no hit: it goes off as it passes within ${NUKETORP.fuse} m, or as soon as it runs into something. The blast sinks anything within about ${NUKETORP.core} m and does harm out to ${NUKETORP.radius} m, to you as well, so keep your distance. Its warhead only wakes after ${NUKETORP.enableRun} m. Everyone near hears it leave, and an explosion close to it wrecks it. To get away from one, turn your stern to it and go to full speed, or put rock between you and it.</li>
   <li><b>Limited torpedoes</b> is a setting of the match. Then every captain chooses beforehand how many torpedoes, Tomahawks, Needles and nuclear torpedoes to take, up to ${RACKS.most} together. What is left shows above the torpedo button. Every round starts with a full load.</li>
   <li><b>Tomahawks</b> go in the torpedo tubes, ${TOMAHAWK.count} a round unless torpedoes are limited. Press Tab until they load. They can leave from ${TOMAHAWK.deepest} m down and give away where the capsule surfaces, not where you are. They fly low and climb over islands, but they are slower than the missiles in the hatches. Fired at a locked target, one steers after it, but it only dives to ${TOMAHAWK.dives} m and goes off there. Once it is in the water a decoy can fool it, but diving deeper is the surer way out. Fired at a spot, it locks on to a surfaced boat within ${TOMAHAWK.seeSurfaced} m, and once in the sea to anything within ${TOMAHAWK.near} m that is no deeper than that.</li>
   <li><b>The canister launcher</b> behind the sail only works on the surface. Press 7 and the deck opens, it rises, turns to your target and throws ${ROCKETS.count} explosive canisters one after another, up to ${ROCKETS.maxRange / 1000} km. They land spread out, sink and explode next to a submarine or at ${ROCKETS.deepest} m at the latest, so anyone deeper is safe. You have ${ROCKETS.salvos} loads a round. With a locked target they are aimed ahead of it, at where it will be when they get there. Without one you pick a spot on the map.</li>
   <li><b>The second big bay holds a deep SLBM.</b> Press 9 and pick a spot on the map. It comes down, sinks to just above the sea floor and goes off there. It sinks submarines nearby and reaches ${DEEPNUKE.radius} m, but rock takes most of it, and ${DEEPNUKE.calm[0]} m deep or shallower you feel little. So diving saves you from the first kind, and coming up saves you from this one. When the blast breaks through the surface it sends out a wave, which damages ships and shallow submarines within ${DEEPWAVE.near} m. The deeper the sea there, the smaller the burst, the wave and that damage.</li>
   <li><b>Everyone has one SLBM for the surface a round</b>, an SLBM launched from under water, unless the host set another number. Press 8 at ${SUB.missileDepth} m or shallower and pick a spot on the map. It takes ${ICBM.prepare} seconds to get ready, or ${ICBM.prepare - ICBM.saves} if you opened its silo beforehand, with the bay doors opening for the last ${ICBM.doors}, and the flight takes ${ICBM.flight}. It hits everything within ${ICBM.radius} m, wave included, that is less than ${ICBM.safe} m deep, you included. Only a destroyer can shoot it down: it has ${WARSHIP.shield.count} missiles for that, for SLBMs that would come down near it, and each works ${WARSHIP.shield.chance * 100}% of the time. Everyone hears it leave, but only with a mast up, at ${SUB.periscopeDepth} m or shallower, do satellites tell you that the doors are opening, that it is on its way and when it comes down. Nobody is told which of the two kinds it is.</li>
   <li><b>Call for aircraft.</b> Press R to release a radio buoy. It floats up from as deep as ${BUOY.deepest} m, so you can stay hidden, and works for ${BUOY.life / 60} minutes. A cable joins you to it: go more than ${BUOY.cable} m away, or faster than ${Math.round(BUOY.fastest / KNOT)} knots, and it breaks. Every call shows enemies where the buoy is, but not where you are. At ${SUB.periscopeDepth} m or shallower your own mast does the same job, but then a call gives you away. Go deeper without a buoy and you lose contact with your aircraft. Enemies can destroy the buoy. Without contact you can't call anyone or see what the plane sees.</li>
-  <li><b>The radar plane</b> circles your buoy for ${AWACS.stay / 60} minutes. It shows you ships, missiles, aircraft and roughly where submarines are, within ${(AWACS.sees / 1000).toFixed(1)} km and no deeper than ${AWACS.depth} m. You get one a round.</li>
   <li><b>The helicopter</b> hunts for ${HELI.stay / 60} minutes around the spot you pick. Press J again to move it, as long as you have contact, or B to fly it yourself. It lowers a sonar into the sea and drops a homing torpedo by parachute on what it finds. It also fires Hellfire missiles at submarines on the surface and at the destroyer, and at a cargo ship if you send it right to one. It has ${HELI.torpedo.count} of each. Once it has left, the next one takes ${HELI.again / 60} minutes. If one finds you, dodge its torpedo like any other. You can hear it coming at ${HELI.heardTo} m or shallower. Enemy helicopters within ${HELI.guns.range} m of each other fight it out with their door guns.</li>
   <li><b>The fighter jet</b> comes to the spot you pick with one of five loads: radar missiles, anti-ship missiles, heavy bombs, small bombs or nuclear bombs, always with ${JET.heat.count} heat seekers and a gun with ${JET.gun.rounds} rounds. Its fuel lasts ${JET.stay / 60} minutes, and the next one is ready ${JET.again / 60} minutes after it is gone. On its own it patrols an area three and a half times as big as the helicopter's and attacks aircraft, destroyers and submarines on the surface. Anti-ship missiles only hit boats on the surface. Heavy bombs hurt you down to about ${JET.bomb.deep} m, small ones to ${JET.sdb.deep} m and nuclear ones to ${JET.nuke.deep} m. It turns up on radar only at close range, and its flares and jammer stop many missiles.</li>
   <li><b>Shoot aircraft down</b> with K, from ${SAM.depth} m or shallower. Shift with K makes your submarine do it by itself. You have to know where they are: raise your mast, get close enough to hear them, or have your own radar plane up. The helicopter throws out flares, which work about half the time. A nuclear blast takes down everything flying over it.</li>
   <li><b>You can shake off a torpedo.</b> Drop a decoy early, about 300 m away, while you slow down and turn. If that fails, keep your speed up, and 3 to 4 seconds before it hits turn hard and dive or rise. It overshoots, then searches and may try again. Rock in between breaks its lock too.</li>
   <li><b>The SeaScan finds things for you.</b> It shows submarines within ${SCAN.sight} m, or ${SCAN.creeping} m if they hide on the sea floor, and you can lock on while it has them in view. It also marks mines within ${SCAN.mines} m. It flies past them safely. To clear them, press Y: then it flies into a mine you point it at or send it to, and is lost with it. Left alone it keeps watch and its battery lasts twice as long. Enemies see it from ${SCAN.seen} m, or with a ping.</li>
-  <li><b>Anti-missile missiles</b> work from ${ANTI.depth} m or shallower and reach ${ANTI.range / 1000} km. Fire early: the chance to hit is ${ANTI.chance * 100}% at best and falls as the missile gets close. Launching shows you to enemies within ${ANTI.heard / 1000} km for ${ANTI.exposed} seconds. You can also shoot down missiles aimed at someone else.</li>
-  <li><b>Mines hear fast boats from ${MINE.far} m,</b> but a creeping one only from ${MINE.near} m. If one finds you, its second ping gives you its exact place. Lock it with X and clear it with a torpedo, from more than ${MINE.fuse} m away.</li>
+  <li><b>If a mine finds you,</b> its second ping gives you its exact place. Lock it with X and clear it with a torpedo, from more than ${MINE.fuse} m away.</li>
   <li><b>Where you are hit matters.</b> A hit at the stern breaks the engine or steering, one at the bow breaks the sonar or torpedo tubes.</li>
   <li><b>The orbital ship</b> is an option of a custom match. Its sheets of blue light search the sea and find submarines down to ${ORBITAL.sees} m, and destroyers. Then everyone is warned, and a missile hits that spot ${ORBITAL.lock + ORBITAL.fall} seconds later. Get far away from it, or dive below ${ORBITAL.under} m. It drifts slowly and only searches near itself: the dashed circle on the map. It hears very loud submarines above ${ORBITAL.ear} m, though only roughly where they are, and searches there next. It sees SLBM doors open and comes over that submarine to search. You can bring it down: press 8, then click its mark on the map. It shoots down about ${ORBITAL.saved * 100}% of the missiles sent at it. If yours gets through, stay away from where it falls. A radar missile from your jet can't bring it down, but puts its light out for ${ORBITAL.blind} seconds: climb under it, point the nose up at it and press 2. A hypersonic missile does the same and is stopped far less often: press Shift with 2 with no target locked, then click the ship on the map. With a radar plane up you see where it will scan next, ${ORBITAL.lead} seconds before.</li>
   <li><b>A round lasts up to ${lengths()} minutes,</b> longer on a larger map. ${ROUND.sweepLast / 60} minutes before the end a sweep shows every submarine to everyone for a few seconds. The next ones come every minute, and every ${ROUND.sweepSoon} seconds in the last ${ROUND.sweepLate / 60} minutes. In a custom match the host can pick ${ROUND.least} to ${ROUND.most} minutes, or no limit, and can switch the sweeps off. Without a limit there are none.</li></ul>`;
 
+let shows, guide; // the models in the guide, and its pages
+const GUIDE_BUTTON = '<button type="button" class="wide" data-guide>Guide to the ships and weapons</button>';
+screen.addEventListener('click', (e) => { if (e.target.closest('[data-guide]')) guide?.open(); });
 function show(html, cls = '') { screen.className = cls; screen.innerHTML = html; screen.hidden = !html; }
 
 function menu(error) {
@@ -119,6 +121,7 @@ function menu(error) {
       <button class="wide" type="button" id="alone">Play alone</button>
       <div class="join"><label>Room code<input id="code" maxlength="4" autocomplete="off" spellcheck="false"></label><button name="join">Join</button></div>`}
     </form>
+    <button class="quiet" data-guide>Guide to the ships and weapons</button>
   </main>`);
   const name = () => { settings.name = $('#name').value.trim(); save(); sound.start(); return settings.name; };
   $('#go').onsubmit = (e) => { e.preventDefault(); const c = code || $('#code').value.trim(); if (c.length === 4) join(c, name()); else $('#code').focus(); };
@@ -304,7 +307,7 @@ function lobbyScreen() {
     <div id="go-live"></div>${isHost ? '<p class="fine">You are hosting, so keep this tab open until the match ends.</p>' : ''}
     ${isHost ? `<button class="quiet" id="forget">Reset to defaults</button>` : ''}
     <button class="quiet" id="leave">Leave room</button>
-    <details><summary>Controls and tips</summary>${controlsHtml()}${TIPS}</details>
+    <details><summary>Controls and tips</summary>${GUIDE_BUTTON}${controlsHtml()}${TIPS}</details>
   </main>`);
   screen.querySelector('.lobby').dataset.key = key; screen.querySelector('.lobby details').open = open; screen.scrollTop = top; lobbyLive();
   onMap((map) => { keepMap(map); session.send({ t: 'map', map }); });
@@ -335,7 +338,7 @@ function pauseScreen() {
       <label class="check"><input type="checkbox" id="autosam" ${settings.autoSam ? 'checked' : ''}>Fire surface-to-air missiles automatically</label>
       <label>Graphics<select id="qual">${['low', 'medium', 'high'].map((q) => `<option ${q === settings.quality ? 'selected' : ''} value="${q}">${q[0].toUpperCase() + q.slice(1)}</option>`).join('')}</select></label>
     </div>
-    ${controlsHtml()}${TIPS}
+    ${GUIDE_BUTTON}${controlsHtml()}${TIPS}
     ${session?.isHost && !session.alone && round?.practice ? '<button class="wide" id="end">End the match and go back to the room</button>' : ''}
     <button class="quiet" id="leave">${session?.isHost && !session.alone && !round?.practice ? 'Leave and end the match for everyone' : 'Leave'}</button>
   </main>`, 'over');
@@ -412,6 +415,7 @@ function onMessage(m) {
 // The match is on another map than the last one
 function useMap(map, layout) { if (terrain.use(map, layout)) { stage.newMap(); hud.newMap(); berth(); } }
 function startRound(m) {
+  guide.close();
   const first = !round;
   rideDrone(false); if (hud.bigMap) hud.toggleMap();
   round = { ...m, players: [...m.players, ...m.targets] };
@@ -1381,6 +1385,7 @@ function frame(t = performance.now()) {
   stage.render();
 }
 function idleFrame(dt) {
+  if (shows?.on) { shows.frame(dt); hear({ on: false }); return; }
   // Behind the menus: a submarine running on the surface near an island
   idleYaw += dt * 0.025;
   idleState.now += dt;
@@ -1582,10 +1587,11 @@ try {
   stage.onIgnite = (m) => { if (!m.b) sound.rocket(sound.at(m.x, 0, m.z)); };
   hud = new Hud(hudEl, $('#overlay'), terrain);
   const stick = { act, refuse, sound, stage, hud, play, interp, helm, leaveOthers() { rideDrone(false); play.chase = null; }, trigger: () => playing() && !cursorFree && !!document.pointerLockElement && !!(buttons & 1) };
+  shows = createShowcase(stage, terrain); guide = createGuide({ shows, SHOWN, busy: () => !!round });
   flight = eitherFlight(createFlight(stick), createJetFlight(stick));
   stage.setQuality(settings.quality);
   const bench = /^#bench/.test(location.hash);
-  if (import.meta.env.DEV || import.meta.env.VITE_DEBUG || bench) window.game = { onMessage, playAs(s) { session = s; }, stage, hud, interp, play, frame, sendHelm, THREE, sound, sub: createSubmarine, dart: createDart, tails: { createTorpedo, createMissile, createBooster, createDrone, createMine }, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent };
+  if (import.meta.env.DEV || import.meta.env.VITE_DEBUG || bench) window.game = { onMessage, playAs(s) { session = s; }, stage, hud, interp, play, frame, sendHelm, THREE, sound, sub: createSubmarine, dart: createDart, tails: { createTorpedo, createMissile, createBooster, createDrone, createMine }, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent, shows, guide };
   // Have the graphics card get everything ready before the menu opens, so that nothing stutters there or in play
   await loading.step(0.55, 'Getting your graphics card ready');
   idleFrame(0.01);

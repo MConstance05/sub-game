@@ -195,7 +195,7 @@ function hazeMesh(own) {
 }
 
 export function createOrbitalShip() {
-  const g = new THREE.Group(), own = plain(); g.add(createHull(own), createLamps(own), rays(pick, own), hazeMesh(own)); g.scale.setScalar(SHIP.scale); g.userData = { set(show, power, dusk, fire, spread = 1, blind = null, was = 0) { if (blind) own.uZap.value.set(blind.s, blind.left, was, 0); else own.uZap.value.x = -1; own.uSpread.value = spread; if (fire) own.uGlow.value.copy(fire.col).multiplyScalar(fire.k); own.uShow.value = show; own.uPower.value = power; own.uDusk.value = dusk; g.visible = show > 0.002; } };
+  const g = new THREE.Group(), own = plain(); g.add(createHull(own), createLamps(own), rays(pick, own), hazeMesh(own)); g.scale.setScalar(SHIP.scale); g.userData = { haze: g.children[3], set(show, power, dusk, fire, spread = 1, blind = null, was = 0) { if (blind) own.uZap.value.set(blind.s, blind.left, was, 0); else own.uZap.value.x = -1; own.uSpread.value = spread; if (fire) own.uGlow.value.copy(fire.col).multiplyScalar(fire.k); own.uShow.value = show; own.uPower.value = power; own.uDusk.value = dusk; g.visible = show > 0.002; } };
   return g;
 }
 

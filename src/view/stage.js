@@ -838,7 +838,8 @@ export class Stage {
     this.rocket.intensity = this.rocketOn ? 1500 * this.rocketOn * (0.8 + Math.random() * 0.4) : 0;
     this.rocketOn = 0;
     if (this.plain) this.camera.position.copy(this.plain); // where the view was before it was turned, which is what these views go on from
-    if (this.kill) this.killCamera(dt, this.kill);
+    if (this.show) this.show(dt); // the guide has a camera of its own
+    else if (this.kill) this.killCamera(dt, this.kill);
     else if (this.scan) this.droneCamera(dt, this.scan, state.me);
     else if (this.fly) flyCamera(this, dt, this.fly);
     else if (this.chase?.mine) { this.chaseFrom = null; this.mineCamera(this.chase); } else if (this.chase) this.chaseCamera(dt, this.chase);
