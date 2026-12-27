@@ -20,7 +20,7 @@ const SLOTS = [
 
 // What a destroyer has instead. Those without a key work by themselves
 const FLEET = [
-  ['asroc', '1', 'Torpedo: over the side close by, on a rocket further off'], ['gun', '2', 'Deck gun. Hold the key to fire at what is on the surface'], ['bait', '3', 'Noisemakers against torpedoes'], ['salvo', '4', 'Rockets against torpedoes'], ['wping', 'F', 'Active ping'], ['hawk', 'J', 'Your helicopter, sent to a spot on the map. J again moves it'], ['guard', 'Z', 'Turns automatic noisemakers and rockets on or off'],
+  ['asroc', '1', 'Torpedo: over the side close by, on a rocket further off'], ['gun', '2', 'Deck gun. Hold the key to fire at what is on the surface'], ['bait', '3', 'Noisemakers against torpedoes'], ['salvo', '4', 'Rockets against torpedoes'], ['wping', 'F', 'Active ping'], ['hawk', 'J', 'Your helicopter, sent to a spot on the map. J again moves it, or calls it back to reload if you click your own ship'], ['guard', 'Z', 'Turns automatic noisemakers and rockets on or off'],
   ['towed', '', 'Decoy towed behind you. The next goes out by itself'], ['ciws', '', 'Close-in guns, which fire at missiles by themselves'], ['shield', '', 'Missiles against SLBMs. They launch by themselves'],
 ];
 const FLEET_ICONS = { bait: 'decoy', wping: 'ping', hawk: 'heli', ciws: 'guns' };
@@ -212,7 +212,7 @@ export class Hud {
     this.slot('asroc', w.rk, full ? 0 : Math.min(w.tb / W.tubes.reload, w.rk ? w.rc / W.rocket.reload : 1), !full && (over || up)); this.tag('asroc', full ? 'Full' : over && up ? '' : over ? 'Side' : up ? 'Rocket' : '');
     this.slot('gun', '∞', w.gc / W.gun.every, true); this.slot('bait', w.bt, w.bc / W.bait.every, w.bt > 0 && w.bc === 0); this.slot('salvo', w.sv, w.sc / W.salvo.every, w.sv > 0 && w.sc === 0);
     this.slot('wping', '', me.pcd / PING.cooldown, me.pcd === 0 && me.sys[1] <= 0); this.slot('guard', '', 0, auto); this.tag('guard', auto ? 'Auto' : 'Off');
-    this.slot('hawk', '', heli ? 0 : me.hcd / W.hawk.rearm, heli || me.hc > 0); this.slots.hawk.el.classList.toggle('out', !!heli); this.tag('hawk', heli ? (heli.left > 0 ? clock(heli.left) : 'Landing') : me.hx ? 'Lost' : me.hcd > 0 ? clock(me.hcd) : '');
+    this.slot('hawk', '', heli ? 0 : me.hcd / W.hawk.rearm, heli || me.hc > 0); this.slots.hawk.el.classList.toggle('out', !!heli); this.tag('hawk', heli ? (heli.hs === 4 ? 'Landing' : heli.hs > 1 ? 'Returning' : heli.hs === 1 ? `Scan ${clock(heli.left)}` : heli.left > 0 ? clock(heli.left) : 'Leaving') : me.hx ? 'Lost' : me.hcd > 0 ? clock(me.hcd) : '');
     this.slot('towed', w.tw, w.ti / W.decoy.again, w.tw > 0 && w.ti === 0); this.slot('ciws', w.gn, 0, w.gn > 0); this.slots.ciws.el.classList.toggle('urge', !!incoming && w.gn > 0); this.slot('shield', w.sh, 0, w.sh > 0);
   }
 
@@ -224,6 +224,7 @@ export class Hud {
   }
 
   tag(id, text) { const s = this.slots[id]; if (s.tag === text) return; s.tag = text; s.el.querySelector('.auto').textContent = text; s.el.classList.toggle('auto', !!text); }
+  overShip(me, state, { x, z }) { return !!me?.wd && !!state?.ac.some((q) => q.o && q.ak && !q.fa) && Math.hypot(x - me.x, z - me.z) < WARSHIP.hawk.call; }
   canHover({ x, z }) { return Math.hypot(x, z) <= WORLD.battleRadius && this.terrain.heightAt(x, z) <= -HELI.shallow; }
 
   drawGauge(me, terrain) {
@@ -383,8 +384,8 @@ export class Hud {
     if (this.bigMap && !planning) { const tag = zoom > 1 ? `${zoom.toFixed(1)}×` : 'Scroll to zoom'; g.font = `500 14px ${FONT}`; g.textAlign = 'right'; g.textBaseline = 'top'; const long = g.measureText(tag).width; g.fillStyle = 'rgba(4,14,20,0.6)'; g.fillRect(w - long - 14, 18, long + 14, 22); g.fillStyle = 'rgba(233,241,243,0.85)'; g.fillText(tag, w - 7, 22); }
     if (planning && me?.alive) this.planMode(g, X, Y, w, me, blast); else
     if (this.bigMap && this.strike === 'heli' && me?.alive) {
-      const { x, z } = this.mapAt, ok = this.canHover(this.mapAt); g.strokeStyle = ok ? ICE : RED; g.fillStyle = ok ? 'rgba(159,216,255,0.16)' : 'rgba(255,90,69,0.12)'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), HELI.reach * s, 0, 7); g.fill(); g.stroke(); this.airMark(g, X(x), Y(z), 1.6, ok ? ICE : RED, { ak: 1, h: 0 });
-      g.fillStyle = 'rgba(4,14,20,0.78)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ok ? ICE : RED; g.fillText(ok ? `Click to ${state.ac.some((q) => q.o && q.sp) ? 'move' : 'send'} the helicopter here · J to cancel` : 'The helicopter needs open water inside the battle area', w / 2, w - 14);
+      const { x, z } = this.mapAt, back = this.overShip(me, state, this.mapAt), ok = back || this.canHover(this.mapAt); g.strokeStyle = ok ? ICE : RED; g.fillStyle = ok ? 'rgba(159,216,255,0.16)' : 'rgba(255,90,69,0.12)'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), HELI.reach * s, 0, 7); g.fill(); g.stroke(); this.airMark(g, X(x), Y(z), 1.6, ok ? ICE : RED, { ak: 1, h: 0 });
+      g.fillStyle = 'rgba(4,14,20,0.78)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ok ? ICE : RED; g.fillText(back ? 'Click to call the helicopter back to your ship to reload · J to cancel' : ok ? `Click to ${state.ac.some((q) => q.o && q.sp) ? 'move' : 'send'} the helicopter here · J to cancel` : 'The helicopter needs open water inside the battle area', w / 2, w - 14);
     } else if (this.bigMap && this.strike && me?.alive) {
       const { x, z } = this.mapAt, d = Math.hypot(x - me.x, z - me.z), tom = this.strike === 'tomahawk', cruise = this.strike === 'cruise', pod = this.strike === 'rockets', deep = this.strike === 'deep', floor = deep ? -this.terrain.heightAt(x, z) : 999, shoal = floor < DEEPNUKE.shallowest, least = tom ? TOMAHAWK.minRange : cruise ? MISSILE.minRange : pod ? ROCKETS.minRange : deep ? DEEPNUKE.minRange : ICBM.minRange, far = d > (pod ? ROCKETS.maxRange : cruise ? MISSILE.maxRange : Infinity), up = this.strike === 'icbm' && this.overShip(), near = !up && (d < least || far || shoal);
       if (!up) if (pod) { g.strokeStyle = 'rgba(255,178,122,0.6)'; g.setLineDash([6, 6]); for (const r of [ROCKETS.minRange, ROCKETS.maxRange]) { g.beginPath(); g.arc(X(me.x), Y(me.z), r * s, 0, 7); g.stroke(); } g.setLineDash([]); g.strokeStyle = '#ffb27a'; g.fillStyle = 'rgba(255,178,122,0.18)'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), Math.max(7, (ROCKETS.spread + 14) * s), 0, 7); g.fill(); g.stroke(); g.lineWidth = 1; } else

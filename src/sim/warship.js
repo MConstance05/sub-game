@@ -2,7 +2,7 @@
 // bearings where a sound comes from, pings when it is on to something, and can be fooled by quiet, by rock and by decoys. It is
 // nobody's friend. It sends torpedoes through the air on rockets, drops them from its tubes close by, shells boats on
 // the surface, and defends itself. It can be hit and sunk like the cargo ships (shipwreck.js).
-import { WARSHIP, WORLD, TORPEDO, SATELLITE, COVER, PING, clamp, wrapAngle, bearingTo } from './constants.js';
+import { WARSHIP, HELI, WORLD, TORPEDO, SATELLITE, COVER, PING, clamp, wrapAngle, bearingTo } from './constants.js';
 import { whole, shipAt, hitShip } from './shipwreck.js';
 import { identify } from './traffic.js';
 import { sendHawk } from './air.js';
@@ -14,6 +14,13 @@ export const warships = (g) => g.traffic.filter((q) => q.war && !q.lost);
 export const isWar = (id) => String(id).startsWith(W.id);
 // Where the wheels of its helicopter stand, on the pad at its stern
 export const padOf = (q) => ({ x: q.x - Math.sin(q.hdg) * W.hawk.pad[0], y: q.y + W.hawk.pad[1], z: q.z + Math.cos(q.hdg) * W.hawk.pad[0] });
+// The pad has a hole in it: nothing lands there any more
+export const padHit = (q) => q.hits.some((h) => h[2] > W.hawk.pad[0] - h[3] - 5);
+// The weapons on the one on deck, as 3 x torpedoes + Hellfires. While it is reloaded they go on one after the other
+function aboard(h) {
+  const n = Math.floor(4 * (1 - h.wait / W.hawk.rearm)), F = HELI.torpedo.count, D = HELI.hellfire.count; if (h.wait <= 0) return 3 * F + D;
+  return 3 * Math.max(h.fish ?? 0, Math.min(F, n)) + Math.max(h.darts ?? 0, Math.min(D, n - F), 0);
+}
 export const warship = (g) => g.traffic.find((q) => q.war && !q.lost) ?? null;
 
 export function newWarship(g, cid, x, z, hdg) {
@@ -91,8 +98,8 @@ function choose(g, q) {
 
 export function sailWarship(g, q, dt) {
   if (g.time < 0) return;
-  q.hawk.wait = Math.max(0, q.hawk.wait - dt); if (!q.hawk.lost && q.hits.some((h) => h[2] > W.hawk.pad[0] - h[3] - 5) && !g.aircraft.some((o) => o.home === q)) q.hawk.lost = true; // hit where it stands
-  q.pad = !q.hawk.lost && !g.aircraft.some((o) => o.home === q); // it is standing there
+  q.hawk.wait = Math.max(0, q.hawk.wait - dt); if (!q.hawk.lost && padHit(q) && !g.aircraft.some((o) => o.home === q)) q.hawk.lost = true; // hit where it stands
+  q.pad = q.hawk.lost || g.aircraft.some((o) => o.home === q) ? 0 : 1 + aboard(q.hawk); // it is standing there
   for (const k of ['rocketIn', 'tubeIn', 'gunIn', 'dodge']) q[k] = Math.max(0, q[k] - dt);
   if (q.captain) { steerBridge(g, q, dt); return; }
   if ((q.lookIn -= dt) <= 0) { q.lookIn += 0.25; listen(g, q, 0.25); think(g, q); }
