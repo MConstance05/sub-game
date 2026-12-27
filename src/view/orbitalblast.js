@@ -2,7 +2,7 @@
 // thrown out round its foot, climbs on a stem into a dark cloud, and blows away. It is worked out as a real volume, at a lower resolution
 // than the screen, and laid over the picture with its own depth, so islands and ships stand in front of it or inside it.
 import * as THREE from 'three';
-import { buildFor } from './coarse.js';
+import { buildFor, sameStrip } from './coarse.js';
 import { shared } from './water.js';
 import { billows, soft } from './nuclear.js';
 
@@ -110,7 +110,7 @@ export function createStrike(scene, terrain) {
   let scale = 0.6; const state = { t: 0, on: false, inside: 0, size: 1 };
   show.onBeforeRender = (renderer, _, camera) => { // the volume itself, just before it is laid over the picture
     renderer.getDrawingBufferSize(size); const k = Math.min(scale, Math.sqrt(1.8e6 / (size.x * size.y))) /* a very large screen needs no more pixels than this for soft smoke */, w = Math.max(2, Math.round(size.x * k)), h = Math.max(2, Math.round(size.y * k)); if (rt.width !== w || rt.height !== h) rt.setSize(w, h); show.material.uniforms.uTexel.value.set(1 / w, 1 / h);
-    const was = renderer.getRenderTarget(), auto = renderer.autoClear, col = renderer.getClearColor(new THREE.Color()), al = renderer.getClearAlpha(); renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.autoClear = true; renderer.render(inner, camera); renderer.setClearColor(col, al); renderer.autoClear = auto; renderer.setRenderTarget(was);
+    const was = renderer.getRenderTarget(), auto = renderer.autoClear, col = renderer.getClearColor(new THREE.Color()), al = renderer.getClearAlpha(); sameStrip(renderer, rt); renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.autoClear = true; renderer.render(inner, camera); renderer.setClearColor(col, al); renderer.autoClear = auto; renderer.setRenderTarget(was);
   };
   // The flash: a glare round the ball, and over the whole picture a golden haze with the ghost of the lens in it
   const veil = new THREE.Mesh(square, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor,
