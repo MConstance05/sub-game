@@ -32,11 +32,15 @@ function plain(kind) {
   for (const [z, chord, span] of K.fins) for (let i = 0; i < 4; i++) put(new THREE.BoxGeometry(span, 0.018, chord).translate(K.r + span / 2 - 0.02, 0, z).rotateZ(Math.PI / 4 + (i * Math.PI) / 2), 0x6f7779);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
 }
+// One at its true size, to hang in a bay
+export function hangJetArm(kind) {
+  if (models[kind]) return models[kind].clone(); skin ??= throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2, side: THREE.DoubleSide })); return new THREE.Mesh((geos[kind] ??= plain(kind)), skin);
+}
 export function createJetArm(kind) {
   const K = ARM[kind], g = new THREE.Group(); g.rotation.order = 'YXZ'; g.scale.setScalar(K.size);
-  if (models[kind]) g.add(models[kind].clone()); else { skin ??= throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2, side: THREE.DoubleSide })); g.add(new THREE.Mesh((geos[kind] ??= plain(kind)), skin)); }
+  g.add(hangJetArm(kind));
   if (K.flame) { const f = createJet('jet-' + kind, K.flame); f.position.z = K.len / 2; f.visible = false; g.add(f); g.userData.flame = f; }
-  if (kind === 'nuke') { const p = airModel('torpedo')?.part.parachute; if (p) { p.removeFromParent(); const holder = new THREE.Group(); holder.position.z = K.len / 2; holder.scale.setScalar(1.5); holder.add(p); p.visible = true; holder.visible = false; g.add(holder); g.userData.chute = holder; } }
+  if (kind === 'nuke') { const p = airModel('torpedo')?.part.parachute; if (p) { p.removeFromParent(); const holder = new THREE.Group(); holder.add(p); p.visible = true; p.scale.set(1, 1, 1); holder.position.z = K.len / 2 - 0.1 - new THREE.Box3().setFromObject(holder).min.z * 1.5; holder.scale.setScalar(1.5); holder.visible = false; g.add(holder); g.userData.chute = holder; } }
   return g;
 }
 export const jetArmsWarm = () => Object.keys(ARM).map(createJetArm);

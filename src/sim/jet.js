@@ -66,7 +66,7 @@ export function steer(g, q, h, p, pace, dt) {
   const turn = Math.abs(side) < 0.03 ? side : side * clamp(q.roll / (bank || 1), 0, 1);
   q.hdg = wrapAngle(q.hdg + (turn * dt) / Math.max(0.4, Math.cos(q.pitch))); q.pitch += lift * dt;
   const hard = Math.hypot(turn, lift) / w; q.pull = Math.min(1, (Math.hypot(turn, lift) * q.v) / (J.load * G));
-  const want = pace - q.v, push = want > 25 ? J.burn : J.accel; q.burn = want > 25 && pace > J.cruise + 20 ? 1 : pace > J.cruise + 40 ? 0.6 : 0;
+  const want = pace - q.v, push = want > 25 ? J.burn : J.accel; q.burn = (want > 25 && pace > J.cruise + 20) || pace > J.cruise + 40 ? 1 : 0;
   q.v = clamp(q.v + clamp(want * 1.5, -J.brake, push) * dt - (Math.sin(q.pitch) * G * 0.6 + hard * hard * 5) * dt, J.slow * 0.9, J.fast * 1.06);
   const c = Math.cos(q.pitch); q.x += Math.sin(q.hdg) * c * q.v * dt; q.z -= Math.cos(q.hdg) * c * q.v * dt; q.y = Math.max(q.y + Math.sin(q.pitch) * q.v * dt, g.terrain.heightAt(q.x, q.z) + 12, 12);
 }

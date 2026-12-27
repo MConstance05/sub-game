@@ -2,9 +2,9 @@
 // `stage` is the 3D view (stage.js), which calls these for whatever is in the snapshot.
 import * as THREE from 'three';
 import { JET, clamp, wrapAngle } from '../sim/constants.js';
-import { ARMS, BOMBS } from '../sim/jetaim.js';
+import { ARMS, BOMBS, KINDS } from '../sim/jetaim.js';
 import { jetView, jetReady, jetLight, loadJet } from './jetview.js';
-import { createJetArm, loadJetArms, jetArmsWarm, ARM } from './jetarms.js';
+import { createJetArm, hangJetArm, loadJetArms, jetArmsWarm, ARM } from './jetarms.js';
 
 const j = (k) => (Math.random() - 0.5) * k, rand = (a, b) => a + Math.random() * (b - a), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), LIT = new THREE.Color(0.8, 0.83, 0.9), SHADE = new THREE.Color(0.42, 0.5, 0.62);
 const heading = (m) => { const c = Math.cos(m.p); return [Math.sin(m.h) * c, Math.sin(m.p), -Math.cos(m.h) * c]; };
@@ -12,7 +12,7 @@ export const loadJets = () => Promise.all([loadJet(), loadJetArms()]);
 
 function create() {
   if (!jetReady()) { const g = new THREE.Group(); g.rotation.order = 'YXZ'; return g; }
-  const view = jetView(), { g } = view; g.userData.view = view; g.userData.dispose = view.dispose; g.userData.tips = [{}, {}]; return g;
+  const view = jetView(hangJetArm), { g } = view; g.traverse((o) => { if (o.material?.isShaderMaterial) o.renderOrder = o.renderOrder === 3 ? 6.2 : 6.1; }); g.userData.view = view; g.userData.dispose = view.dispose; g.userData.tips = [{}, {}]; return g; // the flames and vapour are drawn after the sea, or it would cover them
 }
 // One with everything showing, for the warm-up
 export function jetsWarm() {
@@ -24,7 +24,7 @@ export function drawJet(stage, q, dt, seen) {
   if (!u.view) return; const was = (u.was ??= { r: q.r, p: q.p }), far = cam.distanceTo(o.position), rate = dt > 0 ? 1 / dt : 0;
   const roll = clamp((wrapAngle(q.r - was.r) * rate) / JET.rolls, -1, 1), nod = clamp((q.p - was.p) * rate * 1.6, -1, 1); was.r = q.r; was.p = q.p;
   const dark = clamp(stage.night ?? 0, 0, 1); jetLight.sun.copy(stage.sun.position).normalize(); jetLight.lit.copy(LIT).multiplyScalar(1 - 0.85 * dark); jetLight.shade.copy(SHADE).multiplyScalar(1 - 0.85 * dark);
-  u.view.set({ burn: q.fa ? 0 : q.bu, bays: q.do === 1 ? 1 : 0, side: q.do === 2 ? 1 : 0, pitch: clamp(nod + q.pl * 0.35, -1, 1), roll: q.fa ? 0.6 : roll, yaw: 0, load: q.fa ? 0 : clamp((q.pl - 0.5) / 0.5, 0, 1), night: dark }, dt);
+  u.view.set({ burn: q.fa ? 0 : q.bu, bays: q.do === 1 ? 1 : 0, side: q.do === 2 ? 1 : 0, pitch: clamp(nod + q.pl * 0.35, -1, 1), roll: q.fa ? 0.6 : roll, yaw: 0, load: q.fa ? 0 : clamp((q.pl - 0.5) / 0.5, 0, 1), night: dark, ...(q.ld !== undefined && { stores: { kind: KINDS[q.ld], left: q.mw, heat: q.hm } }) }, dt);
   u.view.details.visible = far < 380;
   if (q.fa) { // it tumbles down in flames, and leaves a rope of black smoke
     stage.plumes.lay(o, q.x, q.y, q.z, ...d, 'burnt'); o.rotation.z += (u.spin = (u.spin ?? 0) + dt * 4.2);

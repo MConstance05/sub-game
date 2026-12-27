@@ -84,10 +84,10 @@ export function createJetFlight({ act, refuse, sound, stage, hud, play, interp, 
         const real = s.ac.find((k) => `a${k.i}` === air.k); if (real && air.d < 950 && q.rd > 0) { const m = lead(J, full(real)); stage.project(m.x, m.y, m.z, p); if (p.on) line(offNose(J, m) < 0.02 ? RED : '#ffffff', () => { g.arc(p.x, p.y, 13, 0, 7); g.moveTo(p.x + 2, p.y); g.arc(p.x, p.y, 2, 0, 7); }); }
       }
       if (w === 'ship' && q.mw > 0) { const o = prey(q, s, 'ship'); if (o) { stage.project(o.x, o.y, o.z, p); if (p.on) { const col = o.bad ? AMBER : ICE; corners(p, col, 20); text(o.bad ?? '2 · Anti-ship missile ready', p.x, p.y + 34, col); } } }
-      if (isBomb(w) && q.mw > 0 && !said) { // a ring on the sea as wide as the blast, where it would come down
+      if (isBomb(w) && q.mw > 0 && !said && v.pitch < 0) { // a ring on the sea as wide as the blast, where it would come down
         const at = drop(q), r = w === 'nuke' ? 60 : JET[w].blast, pts = []; for (let i = 0; i <= 32; i++) { const a = (i / 32) * Math.PI * 2, o = {}; stage.project(at.x + Math.cos(a) * r, at.y + 1, at.z + Math.sin(a) * r, o); pts.push(o); }
-        const col = at.ok ? AMBER : RED; stage.project(at.x, at.y + 1, at.z, p); if (p.on && pts.every((o) => o.on)) { line(col, () => { pts.forEach((o, i) => (i ? g.lineTo(o.x, o.y) : g.moveTo(o.x, o.y))); g.moveTo(p.x - 5, p.y); g.lineTo(p.x + 5, p.y); g.moveTo(p.x, p.y - 5); g.lineTo(p.x, p.y + 5); }); text(`2 · ${LOADS[q.ld][3]} · ${Math.round(at.T)} s to fall`, p.x, p.y + 24, col); }
-        else text(at.ok ? 'Look at the sea to aim a bomb' : 'As far as a bomb can glide', cx, cy + 34, '#b9ccd3');
+        const col = at.ok ? AMBER : RED; stage.project(at.x, at.y + 1, at.z, p); if (p.on && pts.every((o) => o.on)) { line(col, () => { pts.forEach((o, i) => (i ? g.lineTo(o.x, o.y) : g.moveTo(o.x, o.y))); g.moveTo(p.x - 5, p.y); g.lineTo(p.x + 5, p.y); g.moveTo(p.x, p.y - 5); g.lineTo(p.x, p.y + 5); }); text(at.ok ? `2 · ${LOADS[q.ld][3]} · ${Math.round(at.T)} s to fall` : 'Falls here, not where you look', p.x, p.y + 24, col); }
+
       }
       if (q.jm) text('Jamming radar', cx, cy + side * 0.62, MINT, 15, 600);
       if (me?.jw) { // missiles after you: where the nearest one is, and what helps against it
