@@ -83,7 +83,7 @@ export function createEffects(scene, terrain) {
           float wide = aInfo.z * (vK < 0.5 ? 2.7 : 1.0) * (1.0 + aShape.x * t), z = mv.z + min(min(wide * 0.45, 2.2), vD * 0.4);
           vec4 q = projectionMatrix * vec4(mv.xy, z, 1.0); gl_Position.z = q.z / q.w * gl_Position.w;
         }
-        vOver = 9.0; if (vSoot < -0.5 && uUnder < 0.5) { float wide = aInfo.z * (1.0 + aShape.x * t); vOver = (p.y - (uWaves > 0 ? swell(p.xz).x : 0.0)) / wide; } // mist: how far its middle is above the sea, for its own width
+        vOver = 9.0; if (vSoot < -0.5 && uUnder < 0.5) { float wide = aInfo.z * (1.0 + aShape.x * t); vOver = (p.y - (uWaves > 0 ? swell(p.xz).x : 0.0)) / wide + 9.0 * (1.0 - smoothstep(5.0, 14.0, wide)); } // mist: how far its middle is above the sea, for its own width. Small puffs, such as splashes of shells, stay as they are
         gl_PointSize = min(aInfo.z * (vK < 0.5 ? 2.7 : 1.0) * (1.0 + aShape.x * t) * uScale / max(vD, 1.0), 460.0);
         vFar = smoothstep(130.0, 30.0, gl_PointSize); // too small to show single bubbles, so it is drawn as churned water
         if (vK < 0.5 || (vK > 4.5 && vK < 5.5) || vK > 6.5) vA *= smoothstep(1.5, 9.0, vD); // nothing pops against the lens

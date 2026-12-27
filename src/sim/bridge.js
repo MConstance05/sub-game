@@ -6,6 +6,7 @@ import { newWarship, turnShip, overSide, sendOver, shoot } from './warship.js';
 import { throwBaits, fireSalvo, inbound } from './guards.js';
 import { afloat, build, inShip, wreckShip } from './shipwreck.js';
 import { sendHawk } from './air.js';
+import { pilotAction } from './pilot.js';
 
 const W = WARSHIP, r1 = (v) => Math.round(v * 10) / 10, FRAMES = [-74, -40, 0, 40, 74];
 export const DEPTH = -5; // where its ears are
@@ -69,7 +70,7 @@ export function bridgeAction(g, s, m) {
   } else if (m.a === 'ping') g.ping(s);
   else if (m.a === 'decoy') { if (g.allowed('decoy')) throwBaits(g, q, inbound(g, q).sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))[0]); }
   else if (m.a === 'salvo') { for (const t of inbound(g, q).sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))) if (fireSalvo(g, q, t)) return; g.emit({ e: 'salvoNo' }, [s.id]); }
-  else if (m.a === 'heli') sendHawk(g, q, m);
+  else if (m.a === 'heli') sendHawk(g, q, m); else pilotAction(g, s, m);
 }
 
 // Whoever commands it goes down with it

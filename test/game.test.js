@@ -475,6 +475,7 @@ test('a room runs a match, keeps a seat for a dropped player and refuses a fifth
   const cs = [conn(), conn(), conn(), conn(), conn()];
   for (const c of cs.slice(0, 4)) assert.equal(room.add(c, 'P'), null);
   assert.match(room.add(cs[4], 'P'), /full/);
+  for (const c of cs.slice(0, 4)) room.handle(c.player, { t: 'ready', on: true, rev: room.rev });
   room.handle(cs[1].player, { t: 'start' });
   assert.equal(room.phase, 'lobby', 'only the host can start');
   room.handle(cs[0].player, { t: 'start' });
@@ -976,6 +977,7 @@ test('a long match with players dropping out, returning and leaving keeps every 
     const room = new Room('TEST', () => {}), people = [];
     for (let i = 0; i < 2 + (game % 3); i++) { const c = conn(); assert.equal(room.add(c, `P${i}`), null); people.push({ c, p: c.player }); }
     room.wins = 2;
+    for (const q of people) room.handle(q.p, { t: 'ready', on: true, rev: room.rev });
     room.handle(people[0].p, { t: 'start' });
     clearInterval(room.timer); room.timer = 1; // stepped by hand
     for (let i = 0; i < 30 * 700 && room.phase === 'playing'; i++) {

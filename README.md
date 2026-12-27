@@ -8,7 +8,8 @@ A 3D multiplayer submarine hunt for 2 to 4 players, in the browser. Everyone com
 
 1. Open the link, enter a name and press **Host a match**.
 2. Send your friends the invite link or the four-letter room code.
-3. Press **Start match** when everyone is in.
+3. Everyone who joins presses **Ready up**. If the host changes the match, or you change your own boat or torpedoes, you have to ready up again.
+4. Press **Start match** once everyone is ready. **Remove** next to a name takes out somebody who never gets ready.
 
 **Practise alone** gives you weapons that refill and three enemies that fight back with torpedoes, missiles, mines and decoys. Each has its own kind of captain, picked at random: a hunter closes in, a hider waits on the sea floor, a missile captain keeps its distance and a trapper lays mines. A sunk enemy is replaced after a few seconds.
 
@@ -33,6 +34,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | 0 | Call the radar plane. It circles your buoy for five minutes and shows ships, missiles, aircraft and submarines down to 50 m |
 | O | Show or hide your submarine from above, with the state of every missile hatch. Hold Ctrl and click an SLBM silo to open or shut it, or Shift and click for all sixteen |
 | J | Call the helicopter to a spot on the map. It hunts for two minutes with a dipping sonar, drops homing torpedoes on what it finds and fires Hellfires at what is on the surface. J again moves it. The next one takes five minutes |
+| B | Fly the helicopter yourself, through a radio buoy or at 20 m or shallower. W, S, A and D move it, the nose follows the mouse, Space and C go up and down. Click or 1 drops a torpedo where you look, 2 fires a Hellfire at a target on the surface, F lowers and raises its sonar while it hovers. B again, or losing the link, gives it back to its crew |
 | K | Fire a surface-to-air missile at an enemy aircraft you can see (60 m or shallower) |
 | T | Lock the suggested target, or unlock to aim by hand |
 | X | Lock the target you look at, or step on through everything you know of (Shift and X steps back). A click on the large map also picks a target |
@@ -75,7 +77,8 @@ Before a match, or when you practise alone, each player picks a submarine or the
 | 4 | Rockets against a torpedo |
 | Z | Your crew uses 3 and 4 by themselves, or not |
 | F | Active ping |
-| J | Sends the helicopter to a spot on the map |
+| J | Sends the helicopter to a spot on the map. A click on your own ship calls it back. Out of weapons it lands on the pad and is ready again two minutes later, or stays a while to scan for the ship |
+| B | Flies the helicopter yourself, straight off the pad if it is ready. L, or going down over the pad, lands it |
 
 The towed decoy, the close-in guns and the missiles against SLBMs work by themselves.
 

@@ -126,9 +126,10 @@ const gloomMaterial = (fire) => new THREE.ShaderMaterial({ transparent: true, de
 export function createScan(scene, ocean, seabed) {
   const walls = wallMesh(), sea = new THREE.Mesh(ocean.geometry, seaMaterial()), dusk = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), duskMaterial()), land = [];
   sea.renderOrder = 8.05; dusk.renderOrder = 8; dusk.frustumCulled = sea.frustumCulled = false;
-  const lm = landMaterial(); seabed.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.normal) { const c = new THREE.Mesh(o.geometry, lm); c.position.copy(o.position); c.renderOrder = 8.04; land.push(c); } });
+  const lm = landMaterial(), cover = () => { scene.remove(...land); land.length = 0; seabed.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.normal) { const c = new THREE.Mesh(o.geometry, lm); c.position.copy(o.position); c.renderOrder = 8.04; c.visible = false; land.push(c); } }); scene.add(...land); };
+  cover(); seabed.userData.changed.push(cover); // another map has other ground
   const gloom = new THREE.Mesh(dusk.geometry, gloomMaterial(false)), afire = new THREE.Mesh(dusk.geometry, gloomMaterial(true)); gloom.renderOrder = -9; afire.renderOrder = 8.01; gloom.frustumCulled = afire.frustumCulled = false; afire.material.uniforms.uWarm = gloom.material.uniforms.uWarm; afire.material.uniforms.uGloom = gloom.material.uniforms.uGloom;
-  const all = [walls, sea, dusk, gloom, afire, ...land]; for (const o of all) { o.visible = false; scene.add(o); }
+  const all = [walls, sea, dusk, gloom, afire]; for (const o of all) { o.visible = false; scene.add(o); }
   const at = new THREE.Vector3();
   return {
     all,

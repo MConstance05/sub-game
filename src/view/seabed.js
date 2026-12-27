@@ -27,8 +27,8 @@ const craggy = (terrain) => (x, z) => {
 };
 
 export function createSeabed(terrain) { // group.userData.rocks lists every boulder as [x, y, z, size]
-  const { n, size, data } = terrain;
-  const group = new THREE.Group();
+  let n, size, data;
+  const group = new THREE.Group(), ground = new THREE.Group();
   const at = (i, j) => data[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))];
 
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0 });
@@ -98,16 +98,24 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(idx);
-    group.add(new THREE.Mesh(g, mat));
+    ground.add(new THREE.Mesh(g, mat));
   };
   const dry = (ci, cj, cells) => { for (let j = cj; j <= cj + cells; j++) for (let i = ci; i <= ci + cells; i++) if (at(i, j) > 0) return true; return false; };
-  for (let cj = 0; cj < n - 1; cj += chunk * 3) for (let ci = 0; ci < n - 1; ci += chunk * 3) {
+  const lay = () => { for (let cj = 0; cj < n - 1; cj += chunk * 3) for (let ci = 0; ci < n - 1; ci += chunk * 3) {
     if (!dry(ci, cj, chunk * 3)) { block(ci, cj, chunk * 3, 1); continue; }
     for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) block(ci + a * chunk, cj + b * chunk, chunk, dry(ci + a * chunk, cj + b * chunk, chunk) ? 3 : 1);
-  }
+  } };
   const rocks = scatterRocks(terrain), trees = scatterTrees(terrain);
   group.userData.rocks = rocks.userData.list;
-  group.add(rocks, trees);
+  group.add(ground, rocks, trees);
+  // Makes it all again for the map the terrain has now, out of the same materials, so nothing has to be built for the graphics card. `changed` is told afterwards
+  group.userData.changed = [];
+  group.userData.remake = () => {
+    for (const o of ground.children) o.geometry.dispose(); ground.clear();
+    ({ n, size, data } = terrain); lay(); rocks.userData.fill(); trees.userData.fill();
+    for (const f of group.userData.changed) f();
+  };
+  group.userData.remake();
   // Leave out what cannot be seen: trees from below the surface, and boulders lost in the dark. See Stage.light
   group.userData.show = (under) => {
     const { uEye, uSee, uFlare, uLamp } = shared, near = ({ center: c, radius }, p, range) => Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) < range + radius;
@@ -121,9 +129,10 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
 }
 
 // Many copies of one thing, sorted into square tiles so that those outside the view are never drawn.
-// `list` holds [matrix, color] for each.
-function tiles(geo, mat, list, size = 700) {
-  const group = new THREE.Group(), bins = new Map(), at = new THREE.Vector3();
+// `list` holds [matrix, color] for each. What was in the group before makes way.
+function tiles(group, geo, mat, list, size = 700) {
+  for (const o of group.children) o.dispose(); group.clear();
+  const bins = new Map(), at = new THREE.Vector3();
   for (const item of list) {
     at.setFromMatrixPosition(item[0]);
     const key = `${Math.floor(at.x / size)},${Math.floor(at.z / size)}`;
@@ -153,7 +162,7 @@ export { throughWater };
 function seeded(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
 
 function scatterRocks(terrain) {
-  const rnd = seeded(4242), geo = new THREE.IcosahedronGeometry(1, 2), p = geo.attributes.position;
+  const geo = new THREE.IcosahedronGeometry(1, 2), p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
     const k = 1 + 0.22 * Math.sin(x * 3.1 + y * 2.3) + 0.16 * Math.sin(z * 4.7 + x * 2.1) + 0.1 * Math.sin(y * 7.3);
@@ -161,9 +170,12 @@ function scatterRocks(terrain) {
   }
   geo.computeVertexNormals();
   const mat = throughWater(new THREE.MeshStandardMaterial({ color: 0x4a4943, roughness: 1, flatShading: true }));
-  const list = [], all = [], count = 2600, q = new THREE.Quaternion(), e = new THREE.Euler();
+  const list = [], group = new THREE.Group(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  group.userData.list = list;
+  group.userData.fill = () => {
+  const rnd = seeded(4242), all = [], wide = WORLD.half * 2 - 1600, count = Math.round(2600 * (wide / 5600) ** 2); list.length = 0; // as close together on every map
   for (let i = 0; i < count; i++) {
-    const x = (rnd() - 0.5) * 5600, z = (rnd() - 0.5) * 5600, s = 1.5 + rnd() ** 5 * 15;
+    const x = (rnd() - 0.5) * wide, z = (rnd() - 0.5) * wide, s = 1.5 + rnd() ** 5 * 15;
     const y = terrain.heightAt(x, z);
     if (y > -12) continue;
     q.setFromEuler(e.set(rnd() * 6, rnd() * 6, rnd() * 6));
@@ -171,20 +183,24 @@ function scatterRocks(terrain) {
     if (s > 2.5) list.push([x, y, z, s]);
     all.push([m, new THREE.Color().setScalar(0.6 + rnd() * 0.7)]);
   }
-  const group = tiles(geo, mat, all);
-  group.userData.list = list;
+  tiles(group, geo, mat, all);
+  };
   return group;
 }
 
 function scatterTrees(terrain) {
-  const rnd = seeded(777), spots = [], f = craggy(terrain);
-  for (let i = 0; i < 400000 && spots.length < 9000; i++) {
-    const x = (rnd() - 0.5) * 4600, z = (rnd() - 0.5) * 4600, low = terrain.heightAt(x, z);
+  const group = new THREE.Group(), f = craggy(terrain);
+  const find = () => {
+  const rnd = seeded(777), spots = [], wide = WORLD.woods, tries = 400000 * (wide / 4600) ** 2;
+  for (let i = 0; i < tries && spots.length < 9000 * Math.max(1, WORLD.wide); i++) {
+    const x = (rnd() - 0.5) * wide, z = (rnd() - 0.5) * wide, low = terrain.heightAt(x, z);
     if (low < 7 || low > 118) continue;
     if (noise2(x / 95, z / 95, 3) + noise2(x / 31, z / 31, 8) * 0.6 < rnd() * 0.7 - 0.2) continue; // woods and clearings
     const y = f(x, z), slope = Math.hypot(f(x + 5, z) - y, f(x, z + 5) - y) / 5;
     if (slope < 1.05) spots.push([x, y, z, (0.42 + rnd() ** 2 * 0.62) * (1 - low / 260), rnd() * 6.28]);
   }
+  return { rnd, spots };
+  };
   // Conifers: ragged tiers, dark inside and underneath, over a bare trunk
   const pos = [], col = [], tri = (a, b, c, ka, kb, kc) => { pos.push(...a, ...b, ...c); for (const k of [ka, kb, kc]) col.push(k * 0.85, k, k * 0.72); };
   for (const [y0, y1, r, n] of [[2.4, 7.6, 2.5, 7], [5.6, 11, 1.8, 6], [8.8, 14.2, 1.05, 5]]) for (let i = 0; i < n; i++) {
@@ -195,9 +211,11 @@ function scatterTrees(terrain) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
   const q = new THREE.Quaternion(), lean = new THREE.Euler();
-  return tiles(g, new THREE.MeshStandardMaterial({ color: 0x33452a, vertexColors: true, roughness: 1, envMapIntensity: 0.5 }), spots.map(([x, y, z, s, a]) => {
+  const mat = new THREE.MeshStandardMaterial({ color: 0x33452a, vertexColors: true, roughness: 1, envMapIntensity: 0.5 });
+  group.userData.fill = () => { const { rnd, spots } = find(); tiles(group, g, mat, spots.map(([x, y, z, s, a]) => {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y - 0.3, z), q.setFromEuler(lean.set((rnd() - 0.5) * 0.12, a, (rnd() - 0.5) * 0.12)), new THREE.Vector3(s * (0.85 + rnd() * 0.4), s * (0.8 + rnd() * 0.45), s * (0.85 + rnd() * 0.4)));
     const v = 0.65 + rnd() * 0.6;
     return [m, new THREE.Color().setRGB(v * (0.9 + rnd() * 0.45), v, v * (0.7 + rnd() * 0.35))];
-  }));
+  })); };
+  return group;
 }
