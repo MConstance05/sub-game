@@ -139,3 +139,26 @@ export function rocketFlame() {
   halo.position.z = 1.2; g.add(new THREE.Mesh(k.shroud, k.warm), new THREE.Mesh(k.core, k.hot), halo); g.userData.halo = halo;
   return g;
 }
+
+// All the scraps there are, drawn in one go: a sinking throws off dozens, and each would cost a draw of its own. The pieces are moved into place here
+export function createScrapHeap(scene) {
+  let mesh = null, room = 0; const turn = new THREE.Matrix3();
+  function grow(n) { // n: pieces
+    if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); } room = n; const g = new THREE.BufferGeometry(), one = createScrap(), { position, normal } = one.geometry.attributes, v = position.count;
+    for (const k of ['position', 'normal']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * v * 3), 3).setUsage(THREE.DynamicDrawUsage)); const index = one.geometry.index.array, all = new Uint32Array(n * index.length); for (let i = 0; i < n; i++) for (let j = 0; j < index.length; j++) all[i * index.length + j] = index[j] + i * v;
+    g.setIndex(new THREE.BufferAttribute(all, 1)); mesh = new THREE.Mesh(g, one.material); mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh);
+  }
+  return {
+    fill(list) { // each: a mesh from createScrap that is not in the scene itself
+      let n = 0; if (list.length > room) grow(Math.max(64, list.length * 2)); if (!mesh) return; const P = mesh.geometry.attributes.position, N = mesh.geometry.attributes.normal, p = P.array, q = N.array; let k = 0, each = 0;
+      for (const { o } of list) {
+        if (!o.visible) continue; o.updateMatrix(); turn.getNormalMatrix(o.matrix); const m = o.matrix.elements, t = turn.elements, a = o.geometry.attributes.position.array, b = o.geometry.attributes.normal.array; each = o.geometry.index.count; n++;
+        for (let i = 0; i < a.length; i += 3, k += 3) {
+          const x = a[i], y = a[i + 1], z = a[i + 2], nx = b[i], ny = b[i + 1], nz = b[i + 2]; p[k] = m[0] * x + m[4] * y + m[8] * z + m[12]; p[k + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]; p[k + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+          const ax = t[0] * nx + t[3] * ny + t[6] * nz, ay = t[1] * nx + t[4] * ny + t[7] * nz, az = t[2] * nx + t[5] * ny + t[8] * nz, l = Math.sqrt(ax * ax + ay * ay + az * az) || 1; q[k] = ax / l; q[k + 1] = ay / l; q[k + 2] = az / l;
+        }
+      }
+      mesh.visible = n > 0; if (!n) return; mesh.geometry.setDrawRange(0, n * each); for (const c of [P, N]) { c.clearUpdateRanges(); c.addUpdateRange(0, k); c.needsUpdate = true; }
+    },
+  };
+}

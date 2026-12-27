@@ -95,7 +95,7 @@ const sum = { h: 0, g: 0, x: 0, z: 0 };
 function swellRaw(x, z, t) {
   let most = 0, up = 0, down = 0, gMost = 0, gUp = 0, gDown = 0, px = 0, pz = 0, pMost = 0, pUp = 0, c1 = 0, c2 = 0, cMost = 0;
   for (const w of list) {
-    const age = t - w.t0; if (age <= 0 || t > w.end) continue; const o = wayTo(w.field, w.x, w.z, x, z); let h;
+    const age = t - w.t0; if (age <= 0 || t > w.end) continue; { const dx = x - w.x, dz = z - w.z, front = crestOf(w, t) + 460; if (dx * dx + dz * dz > front * front) continue; } /* it has not come this far, and the way round an island is only longer */ const o = wayTo(w.field, w.x, w.z, x, z); let h;
     if (w.size) h = tideAt(o.r, age, w.size) * o.k;
     else { const g = greatRaw(o.r, Math.atan2(z - w.z, x - w.x), age), p = g.push * o.k; h = g.h * o.k; gMost = Math.max(gMost, h); if (h > 0) gUp += h; else gDown += h; px += o.x * p; pz += o.z * p; pUp += p; pMost = Math.max(pMost, p); }
     most = Math.max(most, h); if (h > 0) up += h; else down += h;
@@ -107,7 +107,7 @@ const swell = { h: 0, g: 0, x: 0, z: 0 };
 // h: how high all of them lift the sea at x, z, g: the great ones alone, x, z: how far they have carried the water that is there now
 export function swellAt(x, z, t) {
   if (!list.length) { swell.h = swell.g = swell.x = swell.z = 0; return swell; }
-  let s = swellRaw(x, z, t); if (greats) for (let i = 0; i < 4; i++) s = swellRaw(x - s.x, z - s.z, t); return Object.assign(swell, s); // the water that is there now came from nearer in
+  let s = swellRaw(x, z, t); if (greats) for (let i = 0, wx = 0, wz = 0; i < 4 && Math.abs(s.x - wx) + Math.abs(s.z - wz) > 0.005; i++) { wx = s.x; wz = s.z; s = swellRaw(x - wx, z - wz, t); } /* done once it no longer moves */ return Object.assign(swell, s); // the water that is there now came from nearer in
 }
 // The great waves alone. push: how far they have carried the water, along x, z; lift: 0 to 1
 export function greatAt(x, z, t) {
