@@ -7,7 +7,7 @@ export function jetEvent(e, mine, { stage, sound, hud, refuse, who, meId, bearin
   switch (e.e) {
     case 'jetMoved': sound.report(); note('Jet moving to the new spot', 'ribbons', 3000, 'good'); return true;
     case 'jetHeard': sound.alarm(0.4); note(`Jet overhead, bearing ${bearingText(e)}<small>Its bombs reach ${JET.bomb.deep} m down. Only a nuclear one goes deeper</small>`, 'ribbons', 5000, 'warn'); return true;
-    case 'jetNo': refuse(e.w === 'ship' ? 'No ship or surfaced submarine in reach ahead' : 'No enemy aircraft in reach ahead'); return true;
+    case 'jetNo': refuse(e.w === 'ship' ? 'No ship or surfaced submarine in reach ahead' : e.w === 'sky' ? 'The orbital ship is out of reach. Climb, and fly under it' : 'No enemy aircraft in reach ahead'); return true;
     case 'jetFired': {
       const p = sound.at(e.x, e.y, e.z, 2400); if (e.w === 'bomb' || e.w === 'sdb' || e.w === 'nuke') sound.thump(p); else sound.dart(p);
       if (e.w === 'nuke' && !mine) { sound.alarm(0.9); note(`${who(e.own)}'s jet dropped a nuclear bomb<small>Dive below ${JET.nuke.deep} m or get away</small>`, 'ribbons', 7000, 'bad'); } else if (e.to === meId) { sound.alarm(0.9); note(`A jet fired ${NAME[e.w]} at you<small>Dive</small>`, 'ribbons', 4500, 'bad'); } else if (mine && !stage.fly) note(`Your jet ${/bomb/.test(NAME[e.w]) ? 'dropped' : 'fired'} ${NAME[e.w]}`, 'feed', 5000);

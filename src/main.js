@@ -9,7 +9,7 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
 import { planFlight, hitsLand, SINK } from './sim/flight.js';
-import { sheetsAt, awayFrom, fallAt, lands } from './sim/orbital.js';
+import { sheetsAt, awayFrom, nearPass, fallAt, lands } from './sim/orbital.js';
 import { FALL } from './view/orbitalfall.js';
 import { MOST, KINDS as FIGHTERS, WEAPONS, START, cleanRules, describe, tubesUsed, LOADOUT, UNLIMITED, SILOCOUNT, emptyOf, limitOf } from './sim/rules.js';
 import { createFlight, WHY } from './fly.js';
@@ -96,7 +96,7 @@ const TIPS = `<ul class="tips">
   <li><b>Anti-missile missiles</b> work from ${ANTI.depth} m or shallower and reach ${ANTI.range / 1000} km. Fire early: the chance to hit is ${ANTI.chance * 100}% at best and falls as the missile gets close. Launching shows you to enemies within ${ANTI.heard / 1000} km for ${ANTI.exposed} seconds. You can also shoot down missiles aimed at someone else.</li>
   <li><b>Mines hear fast boats from ${MINE.far} m,</b> but a creeping one only from ${MINE.near} m. If one finds you, its second ping gives you its exact place. Lock it with X and clear it with a torpedo, from more than ${MINE.fuse} m away.</li>
   <li><b>Where you are hit matters.</b> A hit at the stern breaks the engine or steering, one at the bow breaks the sonar or torpedo tubes.</li>
-  <li><b>The orbital ship</b> is an option of a custom match. Its sheets of blue light search the sea and find submarines down to ${ORBITAL.sees} m, and destroyers. Then everyone is warned, and a missile hits that spot ${ORBITAL.lock + ORBITAL.fall} seconds later. Get far away from it, or dive below ${ORBITAL.under} m. It drifts slowly and only searches near itself: the dashed circle on the map. It hears very loud submarines above ${ORBITAL.ear} m, though only roughly where they are, and searches there next. It sees SLBM doors open and comes over that submarine to search. You can bring it down: press 8, then click its mark on the map. It shoots down about ${ORBITAL.saved * 100}% of the missiles sent at it. If yours gets through, stay away from where it falls.</li>
+  <li><b>The orbital ship</b> is an option of a custom match. Its sheets of blue light search the sea and find submarines down to ${ORBITAL.sees} m, and destroyers. Then everyone is warned, and a missile hits that spot ${ORBITAL.lock + ORBITAL.fall} seconds later. Get far away from it, or dive below ${ORBITAL.under} m. It drifts slowly and only searches near itself: the dashed circle on the map. It hears very loud submarines above ${ORBITAL.ear} m, though only roughly where they are, and searches there next. It sees SLBM doors open and comes over that submarine to search. You can bring it down: press 8, then click its mark on the map. It shoots down about ${ORBITAL.saved * 100}% of the missiles sent at it. If yours gets through, stay away from where it falls. A radar missile from your jet can't bring it down, but puts its light out for ${ORBITAL.blind} seconds: climb under it, point the nose up at it and press 2. With a radar plane up you see where it will scan next, ${ORBITAL.lead} seconds before.</li>
   <li><b>A round lasts up to ${lengths()} minutes,</b> longer on a larger map. ${ROUND.sweepLast / 60} minutes before the end a sweep shows every submarine to everyone for a few seconds. The next ones come every minute, and every ${ROUND.sweepSoon} seconds in the last ${ROUND.sweepLate / 60} minutes. In a custom match the host can pick ${ROUND.least} to ${ROUND.most} minutes, or no limit, and can switch the sweeps off. Without a limit there are none.</li></ul>`;
 
 function show(html, cls = '') { screen.className = cls; screen.innerHTML = html; screen.hidden = !html; }
@@ -604,8 +604,10 @@ function onEvent(e) {
     case 'planEnd': planOver(e); break;
     case 'orbitHear': hud.note(`The orbital ship can hear you<small>Slow down or go below ${ORBITAL.ear} m. It only knows roughly where you are</small>`, 'ribbons', 5000, 'warn'); break;
     case 'orbitGuard': { const then = round; sound.dart(sound.at(e.x, e.y, e.z, 5000)); setTimeout(() => { if (round === then) sound.airburst(sound.at(e.x, e.y, e.z, 5200), 0.7); }, e.in * 1000); break; }
-    case 'orbitSaved': hud.note(mine ? 'The orbital ship shot down your SLBM' : 'The orbital ship shot down an SLBM', mine ? 'ribbons' : 'feed', 6000, mine ? 'bad' : ''); break;
+    case 'orbitSaved': hud.note(`The orbital ship shot down ${e.k === 'jet' ? (mine ? 'your jet\'s missile' : 'a jet\'s missile') : mine ? 'your SLBM' : 'an SLBM'}`, mine ? 'ribbons' : 'feed', 6000, mine ? 'bad' : ''); break;
     case 'orbitHit': sound.nuclear(sound.at(e.x, e.y, e.z, 6000), 2600); if (mine) sound.good(); hud.note(`${mine ? 'You hit the orbital ship' : 'The orbital ship has been hit'}<small>It is coming down</small>`, 'ribbons', 7000, 'good'); break;
+    case 'orbitBlind': sound.airburst(sound.at(e.x, e.y, e.z, 6500), 1); sound.boom(sound.at(e.x, e.y, e.z, 6000), 1.2); if (mine) sound.good(); hud.note(`${mine ? 'You hit the orbital ship' : `${who(e.own)} hit the orbital ship`}<small>It can't scan for ${ORBITAL.blind} seconds</small>`, 'ribbons', 6000, 'good'); break;
+    case 'orbitBack': hud.note('The orbital ship can scan again', 'ribbons', 4000, 'warn'); break;
     case 'orbitLock': sound.orbitLock(e.you); hud.note(e.you ? 'The orbital ship has acquired <b>you</b> as its target' : 'The orbital ship has acquired a target', 'ribbons', 6000, e.you ? 'bad' : 'warn'); break;
     case 'scan': sound.drone(); if (!e.sent && interp.latest?.me?.alive) rideDrone(true); break;
     case 'scanNo': refuse('No room to launch the SeaScan: terrain ahead'); break;
@@ -1478,6 +1480,8 @@ function gameFrame(dt, t) {
     } else if (s.ob?.pass && -me.y <= ORBITAL.sees + 5) {
       const d = Math.min(...sheetsAt(s.ob.pass, s.now).map((q) => awayFrom(q, me.x, me.z)));
       if (d < 600) hud.alert('orbit', `Orbital scan ${Math.round(d / 50) * 50} m away · dive below ${ORBITAL.sees} m`, 'danger');
+    } else if (s.ob?.nx?.at && -me.y <= ORBITAL.sees + 5) { // told by your radar plane
+      const d = nearPass(s.ob.nx, me.x, me.z), left = Math.max(0, Math.ceil(s.ob.nx.at - s.now)); if (d < 150) hud.alert('orbit', `Orbital scan here in ${left} s · dive below ${ORBITAL.sees} m or get out of its way`, 'danger');
     }
     const nuke = s.ml.filter((q) => q.b && q.left !== undefined).sort((a, b) => a.left - b.left)[0];
     if (nuke?.sk) hud.alert('nuke', `${nuke.o ? 'Your' : 'An'} SLBM reaches the orbital ship in ${Math.max(0, Math.ceil(nuke.left))} s`, nuke.o ? 'ok' : '');

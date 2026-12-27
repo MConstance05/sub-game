@@ -1,7 +1,8 @@
 // At the stick of your own fighter jet: what the keys do, what its weapons are aimed at, and what is drawn over the view. The nose
 // follows the mouse. The host decides whether you have it (`me.fy`), so losing the link or joining again needs nothing special here.
 import { JET, KNOT, clamp, wrapAngle, bearingTo } from './sim/constants.js';
-import { KINDS, isBomb, dropAt, lead, offNose } from './sim/jetaim.js';
+import { KINDS, isBomb, dropAt, lead, offNose, enginePower } from './sim/jetaim.js';
+import { eyeOf } from './sim/orbital.js';
 
 const THROUGH = ['Digit3', 'Digit6', 'Digit0', 'KeyK', 'KeyR', 'KeyT', 'KeyX', 'KeyM', 'KeyZ', 'KeyO', 'KeyJ']; // these still go to your boat
 const BUSY = ['Digit4', 'Digit5', 'Digit7', 'Digit8', 'Digit9', 'Tab', 'KeyH', 'KeyI', 'KeyP'], FONT = '"Barlow Condensed", "Arial Narrow", sans-serif', ICE = '#9fd8ff', RED = '#ff9384', WHITE = '#eef7f8', MINT = '#7fe3c4', AMBER = '#ffc452';
@@ -27,12 +28,15 @@ export function createJetFlight({ act, refuse, sound, stage, hud, play, interp, 
   const kindOf = (q) => JET.loads[KINDS[q.ld ?? 0]][0];
   // What a missile would go for: the one nearest to the nose, with what still stops it
   function prey(q, s, w) {
-    const M = JET[w], J = full(q), list = w === 'ship'
+    const M = JET[w], J = full(q), up = w === 'radar' && s.ob && !s.ob.w ? eyeOf(s.ob) : null, list = w === 'ship'
       ? [...s.c.filter((c) => c.l === 2 && c.alive && !c.fr && c.y >= -M.awash).map((c) => ({ k: c.k, x: c.x, y: 4, z: c.z })), ...s.tr.filter((o) => o.k && o.n && !o.lo && o.y > -5).map((o) => ({ k: `f${o.i}`, x: o.x, y: 14, z: o.z }))]
       : s.ac.filter((o) => !o.o && !o.fa && !o.fr).map((o) => ({ ...o, k: `a${o.i}`, jet: o.ak === 2 }));
     const best = list.map((o) => ({ ...o, d: w === 'ship' ? Math.hypot(o.x - q.x, o.z - q.z) : far(q, o), off: w === 'ship' ? Math.abs(wrapAngle(bearingTo(q.x, q.z, o.x, o.z) - q.h)) : offNose(J, o) })).sort((a, b) => a.off - (a.k === play.lock ? 0.4 : 0) - b.off + (b.k === play.lock ? 0.4 : 0))[0];
-    if (!best) return null; const reach = Math.min(M.range, best.jet ? JET.stealth : Infinity);
-    best.bad = best.off >= M.cone ? 'Turn towards it' : best.d >= reach ? `In reach at ${(reach / 1000).toFixed(1)} km` : best.d <= M.near ? 'Too close' : null; return best;
+    if (best) { const reach = Math.min(M.range, best.jet ? JET.stealth : Infinity); best.bad = best.off >= M.cone ? 'Turn towards it' : best.d >= reach ? `In reach at ${(reach / 1000).toFixed(1)} km` : best.d <= M.near ? 'Too close' : null; }
+    if (up && (!best || best.bad)) { // the orbital ship, when you point up at it and there is no aircraft to hit instead
+      const o = { ...up, k: 'ob', sky: true, d: far(q, up), off: offNose(J, up) }; if (o.off < JET.sky.cone && (!best || o.off < best.off)) { const left = s.ob.bl ? Math.ceil(s.ob.bl.to - s.now) : 0; o.off_ = left > 0 ? left : 0; o.bad = o.d < JET.sky.range ? null : Math.hypot(o.x - q.x, o.z - q.z) > 1500 ? 'Orbital ship · fly closer under it' : 'Orbital ship · climb'; return o; }
+    }
+    return best ?? null;
   }
   // Where on the sea or land you look, and where a bomb let go now would come down
   function ground() { const o = stage.camera.position, [x, y, z] = ray(); let t = 30; for (; t < 5200; t += 30) { const h = Math.max(0, stage.terrain.heightAt(o.x + x * t, o.z + z * t)); if (o.y + y * t < h) break; } return { x: o.x + x * t, z: o.z + z * t }; }
@@ -76,13 +80,13 @@ export function createJetFlight({ act, refuse, sound, stage, hud, play, interp, 
       const c = Math.cos(q.p); stage.project(q.x + Math.sin(q.h) * c * 700, q.y + Math.sin(q.p) * 700, q.z - Math.cos(q.h) * c * 700, p); if (p.on) line(MINT, () => { g.arc(p.x, p.y, 9, 0, 7); g.moveTo(p.x + 1.5, p.y); g.arc(p.x, p.y, 1.5, 0, 7); });
       const side = Math.min(210, W * 0.2), t = Math.max(0, q.left), big = (n, unit, x, e, col = WHITE) => { g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,14,20,0.6)'; g.textAlign = e < 0 ? 'right' : 'left'; for (const [str, font, y, tint] of [[n, `600 26px ${FONT}`, cy - 6, col], [unit, `500 14px ${FONT}`, cy + 14, '#b9ccd3']]) { g.font = font; g.strokeText(str, x, y); g.fillStyle = tint; g.fillText(str, x, y); } line('rgba(127,227,196,0.85)', () => { g.moveTo(x - e * 4, cy - 24); g.lineTo(x - e * 10, cy - 24); g.lineTo(x - e * 10, cy + 24); g.lineTo(x - e * 4, cy + 24); }); };
       big(Math.round(q.v / KNOT), q.bu > 0.5 ? 'knots · afterburner' : 'knots', cx - side, -1); big(Math.round(q.y), 'm up', cx + side, 1); const low = q.bu > 0.5, under = (str, y, e, col) => { g.font = `500 14px ${FONT}`; g.textAlign = e < 0 ? 'right' : 'left'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,14,20,0.7)'; g.strokeText(str, cx + e * side, y); g.fillStyle = col; g.fillText(str, cx + e * side, y); };
-      under(`${mmss(t)} of fuel`, cy + 38, -1, t < 30 ? RED : low ? AMBER : WHITE); if (low) under(`burning ${JET.thirst} times as fast`, cy + 55, -1, AMBER); if (q.hp < 100) under(`${q.hp}% intact`, cy + 38, 1, q.hp < 45 ? RED : WHITE); if (q.jm) under('Jamming radar', cy + (q.hp < 100 ? 55 : 38), 1, MINT);
+      under(`${mmss(t)} of fuel`, cy + 38, -1, t < 30 ? RED : low ? AMBER : WHITE); if (low) under(`burning ${JET.thirst} times as fast`, cy + 55, -1, AMBER); let row = 38; const more = (str, col) => { under(str, cy + row, 1, col); row += 17; }; if (q.hp < 100) more(`${q.hp}% intact`, q.hp < 45 ? RED : WHITE); if (q.jm) more('Jamming radar', MINT); const power = enginePower(q.y); if (power < 0.97) more(power < 0.12 ? 'Engines at their limit' : `Thin air · ${Math.round(power * 20) * 5}% engine power`, power < 0.5 ? RED : AMBER);
       const corners = (o, col, r = 16) => line(col, () => { for (const x of [-1, 1]) for (const y of [-1, 1]) { g.moveTo(o.x + x * r, o.y + y * (r - 7)); g.lineTo(o.x + x * r, o.y + y * r); g.lineTo(o.x + x * (r - 7), o.y + y * r); } });
       // Aircraft: what the missiles would go for, and up close the point to put the ring on for the gun
       const air = prey(q, s, 'heat'), pick = w === 'radar' && q.mw > 0 ? prey(q, s, 'radar') : null; let said = false;
-      if (air) {
-        const near = !air.bad && q.hm > 0, o = near ? air : pick ?? (q.hm > 0 ? air : null); if (o) { stage.project(o.x, o.y, o.z, p); if (p.on) { const col = o.bad ? AMBER : ICE; corners(p, col); text(o.bad ?? (near ? 'Q · Heat seeker ready' : '2 · Radar missile ready'), p.x, p.y + 28, col); said = true; } }
-        const real = s.ac.find((k) => `a${k.i}` === air.k); if (real && air.d < 950 && q.rd > 0) { const m = lead(J, full(real)); stage.project(m.x, m.y, m.z, p); if (p.on) line(offNose(J, m) < 0.02 ? RED : '#ffffff', () => { g.arc(p.x, p.y, 13, 0, 7); g.moveTo(p.x + 2, p.y); g.arc(p.x, p.y, 2, 0, 7); }); }
+      if (air || pick) {
+        const near = !!air && !air.bad && q.hm > 0, o = near ? air : pick ?? (q.hm > 0 ? air : null); if (o) { stage.project(o.x, o.y, o.z, p); if (p.on) { const col = o.bad ? AMBER : ICE; corners(p, col); text(o.bad ?? (near ? 'Q · Heat seeker ready' : o.sky ? `2 · Radar missile at the orbital ship${o.off_ ? ` · its scan is off for ${o.off_} s` : ''}` : '2 · Radar missile ready'), p.x, p.y + 28, col); said = true; } }
+        const real = air && s.ac.find((k) => `a${k.i}` === air.k); if (real && air.d < 950 && q.rd > 0) { const m = lead(J, full(real)); stage.project(m.x, m.y, m.z, p); if (p.on) line(offNose(J, m) < 0.02 ? RED : '#ffffff', () => { g.arc(p.x, p.y, 13, 0, 7); g.moveTo(p.x + 2, p.y); g.arc(p.x, p.y, 2, 0, 7); }); }
       }
       if (w === 'ship' && q.mw > 0) { const o = prey(q, s, 'ship'); if (o) { stage.project(o.x, o.y, o.z, p); if (p.on) { const col = o.bad ? AMBER : ICE; corners(p, col, 20); text(o.bad ?? '2 · Anti-ship missile ready', p.x, p.y + 34, col); } } }
       if (isBomb(w) && q.mw > 0 && !said && v.pitch < 0) { // a ring on the sea as wide as the blast, where it would come down

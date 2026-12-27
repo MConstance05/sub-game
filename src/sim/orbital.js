@@ -64,7 +64,7 @@ export function orbitalDamage(distance, depth) {
 const CELL = 200, COAST = 4; // seconds in which the ship gathers or loses most of its speed
 export function startOrbital(g) {
   const a = g.random() * 2 * PI;
-  g.orbital = { x: sin(a) * 700, z: cos(a) * 700, h: g.random() * 2 * PI, from: null, to: null, pass: null, shot: null, next: ORBITAL.first, vx: 0, vz: 0, n: 0, seen: new Set(), last: null, shocks: [], shots: [], hunt: null, goal: null, heard: null, listen: 0, wreck: null };
+  g.orbital = { x: sin(a) * 700, z: cos(a) * 700, h: g.random() * 2 * PI, from: null, to: null, pass: null, shot: null, next: ORBITAL.first, blind: null, vx: 0, vz: 0, n: 0, seen: new Set(), last: null, shocks: [], shots: [], hunt: null, goal: null, heard: null, listen: 0, wreck: null };
 }
 const cell = (x, z) => `${Math.round(x / CELL)},${Math.round(z / CELL)}`;
 
@@ -77,9 +77,9 @@ export const lightRange = () => ORBITAL.range * WORLD.light;
 const inReach = (o, k, x, z) => hypot(x - o.x, z - o.z) < lightRange() - SPAN[k];
 // It hears a loud boat near the surface, but only knows a wide area that it is in somewhere. Its next pass goes there, as far as its light reaches
 function listen(g, o) {
-  if (g.time < o.listen || g.time < 0 || g.over || o.hunt) return;
+  if (g.time < o.listen || g.time < 0 || g.over || o.hunt || o.ahead) return; // its next pass is settled: it goes after what it hears once that has begun
   const B = ORBITAL, s = [...g.subs.values()].filter((q) => q.alive && q.noise > B.loud && -q.y <= B.ear && hypot(q.x - o.x, q.z - o.z) < B.hears).sort((a, b) => b.noise - a.noise)[0]; if (!s) return;
-  const a = g.random() * 2 * PI, r = B.rough * Math.sqrt(g.random()); o.listen = g.time + 20; o.heard = { x: s.x + sin(a) * r, z: s.z + cos(a) * r, until: g.time + 45 }; o.goal = { x: o.heard.x, z: o.heard.z }; o.ahead = null;
+  const a = g.random() * 2 * PI, r = B.rough * Math.sqrt(g.random()); o.listen = g.time + 20; o.heard = { x: s.x + sin(a) * r, z: s.z + cos(a) * r, until: g.time + 45 }; o.goal = { x: o.heard.x, z: o.heard.z };
   g.emit({ e: 'orbitHear' }, [s.id]);
 }
 // The ship drifts on, always towards the emptiest part of its map that is not too far
@@ -88,15 +88,28 @@ function wander(g, o) {
   if (best && fresh(o, best.x, best.z, 600) < 6) o.seen.clear(); // the whole map is done: begin again
   return best && { x: best.x, z: best.z };
 }
-// The next place to search is within reach of its light, with the most sea that is new to it. The ship drifts a little during a pass, and that is allowed for
-function choose(g) {
-  const o = g.orbital, kinds = SCANS.filter((k) => k !== o.last), k = kinds[Math.floor(g.random() * kinds.length)], T = SHAPES[k].T / 2, ox = o.x + o.vx * T, oz = o.z + o.vz * T, reach = max(0, lightRange() - SPAN[k] - ORBITAL.speed * WORLD.drift * T), h = o.heard?.until > g.time ? o.heard : null; let best = null; o.heard = null;
-  for (let i = 0; i < 26; i++) { const q = g.random() * 2 * PI, r = Math.sqrt(g.random()) * reach, x = ox + sin(q) * r, z = oz + cos(q) * r, n = h ? -hypot(x - h.x, z - h.z) : fresh(o, x, z, SHAPES[k].reach); if (!best || n > best.n) best = { x, z, n }; }
+// Where it will be `t` seconds from now if it goes on towards the same goal
+function driftsTo(o, t) {
+  let { x, z, vx, vz } = o; const dt = 0.25;
+  for (; t > 0; t -= dt) { const dx = o.goal ? o.goal.x - x : 0, dz = o.goal ? o.goal.z - z : 0, d = hypot(dx, dz), v = min(ORBITAL.speed * WORLD.drift, d * 0.3), k = 1 - exp(-dt / COAST); vx += ((d > 1 ? (dx / d) * v : 0) - vx) * k; vz += ((d > 1 ? (dz / d) * v : 0) - vz) * k; x += vx * dt; z += vz * dt; }
+  return { x, z };
+}
+// What the pass that is going on now has yet to search counts as searched
+function withRest(o, now) {
+  const seen = new Set(o.seen), p = o.pass; if (p) for (let t = max(now, p.at); t < p.at + SHAPES[p.k].T; t += 0.5) mark(seen, sheetsAt(p, t)); return { seen };
+}
+const mark = (seen, sheets) => { for (const [a, b, c, d] of sheets) { const n = Math.ceil(hypot(c - a, d - b) / 150); for (let i = 0; i <= n; i++) seen.add(cell(a + ((c - a) * i) / n, b + ((d - b) * i) / n)); } };
+// The next place to search, `wait` seconds from now, is within reach of its light, with the most sea that is new to it. The ship drifts a little until then and during the pass, and that is allowed for
+function choose(g, wait) {
+  const o = g.orbital, map = withRest(o, g.time), kinds = SCANS.filter((k) => k !== o.last), k = kinds[Math.floor(g.random() * kinds.length)], T = SHAPES[k].T / 2, { x: ox, z: oz } = driftsTo(o, wait + T), reach = max(0, lightRange() - SPAN[k] - ORBITAL.speed * WORLD.drift * T), h = o.heard?.until > g.time ? o.heard : null; let best = null; o.heard = null;
+  for (let i = 0; i < 26; i++) { const q = g.random() * 2 * PI, r = Math.sqrt(g.random()) * reach, x = ox + sin(q) * r, z = oz + cos(q) * r, n = h ? -hypot(x - h.x, z - h.z) : fresh(map, x, z, SHAPES[k].reach); if (!best || n > best.n) best = { x, z, n }; }
   o.last = k; return { n: ++o.n, k, x: Math.round(best.x), z: Math.round(best.z), a: Math.round(g.random() * 628) / 100 };
 }
 
 // How far a place is from a sheet
 export const awayFrom = ([x1, z1, x2, z2], x, z) => { const dx = x2 - x1, dz = z2 - z1, k = clamp(((x - x1) * dx + (z - z1) * dz) / (dx * dx + dz * dz), 0, 1); return hypot(x - x1 - dx * k, z - z1 - dz * k); };
+// How near the sheets of a pass ever come to a place
+export const nearPass = (p, x, z) => { const T = SHAPES[p.k].T; let near = Infinity; for (let i = 0; i <= 32; i++) for (const q of sheetsAt({ ...p, at: 0 }, (T * i) / 32)) near = min(near, awayFrom(q, x, z)); return near; };
 // Submarines near enough to the surface, and warships. It takes no notice of cargo ships and whales
 function targets(g) {
   return [...[...g.subs.values()].filter((s) => s.alive && -s.y <= ORBITAL.sees), ...g.traffic.filter((q) => q.war && !q.down && !q.lost)];
@@ -110,23 +123,31 @@ export function moveOrbital(g, dt) {
   if (o.wreck) { fallen(g, o); return; }
   hunt(g, o); listen(g, o);
   // It drifts slowly from place to place, and goes faster only after a boat that opened a missile door. It is heavy: it gathers and loses speed over seconds
-  if (!o.hunt && (!o.goal || hypot(o.goal.x - o.x, o.goal.z - o.z) < 150)) o.goal = wander(g, o);
+  if (!o.hunt && (!o.goal || (!o.ahead && hypot(o.goal.x - o.x, o.goal.z - o.z) < 150))) o.goal = wander(g, o); // not while a pass is settled, which has to be within its reach when it starts
   const goal = o.hunt ?? o.goal, k = 1 - exp(-dt / COAST); o.h = wrapAngle(o.h + ORBITAL.turn * dt);
   const dx = goal ? goal.x - o.x : 0, dz = goal ? goal.z - o.z : 0, d = hypot(dx, dz), v = min(o.hunt ? ORBITAL.chase : ORBITAL.speed * WORLD.drift, d * 0.3);
   o.vx += ((d > 1 ? (dx / d) * v : 0) - o.vx) * k; o.vz += ((d > 1 ? (dz / d) * v : 0) - o.vz) * k; o.x += o.vx * dt; o.z += o.vz * dt;
+  if (o.blind && now >= o.blind.to) { o.blind = null; g.emit({ e: 'orbitBack' }); }
   if (o.shot) { land(g, o); return; }
+  const due = o.pass ? o.pass.at + SHAPES[o.pass.k].T + ORBITAL.gap * WORLD.lull : starts(o);
+  if (!o.ahead && !o.hunt && !g.over && now >= due - ORBITAL.lead) {
+    if (o.goal && hypot(o.goal.x - o.x, o.goal.z - o.z) < 150 + ORBITAL.speed * WORLD.drift * (ORBITAL.lead + 9)) o.goal = wander(g, o); // it would get there before the pass is over, so it turns now
+    o.ahead = { ...choose(g, max(0, due - now)), at: due }; // settled this early, so that a radar plane can show it
+  }
   if (o.pass) {
     const sheets = sheetsAt(o.pass, now);
-    if (!sheets.length) { o.pass = null; o.next = now + ORBITAL.gap * WORLD.lull; return; }
-    for (const [a, b, c, d] of sheets) { const n = Math.ceil(hypot(c - a, d - b) / 150); for (let i = 0; i <= n; i++) o.seen.add(cell(a + ((c - a) * i) / n, b + ((d - b) * i) / n)); }
+    if (!sheets.length) { o.next = o.pass.at + SHAPES[o.pass.k].T + ORBITAL.gap * WORLD.lull; o.pass = null; return; }
+    mark(o.seen, sheets);
     const found = targets(g).find((q) => sheets.some((s) => awayFrom(s, q.x, q.z) < ORBITAL.width));
     if (found && !g.over) find(g, found);
     return;
   }
-  if (now < o.next || g.over) return;
-  o.ahead ??= choose(g);
+  if (now < starts(o) || g.over) return;
+  o.ahead ??= choose(g, 0);
   if (!o.hunt || inReach(o, o.ahead.k, o.ahead.x, o.ahead.z)) { o.pass = { ...o.ahead, at: Math.round(now * 1000) / 1000 }; o.ahead = null; o.hunt = null; }
 }
+// Not before its light is back
+const starts = (o) => max(o.next, o.blind ? o.blind.to + 0.5 : 0);
 function land(g, o) { if (o.shot && g.time >= lands(o.shot)) { const s = o.shot; o.shot = null; o.next = g.time + ORBITAL.rest * max(1, WORLD.lull); blast(g, s); } }
 
 // ---- a boat that opens a nuclear missile door, and a nuke sent at the ship -----------------
@@ -139,7 +160,8 @@ export function doorsSeen(g, s) {
 function hunt(g, o) {
   const h = o.hunt; if (!h) return;
   const s = g.subs.get(h.id); if (s?.alive && [s.bay, ...s.bays].some((b) => b?.open && !b.gone)) { h.x = s.x; h.z = s.z; }
-  if (!h.on) { if (o.shot) return; h.on = true; o.pass = null; o.next = min(o.next, g.time + 1.2); o.ahead = { n: ++o.n, k: CLOSE[Math.floor(g.random() * CLOSE.length)], a: Math.round(g.random() * 628) / 100 }; }
+  if (!h.on) { if (o.shot) return; h.on = true; o.pass = null; // whatever it had settled on is off, and a radar plane shows the new place
+    o.next = min(o.next, g.time + 1.2); o.ahead = { n: ++o.n, k: CLOSE[Math.floor(g.random() * CLOSE.length)], a: Math.round(g.random() * 628) / 100 }; }
   o.ahead.x = Math.round(h.x); o.ahead.z = Math.round(h.z);
 }
 
@@ -151,19 +173,51 @@ export function climb(g, m) {
   m.tx = o.x; m.tz = o.z; const f = climbAt(m, m.t); m.stage = f.stage;
   m.x = f.x; m.y = f.y; m.z = f.z; const dx = m.x - x, dz = m.z - z, level = hypot(dx, dz); m.pitch = Math.atan2(m.y - y, level || 0.001); if (level > 0.05) m.hdg = Math.atan2(dx, -dz);
   const n = m.shots;
-  if (n < B.meets.length && m.t >= B.meets[n] - B.dart) {
-    const T = B.meets[n] - m.t, p = climbAt({ ...m, tx: o.x + o.vx * T, tz: o.z + o.vz * T }, B.meets[n]); m.shots++;
-    o.shots.push({ id: g.nextId++, at: Math.round(g.time * 1000) / 1000, T: Math.round(T * 1000) / 1000, sx: Math.round(o.x), sy: B.high, sz: Math.round(o.z), x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z), hit: m.fate === n }); if (o.shots.length > 3) o.shots.shift();
-    g.emit({ e: 'orbitGuard', x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z), in: Math.round(T * 100) / 100 });
-  }
+  if (n < B.meets.length && m.t >= B.meets[n] - B.dart) { const T = B.meets[n] - m.t; m.shots++; parry(g, climbAt({ ...m, tx: o.x + o.vx * T, tz: o.z + o.vz * T }, B.meets[n]), T, m.fate === n); }
   if (m.fate >= 0 && m.t >= B.meets[m.fate]) { m.dead = true; g.emit({ e: 'orbitSaved', own: m.owner, x: Math.round(m.x), y: Math.round(m.y), z: Math.round(m.z) }); return; }
   if (m.t >= m.flight.T) { m.dead = true; bringDown(g, m.owner); }
+}
+// It fires interceptors that meet something at `p` in `T` seconds
+export function parry(g, p, T, hit) {
+  const o = g.orbital; o.shots.push({ id: g.nextId++, at: Math.round(g.time * 1000) / 1000, T: Math.round(T * 1000) / 1000, sx: Math.round(o.x), sy: ORBITAL.high, sz: Math.round(o.z), x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z), hit }); if (o.shots.length > SALVOS) o.shots.shift();
+  g.emit({ e: 'orbitGuard', x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z), in: Math.round(T * 100) / 100 });
+}
+
+// ---- smaller missiles, which only put its light out ------------------------------------------
+export const SALVOS = 6; // groups of interceptors in the air at once
+// The lamps its light comes from, `t` seconds from now
+export const eyeOf = (o, t = 0) => { const [low, on] = ORBITAL.eye; return { x: o.x + (o.vx ?? 0) * t - sin(o.h) * on, y: ORBITAL.high - low, z: o.z + (o.vz ?? 0) * t + cos(o.h) * on }; };
+// Something hit its lamps: the light goes out, and it searches nothing for ORBITAL.blind seconds from now. Another hit starts that time again, it does not add to it. The pass that was going on
+// is over and the next one is chosen afresh. A missile it has already sent for somebody still comes down. by: whose it was, k: what it was ('jet' and so on). True if there was a ship to hit
+export function blindShip(g, by, k) {
+  const o = g.orbital; if (!o || o.wreck) return false; const at = Math.round(g.time * 1000) / 1000, p = eyeOf(o);
+  o.blind = { at, to: at + ORBITAL.blind }; if (o.pass) o.next = at; o.pass = null; if (!o.hunt) o.ahead = null;
+  g.emit({ e: 'orbitBlind', own: by, k, x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z) }); return true;
+}
+// The way of a jet's missile up to the ship: it bends off its first course towards the lamps, wherever they have moved to
+const RISE = { wait: 0.25, boost: 330, speed: 460 };
+const gone = (v, t) => { const a = max(0, min(t - RISE.wait, (RISE.speed - v) / RISE.boost)); return v * min(t, RISE.wait + a) + (RISE.boost * a * a) / 2 + RISE.speed * max(0, t - RISE.wait - a); };
+export function riseFrom(o, p) { // p: { x, y, z, hdg, pitch, v }
+  const e = eyeOf(o), far = hypot(e.x - p.x, e.y - p.y, e.z - p.z), c = cos(p.pitch); let T = far / RISE.speed; for (let i = 0; i < 6; i++) T += (far * 1.02 - gone(p.v, T)) / RISE.speed;
+  return { x: p.x, y: p.y, z: p.z, bx: p.x + sin(p.hdg) * c * far * 0.5, by: p.y + sin(p.pitch) * far * 0.5, bz: p.z - cos(p.hdg) * c * far * 0.5, v: p.v, T };
+}
+export function riseAt(w, e, t) { const k = clamp(gone(w.v, t) / gone(w.v, w.T), 0, 1), a = (1 - k) ** 2, b = 2 * k * (1 - k), c = k * k; return { x: a * w.x + b * w.bx + c * e.x, y: a * w.y + b * w.by + c * e.y, z: a * w.z + b * w.bz + c * e.z }; }
+// Every tick of such a missile. Whether and by which shot it is stopped is settled as it leaves the jet
+export function rise(g, m, dt) {
+  const o = g.orbital, B = ORBITAL, { x, y, z } = m; m.t += dt;
+  if (!o || o.wreck) { m.dead = true; g.emit({ e: 'boom', k: 'puff', x: Math.round(x), y: Math.round(y), z: Math.round(z) }); return; } // it has been brought down meanwhile
+  if (m.fate === undefined) { const r = g.random(); m.fate = r < B.saved ? Math.floor((r / B.saved) * B.parry.length) : -1; m.shots = 0; }
+  Object.assign(m, riseAt(m.way, eyeOf(o), m.t)); const dx = m.x - x, dy = m.y - y, dz = m.z - z, level = hypot(dx, dz); if (hypot(level, dy) > 0.01) { m.pitch = Math.atan2(dy, level || 0.001); if (level > 0.05) m.hdg = Math.atan2(dx, -dz); m.v = hypot(level, dy) / dt; }
+  const n = m.shots, meet = B.parry[n] * m.way.T;
+  if (n < B.parry.length && m.t >= meet - B.dart) { m.shots++; parry(g, riseAt(m.way, eyeOf(o, meet - m.t), meet), meet - m.t, m.fate === n); }
+  if (m.fate >= 0 && m.t >= B.parry[m.fate] * m.way.T) { m.dead = true; g.emit({ e: 'orbitSaved', own: m.owner, k: 'jet', x: Math.round(m.x), y: Math.round(m.y), z: Math.round(m.z) }); return; }
+  if (m.t >= m.way.T) { m.dead = true; blindShip(g, m.owner, 'jet'); }
 }
 // Where it will come down: open sea, not far from where it was
 function bringDown(g, by) {
   const o = g.orbital, [near, far] = ORBITAL.astray; let at = { x: o.x * 0.7, z: o.z * 0.7 };
   for (let i = 0; i < 30; i++) { const a = g.random() * 2 * PI, r = near + g.random() * (far - near), x = o.x + sin(a) * r, z = o.z + cos(a) * r; if (hypot(x, z) < WORLD.battleRadius * 0.8 && g.terrain.heightAt(x, z) < -60) { at = { x, z }; break; } }
-  o.pass = o.ahead = o.hunt = null; if (o.shot && g.time < o.shot.at + ORBITAL.lock) o.shot = null; // its own missile, if it has already left, still comes down
+  o.pass = o.ahead = o.hunt = o.blind = null; if (o.shot && g.time < o.shot.at + ORBITAL.lock) o.shot = null; // its own missile, if it has already left, still comes down
   o.wreck = { at: Math.round(g.time * 1000) / 1000, x: Math.round(o.x), y: ORBITAL.high, z: Math.round(o.z), h: Math.round(o.h * 1e4) / 1e4, tx: Math.round(at.x), tz: Math.round(at.z) };
   g.emit({ e: 'orbitHit', own: by, x: o.wreck.x, y: ORBITAL.high, z: o.wreck.z });
 }
@@ -201,8 +255,9 @@ function spread(g, w, from, to) {
   }
 }
 
-// What a snapshot says about it. The pass and the shot are never changed, so they can go as they are
-export const orbitalSeen = (g) => { const o = g.orbital; return o ? { x: Math.round(o.x * 10) / 10, z: Math.round(o.z * 10) / 10, h: Math.round(o.h * 1e4) / 1e4, pass: o.pass, m: o.shot, ...(o.shots.length && { sh: [...o.shots] }), ...(o.wreck && { w: o.wreck }) } : null; };
+// What a snapshot says about it. The pass and the shot are never changed, so they can go as they are. bl: its light is out, since when and until when. nx: its next pass, only for `ahead`, those
+// with a radar plane. While it is after an open missile door that has no `at` yet, and moves with the boat
+export const orbitalSeen = (g, ahead = false) => { const o = g.orbital; return o ? { x: Math.round(o.x * 10) / 10, z: Math.round(o.z * 10) / 10, h: Math.round(o.h * 1e4) / 1e4, pass: o.pass, m: o.shot, ...(o.shots.length && { sh: [...o.shots] }), ...(o.wreck && { w: o.wreck }), ...(o.blind && { bl: { ...o.blind } }), ...(ahead && o.ahead && !o.shot && { nx: { ...o.ahead } }) } : null; };
 
 // Practice captains know about it too: most stay under its light while it searches nearby, and run deep when something comes down close by
 export function shyOf(g, s) {

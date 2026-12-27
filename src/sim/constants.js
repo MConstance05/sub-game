@@ -224,7 +224,10 @@ export const ORBITAL = { high: 3000, sees: 80, width: 34, first: 40, gap: 5, res
   hears: 2400, loud: 0.6, ear: 80, rough: 600,
   // A nuke sent at it takes `climb` seconds. It fires three interceptors at it, each under way for `dart` seconds and meeting it at `meets`; all together they stop `saved` of them.
   // Hit, it falls for `down` seconds, and comes down within `astray` metres with a blast `crash` times that of its missile
-  climb: 14, meets: [8.2, 10.6, 12.8], dart: 2, saved: 0.6, down: 24, astray: [450, 1000], crash: 0.72 };
+  climb: 14, meets: [8.2, 10.6, 12.8], dart: 2, saved: 0.6, down: 24, astray: [450, 1000], crash: 0.72,
+  // Its next pass is settled `lead` seconds before it starts, and whoever has a radar plane sees it from then on. A smaller missile that hits the lamps its light comes from (`eye`: metres below
+  // its middle, and ahead of it) puts the light out for `blind` seconds. It shoots at a missile from a jet twice, at `parry` of its way, and stops as many of them as of the nukes
+  lead: 10, blind: 30, eye: [152, 143], parry: [0.55, 0.82] };
 // The canister launcher: 24 tubes on a lift under two deck doors. It only works on the surface, and empties half its tubes in
 // one volley, a canister every `every` seconds. A charge throws each one out; it has no motor, so it flies a plain arc.
 // They come down spread out round the aim point, sink, and go off beside a hull, at their set depth or on the sea floor.
@@ -310,12 +313,13 @@ export const SAM = { count: 8, cooldown: 4, depth: 60, range: 2400, rise: 45, sp
 // The fighter jet: one at a time for each player, for five minutes, and the next one five minutes after it is gone. It is stealthy, so its
 // weapons are all inside. Speeds in m/s; `load`: how hard it can turn, in g; `quick`: flat out, and `fast`: with the afterburner, which uses its fuel `thirst` times as fast; `patrol`: a circle with 3.5 times the area the helicopter hunts over
 export const JET = {
-  stay: 300, again: 300, patrol: 640, cruise: 160, quick: 195, fast: 240, thirst: 3, slow: 105, accel: 20, burn: 34, brake: 24, turn: 0.75, load: 9, rolls: 3.4, high: 300, floor: 30, ceiling: 900, over: 60, beyond: 0.45, // beyond: how far past the battle area it may go, as a share of the way to the end of the map
+  stay: 300, again: 300, patrol: 640, cruise: 160, quick: 195, fast: 240, thirst: 3, slow: 105, accel: 20, burn: 34, brake: 24, turn: 0.75, load: 9, rolls: 3.4, high: 300, floor: 30, ceiling: 1500, thin: 1100, over: 60, beyond: 0.45, // thin: from here up the engines lose power, until there is none to spare at the ceiling; beyond: how far past the battle area it may go, as a share of the way to the end of the map
   sees: 2400, stealth: 1300, boats: 1500, mast: 600, shows: 4, // how far off it makes out aircraft, other jets, boats on the surface and masts
   heard: 1900, bay: 0.45, // bay: seconds its doors take before anything leaves
   hp: { jet: 100, heli: 90, plane: 170 },
   gun: { rounds: 180, rate: 60, speed: 1050, life: 0.95, spread: 0.0035, harm: 19, sub: 0.2, ship: 0.12 }, // three seconds of fire. harm: two rounds on an aircraft; sub and ship: on a hull of 100
   radar: { range: 2200, near: 260, cone: 1, speed: 460, boost: 330, turn: 1.7, life: 9, fuse: 9 },
+  sky: { range: 2200, cone: 0.8 }, // a radar missile sent up at the orbital ship: from how far, and how near the nose has to point at it
   heat: { count: 2, range: 950, near: 70, cone: 1.3, speed: 420, boost: 420, turn: 2.7, life: 5, fuse: 8 },
   ship: { range: 3200, near: 350, cone: 1.2, speed: 205, boost: 90, turn: 0.9, life: 24, skim: 7, awash: 6, sub: 48 }, // skim: metres above the sea; sub: harm to a boat on the surface
   bomb: { fall: 150, blast: 34, sub: 82, deep: 24, reach: 1.25 }, // fall: its fastest, downwards; blast: metres; deep: how far down it does harm; reach: how far it can steer, beside where it would fall by itself

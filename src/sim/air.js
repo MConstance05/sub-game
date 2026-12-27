@@ -119,6 +119,9 @@ function movePlane(g, q, dt) {
 const inSight = (q, o) => Math.hypot(o.x - q.cx, o.z - q.cz) < AWACS.sees;
 export const radarSees = (g, id, o) => !!linked(g, id) && g.aircraft.some((q) => q.owner === id && q.kind === 'plane' && q.state === 'on' && inSight(q, o));
 
+// Whether a player is getting the picture from a radar plane
+export const radarUp = (g, id) => !!linked(g, id) && g.aircraft.some((q) => q.owner === id && q.kind === 'plane' && q.state === 'on');
+
 function moveHeli(g, q, dt) {
   if (flown(g, q, dt)) { rotorHeard(g, q); return; }
   const H = HELI, over = -q.y; let to = { x: q.tx, z: q.tz }, high = H.hover;

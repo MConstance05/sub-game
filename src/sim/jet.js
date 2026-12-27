@@ -2,11 +2,12 @@
 // computer flies it round a place on the map and attacks what it finds there, or the player flies it for as long as the link holds.
 // Subs, destroyers, helicopters and other jets can all shoot at it, and it has flares, a jammer and a missile warning.
 import { JET, SAM, SUB, WARSHIP, WORLD, ANTI, PRACTICE, HELI, clamp, wrapAngle, bearingTo } from './constants.js';
-import { KINDS, ARMS, BOMBS, isBomb, dropAt, lead, offNose, fallTime } from './jetaim.js';
+import { enginePower, KINDS, ARMS, BOMBS, isBomb, dropAt, lead, offNose, fallTime } from './jetaim.js';
 import { linked, transmit, down, fromAir } from './air.js';
 import { leaveStick, flownBy, seesFrom } from './pilot.js';
 import { hitShip, shipAt, afloat, inShip, build } from './shipwreck.js';
 import { identify } from './traffic.js';
+import { eyeOf, riseFrom, rise } from './orbital.js';
 
 const J = JET, G = 9.8, r0 = Math.round, r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000;
 const far3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -60,13 +61,13 @@ export function steer(g, q, h, p, pace, dt) {
   const out = Math.cos(q.hdg - Math.atan2(q.x, -q.z)); if (q.state !== 'go' && q.state !== 'come' && out > -0.5 && R + Math.max(0, out) * (q.v / w) > rim) h = bearingTo(q.x, q.z, 0, 0); // no further out
   const low = lowest(g, q), sink = Math.min(0, Math.sin(q.pitch)) * q.v, room = q.y - low + sink * 1.5;
   if (room < 0) p = Math.max(p, clamp(-room / (q.v * 0.5), 0.02, 1)); else p = Math.max(p, -Math.max(0.03, room / (q.v * 1.1)));
-  p = Math.min(p, clamp((J.ceiling - q.y) / (q.v * 0.9), -0.3, 1.2));
+  const power = enginePower(q.y), most = J.slow + (J.fast - J.slow) * power, burner = pace > J.quick; p = Math.min(p, clamp((J.ceiling - q.y) / (q.v * 0.9), -0.3, 1.2)); pace = Math.min(pace, most); // no power left to climb with: it slows down and the nose sinks
   const dh = wrapAngle(h - q.hdg), side = clamp(dh * 2, -w, w), lift = clamp((p - q.pitch) * 2.4, -w * 0.7, w);
   const bank = clamp(Math.atan2(side * q.v, G * 1.4), -1.45, 1.45); q.roll += clamp((bank - q.roll) * 5, -J.rolls, J.rolls) * dt;
   const turn = Math.abs(side) < 0.03 ? side : side * clamp(q.roll / (bank || 1), 0, 1);
   q.hdg = wrapAngle(q.hdg + (turn * dt) / Math.max(0.4, Math.cos(q.pitch))); q.pitch += lift * dt;
   const hard = Math.hypot(turn, lift) / w; q.pull = Math.min(1, (Math.hypot(turn, Math.max(0, lift)) * q.v) / (J.load * G));
-  if (!q.pilot && q.flee > g.time) pace = J.fast; const want = pace - q.v, push = pace > J.quick ? J.burn : J.accel; q.burn = pace > J.quick ? 1 : 0;
+  if (!q.pilot && q.flee > g.time) pace = Math.min(J.fast, most); const want = pace - q.v, hot = burner || (!q.pilot && q.flee > g.time), push = (hot ? J.burn : J.accel) * Math.max(0.1, power); q.burn = hot ? 1 : 0;
   q.v = clamp(q.v + clamp(want * 1.5, -J.brake, push) * dt - (Math.sin(q.pitch) * G * 0.6 + hard * hard * 5) * dt, J.slow * 0.9, J.fast * 1.06);
   const c = Math.cos(q.pitch); q.x += Math.sin(q.hdg) * c * q.v * dt; q.z -= Math.cos(q.hdg) * c * q.v * dt; q.y = Math.max(q.y + Math.sin(q.pitch) * q.v * dt, g.terrain.heightAt(q.x, q.z) + 12, 12);
 }
@@ -107,7 +108,7 @@ const shipFoes = (g, q) => g.traffic.filter((o) => o.kind === 'ship' && !o.lost 
 function fliesItself(g, q, dt) {
   if ((q.think -= dt) <= 0) { q.think = 0.4; look(g, q); }
   const o = q.goal; if (o && (o.at.dead || o.at.lost || o.at.alive === false || o.at.state === 'fall')) q.goal = null;
-  if (q.goal) { if (q.goal.air) dogfight(g, q, q.goal.at, dt); else attack(g, q, q.goal.at, dt); return; }
+  if (q.goal) { if (q.goal.sky) climbAtShip(g, q, dt); else if (q.goal.air) dogfight(g, q, q.goal.at, dt); else attack(g, q, q.goal.at, dt); return; }
   // Round and round the place, inside the edge of its area
   const d = Math.hypot(q.x - q.cx, q.z - q.cz), ring = J.patrol * 0.72, b = bearingTo(q.x, q.z, q.cx, q.cz), h = b + q.turning * clamp(((ring * 1.9 - d) / ring) * (Math.PI / 2), 0, 2.2);
   steer(g, q, d > J.patrol * 2 ? b : h, clamp((J.high - q.y) / 500, -0.25, 0.3), q.state === 'come' ? J.fast : J.cruise, dt);
@@ -119,6 +120,7 @@ function look(g, q) {
   const hunts = q.w === 'radar' ? q.main > 0 : false, canAir = hunts || q.heat > 0 || q.rounds > 30, reach = hunts ? Infinity : q.main > 0 ? 900 : 1600;
   const flying = canAir ? air.map((o) => [far3(o, q) - (o.kind === 'jet' ? 500 : 0), o]).filter(([, o]) => far3(o, q) < reach).sort((a, b) => a[0] - b[0])[0]?.[1] : null;
   if (flying) { q.goal = { at: flying, air: true }; return; }
+  if (upThere(g, q)) { q.goal = { at: g.orbital, sky: true }; return; }
   const below = q.main > 0 && q.w !== 'radar' ? [...boatFoes(g, q).filter((o) => (q.w === 'ship' || q.w === 'sdb' ? -o.y <= J.ship.awash : true)), ...shipFoes(g, q)].filter(near).filter((o) => q.w !== 'nuke' || nukeOk(g, q, o)) : [];
   below.sort((a, b) => (a === q.mark ? -1e4 : 0) - (b === q.mark ? -1e4 : 0) + flat(a, q) - flat(b, q));
   if (below[0]) q.goal = { at: below[0] }; else q.goal = null;
@@ -136,6 +138,16 @@ function dogfight(g, q, o, dt) {
   if (q.rounds > 0 && d < 620 && offNose(q, p) < 0.035) shoot(g, q, dt);
   if (q.wait > 0 || q.shoot || chased(g, q, o)) return;
   if (d < J.heat.range * 0.8 && canHit(g, q, 'heat', o)) release(g, q, 'heat', o); else if (q.w === 'radar' && canHit(g, q, 'radar', o)) release(g, q, 'main', o);
+}
+// The orbital ship, with a radar missile. By itself the jet goes for it only while its light works, one missile at a time, and keeps two for aircraft
+const skyward = (g, q) => { const o = g.orbital; if (!o || o.wreck || q.w !== 'radar') return null; const e = eyeOf(o); return { d: far3(e, q), off: offNose(q, e), e }; };
+const reachesShip = (a) => !!a && a.d < J.sky.range && a.off < J.sky.cone;
+const upThere = (g, q) => g.orbital && !g.orbital.wreck && !g.orbital.blind && q.w === 'radar' && q.main > 2 && q.left > 20 && !chased(g, q, g.orbital) && Math.hypot(g.orbital.x - q.cx, g.orbital.z - q.cz) < J.patrol + 900;
+function climbAtShip(g, q, dt) {
+  const a = skyward(g, q); if (!a || !upThere(g, q)) { q.goal = null; return; } const { e } = a, d = flat(e, q), near = Math.hypot(d, e.y - q.y) < J.sky.range * 0.93;
+  if (q.wide > g.time) { steer(g, q, q.hdg, -0.1, J.quick, dt); return; } // down again, for another try
+  if (near && q.y > J.ceiling - 130) { q.wide = g.time + 4; return; }
+  steer(g, q, bearingTo(q.x, q.z, e.x, e.z), d < 1250 ? Math.min(1.15, Math.atan2(e.y - q.y, d)) : clamp((900 - q.y) / 400, -0.2, 0.5), J.quick, dt); if (q.wait <= 0 && !q.shoot && near && reachesShip(a)) release(g, q, 'main', g.orbital);
 }
 function attack(g, q, o, dt) {
   const d = flat(o, q), b = bearingTo(q.x, q.z, o.x, o.z), off = Math.abs(wrapAngle(b - q.hdg)), bomb = isBomb(q.w), high = bomb ? 330 : 160, climb = clamp((high - q.y) / 400, -0.3, 0.3);
@@ -158,6 +170,7 @@ function playerFires(g, s, q, m) {
     const on = [...boatFoes(g, q), ...g.traffic.filter((o) => afloat(o) && !o.lost)].map((o) => [Math.hypot(o.x + Math.sin(o.hdg) * o.v * T - at.x, o.z - Math.cos(o.hdg) * o.v * T - at.z), o]).filter(([d]) => d < 75).sort((a, b) => a[0] - b[0])[0]?.[1] ?? null;
     release(g, q, 'main', on, at); return;
   }
+  if (m.lock === 'ob' && !heat) { if (reachesShip(skyward(g, q))) release(g, q, 'main', g.orbital); else g.emit({ e: 'jetNo', w: 'sky' }, [q.owner]); return; }
   let list;
   if (w === 'ship') { const id = g.whoIs(s, m.lock), c = id && g.contact(s.id, id), b = c?.level === 2 ? g.subs.get(id) : null, known = b && b.alive && -b.y <= J.ship.awash && !g.sameSide(b.id, s.id) ? b : g.shipNamed(s, m.lock);
     if (known && canHit(g, q, w, known)) { release(g, q, 'main', known); return; }
@@ -175,7 +188,7 @@ function leave(g, q) {
   if (isBomb(w)) {
     let { spot } = o; if (o.o) { const T = fallTime(q.y, w, Math.sin(q.pitch) * q.v); spot = dropAt(q, w, o.o.x + Math.sin(o.o.hdg) * o.o.v * T, o.o.z - Math.cos(o.o.hdg) * o.o.v * T); }
     const cp = Math.cos(q.pitch); g.bombs.push({ ...p, target: o.o ?? null, tx: spot.x, tz: spot.z, vx: s * cp * q.v, vz: -c * cp * q.v, vy: Math.sin(q.pitch) * q.v - 3 });
-  } else g.jetShots.push({ ...p, target: o.o, radar: w === 'radar' });
+  } else if (o.o === g.orbital) { if (!o.o.wreck) g.jetShots.push({ ...p, target: o.o, sky: true, way: riseFrom(o.o, p) }); } else g.jetShots.push({ ...p, target: o.o, radar: w === 'radar' });
   const boat = o.o && !o.o.kind && o.o.id; g.emit({ e: 'jetFired', w, own: q.owner, ...(boat && (w !== 'nuke') && { to: boat }), x: r0(q.x), y: r0(q.y), z: r0(q.z) }, w === 'nuke' ? null : g.inTouch(q.owner));
 }
 
@@ -213,7 +226,7 @@ function hurt(g, o, harm, by) {
 
 // ---- its missiles -------------------------------------------------------------------
 function moveShot(g, m, dt) {
-  const M = J[m.w]; m.t += dt; m.v = m.t < 0.25 ? m.v : Math.min(M.speed, m.v + M.boost * dt); if (m.w === 'ship' && m.v > M.speed) m.v = Math.max(M.speed, m.v - 60 * dt);
+  if (m.sky) { rise(g, m, dt); return; } const M = J[m.w]; m.t += dt; m.v = m.t < 0.25 ? m.v : Math.min(M.speed, m.v + M.boost * dt); if (m.w === 'ship' && m.v > M.speed) m.v = Math.max(M.speed, m.v - 60 * dt);
   if (m.w === 'ship') { moveSkimmer(g, m, dt); return; }
   const o = m.flare ?? m.target; if (m.flare) m.flare.y -= 9 * dt; else if (!up(o)) m.flare = ahead(m); // nothing left to follow
   const d = far3(o, m), t = Math.min(3, d / Math.max(m.v, 1)), vx = m.flare ? 0 : Math.sin(o.hdg) * Math.cos(o.pitch) * o.v, vy = m.flare ? 0 : Math.sin(o.pitch) * o.v, vz = m.flare ? 0 : -Math.cos(o.hdg) * Math.cos(o.pitch) * o.v;
@@ -287,7 +300,7 @@ function tricked(g, m, near) {
 // The destroyer: missiles guided by radar from far off, and its close-in guns when it comes near
 function shipFires(g, w, dt) {
   const A = J.sam, C = J.ciws; if (w.lost || w.hull < 10) return; w.aa ??= A.count; w.aaIn = Math.max(0, (w.aaIn ?? 3) - dt); w.cwIn = Math.max(0, (w.cwIn ?? 0) - dt);
-  const list = g.aircraft.filter((q) => q.kind === 'jet' && up(q) && q.owner !== w.cid && Math.hypot(q.x - w.x, q.y, q.z - w.z) < A.range); if (!list.length) return;
+  const list = g.aircraft.filter((q) => q.kind === 'jet' && up(q) && q.owner !== w.cid && Math.hypot(q.x - w.x, q.y * 0.6, q.z - w.z) < A.range); if (!list.length) return;
   const at = { x: w.x, y: 22, z: w.z }, q = list.sort((a, b) => far3(a, at) - far3(b, at)).find((o) => clearView(g, o, w, 22)); if (!q) return; const d = far3(q, at);
   if (w.aa > 0 && w.aaIn === 0 && d > A.near && !g.sams.some((m) => m.owner === w.cid && m.target === q && !m.dead && !m.flare)) {
     w.aa--; w.aaIn = A.every; const f = 36, x = w.x + Math.sin(w.hdg) * f, z = w.z - Math.cos(w.hdg) * f; // from the cells forward of the bridge
@@ -342,5 +355,5 @@ export function jetMe(g, s) {
 }
 export function jetArms(g, id, all, me) {
   const seen = (m) => all || m.owner === id || g.mastUp(me) || far3(m, me) < ANTI.heard || fromAir(g, id, m, 2500) || m.target?.owner === id, put = (m, k) => ({ i: m.id, o: m.owner === id ? 1 : 0, w: k, x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch) });
-  return { jm: g.jetShots.filter(seen).map((m) => ({ ...put(m, ARMS.indexOf(m.w)), ...(m.t < 0.25 && { c: 1 }) })), jb: g.bombs.filter(seen).map((b) => ({ ...put(b, BOMBS.indexOf(b.w)), ...(b.open && { op: 1 }), ...(b.owner === id && { tx: r0(b.tx), tz: r0(b.tz) }) })) };
+  return { jm: g.jetShots.filter(seen).map((m) => ({ ...put(m, ARMS.indexOf(m.w)), ...(m.sky && { sk: 1 }), ...(m.t < 0.25 && { c: 1 }) })), jb: g.bombs.filter(seen).map((b) => ({ ...put(b, BOMBS.indexOf(b.w)), ...(b.open && { op: 1 }), ...(b.owner === id && { tx: r0(b.tx), tz: r0(b.tz) }) })) };
 }

@@ -93,6 +93,12 @@ const CLOUD = /* glsl */ `
   uniform sampler2D uNoise; uniform float uTime;
   float cloudAt(vec3 d) { if (d.y < 0.02) return 0.0; vec2 p = d.xz / (d.y + 0.16) * 0.085 + uTime * 0.0003, w = (texture2D(uNoise, p * 0.7 + 0.4).rg - 0.5) * 0.05, q = p + w; // the same clouds as the sky in water.js
     return smoothstep(0.455, 0.72, texture2D(uNoise, q).r * 0.62 + texture2D(uNoise, q * 3.1 + 0.3).r * 0.26 + texture2D(uNoise, q * 8.3).r * 0.12) * smoothstep(0.02, 0.1, d.y); }`;
+// The lamps under it have been hit. uZap: seconds since (-1: they are whole), seconds until all is well, 1 if it was dark before. d: how far a place is from the lamps, r: a number of its own.
+// Its lights stutter and go out one after another from there outwards, and come back the same way
+const ZAP = /* glsl */ `
+  uniform vec4 uZap;
+  float live(float d, float r) { if (uZap.x < 0.0) return 1.0; float off = 0.10 + 0.13 * d + 0.55 * r - uZap.x, on = 3.4 - 0.24 * d - 0.7 * r - uZap.y, f = step(0.45, fract(sin(floor(uTime * 17.0 + r * 9.0) * 12.9 + r * 78.0) * 43758.5)); // seconds until it goes, and since it came back
+    float a = on > 0.0 ? (on > 0.6 ? 1.0 : f) : uZap.z > 0.5 || off < 0.0 ? 0.0 : off < 0.35 ? f : 1.0; return max(a, 0.035); }`;
 // How much of a thing high up is lost in the air between it and the eye: more of it the higher it is, the flatter you look, and in drifting wisps
 const AIR = /* glsl */ `
   float air(vec3 P) { vec3 d = P - cameraPosition; float up = max(d.y, 1.0), slant = min(length(d) / up, 2.6), k = clamp((P.y - 500.0) / 2500.0, 0.0, 1.3), n = texture2D(uNoise, P.xz / 5200.0 + uTime * 0.0011).r * 0.6 + texture2D(uNoise, P.xz / 1500.0 + vec2(uTime * 0.0023, 0.3)).r * 0.4; return 1.0 - exp(-k * sqrt(slant) * (0.26 + 0.85 * smoothstep(0.30, 0.72, n))); }`;
@@ -112,7 +118,7 @@ function rays(pick, own) {
 }
 
 const pick = { uNoise: shared.uNoise, uTime: shared.uTime, uFog: shared.uFog, uFogDensity: shared.uFogDensity, uSun: shared.uSun, uUnder: shared.uUnder };
-export const plain = () => ({ uShow: { value: 1 }, uPower: { value: 0 }, uSpread: { value: 1 }, uDusk: { value: 0 }, uGlow: { value: new THREE.Color(0, 0, 0) }, ...unhurt() });
+export const plain = () => ({ uShow: { value: 1 }, uPower: { value: 0 }, uSpread: { value: 1 }, uDusk: { value: 0 }, uGlow: { value: new THREE.Color(0, 0, 0) }, uZap: { value: new THREE.Vector4(-1, 0, 0, 0) }, ...unhurt() });
 export const hullShape = () => model().plain; // without the fittings, for the glowing air round the wreck
 
 // The hull, whole or damaged. All pieces use the same program
@@ -120,7 +126,7 @@ export function createHull(own, shape = model().hull) {
   const body = new THREE.Mesh(shape, new THREE.ShaderMaterial({
     uniforms: { ...pick, ...own }, transparent: true, side: THREE.DoubleSide, toneMapped: false,
     vertexShader: 'attribute float tone, lit; varying vec3 vP, vN, vW, vB; varying float vT, vL; void main() { vP = position; vT = tone; vL = lit; vB = mat3(modelMatrix) * (vec3(0.0, -1.80, 1.36) - position); vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: /* glsl */ `varying vec3 vP, vN, vW, vB; varying float vT, vL; uniform vec3 uFog, uSun; uniform float uShow, uPower, uUnder, uDusk; uniform vec3 uGlow; uniform float uFogDensity, uCold; ${CLOUD} ${AIR} ${HURT}
+    fragmentShader: /* glsl */ `varying vec3 vP, vN, vW, vB; varying float vT, vL; uniform vec3 uFog, uSun; uniform float uShow, uPower, uUnder, uDusk; uniform vec3 uGlow; uniform float uFogDensity, uCold; ${CLOUD} ${AIR} ${HURT} ${ZAP}
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main() {
         if (uUnder > 0.5 && (uHurt.x < 0.01 || vW.y > 2.0)) discard;
@@ -136,9 +142,13 @@ export function createHull(own, shape = model().hull) {
         float d = length(vec2(abs(vP.x) - 0.15, vP.z - 1.36)); c += vec3(0.25, 0.6, 1.0) * uPower * exp(-d * 5.0) * smoothstep(0.4, -1.8, vP.y) * 1.4; // lit by its own beam
         float haze = 1.0 - exp(-pow(far * 0.000135, 2.0)); c = mix(c, uFog * vec3(0.78, 0.88, 1.0), haze * (1.0 - 0.8 * uDusk)) * mix(vec3(1.0), vec3(0.050, 0.066, 0.085), uDusk); c += base * uDusk * (vec3(0.16, 0.30, 0.46) * pow(1.0 - abs(dot(n, ray)), 3.0) * 1.3 + vec3(0.02, 0.035, 0.05)) + base * uGlow * (0.3 + 2.4 * max(-n.y, 0.0));
         if (uHurt.x < 0.5) { // lit by its own floods and windows, and from below by the two lamps while it scans
-          c += base * vec3(1.0, 0.70, 0.40) * vL * mix(0.6, 16.0, uDusk) + base * uDusk * vec3(0.17, 0.27, 0.39) * (0.45 + 0.9 * max(dot(n, vec3(-0.48, -0.36, 0.80)), 0.0) + 0.5 * max(dot(n, vec3(0.80, -0.10, -0.59)), 0.0)); // and a little light from the sea and the low sky, so that its shapes can be told apart
+          c += base * vec3(1.0, 0.70, 0.40) * vL * live(length(vP - vec3(0.0, -1.80, 1.36)), hash(floor(vP.xz * 3.0))) * mix(0.6, 16.0, uDusk) + base * uDusk * vec3(0.17, 0.27, 0.39) * (0.45 + 0.9 * max(dot(n, vec3(-0.48, -0.36, 0.80)), 0.0) + 0.5 * max(dot(n, vec3(0.80, -0.10, -0.59)), 0.0)); // and a little light from the sea and the low sky, so that its shapes can be told apart
           vec3 low = normalize(vec3(uSun.x, -0.16, uSun.z)); c += base * uDusk * vec3(3.4, 1.60, 0.72) * (0.75 * max(dot(n, low), 0.0) + 0.05 * max(0.35 + dot(n, low), 0.0)); // so high up the sun is still on it, from under the horizon, as on the evening clouds
-          vec3 l = vec3(0.0, -1.80, 1.36) - vP; float l2 = dot(l, l); c += base * vec3(0.22, 0.62, 1.15) * uPower * max(dot(n, normalize(vB)), 0.0) * 9.0 / (1.0 + 1.0 * l2 + 0.10 * l2 * l2) * mix(0.4, 1.0, uDusk); }
+          vec3 l = vec3(0.0, -1.80, 1.36) - vP; float l2 = dot(l, l); c += base * vec3(0.22, 0.62, 1.15) * uPower * max(dot(n, normalize(vB)), 0.0) * 9.0 / (1.0 + 1.0 * l2 + 0.10 * l2 * l2) * mix(0.4, 1.0, uDusk);
+          if (uZap.x >= 0.0 && uZap.x < 4.5) { // lit by the flash, and for a moment the current jumps over its plates in a few thin forks
+            float t = uZap.x, dl = sqrt(l2), jump = floor(uTime * 15.0), a1 = texture(uLumps, vP * 0.31 + vec3(0.0, jump * 0.173, jump * 0.031)).r, a2 = texture(uLumps, vP * 1.9 + jump * 0.117).r, bolt = a1 * 0.80 + a2 * 0.20, th = abs(bolt - 0.52), w = max(fwidth(bolt), 0.0015), front = t * 7.5, some = smoothstep(0.60, 0.70, texture(uLumps, vP * 0.23 + vec3(jump * 0.271, 0.4, 0.0)).r);
+            float arc = 2.2 * smoothstep(w * 1.4 + 0.0025, 0.0, th) + 0.16 * smoothstep(0.045, 0.0, th), here = some * smoothstep(front, front - 1.6, dl) * exp(-dl * 0.25) * exp(-t * 1.0) * step(0.42, hash(vec2(jump, 3.0)));
+            c += vec3(0.45, 0.74, 1.0) * arc * here * 1.5 + base * vec3(1.0, 0.72, 0.42) * (0.30 + max(dot(n, normalize(vB)), 0.0)) * 60.0 * exp(-t * 4.2) / (1.0 + 0.8 * l2) + base * vec3(1.0, 0.45, 0.14) * 9.0 * exp(-t * 0.9) / (1.0 + 2.2 * l2); } }
         if (uHurt.x > 0.0) {
           float n1 = texture(uLumps, vP * 2.3 + vec3(0.0, uTime * 0.012, 0.0)).r, n2 = texture(uLumps, vP * 6.1 + 0.3).r, beat = 0.80 + 0.20 * sin(uTime * 9.0 + vP.x * 5.0) * sin(uTime * 23.0 + vP.z * 7.0);
           float near = 1.0 - smoothstep(1.0, 2.6, W), rim = 1.0 - smoothstep(0.98, 1.13, W), crack = smoothstep(0.62, 0.40, n1 * 0.55 + n2 * 0.45) * near, inside = gl_FrontFacing ? 0.0 : 1.0, front = max(dot(n, uFlow.xyz), 0.0);
@@ -164,11 +174,11 @@ export function createLamps(own) {
   geo.setAttribute('at', new THREE.InstancedBufferAttribute(at, 3)); geo.setAttribute('size', new THREE.InstancedBufferAttribute(size, 2)); geo.setAttribute('kind', new THREE.InstancedBufferAttribute(kind, 1)); geo.instanceCount = n;
   const lamps = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     uniforms: { ...pick, ...own, uPx: shared.uScale }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
-    vertexShader: /* glsl */ `attribute vec3 at; attribute vec2 size; attribute float kind; varying vec3 vC, vW; varying vec2 vQ; varying float vRound; uniform float uPx, uTime, uDusk; uniform vec4 uHurt;
+    vertexShader: /* glsl */ `attribute vec3 at; attribute vec2 size; attribute float kind; varying vec3 vC, vW; varying vec2 vQ; varying float vRound; uniform float uPx, uTime, uDusk; uniform vec4 uHurt; ${ZAP}
       void main() { float k = floor(kind), r = fract(kind) / 0.9; vRound = step(2.5, k); if (k > 2.5) { k = 0.0; r = 0.35 + 0.3 * r; } vec4 w = modelMatrix * vec4(at, 1.0); vW = w.xyz; vec4 v = viewMatrix * w; float s = length(modelMatrix[0].xyz), px = -v.z / uPx * 0.62; vec2 real = size * s * 0.5, big = max(real * 1.25, vec2(px * 1.75)); float dim = clamp(real.x * real.y / (big.x * big.y), 0.10, 1.0);
         vec3 right = mat3(viewMatrix) * normalize(modelMatrix[0].xyz); vQ = position.xy; v.xy += right.xy * position.x * big.x + vec2(-right.y, right.x) * position.y * big.y; v.z += s * 0.03;
         vC = k < 0.5 ? mix(vec3(0.95, 0.90, 0.86), vec3(1.0, 0.80, 0.55), r) : k < 1.5 ? vec3(1.0, 0.50 + 0.12 * r, 0.24) : vec3(1.0, 0.10, 0.06) * (0.15 + 2.2 * smoothstep(0.55, 1.0, sin(uTime * 2.4 + r * 6.0)));
-        vC *= (0.55 + 0.7 * r) * pow(dim, 0.6) * mix(0.55, 2.9, uDusk); if (uHurt.x > 0.0) { float until = 0.4 + 11.0 * r * r; vC *= at.x < -2.4 || uHurt.y > until ? 0.0 : step(0.35 + 0.4 * smoothstep(until - 3.0, until, uHurt.y), fract(sin(floor(uTime * 14.0) * 12.9 + r * 78.0) * 43758.5)); } gl_Position = projectionMatrix * v; }`,
+        vC *= (0.55 + 0.7 * r) * pow(dim, 0.6) * mix(0.55, 2.9, uDusk) * (k > 1.5 ? 1.0 : live(length(at - vec3(0.0, -1.80, 1.36)), fract(kind * 7.31))); if (uHurt.x > 0.0) { float until = 0.4 + 11.0 * r * r; vC *= at.x < -2.4 || uHurt.y > until ? 0.0 : step(0.35 + 0.4 * smoothstep(until - 3.0, until, uHurt.y), fract(sin(floor(uTime * 14.0) * 12.9 + r * 78.0) * 43758.5)); } gl_Position = projectionMatrix * v; }`,
     fragmentShader: `varying vec3 vC, vW; varying vec2 vQ; varying float vRound; uniform float uShow, uUnder; ${CLOUD} ${AIR} void main() { if (uUnder > 0.5) discard; vec2 a = 1.0 - smoothstep(0.55, 1.0, abs(vQ)), w = fwidth(vQ), g = abs(fract(vQ * vec2(2.4, 1.2) + vec2(0.0, 0.5)) - 0.5); float r2 = dot(vQ, vQ), pane = mix(1.0, smoothstep(0.06, 0.16, g.x) * smoothstep(0.03, 0.10, g.y), 1.0 - smoothstep(0.12, 0.30, max(w.x, w.y))), k = vRound > 0.5 ? 1.5 * exp(-r2 * 7.0) * max(1.0 - r2, 0.0) + 0.6 * exp(-r2 * 40.0) : a.x * a.y * pane; gl_FragColor = vec4(vC * k * uShow * (1.0 - 0.8 * cloudAt(normalize(vW - cameraPosition))) * (1.0 - 0.65 * air(vW)), 1.0); }`,
   }));
   lamps.renderOrder = 8.1; lamps.frustumCulled = false; return lamps;
@@ -185,7 +195,7 @@ function hazeMesh(own) {
 }
 
 export function createOrbitalShip() {
-  const g = new THREE.Group(), own = plain(); g.add(createHull(own), createLamps(own), rays(pick, own), hazeMesh(own)); g.scale.setScalar(SHIP.scale); g.userData = { set(show, power, dusk, fire, spread = 1) { own.uSpread.value = spread; if (fire) own.uGlow.value.copy(fire.col).multiplyScalar(fire.k); own.uShow.value = show; own.uPower.value = power; own.uDusk.value = dusk; g.visible = show > 0.002; } };
+  const g = new THREE.Group(), own = plain(); g.add(createHull(own), createLamps(own), rays(pick, own), hazeMesh(own)); g.scale.setScalar(SHIP.scale); g.userData = { set(show, power, dusk, fire, spread = 1, blind = null, was = 0) { if (blind) own.uZap.value.set(blind.s, blind.left, was, 0); else own.uZap.value.x = -1; own.uSpread.value = spread; if (fire) own.uGlow.value.copy(fire.col).multiplyScalar(fire.k); own.uShow.value = show; own.uPower.value = power; own.uDusk.value = dusk; g.visible = show > 0.002; } };
   return g;
 }
 
