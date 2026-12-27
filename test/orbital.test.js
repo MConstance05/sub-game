@@ -50,12 +50,12 @@ test('the blast: far wider than the others, slight at the edge of the map from t
 });
 test('it goes on searching afterwards, and a warship on the surface can be its target too', () => {
   const g = game({ traffic: true, war: true, targets: [] }); g.time = 1; const q = g.traffic.find((t) => t.war); assert.ok(q);
-  for (const s of g.boats()) put(s, 2300, 0, -250); g.orbital.pass = { k: 'strip', x: q.x, z: q.z, a: 0, at: 1, n: 1 };
-  run(g, 60, () => { for (const s of g.boats()) { put(s, 2300, 0, -250); s.hull = 100; } }); assert.ok(q.down || q.lost, 'sunk'); assert.ok(g.orbital.n > 0 && (g.orbital.pass || g.orbital.next > 0));
+  for (const s of g.subs.values()) put(s, 2300, 0, -250); g.orbital.pass = { k: 'strip', x: q.x, z: q.z, a: 0, at: 1, n: 1 };
+  run(g, 60, () => { for (const s of g.subs.values()) { put(s, 2300, 0, -250); s.hull = 100; } }); assert.ok(q.down || q.lost, 'sunk'); assert.ok(g.orbital.n > 0 && (g.orbital.pass || g.orbital.next > 0));
 });
 test('the pass and the shot reach the others as they are, also between two snapshots', () => {
   const g = game(), I = new Interpolator(), slim = new Slimmer(), fill = new Filler(); g.time = 1; g.orbital.pass = { k: 'wall', x: 0, z: 0, a: 0, at: 1, n: 1 };
-  for (const s of g.boats()) put(s, 2300, 0, -250); for (let i = 0; i < 20; i++) { g.tick(DT); g.tick(DT); I.push(fill.fill(JSON.parse(JSON.stringify(slim.pack(g.snapshotFor('a'))))), g.time); }
+  for (const s of g.subs.values()) put(s, 2300, 0, -250); for (let i = 0; i < 20; i++) { g.tick(DT); g.tick(DT); I.push(fill.fill(JSON.parse(JSON.stringify(slim.pack(g.snapshotFor('a'))))), g.time); }
   const s = I.sample(g.time); assert.deepEqual(s.ob.pass, g.orbital.pass); assert.ok(sheetsAt(s.ob.pass, s.now).length); assert.ok(Number.isFinite(s.ob.x + s.ob.z + s.ob.h)); assert.equal(s.ob.m, null);
 });
 test('two snapshots from the same moment do not spoil the picture', () => {
@@ -97,5 +97,5 @@ test('it hears only loud boats near the surface, only roughly, and searches ther
     run(g, 14, () => { put(a, 800, 300, y); put(b, -2000, 0, -260); a.noise = noise; pass ??= g.orbital.pass; moveOrbital(g, 0); }); return { seen, pass }; };
   const loud = at(0.9, -40); assert.deepEqual(loud.seen, [['a']]); assert.ok(Math.hypot(loud.pass.x - 800, loud.pass.z - 300) < 1300);
   assert.equal(at(0.4, -40).seen.length, 0); assert.equal(at(0.9, -100).seen.length, 0);
-  let sum = 0; for (let i = 0; i < 60; i++) { const o = { x: 0, z: 0, vx: 0, vz: 0, seen: new Set(), shots: [], shocks: [], next: 1e9, listen: 0, h: 0, goal: null }; moveOrbital({ orbital: o, time: 1, random: Math.random, boats: () => [{ alive: true, noise: 1, x: 900, y: -10, z: 0, id: 'a' }], emit() {}, terrain, subs: new Map() }, 0.03); const d = Math.hypot(o.heard.x - 900, o.heard.z); assert.ok(d <= ORBITAL.rough); sum += d; } assert.ok(sum / 60 > 250, 'not where it really is');
+  let sum = 0; for (let i = 0; i < 60; i++) { const o = { x: 0, z: 0, vx: 0, vz: 0, seen: new Set(), shots: [], shocks: [], next: 1e9, listen: 0, h: 0, goal: null }; moveOrbital({ orbital: o, time: 1, random: Math.random, emit() {}, terrain, subs: new Map([['a', { alive: true, noise: 1, x: 900, y: -10, z: 0, id: 'a' }]]) }, 0.03); const d = Math.hypot(o.heard.x - 900, o.heard.z); assert.ok(d <= ORBITAL.rough); sum += d; } assert.ok(sum / 60 > 250, 'not where it really is');
 });

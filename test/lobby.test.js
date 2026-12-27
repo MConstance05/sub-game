@@ -49,13 +49,17 @@ test('nobody can be ready for a match they have not seen', (t) => {
   const l = lobby(t, 2), seen = l.r.rev; l.say(0, { t: 'wins', n: 3 });
   l.say(1, { t: 'ready', on: true, rev: seen }); l.say(1, { t: 'ready', on: true }); assert.equal(l.start(), false);
 });
-test('changing your own boat or torpedoes only takes your own ready away', (t) => {
+test('changing your own torpedoes only takes your own ready away', (t) => {
   const l = lobby(t, 3); l.say(1, { t: 'racks', racks: [8, 8, 8] });
-  for (const m of [{ t: 'craft', craft: 'destroyer' }, { t: 'racks', racks: [1, 2, 3] }]) {
-    l.ready(1); l.ready(2); l.say(1, m); assert.deepEqual(l.who(), [false, false, true]); assert.ok(!l.last().players[1].ready);
-    l.ready(1); l.say(1, m); assert.deepEqual(l.who(), [false, true, true], 'the same again changes nothing');
-  }
-  l.say(0, { t: 'craft', craft: 'destroyer' }); assert.equal(l.start(), true, 'and the host changing theirs holds nobody up');
+  const m = { t: 'racks', racks: [1, 2, 3] }; l.ready(1); l.ready(2); l.say(1, m); assert.deepEqual(l.who(), [false, false, true]); assert.ok(!l.last().players[1].ready);
+  l.ready(1); l.say(1, m); assert.deepEqual(l.who(), [false, true, true], 'the same again changes nothing');
+  l.say(0, m); assert.equal(l.start(), true, 'and the host changing theirs holds nobody up');
+});
+test('everyone commands a submarine: asking for the destroyer, as an older page does, changes nothing', (t) => {
+  const l = lobby(t, 2); l.say(0, { t: 'war', on: false }); l.ready(1); const before = l.last();
+  for (const i of [0, 1]) l.say(i, { t: 'craft', craft: 'destroyer' }); assert.deepEqual(l.last(), before); assert.deepEqual(l.who(), [false, true]); assert.equal(l.start(), true);
+  const g = l.r.game; assert.equal(g.subs.size, 2); assert.ok(!g.traffic.some((q) => q.war)); g.time = 1; const id = l.people[1].p.id, me = g.snapshotFor(id).me;
+  assert.ok(me.y < -1 && me.cr > 0 && me.wd === undefined); g.input(id, { thr: 3, rud: 0, dive: 0, gun: { x: 1, z: 1 } }); g.action(id, { a: 'salvo' }); g.tick(1 / 30); assert.equal(g.subs.get(id).thr, 3); assert.equal(g.shells.length, 0);
 });
 test('the destroyer is what the lobby showed, and after a match everyone readies up again', (t) => {
   const l = lobby(t, 2); l.say(0, { t: 'war', on: false }); l.ready(1); l.say(0, { t: 'start', war: true });
