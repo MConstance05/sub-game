@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { JET, clamp, wrapAngle } from '../sim/constants.js';
 import { ARMS, BOMBS, KINDS } from '../sim/jetaim.js';
 import { jetView, jetReady, jetLight, loadJet } from './jetview.js';
+import { waveHeight } from './water.js';
 import { createJetArm, hangJetArm, loadJetArms, jetArmsWarm, ARM } from './jetarms.js';
 
 const j = (k) => (Math.random() - 0.5) * k, rand = (a, b) => a + Math.random() * (b - a), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), LIT = new THREE.Color(0.8, 0.83, 0.9), SHADE = new THREE.Color(0.42, 0.5, 0.62);
@@ -12,11 +13,11 @@ export const loadJets = () => Promise.all([loadJet(), loadJetArms()]);
 
 function create() {
   if (!jetReady()) { const g = new THREE.Group(); g.rotation.order = 'YXZ'; return g; }
-  const view = jetView(hangJetArm), { g } = view; g.traverse((o) => { if (o.material?.isShaderMaterial) o.renderOrder = o.renderOrder === 3 ? 6.2 : 6.1; }); g.userData.view = view; g.userData.dispose = view.dispose; g.userData.tips = [{}, {}]; return g; // the flames and vapour are drawn after the sea, or it would cover them
+  const view = jetView(hangJetArm), { g } = view; g.userData.view = view; g.userData.dispose = view.dispose; g.userData.tips = [{}, {}]; return g;
 }
 // One with everything showing, for the warm-up
 export function jetsWarm() {
-  const a = jetReady() ? [create()] : []; for (const g of a) g.userData.view.set({ burn: 1, load: 1, bays: 1, side: 1 }, 10); return [...a, ...jetArmsWarm()];
+  const a = jetReady() ? [create()] : []; for (const g of a) g.userData.view.set({ burn: 1, load: 1, bays: 1, side: 1, stores: { kind: 'air', left: 4, heat: 2 } }, 10); return [...a, ...jetArmsWarm()];
 }
 
 export function drawJet(stage, q, dt, seen) {
@@ -49,7 +50,10 @@ export function drawJetShot(stage, m, dt, seen) {
   if (lit) { stage.plumes.lay(o, m.x - dx * (b + 1.4), m.y - dy * (b + 1.4), m.z - dz * (b + 1.4), dx, dy, dz, w === 'heat' ? 'sting' : 'lance'); if (!stage.rocketOn) { stage.rocket.position.set(m.x - dx * 6, m.y - dy * 6, m.z - dz * 6); stage.rocketOn = 0.08; } }
   if (w !== 'ship') return;
   stage.plumes.lay(o, m.x - dx * b, m.y - dy * b, m.z - dz * b, dx, dy, dz, 'turbine');
-  if (m.y < 16 && stage.camera.position.distanceTo(o.position) < 1500) for (let n = dt * 90; Math.random() < n; n--) { const k = Math.random() * 8 + 3, s = Math.random() < 0.5 ? -1 : 1; fx.emit('mist', m.x - dx * k + j(1.5), 0.6, m.z - dz * k + j(1.5), -dz * s * rand(1, 5) + dx * 14, rand(0.5, 3), dx * s * rand(1, 5) + dz * 14, rand(0.7, 1.7), rand(0.7, 1.5), 2, 0.2); } // the air it pushes down ruffles the sea
+  if (m.y < 16 && stage.camera.position.distanceTo(o.position) < 900) for (let n = dt * 430; Math.random() < n; n--) { // the air it pushes aside whips spray off the sea in a V behind it
+    const k = Math.random() * 9 + 4, s = Math.random() < 0.5 ? -1 : 1, off = s * (0.5 + k * 0.1) + j(0.8), x = m.x - dx * k - dz * off, z = m.z - dz * k + dx * off, out = s * rand(2, 8), wet = Math.random() < 0.6;
+    fx.emit(wet ? 'spray' : 'mist', x, waveHeight(x, z, stage.time) + (wet ? 0.5 : 1.8), z, -dz * out + dx * 18, rand(1, 5), dx * out + dz * 18, wet ? rand(0.7, 1.9) : rand(2.2, 4.4), rand(0.7, 1.5), 1.8, wet ? 0.7 : 0.5);
+  }
 }
 
 // Its bombs. The nuclear one opens a parachute and hangs from it

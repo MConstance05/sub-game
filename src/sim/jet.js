@@ -169,7 +169,7 @@ function playerFires(g, s, q, m) {
 function release(g, q, what, o, at = null) { const w = what === 'heat' ? 'heat' : q.w; q.shoot = { what, w, o, spot: at && { x: at.x, z: at.z }, at: g.time + J.bay }; q.doors = { side: what === 'heat' ? 1 : 0, until: g.time + J.bay + 0.8 }; }
 function leave(g, q) {
   const o = q.shoot; if (!o || g.time < o.at) return; q.shoot = null; const { w } = o, heat = w === 'heat'; if (heat) q.heat--; else q.main--;
-  q.wait = w === 'nuke' ? J.nuke.wait : w === 'sdb' ? 0.35 : q.pilot ? 0.8 : 2.5; q.side = -q.side;
+  q.wait = w === 'nuke' ? J.nuke.wait : w === 'sdb' ? 0.35 : q.pilot || w === 'ship' ? 0.8 : 2.5; q.side = -q.side;
   const c = Math.cos(q.hdg), s = Math.sin(q.hdg), out = q.side * (heat ? 1.7 : 0.6), p = { id: g.nextId++, owner: q.owner, from: q.id, w, x: q.x + c * out, y: q.y - 1.4, z: q.z + s * out, hdg: q.hdg, pitch: q.pitch, v: q.v, t: 0 };
   if (isBomb(w)) {
     let { spot } = o; if (o.o) { const T = fallTime(q.y, w, Math.sin(q.pitch) * q.v); spot = dropAt(q, w, o.o.x + Math.sin(o.o.hdg) * o.o.v * T, o.o.z - Math.cos(o.o.hdg) * o.o.v * T); }
@@ -238,7 +238,7 @@ function moveSkimmer(g, m, dt) {
 
 // ---- its bombs ------------------------------------------------------------------------
 function moveBomb(g, b, dt) {
-  const B = J[b.w], o = b.target; b.t += dt; b.vy = Math.max(-B.fall, b.vy - G * dt); if (b.vy < -B.fall * 0.999 && b.w === 'nuke') b.open = true;
+  const B = J[b.w], o = b.target; b.t += dt; b.vy = Math.max(-B.fall, b.vy - G * dt); if (b.t > 1 && b.w === 'nuke') b.open = true;
   const left = Math.max(dt, fallTime(Math.max(0.1, b.y), b.w, b.vy)); // on the way down it keeps up with what it was aimed at
   if (o && left > 0.6 && (o.kind ? !o.lost : o.alive && -o.y <= SUB.periscopeDepth + 4)) { b.tx = o.x + Math.sin(o.hdg) * o.v * left; b.tz = o.z - Math.cos(o.hdg) * o.v * left; }
   const k = Math.min(1, Math.max(1.2, 2.5 / left) * dt); b.vx += ((b.tx - b.x) / left - b.vx) * k; b.vz += ((b.tz - b.z) / left - b.vz) * k; const far = Math.hypot(b.vx, b.vz), most = 330; if (far > most) { b.vx *= most / far; b.vz *= most / far; }

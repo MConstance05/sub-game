@@ -89,11 +89,11 @@ export function createJetFlight({ act, refuse, sound, stage, hud, play, interp, 
         const col = at.ok ? AMBER : RED; stage.project(at.x, at.y + 1, at.z, p); if (p.on && pts.every((o) => o.on)) { line(col, () => { pts.forEach((o, i) => (i ? g.lineTo(o.x, o.y) : g.moveTo(o.x, o.y))); g.moveTo(p.x - 5, p.y); g.lineTo(p.x + 5, p.y); g.moveTo(p.x, p.y - 5); g.lineTo(p.x, p.y + 5); }); text(at.ok ? `2 · ${LOADS[q.ld][3]} · ${Math.round(at.T)} s to fall` : 'Falls here, not where you look', p.x, p.y + 24, col); }
 
       }
-      if (q.jm) text('Jamming radar', cx, cy + side * 0.62, MINT, 15, 600);
+      if (q.jm) text('Jamming radar', cx, cy + 60, MINT, 15, 600);
       if (me?.jw) { // missiles after you: where the nearest one is, and what helps against it
         const [b, d, radar, n] = me.jw, a = wrapAngle(b - v.yaw), R = 92, x = cx + Math.sin(a) * R, y = cy - Math.cos(a) * R, flash = Math.floor(performance.now() / 160) % 2 || d > 700; g.save(); g.translate(x, y); g.rotate(a);
         if (flash) line('#ff5a45', () => { g.moveTo(-11, 6); g.lineTo(0, -8); g.lineTo(11, 6); }, 3); g.restore();
-        const does = radar ? (q.jm ? 'jamming it' : q.jc > 0 ? 'turn hard' : 'E · jam it') : q.fl > 0 ? 'F · flares' : 'turn hard'; text(`${n > 1 ? `${n} missiles` : radar ? 'Radar missile' : 'Missile'} ${d} m · ${does}`, cx, cy + side * 0.62 + 22, '#ff8a78', 17, 600);
+        const does = radar ? (q.jm ? 'jamming it' : q.jc > 0 ? 'turn hard' : 'E · jam it') : q.fl > 0 ? 'F · flares' : 'turn hard'; text(`${n > 1 ? `${n} missiles` : radar ? 'Radar missile' : 'Missile'} ${d} m · ${does}`, cx, cy - side * 0.62 + 24, '#ff8a78', 17, 600);
       }
     },
   };

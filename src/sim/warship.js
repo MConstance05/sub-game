@@ -238,7 +238,7 @@ function defend(g, q, dt) {
         m.dead = true; g.emit({ e: 'boom', k: 'intercept', x: r0(m.x), y: r0(m.y), z: r0(m.z), h: m.hdg }); g.emit({ e: 'guarded', k: 'missile' }, [m.owner]); continue;
       }
     }
-    const d = off(m), n = d > (m.w === 'ship' ? K.low : K.from) || d < K.near ? undefined : up.find((k) => q.ciws[k] <= 0); if (n === undefined) continue;
+    const d = off(m), n = d > (m.w === 'ship' || m.w === 'sdb' ? K.low : K.from) || d < K.near ? undefined : up.find((k) => q.ciws[k] <= 0); if (n === undefined) continue;
     q.ciws[n] = K.busy; m.fired = g.time + K.burst; g.emit({ e: 'guard', i: q.id, n, m: m.id, x: r0(m.x), y: r0(m.y), z: r0(m.z) });
   }
   workGuards(g, q, dt);

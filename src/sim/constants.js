@@ -115,7 +115,7 @@ export const WARSHIP = {
   tubes: { reload: 20, far: 520 },
   torpedo: { harm: 25, life: 42, most: 2 }, // smaller than a submarine's; no more than `most` in the water at once
   gun: { every: 2.6, far: 2400, near: 120, speed: 620, spread: 0.02, harm: 6, awash: 9, blast: 13, turn: 0.7 }, // at boats on the surface
-  guard: { from: 1150, low: 650, near: 130, burst: 1, busy: 1.3, chance: 0.45, at: [-26, 42] }, // its two close-in guns: the seconds a burst takes, until that gun is on its next target, and how many bursts bring a missile down
+  guard: { from: 1150, low: 340, near: 130, burst: 1, busy: 1.3, chance: 0.45, at: [-26, 42] }, // its two close-in guns: the seconds a burst takes, until that gun is on its next target, and how many bursts bring a missile down
   shield: { count: 2, chance: 0.6, after: 5, near: 340, speed: 420, boost: 190, turn: 1.5, up: 1.1, spare: 2.5 }, // missiles against ballistic ones, only for those that would come down this `near`: one at a time, from `after` seconds into the flight while `spare` are left
   hawk: { pad: [65, 9], spin: 7, climb: 4, rearm: 120, near: 350, far: 2500, moved: 300, fresh: 45, least: 25 }, // its helicopter: metres aft of the middle and height of the wheels' place on deck, seconds to start the rotor, and to rearm once it is back; it is sent this far. Out of weapons it stays to scan if it found somebody in the last `fresh` seconds and has `least` seconds left
   // Against torpedoes. All three have one chance at each torpedo
@@ -324,7 +324,7 @@ export const JET = {
   flares: { count: 8, every: 1.5, burn: 1.6, chance: 0.75, near: 620 }, jam: { on: 6, every: 20, chance: 0.75, near: 1300 }, // one chance at each missile: flares at those that follow heat, the jammer at those with radar
   door: { range: 260, chance: 0.3, harm: [14, 24] }, // the door guns of a helicopter it comes close to
   loads: { air: ['radar', 4], ship: ['ship', 2], bomb: ['bomb', 2], sdb: ['sdb', 8], nuke: ['nuke', 2] }, // [weapon, how many]. Each comes with two heat seekers and the gun
-  sam: { count: 5, every: 24, range: 1500, near: 300 }, ciws: { from: 700, busy: 1.4, chance: 0.16, harm: [30, 60] }, // what a destroyer has against jets
+  sam: { count: 5, every: 30, range: 1500, near: 300 }, ciws: { from: 700, busy: 1.4, chance: 0.16, harm: [30, 60] }, // what a destroyer has against jets
   bots: { from: 150, every: [70, 170], nuke: 0.12 }, // the computer's captains: from when on, how often they think of it, and how often it carries nuclear bombs
 };
 // Holding at periscope depth raises a mast and downloads rough enemy positions
