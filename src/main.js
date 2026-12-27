@@ -372,7 +372,7 @@ function onMessage(m) {
       noteReady(lobby, m);
       lobby = m;
       if (m.phase === 'lobby' && !session.told) { session.told = true; session.send({ t: 'racks', racks: settings.racks }); if (session.isHost && !session.alone) for (const o of orders(settings)) session.send(o); }
-      if (session.alone) { if (m.phase === 'lobby') { if (!session.started) { const s = session; s.started = true; whenReady(() => { if (session === s) startAlone(); }); } else if (result) againScreen(); } } else if (m.phase === 'lobby' && creating !== 'lobby') lobbyScreen();
+      if (session.alone) { if (m.phase === 'lobby') { if (!session.started) startAlone(); else if (result) againScreen(); } } else if (m.phase === 'lobby' && creating !== 'lobby') lobbyScreen();
       if (round) refreshRoster();
       break;
     case 'round': startRound(m); break;
@@ -402,17 +402,9 @@ function onMessage(m) {
   }
 }
 
-// A match needs everything on the graphics card, or it would freeze when something new appears. If that is not finished yet, the loading screen comes back until it is
-let covered = false;
-function whenReady(then) {
-  if (stage?.warm?.ready) { then?.(); return; }
-  covered = true; loading.cover('Getting the match ready');
-  const watch = setInterval(() => { if (!stage?.warm) return; stage.hurry = true; loading.set(stage.warm.progress); if (stage.warm.ready) { clearInterval(watch); covered = stage.hurry = false; loading.done(); then?.(); } }, 60);
-}
 // The match is on another map than the last one
 function useMap(map, layout) { if (terrain.use(map, layout)) { stage.newMap(); hud.newMap(); berth(); } }
 function startRound(m) {
-  if (!stage.warm.ready && !covered) whenReady();
   const first = !round;
   rideDrone(false); if (hud.bigMap) hud.toggleMap();
   round = { ...m, players: [...m.players, ...m.targets] };
@@ -1520,7 +1512,7 @@ function gameFrame(dt, t) {
   });
 
   // Drop the quality once if this computer cannot keep up. One long pause, such as a window that was covered, does not count.
-  slow = gap > 0.4 || !stage.warm.ready ? slow : dt > 0.04 ? slow + dt : Math.max(0, slow - dt * 0.5);
+  slow = gap > 0.4 ? slow : dt > 0.04 ? slow + dt : Math.max(0, slow - dt * 0.5);
   if (slow > 6 && !document.hidden && settings.quality !== 'low') { slow = 0; settings.quality = settings.quality === 'high' ? 'medium' : 'low'; stage.setQuality(settings.quality); hud.note(`Graphics set to ${settings.quality} to keep the game smooth`, 'feed'); }
 }
 
@@ -1542,20 +1534,17 @@ try {
   stage.setQuality(settings.quality);
   const bench = /^#bench/.test(location.hash);
   if (import.meta.env.DEV || import.meta.env.VITE_DEBUG || bench) window.game = { onMessage, playAs(s) { session = s; }, stage, hud, interp, play, frame, sendHelm, THREE, sound, sub: createSubmarine, dart: createDart, tails: { createTorpedo, createMissile, createBooster, createDrone, createMine }, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent };
-  menu();
-  // Have the graphics card get everything ready before the menu opens, so that nothing stutters in play
+  // Have the graphics card get everything ready before the menu opens, so that nothing stutters there or in play
   await loading.step(0.55, 'Getting your graphics card ready');
   idleFrame(0.01);
   stage.light(false);
-  const watch = setInterval(() => loading.set(0.55 + 0.45 * Math.min(1, stage.warm.progress / 0.7)), 60);
-  stage.warm.open().then(() => {
-    clearInterval(watch); last = performance.now(); stage.renderer.setAnimationLoop(frame);
-    let opened = false; const go = () => { if (opened) return; opened = true; if (!covered) loading.done(); stage.warm.finish(); };
-    requestAnimationFrame(() => setTimeout(go, 50)); setTimeout(go, 1000); // the menu is on the screen before the rest starts. A hidden tab draws nothing, so it does not wait for that
-  });
-  // The browser hardly draws a window that is behind another one, so there the rest is got ready by a clock instead
-  const behind = setInterval(() => { if (stage.warm.ready) clearInterval(behind); else if (performance.now() - last > 200) for (const until = performance.now() + (document.hidden ? 400 : 25); stage.warm.busy && performance.now() < until;) stage.warm.step(); }, 40);
-  if (bench) { const wait = setInterval(() => { if (!stage.warm.ready) return; clearInterval(wait); import('./bench.js').then((b) => { window.bench = b; if (location.hash === '#bench') b.run(window.game); }); }, 200); }
+  await stage.warm.all((part) => loading.set(0.55 + 0.43 * part));
+  // The menu, and a few whole pictures of the sea behind it, still under the loading screen: the first ones take longest
+  menu();
+  for (let i = 0; i < 3; i++) { idleFrame(0.016); stage.render(); await stage.warm.settled(); }
+  last = performance.now(); stage.renderer.setAnimationLoop(frame);
+  loading.done();
+  if (bench) import('./bench.js').then((b) => { window.bench = b; if (location.hash === '#bench') b.run(window.game); });
 } catch (err) {
   console.error(err);
   loading.done();
