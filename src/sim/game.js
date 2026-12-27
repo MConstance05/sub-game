@@ -5,7 +5,7 @@ import {
   noiseLevel, clamp, wrapAngle, bearingTo,
   QUIET, ROCKETS, WIRE, TRAFFIC, NEEDLE, ARRAY, LISTEN, LOADS, RACKS, fitRacks, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
 } from './constants.js';
-import { waveField, wayTo, merged } from './waves.js';
+import { waveField, wayTo, merged, echoStep } from './waves.js';
 import { startTraffic, moveTraffic, identify, shipAt, shipSeen, afloat, trafficHeard } from './traffic.js';
 import { pilotInput, flownBy, spotted } from './pilot.js';
 import { airKit, airAction, moveAir, blastAir, nukeAir, airSeen, fireSam } from './air.js';
@@ -377,7 +377,7 @@ export class Game {
     if (k < 0.01) return;
     const away = Math.atan2(X, -Z) - s.hdg, x = s.x + X * k * TIDE.push * dt, z = s.z + Z * k * TIDE.push * dt;
     if (!this.touches(x, s.y, z, s.hdg, s.pitch) && Math.hypot(x, z) < WORLD.hardRadius) { s.x = x; s.z = z; }
-    if (r <= TIDE.near && TIDE.from + TIDE.speed * w.age >= r && !w.hit.has(s.id)) { // the crest breaks over it once
+    if (!w.thrown && r <= TIDE.near && TIDE.from + TIDE.speed * w.age >= r && !w.hit.has(s.id)) { // the crest breaks over it once
       w.hit.add(s.id);
       const damage = s.id !== w.by && this.sameSide(s.id, w.by) ? 0 : tideDamage(r, -s.y);
       if (damage >= 1) this.strike(s, damage, w.by, 'tide', 0);
@@ -392,14 +392,15 @@ export class Game {
   // Where waves run into each other they do not simply add up, see merged(). Says for each boat how much of their sum is left
   meet() {
     this.eased.clear(); const all = [...this.tides, ...this.greats]; for (const w of all) if (w.field === undefined) w.field = waveField(this.terrain, w.x, w.z);
-    { const wait = all.filter((w) => w.field && !w.field.done); for (const w of wait.slice(0, Math.ceil(wait.length / 3))) w.field.step(4000); } // well before the wave gets anywhere
+    { const wait = all.filter((w) => w.field && !w.field.done); for (const w of wait.slice(0, Math.ceil(wait.length / 3))) w.field.step(4000); if (!wait.length) for (const w of all) if (w.field && w.echo !== null && !w.back) { echoStep(this.terrain, w, all.filter((q) => q.echo).length, 4000); if (w.echo?.done) w.back = { great: w.great, size: w.size, x: w.x, z: w.z, field: w.echo, echo: null, back: null, thrown: true, get age() { return w.age; } }; break; } } // well before the wave gets anywhere
+    for (const w of [...all]) if (w.back) all.push(w.back); // what the shores throw back rocks a boat as well
     if (all.length < 2) return;
     for (const s of this.subs.values()) { if (!s.alive) continue; let most = 0, sum = 0; for (const w of all) { const k = this.sway(s, w); sum += k; most = Math.max(most, k); } if (sum > most) this.eased.set(s.id, merged(most, sum) / sum); }
   }
   // The same for the great wave from a deep blast, which is slower and heavier
   rideGreat(s, w, dt) {
     const W = DEEPWAVE, o = this.wayOf(w, s), r = o.r, X = o.x, Z = o.z;
-    if (r <= W.near && W.from + W.speed * w.age >= r && !w.hit.has(s.id)) {
+    if (!w.thrown && r <= W.near && W.from + W.speed * w.age >= r && !w.hit.has(s.id)) { // what comes back from a shore does no harm
       w.hit.add(s.id); const damage = s.id !== w.by && this.sameSide(s.id, w.by) ? 0 : tideDamage(r, -s.y);
       if (damage >= 1) this.strike(s, damage, w.by, 'tide', 0);
     }
@@ -411,7 +412,7 @@ export class Game {
   moveGreat(w, dt) {
     const W = DEEPWAVE, was = w.age; w.age += dt; if (w.age <= 0) return;
     if (was <= 0) nukeAir(this, { x: w.x, y: 0, z: w.z }, w.by, W.core); // the column goes up through them
-    for (const s of this.subs.values()) if (s.alive) this.rideGreat(s, w, dt);
+    for (const s of this.subs.values()) if (s.alive) { this.rideGreat(s, w, dt); if (w.back) this.rideGreat(s, w.back, dt); }
     for (const q of this.traffic) {
       if (q.kind !== 'ship' || q.lost || q.down || w.hit.has(q)) continue;
       const r = this.wayOf(w, q).r; if (r > W.near || W.from + W.speed * w.age < r) continue;
@@ -828,7 +829,7 @@ export class Game {
       this.moveSub(s, dt);
     }
     if (this.tides.length || this.greats.length) this.meet();
-    for (const w of this.tides) { w.age += dt; for (const s of this.subs.values()) if (s.alive) this.ride(s, w, dt); }
+    for (const w of this.tides) { w.age += dt; for (const s of this.subs.values()) if (s.alive) { this.ride(s, w, dt); if (w.back) this.ride(s, w.back, dt); } }
     if (this.tides.length) this.tides = this.tides.filter((w) => w.age * TIDE.speed < TIDE.reach * (w.size ?? 1));
     for (const w of this.greats) this.moveGreat(w, dt);
     if (this.greats.length) this.greats = this.greats.filter((w) => w.age * DEEPWAVE.speed < DEEPWAVE.reach);
