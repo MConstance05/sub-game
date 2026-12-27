@@ -10,7 +10,17 @@ function blend(a, b, t) {
   const o = { ...b };
   for (const k of ['x', 'y', 'z', 'v', 'vy', 'rud', 'age', 'f']) if (a[k] !== undefined && b[k] !== undefined) o[k] = mix(a[k], b[k], t);
   for (const k of ['h', 'p', 'r']) if (a[k] !== undefined && b[k] !== undefined) o[k] = mixAngle(a[k], b[k], t);
+  blendDoors(a, b, t, o);
   return o;
+}
+// The silo doors, each [which silo, how far open, whether it is empty], in up to three lists: one that starts a launch while it stands
+// open moves from one list to another. And the canister launcher: how far open, how far up, which way it faces, its tilt, tubes empty
+const DOORS = ['bay', 'bays', 'hs'], none = [];
+function blendDoors(a, b, t, o) {
+  if (b.pd && a.pd) o.pd = b.pd.map((v, i) => (i > 3 ? v : (i === 2 ? mixAngle : mix)(a.pd[i], v, t)));
+  if (!b.bay && !b.bays && !b.hs) return;
+  const was = new Map([a.bay, ...(a.bays ?? none), ...(a.hs ?? none)].filter(Boolean).map((d) => [d[0], d[1]])), door = (d) => [d[0], Math.min(1, Math.max(0, mix(was.get(d[0]) ?? 0, d[1], t))), d[2]];
+  for (const k of DOORS) if (b[k]) o[k] = k === 'bay' ? door(b[k]) : b[k].map(door);
 }
 function blendList(a, b, key, t) {
   const before = new Map(a.map((e) => [e[key], e]));
@@ -19,7 +29,7 @@ function blendList(a, b, key, t) {
 
 export class Interpolator {
   constructor() { this.reset(); }
-  reset() { this.snaps = []; this.offset = null; }
+  reset() { this.snaps = []; this.offset = this.shown = null; }
 
   push(snap, local) {
     const o = snap.now - local;
@@ -34,7 +44,9 @@ export class Interpolator {
   sample(local) {
     const s = this.snaps;
     if (!s.length) return null;
-    const at = local + this.offset - DELAY;
+    // The estimate above hops by a few milliseconds many times a second, which would show as a jerk in everything that moves. The clock follows it gently
+    const off = this.offset - (this.shown ?? this.offset); this.shown = this.shown === null || Math.abs(off) > 0.4 ? this.offset : this.shown + off * (1 - Math.exp(-Math.max(0, local - this.asked) * 3)); this.asked = local;
+    const at = local + this.shown - DELAY;
     while (s.length > 2 && s[1].now <= at) s.shift();
     const a = s[0], b = s[1] ?? a;
     const t = b === a ? 1 : Math.min(1.5, Math.max(0, (at - a.now) / (b.now - a.now || 1)));
