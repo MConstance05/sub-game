@@ -36,20 +36,35 @@ function measure(geo) {
   }
   return (i, j) => (i < 0 || j < 0 || i >= NZ || j >= NY ? 0 : w[i * NY + j]);
 }
+// The highest skin above every half metre of the ship, seen from over it
+function roof(geo) {
+  const P = geo.attributes.position, I = geo.index, M = 0.5, NA = 316, NX = 46, X0 = -11.25, top = new Float32Array(NA * NX).fill(-99), [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
+  for (let t = 0; t < I.count; t += 3) {
+    a.fromBufferAttribute(P, I.getX(t)); b.fromBufferAttribute(P, I.getX(t + 1)); c.fromBufferAttribute(P, I.getX(t + 2));
+    const d = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z); if (Math.abs(d) < 1e-7) continue;
+    for (let i = Math.max(0, Math.ceil((Math.min(a.z, b.z, c.z) - BOW) / M)); i < NA && BOW + i * M <= Math.max(a.z, b.z, c.z); i++) for (let j = Math.max(0, Math.ceil((Math.min(a.x, b.x, c.x) - X0) / M)); j < NX && X0 + j * M <= Math.max(a.x, b.x, c.x); j++) {
+      const z = BOW + i * M, x = X0 + j * M, m = ((x - a.x) * (c.z - a.z) - (c.x - a.x) * (z - a.z)) / d, n = ((b.x - a.x) * (z - a.z) - (x - a.x) * (b.z - a.z)) / d;
+      if (m >= -1e-5 && n >= -1e-5 && m + n <= 1.00001) top[i * NX + j] = Math.max(top[i * NX + j], a.y + m * (b.y - a.y) + n * (c.y - a.y));
+    }
+  }
+  return (x, z) => { const i = Math.floor((z - BOW) / M), j = Math.floor((x - X0) / M); return i < 0 || j < 0 || i > NA - 2 || j > NX - 2 ? -99 : Math.min(top[i * NX + j], top[i * NX + j + 1], top[(i + 1) * NX + j], top[(i + 1) * NX + j + 1]); };
+}
 const between = (w) => (z, y) => { // the same, anywhere
   const a = Math.min(NZ - 1.001, Math.max(0, (z - BOW) / DZ)), b = Math.min(NY - 1.001, Math.max(0, (y - LOW) / DY)), i = Math.floor(a), j = Math.floor(b), f = a - i, h = b - j;
   return (w(i, j) * (1 - f) + w(i + 1, j) * f) * (1 - h) + (w(i, j + 1) * (1 - f) + w(i + 1, j + 1) * f) * h;
 };
 // What a hole lays open: a deck every three metres, a bulkhead every nine, passages down the middle and machinery low down
-function rooms(w) {
+function rooms(w, over) {
   const pos = [], col = [], c = new THREE.Color(), IN = 0.94;
-  const quad = (a, b, d, e, hex) => { pos.push(...a, ...b, ...d, ...b, ...e, ...d); c.set(hex); for (let k = 0; k < 6; k++) col.push(c.r, c.g, c.b); };
+  const under = (p, q, t) => p[1] + (q[1] - p[1]) * t < over((p[0] + (q[0] - p[0]) * t) * 0.9, p[2] + (q[2] - p[2]) * t); // is there skin over this place? What has none would stand out on a roof or beside the bridge
+  const quad = (a, b, d, e, hex) => { for (let t = 0.03; t < 1; t += 0.047) if (!under(a, e, t) || !under(b, d, t) || !under(a, d, t) || !under(b, e, t)) return; pos.push(...a, ...b, ...d, ...b, ...e, ...d); c.set(hex); for (let k = 0; k < 6; k++) col.push(c.r, c.g, c.b); };
   for (let i = 0; i < NZ - 1; i++) {
     const z = BOW + i * DZ, Z = z + DZ;
     for (let j = 1; j < NY - 1; j += 2) {
       const y = LOW + j * DY, a = Math.min(w(i, j), w(i, j + 1) || 0) * IN, b = Math.min(w(i + 1, j), w(i + 1, j + 1) || 0) * IN; if (a < 0.6 || b < 0.6) continue;
       quad([-a, y, z], [a, y, z], [-b, y, Z], [b, y, Z], y < 7 ? 0x6b6f6c : 0x7d827f);
-      if (w(i, j + 2) * IN > 2.2 && w(i + 1, j + 2) * IN > 2.2) for (const s of a > 6 ? [-1.1, 1.1, -5, 5] : [-1.1, 1.1]) quad([s, y, z], [s, y + 2 * DY, z], [s, y, Z], [s, y + 2 * DY, Z], 0x9a9f98); // walls of the passages
+      const room = Math.min(...[0, 1, 2].flatMap((k) => [w(i, j + k), w(i + 1, j + k)])) * IN; // or a wall stands out through the skin
+      for (const s of [-1.1, 1.1, -5, 5]) if (Math.abs(s) * 1.2 < room) quad([s, y, z], [s, y + 2 * DY, z], [s, y, Z], [s, y + 2 * DY, Z], 0x9a9f98); // walls of the passages
     }
     if (i % 3 === 0) for (let j = 0; j < NY - 1; j++) { const a = w(i, j) * IN, b = w(i, j + 1) * IN; if (a > 0.4 && b > 0.4) quad([-a, LOW + j * DY, z], [a, LOW + j * DY, z], [-b, LOW + (j + 1) * DY, z], [b, LOW + (j + 1) * DY, z], 0x8d918b); }
   }
@@ -85,7 +100,7 @@ export async function loadWarship() {
   const dress = (o) => { o.traverse((m) => { if (m.isMesh) m.material = /propeller/.test(o.name) ? bronze : plain; }); return o; };
   const w = measure(fixed.body), pieces = {}; for (let id = 1; id <= 16; id++) pieces[id] = { body: cutOut(fixed.body, id), steel: ['fittings', 'details'].map((n) => cutOut(fixed[n], id)).filter(Boolean) };
   const tone = (color) => { const m = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })); m.color.set(color); return m; };
-  kit = { ...fixed, map, plain, pieces, skin: skinOf(fixed.body), sheet: holeSheet(), sooty: tone(0x8f8983), black: tone(0x544c47), hatch, hatches, movers: movers.map(dress), inner: rooms(w), wide: between(w), bent: throughWater(new THREE.MeshStandardMaterial({ color: 0x2b2a28, roughness: 0.7, metalness: 0.4, side: THREE.DoubleSide })) };
+  kit = { ...fixed, map, plain, pieces, skin: skinOf(fixed.body), sheet: holeSheet(), sooty: tone(0x8f8983), black: tone(0x544c47), hatch, hatches, movers: movers.map(dress), inner: rooms(w, roof(fixed.body)), wide: between(w), bent: throughWater(new THREE.MeshStandardMaterial({ color: 0x2b2a28, roughness: 0.7, metalness: 0.4, side: THREE.DoubleSide })) };
 }
 
 export function createWarship() {
