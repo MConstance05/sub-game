@@ -41,3 +41,8 @@ test('the wave strikes a boat on the surface nearby, and only rocks one further 
   const near = duel({ at: 200, depth: 4, deep: 300 }); fire(near); const before = near.b.hull; near.run(30); assert.ok(near.b.hull < before - 8, `${near.b.hull}`);
   const far = duel({ at: 640, depth: 4, deep: 300 }); fire(far); far.run(45); assert.equal(far.b.hull, 100);
 });
+test('every blast has its own number, and those whose clouds still stand are told to whoever comes back into the round', () => {
+  const t = duel({ at: 900 }), first = fire(t).at(-1); t.g.nuclear({ x: 40, y: 0, z: 900, owner: 'a' }, -400); const second = t.g.takeEvents().map((q) => q.ev).find((e) => e.k === 'nuclear'); assert.ok(first.n > 0 && second.n > first.n);
+  const told = () => t.g.snapshotFor('b').nb; assert.deepEqual(told().map((q) => [q.i, q.d]), [[first.n, 1], [second.n, 0]]); assert.equal(told()[1].x, 40);
+  t.g.time += ICBM.cloud + 1; assert.equal(told().length, 0);
+});

@@ -57,6 +57,7 @@ export class Game {
     this.torpedoes = [];
     this.missiles = [];
     this.tides = []; this.greats = [];
+    this.blasts = []; // the nuclear blasts whose clouds still stand, for anybody who comes back into the round
     this.rockets = []; this.antis = [];
     this.decoys = [];
     this.drones = [];
@@ -412,12 +413,15 @@ export class Game {
     }
   }
 
+  // Remembers a blast for as long as there is something of it to see, and gives it a number. d: 1 for the deep kind
+  blastNo(m, d) { const b = { i: this.nextId++, d, x: r1(m.x), y: r1(m.y), z: r1(m.z), at: r2(this.time) }; this.blasts = [...this.blasts.filter((q) => this.time - q.at < ICBM.cloud), b]; return b.i; }
+
   // How deep the second kind goes off there
   burstDepth(x, z) { return Math.max(5, -this.terrain.heightAt(x, z) - DEEPNUKE.spare); }
   deepBlast(m) {
     m.dead = true; m.y = m.to;
     const at = { x: m.x, y: m.y, z: m.z }, felt = (o) => { const d = deepDamage(Math.hypot(o.x - m.x, o.y - m.y, o.z - m.z), -o.y); return d > 0 && this.terrain.lineBlocked(m.x, m.y, m.z, o.x, o.y, o.z) ? d * DEEPNUKE.shade : d; };
-    this.emit({ e: 'boom', k: 'deep', x: r1(m.x), y: r1(m.y), z: r1(m.z) });
+    this.emit({ e: 'boom', k: 'deep', n: this.blastNo(m, 1), x: r1(m.x), y: r1(m.y), z: r1(m.z) });
     this.greats.push({ x: m.x, z: m.z, age: -surfacesAfter(m.y, this.terrain.heightAt(m.x, m.z)), by: m.owner, hit: new Set() });
     for (const d of this.drones) if (felt(d) > 15) this.endDrone(d, 'wrecked');
     for (const q of this.mines) if (!q.dead && felt(q) > 15) { this.endMine(q); this.emit({ e: 'mineEnd', own: q.owner, x: r1(q.x), y: r1(q.y), z: r1(q.z) }, [q.owner, ...q.known.keys()]); }
@@ -433,7 +437,7 @@ export class Game {
   nuclear(m, ground) {
     m.dead = true; m.y = Math.max(0, ground);
     const at = { x: m.x, y: m.y, z: m.z }, felt = (o) => nuclearDamage(Math.hypot(o.x - m.x, o.z - m.z), -o.y);
-    this.emit({ e: 'boom', k: 'nuclear', x: r1(m.x), y: r1(m.y), z: r1(m.z) });
+    this.emit({ e: 'boom', k: 'nuclear', n: this.blastNo(m, 0), x: r1(m.x), y: r1(m.y), z: r1(m.z) });
     if (ground < 0) this.tides.push({ x: m.x, z: m.z, age: 0, by: m.owner, hit: new Set() });
     nukeAir(this, m, m.owner);
     for (const d of this.drones) if (felt(d) > 0) this.endDrone(d, 'wrecked');
@@ -1648,6 +1652,7 @@ export class Game {
         an: some(me.antis), acd: r1(me.antiCd), flr: r1(me.flare), ms: some(me.missiles), mcd: r1(me.missileCd), dcd: r1(me.decoyCd), dq: [me.decoyUp, r1(Math.max(0, me.decoyLoad))], pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), xcd: r1(me.scanCd), mn: some(me.mines), ncd: r1(me.mineCd), mast: this.mastUp(me),
         rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), dvt: me.plunging ? Math.round(this.plungeTo(me)) : 0, dvc: r1(me.plungeCd), ld: me.load, tk: me.tomahawks, ...(me.racks && !me.ship && { rk: me.racks.map(some) }), qo: me.quietOn ? 1 : 0, qp: r2(me.quiet), ws: r1(me.strain), ao: me.arrayOn ? 1 : 0, ar: r2(me.array), acr: r1(me.arrayCd), n: r2(me.noise), cav: me.cav, exp: r1(Math.max(me.exposed, me.sky)), cv: me.cover ?? 0, ...air.me, ...(me.ship ? bridgeSeen(this, me) : {}),
       },
+      nb: this.blasts.filter((q) => this.time - q.at < ICBM.cloud),
       ...(this.orbital && { ob: orbitalSeen(this) }), by: air.by, ac: air.ac, sa: air.sa, ch: air.ch, hf: air.hf,
       c: contacts, pr: [...(me?.prints ?? [])].map(([k, worn]) => [k, r3(worn)]),
       sd: this.drones.filter((d) => d.owner === id || all || this.seesDrone(me, d)).map((d) => ({

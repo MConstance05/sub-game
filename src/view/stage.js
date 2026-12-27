@@ -30,7 +30,7 @@ import { createEchoes } from './echoes.js';
 import { createBreakup } from './breakup.js';
 import { createEffects } from './effects.js';
 import { createWarmUp } from './warm.js';
-import { createDeepNuke, rideSea } from './deepnuke.js';
+import { createDeepNukes, rideSea } from './deepnuke.js';
 import { createOrbital } from './orbitalglue.js';
 import { duskOrder } from './glow.js';
 import { lampNight } from './lamps.js';
@@ -84,7 +84,7 @@ export class Stage {
     this.survey = createSurvey(this.scene, terrain, seabed.userData.rocks);
     this.echoes = createEchoes(this.scene, terrain, this.sonar);
     await step(0.85, 'Mixing the bubbles');
-    this.effects = createEffects(this.scene, terrain); this.deepNuke = createDeepNuke(this.scene, this.effects, terrain); this.torches = createFlares(this.scene, this.effects); this.orbital = createOrbital(this); this.tracers = createTracers(this.scene, this.effects);
+    this.effects = createEffects(this.scene, terrain); this.deepNuke = createDeepNukes(this.scene, this.effects, terrain); this.torches = createFlares(this.scene, this.effects); this.orbital = createOrbital(this); this.tracers = createTracers(this.scene, this.effects);
     this.breakup = createBreakup(this); this.wakes = createWakes(this.scene);
 
     this.waterline = createWaterline(this.renderer);
@@ -93,7 +93,7 @@ export class Stage {
     this.focus = new THREE.Vector3();
     this.shake = 0;
     this.objects = new Map();
-    this.adrift = []; this.wrecks = []; this.debris = []; this.scraps = []; this.flotsam = []; this.streams = []; this.volleys = []; this.bursts = []; this.gone = new Set(); this.kill = this.chase = null; // chase: the torpedo or missile the camera is following
+    this.blasts = new Set(); this.adrift = []; this.wrecks = []; this.debris = []; this.scraps = []; this.flotsam = []; this.streams = []; this.volleys = []; this.bursts = []; this.gone = new Set(); this.kill = this.chase = null; // chase: the torpedo or missile the camera is following
     this.rocket = new THREE.PointLight(0xffa860, 0, 420, 1.2); this.scene.add(this.rocket);
     this.time = 0;
     this.scale = 1;
@@ -134,7 +134,7 @@ export class Stage {
   newMap() { this.seabed.userData.remake(); this.clear(); }
   discard(o) { this.scene.remove(o); o.userData.dispose?.(); if (o.isPoints) o.geometry.dispose(); }
   clear() {
-    this.deepNuke?.clear(); this.orbital?.clear(); this.torches?.clear(); this.tracers?.clear(); this.wakes?.clear();
+    this.blasts = new Set(); this.deepNuke?.clear(); this.orbital?.clear(); this.torches?.clear(); this.tracers?.clear(); this.wakes?.clear();
     for (const o of this.objects.values()) this.discard(o);
     this.objects.clear();
     for (const w of this.wrecks) if (w.o) { this.scene.remove(w.o); w.o.userData.dispose(); }
@@ -876,11 +876,11 @@ export class Stage {
     if (lit) { const a = lit.p - 0.42; L.set(lit.x + Math.sin(lit.h) * 5, lit.y, lit.z - Math.cos(lit.h) * 5, Math.min(1, lit.age * 0.6)); shared.uLampDir.value.set(Math.sin(lit.h) * Math.cos(a), Math.sin(a), -Math.cos(lit.h) * Math.cos(a)); } else L.w = 0;
     this.under = this.camera.position.y < waveHeight(this.camera.position.x, this.camera.position.z, this.time);
     this.waterline.update(dt, this.camera, this.time, (up) => this.crossed(up));
-    this.light(); { const n = this.deepNuke, was = n.on ? n.t : -1; n.update(dt, this.camera, this.under); if (n.on) for (const [what, at] of [['strike', n.striking], ['burst', n.surfacing]]) if (was < at && n.t >= at) this.onDeep?.(what, n.at); }
+    this.light(); this.deepNuke.update(dt, this.camera, this.under, this.onDeep); this.catchUp(state?.nb, state?.now);
     this.orbital.update(dt, state?.ob, state?.now ?? 0, this.time, this.camera, this.under, { low: 0.3, medium: 0.65, high: 1 }[this.quality] ?? 0.65, fx.blaze(), this.night);
     this.torches.update(dt, this.camera, this.under, (x, z) => waveHeight(x, z, this.time));
     this.tracers.update(dt, this.camera);
-    fx.update(dt, this.renderer.domElement.height, this.camera.fov, this.under, { low: 22, medium: 32, high: 44 }[this.quality] ?? 32);
+    fx.update(dt, this.renderer.domElement.height, this.camera.fov, this.under, { low: 22, medium: 32, high: 44 }[this.quality] ?? 32, this.camera.position);
     this.surf(dt);
   }
 
@@ -982,26 +982,29 @@ export class Stage {
     this.focusReady = false;
   }
 
-  // One deep blast is drawn in full at a time: with several at once the nearest, and the others in a simpler way from afar
-  deepBlast(x, y, z) {
-    const n = this.deepNuke, far = (q) => this.camera.position.distanceTo(q), rise = -y / 60;
-    if (n.on && n.t < n.surfacing + 6) {
-      if (far(n.at) <= far((this.tmp3 ??= new THREE.Vector3()).set(x, y, z))) { this.effects.deepAway(x, y, z, rise); return; }
-      this.effects.deepAway(n.at.x, n.at.y, n.at.z, Math.max(0, n.surfacing - n.t));
+  // A blast has gone off. n: its number, by which catchUp knows that it has been drawn
+  nuclear(e) {
+    this.blasts.add(e.n);
+    if (e.k === 'deep') this.deepNuke.start(e.x, e.y, e.z); else this.effects.explosion(e.x, e.y, e.z, 'nuclear');
+  }
+  // Somebody who comes back into a round finds the clouds and columns of the blasts that they missed. list: see blastsSeen in game.js
+  catchUp(list, now) {
+    for (const b of list ?? []) {
+      if (this.blasts.has(b.i)) continue; this.blasts.add(b.i); const age = Math.max(0, now - b.at);
+      if (b.d) { if (age < 60) this.deepNuke.start(b.x, b.y, b.z, age); } else this.effects.cloudAt(b.x, b.y, b.z, age);
     }
-    n.start(x, y, z, 'clear');
   }
 
   // The deep missile: beside it as it sinks, then back far enough to see the whole blast, up with what rises out of it, and above the
   // sea in time for it to break out
   deepCamera(dt, m, sin, cos) {
-    const cam = this.camera, n = this.deepNuke, T = this.terrain, bed = T.heightAt(m.x, m.z); this.focusReady = false;
+    const cam = this.camera, n = m.over ? this.deepNuke.of(m) : null, T = this.terrain, bed = T.heightAt(m.x, m.z); this.focusReady = false;
     if (Math.abs(cam.fov - 60) > 0.05) { cam.fov = 60; cam.updateProjectionMatrix(); }
     const c = (this.chaseEnd?.deep ? this.chaseEnd : null) ?? (this.chaseEnd = { deep: true, near: 1, up: this.clearSide(m, 25, Math.atan2(cos, sin), 1050, 50), ...this.clearSide(m, bed + 70, Math.atan2(cos, sin)) });
-    if (m.over && n.on && n.t > n.surfacing - 1) { // a cut, not a move
+    if (n && n.t > n.surfacing - 1) { // a cut, not a move
       const x = m.x + c.up.x * c.up.far, z = m.z + c.up.z * c.up.far; cam.position.set(x, Math.max(T.heightAt(x, z) + 12, waveHeight(x, z, this.time) + 26), z); cam.lookAt(m.x, 25 + 215 * clamp((n.t - n.surfacing) / 5, 0, 1), m.z); return;
     }
-    const sunk = clamp((-20 - m.y) / Math.max(40, -20 - bed), 0, 1), far = 70 + (Math.max(320, c.far) - 70) * clamp((sunk - 0.25) / 0.65, 0, 1) ** 1.4, x = m.x + c.x * far, z = m.z + c.z * far, climb = m.over && n.on ? clamp((n.t - n.fallen) / Math.max(1, n.surfacing - n.fallen - 1), 0, 1) : 0;
+    const sunk = clamp((-20 - m.y) / Math.max(40, -20 - bed), 0, 1), far = 70 + (Math.max(320, c.far) - 70) * clamp((sunk - 0.25) / 0.65, 0, 1) ** 1.4, x = m.x + c.x * far, z = m.z + c.z * far, climb = n ? clamp((n.t - n.fallen) / Math.max(1, n.surfacing - n.fallen - 1), 0, 1) : 0;
     const y = clamp(m.y + 10 + 60 * (far / 480) + (-m.y * 0.45) * climb, T.heightAt(x, z) + 8, -9), want = (this.tmp2 ??= new THREE.Vector3()).set(x, y, z);
     if (c.near) { cam.position.copy(want); c.near = 0; } else cam.position.lerp(want, 1 - Math.exp(-dt * 4));
     cam.position.y = Math.max(cam.position.y, T.heightAt(cam.position.x, cam.position.z) + 6);

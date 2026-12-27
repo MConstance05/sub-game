@@ -559,13 +559,19 @@ const IGNORED = {
 const bearingText = (e) => { const me = interp.latest?.me; return me ? String(Math.round((bearingTo(me.x, me.z, e.x, e.z) * 180) / Math.PI + 360) % 360).padStart(3, '0') : ''; };
 const NAMES = { engine: 'engine', sonar: 'sonar', tubes: 'torpedo tubes', rudder: 'steering' };
 const CAUSES = { torpedo: 'a torpedo', missile: 'a missile', icbm: 'an SLBM', deep: 'a deep SLBM', hellfire: 'a Hellfire missile', rocket: 'an explosive canister', gun: 'a naval gun', tide: 'a tidal wave', orbital: 'the orbital ship', mine: 'a mine', flooding: 'flooding', collision: 'a collision', grounding: 'running aground', 'crush depth': 'diving too deep', abandoned: 'leaving the match' };
+// White all over for a moment. With several blasts at once a weaker flash never cuts a stronger one short
+let dazzled = null;
+function dazzle(k) {
+  if (dazzled?.playState === 'running' && Number(getComputedStyle(flashEl).opacity) >= k) return;
+  dazzled?.cancel(); dazzled = flashEl.animate([{ opacity: k }, { opacity: k * 0.85, offset: 0.08 }, { opacity: 0 }], { duration: 900 + 1500 * k, easing: 'ease-out' });
+}
 function onEvent(e) {
   const fx = stage.effects;
   const mine = e.own === meId;
   switch (e.e) {
     case 'boom': {
       if (e.k === 'deep') { // the flash and the push at once, the crash of the bubble falling in later
-        stage.deepBlast(e.x, e.y, e.z);
+        stage.nuclear(e);
         const c = stage.camera.position, d = Math.hypot(c.x - e.x, c.y - e.y, c.z - e.z), jolt = (k) => { stage.shake = Math.max(stage.shake, clamp(1.9 - d / 700, 0.2, 1.8) * k); }, p = sound.at(e.x, e.y, e.z, 4200), then = round;
         sound.nuclear(p, d); jolt(1); setTimeout(() => { if (round === then) { sound.implode(sound.at(e.x, e.y, e.z, 2600)); jolt(0.7); } }, stage.deepNuke.fallen * 1000 + Math.min(1500, d / 1.5));
         break;
@@ -585,9 +591,9 @@ function onEvent(e) {
         break;
       }
       if (e.k === 'nuclear') {
-        fx.explosion(e.x, e.y, e.z, e.k);
+        stage.nuclear(e);
         const c = stage.camera.position, d = Math.hypot(c.x - e.x, c.y - e.y, c.z - e.z), k = clamp(1.25 - d / 4500, 0.2, 1) * (c.y < 0 ? clamp(1 + c.y / 160, 0, 1) * 0.75 : 1);
-        flashEl.animate([{ opacity: k }, { opacity: k * 0.85, offset: 0.08 }, { opacity: 0 }], { duration: 900 + 1500 * k, easing: 'ease-out' });
+        dazzle(k);
         sound.nuclear(sound.at(e.x, e.y, e.z, 4200), d); stage.shake = Math.max(stage.shake, clamp(2 - d / 1100, 0.25, 1.9));
         break;
       }
@@ -1446,7 +1452,7 @@ function gameFrame(dt, t) {
   }
   if (play.chase) {
     const m = (play.chase.mine ? s?.mn : play.chase.missile ? s?.ml : play.chase.anti ? s && [...s.an, ...s.sa] : play.chase.air ? s?.ac : s?.tp)?.find((q) => q.i === play.chase.id);
-    if (m) Object.assign(play.chase, { last: m, at: t }); else if (t - play.chase.at > (play.chase.last.dp ? (stage.deepNuke.surfacing + 14) * 1000 : play.chase.last.b ? 14000 : 2600)) play.chase = null; // stay for the impact
+    if (m) Object.assign(play.chase, { last: m, at: t }); else if (t - play.chase.at > (play.chase.last.dp ? ((stage.deepNuke.of(play.chase.last)?.surfacing ?? 6) + 14) * 1000 : play.chase.last.b ? 14000 : 2600)) play.chase = null; // stay for the impact
   }
   stage.chase = play.chase && { ...play.chase.last, ...(play.chase.mine ? { mine: true, over: play.chase.at !== t } : play.chase.air ? { f: 3, p: 0, look: play.chase.look, wide: play.chase.last.ak ? 1.3 : 2.6, over: play.chase.at !== t } : play.chase.missile || play.chase.anti ? (play.chase.at === t ? (play.chase.anti ? { f: play.chase.last.w ? 0 : 3, quick: true } : {}) : play.chase.last.dp ? { f: 4, over: true } : play.chase.last.y > 12 || play.chase.last.b ? { f: 3, over: true } : { f: 4 }) : { over: play.chase.at !== t }) };
   const prey = play.kill && s.c.find((c) => c.k === play.kill.target && c.l === 2);
