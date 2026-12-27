@@ -8,7 +8,8 @@ A 3D multiplayer submarine hunt for 2 to 4 players, in the browser. Everyone com
 
 1. Open the link, enter a name and press **Host a match**.
 2. Send your friends the invite link or the four-letter room code.
-3. Press **Start match** when everyone is in.
+3. Everyone who joins presses **Ready up**. If the host changes the match, or you change your own boat or torpedoes, you have to ready up again.
+4. Press **Start match** once everyone is ready.
 
 **Practise alone** gives you weapons that refill and three enemies that fight back with torpedoes, missiles, mines and decoys. Each has its own kind of captain, picked at random: a hunter closes in, a hider waits on the sea floor, a missile captain keeps its distance and a trapper lays mines. A sunk enemy is replaced after a few seconds.
 

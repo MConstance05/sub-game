@@ -14,6 +14,7 @@ import { MOST, KINDS as FIGHTERS, WEAPONS, START, cleanRules, describe, tubesUse
 import { WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, cleanRacks, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, needleTime, WIRE, MINE, COVER, SATELLITE, SUB, PLUNGE, TORPEDO, DECOY, MISSILE, PLAN, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, sweepsOf, DAY, ORBITAL, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
 import { Session } from './net/session.js';
+import { crewHtml, goHtml } from './ui/lobby.js';
 import { Interpolator } from './net/interp.js';
 import { Stage } from './view/stage.js';
 import { loading } from './ui/loading.js';
@@ -254,25 +255,43 @@ function leave() {
   menu();
 }
 
+// Most of the lobby only changes with the match itself. When it is only about who is here and who is ready, just that is drawn again
+function lobbyKey() { return JSON.stringify([lobby.code, lobby.host, lobby.rev, lobby.rules, lobby.wins, lobby.limited, lobby.war, lobby.players.find((p) => p.id === meId)?.craft, result]); }
+function lobbyLive() {
+  const go = $('#go-live'), few = lobby.players.length < 2 && !lobby.rules?.bots.length, held = go.contains(document.activeElement);
+  $('#crew').innerHTML = crewHtml(lobby, meId);
+  const html = goHtml(lobby, meId, few, session.unreadied);
+  if (go.dataset.html !== html) { go.dataset.html = html; go.innerHTML = html; if (held) go.querySelector('button:not(:disabled)')?.focus({ preventScroll: true }); }
+  if ($('#start')) $('#start').onclick = () => session.send({ t: 'start' });
+  if ($('#ready')) $('#ready').onclick = () => { const on = !lobby.players.find((p) => p.id === meId)?.ready; session.unreadied = false; if (on) session.send({ t: 'racks', racks: settings.racks }); session.send({ t: 'ready', on, rev: lobby.rev }); };
+}
+// Was this player ready until the host changed the match?
+function noteReady(before, m) {
+  const mine = (l) => l?.players.find((p) => p.id === meId)?.ready;
+  if (mine(m) || m.phase !== 'lobby') session.unreadied = false; else if (before?.code === m.code && before.phase === 'lobby' && mine(before) && before.rev !== m.rev) session.unreadied = true;
+}
 function lobbyScreen() {
+  const drawn = screen.querySelector('.lobby'), key = lobbyKey();
+  if (drawn?.dataset.key === key) { lobbyLive(); return; }
+  const top = drawn ? screen.scrollTop : 0, open = !!drawn?.querySelector('details')?.open;
   const isHost = lobby.host === meId, url = `${location.origin}${location.pathname}?room=${lobby.code}`;
-  const n = lobby.players.length, custom = lobby.rules, few = n < 2 && !custom?.bots.length;
-  const byId = (id) => lobby.players.find((p) => p.id === id);
+  const custom = lobby.rules;
   show(`<main class="menu lobby">
     ${resultHtml()}
     <div class="roomcode"><span>Room code</span><b>${esc(lobby.code)}</b><button id="copy">Copy invite link</button></div>
     <div class="command"><span>You command a</span>${craftPick()}</div>
-    <ul class="crew">${lobby.players.map((p) => `<li><i style="background:${p.color}"></i>${esc(p.name)}${p.id === meId ? ' (you)' : ''}<span>${p.craft ? 'Destroyer · ' : ''}${p.online ? (p.id === lobby.host ? 'Host' : 'Ready') : 'Disconnected'}</span></li>`).join('')}
-      ${n < 4 ? `<li class="empty">${n === 1 ? 'Waiting for another captain to join' : `Room for ${4 - n} more`}</li>` : ''}</ul>
+    <ul class="crew" id="crew"></ul>
     <div class="command"><span>Match</span>${isHost ? `<fieldset class="pick kind" aria-label="Match">${[['', 'Standard'], ['1', 'Custom']].map(([v, t]) => `<label><input type="radio" name="kind" value="${v}" ${!!custom === !!v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>` : `<b>${custom ? 'Custom' : 'Standard'}</b>`}</div>
     ${custom ? `<ul class="rules">${describe(custom).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${isHost ? '<button class="wide" id="edit">Change the match</button>' : ''}` : ''}
     ${custom && !custom.ends ? '' : '<div class="wins"><span>Rounds to win</span>'}${custom && !custom.ends ? '' : [1, 2, 3].map((k) => `<button data-n="${k}" ${isHost ? '' : 'disabled'} class="${k === lobby.wins ? 'on' : ''}">${k}</button>`).join('') + '</div>'}
     ${tubesUsed(custom) && !custom?.full ? `<div class="command"><span>Torpedoes</span>${isHost ? `<fieldset class="pick limit" aria-label="Torpedoes">${LIMITS.map(([v, t]) => `<label><input type="radio" name="limit" value="${v}" ${lobby.limited === (v === '1') ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>` : `<b>${lobby.limited ? 'Limited' : 'Unlimited'}</b>`}</div>` : ''}
     ${racksHtml()}
-    ${isHost ? `${custom ? '' : `<label class="check war"><input type="checkbox" id="war" ${settings.war ? 'checked' : ''}>A destroyer patrols the surface and hunts everyone</label>`}<button class="primary" id="start" ${few ? 'disabled' : ''}>Start match</button><p class="fine">You are hosting, so keep this tab open until the match ends.</p>` : `<p class="lede">${esc(byId(lobby.host)?.name ?? 'The host')} will start the match.</p>`}
+    ${custom ? '' : isHost ? `<label class="check war"><input type="checkbox" id="war" ${lobby.war ? 'checked' : ''}>A destroyer patrols the surface and hunts everyone</label>` : `<div class="command"><span>Destroyer that hunts everyone</span><b>${lobby.war ? 'On' : 'Off'}</b></div>`}
+    <div id="go-live"></div>
     <button class="quiet" id="leave">Leave room</button>
     <details><summary>Controls and tips</summary>${controlsHtml()}${TIPS}</details>
   </main>`);
+  screen.querySelector('.lobby').dataset.key = key; screen.querySelector('.lobby details').open = open; screen.scrollTop = top; lobbyLive();
   onCraft(() => session.send({ t: 'craft', craft: settings.craft }));
   onRacks(lobby.limited && tubesUsed(custom), custom?.off, () => session.send({ t: 'racks', racks: settings.racks }));
   for (const b of screen.querySelectorAll('.limit input')) b.onchange = () => { const on = b.value === '1'; if (custom) settings.custom.limited = on; else settings.limited = on; save(); session.send({ t: 'limit', on }); };
@@ -280,8 +299,7 @@ function lobbyScreen() {
   if ($('#edit')) $('#edit').onclick = () => creator('lobby');
   $('#copy').onclick = async (e) => { try { await navigator.clipboard.writeText(url); e.target.textContent = 'Link copied'; } catch { prompt('Copy this link', url); } };
   for (const b of screen.querySelectorAll('[data-n]')) b.onclick = () => session.send({ t: 'wins', n: Number(b.dataset.n) });
-  if ($('#war')) $('#war').onchange = (e) => { settings.war = e.target.checked; save(); };
-  if ($('#start')) $('#start').onclick = () => session.send({ t: 'start', war: settings.war });
+  if ($('#war')) $('#war').onchange = (e) => { settings.war = e.target.checked; save(); session.send({ t: 'war', on: settings.war }); };
   $('#leave').onclick = leave;
 }
 
@@ -339,6 +357,8 @@ function onMessage(m) {
       if (m.code) history.replaceState(null, '', session.isHost ? location.pathname : `?room=${m.code}`);
       break;
     case 'lobby':
+      noteReady(lobby, m);
+      if (m.phase === 'lobby' && !session.told && session.isHost && !settings.war && !session.alone) session.send({ t: 'war', on: false });
       lobby = m;
       if (m.phase === 'lobby' && !session.told) { session.told = true; session.send({ t: 'racks', racks: settings.racks }); if (session.isHost && settings.limited && !session.alone) session.send({ t: 'limit', on: true }); if (settings.craft === 'destroyer') session.send({ t: 'craft', craft: settings.craft }); if (session.custom && !session.alone) { session.send({ t: 'rules', rules: settings.custom }); session.send({ t: 'wins', n: settings.wins }); } }
       if (session.alone) { if (m.phase === 'lobby') { if (!session.started) { const s = session; s.started = true; whenReady(() => { if (session === s) startAlone(); }); } else if (result) againScreen(); } } else if (m.phase === 'lobby' && creating !== 'lobby') lobbyScreen();
