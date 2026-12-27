@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';
 import { layOut } from '../src/sim/silos.js';
+import { Interpolator } from '../src/net/interp.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { ICBM, PLAN } from '../src/sim/constants.js';
 
@@ -39,3 +40,15 @@ test('missiles without a limit come back to the silo they left', () => {
   const t = begin({ loadout: { icbm: -1, deep: 0 } }); t.act({ a: 'icbm', x: 1200, z: -800 }); t.run(ICBM.prepare + 1); assert.equal(t.me().si[0], 'N'); t.run(12); assert.equal(t.me().si[0], 'n');
 });
 test('used hatches of the other kinds are counted', () => { const t = begin(); t.act({ a: 'missile', x: 0, z: -500, depth: 20 }); assert.deepEqual(t.me().hu, [1, 0, 0]); });
+test('doors and the canister launcher move evenly on the screen between the reports', () => {
+  const t = begin(), local = new Interpolator(), views = [], jitter = (i) => 0.02 * Math.abs(Math.sin(i * 12.9)); let ticks = 0, sent = [], n = 0;
+  const watch = (seconds) => { // reports arrive unevenly, and the picture is drawn 144 times a second
+    for (let i = 0; i < seconds / DT; i++) { t.run(DT / 2); if (++ticks % 3) sent.push({ at: t.g.time + jitter(ticks), snap: JSON.parse(JSON.stringify({ ...t.g.snapshotFor('a'), now: t.g.time })) }); while (n / 144 < t.g.time) { const at = n++ / 144; while (sent[0]?.at <= at) local.push(sent.shift().snap, at); const s = local.sample(at); if (s) views.push(s.me); } }
+  };
+  watch(0.5); t.act({ a: 'hatch', n: 3, on: true }); watch(ICBM.open + 0.5);
+  const steps = (get) => views.slice(1).map((m, i) => get(m) - get(views[i])), way = (m) => m.hs?.find((d) => d[0] === 3)?.[1] ?? 0, up = steps(way), most = 1 / ICBM.open / 144;
+  assert.equal(way(views.at(-1)), 1); const first = up.findIndex((d) => d > 0), last = up.findLastIndex((d) => d > 0), moving = up.slice(first + 15, last - 15);
+  assert.ok(Math.max(...up) < most * 1.5, `no jumps: ${Math.max(...up) / most}`); assert.ok(moving.filter((d) => d < most * 0.4).length < moving.length * 0.02, `never stands still: ${moving.filter((d) => d < most * 0.4).length} of ${moving.length}`);
+  views.length = 0; t.act({ a: 'hatch', n: 3, on: false }); watch(1.5); t.act({ a: 'hatch', n: 3, on: true }); watch(1); assert.ok(Math.max(...steps(way).map(Math.abs)) < most * 2.2, 'turning back half way does not jump');
+  views.length = 0; t.dive(0); t.act({ a: 'rockets', x: 700, z: 900 }); watch(3); const pod = views.map((m) => m.pd?.[0] ?? 0); assert.ok(pod.at(-1) > 0.3); assert.ok(Math.max(...steps((m) => m.pd?.[0] ?? 0)) < 0.03);
+});
