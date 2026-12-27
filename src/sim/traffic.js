@@ -1,6 +1,7 @@
 // Whales and cargo ships. On passive sonar they are sounds like any other, so a captain has to work out which ones are
 // submarines: a whale calls for a while and falls silent, and a ship keeps up a steady noise on a straight course. Once a
 // captain has seen one or found it with a ping, it is marked for what it is. Practice captains take no notice of them.
+import { tendShip } from './shipparts.js';
 import { whole, afloat, flood, build, shipSeen, shipAt } from './shipwreck.js';
 import { addWarship, sailWarship } from './warship.js';
 import { flownBy, seesFrom } from './pilot.js';
@@ -41,7 +42,7 @@ export function startTraffic(g) {
 
 export function moveTraffic(g, dt) {
   for (const q of g.traffic) {
-    if (q.kind === 'ship') { if (q.war && !q.lost) sailWarship(g, q, dt); sail(g, q, dt); if (q.hits.length || q.lost) flood(g, q, dt); continue; }
+    if (q.kind === 'ship') { if (q.war && !q.lost) sailWarship(g, q, dt); if (q.war && !q.down) tendShip(g, q, dt); sail(g, q, dt); if (q.hits.length || q.lost) flood(g, q, dt); continue; }
     swim(g, q, dt);
   }
   const wrecks = g.traffic.filter((q) => q.down);

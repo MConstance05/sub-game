@@ -44,10 +44,10 @@ test('out of weapons it stays to scan when it has just found somebody the ship c
   const p = crew(8); Object.assign(p.b, { x: 700, z: 0, y: -60, orderY: -60 }); p.run(1); p.send(650, 0); for (let i = 0; i < 80 && !p.up()?.foundAt; i++) p.run(0.5); p.q.rockets = 0; empty(p.up()); for (let i = 0; i < 40 && p.up().state !== 'home'; i++) p.run(0.5); assert.equal(p.up().state, 'home', 'a ship without rockets gets nothing out of it');
 });
 test('with the pad or the ship gone it does not land, and nothing breaks', () => {
-  const hole = [0, 2, WARSHIP.hawk.pad[0], 9, 0];
+  const pad = WARSHIP.parts.findIndex((p) => p[0] === 'pad');
   for (const at of ['lift', 'move', 'home', 'land']) for (const how of ['pad', 'ship']) {
     const o = crew(11), { g, q } = o; o.run(1); o.send(500, 300); if (at !== 'lift') until(o, () => o.up()?.state === 'move'); if (at === 'home' || at === 'land') { o.run(12); empty(o.up()); until(o, () => o.up()?.state === at, 60); }
-    const h = o.up(); if (how === 'pad') q.hits.push(hole); else q.lost = true; for (let i = 0; i < 30 * 200; i++) { g.over = null; g.tick(1 / 30); g.takeEvents(); assert.ok(Number.isFinite(h.x + h.y + h.z)); if (h.dead) break; }
+    const h = o.up(); if (how === 'pad') q.parts[pad] = 0; else q.lost = true; for (let i = 0; i < 30 * 200; i++) { g.over = null; g.tick(1 / 30); g.takeEvents(); assert.ok(Number.isFinite(h.x + h.y + h.z)); if (h.dead) break; }
     assert.ok(h.dead, `${at} ${how}`); assert.ok(q.hawk.lost); assert.equal(q.pad, how === 'pad' ? 0 : q.pad); if (how === 'pad') { o.send(500, 300); assert.equal(g.aircraft.length, 0); }
   }
 });

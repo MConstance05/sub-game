@@ -4,9 +4,10 @@
 import * as THREE from 'three';
 import { throughWater } from './seabed.js';
 
-export const MOST = 8;
+export const MOST = 8, PIECES = 20, FIRES = 8;
 const COMMON = /* glsl */ `
   uniform vec4 uHits[${MOST}]; uniform float uKinds[${MOST}]; uniform int uCount; uniform vec2 uCut; uniform float uBurning, uTime, uRoll, uTrim;
+  uniform vec4 uFires[${FIRES}]; uniform float uHeat[${FIRES}]; uniform int uLit;
   varying vec3 vShip;
   float sh(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float lumpy(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -18,7 +19,7 @@ export function shipMaterial(options, kind, u) {
   const mat = throughWater(new THREE.MeshStandardMaterial(options)), wet = mat.onBeforeCompile;
   mat.onBeforeCompile = (s) => {
     wet(s); Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${COMMON}${kind === 'cargo' ? '\nattribute vec3 aBox; varying float vScorch;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${COMMON}${kind === 'cargo' ? '\nattribute vec3 aBox; varying float vScorch;' : `\nattribute float _piece; uniform float uGone[${PIECES}], uStump;`}`).replace('#include <begin_vertex>', `#include <begin_vertex>
       vShip = position;` + (kind === 'cargo' ? /* glsl */ `
       vScorch = 0.0;
       if (uCount > 0 || uCut.x > -90.0 || uCut.y < 90.0) {
@@ -37,10 +38,11 @@ export function shipMaterial(options, kind, u) {
         off += vec3(side * slip * 16.0, -slip * slip * 7.0, sign(uTrim) * -slip * 3.0 * step(0.2, abs(uTrim))); if (slip > 2.2) gone = 1.0;
         float brk = min(abs(aBox.z - uCut.x), abs(aBox.z - uCut.y)); if (brk < 7.0 + own * 12.0 || aBox.z < uCut.x || aBox.z > uCut.y) gone = 1.0;
         transformed = aBox + c * (1.0 - gone) + off;
-      }` : ''));
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}\nfloat dGlow = 0.0;${kind === 'cargo' ? ' varying float vScorch;' : ''}`).replace('#include <color_fragment>', `#include <color_fragment>
+      }` : /* glsl */ `
+      if ((uGone[int(_piece + 0.5)] > 0.5) != (uStump > 0.5)) transformed = vec3(0.0); // torn off, or what is left where something was`));
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}\nfloat dGlow = 0.0;${kind === 'cargo' ? ' varying float vScorch;' : kind === 'inner' ? ` uniform float uGone[${PIECES}];` : ''}`).replace('#include <color_fragment>', `#include <color_fragment>
       ${kind === 'cargo' ? 'if (vScorch > 0.0) { float r = lumpy(vShip * 0.8); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.012, 0.011, 0.01), vec3(0.09, 0.045, 0.025), r), clamp(vScorch * (0.75 + r * 0.6), 0.0, 0.96)); }' : /* glsl */ `
-      if (uCount > 0 || uCut.x > -90.0 || uCut.y < 90.0) {
+      if (uCount > 0 || uLit > 0 || uCut.x > -90.0 || uCut.y < 90.0) {
         float rough = lumpy(vShip * 0.75) * 0.6 + lumpy(vShip * 2.1) * 0.4, torn = 0.0, scorch = 0.0, open = 0.0;
         if (uCut.x > -90.0 || uCut.y < 90.0) { float at = tornAt(vShip), room = min(at - uCut.x, uCut.y - at); if (room < 0.0) discard; torn = 1.0 - smoothstep(0.1, 0.35, room); scorch = 0.7 * (1.0 - smoothstep(0.5, 7.0, room)); open = 1.0 - smoothstep(0.0, 16.0, room); }
         for (int i = 0; i < uCount; i++) {
@@ -52,10 +54,16 @@ export function shipMaterial(options, kind, u) {
           open = max(open, 1.0 - smoothstep(edge, edge + 1.7, d));
           dGlow += (1.0 - under) * exp(-d * 1.2) * (0.6 + 0.4 * sin(uTime * 17.0 + float(i) * 2.1) * sin(uTime * 5.3 + vShip.z));
         }
+        for (int i = 0; i < uLit; i++) { // fires: black where the flames licked up the plating, and their light on it while they burn
+          vec3 q = vShip - uFires[i].xyz; q.y *= q.y > 0.0 ? 0.5 : 1.3; float d = length(q) / uFires[i].w;
+          scorch = max(scorch, 1.0 - smoothstep(0.25, 0.95 + rough * 0.75, d)); dGlow += uHeat[i] * exp(-d * 2.6) * 1.1 * (0.65 + 0.35 * sin(uTime * 15.0 + float(i) * 2.7) * sin(uTime * 6.1 + vShip.z * 0.6));
+        }
+        if (uLit > 0) dGlow *= 0.06 + 0.32 * rough * rough; // by day a fire hardly lights the plating round it
         ${kind === 'inner' ? /* glsl */ `// rooms and holds: dark beyond the reach of daylight, ribbed, streaked with rust and oil
         float rib = max(smoothstep(0.84, 0.92, abs(sin(vShip.z * 1.05))), smoothstep(0.9, 0.96, abs(sin(vShip.y * 1.2))) * 0.8);
-        diffuseColor.rgb *= (0.16 + 0.84 * open) * mix(0.6, 1.25, rib) * mix(1.1, 0.45, smoothstep(0.35, 0.7, lumpy(vShip * vec3(0.7, 0.3, 0.7) + 5.0)));
-        scorch *= 0.75;` : ''}
+        if (vShip.y > 15.3 && ((uGone[2] > 0.5 && abs(vShip.z - 7.9) < 8.0) || (uGone[3] > 0.5 && abs(vShip.z - 28.8) < 8.0))) discard; // nothing stands up out of a funnel that has lost its top
+        diffuseColor.rgb *= (0.12 + 0.55 * open) * mix(0.6, 1.25, rib) * mix(1.1, 0.45, smoothstep(0.35, 0.7, lumpy(vShip * vec3(0.7, 0.3, 0.7) + 5.0)));
+        scorch = min(1.0, scorch * 1.1);` : ''}
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.011, 0.010), clamp(scorch * (0.6 + 0.6 * rough), 0.0, 0.95));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.12, 0.11), torn * 0.75);
         ${kind !== 'hull' ? '' : `if (!gl_FrontFacing) { // the back of the plating: frames and stringers
@@ -63,13 +71,13 @@ export function shipMaterial(options, kind, u) {
           diffuseColor.rgb = mix(vec3(0.035, 0.022, 0.017), vec3(0.17, 0.10, 0.075), frame) * (1.0 - 0.7 * scorch);
         }`}
       }`}`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.0, 0.34, 0.08) * dGlow * uBurning * ' + (kind === 'inner' ? '0.9' : '0.16') + ';');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.0, 0.34, 0.08) * min(dGlow, 1.1) * uBurning * ' + (kind === 'inner' ? '0.9' : '0.16') + ';');
   };
   mat.customProgramCacheKey = () => 'ship-' + kind;
   return mat;
 }
 
-export const damageUniforms = (time) => ({ uHits: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, uKinds: { value: new Array(MOST).fill(0) }, uCount: { value: 0 }, uCut: { value: new THREE.Vector2(-999, 999) }, uBurning: { value: 0 }, uRoll: { value: 0 }, uTrim: { value: 0 }, uTime: time });
+export const damageUniforms = (time) => ({ uHits: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, uKinds: { value: new Array(MOST).fill(0) }, uCount: { value: 0 }, uCut: { value: new THREE.Vector2(-999, 999) }, uBurning: { value: 0 }, uRoll: { value: 0 }, uTrim: { value: 0 }, uGone: { value: new Array(PIECES).fill(0) }, uStump: { value: 0 }, uFires: { value: Array.from({ length: FIRES }, () => new THREE.Vector4()) }, uHeat: { value: new Array(FIRES).fill(0) }, uLit: { value: 0 }, uTime: time });
 
 // Plates bent out of the way round a hole in the side. `wide(z, y)` is half the width of the hull there
 export function peeled([x, y, z, r], wide) {
@@ -92,6 +100,7 @@ export function breakable(g, hits, { half, wide, bentMat, fix = (h) => h, holed 
   u.damage = (q) => {
     const list = q.ht ?? [];
     hits.uBurning.value = q.fv ?? 0; hits.uRoll.value = q.r ?? 0; hits.uTrim.value = q.p ?? 0;
+    hits.uLit.value = Math.min(FIRES, q.fs?.length ?? 0); q.fs?.slice(0, FIRES).forEach(([x, y, z, v, most], i) => { hits.uFires.value[i].set(x, y, z, 2.5 + 4.5 * most); hits.uHeat.value[i] = v; });
     const mark = list.length ? list.length * 1000 + list.at(-1)[2] : 0;
     if (mark !== shown) {
       shown = mark; hits.uCount.value = Math.min(MOST, list.length); for (const o of bent.children) o.geometry.dispose(); bent.clear();

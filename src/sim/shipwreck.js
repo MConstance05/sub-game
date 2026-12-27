@@ -2,6 +2,7 @@
 // the hold it opens, and the weight there pulls the ship down, over to one side, and down by the bow or the stern. Hits above
 // the water wreck the cargo and start fires. Two torpedoes close together near the middle break its back.
 import { TRAFFIC, WARSHIP, clamp, wrapAngle, bearingTo } from './constants.js';
+import { hurtParts, burnAll, partsSeen } from './shipparts.js';
 
 export const build = (q) => (q.war ? WARSHIP : TRAFFIC.ship); // its size, and how it stands up to damage
 
@@ -34,7 +35,7 @@ export function hitShip(g, q, p, kind, owner) {
   q.hull = Math.max(0, q.hull - big.harm); q.lean += (low ? side : 0) * big.leak;
   const k = clamp(Math.floor((z + HALF) / (HALF / 3)), 0, 5), leak = big.leak * (low ? 1 : 0.35);
   q.leaks[k] += leak; if (k > 0) q.leaks[k - 1] += leak * 0.25; if (k < 5) q.leaks[k + 1] += leak * 0.25;
-  if (!low) q.fire = Math.min(1, q.fire + big.fire);
+  if (q.war) hurtParts(g, q, { x, y, z }, kind, big.hole, low ? 0 : big.fire); if (!low) q.fire = Math.min(1, q.fire + big.fire);
   const near = low && Math.abs(z) < 48 && q.hits.filter((h) => h[4] === 0 && Math.abs(h[2] - z) < D.snap).length >= 2;
   if (near && q.cut === null) { q.cut = Math.round(z); q.hull = 0; g.emit({ e: 'shipBreak', x: Math.round(q.x), z: Math.round(q.z), i: q.id, ...(q.war && { w: 1 }) }); }
   q.noise = 0.85; // everyone hears it
@@ -47,7 +48,7 @@ function doom(g, q) {
   q.lost = true; q.lostAt = g.time;
   g.emit({ e: 'shipLost', i: q.id, ...(q.war && { w: 1 }), own: q.by ?? null });
 }
-export function wreckShip(g, q, by) { if (q.kind === 'ship' && !q.down) { q.by = by; q.cut ??= Math.round((g.random() - 0.5) * 40); q.hull = 0; q.leaks = q.leaks.map(() => 0.12); q.fire = 1; doom(g, q); } }
+export function wreckShip(g, q, by) { if (q.kind === 'ship' && !q.down) { q.by = by; q.cut ??= Math.round((g.random() - 0.5) * 40); q.hull = 0; q.leaks = q.leaks.map(() => 0.12); q.fire = 1; if (q.war) burnAll(q); doom(g, q); } }
 
 // A great wave breaks over it: the hull is wrenched and cargo goes, and enough of that is the end of it
 export function waveHit(g, q, harm, by, cause = 'tide') {
@@ -73,7 +74,7 @@ export function flood(g, q, dt) {
   q.pitch += (tip + steep - q.pitch) * Math.min(1, dt * 0.35); q.roll += (lean * (1 + over * 2) - q.roll) * Math.min(1, dt * 0.25);
   if (q.cut !== null) q.fold = q.rest > 0 ? Math.max(0.12, q.fold - dt * 0.12) : Math.min(D.fold, q.fold + dt * 0.035 * (1 + q.fold * 3));
   q.v = Math.max(0, q.v - (q.lost ? 0.35 : q.war ? 0 : Math.max(0, q.v - T.speed * clamp(q.hull / 100 - 0.15, 0, 1)) * 0.1) * dt);
-  q.fire = Math.max(0, q.fire - dt * (q.y < -9 ? 0.3 : 0.0035));
+  if (!q.war) q.fire = Math.max(0, q.fire - dt * (q.y < -9 ? 0.3 : 0.0035));
   if (!q.lost || q.y > -9 && over < 0.55) { q.y += (-full * 11 - q.y) * Math.min(1, dt * 0.3); q.vy = 0; }
   else { q.vy = Math.max(-D.fall, q.vy - 0.55 * dt); q.y += q.vy * dt; }
   if (!q.gone && q.y < -30) { q.gone = true; q.noise = 0; g.emit({ e: 'shipSunk', i: q.id, ...(q.war && { w: 1 }), own: q.by ?? null, x: Math.round(q.x), z: Math.round(q.z) }); }
@@ -98,4 +99,4 @@ export function toShip(t) {
 }
 
 // The part of it that a player's game needs for drawing: fv is the fire, ht the holes, br the break and fo how far it has folded
-export const shipSeen = (q) => ({ ...(q.war ? { w: 1, gy: Math.round(q.gunAt * 100) / 100, ru: Math.round(q.rud * 100) / 100, ...(q.pad ? { hd: q.pad } : {}) } : {}), r: Math.round(q.roll * 1000) / 1000, hl: Math.round(q.hull), ...(q.hits.length ? { ht: [...q.hits] } : {}), ...(q.fire > 0 ? { fv: Math.round(q.fire * 20) / 20 } : {}), ...(q.cut !== null ? { br: q.cut, fo: Math.round(q.fold * 1000) / 1000 } : {}), ...(q.lost ? { lo: 1 } : {}) });
+export const shipSeen = (q) => ({ ...(q.war ? { w: 1, gy: Math.round(q.gunAt * 100) / 100, ru: Math.round(q.rud * 100) / 100, ...(q.pad ? { hd: q.pad } : {}), ...partsSeen(q) } : {}), r: Math.round(q.roll * 1000) / 1000, hl: Math.round(q.hull), ...(q.hits.length ? { ht: [...q.hits] } : {}), ...(q.fire > 0 ? { fv: Math.round(q.fire * 20) / 20 } : {}), ...(q.cut !== null ? { br: q.cut, fo: Math.round(q.fold * 1000) / 1000 } : {}), ...(q.lost ? { lo: 1 } : {}) });

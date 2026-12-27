@@ -2,6 +2,7 @@
 // and salvos of small rockets that go off in front of the torpedo. The first two only work on torpedoes that home.
 import { WARSHIP, clamp, wrapAngle, bearingTo } from './constants.js';
 import { afloat } from './shipwreck.js';
+import { works } from './shipparts.js';
 
 const { decoy: TOW, bait: BAIT, salvo: SALVO } = WARSHIP, r0 = Math.round, gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const guards = () => ({ tows: TOW.count, towIn: 0, rope: 0, baits: BAIT.count, baitIn: 0, salvos: SALVO.count, salvoIn: 0 });
@@ -14,7 +15,8 @@ export function workGuards(g, q, dt) {
   for (const k of ['towIn', 'baitIn', 'salvoIn']) q[k] = Math.max(0, q[k] - dt);
   // The towed decoy runs out on its cable, and follows wherever the stern has been
   const x = q.x - Math.sin(q.hdg) * 77, z = q.z + Math.cos(q.hdg) * 77; let tow = g.baits.find((b) => b.tow && b.ship === q);
-  if (!tow && q.tows > 0 && q.towIn <= 0) { tow = { id: g.nextId++, tow: true, ship: q, x, y: -3, z, hdg: q.hdg }; q.rope = 4; g.baits.push(tow); }
+  const winch = works(q, 'stern'); if (tow && !winch) { tow.dead = true; tow = null; } // the cable goes with the stern
+  if (!tow && q.tows > 0 && q.towIn <= 0 && winch > 0.4) { tow = { id: g.nextId++, tow: true, ship: q, x, y: -3, z, hdg: q.hdg }; q.rope = 4; g.baits.push(tow); }
   if (tow) {
     q.rope = Math.min(TOW.astern, q.rope + TOW.pay * dt); const d = Math.hypot(tow.x - x, tow.z - z) || 1, k = Math.min(1, q.rope / d);
     tow.x = x + (tow.x - x) * k; tow.z = z + (tow.z - z) * k; tow.hdg = bearingTo(tow.x, tow.z, x, z); tow.y += (-TOW.deep * (q.rope / TOW.astern) - 2 - tow.y) * Math.min(1, dt);
@@ -23,7 +25,7 @@ export function workGuards(g, q, dt) {
   const coming = inbound(g, q);
   for (const t of coming) if (tow && q.rope >= TOW.astern && t.ship === q && !(t.tried ??= new Set()).has(tow) && gap(t, q) < TOW.from) {
     if ((t.x - q.x) * Math.sin(q.hdg) - (t.z - q.z) * Math.cos(q.hdg) > 40) continue; // from ahead the ship itself is in between
-    t.tried.add(tow); lure(g, t, tow, TOW.chance, 'tow');
+    t.tried.add(tow); lure(g, t, tow, TOW.chance * (0.4 + 0.6 * winch), 'tow');
   }
   const near = (l) => l.sort((a, b) => gap(a, q) - gap(b, q))[0];
   const first = near(coming.filter((t) => t.ship === q && !t.bait && gap(t, q) < BAIT.from && gap(t, q) > 200)); if (first && ![...(first.tried ?? [])].some((b) => b.n !== undefined)) throwBaits(g, q, first);
@@ -55,10 +57,10 @@ function moveBait(g, b, dt) {
 
 // Ten rockets that come down where the torpedo will be. One that has turned away meanwhile is safe
 function fireSalvo(g, q, t) {
-  if (q.salvos <= 0 || q.salvoIn > 0) return;
+  const fit = works(q, 'mortars'); if (q.salvos <= 0 || q.salvoIn > 0 || !fit) return;
   const vx = Math.sin(t.hdg) * t.v, vz = -Math.cos(t.hdg) * t.v; let T = 2; for (let i = 0; i < 8; i++) T = SALVO.ready + Math.hypot(t.x + vx * T - q.x, t.z + vz * T - q.z) / SALVO.speed;
   const x = t.x + vx * T, z = t.z + vz * T, d = Math.hypot(x - q.x, z - q.z); if (d < SALVO.near || d > SALVO.far || (vx * (q.x - x) + vz * (q.z - z)) < 0) return;
-  const n = SALVO.count - q.salvos; q.salvos--; q.salvoIn = SALVO.every; g.salvos.push({ t, x, z, y: t.y, at: g.time + T });
+  const n = SALVO.count - q.salvos; q.salvos--; q.salvoIn = SALVO.every / fit; g.salvos.push({ t, fit, x, z, y: t.y, at: g.time + T });
   g.emit({ e: 'udav', i: q.id, n, x: r0(x), y: r0(Math.min(-4, t.y)), z: r0(z), T: Math.round(T * 100) / 100 }, null);
 }
 
@@ -66,7 +68,7 @@ export function workBaits(g, dt) {
   for (const b of g.baits) { if (!afloat(b.ship)) { if (b.tow) b.dead = true; } if (!b.tow && !b.dead) moveBait(g, b, dt); }
   g.salvos = g.salvos.filter((s) => {
     if (s.at > g.time) return true; const t = s.t; g.boom({ x: s.x, y: Math.min(-4, s.y), z: s.z }, 'rocket');
-    if (!t.dead && gap(t, s) < SALVO.miss && g.random() < SALVO.chance) { t.dead = true; g.emit({ e: 'guarded', k: 'torpedo', how: 'rocket' }, [t.owner]); }
+    if (!t.dead && gap(t, s) < SALVO.miss && g.random() < SALVO.chance * s.fit) { t.dead = true; g.emit({ e: 'guarded', k: 'torpedo', how: 'rocket' }, [t.owner]); }
     return false;
   });
   g.baits = g.baits.filter((b) => !b.dead);
