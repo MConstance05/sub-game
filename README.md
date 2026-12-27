@@ -11,7 +11,7 @@ A 3D multiplayer submarine hunt for 2 to 4 players, in the browser. Everyone com
 3. Everyone who joins presses **Ready up**. If the host changes the match, or you change your own torpedoes, you have to ready up again.
 4. Press **Start match** once everyone is ready. **Remove** next to a name takes out somebody who never gets ready.
 
-**Practise alone** gives you weapons that refill and three enemies that fight back with torpedoes, missiles, mines and decoys. Each has its own kind of captain, picked at random: a hunter closes in, a hider waits on the sea floor, a missile captain keeps its distance and a trapper lays mines. A sunk enemy is replaced after a few seconds.
+**Play alone** starts with practice: weapons that refill and three enemies that fight back with torpedoes, missiles, mines and decoys. Each has its own kind of captain, picked at random: a hunter closes in, a hider waits on the sea floor, a missile captain keeps its distance and a trapper lays mines. A sunk enemy is replaced after a few seconds. Instead of practice you can pick a free for all or a battle to the end, and change anything about them.
 
 The game remembers how you last hosted: standard or custom, the map, the rounds and everything else you chose. **Reset to defaults** in the room starts afresh.
 
@@ -56,9 +56,9 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 
 ### Your own match
 
-"Create a custom match" on the menu lets you choose up to six enemy submarines and how each one fights, whether the players stand together against them, up to three destroyers, the cargo ships, whether sunk submarines come back, and which weapons are allowed, SLBMs included. Play it alone, or host it for friends. In a room the host can switch between a standard and a custom match.
+**Play alone**, or **Custom** in a room you host, lets you choose up to six enemy submarines and how each one fights, whether the players stand together against them, up to three destroyers, the cargo ships, whether sunk submarines come back, and which weapons are allowed, SLBMs included. The match you play alone and the one you host are remembered separately.
 
-The host also picks the map: 2, 5 or 8 km across, and what its sea floor is like: open sea, trenches that cross and join, great islands, or a shallow shelf that drops into the deep. Left on random, it changes every round. A standard round lasts up to 8, 10 or 15 minutes on them. Submarines, weapons and sonar are the same on every map.
+You also pick the map: 2, 5 or 8 km across, and what its sea floor is like: open sea, trenches that cross and join, great islands, or a shallow shelf that drops into the deep. Left on random, it changes every round. A standard round lasts up to 8, 10 or 15 minutes on them. Submarines, weapons and sonar are the same on every map.
 
 | Enemy | How it fights |
 | --- | --- |

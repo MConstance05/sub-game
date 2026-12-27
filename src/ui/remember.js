@@ -5,7 +5,7 @@ import { START, cleanRules } from '../sim/rules.js';
 import { USUAL, cleanMap } from '../sim/maps.js';
 import { RANDOM, cleanLayout } from '../sim/layouts.js';
 
-export const WINS = { standard: 2, custom: 1 }; // rounds to win, unless the host picks something else
+const WINS = 2; // rounds to win, unless the host picks something else
 // Settings of the room that stand by themselves: the default, what makes something stored sensible, and the message that tells the room.
 // One line here is all it takes for another one to be remembered, sent to a new room and put back by the button
 const PLAIN = {
@@ -21,18 +21,29 @@ function grown(r) {
   if (!Array.isArray(r) || r.length >= RACKS.usual.length) return r; const all = cleanRacks(r); all[3] = RACKS.usual[3];
   while (all.reduce((a, n) => a + n, 0) > RACKS.most) all[all.indexOf(Math.max(...all))]--; return all;
 }
-const usual = () => ({ kind: 'standard', wins: WINS.standard, ...plain((k, [or]) => or), racks: [...RACKS.usual], custom: cleanRules(START) });
+const usual = () => ({ kind: 'standard', wins: WINS, ...plain((k, [or]) => or), racks: [...RACKS.usual], custom: cleanRules(START) });
+
+const ROUNDS = [1, 2, 3], rulesOf = (r, or) => cleanRules({ ...or, ...(r && typeof r === 'object' && !Array.isArray(r) && r) });
+// Ready-made matches to play alone: [name, what it is, its rules]. Practice is the first
+const PRACTICE = { ...START, bots: ['any', 'any', 'any'], ends: false };
+export const SETUPS = [
+  ['Practice', 'Weapons refill and sunk subs come back. Three enemies hunt you.', PRACTICE],
+  ['Free for all', 'The same, but the enemies fight each other as well.', { ...PRACTICE, sides: 'ffa' }],
+  ['Battle', 'Weapons run out. Sink all three enemies before they sink you.', START],
+].map(([name, what, r]) => [name, what, cleanRules(r)]);
+export const setupOf = (r) => SETUPS.findIndex(([, , q]) => JSON.stringify(q) === JSON.stringify(r)); // -1: something of their own
+// The match this player plays alone is kept apart from the one they host. Before it was, practice had a few switches of its own on the menu
+function soloOf(s, room) {
+  const o = s?.solo && typeof s.solo === 'object' ? s.solo : { ...room, custom: { ...PRACTICE, ...(s?.ffa === true && { sides: 'ffa' }), ...(!room.war && { warships: 0 }), ...(!room.bombs && { off: ['jetnuke'] }) } };
+  return { map: cleanMap(o.map), layout: cleanLayout(o.layout), wins: ROUNDS.includes(o.wins) ? o.wins : 1, custom: rulesOf(o.custom, PRACTICE) };
+}
 
 // The match settings among everything that is stored. `kind` is missing until this player hosts for the first time
 export function remembered(s) {
-  const kind = ['standard', 'custom'].includes(s?.kind) ? s.kind : undefined, custom = s?.custom && typeof s.custom === 'object' && !Array.isArray(s.custom) ? s.custom : {};
-  return { kind, wins: [1, 2, 3].includes(s?.wins) ? s.wins : WINS[kind ?? 'custom'], ...plain((k, [, clean]) => clean(s?.[k])), racks: cleanRacks(grown(s?.racks)), custom: cleanRules({ ...START, ...custom }) };
+  const kind = ['standard', 'custom'].includes(s?.kind) ? s.kind : undefined, room = plain((k, [, clean]) => clean(s?.[k]));
+  return { kind, wins: kind && ROUNDS.includes(s.wins) ? s.wins : WINS, ...room, racks: cleanRacks(grown(s?.racks)), custom: rulesOf(s?.custom, START), solo: soloOf(s, room) };
 }
-// A room is opened, from the screen for a match of your own or not: which kind of match is it?
-export function hosting(s, own) {
-  if (!s.kind && !own) s.wins = WINS.standard; // the number stored so far was only for matches of their own
-  s.kind = own || s.kind === 'custom' ? 'custom' : 'standard';
-}
+export function hosting(s) { s.kind ??= 'standard'; } // a room is opened
 export const forget = (s) => Object.assign(s, usual());
 export const isUsual = (s) => Object.entries(usual()).every(([k, v]) => JSON.stringify(s[k]) === JSON.stringify(v));
 // The same as messages to the room, from the standard match it starts with. What it already has changes nothing there
