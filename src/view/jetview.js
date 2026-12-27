@@ -157,10 +157,11 @@ const CONE = BOX + `uniform vec3 uSun, uLit, uShade; const float W = 7.6;
     vec2 R = vec2(1.0 / 1.75, 1.0 / 0.72), o2 = vC.xy * R, d2 = d.xy * R; float A = dot(d2, d2), B = dot(o2, d2), Q = B * B - A * (dot(o2, o2) - 1.0); if (Q > 0.0) { float h = (-B - sqrt(Q)) / A, z = vC.z + d.z * h; if (h > 0.0 && z > -5.5 && z < 7.2) s.y = min(s.y, h); }
     float h = (0.12 - vC.y) / d.y; vec3 w = vC + d * h; float o = max(abs(w.x) - 2.1, 0.0); if (h > 0.0 && o < 4.6 && w.z > o * 0.87 - 0.95 && w.z < 6.28 - 0.28 * o) s.y = min(s.y, h);
     if (s.y <= s.x) discard; float st = (s.y - s.x) / 26.0, t = s.x + st * hash(gl_FragCoord.xy), clear = 1.0; vec3 c = vec3(0.0);
-    for (int i = 0; i < 26; i++, t += st) { vec3 p = vC + d * t; float a = thick(p); if (a <= 0.004) continue; float sh = exp(-(thick(p + uSun * 0.8) + thick(p + uSun * 2.0)) * 4.5), e = 1.0 - exp(-a * st * uK * 0.62); c += clear * e * mix(uShade, uLit, sh); clear *= 1.0 - e; if (clear < 0.03) break; }
-    if (clear > 0.995) discard; gl_FragColor = vec4(c, 1.0 - clear);
+    for (int i = 0; i < 26; i++, t += st) { vec3 p = vC + d * t; float a = thick(p); if (a <= 0.004) continue; float sh = exp(-(thick(p + uSun * 0.8) + thick(p + uSun * 2.0)) * 4.5), e = 1.0 - exp(-a * st * uK * 1.7); c += clear * e * mix(uShade, uLit, sh); clear *= 1.0 - e; if (clear < 0.03) break; }
+    if (clear > 0.995) discard; float cover = 1.0 - clear; gl_FragColor = vec4(c / cover * 1.12, cover); // its own colour goes to the screen's scale first, or thin cloud comes out glaring white
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
+    gl_FragColor.rgb *= cover;
   }`;
 let boxes = null;
 const box = (a, b) => { const g = new THREE.BoxGeometry(b[0] - a[0], b[1] - a[1], b[2] - a[2]); g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); return g; };
