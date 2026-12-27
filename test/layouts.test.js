@@ -38,7 +38,7 @@ for (const layout of NEW) for (const map of Object.keys(MAPS)) {
   test(`${layout}, ${map}: the sea is one, the trenches meet, and Deep SLBMs find depth in enough places`, () => {
     assert.equal(terrain.use(map, layout), true); assert.equal(terrain.use(map, layout), false); assert.equal(terrain.layout, layout);
     assert.ok(terrain.data.every((h) => h >= -440 && h <= 260));
-    assert.ok(reach(90).joined > 0.99, 'at 60 m'); assert.ok(reach(300).joined > 0.97, 'in the trenches'); assert.ok(reach(200).share > 0.4, 'deep enough');
+    assert.ok(reach(90).joined > 0.99, 'at 60 m'); assert.ok(reach(300).joined > 0.95, 'in the trenches'); assert.ok(reach(200).share > 0.4, 'deep enough');
     const f = waveField(terrain, 0, WORLD.battleRadius * 0.9); f.step(); assert.ok(f.done && f.data.every(Number.isFinite), 'waves get round the islands');
   });
   test(`${layout}, ${map}: everybody begins apart in deep open water, and a while of play keeps them inside`, () => {

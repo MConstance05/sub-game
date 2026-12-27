@@ -1,7 +1,7 @@
 // The visible sea floor and islands, using the same height data the simulation collides with.
 import * as THREE from 'three';
 import { WORLD } from '../sim/constants.js';
-import { noise2 } from '../sim/terrain.js';
+import { noise2 } from '../sim/noise.js';
 import { shared, MURK } from './water.js';
 
 // Tints anything below the waterline when it is seen from above, as if through water

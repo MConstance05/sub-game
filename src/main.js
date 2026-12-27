@@ -12,13 +12,13 @@ import { sheetsAt, awayFrom, fallAt, lands } from './sim/orbital.js';
 import { FALL } from './view/orbitalfall.js';
 import { MOST, KINDS as FIGHTERS, WEAPONS, START, cleanRules, describe, tubesUsed, LOADOUT, UNLIMITED, SILOCOUNT, emptyOf, limitOf } from './sim/rules.js';
 import { createFlight, WHY } from './fly.js';
-import { WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, cleanRacks, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, needleTime, WIRE, MINE, COVER, SATELLITE, SUB, PLUNGE, TORPEDO, DECOY, MISSILE, PLAN, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, sweepsOf, DAY, ORBITAL, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
+import { WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, needleTime, WIRE, MINE, COVER, SATELLITE, SUB, PLUNGE, TORPEDO, DECOY, MISSILE, PLAN, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, sweepsOf, DAY, ORBITAL, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
-import { cleanMap, USUAL } from './sim/maps.js';
-import { cleanLayout, RANDOM } from './sim/layouts.js';
+import { USUAL } from './sim/maps.js';
 import { mapPick, mapRow, onMap, floorPick, floorRow, onFloor, lengths } from './ui/mappick.js';
 import { Session } from './net/session.js';
 import { crewHtml, goHtml } from './ui/lobby.js';
+import { remembered, hosting, forget, isUsual, orders, WINS } from './ui/remember.js';
 import { Interpolator } from './net/interp.js';
 import { Stage } from './view/stage.js';
 import { loading } from './ui/loading.js';
@@ -30,8 +30,8 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('sub-game.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('sub-game.' + k, JSON.stringify(v)); } catch { /* private window */ } },
 };
-const settings = { name: '', volume: 0.7, quality: 'high', sensitivity: 1, ffa: false, war: true, auto: false, autoSam: false, deck: true, wins: 1, custom: START, map: USUAL, layout: RANDOM, limited: false, racks: RACKS.usual, ...store.get('settings', {}) }; settings.racks = cleanRacks(settings.racks);
-settings.custom = cleanRules(settings.custom) ?? cleanRules(START); settings.map = cleanMap(settings.map); settings.layout = cleanLayout(settings.layout);
+const settings = { name: '', volume: 0.7, quality: 'high', sensitivity: 1, ffa: false, war: true, auto: false, autoSam: false, deck: true, wins: 1, custom: START, map: USUAL, limited: false, racks: RACKS.usual, ...store.get('settings', {}) };
+Object.assign(settings, remembered(settings));
 let creating = null; // the screen for a match of your own is open: 'menu', or 'lobby' when a room already is
 const save = () => store.set('settings', settings);
 
@@ -151,7 +151,7 @@ function creator(from) {
     ${racksHtml()}${r.full ? loadoutHtml(r) : ''}
     <section><h3>Weapons allowed <button type="button" class="quiet" id="all">${r.off.length ? 'Allow all' : 'Clear all'}</button></h3>
       <div class="arms">${WEAPONS.map(([k, n]) => `<label class="check"><input type="checkbox" data-arm="${k}" ${r.off.includes(k) ? '' : 'checked'}>${n}</label>`).join('')}</div></section>
-    ${from === 'menu' ? `<button class="primary" id="solo">Play alone</button><button class="wide" id="room">Host for friends</button><button class="quiet" id="back">Back</button>` : '<button class="primary" id="done">Use these rules</button>'}
+    ${from === 'menu' ? `<button class="primary" id="solo">Play alone</button><button class="wide" id="room">Host for friends</button><button class="quiet" id="back">Back</button>` : '<button class="primary" id="done">Use these rules</button>'}<button class="quiet" id="forget">Reset to defaults</button>
   </main>`);
   screen.scrollTop = top; if (back) (screen.querySelector(`${back}:not(:disabled)`) ?? screen.querySelector(`[data-step="${on.step}"]:not(:disabled)`))?.focus({ preventScroll: true });
   const change = (o) => { settings.custom = cleanRules({ ...settings.custom, ...o }); save(); creator(from); };
@@ -170,6 +170,7 @@ function creator(from) {
   if ($('#solo')) $('#solo').onclick = () => { creating = null; host(settings.name, true, true); };
   if ($('#room')) $('#room').onclick = () => { creating = null; host(settings.name, false, true); };
   if ($('#back')) $('#back').onclick = () => menu();
+  $('#forget').onclick = () => { if (from === 'menu') { const { kind, war, limited } = settings; forget(settings); Object.assign(settings, { kind, war, limited, wins: WINS.custom }); } change(START); };
   if ($('#done')) $('#done').onclick = () => { creating = null; session.send({ t: 'rules', rules: settings.custom }); lobbyScreen(); };
 }
 
@@ -223,6 +224,7 @@ function newSession() {
 }
 function host(name, alone = false, custom = false) {
   waiting(alone ? 'Preparing to dive…' : 'Opening a room…');
+  if (!alone) { hosting(settings, custom); save(); }
   newSession().host(name, { alone });
   Object.assign(session, { alone, custom });
 }
@@ -263,6 +265,7 @@ function lobbyKey() { return JSON.stringify([lobby.code, lobby.host, lobby.rev, 
 function lobbyLive() {
   const go = $('#go-live'), few = lobby.players.length < 2 && !lobby.rules?.bots.length, held = go.contains(document.activeElement);
   $('#crew').innerHTML = crewHtml(lobby, meId);
+  if ($('#forget')) $('#forget').hidden = isUsual(settings);
   for (const b of screen.querySelectorAll('[data-remove]')) b.onclick = () => session.send({ t: 'remove', id: b.dataset.remove });
   const html = goHtml(lobby, meId, few, session.unreadied);
   if (go.dataset.html !== html) { go.dataset.html = html; go.innerHTML = html; if (held) go.querySelector('button:not(:disabled)')?.focus({ preventScroll: true }); }
@@ -293,18 +296,20 @@ function lobbyScreen() {
     ${racksHtml()}
     ${custom ? '' : isHost ? `<label class="check war"><input type="checkbox" id="war" ${lobby.war ? 'checked' : ''}>A destroyer patrols the surface and hunts everyone</label>` : `<div class="command"><span>Destroyer that hunts everyone</span><b>${lobby.war ? 'On' : 'Off'}</b></div>`}
     <div id="go-live"></div>${isHost ? '<p class="fine">You are hosting, so keep this tab open until the match ends.</p>' : ''}
+    ${isHost ? `<button class="quiet" id="forget">Reset to defaults</button>` : ''}
     <button class="quiet" id="leave">Leave room</button>
     <details><summary>Controls and tips</summary>${controlsHtml()}${TIPS}</details>
   </main>`);
   screen.querySelector('.lobby').dataset.key = key; screen.querySelector('.lobby details').open = open; screen.scrollTop = top; lobbyLive();
   onMap((map) => { keepMap(map); session.send({ t: 'map', map }); });
   onFloor((layout) => { keepFloor(layout); session.send({ t: 'layout', layout }); });
-  onRacks(lobby.limited && tubesUsed(custom), custom?.off, () => session.send({ t: 'racks', racks: settings.racks }));
+  onRacks(lobby.limited && tubesUsed(custom), custom?.off, () => { session.send({ t: 'racks', racks: settings.racks }); lobbyLive(); });
   for (const b of screen.querySelectorAll('.limit input')) b.onchange = () => { const on = b.value === '1'; if (custom) settings.custom.limited = on; else settings.limited = on; save(); session.send({ t: 'limit', on }); };
-  for (const b of screen.querySelectorAll('.kind input')) b.onchange = () => session.send({ t: 'rules', rules: b.value ? settings.custom : null });
+  for (const b of screen.querySelectorAll('.kind input')) b.onchange = () => { settings.kind = b.value ? 'custom' : 'standard'; save(); session.send({ t: 'rules', rules: b.value ? settings.custom : null }); };
   if ($('#edit')) $('#edit').onclick = () => creator('lobby');
   $('#copy').onclick = async (e) => { try { await navigator.clipboard.writeText(url); e.target.textContent = 'Link copied'; } catch { prompt('Copy this link', url); } };
-  for (const b of screen.querySelectorAll('[data-n]')) b.onclick = () => session.send({ t: 'wins', n: Number(b.dataset.n) });
+  for (const b of screen.querySelectorAll('[data-n]')) b.onclick = () => { settings.wins = Number(b.dataset.n); save(); session.send({ t: 'wins', n: settings.wins }); };
+  if ($('#forget')) $('#forget').onclick = () => { forget(settings); save(); session.send({ t: 'racks', racks: settings.racks }); for (const o of orders(settings)) session.send(o); delete screen.querySelector('.lobby').dataset.key; lobbyScreen(); };
   if ($('#war')) $('#war').onchange = (e) => { settings.war = e.target.checked; save(); session.send({ t: 'war', on: settings.war }); };
   $('#leave').onclick = leave;
 }
@@ -364,9 +369,8 @@ function onMessage(m) {
       break;
     case 'lobby':
       noteReady(lobby, m);
-      if (m.phase === 'lobby' && !session.told && session.isHost && !settings.war && !session.alone) session.send({ t: 'war', on: false });
       lobby = m;
-      if (m.phase === 'lobby' && !session.told) { session.told = true; session.send({ t: 'racks', racks: settings.racks }); if (session.isHost && settings.limited && !session.alone) session.send({ t: 'limit', on: true }); if (session.isHost && settings.layout !== RANDOM && !session.alone) session.send({ t: 'layout', layout: settings.layout }); if (session.isHost && settings.map !== USUAL && !session.alone) session.send({ t: 'map', map: settings.map }); if (session.custom && !session.alone) { session.send({ t: 'rules', rules: settings.custom }); session.send({ t: 'wins', n: settings.wins }); } }
+      if (m.phase === 'lobby' && !session.told) { session.told = true; session.send({ t: 'racks', racks: settings.racks }); if (session.isHost && !session.alone) for (const o of orders(settings)) session.send(o); }
       if (session.alone) { if (m.phase === 'lobby') { if (!session.started) { const s = session; s.started = true; whenReady(() => { if (session === s) startAlone(); }); } else if (result) againScreen(); } } else if (m.phase === 'lobby' && creating !== 'lobby') lobbyScreen();
       if (round) refreshRoster();
       break;
@@ -405,7 +409,7 @@ function whenReady(then) {
   const watch = setInterval(() => { if (!stage?.warm) return; stage.hurry = true; loading.set(stage.warm.progress); if (stage.warm.ready) { clearInterval(watch); covered = stage.hurry = false; loading.done(); then?.(); } }, 60);
 }
 // The match is on another map than the last one
-function useMap(map, layout) { if (terrain.use(map, layout)) { stage.newMap(); hud.newMap(); } }
+function useMap(map, layout) { if (terrain.use(map, layout)) { stage.newMap(); hud.newMap(); berth(); } }
 function startRound(m) {
   if (!stage.warm.ready && !covered) whenReady();
   const first = !round;
@@ -1353,6 +1357,11 @@ function idleFrame(dt) {
   hear({ on: false });
 }
 const idleState = { now: 0, me: { x: -60, y: -SUB.surfaceDepth, z: 330, h: -0.9, p: 0, r: 0, v: 7, vy: 0, rud: 0, alive: true }, c: [], tp: [], ml: [], dc: [], mn: [] };
+// The nearest place to where it usually lies with water all round it: on another map there may be an island there
+function berth() {
+  const deep = (x, z) => { for (let a = 0; a < 6.28; a += 0.5) if (terrain.heightAt(x + Math.sin(a) * 170, z + Math.cos(a) * 170) > -30) return false; return terrain.heightAt(x, z) < -40; };
+  for (let r = 0; r < 900; r += 40) for (let a = 0; a < 6.28; a += 0.4) { const x = -60 + Math.sin(a) * r, z = 330 + Math.cos(a) * r; if (deep(x, z)) { idleState.me.x = x; idleState.me.z = z; return; } }
+}
 
 // Tell the sound where you are listening from: the camera, wherever it is looking
 const facing = new THREE.Vector3();

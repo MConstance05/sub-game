@@ -24,7 +24,7 @@ function beside(line, x, z) {
 }
 
 export function shapeLand(land, n, size, half) {
-  const [sx, sz] = land.shift, h = new Float32Array(n * n), gx = Math.cos(land.grain), gz = Math.sin(land.grain); // the grain: which way ridges, islands and hills are drawn out
+  const [sx, sz] = land.shift, h = new Float32Array(n * n), bed = new Float32Array(n * n), gx = Math.cos(land.grain), gz = Math.sin(land.grain); // the grain: which way ridges, islands and hills are drawn out
   const line = land.drop && wind(land.drop.line.map((p) => [...p, 0, 0]), land.shift, 170);
   // 1. Plains, shelves, hills and islands
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -42,7 +42,7 @@ export function shapeLand(land, n, size, half) {
       const dx = wx - cx, dz = wz - cz, far = r * 1.9; if (dx > far || dx < -far || dz > far || dz < -far) continue;
       const d = Math.hypot((dx * gx + dz * gz) / long, (dz * gx - dx * gz) * Math.sqrt(long)) / r * (1 + 0.3 * fbm(px / 560, pz / 560, 61, 2)); if (d >= 1.75) continue;
       const up = 0.76 * bump(d) ** 0.8 + 0.24 * bump(d / 1.75); // a broad foot under a steeper top
-      const top = base + (peak - base) * up * (0.8 + 0.32 * ridged(px / 300, pz / 300, 41, 4)); if (top > y) y = top + (y - top) * 0.12;
+      const top = base + (peak - base) * up * (0.7 + 0.5 * ridged(px / 330, pz / 330, 41, 4)) + 60 * bump(d) * (ridged(px / 290, pz / 290, 43, 3) - 0.42); if (top > y) y = top + (y - top) * 0.12;
     }
     h[j * n + i] = y;
   }
@@ -63,15 +63,16 @@ export function shapeLand(land, n, size, half) {
       // One side is often gentler than the other, and nowhere is it as wide as a little further on
       const d = near[c] / (1.08 + 0.5 * noise2(px / 640, pz / 640, 401) + 0.24 * noise2(px / 260, pz / 260, 409)); if (d >= WIDE) continue;
       const y = h[c], bottom = deep[c] + 52 * noise2(px / 700, pz / 700, 503) + 9 * noise2(px / 110, pz / 110, 509), dry = clamp((-18 - y) / 70, 0, 1); // they stop short of land
+      bed[c] = Math.max(bed[c], soft((0.6 - d) / 0.4) * dry); // sand lies on the floor: nothing is worn into it
       const sag = Math.max(0, y - bottom) * 0.28 * bump(d / WIDE); // the ground leans towards it from further away
-      const cut = y - sag; h[c] = y + ((cut > bottom ? cut + (bottom - cut) * soft((1.16 - d) / 0.98) : cut) - y) * dry;
+      const cut = y - sag; h[c] = y + ((cut > bottom ? cut + (bottom - cut) * soft((1.16 - d) / 0.84) : cut) - y) * dry;
     }
   }
   // 3. Gullies, worn straight down every slope, large ones and then smaller ones that run into them
   for (const [cell, much, seed] of [[290, 46, 601], [150, 17, 607]]) {
     const from = h.slice();
     for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
-      const c = j * n + i, a = (from[c + 1] - from[c - 1]) / (2 * size), b = (from[c + n] - from[c - n]) / (2 * size), steep = Math.sqrt(a * a + b * b), k = soft((steep - 0.08) / 0.55); if (k <= 0) continue;
+      const c = j * n + i, a = (from[c + 1] - from[c - 1]) / (2 * size), b = (from[c + n] - from[c - n]) / (2 * size), steep = Math.sqrt(a * a + b * b), k = soft((steep - 0.08) / 0.55) * (1 - bed[c]) * (from[c] > 0 ? 0.8 : 1); if (k <= 0) continue;
       const ax = -b / steep, az = a / steep, x = (i * size - half + sx) / cell, z = (j * size - half + sz) / cell, X = Math.floor(x), Z = Math.floor(z); let sum = 0, all = 0;
       for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) {
         const ex = x - X - p - hash(X + p, Z + q, seed), ez = z - Z - q - hash(X + p, Z + q, seed + 1), w = 1 / (1 + 3 * (ex * ex + ez * ez)) ** 3;
@@ -80,13 +81,13 @@ export function shapeLand(land, n, size, half) {
       h[c] -= much * k * (0.55 + (0.75 * sum) / all);
     }
   }
-  // 4. What is too steep to stay slides down. Under water only: rock stands steeper in air
+  // 4. What is too steep to stay slides down. Rock stands a little steeper in air
   const most = size * 1.2;
   for (let r = 0; r < 6; r++) {
     const from = h.slice();
     for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
       const c = j * n + i, y = from[c]; let m = 0;
-      for (const d of [1, -1, n, -n]) { const o = from[c + d]; if (Math.max(y, o) > 0) continue; const e = y - o; if (e > most) m -= e - most; else if (e < -most) m -= e + most; }
+      for (const d of [1, -1, n, -n]) { const o = from[c + d]; const e = y - o, hold = Math.max(y, o) > 0 ? most * 1.2 : most; if (e > hold) m -= e - hold; else if (e < -hold) m -= e + hold; }
       h[c] = y + m * 0.22;
     }
   }
