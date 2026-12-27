@@ -1,6 +1,6 @@
 // Shapes the sea floor of a layout (layouts.js) the way real ones come about: the ground has a grain, valleys wind, branch and
 // taper out, water has worn gullies down every slope, and what was too steep has slid down and lies at the foot.
-// Everything is a sum over fixed numbers, so every player's computer makes the same floor. About 0.2 s for the largest map.
+// Everything is a sum over fixed numbers, so every player's computer makes the same floor. About 0.2 to 0.3 s for the largest map.
 import { clamp } from './constants.js';
 import { noise2, fbm, ridged, hash } from './noise.js';
 
@@ -23,20 +23,30 @@ function beside(line, x, z) {
   return Math.sqrt(best) * side;
 }
 
+// Broad shapes are worked out at every other place and drawn in between, in a quarter of the time
+function broad(n, size, half, [sx, sz], f) {
+  const m = (n >> 1) + 2, a = new Float32Array(m * m), out = new Float32Array(n * n);
+  for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) a[j * m + i] = f(i * 2 * size - half + sx, j * 2 * size - half + sz);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = (j >> 1) * m + (i >> 1), p = i & 1, q = j & 1; out[j * n + i] = (a[k] + a[k + p] + a[k + q * m] + a[k + q * m + p]) / 4; }
+  return out;
+}
+
 export function shapeLand(land, n, size, half) {
   const [sx, sz] = land.shift, h = new Float32Array(n * n), bed = new Float32Array(n * n), gx = Math.cos(land.grain), gz = Math.sin(land.grain); // the grain: which way ridges, islands and hills are drawn out
   const line = land.drop && wind(land.drop.line.map((p) => [...p, 0, 0]), land.shift, 170);
+  const warpX = broad(n, size, half, land.shift, (px, pz) => 150 * fbm(px / 520, pz / 520, 5, 3) + 120 * noise2(px / 1300, pz / 1300, 207)), warpZ = broad(n, size, half, land.shift, (px, pz) => 150 * fbm(px / 520, pz / 520, 91, 3) + 120 * noise2(px / 1300, pz / 1300, 311));
+  const hills = broad(n, size, half, land.shift, (px, pz) => 165 * fbm(px / 1150, pz / 1150, 11, 4) + 58 * (ridged((px * gx + pz * gz) / 1300, (pz * gx - px * gz) / 520, 77, 3) - 0.52)); // along the grain and across it
   // 1. Plains, shelves, hills and islands
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = i * size - half, z = j * size - half, px = x + sx, pz = z + sz;
-    const wx = x + 150 * fbm(px / 520, pz / 520, 5, 3) + 120 * noise2(px / 1300, pz / 1300, 207), wz = z + 150 * fbm(px / 520, pz / 520, 91, 3) + 120 * noise2(px / 1300, pz / 1300, 311);
+    const wx = x + warpX[j * n + i], wz = z + warpZ[j * n + i];
     let level = land.floor;
     if (line) { // the edge of the shelf: steep at the top, easing out towards the bottom
       const s = beside(line, wx, wz) / (land.drop.slope * (1 + 0.45 * noise2(px / 900, pz / 900, 223))), k = clamp(s, 0, 1); if (s < 0) level -= 34 * soft(1 + s * 1.2); else level += -34 + (land.drop.below - level + 34) * (1 - (1 - k) ** 2.1);
     }
     for (const [cx, cz, r, depth] of land.zones) { const d = Math.hypot(wx - cx, wz - cz) / r; if (d < 1) level += (depth - level) * soft((1 - d) * 1.25); }
-    const calm = clamp(-level / 230, 0.42, 1), a = px * gx + pz * gz, b = pz * gx - px * gz; // along the grain and across it
-    const base = level + calm * (165 * fbm(px / 1150, pz / 1150, 11, 4) + 58 * (ridged(a / 1300, b / 520, 77, 3) - 0.52) + 17 * fbm(px / 170, pz / 170, 23, 2));
+    const calm = clamp(-level / 230, 0.42, 1);
+    const base = level + calm * (hills[j * n + i] + 17 * fbm(px / 170, pz / 170, 23, 2));
     let y = base;
     for (const list of [land.seamounts, land.islands]) for (const [cx, cz, r, peak, long = 1.3] of list) {
       const dx = wx - cx, dz = wz - cz, far = r * 1.9; if (dx > far || dx < -far || dz > far || dz < -far) continue;
@@ -72,6 +82,7 @@ export function shapeLand(land, n, size, half) {
   for (const [cell, much, seed] of [[290, 46, 601], [150, 17, 607]]) {
     const from = h.slice();
     for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+      if ((i * size - half) ** 2 + (j * size - half) ** 2 > half * half) continue; // the corners, where nobody can go
       const c = j * n + i, a = (from[c + 1] - from[c - 1]) / (2 * size), b = (from[c + n] - from[c - n]) / (2 * size), steep = Math.sqrt(a * a + b * b), k = soft((steep - 0.08) / 0.55) * (1 - bed[c]) * (from[c] > 0 ? 0.8 : 1); if (k <= 0) continue;
       const ax = -b / steep, az = a / steep, x = (i * size - half + sx) / cell, z = (j * size - half + sz) / cell, X = Math.floor(x), Z = Math.floor(z); let sum = 0, all = 0;
       for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) {
