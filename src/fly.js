@@ -42,7 +42,7 @@ export function createFlight({ act, refuse, sound, stage, hud, play, interp, hel
   }
   function dip() {
     const s = interp.latest, q = mine(s); if (!q) return;
-    if (!s.me.fd) { if (Math.abs(q.v) > PILOT.dip.speed) return refuse('Hover first to lower the sonar'); if (q.y > PILOT.dip.high) return refuse(`Go below ${PILOT.dip.high} m to lower the sonar`); if (stage.terrain.heightAt(q.x, q.z) > -HELI.shallow) return refuse('The water here is too shallow for the sonar'); }
+    if (!s.me.fd) { if (Math.abs(q.v) > PILOT.dip.speed) return refuse('Hover first to lower the sonar'); if (q.y > PILOT.dip.high) return refuse(s.tr.some((o) => !o.lo && far(q, o) < 110) ? 'Fly clear of the ship first' : `Go below ${PILOT.dip.high} m to lower the sonar`); if (stage.terrain.heightAt(q.x, q.z) > -HELI.shallow) return refuse('The water here is too shallow for the sonar'); }
     act('flyDip'); sound.click();
   }
   const KEYS = { KeyB: back, KeyE: back, Digit1: drop, Digit2: dart, KeyF: dip, KeyL() { const me = helm(); if (!me?.wd) return; act('heli', { x: me.x, z: me.z }); left = performance.now(); leave(); sound.click(); } };
@@ -51,7 +51,7 @@ export function createFlight({ act, refuse, sound, stage, hud, play, interp, hel
     // B: take it or leave it
     toggle() {
       if (play.fly) return back(); const me = helm(); if (!me) return; const q = interp.latest.ac.find((o) => o.o && o.ak);
-      if (q && (q.fa || (!q.left && q.hs !== 2))) return refuse(q.fa ? 'Your helicopter is lost' : 'Your helicopter is on its way home');
+      if (q && (q.fa || (!q.left && q.ho !== 2))) return refuse(q.fa ? 'Your helicopter is lost' : 'Your helicopter is on its way home');
       if (!q && me.hx) return refuse('Your helicopter is lost');
       if (!q && !me.wd) return refuse(me.hcd > 0 ? `The next helicopter is ready in ${Math.floor(me.hcd / 60)}:${String(me.hcd % 60).padStart(2, '0')}` : 'Call your helicopter with J first');
       if (!q && me.hc <= 0) return refuse(`Your helicopter is reloading. Ready in ${Math.floor(me.hcd / 60)}:${String(me.hcd % 60).padStart(2, '0')}`);

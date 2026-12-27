@@ -944,7 +944,7 @@ function callPlane() {
 function callHeli(spot) {
   const me = helm(), aimed = Number.isFinite(spot?.x); if (!me) return;
   if (hud.strike && !aimed) { hud.toggleMap(); return; }
-  const out = ownAir(1); if (out && (out.fa || (!out.left && out.hs !== 2))) { refuse('Your helicopter is on its way home'); return; }
+  const out = ownAir(1); if (out && (out.fa || (!out.left && out.ho !== 2))) { refuse('Your helicopter is on its way home'); return; }
   if (me.hx) { refuse('Your helicopter is lost'); return; }
   if (!out && me.hc <= 0) { refuse(`The next helicopter is ready in ${Math.floor(me.hcd / 60)}:${String(me.hcd % 60).padStart(2, '0')}`); return; }
   if (!radio(me)) return;
