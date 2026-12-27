@@ -3,7 +3,7 @@
 import { SILOS } from './ports.js';
 import { ICBM, SUB, clamp } from './constants.js';
 
-const N = SILOS.length, HALF = N / 2, r2 = (v) => Math.round(v * 100) / 100;
+const N = SILOS.length, HALF = N / 2, r3 = (v) => Math.round(v * 1000) / 1000;
 // Each kind has a row of its own, and once that is full it goes on along the other row from the far end
 const rowOf = (deep) => Array.from({ length: N }, (_, i) => (i < HALF ? i * 2 + (deep ? 1 : 0) : (N - 1 - i) * 2 + (deep ? 0 : 1)));
 const baysOf = (s) => [s.bay, ...s.bays].filter(Boolean);
@@ -46,8 +46,8 @@ export function workSilos(s, dt) {
 }
 // For drawing: [which silo, how far open, whether it is empty], for the launches under way and for those opened by hand
 export function bayOf(s) {
-  const at = (b) => [b.n, r2(s.silos[b.n].v), b.gone && !b.kept ? 1 : 0], bays = baysOf(s).filter((b) => b.open), hand = [];
-  s.silos.forEach((q, n) => { if (q.v > 0 && !bays.some((b) => b.n === n)) hand.push([n, r2(q.v), q.full ? 0 : 1]); });
+  const at = (b) => [b.n, r3(s.silos[b.n].v), b.gone && !b.kept ? 1 : 0], bays = baysOf(s).filter((b) => b.open), hand = [];
+  s.silos.forEach((q, n) => { if (q.v > 0 && !bays.some((b) => b.n === n)) hand.push([n, r3(q.v), q.full ? 0 : 1]); });
   return { ...(s.bay?.open && { bay: at(s.bay) }), ...(s.bays.some((b) => b.open) && { bays: s.bays.filter((b) => b.open).map(at) }), ...(hand.length && { hs: hand }) };
 }
 // For the captain's own panel: a letter for each silo, n or d with a missile in it, N or D once that has gone, and a dot where there
