@@ -4,10 +4,11 @@
 //
 // A pass and a shot are never changed once made, and everything about them follows from the time, so the host and every player
 // work out the same picture from the few numbers in a snapshot (`ob`).
-import { ORBITAL, TIDE, WORLD, clamp, wrapAngle } from './constants.js';
+import { HYPER, ORBITAL, TIDE, WORLD, clamp, wrapAngle } from './constants.js';
 import { wreckShip, waveHit } from './shipwreck.js';
 import { nukeAir } from './air.js';
-import { climbAt } from './flight.js';
+import { climbAt, placeAt } from './flight.js';
+import { planUp } from './hyper.js';
 
 const { sin, cos, exp, hypot, min, max, PI } = Math;
 const ease = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
@@ -184,6 +185,19 @@ export function parry(g, p, T, hit) {
 }
 
 // ---- smaller missiles, which only put its light out ------------------------------------------
+// A hypersonic on its way up. As it leaves the water its way is settled, to where the lamps will be when it gets there; it is there in a few seconds, and what they stray from that is hardly anything
+export function aimUp(g, m) {
+  const o = g.orbital; if (!o || o.wreck) return m.flight; let f = m.flight; for (let i = 0; i < 3; i++) { const e = eyeOf(o, f?.T ?? 6); m.tx = e.x; m.tz = e.z; f = planUp(max(1, hypot(e.x - m.x, e.z - m.z)), e.y); } return f;
+}
+export function dash(g, m, dt) {
+  const o = g.orbital, B = ORBITAL, { x, y, z } = m, gone = () => ({ x: Math.round(m.x), y: Math.round(m.y), z: Math.round(m.z) });
+  if (!o || o.wreck) { m.dead = true; g.emit({ e: 'boom', k: 'puff', ...gone() }); return; } // it has been brought down meanwhile
+  m.fate ??= g.random() < HYPER.caught; const e = eyeOf(o, m.flight.T - m.t), meet = B.dash * m.flight.T; m.tx = e.x; m.tz = e.z;
+  if (!m.shots && m.t >= meet - B.dart) { m.shots = 1; parry(g, placeAt(m, meet), max(0.3, meet - m.t), m.fate); }
+  Object.assign(m, placeAt(m, m.t)); const dx = m.x - x, dy = m.y - y, dz = m.z - z, level = hypot(dx, dz); if (hypot(level, dy) > 0.01) { m.pitch = Math.atan2(dy, level || 0.001); if (level > 0.05) m.hdg = Math.atan2(dx, -dz); }
+  if (m.fate && m.t >= meet) { m.dead = true; g.emit({ e: 'orbitSaved', own: m.owner, k: 'hyper', ...gone() }); return; }
+  if (m.t >= m.flight.T) { m.dead = true; blindShip(g, m.owner, 'hyper'); }
+}
 export const SALVOS = 6; // groups of interceptors in the air at once
 // The lamps its light comes from, `t` seconds from now
 export const eyeOf = (o, t = 0) => { const [low, on] = ORBITAL.eye; return { x: o.x + (o.vx ?? 0) * t - sin(o.h) * on, y: ORBITAL.high - low, z: o.z + (o.vz ?? 0) * t + cos(o.h) * on }; };

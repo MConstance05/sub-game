@@ -230,7 +230,7 @@ function defend(g, q, dt) {
   // with a hole where it stood is out of action
   const K = W.guard, up = q.hull < 10 || q.lost ? [] : [0, 1].filter((k) => !q.hits.some((h) => h[4] !== 0 && Math.abs(h[2] - K.at[k]) < h[3] + 1)), off = (m) => Math.hypot(m.x - q.x, m.y - 12, m.z - q.z);
   for (let n = 0; n < 2; n++) q.ciws[n] = Math.max(0, q.ciws[n] - dt);
-  const coming = up.length ? [...g.missiles.filter((m) => !m.big && !m.dead && m.phase === 1 && Math.hypot(m.tx - q.x, m.tz - q.z) <= 130), ...g.fires.filter((m) => !m.dead && m.target === q), ...jetsAt(g, q)].filter((m) => off(m) < K.from + (m.hyper ? 1000 : 100)).sort((a, b) => off(a) - off(b)) : [];
+  const coming = up.length ? [...g.missiles.filter((m) => !m.big && !m.sky && !m.dead && m.phase === 1 && Math.hypot(m.tx - q.x, m.tz - q.z) <= 130), ...g.fires.filter((m) => !m.dead && m.target === q), ...jetsAt(g, q)].filter((m) => off(m) < K.from + (m.hyper ? 1000 : 100)).sort((a, b) => off(a) - off(b)) : [];
   for (const m of coming) {
     if (m.fired) {
       if (g.time < m.fired) continue; m.fired = 0;

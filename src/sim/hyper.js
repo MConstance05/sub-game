@@ -9,12 +9,18 @@ const N = 240, CLEAR = 0.45, OUT = 24; // pieces the way is cut into, the second
 // water to the target. It goes into the sea a little short of that, and on down to it
 export function planHyper(d, depth) {
   const K = HYPER, slope = Math.tan(K.dive), run = Math.min(60, (0.6 * depth) / slope), reach = d - run, top = clamp(330 + d * 0.13, 500, 1300);
-  const P = [[0, 1], [reach * 0.05, top * 1.05], [reach - (top * 1.62) / slope, top * 1.62], [reach, 0]], at = (k, i) => (1 - k) ** 3 * P[0][i] + 3 * k * (1 - k) ** 2 * P[1][i] + 3 * k * k * (1 - k) * P[2][i] + k ** 3 * P[3][i];
+  return { d, reach, run, depth, slope, sinkTime: depth / K.sink, ...pace([[0, 1], [reach * 0.05, top * 1.05], [reach - (top * 1.62) / slope, top * 1.62], [reach, 0]]) };
+}
+// Straight up at first and then leaning over, to something `d` metres away and `high` metres up, which it runs into at full speed
+export const planUp = (d, high) => ({ d, reach: d, run: 0, depth: 0, slope: 1, sinkTime: 0, ...pace([[0, 1], [0, high * 0.32], [d * 0.55, high * 0.62], [d, high]]) });
+// The way along a curve through P, and how fast it goes
+function pace(P) {
+  const K = HYPER, at = (k, i) => (1 - k) ** 3 * P[0][i] + 3 * k * (1 - k) ** 2 * P[1][i] + 3 * k * k * (1 - k) * P[2][i] + k ** 3 * P[3][i];
   const fine = N * 4, raw = [[0, P[0][0], P[0][1]]]; for (let i = 1; i <= fine; i++) { const s = at(i / fine, 0), y = at(i / fine, 1), q = raw[i - 1]; raw.push([q[0] + Math.hypot(s - q[1], y - q[2]), s, y]); }
   const long = raw[fine][0], line = []; for (let i = 0, j = 1; i <= N; i++) { const l = (long * i) / N; while (j < fine && raw[j][0] < l) j++; const a = raw[j - 1], b = raw[j], k = clamp((l - a[0]) / (b[0] - a[0] || 1), 0, 1); line.push([a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]); }
   // It gathers speed evenly until the booster is spent, which is at K.burn of the way or once it is as fast as it gets, and then keeps it
   const first = OUT * CLEAR, tb = Math.min((K.top - OUT) / K.push, (Math.sqrt(OUT * OUT + 2 * K.push * (K.burn * long - first)) - OUT) / K.push), v = OUT + K.push * tb, gone = first + OUT * tb + (K.push * tb * tb) / 2;
-  return { fast: true, d, reach, run, depth, slope, sinkTime: depth / K.sink, line, long, burnout: CLEAR + tb, speed: v, gone, T: CLEAR + tb + (long - gone) / v };
+  return { fast: true, line, long, burnout: CLEAR + tb, speed: v, gone, T: CLEAR + tb + (long - gone) / v };
 }
 export const hyperTime = (d, depth = 60) => planHyper(d, depth).T;
 export const speedAt = (f, t) => (t < CLEAR ? OUT : Math.min(f.speed, OUT + HYPER.push * (t - CLEAR)));

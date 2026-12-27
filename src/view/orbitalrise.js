@@ -1,4 +1,4 @@
-// The fire of a jet's missile on its way up to the orbital ship, as it is seen from the sea and from the jet: a hot point with a short golden tail, where the
+// The fire of a jet's missile or a hypersonic on its way up to the orbital ship, as it is seen from the sea and from the jet: a hot point with a short golden tail, where the
 // haze hides its flame and its smoke (plumes.js). From close by it is not there. One draw for all of them, from the places they have been in the last moments.
 import * as THREE from 'three';
 import { shared } from './water.js';

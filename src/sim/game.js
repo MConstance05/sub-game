@@ -20,7 +20,7 @@ import { UNLIMITED } from './rules.js';
 import { planHyper, speedAt, cleanMix, fillHatches, useHatch, reloadHatches, hatchState, harm } from './hyper.js';
 import { layOut, refill, siloFor, isOpen, orderHatch, workSilos, bayOf, portState } from './silos.js';
 import { startPlan, workPlan, endPlan, planOf } from './strikeplan.js';
-import { startOrbital, moveOrbital, orbitalSeen, doorsSeen, climb } from './orbital.js';
+import { startOrbital, moveOrbital, orbitalSeen, doorsSeen, climb, eyeOf, aimUp, dash } from './orbital.js';
 import { raisePod, workPod, moveRocket, podOf } from './rockets.js';
 import { planFlight, planCruise, planHoming, planTurn, placeAt, planSwim, underAt, hitsLand } from './flight.js';
 
@@ -314,10 +314,11 @@ export class Game {
   fireMissile(s, m, hyper = false) { // hyper: a hypersonic, which flies to its spot whatever happens
     if (!this.allowed(hyper ? 'hyper' : 'missile')) return;
     if ((hyper ? s.hypers : s.missiles) <= 0 || s.missileCd > 0 || -s.y > SUB.missileDepth) return;
+    const sky = hyper && m.ship === true; if (sky) { if (!this.orbital || this.orbital.wreck) return; const e = eyeOf(this.orbital); m = { x: e.x, z: e.z, depth: 0 }; } // at the orbital ship
     if (![m.x, m.z, m.depth].every(Number.isFinite)) return;
     let dx = m.x - s.x, dz = m.z - s.z;
     const d = Math.hypot(dx, dz);
-    if (d < (hyper ? HYPER : MISSILE).minRange) return;
+    if (!sky && d < (hyper ? HYPER : MISSILE).minRange) return;
     const k = hyper ? 1 : Math.min(1, MISSILE.maxRange / d);
     dx *= k; dz *= k;
     const hatch = useHatch(s, hyper ? 'h' : 'm'); s.used.missile++; // each one leaves by its own hatch
@@ -330,9 +331,10 @@ export class Game {
     const ty = clamp(-m.depth, hyper ? -HYPER.deepest : -400, -2);
     this.missiles.push({
       id: this.nextId++, owner: s.id, phase: 0, x, y, z, at, hold: HOLD.cruise, sx: x, sz: z,
-      tx: s.x + dx, tz: s.z + dz, ty, t: 0, lock: this.whoIs(s, m.lock), seek: !hyper && (m.seek === true || typeof m.lock !== 'string'), ...(hyper && { hyper }),
+      tx: s.x + dx, tz: s.z + dz, ty, t: 0, lock: this.whoIs(s, m.lock), seek: !hyper && (m.seek === true || typeof m.lock !== 'string'), ...(hyper && { hyper }), ...(sky && { sky }),
       flight: hyper ? planHyper(Math.hypot(s.x + dx - x, s.z + dz - z), -ty) : planFlight(x, z, s.x + dx, s.z + dz, -ty), stage: 0, hdg: Math.atan2(dx, -dz), pitch: Math.PI / 2,
     });
+    if (sky) { const o = this.missiles.at(-1); o.flight = aimUp(this, o); }
     this.emit({ e: 'missile', x: r1(x), z: r1(z), own: s.id, ...(hyper && { hy: 1 }) });
   }
 
@@ -473,7 +475,7 @@ export class Game {
   // Seconds until a missile in the air goes off, if it is going to come down on this boat. Otherwise null.
   // A hypersonic counts from its launch: later there is no time left
   threat(s, m) {
-    if (!s.alive || (m.phase === 0 && !m.hyper) || m.dead || m.big || this.sameSide(m.owner, s.id)) return null;
+    if (!s.alive || (m.phase === 0 && !m.hyper) || m.dead || m.big || m.sky || this.sameSide(m.owner, s.id)) return null;
     const left = m.phase === 0 ? m.flight.T + m.flight.sinkTime + 1 : m.phase === 1 ? m.flight.T - m.t + m.flight.sinkTime : m.flight.sinkTime - m.t;
     const off = (t) => Math.hypot(m.tx - s.x - Math.sin(s.hdg) * s.v * t, m.tz - s.z + Math.cos(s.hdg) * s.v * t);
     return left > 0 && Math.min(off(0), off(left)) < ANTI.threat ? left : null;
@@ -487,7 +489,7 @@ export class Game {
     const n = s.used.anti % COUNTERS.length, at = [COUNTERS[n][0], COUNTERS[n][1] - 2.3, COUNTERS[n][2]], { x, y, z } = outAt(s, at), wait = Math.max(0, -y / ANTI.rise) + HOLD.counter; // each has its own small hatch
     const list = [];
     for (const m of this.missiles) {
-      if (m.phase !== 1 || m.dead || m.big || this.sameSide(m.owner, s.id)) continue; // only the destroyer can stop a ballistic one
+      if (m.phase !== 1 || m.dead || m.big || m.sky || this.sameSide(m.owner, s.id)) continue; // only the destroyer can stop a ballistic one
       const d = Math.hypot(m.x - s.x, m.y - s.y, m.z - s.z), left = this.threat(s, m), busy = this.antis.some((a) => a.owner === s.id && a.target === m);
       if (d > ANTI.range || (auto && (m.lock !== s.id || left === null || busy || m.tried?.has(s.id)))) continue;
       list.push({ m, score: (busy ? 1e6 : 0) + (left === null ? 1e4 + d : left) });
@@ -1414,13 +1416,13 @@ export class Game {
       if (rises(m, s, dt, 24, m.big ? 9.5 : 7)) { m.hdg = s.hdg; m.pitch = Math.PI / 2 + s.pitch; return; } // in line with its tube until it is clear of it
       const ease = Math.min(1, dt * 4); m.hdg = wrapAngle(m.hdg + wrapAngle(way - m.hdg) * ease); m.pitch += (Math.PI / 2 - m.pitch) * ease;
       if (m.y >= 1) { // its flight is worked out from wherever the boat has got to
-        Object.assign(m, { sx: m.x, sz: m.z, hdg: way, pitch: Math.PI / 2, ...(!m.sky && { flight: m.hyper ? planHyper(Math.hypot(m.tx - m.x, m.tz - m.z), -m.ty) : planFlight(m.x, m.z, m.tx, m.tz, m.big ? 0 : -m.ty, !!m.big) }) });
+        Object.assign(m, { sx: m.x, sz: m.z, hdg: way, pitch: Math.PI / 2, ...(m.sky ? m.hyper && { flight: aimUp(this, m) } : { flight: m.hyper ? planHyper(Math.hypot(m.tx - m.x, m.tz - m.z), -m.ty) : planFlight(m.x, m.z, m.tx, m.tz, m.big ? 0 : -m.ty, !!m.big) }) });
         m.phase = 1; m.stage = 1; m.t = 0; while (m.t < 0.9 && placeAt(m, m.t).y < m.y) m.t += 0.02; // fired on the surface, it is already in the air
         this.emit({ e: 'breach', x: r1(m.x), z: r1(m.z), ...(m.big ? { b: 1 } : {}) }); }
       return;
     }
     if (m.phase === 1) {
-      if (m.sky) { climb(this, m); return; }
+      if (m.sky) { if (m.hyper) dash(this, m, dt); else climb(this, m); return; }
       if (m.capsule && m.stage === 3) this.tomahawkSeeks(m); else if (m.seek && !m.big && !m.capsule && m.stage === 3) this.cruiseSeeks(m);
       const f = placeAt(m, m.t);
       const px = m.x, py = m.y, pz = m.z, land = m.flight.way ? this.terrain.heightAt(f.x, f.z) > Math.max(0, f.y) && { x: f.x, y: this.terrain.heightAt(f.x, f.z), z: f.z } : hitsLand(this.terrain, m.flight, m.sx, m.sz, m.tx, m.tz, Math.max(0, m.t - dt), m.t);

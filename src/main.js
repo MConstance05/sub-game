@@ -99,7 +99,7 @@ const TIPS = `<ul class="tips">
   <li><b>Anti-missile missiles</b> work from ${ANTI.depth} m or shallower and reach ${ANTI.range / 1000} km. Fire early: the chance to hit is ${ANTI.chance * 100}% at best and falls as the missile gets close. Launching shows you to enemies within ${ANTI.heard / 1000} km for ${ANTI.exposed} seconds. You can also shoot down missiles aimed at someone else.</li>
   <li><b>Mines hear fast boats from ${MINE.far} m,</b> but a creeping one only from ${MINE.near} m. If one finds you, its second ping gives you its exact place. Lock it with X and clear it with a torpedo, from more than ${MINE.fuse} m away.</li>
   <li><b>Where you are hit matters.</b> A hit at the stern breaks the engine or steering, one at the bow breaks the sonar or torpedo tubes.</li>
-  <li><b>The orbital ship</b> is an option of a custom match. Its sheets of blue light search the sea and find submarines down to ${ORBITAL.sees} m, and destroyers. Then everyone is warned, and a missile hits that spot ${ORBITAL.lock + ORBITAL.fall} seconds later. Get far away from it, or dive below ${ORBITAL.under} m. It drifts slowly and only searches near itself: the dashed circle on the map. It hears very loud submarines above ${ORBITAL.ear} m, though only roughly where they are, and searches there next. It sees SLBM doors open and comes over that submarine to search. You can bring it down: press 8, then click its mark on the map. It shoots down about ${ORBITAL.saved * 100}% of the missiles sent at it. If yours gets through, stay away from where it falls. A radar missile from your jet can't bring it down, but puts its light out for ${ORBITAL.blind} seconds: climb under it, point the nose up at it and press 2. With a radar plane up you see where it will scan next, ${ORBITAL.lead} seconds before.</li>
+  <li><b>The orbital ship</b> is an option of a custom match. Its sheets of blue light search the sea and find submarines down to ${ORBITAL.sees} m, and destroyers. Then everyone is warned, and a missile hits that spot ${ORBITAL.lock + ORBITAL.fall} seconds later. Get far away from it, or dive below ${ORBITAL.under} m. It drifts slowly and only searches near itself: the dashed circle on the map. It hears very loud submarines above ${ORBITAL.ear} m, though only roughly where they are, and searches there next. It sees SLBM doors open and comes over that submarine to search. You can bring it down: press 8, then click its mark on the map. It shoots down about ${ORBITAL.saved * 100}% of the missiles sent at it. If yours gets through, stay away from where it falls. A radar missile from your jet can't bring it down, but puts its light out for ${ORBITAL.blind} seconds: climb under it, point the nose up at it and press 2. A hypersonic missile does the same and is stopped far less often: press Shift with 2 with no target locked, then click the ship on the map. With a radar plane up you see where it will scan next, ${ORBITAL.lead} seconds before.</li>
   <li><b>A round lasts up to ${lengths()} minutes,</b> longer on a larger map. ${ROUND.sweepLast / 60} minutes before the end a sweep shows every submarine to everyone for a few seconds. The next ones come every minute, and every ${ROUND.sweepSoon} seconds in the last ${ROUND.sweepLate / 60} minutes. In a custom match the host can pick ${ROUND.least} to ${ROUND.most} minutes, or no limit, and can switch the sweeps off. Without a limit there are none.</li></ul>`;
 
 function show(html, cls = '') { screen.className = cls; screen.innerHTML = html; screen.hidden = !html; }
@@ -610,7 +610,7 @@ function onEvent(e) {
     case 'planEnd': planOver(e); break;
     case 'orbitHear': hud.note(`The orbital ship can hear you<small>Slow down or go below ${ORBITAL.ear} m. It only knows roughly where you are</small>`, 'ribbons', 5000, 'warn'); break;
     case 'orbitGuard': { const then = round; sound.dart(sound.at(e.x, e.y, e.z, 5000)); setTimeout(() => { if (round === then) sound.airburst(sound.at(e.x, e.y, e.z, 5200), 0.7); }, e.in * 1000); break; }
-    case 'orbitSaved': hud.note(`The orbital ship shot down ${e.k === 'jet' ? (mine ? 'your jet\'s missile' : 'a jet\'s missile') : mine ? 'your SLBM' : 'an SLBM'}`, mine ? 'ribbons' : 'feed', 6000, mine ? 'bad' : ''); break;
+    case 'orbitSaved': hud.note(`The orbital ship shot down ${e.k === 'hyper' ? (mine ? 'your hypersonic missile' : 'a hypersonic missile') : e.k === 'jet' ? (mine ? 'your jet\'s missile' : 'a jet\'s missile') : mine ? 'your SLBM' : 'an SLBM'}`, mine ? 'ribbons' : 'feed', 6000, mine ? 'bad' : ''); break;
     case 'orbitHit': sound.nuclear(sound.at(e.x, e.y, e.z, 6000), 2600); if (mine) sound.good(); hud.note(`${mine ? 'You hit the orbital ship' : 'The orbital ship has been hit'}<small>It is coming down</small>`, 'ribbons', 7000, 'good'); break;
     case 'orbitBlind': sound.airburst(sound.at(e.x, e.y, e.z, 6500), 1); sound.boom(sound.at(e.x, e.y, e.z, 6000), 1.2); if (mine) sound.good(); hud.note(`${mine ? 'You hit the orbital ship' : `${who(e.own)} hit the orbital ship`}<small>It can't scan for ${ORBITAL.blind} seconds</small>`, 'ribbons', 6000, 'good'); break;
     case 'orbitBack': hud.note('The orbital ship can scan again', 'ribbons', 4000, 'warn'); break;
@@ -904,6 +904,7 @@ function fireMissile(spot, hyper = false) { // hyper: a hypersonic, which has it
   if ((hyper ? me.hy : me.ms) <= 0) { refuse(!(me.ct ?? '').toLowerCase().includes(hyper ? 'h' : 'm') ? `You took no ${name} missiles along` : round.practice ? 'The hatches are empty. Reloading' : `No ${name} missiles left`); return; }
   if (me.mcd > 0) { refuse('Missile not ready'); return; }
   if (-me.y > SUB.missileDepth) { refuse(`Rise to ${SUB.missileDepth} m to launch missiles`); return; }
+  if (hyper && hud.bigMap && hud.overShip()) { act('hyper', { ship: true }); hud.toggleMap(); if (!play.watched) hud.note('Press V to watch your missile', 'feed', 6000); return; } // at the orbital ship, which needs no distance: it is three kilometres up
   const c = aimed ? knownOnMap() : play.contacts.get(play.lock), p = c?.fix ?? (c && c.b === undefined ? c : spot), deep = Number.isFinite(c?.y) ? Math.max(2, -c.y) : PLAN.depth;
   if (!Number.isFinite(p?.x)) { if (!hud.bigMap) hud.toggleMap(me); hud.scanOn = false; hud.strike = hyper ? 'hyper' : 'cruise'; sound.click(); return; }
   if (hyper && deep >= HYPER.deepest) { refuse(`Target is too deep. Hypersonic missiles do nothing below ${HYPER.deepest} m`); return; }
@@ -1060,7 +1061,7 @@ function planFar(k, x, z, me) {
 function planClick() {
   const me = helm(), P = hud.plan, over = me && hud.overPlan(me); if (!me) return;
   if (over) { planDo(over); return; }
-  const ship = P.kind === 'n' && hud.overShip(), c = ship ? null : knownOnMap(); planAdd(c, c ? c.fix ?? c : hud.mapAt, ship);
+  const ship = (P.kind === 'n' || P.kind === 'h') && hud.overShip(), c = ship ? null : knownOnMap(); planAdd(c, c ? c.fix ?? c : hud.mapAt, ship);
 }
 // One more missile on the plan: at a spot, at the orbital ship or at `c`, something you know of, which it follows for as long as it is on board
 let shotNo = 0;
@@ -1068,7 +1069,7 @@ function planAdd(c, at, ship) {
   const me = helm(), P = hud.plan, why = planNo(P.kind, at.x, at.z, ship); if (why) { refuse(why); return; }
   if (big(P.kind) && me[P.kind === 'n' ? 'ib' : 'ud'] === 1) P.shots = P.shots.filter((q) => q.k !== P.kind); // with only one of them, another click moves it
   P.shots.push({ k: P.kind, i: shotNo++, ...(ship ? { ship: true } : { x: at.x, z: at.z }), ...(c && { on: c.k, name: contactName(c), ...sighting(c) }) }); sound.click();
-  if (!big(P.kind) && hitsLand(terrain, P.kind === 'h' ? planHyper(Math.hypot(at.x - me.x, at.z - me.z), 10) : planFlight(me.x, me.z, at.x, at.z, 10), me.x, me.z, at.x, at.z)) hud.note(`Land is in the way of missile ${planned('m') + planned('h')} from here`, 'ribbons', 3500, 'warn');
+  if (!big(P.kind) && !ship && hitsLand(terrain, P.kind === 'h' ? planHyper(Math.hypot(at.x - me.x, at.z - me.z), 10) : planFlight(me.x, me.z, at.x, at.z, 10), me.x, me.z, at.x, at.z)) hud.note(`Land is in the way of missile ${planned('m') + planned('h')} from here`, 'ribbons', 3500, 'warn');
 }
 // The locked target, from anywhere on the plan
 function planLocked() {
