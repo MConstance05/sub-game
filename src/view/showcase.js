@@ -105,7 +105,7 @@ export const SHOWN = {
   shipsam: [['', shot('sa', { w: 0 }, [1.2, 1.2, 7.2], 120, { key: 'a920' })]],
   shield: [['', shot('sa', { big: 1 }, [2.2, 2.2, 11.5], 130, { key: 'a920' })]],
   tow: [['', { key: 'n921', near: true, off: [0, 0, 0], half: [1, 1, 2.6], at: 'under', az: 2.4, el: 0.1, state: (S, t) => { const q = ship(S, t), at = out(q, 0, -190); return { tr: [q], bt: [{ i: 921, q: 900, tw: 1, ...at, y: -11, h: q.h }] }; } }]],
-  bait: [['', { key: 'n922', half: [0.8, 1, 0.8], at: 'under', az: 0.8, el: 0.05, state: (S) => ({ bt: [[922, 0, 0], [923, 9, -7]].map(([i, x, z]) => ({ i, q: 900, x: S.x + x, y: -13 + z * 0.1, z: S.z + z, h: 0 })) }) }]],
+  bait: [['', { key: 'n922', off: [0, 0.2, 0], half: [0.8, 1.15, 0.8], at: 'under', az: 0.8, el: 0.05, state: (S) => ({ bt: [[922, 0, 0], [923, 9, -7]].map(([i, x, z]) => ({ i, q: 900, x: S.x + x, y: -13 + z * 0.1, z: S.z + z, h: 0 })) }) }]],
   salvo: [['', aboard([5.6, MORTAR[1], MORTAR[2]], [5, 4, 6], (stage, S, t, dt, q) => { if (every(t, dt, 6.5, 0.8)) { const to = out(q, 330, -190); stage.warSalvo({ i: 900, n: 1, x: to.x, y: -10, z: to.z, T: 5 }); } }, { az: 2, el: 0.25 })]],
   strike: [['', { model: (stage) => stage.orbital.view.missile, focus: (S, t, stage) => stage.orbital.view.missile.position, h: 0, half: [8, 24, 8], at: 'over', az: 1.2, el: -0.12, state: (S, t, dt, stage, now) => { const T = ORBITAL.fall * 0.9, s = t % T; return { ob: { x: S.x, z: S.z, h: 0.0001, pass: null, m: { at: now - ORBITAL.lock - 0.4 - s, x: S.x + 260, y: 0, z: S.z, sx: S.x, sz: S.z } } }; } }]],
 };

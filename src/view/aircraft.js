@@ -46,6 +46,7 @@ export function createHeli() {
   // Red to port, green to starboard, white astern, and red beacons above and below that flash in turn
   const lamps = createLamps([[[-2.75, -0.45, 1], 0xff2010, 1.5], [[2.75, -0.45, 1], 0x18ff50, 1.5], [[0, 1.35, 10.9], 0xfff2dc, 0.8], [[0, 1.35, 3.2], 0xff1808, 2.6, [1.3, 0.1, 0]], [[0, -1.75, 1.8], 0xff1808, 2.6, [1.3, 0.1, 0.5]]]); g.add(lamps);
   hang.position.copy(part.cable_top.position); hang.add(line, part.sonar); part.sonar.position.set(0, 0, 0); g.add(hang);
+  for (const n of ['torpedo_port', 'torpedo_starboard']) { const o = slung(); if (!o) break; o.position.copy(part[n].position); part[n].parent.add(o); part[n].removeFromParent(); part[n] = o; }
   // Turns the gun on the side of `p` towards it, as far as the door lets it, and says where its muzzle is
   g.userData.shoot = (p, out) => {
     g.updateMatrixWorld(); const l = g.worldToLocal(out.copy(p)), s = l.x < 0 ? 0 : 1, o = guns[s]; l.sub(o.position); const side = s ? -1 : 1, a = Math.atan2(-l.x, -l.z);
@@ -59,15 +60,17 @@ export function createHeli() {
   };
   return g;
 }
-// The light torpedo that aircraft and rockets carry, with a parachute while it is in the air
+// The light torpedo that aircraft and destroyers drop. Slung under an aircraft, a can on its tail holds the parachute; once that opens the can
+// is gone, and in the sea so is the strap the parachute hung from
+function slung() { const m = airModel('torpedo'); if (!m) return null; for (const n of ['parachute', 'risers', 'harness', 'propeller_front', 'propeller_back']) m.part[n].visible = false; return m.g; }
 export function createLightTorpedo() {
   const m = airModel('torpedo'); if (!m) return createTorpedo(); const { g, part, turn } = m; let a = 0;
-  part.parachute.visible = false;
-  g.userData.animate = (dt, chute = 0) => {
-    if (!chute) { a = (a + dt * 34) % 6.28319; turn('propeller_front', NOSE, a); turn('propeller_back', NOSE, -a); }
-    part.parachute.visible = chute > 0.02; part.parachute.scale.set(0.5 + 0.5 * chute, 0.25 + 0.75 * chute, 0.25 + 0.75 * chute);
+  g.userData.animate = (dt, chute) => { // chute: how far it is open while the torpedo falls, or left out once it swims
+    const falls = chute !== undefined; part.harness.visible = falls; part.pack.visible = falls && chute <= 0.02; part.propeller_front.visible = part.propeller_back.visible = !part.pack.visible;
+    if (!falls) { a = (a + dt * 34) % 6.28319; turn('propeller_front', NOSE, a); turn('propeller_back', NOSE, -a); }
+    if ((part.parachute.visible = part.risers.visible = chute > 0.02)) part.parachute.scale.set(0.5 + 0.5 * chute, 0.25 + 0.75 * chute, 0.25 + 0.75 * chute);
   };
-  return g;
+  g.userData.animate(0); return g;
 }
 export function createBuoy() {
   const m = airModel('buoy'); if (!m) return bare(); const { g, part } = m; g.scale.setScalar(1.8); // over life size, so it can be found
