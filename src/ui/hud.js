@@ -20,12 +20,12 @@ const SLOTS = [
 
 // What a destroyer has instead. Those without a key work by themselves
 const FLEET = [
-  ['asroc', '1', 'Torpedo: over the side close by, on a rocket further off'], ['gun', '2', 'Deck gun. Hold the key to fire at what is on the surface'], ['bait', '3', 'Noisemakers against torpedoes'], ['salvo', '4', 'Rockets against torpedoes'], ['wping', 'F', 'Active ping'], ['hawk', 'J', 'Your helicopter, sent to a spot on the map. J again moves it, or calls it back to reload if you click your own ship'], ['guard', 'Z', 'Turns automatic noisemakers and rockets on or off'],
+  ['asroc', '1', 'Torpedo: over the side close by, on a rocket further off'], ['gun', '2', 'Deck gun. Hold the key to fire at what is on the surface'], ['bait', '3', 'Noisemakers against torpedoes'], ['salvo', '4', 'Rockets against torpedoes'], ['wping', 'F', 'Active ping'], ['hawk', 'J', 'Your helicopter, sent to a spot on the map. J again moves it, or calls it back to reload if you click your own ship. B flies it yourself'], ['guard', 'Z', 'Turns automatic noisemakers and rockets on or off'],
   ['towed', '', 'Decoy towed behind you. The next goes out by itself'], ['ciws', '', 'Close-in guns, which fire at missiles by themselves'], ['shield', '', 'Missiles against SLBMs. They launch by themselves'],
 ];
 const FLEET_ICONS = { bait: 'decoy', wping: 'ping', hawk: 'heli', ciws: 'guns' };
 // What the radio buoy brings, in a short row of its own above the submarine's panel
-const AIR = [['buoy', 'R', 'Radio buoy. Links you with aircraft while you are deeper than your mast reaches'], ['plane', '0', 'Radar plane, called to your buoy or to you'], ['heli', 'J', 'Submarine-hunting helicopter, sent to a spot on the map. J again moves it'], ['sam', 'K', 'Surface-to-air missile. Shift with K turns automatic fire on or off']];
+const AIR = [['buoy', 'R', 'Radio buoy. Links you with aircraft while you are deeper than your mast reaches'], ['plane', '0', 'Radar plane, called to your buoy or to you'], ['heli', 'J', 'Submarine-hunting helicopter, sent to a spot on the map. J again moves it. B flies it yourself'], ['sam', 'K', 'Surface-to-air missile. Shift with K turns automatic fire on or off']];
 
 const PLAN_BUTTON = { x: 30, y: 68, w: 138, h: 32 };
 const SCAN_BUTTON = { x: 30, y: 30, w: 138, h: 32 }; // on the large map
@@ -335,7 +335,7 @@ export class Hud {
     for (const q of state?.ac ?? []) if (q.o && q.on) { // how far your radar plane sees
       g.strokeStyle = 'rgba(159,216,255,0.75)'; g.fillStyle = 'rgba(159,216,255,0.09)'; g.setLineDash([6, 4]); g.beginPath(); g.arc(X(q.cx), Y(q.cz), AWACS.sees * s, 0, 7); g.fill(); g.stroke(); g.setLineDash([]);
     }
-    for (const q of state?.ac ?? []) if (q.o && q.sp && q.left > 0) { // the spot your helicopter hunts around
+    for (const q of state?.ac ?? []) if (q.o && q.sp && q.left > 0 && q.i !== me?.fy) { // the spot your helicopter hunts around
       g.strokeStyle = 'rgba(159,216,255,0.6)'; g.setLineDash([3, 4]); g.beginPath(); g.arc(X(q.cx), Y(q.cz), 340 * s, 0, 7); g.stroke(); g.setLineDash([]);
     }
     if (me?.alive) {
@@ -570,7 +570,8 @@ export class Hud {
     this.compass(g, W, yaw, me, contacts, players);
     const p = {};
     const text = (s, x, y, col = WHITE, size = 14, weight = 600) => { g.font = `${weight} ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,14,20,0.7)'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); };
-    const from = me ?? stage.camera.position;
+    const from = riding?.ak ? riding : me ?? stage.camera.position; // the helicopter you fly
+
 
     for (const q of contacts) {
       const pl = players.find((o) => o.id === q.k), col = q.mine || q.war ? RED : q.ship ? CALM : q.l === 1 ? AMBER : pl?.color ?? WHITE;
@@ -611,7 +612,7 @@ export class Hud {
     }
     for (const q of state?.by ?? []) if (q.o) { stage.project(q.x, q.y + 4, q.z, p); if (p.on) { this.buoyMark(g, p.x, p.y, 7, ICE); text(`Radio buoy ${km(Math.hypot(q.x - from.x, q.z - from.z))}`, p.x, p.y + 15, ICE, 13, 500); } }
     for (const q of state?.ac ?? []) {
-      if (q.fa || (stage.chase?.wide && stage.chase.i === q.i)) continue; // going down, or you are flying along
+      if (q.fa || (stage.chase?.wide && stage.chase.i === q.i) || stage.fly?.i === q.i) continue; // going down, or you are flying along
       stage.project(q.x, q.y + (q.ak ? 6 : 12), q.z, p); const col = q.o ? ICE : RED, range = Math.hypot(q.x - from.x, q.y - from.y, q.z - from.z);
       if (!p.on) { if (!q.o && me?.alive && !spectating && range < SAM.range) this.edgeArrow(g, W, H, p, col); continue; }
       const draw = (width, tint) => { g.lineWidth = width; g.strokeStyle = tint; g.beginPath(); g.moveTo(p.x - 7, p.y - 14); g.lineTo(p.x, p.y - 7); g.lineTo(p.x + 7, p.y - 14); g.stroke(); }; draw(3.4, 'rgba(4,14,20,0.6)'); draw(1.8, col);

@@ -15,6 +15,7 @@ import { createNeedle } from './needle.js';
 import { createWaterline } from './waterline.js';
 import { createSonar } from './sonar.js';
 import { createDrone } from './drone.js';
+import { flyCamera } from './flycam.js';
 import { createPlane, createHeli, createBuoy, createLightTorpedo, createHellfire } from './aircraft.js';
 import { createShip, createWhale, createContainer } from './traffic.js';
 import { loadAirModels } from './airmodels.js';
@@ -139,7 +140,7 @@ export class Stage {
     for (const b of this.flotsam) this.scene.remove(b.o);
     this.flotsam = []; this.shells = []; this.streams = []; this.volleys = []; this.bursts = [];
     for (const a of this.adrift) this.discard(a.o);
-    this.adrift = []; this.debris = []; this.scraps = []; this.gone.clear(); this.scan = this.kill = this.chase = this.chaseFrom = this.scanFrom = this.killFrom = this.chaseEnd = null; this.shake = this.rocketOn = this.nextChirp = 0;
+    this.adrift = []; this.debris = []; this.scraps = []; this.gone.clear(); this.scan = this.fly = this.kill = this.chase = this.chaseFrom = this.scanFrom = this.killFrom = this.chaseEnd = null; this.shake = this.rocketOn = this.nextChirp = 0;
     this.effects.clear(); this.clearDots(); this.waterline.clear(); this.side = 0;
     this.focusReady = false;
   }
@@ -864,6 +865,7 @@ export class Stage {
     this.rocketOn = 0;
     if (this.kill) this.killCamera(dt, this.kill);
     else if (this.scan) this.droneCamera(dt, this.scan, state.me);
+    else if (this.fly) flyCamera(this, dt, this.fly);
     else if (this.chase?.mine) { this.chaseFrom = null; this.mineCamera(this.chase); } else if (this.chase) this.chaseCamera(dt, this.chase);
     else if (camTarget) { this.chaseFrom = null; this.moveCamera(dt, this.lifted(camTarget, state?.me)); }
     this.eyeAt = camTarget;

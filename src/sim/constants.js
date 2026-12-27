@@ -289,6 +289,14 @@ export const HELI = {
   guns: { range: 150, every: 1.9, burst: 1.1, chance: 0.5, harm: [14, 26] }, // door guns, only against other helicopters: a hit takes this much of its 100
   heard: 1200, heardTo: 60, // boats no deeper than this hear it
 };
+// A player at the stick of it. Speeds in m/s, heights in metres
+export const PILOT = {
+  ahead: 78, astern: 22, aside: 28, turn: 1.5, climb: 12, sink: 10, floor: 9, ceiling: 160, over: 48, // over: how high it stays above a ship
+  aim: 0.7, // Hellfires leave towards a target this near to straight ahead
+  dip: { speed: 6, high: 40 }, drop: { every: 2, far: 500, high: 90 }, // the sonar goes down, and a torpedo is let go, no higher than this
+  land: { near: 14, high: 24, speed: 9 }, sees: 2000, mast: 500, // how far off it makes out a boat on the surface, and a mast
+  grace: 1.5, idle: 2.5, // seconds without a link, and without a word from the player, before the crew takes over
+};
 export const SAM = { count: 8, cooldown: 4, depth: 60, range: 2400, rise: 45, speed: 340, boost: 260, turn: 2.4, life: 14, fuse: 9, warned: 260, restock: 20 };
 // Holding at periscope depth raises a mast and downloads rough enemy positions
 export const SATELLITE = { time: 8, cooldown: 45, error: 230, shown: 20, spotRange: 1200, depth: 60 };
