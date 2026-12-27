@@ -86,7 +86,7 @@ test('radar missiles and heat seekers bring down jets, helicopters and radar pla
     const o = set({ seed, more: {} }), q = o.over(), far = w === 'heat' ? 600 : 1100; o.y = o.by = -12; q.think = 1e9; let k;
     if (kind === 'jet') { k = o.over('air', { x: 300, z: 0 }, 'b'); k.think = 1e9; } else { o.b.y = -12; o.g.action('b', { a: kind === 'heli' ? 'heli' : 'awacs', x: 300, z: 0 }); k = o.g.aircraft.find((p) => p.owner === 'b'); }
     Object.assign(k, { x: q.x, z: q.z - far, y: 200 }); if (!flares) { k.flares = 0; k.jamCd = 1e9; } o.fly(); o.stick.p = 0; o.run(0.1); o.g.action('a', { a: 'jetFire', w: w === 'heat' ? 'heat' : 'main' }); o.run(9, () => k.state !== 'fall'); if (k.state === 'fall') n++; } return n / 40; };
-  for (const kind of ['jet', 'heli', 'plane']) for (const w of ['radar', 'heat']) { const n = down(kind, w, false); assert.ok(kind === 'jet' ? n > 0.45 && n < 0.85 : n > 0.9, `${kind} ${w} ${n}`); }
+  for (const kind of ['jet', 'heli', 'plane']) for (const w of ['radar', 'heat']) { const n = down(kind, w, false); assert.ok(kind === 'jet' ? n > 0.3 && n < 0.7 : n > 0.9, `${kind} ${w} ${n}`); }
   for (const w of ['radar', 'heat']) { const n = down('jet', w, true); assert.ok(n > 0.1 && n < 0.55, `${w} ${n}`); }
 });
 test('a player who flies it uses flares and the jammer by hand, and is warned of missiles', () => {
@@ -100,7 +100,7 @@ test('bombs land where they were aimed, or as near to it as they can', () => {
 });
 test('heavy bombs hurt boats down to about periscope depth, small ones only near the surface', () => {
   const hit = (w, depth) => { const o = set(), q = o.over(w, { x: 0, z: 0 }); o.by = -depth; const T = fallTime(q.y, w); Object.assign(o.b, { x: 0, z: q.z - q.v * T * 0.8, hdg: 1 }); o.fly(); o.run(0.1); o.g.action('a', { a: 'jetFire', w: 'main', x: o.b.x, z: o.b.z }); o.run(T + 3); return 100 - o.b.hull; };
-  assert.ok(hit('bomb', 2.4) > 60); assert.ok(hit('bomb', 18) > 15 && hit('bomb', 18) < 60, `${hit('bomb', 18)}`); assert.equal(hit('bomb', 40), 0); assert.ok(hit('sdb', 2.4) > 10 && hit('sdb', 2.4) < 20); assert.equal(hit('sdb', 20), 0);
+  assert.ok(hit('bomb', 2.4) > 60); assert.ok(hit('bomb', 18) > 15 && hit('bomb', 18) < 60, `${hit('bomb', 18)}`); assert.equal(hit('bomb', 40), 0); assert.ok(hit('sdb', 2.4) > 10 && hit('sdb', 2.4) < 24); assert.equal(hit('sdb', 20), 0);
   assert.ok(hit('nuke', 18) >= 90, `${hit('nuke', 18)}`); assert.equal(hit('nuke', JET.nuke.deep + 5), 0); assert.ok(JET.nuke.deep < ICBM.safe);
 });
 test('anti-ship missiles hit a destroyer and a boat on the surface, and two are not enough to sink the destroyer', () => {
@@ -168,4 +168,8 @@ test('pushing the nose down is no pull', () => {
 test('vapour over the wings: only in a hard turn at speed, and sooner low down', () => {
   assert.equal(vapour({ pl: 0, v: 240, y: 50 }), 0); assert.equal(vapour({ pl: 0.3, v: 240, y: 50 }), 0); assert.equal(vapour({ pl: 1, v: 105, y: 300 }), 0);
   assert.ok(vapour({ pl: 1, v: 200, y: 60 }) > 0.9); assert.ok(vapour({ pl: 0.8, v: 180, y: 60 }) > vapour({ pl: 0.8, v: 180, y: 600 })); assert.ok(vapour({ pl: 0.75, v: 240, y: 200 }) > vapour({ pl: 0.75, v: 180, y: 200 }));
+});
+test('it goes after a boat that gives itself away by firing, or that its own submarine has fixed, but not one too deep for its bombs', () => {
+  const went = (depth, f) => { const o = set(), q = o.over('bomb', { x: 0, z: 0 }); o.by = -depth; Object.assign(o.b, { x: 0, z: -1300 }); Object.assign(q, { x: 0, z: 0, think: 0 }); f(o); o.run(0.1); return q.goal?.at === o.b; };
+  assert.ok(!went(18, () => {})); assert.ok(went(18, (o) => { o.b.flare = 4; })); assert.ok(!went(60, (o) => { o.b.flare = 4; }));
 });

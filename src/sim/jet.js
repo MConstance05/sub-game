@@ -105,6 +105,14 @@ const clearView = (g, q, o, y) => !g.terrain.lineBlocked(q.x, q.y, q.z, o.x, y, 
 const airFoes = (g, q) => g.aircraft.filter((o) => up(o) && foe(g, q, o) && far3(o, q) < (o.kind === 'jet' ? J.stealth : J.sees) && clearView(g, q, o, o.y));
 // A boat on the surface, or its mast closer by
 const seesBoat = (g, q, s) => s.alive && flat(s, q) < (-s.y <= J.ship.awash ? J.boats : -s.y <= SUB.periscopeDepth ? J.mast : 0) && clearView(g, q, s, 8);
+// What the computer goes after: also a boat that gives its place away by firing, or that its own submarine has fixed, as long as its weapon still reaches so deep
+const reachOf = (q) => (q.w === 'bomb' || q.w === 'nuke' ? J[q.w].deep : J.ship.awash);
+const givenAway = (g, q, s) => flat(s, q) < J.sees && (s.flare > 0 || s.exposed > 0 || (g.contact(q.owner, s.id)?.level === 2 && !!linked(g, q.owner)));
+function prey(g, q) {
+  const deep = reachOf(q), list = [...g.subs.values()].filter((s) => s.alive && s.id !== q.owner && !g.sameSide(s.id, q.owner) && -s.y <= deep), old = q.after;
+  const told = list.filter((s) => givenAway(g, q, s)); if (told.length) q.after = { at: told, until: g.time + J.hunts };
+  return list.filter((s) => seesBoat(g, q, s) || told.includes(s) || (old && g.time < old.until && old.at.includes(s)));
+}
 const boatFoes = (g, q) => [...g.subs.values()].filter((s) => s.id !== q.owner && !g.sameSide(s.id, q.owner) && seesBoat(g, q, s));
 const shipFoes = (g, q) => g.traffic.filter((o) => o.kind === 'ship' && !o.lost && o.y > -5 && (o.war ? o.cid !== q.owner : o === q.mark) && flat(o, q) < J.sees && clearView(g, q, o, 14));
 
@@ -125,10 +133,11 @@ function look(g, q) {
   const flying = canAir ? air.map((o) => [far3(o, q) - (o.kind === 'jet' ? 500 : 0), o]).filter(([, o]) => far3(o, q) < reach).sort((a, b) => a[0] - b[0])[0]?.[1] : null;
   if (flying) { q.goal = { at: flying, air: true }; return; }
   if (upThere(g, q) && inDanger(g, q)) { q.goal = { at: g.orbital, sky: true, main: q.main }; return; }
-  const below = q.main > 0 && q.w !== 'radar' ? [...boatFoes(g, q).filter((o) => (q.w === 'ship' || q.w === 'sdb' ? -o.y <= J.ship.awash : true)), ...shipFoes(g, q)].filter(near).filter((o) => q.w !== 'nuke' || nukeOk(g, q, o)) : [];
-  below.sort((a, b) => (a === q.mark ? -1e4 : 0) - (b === q.mark ? -1e4 : 0) + flat(a, q) - flat(b, q));
+  const below = q.main > 0 && q.w !== 'radar' ? [...prey(g, q), ...shipFoes(g, q)].filter(near).filter((o) => q.w !== 'nuke' || nukeOk(g, q, o)) : [];
+  below.sort((a, b) => first(q, a) - first(q, b) + flat(a, q) - flat(b, q));
   if (below[0]) q.goal = { at: below[0] }; else q.goal = null;
 }
+const first = (q, o) => (o === q.mark ? -1e4 : o.kind ? 0 : -1500); // what it was sent for, and then submarines: they are gone again soon
 // The computer drops no nuclear bomb close to anyone on its own side
 const nukeOk = (g, q, p) => [...g.subs.values()].every((s) => !s.alive || !g.sameSide(s.id, q.owner) || flat(s, p) > J.nuke.safe || -s.y > J.nuke.deep + 10);
 const chased = (g, q, o) => g.jetShots.some((m) => m.owner === q.owner && m.target === o && !m.flare);
@@ -159,7 +168,7 @@ function attack(g, q, o, dt) {
   const d = flat(o, q), b = bearingTo(q.x, q.z, o.x, o.z), off = Math.abs(wrapAngle(b - q.hdg)), bomb = isBomb(q.w), high = bomb ? 330 : 160, climb = clamp((high - q.y) / 400, -0.3, 0.3);
   if (q.wide > g.time) { steer(g, q, q.hdg, climb, J.cruise, dt); return; }
   if (off > 1 && d < 750) { q.wide = g.time + 3.5; return; } // too close to turn in: out, and back
-  steer(g, q, b, climb, J.cruise, dt); if (q.wait > 0 || q.shoot || off > 0.5) return;
+  steer(g, q, b, climb, d > (bomb ? 1300 : 900) && !o.kind ? J.quick : J.cruise, dt); if (q.wait > 0 || q.shoot || off > 0.5) return; // a boat does not stay up for long
   if (!bomb) { if (canHit(g, q, 'ship', o)) release(g, q, 'main', o); return; }
   const T = fallTime(q.y, q.w), at = { x: o.x + Math.sin(o.hdg) * o.v * T, z: o.z - Math.cos(o.hdg) * o.v * T }; if (dropAt(q, q.w, at.x, at.z).ok && (q.w !== 'nuke' || nukeOk(g, q, o))) release(g, q, 'main', o, at);
 }
@@ -352,7 +361,7 @@ export function captainJet(g, s, me, dt) {
   s.jetIn = 5; if (!linked(g, s.id)) return; s.jetIn = B.every[0] + g.random() * (B.every[1] - B.every[0]);
   if (g.aircraft.some((q) => q.kind === 'jet' && g.subs.get(q.owner)?.target)) return;
   const c = me && g.contact(s.id, me.id), knows = c?.level > 0, flying = g.aircraft.some((q) => up(q) && foe(g, { owner: s.id }, q)), a = g.random() * 6.283, r = Math.sqrt(g.random()) * PRACTICE.air.scatter * 1.4, at = knows ? me : { x: 0, z: 0 };
-  const load = flying && g.random() < 0.6 ? 'air' : g.time > 240 && g.allowed('jetnuke') && g.random() < B.nuke ? 'nuke' : ['bomb', 'sdb', 'ship'][Math.floor(g.random() * 3)];
+  const load = flying && g.random() < 0.4 ? 'air' : g.time > 240 && g.allowed('jetnuke') && g.random() < B.nuke ? 'nuke' : ['bomb', 'sdb', 'ship'][Math.floor(g.random() * 3)];
   let x = at.x + Math.sin(a) * r, z = at.z + Math.cos(a) * r; const d = Math.hypot(x, z), most = WORLD.battleRadius * 0.95; if (d > most) { x *= most / d; z *= most / d; } callJet(g, s, { x, z, load });
 }
 

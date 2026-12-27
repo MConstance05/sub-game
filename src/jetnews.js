@@ -15,7 +15,7 @@ export function jetEvent(e, mine, { stage, sound, hud, refuse, who, meId, bearin
       return true;
     }
     case 'jetHit': stage.jetHit(e); sound.airburst(sound.at(e.x, e.y, e.z, 1200), 0.3); return true;
-    case 'jetMach': stage.jetMach?.(e); if (!latest?.ac.some((q) => q.i === e.i)) { const d = stage.camera.position.distanceTo(e); if (d < 5000) stage.onBang(e, d); } return true; // with the jet in sight, the boom comes from jetboom.js
+    case 'jetMach': stage.jetMach?.(e); if (!latest?.ac.some((q) => q.i === e.i)) { const d = stage.camera.position.distanceTo(e); if (d < 5000) stage.onBang(e, d, undefined, true); } return true; // with the jet in sight, the boom comes from jetboom.js
     case 'jetHurt': { const gone = e.p.filter((p) => !p.startsWith('hit')).map(partName); if (gone.length && stage.fly?.ak === 2) { sound.denied(); note(`${gone.map((s, i) => (i ? s.toLowerCase() : s)).join(' and ')} lost`, 'ribbons', 3000, 'bad'); } return true; }
     case 'jetWinged': note(e.own === meId ? 'Your jet took a missile and still flies' : 'Hit. Their jet is damaged and still flies', 'ribbons', 3500, e.own === meId ? 'bad' : 'good'); return true; if (stage.fly?.ak === 2) note('Missile missed', 'ribbons', 2500, 'bad'); return true;
     case 'jam': sound.report(); return true;

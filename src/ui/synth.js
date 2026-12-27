@@ -35,6 +35,11 @@ class Take {
     }
     return this.mix(out, at, gain);
   }
+  // A jump in pressure that dies away at once: the edge of a shock wave
+  edge(at, gain) {
+    const out = new Float32Array(Math.ceil(0.05 * RATE)); for (let i = 0; i < out.length; i++) { const t = i / RATE; out[i] = Math.min(1, t * 6000) * (Math.exp(-t / 0.0045) - 0.35 * Math.exp(-t / 0.014)) * (1 - i / out.length); }
+    return this.mix(out, at, gain);
+  }
   // Many small bubbles, each a tiny note that dies in a few thousandths of a second. In numbers they are water.
   bubbles({ at = 0, dur, n, low = 300, high = 2400, gain = 0.3, bias = 1 }) {
     const out = new Float32Array(Math.ceil((dur + 0.15) * RATE));
@@ -226,6 +231,18 @@ export const RECIPES = {
   // A blast in open air: a crack, a short heavy thump, and pieces hissing down
   // The bang of something faster than sound: two hard cracks right after each other, from its nose and its tail, then the rumble coming back from the sea
   sonic: () => { const t = new Take(4.8, 58); for (const [at, g] of [[0, 1], [0.085, 0.85]]) t.noise({ at, dur: 0.07, type: 'high', from: 1100, attack: 0.0003, fade: 0.010, gain: g }).noise({ at, dur: 0.6, from: 900, to: 160, attack: 0.0006, hold: 0.012, fade: 0.06, gain: 1.5 * g }).noise({ at, dur: 0.9, from: 110, attack: 0.002, hold: 0.03, fade: 0.14, gain: 1.7 * g }); t.drive(1.6); return t.noise({ at: 0.16, dur: 4.5, from: 260, to: 90, attack: 0.08, fade: 1.0, gain: 0.34, rough: 0.8 }).done(); },
+  // The same from something as long as a jet. The pressure jumps up as the nose goes by, sinks, and jumps back with the tail a tenth of a second later:
+  // ba-boom. Hard edges with a deep thump you feel under each, very little hiss, then the bang coming back off the sea and rolling away
+  jetBoom: () => {
+    const t = new Take(5.6, 61);
+    for (const [at, g] of [[0, 1], [0.098, 0.92]]) {
+      t.edge(at, 1.9 * g).noise({ at, dur: 0.05, type: 'high', from: 1500, attack: 0.0002, fade: 0.007, gain: 1.3 * g });
+      t.noise({ at, dur: 0.4, from: 1500, to: 200, attack: 0.0004, hold: 0.005, fade: 0.026, gain: 2.5 * g }).noise({ at, dur: 0.9, from: 135, to: 80, q: 1.1, attack: 0.0015, hold: 0.014, fade: at ? 0.105 : 0.036, gain: 1.7 * g, steep: true });
+    }
+    t.drive(1.9);
+    for (const [at, g, f] of [[0.42, 0.24, 520], [0.77, 0.17, 380], [1.3, 0.11, 280]]) t.noise({ at, dur: 1.1, from: f, to: 110, attack: 0.012, fade: 0.17, gain: g });
+    return t.noise({ at: 0.2, dur: 5.3, from: 210, to: 75, attack: 0.12, fade: 1.15, gain: 0.27, rough: 0.85, slow: 0.12 }).done(0.97);
+  },
   airburst: () => { const t = new Take(4.6, 47); t.noise({ dur: 0.09, type: 'high', from: 1400, attack: 0.0004, fade: 0.014, gain: 1 }).noise({ dur: 1.8, from: 1900, to: 130, attack: 0.001, hold: 0.03, fade: 0.2, gain: 1.4 }).noise({ dur: 1.8, from: 130, to: 60, attack: 0.006, hold: 0.06, fade: 0.32, gain: 1.4 }).drive(1.5); return t.noise({ at: 0.1, dur: 4.4, from: 480, to: 110, attack: 0.15, fade: 1.1, gain: 0.3, rough: 0.8 }).done(); },
   // A decoy's canister punched out of its tube: a small, short thump with the dull knock of the tube in it. No hiss
   ...Object.fromEntries([0, 1, 2].map((k) => [`canister${k}`, () => new Take(0.6, 43 + k * 5).noise({ dur: 0.3, from: 300 + k * 30, to: 80, attack: 0.003, fade: 0.045, gain: 1 }).notes({ dur: 0.26, list: [[74 + k * 7, 1], [121 + k * 9, 0.5]], attack: 0.003, fade: 0.055, gain: 0.8 }).knock({ dur: 0.25, notes: FRAME, soft: 0.004, gain: 0.3 }).done()])),

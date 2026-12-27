@@ -119,7 +119,7 @@ export const TRAFFIC = {
 // The destroyer: a warship on the surface that nobody commands. It patrols, listens like a submarine does, and hunts whatever it hears.
 export const WARSHIP = {
   id: 'destroyer', length: 156, beam: 20.4, draught: 6.4, bump: 14, mast: 2600, off: 1700,
-  damage: { torpedo: { harm: 36, hole: 6.5, leak: 0.05, fire: 0.1 }, missile: { harm: 26, hole: 5, leak: 0.02, fire: 0.6 }, rocket: { harm: 9.5, hole: 2.4, leak: 0, fire: 0.15 }, hellfire: { harm: 13, hole: 3.4, leak: 0, fire: 0.35 }, gun: { harm: 2.5, hole: 1.4, leak: 0, fire: 0.06 }, bomb: { harm: 40, hole: 6.5, leak: 0.025, fire: 0.65 }, sdb: { harm: 9.5, hole: 2.6, leak: 0, fire: 0.25 }, most: 8, snap: 30, sinks: 0.5, seep: 0.35, doom: 0.02, fall: 7, fold: 0.75 },
+  damage: { torpedo: { harm: 36, hole: 6.5, leak: 0.05, fire: 0.1 }, missile: { harm: 26, hole: 5, leak: 0.02, fire: 0.6 }, rocket: { harm: 9.5, hole: 2.4, leak: 0, fire: 0.15 }, hellfire: { harm: 13, hole: 3.4, leak: 0, fire: 0.35 }, gun: { harm: 2.5, hole: 1.4, leak: 0, fire: 0.06 }, bomb: { harm: 46, hole: 6.5, leak: 0.025, fire: 0.65 }, sdb: { harm: 11.5, hole: 2.6, leak: 0, fire: 0.25 }, most: 8, snap: 30, sinks: 0.5, seep: 0.35, doom: 0.02, fall: 7, fold: 0.75 },
   // What can be hurt by itself (shipparts.js): its middle (x to starboard, y up, z towards the stern) and half its size, in metres
   parts: [['gun', 0, 9.5, -50.5, 2, 2, 3], ['cells', 0, 8.3, -40.3, 3.5, 1, 4.5], ['bridge', 0, 14.5, -21, 7.5, 4.5, 9], ['ciws1', 0, 21, -26.3, 1, 2, 1], ['radar', 0, 29, -11.5, 2, 7, 3], ['funnel1', 0, 15, 8, 4, 4.5, 5.5], ['funnel2', 0, 15, 28.7, 4, 4.5, 5.5],
     ['tubes1', -7.8, 8.5, 29.5, 1, 1, 2.5], ['tubes2', 7.8, 8.5, 29.5, 1, 1, 2.5], ['ciws2', 0, 17.8, 41.8, 1, 2, 1], ['cells2', 0, 13.6, 49.2, 3, 1, 2.5], ['mortars', 0, 14.6, 49.5, 6.5, 1, 1], ['pad', 0, 7.5, 63, 8, 1.5, 12], ['stern', 0, 4.5, 76, 5, 2.5, 2.5], ['sonar', 0, -5, -63, 2, 2, 7], ['engines', 0, -2, 16, 8, 3.5, 16]],
@@ -348,22 +348,22 @@ export const SAM = { count: 8, cooldown: 4, depth: 60, range: 2400, rise: 45, sp
 // weapons are all inside. Speeds in m/s; `load`: how hard it can turn, in g; `quick`: flat out, and `fast`: with the afterburner, which uses its fuel `thirst` times as fast; `dash`: how fast the computer arrives; `mach`: the speed of sound; `patrol`: a circle 1.6 km across. `turn` and `load` are beyond a real jet's, for its nozzles point up and down
 export const JET = {
   stay: 300, again: 300, patrol: 800, cruise: 160, quick: 195, dash: 240, fast: 380, mach: 343, thirst: 3, slow: 105, accel: 24, burn: 42, brake: 28, turn: 1.1, load: 13, rolls: 4.2, high: 300, floor: 30, ceiling: 1500, thin: 1100, over: 60, beyond: 0.45, // thin: from here up the engines lose power, until there is none to spare at the ceiling; beyond: how far past the battle area it may go, as a share of the way to the end of the map
-  sees: 2400, stealth: 1300, boats: 1500, mast: 600, shows: 4, // how far off it makes out aircraft, other jets, boats on the surface and masts
+  sees: 2400, stealth: 1300, boats: 2000, mast: 900, shows: 4, hunts: 6, // how far off it makes out aircraft, other jets, boats on the surface and masts. hunts: for so many seconds it keeps after a boat that gave itself away by firing, or that its submarine had fixed
   heard: 1900, boom: 4500, bay: 0.45, // boom: how far off boats near the surface hear it when it is faster than sound; bay: seconds its doors take before anything leaves
-  hp: { jet: 130, heli: 90, plane: 170 },
-  wound: { engine: 0.5, wing: 0.17, piece: 0.32, missile: [70, 145], bits: 4 }, // what one hit of two rounds does to an engine or a wing, and how often it takes off the flap or tailplane it struck. missile: per cent of a whole jet that one takes, so that a sound jet gets home from some of them, and in how many places
-  gun: { rounds: 180, rate: 60, speed: 1050, life: 0.95, spread: 0.0035, harm: 19, sub: 0.2, ship: 0.12 }, // three seconds of fire. harm: two rounds on an aircraft; sub and ship: on a hull of 100
+  hp: { jet: 165, heli: 90, plane: 170 },
+  wound: { engine: 0.5, wing: 0.17, piece: 0.32, missile: [60, 130], bits: 4 }, // what one hit of two rounds does to an engine or a wing, and how often it takes off the flap or tailplane it struck. missile: per cent of a whole jet that one takes, so that a sound jet gets home from some of them, and in how many places
+  gun: { rounds: 180, rate: 60, speed: 1050, life: 0.95, spread: 0.0035, harm: 19, sub: 0.3, ship: 0.12 }, // three seconds of fire. harm: two rounds on an aircraft; sub and ship: on a hull of 100
   radar: { range: 2200, near: 260, cone: 1, speed: 540, boost: 360, turn: 1.9, life: 9, fuse: 9 },
   sky: { range: 2200, cone: 0.8, close: 400, shallow: 50 }, // a radar missile sent up at the orbital ship: from how far, and how near the nose has to point at it. close, shallow: the computer only does it for a boat this near to a scan, or no deeper than this
   heat: { count: 2, range: 950, near: 70, cone: 1.3, speed: 500, boost: 450, turn: 2.7, life: 5, fuse: 8 },
-  ship: { range: 3200, near: 350, cone: 1.2, speed: 205, boost: 90, turn: 0.9, life: 24, skim: 7, awash: 6, sub: 48 }, // skim: metres above the sea; sub: harm to a boat on the surface
-  bomb: { fall: 150, blast: 34, sub: 82, deep: 24, reach: 1.25 }, // fall: its fastest, downwards; blast: metres; deep: how far down it does harm; reach: how far it can steer, beside where it would fall by itself
-  sdb: { fall: 48, blast: 13, sub: 17, deep: 10, reach: 1.3 },
+  ship: { range: 3200, near: 350, cone: 1.2, speed: 205, boost: 90, turn: 0.9, life: 24, skim: 7, awash: 6, sub: 56 }, // skim: metres above the sea; sub: harm to a boat on the surface
+  bomb: { fall: 150, blast: 40, sub: 88, deep: 24, reach: 1.25 }, // fall: its fastest, downwards; blast: metres; deep: how far down it does harm; reach: how far it can steer, beside where it would fall by itself
+  sdb: { fall: 48, blast: 16, sub: 20, deep: 10, reach: 1.3 },
   nuke: { fall: 42, deep: 60, safe: 700, reach: 0.9, wait: 12 }, // comes down on a parachute. As wide a blast as an SLBM, but it goes off on the surface and does not reach as deep. safe: the computer drops none nearer to its own side
   flares: { count: 8, every: 1.5, burn: 1.6, chance: 0.75, near: 620 }, jam: { on: 6, every: 20, chance: 0.75, near: 1300 }, // one chance at each missile: flares at those that follow heat, the jammer at those with radar
   door: { range: 260, chance: 0.3, harm: [14, 24] }, // the door guns of a helicopter it comes close to
   loads: { air: ['radar', 4], ship: ['ship', 2], bomb: ['bomb', 2], sdb: ['sdb', 8], nuke: ['nuke', 2] }, // [weapon, how many]. Each comes with two heat seekers and the gun
-  sam: { count: 5, every: 30, range: 1500, near: 300 }, ciws: { from: 700, busy: 1.4, chance: 0.16, harm: [30, 60] }, // what a destroyer has against jets
+  sam: { count: 5, every: 30, range: 1500, near: 300 }, ciws: { from: 700, busy: 1.4, chance: 0.14, harm: [28, 55] }, // what a destroyer has against jets
   bots: { from: 150, every: [70, 170], nuke: 0.12 }, // the computer's captains: from when on, how often they think of it, and how often it carries nuclear bombs
 };
 // Holding at periscope depth raises a mast and, every `time` seconds that it stays up, downloads rough enemy positions, all over the map
