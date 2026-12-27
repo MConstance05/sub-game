@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';
 import { Slimmer, Filler } from '../src/net/slim.js';
+import { Room } from '../src/sim/room.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { HELI, PILOT, WARSHIP, WORLD, SUB } from '../src/sim/constants.js';
 
@@ -79,4 +80,15 @@ test('from the helicopter ships and boats near it show, and what is deep does no
 test('what is sent stays small, and somebody who joins again gets all of it', () => {
   const o = set(), pack = new Slimmer(), fill = new Filler(); o.fly(); o.stick.f = 1; let most = 0; for (let i = 0; i < 60; i++) { o.stick.h = i / 30; o.run(0.05); const s = o.g.snapshotFor('a'), m = pack.pack(s), got = fill.fill(structuredClone(m)); if (i > 2) most = Math.max(most, JSON.stringify(m).length); assert.equal(got.me.fy, s.me.fy); assert.deepEqual(got.ac, s.ac); } assert.ok(most < 900, `${most}`);
   assert.equal(new Filler().fill(new Slimmer().pack(o.g.snapshotFor('a'))).me.fy, o.heli().id);
+});
+test('two players over the wire: both see it flown, and one who drops out and comes back has it again only after asking', () => {
+  const conn = () => ({ open: true, busy: false, filler: new Filler(), send(m) { m = JSON.parse(JSON.stringify(m)); if (m.t === 's') this.state = this.filler.fill(m); }, close() {} }), room = new Room('TEST', () => {}), host = conn(), guest = conn();
+  room.add(host, 'A'); room.add(guest, 'B'); const h = host.player, p = guest.player; room.handle(h, { t: 'start' }); clearInterval(room.timer); room.timer = 1; let c = guest, stick = { f: 0, s: 0, u: 0, h: 1 }, hold = true;
+  const g = () => room.game, me = () => g().subs.get(p.id), run = (s) => { for (let i = 0; i < s * 30; i++) { me().y = me().orderY = -12; me().hull = g().subs.get(h.id).hull = 100; if (hold && i % 2) room.handle(p, { t: 'in', thr: 1, rud: 0, dive: 0, fly: stick }); room.step(1 / 30); if (i % 2) room.sendSnapshots(); } };
+  while (g().time < 1) run(1); room.handle(p, { t: 'act', a: 'heli', x: me().x + 100, z: me().z }); const q = g().aircraft.find((o) => o.owner === p.id); Object.assign(q, { x: me().x + 40, z: me().z, y: 60, state: 'move' }); Object.assign(g().subs.get(h.id), { x: me().x + 500, z: me().z, y: -4, orderY: -4 });
+  room.handle(h, { t: 'act', a: 'fly', on: true }); room.handle(h, { t: 'act', a: 'flyDip' }); assert.ok(!q.pilot, 'nobody can take another player\'s'); room.handle(p, { t: 'act', a: 'fly', on: true }); stick.u = 1; run(3);
+  assert.equal(guest.state.me.fy, q.id); assert.ok(!host.state.me.fy); assert.deepEqual(guest.state, JSON.parse(JSON.stringify(g().snapshotFor(p.id)))); assert.ok(q.y > 80);
+  hold = false; room.disconnected(p, guest); clearTimeout(p.dropTimer); run(4); assert.ok(!q.pilot && q.state !== 'fly', 'the crew flies on');
+  c = conn(); assert.equal(room.add(c, 'B', p.token), null); run(1); assert.ok(!c.state.me.fy); assert.ok(c.state.ac.some((o) => o.i === q.id && o.o)); hold = true; room.handle(p, { t: 'act', a: 'fly', on: true }); run(1); assert.equal(c.state.me.fy, q.id);
+  room.stop(); for (const o of room.players) clearTimeout(o.dropTimer);
 });
