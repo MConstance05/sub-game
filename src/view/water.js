@@ -441,7 +441,7 @@ export function createOcean() {
   const calm = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, fog: false, uniforms: shared, vertexShader: mat.vertexShader, fragmentShader: mat.fragmentShader, defines: { CALM: 1 } });
   const m = new THREE.Mesh(geo, calm);
   m.userData.stormy = mat;
-  m.userData.choose = () => { const v = (k) => shared[k].value; m.material = v('uWaves') > 0 || v('uDeeps') > 0 ? mat : calm; };
+  m.userData.choose = () => { const v = (k) => shared[k].value; m.material = v('uWaves') > 0 || v('uDeeps') > 0 ? mat : calm; if (m.userData.over) m.userData.over.geometry = m.geometry; }; // over: the light that lies on it, which has to be on the same net in the same frame
   m.frustumCulled = false;
   m.renderOrder = 5; let fine = null;
   m.userData.plain = geo; m.userData.fine = () => (fine ??= net(430, 640, (r) => (r <= 80 ? 2.5 * r : 200 * (9000 / 200) ** ((r - 80) / 350)))); sea = m;
