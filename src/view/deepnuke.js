@@ -193,22 +193,28 @@ const burstMaterial = () => new THREE.ShaderMaterial({
     precision highp sampler3D; in vec3 vRay; out vec4 outColor; uniform sampler3D uLumps; uniform vec3 uAt, uSun, uFog, uAir, uDome; uniform vec4 uRoll, uTorn; uniform float uE, uReach, uTall, uSide, uSteps, uFogDensity, uCrest; uniform mat4 projectionMatrix; ${SIZE} ${HIGH_AIR} ${SWELL_GLSL} ${AFLOAT_GLSL} ${DEPTH}
     // uTorn: how far the column has come apart, how much of it is rain, how thin it all is, how thick the mist is. uRoll: the mist's radius, height, how far it has turned
     // x: how thick, y: bumps, z: how much of it is rain, w: about how far away it is
+    float lump(vec3 p) { return textureLod(uLumps, p, 0.0).r; }
     vec4 water(vec3 p, bool sharp) {
       float r = length(p.xz); vec2 dir = p.xz / max(r, 0.01); { float k = r / uDome.y; p.y -= uDome.x * exp(-pow(abs(k), 3.0)); } // it stands on the dome it has broken through. uDome: height, radius, how wide the break is
       // Heavy water falls faster than fine, so the column tears into curtains on the way down
-      float vary = texture(uLumps, vec3(p.xz / 330.0, 0.37)).r, sink = ${SINK.toFixed(1)} * (0.72 + 0.50 * vary);
+      float vary = lump(vec3(p.xz / 330.0, 0.37)), sink = ${SINK.toFixed(1)} * (0.72 + 0.50 * vary);
       float q = ((p.y + sink * uE) / uReach - sink) / ${TOP.toFixed(1)}, open_ = 1.0 + uReach * (0.040 + 0.25 * pow(clamp(q, 0.0, 1.2), 1.4)); vec2 x0 = p.xz / open_; float r0 = length(x0);
-      float jets = texture(uLumps, vec3(x0 / 330.0, 0.23)).r * 0.52 + texture(uLumps, vec3(x0 / 104.0, 0.6)).r * 0.48, side = texture(uLumps, vec3(dir * 0.8, 0.1 + q * 0.9)).r;
-      vec3 s = vec3(x0.x, q * 560.0 * pow(min(1.0, uReach / 2.37), 0.65), x0.y) / 150.0; float n = texture(uLumps, s).r * 0.52 + texture(uLumps, s * 2.7 + 0.3).r * 0.30 + (sharp ? texture(uLumps, s * 7.3).r : 0.5) * 0.18;
-      float top = (0.10 + 1.24 * jets) * (1.04 - 0.38 * r0 * r0 / ${(WIDE * WIDE).toFixed(1)}), wide = ${WIDE.toFixed(1)} * (0.52 + 0.62 * side), over = (top - q) / 0.20, out_ = (wide - r0) / 38.0, a = min(over, out_) + (n - 0.60) * 2.7;
-      float hair = texture(uLumps, vec3(p.x / 58.0, (p.y + 62.0 * uE) / 560.0, p.z / 58.0)).r * 0.6 + texture(uLumps, vec3(p.x / 21.0, (p.y + 74.0 * uE) / 330.0, p.z / 21.0)).r * 0.4;
-      a -= uTorn.x * (0.9 + 1.0 * clamp(q, 0.0, 1.0) + 3.4 * (0.62 - hair)); a -= step(q, 0.0) * 4.0 + max(0.0, r0 - uDome.z * (0.6 + 0.9 * side)) / 34.0;
-      vec4 best = vec4(clamp(a * 1.7, 0.0, 1.0) * uTorn.z, n, 0.0, max(0.0, min(max((r0 - wide) * open_, (q - top) * ${TOP.toFixed(1)} * uReach) - 60.0, 1e4)));
+      float most = 1.08 + 1.292 * uTorn.x - uTorn.x * clamp(q, 0.0, 1.0) - step(q, 0.0) * 4.0; // the most that the lumps can add, whatever they are here. Where that is not enough for any water, they are not looked up
+      bool rain = uTorn.y > 0.0 && r < ${WIDE.toFixed(1)} * open_ * 1.12 && q < 1.62, body = uTorn.z > 0.0 && min((1.4 - q) / 0.20, (${(WIDE * 1.14).toFixed(1)} - r0) / 38.0) + most > 0.0; float jets = 0.0, side = 0.0, n = 0.5, hair = 0.0, top = 0.0, wide = 0.0, a = 0.0; vec4 best = vec4(0.0);
+      if (sharp || rain || body) {
+      jets = lump(vec3(x0 / 330.0, 0.23)) * 0.52 + lump(vec3(x0 / 104.0, 0.6)) * 0.48; side = lump(vec3(dir * 0.8, 0.1 + q * 0.9));
+      top = (0.10 + 1.24 * jets) * (1.04 - 0.38 * r0 * r0 / ${(WIDE * WIDE).toFixed(1)}); wide = ${WIDE.toFixed(1)} * (0.52 + 0.62 * side); a = min((top - q) / 0.20, (wide - r0) / 38.0); float gone = max(0.0, r0 - uDome.z * (0.6 + 0.9 * side)) / 34.0; body = body && a + most - gone > 0.0; rain = rain && q < top + 0.22;
+      if (body || rain) hair = lump(vec3(p.x / 58.0, (p.y + 62.0 * uE) / 560.0, p.z / 58.0)) * 0.6 + lump(vec3(p.x / 21.0, (p.y + 74.0 * uE) / 330.0, p.z / 21.0)) * 0.4;
+      if (body) { vec3 s = vec3(x0.x, q * 560.0 * pow(min(1.0, uReach / 2.37), 0.65), x0.y) / 150.0; n = lump(s) * 0.52 + lump(s * 2.7 + 0.3) * 0.30 + (sharp ? lump(s * 7.3) : 0.5) * 0.18;
+        a += (n - 0.60) * 2.7; a -= uTorn.x * (0.9 + 1.0 * clamp(q, 0.0, 1.0) + 3.4 * (0.62 - hair)); a -= step(q, 0.0) * 4.0 + gone; } else a = 0.0;
+      best = vec4(clamp(a * 1.7, 0.0, 1.0) * uTorn.z, n, 0.0, max(0.0, min(max((r0 - wide) * open_, (q - top) * ${TOP.toFixed(1)} * uReach) - 60.0, 1e4)));
       // Rain out of what has already come down
-      if (uTorn.y > 0.0) { float w = ${WIDE.toFixed(1)} * open_ * 1.12, k = smoothstep(w, w * 0.45, r) * smoothstep(top + 0.22, top - 0.10, q) * uTorn.y * smoothstep(0.52, 0.78, hair) * 0.42; if (k > best.x) best = vec4(k, 0.45 + 0.4 * hair, 1.0, best.w); best.w = min(best.w, max(0.0, r - w)); }
+      if (uTorn.y > 0.0) { float w = ${WIDE.toFixed(1)} * open_ * 1.12, k = !rain ? 0.0 : smoothstep(w, w * 0.45, r) * smoothstep(top + 0.22, top - 0.10, q) * uTorn.y * smoothstep(0.52, 0.78, hair) * 0.42; if (k > best.x) best = vec4(k, 0.45 + 0.4 * hair, 1.0, best.w); best.w = min(best.w, max(0.0, r - w)); }
+      }
       // Mist rolling outwards along the sea
-      if (uTorn.w > 0.0) { vec2 c = vec2(r - uRoll.x, p.y - uRoll.y * 0.30); float inner = smoothstep(uRoll.x * 0.2, uRoll.x, r); vec3 m = vec3(p.x, p.y * 1.2, p.z) / 120.0 - vec3(dir * uRoll.z, 0.0).xzy; float o = texture(uLumps, m).r * 0.56 + texture(uLumps, m * 2.6 + 0.2).r * 0.28 + (sharp ? texture(uLumps, m * 6.6).r : 0.5) * 0.16, high = uRoll.y * (0.10 + 1.35 * texture(uLumps, vec3(p.xz / 640.0, 0.8)).r);
-        float k = 1.0 - length(vec2(c.x / (c.x > 0.0 ? uRoll.y * 0.95 : max(uRoll.x * 0.72, uRoll.y)), max(c.y, 0.0) / high)) + (o - 0.64) * 2.5; k = clamp(k * 1.0, 0.0, 1.0) * uTorn.w * (1.0 - smoothstep(uCrest - 110.0, uCrest - 35.0, r)); /* it stays behind the great wave, instead of being cut off along the front of it */ if (k > best.x) best = vec4(k, o, 0.0, 0.0); best.w = min(best.w, max(0.0, max(r - uRoll.x - uRoll.y * 1.5, p.y - uRoll.y * 1.9))); }
+      if (uTorn.w > 0.0) { vec2 c = vec2(r - uRoll.x, p.y - uRoll.y * 0.30), h = vec2(c.x / (c.x > 0.0 ? uRoll.y * 0.95 : max(uRoll.x * 0.72, uRoll.y)), max(c.y, 0.0)); if (r < uCrest - 35.0 && length(vec2(h.x, h.y / (uRoll.y * 1.45))) < 1.9) { vec3 m = vec3(p.x, p.y * 1.2, p.z) / 120.0 - vec3(dir * uRoll.z, 0.0).xzy; float o = lump(m) * 0.56 + lump(m * 2.6 + 0.2) * 0.28 + (sharp ? lump(m * 6.6) : 0.5) * 0.16, high = uRoll.y * (0.10 + 1.35 * lump(vec3(p.xz / 640.0, 0.8)));
+        float k = 1.0 - length(vec2(h.x, h.y / high)) + (o - 0.64) * 2.5; k = clamp(k * 1.0, 0.0, 1.0) * uTorn.w * (1.0 - smoothstep(uCrest - 110.0, uCrest - 35.0, r)); /* it stays behind the great wave, instead of being cut off along the front of it */ if (k > best.x) best = vec4(k, o, 0.0, 0.0); }
+        best.w = min(best.w, max(0.0, max(r - uRoll.x - uRoll.y * 1.5, p.y - uRoll.y * 1.9))); }
       return best;
     }
     void main() {

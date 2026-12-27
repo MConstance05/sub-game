@@ -8,6 +8,12 @@ const MOST = { low: 0.6e6, medium: 1e6, high: 2.6e6 }; // pixels in the smaller 
 export function buildFor(renderer, inner, camera, to) { const was = renderer.getRenderTarget(); renderer.setRenderTarget(to); const done = renderer.compileAsync(inner, camera); renderer.setRenderTarget(was); return done; }
 export const coarseness = { quality: 'high', most: 0, share: 1, crowd: { deep: 0, smoke: 0 } }; // crowd: how much there is to draw, in columns of water at their thickest. More than one or two share the work between them. most: for trying out other numbers of pixels. share: less of them, for what is thin and blurred. The same for everything in a frame, since the picture is made anew when its size changes
 export const crowded = () => { const n = coarseness.crowd.deep + coarseness.crowd.smoke; return n < 1.7 ? 1 : n < 3 ? 0.6 : n < 4.5 ? 0.36 : 0.24; };
+// While only a strip of the screen is drawn (waterline.js), only the same strip of a smaller picture is worked out, and a few pixels round it
+const strip = new THREE.Vector4(), whole = new THREE.Vector2();
+export function sameStrip(renderer, to) {
+  to.scissorTest = renderer.getScissorTest(); if (!to.scissorTest) return;
+  renderer.getScissor(strip); renderer.getSize(whole); const k = to.height / whole.y, a = Math.max(0, Math.floor(strip.y * k) - 4), b = Math.min(to.height, Math.ceil((strip.y + strip.w) * k) + 4); to.scissor.set(0, a, to.width, b - a);
+}
 let target = null;
 const size = new THREE.Vector2(), was = new THREE.Color();
 
@@ -38,7 +44,7 @@ export function coarse(volume, geometry) {
     const k = Math.sqrt(crowded() * Math.min(1, coarseness.share * (coarseness.most || (MOST[coarseness.quality] ?? MOST.high)) / (size.x * size.y))), w = Math.max(2, Math.round(size.x * k)), h = Math.max(2, Math.round(size.y * k));
     if (target.width !== w || target.height !== h) target.setSize(w, h);
     const to = renderer.getRenderTarget(), auto = renderer.autoClear, alpha = renderer.getClearAlpha(); renderer.getClearColor(was);
-    renderer.setRenderTarget(target); renderer.setClearColor(0, 0); renderer.autoClear = true; renderer.render(inner, camera);
+    sameStrip(renderer, target); renderer.setRenderTarget(target); renderer.setClearColor(0, 0); renderer.autoClear = true; renderer.render(inner, camera);
     renderer.setClearColor(was, alpha); renderer.autoClear = auto; renderer.setRenderTarget(to);
   };
   show.userData.dispose = () => { volume.dispose(); show.material.dispose(); };

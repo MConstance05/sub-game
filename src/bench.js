@@ -15,7 +15,10 @@ const SALVO = [[3, 'Quiet'], [5, 'All leave the water'], [8, 'On their way'], [1
 const TORPEDOES = [[2, 'Quiet'], [8, 'First blasts'], [14, 'All of them'], [24, 'Spray falls'], [32, 'Waves']];
 // `hyper`: a hypersonic missile leaves, and later another submarine's comes down a little in front
 const FAST = [[2, 'Quiet'], [6, 'It climbs'], [12, 'It comes down'], [15, 'Another leaves'], [25, 'It comes down here']];
-const FIGHTS = { torpedoes: TORPEDOES, hyper: FAST, salvo: SALVO, strike: STRIKE, wreck: WRECK }, lasts = (show) => (FIGHTS[show] ?? PARTS).at(-1)[0];
+// `all`: everything the game has, at once: six submarines with their radar planes, helicopters and jets, three destroyers and four cargo ships, some of them
+// burning, the orbital ship at work, sixteen nuclear missiles, eight nuclear torpedoes, cruise missiles and hypersonics
+const ALL = [[4, 'Quiet'], [20, 'Aircraft, missiles, ships'], [31, 'Launches'], [45, 'First nuclear blasts'], [78, 'All of it'], [100, 'Smoke and waves']];
+const FIGHTS = { all: ALL, torpedoes: TORPEDOES, hyper: FAST, salvo: SALVO, strike: STRIKE, wreck: WRECK }, lasts = (show) => (FIGHTS[show] ?? PARTS).at(-1)[0];
 const yields = new MessageChannel(), waiting = []; // not slowed down in a tab that is out of sight, unlike a timer
 yields.port1.onmessage = () => waiting.shift()?.();
 export const breathe = () => new Promise((r) => { waiting.push(r); yields.port2.postMessage(0); });
@@ -23,9 +26,9 @@ const seeded = (q) => () => { q = (q * 16807) % 2147483647; return q / 214748364
 
 // Works the fight out beforehand: a list of [time, message] as the host would send them
 function script(game, show, map) {
-  const strike = show === 'strike', wreck = show === 'wreck', until = lasts(show), list = [], filler = new Filler(), conn = { open: true, send(m) { m = structuredClone(m); list.push([now, m.t === 's' ? filler.fill(m) : m]); }, close() {} }, room = new Room('BNCH', () => {}); let now = -1;
+  const all = show === 'all', strike = show === 'strike' || all, wreck = show === 'wreck', until = lasts(show), list = [], filler = new Filler(), conn = { open: true, send(m) { m = structuredClone(m); list.push([now, m.t === 's' ? filler.fill(m) : m]); }, close() {} }, room = new Room('BNCH', () => {}); let now = -1;
   room.add(conn, 'Bench'); const p = room.players[0];
-  if (map) room.handle(p, { t: 'map', map }); room.handle(p, { t: 'rules', rules: { ...START, ends: false, orbital: !strike && show !== 'hyper', ...((strike || wreck) && { full: true, loadout: { icbm: 8, deep: 8 } }) } }); room.handle(p, { t: 'start' });
+  if (map) room.handle(p, { t: 'map', map }); room.handle(p, { t: 'rules', rules: { ...START, ends: false, orbital: (all || !strike) && show !== 'hyper', ...(all && { bots: Array(6).fill('gunner'), warships: 3, cargo: 4 }), ...((strike || wreck) && { full: true, loadout: { icbm: 8, deep: 8, ...(all && { missile: 8, hyper: 4, anti: 6, sam: 8 }) } }) } }); room.handle(p, { t: 'start' });
   clearInterval(room.timer);
   const g = room.game, me = g.subs.get(p.id), others = [...g.subs.values()].filter((s) => s !== me), act = (o) => g.action(p.id, o), sink = others[1] ?? others[0];
   g.time = 0; Object.assign(me, { x: 0, z: 900, y: -60, orderY: -60, hdg: 0, v: 5, thr: 2 });
@@ -38,6 +41,14 @@ function script(game, show, map) {
     [31, () => g.nuclear({ x: 150, z: -350, owner: 'none', y: 0 }, -200)], [40, () => { me.y = me.orderY = -10; act({ a: 'icbm', x: -900, z: -900 }); }], [50, () => g.deepBlast({ x: 200, z: -300, to: -200, owner: 'none' })],
     [89, () => { g.orbital.pass = null; g.orbital.next = 1e9; g.orbital.shot = { at: g.time - 16, x: 0, z: -300, y: 0, sx: 0, sz: -300 }; }],
     [112, () => Object.assign(sink, { x: 120, z: 500, y: -30, orderY: -30 })], [113, () => g.strike(sink, 400, p.id, 'torpedo', 2, { x: 120, y: -30, z: 500 })], [122, () => { me.y = me.orderY = -120; }], [126, () => act({ a: 'ping' })]];
+  if (all) {
+    g.hurt = () => {}; // nobody goes down, so that all of it stays there to be drawn
+    const each = (f) => () => [me, ...others].forEach(f), ships = g.traffic.filter((q) => q.kind === 'ship');
+    others.forEach((o, i) => Object.assign(o, { x: Math.sin(i * 1.05) * 420, z: 500 - Math.cos(i * 1.05) * 420, y: -10, orderY: -10 })); ships.forEach((q, i) => Object.assign(q, { x: (i % 4) * 260 - 390, z: 330 - Math.floor(i / 4) * 330 }));
+    plan.push([2, each((s) => { s.mast = true; g.action(s.id, { a: 'awacs' }); })], [3, each((s, i) => g.action(s.id, { a: 'jet', x: i * 90 - 250, z: 300, load: 'air' }))], [4, each((s, i) => g.action(s.id, { a: 'heli', x: i * 110 - 300, z: 420 }))], [5, () => { for (const q of g.aircraft) { q.x *= 0.25; q.z *= 0.25; } }],
+      [6, () => { for (const q of ships) g.hitShip?.(q, { x: q.x, y: 4, z: q.z, k: 'missile' }, 30, 'none'); }], ...[8, 12, 16, 34, 40, 50].map((t) => [t, each((s, i) => g.fireMissile(s, { x: i * 80 - 240, z: 250 - (i % 3) * 200, depth: 5 }, i % 3 === 0))]), ...[36, 37.5, 39, 40.5, 52, 53.5, 55, 56.5].map((t, i) => [t, () => g.torpedoBlast({ x: (i % 4) * 230 - 345, y: [-30, -90, -150, -60][i % 4], z: 350 - Math.floor(i / 4) * 330, owner: 'none', nuke: true })]));
+    plan.sort((a, b) => a[0] - b[0]);
+  }
   for (let i = 0; i < 30 * until; i++) {
     now = i / 30;
     while (plan.length && plan[0][0] <= now) plan.shift()[1]();
@@ -59,8 +70,8 @@ export function takeOver(game, { fps = 60, show = null, map = null } = {}) {
   const view = { yaw: 0, pitch: -0.05, dist: 135 };
   return {
     real, view, get time() { return clock / 1000 - 1; },
-    next(before = () => {}) {
-      clock += 1000 / fps; const t = clock / 1000 - 1; let said = '';
+    next(before = () => {}, ms = 1000 / fps) {
+      clock += ms; const t = clock / 1000 - 1; let said = '';
       while (i < list.length && list[i][0] <= t) { const m = list[i++][1]; if (m.t === 'ev') said += ` ${m.ev.e}${typeof m.ev.k === 'string' ? `:${m.ev.k}` : ''}`; if (m.t !== 'roundEnd' && m.t !== 'matchEnd') game.onMessage(m); }
       Object.assign(game.stage.view, view, { side: t > 20 && t < 122 ? 1 : 0 }); game.play.scan = null; before(); game.frame(clock); return said;
     },
@@ -99,4 +110,21 @@ export async function run(game, { width = innerWidth, height = innerHeight, qual
   const slow = [...frames].sort((x, y) => y.all - x.all).slice(0, 14).map((f) => `${f.t.toFixed(2)} s  whole ${f.all.toFixed(1)}  cpu ${f.cpu.toFixed(1)}  gpu ${(f.gpu ?? 0).toFixed(1)} ${f.said}`).join('\n');
   show.textContent = `${width} x ${height}, ${stage.quality}${timer ? '' : ', no graphics card timer in this browser'}\n\n${table}\n\nSlowest frames\n${slow}`;
   return (window.benched = { rows, frames, text: show.textContent });
+}
+
+// The same fight at its real pace, drawn as in play: how many frames there are in a second, on average and for the slowest of them. The screen's
+// own rate is the most it can be, unless the browser was started without that limit
+export async function live(game, { quality, fight = null, map = null, until = lasts(fight), view = {} } = {}) {
+  if (quality) game.stage.setQuality(quality);
+  const b = takeOver(game, { show: fight, map }), frames = []; Object.assign(b.view, view); let last = 0;
+  await new Promise((done) => {
+    const step = () => { const now = b.real(), ms = last ? now - last : 16; last = now; const t = b.time, said = b.next(undefined, Math.min(100, ms)); frames.push({ t, ms, work: b.real() - now, said }); if (b.time < until) requestAnimationFrame(step); else done(); };
+    requestAnimationFrame(step);
+  });
+  b.stop(); frames.shift(); // the start of the round
+  const fps = (q) => { const ms = q.map((f) => f.ms), low = (k) => { const w = [...ms].sort((x, y) => y - x).slice(0, Math.max(1, Math.round(ms.length * k))); return 1000 / mean(w); }; return { fps: 1000 / mean(ms), low1: low(0.01), low01: low(0.001), worst: Math.max(...ms) }; };
+  let from = -1; const rows = (FIGHTS[fight] ?? PARTS).map(([to, name]) => { const q = frames.filter((f) => f.t >= from && f.t < to); from = to; return { name, ...fps(q) }; }), whole = { name: 'All of it together', ...fps(frames) };
+  const n = (v) => v.toFixed(0).padStart(9), text = [`${'Frames a second'.padEnd(28)}  average   1% low 0.1% low  worst ms`, ...[...rows, whole].map((r) => r.name.padEnd(28) + n(r.fps) + n(r.low1) + n(r.low01) + n(r.worst))].join('\n');
+  const slow = [...frames].sort((x, y) => y.ms - x.ms).slice(0, 10).map((f) => `${f.t.toFixed(2)} s  ${f.ms.toFixed(1)} ms  ${f.said}`).join('\n');
+  return (window.benched = { rows, whole, frames, text: `${text}\n\nSlowest frames\n${slow}` });
 }
