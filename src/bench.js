@@ -9,23 +9,25 @@ export const PARTS = [[4, 'Quiet, under water'], [20, 'Torpedoes and decoys'], [
 // `wreck`: the orbital ship searches, is hit by a nuclear missile and comes down
 const WRECK = [[3, 'Getting ready'], [34, 'Scan'], [58.5, 'Fall'], [69, 'Crash'], [85, 'Its smoke and wave']];
 const STRIKE = [[11, 'Getting ready'], [31, 'Launches'], [45, 'First blasts'], [60, 'More blasts'], [78, 'The last of them'], [100, 'Smoke and waves']];
-const FIGHTS = { strike: STRIKE, wreck: WRECK }, lasts = (show) => (FIGHTS[show] ?? PARTS).at(-1)[0];
+// `salvo`: sixteen cruise missiles leave one submarine together and come down a kilometre in front of it
+const SALVO = [[3, 'Quiet'], [5, 'All leave the water'], [8, 'On their way'], [14, 'Coming down']];
+const FIGHTS = { salvo: SALVO, strike: STRIKE, wreck: WRECK }, lasts = (show) => (FIGHTS[show] ?? PARTS).at(-1)[0];
 const yields = new MessageChannel(), waiting = []; // not slowed down in a tab that is out of sight, unlike a timer
 yields.port1.onmessage = () => waiting.shift()?.();
 export const breathe = () => new Promise((r) => { waiting.push(r); yields.port2.postMessage(0); });
 const seeded = (q) => () => { q = (q * 16807) % 2147483647; return q / 2147483647; };
 
 // Works the fight out beforehand: a list of [time, message] as the host would send them
-function script(game, show) {
+function script(game, show, map) {
   const strike = show === 'strike', wreck = show === 'wreck', until = lasts(show), list = [], filler = new Filler(), conn = { open: true, send(m) { m = structuredClone(m); list.push([now, m.t === 's' ? filler.fill(m) : m]); }, close() {} }, room = new Room('BNCH', () => {}); let now = -1;
   room.add(conn, 'Bench'); const p = room.players[0];
-  room.handle(p, { t: 'rules', rules: { ...START, ends: false, orbital: !strike, ...((strike || wreck) && { full: true, loadout: { icbm: 8, deep: 8 } }) } }); room.handle(p, { t: 'start' });
+  if (map) room.handle(p, { t: 'map', map }); room.handle(p, { t: 'rules', rules: { ...START, ends: false, orbital: !strike, ...((strike || wreck) && { full: true, loadout: { icbm: 8, deep: 8 } }) } }); room.handle(p, { t: 'start' });
   clearInterval(room.timer);
   const g = room.game, me = g.subs.get(p.id), others = [...g.subs.values()].filter((s) => s !== me), act = (o) => g.action(p.id, o), sink = others[1] ?? others[0];
   g.time = 0; Object.assign(me, { x: 0, z: 900, y: -60, orderY: -60, hdg: 0, v: 5, thr: 2 });
   const missile = (x, z, depth) => act({ a: 'missile', x, z, depth });
   const spots = []; for (let r = 700; r < 1700 && spots.length < 16; r += 60) for (const a of [-0.5, -0.2, 0.1, 0.4]) { const x = Math.sin(a + r) * r * 0.6, z = 900 - r; if (spots.length < 16 && g.terrain.heightAt(x, z) < -210) spots.push({ k: spots.length % 2 ? 'd' : 'n', x, z }); }
-  const plan = wreck ? [[0, () => { me.y = me.orderY = -10; g.orbital.next = 2; }], [20, () => { act({ a: 'icbm', ship: true }); me.bay.t = 39; }]] : strike ? [[0, () => { me.y = me.orderY = -10; }], [1, () => { act({ a: 'plan', shots: spots }); for (const b of [me.bay, ...me.bays]) b.t += 30; }]] : [[4, () => act({ a: 'ping' })], [7, () => act({ a: 'torpedo', hdg: 0.05, depth: 60 })], [8, () => act({ a: 'torpedo', hdg: -0.05, depth: 60 })], [9, () => act({ a: 'torpedo', hdg: 0.1, depth: 60, lock: others[0]?.id })],
+  const plan = show === 'salvo' ? [[0, () => { me.y = me.orderY = -10; }], [2, () => { for (let i = 0; i < 16; i++) { Object.assign(me, { missiles: 1, missileCd: 0 }); missile((i % 4) * 130 - 195, -100 - Math.floor(i / 4) * 110, 5); } }]] : wreck ? [[0, () => { me.y = me.orderY = -10; g.orbital.next = 2; }], [20, () => { act({ a: 'icbm', ship: true }); me.bay.t = 39; }]] : strike ? [[0, () => { me.y = me.orderY = -10; }], [1, () => { act({ a: 'plan', shots: spots }); for (const b of [me.bay, ...me.bays]) b.t += 30; }]] : [[4, () => act({ a: 'ping' })], [7, () => act({ a: 'torpedo', hdg: 0.05, depth: 60 })], [8, () => act({ a: 'torpedo', hdg: -0.05, depth: 60 })], [9, () => act({ a: 'torpedo', hdg: 0.1, depth: 60, lock: others[0]?.id })],
     [13, () => act({ a: 'decoy' })], [16, () => act({ a: 'mine' })], [17, () => act({ a: 'scan' })], [20, () => { me.y = me.orderY = -6; }],
     [22, () => missile(150, -200, 10)], [24.2, () => missile(-150, -200, 40)], [26.4, () => missile(0, -100, 10)], [28.6, () => missile(150, -250, 10)], [30, () => act({ a: 'rockets', x: 300, z: 0 })],
     [31, () => g.nuclear({ x: 150, z: -350, owner: 'none', y: 0 }, -200)], [40, () => { me.y = me.orderY = -10; act({ a: 'icbm', x: -900, z: -900 }); }], [50, () => g.deepBlast({ x: 200, z: -300, to: -200, owner: 'none' })],
@@ -44,9 +46,9 @@ function script(game, show) {
 }
 
 // Puts the game in the hands of the script. Returns next(), which draws one more frame, and the clock
-export function takeOver(game, { fps = 60, show = null } = {}) {
+export function takeOver(game, { fps = 60, show = null, map = null } = {}) {
   const chance = Math.random, real = performance.now.bind(performance); let clock = 1000, i = 0;
-  Math.random = seeded(7); const list = script(game, show); Math.random = seeded(11);
+  Math.random = seeded(7); const list = script(game, show, map); Math.random = seeded(11);
   game.pauseLoop(); game.playAs({ send() {}, close() {}, alone: true, started: true, isHost: true });
   performance.now = () => clock;
   const view = { yaw: 0, pitch: -0.05, dist: 135 };
@@ -64,11 +66,11 @@ export function takeOver(game, { fps = 60, show = null } = {}) {
 const at = (list, k) => { const q = [...list].sort((a, b) => a - b); return q[Math.min(q.length - 1, Math.floor(q.length * k))] ?? 0; };
 const mean = (q) => q.reduce((a, b) => a + b, 0) / (q.length || 1);
 
-export async function run(game, { width = innerWidth, height = innerHeight, quality, fight = null, until = lasts(fight), view = {} } = {}) {
+export async function run(game, { width = innerWidth, height = innerHeight, quality, fight = null, map = null, until = lasts(fight), view = {} } = {}) {
   const { stage } = game, gl = stage.renderer.getContext(), timer = gl.getExtension('EXT_disjoint_timer_query_webgl2'), show = Object.assign(document.createElement('pre'), { style: 'position:fixed;inset:0;margin:0;padding:24px;z-index:99;background:#071318;color:#cfe3e8;font:14px/1.5 monospace;overflow:auto' });
   document.body.append(show); show.textContent = 'Working out the fight…'; await breathe();
   if (quality) stage.setQuality(quality);
-  const b = takeOver(game, { show: fight }); Object.assign(b.view, view); stage.renderer.setSize(width, height, false); stage.camera.aspect = width / height; stage.camera.updateProjectionMatrix(); stage.resize = () => {};
+  const b = takeOver(game, { show: fight, map }); Object.assign(b.view, view); stage.renderer.setSize(width, height, false); stage.camera.aspect = width / height; stage.camera.updateProjectionMatrix(); stage.resize = () => {};
   const frames = [], open = [];
   const collect = async () => {
     while (open.length) {
