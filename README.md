@@ -59,7 +59,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 
 ### The guide
 
-The guide on the main menu shows every ship, aircraft and weapon as a live 3D model that you can turn and zoom, with what it is for and how to counter it. It is also in the lobby, and on the Esc menu during a match, where it shows only the text.
+The guide on the main menu shows every ship, aircraft and weapon as a live 3D model that you can turn and zoom, with what it is for and how to counter it. "In action" shows it in the sea or the sky with its flames and wakes, "Model only" shows the bare model on grey. It is also in the lobby, and on the Esc menu during a match, where it shows only the text.
 
 ### Your own match
 
