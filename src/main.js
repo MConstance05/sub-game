@@ -16,7 +16,7 @@ import { createFlight, WHY } from './fly.js';
 import { WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, needleTime, WIRE, MINE, COVER, SATELLITE, SUB, PLUNGE, TORPEDO, DECOY, MISSILE, PLAN, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, sweepsOf, DAY, ORBITAL, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
 import { USUAL } from './sim/maps.js';
-import { mapPick, mapRow, onMap, lengths } from './ui/mappick.js';
+import { mapPick, mapRow, onMap, floorPick, floorRow, onFloor, lengths } from './ui/mappick.js';
 import { Session } from './net/session.js';
 import { crewHtml, goHtml } from './ui/lobby.js';
 import { remembered, hosting, forget, isUsual, orders, WINS } from './ui/remember.js';
@@ -110,7 +110,7 @@ function menu(error) {
       <div class="join"><label>Room code<input id="code" maxlength="4" autocomplete="off" spellcheck="false"></label><button name="join">Join</button></div>
       <button type="button" class="wide" id="create">Create a custom match</button>
       <button type="button" class="quiet" id="alone">Practise alone</button>
-      ${mapPick(settings.map)}<fieldset class="pick" aria-label="Enemies in practice"><label><input type="radio" name="ffa" value="" ${settings.ffa ? '' : 'checked'}><span>Enemies hunt only you</span></label><label><input type="radio" name="ffa" value="1" ${settings.ffa ? 'checked' : ''}><span>Every sub for itself</span></label></fieldset>
+      ${mapPick(settings.map)}${floorRow(settings.layout, true)}<fieldset class="pick" aria-label="Enemies in practice"><label><input type="radio" name="ffa" value="" ${settings.ffa ? '' : 'checked'}><span>Enemies hunt only you</span></label><label><input type="radio" name="ffa" value="1" ${settings.ffa ? 'checked' : ''}><span>Every sub for itself</span></label></fieldset>
       <label class="check war"><input type="checkbox" id="war" ${settings.war ? 'checked' : ''}>A destroyer patrols the surface and hunts everyone</label>`}
     </form>
   </main>`);
@@ -118,7 +118,7 @@ function menu(error) {
   $('#go').onsubmit = (e) => { e.preventDefault(); const c = code || $('#code').value.trim(); if (c.length === 4) join(c, name()); else $('#code').focus(); };
   if ($('#host')) $('#host').onclick = () => host(name());
   if ($('#war')) $('#war').onchange = (e) => { settings.war = e.target.checked; save(); };
-  onMap(keepMap);
+  onMap(keepMap); onFloor(keepFloor);
   for (const r of document.querySelectorAll('.pick:not(.mappick) input')) r.onchange = () => { settings.ffa = !!r.value; save(); };
   if ($('#create')) $('#create').onclick = () => { name(); creator('menu'); };
   if ($('#alone')) $('#alone').onclick = () => host(name(), true);
@@ -140,7 +140,7 @@ function creator(from) {
       <div class="row"><div>Destroyers<small>Run by the computer, they hunt everyone</small></div>${step('warships', r.warships, MOST.warships, 'Destroyers')}</div>
       <div class="row"><div>Cargo ships</div>${step('cargo', r.cargo, MOST.cargo, 'Cargo ships')}</div></section>
     <section><h3>The match</h3>
-      ${from === 'menu' ? `<div class="row"><div>Map</div>${mapPick(settings.map)}</div>` : ''}
+      ${from === 'menu' ? `<div class="row"><div>Map</div>${mapPick(settings.map)}</div><div class="row"><div>Sea floor</div>${floorPick(settings.layout)}</div>` : ''}
       <div class="row"><div>When a sub is sunk</div>${pick('ends', r.ends ? '1' : '0', [['1', 'Out for the round'], ['0', 'Comes back']])}</div>
       ${r.ends && from === 'menu' ? `<div class="row"><div>Rounds to win</div>${pick('wins', String(settings.wins), [['1', '1'], ['2', '2'], ['3', '3']])}</div>` : ''}
       ${r.ends ? `<div class="row"><div>Round length<small id="lengthnote"></small></div><div class="length"><input type="range" id="length" min="${ROUND.least}" max="${ROUND.most + 1}" step="1" aria-label="Round length in minutes" value="${r.minutes === UNLIMITED ? ROUND.most + 1 : r.minutes}"><b></b></div></div>
@@ -167,7 +167,7 @@ function creator(from) {
   if (length) { length.oninput = () => { const n = Number(length.value); settings.custom = cleanRules({ ...settings.custom, minutes: n > ROUND.most ? UNLIMITED : n }); save(); showLength(); }; showLength(); }
   const showRacks = () => { onRacks(settings.custom.limited && !settings.custom.full && tubesUsed(settings.custom), settings.custom.off); if (settings.custom.full) onLoadout(); }; showRacks();
   $('#all').onclick = () => change({ off: settings.custom.off.length ? [] : WEAPONS.map(([k]) => k) });
-  onMap(keepMap);
+  onMap(keepMap); onFloor(keepFloor);
   if ($('#solo')) $('#solo').onclick = () => { creating = null; host(settings.name, true, true); };
   if ($('#room')) $('#room').onclick = () => { creating = null; host(settings.name, false, true); };
   if ($('#back')) $('#back').onclick = () => menu();
@@ -211,6 +211,7 @@ function onRacks(on, off, then) {
 
 // The map this player last chose, for the next match they host or play alone
 function keepMap(map) { settings.map = map; save(); }
+function keepFloor(layout) { settings.layout = layout; save(); }
 
 function newSession() {
   session?.close();
@@ -232,7 +233,7 @@ function host(name, alone = false, custom = false) {
 function startAlone() {
   session.started = true;
   if (session.custom) { session.send({ t: 'rules', rules: settings.custom }); session.send({ t: 'wins', n: settings.wins }); }
-  session.send({ t: 'map', map: settings.map }); session.send({ t: 'racks', racks: settings.racks }); session.send({ t: 'start', ffa: settings.ffa, war: settings.war });
+  session.send({ t: 'map', map: settings.map }); session.send({ t: 'layout', layout: settings.layout }); session.send({ t: 'racks', racks: settings.racks }); session.send({ t: 'start', ffa: settings.ffa, war: settings.war });
 }
 function resultHtml() {
   if (!result) return ''; const w = result.winner, title = w === 'bots' ? 'The enemy submarines win the match' : w === 'players' ? (result.players.filter((p) => !p.bot).length > 1 ? 'Your side wins the match' : 'You win the match') : w ? `${esc(result.name)} wins the match` : 'The match is a draw';
@@ -261,7 +262,7 @@ function leave() {
 }
 
 // Most of the lobby only changes with the match itself. When it is only about who is here and who is ready, just that is drawn again
-function lobbyKey() { return JSON.stringify([lobby.code, lobby.host, lobby.rev, lobby.rules, lobby.wins, lobby.limited, lobby.war, lobby.map, result]); }
+function lobbyKey() { return JSON.stringify([lobby.code, lobby.host, lobby.rev, lobby.rules, lobby.wins, lobby.limited, lobby.war, lobby.map, lobby.layout, result]); }
 function lobbyLive() {
   const go = $('#go-live'), few = lobby.players.length < 2 && !lobby.rules?.bots.length, held = go.contains(document.activeElement);
   $('#crew').innerHTML = crewHtml(lobby, meId);
@@ -289,6 +290,7 @@ function lobbyScreen() {
     <ul class="crew" id="crew"></ul>
     <div class="command"><span>Match</span>${isHost ? `<fieldset class="pick kind" aria-label="Match">${[['', 'Standard'], ['1', 'Custom']].map(([v, t]) => `<label><input type="radio" name="kind" value="${v}" ${!!custom === !!v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>` : `<b>${custom ? 'Custom' : 'Standard'}</b>`}</div>
     ${mapRow(lobby.map, isHost)}
+    ${floorRow(lobby.layout, isHost)}
     ${custom ? `<ul class="rules">${describe(custom).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${isHost ? '<button class="wide" id="edit">Change the match</button>' : ''}` : ''}
     ${custom && !custom.ends ? '' : '<div class="wins"><span>Rounds to win</span>'}${custom && !custom.ends ? '' : [1, 2, 3].map((k) => `<button data-n="${k}" ${isHost ? '' : 'disabled'} class="${k === lobby.wins ? 'on' : ''}">${k}</button>`).join('') + '</div>'}
     ${tubesUsed(custom) && !custom?.full ? `<div class="command"><span>Torpedoes</span>${isHost ? `<fieldset class="pick limit" aria-label="Torpedoes">${LIMITS.map(([v, t]) => `<label><input type="radio" name="limit" value="${v}" ${lobby.limited === (v === '1') ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>` : `<b>${lobby.limited ? 'Limited' : 'Unlimited'}</b>`}</div>` : ''}
@@ -301,6 +303,7 @@ function lobbyScreen() {
   </main>`);
   screen.querySelector('.lobby').dataset.key = key; screen.querySelector('.lobby details').open = open; screen.scrollTop = top; lobbyLive();
   onMap((map) => { keepMap(map); session.send({ t: 'map', map }); });
+  onFloor((layout) => { keepFloor(layout); session.send({ t: 'layout', layout }); });
   onRacks(lobby.limited && tubesUsed(custom), custom?.off, () => { session.send({ t: 'racks', racks: settings.racks }); lobbyLive(); });
   for (const b of screen.querySelectorAll('.limit input')) b.onchange = () => { const on = b.value === '1'; if (custom) settings.custom.limited = on; else settings.limited = on; save(); session.send({ t: 'limit', on }); };
   for (const b of screen.querySelectorAll('.kind input')) b.onchange = () => { settings.kind = b.value ? 'custom' : 'standard'; save(); session.send({ t: 'rules', rules: b.value ? settings.custom : null }); };
@@ -407,7 +410,7 @@ function whenReady(then) {
   const watch = setInterval(() => { if (!stage?.warm) return; stage.hurry = true; loading.set(stage.warm.progress); if (stage.warm.ready) { clearInterval(watch); covered = stage.hurry = false; loading.done(); then?.(); } }, 60);
 }
 // The match is on another map than the last one
-function useMap(map) { if (terrain.use(map)) { stage.newMap(); hud.newMap(); } }
+function useMap(map, layout) { if (terrain.use(map, layout)) { stage.newMap(); hud.newMap(); berth(); } }
 function startRound(m) {
   if (!stage.warm.ready && !covered) whenReady();
   const first = !round;
@@ -416,7 +419,7 @@ function startRound(m) {
   if (m.loadout) round.off = [...(m.off ?? []), ...emptyOf(m.loadout), ...(m.loadout.icbm === 0 ? ['surface'] : []), ...(m.loadout.deep === 0 ? ['deep'] : [])]; // what nobody carries is not on the bar either
   hud.bar(round.off ?? []); hud.toggleDeck(settings.deck); hud.plan = freshPlan();
   result = null;
-  useMap(m.map); interp.reset(); stage.clear();
+  useMap(m.map, m.layout); interp.reset(); stage.clear();
   Object.assign(play, { lock: null, suggest: null, chase: null, kill: null, scan: null, contacts: new Map(), lines: new Map(), names: new Map(), heardAt: new Map(), sunk: new Set(), dead: 0, watch: 0, sent: '', banner: null, fresh: true, thr: 2, skipped: 0, spy: 0, dthr: null, ready: 9 }); // numbers of torpedoes and drones start again from 1
   hudEl.hidden = false;
   hud.clearNotes(); hud.resize();
@@ -1355,6 +1358,11 @@ function idleFrame(dt) {
   hear({ on: false });
 }
 const idleState = { now: 0, me: { x: -60, y: -SUB.surfaceDepth, z: 330, h: -0.9, p: 0, r: 0, v: 7, vy: 0, rud: 0, alive: true }, c: [], tp: [], ml: [], dc: [], mn: [] };
+// The nearest place to where it usually lies with water all round it: on another map there may be an island there
+function berth() {
+  const deep = (x, z) => { for (let a = 0; a < 6.28; a += 0.5) if (terrain.heightAt(x + Math.sin(a) * 170, z + Math.cos(a) * 170) > -30) return false; return terrain.heightAt(x, z) < -40; };
+  for (let r = 0; r < 900; r += 40) for (let a = 0; a < 6.28; a += 0.4) { const x = -60 + Math.sin(a) * r, z = 330 + Math.cos(a) * r; if (deep(x, z)) { idleState.me.x = x; idleState.me.z = z; return; } }
+}
 
 // Tell the sound where you are listening from: the camera, wherever it is looking
 const facing = new THREE.Vector3();

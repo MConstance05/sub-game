@@ -2,38 +2,9 @@
 // and for the visible mesh, so what you see is what you hit.
 import { WORLD, clamp } from './constants.js';
 import { MAPS, USUAL, cleanMap } from './maps.js';
-
-function hash(ix, iz, seed) {
-  let h = Math.imul(ix, 374761393) ^ Math.imul(iz, 668265263) ^ Math.imul(seed, 1274126177);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
-}
-const smooth = (t) => t * t * t * (t * (t * 6 - 15) + 10);
-
-export function noise2(x, z, seed) {
-  const ix = Math.floor(x), iz = Math.floor(z);
-  const u = smooth(x - ix), v = smooth(z - iz);
-  const a = hash(ix, iz, seed), b = hash(ix + 1, iz, seed);
-  const c = hash(ix, iz + 1, seed), d = hash(ix + 1, iz + 1, seed);
-  return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1;
-}
-function fbm(x, z, seed, octaves) {
-  let sum = 0, amp = 0.5, f = 1;
-  for (let i = 0; i < octaves; i++) {
-    sum += amp * noise2(x * f, z * f, seed + i * 17);
-    f *= 2.03; amp *= 0.5;
-  }
-  return sum;
-}
-function ridged(x, z, seed, octaves) {
-  let sum = 0, amp = 0.5, f = 1;
-  for (let i = 0; i < octaves; i++) {
-    const n = 1 - Math.abs(noise2(x * f, z * f, seed + i * 31));
-    sum += amp * n * n;
-    f *= 2.07; amp *= 0.5;
-  }
-  return sum;
-}
+import { LAYOUTS } from './layouts.js';
+import { fbm, ridged } from './noise.js';
+import { shapeLand } from './landform.js';
 
 function polylineDistance(line, x, z) {
   let best = Infinity;
@@ -77,7 +48,7 @@ function rawHeight(x, z, { islands, seamounts, canyons, shift: [sx, sz] }) {
 // The sea floor of a match. use() changes it to another map, and WORLD with it. Everybody keeps the same object, so whoever holds it sees the
 // new ground at once. Only what was made from it, such as meshes and charts, has to be made again
 export function buildTerrain(map = USUAL) {
-  let data, n, size, half, last;
+  let data, n, size, half, last; const made = new Map(); // floors already worked out, so that coming back to one takes no time
   const heightAt = (x, z) => {
     const fx = clamp((x + half) / size, 0, last), fz = clamp((z + half) / size, 0, last);
     const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * n + i;
@@ -94,14 +65,16 @@ export function buildTerrain(map = USUAL) {
     return false;
   };
   const terrain = {
-    map: null, heightAt, lineBlocked,
+    map: null, layout: null, heightAt, lineBlocked,
     // Returns whether the ground is new
-    use(name) {
-      const key = cleanMap(name), { world, land } = MAPS[key]; Object.assign(WORLD, world);
-      if (key === terrain.map) return false;
-      n = world.cells + 1; half = world.half; size = (half * 2) / world.cells; last = world.cells - 0.001; data = new Float32Array(n * n);
-      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) data[j * n + i] = rawHeight(i * size - half, j * size - half, land);
-      Object.assign(terrain, { map: key, data, n, size }); return true;
+    use(name, kind = 'classic') {
+      const key = cleanMap(name), layout = Object.hasOwn(LAYOUTS, kind) ? kind : 'classic', land = LAYOUTS[layout].land[key], { world } = MAPS[key]; Object.assign(WORLD, world);
+      if (key === terrain.map && layout === terrain.layout) return false;
+      n = world.cells + 1; half = world.half; size = (half * 2) / world.cells; last = world.cells - 0.001; data = made.get(key + layout); if (data) made.delete(key + layout);
+      else if (land.trenches) data = shapeLand(land, n, size, half);
+      else { data = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) data[j * n + i] = rawHeight(i * size - half, j * size - half, land); }
+      made.set(key + layout, data); if (made.size > 6) made.delete(made.keys().next().value);
+      Object.assign(terrain, { map: key, layout, data, n, size }); return true;
     },
   };
   terrain.use(map);

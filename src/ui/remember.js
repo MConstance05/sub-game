@@ -3,6 +3,7 @@
 import { RACKS, cleanRacks } from '../sim/constants.js';
 import { START, cleanRules } from '../sim/rules.js';
 import { USUAL, cleanMap } from '../sim/maps.js';
+import { RANDOM, cleanLayout } from '../sim/layouts.js';
 
 export const WINS = { standard: 2, custom: 1 }; // rounds to win, unless the host picks something else
 // Settings of the room that stand by themselves: the default, what makes something stored sensible, and the message that tells the room.
@@ -11,6 +12,7 @@ const PLAIN = {
   limited: [false, (v) => v === true, (on) => ({ t: 'limit', on })],
   war: [true, (v) => v !== false, (on) => ({ t: 'war', on })],
   map: [USUAL, cleanMap, (map) => ({ t: 'map', map })],
+  layout: [RANDOM, cleanLayout, (layout) => ({ t: 'layout', layout })],
 };
 const plain = (f) => Object.fromEntries(Object.entries(PLAIN).map(([k, how]) => [k, f(k, how)]));
 const usual = () => ({ kind: 'standard', wins: WINS.standard, ...plain((k, [or]) => or), racks: [...RACKS.usual], custom: cleanRules(START) });
