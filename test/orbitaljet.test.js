@@ -22,13 +22,13 @@ function set({ seed = 5, load = null, orbital = true } = {}) {
 // A player's jet under the ship with its nose at the lamps
 function under(o, y = 1200) { o.still = true; o.hold(); const e = eyeOf(o.ship), q = Object.assign(o.jet, { x: e.x, z: e.z + 600, y, hdg: 0, v: 200, state: 'on' }); q.pitch = Math.atan2(e.y - y, 600); o.g.action('a', { a: 'jetFly', on: true }); o.stick = { f: 0, s: 0, u: 0, h: 0, p: 1.2, g: 0 }; q.hdg = Math.atan2(e.x - q.x, q.z - e.z); return q; }
 
-test('a hit stops its scanning for 30 seconds, and it scans again after', () => {
+test('a hit stops its scanning for 45 seconds, and it scans again after', () => {
   const o = set(); o.run(200, () => !o.ship.pass); assert.ok(o.ship.pass, 'it scans'); assert.ok(blindShip(o.g, 'a', 'jet')); assert.equal(o.ship.pass, null, 'the light goes out at once'); const t = o.g.time;
   o.run(ORBITAL.blind - 0.2, () => { assert.equal(o.ship.pass, null); }); assert.ok(o.ship.blind); assert.equal(o.has('orbitBack').length, 0); assert.ok(!o.ship.wreck, 'it stays up');
   o.run(20, () => !o.ship.pass); assert.ok(o.ship.pass, 'it scans again'); assert.ok(o.ship.pass.at >= t + ORBITAL.blind); assert.equal(o.has('orbitBack').length, 1);
 });
-test('a second hit starts the 30 seconds again and does not add to them', () => {
-  const o = set(); o.run(20); blindShip(o.g, 'a', 'jet'); o.run(10); const t = o.g.time; blindShip(o.g, 'b', 'hyper'); assert.ok(Math.abs(o.ship.blind.to - t - ORBITAL.blind) < 0.01); o.run(31); assert.equal(o.ship.blind, null); assert.equal(o.has('orbitBack').length, 1);
+test('a second hit starts the 45 seconds again and does not add to them', () => {
+  const o = set(); o.run(20); blindShip(o.g, 'a', 'jet'); o.run(10); const t = o.g.time; blindShip(o.g, 'b', 'hyper'); assert.ok(Math.abs(o.ship.blind.to - t - ORBITAL.blind) < 0.01); o.run(ORBITAL.blind + 1); assert.equal(o.ship.blind, null); assert.equal(o.has('orbitBack').length, 1);
 });
 test('there is nothing to put out in a match without the ship', () => { const o = set({ orbital: false }); assert.equal(blindShip(o.g, 'a', 'jet'), false); });
 test('a missile it has already sent for somebody still comes down', () => {

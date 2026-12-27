@@ -260,7 +260,7 @@ export const ORBITAL = { high: 3000, sees: 80, width: 34, first: 40, gap: 5, res
   climb: 14, meets: [8.2, 10.6, 12.8], dart: 2, saved: 0.6, down: 24, astray: [450, 1000], crash: 0.72,
   // Its next pass is settled `lead` seconds before it starts, and whoever has a radar plane sees it from then on. A smaller missile that hits the lamps its light comes from (`eye`: metres below
   // its middle, and ahead of it) puts the light out for `blind` seconds. It shoots at a missile from a jet twice, at `parry` of its way, and stops as many of them as of the nukes
-  lead: 10, blind: 30, eye: [152, 143], parry: [0.55, 0.82],
+  lead: 10, blind: 45, eye: [152, 143], parry: [0.55, 0.82],
   dash: 0.8 }; // a hypersonic is too fast for more than one try, at this share of its flight. It is stopped as seldom as by an anti-missile missile (HYPER.caught)
 // The canister launcher: 24 tubes on a lift under two deck doors. It only works on the surface, and empties half its tubes in
 // one volley, a canister every `every` seconds. A charge throws each one out; it has no motor, so it flies a plain arc.
