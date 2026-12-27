@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';
-import { DEEPNUKE, DEEPWAVE, ICBM, WARSHIP, deepDamage, surfacesAfter, shipWaveDamage } from '../src/sim/constants.js';
+import { DEEPNUKE, DEEPWAVE, ICBM, WARSHIP, deepDamage, surfacesAfter, surfaceShare, shipWaveDamage } from '../src/sim/constants.js';
 
 const sea = (deep) => ({ heightAt: () => -deep, lineBlocked: () => false });
 function duel({ deep = 420, at = 0, depth = 200, ground, ...more } = {}) {
@@ -34,8 +34,12 @@ test('it breaks out at the surface when the picture does, and its wave damages s
   const t = duel({ at: 1500, depth: 30, deep: 300 }), ship = (id, x) => { const q = { id, kind: 'ship', x, y: 0, z: -500, hdg: 0, v: 0, pitch: 0, roll: 0, hull: 100, leaks: [0, 0, 0, 0, 0, 0], holds: [0, 0, 0, 0, 0, 0], hits: [], lean: 0, fire: 0, cut: null, noise: 0, known: new Map(), shown: new Map() }; return q; };
   const all = [ship(901, 60), ship(902, 200), ship(903, 700)]; fire(t); const seen = []; let first = null;
   for (let i = 0; i < 30 * 45; i++) { t.g.time += 1 / 30; t.g.traffic = all; for (const w of t.g.greats) t.g.moveGreat(w, 1 / 30); for (const { ev } of t.g.takeEvents()) { seen.push(ev); if (ev.e === 'shipHit') first ??= i / 30; } }
-  assert.equal(all[0].hull, 0); assert.ok(all[1].hull > 30 && all[1].hull < 75, `${all[1].hull}`); assert.equal(all[2].hull, 100);
+  const share = surfaceShare(-286); for (const i of [0, 1]) { const lost = 100 - all[i].hull; assert.ok(lost > 1 && lost <= 100 * share + 1, `${lost}`); } assert.ok(all[0].hull < all[1].hull); assert.equal(all[2].hull, 100);
   assert.equal(seen.filter((e) => e.e === 'shipHit' && e.k === 'tide').length, 2); assert.ok(first > surfacesAfter(-286, -300) && first < surfacesAfter(-286, -300) + 4, `${first}`);
+});
+test('the deeper it goes off, the less of it reaches the surface', () => {
+  for (const y of [-5, -30, -50]) assert.equal(surfaceShare(y), 1); let last = 1; for (let y = -60; y >= -340; y -= 20) { const now = surfaceShare(y); assert.ok(now < last, `${y}: ${now}`); last = now; }
+  assert.ok(surfaceShare(-350) < 0.06 && surfaceShare(-440) > 0);
 });
 test('the wave strikes a boat on the surface nearby, and only rocks one further off', () => {
   const near = duel({ at: 200, depth: 4, deep: 300 }); fire(near); const before = near.b.hull; near.run(30); assert.ok(near.b.hull < before - 8, `${near.b.hull}`);

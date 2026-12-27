@@ -49,7 +49,7 @@ const target = new THREE.WebGLRenderTarget(8, 8, { count: 2, type: THREE.HalfFlo
 export const waveUniforms = {
   uWaves: { value: 0 }, // how many
   uWaveAt: { value: Array.from({ length: WAVES }, () => new THREE.Vector4()) }, // where and when each began, and its size: 0 for a great wave
-  uWaveTo: { value: Array.from({ length: WAVES }, () => new THREE.Vector2()) }, // its place in uFields, 1 if islands are in its way, 2 for what a shore threw back
+  uWaveTo: { value: Array.from({ length: WAVES }, () => new THREE.Vector3()) }, // its place in uFields, 1 if islands are in its way, 2 for what a shore threw back, and how strong it is: less than 1 from deep down
   uFields: { value: fields }, uSea: { value: target.textures[0] }, uCrests: { value: target.textures[1] },
   uSeaSpan: { value: new THREE.Vector4(9800, 7200, 6.4, 0) }, // width of the map and of the terrain, metres to a pixel
 };
@@ -58,19 +58,19 @@ export const useTerrain = (t) => { terrain = t; };
 export const waves = () => list;
 export const rolling = () => greats > 0; // whether a great wave is under way
 export const crestOf = (w, t) => (w.size ? TIDE.from + TIDE.speed * (t - w.t0) : GREAT.from + GREAT.speed * (t - w.t0));
-export const wayOf = (w, x, z) => wayTo(w.field, w.x, w.z, x, z);
-function start(x, z, size, age) {
+export const wayOf = (w, x, z) => { const o = wayTo(w.field, w.x, w.z, x, z); o.k *= w.much; return o; };
+function start(x, z, size, age, much) {
   if (!free.length) drop(list.filter((w) => !w.of).reduce((a, b) => (b.end < a.end ? b : a))); // the one that is nearly over makes room
   const t0 = shared.uTime.value - age, field = terrain ? waveField(terrain, x, z) : null;
-  list.push({ n: order++, x, z, size, t0, slot: free.pop(), field, sent: false, end: t0 + (size ? (TIDE.reach * size - TIDE.from) / TIDE.speed : (GREAT.reach - GREAT.from) / GREAT.speed) }); tell();
+  list.push({ n: order++, x, z, size, much, t0, slot: free.pop(), field, sent: false, end: t0 + (size ? (TIDE.reach * size - TIDE.from) / TIDE.speed : (GREAT.reach - GREAT.from) / GREAT.speed) }); tell();
 }
 const drop = (w) => { list.splice(list.indexOf(w), 1); (w.of ? spare : free).push(w.slot); const back = list.find((q) => q.of === w); if (back) drop(back); };
 function tell() {
   const u = waveUniforms; u.uWaves.value = list.length; greats = 0;
-  list.forEach((w, i) => { u.uWaveAt.value[i].set(w.x, w.z, w.t0, w.size); u.uWaveTo.value[i].set(w.slot, w.sent ? (w.of ? 2 : 1) : 0); if (!w.size) greats++; });
+  list.forEach((w, i) => { u.uWaveAt.value[i].set(w.x, w.z, w.t0, w.size); u.uWaveTo.value[i].set(w.slot, w.sent ? (w.of ? 2 : 1) : 0, w.much); if (!w.size) greats++; });
 }
-export const startTide = (x, z, size = 1, age = 0) => start(x, z, size, age);
-export const startGreat = (x, z, age = 0) => start(x, z, 0, age);
+export const startTide = (x, z, size = 1, age = 0, much = 1) => start(x, z, size, age, much);
+export const startGreat = (x, z, age = 0, much = 1) => start(x, z, 0, age, much);
 export function clearWaves() { while (list.length) drop(list[0]); tell(); }
 
 // Every place on a shore, once, at the moment the wave runs into it: [metres the wave has come, x, z, how much of it is left, the way it runs there, 0 for a beach to 1 for a cliff]
@@ -95,7 +95,7 @@ const sum = { h: 0, g: 0, x: 0, z: 0 };
 function swellRaw(x, z, t) {
   let most = 0, up = 0, down = 0, gMost = 0, gUp = 0, gDown = 0, px = 0, pz = 0, pMost = 0, pUp = 0, c1 = 0, c2 = 0, cMost = 0;
   for (const w of list) {
-    const age = t - w.t0; if (age <= 0 || t > w.end) continue; const o = wayTo(w.field, w.x, w.z, x, z); let h;
+    const age = t - w.t0; if (age <= 0 || t > w.end) continue; const o = wayOf(w, x, z); let h;
     if (w.size) h = tideAt(o.r, age, w.size) * o.k;
     else { const g = greatRaw(o.r, Math.atan2(z - w.z, x - w.x), age), p = g.push * o.k; h = g.h * o.k; gMost = Math.max(gMost, h); if (h > 0) gUp += h; else gDown += h; px += o.x * p; pz += o.z * p; pUp += p; pMost = Math.max(pMost, p); }
     most = Math.max(most, h); if (h > 0) up += h; else down += h;
@@ -115,9 +115,9 @@ export function greatAt(x, z, t) {
 }
 
 // ---- the map ----------------------------------------------------------------
-const LIST_GLSL = `const int WAVES = ${WAVES}; uniform int uWaves; uniform vec4 uWaveAt[WAVES], uSeaSpan; uniform vec2 uWaveTo[WAVES]; uniform highp sampler2DArray uFields;
+const LIST_GLSL = `const int WAVES = ${WAVES}; uniform int uWaves; uniform vec4 uWaveAt[WAVES], uSeaSpan; uniform vec3 uWaveTo[WAVES]; uniform highp sampler2DArray uFields;
   // How a wave gets to p: metres longer than the straight line, how much of it is left, and the way it runs there
-  vec4 wayTo(int i, vec2 p) { vec2 o = p - uWaveAt[i].xy; vec4 F = vec4(0.0, 1.0, o / max(length(o), 1.0)); if (uWaveTo[i].y > 0.5) { vec4 T = textureLod(uFields, vec3((p / uSeaSpan.y + 0.5) * ${N(CELLS - 1)} / ${N(CELLS)} + ${(0.5 / CELLS).toFixed(6)}, uWaveTo[i].x), 0.0); F = vec4(T.xy, T.zw / max(length(T.zw), 0.05)); } return F; }`;
+  vec4 wayTo(int i, vec2 p) { vec2 o = p - uWaveAt[i].xy; vec4 F = vec4(0.0, 1.0, o / max(length(o), 1.0)); if (uWaveTo[i].y > 0.5) { vec4 T = textureLod(uFields, vec3((p / uSeaSpan.y + 0.5) * ${N(CELLS - 1)} / ${N(CELLS)} + ${(0.5 / CELLS).toFixed(6)}, uWaveTo[i].x), 0.0); F = vec4(T.xy, T.zw / max(length(T.zw), 0.05)); } F.y *= uWaveTo[i].z; return F; }`;
 // For anything that has to know where the sea is. swell: how high it stands where the water that belongs at p is, how far that has been carried, and how much of a great wave it is
 export const SWELL_GLSL = `uniform sampler2D uSea; uniform vec4 uSeaSpan; uniform int uWaves; vec4 swell(vec2 p) { return textureLod(uSea, p / uSeaSpan.x + 0.5, 0.0); }`;
 // For smoke and mist that stand on the sea, after SWELL_GLSL: 0 under water to 1 a little above it, so that they thin out where a wave runs through them instead of being cut
@@ -159,7 +159,7 @@ export function moveWaves(time) {
   for (const w of some) if (w.field.done) send(w); else w.field.step(1500);
   // What the shores throw back comes last. It is a wave like the others, with the blast it came from in `of`
   const next = wait.length ? null : list.find((w) => w.field && !w.of && w.echo !== null && !w.back);
-  if (next) { echoStep(terrain, next, list.filter((w) => w.echo).length, 1500); if (next.echo?.done && spare.length) { const { x, z, size, t0, end } = next, w = (next.back = { n: order++, x, z, size, t0, end, slot: spare.pop(), field: next.echo, sent: false, of: next, echo: null }); send(w); list.push(w); } }
+  if (next) { echoStep(terrain, next, list.filter((w) => w.echo).length, 1500); if (next.echo?.done && spare.length) { const { x, z, size, much, t0, end } = next, w = (next.back = { n: order++, x, z, size, much, t0, end, slot: spare.pop(), field: next.echo, sent: false, of: next, echo: null }); send(w); list.push(w); } }
   if (over.length || some.length || next?.back) tell();
 }
 // Before the sea is drawn. sharp: 1, or less on a slow computer

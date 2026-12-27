@@ -224,14 +224,19 @@ export const DEEPPACE = { fall: 1.8, climb: 2.3 };
 // domeAt in deepnuke.js. y: height of the blast (negative). ground: height of the sea floor under it
 // A smaller blast than that of a deep SLBM, less than `depth` times its size below the sea, does not fall in: the hollow reaches the surface and it blows straight out, `after` seconds times the root of its size later
 export const VENT = { depth: 125, after: 0.35 };
+// How much of a blast under water still shows at the surface, by how deep it went off: all of it within `all` metres, then less and less, down to
+// `least` from `none` metres. The column, the dome, the wave and the harm they do all go by it. What it does under water does not
+export const MUFFLE = { all: 50, none: 350, least: 0.05, bend: 2.2 };
+export const surfaceShare = (y) => { const M = MUFFLE; return M.least + (1 - M.least) * Math.min(1, Math.max(0, 1 - (-y - M.all) / (M.none - M.all))) ** M.bend; };
+export const plumeLeft = (share) => 0.44 * (0.3 + 0.7 * share); // how much of its size the plume still has when it gets to the surface: from deep down it has mixed with the sea
 // size: as NUKETORP.size. A smaller one is the same thing, that much smaller and quicker
-export function surfacesAfter(y, ground, size = 1) {
+export function surfacesAfter(y, ground, size = 1, share = surfaceShare(y)) {
   if (size < 1 && -y < VENT.depth * size) return VENT.after * Math.sqrt(size);
-  if (size !== 1) return surfacesAfter(y / size, ground / size) * Math.sqrt(size);
+  if (size !== 1) return surfacesAfter(y / size, ground / size, 1, share) * Math.sqrt(size);
   const ease = (a, b, x) => { const q = clamp((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); }, depth = -(y + 40 * ease(1.1, 0.35, (y - ground) / 200)), fallen = 6.25, push = 1.1; let up = 0;
   for (let i = 0; i < 400; i++) {
-    const t = i * 0.1, done = Math.min(1, up / Math.max(30, depth - 24)), R = 77 * (1 - Math.exp(-(t + 0.1) / 0.5)) * (1 + 0.12 * Math.exp(-t / 2.4) * Math.cos(t * 2.3)) * (1 - 0.56 * done);
-    if (i && up + R * 1.5 > depth + 74 * (3.1 / 4.2) ** 3) return fallen / DEEPPACE.fall + (t + push) / DEEPPACE.climb;
+    const t = i * 0.1, done = Math.min(1, up / Math.max(30, depth - 24)), R = 77 * (1 - Math.exp(-(t + 0.1) / 0.5)) * (1 + 0.12 * Math.exp(-t / 2.4) * Math.cos(t * 2.3)) * (1 - (1 - plumeLeft(share)) * done);
+    if (i && up + R * 1.5 > depth + 74 * (3.1 / 4.2) ** 3 * share) return fallen / DEEPPACE.fall + (t + push) / DEEPPACE.climb;
     up += 35 * (1 - Math.exp(-t / 1.1)) * (1 - 0.4 * done + 1.7 * ease(0.72, 1, done)) * 0.1;
   }
   return fallen / DEEPPACE.fall + (40 + push) / DEEPPACE.climb;

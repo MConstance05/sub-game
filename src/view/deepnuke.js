@@ -7,12 +7,13 @@
 // Everything here is worked out from one number, the seconds since it went off. Nothing is drawn when there is no blast.
 // A nuclear torpedo makes a smaller one: the same thing drawn `size` times as big, and quicker by the root of that, as small things are. One that
 // goes off so near the surface that the hollow would reach it blows straight out through it.
+// The deeper it was, the less of it breaks the surface: everything seen from above is drawn `share` times as big, see surfaceShare in constants.js.
 import * as THREE from 'three';
 import { SUN, shared, daylight, DEEPS, HIGH_AIR, GREAT, GREAT_GLSL, greatAt, startGreat, startTide, waveHeight, SWELL_GLSL, AFLOAT_GLSL, seaUniforms } from './water.js';
 import { billows, soft, farFirst } from './nuclear.js';
 import { coarse, coarseness, crowded } from './coarse.js';
 import { createFront } from './shockfront.js';
-import { DEEPPACE, NUKETORP, TIDE, VENT } from '../sim/constants.js';
+import { DEEPPACE, NUKETORP, TIDE, VENT, plumeLeft, surfaceShare } from '../sim/constants.js';
 
 export const DEEP = { radius: 200, swell: 6.25, last: 82, blinding: 700, dazzle: 3000, reach: 600, plain: 900, faint: 1700, unseen: 2400 }; // metres the hollow reaches, seconds until it has fallen in, seconds in all, metres within which the screen goes white all over, metres beyond which it does not, metres within which it does harm. Under water: metres beyond which it is drawn more coarsely, begins to fade, and is not drawn at all
 const K = DEEP.radius / 130, C = 5, PACE = C / DEEP.swell, SHOCK = 420, // it is all worked out for a hollow of 130 m that takes 5 s, then drawn K times bigger and PACE times as fast
@@ -36,7 +37,7 @@ export function lightAt(t, kind) {
 }
 
 // How big this blast is drawn. K: metres to one metre of the script for what lies round the hollow, uF: the same for what is worked out in metres already
-let scaleK = { value: K }, scaleF = { value: 1 }; // of the one that is being made, like groundMap
+let scaleK = { value: K }, scaleF = { value: 1 }, scaleTop = { value: 1 }; // of the one that is being made, like groundMap
 const SCALE = 'uniform float K;', SIZE = 'uniform float uF;';
 const BOX = /* glsl */ `${SCALE} uniform vec3 uAt; uniform float uBound; out vec3 vRay;
   void main() { vec3 c = (viewMatrix * vec4(uAt, 1.0)).xyz; float r = uBound * K * 1.12;
@@ -185,7 +186,7 @@ const reachOf = (e) => (1 - Math.exp(-DRAG * e)) / DRAG;
 // The column. A volume of torn water, sheets of rain falling out of it, and the mist that rolls out from its foot when that rain lands
 const burstMaterial = () => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, glslVersion: THREE.GLSL3,
-  uniforms: { uF: scaleF, uAt: { value: new THREE.Vector3() }, uE: { value: 0 }, uDome: { value: new THREE.Vector3(0, 200, 1) }, uReach: { value: 0 }, uTall: { value: 1 }, uSide: { value: 1 }, uRoll: { value: new THREE.Vector4(1, 1, 0, 0) }, uTorn: { value: new THREE.Vector4() }, uCrest: { value: 1e5 }, uLumps: { value: billows() }, uFog: shared.uFog, uAir: shared.uAir, uFogDensity: shared.uFogDensity, uSun: { value: SUN }, uSteps: { value: 96 }, ...seaUniforms },
+  uniforms: { uF: scaleTop, uAt: { value: new THREE.Vector3() }, uE: { value: 0 }, uDome: { value: new THREE.Vector3(0, 200, 1) }, uReach: { value: 0 }, uTall: { value: 1 }, uSide: { value: 1 }, uRoll: { value: new THREE.Vector4(1, 1, 0, 0) }, uTorn: { value: new THREE.Vector4() }, uCrest: { value: 1e5 }, uLumps: { value: billows() }, uFog: shared.uFog, uAir: shared.uAir, uFogDensity: shared.uFogDensity, uSun: { value: SUN }, uSteps: { value: 96 }, ...seaUniforms },
   vertexShader: /* glsl */ `uniform vec3 uAt; uniform float uSide, uTall; ${SIZE} out vec3 vRay;
     void main() { vec3 c = (viewMatrix * vec4(uAt + vec3(0.0, uTall * 0.5 * uF, 0.0), 1.0)).xyz; float r = (length(vec2(uSide, uTall * 0.5)) * 1.1 + 90.0) * uF; vec3 v = length(c) < r * 1.35 ? vec3(position.xy * 4.0, -2.0) : vec3(c.xy + position.xy * r * 1.45, c.z); vRay = transpose(mat3(viewMatrix)) * v; gl_Position = projectionMatrix * vec4(v, 1.0); }`,
   fragmentShader: /* glsl */ `
@@ -241,7 +242,7 @@ function createSpray() {
   const geo = once('spray', sprayShape);
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, glslVersion: THREE.GLSL3,
-    uniforms: { uF: scaleF, uFront: { value: 0 }, uAt: { value: new THREE.Vector3() }, uE: { value: 0 }, uDome: { value: new THREE.Vector3(0, 200, 1) }, uCol: { value: new THREE.Vector2(1, 1) }, uLumps: { value: billows() }, uFog: shared.uFog, uAir: shared.uAir, uFogDensity: shared.uFogDensity, uSun: { value: SUN } },
+    uniforms: { uF: scaleTop, uFront: { value: 0 }, uAt: { value: new THREE.Vector3() }, uE: { value: 0 }, uDome: { value: new THREE.Vector3(0, 200, 1) }, uCol: { value: new THREE.Vector2(1, 1) }, uLumps: { value: billows() }, uFog: shared.uFog, uAir: shared.uAir, uFogDensity: shared.uFogDensity, uSun: { value: SUN } },
     vertexShader: /* glsl */ `in vec4 aA, aB; uniform vec3 uAt, uSun, uDome; uniform float uE, uFront; ${SIZE} uniform vec2 uCol; out vec2 vQ; out vec4 vC; out vec3 vL; out float vD, vF; ${HIGH_AIR} ${GREAT_GLSL}
       void main() {
         vec3 p, v; float size, see, age; vec2 way = vec2(cos(aA.x), sin(aA.x)); gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vQ = vec2(0.0); vC = vec4(0.0); vL = vec3(0.0); vD = vF = 0.0;
@@ -272,15 +273,15 @@ function createSpray() {
 // one mass that turns over inside as it climbs, up the middle, over the top and down the sides, the way any cloud does that rises through
 // something heavier. The sea pushes in from below, squeezes and stretches it, and pulls pieces off its flanks. It gives up its heat and its
 // steam on the way, so it shrinks and slows, and reaches the surface at well under half its size.
-const PLUME = { size: 77, left: 0.44, speed: 35, step: 0.1, count: 400, bits: 7 }; // metres across the middle at its largest, the share that is left at the surface, metres a second at first
+const PLUME = { size: 77, speed: 35, step: 0.1, count: 400, bits: 7 }; // metres across the middle at its largest, metres a second at first. What is left of it at the surface: plumeLeft in constants.js
 const plumePath = () => { const x = new THREE.DataTexture(new Float32Array(PLUME.count * 4), PLUME.count, 1, THREE.RGBAFormat, THREE.FloatType); x.minFilter = x.magFilter = THREE.LinearFilter; return x; };
 // Works out the way up once, for a blast this far below the sea: how far it has risen, and its radius, every tenth of a second
 // The dome that the plume pushes up, in metres, e seconds before or after the water breaks open. The plume strikes the underside PUSH
 // seconds before that, when the dome has only just begun to swell, and drives it up from there.
 const PUSH = 1.1, domeAt = (e) => (e < -4.2 ? 0 : e < 0 ? 74 * ((e + 4.2) / 4.2) ** 3 : Math.max(0, 74 + 53 * e - 26 * e * e) * (1 - soft(0.5, 3.0, e)));
-function planPlume(path, depth) {
-  const d = path.image.data; let y = 0, climb = 0; for (let i = 0; i < PLUME.count; i++) { const q = i * PLUME.step, done = clamp(y / Math.max(30, depth - 24), 0, 1), R = PLUME.size * (1 - Math.exp(-(q + 0.1) / 0.5)) * (1 + 0.12 * Math.exp(-q / 2.4) * Math.cos(q * 2.3)) * (1 - (1 - PLUME.left) * done ** 1.0);
-    d[i * 4] = y; d[i * 4 + 1] = R; d[i * 4 + 2] = done; if (!climb && y + R * 1.50 > depth + domeAt(-PUSH)) climb = q; y += PLUME.speed * (1 - Math.exp(-q / 1.1)) * (1 - 0.40 * done + 1.7 * soft(0.72, 1, done)) * PLUME.step; }
+function planPlume(path, depth, share) {
+  const d = path.image.data; let y = 0, climb = 0; for (let i = 0; i < PLUME.count; i++) { const q = i * PLUME.step, done = clamp(y / Math.max(30, depth - 24), 0, 1), R = PLUME.size * (1 - Math.exp(-(q + 0.1) / 0.5)) * (1 + 0.12 * Math.exp(-q / 2.4) * Math.cos(q * 2.3)) * (1 - (1 - plumeLeft(share)) * done);
+    d[i * 4] = y; d[i * 4 + 1] = R; d[i * 4 + 2] = done; if (!climb && y + R * 1.50 > depth + domeAt(-PUSH) * share) climb = q; y += PLUME.speed * (1 - Math.exp(-q / 1.1)) * (1 - 0.40 * done + 1.7 * soft(0.72, 1, done)) * PLUME.step; }
   path.needsUpdate = true; return climb || PLUME.count * PLUME.step;
 }
 const along = (path, q, n) => { const f = clamp(q / PLUME.step, 0, PLUME.count - 1.001), i = Math.floor(f), d = path.image.data; return d[i * 4 + n] + (d[i * 4 + 4 + n] - d[i * 4 + n]) * (f - i); };
@@ -445,7 +446,7 @@ export function rideSea(ship, x, z, h, dt, time) {
 
 // One blast. `common`: what they all use. `sea`: what this one does to the water and the light, which createDeepNukes gathers up
 function createDeepNuke(scene, effects, terrain, common) {
-  const { square, copy, grab, over, blind, pass } = common, ground = (groundMap = { value: null }), kOf = (scaleK = { value: K }), fOf = (scaleF = { value: 1 }), four = () => new THREE.Vector4(), sea = { shock: four(), torn: four(), mound: new THREE.Vector4(0, 0, 0, 200), glow: new THREE.Vector4(0, 0, 0, 300), slam: four(), flare: four(), lamp: four(), share: 1, crowd: 0 };
+  const { square, copy, grab, over, blind, pass } = common, ground = (groundMap = { value: null }), kOf = (scaleK = { value: K }), fOf = (scaleF = { value: 1 }), topOf = (scaleTop = { value: 1 }), four = () => new THREE.Vector4(), sea = { shock: four(), torn: four(), mound: new THREE.Vector4(0, 0, 0, 200), glow: new THREE.Vector4(0, 0, 0, 300), slam: four(), flare: four(), lamp: four(), share: 1, crowd: 0 };
   const add = (m, order) => { const o = m.isMaterial ? new THREE.Mesh(square, m) : m; o.frustumCulled = false; o.renderOrder = order; o.visible = false; scene.add(o); return o; };
   const glare = add(glareMaterial(false), 5.5), siltFar = add(coarse(siltMaterial(0), square), 5.55), bright = add(brightMaterial(), 5.6), clear = add(clearMaterial(copy), 5.6), siltNear = add(coarse(siltMaterial(1), square), 5.65), path = plumePath(), gas = add(coarse(steamMaterial(), square), 5.7), plume = add(coarse(plumeMaterial(), square), 5.8), burst = add(coarse(burstMaterial(), square), 5.85), spray = add(createSpray(), 5.9), fizz = add(createFizz(path), 5.78), specks = add(createSpecks(), 6.5), veil = add(glareMaterial(true), 9);
   clear.onBeforeRender = (renderer) => grab(renderer);
@@ -454,7 +455,7 @@ function createDeepNuke(scene, effects, terrain, common) {
   const at = new THREE.Vector3(), rand = (a, b) => a + Math.random() * (b - a), ball = () => { const a = Math.random() * 6.2832, y = rand(-1, 1), s = Math.sqrt(1 - y * y); return [Math.cos(a) * s, y, Math.sin(a) * s]; };
   let t = -1, real = -1, on = false, // t runs through the script at the pace of DEEPPACE, `real` is seconds, and the shock waves go by that
     kind = 'bright', hug = 0, foot = -999, waved = false,
-    size = 1, quick = 1, open = false; // quick: how many seconds one second of the script lasts. open: near enough to the surface to blow straight out through it
+    size = 1, quick = 1, share = 1, open = false; // quick: how many seconds one second of the script lasts. open: near enough to the surface to blow straight out through it
   const events = [
     [0, () => { effects.swallow(at.x, at.y, at.z, 130 * size); }],
     [C + 0.4, () => {
@@ -464,7 +465,7 @@ function createDeepNuke(scene, effects, terrain, common) {
   ];
   const FELL = DEEP.swell / DEEPPACE.fall; let climb = 0, bits = []; const strikeAt = () => (open ? 0 : C + climb * PACE), surfaceAt = () => (open ? VENT.after * PACE : strikeAt() + PUSH * PACE), from = () => at.y / size + 40 * hug, fell = () => (open ? DEEP.swell : FELL), realAt = (q) => (open ? q / PACE : FELL + (q - C) / PACE / DEEPPACE.climb), paceAt = (q) => (open ? 1 : q < C ? DEEPPACE.fall : q < surfaceAt() ? DEEPPACE.climb : 1 + (DEEPPACE.climb - 1) * Math.exp((surfaceAt() - q) / 0.25)); // fell: seconds of the script until it has fallen in. from: where the plume starts, in metres of the script
   return {
-    at, sea, get size() { return size; }, get t() { return real * quick; }, get fallen() { return fell() * quick; }, get on() { return on; }, get R() { return on ? kOf.value * pushAt(t) : 0; }, get striking() { return realAt(strikeAt()) * quick; }, get surfacing() { return realAt(surfaceAt()) * quick; }, get dome() { return hug; },
+    at, sea, get size() { return size; }, get share() { return share; }, get t() { return real * quick; }, get fallen() { return fell() * quick; }, get on() { return on; }, get R() { return on ? kOf.value * pushAt(t) : 0; }, get striking() { return realAt(strikeAt()) * quick; }, get surfacing() { return realAt(surfaceAt()) * quick; }, get dome() { return hug; },
     // Builds its programs ahead of time, so that the first blast does not freeze the picture
     async warm(renderer, camera) { surveyGround(terrain, at, ground); grab(renderer); await Promise.all([renderer.compileAsync(over.scene, over.cam), ...[siltFar, siltNear, gas, plume, burst].map((o) => o.compile(renderer, camera))]); }, // the rest is built and drawn once in warm.js
     // Where something that was at p before the blast has been carried to
@@ -472,9 +473,9 @@ function createDeepNuke(scene, effects, terrain, common) {
     // kind: 'bright' for the dome of pale light, 'clear' for the hollow of air
     // big: how big it is, 1 for a deep SLBM
     start(x, y, z, how = 'bright', big = 1) {
-      size = fOf.value = big; kOf.value = K * big; quick = Math.sqrt(big); open = big < 1 && -y < VENT.depth * big;
+      size = fOf.value = big; share = surfaceShare(y); topOf.value = size * share; kOf.value = K * big; quick = Math.sqrt(big); open = big < 1 && -y < VENT.depth * big;
       at.set(x, y, z); t = real = 0; on = true; kind = how; waved = false; events.forEach((e) => (e.done = false)); surveyGround(terrain, at, ground); for (const k in sea) if (sea[k].isVector4) sea[k].w = sea[k].z = 0; sea.mound.w = 200; sea.glow.w = 300;
-      foot = terrain ? (terrain.heightAt(x, z) - y) / kOf.value : -999; hug = soft(1.1, 0.35, -foot / 130); climb = planPlume(path, -from());
+      foot = terrain ? (terrain.heightAt(x, z) - y) / kOf.value : -999; hug = soft(1.1, 0.35, -foot / 130); climb = planPlume(path, -from(), share);
       bits = Array.from({ length: PLUME.bits }, (_, i) => ({ born: climb * (0.16 + 0.68 * (i + Math.random() * 0.7) / PLUME.bits), turn: i * 2.4 + Math.random(), size: rand(0.12, 0.22), lag: rand(0.35, 0.6), low: rand(-0.45, 0.15) }));
     },
     skip(age) { real = age / quick; for (let left = real * PACE; left > 1e-6;) { const k = paceAt(t), edge = t < C ? C : t < surfaceAt() ? surfaceAt() : 1e9, q = Math.min(left * k, edge - t + 1e-7); t += q; left -= q / k; } for (const e of events) e.done = t >= e[0]; },
@@ -483,7 +484,7 @@ function createDeepNuke(scene, effects, terrain, common) {
       if (!on) return; over.eye.copy(camera.position); dt /= quick; real += dt; const away = Math.hypot(camera.position.x - at.x, camera.position.z - at.z), seen = under && away < DEEP.unseen; const slow = dt * PACE, t0 = t; for (let left = slow; left > 1e-6;) { const k = paceAt(t), edge = t < C ? C : t < surfaceAt() ? surfaceAt() : 1e9, q = Math.min(left * k, edge - t + 1e-7); t += q; left -= q / k; } dt = t - t0; if (t > DEEP.last * PACE) { this.clear(); return; }
       for (const e of events) if (!e.done && t >= e[0]) { e.done = true; e[1](); }
       const R = cavityAt(t), s = t - C, L = lightAt(t, kind), out = Math.min(1, t / C), f = frothAt(s), since = Math.max(0, s) / PACE, start = from(), swell = sea.mound.z / size;
-      const mid = s <= 0 ? at.y / size : since < climb ? start + along(path, since, 0) : start + along(path, climb, 0) + domeAt(Math.min(since - climb - PUSH, 0.9)) - domeAt(-PUSH) + 24 * soft(0, 1.3, since - climb); // once it has struck, it goes up with the water it is pushing
+      const mid = s <= 0 ? at.y / size : since < climb ? start + along(path, since, 0) : start + along(path, climb, 0) + (domeAt(Math.min(since - climb - PUSH, 0.9)) - domeAt(-PUSH)) * share + 24 * share * soft(0, 1.3, since - climb); // once it has struck, it goes up with the water it is pushing
       // the hollow
       const body = kind === 'clear' ? clear : bright; bright.visible = clear.visible = false; body.visible = seen && R > 0.5; let u = body.material.uniforms;
       if (body.visible) {
@@ -503,44 +504,44 @@ function createDeepNuke(scene, effects, terrain, common) {
         u.uLow.value = Math.max(low, -size_ * 5); u.uSky.value.set(swell - mid, -mid); u.uThin.value = 0.35 * done + 0.65 * gone; u.uGlow.value = 0.65 * Math.exp(-since / 0.8) + 0.18 * Math.exp(-since / 2.4) + 0.10 * surge; u.uBound.value = Math.max(size_ * (3.2 + 2.6 * slam) + 20, -u.uLow.value + 10) / K; }
       if (fizz.visible) { u = fizz.material.uniforms; u.uAt.value.set(at.x, start * size, at.z); u.uNow.value.set(since, -start); u.uSilt.value = hug > 0.3 ? 20 * (1 - Math.exp(-since / 4)) : -999; u.uHeat.value = Math.exp(-since / 1.8); u.uGone.value = soft(climb + 4, climb + 9, since); }
       // the light
-      const near = s > 0 ? Math.min(-4, open ? at.y : mid * size) : at.y + 30 * kOf.value * hug * Math.min(1, R / 60), share = kind === 'clear' ? 0.62 : 1; for (const g of [glare, veil]) { g.visible = under && L > 0.004; g.material.uniforms.uAt.value.set(at.x, near, at.z); g.material.uniforms.uL.value = L * share; g.material.uniforms.uR.value = Math.max(s > 0 ? f * 0.8 : R, 42 * soft(0.5, 1, out)); } // never so narrow that it gathers into a spark
+      const near = s > 0 ? Math.min(-4, open ? at.y : mid * size) : at.y + 30 * kOf.value * hug * Math.min(1, R / 60), dim = kind === 'clear' ? 0.62 : 1; for (const g of [glare, veil]) { g.visible = under && L > 0.004; g.material.uniforms.uAt.value.set(at.x, near, at.z); g.material.uniforms.uL.value = L * dim; g.material.uniforms.uR.value = Math.max(s > 0 ? f * 0.8 : R, 42 * soft(0.5, 1, out)); } // never so narrow that it gathers into a spark
       sea.lamp.set(at.x, near + 45 * size * hug, at.z, under ? size * (t < C ? 80000 : 80000 - 54000 * soft(0, 1, s)) * 1.6 * Math.min(L, 3) : 0); sea.flare.set(at.x, near, at.z, under ? Math.min(1.15, L * 1.1) : 0);
       // the water that goes with it, and streaks as long as the shutter is open
       const push = pushAt(t), was = pushAt(Math.max(0, t - 0.045)); specks.visible = under && away < DEEP.faint; u = specks.material.uniforms; u.uAt.value.copy(at); u.uNow.value = push; u.uWas.value = was; u.uL.value = Math.max(L, 0.6) * (kind === 'clear' ? 1 : 2.2); u.uAge.value = t; u.uSpin.value = s > 0 ? 1 - Math.exp(-s / 3) : 0; u.uFade.value = 1 - soft(8, 16, s);
       { const h = since - climb, hit = (q) => h >= q && h - dt / PACE < q, sky = sea.mound.z; if (under && !open && hit(-0.05)) { // the blow itself: water and froth thrown out along the underside of the sea, and down
           for (let i = 0; i < 700 * size; i++) { const a = Math.random() * 6.2832, v = rand(30, 150) * quick, c = Math.cos(a), z = Math.sin(a), r = rand(10, 45) * size; effects.emit('bubble', at.x + c * r, sky * 0.5 - rand(4, 26), at.z + z * r, c * v, rand(-34, 10), z * v, rand(0.2, 0.8), rand(2, 5), 1.1, 0.6); }
           for (let i = 0; i < 60; i++) { const a = Math.random() * 6.2832, v = rand(25, 85) * quick, c = Math.cos(a), z = Math.sin(a), r = 30 * size; effects.emit('cloud', at.x + c * r, -rand(6, 22) * size, at.z + z * r, c * v, rand(-16, 2), z * v, rand(14, 30) * size, rand(2.5, 5), 1.3, 0.16); } }
-        sea.slam.set(!open && h > -0.12 ? size * (30 + 310 * (1 - Math.exp(-(h + 0.12) / 1.2))) : 0, open ? 0 : soft(-0.12, 0.18, h) * (1 - soft(2.5, 9, h)), 0, 0); }
+        sea.slam.set(!open && h > -0.12 ? size * (0.2 + 0.8 * share) * (30 + 310 * (1 - Math.exp(-(h + 0.12) / 1.2))) : 0, open ? 0 : soft(-0.12, 0.18, h) * (1 - soft(2.5, 9, h)), 0, 0); }
       this.above(dt, L, s, under, slow); const run = (t0) => (real - t0) * quick * PACE * SHOCK; front.update(camera, under, at, 45 * size * hug, ground, [[run(0), size], [run(fell()), 0.35 * size], [open ? 0 : run(realAt(strikeAt())), 0.30 * size, true]], PACE * SHOCK, size);
     },
     // What is seen from above
     above(dt, L, s, under, slow) {
-      const now = real * PACE, FAST = SHOCK * quick, first = -at.y / FAST, second = fell() * PACE + first, S = surfaceAt(), a = now - first, b = now - second, e = (t - S) / PACE, glow = sea.glow, mound = sea.mound;
+      const now = real * PACE, FAST = SHOCK * quick, first = -at.y / FAST, second = fell() * PACE + first, S = surfaceAt(), a = now - first, b = now - second, since = (t - S) / PACE, e = since > 0 ? since / Math.sqrt(share) : since, most = 0.2 + 0.8 * share, glow = sea.glow, mound = sea.mound; // e: small things rise and fall sooner. most: for what fades with depth, but not as fast
       sea.shock.set(at.x, at.z, -at.y, Math.max(0, now) * FAST); sea.torn.x = Math.max(0, now - fell() * PACE) * FAST; sea.torn.y = 0.38;
-      glow.set(at.x, at.z, Math.min(1.5, L * 0.62), size * (320 + 170 * Math.min(1, L)));
+      glow.set(at.x, at.z, Math.min(1.5, L * 0.62) * most, size * (320 + 170 * Math.min(1, L)));
       const lift = (q, k) => (q > 0 && q < 5 ? k * Math.max(0, Math.sin((q / 5) * Math.PI)) * Math.exp(-q * 0.25) : 0), crack = soft(-2.4, 0.3, e) * (1 - soft(1.5, 5, e)), // the plume pushes the sea up ahead of it into a dome, faster and faster. The crown tears white, gives way, and the shoulders sink back round what comes out
-        dome = domeAt(e) * (open ? soft(0, VENT.after, real) : 1), high = lift(a * 1.8, 24) + lift(b * 1.8, 5) + dome, broad = 290 - 120 * soft(-4.2, -2.4, e) + 60 * soft(-1.2, 1.0, e); // high, broad: the sea heaved up, in metres of the script
-      mound.set(at.x, at.z, high * size, broad * size); sea.torn.w = crack;
+        dome = domeAt(e) * (open ? soft(0, VENT.after, real) : 1), high = lift(a * 1.8, 24) + lift(b * 1.8, 5) + dome, broad = (290 - 120 * soft(-4.2, -2.4, e) + 60 * soft(-1.2, 1.0, e)) * most / share; // high, broad: the sea heaved up, in metres of the script, before it is made `share` times as big
+      mound.set(at.x, at.z, high * size * share, broad * size * share); sea.torn.w = crack * (0.62 + 0.38 * share);
       if (e > 0 && !waved) { waved = true; common.wave(this); } // the wave that carries on across the sea
-      sea.torn.z = Math.max(a > 0 ? 0.42 * soft(0, 0.5, a) * (1 - soft(1.2, 5, a)) : 0, b > 0 ? 0.12 * soft(0, 0.5, b) * (1 - soft(1.0, 3, b)) : 0, 0.95 * soft(0.2, 3.0, e) * (1 - 0.6 * soft(8, 26, e)));
+      sea.torn.z = (0.2 + 0.8 * share) * Math.max(a > 0 ? 0.42 * share * soft(0, 0.5, a) * (1 - soft(1.2, 5, a)) : 0, b > 0 ? 0.12 * share * soft(0, 0.5, b) * (1 - soft(1.0, 3, b)) : 0, 0.95 * soft(0.2, 3.0, e) * (1 - 0.6 * soft(8, 26, e)));
       for (const [o, k] of [[plume, 0], [burst, 0], [spray, 1e-4]]) o.renderOrder = farFirst(Math.hypot(over.eye.x - at.x, over.eye.z - at.z)) + k;
-      plume.visible = !under && a > 0 && a < 4.6 && e < 0; let u = plume.material.uniforms;
-      if (plume.visible) { const q = a / 4.6, h = 4 * 62 * q * (1 - q); u.uTall.value.set(170 + 60 * q, Math.max(2.1, h), 0.25); u.uSurge.value.set(120, 20, 0); u.uThin.value = 0.30 + 0.62 * q; u.uUp.value = h * 0.6; u.uGlow.value = Math.min(1, L); u.uAt.value.set(at.x, 0, at.z); u.uBound.value = Math.max(u.uTall.value.x * 1.35, u.uTall.value.y * 1.5); }
+      plume.visible = !under && share > 0.2 && a > 0 && a < 4.6 && e < 0; let u = plume.material.uniforms;
+      if (plume.visible) { const q = a / 4.6, h = 4 * 62 * q * (1 - q); u.uTall.value.set(170 + 60 * q, Math.max(2.1, h * share), 0.25); u.uSurge.value.set(120, 20, 0); u.uThin.value = 0.30 + 0.62 * q; u.uUp.value = h * share * 0.6; u.uGlow.value = Math.min(1, L); u.uAt.value.set(at.x, 0, at.z); u.uBound.value = Math.max(u.uTall.value.x * 1.35, u.uTall.value.y * 1.5); }
       // The burst: thrown up, hangs, comes apart from the top and rains down, and the mist rolls out from where it lands
-      const crest = size < 1 ? (TIDE.from + TIDE.speed * e * quick) / size : GREAT.from + GREAT.speed * e, flung = reachOf(e), top = Math.max(20, (TOP * 1.12 + SINK * 0.8) * flung - SINK * 0.8 * e);
+      const crest = (size < 1 ? (TIDE.from + TIDE.speed * since * quick) / size : GREAT.from + GREAT.speed * since) / share, flung = reachOf(e), top = Math.max(20, (TOP * 1.12 + SINK * 0.8) * flung - SINK * 0.8 * e);
       burst.visible = !under && e > 0.03 && e < 40; for (const o of [burst, spray]) o.material.uniforms.uDome.value.set(high, broad, 18 + 420 * soft(0, 2.0, e) ** 1.1); u = burst.material.uniforms; const rolled = Math.max(0, e - 5), roll = 170 + 520 * (1 - Math.exp(-rolled / 13)), rise = 30 + 74 * soft(5, 15, e);
-      sea.crowd = !burst.visible ? 0 : e < 14 ? 1 : 0.6; u.uSteps.value = Math.round(96 * (0.35 + 0.65 * crowded()) * (e < 14 ? 1 : 0.8)); sea.share = !burst.visible || e < 8 ? 1 : e < 14 ? 0.7 : 0.45; // the falling column thins out and needs fewer pixels
+      sea.crowd = !burst.visible ? 0 : e < 14 ? 1 : 0.6; u.uSteps.value = Math.round(96 * (0.35 + 0.65 * crowded()) * (e < 14 ? 1 : 0.8) * (0.6 + 0.4 * share)); sea.share = !burst.visible || e < 8 ? 1 : e < 14 ? 0.7 : 0.45; // the falling column thins out and needs fewer pixels
       if (burst.visible) { u.uAt.value.set(at.x, 0, at.z); u.uE.value = e; u.uCrest.value = crest; u.uReach.value = flung; u.uTorn.value.set(1.05 * soft(7.5, 22, e), soft(6, 11, e) * (1 - soft(24, 34, e)), 1 - soft(21, 31, e), soft(4, 10, e) * 0.62 * (1 - soft(13, 25, e))); u.uRoll.value.set(roll, rise, 1.6 * (1 - Math.exp(-rolled / 12)), 0); u.uTall.value = Math.max(top * 1.05, rise * 1.9); u.uSide.value = Math.max(WIDE * 1.2 * (1 + flung * 0.36), roll + rise * 1.6); }
-      spray.visible = !under && e > 0 && e < 34; u = spray.material.uniforms; if (spray.visible) { u.uAt.value.set(at.x, 0, at.z); u.uE.value = e; u.uFront.value = crest; spray.geometry.instanceCount = JETS * CLOTS + (size < 1 ? 0 : TORN + FOOT); u.uCol.value.set(WIDE * 0.8 * (1 + flung * 0.12) * (1 - soft(12, 20, e)) + 1, top * 0.62); }
+      spray.visible = !under && e > 0 && e < 34; u = spray.material.uniforms; if (spray.visible) { u.uAt.value.set(at.x, 0, at.z); u.uE.value = e; u.uFront.value = crest; spray.geometry.instanceCount = JETS * CLOTS + (size < 1 || share < 0.9 ? 0 : TORN + FOOT); u.uCol.value.set(WIDE * 0.8 * (1 + flung * 0.12) * (1 - soft(12, 20, e)) + 1, top * 0.62); }
       const hit = (q) => q > 0 && q <= slow; if (under) return;
       // Spurts through the crown before it goes, more and more of them
-      if (e > -1.3 && e < 0.7) for (let n = dt / PACE * 1500 * soft(-1.3, 0.1, e) * (1 - soft(0.3, 0.7, e)); n > 0; n--) { if (n < 1 && Math.random() > n) break; const g = Math.random() * 6.2832, r = (30 + 95 * soft(-1.3, 0.5, e)) * size * Math.sqrt(Math.random()), k = 1 - r / size / 170, c = Math.cos(g), z = Math.sin(g); effects.emit('spray', at.x + c * r, mound.z * Math.exp(-((r / mound.w) ** 3)) - 2, at.z + z * r, c * rand(2, 16) * quick, ((rand(12, 34) + 60 * soft(-0.8, 0.4, e) * Math.random()) * k + 20) * quick, z * rand(2, 16) * quick, rand(4, 12) * size, rand(1.6, 3.2) * quick, 1.6, 0.5); }
-      if (hit(a) || hit(b)) { const k = hit(a) ? 1 : 0.55; for (let i = 0; i < 1500 * k * size; i++) { const g = Math.random() * 6.2832, r = 250 * size * Math.sqrt(Math.random()); effects.emit('spray', at.x + Math.cos(g) * r, 1, at.z + Math.sin(g) * r, Math.cos(g) * rand(0, 6), rand(8, 44) * quick * (1 - (r / size / 270) ** 2) * k + 3, Math.sin(g) * rand(0, 6), rand(1.2, 5), rand(2.5, 6), 1.2, 0.4); } }
+      if (e > -1.3 && e < 0.7) for (let n = dt / PACE * 1500 * most * soft(-1.3, 0.1, e) * (1 - soft(0.3, 0.7, e)); n > 0; n--) { if (n < 1 && Math.random() > n) break; const g = Math.random() * 6.2832, r = (30 + 95 * soft(-1.3, 0.5, e)) * size * share * Math.sqrt(Math.random()), k = 1 - r / size / share / 170, slow = quick * Math.sqrt(share), c = Math.cos(g), z = Math.sin(g); effects.emit('spray', at.x + c * r, mound.z * Math.exp(-((r / mound.w) ** 3)) - 2, at.z + z * r, c * rand(2, 16) * slow, ((rand(12, 34) + 60 * soft(-0.8, 0.4, e) * Math.random()) * k + 20) * slow, z * rand(2, 16) * slow, rand(4, 12) * size * share ** 0.7, rand(1.6, 3.2) * slow, 1.6, 0.5); }
+      if (hit(a) || hit(b)) { const k = (hit(a) ? 1 : 0.55) * share; for (let i = 0; i < 1500 * k * size; i++) { const g = Math.random() * 6.2832, r = 250 * size * Math.sqrt(Math.random()); effects.emit('spray', at.x + Math.cos(g) * r, 1, at.z + Math.sin(g) * r, Math.cos(g) * rand(0, 6), rand(8, 44) * quick * (1 - (r / size / 270) ** 2) * k + 3, Math.sin(g) * rand(0, 6), rand(1.2, 5), rand(2.5, 6), 1.2, 0.4); } }
     },
     // The dazzle, drawn over the finished picture. `dazzle` turns it down
     post(renderer, camera, under, dazzle = 1) {
       if (!on) return; const p = over.v.copy(at); p.y += 45 * size * hug; const dist = camera.position.distanceTo(p) / size; p.project(camera); const ahead = p.z < 1;
-      const W = dazzleAt(dist) * dazzle * (under ? 1 : 0.35), hold = 0.15 + 0.45 * W, w = W * Math.exp(-Math.max(0, t - hold) / (0.3 + 0.85 * W));
+      const W = dazzleAt(dist) * dazzle * (under ? 1 : 0.35 * (0.3 + 0.7 * share)), hold = 0.15 + 0.45 * W, w = W * Math.exp(-Math.max(0, t - hold) / (0.3 + 0.85 * W));
       if (w > 0.0001) { const u = blind.material.uniforms; u.uW.value = w; u.uAspect.value = camera.aspect; if (ahead) u.uAt.value.set(clamp(p.x, -1.6, 1.6), clamp(p.y, -1.6, 1.6)); else u.uAt.value.set(0, 0); pass(renderer, blind); }
     },
   };
@@ -562,7 +563,7 @@ export function createDeepNukes(scene, effects, terrain) {
         gl_FragColor = vec4(clamp(a * mix(vec3(0.80, 0.93, 0.98), vec3(1.0), smoothstep(0.2, 0.8, a)), 0.0, 1.0), 1.0); }`, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor });
   const pass = (renderer, o) => { const auto = renderer.autoClear; renderer.autoClear = false; renderer.render(over.scene, over.cam); renderer.autoClear = auto; };
   const lamp = new THREE.PointLight(0x8fd2ff, 0, 1400, 1.1); scene.add(lamp); // only one, for the brightest: another light would make every material compile again
-  const common = { square, copy, grab, over, blind, pass, wave: (n) => (n.size < 1 ? startTide(n.at.x, n.at.z, NUKETORP.wave, n.t - n.surfacing) : startGreat(n.at.x, n.at.z, n.t - n.surfacing)) };
+  const common = { square, copy, grab, over, blind, pass, wave: (n) => (n.size < 1 ? startTide(n.at.x, n.at.z, NUKETORP.wave, n.t - n.surfacing, n.share) : startGreat(n.at.x, n.at.z, n.t - n.surfacing, n.share)) };
   const all = [createDeepNuke(scene, effects, terrain, common)], live = () => all.filter((n) => n.on); let was = false;
   const gather = (eye) => {
     let i = 0, best = null, most = 0; coarseness.share = coarseness.crowd.deep = 0;
@@ -588,7 +589,7 @@ export function createDeepNukes(scene, effects, terrain) {
     clear() { for (const n of all) if (n.on) n.clear(); gather(null); },
     // told(what, at): the moment one strikes the surface from below, and the moment it breaks out
     update(dt, camera, under, told) {
-      for (const n of all) { if (!n.on) continue; const from = n.t; n.update(dt, camera, under); if (n.on) for (const [what, at] of [['strike', n.striking], ['burst', n.surfacing]]) if (from < at && n.t >= at) told?.(what, n.at, n.size); }
+      for (const n of all) { if (!n.on) continue; const from = n.t; n.update(dt, camera, under); if (n.on) for (const [what, at] of [['strike', n.striking], ['burst', n.surfacing]]) if (from < at && n.t >= at) told?.(what, n.at, n.size, n.share); }
       gather(camera.position);
     },
     post(renderer, camera, under, dazzle) { for (const n of all) n.post(renderer, camera, under, dazzle); },
