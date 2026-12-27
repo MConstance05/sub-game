@@ -108,6 +108,11 @@ export class Room {
       case 'craft': if (this.phase === 'lobby') { if (this.refit(p, 'craft', m.craft === 'destroyer' ? 'destroyer' : undefined)) this.sendLobby(); } break; // what this player commands
       case 'limit': if (isHost && this.phase === 'lobby') this.change(() => { if (this.rules) this.rules.limited = !!m.on; else this.limited = !!m.on; }); break;
       case 'war': if (isHost && this.phase === 'lobby') this.change(() => { this.war = !!m.on; }); break;
+      case 'remove': { // the host makes room, or stops waiting for somebody who never gets ready. They can come back with the code
+        const q = isHost && this.phase === 'lobby' && this.players.find((o) => o.id === m.id && o !== p);
+        if (q) { this.send(q, { t: 'err', m: 'The host removed you from the room.' }); this.remove(q); }
+        break;
+      }
       case 'ready': if (!isHost && this.phase === 'lobby' && !!m.on !== !!p.ready && (!m.on || (m.rev === this.rev && this.fits(p)))) { p.ready = !!m.on; this.sendLobby(); } break;
       case 'racks': if (this.phase === 'lobby') { if (this.refit(p, 'racks', cleanRacks(m.racks))) this.sendLobby(); } break; // what this player takes along with limited torpedoes. Nobody else is told
       case 'start': if (isHost && this.phase === 'lobby' && this.allReady()) this.startMatch(!!m.ffa, typeof m.war === 'boolean' && this.players.length < 2 ? m.war : this.war); break;

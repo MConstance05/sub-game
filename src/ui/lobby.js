@@ -7,7 +7,7 @@ export function crewHtml({ players, host }, meId) {
   const n = players.length;
   return players.map((p) => {
     const [state, cls] = !p.online ? ['Reconnecting', 'away'] : p.id === host ? ['Host', ''] : p.ready ? ['Ready', 'ready'] : ['Not ready', 'unready'];
-    return `<li><i style="background:${p.color}"></i>${esc(p.name)}${p.id === meId ? ' (you)' : ''}<span>${p.craft ? 'Destroyer · ' : ''}<em class="${cls}">${state}</em></span></li>`;
+    return `<li><i style="background:${p.color}"></i>${esc(p.name)}${p.id === meId ? ' (you)' : ''}<span>${p.craft ? 'Destroyer · ' : ''}<em class="${cls}">${state}</em></span>${host === meId && p.id !== meId ? `<button type="button" class="quiet" data-remove="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">Remove</button>` : ''}</li>`;
   }).join('') + (n < 4 ? `<li class="empty">${n === 1 ? 'Waiting for another captain to join' : `Room for ${4 - n} more`}</li>` : '');
 }
 

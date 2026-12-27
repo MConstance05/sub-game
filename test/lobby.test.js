@@ -67,6 +67,13 @@ test('a loadout with a budget can be added: what does not fit keeps a player, or
   l.r.refit(guest, 'cost', 12); l.ready(1); assert.equal(!!guest.ready, false); l.r.refit(guest, 'cost', 9); l.ready(1); assert.equal(guest.ready, true);
   l.r.refit(host, 'cost', 12); assert.equal(l.start(), false); l.r.refit(host, 'cost', 3); assert.equal(l.start(), true);
 });
+test('only the host can remove somebody, only in the lobby, and they can come back', (t) => {
+  const l = lobby(t, 3), id = (i) => l.people[i].p.id; l.ready(1);
+  l.say(1, { t: 'remove', id: id(2) }); l.say(0, { t: 'remove', id: id(0) }); l.say(0, { t: 'remove', id: 'x' }); l.say(0, { t: 'remove' }); assert.equal(l.r.players.length, 3);
+  l.say(0, { t: 'remove', id: id(2) }); assert.equal(l.r.players.length, 2); assert.equal(l.got.filter((m) => m.t === 'err').length, 1); assert.equal(l.people[2].c.player, null);
+  const back = l.join(l.people[2].p.token); assert.equal(back.no, null); assert.equal(l.start(), false); l.say(0, { t: 'remove', id: back.p.id });
+  assert.equal(l.start(), true); l.say(0, { t: 'remove', id: id(1) }); assert.equal(l.r.players.length, 2, 'not during a match');
+});
 test('alone, the host just starts', (t) => { const l = lobby(t, 1); l.say(0, { t: 'start', war: false }); assert.equal(l.r.phase, 'playing'); assert.equal(l.r.war, false); });
 test('the lobby says who it is waiting for, and names cannot carry markup', () => {
   const p = (id, o) => ({ id, name: id, color: '#fff', online: true, ...o }), l = (...players) => ({ host: 'Ann', players: [p('Ann'), ...players] });
