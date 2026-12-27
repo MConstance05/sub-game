@@ -3,7 +3,7 @@
 // always faces the camera, so it costs nothing when there is no blast. There can be any number of them. When the fire is out the smoke
 // stands over the sea for minutes, drifts with the wind and slowly comes apart.
 import * as THREE from 'three';
-import { SUN, shared, HIGH_AIR } from './water.js';
+import { SUN, shared, HIGH_AIR, SWELL_GLSL, AFLOAT_GLSL, seaUniforms } from './water.js';
 import { coarse, coarseness, crowded } from './coarse.js';
 import { ICBM } from '../sim/constants.js';
 
@@ -36,7 +36,7 @@ export function billows() {
 function cloudMaterial() {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, glslVersion: THREE.GLSL3,
-    uniforms: { uSun: { value: SUN }, uFog: shared.uFog, uAir: shared.uAir, uFogDensity: shared.uFogDensity, uTint: { value: new THREE.Color(1, 1, 1) }, uLumps: { value: billows() }, uAt: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector4(1, 1, 1, 1) }, uStem: { value: new THREE.Vector3(1, 1, 0) }, uHeat: { value: new THREE.Vector4() }, uGone: { value: 0 }, uBound: { value: new THREE.Vector2(1, 1) }, uAge: { value: 0 }, uFoot: { value: 0 }, uCut: { value: -1e4 }, uSteps: { value: 44 } },
+    uniforms: { uSun: { value: SUN }, uFog: shared.uFog, uAir: shared.uAir, uFogDensity: shared.uFogDensity, ...seaUniforms, uTint: { value: new THREE.Color(1, 1, 1) }, uLumps: { value: billows() }, uAt: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector4(1, 1, 1, 1) }, uStem: { value: new THREE.Vector3(1, 1, 0) }, uHeat: { value: new THREE.Vector4() }, uGone: { value: 0 }, uBound: { value: new THREE.Vector2(1, 1) }, uAge: { value: 0 }, uFoot: { value: 0 }, uCut: { value: -1e4 }, uSteps: { value: 44 } },
     vertexShader: /* glsl */ `
       uniform vec3 uAt; uniform vec2 uBound; uniform float uFoot; out vec3 vRay;
       void main() {
@@ -47,7 +47,7 @@ function cloudMaterial() {
       }`,
     fragmentShader: /* glsl */ `
       precision highp sampler3D;
-      uniform sampler3D uLumps; uniform vec3 uSun, uAt, uStem, uFog, uTint, uAir; uniform vec4 uSize, uHeat; uniform vec2 uBound; uniform float uGone, uAge, uFoot, uCut, uFogDensity, uSteps; uniform mat4 projectionMatrix; in vec3 vRay; out vec4 outColor; ${HIGH_AIR}
+      uniform sampler3D uLumps; uniform vec3 uSun, uAt, uStem, uFog, uTint, uAir; uniform vec4 uSize, uHeat; uniform vec2 uBound; uniform float uGone, uAge, uFoot, uCut, uFogDensity, uSteps; uniform mat4 projectionMatrix; in vec3 vRay; out vec4 outColor; ${HIGH_AIR} ${SWELL_GLSL} ${AFLOAT_GLSL}
       void place(vec3 w) { vec4 c = projectionMatrix * viewMatrix * vec4(w, 1.0); gl_FragDepth = clamp(c.z / c.w * 0.5 + 0.5, 0.0, 1.0); }
       // uSize: height of the ring, its radius, its thickness, how far it has rolled. uStem: width, height it has reached, how far it has risen. uFoot: where the
       // stem ends, measured from where it went off. After a blast on a hill the smoke rolls down to the sea.
@@ -75,7 +75,7 @@ function cloudMaterial() {
         float least = uSize.z * 2.6 / uSteps, ds = least, t = from + ds * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), left = 1.0, far = 0.0, front = -1.0;
         vec3 sum = vec3(0.0); float thick = 9.0 / uSize.z, reach = uSize.z * 0.2;
         for (float i = 0.0; i < uSteps * 1.6; i++) { if (t > to) break;
-          vec3 p = eye + ray * t; vec4 c = cloud(p, true); ds = c.x > 0.01 ? least * (0.8 + 0.4 * c.x) : max(least * 0.8, c.z * 0.5);
+          vec3 p = eye + ray * t; vec4 c = cloud(p, true); if (c.x > 0.01) c.x *= afloat(p + uAt); ds = c.x > 0.01 ? least * (0.8 + 0.4 * c.x) : max(least * 0.8, c.z * 0.5);
           if (c.x > 0.01) {
             float shade = cloud(p + uSun * reach, true).x * 0.5 + cloud(p + uSun * reach * 4.0, false).x * 0.5, lit = exp(-shade * 2.3) * (0.7 + 0.3 * (1.0 - c.x));
             float up = clamp(p.y / uBound.y, 0.0, 1.0);

@@ -6,7 +6,7 @@
 //   column of water and a wave that runs outwards.
 // Everything here is worked out from one number, the seconds since it went off. Nothing is drawn when there is no blast.
 import * as THREE from 'three';
-import { SUN, shared, daylight, DEEPS, HIGH_AIR, GREAT, GREAT_GLSL, greatAt, closeNet, startGreat, endGreat, waveHeight } from './water.js';
+import { SUN, shared, daylight, DEEPS, HIGH_AIR, GREAT, GREAT_GLSL, greatAt, startGreat, waveHeight, SWELL_GLSL, AFLOAT_GLSL, seaUniforms } from './water.js';
 import { billows, soft, farFirst } from './nuclear.js';
 import { coarse, coarseness, crowded } from './coarse.js';
 import { createFront } from './shockfront.js';
@@ -181,11 +181,11 @@ const reachOf = (e) => (1 - Math.exp(-DRAG * e)) / DRAG;
 // The column. A volume of torn water, sheets of rain falling out of it, and the mist that rolls out from its foot when that rain lands
 const burstMaterial = () => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, glslVersion: THREE.GLSL3,
-  uniforms: { uAt: { value: new THREE.Vector3() }, uE: { value: 0 }, uDome: { value: new THREE.Vector3(0, 200, 1) }, uReach: { value: 0 }, uTall: { value: 1 }, uSide: { value: 1 }, uRoll: { value: new THREE.Vector4(1, 1, 0, 0) }, uTorn: { value: new THREE.Vector4() }, uCrest: { value: 1e5 }, uLumps: { value: billows() }, uFog: shared.uFog, uAir: shared.uAir, uFogDensity: shared.uFogDensity, uSun: { value: SUN }, uSteps: { value: 96 } },
+  uniforms: { uAt: { value: new THREE.Vector3() }, uE: { value: 0 }, uDome: { value: new THREE.Vector3(0, 200, 1) }, uReach: { value: 0 }, uTall: { value: 1 }, uSide: { value: 1 }, uRoll: { value: new THREE.Vector4(1, 1, 0, 0) }, uTorn: { value: new THREE.Vector4() }, uCrest: { value: 1e5 }, uLumps: { value: billows() }, uFog: shared.uFog, uAir: shared.uAir, uFogDensity: shared.uFogDensity, uSun: { value: SUN }, uSteps: { value: 96 }, ...seaUniforms },
   vertexShader: /* glsl */ `uniform vec3 uAt; uniform float uSide, uTall; out vec3 vRay;
     void main() { vec3 c = (viewMatrix * vec4(uAt + vec3(0.0, uTall * 0.5, 0.0), 1.0)).xyz; float r = length(vec2(uSide, uTall * 0.5)) * 1.1 + 90.0; vec3 v = length(c) < r * 1.35 ? vec3(position.xy * 4.0, -2.0) : vec3(c.xy + position.xy * r * 1.45, c.z); vRay = transpose(mat3(viewMatrix)) * v; gl_Position = projectionMatrix * vec4(v, 1.0); }`,
   fragmentShader: /* glsl */ `
-    precision highp sampler3D; in vec3 vRay; out vec4 outColor; uniform sampler3D uLumps; uniform vec3 uAt, uSun, uFog, uAir, uDome; uniform vec4 uRoll, uTorn; uniform float uE, uReach, uTall, uSide, uSteps, uFogDensity, uCrest; uniform mat4 projectionMatrix; ${HIGH_AIR} ${DEPTH}
+    precision highp sampler3D; in vec3 vRay; out vec4 outColor; uniform sampler3D uLumps; uniform vec3 uAt, uSun, uFog, uAir, uDome; uniform vec4 uRoll, uTorn; uniform float uE, uReach, uTall, uSide, uSteps, uFogDensity, uCrest; uniform mat4 projectionMatrix; ${HIGH_AIR} ${SWELL_GLSL} ${AFLOAT_GLSL} ${DEPTH}
     // uTorn: how far the column has come apart, how much of it is rain, how thin it all is, how thick the mist is. uRoll: the mist's radius, height, how far it has turned
     // x: how thick, y: bumps, z: how much of it is rain, w: about how far away it is
     vec4 water(vec3 p, bool sharp) {
@@ -210,7 +210,7 @@ const burstMaterial = () => new THREE.ShaderMaterial({
       vec3 ray = normalize(vRay), eye = cameraPosition - uAt; float a = dot(ray.xz, ray.xz), b = dot(eye.xz, ray.xz), q = b * b - a * (dot(eye.xz, eye.xz) - uSide * uSide); if (q <= 0.0) discard; q = sqrt(q);
       float from = max((-b - q) / a, 0.0), to = (-b + q) / a, y0 = (-6.0 - eye.y) / ray.y, y1 = (uTall + uDome.x - eye.y) / ray.y; from = max(from, min(y0, y1)); to = min(to, max(y0, y1)); if (to <= from) discard;
       float least = max(864.0 / uSteps, (to - from) / (uSteps * 1.56)), t = from + least * ${grain}, left = 1.0, front = -1.0, far = 0.0; vec3 sum = vec3(0.0), sun = normalize(uSun);
-      for (float i = 0.0; i < uSteps; i++) { if (t > to) break; vec3 p = eye + ray * t; vec4 f = water(p, true); float ds = f.x > 0.01 ? least : max(least, f.w * 0.6);
+      for (float i = 0.0; i < uSteps; i++) { if (t > to) break; vec3 p = eye + ray * t; vec4 f = water(p, true); if (f.x > 0.01) f.x *= afloat(p + uAt); float ds = f.x > 0.01 ? least : max(least, f.w * 0.6);
         if (f.x > 0.01) { float shade = uSteps > 62.0 ? water(p + sun * 26.0, false).x * 0.55 + water(p + sun * 80.0, false).x * 0.65 : water(p + sun * 45.0, false).x * 1.2, lit = exp(-shade * 2.5) * (1.0 - 0.35 * f.z);
           vec3 col = mix(vec3(0.25, 0.34, 0.43) * (0.42 + 1.0 * f.y), vec3(1.0, 0.985, 0.95), lit * (0.50 + 0.62 * f.y)); col = mix(col, vec3(0.70, 0.78, 0.85), 0.45 * f.z);
           float o = 1.0 - exp(-f.x * ds * mix(0.060, 0.024, f.z)); sum += col * o * left; far += t * o * left; left *= 1.0 - o; if (front < 0.0 && left < 0.7) front = t; if (left < 0.02) break; }
@@ -237,15 +237,15 @@ function createSpray() {
   const geo = once('spray', sprayShape);
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, glslVersion: THREE.GLSL3,
-    uniforms: { uAt: { value: new THREE.Vector3() }, uE: { value: 0 }, uDome: { value: new THREE.Vector3(0, 200, 1) }, uCol: { value: new THREE.Vector2(1, 1) }, uWave: { value: 1 }, uLumps: { value: billows() }, uFog: shared.uFog, uAir: shared.uAir, uFogDensity: shared.uFogDensity, uSun: { value: SUN } },
-    vertexShader: /* glsl */ `in vec4 aA, aB; uniform vec3 uAt, uSun, uDome; uniform float uE, uWave; uniform vec2 uCol; out vec2 vQ; out vec4 vC; out vec3 vL; out float vD, vF; ${HIGH_AIR} ${GREAT_GLSL}
+    uniforms: { uAt: { value: new THREE.Vector3() }, uE: { value: 0 }, uDome: { value: new THREE.Vector3(0, 200, 1) }, uCol: { value: new THREE.Vector2(1, 1) }, uLumps: { value: billows() }, uFog: shared.uFog, uAir: shared.uAir, uFogDensity: shared.uFogDensity, uSun: { value: SUN } },
+    vertexShader: /* glsl */ `in vec4 aA, aB; uniform vec3 uAt, uSun, uDome; uniform float uE; uniform vec2 uCol; out vec2 vQ; out vec4 vC; out vec3 vL; out float vD, vF; ${HIGH_AIR} ${GREAT_GLSL}
       void main() {
         vec3 p, v; float size, see, age; vec2 way = vec2(cos(aA.x), sin(aA.x)); gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vQ = vec2(0.0); vC = vec4(0.0); vL = vec3(0.0); vD = vF = 0.0;
         if (aB.x < 0.5) { age = uE - aA.w - (aB.z - 50.0) / 95.0 * 0.75; if (age <= 0.02) return; float k = 0.17 + 0.05 * fract(aB.w * 7.0), sink = mix(46.0, 72.0, fract(aB.w * 13.0)) * (1.0 - 0.26 * aB.y), E = (1.0 - exp(-k * age)) / k, V = aA.z * (1.0 - 0.60 * pow(aB.y, 0.85));
           float out_ = sin(aA.y) * V, up = cos(aA.y) * V; p = vec3(way.x, 0.0, way.y) * (aB.z + out_ * E); p.y = (up + sink) * E - sink * age; v = vec3(way.x * out_, up + sink, way.y * out_) * exp(-k * age) - vec3(0.0, sink, 0.0);
           float w = aB.y * 9.0 + aB.w * 50.0; p += vec3(sin(w * 2.1) + 0.5 * sin(w * 5.3), 0.7 * sin(w * 3.7 + 1.0), cos(w * 2.6) + 0.5 * cos(w * 4.7)) * min(age, 9.0) * 1.15; // the air pulls the trail about
           float odd = fract(aB.w * 9173.0), stout = 0.45 + 0.9 * fract(aB.w * 29.0); p += (vec3(fract(odd * 17.0), fract(odd * 43.0), fract(odd * 71.0)) - 0.5) * (2.0 + 2.6 * age) * stout; size = (1.6 + 5.0 * aB.y + 0.95 * min(age, 12.0) * (0.35 + aB.y)) * (0.45 + 1.1 * odd * odd) * stout * 1.5; see = smoothstep(0.0, 0.5, age) * (0.80 - 0.35 * aB.y) * (1.0 - 0.80 * smoothstep(4.0, 15.0, age)) * (1.0 - smoothstep(16.0, 24.0, uE)); if (p.y < 0.0) return; { float k = length(p.xz) / uDome.y; p.y += uDome.x * exp(-pow(abs(k), 3.0)); } { float Rj = length(p.xz), front = ${GREAT.from.toFixed(1)} + ${GREAT.speed.toFixed(1)} * uE; see *= mix(1.0, smoothstep(20.0, 130.0, p.y), smoothstep(-90.0, -10.0, Rj - front) * smoothstep(2.0, 5.0, uE)); } }
-        else { float life = aB.x < 1.5 ? 2.4 + 2.6 * aA.y : 1.6 + 1.8 * aA.y, n = floor(uE / life + aA.z), born = (n - aA.z) * life; age = uE - born; if (born < 0.7 || uWave < 0.5) return; float h = fract(sin(n * 12.98 + aA.w * 78.2) * 43758.5), h2 = fract(h * 57.3), ang = aA.x + h * 6.2832; way = vec2(cos(ang), sin(ang));
+        else { float life = aB.x < 1.5 ? 2.4 + 2.6 * aA.y : 1.6 + 1.8 * aA.y, n = floor(uE / life + aA.z), born = (n - aA.z) * life; age = uE - born; if (born < 0.7) return; float h = fract(sin(n * 12.98 + aA.w * 78.2) * 43758.5), h2 = fract(h * 57.3), ang = aA.x + h * 6.2832; way = vec2(cos(ang), sin(ang));
           float Rc = greatCrest(ang, born), brk = greatBreak(ang, born); vec3 G = great(way * Rc, born); if (G.x < 9.0 || brk < 0.15 + 0.5 * aB.y) return; float m = sqrt(G.x / 80.0); // torn off the crest where it breaks, and blown back over it
           p = vec3(way.x, 0.0, way.y) * (Rc + G.y + 26.0 * (aB.y - 0.7)); p.y = G.x * (1.0 - 0.10 * aB.y); v = vec3(way.x, 0.0, way.y) * mix(4.0, 30.0, aB.z) + vec3(0.0, (2.0 + 15.0 * h2 * h2) * m, 0.0); size = ((1.0 + 3.0 * aB.w * aB.w) + 2.4 * age) * m; see = 0.34;
           p += v * age; p.y -= 6.5 * age * age; v.y -= 13.0 * age; if (p.y < -2.0) return; see *= smoothstep(0.0, 0.25, age) * (1.0 - smoothstep(life * 0.5, life, age)); }
@@ -461,7 +461,7 @@ function createDeepNuke(scene, effects, terrain, common) {
   return {
     at, sea, get t() { return real; }, get fallen() { return FELL; }, get on() { return on; }, get R() { return on ? K * pushAt(t) : 0; }, get striking() { return realAt(strikeAt()); }, get surfacing() { return realAt(surfaceAt()); }, get dome() { return hug; },
     // Builds its programs ahead of time, so that the first blast does not freeze the picture
-    async warm(renderer, camera) { startGreat(at.x, at.z); endGreat(); surveyGround(terrain, at, ground); grab(renderer); await Promise.all([renderer.compileAsync(over.scene, over.cam), ...[siltFar, siltNear, gas, plume, burst].map((o) => o.compile(renderer, camera))]); }, // the rest is built and drawn once in warm.js
+    async warm(renderer, camera) { surveyGround(terrain, at, ground); grab(renderer); await Promise.all([renderer.compileAsync(over.scene, over.cam), ...[siltFar, siltNear, gas, plume, burst].map((o) => o.compile(renderer, camera))]); }, // the rest is built and drawn once in warm.js
     // Where something that was at p before the blast has been carried to
     carry(p, out) { const d = out.copy(p).sub(at), r = d.length() || 1; return d.multiplyScalar(Math.cbrt(r ** 3 + this.R ** 3) / r).add(at); },
     // kind: 'bright' for the dome of pale light, 'clear' for the hollow of air
@@ -471,7 +471,7 @@ function createDeepNuke(scene, effects, terrain, common) {
       bits = Array.from({ length: PLUME.bits }, (_, i) => ({ born: climb * (0.16 + 0.68 * (i + Math.random() * 0.7) / PLUME.bits), turn: i * 2.4 + Math.random(), size: rand(0.12, 0.22), lag: rand(0.35, 0.6), low: rand(-0.45, 0.15) }));
     },
     skip(age) { real = age; for (let left = age * PACE; left > 1e-6;) { const k = paceAt(t), edge = t < C ? C : t < surfaceAt() ? surfaceAt() : 1e9, q = Math.min(left * k, edge - t + 1e-7); t += q; left -= q / k; } for (const e of events) e.done = t >= e[0]; },
-    clear() { on = false; t = real = -1; for (const o of all) o.visible = false; if (waved) common.waveOver(this); waved = false; },
+    clear() { on = false; t = real = -1; for (const o of all) o.visible = false; waved = false; },
     update(dt, camera, under, steps = 56) {
       if (!on) return; over.eye.copy(camera.position); real += dt; const away = Math.hypot(camera.position.x - at.x, camera.position.z - at.z), seen = under && away < DEEP.unseen; const slow = dt * PACE, t0 = t; for (let left = slow; left > 1e-6;) { const k = paceAt(t), edge = t < C ? C : t < surfaceAt() ? surfaceAt() : 1e9, q = Math.min(left * k, edge - t + 1e-7); t += q; left -= q / k; } dt = t - t0; if (t > DEEP.last * PACE) { this.clear(); return; }
       for (const e of events) if (!e.done && t >= e[0]) { e.done = true; e[1](); }
@@ -524,7 +524,7 @@ function createDeepNuke(scene, effects, terrain, common) {
       burst.visible = !under && e > 0.03 && e < 40; for (const o of [burst, spray]) o.material.uniforms.uDome.value.set(mound.z, mound.w, 18 + 420 * soft(0, 2.0, e) ** 1.1); u = burst.material.uniforms; const rolled = Math.max(0, e - 5), roll = 170 + 520 * (1 - Math.exp(-rolled / 13)), rise = 30 + 74 * soft(5, 15, e);
       sea.crowd = !burst.visible ? 0 : e < 14 ? 1 : 0.6; u.uSteps.value = Math.round(96 * (0.35 + 0.65 * crowded()) * (e < 14 ? 1 : 0.8)); sea.share = !burst.visible || e < 8 ? 1 : e < 14 ? 0.7 : 0.45; // the falling column thins out and needs fewer pixels
       if (burst.visible) { u.uAt.value.set(at.x, 0, at.z); u.uE.value = e; u.uCrest.value = GREAT.from + GREAT.speed * e; u.uReach.value = flung; u.uTorn.value.set(1.05 * soft(7.5, 22, e), soft(6, 11, e) * (1 - soft(24, 34, e)), 1 - soft(21, 31, e), soft(4, 10, e) * 0.62 * (1 - soft(13, 25, e))); u.uRoll.value.set(roll, rise, 1.6 * (1 - Math.exp(-rolled / 12)), 0); u.uTall.value = Math.max(top * 1.05, rise * 1.9); u.uSide.value = Math.max(WIDE * 1.2 * (1 + flung * 0.36), roll + rise * 1.6); }
-      spray.visible = !under && e > 0 && e < 34; u = spray.material.uniforms; if (spray.visible) { u.uWave.value = +common.leads(this); /* only the newest great wave is there to tear drops from */ u.uAt.value.set(at.x, 0, at.z); u.uE.value = e; u.uCol.value.set(WIDE * 0.8 * (1 + flung * 0.12) * (1 - soft(12, 20, e)) + 1, top * 0.62); }
+      spray.visible = !under && e > 0 && e < 34; u = spray.material.uniforms; if (spray.visible) { u.uAt.value.set(at.x, 0, at.z); u.uE.value = e; u.uCol.value.set(WIDE * 0.8 * (1 + flung * 0.12) * (1 - soft(12, 20, e)) + 1, top * 0.62); }
       const hit = (q) => q > 0 && q <= slow; if (under) return;
       // Spurts through the crown before it goes, more and more of them
       if (e > -1.3 && e < 0.7) for (let n = dt / PACE * 1500 * soft(-1.3, 0.1, e) * (1 - soft(0.3, 0.7, e)); n > 0; n--) { if (n < 1 && Math.random() > n) break; const g = Math.random() * 6.2832, r = (30 + 95 * soft(-1.3, 0.5, e)) * Math.sqrt(Math.random()), k = 1 - r / 170, c = Math.cos(g), z = Math.sin(g); effects.emit('spray', at.x + c * r, mound.z * Math.exp(-((r / mound.w) ** 3)) - 2, at.z + z * r, c * rand(2, 16), (rand(12, 34) + 60 * soft(-0.8, 0.4, e) * Math.random()) * k + 20, z * rand(2, 16), rand(4, 12), rand(1.6, 3.2), 1.6, 0.5); }
@@ -555,7 +555,7 @@ export function createDeepNukes(scene, effects, terrain) {
         gl_FragColor = vec4(clamp(a * mix(vec3(0.80, 0.93, 0.98), vec3(1.0), smoothstep(0.2, 0.8, a)), 0.0, 1.0), 1.0); }`, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor });
   const pass = (renderer, o) => { const auto = renderer.autoClear; renderer.autoClear = false; renderer.render(over.scene, over.cam); renderer.autoClear = auto; };
   const lamp = new THREE.PointLight(0x8fd2ff, 0, 1400, 1.1); scene.add(lamp); // only one, for the brightest: another light would make every material compile again
-  let great = null; const common = { square, copy, grab, over, blind, pass, leads: (n) => great === n, wave(n, at) { great = n; startGreat(n.at.x, n.at.z, n.t - at); }, waveOver(n) { if (great === n) { great = null; endGreat(); } } };
+  const common = { square, copy, grab, over, blind, pass, wave: (n, at) => startGreat(n.at.x, n.at.z, n.t - at) };
   const all = [createDeepNuke(scene, effects, terrain, common)], live = () => all.filter((n) => n.on); let was = false;
   const gather = (eye) => {
     let i = 0, best = null, most = 0; coarseness.share = coarseness.crowd.deep = 0;
@@ -565,7 +565,7 @@ export function createDeepNukes(scene, effects, terrain) {
     }
     shared.uDeeps.value = i; coarseness.share ||= 1; if (!i && !was) return;
     if (best) { shared.uFlare.value.copy(best.flare); lamp.position.set(best.lamp.x, best.lamp.y, best.lamp.z); lamp.intensity = best.lamp.w; } else { shared.uFlare.value.w = 0; lamp.intensity = 0; }
-    was = !!i; shared.uReach.value = was ? 500 : 190; closeNet(was);
+    was = !!i; shared.uReach.value = was ? 500 : 190;
   };
   return {
     get live() { return live(); }, fallen: all[0].fallen,

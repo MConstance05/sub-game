@@ -1,7 +1,9 @@
 // Sky, ocean surface and everything that makes it look like you are under the sea.
 // These shaders write display colours directly, matching how three.js applies fog.
 import * as THREE from 'three';
-import { TIDE, tideAt } from '../sim/constants.js';
+import { TIDE } from '../sim/constants.js';
+import { waveUniforms, swellAt, GREAT, SWELL_GLSL, CREST_GLSL } from './waves.js';
+export { GREAT, GREAT_GLSL, SWELL_GLSL, AFLOAT_GLSL, seaUniforms, greatAt, startGreat, startTide, clearWaves, moveWaves, drawWaves, warmWaves, useTerrain, waves, rolling, crestOf, wayOf, landfalls } from './waves.js'; // take them from here: the two files need each other, and this one has to come first
 
 // [direction, amplitude, wavelength], mostly running with one wind
 const WAVES = [
@@ -11,32 +13,11 @@ const WAVES = [
   return { x: Math.cos(dir) * k, z: Math.sin(dir) * k, a, w: Math.sqrt(9.81 * k), len };
 });
 export function waveHeight(x, z, t) {
-  const T = shared.uTide.value; let h = t < T.w ? tideAt(Math.hypot(x - T.x, z - T.y), t - T.z, shared.uTideSize.value) : 0, k = 1;
-  if (shared.uGreat.value.w > 0) { const g = greatAt(x, z, t); h += g.h; k += 1.2 * g.lift; }
+  const s = swellAt(x, z, t), k = 1 + 1.2 * Math.min(1, Math.max(0, s.g / GREAT.high)); let h = s.h;
   for (const w of WAVES) h += k * w.a * Math.sin(w.x * x + w.z * z + w.w * t);
   return h;
 }
 
-const TIDAL = /* glsl */ `uniform vec4 uTide; uniform float uTideSize; float tide(float r, float age) { // as tideAt in constants.js
-  float R = ${TIDE.from.toFixed(1)} + ${TIDE.speed.toFixed(1)} * age, u = (r - R) / (${TIDE.width.toFixed(1)} * uTideSize), left = 1.0 - R / (${TIDE.reach.toFixed(1)} * uTideSize); if (left <= 0.0 || u > 3.0 || u < -7.0) return 0.0;
-  float f = u > 0.0 ? u * 1.7 : u, b = (u + 2.3) / 1.4;
-  return ${TIDE.high.toFixed(1)} * uTideSize * pow(clamp(age / (uTideSize > 1.0 ? 5.0 : 1.5), 0.0, 1.0), uTideSize) * exp(-R / (1100.0 * uTideSize)) * min(1.0, left * 4.0) * (exp(-pow(abs(f), 2.0)) - 0.35 * exp(-pow(abs(b), 2.0)));
-}`;
-export const startTide = (x, z, size = 1) => { shared.uTideSize.value = size; shared.uTide.value.set(x, z, shared.uTime.value, shared.uTime.value + (TIDE.reach * size - TIDE.from) / TIDE.speed); };
-
-// The great wave from a deep blast. It is not a thing of its own: the sea itself is lifted and pushed outwards by it, so the waves
-// that were already there ride up over it and its foam lies on the water. A steep front, a long back, a trough and lower waves behind.
-export const GREAT = { from: 30, speed: 27, high: 66, front: 112, back: 160, reach: 2000 };
-const G = Object.fromEntries(Object.entries(GREAT).map(([k, v]) => [k, v.toFixed(1)]));
-export const GREAT_GLSL = /* glsl */ `
-  float greatTall(float age) { float R = ${G.from} + ${G.speed} * age; return ${G.high} * smoothstep(0.0, 5.5, age) * exp(-max(0.0, R - 230.0) / 1000.0) * smoothstep(${G.reach}, ${G.reach} * 0.75, R); }
-  float greatCrest(float a, float age) { float R = ${G.from} + ${G.speed} * age; return R + min(R, 600.0) * (0.030 * sin(a * 3.0 + 0.7) + 0.022 * sin(a * 7.0 + 2.0) + 0.012 * sin(a * 17.0 + 4.0)); } // never a perfect ring
-  float greatBreak(float a, float age) { return smoothstep(0.34, 0.72, 0.5 + 0.24 * sin(a * 5.0 + 0.4) + 0.17 * sin(a * 12.0 + 2.0) * cos(age * 0.21) + 0.15 * sin(a * 27.0 + 1.0) * cos(age * 0.33 + 1.0)) * smoothstep(1.5, 5.0, age); } // where it is steep enough to break
-  // Height, how far the water is pushed outwards, and metres ahead of the crest
-  vec3 great(vec2 o, float age) {
-    float r = max(length(o), 1.0), a = atan(o.y, o.x), H = greatTall(age) * (1.0 + 0.13 * sin(a * 4.0 + 1.0) + 0.09 * sin(a * 9.0 + 4.1) + 0.05 * sin(a * 21.0 + 0.6)), u = r - greatCrest(a, age), q = u > 0.0 ? u / ${G.front} : u / ${G.back};
-    float f = exp(-pow(abs(q), 2.0)), in_ = smoothstep(20.0, 320.0, r), b = u / ${G.back}, x1 = (u / ${G.front} - 2.0) / 0.9, x2 = (b + 2.0) / 0.85, x3 = (b + 3.7) / 0.95, x4 = (b + 5.4) / 0.9, x5 = (b + 7.0) / 0.95;
-    return vec3(H * (f - 0.10 * exp(-pow(abs(x1), 2.0)) + in_ * (-0.26 * exp(-pow(abs(x2), 2.0)) + 0.32 * exp(-pow(abs(x3), 2.0)) - 0.10 * exp(-pow(abs(x4), 2.0)) + 0.14 * exp(-pow(abs(x5), 2.0)))), H * f * (0.52 + 0.42 * greatBreak(a, age)), u); }`;
 // A shock wave in the sea, where it meets the surface. It spreads as a sphere from the blast, so on the surface it opens as a ring, very
 // fast at first. The squeezed water is thrown up in a low hump with a few ripples after it, and the sea behind lies dark and smooth, the
 // "slick" seen at real tests. It weakens the further it has come. x: height, y: how far the sea behind it has gone dark, z: how strong it is
@@ -52,33 +33,17 @@ const DEEPS_GLSL = `const int DEEPS = ${DEEPS}; uniform int uDeeps; uniform vec4
 const f = (v) => v.toFixed(6), phase = (w) => `float q = ${f(w.x)} * p.x + ${f(w.z)} * p.y + ${f(w.w)} * uTime;`;
 // Where the water that belongs at p stands now. Points move sideways as well as up, which gives sharp crests and broad troughs. fade: 0 far
 // out, where the net is too coarse for waves. Anything that lies on the sea has to use this too, or it would not lie on it
-export const SURFACE_GLSL = /* glsl */ `uniform float uTime; uniform vec4 uGreat; ${DEEPS_GLSL} ${TIDAL} ${GREAT_GLSL} ${SHOCK_GLSL}
+export const SURFACE_GLSL = /* glsl */ `uniform float uTime; ${SWELL_GLSL} ${DEEPS_GLSL} ${SHOCK_GLSL}
   vec3 surface(vec2 p, float fade) {
     vec3 w = vec3(p.x, 0.0, p.y); float h = 0.0; vec2 s = vec2(0.0);
     ${WAVES.filter((w) => w.len > 11).map((w) => { const k = Math.hypot(w.x, w.z); return `{ ${phase(w)} h += ${f(w.a)} * sin(q); s += vec2(${f(w.x / k)}, ${f(w.z / k)}) * ${f(w.a * 1.5)} * cos(q); }`; }).join('\n')}
-    if (uGreat.w > 0.0) { vec2 o = p - uGreat.xy; vec3 G = great(o, uTime - uGreat.z); float k = 1.0 + 1.2 * clamp(G.x / ${G.high}, 0.0, 1.0); h *= k; s = s * k + o / max(length(o), 1.0) * G.y / max(fade, 0.05); w.y = h * fade + G.x; } else w.y = h * fade;
-    w.xz += s * fade; if (uTime < uTide.w) w.y += tide(distance(p, uTide.xy), uTime - uTide.z);
+    if (uWaves > 0) { vec4 M = swell(p); float k = 1.0 + 1.2 * clamp(M.w, 0.0, 1.0); h *= k; s = s * k + M.yz / max(fade, 0.05); w.y = M.x; }
+    w.y += h * fade; w.xz += s * fade;
     for (int i = 0; i < DEEPS; i++) { if (i >= uDeeps) break; vec4 M = uMounds[i], S = uShocks[i], T = uTorn[i]; float r = distance(p, M.xy), q = r / M.w; w.y += M.z * exp(-pow(abs(q), 3.0)) + shock(r, S.z, S.w).x + shock(r, S.z, T.x).x * T.y; }
     return w;
   }`;
-const sst = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
-function greatRaw(ox, oz, age) { // as in the shader
-  const r = Math.max(Math.hypot(ox, oz), 1), a = Math.atan2(oz, ox), s = Math.sin, R = GREAT.from + GREAT.speed * age, e = (v) => Math.exp(-v * v);
-  const H = GREAT.high * sst(0, 5.5, age) * Math.exp(-Math.max(0, R - 230) / 1000) * (1 - sst(GREAT.reach * 0.75, GREAT.reach, R)) * (1 + 0.13 * s(a * 4 + 1) + 0.09 * s(a * 9 + 4.1) + 0.05 * s(a * 21 + 0.6));
-  const u = r - R - Math.min(R, 600) * (0.03 * s(a * 3 + 0.7) + 0.022 * s(a * 7 + 2) + 0.012 * s(a * 17 + 4)), f = e(u > 0 ? u / GREAT.front : u / GREAT.back), k = sst(20, 320, r), b = u / GREAT.back;
-  const breaking = sst(0.34, 0.72, 0.5 + 0.24 * s(a * 5 + 0.4) + 0.17 * s(a * 12 + 2) * Math.cos(age * 0.21) + 0.15 * s(a * 27 + 1) * Math.cos(age * 0.33 + 1)) * sst(1.5, 5, age);
-  return { h: H * (f - 0.1 * e((u / GREAT.front - 2) / 0.9) + k * (-0.26 * e((b + 2) / 0.85) + 0.32 * e((b + 3.7) / 0.95) - 0.1 * e((b + 5.4) / 0.9) + 0.14 * e((b + 7) / 0.95))), push: H * f * (0.52 + 0.42 * breaking), x: ox / r, z: oz / r };
-}
-// What it does at a place: h, how high it lifts the sea; push, how far outwards it has carried the water that is there, along x, z; lift, 0 to 1
-export function greatAt(x, z, t) {
-  const T = shared.uGreat.value, age = t - T.z, ox = x - T.x, oz = z - T.y; if (T.w <= 0 || age <= 0) return { h: 0, push: 0, x: 0, z: 0, lift: 0 };
-  let g = greatRaw(ox, oz, age); for (let i = 0; i < 4; i++) g = greatRaw(ox - g.x * g.push, oz - g.z * g.push, age); // the water that is there now came from nearer in
-  g.lift = Math.min(1, Math.max(0, g.h / GREAT.high)); return g;
-}
 let sea = null; // the ocean, which needs a closer net while the great wave runs
 export const closeNet = (on) => { if (sea) sea.geometry = on ? sea.userData.fine() : sea.userData.plain; };
-export function startGreat(x, z, age = 0) { shared.uGreat.value.set(x, z, shared.uTime.value - age, 1); closeNet(true); }
-export function endGreat() { shared.uGreat.value.w = 0; closeNet(false); }
 
 export const SUN = new THREE.Vector3(-0.45, 0.62, -0.64).normalize();
 
@@ -98,9 +63,7 @@ export const shared = {
   uSee: { value: 200 }, // how far you can see from there under water, in metres: less the deeper it is
   uLamp: { value: new THREE.Vector4(0, 0, 0, 0) }, // a drone's headlights: where they are and how bright
   uLampDir: { value: new THREE.Vector3(0, 0, -1) },
-  uTideSize: { value: 1 }, // see tideAt
-  uTide: { value: new THREE.Vector4(0, 0, 0, -1) }, // the last tidal wave: where it began, when it began and when it is over
-  uGreat: { value: new THREE.Vector4(0, 0, 0, 0) }, // the great wave from a deep blast: where and when it began, and 1 while it runs
+  ...waveUniforms, // the waves from nuclear blasts
   uFlare: { value: new THREE.Vector4(0, 0, 0, 0) }, // the last explosion: position and brightness
   uReach: { value: 190 }, // how far that light carries, in metres
   uDusk: { value: new THREE.Color(1, 1, 1) }, // how far the evening that comes with the orbital ship dims everything (orbitalscan.js)
@@ -340,7 +303,7 @@ export function createOcean() {
         #define BLAST(x) (x)
       #endif
       varying vec3 vW; varying vec2 vP;
-      uniform vec4 uMarks[5]; uniform float uScale, uTime, uUnder, uFogDensity, uLight; uniform vec4 uGreat; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals, uRipple, uNoise; ${DEEPS_GLSL} uniform vec4 uDeepGlows[DEEPS], uSlams[DEEPS]; ${TIDAL} ${GREAT_GLSL} ${SHOCK_GLSL}
+      uniform vec4 uMarks[5]; uniform float uScale, uTime, uUnder, uFogDensity, uLight; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals, uRipple, uNoise; ${DEEPS_GLSL} uniform vec4 uDeepGlows[DEEPS], uSlams[DEEPS]; ${SWELL_GLSL} ${CREST_GLSL} ${SHOCK_GLSL}
       float hair(float d, float w, float px) { return smoothstep(px + 0.8, px - 0.2, abs(d) / max(w, 1e-4)); }
       ${SKY}
       ${MURK}
@@ -356,27 +319,29 @@ export function createOcean() {
         vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 v = toCam / dist;
         vec2 p = vP, g = vec2(0.0); float crest = 0.0;
         ${slope}
-        float surf = 0.0, solid = 0.0; // the tidal wave: a steep green face with white water tumbling down it
-        if (BLAST(uTime < uTide.w)) {
-          vec2 o = p - uTide.xy; float r = max(length(o), 1.0), age = uTime - uTide.z, h = tide(r, age), dh = tide(r + 2.0, age) - tide(r - 2.0, age);
-          g += o / r * dh * 0.25; crest += max(h, 0.0) * 0.05 / uTideSize;
-          float tall = max(h, 0.0) / (${TIDE.high.toFixed(1)} * uTideSize), torn = lane(atan(o.y, o.x), ${TIDE.from.toFixed(1)} + ${TIDE.speed.toFixed(1)} * age, r / 60.0 - age * 0.9) * 0.6 + texture2D(uNoise, p / 17.0).r * 0.4;
-          surf = smoothstep(0.42, 0.62, torn + tall * 0.75 - 0.32) * smoothstep(0.03, 0.2, tall) * (0.45 + 0.55 * step(dh, 0.0)) + 0.4 * smoothstep(0.5, 0.75, torn) * exp(-max(0.0, ${TIDE.from.toFixed(1)} + ${TIDE.speed.toFixed(1)} * age - r) / 260.0) * step(r, ${TIDE.from.toFixed(1)} + ${TIDE.speed.toFixed(1)} * age);
-        }
-        vec3 foamy = vec3(0.86, 0.92, 0.95);
-        if (BLAST(uGreat.w > 0.0)) { // the great wave: the same water, lifted. Foam breaks off its crest, tumbles down the front, and is left lying on the sea as the wave goes on
-          vec2 o = p - uGreat.xy, way = o / max(length(o), 1.0), across = vec2(-way.y, way.x); float r = max(length(o), 1.0), age = uTime - uGreat.z, a = atan(o.y, o.x);
-          vec3 G = great(o, age), Ga = great(o + way * 3.0, age), Gb = great(o - way * 3.0, age), Gc = great(o + across * 6.0, age); float lift = clamp(G.x / ${G.high}, 0.0, 1.2), steep = (Ga.x - Gb.x) / max(6.0 + Ga.y - Gb.y, 1.2);
-          g *= 1.0 + 1.2 * min(lift, 1.0); g += way * steep + across * (Gc.x - G.x) / 6.0; crest += lift * 1.1; solid = smoothstep(0.02, 0.12, lift);
-          float brk = greatBreak(a, age), tall = greatTall(age) / ${G.high}, u = G.z, close = exp(-dist / 1500.0);
-          float wide = texture2D(uNoise, p / 190.0).r, w1 = texture2D(uNoise, p / 61.0 + 0.3).g, w2 = texture2D(uNoise, p.yx / 23.0).b, w3 = texture2D(uNoise, p / 8.0).r, still = wide * 0.30 + w1 * 0.32 + mix(0.5, w2, 0.3 + 0.7 * close) * 0.24 + mix(0.5, w3, close) * 0.14; // lies on the water
-          float t1 = lane(a, r, u / 210.0 - age * 0.10), t2 = lane(a * 3.0, r, u / 85.0 - age * 0.24 + 0.4), t3 = lane(a * 9.0, r, u / 30.0 - age * 0.5), fall = t1 * 0.36 + t2 * 0.36 + mix(0.5, t3, close) * 0.28; // tumbles down the front
-          float reach = 12.0 + 95.0 * brk * (0.35 + 1.3 * t1), roll = smoothstep(-16.0, -2.0, u) * smoothstep(reach, reach * 0.45, u) * (0.22 + 0.78 * brk) * smoothstep(0.08, 0.35, tall);
-          float behind = max(-u, 0.0), left_ = (0.25 + 0.75 * brk) * exp(-behind / 210.0) * step(u, 0.0) * smoothstep(0.05, 0.3, tall);
-          float w4 = texture2D(uNoise, p / 3.1 + way * age * 0.5).g, fleck = mix(0.5, w3, close) * 0.55 + mix(0.5, w4, exp(-dist / 500.0)) * 0.45, web = 1.0 - abs(texture2D(uNoise, p / 34.0 + (vec2(w2, w3) - 0.5) * 0.22).r - 0.5) * 6.0; // foam is a web of holes and threads
-          float torn = max(smoothstep(0.44, 0.80, fall * 0.62 + w2 * 0.16 + fleck * 0.34 + roll * 0.62 - 0.30) * smoothstep(0.02, 0.25, roll), smoothstep(0.48, 0.80, still * 0.80 + fleck * 0.18 + max(web, 0.0) * 0.12 + left_ * 0.42 - 0.13));
-          torn = max(torn, 0.55 * smoothstep(0.60, 0.74, still + 0.15 * lift) * smoothstep(0.1, 0.5, lift)); surf = max(surf, torn);
-          float light = clamp(0.55 + (w1 * 0.7 + w2 * 0.7 + t2 * 0.8 + fleck * 1.7 - 1.95) * 1.0 - steep * dot(way, normalize(uSun.xz)) * 0.35, 0.0, 1.0); foamy = mix(vec3(0.44, 0.56, 0.65), vec3(0.97, 0.98, 0.98), light);
+        float surf = 0.0, solid = 0.0; vec3 foamy = vec3(0.86, 0.92, 0.95);
+        if (BLAST(uWaves > 0)) { // the waves of nuclear blasts (waves.js), all of them in one map. Foam follows whichever is the stronger there, and where two are alike it loses its direction
+          float t = uSeaSpan.z; vec4 M = swell(p), Ma = swell(p + vec2(t, 0.0)), Mb = swell(p - vec2(t, 0.0)), Mc = swell(p + vec2(0.0, t)), Md = swell(p - vec2(0.0, t)), C = crests(p);
+          vec2 rise = vec2(Ma.x - Mb.x, Mc.x - Md.x) / max(vec2(2.0 * t + Ma.y - Mb.y, 2.0 * t + Mc.z - Md.z), 0.4 * t); float lift = clamp(M.w, 0.0, 1.2), high = max(M.x - M.w * ${GREAT.high.toFixed(1)}, 0.0);
+          g *= 1.0 + 1.2 * min(lift, 1.0); g += rise; crest += lift * 1.1; solid = smoothstep(0.02, 0.12, lift);
+          if (C.x > 0.5) { // a tidal wave: a steep green face with white water tumbling down it
+            int i = int(C.x) - 1; vec4 A = uWaveAt[i], F = wayTo(i, p); vec2 o = p - A.xy; float r = max(length(o), 1.0), w = r + F.x, age = uTime - A.z, R = ${TIDE.from.toFixed(1)} + ${TIDE.speed.toFixed(1)} * age, sure = smoothstep(0.0, 0.35, C.y);
+            crest += high * 0.05 / A.w; float n1 = texture2D(uNoise, mat2(0.80, 0.60, -0.60, 0.80) * p / 143.0).g, n2 = texture2D(uNoise, mat2(0.34, 0.94, -0.94, 0.34) * p / 47.0 + (n1 - 0.5) * 0.4).b, n3 = mix(0.5, texture2D(uNoise, p / 17.0 + n2 * 0.3).r, exp(-dist / 900.0)), shore = smoothstep(1.03, 1.16, F.y); // several sizes, turned and bent, so that no pattern shows from above
+            float tall = min(high / (${TIDE.high.toFixed(1)} * A.w), mix(0.55, 1.5, sure)), torn = mix(0.5, lane(atan(o.y, o.x), R, w / 60.0 - age * 0.9 + (n1 - 0.5) * 1.6), sure) * 0.45 + clamp((n1 * 0.32 + n2 * 0.36 + n3 * 0.32 - 0.5) * 1.6 + 0.5, 0.0, 1.0) * 0.55;
+            surf = smoothstep(0.42, 0.62, torn + tall * 0.75 - 0.32 + 0.35 * shore) * smoothstep(0.03, 0.2, tall) * mix(0.85, 0.45 + 0.55 * smoothstep(0.02, -0.02, dot(rise, F.zw)), sure) + 0.4 * F.y * smoothstep(0.5, 0.75, torn + 0.12 * shore) * exp(-max(0.0, R - w) / (260.0 + 240.0 * shore)) * step(w, R);
+          }
+          if (C.z > 0.5) { // a great wave: the same water, lifted. Foam breaks off its crest, tumbles down the front, and is left lying on the sea as the wave goes on
+            int i = int(C.z) - 1; vec4 A = uWaveAt[i], F = wayTo(i, p); vec2 o = p - A.xy, way = F.zw; float r = max(length(o), 1.0) + F.x, age = uTime - A.z, a = atan(o.y, o.x), sure = smoothstep(0.0, 0.35, C.w), steep = dot(rise, way);
+            float brk = mix(0.9, greatBreak(a, age), sure), tall = greatTall(age) / ${GREAT.high.toFixed(1)} * F.y, u = r - greatCrest(a, age), close = exp(-dist / 1500.0);
+            float wide = texture2D(uNoise, p / 190.0).r, w1 = texture2D(uNoise, p / 61.0 + 0.3).g, w2 = texture2D(uNoise, p.yx / 23.0).b, w3 = texture2D(uNoise, p / 8.0).r, still = wide * 0.30 + w1 * 0.32 + mix(0.5, w2, 0.3 + 0.7 * close) * 0.24 + mix(0.5, w3, close) * 0.14; // lies on the water
+            float t1 = mix(wide, lane(a, r, u / 210.0 - age * 0.10), sure), t2 = mix(w1, lane(a * 3.0, r, u / 85.0 - age * 0.24 + 0.4), sure), t3 = mix(w2, lane(a * 9.0, r, u / 30.0 - age * 0.5), sure), fall = t1 * 0.36 + t2 * 0.36 + mix(0.5, t3, close) * 0.28; // tumbles down the front
+            float reach = 12.0 + 95.0 * brk * (0.35 + 1.3 * t1), roll = smoothstep(-16.0, -2.0, u) * smoothstep(reach, reach * 0.45, u) * (0.22 + 0.78 * brk) * smoothstep(0.08, 0.35, tall);
+            float behind = max(-u, 0.0), left_ = (0.25 + 0.75 * brk) * exp(-behind / 210.0) * step(u, 0.0) * smoothstep(0.05, 0.3, tall);
+            float w4 = texture2D(uNoise, p / 3.1 + way * age * 0.5).g, fleck = mix(0.5, w3, close) * 0.55 + mix(0.5, w4, exp(-dist / 500.0)) * 0.45, web = 1.0 - abs(texture2D(uNoise, p / 34.0 + (vec2(w2, w3) - 0.5) * 0.22).r - 0.5) * 6.0; // foam is a web of holes and threads
+            float torn = max(smoothstep(0.44, 0.80, fall * 0.62 + w2 * 0.16 + fleck * 0.34 + roll * 0.62 - 0.30) * smoothstep(0.02, 0.25, roll), smoothstep(0.48, 0.80, still * 0.80 + fleck * 0.18 + max(web, 0.0) * 0.12 + left_ * 0.42 - 0.13));
+            torn = max(torn, 0.55 * smoothstep(0.60, 0.74, still + 0.15 * lift) * smoothstep(0.1, 0.5, lift));
+            float light = clamp(0.55 + (w1 * 0.7 + w2 * 0.7 + t2 * 0.8 + fleck * 1.7 - 1.95) * 1.0 - steep * dot(way, normalize(uSun.xz)) * 0.35, 0.0, 1.0), mine = smoothstep(0.0, 0.1, lift + left_ + roll); foamy = mix(foamy, mix(vec3(0.44, 0.56, 0.65), vec3(0.97, 0.98, 0.98), light), mine); surf = max(surf, torn);
+          }
         }
         // The deep blasts. Their humps and shock waves add up; the torn white water is laid out round the nearest, and where two are as near as each other they run into one another
         vec3 jolt = vec3(0.0), deep = vec3(0.0); vec2 hub = vec2(0.0), mine = vec2(0.0), other = vec2(0.0); float away = 99.0, next = 99.0, churn;
@@ -472,7 +437,7 @@ export function createOcean() {
   const calm = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, fog: false, uniforms: shared, vertexShader: mat.vertexShader, fragmentShader: mat.fragmentShader, defines: { CALM: 1 } });
   const m = new THREE.Mesh(geo, calm);
   m.userData.stormy = mat;
-  m.userData.choose = () => { const v = (k) => shared[k].value; m.material = v('uTime') < v('uTide').w || v('uGreat').w > 0 || v('uDeeps') > 0 ? mat : calm; };
+  m.userData.choose = () => { const v = (k) => shared[k].value; m.material = v('uWaves') > 0 || v('uDeeps') > 0 ? mat : calm; };
   m.frustumCulled = false;
   m.renderOrder = 5; let fine = null;
   m.userData.plain = geo; m.userData.fine = () => (fine ??= net(430, 640, (r) => (r <= 80 ? 2.5 * r : 200 * (9000 / 200) ** ((r - 80) / 350)))); sea = m;

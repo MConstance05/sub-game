@@ -2,7 +2,7 @@
 // graphics card moves them, so thousands cost almost nothing.
 import * as THREE from 'three';
 import { WAVE_SPEED } from './sonar.js';
-import { shared, SEEN, startTide } from './water.js';
+import { shared, SEEN, startTide, clearWaves } from './water.js';
 import { createCloud } from './nuclear.js';
 import { glows, evening } from './glow.js';
 
@@ -408,6 +408,6 @@ export function createEffects(scene, terrain) {
       flush();
     },
     blaze: () => cloud.light(),
-    clear() { cloud.clear(); shared.uTide.value.w = -1; for (const f of live) f.end(); live.length = 0; suns.clear(); for (let i = 0; i < MAX; i++) info.setX(i, -1e6); info.clearUpdateRanges(); info.needsUpdate = true; first = -1; count = 0; whole = true; },
+    clear() { cloud.clear(); clearWaves(); for (const f of live) f.end(); live.length = 0; suns.clear(); for (let i = 0; i < MAX; i++) info.setX(i, -1e6); info.clearUpdateRanges(); info.needsUpdate = true; first = -1; count = 0; whole = true; },
   };
 }
