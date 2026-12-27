@@ -14,6 +14,7 @@ const MAX = 2048, G = 9.8, rand = (a, b) => a + Math.random() * (b - a), jolt = 
 // the shutter is open, red: 0 yellow-white to 1 red, power: how bright. flame: how long the fire at the muzzle is. hits: how many strike sparks
 export const GUNS = {
   ciws: { speed: 1100, rate: 75, spread: 0.007, burn: 2.1, wide: 0.075, blur: 0.0125, red: 0.25, power: 1.2, flame: 2.6, hits: 0.03, light: 150 },
+  jet: { speed: 1050, rate: 60, spread: 0.0035, burn: 1.3, wide: 0.07, blur: 0.0125, red: 0.35, power: 1.3, flame: 2.4, hits: 0, light: 120 },
   door: { speed: 830, rate: 50, spread: 0.02, burn: 1.7, wide: 0.05, blur: 0.0115, red: 0.7, power: 1.35, flame: 1.1, hits: 0.07, light: 14 },
 };
 const SHELL = { wide: 0.3, blur: 0.021, red: 0.55, power: 1.15 };

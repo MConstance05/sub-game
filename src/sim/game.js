@@ -67,7 +67,7 @@ export class Game {
     this.contacts = new Map(); // viewer -> target -> contact
     this.contactTimer = 0;
     this.nextSweep = this.sweeps[0] ?? Infinity;
-    this.over = null; this.traffic = []; this.sea = traffic; this.shells = []; this.buoys = []; this.aircraft = []; this.sams = []; this.chutes = []; this.fires = []; this.shields = []; this.baits = []; this.salvos = [];
+    this.over = null; this.traffic = []; this.sea = traffic; this.shells = []; this.buoys = []; this.aircraft = []; this.sams = []; this.chutes = []; this.fires = []; this.shields = []; this.baits = []; this.salvos = []; this.jetShots = []; this.bombs = []; this.slugs = [];
     const turn = random() * Math.PI * 2;
     players.forEach((p, i) => this.spawn(p, turn + (i * Math.PI * 2) / players.length));
     for (const t of targets) this.spawnTarget(t);
@@ -441,9 +441,10 @@ export class Game {
   }
 
   // It goes off where it meets the sea or the land, and never sinks. Deep water is shelter.
-  nuclear(m, ground) {
+  // `shelter`: how deep it reaches, if less than an SLBM does
+  nuclear(m, ground, shelter = ICBM.safe, cause = 'icbm') {
     m.dead = true; m.y = Math.max(0, ground);
-    const at = { x: m.x, y: m.y, z: m.z }, felt = (o) => nuclearDamage(Math.hypot(o.x - m.x, o.z - m.z), -o.y);
+    const at = { x: m.x, y: m.y, z: m.z }, felt = (o) => nuclearDamage(Math.hypot(o.x - m.x, o.z - m.z), -o.y * (ICBM.safe / shelter));
     this.emit({ e: 'boom', k: 'nuclear', n: this.blastNo(m, 0), x: r1(m.x), y: r1(m.y), z: r1(m.z) });
     if (ground < 0) this.tides.push({ x: m.x, z: m.z, age: 0, by: m.owner, hit: new Set() });
     nukeAir(this, m, m.owner);
@@ -454,7 +455,7 @@ export class Game {
     for (const s of this.subs.values()) {
       if (!s.alive || (s.id !== m.owner && this.sameSide(s.id, m.owner))) continue;
       const damage = felt(s);
-      if (damage > 0) this.strike(s, damage, m.owner, 'icbm', damage > 80 ? 2 : damage > 40 ? 1 : 0, at);
+      if (damage > 0) this.strike(s, damage, m.owner, cause, damage > 80 ? 2 : damage > 40 ? 1 : 0, at);
     }
   }
 
@@ -1457,7 +1458,7 @@ export class Game {
     const right = dx * Math.cos(s.hdg) + dz * Math.sin(s.hdg), up = dy * cp - (dx * Math.sin(s.hdg) - dz * Math.cos(s.hdg)) * Math.sin(s.pitch);
     let a = Math.atan2(right, up);
     if (Math.abs(a) < 0.75) a = (a < 0 ? -1 : 1) * (0.75 + this.random() * 0.35); // keep clear of the sail and hatches
-    s.scars.push([r1(clamp(-along, -42, 36)), r2(a), r1((cause === 'icbm' || cause === 'deep' ? 6 : cause === 'missile' ? 5.4 : 4.6) + this.random() * 0.9)]);
+    s.scars.push([r1(clamp(-along, -42, 36)), r2(a), r1((cause === 'icbm' || cause === 'jetnuke' || cause === 'deep' ? 6 : cause === 'missile' ? 5.4 : 4.6) + this.random() * 0.9)]);
     if (s.scars.length > 6) s.scars.shift();
   }
 
@@ -1657,7 +1658,7 @@ export class Game {
         rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), dvt: me.plunging ? Math.round(this.plungeTo(me)) : 0, dvc: r1(me.plungeCd), ld: me.load, tk: me.tomahawks, ...(me.racks && { rk: me.racks.map(some) }), qo: me.quietOn ? 1 : 0, qp: r2(me.quiet), ws: r1(me.strain), ao: me.arrayOn ? 1 : 0, ar: r2(me.array), acr: r1(me.arrayCd), n: r2(me.noise), cav: me.cav, exp: r1(Math.max(me.exposed, me.sky)), cv: me.cover ?? 0, ...air.me,
       },
       nb: this.blasts.filter((q) => this.time - q.at < ICBM.cloud),
-      ...(this.orbital && { ob: orbitalSeen(this) }), by: air.by, ac: air.ac, sa: air.sa, ch: air.ch, hf: air.hf,
+      ...(this.orbital && { ob: orbitalSeen(this) }), by: air.by, ac: air.ac, sa: air.sa, ch: air.ch, hf: air.hf, jm: air.jm, jb: air.jb,
       c: contacts, pr: [...(me?.prints ?? [])].map(([k, worn]) => [k, r3(worn)]),
       sd: this.drones.filter((d) => d.owner === id || all || this.seesDrone(me, d)).map((d) => ({
         i: d.id, o: d.owner === id ? 1 : 0, x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.hdg), p: r3(d.pitch), f: d.age < SCAN.launch ? 0 : 1, age: r2(d.age),

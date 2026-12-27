@@ -8,7 +8,7 @@ export const KINDS = [ // how a computer captain fights (PRACTICE.captains); `an
 ];
 export const WEAPONS = [
   ['icbm', 'SLBMs'], ['torpedo', 'Torpedoes'], ['needle', 'Needles'], ['tomahawk', 'Tomahawks'], ['missile', 'Missiles'], ['rockets', 'Canister launcher'], ['mine', 'Mines'],
-  ['anti', 'Anti-missile missiles'], ['decoy', 'Decoys'], ['scan', 'SeaScan drone'], ['plane', 'Radar plane'], ['heli', 'Helicopter'], ['sam', 'Surface-to-air missiles'],
+  ['anti', 'Anti-missile missiles'], ['decoy', 'Decoys'], ['scan', 'SeaScan drone'], ['plane', 'Radar plane'], ['heli', 'Helicopter'], ['jet', 'Fighter jet'], ['jetnuke', 'Nuclear bombs for jets'], ['sam', 'Surface-to-air missiles'],
 ];
 // The full custom loadout: how many of each a submarine carries, chosen by the host for everyone. UNLIMITED never runs out.
 // [name, which of WEAPONS it belongs to, what it is called, the most there can be (as many as there are hatches, if it has its own), what a submarine normally has]
@@ -41,6 +41,8 @@ export function cleanRules(r) {
 export const botsOf = (r) => r.bots.map((k, i) => ({ id: `enemy-${i + 1}`, name: BOTS[i][0], color: BOTS[i][1], distance: BOTS[i][2], ...(k !== 'any' && { captain: k }) }));
 export const tubesUsed = (r) => LOADS.some((k) => !r?.off?.includes(k)); // is anything allowed that leaves a torpedo tube?
 export const limitOf = (r) => (!r ? ROUND.limit : r.minutes === UNLIMITED ? Infinity : r.minutes * 60); // seconds a round can last
+// What a standard match switches off: nothing, unless the host wants no nuclear bombs on the jets
+export const standardOff = (bombs) => (bombs ? [] : ['jetnuke']);
 const low = (name) => name.toLowerCase().replace('slbm', 'SLBM').replace('seascan', 'SeaScan');
 // The same in words, for the lobby
 export function describe(r) {

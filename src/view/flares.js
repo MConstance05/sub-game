@@ -8,6 +8,7 @@ const MAX = 48, rand = (a, b) => a + Math.random() * (b - a), soft = (a, b, v) =
 // How they leave each aircraft. `at` are the launchers, to the right, up and back from its middle; out, down and back are speeds in m/s
 const KINDS = {
   heli: { count: 14, every: 0.16, at: [1.3, -0.4, 6.5], out: [15, 21], down: [2, 7], back: [3, 9], keep: 0.9, size: 1, burn: [3.4, 4.4] },
+  jet: { count: 6, every: 0.07, at: [0.9, -0.6, 5], out: [9, 17], down: [8, 18], back: [2, 8], keep: 0.72, size: 1, burn: [2.6, 3.4] },
   plane: { count: 24, every: 0.12, at: [1.75, -0.45, 13.25], out: [16, 34], down: [9, 17], back: [2, 8], keep: 0.75, size: 1.35, burn: [4, 5.2] },
 };
 
@@ -53,7 +54,7 @@ export function createFlares(scene, effects) {
   return {
     // The order: one after another, from launchers on both sides. x, y, z, h is where the aircraft is now; `follow` gives its place later on
     start(e, follow) {
-      const K = KINDS[e.k === 'plane' ? 'plane' : 'heli'];
+      const K = KINDS[e.k] ?? KINDS.heli;
       for (let i = 0; i < K.count; i++) list.push({ K, side: i % 2 ? 1 : -1, wait: Math.floor(i / 2) * K.every * 2 + (i % 2) * 0.03, n: i, e, follow, t: -1, seed: Math.random(), size: K.size * rand(0.9, 1.1), burn: rand(...K.burn) });
       list = list.slice(-MAX);
     },
