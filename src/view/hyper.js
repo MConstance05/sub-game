@@ -142,7 +142,7 @@ const LIT = new THREE.Color(0.66, 0.69, 0.74), SHADE = new THREE.Color(0.32, 0.3
 export function createShocks(scene) {
   const box = new THREE.BoxGeometry(2, 2, 2), sun = new THREE.Vector3(), M = new THREE.Matrix4(); let waves = [];
   const pool = Array.from({ length: CLOUDS }, () => { const o = new THREE.Mesh(box, cloudMaterial()); o.renderOrder = 6.15; o.frustumCulled = false; o.visible = false; o.rotation.order = 'YXZ'; scene.add(o); return { o, u: o.material.uniforms, id: null, t: -1 }; });
-  const free = () => { const c = pool.find((q) => q.id === null && q.t < 0) ?? pool.reduce((a, b) => (b.t > a.t ? b : a)); c.id = null; c.t = -1; return c; };
+  const free = () => { const c = pool.find((q) => q.id === null && q.t < 0) ?? pool.reduce((a, b) => (b.t > a.t ? b : a)); c.id = null; c.t = -1; c.grow = 52; c.k = 1; return c; };
   return {
     // The cone on a missile going at v
     ride(m, d) {
@@ -151,6 +151,8 @@ export function createShocks(scene) {
       if (m.v > 385) { c.t = 0; c.id = null; c.d = d; c.from = [m.x, m.y, m.z]; c.speed = 210; c.wide0 = c.u.uWide.value; c.own = m.v; return; } // the shock goes its own way from here
       const wide = 5.2 + 5.6 * ramp(275, 350, m.v); c.u.uK.value = k * 1.15; c.u.uRing.value = 0; c.u.uWide.value = wide; dress(c.u, wide, 0); c.o.scale.setScalar(wide); c.o.rotation.set(m.p, -m.h, 0); c.o.position.set(m.x - d[0] * 0.6, m.y - d[1] * 0.6, m.z - d[2] * 0.6); c.o.visible = true; c.seen = true;
     },
+    // The ring that something else leaves behind as it goes through the speed of sound, from there on along d. h, p: its heading and pitch, own: its speed
+    leave(from, d, h, p, wide, own) { const c = free(); Object.assign(c, { t: 0.16, from, d, speed: own * 0.55, wide0: wide, own, grow: 15, k: 0.17 }); c.u.uWide.value = wide; c.o.rotation.set(p, -h, 0); c.o.visible = true; },
     // It has gone through the speed of sound here: the shock reaches the sea a moment later. h: how high it was. strong: 1 for the climb
     strike(x, y, z, strong = 1) { waves.push({ x, z, h: Math.max(4, y), t: 0, was: 0, k: strong }); if (waves.length > 8) waves.shift(); },
     clear() { waves = []; for (const c of pool) { c.id = null; c.t = -1; c.o.visible = false; } },
@@ -159,8 +161,8 @@ export function createShocks(scene) {
       for (const c of pool) {
         if (c.id !== null && !c.seen) { c.id = null; c.o.visible = false; } c.seen = false;
         if (c.t >= 0) { // the ring that is left: it spreads, slower and slower, and thins out
-          c.t += dt; const t = c.t, wide = c.wide0 + 52 * (1 - Math.exp(-t * 2.1)), on = c.speed * (1 - Math.exp(-t * 3)) / 3; if (t > 2.3) { c.t = -1; c.o.visible = false; continue; }
-          dress(c.u, wide, c.own * t - on); c.u.uRing.value = clamp(t / 0.16, 0.001, 1); c.u.uWide.value = wide; c.u.uK.value = 1.15 * (1 - ramp(0.25, 2.3, t)) * (0.2 + 0.8 * Math.exp(-t * 1.3)); c.o.scale.setScalar(wide); c.o.position.set(c.from[0] + c.d[0] * on, c.from[1] + c.d[1] * on, c.from[2] + c.d[2] * on);
+          c.t += dt; const t = c.t, wide = c.wide0 + c.grow * (1 - Math.exp(-t * 2.1)), on = c.speed * (1 - Math.exp(-t * 3)) / 3; if (t > 2.3) { c.t = -1; c.o.visible = false; continue; }
+          dress(c.u, wide, c.own * t - on); c.u.uRing.value = clamp(t / 0.16, 0.001, 1); c.u.uWide.value = wide; c.u.uK.value = 1.15 * c.k * (1 - ramp(0.25, 2.3, t)) * (0.2 + 0.8 * Math.exp(-t * 1.3)); c.o.scale.setScalar(wide); c.o.position.set(c.from[0] + c.d[0] * on, c.from[1] + c.d[1] * on, c.from[2] + c.d[2] * on);
         }
         if (!c.o.visible) continue; c.o.visible = c.id !== null || c.t >= 0; c.u.uLit.value.setRGB(LIT.r * air.x, LIT.g * air.y, LIT.b * air.z); c.u.uShade.value.setRGB(SHADE.r * air.x, SHADE.g * air.y, SHADE.b * air.z); c.o.updateMatrixWorld(); c.u.uSun.value.copy(sun).transformDirection(M.copy(c.o.matrixWorld).invert());
       }

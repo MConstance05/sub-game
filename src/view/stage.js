@@ -25,7 +25,7 @@ import { flyCamera } from './flycam.js';
 import { createPlane, createHeli, createBuoy, createLightTorpedo } from './aircraft.js';
 import { createShip, createWhale, createContainer } from './traffic.js';
 import { loadAirModels } from './airmodels.js';
-import { loadJets, drawJet, drawJetShot, drawJetBomb, jetHit } from './jets.js';
+import { loadJets, drawJet, drawJetShot, drawJetBomb, jetHit, jetMach } from './jets.js';
 import { createWarship, loadWarship, warshipReady } from './warship.js';
 import { createShipDebris } from './shipdebris.js';
 const SPOTS = WARSHIP.parts;
@@ -641,6 +641,7 @@ export class Stage {
     });
   }
   jetHit(e) { jetHit(this, e); }
+  jetMach(e) { jetMach(this, e); }
   // The aircraft goes on while its flares leave it one after another
   flares(e) { const key = 'A' + e.i; this.torches.start(e, () => { const o = this.objects.get(key); return o && { x: o.position.x, y: o.position.y, z: o.position.z, h: -o.rotation.y, v: e.v }; }); }
   crash(e) {
@@ -663,7 +664,7 @@ export class Stage {
       b.o.position.set(b.x, b.y, b.z);
       if (b.wet) b.y = Math.min(b.y, -1.5);
       b.o.position.y = b.y; b.o.rotation.set(b.p + b.t * (b.wet ? 0.7 : 3.1), -b.h + b.t * (b.wet ? 0.3 : 0.7), 0);
-      b.o.scale.setScalar(b.big ? 1.15 : 1.25);
+      b.o.scale.setScalar(b.size ?? (b.big ? 1.15 : 1.25));
       if (!b.cold && b.t < 2.2 && Math.random() < dt * 40) this.effects.emit('smoke', b.x, b.y, b.z, 0, 0, 0, 0.8, 3, 2, 0.35);
       if (b.wet ? b.t < 14 && b.y > this.terrain.heightAt(b.x, b.z) : b.y > 0 && b.t < 30) return true;
       if (b.y <= 0 && !b.wet) { if (b.big) this.effects.splash(b.x, b.z); this.effects.burst('spray', 60, b.x, 0.5, b.z, 5, 1, 1.6, { up: 13, growth: 1, alpha: 0.6 }); this.effects.foamPatch(b.x, b.z, 4, 12); }

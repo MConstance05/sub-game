@@ -7,10 +7,10 @@ import { createJet } from './plumes.js';
 import { airModel } from './airmodels.js';
 
 const FILES = import.meta.glob('../assets/jet-*.glb', { eager: true, query: '?url', import: 'default' }), models = {};
-export const ARM = { // len, r: metres; flame: the motor; size: how much over life size
+export const ARM = { // len, r: metres; flame: the motor; out: how far its nozzle stands out behind; size: how much over life size
   radar: { len: 3.66, r: 0.09, size: 1.7, paint: 0xc9cdcb, nose: 0xe4e0d2, fins: [[0.1, 0.42, 0.3], [1.55, 0.36, 0.3]], flame: { wide: 0.085, long: 3.4, shocks: 0.8, bright: 1.15, mouth: 0.09 } },
   heat: { len: 3.02, r: 0.064, size: 1.8, paint: 0xb9bfbd, nose: 0x20262a, fins: [[-1.2, 0.16, 0.16], [1.25, 0.3, 0.24]], flame: { wide: 0.066, long: 2.6, shocks: 0.8, bright: 1.1, mouth: 0.065 } },
-  ship: { len: 4, r: 0.22, size: 1.5, paint: 0x8f979b, nose: 0x6d7478, fins: [[0.1, 1.1, 0.5], [1.7, 0.4, 0.34]], flame: null },
+  ship: { len: 4, r: 0.22, size: 1.5, paint: 0x8f979b, nose: 0x6d7478, fins: [[0.1, 1.1, 0.5], [1.7, 0.4, 0.34]], flame: { wide: 0.125, long: 5, sheath: 1.2, shocks: 0.9, bright: 0.9, mouth: 0.15 }, out: 0.05 },
   bomb: { len: 3.85, r: 0.23, size: 1.4, paint: 0x5d6650, nose: 0x4a5142, fins: [[1.55, 0.36, 0.55]], flame: null },
   sdb: { len: 1.8, r: 0.095, size: 1.7, paint: 0x9aa1a1, nose: 0x70787a, fins: [[-0.05, 0.75, 0.12], [0.75, 0.16, 0.16]], flame: null },
   nuke: { len: 3.6, r: 0.17, size: 1.6, paint: 0xb7bab6, nose: 0x7b2b20, fins: [[1.45, 0.45, 0.42]], flame: null },
@@ -39,7 +39,7 @@ export function hangJetArm(kind) {
 export function createJetArm(kind) {
   const K = ARM[kind], g = new THREE.Group(); g.rotation.order = 'YXZ'; g.scale.setScalar(K.size);
   g.add(hangJetArm(kind));
-  if (K.flame) { const f = createJet('jet-' + kind, K.flame); f.position.z = K.len / 2; f.visible = false; g.add(f); g.userData.flame = f; }
+  if (K.flame) { const f = createJet('jet-' + kind, K.flame); f.position.z = K.len / 2 + (K.out ?? 0); f.visible = false; g.add(f); g.userData.flame = f; }
   if (kind === 'nuke') { const p = airModel('torpedo')?.part.parachute; if (p) { p.removeFromParent(); const holder = new THREE.Group(); holder.add(p); p.visible = true; p.scale.set(1, 1, 1); holder.position.z = K.len / 2 - 0.1 - new THREE.Box3().setFromObject(holder).min.z * 1.5; holder.scale.setScalar(1.5); holder.visible = false; g.add(holder); g.userData.chute = holder; } }
   return g;
 }
