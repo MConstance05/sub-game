@@ -1052,10 +1052,13 @@ export class Stage {
     for (const w of waves()) {
       const age = this.time - w.t0; if (age <= 0 || this.time > w.end) continue; const R = crestOf(w, this.time), o = wayOf(w, c.x, c.z), gap = o.r - R, left = o.k, was = w.gap; w.gap = gap;
       // It bursts against the rocks: water thrown up all along the shore as the crest gets there
-      if (!this.under) for (const [, x, z, k, ox, oz] of landfalls(w, R)) {
-        const H = k * (w.size ? tideAt(R, age, w.size) : GREAT.high * Math.exp(-Math.max(0, R - 230) / 1000)); if (H < 2.5 || Math.hypot(x - c.x, z - c.z) > 2400) continue; const up = Math.sqrt(19.6 * Math.min(H, 45)) * 1.15, j = (s) => (Math.random() - 0.5) * s;
-        for (let i = 0; i < 18; i++) { const tall = Math.random() ** 1.5; this.effects.emit('mist', x + j(38) - ox * 6, H * (0.2 + Math.random() * 0.5), z + j(38) - oz * 6, ox * 4 + j(9), up * (0.4 + 1.15 * tall), oz * 4 + j(9), (3.5 + H * 0.3 * Math.random()) * (1.3 - 0.6 * tall), 2 + Math.random() * 2.4, 1.6, 0.62); };
-        for (let i = 0; i < 20; i++) this.effects.emit('spray', x + j(36) - ox * 4, H * 0.4, z + j(36) - oz * 4, j(9) - ox * 3, up * (0.6 + Math.random() * 0.8), j(9) - oz * 3, 0.7 + Math.random() ** 2 * 2.6, 2 + Math.random() * 2, 1.2, 0.6);
+      if (!this.under) for (const [, x, z, k, ox, oz, steep] of landfalls(w, R)) {
+        const H = k * (w.size ? tideAt(R, age, w.size) : GREAT.high * Math.exp(-Math.max(0, R - 230) / 1000)); if (H < 2.5 || Math.hypot(x - c.x, z - c.z) > 2400) continue; const up = Math.sqrt(19.6 * Math.min(H, 45)) * (0.65 + 0.95 * steep), j = (s) => (Math.random() - 0.5) * s, few = clamp(1.5 - Math.hypot(x - c.x, z - c.z) / 1200, 0.35, 1); // fewer far away
+        for (let i = 0; i < (10 + 52 * steep) * few; i++) { const tall = Math.random() ** 1.5; this.effects.emit('mist', x + j(44) - ox * (6 + 10 * steep), H * (0.2 + Math.random() * 0.5), z + j(44) - oz * (6 + 10 * steep), ox * (4 - 9 * steep) + j(9), up * (0.4 + (1.15 + 0.35 * steep) * tall), oz * (4 - 9 * steep) + j(9), (4 + H * (0.36 + 0.3 * steep) * Math.random()) * (1.3 - 0.6 * tall), 2 + Math.random() * 2.4, 1.6 + 0.6 * steep, 0.62); };
+        for (let i = 0; i < (6 + 34 * steep) * few; i++) this.effects.emit('spray', x + j(36) - ox * 4, H * 0.4, z + j(36) - oz * 4, j(9) - ox * 3, up * (0.6 + Math.random() * 0.8), j(9) - oz * 3, 0.7 + Math.random() ** 2 * 2.6, 2 + Math.random() * 2, 1.2, 0.6);
+      }
+      if (w.of) { // thrown back by a shore: it is felt, and spray blows off it, but it is no news
+        const k = Math.exp(-((gap / 80) ** 2)) * clamp(1 + c.y / 60, 0, 1) * left * Math.exp(-R / 1100); this.shake = Math.max(this.shake, k * 0.5); if (!this.under) this.blow(w, R, age, dt, c); continue;
       }
       if (!w.size) { // the great wave is slower, and far wider
         const k = Math.exp(-R / 1000) * clamp(1 + c.y / 90, 0, 1) * left; if (was > 150 && gap <= 150) this.onTide?.(k); this.shake = Math.max(this.shake, 0.4 * k * Math.exp(-((gap / 120) ** 2))); continue;
@@ -1069,6 +1072,15 @@ export class Stage {
         const q = wayOf(w, w.x + sin * r, w.z + cos * r), h = top * q.k; if (h < 3 || Math.abs(q.r - R) > 16) continue;
         this.effects.emit('mist', w.x + sin * r, h * (0.7 + Math.random() * 0.35), w.z + cos * r, q.x * 40, 3 + Math.random() * 9, q.z * 40, 3 + Math.random() ** 2 * 11, 1 + Math.random() * 1.8, 1.2, 0.3);
       }
+    }
+  }
+
+  // Spray off the crest of a wave on its way back from the shores
+  blow(w, R, age, dt, c) {
+    const { starts } = w.field, top = w.size ? tideAt(R, age, w.size) : GREAT.high * Math.exp(-Math.max(0, R - 230) / 1000); if (top * 0.5 < 3 || starts[0][0] > R) return;
+    for (let i = dt * 420; Math.random() < i; i--) {
+      const [born, x, z, , ox, oz] = starts[Math.floor(Math.random() * starts.length)], s = R - born; if (s < 0 || s > 900) continue; const X = x + ox * s + (Math.random() - 0.5) * 40, Z = z + oz * s + (Math.random() - 0.5) * 40, q = wayOf(w, X, Z), h = top * q.k;
+      if (h < 3 || Math.abs(q.r - R) > 22 || Math.hypot(X - c.x, Z - c.z) > 1600) continue; this.effects.emit('mist', X, h * (0.7 + Math.random() * 0.5), Z, q.x * 30, 3 + Math.random() * 8, q.z * 30, 2.5 + Math.random() ** 2 * 8, 1 + Math.random() * 1.6, 1.2, 0.3);
     }
   }
 
