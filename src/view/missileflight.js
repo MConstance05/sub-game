@@ -13,14 +13,21 @@ const heading = (m) => { const c = Math.cos(m.p); return [Math.sin(m.h) * c, Mat
 const fades = (u, burning, dt) => (u.smoke = burning ? 1 : Math.max(0, (u.smoke ?? 0) - dt * 3));
 function light(stage, m, d, back, k) { if (stage.rocketOn) return; stage.rocket.position.set(m.x - d[0] * back, m.y - d[1] * back, m.z - d[2] * back); stage.rocketOn = k; }
 
+// The thick white smoke of solid fuel, driven down on the sea: it spreads over the water in a heap, stays there and drifts off slowly
+function billows(fx, x, y, z, d, n, s) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.283, q = Math.random(), v = rand(3, 24) * s * q, up = q < 0.35 ? Math.random() * Math.min(16, Math.max(2, y)) : rand(1, 4) * s; // some of it hangs in the way down, the rest runs out over the water
+    fx.emit('billow', x + Math.cos(a) * 2 * s - d[0] * (y - up), up, z + Math.sin(a) * 2 * s - d[2] * (y - up), Math.cos(a) * v, rand(0.5, 5) * (1.3 - q), Math.sin(a) * v, rand(5, 9.5) * s, rand(9, 20), rand(1.1, 1.8), 0.78);
+  }
+}
 // A motor lights low over the sea: its jet flattens the water, boils it white and drives it outwards. k: how strong it is
 export function lights(stage, x, y, z, d, k = 1) {
   const fx = stage.effects, low = Math.max(0, 1 - y / 40), s = Math.sqrt(k); fx.flash(x, y, z, 3600 * k, 0.45, 0xffc27a); fx.emit('glow', x, y, z, 0, 0, 0, 13 * s, 0.09, 0.4, 0.9);
   for (let i = 0; i < 34 * k; i++) { const v = rand(8, 40); fx.emit('mist', x + j(1.5), y + j(1.5), z + j(1.5), -d[0] * v + j(7), -d[1] * v + j(7), -d[2] * v + j(7), rand(1.2, 2.6) * s, rand(1.6, 3.6), 2.4, 0.42); }
   if (low <= 0 || y < 0) return;
-  for (let i = 0; i < 130 * k * low; i++) { const a = Math.random() * 6.283, v = rand(9, 34) * s, q = rand(1, 5); fx.emit('mist', x + Math.cos(a) * q, rand(0.4, 2.6), z + Math.sin(a) * q, Math.cos(a) * v, rand(0, 5), Math.sin(a) * v, rand(1.6, 4.6) * s, rand(2.4, 6), 2.4, 0.4 * low); }
+  for (let i = 0; i < 45 * k * low; i++) { const a = Math.random() * 6.283, v = rand(9, 34) * s, q = rand(1, 5); fx.emit('mist', x + Math.cos(a) * q, rand(0.4, 2.6), z + Math.sin(a) * q, Math.cos(a) * v, rand(0, 5), Math.sin(a) * v, rand(1.6, 4.6) * s, rand(2.4, 6), 2.4, 0.4 * low); }
   for (let i = 0; i < 90 * k * low; i++) { const a = Math.random() * 6.283, v = rand(8, 26) * s; fx.emit('spray', x + Math.cos(a) * 2, 0.2, z + Math.sin(a) * 2, Math.cos(a) * v, rand(3, 12), Math.sin(a) * v, rand(0.3, 1), rand(0.8, 1.7), 1.2, 0.45); }
-  fx.foamPatch(x, z, 15 * s, Math.round(40 * k));
+  billows(fx, x, y, z, d, Math.round(80 * k * low), s); fx.foamPatch(x, z, 15 * s, Math.round(40 * k));
 }
 // Water it has carried up with it, running off the skin and falling behind
 function streams(stage, m, d, dt, len, k = 1) {
@@ -64,6 +71,7 @@ export function flyMissile(stage, m, dt, seen) {
       const k = Math.random(), big = i % 6 < 1; fx.emit(big ? 'cloud' : 'bubble', q.x + (m.x - q.x) * k - dx * 5 + j(3), Math.min(-0.5, q.y + (m.y - q.y) * k - dy * 5 + j(3)), q.z + (m.z - q.z) * k - dz * 5 + j(3), dx * 9 + j(7), dy * 9 + 3 + j(5), dz * 9 + j(7), big ? 3 : 0.6 + Math.random() * 1.6, 3, 1.2, big ? 0.2 : 0.7);
     }
   }
+  if (m.f === 2 && m.y < 80 && m.y > 0) for (let n = dt * 46 * (1 - m.y / 80); Math.random() < n; n--) billows(fx, m.x, m.y, m.z, d, 1, 1); // its jet still reaches the water
   if (m.f === 1 || (m.f === 2 && u.was === 5 && m.y < 45)) streams(stage, m, d, dt, 9);
   Object.assign(u.last, { x: m.x, y: m.y, z: m.z }); if (burning) light(stage, m, d, 15, m.f === 6 ? 0.16 : 0.3);
 }
