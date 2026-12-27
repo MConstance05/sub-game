@@ -207,8 +207,8 @@ export function jetView(arm = null) {
     const { bays, side, pitch, roll, yaw, brake } = now, dead = s.dead ?? 0, stir = 0.012 * Math.sin(time * 9.1) * Math.sin(time * 5.3); // the computer that flies it never leaves them quite still
     u.uTime.value = time % 1000;
     for (const [i, [q, k]] of [['L', 1], ['R', -1]].entries()) {
-      turn('stab' + q, clamp(-0.40 * pitch - 0.20 * roll * k + stir, -0.5, 0.5)); turn('flap' + q, clamp(0.34 * roll * k + 0.16 * Math.max(0, pitch) + 0.42 * brake, -0.5, 0.6)); turn('ail' + q, clamp(0.46 * roll * k - 0.10 * Math.max(0, pitch) - 0.42 * brake, -0.55, 0.55));
-      turn('slat' + q, -0.06 - 0.34 * Math.max(0, pitch) - 0.08 * Math.abs(roll)); turn('rudder' + q, clamp(0.48 * yaw - 0.12 * roll - 0.42 * brake * k, -0.55, 0.55) * upright[i]);
+      turn('stab' + q, clamp(-0.40 * pitch + 0.20 * roll * k + stir, -0.5, 0.5)); turn('flap' + q, clamp(0.34 * roll * k + 0.16 * Math.max(0, pitch) + 0.42 * brake, -0.5, 0.6)); turn('ail' + q, clamp(0.46 * roll * k - 0.10 * Math.max(0, pitch) - 0.42 * brake, -0.55, 0.55));
+      turn('slat' + q, -0.06 - 0.34 * Math.max(0, pitch) - 0.08 * Math.abs(roll)); turn('rudder' + q, clamp(0.48 * yaw + 0.12 * roll - 0.42 * brake * k, -0.55, 0.55) * upright[i]);
       // The engine: its flaps are wide open at idle, close as the power comes up and open again for the burner, and both turn together to point the jet of gas
       const out = dead & (1 << i), thr = out ? 0 : now['thr' + q], fire = out ? 0 : now['fire' + q], vec = now['vec' + q], open = out ? 0.07 : 0.10 * (1 - thr) - 0.05 * thr + fire * 0.19, a = -0.31 * vec; turn('nozT' + q, a - open); turn('nozB' + q, a + open);
       const t = time + i * 7.3, live = 1 + 0.07 * Math.sin(t * 23) * Math.sin(t * 13.7) + 0.05 * Math.sin(t * 41 + 2 * Math.sin(t * 6.1)), flick = 0.93 + 0.07 * Math.sin(t * 71) * Math.sin(t * 43), c = i ? 'y' : 'x'; // the fire is never quite steady
