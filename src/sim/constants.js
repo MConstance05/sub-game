@@ -16,12 +16,19 @@ export const MAX_PLAYERS = 4;
 export const SPEED_SCALE = 1.8;
 export const KNOT = 0.5144 * SPEED_SCALE;
 
+// The map. These are the numbers of the usual size. A match on another one overwrites them (maps.js), so read them when you need them and never keep a copy
 export const WORLD = {
   half: 3600, // terrain spans -half..half
   cells: 360,
   battleRadius: 2600,
   hardRadius: 2750,
   spawnRadius: 1900,
+  edge: 3150, // where ships come and go
+  wide: 1, // how wide the battle area is beside the usual one
+  apart: 1, // how far off the computer's submarines begin, beside the usual distance
+  whales: 4,
+  minutes: 10, // how long a round lasts in a standard match
+  woods: 4600, // trees grow within a square this wide
   layerDepth: 130, // the thermal layer weakens sonar across it
 };
 
@@ -86,12 +93,12 @@ export const MISSILE = {
 export const WIRE = { length: 800, speed: 9.4, rudder: 0.7, turning: 4, climb: 4.6, snap: 3, hold: 1.2, pitch: 0.55 }; // turning: only above this speed does a hard turn count
 // Whales and cargo ships, which clutter what you hear
 export const TRAFFIC = {
-  edge: 3150, seen: 250, // where ships come and go, and from how near you see what is making a sound
+  seen: 250, // from how near you see what is making a sound
   ship: { count: 2, speed: 6.5, noise: 0.55, length: 190, beam: 28, draught: 10, off: 1700, wait: 25, bump: 14, mast: 2600, // mast: how far off you make one out from periscope depth
     // Each hit takes `harm` off its hull of 100, tears a hole this wide, lets water into one of six holds at `leak` a second and sets it burning
     damage: { gun: { harm: 2.5, hole: 1.4, leak: 0, fire: 0.05 }, torpedo: { harm: 34, hole: 7, leak: 0.045, fire: 0 }, missile: { harm: 34, hole: 5.5, leak: 0.03, fire: 0.5 }, rocket: { harm: 9.5, hole: 2.6, leak: 0, fire: 0.15 }, hellfire: { harm: 15, hole: 3.6, leak: 0, fire: 0.35 },
       most: 8, snap: 36, sinks: 0.5, seep: 0.35, doom: 0.018, fall: 7, fold: 0.75 } }, // snap: two torpedoes this close together break its back; sinks: this full of water it is lost; fall: how fast it goes down
-  whale: { count: 4, speed: 2.8, noise: 0.42, call: [12, 22], hush: [8, 22], dive: [45, 100], shy: 60, pulse: [28, 55], reach: 2400, shown: 12, leap: 0.4 }, // pulse: seconds between the sonar pulses that give a whale away as far as `reach`, for `shown` seconds; leap: how often it jumps clear of the water when it comes up,
+  whale: { speed: 2.8, noise: 0.42, call: [12, 22], hush: [8, 22], dive: [45, 100], shy: 60, pulse: [28, 55], reach: 2400, shown: 12, leap: 0.4 }, // pulse: seconds between the sonar pulses that give a whale away as far as `reach`, for `shown` seconds; leap: how often it jumps clear of the water when it comes up,
 };
 // The destroyer: a warship on the surface that nobody commands. It patrols, listens like a submarine does, and hunts whatever it hears.
 export const WARSHIP = {
@@ -116,7 +123,7 @@ export const WARSHIP = {
   salvo: { count: 2, every: 14, ready: 1, speed: 125, from: 430, near: 85, far: 620, miss: 45, chance: 0.4 }, // rockets into the water in front of it
   again: 100, // practice: seconds until the next one sails in
 };
-export const seaRoom = WORLD.battleRadius - 150; // whales turn back here
+export const seaRoom = () => WORLD.battleRadius - 150; // whales turn back here
 // What the torpedo tubes can be loaded with, in the order the key steps through. All tubes hold the same kind.
 export const LOADS = ['torpedo', 'tomahawk', 'needle'];
 // With limited torpedoes every captain chooses what to take: so many of each, in the order of LOADS, and no more than RACKS.most together

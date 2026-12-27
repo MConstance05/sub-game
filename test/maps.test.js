@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { WORLD } from '../src/sim/constants.js';
+import { MAPS, USUAL, cleanMap } from '../src/sim/maps.js';
+import { buildTerrain } from '../src/sim/terrain.js';
+import { Game } from '../src/sim/game.js';
+import { Room } from '../src/sim/room.js';
+import { BOTS } from '../src/sim/rules.js';
+
+const terrain = buildTerrain();
+const seeded = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
+const conn = () => ({ open: true, got: [], send(m) { this.got.push(m); }, close() { this.open = false; }, last(t) { return this.got.filter((m) => m.t === t).at(-1); } });
+
+test('the usual map is exactly as it was before there were others', () => {
+  terrain.use(USUAL);
+  const { half, cells, battleRadius, hardRadius, spawnRadius, edge, whales, minutes } = WORLD;
+  assert.deepEqual([half, cells, battleRadius, hardRadius, spawnRadius, edge, whales, minutes], [3600, 360, 2600, 2750, 1900, 3150, 4, 10]);
+  assert.equal(createHash('sha1').update(new Uint8Array(terrain.data.buffer)).digest('hex'), '574aaa78f9590a6af6744817f6f536b0cafa9e9b');
+});
+
+test('another map changes the same terrain object and the sizes with it, and back again', () => {
+  const { heightAt } = terrain, h = heightAt(500, 700);
+  assert.equal(terrain.use('large'), true); assert.equal(WORLD.battleRadius, 4000); assert.equal(heightAt, terrain.heightAt); assert.notEqual(heightAt(500, 700), h);
+  assert.equal(terrain.n, WORLD.cells + 1); assert.equal(terrain.size, 20);
+  assert.equal(terrain.use('large'), false, 'nothing to do');
+  assert.equal(terrain.use(USUAL), true); assert.equal(WORLD.battleRadius, 2600); assert.equal(heightAt(500, 700), h);
+  for (const m of ['huge', '__proto__', 'toString', null, 7, {}]) assert.equal(cleanMap(m), USUAL);
+});
+
+test('every map divides into the blocks the sea floor is drawn in, and nothing ends beyond it', () => {
+  for (const { world: w } of Object.values(MAPS)) {
+    assert.equal(w.cells % 45, 0); assert.equal((w.half * 2) / w.cells, 20);
+    assert.ok(w.spawnRadius < w.battleRadius && w.battleRadius < w.hardRadius && w.hardRadius < w.edge && w.edge < w.half - 50);
+    for (const k of Object.keys(MAPS.small.world)) assert.ok(Number.isFinite(w[k]) && Number.isFinite(WORLD[k]), k);
+    assert.deepEqual(Object.keys(MAPS.large.world).sort(), Object.keys(MAPS.small.world).sort());
+  }
+});
+
+for (const map of Object.keys(MAPS)) {
+  test(`${map}: players begin apart, in deep open water inside the battle area`, () => {
+    terrain.use(map);
+    for (let k = 1; k < 40; k++) for (const n of [2, 4]) {
+      const g = new Game({ players: Array.from({ length: n }, (_, i) => ({ id: `p${i}` })), terrain, random: seeded(k * 991) }), s = [...g.subs.values()];
+      for (const a of s) { assert.ok(Math.hypot(a.x, a.z) < WORLD.battleRadius); assert.ok(terrain.heightAt(a.x, a.z) < -150); for (const b of s) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > WORLD.spawnRadius * 0.9); }
+    }
+  });
+  test(`${map}: enemies, ships and whales find a place, and a minute of play keeps everyone inside`, () => {
+    terrain.use(map);
+    for (let k = 1; k < 4; k++) {
+      const targets = BOTS.map(([name, color, distance], i) => ({ id: `e${i}`, name, color, distance }));
+      const g = new Game({ players: [{ id: 'a' }], terrain, random: seeded(k * 77), practice: true, targets, ffa: k % 2 === 0, traffic: true, war: 2, orbital: true, cargo: 4 });
+      for (const s of g.subs.values()) { assert.ok(Math.hypot(s.x, s.z) < WORLD.battleRadius, `${s.id} begins outside`); assert.ok(terrain.heightAt(s.x, s.z) < -150); }
+      assert.equal(g.traffic.filter((q) => q.kind === 'whale').length, WORLD.whales); assert.equal(g.traffic.filter((q) => q.war).length, 2); assert.ok(g.traffic.filter((q) => q.kind === 'ship' && !q.war).length >= 3);
+      for (let i = 0; i < 30 * 40; i++) g.tick(1 / 30);
+      for (const s of g.subs.values()) assert.ok(Math.hypot(s.x, s.z) <= WORLD.hardRadius + 1 && Number.isFinite(s.y));
+      for (const q of g.traffic) assert.ok(Math.hypot(q.x, q.z) < WORLD.edge + 100);
+    }
+  });
+}
+
+test('only the host picks the map, everyone hears of it, and somebody who comes back gets it too', () => {
+  const r = new Room('ABCD', () => {}), a = conn(), b = conn(); r.add(a, 'A'); r.add(b, 'B'); const [p, q] = r.players;
+  assert.equal(b.last('lobby').map, USUAL);
+  r.handle(q, { t: 'map', map: 'large' }); assert.equal(r.map, USUAL, 'a guest cannot');
+  r.handle(p, { t: 'map', map: 'large' }); assert.equal(b.last('lobby').map, 'large');
+  r.handle(p, { t: 'map', map: 'nonsense' }); assert.equal(r.map, USUAL); r.handle(p, { t: 'map', map: 'large' });
+  r.handle(q, { t: 'ready', on: true, rev: r.rev }); r.handle(p, { t: 'start' }); assert.equal(r.phase, 'playing');
+  assert.equal(b.last('round').map, 'large'); assert.equal(b.last('round').minutes, 15); assert.equal(r.game.limit, 900); assert.equal(WORLD.battleRadius, 4000);
+  r.handle(p, { t: 'map', map: 'small' }); assert.equal(r.map, 'large', 'not during a match');
+  const c = conn(); r.disconnected(q, b); r.add(c, 'B', q.token); assert.equal(c.last('round').map, 'large');
+  r.stop(); for (const o of r.players) clearTimeout(o.dropTimer);
+});
+
+test('a custom match keeps its own length on any map', () => {
+  const r = new Room('ABCD', () => {}), a = conn(); r.add(a, 'A'); const [p] = r.players;
+  r.handle(p, { t: 'map', map: 'small' }); r.handle(p, { t: 'rules', rules: { bots: ['hunter'], minutes: 12 } }); r.handle(p, { t: 'start' });
+  assert.equal(r.game.limit, 720); assert.equal(a.last('round').minutes, 12); assert.equal(a.last('round').map, 'small'); assert.equal(WORLD.battleRadius, 1000); r.stop();
+});

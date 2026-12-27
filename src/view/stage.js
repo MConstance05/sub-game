@@ -127,6 +127,8 @@ export class Stage {
     this.camera.updateProjectionMatrix();
   }
 
+  // The terrain is another map now: everything made from it is made again
+  newMap() { this.seabed.userData.remake(); this.clear(); }
   discard(o) { this.scene.remove(o); o.userData.dispose?.(); if (o.isPoints) o.geometry.dispose(); }
   clear() {
     this.deepNuke?.clear(); this.orbital?.clear(); this.torches?.clear(); this.wakes?.clear();

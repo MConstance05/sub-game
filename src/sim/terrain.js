@@ -1,6 +1,7 @@
 // The sea floor. Built the same way for the simulation (collision, sonar shadows)
 // and for the visible mesh, so what you see is what you hit.
 import { WORLD, clamp } from './constants.js';
+import { MAPS, USUAL, cleanMap } from './maps.js';
 
 function hash(ix, iz, seed) {
   let h = Math.imul(ix, 374761393) ^ Math.imul(iz, 668265263) ^ Math.imul(seed, 1274126177);
@@ -34,24 +35,6 @@ function ridged(x, z, seed, octaves) {
   return sum;
 }
 
-// x, z, radius, peak height above sea level (negative = submerged peak)
-export const ISLANDS = [
-  [-820, -560, 620, 150],
-  [980, 420, 560, 115],
-  [260, -1500, 430, 62],
-  [-420, 1330, 480, 88],
-  [1750, -900, 330, 34],
-];
-const SEAMOUNTS = [
-  [120, 60, 520, -58], [-1650, 420, 520, -70], [820, -640, 430, -95],
-  [-1180, 1560, 420, -90], [1500, 1350, 520, -64], [-1500, -1450, 520, -80],
-  [350, 900, 360, -120], [2150, 250, 380, -85], [-250, -2250, 420, -100],
-];
-// Two winding canyons, each a polyline
-const CANYONS = [
-  [[-2600, -200], [-1500, -150], [-700, 260], [-150, 560], [500, 480], [900, 1000], [1000, 1900], [1300, 2700]],
-  [[-900, -2700], [-700, -1700], [-150, -900], [420, -320], [1250, -260], [2700, -500]],
-];
 function polylineDistance(line, x, z) {
   let best = Infinity;
   for (let i = 0; i < line.length - 1; i++) {
@@ -64,42 +47,39 @@ function polylineDistance(line, x, z) {
 }
 const bump = (d) => (d >= 1 ? 0 : (1 - d * d) ** 2);
 
-function rawHeight(x, z) {
-  const wx = x + 130 * fbm(x / 420, z / 420, 5, 3);
-  const wz = z + 130 * fbm(x / 420, z / 420, 91, 3);
-  const base = -285 + 95 * fbm(x / 1100, z / 1100, 11, 4) + 26 * fbm(x / 190, z / 190, 23, 3)
-    + 26 * Math.max(0, ridged(x / 150, z / 150, 77, 3) - 0.52) * 3;
-  const gullies = 62 * (ridged(x / 135, z / 135, 141, 3) - 0.5) + 26 * fbm(x / 62, z / 62, 53, 2);
+function rawHeight(x, z, { islands, seamounts, canyons, shift: [sx, sz] }) {
+  const px = x + sx, pz = z + sz;
+  const wx = x + 130 * fbm(px / 420, pz / 420, 5, 3);
+  const wz = z + 130 * fbm(px / 420, pz / 420, 91, 3);
+  const base = -285 + 95 * fbm(px / 1100, pz / 1100, 11, 4) + 26 * fbm(px / 190, pz / 190, 23, 3)
+    + 26 * Math.max(0, ridged(px / 150, pz / 150, 77, 3) - 0.52) * 3;
+  const gullies = 62 * (ridged(px / 135, pz / 135, 141, 3) - 0.5) + 26 * fbm(px / 62, pz / 62, 53, 2);
   let h = base;
-  for (const [cx, cz, r, peak] of SEAMOUNTS) {
+  for (const [cx, cz, r, peak] of seamounts) {
     const b = bump(Math.hypot(wx - cx, wz - cz) / r);
-    if (b > 0) h = Math.max(h, base + (peak - base) * b * (0.72 + 0.42 * ridged(x / 210, z / 210, 41, 4)) + gullies * b * 0.8);
+    if (b > 0) h = Math.max(h, base + (peak - base) * b * (0.72 + 0.42 * ridged(px / 210, pz / 210, 41, 4)) + gullies * b * 0.8);
   }
-  for (const [cx, cz, r, peak] of ISLANDS) {
+  for (const [cx, cz, r, peak] of islands) {
     const b = bump(Math.hypot(wx - cx, wz - cz) / r);
     if (b > 0) {
-      const crag = 0.78 + 0.34 * ridged(x / 240, z / 240, 61, 4);
+      const crag = 0.78 + 0.34 * ridged(px / 240, pz / 240, 61, 4);
       h = Math.max(h, base + (peak - base) * Math.min(1.12, b * 1.12) * crag + gullies * Math.min(1, b * 1.6));
     }
   }
   // Canyons cut the floor but leave islands standing
-  for (const line of CANYONS) {
+  for (const line of canyons) {
     const d = polylineDistance(line, wx, wz) / 210;
     if (d < 1) h -= 150 * bump(d) * clamp((-60 - h) / 120, 0, 1);
   }
   return clamp(h, -440, 260);
 }
 
-export function buildTerrain() {
-  const n = WORLD.cells + 1;
-  const size = (WORLD.half * 2) / WORLD.cells;
-  const data = new Float32Array(n * n);
-  for (let j = 0; j < n; j++) {
-    for (let i = 0; i < n; i++) data[j * n + i] = rawHeight(i * size - WORLD.half, j * size - WORLD.half);
-  }
+// The sea floor of a match. use() changes it to another map, and WORLD with it. Everybody keeps the same object, so whoever holds it sees the
+// new ground at once. Only what was made from it, such as meshes and charts, has to be made again
+export function buildTerrain(map = USUAL) {
+  let data, n, size, half, last;
   const heightAt = (x, z) => {
-    const fx = clamp((x + WORLD.half) / size, 0, WORLD.cells - 0.001);
-    const fz = clamp((z + WORLD.half) / size, 0, WORLD.cells - 0.001);
+    const fx = clamp((x + half) / size, 0, last), fz = clamp((z + half) / size, 0, last);
     const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * n + i;
     const a = data[k], b = data[k + 1], c = data[k + n], d = data[k + n + 1];
     // Two flat triangles to a cell, split the way the sea floor is drawn, so that what is seen, hit and lit by sonar is one surface
@@ -113,5 +93,17 @@ export function buildTerrain() {
     }
     return false;
   };
-  return { data, n, size, heightAt, lineBlocked };
+  const terrain = {
+    map: null, heightAt, lineBlocked,
+    // Returns whether the ground is new
+    use(name) {
+      const key = cleanMap(name), { world, land } = MAPS[key]; Object.assign(WORLD, world);
+      if (key === terrain.map) return false;
+      n = world.cells + 1; half = world.half; size = (half * 2) / world.cells; last = world.cells - 0.001; data = new Float32Array(n * n);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) data[j * n + i] = rawHeight(i * size - half, j * size - half, land);
+      Object.assign(terrain, { map: key, data, n, size }); return true;
+    },
+  };
+  terrain.use(map);
+  return terrain;
 }

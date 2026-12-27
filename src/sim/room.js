@@ -1,10 +1,11 @@
 // A room holds up to four players, their lobby settings and the running match.
 // It only talks to connection objects shaped like { send(msg), close(), open, busy }, so the same
 // code runs inside the hosting player's browser today and could run on a dedicated server later.
-import { TICK_RATE, SNAPSHOT_RATE, MAX_PLAYERS, PLAYER_COLORS, ROUND, PRACTICE, cleanRacks } from './constants.js';
+import { WORLD, TICK_RATE, SNAPSHOT_RATE, MAX_PLAYERS, PLAYER_COLORS, ROUND, PRACTICE, cleanRacks } from './constants.js';
 import { buildTerrain } from './terrain.js';
 import { Game } from './game.js';
 import { cleanRules, botsOf, limitOf } from './rules.js';
+import { USUAL, cleanMap } from './maps.js';
 import { Slimmer } from '../net/slim.js';
 
 const terrain = buildTerrain();
@@ -22,6 +23,7 @@ export class Room {
     this.wins = 2;
     this.rules = null; // the host's own match, or null for a standard one
     this.limited = false; // torpedoes in a standard match; a match of the host's own has it in its rules
+    this.map = USUAL; // how large the sea is, one of MAPS
     this.phase = 'lobby'; // lobby | playing
     this.game = null;
     this.timer = null;
@@ -78,8 +80,8 @@ export class Room {
   broadcast(msg) { for (const p of this.players) this.send(p, msg); }
 
   roster() { return this.players.map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, kills: p.kills, online: !!p.conn, ...(p.craft && { craft: p.craft }) })); }
-  sendLobby() { this.broadcast({ t: 'lobby', code: this.code, host: this.hostId, wins: this.wins, phase: this.phase, rules: this.rules, limited: this.rules ? this.rules.limited && !this.rules.full : this.limited, players: this.roster() }); }
-  roundMessage() { return { t: 'round', n: this.round, wins: this.wins, practice: this.practice, ffa: !!this.ffa, war: this.war, custom: this.custom, off: this.custom ? this.rules.off : [], minutes: this.custom ? this.rules.minutes : ROUND.limit / 60, sweeps: !this.custom || this.rules.sweeps, loadout: this.custom && this.rules.full ? this.rules.loadout : null, day: !!this.custom && this.rules.day && !this.rules.orbital, players: this.roster(), targets: this.bots.map(({ id, name, color }) => ({ id, name, color, score: this.botScore.get(id) ?? 0 })), botWins: this.botWins }; }
+  sendLobby() { this.broadcast({ t: 'lobby', code: this.code, host: this.hostId, wins: this.wins, map: this.map, phase: this.phase, rules: this.rules, limited: this.rules ? this.rules.limited && !this.rules.full : this.limited, players: this.roster() }); }
+  roundMessage() { return { t: 'round', map: this.map, n: this.round, wins: this.wins, practice: this.practice, ffa: !!this.ffa, war: this.war, custom: this.custom, off: this.custom ? this.rules.off : [], minutes: this.custom ? this.rules.minutes : WORLD.minutes, sweeps: !this.custom || this.rules.sweeps, loadout: this.custom && this.rules.full ? this.rules.loadout : null, day: !!this.custom && this.rules.day && !this.rules.orbital, players: this.roster(), targets: this.bots.map(({ id, name, color }) => ({ id, name, color, score: this.botScore.get(id) ?? 0 })), botWins: this.botWins }; }
 
   handle(p, m) {
     const isHost = p.id === this.hostId;
@@ -87,6 +89,7 @@ export class Room {
       case 'in': this.game?.input(p.id, m); break;
       case 'act': this.game?.action(p.id, m); break;
       case 'wins': if (isHost && this.phase === 'lobby' && [1, 2, 3].includes(m.n)) { this.wins = m.n; this.sendLobby(); } break;
+      case 'map': if (isHost && this.phase === 'lobby') { this.map = cleanMap(m.map); this.sendLobby(); } break;
       case 'rules': if (isHost && this.phase === 'lobby') { this.rules = cleanRules(m.rules); this.sendLobby(); } break;
       case 'craft': if (this.phase === 'lobby') { p.craft = m.craft === 'destroyer' ? 'destroyer' : undefined; this.sendLobby(); } break; // what this player commands
       case 'limit': if (isHost && this.phase === 'lobby') { if (this.rules) this.rules.limited = !!m.on; else this.limited = !!m.on; this.sendLobby(); } break;
@@ -128,7 +131,8 @@ export class Room {
   nextRound() {
     this.round++;
     this.pause = 0;
-    this.game = new Game({ players: this.players, terrain, practice: this.practice, ffa: this.ffa, traffic: true, war: this.war, targets: this.bots, limited: this.rules ? this.rules.limited && !this.rules.full : this.limited, ...(this.custom && { limit: limitOf(this.rules), sweeps: this.rules.sweeps, loadout: this.rules.full ? this.rules.loadout : null, off: this.rules.off, orbital: this.rules.orbital, cargo: this.rules.cargo }) });
+    terrain.use(this.map); // before anything is placed on it
+    this.game = new Game({ players: this.players, terrain, practice: this.practice, ffa: this.ffa, traffic: true, war: this.war, targets: this.bots, limited: this.rules ? this.rules.limited && !this.rules.full : this.limited, limit: WORLD.minutes * 60, ...(this.custom && { limit: limitOf(this.rules), sweeps: this.rules.sweeps, loadout: this.rules.full ? this.rules.loadout : null, off: this.rules.off, orbital: this.rules.orbital, cargo: this.rules.cargo }) });
     this.broadcast(this.roundMessage());
   }
 

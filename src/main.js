@@ -378,6 +378,8 @@ function whenReady(then) {
   covered = true; loading.cover('Getting the match ready');
   const watch = setInterval(() => { if (!stage?.warm) return; stage.hurry = true; loading.set(stage.warm.progress); if (stage.warm.ready) { clearInterval(watch); covered = stage.hurry = false; loading.done(); then?.(); } }, 60);
 }
+// The match is on another map than the last one
+function useMap(map) { if (terrain.use(map)) { stage.newMap(); hud.newMap(); } }
 function startRound(m) {
   if (!stage.warm.ready && !covered) whenReady();
   const first = !round;
@@ -386,7 +388,7 @@ function startRound(m) {
   if (m.loadout && !m.players.find((p) => p.id === meId)?.craft) round.off = [...(m.off ?? []), ...emptyOf(m.loadout), ...(m.loadout.icbm === 0 ? ['surface'] : []), ...(m.loadout.deep === 0 ? ['deep'] : [])]; // what nobody carries is not on the bar either
   hud.bar(round.off ?? []); hud.toggleDeck(settings.deck); hud.plan = freshPlan();
   result = null;
-  interp.reset(); stage.clear();
+  useMap(m.map); interp.reset(); stage.clear();
   Object.assign(play, { lock: null, suggest: null, chase: null, kill: null, scan: null, contacts: new Map(), lines: new Map(), names: new Map(), heardAt: new Map(), sunk: new Set(), dead: 0, watch: 0, sent: '', banner: null, fresh: true, thr: 2, skipped: 0, spy: 0, dthr: null, ready: 9 }); // numbers of torpedoes and drones start again from 1
   hudEl.hidden = false;
   hud.clearNotes(); hud.resize();

@@ -74,11 +74,22 @@ export class Game {
   }
 
   openWater(x, z) {
+    if (this.terrain.heightAt(x, z) > -150) return false; // a small island can stand inside the ring
     for (let j = 0; j < 12; j++) {
       const q = (j * Math.PI) / 6;
       if (this.terrain.heightAt(x + Math.sin(q) * 180, z + Math.cos(q) * 180) > -150) return false;
     }
     return true;
+  }
+
+  // Where there is deep, open water furthest from all of these: for when luck finds no place, as can happen on the smallest map
+  emptiest(all) {
+    let best = { x: 0, z: 0, far: -1 };
+    for (let r = 0; r <= WORLD.battleRadius - 200; r += 100) for (let a = 0; a < 6.28; a += Math.min(1, 100 / Math.max(r, 1))) {
+      const x = Math.sin(a) * r, z = -Math.cos(a) * r, far = Math.min(1e9, ...all.filter((s) => s.alive).map((s) => Math.hypot(s.x - x, s.z - z)));
+      if (far > best.far && this.openWater(x, z)) best = { x, z, far };
+    }
+    return best;
   }
 
   spawn(p, angle) {
@@ -131,14 +142,15 @@ export class Game {
     let x = 0, z = 0;
     if (people.length > 1) for (let k = 0; k < 300; k++) { // away from everyone
       const a = this.random() * Math.PI * 2, d = Math.sqrt(this.random()) * (WORLD.battleRadius - 300), clear = (list, far) => list.every((s) => !s.alive || Math.hypot(s.x - x, s.z - z) > far - k * 3);
-      x = Math.sin(a) * d; z = Math.cos(a) * d; if (this.openWater(x, z) && clear(people, 1200) && clear(all, 500)) break;
+      x = Math.sin(a) * d; z = Math.cos(a) * d; if (this.openWater(x, z) && clear(people, 1200 * WORLD.apart) && clear(all, 500 * WORLD.apart)) break;
     } else for (let k = 0; k < 200; k++) { // ahead of the player if possible, then anywhere around them
       const a = me.hdg + (this.random() - 0.5) * Math.min(6.28, 0.6 + k * 0.06);
-      const d = t.distance * (0.85 + this.random() * 0.3);
+      const d = t.distance * WORLD.apart * (0.85 + this.random() * 0.3);
       x = me.x + Math.sin(a) * d;
       z = me.z - Math.cos(a) * d;
       if (Math.hypot(x, z) < WORLD.battleRadius - 300 && this.openWater(x, z)) break;
     }
+    if (!this.openWater(x, z) || Math.hypot(x, z) > WORLD.battleRadius) ({ x, z } = this.emptiest(all));
     const s = this.addSub(t.id, x, z, this.random() * Math.PI * 2 - Math.PI); this.stock(s, RACKS.bot);
     Object.assign(s, { target: t, captain: t.captain ?? this.captains?.[this.targets.indexOf(t)] ?? pickCaptain(this), course: s.hdg });
     s.thr = PRACTICE.captains[s.captain].thr; s.v = THROTTLES[s.thr].f * SUB.vmax;
