@@ -6,6 +6,7 @@ import { MAPS, USUAL, cleanMap } from '../src/sim/maps.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { Game } from '../src/sim/game.js';
 import { Room } from '../src/sim/room.js';
+import { moveOrbital, sheetsAt, lightRange } from '../src/sim/orbital.js';
 import { BOTS } from '../src/sim/rules.js';
 
 const terrain = buildTerrain();
@@ -57,6 +58,20 @@ for (const map of Object.keys(MAPS)) {
       for (const q of g.traffic) assert.ok(Math.hypot(q.x, q.z) < WORLD.edge + 100);
     }
   });
+  test(`${map}: enemies do not begin on top of each other, and none stays outside the battle area`, () => {
+    terrain.use(map);
+    for (let k = 1; k < 30; k++) {
+      const targets = BOTS.map(([name, color, distance], i) => ({ id: `e${i}`, name, color, distance }));
+      const g = new Game({ players: [{ id: 'a' }], terrain, random: seeded(k * 991), practice: true, targets }), s = [...g.subs.values()];
+      for (const a of s) for (const b of s) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 200, `${a.id} and ${b.id}`);
+    }
+    const g = new Game({ players: [{ id: 'a' }], terrain, random: seeded(5), practice: true, targets: [{ id: 'e', name: 'E', color: '#fff', distance: 1100, captain: 'hunter' }] }), e = g.subs.get('e');
+    for (let k = 0; k < 16; k++) { // facing out, just past the edge
+      const a = (k * Math.PI) / 8, r = WORLD.battleRadius + 20; e.x = Math.sin(a) * r; e.z = -Math.cos(a) * r; e.y = e.orderY = -60; e.hdg = e.course = a; if (terrain.heightAt(e.x, e.z) > -150) continue;
+      for (let i = 0; i < 30 * 150 && Math.hypot(e.x, e.z) >= WORLD.battleRadius; i++) g.tick(1 / 30);
+      assert.ok(Math.hypot(e.x, e.z) < WORLD.battleRadius, `still outside at ${k}`);
+    }
+  });
 }
 
 test('only the host picks the map, everyone hears of it, and somebody who comes back gets it too', () => {
@@ -76,4 +91,18 @@ test('a custom match keeps its own length on any map', () => {
   const r = new Room('ABCD', () => {}), a = conn(); r.add(a, 'A'); const [p] = r.players;
   r.handle(p, { t: 'map', map: 'small' }); r.handle(p, { t: 'rules', rules: { bots: ['hunter'], minutes: 12 } }); r.handle(p, { t: 'start' });
   assert.equal(r.game.limit, 720); assert.equal(a.last('round').minutes, 12); assert.equal(a.last('round').map, 'small'); assert.equal(WORLD.battleRadius, 1000); r.stop();
+});
+
+test('the orbital ship covers most of every map in a round, and leaves more time between strikes on the smallest', () => {
+  assert.deepEqual([MAPS.medium.world.drift, MAPS.medium.world.light, MAPS.medium.world.lull], [1, 1, 1], 'the usual map is as it was');
+  for (const map of Object.keys(MAPS)) {
+    terrain.use(map); const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain, random: seeded(991), orbital: true }), all = new Set(); let sea = 0, done = 0;
+    for (g.time = 0; g.time < WORLD.minutes * 60; g.time += 0.1) {
+      for (const s of g.subs.values()) { s.y = -300; s.noise = 0; } moveOrbital(g, 0.1); const o = g.orbital; for (const c of o.seen) all.add(c);
+      for (const [a, b, c, d] of sheetsAt(o.pass, g.time)) assert.ok(Math.max(Math.hypot(a - o.x, b - o.z), Math.hypot(c - o.x, d - o.z)) < lightRange());
+    }
+    for (let x = -20; x <= 20; x++) for (let z = -20; z <= 20; z++) if (Math.hypot(x, z) * 200 < WORLD.battleRadius) { sea++; if (all.has(`${x},${z}`)) done++; }
+    assert.ok(done / sea > 0.6, `${map}: ${Math.round((100 * done) / sea)}%`);
+  }
+  assert.ok(MAPS.small.world.lull > 1);
 });

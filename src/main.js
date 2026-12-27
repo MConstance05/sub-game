@@ -14,6 +14,8 @@ import { MOST, KINDS as FIGHTERS, WEAPONS, START, cleanRules, describe, tubesUse
 import { createFlight, WHY } from './fly.js';
 import { WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, cleanRacks, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, needleTime, WIRE, MINE, COVER, SATELLITE, SUB, PLUNGE, TORPEDO, DECOY, MISSILE, PLAN, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, sweepsOf, DAY, ORBITAL, WORLD, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
+import { cleanMap, USUAL } from './sim/maps.js';
+import { mapPick, mapRow, onMap, lengths } from './ui/mappick.js';
 import { Session } from './net/session.js';
 import { crewHtml, goHtml } from './ui/lobby.js';
 import { Interpolator } from './net/interp.js';
@@ -27,8 +29,8 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('sub-game.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('sub-game.' + k, JSON.stringify(v)); } catch { /* private window */ } },
 };
-const settings = { name: '', volume: 0.7, quality: 'high', sensitivity: 1, ffa: false, war: true, auto: false, autoSam: false, craft: 'sub', guard: true, deck: true, wins: 1, custom: START, limited: false, racks: RACKS.usual, ...store.get('settings', {}) }; settings.racks = cleanRacks(settings.racks);
-settings.custom = cleanRules(settings.custom) ?? cleanRules(START);
+const settings = { name: '', volume: 0.7, quality: 'high', sensitivity: 1, ffa: false, war: true, auto: false, autoSam: false, craft: 'sub', guard: true, deck: true, wins: 1, custom: START, map: USUAL, limited: false, racks: RACKS.usual, ...store.get('settings', {}) }; settings.racks = cleanRacks(settings.racks);
+settings.custom = cleanRules(settings.custom) ?? cleanRules(START); settings.map = cleanMap(settings.map);
 let creating = null; // the screen for a match of your own is open: 'menu', or 'lobby' when a room already is
 const save = () => store.set('settings', settings);
 
@@ -90,7 +92,7 @@ const TIPS = `<ul class="tips">
   <li><b>Mines hear fast boats from ${MINE.far} m,</b> but a creeping one only from ${MINE.near} m. If one finds you, its second ping gives you its exact place. Lock it with X and clear it with a torpedo, from more than ${MINE.fuse} m away.</li>
   <li><b>Where you are hit matters.</b> A hit at the stern breaks the engine or steering, one at the bow breaks the sonar or torpedo tubes.</li>
   <li><b>The orbital ship</b> is an option of a custom match. Its sheets of blue light search the sea and find submarines down to ${ORBITAL.sees} m, and destroyers. Then everyone is warned, and a missile hits that spot ${ORBITAL.lock + ORBITAL.fall} seconds later. Get far away from it, or dive below ${ORBITAL.under} m. It drifts slowly and only searches near itself: the dashed circle on the map. It hears very loud submarines above ${ORBITAL.ear} m, though only roughly where they are, and searches there next. It sees SLBM doors open and comes over that submarine to search. You can bring it down: press 8, then click its mark on the map. It shoots down about ${ORBITAL.saved * 100}% of the missiles sent at it. If yours gets through, stay away from where it falls.</li>
-  <li><b>A round lasts up to ${ROUND.limit / 60} minutes.</b> ${ROUND.sweepLast / 60} minutes before the end a sweep shows every submarine to everyone for a few seconds. The next ones come every minute, and every ${ROUND.sweepSoon} seconds in the last ${ROUND.sweepLate / 60} minutes. In a custom match the host can pick ${ROUND.least} to ${ROUND.most} minutes, or no limit, and can switch the sweeps off. Without a limit there are none.</li></ul>`;
+  <li><b>A round lasts up to ${lengths()} minutes,</b> longer on a larger map. ${ROUND.sweepLast / 60} minutes before the end a sweep shows every submarine to everyone for a few seconds. The next ones come every minute, and every ${ROUND.sweepSoon} seconds in the last ${ROUND.sweepLate / 60} minutes. In a custom match the host can pick ${ROUND.least} to ${ROUND.most} minutes, or no limit, and can switch the sweeps off. Without a limit there are none.</li></ul>`;
 
 function show(html, cls = '') { screen.className = cls; screen.innerHTML = html; screen.hidden = !html; }
 
@@ -108,7 +110,7 @@ function menu(error) {
       <div class="join"><label>Room code<input id="code" maxlength="4" autocomplete="off" spellcheck="false"></label><button name="join">Join</button></div>
       <button type="button" class="wide" id="create">Create a custom match</button>
       <button type="button" class="quiet" id="alone">Practise alone</button>
-      ${craftPick()}<fieldset class="pick" aria-label="Enemies in practice"><label><input type="radio" name="ffa" value="" ${settings.ffa ? '' : 'checked'}><span>Enemies hunt only you</span></label><label><input type="radio" name="ffa" value="1" ${settings.ffa ? 'checked' : ''}><span>Every sub for itself</span></label></fieldset>
+      ${craftPick()}${mapPick(settings.map)}<fieldset class="pick" aria-label="Enemies in practice"><label><input type="radio" name="ffa" value="" ${settings.ffa ? '' : 'checked'}><span>Enemies hunt only you</span></label><label><input type="radio" name="ffa" value="1" ${settings.ffa ? 'checked' : ''}><span>Every sub for itself</span></label></fieldset>
       <label class="check war"><input type="checkbox" id="war" ${settings.war ? 'checked' : ''}>A destroyer patrols the surface and hunts everyone</label>`}
     </form>
   </main>`);
@@ -116,8 +118,8 @@ function menu(error) {
   $('#go').onsubmit = (e) => { e.preventDefault(); const c = code || $('#code').value.trim(); if (c.length === 4) join(c, name()); else $('#code').focus(); };
   if ($('#host')) $('#host').onclick = () => host(name());
   if ($('#war')) $('#war').onchange = (e) => { settings.war = e.target.checked; save(); };
-  onCraft();
-  for (const r of document.querySelectorAll('.pick:not(.craftpick) input')) r.onchange = () => { settings.ffa = !!r.value; save(); };
+  onCraft(); onMap(keepMap);
+  for (const r of document.querySelectorAll('.pick:not(.craftpick):not(.mappick) input')) r.onchange = () => { settings.ffa = !!r.value; save(); };
   if ($('#create')) $('#create').onclick = () => { name(); creator('menu'); };
   if ($('#alone')) $('#alone').onclick = () => host(name(), true);
   if ($('#other')) $('#other').onclick = () => { history.replaceState(null, '', location.pathname); menu(); };
@@ -138,6 +140,7 @@ function creator(from) {
       <div class="row"><div>Destroyers<small>Run by the computer, they hunt everyone</small></div>${step('warships', r.warships, MOST.warships, 'Destroyers')}</div>
       <div class="row"><div>Cargo ships</div>${step('cargo', r.cargo, MOST.cargo, 'Cargo ships')}</div></section>
     <section><h3>The match</h3>
+      ${from === 'menu' ? `<div class="row"><div>Map</div>${mapPick(settings.map)}</div>` : ''}
       <div class="row"><div>When a sub is sunk</div>${pick('ends', r.ends ? '1' : '0', [['1', 'Out for the round'], ['0', 'Comes back']])}</div>
       ${r.ends && from === 'menu' ? `<div class="row"><div>Rounds to win</div>${pick('wins', String(settings.wins), [['1', '1'], ['2', '2'], ['3', '3']])}</div>` : ''}
       ${r.ends ? `<div class="row"><div>Round length<small id="lengthnote"></small></div><div class="length"><input type="range" id="length" min="${ROUND.least}" max="${ROUND.most + 1}" step="1" aria-label="Round length in minutes" value="${r.minutes === UNLIMITED ? ROUND.most + 1 : r.minutes}"><b></b></div></div>
@@ -158,13 +161,13 @@ function creator(from) {
     const bots = [...r.bots]; if (by > 0) bots.push(k); else bots.splice(bots.lastIndexOf(k), 1);
     change({ bots: FIGHTERS.flatMap(([q]) => bots.filter((o) => o === q)) });
   };
-  for (const b of screen.querySelectorAll('.creator .pick:not(.craftpick) input')) b.onchange = () => { if (b.name === 'wins') { settings.wins = Number(b.value); save(); } else change(b.name === 'ends' ? { ends: b.value === '1' } : b.name === 'limited' ? { limited: b.value === '1' } : b.name === 'full' ? { full: b.value === '1' } : b.name === 'orbital' ? { orbital: b.value === '1' } : b.name === 'sweeps' ? { sweeps: b.value === '1' } : b.name === 'day' ? { day: b.value === '1' } : { sides: b.value }); };
+  for (const b of screen.querySelectorAll('.creator .pick:not(.craftpick):not(.mappick) input')) b.onchange = () => { if (b.name === 'wins') { settings.wins = Number(b.value); save(); } else change(b.name === 'ends' ? { ends: b.value === '1' } : b.name === 'limited' ? { limited: b.value === '1' } : b.name === 'full' ? { full: b.value === '1' } : b.name === 'orbital' ? { orbital: b.value === '1' } : b.name === 'sweeps' ? { sweeps: b.value === '1' } : b.name === 'day' ? { day: b.value === '1' } : { sides: b.value }); };
   for (const b of screen.querySelectorAll('[data-arm]')) b.onchange = () => { settings.custom = cleanRules({ ...settings.custom, off: b.checked ? settings.custom.off.filter((k) => k !== b.dataset.arm) : [...settings.custom.off, b.dataset.arm] }); save(); $('#all').textContent = settings.custom.off.length ? 'Allow all' : 'Clear all'; showRacks(); };
   const length = $('#length'), showLength = () => { const m = settings.custom.minutes, free = m === UNLIMITED; length.nextElementSibling.textContent = free ? 'Unlimited' : `${m} min`; $('#lengthnote').textContent = free ? 'Until one side is left, without sweeps' : r.bots.length && r.sides !== 'ffa' ? 'Nobody wins if time runs out' : 'On time, the least damaged wins'; $('#sweeprow').style.display = free ? 'none' : ''; $('#sweepnote').textContent = `Show every sub for a few seconds, again and again from ${clockOf(sweepsOf(m * 60)[0] ?? 0)} on`; };
   if (length) { length.oninput = () => { const n = Number(length.value); settings.custom = cleanRules({ ...settings.custom, minutes: n > ROUND.most ? UNLIMITED : n }); save(); showLength(); }; showLength(); }
   const showRacks = () => { onRacks(settings.custom.limited && !settings.custom.full && tubesUsed(settings.custom), settings.custom.off); if (settings.custom.full) onLoadout(); }; showRacks();
   $('#all').onclick = () => change({ off: settings.custom.off.length ? [] : WEAPONS.map(([k]) => k) });
-  onCraft(showRacks);
+  onCraft(showRacks); onMap(keepMap);
   if ($('#solo')) $('#solo').onclick = () => { creating = null; host(settings.name, true, true); };
   if ($('#room')) $('#room').onclick = () => { creating = null; host(settings.name, false, true); };
   if ($('#back')) $('#back').onclick = () => menu();
@@ -209,6 +212,9 @@ function onRacks(on, off, then) {
 const craftPick = () => `<fieldset class="pick craftpick" aria-label="What you command">${[['sub', 'Submarine'], ['destroyer', 'Destroyer']].map(([k, n]) => `<label><input type="radio" name="craft" value="${k}" ${settings.craft === k ? 'checked' : ''}><span>${n}</span></label>`).join('')}</fieldset>`;
 function onCraft(then) { for (const r of document.querySelectorAll('.craftpick input')) r.onchange = () => { settings.craft = r.value; save(); then?.(); }; }
 
+// The map this player last chose, for the next match they host or play alone
+function keepMap(map) { settings.map = map; save(); }
+
 function newSession() {
   session?.close();
   result = null;
@@ -228,7 +234,7 @@ function host(name, alone = false, custom = false) {
 function startAlone() {
   session.started = true;
   if (session.custom) { session.send({ t: 'rules', rules: settings.custom }); session.send({ t: 'wins', n: settings.wins }); }
-  session.send({ t: 'racks', racks: settings.racks }); session.send({ t: 'craft', craft: settings.craft }); session.send({ t: 'start', ffa: settings.ffa, war: settings.war });
+  session.send({ t: 'map', map: settings.map }); session.send({ t: 'racks', racks: settings.racks }); session.send({ t: 'craft', craft: settings.craft }); session.send({ t: 'start', ffa: settings.ffa, war: settings.war });
 }
 function resultHtml() {
   if (!result) return ''; const w = result.winner, title = w === 'bots' ? 'The enemy submarines win the match' : w === 'players' ? (result.players.filter((p) => !p.bot).length > 1 ? 'Your side wins the match' : 'You win the match') : w ? `${esc(result.name)} wins the match` : 'The match is a draw';
@@ -257,7 +263,7 @@ function leave() {
 }
 
 // Most of the lobby only changes with the match itself. When it is only about who is here and who is ready, just that is drawn again
-function lobbyKey() { return JSON.stringify([lobby.code, lobby.host, lobby.rev, lobby.rules, lobby.wins, lobby.limited, lobby.war, lobby.players.find((p) => p.id === meId)?.craft, result]); }
+function lobbyKey() { return JSON.stringify([lobby.code, lobby.host, lobby.rev, lobby.rules, lobby.wins, lobby.limited, lobby.war, lobby.map, lobby.players.find((p) => p.id === meId)?.craft, result]); }
 function lobbyLive() {
   const go = $('#go-live'), few = lobby.players.length < 2 && !lobby.rules?.bots.length, held = go.contains(document.activeElement);
   $('#crew').innerHTML = crewHtml(lobby, meId);
@@ -284,6 +290,7 @@ function lobbyScreen() {
     <div class="command"><span>You command a</span>${craftPick()}</div>
     <ul class="crew" id="crew"></ul>
     <div class="command"><span>Match</span>${isHost ? `<fieldset class="pick kind" aria-label="Match">${[['', 'Standard'], ['1', 'Custom']].map(([v, t]) => `<label><input type="radio" name="kind" value="${v}" ${!!custom === !!v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>` : `<b>${custom ? 'Custom' : 'Standard'}</b>`}</div>
+    ${mapRow(lobby.map, isHost)}
     ${custom ? `<ul class="rules">${describe(custom).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${isHost ? '<button class="wide" id="edit">Change the match</button>' : ''}` : ''}
     ${custom && !custom.ends ? '' : '<div class="wins"><span>Rounds to win</span>'}${custom && !custom.ends ? '' : [1, 2, 3].map((k) => `<button data-n="${k}" ${isHost ? '' : 'disabled'} class="${k === lobby.wins ? 'on' : ''}">${k}</button>`).join('') + '</div>'}
     ${tubesUsed(custom) && !custom?.full ? `<div class="command"><span>Torpedoes</span>${isHost ? `<fieldset class="pick limit" aria-label="Torpedoes">${LIMITS.map(([v, t]) => `<label><input type="radio" name="limit" value="${v}" ${lobby.limited === (v === '1') ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>` : `<b>${lobby.limited ? 'Limited' : 'Unlimited'}</b>`}</div>` : ''}
@@ -295,6 +302,7 @@ function lobbyScreen() {
   </main>`);
   screen.querySelector('.lobby').dataset.key = key; screen.querySelector('.lobby details').open = open; screen.scrollTop = top; lobbyLive();
   onCraft(() => session.send({ t: 'craft', craft: settings.craft }));
+  onMap((map) => { keepMap(map); session.send({ t: 'map', map }); });
   onRacks(lobby.limited && tubesUsed(custom), custom?.off, () => session.send({ t: 'racks', racks: settings.racks }));
   for (const b of screen.querySelectorAll('.limit input')) b.onchange = () => { const on = b.value === '1'; if (custom) settings.custom.limited = on; else settings.limited = on; save(); session.send({ t: 'limit', on }); };
   for (const b of screen.querySelectorAll('.kind input')) b.onchange = () => session.send({ t: 'rules', rules: b.value ? settings.custom : null });
@@ -362,7 +370,7 @@ function onMessage(m) {
       noteReady(lobby, m);
       if (m.phase === 'lobby' && !session.told && session.isHost && !settings.war && !session.alone) session.send({ t: 'war', on: false });
       lobby = m;
-      if (m.phase === 'lobby' && !session.told) { session.told = true; session.send({ t: 'racks', racks: settings.racks }); if (session.isHost && settings.limited && !session.alone) session.send({ t: 'limit', on: true }); if (settings.craft === 'destroyer') session.send({ t: 'craft', craft: settings.craft }); if (session.custom && !session.alone) { session.send({ t: 'rules', rules: settings.custom }); session.send({ t: 'wins', n: settings.wins }); } }
+      if (m.phase === 'lobby' && !session.told) { session.told = true; session.send({ t: 'racks', racks: settings.racks }); if (session.isHost && settings.limited && !session.alone) session.send({ t: 'limit', on: true }); if (session.isHost && settings.map !== USUAL && !session.alone) session.send({ t: 'map', map: settings.map }); if (settings.craft === 'destroyer') session.send({ t: 'craft', craft: settings.craft }); if (session.custom && !session.alone) { session.send({ t: 'rules', rules: settings.custom }); session.send({ t: 'wins', n: settings.wins }); } }
       if (session.alone) { if (m.phase === 'lobby') { if (!session.started) { const s = session; s.started = true; whenReady(() => { if (session === s) startAlone(); }); } else if (result) againScreen(); } } else if (m.phase === 'lobby' && creating !== 'lobby') lobbyScreen();
       if (round) refreshRoster();
       break;

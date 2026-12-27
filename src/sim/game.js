@@ -140,18 +140,18 @@ export class Game {
   // ---- practice ----------------------------------------------------------
   spawnTarget(t) {
     const all = [...this.subs.values()], people = all.filter((s) => !s.target), me = people[0];
-    let x = 0, z = 0;
+    let x = 0, z = 0, found = false;
     if (people.length > 1) for (let k = 0; k < 300; k++) { // away from everyone
       const a = this.random() * Math.PI * 2, d = Math.sqrt(this.random()) * (WORLD.battleRadius - 300), clear = (list, far) => list.every((s) => !s.alive || Math.hypot(s.x - x, s.z - z) > far - k * 3);
-      x = Math.sin(a) * d; z = Math.cos(a) * d; if (this.openWater(x, z) && clear(people, 1200 * WORLD.apart) && clear(all, 500 * WORLD.apart)) break;
+      x = Math.sin(a) * d; z = Math.cos(a) * d; if (this.openWater(x, z) && clear(people, 1200 * WORLD.apart) && clear(all, 500 * WORLD.apart)) { found = true; break; }
     } else for (let k = 0; k < 200; k++) { // ahead of the player if possible, then anywhere around them
       const a = me.hdg + (this.random() - 0.5) * Math.min(6.28, 0.6 + k * 0.06);
       const d = t.distance * WORLD.apart * (0.85 + this.random() * 0.3);
       x = me.x + Math.sin(a) * d;
       z = me.z - Math.cos(a) * d;
-      if (Math.hypot(x, z) < WORLD.battleRadius - 300 && this.openWater(x, z)) break;
+      if (Math.hypot(x, z) < WORLD.battleRadius - 300 && this.openWater(x, z) && all.every((s) => !s.alive || Math.hypot(s.x - x, s.z - z) > 250)) { found = true; break; } // not on top of another one
     }
-    if (!this.openWater(x, z) || Math.hypot(x, z) > WORLD.battleRadius) ({ x, z } = this.emptiest(all));
+    if (!found) ({ x, z } = this.emptiest(all));
     const s = this.addSub(t.id, x, z, this.random() * Math.PI * 2 - Math.PI); this.stock(s, RACKS.bot);
     Object.assign(s, { target: t, captain: t.captain ?? this.captains?.[this.targets.indexOf(t)] ?? pickCaptain(this), course: s.hdg });
     s.thr = PRACTICE.captains[s.captain].thr; s.v = THROTTLES[s.thr].f * SUB.vmax;

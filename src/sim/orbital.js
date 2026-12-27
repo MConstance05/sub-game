@@ -72,7 +72,9 @@ const cell = (x, z) => `${Math.round(x / CELL)},${Math.round(z / CELL)}`;
 function fresh(o, x, z, reach) { let n = 0; for (let a = -reach; a <= reach; a += CELL) for (let b = -reach; b <= reach; b += CELL) if (hypot(x + a, z + b) < WORLD.battleRadius && !o.seen.has(cell(x + a, z + b))) n++; return n; }
 // How far the sheets of each shape ever get from its middle
 const SPAN = Object.fromEntries(SCANS.map((k) => { let far = 0; for (let u = 0; u <= 1; u += 0.02) for (const [a, b, c, d] of SHAPES[k].at(u)) far = max(far, hypot(a, b), hypot(c, d)); return [k, far]; }));
-const inReach = (o, k, x, z) => hypot(x - o.x, z - o.z) < ORBITAL.range - SPAN[k];
+// How far from the spot below it its light reaches, which depends on the map
+export const lightRange = () => ORBITAL.range * WORLD.light;
+const inReach = (o, k, x, z) => hypot(x - o.x, z - o.z) < lightRange() - SPAN[k];
 // It hears a loud boat near the surface, but only knows a wide area that it is in somewhere. Its next pass goes there, as far as its light reaches
 function listen(g, o) {
   if (g.time < o.listen || g.time < 0 || g.over || o.hunt) return;
@@ -88,7 +90,7 @@ function wander(g, o) {
 }
 // The next place to search is within reach of its light, with the most sea that is new to it. The ship drifts a little during a pass, and that is allowed for
 function choose(g) {
-  const o = g.orbital, kinds = SCANS.filter((k) => k !== o.last), k = kinds[Math.floor(g.random() * kinds.length)], T = SHAPES[k].T / 2, ox = o.x + o.vx * T, oz = o.z + o.vz * T, reach = max(0, ORBITAL.range - SPAN[k] - ORBITAL.speed * T), h = o.heard?.until > g.time ? o.heard : null; let best = null; o.heard = null;
+  const o = g.orbital, kinds = SCANS.filter((k) => k !== o.last), k = kinds[Math.floor(g.random() * kinds.length)], T = SHAPES[k].T / 2, ox = o.x + o.vx * T, oz = o.z + o.vz * T, reach = max(0, lightRange() - SPAN[k] - ORBITAL.speed * WORLD.drift * T), h = o.heard?.until > g.time ? o.heard : null; let best = null; o.heard = null;
   for (let i = 0; i < 26; i++) { const q = g.random() * 2 * PI, r = Math.sqrt(g.random()) * reach, x = ox + sin(q) * r, z = oz + cos(q) * r, n = h ? -hypot(x - h.x, z - h.z) : fresh(o, x, z, SHAPES[k].reach); if (!best || n > best.n) best = { x, z, n }; }
   o.last = k; return { n: ++o.n, k, x: Math.round(best.x), z: Math.round(best.z), a: Math.round(g.random() * 628) / 100 };
 }
@@ -110,12 +112,12 @@ export function moveOrbital(g, dt) {
   // It drifts slowly from place to place, and goes faster only after a boat that opened a missile door. It is heavy: it gathers and loses speed over seconds
   if (!o.hunt && (!o.goal || hypot(o.goal.x - o.x, o.goal.z - o.z) < 150)) o.goal = wander(g, o);
   const goal = o.hunt ?? o.goal, k = 1 - exp(-dt / COAST); o.h = wrapAngle(o.h + ORBITAL.turn * dt);
-  const dx = goal ? goal.x - o.x : 0, dz = goal ? goal.z - o.z : 0, d = hypot(dx, dz), v = min(o.hunt ? ORBITAL.chase : ORBITAL.speed, d * 0.3);
+  const dx = goal ? goal.x - o.x : 0, dz = goal ? goal.z - o.z : 0, d = hypot(dx, dz), v = min(o.hunt ? ORBITAL.chase : ORBITAL.speed * WORLD.drift, d * 0.3);
   o.vx += ((d > 1 ? (dx / d) * v : 0) - o.vx) * k; o.vz += ((d > 1 ? (dz / d) * v : 0) - o.vz) * k; o.x += o.vx * dt; o.z += o.vz * dt;
   if (o.shot) { land(g, o); return; }
   if (o.pass) {
     const sheets = sheetsAt(o.pass, now);
-    if (!sheets.length) { o.pass = null; o.next = now + ORBITAL.gap; return; }
+    if (!sheets.length) { o.pass = null; o.next = now + ORBITAL.gap * WORLD.lull; return; }
     for (const [a, b, c, d] of sheets) { const n = Math.ceil(hypot(c - a, d - b) / 150); for (let i = 0; i <= n; i++) o.seen.add(cell(a + ((c - a) * i) / n, b + ((d - b) * i) / n)); }
     const found = targets(g).find((q) => sheets.some((s) => awayFrom(s, q.x, q.z) < ORBITAL.width));
     if (found && !g.over) find(g, found);
@@ -125,7 +127,7 @@ export function moveOrbital(g, dt) {
   o.ahead ??= choose(g);
   if (!o.hunt || inReach(o, o.ahead.k, o.ahead.x, o.ahead.z)) { o.pass = { ...o.ahead, at: Math.round(now * 1000) / 1000 }; o.ahead = null; o.hunt = null; }
 }
-function land(g, o) { if (o.shot && g.time >= lands(o.shot)) { const s = o.shot; o.shot = null; o.next = g.time + ORBITAL.rest; blast(g, s); } }
+function land(g, o) { if (o.shot && g.time >= lands(o.shot)) { const s = o.shot; o.shot = null; o.next = g.time + ORBITAL.rest * max(1, WORLD.lull); blast(g, s); } }
 
 // ---- a boat that opens a nuclear missile door, and a nuke sent at the ship -----------------
 // It sees an open door from up there, leaves what it is doing and goes to search right around that boat. Once the door is shut it only knows where the boat was

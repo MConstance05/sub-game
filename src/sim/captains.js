@@ -17,12 +17,14 @@ export function pickCaptain(g) {
   return free[Math.floor(g.random() * free.length)] ?? all[0];
 }
 
+// Too near the edge of the battle area, unless that is on its way back in
+const leaves = (s, x, z) => { const r = Math.hypot(x, z); return r > WORLD.battleRadius - 100 && r > Math.hypot(s.x, s.z) - 20; };
 function canGo(g, s, a) {
   const creeps = PRACTICE.captains[s.captain].floor;
   for (let f = 80; f <= 480; f += 50) {
     const x = s.x + Math.sin(a) * f, z = s.z - Math.cos(a) * f, sx = Math.cos(a) * 35, sz = Math.sin(a) * 35;
     const h = Math.max(g.terrain.heightAt(x, z), g.terrain.heightAt(x + sx, z + sz), g.terrain.heightAt(x - sx, z - sz)); // room on both sides
-    if (Math.hypot(x, z) > WORLD.battleRadius - 100) return false;
+    if (leaves(s, x, z)) return false;
     if (creeps ? h > Math.min(-70, s.y + f * 0.25) : h > s.y - 30) return false;
   }
   return true;
@@ -31,7 +33,7 @@ function canGo(g, s, a) {
 function steerFor(g, s, a) {
   for (let k = 0; k < 22; k++) { const q = wrapAngle(a + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.3); if (canGo(g, s, q)) { s.course = q; return; } }
   let low = Infinity; // boxed in: whichever way is deepest
-  for (let k = 0; k < 16; k++) { const q = (k / 16) * Math.PI * 2 - Math.PI, h = Math.max(...[90, 170, 260].map((f) => g.terrain.heightAt(s.x + Math.sin(q) * f, s.z - Math.cos(q) * f))); if (h < low) { low = h; s.course = q; } }
+  for (let k = 0; k < 16; k++) { const q = (k / 16) * Math.PI * 2 - Math.PI, h = Math.max(...[90, 170, 260].map((f) => { const x = s.x + Math.sin(q) * f, z = s.z - Math.cos(q) * f; return g.terrain.heightAt(x, z) + (leaves(s, x, z) ? 1000 : 0); })); if (h < low) { low = h; s.course = q; } }
 }
 
 // Whom to hunt. In a free for all that is whoever it hears nearest by, or whoever is shooting at it, and it

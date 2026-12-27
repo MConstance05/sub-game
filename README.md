@@ -55,6 +55,8 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 
 "Create a custom match" on the menu lets you choose up to six enemy submarines and how each one fights, whether the players stand together against them, up to three destroyers, the cargo ships, whether sunk submarines come back, and which weapons are allowed, SLBMs included. Play it alone, or host it for friends. In a room the host can switch between a standard and a custom match.
 
+The host also picks the map: 2, 5 or 8 km across, each with islands, seamounts and canyons of its own. A standard round lasts up to 8, 10 or 15 minutes on them. Submarines, weapons and sonar are the same on every map.
+
 | Enemy | How it fights |
 | --- | --- |
 | Hunter | Comes after you with torpedoes |
