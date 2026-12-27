@@ -1,5 +1,7 @@
 // Opened with #bench at the end of the address. Plays the same two minute fight on any computer, with every kind of
 // blast in it, as fast as the computer can draw it, and shows how long the processor and the graphics card take.
+import { callJet, burst } from './sim/jet.js';
+import { hitShip } from './sim/shipwreck.js';
 import { Room } from './sim/room.js';
 import { START } from './sim/rules.js';
 import { Filler } from './net/slim.js';
@@ -18,7 +20,9 @@ const FAST = [[2, 'Quiet'], [6, 'It climbs'], [12, 'It comes down'], [15, 'Anoth
 // `all`: everything the game has, at once: six submarines with their radar planes, helicopters and jets, three destroyers and four cargo ships, some of them
 // burning, the orbital ship at work, sixteen nuclear missiles, eight nuclear torpedoes, cruise missiles and hypersonics
 const ALL = [[4, 'Quiet'], [20, 'Aircraft, missiles, ships'], [31, 'Launches'], [45, 'First nuclear blasts'], [78, 'All of it'], [100, 'Smoke and waves']];
-const FIGHTS = { all: ALL, torpedoes: TORPEDOES, hyper: FAST, salvo: SALVO, strike: STRIKE, wreck: WRECK }, lasts = (show) => (FIGHTS[show] ?? PARTS).at(-1)[0];
+// `jets`: you fly a fighter jet with its burner lit, through the speed of sound and back, among six others, with guns and missiles, and it is hit again and again
+const JETS = [[4, 'Quiet'], [10, 'Burner'], [18, 'Past the speed of sound'], [27, 'Turning, guns, damage'], [36, 'Badly damaged']];
+const FIGHTS = { all: ALL, jets: JETS, torpedoes: TORPEDOES, hyper: FAST, salvo: SALVO, strike: STRIKE, wreck: WRECK }, lasts = (show) => (FIGHTS[show] ?? PARTS).at(-1)[0];
 const yields = new MessageChannel(), waiting = []; // not slowed down in a tab that is out of sight, unlike a timer
 yields.port1.onmessage = () => waiting.shift()?.();
 export const breathe = () => new Promise((r) => { waiting.push(r); yields.port2.postMessage(0); });
@@ -26,27 +30,35 @@ const seeded = (q) => () => { q = (q * 16807) % 2147483647; return q / 214748364
 
 // Works the fight out beforehand: a list of [time, message] as the host would send them
 function script(game, show, map) {
-  const all = show === 'all', strike = show === 'strike' || all, wreck = show === 'wreck', until = lasts(show), list = [], filler = new Filler(), conn = { open: true, send(m) { m = structuredClone(m); list.push([now, m.t === 's' ? filler.fill(m) : m]); }, close() {} }, room = new Room('BNCH', () => {}); let now = -1;
+  const all = show === 'all', jets = show === 'jets', strike = show === 'strike' || all, wreck = show === 'wreck', until = lasts(show), list = [], filler = new Filler(), conn = { open: true, send(m) { m = structuredClone(m); list.push([now, m.t === 's' ? filler.fill(m) : m]); }, close() {} }, room = new Room('BNCH', () => {}); let now = -1;
   room.add(conn, 'Bench'); const p = room.players[0];
-  if (map) room.handle(p, { t: 'map', map }); room.handle(p, { t: 'rules', rules: { ...START, ends: false, orbital: (all || !strike) && show !== 'hyper', ...(all && { bots: Array(6).fill('gunner'), warships: 3, cargo: 4 }), ...((strike || wreck) && { full: true, loadout: { icbm: 8, deep: 8, ...(all && { missile: 8, hyper: 4, anti: 6, sam: 8 }) } }) } }); room.handle(p, { t: 'start' });
+  if (map) room.handle(p, { t: 'map', map }); room.handle(p, { t: 'rules', rules: { ...START, ends: false, orbital: (all || !strike) && show !== 'hyper' && !jets, ...((all || jets) && { bots: Array(6).fill('gunner'), warships: 3, cargo: 4 }), ...((strike || wreck) && { full: true, loadout: { icbm: 8, deep: 8, ...(all && { missile: 8, hyper: 4, anti: 6, sam: 8 }) } }) } }); room.handle(p, { t: 'start' });
   clearInterval(room.timer);
   const g = room.game, me = g.subs.get(p.id), others = [...g.subs.values()].filter((s) => s !== me), act = (o) => g.action(p.id, o), sink = others[1] ?? others[0];
   g.time = 0; Object.assign(me, { x: 0, z: 900, y: -60, orderY: -60, hdg: 0, v: 5, thr: 2 });
   const missile = (x, z, depth) => act({ a: 'missile', x, z, depth });
   const spots = []; for (let r = 700; r < 1700 && spots.length < 16; r += 60) for (const a of [-0.5, -0.2, 0.1, 0.4]) { const x = Math.sin(a + r) * r * 0.6, z = 900 - r; if (spots.length < 16 && g.terrain.heightAt(x, z) < -210) spots.push({ k: spots.length % 2 ? 'd' : 'n', x, z }); }
-  const plan = show === 'torpedoes' ? Array.from({ length: 8 }, (_, i) => [2 + i * 1.5, () => g.torpedoBlast({ x: (i % 4) * 230 - 345, y: [-30, -90, -150, -60][i % 4], z: 350 - Math.floor(i / 4) * 330, owner: 'none', nuke: true })]) : show === 'hyper' ? [[0, () => { me.y = me.orderY = -10; g.traffic.length = 0; for (const o of others) o.missiles = o.hypers = 0; }], [1, () => act({ a: 'hyper', x: 0, z: -2400, depth: 12 })],
+  const plan = show === 'torpedoes' ? Array.from({ length: 8 }, (_, i) => [2 + i * 1.5, () => g.torpedoBlast({ x: (i % 4) * 230 - 345, y: [-30, -90, -150, -60][i % 4], z: 350 - Math.floor(i / 4) * 330, owner: 'none', nuke: true })]) : jets ? [[0, () => { me.y = me.orderY = -8; me.mast = true; }]] : show === 'hyper' ? [[0, () => { me.y = me.orderY = -10; g.traffic.length = 0; for (const o of others) o.missiles = o.hypers = 0; }], [1, () => act({ a: 'hyper', x: 0, z: -2400, depth: 12 })],
     [14, () => { const o = others[0]; Object.assign(o, { x: 900, z: -2300, y: -10, orderY: -10, v: 0, hypers: 1, missileCd: 0 }); g.fireMissile(o, { x: 20, z: 560, depth: 12 }, true); }]] : show === 'salvo' ? [[0, () => { me.y = me.orderY = -10; }], [2, () => { for (let i = 0; i < 16; i++) { Object.assign(me, { missiles: 1, missileCd: 0 }); missile((i % 4) * 130 - 195, -100 - Math.floor(i / 4) * 110, 5); } }]] : wreck ? [[0, () => { me.y = me.orderY = -10; g.orbital.next = 2; }], [20, () => { act({ a: 'icbm', ship: true }); me.bay.t = 39; }]] : strike ? [[0, () => { me.y = me.orderY = -10; }], [1, () => { act({ a: 'plan', shots: spots }); for (const b of [me.bay, ...me.bays]) b.t += 30; }]] : [[4, () => act({ a: 'ping' })], [7, () => act({ a: 'torpedo', hdg: 0.05, depth: 60 })], [8, () => act({ a: 'torpedo', hdg: -0.05, depth: 60 })], [9, () => act({ a: 'torpedo', hdg: 0.1, depth: 60, lock: others[0]?.id })],
     [13, () => act({ a: 'decoy' })], [16, () => act({ a: 'mine' })], [17, () => act({ a: 'scan' })], [20, () => { me.y = me.orderY = -6; }],
     [22, () => missile(150, -200, 10)], [24.2, () => missile(-150, -200, 40)], [26.4, () => missile(0, -100, 10)], [28.6, () => missile(150, -250, 10)], [30, () => act({ a: 'rockets', x: 300, z: 0 })],
     [31, () => g.nuclear({ x: 150, z: -350, owner: 'none', y: 0 }, -200)], [40, () => { me.y = me.orderY = -10; act({ a: 'icbm', x: -900, z: -900 }); }], [50, () => g.deepBlast({ x: 200, z: -300, to: -200, owner: 'none' })],
     [89, () => { g.orbital.pass = null; g.orbital.next = 1e9; g.orbital.shot = { at: g.time - 16, x: 0, z: -300, y: 0, sx: 0, sz: -300 }; }],
     [112, () => Object.assign(sink, { x: 120, z: 500, y: -30, orderY: -30 })], [113, () => g.strike(sink, 400, p.id, 'torpedo', 2, { x: 120, y: -30, z: 500 })], [122, () => { me.y = me.orderY = -120; }], [126, () => act({ a: 'ping' })]];
+  if (jets) {
+    g.hurt = () => {}; const own = () => g.aircraft.find((q) => q.owner === p.id && q.kind === 'jet');
+    plan.push([1, () => { for (const s of [me, ...others]) { s.mast = true; s.y = s.orderY = -8; s.jetCd = 0; callJet(g, s, { x: 0, z: 0, load: 'air' }); } g.aircraft.filter((q) => q.kind === 'jet').forEach((q, i) => Object.assign(q, { x: i * 130 - 390, y: 260 + (i % 3) * 60, z: q.owner === p.id ? 2600 : 1500 - i * 260, hdg: 0, state: 'on' })); act({ a: 'jetFly', on: true }); for (const s of others) s.sams = 0; g.traffic.length = 0; }]);
+    for (let t = 1.1; t < 36; t += 1 / 30) plan.push([t, () => { const q = own(); if (!q) return; q.left = 200; if (now < 18) { q.hp = 100; q.hurt = undefined; } else { q.hp = Math.max(q.hp ?? 100, 60); if (q.hurt) q.hurt.engine[0] = Math.max(q.hurt.engine[0], 0.5); }
+      for (const o of g.aircraft) if (o !== q) o.left = 200; if (now < 18) for (const m of g.jetShots) if (m.target === q) m.dead = true; q.rounds = 300; q.pilot = { f: 1, s: 0, u: 0, h: now < 17 ? 0.25 * Math.sin(now) : Math.PI + 0.25 * Math.sin(now), p: 0.12 * Math.sin(now * 0.7), g: now > 18 && now % 3 < 2, at: g.time, cut: 0 }; }]);
+    for (const t of [19, 22, 25, 28, 31]) plan.push([t, () => { const q = own(); if (q) burst(g, q, 'none', 'jet'); }]); for (const t of [12, 20, 26]) plan.push([t, () => act({ a: 'jetFlare' })]);
+    plan.sort((a, b) => a[0] - b[0]);
+  }
   if (all) {
     g.hurt = () => {}; // nobody goes down, so that all of it stays there to be drawn
     const each = (f) => () => [me, ...others].forEach(f), ships = g.traffic.filter((q) => q.kind === 'ship');
     others.forEach((o, i) => Object.assign(o, { x: Math.sin(i * 1.05) * 420, z: 500 - Math.cos(i * 1.05) * 420, y: -10, orderY: -10 })); ships.forEach((q, i) => Object.assign(q, { x: (i % 4) * 260 - 390, z: 330 - Math.floor(i / 4) * 330 }));
     plan.push([2, each((s) => { s.mast = true; g.action(s.id, { a: 'awacs' }); })], [3, each((s, i) => g.action(s.id, { a: 'jet', x: i * 90 - 250, z: 300, load: 'air' }))], [4, each((s, i) => g.action(s.id, { a: 'heli', x: i * 110 - 300, z: 420 }))], [5, () => { for (const q of g.aircraft) { q.x *= 0.25; q.z *= 0.25; } }],
-      [6, () => { for (const q of ships) g.hitShip?.(q, { x: q.x, y: 4, z: q.z, k: 'missile' }, 30, 'none'); }], ...[8, 12, 16, 34, 40, 50].map((t) => [t, each((s, i) => g.fireMissile(s, { x: i * 80 - 240, z: 250 - (i % 3) * 200, depth: 5 }, i % 3 === 0))]), ...[36, 37.5, 39, 40.5, 52, 53.5, 55, 56.5].map((t, i) => [t, () => g.torpedoBlast({ x: (i % 4) * 230 - 345, y: [-30, -90, -150, -60][i % 4], z: 350 - Math.floor(i / 4) * 330, owner: 'none', nuke: true })]));
+      [6, () => { for (const q of ships) hitShip(g, q, { x: q.x, y: 4, z: q.z, k: 'missile' }, 'missile', 'none'); }], ...[8, 12, 16, 34, 40, 50].map((t) => [t, each((s, i) => g.fireMissile(s, { x: i * 80 - 240, z: 250 - (i % 3) * 200, depth: 5 }, i % 3 === 0))]), ...[36, 37.5, 39, 40.5, 52, 53.5, 55, 56.5].map((t, i) => [t, () => g.torpedoBlast({ x: (i % 4) * 230 - 345, y: [-30, -90, -150, -60][i % 4], z: 350 - Math.floor(i / 4) * 330, owner: 'none', nuke: true })]));
     plan.sort((a, b) => a[0] - b[0]);
   }
   for (let i = 0; i < 30 * until; i++) {
