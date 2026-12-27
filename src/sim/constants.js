@@ -149,6 +149,7 @@ export const ICBM = {
   damage: 140, edge: 0.8, deep: 0.75, // full damage at the centre, and the share of it lost at the rim and just above the safe depth
   abort: 36, // diving deeper than this before it leaves calls the launch off
   saves: 5, // seconds saved when the silo already stands open
+  cloud: 170, // seconds until the last of its smoke has blown away
   open: 7.5, stay: 3, shut: 5, // seconds the door takes to open, stays open after the launch, and takes to close
   exposed: 15, // the launch shows you to everyone for this long
 };
