@@ -1,7 +1,7 @@
 // One round of play. Pure simulation: no sockets and no clocks, so it can be tested directly.
 // Clients only ever receive what their own sonar has earned (see snapshotFor).
 import {
-  WORLD, ORBITAL, SAM, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, HYPER, ANTI, DECOY, PING, ICBM, PLAN, COVER, PRINT, SCAN, MINE, SATELLITE, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEM_REPAIR, SYSTEMS, systemsAt, crushDepthOf, nuclearDamage, tideDamage, DEEPNUKE, deepDamage, DEEPWAVE, deepWaveAt, shipWaveDamage, surfacesAfter, TIDE, tideAt, ROUND, sweepsOf, PRACTICE,
+  WORLD, ORBITAL, SAM, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, HYPER, ANTI, DECOY, PING, ICBM, PLAN, COVER, PRINT, SCAN, MINE, SATELLITE, reportRange, SIGHT, sightOf, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEM_REPAIR, SYSTEMS, systemsAt, crushDepthOf, nuclearDamage, tideDamage, DEEPNUKE, deepDamage, DEEPWAVE, deepWaveAt, shipWaveDamage, surfacesAfter, surfaceShare, TIDE, tideAt, ROUND, sweepsOf, PRACTICE,
   noiseLevel, clamp, wrapAngle, bearingTo,
   QUIET, ROCKETS, WIRE, TRAFFIC, NEEDLE, NUKETORP, nukeTorpDamage, ARRAY, LISTEN, LOADS, RACKS, fitRacks, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
 } from './constants.js';
@@ -134,7 +134,7 @@ export class Game {
       hull: SUB.hull, flood: 0, alive: true, sys: Object.fromEntries(SYSTEMS.map((s) => [s, 0])),
       tubes: Array(TORPEDO.tubes).fill(0), load: Math.max(0, LOADS.findIndex((k) => this.allowed(k))), swap: null, tomahawks: TOMAHAWK.count, tomahawkRestock: 0, nukes: NUKETORP.count, nukeRestock: 0, salvos: this.full('rockets'), salvoRestock: 0, podCd: 0, pod: null,
       ...this.arm(hyper), missileCd: 0, icbms: this.full('icbm'), deeps: this.full('deep'), bay: null, bays: [], silos: layOut(this.allowed('icbm') ? this.full('icbm') : 0, this.allowed('icbm') ? this.full('deep') : 0), antis: this.full('anti'), decoys: this.full('decoy'), antiCd: 0, auto: false, flare: 0, decoyCd: 0, decoyUp: DECOY.ready, decoyLoad: 0,
-      pingCd: 0, sat: 0, satCd: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0, plungeCd: 0, plunging: false,
+      pingCd: 0, sat: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0, plungeCd: 0, plunging: false,
       noise: 0.1, transient: 0, quietOn: false, quiet: 0, strain: 0, steer: null, arrayOn: false, array: 0, arrayCd: 0, racks: null, racksRestock: 0, cav: false, exposed: 0, sky: 0, // sky: seconds that the satellites go on showing where it fired a nuclear missile
       bumpCd: 0, lastHitBy: null, limit: SUB.crushDepth, scars: [], prints: new Map(), scanCd: 0, mines: this.full('mine'), mineCd: 0, used: { missile: 0, anti: 0, mine: 0, sam: 0, rockets: 0 }, ...airKit(), sams: this.full('sam'), // used: so many have left, which says whose turn it is among the hatches
     });
@@ -392,20 +392,20 @@ export class Game {
     if (!this.touches(x, s.y, z, s.hdg, s.pitch) && Math.hypot(x, z) < WORLD.hardRadius) { s.x = x; s.z = z; }
     if (!w.thrown && r <= TIDE.near * Math.min(1, w.size ?? 1) && TIDE.from + TIDE.speed * w.age >= r && !w.hit.has(s.id)) { // the crest breaks over it once
       w.hit.add(s.id);
-      const damage = s.id !== w.by && this.sameSide(s.id, w.by) ? 0 : tideDamage(r, -s.y) * Math.min(1, w.size ?? 1);
+      const damage = s.id !== w.by && this.sameSide(s.id, w.by) ? 0 : tideDamage(r, -s.y) * Math.min(1, w.size ?? 1) * (w.much ?? 1);
       if (damage >= 1) this.strike(s, damage, w.by, 'tide', 0);
     }
     s.roll += Math.sin(away) * k * TIDE.roll * dt * 2.4; s.pitch += Math.cos(away) * k * 0.3 * dt;
   }
 
   // The way a wave took to get to something, round the islands (waves.js)
-  wayOf(w, s) { return wayTo(w.field, w.x, w.z, s.x, s.z); }
+  wayOf(w, s) { const o = wayTo(w.field, w.x, w.z, s.x, s.z); o.k *= w.much ?? 1; return o; } // much: less than 1 if the blast was deep down
   // How hard it rocks a boat there, 0 to 1.3
   sway(s, w, o = this.wayOf(w, s)) { return w.great ? deepWaveAt(o.r, w.age) * o.k * clamp(1 + s.y / DEEPWAVE.deep, 0, 1) : clamp((tideAt(o.r, w.age, w.size) * o.k) / TIDE.high, 0, 1.3) * clamp(1 + s.y / TIDE.deep, 0, 1); }
   // Where waves run into each other they do not simply add up, see merged(). Says for each boat how much of their sum is left
   meet() {
     this.eased.clear(); const all = [...this.tides, ...this.greats]; for (const w of all) if (w.field === undefined) w.field = waveField(this.terrain, w.x, w.z);
-    { const wait = all.filter((w) => w.field && !w.field.done); for (const w of wait.slice(0, Math.ceil(wait.length / 3))) w.field.step(4000); if (!wait.length) for (const w of all) if (w.field && w.echo !== null && !w.back) { echoStep(this.terrain, w, all.filter((q) => q.echo).length, 4000); if (w.echo?.done) w.back = { great: w.great, size: w.size, x: w.x, z: w.z, field: w.echo, echo: null, back: null, thrown: true, get age() { return w.age; } }; break; } } // well before the wave gets anywhere
+    { const wait = all.filter((w) => w.field && !w.field.done); for (const w of wait.slice(0, Math.ceil(wait.length / 3))) w.field.step(4000); if (!wait.length) for (const w of all) if (w.field && w.echo !== null && !w.back) { echoStep(this.terrain, w, all.filter((q) => q.echo).length, 4000); if (w.echo?.done) w.back = { great: w.great, size: w.size, much: w.much, x: w.x, z: w.z, field: w.echo, echo: null, back: null, thrown: true, get age() { return w.age; } }; break; } } // well before the wave gets anywhere
     for (const w of [...all]) if (w.back) all.push(w.back); // what the shores throw back rocks a boat as well
     if (all.length < 2) return;
     for (const s of this.subs.values()) { if (!s.alive) continue; let most = 0, sum = 0; for (const w of all) { const k = this.sway(s, w); sum += k; most = Math.max(most, k); } if (sum > most) this.eased.set(s.id, merged(most, sum) / sum); }
@@ -424,12 +424,12 @@ export class Game {
   }
   moveGreat(w, dt) {
     const W = DEEPWAVE, was = w.age; w.age += dt; if (w.age <= 0) return;
-    if (was <= 0) nukeAir(this, { x: w.x, y: 0, z: w.z }, w.by, W.core); // the column goes up through them
+    if (was <= 0) nukeAir(this, { x: w.x, y: 0, z: w.z }, w.by, W.core * w.much); // the column goes up through them
     for (const s of this.subs.values()) if (s.alive) { this.rideGreat(s, w, dt); if (w.back) this.rideGreat(s, w.back, dt); }
     for (const q of this.traffic) {
       if (q.kind !== 'ship' || q.lost || q.down || w.hit.has(q)) continue;
       const r = this.wayOf(w, q).r; if (r > W.near || W.from + W.speed * w.age < r) continue;
-      w.hit.add(q); waveHit(this, q, shipWaveDamage(r), w.by);
+      w.hit.add(q); const harm = shipWaveDamage(r) * w.much; if (harm >= 1) waveHit(this, q, harm, w.by);
     }
   }
 
@@ -442,7 +442,7 @@ export class Game {
     m.dead = true; m.y = m.to;
     const at = { x: m.x, y: m.y, z: m.z }, felt = (o) => { const d = deepDamage(Math.hypot(o.x - m.x, o.y - m.y, o.z - m.z), -o.y); return d > 0 && this.terrain.lineBlocked(m.x, m.y, m.z, o.x, o.y, o.z) ? d * DEEPNUKE.shade : d; };
     this.emit({ e: 'boom', k: 'deep', n: this.blastNo(m, 1), x: r1(m.x), y: r1(m.y), z: r1(m.z) });
-    this.greats.push({ great: true, x: m.x, z: m.z, age: -surfacesAfter(m.y, this.terrain.heightAt(m.x, m.z)), by: m.owner, hit: new Set() });
+    this.greats.push({ great: true, much: surfaceShare(m.y), x: m.x, z: m.z, age: -surfacesAfter(m.y, this.terrain.heightAt(m.x, m.z)), by: m.owner, hit: new Set() });
     for (const d of this.drones) if (felt(d) > 15) this.endDrone(d, 'wrecked');
     for (const q of this.mines) if (!q.dead && felt(q) > 15) { this.endMine(q); this.emit({ e: 'mineEnd', own: q.owner, x: r1(q.x), y: r1(q.y), z: r1(q.z) }, [q.owner, ...q.known.keys()]); }
     for (const q of this.traffic) if (q.kind === 'ship' && !q.down && Math.hypot(q.x - m.x, q.z - m.z) < DEEPNUKE.core && m.y > -DEEPNUKE.core) wreckShip(this, q, m.owner); // only over shallow water
@@ -460,7 +460,7 @@ export class Game {
     const N = NUKETORP, ground = this.terrain.heightAt(t.x, t.z), y = Math.max(t.y, ground + 1), at = { x: t.x, y, z: t.z };
     const felt = (o) => { const d = nukeTorpDamage(Math.hypot(o.x - at.x, o.y - y, o.z - at.z)); return d > 0 && this.terrain.lineBlocked(at.x, y + 3, at.z, o.x, o.y, o.z) ? d * N.shade : d; };
     this.emit({ e: 'boom', k: 'deep', s: N.size, own: t.owner, n: this.blastNo(at, 1, N.size), x: r1(at.x), y: r1(y), z: r1(at.z) });
-    this.tides.push({ x: at.x, z: at.z, size: N.wave, air: N.core, age: -surfacesAfter(y, ground, N.size), by: t.owner, hit: new Set() });
+    const much = surfaceShare(y); this.tides.push({ x: at.x, z: at.z, size: N.wave, much, air: N.core * much, age: -surfacesAfter(y, ground, N.size), by: t.owner, hit: new Set() });
     for (const d of this.drones) if (felt(d) > 15) this.endDrone(d, 'wrecked');
     for (const q of this.mines) if (!q.dead && felt(q) > 15) { this.endMine(q); this.emit({ e: 'mineEnd', own: q.owner, x: r1(q.x), y: r1(q.y), z: r1(q.z) }, [q.owner, ...q.known.keys()]); }
     blastAir(this, at, N.core);
@@ -948,7 +948,7 @@ export class Game {
   }
 
   moveSub(s, dt) {
-    for (const k of ['missileCd', 'antiCd', 'flare', 'decoyCd', 'pingCd', 'satCd', 'scanCd', 'mineCd', 'dcCd', 'blowCd', 'blowT', 'plungeCd', 'exposed', 'sky', 'bumpCd', 'arrayCd', 'podCd']) s[k] = Math.max(0, s[k] - dt);
+    for (const k of ['missileCd', 'antiCd', 'flare', 'decoyCd', 'pingCd', 'scanCd', 'mineCd', 'dcCd', 'blowCd', 'blowT', 'plungeCd', 'exposed', 'sky', 'bumpCd', 'arrayCd', 'podCd']) s[k] = Math.max(0, s[k] - dt);
     s.transient = Math.max(0, s.transient - dt * 0.12);
     const ok = (k) => s.sys[k] <= 0;
 
@@ -1047,14 +1047,12 @@ export class Game {
 
   satellite(s, dt) {
     if (!this.mastUp(s)) { s.sat = 0; return; }
-    if (s.satCd > 0) return;
     s.sat += dt;
     if (s.sat < SATELLITE.time) return;
     s.sat = 0;
-    s.satCd = SATELLITE.cooldown;
     let n = 0;
     for (const o of this.subs.values()) {
-      if (o === s || !o.alive || (o.quietOn && o.quiet === 1 && -o.y > QUIET.unseen)) continue;
+      if (o === s || !o.alive || Math.hypot(o.x - s.x, o.z - s.z) > reportRange() || (o.quietOn && o.quiet === 1 && -o.y > QUIET.unseen)) continue;
       const a = this.random() * Math.PI * 2, q = Math.sqrt(this.random()) * SATELLITE.error * 0.9;
       // A snapshot of where they were. It never says who they are or how deep.
       this.contact(s.id, o.id).sat = { x: o.x + Math.sin(a) * q, z: o.z + Math.cos(a) * q, until: this.time + SATELLITE.shown };
@@ -1635,7 +1633,7 @@ export class Game {
         if (!s.alive) { c.level = c.solved = 0; continue; }
         const d = Math.hypot(s.x - v.x, s.y - v.y, s.z - v.z);
         const r = this.passiveRange(v, s);
-        const sight = -s.y < 9 ? 2200 : this.mastUp(s) ? SATELLITE.spotRange : 0;
+        const sight = -s.y < SIGHT.awash ? sightOf(SIGHT.hull) : this.mastUp(s) ? sightOf(SIGHT.mast) : 0;
         const seenOnSurface = d < sight && !this.terrain.lineBlocked(v.x, 12, v.z, s.x, 12, s.z);
         const near = this.sureOf(s), always = d < Math.min(near, COVER.close) || (d < near && !this.terrain.lineBlocked(v.x, v.y, v.z, s.x, s.y, s.z));
         if (spotted(this, v, s)) c.until = Math.max(c.until, this.time + 2.5);
@@ -1706,7 +1704,7 @@ export class Game {
         x: r2(me.x), y: r2(me.y), z: r2(me.z), h: r3(me.hdg), p: r3(me.pitch), r: r3(me.roll), v: r2(me.v), vy: r2(me.vy),
         thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), cr: Math.round(crushDepthOf(me.hull)), alive: me.alive, sc: [...me.scars], ...bayOf(me), ...portState(me), ...podOf(me), ...portsOf(me), rs: some(me.salvos), pdc: r1(me.podCd), ib: some(me.icbms), ud: some(me.deeps), dn: some(me.decoys), ...(me.bay && !me.bay.gone ? { ip: [r1(ICBM.prepare - me.bay.t), Math.round(me.bay.x), Math.round(me.bay.z), me.bay.deep ? 1 : 0, me.bay.ship ? 1 : 0, me.bay.n, me.bay.all] } : {}), ...(me.bays.some((b) => !b.gone) ? { iq: me.bays.filter((b) => !b.gone).map((b) => [r1(ICBM.prepare - b.t), Math.round(b.x), Math.round(b.z), b.deep ? 1 : 0, b.ship ? 1 : 0, b.n, b.all]) } : {}), ...planOf(me),  fl: r2(me.flood),
         sys: SYSTEMS.map((k) => r1(me.sys[k])), tubes: me.tubes.map(r1),
-        an: some(me.antis), acd: r1(me.antiCd), flr: r1(me.flare), ms: some(me.missiles), hy: some(me.hypers), ...hatchState(me), mcd: r1(me.missileCd), dcd: r1(me.decoyCd), dq: [me.decoyUp, r1(Math.max(0, me.decoyLoad))], pcd: r1(me.pingCd), sat: r1(me.sat), scd: r1(me.satCd), xcd: r1(me.scanCd), mn: some(me.mines), ncd: r1(me.mineCd), mast: this.mastUp(me),
+        an: some(me.antis), acd: r1(me.antiCd), flr: r1(me.flare), ms: some(me.missiles), hy: some(me.hypers), ...hatchState(me), mcd: r1(me.missileCd), dcd: r1(me.decoyCd), dq: [me.decoyUp, r1(Math.max(0, me.decoyLoad))], pcd: r1(me.pingCd), sat: r1(me.sat), xcd: r1(me.scanCd), mn: some(me.mines), ncd: r1(me.mineCd), mast: this.mastUp(me),
         rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), dvt: me.plunging ? Math.round(this.plungeTo(me)) : 0, dvc: r1(me.plungeCd), ld: me.load, tk: me.tomahawks, nt: me.nukes, ...(me.racks && { rk: me.racks.map(some) }), qo: me.quietOn ? 1 : 0, qp: r2(me.quiet), ws: r1(me.strain), ao: me.arrayOn ? 1 : 0, ar: r2(me.array), acr: r1(me.arrayCd), n: r2(me.noise), cav: me.cav, exp: r1(Math.max(me.exposed, me.sky)), cv: me.cover ?? 0, ...air.me,
       },
       nb: this.blasts.filter((q) => this.time - q.at < ICBM.cloud),

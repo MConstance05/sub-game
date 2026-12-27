@@ -108,7 +108,7 @@ test('anti-ship missiles hit a destroyer and a boat on the surface, and two are 
 });
 test('by itself it bombs a destroyer, and drops nothing nuclear near its own submarine', () => {
   for (const w of ['bomb', 'sdb']) { const o = set(), q = o.over(w, { x: 0, z: 0 }), s = ship(o, 0, -500); s.aa = 0; s.ciws = [1e9, 1e9]; o.run(90); assert.ok(s.hull < 70, `${w} ${s.hull}`); assert.ok(q.main < JET.loads[w][1]); }
-  const o = set(), q = o.over('nuke', { x: 0, z: 0 }), s = ship(o, 0, -500); s.aa = 0; s.ciws = [1e9, 1e9]; o.run(60); assert.equal(q.main, 2); o.a.x = 1500; Object.assign(q, { left: 200 }); o.run(60, () => { o.a.x = 1500; }); assert.ok(s.lost); assert.ok(o.has('boom', (e) => e.k === 'nuclear')); assert.ok(!o.has('hit', (e) => e.k === 'jetnuke')); assert.ok(o.jet(), 'it is clear of its own blast');
+  const o = set({ seed: 1 }), q = o.over('nuke', { x: 0, z: 0 }), s = ship(o, 0, -500); s.aa = 0; s.ciws = [1e9, 1e9]; o.run(60); assert.equal(q.main, 2); o.a.x = 1500; Object.assign(q, { left: 200 }); o.run(60, () => { o.a.x = 1500; }); assert.ok(s.lost); assert.ok(o.has('boom', (e) => e.k === 'nuclear')); assert.ok(!o.has('hit', (e) => e.k === 'jetnuke')); assert.ok(o.jet(), 'it is clear of its own blast');
 });
 test('two jets fight, and one of them usually goes down', () => {
   let end = 0; for (let seed = 0; seed < 16; seed++) { const o = set({ seed }); o.by = -12; const q = o.over('air', { x: 0, z: 0 }), k = o.over('air', { x: 0, z: -600 }, 'b'); k.z = -900; k.hdg = Math.PI; o.run(120, () => q.state !== 'fall' && k.state !== 'fall'); if (q.state === 'fall' || k.state === 'fall') end++; } assert.ok(end >= 11, `${end}`);

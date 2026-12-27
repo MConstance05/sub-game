@@ -151,7 +151,7 @@ canvas.fall, .look { position: absolute; right: 18px; bottom: calc(26px + min(27
 .deck .hull { fill: rgba(6, 22, 30, 0.5); stroke: rgba(127, 227, 196, 0.6); stroke-width: 1.1; } .deck .fine { fill: none; stroke: rgba(127, 227, 196, 0.28); stroke-width: 0.8; }
 .deck text { fill: var(--ink); font-size: 14px; font-weight: 600; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9)); } .deck .am { fill: var(--amber); } .deck .rd { fill: var(--red); }
 .deck .x { display: none; } .free .deck .x { display: block; } .deck .x path { stroke: var(--ink); stroke-width: 1.6; }
-.p .b { fill: rgba(127, 227, 196, 0.3); stroke: currentColor; stroke-width: 1.2; } .p.prep { color: var(--amber); } .p.fired { color: var(--red); }
+.p .b { fill: rgba(127, 227, 196, 0.3); stroke: currentColor; stroke-width: 1.2; } .p.prep { color: var(--amber); } .p.fired { color: var(--red); } .p .h { fill: none; stroke: var(--ink); stroke-width: 1.35; } .p.fired .h { stroke: currentColor; }
 .p.fired .b { fill: rgba(255, 90, 69, 0.1); } .p.none .b { fill: none; stroke: rgba(190, 220, 230, 0.25); } .p.prep .b { fill: rgba(255, 196, 82, 0.14); stroke: rgba(255, 196, 82, 0.3); }
 .p .ring { fill: none; stroke: var(--amber); stroke-width: 2.3; } .p .lid { stroke: #fff; stroke-width: 2.2; stroke-linecap: round; }
 .p.open .b { fill: #041017; stroke: #fff; } .p.open.fired .b, .p.fired .lid { stroke: var(--red); } .p.open.prep .b { stroke: rgba(255, 196, 82, 0.45); } .p.prep .lid { stroke: var(--amber); }

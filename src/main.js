@@ -15,7 +15,7 @@ import { sheetsAt, awayFrom, nearPass, fallAt, lands } from './sim/orbital.js';
 import { FALL } from './view/orbitalfall.js';
 import { MOST, KINDS as FIGHTERS, WEAPONS, START, cleanRules, describe, tubesUsed, LOADOUT, UNLIMITED, SILOCOUNT, emptyOf, limitOf } from './sim/rules.js';
 import { createFlight, WHY } from './fly.js';
-import { WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, NUKETORP, needleTime, WIRE, MINE, COVER, SATELLITE, SUB, PLUNGE, TORPEDO, DECOY, MISSILE, HYPER, PLAN, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, sweepsOf, DAY, ORBITAL, WORLD, JET, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
+import { WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, NUKETORP, needleTime, WIRE, MINE, COVER, SATELLITE, reportRange, SIGHT, SUB, PLUNGE, TORPEDO, DECOY, MISSILE, HYPER, PLAN, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, sweepsOf, DAY, ORBITAL, WORLD, JET, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
 import { USUAL } from './sim/maps.js';
 import { mapPick, mapRow, onMap, floorPick, floorRow, onFloor, lengths } from './ui/mappick.js';
@@ -79,7 +79,7 @@ const TIPS = `<ul class="tips">
   <li><b>Mind your hull.</b> A sound submarine can go down to ${SUB.crushDepth} m. A damaged one can't: at half its hull it is crushed below about ${Math.round(crushDepthOf(50) / 10) * 10} m, and at a quarter below about ${Math.round(crushDepthOf(25) / 10) * 10} m. The red part of the depth gauge shows your own limit. Enemy submarines have the same limit, so a damaged one can't hide in the deep.</li>
   <li><b>Hide.</b> Mountains, canyons and the thermal layer at ${WORLD.layerDepth} m all block sonar. Creeping within ${COVER.floor} m of the sea floor at 1/3 speed or slower also makes you harder to hear and to ping. A small mountain symbol by your hull bar shows when terrain hides you. Stop the engine there and it glows: torpedoes that have not locked onto you yet will pass you by.</li>
   <li><b>A ping gives exact positions,</b> which you need to lock a target. It finds everyone nearby and lights up the sea floor, but shows everyone where you are. A submarine also throws a dark shadow across the lit sea floor behind it, so look for shapes that don't belong there. It gets darker the deeper you go, and by 300 m a ping is the only way to see.</li>
-  <li><b>Come up for a satellite report.</b> Hold at ${SUB.periscopeDepth} m or shallower for ${SATELLITE.time} seconds to see roughly where everyone is, except submarines running silent below ${QUIET.unseen} m. Your mast can be spotted from ${(SATELLITE.spotRange / 1000).toFixed(1)} km.</li>
+  <li><b>Come up for a satellite report.</b> Hold at ${SUB.periscopeDepth} m or shallower for ${SATELLITE.time} seconds to see roughly where every submarine within half the width of the map is, except those running silent below ${QUIET.unseen} m. Stay up and a new report comes every ${SATELLITE.time} seconds. Dive, and the wait starts again. Other submarines can spot your mast from up to ${SIGHT.mast} m and your hull on the surface from up to ${SIGHT.hull} m. A destroyer sees both from more than twice as far.</li>
   <li><b>Plan a strike.</b> Press I and click on the map to give each cruise missile and SLBM a target: 2, Shift with 2, 8 and 9 pick which kind the next click places. Click an enemy you have found, or press L for the locked target, and the missile follows it until it leaves. If contact is lost before that, it goes to where the target was last seen. Then press Enter at ${SUB.missileDepth} m or shallower and it all leaves by itself. With Together on, the cruise missiles wait until the bay doors stand open, so that everything leaves at about the same time. Go deeper than ${ICBM.abort} m and the strike ends. What has not left stays on board.</li>
   <li><b>Missiles</b> need you at ${SUB.missileDepth} m or shallower, and the launch gives you away. They explode if an island is in the way.</li>
   <li><b>Hypersonic missiles</b> share the ${HYPER.count + 8} missile hatches with cruise missiles. Before the match you choose how many of each you take, and that stays so. Shift with 2 fires one. They go through the speed of sound right after launch and reach a target 5 km away in about 8 seconds, but they need ${HYPER.minRange / 1000} km and fly dead straight to where you aimed. They hit hardest down to ${HYPER.full} m, half as hard at ${HYPER.half} m and do nothing below ${HYPER.deepest} m. If one is coming for you, turn and dive at once: that is the best way out of it. An anti-missile missile stops only about one in ${Math.round(1 / HYPER.caught)}.</li>
@@ -88,7 +88,7 @@ const TIPS = `<ul class="tips">
   <li><b>Limited torpedoes</b> is a setting of the match. Then every captain chooses beforehand how many torpedoes, Tomahawks, Needles and nuclear torpedoes to take, up to ${RACKS.most} together. What is left shows above the torpedo button. Every round starts with a full load.</li>
   <li><b>Tomahawks</b> go in the torpedo tubes, ${TOMAHAWK.count} a round unless torpedoes are limited. Press Tab until they load. They can leave from ${TOMAHAWK.deepest} m down and give away where the capsule surfaces, not where you are. They fly low and climb over islands, but they are slower than the missiles in the hatches. Fired at a locked target, one steers after it, but it only dives to ${TOMAHAWK.dives} m and goes off there. Once it is in the water a decoy can fool it, but diving deeper is the surer way out. Fired at a spot, it locks on to a surfaced boat within ${TOMAHAWK.seeSurfaced} m, and once in the sea to anything within ${TOMAHAWK.near} m that is no deeper than that.</li>
   <li><b>The canister launcher</b> behind the sail only works on the surface. Press 7 and the deck opens, it rises, turns to your target and throws ${ROCKETS.count} explosive canisters one after another, up to ${ROCKETS.maxRange / 1000} km. They land spread out, sink and explode next to a submarine or at ${ROCKETS.deepest} m at the latest, so anyone deeper is safe. You have ${ROCKETS.salvos} loads a round. With a locked target they are aimed ahead of it, at where it will be when they get there. Without one you pick a spot on the map.</li>
-  <li><b>The second big bay holds a deep SLBM.</b> Press 9 and pick a spot on the map. It comes down, sinks to just above the sea floor and goes off there. It sinks submarines nearby and reaches ${DEEPNUKE.radius} m, but rock takes most of it, and ${DEEPNUKE.calm[0]} m deep or shallower you feel little. So diving saves you from the first kind, and coming up saves you from this one. When the blast breaks through the surface it sends out a wave, which damages ships and shallow submarines within ${DEEPWAVE.near} m.</li>
+  <li><b>The second big bay holds a deep SLBM.</b> Press 9 and pick a spot on the map. It comes down, sinks to just above the sea floor and goes off there. It sinks submarines nearby and reaches ${DEEPNUKE.radius} m, but rock takes most of it, and ${DEEPNUKE.calm[0]} m deep or shallower you feel little. So diving saves you from the first kind, and coming up saves you from this one. When the blast breaks through the surface it sends out a wave, which damages ships and shallow submarines within ${DEEPWAVE.near} m. The deeper the sea there, the smaller the burst, the wave and that damage.</li>
   <li><b>Everyone has one SLBM for the surface a round</b>, an SLBM launched from under water, unless the host set another number. Press 8 at ${SUB.missileDepth} m or shallower and pick a spot on the map. It takes ${ICBM.prepare} seconds to get ready, or ${ICBM.prepare - ICBM.saves} if you opened its silo beforehand, with the bay doors opening for the last ${ICBM.doors}, and the flight takes ${ICBM.flight}. It hits everything within ${ICBM.radius} m, wave included, that is less than ${ICBM.safe} m deep, you included. Only a destroyer can shoot it down: it has ${WARSHIP.shield.count} missiles for that, for SLBMs that would come down near it, and each works ${WARSHIP.shield.chance * 100}% of the time. Everyone hears it leave, but only with a mast up, at ${SUB.periscopeDepth} m or shallower, do satellites tell you that the doors are opening, that it is on its way and when it comes down. Nobody is told which of the two kinds it is.</li>
   <li><b>Call for aircraft.</b> Press R to release a radio buoy. It floats up from as deep as ${BUOY.deepest} m, so you can stay hidden, and works for ${BUOY.life / 60} minutes. A cable joins you to it: go more than ${BUOY.cable} m away, or faster than ${Math.round(BUOY.fastest / KNOT)} knots, and it breaks. Every call shows enemies where the buoy is, but not where you are. At ${SUB.periscopeDepth} m or shallower your own mast does the same job, but then a call gives you away. Go deeper without a buoy and you lose contact with your aircraft. Enemies can destroy the buoy. Without contact you can't call anyone or see what the plane sees.</li>
   <li><b>The radar plane</b> circles your buoy for ${AWACS.stay / 60} minutes. It shows you ships, missiles, aircraft and roughly where submarines are, within ${(AWACS.sees / 1000).toFixed(1)} km and no deeper than ${AWACS.depth} m. You get one a round.</li>
@@ -733,7 +733,7 @@ function onEvent(e) {
       stage.gone.delete(e.id === meId ? 'me' : `s${e.id}`); stage.echoes.drop(e.id);
       if (e.id === meId) { play.fresh = true; play.dead = 0; play.banner = null; play.lock = null; rideDrone(false); play.chase = play.kill = null; play.contacts.clear(); play.lines.clear(); interp.reset(); stage.clearDots(); } else hud.note(`${who(e.id)} is back`, 'feed', 5000);
       break;
-    case 'satellite': sound.report(); hud.note(e.n ? 'Satellite report received' : 'Satellite report: no enemies found', 'ribbons', 4000, 'good'); break;
+    case 'satellite': sound.report(); hud.note(e.n ? 'Satellite report received' : `Satellite report: no enemies within ${km(reportRange())}`, 'ribbons', 4000, 'good'); break;
     case 'sweep': sound.sweep(); hud.note('Surveillance sweep: every submarine is revealed', 'feed', 7000, 'warn'); break;
     case 'plunge': sound.plunge(!mine); hud.note(mine ? 'Flooding ballast tanks<small>Shift with C again, or Space, levels off</small>' : 'Ballast tanks flooding nearby', mine ? 'ribbons' : 'feed', 4000); break;
     case 'blow': if (mine) sound.blow(); else sound.blowFar(); if (!mine) hud.note('Ballast tanks blowing nearby', 'feed'); break;
@@ -1220,7 +1220,7 @@ const KEYS = {
     // Newest first, then the next older one, then back to the submarine
     const mine = nextWeapon();
     if (!mine) { if (play.chase) play.chase = null; else refuse('You have no weapon to watch'); return; }
-    play.chase = { id: mine.i, last: mine, at: performance.now(), missile: mine.f !== undefined, anti: mine.w !== undefined, air: mine.ak !== undefined, rank: rank(mine), mine: !!mine.l, look: mine.ak !== undefined ? { yaw: -0.29, pitch: -0.23, dist: 1 } : null };
+    play.chase = { id: mine.i, last: mine, at: performance.now(), missile: mine.f !== undefined, anti: mine.w !== undefined, air: mine.ak !== undefined, rank: rank(mine), mine: !!mine.l, look: mine.l ? null : mine.ak !== undefined ? { yaw: -0.29, pitch: -0.23, dist: 1 } : { yaw: 0, pitch: 0, dist: 1 } };
     if (mine.l) stage.view.pitch = -0.12; play.watched = true;
   },
   ArrowLeft: () => watchNext(-1), ArrowRight: () => watchNext(1),
@@ -1321,11 +1321,11 @@ window.addEventListener('mousemove', (e) => {
   if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return; // some browsers report a jump on lock
   if (hud.bigMap && interp.latest?.me?.alive) { hud[e.buttons & 4 ? 'dragMap' : 'pointMap'](e.movementX * settings.sensitivity, e.movementY * settings.sensitivity); return; }
   const v = stage.view, k = 0.0021 * settings.sensitivity * (1 - v.zoom * 0.68);
-  if (play.chase?.look && !play.kill) { const l = play.chase.look; l.yaw = wrapAngle(l.yaw + e.movementX * k); l.pitch = clamp(l.pitch - e.movementY * k, -1.45, 1.2); return; } // round the aircraft you are watching
+  const l = (play.kill ?? play.chase)?.look; if (l) { l.yaw = wrapAngle(l.yaw + e.movementX * k); l.pitch = clamp(l.pitch - e.movementY * k, -1.45, 1.2); return; } // round whatever you are watching
   v.yaw = wrapAngle(v.yaw + e.movementX * k);
   v.pitch = clamp(v.pitch - e.movementY * k, -1.35, 0.9);
 });
-window.addEventListener('wheel', (e) => { if (!playing()) return; if (hud.bigMap) { hud.zoomMap(e.deltaY * (e.deltaMode === 1 ? 33 : 1)); return; } if (play.chase?.look) { play.chase.look.dist = clamp(play.chase.look.dist * Math.exp(e.deltaY * 0.0009), 0.6, 4); return; } stage.view.dist = clamp(stage.view.dist * Math.exp(e.deltaY * 0.0009), 75, 330); }, { passive: true });
+window.addEventListener('wheel', (e) => { if (!playing()) return; if (hud.bigMap) { hud.zoomMap(e.deltaY * (e.deltaMode === 1 ? 33 : 1)); return; } const l = (play.kill ?? play.chase)?.look; if (l) { l.dist = clamp(l.dist * Math.exp(e.deltaY * 0.0009), 0.6, 4); return; } stage.view.dist = clamp(stage.view.dist * Math.exp(e.deltaY * 0.0009), 75, 330); }, { passive: true });
 window.addEventListener('resize', () => { stage.resize(); hud.resize(); });
 window.addEventListener('beforeunload', (e) => { if (cursorFree || (session?.isHost && !session.alone && lobby?.players.length > 1)) e.preventDefault(); }); // with Ctrl held, W would close the game
 window.addEventListener('pagehide', () => { if (session?.isHost) session.close(); });
@@ -1364,7 +1364,7 @@ function hintText(s) {
   if (!s?.me?.alive || s.now < 0) return s?.now < 0 ? 'W and S set your speed · A and D steer · C dives' : '';
   if (!play.moved) return 'Press W to speed up and S to slow down. Faster is louder.';
   if (!play.dived) return 'Hold C to dive or Space to rise.';
-  if (!play.contacts.size && s.now > (round.practice ? 12 : 25) && s.now < 60) return 'Nothing heard yet. Slow down to listen, rise to ' + SUB.periscopeDepth + ' m for a satellite report, or press F to ping.';
+  if (!play.contacts.size && s.now > (round.practice ? 12 : 25) && s.now < 60) return 'Nothing heard yet. Slow down to listen, hold ' + SUB.periscopeDepth + ' m for ' + SATELLITE.time + ' seconds for a satellite report, or press F to ping.';
   if (!play.lock && play.suggest && !play.fired) return 'Press T to lock the suggested target, or X to pick another.';
   if (!play.fired && play.contacts.get(play.lock)?.l === 2) return 'Click to fire a torpedo at your locked target, or press 2 near the surface for a missile.';
   return '';
@@ -1441,7 +1441,7 @@ function gameFrame(dt, t) {
   if (pilot) target.set(pilot.x, pilot.y, pilot.z);
   // Kill cam: ride with a torpedo that is about to sink its target, live. A miss or a decoy ends it.
   const shot = me?.alive && [...s.tp, ...s.ml].find((q) => q.o && q.ks && q.i !== play.skipped);
-  if (shot && (!play.kill || play.kill.id === shot.i || play.kill.over)) play.kill = { id: shot.i, target: shot.ks, last: shot, at: t, missile: shot.f !== undefined, prey: play.kill?.id === shot.i ? play.kill.prey : null, preyH: play.kill?.id === shot.i ? play.kill.preyH : undefined };
+  if (shot && (!play.kill || play.kill.id === shot.i || play.kill.over)) play.kill = { look: play.kill?.id === shot.i ? play.kill.look : (play.chase?.id === shot.i && play.chase.look) || { yaw: 0, pitch: 0, dist: 1 }, id: shot.i, target: shot.ks, last: shot, at: t, missile: shot.f !== undefined, prey: play.kill?.id === shot.i ? play.kill.prey : null, preyH: play.kill?.id === shot.i ? play.kill.preyH : undefined };
   else if (play.kill) {
     if (play.sunk.has(play.kill.target)) { if (!play.kill.over) Object.assign(play.kill, { over: true, at: t }); if (t - play.kill.at > 8000) play.kill = null; } else if (t - play.kill.at > 250) play.kill = null;
   }
@@ -1449,7 +1449,7 @@ function gameFrame(dt, t) {
     const m = (play.chase.mine ? s?.mn : play.chase.missile ? s?.ml : play.chase.anti ? s && [...s.an, ...s.sa] : play.chase.air ? s?.ac : s?.tp)?.find((q) => q.i === play.chase.id);
     if (m) Object.assign(play.chase, { last: m, at: t }); else if (t - play.chase.at > (play.chase.last.dp ? ((stage.deepNuke.of(play.chase.last)?.surfacing ?? 6) + 14) * 1000 : play.chase.last.b ? 14000 : play.chase.last.nk && stage.deepNuke.of(play.chase.last) ? (stage.deepNuke.of(play.chase.last).surfacing + 11) * 1000 : 2600)) play.chase = null; // stay for the impact
   }
-  stage.chase = play.chase && { ...play.chase.last, ...(play.chase.mine ? { mine: true, over: play.chase.at !== t } : play.chase.air ? { f: 3, p: 0, look: play.chase.look, wide: play.chase.last.ak === 2 ? 1.5 : play.chase.last.ak ? 1.3 : 2.6, over: play.chase.at !== t } : play.chase.missile || play.chase.anti ? (play.chase.at === t ? (play.chase.anti ? { f: play.chase.last.w ? 0 : 3, quick: true } : {}) : play.chase.last.dp ? { f: 4, over: true } : play.chase.last.y > 12 || play.chase.last.b ? { f: 3, over: true } : { f: 4 }) : { over: play.chase.at !== t }) };
+  stage.chase = play.chase && { ...play.chase.last, ...(!play.chase.air && { turn: play.chase.look }), ...(play.chase.mine ? { mine: true, over: play.chase.at !== t } : play.chase.air ? { f: 3, p: 0, look: play.chase.look, wide: play.chase.last.ak === 2 ? 1.5 : play.chase.last.ak ? 1.3 : 2.6, over: play.chase.at !== t } : play.chase.missile || play.chase.anti ? (play.chase.at === t ? (play.chase.anti ? { f: play.chase.last.w ? 0 : 3, quick: true } : {}) : play.chase.last.dp ? { f: 4, over: true } : play.chase.last.y > 12 || play.chase.last.b ? { f: 3, over: true } : { f: 4 }) : { over: play.chase.at !== t }) };
   const prey = play.kill && s.c.find((c) => c.k === play.kill.target && c.l === 2);
   if (prey) Object.assign(play.kill, { prey: { x: prey.x, y: prey.y, z: prey.z }, preyH: prey.h });
   stage.kill = play.kill;
@@ -1533,7 +1533,7 @@ function gameFrame(dt, t) {
     if (me.ao || me.ar > 0) hud.alert('array', me.ar >= 1 ? 'Towed array out · H reels it in' : me.ao ? 'Towed array going out' : 'Reeling in · H cuts it loose', 'ok');
     if (me.cav && me.thr >= 4) hud.alert('cav', 'Propeller is cavitating. Very loud. Slow down or go deeper.');
     if (-me.y > SUB.periscopeDepth) stage.view.side = 0;
-    if (me.mast) hud.alert('mast', me.scd > 0 ? `Mast up · next satellite report in ${Math.ceil(me.scd)} s` : `Mast up · receiving satellite report ${Math.ceil(SATELLITE.time - me.sat)} s`, 'ok');
+    if (me.mast) hud.alert('mast', `Mast up · satellite report in ${Math.ceil(SATELLITE.time - me.sat)} s`, 'ok');
     if (me.exp > 0) hud.alert('exp', 'Your position is revealed');
   }
   if (play.banner && t < play.banner.until) hud.alert('banner', `<strong>${esc(play.banner.title)}</strong>${esc(play.banner.text)}`, 'banner');
@@ -1573,7 +1573,7 @@ try {
   stage.onPod = (p) => sound.canister(sound.at(p.x, p.y, p.z, 420));
   stage.onCross = (up) => sound.cross(up);
   // The deep blast at the surface: the plume strikes it from below, then the column goes up
-  stage.onDeep = (what, at, big = 1) => {
+  stage.onDeep = (what, at, size = 1, share = 1) => { const big = size * (0.3 + 0.7 * share); // share: how much of it reaches the surface from so deep
     const c = stage.camera.position, d = Math.hypot(c.x - at.x, c.z - at.z), k = clamp(1.6 - d / (900 * big), 0.1 * big, 1.4); stage.shake = Math.max(stage.shake, what === 'strike' ? k * 0.6 : k);
     if (what === 'strike') sound.boom(sound.at(at.x, 0, at.z, 2600 * big), 0.8); else { sound.nuclear(sound.at(at.x, 0, at.z, 3600 * big), d, big); sound.breach(sound.at(at.x, 0, at.z, 3600)); }
   };

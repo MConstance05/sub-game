@@ -2,7 +2,7 @@
 // bearings where a sound comes from, pings when it is on to something, and can be fooled by quiet, by rock and by decoys. It is
 // nobody's friend. It sends torpedoes through the air on rockets, drops them from its tubes close by, shells boats on
 // the surface, and defends itself. It can be hit and sunk like the cargo ships (shipwreck.js).
-import { WARSHIP, HYPER, HELI, WORLD, TORPEDO, SATELLITE, COVER, PING, clamp, wrapAngle, bearingTo } from './constants.js';
+import { WARSHIP, HYPER, HELI, WORLD, TORPEDO, SIGHT, COVER, PING, clamp, wrapAngle, bearingTo } from './constants.js';
 import { whole, shipAt, hitShip } from './shipwreck.js';
 import { identify } from './traffic.js';
 import { sendHawk } from './air.js';
@@ -47,7 +47,7 @@ function listen(g, q, dt) {
   for (const s of g.subs.values()) {
     const c = g.contact(q.cid, s.id); if (!s.alive) { c.level = c.solved = 0; c.heard = null; continue; }
     const d = Math.hypot(s.x - q.x, s.y - v.y, s.z - q.z), r = g.passiveRange(v, s), blocked = () => g.terrain.lineBlocked(q.x, v.y, q.z, s.x, s.y, s.z);
-    const sight = (-s.y < W.gun.awash ? 2600 : g.mastUp(s) ? SATELLITE.spotRange : 0) * far, near = g.sureOf(s);
+    const sight = (-s.y < W.gun.awash ? SIGHT.lookout.hull : g.mastUp(s) ? SIGHT.lookout.mast : 0) * far, near = g.sureOf(s);
     if ((d < sight && !g.terrain.lineBlocked(q.x, 14, q.z, s.x, 12, s.z)) || d < Math.min(near, COVER.close) || (d < near && !blocked())) c.until = Math.max(c.until, g.time + 2.5);
     if (c.until > g.time) { c.level = 2; c.solved = 1; c.heard = { x: s.x, y: s.y, z: s.z, vx: Math.sin(s.hdg) * s.v, vz: -Math.cos(s.hdg) * s.v, at: g.time }; } else if (d < r) g.workOut(v, c, s, d, r, dt); else c.level = c.solved = 0;
   }

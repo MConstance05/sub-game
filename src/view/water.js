@@ -1,7 +1,8 @@
 // Sky, ocean surface and everything that makes it look like you are under the sea.
 // These shaders write display colours directly, matching how three.js applies fog.
 import * as THREE from 'three';
-import { TIDE } from '../sim/constants.js';
+import { MUFFLE, TIDE } from '../sim/constants.js';
+import { CLOSINGS, CLOSING_GLSL, closingUniforms } from './closingsea.js';
 import { waveUniforms, swellAt, GREAT, SWELL_GLSL, CREST_GLSL } from './waves.js';
 export { GREAT, GREAT_GLSL, SWELL_GLSL, AFLOAT_GLSL, seaUniforms, greatAt, startGreat, startTide, clearWaves, moveWaves, drawWaves, warmWaves, useTerrain, waves, rolling, crestOf, wayOf, landfalls } from './waves.js'; // take them from here: the two files need each other, and this one has to come first
 
@@ -22,8 +23,9 @@ export function waveHeight(x, z, t) {
 // fast at first. The squeezed water is thrown up in a low hump with a few ripples after it, and the sea behind lies dark and smooth, the
 // "slick" seen at real tests. It weakens the further it has come. x: height, y: how far the sea behind it has gone dark, z: how strong it is
 const SHOCK_GLSL = /* glsl */ `
+  float shown(float deep) { return mix(${MUFFLE.least.toFixed(2)}, 1.0, pow(clamp(1.0 - (deep - ${MUFFLE.all.toFixed(1)}) / ${(MUFFLE.none - MUFFLE.all).toFixed(1)}, 0.0, 1.0), ${MUFFLE.bend.toFixed(2)})); } // as surfaceShare in constants.js
   vec3 shock(float r, float deep, float gone) {
-    float s = sqrt(r * r + deep * deep), q = s - gone; if (gone <= 0.0 || q > 90.0) return vec3(0.0); float k = pow(deep / s, 0.75) * exp(-s / 2400.0) * smoothstep(3600.0, 1900.0, s), b = max(-q, 0.0), lean = smoothstep(0.0, 0.5, r / s), f = q > 0.0 ? q / 15.0 : q / 30.0;
+    float s = sqrt(r * r + deep * deep), q = s - gone; if (gone <= 0.0 || q > 90.0) return vec3(0.0); float k = pow(deep / s, 0.75) * exp(-s / 2400.0) * smoothstep(3600.0, 1900.0, s) * (0.15 + 0.85 * shown(deep)), b = max(-q, 0.0), lean = smoothstep(0.0, 0.5, r / s), f = q > 0.0 ? q / 15.0 : q / 30.0;
     return vec3((exp(-pow(abs(f), 2.0)) * 6.0 + sin(-q * 0.105) * 3.4 * exp(-b / 105.0) * smoothstep(0.0, 26.0, b)) * lean, exp(-b / 210.0) * smoothstep(6.0, -30.0, q), 1.0) * k; }`;
 // Every deep blast there is, one place in each list (deepnuke.js fills them in). uShocks: x, z, how deep it was, how many metres its shock wave has
 // gone. uTorn: how far the weaker one from the collapse has gone and how strong it is, how white the water over it is, how far the dome has
@@ -33,12 +35,12 @@ const DEEPS_GLSL = `const int DEEPS = ${DEEPS}; uniform int uDeeps; uniform vec4
 const f = (v) => v.toFixed(6), phase = (w) => `float q = ${f(w.x)} * p.x + ${f(w.z)} * p.y + ${f(w.w)} * uTime;`;
 // Where the water that belongs at p stands now. Points move sideways as well as up, which gives sharp crests and broad troughs. fade: 0 far
 // out, where the net is too coarse for waves. Anything that lies on the sea has to use this too, or it would not lie on it
-export const SURFACE_GLSL = /* glsl */ `uniform float uTime; ${SWELL_GLSL} ${DEEPS_GLSL} ${SHOCK_GLSL}
+export const SURFACE_GLSL = /* glsl */ `uniform float uTime; ${SWELL_GLSL} ${DEEPS_GLSL} ${SHOCK_GLSL} ${CLOSING_GLSL}
   vec3 surface(vec2 p, float fade) {
     vec3 w = vec3(p.x, 0.0, p.y); float h = 0.0; vec2 s = vec2(0.0);
     ${WAVES.filter((w) => w.len > 11).map((w) => { const k = Math.hypot(w.x, w.z); return `{ ${phase(w)} h += ${f(w.a)} * sin(q); s += vec2(${f(w.x / k)}, ${f(w.z / k)}) * ${f(w.a * 1.5)} * cos(q); }`; }).join('\n')}
     if (uWaves > 0) { vec4 M = swell(p); float k = 1.0 + 1.2 * clamp(M.w, 0.0, 1.0); h *= k; s = s * k + M.yz / max(fade, 0.05); w.y = M.x; }
-    w.y += h * fade; w.xz += s * fade;
+    w.y += h * fade; w.xz += s * fade; if (uClosings > 0) w.y += closing(p);
     for (int i = 0; i < DEEPS; i++) { if (i >= uDeeps) break; vec4 M = uMounds[i], S = uShocks[i], T = uTorn[i]; float r = distance(p, M.xy), q = r / M.w; w.y += M.z * exp(-pow(abs(q), 3.0)) + shock(r, S.z, S.w).x + shock(r, S.z, T.x).x * T.y; }
     return w;
   }`;
@@ -64,6 +66,7 @@ export const shared = {
   uLamp: { value: new THREE.Vector4(0, 0, 0, 0) }, // a drone's headlights: where they are and how bright
   uLampDir: { value: new THREE.Vector3(0, 0, -1) },
   ...waveUniforms, // the waves from nuclear blasts
+  ...closingUniforms(), // the water that closes over submarines (closing.js)
   uFlare: { value: new THREE.Vector4(0, 0, 0, 0) }, // the last explosion: position and brightness
   uReach: { value: 190 }, // how far that light carries, in metres
   uDusk: { value: new THREE.Color(1, 1, 1) }, // how far the evening that comes with the orbital ship dims everything (orbitalscan.js)
@@ -304,7 +307,7 @@ export function createOcean() {
         #define BLAST(x) (x)
       #endif
       varying vec3 vW; varying vec2 vP;
-      uniform vec4 uMarks[5], uBooms[4]; uniform float uScale, uTime, uUnder, uFogDensity, uLight; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals, uRipple, uNoise; ${DEEPS_GLSL} uniform vec4 uDeepGlows[DEEPS], uSlams[DEEPS]; ${SWELL_GLSL} ${CREST_GLSL} ${SHOCK_GLSL}
+      uniform vec4 uMarks[5], uBooms[4]; uniform float uScale, uTime, uUnder, uFogDensity, uLight; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals, uRipple, uNoise; ${DEEPS_GLSL} uniform vec4 uDeepGlows[DEEPS], uSlams[DEEPS]; ${SWELL_GLSL} ${CREST_GLSL} ${SHOCK_GLSL} ${CLOSING_GLSL}
       float hair(float d, float w, float px) { return smoothstep(px + 0.8, px - 0.2, abs(d) / max(w, 1e-4)); }
       ${SKY}
       ${MURK}
@@ -366,6 +369,12 @@ export function createOcean() {
           vec2 o = p - hub; float a = atan(o.y, o.x), r = length(o), s0 = texture2D(uNoise, p / 230.0 + 0.7).r - 0.5, n1 = texture2D(uNoise, mat2(0.80, 0.60, -0.60, 0.80) * p / 173.0 + s0 * 0.35).g, n2 = texture2D(uNoise, mat2(0.34, 0.94, -0.94, 0.34) * p / 71.0 + s0 * 0.8).b, n3 = mix(0.5, texture2D(uNoise, mat2(0.95, -0.31, 0.31, 0.95) * p / 31.0 + s0 * 1.6).r, exp(-dist / 900.0)), run = lane(a, max(r, 40.0), r / 170.0 - uTime * 0.16) * 0.6 + lane(a * 3.0, max(r, 40.0), r / 70.0 - uTime * 0.30) * 0.4; run = mix(0.5, run, sole);
           float web = 1.0 - abs(texture2D(uNoise, p / 97.0 + (vec2(n2, n3) - 0.5) * 0.30).r - 0.5) * 6.0, pat = mix(n1, run, smoothstep(0.12, 0.45, away)) * 0.50 + n2 * 0.28 + n3 * 0.22 + 0.10 * max(web, 0.0), tear = smoothstep(0.0, 0.40, pat + uCrack * 1.05 - 0.86 - away * away * 0.42);
           float light = clamp(0.50 + (n1 * 0.7 + n2 * 0.8 + run * 0.6 + n3 * 0.9 - 1.5) + dot(o / max(r, 1.0), normalize(uSun.xz)) * away * 0.35, 0.0, 1.0); vec3 torn_ = mix(vec3(0.44, 0.56, 0.65), vec3(0.97, 0.98, 0.98), light); foamy = mix(foamy, torn_, clamp(tear / max(max(surf, tear), 0.01), 0.0, 1.0)); surf = max(surf, tear);
+        }
+        if (uClosings > 0) { // the sea running in over a submarine: its slopes, foam drawn inwards in streaks, and a white seam where the two sides meet
+          float h0 = closing(p); g += vec2(closing(p + vec2(0.7, 0.0)) - h0, closing(p + vec2(0.0, 0.7)) - h0) / 0.7;
+          for (int i = 0; i < ${CLOSINGS}; i++) { if (i >= uClosings) break; vec4 c = closingAt(i, p); if (c.z + c.w <= 0.0) continue; float a = abs(c.y), k = min(uClosingHow[i].w, 1.0), n1 = texture2D(uNoise, p / 31.0).r, n2 = texture2D(uNoise, p / 9.0 + n1 * 0.2).g, run = texture2D(uNoise, vec2(c.x / 17.0 + n1 * 0.25, a / 46.0 + uTime * 0.11)).b, wide = a / (9.0 + 8.0 * n1), seam = a / (2.2 + 5.0 * n1 + 2.5 * n2);
+            float much = c.z * smoothstep(1.7, 0.3, wide) * 0.86 + c.w * exp(-seam * seam) * 1.05, foam = smoothstep(0.0, 0.26, run * 0.45 + n2 * 0.35 + n1 * 0.2 + much * k * 0.62 - 0.80) * smoothstep(0.02, 0.2, much * k);
+            if (foam > surf) foamy = mix(vec3(0.50, 0.63, 0.70), vec3(0.95, 0.97, 0.98), clamp(0.35 + (run + n2 - 1.0) * 1.6 + 0.5 * c.w, 0.0, 1.0)); surf = max(surf, foam * 0.92); }
         }
         // Gusts: patches of rougher and smoother water
         float gust = 0.65 + 0.7 * texture2D(uNoise, p / 1100.0 + uTime * 0.0012).r;
