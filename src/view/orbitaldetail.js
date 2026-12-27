@@ -48,7 +48,8 @@ export function addDetail(b, L, wingAt) {
     { const P = [], Q = []; for (let i = 0; i <= 30; i++) { const s = 0.02 + i * 0.0275, p = low(s, 0.505), q = low(s, 0.975); P.push([p[0], p[1] - 0.012, p[2]]); if (i < 24) Q.push([q[0], q[1] - 0.004, q[2]]); } pipe(P, 0.015, 0.95); pipe(Q, 0.011, 0.6); }
     for (const s0 of [0.075, 0.225, 0.43]) for (let j = 0; j < 9; j++) { const s = s0 + j * 0.0050, p = low(s, 0.10), q = low(s, 0.44), d = 0.052 * (1 - 0.5 * s); p[1] += 0.01; q[1] += 0.01; bar(p, q, 0.0085, 0.55, d); } // cooling vents
     for (const [s, f, r, h] of [[0.155, 0.62, 0.075, 0.075], [0.30, 0.30, 0.055, 0.060], [0.385, 0.62, 0.050, 0.060], [0.52, 0.45, 0.040, 0.050], [0.67, 0.5, 0.030, 0.040]]) { const p = low(s, f); drum(p[0], p[1], p[2], r * 1.35, 0.028, 0.7); drum(p[0], p[1] - 0.02, p[2], r, h, 1.05, -1, 0.62); } // domes under the wing
-    for (const [s, f] of [[0.125, 0.52], [0.265, 0.52], [0.405, 0.52], [0.60, 0.50]]) { const p = low(s, f); bar([p[0], p[1] + 0.02, p[2]], [p[0], p[1] - 0.085, p[2]], 0.009, 0.7); flood(p[0], p[1] - 0.10, p[2], 0.9 - 0.4 * s); }
+    for (const [s, f] of [[0.125, 0.52], [0.265, 0.52], [0.405, 0.52], [0.60, 0.50], [0.70, 0.50], [0.79, 0.50], [0.88, 0.50]]) { const p = low(s, f); bar([p[0], p[1] + 0.02, p[2]], [p[0], p[1] - 0.085, p[2]], 0.009, 0.7); flood(p[0], p[1] - 0.10, p[2], 0.9 - 0.4 * s); }
+    for (let i = 0; i < 14; i++) { const s = 0.635 + i * 0.024 + 0.008 * rnd(), p = low(s, 0.02); if (rnd() < 0.8) L.push([p[0], p[1] + 0.03, p[2] + 0.02, 0.022, 0.018, rnd() < 0.6 ? 0 : 1]); } // cabin lights out to the tip
     { const p = low(0.93, 0.5); bar([p[0], p[1] + 0.02, p[2]], [p[0] + m * 0.10, p[1] - 0.10, p[2] - 0.03], 0.012, 0.8, 0.012); } // and a vane near the tip
 
     // ---- the rear spar, and the frame between it and the beam
