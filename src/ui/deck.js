@@ -30,6 +30,7 @@ export class Deck {
       return { st: b ? 'prep' : c === '.' ? 'none' : c === 'n' || c === 'd' ? 'loaded' : 'fired', deep, open: open.has(p.i), ordered: !!(me.so & (1 << p.i)), left: b?.[0], done: b ? Math.max(0, Math.min(1, 1 - b[0] / b[6])) : 0 };
     }
     if (p.k === 'r') { this.loads = Math.max(this.loads ?? 0, me.rs); return { st: me.rs > p.i ? 'loaded' : p.i < this.loads ? 'fired' : 'none' }; }
+    if (p.k === 'c' && me.ct) { const c = me.ct[p.i], kind = c.toLowerCase(), any = kind === 'h' ? me.hy : me.ms; return { st: c === '.' ? 'none' : c === kind && any > 0 ? 'loaded' : 'fired', fast: kind === 'h', open: me.pt?.includes(p.k + p.i) }; }
     // The hatches of a kind are used in turn: the next so many are loaded, those already used are not
     const [used, left, n] = { c: [me.hu?.[0], me.ms, CRUISE.length], s: [me.hu?.[1], me.sm, AIRDEFENCE.length], a: [me.hu?.[2], me.an, COUNTERS.length] }[p.k], turn = (((p.i - used) % n) + n) % n;
     return { st: turn < left ? 'loaded' : p.i < used ? 'fired' : 'none', open: me.pt?.includes(p.k + p.i) };
@@ -37,22 +38,22 @@ export class Deck {
 
   update(me, off = []) {
     const bays = new Map([me.ip, ...(me.iq ?? [])].filter(Boolean).map((b) => [b[5], b])), open = new Set([me.bay, ...(me.bays ?? []), ...(me.hs ?? [])].filter((b) => b && b[1] > 0.15).map((b) => b[0]));
-    const gone = { c: off.includes('missile'), r: off.includes('rockets'), a: off.includes('anti'), s: off.includes('sam') }; let next = null, over = null;
+    const gone = { c: off.includes('missile') && off.includes('hyper'), r: off.includes('rockets'), a: off.includes('anti'), s: off.includes('sam') }; let next = null, over = null;
     PORTS.forEach((p, i) => {
       const q = this.state(p, me, bays, open), id = p.k + p.i; if (gone[p.k]) q.st = 'none';
       if (q.st === 'prep' && !(next?.left <= q.left)) next = q; if (id === this.hover) over = { ...q, p };
-      const key = `${q.st}${q.deep ? 1 : 0}${q.open ? 1 : 0}${Math.round((q.done ?? 0) * 200)}`; if (this.last.get(id) === key) return; this.last.set(id, key);
+      const key = `${q.st}${q.deep || q.fast ? 1 : 0}${q.open ? 1 : 0}${Math.round((q.done ?? 0) * 200)}`; if (this.last.get(id) === key) return; this.last.set(id, key);
       const e = this.at[i]; e.setAttribute('class', `p ${q.st}${q.open ? ' open' : ''}${p.k === 'n' ? ' silo' : ''}`); e.innerHTML = this.draw(p, q);
     });
-    const q = over ?? next, name = !q ? 'All ready' : !over ? (q.deep ? 'Deep SLBM' : 'SLBM') : over.p.k === 'n' ? (q.st === 'none' ? 'Empty silo' : `${q.deep ? 'Deep SLBM' : 'SLBM'} silo ${(over.p.i >> 1) + 1}`) : `${NAMES[over.p.k]} ${over.p.i + 1}`;
+    const q = over ?? next, name = !q ? 'All ready' : !over ? (q.deep ? 'Deep SLBM' : 'SLBM') : over.p.k === 'n' ? (q.st === 'none' ? 'Empty silo' : `${q.deep ? 'Deep SLBM' : 'SLBM'} silo ${(over.p.i >> 1) + 1}`) : `${q.fast ? 'Hypersonic' : NAMES[over.p.k]} ${over.p.i + 1}`;
     const say = !q ? '' : q.st === 'prep' ? `${Math.max(0, Math.ceil(q.left))} s` : q.open || q.ordered ? (q.open === q.ordered || q.ordered === undefined ? 'open' : q.ordered ? 'opening' : 'closing') : q.st === 'none' ? (over.p.k === 'n' ? '' : 'none') : q.st;
     this.write(0, q || this.any() ? name : 'None left'); this.write(1, say, q?.st === 'prep' ? 'am' : q?.st === 'fired' ? 'rd' : '');
   }
   clear() { this.loads = 0; } // a new round
   any() { return PORTS.some((p) => (this.last.get(p.k + p.i) ?? '').startsWith('loaded')); }
   write(i, text, cls = '') { const e = this.words[i], key = text + cls; if (this.last.get(e) === key) return; this.last.set(e, key); e.textContent = text; e.setAttribute('class', cls); }
-  draw({ k, x, y, r }, { st, deep, open, done }) {
-    let s = k === 'c' ? `<rect class="b" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" rx="1"/>` : `<circle class="b" cx="${x}" cy="${y}" r="${r}"/>`;
+  draw({ k, x, y, r }, { st, deep, open, done, fast }) {
+    let s = k === 'c' && fast ? `<path class="b" d="M${x} ${y - r - 1.6}L${x + r + 0.8} ${y + r - 0.4}H${x - r - 0.8}Z"/>` : k === 'c' ? `<rect class="b" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" rx="1"/>` : `<circle class="b" cx="${x}" cy="${y}" r="${r}"/>`;
     if (k !== 'n') return s;
     if (st !== 'none') s += symbol(x, y, r, deep);
     if (st === 'prep') { const a = Math.min(0.9999, done) * 2 * Math.PI; s += `<path class="ring" d="M${x} ${y - r}A${r} ${r} 0 ${done > 0.5 ? 1 : 0} 1 ${x + r * Math.sin(a)} ${y - r * Math.cos(a)}"/>`; }

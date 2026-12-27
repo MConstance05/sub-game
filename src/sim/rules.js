@@ -7,20 +7,23 @@ export const KINDS = [ // how a computer captain fights (PRACTICE.captains); `an
   ['gunner', 'Gunner', 'Keeps its distance and fires missiles'], ['trapper', 'Trapper', 'Lays mines and leads you over them'], ['any', 'Surprise', 'Any of the four, you find out which'],
 ];
 export const WEAPONS = [
-  ['icbm', 'SLBMs'], ['torpedo', 'Torpedoes'], ['needle', 'Needles'], ['tomahawk', 'Tomahawks'], ['missile', 'Missiles'], ['rockets', 'Canister launcher'], ['mine', 'Mines'],
+  ['icbm', 'SLBMs'], ['torpedo', 'Torpedoes'], ['needle', 'Needles'], ['tomahawk', 'Tomahawks'], ['missile', 'Cruise missiles'], ['hyper', 'Hypersonic missiles'], ['rockets', 'Canister launcher'], ['mine', 'Mines'],
   ['anti', 'Anti-missile missiles'], ['decoy', 'Decoys'], ['scan', 'SeaScan drone'], ['plane', 'Radar plane'], ['heli', 'Helicopter'], ['jet', 'Fighter jet'], ['jetnuke', 'Nuclear bombs for jets'], ['sam', 'Surface-to-air missiles'],
 ];
 // The full custom loadout: how many of each a submarine carries, chosen by the host for everyone. UNLIMITED never runs out.
 // [name, which of WEAPONS it belongs to, what it is called, the most there can be (as many as there are hatches, if it has its own), what a submarine normally has]
 export const UNLIMITED = -1, SILOCOUNT = 16;
 export const LOADOUT = [
-  ['icbm', 'icbm', 'SLBMs', SILOCOUNT, 1], ['deep', 'icbm', 'Deep SLBMs', SILOCOUNT, 1], ['missile', 'missile', 'Cruise missiles', 12, 12],
+  ['icbm', 'icbm', 'SLBMs', SILOCOUNT, 1], ['deep', 'icbm', 'Deep SLBMs', SILOCOUNT, 1], ['missile', 'missile', 'Cruise missiles', 12, 8], ['hyper', 'hyper', 'Hypersonic missiles', 12, 4],
   ['torpedo', 'torpedo', 'Torpedoes', 24, UNLIMITED], ['tomahawk', 'tomahawk', 'Tomahawks', 24, 4], ['needle', 'needle', 'Needles', 24, UNLIMITED],
   ['rockets', 'rockets', 'Canister launcher loads', 6, 2], ['mine', 'mine', 'Mines', 12, 4], ['decoy', 'decoy', 'Decoys', 20, UNLIMITED], ['anti', 'anti', 'Anti-missile missiles', 6, 6], ['sam', 'sam', 'Surface-to-air missiles', 8, 8],
 ];
 export function cleanLoadout(l) {
+  if (l && typeof l === 'object' && l.missile !== undefined && l.hyper === undefined) l = { ...l, ...(l.missile === 12 ? { missile: 8 } : { hyper: 0 }) }; // chosen before there were hypersonics: the usual twelve become the usual mix
   const out = Object.fromEntries(LOADOUT.map(([k, , , most, usual]) => { const n = l?.[k]; return [k, n === UNLIMITED ? n : Number.isInteger(n) ? Math.min(most, Math.max(0, n)) : usual]; }));
   if (out.icbm > 0 && out.deep > 0) out.deep = Math.min(out.deep, SILOCOUNT - out.icbm); // the two kinds share the silos
+  if (out.missile > 0 && out.hyper > 0) out.hyper = Math.min(out.hyper, 12 - out.missile); // and these two the cruise hatches
+  if (out.missile === UNLIMITED && out.hyper === 12) out.hyper = 11; else if (out.hyper === UNLIMITED && out.missile === 12) out.missile = 11; // one hatch at least for a kind that never runs out
   return out;
 }
 // Weapons that nobody's submarine carries any of, on top of those that are switched off

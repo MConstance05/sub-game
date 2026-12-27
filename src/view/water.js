@@ -72,6 +72,7 @@ export const shared = {
   uSlams: { value: fours() }, // froth flung out along the underside where each plume strikes: how far, how thick
   // Rings on the sea where Tomahawks will come down: place, radius, and 1 lit, 2 out of reach, 0 none. The first is for aiming
   uMarks: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector4(0, 0, 85, 0)) },
+  uBooms: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, // shocks from the air running over the sea (hyper.js): place, radius, strength
   uScale: { value: 800 }, // pixels covered by one metre at one metre away
   // The time of day (day.js). uSun is whatever gives the light, the sun or the moon
   uSunAt: { value: SUN.clone() }, uMoonAt: { value: SUN.clone().negate() }, uStars: { value: 0 }, uLow: { value: 0 }, // uLow: how low the sun stands, 1 at the horizon
@@ -303,7 +304,7 @@ export function createOcean() {
         #define BLAST(x) (x)
       #endif
       varying vec3 vW; varying vec2 vP;
-      uniform vec4 uMarks[5]; uniform float uScale, uTime, uUnder, uFogDensity, uLight; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals, uRipple, uNoise; ${DEEPS_GLSL} uniform vec4 uDeepGlows[DEEPS], uSlams[DEEPS]; ${SWELL_GLSL} ${CREST_GLSL} ${SHOCK_GLSL}
+      uniform vec4 uMarks[5], uBooms[4]; uniform float uScale, uTime, uUnder, uFogDensity, uLight; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals, uRipple, uNoise; ${DEEPS_GLSL} uniform vec4 uDeepGlows[DEEPS], uSlams[DEEPS]; ${SWELL_GLSL} ${CREST_GLSL} ${SHOCK_GLSL}
       float hair(float d, float w, float px) { return smoothstep(px + 0.8, px - 0.2, abs(d) / max(w, 1e-4)); }
       ${SKY}
       ${MURK}
@@ -428,6 +429,8 @@ export function createOcean() {
         float grain = texture2D(uNoise, p / 46.0 + uTime * 0.004).g * 0.55 + texture2D(uNoise, mat2(0.8, -0.6, 0.6, 0.8) * p / 21.0).b * 0.45;
         float patchy = texture2D(uNoise, p / 260.0 + uTime * 0.003).r;
         float cap = smoothstep(1.02, 1.5, crest + (patchy - 0.5) * 1.5) * smoothstep(0.42, 0.68, grain + (crest - 1.1) * 0.18);
+        for (int i = 0; i < 4; i++) { if (uBooms[i].w <= 0.0) continue; float b = uBooms[i].z - length(p - uBooms[i].xy); if (b < -3.0 || b > 170.0) continue; // a shock from the air whips it white in one line, and leaves it ruffled
+          cap = max(cap, uBooms[i].w * smoothstep(-2.5, 0.5, b) * (exp(-b / 6.0) * smoothstep(0.30, 0.56, grain) + 0.75 * exp(-b / 45.0) * smoothstep(0.50, 0.66, grain))); }
         col = mix(col, foamy * uAir, max(cap * 0.85 * (1.0 - far * 0.6), min(surf, 0.94)));
         float fogK = (1.0 - exp(-pow(dist * uFogDensity, 2.0))) * (1.0 - 0.75 * mark);
         gl_FragColor = vec4(mix(col, hazeAt(-v), fogK), mix(0.88, 1.0, clamp(fres * 2.0 + dist * 0.002 + cap + solid, 0.0, 1.0)));

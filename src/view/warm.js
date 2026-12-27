@@ -1,12 +1,14 @@
 // Gets everything ready that only appears in the middle of a fight. The first time the browser draws a new
 // kind of surface it has to build a program for the graphics card, which can take seconds and freezes the
-// game. So what the menu shows is built first, and the menu opens. Behind it one of each of the rest is built, in the
-// background where the browser allows it, and then drawn once in a single pixel so that its shapes and textures are on the card too.
+// game. So behind the loading screen one of each is built, side by side where the browser allows it, and then drawn once
+// in a single pixel so that its shapes and textures are on the card too. The menu opens when all of that is done: while the
+// card is busy with it, the browser answers no click.
 import * as THREE from 'three';
 import { createNeedle } from './needle.js';
 import { createSubmarine, createSail, createCanister } from './boat.js';
 import { createScrap, createTorpedo, createIcbm, createStage } from './submarine.js';
 import { createBooster, createMissile, createCapsule, createDart, createSeaRocket, createSalvoRocket } from './missiles.js';
+import { createHyper } from './hyper.js';
 import { createDrone } from './drone.js';
 import { createPlane, createHeli, createBuoy, createLightTorpedo, createHellfire } from './aircraft.js';
 import { createShip, createWhale, createContainer } from './traffic.js';
@@ -21,41 +23,49 @@ import { warmWaves } from './water.js';
 const hurtShip = () => { const o = createShip(); o.userData.damage({ i: 0, ht: [[14, -5, 0, 7, 0], [0, 12, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); return o; }; // holes, the inside and both halves
 const warships = () => { if (!warshipReady()) return []; const a = createWarship(), b = createWarship(); a.userData.animate(0, {}, 0); b.userData.damage({ i: 0, ht: [[10, -3, 0, 6, 0], [0, 12, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); return [a, b]; };
 
+const PATIENCE = 15000; // ms without a single program finishing
 const APART = 1; // the layer on which one thing at a time is drawn
 
-export function createWarmUp({ renderer, scene, camera, ocean, effects, echoes, survey, waterline, deepNuke, orbital }) {
-  const spare = new THREE.Group(); // kept for good: a program is thrown away once nothing uses it
-  let queue = null, ready = false, all = 1, waiting = [];
-  const pause = () => new Promise((next) => setTimeout(next));
+// A turn for the browser, so that it can draw the bar. Timers run once a second in a window out of sight, so there a message is used instead
+const mail = new MessageChannel(), turns = []; mail.port1.onmessage = () => turns.shift()?.();
+const pause = () => new Promise((next) => { if (document.hidden) { turns.push(next); mail.port2.postMessage(0); } else setTimeout(next); });
 
-  // What can be seen in the menu
-  async function open() {
-    const shown = []; scene.traverseVisible((o) => { if (o.isLight) o.layers.enable(APART); if (o.material) shown.push(o); });
-    waiting = [...new Set(shown.flatMap((o) => o.material))];
-    await Promise.all([renderer.compileAsync({ traverse: (f) => shown.forEach(f), traverseVisible() {} }, camera, scene), waterline.warm()]);
-    return new Set(shown);
+export function createWarmUp({ renderer, scene, camera, ocean, effects, echoes, survey, waterline, deepNuke, orbital }) {
+  const spare = new THREE.Group(), gl = renderer.getContext(); // the spare things are kept for good: a program is thrown away once nothing uses it
+
+  // Until the graphics card has done all it was given. The browser hands work over without waiting, and a click would have to wait behind it
+  async function settled() {
+    const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!done) return; gl.flush();
+    do await pause(); while (!gl.isContextLost() && gl.getSyncParameter(done, gl.SYNC_STATUS) !== gl.SIGNALED);
+    gl.deleteSync(done);
   }
 
-  async function rest(shown) {
-    const boat = createSubmarine();
-    boat.userData.scars([[-4, 0.6, 5]]); // opens the hull, which builds the rooms inside and the torn plates
-    boat.userData.ports(['c0', 's0', 'a0', 't0', 'b0', 'p0', 'd0', 'm0'], [[0, 1, 0]]); boat.userData.pod([1, 1, 0, 0.5, 0]); await pause();
-    const half = createSubmarine(); half.userData.slice(-99, 0); // with the torn ends of a boat that has broken in two
-    const storm = new THREE.Mesh(ocean.userData.fine(), ocean.userData.stormy); // the sea while a blast runs through it
-    spare.add(boat, half, storm); await pause();
-    // A few at a time, so that the menu keeps moving
+  async function prepare(tell) {
+    scene.traverse((o) => { if (o.isLight) o.layers.enable(APART); });
+    // A few at a time, so that the bar keeps moving
     for (const make of [
-      () => [createSeaRocket(), createCanister(), createIcbm('regular'), createIcbm('deep'), createSail(), createScrap(), createTorpedo(), createNeedle(), createBooster(), createMissile('cruise'), createMissile('tomahawk'), createCapsule(), createCapsule('cap'), createCapsule('tube'), createSalvoRocket(), createDart('anti'), createDart('sam'), createDart('shield'), createDecoy(), createArray()],
+      () => [new THREE.Mesh(ocean.userData.fine(), ocean.userData.stormy)], // the sea while a blast runs through it
+      () => { const boat = createSubmarine(), u = boat.userData; u.scars([[-4, 0.6, 5]]); u.ports(['c0', 's0', 'a0', 't0', 'b0', 'p0', 'd0', 'm0'], [[0, 1, 0]]); u.pod([1, 1, 0, 0.5, 0]); return [boat]; }, // the scar opens the hull, which builds the rooms inside and the torn plates
+      () => { const half = createSubmarine(); half.userData.slice(-99, 0); return [half]; }, // with the torn ends of a boat that has broken in two
+      () => [createSeaRocket(), createCanister(), createIcbm('regular'), createIcbm('deep'), createSail(), createScrap(), createTorpedo(), createNeedle(), createBooster(), createMissile('cruise'), createMissile('tomahawk'), createHyper(), createCapsule(), createCapsule('cap'), createCapsule('tube'), createSalvoRocket(), createDart('anti'), createDart('sam'), createDart('shield'), createDecoy(), createArray()],
       () => [hurtShip()], warships, () => [createContainer(), createTowed(), createBait(), createTether(), createPlane(), createHeli(), createLightTorpedo(), createHellfire(), createBuoy(), createWhale()], jetsWarm,
       () => [...effects.samples(), ...echoes.samples(), ...survey.samples(), createDrone(), createMine()],
     ]) { spare.add(...make(), new THREE.Group()); await pause(); }
     spare.traverse((o) => { o.visible = true; });
-    const things = []; spare.traverse((o) => { if (o.material) things.push(o); }); scene.traverse((o) => { if (o.material && !shown.has(o)) things.push(o); });
-    waiting = [...new Set(things.flatMap((o) => o.material))];
-    await Promise.all([renderer.compileAsync(spare, camera, scene), renderer.compileAsync(scene, camera), effects.warm(renderer, camera), warmWaves(renderer), deepNuke.warm(renderer, camera), orbital.warm(renderer, camera)]);
-    const seen = new Set();
-    queue = things.filter((o) => { const key = o.geometry.uuid + [].concat(o.material).map((m) => m.uuid); return !seen.has(key) && seen.add(key); });
-    all = queue.length || 1;
+    const things = []; for (const from of [scene, spare]) from.traverse((o) => { if (o.material) things.push(o); });
+
+    // The programs, all at once: the browser builds several side by side where it can
+    const materials = [...new Set(things.flatMap((o) => o.material))], jobs = [];
+    const built = () => materials.filter((m) => renderer.properties.get(m).currentProgram?.isReady()).length / materials.length;
+    for (const start of [() => renderer.compileAsync(scene, camera), () => renderer.compileAsync(spare, camera, scene), () => waterline.warm(), () => effects.warm(renderer, camera), () => warmWaves(renderer), () => deepNuke.warm(renderer, camera), () => orbital.warm(renderer, camera)]) { jobs.push(start()); await pause(); }
+    // Should a graphics card never say that it has finished, the drawing below starts anyway and waits for each program itself. A long freeze counts as one short turn
+    let watch, part = -1, stuck = 0, last = performance.now();
+    const patience = new Promise((giveUp) => { watch = setInterval(() => { const now = performance.now(), p = built(); stuck = p === part ? stuck + Math.min(now - last, 250) : 0; part = p; last = now; tell(0.65 * p); if (stuck > PATIENCE) { console.warn('Shaders are taking too long'); giveUp(); } }, 60); });
+    try { await Promise.race([Promise.all(jobs), patience]); } finally { clearInterval(watch); }
+
+    // Then each shape and texture, drawn once
+    const seen = new Set(), queue = things.filter((o) => { const key = o.geometry.uuid + [].concat(o.material).map((m) => m.uuid); return !seen.has(key) && seen.add(key); });
+    for (let i = 0; i < queue.length;) { for (const until = performance.now() + 12; i < queue.length && performance.now() < until;) draw(queue[i++]); await settled(); tell(0.65 + (0.35 * i) / queue.length); }
   }
 
   // Only this one, whatever it is part of, in one pixel
@@ -70,19 +80,8 @@ export function createWarmUp({ renderer, scene, camera, ocean, effects, echoes, 
   }
 
   return {
-    get ready() { return ready; },
-    get busy() { return !ready && !!queue; },
-    // How far along it is, from 0 to 1: first the programs, then the drawing
-    get progress() {
-      if (ready) return 1;
-      if (queue) return 0.7 + 0.3 * (1 - queue.length / all);
-      const built = waiting.filter((m) => { const p = renderer.properties.get(m).currentProgram; return p && p.isReady(); }).length;
-      return waiting.length ? (0.7 * built) / waiting.length : 0;
-    },
-    // Settles once the menu's own picture can be drawn without a wait. finish() then gets the rest ready
-    async open() { try { this.shown = await open(); } catch (e) { console.warn('Warm-up failed', e); this.shown = new Set(); } },
-    finish() { return rest(this.shown).catch((e) => { console.warn('Warm-up failed', e); ready = true; }); },
-    // Draws the next one. Called just before a normal frame, which then covers it.
-    step() { if (ready || !queue) return; const next = queue.pop(); if (next) draw(next); else ready = true; },
+    settled,
+    // Settles once everything is on the graphics card. tell() hears how far along it is, from 0 to 1
+    async all(tell) { try { await prepare(tell); } catch (e) { console.warn('Warm-up failed', e); } },
   };
 }

@@ -78,7 +78,7 @@ test('every submarine, the computer’s too, carries what the host set, whatever
 });
 test('with the loadout switched off everything is as it always was', () => {
   const t = room(1); t.say(0, { t: 'rules', rules: loaded({ icbm: 9, missile: 1 }, { full: false }) }); t.say(0, { t: 'start' }); t.run(0); const s = t.r.game.subs.get(t.ids[0]);
-  assert.equal(t.last('round').loadout, null); assert.equal(s.icbms, 1); assert.equal(s.missiles, 12); assert.equal(s.racks, null); assert.equal(s.decoys, Infinity); assert.equal(s.mines, 4);
+  assert.equal(t.last('round').loadout, null); assert.equal(s.icbms, 1); assert.equal(s.missiles, 8); assert.equal(s.hypers, 4); assert.equal(s.racks, null); assert.equal(s.decoys, Infinity); assert.equal(s.mines, 4);
 });
 test('decoys, mines and missiles run out at the number set, or never', () => {
   const t = room(1); t.say(0, { t: 'rules', rules: loaded({ ...START.loadout, decoy: 2, mine: UNLIMITED, missile: UNLIMITED }) }); t.say(0, { t: 'start' }); t.run(0); const g = t.r.game, s = g.subs.get(t.ids[0]); g.time = 1;
