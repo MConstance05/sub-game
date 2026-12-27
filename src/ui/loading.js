@@ -17,7 +17,6 @@ export const loading = {
     this.set(part, text);
     if (box.isConnected) await new Promise((next) => { const go = () => { clearTimeout(late); setTimeout(next); }, late = setTimeout(next, 120); requestAnimationFrame(go); }); // a hidden tab draws nothing, so do not wait for it
   },
-  // Hides it. cover() brings it back, from the start
+  // Hides it, for good
   done() { if (box.classList.contains('done')) return; this.set(1, 'Ready'); box.classList.add('done'); },
-  cover(text) { shown = 0; box.classList.remove('done'); this.set(0, text); },
 };
