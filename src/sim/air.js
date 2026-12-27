@@ -34,6 +34,12 @@ export function dropBuoy(g, s) {
   return true;
 }
 // What is left on the drum
+// With all of the cable out, a boat that goes slowly drags its buoy along on the surface. True when that does not work: it has caught on land
+function drag(g, b, s, dt) {
+  const deep = b.y - s.y, dx = b.x - s.x, dz = b.z - s.z, d = Math.hypot(dx, dz), most = Math.sqrt(Math.max(0, BUOY.cable ** 2 - deep ** 2)); b.taut = d > most - 1; b.drawn = false; if (d <= most) return false;
+  const x = s.x + (dx * most) / d, z = s.z + (dz * most) / d, step = Math.hypot(x - b.x, z - b.z); if (step > SUB.vmax * 2 * dt + 0.5 || g.terrain.heightAt(x, z) > -1.5) return true;
+  b.drawn = step > 0.4 * dt; b.x = x; b.z = z; return false;
+}
 const cableOf = (b, s) => BUOY.cable - Math.hypot(b.x - s.x, b.y - s.y, b.z - s.z);
 export function endBuoy(g, b, why) {
   if (b.dead) return;
@@ -329,8 +335,8 @@ export function moveAir(g, dt) {
   for (const b of g.buoys) {
     const s = g.subs.get(b.owner); if (!s?.alive) { b.dead = true; continue; }
     if (waits(b, s, dt)) continue; // its hatch is still opening
-    b.strain = Math.max(0, b.strain + (Math.abs(s.v) > BUOY.fastest * 1.03 ? dt : -dt)); // its cable breaks when it runs out, or when the boat goes too fast for long
-    if (cableOf(b, s) <= 0 || b.strain > BUOY.hold) { endBuoy(g, b, b.strain > BUOY.hold ? 'fast' : 'cable'); continue; }
+    const fast = Math.abs(s.v) > (b.taut ? BUOY.drag : BUOY.fastest) * 1.03, snaps = (b.strain = Math.max(0, b.strain + (fast ? dt : -dt))) > (b.taut ? BUOY.grace : BUOY.hold) && fast; // its cable breaks when the boat goes too fast for long
+    if (snaps || drag(g, b, s, dt)) { endBuoy(g, b, !snaps ? 'cable' : b.taut ? 'drag' : 'fast'); continue; }
     if (b.out === undefined || b.out < 5) { rises(b, s, dt, BUOY.rise, 5); b.low = b.y < 0; continue; }
     if (b.y > 0) { // let go on the surface: it slides over the side
       const cos = Math.cos(s.hdg), sin = Math.sin(s.hdg), side = (b.x - s.x) * cos + (b.z - s.z) * sin, on = Math.abs(side) < 7.5 && Math.hypot(b.x - s.x, b.z - s.z) < 55;
@@ -384,7 +390,7 @@ export function airSeen(g, id, all) {
   const own = me && flownBy(g, id);
   return {
     me: me && { ...(own && { fy: own.id, ...pilotSeen(own) }), bn: me.buoys, bcl: r1(me.buoyCd), bw: b ? (b.up >= BUOY.start ? 2 : 1) : 0, lk: linked(g, id) ? 1 : 0, aw: me.awacs, awl: plane ? Math.ceil(plane.left) : 0, hc: g.aircraft.some((q) => q.owner === id && q.kind === 'heli') || me.heliCd > 0 ? 0 : 1, hcd: Math.ceil(me.heliCd), sm: me.sams === Infinity ? -1 : me.sams, smc: r1(me.samCd), ...jetMe(g, me) }, ...jetArms(g, id, all, me),
-    by: g.buoys.filter((q) => !(q.hold > 0)).filter((q) => all || q.owner === id || q.known.has(id) || radarSees(g, id, q)).map((q) => ({ i: q.id, o: q.owner === id ? 1 : 0, x: r1(q.x), y: r1(q.y), z: r1(q.z), up: q.up >= BUOY.start ? 1 : 0, ...(q.owner === id && me ? { left: Math.ceil(q.left), cl: Math.max(1, Math.ceil(cableOf(q, me) / 10) * 10), ...(q.strain > 0.3 ? { st: 1 } : {}) } : {}) })),
+    by: g.buoys.filter((q) => !(q.hold > 0)).filter((q) => all || q.owner === id || q.known.has(id) || radarSees(g, id, q)).map((q) => ({ i: q.id, o: q.owner === id ? 1 : 0, x: r1(q.x), y: r1(q.y), z: r1(q.z), up: q.up >= BUOY.start ? 1 : 0, ...(q.drawn && { dg: 1 }), ...(q.owner === id && me ? { left: Math.ceil(q.left), cl: Math.max(1, Math.ceil(cableOf(q, me) / 10) * 10), ...(q.strain > 0.3 ? { st: 1 } : {}), ...(q.taut && { ta: 1 }) } : {}) })),
     ac: g.aircraft.filter((q) => all || seesAir(g, me, q)).map((q) => ({ i: q.id, ak: q.kind === 'heli' ? 1 : q.kind === 'jet' ? 2 : 0, o: q.owner === id ? 1 : 0, x: r1(q.x), y: r1(q.y), z: r1(q.z), h: r3(q.hdg), p: r3(q.pitch), r: r3(q.roll), v: r1(q.v), ...(q.cable > 0 ? { cb: r3(q.cable) } : {}), ...((q.power ?? 1) < 1 ? { rp: r3(q.power) } : {}), ...(q.state === 'fall' ? { fa: 1 } : {}), ...(q.hp < 60 ? { hu: q.hp < 30 ? 2 : 1 } : {}), ...(q.owner === id && q.kind === 'plane' ? { cx: r0(q.cx), cz: r0(q.cz), on: q.state === 'on' ? 1 : 0 } : {}), ...(q.kind === 'jet' ? jetSeen(g, q, q.owner === id) : {}), ...(q.kind === 'heli' ? { tl: q.fish, hl: q.darts, ...(q.owner === id && { cx: r0(q.cx), cz: r0(q.cz), sp: 1 }) } : {}), ...(q.owner === id ? { left: q.state === 'go' ? 0 : Math.max(1, Math.ceil(q.left)) } : {}) })),
     ch: g.chutes.map((c) => ({ i: c.id, o: c.owner === id ? 1 : 0, x: r1(c.x), y: r1(c.y), z: r1(c.z), h: r3(c.hdg), p: r3(-Math.min(1.35, c.t * 1.1)), op: c.t > 0.5 ? 1 : 0 })),
     hf: g.fires.map((m) => ({ i: m.id, o: m.owner === id ? 1 : 0, x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch) })),

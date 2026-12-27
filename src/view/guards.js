@@ -41,8 +41,8 @@ export function createTowed() {
 }
 // The cable between a boat and its radio buoy. It trails behind the boat and climbs to the buoy at the end
 export function createTether() {
-  const k = parts(), geo = new THREE.BufferGeometry(), N = 40; geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((N + 1) * 3), 3)); const a = geo.attributes.position, o = new THREE.Line(geo, (k.fibre ??= throughWater(new THREE.LineBasicMaterial({ color: 0xd8a24a })))); o.frustumCulled = false;
-  o.userData.haul = (s, b) => { for (let i = 0; i <= N; i++) { const f = i / N; a.setXYZ(i, s.x + (b.x - s.x) * f - o.position.x, s.y + (b.y - s.y) * f ** 2.2 - o.position.y, s.z + (b.z - s.z) * f - o.position.z); } a.needsUpdate = true; };
+  let pull = 0; const k = parts(), geo = new THREE.BufferGeometry(), N = 40; geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((N + 1) * 3), 3)); const a = geo.attributes.position, o = new THREE.Line(geo, (k.fibre ??= throughWater(new THREE.LineBasicMaterial({ color: 0xd8a24a })))); o.frustumCulled = false;
+  o.userData.haul = (s, b, taut = 0, dt = 0) => { pull += (taut - pull) * Math.min(1, dt); const bend = 2.2 - 0.9 * pull; for (let i = 0; i <= N; i++) { const f = i / N; a.setXYZ(i, s.x + (b.x - s.x) * f - o.position.x, s.y + (b.y - s.y) * f ** bend - o.position.y, s.z + (b.z - s.z) * f - o.position.z); } a.needsUpdate = true; };
   o.userData.dispose = () => geo.dispose(); return o;
 }
 // A noisemaker. Its float lies folded under a lid in the air, and fills with gas once it is in the sea

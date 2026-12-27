@@ -97,10 +97,13 @@ test('the radar plane throws two lots of flares', () => {
   }
   assert.ok(fooled > 5 && down > 5, `${fooled} fooled, ${down} down`);
 });
-test('the buoy hangs on an 800 m cable that breaks when the boat goes too far, or too fast for long', () => {
-  let { g, a } = withLink(); const q = g.buoys[0]; assert.ok(q); assert.ok(g.snapshotFor('a').by[0].cl > 600); assert.equal(g.snapshotFor('b').by.length, 0);
-  a.x = q.x + 780; run(g, 0.2); assert.equal(g.buoys.length, 1); assert.ok(g.snapshotFor('a').by[0].cl <= 20); a.x = q.x + 805; const seen = run(g, 0.2); assert.equal(g.buoys.length, 0); assert.equal(seen.find((e) => e.e === 'buoyEnd').why, 'cable'); assert.equal(g.snapshotFor('a').me.lk, 0);
-  ({ g, a } = withLink(6)); const fast = () => { a.v = 20 * KNOT; }; run(g, 2, fast); assert.equal(g.buoys.length, 1, 'a short dash is fine'); a.v = 0; run(g, 5); const late = run(g, 4, fast); assert.equal(late.find((e) => e.e === 'buoyEnd').why, 'fast');
+test('the buoy hangs on an 800 m cable that breaks when the boat goes too fast for long, and is dragged along at its end', () => {
+  let { g, a } = withLink(); assert.ok(g.snapshotFor('a').by[0].cl > 600); assert.equal(g.snapshotFor('b').by.length, 0);
+  const fast = () => { a.v = 20 * KNOT; }; run(g, 2, fast); assert.equal(g.buoys.length, 1, 'a short dash is fine'); a.v = 0; run(g, 5); assert.equal(run(g, 4, fast).find((e) => e.e === 'buoyEnd').why, 'fast');
+  const tow = (kn, seconds, seed = 6, more) => { const o = withLink(seed), q = o.g.buoys[0], x = q.x; o.a.x = q.x + 780; const seen = run(o.g, seconds, () => { o.a.v = kn * KNOT; o.a.hdg = Math.PI / 2; o.a.z = 0; more?.(o, q); }); return { ...o, q, x, seen, far: Math.hypot(q.x - o.a.x, q.y - o.a.y, q.z - o.a.z) }; };
+  const slow = tow(9, 90); assert.equal(slow.g.buoys.length, 1); assert.ok(slow.q.x > slow.x + 200, `${slow.q.x - slow.x}`); assert.ok(slow.far < 801, `${slow.far}`); const s = slow.g.snapshotFor('a'); assert.equal(s.me.lk, 1); assert.equal(s.by[0].ta, 1); assert.equal(s.by[0].dg, 1);
+  assert.equal(tow(13, 60).seen.find((e) => e.e === 'buoyEnd').why, 'drag'); assert.equal(tow(9, 60, 6, (o) => { o.g.terrain = { ...flat, heightAt: (x) => (x > 120 && x < 200 ? 10 : -300) }; }).seen.find((e) => e.e === 'buoyEnd')?.why, 'cable');
+  const back = tow(9, 60); run(back.g, 5, () => { back.a.v = 0; }); const x = back.q.x; run(back.g, 5, () => { back.a.v = 0; }); assert.equal(back.q.x, x, 'it stays where it is once the boat stops'); assert.ok(!back.g.snapshotFor('a').by[0].dg);
 });
 test('helicopters of different sides within 150 m shoot at each other until one falls', () => {
   const wins = { a: 0, b: 0 }, times = [];

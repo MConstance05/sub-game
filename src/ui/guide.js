@@ -68,9 +68,9 @@ export const GUIDE = {
       }],
       ['buoy', 'Radio buoy', {
         is: 'Your link to your aircraft while you stay hidden.',
-        does: `It floats up on a cable from as deep as ${m(BUOY.deepest)}. While it works you can call aircraft and see what they see. Each call shows enemies where the buoy is, but not where you are.`,
-        counter: `Any explosion close to it destroys it, and then its owner has to come up to periscope depth to reach their aircraft. Your own cable breaks if you go too far or too fast.`,
-        facts: [['Works for', mins(BUOY.life)], ['Cable', m(BUOY.cable)], ['Your top speed with it', kn(BUOY.fastest)], ['You carry', BUOY.count]], carries: [],
+        does: `It floats up on a cable from as deep as ${m(BUOY.deepest)}. While it works you can call aircraft and see what they see. Each call shows enemies where the buoy is, but not where you are. At the end of its cable you can drag it along if you go slowly.`,
+        counter: `Any explosion close to it destroys it, and then its owner has to come up to periscope depth to reach their aircraft. Your own cable breaks if you go too fast.`,
+        facts: [['Works for', mins(BUOY.life)], ['Cable', m(BUOY.cable)], ['Your top speed with it', kn(BUOY.fastest)], ['Dragging it', kn(BUOY.drag)], ['You carry', BUOY.count]], carries: [],
       }],
       ['whale', 'Whales', {
         is: 'They live here, and they sound like something worth chasing.',

@@ -114,7 +114,7 @@ test('decoys and rockets stop most single torpedoes, but several at once get thr
 });
 test('only its rockets work on a Needle', async () => {
   const how = new Set(); let hit = 0;
-  for (let k = 0; k < 30; k++) { const { g, q, run } = await meet({ seed: k + 50, away: 2600, y: -200 }); run(13); const T = 7.7, x = q.x + 1000, z = q.z, h = Math.atan2(q.x + Math.sin(q.hdg) * q.v * T - x, -(q.z - Math.cos(q.hdg) * q.v * T - z)); sendAt(g, q, 1.5708, { ship: null, fast: true, lit: true, v: 130, hdg: h, cmd: h, y: -4, pitch: 0, slope: 0 }); for (const e of run(12)) { if (e.e === 'guarded') how.add(e.how); hit += e.e === 'shipHit'; } }
+  for (let k = 0; k < 30; k++) { const { g, q, run } = await meet({ seed: k + 50, away: 2600, y: -200 }); run(13); const T = 7.7, x = q.x + 1000, z = q.z, h = Math.atan2(q.x + Math.sin(q.hdg) * q.v * T - x, -(q.z - Math.cos(q.hdg) * q.v * T - z)); sendAt(g, q, 1.5708, { ship: null, fast: true, lit: true, v: 143, hdg: h, cmd: h, y: -4, pitch: 0, slope: 0 }); for (const e of run(12)) { if (e.e === 'guarded') how.add(e.how); hit += e.e === 'shipHit'; } }
   assert.deepEqual([...how], ['rocket']); assert.ok(hit > 8, `${hit}`);
 });
 test('steering a torpedo by its wire takes it off a decoy', async () => {

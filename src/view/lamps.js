@@ -5,7 +5,7 @@ import { shared } from './water.js';
 import { glows } from './glow.js';
 
 export const lampNight = { value: 0 }; // 0 by day to 1 at night
-let mat;
+let mat; const shapes = new Map(); // one shape for all lamps that are alike, however many ships and aircraft come and go
 const material = () => (mat ??= glows(new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: shared.uTime, uUnder: shared.uUnder, uNight: lampNight },
   vertexShader: /* glsl */ `attribute vec4 aLamp; attribute vec3 aTint; uniform float uTime, uUnder, uNight; varying vec3 vTint; varying float vNight;
@@ -24,7 +24,10 @@ const material = () => (mat ??= glows(new THREE.ShaderMaterial({
 
 // Each: place, colour, size of the halo in metres, and for a flashing one its period in seconds, the share of it that it is lit, and where it starts
 export function createLamps(list) {
-  const g = new THREE.BufferGeometry(), c = new THREE.Color(), put = (name, n, f) => g.setAttribute(name, new THREE.Float32BufferAttribute(list.flatMap(f), n));
-  put('position', 3, (l) => l[0]); put('aTint', 3, (l) => c.set(l[1]).toArray()); put('aLamp', 4, (l) => [l[2], ...(l[3] ?? [0, 0, 0])]);
+  const key = JSON.stringify(list); let g = shapes.get(key);
+  if (!g) {
+    g = new THREE.BufferGeometry(); const c = new THREE.Color(), put = (name, n, f) => g.setAttribute(name, new THREE.Float32BufferAttribute(list.flatMap(f), n));
+    put('position', 3, (l) => l[0]); put('aTint', 3, (l) => c.set(l[1]).toArray()); put('aLamp', 4, (l) => [l[2], ...(l[3] ?? [0, 0, 0])]); shapes.set(key, g);
+  }
   const o = new THREE.Points(g, material()); o.renderOrder = 7; return o;
 }
