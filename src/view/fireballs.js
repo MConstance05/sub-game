@@ -45,11 +45,14 @@ const shaders = {
     }`,
 };
 
+// One of them for something else to drive, seconds by seconds. clear: seen from kilometres away through thin air, so no haze over it
+export function createBurst(order = 5.95, clear = false) {
+  const u = { ...shared, uBox: { value: new THREE.Vector3(1, 1, 1) }, uAt: { value: new THREE.Vector3() }, uAge: { value: new THREE.Vector4() }, uLook: { value: new THREE.Vector4() } }; if (clear) u.uFogDensity = { value: 0 };
+  const o = new THREE.Mesh(box, glows(new THREE.ShaderMaterial({ ...shaders, uniforms: u, transparent: true, depthWrite: false, fog: false, side: THREE.BackSide }))); o.frustumCulled = false; o.visible = false; o.renderOrder = order; return { o, u, t: 1e9, life: 1 };
+}
+
 export function createFireballs(scene, fx, plumes) {
-  const pool = Array.from({ length: MANY }, () => {
-    const u = { ...shared, uBox: { value: new THREE.Vector3(1, 1, 1) }, uAt: { value: new THREE.Vector3() }, uAge: { value: new THREE.Vector4() }, uLook: { value: new THREE.Vector4() } };
-    const o = new THREE.Mesh(box, glows(new THREE.ShaderMaterial({ ...shaders, uniforms: u, transparent: true, depthWrite: false, fog: false, side: THREE.BackSide }))); o.frustumCulled = false; o.visible = false; o.renderOrder = 5.95; scene.add(o); return { o, u, t: 1e9, life: 1 };
-  });
+  const pool = Array.from({ length: MANY }, () => { const b = createBurst(); scene.add(b.o); return b; });
   let next = 0; const bits = [];
   // size: metres across when it has grown, half. heat: how long it burns, seconds. tall: height for its width
   function ball(x, y, z, { size, life = 5, heat = 0.6, dark = 0.8, torn = 1, thick = 1, tall = 1, rise = 1.6, ground = 0, quick = 7 }) {

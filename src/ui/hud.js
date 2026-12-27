@@ -3,7 +3,7 @@ import { Deck } from './deck.js';
 import { THROTTLES, sweepsOf, SUB, WORLD, KNOT, TORPEDO, MISSILE, PLAN, ICBM, DEEPNUKE, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, PLUNGE, PILOT, SYSTEMS, SYSTEM_REPAIR, ROUND, ORBITAL, JET, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
 import { KINDS } from '../sim/jetaim.js';
 import { LOADS as JETLOAD } from '../jetfly.js';
-import { lightRange, sheetsAt, lands } from '../sim/orbital.js';
+import { lightRange, sheetsAt, lands, passTime } from '../sim/orbital.js';
 import { icons } from './icons.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -417,21 +417,33 @@ export class Hud {
   // The orbital ship itself and its light on the sea, where its missile comes down, and where it falls once it has been hit
   overShip() { const q = this.shipAt; return !!q && Math.hypot(this.mapAt.x - q.x, this.mapAt.z - q.z) * q.s < 26; }
   orbit(g, X, Y, s, state) {
-    const { pass: p, m, w, x: ox, z: oz, h = 0 } = state.ob; this.shipAt = w ? null : { x: ox, z: oz, s }; g.save(); g.lineCap = 'round';
+    const { pass: p, m, w, bl, nx, x: ox, z: oz, h = 0 } = state.ob, off = bl ? clamp((bl.to - state.now) / ORBITAL.blind, 0, 1) : 0; this.shipAt = w ? null : { x: ox, z: oz, s }; g.save(); g.lineCap = 'round';
     if (!w) {
       if (this.bigMap) { g.strokeStyle = 'rgba(159,212,255,0.35)'; g.lineWidth = 1.2; g.setLineDash([3, 6]); g.beginPath(); g.arc(X(ox), Y(oz), lightRange() * s, 0, 7); g.stroke(); g.setLineDash([]); } // how far its light reaches
-      const aim = this.bigMap && this.strike === 'icbm', over = aim && this.overShip(), sent = !!state.me?.ip?.[4], k = this.bigMap ? 1.5 : 1, col = over || sent ? '#ff8a3c' : aim ? '#ffd08a' : '#9fd4ff';
+      const aim = this.bigMap && this.strike === 'icbm', over = aim && this.overShip(), sent = !!state.me?.ip?.[4], k = this.bigMap ? 1.5 : 1, col = over || sent ? '#ff8a3c' : aim ? '#ffd08a' : off ? '#8b99a3' : '#9fd4ff';
       g.save(); g.translate(X(ox), Y(oz)); g.rotate(h); g.scale(k, k); for (const [q, c] of [[4.4, 'rgba(4,14,20,0.75)'], [1.8, col]]) { g.lineWidth = q; g.strokeStyle = c; g.beginPath(); g.arc(0, 0, 3.4, 0, 7); g.moveTo(-3.4, 0); g.lineTo(-12, 3); g.moveTo(3.4, 0); g.lineTo(12, 3); g.stroke(); }
-      g.restore(); if (aim || sent) { g.strokeStyle = col; g.lineWidth = 1.6; g.setLineDash(over || sent ? [] : [4, 4]); g.beginPath(); g.arc(X(ox), Y(oz), 26, 0, 7); g.stroke(); g.setLineDash([]); }
+      g.restore(); if (off) this.passLabel(g, X(ox), Y(oz) + 20 * k, `${this.bigMap ? 'Scan off · ' : ''}${Math.ceil(off * ORBITAL.blind)} s`, '#c3ced6');
+      if (aim || sent) { g.strokeStyle = col; g.lineWidth = 1.6; g.setLineDash(over || sent ? [] : [4, 4]); g.beginPath(); g.arc(X(ox), Y(oz), 26, 0, 7); g.stroke(); g.setLineDash([]); }
     } else if (state.now < w.at + ORBITAL.down) {
       const left = (w.at + ORBITAL.down - state.now) / ORBITAL.down, r = ORBITAL.core * ORBITAL.crash * s; g.lineWidth = 1.8; g.strokeStyle = '#ff7a2c'; g.fillStyle = 'rgba(255,110,40,0.2)'; g.beginPath(); g.arc(X(w.tx), Y(w.tz), r, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.arc(X(w.tx), Y(w.tz), Math.max(3, r * left), 0, 7); g.stroke();
     }
+    if (nx && !w) this.nextPass(g, X, Y, s, nx, state.now);
     for (const [w, c] of [[6, 'rgba(60,140,255,0.28)'], [2, '#9fd4ff']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); for (const [a, b, d, e] of sheetsAt(p, state.now)) { g.moveTo(X(a), Y(b)); g.lineTo(X(d), Y(e)); } g.stroke(); }
     if (m) {
       const x = X(m.x), y = Y(m.z), left = clamp((lands(m) - state.now) / (ORBITAL.lock + ORBITAL.fall), 0, 1); g.lineWidth = 1.8; g.strokeStyle = '#ff7a2c'; g.fillStyle = 'rgba(255,110,40,0.2)';
       g.beginPath(); g.arc(x, y, ORBITAL.core * s, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.arc(x, y, Math.max(3, ORBITAL.core * s * left), 0, 7); g.stroke();
     }
     g.restore();
+  }
+  passLabel(g, x, y, text, col) { g.font = `600 ${this.bigMap ? 15 : 13}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3.5; g.strokeStyle = 'rgba(4,14,20,0.85)'; g.strokeText(text, x, y); g.fillStyle = col; g.fillText(text, x, y); }
+  // Where it will search next, as your radar plane tells you: all the sea its sheets will pass over, where they begin and which way they go. The time is missing while it is still on its way to an open missile door
+  nextPass(g, X, Y, s, nx, now) {
+    if (this.nextSeen?.n !== nx.n || this.nextSeen.x !== nx.x || this.nextSeen.z !== nx.z) { const T = passTime(nx.k), at = { ...nx, at: 0 }, all = []; for (let i = 0; i <= 40; i++) all.push(sheetsAt(at, (T * i) / 40)); this.nextSeen = { n: nx.n, x: nx.x, z: nx.z, all }; }
+    const { all } = this.nextSeen, line = (list) => { g.beginPath(); for (const [a, b, c, d] of list) { g.moveTo(X(a), Y(b)); g.lineTo(X(c), Y(d)); } g.stroke(); };
+    g.save(); g.lineCap = 'butt'; g.lineWidth = Math.max(2, 2 * ORBITAL.width * s); g.strokeStyle = 'rgba(255,208,138,0.17)'; line(all.flat()); // one path, so that it is the same shade all over
+    g.lineCap = 'round'; const k = Math.floor((performance.now() / 1000 / 2.6 % 1) * 40); g.lineWidth = 1.2; g.strokeStyle = `rgba(255,208,138,${0.55 * (1 - k / 40)})`; line(all[k]); // and a faint copy that runs ahead
+    g.setLineDash([5, 4]); for (const [w, c] of [[3.8, 'rgba(4,14,20,0.6)'], [1.8, '#ffd08a']]) { g.lineWidth = w; g.strokeStyle = c; line(all[0]); } g.setLineDash([]);
+    this.passLabel(g, X(nx.x), Y(nx.z), nx.at ? `${this.bigMap ? 'Next scan · ' : ''}${Math.max(0, Math.ceil(nx.at - now))} s` : this.bigMap ? 'On its way to a missile door' : 'Next', '#ffd08a'); g.restore();
   }
   route(g, X, Y, q) {
     const stops = [q.to, ...(q.way ?? [])].map(([x, z]) => [X(x), Y(z)]), last = stops.length - 1, next = this.bigMap && this.scanOn && this.adding && last < SCAN.stops - 1;

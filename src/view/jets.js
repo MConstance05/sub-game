@@ -2,7 +2,7 @@
 // `stage` is the 3D view (stage.js), which calls these for whatever is in the snapshot.
 import * as THREE from 'three';
 import { JET, clamp, wrapAngle } from '../sim/constants.js';
-import { ARMS, BOMBS, KINDS, vapour } from '../sim/jetaim.js';
+import { ARMS, BOMBS, KINDS, vapour, enginePower } from '../sim/jetaim.js';
 import { jetView, jetReady, jetLight, loadJet } from './jetview.js';
 import { waveHeight } from './water.js';
 import { createJetArm, hangJetArm, loadJetArms, jetArmsWarm, ARM } from './jetarms.js';
@@ -25,7 +25,7 @@ export function drawJet(stage, q, dt, seen) {
   if (!u.view) return; const was = (u.was ??= { r: q.r, p: q.p }), far = cam.distanceTo(o.position), rate = dt > 0 ? 1 / dt : 0;
   const roll = clamp((wrapAngle(q.r - was.r) * rate) / JET.rolls, -1, 1), nod = clamp((q.p - was.p) * rate * 1.6, -1, 1); was.r = q.r; was.p = q.p;
   const wet = q.fa ? 0 : vapour(q), wing = (side) => (wet > 0 ? clamp(wet + 0.2 * roll * side, 0, 1) : 0), dark = clamp(stage.night ?? 0, 0, 1); jetLight.sun.copy(stage.sun.position).normalize(); jetLight.lit.copy(LIT).multiplyScalar(1 - 0.85 * dark); jetLight.shade.copy(SHADE).multiplyScalar(1 - 0.85 * dark);
-  u.view.set({ burn: q.fa ? 0 : 0.25 + 0.75 * q.bu, bays: q.do === 1 ? 1 : 0, side: q.do === 2 ? 1 : 0, pitch: clamp(nod + q.pl * 0.35, -1, 1), roll: q.fa ? 0.6 : roll, yaw: 0, load: wet, loadL: wing(1), loadR: wing(-1), night: dark, ...(q.ld !== undefined && { stores: { kind: KINDS[q.ld], left: q.mw, heat: q.hm } }) }, dt);
+  u.view.set({ burn: q.fa ? 0 : (0.25 + 0.75 * q.bu) * (0.35 + 0.65 * enginePower(q.y)), bays: q.do === 1 ? 1 : 0, side: q.do === 2 ? 1 : 0, pitch: clamp(nod + q.pl * 0.35, -1, 1), roll: q.fa ? 0.6 : roll, yaw: 0, load: wet, loadL: wing(1), loadR: wing(-1), night: dark, ...(q.ld !== undefined && { stores: { kind: KINDS[q.ld], left: q.mw, heat: q.hm } }) }, dt);
   u.view.details.visible = far < 380;
   if (q.fa) { // it tumbles down in flames, and leaves a rope of black smoke
     stage.plumes.lay(o, q.x, q.y, q.z, ...d, 'burnt'); o.rotation.z += (u.spin = (u.spin ?? 0) + dt * 4.2);

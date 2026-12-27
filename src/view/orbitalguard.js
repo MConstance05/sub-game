@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { shared } from './water.js';
 
-export const SHOTS = 3; // at once
+export const SHOTS = 6; // at once, as many as SALVOS in sim/orbital.js
 const EACH = 14, STEPS = 18; // 4 missiles and 10 pieces a shot, and how finely their trails bend
 const u = { uA: { value: Array.from({ length: SHOTS }, () => new THREE.Vector4(0, 0, 0, -1)) }, uB: { value: Array.from({ length: SHOTS }, () => new THREE.Vector4(0, 0, 0, 1)) }, uC: { value: Array.from({ length: SHOTS }, () => new THREE.Vector4()) }, uTime: shared.uTime, uPx: shared.uScale, uUnder: shared.uUnder };
 

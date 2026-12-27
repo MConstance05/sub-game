@@ -25,6 +25,8 @@ export function lead(q, o) {
   for (let i = 0; i < 3; i++) { t = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) / V; p = { x: o.x + vx * t, y: o.y + vy * t, z: o.z + vz * t }; }
   return { ...p, t };
 }
+// How much power the engines have this high, 1 to 0: all of it for most of the way up, and then the air gets too thin for them
+export const enginePower = (y) => { const t = clamp((JET.ceiling - y) / (JET.ceiling - JET.thin), 0, 1); return t * t * (3 - 2 * t); };
 // How far off the nose something is
 export function offNose(q, o) {
   const d = Math.hypot(o.x - q.x, o.y - q.y, o.z - q.z) || 1, c = Math.cos(q.pitch);
