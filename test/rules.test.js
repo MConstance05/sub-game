@@ -6,7 +6,7 @@ import { cleanRules, describe, START, UNLIMITED } from '../src/sim/rules.js';
 function room(n) {
   const r = new Room('TEST', () => {}), got = [], conns = [];
   for (let i = 0; i < n; i++) { const c = { open: true, busy: false, send: (m) => got.push({ to: i, ...m }), close() {} }; conns.push(c); r.add(c, `P${i}`); }
-  return { r, got, ids: r.players.map((p) => p.id), say: (i, m) => r.handle(r.players[i], m), last: (t) => got.filter((m) => m.t === t).at(-1), run(s) { clearInterval(r.timer); for (let i = 0; i < s * 30 && r.game; i++) r.step(1 / 30); } };
+  return { r, got, ids: r.players.map((p) => p.id), say: (i, m) => { if (m.t === 'start') for (const p of r.players) r.handle(p, { t: 'ready', on: true, rev: r.rev }); r.handle(r.players[i], m); }, last: (t) => got.filter((m) => m.t === t).at(-1), run(s) { clearInterval(r.timer); for (let i = 0; i < s * 30 && r.game; i++) r.step(1 / 30); } };
 }
 const sinkAll = (g, pick, by) => { for (const s of [...g.subs.values()]) if (pick(s)) g.hurt(s, 500, by, 'torpedo'); };
 
