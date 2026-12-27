@@ -19,6 +19,7 @@ import { flyMissile, flyRocket, flyDart, flyHellfire, flyVolleys, dropVolleys, l
 import { createNeedle } from './needle.js';
 import { createNukeTorp } from './nuketorp.js';
 import { createWaterline } from './waterline.js';
+import { createClosing } from './closing.js';
 import { createSonar } from './sonar.js';
 import { createDrone } from './drone.js';
 import { flyCamera } from './flycam.js';
@@ -96,7 +97,7 @@ export class Stage {
     this.breakup = createBreakup(this); this.wakes = createWakes(this.scene);
     this.shocks = createShocks(this.scene); this.plumes = createPlumes(this.scene); this.fireballs = createFireballs(this.scene, this.effects, this.plumes);
 
-    this.waterline = createWaterline(this.renderer);
+    this.waterline = createWaterline(this.renderer); this.closing = createClosing(this.effects);
 
     this.view = { yaw: 0, pitch: -0.16, dist: 135, zoom: 0, side: 0 }; // side: 1 keeps the camera above the water, -1 below, 0 follows the boat
     this.focus = new THREE.Vector3();
@@ -154,7 +155,7 @@ export class Stage {
     this.flotsam = []; this.streams = []; this.volleys = []; this.bursts = [];
     for (const a of this.adrift) this.discard(a.o);
     this.adrift = []; this.debris = []; this.scraps = []; this.gone.clear(); this.scan = this.fly = this.kill = this.chase = this.chaseFrom = this.scanFrom = this.killFrom = this.chaseEnd = this.plain = null; this.shake = this.rocketOn = this.nextChirp = 0;
-    this.effects.clear(); this.clearDots(); this.waterline.clear(); this.side = 0;
+    this.effects.clear(); this.clearDots(); this.waterline.clear(); this.closing.clear(); this.side = 0;
     this.focusReady = false;
   }
 
@@ -195,7 +196,7 @@ export class Stage {
       o.rotation.z += Math.sin(this.time * 0.7 + e.x * 0.01) * 0.018 * k;
     }
     o.userData.animate(dt, { speed: e.v, rudder: e.rud ?? 0, climb: clamp((e.vy ?? 0) / 8, -1, 1), depth });
-    this.subWake(o, e, dt); this.surfacing(o, e, dt); this.tow(key, o, e, seen, dt);
+    this.subWake(o, e, dt); this.surfacing(o, e, dt); this.closing.follow(key, o, e, dt, this.time, this.camera.position, (k) => this.onSplash?.(e, 0.35 * k)); this.tow(key, o, e, seen, dt);
     return o;
   }
 
@@ -775,7 +776,7 @@ export class Stage {
     const seen = new Set(), fx = this.effects;
     if (state) {
       if (state.me) this.drawSub('me', state.me, seen, dt);
-      for (const c of state.c) if (c.l === 2 && c.alive) this.drawSub('s' + c.k, c, seen, dt);
+      for (const c of state.c) if (c.l === 2 && c.alive) this.drawSub('s' + c.k, c, seen, dt); this.closing.done();
       for (const q of state.tr ?? []) this.drawTraffic(q, seen, dt);
       this.wakes.update(this.time, this.camera.position);
       for (const t of state.tp) {
@@ -997,7 +998,7 @@ export class Stage {
     const big = m.nk ? NUKETORP.size : 1, k480 = 480 * big ** 0.7; // a nuclear torpedo's blast is smaller, and is seen from nearer
     const c = (this.chaseEnd?.deep ? this.chaseEnd : null) ?? (this.chaseEnd = { deep: true, near: 1, up: this.clearSide(m, 25, Math.atan2(cos, sin), 1050 * big ** 0.8, 50), ...this.clearSide(m, Math.max(bed + 70 * big, m.nk ? m.y - 40 : -1e9), Math.atan2(cos, sin), k480) });
     if (n && n.t > n.surfacing - 1) { // a cut, not a move
-      const x = m.x + c.up.x * c.up.far, z = m.z + c.up.z * c.up.far; cam.position.set(x, Math.max(T.heightAt(x, z) + 12, waveHeight(x, z, this.time) + 26), z); cam.lookAt(m.x, (25 + 215 * clamp((n.t - n.surfacing) / 5, 0, 1)) * big, m.z); return;
+      const far = c.up.far * (0.25 + 0.75 * n.share), x = m.x + c.up.x * far, z = m.z + c.up.z * far; // nearer to a small burst cam.position.set(x, Math.max(T.heightAt(x, z) + 12, waveHeight(x, z, this.time) + 26), z); cam.lookAt(m.x, (25 + 215 * clamp((n.t - n.surfacing) / 5, 0, 1)) * big * n.share, m.z); return;
     }
     const sunk = m.nk ? 1 : clamp((-20 - m.y) / Math.max(40, -20 - bed), 0, 1), far = 70 + (Math.max(320 * big, c.far) - 70) * clamp((sunk - 0.25) / 0.65, 0, 1) ** 1.4, x = m.x + c.x * far, z = m.z + c.z * far, climb = n ? clamp((n.t - n.fallen) / Math.max(1, n.surfacing - n.fallen - 1), 0, 1) : 0;
     const y = clamp(m.y + 10 + 60 * (far / 480) + (-m.y * 0.45) * climb, T.heightAt(x, z) + 8, -9), want = (this.tmp2 ??= new THREE.Vector3()).set(x, y, z);
