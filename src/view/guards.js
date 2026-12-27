@@ -32,14 +32,20 @@ function build() {
 const parts = () => (kit ??= build());
 export const guardMetal = () => parts().metal;
 
+function cable() { // five-sided, one ring for each link; where it goes is up to `haul`
+  const g = new THREE.BufferGeometry(), n = (LINKS + 1) * 5, nor = new Float32Array(n * 3), col = new Float32Array(n * 3).fill(0.02), idx = [];
+  for (let i = 0; i <= LINKS; i++) for (let j = 0; j < 5; j++) { nor[(i * 5 + j) * 3] = Math.cos(j * 1.2566); nor[(i * 5 + j) * 3 + 1] = Math.sin(j * 1.2566); if (i < LINKS) { const a = i * 5 + j, b = i * 5 + ((j + 1) % 5); idx.push(a, b, a + 5, b, b + 5, a + 5); } }
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx); return g;
+}
 export function createTowed() {
   const k = parts(), g = new THREE.Group(), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((LINKS + 1) * 3), 3));
-  const line = new THREE.Line(geo, k.rope); line.frustumCulled = false; g.add(new THREE.Mesh(k.body, k.metal), line); const v = new THREE.Vector3(), a = geo.attributes.position;
+  const line = new THREE.Line(geo, k.rope); line.frustumCulled = false; const thick = new THREE.Mesh(cable(), k.metal), P = thick.geometry.attributes.position; thick.frustumCulled = false; g.add(new THREE.Mesh(k.body, k.metal), line, thick); const v = new THREE.Vector3(), a = geo.attributes.position;
   g.userData.haul = (stern) => { // its cable, from the stern down to the nose
     g.updateMatrixWorld(); const to = g.worldToLocal(v.copy(stern)), z0 = -1.1;
     for (let i = 0; i <= LINKS; i++) { const f = i / LINKS; a.setXYZ(i, to.x * f, to.y * f ** 2.6, z0 + (to.z - z0) * f); } a.needsUpdate = true;
+    for (let i = 0; i <= LINKS; i++) for (let j = 0; j < 5; j++) P.setXYZ(i * 5 + j, a.getX(i) + Math.cos(j * 1.2566) * 0.045, a.getY(i) + Math.sin(j * 1.2566) * 0.045, a.getZ(i)); P.needsUpdate = true; // thick enough to see up close; far off the line does it
   };
-  g.userData.dispose = () => geo.dispose(); return g;
+  g.userData.dispose = () => { geo.dispose(); thick.geometry.dispose(); }; return g;
 }
 // The cable between a boat and its radio buoy. It trails behind the boat and climbs to the buoy at the end
 export function createTether() {

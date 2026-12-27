@@ -22,7 +22,7 @@ import { jetsWarm } from './jets.js';
 import { warmWaves } from './water.js';
 
 const hurtShip = () => { const o = createShip(); o.userData.damage({ i: 0, ht: [[14, -5, 0, 7, 0], [0, 12, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); return o; }; // holes, the inside and both halves
-const warships = () => { if (!warshipReady()) return []; const a = createWarship(), b = createWarship(); a.userData.animate(0, {}, 0); b.userData.damage({ i: 0, ht: [[10, -3, 0, 6, 0], [0, 12, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); return [a, b]; };
+const warships = () => { if (!warshipReady()) return []; const a = createWarship(), b = createWarship(); a.userData.animate(0, {}, 0); b.userData.damage({ i: 0, ht: [[10, -3, 0, 6, 0], [0, 12, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); const c = createWarship(), all = { i: 0, hl: 60, tn: 30, pt: '0333333333333333', bh: [[9, 6, 0, -1.55, 0]], ht: [[10, 12, -3, 6, 1]], fs: [[0, 14, 0, 1, 1]] }, bits = []; c.userData.damage(all); c.userData.wreck({ i: 0 }); c.userData.animate(0, all, 0); c.userData.wreck(all, (id, m) => bits.push(m)); return [a, b, c, ...bits]; }; // the last one has parts torn off, holes in it, and the parts that came off
 
 const PATIENCE = 15000; // ms without a single program finishing
 const APART = 1; // the layer on which one thing at a time is drawn

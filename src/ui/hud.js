@@ -151,7 +151,7 @@ export class Hud {
     this.set(r.hull, 'width', me.hull + '%');
     this.set(r.hull, 'class', me.hull > 60 ? '' : me.hull > 30 ? 'mid' : 'low');
     this.set(r.hullnum, 'text', `Hull ${me.hull}%`);
-    this.set(r.speed, 'text', (me.v / KNOT).toFixed(0));
+    this.set(r.speed, 'text', String(Math.round(me.v / KNOT)));
     this.set(r.depth, 'text', String(Math.round(-me.y)));
     this.set(r.rudder, 'left', 50 + me.rud * 46 + '%');
     this.set(r.noise, 'width', clamp(me.n * 78, 0, 100) + '%');
