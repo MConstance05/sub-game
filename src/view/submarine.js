@@ -125,7 +125,7 @@ function nukeFlame() {
       hot: fire([2.6, 2.3, 1.75], [1.7, 1.0, 0.35], 15, 0.05, 0.9), warm: fire([1.35, 0.78, 0.3], [0.75, 0.24, 0.05], 28, 0.1, 1.5),
     };
   })();
-  const g = new THREE.Group(); g.add(new THREE.Mesh(flameKit.sheath, flameKit.warm), new THREE.Mesh(flameKit.core, flameKit.hot)); for (const o of g.children) o.renderOrder = 4; // over the smoke it stands in
+  const g = new THREE.Group(); g.add(new THREE.Mesh(flameKit.sheath, flameKit.warm), new THREE.Mesh(flameKit.core, flameKit.hot)); for (const o of g.children) o.renderOrder = 6.2; // over the sea (5), which hid it, and over the smoke it stands in
   return g;
 }
 

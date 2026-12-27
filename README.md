@@ -57,6 +57,10 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | Hold Ctrl | Free the cursor to click the buttons, the speeds and the map |
 | Esc | Menu |
 
+### The guide
+
+The guide on the main menu shows every ship, aircraft and weapon as a live 3D model that you can turn and zoom, with what it is for and how to counter it. It is also in the lobby, and on the Esc menu during a match, where it shows only the text.
+
 ### Your own match
 
 **Play alone**, or **Custom** in a room you host, lets you choose up to six enemy submarines and how each one fights, whether the players stand together against them, up to three destroyers, the cargo ships, whether sunk submarines come back, and which weapons are allowed, SLBMs included. The match you play alone and the one you host are remembered separately.
@@ -95,7 +99,7 @@ Every push to `main` runs the tests and publishes to GitHub Pages.
 | `src/sim` | The match rules, map and room. No browser code, so it could also run on a server. `constants.js` holds every balance number. |
 | `src/net` | Connections between players, and the worker that runs the match for the host |
 | `src/view` | The 3D ocean, seabed, submarine and effects |
-| `src/ui` | The in-game display and sound |
+| `src/ui` | The in-game display and sound, and the guide to the ships and weapons (`guide.js`). Something new in the game needs an entry there and a model in `src/view/showcase.js` |
 
 ### How players connect
 
