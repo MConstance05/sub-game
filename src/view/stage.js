@@ -11,13 +11,16 @@ import { hullPoint } from './hull.js';
 import { PODS, podAt, muzzle } from '../sim/pods.js';
 import { createSubmarine, createCanister, loadSubmarine, ARRAY_PORT } from './boat.js';
 import { SILOS, BUOYHATCH } from '../sim/ports.js';
-import { createTorpedo, createMissile, createCapsule, createIcbm, createStage, createDart, createSeaRocket, createBooster, createScrap } from './submarine.js';
+import { createTorpedo, createIcbm, createStage, createScrap } from './submarine.js';
+import { createPlumes } from './plumes.js';
+import { createFireballs } from './fireballs.js';
+import { flyMissile, flyRocket, flyDart, flyHellfire, flyVolleys, dropVolleys, lights } from './missileflight.js';
 import { createNeedle } from './needle.js';
 import { createWaterline } from './waterline.js';
 import { createSonar } from './sonar.js';
 import { createDrone } from './drone.js';
 import { flyCamera } from './flycam.js';
-import { createPlane, createHeli, createBuoy, createLightTorpedo, createHellfire } from './aircraft.js';
+import { createPlane, createHeli, createBuoy, createLightTorpedo } from './aircraft.js';
 import { createShip, createWhale, createContainer } from './traffic.js';
 import { loadAirModels } from './airmodels.js';
 import { createWarship, loadWarship, warshipReady } from './warship.js';
@@ -86,6 +89,7 @@ export class Stage {
     await step(0.85, 'Mixing the bubbles');
     this.effects = createEffects(this.scene, terrain); this.deepNuke = createDeepNukes(this.scene, this.effects, terrain); this.torches = createFlares(this.scene, this.effects); this.orbital = createOrbital(this); this.tracers = createTracers(this.scene, this.effects);
     this.breakup = createBreakup(this); this.wakes = createWakes(this.scene);
+    this.plumes = createPlumes(this.scene); this.fireballs = createFireballs(this.scene, this.effects, this.plumes);
 
     this.waterline = createWaterline(this.renderer);
 
@@ -136,7 +140,7 @@ export class Stage {
   clear() {
     this.blasts = new Set(); this.deepNuke?.clear(); this.orbital?.clear(); this.torches?.clear(); this.tracers?.clear(); this.wakes?.clear();
     for (const o of this.objects.values()) this.discard(o);
-    this.objects.clear();
+    this.objects.clear(); dropVolleys(this); this.plumes?.clear(); this.fireballs?.clear();
     for (const w of this.wrecks) if (w.o) { this.scene.remove(w.o); w.o.userData.dispose(); }
     this.wrecks = []; this.breakup.clear(); this.doomed = null;
     for (const b of this.debris) this.scene.remove(b.o);
@@ -298,7 +302,8 @@ export class Stage {
   // Its torpedo rocket: a hatch opens, fire comes up out of the deck and smoke rolls over it
   warRocket(e) {
     const o = this.objects.get('q' + e.i), fx = this.effects, r = (k) => (Math.random() - 0.5) * k; o?.userData.launch?.(e.n);
-    fx.ignite(e.x, 11, e.z); for (let i = 0; i < 60; i++) fx.emit('smoke', e.x + r(4), 9 + Math.random() * 5, e.z + r(4), r(14), 3 + Math.random() * 12, r(14), 2.5 + Math.random() * 3, 5 + Math.random() * 4, 2.4, 0.5);
+    lights(this, e.x, 12, e.z, [0, 1, 0], 0.45); this.fireballs.ball(e.x, 10, e.z, { size: 9, tall: 1.1, life: 6, heat: 0.1, dark: 0.1, torn: 1.45, thick: 0.6, rise: 1, quick: 2.4 }); // smoke piles up over the hatch
+    for (let i = 0; i < 46; i++) { const a = Math.random() * 6.283, v = 4 + Math.random() * 15; fx.emit('mist', e.x + r(2), 9.5 + Math.random() * 2, e.z + r(2), Math.cos(a) * v, Math.random() * 3, Math.sin(a) * v, 1.3 + Math.random() * 2, 2.5 + Math.random() * 3.5, 2.4, 0.4); }
   }
   warTube(e) { const o = this.objects.get('q' + e.i); if (!o?.userData.tubes) return; o.userData.tubes(e.sd); const p = o.localToWorld(new THREE.Vector3(e.sd * 10, 8.6, 29)); for (let i = 0; i < 16; i++) this.effects.emit('smoke', p.x, p.y, p.z, Math.cos(o.rotation.y) * e.sd * 6 * Math.random(), 1 + Math.random(), -Math.sin(o.rotation.y) * e.sd * 6 * Math.random(), 0.7, 1.6, 2, 0.4); }
   warGun(e) {
@@ -313,22 +318,6 @@ export class Stage {
   warGuard(e) { this.streams.push({ i: e.i, n: e.n, m: e.m, at: new THREE.Vector3(e.x, e.y, e.z), v: null, t: 0, hold: {} }); }
   // Ten rockets against a torpedo: the launcher swings round, they leave one after the other and come down spread out
   warSalvo(e) { this.volleys.push({ ...e, t: 0, gone: 0, shots: Array.from({ length: 10 }, (_, k) => ({ t0: SALVO.ready - 0.25 + k * 0.075, dx: (Math.random() - 0.5) * 44, dz: (Math.random() - 0.5) * 44 })) }); }
-  drawVolleys(dt) {
-    const fx = this.effects, r = (k) => (Math.random() - 0.5) * k, v = (this.tmp13 ??= new THREE.Vector3());
-    this.volleys = this.volleys.filter((s) => {
-      s.t += dt; const o = this.objects.get('q' + s.i); let left = 0;
-      const tube = o?.userData.rockets?.(s.n, Math.atan2(s.x - o.position.x, -(s.z - o.position.z)) + o.rotation.y, 0.62, Math.min(1, dt * 7));
-      for (const [k, m] of s.shots.entries()) {
-        const f = (s.t - m.t0) / (s.T - SALVO.ready + 0.25); if (m.done) continue; left++; if (f < 0) continue;
-        if (!m.from) { m.from = (tube ? tube(k, v) : v.set(s.x, 12, s.z)).clone(); m.x = m.from.x; m.y = m.from.y; m.z = m.from.z; const d = Math.hypot(s.x - m.x, s.z - m.z) || 1; m.dx0 = (s.x - m.x) / d; m.dz0 = (s.z - m.z) / d; for (let i = 0; i < 9; i++) fx.emit('smoke', m.x, m.y, m.z, -m.dx0 * (6 + Math.random() * 12) + r(4), r(3), -m.dz0 * (6 + Math.random() * 12) + r(4), 0.8 + Math.random(), 1.8 + Math.random() * 1.6, 2.2, 0.42); fx.emit('fire', m.x, m.y, m.z, 0, 0, 0, 2.2, 0.12, 1, 1); }
-        if (f >= 1) { m.done = true; fx.splash(s.x + m.dx, s.z + m.dz, 0.2); fx.burst('bubble', 40, s.x + m.dx, Math.max(-14, s.y), s.z + m.dz, 14, 1, 3, { up: 6, alpha: 0.7, spread: 4 }); continue; }
-        const d = Math.hypot(s.x - m.from.x, s.z - m.from.z), x = m.from.x + (s.x + m.dx - m.from.x) * f, z = m.from.z + (s.z + m.dz - m.from.z) * f, y = m.from.y * (1 - f) + d * 0.62 * f * (1 - f), n = Math.min(12, Math.ceil(Math.hypot(x - m.x, y - m.y, z - m.z) / 1.6));
-        for (let i = 1; i <= n; i++) { const q = i / n; fx.emit('smoke', m.x + (x - m.x) * q, m.y + (y - m.y) * q, m.z + (z - m.z) * q, r(0.8), r(0.8), r(0.8), f < 0.45 ? 0.6 : 0.3, f < 0.45 ? 1.8 : 0.9, 1.9, f < 0.45 ? 0.36 : 0.12); }
-        Object.assign(m, { x, y, z }); fx.emit('glow', x, y, z, 0, 0, 0, f < 0.45 ? 1.5 : 0.7, 0.06, 0, 1);
-      }
-      return left > 0;
-    });
-  }
   // The decoy it tows, and the noisemakers it has thrown into the sea
   drawBait(b, dt, seen) {
     const fx = this.effects, r = (k) => (Math.random() - 0.5) * k; if (b.tw) {
@@ -341,7 +330,7 @@ export class Stage {
     if (this.camera.position.y > -20) for (let n = dt * 9; Math.random() < n; n--) fx.emit('foam', b.x + r(7), 0.3, b.z + r(7), r(1), 0, r(1), 1 + Math.random() * 1.6, 3.5, 1.4, 0.32);
   }
   drawFire(dt, flying) {
-    this.drawVolleys(dt); this.step = dt; this.drawBursts();
+    flyVolleys(this, dt); this.step = dt; this.drawBursts();
     this.streams = this.streams.filter((s) => {
       s.t += dt; const m = flying?.find((o) => o.i === s.m); if (m) { if (dt > 0 && s.seen) { const v = (this.tmp18 ??= new THREE.Vector3()).set(m.x, m.y, m.z).sub(s.at).divideScalar(dt).clampLength(0, 500); if (s.v) s.v.lerp(v, Math.min(1, dt * 9)); else s.v = v.clone(); } s.seen = true; s.at.set(m.x, m.y, m.z); } else if (s.t > 0.4) return false;
       const from = this.objects.get('q' + s.i)?.userData.guard?.(s.at, s.n); if (!from) return false; if (s.t < 0.25) return true; // swinging round
@@ -452,7 +441,7 @@ export class Stage {
       b.o.visible = b.o.position.distanceTo(this.camera.position) > 8 + b.o.scale.x * 2; // never a sheet of black across the lens
       if (b.burn && b.t < b.burn) { // a burning piece leaves fire and black smoke behind it until the sea puts it out
         if (water) { b.burn = 0; this.effects.burst('spray', 26, b.x, 0.4, b.z, 3, 0.8, 1.4, { up: 9, growth: 1, alpha: 0.6 }); this.effects.foamPatch(b.x, b.z, 2.5, 5); }
-        else for (let n = dt * 110; Math.random() < n; n--) { const k = Math.random() * dt, hot = Math.random() < 0.45; this.effects.emit(hot ? 'fire' : 'soot', b.x - b.vx * k, b.y - b.vy * k, b.z - b.vz * k, b.vx * (hot ? 0.7 : 0.1), b.vy * (hot ? 0.7 : 0.1), b.vz * (hot ? 0.7 : 0.1) + Math.random() - 0.5, (hot ? 0.5 : 0.6) + Math.random() * 0.9, hot ? 0.12 + Math.random() * 0.2 : 1.2 + Math.random() * 1.6, 1.9, hot ? 0.8 : 0.36); }
+        else { const v = Math.hypot(b.vx, b.vy, b.vz) || 1; this.plumes.lay(b, b.x, b.y, b.z, b.vx / v, b.vy / v, b.vz / v, 'wreck', Math.min(1, (b.burn - b.t) * 0.7, Math.max(0, b.t - 0.12) * 1.6)); for (let n = dt * 60; Math.random() < n; n--) { const k = Math.random() * dt; this.effects.emit('fire', b.x - b.vx * k, b.y - b.vy * k, b.z - b.vz * k, b.vx * 0.7, b.vy * 0.7, b.vz * 0.7 + Math.random() - 0.5, 0.4 + Math.random() * 0.8, 0.12 + Math.random() * 0.2, 1.9, 0.8); } }
       }
       if (Math.random() < dt * 3 && water) this.effects.emit('bubble', b.x, b.y, b.z, 0, 0, 0, 0.4, 2.5, 0.5, 0.5);
       if (b.t < 22 && b.y > this.terrain.heightAt(b.x, b.z)) return true;
@@ -522,55 +511,36 @@ export class Stage {
     }
   }
 
-  // f: 0 rising under water, 1 clear of the sea, 2 booster burning, 3 cruising, 4 warhead sinking, and for a Tomahawk
-  // 5 booster burning under water, 6 second stage burning
+  // A ballistic missile. f: 0 rising under water, 1 clear of the sea, 2 first stage burning, 3 the upper part alone. The others are in missileflight.js
   drawMissile(m, dt, seen) {
-    const shell = m.k && m.f === 0; // a Tomahawk still in its capsule
-    const o = this.place((shell ? 'k' : 'm') + m.i, shell ? createCapsule : m.b ? () => createIcbm(m.dp ? 'deep' : 'regular') : createMissile, m, seen), u = o.userData, fx = this.effects;
+    if (!m.b) { flyMissile(this, m, dt, seen); return; }
+    const o = this.place('m' + m.i, () => createIcbm(m.dp ? 'deep' : 'regular'), m, seen), u = o.userData, fx = this.effects;
     const first = u.stage === undefined, cp = Math.cos(m.p), dx = Math.sin(m.h) * cp, dy = Math.sin(m.p), dz = -Math.cos(m.h) * cp;
-    if (first) { u.stage = m.f; u.last = { x: m.x, y: m.y, z: m.z }; 
-      if (m.k && m.f === 5) { fx.burst('bubble', 150, m.x - dx * 5, m.y - dy * 5, m.z - dz * 5, 12, 1.5, 3, { up: 6, alpha: 0.8, spread: 2 }); fx.burst('cloud', 16, m.x - dx * 6, m.y - dy * 6, m.z - dz * 6, 9, 3, 2, { growth: 1.7, up: 4, alpha: 0.4, spread: 2 }); this.onIgnite?.(m); }
-      if (m.k && m.f === 5) for (const [part, up, out] of [['cap', 5, 7], ['tube', -2, -1.5]]) { // the capsule falls open: the cap is knocked aside, the empty tube drops away behind
-        this.debris.push({ o: this.scene.add(createCapsule(part)).children.at(-1), x: m.x, y: m.y, z: m.z, vx: Math.cos(m.h) * out + dx * 9, vy: up + dy * 6, vz: Math.sin(m.h) * out + dz * 9, h: m.h, p: m.p, t: 0, cold: true, wet: true });
-      }
-      if (m.f === 0 && m.b) fx.silo(m.x, m.y + 5.5, m.z); else if (m.f === 0 && !m.k) fx.eject(m.x, m.y, m.z); }
+    if (first) { u.stage = m.f; u.last = { x: m.x, y: m.y, z: m.z }; if (m.f === 0) fx.silo(m.x, m.y + 5.5, m.z); }
     if (m.f !== u.stage) {
-      if (m.f === 2) { fx.ignite(m.x, m.y, m.z, m.b); if (u.stage !== 5) this.onIgnite?.(m); }
-      if (m.f === 6) { fx.burst('smoke', 12, m.x - dx * 8, m.y - dy * 8, m.z - dz * 8, 7, 2.5, 1.8, { growth: 1.8, alpha: 0.4, spread: 1.5 }); this.onIgnite?.(m); }
-      if ((m.f === 3 || m.f === 6) && u.stage === 2) this.debris.push({ big: m.b, o: this.scene.add(m.b ? createStage(m.dp ? 'deep' : 'regular') : createBooster()).children.at(-1), x: m.x - dx * 5, y: m.y - dy * 5, z: m.z - dz * 5, vx: dx * (m.k ? 48 : 95), vy: m.b ? dy * 110 : m.k ? dy * 48 : 12, vz: dz * (m.k ? 48 : 95), h: m.h, p: m.p, t: 0 });
+      if (m.f === 2) { fx.ignite(m.x, m.y, m.z, true); this.onIgnite?.(m); }
+      if (m.f === 3 && u.stage === 2) this.debris.push({ big: true, o: this.scene.add(createStage(m.dp ? 'deep' : 'regular')).children.at(-1), x: m.x - dx * 5, y: m.y - dy * 5, z: m.z - dz * 5, vx: dx * 95, vy: dy * 110, vz: dz * 95, h: m.h, p: m.p, t: 0 });
       u.stage = m.f;
     }
     u.animate?.(dt, m.f);
-    if (!m.b && !m.k) { u.size ??= m.f === 0 ? 0.8 : 1.25; if (m.f > 0 || u.size > 0.8 || m.y > u.last.y) u.size = Math.min(1.25, u.size + dt * 0.4); o.scale.setScalar(u.size); } // it fits its tube, and grows a little over life size on the way up
     // Lay the trail along the path flown since the last frame, however long that frame was
     const q = u.last, len = Math.min(120, Math.hypot(m.x - q.x, m.y - q.y, m.z - q.z)), j = (k) => (Math.random() - 0.5) * k;
-    const gap = m.f === 0 && m.k ? 0.7 : m.f === 0 && m.b ? 0.24 : m.f === 0 || m.f === 4 ? 0.16 : m.f === 5 ? 0.09 : m.f === 6 ? 1.3 : m.f === 2 ? (m.b ? 1.1 : 0.8) : m.f === 3 ? (m.b ? 0.8 : 5) : 1e9;
+    const gap = m.f === 0 ? 0.24 : m.f === 4 ? 0.16 : m.f === 2 ? 1.1 : m.f === 3 ? 0.8 : 1e9;
     u.trail += len / gap;
     const n = Math.min(260, Math.floor(u.trail));
     u.trail -= Math.floor(u.trail);
     for (let i = 0; i < n; i++) {
-      const k = (i + Math.random()) / n, back = m.f === 2 ? (m.b ? 24 : 15) : m.b && m.f === 0 ? 9 : 6;
+      const k = (i + Math.random()) / n, back = m.f === 2 ? 24 : m.f === 0 ? 9 : 6;
       const x = q.x + (m.x - q.x) * k - dx * back, y = q.y + (m.y - q.y) * k - dy * back, z = q.z + (m.z - q.z) * k - dz * back;
-      if (m.b && m.f === 2) { // a thick column of smoke that hangs in the sky
+      if (m.f === 2) { // a thick column of smoke that hangs in the sky
         if (y > 0) fx.emit('smoke', x, y, z, j(8) - dx * 14, j(8) - dy * 14, j(8) - dz * 14, 3.4 + Math.random() * 4.4, 15 + Math.random() * 10, 3.6, 0.62);
-      } else if (m.b && m.f === 3) { // glowing hot on the way down
+      } else if (m.f === 3) { // glowing hot on the way down
         if (dy < -0.2) { fx.emit('mist', x, y, z, j(1.5), j(1.5), j(1.5), 2 + Math.random() * 1.2, 4 + Math.random() * 3, 2.4, 0.5); const v = (len / Math.max(dt, 0.001)) * (0.75 + Math.random() * 0.2); fx.emit('fire', m.x - dx * 2.5 + j(1.8), m.y - dy * 2.5 + j(1.8), m.z - dz * 2.5 + j(1.8), dx * v, dy * v, dz * v, 1.7 + Math.random(), 0.16 + Math.random() * 0.2, 0.7, 0.85); }
-      } else if (m.f === 2) {
-        if (y > 0) fx.emit('smoke', x, y, z, j(5) - dx * 12, j(5) - dy * 12, j(5) - dz * 12, 2.2 + Math.random() * 1.6, 11 + Math.random() * 9, 3.6, 0.6);
-      } else if (m.f === 6) { // thinner, whiter smoke than the booster's
-        fx.emit('mist', x, y, z, j(2.5) - dx * 9, j(2.5) - dy * 9, j(2.5) - dz * 9, 1.1 + Math.random() * 0.8, 6 + Math.random() * 4, 2.4, 0.42);
-      } else if (m.f === 5) { // a roaring column of gas and steam under water
-        if (y < 0) fx.emit(Math.random() < 0.16 ? 'cloud' : 'bubble', x - dx * 5 + j(2.6), y - dy * 5 + j(2.6), z - dz * 5 + j(2.6), j(5) - dx * 9, 2 + j(5) - dy * 9, j(5) - dz * 9, 0.7 + Math.random() * 1.8, 3.2, 1.8, 0.6);
-      } else if (m.f === 3) fx.emit('smoke', x, y, z, j(1), j(1), j(1), 1.1, 2.4, 2.2, 0.13); // the jet engine leaves only haze
-      else fx.emit('bubble', x + j(m.b ? 3 : 4), y + j(m.b ? 3 : 5), z + j(m.b ? 3 : 4), j(5), 2, j(5), 0.7 + Math.random() * 1.3, 2.5, 0.6, 0.7);
-    }
-    if (m.f === 4 && m.y > -26) for (let i = len * 5; Math.random() < i; i--) { // the sheath of air it drags in with it
-      const k = Math.random();
-      fx.emit(i % 6 < 1 ? 'cloud' : 'bubble', q.x + (m.x - q.x) * k - dx * 5 + j(3), Math.min(-0.5, q.y + (m.y - q.y) * k - dy * 5 + j(3)), q.z + (m.z - q.z) * k - dz * 5 + j(3), dx * 9 + j(7), dy * 9 + 3 + j(5), dz * 9 + j(7), i % 6 < 1 ? 3 : 0.6 + Math.random() * 1.6, 3, 1.2, i % 6 < 1 ? 0.2 : 0.7);
+      } else fx.emit('bubble', x + j(3), y + j(3), z + j(3), j(5), 2, j(5), 0.7 + Math.random() * 1.3, 2.5, 0.6, 0.7);
     }
     if (m.f === 1) for (let i = dt * 160; Math.random() < i; i--) fx.emit('spray', m.x + j(1.5), m.y - 4 + j(8), m.z + j(1.5), j(3), 2, j(3), 0.7, 1.4, 0.8, 0.5); // water streaming off
     Object.assign(q, { x: m.x, y: m.y, z: m.z });
-    if (m.f === 2 || m.f === 5 || m.f === 6) { this.rocket.position.set(m.x - dx * 8, m.y - dy * 8, m.z - dz * 8); this.rocketOn = m.b ? 0.45 : 1; }
+    if (m.f === 2) { this.rocket.position.set(m.x - dx * 8, m.y - dy * 8, m.z - dz * 8); this.rocketOn = 0.45; }
   }
 
   // nd: 1 before its rocket lights, 2 running in its bubble
@@ -595,41 +565,6 @@ export class Stage {
     if (!o?.userData.tubeAt?.(e.g ?? 0, p, d)) { p.set(e.x, e.y, e.z); d.set(Math.sin(e.h) * Math.cos(ROCKETS.tilted), Math.sin(ROCKETS.tilted), -Math.cos(e.h) * Math.cos(ROCKETS.tilted)); }
     fx.puff(p, d); if (this.camera.position.distanceTo(p) < 160) this.shake = Math.max(this.shake, 0.12);
   }
-  // A canister in the air or sinking, or the destroyer's torpedo on its rocket (w). rf: 0 burning, 1 coasting, 2 sinking
-  drawRocket(m, dt, seen) {
-    const o = this.place('r' + m.i, m.w ? createSeaRocket : createCanister, m, seen), u = o.userData, big = m.w ? 2 : 1, fx = this.effects, cp = Math.cos(m.p), dx = Math.sin(m.h) * cp, dy = Math.sin(m.p), dz = -Math.cos(m.h) * cp, j = (k) => (Math.random() - 0.5) * k;
-    if (!u.last) { u.last = { x: m.x, y: m.y, z: m.z }; if (m.rf === 0) { fx.burst('smoke', 12, m.x - dx * 6, m.y - dy * 6, m.z - dz * 6, 10, 2, 2, { growth: 1.8, alpha: 0.4, spread: 1.2 }); } }
-    if (m.w) { u.animate(dt, m.rf); o.scale.setScalar(2.1); } else { u.size = Math.min(2.4, (u.size ?? 1) + dt * 1.1); o.scale.setScalar(u.size); }
-    const q = u.last, len = Math.min(120, Math.hypot(m.x - q.x, m.y - q.y, m.z - q.z));
-    u.trail += len / (m.rf === 0 ? 0.7 : m.rf === 1 ? 6 : 0.14);
-    const n = Math.min(160, Math.floor(u.trail)); u.trail -= Math.floor(u.trail);
-    for (let i = 0; i < n; i++) {
-      const k = (i + Math.random()) / n, back = (m.rf === 0 ? 10 : 3) * big, x = q.x + (m.x - q.x) * k - dx * back, y = q.y + (m.y - q.y) * k - dy * back, z = q.z + (m.z - q.z) * k - dz * back;
-      if (m.rf === 0) { if (y > 0) fx.emit('smoke', x, y, z, j(2.4) - dx * 10, j(2.4) - dy * 10, j(2.4) - dz * 10, (1.1 + Math.random() * 0.8) * big, 4.5 + Math.random() * 3, 2.1, 0.5); }
-      else if (m.rf === 1 && !m.w) break; // it has no motor, so it leaves nothing behind
-      else if (m.rf === 1) fx.emit('mist', x, y, z, j(0.6), j(0.6), j(0.6), 0.8, 1.4, 1.3, 0.14); // spent: only a wisp
-      else if (y < -0.5) fx.emit(i % 14 ? 'bubble' : 'cloud', x + j(1), y + j(1), z + j(1), j(2), 2 + j(2), j(2), i % 14 ? 0.35 + Math.random() * 0.8 : 1.4, 2.4 + Math.random() * 1.6, 0.7, i % 14 ? 0.65 : 0.25);
-    }
-    Object.assign(q, { x: m.x, y: m.y, z: m.z });
-  }
-
-  // An anti-missile missile. w: still under water
-  drawDart(m, dt, seen, size) {
-    const o = this.place('a' + m.i, createDart, m, seen), u = o.userData, fx = this.effects, cp = Math.cos(m.p), dx = Math.sin(m.h) * cp, dy = Math.sin(m.p), dz = -Math.cos(m.h) * cp;
-    if (!u.last) { u.last = { x: m.x, y: m.y, z: m.z }; if (m.w) { fx.burst('cloud', 14, m.x, m.y, m.z, 7, 3, 2, { growth: 1.7, up: 8, alpha: 0.35, spread: 1 }); fx.burst('bubble', 90, m.x, m.y, m.z, 9, 1, 3, { up: 12, alpha: 0.8, spread: 1.5 }); } }
-    u.animate(!m.w, dt, size);
-    const q = u.last, len = Math.min(140, Math.hypot(m.x - q.x, m.y - q.y, m.z - q.z)), j = (k) => (Math.random() - 0.5) * k;
-    u.trail += len / (m.w ? 0.35 : 0.45);
-    const n = Math.min(200, Math.floor(u.trail)); u.trail -= Math.floor(u.trail);
-    for (let i = 0; i < n; i++) {
-      const k = (i + Math.random()) / n, back = m.w ? 3 : 7, x = q.x + (m.x - q.x) * k - dx * back, y = q.y + (m.y - q.y) * k - dy * back, z = q.z + (m.z - q.z) * k - dz * back;
-      if (m.w) fx.emit('bubble', x + j(1.2), y + j(1.5), z + j(1.2), j(2.5), 2, j(2.5), 0.35 + Math.random() * 0.6, 2.2, 0.6, 0.7);
-      else if (y > 0) fx.emit('mist', x + j(0.5), y + j(0.5), z + j(0.5), j(0.9), j(0.9), j(0.9), 0.6 + Math.random() * 0.7, 3 + Math.random() * 3, 1.6, 0.5); // a thin white line in the sky
-    }
-    Object.assign(q, { x: m.x, y: m.y, z: m.z });
-    if (!m.w && !this.rocketOn) { this.rocket.position.set(m.x - dx * 4, m.y - dy * 4, m.z - dz * 4); this.rocketOn = 0.4; }
-  }
-
   // A radar plane or a helicopter. The rotor wash whitens the sea under a low one, and one that is hit trails fire
   drawAircraft(q, dt, seen) {
     const o = this.place('A' + q.i, q.ak ? createHeli : createPlane, q, seen), fx = this.effects, j = (k) => (Math.random() - 0.5) * k; o.visible = this.camera.position.y > -20 || q.y < 60;
@@ -645,12 +580,6 @@ export class Stage {
   }
   // A torpedo on its way down from a helicopter
   drawChute(c, dt, seen) { const o = this.place('p' + c.i, createLightTorpedo, c, seen), u = o.userData; u.open = c.op ? Math.min(1, (u.open ?? 0) + dt * 1.8) : 0; u.animate(dt, u.open); o.scale.setScalar(1.5); }
-  drawHellfire(m, dt, seen) {
-    const o = this.place('h' + m.i, createHellfire, m, seen), u = o.userData, fx = this.effects, c = Math.cos(m.p), d = [Math.sin(m.h) * c, Math.sin(m.p), -Math.cos(m.h) * c], q = (u.last ??= { x: m.x, y: m.y, z: m.z }), j = (k) => (Math.random() - 0.5) * k; o.scale.setScalar(1.6);
-    u.trail += Math.min(120, Math.hypot(m.x - q.x, m.y - q.y, m.z - q.z)) / 1.1; const n = Math.floor(u.trail); u.trail -= n;
-    for (let i = 0; i < n; i++) { const k = (i + Math.random()) / n, at = (a, e) => q[a] + (m[a] - q[a]) * k - e * 2; fx.emit('mist', at('x', d[0]) + j(0.4), at('y', d[1]) + j(0.4), at('z', d[2]) + j(0.4), j(0.8), j(0.8), j(0.8), 0.6 + Math.random() * 0.6, 2.5 + Math.random() * 2, 1.8, 0.5); }
-    fx.emit('glow', m.x - d[0] * 1.8, m.y - d[1] * 1.8, m.z - d[2] * 1.8, 0, 0, 0, 1.5 + Math.random(), 0.05, 0, 0.9); fx.emit('fire', m.x - d[0] * 2, m.y - d[1] * 2, m.z - d[2] * 2, 0, 0, 0, 0.7, 0.09, 1, 0.9); Object.assign(q, { x: m.x, y: m.y, z: m.z });
-  }
   drawBuoy(q, dt, seen) {
     const o = this.place('B' + q.i, createBuoy, q, seen); o.userData.animate(this.time, !!q.up, q.y > -1);
     if (q.y > -1) { o.position.y = waveHeight(q.x, q.z, this.time) * 0.9; o.rotation.set(Math.sin(this.time * 1.1 + q.i) * 0.16, 0, Math.sin(this.time * 0.9 + q.i * 2) * 0.18); } else if (Math.random() < dt * 40) this.effects.emit('bubble', q.x, q.y - 1.5, q.z, 0, 1, 0, 0.3 + Math.random() * 0.4, 3, 0.6, 0.6);
@@ -679,7 +608,7 @@ export class Stage {
   // A missile shot down in the air: what is left of it falls burning into the sea
   shotDown(e) {
     this.scatter(e, 13, 1.5, { x: Math.sin(e.h) * 1.6, y: 0.2, z: -Math.cos(e.h) * 1.6 }, 34);
-    for (const b of this.scraps.slice(-13)) b.burn = Math.random() < 0.7 ? 5 + Math.random() * 9 : 0;
+    for (const b of this.scraps.slice(-13)) b.burn = Math.random() < 0.5 ? 1.5 + Math.random() ** 2 * 9 : 0;
   }
 
   // Spent boosters tumble into the sea
@@ -820,13 +749,13 @@ export class Stage {
       for (const m of state.ml) {
         this.drawMissile(m, dt, seen);
       }
-      for (const m of state.an ?? []) this.drawDart(m, dt, seen);
-      for (const m of state.sa ?? []) this.drawDart(m, dt, seen, m.big ? 3.2 : 1.9);
+      for (const m of state.an ?? []) flyDart(this, m, dt, seen, 'anti');
+      for (const m of state.sa ?? []) flyDart(this, m, dt, seen, m.big ? 'shield' : 'sam', m.big ? 3.2 : 1.9);
       for (const q of state.ac ?? []) this.drawAircraft(q, dt, seen);
       for (const c of state.ch ?? []) this.drawChute(c, dt, seen);
-      for (const m of state.hf ?? []) this.drawHellfire(m, dt, seen);
+      for (const m of state.hf ?? []) flyHellfire(this, m, dt, seen);
       for (const q of state.by ?? []) { this.drawBuoy(q, dt, seen); if (q.o) this.drawTether(q, state.me, dt, seen); }
-      for (const m of state.rk ?? []) this.drawRocket(m, dt, seen);
+      for (const m of state.rk ?? []) flyRocket(this, m, dt, seen);
       for (const d of state.sd ?? []) this.drawDrone(d, dt, seen);
       for (const m of state.mn ?? []) if (m.l !== 1) this.drawMine(m, dt, seen);
       for (const b of state.bt ?? []) this.drawBait(b, dt, seen);
@@ -857,6 +786,7 @@ export class Stage {
     });
 
     this.fall(dt);
+    this.fireballs.update(dt); this.plumes.update();
     this.rocket.intensity = this.rocketOn ? 1500 * this.rocketOn * (0.8 + Math.random() * 0.4) : 0;
     this.rocketOn = 0;
     if (this.kill) this.killCamera(dt, this.kill);

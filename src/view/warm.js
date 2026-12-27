@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { createNeedle } from './needle.js';
 import { createSubmarine, createSail, createCanister } from './boat.js';
-import { createScrap, createTorpedo, createBooster, createMissile, createCapsule, createDart, createIcbm, createStage, createSeaRocket } from './submarine.js';
+import { createScrap, createTorpedo, createIcbm, createStage } from './submarine.js';
+import { createBooster, createMissile, createCapsule, createDart, createSeaRocket, createSalvoRocket } from './missiles.js';
 import { createDrone } from './drone.js';
 import { createPlane, createHeli, createBuoy, createLightTorpedo, createHellfire } from './aircraft.js';
 import { createShip, createWhale, createContainer } from './traffic.js';
@@ -43,7 +44,7 @@ export function createWarmUp({ renderer, scene, camera, ocean, effects, echoes, 
     spare.add(boat, half, storm); await pause();
     // A few at a time, so that the menu keeps moving
     for (const make of [
-      () => [createSeaRocket(), createCanister(), createIcbm('regular'), createIcbm('deep'), createSail(), createScrap(), createTorpedo(), createNeedle(), createBooster(), createMissile(), createCapsule(), createDart(), createDecoy(), createArray()],
+      () => [createSeaRocket(), createCanister(), createIcbm('regular'), createIcbm('deep'), createSail(), createScrap(), createTorpedo(), createNeedle(), createBooster(), createMissile('cruise'), createMissile('tomahawk'), createCapsule(), createCapsule('cap'), createCapsule('tube'), createSalvoRocket(), createDart('anti'), createDart('sam'), createDart('shield'), createDecoy(), createArray()],
       () => [hurtShip()], warships, () => [createContainer(), createTowed(), createBait(), createTether(), createPlane(), createHeli(), createLightTorpedo(), createHellfire(), createBuoy(), createWhale()],
       () => [...effects.samples(), ...echoes.samples(), ...survey.samples(), createDrone(), createMine()],
     ]) { spare.add(...make(), new THREE.Group()); await pause(); }
