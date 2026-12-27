@@ -13,6 +13,8 @@ A 3D multiplayer submarine hunt for 2 to 4 players, in the browser. Everyone com
 
 **Practise alone** gives you weapons that refill and three enemies that fight back with torpedoes, missiles, mines and decoys. Each has its own kind of captain, picked at random: a hunter closes in, a hider waits on the sea floor, a missile captain keeps its distance and a trapper lays mines. A sunk enemy is replaced after a few seconds.
 
+The game remembers how you last hosted: standard or custom, the map, the rounds and everything else you chose. **Reset to defaults** in the room starts afresh.
+
 The host's browser runs the match, so the host has to keep the tab open. If the host leaves, the match ends.
 
 | Key | Action |
