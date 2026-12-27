@@ -145,7 +145,7 @@ export function createCapsule(part) {
   const k = kit('capsule', buildCapsule), g = new THREE.Group();
   if (part !== 'tube') mesh(k.cap, k.skin, g); if (part !== 'cap') { mesh(k.tube, k.skin, g); mesh(k.fixed, k.bare, g); } if (part) mesh(part === 'cap' ? k.inCap : k.inTube, k.bare, g);
   g.rotation.order = 'YXZ'; g.scale.setScalar(1.25); let out = 0;
-  g.userData.animate = part ? null : (dt) => { out += dt; g.scale.setScalar(0.92 + 0.33 * Math.min(1, Math.max(0, (out - 0.8) / 0.8))); }; // a tight fit in the torpedo tube, over life size once it is out
+  g.userData.animate = part ? null : (dt) => { out += dt; g.scale.setScalar(0.88 + 0.37 * Math.min(1, Math.max(0, (out - 0.8) / 0.8))); }; // a tight fit in the torpedo tube, over life size once it is out
   return g;
 }
 
