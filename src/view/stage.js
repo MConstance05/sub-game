@@ -153,7 +153,7 @@ export class Stage {
     for (const b of this.flotsam) this.scene.remove(b.o);
     this.flotsam = []; this.streams = []; this.volleys = []; this.bursts = [];
     for (const a of this.adrift) this.discard(a.o);
-    this.adrift = []; this.debris = []; this.scraps = []; this.gone.clear(); this.scan = this.fly = this.kill = this.chase = this.chaseFrom = this.scanFrom = this.killFrom = this.chaseEnd = null; this.shake = this.rocketOn = this.nextChirp = 0;
+    this.adrift = []; this.debris = []; this.scraps = []; this.gone.clear(); this.scan = this.fly = this.kill = this.chase = this.chaseFrom = this.scanFrom = this.killFrom = this.chaseEnd = this.plain = null; this.shake = this.rocketOn = this.nextChirp = 0;
     this.effects.clear(); this.clearDots(); this.waterline.clear(); this.side = 0;
     this.focusReady = false;
   }
@@ -836,11 +836,14 @@ export class Stage {
     this.fireballs.update(dt); this.plumes.update();
     this.rocket.intensity = this.rocketOn ? 1500 * this.rocketOn * (0.8 + Math.random() * 0.4) : 0;
     this.rocketOn = 0;
+    if (this.plain) this.camera.position.copy(this.plain); // where the view was before it was turned, which is what these views go on from
     if (this.kill) this.killCamera(dt, this.kill);
     else if (this.scan) this.droneCamera(dt, this.scan, state.me);
     else if (this.fly) flyCamera(this, dt, this.fly);
     else if (this.chase?.mine) { this.chaseFrom = null; this.mineCamera(this.chase); } else if (this.chase) this.chaseCamera(dt, this.chase);
     else if (camTarget) { this.chaseFrom = null; this.moveCamera(dt, this.lifted(camTarget)); }
+    const about = this.kill ? { ...(this.kill.prey ?? this.kill.last), over: true, look: this.kill.look } : !this.scan && !this.fly && !this.focusAir && this.chase && !this.chase.mine ? { x: this.chase.x, y: this.chase.f === undefined || this.chase.f === 4 || this.chase.f === 5 ? this.chase.y : Math.max(0, this.chase.y), z: this.chase.z, over: this.chase.over, look: this.chase.turn } : null;
+    this.plain = about?.look ? (this.plain ?? new THREE.Vector3()).copy(this.camera.position) : null; if (about?.look) this.swing(about, about.look);
     this.eyeAt = camTarget;
     const ride = this.kill ? !this.kill.over && this.kill.last : this.chase && !this.chase.over && !this.chase.mine && this.chase;
     if (ride && ride.y < 0 && !ride.dp && this.time > (this.nextChirp ?? 0)) { // the torpedo's own seeker lights its way
@@ -914,7 +917,7 @@ export class Stage {
     const off = (this.tmp2 ??= new THREE.Vector3()), look = (this.tmp6 ??= new THREE.Vector3());
     if (t.nk && t.over && this.deepNuke.of(t)) { this.deepCamera(dt, t, sin, cos); return; } this.chaseEnd = null;
     const back = t.over ? 60 : t.nd ? 30 : t.nk ? 17 : 15, side = t.nd ? 7 : 3.6, want = off.set(-sin * cp * back + cos * side, (t.nd ? 7 : 3.8) - dy * back + (t.over ? 9 : 0), cos * cp * back + sin * side);
-    if (this.chaseFrom?.id !== t.i) { this.chaseFrom = { id: t.i }; this.chaseAt = want.clone(); }
+    if (this.chaseFrom?.id !== t.i || this.chaseFrom.x !== undefined) { this.chaseFrom = { id: t.i }; this.chaseAt = want.clone(); }
     this.chaseAt.lerp(want, 1 - Math.exp(-dt * (t.over ? 1.6 : 3.2)));
     cam.position.set(t.x, t.y, t.z).add(this.chaseAt);
     cam.position.y = Math.max(Math.min(cam.position.y, -2.5), this.terrain.heightAt(cam.position.x, cam.position.z) + 2.5);
@@ -936,6 +939,17 @@ export class Stage {
     cam.lookAt(m.x, m.y + 1.5, m.z); this.focusReady = false;
   }
 
+  // The mouse turns the view round whatever is being followed, from the place that the view has chosen for itself, and the wheel sets how far off it is
+  swing(o, l) {
+    if (!l.yaw && !l.pitch && l.dist === 1) return;
+    const cam = this.camera, p = cam.position, d = (this.tmp7 ??= new THREE.Vector3()), mid = (this.tmp8 ??= new THREE.Vector3()), T = this.terrain, sea = () => waveHeight(p.x, p.z, this.time), wet = p.y < sea();
+    cam.getWorldDirection(d); const r = Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z); mid.copy(p).addScaledVector(d, r); if (!o.over) mid.lerp(o, Math.min(1, (Math.abs(l.yaw) + Math.abs(l.pitch)) * 1.2)); // the more it is turned, the nearer the middle the weapon is
+    const up = Math.asin(clamp(d.y, -1, 1)), pitch = clamp(up + l.pitch, Math.min(up, -1.45), Math.max(up, 1.2)), yaw = Math.atan2(d.x, -d.z) + l.yaw, cp = Math.cos(pitch); l.pitch = pitch - up;
+    d.set(Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp); let far = Math.min(r * l.dist, Math.max(r, 1500));
+    for (let k = 0; k < 10 && mid.y - d.y * far < T.heightAt(mid.x - d.x * far, mid.z - d.z * far) + 4; k++) far *= 0.87; // nearer, rather than through a hill
+    p.copy(mid).addScaledVector(d, -far); p.y = wet ? Math.min(p.y, sea() - 2.5) : Math.max(p.y, sea() + 3); p.y = Math.max(p.y, T.heightAt(p.x, p.z) + 3); cam.lookAt(mid);
+  }
+
   chaseCamera(dt, m) {
     if (m.look && m.y > 0) { this.chaseFrom = null; this.airCamera(dt, m); return; } this.focusAir = false;
     if (m.f === undefined || (m.k && (m.f === 0 || m.f === 5))) { this.rideCamera(dt, m); return; } // with a Tomahawk until it surfaces
@@ -946,12 +960,13 @@ export class Stage {
     }
     const c = this.chaseFrom, off = this.chaseAt, want = (this.tmp2 ??= new THREE.Vector3());
     if (m.dp && m.f === 4) { this.deepCamera(dt, m, sin, cos); return; }
-    const wet = m.f === 4, ty = wet ? m.y : Math.max(0, m.y);
+    const wet = m.f === 4, ty = wet ? m.y : Math.max(0, m.y); if (c.f !== m.f) { c.since = c.f === undefined ? 9 : 0; c.f = m.f; } c.since += dt;
+    const soft = clamp(c.since / (wet ? 0.35 : 1.1), 0, 1) ** 2, by = (rate) => 1 - Math.exp(-dt * rate * soft); // each stage of the flight takes the view over gently
     if (m.sk && m.hy && m.y > ORBITAL.high - 1300) { const h = (c.held ??= { x: m.x + off.x, y: m.y + off.y, z: m.z + off.z }); off.set(h.x - m.x, h.y - m.y, h.z - m.z); } // at the orbital ship it goes on alone, and the camera sees it strike, or be stopped, from there
-    else if (m.hy && m.f !== 4 && (m.f === 3 || m.y > 45)) { hyperView(m, off, dt); this.chaseEnd = null; } else if (m.f < 3) { want.set(c.x - m.x, c.y - ty, c.z - m.z).clampLength(0, m.b ? 190 : 130); off.lerp(want, 1 - Math.exp(-dt * 20)); } else if (m.f === 3 || m.f === 6) { const cp = Math.cos(m.p); const far = m.wide ?? (m.over ? (m.b ? 40 : 3) : m.b ? 1.5 : 1); want.set((-sin * cp * 30 + cos * 9) * far, m.over && m.b ? 95 : 7 * far - Math.sin(m.p) * 24, (cos * cp * 30 + sin * 9) * far); off.lerp(want, 1 - Math.exp(-dt * (m.quick || (m.b && m.over) ? 4 : 1.7))); this.chaseEnd = null; } else {
+    else if (m.hy && m.f !== 4 && (m.f === 3 || m.y > 45)) { hyperView(m, off, dt); this.chaseEnd = null; } else if (m.f < 3) { want.set(c.x - m.x, c.y - ty, c.z - m.z).clampLength(0, m.b ? 190 : 130); off.lerp(want, 1 - Math.exp(-dt * 20)); } else if (m.f === 3 || m.f === 6) { const cp = Math.cos(m.p); const far = m.wide ?? (m.over ? (m.b ? 40 : 3) : m.b ? 1.5 : 1); want.set((-sin * cp * 30 + cos * 9) * far, m.over && m.b ? 95 : 7 * far - Math.sin(m.p) * 24, (cos * cp * 30 + sin * 9) * far); off.lerp(want, by(m.quick || (m.b && m.over) ? 4 : 1.7)); this.chaseEnd = null; } else {
       // into the water after it, then off to one side to see it curve down and go off
       this.chaseEnd ??= { x: m.x - sin * 34 + cos * 62, z: m.z + cos * 34 + sin * 62 };
-      want.set(this.chaseEnd.x - m.x, Math.min(-9, m.y * 0.6) - ty, this.chaseEnd.z - m.z); off.lerp(want, 1 - Math.exp(-dt * 4));
+      want.set(this.chaseEnd.x - m.x, Math.min(-9, m.y * 0.6) - ty, this.chaseEnd.z - m.z); off.lerp(want, by(4));
     }
     cam.position.set(m.x + off.x, ty + off.y, m.z + off.z);
     cam.position.y = Math.max(cam.position.y, this.terrain.heightAt(cam.position.x, cam.position.z) + (m.wide ? 26 : 5), wet ? -1e3 : waveHeight(cam.position.x, cam.position.z, this.time) + 3.5);

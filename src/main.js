@@ -1220,7 +1220,7 @@ const KEYS = {
     // Newest first, then the next older one, then back to the submarine
     const mine = nextWeapon();
     if (!mine) { if (play.chase) play.chase = null; else refuse('You have no weapon to watch'); return; }
-    play.chase = { id: mine.i, last: mine, at: performance.now(), missile: mine.f !== undefined, anti: mine.w !== undefined, air: mine.ak !== undefined, rank: rank(mine), mine: !!mine.l, look: mine.ak !== undefined ? { yaw: -0.29, pitch: -0.23, dist: 1 } : null };
+    play.chase = { id: mine.i, last: mine, at: performance.now(), missile: mine.f !== undefined, anti: mine.w !== undefined, air: mine.ak !== undefined, rank: rank(mine), mine: !!mine.l, look: mine.l ? null : mine.ak !== undefined ? { yaw: -0.29, pitch: -0.23, dist: 1 } : { yaw: 0, pitch: 0, dist: 1 } };
     if (mine.l) stage.view.pitch = -0.12; play.watched = true;
   },
   ArrowLeft: () => watchNext(-1), ArrowRight: () => watchNext(1),
@@ -1321,11 +1321,11 @@ window.addEventListener('mousemove', (e) => {
   if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return; // some browsers report a jump on lock
   if (hud.bigMap && interp.latest?.me?.alive) { hud[e.buttons & 4 ? 'dragMap' : 'pointMap'](e.movementX * settings.sensitivity, e.movementY * settings.sensitivity); return; }
   const v = stage.view, k = 0.0021 * settings.sensitivity * (1 - v.zoom * 0.68);
-  if (play.chase?.look && !play.kill) { const l = play.chase.look; l.yaw = wrapAngle(l.yaw + e.movementX * k); l.pitch = clamp(l.pitch - e.movementY * k, -1.45, 1.2); return; } // round the aircraft you are watching
+  const l = (play.kill ?? play.chase)?.look; if (l) { l.yaw = wrapAngle(l.yaw + e.movementX * k); l.pitch = clamp(l.pitch - e.movementY * k, -1.45, 1.2); return; } // round whatever you are watching
   v.yaw = wrapAngle(v.yaw + e.movementX * k);
   v.pitch = clamp(v.pitch - e.movementY * k, -1.35, 0.9);
 });
-window.addEventListener('wheel', (e) => { if (!playing()) return; if (hud.bigMap) { hud.zoomMap(e.deltaY * (e.deltaMode === 1 ? 33 : 1)); return; } if (play.chase?.look) { play.chase.look.dist = clamp(play.chase.look.dist * Math.exp(e.deltaY * 0.0009), 0.6, 4); return; } stage.view.dist = clamp(stage.view.dist * Math.exp(e.deltaY * 0.0009), 75, 330); }, { passive: true });
+window.addEventListener('wheel', (e) => { if (!playing()) return; if (hud.bigMap) { hud.zoomMap(e.deltaY * (e.deltaMode === 1 ? 33 : 1)); return; } const l = (play.kill ?? play.chase)?.look; if (l) { l.dist = clamp(l.dist * Math.exp(e.deltaY * 0.0009), 0.6, 4); return; } stage.view.dist = clamp(stage.view.dist * Math.exp(e.deltaY * 0.0009), 75, 330); }, { passive: true });
 window.addEventListener('resize', () => { stage.resize(); hud.resize(); });
 window.addEventListener('beforeunload', (e) => { if (cursorFree || (session?.isHost && !session.alone && lobby?.players.length > 1)) e.preventDefault(); }); // with Ctrl held, W would close the game
 window.addEventListener('pagehide', () => { if (session?.isHost) session.close(); });
@@ -1441,7 +1441,7 @@ function gameFrame(dt, t) {
   if (pilot) target.set(pilot.x, pilot.y, pilot.z);
   // Kill cam: ride with a torpedo that is about to sink its target, live. A miss or a decoy ends it.
   const shot = me?.alive && [...s.tp, ...s.ml].find((q) => q.o && q.ks && q.i !== play.skipped);
-  if (shot && (!play.kill || play.kill.id === shot.i || play.kill.over)) play.kill = { id: shot.i, target: shot.ks, last: shot, at: t, missile: shot.f !== undefined, prey: play.kill?.id === shot.i ? play.kill.prey : null, preyH: play.kill?.id === shot.i ? play.kill.preyH : undefined };
+  if (shot && (!play.kill || play.kill.id === shot.i || play.kill.over)) play.kill = { look: play.kill?.id === shot.i ? play.kill.look : (play.chase?.id === shot.i && play.chase.look) || { yaw: 0, pitch: 0, dist: 1 }, id: shot.i, target: shot.ks, last: shot, at: t, missile: shot.f !== undefined, prey: play.kill?.id === shot.i ? play.kill.prey : null, preyH: play.kill?.id === shot.i ? play.kill.preyH : undefined };
   else if (play.kill) {
     if (play.sunk.has(play.kill.target)) { if (!play.kill.over) Object.assign(play.kill, { over: true, at: t }); if (t - play.kill.at > 8000) play.kill = null; } else if (t - play.kill.at > 250) play.kill = null;
   }
@@ -1449,7 +1449,7 @@ function gameFrame(dt, t) {
     const m = (play.chase.mine ? s?.mn : play.chase.missile ? s?.ml : play.chase.anti ? s && [...s.an, ...s.sa] : play.chase.air ? s?.ac : s?.tp)?.find((q) => q.i === play.chase.id);
     if (m) Object.assign(play.chase, { last: m, at: t }); else if (t - play.chase.at > (play.chase.last.dp ? ((stage.deepNuke.of(play.chase.last)?.surfacing ?? 6) + 14) * 1000 : play.chase.last.b ? 14000 : play.chase.last.nk && stage.deepNuke.of(play.chase.last) ? (stage.deepNuke.of(play.chase.last).surfacing + 11) * 1000 : 2600)) play.chase = null; // stay for the impact
   }
-  stage.chase = play.chase && { ...play.chase.last, ...(play.chase.mine ? { mine: true, over: play.chase.at !== t } : play.chase.air ? { f: 3, p: 0, look: play.chase.look, wide: play.chase.last.ak === 2 ? 1.5 : play.chase.last.ak ? 1.3 : 2.6, over: play.chase.at !== t } : play.chase.missile || play.chase.anti ? (play.chase.at === t ? (play.chase.anti ? { f: play.chase.last.w ? 0 : 3, quick: true } : {}) : play.chase.last.dp ? { f: 4, over: true } : play.chase.last.y > 12 || play.chase.last.b ? { f: 3, over: true } : { f: 4 }) : { over: play.chase.at !== t }) };
+  stage.chase = play.chase && { ...play.chase.last, ...(!play.chase.air && { turn: play.chase.look }), ...(play.chase.mine ? { mine: true, over: play.chase.at !== t } : play.chase.air ? { f: 3, p: 0, look: play.chase.look, wide: play.chase.last.ak === 2 ? 1.5 : play.chase.last.ak ? 1.3 : 2.6, over: play.chase.at !== t } : play.chase.missile || play.chase.anti ? (play.chase.at === t ? (play.chase.anti ? { f: play.chase.last.w ? 0 : 3, quick: true } : {}) : play.chase.last.dp ? { f: 4, over: true } : play.chase.last.y > 12 || play.chase.last.b ? { f: 3, over: true } : { f: 4 }) : { over: play.chase.at !== t }) };
   const prey = play.kill && s.c.find((c) => c.k === play.kill.target && c.l === 2);
   if (prey) Object.assign(play.kill, { prey: { x: prey.x, y: prey.y, z: prey.z }, preyH: prey.h });
   stage.kill = play.kill;

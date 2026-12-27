@@ -6,9 +6,10 @@ export const DELAY = 0.11;
 const mix = (a, b, t) => a + (b - a) * t;
 const mixAngle = (a, b, t) => a + wrapAngle(b - a) * t;
 
+// `f` is the stage that a weapon has got to, a number that means nothing halfway: mixed, it made the view and the flames jump
 function blend(a, b, t) {
   const o = { ...b };
-  for (const k of ['x', 'y', 'z', 'v', 'vy', 'rud', 'age', 'f']) if (a[k] !== undefined && b[k] !== undefined) o[k] = mix(a[k], b[k], t);
+  for (const k of ['x', 'y', 'z', 'v', 'vy', 'rud', 'age']) if (a[k] !== undefined && b[k] !== undefined) o[k] = mix(a[k], b[k], t);
   for (const k of ['h', 'p', 'r']) if (a[k] !== undefined && b[k] !== undefined) o[k] = mixAngle(a[k], b[k], t);
   blendDoors(a, b, t, o);
   return o;
