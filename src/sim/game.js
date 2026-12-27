@@ -5,6 +5,7 @@ import {
   noiseLevel, clamp, wrapAngle, bearingTo,
   QUIET, ROCKETS, WIRE, TRAFFIC, NEEDLE, ARRAY, LISTEN, LOADS, RACKS, fitRacks, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
 } from './constants.js';
+import { waveField, wayTo, merged } from './waves.js';
 import { startTraffic, moveTraffic, identify, shipAt, shipSeen, afloat, trafficHeard } from './traffic.js';
 import { pilotInput, flownBy, spotted } from './pilot.js';
 import { airKit, airAction, moveAir, blastAir, nukeAir, airSeen, fireSam } from './air.js';
@@ -56,7 +57,7 @@ export class Game {
     this.subs = new Map();
     this.torpedoes = [];
     this.missiles = [];
-    this.tides = []; this.greats = [];
+    this.tides = []; this.greats = []; this.eased = new Map();
     this.blasts = []; // the nuclear blasts whose clouds still stand, for anybody who comes back into the round
     this.rockets = []; this.antis = [];
     this.decoys = [];
@@ -378,9 +379,9 @@ export class Game {
   }
   // The wave lifts, rolls and carries along whoever is near the surface as it goes by
   ride(s, w, dt) {
-    const dx = s.x - w.x, dz = s.z - w.z, r = Math.hypot(dx, dz) || 1, k = clamp(tideAt(r, w.age, w.size) / TIDE.high, 0, 1.3) * clamp(1 + s.y / TIDE.deep, 0, 1);
+    const o = this.wayOf(w, s), r = o.r, X = o.x, Z = o.z, k = this.sway(s, w, o) * (this.eased.get(s.id) ?? 1);
     if (k < 0.01) return;
-    const away = Math.atan2(dx, -dz) - s.hdg, x = s.x + (dx / r) * k * TIDE.push * dt, z = s.z + (dz / r) * k * TIDE.push * dt;
+    const away = Math.atan2(X, -Z) - s.hdg, x = s.x + X * k * TIDE.push * dt, z = s.z + Z * k * TIDE.push * dt;
     if (!this.touches(x, s.y, z, s.hdg, s.pitch) && Math.hypot(x, z) < WORLD.hardRadius) { s.x = x; s.z = z; }
     if (r <= TIDE.near && TIDE.from + TIDE.speed * w.age >= r && !w.hit.has(s.id)) { // the crest breaks over it once
       w.hit.add(s.id);
@@ -390,15 +391,26 @@ export class Game {
     s.roll += Math.sin(away) * k * TIDE.roll * dt * 2.4; s.pitch += Math.cos(away) * k * 0.3 * dt;
   }
 
+  // The way a wave took to get to something, round the islands (waves.js)
+  wayOf(w, s) { return wayTo(w.field, w.x, w.z, s.x, s.z); }
+  // How hard it rocks a boat there, 0 to 1.3
+  sway(s, w, o = this.wayOf(w, s)) { return w.great ? deepWaveAt(o.r, w.age) * o.k * clamp(1 + s.y / DEEPWAVE.deep, 0, 1) : clamp((tideAt(o.r, w.age, w.size) * o.k) / TIDE.high, 0, 1.3) * clamp(1 + s.y / TIDE.deep, 0, 1); }
+  // Where waves run into each other they do not simply add up, see merged(). Says for each boat how much of their sum is left
+  meet() {
+    this.eased.clear(); const all = [...this.tides, ...this.greats]; for (const w of all) if (w.field === undefined) w.field = waveField(this.terrain, w.x, w.z);
+    { const wait = all.filter((w) => w.field && !w.field.done); for (const w of wait.slice(0, Math.ceil(wait.length / 3))) w.field.step(4000); } // well before the wave gets anywhere
+    if (all.length < 2) return;
+    for (const s of this.boats()) { if (!s.alive) continue; let most = 0, sum = 0; for (const w of all) { const k = this.sway(s, w); sum += k; most = Math.max(most, k); } if (sum > most) this.eased.set(s.id, merged(most, sum) / sum); }
+  }
   // The same for the great wave from a deep blast, which is slower and heavier
   rideGreat(s, w, dt) {
-    const W = DEEPWAVE, dx = s.x - w.x, dz = s.z - w.z, r = Math.hypot(dx, dz) || 1;
+    const W = DEEPWAVE, o = this.wayOf(w, s), r = o.r, X = o.x, Z = o.z;
     if (r <= W.near && W.from + W.speed * w.age >= r && !w.hit.has(s.id)) {
       w.hit.add(s.id); const damage = s.id !== w.by && this.sameSide(s.id, w.by) ? 0 : tideDamage(r, -s.y);
       if (damage >= 1) this.strike(s, damage, w.by, 'tide', 0);
     }
-    const k = deepWaveAt(r, w.age) * clamp(1 + s.y / W.deep, 0, 1); if (k < 0.01) return;
-    const away = Math.atan2(dx, -dz) - s.hdg, x = s.x + (dx / r) * k * W.push * dt, z = s.z + (dz / r) * k * W.push * dt;
+    const k = deepWaveAt(r, w.age) * o.k * clamp(1 + s.y / W.deep, 0, 1) * (this.eased.get(s.id) ?? 1); if (k < 0.01) return;
+    const away = Math.atan2(X, -Z) - s.hdg, x = s.x + X * k * W.push * dt, z = s.z + Z * k * W.push * dt;
     if (!this.touches(x, s.y, z, s.hdg, s.pitch) && Math.hypot(x, z) < WORLD.hardRadius) { s.x = x; s.z = z; }
     s.roll += Math.sin(away) * k * W.roll * dt * 2.4; s.pitch += Math.cos(away) * k * 0.14 * dt;
   }
@@ -408,7 +420,7 @@ export class Game {
     for (const s of this.boats()) if (s.alive) this.rideGreat(s, w, dt);
     for (const q of this.traffic) {
       if (q.kind !== 'ship' || q.lost || q.down || w.hit.has(q)) continue;
-      const r = Math.hypot(q.x - w.x, q.z - w.z); if (r > W.near || W.from + W.speed * w.age < r) continue;
+      const r = this.wayOf(w, q).r; if (r > W.near || W.from + W.speed * w.age < r) continue;
       w.hit.add(q); if (!(q.cid && q.cid !== w.by && this.sameSide(q.cid, w.by))) waveHit(this, q, shipWaveDamage(r), w.by);
     }
   }
@@ -422,7 +434,7 @@ export class Game {
     m.dead = true; m.y = m.to;
     const at = { x: m.x, y: m.y, z: m.z }, felt = (o) => { const d = deepDamage(Math.hypot(o.x - m.x, o.y - m.y, o.z - m.z), -o.y); return d > 0 && this.terrain.lineBlocked(m.x, m.y, m.z, o.x, o.y, o.z) ? d * DEEPNUKE.shade : d; };
     this.emit({ e: 'boom', k: 'deep', n: this.blastNo(m, 1), x: r1(m.x), y: r1(m.y), z: r1(m.z) });
-    this.greats.push({ x: m.x, z: m.z, age: -surfacesAfter(m.y, this.terrain.heightAt(m.x, m.z)), by: m.owner, hit: new Set() });
+    this.greats.push({ great: true, x: m.x, z: m.z, age: -surfacesAfter(m.y, this.terrain.heightAt(m.x, m.z)), by: m.owner, hit: new Set() });
     for (const d of this.drones) if (felt(d) > 15) this.endDrone(d, 'wrecked');
     for (const q of this.mines) if (!q.dead && felt(q) > 15) { this.endMine(q); this.emit({ e: 'mineEnd', own: q.owner, x: r1(q.x), y: r1(q.y), z: r1(q.z) }, [q.owner, ...q.known.keys()]); }
     for (const q of this.traffic) if (q.kind === 'ship' && !q.down && !(q.cid && q.cid !== m.owner && this.sameSide(q.cid, m.owner)) && Math.hypot(q.x - m.x, q.z - m.z) < DEEPNUKE.core && m.y > -DEEPNUKE.core) wreckShip(this, q, m.owner); // only over shallow water
@@ -822,6 +834,7 @@ export class Game {
       if (s.target && s.alive) { command(this, s, dt); s.orderY = Math.max(s.orderY, 25 - crushDepthOf(s.hull)); } // no captain goes deeper than the hull can stand
       if (s.ship) follow(this, s, dt); else this.moveSub(s, dt);
     }
+    if (this.tides.length || this.greats.length) this.meet();
     for (const w of this.tides) { w.age += dt; for (const s of this.boats()) if (s.alive) this.ride(s, w, dt); }
     if (this.tides.length) this.tides = this.tides.filter((w) => w.age * TIDE.speed < TIDE.reach * (w.size ?? 1));
     for (const w of this.greats) this.moveGreat(w, dt);

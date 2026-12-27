@@ -5,7 +5,7 @@ import { createTowed, createBait, createTether } from './guards.js';
 import { SUB, ROCKETS, HELI, WARSHIP, TOMAHAWK, MISSILE, clamp, wrapAngle, TIDE, tideAt } from '../sim/constants.js';
 import { daytime } from './day.js';
 import { createTracers, GUNS } from './tracers.js';
-import { daylight, shared, SUN, waveHeight, createSky, createOcean, createSnow, createShafts, greatAt, GREAT } from './water.js';
+import { daylight, shared, SUN, waveHeight, createSky, createOcean, createSnow, createShafts, greatAt, rolling, waves, crestOf, wayOf, landfalls, startTide, useTerrain, moveWaves, drawWaves, GREAT } from './water.js';
 import { createSeabed } from './seabed.js';
 import { hullPoint } from './hull.js';
 import { PODS, podAt, muzzle } from '../sim/pods.js';
@@ -47,7 +47,7 @@ const SALVO = WARSHIP.salvo;
 const STILL = { h: 0, x: 0, y: 0, z: 0 };
 export class Stage {
   constructor(canvas, terrain) {
-    this.terrain = terrain;
+    this.terrain = terrain; useTerrain(terrain);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.debug.checkShaderErrors = !!(import.meta.env.DEV || import.meta.env.VITE_DEBUG); // asking makes the game wait for the graphics card
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -192,7 +192,7 @@ export class Stage {
 
   // The great wave from a deep blast lifts what is near the surface with it, and less the deeper it is. h: how high the sea itself stands there
   greatLift(x, y, z) {
-    if (shared.uGreat.value.w <= 0) return STILL; const g = greatAt(x, z, this.time), k = clamp(1 + y / 90, 0, 1);
+    if (!rolling()) return STILL; const g = greatAt(x, z, this.time), k = clamp(1 + y / 90, 0, 1);
     return { h: g.h, x: g.x * g.push * 0.5 * k, y: g.h * k, z: g.z * g.push * 0.5 * k };
   }
 
@@ -886,7 +886,7 @@ export class Stage {
 
   // Where the view is centred, once the great wave has had its way with the boat or ship there
   lifted(t, me) {
-    const s = me?.wd && this.objects.get('q' + me.wd.i)?.userData.sea?.o; if (!s && shared.uGreat.value.w <= 0) return t;
+    const s = me?.wd && this.objects.get('q' + me.wd.i)?.userData.sea?.o; if (!s && !rolling()) return t;
     const g = s ? { x: s.dx, y: s.y, z: s.dz } : this.greatLift(t.x, t.y, t.z); return (this.tmp16 ??= new THREE.Vector3()).set(t.x + g.x, t.y + g.y, t.z + g.z);
   }
 
@@ -991,7 +991,7 @@ export class Stage {
   catchUp(list, now) {
     for (const b of list ?? []) {
       if (this.blasts.has(b.i)) continue; this.blasts.add(b.i); const age = Math.max(0, now - b.at);
-      if (b.d) { if (age < 60) this.deepNuke.start(b.x, b.y, b.z, age); } else this.effects.cloudAt(b.x, b.y, b.z, age);
+      if (b.d) { if (age < 60) this.deepNuke.start(b.x, b.y, b.z, age); } else { this.effects.cloudAt(b.x, b.y, b.z, age); if (b.y < 1 && TIDE.from + TIDE.speed * age < TIDE.reach) startTide(b.x, b.z, 1, age); }
     }
   }
 
@@ -1116,23 +1116,29 @@ export class Stage {
     this.sonar.show(under); this.survey.show(under); this.echoes.show(under);
   }
 
-  // The moment a tidal wave goes over the camera, or past the boat it follows
+  // The moment a wave goes over the camera, or past the boat it follows
   surf(dt) {
-    const G = shared.uGreat.value; if (G.w > 0) { // the great wave is slower, and far wider
-      const c = this.camera.position, R = GREAT.from + GREAT.speed * (this.time - G.z), gap = Math.hypot(c.x - G.x, c.z - G.y) - R, k = Math.exp(-R / 1000) * clamp(1 + c.y / 90, 0, 1);
-      if (this.greatWas > 150 && gap <= 150) this.onTide?.(k); this.greatWas = gap; this.shake = Math.max(this.shake, 0.4 * k * Math.exp(-((gap / 120) ** 2)));
-    } else this.greatWas = null;
-    const T = shared.uTide.value, age = this.time - T.z, c = this.camera.position;
-    if (this.time >= T.w || age <= 0) { this.tideWas = null; return; }
-    const gap = Math.hypot(c.x - T.x, c.z - T.y) - TIDE.from - TIDE.speed * age;
-    if (this.tideWas > 90 && gap <= 90) this.onTide?.(Math.exp(-(TIDE.from + TIDE.speed * age) / (1100 * shared.uTideSize.value)) * clamp(1 + c.y / 70, 0, 1));
-    this.tideWas = gap;
-    const k = Math.exp(-((gap / 70) ** 2)) * clamp(1 + c.y / 60, 0, 1); if (k > 0.05) this.shake = Math.max(this.shake, k * 0.7);
-    // Spray torn off the crest, near enough to see
-    const R = TIDE.from + TIDE.speed * age, mid = Math.atan2(c.x - T.x, c.z - T.y), h = tideAt(R, age, shared.uTideSize.value);
-    if (!this.under && h > 3) for (let i = dt * 1100; Math.random() < i; i--) {
-      const a = mid + (Math.random() - 0.5) * Math.min(6.28, 1500 / R), r = R - 12 + Math.random() * 14;
-      this.effects.emit('mist', T.x + Math.sin(a) * r, h * (0.7 + Math.random() * 0.35), T.y + Math.cos(a) * r, Math.sin(a) * 40, 3 + Math.random() * 9, Math.cos(a) * 40, 3 + Math.random() ** 2 * 11, 1 + Math.random() * 1.8, 1.2, 0.3);
+    const c = this.camera.position; moveWaves(this.time);
+    for (const w of waves()) {
+      const age = this.time - w.t0; if (age <= 0 || this.time > w.end) continue; const R = crestOf(w, this.time), o = wayOf(w, c.x, c.z), gap = o.r - R, left = o.k, was = w.gap; w.gap = gap;
+      // It bursts against the rocks: water thrown up all along the shore as the crest gets there
+      if (!this.under) for (const [, x, z, k, ox, oz] of landfalls(w, R)) {
+        const H = k * (w.size ? tideAt(R, age, w.size) : GREAT.high * Math.exp(-Math.max(0, R - 230) / 1000)); if (H < 2.5 || Math.hypot(x - c.x, z - c.z) > 2400) continue; const up = Math.sqrt(19.6 * Math.min(H, 45)) * 1.15, j = (s) => (Math.random() - 0.5) * s;
+        for (let i = 0; i < 18; i++) { const tall = Math.random() ** 1.5; this.effects.emit('mist', x + j(38) - ox * 6, H * (0.2 + Math.random() * 0.5), z + j(38) - oz * 6, ox * 4 + j(9), up * (0.4 + 1.15 * tall), oz * 4 + j(9), (3.5 + H * 0.3 * Math.random()) * (1.3 - 0.6 * tall), 2 + Math.random() * 2.4, 1.6, 0.62); };
+        for (let i = 0; i < 20; i++) this.effects.emit('spray', x + j(36) - ox * 4, H * 0.4, z + j(36) - oz * 4, j(9) - ox * 3, up * (0.6 + Math.random() * 0.8), j(9) - oz * 3, 0.7 + Math.random() ** 2 * 2.6, 2 + Math.random() * 2, 1.2, 0.6);
+      }
+      if (!w.size) { // the great wave is slower, and far wider
+        const k = Math.exp(-R / 1000) * clamp(1 + c.y / 90, 0, 1) * left; if (was > 150 && gap <= 150) this.onTide?.(k); this.shake = Math.max(this.shake, 0.4 * k * Math.exp(-((gap / 120) ** 2))); continue;
+      }
+      if (was > 90 && gap <= 90) this.onTide?.(Math.exp(-R / (1100 * w.size)) * clamp(1 + c.y / 70, 0, 1) * left);
+      const k = Math.exp(-((gap / 70) ** 2)) * clamp(1 + c.y / 60, 0, 1) * left; if (k > 0.05) this.shake = Math.max(this.shake, k * 0.7);
+      // Spray torn off the crest, near enough to see
+      if (this.under || gap > 1600 || gap < -1600) continue; const mid = Math.atan2(c.x - w.x, c.z - w.z), top = tideAt(R, age, w.size);
+      if (top > 3) for (let i = dt * 1100; Math.random() < i; i--) {
+        const a = mid + (Math.random() - 0.5) * Math.min(6.28, 1500 / R), sin = Math.sin(a), cos = Math.cos(a); let r = R - 12 + Math.random() * 14; const lag = wayOf(w, w.x + sin * r, w.z + cos * r).r - r; r -= lag; if (r < 0) continue;
+        const q = wayOf(w, w.x + sin * r, w.z + cos * r), h = top * q.k; if (h < 3 || Math.abs(q.r - R) > 16) continue;
+        this.effects.emit('mist', w.x + sin * r, h * (0.7 + Math.random() * 0.35), w.z + cos * r, q.x * 40, 3 + Math.random() * 9, q.z * 40, 3 + Math.random() ** 2 * 11, 1 + Math.random() * 1.8, 1.2, 0.3);
+      }
     }
   }
 
@@ -1146,7 +1152,7 @@ export class Stage {
       this.effects.emit('bubble', c.x + Math.sin(a) * d, c.y - 3 + R() * 3.5, c.z - Math.cos(a) * d, (R() - 0.5) * 1.5, 0.5 + R(), (R() - 0.5) * 1.5, 0.04 + R() * 0.12, 0.8 + R() * 1.3, 0.1, 0.55);
     }
   }
-  render() { const t = performance.now(), long = this.hurry ? 25 : 4; do this.warm.step(); while (this.warm.busy && performance.now() - t < long); this.ocean.userData.choose(); this.waterline.render(this.scene, this.camera, this.time, (under) => this.light(under)); this.deepNuke.post(this.renderer, this.camera, this.under, this.chase?.dp ? 0.25 : 1); }
+  render() { const t = performance.now(), long = this.hurry ? 25 : 4; do this.warm.step(); while (this.warm.busy && performance.now() - t < long); drawWaves(this.renderer, this.time, this.quality === 'low' ? 0.6 : 1); this.ocean.userData.choose(); this.waterline.render(this.scene, this.camera, this.time, (under) => this.light(under)); this.deepNuke.post(this.renderer, this.camera, this.under, this.chase?.dp ? 0.25 : 1); }
 
   // World position to screen pixels; `behind` is true when it is out of view
   project(x, y, z, out = {}) {

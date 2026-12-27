@@ -1,7 +1,7 @@
 // The white water round a fast ship: the wave its bow throws up, the wash along its sides, the two arms that spread out behind and the
 // long foaming track astern. All of it lies on the sea, moves with the waves and stays where it was made. It grows with the ship's speed.
 import * as THREE from 'three';
-import { shared, waveHeight, greatAt, SURFACE_GLSL, SEEN } from './water.js';
+import { shared, waveHeight, greatAt, rolling, SURFACE_GLSL, SEEN } from './water.js';
 
 // The destroyer's waterline: metres from its middle to the stem and stern, half its width `s` metres behind the stem, and how deep it sits
 export const STEM = 71.75, LONG = 150, DRAUGHT = 6.4;
@@ -98,7 +98,7 @@ export function createWakes(scene) {
   };
   spare.push(make(), make()); // made ahead of time, so that nothing has to be built in the middle of a fight
   // A deep blast's wave carries the water with it, and the foam on it: this is where the water at x, z belongs
-  const home = (x, z, t) => { if (shared.uGreat.value.w > 0) { const a = greatAt(x, z, t); g.x = x - a.x * a.push; g.z = z - a.z * a.push; } else { g.x = x; g.z = z; } return g; };
+  const home = (x, z, t) => { if (rolling()) { const a = greatAt(x, z, t); g.x = x - a.x * a.push; g.z = z - a.z * a.push; } else { g.x = x; g.z = z; } return g; };
 
   // Lays the track out: across it COLS points, wider the further back
   function layTrack(w, time) {

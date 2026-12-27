@@ -2,7 +2,7 @@
 // graphics card moves them, so thousands cost almost nothing.
 import * as THREE from 'three';
 import { WAVE_SPEED } from './sonar.js';
-import { shared, SEEN, startTide } from './water.js';
+import { shared, SEEN, startTide, clearWaves, SWELL_GLSL } from './water.js';
 import { createCloud } from './nuclear.js';
 import { glows, evening } from './glow.js';
 
@@ -46,7 +46,7 @@ export function createEffects(scene, terrain) {
     transparent: true, depthWrite: false, uniforms: shared,
     vertexShader: /* glsl */ `
       attribute vec3 aVel; attribute vec4 aInfo; attribute vec2 aShape; // born, life, size, kind | growth, alpha
-      uniform float uTime, uScale, uUnder; varying float vA, vK, vT, vD, vS, vM, vSoot, vFlat, vFar, vLit; ${SEEN}
+      uniform float uTime, uScale, uUnder; varying float vA, vK, vT, vD, vS, vM, vSoot, vFlat, vFar, vLit, vOver; ${SWELL_GLSL} ${SEEN}
       void main() {
         float age = uTime - aInfo.x, t = age / aInfo.y;
         if (t > 1.0 || age < 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; } // not in use
@@ -83,13 +83,14 @@ export function createEffects(scene, terrain) {
           float wide = aInfo.z * (vK < 0.5 ? 2.7 : 1.0) * (1.0 + aShape.x * t), z = mv.z + min(min(wide * 0.45, 2.2), vD * 0.4);
           vec4 q = projectionMatrix * vec4(mv.xy, z, 1.0); gl_Position.z = q.z / q.w * gl_Position.w;
         }
+        vOver = 9.0; if (vSoot < -0.5 && uUnder < 0.5) { float wide = aInfo.z * (1.0 + aShape.x * t); vOver = (p.y - (uWaves > 0 ? swell(p.xz).x : 0.0)) / wide + 9.0 * (1.0 - smoothstep(5.0, 14.0, wide)); } // mist: how far its middle is above the sea, for its own width. Small puffs, such as splashes of shells, stay as they are
         gl_PointSize = min(aInfo.z * (vK < 0.5 ? 2.7 : 1.0) * (1.0 + aShape.x * t) * uScale / max(vD, 1.0), 460.0);
         vFar = smoothstep(130.0, 30.0, gl_PointSize); // too small to show single bubbles, so it is drawn as churned water
         if (vK < 0.5 || (vK > 4.5 && vK < 5.5) || vK > 6.5) vA *= smoothstep(1.5, 9.0, vD); // nothing pops against the lens
         if (vK > 5.5 && vK < 6.5) { vA *= clamp(gl_PointSize / 1.6, 0.6, 1.0); gl_PointSize = max(gl_PointSize, 1.6); vA *= 0.3 + 0.7 * smoothstep(10.0, 130.0, vD); }
       }`,
     fragmentShader: /* glsl */ `
-      varying float vA, vK, vT, vD, vS, vM, vSoot, vFlat, vFar, vLit; uniform vec3 uFog, uAir; uniform float uFogDensity, uLight, uUnder; uniform sampler2D uNoise, uFizz;
+      varying float vA, vK, vT, vD, vS, vM, vSoot, vFlat, vFar, vLit, vOver; uniform vec3 uFog, uAir; uniform float uFogDensity, uLight, uUnder; uniform sampler2D uNoise, uFizz;
       void main() {
         vec2 q = gl_PointCoord - 0.5; q.y /= vFlat; float d = length(q) * 2.0; if (d > 1.0) discard;
         vec3 c; float a;
@@ -122,7 +123,7 @@ export function createEffects(scene, terrain) {
           a = smoothstep(0.95, 0.15, d + (k - 0.5) * 1.7) * smoothstep(1.0, 0.8, d) * 0.9;
           float lit = smoothstep(-0.5, 0.5, -q.y * 0.95 - q.x * 0.4 + (k - 0.5) * 1.5);
           c = mix(mix(vec3(0.52, 0.55, 0.58), vec3(0.94, 0.93, 0.91), lit), mix(vec3(0.045, 0.042, 0.04), vec3(0.30, 0.28, 0.26), lit) + 0.12 * vT, max(0.0, vSoot));
-          if (vSoot < -0.5) { a *= smoothstep(0.22, 0.62, k + 0.25 * (1.0 - d)); c = mix(vec3(0.68, 0.78, 0.84), vec3(0.97, 0.99, 1.0), lit); }
+          if (vSoot < -0.5) { a *= smoothstep(0.22, 0.62, k + 0.25 * (1.0 - d)) * smoothstep(0.02, 0.38, vOver - q.y + (k - 0.5) * 0.25); /* it thins out towards the water instead of being cut by it */ c = mix(vec3(0.68, 0.78, 0.84), vec3(0.97, 0.99, 1.0), lit); }
         }
         else if (vK < 3.5) { // fire: torn tongues, white-hot at first, ending as soot
           float n = texture2D(uNoise, gl_PointCoord * 0.3 + vec2(vS * 7.0, vT * 0.35)).r, n2 = texture2D(uNoise, gl_PointCoord * 0.75 + vec2(vT * 0.5, vS * 3.0)).r, k = n * 0.65 + n2 * 0.35;
@@ -408,6 +409,6 @@ export function createEffects(scene, terrain) {
       flush();
     },
     blaze: () => cloud.light(),
-    clear() { cloud.clear(); shared.uTide.value.w = -1; for (const f of live) f.end(); live.length = 0; suns.clear(); for (let i = 0; i < MAX; i++) info.setX(i, -1e6); info.clearUpdateRanges(); info.needsUpdate = true; first = -1; count = 0; whole = true; },
+    clear() { cloud.clear(); clearWaves(); for (const f of live) f.end(); live.length = 0; suns.clear(); for (let i = 0; i < MAX; i++) info.setX(i, -1e6); info.clearUpdateRanges(); info.needsUpdate = true; first = -1; count = 0; whole = true; },
   };
 }
