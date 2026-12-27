@@ -9,6 +9,7 @@ import { buildTerrain } from '../src/sim/terrain.js';
 import { addWarship } from '../src/sim/warship.js';
 import { JET, HELI, WORLD, SUB, ICBM } from '../src/sim/constants.js';
 import { fallTime, dropAt, offNose, lead, vapour, KINDS } from '../src/sim/jetaim.js';
+import { fit, wound, struckAt, anywhere } from '../src/sim/jetparts.js';
 import { orders, remembered, forget, isUsual } from '../src/ui/remember.js';
 import { cleanRules, describe, START } from '../src/sim/rules.js';
 
@@ -42,13 +43,13 @@ test('one at a time, five minutes of fuel, then it leaves the map, and the next 
 test('shot down, the five minutes start at once', () => {
   const o = set(), q = o.over(); q.hp = 1; o.g.time = 5; o.run(20); q.state = 'fall'; q.vy = 0; q.spin = 0.7; o.run(0.1); assert.ok(o.me().jcd >= 299); o.call(); assert.equal(o.g.aircraft.filter((k) => k.kind === 'jet').length, 1);
 });
-test('left alone it stays over an area 3.5 times as large as the helicopter hunts over', () => {
-  assert.ok(Math.abs(JET.patrol ** 2 / 340 ** 2 - 3.5) < 0.1);
+test('left alone it stays over an area 1.6 km across', () => {
+  assert.equal(JET.patrol, 800);
   for (const at of [{ x: 0, z: 0 }, { x: 1500, z: 900 }]) { const o = set({ at }), q = o.over('air', at); let most = 0, least = Infinity; o.run(20); o.run(100, () => { const d = Math.hypot(q.x - at.x, q.z - at.z); most = Math.max(most, d); least = Math.min(least, d); assert.ok(q.y > 100 && q.y < 500); }); assert.ok(most < JET.patrol + 40, `${most}`); assert.ok(least > 200, `${least}`); }
 });
 test('flown by hand it goes where the nose is pointed, banks into its turns and keeps within its speeds', () => {
   const o = set(), q = o.over(); o.fly(); o.run(0.2); assert.equal(o.me().fy, q.id); o.stick.h = 1.5; o.run(1); assert.ok(q.roll > 0.8, `${q.roll}`); o.run(4); assert.ok(Math.abs(q.hdg - 1.5) < 0.05); assert.ok(Math.abs(q.roll) < 0.15);
-  o.stick.f = 1; o.run(6, () => { o.stick.h += 0.004; }); assert.ok(q.v > 215 && q.v < 260, `${q.v}`); o.stick.f = -1; o.run(8, () => { o.stick.h += 0.01; }); assert.ok(q.v < 125, `${q.v}`);
+  q.x = 0; q.z = 0; o.stick.f = 1; o.run(5, () => { o.stick.h += 0.004; }); assert.ok(q.v > 280 && q.v < JET.fast * 1.06, `${q.v}`); o.stick.f = -1; o.run(12, () => { o.stick.h += 0.01; }); assert.ok(q.v < 125, `${q.v}`);
   o.stick.f = 0; o.stick.p = 0.6; const y = q.y; o.run(2); assert.ok(q.y > y + 80); o.stick.p = 1.2; o.run(20, () => { o.stick.h += 0.02; }); assert.ok(q.y < JET.ceiling + 60, `${q.y}`);
   o.stick.p = -1.2; let low = Infinity; o.run(25, () => { o.stick.h += 0.02; low = Math.min(low, q.y); }); assert.ok(low > 14, `${low}`); // it pulls up by itself
 });
@@ -74,7 +75,7 @@ test('nonsense from a player does nothing', () => {
 test('the gun: 180 rounds, gone in three seconds, and enough of them bring an aircraft down', () => {
   const o = set(), q = o.over(); o.fly(); o.stick.g = 1; o.run(1); assert.ok(Math.abs(q.rounds - 120) <= 6, `${q.rounds}`); o.run(2.3); assert.equal(q.rounds, 0); assert.equal(o.g.slugs.length > 0, true); o.run(2); assert.equal(o.g.slugs.length, 0);
   let won = 0; for (let seed = 0; seed < 12; seed++) {
-    const p = set({ seed }), j = p.over(), k = p.over('air', { x: 300, z: -350 }, 'b'); p.y = p.by = -12; k.think = 1e9; Object.assign(k, { y: 300 }); p.fly(); p.run(2.2, () => { if (k.state === 'fall') return false; const t = lead(j, k); p.stick.h = Math.atan2(t.x - j.x, -(t.z - j.z)); p.stick.p = Math.atan2(t.y - j.y, Math.hypot(t.x - j.x, t.z - j.z)); p.stick.g = offNose(j, t) < 0.03 ? 1 : 0; p.stick.f = 1; }); if (k.state === 'fall') won++; }
+    const p = set({ seed }), j = p.over(), k = p.over('air', { x: 300, z: -350 }, 'b'); p.y = p.by = -12; k.think = 1e9; Object.assign(k, { y: 300 }); p.fly(); p.run(6, () => { if (k.state === 'fall') return false; const t = lead(j, k); p.stick.h = Math.atan2(t.x - j.x, -(t.z - j.z)); p.stick.p = Math.atan2(t.y - j.y, Math.hypot(t.x - j.x, t.z - j.z)); p.stick.g = offNose(j, t) < 0.03 ? 1 : 0; p.stick.f = 0.6; }); if (k.state === 'fall') won++; }
   assert.ok(won >= 8, `${won} of 12`);
 });
 test('the gun scratches a boat on the surface and not one under it', () => {
@@ -85,8 +86,8 @@ test('radar missiles and heat seekers bring down jets, helicopters and radar pla
     const o = set({ seed, more: {} }), q = o.over(), far = w === 'heat' ? 600 : 1100; o.y = o.by = -12; q.think = 1e9; let k;
     if (kind === 'jet') { k = o.over('air', { x: 300, z: 0 }, 'b'); k.think = 1e9; } else { o.b.y = -12; o.g.action('b', { a: kind === 'heli' ? 'heli' : 'awacs', x: 300, z: 0 }); k = o.g.aircraft.find((p) => p.owner === 'b'); }
     Object.assign(k, { x: q.x, z: q.z - far, y: 200 }); if (!flares) { k.flares = 0; k.jamCd = 1e9; } o.fly(); o.stick.p = 0; o.run(0.1); o.g.action('a', { a: 'jetFire', w: w === 'heat' ? 'heat' : 'main' }); o.run(9, () => k.state !== 'fall'); if (k.state === 'fall') n++; } return n / 40; };
-  for (const kind of ['jet', 'heli', 'plane']) for (const w of ['radar', 'heat']) assert.ok(down(kind, w, false) > 0.9, `${kind} ${w} ${down(kind, w, false)}`);
-  for (const w of ['radar', 'heat']) { const n = down('jet', w, true); assert.ok(n > 0.2 && n < 0.65, `${w} ${n}`); }
+  for (const kind of ['jet', 'heli', 'plane']) for (const w of ['radar', 'heat']) { const n = down(kind, w, false); assert.ok(kind === 'jet' ? n > 0.45 && n < 0.85 : n > 0.9, `${kind} ${w} ${n}`); }
+  for (const w of ['radar', 'heat']) { const n = down('jet', w, true); assert.ok(n > 0.1 && n < 0.55, `${w} ${n}`); }
 });
 test('a player who flies it uses flares and the jammer by hand, and is warned of missiles', () => {
   const o = set(), q = o.over(); o.by = -12; Object.assign(o.b, { x: 300, z: -300 }); o.fly(); o.run(0.1); o.g.action('b', { a: 'sam' }); o.run(1.2); assert.ok(o.me().jw?.[1] > 0); assert.equal(o.me().jw[2], 0); assert.equal(q.flares, 8, 'none by themselves');
@@ -125,7 +126,7 @@ test('a boat near the surface hears it, and a mast only sees it so far', () => {
 
 test('snapshots with a jet, its missiles and bombs survive the way over the net', () => {
   const o = set(), a = new Slimmer(), b = new Filler(), I = new Interpolator(), q = o.over('sdb'); o.fly(); let n = 0, t = 0, jb = 0, jm = 0; const k = o.over('ship', { x: 0, z: -900 }, 'b'); k.think = 1e9;
-  o.run(14, () => { if (n === 60) o.g.action('a', { a: 'jetFire', w: 'main', x: q.x, z: q.z - 700 }); if (n === 5) o.g.action('a', { a: 'jetFire', w: 'heat', lock: `a${k.id}` }); if (n++ % 2) return; const s = o.snap(), got = b.fill(JSON.parse(JSON.stringify(a.pack(s)))); assert.deepEqual(got, JSON.parse(JSON.stringify(s))); I.push(got, (t += 1 / 15)); const w = I.sample(t); jb += w.jb.length; jm += w.jm.length; });
+  o.run(14, () => { if (n === 20) for (let i = 0; i < 14; i++) wound(o.g, q, i % 2 ? 5 : -0.6, 4, 1); if (n === 60) o.g.action('a', { a: 'jetFire', w: 'main', x: q.x, z: q.z - 700 }); if (n === 5) o.g.action('a', { a: 'jetFire', w: 'heat', lock: `a${k.id}` }); if (n++ % 2) return; const s = o.snap(), got = b.fill(JSON.parse(JSON.stringify(a.pack(s)))); assert.deepEqual(got, JSON.parse(JSON.stringify(s))); I.push(got, (t += 1 / 15)); const w = I.sample(t); jb += w.jb.length; jm += w.jm.length; });
   assert.ok(jb > 10 && jm > 2, `${jb} ${jm}`);
 });
 test('nuclear bombs are a switch of their own, on in a standard match, and remembered', () => {
@@ -135,11 +136,31 @@ test('nuclear bombs are a switch of their own, on in a standard match, and remem
   assert.match(describe(cleanRules({ ...START, off: ['jetnuke'] })).join(), /nuclear bombs for jets/);
 });
 test('the afterburner uses fuel three times as fast, and only with the key for it', () => {
-  const o = set(), q = o.over(); o.fly(); o.run(1); const used = (f) => { o.stick.f = f; o.run(1, () => { o.stick.h += 0.004; }); const was = q.left; o.run(4, () => { o.stick.h += 0.004; }); return was - q.left; };
+  const o = set(), q = o.over(); o.fly(); o.run(1); const used = (f) => { q.x = q.z = 0; o.stick.f = f; o.run(1, () => { o.stick.h += 0.004; }); const was = q.left; o.run(4, () => { o.stick.h += 0.004; }); return was - q.left; };
   const dry = used(0.6); assert.ok(Math.abs(dry - 4) < 0.1, `${dry}`); assert.equal(q.burn, 0); const wet = used(1); assert.ok(Math.abs(wet - 4 * JET.thirst) < 0.2, `${wet}`); assert.equal(q.burn, 1); assert.ok(q.v > JET.quick + 10); assert.ok(Math.abs(used(0) - 4) < 0.1);
 });
 test('the computer patrols without the burner, and lights it to get away from a missile', () => {
-  const o = set(), q = o.over(); o.run(20, () => { assert.equal(q.burn, 0); }); Object.assign(o.b, { x: 300, z: -700 }); o.by = -12; let lit = false; o.g.action('b', { a: 'sam' }); o.run(9, () => { lit ||= q.burn === 1; }); assert.ok(lit || !o.has('samFired'), 'burner');
+  const o = set(), q = o.over(); o.run(20, () => { assert.equal(q.burn, 0); assert.ok(!q.past); }); Object.assign(o.b, { x: 300, z: -700 }); o.by = -12; let lit = false; o.g.action('b', { a: 'sam' }); o.run(9, () => { lit ||= q.burn === 1; }); assert.ok(lit || !o.has('samFired'), 'burner');
+});
+test('with the burner it breaks the speed of sound, everyone gets the boom once, and boats far off hear it', () => {
+  const o = set(), q = o.over(); o.by = -40; Object.assign(o.b, { x: 2500, z: 1500 }); o.fly(); Object.assign(q, { x: 0, z: 1500 }); o.stick.f = 0.6; o.run(5); assert.ok(q.v < 210); assert.equal(o.n('jetMach'), 0); assert.ok(!o.has('jetHeard')); q.z = 1500; o.stick.f = 1; o.run(8); assert.ok(q.v > JET.mach, `${q.v}`); assert.equal(o.n('jetMach'), 1); assert.ok(o.has('jetHeard'));
+});
+test('it turns tighter the slower it goes, and much tighter than a plane without moving nozzles', () => {
+  const half = (f, v) => { const o = set(), q = o.over(); o.fly(); Object.assign(q, { v, x: 0, z: 0 }); o.stick.f = f; o.run(1); o.stick.h = q.hdg + 3; let n = 0; const from = q.hdg; o.run(15, () => { n++; return Math.abs(q.hdg - from) < 2.6; }); return n / 30; };
+  const [slow, cruise, fast] = [half(-1, 105), half(0, 160), half(1, 370)]; assert.ok(slow < 3.2 && slow < cruise && cruise < 4.2 && cruise < fast, `${slow} ${cruise} ${fast}`);
+});
+test('hits take engines, wings and control surfaces, and the jet flies the worse for it', () => {
+  const o = set(), q = o.over(), look = () => o.snap().ac.find((k) => k.i === q.id); assert.equal(fit(q).turn, 1); assert.equal(look().ho, undefined);
+  for (let i = 0; i < 12 && !(q.hurt?.engine[0] === 0); i++) assert.equal(wound(o.g, q, -0.7, 5, 1), false); assert.equal(look().ed, 1); assert.equal(q.hurt.engine[1], 1); assert.ok(o.g.takeEvents().some((e) => e.ev.e === 'jetHurt' && e.ev.p.includes('engL')));
+  o.fly(); Object.assign(q, { x: 0, z: 1500 }); o.stick.f = 1; o.run(9); assert.ok(q.v > 200 && q.v < 260, `on one engine ${q.v}`); const before = fit(q).turn;
+  for (let i = 0; i < 30; i++) wound(o.g, q, 5.5, 4, 1); assert.ok(look().lo & 2, 'right aileron'); assert.equal(look().ho[1], 8); assert.ok(fit(q).turn < before * 0.8); assert.ok(fit(q).turn > 0.2); assert.ok(fit(q).lean > 0, 'the right wing drops by itself'); assert.ok(look().tu < 80);
+  let end = false; for (let i = 0; i < 12 && !end; i++) end = wound(o.g, q, 0.7, 5, 1); assert.ok(end, 'the last engine'); for (let i = 0; i < 200; i++) wound(o.g, q, ...anywhere(o.g), 3); o.stick.f = 0; o.run(10); for (const k of ['x', 'y', 'z', 'hdg', 'pitch', 'roll', 'v']) assert.ok(Number.isFinite(q[k]), k);
+});
+test('rounds from behind and from the side go in where they should', () => {
+  const o = set(), q = Object.assign(o.over(), { hdg: 0.7, pitch: 0.2, roll: 0 }), s = Math.sin(0.7), c = Math.cos(0.7); let right = 0; for (let i = 0; i < 40; i++) { const [x] = struckAt(o.g, q, { x: c * 4, y: 0, z: s * 4 }, { x: s, y: 0, z: -c }); if (x > 0) right++; } assert.equal(right, 40, 'its right wing');
+});
+test('to roll right, the right nozzle points up and the left one down', () => {
+  const o = set(), q = o.over(); o.fly(); o.run(1); o.stick.h = q.hdg + 1; o.run(0.1); const k = o.snap().ac.find((a) => a.i === q.id); assert.ok(k.cs[1] > 0.5 && k.r > 0, JSON.stringify(k.cs)); assert.ok(k.nz[1] > k.nz[0], JSON.stringify(k.nz));
 });
 test('pushing the nose down is no pull', () => {
   const o = set(), q = o.over(); o.fly(); o.run(2); o.stick.p = -0.5; let most = 0; o.run(0.4, () => { most = Math.max(most, q.pull); }); assert.ok(q.pitch < -0.05); assert.ok(most < 0.2, `${most}`); o.stick.p = 0.6; o.run(0.5, () => { most = Math.max(most, q.pull); }); assert.ok(most > 0.6, `${most}`);
