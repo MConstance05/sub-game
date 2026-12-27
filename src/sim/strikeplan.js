@@ -13,7 +13,7 @@ export function startPlan(g, s, m) {
   if (m.off || !Array.isArray(m.shots) || s.ship || s.pod || -s.y > SUB.missileDepth) return;
   const shots = m.shots.slice(0, PLAN.cruise + PLAN.nukes).filter(ok), cruise = g.allowed('missile') ? shots.filter((q) => q.k === 'm').slice(0, Math.min(PLAN.cruise, s.missiles)) : [];
   const left = { n: s.icbms, d: s.deeps }, nukes = shots.filter((q) => q.k !== 'm' && left[q.k]-- > 0).slice(0, PLAN.nukes); if (nukes.length && (s.bay || s.bays.length)) return;
-  let ready = 0; for (const q of nukes) if (g.fireIcbm(s, { x: q.x, z: q.z, ...(q.k === 'd' && { deep: true }), ...(q.ship && { ship: true }), i: numbered(q) }, ready * PLAN.apart)) ready++;
+  let ready = 0; for (const q of nukes) if (g.fireIcbm(s, { x: q.x, z: q.z, ...(q.k === 'd' && { deep: true }), ...(q.ship && { ship: true }), i: numbered(q) }, ready)) ready++;
   if (!ready && !cruise.length) { g.emit({ e: 'planEnd', why: 'none', m: 0, n: 0, d: 0 }, [s.id]); return; }
   s.plan = { cruise: cruise.map((q) => ({ x: q.x, z: q.z, depth: Number.isFinite(q.depth) ? q.depth : PLAN.depth, lock: named(q), i: numbered(q) })), sent: [], n: 0, k: 0, d: 0, lost: 0, sync: m.sync === true && ready > 0 };
   g.emit({ e: 'planOn' }, [s.id]);

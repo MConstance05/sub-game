@@ -31,6 +31,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | 9 | The same with the round's one deep SLBM. It sinks to just above the sea floor and goes off there. It is deadly to submarines in the deep and does little near the surface, but its wave damages ships and shallow submarines close by |
 | R | Release a radio buoy (150 m deep or shallower, 15 knots or slower). A cable joins you to it, which breaks if you go more than 800 m away or stay above 15 knots. It links you with your aircraft while you are deeper than 20 m. Shallower than that your own mast does |
 | 0 | Call the radar plane. It circles your buoy for five minutes and shows ships, missiles, aircraft and submarines down to 50 m |
+| O | Show or hide your submarine from above, with the state of every missile hatch. Hold Ctrl and click an SLBM silo to open or shut it, or Shift and click for all sixteen |
 | J | Call the helicopter to a spot on the map. It hunts for two minutes with a dipping sonar, drops homing torpedoes on what it finds and fires Hellfires at what is on the surface. J again moves it. The next one takes five minutes |
 | K | Fire a surface-to-air missile at an enemy aircraft you can see (60 m or shallower) |
 | T | Lock the suggested target, or unlock to aim by hand |

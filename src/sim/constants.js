@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 66;
+export const PROTOCOL = 67;
 // The day and night cycle, a match option: how long it takes, and when the sun goes down in every round. It is up again just before a round of ten minutes ends
 export const DAY = { cycle: 1200, sunset: 75 };
 
@@ -148,6 +148,7 @@ export const ICBM = {
   restock: 60, minRange: 400, radius: 300, safe: 150,
   damage: 140, edge: 0.8, deep: 0.75, // full damage at the centre, and the share of it lost at the rim and just above the safe depth
   abort: 36, // diving deeper than this before it leaves calls the launch off
+  saves: 5, // seconds saved when the silo already stands open
   open: 7.5, stay: 3, shut: 5, // seconds the door takes to open, stays open after the launch, and takes to close
   exposed: 15, // the launch shows you to everyone for this long
 };

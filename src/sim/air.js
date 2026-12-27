@@ -303,7 +303,7 @@ export function moveAir(g, dt) {
     if (!g.practice) continue;
     for (const [n, k, most, wait] of [['buoyRestock', 'buoys', BUOY.count, BUOY.restock], ['awacsRestock', 'awacs', AWACS.count, AWACS.restock], ['samRestock', 'sams', g.full('sam'), SAM.restock]]) {
       if (s[k] > 0 || (k === 'awacs' && g.aircraft.some((q) => q.owner === s.id && q.kind === 'plane'))) { s[n] = 0; continue; }
-      if ((s[n] += dt) > wait) { s[n] = 0; s[k] = most; }
+      if ((s[n] += dt) > wait) { s[n] = 0; s[k] = most; if (k === 'sams') s.used.sam = 0; }
     }
   }
   for (const b of g.buoys) {

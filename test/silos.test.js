@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Game } from '../src/sim/game.js';
+import { layOut } from '../src/sim/silos.js';
+import { buildTerrain } from '../src/sim/terrain.js';
+import { ICBM, PLAN } from '../src/sim/constants.js';
+
+const DT = 1 / 30, terrain = buildTerrain(7);
+function begin(more = {}) {
+  const g = new Game({ players: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], terrain, random: () => 0.4, ...more }), a = g.subs.get('a'), b = g.subs.get('b'), log = [], emit = g.emit.bind(g); g.time = 1; let y = -12;
+  g.emit = (e, to) => { log.push({ ...e, to, at: g.time }); emit(e, to); };
+  const hold = () => { Object.assign(a, { x: 0, z: 900, y, orderY: y, v: 0, vy: 0, thr: 1, hull: 100 }); Object.assign(b, { x: -2000, z: 0, y: -10, orderY: -10, v: 0, hull: 100 }); g.over = null; }; hold();
+  return { g, a, log, me: () => g.snapshotFor('a').me, act: (m) => g.action('a', m), dive: (d) => { y = d; hold(); }, run: (s) => { for (let i = 0; i < s / DT; i++) { hold(); g.tick(DT); } } };
+}
+const letters = (n, d) => layOut(n, d).map((q) => (q.full ? q.k : '.')).join('');
+
+test('each kind fills its own row first, then the other from the far end', () => {
+  assert.equal(letters(1, 1), 'nd..............'); assert.equal(letters(8, 8), 'nd'.repeat(8)); assert.equal(letters(0, 0), '.'.repeat(16)); assert.equal(letters(16, 0), 'n'.repeat(16));
+  assert.equal(letters(10, 6), 'nd'.repeat(6) + 'nnnn'); assert.equal(letters(Infinity, 0), 'n.'.repeat(8)); assert.equal(letters(Infinity, Infinity), 'nd'.repeat(8)); assert.ok(letters(Infinity, 16).includes('n'));
+});
+test('silos open and shut by hand, one or all, only near the surface, and shut on a dive', () => {
+  const t = begin(); t.act({ a: 'hatch', n: 4, on: true }); t.run(ICBM.open + 0.2); assert.deepEqual(t.me().hs, [[4, 1, 1]]); assert.equal(t.me().so, 16);
+  t.act({ a: 'hatch', n: 0, on: true, all: true }); t.run(ICBM.open + 0.2); assert.equal(t.me().hs.length, 16); assert.equal(t.me().hs[0][2], 0); t.act({ a: 'hatch', n: 4, on: false }); t.run(ICBM.shut + 0.2); assert.equal(t.me().hs.length, 15);
+  t.dive(-ICBM.abort - 3); t.run(ICBM.shut + 0.2); assert.equal(t.me().hs, undefined); assert.equal(t.me().so, 0); t.act({ a: 'hatch', n: 1, on: true }); assert.equal(t.me().so, 0);
+  for (const m of [{ n: 99, on: true }, { n: 'x', on: true }, { on: true, all: true }]) t.act({ a: 'hatch', ...m });
+  assert.ok(!t.log.some((q) => ['bay', 'doors'].includes(q.e)), 'nobody is told');
+});
+test('an open silo is used first, saves five seconds, and is empty afterwards', () => {
+  const t = begin({ loadout: { icbm: 8, deep: 8 } }); t.act({ a: 'hatch', n: 6, on: true }); t.run(ICBM.open + 0.2); t.act({ a: 'icbm', x: 1200, z: -800 }); const from = t.g.time; assert.equal(t.a.bay.n, 6); assert.equal(t.me().ip[5], 6); assert.equal(t.me().ip[6], ICBM.prepare - ICBM.saves);
+  t.run(ICBM.prepare); const left = t.log.find((q) => q.e === 'icbm' && q.own); assert.ok(Math.abs(left.at - from - (ICBM.prepare - ICBM.saves)) < 0.1); assert.ok(t.log.some((q) => q.e === 'doors'), 'the usual warning stays'); assert.equal(t.me().si, 'ndndndNdndndndnd');
+  t.run(12); assert.equal(t.me().hs, undefined); t.act({ a: 'icbm', x: 1200, z: -800 }); assert.equal(t.a.bay.n, 0); assert.equal(t.me().ip[6], ICBM.prepare);
+});
+test('in a strike plan open silos go first, and the missiles still leave one after another', () => {
+  const t = begin({ loadout: { icbm: 8, deep: 8 } }); t.act({ a: 'hatch', n: 5, on: true }); t.act({ a: 'hatch', n: 8, on: true }); t.run(ICBM.open + 0.2);
+  t.act({ a: 'plan', shots: [...Array.from({ length: 3 }, () => ({ k: 'n', x: 1200, z: -800 }))] }); assert.deepEqual([t.a.bay, ...t.a.bays].map((b) => b.n), [8, 0, 2]); const from = t.g.time; t.run(ICBM.prepare + 3 * PLAN.apart);
+  const at = t.log.filter((q) => q.e === 'icbm' && q.own).map((q) => q.at - from); assert.equal(at.length, 3); assert.ok(Math.abs(at[0] - 35) < 0.1); assert.ok(Math.abs(at[1] - 40) < 0.1); assert.ok(at[2] - at[1] > PLAN.apart - 0.1);
+});
+test('missiles without a limit come back to the silo they left', () => {
+  const t = begin({ loadout: { icbm: -1, deep: 0 } }); t.act({ a: 'icbm', x: 1200, z: -800 }); t.run(ICBM.prepare + 1); assert.equal(t.me().si[0], 'N'); t.run(12); assert.equal(t.me().si[0], 'n');
+});
+test('used hatches of the other kinds are counted', () => { const t = begin(); t.act({ a: 'missile', x: 0, z: -500, depth: 20 }); assert.deepEqual(t.me().hu, [1, 0, 0]); });

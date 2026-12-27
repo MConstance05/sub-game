@@ -1,4 +1,17 @@
 const svg = (body, box = '0 0 32 32') => `<svg viewBox="${box}" aria-hidden="true">${body}</svg>`;
+// The nuclear symbol, and for the Deep SLBM the same one cut out of a solid disc. Both sit exactly in the middle. r: size of the place it has to fill
+const trefoil = (x, y, r) => {
+  const i = r * 0.34, c = r * 0.2, p = (a, q) => `${(x + q * Math.cos(a)).toFixed(2)} ${(y + q * Math.sin(a)).toFixed(2)}`; let d = '';
+  for (let k = 0; k < 3; k++) {
+    const m = k * 120 - 90, a = ((m - 30) * Math.PI) / 180, b = ((m + 30) * Math.PI) / 180;
+    d += `M${p(a, i)}L${p(a, r)}A${r} ${r} 0 0 1 ${p(b, r)}L${p(b, i)}A${i} ${i} 0 0 0 ${p(a, i)}Z`;
+  }
+  return `${d}M${x - c} ${y}a${c} ${c} 0 1 0 ${2 * c} 0a${c} ${c} 0 1 0 ${-2 * c} 0Z`;
+};
+export const symbol = (x, y, r, deep) => {
+  const o = r * 0.8; if (!deep) return `<path class="k" d="${trefoil(x, y, r * 0.72)}"/>`;
+  return `<path class="k" fill-rule="evenodd" d="M${x - o} ${y}a${o} ${o} 0 1 0 ${2 * o} 0a${o} ${o} 0 1 0 ${-2 * o} 0Z${trefoil(x, y, r * 0.64)}"/>`;
+};
 export const icons = {
   torpedo: svg('<path d="M3 16c0-2.6 2-4 5-4h16l5-4v5.4l1.5 1.100v3l-1.5 1.100V24l-5-4H8c-3 0-5-1.4-5-4z"/>'),
   missile: svg('<path d="M27 5c-6 0-11 3-14.5 7.500L7 13l-3 4 5 .8 5.2 5.2.8 5 4-3 .5-5.500C24 16 27 11 27 5zM8 22l-4 6 6-4z"/>'),
@@ -10,8 +23,9 @@ export const icons = {
   plane: svg('<path d="M16 2c1.300 0 2 2 2 4.500V12l11.500 7v2.500L18 18v7l4 3v1.800L16 28l-6 1.800V28l4-3v-7L2.500 21.500V19L14 12V6.500C14 4 14.700 2 16 2z"/><ellipse cx="16" cy="21.500" rx="5.500" ry="3.200"/>'),
   heli: svg('<path d="M2 7.500h22v1.800H14.500V12c4 0 7.500 3 7.500 6.500 0 1.500-1 2.500-2.500 2.500H11c-2.500 0-4-2-4.500-5L2.500 14V10.500h1.700L5.500 13H11V9.300H2zM6 23.500h17V25H6z" transform="translate(32 0) scale(-1 1)"/><path d="M17 25v4" stroke="currentColor" stroke-width="1.500"/><circle cx="17" cy="29.500" r="2"/>'),
   sam: svg('<path d="M25.500 3.500c.6 3.500-.5 6.500-3 9L12.800 22.200l.7 4.300-2.500-1.500-1.700-2.300-2.300-1.700-1.500-2.500 4.300.7L19.500 9.500z" transform="translate(-1 1)"/><path d="M6 25l-3.500 3.500M10 27l-2 3M4 21.500 1.500 23.500" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
-  deep: svg('<path d="M16 30c2.600-2.400 3.900-5.200 3.900-8.400V12h-7.800v9.600c0 3.200 1.300 6 3.900 8.400z"/><path d="M12 15.500 8 11V7.500l4.500 2zM20 15.500l4-4.500V7.500l-4.500 2z"/><path d="M2 4.500c2.300 0 2.300 2 4.700 2s2.300-2 4.600-2 2.400 2 4.700 2 2.300-2 4.700-2 2.300 2 4.600 2 2.400-2 4.700-2" fill="none" stroke="currentColor" stroke-width="2"/>'),
-  icbm: svg('<path d="M16 1.500c3.200 3 4.800 6.500 4.800 10.500v11h-9.600V12C11.200 8 12.800 4.500 16 1.500z"/><path d="M10 17.500 5.500 23v4.500l5-2.500zM22 17.500l4.500 5.500v4.500l-5-2.500zM13 24.500h6l-1 3.500h-4z"/>'),
+  shield: svg('<path d="M16 1.500c3.200 3 4.800 6.500 4.800 10.500v11h-9.600V12C11.200 8 12.800 4.500 16 1.500z"/><path d="M10 17.500 5.500 23v4.500l5-2.500zM22 17.500l4.500 5.500v4.500l-5-2.500zM13 24.500h6l-1 3.500h-4z"/>'),
+  icbm: svg(symbol(16, 16, 18.8, false)),
+  deep: svg(symbol(16, 16, 17.9, true)),
   decoy: svg('<path d="M12.300 14.200a3.700 3.700 0 0 1 7.400 0v1.300h-7.400zM12.300 17.300h7.400v7.500a3.700 3.700 0 0 1-7.400 0z"/><path d="M8.600 15.500a7 7 0 0 0 0 8M23.400 15.500a7 7 0 0 1 0 8M4.600 12.500a12.500 12.500 0 0 0 0 14M27.400 12.500a12.500 12.500 0 0 1 0 14" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.100"/><circle cx="14.200" cy="6.800" r="1.900"/><circle cx="19" cy="3.600" r="2.500"/>'), // a noisy pod giving off bubbles
   scan: svg('<path d="M3 10.500c0-2 1.500-3.500 3.500-3.500H22l5-3v13l-5-3H6.500C4.500 14 3 12.500 3 10.500z"/><path d="M13 17 5 27M15.500 17v11M18 17l8 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
   mine: svg('<path d="M13.5 9h5v18.500a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1zM14.300 7.500 15 3h2l.7 4.500z"/><path d="M13 10 3 14M19 10l10 4M13 11.500 6.500 19M19 11.500 25.500 19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>'),

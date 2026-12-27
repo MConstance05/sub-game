@@ -1,4 +1,5 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
+import { Deck } from './deck.js';
 import { WARSHIP, THROTTLES, sweepsOf, SUB, WORLD, KNOT, TORPEDO, MISSILE, PLAN, ICBM, DEEPNUKE, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEMS, SYSTEM_REPAIR, ROUND, ORBITAL, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
 import { sheetsAt, lands } from '../sim/orbital.js';
 import { icons } from './icons.js';
@@ -22,7 +23,7 @@ const FLEET = [
   ['asroc', '1', 'Torpedo: over the side close by, on a rocket further off'], ['gun', '2', 'Deck gun. Hold the key to fire at what is on the surface'], ['bait', '3', 'Noisemakers against torpedoes'], ['salvo', '4', 'Rockets against torpedoes'], ['wping', 'F', 'Active ping'], ['hawk', 'J', 'Your helicopter, sent to a spot on the map. J again moves it'], ['guard', 'Z', 'Turns automatic noisemakers and rockets on or off'],
   ['towed', '', 'Decoy towed behind you. The next goes out by itself'], ['ciws', '', 'Close-in guns, which fire at missiles by themselves'], ['shield', '', 'Missiles against SLBMs. They launch by themselves'],
 ];
-const FLEET_ICONS = { bait: 'decoy', wping: 'ping', hawk: 'heli', ciws: 'guns', shield: 'icbm' };
+const FLEET_ICONS = { bait: 'decoy', wping: 'ping', hawk: 'heli', ciws: 'guns' };
 // What the radio buoy brings, in a short row of its own above the submarine's panel
 const AIR = [['buoy', 'R', 'Radio buoy. Links you with aircraft while you are deeper than your mast reaches'], ['plane', '0', 'Radar plane, called to your buoy or to you'], ['heli', 'J', 'Submarine-hunting helicopter, sent to a spot on the map. J again moves it'], ['sam', 'K', 'Surface-to-air missile. Shift with K turns automatic fire on or off']];
 
@@ -55,12 +56,13 @@ export class Hud {
       <div class="weapons" data-r="weapons">${SLOTS.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em>${id === 'anti' ? '<b class="auto">Auto</b>' : id === 'scan' || id === 'quiet' || id === 'array' || id === 'plunge' ? '<b class="auto"></b>' : ''}${id === 'torpedo' ? '<div class="tubes"><i></i><i></i><i></i><i></i></div>' : id === 'decoy' ? '<div class="tubes"><i></i><i></i></div>' : ''}</div>`).join('')}<div class="racks" data-r="racks"></div></div>
       <div class="weapons fleet">${FLEET.map(([id, key, name]) => `<div class="slot${key ? '' : ' own'}" data-w="${id}" title="${name}"><i class="cool"></i>${icons[FLEET_ICONS[id] ?? id]}${key ? `<kbd>${key}</kbd>` : ''}<em></em><b class="auto"></b></div>`).join('')}</div>
       <div class="hint" data-r="hint"></div>
-      <canvas class="fall" data-r="fall" title="Passive sonar: what you hear, by direction, newest at the top"></canvas><div class="look" data-r="look"></div><canvas class="map" data-r="map"></canvas>`;
+      <div class="deck" data-r="deck"></div><canvas class="fall" data-r="fall" title="Passive sonar: what you hear, by direction, newest at the top"></canvas><div class="look" data-r="look"></div><canvas class="map" data-r="map"></canvas>`;
     this.r = Object.fromEntries([...root.querySelectorAll('[data-r]')].map((e) => [e.dataset.r, e]));
     this.slots = Object.fromEntries([...root.querySelectorAll('[data-w]')].map((e) => [e.dataset.w, { el: e, cool: e.querySelector('.cool'), n: e.querySelector('em') }]));
     this.sys = Object.fromEntries([...root.querySelectorAll('[data-s]')].map((e) => [e.dataset.s, e]));
     this.tele = [...this.r.telegraph.children].reverse();
     this.tubes = [...root.querySelectorAll('[data-w=torpedo] .tubes i')]; this.pair = [...root.querySelectorAll('[data-w=decoy] .tubes i')];
+    this.deck = new Deck(this.r.deck);
     this.bigMap = false; this.mapAt = { x: 0, z: 0 }; this.mapZoom = 1; this.mapMid = { x: 0, z: 0 };
     this.terrain = terrain; this.chart = this.drawChart(terrain);
     this.last = {};
@@ -75,6 +77,9 @@ export class Hud {
     this.gaugeKey = null; this.mapDrawn = 0;
     for (const k of ['map', 'gauge']) { const c = this.r[k], b = c.getBoundingClientRect(); if (b.width) { c.width = b.width * d; c.height = b.height * d; } }
   }
+
+  // The submarine from above can be hidden. What is on the right keeps clear of it
+  toggleDeck(on) { this.showDeck = on; this.root.classList.toggle('decked', on); }
 
   // Only touch the page when a value really changed
   set(el, key, v) { const id = el.dataset.r + key; if (this.last[id] === v) return; this.last[id] = v; if (key === 'text') el.textContent = v; else if (key === 'width') el.style.width = v; else if (key === 'left') el.style.left = v; else el.className = v; }
@@ -101,6 +106,7 @@ export class Hud {
 
   // Weapons that are switched off in this match have no button
   bar(off) {
+    this.offs = off; this.deck.clear();
     const none = (...k) => k.every((q) => off.includes(q)), gone = { icbm: none('icbm') || none('surface'), deep: none('icbm') || none('deep'), torpedo: none('torpedo', 'needle', 'tomahawk'), buoy: none('plane', 'heli'), asroc: none('torpedo'), bait: none('decoy'), hawk: none('heli') };
     for (const [id, q] of Object.entries(this.slots)) q.el.hidden = gone[id] ?? off.includes(id);
   }
@@ -138,6 +144,7 @@ export class Hud {
     this.root.classList.toggle('dead', !me?.alive);
     this.root.classList.toggle('bridge', !!me?.wd);
     if (!me) return;
+    if (me.alive && !me.wd && this.showDeck) this.deck.update(me, this.offs);
 
     this.set(r.hull, 'width', me.hull + '%');
     this.set(r.hull, 'class', me.hull > 60 ? '' : me.hull > 30 ? 'mid' : 'low');
@@ -171,7 +178,7 @@ export class Hud {
     this.slot('mine', me.mn, me.ncd / MINE.cooldown, me.mn > 0 && me.ncd === 0);
     this.slot('anti', me.an, me.acd / ANTI.cooldown, me.an > 0 && me.acd === 0 && -me.y <= ANTI.depth);
     this.slots.anti.el.classList.toggle('auto', !!auto); this.slots.anti.el.classList.toggle('urge', !!incoming && !auto && me.an > 0 && me.acd === 0 && -me.y <= ANTI.depth && Math.hypot(incoming.x - me.x, incoming.y - me.y, incoming.z - me.z) < ANTI.range);
-    for (const [id, n, deep] of [['icbm', me.ib, 0], ['deep', me.ud, 1]]) { const on = [me.ip, ...(me.iq ?? [])].find((q) => q && q[3] === deep); this.slot(id, n, on ? Math.min(1, on[0] / ICBM.prepare) : 0, n > 0 && !dive); this.slots[id].el.classList.toggle('urge', !!on); }
+    for (const [id, n, deep] of [['icbm', me.ib, 0], ['deep', me.ud, 1]]) { const on = [me.ip, ...(me.iq ?? [])].find((q) => q && q[3] === deep); this.slot(id, n, on ? Math.min(1, on[0] / on[6]) : 0, n > 0 && !dive); this.slots[id].el.classList.toggle('urge', !!on); }
     this.slot('rockets', me.rs, me.pdc / ROCKETS.reload, me.rs > 0 && me.pdc === 0 && -me.y <= ROCKETS.awash); this.slots.rockets.el.classList.toggle('out', !!me.pd);
     this.slot('buoy', me.bn, me.bw ? 0 : me.bcl / BUOY.cooldown, me.bw || (me.bn > 0 && me.bcl === 0 && -me.y <= BUOY.deepest)); this.slots.buoy.el.classList.toggle('out', !!me.bw); this.tag('buoy', me.bw === 2 ? (buoy?.left < 60 ? clock(buoy.left) : `${buoy?.cl ?? 0} m`) : me.bw ? 'Rising' : '');
     this.slot('plane', me.aw, 0, plane || (me.aw > 0 && me.lk)); this.slots.plane.el.classList.toggle('out', !!plane); this.tag('plane', plane ? (plane.on ? clock(plane.left) : plane.left > 0 ? 'Coming' : 'Leaving') : '');
