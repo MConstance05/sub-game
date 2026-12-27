@@ -41,11 +41,11 @@ export function createHeli() {
   kit ?? build(); const m = airModel('helicopter'); if (!m) return bare();
   const { g, part, turn } = m, hang = new THREE.Group(), line = new THREE.Mesh(kit.cable, kit.wire); let a = 0, b = 0, t = 0;
   const blurs = [haze(kit.disc), haze(kit.disk)]; part.main_rotor.add(blurs[0]); part.tail_rotor.add(blurs[1]); part.hellfire_port_2.visible = part.hellfire_starboard_2.visible = false; // it carries two missiles
-  for (const n of ['torpedo_port', 'torpedo_starboard']) { const o = slung(); if (!o) break; o.position.copy(part[n].position); part[n].parent.add(o); part[n].removeFromParent(); part[n] = o; }
   const guns = [-1, 1].map((s) => { const o = new THREE.Mesh(kit.gun, kit.metal); o.position.set(s * DOOR[0], DOOR[1], DOOR[2]); o.rotation.order = 'YXZ'; o.rotation.y = -s * 1.35; o.rotation.x = -0.18; g.add(o); return o; });
   // Red to port, green to starboard, white astern, and red beacons above and below that flash in turn
   const lamps = createLamps([[[-2.75, -0.45, 1], 0xff2010, 1.5], [[2.75, -0.45, 1], 0x18ff50, 1.5], [[0, 1.35, 10.9], 0xfff2dc, 0.8], [[0, 1.35, 3.2], 0xff1808, 2.6, [1.3, 0.1, 0]], [[0, -1.75, 1.8], 0xff1808, 2.6, [1.3, 0.1, 0.5]]]); g.add(lamps);
   hang.position.copy(part.cable_top.position); hang.add(line, part.sonar); part.sonar.position.set(0, 0, 0); g.add(hang);
+  for (const n of ['torpedo_port', 'torpedo_starboard']) { const o = slung(); if (!o) break; o.position.copy(part[n].position); part[n].parent.add(o); part[n].removeFromParent(); part[n] = o; }
   // Turns the gun on the side of `p` towards it, as far as the door lets it, and says where its muzzle is
   g.userData.shoot = (p, out) => {
     g.updateMatrixWorld(); const l = g.worldToLocal(out.copy(p)), s = l.x < 0 ? 0 : 1, o = guns[s]; l.sub(o.position); const side = s ? -1 : 1, a = Math.atan2(-l.x, -l.z);
