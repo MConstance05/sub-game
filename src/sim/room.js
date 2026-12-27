@@ -81,7 +81,7 @@ export class Room {
   send(p, msg) { if (p.conn?.open) p.conn.send(msg); }
   broadcast(msg) { for (const p of this.players) this.send(p, msg); }
 
-  roster() { return this.players.map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, kills: p.kills, online: !!p.conn, ...(p.craft && { craft: p.craft }) })); }
+  roster() { return this.players.map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, kills: p.kills, online: !!p.conn })); }
   // Everything the host chooses for the match. What is added here is shown to everyone, and changing it means getting ready again
   settings() { return { wins: this.wins, rules: this.rules, limited: this.rules ? this.rules.limited && !this.rules.full : this.limited, war: this.war, map: this.map }; }
   sendLobby() { this.broadcast({ t: 'lobby', rev: this.rev, code: this.code, host: this.hostId, phase: this.phase, ...this.settings(), players: this.roster().map((r, i) => (this.players[i].ready ? { ...r, ready: true } : r)) }); }
@@ -97,7 +97,7 @@ export class Room {
     this.sendLobby();
   }
   // A player changes what they command or take along, so only they have to be ready again. True if it is something new
-  refit(p, k, v) { if (JSON.stringify(p[k]) === JSON.stringify(v)) return false; p[k] = v; const was = p.ready; p.ready = false; return k === 'craft' || was; }
+  refit(p, k, v) { if (JSON.stringify(p[k]) === JSON.stringify(v)) return false; p[k] = v; const was = p.ready; p.ready = false; return was; }
   roundMessage() { return { t: 'round', map: this.map, n: this.round, wins: this.wins, practice: this.practice, ffa: !!this.ffa, war: this.war, custom: this.custom, off: this.custom ? this.rules.off : [], minutes: this.custom ? this.rules.minutes : WORLD.minutes, sweeps: !this.custom || this.rules.sweeps, loadout: this.custom && this.rules.full ? this.rules.loadout : null, day: !!this.custom && this.rules.day && !this.rules.orbital, players: this.roster(), targets: this.bots.map(({ id, name, color }) => ({ id, name, color, score: this.botScore.get(id) ?? 0 })), botWins: this.botWins }; }
 
   handle(p, m) {
@@ -108,7 +108,6 @@ export class Room {
       case 'wins': if (isHost && this.phase === 'lobby' && [1, 2, 3].includes(m.n)) this.change(() => { this.wins = m.n; }); break;
       case 'map': if (isHost && this.phase === 'lobby') this.change(() => { this.map = cleanMap(m.map); }); break;
       case 'rules': if (isHost && this.phase === 'lobby') this.change(() => { this.rules = cleanRules(m.rules); }); break;
-      case 'craft': if (this.phase === 'lobby') { if (this.refit(p, 'craft', m.craft === 'destroyer' ? 'destroyer' : undefined)) this.sendLobby(); } break; // what this player commands
       case 'limit': if (isHost && this.phase === 'lobby') this.change(() => { if (this.rules) this.rules.limited = !!m.on; else this.limited = !!m.on; }); break;
       case 'war': if (isHost && this.phase === 'lobby') this.change(() => { this.war = !!m.on; }); break;
       case 'remove': { // the host makes room, or stops waiting for somebody who never gets ready. They can come back with the code

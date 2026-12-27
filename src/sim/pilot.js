@@ -1,35 +1,32 @@
 // A player at the stick of their own helicopter. It is the one the computer flies (air.js), with the same weapons, sonar and time in
 // the air, so its crew can take over from the player at any moment, and does when the radio link breaks or nobody holds the stick.
 import { HELI, PILOT, WORLD, clamp, wrapAngle, bearingTo } from './constants.js';
-import { linked, listenBelow, dropTorpedo, fireHellfire, launchHawk, turnsBack, scansOn, headHome } from './air.js';
-import { padOf } from './warship.js';
+import { linked, listenBelow, dropTorpedo, fireHellfire, headHome } from './air.js';
 import { afloat, build, inShip } from './shipwreck.js';
 
 const P = PILOT, num = (v) => (Number.isFinite(v) ? clamp(v, -1, 1) : 0);
 const ownHeli = (g, id) => g.aircraft.find((q) => q.owner === id && q.kind === 'heli' && q.state !== 'fall' && !q.dead);
 export const flownBy = (g, id) => g.aircraft.find((q) => q.owner === id && q.pilot && !q.dead) ?? null;
-const reached = (g, q) => !!q.home || !!linked(g, q.owner); // a ship always talks to its own
 
 export function pilotAction(g, s, m) {
   if (m.a === 'fly') { if (m.on) takeStick(g, s); else { const q = flownBy(g, s.id); if (q) leaveStick(g, q); } return true; }
   const q = ['flyDip', 'flyDrop', 'flyDart'].includes(m.a) ? flownBy(g, s.id) : undefined; if (q === undefined) return false;
-  if (!q || q.state !== 'fly' || !reached(g, q)) return true;
+  if (!q || q.state !== 'fly' || !linked(g, q.owner)) return true;
   if (m.a === 'flyDip') { const p = q.pilot; if (p.dip) p.dip = false; else if (canDip(g, q)) Object.assign(p, { dip: true, t: 0, pings: 0 }); } else if (m.a === 'flyDrop') letGo(g, s, q, m); else dart(g, s, q, m);
   return true;
 }
 function takeStick(g, s) {
-  if (!g.allowed('heli') || flownBy(g, s.id)) return; let q = ownHeli(g, s.id);
-  if (!q && s.ship) q = launchHawk(g, s.ship, { x: s.ship.x, z: s.ship.z }); // straight off the pad
-  if (!q || !reached(g, q) || q.left <= 0 || !(['come', 'move', 'dip', 'reel', 'run', 'lift'].includes(q.state) || turnsBack(q))) return;
-  q.pilot = { f: 0, s: 0, u: 0, h: q.hdg, at: g.time, cut: 0, dip: false, t: 0, pings: 0, vx: Math.sin(q.hdg) * q.v, vz: -Math.cos(q.hdg) * q.v, dropIn: 0 }; q.back = q.told = false;
-  if (q.state !== 'lift') q.state = 'fly'; g.emit({ e: 'flyOn' }, [s.id]);
+  if (!g.allowed('heli') || flownBy(g, s.id)) return; const q = ownHeli(g, s.id);
+  if (!q || !linked(g, q.owner) || q.left <= 0 || !['come', 'move', 'dip', 'reel', 'run'].includes(q.state)) return;
+  q.pilot = { f: 0, s: 0, u: 0, h: q.hdg, at: g.time, cut: 0, dip: false, t: 0, pings: 0, vx: Math.sin(q.hdg) * q.v, vz: -Math.cos(q.hdg) * q.v, dropIn: 0 };
+  q.state = 'fly'; g.emit({ e: 'flyOn' }, [s.id]);
 }
 // The crew has it again, and hunts from where it is now. `why`: it lost the link, ran out of time, or nobody held the stick
 export function leaveStick(g, q, why) {
   if (!q.pilot) return; q.pilot = null; if (why) g.emit({ e: 'flyOff', why }, [q.owner]);
   if (q.state !== 'fly') return; q.state = q.cable > 0 ? 'reel' : 'move'; q.after = 'moved'; q.t = 0;
   if (Math.hypot(q.x, q.z) <= WORLD.battleRadius && g.terrain.heightAt(q.x, q.z) <= -HELI.shallow) { q.cx = q.x; q.cz = q.z; } q.tx = q.cx; q.tz = q.cz;
-  if (q.fish + q.darts <= 0 && q.cable === 0 && !(q.home && scansOn(g, q))) headHome(g, q);
+  if (q.fish + q.darts <= 0 && q.cable === 0) headHome(g, q);
 }
 export function pilotInput(g, s, m) {
   const q = flownBy(g, s.id), o = m.fly; if (!q || !o || typeof o !== 'object') return;
@@ -49,22 +46,19 @@ function dart(g, s, q, m) {
   fireHellfire(g, q, o);
 }
 function canDart(g, q, o, b) {
-  if (!o || o === q.home || (b ? !b.alive || g.sameSide(b.id, q.owner) || -b.y > HELI.hellfire.awash : o.kind !== 'ship' || o.lost || (o.cid && g.sameSide(o.cid, q.owner)))) return false;
+  if (!o || (b ? !b.alive || g.sameSide(b.id, q.owner) || -b.y > HELI.hellfire.awash : o.kind !== 'ship' || o.lost)) return false;
   const F = HELI.hellfire, d = Math.hypot(o.x - q.x, o.z - q.z); return d < F.range && d > F.near && Math.abs(wrapAngle(bearingTo(q.x, q.z, o.x, o.z) - q.hdg)) < P.aim && !g.terrain.lineBlocked(q.x, q.y, q.z, o.x, b ? 5 : 12, o.z);
 }
 
-// True while the player has it. On its way up from the pad it only follows the ship
+// True while the player has it.
 export function flown(g, q, dt) {
   const p = q.pilot; if (!p) return false;
-  p.cut = reached(g, q) ? 0 : p.cut + dt; if (p.cut > P.grace) { leaveStick(g, q, 'link'); return false; }
+  p.cut = linked(g, q.owner) ? 0 : p.cut + dt; if (p.cut > P.grace) { leaveStick(g, q, 'link'); return false; }
   if (g.time - p.at > P.idle) { leaveStick(g, q, 'idle'); return false; }
-  if (q.state === 'lift') return false; if (q.state !== 'fly') { q.state = 'fly'; p.vx = Math.sin(q.hdg) * q.v; p.vz = -Math.cos(q.hdg) * q.v; }
+  if (q.state !== 'fly') { q.state = 'fly'; p.vx = Math.sin(q.hdg) * q.v; p.vz = -Math.cos(q.hdg) * q.v; }
   if ((q.left -= dt) <= 0) { leaveStick(g, q, 'time'); return false; }
   q.dartIn = Math.max(0, q.dartIn - dt); p.dropIn = Math.max(0, p.dropIn - dt);
   dip(g, q, p, dt); steer(g, q, p.cut > 0 ? { ...p, f: 0, s: 0, u: 0, h: q.hdg } : p, dt);
-  if (q.home && p.u < 0 && !q.cable && Math.hypot(p.vx - Math.sin(q.home.hdg) * q.home.v, p.vz + Math.cos(q.home.hdg) * q.home.v) < P.land.speed) { // brought down over its own pad by hand
-    const at = padOf(q.home); if (Math.hypot(at.x - q.x, at.z - q.z) < P.land.near && q.y < at.y + P.land.high) { q.pilot = null; q.state = 'land'; q.t = 0; g.emit({ e: 'flyOff', why: 'land' }, [q.owner]); }
-  }
   return true;
 }
 function dip(g, q, p, dt) {
@@ -87,15 +81,14 @@ function steer(g, q, p, dt) {
 // A ship whose masts and funnels it would fly into. It waits beside them, going along with the ship, while it climbs
 function inTheWay(g, q, x, z) {
   if (q.y > P.over - 4) return null;
-  return g.traffic.find((o) => { if (!afloat(o) || Math.hypot(o.x - x, o.z - z) > 130) return false; const T = build(o), l = inShip(o, { x, y: 0, z }), was = inShip(o, { x: q.x, y: 0, z: q.z }); return Math.abs(l.x) < T.beam / 2 + 7 && Math.abs(l.z) < T.length / 2 + 7 && !(o === q.home && l.z > P.land.aft) && Math.abs(l.z) + Math.abs(l.x) < Math.abs(was.z) + Math.abs(was.x); }) ?? null; // it can always back away
+  return g.traffic.find((o) => { if (!afloat(o) || Math.hypot(o.x - x, o.z - z) > 130) return false; const T = build(o), l = inShip(o, { x, y: 0, z }), was = inShip(o, { x: q.x, y: 0, z: q.z }); return Math.abs(l.x) < T.beam / 2 + 7 && Math.abs(l.z) < T.length / 2 + 7 && Math.abs(l.z) + Math.abs(l.x) < Math.abs(was.z) + Math.abs(was.x); }) ?? null; // it can always back away
 }
 // How low it may go here: clear of the sea, of land under it and ahead of it, and of ships
 function lowest(g, q, p, x, z) {
   let top = 0; for (const t of [0, 0.8, 1.8, 3]) top = Math.max(top, g.terrain.heightAt(x + p.vx * t, z + p.vz * t));
   let low = top + P.floor;
   for (const o of g.traffic) {
-    if (!afloat(o) || Math.hypot(o.x - x, o.z - z) > 130) continue; const T = build(o), l = inShip(o, { x, y: 0, z }); if (Math.abs(l.x) > T.beam / 2 + 10 || Math.abs(l.z) > T.length / 2 + 10) continue;
-    const at = o === q.home && padOf(o); low = Math.max(low, at && Math.hypot(at.x - x, at.z - z) < P.land.near ? at.y + 9 : P.over);
+    if (!afloat(o) || Math.hypot(o.x - x, o.z - z) > 130) continue; const T = build(o), l = inShip(o, { x, y: 0, z }); if (Math.abs(l.x) < T.beam / 2 + 10 && Math.abs(l.z) < T.length / 2 + 10) low = Math.max(low, P.over);
   }
   return low;
 }

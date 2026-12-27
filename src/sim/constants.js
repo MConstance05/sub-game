@@ -117,7 +117,7 @@ export const WARSHIP = {
   gun: { every: 2.6, far: 2400, near: 120, speed: 620, spread: 0.02, harm: 6, awash: 9, blast: 13, turn: 0.7 }, // at boats on the surface
   guard: { from: 1150, near: 130, burst: 1, busy: 1.3, chance: 0.45, at: [-26, 42] }, // its two close-in guns: the seconds a burst takes, until that gun is on its next target, and how many bursts bring a missile down
   shield: { count: 2, chance: 0.6, after: 5, near: 340, speed: 420, boost: 190, turn: 1.5, up: 1.1, spare: 2.5 }, // missiles against ballistic ones, only for those that would come down this `near`: one at a time, from `after` seconds into the flight while `spare` are left
-  hawk: { pad: [65, 9], spin: 7, climb: 4, rearm: 120, near: 350, far: 2500, moved: 300, fresh: 45, least: 25, call: 160 }, // its helicopter: metres aft of the middle and height of the wheels' place on deck, seconds to start the rotor, and to rearm once it is back; it is sent this far. Out of weapons it stays to scan if it found somebody in the last `fresh` seconds and has `least` seconds left; a spot this close to the ship calls it back
+  hawk: { pad: [65, 9], spin: 7, climb: 4, rearm: 120, near: 350, far: 2500, moved: 300, fresh: 45, least: 25 }, // its helicopter: metres aft of the middle and height of the wheels' place on deck, seconds to start the rotor, and to rearm once it is back; it is sent this far. Out of weapons it stays to scan if it found somebody in the last `fresh` seconds and has `least` seconds left
   // Against torpedoes. All three have one chance at each torpedo
   decoy: { count: 2, again: 60, astern: 150, deep: 8, pay: 13, from: 330, chance: 0.5 }, // the towed decoy: seconds until the next is out, metres astern and under water, and how fast its cable runs out
   bait: { count: 3, every: 9, fly: 1.8, life: 32, deep: 9, from: 560, chance: 0.35, out: [[70, 40], [95, 75]] }, // launched noisemakers, in pairs: how far to the side and astern each comes down
@@ -302,7 +302,7 @@ export const PILOT = {
   ahead: 78, astern: 22, aside: 28, turn: 1.5, climb: 12, sink: 10, floor: 9, ceiling: 160, over: 48, // over: how high it stays above a ship
   aim: 0.7, // Hellfires leave towards a target this near to straight ahead
   dip: { speed: 6, high: 40 }, drop: { every: 2, far: 500, high: 90 }, // the sonar goes down, and a torpedo is let go, no higher than this
-  land: { near: 14, high: 24, speed: 9, aft: 46 }, sees: 2000, mast: 500, // how far off it makes out a boat on the surface, and a mast
+  sees: 2000, mast: 500, // how far off it makes out a boat on the surface, and a mast
   grace: 1.5, idle: 2.5, // seconds without a link, and without a word from the player, before the crew takes over
 };
 export const SAM = { count: 8, cooldown: 4, depth: 60, range: 2400, rise: 45, speed: 340, boost: 260, turn: 2.4, life: 14, fuse: 9, warned: 260, restock: 20 };
