@@ -16,6 +16,11 @@ const PLAIN = {
   layout: [RANDOM, cleanLayout, (layout) => ({ t: 'layout', layout })],
 };
 const plain = (f) => Object.fromEntries(Object.entries(PLAIN).map(([k, how]) => [k, f(k, how)]));
+// A choice of torpedoes stored before there were nuclear ones gets those that every boat now takes along, instead of some of what it had most of
+function grown(r) {
+  if (!Array.isArray(r) || r.length >= RACKS.usual.length) return r; const all = cleanRacks(r); all[3] = RACKS.usual[3];
+  while (all.reduce((a, n) => a + n, 0) > RACKS.most) all[all.indexOf(Math.max(...all))]--; return all;
+}
 const usual = () => ({ kind: 'standard', wins: WINS, ...plain((k, [or]) => or), racks: [...RACKS.usual], custom: cleanRules(START) });
 
 const ROUNDS = [1, 2, 3], rulesOf = (r, or) => cleanRules({ ...or, ...(r && typeof r === 'object' && !Array.isArray(r) && r) });
@@ -36,7 +41,7 @@ function soloOf(s, room) {
 // The match settings among everything that is stored. `kind` is missing until this player hosts for the first time
 export function remembered(s) {
   const kind = ['standard', 'custom'].includes(s?.kind) ? s.kind : undefined, room = plain((k, [, clean]) => clean(s?.[k]));
-  return { kind, wins: kind && ROUNDS.includes(s.wins) ? s.wins : WINS, ...room, racks: cleanRacks(s?.racks), custom: rulesOf(s?.custom, START), solo: soloOf(s, room) };
+  return { kind, wins: kind && ROUNDS.includes(s.wins) ? s.wins : WINS, ...room, racks: cleanRacks(grown(s?.racks)), custom: rulesOf(s?.custom, START), solo: soloOf(s, room) };
 }
 export function hosting(s) { s.kind ??= 'standard'; } // a room is opened
 export const forget = (s) => Object.assign(s, usual());

@@ -3,7 +3,7 @@
 // quiet works, and they are held to the same weapons and limits. They hunt only the player and never harm each
 // other, unless practice is set to every sub for itself (`ffa`).
 import { shyOf } from './orbital.js';
-import { SUB, TORPEDO, torpedoOf, NEEDLE, needleTime, LOADS, MISSILE, ICBM, DEEPNUKE, ANTI, QUIET, ARRAY, WORLD, PRACTICE, clamp, wrapAngle, bearingTo, missileFlightTime } from './constants.js';
+import { SUB, TORPEDO, torpedoOf, NEEDLE, NUKETORP, needleTime, LOADS, MISSILE, ICBM, DEEPNUKE, ANTI, QUIET, ARRAY, WORLD, PRACTICE, clamp, wrapAngle, bearingTo, missileFlightTime } from './constants.js';
 import { planFlight, hitsLand, SINK } from './flight.js';
 import { captainAir } from './air.js';
 
@@ -66,7 +66,8 @@ function steer(g, s, prey, chaser, dt) {
   s.thr = C.thr;
   if (chaser) {
     s.thr = 4;
-    if (!s.dodging) steerFor(g, s, chaser.hdg + (g.random() < 0.5 ? 0.6 : -0.6)); // run from it
+    if (chaser.nuke) { if (!((s.thinkIn = (s.thinkIn ?? 0) - dt) > 0)) { s.thinkIn = 1; steerFor(g, s, bearingTo(chaser.x, chaser.z, s.x, s.z)); } } // straight away from its blast, their own too
+    else if (!s.dodging) steerFor(g, s, chaser.hdg + (g.random() < 0.5 ? 0.6 : -0.6)); // run from it
   } else if ((s.thinkIn = (s.thinkIn ?? 0) - dt) <= 0) {
     s.thinkIn = 2;
     if (heard && s.captain === 'hunter') steerFor(g, s, away + (d > 650 ? Math.PI + 0.35 : 1.7)); // closes in off to one side, then circles
@@ -87,7 +88,7 @@ function steer(g, s, prey, chaser, dt) {
   s.stuck = s.thr > 1 && Math.abs(s.v) < 1.5 ? (s.stuck ?? 0) + dt : 0;
   if (s.stuck > 3) s.backing = 12;
   if (s.backing > 0) { s.backing -= dt; s.thr = 0; s.rudCmd = 0; s.orderY = Math.min(-30, s.y + 10); return; }
-  if (chaser) jink(g, s, chaser); else s.jinked = null;
+  if (chaser && !chaser.nuke) jink(g, s, chaser); else s.jinked = null;
   if (s.jink && (s.jink.left -= dt) > 0) { s.rudCmd = s.jink.side; s.orderY = s.jink.y; return; }
   s.jink = null;
   if (!canGo(g, s, s.course)) steerFor(g, s, s.course);
@@ -148,9 +149,10 @@ export function command(g, s, dt) {
 }
 function decide(g, s, dt) {
   const C = PRACTICE.captains[s.captain], shots = (g.shots ??= new Map());
-  const chaser = g.torpedoes.find((t) => t.target === s.id && Math.hypot(t.x - s.x, t.y - s.y, t.z - s.z) < PRACTICE.decoyRange);
+  const away = (t) => Math.hypot(t.x - s.x, t.y - s.y, t.z - s.z);
+  const chaser = g.torpedoes.find((t) => t.target === s.id && away(t) < PRACTICE.decoyRange) ?? g.torpedoes.find((t) => t.nuke && !(t.hold > 0) && away(t) < (t.owner === s.id ? (t.run > NUKETORP.enableRun - 100 ? PRACTICE.nuke.clear : 0) : g.sameSide(t.owner, s.id) ? 0 : PRACTICE.nuke.near));
   s.fireCd = Math.max(0, (s.fireCd ?? 0) - dt); s.raidCd = Math.max(0, (s.raidCd ?? 0) - dt);
-  if (s.decoyCd <= 0 && g.random() < dt * 0.8 && (chaser || g.missiles.some((m) => m.capsule && m.homing && m.lock === s.id && !m.dead))) g.dropDecoy(s);
+  if (s.decoyCd <= 0 && g.random() < dt * 0.8 && (chaser?.target === s.id || g.missiles.some((m) => m.capsule && m.homing && m.lock === s.id && !m.dead))) g.dropDecoy(s);
   const me = choosePrey(g, s, chaser), inbound = watchSky(g, s, dt);
   if (!me) { s.aware = 0; endRaid(s); steer(g, s, null, chaser, dt); if (inbound) comeUp(s); if (!chaser) followLure(g, s, shots); lookAround(g, s, dt); return; }
   // Being shot at gives the shooter away
@@ -177,8 +179,9 @@ function decide(g, s, dt) {
   }
   if (!open || (s.captain === 'ghost' && !placed)) return;
   if (C.needles) s.load = placed && g.random() < C.needles ? LOADS.indexOf('needle') : 0; // it had time to change them since its last shot
-  if (unarmed) return;
-  if (!g.canLoad(s, s.load) || LOADS[s.load] === 'tomahawk') s.load = g.canLoad(s, 0) ? 0 : 2;
+  // Now and then a nuclear one, at a boat that is slow enough for it and far enough away
+  const P = PRACTICE.nuke, big = LOADS.indexOf('nuketorp'), nuke = C.nukes && placed && !chaser && g.time > P.from && d > P.near && d < P.far && me.v < P.slow && g.canLoad(s, big) && (unarmed || g.random() < C.nukes);
+  if (nuke) s.load = big; else if (unarmed) return; else if (!g.canLoad(s, s.load) || s.load === big || LOADS[s.load] === 'tomahawk') s.load = g.canLoad(s, 0) ? 0 : 2;
   const N = torpedoOf(s.load), fast = N === NEEDLE, lead = fast ? needleTime(d, wrapAngle(bearingTo(s.x, s.z, me.x, me.z) - s.hdg)) : d / N.speed, off = (g.random() * 2 - 1) * PRACTICE.aimError * (c.level === 2 ? 1 : 2) * (fast ? 0.4 : 1);
   const x = me.x + Math.sin(me.hdg) * me.v * lead, z = me.z - Math.cos(me.hdg) * me.v * lead, hdg = bearingTo(s.x, s.z, x, z) + off, far = Math.hypot(x - s.x, z - s.z);
   g.fireTorpedo(s, { hdg, depth: -me.y, lock: me.id, ...(fast ? { x: s.x + Math.sin(hdg) * far, y: me.y, z: s.z - Math.cos(hdg) * far } : {}) });

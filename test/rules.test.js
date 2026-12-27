@@ -37,15 +37,15 @@ test('limited torpedoes: each player takes a mix of their own, it runs out, and 
   const t = room(2); t.say(1, { t: 'limit', on: true }); assert.equal(t.last('lobby').limited, false); t.say(0, { t: 'limit', on: true }); assert.equal(t.last('lobby').limited, true);
   t.say(0, { t: 'racks', racks: [1, 0, 2] }); t.say(1, { t: 'racks', racks: [20, 20, 20] }); assert.ok(!JSON.stringify(t.last('lobby')).includes('racks'), 'nobody is told what the others take');
   t.say(0, { t: 'start' }); clearInterval(t.r.timer); let g = t.r.game; const a = () => g.subs.get(t.ids[0]), fire = () => { a().tubes.fill(0); g.action(t.ids[0], { a: 'torpedo', hdg: 0, depth: 60, x: 0, y: -60, z: 0 }); };
-  assert.deepEqual(g.subs.get(t.ids[1]).racks, [20, 4, 0]); assert.deepEqual(g.snapshotFor(t.ids[0]).me.rk, [1, 0, 2]); g.time = 1; g.torpedoes.length = 0;
-  fire(); assert.deepEqual(a().racks, [0, 0, 2]); assert.equal(a().load, 2); assert.ok(a().tubes.every((q) => q > 0), 'the next kind has to be loaded'); g.action(t.ids[0], { a: 'load' }); assert.equal(a().load, 2, 'nothing else to load');
-  fire(); fire(); fire(); assert.equal(g.torpedoes.length, 3); assert.deepEqual(a().racks, [0, 0, 0]);
-  t.say(0, { t: 'end' }); t.r.nextRound(); g = t.r.game; assert.deepEqual(a().racks, [1, 0, 2]); t.r.stop();
+  assert.deepEqual(g.subs.get(t.ids[1]).racks, [20, 4, 0, 0]); assert.deepEqual(g.snapshotFor(t.ids[0]).me.rk, [1, 0, 2, 0]); g.time = 1; g.torpedoes.length = 0;
+  fire(); assert.deepEqual(a().racks, [0, 0, 2, 0]); assert.equal(a().load, 2); assert.ok(a().tubes.every((q) => q > 0), 'the next kind has to be loaded'); g.action(t.ids[0], { a: 'load' }); assert.equal(a().load, 2, 'nothing else to load');
+  fire(); fire(); fire(); assert.equal(g.torpedoes.length, 3); assert.deepEqual(a().racks, [0, 0, 0, 0]);
+  t.say(0, { t: 'end' }); t.r.nextRound(); g = t.r.game; assert.deepEqual(a().racks, [1, 0, 2, 0]); t.r.stop();
 });
 test('limited torpedoes with enemy submarines and in practice, and unlimited ones as before', () => {
   const t = room(1); t.say(0, { t: 'racks', racks: [2, 0, 5] }); t.say(0, { t: 'rules', rules: { ...START, ends: false, limited: true, off: ['needle'] } }); assert.ok(describe(t.last('lobby').rules).some((q) => q.includes('24'))); t.say(0, { t: 'start' }); clearInterval(t.r.timer);
-  const g = t.r.game, s = g.subs.get(t.ids[0]); assert.deepEqual(s.racks, [2, 0, 0]); assert.deepEqual(g.subs.get('enemy-1').racks, [18, 0, 0]);
-  s.racks = [1, 0, 0]; g.time = 1; g.action(s.id, { a: 'torpedo', hdg: 0, depth: 60 }); assert.equal(s.racks[0], 0); for (let i = 0; i < 21 * 30; i++) { s.hull = 100; g.tick(1 / 30); } assert.deepEqual(s.racks, [2, 0, 0], 'restocked where weapons refill'); t.r.stop();
+  const g = t.r.game, s = g.subs.get(t.ids[0]); assert.deepEqual(s.racks, [2, 0, 0, 0]); assert.deepEqual(g.subs.get('enemy-1').racks, [17, 0, 0, 1]);
+  s.racks = [1, 0, 0]; g.time = 1; g.action(s.id, { a: 'torpedo', hdg: 0, depth: 60 }); assert.equal(s.racks[0], 0); for (let i = 0; i < 21 * 30; i++) { s.hull = 100; g.tick(1 / 30); } assert.deepEqual(s.racks, [2, 0, 0, 0], 'restocked where weapons refill'); t.r.stop();
   const u = room(2); u.say(0, { t: 'start' }); clearInterval(u.r.timer); const q = u.r.game.subs.get(u.ids[0]); assert.equal(q.racks, null); assert.equal(u.r.game.snapshotFor(q.id).me.rk, undefined); u.r.game.time = 1;
   for (let i = 0; i < 30; i++) { q.tubes.fill(0); u.r.game.action(q.id, { a: 'torpedo', hdg: 0, depth: 60 }); } assert.equal(u.r.game.torpedoes.length, 30); u.r.stop();
 });
@@ -70,11 +70,11 @@ test('a loadout from outside is made sensible, and the two nuclear missiles shar
   const free = cleanRules(loaded({ icbm: UNLIMITED, deep: 16 })).loadout; assert.equal(free.deep, 16); assert.ok(describe(cleanRules(loaded(free))).some((t) => /SLBMs ∞/.test(t)));
 });
 test('every submarine, the computer’s too, carries what the host set, whatever the setting for limited torpedoes says', () => {
-  const t = room(1), l = { ...START.loadout, icbm: 5, deep: 3, missile: 0, torpedo: 7, tomahawk: UNLIMITED, needle: 0, decoy: 2, mine: 9, anti: UNLIMITED };
+  const t = room(1), l = { ...START.loadout, icbm: 5, deep: 3, missile: 0, torpedo: 7, tomahawk: UNLIMITED, needle: 0, nuketorp: 1, decoy: 2, mine: 9, anti: UNLIMITED };
   t.say(0, { t: 'rules', rules: loaded(l, { limited: true }) }); assert.equal(t.last('lobby').limited, false); t.say(0, { t: 'start' }); t.run(6);
   assert.equal(t.last('round').loadout.icbm, 5); assert.equal(t.r.game.subs.size, 2);
-  for (const s of t.r.game.subs.values()) { assert.equal(s.icbms, 5); assert.equal(s.deeps, 3); assert.equal(s.missiles, 0); assert.deepEqual(s.racks, [7, Infinity, 0]); assert.equal(s.decoys, 2); assert.equal(s.mines, 9); assert.equal(s.antis, Infinity); }
-  const me = t.r.game.snapshotFor(t.ids[0]).me; assert.equal(me.an, UNLIMITED); assert.deepEqual(me.rk, [7, UNLIMITED, 0]); assert.deepEqual(JSON.parse(JSON.stringify(me)), me);
+  for (const s of t.r.game.subs.values()) { assert.equal(s.icbms, 5); assert.equal(s.deeps, 3); assert.equal(s.missiles, 0); assert.deepEqual(s.racks, [7, Infinity, 0, 1]); assert.equal(s.decoys, 2); assert.equal(s.mines, 9); assert.equal(s.antis, Infinity); }
+  const me = t.r.game.snapshotFor(t.ids[0]).me; assert.equal(me.an, UNLIMITED); assert.deepEqual(me.rk, [7, UNLIMITED, 0, 1]); assert.deepEqual(JSON.parse(JSON.stringify(me)), me);
 });
 test('with the loadout switched off everything is as it always was', () => {
   const t = room(1); t.say(0, { t: 'rules', rules: loaded({ icbm: 9, missile: 1 }, { full: false }) }); t.say(0, { t: 'start' }); t.run(0); const s = t.r.game.subs.get(t.ids[0]);

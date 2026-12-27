@@ -1159,7 +1159,7 @@ test('a Tomahawk climbs to the surface in its capsule, comes out there and hits 
 
 test('changing what the tubes hold can be undone at once, is refused in silent running, and the last Tomahawk brings torpedoes back', () => {
   const { g, a } = duel({ distance: 2300 }), load = () => g.action('a', { a: 'load' }), full = [0, 0, 0, 0];
-  load(); run(g, 1); load(); assert.equal(LOADS[a.load], 'needle'); run(g, 1); load(); assert.equal(a.load, 0); assert.deepEqual(a.tubes, full);
+  load(); run(g, 1); load(); assert.equal(LOADS[a.load], 'needle'); run(g, 1); load(); assert.equal(LOADS[a.load], 'nuketorp'); run(g, 1); load(); assert.equal(a.load, 0); assert.deepEqual(a.tubes, full);
   g.action('a', { a: 'quiet' }); load(); assert.equal(a.load, 0); g.action('a', { a: 'quiet' }); run(g, 5);
   load(); run(g, 23); for (let i = 0; i < 4; i++) g.action('a', { a: 'torpedo', x: 0, z: 1500 });
   assert.equal(g.missiles.length, 4); assert.equal(a.load, 0); load(); assert.equal(LOADS[a.load], 'needle'); load(); run(g, 23); assert.deepEqual(a.tubes, full);

@@ -65,7 +65,7 @@ function fireSalvo(g, q, t) {
 export function workBaits(g, dt) {
   for (const b of g.baits) { if (!afloat(b.ship)) { if (b.tow) b.dead = true; } if (!b.tow && !b.dead) moveBait(g, b, dt); }
   g.salvos = g.salvos.filter((s) => {
-    if (s.at > g.time) return true; const t = s.t; g.boom({ x: s.x, y: Math.min(-4, s.y), z: s.z }, 'rocket');
+    if (s.at > g.time) return true; const t = s.t; g.boom({ x: s.x, y: Math.min(-4, s.y), z: s.z }, 'rocket', t);
     if (!t.dead && gap(t, s) < SALVO.miss && g.random() < SALVO.chance) { t.dead = true; g.emit({ e: 'guarded', k: 'torpedo', how: 'rocket' }, [t.owner]); }
     return false;
   });
@@ -76,7 +76,7 @@ export function toBait(g, t) {
   const b = t.bait; if (b.dead) { t.bait = null; t.ship = afloat(t.was) ? t.was : null; return null; }
   const d = Math.hypot(b.x - t.x, b.z - t.z); if (Math.hypot(d, b.y - t.y) < 11) {
     t.dead = b.dead = true; if (b.tow) { b.ship.tows--; b.ship.towIn = TOW.again; b.ship.rope = 0; } else for (const o of g.baits) if (o.n === b.n) o.dead = true; // the blast puts out both
-    g.boom(t, 'torpedo'); return null;
+    g.burst(t); return null;
   }
   return { hdg: bearingTo(t.x, t.z, b.x, b.z), pitch: clamp(Math.atan2(b.y - t.y, Math.max(8, d)), -1, 1) };
 }

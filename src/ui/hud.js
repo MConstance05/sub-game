@@ -1,6 +1,6 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
 import { Deck } from './deck.js';
-import { THROTTLES, sweepsOf, SUB, WORLD, KNOT, TORPEDO, MISSILE, PLAN, ICBM, DEEPNUKE, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, PLUNGE, PILOT, SYSTEMS, SYSTEM_REPAIR, ROUND, ORBITAL, JET, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
+import { THROTTLES, sweepsOf, SUB, WORLD, KNOT, TORPEDO, MISSILE, PLAN, ICBM, DEEPNUKE, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, NUKETORP, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, PLUNGE, PILOT, SYSTEMS, SYSTEM_REPAIR, ROUND, ORBITAL, JET, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
 import { KINDS } from '../sim/jetaim.js';
 import { LOADS as JETLOAD } from '../jetfly.js';
 import { lightRange, sheetsAt, lands, passTime } from '../sim/orbital.js';
@@ -108,7 +108,7 @@ export class Hud {
   // Weapons that are switched off in this match have no button
   bar(off) {
     this.offs = off; this.deck.clear();
-    const none = (...k) => k.every((q) => off.includes(q)), gone = { icbm: none('icbm') || none('surface'), deep: none('icbm') || none('deep'), torpedo: none('torpedo', 'needle', 'tomahawk'), buoy: none('plane', 'heli', 'jet'), asroc: none('torpedo'), bait: none('decoy'), hawk: none('heli') };
+    const none = (...k) => k.every((q) => off.includes(q)), gone = { icbm: none('icbm') || none('surface'), deep: none('icbm') || none('deep'), torpedo: none('torpedo', 'needle', 'tomahawk', 'nuketorp'), buoy: none('plane', 'heli', 'jet'), asroc: none('torpedo'), bait: none('decoy'), hawk: none('heli') };
     for (const [id, q] of Object.entries(this.slots)) q.el.hidden = gone[id] ?? off.includes(id);
   }
 
@@ -165,8 +165,8 @@ export class Hud {
     const dive = -me.y > SUB.missileDepth, { buoy, plane, heli, jet, enemyAir } = air;
     this.slot('jet', '', jet ? 0 : me.jcd / JET.again, jet || (me.jc > 0 && me.lk)); this.slots.jet.el.classList.toggle('out', !!jet); this.tag('jet', jet ? (jet.left > 0 ? clock(jet.left) : 'Leaving') : me.jcd > 0 ? clock(me.jcd) : '');
     const load = LOADS[me.ld] ?? 'torpedo', sub = load === 'tomahawk';
-    if (this.last.load !== load) { this.last.load = load; const e = this.slots.torpedo.el; e.querySelector('svg').outerHTML = icons[load]; e.title = { torpedo: 'Torpedo', tomahawk: 'Tomahawk, fired from a torpedo tube', needle: 'Needle: very fast, runs dead straight, no homing' }[load] + '. Tab changes what is loaded'; }
-    const stock = me.rk ? me.rk[me.ld] : sub ? me.tk : Infinity; this.racks(me);
+    if (this.last.load !== load) { this.last.load = load; const e = this.slots.torpedo.el; e.querySelector('svg').outerHTML = icons[load]; e.title = { torpedo: 'Torpedo', tomahawk: 'Tomahawk, fired from a torpedo tube', needle: 'Needle: very fast, runs dead straight, no homing', nuketorp: 'Nuclear torpedo: slow, homes a little, goes off near its target' }[load] + '. Tab changes what is loaded'; }
+    const stock = me.rk ? me.rk[me.ld] : sub ? me.tk : load === 'nuketorp' ? me.nt : Infinity; this.racks(me);
     this.slot('torpedo', stock, ready ? 0 : 1, ready > 0 && stock > 0 && (!sub || -me.y <= TOMAHAWK.deepest));
     this.tubes.forEach((e, i) => { const q = me.tubes[i]; e.style.setProperty('--p', 1 - q / TORPEDO.reload); e.className = q === 0 ? 'ready' : ''; });
     this.slot('missile', me.ms, me.mcd / MISSILE.cooldown, me.ms > 0 && me.mcd === 0 && !dive);
@@ -363,7 +363,7 @@ export class Hud {
       this.mineMark(g, X(q.x), Y(q.z), this.bigMap ? 6 : 4, q.o ? ICE : RED);
     }
     for (const q of state?.tr ?? []) if (q.n) { g.fillStyle = q.w ? RED : CALM; g.save(); g.translate(X(q.x), Y(q.z)); g.rotate(q.h); g.beginPath(); if (q.w) { g.moveTo(0, -9); g.lineTo(2.4, -3); g.lineTo(2.4, 5); g.lineTo(1.5, 7); g.lineTo(-1.5, 7); g.lineTo(-2.4, 5); g.lineTo(-2.4, -3); } else if (q.k) { g.moveTo(0, -7); g.lineTo(2.6, -3); g.lineTo(2.6, 6); g.lineTo(-2.6, 6); g.lineTo(-2.6, -3); } else g.ellipse(0, 0, 1.8, 4, 0, 0, 7); g.fill(); g.restore(); }
-    for (const t of state?.tp ?? []) { g.fillStyle = t.o ? OWN : RED; g.save(); g.translate(X(t.x), Y(t.z)); g.rotate(t.h); g.fillRect(-1, -4, 2, 8); if (t.wr && this.bigMap) { g.strokeStyle = OWN; g.beginPath(); g.arc(0, 0, 8, 0, 7); g.stroke(); } g.restore(); }
+    for (const t of state?.tp ?? []) { if (t.nk) { g.strokeStyle = t.o ? OWN : RED; g.globalAlpha = t.nk === 2 ? 0.8 : 0.4; g.setLineDash([4, 4]); g.beginPath(); g.arc(X(t.x), Y(t.z), NUKETORP.radius * s, 0, 7); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; } g.fillStyle = t.o ? OWN : RED; g.save(); g.translate(X(t.x), Y(t.z)); g.rotate(t.h); g.fillRect(-1, -4, 2, 8); if (t.wr && this.bigMap) { g.strokeStyle = OWN; g.beginPath(); g.arc(0, 0, 8, 0, 7); g.stroke(); } g.restore(); }
     for (const m of state?.ml ?? []) { g.strokeStyle = m.o ? OWN : RED; g.lineWidth = 2; g.beginPath(); g.arc(X(m.x), Y(m.z), 3.5, 0, 7); g.stroke(); g.lineWidth = 1; }
     for (const m of state?.an ?? []) { g.fillStyle = m.o ? OWN : RED; g.beginPath(); g.arc(X(m.x), Y(m.z), 1.8, 0, 7); g.fill(); }
     for (const q of state?.sd ?? []) { 
@@ -660,7 +660,7 @@ export class Hud {
     for (const t of state?.tp ?? []) {
       stage.project(t.x, t.y, t.z, p);
       const range = Math.hypot(t.x - from.x, t.y - from.y, t.z - from.z), col = t.o ? OWN : RED;
-      if (p.on) { g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(p.x, p.y + 6); g.lineTo(p.x + 7, p.y - 6); g.lineTo(p.x - 7, p.y - 6); g.closePath(); g.stroke(); text(t.o ? (t.hm ? 'homing' : km(range)) : `${t.nd ? 'Needle' : 'Torpedo'} ${km(range)}`, p.x, p.y + 17, col, 13); } else if (!t.o && range < 1300) this.edgeArrow(g, W, H, p, RED, true);
+      if (p.on) { g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(p.x, p.y + 6); g.lineTo(p.x + 7, p.y - 6); g.lineTo(p.x - 7, p.y - 6); g.closePath(); g.stroke(); text(t.o ? (t.hm ? 'homing' : km(range)) : `${t.nd ? 'Needle' : t.nk ? 'Nuclear torpedo' : 'Torpedo'} ${km(range)}`, p.x, p.y + 17, col, 13); } else if (!t.o && range < (t.nk ? 2000 : 1300)) this.edgeArrow(g, W, H, p, RED, true);
     }
 
     for (const m of state?.ml ?? []) { // a missile that is coming for you, wherever you are looking
