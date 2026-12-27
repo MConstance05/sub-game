@@ -56,6 +56,18 @@ for (const layout of NEW) for (const map of Object.keys(MAPS)) {
   });
 }
 
+test('no needle of rock sticks out of the sea on any map', () => {
+  for (const layout of Object.keys(LAYOUTS)) for (const map of Object.keys(MAPS)) {
+    terrain.use(map, layout); const { data: h, n } = terrain, seen = new Uint8Array(n * n), round = [1, -1, n, -n, n + 1, n - 1, 1 - n, -n - 1];
+    for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+      const q = j * n + i; if (h[q] <= 0) continue;
+      assert.ok(h[q] - Math.max(...round.map((d) => h[q + d])) < 6, `${layout} ${map}: a point at ${i}, ${j}`); if (seen[q]) continue;
+      const all = [q]; seen[q] = 1; for (let k = 0; k < all.length; k++) for (const d of round) { const o = all[k] + d; if (h[o] > 0 && !seen[o]) { seen[o] = 1; all.push(o); } }
+      assert.ok(all.length > 12, `${layout} ${map}: a rock of ${all.length} at ${i}, ${j}`);
+    }
+  }
+});
+
 test('only the host chooses the layout, a random one changes each round, and somebody who comes back gets the same', () => {
   const r = new Room('ABCD', () => {}), a = conn(), b = conn(); r.add(a, 'A'); r.add(b, 'B'); const [p, q] = r.players;
   assert.equal(b.last('lobby').layout, RANDOM);

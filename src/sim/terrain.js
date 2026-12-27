@@ -4,7 +4,7 @@ import { WORLD, clamp } from './constants.js';
 import { MAPS, USUAL, cleanMap } from './maps.js';
 import { LAYOUTS } from './layouts.js';
 import { fbm, ridged } from './noise.js';
-import { shapeLand } from './landform.js';
+import { shapeLand, settle } from './landform.js';
 
 function polylineDistance(line, x, z) {
   let best = Infinity;
@@ -71,8 +71,11 @@ export function buildTerrain(map = USUAL) {
       const key = cleanMap(name), layout = Object.hasOwn(LAYOUTS, kind) ? kind : 'classic', land = LAYOUTS[layout].land[key], { world } = MAPS[key]; Object.assign(WORLD, world);
       if (key === terrain.map && layout === terrain.layout) return false;
       n = world.cells + 1; half = world.half; size = (half * 2) / world.cells; last = world.cells - 0.001; data = made.get(key + layout); if (data) made.delete(key + layout);
-      else if (land.trenches) data = shapeLand(land, n, size, half);
-      else { data = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) data[j * n + i] = rawHeight(i * size - half, j * size - half, land); }
+      else {
+        if (land.trenches) data = shapeLand(land, n, size, half);
+        else { data = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) data[j * n + i] = rawHeight(i * size - half, j * size - half, land); }
+        settle(data, n);
+      }
       made.set(key + layout, data); if (made.size > 6) made.delete(made.keys().next().value);
       Object.assign(terrain, { map: key, layout, data, n, size }); return true;
     },
