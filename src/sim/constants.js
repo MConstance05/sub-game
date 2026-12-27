@@ -86,6 +86,10 @@ export const MISSILE = {
   // Fired at a spot, it looks for a boat by itself over the last `seek` metres, as far off as a Tomahawk would see it. It turns and tips by up to `turn` a second
   seek: 900, turn: 0.9,
 };
+// The hypersonic missile, in the same hatches (hyper.js). Aimed ahead of its target and then never turned again. minRange: it needs that much room to
+// climb and tip over; there is no greatest range. push: how fast it gathers speed, top: the fastest it gets, about five times the speed of sound,
+// burn: the share of its way with the booster lit, dive: how steeply it comes down, caught and burst: how often an anti-missile missile, and one burst of a destroyer's guns, stops it
+export const HYPER = { count: 4, cooldown: 2, restock: 30, minRange: 2000, sound: 343, push: 230, top: 1715, burn: 0.72, dive: 0.96, sink: 110, blast: 32, damage: 58, caught: 0.1, burst: 0.1, aim: 0.45 };
 // Every torpedo but the Needle trails a guidance wire. While it holds, the shooter can steer the torpedo, which overrides its own
 // homing until `hold` seconds after they let go, and it follows a locked target by the shooter's sonar until it finds
 // it itself. Going faster than `speed`, holding a hard turn or climbing or diving faster than `climb` strains the wires, and after
@@ -357,7 +361,7 @@ export const PRACTICE = {
   peace: 25, between: 11, aimError: 0.07, decoyRange: 300,
   dodge: { chance: 0.55, from: 4.5, to: 2.5, hold: 5 }, // how often they throw a hard turn at a torpedo, how many seconds before it hits, and for how long
   // Missiles: they have to come up to launch, as you do, which gives them away
-  raid: { between: 25, near: 500, depth: 24, give: 45, scatter: 85 },
+  raid: { between: 25, near: 500, depth: 24, give: 45, scatter: 85, hyper: 0.4, tight: 45 }, // hyper: how often a missile attack from far enough off is with hypersonics, and tight: their scatter
   antiDelay: [1.2, 3], antiRise: 100, // they take a moment to react to a missile, and only come up for it from this depth
   air: { from: 60, every: [90, 170], scatter: 220, shoots: 0.08 }, // when they start using radio buoys, how often, how far off they send the helicopter, and how readily they shoot at yours
   roam: 1300, // how far from the middle they search in a free for all

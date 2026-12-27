@@ -5,6 +5,7 @@ import { WORLD, TICK_RATE, SNAPSHOT_RATE, MAX_PLAYERS, PLAYER_COLORS, ROUND, PRA
 import { buildTerrain } from './terrain.js';
 import { Game } from './game.js';
 import { cleanRules, botsOf, limitOf, standardOff } from './rules.js';
+import { cleanMix } from './hyper.js';
 import { USUAL, cleanMap } from './maps.js';
 import { RANDOM, cleanLayout, pickLayout } from './layouts.js';
 import { Slimmer } from '../net/slim.js';
@@ -123,6 +124,7 @@ export class Room {
       }
       case 'ready': if (!isHost && this.phase === 'lobby' && !!m.on !== !!p.ready && (!m.on || (m.rev === this.rev && this.fits(p)))) { p.ready = !!m.on; this.sendLobby(); } break;
       case 'racks': if (this.phase === 'lobby') { if (this.refit(p, 'racks', cleanRacks(m.racks))) this.sendLobby(); } break; // what this player takes along with limited torpedoes. Nobody else is told
+      case 'hatches': if (this.phase === 'lobby') { if (this.refit(p, 'hyper', cleanMix(m.hyper))) this.sendLobby(); } break; // and how many of the cruise hatches hold a hypersonic
       case 'start': if (isHost && this.phase === 'lobby' && this.allReady()) this.startMatch(!!m.ffa, typeof m.war === 'boolean' && this.players.length < 2 ? m.war : this.war); break;
       case 'end': if (isHost && this.practice && this.phase === 'playing') this.endMatch(null); break;
       case 'leave': this.remove(p); break;

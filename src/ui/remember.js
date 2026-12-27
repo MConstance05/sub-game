@@ -1,6 +1,7 @@
 // What this player last hosted: a standard match or one of their own, and everything chosen for it. It stays in their browser.
 // What was stored may be from an older version of the game, or damaged, so nothing of it is trusted.
 import { RACKS, cleanRacks } from '../sim/constants.js';
+import { cleanMix } from '../sim/hyper.js';
 import { START, cleanRules } from '../sim/rules.js';
 import { USUAL, cleanMap } from '../sim/maps.js';
 import { RANDOM, cleanLayout } from '../sim/layouts.js';
@@ -16,12 +17,12 @@ const PLAIN = {
   layout: [RANDOM, cleanLayout, (layout) => ({ t: 'layout', layout })],
 };
 const plain = (f) => Object.fromEntries(Object.entries(PLAIN).map(([k, how]) => [k, f(k, how)]));
-const usual = () => ({ kind: 'standard', wins: WINS.standard, ...plain((k, [or]) => or), racks: [...RACKS.usual], custom: cleanRules(START) });
+const usual = () => ({ kind: 'standard', wins: WINS.standard, ...plain((k, [or]) => or), racks: [...RACKS.usual], hyper: cleanMix(), custom: cleanRules(START) });
 
 // The match settings among everything that is stored. `kind` is missing until this player hosts for the first time
 export function remembered(s) {
   const kind = ['standard', 'custom'].includes(s?.kind) ? s.kind : undefined, custom = s?.custom && typeof s.custom === 'object' && !Array.isArray(s.custom) ? s.custom : {};
-  return { kind, wins: [1, 2, 3].includes(s?.wins) ? s.wins : WINS[kind ?? 'custom'], ...plain((k, [, clean]) => clean(s?.[k])), racks: cleanRacks(s?.racks), custom: cleanRules({ ...START, ...custom }) };
+  return { kind, wins: [1, 2, 3].includes(s?.wins) ? s.wins : WINS[kind ?? 'custom'], ...plain((k, [, clean]) => clean(s?.[k])), racks: cleanRacks(s?.racks), hyper: cleanMix(s?.hyper), custom: cleanRules({ ...START, ...custom }) };
 }
 // A room is opened, from the screen for a match of your own or not: which kind of match is it?
 export function hosting(s, own) {

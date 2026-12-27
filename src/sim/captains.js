@@ -3,8 +3,9 @@
 // quiet works, and they are held to the same weapons and limits. They hunt only the player and never harm each
 // other, unless practice is set to every sub for itself (`ffa`).
 import { shyOf } from './orbital.js';
-import { SUB, TORPEDO, torpedoOf, NEEDLE, needleTime, LOADS, MISSILE, ICBM, DEEPNUKE, ANTI, QUIET, ARRAY, WORLD, PRACTICE, clamp, wrapAngle, bearingTo, missileFlightTime } from './constants.js';
+import { SUB, TORPEDO, torpedoOf, NEEDLE, needleTime, LOADS, MISSILE, HYPER, ICBM, DEEPNUKE, ANTI, QUIET, ARRAY, WORLD, PRACTICE, clamp, wrapAngle, bearingTo, missileFlightTime } from './constants.js';
 import { planFlight, hitsLand, SINK } from './flight.js';
+import { planHyper, hyperTime } from './hyper.js';
 import { captainAir } from './air.js';
 
 const DEEPEST = 300; // they keep clear of crush depth
@@ -169,9 +170,9 @@ function decide(g, s, dt) {
   if (!aware || s.fireCd > 0 || g.time < gap.next) return;
   const open = d < C.range && !g.terrain.lineBlocked(s.x, s.y, s.z, me.x, me.y, me.z);
   // A missile reaches further than a torpedo, and over whatever is in between
-  const unarmed = ![0, 2].some((k) => g.canLoad(s, k)), cruise = g.allowed('missile') && (s.missiles > 0 || !g.loadout), rises = cruise ? C.missiles : g.allowed('icbm') ? C.icbm ?? 0 : 0;
-  if (rises > 0 && !chaser && placed && (s.missiles > 0 || (g.loadout && s.icbms + s.deeps > 0)) && s.raidCd <= 0 && g.time >= gap.raid && d > PRACTICE.raid.near && d < MISSILE.maxRange && (!open || unarmed || g.random() < C.missiles)) {
-    s.raid = { left: PRACTICE.raid.give, shots: 0 };
+  const unarmed = ![0, 2].some((k) => g.canLoad(s, k)), cruise = g.allowed('missile') && (s.missiles > 0 || !g.loadout), dash = g.allowed('hyper') && s.hypers > 0 && d > HYPER.minRange * 1.05, rises = cruise || dash ? C.missiles : g.allowed('icbm') ? C.icbm ?? 0 : 0;
+  if (rises > 0 && !chaser && placed && (s.missiles > 0 || dash || (g.loadout && s.icbms + s.deeps > 0)) && s.raidCd <= 0 && g.time >= gap.raid && d > PRACTICE.raid.near && (d < MISSILE.maxRange || dash) && (!open || unarmed || g.random() < C.missiles)) {
+    s.raid = { left: PRACTICE.raid.give, shots: 0, hyper: dash && (s.missiles <= 0 || !cruise || d >= MISSILE.maxRange || g.random() < PRACTICE.raid.hyper) };
     s.raidCd = C.raidEvery; gap.raid = g.time + PRACTICE.raid.between; // one boat at a time
     return;
   }
@@ -212,9 +213,9 @@ const comeUp = (s) => { s.orderY = Math.max(s.orderY, 6 - ANTI.depth); };
 
 // Rises to launch depth, which gives it away, fires a short salvo at where its target should be, and goes back down
 function raid(g, s, me, gap, seen, chaser, dt) {
-  const R = PRACTICE.raid, q = s.raid;
+  const R = PRACTICE.raid, q = s.raid, left = q.hyper ? s.hypers : s.missiles;
   s.orderY = -R.depth;
-  if ((q.left -= dt) <= 0 || (chaser && !(q.big && s.bay && s.bay.t > ICBM.prepare - ICBM.doors)) || q.shots >= PRACTICE.captains[s.captain].salvo || (s.missiles <= 0 && !q.big && !(g.loadout && q.big === undefined))) { endRaid(s); return; }
+  if ((q.left -= dt) <= 0 || (chaser && !(q.big && s.bay && s.bay.t > ICBM.prepare - ICBM.doors)) || q.shots >= Math.min(PRACTICE.captains[s.captain].salvo, q.hyper ? 2 : 9) || (left <= 0 && !q.big && !(g.loadout && q.big === undefined))) { endRaid(s); return; }
   if (!seen || -s.y > SUB.missileDepth || s.missileCd > 0) return;
   const N = PRACTICE.icbm;
   if (q.big === undefined) {
@@ -227,11 +228,11 @@ function raid(g, s, me, gap, seen, chaser, dt) {
     }
   }
   if (q.big) { if (!s.bay || s.bay.gone) endRaid(s); return; }
-  if (!g.allowed('missile') || s.missiles <= 0) { endRaid(s); return; }
-  const wait = 0.7 - s.y / 24 + missileFlightTime(Math.hypot(me.x - s.x, me.z - s.z)) - me.y / SINK, a = g.random() * Math.PI * 2, off = Math.sqrt(g.random()) * R.scatter;
+  if (!g.allowed(q.hyper ? 'hyper' : 'missile') || left <= 0) { endRaid(s); return; }
+  const far = Math.hypot(me.x - s.x, me.z - s.z), wait = 0.7 - s.y / 24 + (q.hyper ? hyperTime(far, -me.y) : missileFlightTime(far)) - me.y / (q.hyper ? HYPER.sink : SINK), a = g.random() * Math.PI * 2, off = Math.sqrt(g.random()) * (q.hyper ? R.tight : R.scatter);
   const x = me.x + Math.sin(me.hdg) * me.v * wait + Math.sin(a) * off, z = me.z - Math.cos(me.hdg) * me.v * wait + Math.cos(a) * off;
-  if (Math.hypot(x - s.x, z - s.z) < MISSILE.minRange || hitsLand(g.terrain, planFlight(s.x, s.z, x, z, -me.y), s.x, s.z, x, z)) { endRaid(s); return; }
-  g.fireMissile(s, { x, z, depth: -me.y, lock: me.id });
+  const to = Math.hypot(x - s.x, z - s.z); if (to < (q.hyper ? HYPER : MISSILE).minRange || hitsLand(g.terrain, q.hyper ? planHyper(to, -me.y) : planFlight(s.x, s.z, x, z, -me.y), s.x, s.z, x, z)) { endRaid(s); return; }
+  g.fireMissile(s, { x, z, depth: -me.y, lock: me.id }, q.hyper);
   q.shots++; q.left = Math.max(q.left, MISSILE.cooldown + 2);
   gap.next = g.time + PRACTICE.between; // no torpedoes on top of it
 }

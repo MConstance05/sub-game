@@ -2,7 +2,7 @@
 // bearings where a sound comes from, pings when it is on to something, and can be fooled by quiet, by rock and by decoys. It is
 // nobody's friend. It sends torpedoes through the air on rockets, drops them from its tubes close by, shells boats on
 // the surface, and defends itself. It can be hit and sunk like the cargo ships (shipwreck.js).
-import { WARSHIP, HELI, WORLD, TORPEDO, SATELLITE, COVER, PING, clamp, wrapAngle, bearingTo } from './constants.js';
+import { WARSHIP, HYPER, HELI, WORLD, TORPEDO, SATELLITE, COVER, PING, clamp, wrapAngle, bearingTo } from './constants.js';
 import { whole, shipAt, hitShip } from './shipwreck.js';
 import { identify } from './traffic.js';
 import { sendHawk } from './air.js';
@@ -230,16 +230,17 @@ function defend(g, q, dt) {
   // with a hole where it stood is out of action
   const K = W.guard, up = q.hull < 10 || q.lost ? [] : [0, 1].filter((k) => !q.hits.some((h) => h[4] !== 0 && Math.abs(h[2] - K.at[k]) < h[3] + 1)), off = (m) => Math.hypot(m.x - q.x, m.y - 12, m.z - q.z);
   for (let n = 0; n < 2; n++) q.ciws[n] = Math.max(0, q.ciws[n] - dt);
-  const coming = up.length ? [...g.missiles.filter((m) => !m.big && !m.dead && m.phase === 1 && Math.hypot(m.tx - q.x, m.tz - q.z) <= 130), ...g.fires.filter((m) => !m.dead && m.target === q), ...jetsAt(g, q)].filter((m) => off(m) < K.from + 100).sort((a, b) => off(a) - off(b)) : [];
+  const coming = up.length ? [...g.missiles.filter((m) => !m.big && !m.dead && m.phase === 1 && Math.hypot(m.tx - q.x, m.tz - q.z) <= 130), ...g.fires.filter((m) => !m.dead && m.target === q), ...jetsAt(g, q)].filter((m) => off(m) < K.from + (m.hyper ? 1000 : 100)).sort((a, b) => off(a) - off(b)) : [];
   for (const m of coming) {
     if (m.fired) {
       if (g.time < m.fired) continue; m.fired = 0;
-      if (g.random() < K.chance) {
+      if (g.random() < (m.hyper ? HYPER.burst : K.chance)) {
         m.dead = true; g.emit({ e: 'boom', k: 'intercept', x: r0(m.x), y: r0(m.y), z: r0(m.z), h: m.hdg }); g.emit({ e: 'guarded', k: 'missile' }, [m.owner]); continue;
       }
     }
-    const d = off(m), n = d > (m.w === 'ship' || m.w === 'sdb' ? K.low : K.from) || d < K.near ? undefined : up.find((k) => q.ciws[k] <= 0); if (n === undefined) continue;
-    q.ciws[n] = K.busy; m.fired = g.time + K.burst; g.emit({ e: 'guard', i: q.id, n, m: m.id, x: r0(m.x), y: r0(m.y), z: r0(m.z) });
+    const d = off(m), n = d > (m.hyper ? K.from + 1000 : m.w === 'ship' || m.w === 'sdb' ? K.low : K.from) || d < K.near ? undefined : up.find((k) => q.ciws[k] <= 0); if (n === undefined) continue;
+    if (m.hyper && m.shot) continue; m.shot = true; // a hypersonic is past before a gun can try again
+    q.ciws[n] = K.busy; m.fired = g.time + (m.hyper ? HYPER.aim : K.burst); g.emit({ e: 'guard', i: q.id, n, m: m.id, x: r0(m.x), y: r0(m.y), z: r0(m.z) });
   }
   workGuards(g, q, dt);
 }
