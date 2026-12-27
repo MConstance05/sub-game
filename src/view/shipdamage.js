@@ -58,7 +58,7 @@ export function shipMaterial(options, kind, u) {
           vec3 q = vShip - uFires[i].xyz; q.y *= q.y > 0.0 ? 0.5 : 1.3; float d = length(q) / uFires[i].w;
           scorch = max(scorch, 1.0 - smoothstep(0.25, 0.95 + rough * 0.75, d)); dGlow += uHeat[i] * exp(-d * 2.6) * 1.1 * (0.65 + 0.35 * sin(uTime * 15.0 + float(i) * 2.7) * sin(uTime * 6.1 + vShip.z * 0.6));
         }
-        if (uLit > 0) dGlow *= 0.06 + 0.32 * rough * rough; // by day a fire hardly lights the plating round it
+        if (uLit > 0) dGlow *= 0.04 + 0.2 * rough * rough; // by day a fire hardly lights the plating round it
         ${kind === 'inner' ? /* glsl */ `// rooms and holds: dark beyond the reach of daylight, ribbed, streaked with rust and oil
         float rib = max(smoothstep(0.84, 0.92, abs(sin(vShip.z * 1.05))), smoothstep(0.9, 0.96, abs(sin(vShip.y * 1.2))) * 0.8);
         if (vShip.y > 15.3 && ((uGone[2] > 0.5 && abs(vShip.z - 7.9) < 8.0) || (uGone[3] > 0.5 && abs(vShip.z - 28.8) < 8.0))) discard; // nothing stands up out of a funnel that has lost its top

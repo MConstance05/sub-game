@@ -16,7 +16,7 @@ export const isWar = (id) => String(id).startsWith(W.id);
 // Where the wheels of its helicopter stand, on the pad at its stern
 export const padOf = (q) => ({ x: q.x - Math.sin(q.hdg) * W.hawk.pad[0], y: q.y + W.hawk.pad[1], z: q.z + Math.cos(q.hdg) * W.hawk.pad[0] });
 // The pad is torn up: nothing lands there until the crew has patched it, or ever if it is wrecked
-export const padHit = (q) => works(q, 'pad') < 0.55;
+export const padHit = (q) => works(q, 'pad') < 0.63;
 // The weapons on the one on deck, as 3 x torpedoes + Hellfires. While it is reloaded they go on one after the other
 function aboard(h) {
   const n = Math.floor(4 * (1 - h.wait / W.hawk.rearm)), F = HELI.torpedo.count, D = HELI.hellfire.count; if (h.wait <= 0) return 3 * F + D;

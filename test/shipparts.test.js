@@ -17,8 +17,8 @@ function meet(seed = 3) {
 const set = (q, name, h) => { q.parts[partNo(name)] = h; };
 
 test('a hit hurts what is near it and nothing else', () => {
-  const { g, q } = meet(); hitShip(g, q, { x: 0, y: 24, z: -26 }, 'missile', 'a');
-  assert.equal(works(q, 'ciws1'), 0); assert.ok(works(q, 'bridge') < 0.6); for (const k of ['ciws2', 'gun', 'stern', 'engines', 'funnel2']) assert.equal(works(q, k), 1, k);
+  const { g, q } = meet(), hit = () => hitShip(g, q, { x: 0, y: 24, z: -26 }, 'missile', 'a'); hit();
+  assert.ok(works(q, 'ciws1') > 0 && works(q, 'ciws1') < 0.5, 'one hit alone only hurts it'); assert.ok(works(q, 'bridge') < 0.75); hit(); assert.equal(works(q, 'ciws1'), 0, 'a second one finishes it'); for (const k of ['ciws2', 'gun', 'stern', 'engines', 'funnel2']) assert.equal(works(q, k), 1, k);
   assert.ok(q.torn & (1 << 17), 'the forward close-in gun has gone'); assert.ok(!(q.torn & (1 << 18))); assert.equal(ciwsOf(q, 0), 0); assert.equal(ciwsOf(q, 1), 1); assert.ok(q.fires.length === 1);
 });
 test('a part works worse the more it is hurt', () => {

@@ -7,7 +7,7 @@ const { parts: PARTS, pieces: PIECES, wound: WOUND, mend: MEND } = WARSHIP, NO =
 export const partNo = (name) => NO[name];
 export const newParts = () => ({ parts: PARTS.map(() => 1), torn: 0, fires: [], burnt: [], holes: [], struck: -99, tend: 0 });
 // How well a part works, from 1 down to 0. It gets worse faster than it gets hurt at first, and a wrecked one does nothing
-export const works = (q, name) => { const h = q.parts?.[NO[name]] ?? 1; return h <= 0 ? 0 : 0.2 + 0.8 * h * h * (3 - 2 * h); };
+export const works = (q, name) => { const h = q.parts?.[NO[name]] ?? 1; return h <= 0 ? 0 : 0.35 + 0.65 * h * h * (3 - 2 * h); };
 const off = ([, x, y, z, a, b, c], p) => Math.hypot(Math.max(0, Math.abs(p.x - x) - a), Math.max(0, Math.abs(p.y - y) - b), Math.max(0, Math.abs(p.z - z) - c)); // metres from the outside of a part
 const tear = (q, id) => { q.torn |= 1 << id; };
 
@@ -19,7 +19,7 @@ function harm(q, i, much, least = 0) {
 // Something has gone off at `p`, in the ship's own directions, and tore a hole `hole` metres wide
 export function hurtParts(g, q, p, kind, hole, fire) {
   const [much, reach] = WOUND[kind] ?? [0, 1]; q.struck = g.time;
-  PARTS.forEach((o, i) => { const d = off(o, p); if (d < reach) harm(q, i, much * (1 - d / reach)); });
+  PARTS.forEach((o, i) => { const d = off(o, p); if (d < reach) harm(q, i, much * (1 - d / reach), q.parts[i] > 0.7 ? 0.1 : 0); }); // one hit alone never finishes off a part that was sound
   for (const [id, x, y, z, r, part] of PIECES) if (!part && Math.hypot(p.x - x, p.y - y, p.z - z) < hole * 0.95 + r) tear(q, id);
   if (fire > 0 && p.y > 1) light(q, p.x, p.y, p.z, fire);
 }
