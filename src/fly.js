@@ -74,17 +74,16 @@ export function createFlight({ act, refuse, sound, stage, hud, play, interp, hel
     // Each frame: goes in and out as the host says, and gives back the helicopter to look from
     update(s) {
       const has = !!mine(); if (has && !play.fly && performance.now() - left > 1000) enter(mine()); else if (!has && play.fly) leave();
-      const q = play.fly && !play.kill ? mine(s) : null; stage.fly = q; if (!play.fly || !q) return q;
-      const me = s.me, t = Math.max(0, q.left);
-      hud.alert('fly', `Flying your helicopter · ${Math.round(Math.abs(q.v) / KNOT)} knots · ${Math.round(q.y)} m up · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} left${me.fd === 2 ? ' · sonar searching' : me.fd ? ' · lowering the sonar' : q.cb > 0 ? ' · raising the sonar' : ''}`, 'ok');
-      hud.alert('flykeys', `1: torpedo ×${q.tl} · 2: Hellfire ×${q.hl}${me.dc > 0 && q.hl ? ` (${me.dc} s)` : ''} · F: sonar ${me.fd ? 'up' : 'down'}${me.wd ? ' · L: land' : ''} · B: back to your ${boat()}`, 'ok');
-      return q;
+      const q = play.fly && !play.kill ? mine(s) : null; stage.fly = q; hud.flyer(q, s?.me); return q;
     },
     draw(g, s, q) {
       if (!q) return; const W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2, p = {}, o = q.hl > 0 ? surface(q, s) : null, at = q.tl > 0 ? spot(q, s) : null;
       const line = (path) => { for (const [w, c] of [[3.4, 'rgba(4,14,20,0.45)'], [1.5, null]]) { g.lineWidth = w; if (c) g.strokeStyle = c; path(!c); g.stroke(); } };
       const text = (t, x, y, col) => { g.font = `500 14px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,14,20,0.7)'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); };
       line((top) => { if (top) g.strokeStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); for (const e of [-1, 1]) { g.moveTo(cx + e * 6, cy); g.lineTo(cx + e * 22, cy); g.moveTo(cx, cy + e * 6); g.lineTo(cx, cy + e * 14); } });
+      // Speed on the left, height on the right, and the time it has left above
+      const t = Math.max(0, q.left), late = t < 20, big = (v, unit, x, side) => { g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,14,20,0.6)'; g.textAlign = side < 0 ? 'right' : 'left'; for (const [str, font, y, col] of [[v, `600 26px ${FONT}`, cy - 6, WHITE], [unit, `500 14px ${FONT}`, cy + 14, '#b9ccd3']]) { g.font = font; g.strokeText(str, x, y); g.fillStyle = col; g.fillText(str, x, y); } line((top) => { if (top) g.strokeStyle = 'rgba(127,227,196,0.85)'; g.beginPath(); g.moveTo(x - side * 4, cy - 24); g.lineTo(x - side * 10, cy - 24); g.lineTo(x - side * 10, cy + 24); g.lineTo(x - side * 4, cy + 24); }); };
+      big(Math.round(Math.abs(q.v) / KNOT), 'knots', cx - 130, -1); big(Math.round(q.y), 'm up', cx + 130, 1); text(`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} of fuel`, cx, cy - 34, late ? RED : '#b9ccd3');
       if (o) { stage.project(o.x, o.y, o.z, p); if (p.on) { const c = o.bad ? RED : ICE; line((top) => { if (top) g.strokeStyle = c; g.beginPath(); for (const x of [-1, 1]) for (const y of [-1, 1]) { g.moveTo(p.x + x * 20, p.y + y * 12); g.lineTo(p.x + x * 20, p.y + y * 18); g.lineTo(p.x + x * 14, p.y + y * 18); } }); text(o.bad ?? 'Hellfire ready', p.x, p.y + 32, c); } }
       else if (at && !at.bad && !q.cb) text(at.lock ? 'Torpedo at the submarine' : `Torpedo ${Math.round(at.d / 10) * 10} m`, cx, cy + 34, WHITE);
     },

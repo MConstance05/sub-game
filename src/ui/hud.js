@@ -1,6 +1,6 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
 import { Deck } from './deck.js';
-import { WARSHIP, THROTTLES, sweepsOf, SUB, WORLD, KNOT, TORPEDO, MISSILE, PLAN, ICBM, DEEPNUKE, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEMS, SYSTEM_REPAIR, ROUND, ORBITAL, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
+import { WARSHIP, THROTTLES, sweepsOf, SUB, WORLD, KNOT, TORPEDO, MISSILE, PLAN, ICBM, DEEPNUKE, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, PLUNGE, PILOT, SYSTEMS, SYSTEM_REPAIR, ROUND, ORBITAL, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
 import { sheetsAt, lands } from '../sim/orbital.js';
 import { icons } from './icons.js';
 
@@ -26,6 +26,8 @@ const FLEET = [
 const FLEET_ICONS = { bait: 'decoy', wping: 'ping', hawk: 'heli', ciws: 'guns' };
 // What the radio buoy brings, in a short row of its own above the submarine's panel
 const AIR = [['buoy', 'R', 'Radio buoy. Links you with aircraft while you are deeper than your mast reaches'], ['plane', '0', 'Radar plane, called to your buoy or to you'], ['heli', 'J', 'Submarine-hunting helicopter, sent to a spot on the map. J again moves it. B flies it yourself'], ['sam', 'K', 'Surface-to-air missile. Shift with K turns automatic fire on or off']];
+// And what a helicopter has while you fly it
+const FLYER = [['flytorp', '1', 'Torpedo, dropped where you look', 'torpedo'], ['flydart', '2', 'Hellfire, at what you have identified on the surface', 'hellfire'], ['flydip', 'F', 'Sonar on a cable, while it hovers low', 'dip'], ['flyland', 'L', 'Land on your ship and reload', 'pad'], ['flyback', 'B', 'Give it back to its crew', 0]];
 
 const PLAN_BUTTON = { x: 30, y: 68, w: 138, h: 32 };
 const SCAN_BUTTON = { x: 30, y: 30, w: 138, h: 32 }; // on the large map
@@ -55,6 +57,7 @@ export class Hud {
       <canvas class="depth" data-r="gauge"></canvas><div class="sidehint" data-r="side"></div>
       <div class="weapons" data-r="weapons">${SLOTS.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em>${id === 'anti' ? '<b class="auto">Auto</b>' : id === 'scan' || id === 'quiet' || id === 'array' || id === 'plunge' ? '<b class="auto"></b>' : ''}${id === 'torpedo' ? '<div class="tubes"><i></i><i></i><i></i><i></i></div>' : id === 'decoy' ? '<div class="tubes"><i></i><i></i></div>' : ''}</div>`).join('')}<div class="racks" data-r="racks"></div></div>
       <div class="weapons fleet">${FLEET.map(([id, key, name]) => `<div class="slot${key ? '' : ' own'}" data-w="${id}" title="${name}"><i class="cool"></i>${icons[FLEET_ICONS[id] ?? id]}${key ? `<kbd>${key}</kbd>` : ''}<em></em><b class="auto"></b></div>`).join('')}</div>
+      <div class="weapons flybar">${FLYER.map(([id, key, name, icon]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${id === 'flyback' ? icons.sub + icons.destroyer : icons[icon]}<kbd>${key}</kbd><em></em><b class="auto"></b></div>`).join('')}</div>
       <div class="hint" data-r="hint"></div>
       <div class="deck" data-r="deck"></div><canvas class="fall" data-r="fall" title="Passive sonar: what you hear, by direction, newest at the top"></canvas><div class="look" data-r="look"></div><canvas class="map" data-r="map"></canvas>`;
     this.r = Object.fromEntries([...root.querySelectorAll('[data-r]')].map((e) => [e.dataset.r, e]));
@@ -215,6 +218,14 @@ export class Hud {
     this.slot('wping', '', me.pcd / PING.cooldown, me.pcd === 0 && me.sys[1] <= 0); this.slot('guard', '', 0, auto); this.tag('guard', auto ? 'Auto' : 'Off');
     this.slot('hawk', '', heli ? 0 : me.hcd / W.hawk.rearm, heli || me.hc > 0); this.slots.hawk.el.classList.toggle('out', !!heli); this.tag('hawk', heli ? (heli.ho === 4 ? 'Landing' : heli.ho > 1 ? 'Returning' : heli.ho === 1 ? `Scan ${clock(heli.left)}` : heli.left > 0 ? clock(heli.left) : 'Leaving') : me.hx ? 'Lost' : me.hcd > 0 ? clock(me.hcd) : '');
     this.slot('towed', w.tw, w.ti / W.decoy.again, w.tw > 0 && w.ti === 0); this.slot('ciws', w.gn, 0, w.gn > 0); this.slots.ciws.el.classList.toggle('urge', !!incoming && w.gn > 0); this.slot('shield', w.sh, 0, w.sh > 0);
+  }
+
+  // The row of a helicopter you fly, or none
+  flyer(q, me) {
+    if (this.last.flying !== !!q) this.root.classList.toggle('flying', (this.last.flying = !!q)); if (!q) return; const down = me.fd || q.cb > 0, P = PILOT;
+    this.slot('flytorp', q.tl, me.fc / P.drop.every, q.tl > 0 && !me.fc && !down); this.slot('flydart', q.hl, me.dc / HELI.hellfire.every, q.hl > 0 && !me.dc); this.tag('flydart', me.dc && q.hl ? `${me.dc} s` : '');
+    this.slot('flydip', '', 0, down || Math.abs(q.v) < P.dip.speed); this.slots.flydip.el.classList.toggle('out', !!down); this.tag('flydip', me.fd === 2 ? 'Listening' : me.fd ? 'Lowering' : q.cb > 0 ? 'Raising' : '');
+    this.slots.flyland.el.hidden = !me.wd; this.slot('flyland', '', 0, true); this.tag('flyland', 'Land'); this.slot('flyback', '', 0, true); this.tag('flyback', me.wd ? 'Ship' : 'Boat');
   }
 
   slot(id, n, cool, ok) {

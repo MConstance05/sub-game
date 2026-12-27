@@ -33,6 +33,7 @@ import { createWarmUp } from './warm.js';
 import { createDeepNuke, rideSea } from './deepnuke.js';
 import { createOrbital } from './orbitalglue.js';
 import { duskOrder } from './glow.js';
+import { lampNight } from './lamps.js';
 import { createWakes, pushAt, halfAt, STEM, DRAUGHT } from './wake.js';
 import { createFlares } from './flares.js';
 
@@ -633,9 +634,9 @@ export class Stage {
     if (q.fa) { for (let n = dt * 70; Math.random() < n; n--) { const s = q.ak ? 0.6 : 1.3; fx.emit('soot', q.x + j(3), q.y + j(2), q.z + j(3), j(3), 2, j(3), (2 + Math.random() * 2) * s, 5 + Math.random() * 3, 2.4, 0.8); if (Math.random() < 0.6) fx.emit('fire', q.x + j(3), q.y + 1, q.z + j(3), Math.sin(q.h) * q.v * 0.8 + j(3), j(3) - 4, -Math.cos(q.h) * q.v * 0.8 + j(3), (1.4 + Math.random() * 2) * s, 0.5, 1.3, 0.95); } return; }
     if (q.hu) for (let n = dt * (q.hu === 2 ? 34 : 12); Math.random() < n; n--) fx.emit(q.hu === 2 ? 'soot' : 'smoke', q.x + j(1), q.y + 1.6, q.z + j(1), j(2), 1.5, j(2), 0.8 + Math.random(), 2.5 + Math.random() * 2, 2.2, 0.5); // shot up
     if (!q.ak) { if (this.camera.position.y > 0) for (let n = dt * 30; Math.random() < n; n--) for (const e of o.userData.trails ?? []) { const w = (this.tmp17 ??= new THREE.Vector3()).copy(e).applyMatrix4(o.matrixWorld); fx.emit('mist', w.x, w.y, w.z, j(1), j(1), j(1), 0.7, 5, 1.2, 0.08); } return; }
-    if (q.y < 34 && !(q.rp < 1) && this.terrain.heightAt(q.x, q.z) < -1 && this.camera.position.distanceTo(o.position) < 1200) for (let n = dt * 150; Math.random() < n; n--) { // a ring of spray blown outwards
-      const a = Math.random() * 6.28, r = 7 + Math.random() * 9, s = Math.sin(a), c = Math.cos(a), v = 9 + Math.random() * 10;
-      if (Math.random() < 0.55) fx.emit('foam', q.x + s * r, 0.3, q.z + c * r, s * v, 0, c * v, 1.2 + Math.random() * 2, 1.4 + Math.random(), 1.4, 0.3); else fx.emit('mist', q.x + s * r, 0.8, q.z + c * r, s * v, 1 + Math.random() * 2.5, c * v, 1.2 + Math.random() * 2.2, 1.3 + Math.random(), 1.8, 0.16);
+    if (q.y < 34 && !(q.rp < 1) && this.terrain.heightAt(q.x, q.z) < -1 && this.camera.position.distanceTo(o.position) < 1200) for (let n = dt * (110 + 420 * clamp(1 - q.y / 34, 0, 1)); Math.random() < n; n--) { // a ring of spray blown outwards
+      const a = Math.random() * 6.28, r = 7 + Math.random() * 9, s = Math.sin(a), c = Math.cos(a), v = 9 + Math.random() * 10, low = clamp(1 - q.y / 34, 0, 1);
+      if (Math.random() < 0.55) fx.emit('foam', q.x + s * r, 0.3, q.z + c * r, s * v, 0, c * v, 1.2 + Math.random() * 2, 1.4 + Math.random(), 1.4, 0.3 + 0.25 * low); else fx.emit('mist', q.x + s * r, 0.8, q.z + c * r, s * v, 1 + Math.random() * (2.5 + 3 * low), c * v, 1.2 + Math.random() * 2.2, 1.3 + Math.random(), 1.8, 0.16 + 0.16 * low);
     }
     if (q.cb > 0.9 && this.camera.position.y > -90) { if (Math.random() < dt * 12) fx.emit('bubble', q.x + j(1), -HELI.dip + j(2), q.z + j(1), 0, 1, 0, 0.3, 3, 0.6, 0.5); }
   }
@@ -1078,7 +1079,7 @@ export class Stage {
     if (eye) shared.uEye.value.set(eye.x, eye.y, eye.z); else shared.uEye.value.copy(c);
     const day = daytime(this.clock ?? null), dim = day.fixed ? 1 : day.level; // clock: seconds into the round when the day goes by, otherwise null
     const light = under ? daylight(shared.uEye.value.y) * dim : 1, k = 1 - daylight(under ? shared.uEye.value.y : 0);
-    this.night = clamp((0.62 - dim) / 0.35, 0, 1);
+    this.night = lampNight.value = clamp((0.62 - dim) / 0.35, 0, 1);
     shared.uLight.value = light;
     // How far you can see: about 600 m near the surface, easing down to a small pool of light in the dark
     shared.uSee.value = (k0 || this.chase ? 230 : this.scan?.f >= 1 ? 150 : 110) + 500 * light;

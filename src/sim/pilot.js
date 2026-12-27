@@ -77,12 +77,17 @@ function steer(g, q, p, dt) {
   let ax = sin * f + cos * s - own.vx, az = -cos * f + sin * s - own.vz; const a = Math.hypot(ax, az), most = (f || s ? H.accel : H.brake) * dt, k = a > most ? most / a : 1; ax *= k; az *= k; own.vx += ax; own.vz += az;
   const far = Math.hypot(q.x, q.z), out = far > WORLD.hardRadius ? (own.vx * q.x + own.vz * q.z) / far : 0; if (out > 0) { own.vx -= (q.x / far) * out; own.vz -= (q.z / far) * out; } // no further out than anybody else
   const x = q.x + own.vx * dt, z = q.z + own.vz * dt, floor = lowest(g, q, own, x, z);
-  if (g.terrain.heightAt(x, z) + 5 > q.y) own.vx = own.vz = 0; else { q.x = x; q.z = z; } // it stops short of a cliff and climbs
+  if (g.terrain.heightAt(x, z) + 5 > q.y) own.vx = own.vz = 0; else { const o = inTheWay(g, q, x, z); if (o) { own.vx = Math.sin(o.hdg) * o.v; own.vz = -Math.cos(o.hdg) * o.v; q.x += own.vx * dt; q.z += own.vz * dt; } else { q.x = x; q.z = z; } } // it stops short of a cliff and climbs
   const want = still ? H.hover : clamp(q.y + p.u * 40, floor, Math.max(floor, P.ceiling)); q.y += clamp((want - q.y) * 2, (p.u < 0 || still ? -P.sink : -4) * dt, P.climb * dt);
   q.hdg = wrapAngle(q.hdg + clamp(wrapAngle(p.h - q.hdg) * 3.5, -P.turn, P.turn) * dt);
   q.v = own.vx * Math.sin(q.hdg) - own.vz * Math.cos(q.hdg); const slip = own.vx * Math.cos(q.hdg) + own.vz * Math.sin(q.hdg);
   q.pitch += (clamp(-q.v * 0.0016 - ((ax * sin - az * cos) / dt) * 0.02, -0.3, 0.28) - q.pitch) * Math.min(1, dt * 2.5);
   q.roll += (clamp(slip * 0.006 + ((ax * cos + az * sin) / dt) * 0.014 + wrapAngle(p.h - q.hdg) * clamp(q.v / 60, 0, 1) * 0.6, -0.5, 0.5) - q.roll) * Math.min(1, dt * 2.5);
+}
+// A ship whose masts and funnels it would fly into. It waits beside them, going along with the ship, while it climbs
+function inTheWay(g, q, x, z) {
+  if (q.y > P.over - 4) return null;
+  return g.traffic.find((o) => { if (!afloat(o) || Math.hypot(o.x - x, o.z - z) > 130) return false; const T = build(o), l = inShip(o, { x, y: 0, z }), was = inShip(o, { x: q.x, y: 0, z: q.z }); return Math.abs(l.x) < T.beam / 2 + 7 && Math.abs(l.z) < T.length / 2 + 7 && !(o === q.home && l.z > P.land.aft) && Math.abs(l.z) + Math.abs(l.x) < Math.abs(was.z) + Math.abs(was.x); }) ?? null; // it can always back away
 }
 // How low it may go here: clear of the sea, of land under it and ahead of it, and of ships
 function lowest(g, q, p, x, z) {

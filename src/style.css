@@ -170,3 +170,7 @@ canvas.map.large { width: min(660px, 66vh); right: 50%; bottom: 50%; transform: 
 
 #flash { position: fixed; inset: 0; background: #fffaf0; opacity: 0; pointer-events: none; }
 @media (max-width: 560px) { .loadout { column-gap: 10px; } .loadout label[data-load] { grid-template-columns: 1fr 90px 28px; gap: 8px; } }
+/* While you fly your helicopter its own row takes the place of the boat's, and messages keep clear of it */
+.weapons.flybar, .flying .weapons:not(.flybar), .flying .air { display: none; } .flying .weapons.flybar { display: flex; } .flybar .slot { margin: 0; }
+.flying .ribbons { bottom: auto; top: 17%; font-size: 17px; } .flying .ribbons > :nth-last-child(n+3) { display: none; } .flying .alerts { top: 27%; }
+.flybar svg:nth-of-type(2), .bridge .flybar [data-w="flyback"] svg:first-of-type { display: none; } .bridge .flybar [data-w="flyback"] svg:nth-of-type(2) { display: block; }
