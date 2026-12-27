@@ -6,9 +6,10 @@ import { PODS, podAt } from '../src/sim/pods.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { whole } from '../src/sim/shipwreck.js';
 import { Game } from '../src/sim/game.js';
+import { MAPS } from '../src/sim/maps.js';
 import { Room } from '../src/sim/room.js';
 import { Filler } from '../src/net/slim.js';
-import { ROUND, sweepsOf, SUB, crushDepthOf, TORPEDO, needleTime, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, LISTEN, ARRAY, THROTTLES, TOMAHAWK, LOADS, MINE, bearingTo, wrapAngle, DECOY, DAMAGE_CONTROL } from '../src/sim/constants.js';
+import { WORLD, ROUND, sweepsOf, SUB, crushDepthOf, TORPEDO, needleTime, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, LISTEN, ARRAY, THROTTLES, TOMAHAWK, LOADS, MINE, bearingTo, wrapAngle, DECOY, DAMAGE_CONTROL } from '../src/sim/constants.js';
 
 const real = buildTerrain();
 const flat = { heightAt: () => -400, lineBlocked: () => false };
@@ -306,11 +307,11 @@ test('what a ping leaves on an enemy lasts 5 minutes if both lie still, and less
   assert.ok(both < they && slow > they && slow < still);
 });
 
-test('periscope depth earns a rough satellite report, then has to recharge', () => {
+test('periscope depth earns a rough satellite report every minute, and diving starts the wait again', () => {
   const { g, a, b } = duel({ distance: 2400 });
   b.y = b.orderY = -200;
   a.y = a.orderY = -16;
-  run(g, 7);
+  run(g, 59);
   assert.equal(g.snapshotFor('a').c.length, 0);
   run(g, 2);
   const [c] = g.snapshotFor('a').c;
@@ -320,10 +321,32 @@ test('periscope depth earns a rough satellite report, then has to recharge', () 
   assert.ok(Math.hypot(c.x - b.x, c.z - b.z) <= c.err);
   run(g, 25);
   assert.equal(g.snapshotFor('a').c.length, 0, 'fades, and no second report yet');
+  run(g, 35);
+  assert.equal(g.snapshotFor('a').c.length, 1, 'the second, a minute after the first');
+  run(g, 30); a.y = a.orderY = -40; run(g, 1); a.y = a.orderY = -16;
+  run(g, 58);
+  assert.equal(g.snapshotFor('a').c.length, 0);
+  run(g, 3);
+  assert.equal(g.snapshotFor('a').c.length, 1, 'a whole minute after coming back up');
 });
 
-test('a raised mast can be spotted nearby but not from far away', () => {
-  for (const [distance, depth, seen] of [[1100, 16, true], [1100, 40, false], [1500, 16, false]]) {
+test('a satellite report reaches half the width of the map, whatever its size', () => {
+  try {
+    for (const map of ['small', 'medium', 'large']) for (const [part, found] of [[0.95, 1], [1.05, 0]]) {
+      Object.assign(WORLD, MAPS[map].world);
+      const { g, a, b } = duel({ distance: WORLD.battleRadius * part });
+      a.z = b.z = 0; a.x = -WORLD.battleRadius * 0.6; b.x = a.x + WORLD.battleRadius * part;
+      a.y = a.orderY = -16; b.y = b.orderY = -200;
+      const log = []; const emit = g.emit.bind(g); g.emit = (e, to) => { log.push(e); emit(e, to); };
+      run(g, 61);
+      assert.equal(!!g.contact('a', 'b').sat, !!found, `${map} ${part}`);
+      assert.equal(log.find((e) => e.e === 'satellite').n, found);
+    }
+  } finally { Object.assign(WORLD, MAPS.medium.world); }
+});
+
+test('a hull on the surface or a raised mast can be spotted nearby but not from far away', () => {
+  for (const [distance, depth, seen] of [[1000, 6, true], [1200, 6, false], [550, 16, true], [550, 40, false], [700, 16, false]]) {
     const { g, b } = duel({ distance });
     b.y = b.orderY = -depth;
     run(g, 1);
@@ -1207,10 +1230,10 @@ test('the towed array hears further and astern, holds you back, and can be cut l
 
 test('a satellite report misses a submarine running silent below 100 m, and only then', () => {
   for (const [y, silent, found] of [[-120, true, false], [-90, true, true], [-120, false, true]]) {
-    const { g, a, b } = duel({ distance: 3000 });
+    const { g, a, b } = duel({ distance: 2400 });
     Object.assign(a, { y: -15, orderY: -15 }); Object.assign(b, { y, orderY: y });
     if (silent) g.action('b', { a: 'quiet' });
-    run(g, 12);
+    run(g, 62);
     assert.equal(!!g.contact('a', 'b').sat, found, `${y} ${silent}`);
   }
 });

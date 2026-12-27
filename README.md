@@ -75,7 +75,7 @@ You also pick the map: 2, 5 or 8 km across, and what its sea floor is like: open
 
 Whales and cargo ships also make noise. They sound like any other contact until you get close, see them from periscope depth or ping them. A cargo ship you have identified can be a target: look at it and press X or T, then fire. Torpedoes flood its holds until it lists and goes down by the end that was hit, two close together near the middle break its back, and missiles and rockets set the cargo on fire. A guided-missile destroyer patrols too, unless the host switches it off. The computer sails it, it hunts every submarine by the same sonar rules as the players, and it can be sunk. Its helicopter, torpedo rockets, side tubes, gun, two close-in guns, two missiles against SLBMs, and its decoys and rockets against torpedoes are described in the game's tips. Now and then a whale sends out a sonar pulse that shows everyone near it where it is. A ping lights up the sea floor, and a submarine in the way leaves a dark shadow on it.
 
-Hold at 20 m or shallower for 8 seconds to download a satellite report, which shows roughly where every enemy is, except those running silent below 100 m. Your mast can be spotted while it is up.
+Hold at 20 m or shallower for 60 seconds to download a satellite report, which shows roughly where every enemy within half the width of the map is, except those running silent below 100 m. While you stay up a new one comes every 60 seconds. Other submarines can spot your mast from up to 600 m and your hull on the surface from up to 1,100 m.
 
 ## Working on it
 

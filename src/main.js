@@ -15,7 +15,7 @@ import { sheetsAt, awayFrom, nearPass, fallAt, lands } from './sim/orbital.js';
 import { FALL } from './view/orbitalfall.js';
 import { MOST, KINDS as FIGHTERS, WEAPONS, START, cleanRules, describe, tubesUsed, LOADOUT, UNLIMITED, SILOCOUNT, emptyOf, limitOf } from './sim/rules.js';
 import { createFlight, WHY } from './fly.js';
-import { WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, NUKETORP, needleTime, WIRE, MINE, COVER, SATELLITE, SUB, PLUNGE, TORPEDO, DECOY, MISSILE, HYPER, PLAN, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, sweepsOf, DAY, ORBITAL, WORLD, JET, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
+import { WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, NUKETORP, needleTime, WIRE, MINE, COVER, SATELLITE, reportRange, SIGHT, SUB, PLUNGE, TORPEDO, DECOY, MISSILE, HYPER, PLAN, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, sweepsOf, DAY, ORBITAL, WORLD, JET, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
 import { USUAL } from './sim/maps.js';
 import { mapPick, mapRow, onMap, floorPick, floorRow, onFloor, lengths } from './ui/mappick.js';
@@ -79,7 +79,7 @@ const TIPS = `<ul class="tips">
   <li><b>Mind your hull.</b> A sound submarine can go down to ${SUB.crushDepth} m. A damaged one can't: at half its hull it is crushed below about ${Math.round(crushDepthOf(50) / 10) * 10} m, and at a quarter below about ${Math.round(crushDepthOf(25) / 10) * 10} m. The red part of the depth gauge shows your own limit. Enemy submarines have the same limit, so a damaged one can't hide in the deep.</li>
   <li><b>Hide.</b> Mountains, canyons and the thermal layer at ${WORLD.layerDepth} m all block sonar. Creeping within ${COVER.floor} m of the sea floor at 1/3 speed or slower also makes you harder to hear and to ping. A small mountain symbol by your hull bar shows when terrain hides you. Stop the engine there and it glows: torpedoes that have not locked onto you yet will pass you by.</li>
   <li><b>A ping gives exact positions,</b> which you need to lock a target. It finds everyone nearby and lights up the sea floor, but shows everyone where you are. A submarine also throws a dark shadow across the lit sea floor behind it, so look for shapes that don't belong there. It gets darker the deeper you go, and by 300 m a ping is the only way to see.</li>
-  <li><b>Come up for a satellite report.</b> Hold at ${SUB.periscopeDepth} m or shallower for ${SATELLITE.time} seconds to see roughly where everyone is, except submarines running silent below ${QUIET.unseen} m. Your mast can be spotted from ${(SATELLITE.spotRange / 1000).toFixed(1)} km.</li>
+  <li><b>Come up for a satellite report.</b> Hold at ${SUB.periscopeDepth} m or shallower for ${SATELLITE.time} seconds to see roughly where every submarine within half the width of the map is, except those running silent below ${QUIET.unseen} m. Stay up and a new report comes every ${SATELLITE.time} seconds. Dive, and the wait starts again. Other submarines can spot your mast from up to ${SIGHT.mast} m and your hull on the surface from up to ${SIGHT.hull} m. A destroyer sees both from more than twice as far.</li>
   <li><b>Plan a strike.</b> Press I and click on the map to give each cruise missile and SLBM a target: 2, Shift with 2, 8 and 9 pick which kind the next click places. Click an enemy you have found, or press L for the locked target, and the missile follows it until it leaves. If contact is lost before that, it goes to where the target was last seen. Then press Enter at ${SUB.missileDepth} m or shallower and it all leaves by itself. With Together on, the cruise missiles wait until the bay doors stand open, so that everything leaves at about the same time. Go deeper than ${ICBM.abort} m and the strike ends. What has not left stays on board.</li>
   <li><b>Missiles</b> need you at ${SUB.missileDepth} m or shallower, and the launch gives you away. They explode if an island is in the way.</li>
   <li><b>Hypersonic missiles</b> share the ${HYPER.count + 8} missile hatches with cruise missiles. Before the match you choose how many of each you take, and that stays so. Shift with 2 fires one. They go through the speed of sound right after launch and reach a target 5 km away in about 8 seconds, but they need ${HYPER.minRange / 1000} km and fly dead straight to where you aimed. They hit hardest down to ${HYPER.full} m, half as hard at ${HYPER.half} m and do nothing below ${HYPER.deepest} m. If one is coming for you, turn and dive at once: that is the best way out of it. An anti-missile missile stops only about one in ${Math.round(1 / HYPER.caught)}.</li>
@@ -733,7 +733,7 @@ function onEvent(e) {
       stage.gone.delete(e.id === meId ? 'me' : `s${e.id}`); stage.echoes.drop(e.id);
       if (e.id === meId) { play.fresh = true; play.dead = 0; play.banner = null; play.lock = null; rideDrone(false); play.chase = play.kill = null; play.contacts.clear(); play.lines.clear(); interp.reset(); stage.clearDots(); } else hud.note(`${who(e.id)} is back`, 'feed', 5000);
       break;
-    case 'satellite': sound.report(); hud.note(e.n ? 'Satellite report received' : 'Satellite report: no enemies found', 'ribbons', 4000, 'good'); break;
+    case 'satellite': sound.report(); hud.note(e.n ? 'Satellite report received' : `Satellite report: no enemies within ${km(reportRange())}`, 'ribbons', 4000, 'good'); break;
     case 'sweep': sound.sweep(); hud.note('Surveillance sweep: every submarine is revealed', 'feed', 7000, 'warn'); break;
     case 'plunge': sound.plunge(!mine); hud.note(mine ? 'Flooding ballast tanks<small>Shift with C again, or Space, levels off</small>' : 'Ballast tanks flooding nearby', mine ? 'ribbons' : 'feed', 4000); break;
     case 'blow': if (mine) sound.blow(); else sound.blowFar(); if (!mine) hud.note('Ballast tanks blowing nearby', 'feed'); break;
@@ -1364,7 +1364,7 @@ function hintText(s) {
   if (!s?.me?.alive || s.now < 0) return s?.now < 0 ? 'W and S set your speed · A and D steer · C dives' : '';
   if (!play.moved) return 'Press W to speed up and S to slow down. Faster is louder.';
   if (!play.dived) return 'Hold C to dive or Space to rise.';
-  if (!play.contacts.size && s.now > (round.practice ? 12 : 25) && s.now < 60) return 'Nothing heard yet. Slow down to listen, rise to ' + SUB.periscopeDepth + ' m for a satellite report, or press F to ping.';
+  if (!play.contacts.size && s.now > (round.practice ? 12 : 25) && s.now < 60) return 'Nothing heard yet. Slow down to listen, hold ' + SUB.periscopeDepth + ' m for ' + SATELLITE.time + ' seconds for a satellite report, or press F to ping.';
   if (!play.lock && play.suggest && !play.fired) return 'Press T to lock the suggested target, or X to pick another.';
   if (!play.fired && play.contacts.get(play.lock)?.l === 2) return 'Click to fire a torpedo at your locked target, or press 2 near the surface for a missile.';
   return '';
@@ -1533,7 +1533,7 @@ function gameFrame(dt, t) {
     if (me.ao || me.ar > 0) hud.alert('array', me.ar >= 1 ? 'Towed array out · H reels it in' : me.ao ? 'Towed array going out' : 'Reeling in · H cuts it loose', 'ok');
     if (me.cav && me.thr >= 4) hud.alert('cav', 'Propeller is cavitating. Very loud. Slow down or go deeper.');
     if (-me.y > SUB.periscopeDepth) stage.view.side = 0;
-    if (me.mast) hud.alert('mast', me.scd > 0 ? `Mast up · next satellite report in ${Math.ceil(me.scd)} s` : `Mast up · receiving satellite report ${Math.ceil(SATELLITE.time - me.sat)} s`, 'ok');
+    if (me.mast) hud.alert('mast', `Mast up · satellite report in ${Math.ceil(SATELLITE.time - me.sat)} s`, 'ok');
     if (me.exp > 0) hud.alert('exp', 'Your position is revealed');
   }
   if (play.banner && t < play.banner.until) hud.alert('banner', `<strong>${esc(play.banner.title)}</strong>${esc(play.banner.text)}`, 'banner');
