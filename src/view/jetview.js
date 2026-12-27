@@ -239,7 +239,7 @@ export function jetView(arm = null) {
   const racks = {}; let hung = null;
   function rack(kind) {
     if (racks[kind] || !arm) return racks[kind]; const list = (racks[kind] = []);
-    for (const at of HANG[kind]) for (const q of ['L', 'R']) { const w = arm(kind); if (!w) continue; w.position.copy(point[(kind === 'heat' ? 'side' : 'bay') + q].position).add({ x: at[0] * (q === 'L' ? 1 : -1), y: at[1], z: at[2] }); w.rotation.z = kind === 'sdb' ? 0 : Math.PI / 4 * (kind === 'radar' || kind === 'heat'); w.visible = false; g.add(w); list.push(w); }
+    for (const at of HANG[kind]) for (const q of ['L', 'R']) { const w = arm(kind); if (!w) continue; w.position.copy(point[(kind === 'heat' ? 'side' : 'bay') + q].position).add({ x: at[0] * (q === 'L' ? 1 : -1), y: at[1], z: at[2] }); w.visible = false; g.add(w); list.push(w); }
     return list;
   }
   function carry(stores, open, side) {
