@@ -147,7 +147,7 @@ function duck(g, s, dt) {
   s.duck ??= { m, wait: between(g, PRACTICE.duck), hdg: s.hdg + (g.random() < 0.5 ? -1.5 : 1.5) };
   if ((s.duck.wait -= dt) > 0 || s.backing > 0) return;
   const floor = Math.max(...[0, 60, 130].map((f) => g.terrain.heightAt(s.x + Math.sin(s.hdg) * f, s.z - Math.cos(s.hdg) * f)));
-  steerFor(g, s, s.duck.hdg); s.rudCmd = clamp(wrapAngle(s.course - s.hdg) * 2, -1, 1); s.thr = Math.min(s.thr, 1); s.orderY = Math.max(Math.min(s.orderY, s.y - 60), floor + 20);
+  steerFor(g, s, s.duck.hdg); s.rudCmd = clamp(wrapAngle(s.course - s.hdg) * 2, -1, 1); s.thr = Math.min(s.thr, 1); s.orderY = Math.max(Math.min(s.orderY, s.y - 60, -HYPER.deepest - 10), floor + 20);
 }
 
 export function command(g, s, dt) {
@@ -180,7 +180,7 @@ function decide(g, s, dt) {
   if (!aware || s.fireCd > 0 || g.time < gap.next) return;
   const open = d < C.range && !g.terrain.lineBlocked(s.x, s.y, s.z, me.x, me.y, me.z);
   // A missile reaches further than a torpedo, and over whatever is in between
-  const unarmed = ![0, 2].some((k) => g.canLoad(s, k)), cruise = g.allowed('missile') && (s.missiles > 0 || !g.loadout), dash = g.allowed('hyper') && s.hypers > 0 && d > HYPER.minRange * 1.05, rises = cruise || dash ? C.missiles : g.allowed('icbm') ? C.icbm ?? 0 : 0;
+  const unarmed = ![0, 2].some((k) => g.canLoad(s, k)), cruise = g.allowed('missile') && (s.missiles > 0 || !g.loadout), dash = g.allowed('hyper') && s.hypers > 0 && d > HYPER.minRange * 1.05 && -me.y < HYPER.half, rises = cruise || dash ? C.missiles : g.allowed('icbm') ? C.icbm ?? 0 : 0;
   if (rises > 0 && !chaser && placed && (s.missiles > 0 || dash || (g.loadout && s.icbms + s.deeps > 0)) && s.raidCd <= 0 && g.time >= gap.raid && d > PRACTICE.raid.near && (d < MISSILE.maxRange || dash) && (!open || unarmed || g.random() < C.missiles)) {
     s.raid = { left: PRACTICE.raid.give, shots: 0, hyper: dash && (s.missiles <= 0 || !cruise || d >= MISSILE.maxRange || g.random() < PRACTICE.raid.hyper) };
     s.raidCd = C.raidEvery; gap.raid = g.time + PRACTICE.raid.between; // one boat at a time

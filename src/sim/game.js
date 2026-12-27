@@ -327,7 +327,7 @@ export class Game {
     s.transient = 0.6;
     s.exposed = Math.max(s.exposed, 10);
     const at = [CRUISE[hatch][0], CRUISE[hatch][1] - 4.4, CRUISE[hatch][2]], { x, y, z } = outAt(s, at); openPort(s, 'c' + hatch, HOLD.cruise);
-    const ty = clamp(-m.depth, -400, -2);
+    const ty = clamp(-m.depth, hyper ? -HYPER.deepest : -400, -2);
     this.missiles.push({
       id: this.nextId++, owner: s.id, phase: 0, x, y, z, at, hold: HOLD.cruise, sx: x, sz: z,
       tx: s.x + dx, tz: s.z + dz, ty, t: 0, lock: this.whoIs(s, m.lock), seek: !hyper && (m.seek === true || typeof m.lock !== 'string'), ...(hyper && { hyper }),
@@ -1236,7 +1236,7 @@ export class Game {
       while (sink < m.flight.sinkTime && underAt(m, sink).y > s.y) sink += 0.05;
       const { x, y, z } = underAt(m, sink), t = left + sink - (m.phase === 1 ? 0 : m.t), ahead = s.v * t; // where it will be when the warhead goes off
       const d = Math.max(16, this.hullPoint(s, x - Math.sin(s.hdg) * ahead, y, z + Math.cos(s.hdg) * ahead).d);
-      const k = harm(m, d); if (k > 0 && s.hull <= k - KILL_CAM.spread) return s.id;
+      const k = harm(m, d, -s.y); if (k > 0 && s.hull <= k - KILL_CAM.spread) return s.id;
     }
     return null;
   }
@@ -1450,7 +1450,7 @@ export class Game {
     for (const s of this.subs.values()) {
       if (!s.alive || friend(s)) continue;
       const d = this.hullPoint(s, m.x, m.y, m.z).d;
-      const k = harm(m, d); if (k > 0) this.strike(s, k, m.owner, 'missile', d < 40 ? 1 : 0, m);
+      const k = harm(m, d, -s.y); if (k > 0) this.strike(s, k, m.owner, 'missile', d < 40 ? 1 : 0, m);
     }
   }
 

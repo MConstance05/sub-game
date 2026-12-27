@@ -43,5 +43,7 @@ export function useHatch(s, k) {
 export const reloadHatches = (s, k) => { for (const q of s.hatches) if (q.k === k) q.full = true; };
 // For the captain: a letter for each hatch, m or h with a missile in it, M or H once that has gone, and a dot where there never was one
 export const hatchState = (s) => ({ ct: s.hatches.map((q) => (q.k ? (q.full ? q.k : q.k.toUpperCase()) : '.')).join('') });
-// What a missile does to a boat `d` metres from where it goes off. A hypersonic hits hard, but not far round it, so that a boat that has got out of the way is all right
-export const harm = (m, d) => (d >= (m.hyper ? HYPER : MISSILE).blast ? 0 : m.hyper ? HYPER.damage * (1 - (0.75 * Math.max(0, d - 16)) / (HYPER.blast - 16)) : MISSILE.damage * (1 - 0.75 * (d / MISSILE.blast)));
+// How much of a hypersonic's punch is left at a depth
+export const punch = (deep) => clamp(deep < HYPER.half ? 1 - (0.5 * (deep - HYPER.full)) / (HYPER.half - HYPER.full) : (0.5 * (HYPER.deepest - deep)) / (HYPER.deepest - HYPER.half), 0, 1);
+// What a missile does to a boat `d` metres from where it goes off, and `deep` metres down. A hypersonic hits hard, but not far round it, so that a boat that has got out of the way is all right
+export const harm = (m, d, deep) => (d >= (m.hyper ? HYPER : MISSILE).blast ? 0 : m.hyper ? HYPER.damage * punch(deep) * (1 - (0.75 * Math.max(0, d - 16)) / (HYPER.blast - 16)) : MISSILE.damage * (1 - 0.75 * (d / MISSILE.blast)));

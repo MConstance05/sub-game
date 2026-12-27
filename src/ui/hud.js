@@ -18,7 +18,7 @@ const many = (n) => (n === Infinity ? '∞' : n);
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
 
 const SLOTS = [
-  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Cruise missile'], ['hyper', '⇧ 2', 'Hypersonic missile: Shift with 2. Very fast, never turns, from 2 km away'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone. N turns its fake submarine noise on or off'], ['mine', '5', 'Sonar mine'], ['anti', '6', 'Anti-missile missile. Z turns auto fire on or off'], ['rockets', '7', 'Canister launcher: twelve explosive canisters, only on the surface'], ['icbm', '8', 'SLBM for the surface, aimed on the map'], ['deep', '9', 'SLBM that sinks and goes off deep under water, aimed on the map'],
+  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Cruise missile'], ['hyper', '⇧ 2', 'Hypersonic missile: Shift with 2. Very fast, never turns, from 2 km away. For targets near the surface'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone. N turns its fake submarine noise on or off'], ['mine', '5', 'Sonar mine'], ['anti', '6', 'Anti-missile missile. Z turns auto fire on or off'], ['rockets', '7', 'Canister launcher: twelve explosive canisters, only on the surface'], ['icbm', '8', 'SLBM for the surface, aimed on the map'], ['deep', '9', 'SLBM that sinks and goes off deep under water, aimed on the map'],
   ['ping', 'F', 'Active ping'], ['array', 'H', 'Towed sonar array'], ['quiet', 'Q', 'Silent running'], ['repair', '', 'Damage control. It starts by itself when something is damaged, then takes a minute to recharge'], ['blow', '⇧ Space', 'Emergency surface: Shift with Space'], ['plunge', '⇧ C', 'Emergency dive: Shift with C floods the ballast tanks and sinks to 150 m. Again levels off'],
 ];
 
@@ -172,7 +172,7 @@ export class Hud {
     this.slot('torpedo', stock, ready ? 0 : 1, ready > 0 && stock > 0 && (!sub || -me.y <= TOMAHAWK.deepest));
     this.tubes.forEach((e, i) => { const q = me.tubes[i]; e.style.setProperty('--p', 1 - q / TORPEDO.reload); e.className = q === 0 ? 'ready' : ''; });
     this.slot('missile', me.ms, me.mcd / MISSILE.cooldown, me.ms > 0 && me.mcd === 0 && !dive);
-    const at = this.lockAt; this.slot('hyper', me.hy, me.mcd / HYPER.cooldown, me.hy > 0 && me.mcd === 0 && !dive && !(at && Math.hypot(at.x - me.x, at.z - me.z) < HYPER.minRange));
+    const at = this.lockAt; this.slot('hyper', me.hy, me.mcd / HYPER.cooldown, me.hy > 0 && me.mcd === 0 && !dive && !(at && Math.hypot(at.x - me.x, at.z - me.z) < HYPER.minRange) && !(at && -at.y >= HYPER.deepest));
     this.slot('decoy', me.dn, me.dcd / (me.dq[0] > 0 ? DECOY.gap : DECOY.reload), me.dcd === 0 && me.dn > 0);
     this.pair.forEach((e, i) => { const up = i < Math.min(me.dq[0], me.dn); e.style.setProperty('--p', i < me.dn ? 1 - me.dq[1] / DECOY.reload : 0); e.className = up ? 'ready' : ''; });
     this.slot('scan', drone ? drone.bat : '', drone ? 1 - drone.bat / SCAN.life : me.xcd / SCAN.reload, !!drone || me.xcd === 0);

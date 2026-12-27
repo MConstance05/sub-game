@@ -11,7 +11,7 @@ const DT = 1 / 30, flat = { heightAt: () => -400, lineBlocked: () => false };
 const seeded = (s = 1) => () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
 function duel({ far = 3000, terrain = flat, seed = 1, hyper = 4, ...more } = {}) {
   const g = new Game({ players: [{ id: 'a', hyper }, { id: 'b', hyper: 0 }], terrain, random: seeded(seed), ...more }), a = g.subs.get('a'), b = g.subs.get('b'); g.time = 1; g.traffic.length = 0;
-  Object.assign(a, { x: 0, z: far / 2, y: -15, orderY: -15, hdg: 0, v: 0, thr: 1 }); Object.assign(b, { x: 0, z: -far / 2, y: -60, orderY: -60, hdg: Math.PI / 2, v: 0, thr: 1 });
+  Object.assign(a, { x: 0, z: far / 2, y: -15, orderY: -15, hdg: 0, v: 0, thr: 1 }); Object.assign(b, { x: 0, z: -far / 2, y: -45, orderY: -45, hdg: Math.PI / 2, v: 0, thr: 1 });
   return { g, a, b, fire: (x = b.x, z = b.z, more = {}) => g.action('a', { a: 'hyper', x, z, depth: -b.y, lock: 'b', ...more }), run: (s, each) => { for (let i = 0; i < s / DT; i++) { each?.(); g.tick(DT); } } };
 }
 
@@ -74,4 +74,9 @@ test('a computer captain turns and dives when one is on its way, after a moment,
     return b;
   };
   assert.ok(run(0.5).duck.wait > 0); const b = run(4); assert.equal(Math.abs(b.rudCmd), 1); assert.ok(b.orderY < b.y - 50);
+});
+test('it hits hard down to 50 m, half as hard at 80 m, and does nothing from 120 m down', () => {
+  const hurt = (y) => { const q = duel(); q.b.y = q.b.orderY = -y; q.b.antis = 0; q.fire(); let left = 100; q.run(12, () => { left = Math.min(left, q.b.hull); q.b.flood = 0; }); return 100 - Math.min(left, q.b.hull); };
+  const [a, b, c, d, e] = [30, 50, 80, 105, 130].map(hurt);
+  assert.ok(a > 54 && b > 54, `${a} ${b}`); assert.ok(c > 24 && c < 34, `${c}`); assert.ok(d > 5 && d < 15, `${d}`); assert.equal(e, 0);
 });

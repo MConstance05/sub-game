@@ -82,7 +82,7 @@ const TIPS = `<ul class="tips">
   <li><b>Come up for a satellite report.</b> Hold at ${SUB.periscopeDepth} m or shallower for ${SATELLITE.time} seconds to see roughly where everyone is, except submarines running silent below ${QUIET.unseen} m. Your mast can be spotted from ${(SATELLITE.spotRange / 1000).toFixed(1)} km.</li>
   <li><b>Plan a strike.</b> Press I and click on the map to give each cruise missile and SLBM a target: 2, Shift with 2, 8 and 9 pick which kind the next click places. Click an enemy you have found, or press L for the locked target, and the missile follows it until it leaves. If contact is lost before that, it goes to where the target was last seen. Then press Enter at ${SUB.missileDepth} m or shallower and it all leaves by itself. With Together on, the cruise missiles wait until the bay doors stand open, so that everything leaves at about the same time. Go deeper than ${ICBM.abort} m and the strike ends. What has not left stays on board.</li>
   <li><b>Missiles</b> need you at ${SUB.missileDepth} m or shallower, and the launch gives you away. They explode if an island is in the way.</li>
-  <li><b>Hypersonic missiles</b> share the ${HYPER.count + 8} missile hatches with cruise missiles. Before the match you choose how many of each you take, and that stays so. Shift with 2 fires one. They go through the speed of sound right after launch and reach a target 5 km away in about 8 seconds, but they need ${HYPER.minRange / 1000} km and fly dead straight to where you aimed. If one is coming for you, turn and dive at once: that is the best way out of it. An anti-missile missile stops only about one in ${Math.round(1 / HYPER.caught)}.</li>
+  <li><b>Hypersonic missiles</b> share the ${HYPER.count + 8} missile hatches with cruise missiles. Before the match you choose how many of each you take, and that stays so. Shift with 2 fires one. They go through the speed of sound right after launch and reach a target 5 km away in about 8 seconds, but they need ${HYPER.minRange / 1000} km and fly dead straight to where you aimed. They hit hardest down to ${HYPER.full} m, half as hard at ${HYPER.half} m and do nothing below ${HYPER.deepest} m. If one is coming for you, turn and dive at once: that is the best way out of it. An anti-missile missile stops only about one in ${Math.round(1 / HYPER.caught)}.</li>
   <li><b>Needles</b> are rocket torpedoes. Press Tab until they load. They leave little time to react, but they are deaf: they run dead straight to where you aimed and decoys mean nothing to them. With a target locked, the game aims ahead of it for you. To dodge one, change course or depth as soon as you hear it.</li>
   <li><b>Limited torpedoes</b> is a setting of the match. Then every captain chooses beforehand how many torpedoes, Tomahawks and Needles to take, up to ${RACKS.most} together. What is left shows above the torpedo button. Every round starts with a full load.</li>
   <li><b>Tomahawks</b> go in the torpedo tubes, ${TOMAHAWK.count} a round unless torpedoes are limited. Press Tab until they load. They can leave from ${TOMAHAWK.deepest} m down and give away where the capsule surfaces, not where you are. They fly low and climb over islands, but they are slower than the missiles in the hatches. Fired at a locked target, one steers after it, but it only dives to ${TOMAHAWK.dives} m and goes off there. Once it is in the water a decoy can fool it, but diving deeper is the surer way out. Fired at a spot, it locks on to a surfaced boat within ${TOMAHAWK.seeSurfaced} m, and once in the sea to anything within ${TOMAHAWK.near} m that is no deeper than that.</li>
@@ -180,7 +180,7 @@ function creator(from) {
 const clockOf = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 // The full custom loadout: a slider for each weapon, and a box that makes it unlimited
 const loadoutHtml = (r) => `<section class="racks loadout" id="loadout"><h3>Every sub carries <button type="button" class="quiet" id="usual">Back to normal</button></h3>${LOADOUT.map(([k, , name, most]) => `<label data-load="${k}"><span>${name}${NOTES[k] ? `<small>${NOTES[k]}</small>` : ''}</span><input type="range" min="0" max="${most}" step="1" aria-label="${name}"><b></b></label><label class="check" data-free="${k}"><input type="checkbox" ${r.loadout[k] === UNLIMITED ? 'checked' : ''}>Unlimited</label>`).join('')}<p class="fine">Radio buoys, the radar plane, the helicopter and the SeaScan stay as they are.</p></section>`;
-const NOTES = { missile: 'Share 12 hatches with the hypersonic ones', hyper: `Very fast and straight, from ${HYPER.minRange / 1000} km away`, icbm: `Both kinds share ${SILOCOUNT} silos`, rockets: `${ROCKETS.count} canisters in each` };
+const NOTES = { missile: 'Share 12 hatches with the hypersonic ones', hyper: `Very fast and straight, from ${HYPER.minRange / 1000} km away, no deeper than ${HYPER.deepest} m`, icbm: `Both kinds share ${SILOCOUNT} silos`, rockets: `${ROCKETS.count} canisters in each` };
 function onLoadout() {
   const box = $('#loadout'), rows = LOADOUT.map(([k, of, , most, usual]) => { const row = box.querySelector(`[data-load="${k}"]`), free = box.querySelector(`[data-free="${k}"]`); return { k, of, most, usual, row, free, slide: row.querySelector('input'), tick: free.querySelector('input'), out: row.querySelector('b') }; });
   const L = () => own().custom.loadout, other = { icbm: 'deep', deep: 'icbm', missile: 'hyper', hyper: 'missile' }, room = (k, most) => (other[k] ? most - Math.max(0, L()[other[k]]) : most);
@@ -378,7 +378,7 @@ function onMessage(m) {
       noteReady(lobby, m);
       lobby = m;
       if (m.phase === 'lobby' && !session.told) { session.told = true; session.send({ t: 'racks', racks: settings.racks }); session.send({ t: 'hatches', hyper: settings.hyper }); if (session.isHost && !session.alone) for (const o of orders(settings)) session.send(o); }
-      if (session.alone) { if (m.phase === 'lobby') { if (!session.started) { const s = session; s.started = true; whenReady(() => { if (session === s) startAlone(); }); } else if (result) againScreen(); } } else if (m.phase === 'lobby' && creating !== 'lobby') lobbyScreen();
+      if (session.alone) { if (m.phase === 'lobby') { if (!session.started) startAlone(); else if (result) againScreen(); } } else if (m.phase === 'lobby' && creating !== 'lobby') lobbyScreen();
       if (round) refreshRoster();
       break;
     case 'round': startRound(m); break;
@@ -408,17 +408,9 @@ function onMessage(m) {
   }
 }
 
-// A match needs everything on the graphics card, or it would freeze when something new appears. If that is not finished yet, the loading screen comes back until it is
-let covered = false;
-function whenReady(then) {
-  if (stage?.warm?.ready) { then?.(); return; }
-  covered = true; loading.cover('Getting the match ready');
-  const watch = setInterval(() => { if (!stage?.warm) return; stage.hurry = true; loading.set(stage.warm.progress); if (stage.warm.ready) { clearInterval(watch); covered = stage.hurry = false; loading.done(); then?.(); } }, 60);
-}
 // The match is on another map than the last one
 function useMap(map, layout) { if (terrain.use(map, layout)) { stage.newMap(); hud.newMap(); berth(); } }
 function startRound(m) {
-  if (!stage.warm.ready && !covered) whenReady();
   const first = !round;
   rideDrone(false); if (hud.bigMap) hud.toggleMap();
   round = { ...m, players: [...m.players, ...m.targets] };
@@ -912,6 +904,7 @@ function fireMissile(spot, hyper = false) { // hyper: a hypersonic, which has it
   if (-me.y > SUB.missileDepth) { refuse(`Rise to ${SUB.missileDepth} m to launch missiles`); return; }
   const c = aimed ? knownOnMap() : play.contacts.get(play.lock), p = c?.fix ?? (c && c.b === undefined ? c : spot), deep = Number.isFinite(c?.y) ? Math.max(2, -c.y) : PLAN.depth;
   if (!Number.isFinite(p?.x)) { if (!hud.bigMap) hud.toggleMap(me); hud.scanOn = false; hud.strike = hyper ? 'hyper' : 'cruise'; sound.click(); return; }
+  if (hyper && deep >= HYPER.deepest) { refuse(`Target is too deep. Hypersonic missiles do nothing below ${HYPER.deepest} m`); return; }
   let { x, z } = p;
   if (c && !c.fix) for (let i = 0; i < 3; i++) { // aim where the target will be when the warhead gets there
     const t = arrives(hyper, Math.hypot(x - me.x, z - me.z), me.y, deep), v = c.lost ? 0 : c.v ?? 0;
@@ -1554,7 +1547,7 @@ function gameFrame(dt, t) {
   });
 
   // Drop the quality once if this computer cannot keep up. One long pause, such as a window that was covered, does not count.
-  slow = gap > 0.4 || !stage.warm.ready ? slow : dt > 0.04 ? slow + dt : Math.max(0, slow - dt * 0.5);
+  slow = gap > 0.4 ? slow : dt > 0.04 ? slow + dt : Math.max(0, slow - dt * 0.5);
   if (slow > 6 && !document.hidden && settings.quality !== 'low') { slow = 0; settings.quality = settings.quality === 'high' ? 'medium' : 'low'; stage.setQuality(settings.quality); hud.note(`Graphics set to ${settings.quality} to keep the game smooth`, 'feed'); }
 }
 
@@ -1578,20 +1571,17 @@ try {
   stage.setQuality(settings.quality);
   const bench = /^#bench/.test(location.hash);
   if (import.meta.env.DEV || import.meta.env.VITE_DEBUG || bench) window.game = { onMessage, playAs(s) { session = s; }, stage, hud, interp, play, frame, sendHelm, THREE, sound, sub: createSubmarine, dart: createDart, tails: { createTorpedo, createMissile, createBooster, createDrone, createMine }, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent };
-  menu();
-  // Have the graphics card get everything ready before the menu opens, so that nothing stutters in play
+  // Have the graphics card get everything ready before the menu opens, so that nothing stutters there or in play
   await loading.step(0.55, 'Getting your graphics card ready');
   idleFrame(0.01);
   stage.light(false);
-  const watch = setInterval(() => loading.set(0.55 + 0.45 * Math.min(1, stage.warm.progress / 0.7)), 60);
-  stage.warm.open().then(() => {
-    clearInterval(watch); last = performance.now(); stage.renderer.setAnimationLoop(frame);
-    let opened = false; const go = () => { if (opened) return; opened = true; if (!covered) loading.done(); stage.warm.finish(); };
-    requestAnimationFrame(() => setTimeout(go, 50)); setTimeout(go, 1000); // the menu is on the screen before the rest starts. A hidden tab draws nothing, so it does not wait for that
-  });
-  // The browser hardly draws a window that is behind another one, so there the rest is got ready by a clock instead
-  const behind = setInterval(() => { if (stage.warm.ready) clearInterval(behind); else if (performance.now() - last > 200) for (const until = performance.now() + (document.hidden ? 400 : 25); stage.warm.busy && performance.now() < until;) stage.warm.step(); }, 40);
-  if (bench) { const wait = setInterval(() => { if (!stage.warm.ready) return; clearInterval(wait); import('./bench.js').then((b) => { window.bench = b; if (location.hash === '#bench') b.run(window.game); }); }, 200); }
+  await stage.warm.all((part) => loading.set(0.55 + 0.43 * part));
+  // The menu, and a few whole pictures of the sea behind it, still under the loading screen: the first ones take longest
+  menu();
+  for (let i = 0; i < 3; i++) { idleFrame(0.016); stage.render(); await stage.warm.settled(); }
+  last = performance.now(); stage.renderer.setAnimationLoop(frame);
+  loading.done();
+  if (bench) import('./bench.js').then((b) => { window.bench = b; if (location.hash === '#bench') b.run(window.game); });
 } catch (err) {
   console.error(err);
   loading.done();
