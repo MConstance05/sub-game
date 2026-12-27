@@ -76,7 +76,7 @@ Before a match, or when you practise alone, each player picks a submarine or the
 | 4 | Rockets against a torpedo |
 | Z | Your crew uses 3 and 4 by themselves, or not |
 | F | Active ping |
-| J | Sends the helicopter to a spot on the map |
+| J | Sends the helicopter to a spot on the map. A click on your own ship calls it back. Out of weapons it lands on the pad and is ready again two minutes later, or stays a while to scan for the ship |
 
 The towed decoy, the close-in guns and the missiles against SLBMs work by themselves.
 

@@ -120,7 +120,7 @@ export function createWarship() {
     for (const [i, t] of open) { const n = t + dt; if (n > 7) { open.delete(i); lay(i, 0); } else { open.set(i, n); if (!halves) lay(i, 1.7 * Math.min(1, n / 0.35, (7 - n) / 1.2)); } }
     for (const [s, name] of [[-1, 'torpedo_tubes_1'], [1, 'torpedo_tubes_2']]) { const o = part[name].userData; if (o.t > 0) { o.t -= dt; o.a += ((o.t > 2 ? 1 : 0) - o.a) * Math.min(1, dt * 1.6); set(name, UP, -s * o.a * 1.2); } }
     for (const n of ['ciws_1', 'ciws_2']) { const o = part[n].userData; if (o.want !== undefined) { o.a += Math.atan2(Math.sin(o.want - o.a), Math.cos(o.want - o.a)) * Math.min(1, dt * 14); set(n, UP, o.a); } }
-    hawk.visible = !!q.hd && far < 2000; if (hawk.visible) hawk.userData.animate(0, 0, 0, false, 2, 2, far, 0);
+    hawk.visible = !!q.hd && far < 2000; if (hawk.visible) hawk.userData.animate(0, 0, 0, false, Math.floor((q.hd - 1) / 3), (q.hd - 1) % 3, far, 0); // with the weapons that are on it so far
     const near = far < 900; for (const o of [u.fore, tail?.parent]) if (o) o.userData.details.visible = near; lids.visible = near; if (tail) tail.visible = near;
   };
   u.launch = (n) => open.set(n % 48, 0); // the hatch swings open and shuts again
