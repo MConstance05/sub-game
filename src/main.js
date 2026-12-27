@@ -260,6 +260,7 @@ function lobbyKey() { return JSON.stringify([lobby.code, lobby.host, lobby.rev, 
 function lobbyLive() {
   const go = $('#go-live'), few = lobby.players.length < 2 && !lobby.rules?.bots.length, held = go.contains(document.activeElement);
   $('#crew').innerHTML = crewHtml(lobby, meId);
+  for (const b of screen.querySelectorAll('[data-remove]')) b.onclick = () => session.send({ t: 'remove', id: b.dataset.remove });
   const html = goHtml(lobby, meId, few, session.unreadied);
   if (go.dataset.html !== html) { go.dataset.html = html; go.innerHTML = html; if (held) go.querySelector('button:not(:disabled)')?.focus({ preventScroll: true }); }
   if ($('#start')) $('#start').onclick = () => session.send({ t: 'start' });
