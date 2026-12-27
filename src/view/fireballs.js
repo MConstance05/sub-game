@@ -20,7 +20,7 @@ const shaders = {
     float body(vec3 u, bool fine) { // above 0 inside it
       if (uLook.w > 1.5) { // water: jets that run up it, widest at the foot, with a torn crown
         float h = u.y * 0.5 + 0.5, r = length(u.xz), n = puffs(TURN * vec3(u.x * 0.34, u.y * 0.10 - uAge.x * 0.03, u.z * 0.34) + uAge.z) - 0.5, m = fine ? puffs(TURN * vec3(u.x * 1.1, u.y * 0.34 - uAge.x * 0.06, u.z * 1.1) + uAge.z) - 0.5 : 0.0;
-        return min(0.70 - 0.36 * pow(h, 0.7) + 0.30 * exp(-h * 16.0) - r + (n * 1.0 + m * 0.75) * (0.35 + 0.55 * h) - 0.9 * smoothstep(0.62, 1.1, h + n * 1.1) - 0.85 * uAge.y * uAge.y, 1.5 * (0.98 - r));
+        return min(0.70 - 0.36 * pow(h, 0.7) + 0.30 * exp(-h * 16.0) - r + (n * 1.0 + m * 0.75) * (0.35 + 0.55 * h) - 0.9 * smoothstep(0.62, 1.1, h + n * 1.1) - 1.35 * uAge.y * uAge.y, 1.5 * (0.98 - r));
       }
       vec3 q = u; float base = uLook.w * smoothstep(0.2, -1.0, u.y); q *= 0.17; q.y -= uAge.x * 0.018; q += uAge.z;
       q = TURN * q; float n = puffs(q) - 0.5, m = fine ? puffs(q.zxy * 3.1 + 3.1) - 0.5 : 0.0, r = length(u); return min(0.66 - r * (1.0 - 0.3 * base) + (n * 1.35 + m * 0.75) * uLook.y - 0.75 * uAge.y * uAge.y, 1.6 * (0.97 - r));
@@ -38,7 +38,7 @@ const shaders = {
         vec3 fire = mix(mix(vec3(0.55, 0.09, 0.015), vec3(1.0, 0.45, 0.09), smoothstep(0.1, 0.5, heat)), vec3(1.25, 1.05, 0.72), smoothstep(0.55, 1.15, heat));
         c += left * k * mix(smoke, fire, smoothstep(0.03, 0.30, heat)); left *= 1.0 - k; if (left < 0.02) break;
       }
-      float cover = (1.0 - left) * smoothstep(1.0, 0.7, uAge.y); if (cover < 0.004) discard; c /= max(1.0 - left, 1e-3);
+      float cover = (1.0 - left) * smoothstep(1.0, uLook.w > 1.5 ? 0.45 : 0.7, uAge.y); if (cover < 0.004) discard; c /= max(1.0 - left, 1e-3);
       gl_FragColor = vec4(mix(uFog, c, exp(-pow(vD * uFogDensity, 2.0))) * vM, cover * min(1.0, vM * 1.6));
     }`,
 };
@@ -82,7 +82,7 @@ export function createFireballs(scene, fx, plumes) {
       fx.flash(x, y, z, 90000, 0.5); fx.emit('glow', x, y, z, 0, 0, 0, 60, 0.1, 0.6, 1); ball(x, y + 2, z, { size: 18, life: 8, heat: 0.55, dark: 0.85, rise: 3.4, torn: 1.1 }); ball(x + rand(-6, 6), y + 7, z + rand(-6, 6), { size: 12, life: 7, heat: 0.6, dark: 0.8, rise: 5, quick: 3.5, torn: 1.2 }); sparks(x, y, z, 90, 70, 0.9); pieces(x, y, z, 12, 20, 60);
     },
     land(x, y, z) { // a warhead against rock: fire, a crown of earth thrown up and out, and a column of smoke and dust
-      fx.flash(x, y + 4, z, 120000, 0.6); fx.emit('glow', x, y + 4, z, 0, 0, 0, 74, 0.1, 0.6, 1);
+      fx.flash(x, y + 4, z, 45000, 0.6); fx.emit('glow', x, y + 4, z, 0, 0, 0, 74, 0.1, 0.6, 1);
       ball(x, y + 6, z, { size: 21, life: 9, heat: 0.55, dark: 0.85, rise: 3.6, torn: 1.15 }); ball(x, y, z, { size: 15, tall: 2.4, life: 13, heat: 0.35, dark: 0.7, rise: 0.8, ground: 1, quick: 2.2, torn: 1.25 });
       for (let i = 0; i < 90; i++) { const a = Math.random() * 6.28, v = rand(6, 40); fx.emit('soot', x, y + 1, z, Math.cos(a) * v, rand(12, 50) * (1 - v / 90), Math.sin(a) * v, rand(0.6, 2), rand(1, 2.4), 2, 0.55); } // earth thrown out
       sparks(x, y + 2, z, 60, 60, 0.9); pieces(x, y + 2, z, 16, 25, 70, 0, 14, 0, 'clod');
