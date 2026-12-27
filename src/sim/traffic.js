@@ -122,7 +122,7 @@ function sees(g, v, q, d) {
   return afloat(q) && g.mastUp(v) && d < TRAFFIC.ship.mast && !g.terrain.lineBlocked(v.x, 12, v.z, q.x, 12, q.z);
 }
 export function identify(g, id, q) {
-  if (q.known.has(id)) return;
+  if (q.known.has(id) || (q.captain && q.cid === id)) return; // nobody finds their own ship
   q.known.add(id); g.emit({ e: 'known', ...(q.captain && { cp: q.cid }), k: q.heard.get(id)?.key, id: q.war ? 'war' : q.kind }, [id]);
 }
 

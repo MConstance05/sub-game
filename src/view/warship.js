@@ -8,6 +8,7 @@ import { throughWater } from './seabed.js';
 import { shared } from './water.js';
 import { shipMaterial, damageUniforms, breakable } from './shipdamage.js';
 import { createHeli } from './aircraft.js';
+import { createLamps } from './lamps.js';
 import { createLauncher, LAUNCHERS } from './guards.js';
 import { WARSHIP } from '../sim/constants.js';
 import file from '../assets/destroyer.glb?url';
@@ -92,6 +93,7 @@ export function createWarship() {
   const lidAt = k.hatches.map((m) => new THREE.Vector3().setFromMatrixPosition(m)), lost = new Set(); let halves = null, tail = null;
   for (const o of k.movers) { const c = o.clone(); c.userData = { base: o.quaternion.clone(), a: 0 }; part[o.name] = c; g.add(c); }
   const hawk = (part.hawk = createHeli()); hawk.position.set(0, WARSHIP.hawk.pad[1], WARSHIP.hawk.pad[0]); g.add(hawk); // its helicopter, while it stands on deck
+  const edge = [-1, 1].flatMap((s) => [-9.5, -4.75, 0, 4.75, 9.5].map((z) => [[s * 8.3, -1.7, z], 0x38ff7a, 0.9])), lit = (part.pad_lamps = createLamps([...edge, ...[-3.7, 0, 3.7].map((x) => [[x, -1.7, 10.6], 0xfff0d0, 0.8])])); lit.position.copy(hawk.position); g.add(lit); // the lamps round the pad
   const launchers = LAUNCHERS.map((p, i) => { const o = (part[`launcher_${i + 1}`] = createLauncher()); o.position.set(...p); o.userData.a = Math.PI + (i ? -0.12 : 0.12); o.userData.up = 0.12; o.userData.point(o.userData.a, 0.12); g.add(o); return o; }); // rockets against torpedoes
   const barrel = part.gun_1.getObjectByName('gun_1_barrel'), set = (name, axis, a) => { const o = part[name]; o.quaternion.copy(o.userData.base).multiply(q4.setFromAxisAngle(axis, a)); };
   k.hatches.forEach((m, i) => lids.setMatrixAt(i, m)); lids.frustumCulled = false; g.add(lids);
@@ -101,7 +103,7 @@ export function createWarship() {
     // Whatever stood where the hole is now has gone
     holed(list) {
       const gone = (p) => list.some((h) => { const dx = (p.x - h.x) * 0.6, dy = p.y - h.y, dz = (p.z - h.z) * 0.85; return Math.hypot(dx, dy, dz) < h.w * 0.62; });
-      for (const o of Object.values(part)) if (gone(o.position)) o.visible = false;
+      for (const o of Object.values(part)) if (gone(o.position)) { o.visible = false; o.userData.gone = true; }
       lidAt.forEach((p, i) => { if (!lost.has(i) && gone(p)) { lost.add(i); lay(i, 0); } });
     },
     moved(aft, cut) { // each part goes with the end it stands on
@@ -121,6 +123,7 @@ export function createWarship() {
     for (const [s, name] of [[-1, 'torpedo_tubes_1'], [1, 'torpedo_tubes_2']]) { const o = part[name].userData; if (o.t > 0) { o.t -= dt; o.a += ((o.t > 2 ? 1 : 0) - o.a) * Math.min(1, dt * 1.6); set(name, UP, -s * o.a * 1.2); } }
     for (const n of ['ciws_1', 'ciws_2']) { const o = part[n].userData; if (o.want !== undefined) { o.a += Math.atan2(Math.sin(o.want - o.a), Math.cos(o.want - o.a)) * Math.min(1, dt * 14); set(n, UP, o.a); } }
     hawk.visible = !!q.hd && far < 2000; if (hawk.visible) hawk.userData.animate(0, 0, 0, false, Math.floor((q.hd - 1) / 3), (q.hd - 1) % 3, far, 0); // with the weapons that are on it so far
+    lit.visible = !q.lo && !lit.userData.gone;
     const near = far < 900; for (const o of [u.fore, tail?.parent]) if (o) o.userData.details.visible = near; lids.visible = near; if (tail) tail.visible = near;
   };
   u.launch = (n) => open.set(n % 48, 0); // the hatch swings open and shuts again

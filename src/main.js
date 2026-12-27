@@ -1237,7 +1237,7 @@ function freeCursor(on) {
   if (cursorFree === on) return; cursorFree = on; document.body.classList.toggle('free', on);
   if (on) { if (document.pointerLockElement) document.exitPointerLock(); } else { play.keys.delete('Digit2'); if (playing()) lockPointer(); }
 }
-const BUTTONS = { torpedo: 'Digit1', missile: 'Digit2', decoy: 'Digit3', scan: 'Digit4', mine: 'Digit5', anti: 'Digit6', rockets: 'Digit7', icbm: 'Digit8', deep: 'Digit9', ping: 'KeyF', array: 'KeyH', quiet: 'KeyQ', blow: 'ShiftSpace', plunge: 'ShiftC', buoy: 'KeyR', plane: 'Digit0', heli: 'KeyJ', sam: 'KeyK', asroc: 'Digit1', gun: 'Digit2', bait: 'Digit3', salvo: 'Digit4', wping: 'KeyF', hawk: 'KeyJ', guard: 'KeyZ' };
+const BUTTONS = { flytorp: 'Digit1', flydart: 'Digit2', flydip: 'KeyF', flyland: 'KeyL', flyback: 'KeyB', torpedo: 'Digit1', missile: 'Digit2', decoy: 'Digit3', scan: 'Digit4', mine: 'Digit5', anti: 'Digit6', rockets: 'Digit7', icbm: 'Digit8', deep: 'Digit9', ping: 'KeyF', array: 'KeyH', quiet: 'KeyQ', blow: 'ShiftSpace', plunge: 'ShiftC', buoy: 'KeyR', plane: 'Digit0', heli: 'KeyJ', sam: 'KeyK', asroc: 'Digit1', gun: 'Digit2', bait: 'Digit3', salvo: 'Digit4', wping: 'KeyF', hawk: 'KeyJ', guard: 'KeyZ' };
 function clickScreen(e) {
   const slot = e.target.closest?.('.slot'), speed = e.target.closest?.('.telegraph span');
   if (e.target === hud.r.map) { if (hud.bigMap) { hud.placePointer(e.clientX, e.clientY); clickMap(e); } else if (e.button === 0) KEYS.KeyM(); return; }

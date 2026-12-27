@@ -92,3 +92,9 @@ test('two players over the wire: both see it flown, and one who drops out and co
   c = conn(); assert.equal(room.add(c, 'B', p.token), null); run(1); assert.ok(!c.state.me.fy); assert.ok(c.state.ac.some((o) => o.i === q.id && o.o)); hold = true; room.handle(p, { t: 'act', a: 'fly', on: true }); run(1); assert.equal(c.state.me.fy, q.id);
   room.stop(); for (const o of room.players) clearTimeout(o.dropTimer);
 });
+test('it never flies through the masts of its own ship or another, and gets over them by itself', () => {
+  for (const [f, h] of [[1, 0], [1, 0.3], [1, Math.PI]]) {
+    const o = set({ craft: 'destroyer', call: false }), q = o.fly(); Object.assign(o.stick, { f, h }); let bad = 0;
+    o.run(25, () => { const s = o.a.ship, dx = q.x - s.x, dz = q.z - s.z, z = -dx * Math.sin(s.hdg) + dz * Math.cos(s.hdg), x = dx * Math.cos(s.hdg) + dz * Math.sin(s.hdg); if (z < 40 && Math.abs(z) < 75 && Math.abs(x) < 9 && q.y < 43) bad++; }); assert.equal(bad, 0, `${h}`); assert.ok(Math.hypot(q.x - o.a.ship.x, q.z - o.a.ship.z) > 200, 'and away');
+  }
+});
