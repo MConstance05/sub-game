@@ -6,12 +6,12 @@ import { JET, clamp, wrapAngle } from '../sim/constants.js';
 import { ARMS, BOMBS, KINDS, vapour, enginePower } from '../sim/jetaim.js';
 import { jetView, jetReady, jetLight, loadJet } from './jetview.js';
 import { waveHeight } from './water.js';
-import { createJetArm, hangJetArm, loadJetArms, jetArmsWarm, ARM } from './jetarms.js';
+import { createJetArm, hangJetArm, jetArmsWarm, ARM } from './jetarms.js';
 
 const j = (k) => (Math.random() - 0.5) * k, rand = (a, b) => a + Math.random() * (b - a), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), LIT = new THREE.Color(0.8, 0.83, 0.9), SHADE = new THREE.Color(0.42, 0.5, 0.62);
 const heading = (m) => { const c = Math.cos(m.p); return [Math.sin(m.h) * c, Math.sin(m.p), -Math.cos(m.h) * c]; };
 const ramp = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-export const loadJets = () => Promise.all([loadJet(), loadJetArms()]);
+export const loadJets = () => loadJet();
 
 function create() {
   if (!jetReady()) { const g = new THREE.Group(); g.rotation.order = 'YXZ'; return g; }
@@ -70,9 +70,11 @@ export function drawJet(stage, q, dt, seen) {
   } else u.gun = null;
 }
 
+// The wings of those that have them open once it has dropped clear
+const unfold = (u, dt) => { if (u.spread && (u.wings ?? 0) < 1) { u.wings = Math.min(1, (u.wings ?? 0) + (u.t > 0.25 ? dt * 2.2 : 0)); u.spread(ramp(0, 1, u.wings)); } };
 // Its missiles: they drop clear, the motor lights, and they leave a white line behind. The one for ships flies just over the waves
 export function drawJetShot(stage, m, dt, seen) {
-  const w = ARMS[m.w], K = ARM[w], o = stage.place('J' + m.i, () => createJetArm(w), m, seen), u = o.userData, fx = stage.effects, [dx, dy, dz] = heading(m); u.t = (u.t ?? 0) + dt;
+  const w = ARMS[m.w], K = ARM[w], o = stage.place('J' + m.i, () => createJetArm(w), m, seen), u = o.userData, fx = stage.effects, [dx, dy, dz] = heading(m); u.t = (u.t ?? 0) + dt; unfold(u, dt);
   const b = (K.len / 2) * K.size + 0.4, lit = !m.c && !!u.flame;
   if (u.flame) { u.flame.visible = lit; if (lit) { const s = 0.92 + Math.random() * 0.16; u.flame.scale.set(s, s, 0.8 + Math.random() * 0.4); } }
   if (lit && !u.lit) { u.lit = true; for (let i = 0; i < 12; i++) { const v = rand(3, 24); fx.emit('mist', m.x - dx * b, m.y - dy * b, m.z - dz * b, -dx * v + j(4), -dy * v + j(4), -dz * v + j(4), rand(0.4, 1), rand(0.9, 2), 2.6, 0.4); } fx.flash(m.x - dx * b, m.y - dy * b, m.z - dz * b, 900, 0.2, 0xffc890); }
@@ -86,8 +88,8 @@ export function drawJetShot(stage, m, dt, seen) {
 
 // Its bombs. The nuclear one opens a parachute and hangs from it
 export function drawJetBomb(stage, b, dt, seen) {
-  const w = BOMBS[b.w], o = stage.place('J' + b.i, () => createJetArm(w), b, seen), u = o.userData; u.t = (u.t ?? 0) + dt;
-  if (u.chute) { u.open = clamp((u.open ?? 0) + (b.op ? dt * 1.6 : 0), 0, 1); u.chute.visible = u.open > 0.02; u.chute.scale.set(1.5 * (0.6 + 0.4 * u.open), 1.5 * (0.2 + 0.8 * u.open), 1.5 * (0.2 + 0.8 * u.open)); if (u.open > 0) o.rotation.z += Math.sin(u.t * 1.3) * 0.08; }
+  const w = BOMBS[b.w], o = stage.place('J' + b.i, () => createJetArm(w), b, seen), u = o.userData; u.t = (u.t ?? 0) + dt; unfold(u, dt);
+  if (u.chute) { u.open = clamp((u.open ?? 0) + (b.op ? dt * 1.6 : 0), 0, 1); u.chute.visible = u.open > 0.02; { const wide = 0.12 + 0.88 * ramp(0.25, 1, u.open); u.chute.scale.set(wide, wide, 0.3 + 0.7 * ramp(0, 0.5, u.open)); } if (u.open > 0) o.rotation.z += Math.sin(u.t * 1.3) * 0.08; }
 }
 // Rounds or fragments that strike an aircraft: sparks and a puff
 export function jetHit(stage, e) {

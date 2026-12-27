@@ -95,7 +95,7 @@ export const SHOWN = {
   ship: [['', fly('jm', (S, t) => ({ i: 920, w: ARMS.indexOf('ship'), ...round(S, t, 330, 75, 7) }), [1.4, 1.2, 3.2], { key: 'J920', el: 0.16 })]],
   bomb: [['', drop('bomb', [1.2, 2.8, 2.6], 900, 26, 20)]],
   sdb: [['', drop('sdb', [1.4, 1.6, 1.8], 900, 24, 26)]],
-  nukebomb: [['', drop('nuke', [4.5, 9, 4.5], 900, 13, 3, { op: 1 })]],
+  nukebomb: [['', drop('nuke', [5, 11.5, 5], 900, 13, 3, { op: 1 })]],
   flares: [['', { ...jet({}, (stage, t, dt, q) => { if (every(t, dt, 3.2, 0.8)) stage.flares({ i: 910, k: 'jet', x: q.x, y: q.y, z: q.z, h: q.h, v: q.v }); }, 45), az: 2.4, half: [12, 7, 16] }]],
 
   // Weapons of the destroyer and the orbital ship
