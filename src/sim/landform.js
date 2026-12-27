@@ -105,3 +105,31 @@ export function shapeLand(land, n, size, half) {
   for (let c = 0; c < h.length; c++) { const low = -392 - h[c]; h[c] = low > 0 ? -392 - (46 * low) / (low + 46) : Math.min(h[c], 260); } // the deepest places level out, never below 440 m
   return h;
 }
+
+// No needles: a rock only a few metres wide that sticks out of the sea is drawn as one sharp pyramid. Points are rounded off, and
+// what is too small to be an island becomes a low mound well under the surface. For every map, also the ones not shaped above
+const TINY = 16, FOOT = -45, TOP = -17, WIDE = 6; // places (20 m apart) of a rock; metres; how far around it the ground sinks with it
+export function settle(h, n) {
+  const round = [1, -1, n, -n, n + 1, n - 1, 1 - n, -n - 1];
+  for (let r = 0; r < 3; r++) for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+    const c = j * n + i; if (h[c] < -30) continue; let m = -Infinity, sum = 0; for (const d of round) { m = Math.max(m, h[c + d]); sum += h[c + d]; }
+    h[c] = Math.min(h[c], m + 4, Math.max(sum / 8 + 6, 8)); // a blunt top over what is around it, without taking a shore away
+  }
+  for (const awash of [-5, 0]) sink(h, n, round, awash); // rocks with shoals of their own, then those that stand on the shoal of an island
+  return h;
+}
+function sink(h, n, round, awash) {
+  const seen = new Uint8Array(n * n), rocks = [];
+  for (let q = 0; q < h.length; q++) {
+    if (seen[q] || h[q] <= awash) continue; const all = [q]; seen[q] = 1; let top = h[q];
+    for (let k = 0; k < all.length; k++) { const p = all[k], x = p % n; top = Math.max(top, h[p]); for (const d of round) { const o = p + d; if (o >= 0 && o < h.length && Math.abs((o % n) - x) <= 1 && !seen[o] && h[o] > awash) { seen[o] = 1; all.push(o); } } }
+    if (all.length < TINY) { rocks.push([all, top]); for (const p of all) seen[p] = 2; }
+  }
+  for (const [all, top] of rocks) {
+    const much = 1 - (TOP - FOOT) / (top - FOOT), near = new Map();
+    for (const p of all) for (let b = -WIDE; b <= WIDE; b++) for (let a = -WIDE; a <= WIDE; a++) {
+      const i = (p % n) + a, j = Math.floor(p / n) + b, d = Math.hypot(a, b), c = j * n + i; if (i < 0 || j < 0 || i >= n || j >= n || d >= WIDE || seen[c] === 1) continue; near.set(c, Math.min(near.get(c) ?? WIDE, d));
+    }
+    for (const [c, d] of near) if (h[c] > FOOT) h[c] -= (h[c] - FOOT) * much * soft(1 - d / WIDE);
+  }
+}
