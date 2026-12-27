@@ -13,6 +13,8 @@ A 3D multiplayer submarine hunt for 2 to 4 players, in the browser. Everyone com
 
 **Play alone** starts with practice: weapons that refill and three enemies that fight back with torpedoes, missiles, mines and decoys. Each has its own kind of captain, picked at random: a hunter closes in, a hider waits on the sea floor, a missile captain keeps its distance and a trapper lays mines. A sunk enemy is replaced after a few seconds. Instead of practice you can pick a free for all or a battle to the end, and change anything about them.
 
+Your twelve missile hatches hold 8 cruise missiles and 4 hypersonic ones. Before the match you can set any mix, from all of one kind to all of the other; after that it stays.
+
 The game remembers how you last hosted: standard or custom, the map, the rounds and everything else you chose. **Reset to defaults** in the room starts afresh.
 
 The host's browser runs the match, so the host has to keep the tab open. If the host leaves, the match ends.
@@ -26,6 +28,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | Left button or 1 | Fire a torpedo where you aim |
 | Tab | Change what the torpedo tubes hold: torpedoes, Tomahawks or Needles (rocket torpedoes: far faster, but they run dead straight and can’t home). A Tomahawk leaves in a capsule, curves up to the surface on its booster, then flies to its target. Fired at a spot, it locks on to a surfaced enemy within 800 m, or one at periscope depth within 300 m, and once in the sea to anything within 150 m. Fired at a locked target, it steers after it, down to 60 m, which is as deep as it can dive |
 | 2 | Launch a cruise missile at the locked target (30 m deep or shallower). With none locked, pick a spot on the map |
+| Shift with 2 | Launch a hypersonic missile the same way. It is several times faster and leaves the target almost no time, but it flies straight to where the target is heading and never corrects. At least 2 km away, however far. To dodge one, turn hard and dive |
 | 3 | Drop a decoy (a burst of glowing pods that draws torpedoes away). Two are ready at a time, 3 seconds apart, and both are back 14 seconds after the last one |
 | 4 | Launch the SeaScan drone, then switch between it and your submarine. It maps the sea floor |
 | 5 | Drop a sonar mine. It pings when an enemy comes in range and explodes when they come within 70 m |
@@ -34,7 +37,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | 9 | The same with the round's one deep SLBM. It sinks to just above the sea floor and goes off there. It is deadly to submarines in the deep and does little near the surface, but its wave damages ships and shallow submarines close by |
 | R | Release a radio buoy (150 m deep or shallower, 15 knots or slower). A cable joins you to it, which breaks if you go more than 800 m away or stay above 15 knots. It links you with your aircraft while you are deeper than 20 m. Shallower than that your own mast does |
 | 0 | Call the radar plane. It circles your buoy for five minutes and shows ships, missiles, aircraft and submarines down to 50 m |
-| O | Show or hide your submarine from above, with the state of every missile hatch. Hold Ctrl and click an SLBM silo to open or shut it, or Shift and click for all sixteen |
+| O | Show or hide your submarine from above, with the state of every missile hatch (triangles are hypersonic). Hold Ctrl and click an SLBM silo to open or shut it, or Shift and click for all sixteen |
 | J | Call the helicopter to a spot on the map. It hunts for two minutes with a dipping sonar, drops homing torpedoes on what it finds and fires Hellfires at what is on the surface. J again moves it. The next one takes five minutes |
 | U | Call the fighter jet to a spot on the map, after picking one of five loads with 1 to 5: radar missiles, anti-ship missiles, heavy bombs, small bombs or nuclear bombs. It always has two heat seekers and a gun. It stays five minutes, and the next one takes five more. While it flies, U puts you at its stick, through a radio buoy or at 20 m or shallower, and Shift with U moves it. The nose follows the mouse, W speeds up, Shift with W lights the afterburners, which use fuel three times as fast, S slows down, A and D turn, Space and C go up and down. Hold the mouse button or 1 for the gun, 2 fires what it carries, Q a heat seeker, F throws flares, E jams radar, and U gives it back |
 | B | Fly the helicopter yourself, through a radio buoy or at 20 m or shallower. W, S, A and D move it, the nose follows the mouse, Space and C go up and down. Click or 1 drops a torpedo where you look, 2 fires a Hellfire at a target on the surface, F lowers and raises its sonar while it hovers. B again, or losing the link, gives it back to its crew |

@@ -362,6 +362,7 @@ export const PRACTICE = {
   dodge: { chance: 0.55, from: 4.5, to: 2.5, hold: 5 }, // how often they throw a hard turn at a torpedo, how many seconds before it hits, and for how long
   // Missiles: they have to come up to launch, as you do, which gives them away
   raid: { between: 25, near: 500, depth: 24, give: 45, scatter: 85, hyper: 0.4, tight: 45 }, // hyper: how often a missile attack from far enough off is with hypersonics, and tight: their scatter
+  duck: [0.8, 3], // how long before they turn away from a hypersonic missile
   antiDelay: [1.2, 3], antiRise: 100, // they take a moment to react to a missile, and only come up for it from this depth
   air: { from: 60, every: [90, 170], scatter: 220, shoots: 0.08 }, // when they start using radio buoys, how often, how far off they send the helicopter, and how readily they shoot at yours
   roam: 1300, // how far from the middle they search in a free for all

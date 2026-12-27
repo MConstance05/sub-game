@@ -471,9 +471,10 @@ export class Game {
 
   // ---- anti-missile missiles -----------------------------------------------
   // Seconds until a missile in the air goes off, if it is going to come down on this boat. Otherwise null.
+  // A hypersonic counts from its launch: later there is no time left
   threat(s, m) {
-    if (!s.alive || m.phase === 0 || m.dead || m.big || this.sameSide(m.owner, s.id)) return null;
-    const left = m.phase === 1 ? m.flight.T - m.t + m.flight.sinkTime : m.flight.sinkTime - m.t;
+    if (!s.alive || (m.phase === 0 && !m.hyper) || m.dead || m.big || this.sameSide(m.owner, s.id)) return null;
+    const left = m.phase === 0 ? m.flight.T + m.flight.sinkTime + 1 : m.phase === 1 ? m.flight.T - m.t + m.flight.sinkTime : m.flight.sinkTime - m.t;
     const off = (t) => Math.hypot(m.tx - s.x - Math.sin(s.hdg) * s.v * t, m.tz - s.z + Math.cos(s.hdg) * s.v * t);
     return left > 0 && Math.min(off(0), off(left)) < ANTI.threat ? left : null;
   }

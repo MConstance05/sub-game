@@ -63,3 +63,15 @@ test('an island in its way stops it, however fast it is', () => {
 test('the snapshot tells how fast it is, and stays small', () => {
   const { g, fire, run } = duel(); fire(); let best = 0, crossed = 0, last = 0; run(9, () => { const m = g.snapshotFor('b').ml[0]; if (!m) return; assert.equal(m.hy, 1); if (last < 343 && m.v >= 343) crossed++; best = Math.max(best, m.v); last = m.v; assert.ok(JSON.stringify(m).length < 230); }); assert.equal(crossed, 1); assert.ok(best > 800);
 });
+
+test('a computer captain turns and dives when one is on its way, after a moment, and only then', () => {
+  const run = (wait) => {
+    const g = new Game({ players: [{ id: 'a' }], practice: true, terrain: { heightAt: () => -400, lineBlocked: () => false }, random: () => 0.4 }), a = g.subs.get('a'), b = [...g.subs.values()].find((q) => q.target); g.time = 1;
+    for (const o of g.subs.values()) if (o !== a && o !== b) o.alive = false;
+    Object.assign(a, { x: 0, z: 1600, y: -15, orderY: -15, v: 0, thr: 1 }); Object.assign(b, { x: 0, z: -1600, y: -60, orderY: -60, antis: 0 });
+    g.action('a', { a: 'hyper', x: 0, z: -1600, depth: 60 }); assert.ok(g.threat(b, g.missiles[0]) > 4, 'it counts from the launch');
+    for (let t = 0; t < wait; t += 1 / 30) g.tick(1 / 30);
+    return b;
+  };
+  assert.ok(run(0.5).duck.wait > 0); const b = run(4); assert.equal(Math.abs(b.rudCmd), 1); assert.ok(b.orderY < b.y - 50);
+});

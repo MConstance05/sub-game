@@ -155,14 +155,14 @@ export function createShocks(scene) {
     strike(x, y, z, strong = 1) { waves.push({ x, z, h: Math.max(4, y), t: 0, was: 0, k: strong }); if (waves.length > 8) waves.shift(); },
     clear() { waves = []; for (const c of pool) { c.id = null; c.t = -1; c.o.visible = false; } },
     update(stage, dt) {
-      const dark = clamp(stage.night ?? 0, 0, 1), fx = stage.effects, cam = stage.camera.position; sun.copy(stage.sun.position).normalize();
+      const air = shared.uAir.value, fx = stage.effects, cam = stage.camera.position; sun.copy(stage.sun.position).normalize();
       for (const c of pool) {
         if (c.id !== null && !c.seen) { c.id = null; c.o.visible = false; } c.seen = false;
         if (c.t >= 0) { // the ring that is left: it spreads, slower and slower, and thins out
           c.t += dt; const t = c.t, wide = c.wide0 + 52 * (1 - Math.exp(-t * 2.1)), on = c.speed * (1 - Math.exp(-t * 3)) / 3; if (t > 2.3) { c.t = -1; c.o.visible = false; continue; }
           dress(c.u, wide, c.own * t - on); c.u.uRing.value = clamp(t / 0.16, 0.001, 1); c.u.uWide.value = wide; c.u.uK.value = 1.15 * (1 - ramp(0.25, 2.3, t)) * (0.2 + 0.8 * Math.exp(-t * 1.3)); c.o.scale.setScalar(wide); c.o.position.set(c.from[0] + c.d[0] * on, c.from[1] + c.d[1] * on, c.from[2] + c.d[2] * on);
         }
-        if (!c.o.visible) continue; c.o.visible = c.id !== null || c.t >= 0; c.u.uLit.value.copy(LIT).multiplyScalar(1 - 0.85 * dark); c.u.uShade.value.copy(SHADE).multiplyScalar(1 - 0.85 * dark); c.o.updateMatrixWorld(); c.u.uSun.value.copy(sun).transformDirection(M.copy(c.o.matrixWorld).invert());
+        if (!c.o.visible) continue; c.o.visible = c.id !== null || c.t >= 0; c.u.uLit.value.setRGB(LIT.r * air.x, LIT.g * air.y, LIT.b * air.z); c.u.uShade.value.setRGB(SHADE.r * air.x, SHADE.g * air.y, SHADE.b * air.z); c.o.updateMatrixWorld(); c.u.uSun.value.copy(sun).transformDirection(M.copy(c.o.matrixWorld).invert());
       }
       let lit = 0; waves = waves.filter((w) => { // where the front meets the sea it whips it white: a ring that runs outwards, faster than anything on the water
         w.t += dt; const now = Math.sqrt(Math.max(0, (SOUND * w.t) ** 2 - w.h * w.h)), was = w.was; w.was = now; if (now <= 0) return true; const reach = 170 + 1.1 * w.h; if (now > reach * 1.6) return false;
