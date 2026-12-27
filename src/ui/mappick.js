@@ -1,4 +1,4 @@
-// Choosing the map: the same three buttons on the start page, in a custom match and in the lobby
+// Choosing the map: the same three buttons in a match to play alone and in the lobby
 import { MAPS, cleanMap } from '../sim/maps.js';
 import { LAYOUTS, RANDOM, cleanLayout } from '../sim/layouts.js';
 
