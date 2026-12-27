@@ -23,6 +23,7 @@ import { flyCamera } from './flycam.js';
 import { createPlane, createHeli, createBuoy, createLightTorpedo } from './aircraft.js';
 import { createShip, createWhale, createContainer } from './traffic.js';
 import { loadAirModels } from './airmodels.js';
+import { loadJets, drawJet, drawJetShot, drawJetBomb, jetHit } from './jets.js';
 import { createWarship, loadWarship, warshipReady } from './warship.js';
 const createCow = () => createWhale(1.05), createCalf = () => createWhale(0.55);
 import { createArray } from './array.js';
@@ -65,7 +66,7 @@ export class Stage {
 
   // Builds the world. `step` is called before each part with how far along it is, from 0 to 1.
   async build(step) {
-    const { terrain } = this, boat = loadSubmarine(), model = Promise.all([loadWarship().catch((e) => console.warn('No destroyer model', e)), loadAirModels().catch((e) => console.warn('No aircraft models', e))]); // fetched while the rest is made
+    const { terrain } = this, boat = loadSubmarine(), model = Promise.all([loadWarship().catch((e) => console.warn('No destroyer model', e)), loadAirModels().catch((e) => console.warn('No aircraft models', e)), loadJets().catch((e) => console.warn('No jet model', e))]); // fetched while the rest is made
     boat.catch(() => {}); // waited for below
     await step(0, 'Filling the ocean');
     this.sun = new THREE.DirectionalLight(0xfff0d8, 3);
@@ -598,10 +599,11 @@ export class Stage {
       s.t += this.step ?? 0.016; return s.t < 1.1;
     });
   }
+  jetHit(e) { jetHit(this, e); }
   // The aircraft goes on while its flares leave it one after another
   flares(e) { const key = 'A' + e.i; this.torches.start(e, () => { const o = this.objects.get(key); return o && { x: o.position.x, y: o.position.y, z: o.position.z, h: -o.rotation.y, v: e.v }; }); }
   crash(e) {
-    const v = (this.tmp11 ??= new THREE.Vector3()).set(0, 1, 0), big = e.k === 'plane';
+    const v = (this.tmp11 ??= new THREE.Vector3()).set(0, 1, 0), big = e.k !== 'heli';
     this.scatter({ x: e.x, y: Math.max(1, e.y), z: e.z }, big ? 18 : 11, big ? 2 : 1.3, v, 24); this.effects.explosion(e.x, e.y + 2, e.z, 'deck'); if (e.w) { this.effects.splash(e.x, e.z, big ? 0.9 : 0.5); this.effects.foamPatch(e.x, e.z, 26, 60); }
   }
 
@@ -751,7 +753,9 @@ export class Stage {
       }
       for (const m of state.an ?? []) flyDart(this, m, dt, seen, 'anti');
       for (const m of state.sa ?? []) flyDart(this, m, dt, seen, m.big ? 'shield' : 'sam', m.big ? 3.2 : 1.9);
-      for (const q of state.ac ?? []) this.drawAircraft(q, dt, seen);
+      for (const q of state.ac ?? []) if (q.ak === 2) drawJet(this, q, dt, seen); else this.drawAircraft(q, dt, seen);
+      for (const m of state.jm ?? []) drawJetShot(this, m, dt, seen);
+      for (const b of state.jb ?? []) drawJetBomb(this, b, dt, seen);
       for (const c of state.ch ?? []) this.drawChute(c, dt, seen);
       for (const m of state.hf ?? []) flyHellfire(this, m, dt, seen);
       for (const q of state.by ?? []) { this.drawBuoy(q, dt, seen); if (q.o) this.drawTether(q, state.me, dt, seen); }
@@ -766,7 +770,7 @@ export class Stage {
     for (const [k, o] of this.objects) if (!seen.has(k)) { this.objects.delete(k); if (o.userData.out > 0.15) this.adrift.push({ o, left: 14 }); else this.discard(o); }
     this.adrift = this.adrift.filter((a) => { if ((a.left -= dt) <= 0) this.discard(a.o); else a.o.userData.follow(null, null, a.o.userData.out, 0, dt, this.floorAt); return a.left > 0; });
 
-    this.drift(dt); this.float(dt); this.drawFire(dt, state && [...state.ml, ...(state.hf ?? [])]);
+    this.drift(dt); this.float(dt); this.drawFire(dt, state && [...state.ml, ...(state.hf ?? []), ...(state.ac ?? []).filter((q) => q.ak === 2), ...(state.jm ?? []), ...(state.jb ?? [])]);
     this.breakup.update(dt);
     for (const w of [...this.wrecks]) if (w.crush) this.crushStep(w, dt);
     this.wrecks = this.wrecks.filter((w) => {

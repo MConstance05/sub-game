@@ -10,10 +10,10 @@ export const WHY = {
 };
 
 export function createFlight({ act, refuse, sound, stage, hud, play, interp, helm, leaveOthers }) {
-  let left = -1e4; const v = stage.view;
-  const mine = (s = interp.latest) => (s?.me?.alive && s.me.fy ? s.ac.find((q) => q.i === s.me.fy) ?? null : null);
+  let left = -1e4; const v = stage.view, mineOn = () => !!play.fly && !play.fly.jet; // a jet you fly has its own (jetfly.js)
+  const mine = (s = interp.latest) => (s?.me?.alive && s.me.fy ? s.ac.find((q) => q.i === s.me.fy && q.ak === 1) ?? null : null);
   function enter(q) { leaveOthers(); play.fly = { yaw: v.yaw, pitch: v.pitch, dist: v.dist }; play.keys.clear(); Object.assign(v, { yaw: q.h, pitch: -0.22, dist: 130 }); if (hud.bigMap) hud.toggleMap(); }
-  function leave() { if (!play.fly) return; Object.assign(v, play.fly); play.fly = null; play.keys.clear(); }
+  function leave() { if (!mineOn()) return; Object.assign(v, play.fly); play.fly = null; play.keys.clear(); }
   function back() { act('fly', { on: false }); left = performance.now(); leave(); sound.click(); }
   // The way the view points
   const ray = () => { const c = Math.cos(v.pitch); return [Math.sin(v.yaw) * c, Math.sin(v.pitch), -Math.cos(v.yaw) * c]; };
@@ -50,7 +50,7 @@ export function createFlight({ act, refuse, sound, stage, hud, play, interp, hel
     mine,
     // B: take it or leave it
     toggle() {
-      if (play.fly) return back(); const me = helm(); if (!me) return; const q = interp.latest.ac.find((o) => o.o && o.ak);
+      if (play.fly) return back(); const me = helm(); if (!me) return; const q = interp.latest.ac.find((o) => o.o && o.ak === 1);
       if (q && (q.fa || !q.left)) return refuse(q.fa ? 'Your helicopter is lost' : 'Your helicopter is on its way home');
       if (!q) return refuse(me.hcd > 0 ? `The next helicopter is ready in ${Math.floor(me.hcd / 60)}:${String(me.hcd % 60).padStart(2, '0')}` : 'Call your helicopter with J first');
       if (!me.lk) return refuse(me.bw ? 'The radio buoy is still on its way up' : 'No contact. Come up to periscope depth, or press R for a radio buoy');
@@ -58,7 +58,7 @@ export function createFlight({ act, refuse, sound, stage, hud, play, interp, hel
     },
     // True when the key was for the helicopter
     key(code) {
-      if (!play.fly || play.kill || hud.strike) return false; if (code === 'KeyE' && hud.bigMap) { hud.toggleMap(); return true; }
+      if (!mineOn() || play.kill || hud.strike) return false; if (code === 'KeyE' && hud.bigMap) { hud.toggleMap(); return true; }
       if (code === 'KeyV') { back(); return false; } // on to what it has just dropped
       if (KEYS[code]) { KEYS[code](); return true; }
       if (THROUGH.includes(code)) return false;
@@ -66,13 +66,13 @@ export function createFlight({ act, refuse, sound, stage, hud, play, interp, hel
     },
     drop,
     stick() {
-      if (!play.fly) return undefined; const k = play.keys, on = (a, b) => (k.has(a) || k.has(b) ? 1 : 0);
+      if (!mineOn()) return undefined; const k = play.keys, on = (a, b) => (k.has(a) || k.has(b) ? 1 : 0);
       return { f: on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), s: on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), u: on('Space') - on('KeyC'), h: Math.round(v.yaw * 100) / 100 };
     },
     // Each frame: goes in and out as the host says, and gives back the helicopter to look from
     update(s) {
-      const has = !!mine(); if (has && !play.fly && performance.now() - left > 1000) enter(mine()); else if (!has && play.fly) leave();
-      const q = play.fly && !play.kill ? mine(s) : null; stage.fly = q; hud.flyer(q, s?.me); return q;
+      const has = !!mine(); if (has && !mineOn() && performance.now() - left > 1000) enter(mine()); else if (!has && mineOn()) leave();
+      const q = mineOn() && !play.kill ? mine(s) : null; stage.fly = q; hud.flyer(q, s?.me); return q;
     },
     draw(g, s, q) {
       if (!q) return; const W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2, p = {}, o = q.hl > 0 ? surface(q, s) : null, at = q.tl > 0 ? spot(q, s) : null;

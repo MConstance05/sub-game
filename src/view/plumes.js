@@ -18,6 +18,10 @@ export const SMOKE = {
   dart: { from: 0.32, wide: 1.35, life: 11, thick: 0.85, dark: 0, step: 5 },
   shield: { from: 0.9, wide: 3.2, life: 15, thick: 0.95, dark: 0.05, step: 6 },
   hellfire: { from: 0.2, wide: 0.75, life: 6, thick: 0.5, dark: 0.12, step: 4 },
+  lance: { from: 0.2, wide: 0.85, life: 7, thick: 0.62, dark: 0, step: 6 }, // the jet's missiles
+  sting: { from: 0.14, wide: 0.6, life: 5, thick: 0.5, dark: 0, step: 5 },
+  tip: { from: 0.05, wide: 0.16, life: 1.5, thick: 0.4, dark: 0, step: 7 }, // vapour off the tips of its wings
+  burnt: { from: 0.9, wide: 3, life: 9, thick: 0.85, dark: 0.85, step: 4 }, // an aircraft going down
   asroc: { from: 0.8, wide: 2.8, life: 14, thick: 0.95, dark: 0.12, step: 5 },
   salvo: { from: 0.2, wide: 0.75, life: 4.5, thick: 0.6, dark: 0.12, step: 3 },
   wreck: { from: 0.4, wide: 1.5, life: 3.6, thick: 0.5, dark: 0.7, step: 2 }, // burning pieces

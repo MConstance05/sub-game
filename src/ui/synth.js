@@ -271,6 +271,10 @@ export const RECIPES = {
     return new Take(4.64, 85).noise({ from: 130, q: 1.1, attack: 0, hold: 99, gain: 1, pulse: slap }).noise({ type: 'band', from: 620, q: 0.6, attack: 0, hold: 99, gain: 0.34, pulse: slap }).noise({ from: 2600, q: 0.5, attack: 0, hold: 99, gain: 0.09, rough: 0.2 }).loop(0.4638); }, // the loop is a whole number of turns
   // Four jet engines a long way up: a broad rumble that wanders with the wind
   airliner: () => new Take(9, 86).noise({ from: 210, q: 0.8, attack: 0, hold: 99, gain: 1, rough: 0.5 }).noise({ type: 'band', from: 900, q: 0.4, attack: 0, hold: 99, gain: 0.3, rough: 0.6 }).loop(0.8),
+  // A fighter jet: a tearing, crackling roar over a deep one
+  fighter: () => new Take(8, 96).noise({ from: 160, q: 0.8, attack: 0, hold: 99, gain: 1, rough: 0.5 }).noise({ type: 'band', from: 640, q: 0.4, attack: 0, hold: 99, gain: 0.55, rough: 0.5, slow: 0.03 }).noise({ type: 'high', from: 2600, q: 0.6, attack: 0, hold: 99, gain: 0.16, rough: 0.9, slow: 0.012 }).drive(1.3).loop(0.6),
+  // Its gun: a hundred rounds a second, so one tearing note. The loop is a whole number of shots
+  cannon6: () => { const shot = (s) => 0.22 + Math.exp(-((s * 96) % 1) * 4); return new Take(2.5, 97).noise({ from: 2400, attack: 0, hold: 99, gain: 1, pulse: shot }).noise({ from: 260, attack: 0, hold: 99, gain: 1.2, pulse: shot }).drive(1.5).loop(0.25); },
   // Flares shot out one after the other: soft thumps, each with a hiss
   flares: () => { const t = new Take(2.6, 87); for (let i = 0; i < 12; i++) { const at = 0.02 + i * 0.09, g = 0.75 + 0.25 * t.r(); t.noise({ at, dur: 0.12, from: 520, to: 160, attack: 0.001, fade: 0.022, gain: g }).noise({ at: at + 0.01, dur: 0.9, type: 'high', from: 2400, attack: 0.008, fade: 0.2, gain: 0.13 * g }); } return t.done(); },
   // A merchant ship: one big slow screw thumping under a heavy diesel

@@ -23,7 +23,7 @@ function takeStick(g, s) {
 }
 // The crew has it again, and hunts from where it is now. `why`: it lost the link, ran out of time, or nobody held the stick
 export function leaveStick(g, q, why) {
-  if (!q.pilot) return; q.pilot = null; if (why) g.emit({ e: 'flyOff', why }, [q.owner]);
+  if (!q.pilot) return; q.pilot = null; if (why) g.emit({ e: 'flyOff', why, ...(q.kind === 'jet' && { k: 'jet' }) }, [q.owner]);
   if (q.state !== 'fly') return; q.state = q.cable > 0 ? 'reel' : 'move'; q.after = 'moved'; q.t = 0;
   if (Math.hypot(q.x, q.z) <= WORLD.battleRadius && g.terrain.heightAt(q.x, q.z) <= -HELI.shallow) { q.cx = q.x; q.cz = q.z; } q.tx = q.cx; q.tz = q.cz;
   if (q.fish + q.darts <= 0 && q.cable === 0) headHome(g, q);
@@ -31,6 +31,7 @@ export function leaveStick(g, q, why) {
 export function pilotInput(g, s, m) {
   const q = flownBy(g, s.id), o = m.fly; if (!q || !o || typeof o !== 'object') return;
   Object.assign(q.pilot, { f: num(o.f), s: num(o.s), u: num(o.u), at: g.time }); if (Number.isFinite(o.h)) q.pilot.h = wrapAngle(o.h);
+  if (q.kind === 'jet') { if (Number.isFinite(o.p)) q.pilot.p = clamp(o.p, -1.2, 1.2); q.pilot.g = o.g === 1; } // where its nose should point, and the trigger
 }
 
 const canDip = (g, q) => Math.hypot(q.pilot.vx, q.pilot.vz) < P.dip.speed && q.y <= P.dip.high && g.terrain.heightAt(q.x, q.z) <= -HELI.shallow && Math.hypot(q.x, q.z) <= WORLD.battleRadius;
@@ -97,4 +98,4 @@ function lowest(g, q, p, x, z) {
 export const seesFrom = (g, q, o, range) => Math.hypot(o.x - q.x, o.z - q.z) < range && !g.terrain.lineBlocked(q.x, q.y, q.z, o.x, 8, o.z);
 // A boat on the surface, or its mast closer by
 export function spotted(g, v, s) { const q = v.target ? null : flownBy(g, v.id); return !!q && !q.pilot.cut && s.alive && seesFrom(g, q, s, -s.y < 9 ? P.sees : g.mastUp(s) ? P.mast : 0); }
-export const pilotSeen = (q) => ({ fd: q.pilot.dip ? (q.cable === 1 ? 2 : 1) : 0, fc: Math.ceil(q.pilot.dropIn), dc: Math.ceil(q.dartIn) });
+export const pilotSeen = (q) => (q.kind === 'jet' ? {} : { fd: q.pilot.dip ? (q.cable === 1 ? 2 : 1) : 0, fc: Math.ceil(q.pilot.dropIn), dc: Math.ceil(q.dartIn) });
