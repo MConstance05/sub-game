@@ -25,5 +25,6 @@ test('a gun fires as many rounds, evenly spaced, at 25 frames a second as at 240
 });
 test('nothing is drawn once the last round has burnt out, or after a new round of the match begins', () => {
   const { t } = make(); t.fire('door', { x: 0, y: 30, z: 0 }, { x: 100, y: 30, z: 0 }, { dt: 0.1, hold: {} }); t.update(0.016, camera); assert.ok(t.mesh.visible);
-  shared.uTime.value += 5; t.update(0.016, camera); assert.ok(!t.mesh.visible); t.shell({ x: 0, y: 9, z: 0 }, { x: 900, z: 0 }, 2); t.update(0.016, camera); assert.ok(t.mesh.visible); t.clear(); t.update(0.016, camera); assert.ok(!t.mesh.visible);
+  for (let i = 0; i < 2; i++) { shared.uTime.value += 5; t.update(0.016, camera); } assert.ok(!t.mesh.visible); // the second time for rounds that skipped off the sea
+  t.shell({ x: 0, y: 9, z: 0 }, { x: 900, z: 0 }, 2); t.update(0.016, camera); assert.ok(t.mesh.visible); t.clear(); t.update(0.016, camera); assert.ok(!t.mesh.visible);
 });
