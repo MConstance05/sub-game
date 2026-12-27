@@ -1,4 +1,4 @@
-// The radar plane, the helicopter, the torpedo and the missile it carries, and the radio buoy, from their model files. Noses point at -z.
+// The radar plane, the helicopter, the torpedo it carries and the radio buoy, from their model files. Noses point at -z.
 // Every node keeps the way it stands in the file, and turns from there.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -6,7 +6,6 @@ import { throughWater } from './seabed.js';
 import awacs from '../assets/awacs.glb?url';
 import helicopter from '../assets/helicopter.glb?url';
 import torpedo from '../assets/torpedo.glb?url';
-import hellfire from '../assets/hellfire.glb?url';
 import buoy from '../assets/buoy.glb?url';
 
 const models = {}, mats = new Map();
@@ -18,7 +17,7 @@ function paint(m) { // the files share their paints, so the game does too
 // Fetched while the loading screen is up
 export async function loadAirModels() {
   const loader = new GLTFLoader();
-  await Promise.all(Object.entries({ awacs, helicopter, torpedo, hellfire, buoy }).map(async ([name, file]) => {
+  await Promise.all(Object.entries({ awacs, helicopter, torpedo, buoy }).map(async ([name, file]) => {
     if (models[name]) return;
     const { scene } = await loader.loadAsync(file); scene.traverse((o) => { if (o.isMesh) o.material = paint(o.material); });
     models[name] = scene.children.length === 1 ? scene.children[0] : scene;

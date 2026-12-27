@@ -11,7 +11,8 @@ import { createScrap, createTorpedo, createIcbm, createStage } from './submarine
 import { createBooster, createMissile, createCapsule, createDart, createSeaRocket, createSalvoRocket } from './missiles.js';
 import { createHyper } from './hyper.js';
 import { createDrone } from './drone.js';
-import { createPlane, createHeli, createBuoy, createLightTorpedo, createHellfire } from './aircraft.js';
+import { createPlane, createHeli, createBuoy, createLightTorpedo } from './aircraft.js';
+import { createHellfire } from './hellfire.js';
 import { createShip, createWhale, createContainer } from './traffic.js';
 import { createWarship, warshipReady } from './warship.js';
 import { createTowed, createBait, createTether } from './guards.js';
