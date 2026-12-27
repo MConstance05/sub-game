@@ -20,3 +20,4 @@ test('no page has a dash or an old word for a missile in it', () => { for (const
 test('everything the host can switch off, every load of a submarine and every load of a jet has a page', () => {
   const names = [...WEAPONS, ...LOADOUT].map(([id]) => id).concat(Object.values(JET.loads).map(([w]) => w)); assert.deepEqual(names.filter((id) => !ENTRIES.has(PAGE[id] ?? id)), []);
 });
+test('every page still has something to show as a plain model', () => { assert.deepEqual(all.filter((id) => SHOWN[id].every(([, x]) => x.alone === false)), []); });

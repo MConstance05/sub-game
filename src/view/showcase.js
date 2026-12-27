@@ -6,7 +6,7 @@ import { rocketAt } from '../sim/rockets.js';
 import { LAUNCHER, TUBEAT, outAt } from '../sim/ports.js';
 import { STERN } from '../sim/pods.js';
 import { ARMS, BOMBS } from '../sim/jetaim.js';
-import { waveHeight } from './water.js';
+import { shared, waveHeight } from './water.js';
 
 const { sin, cos, min, max, hypot, tan, PI } = Math, FOV = 42, EMPTY = { c: [], tp: [], ml: [], dc: [], mn: [] };
 const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -22,6 +22,8 @@ const SURFACED = -SUB.surfaceDepth, part = (k) => WARSHIP.parts.find(([n]) => n 
 
 // half: how far it reaches from its middle, sideways, up and along. key: what the stage calls it, off: the place on it to look at.
 // at: 'under' or 'over' the water, where the camera stays. az and el: where the camera starts, round from the bow and up
+// alone: false for a view that would look the same without the sea and the flames, or another name for it there. For the plain model on grey also: model(stage), where it is if not under
+// its key, near: true to look at the place `off` instead of at all of it, and still: the second at which it is caught
 // then(stage): called after everything is drawn into its place
 // state(S, t, dt, stage): what there is to see, `t` seconds after it was opened. S: a place with deep water all round, and S.clear: a height above every island
 const fly = (list, make, half, o) => ({ half, at: 'over', az: 0.95, el: 0.12, ...o, state: (S, t, dt, stage) => ({ [list]: [].concat(make(S, t, dt, stage)) }) });
@@ -32,7 +34,7 @@ const jet = (extra, act, v = 190) => fly('ac', (S, t, dt, stage) => { const q = 
 const shot = (list, extra, half, v, o) => fly(list, (S, t) => ({ i: 920, ...round(S, t, 1400, v, max(160, S.clear)), ...extra }), half, o);
 const heli = (extra, y = 34) => fly('ac', (S, t) => ({ i: 911, ak: 1, tl: 2, hl: 2, rp: 1, ...round(S, t, 260, extra.cb ? 0.01 : 26, y, { r: extra.cb ? 0 : 0.12, p: extra.cb ? 0 : -0.07 }), ...extra }), [8.5, 4, 11.5], { key: 'A911', az: 0.85, el: 0.1 });
 const drop = (w, half, high, down, on, o) => fly('jb', (S, t) => { const q = falling(S, t, high, max(60, S.clear), down, on); return { i: 930 + q.n, w: BOMBS.indexOf(w), ...q, ...o }; }, half, { key: (t, S) => `J${930 + Math.floor(t / ((high - max(60, S.clear)) / down))}`, az: 1.3, el: 0.12 });
-const aboard = (off, half, act, o) => ({ key: 'q900', off, half, at: 'over', az: 0.9, el: 0.25, state: (S, t, dt, stage) => { const q = ship(S, t); return { tr: [q], ...act?.(stage, S, t, dt, q) }; }, ...o });
+const aboard = (off, half, act, o) => ({ key: 'q900', near: !!act, off, half, at: 'over', az: 0.9, el: 0.25, state: (S, t, dt, stage) => { const q = ship(S, t); return { tr: [q], ...act?.(stage, S, t, dt, q) }; }, ...o });
 const out = (q, side, ahead) => ({ x: q.x + sin(q.h) * ahead + cos(q.h) * side, z: q.z - cos(q.h) * ahead + sin(q.h) * side }); // a place off a ship
 
 const LOW = 520; // the orbital ship hangs lower here than in a match, out of the haze that lies between it and the sea
@@ -41,20 +43,20 @@ export const SHOWN = {
   // Ships and aircraft
   sub: [
     ['Under water', { key: 'me', half: [8, 10, SUB.halfLength + 2], at: 'under', az: 0.75, el: 0.12, state: (S, t) => ({ me: boat(S, t, -30) }) }],
-    ['On the surface', { key: 'me', off: [0, 3, 0], half: [8, 10, SUB.halfLength + 2], at: 'over', az: 0.75, el: 0.16, state: (S, t) => ({ me: boat(S, t, SURFACED) }) }],
+    ['On the surface', { alone: false, key: 'me', off: [0, 3, 0], half: [8, 10, SUB.halfLength + 2], at: 'over', az: 0.75, el: 0.16, state: (S, t) => ({ me: boat(S, t, SURFACED) }) }],
   ],
   destroyer: [['', aboard([0, 9, 4], [11, 20, WARSHIP.length / 2], null, { az: 0.72, el: 0.13 })]],
   jet: [
-    ['Flying', jet({})],
-    ['Afterburner', jet({ bu: 1, th: 1 })],
-    ['Weapon doors open', { ...jet({ do: 1, ld: 0, mw: JET.loads.air[1], hm: 2 }), el: -0.35, az: 0.9 }],
+    ['Flying', { ...jet({}), alone: 'Doors closed' }],
+    ['Afterburner', { ...jet({ bu: 1, th: 1 }), alone: false }],
+    ['Weapon doors open', { ...jet({ do: 1, ld: 0, mw: JET.loads.air[1], hm: 2 }), still: 2.5, el: -0.35, az: 0.9 }],
   ],
-  heli: [['Flying', heli({})], ['Listening', { ...heli({ cb: 1 }, HELI.hover), off: [0, -4, 0], half: [10, 12, 12] }]],
+  heli: [['Flying', heli({})], ['Listening', { alone: false, ...heli({ cb: 1 }, HELI.hover), off: [0, -4, 0], half: [10, 12, 12] }]],
   plane: [['', fly('ac', (S, t) => ({ i: 912, ak: 0, ...round(S, t, 1500, 95, max(AWACS.height, S.clear), { r: 0.12 }) }), [24, 8, 23], { key: 'A912', az: 0.8, el: 0.18 })]],
   cargo: [['', { ...aboard([0, 6, 0], [18, 26, 102], null, { az: 0.72, el: 0.13 }), state: (S, t) => ({ tr: [{ ...ship(S, t, 6), w: 0 }] }) }]],
   orbital: [
-    ['Up close', { focus: (S) => ({ x: S.x, y: LOW, z: S.z }), h: 0, half: [520, 190, 520], at: 'over', az: 0.62, el: 0.24, then: (stage) => { const { ship, dusk } = stage.orbital.view; ship.position.y = LOW; ship.userData.set(1, 0, dusk * 0.25, null, 0); ship.userData.haze.visible = false; }, state: (S, t) => ({ ob: { x: S.x, z: S.z, h: 0.0001, pass: null } }) }],
-    ['Searching the sea', { focus: (S) => ({ x: S.x, y: 60, z: S.z }), h: 0, half: [420, 150, 420], at: 'over', az: 0.4, el: 0.12, state: (S, t, dt, stage, now) => { const n = Math.floor(t / 17); return { ob: { x: S.x, z: S.z, h: 0.0001, pass: { n, k: 'cross', x: S.x, z: S.z, a: 0.7 + n, at: now - (t % 17) } } }; } }],
+    ['Up close', { model: (stage) => stage.orbital.view.ship, focus: (S) => ({ x: S.x, y: LOW, z: S.z }), h: 0, half: [520, 190, 520], at: 'over', az: 0.62, el: 0.24, then: (stage) => { const { ship, dusk } = stage.orbital.view; ship.position.y = LOW; ship.userData.set(1, 0, dusk * 0.25, null, 0); ship.userData.haze.visible = false; }, state: (S, t) => ({ ob: { x: S.x, z: S.z, h: 0.0001, pass: null } }) }],
+    ['Searching the sea', { alone: false, focus: (S) => ({ x: S.x, y: 60, z: S.z }), h: 0, half: [420, 150, 420], at: 'over', az: 0.4, el: 0.12, state: (S, t, dt, stage, now) => { const n = Math.floor(t / 17); return { ob: { x: S.x, z: S.z, h: 0.0001, pass: { n, k: 'cross', x: S.x, z: S.z, a: 0.7 + n, at: now - (t % 17) } } }; } }],
   ],
   whale: [['', { key: 'q905', half: [5, 4, 9], at: 'under', az: 0.8, el: 0.1, state: (S, t) => ({ tr: [{ i: 905, k: 0, c: 3, s: 0, ...round(S, t, 180, 3, -26 + 4 * sin(t * 0.12), { p: 0.09 * cos(t * 0.12) }) }] }) }]],
   drone: [['', { key: 'q906', half: [1.2, 1, 4.6], at: 'under', az: 0.75, el: 0.16, state: (S, t) => ({ sd: [{ i: 906, o: 0, f: 1, age: 10 + t, bat: 90, ...round(S, t, 180, 9, -30) }] }) }]],
@@ -69,14 +71,14 @@ export const SHOWN = {
   hyper: [['', missile({ hy: 1, f: 3, v: 1500 }, [2.4, 2.4, 8], 5000, 520, 700, { az: 1.1 })]],
   slbm: [['', climbing({}, [2, 10, 3])]],
   deep: [
-    ['On its way up', climbing({ dp: 1 }, [2, 10, 3])],
-    ['Sinking', { ...fly('ml', (S, t) => { const q = falling(S, t, -16, -90, 7, 0.01); return { ...q, i: 940 + q.n, b: 1, dp: 1, f: 4 }; }, [2, 4.2, 2], { off: [0, 0, -2.4], key: (t) => `m${940 + Math.floor(t / (74 / 7))}`, az: 1.4, el: 0.05 }), at: 'under' }],
+    ['On its way up', { ...climbing({ dp: 1 }, [2, 10, 3]), alone: 'Whole missile' }],
+    ['Sinking', { alone: 'The part that sinks', ...fly('ml', (S, t) => { const q = falling(S, t, -16, -90, 7, 0.01); return { ...q, i: 940 + q.n, b: 1, dp: 1, f: 4 }; }, [2, 4.2, 2], { off: [0, 0, -2.4], key: (t) => `m${940 + Math.floor(t / (74 / 7))}`, az: 1.4, el: 0.05 }), at: 'under' }],
   ],
   rockets: [['', launcher()]],
-  mine: [['', { key: 'n908', half: [0.8, 0.75, 0.8], at: 'under', az: 0.6, el: 0.12, state: (S, t) => ({ mn: [{ i: 908, l: 2, o: 1, x: S.x, y: -30, z: S.z, h: 0.4, age: min(10, 1 + t) }] }) }]],
+  mine: [['', { key: 'n908', still: 4, half: [0.8, 0.75, 0.8], at: 'under', az: 0.6, el: 0.12, state: (S, t) => ({ mn: [{ i: 908, l: 2, o: 1, x: S.x, y: -30, z: S.z, h: 0.4, age: min(10, 1 + t) }] }) }]],
   anti: [['', shot('an', { w: 0 }, [0.8, 0.8, 4], 120, { key: 'a920' })]],
   sam: [['', shot('sa', { w: 0 }, [1.2, 1.2, 7.2], 120, { key: 'a920' })]],
-  decoy: [['', { key: 'me', off: [0, 4, 44], half: [32, 14, 26], at: 'under', az: 2.5, el: 0.2, state: (S, t) => {
+  decoy: [['', { model: capsule, key: 'me', off: [0, 4, 44], half: [32, 14, 26], at: 'under', az: 2.5, el: 0.2, state: (S, t) => {
     const T = 17, n = Math.floor(t / T), at = boat(S, n * T, -40, 4), age = t - n * T; return { me: boat(S, t, -40, 4), dc: [{ i: 960 + n, o: 0, ...outAt({ ...at, hdg: at.h, pitch: 0 }, STERN), h: at.h, v: 4, p: 0, r: 0, w: 4 / 210, u: 0, q: 0, age, f: clamp((T - age) / 1.5, 0, 1) }] };
   } }]],
 
@@ -102,17 +104,22 @@ export const SHOWN = {
   ciws: [['', aboard([CIWS[0], CIWS[1], CIWS[2]], [4, 4, 5], (stage, S, t, dt, q) => { const a = 0.5 + 0.8 * sin(t * 0.35), to = out(q, sin(a) * 420, cos(a) * 420), m = { i: 950, f: 3, x: to.x, y: 90, z: to.z, h: q.h + a + PI, p: 0 }; if (every(t, dt, 2.6, 0.6)) stage.warGuard({ i: 900, n: 0, m: 950, x: m.x, y: m.y, z: m.z }); return { ml: [m] }; }, { az: 0.9, el: 0.3 })]],
   shipsam: [['', shot('sa', { w: 0 }, [1.2, 1.2, 7.2], 120, { key: 'a920' })]],
   shield: [['', shot('sa', { big: 1 }, [2.2, 2.2, 11.5], 130, { key: 'a920' })]],
-  tow: [['', { key: 'n921', half: [1, 1, 2.6], at: 'under', az: 2.4, el: 0.1, state: (S, t) => { const q = ship(S, t), at = out(q, 0, -190); return { tr: [q], bt: [{ i: 921, q: 900, tw: 1, ...at, y: -11, h: q.h }] }; } }]],
+  tow: [['', { key: 'n921', near: true, off: [0, 0, 0], half: [1, 1, 2.6], at: 'under', az: 2.4, el: 0.1, state: (S, t) => { const q = ship(S, t), at = out(q, 0, -190); return { tr: [q], bt: [{ i: 921, q: 900, tw: 1, ...at, y: -11, h: q.h }] }; } }]],
   bait: [['', { key: 'n922', half: [0.8, 1, 0.8], at: 'under', az: 0.8, el: 0.05, state: (S) => ({ bt: [[922, 0, 0], [923, 9, -7]].map(([i, x, z]) => ({ i, q: 900, x: S.x + x, y: -13 + z * 0.1, z: S.z + z, h: 0 })) }) }]],
   salvo: [['', aboard([5.6, MORTAR[1], MORTAR[2]], [5, 4, 6], (stage, S, t, dt, q) => { if (every(t, dt, 6.5, 0.8)) { const to = out(q, 330, -190); stage.warSalvo({ i: 900, n: 1, x: to.x, y: -10, z: to.z, T: 5 }); } }, { az: 2, el: 0.25 })]],
-  strike: [['', { focus: (S, t, stage) => stage.orbital.view.missile.position, h: 0, half: [8, 24, 8], at: 'over', az: 1.2, el: -0.12, state: (S, t, dt, stage, now) => { const T = ORBITAL.fall * 0.9, s = t % T; return { ob: { x: S.x, z: S.z, h: 0.0001, pass: null, m: { at: now - ORBITAL.lock - 0.4 - s, x: S.x + 260, y: 0, z: S.z, sx: S.x, sz: S.z } } }; } }]],
+  strike: [['', { model: (stage) => stage.orbital.view.missile, focus: (S, t, stage) => stage.orbital.view.missile.position, h: 0, half: [8, 24, 8], at: 'over', az: 1.2, el: -0.12, state: (S, t, dt, stage, now) => { const T = ORBITAL.fall * 0.9, s = t % T; return { ob: { x: S.x, z: S.z, h: 0.0001, pass: null, m: { at: now - ORBITAL.lock - 0.4 - s, x: S.x + 260, y: 0, z: S.z, sx: S.x, sz: S.z } } }; } }]],
 };
+
+// One capsule of a decoy by itself
+function capsule(stage) {
+  const o = [...stage.objects].find(([k]) => /^d\d/.test(k))?.[1]; if (!o) return null; o.userData.pose(0, { x: 0, y: 0, z: 0, t: 0 }, { x: 0, y: 0, z: -1 }, 0); o.userData.done(); for (const q of o.children) if (q.isInstancedMesh) q.count = 1; return o;
+}
 
 // The canister launcher comes up out of the deck, turns, throws its twelve and folds away again
 function launcher() {
   const R = ROCKETS, T = 19, YAW = 1.05, up = R.open * 0.7 + R.rise, first = up + 1.1, last = first + R.count * R.every, down = last + 2.2; let sent = [], n = -1;
   const pose = (s, n) => { const k = s < down ? 1 : 0, open = k ? min(1, s / R.open) : clamp(1 - (s - down - 1 - R.rise) / R.open, 0, 1), lift = k ? clamp((s - R.open * 0.7) / R.rise, 0, 1) : clamp(1 - (s - down - 1) / R.rise, 0, 1), turned = k ? clamp((s - up) / 0.9, 0, 1) : clamp(1 - (s - down) / 1, 0, 1); return [open, lift, YAW * turned, R.tilted * turned, n]; };
-  return { key: 'me', off: [0, 9, LAUNCHER.z], half: [6, 6, 7], at: 'over', az: 0.35, el: 0.24, state: (S, t, dt, stage) => {
+  return { key: 'me', near: true, still: 3.4, off: [0, 9, LAUNCHER.z], half: [6, 6, 7], at: 'over', az: 0.35, el: 0.24, state: (S, t, dt, stage) => {
     const m = Math.floor(t / T), s = t - m * T, me = boat(S, t, SURFACED, 3), gone = clamp(Math.ceil((s - first) / R.every), 0, R.count), half = (m % 2) * R.count; if (m !== n) { n = m; sent = sent.filter((q) => q.m === m - 1); }
     for (let k = sent.filter((q) => q.m === m).length; k < gone; k++) {
       const [side, high] = TUBEAT[half + k], way = me.h + YAW, reach = LAUNCHER.reach * cos(R.tilted) - high * sin(R.tilted) - LAUNCHER.back, d = 520 + 60 * sin(k * 2.4), a = way + 0.09 * cos(k * 1.7);
@@ -126,7 +133,7 @@ function launcher() {
 
 export function createShowcase(stage, terrain) {
   const cam = stage.camera, look = new THREE.Vector3(), eye = new THREE.Vector3(), side = new THREE.Vector3(), HOOKS = ['onBlast', 'onSplash', 'onPod', 'onCross', 'onDeep', 'onTide', 'onBang', 'onIgnite'];
-  let on = null, t = 0, now = 0, S = null, kept = null, home = '', turn = true, area = { x: 0, y: 0, w: 1, h: 1 };
+  let on = null, alone = null, t = 0, now = 0, S = null, kept = null, home = '', turn = true, area = { x: 0, y: 0, w: 1, h: 1 };
   const at = { az: 0, el: 0, zoom: 1 }, want = { az: 0, el: 0, zoom: 1 };
 
   // A place with deep water all round it, and how high one has to fly to clear every island. Looked for again only on another map
@@ -144,36 +151,62 @@ export function createShowcase(stage, terrain) {
 
   // How far the middle has to be for all of it to fit into the free part of the window
   function fit() {
-    const [w, h, l] = on.half, long = max(w, l), k = tan((FOV * PI) / 360), H = window.innerHeight; return 1.14 * max(long / ((k * area.w) / H), h / ((k * area.h) / H), (long * 0.45) / ((k * area.h) / H)) + long * 0.3;
+    const [w, h, l] = on.half, long = max(w, l), k = tan((FOV * PI) / 360), H = window.innerHeight, free = alone && !on.near ? max(area.h - 130, area.h / 2) : area.h; return 1.14 * max(long / ((k * area.w) / H), h / ((k * free) / H), (long * 0.45) / ((k * area.h) / H)) + long * 0.3;
+  }
+  // The model alone, on plain grey. It stays in the game's scene, lit by as many lights, so that no shader has to be made for it, but nothing else is shown,
+  // it stands still high over the sea, and whatever burns, shines or drifts on it is hidden. undo: how to put everything back
+  let undo = null; const GREY = new THREE.Color(0x868b8f), box = new THREE.Box3(), one = new THREE.Box3(), HIGH = 400;
+  const fx = (m) => m.glows || m.blending === THREE.AdditiveBlending || ((m.isShaderMaterial || m.isMeshBasicMaterial) && m.transparent);
+  function strip() {
+    const o = on.model?.(stage) ?? stage.objects.get(typeof on.key === 'function' ? on.key(t, S) : on.key); if (!o) return;
+    const { scene } = stage, was = [], set = (q, k, v) => { was.push([q, k, q[k]]); q[k] = v; }, lit = (q) => { let any = false; q.traverse((c) => { any ||= !!c.isLight; }); return any; };
+    const place = [o.position.clone(), o.quaternion.clone()], base = on.model === undefined ? null : o.children[0], keep = o === stage.orbital.view.ship ? base : null;
+    for (const q of scene.children) {
+      if (q === o || q === stage.sun || q === stage.sky) continue; if (!lit(q)) { set(q, 'visible', false); continue; }
+      q.traverse((c) => { if (c.isLight) set(c, 'intensity', 0); else if (c.isMesh || c.isPoints || c.isLine || c.isSprite) set(c, 'visible', false); });
+    }
+    o.traverse((c) => { if (c.isLight) set(c, 'intensity', 0); else if (c.isSprite || c.isPoints || c.isLine) set(c, 'visible', false); else if (c.isMesh && c !== keep && [c.material].flat().some(fx)) { set(c, 'layers', new THREE.Layers()); c.layers.disableAll(); } });
+    set(o, 'visible', true); set(scene, 'background', GREY); o.position.set(0, HIGH, 0); o.quaternion.identity(); o.updateMatrixWorld(true);
+    box.makeEmpty(); o.traverseVisible((c) => { if (!c.isMesh || c.layers.mask === 0) return; if (c.isInstancedMesh) { c.computeBoundingBox(); one.copy(c.boundingBox); } else { c.geometry.boundingBox ?? c.geometry.computeBoundingBox(); one.copy(c.geometry.boundingBox); } box.union(one.applyMatrix4(c.matrixWorld)); });
+    const mid = box.getCenter(new THREE.Vector3()), reach = box.getSize(new THREE.Vector3()).multiplyScalar(0.5); if (on.near) mid.fromArray(on.off).add(o.position); else on.half = [reach.x, reach.y, reach.z].map((v) => max(v, 0.2));
+    alone = mid; stage.bare = () => {
+      stage.clock = null; stage.light(false); shared.uFogDensity.value = scene.fog.density = 0; shared.uDusk.value.setRGB(1, 1, 1); shared.uFlare.value.w = shared.uLamp.value.w = 0; scene.environmentIntensity = 0.75;
+      stage.sun.position.set(-0.55, 0.75, 0.75).applyQuaternion(cam.quaternion); stage.sun.position.y = max(stage.sun.position.y, 0.25); stage.renderer.render(scene, cam);
+    };
+    undo = () => { for (const [q, k, v] of was.reverse()) q[k] = v; o.position.copy(place[0]); o.quaternion.copy(place[1]); undo = alone = stage.bare = null; stage.light(); };
   }
   // Called by the stage once everything is in its place
   function camera(dt) {
     const e = 1 - Math.exp(-dt * 11); if (turn && !still?.matches) want.az += dt * 0.09;
     for (const k of ['az', 'el', 'zoom']) at[k] += (want[k] - at[k]) * e;
-    const key = typeof on.key === 'function' ? on.key(t, S) : on.key, o = key && stage.objects.get(key), h = on.h ?? on.last?.h ?? 0;
-    if (on.focus) look.copy(on.focus(S, t, stage)); else if (o) { look.fromArray(on.off ?? [0, 0, 0]).applyQuaternion(o.quaternion).add(o.position); }
+    const key = typeof on.key === 'function' ? on.key(t, S) : on.key, o = !alone && key && stage.objects.get(key), h = alone ? 0 : on.h ?? on.last?.h ?? 0;
+    if (alone) look.copy(alone); else if (on.focus) look.copy(on.focus(S, t, stage)); else if (o) { look.fromArray(on.off ?? [0, 0, 0]).applyQuaternion(o.quaternion).add(o.position); }
     const ce = cos(at.el), dx = sin(h + at.az) * ce, dy = sin(at.el), dz = -cos(h + at.az) * ce, [a, b, c] = on.half, r = 1 / hypot((cos(at.az) * ce) / c, dy / b, (sin(at.az) * ce) / a); // r: how far it reaches towards the camera
     let d = fit() * at.zoom; const least = r * 1.12 + max(0.7, r * 0.06); if (d < least) { d = least; if (want.zoom < at.zoom) want.zoom = at.zoom; }
     eye.set(look.x + dx * d, look.y + dy * d, look.z + dz * d);
-    const sea = waveHeight(eye.x, eye.z, stage.time); if (on.at === 'under') eye.y = min(eye.y, sea - 1.6); else eye.y = max(eye.y, sea + min(2, d * 0.12)); eye.y = max(eye.y, terrain.heightAt(eye.x, eye.z) + 2);
+    const sea = alone ? 0 : waveHeight(eye.x, eye.z, stage.time); if (alone); else if (on.at === 'under') eye.y = min(eye.y, sea - 1.6); else eye.y = max(eye.y, sea + min(2, d * 0.12)); if (!alone) eye.y = max(eye.y, terrain.heightAt(eye.x, eye.z) + 2);
     cam.position.copy(eye); cam.lookAt(look);
     cam.near = clamp((d - r) * 0.35, 0.15, 1); cam.fov = FOV; cam.updateProjectionMatrix();
     const one = (2 * tan((FOV * PI) / 360) * d) / window.innerHeight; // metres to a pixel there
     side.set(1, 0, 0).applyQuaternion(cam.quaternion); cam.position.addScaledVector(side, -(area.x + area.w / 2 - window.innerWidth / 2) * one);
     side.set(0, 1, 0).applyQuaternion(cam.quaternion); cam.position.addScaledVector(side, (area.y + area.h / 2 - window.innerHeight / 2) * one);
-    if (on.at === 'under') cam.position.y = min(cam.position.y, waveHeight(cam.position.x, cam.position.z, stage.time) - 1); else cam.position.y = max(cam.position.y, waveHeight(cam.position.x, cam.position.z, stage.time) + 0.5);
+    if (alone); else if (on.at === 'under') cam.position.y = min(cam.position.y, waveHeight(cam.position.x, cam.position.z, stage.time) - 1); else cam.position.y = max(cam.position.y, waveHeight(cam.position.x, cam.position.z, stage.time) + 0.5);
     return look;
   }
   const reset = () => { Object.assign(want, { az: on.az, el: on.el, zoom: 1 }); turn = true; };
 
   return {
     get on() { return !!on; }, get shown() { return on; },
-    open(what) {
+    // plain: only the model, on grey
+    open(what, plain = false) {
+      undo?.();
       if (!kept) { kept = Object.fromEntries(HOOKS.map((k) => [k, stage[k]])); for (const k of HOOKS) stage[k] = () => {}; } // it is only a picture: nothing of it is heard
       place(); stage.clear(); stage.orbital.view.ship.userData.haze.visible = true; on = { ...what }; t = 0; now = 1000; reset(); Object.assign(at, want); stage.show = camera;
+      if (plain) { for (let left = on.still ?? 0.6; left > 0; left -= 0.1) this.frame(0.1); strip(); if (alone) { stage.camera.up.set(0, 1, 0); camera(0); } }
     },
-    close() { if (!on) return; on = null; stage.show = null; stage.clear(); stage.orbital.view.ship.userData.haze.visible = true; Object.assign(stage, kept); kept = null; cam.near = 1; cam.fov = 58; cam.updateProjectionMatrix(); },
+    close() { if (!on) return; undo?.(); on = null; stage.show = null; stage.clear(); stage.orbital.view.ship.userData.haze.visible = true; Object.assign(stage, kept); kept = null; cam.near = 1; cam.fov = 58; cam.updateProjectionMatrix(); },
     frame(dt) {
+      if (alone) { camera(dt); return; }
       t += dt; now += dt; stage.clock = null; stage.shake = 0;
       const s = on.state(S, t, dt, stage, now), all = { ...EMPTY, ...s, now }, main = [s.me, s.tr, s.tp, s.ml, s.an, s.sa, s.ac, s.jm, s.jb, s.hf, s.rk, s.sd, s.mn].flat().find(Boolean);
       if (on.at) on.last = s.bt ? s.bt[0] : main; const p = on.focus ? on.focus(S, t, stage) : on.last ?? S; look.set(p.x, p.y ?? 0, p.z);

@@ -309,10 +309,11 @@ function pageHtml(e) {
 export function createGuide({ shows, SHOWN, busy, onClose }) {
   const el = document.createElement('div'); el.id = 'guide'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Guide');
   el.innerHTML = `<header><h2>Guide</h2><div class="tabs" role="tablist">${TABS.map(([k, n]) => `<button type="button" role="tab" id="tab-${k}" aria-controls="guide-list" data-tab="${k}">${n}</button>`).join('')}</div><button type="button" class="shut">Close <kbd>Esc</kbd></button></header>
-    <nav id="guide-list" role="tabpanel"></nav><div class="stand" tabindex="0" aria-label="3D model. Drag or use the arrow keys to turn it, scroll or use plus and minus to zoom"><div class="views"></div><p>Drag to turn, scroll to zoom</p></div><article aria-live="polite"></article>`;
-  document.body.append(el); const $ = (q) => el.querySelector(q), stand = $('.stand'), list = $('nav'), page = $('article'); let now = null, back = null, live = false, last = { ships: 'sub', weapons: 'torpedo' };
+    <nav id="guide-list" role="tabpanel"></nav><div class="stand" tabindex="0" aria-label="3D model. Drag or use the arrow keys to turn it, scroll or use plus and minus to zoom"><div class="how" role="group" aria-label="How to show it"><button type="button" data-how="">In action</button><button type="button" data-how="1">Model only</button></div><div class="views"></div><p>Drag to turn, scroll to zoom</p></div><article aria-live="polite"></article>`;
+  document.body.append(el); const $ = (q) => el.querySelector(q), stand = $('.stand'), list = $('nav'), page = $('article'); let now = null, back = null, live = false, plain = false, last = { ships: 'sub', weapons: 'torpedo' };
 
-  const view = (i) => { const all = SHOWN[now]; if (live) shows.open(all[i][1]); for (const [k, b] of [...$('.views').children].entries()) b.setAttribute('aria-pressed', k === i); };
+  const views = () => (SHOWN[now] ?? []).filter(([, x]) => !plain || x.alone !== false).map(([n, x]) => [(plain && x.alone) || n, x]); // plain: only the model, on grey
+  const view = (i) => { const all = views(); if (live) shows.open(all[i][1], plain); for (const [k, b] of [...$('.views').children].entries()) b.setAttribute('aria-pressed', k === i); };
   function pick(id, focus) {
     const e = ENTRIES.get(id); if (!e) return; const fresh = e.tab !== el.dataset.tab; now = id; last[e.tab] = id;
     if (fresh) {
@@ -321,7 +322,11 @@ export function createGuide({ shows, SHOWN, busy, onClose }) {
     }
     for (const b of list.querySelectorAll('button')) { const on = b.dataset.go === id; if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     page.innerHTML = pageHtml(e); page.scrollTop = 0; if (focus) $('h3').focus({ preventScroll: true });
-    const all = SHOWN[id] ?? []; $('.views').innerHTML = all.length > 1 ? all.map(([n], i) => `<button type="button" data-view="${i}">${n}</button>`).join('') : ''; if (all.length) view(0);
+    lay();
+  }
+  function lay(first = '') { // the buttons under the model, and the model. first: the name of the view to begin with, if there is one
+    for (const b of el.querySelectorAll('[data-how]')) b.setAttribute('aria-pressed', !!b.dataset.how === plain);
+    const all = views(); $('.views').innerHTML = all.length > 1 ? all.map(([n], i) => `<button type="button" data-view="${i}">${n}</button>`).join('') : ''; if (all.length) view(Math.max(0, all.findIndex(([n]) => n === first)));
   }
   const measure = () => { if (live) shows.fitTo(stand.getBoundingClientRect()); };
   new ResizeObserver(measure).observe(stand);
@@ -330,7 +335,7 @@ export function createGuide({ shows, SHOWN, busy, onClose }) {
   }
   function close() { if (el.hidden) return; el.hidden = true; document.body.classList.remove('guiding'); if (live) shows.close(); live = false; onClose?.(); if (back?.isConnected) back.focus({ preventScroll: true }); back = null; }
 
-  el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.tab) pick(last[b.dataset.tab]); else if (b.dataset.go) pick(b.dataset.go, !list.contains(b)); else if (b.dataset.view) view(Number(b.dataset.view)); else if (b.classList.contains('shut')) close(); });
+  el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.tab) pick(last[b.dataset.tab]); else if (b.dataset.go) pick(b.dataset.go, !list.contains(b)); else if (b.dataset.view) view(Number(b.dataset.view)); else if (b.dataset.how !== undefined) { const was = $('.views [aria-pressed="true"]')?.textContent; plain = !!b.dataset.how; lay(was); } else if (b.classList.contains('shut')) close(); });
   // Turning and zooming, with a mouse, a finger or two, or the keys
   const held = new Map(); let gap = 0;
   stand.addEventListener('pointerdown', (e) => { if (!live || e.target.closest('button')) return; held.set(e.pointerId, [e.clientX, e.clientY]); gap = 0; stand.setPointerCapture(e.pointerId); stand.classList.add('held'); });
