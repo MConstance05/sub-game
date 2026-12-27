@@ -53,7 +53,7 @@ export class Deck {
   any() { return PORTS.some((p) => (this.last.get(p.k + p.i) ?? '').startsWith('loaded')); }
   write(i, text, cls = '') { const e = this.words[i], key = text + cls; if (this.last.get(e) === key) return; this.last.set(e, key); e.textContent = text; e.setAttribute('class', cls); }
   draw({ k, x, y, r }, { st, deep, open, done, fast }) {
-    let s = k === 'c' && fast ? `<path class="b" d="M${x} ${y - r - 1.6}L${x + r + 0.8} ${y + r - 0.4}H${x - r - 0.8}Z"/>` : k === 'c' ? `<rect class="b" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" rx="1"/>` : `<circle class="b" cx="${x}" cy="${y}" r="${r}"/>`;
+    let s = k === 'c' ? `<rect class="b" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" rx="1"/>${fast ? `<path class="h" d="M${x - 2.1} ${y - 3}V${y + 3}M${x + 2.1} ${y - 3}V${y + 3}M${x - 2.1} ${y}H${x + 2.1}"/>` : ''}` : `<circle class="b" cx="${x}" cy="${y}" r="${r}"/>`;
     if (k !== 'n') return s;
     if (st !== 'none') s += symbol(x, y, r, deep);
     if (st === 'prep') { const a = Math.min(0.9999, done) * 2 * Math.PI; s += `<path class="ring" d="M${x} ${y - r}A${r} ${r} 0 ${done > 0.5 ? 1 : 0} 1 ${x + r * Math.sin(a)} ${y - r * Math.cos(a)}"/>`; }
