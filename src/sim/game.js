@@ -95,14 +95,15 @@ export class Game {
   }
 
   spawn(p, angle) {
-    let x = 0, z = 0;
+    let x = 0, z = 0, found = false; const others = this.time < 1 ? [...this.subs.values()].filter((s) => s.alive && s.id !== p.id) : [];
     // Slide around the ring until there is deep, open water
     for (let k = 0; k < 90; k++) {
       const a = angle + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.05;
       x = Math.sin(a) * WORLD.spawnRadius;
       z = -Math.cos(a) * WORLD.spawnRadius;
-      if (this.openWater(x, z)) break;
+      if (this.openWater(x, z) && others.every((s) => Math.hypot(s.x - x, s.z - z) > WORLD.spawnRadius * 0.7)) { found = true; break; }
     }
+    if (!found) ({ x, z } = this.emptiest(others)); // where shallows or a large island take up that side
     this.stock(this.addSub(p.id, x, z, bearingTo(x, z, 0, 0)), p.racks);
   }
 

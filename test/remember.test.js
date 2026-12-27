@@ -14,19 +14,19 @@ const mine = cleanRules({ ...START, bots: ['ghost', 'any'], minutes: UNLIMITED, 
 
 test('a room opens the way the last one was, standard or custom', () => {
   const s = { ...again({}), wins: 3, war: false, limited: true, map: 'large', custom: mine, racks: [1, 2, 3] };
-  hosting(s, true); let set = room(again(s)); assert.deepEqual(set, { wins: 3, rules: mine, limited: false, war: false, map: 'large' });
-  s.kind = 'standard'; const t = again(s); hosting(t, false); assert.deepEqual(room(t), { wins: 3, rules: null, limited: true, war: false, map: 'large' });
+  hosting(s, true); let set = room(again(s)); assert.deepEqual(set, { wins: 3, rules: mine, limited: false, war: false, map: 'large', layout: 'random' });
+  s.kind = 'standard'; const t = again(s); hosting(t, false); assert.deepEqual(room(t), { wins: 3, rules: null, limited: true, war: false, map: 'large', layout: 'random' });
   assert.deepEqual(t.custom, mine, 'their own match is still there to switch to'); assert.deepEqual(t.racks, [1, 2, 3]);
   hosting(t, true); hosting(t, false); assert.equal(t.kind, 'custom');
 });
 test('the first room is as it always was, also for somebody who played before this was remembered', () => {
-  for (const old of [{}, { wins: 1, war: true, custom: START }]) { const s = again(old); hosting(s, false); assert.deepEqual(room(s), { wins: 2, rules: null, limited: false, war: true, map: 'medium' }); }
+  for (const old of [{}, { wins: 1, war: true, custom: START }]) { const s = again(old); hosting(s, false); assert.deepEqual(room(s), { wins: 2, rules: null, limited: false, war: true, map: 'medium', layout: 'random' }); }
   const s = again({ wins: 3 }); hosting(s, true); assert.equal(room(s).wins, 3);
 });
 test('the defaults put everything about the match back, and nothing else', () => {
   const s = { ...again({}), kind: 'custom', wins: 3, map: 'small', war: false, limited: true, custom: mine, racks: [0, 0, 0], name: 'Ann', volume: 0.2 };
   assert.equal(isUsual(s), false); forget(s); assert.ok(isUsual(s)); assert.ok(isUsual(again(s))); assert.deepEqual([s.name, s.volume], ['Ann', 0.2]);
-  assert.deepEqual(room(s), { wins: 2, rules: null, limited: false, war: true, map: 'medium' });
+  assert.deepEqual(room(s), { wins: 2, rules: null, limited: false, war: true, map: 'medium', layout: 'random' });
   s.custom.bots.push('any'); s.racks[0] = 0; assert.equal(isUsual(s), false); assert.equal(START.bots.length, 3, 'the defaults themselves cannot be changed');
 });
 test('stored settings that are missing, old or damaged still make a match', () => {

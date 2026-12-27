@@ -90,7 +90,7 @@ const vertexShader = /* glsl */ `
   uniform vec3 uSize; varying vec3 vP, vEye; varying float vFar;
   void main() { vP = position * vec3(uSize.xx, uSize.y); vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; vec4 mv = modelViewMatrix * vec4(vP, 1.0); vFar = -mv.z; gl_Position = projectionMatrix * mv; }`;
 const fragmentShader = /* glsl */ `
-  uniform vec3 uSize, uHot, uCool; uniform vec4 uForm; uniform float uTime, uFogDensity; uniform sampler2D uNoise; varying vec3 vP, vEye; varying float vFar; // uSize: half its width, its length, the nozzle. uForm: how much sheath, how rough, shock diamonds, how bright
+  uniform vec3 uSize, uHot, uCool; uniform vec4 uForm; uniform float uTime, uFogDensity, uMouth; uniform sampler2D uNoise; varying vec3 vP, vEye; varying float vFar; // uSize: half its width, its length, the nozzle. uForm: how much sheath, how rough, shock diamonds, how bright
   void main() {
     vec3 rd = normalize(vP - vEye), inv = 1.0 / rd, a = (vec3(-uSize.xx, 0.0) - vEye) * inv, b = (vec3(uSize.xx, uSize.y) - vEye) * inv, lo = min(a, b); float t0 = max(max(max(lo.x, lo.y), lo.z), 0.0), t1 = length(vP - vEye), dt = (t1 - t0) / 18.0; if (dt <= 0.0) discard;
     float t = t0 + dt * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + uTime * 7.0) * 43758.5453), core = 0.0, sheath = 0.0, R = uSize.z, L = uSize.y;
@@ -98,20 +98,21 @@ const fragmentShader = /* glsl */ `
       vec3 p = vEye + rd * t; float k = clamp(p.z / L, 0.0, 1.0), z = p.z / R;
       float n = texture2D(uNoise, vec2(p.x * 0.07 + p.y * 0.045, z * 0.0105 * 1.6 - uTime * 1.9) / vec2(R, 1.0)).r - 0.5, m = texture2D(uNoise, vec2((p.y * 0.21 - p.x * 0.13) / R, z * 0.041 - uTime * 4.3)).r - 0.5, w = n * 0.8 + m * 0.9;
       vec2 q = p.xy + vec2(n, m) * R * 2.2 * k * uForm.y; float r = length(q);
-      float inner = R * (0.80 + 0.75 * smoothstep(0.0, 0.16, k)) * (1.0 - 0.75 * smoothstep(0.10, 0.62, k)), outer = R * (0.95 + 2.6 * smoothstep(0.0, 0.55, k) + 0.6 * k);
+      float inner = R * (0.80 + 0.75 * smoothstep(0.0, 0.16, k)) * (1.0 - 0.75 * smoothstep(0.10, 0.62, k)); inner = mix(max(inner, uMouth * 1.05), inner, smoothstep(0.03, 0.16, k)); /* it fills the opening it comes out of */ float outer = R * (0.95 + 2.6 * smoothstep(0.0, 0.55, k) + 0.6 * k);
       float shock = 1.0 + uForm.z * (0.5 + 0.5 * cos(z * 1.75)) * exp(-k * 5.0);
       core += exp(-r * r / (inner * inner)) * smoothstep(0.62, 0.16, k + w * 0.30 * uForm.y) * shock; sheath += exp(-r * r / (outer * outer) * 1.7) * smoothstep(1.0, 0.18, k + w * 0.75 * uForm.y) * (0.5 + 1.5 * clamp(0.5 + w * uForm.y, 0.0, 1.2));
     }
     float haze = exp(-pow(vFar * uFogDensity, 2.0)), c = 1.0 - exp(-core * dt / R * 1.5 * uForm.w), s = 1.0 - exp(-sheath * dt / R * 0.20 * uForm.x);
-    vec3 e = mix(uCool, uHot, clamp(s * 0.75 + c, 0.0, 1.0)) * s + (uHot * 0.55 + 0.6) * c * c + uHot * c * 0.55; float cover = clamp(s * 0.62 + c * 0.8, 0.0, 1.0);
+    vec3 e = mix(uCool, uHot, clamp(s * 0.75 + c, 0.0, 1.0)) * s + (uHot * 0.55 + 0.6) * c * c + uHot * c * 0.55; float cover = clamp(s * 0.62 + c, 0.0, 1.0);
+    if (vP.z < uSize.y * 1e-3) { float plug = smoothstep(uMouth * 1.04, uMouth * 0.90, length(vP.xy)); e = mix(e, uHot * 0.55 + vec3(0.75, 0.70, 0.60), plug); cover = max(cover, plug); } // looking into the nozzle there is only glare, never the far wall
     gl_FragColor = vec4(e, cover) * haze;
   }`;
 const jets = new Map();
-// The fire of one kind of motor. wide: half the width of the nozzle, long: how far it reaches, both in the model's own metres. The object turns back along +z
-export function createJet(name, { wide, long, hot = [1, 0.80, 0.44], cool = [1, 0.36, 0.07], sheath = 1, rough = 1, shocks = 0, bright = 1 }) {
+// The fire of one kind of motor. wide: half the width of the flame where it leaves, mouth: of the opening it fills, long: how far it reaches, both in the model's own metres. The object turns back along +z
+export function createJet(name, { wide, long, hot = [1, 0.80, 0.44], cool = [1, 0.36, 0.07], sheath = 1, rough = 1, shocks = 0, bright = 1, mouth = wide }) {
   if (!jets.has(name)) jets.set(name, glows(new THREE.ShaderMaterial({
     vertexShader, fragmentShader, transparent: true, depthWrite: false, fog: false, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    uniforms: { uTime: shared.uTime, uNoise: shared.uNoise, uFogDensity: shared.uFogDensity, uSize: { value: new THREE.Vector3(wide * 4.6, long, wide) }, uHot: { value: new THREE.Vector3(...hot) }, uCool: { value: new THREE.Vector3(...cool) }, uForm: { value: new THREE.Vector4(sheath, rough, shocks, bright) } },
+    uniforms: { uTime: shared.uTime, uNoise: shared.uNoise, uFogDensity: shared.uFogDensity, uMouth: { value: mouth }, uSize: { value: new THREE.Vector3(wide * 4.6, long, wide) }, uHot: { value: new THREE.Vector3(...hot) }, uCool: { value: new THREE.Vector3(...cool) }, uForm: { value: new THREE.Vector4(sheath, rough, shocks, bright) } },
   })));
   const o = new THREE.Mesh(box, jets.get(name)); o.renderOrder = 6.2; o.frustumCulled = false; return o; // after the sea (5) and the smoke it stands in (6). Drawn any earlier, the sea behind it would cover it
 }
