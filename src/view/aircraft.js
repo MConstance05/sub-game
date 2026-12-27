@@ -41,6 +41,7 @@ export function createHeli() {
   kit ?? build(); const m = airModel('helicopter'); if (!m) return bare();
   const { g, part, turn } = m, hang = new THREE.Group(), line = new THREE.Mesh(kit.cable, kit.wire); let a = 0, b = 0, t = 0;
   const blurs = [haze(kit.disc), haze(kit.disk)]; part.main_rotor.add(blurs[0]); part.tail_rotor.add(blurs[1]); part.hellfire_port_2.visible = part.hellfire_starboard_2.visible = false; // it carries two missiles
+  for (const n of ['torpedo_port', 'torpedo_starboard']) { const o = slung(); if (!o) break; o.position.copy(part[n].position); part[n].parent.add(o); part[n].removeFromParent(); part[n] = o; }
   const guns = [-1, 1].map((s) => { const o = new THREE.Mesh(kit.gun, kit.metal); o.position.set(s * DOOR[0], DOOR[1], DOOR[2]); o.rotation.order = 'YXZ'; o.rotation.y = -s * 1.35; o.rotation.x = -0.18; g.add(o); return o; });
   // Red to port, green to starboard, white astern, and red beacons above and below that flash in turn
   const lamps = createLamps([[[-2.75, -0.45, 1], 0xff2010, 1.5], [[2.75, -0.45, 1], 0x18ff50, 1.5], [[0, 1.35, 10.9], 0xfff2dc, 0.8], [[0, 1.35, 3.2], 0xff1808, 2.6, [1.3, 0.1, 0]], [[0, -1.75, 1.8], 0xff1808, 2.6, [1.3, 0.1, 0.5]]]); g.add(lamps);
@@ -58,15 +59,17 @@ export function createHeli() {
   };
   return g;
 }
-// The light torpedo that aircraft and rockets carry, with a parachute while it is in the air
+// The light torpedo that aircraft and destroyers drop. Slung under an aircraft, a can on its tail holds the parachute; once that opens the can
+// is gone, and in the sea so is the strap the parachute hung from
+function slung() { const m = airModel('torpedo'); if (!m) return null; for (const n of ['parachute', 'risers', 'harness', 'propeller_front', 'propeller_back']) m.part[n].visible = false; return m.g; }
 export function createLightTorpedo() {
   const m = airModel('torpedo'); if (!m) return createTorpedo(); const { g, part, turn } = m; let a = 0;
-  part.parachute.visible = false;
-  g.userData.animate = (dt, chute = 0) => {
-    if (!chute) { a = (a + dt * 34) % 6.28319; turn('propeller_front', NOSE, a); turn('propeller_back', NOSE, -a); }
-    part.parachute.visible = chute > 0.02; part.parachute.scale.set(0.5 + 0.5 * chute, 0.25 + 0.75 * chute, 0.25 + 0.75 * chute);
+  g.userData.animate = (dt, chute) => { // chute: how far it is open while the torpedo falls, or left out once it swims
+    const falls = chute !== undefined; part.harness.visible = falls; part.pack.visible = falls && chute <= 0.02; part.propeller_front.visible = part.propeller_back.visible = !part.pack.visible;
+    if (!falls) { a = (a + dt * 34) % 6.28319; turn('propeller_front', NOSE, a); turn('propeller_back', NOSE, -a); }
+    if ((part.parachute.visible = part.risers.visible = chute > 0.02)) part.parachute.scale.set(0.5 + 0.5 * chute, 0.25 + 0.75 * chute, 0.25 + 0.75 * chute);
   };
-  return g;
+  g.userData.animate(0); return g;
 }
 export function createHellfire() { const m = airModel('hellfire'); if (!m) return bare(); m.g.userData.animate = () => {}; return m.g; }
 export function createBuoy() {

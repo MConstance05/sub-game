@@ -346,7 +346,7 @@ export class Stage {
       const o = this.place('n' + b.i, createTowed, b, seen), ship = this.objects.get('q' + b.q); if (ship) { ship.updateMatrixWorld(); o.userData.haul((this.tmp14 ??= new THREE.Vector3()).set(0, 4.72, 79.5).applyMatrix4(ship.matrixWorld)); }
       for (let n = dt * 16; Math.random() < n; n--) fx.emit('bubble', b.x - Math.sin(b.h) * 2 + r(0.5), b.y + r(0.5), b.z + Math.cos(b.h) * 2 + r(0.5), r(0.6), 0.5, r(0.6), 0.06 + Math.random() * 0.16, 1.6, 0.4, 0.55); return;
     }
-    const o = this.place('n' + b.i, createBait, b, seen); if (b.fl) { o.userData.can.rotation.set(this.time * 7 + b.i, 0, 0); return; }
+    const o = this.place('n' + b.i, createBait, b, seen); o.userData.fill(dt, b.fl); if (b.fl) { o.userData.can.rotation.set(this.time * 7 + b.i, 0, 0); return; }
     o.userData.can.rotation.set(Math.sin(this.time * 1.7 + b.i) * 0.12, this.time * 0.5, Math.sin(this.time * 1.3 + b.i) * 0.12); // it hisses, and the bubbles climb
     for (let n = dt * 85; Math.random() < n; n--) fx.emit('bubble', b.x + r(0.6), b.y - 0.4 + r(0.4), b.z + r(0.6), r(3.2), 1.5 + Math.random() * 2, r(3.2), 0.12 + Math.random() * 0.4, 2.5 + Math.random() * 2, 0.7, 0.7);
     if (this.camera.position.y > -20) for (let n = dt * 9; Math.random() < n; n--) fx.emit('foam', b.x + r(7), 0.3, b.z + r(7), r(1), 0, r(1), 1 + Math.random() * 1.6, 3.5, 1.4, 0.32);
