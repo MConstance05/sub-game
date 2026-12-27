@@ -87,8 +87,9 @@ export function createJetFlight({ act, refuse, sound, stage, hud, play, interp, 
       if (w === 'ship' && q.mw > 0) { const o = prey(q, s, 'ship'); if (o) { stage.project(o.x, o.y, o.z, p); if (p.on) { const col = o.bad ? AMBER : ICE; corners(p, col, 20); text(o.bad ?? '2 · Anti-ship missile ready', p.x, p.y + 34, col); } } }
       if (isBomb(w) && q.mw > 0 && !said && v.pitch < 0) { // a ring on the sea as wide as the blast, where it would come down
         const at = drop(q), r = w === 'nuke' ? 60 : JET[w].blast, pts = []; for (let i = 0; i <= 32; i++) { const a = (i / 32) * Math.PI * 2, o = {}; stage.project(at.x + Math.cos(a) * r, at.y + 1, at.z + Math.sin(a) * r, o); pts.push(o); }
-        const col = at.ok ? AMBER : RED; stage.project(at.x, at.y + 1, at.z, p); if (p.on && pts.every((o) => o.on)) { line(col, () => { pts.forEach((o, i) => (i ? g.lineTo(o.x, o.y) : g.moveTo(o.x, o.y))); g.moveTo(p.x - 5, p.y); g.lineTo(p.x + 5, p.y); g.moveTo(p.x, p.y - 5); g.lineTo(p.x, p.y + 5); }); text(at.ok ? `2 · ${LOADS[q.ld][3]} · ${Math.round(at.T)} s to fall` : 'Falls here, not where you look', p.x, p.y + 24, col); }
-
+        const col = at.ok ? AMBER : RED; stage.project(at.x, at.y + 1, at.z, p); if (p.on && pts.every((o) => o.on)) { line(col, () => { pts.forEach((o, i) => (i ? g.lineTo(o.x, o.y) : g.moveTo(o.x, o.y))); g.moveTo(p.x - 5, p.y); g.lineTo(p.x + 5, p.y); g.moveTo(p.x, p.y - 5); g.lineTo(p.x, p.y + 5); });
+          let y = Math.max(p.y + 8, ...pts.map((o) => o.y)) + 16; if (Math.abs(y - cy) < 26) y = cy + 26; if (me?.jw && Math.abs(y - cy - 48) < 22) y = cy + 70; // clear of the ring, the cross and the missile warning
+          text(at.ok ? `2 · ${LOADS[q.ld][3]} · ${Math.round(at.T)} s to fall` : 'Falls here, not where you look', p.x, Math.min(y, H - 150), col); }
       }
       if (me?.jw) { // missiles after you: where the nearest one is, and what helps against it
         const [b, d, radar, n] = me.jw, a = wrapAngle(b - v.yaw), R = 92, x = cx + Math.sin(a) * R, y = cy - Math.cos(a) * R, flash = Math.floor(performance.now() / 160) % 2 || d > 700; g.save(); g.translate(x, y); g.rotate(a);
