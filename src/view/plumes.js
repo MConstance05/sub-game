@@ -21,6 +21,8 @@ export const SMOKE = {
   hellfire: { from: 0.2, wide: 0.75, life: 6, thick: 0.5, dark: 0.12, step: 4 },
   lance: { from: 0.2, wide: 0.85, life: 7, thick: 0.62, dark: 0, step: 6 }, // the jet's missiles
   sting: { from: 0.14, wide: 0.6, life: 5, thick: 0.5, dark: 0, step: 5 },
+  skimmer: { from: 0.26, wide: 1.25, life: 9, thick: 0.85, dark: 0.04, step: 5 }, // its anti-ship missile
+  stricken: { from: 0.5, wide: 2.0, life: 7, thick: 0.95, dark: 0.55, step: 4 }, // a dead engine
   tip: { from: 0.05, wide: 0.16, life: 1.5, thick: 0.4, dark: 0, step: 7 }, // vapour off the tips of its wings
   burnt: { from: 0.9, wide: 3, life: 9, thick: 0.85, dark: 0.85, step: 4 }, // an aircraft going down
   asroc: { from: 0.8, wide: 2.8, life: 14, thick: 0.95, dark: 0.12, step: 5 },
