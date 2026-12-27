@@ -78,7 +78,7 @@ const inReach = (o, k, x, z) => hypot(x - o.x, z - o.z) < lightRange() - SPAN[k]
 // It hears a loud boat near the surface, but only knows a wide area that it is in somewhere. Its next pass goes there, as far as its light reaches
 function listen(g, o) {
   if (g.time < o.listen || g.time < 0 || g.over || o.hunt) return;
-  const B = ORBITAL, s = g.boats().filter((q) => q.alive && q.noise > B.loud && -q.y <= B.ear && hypot(q.x - o.x, q.z - o.z) < B.hears).sort((a, b) => b.noise - a.noise)[0]; if (!s) return;
+  const B = ORBITAL, s = [...g.subs.values()].filter((q) => q.alive && q.noise > B.loud && -q.y <= B.ear && hypot(q.x - o.x, q.z - o.z) < B.hears).sort((a, b) => b.noise - a.noise)[0]; if (!s) return;
   const a = g.random() * 2 * PI, r = B.rough * Math.sqrt(g.random()); o.listen = g.time + 20; o.heard = { x: s.x + sin(a) * r, z: s.z + cos(a) * r, until: g.time + 45 }; o.goal = { x: o.heard.x, z: o.heard.z }; o.ahead = null;
   g.emit({ e: 'orbitHear' }, [s.id]);
 }
@@ -99,7 +99,7 @@ function choose(g) {
 export const awayFrom = ([x1, z1, x2, z2], x, z) => { const dx = x2 - x1, dz = z2 - z1, k = clamp(((x - x1) * dx + (z - z1) * dz) / (dx * dx + dz * dz), 0, 1); return hypot(x - x1 - dx * k, z - z1 - dz * k); };
 // Submarines near enough to the surface, and warships. It takes no notice of cargo ships and whales
 function targets(g) {
-  return [...g.boats().filter((s) => s.alive && -s.y <= ORBITAL.sees), ...g.traffic.filter((q) => q.war && !q.down && !q.lost)];
+  return [...[...g.subs.values()].filter((s) => s.alive && -s.y <= ORBITAL.sees), ...g.traffic.filter((q) => q.war && !q.down && !q.lost)];
 }
 
 export function moveOrbital(g, dt) {
@@ -176,8 +176,7 @@ function fallen(g, o) {
 function find(g, q) {
   const o = g.orbital, coast = ORBITAL.lock; o.pass = null; // the missile leaves from where the ship will be by then
   o.shot = { at: Math.round(g.time * 1000) / 1000, x: Math.round(q.x), z: Math.round(q.z), y: max(0, Math.round(g.terrain.heightAt(q.x, q.z))), sx: Math.round(o.x + o.vx * coast), sz: Math.round(o.z + o.vz * coast) };
-  const id = g.subs.has(q.id) ? q.id : q.cid ?? null; // a warship may have a player on its bridge
-  for (const s of g.subs.values()) g.emit({ e: 'orbitLock', x: o.shot.x, z: o.shot.z, in: ORBITAL.lock + ORBITAL.fall, ...(s.id === id ? { you: 1 } : {}) }, [s.id]);
+  for (const s of g.subs.values()) g.emit({ e: 'orbitLock', x: o.shot.x, z: o.shot.z, in: ORBITAL.lock + ORBITAL.fall, ...(s.id === q.id ? { you: 1 } : {}) }, [s.id]);
 }
 
 function blast(g, s) {
@@ -194,9 +193,9 @@ function spread(g, w, from, to) {
   for (const t of g.torpedoes) { const r = passed(t); if (r >= 0 && harms(r, -t.y) > 15) t.dead = true; }
   for (const q of g.traffic) {
     const r = q.kind === 'ship' && !q.down && !q.lost ? passed(q) : -1; if (r < 0) continue;
-    const harm = harms(r, 0); if (harm >= 100) { q.cause = 'orbital'; wreckShip(g, q, null); } else if (harm >= 1) waveHit(g, q, harm, null, 'orbital');
+    const harm = harms(r, 0); if (harm >= 100) wreckShip(g, q, null); else if (harm >= 1) waveHit(g, q, harm, null, 'orbital');
   }
-  for (const s of g.boats()) {
+  for (const s of g.subs.values()) {
     const r = s.alive ? passed(s) : -1, damage = r < 0 ? 0 : harms(r, -s.y);
     if (damage >= 1) g.strike(s, damage, null, 'orbital', damage > 80 ? 2 : damage > 40 ? 1 : 0, at);
   }

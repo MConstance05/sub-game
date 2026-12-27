@@ -1,7 +1,6 @@
 // What weapons do to a cargo ship. The hull is six holds with watertight walls between them. A hole below the water floods
 // the hold it opens, and the weight there pulls the ship down, over to one side, and down by the bow or the stern. Hits above
 // the water wreck the cargo and start fires. Two torpedoes close together near the middle break its back.
-import { loseBridge } from './bridge.js';
 import { TRAFFIC, WARSHIP, clamp, wrapAngle, bearingTo } from './constants.js';
 
 export const build = (q) => (q.war ? WARSHIP : TRAFFIC.ship); // its size, and how it stands up to damage
@@ -39,20 +38,20 @@ export function hitShip(g, q, p, kind, owner) {
   const near = low && Math.abs(z) < 48 && q.hits.filter((h) => h[4] === 0 && Math.abs(h[2] - z) < D.snap).length >= 2;
   if (near && q.cut === null) { q.cut = Math.round(z); q.hull = 0; g.emit({ e: 'shipBreak', x: Math.round(q.x), z: Math.round(q.z), i: q.id, ...(q.war && { w: 1 }) }); }
   q.noise = 0.85; // everyone hears it
-  if (owner) q.by = owner; q.cause = kind;
+  if (owner) q.by = owner;
   g.emit({ e: 'shipHit', i: q.id, ...(q.war && { w: 1 }), own: owner, k: kind, x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z), hl: Math.round(q.hull) });
   if (q.hull <= 0) doom(g, q);
 }
 function doom(g, q) {
   if (q.lost) return;
-  q.lost = true; q.lostAt = g.time; loseBridge(g, q);
-  g.emit({ e: 'shipLost', i: q.id, ...(q.war && { w: 1 }), ...(q.captain && { cp: q.cid }), own: q.by ?? null });
+  q.lost = true; q.lostAt = g.time;
+  g.emit({ e: 'shipLost', i: q.id, ...(q.war && { w: 1 }), own: q.by ?? null });
 }
-export function wreckShip(g, q, by) { if (q.kind === 'ship' && !q.down) { q.by = by; q.cause ??= 'icbm'; q.cut ??= Math.round((g.random() - 0.5) * 40); q.hull = 0; q.leaks = q.leaks.map(() => 0.12); q.fire = 1; doom(g, q); } }
+export function wreckShip(g, q, by) { if (q.kind === 'ship' && !q.down) { q.by = by; q.cut ??= Math.round((g.random() - 0.5) * 40); q.hull = 0; q.leaks = q.leaks.map(() => 0.12); q.fire = 1; doom(g, q); } }
 
 // A great wave breaks over it: the hull is wrenched and cargo goes, and enough of that is the end of it
 export function waveHit(g, q, harm, by, cause = 'tide') {
-  q.hull = Math.max(0, q.hull - harm); q.noise = 0.85; if (by) q.by = by; q.cause = cause;
+  q.hull = Math.max(0, q.hull - harm); q.noise = 0.85; if (by) q.by = by;
   g.emit({ e: 'shipHit', i: q.id, ...(q.war && { w: 1 }), own: by, k: cause, x: Math.round(q.x), y: 6, z: Math.round(q.z), hl: Math.round(q.hull) });
   if (q.hull <= 0) wreckShip(g, q, by);
 }
