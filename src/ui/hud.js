@@ -212,7 +212,7 @@ export class Hud {
     this.slot('asroc', w.rk, full ? 0 : Math.min(w.tb / W.tubes.reload, w.rk ? w.rc / W.rocket.reload : 1), !full && (over || up)); this.tag('asroc', full ? 'Full' : over && up ? '' : over ? 'Side' : up ? 'Rocket' : '');
     this.slot('gun', '∞', w.gc / W.gun.every, true); this.slot('bait', w.bt, w.bc / W.bait.every, w.bt > 0 && w.bc === 0); this.slot('salvo', w.sv, w.sc / W.salvo.every, w.sv > 0 && w.sc === 0);
     this.slot('wping', '', me.pcd / PING.cooldown, me.pcd === 0 && me.sys[1] <= 0); this.slot('guard', '', 0, auto); this.tag('guard', auto ? 'Auto' : 'Off');
-    this.slot('hawk', '', heli ? 0 : me.hcd / W.hawk.rearm, heli || me.hc > 0); this.slots.hawk.el.classList.toggle('out', !!heli); this.tag('hawk', heli ? (heli.hs === 4 ? 'Landing' : heli.hs > 1 ? 'Returning' : heli.hs === 1 ? `Scan ${clock(heli.left)}` : heli.left > 0 ? clock(heli.left) : 'Leaving') : me.hx ? 'Lost' : me.hcd > 0 ? clock(me.hcd) : '');
+    this.slot('hawk', '', heli ? 0 : me.hcd / W.hawk.rearm, heli || me.hc > 0); this.slots.hawk.el.classList.toggle('out', !!heli); this.tag('hawk', heli ? (heli.ho === 4 ? 'Landing' : heli.ho > 1 ? 'Returning' : heli.ho === 1 ? `Scan ${clock(heli.left)}` : heli.left > 0 ? clock(heli.left) : 'Leaving') : me.hx ? 'Lost' : me.hcd > 0 ? clock(me.hcd) : '');
     this.slot('towed', w.tw, w.ti / W.decoy.again, w.tw > 0 && w.ti === 0); this.slot('ciws', w.gn, 0, w.gn > 0); this.slots.ciws.el.classList.toggle('urge', !!incoming && w.gn > 0); this.slot('shield', w.sh, 0, w.sh > 0);
   }
 

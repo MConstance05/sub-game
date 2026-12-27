@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';
 import { WARSHIP, HELI } from '../src/sim/constants.js';
 import { padOf } from '../src/sim/warship.js';
+import { Interpolator } from '../src/net/interp.js';
 
 const flat = { heightAt: () => -300, lineBlocked: () => false, hit: () => null, floorCover: () => 0 };
 const seeded = (a) => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -20,7 +21,7 @@ const empty = (h) => { h.fish = h.darts = 0; };
 test('out of weapons it lands, reloads for two minutes with the weapons going on one by one, and flies again with all of them', () => {
   const o = crew(), { g, q } = o; o.run(1); g.action('a', { a: 'heli', x: 500, z: 300 }); until(o, () => o.up()?.state === 'dip'); empty(o.up());
   until(o, () => o.up().state === 'home'); assert.ok(o.seen.some((e) => e.e === 'leaving' && e.d === 2)); assert.equal(o.me().ac.find((h) => h.o).left, 0);
-  until(o, () => o.up()?.state === 'land'); assert.equal(o.me().ac.find((h) => h.o).hs, 4); until(o, () => !o.up(), 40);
+  until(o, () => o.up()?.state === 'land'); assert.equal(o.me().ac.find((h) => h.o).ho, 4); until(o, () => !o.up(), 40);
   assert.equal(WARSHIP.hawk.rearm, 120); assert.ok(q.hawk.wait > 119); const on = []; const t = until(o, () => { const w = q.pad - 1; if (on.at(-1) !== w) on.push(w); return q.hawk.wait === 0; }, 130); assert.ok(t > 118 && t < 122, `${t}`);
   assert.deepEqual(on, [0, 3, 6, 7, 8]); g.action('a', { a: 'heli', x: 500, z: 300 }); assert.equal(o.up().fish, HELI.torpedo.count); assert.equal(o.up().darts, HELI.hellfire.count);
 });
@@ -37,13 +38,13 @@ test('it lands on a ship that runs and turns at full speed', () => {
 test('out of weapons it stays to scan when it has just found somebody the ship can shoot at, and goes back when time runs short', () => {
   const o = crew(), { g, b, q } = o; Object.assign(b, { x: 700, z: 0, y: -60, orderY: -60 }); o.run(1); g.action('a', { a: 'heli', x: 650, z: 0 }); let found = 0;
   const live = () => { b.alive = true; b.hull = 100; }; for (let i = 0; i < 80 && !o.up()?.foundAt; i++) o.run(0.5, live); empty(o.up()); o.run(12, live);
-  assert.ok(!['home', 'land'].includes(o.up().state)); assert.ok(o.seen.some((e) => e.e === 'hawkScans')); assert.equal(o.me().ac.find((h) => h.o).hs, 1); o.seen.length = 0; o.run(15, live); found = o.seen.filter((e) => e.e === 'dipFound').length; assert.ok(found > 0, 'still finds them');
+  assert.ok(!['home', 'land'].includes(o.up().state)); assert.ok(o.seen.some((e) => e.e === 'hawkScans')); assert.equal(o.me().ac.find((h) => h.o).ho, 1); o.seen.length = 0; o.run(15, live); found = o.seen.filter((e) => e.e === 'dipFound').length; assert.ok(found > 0, 'still finds them');
   assert.ok(!o.seen.some((e) => e.e === 'heliDrop')); o.up().left = WARSHIP.hawk.least; for (let i = 0; i < 40 && o.up().state !== 'home'; i++) o.run(0.5, live); assert.equal(o.up().state, 'home');
   const p = crew(8); Object.assign(p.b, { x: 700, z: 0, y: -60, orderY: -60 }); p.run(1); p.g.action('a', { a: 'heli', x: 650, z: 0 }); for (let i = 0; i < 80 && !p.up()?.foundAt; i++) p.run(0.5); p.q.rockets = 0; empty(p.up()); for (let i = 0; i < 30 && p.up().state !== 'home'; i++) p.run(0.5); assert.equal(p.up().state, 'home', 'a ship without rockets gets nothing out of it');
 });
 test('its captain calls it back, sends it out again on the way, or has it scan without weapons', () => {
   const o = crew(), { g, q } = o; o.run(1); g.action('a', { a: 'heli', x: 700, z: 300 }); until(o, () => o.up()?.state === 'dip');
-  g.action('a', { a: 'heli', x: q.x + 20, z: q.z }); until(o, () => o.up().state === 'home', 10); assert.equal(o.me().ac.find((h) => h.o).hs, 2);
+  g.action('a', { a: 'heli', x: q.x + 20, z: q.z }); until(o, () => o.up().state === 'home', 10); assert.equal(o.me().ac.find((h) => h.o).ho, 2);
   g.action('a', { a: 'heli', x: -600, z: 200 }); assert.equal(o.up().state, 'move'); assert.equal(o.up().cx, -600); empty(o.up()); o.run(20); assert.ok(!['home', 'land'].includes(o.up().state), 'told to go there, it scans there');
   g.action('a', { a: 'heli', x: q.x, z: q.z }); until(o, () => !o.up(), 90); assert.ok(q.hawk.wait > 0);
 });
@@ -56,3 +57,8 @@ test('with the pad or the ship gone it does not land, and nothing breaks', () =>
   }
 });
 test('a spot that is no number does nothing', () => { const o = crew(); o.run(1); for (const m of [{}, { x: 'a', z: 1 }, { x: NaN, z: 0 }, { x: 1e9, z: 0 }]) o.g.action('a', { a: 'heli', ...m }); assert.ok(!o.up()); });
+test('the screen can glide between reports while it flies home, lands and stands on the deck', () => {
+  const o = crew(), { g } = o, view = new Interpolator(), states = new Set(); o.run(1); g.action('a', { a: 'heli', x: 500, z: 300 }); until(o, () => o.up()?.state === 'dip'); empty(o.up());
+  for (let i = 0; i < 1600 && o.up(); i++) { o.run(0.05); view.push(structuredClone(o.me()), g.time); const s = view.sample(g.time), h = s?.ac.find((q) => q.o); if (h) { assert.ok(Number.isFinite(h.x + h.y + h.z)); states.add(h.ho); } }
+  assert.ok(states.has(4) && states.size > 1, [...states].join());
+});
