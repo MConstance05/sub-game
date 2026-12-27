@@ -62,6 +62,11 @@ test('the destroyer is what the lobby showed, and after a match everyone readies
   assert.equal(l.r.war, false); assert.equal(l.last().war, false); l.ready(1); assert.deepEqual(l.who(), [false, false]);
   l.r.endMatch(null); assert.equal(l.r.phase, 'lobby'); assert.equal(l.start(), false); l.ready(1); assert.equal(l.start(), true);
 });
+test('a loadout with a budget can be added: what does not fit keeps a player, or the host, from going in', (t) => {
+  const l = lobby(t, 2), [host, guest] = l.r.players; l.r.fits = (p) => (p.cost ?? 0) <= 10;
+  l.r.refit(guest, 'cost', 12); l.ready(1); assert.equal(!!guest.ready, false); l.r.refit(guest, 'cost', 9); l.ready(1); assert.equal(guest.ready, true);
+  l.r.refit(host, 'cost', 12); assert.equal(l.start(), false); l.r.refit(host, 'cost', 3); assert.equal(l.start(), true);
+});
 test('alone, the host just starts', (t) => { const l = lobby(t, 1); l.say(0, { t: 'start', war: false }); assert.equal(l.r.phase, 'playing'); assert.equal(l.r.war, false); });
 test('the lobby says who it is waiting for, and names cannot carry markup', () => {
   const p = (id, o) => ({ id, name: id, color: '#fff', online: true, ...o }), l = (...players) => ({ host: 'Ann', players: [p('Ann'), ...players] });

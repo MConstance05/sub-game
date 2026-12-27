@@ -80,12 +80,16 @@ export class Room {
   broadcast(msg) { for (const p of this.players) this.send(p, msg); }
 
   roster() { return this.players.map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, kills: p.kills, online: !!p.conn, ...(p.craft && { craft: p.craft }) })); }
-  sendLobby() { this.broadcast({ t: 'lobby', rev: this.rev, war: this.war, code: this.code, host: this.hostId, wins: this.wins, phase: this.phase, rules: this.rules, limited: this.rules ? this.rules.limited && !this.rules.full : this.limited, players: this.roster().map((r, i) => (this.players[i].ready ? { ...r, ready: true } : r)) }); }
+  // Everything the host chooses for the match. What is added here is shown to everyone, and changing it means getting ready again
+  settings() { return { wins: this.wins, rules: this.rules, limited: this.rules ? this.rules.limited && !this.rules.full : this.limited, war: this.war }; }
+  sendLobby() { this.broadcast({ t: 'lobby', rev: this.rev, code: this.code, host: this.hostId, phase: this.phase, ...this.settings(), players: this.roster().map((r, i) => (this.players[i].ready ? { ...r, ready: true } : r)) }); }
   // The host is ready by pressing start. Everyone else has to say so, and somebody who dropped out has to come back or lose their seat first
-  allReady() { return this.players.every((p) => p.id === this.hostId || (p.conn && p.ready)); }
+  allReady() { return this.players.every((p) => this.fits(p) && (p.id === this.hostId || (p.conn && p.ready))); }
+  // May this player go into the match with what they have chosen? Always, for now. A loadout with a budget is to be checked here: it then holds for getting ready and, the host included, for the start
+  fits(p) { return true; }
   // The host changes the match: whoever was ready was ready for something else
   change(set) {
-    const now = () => JSON.stringify([this.wins, this.rules, this.limited, this.war]), before = now();
+    const now = () => JSON.stringify(this.settings()), before = now();
     set();
     if (now() !== before) { this.rev++; for (const p of this.players) p.ready = false; }
     this.sendLobby();
@@ -104,7 +108,7 @@ export class Room {
       case 'craft': if (this.phase === 'lobby') { if (this.refit(p, 'craft', m.craft === 'destroyer' ? 'destroyer' : undefined)) this.sendLobby(); } break; // what this player commands
       case 'limit': if (isHost && this.phase === 'lobby') this.change(() => { if (this.rules) this.rules.limited = !!m.on; else this.limited = !!m.on; }); break;
       case 'war': if (isHost && this.phase === 'lobby') this.change(() => { this.war = !!m.on; }); break;
-      case 'ready': if (!isHost && this.phase === 'lobby' && !!m.on !== !!p.ready && (!m.on || m.rev === this.rev)) { p.ready = !!m.on; this.sendLobby(); } break;
+      case 'ready': if (!isHost && this.phase === 'lobby' && !!m.on !== !!p.ready && (!m.on || (m.rev === this.rev && this.fits(p)))) { p.ready = !!m.on; this.sendLobby(); } break;
       case 'racks': if (this.phase === 'lobby') { if (this.refit(p, 'racks', cleanRacks(m.racks))) this.sendLobby(); } break; // what this player takes along with limited torpedoes. Nobody else is told
       case 'start': if (isHost && this.phase === 'lobby' && this.allReady()) this.startMatch(!!m.ffa, typeof m.war === 'boolean' && this.players.length < 2 ? m.war : this.war); break;
       case 'end': if (isHost && this.practice && this.phase === 'playing') this.endMatch(null); break;
