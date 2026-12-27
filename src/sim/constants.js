@@ -97,14 +97,14 @@ export const TRAFFIC = {
   seen: 250, // from how near you see what is making a sound
   ship: { count: 2, speed: 6.5, noise: 0.55, length: 190, beam: 28, draught: 10, off: 1700, wait: 25, bump: 14, mast: 2600, // mast: how far off you make one out from periscope depth
     // Each hit takes `harm` off its hull of 100, tears a hole this wide, lets water into one of six holds at `leak` a second and sets it burning
-    damage: { gun: { harm: 2.5, hole: 1.4, leak: 0, fire: 0.05 }, torpedo: { harm: 34, hole: 7, leak: 0.045, fire: 0 }, missile: { harm: 34, hole: 5.5, leak: 0.03, fire: 0.5 }, rocket: { harm: 9.5, hole: 2.6, leak: 0, fire: 0.15 }, hellfire: { harm: 15, hole: 3.6, leak: 0, fire: 0.35 },
+    damage: { gun: { harm: 2.5, hole: 1.4, leak: 0, fire: 0.05 }, bomb: { harm: 46, hole: 7, leak: 0.03, fire: 0.6 }, sdb: { harm: 11, hole: 2.8, leak: 0, fire: 0.25 }, torpedo: { harm: 34, hole: 7, leak: 0.045, fire: 0 }, missile: { harm: 34, hole: 5.5, leak: 0.03, fire: 0.5 }, rocket: { harm: 9.5, hole: 2.6, leak: 0, fire: 0.15 }, hellfire: { harm: 15, hole: 3.6, leak: 0, fire: 0.35 },
       most: 8, snap: 36, sinks: 0.5, seep: 0.35, doom: 0.018, fall: 7, fold: 0.75 } }, // snap: two torpedoes this close together break its back; sinks: this full of water it is lost; fall: how fast it goes down
   whale: { speed: 2.8, noise: 0.42, call: [12, 22], hush: [8, 22], dive: [45, 100], shy: 60, pulse: [28, 55], reach: 2400, shown: 12, leap: 0.4 }, // pulse: seconds between the sonar pulses that give a whale away as far as `reach`, for `shown` seconds; leap: how often it jumps clear of the water when it comes up,
 };
 // The destroyer: a warship on the surface that nobody commands. It patrols, listens like a submarine does, and hunts whatever it hears.
 export const WARSHIP = {
   id: 'destroyer', length: 156, beam: 20.4, draught: 6.4, bump: 14, mast: 2600, off: 1700,
-  damage: { torpedo: { harm: 36, hole: 6.5, leak: 0.05, fire: 0.1 }, missile: { harm: 26, hole: 5, leak: 0.02, fire: 0.6 }, rocket: { harm: 9.5, hole: 2.4, leak: 0, fire: 0.15 }, hellfire: { harm: 13, hole: 3.4, leak: 0, fire: 0.35 }, gun: { harm: 2.5, hole: 1.4, leak: 0, fire: 0.06 }, most: 8, snap: 30, sinks: 0.5, seep: 0.35, doom: 0.02, fall: 7, fold: 0.75 },
+  damage: { torpedo: { harm: 36, hole: 6.5, leak: 0.05, fire: 0.1 }, missile: { harm: 26, hole: 5, leak: 0.02, fire: 0.6 }, rocket: { harm: 9.5, hole: 2.4, leak: 0, fire: 0.15 }, hellfire: { harm: 13, hole: 3.4, leak: 0, fire: 0.35 }, gun: { harm: 2.5, hole: 1.4, leak: 0, fire: 0.06 }, bomb: { harm: 40, hole: 6.5, leak: 0.025, fire: 0.65 }, sdb: { harm: 9.5, hole: 2.6, leak: 0, fire: 0.25 }, most: 8, snap: 30, sinks: 0.5, seep: 0.35, doom: 0.02, fall: 7, fold: 0.75 },
   patrol: 7.2, hunt: 9.5, dash: 14.5, accel: 0.5, turn: 0.075, room: 14, // speeds in m/s; room: water it wants under the keel
   noise: [0.38, 0.032], // at rest, and for each m/s
   tow: 9, // up to this speed its towed array hears well, astern too
@@ -115,7 +115,7 @@ export const WARSHIP = {
   tubes: { reload: 20, far: 520 },
   torpedo: { harm: 25, life: 42, most: 2 }, // smaller than a submarine's; no more than `most` in the water at once
   gun: { every: 2.6, far: 2400, near: 120, speed: 620, spread: 0.02, harm: 6, awash: 9, blast: 13, turn: 0.7 }, // at boats on the surface
-  guard: { from: 1150, near: 130, burst: 1, busy: 1.3, chance: 0.45, at: [-26, 42] }, // its two close-in guns: the seconds a burst takes, until that gun is on its next target, and how many bursts bring a missile down
+  guard: { from: 1150, low: 650, near: 130, burst: 1, busy: 1.3, chance: 0.45, at: [-26, 42] }, // its two close-in guns: the seconds a burst takes, until that gun is on its next target, and how many bursts bring a missile down
   shield: { count: 2, chance: 0.6, after: 5, near: 340, speed: 420, boost: 190, turn: 1.5, up: 1.1, spare: 2.5 }, // missiles against ballistic ones, only for those that would come down this `near`: one at a time, from `after` seconds into the flight while `spare` are left
   hawk: { pad: [65, 9], spin: 7, climb: 4, rearm: 120, near: 350, far: 2500, moved: 300, fresh: 45, least: 25 }, // its helicopter: metres aft of the middle and height of the wheels' place on deck, seconds to start the rotor, and to rearm once it is back; it is sent this far. Out of weapons it stays to scan if it found somebody in the last `fresh` seconds and has `least` seconds left
   // Against torpedoes. All three have one chance at each torpedo
@@ -307,6 +307,26 @@ export const PILOT = {
   grace: 1.5, idle: 2.5, // seconds without a link, and without a word from the player, before the crew takes over
 };
 export const SAM = { count: 8, cooldown: 4, depth: 60, range: 2400, rise: 45, speed: 340, boost: 260, turn: 2.4, life: 14, fuse: 9, warned: 260, restock: 20 };
+// The fighter jet: one at a time for each player, for five minutes, and the next one five minutes after it is gone. It is stealthy, so its
+// weapons are all inside. Speeds in m/s; `load`: how hard it can turn, in g; `patrol`: a circle with 3.5 times the area the helicopter hunts over
+export const JET = {
+  stay: 300, again: 300, patrol: 640, cruise: 160, fast: 240, slow: 105, accel: 20, burn: 34, brake: 24, turn: 0.75, load: 9, rolls: 3.4, high: 300, floor: 30, ceiling: 900, over: 60, beyond: 0.45, // beyond: how far past the battle area it may go, as a share of the way to the end of the map
+  sees: 2400, stealth: 1300, boats: 1500, mast: 600, shows: 4, // how far off it makes out aircraft, other jets, boats on the surface and masts
+  heard: 1900, bay: 0.45, // bay: seconds its doors take before anything leaves
+  hp: { jet: 100, heli: 90, plane: 170 },
+  gun: { rounds: 180, rate: 60, speed: 1050, life: 0.95, spread: 0.0035, harm: 19, sub: 0.2, ship: 0.12 }, // three seconds of fire. harm: two rounds on an aircraft; sub and ship: on a hull of 100
+  radar: { range: 2200, near: 260, cone: 1, speed: 460, boost: 330, turn: 1.7, life: 9, fuse: 9 },
+  heat: { count: 2, range: 950, near: 70, cone: 1.3, speed: 420, boost: 420, turn: 2.7, life: 5, fuse: 8 },
+  ship: { range: 3200, near: 350, cone: 1.2, speed: 205, boost: 90, turn: 0.9, life: 24, skim: 7, awash: 6, sub: 48 }, // skim: metres above the sea; sub: harm to a boat on the surface
+  bomb: { fall: 150, blast: 34, sub: 82, deep: 24, reach: 1.25 }, // fall: its fastest, downwards; blast: metres; deep: how far down it does harm; reach: how far it can steer, beside where it would fall by itself
+  sdb: { fall: 48, blast: 13, sub: 17, deep: 10, reach: 1.3 },
+  nuke: { fall: 42, deep: 60, safe: 700, reach: 0.9, wait: 12 }, // comes down on a parachute. As wide a blast as an SLBM, but it goes off on the surface and does not reach as deep. safe: the computer drops none nearer to its own side
+  flares: { count: 8, every: 1.5, burn: 1.6, chance: 0.75, near: 620 }, jam: { on: 6, every: 20, chance: 0.75, near: 1300 }, // one chance at each missile: flares at those that follow heat, the jammer at those with radar
+  door: { range: 260, chance: 0.3, harm: [14, 24] }, // the door guns of a helicopter it comes close to
+  loads: { air: ['radar', 4], ship: ['ship', 2], bomb: ['bomb', 2], sdb: ['sdb', 8], nuke: ['nuke', 2] }, // [weapon, how many]. Each comes with two heat seekers and the gun
+  sam: { count: 5, every: 24, range: 1500, near: 300 }, ciws: { from: 700, busy: 1.4, chance: 0.16, harm: [30, 60] }, // what a destroyer has against jets
+  bots: { from: 150, every: [70, 170], nuke: 0.12 }, // the computer's captains: from when on, how often they think of it, and how often it carries nuclear bombs
+};
 // Holding at periscope depth raises a mast and downloads rough enemy positions
 export const SATELLITE = { time: 8, cooldown: 45, error: 230, shown: 20, spotRange: 1200, depth: 60 };
 export const DAMAGE_CONTROL = { cooldown: 60, duration: 4 };

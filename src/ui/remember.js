@@ -11,6 +11,7 @@ export const WINS = { standard: 2, custom: 1 }; // rounds to win, unless the hos
 const PLAIN = {
   limited: [false, (v) => v === true, (on) => ({ t: 'limit', on })],
   war: [true, (v) => v !== false, (on) => ({ t: 'war', on })],
+  bombs: [true, (v) => v !== false, (on) => ({ t: 'bombs', on })], // nuclear bombs for the jets
   map: [USUAL, cleanMap, (map) => ({ t: 'map', map })],
   layout: [RANDOM, cleanLayout, (layout) => ({ t: 'layout', layout })],
 };

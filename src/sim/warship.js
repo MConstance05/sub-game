@@ -6,6 +6,7 @@ import { WARSHIP, HELI, WORLD, TORPEDO, SATELLITE, COVER, PING, clamp, wrapAngle
 import { whole, shipAt, hitShip } from './shipwreck.js';
 import { identify } from './traffic.js';
 import { sendHawk } from './air.js';
+import { jetsAt } from './jet.js';
 import { guards, workGuards, workBaits } from './guards.js';
 
 const W = WARSHIP, r0 = Math.round, between = (g, [a, b]) => a + (b - a) * g.random();
@@ -229,7 +230,7 @@ function defend(g, q, dt) {
   // with a hole where it stood is out of action
   const K = W.guard, up = q.hull < 10 || q.lost ? [] : [0, 1].filter((k) => !q.hits.some((h) => h[4] !== 0 && Math.abs(h[2] - K.at[k]) < h[3] + 1)), off = (m) => Math.hypot(m.x - q.x, m.y - 12, m.z - q.z);
   for (let n = 0; n < 2; n++) q.ciws[n] = Math.max(0, q.ciws[n] - dt);
-  const coming = up.length ? [...g.missiles.filter((m) => !m.big && !m.dead && m.phase === 1 && Math.hypot(m.tx - q.x, m.tz - q.z) <= 130), ...g.fires.filter((m) => !m.dead && m.target === q)].filter((m) => off(m) < K.from + 100).sort((a, b) => off(a) - off(b)) : [];
+  const coming = up.length ? [...g.missiles.filter((m) => !m.big && !m.dead && m.phase === 1 && Math.hypot(m.tx - q.x, m.tz - q.z) <= 130), ...g.fires.filter((m) => !m.dead && m.target === q), ...jetsAt(g, q)].filter((m) => off(m) < K.from + 100).sort((a, b) => off(a) - off(b)) : [];
   for (const m of coming) {
     if (m.fired) {
       if (g.time < m.fired) continue; m.fired = 0;
@@ -237,7 +238,7 @@ function defend(g, q, dt) {
         m.dead = true; g.emit({ e: 'boom', k: 'intercept', x: r0(m.x), y: r0(m.y), z: r0(m.z), h: m.hdg }); g.emit({ e: 'guarded', k: 'missile' }, [m.owner]); continue;
       }
     }
-    const d = off(m), n = d > K.from || d < K.near ? undefined : up.find((k) => q.ciws[k] <= 0); if (n === undefined) continue;
+    const d = off(m), n = d > (m.w === 'ship' ? K.low : K.from) || d < K.near ? undefined : up.find((k) => q.ciws[k] <= 0); if (n === undefined) continue;
     q.ciws[n] = K.busy; m.fired = g.time + K.burst; g.emit({ e: 'guard', i: q.id, n, m: m.id, x: r0(m.x), y: r0(m.y), z: r0(m.z) });
   }
   workGuards(g, q, dt);
