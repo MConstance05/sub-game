@@ -57,6 +57,20 @@ for (const map of Object.keys(MAPS)) {
       for (const q of g.traffic) assert.ok(Math.hypot(q.x, q.z) < WORLD.edge + 100);
     }
   });
+  test(`${map}: enemies do not begin on top of each other, and none stays outside the battle area`, () => {
+    terrain.use(map);
+    for (let k = 1; k < 30; k++) {
+      const targets = BOTS.map(([name, color, distance], i) => ({ id: `e${i}`, name, color, distance }));
+      const g = new Game({ players: [{ id: 'a' }], terrain, random: seeded(k * 991), practice: true, targets }), s = [...g.subs.values()];
+      for (const a of s) for (const b of s) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 200, `${a.id} and ${b.id}`);
+    }
+    const g = new Game({ players: [{ id: 'a' }], terrain, random: seeded(5), practice: true, targets: [{ id: 'e', name: 'E', color: '#fff', distance: 1100, captain: 'hunter' }] }), e = g.subs.get('e');
+    for (let k = 0; k < 16; k++) { // facing out, just past the edge
+      const a = (k * Math.PI) / 8, r = WORLD.battleRadius + 20; e.x = Math.sin(a) * r; e.z = -Math.cos(a) * r; e.y = e.orderY = -60; e.hdg = e.course = a; if (terrain.heightAt(e.x, e.z) > -150) continue;
+      for (let i = 0; i < 30 * 150 && Math.hypot(e.x, e.z) >= WORLD.battleRadius; i++) g.tick(1 / 30);
+      assert.ok(Math.hypot(e.x, e.z) < WORLD.battleRadius, `still outside at ${k}`);
+    }
+  });
 }
 
 test('only the host picks the map, everyone hears of it, and somebody who comes back gets it too', () => {

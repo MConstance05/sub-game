@@ -23,7 +23,7 @@ export function addWarship(g) {
   for (let k = 0; k < 300; k++) { // out of everyone's way to begin with
     const a = g.random() * 6.283, d = (0.25 + 0.6 * g.random()) * WORLD.battleRadius, x = Math.sin(a) * d, z = -Math.cos(a) * d;
     const far = Math.min(1e4, ...[...g.subs.values()].filter((s) => s.alive).map((s) => Math.hypot(s.x - x, s.z - z)));
-    if (far < 1700 - k * 4) continue;
+    if (far < (1700 - k * 4) * WORLD.apart) continue;
     const cid = ['', 2, 3, 4].map((n) => W.id + n).find((c) => !warships(g).some((o) => o.cid === c)); // each has its own ears and answers for its own weapons
     const q = newWarship(g, cid, x, z, g.random() * 6.283 - 3.1416);
     if ([0, 1, 2, 3, 4, 5, 6, 7].some((n) => g.terrain.heightAt(x + Math.sin(n * 0.785) * 160, z - Math.cos(n * 0.785) * 160) > -W.draught - W.room)) continue;

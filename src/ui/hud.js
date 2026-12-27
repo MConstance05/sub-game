@@ -529,7 +529,7 @@ export class Hud {
   }
   // The wheel zooms in on whatever is under the pointer
   zoomMap(turn) {
-    const was = this.mapZoom, A = this.mapAt, M = this.mapMid; this.mapZoom = clamp(was * Math.exp(-turn * 0.0014), 1, 6); if (this.mapZoom < 1.03) this.mapZoom = 1;
+    const was = this.mapZoom, A = this.mapAt, M = this.mapMid; this.mapZoom = clamp(was * Math.exp(-turn * 0.0014), 1, 6 * Math.max(1, WORLD.wide)); if (this.mapZoom < 1.03) this.mapZoom = 1;
     const k = was / this.mapZoom; M.x = A.x - (A.x - M.x) * k; M.z = A.z - (A.z - M.z) * k; this.keepMap();
   }
   keepMap() { const most = WORLD.hardRadius * (1 - 1 / this.mapZoom); this.mapMid.x = clamp(this.mapMid.x, -most, most); this.mapMid.z = clamp(this.mapMid.z, -most, most); }
