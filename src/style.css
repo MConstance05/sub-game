@@ -171,4 +171,4 @@ canvas.map.large { width: min(660px, 66vh); right: 50%; bottom: 50%; transform: 
 /* While you fly your helicopter its own row takes the place of the boat's, and messages keep clear of it */
 .weapons.flybar, .flying .weapons:not(.flybar), .flying .air { display: none; } .flying .weapons.flybar { display: flex; } .flybar .slot { margin: 0; }
 .weapons.jetbar, .flying .weapons.jetbar, .jetting .weapons.flybar { display: none; } .jetting .weapons.jetbar { display: flex; }
-.flying .ribbons { bottom: auto; top: 17%; font-size: 17px; } .flying .ribbons > :nth-last-child(n+3) { display: none; } .flying .alerts { top: 27%; }
+.flying .ribbons { bottom: auto; top: 17%; font-size: 17px; } .flying .ribbons > :nth-last-child(n+3) { display: none; } .flying .alerts { top: max(27%, calc(17% + 118px)); }
