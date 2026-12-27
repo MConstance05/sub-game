@@ -217,4 +217,4 @@ export function createSalvoRocket() {
   g.userData.animate = (burning, camera) => { jet.visible = shine.visible = burning; if (burning) { jet.scale.z = 0.8 + Math.random() * 0.4; shine.userData.flicker(camera, 1.5); } }; return g;
 }
 // The fire of a Hellfire, whose body comes from a model file
-export function hellfireFire(g) { const jet = createJet('hellfire', { wide: 0.075, long: 1.9, shocks: 0.8, bright: 1.1 }), shine = glare(g, 1.05, 1.5); jet.position.z = 0.82; g.add(jet); return (camera, scale) => { jet.scale.z = 0.8 + Math.random() * 0.4; shine.userData.flicker(camera, scale); }; }
+export function hellfireFire(g) { const jet = createJet('hellfire', { wide: 0.058, long: 1.8, shocks: 0.8, bright: 1.1 }), shine = glare(g, 1.0, 1.1); jet.position.z = 0.82; g.add(jet); return (camera, scale) => { jet.scale.z = 0.8 + Math.random() * 0.4; shine.userData.flicker(camera, scale); }; }
