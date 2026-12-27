@@ -360,7 +360,7 @@ export function captainJet(g, s, me, dt) {
 // About a jet in sight: burner, gun, open doors and how hard it turns, and for its owner everything on board
 export function jetSeen(g, q, own) {
   const open = q.doors && g.time < q.doors.until;
-  const st = (q.stick ?? [0, 0, 0]).map(r1), nz = [st[0] + st[1] * 0.5, st[0] - st[1] * 0.5].map((v) => r1(clamp(v, -1, 1)));
+  const st = (q.stick ?? [0, 0, 0]).map(r1), nz = [st[0] - st[1] * 0.5, st[0] + st[1] * 0.5].map((v) => r1(clamp(v, -1, 1)));
   return { bu: r1(q.burn), th: r1(q.th ?? 0.6), ...(st.some(Boolean) && { cs: st, nz }), ...(q.air && { ab: 1 }), ...partsSeen(q, own), pl: Math.round(q.pull * 100) / 100, ...(q.firing && { gu: 1 }), ...(open && { do: q.doors.side ? 2 : 1 }), ...(q.jamT > 0 && { jm: 1 }), ...((q.hp ?? 100) < 65 && { mh: 1 }), ...(own && { cx: r0(q.cx), cz: r0(q.cz), sp: 1, ld: KINDS.indexOf(q.load), mw: q.main, hm: q.heat, rd: q.rounds, fl: q.flares, jc: Math.ceil(q.jamCd), hp: Math.max(1, Math.round(q.hp ?? 100)) }) };
 }
 export function jetMe(g, s) {

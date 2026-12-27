@@ -159,6 +159,9 @@ test('hits take engines, wings and control surfaces, and the jet flies the worse
 test('rounds from behind and from the side go in where they should', () => {
   const o = set(), q = Object.assign(o.over(), { hdg: 0.7, pitch: 0.2, roll: 0 }), s = Math.sin(0.7), c = Math.cos(0.7); let right = 0; for (let i = 0; i < 40; i++) { const [x] = struckAt(o.g, q, { x: c * 4, y: 0, z: s * 4 }, { x: s, y: 0, z: -c }); if (x > 0) right++; } assert.equal(right, 40, 'its right wing');
 });
+test('to roll right, the right nozzle points up and the left one down', () => {
+  const o = set(), q = o.over(); o.fly(); o.run(1); o.stick.h = q.hdg + 1; o.run(0.1); const k = o.snap().ac.find((a) => a.i === q.id); assert.ok(k.cs[1] > 0.5 && k.r > 0, JSON.stringify(k.cs)); assert.ok(k.nz[1] > k.nz[0], JSON.stringify(k.nz));
+});
 test('pushing the nose down is no pull', () => {
   const o = set(), q = o.over(); o.fly(); o.run(2); o.stick.p = -0.5; let most = 0; o.run(0.4, () => { most = Math.max(most, q.pull); }); assert.ok(q.pitch < -0.05); assert.ok(most < 0.2, `${most}`); o.stick.p = 0.6; o.run(0.5, () => { most = Math.max(most, q.pull); }); assert.ok(most > 0.6, `${most}`);
 });
