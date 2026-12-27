@@ -10,7 +10,7 @@ const between = (g, [a, b]) => a + (b - a) * g.random();
 // A straight course across the map, clear of every island
 function route(g) {
   for (let k = 0; k < 60; k++) {
-    const a = g.random() * Math.PI * 2, off = (g.random() * 2 - 1) * TRAFFIC.ship.off, R = TRAFFIC.edge, half = Math.sqrt(R * R - off * off), sin = Math.sin(a), cos = Math.cos(a);
+    const a = g.random() * Math.PI * 2, off = (g.random() * 2 - 1) * TRAFFIC.ship.off * WORLD.wide, R = WORLD.edge, half = Math.sqrt(R * R - off * off), sin = Math.sin(a), cos = Math.cos(a);
     const x = -sin * half + cos * off, z = cos * half + sin * off;
     let clear = true;
     for (let d = 0; clear && d < half * 2; d += 40) for (const w of [-70, 0, 70]) if (g.terrain.heightAt(x + sin * d + cos * w, z - cos * d + sin * w) > -TRAFFIC.ship.draught - 12) { clear = false; break; }
@@ -25,7 +25,7 @@ function addShip(g, begun) {
 }
 function addWhale(g) {
   for (let k = 0; k < 60; k++) {
-    const a = g.random() * Math.PI * 2, r = 500 + g.random() * 1700, x = Math.sin(a) * r, z = Math.cos(a) * r;
+    const a = g.random() * Math.PI * 2, r = (500 + g.random() * 1700) * WORLD.wide, x = Math.sin(a) * r, z = Math.cos(a) * r;
     if (g.terrain.heightAt(x, z) > -140) continue;
     g.traffic.push({ id: g.nextId++, kind: 'whale', x, y: -40 - g.random() * 40, z, hdg: g.random() * Math.PI * 2, pitch: 0, v: TRAFFIC.whale.speed, turn: 0, noise: 0, calls: false, wait: g.random() * 20, pulse: between(g, TRAFFIC.whale.pulse), pod: 1 + Math.floor(g.random() * 3), shown: new Map(), leap: null, breaths: 3, air: between(g, TRAFFIC.whale.dive), depth: 60, known: new Set(), heard: new Map() });
     return;
@@ -34,7 +34,7 @@ function addWhale(g) {
 
 export function startTraffic(g) {
   for (let i = 0; i < g.cargo; i++) addShip(g, true);
-  for (let i = 0; i < TRAFFIC.whale.count; i++) addWhale(g);
+  for (let i = 0; i < WORLD.whales; i++) addWhale(g);
   for (let i = 0; i < g.war; i++) addWarship(g);
 }
 
@@ -92,7 +92,7 @@ function swim(g, q, dt) {
   let want = q.hdg + q.turn * 4, floor = -1e9;
   for (const f of [0, 60, 140]) floor = Math.max(floor, g.terrain.heightAt(q.x + Math.sin(q.hdg) * f, q.z - Math.cos(q.hdg) * f));
   if (floor > -45) want = q.hdg + (g.terrain.heightAt(q.x + Math.sin(q.hdg + 0.8) * 140, q.z - Math.cos(q.hdg + 0.8) * 140) < g.terrain.heightAt(q.x + Math.sin(q.hdg - 0.8) * 140, q.z - Math.cos(q.hdg - 0.8) * 140) ? 1.5 : -1.5);
-  if (Math.hypot(q.x, q.z) > seaRoom) want = bearingTo(q.x, q.z, 0, 0);
+  if (Math.hypot(q.x, q.z) > seaRoom()) want = bearingTo(q.x, q.z, 0, 0);
   let hurry = 1;
   for (const s of g.boats()) if (s.alive && Math.hypot(s.x - q.x, s.y - q.y, s.z - q.z) < W.shy) { want = bearingTo(s.x, s.z, q.x, q.z); hurry = 2.2; }
   q.v += (W.speed * hurry - q.v) * Math.min(1, dt * 0.6);

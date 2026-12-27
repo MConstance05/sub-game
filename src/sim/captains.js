@@ -117,7 +117,7 @@ function hide(g, s, heard, away) {
 // With everyone against everyone they go looking: from place to place around the middle of the map, pinging now
 // and then, which lights up whoever is near and tells them who is asking
 function roam(g, s) {
-  if (!s.goal || Math.hypot(s.goal.x - s.x, s.goal.z - s.z) < 300) { const a = g.random() * Math.PI * 2, q = Math.sqrt(g.random()) * PRACTICE.roam; s.goal = { x: Math.sin(a) * q, z: Math.cos(a) * q }; }
+  if (!s.goal || Math.hypot(s.goal.x - s.x, s.goal.z - s.z) < 300) { const a = g.random() * Math.PI * 2, q = Math.sqrt(g.random()) * PRACTICE.roam * WORLD.wide; s.goal = { x: Math.sin(a) * q, z: Math.cos(a) * q }; }
   steerFor(g, s, bearingTo(s.x, s.z, s.goal.x, s.goal.z));
 }
 // Everyone hears a ballistic missile leave. Some captains dive for shelter, after a moment, where the sea is deep enough

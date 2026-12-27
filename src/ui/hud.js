@@ -84,6 +84,7 @@ export class Hud {
   // Only touch the page when a value really changed
   set(el, key, v) { const id = el.dataset.r + key; if (this.last[id] === v) return; this.last[id] = v; if (key === 'text') el.textContent = v; else if (key === 'width') el.style.width = v; else if (key === 'left') el.style.left = v; else el.className = v; }
 
+  newMap() { this.chart = this.drawChart(this.terrain); this.mapZoom = 1; this.mapMid = { x: 0, z: 0 }; this.mapAt = { x: 0, z: 0 }; this.mapDrawn = 0; }
   drawChart(terrain) {
     const n = 1024, c = document.createElement('canvas');
     c.width = c.height = n;
