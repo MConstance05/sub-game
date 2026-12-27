@@ -136,7 +136,7 @@ test('missiles only launch near the surface, expose the shooter and land on the 
 
 test('twelve missiles, one from each hatch, two seconds apart', () => {
   for (const practice of [false, true]) {
-    const g = new Game({ players: practice ? [{ id: 'a' }] : [{ id: 'a' }, { id: 'b' }], terrain: flat, random: seeded(), practice }), a = g.subs.get('a'), from = new Set(), when = [];
+    const g = new Game({ players: practice ? [{ id: 'a', hyper: 0 }] : [{ id: 'a', hyper: 0 }, { id: 'b' }], terrain: flat, random: seeded(), practice }), a = g.subs.get('a'), from = new Set(), when = [];
     Object.assign(a, { x: 0, z: 0, hdg: 0, y: -10, orderY: -10, v: 0, thr: 1 }); g.time = 0;
     for (let t = 0; t < 30 * 30; t++) {
       a.hull = 100; const n = a.missiles; g.action('a', { a: 'missile', x: 1500, z: 1500, depth: 60 });

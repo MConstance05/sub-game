@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 73;
+export const PROTOCOL = 74;
 // The day and night cycle, a match option: how long it takes, and when the sun goes down in every round. It is up again just before a round of ten minutes ends
 export const DAY = { cycle: 1200, sunset: 75 };
 
@@ -96,6 +96,11 @@ export const MISSILE = {
   // Fired at a spot, it looks for a boat by itself over the last `seek` metres, as far off as a Tomahawk would see it. It turns and tips by up to `turn` a second
   seek: 900, turn: 0.9,
 };
+// The hypersonic missile, in the same hatches (hyper.js). Aimed ahead of its target and then never turned again. minRange: it needs that much room to
+// climb and tip over; there is no greatest range. push: how fast it gathers speed, top: the fastest it gets, about five times the speed of sound,
+// burn: the share of its way with the booster lit, dive: how steeply it comes down, caught and burst: how often an anti-missile missile, and one burst of a destroyer's guns, stops it.
+// It breaks up in the sea: down to `full` metres a boat takes all of it, at `half` half, and nothing at `deepest`
+export const HYPER = { full: 50, half: 80, deepest: 120, count: 4, cooldown: 2, restock: 30, minRange: 2000, sound: 343, push: 230, top: 1715, burn: 0.72, dive: 0.96, sink: 110, blast: 32, damage: 58, caught: 0.1, burst: 0.1, aim: 0.45 };
 // Every torpedo but the Needle trails a guidance wire. While it holds, the shooter can steer the torpedo, which overrides its own
 // homing until `hold` seconds after they let go, and it follows a locked target by the shooter's sonar until it finds
 // it itself. Going faster than `speed`, holding a hard turn or climbing or diving faster than `climb` strains the wires, and after
@@ -242,7 +247,8 @@ export const ORBITAL = { high: 3000, sees: 80, width: 34, first: 40, gap: 5, res
   climb: 14, meets: [8.2, 10.6, 12.8], dart: 2, saved: 0.6, down: 24, astray: [450, 1000], crash: 0.72,
   // Its next pass is settled `lead` seconds before it starts, and whoever has a radar plane sees it from then on. A smaller missile that hits the lamps its light comes from (`eye`: metres below
   // its middle, and ahead of it) puts the light out for `blind` seconds. It shoots at a missile from a jet twice, at `parry` of its way, and stops as many of them as of the nukes
-  lead: 10, blind: 30, eye: [152, 143], parry: [0.55, 0.82] };
+  lead: 10, blind: 30, eye: [152, 143], parry: [0.55, 0.82],
+  dash: 0.8 }; // a hypersonic is too fast for more than one try, at this share of its flight. It is stopped as seldom as by an anti-missile missile (HYPER.caught)
 // The canister launcher: 24 tubes on a lift under two deck doors. It only works on the surface, and empties half its tubes in
 // one volley, a canister every `every` seconds. A charge throws each one out; it has no motor, so it flies a plain arc.
 // They come down spread out round the aim point, sink, and go off beside a hull, at their set depth or on the sea floor.
@@ -377,7 +383,8 @@ export const PRACTICE = {
   nuke: { from: 60, near: 620, far: 1300, slow: 16, clear: 480 }, // nuclear torpedoes: from when on, how far off and how slow their target has to be, and how far they stay from their own
   dodge: { chance: 0.55, from: 4.5, to: 2.5, hold: 5 }, // how often they throw a hard turn at a torpedo, how many seconds before it hits, and for how long
   // Missiles: they have to come up to launch, as you do, which gives them away
-  raid: { between: 25, near: 500, depth: 24, give: 45, scatter: 85 },
+  raid: { between: 25, near: 500, depth: 24, give: 45, scatter: 85, hyper: 0.4, tight: 45 }, // hyper: how often a missile attack from far enough off is with hypersonics, and tight: their scatter
+  duck: [0.8, 3], // how long before they turn away from a hypersonic missile
   antiDelay: [1.2, 3], antiRise: 100, // they take a moment to react to a missile, and only come up for it from this depth
   air: { from: 60, every: [90, 170], scatter: 220, shoots: 0.08 }, // when they start using radio buoys, how often, how far off they send the helicopter, and how readily they shoot at yours
   roam: 1300, // how far from the middle they search in a free for all

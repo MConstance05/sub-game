@@ -13,9 +13,9 @@ export function createOrbital({ scene, terrain, ocean, seabed }) {
   return {
     view,
     // `ob` as in a snapshot, `now` the time on the host
-    update(dt, ob, now, time, camera, under, detail, blaze, night = 0, jm = null) { // blaze: the light of a nuclear blast, if there is one. night: 0 by day to 1, how much of it can be seen on the sea without the ship's own dusk. jm: the jets' missiles
+    update(dt, ob, now, time, camera, under, detail, blaze, night = 0, jm = null, ml = null) { // blaze: the light of a nuclear blast, if there is one. night: 0 by day to 1, how much of it can be seen on the sea without the ship's own dusk. jm: the jets' missiles, ml: those of the boats
       const w = ob?.w, shots = ob?.sh?.map((q) => ({ ...q, s: now - q.at })); wreck = w && now >= w.at ? { ...w, s: now - w.at } : null;
-      rise.set(ob ? jm?.filter((m) => m.sk) : null, dt); ahead.set(ob && !w ? ob.nx ?? null : null, now, dt); if (!ob?.bl) out = null; else if (now >= ob.bl.at) out = ob.bl; // the news of a hit is a little ahead of the picture: until then it goes on as it was
+      rise.set(ob ? [...(jm ?? []), ...(ml ?? [])].filter((m) => m.sk && !m.b && !(m.f < 2)) : null, dt); ahead.set(ob && !w ? ob.nx ?? null : null, now, dt); if (!ob?.bl) out = null; else if (now >= ob.bl.at) out = ob.bl; // the news of a hit is a little ahead of the picture: until then it goes on as it was
       const early = ob?.bl && now < ob.bl.at; if (ob && !early) pass = ob.pass;
       if (!ob) { view.update(dt, time, camera, under, { ...none, blaze, night }, detail); return; }
       const f = ob.m && fallAt(ob.m, now); let drop = null;

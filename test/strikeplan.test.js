@@ -6,7 +6,7 @@ import { ICBM, MISSILE, PLAN } from '../src/sim/constants.js';
 
 const DT = 1 / 30, terrain = buildTerrain(7);
 function begin(y = -12, more = {}) {
-  const g = new Game({ players: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], terrain, random: () => 0.4, ...more }), a = g.subs.get('a'), b = g.subs.get('b'), log = [], emit = g.emit.bind(g); g.time = 1; let depth = y;
+  const g = new Game({ players: [{ id: 'a', name: 'A', hyper: 0 }, { id: 'b', name: 'B' }], terrain, random: () => 0.4, ...more }), a = g.subs.get('a'), b = g.subs.get('b'), log = [], emit = g.emit.bind(g); g.time = 1; let depth = y;
   g.emit = (e, to) => { if (['missile', 'icbm', 'planEnd', 'planOn', 'bayOff', 'orbitHunt', 'sam', 'samNo'].includes(e.e)) log.push({ ...e, at: g.time }); emit(e, to); };
   const hold = () => { Object.assign(a, { x: 0, z: 900, y: depth, orderY: depth, v: 0, vy: 0, thr: 1, hull: 100 }); Object.assign(b, { x: -2000, z: 0, y: -260, orderY: -260, v: 0, hull: 100 }); g.over = null; }; hold();
   return { g, a, b, log, hold, run: (s) => { for (let i = 0; i < s / DT; i++) { hold(); g.tick(DT); } }, dive: (d) => { depth = d; hold(); }, count: (e) => log.filter((q) => q.e === e).length };

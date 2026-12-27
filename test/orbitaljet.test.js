@@ -52,6 +52,16 @@ test('from too far away, or pointed elsewhere, it does not go', () => {
   const o = set({ load: 'air' }), q = under(o, 300); q.z += 900; const n = q.main; o.g.action('a', { a: 'jetFire', w: 'main', lock: 'ob' }); o.run(1); assert.equal(q.main, n); assert.ok(o.has('jetNo').some((e) => e.w === 'sky'));
   const p = set({ load: 'air' }), k = under(p); k.pitch = -0.3; p.g.action('a', { a: 'jetFire', w: 'main', lock: 'ob' }); p.run(1); assert.equal(p.has('jetFired').length, 0);
 });
+test('a hypersonic goes up to the ship from anywhere, stops its scanning, never brings it down, and is seldom stopped', () => {
+  let hits = 0, saved = 0; for (let seed = 1; seed <= 60; seed++) { const o = set({ seed: seed * 977 }), s = o.g.subs.get('a'), n = s.hypers; o.still = seed % 2 === 0; o.run(0.1); o.g.action('a', { a: 'hyper', ship: true }); assert.equal(s.hypers, n - 1); let last = null; o.run(12, () => { const m = o.g.missiles[0]; if (m && m.phase === 1) last = { x: m.x, y: m.y, z: m.z, e: eyeOf(o.ship) }; }); hits += o.has('orbitBlind').length; saved += o.has('orbitSaved').length; assert.ok(!o.ship.wreck); assert.equal(o.g.missiles.length, 0);
+    if (o.has('orbitBlind').length) { assert.equal(o.has('orbitBlind')[0].k, 'hyper'); assert.ok(o.has('orbitBlind')[0].t < 9, 'there in a few seconds'); assert.ok(Math.hypot(last.x - last.e.x, last.y - last.e.y, last.z - last.e.z) < 70, 'it meets the lamps'); } }
+  assert.equal(hits + saved, 60); assert.ok(saved >= 1 && saved <= 14, `${saved} of 60 stopped`);
+});
+test('a hypersonic at the ship: not without the ship or below launch depth, from a plan too, and nobody under it is warned', () => {
+  const o = set({ orbital: false }), n = o.g.subs.get('a').hypers; o.run(0.1); o.g.action('a', { a: 'hyper', ship: true }); assert.equal(o.g.subs.get('a').hypers, n);
+  const p = set(); p.still = true; p.run(0.1); p.g.action('a', { a: 'plan', shots: [{ k: 'h', ship: true, i: 0 }, { k: 'm', ship: true, i: 1 }] }); const b = p.g.subs.get('b'); let warned = 0, seen = 0; p.run(12, () => { const e = eyeOf(p.ship); Object.assign(b, { x: e.x, z: e.z, y: -10, orderY: -10 }); for (const m of p.g.snapshotFor('b').ml) if (m.hy) { seen++; if (m.in !== undefined) warned++; } });
+  assert.ok(seen > 0); assert.equal(warned, 0); assert.equal(p.has('orbitBlind').length + p.has('orbitSaved').length, 1); assert.equal(p.has('missile').length, 1);
+});
 test('left alone the jet climbs to the ship, fires, keeps two for aircraft and comes down again', () => {
   const o = set({ load: 'air' }); o.still = true; let top = 0; o.run(160, () => { const q = o.jet; if (!q.dead) top = Math.max(top, q.y); }); const n = o.has('jetFired').length; assert.ok(n >= 1 && n <= 2, `${n} fired`); assert.ok(top > 800 && top < JET.ceiling + 90, `${top}`); assert.ok(o.jet.main >= 2); assert.ok(o.jet.y < 700, `back down at ${o.jet.y}`);
 });

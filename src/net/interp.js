@@ -2,7 +2,7 @@
 // two known positions, so uneven network timing does not show.
 import { wrapAngle } from '../sim/constants.js';
 
-const DELAY = 0.11;
+export const DELAY = 0.11;
 const mix = (a, b, t) => a + (b - a) * t;
 const mixAngle = (a, b, t) => a + wrapAngle(b - a) * t;
 

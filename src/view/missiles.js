@@ -66,6 +66,8 @@ function glare(to, z, size, least = 0.007) {
 // A nozzle with a dark throat, turned back along +z
 const bell = (z, throat, mouth, len) => turned([[z - 0.02, throat * 0.9], [z, throat], [z + len * 0.4, throat + (mouth - throat) * 0.62], [z + len, mouth], [z + len, mouth * 0.93], [z + len * 0.4, throat * 0.9 + (mouth - throat) * 0.5], [z + len * 0.1, throat * 0.75], [z + len * 0.05, 0]], 28);
 
+export const tools = { at, round, turned, body, nose, bell, sheet, std, kit, common, mesh, glare }; // for the missiles that have files of their own
+
 // ---- the cruise missile and the Tomahawk ------------------------------------
 const R = 0.5, TAIL = 3.5;
 function cruiseSkin(k) { // k: a Tomahawk

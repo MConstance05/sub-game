@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { coarseness } from './coarse.js';
 import { createTowed, createBait, createTether } from './guards.js';
-import { SUB, ROCKETS, HELI, WARSHIP, TOMAHAWK, MISSILE, NUKETORP, clamp, wrapAngle, TIDE, tideAt } from '../sim/constants.js';
+import { ORBITAL, SUB, ROCKETS, HELI, WARSHIP, TOMAHAWK, MISSILE, NUKETORP, clamp, wrapAngle, TIDE, tideAt } from '../sim/constants.js';
 import { daytime } from './day.js';
 import { createTracers, GUNS } from './tracers.js';
 import { daylight, shared, SUN, waveHeight, createSky, createOcean, createSnow, createShafts, greatAt, rolling, waves, crestOf, wayOf, landfalls, startTide, useTerrain, moveWaves, drawWaves, GREAT } from './water.js';
@@ -14,6 +14,7 @@ import { SILOS, BUOYHATCH } from '../sim/ports.js';
 import { createTorpedo, createIcbm, createStage, createScrap } from './submarine.js';
 import { createPlumes } from './plumes.js';
 import { createFireballs } from './fireballs.js';
+import { flyHyper, createShocks, hyperView } from './hyper.js';
 import { flyMissile, flyRocket, flyDart, flyHellfire, flyVolleys, dropVolleys, lights } from './missileflight.js';
 import { createNeedle } from './needle.js';
 import { createNukeTorp } from './nuketorp.js';
@@ -91,7 +92,7 @@ export class Stage {
     await step(0.85, 'Mixing the bubbles');
     this.effects = createEffects(this.scene, terrain); this.deepNuke = createDeepNukes(this.scene, this.effects, terrain); this.torches = createFlares(this.scene, this.effects); this.orbital = createOrbital(this); this.tracers = createTracers(this.scene, this.effects);
     this.breakup = createBreakup(this); this.wakes = createWakes(this.scene);
-    this.plumes = createPlumes(this.scene); this.fireballs = createFireballs(this.scene, this.effects, this.plumes);
+    this.shocks = createShocks(this.scene); this.plumes = createPlumes(this.scene); this.fireballs = createFireballs(this.scene, this.effects, this.plumes);
 
     this.waterline = createWaterline(this.renderer);
 
@@ -142,7 +143,7 @@ export class Stage {
   clear() {
     this.blasts = new Set(); this.deepNuke?.clear(); this.orbital?.clear(); this.torches?.clear(); this.tracers?.clear(); this.wakes?.clear();
     for (const o of this.objects.values()) this.discard(o);
-    this.objects.clear(); dropVolleys(this); this.plumes?.clear(); this.fireballs?.clear();
+    this.objects.clear(); dropVolleys(this); this.plumes?.clear(); this.shocks?.clear(); this.fireballs?.clear();
     for (const w of this.wrecks) if (w.o) { this.scene.remove(w.o); w.o.userData.dispose(); }
     this.wrecks = []; this.breakup.clear(); this.doomed = null;
     for (const b of this.debris) this.scene.remove(b.o);
@@ -515,6 +516,7 @@ export class Stage {
 
   // A ballistic missile. f: 0 rising under water, 1 clear of the sea, 2 first stage burning, 3 the upper part alone. The others are in missileflight.js
   drawMissile(m, dt, seen) {
+    if (m.hy) { flyHyper(this, m, dt, seen); return; }
     if (!m.b) { flyMissile(this, m, dt, seen); return; }
     const o = this.place('m' + m.i, () => createIcbm(m.dp ? 'deep' : 'regular'), m, seen), u = o.userData, fx = this.effects;
     const first = u.stage === undefined, cp = Math.cos(m.p), dx = Math.sin(m.h) * cp, dy = Math.sin(m.p), dz = -Math.cos(m.h) * cp;
@@ -788,6 +790,7 @@ export class Stage {
         this.drawPods(d, seen);
       }
     }
+    this.shocks.update(this, dt);
     for (const [k, o] of this.objects) if (!seen.has(k)) { this.objects.delete(k); if (o.userData.out > 0.15) this.adrift.push({ o, left: 14 }); else this.discard(o); }
     this.adrift = this.adrift.filter((a) => { if ((a.left -= dt) <= 0) this.discard(a.o); else a.o.userData.follow(null, null, a.o.userData.out, 0, dt, this.floorAt); return a.left > 0; });
 
@@ -832,7 +835,7 @@ export class Stage {
     this.under = this.camera.position.y < waveHeight(this.camera.position.x, this.camera.position.z, this.time);
     this.waterline.update(dt, this.camera, this.time, (up) => this.crossed(up));
     this.light(); this.deepNuke.update(dt, this.camera, this.under, this.onDeep); this.catchUp(state?.nb, state?.now);
-    this.orbital.update(dt, state?.ob, state?.now ?? 0, this.time, this.camera, this.under, { low: 0.3, medium: 0.65, high: 1 }[this.quality] ?? 0.65, fx.blaze(), this.night, state?.jm);
+    this.orbital.update(dt, state?.ob, state?.now ?? 0, this.time, this.camera, this.under, { low: 0.3, medium: 0.65, high: 1 }[this.quality] ?? 0.65, fx.blaze(), this.night, state?.jm, state?.ml);
     this.torches.update(dt, this.camera, this.under, (x, z) => waveHeight(x, z, this.time));
     this.tracers.update(dt, this.camera);
     fx.update(dt, this.renderer.domElement.height, this.camera.fov, this.under, { low: 22, medium: 32, high: 44 }[this.quality] ?? 32, this.camera.position);
@@ -925,7 +928,8 @@ export class Stage {
     const c = this.chaseFrom, off = this.chaseAt, want = (this.tmp2 ??= new THREE.Vector3());
     if (m.dp && m.f === 4) { this.deepCamera(dt, m, sin, cos); return; }
     const wet = m.f === 4, ty = wet ? m.y : Math.max(0, m.y);
-    if (m.f < 3) { want.set(c.x - m.x, c.y - ty, c.z - m.z).clampLength(0, m.b ? 190 : 130); off.lerp(want, 1 - Math.exp(-dt * 20)); } else if (m.f === 3 || m.f === 6) { const cp = Math.cos(m.p); const far = m.wide ?? (m.over ? (m.b ? 40 : 3) : m.b ? 1.5 : 1); want.set((-sin * cp * 30 + cos * 9) * far, m.over && m.b ? 95 : 7 * far - Math.sin(m.p) * 24, (cos * cp * 30 + sin * 9) * far); off.lerp(want, 1 - Math.exp(-dt * (m.quick || (m.b && m.over) ? 4 : 1.7))); this.chaseEnd = null; } else {
+    if (m.sk && m.hy && m.y > ORBITAL.high - 1300) { const h = (c.held ??= { x: m.x + off.x, y: m.y + off.y, z: m.z + off.z }); off.set(h.x - m.x, h.y - m.y, h.z - m.z); } // at the orbital ship it goes on alone, and the camera sees it strike, or be stopped, from there
+    else if (m.hy && m.f !== 4 && (m.f === 3 || m.y > 45)) { hyperView(m, off, dt); this.chaseEnd = null; } else if (m.f < 3) { want.set(c.x - m.x, c.y - ty, c.z - m.z).clampLength(0, m.b ? 190 : 130); off.lerp(want, 1 - Math.exp(-dt * 20)); } else if (m.f === 3 || m.f === 6) { const cp = Math.cos(m.p); const far = m.wide ?? (m.over ? (m.b ? 40 : 3) : m.b ? 1.5 : 1); want.set((-sin * cp * 30 + cos * 9) * far, m.over && m.b ? 95 : 7 * far - Math.sin(m.p) * 24, (cos * cp * 30 + sin * 9) * far); off.lerp(want, 1 - Math.exp(-dt * (m.quick || (m.b && m.over) ? 4 : 1.7))); this.chaseEnd = null; } else {
       // into the water after it, then off to one side to see it curve down and go off
       this.chaseEnd ??= { x: m.x - sin * 34 + cos * 62, z: m.z + cos * 34 + sin * 62 };
       want.set(this.chaseEnd.x - m.x, Math.min(-9, m.y * 0.6) - ty, this.chaseEnd.z - m.z); off.lerp(want, 1 - Math.exp(-dt * 4));

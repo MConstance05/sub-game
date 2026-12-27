@@ -13,6 +13,7 @@ const MAX = 3072, SIZE = 24;
 // from: metres across at the nozzle, half; wide: how far it swells; life: seconds; thick: how dense; dark: 0 white to 1 sooty; step: metres to a piece at least
 export const SMOKE = {
   booster: { from: 0.85, wide: 4, life: 17, thick: 0.95, dark: 0.1, step: 5 }, // solid fuel, dense and white
+  hyper: { from: 0.95, wide: 4.2, life: 21, thick: 0.97, dark: 0.06, step: 15, old: 0.035 }, scorch: { from: 0.22, wide: 0.95, life: 7, thick: 0.42, dark: 0, step: 22, old: 0.05 }, // the hypersonic's booster, and the thin line behind it after that. old: so fast that its smoke has cooled before the eye gets to it
   second: { from: 0.45, wide: 1.5, life: 9, thick: 0.6, dark: 0.05, step: 6 },
   turbine: { from: 0.3, wide: 0.7, life: 2.4, thick: 0.1, dark: 0.3, step: 9 }, // a jet engine leaves only a little haze
   dart: { from: 0.32, wide: 1.35, life: 11, thick: 0.85, dark: 0, step: 5 },
@@ -72,7 +73,7 @@ export function createPlumes(scene) {
   return {
     mesh,
     lay(o, x, y, z, dx, dy, dz, kind, k = 1) {
-      const K = SMOKE[kind], t = shared.uTime.value, p = o.plume, at = { x, y, z, dx, dy, dz, t, k, s: 0 };
+      const K = SMOKE[kind], t = shared.uTime.value - (K.old ?? 0), p = o.plume, at = { x, y, z, dx, dy, dz, t, k, s: 0 };
       if (!p || p.kind !== kind) { o.plume = { kind, seed: (seeds = (seeds + 0.618) % 10), from: at, slot: -1 }; return; }
       const len = Math.hypot(x - p.from.x, y - p.from.y, z - p.from.z); if (len > 400) { o.plume = null; return; } if (len < 0.05) return;
       at.s = p.from.s + len; if (p.slot < 0) { p.slot = next; next = (next + 1) % MAX; p.mark = seeds; }

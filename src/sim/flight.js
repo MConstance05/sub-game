@@ -3,6 +3,7 @@
 // of that arc, just short of the target, and curves down to it. It does not steer round land: an island
 // that reaches up into the arc stops it (see hitsLand).
 import { ICBM, MISSILE, TOMAHAWK, clamp, wrapAngle, bearingTo, missileFlightTime } from './constants.js';
+import { hyperAt } from './hyper.js';
 
 export const IGNITION = 0.45; // seconds between leaving the water and the booster lighting
 export const SINK = 48; // average speed downwards under water, metres a second
@@ -115,7 +116,7 @@ export function climbAt(m, t) {
 }
 // Where missile `m` is t seconds after it left the water, and `stage` as in flightAt
 export function placeAt(m, t) {
-  if (m.sky) return climbAt(m, t);
+  if (m.sky && !m.hyper) return climbAt(m, t);
   const w = m.flight.way;
   if (!w) { const f = flightAt(m.flight, t); return { ...along(m, f.s), y: f.y, stage: f.stage }; }
   const q = clamp((t - m.flight.t0) / m.flight.step, 0, w.length - 1), i = Math.min(w.length - 2, Math.floor(q)), k = q - i, a = w[i], b = w[i + 1], mix = (n) => a[n] + (b[n] - a[n]) * k;
@@ -131,6 +132,7 @@ export function along(m, s) {
 // Distance covered and height at time t. stage: 1 coasting, 2 booster burning, 3 cruising. A Tomahawk drops its
 // booster part of the way, and its second stage (6) takes it up to speed. Under water with its booster lit it is at stage 5
 export function flightAt(f, t) {
+  if (f.fast) return hyperAt(f, t);
   if (f.big) {
     const k = clamp(t / f.T, 0, 1);
     return { s: f.reach * k ** OUT, y: (1 + 6 * Math.sin(Math.min(1, t / 0.9) * 1.57)) * (1 - k) + f.top * Math.sin(Math.PI * k ** CLIMB), stage: t < IGNITION ? 1 : t < f.burnout ? 2 : 3 };
@@ -158,7 +160,7 @@ export function sinkAt(f, t) {
 
 // The first place where the flight between two points meets land after time t0, or null
 export function hitsLand(terrain, f, x0, z0, x1, z1, t0 = 0, t1 = f.T) {
-  for (let t = t0, n = Math.max(1, Math.ceil((t1 - t0) * 90)), i = 1; i <= n; i++) {
+  for (let t = t0, n = Math.max(1, Math.ceil((t1 - t0) * (f.fast ? 260 : 90))), i = 1; i <= n; i++) {
     const p = flightAt(f, t + ((t1 - t0) * i) / n), k = p.s / f.d, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k, ground = terrain.heightAt(x, z);
     if (p.s > 30 && ground > 0 && ground > p.y) return { x, y: ground, z };
   }
