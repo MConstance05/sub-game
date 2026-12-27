@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 77;
+export const PROTOCOL = 78;
 // The day and night cycle, a match option: how long it takes, and when the sun goes down in every round. It is up again just before a round of ten minutes ends
 export const DAY = { cycle: 1200, sunset: 75 };
 
@@ -72,8 +72,8 @@ export const TORPEDO = {
 // than twice as fast, but the noise deafens it: it can't home, has no wire, and runs dead straight at the point it was
 // given. It leaves the tube slowly, points itself at that point, and only then lights its rocket.
 export const NEEDLE = {
-  ...TORPEDO, speed: 130, life: 26, tooClose: 120, turnRate: 0.2,
-  swing: 0.75, coast: 4.6, thrust: 75, heard: 3500, warn: 30, // swing: how fast it points itself before the rocket lights, at the latest after `coast` seconds; warn: a boat it will pass this near is told
+  ...TORPEDO, speed: 143, damage: 42, life: 25, tooClose: 120, turnRate: 0.2,
+  swing: 0.75, coast: 4.6, thrust: 83, heard: 3500, warn: 30, // swing: how fast it points itself before the rocket lights, at the latest after `coast` seconds; warn: a boat it will pass this near is told
 };
 // Seconds from firing until it is `d` metres from the boat that fired it, when it first has to turn through `turn` radians
 export const needleTime = (d, turn) => Math.max(1.13, Math.abs(turn) / NEEDLE.swing + 0.1) + 1.4 + 0.3 * Math.abs(turn) + Math.max(0, d - 80) / NEEDLE.speed;
@@ -321,7 +321,7 @@ export const MINE = {
   seen: 90, // its own light can be made out from here
 };
 // The radio buoy, let go like the real SLOT 281: from down to 150 m, at up to 15 knots. It floats up, puts out an aerial and links the boat with aircraft
-export const BUOY = { count: 3, deepest: 150, fastest: 15 * KNOT, rise: 7, start: 2, life: 480, boat: 10, cooldown: 5, restock: 20, cable: 800, hold: 3 }; // cable: how far the boat can go from it; hold: seconds the cable stands more than the top speed; rise: metres a second; start: seconds at the surface before it works; life: seconds of battery; boat: how long a call without one shows your submarine
+export const BUOY = { count: 3, deepest: 150, fastest: 15 * KNOT, rise: 7, start: 2, life: 480, boat: 10, cooldown: 5, restock: 20, cable: 800, hold: 3, drag: 10 * KNOT, grace: 6 }; // cable: how far the boat can go from it before it has to drag it along, no faster than `drag`, or for `grace` seconds; hold: seconds the cable stands more than the top speed; rise: metres a second; start: seconds at the surface before it works; life: seconds of battery; boat: how long a call without one shows your submarine
 // The radar plane: once a round, for five minutes, over one part of the map. Satellites miss a silent boat deeper than 100 m; this misses every boat deeper than 50 m
 export const AWACS = { count: 1, stay: 300, height: 380, speed: 105, circle: 620, turn: 0.24, sees: 1300, depth: 50, every: 4, error: 70, restock: 45, flares: 2 };
 // The helicopter: for two minutes, to a spot on the map that you can move while you have contact with it, then not again for five

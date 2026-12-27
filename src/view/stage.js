@@ -625,11 +625,18 @@ export class Stage {
   drawBuoy(q, dt, seen) {
     const o = this.place('B' + q.i, createBuoy, q, seen); o.userData.animate(this.time, !!q.up, q.y > -1);
     if (q.y > -1) { o.position.y = waveHeight(q.x, q.z, this.time) * 0.9; o.rotation.set(Math.sin(this.time * 1.1 + q.i) * 0.16, 0, Math.sin(this.time * 0.9 + q.i * 2) * 0.18); } else if (Math.random() < dt * 40) this.effects.emit('bubble', q.x, q.y - 1.5, q.z, 0, 1, 0, 0.3 + Math.random() * 0.4, 3, 0.6, 0.6);
+    // Dragged along, it lies over the way it is pulled and leaves a little wake
+    const u = o.userData; u.drag = (u.drag ?? 0) + ((q.dg && q.y > -1 ? 1 : 0) - (u.drag ?? 0)) * Math.min(1, dt * 1.5); const vx = q.x - (u.wasX ?? q.x), vz = q.z - (u.wasZ ?? q.z), go = Math.hypot(vx, vz); u.wasX = q.x; u.wasZ = q.z;
+    if (go > 1e-4) { const k = Math.min(1, dt * 2); u.dx = (u.dx ?? 0) + (vx / go - (u.dx ?? 0)) * k; u.dz = (u.dz ?? 0) + (vz / go - (u.dz ?? 0)) * k; }
+    if (u.drag > 0.02) {
+      o.rotation.x -= (u.dz ?? 0) * 0.34 * u.drag; o.rotation.z += (u.dx ?? 0) * 0.34 * u.drag; o.position.y -= 0.25 * u.drag;
+      for (let n = dt * 26 * u.drag; Math.random() < n; n--) { const s = Math.random() < 0.5 ? -1 : 1, x = u.dx ?? 0, z = u.dz ?? 0; this.effects.emit('foam', q.x - x * 0.9 - z * s * 0.6, 0.25, q.z - z * 0.9 + x * s * 0.6, -z * s * 0.55, 0, x * s * 0.55, 0.45 + Math.random() * 0.5, 2.6 + Math.random() * 2.2, 0.7, 0.34); }
+    }
   }
   // The cable from the hatch behind your boat's sail to the buoy
   drawTether(q, me, dt, seen) {
     if (!me?.alive) return; const o = this.place('T' + q.i, createTether, { x: me.x, y: me.y, z: me.z }, seen), c = Math.cos(me.p ?? 0), b = (this.tmp15 ??= {}); Object.assign(b, { x: q.x, y: q.y > -1 ? waveHeight(q.x, q.z, this.time) * 0.9 - 1.2 : q.y - 1, z: q.z });
-    o.userData.haul({ x: me.x - Math.sin(me.h) * c * BUOYHATCH[2], y: me.y + 5.8 - Math.sin(me.p ?? 0) * BUOYHATCH[2], z: me.z + Math.cos(me.h) * c * BUOYHATCH[2] }, b);
+    o.userData.haul({ x: me.x - Math.sin(me.h) * c * BUOYHATCH[2], y: me.y + 5.8 - Math.sin(me.p ?? 0) * BUOYHATCH[2], z: me.z + Math.cos(me.h) * c * BUOYHATCH[2] }, b, q.ta ? 1 : 0, dt);
   }
   // One helicopter's door gun on another: bursts of tracer
   doorGun(e) { this.bursts.push({ i: e.i, j: e.j, t: 0, hold: {} }); }
