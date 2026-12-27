@@ -57,7 +57,7 @@ select.floorpick { width: auto; padding: 7px 8px; font-size: 17px; border-color:
 #forget { float: right; }
 .crew button.quiet { padding: 0; font-size: 17px; font-weight: 500; }
 .crew em { font-style: normal; } .crew .ready { color: var(--green); } .crew .ready::before { content: "✓ "; } .crew .unready, .crew .away, .ask.changed { color: var(--amber); }
-#go-live { position: sticky; bottom: 0; margin: 0 -14px; padding: 10px 14px 12px; border-radius: 4px; background: #0a1f2b; } /* always in reach, however long the list above is */
+#go-live, .dock { position: sticky; bottom: 0; margin: 0 -14px; padding: 10px 14px 12px; border-radius: 4px; background: #0a1f2b; } /* always in reach, however long the list above is */
 .ask { font-size: 19px; margin: 10px 0 0; color: #d3e2e7; text-wrap: balance; } .ask:empty { display: none; }
 .crew .empty { color: var(--dim); font-weight: 500; }
 .crew i, .result i { width: 13px; height: 13px; border-radius: 50%; display: inline-block; flex: none; }
@@ -72,6 +72,8 @@ button.wide { width: 100%; } .lobby #edit { margin: 0 0 18px; }
 .racks { margin-bottom: 20px; } .racks h3 { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 4px; font-size: 21px; } .racks h3 span { font-size: 17px; font-weight: 500; color: var(--dim); }
 .racks label { display: grid; grid-template-columns: 1fr 180px 34px; align-items: center; gap: 14px; padding: 6px 0; color: var(--ink); } .racks label small { display: block; color: var(--dim); font-size: 16px; line-height: 1.15; } .racks label b { text-align: right; font-size: 22px; font-variant-numeric: tabular-nums; } .racks label input { width: 100%; accent-color: var(--sea); }
 .loadout { display: grid; grid-template-columns: 1fr auto; column-gap: 20px; } .loadout h3, .loadout .fine { grid-column: 1 / -1; } .loadout label.check { display: flex; align-items: center; gap: 8px; color: var(--dim); cursor: pointer; } .loadout label.check input { width: 18px; height: 18px; } .loadout label[hidden] { display: none; } .loadout input:disabled { opacity: 0.3; } .length { display: flex; align-items: center; gap: 14px; flex: none; } .length input { width: 180px; accent-color: var(--sea); } .length b { width: 76px; text-align: right; font-size: 20px; font-variant-numeric: tabular-nums; }
+.setups .pick label { flex: 1; } .setups .fine { margin: 8px 0 0; }
+.dock + .quiet { margin-top: 6px; }
 .creator .set { color: var(--dim); font-weight: 500; }
 .weapons .racks { position: absolute; left: 0; bottom: calc(100% + 7px); margin: 0; display: grid; gap: 2px; } .weapons .racks span { display: flex; align-items: center; gap: 6px; padding: 0 6px 0 4px; background: var(--panel); border-radius: 3px; color: rgba(190, 210, 217, 0.65); } .weapons .racks svg { position: static; width: 20px; height: 20px; } .weapons .racks b { font-size: 15px; font-variant-numeric: tabular-nums; min-width: 17px; text-align: right; } .weapons .racks .on { color: var(--ink); }
 .arms { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 20px; padding-top: 8px; } .arms label { display: flex; align-items: center; gap: 10px; padding: 4px 0; color: var(--ink); cursor: pointer; } .arms input { width: 18px; height: 18px; flex: none; accent-color: var(--sea); }
