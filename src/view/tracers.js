@@ -94,10 +94,12 @@ export function createTracers(scene, effects) {
 
   // The deck gun goes off: a ball of fire along (ux, uy, uz) that is gone at once, and brown smoke that is thrown ahead, slows down and hangs
   function blast(p, ux, uy, uz) {
-    effects.flash(p.x + ux * 3, p.y + 1, p.z + uz * 3, 2600, 0.16, 0xffc182); effects.emit('glow', p.x + ux * 3, p.y + uy * 3, p.z + uz * 3, 0, 0, 0, 9, 0.06, 0.5, 0.9);
-    for (let i = 0; i < 5; i++) { const l = rand(5, 11); put(p.x, p.y, p.z, now(), ux * l + jolt(3), uy * l + jolt(3), uz * l + jolt(3), rand(0.04, 0.09), rand(0.25, 0.55), -1, 0.45, 1); }
-    for (let i = 0; i < 46; i++) { const k = Math.random(), w = 1 - Math.abs(k - 0.5) * 1.2, v = 30 * k; effects.emit('fire', p.x + ux * (1 + k * 8) + jolt(2.4 * w), p.y + uy * (1 + k * 8) + jolt(2.4 * w), p.z + uz * (1 + k * 8) + jolt(2.4 * w), ux * v + jolt(7), jolt(7), uz * v + jolt(7), rand(1.4, 3.2) * (0.4 + w * 0.7), rand(0.07, 0.17), 0.9, 0.9); }
-    for (let i = 0; i < 44; i++) { const k = Math.random(), v = 6 + 34 * k; effects.emit(i % 4 ? 'smoke' : 'soot', p.x + ux * (1 + k * 6) + jolt(2), p.y + uy * 4 * k + jolt(1.6), p.z + uz * (1 + k * 6) + jolt(2), ux * v + jolt(9), jolt(5) + 1, uz * v + jolt(9), rand(1.2, 2.6), rand(1.8, 4.6), 2.2, i % 4 ? 0.26 : 0.2); }
+    const at = (k, w) => [p.x + ux * k + jolt(w), p.y + uy * k + jolt(w), p.z + uz * k + jolt(w)];
+    effects.flash(p.x + ux * 4, p.y + 2, p.z + uz * 4, 900, 0.14, 0xffa860);
+    for (let i = 0; i < 46; i++) { const k = Math.random(), v = 2 + 17 * k; effects.emit('smoke', ...at(1 + k * 8, 2), ux * v + jolt(4), jolt(3) + 0.8, uz * v + jolt(4), rand(1.6, 3.4), rand(1.8, 4.8), 2.6, 0.22); }
+    for (let i = 0; i < 40; i++) { const k = Math.random(), w = 1 - Math.abs(k - 0.45) * 1.3, v = 34 * k; effects.emit('fire', ...at(0.5 + k * 8, 2.2 * w), ux * v + jolt(8), jolt(8), uz * v + jolt(8), rand(1.6, 3.2) * (0.4 + w * 0.7), rand(0.1, 0.2), 0.8, 0.75); }
+    for (let i = 0; i < 16; i++) { const k = i / 16, w = 1 - Math.abs(k - 0.4) * 1.3; effects.emit('tracer', ...at(0.4 + k * 8, 1.3 * w), ux * 26 * k, 0, uz * 26 * k, rand(2.6, 4.2) * (0.35 + w * 0.8), rand(0.07, 0.14), 0.5, 0.6); } // its hot heart, over the torn edges
+    for (let i = 0; i < 7; i++) { const l = rand(5, 12); put(p.x, p.y, p.z, now(), ux * l + jolt(3), uy * l + jolt(3), uz * l + jolt(3), rand(0.04, 0.1), rand(0.25, 0.55), -1, 0.35, 1); }
   }
 
   return {
@@ -110,10 +112,26 @@ export function createTracers(scene, effects) {
     },
     // how: 'sea', 'land' or 'hit'
     lands(x, y, z, how) {
-      if (how !== 'sea') { for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, v = rand(12, 60); effects.emit('tracer', x, y, z, Math.cos(a) * v, rand(4, 40), Math.sin(a) * v, rand(0.18, 0.4), rand(0.3, 0.9), 0, 1); } return; }
-      effects.emit('tracer', x, 1, z, 0, 0, 0, 4, 0.07, 0.5, 0.8); // it bursts as it strikes: one tall thin column, dirty with smoke at its foot
-      for (let i = 0; i < 230; i++) { const q = Math.random(), a = Math.random() * 6.28; effects.emit('spray', x + Math.cos(a) * q, 0, z + Math.sin(a) * q, Math.cos(a) * q * 3.4, rand(9, 38) * (1.05 - 0.6 * q), Math.sin(a) * q * 3.4, rand(0.8, 2.2), rand(2.2, 5), 1.5, 0.85); }
-      for (let i = 0; i < 12; i++) effects.emit('soot', x + jolt(5), 1, z + jolt(5), jolt(12), rand(2, 16), jolt(12), rand(1, 2.2), rand(1.2, 2.6), 2.2, 0.2);
+      if (how !== 'sea') { // a hard flash, a ragged ball of fire, splinters, and dust or smoke thrown up that hangs and drifts off
+        const land = how === 'land', ring = (n, make) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28; make(Math.cos(a), Math.sin(a), Math.random()); } };
+        effects.flash(x, y + 6, z, 420, 0.2, 0xffa860);
+        ring(land ? 46 : 54, (c, s, q) => effects.emit(Math.random() < 0.55 ? 'soot' : 'smoke', x + c * 1.5, y + 1 + q * 2, z + s * 1.5, c * 6 * q + jolt(3), rand(1, 14), s * 6 * q + jolt(3), rand(1.8, 3.8), rand(2, 5.5), 2.6, 0.24));
+        if (land) ring(60, (c, s) => { const v = rand(3, 17); effects.emit('soot', x + c, y + 0.5, z + s, c * v, rand(6, 24), s * v, rand(0.2, 1.3) ** 1.5, rand(0.6, 1.7), 2.6, 0.5); }); // earth and stones
+        ring(38, (c, s, q) => effects.emit('fire', x + c * q * 3, y + 1.5 + Math.random() * 5 * (1.2 - q), z + s * q * 3, c * 16 * q + jolt(6), rand(2, 24) * (1.2 - q), s * 16 * q + jolt(6), rand(1.6, 4), rand(0.14, 0.36), 1, 0.8));
+        ring(7, (c, s, q) => effects.emit('tracer', x + c * q * 1.5, y + 2 + q, z + s * q * 1.5, 0, 4, 0, rand(3.5, 6), rand(0.08, 0.15), 0.5, 0.6));
+        ring(24, (c, s) => { const v = rand(12, 55); effects.emit('tracer', x, y + 1, z, c * v, rand(4, 38), s * v, rand(0.14, 0.3), rand(0.2, 0.6), 0, 1); });
+        return;
+      }
+      // It bursts as it strikes: ragged jets of white water, tallest in the middle, a skirt thrown outwards at the foot and fine spray left hanging
+      for (let j = 0; j < 15; j++) {
+        const q = Math.sqrt(j / 15), a = Math.random() * 6.28, c = Math.cos(a), s = Math.sin(a), top = rand(24, 31) * (1 - 0.62 * q), out = q * rand(3, 6);
+        for (let i = 0; i < 17; i++) { const k = (i + Math.random()) / 17, w = 0.4 + 1.6 * (1 - k); effects.emit('sheet', x + c * q + jolt(w), 0.5, z + s * q + jolt(w), c * out * (0.4 + k) + jolt(1.4), top * (0.25 + 0.75 * k), s * out * (0.4 + k) + jolt(1.4), rand(3.2, 6.2) * (1.15 - 0.55 * k), rand(2.2, 4.8), 1.3, 0.6); }
+      }
+      for (let i = 0; i < 90; i++) { const a = Math.random() * 6.28, v = rand(3, 11); effects.emit('spray', x + Math.cos(a), 0, z + Math.sin(a), Math.cos(a) * v, rand(3, 13), Math.sin(a) * v, rand(0.4, 1.3), rand(1, 2.6), 1.3, 0.55); }
+      for (let i = 0; i < 58; i++) { const h = Math.random(); effects.emit('mist', x + jolt(2.5), 0.5 + h * 3, z + jolt(2.5), jolt(4), 2 + h * 24, jolt(4), rand(2.4, 4.2) * (1.25 - 0.5 * h), rand(2.4, 5.6), 1.8, 0.4); }
+      for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, v = rand(4, 11); effects.emit('mist', x + Math.cos(a) * 1.5, 0.6, z + Math.sin(a) * 1.5, Math.cos(a) * v, rand(0.5, 3.5), Math.sin(a) * v, rand(1.2, 2.4), rand(1.6, 3.6), 1.8, 0.32); }
+      effects.foamPatch(x, z, 6, 22);
+      effects.emit('tracer', x, 1, z, 0, 0, 0, 5, 0.08, 0.5, 0.7); // last, so that it shines through the water
     },
     update(dt, camera) {
       const t = now(), c = camera.position;

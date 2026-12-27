@@ -301,7 +301,10 @@ export class Stage {
     const d = Math.hypot(e.tx - e.x, e.tz - e.z) || 1, up = Math.atan2(4.9 * e.t - e.y / e.t, d / e.t), gun = this.objects.get('q' + e.i)?.userData, at = gun?.muzzle?.(new THREE.Vector3(), up) ?? e; // from the barrel itself, wherever the waves have put it
     gun?.fire?.(); this.tracers.blast(at, (e.tx - e.x) / d, Math.sin(up), (e.tz - e.z) / d); this.tracers.shell(at, { x: e.tx, z: e.tz }, e.t);
   }
-  warShell(e) { this.tracers.lands(e.x, e.h ? 4 : e.y ?? 0, e.z, e.h ? 'hit' : e.y !== undefined ? 'land' : 'sea'); if (e.h) this.effects.explosion(e.x, 4, e.z, 'pop'); else if (e.y !== undefined) this.effects.explosion(e.x, e.y + 2, e.z, 'puff'); else this.effects.splash(e.x, e.z, 0.24); }
+  warShell(e) {
+    let y = e.y ?? 0; if (e.h) { y = 8; for (const [k, o] of this.objects) if ((k === 'me' || k[0] === 's') && Math.hypot(o.position.x - e.x, o.position.z - e.z) < 90) y = Math.max(0.3, o.position.y + 4); } // on the deck of a ship, or on the back of a submarine
+    this.tracers.lands(e.x, y, e.z, e.h ? 'hit' : e.y !== undefined ? 'land' : 'sea');
+  }
   // One of its close-in guns: a stream of tracer that follows the missile
   warGuard(e) { this.streams.push({ i: e.i, n: e.n, m: e.m, at: new THREE.Vector3(e.x, e.y, e.z), v: null, t: 0, hold: {} }); }
   // Ten rockets against a torpedo: the launcher swings round, they leave one after the other and come down spread out
