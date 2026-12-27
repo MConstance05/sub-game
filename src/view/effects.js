@@ -247,10 +247,12 @@ export function createEffects(scene, terrain) {
     live.push({ t: 0, time, step: (t) => { if (l.userData.owner !== mine) return; l.intensity = power * (1 - t) ** 2; if (flare) shared.uFlare.value.w = flare * (1 - t) ** 1.5; }, end: () => { if (l.userData.owner !== mine) return; l.intensity = 0; if (flare) shared.uFlare.value.w = 0; } });
   }
 
+  let thrown = null; // what draws the body of a big column (fireballs.js)
   function column(x, z, k) { // water thrown up by a shallow blast
+    thrown?.(x, z, k); const drop = thrown && k > 0.35 ? 0.42 : 1; // round it only loose drops are left to do
     for (let i = 0; i < 520 * k; i++) { // jets of white water, highest in the middle, falling back as rain
       const a = Math.random() * 6.28, q = Math.random(), r = q * 10 * k, s = rand(1, 9) * (0.3 + q);
-      emit('spray', x + Math.cos(a) * r, 0, z + Math.sin(a) * r, Math.cos(a) * s, rand(10, 58) * Math.sqrt(k) * (1 - 0.72 * q), Math.sin(a) * s, rand(1.2, 4.5) * k, rand(2.5, 6.5), 1.6, 0.6);
+      emit('spray', x + Math.cos(a) * r, 0, z + Math.sin(a) * r, Math.cos(a) * s, rand(10, 58 - 26 * (drop < 1)) * Math.sqrt(k) * (1 - 0.72 * q), Math.sin(a) * s, rand(1.2, 4.5) * k * drop, rand(2.5, 6.5) * (drop < 1 ? 0.62 : 1), 1.6, 0.6);
     }
     for (let i = 0; i < 60 * k; i++) { const h = Math.random(); emit('mist', x + rand(-5, 5) * k, h * 16 * k, z + rand(-5, 5) * k, rand(-3, 3), (8 + h * 26) * Math.sqrt(k), rand(-3, 3), rand(4, 8) * k, rand(2.5, 5.5), 1.9, 0.42); } // hanging mist
     foamPatch(x, z, 26 * k, 60);
@@ -281,7 +283,7 @@ export function createEffects(scene, terrain) {
   }
 
   return {
-    emit, burst, foamPatch, flash,
+    emit, burst, foamPatch, flash, set onColumn(f) { thrown = f; },
     cloudAt: (x, y, z, age) => cloud.start(x, y, z, age), warm: (renderer, camera) => cloud.warm(renderer, camera),
     // Everything within r metres is gone: the cavity of a deep blast has swallowed it
     swallow(x, y, z, r) { for (let i = 0; i < MAX; i++) if (Math.hypot(pos.getX(i) - x, pos.getY(i) - y, pos.getZ(i) - z) < r) info.setY(i, 0.001); whole = true; count = Math.max(count, 1); if (first < 0) first = 0; },
