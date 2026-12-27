@@ -365,8 +365,13 @@ export const JET = {
   sam: { count: 5, every: 30, range: 1500, near: 300 }, ciws: { from: 700, busy: 1.4, chance: 0.16, harm: [30, 60] }, // what a destroyer has against jets
   bots: { from: 150, every: [70, 170], nuke: 0.12 }, // the computer's captains: from when on, how often they think of it, and how often it carries nuclear bombs
 };
-// Holding at periscope depth raises a mast and downloads rough enemy positions
-export const SATELLITE = { time: 8, cooldown: 45, error: 230, shown: 20, spotRange: 1200, depth: 60 };
+// Holding at periscope depth raises a mast and, every `time` seconds that it stays up, downloads rough enemy positions, of those within half the width of the battle area
+export const SATELLITE = { time: 60, error: 230, shown: 20, depth: 60 };
+export const reportRange = () => WORLD.battleRadius;
+// From how far submarines see each other's hull on the surface (shallower than `awash`), or a raised mast. On a small map never from more than `most` of the way
+// from its middle to its edge. The lookouts of a destroyer stand higher and see further
+export const SIGHT = { awash: 9, hull: 1100, mast: 600, most: 0.5, lookout: { hull: 2600, mast: 1200 } };
+export const sightOf = (range) => Math.min(range, WORLD.battleRadius * SIGHT.most);
 export const DAMAGE_CONTROL = { cooldown: 60, duration: 4 };
 export const BLOW = { cooldown: 60, duration: 16 };
 // Emergency dive: the ballast tanks are flooded and the boat sinks at `rate` m/s, whatever its speed, until it is `depth` metres down. It stops
