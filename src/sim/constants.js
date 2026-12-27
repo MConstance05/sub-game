@@ -319,7 +319,7 @@ export const JET = {
   hp: { jet: 100, heli: 90, plane: 170 },
   gun: { rounds: 180, rate: 60, speed: 1050, life: 0.95, spread: 0.0035, harm: 19, sub: 0.2, ship: 0.12 }, // three seconds of fire. harm: two rounds on an aircraft; sub and ship: on a hull of 100
   radar: { range: 2200, near: 260, cone: 1, speed: 460, boost: 330, turn: 1.7, life: 9, fuse: 9 },
-  sky: { range: 2200, cone: 0.8 }, // a radar missile sent up at the orbital ship: from how far, and how near the nose has to point at it
+  sky: { range: 2200, cone: 0.8, close: 400, shallow: 50 }, // a radar missile sent up at the orbital ship: from how far, and how near the nose has to point at it. close, shallow: the computer only does it for a boat this near to a scan, or no deeper than this
   heat: { count: 2, range: 950, near: 70, cone: 1.3, speed: 420, boost: 420, turn: 2.7, life: 5, fuse: 8 },
   ship: { range: 3200, near: 350, cone: 1.2, speed: 205, boost: 90, turn: 0.9, life: 24, skim: 7, awash: 6, sub: 48 }, // skim: metres above the sea; sub: harm to a boat on the surface
   bomb: { fall: 150, blast: 34, sub: 82, deep: 24, reach: 1.25 }, // fall: its fastest, downwards; blast: metres; deep: how far down it does harm; reach: how far it can steer, beside where it would fall by itself

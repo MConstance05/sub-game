@@ -55,6 +55,10 @@ test('from too far away, or pointed elsewhere, it does not go', () => {
 test('left alone the jet climbs to the ship, fires, keeps two for aircraft and comes down again', () => {
   const o = set({ load: 'air' }); o.still = true; let top = 0; o.run(160, () => { const q = o.jet; if (!q.dead) top = Math.max(top, q.y); }); const n = o.has('jetFired').length; assert.ok(n >= 1 && n <= 2, `${n} fired`); assert.ok(top > 800 && top < JET.ceiling + 90, `${top}`); assert.ok(o.jet.main >= 2); assert.ok(o.jet.y < 700, `back down at ${o.jet.y}`);
 });
+test('left alone it leaves the ship be while its boat is deep and far from the scans, and goes for it when a scan comes near', () => {
+  const go = (y, near) => { const o = set({ load: 'air' }), hold = o.hold; o.still = true; o.hold = () => { hold(); const s = o.g.subs.get('a'); s.y = s.orderY = y; s.x = near ? 300 : 2600; s.z = near ? 200 : 2600; }; o.run(120); return o.has('jetFired').length; };
+  assert.equal(go(-200, false), 0, 'deep and far away'); assert.ok(go(-200, true) > 0, 'deep, under the scans'); assert.ok(go(-40, false) > 0, 'near the surface');
+});
 test('the engines are at full power most of the way up, and their loss is what stops the climb', () => {
   assert.equal(enginePower(0), 1); assert.equal(enginePower(1000), 1); assert.ok(enginePower(1300) > 0.3 && enginePower(1300) < 0.7); assert.equal(enginePower(JET.ceiling), 0); assert.equal(JET.ceiling, 1500);
   const o = set({ orbital: false, load: 'bomb' }), q = { ...o.jet, x: 0, y: 300, z: 900, hdg: 0, pitch: 0, roll: 0, v: 200, state: 'on', left: 200, pilot: {} }; let top = 0, at1000 = 0, last = 0; for (let i = 0; i < 30 * 40; i++) { steer(o.g, q, i / 200, 1.1, JET.fast, DT); top = Math.max(top, q.y); if (q.y < 1050) at1000 = q.v; last = q.y; }

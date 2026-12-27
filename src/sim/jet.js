@@ -7,7 +7,7 @@ import { linked, transmit, down, fromAir } from './air.js';
 import { leaveStick, flownBy, seesFrom } from './pilot.js';
 import { hitShip, shipAt, afloat, inShip, build } from './shipwreck.js';
 import { identify } from './traffic.js';
-import { eyeOf, riseFrom, rise } from './orbital.js';
+import { eyeOf, riseFrom, rise, nearPass } from './orbital.js';
 
 const J = JET, G = 9.8, r0 = Math.round, r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000;
 const far3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -120,7 +120,7 @@ function look(g, q) {
   const hunts = q.w === 'radar' ? q.main > 0 : false, canAir = hunts || q.heat > 0 || q.rounds > 30, reach = hunts ? Infinity : q.main > 0 ? 900 : 1600;
   const flying = canAir ? air.map((o) => [far3(o, q) - (o.kind === 'jet' ? 500 : 0), o]).filter(([, o]) => far3(o, q) < reach).sort((a, b) => a[0] - b[0])[0]?.[1] : null;
   if (flying) { q.goal = { at: flying, air: true }; return; }
-  if (upThere(g, q)) { q.goal = { at: g.orbital, sky: true }; return; }
+  if (upThere(g, q) && inDanger(g, q)) { q.goal = { at: g.orbital, sky: true, main: q.main }; return; }
   const below = q.main > 0 && q.w !== 'radar' ? [...boatFoes(g, q).filter((o) => (q.w === 'ship' || q.w === 'sdb' ? -o.y <= J.ship.awash : true)), ...shipFoes(g, q)].filter(near).filter((o) => q.w !== 'nuke' || nukeOk(g, q, o)) : [];
   below.sort((a, b) => (a === q.mark ? -1e4 : 0) - (b === q.mark ? -1e4 : 0) + flat(a, q) - flat(b, q));
   if (below[0]) q.goal = { at: below[0] }; else q.goal = null;
@@ -139,12 +139,14 @@ function dogfight(g, q, o, dt) {
   if (q.wait > 0 || q.shoot || chased(g, q, o)) return;
   if (d < J.heat.range * 0.8 && canHit(g, q, 'heat', o)) release(g, q, 'heat', o); else if (q.w === 'radar' && canHit(g, q, 'radar', o)) release(g, q, 'main', o);
 }
-// The orbital ship, with a radar missile. By itself the jet goes for it only while its light works, one missile at a time, and keeps two for aircraft
+// The orbital ship, with a radar missile. By itself the jet goes for it only while its light works and its own boat is in danger from it, one missile at a time, and keeps two for aircraft
 const skyward = (g, q) => { const o = g.orbital; if (!o || o.wreck || q.w !== 'radar') return null; const e = eyeOf(o); return { d: far3(e, q), off: offNose(q, e), e }; };
 const reachesShip = (a) => !!a && a.d < J.sky.range && a.off < J.sky.cone;
 const upThere = (g, q) => g.orbital && !g.orbital.wreck && !g.orbital.blind && q.w === 'radar' && q.main > 2 && q.left > 20 && !chased(g, q, g.orbital) && Math.hypot(g.orbital.x - q.cx, g.orbital.z - q.cz) < J.patrol + 900;
+// Its boat is near the surface, or near to where the ship searches now or next. Asked again after each missile
+const inDanger = (g, q) => { const s = g.subs.get(q.owner), o = g.orbital; return !!s?.alive && (-s.y <= J.sky.shallow || [o.pass, o.ahead].some((p) => Number.isFinite(p?.x) && nearPass(p, s.x, s.z) < J.sky.close)); };
 function climbAtShip(g, q, dt) {
-  const a = skyward(g, q); if (!a || !upThere(g, q)) { q.goal = null; return; } const { e } = a, d = flat(e, q), near = Math.hypot(d, e.y - q.y) < J.sky.range * 0.93;
+  const a = skyward(g, q); if (!a || !upThere(g, q) || q.main < q.goal.main) { q.goal = null; return; } const { e } = a, d = flat(e, q), near = Math.hypot(d, e.y - q.y) < J.sky.range * 0.93;
   if (q.wide > g.time) { steer(g, q, q.hdg, -0.1, J.quick, dt); return; } // down again, for another try
   if (near && q.y > J.ceiling - 130) { q.wide = g.time + 4; return; }
   steer(g, q, bearingTo(q.x, q.z, e.x, e.z), d < 1250 ? Math.min(1.15, Math.atan2(e.y - q.y, d)) : clamp((900 - q.y) / 400, -0.2, 0.5), J.quick, dt); if (q.wait <= 0 && !q.shoot && near && reachesShip(a)) release(g, q, 'main', g.orbital);
