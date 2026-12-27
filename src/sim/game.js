@@ -6,6 +6,7 @@ import {
   QUIET, ROCKETS, WIRE, TRAFFIC, NEEDLE, ARRAY, LISTEN, LOADS, RACKS, fitRacks, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
 } from './constants.js';
 import { startTraffic, moveTraffic, identify, shipAt, shipSeen, afloat, trafficHeard } from './traffic.js';
+import { pilotInput, flownBy, spotted } from './pilot.js';
 import { airKit, airAction, moveAir, blastAir, nukeAir, airSeen, fireSam } from './air.js';
 import { hitShip, wreckShip, waveHit, toShip } from './shipwreck.js';
 import { warHears, warArms } from './warship.js';
@@ -185,6 +186,7 @@ export class Game {
   input(id, m) {
     const s = this.subs.get(id);
     if (!s || !s.alive) return;
+    pilotInput(this, s, m);
     if (s.ship) { bridgeInput(this, s, m); return; }
     if (Number.isInteger(m.thr)) s.thr = clamp(m.thr, 0, THROTTLES.length - 1);
     if (Number.isFinite(m.rud)) s.rudCmd = clamp(m.rud, -1, 1);
@@ -1574,6 +1576,7 @@ export class Game {
         const sight = -s.y < 9 ? 2200 : this.mastUp(s) ? SATELLITE.spotRange : 0;
         const seenOnSurface = d < sight && !this.terrain.lineBlocked(v.x, 12, v.z, s.x, 12, s.z);
         const near = this.sureOf(s), always = d < Math.min(near, COVER.close) || (d < near && !this.terrain.lineBlocked(v.x, v.y, v.z, s.x, s.y, s.z));
+        if (spotted(this, v, s)) c.until = Math.max(c.until, this.time + 2.5);
         if (always || s.exposed > 0 || (s.sky > 0 && this.mastUp(v)) || (s.flare > 0 && d < ANTI.heard) || seenOnSurface) c.until = Math.max(c.until, this.time + 2.5);
         if (c.until > this.time) { c.level = 2; c.solved = 1; c.heard = { x: s.x, y: s.y, z: s.z, at: this.time }; } else if (d < r) {
           this.workOut(v, c, s, d, r, dt);
@@ -1632,7 +1635,8 @@ export class Game {
     }
     if (!all) for (const c of me.lures?.values() ?? []) if (c.on) contacts.push(this.heardAs(c));
     if (!all) contacts.push(...trafficHeard(this, id));
-    const near = (o, range) => all || o.owner === id || Math.hypot(o.x - me.x, o.y - me.y, o.z - me.z) < range;
+    const up = !all && flownBy(this, id), under = (o, range) => !!up && o.y > -15 && Math.hypot(o.x - up.x, o.z - up.z) < range; // from the helicopter you fly
+    const near = (o, range) => all || o.owner === id || under(o, range) || Math.hypot(o.x - me.x, o.y - me.y, o.z - me.z) < range;
     const inbound = (m) => { const t = me ? this.threat(me, m) : null; return t === null ? {} : { in: r1(t) }; }; // seconds, for a missile coming down on you
     const torpRange = me?.sys.sonar > 0 ? 700 : 1500, air = airSeen(this, id, all);
     return {
@@ -1650,7 +1654,7 @@ export class Game {
         i: d.id, o: d.owner === id ? 1 : 0, x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.hdg), p: r3(d.pitch), f: d.age < SCAN.launch ? 0 : 1, age: r2(d.age),
         ...(d.owner === id ? { bat: Math.ceil(d.left), q: d.lure ? 1 : 0, ...(d.lure ? { thr: d.thr, v: r1(d.v), oy: r1(d.orderY) } : {}), idle: d.manual || d.goal || d.lure ? 0 : 1, ...(d.goal ? { to: [Math.round(d.goal.x), Math.round(d.goal.z)] } : {}), ...(d.route.length ? { way: d.route.map((p) => [Math.round(p.x), Math.round(p.z)]) } : {}) } : {}),
       })),
-      tr: this.traffic.filter((q) => all || (q.captain && this.sameSide(id, q.cid)) || Math.hypot(q.x - me.x, q.z - me.z) < (q.kind === 'ship' ? (q.y < -40 ? 900 : 2800) : q.shown.get(id) > this.time ? 2600 : q.y > -6 ? 1500 : 800)).map((q) => ({ i: q.id, k: q.kind === 'ship' ? 1 : 0, x: r1(q.x), y: r1(q.y), z: r1(q.z), h: r3(q.hdg), p: r3(q.pitch), v: r1(q.v), ...(q.kind === 'ship' ? shipSeen(q) : { s: q.calls ? 1 : 0, c: q.pod, ...(q.shown.get(id) > this.time ? { pl: 1 } : {}) }), ...(me && q.known.has(id) ? { n: 1 } : {}), ...(q.captain && (all || q.cid === id || q.known.has(id)) ? { cp: q.cid, ...(q.cid !== id && this.sameSide(id, q.cid) ? { fr: 1 } : {}) } : {}) })),
+      tr: this.traffic.filter((q) => all || under(q, q.kind === 'ship' ? 2800 : 1200) || (q.captain && this.sameSide(id, q.cid)) || Math.hypot(q.x - me.x, q.z - me.z) < (q.kind === 'ship' ? (q.y < -40 ? 900 : 2800) : q.shown.get(id) > this.time ? 2600 : q.y > -6 ? 1500 : 800)).map((q) => ({ i: q.id, k: q.kind === 'ship' ? 1 : 0, x: r1(q.x), y: r1(q.y), z: r1(q.z), h: r3(q.hdg), p: r3(q.pitch), v: r1(q.v), ...(q.kind === 'ship' ? shipSeen(q) : { s: q.calls ? 1 : 0, c: q.pod, ...(q.shown.get(id) > this.time ? { pl: 1 } : {}) }), ...(me && q.known.has(id) ? { n: 1 } : {}), ...(q.captain && (all || q.cid === id || q.known.has(id)) ? { cp: q.cid, ...(q.cid !== id && this.sameSide(id, q.cid) ? { fr: 1 } : {}) } : {}) })),
       // Weapons still waiting in their tubes are left out of all of these
       mn: this.mines.flatMap((m) => {
         if (m.hold > 0) return [];

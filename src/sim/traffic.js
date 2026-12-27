@@ -3,6 +3,7 @@
 // captain has seen one or found it with a ping, it is marked for what it is. Practice captains take no notice of them.
 import { whole, afloat, flood, build, shipSeen, shipAt } from './shipwreck.js';
 import { addWarship, sailWarship } from './warship.js';
+import { flownBy, seesFrom } from './pilot.js';
 import { TRAFFIC, WARSHIP, WORLD, SUB, clamp, wrapAngle, bearingTo, seaRoom } from './constants.js';
 
 const between = (g, [a, b]) => a + (b - a) * g.random();
@@ -117,6 +118,7 @@ function listen(g, v) {
 }
 function sees(g, v, q, d) {
   if (d < TRAFFIC.seen + (q.kind === 'ship' ? TRAFFIC.ship.length / 2 : 0) && !g.terrain.lineBlocked(v.x, v.y, v.z, q.x, Math.min(q.y, -4), q.z)) return true;
+  if (afloat(q) && !v.target) { const h = flownBy(g, v.id); if (h && seesFrom(g, h, q, TRAFFIC.ship.mast)) return true; }
   return afloat(q) && g.mastUp(v) && d < TRAFFIC.ship.mast && !g.terrain.lineBlocked(v.x, 12, v.z, q.x, 12, q.z);
 }
 export function identify(g, id, q) {
