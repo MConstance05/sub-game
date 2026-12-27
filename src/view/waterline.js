@@ -46,6 +46,16 @@ export function createWaterline(renderer) {
   let copy = null, last = null, wet = 0, adapt = 0;
   const seat = new THREE.Vector3(), corner = (sx, sy) => u.uLine.value.x + sx * u.uLine.value.y + sy * u.uLine.value.z - (sx < 0 ? u.uWave.value.x : u.uWave.value.z);
 
+  // Each half of a split picture is drawn only as far as it can be seen. The line at which the glass meets the sea, as a height from 0 to 1: lowest and
+  // highest across the screen, or null where the camera hangs too far over to say
+  function band() {
+    const { x: mid, y: side, z: tall } = u.uLine.value, w = u.uWave.value; if (tall < 0.2) return null;
+    const at = [(w.x - mid + side) / tall, (w.y - mid) / tall, (w.z - mid - side) / tall], ripple = 0.11 / tall; // the small ripples of the shader above
+    return [(Math.min(...at) - ripple) * 0.5 + 0.5, (Math.max(...at) + ripple) * 0.5 + 0.5];
+  }
+  const only = (from, to) => { renderer.getSize(size); const a = Math.floor(Math.max(0, from) * size.y), b = Math.ceil(Math.min(1, to) * size.y); renderer.setScissor(0, a, size.x, Math.max(1, b - a)); renderer.setScissorTest(true); };
+  const BENT = 0.06, SEEN_BENT = 0.3; // how far away, in heights of the screen, the wet glass can bend the picture, and the wall of a hollow under water
+
   function grab() {
     renderer.getDrawingBufferSize(size);
     if (!copy || copy.image.width !== size.x || copy.image.height !== size.y) { copy?.dispose(); copy = new THREE.FramebufferTexture(size.x, size.y); copy.minFilter = copy.magFilter = THREE.LinearFilter; u.uAir.value = copy; }
@@ -81,8 +91,11 @@ export function createWaterline(renderer) {
         grab();
       } else {
         seat.copy(c);
+        const line = band();
+        if (line) only(line[0] - BENT, 1);
         c.y = Math.max(seat.y, sea + 0.5); light(false); renderer.render(world, camera); grab();
-        c.y = Math.min(seat.y, sea - 0.5); light(true); renderer.render(world, camera);
+        if (line) only(0, line[1] + (shared.uDeeps.value > 0 ? SEEN_BENT : 0.01));
+        c.y = Math.min(seat.y, sea - 0.5); light(true); renderer.render(world, camera); renderer.setScissorTest(false);
         c.copy(seat); camera.updateMatrixWorld();
       }
       u.uSplit.value = split ? 1 : 0; u.uWet.value = wet; u.uAdapt.value = adapt;

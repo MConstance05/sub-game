@@ -1,7 +1,7 @@
 // One round of play. Pure simulation: no sockets and no clocks, so it can be tested directly.
 // Clients only ever receive what their own sonar has earned (see snapshotFor).
 import {
-  WORLD, ORBITAL, SAM, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, HYPER, ANTI, DECOY, PING, ICBM, PLAN, COVER, PRINT, SCAN, MINE, SATELLITE, reportRange, SIGHT, sightOf, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEM_REPAIR, SYSTEMS, systemsAt, crushDepthOf, nuclearDamage, tideDamage, DEEPNUKE, deepDamage, DEEPWAVE, deepWaveAt, shipWaveDamage, surfacesAfter, surfaceShare, TIDE, tideAt, ROUND, sweepsOf, PRACTICE,
+  WORLD, ORBITAL, SAM, SUB, THROTTLES, TORPEDO, KILL_CAM, MISSILE, HYPER, ANTI, DECOY, PING, ICBM, PLAN, COVER, PRINT, SCAN, MINE, SATELLITE, SIGHT, sightOf, DAMAGE_CONTROL, BLOW, PLUNGE, SYSTEM_REPAIR, SYSTEMS, systemsAt, crushDepthOf, nuclearDamage, tideDamage, DEEPNUKE, deepDamage, DEEPWAVE, deepWaveAt, shipWaveDamage, surfacesAfter, surfaceShare, TIDE, tideAt, ROUND, sweepsOf, PRACTICE,
   noiseLevel, clamp, wrapAngle, bearingTo,
   QUIET, ROCKETS, WIRE, TRAFFIC, NEEDLE, NUKETORP, nukeTorpDamage, ARRAY, LISTEN, LOADS, RACKS, fitRacks, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
 } from './constants.js';
@@ -1052,7 +1052,7 @@ export class Game {
     s.sat = 0;
     let n = 0;
     for (const o of this.subs.values()) {
-      if (o === s || !o.alive || Math.hypot(o.x - s.x, o.z - s.z) > reportRange() || (o.quietOn && o.quiet === 1 && -o.y > QUIET.unseen)) continue;
+      if (o === s || !o.alive || (o.quietOn && o.quiet === 1 && -o.y > QUIET.unseen)) continue;
       const a = this.random() * Math.PI * 2, q = Math.sqrt(this.random()) * SATELLITE.error * 0.9;
       // A snapshot of where they were. It never says who they are or how deep.
       this.contact(s.id, o.id).sat = { x: o.x + Math.sin(a) * q, z: o.z + Math.cos(a) * q, until: this.time + SATELLITE.shown };

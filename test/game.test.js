@@ -330,17 +330,14 @@ test('periscope depth earns a rough satellite report every minute, and diving st
   assert.equal(g.snapshotFor('a').c.length, 1, 'a whole minute after coming back up');
 });
 
-test('a satellite report reaches half the width of the map, whatever its size', () => {
+test('a satellite report covers the whole map, whatever its size', () => {
   try {
-    for (const map of ['small', 'medium', 'large']) for (const [part, found] of [[0.95, 1], [1.05, 0]]) {
+    for (const map of ['small', 'medium', 'large']) {
       Object.assign(WORLD, MAPS[map].world);
-      const { g, a, b } = duel({ distance: WORLD.battleRadius * part });
-      a.z = b.z = 0; a.x = -WORLD.battleRadius * 0.6; b.x = a.x + WORLD.battleRadius * part;
-      a.y = a.orderY = -16; b.y = b.orderY = -200;
-      const log = []; const emit = g.emit.bind(g); g.emit = (e, to) => { log.push(e); emit(e, to); };
+      const { g, a, b } = duel(), rim = WORLD.battleRadius * 0.95;
+      Object.assign(a, { x: -rim, z: 0, y: -16, orderY: -16 }); Object.assign(b, { x: rim, z: 0, y: -200, orderY: -200 });
       run(g, 61);
-      assert.equal(!!g.contact('a', 'b').sat, !!found, `${map} ${part}`);
-      assert.equal(log.find((e) => e.e === 'satellite').n, found);
+      assert.ok(g.contact('a', 'b').sat, map);
     }
   } finally { Object.assign(WORLD, MAPS.medium.world); }
 });

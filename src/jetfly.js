@@ -3,6 +3,7 @@
 import { JET, KNOT, clamp, wrapAngle, bearingTo } from './sim/constants.js';
 import { KINDS, isBomb, dropAt, lead, offNose, enginePower } from './sim/jetaim.js';
 import { eyeOf } from './sim/orbital.js';
+import { PIECES } from './sim/jetparts.js';
 
 const THROUGH = ['Digit3', 'Digit6', 'Digit0', 'KeyK', 'KeyR', 'KeyT', 'KeyX', 'KeyM', 'KeyZ', 'KeyO', 'KeyJ']; // these still go to your boat
 const BUSY = ['Digit4', 'Digit5', 'Digit7', 'Digit8', 'Digit9', 'Tab', 'KeyH', 'KeyI', 'KeyP'], FONT = '"Barlow Condensed", "Arial Narrow", sans-serif', ICE = '#9fd8ff', RED = '#ff9384', WHITE = '#eef7f8', MINT = '#7fe3c4', AMBER = '#ffc452';
@@ -13,6 +14,8 @@ export const LOADS = [ // in the order of KINDS: name, what it carries, the weap
 export const JETWHY = {
   link: ['Contact with your jet lost', 'Its pilot flies on alone', 'bad'], time: ['Your jet is out of fuel', 'It is leaving the area', ''], idle: ['Your jet\'s pilot has taken over', 'Nobody was flying it', ''],
 };
+const NAMES = { ail: 'aileron', flap: 'flap', stab: 'tailplane', rudder: 'rudder' };
+export const partName = (p) => (p.startsWith('eng') ? `${p.endsWith('L') ? 'Left' : 'Right'} engine` : `${p.endsWith('L') ? 'Left' : 'Right'} ${NAMES[p.slice(0, -1)]}`);
 const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 export function createJetFlight({ act, refuse, sound, stage, hud, play, interp, helm, leaveOthers, trigger }) {
@@ -79,8 +82,8 @@ export function createJetFlight({ act, refuse, sound, stage, hud, play, interp, 
       line('rgba(255,255,255,0.9)', () => { for (const e of [-1, 1]) { g.moveTo(cx + e * 6, cy); g.lineTo(cx + e * 20, cy); g.moveTo(cx, cy + e * 6); g.lineTo(cx, cy + e * 13); } });
       const c = Math.cos(q.p); stage.project(q.x + Math.sin(q.h) * c * 700, q.y + Math.sin(q.p) * 700, q.z - Math.cos(q.h) * c * 700, p); if (p.on) line(MINT, () => { g.arc(p.x, p.y, 9, 0, 7); g.moveTo(p.x + 1.5, p.y); g.arc(p.x, p.y, 1.5, 0, 7); });
       const side = Math.min(210, W * 0.2), t = Math.max(0, q.left), big = (n, unit, x, e, col = WHITE) => { g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,14,20,0.6)'; g.textAlign = e < 0 ? 'right' : 'left'; for (const [str, font, y, tint] of [[n, `600 26px ${FONT}`, cy - 6, col], [unit, `500 14px ${FONT}`, cy + 14, '#b9ccd3']]) { g.font = font; g.strokeText(str, x, y); g.fillStyle = tint; g.fillText(str, x, y); } line('rgba(127,227,196,0.85)', () => { g.moveTo(x - e * 4, cy - 24); g.lineTo(x - e * 10, cy - 24); g.lineTo(x - e * 10, cy + 24); g.lineTo(x - e * 4, cy + 24); }); };
-      big(Math.round(q.v / KNOT), q.bu > 0.5 ? 'knots · afterburner' : 'knots', cx - side, -1); big(Math.round(q.y), 'm up', cx + side, 1); const low = q.bu > 0.5, under = (str, y, e, col) => { g.font = `500 14px ${FONT}`; g.textAlign = e < 0 ? 'right' : 'left'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,14,20,0.7)'; g.strokeText(str, cx + e * side, y); g.fillStyle = col; g.fillText(str, cx + e * side, y); };
-      under(`${mmss(t)} of fuel`, cy + 38, -1, t < 30 ? RED : low ? AMBER : WHITE); if (low) under(`burning ${JET.thirst} times as fast`, cy + 55, -1, AMBER); let row = 38; const more = (str, col) => { under(str, cy + row, 1, col); row += 17; }; if (q.hp < 100) more(`${q.hp}% intact`, q.hp < 45 ? RED : WHITE); if (q.jm) more('Jamming radar', MINT); const power = enginePower(q.y); if (power < 0.97) more(power < 0.12 ? 'Engines at their limit' : `Thin air · ${Math.round(power * 20) * 5}% engine power`, power < 0.5 ? RED : AMBER);
+      big(Math.round(q.v / KNOT), `${q.v > JET.mach * 0.85 ? `knots · Mach ${(q.v / JET.mach).toFixed(2)}` : 'knots'}${q.bu > 0.5 ? ' · afterburner' : ''}`, cx - side, -1); big(Math.round(q.y), 'm up', cx + side, 1); const low = q.bu > 0.5, under = (str, y, e, col) => { g.font = `500 14px ${FONT}`; g.textAlign = e < 0 ? 'right' : 'left'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,14,20,0.7)'; g.strokeText(str, cx + e * side, y); g.fillStyle = col; g.fillText(str, cx + e * side, y); };
+      under(`${mmss(t)} of fuel`, cy + 38, -1, t < 30 ? RED : low ? AMBER : WHITE); if (low) under(`burning ${JET.thirst} times as fast`, cy + 55, -1, AMBER); let row = 38; const more = (str, col) => { under(str, cy + row, 1, col); row += 17; }; if (q.hp < 100) more(`${q.hp}% intact`, q.hp < 45 ? RED : WHITE); if (q.jm) more('Jamming radar', MINT); if (q.pw) for (const [i, e] of q.pw.entries()) if (e < 100) more(`${i ? 'Right' : 'Left'} engine ${e ? `${e}%` : 'dead'}`, e ? AMBER : RED); const gone = PIECES.filter((_, i) => (q.lo ?? 0) & (1 << i)); if (gone.length > 2) more(`${gone.length} control surfaces gone`, RED); else for (const k of gone) more(`${partName(k)} gone`, RED); if (q.tu < 97) more(`Turns at ${q.tu}%`, q.tu < 60 ? RED : AMBER); const power = enginePower(q.y); if (power < 0.97) more(power < 0.12 ? 'Engines at their limit' : `Thin air · ${Math.round(power * 20) * 5}% engine power`, power < 0.5 ? RED : AMBER);
       const corners = (o, col, r = 16) => line(col, () => { for (const x of [-1, 1]) for (const y of [-1, 1]) { g.moveTo(o.x + x * r, o.y + y * (r - 7)); g.lineTo(o.x + x * r, o.y + y * r); g.lineTo(o.x + x * (r - 7), o.y + y * r); } });
       // Aircraft: what the missiles would go for, and up close the point to put the ring on for the gun
       const air = prey(q, s, 'heat'), pick = w === 'radar' && q.mw > 0 ? prey(q, s, 'radar') : null; let said = false;

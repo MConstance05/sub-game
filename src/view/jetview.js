@@ -1,4 +1,5 @@
-// The fighter jet: its model, moving parts, afterburners, and the white vapour that tears off the wings in a hard turn.
+// The fighter jet: its model, moving parts, engines, the white vapour that tears off the wings in a hard turn, the cone of cloud near the speed of
+// sound, and what it looks like when it has been shot at.
 // Nose at -z, up +y, true size. Every jet shares its shapes, textures and programs with the others.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -7,10 +8,13 @@ import { glows } from './glow.js';
 import file from '../assets/jet.glb?url';
 
 let model = null, noise = null;
-const X = new THREE.Vector3(1, 0, 0), Q = new THREE.Quaternion();
+const clamp = THREE.MathUtils.clamp, X = new THREE.Vector3(1, 0, 0), Q = new THREE.Quaternion();
 export async function loadJet(url = file) {
   const { scene } = await new GLTFLoader().loadAsync(url); model = scene.getObjectByName('jet') ?? scene;
   model.traverse((o) => { if (o.isMesh) for (const k of ['map', 'roughnessMap']) if (o.material[k]) o.material[k].anisotropy = k === 'map' ? 16 : 4; });
+  // Where every point is while nothing has moved. The paint, the heat and the holes go by that, so that they stay on a part when it turns
+  model.updateMatrixWorld(true); const M = new THREE.Matrix4(), v = new THREE.Vector3(), out = model.matrixWorld.clone().invert();
+  model.traverse((o) => { if (!o.isMesh) return; M.multiplyMatrices(out, o.matrixWorld); const p = o.geometry.attributes.position, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(M).toArray(a, i * 3); o.geometry.setAttribute('aIn', new THREE.BufferAttribute(a, 3)); });
   return model;
 }
 export const jetReady = () => !!model;
@@ -28,44 +32,85 @@ function clouds() { // a small block of soft noise that repeats, for the vapour 
   const t = new THREE.Data3DTexture(d, n, n, n); t.format = THREE.RedFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t;
 }
 
-// The flames light up the tail from behind: a glow along both jets of fire, worked out for each point of the skin
-function skinned(src, u) {
-  const m = throughWater(new THREE.MeshStandardMaterial({ map: src.map, color: src.color, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap, aoMap: src.aoMap ?? src.roughnessMap, roughness: src.roughness, metalness: src.metalness }));
+// Where bullets have gone in: the same places for everyone, as the snapshot only says how many. [x, y, z, how wide], and what they went through: 0 a
+// wing or tailplane, right through, 1 the back of the body, where they leave a black pit, 2 a fin, right through
+const HOLES = [
+  [[2.95, 0.12, 2.35, 0.13], [4.35, 0.1, 3.7, 0.2], [3.55, 0.11, 4.5, 0.1], [5.35, 0.09, 4.05, 0.12], [2.75, 0.12, 3.85, 0.22], [4.6, 0.1, 2.75, 0.09], [3.8, 0.11, 2.9, 0.16], [5.0, 0.09, 5.05, 0.14]].map((h) => [...h, 0]),
+  [[0.55, 0.5, 1.6, 0.13], [-0.95, 0.4, 2.9, 0.17], [0.2, 0.5, 3.7, 0.11], [1.3, 0.35, 0.3, 0.12], [-0.45, 0.5, 4.7, 0.19], [-1.5, 0.3, 1.3, 0.1], [0.9, 0.4, 5.1, 0.13], [-0.2, 0.6, -0.6, 0.11]].map((h) => [...h, 1]),
+  [[-2.9, 0.02, 7.7, 0.14, 0], [2.15, 1.1, 6.3, 0.15, 2], [3.3, 0.02, 8.0, 0.11, 0], [-2.35, 1.6, 6.9, 0.12, 2], [2.75, 0.02, 7.3, 0.1, 0], [-2.0, 0.8, 6.0, 0.1, 2], [-3.5, 0.02, 8.2, 0.12, 0], [2.4, 1.9, 7.0, 0.13, 2]],
+];
+// Its parts that can be shot off, in the order of the bits in the snapshot. The way to its free edge, in its own axes, and how far the stump goes that stays
+const PARTS = ['ailL', 'ailR', 'flapL', 'flapR', 'stabL', 'stabR', 'rudderL', 'rudderR'], STUMP = { a: [0, 1, 0, 0.2], f: [0, 1, 0, 0.24], r: [0, 0, 1, 0.2], sL: [-1, 0, 0, 0.62], sR: [1, 0, 0, 0.62] };
+const HURT = `uniform vec4 uHoles[32], uTorn; uniform float uKinds[32]; uniform int uHoleN; uniform vec2 uSoot;
+  void hurt(inout vec3 c) {
+    float soot = 0.0, bare = 0.0, n = texture(uNoise, vIn * vec3(0.9, 0.9, 0.35)).r, f = texture(uNoise, vIn * vec3(2.6, 2.6, 1.6)).r;
+    if (uTorn.w > 0.0) { float l = dot(vPart, uTorn.xyz) + (f - 0.5) * 0.42 + (n - 0.5) * 0.2; if (l > uTorn.w) discard; bare = smoothstep(uTorn.w - 0.035, uTorn.w - 0.01, l) * 0.8; soot = smoothstep(uTorn.w - 0.45, uTorn.w, l) * 0.8; }
+    for (int i = 0; i < 32; i++) { if (i >= uHoleN) break; vec4 h = uHoles[i]; vec3 q = vIn - h.xyz; float kind = uKinds[i], id = float(i); if (kind > 1.5 ? abs(q.x) > 0.8 || vIn.y < 0.25 : abs(q.y) > 0.3) continue;
+      vec2 e = kind > 1.5 ? q.yz : q.xz; float a = atan(e.y, e.x), r = length(e) / (h.w * (0.40 + 1.05 * texture(uNoise, vec3(e / max(length(e), 1e-4) * 0.13, id * 0.171)).r + 0.30 * texture(uNoise, vec3(e / max(length(e), 1e-4) * 0.42, id * 0.37)).r)) + (texture(uNoise, vec3(e * 5.5, id * 0.23)).r - 0.5) * 0.9;
+      if (r < 1.0) { if (kind == 1.0) { c = vec3(0.006); return; } discard; }
+      bare = max(bare, smoothstep(1.30, 1.10, r) * (0.10 + 0.9 * f)); soot = max(soot, smoothstep(3.6, 1.0, r) * (0.35 + 0.9 * n)); if (e.y > 0.0) soot = max(soot, exp(-abs(e.x) / (h.w * (0.7 + 0.25 * e.y / h.w))) * exp(-e.y / (h.w * 7.0)) * (0.3 + 0.9 * f)); }
+    float side = vIn.x < 0.0 ? uSoot.x : uSoot.y; soot = max(soot, side * smoothstep(3.6, 6.4, vIn.z) * smoothstep(1.35, 0.35, abs(abs(vIn.x) - 0.7)) * clamp(0.25 + 1.5 * n, 0.0, 1.0));
+    c = mix(c, vec3(0.012, 0.011, 0.010), clamp(soot, 0.0, 1.0) * 0.9); c = mix(c, vec3(0.42, 0.43, 0.42), clamp(bare, 0.0, 1.0)); if (!gl_FrontFacing) c = vec3(0.018, 0.020, 0.018);
+  }`;
+// The flames light up the tail from behind: a glow along both jets of fire, worked out for each point of the skin. tear: this part has been shot off, and
+// only its stump is left
+function skinned(src, u, hurt = false, tear = null) {
+  const m = throughWater(new THREE.MeshStandardMaterial({ map: src.map, color: src.color, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap, aoMap: src.aoMap ?? src.roughnessMap, roughness: src.roughness, metalness: src.metalness, side: hurt ? THREE.DoubleSide : THREE.FrontSide }));
   const water = m.onBeforeCompile;
   m.onBeforeCompile = (s) => {
     water(s); Object.assign(s.uniforms, u);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform mat4 uJet; uniform float uBurn;')
+    if (hurt) { s.uniforms.uNoise = { value: noise }; s.uniforms.uTorn = { value: new THREE.Vector4(...(tear ?? [0, 0, 0, 0])) };
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aIn; varying vec3 vIn, vPart;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvIn = aIn; vPart = position;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler3D; varying vec3 vIn, vPart; uniform sampler3D uNoise;' + HURT).replace('#include <map_fragment>', '#include <map_fragment>\nhurt(diffuseColor.rgb);'); }
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform mat4 uJet; uniform vec2 uBurn;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        if (uBurn > 0.0) { vec3 p = (uJet * vec4(vSeaPos, 1.0)).xyz, n = normalize(mat3(uJet) * inverseTransformDirection(normal, viewMatrix)); float e = 0.0;
-          for (int i = 0; i < 2; i++) { vec3 q = vec3(i == 0 ? -0.655 : 0.655, 0.02, clamp(p.z + 0.8, 7.5, 11.0)), d = q - p; float r = length(d); e += max(dot(n, d) / r + 0.15, 0.0) / (0.5 + r * r) * smoothstep(5.2, 7.2, p.z); }
-          totalEmissiveRadiance += uBurn * e * (0.12 + diffuseColor.rgb) * vec3(3.4, 0.95, 0.16); }`);
+        if (uBurn.x + uBurn.y > 0.0) { vec3 p = (uJet * vec4(vSeaPos, 1.0)).xyz, n = normalize(mat3(uJet) * inverseTransformDirection(normal, viewMatrix)); float e = 0.0;
+          for (int i = 0; i < 2; i++) { vec3 q = vec3(i == 0 ? -0.655 : 0.655, 0.02, clamp(p.z + 0.8, 7.5, 11.0)), d = q - p; float r = length(d); e += (i == 0 ? uBurn.x : uBurn.y) * max(dot(n, d) / r + 0.15, 0.0) / (0.5 + r * r) * smoothstep(5.2, 7.2, p.z); }
+          totalEmissiveRadiance += e * (0.12 + diffuseColor.rgb) * vec3(3.4, 0.95, 0.16); }`);
   };
-  m.customProgramCacheKey = () => 'jetskin'; return m;
+  m.customProgramCacheKey = () => (hurt ? 'jethurt' : 'jetskin'); return m;
 }
-// The inside of the nozzles: yellow-white deep in, orange and mottled out at the lips
-const burning = (m) => { const water = m.onBeforeCompile; m.onBeforeCompile = (s) => { water(s); s.uniforms.uNoise = { value: noise };
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vIn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvIn = position;');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler3D; varying vec3 vIn; uniform sampler3D uNoise;').replace('#include <emissivemap_fragment>', `float far = smoothstep(6.15, 7.35, vIn.z), mott = texture(uNoise, vIn * vec3(0.55, 0.55, 0.30)).r * 0.6 + texture(uNoise, vIn * vec3(1.7, 1.7, 0.9)).r * 0.4;
-    totalEmissiveRadiance *= mix(vec3(1.0, 0.40, 0.045), vec3(0.95, 0.175, 0.0), clamp(far * 1.9 + (mott - 0.45) * 1.4, 0.0, 1.0)) * (0.35 + 1.3 * smoothstep(0.3, 0.7, mott));`); }; m.customProgramCacheKey = () => 'jetglow'; };
+// The engines from behind. Without afterburner there is no flame outside, but far down the pipe the fire behind the turbine shows: dull red at idle, orange
+// at full power, never quite still, and it lights the walls less and less towards the open end. The pipe is not modelled: `deep` works out for each point
+// of the plate at its mouth what would be seen through it, so it has real depth from every side. uHeat: how hot without the burner, uFire: the
+// burner, left and right
+const HOT = `precision highp sampler3D; varying vec3 vIn; uniform sampler3D uNoise; uniform mat4 uJet; uniform vec2 uHeat, uFire; uniform float uTime;
+  vec3 glowing(float t) { t = max(t, 0.0); return vec3(2.6 * pow(t, 1.6), 1.18 * pow(t, 2.3), 0.42 * pow(t, 4.2)); }`;
+const PIPE = `{ float L = step(vIn.x, 0.0), heat = mix(uHeat.y, uHeat.x, L), fire = mix(uFire.y, uFire.x, L); vec3 d = normalize(vIn - (uJet * vec4(cameraPosition, 1.0)).xyz), q = vec3(vIn.x - mix(0.655, -0.655, L), vIn.y - 0.04, 0.0);
+    float D = 2.0, tx = ((d.x > 0.0 ? 0.48 : -0.48) - q.x) / d.x, ty = ((d.y > 0.0 ? 0.46 : -0.46) - q.y) / d.y, tz = D / max(-d.z, 1e-3), t = min(tz, min(tx, ty)); vec3 h = q + d * t; float down = clamp(-h.z / D, 0.0, 1.0), T;
+    float lick = textureLod(uNoise, vec3(h.xy * 0.75 + L * 0.37, uTime * 0.9), 0.0).r * 0.6 + textureLod(uNoise, vec3(h.xy * 2.1 + 0.4, uTime * 2.3 + L), 0.0).r * 0.4; lick = smoothstep(0.30, 0.70, lick);
+    if (t == tz) { float r = length(h.xy) / 0.46, a = atan(h.y, h.x), cone = smoothstep(0.36, 0.30, r), bars = max(smoothstep(0.045, 0.02, abs(r - 0.56)), smoothstep(0.045, 0.02, abs(r - 0.82))); bars = max(bars, smoothstep(0.10, 0.04, abs(sin(a * 6.0)) * r) * step(0.33, r) * step(r, 0.84)); // the cone behind the turbine, and the rings that hold the burner's flame
+      T = heat * (0.42 + 0.85 * lick) * (1.0 - 0.55 * bars) * (1.0 - 0.50 * cone) * mix(1.0, 0.45, smoothstep(0.92, 1.1, r)) + fire * (0.85 + 0.5 * lick - 0.25 * bars); }
+    else { float w = t == tx ? h.y : h.x, run = textureLod(uNoise, vec3(w * 0.8 + L, t == tx ? 0.2 : 0.7, h.z * 0.22 - uTime * 1.6), 0.0).r, seam = smoothstep(0.03, 0.0, abs(fract(-h.z * 2.5) - 0.5) - 0.44);
+      T = (heat * (0.10 + 0.62 * down * down) + fire * (0.55 + 0.5 * down)) * (0.55 + 0.95 * smoothstep(0.3, 0.7, run)) * (0.75 + 0.25 * seam); }
+    totalEmissiveRadiance = glowing(T); }`;
+// The insides of the flaps: scorched metal that catches the light of the fire
+const LIPS = `{ float L = step(vIn.x, 0.0), heat = mix(uHeat.y, uHeat.x, L), fire = mix(uFire.y, uFire.x, L), out_ = max(vIn.z - 6.0, 0.0), run = textureLod(uNoise, vec3(vIn.x * 0.9, vIn.y * 0.7 + L, vIn.z * 0.25 - uTime * 1.6), 0.0).r, mott = textureLod(uNoise, vIn * vec3(1.7, 1.7, 0.5), 0.0).r;
+    totalEmissiveRadiance = glowing((heat * 0.46 * exp(-out_ * 1.9) + fire * (0.30 + 0.62 * exp(-out_ * 1.1))) * (0.62 + 0.80 * smoothstep(0.3, 0.7, run)) * (0.75 + 0.5 * mott)); }`;
+const burning = (m, u) => { const water = m.onBeforeCompile, pipe = m.name === 'throat'; m.onBeforeCompile = (s) => { water(s); Object.assign(s.uniforms, u, { uNoise: { value: noise } });
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aIn; varying vec3 vIn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvIn = aIn;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HOT).replace('#include <map_fragment>', pipe ? '' : 'diffuseColor.rgb = vec3(0.085, 0.072, 0.062) * (0.35 + 1.2 * texture(uNoise, vec3(vIn.x * 1.8, 0.6, vIn.z * 0.16)).r);').replace('#include <emissivemap_fragment>', pipe ? PIPE : LIPS); }; m.customProgramCacheKey = () => (pipe ? 'jetpipe' : 'jetlips'); };
 // The nozzle flaps: scorched copper where they leave the body, then streaked grey metal, near black underneath
-const scorched = (m) => { const water = m.onBeforeCompile; m.onBeforeCompile = (s) => { water(s); s.uniforms.uNoise = { value: noise };
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vIn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvIn = position;');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler3D; varying vec3 vIn; uniform sampler3D uNoise;').replace('#include <map_fragment>', `float zig = abs(fract(vIn.x * 2.6) - 0.5) * 0.16, along = vIn.z + zig, soot = texture(uNoise, vec3(vIn.x * 1.6, 0.3, vIn.z * 0.16)).r;
+const scorched = (m, u) => { const water = m.onBeforeCompile; m.onBeforeCompile = (s) => { water(s); Object.assign(s.uniforms, u, { uNoise: { value: noise } });
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aIn; varying vec3 vIn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvIn = aIn;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HOT).replace('#include <map_fragment>', `float zig = abs(fract(vIn.x * 2.6) - 0.5) * 0.16, along = vIn.z + zig, soot = texture(uNoise, vec3(vIn.x * 1.6, 0.3, vIn.z * 0.16)).r;
     vec3 metal = mix(vec3(0.105, 0.062, 0.042), vec3(0.125, 0.120, 0.112), smoothstep(6.46, 6.50, along)); metal = mix(metal, vec3(0.07, 0.066, 0.062), smoothstep(6.74, 6.78, along) * (1.0 - smoothstep(6.90, 6.94, along)) * 0.5);
-    diffuseColor.rgb = metal * (0.45 + 1.1 * soot) * mix(1.0, 0.55, smoothstep(6.95, 7.35, vIn.z)) * (vIn.y < 0.0 ? 0.42 : 1.0);`); }; m.customProgramCacheKey = () => 'jetburnt'; };
+    diffuseColor.rgb = metal * (0.45 + 1.1 * soot) * mix(1.0, 0.55, smoothstep(6.95, 7.35, vIn.z)) * (vIn.y < 0.0 ? 0.42 : 1.0);`).replace('#include <emissivemap_fragment>', `if (vIn.z > 5.9 && abs(abs(vIn.x) - 0.655) < 0.475 && abs(normalize(cross(dFdx(vIn), dFdy(vIn))).x) > 0.8) ${LIPS}`); }; m.customProgramCacheKey = () => 'jetburnt'; };
 const MARCH = `varying vec3 vP; varying vec3 vC; void main() { vP = position; vC = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const BOX = `precision highp sampler3D; varying vec3 vP; varying vec3 vC; uniform vec3 uA, uB; uniform sampler3D uNoise; uniform float uTime, uK, uSeed, uDim;
   float hash(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
   vec2 span(vec3 o, vec3 d) { vec3 a = (uA - o) / d, b = (uB - o) / d, l = min(a, b), h = max(a, b); return vec2(max(max(l.x, l.y), max(l.z, 0.0)), min(h.x, min(h.y, h.z))); }`;
-const FLAME = BOX + `
+// uDry: a short soft tongue inside the flaps at full power without the burner, with none of the bright knots
+const FLAME = BOX + `uniform float uDry, uOpen, uLip;
   void main() {
     vec3 d = normalize(vP - vC), sum = vec3(0.0); vec2 s = span(vC, d); if (s.y <= s.x) discard;
-    float L = uB.z * (0.45 + 0.55 * uK), st = (s.y - s.x) / 26.0, t = s.x + st * hash(gl_FragCoord.xy);
+    float L = uB.z * (0.45 + 0.55 * max(uK, uDry)), st = (s.y - s.x) / 26.0, t = s.x + st * hash(gl_FragCoord.xy);
+    float lt = (uLip - vC.z) / d.z; vec2 way = abs(vC.xy + d.xy * lt); bool shut = way.x > 0.52 || way.y > 0.175 + (uOpen - 0.88) * 1.46; // what is still between the flaps shows only through their opening
     for (int i = 0; i < 26; i++, t += st) {
-      vec3 p = vC + d * t; float z = p.z / L; if (z > 1.0 || z < 0.0) continue;
+      vec3 p = vC + d * t; float z = p.z / L; if (z > 1.0 || z < 0.0) continue; if (p.z < uLip && (shut || lt > t)) continue;
       float n = textureLod(uNoise, vec3(p.x * 0.55 + uSeed, p.y * 0.55, p.z * 0.16 - uTime * 3.1), 0.0).r - 0.5, n2 = textureLod(uNoise, vec3(p.x * 1.7, p.y * 1.7 + uSeed, p.z * 0.5 - uTime * 7.0), 0.0).r - 0.5;
-      vec2 q = p.xy + vec2(n, n2) * 0.34 * z; float w = mix(0.47, 0.34, smoothstep(0.0, 0.5, z)) + 0.10 * z, h = mix(0.25, 0.33, smoothstep(0.0, 0.3, z)) + 0.08 * z;
-      float r = length(vec2(q.x / w, q.y / h)), cell = p.z / 1.32 - 0.12, k = 0.5 + 0.5 * cos(6.2832 * cell), pinch = mix(1.0, 0.74, k * (1.0 - z));
+      vec2 q = p.xy + vec2(n, n2) * mix(0.34, 0.22, uDry) * z; float w = mix(0.47, 0.34, smoothstep(0.0, 0.5, z)) + 0.10 * z, h = mix(0.25, 0.33, smoothstep(0.0, 0.3, z)) + 0.08 * z; h *= uOpen;
+      float r = length(vec2(q.x / w, q.y / h)), cell = p.z / 1.32 - 0.12, k = mix(0.5 + 0.5 * cos(6.2832 * cell), 0.35, uDry), pinch = mix(1.0, 0.74, k * (1.0 - z));
       float body = exp(-pow(r / 0.92, 4.0) * 1.6), core = exp(-pow(r / (0.62 * pinch + 0.08), 2.0) * 1.4) * mix(0.30, 1.0, pow(k, 1.6)), fade = pow(1.0 - z, 1.5) * smoothstep(0.0, 0.015, z);
       vec3 rim = mix(vec3(1.0, 0.36, 0.10), vec3(0.42, 0.20, 0.50), smoothstep(0.05, 0.62, z)), hot = mix(mix(vec3(1.0, 0.36, 0.05), vec3(1.0, 0.80, 0.42), smoothstep(0.15, 0.8, uK)), vec3(1.0, 0.52, 0.56), smoothstep(0.08, 0.6, z));
       sum += st * fade * (rim * body * (0.85 + n2) * 0.95 + hot * core * (1.0 + n * 0.8) * 7.5 * exp(-z * 1.6));
@@ -92,14 +137,35 @@ const VAPOUR = BOX + `uniform vec3 uSun, uLit, uShade;
     float d = shape * 0.86 + (n - 0.5) * 3.1 - 0.18; d = clamp(d, 0.0, 1.0); return d * (0.35 + 0.65 * d) * smoothstep(0.02, 0.35, shape); }
   void main() {
     vec3 d = normalize(vP - vC); vec2 s = span(vC, d); if (s.y <= s.x) discard; float st = (s.y - s.x) / 30.0, t = s.x + st * hash(gl_FragCoord.xy), clear = 1.0; vec3 c = vec3(0.0);
-    for (int i = 0; i < 30; i++, t += st) { vec3 p = vC + d * t; float a = thick(p); if (a <= 0.004) continue; float sh = exp(-(thick(p + uSun * 0.25) + thick(p + uSun * 0.7)) * 1.9), o = 1.0 - exp(-a * st * 3.6); c += clear * o * mix(uShade, uLit, sh); clear *= 1.0 - o; if (clear < 0.03) break; }
+    for (int i = 0; i < 30; i++, t += st) { vec3 p = vC + d * t; float a = thick(p); if (a <= 0.004) continue; float sh = exp(-(thick(p + uSun * 0.25) + thick(p + uSun * 0.7)) * 1.9), o = 1.0 - exp(-a * st * 2.5); c += clear * o * mix(uShade, uLit, sh); clear *= 1.0 - o; if (clear < 0.03) break; }
     if (clear > 0.995) discard; gl_FragColor = vec4(c, 1.0 - clear);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
+// Near the speed of sound the damp air round the jet turns to cloud: a wide cone from the front of the wing to just behind it, cut off sharply there by the
+// shock. The jet itself hides what is behind it: worked out for a round body and a flat wing, as the cloud is drawn over the whole jet
+const CONE = BOX + `uniform vec3 uSun, uLit, uShade; const float W = 7.6;
+  float N(vec3 q) { return textureLod(uNoise, q, 0.0).r; }
+  float thick(vec3 p) {
+    vec3 s = vec3(p.x * 0.86, p.y * 1.12 - 0.15, p.z - 1.7) / W; float r = length(s.xy), k = clamp((s.z + 0.60) / 1.10, 0.0, 1.0), edge = 0.09 + 0.86 * pow(k, 0.80); vec2 way = s.xy / max(r, 0.05);
+    float streak = N(vec3(way * 0.55, p.z * 0.018 - uTime * 2.6) + uSeed) - 0.5, rag = N(vec3(way * 1.9, p.z * 0.05 - uTime * 5.0)) - 0.5, fine = N(vec3(p.xy * 0.22, p.z * 0.10 - uTime * 9.0)) - 0.5;
+    float in_ = (edge - r + 0.12 * streak * k + 0.06 * fine) / 0.24, back = 0.46 + 0.10 * streak + 0.07 * rag - 0.10 * r;
+    float skin = smoothstep(-0.02, 0.22, in_) * (0.10 + 0.90 * exp(-max(in_ - 0.2, 0.0) * 2.0)), cut = smoothstep(back + 0.05, back - 0.05, s.z) * smoothstep(0.02, 0.30, k);
+    return skin * cut * (0.02 + 0.30 * k * k) * smoothstep(0.05, 0.95, 0.40 + 2.1 * streak + 1.3 * rag + 0.7 * fine + 0.10 * uK); }
+  void main() {
+    vec3 d = normalize(vP - vC); vec2 s = span(vC, d);
+    vec2 R = vec2(1.0 / 1.75, 1.0 / 0.72), o2 = vC.xy * R, d2 = d.xy * R; float A = dot(d2, d2), B = dot(o2, d2), Q = B * B - A * (dot(o2, o2) - 1.0); if (Q > 0.0) { float h = (-B - sqrt(Q)) / A, z = vC.z + d.z * h; if (h > 0.0 && z > -5.5 && z < 7.2) s.y = min(s.y, h); }
+    float h = (0.12 - vC.y) / d.y; vec3 w = vC + d * h; float o = max(abs(w.x) - 2.1, 0.0); if (h > 0.0 && o < 4.6 && w.z > o * 0.87 - 0.95 && w.z < 6.28 - 0.28 * o) s.y = min(s.y, h);
+    if (s.y <= s.x) discard; float st = (s.y - s.x) / 26.0, t = s.x + st * hash(gl_FragCoord.xy), clear = 1.0; vec3 c = vec3(0.0);
+    for (int i = 0; i < 26; i++, t += st) { vec3 p = vC + d * t; float a = thick(p); if (a <= 0.004) continue; float sh = exp(-(thick(p + uSun * 0.8) + thick(p + uSun * 2.0)) * 4.5), e = 1.0 - exp(-a * st * uK * 1.7); c += clear * e * mix(uShade, uLit, sh); clear *= 1.0 - e; if (clear < 0.03) break; }
+    if (clear > 0.995) discard; float cover = 1.0 - clear; gl_FragColor = vec4(c / cover * 1.12, cover); // its own colour goes to the screen's scale first, or thin cloud comes out glaring white
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    gl_FragColor.rgb *= cover;
+  }`;
 let boxes = null;
 const box = (a, b) => { const g = new THREE.BoxGeometry(b[0] - a[0], b[1] - a[1], b[2] - a[2]); g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); return g; };
-const FL = [[-1.0, -0.9, 0], [1.0, 0.9, 11.5]], VA = [[1.15, 0.10, -3.9], [6.5, 1.75, 8.2]];
+const FL = [[-1.0, -0.9, 0], [1.0, 0.9, 11.5]], VA = [[1.15, 0.10, -3.9], [6.5, 1.75, 8.2]], CO = [[-8.8, -6.6, -3.0], [8.8, 7.0, 6.6]];
 
 export const jetLight = { sun: new THREE.Vector3(0.3, 0.8, 0.4), lit: new THREE.Color(0.60, 0.63, 0.69), shade: new THREE.Color(0.20, 0.25, 0.33) }; // the day's light on the vapour
 
@@ -110,40 +176,65 @@ const CARGO = { air: 'radar', ship: 'ship', bomb: 'bomb', sdb: 'sdb', nuke: 'nuk
 // arm(kind): a new copy of a weapon at its true size, or nothing. Without it the bays are empty
 export function jetView(arm = null) {
   if (!model) return null;
-  noise ??= clouds(); boxes ??= { flame: box(...FL), right: box(...VA), left: box([-VA[1][0], VA[0][1], VA[0][2]], [-VA[0][0], VA[1][1], VA[1][2]]) };
+  noise ??= clouds(); boxes ??= { flame: box(...FL), cone: box(...CO), right: box(...VA), left: box([-VA[1][0], VA[0][1], VA[0][2]], [-VA[0][0], VA[1][1], VA[1][2]]) };
   const g = new THREE.Group(), o = model.clone(), part = {}, point = {}, details = [], own = []; g.rotation.order = 'YXZ'; g.add(o);
-  const u = { uJet: { value: new THREE.Matrix4() }, uBurn: { value: 0 } }, mats = new Map();
+  const u = { uJet: { value: new THREE.Matrix4() }, uBurn: { value: new THREE.Vector2() }, uHeat: { value: new THREE.Vector2() }, uFire: { value: new THREE.Vector2() }, uTime: { value: 0 }, uHoles: { value: Array.from({ length: 32 }, () => new THREE.Vector4()) }, uKinds: { value: new Float32Array(32) }, uHoleN: { value: 0 }, uSoot: { value: new THREE.Vector2() } }, mats = new Map();
   const dress = (m) => {
-    if (!mats.has(m)) { let n; if (m.name === 'skin') n = skinned(m, u); else { n = m.clone(); throughWater(n); if (m.name === 'glow' || m.name === 'throat') { n.color.setScalar(0.02); n.emissive.setRGB(1, 1, 1); burning(n); glows(n); } if (m.name === 'burnt' || m.name === 'tile') scorched(n); if (m.name === 'gold') { n.transparent = true; n.opacity = 0.68; n.color.multiplyScalar(0.62); n.envMapIntensity = 2.4; } } n.name = m.name; mats.set(m, n); own.push(n); }
+    if (!mats.has(m)) { let n; if (m.name === 'skin') n = skinned(m, u); else { n = m.clone(); throughWater(n); if (m.name === 'glow' || m.name === 'throat') { n.color.setScalar(0.02); n.emissive.setRGB(0, 0, 0); n.roughness = 0.95; n.envMapIntensity = 0.3; n.name = m.name; burning(n, u); glows(n); } if (m.name === 'burnt' || m.name === 'tile') scorched(n, u); if (m.name === 'gold') { n.transparent = true; n.opacity = 0.68; n.color.multiplyScalar(0.62); n.envMapIntensity = 2.4; } } n.name = m.name; mats.set(m, n); own.push(n); }
     return mats.get(m);
   };
   o.traverse((c) => {
     if (c.name.startsWith('p_')) point[c.name.slice(2)] = c; else if (c.name && c !== o) { part[c.name] = c; c.userData = { base: c.quaternion.clone() }; }
     if (c.isMesh) { c.material = dress(c.material); if (c.material.transparent) c.renderOrder = 5.5; /* after the sea (5), which would cover it */ if (!['skin', 'gold', 'burnt', 'glow', 'throat', 'tile'].includes(c.material.name)) details.push(c); }
   });
-  const glow = own.find((m) => m.name === 'glow'), throat = own.find((m) => m.name === 'throat');
   const volume = (geo, [a, b], frag, more, blend, order) => {
     const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: MARCH, fragmentShader: frag, uniforms: { uA: { value: new THREE.Vector3(...a) }, uB: { value: new THREE.Vector3(...b) }, uNoise: { value: noise }, uTime: { value: 0 }, uK: { value: 0 }, uDim: { value: 0.12 }, uSeed: { value: Math.random() }, ...more }, transparent: true, depthWrite: false, side: THREE.FrontSide, ...blend }));
     m.renderOrder = order; m.visible = false; own.push(m.material); g.add(m); return m;
   };
   const add = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }, over = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
-  const flames = ['L', 'R'].map((s) => { const f = volume(boxes.flame, FL, FLAME, {}, add, 6.2); f.position.copy(point['nozzle' + s].position); f.position.z = 7.0; glows(f.material); return f; });
+  const flames = ['L', 'R'].map((s) => { const f = volume(boxes.flame, FL, FLAME, { uDry: { value: 0 }, uOpen: { value: 1 }, uLip: { value: 0 } }, add, 6.2); f.position.copy(point['nozzle' + s].position); glows(f.material); return f; });
   const sun = { value: new THREE.Vector3() }, sky = { uSun: sun, uLit: { value: jetLight.lit }, uShade: { value: jetLight.shade } };
   const mist = [volume(boxes.right, VA, VAPOUR, sky, over, 6.15), volume(boxes.left, [[-VA[1][0], VA[0][1], VA[0][2]], [-VA[0][0], VA[1][1], VA[1][2]]], VAPOUR, sky, over, 6.15)];
+  const cone = volume(boxes.cone, CO, CONE, sky, over, 6.16);
+  let sore = null; const skin = [...mats.keys()].find((m) => m.name === 'skin');
+  const upright = ['L', 'R'].map((q) => (part['rudder' + q] && new THREE.Vector3(1, 0, 0).applyQuaternion(part['rudder' + q].userData.base).y < 0 ? -1 : 1)); // which way up the axis of each rudder is
   const turn = (n, a) => { const c = part[n]; if (c) c.quaternion.copy(c.userData.base).multiply(Q.setFromAxisAngle(X, a)); };
-  const now = { night: 0, burn: 0, bays: 0, side: 0, pitch: 0, roll: 0, yaw: 0, loadL: 0, loadR: 0 }; let time = Math.random() * 50;
+  const E = { night: 1, thrL: 3, thrR: 3, fireL: 5, fireR: 5, vecL: 7, vecR: 7, bays: 5, side: 7, pitch: 9, roll: 9, yaw: 9, brake: 6, loadL: 7, loadR: 7, cone: 6 }, now = Object.fromEntries(Object.keys(E).map((k) => [k, 0])); let time = Math.random() * 50, lost = 0, bad = '';
+  // night 0..1. thr, fire: engine power without the burner, and the burner, 0..1. vec: the nozzles, 1 is all the way up, which lifts the nose. pitch, roll, yaw: what
+  // the control surfaces are asked for, -1..1: nose up, right wing down, nose right. brake: 0..1. load: vapour over the wings. cone: the cloud near the speed of sound.
+  // dead: engines that have stopped, 1 left, 2 right. lost: bits, see PARTS. holes: how many, [left wing, right wing, body, tail]. Whatever has an L and an R can be given once for both
   function set(s = {}, dt = 0.016) {
-    time += dt; const ease = (k, v, rate) => { now[k] += (v - now[k]) * Math.min(1, dt * rate); return now[k]; };
-    for (const [k, rate] of [['night', 1], ['burn', 5], ['bays', 5], ['side', 7], ['pitch', 9], ['roll', 9], ['yaw', 9], ['loadL', 7], ['loadR', 7]]) { const v = s[k] ?? (k[0] === 'l' ? s.load : undefined); if (v !== undefined) ease(k, v, rate); }
-    const { burn, bays, side, pitch, roll, yaw } = now, fire = Math.max(0, (burn - 0.3) / 0.7);
-    for (const [q, k] of [['L', 1], ['R', -1]]) { turn('stab' + q, -0.34 * pitch - 0.16 * roll * k); turn('flap' + q, -0.22 * roll * k + 0.10 * Math.max(0, pitch)); turn('ail' + q, 0.38 * roll * k); turn('rudder' + q, 0.4 * yaw); }
+    time += dt; for (const k in E) { const v = s[k] ?? (/[LR]$/.test(k) ? s[k.slice(0, -1)] : undefined); if (v !== undefined) now[k] += (v - now[k]) * Math.min(1, dt * E[k]); }
+    const { bays, side, pitch, roll, yaw, brake } = now, dead = s.dead ?? 0, stir = 0.012 * Math.sin(time * 9.1) * Math.sin(time * 5.3); // the computer that flies it never leaves them quite still
+    u.uTime.value = time % 1000;
+    for (const [i, [q, k]] of [['L', 1], ['R', -1]].entries()) {
+      turn('stab' + q, clamp(-0.40 * pitch + 0.20 * roll * k + stir, -0.5, 0.5)); turn('flap' + q, clamp(0.34 * roll * k + 0.16 * Math.max(0, pitch) + 0.42 * brake, -0.5, 0.6)); turn('ail' + q, clamp(0.46 * roll * k - 0.10 * Math.max(0, pitch) - 0.42 * brake, -0.55, 0.55));
+      turn('slat' + q, -0.06 - 0.34 * Math.max(0, pitch) - 0.08 * Math.abs(roll)); turn('rudder' + q, clamp(0.48 * yaw + 0.12 * roll - 0.42 * brake * k, -0.55, 0.55) * upright[i]);
+      // The engine: its flaps are wide open at idle, close as the power comes up and open again for the burner, and both turn together to point the jet of gas
+      const out = dead & (1 << i), thr = out ? 0 : now['thr' + q], fire = out ? 0 : now['fire' + q], vec = now['vec' + q], open = out ? 0.07 : 0.10 * (1 - thr) - 0.05 * thr + fire * 0.19, a = -0.31 * vec; turn('nozT' + q, a - open); turn('nozB' + q, a + open);
+      const t = time + i * 7.3, live = 1 + 0.07 * Math.sin(t * 23) * Math.sin(t * 13.7) + 0.05 * Math.sin(t * 41 + 2 * Math.sin(t * 6.1)), flick = 0.93 + 0.07 * Math.sin(t * 71) * Math.sin(t * 43), c = i ? 'y' : 'x'; // the fire is never quite steady
+      u.uHeat.value[c] = out ? 0 : (0.50 + 0.40 * thr) * live * Math.min(1, now['thr' + q] * 20 + 0.25); u.uFire.value[c] = fire * flick; u.uBurn.value[c] = fire * flick * (0.45 + 0.55 * now.night);
+      const f = flames[i], U = f.material.uniforms, dry = fire < 0.02, tongue = clamp((thr - 0.25) / 0.75, 0, 1), far = dry ? 0.25 : 1.0; f.visible = !!out || fire > 0.02 || tongue > 0.02; f.rotation.x = a; f.position.set(point['nozzle' + q].position.x, 0.03 - Math.sin(a) * far, 6.0 + Math.cos(a) * far);
+      U.uDry.value = dry ? 1 : 0; U.uLip.value = 1.46 - far; U.uOpen.value = 0.88 + open; U.uB.value.z = dry ? 1.7 + 0.5 * tongue : FL[1][2]; U.uK.value = out ? 0.42 * (0.72 + 0.28 * Math.sin(t * 17 + 3 * Math.sin(t * 5.3))) : dry ? 0.30 * tongue * live : fire * flick; U.uTime.value = time; if (out) U.uB.value.z = 4.4; U.uDim.value = out ? 0.13 + 0.10 * now.night : dry ? 0.11 + 0.09 * now.night : (0.19 + 0.29 * now.night) * (0.12 + 0.88 * fire * fire);
+    }
     for (const [n, k] of [['door', bays], ['side', side]]) for (const q of ['L', 'R']) for (const w of ['i', 'o']) turn(n + q + w, 1.62 * k * ((q === 'L') === (w === 'i') ? 1 : -1));
-    const flick = 0.93 + 0.07 * Math.sin(time * 71) * Math.sin(time * 43); u.uBurn.value = fire * flick * (0.45 + 0.55 * now.night); glow.emissiveIntensity = 0.02 + 0.5 * burn + 1.5 * fire * flick; throat.emissiveIntensity = 0.05 + 1.2 * burn + 3.8 * fire * flick;
-    for (const f of flames) { f.visible = fire > 0.01; f.material.uniforms.uK.value = fire * flick; f.material.uniforms.uTime.value = time; f.material.uniforms.uDim.value = (0.19 + 0.29 * now.night) * (0.12 + 0.88 * fire * fire); }
+    cone.visible = now.cone > 0.02; cone.material.uniforms.uK.value = now.cone; cone.material.uniforms.uTime.value = time;
+    if (s.lost !== undefined || s.holes || dead) damage(s.lost ?? 0, s.holes, dead);
     const wet = Math.max(now.loadL, now.loadR); mist.forEach((m, i) => { const k = i ? now.loadL : now.loadR; m.visible = k > 0.04; m.material.uniforms.uK.value = k; m.material.uniforms.uTime.value = time; });
     if (s.stores !== undefined) carry(s.stores, bays > 0.02, side > 0.02);
-    g.updateMatrixWorld(); u.uJet.value.copy(g.matrixWorld).invert(); if (wet > 0.04) sun.value.copy(jetLight.sun).transformDirection(u.uJet.value);
+    g.updateMatrixWorld(); u.uJet.value.copy(g.matrixWorld).invert(); if (wet > 0.04 || cone.visible) sun.value.copy(jetLight.sun).transformDirection(u.uJet.value);
   }
+  // From the first hit on, its skin is drawn with a costlier program that knows holes, soot and torn edges
+  function damage(bits, holes, dead) {
+    const key = `${bits} ${holes ?? ''} ${dead}`; if (key === bad || key === '0  0') return; bad = key;
+    if (!sore) { sore = skinned(skin, u, true); sore.name = 'skin'; own.push(sore); o.traverse((c) => { if (c.isMesh && c.material.name === 'skin') c.material = sore; }); }
+    let n = 0; for (const [i, count] of (holes ?? []).entries()) for (const h of HOLES[Math.max(0, i - 1)].slice(0, count)) { if (n >= 32) break; u.uHoles.value[n].set(i === 0 ? -h[0] : h[0], h[1], h[2], h[3]); u.uKinds.value[n++] = h[4]; }
+    u.uHoleN.value = n; u.uSoot.value.set(dead & 1 ? 1 : 0, dead & 2 ? 1 : 0);
+    for (const [i, name] of PARTS.entries()) if (bits & (1 << i) && !(lost & (1 << i)) && part[name]) { const m = skinned(skin, u, true, STUMP[name.startsWith('stab') ? 's' + name[4] : name[0]]); own.push(m); part[name].traverse((c) => { if (c.isMesh) c.material = m; }); }
+    lost |= bits;
+  }
+  // A part as it was, to be thrown clear when it is shot off. Ask before set() is told that it is gone
+  function shed(i) { const c = part[PARTS[i]]; if (!c || lost & (1 << i)) return null; const p = c.clone(); p.position.set(0, 0, 0); return { o: p, from: c }; }
   // What is still in the bays is hung there the first time a door opens, and goes one by one
   const racks = {}; let hung = null;
   function rack(kind) {
@@ -157,5 +248,5 @@ export function jetView(arm = null) {
     if (stores && (side || racks.heat)) rack('heat')?.forEach((w, i, l) => { w.visible = side && i >= l.length - stores.heat; });
   }
   set({}, 0);
-  return { g, part, point, set, details: { get visible() { return details[0].visible; }, set visible(v) { for (const d of details) d.visible = v; } }, dispose() { g.removeFromParent(); for (const m of own) m.dispose(); } };
+  return { g, part, point, set, shed, details: { get visible() { return details[0].visible; }, set visible(v) { for (const d of details) d.visible = v; } }, dispose() { g.removeFromParent(); for (const m of own) m.dispose(); } };
 }

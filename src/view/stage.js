@@ -11,7 +11,7 @@ import { hullPoint } from './hull.js';
 import { PODS, podAt, muzzle } from '../sim/pods.js';
 import { createSubmarine, createCanister, loadSubmarine, ARRAY_PORT } from './boat.js';
 import { SILOS, BUOYHATCH } from '../sim/ports.js';
-import { createTorpedo, createIcbm, createStage, createScrap } from './submarine.js';
+import { createTorpedo, createIcbm, createStage, createScrap, createScrapHeap } from './submarine.js';
 import { createPlumes } from './plumes.js';
 import { createFireballs } from './fireballs.js';
 import { flyHyper, createShocks, hyperView } from './hyper.js';
@@ -26,7 +26,7 @@ import { flyCamera } from './flycam.js';
 import { createPlane, createHeli, createBuoy, createLightTorpedo } from './aircraft.js';
 import { createShip, createWhale, createContainer } from './traffic.js';
 import { loadAirModels } from './airmodels.js';
-import { loadJets, drawJet, drawJetShot, drawJetBomb, jetHit } from './jets.js';
+import { loadJets, drawJet, drawJetShot, drawJetBomb, jetHit, jetMach } from './jets.js';
 import { createWarship, loadWarship, warshipReady } from './warship.js';
 import { createShipDebris } from './shipdebris.js';
 const SPOTS = WARSHIP.parts;
@@ -150,7 +150,6 @@ export class Stage {
     for (const w of this.wrecks) if (w.o) { this.scene.remove(w.o); w.o.userData.dispose(); }
     this.wrecks = []; this.breakup.clear(); this.torn?.clear(); this.doomed = null;
     for (const b of this.debris) this.scene.remove(b.o);
-    for (const b of this.scraps) this.scene.remove(b.o);
     for (const b of this.flotsam) this.scene.remove(b.o);
     this.flotsam = []; this.streams = []; this.volleys = []; this.bursts = [];
     for (const a of this.adrift) this.discard(a.o);
@@ -449,7 +448,7 @@ export class Stage {
   scatter(p, count, size, out, speed) {
     const j = (k) => (Math.random() - 0.5) * k;
     for (let i = 0; i < count; i++) {
-      const o = createScrap(); this.scene.add(o);
+      const o = createScrap();
       o.scale.set(size * (0.3 + Math.random()), size * (0.3 + Math.random()), size * 0.7);
       this.scraps.push({ o, x: p.x + j(3), y: p.y + j(3), z: p.z + j(3), vx: (out?.x ?? 0) * speed * Math.random() + j(speed), vy: (out?.y ?? 0) * speed * Math.random() + j(speed), vz: (out?.z ?? 0) * speed * Math.random() + j(speed), a: j(6), b: j(6), t: 0 });
     }
@@ -468,9 +467,9 @@ export class Stage {
       }
       if (Math.random() < dt * 3 && water) this.effects.emit('bubble', b.x, b.y, b.z, 0, 0, 0, 0.4, 2.5, 0.5, 0.5);
       if (b.t < 22 && b.y > this.terrain.heightAt(b.x, b.z)) return true;
-      this.scene.remove(b.o);
       return false;
     });
+    (this.scrapHeap ??= createScrapHeap(this.scene)).fill(this.scraps);
   }
 
   // The sea crushes the hull: it buckles, folds in within a third of a second, rebounds as a shock
@@ -642,6 +641,7 @@ export class Stage {
     });
   }
   jetHit(e) { jetHit(this, e); }
+  jetMach(e) { jetMach(this, e); }
   // The aircraft goes on while its flares leave it one after another
   flares(e) { const key = 'A' + e.i; this.torches.start(e, () => { const o = this.objects.get(key); return o && { x: o.position.x, y: o.position.y, z: o.position.z, h: -o.rotation.y, v: e.v }; }); }
   crash(e) {
@@ -664,7 +664,7 @@ export class Stage {
       b.o.position.set(b.x, b.y, b.z);
       if (b.wet) b.y = Math.min(b.y, -1.5);
       b.o.position.y = b.y; b.o.rotation.set(b.p + b.t * (b.wet ? 0.7 : 3.1), -b.h + b.t * (b.wet ? 0.3 : 0.7), 0);
-      b.o.scale.setScalar(b.big ? 1.15 : 1.25);
+      b.o.scale.setScalar(b.size ?? (b.big ? 1.15 : 1.25));
       if (!b.cold && b.t < 2.2 && Math.random() < dt * 40) this.effects.emit('smoke', b.x, b.y, b.z, 0, 0, 0, 0.8, 3, 2, 0.35);
       if (b.wet ? b.t < 14 && b.y > this.terrain.heightAt(b.x, b.z) : b.y > 0 && b.t < 30) return true;
       if (b.y <= 0 && !b.wet) { if (b.big) this.effects.splash(b.x, b.z); this.effects.burst('spray', 60, b.x, 0.5, b.z, 5, 1, 1.6, { up: 13, growth: 1, alpha: 0.6 }); this.effects.foamPatch(b.x, b.z, 4, 12); }

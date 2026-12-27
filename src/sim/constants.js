@@ -3,7 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 76;
+export const PROTOCOL = 77;
 // The day and night cycle, a match option: how long it takes, and when the sun goes down in every round. It is up again just before a round of ten minutes ends
 export const DAY = { cycle: 1200, sunset: 75 };
 
@@ -343,18 +343,19 @@ export const PILOT = {
   sees: 2000, mast: 500, // how far off it makes out a boat on the surface, and a mast
   grace: 1.5, idle: 2.5, // seconds without a link, and without a word from the player, before the crew takes over
 };
-export const SAM = { count: 8, cooldown: 4, depth: 60, range: 2400, rise: 45, speed: 340, boost: 260, turn: 2.4, life: 14, fuse: 9, warned: 260, restock: 20 };
+export const SAM = { count: 8, cooldown: 4, depth: 60, range: 2400, rise: 45, speed: 340, chase: 480, boost: 260, turn: 2.4, life: 14, fuse: 9, warned: 260, restock: 20 };
 // The fighter jet: one at a time for each player, for five minutes, and the next one five minutes after it is gone. It is stealthy, so its
-// weapons are all inside. Speeds in m/s; `load`: how hard it can turn, in g; `quick`: flat out, and `fast`: with the afterburner, which uses its fuel `thirst` times as fast; `patrol`: a circle with 3.5 times the area the helicopter hunts over
+// weapons are all inside. Speeds in m/s; `load`: how hard it can turn, in g; `quick`: flat out, and `fast`: with the afterburner, which uses its fuel `thirst` times as fast; `dash`: how fast the computer arrives; `mach`: the speed of sound; `patrol`: a circle 1.6 km across. `turn` and `load` are beyond a real jet's, for its nozzles point up and down
 export const JET = {
-  stay: 300, again: 300, patrol: 640, cruise: 160, quick: 195, fast: 240, thirst: 3, slow: 105, accel: 20, burn: 34, brake: 24, turn: 0.75, load: 9, rolls: 3.4, high: 300, floor: 30, ceiling: 1500, thin: 1100, over: 60, beyond: 0.45, // thin: from here up the engines lose power, until there is none to spare at the ceiling; beyond: how far past the battle area it may go, as a share of the way to the end of the map
+  stay: 300, again: 300, patrol: 800, cruise: 160, quick: 195, dash: 240, fast: 380, mach: 343, thirst: 3, slow: 105, accel: 24, burn: 42, brake: 28, turn: 1.1, load: 13, rolls: 4.2, high: 300, floor: 30, ceiling: 1500, thin: 1100, over: 60, beyond: 0.45, // thin: from here up the engines lose power, until there is none to spare at the ceiling; beyond: how far past the battle area it may go, as a share of the way to the end of the map
   sees: 2400, stealth: 1300, boats: 1500, mast: 600, shows: 4, // how far off it makes out aircraft, other jets, boats on the surface and masts
-  heard: 1900, bay: 0.45, // bay: seconds its doors take before anything leaves
-  hp: { jet: 100, heli: 90, plane: 170 },
+  heard: 1900, boom: 4500, bay: 0.45, // boom: how far off boats near the surface hear it when it is faster than sound; bay: seconds its doors take before anything leaves
+  hp: { jet: 130, heli: 90, plane: 170 },
+  wound: { engine: 0.5, wing: 0.17, piece: 0.32, missile: [70, 145], bits: 4 }, // what one hit of two rounds does to an engine or a wing, and how often it takes off the flap or tailplane it struck. missile: per cent of a whole jet that one takes, so that a sound jet gets home from some of them, and in how many places
   gun: { rounds: 180, rate: 60, speed: 1050, life: 0.95, spread: 0.0035, harm: 19, sub: 0.2, ship: 0.12 }, // three seconds of fire. harm: two rounds on an aircraft; sub and ship: on a hull of 100
-  radar: { range: 2200, near: 260, cone: 1, speed: 460, boost: 330, turn: 1.7, life: 9, fuse: 9 },
+  radar: { range: 2200, near: 260, cone: 1, speed: 540, boost: 360, turn: 1.9, life: 9, fuse: 9 },
   sky: { range: 2200, cone: 0.8, close: 400, shallow: 50 }, // a radar missile sent up at the orbital ship: from how far, and how near the nose has to point at it. close, shallow: the computer only does it for a boat this near to a scan, or no deeper than this
-  heat: { count: 2, range: 950, near: 70, cone: 1.3, speed: 420, boost: 420, turn: 2.7, life: 5, fuse: 8 },
+  heat: { count: 2, range: 950, near: 70, cone: 1.3, speed: 500, boost: 450, turn: 2.7, life: 5, fuse: 8 },
   ship: { range: 3200, near: 350, cone: 1.2, speed: 205, boost: 90, turn: 0.9, life: 24, skim: 7, awash: 6, sub: 48 }, // skim: metres above the sea; sub: harm to a boat on the surface
   bomb: { fall: 150, blast: 34, sub: 82, deep: 24, reach: 1.25 }, // fall: its fastest, downwards; blast: metres; deep: how far down it does harm; reach: how far it can steer, beside where it would fall by itself
   sdb: { fall: 48, blast: 13, sub: 17, deep: 10, reach: 1.3 },
@@ -365,9 +366,8 @@ export const JET = {
   sam: { count: 5, every: 30, range: 1500, near: 300 }, ciws: { from: 700, busy: 1.4, chance: 0.16, harm: [30, 60] }, // what a destroyer has against jets
   bots: { from: 150, every: [70, 170], nuke: 0.12 }, // the computer's captains: from when on, how often they think of it, and how often it carries nuclear bombs
 };
-// Holding at periscope depth raises a mast and, every `time` seconds that it stays up, downloads rough enemy positions, of those within half the width of the battle area
+// Holding at periscope depth raises a mast and, every `time` seconds that it stays up, downloads rough enemy positions, all over the map
 export const SATELLITE = { time: 60, error: 230, shown: 20, depth: 60 };
-export const reportRange = () => WORLD.battleRadius;
 // From how far submarines see each other's hull on the surface (shallower than `awash`), or a raised mast. On a small map never from more than `most` of the way
 // from its middle to its edge. The lookouts of a destroyer stand higher and see further
 export const SIGHT = { awash: 9, hull: 1100, mast: 600, most: 0.5, lookout: { hull: 2600, mast: 1200 } };

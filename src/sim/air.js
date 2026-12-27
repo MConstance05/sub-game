@@ -7,7 +7,7 @@ import { identify } from './traffic.js';
 import { drop, padOf, padHit } from './warship.js';
 import { hitShip } from './shipwreck.js';
 import { flown, flownBy, leaveStick, pilotAction, pilotSeen } from './pilot.js';
-import { jetAction, moveJet, moveJets, jetSeen, jetMe, jetArms, jetsAt, samTricked, captainJet } from './jet.js';
+import { jetAction, moveJet, moveJets, burst, jetSeen, jetMe, jetArms, jetsAt, samTricked, captainJet } from './jet.js';
 
 const r0 = Math.round, r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000;
 export const airKit = () => ({ buoys: BUOY.count, buoyCd: 0, buoyRestock: 0, awacs: AWACS.count, heliCd: 0, awacsRestock: 0, samCd: 0, samRestock: 0, jetCd: 0 });
@@ -272,7 +272,7 @@ export function fireSam(g, s, m = {}, auto = false) {
 function moveSam(g, m, dt) {
   const M = SAM; if (waits(m, g.subs.get(m.owner), dt)) return; m.t += dt;
   if (!m.air) { if (!rises(m, g.subs.get(m.owner), dt, M.rise, 5, LEAN) && m.y >= 0) { m.air = true; m.t = 0; m.v = 60; g.emit({ e: 'breach', x: r1(m.x), z: r1(m.z), s: 1 }); } return; }
-  m.v = Math.min(M.speed, m.v + M.boost * dt);
+  m.v = Math.min(m.target.kind === 'jet' ? M.chase : M.speed, m.v + M.boost * dt);
   const q = m.flare ?? m.target, d = Math.hypot(q.x - m.x, q.y - m.y, q.z - m.z), lead = Math.min(4, d / m.v);
   if (m.flare) { m.flare.y -= 9 * dt; } else if (m.target.dead || m.target.state === 'fall') { if (m.t > 1) { m.dead = true; g.emit({ e: 'boom', k: 'puff', x: r1(m.x), y: r1(m.y), z: r1(m.z) }); return; } }
   if (m.t > 0.35) {
@@ -286,9 +286,10 @@ function moveSam(g, m, dt) {
     g.emit({ e: 'flares', i: h.id, k: h.kind, v: r1(h.v), x: r1(h.x), y: r1(h.y), z: r1(h.z), h: r3(h.hdg) });
     if (fooled) { m.flare = { x: h.x - Math.sin(h.hdg) * 24 + Math.cos(h.hdg) * 26, y: h.y - 6, z: h.z + Math.cos(h.hdg) * 24 + Math.sin(h.hdg) * 26 }; g.emit({ e: 'samFooled', own: m.owner, k: h.kind }, [m.owner, h.owner]); return; }
   }
-  if (near < M.fuse + step * 0.6) {
+  if (near < M.fuse + (m.target.kind === 'jet' && !m.flare ? (m.v + q.v) * dt * 0.55 : step * 0.6)) {
     m.dead = true;
     if (m.flare) { g.emit({ e: 'boom', k: 'puff', x: r1(m.x), y: r1(m.y), z: r1(m.z) }); return; }
+    if (q.kind === 'jet') { burst(g, q, m.owner, 'sam', m.radar); return; }
     g.emit({ e: 'boom', k: 'intercept', x: r1(q.x), y: r1(q.y), z: r1(q.z), h: r3(q.hdg) }); down(g, m.target, m.owner, 'sam'); return;
   }
   if (m.t > M.life || g.terrain.heightAt(m.x, m.z) > m.y || (m.y < 0 && m.t > 1)) { m.dead = true; g.emit({ e: 'boom', k: 'puff', x: r1(m.x), y: Math.max(1, r1(m.y)), z: r1(m.z) }); g.emit({ e: 'samMiss' }, [m.owner]); }
