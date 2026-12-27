@@ -333,7 +333,7 @@ export function captainJet(g, s, me, dt) {
 // About a jet in sight: burner, gun, open doors and how hard it turns, and for its owner everything on board
 export function jetSeen(g, q, own) {
   const open = q.doors && g.time < q.doors.until;
-  return { bu: r1(q.burn), pl: r1(q.pull), ...(q.firing && { gu: 1 }), ...(open && { do: q.doors.side ? 2 : 1 }), ...(q.jamT > 0 && { jm: 1 }), ...(own && { cx: r0(q.cx), cz: r0(q.cz), sp: 1, ld: KINDS.indexOf(q.load), mw: q.main, hm: q.heat, rd: q.rounds, fl: q.flares, jc: Math.ceil(q.jamCd), hp: Math.max(1, Math.round(q.hp ?? 100)) }) };
+  return { bu: r1(q.burn), pl: r1(q.pull), ...(q.firing && { gu: 1 }), ...(open && { do: q.doors.side ? 2 : 1 }), ...(q.jamT > 0 && { jm: 1 }), ...((q.hp ?? 100) < 65 && { mh: 1 }), ...(own && { cx: r0(q.cx), cz: r0(q.cz), sp: 1, ld: KINDS.indexOf(q.load), mw: q.main, hm: q.heat, rd: q.rounds, fl: q.flares, jc: Math.ceil(q.jamCd), hp: Math.max(1, Math.round(q.hp ?? 100)) }) };
 }
 export function jetMe(g, s) {
   const q = ownJet(g, s.id), m = q && linked(g, s.id) ? after(g, q).sort((a, b) => far3(a, q) - far3(b, q)) : [];

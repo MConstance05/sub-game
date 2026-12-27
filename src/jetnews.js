@@ -1,0 +1,35 @@
+// What you see, hear and read when something happens to a fighter jet. True when the event was one of these
+import { JET } from './sim/constants.js';
+
+const NAME = { radar: 'a radar missile', heat: 'a heat seeker', ship: 'an anti-ship missile', bomb: 'a bomb', sdb: 'a small bomb', nuke: 'a nuclear bomb' };
+export function jetEvent(e, mine, { stage, sound, hud, refuse, who, meId, bearingText, why, latest }) {
+  const note = (text, where = 'ribbons', time = 4000, kind = '') => hud.note(text, where, time, kind), alive = !!latest?.me?.alive;
+  switch (e.e) {
+    case 'jetMoved': sound.report(); note('Jet moving to the new spot', 'ribbons', 3000, 'good'); return true;
+    case 'jetHeard': sound.alarm(0.4); note(`Jet overhead, bearing ${bearingText(e)}<small>Its bombs reach ${JET.bomb.deep} m down. Only a nuclear one goes deeper</small>`, 'ribbons', 5000, 'warn'); return true;
+    case 'jetNo': refuse(e.w === 'ship' ? 'No ship or surfaced submarine in reach ahead' : 'No enemy aircraft in reach ahead'); return true;
+    case 'jetFired': {
+      const p = sound.at(e.x, e.y, e.z, 2400); if (e.w === 'bomb' || e.w === 'sdb' || e.w === 'nuke') sound.thump(p); else sound.dart(p);
+      if (e.w === 'nuke' && !mine) { sound.alarm(0.9); note(`${who(e.own)}'s jet dropped a nuclear bomb<small>Dive below ${JET.nuke.deep} m or get away</small>`, 'ribbons', 7000, 'bad'); } else if (e.to === meId) { sound.alarm(0.9); note(`A jet fired ${NAME[e.w]} at you<small>Dive</small>`, 'ribbons', 4500, 'bad'); } else if (mine && !stage.fly) note(`Your jet ${/bomb/.test(NAME[e.w]) ? 'dropped' : 'fired'} ${NAME[e.w]}`, 'feed', 5000);
+      return true;
+    }
+    case 'jetHit': stage.jetHit(e); sound.airburst(sound.at(e.x, e.y, e.z, 1200), 0.3); return true;
+    case 'jetMiss': if (stage.fly?.ak === 2) note('Missile missed', 'ribbons', 2500, 'bad'); return true;
+    case 'jam': sound.report(); return true;
+    case 'aaShot': sound.dart(sound.at(e.x, e.y, e.z, 2400)); return true;
+    default:
+  }
+  if (e.k !== 'jet') return false;
+  switch (e.e) {
+    case 'called': if (mine) { sound.report(); note('Jet on its way<small>U flies it yourself</small>', 'ribbons', 4000, 'good'); } else if (alive) { sound.contact(); note(`Radio signal: ${who(e.own)} called a fighter jet. ${e.s ? `They are on the surface, bearing ${bearingText(e)}` : 'Their buoy is marked'}`, 'feed', 8000, 'warn'); } return true;
+    case 'flyOn': sound.report(); note('You have the jet<small>Keep your link: stay at periscope depth, or near your radio buoy</small>', 'ribbons', 4500, 'good'); return true;
+    case 'flyOff': { const w = why[e.why]; if (!w) return true; if (w[2] === 'bad') sound.denied(); else sound.report(); note(`${w[0]}<small>${w[1]}</small>`, 'ribbons', 5000, w[2]); return true; }
+    case 'onStation': sound.report(); note('Jet in position<small>U flies it yourself</small>', 'ribbons', 3500, 'good'); return true;
+    case 'leaving': note('Your jet is out of fuel and leaves the area', 'ribbons', 4000); return true;
+    case 'samFooled': note(mine ? `The jet's ${e.j ? 'jammer' : 'flares'} drew your missile away` : `${e.j ? 'Jammer' : 'Flares'} worked. Your jet dodged the missile`, 'ribbons', 3500, mine ? 'bad' : 'good'); return true;
+    case 'airDown':
+      if (mine) { sound.denied(); note(`Your jet was shot down<small>The next one takes ${JET.again / 60} minutes</small>`, 'ribbons', 5000, 'bad'); } else if (e.by === meId) { sound.good(); note('Fighter jet shot down', 'ribbons', 5000, 'good'); }
+      note(e.by ? `${who(e.by)} shot down ${mine ? 'your' : 'a'} jet` : 'A jet was shot down', 'feed', 8000); return true;
+    default: return false;
+  }
+}
