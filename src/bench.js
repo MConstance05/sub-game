@@ -16,10 +16,10 @@ export const breathe = () => new Promise((r) => { waiting.push(r); yields.port2.
 const seeded = (q) => () => { q = (q * 16807) % 2147483647; return q / 2147483647; };
 
 // Works the fight out beforehand: a list of [time, message] as the host would send them
-function script(game, show) {
+function script(game, show, map) {
   const strike = show === 'strike', wreck = show === 'wreck', until = lasts(show), list = [], filler = new Filler(), conn = { open: true, send(m) { m = structuredClone(m); list.push([now, m.t === 's' ? filler.fill(m) : m]); }, close() {} }, room = new Room('BNCH', () => {}); let now = -1;
   room.add(conn, 'Bench'); const p = room.players[0];
-  room.handle(p, { t: 'rules', rules: { ...START, ends: false, orbital: !strike, ...((strike || wreck) && { full: true, loadout: { icbm: 8, deep: 8 } }) } }); room.handle(p, { t: 'start' });
+  if (map) room.handle(p, { t: 'map', map }); room.handle(p, { t: 'rules', rules: { ...START, ends: false, orbital: !strike, ...((strike || wreck) && { full: true, loadout: { icbm: 8, deep: 8 } }) } }); room.handle(p, { t: 'start' });
   clearInterval(room.timer);
   const g = room.game, me = g.subs.get(p.id), others = [...g.subs.values()].filter((s) => s !== me), act = (o) => g.action(p.id, o), sink = others[1] ?? others[0];
   g.time = 0; Object.assign(me, { x: 0, z: 900, y: -60, orderY: -60, hdg: 0, v: 5, thr: 2 });
@@ -44,9 +44,9 @@ function script(game, show) {
 }
 
 // Puts the game in the hands of the script. Returns next(), which draws one more frame, and the clock
-export function takeOver(game, { fps = 60, show = null } = {}) {
+export function takeOver(game, { fps = 60, show = null, map = null } = {}) {
   const chance = Math.random, real = performance.now.bind(performance); let clock = 1000, i = 0;
-  Math.random = seeded(7); const list = script(game, show); Math.random = seeded(11);
+  Math.random = seeded(7); const list = script(game, show, map); Math.random = seeded(11);
   game.pauseLoop(); game.playAs({ send() {}, close() {}, alone: true, started: true, isHost: true });
   performance.now = () => clock;
   const view = { yaw: 0, pitch: -0.05, dist: 135 };
@@ -64,11 +64,11 @@ export function takeOver(game, { fps = 60, show = null } = {}) {
 const at = (list, k) => { const q = [...list].sort((a, b) => a - b); return q[Math.min(q.length - 1, Math.floor(q.length * k))] ?? 0; };
 const mean = (q) => q.reduce((a, b) => a + b, 0) / (q.length || 1);
 
-export async function run(game, { width = innerWidth, height = innerHeight, quality, fight = null, until = lasts(fight), view = {} } = {}) {
+export async function run(game, { width = innerWidth, height = innerHeight, quality, fight = null, map = null, until = lasts(fight), view = {} } = {}) {
   const { stage } = game, gl = stage.renderer.getContext(), timer = gl.getExtension('EXT_disjoint_timer_query_webgl2'), show = Object.assign(document.createElement('pre'), { style: 'position:fixed;inset:0;margin:0;padding:24px;z-index:99;background:#071318;color:#cfe3e8;font:14px/1.5 monospace;overflow:auto' });
   document.body.append(show); show.textContent = 'Working out the fight…'; await breathe();
   if (quality) stage.setQuality(quality);
-  const b = takeOver(game, { show: fight }); Object.assign(b.view, view); stage.renderer.setSize(width, height, false); stage.camera.aspect = width / height; stage.camera.updateProjectionMatrix(); stage.resize = () => {};
+  const b = takeOver(game, { show: fight, map }); Object.assign(b.view, view); stage.renderer.setSize(width, height, false); stage.camera.aspect = width / height; stage.camera.updateProjectionMatrix(); stage.resize = () => {};
   const frames = [], open = [];
   const collect = async () => {
     while (open.length) {
