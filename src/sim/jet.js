@@ -71,7 +71,7 @@ export function steer(g, q, h, p, pace, dt) {
   q.hdg = wrapAngle(q.hdg + (turn * dt) / Math.max(0.4, Math.cos(q.pitch))); q.pitch += lift * dt;
   const hard = Math.min(1.2, Math.hypot(turn, lift) / w); q.pull = Math.min(1, (Math.hypot(turn, Math.max(0, lift)) * q.v) / (J.load * G));
   if (!q.pilot && q.flee > g.time) pace = Math.min(J.fast, most); const want = pace - q.v, hot = burner || (!q.pilot && q.flee > g.time), wall = q.v > J.mach * 0.92 && q.v < J.mach * 1.02 ? 0.55 : 1, push = (hot ? J.burn * wall : J.accel) * Math.max(0.1, power); // the air resists most just below the speed of sound
-  q.th = clamp((pace - J.slow) / (J.quick - J.slow) * 0.7 + 0.2 + want / 40, 0.05, 1) * enginePower(q.y); q.air = want < -12 ? 1 : 0; q.stick = [clamp((p - q.pitch) * 2.8 / J.turn + Math.abs(turn) / J.turn * 0.8, -1, 1), clamp(rolls / 2.2, -1, 1), clamp(turn / J.turn * 0.5 - F.lean, -1, 1)]; q.burn = hot ? 1 : 0;
+  q.th = clamp((pace - J.slow) / (J.quick - J.slow) * 0.7 + 0.2 + want / 40, 0.05, 1) * enginePower(q.y); q.air = want < -12 ? 1 : 0; q.stick = [clamp((lift / wp + Math.abs(turn) / w) * 0.9, -1, 1), clamp(rolls / 2.2, -1, 1), clamp((turn / w) * 0.4 - F.lean, -1, 1)]; q.burn = hot ? 1 : 0; // stick: what it asks of its flaps and nozzles, as a share of all they can do
   q.v = clamp(q.v + clamp(want * 1.5, -J.brake, push) * dt - (Math.sin(q.pitch) * G * 0.6 + hard * hard * 8 + F.drag) * dt, J.slow * 0.9, J.fast * 1.06);
   const c = Math.cos(q.pitch); q.x += Math.sin(q.hdg) * c * q.v * dt; q.z -= Math.cos(q.hdg) * c * q.v * dt; q.y = Math.max(q.y + Math.sin(q.pitch) * q.v * dt, g.terrain.heightAt(q.x, q.z) + 12, 12);
 }

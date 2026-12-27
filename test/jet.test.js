@@ -126,7 +126,7 @@ test('a boat near the surface hears it, and a mast only sees it so far', () => {
 
 test('snapshots with a jet, its missiles and bombs survive the way over the net', () => {
   const o = set(), a = new Slimmer(), b = new Filler(), I = new Interpolator(), q = o.over('sdb'); o.fly(); let n = 0, t = 0, jb = 0, jm = 0; const k = o.over('ship', { x: 0, z: -900 }, 'b'); k.think = 1e9;
-  o.run(14, () => { if (n === 60) o.g.action('a', { a: 'jetFire', w: 'main', x: q.x, z: q.z - 700 }); if (n === 5) o.g.action('a', { a: 'jetFire', w: 'heat', lock: `a${k.id}` }); if (n++ % 2) return; const s = o.snap(), got = b.fill(JSON.parse(JSON.stringify(a.pack(s)))); assert.deepEqual(got, JSON.parse(JSON.stringify(s))); I.push(got, (t += 1 / 15)); const w = I.sample(t); jb += w.jb.length; jm += w.jm.length; });
+  o.run(14, () => { if (n === 20) for (let i = 0; i < 14; i++) wound(o.g, q, i % 2 ? 5 : -0.6, 4, 1); if (n === 60) o.g.action('a', { a: 'jetFire', w: 'main', x: q.x, z: q.z - 700 }); if (n === 5) o.g.action('a', { a: 'jetFire', w: 'heat', lock: `a${k.id}` }); if (n++ % 2) return; const s = o.snap(), got = b.fill(JSON.parse(JSON.stringify(a.pack(s)))); assert.deepEqual(got, JSON.parse(JSON.stringify(s))); I.push(got, (t += 1 / 15)); const w = I.sample(t); jb += w.jb.length; jm += w.jm.length; });
   assert.ok(jb > 10 && jm > 2, `${jb} ${jm}`);
 });
 test('nuclear bombs are a switch of their own, on in a standard match, and remembered', () => {
