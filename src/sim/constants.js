@@ -77,7 +77,17 @@ export const NEEDLE = {
 };
 // Seconds from firing until it is `d` metres from the boat that fired it, when it first has to turn through `turn` radians
 export const needleTime = (d, turn) => Math.max(1.13, Math.abs(turn) / NEEDLE.swing + 0.1) + 1.4 + 0.3 * Math.abs(turn) + Math.max(0, d - 80) / NEEDLE.speed;
-export const torpedoOf = (load) => (LOADS[load] === 'needle' ? NEEDLE : TORPEDO);
+// The nuclear torpedo: big, slow and loud. It homes, but only a little: it sees less far, less far to the sides, and turns so slowly that a boat at
+// full speed that hears it in time gets away. It needs no hit, though. It goes off as near as it will come, or at whatever it runs into.
+export const NUKETORP = {
+  ...TORPEDO, count: 2, restock: 45, speed: 26, life: 100, enableRun: 350, tooClose: 450, // enableRun: its warhead is asleep until it has come this far, and it does not home before that either
+  turnRate: 0.17, homingTurnRate: 0.1, seekerRange: 420, seekerCone: 0.6, lag: 3, blind: 60, recover: 5, again: 20,
+  fuse: 45, dud: 12, frail: 45, heard: 3500, seen: 3000, warn: 1500, // fuse: it goes off when it has begun to pass within this many metres; dud: hull lost to one still asleep; frail: any blast this near wrecks it; warn: how near you are told of it
+  power: 125, core: 100, radius: 310, shade: 0.35, // hull lost within `core` metres, then less and less out to `radius`, and the share that gets past rock
+  size: 0.5, wave: 0.45, // the blast against that of a deep SLBM, and its wave against that of an SLBM
+};
+export const nukeTorpDamage = (d) => { const N = NUKETORP; return d >= N.radius ? 0 : N.power * Math.min(1, 1 - (d - N.core) / (N.radius - N.core)); };
+export const torpedoOf = (load) => ({ needle: NEEDLE, nuketorp: NUKETORP })[LOADS[load]] ?? TORPEDO;
 // The shooter's camera rides with a torpedo that is this close and certain to sink its target
 export const KILL_CAM = { range: 330, spread: 3, dive: 2.6 };
 export const MISSILE = {
@@ -126,10 +136,10 @@ export const WARSHIP = {
 };
 export const seaRoom = () => WORLD.battleRadius - 150; // whales turn back here
 // What the torpedo tubes can be loaded with, in the order the key steps through. All tubes hold the same kind.
-export const LOADS = ['torpedo', 'tomahawk', 'needle'];
+export const LOADS = ['torpedo', 'tomahawk', 'needle', 'nuketorp'];
 // With limited torpedoes every captain chooses what to take: so many of each, in the order of LOADS, and no more than RACKS.most together
-export const RACKS = { most: 24, usual: [14, 4, 6], bot: [18, 0, 6], restock: 20 };
-export const cleanRacks = (r) => (Array.isArray(r) ? LOADS.map((_, i) => (Number.isInteger(r[i]) ? Math.min(RACKS.most, Math.max(0, r[i])) : 0)) : [...RACKS.usual]);
+export const RACKS = { most: 24, each: [24, 24, 24, NUKETORP.count], usual: [12, 4, 6, 2], bot: [17, 0, 6, 1], restock: 20 }; // each: and never more of one kind than this
+export const cleanRacks = (r) => (Array.isArray(r) ? LOADS.map((_, i) => (Number.isInteger(r[i]) ? Math.min(RACKS.each[i], Math.max(0, r[i])) : 0)) : [...RACKS.usual]);
 export const fitRacks = (r, off = []) => { let free = RACKS.most; return cleanRacks(r).map((n, i) => { const k = off.includes(LOADS[i]) ? 0 : Math.min(n, free); free -= k; return k; }); }; // what of it can be taken along
 export const SWAP = { undo: 3 }; // changing takes as long as a reload. Coming back round to the first kind within this many seconds of the last press, it is still in the tubes
 // A Tomahawk leaves a tube in a capsule that climbs to the surface by itself, and only there does the missile come out.
@@ -179,7 +189,7 @@ export const TIDE = { speed: 52, from: 30, reach: 2300, high: 24, width: 46, dee
 // `size` is 1, or ORBITAL.wave for the bigger one from the orbital ship: that much higher and wider, and it goes on that much further
 export function tideAt(r, age, size = 1) {
   const R = TIDE.from + TIDE.speed * age, u = (r - R) / (TIDE.width * size), left = 1 - R / (TIDE.reach * size);
-  if (left <= 0 || u > 3 || u < -7) return 0;
+  if (age <= 0 || left <= 0 || u > 3 || u < -7) return 0;
   const front = u > 0 ? u * 1.7 : u;
   return TIDE.high * size * Math.min(1, age / (size > 1 ? 5 : 1.5)) ** size * Math.exp(-R / (1100 * size)) * Math.min(1, left * 4) * (Math.exp(-front * front) - 0.35 * Math.exp(-(((u + 2.3) / 1.4) ** 2)));
 }
@@ -199,7 +209,12 @@ export const shipWaveDamage = (distance) => { const W = DEEPWAVE; return distanc
 export const DEEPPACE = { fall: 1.8, climb: 2.3 };
 // Seconds from a deep blast until it breaks out at the surface: it falls in, and then what is left climbs. It follows PLUME, PUSH and
 // domeAt in deepnuke.js. y: height of the blast (negative). ground: height of the sea floor under it
-export function surfacesAfter(y, ground) {
+// A smaller blast than that of a deep SLBM, less than `depth` times its size below the sea, does not fall in: the hollow reaches the surface and it blows straight out, `after` seconds times the root of its size later
+export const VENT = { depth: 125, after: 0.35 };
+// size: as NUKETORP.size. A smaller one is the same thing, that much smaller and quicker
+export function surfacesAfter(y, ground, size = 1) {
+  if (size < 1 && -y < VENT.depth * size) return VENT.after * Math.sqrt(size);
+  if (size !== 1) return surfacesAfter(y / size, ground / size) * Math.sqrt(size);
   const ease = (a, b, x) => { const q = clamp((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); }, depth = -(y + 40 * ease(1.1, 0.35, (y - ground) / 200)), fallen = 6.25, push = 1.1; let up = 0;
   for (let i = 0; i < 400; i++) {
     const t = i * 0.1, done = Math.min(1, up / Math.max(30, depth - 24)), R = 77 * (1 - Math.exp(-(t + 0.1) / 0.5)) * (1 + 0.12 * Math.exp(-t / 2.4) * Math.cos(t * 2.3)) * (1 - 0.56 * done);
@@ -355,6 +370,7 @@ export const PRACTICE = {
   respawn: 8,
   // They hold fire at first and leave gaps between shots, whoever is shooting
   peace: 25, between: 11, aimError: 0.07, decoyRange: 300,
+  nuke: { from: 60, near: 620, far: 1300, slow: 16, clear: 480 }, // nuclear torpedoes: from when on, how far off and how slow their target has to be, and how far they stay from their own
   dodge: { chance: 0.55, from: 4.5, to: 2.5, hold: 5 }, // how often they throw a hard turn at a torpedo, how many seconds before it hits, and for how long
   // Missiles: they have to come up to launch, as you do, which gives them away
   raid: { between: 25, near: 500, depth: 24, give: 45, scatter: 85 },
@@ -367,9 +383,9 @@ export const PRACTICE = {
   // mineEvery: seconds between mines along their way; tailEvery: between those dropped in front of a pursuer;
   // pingEvery: between pings when searching in a free for all
   captains: {
-    hunter: { icbm: 0.2, thr: 2, depth: 80, sway: 30, react: 3, reload: 22, range: 1700, missiles: 0.08, salvo: 1, raidEvery: 90, mineEvery: [80, 130], tailEvery: 30, pingEvery: [30, 50], needles: 0.35 }, // closes in with torpedoes, some of them Needles
+    hunter: { icbm: 0.2, thr: 2, depth: 80, sway: 30, react: 3, reload: 22, range: 1700, missiles: 0.08, salvo: 1, raidEvery: 90, mineEvery: [80, 130], tailEvery: 30, pingEvery: [30, 50], needles: 0.35, nukes: 0.12 }, // closes in with torpedoes, some of them Needles
     ghost: { thr: 2, floor: 20, react: 4, reload: 30, range: 1000, missiles: 0, salvo: 0, raidEvery: 0, mineEvery: [50, 80], tailEvery: 30 }, // hides on the sea floor and ambushes
-    gunner: { icbm: 0.35, thr: 2, depth: 45, sway: 8, react: 4, reload: 40, range: 900, missiles: 0.85, salvo: 3, raidEvery: 40, mineEvery: [70, 110], tailEvery: 20, pingEvery: [50, 80] }, // keeps away and uses missiles
+    gunner: { icbm: 0.35, thr: 2, depth: 45, sway: 8, react: 4, reload: 40, range: 900, missiles: 0.85, salvo: 3, raidEvery: 40, mineEvery: [70, 110], tailEvery: 20, pingEvery: [50, 80], nukes: 0.15 }, // keeps away and uses missiles
     trapper: { thr: 2, depth: 90, sway: 25, react: 4, reload: 38, range: 1300, missiles: 0.15, salvo: 1, raidEvery: 120, mineEvery: [25, 45], tailEvery: 12, pingEvery: [60, 90] }, // lays mines and leads you over them
   },
   targets: [

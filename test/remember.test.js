@@ -13,10 +13,11 @@ function room(s) {
 const mine = cleanRules({ ...START, bots: ['ghost', 'any'], minutes: UNLIMITED, cargo: 0, orbital: true, off: ['mine'], full: true, loadout: { ...START.loadout, icbm: 7, decoy: 3 } });
 
 test('a room opens the way the last one was, standard or custom', () => {
-  const s = { ...again({}), wins: 3, war: false, limited: true, map: 'large', custom: mine, racks: [1, 2, 3] };
+  const s = { ...again({}), wins: 3, war: false, limited: true, map: 'large', custom: mine, racks: [1, 2, 3, 1] };
   hosting(s, true); let set = room(again(s)); assert.deepEqual(set, { wins: 3, rules: mine, limited: false, war: false, bombs: true, map: 'large', layout: 'random' });
   s.kind = 'standard'; const t = again(s); hosting(t, false); assert.deepEqual(room(t), { wins: 3, rules: null, limited: true, war: false, bombs: true, map: 'large', layout: 'random' });
-  assert.deepEqual(t.custom, mine, 'their own match is still there to switch to'); assert.deepEqual(t.racks, [1, 2, 3]);
+  assert.deepEqual(t.custom, mine, 'their own match is still there to switch to'); assert.deepEqual(t.racks, [1, 2, 3, 1]);
+  assert.deepEqual(again({ racks: [14, 4, 6] }).racks, [12, 4, 6, 2], 'from before there were nuclear torpedoes');
   hosting(t, true); hosting(t, false); assert.equal(t.kind, 'custom');
 });
 test('the first room is as it always was, also for somebody who played before this was remembered', () => {

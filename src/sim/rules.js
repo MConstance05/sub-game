@@ -7,7 +7,7 @@ export const KINDS = [ // how a computer captain fights (PRACTICE.captains); `an
   ['gunner', 'Gunner', 'Keeps its distance and fires missiles'], ['trapper', 'Trapper', 'Lays mines and leads you over them'], ['any', 'Surprise', 'Any of the four, you find out which'],
 ];
 export const WEAPONS = [
-  ['icbm', 'SLBMs'], ['torpedo', 'Torpedoes'], ['needle', 'Needles'], ['tomahawk', 'Tomahawks'], ['missile', 'Missiles'], ['rockets', 'Canister launcher'], ['mine', 'Mines'],
+  ['icbm', 'SLBMs'], ['torpedo', 'Torpedoes'], ['needle', 'Needles'], ['nuketorp', 'Nuclear torpedoes'], ['tomahawk', 'Tomahawks'], ['missile', 'Missiles'], ['rockets', 'Canister launcher'], ['mine', 'Mines'],
   ['anti', 'Anti-missile missiles'], ['decoy', 'Decoys'], ['scan', 'SeaScan drone'], ['plane', 'Radar plane'], ['heli', 'Helicopter'], ['jet', 'Fighter jet'], ['jetnuke', 'Nuclear bombs for jets'], ['sam', 'Surface-to-air missiles'],
 ];
 // The full custom loadout: how many of each a submarine carries, chosen by the host for everyone. UNLIMITED never runs out.
@@ -15,7 +15,7 @@ export const WEAPONS = [
 export const UNLIMITED = -1, SILOCOUNT = 16;
 export const LOADOUT = [
   ['icbm', 'icbm', 'SLBMs', SILOCOUNT, 1], ['deep', 'icbm', 'Deep SLBMs', SILOCOUNT, 1], ['missile', 'missile', 'Cruise missiles', 12, 12],
-  ['torpedo', 'torpedo', 'Torpedoes', 24, UNLIMITED], ['tomahawk', 'tomahawk', 'Tomahawks', 24, 4], ['needle', 'needle', 'Needles', 24, UNLIMITED],
+  ['torpedo', 'torpedo', 'Torpedoes', 24, UNLIMITED], ['tomahawk', 'tomahawk', 'Tomahawks', 24, 4], ['needle', 'needle', 'Needles', 24, UNLIMITED], ['nuketorp', 'nuketorp', 'Nuclear torpedoes', 12, 2],
   ['rockets', 'rockets', 'Canister launcher loads', 6, 2], ['mine', 'mine', 'Mines', 12, 4], ['decoy', 'decoy', 'Decoys', 20, UNLIMITED], ['anti', 'anti', 'Anti-missile missiles', 6, 6], ['sam', 'sam', 'Surface-to-air missiles', 8, 8],
 ];
 export function cleanLoadout(l) {

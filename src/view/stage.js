@@ -919,13 +919,13 @@ export class Stage {
   // A blast has gone off. n: its number, by which catchUp knows that it has been drawn
   nuclear(e) {
     this.blasts.add(e.n);
-    if (e.k === 'deep') this.deepNuke.start(e.x, e.y, e.z); else this.effects.explosion(e.x, e.y, e.z, 'nuclear');
+    if (e.k === 'deep') this.deepNuke.start(e.x, e.y, e.z, 0, e.s); else this.effects.explosion(e.x, e.y, e.z, 'nuclear');
   }
   // Somebody who comes back into a round finds the clouds and columns of the blasts that they missed. list: see blastsSeen in game.js
   catchUp(list, now) {
     for (const b of list ?? []) {
       if (this.blasts.has(b.i)) continue; this.blasts.add(b.i); const age = Math.max(0, now - b.at);
-      if (b.d) { if (age < 60) this.deepNuke.start(b.x, b.y, b.z, age); } else { this.effects.cloudAt(b.x, b.y, b.z, age); if (b.y < 1 && TIDE.from + TIDE.speed * age < TIDE.reach) startTide(b.x, b.z, 1, age); }
+      if (b.d) { if (age < 60) this.deepNuke.start(b.x, b.y, b.z, age, b.s); } else { this.effects.cloudAt(b.x, b.y, b.z, age); if (b.y < 1 && TIDE.from + TIDE.speed * age < TIDE.reach) startTide(b.x, b.z, 1, age); }
     }
   }
 
