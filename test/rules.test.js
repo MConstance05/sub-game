@@ -18,8 +18,8 @@ test('only the host sets the rules, and everyone sees them', () => {
   const t = room(2); t.say(1, { t: 'rules', rules: START }); assert.equal(t.last('lobby').rules, null); t.say(0, { t: 'rules', rules: { ...START, warships: 2 } }); assert.equal(t.last('lobby').rules.warships, 2); t.say(0, { t: 'rules', rules: null }); assert.equal(t.last('lobby').rules, null);
 });
 test('friends against enemy submarines win together, and each destroyer and enemy is there', () => {
-  const t = room(2); t.say(1, { t: 'craft', craft: 'destroyer' }); t.say(0, { t: 'wins', n: 1 }); t.say(0, { t: 'rules', rules: { ...START, bots: ['hunter', 'ghost', 'trapper', 'gunner'], warships: 2, off: ['icbm'] } }); t.say(0, { t: 'start' });
-  const g = t.r.game; clearInterval(t.r.timer); const m = t.last('round'); assert.ok(m.custom); assert.equal(m.practice, false); assert.equal(m.targets.length, 4); assert.deepEqual(m.off, ['icbm']); assert.equal(g.subs.size, 6); assert.equal(g.traffic.filter((q) => q.war).length, 3); assert.ok(g.subs.get(t.ids[1]).ship);
+  const t = room(2); t.say(0, { t: 'wins', n: 1 }); t.say(0, { t: 'rules', rules: { ...START, bots: ['hunter', 'ghost', 'trapper', 'gunner'], warships: 2, off: ['icbm'] } }); t.say(0, { t: 'start' });
+  const g = t.r.game; clearInterval(t.r.timer); const m = t.last('round'); assert.ok(m.custom); assert.equal(m.practice, false); assert.equal(m.targets.length, 4); assert.deepEqual(m.off, ['icbm']); assert.equal(g.subs.size, 6); assert.equal(g.traffic.filter((q) => q.war).length, 2);
   g.time = 1; g.action(t.ids[0], { a: 'icbm', x: 500, z: 500 }); t.run(1); assert.equal(g.subs.get(t.ids[0]).bay ?? null, null);
   sinkAll(g, (s) => s.target, t.ids[0]); t.run(1); assert.equal(t.last('roundEnd').winner, 'players'); t.run(12); const e = t.last('matchEnd'); assert.equal(e.winner, 'players'); assert.ok(e.players.every((p) => p.score === 1)); assert.equal(t.r.phase, 'lobby'); assert.ok(t.last('lobby').rules);
 });

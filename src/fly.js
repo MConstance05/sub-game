@@ -6,11 +6,11 @@ const THROUGH = ['Digit3', 'Digit6', 'Digit0', 'KeyK', 'KeyR', 'KeyT', 'KeyX', '
 const BUSY = ['Digit4', 'Digit5', 'Digit7', 'Digit8', 'Digit9', 'Tab', 'KeyH', 'KeyQ', 'KeyI', 'KeyP'], FONT = '"Barlow Condensed", "Arial Narrow", sans-serif', ICE = '#9fd8ff', RED = '#ff9384', WHITE = '#eef7f8';
 export const WHY = {
   link: ['Contact with your helicopter lost', 'Its crew flies on by itself', 'bad'], time: ['Your helicopter has to go home', 'Its time in the air is up', ''],
-  idle: ['Your helicopter\'s crew has taken over', 'Nobody was flying it', ''], land: ['Landing', 'The crew brings it down onto the pad', 'good'],
+  idle: ['Your helicopter\'s crew has taken over', 'Nobody was flying it', ''],
 };
 
-export function createFlight({ act, refuse, sound, stage, hud, play, interp, helm, captaining, leaveOthers }) {
-  let left = -1e4; const v = stage.view, boat = () => (captaining() ? 'ship' : 'submarine');
+export function createFlight({ act, refuse, sound, stage, hud, play, interp, helm, leaveOthers }) {
+  let left = -1e4; const v = stage.view;
   const mine = (s = interp.latest) => (s?.me?.alive && s.me.fy ? s.ac.find((q) => q.i === s.me.fy) ?? null : null);
   function enter(q) { leaveOthers(); play.fly = { yaw: v.yaw, pitch: v.pitch, dist: v.dist }; play.keys.clear(); Object.assign(v, { yaw: q.h, pitch: -0.22, dist: 130 }); if (hud.bigMap) hud.toggleMap(); }
   function leave() { if (!play.fly) return; Object.assign(v, play.fly); play.fly = null; play.keys.clear(); }
@@ -21,14 +21,14 @@ export function createFlight({ act, refuse, sound, stage, hud, play, interp, hel
   const far = (q, o) => Math.hypot(o.x - q.x, o.z - q.z);
   // What a Hellfire would go for: the locked target, or whatever on the surface is nearest to the crosshair
   function surface(q, s) {
-    const F = HELI.hellfire, list = [...s.c.filter((c) => c.l === 2 && c.alive && !c.fr && !c.ship && c.y >= -F.awash).map((c) => ({ k: c.k, x: c.x, y: 3, z: c.z })), ...s.tr.filter((o) => o.k && o.n && !o.lo && !o.fr && o.y > -5 && o.i !== s.me.wd?.i).map((o) => ({ k: `f${o.i}`, x: o.x, y: 10, z: o.z }))];
+    const F = HELI.hellfire, list = [...s.c.filter((c) => c.l === 2 && c.alive && !c.fr && c.y >= -F.awash).map((c) => ({ k: c.k, x: c.x, y: 3, z: c.z })), ...s.tr.filter((o) => o.k && o.n && !o.lo && o.y > -5).map((o) => ({ k: `f${o.i}`, x: o.x, y: 10, z: o.z }))];
     const near = list.map((o) => ({ ...o, d: far(q, o), a: off(o.x, o.y, o.z) - (o.k === play.lock ? 0.25 : 0) })).filter((o) => o.a < 0.16 && o.d < F.range * 1.6).sort((a, b) => a.a - b.a)[0] ?? null;
     if (near) near.bad = near.d > F.range ? 'Too far for a Hellfire' : near.d < F.near ? 'Too close for a Hellfire' : Math.abs(wrapAngle(bearingTo(q.x, q.z, near.x, near.z) - q.h)) > PILOT.aim ? 'Turn towards it first' : null;
     return near;
   }
   // Where a torpedo would be sent: at a boat near the crosshair whose place is known, or else at the spot on the sea
   function spot(q, s) {
-    const b = s.c.filter((c) => c.l === 2 && c.alive && !c.fr && !c.ship).map((c) => ({ x: c.x, z: c.z, lock: c.k, d: far(q, c), a: off(c.x, 0, c.z) - (c.k === play.lock ? 0.25 : 0) })).filter((c) => c.a < 0.14 && c.d <= PILOT.drop.far).sort((x, y) => x.a - y.a)[0]; if (b) return b;
+    const b = s.c.filter((c) => c.l === 2 && c.alive && !c.fr).map((c) => ({ x: c.x, z: c.z, lock: c.k, d: far(q, c), a: off(c.x, 0, c.z) - (c.k === play.lock ? 0.25 : 0) })).filter((c) => c.a < 0.14 && c.d <= PILOT.drop.far).sort((x, y) => x.a - y.a)[0]; if (b) return b;
     const o = stage.camera.position, [x, y, z] = ray(), T = o.y / Math.max(0.02, -y), p = { x: o.x + x * T, z: o.z + z * T }; p.d = far(q, p); p.bad = p.d > PILOT.drop.far ? `Too far. Torpedoes reach ${PILOT.drop.far} m from here` : stage.terrain.heightAt(p.x, p.z) > -8 ? 'That is land' : null; return p;
   }
   function drop() {
@@ -45,16 +45,14 @@ export function createFlight({ act, refuse, sound, stage, hud, play, interp, hel
     if (!s.me.fd) { if (Math.abs(q.v) > PILOT.dip.speed) return refuse('Hover first to lower the sonar'); if (q.y > PILOT.dip.high) return refuse(s.tr.some((o) => !o.lo && far(q, o) < 110) ? 'Fly clear of the ship first' : `Go below ${PILOT.dip.high} m to lower the sonar`); if (stage.terrain.heightAt(q.x, q.z) > -HELI.shallow) return refuse('The water here is too shallow for the sonar'); }
     act('flyDip'); sound.click();
   }
-  const KEYS = { KeyB: back, KeyE: back, Digit1: drop, Digit2: dart, KeyF: dip, KeyL() { const me = helm(); if (!me?.wd) return; act('heli', { x: me.x, z: me.z }); left = performance.now(); leave(); sound.click(); } };
+  const KEYS = { KeyB: back, KeyE: back, Digit1: drop, Digit2: dart, KeyF: dip };
   return {
     mine,
     // B: take it or leave it
     toggle() {
       if (play.fly) return back(); const me = helm(); if (!me) return; const q = interp.latest.ac.find((o) => o.o && o.ak);
-      if (q && (q.fa || (!q.left && q.ho !== 2))) return refuse(q.fa ? 'Your helicopter is lost' : 'Your helicopter is on its way home');
-      if (!q && me.hx) return refuse('Your helicopter is lost');
-      if (!q && !me.wd) return refuse(me.hcd > 0 ? `The next helicopter is ready in ${Math.floor(me.hcd / 60)}:${String(me.hcd % 60).padStart(2, '0')}` : 'Call your helicopter with J first');
-      if (!q && me.hc <= 0) return refuse(`Your helicopter is reloading. Ready in ${Math.floor(me.hcd / 60)}:${String(me.hcd % 60).padStart(2, '0')}`);
+      if (q && (q.fa || !q.left)) return refuse(q.fa ? 'Your helicopter is lost' : 'Your helicopter is on its way home');
+      if (!q) return refuse(me.hcd > 0 ? `The next helicopter is ready in ${Math.floor(me.hcd / 60)}:${String(me.hcd % 60).padStart(2, '0')}` : 'Call your helicopter with J first');
       if (!me.lk) return refuse(me.bw ? 'The radio buoy is still on its way up' : 'No contact. Come up to periscope depth, or press R for a radio buoy');
       left = -1e4; act('fly', { on: true }); sound.click();
     },
@@ -63,8 +61,8 @@ export function createFlight({ act, refuse, sound, stage, hud, play, interp, hel
       if (!play.fly || play.kill || hud.strike) return false; if (code === 'KeyE' && hud.bigMap) { hud.toggleMap(); return true; }
       if (code === 'KeyV') { back(); return false; } // on to what it has just dropped
       if (KEYS[code]) { KEYS[code](); return true; }
-      if (THROUGH.includes(code) || (code === 'Digit4' && captaining())) return false;
-      if (BUSY.includes(code)) refuse(`B takes you back to your ${boat()} first`); return true;
+      if (THROUGH.includes(code)) return false;
+      if (BUSY.includes(code)) refuse(`B takes you back to your submarine first`); return true;
     },
     drop,
     stick() {

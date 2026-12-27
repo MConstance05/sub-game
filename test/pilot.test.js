@@ -5,17 +5,17 @@ import { Game } from '../src/sim/game.js';
 import { Slimmer, Filler } from '../src/net/slim.js';
 import { Room } from '../src/sim/room.js';
 import { buildTerrain } from '../src/sim/terrain.js';
-import { HELI, PILOT, WARSHIP, WORLD, SUB } from '../src/sim/constants.js';
+import { HELI, PILOT, WORLD, SUB } from '../src/sim/constants.js';
 
 const flat = { heightAt: () => -300, lineBlocked: () => false, hit: () => null };
 const seeded = (a) => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-function set({ seed = 5, craft, y = -12, terrain = flat, call = true, more = {} } = {}) {
-  const g = new Game({ players: [{ id: 'a', craft }, { id: 'b' }], terrain, random: seeded(seed), ...more }); g.time = 0;
-  const a = g.subs.get('a'), b = g.subs.get('b'), stick = { f: 0, s: 0, u: 0, h: 0 }; Object.assign(a, { x: 0, z: 0, y, orderY: y, thr: 1, v: 0 }); if (a.ship) Object.assign(a.ship, { x: 0, z: 0, hdg: 0 }); Object.assign(b, { x: 2300, z: 2000, y: -200, orderY: -200, thr: 1, v: 0 });
+function set({ seed = 5, y = -12, terrain = flat, call = true, more = {} } = {}) {
+  const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain, random: seeded(seed), ...more }); g.time = 0;
+  const a = g.subs.get('a'), b = g.subs.get('b'), stick = { f: 0, s: 0, u: 0, h: 0 }; Object.assign(a, { x: 0, z: 0, y, orderY: y, thr: 1, v: 0 }); Object.assign(b, { x: 2300, z: 2000, y: -200, orderY: -200, thr: 1, v: 0 });
   const o = { g, a, b, stick, seen: [], hold: true, heli: () => g.aircraft.find((q) => q.owner === 'a' && q.kind === 'heli'), me: () => g.snapshotFor('a').me,
-    run(s, f) { for (let i = 0; i < s * 30; i++) { f?.(); a.y = a.orderY = a.ship ? a.y : o.y ?? y; if (a.ship) a.ship.hull = 100; g.over = null; if (o.hold) g.input('a', { thr: 1, rud: 0, dive: 0, fly: stick }); g.tick(1 / 30); o.seen.push(...g.takeEvents().map((e) => ({ ...e.ev, to: e.to }))); } return o.heli(); },
+    run(s, f) { for (let i = 0; i < s * 30; i++) { f?.(); a.y = a.orderY = o.y ?? y; g.over = null; if (o.hold) g.input('a', { thr: 1, rud: 0, dive: 0, fly: stick }); g.tick(1 / 30); o.seen.push(...g.takeEvents().map((e) => ({ ...e.ev, to: e.to }))); } return o.heli(); },
     fly() { g.action('a', { a: 'fly', on: true }); return o.heli(); }, has: (e) => o.seen.some((q) => q.e === e) };
-  if (call && !craft) { g.action('a', { a: 'heli', x: 300, z: 0 }); const q = o.heli(); Object.assign(q, { x: 300, z: 0, y: 30, v: 0, state: 'move' }); }
+  if (call) { g.action('a', { a: 'heli', x: 300, z: 0 }); const q = o.heli(); Object.assign(q, { x: 300, z: 0, y: 30, v: 0, state: 'move' }); }
   return o;
 }
 
@@ -64,13 +64,6 @@ test('nobody else can fly it, and its owner cannot fly two', () => {
   const o = set(), q = o.fly(); o.g.action('b', { a: 'fly', on: true }); o.g.action('b', { a: 'fly', on: false }); o.g.action('b', { a: 'flyDrop', x: 0, z: 0 }); o.g.input('b', { fly: { f: 1, s: 1, u: 1, h: 1 } }); assert.equal(q.pilot.f, 0); assert.equal(q.fish, 2); assert.equal(o.g.snapshotFor('b').me.fy, undefined);
   for (const bad of [null, 5, 'x', [], { f: 'a', s: {}, u: Infinity, h: NaN }, { f: 1e9, h: 1e9 }]) { o.g.input('a', { thr: 1, fly: bad }); o.g.tick(1 / 30); assert.ok(Number.isFinite(q.x + q.y + q.z + q.hdg + q.v + q.pitch + q.roll)); assert.ok(Math.abs(q.pilot.f) <= 1); }
 });
-test('a captain takes it straight off the pad, flies it, and lands it by hand on the moving ship to reload', () => {
-  const o = set({ craft: 'destroyer' }), { g, a } = o, ship = a.ship; o.run(1); let q = o.fly(); assert.equal(q.state, 'lift'); assert.equal(o.me().fy, q.id); o.run(12); assert.equal(q.state, 'fly'); assert.ok(q.y > 20);
-  o.stick.f = 1; o.stick.h = 1.57; o.run(5); assert.ok(q.x > 60, `${q.x}`); q.fish = q.darts = 0; o.stick.f = 0; o.run(10); assert.equal(q.state, 'fly', 'empty, it still does what the player says');
-  g.action('a', { a: 'fly', on: false }); o.run(0.2); assert.equal(q.state, 'home', 'its crew goes to reload'); o.fly(); assert.equal(q.state, 'fly');
-  const T = WARSHIP.hawk.pad; for (let i = 0; i < 60 && q.state === 'fly'; i++) { const x = ship.x - Math.sin(ship.hdg) * T[0], z = ship.z + Math.cos(ship.hdg) * T[0], d = Math.hypot(x - q.x, z - q.z); Object.assign(o.stick, d > 10 ? { h: Math.atan2(x - q.x, -(z - q.z)), f: Math.min(1, 0.09 + d / 200), u: d < 40 ? -1 : 0, s: 0 } : { h: ship.hdg, f: 0.09, u: -1 }); o.run(1, () => { q.left = 60; }); }
-  assert.equal(o.seen.findLast((e) => e.e === 'flyOff').why, 'land'); o.run(30); assert.ok(!o.heli()); assert.ok(ship.hawk.wait > 0); o.fly(); assert.ok(!o.heli(), 'not while it reloads');
-});
 test('shot down, the player is back on the boat', () => {
   const o = set(), q = o.fly(); o.run(1); o.g.nuclear({ x: q.x, y: 0, z: q.z, owner: 'b' }, -300); assert.equal(q.state, 'fall'); assert.ok(!q.pilot); o.run(6); assert.equal(o.g.aircraft.length, 0);
 });
@@ -92,9 +85,11 @@ test('two players over the wire: both see it flown, and one who drops out and co
   c = conn(); assert.equal(room.add(c, 'B', p.token), null); run(1); assert.ok(!c.state.me.fy); assert.ok(c.state.ac.some((o) => o.i === q.id && o.o)); hold = true; room.handle(p, { t: 'act', a: 'fly', on: true }); run(1); assert.equal(c.state.me.fy, q.id);
   room.stop(); for (const o of room.players) clearTimeout(o.dropTimer);
 });
-test('it never flies through the masts of its own ship or another, and gets over them by itself', () => {
-  for (const [f, h] of [[1, 0], [1, 0.3], [1, Math.PI]]) {
-    const o = set({ craft: 'destroyer', call: false }), q = o.fly(); Object.assign(o.stick, { f, h }); let bad = 0;
-    o.run(25, () => { const s = o.a.ship, dx = q.x - s.x, dz = q.z - s.z, z = -dx * Math.sin(s.hdg) + dz * Math.cos(s.hdg), x = dx * Math.cos(s.hdg) + dz * Math.sin(s.hdg); if (z < 40 && Math.abs(z) < 75 && Math.abs(x) < 9 && q.y < 43) bad++; }); assert.equal(bad, 0, `${h}`); assert.ok(Math.hypot(q.x - o.a.ship.x, q.z - o.a.ship.z) > 200, 'and away');
+test('it never flies through the masts of a destroyer or a cargo ship, and gets over them by itself', () => {
+  for (const war of [true, false]) for (const h of [0, 0.3, 1.57]) {
+    const o = set({ more: { traffic: true, war } }), { g } = o, s = g.traffic.find((q) => q.kind === 'ship' && !!q.war === war), q = o.fly(); g.traffic = [s]; Object.assign(s, { x: 0, z: 0, hdg: 0, v: 0, course: 0 });
+    Object.assign(q, { x: -Math.sin(h) * 260, z: Math.cos(h) * 260, y: 12, hdg: h, v: 0 }); Object.assign(o.a, { x: 600, z: 600 }); Object.assign(o.stick, { f: 1, h }); let bad = 0, over = 0;
+    o.run(25, () => { Object.assign(s, { x: 0, z: 0, hdg: 0, v: 0, hull: 100 }); q.left = 60; if (Math.abs(q.z) < 60 && Math.abs(q.x) < 9) { over++; if (q.y < 43) bad++; } });
+    assert.equal(bad, 0, `${war} ${h}`); assert.ok(over > 0, 'over it'); assert.ok(Math.hypot(q.x, q.z) > 200, 'and away');
   }
 });

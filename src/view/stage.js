@@ -731,8 +731,8 @@ export class Stage {
     shared.uTime.value = this.time;
     const seen = new Set(), fx = this.effects;
     if (state) {
-      if (state.me && !state.me.wd) this.drawSub('me', state.me, seen, dt);
-      for (const c of state.c) if (c.l === 2 && c.alive && !c.ship) this.drawSub('s' + c.k, c, seen, dt);
+      if (state.me) this.drawSub('me', state.me, seen, dt);
+      for (const c of state.c) if (c.l === 2 && c.alive) this.drawSub('s' + c.k, c, seen, dt);
       for (const q of state.tr ?? []) this.drawTraffic(q, seen, dt);
       this.wakes.update(this.time, this.camera.position);
       for (const t of state.tp) {
@@ -793,7 +793,7 @@ export class Stage {
     else if (this.scan) this.droneCamera(dt, this.scan, state.me);
     else if (this.fly) flyCamera(this, dt, this.fly);
     else if (this.chase?.mine) { this.chaseFrom = null; this.mineCamera(this.chase); } else if (this.chase) this.chaseCamera(dt, this.chase);
-    else if (camTarget) { this.chaseFrom = null; this.moveCamera(dt, this.lifted(camTarget, state?.me)); }
+    else if (camTarget) { this.chaseFrom = null; this.moveCamera(dt, this.lifted(camTarget)); }
     this.eyeAt = camTarget;
     const ride = this.kill ? !this.kill.over && this.kill.last : this.chase && !this.chase.over && !this.chase.mine && this.chase;
     if (ride && ride.y < 0 && !ride.dp && this.time > (this.nextChirp ?? 0)) { // the torpedo's own seeker lights its way
@@ -814,10 +814,10 @@ export class Stage {
     this.surf(dt);
   }
 
-  // Where the view is centred, once the great wave has had its way with the boat or ship there
-  lifted(t, me) {
-    const s = me?.wd && this.objects.get('q' + me.wd.i)?.userData.sea?.o; if (!s && !rolling()) return t;
-    const g = s ? { x: s.dx, y: s.y, z: s.dz } : this.greatLift(t.x, t.y, t.z); return (this.tmp16 ??= new THREE.Vector3()).set(t.x + g.x, t.y + g.y, t.z + g.z);
+  // Where the view is centred, once the great wave has had its way with the boat there
+  lifted(t) {
+    if (!rolling()) return t;
+    const g = this.greatLift(t.x, t.y, t.z); return (this.tmp16 ??= new THREE.Vector3()).set(t.x + g.x, t.y + g.y, t.z + g.z);
   }
 
   // Behind the torpedo's tail, then holding back just before it strikes so the hit can be seen
@@ -1003,7 +1003,7 @@ export class Stage {
   }
   // The rings on the water: the spot being aimed at, and those that Tomahawks are on their way to
   ringSea(aim, sent) {
-    const M = shared.uMarks.value; if (aim) M[0].set(aim.x, aim.z, aim.r ?? MISSILE.blast, aim.bad ? 2 : 1); else M[0].w = 0;
+    const M = shared.uMarks.value; if (aim) M[0].set(aim.x, aim.z, MISSILE.blast, aim.bad ? 2 : 1); else M[0].w = 0;
     for (let i = 1; i < M.length; i++) { const p = sent[i - 1]; if (p) M[i].set(p[0], p[1], MISSILE.blast, 1); else M[i].w = 0; }
   }
 
