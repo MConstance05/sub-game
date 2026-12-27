@@ -53,6 +53,7 @@ input:not([type="range"]), select { background: rgba(4, 14, 20, 0.7); border: 1p
 .crew { list-style: none; padding: 0; margin: 0 0 20px; border-top: 1px solid var(--line); }
 .crew li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 21px; font-weight: 600; }
 .crew li span { margin-left: auto; color: var(--dim); font-weight: 500; font-size: 17px; }
+#forget { float: right; }
 .crew button.quiet { padding: 0; font-size: 17px; font-weight: 500; }
 .crew em { font-style: normal; } .crew .ready { color: var(--green); } .crew .ready::before { content: "✓ "; } .crew .unready, .crew .away, .ask.changed { color: var(--amber); }
 #go-live { position: sticky; bottom: 0; margin: 0 -14px; padding: 10px 14px 12px; border-radius: 4px; background: #0a1f2b; } /* always in reach, however long the list above is */
