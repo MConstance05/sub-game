@@ -10,7 +10,7 @@ export const WAVE_SPEED = 600; // metres a second: slower than real sound, so it
 const MAX = 200000, SPLIT = 9, BINS = 900;
 const BRIEF = 11; // seconds that points lit by a torpedo's seeker last. Your own pings: see PRINT
 const HULL = { half: 54, radius: 6.5 }; // a submarine, as far as its shadow goes
-const CELL = 5, WIDE = Math.ceil((WORLD.half * 2) / CELL); // a grid over the map, to find the points a new ping replaces
+const CELL = 5; // a grid over the map, to find the points a new ping replaces
 
 export const LOOK = /* glsl */ `
   vec3 echo(float b) { return mix(vec3(0.13, 0.42, 0.85), vec3(0.68, 0.89, 1.0), clamp(b, 0.0, 1.0)); }
@@ -53,7 +53,8 @@ export function createSonar(scene, terrain, rocks) {
   let lasting = -1e6, brief = -1e6; // when the newest points of each kind were made: worn, and in seconds
   let next = 0, used = 0, first = -1, count = 0, scans = [], ids = 0, patched = false;
   // Each grid cell keeps a chain of the lasting points in it
-  const head = new Int32Array(WIDE * WIDE).fill(-1), link = new Int32Array(MAX).fill(-1), home = new Int32Array(MAX).fill(-1), from = new Int32Array(MAX), again = new Int32Array(MAX);
+  let WIDE = Math.ceil((WORLD.half * 2) / CELL), head = new Int32Array(WIDE * WIDE).fill(-1);
+  const link = new Int32Array(MAX).fill(-1), home = new Int32Array(MAX).fill(-1), from = new Int32Array(MAX), again = new Int32Array(MAX);
   const cellAt = (x, z) => clamp(Math.floor((z + WORLD.half) / CELL), 0, WIDE - 1) * WIDE + clamp(Math.floor((x + WORLD.half) / CELL), 0, WIDE - 1);
   function forget(i) {
     const c = home[i]; if (c < 0) return;
@@ -169,6 +170,6 @@ export function createSonar(scene, terrain, rocks) {
     // Points that have all faded, or that are looked at from above the water, need not be drawn
     show(under) { points.visible = under && (wear.value - lasting <= 1 || shared.uTime.value - brief <= BRIEF); },
     get used() { return used; }, get worn() { return wear.value; },
-    clear() { scans = []; wear.value = 0; lasting = brief = -1e6; head.fill(-1); home.fill(-1); for (let i = 0; i < used; i++) { info.setX(i, -1e6); info.setZ(i, -1); } patched = true; /* so all of it is sent again, even if a ping starts at once */ next = 0; first = -1; count = 0; },
+    clear() { scans = []; wear.value = 0; lasting = brief = -1e6; const wide = Math.ceil((WORLD.half * 2) / CELL); if (wide === WIDE) head.fill(-1); else { WIDE = wide; head = new Int32Array(WIDE * WIDE).fill(-1); } /* another map */ home.fill(-1); for (let i = 0; i < used; i++) { info.setX(i, -1e6); info.setZ(i, -1); } patched = true; /* so all of it is sent again, even if a ping starts at once */ next = 0; first = -1; count = 0; },
   };
 }

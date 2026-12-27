@@ -1,9 +1,11 @@
 // The orbital ship: two very long thin wings, an open ring between them, and two prongs hanging from the ring that the scanning light comes
-// out of. It is always kilometres away, so it is one small mesh with the plating worked out in the shader, and one for its lights.
+// out of. It is always kilometres away, so it is one mesh with the finest plating worked out in the shader, and one for its lights.
+// The large shapes are here, the fittings on them in orbitaldetail.js.
 // Also the missile it drops. Local axes: x along the wings, y up, z towards the prongs. One unit is the radius of the ring.
 import * as THREE from 'three';
 import { shared } from './water.js';
 import { billows } from './nuclear.js';
+import { addDetail, bake } from './orbitaldetail.js';
 
 export const SHIP = { scale: 105, height: 3000, exit: [0.92, -0.25, 0.35], prong: [0, -1.80, 1.36], lamp: 0.145 }; // metres to a unit, metres above the sea, where the missile leaves it, the point between the two lamps of the scanning light, and how far each is to the side of that (in units)
 
@@ -12,7 +14,7 @@ let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 21474836
 function builder() {
   const pos = [], tone = [], tri = (a, b, c, k) => { pos.push(...a, ...b, ...c); tone.push(k, k, k); }, quad = (a, b, c, d, k) => { tri(a, b, c, k); tri(a, c, d, k); };
   return {
-    pos, tone, quad,
+    pos, tone, quad, tri,
     loft(rings, k = 1, caps = true) { // rings of points, one after another. Each has the same number, going round the same way
       const n = rings[0].length; for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < n; j++) quad(rings[i][j], rings[i][(j + 1) % n], rings[i + 1][(j + 1) % n], rings[i + 1][j], k);
       if (caps) for (const [r, back] of [[rings[0], 1], [rings[rings.length - 1], 0]]) for (let j = 1; j + 1 < n; j++) (back ? tri(r[0], r[j + 1], r[j], k) : tri(r[0], r[j], r[j + 1], k));
@@ -63,7 +65,8 @@ function shape() {
     for (let i = 0; i < 40; i++) { const s = 0.08 + 0.8 * rnd(), x = mix(0.72, 5.3, s); if (rnd() < 0.3) continue; const w = wingAt((x - 0.62) / (EDGE - 0.62)), z = mix(-1.16, wingAt(0.5865).z - 0.2, s ** 0.92); L.push([X(x), w.y - mix(0.15, 0.08, s), z + 0.02, 0.04, 0.03, i % 3 ? 1 : 0]); }
     { const w = wingAt(1); L.push([X(w.x), w.y, w.z, 0.05, 0.05, 2]); } L.push([X(1.58), 0.56, 0.36, 0.03, 0.03, 2]);
   }
-  return { hull: b.mesh(), lights: L };
+  const plain = b.mesh(), windows = L.slice(), floods = addDetail(b, L, wingAt), hull = b.mesh(); hull.setAttribute('lit', new THREE.Float32BufferAttribute(bake(hull.attributes.position.array, hull.attributes.normal.array, floods, windows), 1));
+  return { hull, plain, lights: L };
 }
 
 // ---- damage ----------------------------------------------------------------
@@ -71,7 +74,7 @@ function shape() {
 // uFlow: the way it falls, and how hot the air makes it
 const HURT = /* glsl */ `
   uniform vec4 uHurt, uFlow; uniform sampler3D uLumps;
-  float cutAt(vec3 p) { float c = -2.75 + 0.9 * (texture(uLumps, vec3(p.yz * 0.9, 0.3)).r - 0.6) + 0.25 * (texture(uLumps, vec3(p.yz * 3.1, 0.7)).r - 0.6); return uHurt.z < 0.0 ? min(c, -2.68) : max(c, -2.80); } // kept clear of the struts on either side, so that no piece of them is left hanging
+  float cutAt(vec3 p) { float c = -2.75 + 0.9 * (texture(uLumps, vec3(p.yz * 0.9, 0.3)).r - 0.6) + 0.25 * (texture(uLumps, vec3(p.yz * 3.1, 0.7)).r - 0.6); return uHurt.z < 0.0 ? min(c, -2.75) : max(c, -2.80); } // kept clear of the struts on either side, so that no piece of them is left hanging
   // How far a point is from the nearest hole: under 1 it is gone
   float wound(vec3 p) { // the wing's holes run straight along it, which leaves no loose chips
     vec3 f = uHurt.z < 0.0 ? vec3(0.37, p.yz) : p; float a = texture(uLumps, f * 0.55 + 0.2).r, b = texture(uLumps, p * 1.7 + 0.5).r, w = 9.0, g = 0.55 + 0.45 * smoothstep(0.0, 1.2, uHurt.y);
@@ -110,25 +113,32 @@ function rays(pick, own) {
 
 const pick = { uNoise: shared.uNoise, uTime: shared.uTime, uFog: shared.uFog, uFogDensity: shared.uFogDensity, uSun: shared.uSun, uUnder: shared.uUnder };
 export const plain = () => ({ uShow: { value: 1 }, uPower: { value: 0 }, uSpread: { value: 1 }, uDusk: { value: 0 }, uGlow: { value: new THREE.Color(0, 0, 0) }, ...unhurt() });
-export const hullShape = () => model().hull;
+export const hullShape = () => model().plain; // without the fittings, for the glowing air round the wreck
 
 // The hull, whole or damaged. All pieces use the same program
 export function createHull(own, shape = model().hull) {
   const body = new THREE.Mesh(shape, new THREE.ShaderMaterial({
     uniforms: { ...pick, ...own }, transparent: true, side: THREE.DoubleSide, toneMapped: false,
-    vertexShader: 'attribute float tone; varying vec3 vP, vN, vW; varying float vT; void main() { vP = position; vT = tone; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: /* glsl */ `varying vec3 vP, vN, vW; varying float vT; uniform vec3 uFog, uSun; uniform float uShow, uPower, uUnder, uDusk; uniform vec3 uGlow; uniform float uFogDensity, uCold; ${CLOUD} ${AIR} ${HURT}
+    vertexShader: 'attribute float tone, lit; varying vec3 vP, vN, vW, vB; varying float vT, vL; void main() { vP = position; vT = tone; vL = lit; vB = mat3(modelMatrix) * (vec3(0.0, -1.80, 1.36) - position); vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: /* glsl */ `varying vec3 vP, vN, vW, vB; varying float vT, vL; uniform vec3 uFog, uSun; uniform float uShow, uPower, uUnder, uDusk; uniform vec3 uGlow; uniform float uFogDensity, uCold; ${CLOUD} ${AIR} ${HURT}
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main() {
         if (uUnder > 0.5 && (uHurt.x < 0.01 || vW.y > 2.0)) discard;
         float W = 9.0; if (uHurt.x > 0.0) { if (away(vP)) discard; W = wound(vP); if (W < 1.0) { vec3 r = abs(fract(vP * vec3(6.0, 9.0, 7.0)) - 0.5); if (W < 0.90 || min(r.x, min(r.y, r.z)) > 0.07) discard; } } // a hole, with the frames of the ship still standing at its edge
         vec3 ray = vW - cameraPosition; float far = length(ray); ray /= far; vec3 n = normalize(vN); if (dot(n, ray) > 0.0) n = -n;
         vec2 q = abs(n.y) > 0.6 ? vP.xz : abs(n.x) > 0.7 ? vP.zy : vP.xy; vec2 cell = q * vec2(7.0, 11.0); cell.x += 0.5 * mod(floor(cell.y), 2.0); vec2 f = fract(cell), big = floor(q * vec2(1.7, 3.1));
-        float seam = step(0.045, f.x) * step(0.06, f.y), plate = 0.82 + 0.22 * hash(floor(cell)) + 0.2 * (hash(big) - 0.5), stripe = step(0.93, hash(big + 7.0)) * 0.5;
-        vec3 base = mix(vec3(0.115, 0.125, 0.14), vec3(0.20, 0.205, 0.21), stripe) * plate * vT * (0.72 + 0.28 * seam);
+        float wide = max(max(fwidth(vP.x), fwidth(vP.y)), fwidth(vP.z)), blur = smoothstep(0.004, 0.018, wide); // how much of the ship one dot of the screen covers. Seams and plates thinner than that would sparkle, so there they turn into their average
+        float seam = mix(step(0.045, f.x) * step(0.06, f.y), 0.90, blur), tone = mix(vT, 0.90, 0.6 * blur), plate = 0.82 + 0.22 * mix(hash(floor(cell)), 0.5, 0.7 * blur) + 0.2 * (hash(big) - 0.5), stripe = step(0.93, hash(big + 7.0)) * 0.5;
+        vec2 fine = q * vec2(23.0, 31.0); fine.x += 0.5 * mod(floor(fine.y), 2.0); vec2 ff = fract(fine); float close = 1.0 - smoothstep(0.10, 0.45, wide * 27.0); // small plates, only where they are large enough to be seen without shimmer
+        plate *= mix(1.0, (0.90 + 0.20 * hash(floor(fine) + 3.0)) * (0.80 + 0.20 * step(0.07, ff.x) * step(0.09, ff.y)), close);
+        vec3 base = mix(vec3(0.115, 0.125, 0.14), vec3(0.20, 0.205, 0.21), stripe) * mix(vec3(1.0), vec3(1.16, 1.0, 0.84), step(0.88, hash(big + 19.0))) * plate * tone * (0.72 + 0.28 * seam);
         float sun = max(dot(n, uSun), 0.0), sky = 0.5 + 0.5 * n.y; vec3 c = base * (vec3(0.55, 0.62, 0.75) + vec3(0.7, 0.75, 0.8) * sky + vec3(2.2, 2.0, 1.7) * sun);
         float d = length(vec2(abs(vP.x) - 0.15, vP.z - 1.36)); c += vec3(0.25, 0.6, 1.0) * uPower * exp(-d * 5.0) * smoothstep(0.4, -1.8, vP.y) * 1.4; // lit by its own beam
         float haze = 1.0 - exp(-pow(far * 0.000135, 2.0)); c = mix(c, uFog * vec3(0.78, 0.88, 1.0), haze * (1.0 - 0.8 * uDusk)) * mix(vec3(1.0), vec3(0.050, 0.066, 0.085), uDusk); c += base * uDusk * (vec3(0.16, 0.30, 0.46) * pow(1.0 - abs(dot(n, ray)), 3.0) * 1.3 + vec3(0.02, 0.035, 0.05)) + base * uGlow * (0.3 + 2.4 * max(-n.y, 0.0));
+        if (uHurt.x < 0.5) { // lit by its own floods and windows, and from below by the two lamps while it scans
+          c += base * vec3(1.0, 0.70, 0.40) * vL * mix(0.6, 16.0, uDusk) + base * uDusk * vec3(0.17, 0.27, 0.39) * (0.45 + 0.9 * max(dot(n, vec3(-0.48, -0.36, 0.80)), 0.0) + 0.5 * max(dot(n, vec3(0.80, -0.10, -0.59)), 0.0)); // and a little light from the sea and the low sky, so that its shapes can be told apart
+          vec3 low = normalize(vec3(uSun.x, -0.16, uSun.z)); c += base * uDusk * vec3(3.4, 1.60, 0.72) * (0.75 * max(dot(n, low), 0.0) + 0.05 * max(0.35 + dot(n, low), 0.0)); // so high up the sun is still on it, from under the horizon, as on the evening clouds
+          vec3 l = vec3(0.0, -1.80, 1.36) - vP; float l2 = dot(l, l); c += base * vec3(0.22, 0.62, 1.15) * uPower * max(dot(n, normalize(vB)), 0.0) * 9.0 / (1.0 + 1.0 * l2 + 0.10 * l2 * l2) * mix(0.4, 1.0, uDusk); }
         if (uHurt.x > 0.0) {
           float n1 = texture(uLumps, vP * 2.3 + vec3(0.0, uTime * 0.012, 0.0)).r, n2 = texture(uLumps, vP * 6.1 + 0.3).r, beat = 0.80 + 0.20 * sin(uTime * 9.0 + vP.x * 5.0) * sin(uTime * 23.0 + vP.z * 7.0);
           float near = 1.0 - smoothstep(1.0, 2.6, W), rim = 1.0 - smoothstep(0.98, 1.13, W), crack = smoothstep(0.62, 0.40, n1 * 0.55 + n2 * 0.45) * near, inside = gl_FrontFacing ? 0.0 : 1.0, front = max(dot(n, uFlow.xyz), 0.0);
@@ -154,12 +164,12 @@ export function createLamps(own) {
   geo.setAttribute('at', new THREE.InstancedBufferAttribute(at, 3)); geo.setAttribute('size', new THREE.InstancedBufferAttribute(size, 2)); geo.setAttribute('kind', new THREE.InstancedBufferAttribute(kind, 1)); geo.instanceCount = n;
   const lamps = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     uniforms: { ...pick, ...own, uPx: shared.uScale }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
-    vertexShader: /* glsl */ `attribute vec3 at; attribute vec2 size; attribute float kind; varying vec3 vC, vW; varying vec2 vQ; uniform float uPx, uTime, uDusk; uniform vec4 uHurt;
-      void main() { float k = floor(kind), r = fract(kind) / 0.9; vec4 w = modelMatrix * vec4(at, 1.0); vW = w.xyz; vec4 v = viewMatrix * w; float s = length(modelMatrix[0].xyz), px = -v.z / uPx * 0.62; vec2 real = size * s * 0.5, big = max(real * 1.25, vec2(px * 1.45)); float dim = clamp(real.x * real.y / (big.x * big.y), 0.10, 1.0);
+    vertexShader: /* glsl */ `attribute vec3 at; attribute vec2 size; attribute float kind; varying vec3 vC, vW; varying vec2 vQ; varying float vRound; uniform float uPx, uTime, uDusk; uniform vec4 uHurt;
+      void main() { float k = floor(kind), r = fract(kind) / 0.9; vRound = step(2.5, k); if (k > 2.5) { k = 0.0; r = 0.35 + 0.3 * r; } vec4 w = modelMatrix * vec4(at, 1.0); vW = w.xyz; vec4 v = viewMatrix * w; float s = length(modelMatrix[0].xyz), px = -v.z / uPx * 0.62; vec2 real = size * s * 0.5, big = max(real * 1.25, vec2(px * 1.75)); float dim = clamp(real.x * real.y / (big.x * big.y), 0.10, 1.0);
         vec3 right = mat3(viewMatrix) * normalize(modelMatrix[0].xyz); vQ = position.xy; v.xy += right.xy * position.x * big.x + vec2(-right.y, right.x) * position.y * big.y; v.z += s * 0.03;
         vC = k < 0.5 ? mix(vec3(0.95, 0.90, 0.86), vec3(1.0, 0.80, 0.55), r) : k < 1.5 ? vec3(1.0, 0.50 + 0.12 * r, 0.24) : vec3(1.0, 0.10, 0.06) * (0.15 + 2.2 * smoothstep(0.55, 1.0, sin(uTime * 2.4 + r * 6.0)));
         vC *= (0.55 + 0.7 * r) * pow(dim, 0.6) * mix(0.55, 2.9, uDusk); if (uHurt.x > 0.0) { float until = 0.4 + 11.0 * r * r; vC *= at.x < -2.4 || uHurt.y > until ? 0.0 : step(0.35 + 0.4 * smoothstep(until - 3.0, until, uHurt.y), fract(sin(floor(uTime * 14.0) * 12.9 + r * 78.0) * 43758.5)); } gl_Position = projectionMatrix * v; }`,
-    fragmentShader: `varying vec3 vC, vW; varying vec2 vQ; uniform float uShow, uUnder; ${CLOUD} ${AIR} void main() { if (uUnder > 0.5) discard; vec2 a = 1.0 - smoothstep(0.55, 1.0, abs(vQ)); gl_FragColor = vec4(vC * a.x * a.y * uShow * (1.0 - 0.8 * cloudAt(normalize(vW - cameraPosition))) * (1.0 - 0.65 * air(vW)), 1.0); }`,
+    fragmentShader: `varying vec3 vC, vW; varying vec2 vQ; varying float vRound; uniform float uShow, uUnder; ${CLOUD} ${AIR} void main() { if (uUnder > 0.5) discard; vec2 a = 1.0 - smoothstep(0.55, 1.0, abs(vQ)), w = fwidth(vQ), g = abs(fract(vQ * vec2(2.4, 1.2) + vec2(0.0, 0.5)) - 0.5); float r2 = dot(vQ, vQ), pane = mix(1.0, smoothstep(0.06, 0.16, g.x) * smoothstep(0.03, 0.10, g.y), 1.0 - smoothstep(0.12, 0.30, max(w.x, w.y))), k = vRound > 0.5 ? 1.5 * exp(-r2 * 7.0) * max(1.0 - r2, 0.0) + 0.6 * exp(-r2 * 40.0) : a.x * a.y * pane; gl_FragColor = vec4(vC * k * uShow * (1.0 - 0.8 * cloudAt(normalize(vW - cameraPosition))) * (1.0 - 0.65 * air(vW)), 1.0); }`,
   }));
   lamps.renderOrder = 8.1; lamps.frustumCulled = false; return lamps;
 }

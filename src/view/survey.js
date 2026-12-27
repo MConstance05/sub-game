@@ -5,7 +5,7 @@ import { WORLD, SCAN, clamp, wrapAngle } from '../sim/constants.js';
 import { shared } from './water.js';
 import { LOOK } from './sonar.js';
 
-const MAX = 130000, SPLIT = 14, CELL = 3.2, WIDE = Math.ceil((WORLD.half * 2) / CELL), LINE = 2.8, FAN = 40, AHEAD = 85;
+const MAX = 130000, SPLIT = 14, CELL = 3.2, LINE = 2.8, FAN = 40, AHEAD = 85;
 
 export function createSurvey(scene, terrain, rocks) {
   const geo = new THREE.InstancedBufferGeometry(), inst = (n) => new THREE.InstancedBufferAttribute(new Float32Array(MAX * n), n).setUsage(THREE.DynamicDrawUsage);
@@ -46,7 +46,8 @@ export function createSurvey(scene, terrain, rocks) {
   fan.frustumCulled = false; fan.renderOrder = 5; fan.visible = false;
   scene.add(points, fan);
 
-  const done = new Uint8Array(WIDE * WIDE), layer = document.createElement('canvas'), N = 512; // `layer` is what the chart in the corner shows
+  let WIDE = Math.ceil((WORLD.half * 2) / CELL), done = new Uint8Array(WIDE * WIDE);
+  const layer = document.createElement('canvas'), N = 512; // `layer` is what the chart in the corner shows
   layer.width = layer.height = N;
   const pen = layer.getContext('2d'); pen.fillStyle = 'rgba(190,240,255,0.5)';
   const owner = new Int32Array(MAX).fill(-1);
@@ -118,6 +119,6 @@ export function createSurvey(scene, terrain, rocks) {
     show(under) { points.visible = under && used > 0; },
     get used() { return used; },
     samples: () => [new THREE.Mesh(sheet, fan.material)],
-    clear() { next = used = count = 0; last = null; geo.instanceCount = 0; done.fill(0); owner.fill(-1); boulders = new Set(); pen.clearRect(0, 0, N, N); fan.visible = false; },
+    clear() { next = used = count = 0; last = null; geo.instanceCount = 0; const wide = Math.ceil((WORLD.half * 2) / CELL); if (wide === WIDE) done.fill(0); else { WIDE = wide; done = new Uint8Array(WIDE * WIDE); } /* another map */ owner.fill(-1); boulders = new Set(); pen.clearRect(0, 0, N, N); fan.visible = false; },
   };
 }

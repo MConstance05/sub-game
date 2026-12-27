@@ -82,7 +82,7 @@ function listen(g, o) {
 }
 // The ship drifts on, always towards the emptiest part of its map that is not too far
 function wander(g, o) {
-  let best = null; for (let i = 0; i < 30; i++) { const q = g.random() * 2 * PI, r = Math.sqrt(g.random()) * (WORLD.battleRadius - 500), x = sin(q) * r, z = cos(q) * r, far = hypot(x - o.x, z - o.z), good = fresh(o, x, z, 600) - far / 110; if (far > 500 && (!best || good > best.good)) best = { x, z, good }; }
+  let best = null; for (let i = 0; i < 30; i++) { const q = g.random() * 2 * PI, r = Math.sqrt(g.random()) * (WORLD.battleRadius - 500), x = sin(q) * r, z = cos(q) * r, far = hypot(x - o.x, z - o.z), good = fresh(o, x, z, 600) - far / 110; if (far > min(500, WORLD.battleRadius * 0.4) && (!best || good > best.good)) best = { x, z, good }; }
   if (best && fresh(o, best.x, best.z, 600) < 6) o.seen.clear(); // the whole map is done: begin again
   return best && { x: best.x, z: best.z };
 }
