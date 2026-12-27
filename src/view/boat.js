@@ -10,6 +10,7 @@ import { throughWater } from './seabed.js';
 import { MAX_SCARS, hullPoint, hullMaterial, paintMaterial, tornPlates, bendAt } from './hull.js';
 import { SAIL_Z, tileTexture, buildLooseEnds } from './fittings.js';
 import { buildInterior } from './interior.js';
+import { hasTube, tubeShape, coverShape, lidShape } from './silo.js';
 import plan from '../assets/submarine.json';
 import boat from '../assets/boat.pack?url';
 import launcher from '../assets/launcher.pack?url';
@@ -152,14 +153,24 @@ export function createSubmarine() {
   // Hatches. `list` names the ones standing open, like 'c3'; `bays`: up to two of [which silo, how far open, whether its missile has gone]
   const open = new Map(), stand = (kind, n, v) => pose(doors[kind][n], plan.parts[doors[kind][n].name].moves, v);
   const showing = {}, silos = new Map(); // the silos in use now, and whether their missile has gone
+  // What is seen down an open tube, made the first time it opens: its walls or the cover over its missile, and the lid that keeps the sea out
+  const wells = new Map(); let dry = null;
+  const well = (p, loaded) => {
+    const kind = p[0], n = +p.slice(1); let w = wells.get(p); if (!w) wells.set(p, (w = {}));
+    if (!w.lid) { if (!dry) { dry = hullMaterial({ vertexColors: true }, damage, 'fixed'); dry.colorWrite = false; } w.lid = add(lidShape(kind, n), dry); w.lid.renderOrder = 4; } // after all that is solid, before the sea
+    if (loaded) w.cover ??= add(coverShape(n), fixed); else w.tube ??= add(tubeShape(kind, n), fixed);
+    w.lid.visible = true; if (w.cover) w.cover.visible = loaded; if (w.tube) w.tube.visible = !loaded;
+  };
+  const unwell = (p) => { const w = wells.get(p); if (w) for (const o of Object.values(w)) o.visible = false; };
   u.ports = (names = [], bays, dt = 1) => {
     if (!names.length && !bays?.length && !open.size) return;
     for (const p of names) if (!open.has(p)) open.set(p, 0);
-    for (const p of silos.keys()) if (!bays?.some((b) => `n${b[0]}` === p)) { part[`cap_silo${+p.slice(1) + 1}`].visible = false; silos.delete(p); }
-    for (const b of bays ?? []) { silos.set(`n${b[0]}`, b[2]); open.set(`n${b[0]}`, b[1]); part[`cap_silo${b[0] + 1}`].visible = !b[2]; }
+    for (const p of silos.keys()) if (!bays?.some((b) => `n${b[0]}` === p)) silos.delete(p);
+    for (const b of bays ?? []) { silos.set(`n${b[0]}`, b[2]); open.set(`n${b[0]}`, b[1]); }
     for (const [p, was] of open) {
       const kind = p[0], v = silos.has(p) ? was : clamp(was + (names.includes(p) ? OPENS : -SHUTS) * dt, 0, 1);
       if (v === 0 && !silos.has(p)) open.delete(p); else open.set(p, v);
+      if (hasTube(kind)) { if (v > 0) well(p, kind === 'n' && silos.has(p) && !silos.get(p)); else unwell(p); }
       stand(kind, +p.slice(1), v);
     }
     for (const kind in KINDS) {
@@ -179,7 +190,7 @@ export function createSubmarine() {
   };
   u.tubeAt = (n, p, way) => { if (!pod) return false; pod.part.podbox.updateWorldMatrix(true, false); p.fromArray(plan.canisters[n]); p.z -= 0.18; p.applyMatrix4(pod.part.podbox.matrixWorld); way.set(0, 0, -1).transformDirection(pod.part.podbox.matrixWorld); return true; };
   u.burn = (v) => { damage.uBurn.value = v; };
-  u.dispose = () => { for (const m of [skin, fixed, moving, inside?.material, pod?.cans.material]) m?.dispose(); pod?.cans.dispose(); for (const o of g.children) if (o.userData.own) o.geometry.dispose(); for (const p of plates) p.geometry.dispose(); };
+  u.dispose = () => { for (const m of [skin, fixed, moving, dry, inside?.material, pod?.cans.material]) m?.dispose(); pod?.cans.dispose(); for (const o of g.children) if (o.userData.own) o.geometry.dispose(); for (const p of plates) p.geometry.dispose(); };
 
   g.rotation.order = 'YXZ';
   const turn = (name, a) => part[name].quaternion.setFromAxisAngle(A.fromArray(plan.parts[name].axis), a);

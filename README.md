@@ -8,10 +8,12 @@ A 3D multiplayer submarine hunt for 2 to 4 players, in the browser. Everyone com
 
 1. Open the link, enter a name and press **Host a match**.
 2. Send your friends the invite link or the four-letter room code.
-3. Everyone who joins presses **Ready up**. If the host changes the match, or you change your own boat or torpedoes, you have to ready up again.
+3. Everyone who joins presses **Ready up**. If the host changes the match, or you change your own torpedoes, you have to ready up again.
 4. Press **Start match** once everyone is ready. **Remove** next to a name takes out somebody who never gets ready.
 
 **Practise alone** gives you weapons that refill and three enemies that fight back with torpedoes, missiles, mines and decoys. Each has its own kind of captain, picked at random: a hunter closes in, a hider waits on the sea floor, a missile captain keeps its distance and a trapper lays mines. A sunk enemy is replaced after a few seconds.
+
+The game remembers how you last hosted: standard or custom, the map, the rounds and everything else you chose. **Reset to defaults** in the room starts afresh.
 
 The host's browser runs the match, so the host has to keep the tab open. If the host leaves, the match ends.
 
@@ -64,25 +66,6 @@ The host also picks the map: 2, 5 or 8 km across, each with islands, seamounts a
 | Gunner | Keeps its distance and fires missiles |
 | Trapper | Lays mines and leads you over them |
 | Surprise | Any of the four |
-
-### Captain the destroyer
-
-Before a match, or when you practise alone, each player picks a submarine or the destroyer. The destroyer stays on the surface, so everyone can see it once they are near, and three torpedoes sink it.
-
-| Key | What it does |
-| --- | --- |
-| W, S, A, D | Speed and rudder |
-| Click or 1 | Torpedo at the locked target, or at the spot under the cursor. Over the side within 520 m, on a rocket up to 2.3 km |
-| 2 (hold) | Deck gun, against ships and submarines at the surface |
-| Right button | Looks from higher up, with a ring on the sea where you aim |
-| 3 | Noisemakers |
-| 4 | Rockets against a torpedo |
-| Z | Your crew uses 3 and 4 by themselves, or not |
-| F | Active ping |
-| J | Sends the helicopter to a spot on the map. A click on your own ship calls it back. Out of weapons it lands on the pad and is ready again two minutes later, or stays a while to scan for the ship |
-| B | Flies the helicopter yourself, straight off the pad if it is ready. L, or going down over the pad, lands it |
-
-The towed decoy, the close-in guns and the missiles against SLBMs work by themselves.
 
 Whales and cargo ships also make noise. They sound like any other contact until you get close, see them from periscope depth or ping them. A cargo ship you have identified can be a target: look at it and press X or T, then fire. Torpedoes flood its holds until it lists and goes down by the end that was hit, two close together near the middle break its back, and missiles and rockets set the cargo on fire. A guided-missile destroyer patrols too, unless the host switches it off. The computer sails it, it hunts every submarine by the same sonar rules as the players, and it can be sunk. Its helicopter, torpedo rockets, side tubes, gun, two close-in guns, two missiles against SLBMs, and its decoys and rockets against torpedoes are described in the game's tips. Now and then a whale sends out a sonar pulse that shows everyone near it where it is. A ping lights up the sea floor, and a submarine in the way leaves a dark shadow on it.
 
