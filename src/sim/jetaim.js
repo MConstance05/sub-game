@@ -30,3 +30,9 @@ export function offNose(q, o) {
   const d = Math.hypot(o.x - q.x, o.y - q.y, o.z - q.z) || 1, c = Math.cos(q.pitch);
   return Math.acos(clamp(((o.x - q.x) * Math.sin(q.hdg) * c + (o.y - q.y) * Math.sin(q.pitch) - (o.z - q.z) * Math.cos(q.hdg) * c) / d, -1, 1));
 }
+// How much vapour a turn makes, 0 to 1. The air over the wing has to be sucked cold enough: it takes a hard pull at speed, and comes sooner in
+// the damp air low over the sea and near the speed of sound. All of it is in the snapshot, so everyone sees the same
+export function vapour({ pl, v, y }) {
+  const S = (x, a, b) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, damp = 1.18 - 0.42 * S(y, 60, 700), quick = 0.72 * S(v, 105, 165) + 0.28 + 0.16 * S(v, 195, 245);
+  return S(pl * damp * quick, 0.5, 1.02);
+}

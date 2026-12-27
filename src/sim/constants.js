@@ -308,9 +308,9 @@ export const PILOT = {
 };
 export const SAM = { count: 8, cooldown: 4, depth: 60, range: 2400, rise: 45, speed: 340, boost: 260, turn: 2.4, life: 14, fuse: 9, warned: 260, restock: 20 };
 // The fighter jet: one at a time for each player, for five minutes, and the next one five minutes after it is gone. It is stealthy, so its
-// weapons are all inside. Speeds in m/s; `load`: how hard it can turn, in g; `patrol`: a circle with 3.5 times the area the helicopter hunts over
+// weapons are all inside. Speeds in m/s; `load`: how hard it can turn, in g; `quick`: flat out, and `fast`: with the afterburner, which uses its fuel `thirst` times as fast; `patrol`: a circle with 3.5 times the area the helicopter hunts over
 export const JET = {
-  stay: 300, again: 300, patrol: 640, cruise: 160, fast: 240, slow: 105, accel: 20, burn: 34, brake: 24, turn: 0.75, load: 9, rolls: 3.4, high: 300, floor: 30, ceiling: 900, over: 60, beyond: 0.45, // beyond: how far past the battle area it may go, as a share of the way to the end of the map
+  stay: 300, again: 300, patrol: 640, cruise: 160, quick: 195, fast: 240, thirst: 3, slow: 105, accel: 20, burn: 34, brake: 24, turn: 0.75, load: 9, rolls: 3.4, high: 300, floor: 30, ceiling: 900, over: 60, beyond: 0.45, // beyond: how far past the battle area it may go, as a share of the way to the end of the map
   sees: 2400, stealth: 1300, boats: 1500, mast: 600, shows: 4, // how far off it makes out aircraft, other jets, boats on the surface and masts
   heard: 1900, bay: 0.45, // bay: seconds its doors take before anything leaves
   hp: { jet: 100, heli: 90, plane: 170 },

@@ -388,7 +388,7 @@ export class Hud {
     if (this.bigMap && me?.alive && plan?.shots.length) this.planMarks(g, X, Y, me, blast, planning);
     for (const m of state?.ml ?? []) if (m.to) blast(m.to[0], m.to[1], true, m.dp);
     for (const b of state?.jb ?? []) if (b.w === 2 && b.tx !== undefined) blast(b.tx, b.tz, true); else { g.strokeStyle = b.o ? OWN : RED; g.lineWidth = 1.4; g.beginPath(); g.arc(X(b.x), Y(b.z), 2.6, 0, 7); g.stroke(); g.lineWidth = 1; }
-    if (this.bigMap && !planning) { const tag = zoom > 1 ? `${zoom.toFixed(1)}×` : 'Scroll to zoom'; g.font = `500 14px ${FONT}`; g.textAlign = 'right'; g.textBaseline = 'top'; const long = g.measureText(tag).width; g.fillStyle = 'rgba(4,14,20,0.6)'; g.fillRect(w - long - 14, 18, long + 14, 22); g.fillStyle = 'rgba(233,241,243,0.85)'; g.fillText(tag, w - 7, 22); }
+    if (this.bigMap && !planning && this.strike !== 'jet') { const tag = zoom > 1 ? `${zoom.toFixed(1)}×` : 'Scroll to zoom'; g.font = `500 14px ${FONT}`; g.textAlign = 'right'; g.textBaseline = 'top'; const long = g.measureText(tag).width; g.fillStyle = 'rgba(4,14,20,0.6)'; g.fillRect(w - long - 14, 18, long + 14, 22); g.fillStyle = 'rgba(233,241,243,0.85)'; g.fillText(tag, w - 7, 22); }
     if (planning && me?.alive) this.planMode(g, X, Y, w, me, blast); else if (this.bigMap && this.strike === 'jet' && me?.alive) this.jetMode(g, X, Y, w, s, state); else
     if (this.bigMap && this.strike === 'heli' && me?.alive) {
       const { x, z } = this.mapAt, ok = this.canHover(this.mapAt); g.strokeStyle = ok ? ICE : RED; g.fillStyle = ok ? 'rgba(159,216,255,0.16)' : 'rgba(255,90,69,0.12)'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), HELI.reach * s, 0, 7); g.fill(); g.stroke(); this.airMark(g, X(x), Y(z), 1.6, ok ? ICE : RED, { ak: 1, h: 0 });

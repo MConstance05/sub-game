@@ -66,7 +66,7 @@ export function steer(g, q, h, p, pace, dt) {
   const turn = Math.abs(side) < 0.03 ? side : side * clamp(q.roll / (bank || 1), 0, 1);
   q.hdg = wrapAngle(q.hdg + (turn * dt) / Math.max(0.4, Math.cos(q.pitch))); q.pitch += lift * dt;
   const hard = Math.hypot(turn, lift) / w; q.pull = Math.min(1, (Math.hypot(turn, lift) * q.v) / (J.load * G));
-  const want = pace - q.v, push = want > 25 ? J.burn : J.accel; q.burn = (want > 25 && pace > J.cruise + 20) || pace > J.cruise + 40 ? 1 : 0;
+  if (!q.pilot && q.flee > g.time) pace = J.fast; const want = pace - q.v, push = pace > J.quick ? J.burn : J.accel; q.burn = pace > J.quick ? 1 : 0;
   q.v = clamp(q.v + clamp(want * 1.5, -J.brake, push) * dt - (Math.sin(q.pitch) * G * 0.6 + hard * hard * 5) * dt, J.slow * 0.9, J.fast * 1.06);
   const c = Math.cos(q.pitch); q.x += Math.sin(q.hdg) * c * q.v * dt; q.z -= Math.cos(q.hdg) * c * q.v * dt; q.y = Math.max(q.y + Math.sin(q.pitch) * q.v * dt, g.terrain.heightAt(q.x, q.z) + 12, 12);
 }
@@ -75,11 +75,11 @@ export function moveJet(g, q, dt) {
   for (const k of ['flareCd', 'jamT', 'jamCd', 'wait']) q[k] = Math.max(0, q[k] - dt);
   heard(g, q); leave(g, q); q.firing = false;
   if (q.state === 'go') {
-    steer(g, q, Math.atan2(q.x, -q.z), clamp((J.high - q.y) / 600, -0.2, 0.3), J.fast, dt);
+    steer(g, q, Math.atan2(q.x, -q.z), clamp((J.high - q.y) / 600, -0.2, 0.3), J.quick, dt); // hardly any fuel left: no burner
     if (Math.hypot(q.x, q.z) > WORLD.half + 700) q.dead = true; return;
   }
   if (q.state === 'come' && Math.hypot(q.x - q.cx, q.z - q.cz) < J.patrol + 250) { q.state = 'on'; g.emit({ e: 'onStation', k: 'jet', own: q.owner }, [q.owner]); }
-  if ((q.state === 'on' || q.pilot) && (q.left -= dt) <= 0) { leaveStick(g, q, 'time'); q.state = 'go'; g.emit({ e: 'leaving', k: 'jet' }, [q.owner]); return; }
+  if ((q.state === 'on' || q.pilot) && (q.left -= dt * (q.burn ? J.thirst : 1)) <= 0) { leaveStick(g, q, 'time'); q.state = 'go'; g.emit({ e: 'leaving', k: 'jet' }, [q.owner]); return; }
   if (!held(g, q, dt)) fliesItself(g, q, dt);
 }
 // True while the player has it
@@ -87,7 +87,7 @@ function held(g, q, dt) {
   const p = q.pilot; if (!p) return false;
   p.cut = linked(g, q.owner) ? 0 : p.cut + dt; if (p.cut > 1.5) { leaveStick(g, q, 'link'); return false; }
   if (g.time - p.at > 2.5) { leaveStick(g, q, 'idle'); return false; }
-  const gone = p.cut > 0; steer(g, q, gone ? q.hdg : wrapAngle(p.h + p.s * 0.9), gone ? 0 : clamp(p.p + p.u * 0.6, -1.2, 1.2), p.f > 0.3 ? J.fast : p.f < -0.3 ? J.slow : J.cruise, dt);
+  const gone = p.cut > 0; steer(g, q, gone ? q.hdg : wrapAngle(p.h + p.s * 0.9), gone ? 0 : clamp(p.p + p.u * 0.6, -1.2, 1.2), p.f > 0.8 ? J.fast : p.f > 0.3 ? J.quick : p.f < -0.3 ? J.slow : J.cruise, dt);
   if (p.g && !gone) shoot(g, q, dt); return true;
 }
 // Boats near the surface hear it go over
@@ -128,7 +128,8 @@ const nukeOk = (g, q, p) => [...g.subs.values()].every((s) => !s.alive || !g.sam
 const chased = (g, q, o) => g.jetShots.some((m) => m.owner === q.owner && m.target === o && !m.flare);
 function dogfight(g, q, o, dt) {
   const d = far3(o, q), p = d < 700 ? lead(q, o) : { x: o.x + Math.sin(o.hdg) * o.v * Math.min(4, d / 400), y: o.y, z: o.z - Math.cos(o.hdg) * o.v * Math.min(4, d / 400) };
-  const pace = o.kind === 'jet' ? (d < 350 ? clamp(o.v + 10, J.slow, J.fast) : J.fast) : d > 900 ? J.fast : d > 350 ? J.cruise : J.slow + 25, b = bearingTo(q.x, q.z, p.x, p.z);
+  const far = d > 900 && q.left > 60 ? J.fast : J.quick; // the burner only to catch up with something, and not on its last fuel
+  const pace = o.kind === 'jet' ? (d < 350 ? clamp(o.v + 10, J.slow, J.quick) : far) : d > 900 ? far : d > 350 ? J.cruise : J.slow + 25, b = bearingTo(q.x, q.z, p.x, p.z);
   if (q.wide > g.time) { steer(g, q, q.hdg, 0.12, J.cruise, dt); return; } // out for another pass
   if (d < 190 && offNose(q, o) > 1.1) { q.wide = g.time + 2.5; }
   steer(g, q, b, Math.atan2(p.y - q.y, Math.hypot(p.x - q.x, p.z - q.z)), pace, dt);
@@ -264,7 +265,7 @@ function throwFlares(g, q) {
 function startJam(g, q) { if (q.jamCd > 0) return; q.jamT = J.jam.on; q.jamCd = J.jam.every; q.jamNo = (q.jamNo ?? 0) + 1; g.emit({ e: 'jam' }, [q.owner]); }
 // One missile against the jet's defences. Each burst of flares, and each time the jammer runs, gives one chance at each missile
 function fooled(g, m, near) {
-  const q = m.target; if (m.flare) return false;
+  const q = m.target; if (m.flare) return false; if (!q.pilot && near < 900 && q.left > 30) q.flee = g.time + 0.8; // it lights the burner to get away
   if (m.radar) {
     if (!q.pilot && near < 1000) startJam(g, q); if (!(q.jamT > 0) || near > J.jam.near || near < 60 || m.jammed === q.jamNo) return false;
     m.jammed = q.jamNo; if (g.random() >= J.jam.chance) return false; m.flare = ahead(m);
@@ -333,7 +334,7 @@ export function captainJet(g, s, me, dt) {
 // About a jet in sight: burner, gun, open doors and how hard it turns, and for its owner everything on board
 export function jetSeen(g, q, own) {
   const open = q.doors && g.time < q.doors.until;
-  return { bu: r1(q.burn), pl: r1(q.pull), ...(q.firing && { gu: 1 }), ...(open && { do: q.doors.side ? 2 : 1 }), ...(q.jamT > 0 && { jm: 1 }), ...((q.hp ?? 100) < 65 && { mh: 1 }), ...(own && { cx: r0(q.cx), cz: r0(q.cz), sp: 1, ld: KINDS.indexOf(q.load), mw: q.main, hm: q.heat, rd: q.rounds, fl: q.flares, jc: Math.ceil(q.jamCd), hp: Math.max(1, Math.round(q.hp ?? 100)) }) };
+  return { bu: r1(q.burn), pl: Math.round(q.pull * 100) / 100, ...(q.firing && { gu: 1 }), ...(open && { do: q.doors.side ? 2 : 1 }), ...(q.jamT > 0 && { jm: 1 }), ...((q.hp ?? 100) < 65 && { mh: 1 }), ...(own && { cx: r0(q.cx), cz: r0(q.cz), sp: 1, ld: KINDS.indexOf(q.load), mw: q.main, hm: q.heat, rd: q.rounds, fl: q.flares, jc: Math.ceil(q.jamCd), hp: Math.max(1, Math.round(q.hp ?? 100)) }) };
 }
 export function jetMe(g, s) {
   const q = ownJet(g, s.id), m = q && linked(g, s.id) ? after(g, q).sort((a, b) => far3(a, q) - far3(b, q)) : [];

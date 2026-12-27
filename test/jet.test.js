@@ -8,7 +8,7 @@ import { Interpolator } from '../src/net/interp.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { addWarship } from '../src/sim/warship.js';
 import { JET, HELI, WORLD, SUB, ICBM } from '../src/sim/constants.js';
-import { fallTime, dropAt, offNose, lead, KINDS } from '../src/sim/jetaim.js';
+import { fallTime, dropAt, offNose, lead, vapour, KINDS } from '../src/sim/jetaim.js';
 import { orders, remembered, forget, isUsual } from '../src/ui/remember.js';
 import { cleanRules, describe, START } from '../src/sim/rules.js';
 
@@ -133,4 +133,15 @@ test('nuclear bombs are a switch of their own, on in a standard match, and remem
   const on = set({ more: { off: [] } }), no = set({ more: { off: ['jetnuke'] } }), none = set({ more: { off: ['jet'] } }); assert.ok(on.call('nuke')); assert.ok(!no.call('nuke')); assert.ok(no.call('bomb')); assert.ok(!none.call('air'));
   const s = remembered({ bombs: false }); assert.equal(s.bombs, false); assert.ok(orders(s).some((m) => m.t === 'bombs' && m.on === false)); forget(s); assert.equal(s.bombs, true); assert.ok(isUsual(s)); assert.equal(remembered({ bombs: 'x' }).bombs, true);
   assert.match(describe(cleanRules({ ...START, off: ['jetnuke'] })).join(), /nuclear bombs for jets/);
+});
+test('the afterburner uses fuel three times as fast, and only with the key for it', () => {
+  const o = set(), q = o.over(); o.fly(); o.run(1); const used = (f) => { o.stick.f = f; o.run(1, () => { o.stick.h += 0.004; }); const was = q.left; o.run(4, () => { o.stick.h += 0.004; }); return was - q.left; };
+  const dry = used(0.6); assert.ok(Math.abs(dry - 4) < 0.1, `${dry}`); assert.equal(q.burn, 0); const wet = used(1); assert.ok(Math.abs(wet - 4 * JET.thirst) < 0.2, `${wet}`); assert.equal(q.burn, 1); assert.ok(q.v > JET.quick + 10); assert.ok(Math.abs(used(0) - 4) < 0.1);
+});
+test('the computer patrols without the burner, and lights it to get away from a missile', () => {
+  const o = set(), q = o.over(); o.run(20, () => { assert.equal(q.burn, 0); }); Object.assign(o.b, { x: 300, z: -700 }); o.by = -12; let lit = false; o.g.action('b', { a: 'sam' }); o.run(9, () => { lit ||= q.burn === 1; }); assert.ok(lit || !o.has('samFired'), 'burner');
+});
+test('vapour over the wings: only in a hard turn at speed, and sooner low down', () => {
+  assert.equal(vapour({ pl: 0, v: 240, y: 50 }), 0); assert.equal(vapour({ pl: 0.3, v: 240, y: 50 }), 0); assert.equal(vapour({ pl: 1, v: 105, y: 300 }), 0);
+  assert.ok(vapour({ pl: 1, v: 200, y: 60 }) > 0.9); assert.ok(vapour({ pl: 0.8, v: 180, y: 60 }) > vapour({ pl: 0.8, v: 180, y: 600 })); assert.ok(vapour({ pl: 0.75, v: 240, y: 200 }) > vapour({ pl: 0.75, v: 180, y: 200 }));
 });

@@ -3,7 +3,7 @@
 import { JET, KNOT, clamp, wrapAngle, bearingTo } from './sim/constants.js';
 import { KINDS, isBomb, dropAt, lead, offNose } from './sim/jetaim.js';
 
-const THROUGH = ['Digit3', 'Digit6', 'Digit0', 'KeyK', 'KeyR', 'KeyT', 'KeyX', 'KeyM', 'KeyZ', 'KeyO', 'KeyJ', 'ShiftSpace', 'ShiftC']; // these still go to your boat
+const THROUGH = ['Digit3', 'Digit6', 'Digit0', 'KeyK', 'KeyR', 'KeyT', 'KeyX', 'KeyM', 'KeyZ', 'KeyO', 'KeyJ']; // these still go to your boat
 const BUSY = ['Digit4', 'Digit5', 'Digit7', 'Digit8', 'Digit9', 'Tab', 'KeyH', 'KeyI', 'KeyP'], FONT = '"Barlow Condensed", "Arial Narrow", sans-serif', ICE = '#9fd8ff', RED = '#ff9384', WHITE = '#eef7f8', MINT = '#7fe3c4', AMBER = '#ffc452';
 export const LOADS = [ // in the order of KINDS: name, what it carries, the weapon, and one of it
   ['Air to air', '4 radar missiles', 'Radar missiles', 'Radar missile'], ['Ship hunter', '2 anti-ship missiles', 'Anti-ship missiles', 'Anti-ship missile'], ['Heavy bombs', '2 guided bombs', 'Heavy bombs', 'Bomb'],
@@ -59,7 +59,7 @@ export function createJetFlight({ act, refuse, sound, stage, hud, play, interp, 
     drop() {},
     stick() {
       if (!on()) return undefined; const k = play.keys, held = (a, b) => (k.has(a) || k.has(b) ? 1 : 0);
-      return { f: held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown'), s: held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'), u: held('Space') - held('KeyC'), h: Math.round(v.yaw * 1000) / 1000, p: Math.round(v.pitch * 1000) / 1000, g: !hud.bigMap && !play.kill && (k.has('Digit1') || trigger()) ? 1 : 0 };
+      return { f: held('KeyW', 'ArrowUp') * (held('ShiftLeft', 'ShiftRight') ? 1 : 0.6) - held('KeyS', 'ArrowDown'), s: held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'), u: held('Space') - held('KeyC'), h: Math.round(v.yaw * 1000) / 1000, p: Math.round(v.pitch * 1000) / 1000, g: !hud.bigMap && !play.kill && (k.has('Digit1') || trigger()) ? 1 : 0 };
     },
     update(s) {
       const has = !!mine(); if (has && !on() && performance.now() - left > 1000) enter(mine()); else if (!has && on()) leave();
@@ -75,7 +75,8 @@ export function createJetFlight({ act, refuse, sound, stage, hud, play, interp, 
       line('rgba(255,255,255,0.9)', () => { for (const e of [-1, 1]) { g.moveTo(cx + e * 6, cy); g.lineTo(cx + e * 20, cy); g.moveTo(cx, cy + e * 6); g.lineTo(cx, cy + e * 13); } });
       const c = Math.cos(q.p); stage.project(q.x + Math.sin(q.h) * c * 700, q.y + Math.sin(q.p) * 700, q.z - Math.cos(q.h) * c * 700, p); if (p.on) line(MINT, () => { g.arc(p.x, p.y, 9, 0, 7); g.moveTo(p.x + 1.5, p.y); g.arc(p.x, p.y, 1.5, 0, 7); });
       const side = Math.min(210, W * 0.2), t = Math.max(0, q.left), big = (n, unit, x, e, col = WHITE) => { g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,14,20,0.6)'; g.textAlign = e < 0 ? 'right' : 'left'; for (const [str, font, y, tint] of [[n, `600 26px ${FONT}`, cy - 6, col], [unit, `500 14px ${FONT}`, cy + 14, '#b9ccd3']]) { g.font = font; g.strokeText(str, x, y); g.fillStyle = tint; g.fillText(str, x, y); } line('rgba(127,227,196,0.85)', () => { g.moveTo(x - e * 4, cy - 24); g.lineTo(x - e * 10, cy - 24); g.lineTo(x - e * 10, cy + 24); g.lineTo(x - e * 4, cy + 24); }); };
-      big(Math.round(q.v / KNOT), q.bu >= 1 ? 'knots · burner' : 'knots', cx - side, -1); big(Math.round(q.y), 'm up', cx + side, 1); text(`${mmss(t)} of fuel${q.hp < 100 ? ` · ${q.hp}% intact` : ''}`, cx, cy - side * 0.62, t < 30 || q.hp < 45 ? RED : '#b9ccd3');
+      big(Math.round(q.v / KNOT), q.bu > 0.5 ? 'knots · afterburner' : 'knots', cx - side, -1); big(Math.round(q.y), 'm up', cx + side, 1); const low = q.bu > 0.5, under = (str, y, e, col) => { g.font = `500 14px ${FONT}`; g.textAlign = e < 0 ? 'right' : 'left'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,14,20,0.7)'; g.strokeText(str, cx + e * side, y); g.fillStyle = col; g.fillText(str, cx + e * side, y); };
+      under(`${mmss(t)} of fuel`, cy + 38, -1, t < 30 ? RED : low ? AMBER : WHITE); if (low) under(`burning ${JET.thirst} times as fast`, cy + 55, -1, AMBER); if (q.hp < 100) under(`${q.hp}% intact`, cy + 38, 1, q.hp < 45 ? RED : WHITE); if (q.jm) under('Jamming radar', cy + (q.hp < 100 ? 55 : 38), 1, MINT);
       const corners = (o, col, r = 16) => line(col, () => { for (const x of [-1, 1]) for (const y of [-1, 1]) { g.moveTo(o.x + x * r, o.y + y * (r - 7)); g.lineTo(o.x + x * r, o.y + y * r); g.lineTo(o.x + x * (r - 7), o.y + y * r); } });
       // Aircraft: what the missiles would go for, and up close the point to put the ring on for the gun
       const air = prey(q, s, 'heat'), pick = w === 'radar' && q.mw > 0 ? prey(q, s, 'radar') : null; let said = false;
@@ -89,11 +90,10 @@ export function createJetFlight({ act, refuse, sound, stage, hud, play, interp, 
         const col = at.ok ? AMBER : RED; stage.project(at.x, at.y + 1, at.z, p); if (p.on && pts.every((o) => o.on)) { line(col, () => { pts.forEach((o, i) => (i ? g.lineTo(o.x, o.y) : g.moveTo(o.x, o.y))); g.moveTo(p.x - 5, p.y); g.lineTo(p.x + 5, p.y); g.moveTo(p.x, p.y - 5); g.lineTo(p.x, p.y + 5); }); text(at.ok ? `2 · ${LOADS[q.ld][3]} · ${Math.round(at.T)} s to fall` : 'Falls here, not where you look', p.x, p.y + 24, col); }
 
       }
-      if (q.jm) text('Jamming radar', cx, cy + 60, MINT, 15, 600);
       if (me?.jw) { // missiles after you: where the nearest one is, and what helps against it
         const [b, d, radar, n] = me.jw, a = wrapAngle(b - v.yaw), R = 92, x = cx + Math.sin(a) * R, y = cy - Math.cos(a) * R, flash = Math.floor(performance.now() / 160) % 2 || d > 700; g.save(); g.translate(x, y); g.rotate(a);
         if (flash) line('#ff5a45', () => { g.moveTo(-11, 6); g.lineTo(0, -8); g.lineTo(11, 6); }, 3); g.restore();
-        const does = radar ? (q.jm ? 'jamming it' : q.jc > 0 ? 'turn hard' : 'E · jam it') : q.fl > 0 ? 'F · flares' : 'turn hard'; text(`${n > 1 ? `${n} missiles` : radar ? 'Radar missile' : 'Missile'} ${d} m · ${does}`, cx, cy - side * 0.62 + 24, '#ff8a78', 17, 600);
+        const does = radar ? (q.jm ? 'jamming it' : q.jc > 0 ? 'turn hard' : 'E · jam it') : q.fl > 0 ? 'F · flares' : 'turn hard'; text(`${n > 1 ? `${n} missiles` : radar ? 'Radar missile' : 'Missile'} ${d} m · ${does}`, cx, cy + 48, '#ff8a78', 17, 600);
       }
     },
   };

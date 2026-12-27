@@ -2,7 +2,7 @@
 // `stage` is the 3D view (stage.js), which calls these for whatever is in the snapshot.
 import * as THREE from 'three';
 import { JET, clamp, wrapAngle } from '../sim/constants.js';
-import { ARMS, BOMBS, KINDS } from '../sim/jetaim.js';
+import { ARMS, BOMBS, KINDS, vapour } from '../sim/jetaim.js';
 import { jetView, jetReady, jetLight, loadJet } from './jetview.js';
 import { waveHeight } from './water.js';
 import { createJetArm, hangJetArm, loadJetArms, jetArmsWarm, ARM } from './jetarms.js';
@@ -24,8 +24,8 @@ export function drawJet(stage, q, dt, seen) {
   const o = stage.place('A' + q.i, create, q, seen), u = o.userData, fx = stage.effects, cam = stage.camera.position, d = heading(q); o.visible = cam.y > -20 || q.y < 60;
   if (!u.view) return; const was = (u.was ??= { r: q.r, p: q.p }), far = cam.distanceTo(o.position), rate = dt > 0 ? 1 / dt : 0;
   const roll = clamp((wrapAngle(q.r - was.r) * rate) / JET.rolls, -1, 1), nod = clamp((q.p - was.p) * rate * 1.6, -1, 1); was.r = q.r; was.p = q.p;
-  const dark = clamp(stage.night ?? 0, 0, 1); jetLight.sun.copy(stage.sun.position).normalize(); jetLight.lit.copy(LIT).multiplyScalar(1 - 0.85 * dark); jetLight.shade.copy(SHADE).multiplyScalar(1 - 0.85 * dark);
-  u.view.set({ burn: q.fa ? 0 : q.bu, bays: q.do === 1 ? 1 : 0, side: q.do === 2 ? 1 : 0, pitch: clamp(nod + q.pl * 0.35, -1, 1), roll: q.fa ? 0.6 : roll, yaw: 0, load: q.fa ? 0 : clamp((q.pl - 0.5) / 0.5, 0, 1), night: dark, ...(q.ld !== undefined && { stores: { kind: KINDS[q.ld], left: q.mw, heat: q.hm } }) }, dt);
+  const wet = q.fa ? 0 : vapour(q), wing = (side) => (wet > 0 ? clamp(wet + 0.2 * roll * side, 0, 1) : 0), dark = clamp(stage.night ?? 0, 0, 1); jetLight.sun.copy(stage.sun.position).normalize(); jetLight.lit.copy(LIT).multiplyScalar(1 - 0.85 * dark); jetLight.shade.copy(SHADE).multiplyScalar(1 - 0.85 * dark);
+  u.view.set({ burn: q.fa ? 0 : q.bu, bays: q.do === 1 ? 1 : 0, side: q.do === 2 ? 1 : 0, pitch: clamp(nod + q.pl * 0.35, -1, 1), roll: q.fa ? 0.6 : roll, yaw: 0, load: wet, loadL: wing(1), loadR: wing(-1), night: dark, ...(q.ld !== undefined && { stores: { kind: KINDS[q.ld], left: q.mw, heat: q.hm } }) }, dt);
   u.view.details.visible = far < 380;
   if (q.fa) { // it tumbles down in flames, and leaves a rope of black smoke
     stage.plumes.lay(o, q.x, q.y, q.z, ...d, 'burnt'); o.rotation.z += (u.spin = (u.spin ?? 0) + dt * 4.2);
@@ -34,7 +34,7 @@ export function drawJet(stage, q, dt, seen) {
   }
   if (q.mh) { if (!u.hurt) u.hurt = {}; stage.plumes.lay(u.hurt, q.x - d[0] * 7, q.y - d[1] * 7, q.z - d[2] * 7, ...d, 'wreck', 0.7); } // it has been hit
   // Thin white threads off the wing tips while it turns hard
-  if (far < 1800) { o.updateMatrixWorld(); const k = clamp((q.pl - 0.7) / 0.3, 0, 1); for (const [i, name] of ['tipL', 'tipR'].entries()) { const p = u.view.point[name], t = u.tips[i]; if (p && k > 0.05) { p.getWorldPosition(v1); stage.plumes.lay(t, v1.x, v1.y, v1.z, ...d, 'tip', k); } else if (t.plume) stage.plumes.stop(t); } }
+  if (far < 1800) { o.updateMatrixWorld(); for (const [i, name] of ['tipL', 'tipR'].entries()) { const k = clamp((wing(i ? -1 : 1) - 0.4) / 0.45, 0, 1), p = u.view.point[name], t = u.tips[i]; if (p && k > 0.05) { p.getWorldPosition(v1); stage.plumes.lay(t, v1.x, v1.y, v1.z, ...d, 'tip', k); } else if (t.plume) stage.plumes.stop(t); } }
   if (q.gu) { // a stream of tracer from beside the cockpit
     const from = u.view.point.muzzle ? u.view.point.muzzle.getWorldPosition(v1) : v1.set(q.x, q.y, q.z), to = v2.set(q.x + d[0] * 900, q.y + d[1] * 900, q.z + d[2] * 900); u.gun ??= {};
     stage.tracers.fire('jet', from, to, { dt, hold: u.gun, speed: JET.gun.speed + q.v }); if (far < 140) stage.shake = Math.max(stage.shake, 0.24);
