@@ -115,7 +115,7 @@ export function createMissile(kind = 'cruise') {
   const booster = createBooster(); booster.position.z = 4.2; g.add(booster);
   const hinge = (geo, z, angle, out) => { const turn = new THREE.Group(), fold = new THREE.Group(); turn.rotation.z = angle; fold.position.set(0, out, z); turn.add(fold); g.add(turn); mesh(geo, k.parts, fold); return fold; }; // folds flat along the body until it is needed
   const wings = [hinge(k.wing, -0.45, HALF, 0.4), hinge(k.wing, -0.45, -HALF, 0.4)], fins = [0, 1, 2, 3].map((i) => hinge(k.fin, 2.72, Math.PI / 4 + i * HALF, 0.46)), scoop = mesh(k.scoop, k.parts, g, 1.5);
-  const jet = createJet('booster', { wide: 0.36, long: 9.5, sheath: 1.15, rough: 1 }), after = createJet('second', { wide: 0.27, long: 4.6, sheath: 0.7, rough: 0.7, shocks: 0.9, bright: 1.1 }); jet.position.z = 5.32; after.position.z = TAIL - 0.02; g.add(jet, after);
+  const jet = createJet('booster', { wide: 0.36, long: 9.5, sheath: 1.15, rough: 1, mouth: 0.37 }), after = createJet('second', { wide: 0.27, long: 4.6, sheath: 0.7, rough: 0.7, shocks: 0.9, bright: 1.1, mouth: 0.37 }); jet.position.z = 5.32; after.position.z = TAIL + 0.035; g.add(jet, after);
   const shine = glare(g, 5.9, 6.5); g.rotation.order = 'YXZ'; g.scale.setScalar(1.25); // a little over life size, so it reads from a distance
   let open = 0, tail = 0;
   g.userData.animate = (dt, stage, camera) => {
@@ -153,9 +153,9 @@ export function createCapsule(part) {
 // 'anti' meets other missiles: slim, with long low strakes. 'sam' goes for aircraft: a glass eye, and small wings to steer by. 'shield' is the
 // destroyer's, against ballistic missiles: a slim upper part on a wide first stage
 const DARTS = {
-  anti: { z0: -2.3, z1: 1.85, r: 0.15, base: '#cfd3d2', nose: 1.0, blunt: 0.66, jet: { wide: 0.115, long: 3.7, shocks: 0.8, bright: 1.15 } },
-  sam: { z0: -2.3, z1: 1.85, r: 0.15, base: '#aab2b0', nose: 0.42, blunt: 0.5, jet: { wide: 0.115, long: 3.7, shocks: 0.8, bright: 1.15 } },
-  shield: { z0: -2.3, z1: 1.85, r: 0.15, base: '#d9dcda', nose: 0.95, blunt: 0.7, jet: { wide: 0.15, long: 5.2, sheath: 1.2 } },
+  anti: { z0: -2.3, z1: 1.85, r: 0.15, base: '#cfd3d2', nose: 1.0, blunt: 0.66, jet: { wide: 0.115, long: 3.7, shocks: 0.8, bright: 1.15, mouth: 0.13 } },
+  sam: { z0: -2.3, z1: 1.85, r: 0.15, base: '#aab2b0', nose: 0.42, blunt: 0.5, jet: { wide: 0.115, long: 3.7, shocks: 0.8, bright: 1.15, mouth: 0.13 } },
+  shield: { z0: -2.3, z1: 1.85, r: 0.15, base: '#d9dcda', nose: 0.95, blunt: 0.7, jet: { wide: 0.15, long: 5.2, sheath: 1.2, mouth: 0.156 } },
 };
 function buildDart(kind) {
   const K = DARTS[kind], { r, z0, z1 } = K, C = common(), s = sheet(z0, z1, r, 1536, 256, K.base, { anti: 61, sam: 83, shield: 29 }[kind]), f = gather(), fin = gather(), front = gather(), PALE = kind === 'sam' ? 0x99a19f : 0xc2c7c6, DARK = 0x30363a;
@@ -183,7 +183,7 @@ function buildDart(kind) {
 export function createDart(kind = 'anti') {
   const k = kit('dart-' + kind, () => buildDart(kind)), K = DARTS[kind], g = new THREE.Group(), fins = []; mesh(k.body, k.skin, g); mesh(k.fixed, k.parts, g);
   for (let i = 0; i < 4; i++) { const f = new THREE.Group(); f.rotation.z = Math.PI / 4 + i * HALF; fins.push(mesh(k.fin, k.parts, f, 1.44)); fins.at(-1).position.y = k.foot; if (k.front) { fins.push(mesh(k.front, k.parts, f, -1.5)); fins.at(-1).position.y = 0.135; } g.add(f); }
-  const jet = createJet('dart-' + kind, K.jet), shine = glare(g, K.z1 + 0.35, 2.3); jet.position.z = K.z1 + 0.005; g.add(jet); g.rotation.order = 'YXZ'; g.scale.setScalar(1.6); let out = 0;
+  const jet = createJet('dart-' + kind, K.jet), shine = glare(g, K.z1 + 0.35, 2.3); jet.position.z = K.z1 + 0.02; g.add(jet); g.rotation.order = 'YXZ'; g.scale.setScalar(1.6); let out = 0;
   g.userData.animate = (burning, dt = 0, size = 1, camera) => { // it fits its tube, and unfolds and grows to a little over life size once it is out
     out = Math.min(1, out + (burning ? dt * 2.5 : 0)); for (const f of fins) f.scale.y = 0.15 + 0.85 * out; const scale = size > 1 ? 0.85 + (1.6 * size - 0.85) * out : 0.9 + 0.7 * out; g.scale.setScalar(scale);
     jet.visible = shine.visible = burning; if (burning) { const j = 0.92 + Math.random() * 0.16; jet.scale.set(j, j, 0.82 + Math.random() * 0.36); shine.userData.flicker(camera, scale); }
@@ -204,7 +204,7 @@ function buildSeaRocket() {
 }
 export function createSeaRocket() {
   const k = kit('searocket', buildSeaRocket), g = new THREE.Group(); mesh(k.body, k.skin, g); mesh(k.fixed, k.parts, g); mesh(k.bell, k.bare, g);
-  const jet = createJet('searocket', { wide: 0.19, long: 5, sheath: 1.15 }), shine = glare(g, 2.2, 3.4); jet.position.z = 1.82; g.add(jet); g.rotation.order = 'YXZ'; let size = 1;
+  const jet = createJet('searocket', { wide: 0.19, long: 5, sheath: 1.15, mouth: 0.2 }), shine = glare(g, 2.2, 3.4); jet.position.z = 1.82; g.add(jet); g.rotation.order = 'YXZ'; let size = 1;
   g.userData.animate = (dt, stage, camera) => { size = Math.min(2.1, size + dt * 1.1); g.scale.setScalar(size); jet.visible = shine.visible = stage === 0; if (jet.visible) { const j = 0.92 + Math.random() * 0.16; jet.scale.set(j, j, 0.85 + Math.random() * 0.3); shine.userData.flicker(camera, size); } };
   return g;
 }
@@ -213,8 +213,8 @@ export function createSalvoRocket() {
   const k = kit('salvo', () => {
     const f = gather(), O = 0x59645c; f.add(turned([...nose(-0.95, 0.3, 0.15, 0.5, 0.05), [-0.05, 0.15], [0.08, 0.085], [0.85, 0.085], [0.9, 0.06], [0.9, 0]], 24), O); f.add(turned([[-0.5, 0.149], [-0.5, 0.154], [-0.43, 0.154], [-0.43, 0.149]], 24), 0xb98f2c);
     f.add(turned([[0.55, 0.15], [0.55, 0.162], [0.88, 0.162], [0.88, 0.15], [0.55, 0.15]], 24), 0x3f4744); for (let i = 0; i < 6; i++) f.add(new THREE.BoxGeometry(0.012, 0.075, 0.3), 0x3f4744, round((i / 6) * 6.2832, at(0, 0.12, 0.71))); return { geo: f.done(), mat: common().bare };
-  }), g = new THREE.Group(); mesh(k.geo, k.mat, g); const jet = createJet('salvo', { wide: 0.075, long: 2.4, shocks: 0.6 }), shine = glare(g, 1.1, 1.5, 0.005); jet.position.z = 0.9; g.add(jet); g.rotation.order = 'YXZ'; g.scale.setScalar(1.5);
+  }), g = new THREE.Group(); mesh(k.geo, k.mat, g); const jet = createJet('salvo', { wide: 0.075, long: 2.4, shocks: 0.6, mouth: 0.15 }), shine = glare(g, 1.1, 1.5, 0.005); jet.position.z = 0.9; g.add(jet); g.rotation.order = 'YXZ'; g.scale.setScalar(1.5);
   g.userData.animate = (burning, camera) => { jet.visible = shine.visible = burning; if (burning) { jet.scale.z = 0.8 + Math.random() * 0.4; shine.userData.flicker(camera, 1.5); } }; return g;
 }
 // The fire of a Hellfire, whose body comes from a model file
-export function hellfireFire(g) { const jet = createJet('hellfire', { wide: 0.058, long: 1.8, shocks: 0.8, bright: 1.1 }), shine = glare(g, 1.0, 1.1); jet.position.z = 0.82; g.add(jet); return (camera, scale) => { jet.scale.z = 0.8 + Math.random() * 0.4; shine.userData.flicker(camera, scale); }; }
+export function hellfireFire(g) { const jet = createJet('hellfire', { wide: 0.058, long: 1.8, shocks: 0.8, bright: 1.1, mouth: 0.085 }), shine = glare(g, 1.0, 1.1); jet.position.z = 0.82; g.add(jet); return (camera, scale) => { jet.scale.z = 0.8 + Math.random() * 0.4; shine.userData.flicker(camera, scale); }; }

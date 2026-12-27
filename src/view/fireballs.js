@@ -14,7 +14,7 @@ const shaders = {
       vec4 c = projectionMatrix * vec4(0.0, 0.0, min(mid.z + uBox.x * 0.5, -0.3), 1.0); gl_Position.z = c.z / c.w * gl_Position.w; // as deep as its middle, so that the sea and the hills do not cut its far side off
     }`,
   fragmentShader: /* glsl */ `
-    uniform vec3 uBox, uAt, uSun, uAir, uFog, uDusk; uniform vec4 uAge, uLook; uniform float uFogDensity; uniform sampler2D uNoise; varying vec3 vP; varying float vD, vM; // uAge: seconds, share of its life, its own number, heat. uLook: how dark, how torn, how thick, 1 when it stands on the ground, 2 a column of water
+    uniform vec3 uBox, uAt, uSun, uAir, uFog, uDusk; uniform vec4 uAge, uLook; uniform float uFogDensity; uniform sampler2D uNoise; varying vec3 vP; varying float vD, vM; // uAge: seconds, share of its life, its own number, heat. uLook: how dark (1 to 2: grey to black, and from 1.6 fire shows in patches between the smoke), how torn, how thick, 1 when it stands on the ground, 2 a column of water
     const mat3 TURN = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6); // so that the layers of the noise lie along no direction in particular
     float puffs(vec3 p) { float z = p.z * 5.0, i = floor(z), f = z - i; f = f * f * (3.0 - 2.0 * f); return mix(texture2D(uNoise, p.xy + i * vec2(0.37, 0.61)).r, texture2D(uNoise, p.xy + (i + 1.0) * vec2(0.37, 0.61)).r, f); }
     float body(vec3 u, bool fine) { // above 0 inside it
@@ -23,7 +23,7 @@ const shaders = {
         return min(0.70 - 0.36 * pow(h, 0.7) + 0.30 * exp(-h * 16.0) - r + (n * 1.0 + m * 0.75) * (0.35 + 0.55 * h) - 0.9 * smoothstep(0.62, 1.1, h + n * 1.1) - 1.35 * uAge.y * uAge.y, 1.5 * (0.98 - r));
       }
       vec3 q = u; float base = uLook.w * smoothstep(0.2, -1.0, u.y); q *= 0.21; q.y -= uAge.x * 0.018; q += uAge.z;
-      q = TURN * q; float n = puffs(q) - 0.5, m = fine ? puffs(q.zxy * 3.1 + 3.1) - 0.5 : 0.0, r = length(u); return min(0.80 - r * (1.0 - 0.3 * base) + (n * 1.25 + m * 0.75) * uLook.y - 0.75 * uAge.y * uAge.y, 1.6 * (0.97 - r));
+      q = TURN * q; float n = puffs(q) - 0.5, m = fine ? puffs(q.zxy * 3.1 + 3.1) - 0.5 : 0.0, r = length(u); return min(0.80 - (uLook.x > 1.6 ? 0.30 * smoothstep(0.6, 1.0, r) - 0.15 : 0.0) - r * (1.0 - 0.3 * base) + (n * 1.25 + m * 0.75) * uLook.y - (uLook.x > 1.0 ? 0.38 : 0.75) * uAge.y * uAge.y, 1.6 * (0.97 - r));
     }
     void main() {
       vec3 eye = cameraPosition - uAt, rd = normalize(vP - eye), inv = 1.0 / rd, a = (-uBox - eye) * inv, b = (uBox - eye) * inv, lo = min(a, b), hi = max(a, b);
@@ -33,12 +33,12 @@ const shaders = {
         vec3 p = eye + rd * t, u = p / uBox; if ((uLook.w < 1.5 && dot(u, u) > 1.0) || uAt.y + p.y < 0.0) continue; float e = body(u, true); if (e <= 0.0) continue;
         float thick = smoothstep(0.0, 0.30, e) * uLook.z * smoothstep(0.0, 1.5, uAt.y + p.y), k = 1.0 - exp(-thick * dt / uBox.x * 9.0);
         float shade = exp(-3.2 * max(0.0, body(u + uSun * 0.26, false))), lit = shade * 0.8 + 0.2 * (0.5 + 0.5 * u.y);
-        vec3 smoke = mix(mix(vec3(0.42, 0.46, 0.51), vec3(0.97, 0.95, 0.92), lit), mix(vec3(0.075, 0.07, 0.068), vec3(0.44, 0.41, 0.38), lit), uLook.x) * uAir * uDusk;
-        float heat = uAge.w * (0.12 + 2.1 * e) - 0.2; heat = clamp(heat + (puffs(u * 0.4 + uAge.z * 2.0 + vec3(0.0, -uAge.x * 0.05, 0.0)) - 0.5) * 1.6 * smoothstep(0.0, 0.5, uAge.w) * smoothstep(1.9, 0.8, uAge.w), 0.0, 1.5);
+        vec3 smoke = mix(mix(vec3(0.42, 0.46, 0.51), vec3(0.97, 0.95, 0.92), lit), mix(vec3(0.075, 0.07, 0.068), vec3(0.44, 0.41, 0.38), lit), min(1.0, uLook.x)); float black = clamp(uLook.x - 1.0, 0.0, 1.0); smoke = mix(smoke, mix(vec3(0.018, 0.017, 0.017), vec3(0.20, 0.185, 0.175), lit * lit), black) * uAir * uDusk;
+        float spots = smoothstep(0.44, 0.60, puffs(u.zxy * 0.55 + uAge.z * 3.0 + vec3(0.0, -uAge.x * 0.04, 0.0))), heat = uAge.w * mix(0.12 + 2.1 * e, (0.45 + 1.2 * e) * mix(1.0, 1.5 * spots, smoothstep(2.3, 1.6, uAge.w)), smoothstep(1.55, 1.75, uLook.x)) - 0.2; heat = clamp(heat + (puffs(u * 0.4 + uAge.z * 2.0 + vec3(0.0, -uAge.x * 0.05, 0.0)) - 0.5) * 1.6 * smoothstep(0.0, 0.5, uAge.w) * smoothstep(1.9, 0.8, uAge.w), 0.0, 1.5);
         vec3 fire = mix(mix(vec3(0.55, 0.09, 0.015), vec3(1.0, 0.45, 0.09), smoothstep(0.1, 0.5, heat)), vec3(1.25, 1.05, 0.72), smoothstep(0.55, 1.15, heat));
         c += left * k * mix(smoke, fire, smoothstep(0.03, 0.30, heat)); left *= 1.0 - k; if (left < 0.02) break;
       }
-      float cover = (1.0 - left) * smoothstep(1.0, uLook.w > 1.5 ? 0.45 : 0.7, uAge.y); if (cover < 0.004) discard; c /= max(1.0 - left, 1e-3);
+      float cover = (1.0 - left) * smoothstep(1.0, uLook.w > 1.5 ? 0.45 : uLook.x > 1.0 ? 0.25 : 0.7, uAge.y); if (cover < 0.004) discard; c /= max(1.0 - left, 1e-3);
       gl_FragColor = vec4(mix(uFog, c, exp(-pow(vD * uFogDensity, 2.0))) * vM, cover * min(1.0, vM * 1.6));
     }`,
 };
@@ -69,17 +69,17 @@ export function createFireballs(scene, fx, plumes) {
   const KINDS = {
     intercept(x, y, z, e) { // a missile hit by another: a hard flash, its fuel burning off, and pieces everywhere
       fx.flash(x, y, z, 90000, 0.35, 0xfff2dc); fx.emit('glow', x, y, z, 0, 0, 0, 46, 0.1, 0.6, 0.9); const h = e?.h ?? 0, v = 34;
-      ball(x, y, z, { size: 15, life: 6.5, heat: 0.42, dark: 0.72, torn: 1.15 }); ball(x + Math.sin(h) * 9, y - 1, z - Math.cos(h) * 9, { size: 10, life: 5.5, heat: 0.55, dark: 0.85, torn: 1.25, quick: 4 });
+      ball(x, y, z, { size: 15, life: 8, heat: 0.42, dark: 1.5, torn: 1.15 }); ball(x + Math.sin(h) * 9, y - 1, z - Math.cos(h) * 9, { size: 10, life: 6.5, heat: 0.55, dark: 1.5, torn: 1.25, quick: 4 }); // the fire leaves dark grey smoke, which thins out by itself
       sparks(x, y, z, 70, 75, 0.8); pieces(x, y, z, 14, 25, 75, Math.sin(h) * v, 0, -Math.cos(h) * v);
     },
     puff(x, y, z) { // one that missed blows itself up
-      fx.flash(x, y, z, 9000, 0.2, 0xfff0d8); fx.emit('glow', x, y, z, 0, 0, 0, 13, 0.08, 0.6, 1); ball(x, y, z, { size: 6, life: 4, heat: 0.16, dark: 0.45, torn: 1.2 }); sparks(x, y, z, 26, 60, 0.45); pieces(x, y, z, 5, 25, 55);
+      fx.flash(x, y, z, 9000, 0.2, 0xfff0d8); fx.emit('glow', x, y, z, 0, 0, 0, 13, 0.08, 0.6, 1); ball(x, y, z, { size: 6, life: 5.5, heat: 0.16, dark: 1.3, torn: 1.2 }); sparks(x, y, z, 26, 60, 0.45); pieces(x, y, z, 5, 25, 55);
     },
     pop(x, y, z) { // a rocket on a ship's deck
-      fx.flash(x, y, z, 30000, 0.3); fx.emit('glow', x, y, z, 0, 0, 0, 18, 0.08, 0.6, 1); ball(x, y + 1.5, z, { size: 7.5, life: 5, heat: 0.34, dark: 0.85, rise: 2.4, torn: 1.1 }); sparks(x, y, z, 40, 45, 0.7); pieces(x, y, z, 6, 15, 40);
+      fx.flash(x, y, z, 30000, 0.3); fx.emit('glow', x, y, z, 0, 0, 0, 18, 0.08, 0.6, 1); ball(x, y + 1.5, z, { size: 7.5, life: 8, heat: 0.4, dark: 1.8, rise: 2.4, torn: 1.1 }); sparks(x, y, z, 40, 45, 0.7); pieces(x, y, z, 6, 15, 40);
     },
     air(x, y, z) {
-      fx.flash(x, y, z, 90000, 0.5); fx.emit('glow', x, y, z, 0, 0, 0, 60, 0.1, 0.6, 1); ball(x, y + 2, z, { size: 18, life: 8, heat: 0.55, dark: 0.85, rise: 3.4, torn: 1.1 }); ball(x + rand(-6, 6), y + 7, z + rand(-6, 6), { size: 12, life: 7, heat: 0.6, dark: 0.8, rise: 5, quick: 3.5, torn: 1.2 }); sparks(x, y, z, 90, 70, 0.9); pieces(x, y, z, 12, 20, 60);
+      fx.flash(x, y, z, 90000, 0.5); fx.emit('glow', x, y, z, 0, 0, 0, 60, 0.1, 0.6, 1); ball(x, y + 2, z, { size: 18, life: 11, heat: 0.55, dark: 1.95, rise: 3, torn: 1.2 }); ball(x + rand(-6, 6), y + 7, z + rand(-6, 6), { size: 14, life: 14, heat: 0.7, dark: 1.85, rise: 4.6, quick: 2.5, torn: 1.25 }); sparks(x, y, z, 90, 70, 0.9); pieces(x, y, z, 12, 20, 60);
     },
     land(x, y, z) { // a warhead against rock: fire, a crown of earth thrown up and out, and a column of smoke and dust
       fx.flash(x, y + 4, z, 15000, 0.5); fx.emit('glow', x, y + 4, z, 0, 0, 0, 74, 0.1, 0.6, 1);

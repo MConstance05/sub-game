@@ -7,7 +7,7 @@ import { createCloud } from './nuclear.js';
 import { glows, evening } from './glow.js';
 
 const MAX = 40000;
-const KIND = { bubble: 0, spray: 1, smoke: 2, fire: 3, foam: 4, cloud: 5, trail: 6, pocket: 7, soot: 8, glow: 9, sheet: 10, mist: 11, tracer: 12 };
+const KIND = { bubble: 0, spray: 1, smoke: 2, fire: 3, foam: 4, cloud: 5, trail: 6, pocket: 7, soot: 8, glow: 9, sheet: 10, mist: 11, tracer: 12, billow: 13 };
 const rand = (a, b) => a + Math.random() * (b - a);
 
 // Four different clusters of bubbles, from pinheads to a hand's width, each lit from the surface above.
@@ -53,7 +53,7 @@ export function createEffects(scene, terrain) {
         #ifdef EMBERS
         if (abs(aInfo.w - 3.0) > 0.5 && abs(aInfo.w - 9.0) > 0.5 && abs(aInfo.w - 12.0) > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; }
         #endif
-        vK = aInfo.w; vSoot = step(7.5, vK); if (vK > 11.5) { vSoot = 4.0; vK = 3.0; } else if (vK > 10.5) { vSoot = -1.0; vK = 2.0; } else if (vK > 9.5) { vSoot = 3.0; vK = 1.0; } else if (vK > 8.5) { vSoot = 2.0; vK = 3.0; } else if (vSoot > 0.5) vK = 2.0; // glow is a white flash, sheet is water running off a hull, mist is fine spray
+        vK = aInfo.w; vSoot = step(7.5, vK); if (vK > 12.5) { vSoot = -2.0; vK = 2.0; } else if (vK > 11.5) { vSoot = 4.0; vK = 3.0; } else if (vK > 10.5) { vSoot = -1.0; vK = 2.0; } else if (vK > 9.5) { vSoot = 3.0; vK = 1.0; } else if (vK > 8.5) { vSoot = 2.0; vK = 3.0; } else if (vSoot > 0.5) vK = 2.0; // glow is a white flash, sheet is water running off a hull, mist is fine spray, billow is thick white smoke that lies on the sea
         vT = t; vS = fract(aInfo.x * 7.13 + aInfo.z * 3.7);
         float drag = vK < 0.5 ? 1.9 : vK > 6.5 ? 1.2 : vK < 1.5 ? 0.25 : vSoot > 3.5 ? 0.01 : vK < 3.5 ? 1.1 : 0.7;
         vec3 p = position + aVel * (1.0 - exp(-drag * age)) / drag;
@@ -119,11 +119,11 @@ export function createEffects(scene, terrain) {
         }
         else if (vK < 2.5) { // billowing smoke, lit from the sun's side
           vec2 r = q * mat2(cos(vS * 6.28), -sin(vS * 6.28), sin(vS * 6.28), cos(vS * 6.28));
-          float n = texture2D(uNoise, r * 0.34 + vS * 7.0 + vT * 0.05).r, m = texture2D(uNoise, r * 1.1 + vS * 3.0 - vT * 0.08).r, k = n * 0.62 + m * 0.38; if (vSoot < -0.5) k = 0.5 + (k - 0.5) * 1.9;
+          float n = texture2D(uNoise, r * 0.34 + vS * 7.0 + vT * 0.05).r, m = texture2D(uNoise, r * 1.1 + vS * 3.0 - vT * 0.08).r, k = n * 0.62 + m * 0.38; if (vSoot < -0.5 && vSoot > -1.5) k = 0.5 + (k - 0.5) * 1.9;
           a = smoothstep(0.95, 0.15, d + (k - 0.5) * 1.7) * smoothstep(1.0, 0.8, d) * 0.9;
           float lit = smoothstep(-0.5, 0.5, -q.y * 0.95 - q.x * 0.4 + (k - 0.5) * 1.5);
           c = mix(mix(vec3(0.52, 0.55, 0.58), vec3(0.94, 0.93, 0.91), lit), mix(vec3(0.045, 0.042, 0.04), vec3(0.30, 0.28, 0.26), lit) + 0.12 * vT, max(0.0, vSoot));
-          if (vSoot < -0.5) { a *= smoothstep(0.22, 0.62, k + 0.25 * (1.0 - d)) * smoothstep(0.02, 0.38, vOver - q.y + (k - 0.5) * 0.25); /* it thins out towards the water instead of being cut by it */ c = mix(vec3(0.68, 0.78, 0.84), vec3(0.97, 0.99, 1.0), lit); }
+          if (vSoot < -1.5) { a *= smoothstep(0.0, 0.45, vOver - q.y + (k - 0.5) * 0.3); c = mix(vec3(0.69, 0.73, 0.78), vec3(1.0, 0.99, 0.975), lit); } else if (vSoot < -0.5) { a *= smoothstep(0.22, 0.62, k + 0.25 * (1.0 - d)) * smoothstep(0.02, 0.38, vOver - q.y + (k - 0.5) * 0.25); /* it thins out towards the water instead of being cut by it */ c = mix(vec3(0.68, 0.78, 0.84), vec3(0.97, 0.99, 1.0), lit); }
         }
         else if (vK < 3.5) { // fire: torn tongues, white-hot at first, ending as soot
           float n = texture2D(uNoise, gl_PointCoord * 0.3 + vec2(vS * 7.0, vT * 0.35)).r, n2 = texture2D(uNoise, gl_PointCoord * 0.75 + vec2(vT * 0.5, vS * 3.0)).r, k = n * 0.65 + n2 * 0.35;

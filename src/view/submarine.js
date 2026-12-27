@@ -8,15 +8,15 @@ import { finGeometry } from './fittings.js';
 import { nukeParts, rippedMetal } from './boat.js';
 
 // A bent scrap of plating
-let scrapShape;
-export function createScrap() {
-  if (!scrapShape) {
-    scrapShape = new THREE.PlaneGeometry(1, 1, 3, 3);
-    const p = scrapShape.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (1 + 0.5 * Math.sin(i * 5.1)), p.getY(i) * (1 + 0.5 * Math.sin(i * 3.3)), 0.28 * Math.sin(i * 2.7));
-    scrapShape = scrapShape.toNonIndexed(); scrapShape.computeVertexNormals();
-  }
-  return new THREE.Mesh(scrapShape, rippedMetal());
+let scrapShapes, scrapMetal;
+export function createScrap() { // torn plate: a ragged outline, bent along one line, with a curled edge. One metre across
+  scrapShapes ??= [0, 1, 2, 3].map((k) => {
+    const N = 13, at = [], index = [], w = (i, a, b) => Math.sin(i * a + k * b), bend = (x, y) => [x, y, 0.55 * Math.abs(x * 0.8 + y * 0.35 + 0.08 * k) ** 1.6 + 0.09 * Math.sin(y * 5 + k)];
+    for (const q of [0.5, 1]) for (let i = 0; i < N; i++) { const a = (i / N) * 6.2832, r = (q * (0.42 + 0.07 * w(i, 2.3, 1.7) + (q === 1 ? 0.03 * w(i, 5.1, 2.9) : 0))) / (Math.abs(Math.cos(a)) ** 5 + Math.abs(Math.sin(a)) ** 5) ** 0.2; at.push(...bend(Math.cos(a) * r * 1.4, Math.sin(a) * r * (0.55 + 0.12 * k))); }
+    at.push(...bend(0, 0)); for (let i = 0; i < N; i++) { const n = (i + 1) % N; index.push(2 * N, i, n, i, N + i, N + n, i, N + n, n); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(index); g.computeVertexNormals(); return g;
+  });
+  scrapMetal ??= rippedMetal().clone(); scrapMetal.color.set(0x474d50); return new THREE.Mesh(scrapShapes[(Math.random() * 4) | 0], scrapMetal); // lighter than the inside of a torn hull, or it looks like a black hole in the air
 }
 
 // A heavyweight torpedo: flat sonar nose, green body with its joints and markings, brass afterbody,

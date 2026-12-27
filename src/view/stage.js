@@ -246,7 +246,7 @@ export class Stage {
   // Something has hit a ship: bits of it fly, and containers go into the sea, where they float for a while
   shipHit(e) {
     const o = this.objects.get('q' + e.i), out = (this.tmp11 ??= new THREE.Vector3()).set(0, 1, 0);
-    const small = e.k === 'rocket' || e.k === 'gun'; this.scatter(e, small ? 4 : 11, small ? 1 : 2.2, out, small ? 14 : 30);
+    const small = e.k === 'rocket' || e.k === 'gun'; this.scatter(e, small ? 5 : 15, small ? 0.8 : 1.4, out, small ? 14 : 30);
     if (o && !o.userData.war && e.k !== 'torpedo') this.overboard(e.x, e.z, e.k === 'rocket' ? 1 : 7, 26);
   }
   // The destroyer in the sea: its wake, the spray off its bow, and what happens when a great wave has thrown it up and it comes down again
@@ -421,7 +421,7 @@ export class Stage {
   scrapsFrom(o, [z, a, r]) {
     o.updateMatrixWorld();
     const p = hullPoint(z, a, 1).applyMatrix4(o.matrixWorld), out = hullPoint(z, a, 12).applyMatrix4(o.matrixWorld).sub(p).normalize();
-    this.scatter(p, 9, 2 + r * 0.3, out, 16);
+    this.scatter(p, 16, p.y > 0 ? 0.75 + r * 0.07 : 1.4 + r * 0.2, out, 16); // bits of plate a metre or so across, not whole pieces of the hull
   }
   scatter(p, count, size, out, speed) {
     const j = (k) => (Math.random() - 0.5) * k;
@@ -602,7 +602,7 @@ export class Stage {
   flares(e) { const key = 'A' + e.i; this.torches.start(e, () => { const o = this.objects.get(key); return o && { x: o.position.x, y: o.position.y, z: o.position.z, h: -o.rotation.y, v: e.v }; }); }
   crash(e) {
     const v = (this.tmp11 ??= new THREE.Vector3()).set(0, 1, 0), big = e.k === 'plane';
-    this.scatter({ x: e.x, y: Math.max(1, e.y), z: e.z }, big ? 16 : 9, big ? 2.6 : 1.4, v, 24); this.effects.explosion(e.x, e.y + 2, e.z, 'deck'); if (e.w) { this.effects.splash(e.x, e.z, big ? 0.9 : 0.5); this.effects.foamPatch(e.x, e.z, 26, 60); }
+    this.scatter({ x: e.x, y: Math.max(1, e.y), z: e.z }, big ? 18 : 11, big ? 2 : 1.3, v, 24); this.effects.explosion(e.x, e.y + 2, e.z, 'deck'); if (e.w) { this.effects.splash(e.x, e.z, big ? 0.9 : 0.5); this.effects.foamPatch(e.x, e.z, 26, 60); }
   }
 
   // A missile shot down in the air: what is left of it falls burning into the sea
