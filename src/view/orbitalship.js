@@ -1,11 +1,12 @@
 // The orbital ship: two very long thin wings, an open ring between them, and two prongs hanging from the ring that the scanning light comes
 // out of. It is always kilometres away, so it is one mesh with the finest plating worked out in the shader, and one for its lights.
 // The large shapes are here, the fittings on them in orbitaldetail.js.
-// Also the missile it drops. Local axes: x along the wings, y up, z towards the prongs. One unit is the radius of the ring.
+// Also the fire of the missile it drops, whose body is in orbitalmissile.js. Local axes: x along the wings, y up, z towards the prongs. One unit is the radius of the ring.
 import * as THREE from 'three';
 import { shared } from './water.js';
 import { billows } from './nuclear.js';
 import { addDetail, bake } from './orbitaldetail.js';
+import { createDartBody } from './orbitalmissile.js';
 
 export const SHIP = { scale: 105, height: 3000, exit: [0.92, -0.25, 0.35], prong: [0, -1.80, 1.36], lamp: 0.145 }; // metres to a unit, metres above the sea, where the missile leaves it, the point between the two lamps of the scanning light, and how far each is to the side of that (in units)
 
@@ -202,13 +203,11 @@ export function createOrbitalShip() {
 // The missile: a dark dart falling nose first, a white-hot spark at its tail, and a long flame standing above it
 export function createOrbitalMissile() {
   const g = new THREE.Group(), u = { uK: { value: new THREE.Vector3(0, 1, 1) }, uTime: shared.uTime, uPx: shared.uScale }; // seconds burning, brightness, how far it has come down (0 to 1)
-  const dart = new THREE.Mesh(new THREE.LatheGeometry([[0, -21], [1.1, -17], [2.1, -11], [2.4, -4], [2.4, 7], [3.0, 9.5], [2.3, 11], [0, 11]].map(([x, y]) => new THREE.Vector2(x, y)), 18), new THREE.MeshStandardMaterial({ color: 0x2b2d30, roughness: 0.55, metalness: 0.5 }));
-  for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.BoxGeometry(5.4, 7, 0.4), dart.material); f.position.set(Math.cos(i * Math.PI / 2) * 4, 7, Math.sin(i * Math.PI / 2) * 4); f.rotation.y = -i * Math.PI / 2; g.add(f); }
-  g.add(dart);
+  g.add(createDartBody());
   const plane = new THREE.PlaneGeometry(2, 2), sheet = (vertex, fragment, order) => { const o = new THREE.Mesh(plane, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, vertexShader: vertex, fragmentShader: fragment })); o.renderOrder = order; o.frustumCulled = false; g.add(o); return o; };
   sheet(/* glsl */ `varying vec2 vP; uniform float uPx; uniform vec3 uK; void main() { vP = position.xy; vec4 a = modelMatrix * vec4(0.0, 10.0, 0.0, 1.0); vec3 up = normalize(modelMatrix[1].xyz), side = normalize(cross(up, cameraPosition - a.xyz)); float px = distance(cameraPosition, a.xyz) / uPx, w = max(11.0, px * 2.4), l = max(210.0, px * 34.0) * (0.55 + 0.45 * smoothstep(0.0, 1.2, uK.x)); gl_Position = projectionMatrix * viewMatrix * vec4(a.xyz + side * position.x * w + up * (position.y * 0.5 + 0.47) * l, 1.0); }`,
     /* glsl */ `varying vec2 vP; uniform vec3 uK; uniform float uTime; void main() { float y = vP.y * 0.5 + 0.5, wob = 0.16 * sin(y * 24.0 - uTime * 41.0) * y + 0.10 * sin(y * 61.0 - uTime * 77.0) * y, x = abs(vP.x + wob), w = mix(0.62, 0.20, smoothstep(0.0, 1.0, y)) * smoothstep(-0.02, 0.05, y); float core = exp(-pow(x / (w * 0.42), 2.0)), body = exp(-pow(x / w, 2.0)), fade = pow(1.0 - y, 1.5);
-      vec3 c = vec3(1.0, 0.86, 0.62) * core * exp(-y * 4.5) * 2.2 + mix(vec3(1.0, 0.55, 0.18), vec3(0.85, 0.20, 0.05), smoothstep(0.1, 0.8, y)) * body * fade * 1.35; gl_FragColor = vec4(c * uK.y, 1.0); }`, 8.3);
+      vec3 c = vec3(1.0, 0.86, 0.62) * core * exp(-y * 4.5) * 2.2 + mix(vec3(1.0, 0.55, 0.18), vec3(0.85, 0.20, 0.05), smoothstep(0.1, 0.8, y)) * body * fade * 1.35; gl_FragColor = vec4(c * uK.y * (1.0 - smoothstep(0.62, 1.0, abs(vP.x))), 1.0); }`, 8.3);
   sheet(/* glsl */ `varying vec2 vP; uniform float uPx; void main() { vP = position.xy; vec4 v = viewMatrix * modelMatrix * vec4(0.0, 11.0, 0.0, 1.0); float s = max(46.0, -v.z / uPx * 46.0); v.xy += position.xy * s; gl_Position = projectionMatrix * v; }`,
     /* glsl */ `varying vec2 vP; uniform vec3 uK; uniform float uTime; void main() { float r = length(vP), rim = 1.0 - smoothstep(0.5, 1.0, r), beat = 0.88 + 0.12 * sin(uTime * 53.0); vec3 c = vec3(1.0, 0.93, 0.85) * 0.010 / (r * r + 0.0035) + vec3(1.0, 0.45, 0.22) * exp(-r * 7.0) * 0.42 + vec3(0.62, 0.42, 0.95) * exp(-abs(vP.y) * 46.0) * exp(-abs(vP.x) * 3.4) * 0.55; gl_FragColor = vec4(c * rim * beat * uK.y, 1.0); }`, 8.35);
   // The glowing air that wraps round it: a thin cap pressed against the nose, and two skins that follow the hull and tear away behind it
