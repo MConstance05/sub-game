@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { throughWater } from './seabed.js';
 import { gather } from './traffic.js';
 import { airModel } from './airmodels.js';
+import { createHellfire } from './hellfire.js';
 import { createTorpedo } from './submarine.js';
 import { createLamps } from './lamps.js';
 import { HELI } from '../sim/constants.js';
@@ -40,7 +41,7 @@ const UP = new THREE.Vector3(0, 1, 0), NOSE = new THREE.Vector3(1, 0, 0) /* as t
 export function createHeli() {
   kit ?? build(); const m = airModel('helicopter'); if (!m) return bare();
   const { g, part, turn } = m, hang = new THREE.Group(), line = new THREE.Mesh(kit.cable, kit.wire); let a = 0, b = 0, t = 0;
-  const blurs = [haze(kit.disc), haze(kit.disk)]; part.main_rotor.add(blurs[0]); part.tail_rotor.add(blurs[1]); part.hellfire_port_2.visible = part.hellfire_starboard_2.visible = false; // it carries two missiles
+  const blurs = [haze(kit.disc), haze(kit.disk)]; part.main_rotor.add(blurs[0]); part.tail_rotor.add(blurs[1]); const darted = ['port', 'starboard'].map((s) => { const old = part[`hellfire_${s}_1`], o = createHellfire(); o.position.copy(old.position); g.add(o); old.removeFromParent(); part[`hellfire_${s}_2`].removeFromParent(); return o; }); // it carries two missiles, in place of the four plain ones of the file
   const guns = [-1, 1].map((s) => { const o = new THREE.Mesh(kit.gun, kit.metal); o.position.set(s * DOOR[0], DOOR[1], DOOR[2]); o.rotation.order = 'YXZ'; o.rotation.y = -s * 1.35; o.rotation.x = -0.18; g.add(o); return o; });
   // Red to port, green to starboard, white astern, and red beacons above and below that flash in turn
   const lamps = createLamps([[[-2.75, -0.45, 1], 0xff2010, 1.5], [[2.75, -0.45, 1], 0x18ff50, 1.5], [[0, 1.35, 10.9], 0xfff2dc, 0.8], [[0, 1.35, 3.2], 0xff1808, 2.6, [1.3, 0.1, 0]], [[0, -1.75, 1.8], 0xff1808, 2.6, [1.3, 0.1, 0.5]]]); g.add(lamps);
@@ -52,7 +53,7 @@ export function createHeli() {
   };
   g.userData.animate = (dt, out = 0, height = HELI.hover, dead = false, fish = 2, darts = 2, far = 0, power = 1) => {
     t += dt; turn('main_rotor', UP, (a = (a + dt * (dead ? 9 : 27 * power)) % 6.28319)); turn('tail_rotor', UP, (b = (b + dt * (dead ? 2 : 41 * power)) % 6.28319)); turn('camera', UP, Math.sin(t * 0.5) * 0.9 + Math.sin(t * 0.17) * 0.6);
-    part.torpedo_port.visible = fish > 1; part.torpedo_starboard.visible = fish > 0; part.hellfire_port_1.visible = darts > 1; part.hellfire_starboard_1.visible = darts > 0; part.details.visible = far < 260;
+    part.torpedo_port.visible = fish > 1; part.torpedo_starboard.visible = fish > 0; darted[0].visible = darts > 1; darted[1].visible = darts > 0; for (const o of darted) o.children[1].visible = o.children[2].visible = far < 420; part.details.visible = far < 260;
     blurs[0].visible = blurs[1].visible = power > 0.5; lamps.visible = power > 0 && !dead; hang.visible = out > 0.005; if (!hang.visible) return;
     const long = 0.4 + out * (height + HELI.dip - 1.5); line.scale.y = long; part.sonar.position.y = -long; hang.rotation.set(-g.rotation.x, 0, -g.rotation.z); // it hangs straight down however the helicopter leans
   };
@@ -68,7 +69,6 @@ export function createLightTorpedo() {
   };
   return g;
 }
-export function createHellfire() { const m = airModel('hellfire'); if (!m) return bare(); m.g.userData.animate = () => {}; return m.g; }
 export function createBuoy() {
   const m = airModel('buoy'); if (!m) return bare(); const { g, part } = m; g.scale.setScalar(1.8); // over life size, so it can be found
   g.userData.animate = (t, up, afloat = up) => { part.whip.visible = up; part.lamp.visible = up && t % 1.6 < 0.25; part.collar.visible = afloat; }; return g;

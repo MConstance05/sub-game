@@ -66,7 +66,7 @@ function glare(to, z, size, least = 0.007) {
 // A nozzle with a dark throat, turned back along +z
 const bell = (z, throat, mouth, len) => turned([[z - 0.02, throat * 0.9], [z, throat], [z + len * 0.4, throat + (mouth - throat) * 0.62], [z + len, mouth], [z + len, mouth * 0.93], [z + len * 0.4, throat * 0.9 + (mouth - throat) * 0.5], [z + len * 0.1, throat * 0.75], [z + len * 0.05, 0]], 28);
 
-export const tools = { at, round, turned, body, nose, bell, sheet, std, kit, common, mesh, glare }; // for the missiles that have files of their own
+export const tools = { gather, at, round, turned, body, nose, bell, sheet, std, kit, common, mesh, glare }; // for the missiles that have files of their own
 
 // ---- the cruise missile and the Tomahawk ------------------------------------
 const R = 0.5, TAIL = 3.5;
@@ -218,5 +218,5 @@ export function createSalvoRocket() {
   }), g = new THREE.Group(); mesh(k.geo, k.mat, g); const jet = createJet('salvo', { wide: 0.075, long: 2.4, shocks: 0.6, mouth: 0.15 }), shine = glare(g, 1.1, 1.5, 0.005); jet.position.z = 0.9; g.add(jet); g.rotation.order = 'YXZ'; g.scale.setScalar(1.5);
   g.userData.animate = (burning, camera) => { jet.visible = shine.visible = burning; if (burning) { jet.scale.z = 0.8 + Math.random() * 0.4; shine.userData.flicker(camera, 1.5); } }; return g;
 }
-// The fire of a Hellfire, whose body comes from a model file
-export function hellfireFire(g) { const jet = createJet('hellfire', { wide: 0.058, long: 1.8, shocks: 0.8, bright: 1.1, mouth: 0.085 }), shine = glare(g, 1.0, 1.1); jet.position.z = 0.82; g.add(jet); return (camera, scale) => { jet.scale.z = 0.8 + Math.random() * 0.4; shine.userData.flicker(camera, scale); }; }
+// The fire of a Hellfire, whose body is in hellfire.js
+export function hellfireFire(g) { const jet = createJet('hellfire', { wide: 0.058, long: 1.8, shocks: 0.8, bright: 1.1, mouth: 0.066 }), shine = glare(g, 1.0, 1.1); jet.position.z = 0.817; g.add(jet); return (camera, scale) => { jet.scale.z = 0.8 + Math.random() * 0.4; shine.userData.flicker(camera, scale); }; }

@@ -5,7 +5,7 @@ import { WARSHIP } from '../sim/constants.js';
 
 import { createMissile, createCapsule, createBooster, createDart, createSeaRocket, createSalvoRocket, hellfireFire } from './missiles.js';
 import { createCanister } from './boat.js';
-import { createHellfire } from './aircraft.js';
+import { createHellfire } from './hellfire.js';
 
 const SALVO = WARSHIP.salvo, j = (k) => (Math.random() - 0.5) * k, rand = (a, b) => a + Math.random() * (b - a);
 const heading = (m) => { const c = Math.cos(m.p); return [Math.sin(m.h) * c, Math.sin(m.p), -Math.cos(m.h) * c]; };
