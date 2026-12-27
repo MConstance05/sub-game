@@ -33,7 +33,7 @@ const COMMON = /* glsl */ `
 
 // The paint of the new hull. There are no textures: colour is per vertex, and _paint is [roughness * 255, metalness * 255, pattern].
 // The pattern is drawn from the place on the hull. 0 fittings, 1 hull tiles with red below the waterline, 2 sail tiles, 3 fin
-// tiles, 4 deck coating, 5 nuclear missile
+// tiles, 4 deck coating, 5 nuclear missile, 6 the inside of a weapon tube, where the fourth number is the light of its lamps
 export const PAINT = /* glsl */ `
   varying vec4 vPaint;
   float tile3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -80,6 +80,8 @@ export function hullMaterial(options, share, parts = false) {
   mat.onBeforeCompile = (s) => {
     water(s);
     Object.assign(s.uniforms, u);
+    // The inside of a tube is dry for as long as its mouth is: it only looks as deep in the sea as the deck above it
+    if (!old) s.vertexShader = s.vertexShader.replace('vSeaPos = (modelMatrix * seaP).xyz;', 'vSeaPos = (modelMatrix * seaP).xyz; if (_paint.z > 5.5) vSeaPos.y = max(vSeaPos.y, (modelMatrix * vec4(vHull.x, 5.9, vHull.z, 1.0)).y);');
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${COMMON}\n${old ? '' : `attribute vec4 _paint; varying vec4 vPaint;${parts === 'moving' ? ' attribute vec3 _rest;' : ''}`}`).replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
       vHull = ${parts === 'moving' ? '_rest' : 'position'}; vBent = 0.0; vec3 was = vHull; ${old ? '' : 'vPaint = _paint;'}
       if (uScars[0].w > 0.0 || uCrush > 0.0 || uBend.y != 0.0) {
@@ -135,7 +137,7 @@ export function hullMaterial(options, share, parts = false) {
           diffuseColor.rgb = mix(vec3(0.018, 0.02, 0.021), vec3(0.11, 0.115, 0.11), max(frame, beam * 0.8));
         }`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (vBent > 0.02) normal = normalize(mix(normal, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), clamp(vBent * 1.6, 0.0, 0.85)));')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.0, 0.36, 0.09) * (glow * inside * 0.42 * (1.0 - uCrush) + uBurn * broken * (0.25 + 1.6 * inside) * (0.5 + 0.5 * lumps(vHull * 0.8 + uTime * 2.0)));'
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (old ? '' : 'if (vPaint.z > 5.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.84, 0.62) * (vPaint.w / 255.0) * (1.0 - scorch);\n') + ' totalEmissiveRadiance += vec3(1.0, 0.36, 0.09) * (glow * inside * 0.42 * (1.0 - uCrush) + uBurn * broken * (0.25 + 1.6 * inside) * (0.5 + 0.5 * lumps(vHull * 0.8 + uTime * 2.0)));'
         + (parts === 'inside' ? '\n { float on = step(1.5, vShine) * step(0.45, hash3(floor(vHull * 0.7))) * (1.0 - scorch); totalEmissiveRadiance = min(totalEmissiveRadiance, vec3(0.42, 0.15, 0.04)) * 0.4 + diffuseColor.rgb * (0.05 + 1.1 * on * (0.75 + 0.25 * sin(uTime * 31.0 + floor(vHull.z)))); }' : ''));
   };
   return mat;
