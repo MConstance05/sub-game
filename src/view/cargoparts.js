@@ -14,11 +14,12 @@ const level = (k) => HOUSE.floor + HOUSE.storey * k;
 // `form`: the shape of the hull. side(z, y): half its width there. out(side, z, y, off): a place `off` metres outside its plating. deck(z): how high the deck lies there. wide(z): half its width. top(z): the top of the bulwark
 // The gear on the ends of the containers that one can see: lashing rods, and the bars on their doors. Each goes with its own container (`aBox`), also when that slides or is gone
 export function lashings(bays, box) {
-  const k = kit(), centre = [], own = (c, from) => { for (let i = from; i < k.pos.length; i += 3) centre.push(...c, ownOf(...c)); };
+  const k = kit(), centre = [], own = (c, from, rod = 1) => { for (let i = from; i < k.pos.length; i += 3) centre.push(...c, rod * Math.max(ownOf(...c), 1e-6)); };
   bays.forEach((b, i) => { for (const e of [i === 0 || i === bays.length - 1 ? -1 : 0, i >= bays.length - 2 ? 1 : 0]) if (e) b.stacks.forEach((high, n) => {
     const x = (n - (b.across - 1) / 2) * box.wide, f = b.z + e * (box.long / 2 + 0.05), a = 1.08; for (let j = 0; j < high; j++) { const y = b.base + j * box.tall, from = k.pos.length;
       if (j < 2) for (const s of [-1, 1]) { k.bar(0x9a9f9f, [x - s * a, y + 0.05, f + e * 0.05], [x + s * a, y + 2.5, f], 0.022, 3); if (j === 1) k.bar(0x9a9f9f, [x - s * a, y - 2.3, f + e * 0.09], [x + s * a, y + 2.4, f + e * 0.03], 0.022, 3); }
-      if (e > 0) for (const d of [-0.75, -0.32, 0.32, 0.75]) k.bar(0x858a89, [x + d, y + 0.12, f + 0.01], [x + d, y + 2.45, f + 0.01], 0.02, 3); own([x, y + box.tall / 2, b.z], from); }
+      const bars = k.pos.length; own([x, y + box.tall / 2, b.z], from, -1);
+      if (e > 0) for (const d of [-0.75, -0.32, 0.32, 0.75]) k.bar(0x858a89, [x + d, y + 0.12, f + 0.01], [x + d, y + 2.45, f + 0.01], 0.02, 3); own([x, y + box.tall / 2, b.z], bars); }
   }); });
   const g = k.done(); g.setAttribute('aBox', new THREE.BufferAttribute(new Float32Array(centre), 4)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((centre.length / 4) * 2).fill(0.51), 2)); return g;
 }

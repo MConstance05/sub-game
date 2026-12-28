@@ -26,7 +26,7 @@ export function shipMaterial(options, kind, u) {
       vShip = position;` + (kind === 'cargo' ? /* glsl */ `
       vScorch = 0.0;
       if (uCount > 0 || uPast[0] > 0.0 || uCut.x > -900.0 || uCut.y < 900.0) {
-        vec3 box = aBox.xyz; float own = aBox.w, gone = 0.0, shove = 0.0; vec3 off = vec3(0.0);
+        vec3 box = aBox.xyz; float own = abs(aBox.w), gone = 0.0, shove = 0.0; vec3 off = vec3(0.0);
         for (int i = 0; i < uCount; i++) {
           if (uKinds[i] < 0.5) continue; // torpedoes don't reach the deck
           vec3 q = box - uHits[i].xyz; q.z *= 0.62; q.y *= 0.5; float d = length(q) / uHits[i].w;
@@ -36,7 +36,7 @@ export function shipMaterial(options, kind, u) {
         vec3 c = position - box; // knocked crooked
         float a = (own - 0.5) * shove * 1.3, b = (fract(own * 7.0) - 0.5) * shove * 0.9;
         c.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * c.xz; c.xy = mat2(cos(b), -sin(b), sin(b), cos(b)) * c.xy;
-        vec4 way = slid(box, own); off += way.xyz; if (way.w < 0.0) gone = 1.0; // over the side
+        vec4 way = slid(box, own); off += way.xyz; if (way.w < 0.0 || (aBox.w < 0.0 && dot(way.xyz, way.xyz) > 0.0)) gone = 1.0; // over the side; and lashing rods (below 0) are off as soon as it moves
         float r = way.w * (uRoll < 0.0 ? 1.0 : -1.0); c.xy = mat2(cos(r), sin(r), -sin(r), cos(r)) * c.xy; r = max(way.w, 0.0) * (fract(own * 5.0) - 0.5) * 1.3; c.xz = mat2(cos(r), sin(r), -sin(r), cos(r)) * c.xz;
         float brk = min(abs(box.z - uCut.x), abs(box.z - uCut.y)); if (brk < 7.0 + own * 12.0 || box.z < uCut.x || box.z > uCut.y) gone = 1.0;
         transformed = box + c * (1.0 - gone) + off;

@@ -88,7 +88,8 @@ const trackMaterial = () => new THREE.ShaderMaterial({
         float thick = max(on * (1.0 - smoothstep(0.12, 1.0, u)), min(thrown * (1.15 + 1.2 * n1), 1.0)), cut = 0.80 - 0.78 * thick, pat3 = fine * 0.40 + grain * 0.32 + (n3 + 0.5) * 0.28; froth2 = max(froth2 * 0.5, smoothstep(cut, cut + 0.24, pat3) * smoothstep(0.02, 0.2, thick));
         lace = on * smoothstep(1.75, 0.7, u) * max(web(p, 8.0, 0.085), 0.85 * web(p + 17.0, 4.0, 0.11)) * smoothstep(0.34, 0.62, fine * 0.6 + 0.25 + n2); blue = max(on * (1.0 - smoothstep(0.45, 1.5, u)), min(thrown * 1.6, 1.0)) * (0.80 + 0.6 * n1 + 0.5 * n2); lace = max(lace, min(thrown * 2.0, 1.0) * max(web(p, 8.0, 0.085), web(p + 17.0, 4.0, 0.10)));
       }
-      if (a < 0.0 && o < -1.2 && vMore.x < 0.05 && boil < 0.92) discard; // under the hull, until the deck itself goes under
+      if (a < 0.0 && vMore.x < 0.05) { // under the hull there is none, until the deck itself goes under. A hull that fills hangs askew and bares that place, so there it ends raggedly
+        float rag = n1 + n2 * 0.8 + n3 * 0.6, open = max(smoothstep(-1.3, -0.5, o + boil * (rag * 7.0 - 1.0)), smoothstep(0.88, 1.10, boil + rag * 0.4)); if (open < 0.01) discard; left *= open; }
 
       float foam = clamp(max(max(froth, max(threads, lace) * 0.75), froth2) * left, 0.0, 1.0), milk = clamp(max(max(pale, blue * 0.74), more * 0.42) * left, 0.0, 0.86);
       vec3 v = normalize(cameraPosition - vW); float up = texture2D(uNoise, p / 8.0).r * 0.6 + texture2D(uNoise, p / 27.0).r * 0.9, lit = up - texture2D(uNoise, (p + uSun.xz * 1.7) / 8.0).r * 0.6 - texture2D(uNoise, (p + uSun.xz * 4.0) / 27.0).r * 0.9, light = clamp(0.72 + lit * 1.7 + (grain - 0.5) * 0.45, 0.0, 1.0), sky = 0.55 * pow(1.0 - max(v.y, 0.0), 5.0);
