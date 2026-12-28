@@ -252,8 +252,8 @@ function moveHellfire(g, m, dt) {
 }
 
 // Missiles that are spent are still told of for a moment, with when it ended (`ot`), so that they are drawn all the way to where they went off
-export function over(g, k) {
-  const all = (g.ended ??= {}), old = (all[k] ?? []).filter((m) => g.time - m.ot < 0.14); for (const m of g[k]) if (m.dead) { m.ot = g.time; old.push(m); } all[k] = old; g[k] = g[k].filter((m) => !m.dead);
+export function over(g, k, shotOnly = false) { // shotOnly: only those that were shot down, which have the time already
+  const all = (g.ended ??= {}), old = (all[k] ?? []).filter((m) => g.time - m.ot < 0.14); for (const m of g[k]) if (m.dead && (!shotOnly || m.ot !== undefined)) { m.ot ??= g.time; old.push(m); } all[k] = old; g[k] = g[k].filter((m) => !m.dead);
 }
 export const withEnded = (g, k) => (g.ended?.[k]?.length ? [...g[k], ...g.ended[k]] : g[k]);
 export const ends = (m) => (m.ot === undefined ? null : { ot: r3(m.ot) });

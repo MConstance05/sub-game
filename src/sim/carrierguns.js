@@ -82,7 +82,7 @@ function guns(g, q, m, d, reach) {
   m.cvnTried = true; const w = burstAt(g, q, n, m); m.cvnAt = { q, at: g.time + (m.hyper ? HYPER.aim : G.burst), chance: (m.hyper ? HYPER.burst : G.chance) * w };
 }
 function stopped(g, m) {
-  m.dead = true; g.emit({ e: 'boom', k: 'intercept', x: r0(m.x), y: r0(m.y), z: r0(m.z), h: m.hdg, ...(m.hyper && { hy: 1 }) }); g.emit({ e: 'guarded', k: 'missile', cl: 1 }, [m.owner]);
+  m.dead = true; m.ot = g.time; g.emit({ e: 'boom', k: 'intercept', x: r0(m.x), y: r0(m.y), z: r0(m.z), h: m.hdg, ...(m.hyper && { hy: 1 }) }); g.emit({ e: 'guarded', k: 'missile', cl: 1 }, [m.owner]);
 }
 const puff = (g, o) => { o.dead = true; g.emit({ e: 'boom', k: 'puff', x: r0(o.x), y: r0(Math.max(1, o.y)), z: r0(o.z) }); };
 // One of its missiles, every tick
