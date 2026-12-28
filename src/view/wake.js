@@ -40,7 +40,7 @@ const trackMaterial = () => new THREE.ShaderMaterial({
     void main() {
       vP = position.xz; vWake = aWake; vMore = aMore; vec3 w = surface(vP, 1.0 - smoothstep(500.0, 2600.0, distance(vP, uMid)));
       float d = aWake.y, off = (abs(aWake.x) - (2.0 + 0.30 * d)) / (2.5 + 0.03 * d); w.y += exp(-pow(abs(off), 2.0)) * aWake.w * 1.1 * exp(-d / 110.0) * smoothstep(20.0, 60.0, d); // the arms are waves, they stand up a little
-      vW = w; gl_Position = nearer(w, 0.35);
+      vW = w; gl_Position = nearer(w, 0.35 + min(0.9, 0.1 * max(0.0, abs(aWake.x) - aMore.z))); // clear of the hull it may stand further off the sea, whose crests come through between its points
     }`,
   fragmentShader: /* glsl */ `
     varying vec4 vWake; varying vec3 vMore; ${LACE} // across, behind the stem, age, how hard the ship pushed | extra foam, fading at the end, half the width of the hull

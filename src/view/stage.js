@@ -33,6 +33,7 @@ import { loadCarrierFiles } from './carriermodel.js';
 import { PARTS as CARRIERPARTS } from '../sim/carrierplan.js';
 import { createWarship, loadWarship, warshipReady } from './warship.js';
 import { createShipDebris } from './shipdebris.js';
+import { createCarrierFx } from './carrierfx.js';
 const SPOTS = WARSHIP.parts;
 import { createArray } from './array.js';
 import { createMine } from './mine.js';
@@ -149,7 +150,7 @@ export class Stage {
   clear() {
     this.blasts = new Set(); this.deepNuke?.clear(); this.orbital?.clear(); this.torches?.clear(); this.tracers?.clear(); this.wakes?.clear();
     for (const o of this.objects.values()) this.discard(o);
-    this.objects.clear(); dropVolleys(this); this.plumes?.clear(); this.shocks?.clear(); this.fireballs?.clear();
+    this.objects.clear(); dropVolleys(this); this.plumes?.clear(); this.shocks?.clear(); this.fireballs?.clear(); this.carrierFx?.clear();
     for (const w of this.wrecks) if (w.o) { this.scene.remove(w.o); w.o.userData.dispose(); }
     this.wrecks = []; this.breakup.clear(); this.torn?.clear(); this.doomed = null;
     for (const b of this.debris) this.scene.remove(b.o);
@@ -226,7 +227,7 @@ export class Stage {
     if (!q.k) { if (far < (q.pl ? 2600 : p.y < 0 ? 800 : 1500)) this.drawWhales(q, seen, dt); return; }
     if (p.y < 0 && far > 900) return; // lost in the murk
     const big = !!q.cl, war = !big && q.w && warshipReady(), o = this.place('q' + q.i, big ? createCarrier : war ? createWarship : createShip, q, seen), sway = clamp(1 + q.y / 12, 0, 1), L = big ? 1.75 : war ? 0.78 : 1, B = big ? 1.75 : war ? 0.68 : 1;
-    if (war || big) { o.userData.animate(dt, q, far); if (q.tn || q.bh || q.ht || q.pt) { o.updateMatrixWorld(); o.userData.wreck(q, (id, body, mid) => (this.torn ??= createShipDebris(this.scene, this.effects, (x, z, s) => { this.effects.splash(x, z, s); this.onSplash?.(new THREE.Vector3(x, 0, z), Math.min(1, 0.2 + s)); })).tear(o, id, body, mid, q)); } else o.userData.wreck(q); } else o.userData.animate(dt, clamp(q.v / 5, 0, 1)); o.userData.damage(q); o.userData.long = L; o.userData.wide = B; o.userData.war = !!q.w;
+    if (war || big) { o.userData.animate(dt, q, far); if (q.tn || q.bh || q.ht || q.pt) { o.updateMatrixWorld(); o.userData.wreck(q, (id, body, mid) => this.shipDebris().tear(o, id, body, mid, q)); } else o.userData.wreck(q); } else o.userData.animate(dt, clamp(q.v / 5, 0, 1)); o.userData.damage(q); o.userData.long = L; o.userData.wide = B; o.userData.war = !!q.w;
     { const s = rideSea(o.userData.sea ??= {}, q.x, q.z, q.h, dt, this.time), k = big ? sway * 0.35 : sway; o.position.x += s.dx * k; o.position.y += s.y * k; o.position.z += s.dz * k; o.rotation.x += s.p * k; o.rotation.z -= s.r * k; } // it rides the sea with all its weight
     if (far > (big ? 4500 : 2800)) return;
     if (q.ht || q.lo || q.fs || q.pt) this.shipSuffers(o, q, dt);
@@ -453,6 +454,11 @@ export class Stage {
     const p = hullPoint(z, a, 1).applyMatrix4(o.matrixWorld), out = hullPoint(z, a, 12).applyMatrix4(o.matrixWorld).sub(p).normalize();
     this.scatter(p, 16, p.y > 0 ? 0.75 + r * 0.07 : 1.4 + r * 0.2, out, 16); // bits of plate a metre or so across, not whole pieces of the hull
   }
+  // Pieces torn off a ship, falling and sinking
+  shipDebris() { return (this.torn ??= createShipDebris(this.scene, this.effects, (x, z, s) => { this.effects.splash(x, z, s); this.onSplash?.(new THREE.Vector3(x, 0, z), Math.min(1, 0.2 + s)); })); }
+  // What happens on board an aircraft carrier (carrierfx.js). True when it was one of those events
+  carrierEvent(e) { return (this.carrierFx ??= createCarrierFx(this)).on(e); }
+  get few() { return { low: 0.35, medium: 0.7, high: 1 }[this.quality] ?? 0.7; } // how many particles a large effect may use
   scatter(p, count, size, out, speed) {
     const j = (k) => (Math.random() - 0.5) * k;
     for (let i = 0; i < count; i++) {
@@ -848,7 +854,7 @@ export class Stage {
       return false;
     });
 
-    this.fall(dt); this.torn?.move(dt, this.time);
+    this.fall(dt); this.torn?.move(dt, this.time); if (dt > 0 && this.camera.position.y > -12) this.carrierFx?.update(dt);
     this.fireballs.update(dt); this.plumes.update();
     this.rocket.intensity = this.rocketOn ? 1500 * this.rocketOn * (0.8 + Math.random() * 0.4) : 0;
     this.rocketOn = 0;

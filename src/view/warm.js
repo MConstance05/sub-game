@@ -30,7 +30,7 @@ const warships = () => { if (!warshipReady()) return []; const a = createWarship
 const carriers = () => {
   const cvn = { el: [0, 0, 0], jb: [1, 0, 0, 0], wr: 1, sp: '', pk: '10'.repeat(12) }, whole = createCarrier(), torn = createCarrier(), broken = createCarrier(), bits = []; whole.userData.animate(0, { cvn }, 0);
   const hurt = { i: 0, hl: 50, cvn, pt: '0'.repeat(22), tn: (1 << 1) | (1 << 2) | (1 << 10), bh: [[20, 6, 0, -1.55, 0]], ht: [[20, 5, 0, 7, 0], [0, 19, 30, 5, 1]], fs: [[0, 19, 30, 1, 1]] }; torn.userData.wreck({ cvn }); torn.userData.damage(hurt); torn.userData.wreck(hurt, (id, body) => bits.push(body)); torn.userData.animate(0, hurt, 0);
-  broken.userData.damage({ i: 0, ht: [[20, -5, 0, 7, 0], [0, 19, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); broken.userData.animate(0, { cvn, br: 10 }, 800); return [whole, torn, broken, ...bits];
+  broken.userData.damage({ i: 0, ht: [[20, -5, 0, 7, 0], [0, 19, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); broken.userData.animate(0, { cvn, br: 10 }, 800); return [whole, torn, broken, ...bits, ...['jet', 'heli'].map((n) => whole.userData.husk?.(n)).filter(Boolean)];
 };
 
 const PATIENCE = 15000; // ms without a single program finishing
