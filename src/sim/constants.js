@@ -168,6 +168,7 @@ export const COMMAND = {
   shallow: 24, awash: 6, strike: 25, // jets go for what is no deeper than this, and that was seen no longer ago
   far: { heli: 2000 }, fuel: { jet: [35, 140], heli: [15, 45] }, hurt: 50, // how far out helicopters are sent; to come home in time: seconds to spare, and metres a second; and below this much of its strength an aircraft comes home
   stick: 14, least: 8, dwell: [70, 120], // how much an aircraft prefers what it is doing, for how long it does so at least, and how long it watches one area
+  wary: [1300, 150, 40], // where an aircraft was lost: how wide, for how long and how much it keeps the others from there, unless that is right beside the ship
   nuke: { from: 240, every: 200, chance: 0.3, clear: 1600, deep: 60 }, // for jets with nuclear bombs, if the host allows them: never nearer than this to its own group
   // react: before it acts on something new. gap: between launches. up: the most jets and helicopters in the air at once, unless something is close. ships: how much it wants to attack warships. share: whether ship, escorts and friends see at once what one of them sees
   skills: { calm: { react: 9, gap: 24, up: [4, 2], ships: 40, pack: 1, leash: 1000, share: false }, usual: { react: 5, gap: 14, up: [6, 3], ships: 58, pack: 2, leash: 1400, share: true }, fierce: { react: 2, gap: 8, up: [8, 4], ships: 72, pack: 2, leash: 1900, share: true } },

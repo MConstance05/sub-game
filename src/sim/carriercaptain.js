@@ -22,7 +22,7 @@ export function carrierCaptain(g, q, dt = 0.25) {
 function newMind(g, q) {
   const R = WORLD.battleRadius, step = Math.max(380, R * 0.34), sea = [];
   for (let i = -4; i <= 4; i++) for (let k = -4; k <= 4; k++) { const x = (i + (k % 2) / 2) * step, z = k * step * 0.87; if (Math.hypot(x, z) < R * 0.92 && g.terrain.heightAt(x, z) < 5) sea.push({ x, z, r: step * 0.6, seen: g.time - 40 - g.random() * 80 }); }
-  return { look: 0.5, subs: new Map(), marks: [], air: [], ships: [], sea, areas: [], links: new Map(), up: -99, no: 0, nukeAt: 0, zig: 1, zigAt: 0, group: q.group };
+  return { look: 0.5, subs: new Map(), marks: [], air: [], ships: [], sea, areas: [], links: new Map(), up: -99, no: 0, hot: [], nukeAt: 0, zig: 1, zigAt: 0, group: q.group };
 }
 // What one of them knows by itself, and not because it was told a moment ago
 const own = (g, m, id, k, c) => !!c?.heard && g.time - c.heard.at < 3 && (c.level === 2 ? c.until > (m.links.get(`${id}|${k}`) ?? -1) + 0.01 : c.solved > M.solved);
@@ -40,6 +40,8 @@ function picture(g, q, m) {
   // Something noticed: a missile leaving the sea, or a torpedo that has to come from somewhere
   for (const d of [...(q.marks ?? []), ...(q.datum ? [q.datum] : [])]) { const o = m.marks.find((k) => gap(k, d) < 350); if (o) { if (d.at > o.at) Object.assign(o, d); } else m.marks.push({ ...d, first: g.time, no: ++m.no }); } q.marks = []; q.datum = null;
   m.marks = m.marks.filter((k) => g.time - k.at < M.forget * 0.6 && ![...m.subs.values()].some((s) => s.at > k.at - 5 && gap(s, k) < 500)).slice(-5);
+  // Where it has lost an aircraft it doesn't send the next one straight away
+  for (const w of q.wing) if (w.at === 'air' && w.craft) w.last = { x: w.craft.x, z: w.craft.z }; else { if (w.at === 'lost' && w.last) m.hot.push({ ...w.last, at: g.time }); w.last = null; } m.hot = m.hot.filter((h) => g.time - h.at < M.wary[1]);
   const eye = works(q, 'radar'), group = [q, ...escortsOf(g, q)], radar = (o, range) => group.some((p) => gap(p, o) < range * (p === q ? eye : 0.8 * works(p, 'radar')) && !g.terrain.lineBlocked(p.x, 45, p.z, o.x, o.y, o.z)) || flyers(g, q).some((w) => w.kind === 'jet' && gap(w.craft, o) < 1300);
   m.air = g.aircraft.filter((o) => o.state !== 'fall' && !o.dead && !g.sameSide(o.owner, q.cid) && radar(o, o.kind === 'jet' ? M.stealth : M.radar));
   for (const o of g.traffic) if (o.war && !o.lost && !g.sameSide(o.cid, q.cid) && radar({ x: o.x, y: 25, z: o.z }, CARRIER.mast)) { const k = m.ships.find((p) => p.o === o); if (k) Object.assign(k, { x: o.x, z: o.z, at: g.time }); else m.ships.push({ o, x: o.x, z: o.z, at: g.time, first: g.time }); }
@@ -58,7 +60,7 @@ function threats(g, q, m) {
 
 // ---- the ship -------------------------------------------------------------------------
 // How long the ship can go before it meets land, the edge or another ship, if it turns to heading `h` now: so long a hull has to be followed round its bend. Its own escorts keep clear by themselves
-function clearFor(g, q, h, v) {
+export function clearFor(g, q, h, v) {
   const L = CARRIER.length / 2, low = -CARRIER.draught - CARRIER.room, dt = 5, all = 80, others = g.traffic.filter((o) => o !== q && o.kind === 'ship' && o.escorts !== q && o.y > -20 && gap(o, q) < 2200); let { x, z, hdg } = q; const s = Math.max(q.v, v);
   for (let t = dt; t <= all; t += dt) {
     const w = CARRIER.turn * clamp(s / 8, 0.35, 1) * dt * 0.9 * (t < 10 ? 0.6 : 1); hdg = wrapAngle(hdg + clamp(wrapAngle(h - hdg), -w, w)); const sn = Math.sin(hdg), c = Math.cos(hdg); x += sn * s * dt; z -= c * s * dt;
@@ -75,6 +77,7 @@ function setCourse(g, q, a, v) {
 }
 const brake = (v, long) => (long < 8 ? 0 : Math.min(v, long * CARRIER.accel * 1.4)); // slow enough to stop in the water that is left, and turn there
 const free = (g, q, v) => clearFor(g, q, q.course, v) > 40;
+const LANDS = ['home', 'final', 'wave', 'land']; // what an aircraft does that is coming back
 function steerShip(g, q, m) {
   const wet = q.holds.reduce((a, h) => a + h, 0), slow = wet > 1.2 ? M.limp : 99, go = (a, v) => { const long = setCourse(g, q, a, v); q.order = { hdg: q.course, v: brake(Math.min(v, slow), long) }; };
   const t = g.torpedoes.filter((o) => !o.dead && !g.sameSide(o.owner, q.cid) && gap(o, q) < M.torpedo && (o.ship === q || Math.abs(wrapAngle(bearingTo(o.x, o.z, q.x, q.z) - o.hdg)) < 0.4)).sort((a, b) => gap(a, q) - gap(b, q))[0];
@@ -84,9 +87,12 @@ function steerShip(g, q, m) {
   }
   if (q.fled > g.time) { if (!free(g, q, CARRIER.dash)) go(q.course, CARRIER.dash); return; }
   const near = threats(g, q, m)[0], d = near ? gap(near, q) : Infinity, range = Math.min(M.near, WORLD.battleRadius * 0.65) * (q.hull < 50 ? 1.4 : 1);
-  if (q.steady > g.time && d > 700) { const v = Math.min(Math.max(CARRIER.patrol, q.order.v), slow); if (!free(g, q, v)) go(q.course, v); return; } // somebody is about to land
+  // Aircraft on their way down need a ship that doesn't turn. The longer they have waited, the nearer a submarine may be before the ship gives up its course for it
+  const due = q.wing.some((w) => w.at === 'air' && LANDS.includes(w.craft?.state) && gap(w.craft, q) < 2500); if (!due) m.due = g.time; const long = g.time - m.due > 40;
+  if (q.steady > g.time && d > (long ? 300 : Math.min(700, range * 0.6))) { const v = Math.min(Math.max(CARRIER.patrol, q.order.v), slow); if (!(clearFor(g, q, q.course, v) > (q.final?.state === 'final' ? 22 : 40))) go(q.course, v); return; } // somebody is about to land
   if (d < range) { // away from it, with a bend now and then so that nobody can aim far ahead of it
-    m.goal = null; if (g.time > m.zigAt) { m.zigAt = g.time + M.zig[0] * (0.7 + 0.6 * g.random()); m.zig = -m.zig; }
+    m.goal = null; if (due && Math.abs(wrapAngle(q.course - bearingTo(near.x, near.z, q.x, q.z))) < (long ? 2.4 : 1.4) && free(g, q, M.convoy)) { q.order = { hdg: q.course, v: Math.min(M.convoy, slow) }; return; }
+    if (g.time > m.zigAt) { m.zigAt = g.time + M.zig[0] * (0.7 + 0.6 * g.random()); m.zig = -m.zig; }
     const out = bearingTo(near.x, near.z, q.x, q.z), rim = Math.hypot(q.x, q.z) / WORLD.battleRadius, side = Math.sign(wrapAngle(bearingTo(q.x, q.z, 0, 0) - out)) || 1; // near the edge of the map it turns along it and not into it
     go(out + m.zig * M.zig[1] + side * clamp((rim - 0.6) * 3.5, 0, 1.3), M.convoy); return;
   }
@@ -157,7 +163,7 @@ function areas(g, q, m, n) {
 // How much it is worth to give this job to this aircraft now
 function worth(g, q, m, w, t) {
   const c = w.craft; let v = t[w.kind]; if (!v || (t.only && c && c.load !== t.load)) return -1; if (w.kind === 'jet' && c) { const air = !!t.target && t.load === 'air'; if (c.load === 'nuke' && t.load !== 'nuke') v *= 0.8; if (air !== (c.load === 'air')) v *= air ? 0.8 : t.kind === 'strike' || t.kind === 'hunt' ? 0.45 : t.kind === 'guard' ? 1 : 0.9; if (t.kind === 'guard' && c.load !== 'air') v *= 0.85; }
-  const same = w.task === t.key, far = gap(c ?? q, t) / (w.kind === 'jet' ? 220 : 110); return t.pri * v - far + (same ? M.stick : 0) + (!c && !same ? (w.at === 'hangar' ? -12 : -3) : 0);
+  const same = w.task === t.key, far = gap(c ?? q, t) / (w.kind === 'jet' ? 220 : 110); const risk = m.hot.reduce((a, h) => a + M.wary[2] * clamp(1 - gap(h, t) / M.wary[0], 0, 1), 0); return t.pri * v - far - (gap(t, q) > 700 ? risk : 0) + (same ? M.stick : 0) + (!c && !same ? (w.at === 'hangar' ? -12 : -3) : 0);
 }
 function assign(g, q, m) {
   const S = skillOf(q), stop = q.noLaunch, whole = q.wing.filter((w) => w.at !== 'lost'); // from here on w.task is only this captain's note of which of its wishes the job came from
@@ -166,9 +172,9 @@ function assign(g, q, m) {
   const jets = whole.filter((w) => w.kind === 'jet').length, helis = whole.length - jets; areas(g, q, m, use.length ? Math.max(1, Math.min(S.up[0], jets - (jets > 1 ? 1 : 0)) + (helis > 1 ? 1 : 0)) : 0);
   const tasks = wanted(g, q, m, S), pairs = [], took = new Map(), done = new Set(), up = { jet: use.filter((w) => w.kind === 'jet' && going(w)).length, heli: use.filter((w) => w.kind === 'heli' && going(w)).length }, spare = { jet: Math.min(S.up[0], jets - Math.floor(jets / 4)), heli: Math.min(S.up[1], helis) };
   for (const w of use) for (const t of tasks) { const v = worth(g, q, m, w, t); if (v > 0) pairs.push([v, w, t]); } pairs.sort((a, b) => b[0] - a[0]);
-  for (const [, w, t] of pairs) {
+  for (const [v, w, t] of pairs) {
     if (done.has(w) || (took.get(t) ?? 0) >= t.for) continue; const fresh = idle(w);
-    if (fresh) { if (g.time < m.up + (t.now ? S.gap / 3 : S.gap) || (up[w.kind] >= spare[w.kind] && !t.now) || g.time < 4) continue; }
+    if (fresh) { if (v < 22 || g.time < m.up + (t.now ? S.gap / 3 : S.gap) || (up[w.kind] >= spare[w.kind] && !t.now) || g.time < 4) continue; }
     else if (w.task && w.task !== t.key && !t.now && g.time - w.since < M.least && tasks.some((o) => o.key === w.task)) continue; // it has only just been sent there
     const p = w.kind === 'heli' ? wetNear(g, t) : inside(t); if (!p) continue; done.add(w); took.set(t, (took.get(t) ?? 0) + 1);
     if (fresh) { m.up = g.time; up[w.kind]++; if (t.load === 'nuke') m.nukeAt = g.time + M.nuke.every; }
