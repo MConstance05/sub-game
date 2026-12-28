@@ -5,7 +5,7 @@
 import { SIZE as BIG, PARTS, PIECES } from './carrierplan.js';
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 84;
+export const PROTOCOL = 85;
 // The day and night cycle, a match option: how long it takes, and when the sun goes down in every round. It is up again just before a round of ten minutes ends
 export const DAY = { cycle: 1200, sunset: 75 };
 
@@ -48,6 +48,9 @@ export const SUB = {
   accel: 1.5,
   turnRate: 0.105,
 };
+// What a blast leaves on a submarine's hull (hullmarks.js). A hole takes at least `hole` damage at once; anything less presses a dent into it. `near`: a torpedo or a mine that goes off this
+// many metres from the hull without hurting it still leaves one. most: so many are kept
+export const DENT = { hole: 12, near: 42, most: 8 };
 // How deep a boat can go: the more damaged its hull, the less
 export const crushDepthOf = (hull) => { const W = SUB.weak; return W.depth + (SUB.crushDepth - W.depth) * Math.min(1, Math.max(0, (hull - W.worst) / (W.sound - W.worst))); };
 

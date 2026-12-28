@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Game } from '../src/sim/game.js';
+import { DENT } from '../src/sim/constants.js';
+
+const flat = { heightAt: () => -400, lineBlocked: () => false };
+const seeded = (s = 1) => () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+function boats() {
+  const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: flat, random: seeded() }); g.time = 0;
+  const a = g.subs.get('a'), b = g.subs.get('b'); Object.assign(a, { x: 0, z: 900, y: -60, hdg: 0, v: 0 }); Object.assign(b, { x: 0, z: 0, y: -60, hdg: 0, v: 0 }); return { g, a, b };
+}
+const blast = (x, y = -60, z = 0) => ({ x, y, z, owner: 'a' });
+
+test('a torpedo that goes off beside a boat dents the side that faces it, and takes nothing off its hull', () => {
+  const { g, b } = boats(), hull = b.hull; g.burst(blast(20));
+  assert.equal(b.scars.length, 0); assert.equal(b.dents.length, 1); assert.equal(b.hull, hull); assert.equal(b.flood, 0);
+  const [z, angle, size, deep] = b.dents[0]; assert.ok(Math.abs(z) < 1 && Math.abs(angle - Math.PI / 2) < 0.1 && size > 2 && deep > 0);
+  g.burst(blast(-(DENT.near + 20))); assert.equal(b.dents.length, 1, 'too far off to leave a mark');
+  g.burst(blast(-8)); assert.equal(b.dents.length, 2); assert.ok(b.dents[1][1] < 0 && b.dents[1][3] > deep, 'nearer is deeper');
+});
+
+test('it takes real damage to make a hole; less leaves a dent', () => {
+  const { g, b } = boats();
+  g.strike(b, DENT.hole - 1, 'a', 'rocket', 1, blast(6)); assert.equal(b.scars.length, 0); assert.equal(b.dents.length, 1);
+  g.strike(b, 37, 'a', 'torpedo', 1, blast(-6, -60, 20)); assert.equal(b.scars.length, 1); assert.equal(b.dents.length, 1);
+  g.strike(b, 37, 'a', 'torpedo', 1, blast(6)); assert.equal(b.scars.length, 2); assert.equal(b.dents.length, 0, 'a hole takes the place of the dent it is made in');
+});
+
+test('blasts in one place deepen one dent, there are only so many, and everyone is sent the same ones', () => {
+  const { g, b } = boats(); g.burst(blast(20)); const [first] = b.dents; g.burst(blast(20)); assert.equal(b.dents.length, 1); assert.ok(b.dents[0][3] > first[3]);
+  for (let i = 0; i < 30; i++) g.burst(blast(i % 2 ? 9 : -9, -60 + (i % 5) * 3, -40 + i * 2.6)); assert.ok(b.dents.length <= DENT.most);
+  b.alive = true; const own = g.snapshotFor('b').me.dt; g.subs.get('a').alive = false; const seen = g.snapshotFor('a').c.find((c) => c.k === 'b').dt; assert.deepEqual(own, seen); assert.ok(own.length > 1);
+});

@@ -7,9 +7,10 @@ import { clamp, wrapAngle } from '../sim/constants.js';
 import { TUBES, DECOYS } from '../sim/ports.js';
 import { AWAY } from '../sim/pods.js';
 import { throughWater } from './seabed.js';
-import { MAX_SCARS, hullPoint, hullMaterial, paintMaterial, tornPlates, bendAt } from './hull.js';
+import { MAX_SCARS, MAX_DENTS, measureSkin, hullPoint, hullMaterial, paintMaterial, tornPlates, bendAt } from './hull.js';
 import { SAIL_Z, tileTexture, buildLooseEnds } from './fittings.js';
 import { buildInterior } from './interior.js';
+import { refined } from './refine.js';
 import { hasTube, tubeShape, coverShape, lidShape } from './silo.js';
 import plan from '../assets/submarine.json';
 import boat from '../assets/boat.pack?url';
@@ -63,10 +64,13 @@ function shared() {
   const m = (o) => throughWater(new THREE.MeshStandardMaterial(o));
   return (kit = {
     loose: hullMaterial({ map: tileTexture(), vertexColors: true, roughness: 0.75, metalness: 0 }, null, 'loose'), // never damaged itself
-    ripped: m({ color: 0x1b1c1c, roughness: 0.7, metalness: 0.35, side: THREE.DoubleSide }),
+    ripped: m({ color: 0x262828, roughness: 0.7, metalness: 0.35, side: THREE.DoubleSide }),
     rooms: { vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.4 },
   });
 }
+// The same shapes with enough corners to bend, for a boat that has been hit. Made the first time, under the loading screen (warm.js), and shared
+const supple = new Map(), most = (x, y) => (y > 7 ? 4 : y > 2.5 ? 0.75 : 1.5);
+const bendable = (geo) => { let g = supple.get(geo); if (!g) { supple.set(geo, (g = refined(geo, most))); supple.set(g, g); } return g; };
 export const rippedMetal = () => shared().ripped;
 
 function parts(model, fixed, moving) { // copies of the model's parts by name
@@ -121,10 +125,12 @@ export function createSubmarine() {
   for (const n in part) if (n.startsWith('cap_')) part[n].visible = false;
   part.wells.visible = false; part.masts.position.y = LOWERED;
 
+  let soft = false; // it has been hit, and is drawn with the shapes that can bend
   let inside; // the rooms inside are only there once something has opened the hull
-  const holed = () => { if (inside) return; k.interior ??= buildInterior(); inside = new THREE.Mesh(k.interior, hullMaterial(k.rooms, damage, 'inside')); g.add(inside); };
-  const add = (geo, mat) => { const o = new THREE.Mesh(geo, mat); g.add(o); return o; };
+  const holed = () => { if (inside) return; k.interior ??= refined(buildInterior(), () => 0.9); inside = new THREE.Mesh(k.interior, hullMaterial(k.rooms, damage, 'inside')); g.add(inside); };
+  const add = (geo, mat) => { const o = new THREE.Mesh(soft && geo.attributes._paint ? bendable(geo) : geo, mat); g.add(o); return o; };
 
+  const soften = () => { if (soft) return; soft = true; g.traverse((o) => { if (o.isMesh && o.geometry.attributes._paint) o.geometry = bendable(o.geometry); }); measureSkin(part.skin.geometry); };
   // Hits: [distance along the hull, angle, size]. The hull shader cuts the holes, plates go round them
   let known = 0, plates = [];
   const u = g.userData; u.water = damage;
@@ -132,9 +138,16 @@ export function createSubmarine() {
     if (hits.length === known && hits.at(-1)?.[0] === u.newest) return;
     known = hits.length; u.newest = hits.at(-1)?.[0];
     for (const p of plates) { g.remove(p); p.geometry.dispose(); }
+    if (hits.length) soften();
     plates = hits.map((q) => { const o = tornPlates(q, k.ripped); o.userData.z = q[0]; return o; });
     if (plates.length) { g.add(...plates); holed(); }
     for (let i = 0; i < MAX_SCARS; i++) { const q = hits[i], v = damage.uScars.value[i]; if (q) { const p = hullPoint(q[0], q[1]); v.set(p.x, p.y, p.z, q[2]); } else v.set(0, 0, 0, 0); }
+  };
+  // Dents: [distance along the hull, angle, size, how deep, 0 to 1]. The hull shader presses them in
+  let dented = null;
+  u.dents = (list = []) => {
+    if (list === dented || (!list.length && !damage.uDented.value)) return; dented = list; if (list.length) soften(); damage.uDented.value = Math.min(MAX_DENTS, list.length);
+    list.slice(0, MAX_DENTS).forEach(([z, a, r, deep], i) => { const p = hullPoint(z, a); damage.uDents.value[i].set(p.x, p.y, p.z, r); damage.uDeep.value[i] = deep; });
   };
   // 0 is whole, 1 is crushed flat
   u.crush = (c) => { damage.uCrush.value = c; if (c > 0.3) part.masts.visible = false; };
