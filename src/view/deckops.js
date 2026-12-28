@@ -16,7 +16,8 @@ let kit = null;
 function build() {
   const f = carrierFiles(); if (!f) return null;
   const plain = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })), rope = throughWater(new THREE.MeshStandardMaterial({ color: 0x191a1b, roughness: 0.6, metalness: 0.3 }));
-  return (kit = { plain, gear: f.gear.getObjectByName('gear'), hook: f.gear.getObjectByName('hook'), tug: f.air.getObjectByName('tug'), rope, line: new THREE.CylinderGeometry(0.045, 0.045, 1, 6).rotateX(Math.PI / 2).translate(0, 0, 0.5) });
+  const burnt = throughWater(new THREE.MeshStandardMaterial({ color: 0x0e0d0c, roughness: 0.95 }));
+  return (kit = { plain, burnt, gear: f.gear.getObjectByName('gear'), hook: f.gear.getObjectByName('hook'), tug: f.air.getObjectByName('tug'), rope, line: new THREE.CylinderGeometry(0.045, 0.045, 1, 6).rotateX(Math.PI / 2).translate(0, 0, 0.5) });
 }
 const copy = (o) => { const c = o.clone(); c.traverse((m) => { if (m.isMesh) m.material = kit.plain; }); return c; };
 
@@ -42,8 +43,9 @@ export function wheels(o, q, dt) {
 // The ship is drawn riding the sea, a little beside its place in the rules. An aircraft on deck rides with it, and one that comes in or has just left does so more and
 // more the nearer it is, so that nothing jumps when wheels touch the deck
 export function onShip(stage, o, q) {
+  if (q.dk === undefined) shadeUnder(o, q, false);
   if (q.dk !== undefined) {
-    const ship = stage.objects.get('q' + q.dk); if (!ship || !q.on) return; const a = q.on; ship.updateMatrixWorld(); o.position.set(a.x, a.y, a.z).applyMatrix4(ship.matrixWorld); o.quaternion.copy(ship.quaternion).multiply(q1.setFromEuler(e1.set(a.p ?? 0, -a.h, -(a.r ?? 0)))); return;
+    const ship = stage.objects.get('q' + q.dk); if (!ship || !q.on) return; const a = q.on; ship.updateMatrixWorld(); o.position.set(a.x, a.y, a.z).applyMatrix4(ship.matrixWorld); o.quaternion.copy(ship.quaternion).multiply(q1.setFromEuler(e1.set(a.p ?? 0, -a.h, -(a.r ?? 0)))); shadeUnder(o, q, true); return;
   }
   for (const s of stage.carriers ?? []) {
     const d = Math.hypot(q.x - s.q.x, q.z - s.q.z); if (d > 520 || q.y > 150) continue; const near = ease(clamp((520 - d) / 300, 0, 1)) * ease(clamp((150 - q.y) / 90, 0, 1)); if (near <= 0) continue;
@@ -58,7 +60,7 @@ const still = {};
 function melt(g, skip) {
   g.updateMatrixWorld(true); const by = new Map(), back = g.matrixWorld.clone().invert();
   g.traverse((o) => { if (!o.isMesh || skip(o)) return; let p = o; while (p && p !== g) { if (!p.visible) return; p = p.parent; } const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); geo.applyMatrix4(m1.multiplyMatrices(back, o.matrixWorld)); if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(geo); });
-  return [...by].map(([mat, list]) => { const keep = Object.keys(list[0].attributes).filter((n) => list.every((l) => l.attributes[n])); for (const l of list) for (const n of Object.keys(l.attributes)) if (!keep.includes(n)) l.deleteAttribute(n); return [mergeGeometries(list), mat]; });
+  return [...by].map(([mat, list]) => { const keep = Object.keys(list[0].attributes).filter((n) => list.every((l) => l.attributes[n])); for (const l of list) for (const [n, a] of Object.entries(l.attributes)) { if (!keep.includes(n)) { l.deleteAttribute(n); continue; } const size = n === 'color' ? 3 : a.itemSize; if (a.array instanceof Float32Array && !a.isInterleavedBufferAttribute && size === a.itemSize) continue; const f = new Float32Array(a.count * size); for (let i = 0; i < a.count; i++) for (let k = 0; k < size; k++) f[i * size + k] = a.getComponent(i, k); l.setAttribute(n, new THREE.BufferAttribute(f, size)); } return [mergeGeometries(list), mat]; });
 }
 function standing(kind) {
   if (still[kind]) return still[kind]; if (!(kit ?? build())) return null; let list;
@@ -66,17 +68,35 @@ function standing(kind) {
   else { const m = airModel('helicopter'); if (!m) return null; m.part.sonar.visible = false; list = melt(m.g, () => false); }
   list.sort((a, b) => b[0].attributes.position.count - a[0].attributes.position.count); return (still[kind] = list);
 }
+// Burnt out, it lies on its belly, black
+function wreckOf(kind) { const g = make(kind); for (const m of g.children) m.material = kit.burnt; g.userData.sunk = kind === 'jet' ? 0.85 : 0.5; return g; }
 const make = (kind) => { const g = new THREE.Group(), l = standing(kind) ?? []; for (const [geo, mat] of l) { const m = new THREE.Mesh(geo, mat); if (mat.transparent) m.renderOrder = 5.5; g.add(m); } return g; };
 
+// The dark patch under an aircraft, without which it seems to float: its outline from above, blurred. `size` metres of deck across the picture
+const SIZE = 26, shade = {};
+function shadowOf(name, geos) {
+  if (shade[name]) return shade[name]; const n = 128, c = document.createElement('canvas'), b = document.createElement('canvas'); c.width = c.height = b.width = b.height = n; const x = c.getContext('2d'), y = b.getContext('2d'), k = n / SIZE; x.fillStyle = '#000'; x.beginPath();
+  for (const g of geos) { const P = g.attributes.position, I = g.index, at = (i) => (I ? I.getX(i) : i); for (let i = 0; i < (I ? I.count : P.count); i += 3) for (let e = 0; e < 3; e++) { const v = at(i + e); x[e ? 'lineTo' : 'moveTo'](n / 2 + P.getX(v) * k, n / 2 + P.getZ(v) * k); } }
+  x.fill('nonzero'); x.strokeStyle = '#000'; x.lineWidth = 0.6; x.stroke(); y.filter = 'blur(3.5px)'; y.globalAlpha = 0.62; y.drawImage(c, 0, 0); y.filter = 'blur(1.5px)'; y.globalAlpha = 0.25; y.drawImage(c, 0, 0);
+  const map = new THREE.CanvasTexture(b), mat = new THREE.MeshBasicMaterial({ map, color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  kit.quad ??= new THREE.PlaneGeometry(SIZE, SIZE).rotateX(-Math.PI / 2); return (shade[name] = mat);
+}
+const shadow = (kind) => { const l = standing(kind); if (!l) return new THREE.Group(); const m = new THREE.Mesh(kit.quad ?? new THREE.BufferGeometry(), shadowOf(kind, l.filter(([, mat]) => !mat.transparent).map(([g]) => g))); m.geometry = kit.quad; m.renderOrder = 0.5; return m; };
+// Hung under one that moves on deck, and only there while it is low over it
+function shadeUnder(o, q, on) {
+  const u = o.userData, a = u.shade; if (!on) { if (a) a.visible = false; return; } const kind = q.ak === 2 ? 'jet' : 'heli'; if (!a) { if (!(kit ?? build())) return; u.shade = shadow(kind); o.add(u.shade); }
+  u.shade.visible = true; u.shade.position.y = -STAND[kind] + 0.05;
+}
+
 // ---- one ship ---------------------------------------------------------------------------------------
-const YARD = [[12.2, 79, Math.PI], [12.2, 84.5, Math.PI], [12.2, 90, Math.PI]]; // where the tugs wait, along the wall of the island
+const YARD = [[12.9, 79, Math.PI], [12.9, 84.5, Math.PI], [12.9, 90, Math.PI]]; // where the tugs wait, along the wall of the island
 function crew(o) { // everything here that belongs to one ship and lives as long as it does
-  const g = new THREE.Group(), spots = SPOTS.map((s) => { const m = make(s.kind); m.position.set(s.x, DECK + STAND[s.kind], s.z); m.rotation.y = -s.h; m.visible = false; g.add(m); return m; });
+  const g = new THREE.Group(), spots = SPOTS.map((s) => { const m = make(s.kind); m.position.set(s.x, DECK + STAND[s.kind], s.z); m.rotation.y = -s.h; m.visible = false; const d = shadow(s.kind); d.position.y = -STAND[s.kind] + 0.05; m.add(d); g.add(m); return m; }), wrecks = SPOTS.map(() => null);
   const tugs = YARD.map(([x, z, h]) => { const m = copy(kit.tug); m.rotation.order = 'YXZ'; g.add(m); return { o: m, x, z, h, v: 0, busy: null }; });
   const ropes = [0, 1].map(() => { const m = new THREE.Mesh(kit.line, kit.rope); m.visible = false; g.add(m); return m; });
   const cats = CATS.map((c) => ({ c, s: 0, going: false, steam: 0 })), across = [Math.cos(STRIP.hdg), Math.sin(STRIP.hdg)];
   const wires = STRIP.wires.map((s) => { const [x, z] = stripAt(s); return { a: [x - across[0] * 14.2, z - across[1] * 14.2], b: [x + across[0] * 14.2, z + across[1] * 14.2], mid: [x, z], pull: null }; });
-  o.add(g); return { g, spots, tugs, ropes, cats, wires, sp: '' };
+  o.add(g); return { g, wrecks, spots, tugs, ropes, cats, wires, sp: '' };
 }
 const span = (m, x, y, z, X_, Y_, Z_) => { v1.set(X_ - x, Y_ - y, Z_ - z); m.position.set(x, y, z); m.scale.set(1, 1, v1.length()); m.quaternion.setFromUnitVectors(Z, v1.normalize()); };
 // Turns a place on the ship into one in the world
@@ -90,7 +110,7 @@ export function drawDecks(stage, state, dt) {
   for (const { q, o } of stage.carriers) {
     const far = stage.camera.position.distanceTo(o.position), u = o.userData; if (far > 4200) { if (u.deck) u.deck.g.visible = false; continue; } if (!u.deck) { if (!(kit ?? build())) return; u.deck = crew(o); }
     const D = u.deck, gone = !!q.lo || q.br !== undefined, on = (state.ac ?? []).filter((a) => a.dk === q.i); D.g.visible = !gone; if (gone) continue;
-    if (q.cvn.sp !== D.sp) { D.sp = q.cvn.sp; D.spots.forEach((m, i) => { m.visible = /\d/.test(D.sp[i] ?? '-'); }); }
+    if (q.cvn.sp !== D.sp) { D.sp = q.cvn.sp; D.spots.forEach((m, i) => { m.visible = /\d/.test(D.sp[i] ?? '-'); const s = SPOTS[i], w = D.wrecks[i]; if (D.sp[i] === 'x' && !w) { const b = (D.wrecks[i] = wreckOf(s.kind)); b.position.set(s.x, DECK + STAND[s.kind] - b.userData.sunk, s.z); b.rotation.set(0.03, -s.h + 0.1, 0.07, 'YXZ'); D.g.add(b); } else if (w) w.visible = D.sp[i] === 'x'; }); }
     for (const m of D.spots) if (m.visible) for (const c of m.children) c.visible = far < 700 || c === m.children[0];
     const speed = [Math.sin(q.h) * q.v, -Math.cos(q.h) * q.v]; catapults(stage, o, D, q, on, dt, far, speed); arrest(o, D, on, dt); tractors(stage, o, D, on, dt, far);
     if (far < 1500) for (const a of on) if (a.ak === 2) blast(stage, o, a, dt, speed, q);
@@ -140,4 +160,4 @@ function tractors(stage, o, D, on, dt, far) {
 }
 
 // One of each, for the warm-up
-export function decksWarm() { if (!(kit ?? build())) return []; const g = new THREE.Group(); legs(g).set(1, 1, true); return [make('jet'), make('heli'), copy(kit.tug), new THREE.Mesh(kit.line, kit.rope), g]; }
+export function decksWarm() { if (!(kit ?? build())) return []; const g = new THREE.Group(); legs(g).set(1, 1, true); return [make('jet'), make('heli'), wreckOf('jet'), shadow('jet'), shadow('heli'), copy(kit.tug), new THREE.Mesh(kit.line, kit.rope), g]; }
