@@ -11,6 +11,7 @@ import { pilotInput, flownBy, spotted } from './pilot.js';
 import { airKit, airAction, moveAir, blastAir, nukeAir, airSeen, fireSam, radarUp } from './air.js';
 import { hitShip, wreckShip, waveHit, toShip } from './shipwreck.js';
 import { warHears, warArms } from './warship.js';
+import { deckSeen } from './flightdeck.js';
 import { toBait, baitsSeen } from './guards.js';
 import { command, pickCaptain } from './captains.js';
 import { PODS, podAt, STERN, turned } from './pods.js';
@@ -1721,6 +1722,7 @@ export class Game {
         ...(d.owner === id ? { bat: Math.ceil(d.left), q: d.lure ? 1 : 0, ...(d.lure ? { thr: d.thr, v: r1(d.v), oy: r1(d.orderY) } : {}), idle: d.manual || d.goal || d.lure ? 0 : 1, ...(d.goal ? { to: [Math.round(d.goal.x), Math.round(d.goal.z)] } : {}), ...(d.route.length ? { way: d.route.map((p) => [Math.round(p.x), Math.round(p.z)]) } : {}) } : {}),
       })),
       tr: this.traffic.filter((q) => all || under(q, q.kind === 'ship' ? 2800 : 1200) || Math.hypot(q.x - me.x, q.z - me.z) < (q.kind === 'ship' ? (q.y < -40 ? 900 : 2800) : q.shown.get(id) > this.time ? 2600 : q.y > -6 ? 1500 : 800)).map((q) => ({ i: q.id, k: q.kind === 'ship' ? 1 : 0, ...(q.kind === 'ship' ? { x: r1(q.x), y: r1(q.y), z: r1(q.z) } : { x: r2(q.x), y: r2(q.y), z: r2(q.z) }), h: r3(q.hdg), p: r3(q.pitch), v: r1(q.v), ...(q.kind === 'ship' ? shipSeen(q) : { s: q.calls ? 1 : 0, c: q.pod, ...(q.leap !== null ? { lp: r2(q.leap) } : {}), ...(q.shown.get(id) > this.time ? { pl: 1 } : {}) }), ...(me && q.known.has(id) ? { n: 1 } : {}) })),
+      ...(this.fleet?.count && { da: deckSeen(this, (q) => all || under(q, 2800) || Math.hypot(q.x - me.x, q.z - me.z) < (q.y < -40 ? 900 : 2800)) }), // what moves on the deck of a carrier in that list
       // Weapons still waiting in their tubes are left out of all of these
       mn: this.mines.flatMap((m) => {
         if (m.hold > 0) return [];

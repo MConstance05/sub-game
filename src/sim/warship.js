@@ -10,6 +10,7 @@ import { jetsAt } from './jet.js';
 import { guards, workGuards, workBaits } from './guards.js';
 import { newParts, works } from './shipparts.js';
 import { build } from './shipclass.js';
+import { workCarriers, flyGuard } from './carrierguns.js';
 import { mayHunt, giveWay, keepStation, covered, covers } from './escort.js';
 
 const W = WARSHIP, r0 = Math.round, between = (g, [a, b]) => a + (b - a) * g.random();
@@ -204,7 +205,7 @@ function shoot(g, q, s) {
 function shield(g, q) {
   const S = W.shield, from = cellsOf(q); if (q.shield <= 0 || q.hull < 10 || !from) return;
   for (const m of g.missiles) {
-    if (!m.big || m.sky || m.phase !== 1 || m.dead || m.t < S.after || g.shields.some((o) => o.target === m)) continue;
+    if (!m.big || m.sky || m.phase !== 1 || m.dead || m.t < S.after || g.shields.some((o) => o.target === m && !o.cvn)) continue;
     const left = m.flight.T - m.t, x = q.x + Math.sin(q.hdg) * q.v * left, z = q.z - Math.cos(q.hdg) * q.v * left; if (left < S.spare || Math.hypot(m.tx - x, m.tz - z) > S.near) continue;
     q.shield--; const o = { id: g.nextId++, target: m, chance: S.chance * (0.3 + 0.7 * Math.min(1, works(q, 'radar'))) * (0.5 + 0.5 * from.rate), x: from.x, y: from.y, z: from.z, hdg: bearingTo(q.x, q.z, m.x, m.z), pitch: 1.5, v: 40, t: 0 }; g.shields.push(o);
     g.emit({ e: 'abm', i: q.id, n: from.next(), x: r0(o.x), y: from.y, z: r0(o.z) }, g.inTouch(o.target.owner)); return;
@@ -234,8 +235,9 @@ export function warArms(g, dt) {
     const struck = !hit && shipAt(g, { x: o.x, y: 2, z: o.z }); if (struck && struck.cid !== o.by) { hit = true; hitShip(g, struck, { x: o.x, y: 9, z: o.z }, 'gun', o.by); }
     g.emit({ e: 'shell', x: r0(o.x), z: r0(o.z), ...(hit ? { h: 1 } : {}), ...(g.terrain.heightAt(o.x, o.z) > 0 ? { y: r0(g.terrain.heightAt(o.x, o.z)) } : {}) }); return false;
   });
-  for (const o of g.shields) flyShield(g, o, dt); g.shields = g.shields.filter((o) => !o.dead);
+  for (const o of g.shields) (o.cvn ? flyGuard : flyShield)(g, o, dt); g.shields = g.shields.filter((o) => !o.dead);
   for (const q of warships(g)) defend(g, q, dt);
+  workCarriers(g, dt);
   workBaits(g, dt);
 }
 export const ciwsOf = (q, n) => works(q, n ? 'ciws2' : 'ciws1');

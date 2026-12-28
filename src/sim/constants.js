@@ -155,12 +155,24 @@ export const CARRIER = {
   damage: { torpedo: { harm: 14.5, hole: 7, leak: 0.016, fire: 0.1 }, missile: { harm: 9, hole: 5, leak: 0.004, fire: 0.5 }, rocket: { harm: 2.6, hole: 2.4, leak: 0, fire: 0.15 }, hellfire: { harm: 3.6, hole: 3.4, leak: 0, fire: 0.3 }, gun: { harm: 0.8, hole: 1.4, leak: 0, fire: 0.05 }, bomb: { harm: 15, hole: 7, leak: 0.004, fire: 0.6 }, sdb: { harm: 3.4, hole: 2.8, leak: 0, fire: 0.25 },
     most: 8, snap: 34, breaks: 4, sinks: 0.5, seep: 0.35, doom: 0.011, fall: 6, fold: 0.6, tip: 0.0003, sag: 9 }, // breaks: so many torpedoes close together break its back. tip and sag: how far water in it tips it, and presses it down
   parts: PARTS, pieces: PIECES, pyre: [[8, 20, -20], [-10, 20, 90], [24, 26, 88], [4, 20, -90]], // pyre: where it burns once it is wrecked
-  wound: { torpedo: [1.1, 16], missile: [1, 10], bomb: [1.3, 13], rocket: [0.3, 4], hellfire: [0.55, 5], sdb: [0.45, 5], gun: [0.15, 3.5], cannon: [0.01, 1], wave: 0.8 },
+  wound: { torpedo: [1.1, 16], missile: [1, 10], bomb: [1.3, 13], rocket: [0.3, 4], hellfire: [0.55, 5], sdb: [0.45, 5], gun: [0.15, 3.5], cannon: [0.01, 1], cook: [0.35, 9], magazine: [1.4, 38], wave: 0.8 },
   mend: { after: 15, teams: 3, rate: 0.01, douse: 0.012, burn: 0.0045, scorch: 0.003, spread: 0.012, fires: 6, hull: 0.05, patch: 0.02, pump: 0.0015 }, // as for the destroyer
   patrol: 7, dash: 15.5, accel: 0.22, turn: 0.034, helm: 0.35, room: 12, look: { from: 180, to: 1000, step: 90, side: 75 }, // speeds in m/s; helm: how fast its rudder goes over; look: how far ahead and to the sides it wants free water
   noise: [0.55, 0.026], hears: 0.6, // hears: it has no sonar of its own to speak of
   apart: 1500, again: 240, // metres from any submarine at the start; practice: seconds until the next one sails in
   stations: [[330, -260], [-330, -260], [0, 420]], // where its escorts sail, to starboard and astern of its middle
+  // What it defends itself with (carrierguns.js). count: ready in each launcher; again: seconds until one more is; from, near: metres within which it is used; every: seconds between shots of
+  // one launcher; chance: that a shot works while everything is whole
+  essm: { count: 8, again: 28, from: 2100, near: 650, every: 2.6, chance: 0.26, speed: 480, boost: 330, turn: 2.4, life: 9, spare: 3, air: [2200, 300], airEvery: 9 }, // spare: so many it keeps for missiles, and doesn't use on aircraft; air: from and near for those
+  ram: { count: 10, again: 20, from: 1050, near: 260, every: 1.6, chance: 0.22, speed: 430, boost: 420, turn: 3.2, life: 5, spare: 3, air: [850, 120], airEvery: 7 },
+  ciws: { from: 850, low: 340, near: 130, burst: 1, busy: 1.5, chance: 0.15, arc: 1.9, sub: 850, bite: 2.6 }, // arc: how far to either side of the way it looks a gun can turn; sub, bite: at a boat on the surface, from how far, and what a burst takes off its hull
+  sky: { chance: 0.293, covers: 900, big: 420, way: 4.2, meets: [2.9, 2.2], apart: 0.6 }, // at what falls from above, the orbital ship's missile and SLBMs: one missile from each launcher, so that half are stopped. covers, big: how near to it one of either must come down; way: seconds they fly, meets: before the blast
+  jam: { on: 20, off: 40, reach: 600, chance: 0.5, near: 1300 }, // seconds its jammer runs and rests. While it runs, the light of the orbital ship finds nothing within `reach`, and missiles that home on the ship lose it this often
+  orbit: { direct: 220, core: 480, harm: [78, 62], beyond: 0.45 }, // an orbital missile that comes down within `direct` metres of its middle destroys it. From there to `core` it takes this much off the hull, falling from the first number to the second, and further out this share of what other ships suffer
+  // What a hit does on board (carrierdamage.js). bite: [harm in the middle, metres it reaches] to aircraft standing there, out of 100. burn: seconds until a wreck is pushed over the side; cook: how often one goes off
+  bite: { missile: [150, 17], bomb: [190, 23], hellfire: [95, 8], sdb: [95, 9], rocket: [70, 7], gun: [45, 5], cook: [95, 16], magazine: [200, 45] }, burn: 45, cook: 0.33,
+  magazine: { harm: 28, leak: 0.03, fuse: [2.5, 5], drown: 25 }, // wrecked, it blows up after `fuse` seconds. If it is only badly hurt, the crew has flooded it `drown` seconds later: it can't blow up any more, but arming aircraft is slow from then on
+  level: { rate: 0.0005, most: 0.075, cost: 0.7 }, // flooding the other side against a list: how fast, how much of it the pumps can hold in all, and the water that takes
 };
 // How the computer commands a carrier, its aircraft (carriercaptain.js) and its escorts (escort.js). Metres and seconds
 export const COMMAND = {
