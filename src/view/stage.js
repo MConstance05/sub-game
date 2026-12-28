@@ -35,6 +35,7 @@ import { createCarrier, loadCarrier } from './carrier.js';
 import { deckStart, drawDecks, onShip } from './deckops.js';
 import { watchSkies } from './gunwatch.js';
 import { loadCarrierFiles } from './carriermodel.js';
+import { loadPeople } from './peoplefigure.js';
 import { PARTS as CARRIERPARTS, DECK, onDeck } from '../sim/carrierplan.js';
 import { createWarship, loadWarship, warshipReady } from './warship.js';
 import { createShipDebris } from './shipdebris.js';
@@ -88,7 +89,7 @@ export class Stage {
 
   // Builds the world. `step` is called before each part with how far along it is, from 0 to 1.
   async build(step) {
-    loadBlaze().catch(() => {}); const { terrain } = this, boat = loadSubmarine(), model = Promise.all([loadWarship().catch((e) => console.warn('No destroyer model', e)), loadCarrierFiles().catch(() => {}), Promise.all([loadAirModels().catch((e) => console.warn('No aircraft models', e)), loadJets().catch((e) => console.warn('No jet model', e))]).then(loadCarrier).catch((e) => console.warn('No carrier model', e))]), whales = loadWhales().catch((e) => console.warn('No whale model', e)); // fetched while the rest is made
+    loadBlaze().catch(() => {}); const { terrain } = this, boat = loadSubmarine(), model = Promise.all([loadWarship().catch((e) => console.warn('No destroyer model', e)), loadCarrierFiles().catch(() => {}), loadPeople().catch((e) => console.warn('No crew', e)), Promise.all([loadAirModels().catch((e) => console.warn('No aircraft models', e)), loadJets().catch((e) => console.warn('No jet model', e))]).then(loadCarrier).catch((e) => console.warn('No carrier model', e))]), whales = loadWhales().catch((e) => console.warn('No whale model', e)); // fetched while the rest is made
     boat.catch(() => {}); // waited for below
     await step(0, 'Filling the ocean');
     this.sun = new THREE.DirectionalLight(0xfff0d8, 3);
