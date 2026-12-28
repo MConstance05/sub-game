@@ -1391,7 +1391,7 @@ test('a whale takes three breaths and dives with its tail up, and while one jump
   run(g, 60, () => { steep = Math.min(steep, w.pitch); for (const { ev } of g.takeEvents()) if (ev.e === 'spout') told.push(ev.i); });
   assert.deepEqual(told, [w.id, w.id, w.id]); assert.ok(steep < -0.8, `${steep}`); assert.ok(w.air > 0);
   Object.assign(w, { y: -24, pitch: 0, air: -0.1, run: 1 }); let slaps = 0;
-  run(g, 20, () => { const q = g.snapshotFor('a').tr[0]; assert.equal(q.lp !== undefined, w.leap !== null); air = Math.max(air, q.lp ?? 0); slaps += g.takeEvents().filter((e) => e.ev.e === 'slap').length; });
+  run(g, 20, () => { Object.assign(a, { x: w.x + 700, z: w.z }); const q = g.snapshotFor('a').tr.find((o) => o.i === w.id); assert.equal(q.lp !== undefined, w.leap !== null); air = Math.max(air, q.lp ?? 0); slaps += g.takeEvents().filter((e) => e.ev.e === 'slap').length; });
   assert.equal(slaps, 1); assert.ok(air > 1.8 && air < 3, `${air}`);
 });
 
