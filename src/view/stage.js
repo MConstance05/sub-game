@@ -37,6 +37,8 @@ import { createCarrier, loadCarrier } from './carrier.js';
 import { deckStart, drawDecks, onShip } from './deckops.js';
 import { watchSkies } from './gunwatch.js';
 import { loadCarrierFiles } from './carriermodel.js';
+import { loadPeople } from './peoplefigure.js';
+import { shipCrew } from './shipcrew.js';
 import { PARTS as CARRIERPARTS, DECK, onDeck } from '../sim/carrierplan.js';
 import { createWarship, loadWarship, warshipReady } from './warship.js';
 import { createShipDebris } from './shipdebris.js';
@@ -90,7 +92,7 @@ export class Stage {
 
   // Builds the world. `step` is called before each part with how far along it is, from 0 to 1.
   async build(step) {
-    loadBlaze().catch(() => {}); const { terrain } = this, boat = loadSubmarine(), model = Promise.all([loadWarship().catch((e) => console.warn('No destroyer model', e)), loadCarrierFiles().catch(() => {}), Promise.all([loadAirModels().catch((e) => console.warn('No aircraft models', e)), loadJets().catch((e) => console.warn('No jet model', e))]).then(loadCarrier).catch((e) => console.warn('No carrier model', e))]), fish = loadFish().catch((e) => console.warn('No fish models', e)), whales = loadWhales().catch((e) => console.warn('No whale model', e)); // fetched while the rest is made
+    loadBlaze().catch(() => {}); const { terrain } = this, boat = loadSubmarine(), model = Promise.all([loadWarship().catch((e) => console.warn('No destroyer model', e)), loadCarrierFiles().catch(() => {}), loadPeople().catch((e) => console.warn('No crew', e)), Promise.all([loadAirModels().catch((e) => console.warn('No aircraft models', e)), loadJets().catch((e) => console.warn('No jet model', e))]).then(loadCarrier).catch((e) => console.warn('No carrier model', e))]), fish = loadFish().catch((e) => console.warn('No fish models', e)), whales = loadWhales().catch((e) => console.warn('No whale model', e)); // fetched while the rest is made
     boat.catch(() => {}); // waited for below
     await step(0, 'Filling the ocean');
     this.sun = new THREE.DirectionalLight(0xfff0d8, 3);
@@ -249,7 +251,7 @@ export class Stage {
     { const s = rideSea(o.userData.sea ??= {}, q.x, q.z, q.h, dt, this.time), k = big ? sway * 0.35 : sway; o.position.x += s.dx * k; o.position.y += s.y * k; o.position.z += s.dz * k; o.rotation.x += s.p * k; o.rotation.z -= s.r * k; } // it rides the sea with all its weight
     if (p.y > 0 && q.y > (big ? -60 : -30)) { const hull = big ? o.userData.hull : war ? DESTROYER : CARGO; wantMirror(o, hull.long / 2, hull.half(hull.long / 2), (big ? 66 : war ? 44 : 34) + q.y); }
     if (far > (big ? 4500 : 2800)) return;
-    if (q.ht || q.lo || q.fs || q.pt) this.shipSuffers(o, q, dt);
+    if (war) shipCrew(this, o, q, dt, far); if (q.ht || q.lo || q.fs || q.pt) this.shipSuffers(o, q, dt);
     if (far > (big ? 3600 : 1800) || q.y < (big ? -26 : -12)) return;
     if (!war && !big) o.userData.hull = CARGO; this.warWater(o, q, dt, far); if (war || big || q.v < 0.8) return;
     for (let n = 110 * dt; Math.random() < n; n--) {
@@ -816,7 +818,7 @@ export class Stage {
     if (state) {
       if (state.me) this.drawSub('me', state.me, seen, dt);
       for (const c of state.c) if (c.l === 2 && c.alive) this.drawSub('s' + c.k, c, seen, dt); this.closing.done(); this.subsea.done(dt);
-      for (const q of state.tr ?? []) this.drawTraffic(q, seen, dt);
+      this.aloft = state.ac; for (const q of state.tr ?? []) this.drawTraffic(q, seen, dt);
       this.wakes.update(this.time, this.camera.position);
       for (const t of state.tp) {
         if (t.nd) { this.drawNeedle(t, dt, seen); continue; }
