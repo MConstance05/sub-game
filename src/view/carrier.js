@@ -173,6 +173,7 @@ export function createCarrier() {
   }
   const burnt = new Map(), rubble = []; // what is left of those that have burnt, and what lies about where something has
   const air = createLamps(k.airLamps, true), stood = PARKED.flatMap((p, i) => tipLamps(k.tips[p.kind]).map(() => i)); g.add(air);
+  const ruins = new Map(), still = []; // what is left of the mounts, and of those that are no part by themselves the meshes, which go with their half of a broken ship
   let tail = null, cutAt = 999; const dress = () => { // who is there, who is burnt, and on which half of a broken ship
     for (const m of [...herd, ...(tail ?? [])]) { m.userData.own.forEach(([p, i], n) => { const s = state?.[i] ?? '1', here = (m.userData.how === 'under' ? s !== '-' : s === '1') && !u.taken?.has(i) && (p.z > cutAt) === !!m.userData.aft; m.setMatrixAt(n, here ? m4.makeRotationY(-p.h).setPosition(p.x, DECK + STAND[p.kind], p.z) : NONE); m.setColorAt(n, SOUND); }); m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; }
     PARKED.forEach((p, i) => { let o = burnt.get(i); if (state?.[i] !== '0' || u.taken?.has(i)) { if (o) o.visible = false; return; } if (!o) { o = new THREE.Mesh(wreckGeo(p.kind, i % WAYS, k.air[p.kind].near.map(([g]) => g), STAND[p.kind]), wreckMat()); o.position.set(p.x, DECK + STAND[p.kind], p.z); o.rotation.y = -p.h; burnt.set(i, o); } o.visible = true; (p.z > cutAt ? u.partAt(p.z) : u.fore).add(o); });
@@ -182,7 +183,7 @@ export function createCarrier() {
   breakable(g, hits, {
     half, wide: k.wide, skin: k.skin,
     holed(list) { for (const n of [...WEAPONS, 'jbd1', 'jbd2', 'jbd3', 'jbd4', ...loose]) { const o = part[n], p = o.userData.home; if (list.some((h) => Math.hypot((p.x - h.x) * 0.55, p.y - h.y, (p.z - h.z) * 0.85) < h.w * 0.6)) { o.visible = false; o.userData.gone = true; } } }, // whatever stood where the hole is now has gone
-    moved(aft, cut) { cutAt = cut; u.aft = aft; lain = '-'; for (const o of Object.values(part)) (o.userData.home.z > cut ? aft : u.fore).add(o); tail = herd.map((m) => { const c = new THREE.InstancedMesh(m.geometry, m.material, m.count); c.frustumCulled = false; c.userData = { ...m.userData, aft: true }; c.renderOrder = m.renderOrder; c.setColorAt(0, SOUND); aft.add(c); u.fore.add(m); return c; }); dress(); },
+    moved(aft, cut) { cutAt = cut; u.aft = aft; lain = '-'; for (const W of still) if (W.z > cut) aft.add(W.mesh); for (const o of Object.values(part)) (o.userData.home.z > cut ? aft : u.fore).add(o); tail = herd.map((m) => { const c = new THREE.InstancedMesh(m.geometry, m.material, m.count); c.frustumCulled = false; c.userData = { ...m.userData, aft: true }; c.renderOrder = m.renderOrder; c.setColorAt(0, SOUND); aft.add(c); u.fore.add(m); return c; }); dress(); },
   });
   // Those that never fly, handed over to deckslide.js when the ship goes down: from then on they are not drawn here
   u.hand = () => { u.taken = new Set(); const out = []; PARKED.forEach((p, i) => { const s = state?.[i] ?? '-'; if (s === '-') return; u.taken.add(i); const o = new THREE.Group(); if (s === '0') o.add(new THREE.Mesh(wreckGeo(p.kind, i % WAYS, k.air[p.kind].near.map(([g]) => g), STAND[p.kind]), wreckMat())); else for (const [geo, mat] of k.air[p.kind].near) o.add(new THREE.Mesh(geo, mat)); out.push([p, o]); }); dress(); return out; };
@@ -195,10 +196,10 @@ export function createCarrier() {
   };
   // What has been torn off, and how each part looks now. Hands every piece that has just gone to `fell`, but not those that were gone when the ship came into sight
   let torn = null, looks = '', lain = '';
-  const ruins = new Map(), wrecked = (name, q, burst) => { // it goes up, and what is left of it stays where it is. burst: nothing when it was so before the ship came into sight
+  const wrecked = (name, q, burst) => { // it goes up, and what is left of it stays where it is. burst: nothing when it was so before the ship came into sight
     if (ruins.has(name)) return; const [shape, kind, way] = MOUNTS[name], o = part[/^radar/.test(name) ? 'radar_' + name.at(-1) : name]; let W, turn = new THREE.Quaternion(), base;
     if (o) { if (o.userData.gone) return; W = ruin(o, shape, kind, way); turn.copy(o.quaternion); base = o.position.clone(); }
-    else { const id = PIECES.find((p) => p[5] === name)[0], g2 = new THREE.Group(); hits.uGone.value[id] = 1; for (const x of k.pieces[id]) g2.add(new THREE.Mesh(x, k.plain)); W = mountWreck(shape, kind, g2, way); const m = new THREE.Mesh(W.stay, wreckMat()); base = new THREE.Vector3(); u.partAt(W.blast.z).add(m); }
+    else { const id = PIECES.find((p) => p[5] === name)[0], g2 = new THREE.Group(); hits.uGone.value[id] = 1; for (const x of k.pieces[id]) g2.add(new THREE.Mesh(x, k.plain)); W = mountWreck(shape, kind, g2, way); const m = new THREE.Mesh(W.stay, wreckMat()); base = new THREE.Vector3(); u.partAt(W.blast.z).add(m); still.push({ mesh: m, z: W.blast.z }); }
     ruins.set(name, W); if (burst) burst(W, W.blast.clone().applyQuaternion(turn).add(base), turn, base);
   };
   u.wreck = (q, fell, burst) => {
