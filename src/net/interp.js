@@ -17,10 +17,10 @@ function blend(a, b, t) {
   return o;
 }
 // The silo doors, each [which silo, how far open, whether it is empty], in up to three lists: one that starts a launch while it stands
-// open moves from one list to another. And the canister launcher: how far open, how far up, which way it faces, its tilt, tubes empty
+// open moves from one list to another. And the canister launcher: how far open, how far up, which way it faces, its tilt, tubes empty, its load
 const DOORS = ['bay', 'bays', 'hs'], none = [];
 function blendDoors(a, b, t, o) {
-  if (Array.isArray(b.pd) && Array.isArray(a.pd)) o.pd = b.pd.map((v, i) => (i > 3 ? v : (i === 2 ? mixAngle : mix)(a.pd[i], v, t)));
+  if (Array.isArray(b.pd)) o.pd = b.pd.map((v, i) => (i > 3 ? v : (i === 2 ? mixAngle : mix)(a.pd?.[i] ?? 0, v, t)));
   if (!Array.isArray(b.bay ?? b.bays ?? b.hs)) return; // only boats have doors
   const was = new Map([a.bay, ...(a.bays ?? none), ...(a.hs ?? none)].filter(Boolean).map((d) => [d[0], d[1]])), door = (d) => [d[0], Math.min(1, Math.max(0, mix(was.get(d[0]) ?? 0, d[1], t))), d[2]];
   for (const k of DOORS) if (b[k]) o[k] = k === 'bay' ? door(b[k]) : b[k].map(door);

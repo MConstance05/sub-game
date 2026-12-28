@@ -22,6 +22,10 @@ export const TUBEAT = (() => {
   return [...volley(0), ...volley(1)];
 })();
 
+// The missile defence launcher has 21 cells in five rows, and the close-in gun one muzzle. Measured like the tubes above, from the pin they tilt on; `up` is how high that is when it is raised
+export const CELLAT = [5, 4, 4, 4, 4].flatMap((n, r) => along(0, 1, n).map((c) => [(c - (n - 1) / 2) * 0.27, 0.2 + r * 0.24]));
+export const MOUNTS = { podair: LAUNCHER, podshield: { ...LAUNCHER, reach: 1.9 }, podgun: { ...LAUNCHER, reach: 1.9 } };
+
 // Hatches open before anything leaves. A weapon waits in its tube for `hold` seconds, moving with the boat, while its
 // hatch opens, and the hatch shuts again a little later. `at` is where it waits.
 export const HOLD = { cruise: 0.7, sam: 0.5, counter: 0.4, tube: 0.55, buoy: 0.8, mine: 0.6 };

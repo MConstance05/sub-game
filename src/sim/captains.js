@@ -7,6 +7,7 @@ import { SUB, TORPEDO, torpedoOf, NEEDLE, NUKETORP, needleTime, LOADS, MISSILE, 
 import { planFlight, hitsLand, SINK } from './flight.js';
 import { planHyper, hyperTime } from './hyper.js';
 import { captainAir } from './air.js';
+import { workDeck } from './podcaptain.js';
 
 const DEEPEST = 300; // they keep clear of crush depth
 const between = (g, [a, b]) => a + g.random() * (b - a);
@@ -94,7 +95,7 @@ function steer(g, s, prey, chaser, dt) {
   s.jink = null;
   if (!canGo(g, s, s.course)) steerFor(g, s, s.course);
   s.rudCmd = clamp(wrapAngle(s.course - s.hdg) * 2, -1, 1);
-  if (s.raid) return;
+  if (s.raid || s.deck) return;
   if (C.floor) { // hugs the ground, looking a little ahead
     let floor = -1e9;
     for (let f = -60; f <= 180; f += 30) floor = Math.max(floor, g.terrain.heightAt(s.x + Math.sin(s.hdg) * f, s.z - Math.cos(s.hdg) * f));
@@ -165,7 +166,7 @@ function decide(g, s, dt) {
   s.fireCd = Math.max(0, (s.fireCd ?? 0) - dt); s.raidCd = Math.max(0, (s.raidCd ?? 0) - dt);
   if (s.decoyCd <= 0 && g.random() < dt * 0.8 && (chaser?.target === s.id || g.missiles.some((m) => m.capsule && m.homing && m.lock === s.id && !m.dead))) g.dropDecoy(s);
   const me = choosePrey(g, s, chaser), inbound = watchSky(g, s, dt);
-  if (!me) { s.aware = 0; endRaid(s); steer(g, s, null, chaser, dt); if (inbound) comeUp(s); if (!chaser) followLure(g, s, shots); lookAround(g, s, dt); return; }
+  if (!me) { s.aware = 0; endRaid(s); steer(g, s, null, chaser, dt); if (inbound) comeUp(s); if (g.time > PRACTICE.peace) workDeck(g, s, null, null, false, chaser, dt); if (!chaser) followLure(g, s, shots); lookAround(g, s, dt); return; }
   // Being shot at gives the shooter away
   const c = g.contact(s.id, me.id), hunted = g.torpedoes.some((t) => t.owner === me.id && t.target === s.id);
   // Listening gives it only bearings, so it needs a while to work out where the sound is, and aims less well then
@@ -178,12 +179,13 @@ function decide(g, s, dt) {
   if (!aware && !chaser && !s.raid && c.level < 1) followLure(g, s, shots);
   if (g.time < PRACTICE.peace) return;
   layMine(g, s, aware ? me : null, dt);
+  workDeck(g, s, me, gap, placed && aware, chaser, dt);
   if (s.raid) { raid(g, s, me, gap, placed, chaser, dt); return; }
   if (!aware || s.fireCd > 0 || g.time < gap.next) return;
   const open = d < C.range && !g.terrain.lineBlocked(s.x, s.y, s.z, me.x, me.y, me.z);
   // A missile reaches further than a torpedo, and over whatever is in between
   const unarmed = ![0, 2].some((k) => g.canLoad(s, k)), cruise = g.allowed('missile') && (s.missiles > 0 || !g.loadout), dash = g.allowed('hyper') && s.hypers > 0 && d > HYPER.minRange * 1.05 && -me.y < HYPER.half, rises = cruise || dash ? C.missiles : g.allowed('icbm') ? C.icbm ?? 0 : 0;
-  if (rises > 0 && !chaser && placed && (s.missiles > 0 || dash || (g.loadout && s.icbms + s.deeps > 0)) && s.raidCd <= 0 && g.time >= gap.raid && d > PRACTICE.raid.near && (d < MISSILE.maxRange || dash) && (!open || unarmed || g.random() < C.missiles)) {
+  if (rises > 0 && !chaser && !s.deck && placed && (s.missiles > 0 || dash || (g.loadout && s.icbms + s.deeps > 0)) && s.raidCd <= 0 && g.time >= gap.raid && d > PRACTICE.raid.near && (d < MISSILE.maxRange || dash) && (!open || unarmed || g.random() < C.missiles)) {
     s.raid = { left: PRACTICE.raid.give, shots: 0, hyper: dash && (s.missiles <= 0 || !cruise || d >= MISSILE.maxRange || g.random() < PRACTICE.raid.hyper) };
     s.raidCd = C.raidEvery; gap.raid = g.time + PRACTICE.raid.between; // one boat at a time
     return;

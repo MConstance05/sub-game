@@ -1,8 +1,10 @@
-// The canister launcher: raising it, turning it, firing twelve canisters, and their way through the air and down into the sea.
+// The canister launcher: raising it, turning it, firing twelve canisters, and their way through the air and down into the sea. What it does with its other
+// loads, once it is up, is in skypod.js.
 import { LAUNCHER, TUBEAT } from './ports.js';
 import { flyTorpedo } from './warship.js';
 import { shipAt, hitShip } from './shipwreck.js';
-import { ROCKETS, clamp, wrapAngle, bearingTo, rocketTime } from './constants.js';
+import { workSky, podLeft } from './skypod.js';
+import { ROCKETS, PODS, clamp, wrapAngle, bearingTo, rocketTime } from './constants.js';
 
 // Twelve places round the aim point, in shares of the spread, and the depths they are set to when no target's depth is known
 const SPOTS = [[0.08, 0.05], [0.95, 0.25], [-0.5, 0.35], [0.3, -0.95], [-0.9, -0.35], [0.45, 0.45], [-0.3, -0.55], [0.15, 0.95], [0.55, -0.4], [-0.95, 0.3], [0.85, -0.55], [-0.45, 0.9]], DEPTHS = [100, 45, 80, 60, 25, 95, 70, 35, 90, 50, 100, 75];
@@ -10,17 +12,25 @@ const SPOTS = [[0.08, 0.05], [0.95, 0.25], [-0.5, 0.35], [0.3, -0.95], [-0.9, -0
 const SPLASH = { v: 62, slow: 2.2, nose: 1.5, down: -1.45 }; // speed as it enters the sea, how quickly it slows down and noses over, and how steeply it sinks
 
 export function raisePod(g, s, m) {
+  const R = ROCKETS, kind = s.podLoad;
+  if (kind) { raiseSky(g, s, kind); return; }
   if (!g.allowed('rockets')) return;
-  const R = ROCKETS;
   if (s.pod) { if (s.pod.stage === 'up' && !s.pod.n) lowerPod(g, s); return; } // a second press before it fires puts it away again
-  if (s.salvos <= 0 || s.podCd > 0 || -s.y > R.awash || s.bay || s.bays.length || ![m.x, m.z].every(Number.isFinite)) return;
+  if (s.salvos <= 0 || s.podCd > 0 || s.podIn > 0 || -s.y > R.awash || s.bay || s.bays.length || ![m.x, m.z].every(Number.isFinite)) return;
   const d = Math.hypot(m.x - s.x, m.z - s.z);
   if (d < R.minRange || d > R.maxRange) return;
   s.pod = { stage: 'up', open: 0, lift: 0, yaw: 0, el: 0, n: 0, wait: 0, x: m.x, z: m.z, lock: g.whoIs(s, m.lock), ship: g.shipNamed(s, m.lock), depth: Number.isFinite(m.depth) ? clamp(m.depth, 8, R.deepest) : null, turned: g.random() * 6.28 };
   g.emit({ e: 'pod' }, [s.id]);
 }
-function lowerPod(g, s) {
-  const p = s.pod, R = ROCKETS; p.stage = 'down';
+// With one of its other loads it needs no aim: it comes up and stays up until it is called back, runs dry or the boat dives
+function raiseSky(g, s, kind) {
+  if (s.pod?.stage === 'up') { lowerPod(g, s); return; }
+  if (!g.allowed(PODS[kind]) || podLeft(s, kind) <= 0 || s.podIn > 0 || -s.y > ROCKETS.awash || s.bay || s.bays.length) return;
+  s.pod = { ...(s.pod ?? { open: 0, lift: 0, yaw: 0, el: 0, n: s.used[PODS[kind]] }), stage: 'up', kind, wait: 0, scan: 0, look: 0, marks: [] }; g.emit({ e: 'pod', k: kind }, [s.id]);
+}
+export function lowerPod(g, s) {
+  const p = s.pod, R = ROCKETS; if (p.stage === 'down') return; p.stage = 'down';
+  if (p.kind) { g.emit({ e: 'podDown', k: p.kind, left: podLeft(s, p.kind) > 0 ? 1 : 0 }, [s.id]); return; }
   if (p.n) { s.salvos--; s.used.rockets++; s.podCd = R.reload; if (g.practice && s.salvos === 0) s.salvoRestock = R.restock; }
   g.emit({ e: 'podDown', n: p.n }, [s.id]);
 }
@@ -51,9 +61,10 @@ export function workPod(g, s, dt) {
   const p = s.pod, R = ROCKETS;
   if (p.stage === 'up') {
     if (-s.y > R.fold) { lowerPod(g, s); return; }
-    lead(g, s, p); p.open = Math.min(1, p.open + dt / R.open);
+    if (!p.kind) lead(g, s, p); p.open = Math.min(1, p.open + dt / R.open);
     if (p.open > 0.7) p.lift = Math.min(1, p.lift + dt / R.rise);
     if (p.lift < 1) return; // level and facing forward until it is clear of the flaps
+    if (p.kind) { if (workSky(g, s, p, dt)) lowerPod(g, s); return; }
     const want = wrapAngle(bearingTo(s.x, s.z, p.x, p.z) - s.hdg), off = wrapAngle(want - p.yaw);
     p.yaw = wrapAngle(p.yaw + clamp(off, -R.turn * dt, R.turn * dt)); p.el = go(p.el, R.tilted, R.tilt * dt);
     p.wait -= dt;
@@ -70,13 +81,13 @@ export function workPod(g, s, dt) {
 }
 // Which half of the tubes is next: the launcher is only filled again once both have flown
 const half = (s) => (s.used.rockets % 2) * ROCKETS.count;
-// [how far open, how far up, which way it faces, its tilt, tubes empty], for drawing
-export const podOf = (s) => (s.pod ? { pd: [s.pod.open, s.pod.lift, s.pod.yaw, s.pod.el, half(s) + s.pod.n].map((v) => Math.round(v * 1000) / 1000) } : {});
+// [how far open, how far up, which way it faces, its tilt, tubes empty, which load it has], for drawing
+export const podOf = (s) => (s.pod ? { pd: [s.pod.open, s.pod.lift, s.pod.yaw, s.pod.el, s.pod.kind ? s.pod.n : half(s) + s.pod.n, s.pod.kind ?? 0].map((v) => Math.round(v * 1000) / 1000) } : {});
 
 function launch(g, s, p) {
   const R = ROCKETS, L = LAUNCHER, way = s.hdg + p.yaw, [side, up] = TUBEAT[half(s) + p.n], reach = L.reach * Math.cos(p.el) - up * Math.sin(p.el) - L.back;
   const x = s.x - Math.sin(s.hdg) * L.z + Math.sin(way) * reach + Math.cos(way) * side, z = s.z + Math.cos(s.hdg) * L.z - Math.cos(way) * reach + Math.sin(way) * side, y = s.y + L.up + L.reach * Math.sin(p.el) + up * Math.cos(p.el);
-  const [u, v] = SPOTS[p.n], c = Math.cos(p.turned), k = Math.sin(p.turned), j = () => (g.random() - 0.5) * 0.3, a = (u + j()) * R.spread, b = (v + j()) * R.spread;
+  const near = clamp(Math.hypot(p.x - s.x, p.z - s.z) / 300, R.close, 1), [u, v] = SPOTS[p.n], c = Math.cos(p.turned), k = Math.sin(p.turned), j = () => (g.random() - 0.5) * 0.3, a = (u + j()) * R.spread * near, b = (v + j()) * R.spread * near;
   const set = Math.min(R.deepest, p.depth === null ? DEPTHS[p.n] : p.depth + (p.n % 3) * 4), on = p.seen ? 0 : SINKING[Math.round(Math.max(0, set - 10))][1]; // at a spot on the map it comes down short, by as far as it will carry on under water
   const tx = p.x + a * c - b * k - Math.sin(way) * on, tz = p.z + a * k + b * c + Math.cos(way) * on, d = Math.hypot(tx - x, tz - z);
   g.rockets.push({ id: g.nextId++, owner: s.id, x, y, z, x0: x, y0: y, z0: z, tx, tz, d, T: rocketTime(d), t: 0, f: 0, hdg: bearingTo(x, z, tx, tz), pitch: p.el, set, v: 0, last: p.n === R.count - 1 });
