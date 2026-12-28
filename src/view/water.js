@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { MUFFLE, TIDE } from '../sim/constants.js';
 import { CLOSINGS, CLOSING_GLSL, closingUniforms } from './closingsea.js';
+import { RISING_GLSL, risingUniforms } from './risingsea.js';
 import { nearUniforms, carriedUniforms, shadeUniforms, NEAR_GLSL } from './nearshader.js';
 import { mirrorUniforms, MIRROR_GLSL } from './mirrorshader.js';
 import { waveUniforms, swellAt, GREAT, SWELL_GLSL, CREST_GLSL } from './waves.js';
@@ -37,12 +38,13 @@ const DEEPS_GLSL = `const int DEEPS = ${DEEPS}; uniform int uDeeps; uniform vec4
 const f = (v) => v.toFixed(6), phase = (w) => `float q = ${f(w.x)} * p.x + ${f(w.z)} * p.y + ${f(w.w)} * uTime;`;
 // Where the water that belongs at p stands now. Points move sideways as well as up, which gives sharp crests and broad troughs. fade: 0 far
 // out, where the net is too coarse for waves. Anything that lies on the sea has to use this too, or it would not lie on it
-export const SURFACE_GLSL = /* glsl */ `uniform float uTime; ${SWELL_GLSL} ${DEEPS_GLSL} ${SHOCK_GLSL} ${CLOSING_GLSL}
+export const SURFACE_GLSL = /* glsl */ `uniform float uTime; ${SWELL_GLSL} ${DEEPS_GLSL} ${SHOCK_GLSL} ${CLOSING_GLSL} ${RISING_GLSL}
   vec3 surface(vec2 p, float fade) {
     vec3 w = vec3(p.x, 0.0, p.y); float h = 0.0; vec2 s = vec2(0.0);
     ${WAVES.filter((w) => w.len > 11).map((w) => { const k = Math.hypot(w.x, w.z); return `{ ${phase(w)} h += ${f(w.a)} * sin(q); s += vec2(${f(w.x / k)}, ${f(w.z / k)}) * ${f(w.a * 1.5)} * cos(q); }`; }).join('\n')}
     if (uWaves > 0) { vec4 M = swell(p); float k = 1.0 + 1.2 * clamp(M.w, 0.0, 1.0); h *= k; s = s * k + M.yz / max(fade, 0.05); w.y = M.x; }
-    w.y += h * fade; w.xz += s * fade; if (uClosings > 0) w.y += closing(p);
+    w.y += h * fade; w.xz += s * fade; if (uClosings > 0) w.y += closing(p); if (uRisings > 0) w.y += rising(p);
+    if (uRings > 0) w.y += ringing(p).x * smoothstep(120.0, 60.0, distance(p, cameraPosition.xz)); // farther off the net is too coarse for them, and only their slopes show
     for (int i = 0; i < DEEPS; i++) { if (i >= uDeeps) break; vec4 M = uMounds[i], S = uShocks[i], T = uTorn[i]; float r = distance(p, M.xy), q = r / M.w; w.y += M.z * exp(-pow(abs(q), 3.0)) + shock(r, S.z, S.w).x + shock(r, S.z, T.x).x * T.y; }
     return w;
   }`;
@@ -73,6 +75,7 @@ export const shared = {
   ...shadeUniforms(), // the shadows on a carrier (sunshade.js)
   ...carriedUniforms(), // and from the lamps of a carrier (shiplight.js)
   ...closingUniforms(), // the water that closes over submarines (closing.js)
+  ...risingUniforms(), // and what one that comes up does to it (subsea.js)
   uFlare: { value: new THREE.Vector4(0, 0, 0, 0) }, // the last explosion: position and brightness
   uReach: { value: 190 }, // how far that light carries, in metres
   uDusk: { value: new THREE.Color(1, 1, 1) }, // how far the evening that comes with the orbital ship dims everything (orbitalscan.js)
@@ -313,7 +316,7 @@ export function createOcean() {
         #define BLAST(x) (x)
       #endif
       varying vec3 vW; varying vec2 vP;
-      uniform vec4 uMarks[5], uBooms[4]; uniform float uScale, uTime, uUnder, uFogDensity, uLight; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals, uRipple, uNoise; ${DEEPS_GLSL} uniform vec4 uDeepGlows[DEEPS], uSlams[DEEPS]; ${SWELL_GLSL} ${CREST_GLSL} ${SHOCK_GLSL} ${CLOSING_GLSL}
+      uniform vec4 uMarks[5], uBooms[4]; uniform float uScale, uTime, uUnder, uFogDensity, uLight; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals, uRipple, uNoise; ${DEEPS_GLSL} uniform vec4 uDeepGlows[DEEPS], uSlams[DEEPS]; ${SWELL_GLSL} ${CREST_GLSL} ${SHOCK_GLSL} ${CLOSING_GLSL} ${RISING_GLSL}
       float hair(float d, float w, float px) { return smoothstep(px + 0.8, px - 0.2, abs(d) / max(w, 1e-4)); }
       ${SKY}
       ${MURK}
@@ -384,6 +387,8 @@ export function createOcean() {
             float much = c.z * smoothstep(1.7, 0.3, wide) * 0.86 + c.w * exp(-seam * seam) * 1.05, foam = smoothstep(0.0, 0.26, run * 0.45 + n2 * 0.35 + n1 * 0.2 + much * k * 0.62 - 0.80) * smoothstep(0.02, 0.2, much * k);
             if (foam > surf) foamy = mix(vec3(0.50, 0.63, 0.70), vec3(0.95, 0.97, 0.98), clamp(0.35 + (run + n2 - 1.0) * 1.6 + 0.5 * c.w, 0.0, 1.0)); surf = max(surf, foam * 0.92); }
         }
+        if (uRisings > 0) { float h0 = rising(p); g += vec2(rising(p + vec2(0.7, 0.0)) - h0, rising(p + vec2(0.0, 0.7)) - h0) / 0.7; } // the smooth back of water over a submarine that comes up
+        if (uRings > 0) { vec3 ring = ringing(p) * (0.35 + 1.1 * texture2D(uNoise, p / 53.0).r); g += ring.yz; crest += ring.x * 0.5; }
         // Gusts: patches of rougher and smoother water
         float gust = 0.65 + 0.7 * texture2D(uNoise, p / 1100.0 + uTime * 0.0012).r;
         vec2 small = chop(p, 13.0, 0.35, 1.5), mid = chop(p, 41.0, 0.75, 2.6), big = chop(p, 137.0, 0.1, 4.6);

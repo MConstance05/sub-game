@@ -79,7 +79,7 @@ const trackMaterial = () => new THREE.ShaderMaterial({
       // Along the hull: a white seam where the water rubs along it, and sheets of foam that the bow wave has left, torn into patches that drift out and are left behind
       float o = L - half_, by = smoothstep(${LONG.toFixed(1)}, ${(LONG - 5).toFixed(1)}, d) * smoothstep(0.5, 5.0, d), wet = min(vShip.y, 1.0), boil = max(vShip.y - 1.0, 0.0), seam = by * wet * (1.0 - smoothstep(0.2, 0.9 + 10.0 * boil * (1.0 + 2.5 * n1 + 1.5 * n2) + 1.2 * power + 5.0 * max(n2 + 0.10, 0.0), o)) * (0.26 + 0.40 * power + 0.9 * n1 + 0.5 * n2 + 0.55 * boil);
       float reach = 1.5 + 0.105 * d + (n1 * 1.6 + n2) * (3.0 + 0.05 * d), sheet = (o + step(0.0, a) * half_ * 0.1) / max(reach, 0.5), torn = smoothstep(-0.10, 0.16, n1 * 0.9 + n2 * 0.7 + 0.16 * exp(-d / 60.0)), side = smoothstep(14.0, 40.0, d) * smoothstep(-0.3, 0.25, sheet) * (1.0 - smoothstep(0.55, 1.1, sheet)) * power * torn * exp(-max(0.0, d - 110.0) / 190.0) * (1.0 - body) * 0.86 * (1.0 + 0.3 * lean);
-      float thrown = vMore.x * (1.0 - smoothstep(15.0, 30.0, L + (n1 + n2) * 14.0)) * exp(-age / 14.0), more = max(max(seam, side), thrown), low2 = 0.76 - 0.66 * min(more, 1.0), pat2 = fine * 0.46 + grain * 0.26 + (n3 + 0.5) * 0.28, froth2 = smoothstep(low2, low2 + 0.16, pat2) * smoothstep(0.02, 0.12, more);
+      float thrown = vMore.x * (S < 0.9 ? smoothstep(-4.0, 16.0, d + n1 * 14.0) : 1.0) * (1.0 - smoothstep(15.0, 30.0, L + (n1 + n2) * 14.0)) * exp(-age / 14.0), more = max(max(seam, side), thrown), low2 = 0.76 - 0.66 * min(more, 1.0), pat2 = fine * 0.46 + grain * 0.26 + (n3 + 0.5) * 0.28, froth2 = smoothstep(low2, low2 + 0.16, pat2) * smoothstep(0.02, 0.12, more);
       if (a < 0.0 && o < -1.2 && vMore.x < 0.05 && boil < 0.92) discard; // under the hull, until the deck itself goes under
 
       float foam = clamp(max(max(froth, threads * 0.75), froth2) * left, 0.0, 1.0), milk = clamp(max(pale, more * 0.42) * left, 0.0, 0.86);
@@ -117,17 +117,17 @@ const bowMaterial = () => new THREE.ShaderMaterial({
     attribute vec4 aWake, aMore; varying vec3 vW; varying vec2 vP; varying vec4 vWake, vMore; varying vec3 vN; ${NEARER}
     void main() { vW = position; vP = aWake.xy; vWake = aWake; vMore = aMore; vN = normal; gl_Position = nearer(position, 0.14); }`,
   fragmentShader: /* glsl */ `
-    varying vec4 vWake, vMore; varying vec3 vN; ${COMMON} // where the foam in it is, out and along | behind the stem, 0 at the hull to 1 outside || how high it is, how far it has come away, how much of it is left, time in the falling water
+    varying vec4 vWake, vMore; varying vec3 vN; ${COMMON} // where the foam in it is, out and along | behind the stem, 0 at the hull to 1 outside || how high it is, how far it has come away, how much of it is left, 1 when it comes out from under water that slides over the bow (subsea.js), up to 2 on the far side of the hull
     void main() {
-      float s = vWake.z, o = vWake.w, tall = vMore.x, off = vMore.y, left = vMore.z; vec3 N = normalize(vN), v = normalize(cameraPosition - vW); if (N.y < 0.0) N = -N; float facing = abs(dot(N, v)); // its upper side, from wherever one looks: turned towards the viewer the light would jump where the wave is seen edge on
+      float s = vWake.z, o = vWake.w, tall = vMore.x, off = vMore.y, left = vMore.z, under = min(vMore.w, 1.0), away = max(vMore.w - 1.0, 0.0); vec3 N = normalize(vN), v = normalize(cameraPosition - vW); if (N.y < 0.0) N = -N; float facing = abs(dot(N, v)); // its upper side, from wherever one looks: turned towards the viewer the light would jump where the wave is seen edge on
       vec2 u = vP; float n1 = texture2D(uNoise, u / 47.0).r - 0.5, n2 = texture2D(uNoise, TURN * u / 19.0 + n1 * 0.2).r - 0.5, fall = o * 5.0 - uTime * 0.55; // streaks run out over the lip and down with the water
       float streak = texture2D(uNoise, vec2(u.y / 8.5 + n2 * 0.25, fall * 0.10 + n1 * 0.3)).g, clot = texture2D(uNoise, u / 7.0 + vec2(-uTime * 0.05, 0.0) + n2 * 0.2).r, fine = texture2D(uNoise, TURN2 * u / 3.1 + vec2(uTime * 0.09, 0.0)).b, pat = streak * 0.36 + clot * 0.34 + fine * 0.30;
       // Clear water where it is lifted at the stem, white from its lip down to where it breaks into the sea
-      float lip = mix(smoothstep(0.02, 0.36, o), bell((o - 0.44) / 0.24), off), white = smoothstep(0.3, 7.0, s) * (0.42 + 0.62 * lip) * (0.72 + 0.28 * smoothstep(0.1, 1.2, tall)) + n1 * 0.35, foam = smoothstep(0.66 - white * 0.70, 0.92 - white * 0.58, pat);
+      float lip = mix(smoothstep(0.02, 0.36, o), bell((o - 0.44) / 0.24), off), white = smoothstep(0.3, 7.0, s) * (0.42 + 0.62 * lip) * (0.72 + 0.28 * smoothstep(0.1, 1.2, tall)) + n1 * 0.35, foam = smoothstep(0.66 - white * 0.70, 0.92 - white * 0.58, pat); foam = max(foam, under * smoothstep(0.18, 0.42, pat + 0.25 * o)); // off a hull like that it is white all through
       float light = clamp(0.58 + 0.40 * dot(N, uSun) + (pat - 0.5) * 1.1 + 0.16 * (1.0 - o), 0.0, 1.0), fres = pow(1.0 - facing, 4.0);
-      vec3 water = mix(vec3(0.04, 0.23, 0.28), vec3(0.62, 0.74, 0.82), 0.10 + 0.7 * fres) + vec3(0.10, 0.24, 0.22) * max(0.0, dot(-v, uSun)), col = mix(water, mix(vec3(0.50, 0.65, 0.73), vec3(0.98, 0.99, 0.99), light), foam);
+      vec3 water = mix(vec3(0.04, 0.23, 0.28), vec3(0.62, 0.74, 0.82), (0.10 + 0.7 * fres) * (1.0 - 0.6 * under)) + vec3(0.10, 0.24, 0.22) * max(0.0, dot(-v, uSun)), col = mix(water, mix(vec3(0.50, 0.65, 0.73), vec3(0.98, 0.99, 0.99), light), foam);
       float ragged = (pat - 0.5) * 1.5 + n2 * 0.7, edge = smoothstep(1.0, 0.62, o + ragged * (0.55 + 0.25 * off)) * mix(1.0, smoothstep(0.0, 0.30, o + ragged * 0.4), off) * smoothstep(0.0, 1.2, s) * smoothstep(0.0, mix(0.30, 0.14, off), left + (n1 * 1.3 + n2 * 0.9) * smoothstep(8.0, 34.0, s) + (pat - 0.5) * 0.9 * off - 0.04), a = edge * mix(0.50 * (1.0 - 0.75 * off), 0.97, foam);
-      if (a < 0.01) discard; gl_FragColor = onSea(col, a);
+      a *= mix(1.0, smoothstep(0.03, 0.20, o + ragged * 0.10) * smoothstep(8.0, 11.0, s), under) * mix(1.0, smoothstep(0.14, 0.42, v.y + 0.012 * max(s - 30.0, 0.0)), away); if (a < 0.01) discard; gl_FragColor = onSea(col, a); // from low down the water on the bow hides the wave on its far side
     }`,
 });
 
@@ -208,11 +208,11 @@ export function createWakes(scene) {
   const seas = (o, sin, cos, ahead, from, out, side, time, to) => { for (let n = 0; n < 3; n++) { const L = (from + out * 0.8 * n) * side; to[n] = waveHeight(o.x + sin * ahead + cos * L, o.z - cos * ahead + sin * L, time); } };
   function layBow(w, o, h, time) {
     const P = w.b.position.array, A = w.b.aWake.array, M = w.b.aMore.array, { normal: N } = w.b, sin = Math.sin(h), cos = Math.cos(h), H = w.high, S = w.S, { stem: STEM, flare: F = 0.28 } = w.hull, far = 20 + 9 * H / S ** 0.3; let i = 0;
-    for (let m = 0; m < 2; m++) { const side = m ? 1 : -1;
+    for (let m = 0; m < 2; m++) { const side = m ? 1 : -1, away = clamp((-side * ((mid.value.x - o.x) * cos + (mid.value.y - o.z) * sin)) / (12 * S), 0, 1); // away: 1 for the wave on the far side of the hull, from where one looks
       for (let r = 0; r < ALONG; r++) {
         const s = REACH * (r / (ALONG - 1)) ** 1.35 * S, e_ = s / S, q = s - w.D, off = smooth(9, 30, e_), wild = 0.4 + 0.8 * smooth(4, 30, e_), g = q / Math.sqrt(S), fine = q / S; // a larger ship has larger lumps, so that the rows of points can follow them
         // Lumps that stay with the water, so they run aft along the ship, and others that come and go
-        const lump = 0.30 * Math.sin(g * 0.137 + m * 2 + 1.3 * Math.sin(g * 0.041)) + 0.22 * Math.sin(g * 0.31 + m) + 0.12 * Math.sin(fine * 0.83 + m * 3) + 0.10 * Math.sin(time * 1.7 + s * 0.11 + m * 4) + 0.06 * Math.sin(time * 3.1 + s * 0.4) + 0.09 * Math.sin(fine * 1.9 + m * 5) * Math.sin(fine * 0.53), tall = Math.exp(-Math.max(0, e_ - 8) / far), a = Math.max(0, H * smooth(-1.5, 6 * S ** 0.4, s) * tall * (1 + lump * wild));
+        const lump = 0.30 * Math.sin(g * 0.137 + m * 2 + 1.3 * Math.sin(g * 0.041)) + 0.22 * Math.sin(g * 0.31 + m) + 0.12 * Math.sin(fine * 0.83 + m * 3) + 0.10 * Math.sin(time * 1.7 + s * 0.11 + m * 4) + 0.06 * Math.sin(time * 3.1 + s * 0.4) + 0.09 * Math.sin(fine * 1.9 + m * 5) * Math.sin(fine * 0.53), tall = Math.exp(-Math.max(0, e_ - 8) / far), a = Math.max(0, H * smooth(-1.5, 6 * S ** 0.4, s) * tall * (1 + lump * wild * (w.hull.calm ?? 1)));
         const from = w.hull.half(s) + parts(e_) * S * (1 + 0.10 * Math.sin(q * 0.05 + m * 2)) + off * lump * 1.4 * S, out = 0.5 + Math.min(s, 26 * S) * 0.12 + a * 0.8;
         if (r % 3 === 0) { // the height of the sea under it, taken at every third row, and in between from the rows on either side
           const n = Math.min(r + 3, ALONG - 1), s1 = REACH * (n / (ALONG - 1)) ** 1.35 * S, f1 = w.hull.half(s1) + parts(s1 / S) * S; if (!r) seas(o, sin, cos, STEM - s, from, out, side, time, under0); else under0.set(under1); seas(o, sin, cos, STEM - s1, f1, out, side, time, under1); from0 = s; from1 = s1;
@@ -220,7 +220,7 @@ export function createWakes(scene) {
         const g_ = from1 > from0 ? (s - from0) / (from1 - from0) : 0, y0 = mix(under0[0], under1[0], g_), y1 = mix(under0[1], under1[1], g_), y2 = mix(under0[2], under1[2], g_);
         for (let c = 0; c < ACROSS; c++, i++) {
           const [e, y, free] = CURL[c], up = a * mix(y, free, off), L = from + out * e + (1 - off) * (e < 0.4 ? a * y * F : a * F * Math.max(0, 1 - (e - 0.4) * 1.4)), f = Math.max(0, e) / 0.8, Y = (f < 1 ? mix(y0, y1, f) : mix(y1, y2, f - 1)) + up + 0.10; // it follows the flare of the hull (metres out for each metre up)
-          put3(P, i, o.x + sin * (STEM - s) + cos * L * side, Y, o.z - cos * (STEM - s) + sin * L * side); put4(A, i, L * side + m * 31, q - L * 0.7, Math.max(e_, Math.min(s, 9)), clamp(e / 1.6, 0, 1)); put4(M, i, a, off, tall * smooth(REACH, REACH * 0.7, e_) * (1 + lump * wild), 0);
+          put3(P, i, o.x + sin * (STEM - s) + cos * L * side, Y, o.z - cos * (STEM - s) + sin * L * side); put4(A, i, L * side + m * 31, q - L * 0.7, Math.max(e_, Math.min(s, 9)) + (w.hull.white ?? 0), clamp(e / 1.6, 0, 1)); put4(M, i, a, off, tall * smooth(REACH, REACH * 0.7, e_) * (1 + lump * wild), w.hull.white ? 1 + away : 0);
         }
       }
     }
@@ -237,6 +237,7 @@ export function createWakes(scene) {
 
   return {
     // Once a frame for each ship. o: where it is drawn, h: heading, v: speed, dip: how deep the stem is in the sea, 1 as usual, 0 clear of it. hull: its waterline.
+    // hull.calm: how uneven its bow wave is, 1 as usual; hull.white: how much sooner it turns white, in metres; hull.tall: how high it is for its size, 1 as usual
     // wet(s): how much foam lies along the side `s` metres behind the stem, 1 as usual, 0 where the hull is out of the water or far below it, 2 where the sea boils round a hull that fills
     follow(key, o, h, v, dip, dt, time, hull = DESTROYER, wet = () => 1) {
       let w = all.get(key); if (!w) { w = spare.pop() ?? make(); fresh(w); all.set(key, w); } w.hull = hull; w.S = sizeOf(hull); const S = w.S, push = pushAt(v), sin = Math.sin(h), cos = Math.cos(h);
@@ -245,7 +246,7 @@ export function createWakes(scene) {
       const back = hull.stem - hull.long, D = w.D; let q = home(o.x + sin * hull.stem, o.z - cos * hull.stem, time), ok = trail(w, w.bows, q.x, q.z, h, v, push * Math.min(1, dip * 1.6), time, gap * 1.4, ARMS);
       q = home(o.x + sin * back, o.z - cos * back, time); w.D = D - hull.long; ok = trail(w, w.rows, q.x, q.z, h, v, push * Math.min(1, wet(hull.long * 0.97) * 1.4), time, gap, ASTERN) && ok; w.D = D; w.rows[0].turn = -clamp(w.turn / 0.04, -1, 1) * 0.8;
       if (!ok) { fresh(w); return this.follow(key, o, h, v, dip, dt, time, hull, wet); }
-      const want = v < 2 ? 0 : (0.35 + 3.5 * push ** 1.25) * S ** 0.3 * (dip < 1 ? Math.max(0, dip * 1.4 - 0.4) : 1 + 0.55 * Math.min(1.2, dip - 1)); w.amp += (want - w.amp) * Math.min(1, dt * (want < w.amp ? 5 : 3)); w.kick = Math.max(0, w.kick - dt / 1.6); w.high = w.amp + 4.2 * w.kick * w.kick; // the bow coming down pushes up a wave of its own
+      const want = v < 2 ? 0 : (0.35 + 3.5 * push ** 1.25) * S ** 0.3 * (dip < 1 ? Math.max(0, dip * 1.4 - 0.4) : 1 + 0.55 * Math.min(1.2, dip - 1)) * (hull.tall ?? 1); w.amp += (want - w.amp) * Math.min(1, dt * (want < w.amp ? 5 : 3)); w.kick = Math.max(0, w.kick - dt / 1.6); w.high = w.amp + 4.2 * w.kick * w.kick; // the bow coming down pushes up a wave of its own
       w.wave.visible = w.high > 0.12; if (w.wave.visible) layBow(w, o, h, time); return w;
     },
     // Foam where a hull has come down, `s` metres behind the stem
