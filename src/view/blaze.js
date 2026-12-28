@@ -19,15 +19,16 @@ const vertexShader = /* glsl */ `
   attribute vec4 aAt, aHow, aMore, aLean; // place, half its size | angle or frame, which picture, age (0 to 3), cover | how dark, how much of the sun it gets, glow of the fire under it, a number of its own | flames: which way they stand and how wide for their height
   uniform vec3 uSun; uniform float uUnder; varying vec2 vUv; varying vec4 vHow, vMore; varying vec3 vSun, vUp; varying float vD, vM, vFire; ${SEEN}
   void main() {
-    vec3 at = aAt.xyz; vec4 mv = viewMatrix * vec4(at, 1.0); vHow = aHow; vMore = aMore; vD = max(1.0, -mv.z); vFire = step(9.0, aHow.y); vM = uUnder > 0.5 ? seen(at) : 1.0; float size = aAt.w;
+    vec3 at = aAt.xyz; vec4 mv = viewMatrix * vec4(at, 1.0); vHow = aHow; vMore = aMore; vD = max(1.0, -mv.z); vFire = step(9.0, aHow.y); vM = uUnder > 0.5 ? seen(at) : 1.0; float size = aAt.w, nearer = 0.0;
     vec3 sun = normalize((viewMatrix * vec4(uSun, 0.0)).xyz), sky = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz; vec2 q = position.xy;
     if (vFire < 0.5) {
       float c = cos(aHow.x), s = sin(aHow.x); mv.xy += mat2(c, s, -s, c) * q * size; mat2 back = mat2(c, -s, s, c); vSun = vec3(back * sun.xy, sun.z); vUp = vec3(back * sky.xy, sky.z); vUv = q * 0.5 + 0.5; mv.z += min(size * 0.55, vD * 0.4); vHow.w *= smoothstep(0.6, 2.3, vD / size); // nearer than it is, so that a deck does not cut it, and gone before the lens is inside it
     } else { // it stands on its foot, and leans over. From straight above one sees it as a lump, never as a line
       vec3 a = (viewMatrix * vec4(aLean.xyz, 0.0)).xyz; float flat_ = length(a.xy); vec2 along = normalize(a.xy + vec2(0.0, 0.25 * (1.0 - flat_))) * mix(0.55, 1.0, flat_), side = normalize(vec2(along.y, -along.x)); float k = position.y * 0.5 + 0.5;
-      mv.xy += side * position.x * size * aLean.w + along * (k * 2.0 - 0.10) * size; mv.z += a.z * k * size + min(1.4 + size * 0.25, vD * 0.3); vUv = vec2(position.x * (fract(aMore.w * 7.0) > 0.5 ? 0.5 : -0.5) + 0.5, k); vSun = vUp = vec3(0.0); vHow.w *= smoothstep(0.4, 1.8, vD / size);
+      mv.xy += side * position.x * size * aLean.w + along * (k * 2.0 - 0.19) * size; mv.z += a.z * k * size; // where it is seen is where it stands; only its depth is a little nearer, so that the steel does not cut it
+      nearer = min(0.5 + size * 0.3, vD * 0.3); vUv = vec2(position.x * (fract(aMore.w * 7.0) > 0.5 ? 0.5 : -0.5) + 0.5, k); vSun = vUp = vec3(0.0); vHow.w *= smoothstep(0.4, 1.8, vD / size);
     }
-    gl_Position = vHow.w > 0.003 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
+    gl_Position = vHow.w > 0.003 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); if (nearer > 0.0 && vHow.w > 0.003) { vec4 c = projectionMatrix * vec4(0.0, 0.0, min(mv.z + nearer, -0.2), 1.0); gl_Position.z = c.z / c.w * gl_Position.w; }
   }`;
 const fragmentShader = /* glsl */ `
   uniform sampler2D uFlames, uPuffA, uPuffB, uNoise; uniform vec3 uFog, uAir, uDusk; uniform float uFogDensity, uTime; varying vec2 vUv; varying vec4 vHow, vMore; varying vec3 vSun, vUp; varying float vD, vM, vFire;
@@ -38,7 +39,7 @@ const fragmentShader = /* glsl */ `
     if (vFire > 0.5) {
       vec2 u = vUv; float n = texture2D(uNoise, vec2(u.x * 0.35 + vMore.w * 5.0, u.y * 0.5 - uTime * 0.55 + vMore.w)).r - 0.5; u.x += n * 0.22 * u.y; u.y += n * 0.08 * u.y;
       vec2 dx = dFdx(vUv) / vec2(16.0, 8.0), dy = dFdy(vUv) / vec2(16.0, 8.0); float at = clamp(vHow.x, 0.0, 62.99), i = floor(at), row = step(9.5, vHow.y), v = mix(frame(u, i, row, dx, dy), frame(u, i + 1.0, row, dx, dy), at - i);
-      v *= smoothstep(0.02, 0.24, vUv.y + n * 0.16 - 0.10 * pow(abs(vUv.x * 2.0 - 1.0), 2.0)); v = max(0.0, v - (1.0 - vHow.w) * 0.8) * (1.0 + n * 0.9); // it dies from its edges inwards
+      v *= smoothstep(0.02, 0.24, vUv.y + n * 0.16 - 0.04 * pow(abs(vUv.x * 2.0 - 1.0), 2.0)); v = max(0.0, v - (1.0 - vHow.w) * 0.8) * (1.0 + n * 0.9); // it dies from its edges inwards
       float heat = v * vMore.x * (1.12 - 0.55 * vUv.y); vec3 c = mix(mix(vec3(0.42, 0.055, 0.008), vec3(1.0, 0.36, 0.045), smoothstep(0.05, 0.38, heat)), mix(vec3(1.0, 0.62, 0.17), vec3(1.0, 0.93, 0.66), smoothstep(0.72, 1.0, heat)), smoothstep(0.34, 0.74, heat));
       float a = smoothstep(0.03, 0.34, v); if (a < 0.004) discard; gl_FragColor = vec4(mix(uFog, c, f) * a, a * mix(0.45, 0.92, smoothstep(0.1, 0.6, v))) * min(1.0, vM * 1.6); return;
     }
@@ -65,18 +66,20 @@ export async function createBlaze(scene) {
     if (count > MOST - 20) return; count++; const pace = up(24, 34), from = Math.random() * Math.max(1, 62 - pace * life); list.push({ x, y, z, at, high, wide, life, heat, vx, vy, vz, lx: lean ? lean[0] : 0, lz: lean ? lean[1] : 0, t: 0, from, pace, row: Math.random() < 0.5 ? 9 : 10, own: Math.random(), dir });
   }
 
-  // Something burns. how: spot(o) puts a place on it, in the world, into o.x, o.y, o.z (and may refuse with false); k: 0 to 1; wide: metres across, half; v: its speed, [x, z];
-  // far: metres to the camera; dark: colour of its smoke; tall: how high its flames get for its width
+  // Something burns. how: spot(o) puts a place on it for smoke, in the world, into o.x, o.y, o.z (and may refuse with false); foot(o) one on its surface for a flame, which way that faces (o.n), and how far out it is (o.d, 0 to 1); k: 0 to 1; wide: metres across, half; v: its speed, [x, z];
+  // far: metres to the camera; dark: colour of its smoke; tall: how high its flames get for its width; over: metres its flames are spread over, if that is more than wide, as round a hole
   function burn(key, how) {
     let f = fires.get(key); if (!f) fires.set(key, (f = { licks: [], soot: 0, seed: Math.random() * 90, x: 0, y: -99, z: 0, n: 0 })); f.seen = clock; f.how = how; return f;
   }
   function tend(f, dt) {
-    const { k, wide, v = [0, 0], far = 0, dark = 1, tall = 1, spot, thick = 1 } = f.how, s = f.seed, t = clock; if (!(k > 0)) return;
+    const { k, wide, v = [0, 0], far = 0, dark = 1, tall = 1, spot, foot, over = 0, thick = 1 } = f.how, s = f.seed, t = clock; if (!(k > 0)) return;
     // No fire is the same from one moment to the next: it breathes, dies down, and flares up when it finds something new
     f.flare = Math.max(0, (f.flare ?? 0) - dt * 0.7); if (Math.random() < dt * 0.11) f.flare = up(0.4, 1); const live = k * (0.80 + 0.16 * Math.sin(t * 0.43 + s) + 0.12 * Math.sin(t * 1.27 + s * 2) + 0.45 * f.flare); f.live = live;
-    const g = gust(t), lean = [WIND[0] * g - v[0], WIND[1] * g - v[1]], want = Math.max(2, Math.round((4 + 13 * k) * (0.55 + 0.45 * few) * (far > 1400 ? 0.5 : 1)));
+    const g = gust(t), lean = [WIND[0] * g - v[0], WIND[1] * g - v[1]], want = Math.max(2, Math.round((9 + (15 + 7 * Math.min(8, Math.max(wide, over))) * k) * (0.55 + 0.45 * few) * (far > 1400 ? 0.5 : 1)));
     f.licks = f.licks.filter((l) => l.t < l.life); for (let n = want - f.licks.length; n > 0; n--) {
-      const o = {}; if (spot(o) === false) continue; const mid = 1 - Math.min(1, Math.hypot(o.dx ?? 0, o.dz ?? 0)), high = tall * (0.9 + wide * 0.95) * (0.45 + 0.85 * live) * up(0.55, 1.2) * (0.65 + 0.5 * mid); lick({ ...o, high, wide: up(0.95, 1.6), life: up(0.7, 1.7), lean, heat: up(0.95, 1.3) }); const l = list[list.length - 1]; if (l.high) { if (!f.lit) l.t = Math.random() * l.life; f.licks.push(l); }
+      const o = {}; if (foot(o) === false) continue; const c = Math.random(), wall = o.n.y < 0.5, into = Math.min(0, lean[0] * o.n.x + lean[1] * o.n.z); // many low ones that lie along the steel, some taller, and few that stand high, near the middle. The wind does not blow them into a wall
+      const high = Math.max(1.1, tall * (0.9 + wide * 0.95) * (0.45 + 0.85 * live) * (c < 0.45 ? up(0.24, 0.42) : c < 0.82 ? up(0.42, 0.72) : up(0.7, 1.1) * (1 - 0.45 * o.d)) * (wall ? 0.75 : 1) * (far > 900 ? 1.25 : 1));
+      lick({ ...o, high, wide: c < 0.45 ? up(1.4, 2.3) : up(0.9, 1.5), life: up(0.6, 1.5), lean: [lean[0] - o.n.x * into + (wall ? o.n.x * 3 : 0), lean[1] - o.n.z * into + (wall ? o.n.z * 3 : 0)], heat: up(0.95, 1.3) }); const l = list[list.length - 1]; if (l.high) { if (!f.lit) l.t = Math.random() * l.life; f.licks.push(l); }
     }
     f.lit = true; const o = {}; if (spot(o) !== false) { f.x += (o.x - f.x) * (f.y < -90 ? 1 : 0.06); f.z += (o.z - f.z) * (f.y < -90 ? 1 : 0.06); f.y += (o.y - f.y) * (f.y < -90 ? 1 : 0.06); f.ok = clock; }
     if (clock - (f.ok ?? -9) > 0.5) return; const flick = 0.72 + 0.16 * Math.sin(t * 9.1 + s) + 0.12 * Math.sin(t * 15.7 + s * 3) * Math.sin(t * 5.3 + s);

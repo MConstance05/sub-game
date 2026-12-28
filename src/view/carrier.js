@@ -161,7 +161,7 @@ export function createCarrier() {
   u.hand = () => { u.taken = new Set(); const out = []; PARKED.forEach((p, i) => { const s = state?.[i] ?? '-'; if (s === '-') return; u.taken.add(i); const o = new THREE.Group(); if (s === '0') o.add(new THREE.Mesh(wreckGeo(p.kind, i % WAYS, k.air[p.kind].near.map(([g]) => g), STAND[p.kind]), wreckMat())); else for (const [geo, mat] of k.air[p.kind].near) o.add(new THREE.Mesh(geo, mat)); out.push([p, o]); }); dress(); return out; };
   // A burnt aircraft by itself, to go over the side
   u.husk = (kind) => { const o = new THREE.Group(); o.add(new THREE.Mesh(wreckGeo(kind, Math.floor(Math.random() * WAYS), k.air[kind].near.map(([g]) => g), STAND[kind]), wreckMat())); return o; };
-  u.skin = k.skin; u.wideAt = k.wide; u.hull = HULL; u.hinge = { 1: { at: [24.9, 42.9, 90], over: 1.55, slow: 0.42 } };
+  u.skin = u.steel = k.skin; u.closed = DECK - 1; u.wideAt = u.wide0 = k.wide; u.hull = HULL; u.hinge = { 1: { at: [24.9, 42.9, 90], over: 1.55, slow: 0.42 } };
   u.past = (x, y, z) => { // where smoke and fire come out of a fire inside the island
     if (y < DECK + 0.5 || y > 36 || x < ISLAND.x[0] || x > ISLAND.x[1] || z < ISLAND.z[0] || z > ISLAND.z[1]) return null; const gaps = [x - ISLAND.x[0], ISLAND.x[1] - x, z - ISLAND.z[0], ISLAND.z[1] - z], i = gaps.indexOf(Math.min(...gaps));
     return i < 2 ? [ISLAND.x[i] + (i ? 0.4 : -0.4), y, z] : [x, y, ISLAND.z[i - 2] + (i === 3 ? 0.4 : -0.4)];
