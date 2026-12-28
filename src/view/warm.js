@@ -24,6 +24,7 @@ import { createDecoy } from './decoy.js';
 import { jetsWarm } from './jets.js';
 import { decksWarm } from './deckops.js';
 import { warmWaves } from './water.js';
+import { warmShade } from './sunshade.js';
 
 const hurtShip = () => { const o = createShip(); o.userData.damage({ i: 0, ht: [[14, -5, 0, 7, 0], [0, 12, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); return o; }; // holes, the inside and both halves
 const warships = () => { if (!warshipReady()) return []; const a = createWarship(), b = createWarship(); a.userData.animate(0, {}, 0); b.userData.damage({ i: 0, ht: [[10, -3, 0, 6, 0], [0, 12, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); const c = createWarship(), all = { i: 0, hl: 60, tn: 30, pt: '0333333333333333', bh: [[9, 6, 0, -1.55, 0]], ht: [[10, 12, -3, 6, 1]], fs: [[0, 14, 0, 1, 1]] }, bits = []; c.userData.damage(all); c.userData.wreck({ i: 0 }); c.userData.animate(0, all, 0); c.userData.wreck(all, (id, m) => bits.push(m)); return [a, b, c, ...bits]; }; // the last one has parts torn off, holes in it, and the parts that came off
@@ -68,7 +69,7 @@ export function createWarmUp({ renderer, scene, camera, ocean, effects, echoes, 
     // The programs, all at once: the browser builds several side by side where it can
     const materials = [...new Set(things.flatMap((o) => o.material))], jobs = [];
     const built = () => materials.filter((m) => renderer.properties.get(m).currentProgram?.isReady()).length / materials.length;
-    for (const start of [() => renderer.compileAsync(scene, camera), () => renderer.compileAsync(spare, camera, scene), () => waterline.warm(), () => effects.warm(renderer, camera), () => warmWaves(renderer), () => deepNuke.warm(renderer, camera), () => orbital.warm(renderer, camera)]) { jobs.push(start()); await pause(); }
+    for (const start of [() => renderer.compileAsync(scene, camera), () => renderer.compileAsync(spare, camera, scene), () => waterline.warm(), () => effects.warm(renderer, camera), () => warmWaves(renderer), () => warmShade(renderer), () => deepNuke.warm(renderer, camera), () => orbital.warm(renderer, camera)]) { jobs.push(start()); await pause(); }
     // Should a graphics card never say that it has finished, the drawing below starts anyway and waits for each program itself. A long freeze counts as one short turn
     let watch, part = -1, stuck = 0, last = performance.now();
     const patience = new Promise((giveUp) => { watch = setInterval(() => { const now = performance.now(), p = built(); stuck = p === part ? stuck + Math.min(now - last, 250) : 0; part = p; last = now; tell(0.65 * p); if (stuck > PATIENCE) { console.warn('Shaders are taking too long'); giveUp(); } }, 60); });

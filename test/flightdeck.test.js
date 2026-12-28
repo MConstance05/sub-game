@@ -59,6 +59,10 @@ test('every way over the deck stays on it, clear of the island and of all that s
     for (const p of at) { const me = boxes('heli', p.x, p.z, p.h); for (const o of SPOTS) if (o.name !== s.name) assert.ok(!touch(me, boxes(o.kind, o.x, o.z, o.h)), `${s.name} touches ${o.name}`); PARKED.forEach((o, i) => assert.ok(o.kind === 'jet' || !touch(me, boxes('heli', o.x, o.z, o.h)), `${s.name} touches parked ${i} at ${Math.round(p.x)}, ${Math.round(p.z)}`)); } }
   assert.ok(n > 1000);
 });
+test('those that only stand there have room: on the deck, clear of each other, of the strip and of what moves beside them', () => {
+  const all = PARKED.map((p) => [p, boxes(p.kind === 'jet' ? 'jetFolded' : 'heli', p.x, p.z, p.h)]);
+  all.forEach(([p, b], i) => { assert.ok(onDeck(p.x, p.z)); assert.ok(!touch(b, isle)); for (let j = i + 1; j < all.length; j++) assert.ok(!touch(b, all[j][1]), `parked ${i} and ${j}`); for (const s of SPOTS) if (s.name !== p.not) assert.ok(!touch(b, boxes(s.kind, s.x, s.z, s.h)), `parked ${i} and ${s.name}`); });
+});
 test('a jet goes up from the catapult, does its job, lands with a wire, is pushed into its spot, armed, and goes up again', () => {
   const S = ship({ jets: 1, helis: 0, rearm: 60 }), { g, q } = S, [w] = q.wing, saw = []; order(q, w); let bad = null, top = 0;
   const ev = run(S, 700, (t) => { const s = w.craft ? (w.craft.act ?? w.craft.state) : w.at; if (saw.at(-1) !== s) saw.push(s); bad ??= clash(q); if (w.at === 'air') { top = Math.max(top, w.craft.y); if (w.craft.state === 'on' && w.job.kind !== 'home' && w.craft.left < 270 && !saw.includes('home')) w.job = null; } if (w.at === 'deck' && !w.craft && !w.job && w.ready >= 1) order(q, w); return !(saw.filter((o) => o === 'lift').length > 1); });

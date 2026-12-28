@@ -1,0 +1,56 @@
+// The shadows on an aircraft carrier: of its island on the deck, and of aircraft, vehicles and people under themselves. Once more the ship is drawn, small and without
+// colours, as the sun sees it; what the sun cannot see lies in the shade (sunShade in nearshader.js, which throughWater puts into every ship and aircraft).
+// three.js could do this with shadows of its own, but then every material in the game would have to be made again and would cost more. Only the nearest carrier has them.
+// The picture belongs to the ship and turns with it, so when it is far away it need not be drawn in every frame.
+import * as THREE from 'three';
+import { shared, SUN } from './water.js';
+import { PIECES as COUNT } from './shipdamage.js';
+
+const BOX = [new THREE.Vector3(-46, -3, -172), new THREE.Vector3(46, 64, 172)], LAYER = 5, FAR = 2600, SIZE = { low: [2048, 512], medium: [4096, 1024], high: [4096, 1024] };
+const none = { value: new Array(COUNT).fill(0) }, gone = { value: none.value };
+let target = null, caster = null, asked = null, last = null, age = 99;
+
+function material() {
+  const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4 });
+  m.onBeforeCompile = (s) => { s.uniforms.uGone = gone; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float _piece; uniform float uGone[${COUNT}];`).replace('#include <begin_vertex>', '#include <begin_vertex>\nif (uGone[int(_piece + 0.5)] > 0.5) transformed = vec3(0.0);'); };
+  return m;
+}
+function screen(w, h) {
+  if (target?.width === w) return target; target?.depthTexture.dispose(); target?.dispose();
+  const d = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
+  target = new THREE.WebGLRenderTarget(w, h, { depthTexture: d, generateMipmaps: false }); shared.uShadeMap.value = d; shared.uShadeStep.value.set(1 / w, 1 / h); return target;
+}
+const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(), view = new THREE.Matrix4(), back = new THREE.Matrix4(), fit = new THREE.Matrix4(), HALF = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), at = new THREE.Vector3(), box = new THREE.Box3(); scene.matrixWorldAutoUpdate = cam.matrixWorldAutoUpdate = false; cam.layers.set(LAYER);
+const solid = (m) => m.isMesh && !Array.isArray(m.material) && !m.material.transparent && m.material.depthWrite;
+
+// Everyone who is drawn in this frame says so: the ship, which of its pieces are torn off, and how far away the camera is
+export function wantShade(o, torn, far) { if (far < FAR && (!asked || far < asked.far)) asked = { o, torn, far }; }
+
+function draw(renderer, { o, torn }, guests) {
+  // Looking along the light, with the length of the ship along the picture
+  back.copy(o.matrixWorld).invert(); Z.copy(SUN).transformDirection(back); X.set(0, 0, 1).addScaledVector(Z, -Z.z).normalize(); Y.crossVectors(Z, X); view.makeBasis(X, Y, Z); box.makeEmpty();
+  for (let i = 0; i < 8; i++) { at.set(BOX[i & 1].x, BOX[(i >> 1) & 1].y, BOX[i >> 2].z); if (i & 2) at.x *= 0.45; box.expandByPoint(at.set(at.dot(X), at.dot(Y), at.dot(Z))); } // aloft there is only the island
+  Object.assign(cam, { left: box.min.x, right: box.max.x, bottom: box.min.y, top: box.max.y, near: -box.max.z - 1, far: -box.min.z + 1 }); cam.updateProjectionMatrix();
+  cam.matrixWorld.multiplyMatrices(o.matrixWorld, view); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); fit.multiplyMatrices(HALF, cam.projectionMatrix).multiply(back.copy(view).invert());
+  scene.children = [o, ...guests]; for (const g of scene.children) g.traverseVisible((m) => { if (solid(m)) m.layers.enable(LAYER); });
+  gone.value = torn?.value ?? none.value; const was = renderer.getRenderTarget(), clear = renderer.autoClear; renderer.autoClear = true; scene.overrideMaterial = caster ??= material();
+  renderer.setRenderTarget(screen(...(SIZE[quality] ?? SIZE.high))); renderer.render(scene, cam); renderer.setRenderTarget(was); renderer.autoClear = clear; scene.children = [];
+}
+let quality = 'high';
+// Once a frame, when everything stands where it will. `objects`: all that moves, of which those over the deck throw a shadow too
+export function settleShade(renderer, objects, under, q = 'high') {
+  const s = asked; asked = null; quality = q; shared.uShadeOn.value = 0; if (!s || under) { last = null; return; }
+  s.o.updateMatrixWorld(); age++;
+  if (s.o !== last || age >= (s.far < 400 ? 1 : s.far < 1000 ? 2 : 6)) {
+    age = 0; last = s.o; back.copy(s.o.matrixWorld).invert(); const guests = [];
+    if (s.far < 1000) for (const g of objects) if (g !== s.o && g.visible && g.position.distanceToSquared(s.o.position) < 40000) { at.copy(g.position).applyMatrix4(back); if (at.x > BOX[0].x && at.x < BOX[1].x && at.z > BOX[0].z && at.z < BOX[1].z && at.y > 8 && at.y < BOX[1].y) { g.updateMatrixWorld(); guests.push(g); } }
+    draw(renderer, s, guests);
+  }
+  shared.uShade.value.multiplyMatrices(fit, back.copy(s.o.matrixWorld).invert()); shared.uShadeOn.value = Math.min(1, (FAR - s.far) / 500);
+}
+// While loading: its programs, for things that stand alone and for rows of the same thing
+export function warmShade(renderer) {
+  const g = new THREE.Group(), box = new THREE.BoxGeometry(), m = new THREE.MeshBasicMaterial(), a = new THREE.InstancedMesh(box, m, 1), b = new THREE.InstancedMesh(box, m, 1); b.setColorAt(0, new THREE.Color(1, 1, 1)); g.add(new THREE.Mesh(box, m), a, b); g.updateMatrixWorld(true);
+  draw(renderer, { o: g, torn: null }, []); box.dispose(); m.dispose(); a.dispose(); b.dispose();
+}

@@ -52,6 +52,7 @@ import { createWakes, pushAt, sizeOf, DESTROYER } from './wake.js';
 import { createFlares } from './flares.js';
 import { shine, blink, settleNear, clearNear } from './nearlight.js';
 import { settleCarried } from './shiplight.js';
+import { settleShade } from './sunshade.js';
 
 const ABOVE = { fog: [0.75, 0.82, 0.87], up: [0.4, 0.6, 0.8] };
 const SHALLOW = { fog: [0.055, 0.33, 0.43], up: [0.2, 0.6, 0.7] };
@@ -889,7 +890,7 @@ export class Stage {
     this.torches.update(dt, this.camera, this.under, (x, z) => waveHeight(x, z, this.time));
     this.tracers.update(dt, this.camera);
     fx.update(dt, this.renderer.domElement.height, this.camera.fov, this.under, { low: 22, medium: 32, high: 44 }[this.quality] ?? 32, this.camera.position);
-    this.surf(dt); settleNear(dt, this.camera); settleCarried();
+    this.surf(dt); settleNear(dt, this.camera); settleCarried(); settleShade(this.renderer, this.objects.values(), this.under, this.quality);
   }
 
   // Where the view is centred, once the great wave has had its way with the boat there
