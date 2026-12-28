@@ -27,6 +27,7 @@ Write down in words what a set of references showed, so that nobody has to study
 - **Flight deck**: dark rubber along the landing strip, renewed patches, tie-down cups, steel catapult tracks with bolts, cables held up by bowed springs, deflectors of cooled panels.
 - **Destroyer**: folded steel gun shield on a bolted ring; stockless anchor in its pipe; mast as a plated column with braced legs, girder arms with walkways; inflatable boat under a slewing crane.
 - **Twin-tail stealth jet**: zigzag panel edges, burnt-metal nozzle flaps that carry on the shape of the body, vapour from the leading edge and wing root only in hard turns.
+- **Battle-damaged jets**: near miss of a missile: dense scatter of very uneven pits, pale chipped primer round only some, pits merging into slots along ribs. Large holes: ragged edge with red-brown sealant and green primer, ribs inside snapped near the edge, flaps of skin still hanging, shredded trailing edges. Burnt parts are black with stubs of structure. From behind and at a distance only a broken outline, broad soot, fire and smoke are read, not holes.
 - **Submarine at speed on the surface**: water slides smoothly over the bow, breaks white along both sides, a band of foam hugs the hull and closes into a long narrow wake; the sail alone makes its own small wave.
 - **Caustics**: thin branching lines, uneven cells, sharp only where light gathers; dark hull stays dark.
 - **Deck and landing lights**: domed coloured glass in a metal ring with clips and bolts.
