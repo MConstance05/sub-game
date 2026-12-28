@@ -90,8 +90,11 @@ test('radar missiles and heat seekers bring down jets, helicopters and radar pla
   for (const kind of ['jet', 'heli', 'plane']) for (const w of ['radar', 'heat']) { const n = down(kind, w, false); assert.ok(kind === 'jet' ? n > 0.08 && n < 0.5 : n > 0.9, `${kind} ${w} ${n}`); }
   for (const w of ['radar', 'heat']) { const n = down('jet', w, true); assert.ok(n < 0.35, `${w} ${n}`); }
 });
-test('a player who flies it uses flares and the jammer by hand, and is warned of missiles', () => {
-  const o = set(), q = o.over(); o.by = -12; Object.assign(o.b, { x: 300, z: -300 }); o.fly(); o.run(0.1); o.g.action('b', { a: 'sam' }); o.run(1.2); assert.ok(o.me().jw?.[1] > 0); assert.equal(o.me().jw[2], 0); assert.equal(q.flares, 8, 'none by themselves');
+test('while a player flies it, flares and the jammer still work by themselves', () => {
+  for (const w of ['heat', 'radar']) { const o = set(), q = o.over(), k = o.over('air', { x: 300, z: 900 }, 'b'); k.think = 1e9; Object.assign(k, { x: q.x, z: q.z + 700, y: q.y, hdg: 0 }); o.by = -12; o.fly(); o.run(0.1); o.g.jetShots.push({ id: 9e5, w, owner: 'b', target: q, x: q.x, y: q.y, z: q.z + 700, hdg: 0, pitch: 0, v: 400, t: 1, ...(w === 'radar' && { radar: true }) }); o.run(3); if (w === 'heat') assert.ok(q.flares < 8); else { assert.equal(q.flares, 8); assert.ok(q.jamCd > 0); } }
+});
+test('a player who flies it can set off flares and the jammer sooner, and is warned of missiles', () => {
+  const o = set(), q = o.over(); o.by = -12; Object.assign(o.b, { x: 300, z: -300 }); o.fly(); o.run(0.1); o.g.action('b', { a: 'sam' }); o.run(1.2, () => !o.me().jw); assert.ok(o.me().jw?.[1] > 0); assert.equal(o.me().jw[2], 0); assert.equal(q.flares, 8, 'none while it is far off');
   o.g.action('a', { a: 'jetFlare' }); o.g.action('a', { a: 'jetFlare' }); assert.equal(q.flares, 7); o.g.action('a', { a: 'jetJam' }); o.run(0.1); assert.ok(o.snap().ac.find((k) => k.i === q.id).jm); assert.ok(o.snap().ac.find((k) => k.i === q.id).jc > 0);
 });
 

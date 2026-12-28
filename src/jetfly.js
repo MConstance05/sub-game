@@ -102,7 +102,7 @@ export function createJetFlight({ act, refuse, sound, stage, hud, play, interp, 
       if (me?.jw) { // missiles after you: where the nearest one is, and what helps against it
         const [b, d, radar, n] = me.jw, a = wrapAngle(b - v.yaw), R = 92, x = cx + Math.sin(a) * R, y = cy - Math.cos(a) * R, flash = Math.floor(performance.now() / 160) % 2 || d > 700; g.save(); g.translate(x, y); g.rotate(a);
         if (flash) line('#ff5a45', () => { g.moveTo(-11, 6); g.lineTo(0, -8); g.lineTo(11, 6); }, 3); g.restore();
-        const does = radar ? (q.jm ? 'jamming it' : q.jc > 0 ? 'turn hard' : 'E · jam it') : q.fl > 0 ? 'F · flares' : 'turn hard'; text(`${n > 1 ? `${n} missiles` : radar ? 'Radar missile' : 'Missile'} ${d} m · ${does}`, cx, cy + 48, '#ff8a78', 17, 600);
+        const does = radar ? (q.jm ? 'jamming it' : q.jc > 0 || (q.sy ?? 0) & 2 ? 'turn hard' : 'jammer ready') : q.fl > 0 ? 'flares ready' : 'turn hard'; text(`${n > 1 ? `${n} missiles` : radar ? 'Radar missile' : 'Missile'} ${d} m · ${does}`, cx, cy + 48, '#ff8a78', 17, 600);
       }
     },
   };
