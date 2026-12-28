@@ -30,9 +30,9 @@ export const SPOTS = [
   ['j6', 'jet', 25, 112, -1.571], ['j7', 'jet', 25, 126, -1.571], ['j8', 'jet', 25, 140, -1.571],
   ['h1', 'heli', -30.5, 68, 0], ['h2', 'heli', -30, 86, 0], ['h3', 'heli', -29.5, 104, 0], ['h4', 'heli', 25, 63, 0],
 ].map(([name, kind, x, z, h]) => ({ name, kind, x, z, h }));
-// Aircraft that only stand there. They can be wrecked, but they never fly. `not`: gone while the air wing needs that place, as the second catapult or a spot does
+// Aircraft that only stand there, with wings or rotor folded: a jet is then 8.6 m wide. They can be wrecked, but they never fly. `not`: gone while the air wing needs that place, as the second catapult or a spot does
 export const PARKED = [
-  ...[[-6.4, -66], [-8.5, -80.5], [-10.4, -96], [-11, -111.5], [-11.5, -127], [-10.4, -142.5]].map(([x, z]) => ({ kind: 'jet', x, z, h: 2.53, not: 'cat2' })),
+  ...[[-6.4, -66], [-8.5, -80.5], [-10.4, -96], [-11, -111.5], [-11.5, -127], [-10.4, -142.5]].map(([x, z]) => ({ kind: 'jet', x, z, h: 2.36, not: 'cat2' })),
   { kind: 'jet', x: 25, z: 112, h: -1.571, not: 'j6' }, { kind: 'jet', x: 25, z: 126, h: -1.571, not: 'j7' }, { kind: 'jet', x: 25, z: 140, h: -1.571, not: 'j8' },
   { kind: 'heli', x: -30.5, z: 122, h: 1.571 }, { kind: 'heli', x: -30.5, z: 128.5, h: 1.571 },
 ];

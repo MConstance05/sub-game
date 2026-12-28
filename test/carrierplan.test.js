@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SPOTS, PARKED, CATS, LANES, STRIP, EDGE, ISLAND, ELEVATORS, PARTS, SIZE, stripAt, onDeck, wayOver, inCarrier, DECK } from '../src/sim/carrierplan.js';
 
-const HALF = { jet: [6.8, 9.2], heli: [8.3, 8.3], folded: [2.7, 8] }; // half across and along; a helicopter's rotor turns, unless it is only parked there
-const box = (o, folded) => { const [w, l] = HALF[folded && o.kind === 'heli' ? 'folded' : o.kind], s = Math.sin(o.h), c = Math.cos(o.h); return [[-w, -l], [w, -l], [w, l], [-w, l]].map(([x, z]) => [o.x + x * c - z * s, o.z + x * s + z * c]); };
+const HALF = { jet: [6.8, 9.2], heli: [8.3, 8.3], folded: { jet: [4.3, 9.2], heli: [2.7, 8] } }; // half across and along; a helicopter's rotor turns, unless it is only parked there
+const box = (o, folded) => { const [w, l] = (folded ? HALF.folded : HALF)[o.kind], s = Math.sin(o.h), c = Math.cos(o.h); return [[-w, -l], [w, -l], [w, l], [-w, l]].map(([x, z]) => [o.x + x * c - z * s, o.z + x * s + z * c]); };
 // Two boxes are apart when some side of one of them has all of the other beyond it
 const apart = (A, B) => [[A, B], [B, A]].some(([P, Q]) => P.some((p, i) => { const q = P[(i + 1) % 4], n = [q[1] - p[1], p[0] - q[0]], on = P.map((v) => n[0] * v[0] + n[1] * v[1]), off = Q.map((v) => n[0] * v[0] + n[1] * v[1]); return Math.max(...on) <= Math.min(...off) + 0.01 || Math.max(...off) <= Math.min(...on) + 0.01; }));
 const strip = { x: (STRIP.from[0] + STRIP.to[0]) / 2, z: (STRIP.from[1] + STRIP.to[1]) / 2 }, stripBox = [[STRIP.from, -1], [STRIP.from, 1], [STRIP.to, 1], [STRIP.to, -1]].map(([[x, z], s]) => [x + (Math.cos(STRIP.hdg) * s * STRIP.wide) / 2, z + (Math.sin(STRIP.hdg) * s * STRIP.wide) / 2]);
