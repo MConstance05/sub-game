@@ -1063,8 +1063,9 @@ export class Stage {
     if (Math.abs(cam.fov - 60) > 0.05) { cam.fov = 60; cam.updateProjectionMatrix(); }
     const big = m.nk ? NUKETORP.size : 1, k480 = 480 * big ** 0.7; // a nuclear torpedo's blast is smaller, and is seen from nearer
     const c = (this.chaseEnd?.deep ? this.chaseEnd : null) ?? (this.chaseEnd = { deep: true, near: 1, up: this.clearSide(m, 25, Math.atan2(cos, sin), 1050 * big ** 0.8, 50), ...this.clearSide(m, Math.max(bed + 70 * big, m.nk ? m.y - 40 : -1e9), Math.atan2(cos, sin), k480) });
-    if (n && n.t > n.surfacing - 1) { // a cut, not a move
-      const far = c.up.far * (0.25 + 0.75 * n.share), x = m.x + c.up.x * far, z = m.z + c.up.z * far; // nearer to a small burst cam.position.set(x, Math.max(T.heightAt(x, z) + 12, waveHeight(x, z, this.time) + 26), z); cam.lookAt(m.x, (25 + 215 * clamp((n.t - n.surfacing) / 5, 0, 1)) * big * n.share, m.z); return;
+    if (n && n.t > n.surfacing - 1 && n.spent < 0.5) { // a cut, not a move. What dissolves on the way up is watched from below
+      const far = c.up.far * (0.25 + 0.75 * n.share), x = m.x + c.up.x * far, z = m.z + c.up.z * far; // nearer to a small burst
+      cam.position.set(x, Math.max(T.heightAt(x, z) + 12, waveHeight(x, z, this.time) + 26), z); cam.lookAt(m.x, (25 + 215 * clamp((n.t - n.surfacing) / 5, 0, 1)) * big * n.share, m.z); return;
     }
     const sunk = m.nk ? 1 : clamp((-20 - m.y) / Math.max(40, -20 - bed), 0, 1), far = 70 + (Math.max(320 * big, c.far) - 70) * clamp((sunk - 0.25) / 0.65, 0, 1) ** 1.4, x = m.x + c.x * far, z = m.z + c.z * far, climb = n ? clamp((n.t - n.fallen) / Math.max(1, n.surfacing - n.fallen - 1), 0, 1) : 0;
     const y = clamp(m.y + 10 + 60 * (far / 480) + (-m.y * 0.45) * climb, T.heightAt(x, z) + 8, -9), want = (this.tmp2 ??= new THREE.Vector3()).set(x, y, z);
