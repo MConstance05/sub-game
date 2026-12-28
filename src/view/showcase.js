@@ -19,7 +19,7 @@ const falling = (S, t, high, low, down, on) => { const T = (high - low) / down, 
 const boat = (S, t, y, v = 7, o) => ({ ...round(S, t, 210, v, y), vy: 0, rud: 0.15, alive: true, ...o });
 const ship = (S, t, v = 8, o) => ({ i: 900, k: 1, w: 1, hl: 100, ...round(S, t, 230, v, 0), ...o });
 const every = (t, dt, T, at = 0) => Math.floor((t - at) / T) !== Math.floor((t - dt - at) / T);
-const SURFACED = -SUB.surfaceDepth, part = (k) => WARSHIP.parts.find(([n]) => n === k).slice(1, 4), GUN = part('gun'), CIWS = part('ciws1'), MORTAR = part('mortars');
+const SURFACED = -SUB.surfaceDepth, part = (k) => WARSHIP.parts.find(([n]) => n === k).slice(1, 4), GUN = part('gun'), CIWS = part('ciws1'), MORTAR = part('mortars2');
 
 // half: how far it reaches from its middle, sideways, up and along. key: what the stage calls it, off: the place on it to look at.
 // at: 'under' or 'over' the water, where the camera stays. az and el: where the camera starts, round from the bow and up

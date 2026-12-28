@@ -43,6 +43,7 @@ import { loadPeople } from './peoplefigure.js';
 import { shipCrew } from './shipcrew.js';
 import { PARTS as CARRIERPARTS, DECK, onDeck } from '../sim/carrierplan.js';
 import { createWarship, loadWarship, warshipReady } from './warship.js';
+import { burstMount } from './mountwreck.js';
 import { createShipDebris } from './shipdebris.js';
 import { createCarrierFx } from './carrierfx.js';
 const SPOTS = WARSHIP.parts;
@@ -249,7 +250,7 @@ export class Stage {
     if (!q.k) { if (far < (q.pl ? 2600 : p.y < 0 ? 800 : 1500)) this.drawWhales(q, seen, dt); return; }
     if (p.y < 0 && far > 900) return; // lost in the murk
     const big = !!q.cl, war = !big && q.w && warshipReady(), o = this.place('q' + q.i, big ? createCarrier : war ? createWarship : createShip, q, seen), sway = clamp(1 + q.y / 12, 0, 1), L = big ? 1.75 : war ? 0.78 : 1, B = big ? 1.75 : war ? 0.68 : 1;
-    if (war || big) { o.userData.animate(dt, q, far, p); if (q.tn || q.bh || q.ht || q.pt) { o.updateMatrixWorld(); o.userData.wreck(q, (id, body, mid) => this.shipDebris().tear(o, id, body, mid, q)); } else o.userData.wreck(q); } else o.userData.animate(dt, clamp(q.v / 5, 0, 1), q, Math.hypot(far, p.y - q.y)); o.userData.damage(q); o.userData.now = q; o.userData.long = L; o.userData.wide = B; o.userData.war = !!q.w;
+    if (war || big) { o.userData.animate(dt, q, far, p); if (q.tn || q.bh || q.ht || q.pt) { o.updateMatrixWorld(); o.userData.wreck(q, (id, body, mid) => this.shipDebris().tear(o, id, body, mid, q), (W, at, turn, base) => burstMount(this, o, W, at, turn, base, q)); } else o.userData.wreck(q); } else o.userData.animate(dt, clamp(q.v / 5, 0, 1), q, Math.hypot(far, p.y - q.y)); o.userData.damage(q); o.userData.now = q; o.userData.long = L; o.userData.wide = B; o.userData.war = !!q.w;
     { const s = rideSea(o.userData.sea ??= {}, q.x, q.z, q.h, dt, this.time), k = big ? sway * 0.35 : sway; o.position.x += s.dx * k; o.position.y += s.y * k; o.position.z += s.dz * k; o.rotation.x += s.p * k; o.rotation.z -= s.r * k; } // it rides the sea with all its weight
     if (p.y > 0 && q.y > (big ? -60 : -30)) { const hull = big ? o.userData.hull : war ? DESTROYER : CARGO; wantMirror(o, hull.long / 2, hull.half(hull.long / 2), (big ? 66 : war ? 44 : 34) + q.y); }
     if (far > (big ? 4500 : 2800)) return;
@@ -288,7 +289,7 @@ export class Stage {
     };
     for (const [x, y, z, k] of q.fs ?? []) if (k) this.fireOn(o, `q${q.i}-${x},${y},${z}`, q, k, (1.1 + 2.7 * k) * (q.cl ? 1.7 : 1), new THREE.Vector3(x, y, z));
     if (q.pt && !q.lo) for (let i = 0; i < q.pt.length; i++) {
-      const all = q.cl ? CARRIERPARTS : SPOTS, h = +q.pt[i]; if (h > 5 || all[i][2] < 5) continue; const [, x, y, z, a, , c] = all[i], bad = (6 - h) / 6;
+      const all = q.cl ? CARRIERPARTS : SPOTS, h = +q.pt[i]; if (h > 5 || all[i][2] < 5) continue; const [, x, y, z, a, , c] = all[i], bad = h ? (6 - h) / 6 : 0.25; // a wreck has a fire of its own, whose smoke would hide it with this on top
       for (let n = dt * 5 * bad; Math.random() < n; n--) { out(x + r(a), y, z + r(c)).applyMatrix4(o.matrixWorld); if (v.y > 0.5) fx.emit('smoke', v.x, v.y + 0.5, v.z, 2.6 + r(1), 1.8 + Math.random() * 1.6, 1.1 + r(1), 0.6 + Math.random() * 1.1, 3 + Math.random() * 3, 2.2, 0.10 + 0.22 * bad); }
       if (h && Math.random() < dt * 0.35 * bad) { out(x + r(a), y, z + r(c)).applyMatrix4(o.matrixWorld); for (let n = 0; n < 9; n++) fx.emit('fire', v.x, v.y, v.z, r(5), 1 + Math.random() * 4, r(5), 0.1 + Math.random() * 0.12, 0.35 + Math.random() * 0.4, 0.4, 1); } // a cable shorting
     }

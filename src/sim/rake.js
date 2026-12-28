@@ -9,9 +9,10 @@ import { shotAboard } from './carrierdamage.js';
 
 // How many hits by a pair of cannon rounds each part takes until it is a wreck, and for some how much of it bullets always leave. Parts that are not here are out of reach, below the deck or behind armour
 export const TOUGH = {
-  carrier: { ciws1: 20, ciws2: 20, ciws3: 20, ram1: 20, ram2: 20, essm1: 26, essm2: 26, radar: 95, comms: 75, lights: 20, bridge: [130, 0.4] },
-  destroyer: { ciws1: 16, ciws2: 16, radar: 60, mortars: 30, tubes1: 30, tubes2: 30, gun: 70, cells: 55, cells2: 45, bridge: [130, 0.4], funnel1: [130, 0.5], funnel2: [130, 0.5] },
+  carrier: { ciws1: 20, ciws2: 20, ciws3: 20, ram1: 20, ram2: 20, essm1: 26, essm2: 26, radar1: 14, radar2: 14, radar3: 16, dome1: 24, dome2: 24, dome3: 24, lights: 20, radar: [130, 0.5], bridge: [130, 0.4] },
+  destroyer: { ciws1: 16, ciws2: 16, radar1: 14, dir1: 14, dir2: 14, dir3: 14, radar: [130, 0.5], mortars1: 18, mortars2: 18, tubes1: 30, tubes2: 30, gun: 70, cells: 55, cells2: 45, bridge: [130, 0.4], funnel1: [130, 0.5], funnel2: [130, 0.5] },
 };
+const POLE = { carrier: [23.5, 52, 90, 2, 11, 2.2], destroyer: [0, 29, -11.5, 0.8, 7, 0.8] }; // the mast by itself: a blast takes in all that stands on it, a bullet does not
 export const RAKE = { hull: 0.003, floor: 10, craft: 3.6, door: 0.3, holes: 0.5 }; // hull: per cent of the hull for each hit, and never below `floor`; craft: per cent of an aircraft on deck; door: how much a round of a door gun does against a pair of the cannon's; holes: how many hits leave one that is drawn
 const BLOCKS = [[0, 11, -20, 8, 7, 12], [0, 9.5, 14, 6.5, 2.5, 22], [0, 11.5, 45, 7, 4, 9]]; // the destroyer above its deck, where it stops a bullet: as in `parts`, middle and half its size
 const CRAFT = { jet: [4.4, 2, 8.6], heli: [1.7, 1.9, 7] }, ROOM = 0.5, SKIN = 3; // SKIN: a part this close behind the plating is what the round was meant for; half the width, height and length of an aircraft with folded wings. ROOM: metres that a hit may miss a part by
@@ -39,9 +40,9 @@ function plating(q, p, u, far) {
 // What a round meets first on ship `q`, on its way from `b` along (ux, uy, uz) for `L` metres, or null when it flies past
 function meetsFirst(q, b, ux, uy, uz, L) {
   const T = build(q); if (Math.hypot(b.x + (ux * L) / 2 - q.x, b.z + (uz * L) / 2 - q.z) > T.length / 2 + L / 2 + 12 || Math.min(b.y, b.y + uy * L) > 66) return null;
-  const p = inShip(q, b), e = inShip(q, { x: b.x + ux * L, y: b.y + uy * L, z: b.z + uz * L }), u = { x: (e.x - p.x) / L, y: (e.y - p.y) / L, z: (e.z - p.z) / L }, tough = TOUGH[q.cls ?? 'destroyer']; let t = L, what = null;
+  const p = inShip(q, b), e = inShip(q, { x: b.x + ux * L, y: b.y + uy * L, z: b.z + uz * L }), u = { x: (e.x - p.x) / L, y: (e.y - p.y) / L, z: (e.z - p.z) / L }, kind = q.cls ?? 'destroyer', tough = TOUGH[kind]; let t = L, what = null;
   for (const o of standing(q)) { const d = enters(p, u, o.box, o.h); if (d < t) { t = d; what = o; } }
-  T.parts.forEach((o, i) => { if (!tough[o[0]] || q.parts[i] <= 0) return; const d = enters(p, u, o.slice(1), 0, ROOM); if (d < t) { t = d; what = { part: i, name: o[0] }; } });
+  T.parts.forEach((o, i) => { if (!tough[o[0]] || q.parts[i] <= 0) return; const d = enters(p, u, o[0] === 'radar' ? POLE[kind] : o.slice(1), 0, ROOM); if (d < t) { t = d; what = { part: i, name: o[0] }; } });
   const d = plating(q, p, u, t); if (d < t - SKIN) { t = d; what = {}; }
   return what && { q, t, what, u, p: { x: p.x + u.x * t, y: p.y + u.y * t, z: p.z + u.z * t } };
 }
@@ -56,7 +57,7 @@ export function strikes(g, b, { q, what, p, u }) {
   if (g.random() < RAKE.holes * k && !what.kind) pierce(q, p, u);
   if (what.kind) { if (big) shotAboard(g, q, what, RAKE.craft * k, b.by); else hawkHit(g, q, RAKE.craft * k, b.by); return; }
   if (what.part === undefined) return; const [n, least = 0] = [TOUGH[q.cls ?? 'destroyer'][what.name]].flat(); hurtPart(q, what.part, k / n, least);
-  if (q.parts[what.part] > 0) return; const [, x, y, z] = build(q).parts[what.part]; light(q, x, y, z, 0.2); wrecked(g, q, what.name, x, y, z, b.by);
+  if (q.parts[what.part] > 0) return; const [, x, y, z] = build(q).parts[what.part]; light(q, x, y, z, 0.02); wrecked(g, q, what.name, x, y, z, b.by);
 }
 const r1 = (v) => Math.round(v * 10) / 10;
 function wrecked(g, q, k, x, y, z, by) { const s = Math.sin(q.hdg), c = Math.cos(q.hdg); g.emit({ e: 'raked', i: q.id, k, own: by, x: r1(q.x + x * c - z * s), y: r1(q.y + y), z: r1(q.z + x * s + z * c), ...(q.cls && { cl: 1 }) }); }

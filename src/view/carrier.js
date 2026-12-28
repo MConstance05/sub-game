@@ -8,6 +8,7 @@ import { throughWater } from './seabed.js';
 import { shared } from './water.js';
 import { shipMaterial, damageUniforms, breakable } from './shipdamage.js';
 import { wreckGeo, wreckMat, litter, WAYS } from './deckwreck.js';
+import { ruin, mountWreck } from './mountwreck.js';
 import { skinOf, holeSheet, createHoles } from './shipholes.js';
 import { glows, evening } from './glow.js';
 import { createLamps, lampDark, tipsOf, tipLamps, HELI_TIPS } from './lamps.js';
@@ -25,7 +26,10 @@ import { DECK, HANGAR, STAND, PARKED, PARTS, PIECES, ELEVATORS, ISLAND } from '.
 
 const BOW = -166, DZ = 3, NZ = 113, LOW = -12.4, DY = 1.5, NY = 22; // where the width of the hull is measured
 const FIXED = ['body', 'deck', 'fittings', 'details', 'fine', 'glass', 'lamps', 'stumps'], NAMES = PARTS.map((p) => p[0]);
-const TORN = Object.fromEntries(PIECES.map(([id, , , , , part]) => [id, part])), STILL = [1, 2, 10]; // the pieces that are marked in what stands still. The others are parts that move
+const TORN = Object.fromEntries(PIECES.map(([id, , , , , part]) => [id, part])), STILL = [1, 2, 10, 14, 15]; // the pieces that are marked in what stands still. The others are parts that move
+const domeAt = (x) => (x < 26.2 ? 14 : x < 31.2 ? 2 : 15); // the three satellite domes are one piece in the model file. Here each gets a number of its own
+// What is wrecked where it stands (mountwreck.js): the part, the shape, how it breaks, which way
+const MOUNTS = { ciws1: ['ciws', 'ciws', 0], ciws2: ['ciws', 'ciws', 1], ciws3: ['ciws', 'ciws', 0], ram1: ['ram', 'box', 0], ram2: ['ram', 'box', 1], essm1: ['essm', 'box', 1], essm2: ['essm', 'box', 0], radar1: ['radar1', 'bar', 0], radar2: ['radar2', 'bar', 1], radar3: ['radar3', 'dish', 0], dome1: ['dome1', 'dome', 0], dome2: ['dome2', 'dome', 1], dome3: ['dome3', 'dome', 2], lights: ['lights', 'box', 0] };
 const HELD = ELEVATORS.flatMap((e, n) => { const g = -Math.sign(e.x), Y = (e.w - 0.05) / 2, m = Math.abs(e.x) - 0.0; return [-Y + 2.3, Y * 0.42].flatMap((a) => (n === 2 && a > 0 ? [-1] : [-1, 1]).flatMap((s) => [0, 1, 2, 3].map((i) => ({ n, x: -g * (m + a + (i - 1.5) * 0.15), z: e.z + s * (e.l / 2 - 0.08) })))); }); // the wire ropes of the elevators (elevator() in carrier/source/fitout.py)
 const WEAPONS = ['ciws1', 'ciws2', 'ciws3', 'ram1', 'ram2', 'essm1', 'essm2'], NEAR = 900, CLOSE = 420;
 export const HULL = { stem: 156.5, long: 317, draught: 11.9, flare: 0.62, half: (s) => (s < 116 ? 20.4 * (1 - (1 - Math.max(0, s) / 116) ** 1.85) : 20.4 * (1 - 0.37 * Math.min(1, Math.max(0, (s - 212.5) / 104)) ** 1.9)) }; // its waterline, for the sea round it (carriersea.js)
@@ -126,6 +130,7 @@ export async function loadCarrier() {
     else if (FIXED.includes(o.name) && o.isMesh) { got[o.name] = o.geometry.clone().applyMatrix4(o.matrixWorld); if (o.name === 'body') map = o.material.map; } else if (!/_muzzle$/.test(o.name)) parts[o.name] = o;
   }
   for (const [n, l] of [['details', many.copy], ['fine', many.copyfine]]) { const g = got[n], w = new THREE.BufferGeometry(); for (const a of ['position', 'color', '_piece']) w.setAttribute(a, g.attributes[a]); const N = g.attributes.normal, e = new Int8Array(N.count * 3); for (let i = 0; i < N.count; i++) { e[i * 3] = Math.round(N.getX(i) * 127); e[i * 3 + 1] = Math.round(N.getY(i) * 127); e[i * 3 + 2] = Math.round(N.getZ(i) * 127); } w.setAttribute('normal', new THREE.BufferAttribute(e, 3, true)); w.setIndex(g.index); got[n] = mergeGeometries([w, ...l]); got[n].computeBoundingBox(); got[n].computeBoundingSphere(); }
+  for (const g of Object.values(got)) { const A = g.attributes._piece, P = g.attributes.position; for (let i = 0; A && i < A.count; i++) if (Math.round(A.getX(i)) === 2) A.setX(i, domeAt(P.getX(i))); }
   map.anisotropy = 8; const plain = (color = 0xffffff) => { const m = worn(throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })), 'part'); m.color.set(color); return m; }, wide = measure(got.body), dark = plain(0x544c47), list = carrierLamps(wide.wide, got.lamps); panes(got.glass);
   const k = { ...got, map, deckMap: f.deck, plain: plain(), sooty: plain(0x8f8983), black: dark, bronze: throughWater(new THREE.MeshStandardMaterial({ color: 0x9c7f50, roughness: 0.35, metalness: 0.9 })), board: paintDeck(throughWater(new THREE.MeshStandardMaterial({ roughness: 0.9 })), f.deck, 'lift'), parts, wide: wide.wide, inner: rooms(wide.at), sheet: holeSheet(), lamps: got.lamps, points: list.filter((l) => l[2] !== 0), light: bake([...sourcesOf(got, list), ...hangarLamps().map((at) => ({ at, c: [1, 0.78, 0.5], reach: 13, k: 0.8, aim: [0, -1, 0], tight: 1, inside: true }))]) };
   for (const o of Object.values(parts)) o.traverse((m) => { if (m.isMesh) m.material = (m.userData.top = /^deck/.test(m.material.name)) ? k.board : /^screw/.test(o.name) ? k.bronze : k.plain; });
@@ -190,18 +195,25 @@ export function createCarrier() {
   };
   // What has been torn off, and how each part looks now. Hands every piece that has just gone to `fell`, but not those that were gone when the ship came into sight
   let torn = null, looks = '', lain = '';
-  u.wreck = (q, fell) => {
+  const ruins = new Map(), wrecked = (name, q, burst) => { // it goes up, and what is left of it stays where it is. burst: nothing when it was so before the ship came into sight
+    if (ruins.has(name)) return; const [shape, kind, way] = MOUNTS[name], o = part[/^radar/.test(name) ? 'radar_' + name.at(-1) : name]; let W, turn = new THREE.Quaternion(), base;
+    if (o) { if (o.userData.gone) return; W = ruin(o, shape, kind, way); turn.copy(o.quaternion); base = o.position.clone(); }
+    else { const id = PIECES.find((p) => p[5] === name)[0], g2 = new THREE.Group(); hits.uGone.value[id] = 1; for (const x of k.pieces[id]) g2.add(new THREE.Mesh(x, k.plain)); W = mountWreck(shape, kind, g2, way); const m = new THREE.Mesh(W.stay, wreckMat()); base = new THREE.Vector3(); u.partAt(W.blast.z).add(m); }
+    ruins.set(name, W); if (burst) burst(W, W.blast.clone().applyQuaternion(turn).add(base), turn, base);
+  };
+  u.wreck = (q, fell, burst) => {
     const lying = (q.fs ?? []).filter((f) => Math.abs(f[1] - DECK - 0.5) < 1.6 && f[4] >= 0.4), mark = lying.map((f) => f[0] + ',' + f[2]).join(); if (mark !== lain) { lain = mark; while (rubble.length < lying.length) rubble.push(new THREE.Mesh(litter(), wreckMat())); rubble.forEach((o, i) => { const f = lying[i]; o.visible = !!f; if (!f) return; o.position.set(f[0], DECK, f[2]); o.rotation.y = f[0] * 3 + f[2]; u.partAt(f[2]).add(o); }); }
     holes.show(q); const now = q.tn ?? 0, fresh = torn === null ? 0 : now & ~torn, first = torn === null; torn = now;
-    if (fresh || (first && now)) for (const [id, name] of Object.entries(TORN)) if ((now >> id) & 1) {
+    if (fresh || (first && now)) for (const [id, name] of Object.entries(TORN)) if (((now >> id) & 1) && !MOUNTS[name]) {
       const still = STILL.includes(+id), o = still ? null : part[name], was = !o || !o.userData.gone; if (still) hits.uGone.value[id] = 1; else { o.visible = false; o.userData.gone = true; } if (+id === 1) for (const n of Object.keys(part)) if (ALOFT.test(n)) { part[n].visible = false; part[n].userData.gone = true; }
       if (!((fresh >> id) & 1) || !was || !fell) continue;
       if (o) { const c = o.clone(); c.visible = true; c.traverse((m) => { if (m.isMesh) m.material = k.black; }); fell(+id, c, o.position.clone()); continue; }
       const g2 = new THREE.Group(), box = new THREE.Box3(), mine = damageUniforms(shared.uTime), s = shipMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide }, 'steel', mine); made.push(s);
-      for (const x of k.pieces[id]) g2.add(new THREE.Mesh(x, s)); if (+id === 1) for (const n of Object.keys(k.parts)) if (ALOFT.test(n)) g2.add(k.parts[n].clone()); if (!g2.children.length) continue;
+      for (const x of k.pieces[id]) g2.add(new THREE.Mesh(x, s)); if (+id === 1) for (const n of Object.keys(k.parts)) if (ALOFT.test(n)) { const c = part[n].clone(); c.visible = true; g2.add(c); } if (!g2.children.length) continue;
       box.setFromObject(g2); const mid = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()).length(); mine.uLit.value = 1; mine.uFires.value[0].set(mid.x, box.min.y, mid.z, size * 0.5); fell(+id, g2, mid); // scorched where it broke
     }
-    const pt = q.pt ?? 'whole'; if (pt !== looks) { looks = pt; for (const [name, o] of Object.entries(part)) { const i = NAMES.indexOf(/^(screw|rudder)\d/.test(name) ? name.slice(0, -1) + 's' : /^jbd|^shuttle/.test(name) ? 'cat' + name.at(-1) : /^wire/.test(name) ? 'wires' : /^radar_/.test(name) ? 'radar' : name), h = i < 0 || !q.pt ? 9 : +q.pt[i]; o.userData.dead = h === 0; if (/^screw/.test(name)) continue; const m = h === 0 ? k.black : h < 5 ? k.sooty : k.plain; o.traverse((x) => { if (x.isMesh && !x.userData.patch) x.material = x.userData.top ? k.board : m; }); } }
+    const pt = q.pt ?? 'whole'; if (pt !== looks) { looks = pt; for (const [name, o] of Object.entries(part)) { const i = NAMES.indexOf(/^(screw|rudder)\d/.test(name) ? name.slice(0, -1) + 's' : /^jbd|^shuttle/.test(name) ? 'cat' + name.at(-1) : /^wire/.test(name) ? 'wires' : /^radar_/.test(name) ? 'radar' + name.at(-1) : name), h = i < 0 || !q.pt ? 9 : +q.pt[i]; o.userData.dead = h === 0; if (/^screw/.test(name) || o.userData.ruin) continue; const m = h === 0 ? k.black : h < 5 ? k.sooty : k.plain; o.traverse((x) => { if (x.isMesh && !x.userData.patch) x.material = x.userData.top ? k.board : m; }); }
+      if (q.pt) for (const name in MOUNTS) if (q.pt[NAMES.indexOf(name)] === '0') wrecked(name, q, first ? null : burst); }
   };
   const reach = (o, to, dt, rate) => o + (to - o) * Math.min(1, dt * rate);
   // `q`: what the host says. `far`: how far the camera is

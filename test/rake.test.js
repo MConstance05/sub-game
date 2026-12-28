@@ -8,7 +8,7 @@ import { addWarship } from '../src/sim/warship.js';
 import { shipSeen } from '../src/sim/shipwreck.js';
 import { carriers, fromShip } from '../src/sim/carrier.js';
 import { PARKED, SPOTS, DECK } from '../src/sim/carrierplan.js';
-import { works, partNo } from '../src/sim/shipparts.js';
+import { works, partNo, hurt } from '../src/sim/shipparts.js';
 import { rake, softSpot, TOUGH, RAKE } from '../src/sim/rake.js';
 import { Slimmer, Filler } from '../src/net/slim.js';
 
@@ -25,12 +25,19 @@ function meet(kind, seed = 3) {
 const count = (f, most = 2000) => { let n = 0; while (!f() && n < most) n++; return n; };
 
 test('a close-in gun, a launcher, a radar and the mast stop working step by step, and then for good', () => {
-  for (const [kind, names] of [['carrier', ['ciws1', 'ciws2', 'ciws3', 'ram1', 'ram2', 'essm1', 'essm2', 'radar', 'comms', 'lights']], ['destroyer', ['ciws1', 'ciws2', 'radar', 'gun', 'mortars', 'tubes2']]]) for (const name of names) {
-    const { q, shoot, ev } = meet(kind), T = kind === 'carrier' ? CARRIER : WARSHIP, [, x, y, z] = T.parts.find((p) => p[0] === name), side = name === 'ciws3' ? { out: 0, aft: 60 } : { out: x < 0 ? -60 : 60 }, n = TOUGH[kind][name]; ev();
+  for (const [kind, names] of [['carrier', ['ciws1', 'ciws2', 'ciws3', 'ram1', 'ram2', 'essm1', 'essm2', 'radar1', 'radar2', 'radar3', 'dome1', 'dome2', 'dome3', 'lights']], ['destroyer', ['ciws1', 'ciws2', 'radar1', 'dir1', 'dir2', 'dir3', 'gun', 'mortars1', 'mortars2', 'tubes2']]]) for (const name of names) {
+    const { q, shoot, ev } = meet(kind), T = kind === 'carrier' ? CARRIER : WARSHIP, [, x, y, z] = T.parts.find((p) => p[0] === name), side = name === 'radar3' ? { out: 0, aft: -60 } : /ciws3|dome/.test(name) ? { out: 0, aft: 60 } : { out: x < 0 || name === 'radar1' ? -60 : 60 }, n = TOUGH[kind][name]; ev();
     for (let i = 0; i < n / 2; i++) assert.ok(shoot(x, y, z, side)); const half = works(q, name); assert.ok(half > 0.35 && half < 0.8, `${kind} ${name} ${half}`);
     const more = count(() => { shoot(x, y, z, side); return works(q, name) === 0; }); assert.ok(more <= n / 2 + 1, `${kind} ${name} ${more}`); assert.ok(ev().some((e) => e.e === 'raked' && e.k === name && e.own === 'a'));
     assert.equal(q.parts[partNo('engines', T)] ?? 1, 1); if (kind === 'carrier') assert.equal(q.parts[partNo('magazine', T)], 1);
   }
+});
+test('only what the bullets hit is damaged, however near its neighbours stand', () => {
+  const { q, shoot } = meet('carrier'), at = (n) => CARRIER.parts.find((p) => p[0] === n).slice(1, 4), left = () => CARRIER.parts.map(([n], i) => [n, q.parts[i]]).filter(([, h]) => h < 1).map(([n]) => n);
+  count(() => { shoot(...at('dome1'), { out: 0, aft: 60 }); return works(q, 'dome1') === 0; }); assert.deepEqual(left(), ['dome1']); assert.ok(Math.abs(works(q, 'comms') - 2 / 3) < 0.01, 'two of three still talk');
+  for (const n of ['dome2', 'dome3']) count(() => { shoot(...at(n), { out: 0, aft: 60 }); return works(q, n) === 0; }); assert.deepEqual(left(), ['dome1', 'dome2', 'dome3']); assert.equal(works(q, 'comms'), 0);
+  for (const n of ['radar1', 'radar2', 'radar3']) { assert.ok(works(q, 'radar') > 0); count(() => { shoot(...at(n), n === 'radar3' ? { out: 0, aft: -60 } : { out: n === 'radar1' ? -60 : 60 }); return works(q, n) === 0; }); } assert.equal(works(q, 'radar'), 0); assert.ok(!(q.torn & 2), 'bullets do not fell the mast');
+  const { q: d } = meet('destroyer'); hurt(d, partNo('radar'), 1); assert.equal(works(d, 'radar1'), 0, 'what stands on the mast falls with it'); assert.equal(works(d, 'dir1'), 1);
 });
 test('guns never sink a ship, however long they fire, and hardly mark the hull', () => {
   for (const kind of ['carrier', 'destroyer']) {

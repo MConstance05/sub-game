@@ -46,6 +46,7 @@ One line for each lesson that would apply again. Newest facts win. How to add: S
 - A missile that switched to straight down at the water. No sudden changes of direction.
 
 ### Wrong thing left over
+- A destroyed CIWS turned black and popped off whole, and three domes that stand apart broke off as one piece (116). What is destroyed goes up in an explosion, sheds metal bits, and leaves a wreck of itself in place (`mountwreck.js`). **What stands apart breaks apart**: check which triangles share a piece and which rule it hangs on.
 - Black box in a hit (oversized debris, 22); black spikes under parked jets (stray corners in the far model, 89); a sharp triangle of rock (one grid point, 36); a menu submarine with a bow wave while standing still (88).
 - The far wall of a nozzle seen through its flame (22).
 - A rising bubble that stopped at an invisible wall (81). Let things dissolve.

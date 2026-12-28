@@ -8,6 +8,7 @@ Where it was hit, by what, and how hard, can be read from the picture.
 - Holes have torn, bent, uneven edges rooted in the plating, scorching round them, and something behind them: frames, decks, pipes, cables, rooms. Never a black disc, never a hollow tube.
 - Long triangles cannot bend. Refine the mesh near a mark (`refine.js`) so that hatches, lids and rooms deform with the hull, open or shut.
 - Soot grows and darkens while a fire burns, and stays after it.
+- A gun, launcher, radar or dome that is destroyed blows up and leaves its own burnt, torn wreck where it stood: `ruin` in `mountwreck.js`. It never vanishes or comes off whole.
 - Broken parts come off as recognisable parts, fall, splash and sink. The stump that is left is modelled too.
 - Working things stop working visibly: radar stands still, lamps out, engine dark.
 - **Every cause of death has its own way of breaking up**: add it to `PLANS` in `breakup.js`, or the submarine sinks whole.
