@@ -52,6 +52,13 @@ const HURT = `uniform vec4 uHoles[32], uTorn; uniform float uKinds[32]; uniform 
     float side = vIn.x < 0.0 ? uSoot.x : uSoot.y; soot = max(soot, side * smoothstep(3.6, 6.4, vIn.z) * smoothstep(1.35, 0.35, abs(abs(vIn.x) - 0.7)) * clamp(0.25 + 1.5 * n, 0.0, 1.0));
     c = mix(c, vec3(0.012, 0.011, 0.010), clamp(soot, 0.0, 1.0) * 0.9); c = mix(c, vec3(0.42, 0.43, 0.42), clamp(bare, 0.0, 1.0)); if (!gl_FrontFacing) c = vec3(0.018, 0.020, 0.018);
   }`;
+// What lies in the bays or under the glass is shaded in its own picture. No shadows are drawn on a jet, so the sun is dimmed here instead: `open` says how
+// far it can shine in from the side that is open
+const sheltered = (m, open) => { const deep = m.name === 'bay'; m.aoMap = m.roughnessMap; if (deep) m.aoMapIntensity = 0.75; const water = m.onBeforeCompile; m.onBeforeCompile = (s) => { water(s); s.uniforms.uSunIn = open;
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSunIn;').replace('#include <map_fragment>', '#include <map_fragment>' + (deep ? '\ndiffuseColor.rgb *= 1.25 / (0.45 + texture2D(aoMap, vAoMapUv).r);' : '') /* the picture is shaded already: a deep bay would be black */).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= uSunIn; reflectedLight.directSpecular *= uSunIn;'); }; m.customProgramCacheKey = () => 'jetinside' + deep; };
+// The canopy: a thin film of gold on clear glass. Looked at straight on it only tints what is behind it; towards its edges it turns into a mirror
+const glass = (m) => { m.transparent = true; m.opacity = 1; m.depthWrite = false; m.color.setRGB(0.56, 0.25, 0.085); m.metalness = 1; m.roughness = 0.05; m.envMapIntensity = 1.7; const water = m.onBeforeCompile; m.onBeforeCompile = (s) => { water(s);
+  s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float rim = 1.0 - abs(dot(normal, normalize(vViewPosition))); diffuseColor.a = clamp(0.33 + 0.60 * pow(rim, 2.2) + 0.5 * max(max(outgoingLight.r, outgoingLight.g) - 0.75, 0.0), 0.0, 0.95);\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'jetglass'; };
 // The flames light up the tail from behind: a glow along both jets of fire, worked out for each point of the skin. tear: this part has been shot off, and
 // only its stump is left
 function skinned(src, u, hurt = false, tear = null) {
@@ -94,8 +101,10 @@ const burning = (m, u) => { const water = m.onBeforeCompile, pipe = m.name === '
 const scorched = (m, u) => { const water = m.onBeforeCompile; m.onBeforeCompile = (s) => { water(s); Object.assign(s.uniforms, u, { uNoise: { value: noise } });
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aIn; varying vec3 vIn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvIn = aIn;');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HOT).replace('#include <map_fragment>', `float zig = abs(fract(vIn.x * 2.6) - 0.5) * 0.16, along = vIn.z + zig, soot = texture(uNoise, vec3(vIn.x * 1.6, 0.3, vIn.z * 0.16)).r;
-    vec3 metal = mix(vec3(0.105, 0.062, 0.042), vec3(0.125, 0.120, 0.112), smoothstep(6.46, 6.50, along)); metal = mix(metal, vec3(0.07, 0.066, 0.062), smoothstep(6.74, 6.78, along) * (1.0 - smoothstep(6.90, 6.94, along)) * 0.5);
-    diffuseColor.rgb = metal * (0.45 + 1.1 * soot) * mix(1.0, 0.55, smoothstep(6.95, 7.35, vIn.z)) * (vIn.y < 0.0 ? 0.42 : 1.0);`).replace('#include <emissivemap_fragment>', `if (vIn.z > 5.9 && abs(abs(vIn.x) - 0.655) < 0.475 && abs(normalize(cross(dFdx(vIn), dFdy(vIn))).x) > 0.8) ${LIPS}`); }; m.customProgramCacheKey = () => 'jetburnt'; };
+    float grain = texture(uNoise, vec3(vIn.x * 5.0, 0.8, vIn.z * 0.6)).r, seam = min(abs(along - 6.20), min(abs(along - 6.48), abs(along - 6.86))), side = abs(abs(vIn.x) - 0.655), rib = min(abs(side - 0.16), abs(side - 0.33));
+    vec3 metal = mix(vec3(0.165, 0.140, 0.115), vec3(0.128, 0.088, 0.064), smoothstep(6.18, 6.22, along)); metal = mix(metal, vec3(0.132, 0.124, 0.114), smoothstep(6.46, 6.50, along)); metal = mix(metal, vec3(0.085, 0.080, 0.075), smoothstep(6.84, 6.88, along) * 0.6);
+    metal *= (0.80 + 0.4 * grain) * (1.0 - 0.62 * smoothstep(0.014, 0.004, seam)) * (1.0 - 0.45 * smoothstep(0.010, 0.003, rib) * step(vIn.z, 7.1)); vec2 bolt = vec2(fract(vIn.x * 16.0) - 0.5, (seam - 0.035) * 16.0); metal *= 1.0 - 0.45 * smoothstep(0.17, 0.10, length(bolt));
+    diffuseColor.rgb = metal * (0.45 + 1.1 * soot) * mix(1.0, 0.55, smoothstep(6.95, 7.35, vIn.z)) * (vIn.y < 0.0 ? 0.42 : 1.0);`).replace('#include <emissivemap_fragment>', `if (vIn.z > 5.9 && abs(abs(vIn.x) - 0.655) < 0.490 && abs(normalize(cross(dFdx(vIn), dFdy(vIn))).x) > 0.8) ${LIPS}`); }; m.customProgramCacheKey = () => 'jetburnt'; };
 const MARCH = `varying vec3 vP; varying vec3 vC; void main() { vP = position; vC = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const BOX = `precision highp sampler3D; varying vec3 vP; varying vec3 vC; uniform vec3 uA, uB; uniform sampler3D uNoise; uniform float uTime, uK, uSeed, uDim;
   float hash(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -177,15 +186,15 @@ const CARGO = { air: 'radar', ship: 'ship', bomb: 'bomb', sdb: 'sdb', nuke: 'nuk
 export function jetView(arm = null) {
   if (!model) return null;
   noise ??= clouds(); boxes ??= { flame: box(...FL), cone: box(...CO), right: box(...VA), left: box([-VA[1][0], VA[0][1], VA[0][2]], [-VA[0][0], VA[1][1], VA[1][2]]) };
-  const g = new THREE.Group(), o = model.clone(), part = {}, point = {}, details = [], own = []; g.rotation.order = 'YXZ'; g.add(o);
-  const u = { uJet: { value: new THREE.Matrix4() }, uBurn: { value: new THREE.Vector2() }, uHeat: { value: new THREE.Vector2() }, uFire: { value: new THREE.Vector2() }, uTime: { value: 0 }, uHoles: { value: Array.from({ length: 32 }, () => new THREE.Vector4()) }, uKinds: { value: new Float32Array(32) }, uHoleN: { value: 0 }, uSoot: { value: new THREE.Vector2() } }, mats = new Map();
+  const g = new THREE.Group(), o = model.clone(), part = {}, point = {}, details = [], within = [], own = []; g.rotation.order = 'YXZ'; g.add(o);
+  const u = { uJet: { value: new THREE.Matrix4() }, uBurn: { value: new THREE.Vector2() }, uHeat: { value: new THREE.Vector2() }, uFire: { value: new THREE.Vector2() }, uTime: { value: 0 }, uHoles: { value: Array.from({ length: 32 }, () => new THREE.Vector4()) }, uKinds: { value: new Float32Array(32) }, uHoleN: { value: 0 }, uSoot: { value: new THREE.Vector2() }, uSunBelow: { value: 0.1 }, uSunAbove: { value: 1 } }, mats = new Map();
   const dress = (m) => {
-    if (!mats.has(m)) { let n; if (m.name === 'skin') n = skinned(m, u); else { n = m.clone(); throughWater(n); if (m.name === 'glow' || m.name === 'throat') { n.color.setScalar(0.02); n.emissive.setRGB(0, 0, 0); n.roughness = 0.95; n.envMapIntensity = 0.3; n.name = m.name; burning(n, u); glows(n); } if (m.name === 'burnt' || m.name === 'tile') scorched(n, u); if (m.name === 'gold') { n.transparent = true; n.opacity = 0.68; n.color.multiplyScalar(0.62); n.envMapIntensity = 2.4; } } n.name = m.name; mats.set(m, n); own.push(n); }
+    if (!mats.has(m)) { let n; if (m.name === 'skin') n = skinned(m, u); else { n = m.clone(); throughWater(n); if (m.name === 'glow' || m.name === 'throat') { n.color.setScalar(0.02); n.emissive.setRGB(0, 0, 0); n.roughness = 0.95; n.envMapIntensity = 0.3; n.name = m.name; burning(n, u); glows(n); } if (m.name === 'burnt' || m.name === 'tile') scorched(n, u); if (m.name === 'gold') glass(n); if (m.name === 'hudglass') { n.transparent = true; n.opacity = 0.16; n.depthWrite = false; } if (m.name === 'cabin' || m.name === 'bay') sheltered(n, m.name === 'bay' ? u.uSunBelow : u.uSunAbove); } n.name = m.name; mats.set(m, n); own.push(n); }
     return mats.get(m);
   };
   o.traverse((c) => {
     if (c.name.startsWith('p_')) point[c.name.slice(2)] = c; else if (c.name && c !== o) { part[c.name] = c; c.userData = { base: c.quaternion.clone() }; }
-    if (c.isMesh) { c.material = dress(c.material); if (c.material.transparent) c.renderOrder = 5.5; /* after the sea (5), which would cover it */ if (!['skin', 'gold', 'burnt', 'glow', 'throat', 'tile'].includes(c.material.name)) details.push(c); }
+    if (c.isMesh) { c.material = dress(c.material); if (c.material.name === 'bay') within.push(c); if (c.material.transparent) c.renderOrder = 5.5; /* after the sea (5), which would cover it */ if (c.name !== 'lids' && !['skin', 'gold', 'burnt', 'glow', 'throat', 'cabin', 'bay'].includes(c.material.name)) details.push(c); }
   });
   const volume = (geo, [a, b], frag, more, blend, order) => {
     const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: MARCH, fragmentShader: frag, uniforms: { uA: { value: new THREE.Vector3(...a) }, uB: { value: new THREE.Vector3(...b) }, uNoise: { value: noise }, uTime: { value: 0 }, uK: { value: 0 }, uDim: { value: 0.12 }, uSeed: { value: Math.random() }, ...more }, transparent: true, depthWrite: false, side: THREE.FrontSide, ...blend }));
@@ -218,11 +227,13 @@ export function jetView(arm = null) {
       U.uDry.value = dry ? 1 : 0; U.uLip.value = 1.46 - far; U.uOpen.value = 0.88 + open; U.uB.value.z = dry ? 1.7 + 0.5 * tongue : FL[1][2]; U.uK.value = out ? 0.42 * (0.72 + 0.28 * Math.sin(t * 17 + 3 * Math.sin(t * 5.3))) : dry ? 0.30 * tongue * live : fire * flick; U.uTime.value = time; if (out) U.uB.value.z = 4.4; U.uDim.value = out ? 0.13 + 0.10 * now.night : dry ? 0.11 + 0.09 * now.night : (0.19 + 0.29 * now.night) * (0.12 + 0.88 * fire * fire);
     }
     for (const [n, k] of [['door', bays], ['side', side]]) for (const q of ['L', 'R']) for (const w of ['i', 'o']) turn(n + q + w, 1.62 * k * ((q === 'L') === (w === 'i') ? 1 : -1));
+    const open = bays > 0.01 || side > 0.01; for (const c of within) c.visible = open; if (part.lids) part.lids.visible = !open; // nothing of the bays shows past the shut doors: a black sheet lies behind them
     cone.visible = now.cone > 0.02; cone.material.uniforms.uK.value = now.cone; cone.material.uniforms.uTime.value = time;
     if (s.lost !== undefined || s.holes || dead) damage(s.lost ?? 0, s.holes, dead);
     const wet = Math.max(now.loadL, now.loadR); mist.forEach((m, i) => { const k = i ? now.loadL : now.loadR; m.visible = k > 0.04; m.material.uniforms.uK.value = k; m.material.uniforms.uTime.value = time; });
     if (s.stores !== undefined) carry(s.stores, bays > 0.02, side > 0.02);
-    g.updateMatrixWorld(); u.uJet.value.copy(g.matrixWorld).invert(); if (wet > 0.04 || cone.visible) sun.value.copy(jetLight.sun).transformDirection(u.uJet.value);
+    g.updateMatrixWorld(); u.uJet.value.copy(g.matrixWorld).invert(); sun.value.copy(jetLight.sun).transformDirection(u.uJet.value);
+    u.uSunBelow.value = clamp(0.12 - 1.5 * sun.value.y, 0.12, 1); u.uSunAbove.value = clamp(0.35 + 1.6 * sun.value.y, 0.12, 1); // is the sun below it, and above it?
   }
   // From the first hit on, its skin is drawn with a costlier program that knows holes, soot and torn edges
   function damage(bits, holes, dead) {
