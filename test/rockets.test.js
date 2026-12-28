@@ -50,3 +50,28 @@ test('locked on, the launcher aims ahead of a moving target, also once it has lo
   const { g, a } = match(3), q = { id: 900, x: 800, z: 0, hdg: 0, v: 6.5, known: new Set(['a']) }; g.shipNamed = (s, n) => (n === 'f900' ? q : null);
   g.action('a', { a: 'rockets', x: 800, z: 0, lock: 'f900' }); for (let i = 0; i < 30 * 4; i++) workPod(g, a, 1 / 30); assert.ok(a.pod.z < -40 && Math.abs(a.pod.x - 800) < 5, `aims at ${a.pod.x}, ${a.pod.z}`);
 });
+
+const raised = (over) => { const m = match(3, over); m.g.action('a', { a: 'rockets', hold: true }); run(m.g, 4); return m; }, shots = (ev) => ev.filter((e) => e.e === 'rocket').length, me = (g) => g.snapshotFor('a').me;
+test('raised without an aim it comes up and waits, for as long as it takes, and never fires by itself', () => {
+  const { g, a } = raised({ x: 300, y: -10, orderY: -10 }); const ev = run(g, 60); assert.equal(shots(ev), 0); assert.equal(a.pod.lift, 1); assert.ok(a.pod.el > 0.5); assert.equal(me(g).ph, 1); assert.equal(a.salvos, ROCKETS.salvos);
+  g.action('a', { a: 'rockets', hold: true }); run(g, 4); assert.equal(a.pod, null); assert.equal(a.salvos, ROCKETS.salvos); assert.equal(me(g).ph, undefined);
+  g.action('a', { a: 'rockets', hold: true }); run(g, 4); a.y = a.orderY = -30; run(g, 6); assert.equal(a.pod, null, 'diving folds it away');
+  const deep = match(9); deep.g.action('a', { a: 'rockets', hold: true }); assert.equal(deep.a.pod, null, 'only on the surface');
+});
+test('from the raised launcher the canisters leave sooner, whichever way they go', () => {
+  const first = (m, x, z) => { m.g.action('a', { a: 'rockets', x, z }); let n = 0; while (n < 300 && !shots(run(m.g, 1 / 30))) n++; return n / 30; };
+  for (const [x, z] of [[0, -900], [900, 0], [0, 900]]) { const slow = first(match(3), x, z), fast = first(raised(), x, z); assert.ok(slow - fast > 1.5, `${slow} ${fast}`); assert.ok(fast < 1.2); }
+});
+test('it stays up with the second twelve, then goes down to be filled', () => {
+  const { g, a } = raised(); g.action('a', { a: 'rockets', x: 900, z: 0 }); assert.equal(shots(run(g, 8)), 12); assert.equal(a.pod.stage, 'up'); assert.deepEqual([me(g).ph, me(g).pd[4]], [1, 12]); assert.equal(a.salvos, ROCKETS.salvos - 1);
+  g.action('a', { a: 'rockets', x: 900, z: 0 }); assert.equal(shots(run(g, 3)), 0, 'not before it is loaded'); run(g, ROCKETS.reload); assert.equal(a.pod.stage, 'up');
+  g.action('a', { a: 'rockets', x: 900, z: 0 }); let most = 0; const ev = run(g, 8, () => { if (a.pod) { most = Math.max(most, me(g).pd[4]); if (most === 24) assert.equal(me(g).pd[4], 24, 'its tubes stay empty until it is down'); } }); assert.equal(shots(ev), 12); assert.equal(most, 24); assert.equal(a.pod, null);
+});
+test('a second order before they fly calls them off, and a raised launcher stays up', () => {
+  const { g, a } = raised(); g.action('a', { a: 'rockets', x: 0, z: 900 }); run(g, 0.3); assert.equal(me(g).ph, 2); g.action('a', { a: 'rockets' }); assert.equal(shots(run(g, 5)), 0); assert.equal(me(g).ph, 1); assert.equal(a.salvos, ROCKETS.salvos);
+  const m = match(3); m.g.action('a', { a: 'rockets', x: 0, z: 900 }); run(m.g, 0.5); m.g.action('a', { a: 'rockets' }); run(m.g, 5); assert.equal(m.a.pod, null); assert.equal(m.a.salvos, ROCKETS.salvos);
+});
+test('with canisters raised, missiles and a strike plan leave, and it still waits', () => {
+  const { g, a } = raised(), was = [a.missiles, a.icbms]; g.action('a', { a: 'missile', x: 0, z: -1200, depth: 20 }); run(g, 3); g.action('a', { a: 'plan', shots: [{ k: 'm', x: 0, z: -1200 }, { k: 'n', x: 1500, z: 0 }] }); assert.ok(a.plan && a.bay); run(g, 45, () => { a.hull = 100; });
+  assert.deepEqual([a.missiles, a.icbms], [was[0] - 2, was[1] - 1]); assert.equal(me(g).ph, 1);
+});

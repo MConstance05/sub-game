@@ -147,7 +147,7 @@ export const GUIDE = {
       }],
       ['rockets', 'Canister launcher', {
         is: `Throws ${ROCKETS.count} explosive canisters over your target.`,
-        does: `For a shallow submarine or a ship close by. The canisters land spread out, sink, and explode beside a hull or at their set depth. Nothing gives a decoy a chance against them.`,
+        does: `For a shallow submarine or a ship close by. The canisters land spread out, sink, and explode beside a hull or at their set depth. Nothing gives a decoy a chance against them. Hold 7 to raise the launcher beforehand, and they leave sooner.`,
         counter: `Go deeper than ${m(ROCKETS.deepest)}, or move away sideways while they are in the air. The submarine that fires them has to be on the surface, so it is an easy target itself.`,
         facts: [['Fire from', 'The surface'], ['Reach', span(ROCKETS.minRange, ROCKETS.maxRange)], ['One canister takes', `up to ${hull(ROCKETS.damage)}`]],
       }],
