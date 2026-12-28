@@ -319,7 +319,7 @@ export const ROCKETS = {
 //   turn, tilt: radians a second; el: how far down and up they tilt; off: how far from straight ahead a missile can leave; cover: a missile coming down this close to the boat is one to stop
 export const PODS = ['rockets', 'podair', 'podshield', 'podgun'];
 export const SKYPOD = {
-  swap: 25, undo: 3, restock: 30, flare: 4, heard: 2200,
+  restock: 30, flare: 4, heard: 2200,
   look: { wide: 2.5, pace: 0.33, turn: 0.8 }, // the search: how far to either side, how fast it swings to and fro, and its top speed
   podair: { count: 12, from: 1600, near: 150, every: 0.9, at: 3, again: [5, 2.5], jets: 1600, turn: 2.4, tilt: 1.5, el: [0.2, 0.559], off: 0.3 },
   podshield: { count: 21, from: 1200, near: 110, low: 750, every: 0.75, at: 3, turn: 2.8, tilt: 1.8, el: [0.05, 0.5], off: 0.35, cover: 260, chance: 0.5, speed: 640, boost: 900, steer: 3.2, life: 5 },
@@ -461,14 +461,14 @@ export const PRACTICE = {
   antiDelay: [1.2, 3], antiRise: 100, // they take a moment to react to a missile, and only come up for it from this depth
   air: { from: 60, every: [90, 170], scatter: 220, shoots: 0.08 }, // when they start using radio buoys, how often, how far off they send the helicopter, and how readily they shoot at yours
   // The launcher in the deck. Canisters: how near and how deep the target has to be, and from how deep they come up for it. guard: how near an aircraft has to be for them to go
-  // up and shoot at it, fear: for so many seconds after a missile came at them they keep a load against missiles ready, stay: the longest they stay up, rest: until the next time
-  deck: { from: 60, near: 260, far: 1150, deep: 92, rise: 115, think: 6, guard: 1700, fear: 150, stay: 45, rest: 50, shy: 1500 },
+  // up and shoot at it, fear: for so many seconds after a missile came at them they are ready for more, stay: the longest they stay up, rest: until the next time
+  deck: { from: 60, near: 260, far: 1150, deep: 92, rise: 115, think: 6, guard: 1700, fear: 25, canisters: 0.4, fond: 0.6, stay: 45, rest: 50, shy: 1500 },
   roam: 1300, // how far from the middle they search in a free for all
   icbm: { from: 90, scatter: 160, react: [1.5, 5], heed: 0.65 }, // none in the first minute and a half. When one is launched at them, this share of them dive for safety after a moment
   // How each kind of captain fights. icbm: how often a missile attack is a ballistic one; thr: cruising speed; depth and sway, or floor: height above the ground;
   // react: seconds from hearing you to acting; reload, range: torpedoes; missiles: how often they choose them;
   // mineEvery: seconds between mines along their way; tailEvery: between those dropped in front of a pursuer;
-  // pods: how often they go up to throw canisters when they could; guard: which load they would rather have against what comes from the air
+  // pods: how often they go up to throw canisters when they could; canisters: how many of them take those along; guard: which load most of the others have
   // pingEvery: between pings when searching in a free for all
   captains: {
     hunter: { icbm: 0.2, thr: 2, depth: 80, sway: 30, react: 3, reload: 22, range: 1700, missiles: 0.08, salvo: 1, raidEvery: 90, mineEvery: [80, 130], tailEvery: 30, pingEvery: [30, 50], needles: 0.35, nukes: 0.12, pods: 0.3, guard: 'podair' }, // closes in with torpedoes, some of them Needles

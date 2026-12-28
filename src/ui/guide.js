@@ -162,19 +162,19 @@ export const GUIDE = {
       }],
       ['podair', 'Launcher: anti-air', {
         is: 'The canister launcher, loaded with missiles against aircraft.',
-        does: `Raised, it looks round, turns to any enemy jet, helicopter or radar plane that you can see and fires by itself, at several one after the other. Shift with 7 loads it, 7 raises it and folds it away.`,
+        does: `Raised, it looks round, turns to any enemy jet, helicopter or radar plane that you can see and fires by itself, at several one after the other. You choose it before the match. 7 raises it and folds it away.`,
         counter: `Stay further away than ${m(P.podair.from)}, or drop flares. Every shot shows where the boat is, and on the surface it is an easy target for missiles and torpedoes.`,
-        facts: [['Fire from', 'The surface'], ['Reach', m(P.podair.from)], ['Changing the load', `${P.swap} seconds`], ['You carry', P.podair.count]],
+        facts: [['Fire from', 'The surface'], ['Reach', m(P.podair.from)], ['You carry', P.podair.count]],
       }],
       ['podshield', 'Launcher: missile defence', {
         is: 'A launcher with 21 cells that shoots down what comes for you.',
-        does: `Raised, it fires by itself at cruise missiles, Tomahawks, Hellfires, anti-ship missiles and bombs that are on their way to you or to a friend beside you. The blast of each missile goes out at the back.`,
+        does: `You choose it before the match. Raised, it fires by itself at cruise missiles, Tomahawks, Hellfires, anti-ship missiles and bombs that are on their way to you or to a friend beside you. The blast of each missile goes out at the back.`,
         counter: `Send many missiles at once, or hypersonic ones: it has ${P.podshield.at} missiles in the air at most. It can't stop torpedoes or SLBMs, and the boat has to stay on the surface.`,
         facts: [['Fire from', 'The surface'], ['Reach', m(P.podshield.from)], ['One missile stops its target', `${pc(P.podshield.chance)} of the time`], ['You carry', P.podshield.count]],
       }],
       ['podgun', 'Launcher: close-in gun', {
         is: 'The fast gun of the warships, on a submarine.',
-        does: `It comes up out of the deck and fires bullets by itself at missiles and bombs, at aircraft that come close and at enemy submarines on the surface.`,
+        does: `You choose it before the match. It comes up out of the deck and fires bullets by itself at missiles and bombs, at aircraft that come close and at enemy submarines on the surface.`,
         counter: `Send several missiles at once: it takes one at a time. Aircraft are safe further than ${m(P.podgun.air)} away. It is weaker than the guns on a warship.`,
         facts: [['Fire from', 'The surface'], ['Reach', m(P.podgun.from)], ['Stops a missile', `${pc(P.podgun.chance)} of the time, each burst`], ['You carry', `${P.podgun.count} bursts`]],
       }],

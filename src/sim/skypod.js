@@ -11,25 +11,20 @@ const r0 = Math.round, r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.rou
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 // ---- which load it has ----------------------------------------------------------------
-export function podKit(g) { return { podLoad: Math.max(0, PODS.findIndex((k) => g.allowed(k) && g.full(k) > 0)), podIn: 0, podWas: null, podLeft: PODS.map((k, i) => (i ? g.full(k) : 0)), podBack: PODS.map(() => 0) }; }
+// Picked before the match, and the same until it is over. want: the one that was picked. Where the match has none of it, the first that it has
+export const cleanPod = (k) => (PODS[k] && Number.isInteger(k) ? k : 0);
+export const podOf = (want, can) => (can(cleanPod(want)) ? cleanPod(want) : Math.max(0, PODS.findIndex((_, k) => can(k))));
+const has = (g) => (k) => g.allowed(PODS[k]) && g.full(PODS[k]) > 0;
+export function podKit(g, want) { return { podLoad: podOf(want, has(g)), podLeft: PODS.map((k, i) => (i ? g.full(k) : 0)), podBack: PODS.map(() => 0) }; }
 export const podLeft = (s, k) => (k ? s.podLeft[k] : s.salvos);
-export const canPod = (g, s, k) => g.allowed(PODS[k]) && podLeft(s, k) > 0;
-// The next load that there is any of, or load `k`. The launcher has to be folded away, and in silent running it is too noisy. Pressed again quickly it goes on
-// to the next one, and back where it began nothing was unloaded yet
-export function changePod(g, s, m = {}) {
-  if (s.pod || s.quietOn || s.quiet > 0) return false;
-  let k = s.podLoad; if (Number.isInteger(m.k)) { if (!PODS[m.k] || !canPod(g, s, m.k)) return false; k = m.k; } else do k = (k + 1) % PODS.length; while (k !== s.podLoad && !canPod(g, s, k));
-  if (k === s.podLoad) return false; const was = s.podWas && g.time - s.podWas.at < SKYPOD.undo ? s.podWas : { load: s.podLoad, left: s.podIn };
-  s.podLoad = k; if (k === was.load) { s.podIn = was.left; s.podWas = null; } else { s.podIn = SKYPOD.swap; s.podWas = { ...was, at: g.time }; } g.emit({ e: 'podLoad', k }, [s.id]); return true;
-}
-// Every tick: `work` is 0 while loading would be heard. In practice an empty load comes back
-export function loadPod(g, s, work, dt) {
-  if (s.podIn > 0) s.podIn = Math.max(0, s.podIn - work);
+export const canPod = (g, s, k) => s.podLoad === k && g.allowed(PODS[k]) && podLeft(s, k) > 0;
+// Every tick: in practice an empty load comes back
+export function loadPod(g, s, dt) {
   for (let k = 1; k < PODS.length; k++) if (s.podBack[k] > 0 && (s.podBack[k] -= dt) <= 0) { s.podLeft[k] = g.full(PODS[k]); s.used[PODS[k]] = 0; }
 }
 function spend(g, s, p) { const k = p.kind; s.podLeft[k]--; s.used[PODS[k]]++; p.n = s.used[PODS[k]] % CELLS[PODS[k]]; if (g.practice && s.podLeft[k] <= 0) s.podBack[k] = SKYPOD.restock; }
 const some = (n) => (n === Infinity ? UNLIMITED : n);
-export const podStateOf = (s) => ({ lo: s.podLoad, la: s.podLeft.map(some), ...(s.podIn > 0 && { lw: r1(s.podIn) }), ...(s.pod?.kind && s.pod.on && { lt: s.pod.on }) }); // lt: how many targets it has
+export const podStateOf = (s) => ({ lo: s.podLoad, la: s.podLeft.map(some), ...(s.pod?.kind && s.pod.on && { lt: s.pod.on }) }); // lt: how many targets it has
 
 // ---- what it goes for --------------------------------------------------------------------
 const friendly = (g, s, o) => !!o && (o === s || (o.id !== undefined && g.subs.get(o.id) === o ? g.sameSide(o.id, s.id) : !!o.cid && g.sameSide(o.cid, s.id)));

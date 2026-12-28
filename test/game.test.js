@@ -145,7 +145,7 @@ test('twelve missiles, one from each hatch, two seconds apart', () => {
       g.tick(1 / 30);
     }
     assert.equal(from.size, 12); assert.equal(when.length, 12); assert.ok(when[1] - when[0] < 2.5 && when[1] - when[0] >= 2);
-    run(g, MISSILE.restock);
+    run(g, MISSILE.restock, () => { a.hull = 100; });
     assert.equal(a.missiles, practice ? 12 : 0);
   }
 });

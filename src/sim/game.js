@@ -23,7 +23,8 @@ import { layOut, refill, siloFor, isOpen, orderHatch, workSilos, bayOf, portStat
 import { startPlan, workPlan, endPlan, planOf } from './strikeplan.js';
 import { startOrbital, moveOrbital, orbitalSeen, doorsSeen, climb, eyeOf, aimUp, dash } from './orbital.js';
 import { raisePod, workPod, moveRocket, podOf } from './rockets.js';
-import { podKit, changePod, loadPod, podStateOf } from './skypod.js';
+import { pickPod } from './podcaptain.js';
+import { podKit, loadPod, podStateOf } from './skypod.js';
 import { planFlight, planCruise, planHoming, planTurn, placeAt, planSwim, underAt, hitsLand } from './flight.js';
 
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -52,6 +53,7 @@ export class Game {
     this.off = new Set(off); // weapons that nobody may use in this match
     this.cargo = cargo;
     this.ffa = ffa; // practice where the enemies fight each other as well
+    this.botPods = new Map(); // what the launcher of each of the computer's boats holds, also when it comes back after it was sunk
     this.captains = captains; // which captain each practice enemy has; picked at random if not given
     this.terrain = terrain;
     this.random = random;
@@ -109,7 +111,7 @@ export class Game {
       if (this.openWater(x, z) && others.every((s) => Math.hypot(s.x - x, s.z - z) > WORLD.spawnRadius * 0.7)) { found = true; break; }
     }
     if (!found) ({ x, z } = this.emptiest(others)); // where shallows or a large island take up that side
-    this.stock(this.addSub(p.id, x, z, bearingTo(x, z, 0, 0), p.hyper), p.racks);
+    this.stock(this.addSub(p.id, x, z, bearingTo(x, z, 0, 0), p.hyper, p.pod), p.racks);
   }
 
   // Limited torpedoes: what this boat has taken along
@@ -129,13 +131,13 @@ export class Game {
   // How many of this a submarine starts with
   full(k) { const n = this.loadout?.[k]; return n === undefined ? FULL[k] : n === UNLIMITED ? Infinity : n; }
 
-  addSub(id, x, z, hdg, hyper) {
+  addSub(id, x, z, hdg, hyper, pod) {
     const y = -60;
     this.subs.set(id, {
       id, x, y, z, hdg, pitch: 0, roll: 0, v: 8, vy: 0,
       thr: 2, rudCmd: 0, rud: 0, dive: 0, orderY: y,
       hull: SUB.hull, flood: 0, alive: true, sys: Object.fromEntries(SYSTEMS.map((s) => [s, 0])),
-      tubes: Array(TORPEDO.tubes).fill(0), load: Math.max(0, LOADS.findIndex((k) => this.allowed(k))), swap: null, tomahawks: TOMAHAWK.count, tomahawkRestock: 0, nukes: NUKETORP.count, nukeRestock: 0, salvos: this.full('rockets'), salvoRestock: 0, podCd: 0, pod: null, ...podKit(this),
+      tubes: Array(TORPEDO.tubes).fill(0), load: Math.max(0, LOADS.findIndex((k) => this.allowed(k))), swap: null, tomahawks: TOMAHAWK.count, tomahawkRestock: 0, nukes: NUKETORP.count, nukeRestock: 0, salvos: this.full('rockets'), salvoRestock: 0, podCd: 0, pod: null, ...podKit(this, pod),
       ...this.arm(hyper), missileCd: 0, icbms: this.full('icbm'), deeps: this.full('deep'), bay: null, bays: [], silos: layOut(this.allowed('icbm') ? this.full('icbm') : 0, this.allowed('icbm') ? this.full('deep') : 0), antis: this.full('anti'), decoys: this.full('decoy'), antiCd: 0, auto: false, flare: 0, decoyCd: 0, decoyUp: DECOY.ready, decoyLoad: 0,
       pingCd: 0, sat: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0, plungeCd: 0, plunging: false,
       noise: 0.1, transient: 0, quietOn: false, quiet: 0, strain: 0, steer: null, arrayOn: false, array: 0, arrayCd: 0, racks: null, racksRestock: 0, cav: false, exposed: 0, sky: 0, // sky: seconds that the satellites go on showing where it fired a nuclear missile
@@ -164,8 +166,9 @@ export class Game {
       if (Math.hypot(x, z) < WORLD.battleRadius - 300 && this.openWater(x, z) && all.every((s) => !s.alive || Math.hypot(s.x - x, s.z - z) > 250)) { found = true; break; } // not on top of another one
     }
     if (!found) ({ x, z } = this.emptiest(all));
-    const s = this.addSub(t.id, x, z, this.random() * Math.PI * 2 - Math.PI); this.stock(s, RACKS.bot);
-    Object.assign(s, { target: t, captain: t.captain ?? this.captains?.[this.targets.indexOf(t)] ?? pickCaptain(this), course: s.hdg });
+    const captain = t.captain ?? this.captains?.[this.targets.indexOf(t)] ?? pickCaptain(this); if (!this.botPods.has(t.id)) this.botPods.set(t.id, pickPod(this, captain));
+    const s = this.addSub(t.id, x, z, this.random() * Math.PI * 2 - Math.PI, undefined, this.botPods.get(t.id)); this.stock(s, RACKS.bot);
+    Object.assign(s, { target: t, captain, course: s.hdg });
     s.thr = PRACTICE.captains[s.captain].thr; s.v = THROTTLES[s.thr].f * SUB.vmax;
   }
 
@@ -216,7 +219,6 @@ export class Game {
     else if (m.a === 'missile') this.fireMissile(s, m);
     else if (m.a === 'hyper') this.fireMissile(s, m, true);
     else if (m.a === 'rockets') raisePod(this, s, m);
-    else if (m.a === 'podLoad') changePod(this, s, m);
     else if (m.a === 'icbm') this.fireIcbm(s, m);
     else if (m.a === 'hatch') orderHatch(s, m);
     else if (m.a === 'plan') startPlan(this, s, m);
@@ -973,7 +975,7 @@ export class Game {
       for (const b of [...s.bays]) this.workBay(s, dt, b);
       if (s.silos) workSilos(s, dt);
       if (s.plan) workPlan(this, s);
-      loadPod(this, s, work, dt); if (s.pod) workPod(this, s, dt);
+      loadPod(this, s, dt); if (s.pod) workPod(this, s, dt);
       if (s.ports) for (const [k, t] of s.ports) if (t <= dt) s.ports.delete(k); else s.ports.set(k, t - dt);
       if (s.salvoRestock > 0 && (s.salvoRestock -= dt) <= 0) s.salvos = this.full('rockets');
       if (s.icbmRestock > 0 && (s.icbmRestock -= dt) <= 0) { s.icbms = this.full('icbm'); refill(s); }
