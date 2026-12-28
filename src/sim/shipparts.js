@@ -36,14 +36,8 @@ export function light(q, x, y, z, v) {
   q.fires.push({ x: r(x * 10) / 10, y: r(y * 10) / 10, z: r(z * 10) / 10, v, most: v, soot: 0 });
 }
 const out = (q, f) => { q.fires = q.fires.filter((o) => o !== f); q.burnt.push(f); if (q.burnt.length > SCARS - build(q).mend.fires) q.burnt.shift(); }; // what it blackened stays black
-// A cannon round goes in at `p`, on its way along `u`: it hurts the first part in its way, and leaves a hole
-export function riddle(g, q, p, u) {
-  const { parts: PARTS, wound: WOUND } = build(q);
-  q.struck = g.time;
-  for (let s = 0; s < 18; s += 1.5) { const at = { x: p.x + u.x * s, y: p.y + u.y * s, z: p.z + u.z * s }, i = PARTS.findIndex((o) => off(o, at) < 0.8); if (i >= 0) { hurt(q, i, WOUND.cannon[0]); break; } }
-  pierce(q, p, u);
-}
-export function pierce(q, p, u) { // the hole alone
+// The hole of a round that goes in at `p`, on its way along `u`
+export function pierce(q, p, u) {
   const r = (v) => Math.round(v * 10) / 10; q.holes.push([r(p.x), r(p.y), r(p.z), Math.round(Math.atan2(u.x, -u.z) * 20) / 20, Math.round(Math.asin(clamp(u.y, -1, 1)) * 20) / 20]); if (q.holes.length > HOLES) q.holes.shift();
 }
 export function burnAll(q) { for (const [x, y, z] of build(q).pyre ?? [[0, 14, -20], [3, 14, 10], [-3, 12, 38]]) light(q, x, y, z, 0.8); }

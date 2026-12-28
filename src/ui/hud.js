@@ -24,7 +24,7 @@ const SLOTS = [
 
 const AIR = [['buoy', 'R', 'Radio buoy. Links you with aircraft while you are deeper than your mast reaches'], ['plane', '0', 'Radar plane, called to your buoy or to you'], ['heli', 'J', 'Submarine-hunting helicopter, sent to a spot on the map. J again moves it. B flies it yourself'], ['jet', 'U', 'Fighter jet, sent to a spot on the map with the weapons you choose. U again flies it yourself, Shift with U moves it'], ['sam', 'K', 'Surface-to-air missile. Shift with K turns automatic fire on or off']];
 // And what a helicopter has while you fly it
-const FLYER = [['flytorp', '1', 'Torpedo, dropped where you look', 'torpedo'], ['flydart', '2', 'Hellfire, at what you have identified on the surface', 'hellfire'], ['flydip', 'F', 'Sonar on a cable, while it hovers low', 'dip'], ['flyflare', '', 'Flares, against missiles. The crew throws them by itself', 'flare'], ['flyback', 'B', 'Give it back to its crew', 'sub']];
+const FLYER = [['flytorp', '1', 'Torpedo, dropped where you look', 'torpedo'], ['flydart', '2', 'Hellfire, at what you have identified on the surface', 'hellfire'], ['flygun', 'Q', 'Door guns. You aim, on the side you look out of', 'cannon'], ['flydip', 'F', 'Sonar on a cable, while it hovers low', 'dip'], ['flyflare', '', 'Flares, against missiles. The crew throws them by itself', 'flare'], ['flyback', 'B', 'Give it back to its crew', 'sub']];
 // And a jet
 const JETROW = [['jetgun', '1', 'Gun. Hold it down', 'cannon'], ['jetmain', '2', 'The weapons it was sent with', 'hellfire'], ['jetheat', 'Q', 'Heat-seeking missile, at aircraft', 'hellfire'], ['jetflare', 'F', 'Flares, against missiles that follow heat. They go off by themselves, and F throws some sooner', 'flare'], ['jetjam', 'E', 'Jammer, against missiles with radar. It starts by itself, and E starts it sooner', 'jammer'], ['jetback', 'U', 'Give it back to its pilot', 'sub']];
 
@@ -212,9 +212,10 @@ export class Hud {
   }
 
   // The row of a helicopter you fly, or none
-  flyer(q, me) {
+  flyer(q, me, gunner) {
     if (this.last.flying !== !!q) this.root.classList.toggle('flying', (this.last.flying = !!q)); if (!q) return; const down = me.fd || q.cb > 0, P = PILOT;
     this.slot('flytorp', q.tl, me.fc / P.drop.every, q.tl > 0 && !me.fc && !down); this.slot('flydart', q.hl, me.dc / HELI.hellfire.every, q.hl > 0 && !me.dc); this.tag('flydart', me.dc && q.hl ? `${me.dc} s` : '');
+    const heat = me.gh ?? [0, 0], much = heat.reduce((a, h) => (Math.abs(h) > Math.abs(a) ? h : a), 0); this.slot('flygun', '', Math.abs(much), much >= 0); this.slots.flygun.el.classList.toggle('out', !!gunner); this.tag('flygun', much < 0 ? 'Hot' : gunner ? 'Yours' : 'Auto');
     this.slot('flydip', '', 0, down || Math.abs(q.v) < P.dip.speed); this.slots.flydip.el.classList.toggle('out', !!down); this.tag('flydip', me.fd === 2 ? 'Listening' : me.fd ? 'Lowering' : q.cb > 0 ? 'Raising' : '');
     this.slot('flyflare', q.fl ?? 0, 0, q.fl > 0); this.tag('flyflare', q.fl > 0 ? 'Auto' : ''); this.slot('flyback', '', 0, true); this.tag('flyback', 'Boat');
   }

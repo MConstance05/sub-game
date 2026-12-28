@@ -68,25 +68,27 @@ export function createTracers(scene, effects) {
   }
   const reach = (y, vy) => (vy + Math.sqrt(Math.max(0, vy * vy + 2 * G * Math.max(0, y)))) / G; // seconds until it comes down on the sea
   // One round, aimed a little high so that it falls to where it is meant to go. ago: seconds since it left the muzzle
-  function round(gun, p, to, { speed = GUNS[gun].speed, ago = 0, spread = GUNS[gun].spread } = {}) {
-    const K = GUNS[gun], far = Math.max(1, Math.hypot(to.x - p.x, to.y - p.y, to.z - p.z)), T = far / speed, w = far * spread, off = () => jolt(w) + jolt(w), hit = Math.random() < K.hits;
+  function round(gun, p, to, { speed = GUNS[gun].speed, ago = 0, spread = GUNS[gun].spread, hits = GUNS[gun].hits, dust = false, thin = 1 } = {}) {
+    const K = GUNS[gun], far = Math.max(1, Math.hypot(to.x - p.x, to.y - p.y, to.z - p.z)), T = far / speed, w = far * spread, off = () => jolt(w) + jolt(w), hit = Math.random() < hits;
     const vx = (to.x - p.x + off()) / T, vy = (to.y - p.y + off()) / T + 0.5 * G * T, vz = (to.z - p.z + off()) / T, sea = reach(p.y, vy), struck = ships?.(gun, p, vx, vy, vz, Math.min(K.burn, sea)), born = now() - ago, life = Math.min(K.burn, sea, hit ? T : 9, struck?.t ?? 9), burnt = life === K.burn;
-    put(p.x, p.y, p.z, born, vx, vy, vz, life, K.wide, K.blur, K.red, K.power * rand(0.8, 1.1) * (burnt ? 1 : -1));
-    if (!burnt) marks.push({ at: born + life, x: p.x + vx * life, y: hit && life === T ? p.y + vy * T - 0.5 * G * T * T : 0, z: p.z + vz * life, vx, vy: vy - G * life, vz, K, hit: life === T, struck: life === struck?.t ? struck : null });
+    put(p.x, p.y, p.z, born, vx, vy, vz, life, K.wide * thin, K.blur, K.red, K.power * rand(0.8, 1.1) * (burnt ? 1 : -1));
+    if (!burnt) marks.push({ at: born + life, x: p.x + vx * life, y: hit && life === T ? p.y + vy * T - 0.5 * G * T * T : 0, z: p.z + vz * life, vx, vy: vy - G * life, vz, K, hit: life === T, dust, struck: life === struck?.t ? struck : null });
   }
   // Everything a gun does while it fires: its rounds, evenly spaced whatever the frame rate, the fire at its muzzle and its smoke
-  function fire(gun, p, to, { speed, dt, hold, spread }) {
+  function fire(gun, p, to, { speed, dt, hold, spread, hits, dust, near = 1 }) { // hits: how many of the rounds end at `to`, there in dust or else in sparks. near: below 1 for somebody right behind it, who sees slim streaks go away from them and small tongues of fire round the muzzle
     const K = GUNS[gun], gap = 1 / K.rate, d = Math.hypot(to.x - p.x, to.y - p.y, to.z - p.z) || 1, ux = (to.x - p.x) / d, uy = (to.y - p.y) / d, uz = (to.z - p.z) / d;
     if (hold.left === undefined) { hold.left = 0; hold.made = 0; effects.flash(p.x + ux, p.y + uy, p.z + uz, K.light, 0.9, 0xffb469); }
     hold.left += Math.min(dt, 0.1); let n = 0;
     while (hold.left >= gap) {
-      hold.left -= gap; hold.made++; n++; round(gun, p, to, { speed, spread, ago: hold.left });
+      hold.left -= gap; hold.made++; n++; round(gun, p, to, { speed, spread, hits, dust, thin: near, ago: hold.left });
       if (hold.made % 8 === 0) effects.emit('smoke', p.x + ux * rand(0, 2), p.y + uy, p.z + uz * rand(0, 2), ux * 9 + jolt(2), 0.8 + jolt(1), uz * 9 + jolt(2), 0.25 * K.flame, rand(1.2, 2.2), 2.4, 0.2);
     }
-    if (n) { const l = K.flame * rand(0.45, 1.1); put(p.x, p.y, p.z, now(), ux * l + jolt(0.2), uy * l + jolt(0.2), uz * l + jolt(0.2), 0.03, K.flame * rand(0.05, 0.09), -1, K.red * 0.5 + 0.2, rand(0.7, 1.1)); }
+    if (n && near < 1) for (let i = 0; i < 4; i++) { const l = rand(0.1, 0.36), o = () => jolt(0.05); put(p.x + o(), p.y + o(), p.z + o(), now(), ux * l + jolt(0.13), uy * l + jolt(0.13), uz * l + jolt(0.13), 0.026, rand(0.006, 0.018), -1, rand(0.2, 0.6), rand(0.4, 0.85)); }
+    else if (n) { const l = K.flame * rand(0.45, 1.1); put(p.x, p.y, p.z, now(), ux * l + jolt(0.2), uy * l + jolt(0.2), uz * l + jolt(0.2), 0.03, K.flame * rand(0.05, 0.09), -1, K.red * 0.5 + 0.2, rand(0.7, 1.1)); }
   }
   // Where a round ends: a spurt of water, sometimes with the round skipping on, or sparks off what it hit
   function mark(m, camera) {
+    if (m.hit && m.dust && !m.struck) { if (Math.hypot(m.x - camera.position.x, m.z - camera.position.z) < 1500) for (let i = 0; i < 4; i++) effects.emit(i < 2 ? 'smoke' : 'soot', m.x + jolt(0.6), m.y + 0.3, m.z + jolt(0.6), jolt(3) - m.vx * 0.004, rand(2, i < 2 ? 6 : 11), jolt(3) - m.vz * 0.004, i < 2 ? rand(0.6, 1.3) : rand(0.12, 0.3), rand(0.5, 1.3), 2.4, 0.35); return; }
     const near = Math.hypot(m.x - camera.position.x, m.z - camera.position.z); if (near > 2200) return;
     if (m.struck) { m.struck.show(m, near); return; }
     if (m.hit) { effects.emit('glow', m.x, m.y, m.z, 0, 0, 0, 0.9, 0.06, 0, 1); for (let i = 0; i < 4; i++) effects.emit('tracer', m.x, m.y, m.z, m.vx * 0.03 + jolt(34), jolt(30), m.vz * 0.03 + jolt(34), rand(0.12, 0.26), rand(0.12, 0.35), 0, 1); return; }

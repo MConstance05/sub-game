@@ -45,16 +45,13 @@ function meetsFirst(q, b, ux, uy, uz, L) {
   const d = plating(q, p, u, t); if (d < t - SKIN) { t = d; what = {}; }
   return what && { q, t, what, u, p: { x: p.x + u.x * t, y: p.y + u.y * t, z: p.z + u.z * t } };
 }
-// The round `b` flies from b.x, b.y, b.z along (ux, uy, uz) for `L` metres. True when a warship stopped it. b.gun: 'door' for a door gun, otherwise the cannon
-export function rake(g, b, ux, uy, uz, L) {
-  let hit = null; for (const q of g.traffic) if (q.war && q.cid !== b.by && afloat(q)) { const o = meetsFirst(q, b, ux, uy, uz, L); if (o && (!hit || o.t < hit.t)) hit = o; }
-  if (hit) strikes(g, b, hit); return !!hit;
+// The first warship in the way of the round `b`, which flies from b.x, b.y, b.z along (ux, uy, uz) for `L` metres, or null. t: how far off. b.gun: 'door' for a door gun, otherwise the cannon
+export function inWay(g, b, ux, uy, uz, L) {
+  let hit = null; for (const q of g.traffic) if (q.war && q.cid !== b.by && afloat(q)) { const o = meetsFirst(q, b, ux, uy, uz, L); if (o && (!hit || o.t < hit.t)) hit = o; } return hit;
 }
-// The same for a round that has been found at `place`, on or close to ship `q`, on its way along the unit vector `way`. False: it flies on past the ship
-export function rakeShip(g, q, place, way, gun, by) {
-  const back = 3, b = { gun, by, x: place.x - way.x * back, y: place.y - way.y * back, z: place.z - way.z * back }, o = q.war && q.cid !== by && afloat(q) ? meetsFirst(q, b, way.x, way.y, way.z, back + 3) : null; if (o) strikes(g, b, o); return !!o;
-}
-function strikes(g, b, { q, what, p, u }) {
+// The same, and it does its harm. True when a warship stopped it
+export function rake(g, b, ux, uy, uz, L) { const hit = inWay(g, b, ux, uy, uz, L); if (hit) strikes(g, b, hit); return !!hit; }
+export function strikes(g, b, { q, what, p, u }) {
   if (q.lost || g.sameSide(q.cid, b.by)) return; const k = b.gun === 'door' ? RAKE.door : 1, big = q.cls === 'carrier'; if (q.hull > RAKE.floor) q.hull = Math.max(RAKE.floor, q.hull - RAKE.hull * k); q.struck = g.time;
   if (g.random() < RAKE.holes * k && !what.kind) pierce(q, p, u);
   if (what.kind) { if (big) shotAboard(g, q, what, RAKE.craft * k, b.by); else hawkHit(g, q, RAKE.craft * k, b.by); return; }

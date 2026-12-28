@@ -9,7 +9,7 @@ import { shipSeen } from '../src/sim/shipwreck.js';
 import { carriers, fromShip } from '../src/sim/carrier.js';
 import { PARKED, SPOTS, DECK } from '../src/sim/carrierplan.js';
 import { works, partNo } from '../src/sim/shipparts.js';
-import { rake, rakeShip, softSpot, TOUGH, RAKE } from '../src/sim/rake.js';
+import { rake, softSpot, TOUGH, RAKE } from '../src/sim/rake.js';
 import { Slimmer, Filler } from '../src/net/slim.js';
 
 const sea = { heightAt: () => -400, lineBlocked: () => false };
@@ -52,9 +52,8 @@ test('a round flies on over the deck, stops at the first thing in its way, and s
   const { q: c, shoot: at } = meet('carrier'); at(25.5, 15.5, -97, { out: -90, up: 6 }); assert.equal(works(c, 'ciws1'), 1, 'the hull is in the way');
   g.sameSide = () => true; const [, x, y, z] = WARSHIP.parts[partNo('ciws1')]; assert.ok(shoot(x, y, z)); assert.equal(works(q, 'ciws1'), 1);
 });
-test('a door gun does the same, only more slowly, also for a round that was found on the ship', () => {
-  const { g, q, shoot } = meet('destroyer'), [, x, y, z] = WARSHIP.parts[partNo('ciws2')], n = count(() => { shoot(x, y, z, { gun: 'door' }); return works(q, 'ciws2') === 0; }); assert.ok(Math.abs(n - TOUGH.destroyer.ciws2 / RAKE.door) < 6, `${n}`);
-  const [, a, b, c] = WARSHIP.parts[partNo('radar')], p = fromShip(q, { x: a + 2, y: b, z: c }), s = fromShip(q, { x: a, y: b, z: c }), d = Math.hypot(s.x - p.x, s.z - p.z), way = { x: (s.x - p.x) / d, y: 0, z: (s.z - p.z) / d }; assert.ok(rakeShip(g, q, p, way, 'door', 'a')); assert.ok(works(q, 'radar') < 1); assert.equal(rakeShip(g, q, { ...p, y: 60 }, way, 'door', 'a'), false);
+test('a door gun does the same, only more slowly', () => {
+  const { q, shoot } = meet('destroyer'), [, x, y, z] = WARSHIP.parts[partNo('ciws2')], n = count(() => { shoot(x, y, z, { gun: 'door' }); return works(q, 'ciws2') === 0; }); assert.ok(Math.abs(n - TOUGH.destroyer.ciws2 / RAKE.door) < 6, `${n}`);
 });
 test('rounds of a jet are fast, and still never pass through a thin mount', () => {
   const { g, q } = meet('destroyer'), [, x, y, z] = WARSHIP.parts[partNo('ciws1')], b = fromShip(q, { x, y, z }); q.hdg = 0.7; q.v = 0; Object.assign(b, { y });

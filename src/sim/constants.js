@@ -132,7 +132,7 @@ export const WARSHIP = {
   // What can be torn off: its number in the model, where it is, how near a hole has to come, and the part it belongs to, with which it goes
   pieces: [[1, 0, 29, -11.5, 0, 'radar'], [2, 0, 18, 8, 0, 'funnel1'], [3, 0, 18, 28.7, 0, 'funnel2'], [4, -7.6, 16.7, -23.4, 1.5], [5, 7.6, 16.7, -23.4, 1.5], [6, -7.75, 8.5, 8.5, 2], [7, 7.75, 8.5, 8.5, 2], [8, -3.9, 10.5, 53, 2], [9, 3.9, 10.5, 53, 2], [10, 0, 21, -14, 0, 'bridge'], [11, 0, 5, 79, 0, 'stern'], [12, 0, 7.5, 78, 2],
     [13, -8.4, 8, 21, 1.5], [14, 8.4, 8, 21, 1.5], [15, 0, 12, 18.4, 1.5], [16, 0, 14, 53, 1], [17, 0, 21, -26.3, 0, 'ciws1'], [18, 0, 17.8, 41.8, 0, 'ciws2'], [19, 0, 23, -17, 0, 'radar'], [20, -5.6, 14.5, 38.6, 1], [21, 5.6, 14.5, 38.6, 1], [22, -5.6, 14.6, 49.5, 0, 'mortars'], [23, 5.6, 14.6, 49.5, 0, 'mortars'], [24, -7.8, 8.5, 29.5, 0, 'tubes1'], [25, 7.8, 8.5, 29.5, 0, 'tubes2']],
-  wound: { torpedo: [1.1, 13], missile: [1.25, 8.5], bomb: [1.5, 10], rocket: [0.4, 4], hellfire: [0.7, 5], sdb: [0.55, 5], gun: [0.2, 3.5], cannon: [0.013, 1], wave: 1.1 }, // how much each hit takes off a part it lands on, out of 1, and how far off it still does something. wave: what a nuclear blast or its wave takes off every part, against what it takes off the hull
+  wound: { torpedo: [1.1, 13], missile: [1.25, 8.5], bomb: [1.5, 10], rocket: [0.4, 4], hellfire: [0.7, 5], sdb: [0.55, 5], gun: [0.2, 3.5], wave: 1.1 }, // how much each hit takes off a part it lands on, out of 1, and how far off it still does something. wave: what a nuclear blast or its wave takes off every part, against what it takes off the hull
   mend: { after: 15, teams: 2, rate: 0.01, douse: 0.012, burn: 0.0045, scorch: 0.003, spread: 0.01, fires: 6, hull: 0.1, patch: 0.02, pump: 0.0015 }, // the crew starts this many seconds after the last hit; the rest is for each second: mending a part, putting a fire out, a fire going down by itself, what it does to what is near, how likely it spreads, patching the hull, closing leaks and pumping water out
   patrol: 7.2, hunt: 9.5, dash: 14.5, accel: 0.5, turn: 0.075, room: 14, // speeds in m/s; room: water it wants under the keel
   noise: [0.38, 0.032], // at rest, and for each m/s
@@ -159,7 +159,7 @@ export const CARRIER = {
   damage: { torpedo: { harm: 14.5, hole: 7, leak: 0.016, fire: 0.1 }, missile: { harm: 9, hole: 5, leak: 0.004, fire: 0.5 }, rocket: { harm: 2.6, hole: 2.4, leak: 0, fire: 0.15 }, hellfire: { harm: 3.6, hole: 3.4, leak: 0, fire: 0.3 }, gun: { harm: 0.8, hole: 1.4, leak: 0, fire: 0.05 }, bomb: { harm: 15, hole: 7, leak: 0.004, fire: 0.6 }, sdb: { harm: 3.4, hole: 2.8, leak: 0, fire: 0.25 },
     most: 8, snap: 34, breaks: 4, sinks: 0.5, seep: 0.35, doom: 0.011, fall: 6, fold: 0.6, tip: 0.0003, sag: 9 }, // breaks: so many torpedoes close together break its back. tip and sag: how far water in it tips it, and presses it down
   parts: PARTS, pieces: PIECES, pyre: [[8, 20, -20], [-10, 20, 90], [24, 26, 88], [4, 20, -90]], // pyre: where it burns once it is wrecked
-  wound: { torpedo: [1.1, 16], missile: [1, 10], bomb: [1.3, 13], rocket: [0.3, 4], hellfire: [0.55, 5], sdb: [0.45, 5], gun: [0.15, 3.5], cannon: [0.01, 1], cook: [0.35, 9], magazine: [1.4, 38], wave: 0.8 },
+  wound: { torpedo: [1.1, 16], missile: [1, 10], bomb: [1.3, 13], rocket: [0.3, 4], hellfire: [0.55, 5], sdb: [0.45, 5], gun: [0.15, 3.5], cook: [0.35, 9], magazine: [1.4, 38], wave: 0.8 },
   mend: { after: 15, teams: 3, rate: 0.01, douse: 0.012, burn: 0.0045, scorch: 0.003, spread: 0.012, fires: 6, hull: 0.05, patch: 0.02, pump: 0.0015 }, // as for the destroyer
   patrol: 7, dash: 15.5, accel: 0.22, turn: 0.034, helm: 0.35, room: 12, look: { from: 180, to: 1000, step: 90, side: 75 }, // speeds in m/s; helm: how fast its rudder goes over; look: how far ahead and to the sides it wants free water
   noise: [0.55, 0.026], hears: 0.6, // hears: it has no sonar of its own to speak of
@@ -395,6 +395,9 @@ export const HELI = {
   torpedo: { count: 2, harm: 30, life: 45, short: 120, miss: 14, sink: 11 }, // short: how far from the boat it is let go; sink: metres a second under its parachute
   hellfire: { count: 2, harm: 18, range: 950, near: 90, every: 7, speed: 240, boost: 200, turn: 1.6, awash: 5, life: 9, mark: 170 }, // awash: boats no deeper than this can be hit; mark: a ship this near the spot you pick becomes its target
   guns: { range: 150, every: 1.9, burst: 1.1, chance: 0.5, harm: [14, 26] }, // door guns, only against other helicopters: a hit takes this much of its 100
+  // The same guns with a player behind one. rate: rounds a second; heat, cool: seconds of fire until it is too hot, and until it is cold again; again: how cool it has to be to go on. arc: how far from the nose it can point;
+  // up, down: and how high and low. harm, ship, sub: what two rounds do to an aircraft and to a hull of 100, which they never bring below `spare`. What they do on a warship is in rake.js. mine, buoy: pairs that destroy one, `small` metres round it, a mine no deeper than `deep`
+  manned: { rate: 50, speed: 830, range: 620, spread: 0.007, heat: 5, cool: 6, again: 0.4, arc: [0.45, 2.45], up: 0.27, down: 1.1, harm: 1.7, ship: 0.01, sub: 0.05, spare: 10, mine: 8, buoy: 4, small: 2.6, deep: 3.2, every: 1.2 },
   heard: 1200, heardTo: 60, // boats no deeper than this hear it
 };
 // A player at the stick of it. Speeds in m/s, heights in metres

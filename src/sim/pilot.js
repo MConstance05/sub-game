@@ -2,6 +2,7 @@
 // the air, so its crew can take over from the player at any moment, and does when the radio link breaks or nobody holds the stick.
 import { HELI, PILOT, WORLD, clamp, wrapAngle, bearingTo } from './constants.js';
 import { linked, listenBelow, dropTorpedo, fireHellfire, headHome } from './air.js';
+import { takeAim } from './doorgun.js';
 import { afloat, build, inShip } from './shipwreck.js';
 
 const P = PILOT, num = (v) => (Number.isFinite(v) ? clamp(v, -1, 1) : 0);
@@ -31,6 +32,7 @@ export function leaveStick(g, q, why) {
 export function pilotInput(g, s, m) {
   const q = flownBy(g, s.id), o = m.fly; if (!q || !o || typeof o !== 'object') return;
   Object.assign(q.pilot, { f: num(o.f), s: num(o.s), u: num(o.u), at: g.time }); if (Number.isFinite(o.h)) q.pilot.h = wrapAngle(o.h);
+  if (q.kind === 'heli') takeAim(q, o.d); // at one of its door guns
   if (q.kind === 'jet') { if (Number.isFinite(o.p)) q.pilot.p = clamp(o.p, -1.2, 1.2); q.pilot.g = o.g === 1; } // where its nose should point, and the trigger
 }
 
