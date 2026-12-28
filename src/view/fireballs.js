@@ -8,10 +8,11 @@ import { glows } from './glow.js';
 const MANY = 12, rand = (a, b) => a + Math.random() * (b - a), box = new THREE.BoxGeometry(2, 2, 2);
 const shaders = {
   vertexShader: /* glsl */ `
-    uniform vec3 uBox, uAt; uniform float uUnder, uFloor; varying vec3 vP; varying float vD, vM; ${SEEN}
+    uniform vec3 uBox, uAt; uniform vec4 uLook; uniform float uUnder, uFloor; varying vec3 vP; varying float vD, vM; ${SEEN}
     void main() {
       vP = position * uBox; vec4 mv = viewMatrix * vec4(uAt + vP, 1.0), mid = viewMatrix * vec4(uAt, 1.0); vD = max(1.0, -mid.z); vM = uUnder > 0.5 ? seen(uAt) : 1.0; gl_Position = projectionMatrix * mv;
       vec4 c = projectionMatrix * vec4(0.0, 0.0, min(mid.z + uBox.x * (uFloor > 0.0 ? 0.95 : 0.5), -0.3), 1.0); gl_Position.z = c.z / c.w * gl_Position.w; // as deep as its middle, so that the sea and the hills do not cut its far side off; as deep as its near side on a flight deck, which would cut it along a straight line
+      if (uUnder > 0.5 && uLook.w > 1.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // from below the sea hides the water thrown up, and that depth would lay it on top
     }`,
   fragmentShader: /* glsl */ `
     uniform vec3 uBox, uAt, uSun, uAir, uFog, uDusk; uniform vec4 uAge, uLook; uniform float uFogDensity, uFloor; uniform sampler2D uNoise; varying vec3 vP; varying float vD, vM; // uAge: seconds, share of its life, its own number, heat. uLook: how dark (1 to 2: grey to black, from 1.6 fire shows in patches between the smoke, and above 2 it never turns pale: burning fuel), how torn, how thick, 1 when it stands on the ground, 2 a column of water

@@ -39,3 +39,7 @@ test('nothing burns on a thin rail, where it would seem to float', () => {
   const g = new THREE.BoxGeometry(0.2, 0.2, 40).translate(0, 14, 0), deck = new THREE.BoxGeometry(30, 2, 200).translate(0, 9, 0), s = ship(); const join = (a, b) => { const n = a.attributes.position.count, r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute([...a.attributes.position.array, ...b.attributes.position.array], 3)); r.setAttribute('_piece', new THREE.Float32BufferAttribute(new Array(n + b.attributes.position.count).fill(0), 1)); r.setIndex([...a.index.array, ...[...b.index.array].map((i) => i + n)]); return r; };
   s.u.steel = skinOf(join(g, deck)); const f = seek(s.o, new THREE.Vector3(0, 12, 0), 5); assert.ok(f.holds.length > 20); assert.ok(f.holds.every((h) => h.p.y < 10.5));
 });
+test('flames crowd at the hearts of a fire, and a new hit there is counted, one far off is not', () => {
+  const s = ship(), at = new THREE.Vector3(0, 10, -40), f = seek(s.o, at, 5); let sum = 0, best = 0; for (let i = 0; i < 600; i++) { step(s.o, f, 5); assert.ok(f.core >= 0 && f.core <= 1); sum += f.core; best = Math.max(best, f.core); } assert.ok(best > 0.7); assert.ok(sum / 600 > 0.2);
+  hit(s, 0, 10, 80, 4); seek(s.o, at, 5); assert.equal(f.struck ?? 0, 0); hit(s, 2, 10, -38, 4); seek(s.o, at, 5); assert.equal(f.struck, 1);
+});
