@@ -724,7 +724,7 @@ function onEvent(e) {
     case 'samMiss': hud.note('Surface-to-air missile missed', 'ribbons', 3500, 'bad'); break;
     case 'airDown': {
       if (e.why === 'fuel' && e.k === 'heli') { hud.note('A helicopter ran out of fuel and came down in the sea', 'feed', 6000); break; }
-      const what = e.k === 'heli' ? 'helicopter' : 'radar plane';
+      const what = e.k === 'heli' ? 'helicopter' : 'radar plane'; if (e.why === 'crash') { if (mine) { sound.denied(); hud.note(`Your ${what} was lost in a collision with a jet`, 'ribbons', 5000, 'bad'); } hud.note(`${mine ? 'Your' : 'A'} ${what} was lost in a collision with a jet`, 'feed', 8000); break; }
       if (mine) { sound.denied(); hud.note(`Your ${what} was shot down`, 'ribbons', 5000, 'bad'); } else if (e.by === meId) { sound.good(); hud.note(`${e.k === 'heli' ? 'Helicopter' : 'Radar plane'} shot down`, 'ribbons', 5000, 'good'); }
       hud.note(e.by ? `${who(e.by)} shot down ${e.own === meId ? 'your' : 'a'} ${what}` : `A ${what} was shot down`, 'feed', 8000); break;
     }

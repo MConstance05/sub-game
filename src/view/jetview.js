@@ -42,10 +42,14 @@ const HOLES = [
 ];
 // Its parts that can be shot off, in the order of the bits in the snapshot. The way to its free edge, in its own axes, and how far the stump goes that stays
 const PARTS = ['ailL', 'ailR', 'flapL', 'flapR', 'stabL', 'stabR', 'rudderL', 'rudderR'], STUMP = { a: [0, 1, 0, 0.2], f: [0, 1, 0, 0.24], r: [0, 0, 1, 0.2], sL: [-1, 0, 0, 0.62], sR: [1, 0, 0, 0.62] };
-const HURT = `uniform vec4 uHoles[32], uTorn; uniform float uKinds[32]; uniform int uHoleN; uniform vec2 uSoot;
+const HURT = `uniform vec4 uHoles[32], uTorn; uniform vec3 uWing; uniform float uKinds[32]; uniform int uHoleN; uniform vec2 uSoot;
   void hurt(inout vec3 c) {
     float soot = 0.0, bare = 0.0, n = texture(uNoise, vIn * vec3(0.9, 0.9, 0.35)).r, f = texture(uNoise, vIn * vec3(2.6, 2.6, 1.6)).r;
     if (uTorn.w > 0.0) { float l = dot(vPart, uTorn.xyz) + (f - 0.5) * 0.42 + (n - 0.5) * 0.2; if (l > uTorn.w) discard; bare = smoothstep(uTorn.w - 0.035, uTorn.w - 0.01, l) * 0.8; soot = smoothstep(uTorn.w - 0.45, uTorn.w, l) * 0.8; }
+    if (uWing.x + uWing.y + abs(uWing.z) > 0.0) { // a wing has been torn off, or this is that wing: x, y the left and the right one are gone, z which one to keep, -1 or 1
+      float l = abs(vIn.x) - 2.95 - 0.10 * vIn.z + (f - 0.5) * 1.1 + (n - 0.5) * 0.7; bool flat_ = abs(vIn.y) < 0.55 && vIn.z < 6.45, cut = (vIn.x < 0.0 ? uWing.x : uWing.y) > 0.5;
+      if (uWing.z != 0.0) { if (!flat_ || vIn.x * uWing.z < 0.0 || l < 0.0) discard; } else if (flat_ && cut && l > 0.0) discard;
+      if (flat_ && (cut || uWing.z != 0.0)) { bare = max(bare, smoothstep(0.10, 0.02, abs(l)) * 0.8); soot = max(soot, smoothstep(0.9, 0.0, abs(l)) * 0.7); } }
     for (int i = 0; i < 32; i++) { if (i >= uHoleN) break; vec4 h = uHoles[i]; vec3 q = vIn - h.xyz; float kind = uKinds[i], id = float(i); if (kind > 1.5 ? abs(q.x) > 0.8 || vIn.y < 0.25 : abs(q.y) > 0.3) continue;
       vec2 e = kind > 1.5 ? q.yz : q.xz; float a = atan(e.y, e.x), r = length(e) / (h.w * (0.40 + 1.05 * texture(uNoise, vec3(e / max(length(e), 1e-4) * 0.13, id * 0.171)).r + 0.30 * texture(uNoise, vec3(e / max(length(e), 1e-4) * 0.42, id * 0.37)).r)) + (texture(uNoise, vec3(e * 5.5, id * 0.23)).r - 0.5) * 0.9;
       if (r < 1.0) { if (kind == 1.0) { c = vec3(0.006); return; } discard; }
@@ -189,7 +193,7 @@ export function jetView(arm = null) {
   if (!model) return null;
   noise ??= clouds(); boxes ??= { flame: box(...FL), cone: box(...CO), right: box(...VA), left: box([-VA[1][0], VA[0][1], VA[0][2]], [-VA[0][0], VA[1][1], VA[1][2]]) };
   const g = new THREE.Group(), o = model.clone(), part = {}, point = {}, details = [], within = [], own = []; g.rotation.order = 'YXZ'; g.add(o);
-  const u = { uJet: { value: new THREE.Matrix4() }, uBurn: { value: new THREE.Vector2() }, uHeat: { value: new THREE.Vector2() }, uFire: { value: new THREE.Vector2() }, uTime: { value: 0 }, uHoles: { value: Array.from({ length: 32 }, () => new THREE.Vector4()) }, uKinds: { value: new Float32Array(32) }, uHoleN: { value: 0 }, uSoot: { value: new THREE.Vector2() }, uSunBelow: { value: 0.1 }, uSunAbove: { value: 1 } }, mats = new Map();
+  const u = { uJet: { value: new THREE.Matrix4() }, uBurn: { value: new THREE.Vector2() }, uHeat: { value: new THREE.Vector2() }, uFire: { value: new THREE.Vector2() }, uTime: { value: 0 }, uHoles: { value: Array.from({ length: 32 }, () => new THREE.Vector4()) }, uKinds: { value: new Float32Array(32) }, uHoleN: { value: 0 }, uWing: { value: new THREE.Vector3() }, uSoot: { value: new THREE.Vector2() }, uSunBelow: { value: 0.1 }, uSunAbove: { value: 1 } }, mats = new Map();
   const dress = (m) => {
     if (!mats.has(m)) { let n; if (m.name === 'skin') n = skinned(m, u); else { n = m.clone(); throughWater(n); if (m.name === 'glow' || m.name === 'throat') { n.color.setScalar(0.02); n.emissive.setRGB(0, 0, 0); n.roughness = 0.95; n.envMapIntensity = 0.3; n.name = m.name; burning(n, u); glows(n); } if (m.name === 'burnt' || m.name === 'tile') scorched(n, u); if (m.name === 'gold') glass(n); if (m.name === 'hudglass') { n.transparent = true; n.opacity = 0.16; n.depthWrite = false; } if (m.name === 'cabin' || m.name === 'bay') sheltered(n, m.name === 'bay' ? u.uSunBelow : u.uSunAbove); } n.name = m.name; mats.set(m, n); own.push(n); }
     return mats.get(m);
@@ -210,7 +214,7 @@ export function jetView(arm = null) {
   let sore = null; const skin = [...mats.keys()].find((m) => m.name === 'skin');
   const upright = ['L', 'R'].map((q) => (part['rudder' + q] && new THREE.Vector3(1, 0, 0).applyQuaternion(part['rudder' + q].userData.base).y < 0 ? -1 : 1)); // which way up the axis of each rudder is
   const turn = (n, a) => { const c = part[n]; if (c) c.quaternion.copy(c.userData.base).multiply(Q.setFromAxisAngle(X, a)); };
-  const E = { night: 1, thrL: 3, thrR: 3, fireL: 5, fireR: 5, vecL: 7, vecR: 7, bays: 5, side: 7, pitch: 9, roll: 9, yaw: 9, brake: 6, loadL: 7, loadR: 7, cone: 6 }, now = Object.fromEntries(Object.keys(E).map((k) => [k, 0])); let time = Math.random() * 50, lost = 0, bad = '';
+  const E = { night: 1, thrL: 3, thrR: 3, fireL: 5, fireR: 5, vecL: 7, vecR: 7, bays: 5, side: 7, pitch: 9, roll: 9, yaw: 9, brake: 6, loadL: 7, loadR: 7, cone: 6 }, now = Object.fromEntries(Object.keys(E).map((k) => [k, 0])); let time = Math.random() * 50, lost = 0, torn = 0, bad = '';
   // night 0..1. thr, fire: engine power without the burner, and the burner, 0..1. vec: the nozzles, 1 is all the way up, which lifts the nose. pitch, roll, yaw: what
   // the control surfaces are asked for, -1..1: nose up, right wing down, nose right. brake: 0..1. load: vapour over the wings. cone: the cloud near the speed of sound.
   // dead: engines that have stopped, 1 left, 2 right. lost: bits, see PARTS. holes: how many, [left wing, right wing, body, tail]. Whatever has an L and an R can be given once for both
@@ -231,8 +235,8 @@ export function jetView(arm = null) {
     for (const [n, k] of [['door', bays], ['side', side]]) for (const q of ['L', 'R']) for (const w of ['i', 'o']) turn(n + q + w, 1.62 * k * ((q === 'L') === (w === 'i') ? 1 : -1));
     const open = bays > 0.01 || side > 0.01; for (const c of within) c.visible = open; if (part.lids) part.lids.visible = !open; // nothing of the bays shows past the shut doors: a black sheet lies behind them
     cone.visible = now.cone > 0.02; cone.material.uniforms.uK.value = now.cone; cone.material.uniforms.uTime.value = time;
-    if (s.lost !== undefined || s.holes || dead) damage(s.lost ?? 0, s.holes, dead);
-    const wet = Math.max(now.loadL, now.loadR); mist.forEach((m, i) => { const k = i ? now.loadL : now.loadR; m.visible = k > 0.04; m.material.uniforms.uK.value = k; m.material.uniforms.uTime.value = time; });
+    if (s.lost !== undefined || s.holes || dead) damage(s.lost ?? 0, s.holes, dead); if (s.torn) rip(s.torn);
+    const wet = Math.max(now.loadL, now.loadR); mist.forEach((m, i) => { const k = torn & (i ? 1 : 2) ? 0 : i ? now.loadL : now.loadR; m.visible = k > 0.04; m.material.uniforms.uK.value = k; m.material.uniforms.uTime.value = time; });
     if (s.stores !== undefined) carry(s.stores, bays > 0.02, side > 0.02);
     g.updateMatrixWorld(); u.uJet.value.copy(g.matrixWorld).invert(); sun.value.copy(jetLight.sun).transformDirection(u.uJet.value);
     u.uSunBelow.value = clamp(0.12 - 1.5 * sun.value.y, 0.12, 1); u.uSunAbove.value = clamp(0.35 + 1.6 * sun.value.y, 0.12, 1); // is the sun below it, and above it?
@@ -245,6 +249,15 @@ export function jetView(arm = null) {
     u.uHoleN.value = n; u.uSoot.value.set(dead & 1 ? 1 : 0, dead & 2 ? 1 : 0);
     for (const [i, name] of PARTS.entries()) if (bits & (1 << i) && !(lost & (1 << i)) && part[name]) { const m = skinned(skin, u, true, STUMP[name.startsWith('stab') ? 's' + name[4] : name[0]]); own.push(m); part[name].traverse((c) => { if (c.isMesh) c.material = m; }); }
     lost |= bits;
+  }
+  // A wing is gone, 1 the left one, 2 the right one: a ragged stump stays
+  const ofWing = (q) => ['ail', 'flap', 'slat'].map((n) => part[n + q]).filter(Boolean);
+  function rip(bits) { if (torn === bits) return; torn = bits; if (!sore) damage(0, [0, 0, 0, 0], 4); u.uWing.value.set(bits & 1, bits & 2 ? 1 : 0, 0); for (const [i, q] of ['L', 'R'].entries()) if (bits & (1 << i)) for (const c of ofWing(q)) c.visible = false; }
+  // That wing by itself, to fall into the sea. Ask before set() is told that it is gone. side: 0 left, 1 right
+  function wing(side) {
+    if (torn & (1 << side) || !part.hull) return null; const k = side ? 1 : -1, w = new THREE.Group(), in_ = new THREE.Group(), m = skinned(skin, { ...u, uWing: { value: new THREE.Vector3(0, 0, k) }, uBurn: { value: new THREE.Vector2() } }, true), to = new THREE.Matrix4(); own.push(m); in_.position.set(-4.4 * k, -0.05, -2.6); w.add(in_); g.updateMatrixWorld(true); to.copy(g.matrixWorld).invert();
+    for (const p of [part.hull, ...ofWing(side ? 'R' : 'L')]) p.traverse((c) => { if (!c.isMesh || c.material.name !== 'skin' && c.material !== sore && !own.includes(c.material)) return; if (p === part.hull && c.material !== sore && c.material.name !== 'skin') return; const n = new THREE.Mesh(c.geometry, m); n.matrixAutoUpdate = false; n.matrix.multiplyMatrices(to, c.matrixWorld); in_.add(n); });
+    return { o: w, at: g.localToWorld(new THREE.Vector3(4.4 * k, 0.05, 2.6)) };
   }
   // A part as it was, to be thrown clear when it is shot off. Ask before set() is told that it is gone
   function shed(i) { const c = part[PARTS[i]]; if (!c || lost & (1 << i)) return null; const p = c.clone(); p.position.set(0, 0, 0); return { o: p, from: c }; }
@@ -261,5 +274,5 @@ export function jetView(arm = null) {
     if (stores && (side || racks.heat)) rack('heat')?.forEach((w, i, l) => { w.visible = side && i >= l.length - stores.heat; });
   }
   set({}, 0);
-  return { g, part, point, set, shed, details: { get visible() { return details[0].visible; }, set visible(v) { for (const d of details) d.visible = v; } }, dispose() { g.removeFromParent(); for (const m of own) m.dispose(); } };
+  return { g, part, point, set, shed, wing, details: { get visible() { return details[0].visible; }, set visible(v) { for (const d of details) d.visible = v; } }, dispose() { g.removeFromParent(); for (const m of own) m.dispose(); } };
 }

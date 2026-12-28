@@ -28,9 +28,21 @@ export function jetsWarm() {
   return [...a, ...jetArmsWarm()];
 }
 
+// A wing torn off in a collision turns over and over on its way down, on fire where it broke
+function wings(stage, o, q, d) {
+  const u = o.userData, torn = q.wo ?? 0, new_ = u.torn === undefined ? 0 : torn & ~u.torn; u.torn = torn; if (!new_) return; const fx = stage.effects;
+  for (const i of [0, 1]) { const w = new_ & (1 << i) && u.view.wing(i); if (!w) continue; const side = i ? 1 : -1, away = rand(9, 17) * side, p = w.at, v = [d[0] * q.v * 0.7 - d[2] * away, d[1] * q.v * 0.7 + rand(5, 12), d[2] * q.v * 0.7 + d[0] * away];
+    stage.debris.push({ o: stage.scene.add(w.o).children.at(-1), size: 1, big: true, burns: 7, tumble: [rand(1.2, 2), rand(0.3, 0.8) * side, rand(3.5, 5.5) * side], x: p.x, y: p.y, z: p.z, vx: v[0], vy: v[1], vz: v[2], h: q.h, p: q.p, r: q.r, t: 0 });
+    for (let n = 0; n < 40; n++) fx.emit('tracer', p.x + j(3), p.y + j(1), p.z + j(3), v[0] + j(60), v[1] + j(50), v[2] + j(60), rand(0.08, 0.24), rand(0.3, 0.9), 0, 1); for (let n = 0; n < 16; n++) fx.emit('soot', p.x + j(3), p.y + j(1.5), p.z + j(3), v[0] * 0.85 + j(12), v[1] * 0.85 + j(10), v[2] * 0.85 + j(12), rand(0.8, 2.2), rand(0.8, 2), 2, 0.55); }
+}
+// Two aircraft touch: a burst of sparks and scraps, and with a full hit one ball of fire for both
+export function jetClash(stage, e) {
+  const fx = stage.effects, n = e.f ? 70 : 34; fx.flash(e.x, e.y, e.z, e.f ? 9000 : 3600, 0.16, 0xffd9a0); stage.scatter(e, e.f ? 12 : 5, 1.1, { x: 0, y: 0.3, z: 0 }, e.f ? 46 : 26);
+  for (let i = 0; i < n; i++) fx.emit('tracer', e.x + j(2), e.y + j(2), e.z + j(2), j(120), j(90), j(120), rand(0.1, 0.3), rand(0.25, 0.8), 0, 1); for (let i = 0; i < n / 3; i++) fx.emit('soot', e.x + j(4), e.y + j(3), e.z + j(4), j(16), j(12), j(16), rand(1, 2.6), rand(1, 2.6), 2.2, 0.5);
+}
 // What has been shot off since the last look flies away from it, turning over, and falls into the sea
 function pieces(stage, o, q, d) {
-  const u = o.userData, lost = q.lo ?? 0, new_ = u.lost === undefined ? 0 : lost & ~u.lost; u.lost = lost; if (!new_) return; o.updateMatrixWorld();
+  wings(stage, o, q, d); const u = o.userData, lost = q.lo ?? 0, new_ = u.lost === undefined ? 0 : lost & ~u.lost; u.lost = lost; if (!new_) return; o.updateMatrixWorld();
   for (let i = 0; i < 8; i++) { const s = new_ & (1 << i) && u.view.shed(i); if (!s) continue; const p = s.from.getWorldPosition(v1), side = i % 2 ? 1 : -1, out = rand(6, 14) * side, fx = stage.effects;
     stage.debris.push({ o: stage.scene.add(s.o).children.at(-1), size: 1, x: p.x, y: p.y, z: p.z, vx: d[0] * q.v * 0.72 - d[2] * out, vy: d[1] * q.v * 0.72 + rand(3, 14), vz: d[2] * q.v * 0.72 + d[0] * out, h: q.h, p: q.p + rand(0, 3), t: 0 });
     for (let n = 0; n < 14; n++) fx.emit('tracer', p.x + j(1), p.y + j(1), p.z + j(1), d[0] * q.v * 0.7 + j(40), d[1] * q.v * 0.7 + j(40), d[2] * q.v * 0.7 + j(40), rand(0.08, 0.2), rand(0.2, 0.6), 0, 1); for (let n = 0; n < 5; n++) fx.emit('soot', p.x + j(1), p.y + j(1), p.z + j(1), d[0] * q.v * 0.6 + j(8), d[1] * q.v * 0.6 + j(8), d[2] * q.v * 0.6 + j(8), rand(0.5, 1.2), rand(0.6, 1.4), 2, 0.5); }
@@ -49,12 +61,12 @@ export function drawJet(stage, q, dt, seen) {
   // What the pilot asks of the control surfaces and nozzles. A little of how it really moves is mixed in, as that is smoother than the steps the snapshot comes in
   const [cp, cr, cy] = q.cs ?? [clamp(nod + q.pl * 0.35, -1, 1), roll, 0], [nl, nr] = q.nz ?? [cp, cp], mach = q.v / JET.mach, damp = 1 - 0.55 * ramp(250, 1000, q.y);
   pieces(stage, o, q, d);
-  u.view.set({ thr: q.fa ? 0 : q.th ?? 0.6, fire: q.fa ? 0 : q.bu * (0.35 + 0.65 * enginePower(q.y)), vecL: q.fa ? 0 : nl, vecR: q.fa ? 0 : nr, brake: q.ab ?? 0, dead: q.fa ? 3 : q.ed ?? 0, lost: q.lo ?? 0, holes: q.ho, cone: q.fa ? 0 : ramp(0.915, 0.985, mach) * (1 - ramp(1.0, 1.045, mach)) * damp,
+  u.view.set({ thr: q.fa ? 0 : q.th ?? 0.6, fire: q.fa ? 0 : q.bu * (0.35 + 0.65 * enginePower(q.y)), vecL: q.fa ? 0 : nl, vecR: q.fa ? 0 : nr, brake: q.ab ?? 0, dead: q.fa ? 3 : q.ed ?? 0, lost: q.lo ?? 0, torn: q.wo ?? 0, holes: q.ho, cone: q.fa ? 0 : ramp(0.915, 0.985, mach) * (1 - ramp(1.0, 1.045, mach)) * damp,
     bays: q.do === 1 ? 1 : 0, side: q.do === 2 ? 1 : 0, pitch: clamp(cp * 0.85 + nod * 0.3, -1, 1), roll: q.fa ? 0.6 : clamp(cr * 0.8 + roll * 0.3, -1, 1), yaw: q.fa ? 0.3 : cy, load: wet, loadL: wing(1), loadR: wing(-1), night: dark, ...(q.ld !== undefined && { stores: { kind: KINDS[q.ld], left: q.mw, heat: q.hm } }) }, dt);
   u.view.details.visible = far < 380; u.lamps.visible = !q.fa && !q.lo && !q.ed; // hurt, it goes dark
   if (!q.fa && q.bu > 0.25 && q.y < 160) shine(q.x - d[0] * 11, q.y - d[1] * 11, q.z - d[2] * 11, 0xff9a50, 34, 1.3 * q.bu * (0.85 + 0.3 * Math.random())); // its flames light the deck and the sea under it
   if (q.fa) { // it tumbles down in flames, and leaves a rope of black smoke
-    stage.plumes.lay(o, q.x, q.y, q.z, ...d, 'burnt'); o.rotation.z += (u.spin = (u.spin ?? 0) + dt * 4.2);
+    stage.plumes.lay(o, q.x, q.y, q.z, ...d, 'burnt'); o.rotation.z += (u.spin = (u.spin ?? 0) + dt * (q.wo === 2 ? -5.6 : q.wo ? 5.6 : 4.2)); // the side without a wing goes down first
     for (let n = dt * 110; Math.random() < n; n--) { const k = Math.random() * 0.03 * q.v; fx.emit('fire', q.x - d[0] * k + j(2), q.y - d[1] * k + j(1.5), q.z - d[2] * k + j(2), d[0] * q.v * 0.7 + j(5), d[1] * q.v * 0.7 + j(5), d[2] * q.v * 0.7 + j(5), rand(1.2, 3), rand(0.25, 0.5), 1.2, 0.95); }
     return;
   }
