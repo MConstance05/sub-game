@@ -1,6 +1,6 @@
 # Icons, HUD and menus
 
-- Thin blue-green lines, light and simple, one clear font. Little text. Real tactical displays are the model, but the owner found heavy, busy marks too much and very plain ones too basic: fine lines with one good idea. The pick for the reticle was "Fine corners".
+- Thin blue-green lines, light and simple, one clear font. Little text. Real tactical displays are the model, but the owner found heavy, busy marks too much and very plain ones too basic: fine lines with one good idea. The pick for the reticle was "Fine corners", for the depth meter "Fine line": no box, a dark halo behind lines and letters instead, one large number for what matters most, and names that are dim until they apply.
 - One solid health bar, no segments or dots. No leader lines. Detected enemies are a diamond only: no submarine icon, no outline.
 - An icon must be recognised at its real size without its label. Draw what the thing does or its one telling feature. Compare the whole row: same line weight, same size, same angle.
 - Players read "SLBM" and "Deep SLBM", never "nuke".
