@@ -63,7 +63,7 @@ export function createCarrierFx(stage) {
     // One of its missiles leaves: a flame, a jet of smoke behind it and a cloud that hangs round the box
     cvnShot(e) {
       const steep = e.w?.startsWith('essm'), sx = Math.sin(e.h), sz = -Math.cos(e.h), o = ship(e), m = o?.userData.aim?.(e.w, d.set(e.x + sx * 200, e.y + (steep ? 140 : 45), e.z + sz * 200).clone()), { x, y, z } = m ?? e, big = steep ? 1.3 : 1;
-      fx.flash(x, y + 1, z, steep ? 3600 : 2400, 0.3, 0xffd9a8); fx.emit('glow', x, y, z, 0, 0, 0, 11 * big, 0.09, 0.6, 1); stage.fireballs.ball(x - sx * 2, y, z - sz * 2, { size: 6 * big, life: 6, heat: 0.1, dark: 0.14, torn: 1.4, thick: 0.7, rise: 1.2, quick: 2.6 });
+      fx.flash(x, y + 1, z, steep ? 3600 : 2400, 0.3, 0xffd9a8); fx.emit('glow', x, y, z, 0, 0, 0, 11 * big, 0.09, 0.6, 1); if (o) { d.set(Math.sign(o.worldToLocal(v.set(x, y, z)).x || 1), 0, 0).transformDirection(o.matrixWorld); stage.fireballs.ball(x + d.x * 5 * big, y + 1.5, z + d.z * 5 * big, { size: 3 * big, life: 3.6, heat: 0.1, dark: 0.14, torn: 1.4, thick: 0.45, rise: 2.4, quick: 2.6 }); } // out over the sea: the edge of the deck would cut through it in a straight line
       for (let i = 0; i < 16; i++) { const q = up(8, 34); fx.emit('fire', x, y, z, -sx * q + r(5), r(4) - q * 0.25, -sz * q + r(5), up(0.5, 1.5), up(0.12, 0.35), 2, 0.95); }
       for (let i = 0; i < 46 * (stage.few ?? 1); i++) { const q = up(3, 24) * (i % 4 ? -1 : 0.7); fx.emit('mist', x + r(1.5), y + r(1.2), z + r(1.5), sx * q + r(7), r(4) + (q > 0 ? q * 0.5 : 0), sz * q + r(7), up(0.9, 2.4) * big, up(2.2, 5), 2.4, 0.42); }
     },
