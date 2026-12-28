@@ -110,7 +110,7 @@ export function createCarrier() {
     const own = { ...hits, uCut: { value: cut } }, o = new THREE.Group(), both = { side: THREE.DoubleSide }, steel = { vertexColors: true, roughness: 0.6, ...both };
     const mats = {
       hull: shipMaterial({ map: k.map, roughness: 0.6, ...both }, 'hull', own), steel: shipMaterial(steel, 'steel', own), deck: paintDeck(shipMaterial({ roughness: 0.9, ...both }, 'steel', own), k.deckMap, 'ship'),
-      glass: windows(shipMaterial({ color: 0x1c2529, roughness: 0.08, ...both }, 'steel', own), power), inner: shipMaterial({ vertexColors: true, roughness: 0.85, ...both }, 'holds', own), lamps: lit(shipMaterial(steel, 'steel', own), 1.6, power, 'lamps'), hangar: lit(shipMaterial(steel, 'steel', own), 0.3, power, 'hangar'),
+      glass: windows(shipMaterial({ color: 0x74868d, roughness: 0.06, metalness: 0.92, transparent: true, opacity: 0.42, depthWrite: false }, 'steel', own), power), inner: shipMaterial({ vertexColors: true, roughness: 0.85, ...both }, 'holds', own), lamps: lit(shipMaterial(steel, 'steel', own), 1.6, power, 'lamps'), hangar: lit(shipMaterial(steel, 'steel', own), 0.3, power, 'hangar'),
       panes: windows(shipMaterial({ color: 0x000000, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }, 'steel', own), power, true),
       stump: shipMaterial(steel, 'steel', { ...own, uStump: { value: 1 } }), hole: shipMaterial({ map: k.sheet, vertexColors: true, roughness: 0.7, ...both, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 'steel', own),
     };
