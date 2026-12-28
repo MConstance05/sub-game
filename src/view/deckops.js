@@ -7,11 +7,10 @@ import { throughWater } from './seabed.js';
 import { carrierFiles } from './carriermodel.js';
 import { jetView, jetReady } from './jetview.js';
 import { airModel } from './airmodels.js';
-import { createLamps } from './lamps.js';
 import { DECK, STAND, STRIP, CATS, SPOTS, stripAt } from '../sim/carrierplan.js';
 import { clamp, wrapAngle } from '../sim/constants.js';
 
-const j = (k) => (Math.random() - 0.5) * k, rand = (a, b) => a + Math.random() * (b - a), ease = (t) => t * t * (3 - 2 * t), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), e1 = new THREE.Euler(0, 0, 0, 'YXZ'), m1 = new THREE.Matrix4(), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), UP = new THREE.Vector3(0, 1, 0);
+const j = (k) => (Math.random() - 0.5) * k, rand = (a, b) => a + Math.random() * (b - a), ease = (t) => t * t * (3 - 2 * t), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), e1 = new THREE.Euler(0, 0, 0, 'YXZ'), m1 = new THREE.Matrix4(), Z = new THREE.Vector3(0, 0, 1);
 const HOOK = [0, -1.95, 6.7], NOSE = -5.4; // where the hook of a jet touches the deck, and its nose wheel
 let kit = null;
 function build() {
@@ -25,12 +24,12 @@ const copy = (o) => { const c = o.clone(); c.traverse((m) => { if (m.isMesh) m.m
 // The legs fold up into the body, the nose one forwards and the two others forwards as well. `down` and `hook` run from 0 to 1
 function legs(o) {
   const g = copy(kit.gear), h = copy(kit.hook), part = {}; g.traverse((c) => { if (c.name) part[c.name] = c; }); o.add(g, h);
-  const wheels = { down: 0, hook: 0, g, h, part, set(down, hook, bar, squat = 0) {
+  const wheels = { down: 0, hook: 0, g, h, part, set(down, hook, bar) {
     g.visible = down > 0.02; h.visible = hook > 0.02; const up = 1 - ease(clamp(down, 0, 1));
-    part.gear_nose.rotation.x = up * 1.75; part.gear_left.rotation.set(up * 1.35, 0, up * -0.35); part.gear_right.rotation.set(up * 1.35, 0, up * 0.35); for (const n of ['gear_nose', 'gear_left', 'gear_right']) { part[n].visible = up < 0.93; part[n].position.y = part[n].userData.y + squat; }
-    h.rotation.x = (1 - ease(clamp(hook, 0, 1))) * -0.42 + (hook > 0.02 ? 0 : 0); part.launchbar.rotation.x = bar ? 0 : -1.25;
+    part.gear_nose.rotation.x = up * 1.75; part.gear_left.rotation.set(up * 1.35, 0, up * -0.35); part.gear_right.rotation.set(up * 1.35, 0, up * 0.35); for (const n of ['gear_nose', 'gear_left', 'gear_right']) { part[n].visible = up < 0.93; }
+    h.rotation.x = (1 - ease(clamp(hook, 0, 1))) * -0.42; part.launchbar.rotation.x = bar ? 0 : -1.25;
   } };
-  for (const n of ['gear_nose', 'gear_left', 'gear_right']) part[n].userData = { y: part[n].position.y }; return wheels;
+  return wheels;
 }
 // Called for every jet that is drawn. Its legs are only made when it needs them for the first time
 export function wheels(o, q, dt) {
@@ -74,7 +73,7 @@ const YARD = [[12.2, 79, Math.PI], [12.2, 84.5, Math.PI], [12.2, 90, Math.PI]]; 
 function crew(o) { // everything here that belongs to one ship and lives as long as it does
   const g = new THREE.Group(), spots = SPOTS.map((s) => { const m = make(s.kind); m.position.set(s.x, DECK + STAND[s.kind], s.z); m.rotation.y = -s.h; m.visible = false; g.add(m); return m; });
   const tugs = YARD.map(([x, z, h]) => { const m = copy(kit.tug); m.rotation.order = 'YXZ'; g.add(m); return { o: m, x, z, h, v: 0, busy: null }; });
-  const ropes = [0, 1].map(() => { const m = new THREE.Mesh(kit.line, kit.rope); m.visible = false; g.add(m); return m; }), bar = new THREE.Mesh(kit.line, kit.rope); void bar;
+  const ropes = [0, 1].map(() => { const m = new THREE.Mesh(kit.line, kit.rope); m.visible = false; g.add(m); return m; });
   const cats = CATS.map((c) => ({ c, s: 0, going: false, steam: 0 })), across = [Math.cos(STRIP.hdg), Math.sin(STRIP.hdg)];
   const wires = STRIP.wires.map((s) => { const [x, z] = stripAt(s); return { a: [x - across[0] * 14.2, z - across[1] * 14.2], b: [x + across[0] * 14.2, z + across[1] * 14.2], mid: [x, z], pull: null }; });
   o.add(g); return { g, spots, tugs, ropes, cats, wires, sp: '' };
@@ -130,7 +129,7 @@ function arrest(o, D, on, dt) {
 // Tugs: one drives out to each jet that needs it, holds on to its nose wheel, and goes back to its place by the island
 function tractors(stage, o, D, on, dt, far) {
   const need = on.filter((a) => a.tg), show = far < 1200; for (const t of D.tugs) if (t.busy && !need.some((a) => a.i === t.busy)) { t.busy = null; t.on = false; }
-  for (const a of need) if (!D.tugs.some((t) => t.busy === a.i)) { const s = Math.sin(a.on.h), c = Math.cos(a.on.h), t = D.tugs.filter((e) => !e.busy).sort((p, r) => Math.hypot(p.x - a.on.x, p.z - a.on.z) - Math.hypot(r.x - a.on.x, r.z - a.on.z))[0]; if (!t) break; t.busy = a.i; t.on = a.v > 0.3 || Math.hypot(t.x - a.on.x, t.z - a.on.z) > 90; void s; void c; }
+  for (const a of need) if (!D.tugs.some((t) => t.busy === a.i)) { const t = D.tugs.filter((e) => !e.busy).sort((p, r) => Math.hypot(p.x - a.on.x, p.z - a.on.z) - Math.hypot(r.x - a.on.x, r.z - a.on.z))[0]; if (!t) break; t.busy = a.i; t.on = a.v > 0.3 || Math.hypot(t.x - a.on.x, t.z - a.on.z) > 90; }
   D.tugs.forEach((t, i) => {
     t.o.visible = show; const a = t.busy && need.find((e) => e.i === t.busy); let gx, gz, gh;
     if (a) { const ahead = a.ak === 2 ? 8.9 : 7.2; gh = a.on.h + Math.PI; gx = a.on.x + Math.sin(a.on.h) * ahead; gz = a.on.z - Math.cos(a.on.h) * ahead; t.y = a.on.y - STAND[a.ak === 2 ? 'jet' : 'heli']; if (t.on) { t.x = gx; t.z = gz; t.h = gh; } }

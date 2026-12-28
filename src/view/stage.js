@@ -29,6 +29,7 @@ import { createWhale, loadWhales, wetWhale, blow, crash, follow } from './whales
 import { loadAirModels } from './airmodels.js';
 import { loadJets, drawJet, drawJetShot, drawJetBomb, jetHit, jetMach } from './jets.js';
 import { createCarrier, loadCarrier } from './carrier.js';
+import { deckStart, drawDecks, onShip } from './deckops.js';
 import { loadCarrierFiles } from './carriermodel.js';
 import { PARTS as CARRIERPARTS } from '../sim/carrierplan.js';
 import { createWarship, loadWarship, warshipReady } from './warship.js';
@@ -617,12 +618,12 @@ export class Stage {
   }
   // A radar plane or a helicopter. The rotor wash whitens the sea under a low one, and one that is hit trails fire
   drawAircraft(q, dt, seen) {
-    const o = this.place('A' + q.i, q.ak ? createHeli : createPlane, q, seen), fx = this.effects, j = (k) => (Math.random() - 0.5) * k; o.visible = this.camera.position.y > -20 || q.y < 60;
+    const o = this.place('A' + q.i, q.ak ? createHeli : createPlane, q, seen), fx = this.effects, j = (k) => (Math.random() - 0.5) * k; o.visible = this.camera.position.y > -20 || q.y < 60; onShip(this, o, q);
     o.userData.animate(dt, q.cb ?? 0, q.y, !!q.fa, q.tl, q.hl, this.camera.position.distanceTo(o.position), q.rp ?? 1);
     if (q.fa) { for (let n = dt * 70; Math.random() < n; n--) { const s = q.ak ? 0.6 : 1.3; fx.emit('soot', q.x + j(3), q.y + j(2), q.z + j(3), j(3), 2, j(3), (2 + Math.random() * 2) * s, 5 + Math.random() * 3, 2.4, 0.8); if (Math.random() < 0.6) fx.emit('fire', q.x + j(3), q.y + 1, q.z + j(3), Math.sin(q.h) * q.v * 0.8 + j(3), j(3) - 4, -Math.cos(q.h) * q.v * 0.8 + j(3), (1.4 + Math.random() * 2) * s, 0.5, 1.3, 0.95); } return; }
     if (q.hu) for (let n = dt * (q.hu === 2 ? 34 : 12); Math.random() < n; n--) fx.emit(q.hu === 2 ? 'soot' : 'smoke', q.x + j(1), q.y + 1.6, q.z + j(1), j(2), 1.5, j(2), 0.8 + Math.random(), 2.5 + Math.random() * 2, 2.2, 0.5); // shot up
     if (!q.ak) { if (this.camera.position.y > 0) for (let n = dt * 30; Math.random() < n; n--) for (const e of o.userData.trails ?? []) { const w = (this.tmp17 ??= new THREE.Vector3()).copy(e).applyMatrix4(o.matrixWorld); fx.emit('mist', w.x, w.y, w.z, j(1), j(1), j(1), 0.7, 5, 1.2, 0.08); } return; }
-    if (q.y < 34 && !(q.rp < 1) && this.terrain.heightAt(q.x, q.z) < -1 && this.camera.position.distanceTo(o.position) < 1200) for (let n = dt * (110 + 420 * clamp(1 - q.y / 34, 0, 1)); Math.random() < n; n--) { // a ring of spray blown outwards
+    if (q.y < 34 && !(q.rp < 1) && q.dk === undefined && !o.userData.over && this.terrain.heightAt(q.x, q.z) < -1 && this.camera.position.distanceTo(o.position) < 1200) for (let n = dt * (110 + 420 * clamp(1 - q.y / 34, 0, 1)); Math.random() < n; n--) { // a ring of spray blown outwards
       const a = Math.random() * 6.28, r = 7 + Math.random() * 9, s = Math.sin(a), c = Math.cos(a), v = 9 + Math.random() * 10, low = clamp(1 - q.y / 34, 0, 1);
       if (Math.random() < 0.55) fx.emit('foam', q.x + s * r, 0.3, q.z + c * r, s * v, 0, c * v, 1.2 + Math.random() * 2, 1.4 + Math.random(), 1.4, 0.3 + 0.25 * low); else fx.emit('mist', q.x + s * r, 0.8, q.z + c * r, s * v, 1 + Math.random() * (2.5 + 3 * low), c * v, 1.2 + Math.random() * 2.2, 1.3 + Math.random(), 1.8, 0.16 + 0.16 * low);
     }
@@ -811,6 +812,7 @@ export class Stage {
       }
       for (const m of state.an ?? []) flyDart(this, m, dt, seen, 'anti');
       for (const m of state.sa ?? []) flyDart(this, m, dt, seen, m.big ? 'shield' : 'sam', m.big ? 3.2 : 1.9);
+      deckStart(this, state); drawDecks(this, state, dt);
       for (const q of state.ac ?? []) if (q.ak === 2) drawJet(this, q, dt, seen); else this.drawAircraft(q, dt, seen);
       for (const m of state.jm ?? []) drawJetShot(this, m, dt, seen);
       for (const b of state.jb ?? []) drawJetBomb(this, b, dt, seen);
