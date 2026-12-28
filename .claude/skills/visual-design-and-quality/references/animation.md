@@ -8,6 +8,7 @@ Mass shows in the timing. A submarine of 8,000 tons starts slowly, carries on, o
 - Pivots where the real hinge or shaft is. Parts stay within what the mechanism allows, and clear of what surrounds them.
 - Linked parts move together: cable with winch, flap with ram, wheels with speed, prop with shaft.
 - Living things have a wave through the body, a stiff front and a driving tail, glide between strokes, and lean into turns. Feet stay planted.
+- Large swimmers: about two seconds for one beat of a 6 m animal, faster and wider only when it speeds up. The head hardly moves, the side fins are held out like wings, the body curves and leans together in a turn and follows late. Jaw and gills move just enough to be alive.
 - Vary phase and timing between copies. No loop short enough to notice.
 - **Cause before effect.** Impact, debris, sound and smoke start in the frame of visible contact, never before. Test hits on the drawn shapes, not on generous circles, or delay the effect until they meet.
 - Things attached to a mover (lamps, fires, crew, foam, decals) follow its full pose, including list and pitch, and stay with their own half when it breaks.

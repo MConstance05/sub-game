@@ -14,7 +14,7 @@ One line for each lesson that would apply again. Newest facts win. How to add: S
 
 ### Finished too early
 - A new asset was shown while its parts were still blocks: carrier platforms, vehicles, dishes and masts (55, then 61, 64, 69, 79, 96), deck guns, anchors and boats of the destroyer (33, then 91). **Go part by part before showing it.**
-- Great white "like a blow-up toy", swordfish "horrible" (92, remade in 98): smooth skin, drawn-on features, no anatomy. The better fish of the same batch hid it. **Judge each item of a set by itself; hold back the weak ones.**
+- Great white "like a blow-up toy", swordfish "horrible" (92); the remade shark still "somewhat cartoonish" from the front, with a tail of "two blades" (98); rebuilt once more after that. Each round had been judged from its best side. **Judge each item of a set by itself, face to face and from behind, and hold back the weak ones.**
 - The least flattering angle was not looked at: the carrier's rectangular stern, nozzles seen from the front and above. **Find the worst angle yourself.**
 - Interiors that can be seen were plain white: weapon bays, hangar, cockpit, silos. **Look into every opening.**
 - Keep comparing with *all* references, and improve what looks wrong unasked, *before* it goes in.
