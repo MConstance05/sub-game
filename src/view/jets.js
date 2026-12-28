@@ -17,9 +17,11 @@ const ramp = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t *
 export const loadJets = () => loadJet();
 
 let jetLamps = null;
+// Its lights sit where their glass is, a little outside the wing tips so that they show from above and below, and at the tail
+const lampsOf = (view) => { const at = (n, out) => { const p = view.point[n].position; return [p.x + out, p.y, p.z]; }; return { left: at('tipL', -0.05), right: at('tipR', 0.05), tail: tipsOfModel(view.g).tail }; };
 function create() {
   if (!jetReady()) { const g = new THREE.Group(); g.rotation.order = 'YXZ'; return g; }
-  const view = jetView(hangJetArm), { g } = view; g.userData.view = view; g.userData.dispose = view.dispose; g.userData.tips = [{}, {}]; g.add((g.userData.lamps = createLamps((jetLamps ??= flyingLamps(tipsOfModel(g), [0, 1.25, 1.5], [0, -1.1, 0.5], -1.4))))); return g;
+  const view = jetView(hangJetArm), { g } = view; g.userData.view = view; g.userData.dispose = view.dispose; g.userData.tips = [{}, {}]; g.add((g.userData.lamps = createLamps((jetLamps ??= flyingLamps(lampsOf(view), [0, 1.25, 1.5], [0, -1.1, 0.5], -1.4))))); return g;
 }
 // One with everything showing, for the warm-up
 export function jetsWarm() {
@@ -63,7 +65,7 @@ export function drawJet(stage, q, dt, seen) {
   pieces(stage, o, q, d);
   u.view.set({ thr: q.fa ? 0 : q.th ?? 0.6, fire: q.fa ? 0 : q.bu * (0.35 + 0.65 * enginePower(q.y)), vecL: q.fa ? 0 : nl, vecR: q.fa ? 0 : nr, brake: q.ab ?? 0, dead: q.fa ? 3 : q.ed ?? 0, lost: q.lo ?? 0, torn: q.wo ?? 0, holes: q.ho, cone: q.fa ? 0 : ramp(0.915, 0.985, mach) * (1 - ramp(1.0, 1.045, mach)) * damp,
     bays: q.do === 1 ? 1 : 0, side: q.do === 2 ? 1 : 0, pitch: clamp(cp * 0.85 + nod * 0.3, -1, 1), roll: q.fa ? 0.6 : clamp(cr * 0.8 + roll * 0.3, -1, 1), yaw: q.fa ? 0.3 : cy, load: wet, loadL: wing(1), loadR: wing(-1), night: dark, ...(q.ld !== undefined && { stores: { kind: KINDS[q.ld], left: q.mw, heat: q.hm } }) }, dt);
-  u.view.details.visible = far < 380; u.lamps.visible = !q.fa && !q.lo && !q.ed; // hurt, it goes dark
+  u.view.details.visible = far < 380; u.lamps.visible = !q.fa && !q.lo && !q.ed && !q.wo; // hurt, it goes dark
   if (!q.fa && q.bu > 0.25 && q.y < 160) shine(q.x - d[0] * 11, q.y - d[1] * 11, q.z - d[2] * 11, 0xff9a50, 34, 1.3 * q.bu * (0.85 + 0.3 * Math.random())); // its flames light the deck and the sea under it
   if (q.fa) { // it tumbles down in flames, and leaves a rope of black smoke
     stage.plumes.lay(o, q.x, q.y, q.z, ...d, 'burnt'); o.rotation.z += (u.spin = (u.spin ?? 0) + dt * (q.wo === 2 ? -5.6 : q.wo ? 5.6 : 4.2)); // the side without a wing goes down first
