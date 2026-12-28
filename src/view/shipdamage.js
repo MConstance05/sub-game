@@ -90,23 +90,23 @@ let torn = null; const tornSteel = () => (torn ??= throughWater(new THREE.MeshSt
 export function breakable(g, hits, { half, wide, skin = null, fix = (h) => h, holed = () => {}, moved }) {
   const u = g.userData, fore = half(new THREE.Vector2(-999, 999)), bent = new THREE.Group(); let aft = null, shown = 0, cutAt = null;
   g.add(fore, bent); g.rotation.order = 'YXZ';
-  u.fore = fore;
+  u.fore = fore; u.hits = hits; u.cutAt = null; u.rims = [];
   u.damage = (q) => {
     const list = q.ht ?? [];
     hits.uBurning.value = q.fv ?? 0; hits.uRoll.value = q.r ?? 0; hits.uTrim.value = q.p ?? 0;
     hits.uLit.value = Math.min(FIRES, q.fs?.length ?? 0); q.fs?.slice(0, FIRES).forEach(([x, y, z, v, most, soot = 1], i) => { hits.uFires.value[i].set(x, y, z, 2.5 + 4.5 * most); hits.uHeat.value[i] = v; hits.uSoot.value[i] = soot; });
     const mark = list.length ? list.length * 1000 + list.at(-1)[2] : 0;
     if (mark !== shown) {
-      shown = mark; hits.uCount.value = Math.min(MOST, list.length); for (const o of bent.children) o.geometry.dispose(); bent.clear();
+      shown = mark; hits.uCount.value = Math.min(MOST, list.length); for (const o of bent.children) o.geometry.dispose(); bent.clear(); u.rims = [];
       list.slice(0, MOST).forEach((h, i) => {
         const [x, y, z, r, kind] = fix(h), low = kind === 0, X = low ? Math.sign(x || 1) * wide(z, y, Math.sign(x || 1)) : x;
         hits.uHits.value[i].set(X, y, z, r * (kind === 1 ? 1.25 : 1)); hits.uKinds.value[i] = kind;
-        const strips = tornPlate([X, y, z], r * (kind === 1 ? 1.25 : 1), kind, { skin, wide }); if (strips) bent.add(new THREE.Mesh(strips, tornSteel()));
+        const strips = tornPlate([X, y, z], r * (kind === 1 ? 1.25 : 1), kind, { skin, wide }); u.rims.push(strips?.userData.rim ?? []); if (strips) bent.add(new THREE.Mesh(strips, tornSteel()));
       });
       fore.userData.inner.visible = list.length > 0; holed(hits.uHits.value.slice(0, hits.uCount.value));
     }
     if (q.br !== undefined && !aft) { // its back is broken: from now on two parts, each turning about the keel at the break
-      cutAt = q.br; aft = half(new THREE.Vector2(cutAt, 999)); fore.userData.own.uCut.value.set(-999, cutAt); g.add(aft); moved(aft, cutAt); fore.userData.inner.visible = aft.userData.inner.visible = true;
+      cutAt = u.cutAt = q.br; aft = half(new THREE.Vector2(cutAt, 999)); fore.userData.own.uCut.value.set(-999, cutAt); g.add(aft); moved(aft, cutAt); fore.userData.inner.visible = aft.userData.inner.visible = true;
       const near = [...bent.children]; for (const m of near) (m.geometry.boundingSphere ?? (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere)).center.z > cutAt && aft.add(m);
     }
     if (aft) { // both broken ends sink lowest

@@ -56,6 +56,7 @@ import { shine, blink, settleNear, clearNear } from './nearlight.js';
 import { createBlaze, loadBlaze } from './blaze.js';
 import { createHeat } from './heat.js';
 import { meets } from './shipholes.js';
+import { footing, step, stand } from './footing.js';
 import { settleCarried } from './shiplight.js';
 import { settleShade } from './sunshade.js';
 
@@ -251,20 +252,20 @@ export class Stage {
   shipSuffers(o, q, dt) {
     const fx = this.effects, r = (k) => (Math.random() - 0.5) * k, v = (this.tmp10 ??= new THREE.Vector3()), L = o.userData.long, B = o.userData.wide, spots = (q.ht ?? []).filter((h) => h[4] > 0).slice(-3); o.updateMatrixWorld();
     if (o.userData.wideAt) { if (this.camera.position.y > -12) this.shipBurns(o, q, dt); } else if (q.fv > 0 && this.camera.position.y > -12) (spots.length ? spots : [[0, 14, -30 * L, 6], [4 * B, 14, 20 * L, 6]]).forEach((h, i) => {
-      const k = Math.min(1, (h[4] === 2 ? 0.4 : 0.8) * (0.4 + 0.75 * q.fv)), R = h[3] * 0.8; this.fireOn(o, `q${q.i}-${i}`, q, k, R, (v, a, c) => v.set(h[0] + a * R, Math.max(10, h[1]) + 0.6, h[2] + c * R * 1.4));
+      const k = Math.min(1, (h[4] === 2 ? 0.4 : 0.8) * (0.4 + 0.75 * q.fv)), R = h[3] * 0.8; this.fireOn(o, `q${q.i}-${h[0]},${h[2]}`, q, k, R, new THREE.Vector3(h[0], Math.min(10.5, Math.max(8, h[1])), h[2]));
     });
     const deep = q.y < -14, busy = q.lo ? (deep ? 1 : 0.7) : 0.15; if (q.y < -200 && q.v < 0.1 && this.floorAt?.(q.x, q.z) > q.y - 14) return;
     for (let n = dt * 90 * busy; Math.random() < n; n--) { v.set(r(24 * B), deep ? r(14) : -3 - Math.random() * 6, r(175 * L)).applyMatrix4(o.matrixWorld); fx.emit('bubble', v.x, Math.min(-0.5, v.y), v.z, r(2), 3 + Math.random() * 5, r(2), 0.5 + Math.random() * 1.6, 4 + Math.random() * 4, 0.7, 0.7); }
     if (q.lo && q.y < -4 && q.y > -70) for (let n = dt * 60; Math.random() < n; n--) { v.set(r(34 * B), 0, r(185 * L)).applyMatrix4(o.matrixWorld); fx.emit('foam', v.x, 0.3, v.z, r(3), 0, r(3), 3 + Math.random() * 6, 5 + Math.random() * 5, 1.5, 0.4); }
     if (q.lo && q.y > -30 && Math.random() < dt * 1.4) { v.set(r(20 * B), 8, r(170 * L)).applyMatrix4(o.matrixWorld); if (v.y < 3) fx.splash(v.x, v.z, 0.1 + Math.random() * 0.12); } // hatches blowing out
   }
-  // A fire on something that moves (blaze.js). place(v, a, c): where on it, a and c from -1 to 1 across the fire
-  fireOn(o, key, q, k, wide, place, tall = 1) {
-    const far = Math.hypot(o.position.x - this.camera.position.x, o.position.z - this.camera.position.z), speed = q.lo ? 0 : q.v ?? 0, v = (this.tmp12 ??= new THREE.Vector3());
-    this.blaze.burn(key, { k, wide, far, tall, v: [Math.sin(q.h) * speed, -Math.cos(q.h) * speed], dark: 0.55 + 0.45 * Math.min(1, k * 1.5), spot: (s) => {
-      const t = Math.random() * 6.283, d = Math.sqrt(Math.random()) * (0.75 + 0.25 * Math.sin(t * 3 + key.length + wide)), a = Math.cos(t) * d, c = Math.sin(t) * d, p = place(v, a, c), lx = p.x, ly = p.y, lz = p.z; s.dx = a; s.dz = c;
-      s.at = (f) => { v.set(lx, ly, lz).applyMatrix4((o.userData.partAt?.(lz) ?? o).matrixWorld); f.x = v.x; f.y = v.y; f.z = v.z; if (v.y < 0.2) f.t = 99; }; s.at(s); return s.y > 0.4;
-    } });
+  // A fire on something that moves (blaze.js). at: its middle, in the ship's own directions. Its flames stand on what is there (footing.js)
+  fireOn(o, key, q, k, wide, at, tall = 1) {
+    const far = Math.hypot(o.position.x - this.camera.position.x, o.position.z - this.camera.position.z), speed = q.lo ? 0 : q.v ?? 0, v = (this.tmp12 ??= new THREE.Vector3()), f = footing(o, key, at, wide, q, this.time), p = new THREE.Vector3();
+    const put = (h, s) => { if (!stand(o, h, v, s.n) || v.y < waveHeight(v.x, v.z, this.time) + 0.15) return false; s.x = v.x; s.y = v.y; s.z = v.z; return true; };
+    this.blaze.burn(key, { k, wide, far, tall, over: (f.ring ?? 0) * 0.55, v: [Math.sin(q.h) * speed, -Math.cos(q.h) * speed], dark: 0.55 + 0.45 * Math.min(1, k * 1.5),
+      foot: (s) => { const h = step(o, f, wide); s.n = new THREE.Vector3(); if (!h || !put(h, s) || s.n.y < -0.35) return false; s.d = h.d; s.at = (l) => { if (!put(h, l)) l.t = 99; }; return true; },
+      spot: (s) => { const h = step(o, f, wide); if (!h || !stand(o, h, v)) return false; p.copy(v); if (stand(o, f.seat, v)) p.lerp(v, Math.random() * 0.6); if (h.rim) p.lerp(v.copy(at).applyMatrix4((o.userData.partAt?.(at.z) ?? o).matrixWorld), Math.random() * 0.7); if (p.y < 0.4) return false; s.x = p.x; s.y = p.y; s.z = p.z; return true; } });
   }
   // Fires on the destroyer, each as big as the host says, and thin smoke and sparks from parts that are hurt but not burning
   shipBurns(o, q, dt) {
@@ -272,7 +273,7 @@ export class Stage {
     const out = (x, y, z, sure = false) => { // the open air nearest to a place inside: through the side when it is close to one, or up through the roof
       const past = o.userData.past?.(x, y, z); if (past) return v.set(...past); const w = wide(z, y, Math.sign(x) || 1); if (w > 1 && Math.abs(x) > w * 0.45 && (sure ? Math.abs(x) > w * 0.6 : Math.random() < 0.6)) return v.set(Math.sign(x) * (w + 0.3), y + r(1.5), z); const roof = o.userData.skin && meets(o.userData.skin, [x, y, z], [0, 1, 0], 16, q.tn ?? 0); return v.set(x, roof ? roof.p.y + 0.1 : y, z);
     };
-    (q.fs ?? []).forEach(([x, y, z, k], i) => { if (!k) return; const R = (1.1 + 2.7 * k) * (q.cl ? 1.7 : 1); this.fireOn(o, `q${q.i}-${i}`, q, k, R, (v, a, c) => (y < DECK - 1 && Math.abs(x) > wide(z, y, Math.sign(x) || 1) * 0.6 && q.cl ? out(x, y + a * R * 0.45, z + c * R * 0.8, true) : out(x + a * R, y + r(R * 0.5), z + c * R * 1.6, true))); });
+    for (const [x, y, z, k] of q.fs ?? []) if (k) this.fireOn(o, `q${q.i}-${x},${y},${z}`, q, k, (1.1 + 2.7 * k) * (q.cl ? 1.7 : 1), new THREE.Vector3(x, y, z));
     if (q.pt && !q.lo) for (let i = 0; i < q.pt.length; i++) {
       const all = q.cl ? CARRIERPARTS : SPOTS, h = +q.pt[i]; if (h > 5 || all[i][2] < 5) continue; const [, x, y, z, a, , c] = all[i], bad = (6 - h) / 6;
       for (let n = dt * 5 * bad; Math.random() < n; n--) { out(x + r(a), y, z + r(c)).applyMatrix4(o.matrixWorld); if (v.y > 0.5) fx.emit('smoke', v.x, v.y + 0.5, v.z, 2.6 + r(1), 1.8 + Math.random() * 1.6, 1.1 + r(1), 0.6 + Math.random() * 1.1, 3 + Math.random() * 3, 2.2, 0.10 + 0.22 * bad); }
