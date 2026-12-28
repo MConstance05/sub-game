@@ -6,6 +6,7 @@ import { CLOSINGS, CLOSING_GLSL, closingUniforms } from './closingsea.js';
 import { RISING_GLSL, risingUniforms } from './risingsea.js';
 import { nearUniforms, carriedUniforms, shadeUniforms, NEAR_GLSL } from './nearshader.js';
 import { mirrorUniforms, MIRROR_GLSL } from './mirrorshader.js';
+import { seaLightUniforms, SHAFT_GLSL } from './sealightshader.js';
 import { waveUniforms, swellAt, GREAT, SWELL_GLSL, CREST_GLSL } from './waves.js';
 export { GREAT, GREAT_GLSL, SWELL_GLSL, AFLOAT_GLSL, seaUniforms, greatAt, startGreat, startTide, clearWaves, moveWaves, drawWaves, warmWaves, useTerrain, waves, rolling, crestOf, wayOf, landfalls } from './waves.js'; // take them from here: the two files need each other, and this one has to come first
 
@@ -48,6 +49,21 @@ export const SURFACE_GLSL = /* glsl */ `uniform float uTime; ${SWELL_GLSL} ${DEE
     for (int i = 0; i < DEEPS; i++) { if (i >= uDeeps) break; vec4 M = uMounds[i], S = uShocks[i], T = uTorn[i]; float r = distance(p, M.xy), q = r / M.w; w.y += M.z * exp(-pow(abs(q), 3.0)) + shock(r, S.z, S.w).x + shock(r, S.z, T.x).x * T.y; }
     return w;
   }`;
+const slope = WAVES.map((w) => `{ ${phase(w)} float k = ${f(w.a)} * (1.0 - smoothstep(${f(w.len * 14)}, ${f(w.len * 60)}, dist)); g += vec2(${f(w.x)}, ${f(w.z)}) * k * cos(q) * (1.0 + 0.45 * sin(q)); crest += k * sin(q); }`).join('\n');
+const CHOP_GLSL = /* glsl */ `vec2 chop(vec2 p, float size, float turn, float speed) {
+        float c = cos(turn), s = sin(turn); mat2 m = mat2(c, -s, s, c);
+        return ((texture2D(uRipple, (m * p) / size - vec2(uTime * speed / size, 0.0)).xy - 0.502) * 3.5) * m;
+      }`;
+// The slopes of the sea at p for the light that goes in there (sealight.js): the same waves, ripples, blast waves and swirls over submarines that the sea is drawn with
+export const SLOPE_GLSL = /* glsl */ `${SWELL_GLSL} ${CLOSING_GLSL} ${RISING_GLSL} ${CHOP_GLSL}
+  vec2 slopesAt(vec2 p, out float crest) {
+    vec2 g = vec2(0.0); crest = 0.0; const float dist = 0.0; ${slope}
+    if (uWaves > 0) { float t = uSeaSpan.z; vec4 M = swell(p), a = swell(p + vec2(t, 0.0)), b = swell(p - vec2(t, 0.0)), c = swell(p + vec2(0.0, t)), d = swell(p - vec2(0.0, t)); g *= 1.0 + 1.2 * clamp(M.w, 0.0, 1.0); g += vec2(a.x - b.x, c.x - d.x) / max(vec2(2.0 * t + a.y - b.y, 2.0 * t + c.z - d.z), 0.4 * t); crest += 1.1 * clamp(M.w, 0.0, 1.2); }
+    if (uClosings > 0) { float h = closing(p); g += vec2(closing(p + vec2(0.7, 0.0)) - h, closing(p + vec2(0.0, 0.7)) - h) / 0.7; }
+    if (uRisings > 0) { float h = rising(p); g += vec2(rising(p + vec2(0.7, 0.0)) - h, rising(p + vec2(0.0, 0.7)) - h) / 0.7; } if (uRings > 0) g += ringing(p).yz;
+    float gust = 0.65 + 0.7 * texture2D(uNoise, p / 1100.0 + uTime * 0.0012).r;
+    return g * 1.15 + (chop(p, 13.0, 0.35, 1.5) * 0.13 + chop(p, 41.0, 0.75, 2.6) * 0.11 + chop(p, 137.0, 0.1, 4.6) * 0.07) * gust;
+  }`;
 let sea = null; // the ocean, which needs a closer net while the great wave runs
 export const closeNet = (on) => { if (sea) sea.geometry = on ? sea.userData.fine() : sea.userData.plain; };
 
@@ -71,6 +87,7 @@ export const shared = {
   uLampDir: { value: new THREE.Vector3(0, 0, -1) },
   ...waveUniforms, // the waves from nuclear blasts
   ...nearUniforms(), // light from fires, flashes and lamps (nearlight.js)
+  ...seaLightUniforms(), // the light under water (sealight.js)
   ...mirrorUniforms(), // the ships mirrored in the sea (mirror.js)
   ...shadeUniforms(), // the shadows on a carrier (sunshade.js)
   ...carriedUniforms(), // and from the lamps of a carrier (shiplight.js)
@@ -224,7 +241,7 @@ export const SEEN = /* glsl */ `
     return max(max(exp(-pow(dot(a, a) / (uSee * uSee), 1.5)) * below(w.y), uFlare.w * exp(-dot(b, b) / (uReach * uReach))), lamp(w));
   }
 `;
-export const MURK = SEEN + /* glsl */ `
+export const MURK = SEEN + SHAFT_GLSL + /* glsl */ `
   vec3 murk(vec3 col, vec3 w, vec3 water) {
     vec3 r = w - cameraPosition; float len = max(length(r), 0.01); r /= len;
     float s = seen(w); vec3 q = cameraPosition + r * clamp(dot(uEye - cameraPosition, r), 0.0, len) - uEye; float h = dot(q, q) / (uSee * uSee);
@@ -232,7 +249,8 @@ export const MURK = SEEN + /* glsl */ `
     float glow = max(exp(-h * 3.4) * 0.6, 0.9 * smoothstep(0.3, 1.0, daylight(uEye.y)));
     glow *= below(uEye.y + r.y * min(len, 260.0)); // but the water below is as dark as it is deep
     float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5; // hides banding in the dark
-    return col * s + water * (1.0 - s) * glow + grain / 200.0;
+    vec3 shown = col * s + water * (1.0 - s) * glow; if (uShaftHue.g > 0.0) shown = max(shown + uShaftHue * shafts(len), 0.0);
+    return shown + grain / 200.0;
   }`;
 
 export function createSky() {
@@ -301,7 +319,6 @@ export function createOcean() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
   };
   const geo = net(120, 160, (r) => 2.5 * r + 9000 * (r / 120) ** 5);
-  const slope = WAVES.map((w) => `{ ${phase(w)} float k = ${f(w.a)} * (1.0 - smoothstep(${f(w.len * 14)}, ${f(w.len * 60)}, dist)); g += vec2(${f(w.x)}, ${f(w.z)}) * k * cos(q) * (1.0 + 0.45 * sin(q)); crest += k * sin(q); }`).join('\n');
   const mat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide, transparent: true, fog: false, uniforms: shared,
     vertexShader: /* glsl */ `
@@ -326,10 +343,7 @@ export function createOcean() {
       // Lanes of foam that run straight out from a blast. Laid out by the metre they would slide round the ring as it grows
       float lane(float a, float r, float y) { float k = log2(max(r, 2.0) / 100.0), l = floor(k), f = smoothstep(0.1, 0.9, k - l), n = 6.98 * exp2(l); a /= 6.2832; vec2 da = vec2(dFdx(a), dFdy(a)); da -= floor(da + 0.5); vec2 gx = vec2(da.x * n, dFdx(y)), gy = vec2(da.y * n, dFdy(y)), two = vec2(2.0, 1.0); // its own slopes, or a line shows where the lanes split
         return (mix(textureGrad(uNoise, vec2(a * floor(n + 0.5) + l * 0.37, y), gx, gy).r, textureGrad(uNoise, vec2(a * floor(n * 2.0 + 0.5) + (l + 1.0) * 0.37, y), gx * two, gy * two).r, f) - 0.5) / sqrt(f * f + (1.0 - f) * (1.0 - f)) + 0.5; }
-      vec2 chop(vec2 p, float size, float turn, float speed) {
-        float c = cos(turn), s = sin(turn); mat2 m = mat2(c, -s, s, c);
-        return ((texture2D(uRipple, (m * p) / size - vec2(uTime * speed / size, 0.0)).xy - 0.502) * 3.5) * m;
-      }
+      ${CHOP_GLSL}
       void main() {
         if (uUnder > 0.5 && seen(vW) < 0.004) { gl_FragColor = vec4(murk(vec3(0.0), vW, uFog), 1.0); return; } // lost in the dark
         vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 v = toCam / dist;
@@ -497,52 +511,4 @@ export function createSnow() {
   m.frustumCulled = false;
   m.renderOrder = 8;
   return m;
-}
-
-// Shafts of sunlight, visible in the upper part of the sea
-export function createShafts() {
-  const g = new THREE.Group();
-  const geo = new THREE.PlaneGeometry(1, 1);
-  geo.translate(0, -0.5, 0);
-  const mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    uniforms: { ...shared, uStrength: { value: 0 } },
-    vertexShader: /* glsl */ `varying vec2 vUv; varying float vD, vS; varying vec3 vP;
-      void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vS = modelMatrix[3].x * 0.31 + modelMatrix[3].z * 0.17;
-      vec4 m = viewMatrix * w; vD = -m.z; gl_Position = projectionMatrix * m; }`,
-    fragmentShader: /* glsl */ `varying vec2 vUv; varying float vD, vS; varying vec3 vP; uniform float uTime, uStrength; ${SEEN}
-      void main() {
-        float x = abs(vUv.x - 0.5) * 2.0;
-        float a = pow(1.0 - x, 2.0) * smoothstep(0.0, 0.7, vUv.y) * (0.55 + 0.45 * sin(uTime * 0.5 + vS));
-        a *= smoothstep(15.0, 70.0, vD) * smoothstep(420.0, 150.0, vD);
-        gl_FragColor = vec4(vec3(0.55, 0.85, 0.9) * a * uStrength * seen(vP), 1.0);
-      }`,
-  });
-  const span = 520;
-  for (let i = 0; i < 26; i++) {
-    const m = new THREE.Mesh(geo, mat);
-    m.userData.at = [Math.random() * span, Math.random() * span];
-    m.scale.set(7 + Math.random() * 20, 130 + Math.random() * 90, 1);
-    m.frustumCulled = false;
-    m.renderOrder = 7;
-    g.add(m);
-  }
-  const lean = new THREE.Quaternion(), slant = new THREE.Vector3();
-  const spin = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
-  g.userData.update = (cam) => {
-    const s = cam.y < 0 ? 0.2 * shared.uLight.value ** 1.5 : 0;
-    mat.uniforms.uStrength.value = s;
-    g.visible = s > 0.002;
-    if (!g.visible) return;
-    lean.setFromUnitVectors(Y, slant.set(SUN.x * 0.5, 1, SUN.z * 0.5).normalize());
-    for (const m of g.children) {
-      const [ax, az] = m.userData.at;
-      const x = cam.x + ((((ax - cam.x) % span) + span) % span) - span / 2;
-      const z = cam.z + ((((az - cam.z) % span) + span) % span) - span / 2;
-      m.position.set(x, 0, z);
-      spin.setFromAxisAngle(Y, Math.atan2(cam.x - x, cam.z - z));
-      m.quaternion.copy(lean).multiply(spin);
-    }
-  };
-  return g;
 }

@@ -54,13 +54,7 @@ function skin(pose, dark, pale) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime, uDark, uPale; uniform vec3 uSun; uniform sampler2D uNormals;')
       // No two are marked alike: the pale parts of one are bright, those of another nearly as dark as its back
       .replace('#include <map_fragment>', '#include <map_fragment>\nfloat white = smoothstep(0.10, 0.42, diffuseColor.g); diffuseColor.rgb *= mix(uDark, uPale, white);')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = uUnder > 0.5 ? roughness + 0.12 : mix(0.24, roughness, smoothstep(0.0, -1.0, vSeaPos.y));') // it shines when it is wet and in the air
-      .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
-        if (vSeaPos.y < 0.0 && vSeaPos.y > -90.0) { // light rippling down through the surface onto its back
-          vec3 up = inverseTransformDirection(normal, viewMatrix); vec2 cp = vSeaPos.xz + vSeaPos.y * uSun.xz / uSun.y;
-          float c1 = texture2D(uNormals, cp / 21.0 + uTime * 0.016).b, c2 = texture2D(uNormals, cp.yx / 17.0 - uTime * 0.02).b, ca = pow(max(0.0, 1.0 - abs(c1 - c2) * 1.7), 9.0);
-          reflectedLight.directDiffuse += (diffuseColor.rgb + 0.02) * ca * 2.1 * exp(vSeaPos.y * 0.035) * smoothstep(-0.1, 0.8, up.y) * vec3(0.7, 1.0, 0.95);
-        }`);
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = uUnder > 0.5 ? roughness + 0.12 : mix(0.24, roughness, smoothstep(0.0, -1.0, vSeaPos.y));') // it shines when it is wet and in the air;
   };
   mat.customProgramCacheKey = () => 'whale'; return mat;
 }

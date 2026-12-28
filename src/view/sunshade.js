@@ -48,7 +48,22 @@ export function settleShade(renderer, objects, under, q = 'high') {
     if (s.far < 1000) for (const g of objects) if (g !== s.o && g.visible && g.position.distanceToSquared(s.o.position) < 40000) { at.copy(g.position).applyMatrix4(back); if (at.x > BOX[0].x && at.x < BOX[1].x && at.z > BOX[0].z && at.z < BOX[1].z && at.y > 8 && at.y < BOX[1].y) { g.updateMatrixWorld(); guests.push(g); } }
     draw(renderer, s, guests);
   }
-  shared.uShade.value.multiplyMatrices(fit, back.copy(s.o.matrixWorld).invert()); shared.uShadeOn.value = Math.min(1, (FAR - s.far) / 500);
+  shared.uShadeMap.value = target.depthTexture; shared.uShadeStep.value.set(1 / target.width, 1 / target.height); shared.uShade.value.multiplyMatrices(fit, back.copy(s.o.matrixWorld).invert()); shared.uShadeOn.value = Math.min(1, (FAR - s.far) / 500);
+}
+// Under water the light comes in bent (sealight.js), and the shadows are those of the boat one looks at and of what is round it: its sail on its back, its fins, the whole of it on the sea floor
+// and through the shafts of light. The same picture and the same look-up serve for it, since a camera under water sees no carrier's deck
+const AROUND = 78; let below = null; const fitBelow = new THREE.Matrix4();
+const whole = (o) => { const u = o.userData; if (u.whale) return false; const d = u.damage; return !(d && typeof d === 'object' && ((d.uCut?.value.x ?? -99) > -90 || (d.uCut?.value.y ?? 99) < 90 || d.uCrush?.value > 0)); }; // what bends or breaks in its shader would not fit its own shadow
+export function shadeBelow(renderer, bent, objects, ground, strong) {
+  if (strong <= 0.03) return; const e = shared.uEye.value, n = quality === 'low' ? 1024 : 2048;
+  if (below?.width !== n) { below?.depthTexture.dispose(); below?.dispose(); const d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; below = new THREE.WebGLRenderTarget(n, n, { depthTexture: d, generateMipmaps: false }); }
+  Z.copy(bent); X.set(0, 0, 1).addScaledVector(Z, -Z.z).normalize(); Y.crossVectors(Z, X); view.makeBasis(X, Y, Z); const dot = (AROUND * 2) / n; // in whole dots, so that its edges do not crawl as the boat moves
+  at.set(Math.round(e.dot(X) / dot) * dot, Math.round(e.dot(Y) / dot) * dot, e.dot(Z)); Object.assign(cam, { left: -AROUND, right: AROUND, bottom: -AROUND, top: AROUND, near: 1, far: 460 }); cam.updateProjectionMatrix();
+  cam.matrixWorld.copy(view).setPosition(at.x * X.x + at.y * Y.x + (at.z + 130) * Z.x, at.x * X.y + at.y * Y.y + (at.z + 130) * Z.y, at.x * X.z + at.y * Y.z + (at.z + 130) * Z.z); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); fitBelow.multiplyMatrices(HALF, cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+  const list = [ground]; for (const o of objects) if (o.visible && whole(o) && o.position.distanceToSquared(e) < 40000) { o.updateMatrixWorld(); list.push(o); }
+  scene.children = list; for (const g of list) g.traverseVisible((m) => { if (solid(m)) m.layers.enable(LAYER); });
+  gone.value = none.value; const was = renderer.getRenderTarget(), clear = renderer.autoClear; renderer.autoClear = true; scene.overrideMaterial = caster ??= material(); renderer.setRenderTarget(below); renderer.render(scene, cam); renderer.setRenderTarget(was); renderer.autoClear = clear; scene.children = [];
+  shared.uShadeMap.value = below.depthTexture; shared.uShadeStep.value.set(1.6 / n, 1.6 / n); shared.uShade.value.copy(fitBelow); shared.uShadeOn.value = Math.min(1, strong * 6);
 }
 // While loading: its programs, for things that stand alone and for rows of the same thing
 export function warmShade(renderer) {

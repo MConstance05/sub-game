@@ -4,13 +4,14 @@ import { WORLD } from '../sim/constants.js';
 import { noise2 } from '../sim/noise.js';
 import { shared, MURK } from './water.js';
 import { NEAR_GLSL, CARRIED_GLSL, SHADE_GLSL } from './nearshader.js';
+import { SEA_SUN_GLSL } from './sealightshader.js';
 
 const LIT_NEAR = '\nif (uNear > 0 && uUnder < 0.5) reflectedLight.directDiffuse += diffuseColor.rgb * nearLight(vSeaPos, transformDirectionByInverseViewMatrix(normal, viewMatrix)); // fires, flashes and lamps (nearlight.js)', LIT_CARRIED = '\nif (uCarried > 0 && uUnder < 0.5) reflectedLight.directDiffuse += diffuseColor.rgb * carriedLight(vSeaPos, transformDirectionByInverseViewMatrix(normal, viewMatrix)); // the lamps of a carrier (shiplight.js)';
 
 // Close to an explosion its light is hundreds of times that of the sun, and all became flat white: it stops at a few times the sun
 const BLAST = 'getPointLightInfo( pointLight, geometryPosition, directLight );', FEW = '\n\t\tdirectLight.color /= 1.0 + max( directLight.color.r, directLight.color.g ) / 14.0;';
-// The light of the sun, held back where a carrier stands in its way
-const SUNLIT = 'getDirectionalLightInfo( directionalLight, directLight );', SHADED = THREE.ShaderChunk.lights_fragment_begin.replace(BLAST, BLAST + FEW).replace(SUNLIT, SUNLIT + '\n\t\tdirectLight.color *= sunShade( vSeaPos, transformDirectionByInverseViewMatrix( normal, viewMatrix ) );');
+// The light of the sun, held back where something stands in its way, and under water bent, coloured and gathered by the waves (sealight.js)
+const SUNLIT = 'getDirectionalLightInfo( directionalLight, directLight );', SHADED = THREE.ShaderChunk.lights_fragment_begin.replace(BLAST, BLAST + FEW).replace(SUNLIT, SUNLIT + '\n\t\tseaSun( directLight, vSeaPos, transformDirectionByInverseViewMatrix( normal, viewMatrix ) );');
 
 // Tints anything below the waterline when it is seen from above, as if through water
 export const SEEN_THROUGH_WATER = /* glsl */ `
@@ -23,7 +24,7 @@ export const SEEN_THROUGH_WATER = /* glsl */ `
   #define OWN_LIGHT 0.05
   #endif
   // How bright things stay with no daylight left: rock almost nothing, a hull just enough to steer by
-  if (uUnder > 0.5) gl_FragColor.rgb = murk(gl_FragColor.rgb * mix(OWN_LIGHT, 1.0, max(pow(daylight(uEye.y), 0.6), lamp(vSeaPos))) * (1.0 + lamp(vSeaPos) * vec3(4.4, 1.9, 1.3)), vSeaPos, uFog);`;
+  if (uUnder > 0.5) gl_FragColor.rgb = murk(dimmed(gl_FragColor.rgb, distance(vSeaPos, cameraPosition)) * mix(OWN_LIGHT, 1.0, max(pow(daylight(uEye.y), 0.6), lamp(vSeaPos))) * (1.0 + lamp(vSeaPos) * vec3(4.4, 1.9, 1.3)), vSeaPos, uFog);`;
 
 // Land as it is drawn: the simulation's smooth hills broken up into ridges and gullies. Only well above
 // the water, where no boat can touch it.
@@ -45,7 +46,7 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; varying vec3 vSeaN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSeaPos = position; vSeaN = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; varying vec3 vSeaN; uniform sampler2D uNormals, uNoise; uniform float uTime, uUnder; uniform vec3 uSun, uFog, uGlow, uSunAt;' + MURK + NEAR_GLSL)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; varying vec3 vSeaN; uniform sampler2D uNormals, uNoise; uniform float uTime, uUnder; uniform vec3 uSun, uFog, uGlow, uSunAt;' + MURK + NEAR_GLSL + SHADE_GLSL + SEA_SUN_GLSL)
       .replace('#include <clipping_planes_fragment>', 'if (uUnder > 0.5 && seen(vSeaPos) < 0.004) { gl_FragColor = vec4(murk(vec3(0.0), vSeaPos, uFog), 1.0); return; } // lost in the dark: most of the floor, so skip the work')
       .replace('#include <color_fragment>', /* glsl */ `
         vec3 wp = vSeaPos; vec3 wn = normalize(vSeaN);
@@ -84,13 +85,7 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
         float h0 = H(vec2(0.0)); vec2 dh = vec2(H(vec2(1.2, 0.0)), H(vec2(0.0, 1.2))) - h0;
         normal = normalize(normal - mat3(viewMatrix) * vec3(dh.x, 0.0, dh.y) * (0.45 + steep * 0.35) * smoothstep(2200.0, 200.0, length(vViewPosition)));
         normal = normalize(normal + mat3(viewMatrix) * vec3(b.x, 0.0, b.y) * (0.55 + steep * 0.5) * bk);`)
-      .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
-        if (wp.y < 0.0) { // light rippling through the surface
-          vec2 cp = wp.xz + wp.y * uSun.xz / uSun.y;
-          float c1 = texture2D(uNormals, cp / 34.0 + uTime * 0.012).b, c2 = texture2D(uNormals, cp.yx / 27.0 - uTime * 0.015).b;
-          float ca = pow(1.0 - abs(c1 - c2) * 1.7, 9.0);
-          reflectedLight.directDiffuse += diffuseColor.rgb * ca * 1.25 * exp(wp.y * 0.018) * max(wn.y, 0.0) * vec3(0.7, 1.0, 0.95);
-        }` + LIT_NEAR)
+      .replace('#include <lights_fragment_begin>', SHADED).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>` + LIT_NEAR)
       .replace('#include <fog_fragment>', SEEN_THROUGH_WATER);
   };
 
@@ -160,7 +155,7 @@ function throughWater(mat) {
     Object.assign(s.uniforms, shared);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvec4 seaP = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nseaP = instanceMatrix * seaP;\n#endif\nvSeaPos = (modelMatrix * seaP).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; uniform float uUnder; uniform vec3 uFog, uGlow, uSunAt;' + MURK + NEAR_GLSL + CARRIED_GLSL + SHADE_GLSL)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; uniform float uUnder; uniform vec3 uFog, uGlow, uSunAt;' + MURK + NEAR_GLSL + CARRIED_GLSL + SHADE_GLSL + SEA_SUN_GLSL)
       .replace('#include <lights_fragment_begin>', SHADED)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + LIT_NEAR + LIT_CARRIED)
       .replace('#include <fog_fragment>', SEEN_THROUGH_WATER);
