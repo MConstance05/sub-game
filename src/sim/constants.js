@@ -101,6 +101,8 @@ export const MISSILE = {
   minRange: 350, maxRange: 3600, speed: 200, blast: 85, damage: 62, // two direct hits sink an undamaged boat
   // Fired at a spot, it looks for a boat by itself over the last `seek` metres, as far off as a Tomahawk would see it. It turns and tips by up to `turn` a second
   seek: 900, turn: 0.9,
+  // It goes no deeper than `full` metres. A boat down to there takes all of the blast, one further down less, and from `deepest` on nothing
+  full: 60, deepest: 80,
 };
 // The hypersonic missile, in the same hatches (hyper.js). Aimed ahead of its target and then never turned again. minRange: it needs that much room to
 // climb and tip over; there is no greatest range. push: how fast it gathers speed, top: the fastest it gets, about five times the speed of sound,
@@ -465,7 +467,7 @@ export const PRACTICE = {
   nuke: { from: 60, near: 620, far: 1300, slow: 16, clear: 480 }, // nuclear torpedoes: from when on, how far off and how slow their target has to be, and how far they stay from their own
   dodge: { chance: 0.55, from: 4.5, to: 2.5, hold: 5 }, // how often they throw a hard turn at a torpedo, how many seconds before it hits, and for how long
   // Missiles: they have to come up to launch, as you do, which gives them away
-  raid: { between: 25, near: 500, depth: 24, give: 45, scatter: 85, hyper: 0.4, tight: 45 }, // hyper: how often a missile attack from far enough off is with hypersonics, and tight: their scatter
+  raid: { reach: 70, between: 25, near: 500, depth: 24, give: 45, scatter: 85, hyper: 0.4, tight: 45 }, // reach: how deep a target may be for a cruise missile, hyper: how often a missile attack from far enough off is with hypersonics, and tight: their scatter
   duck: [0.8, 3], // how long before they turn away from a hypersonic missile
   antiDelay: [1.2, 3], antiRise: 100, // they take a moment to react to a missile, and only come up for it from this depth
   air: { from: 60, every: [90, 170], scatter: 220, shoots: 0.08 }, // when they start using radio buoys, how often, how far off they send the helicopter, and how readily they shoot at yours
