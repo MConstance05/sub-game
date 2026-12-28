@@ -26,7 +26,9 @@ export const TUBEAT = (() => {
 export const CELLAT = [3, 4, 3, 4, 3, 4].flatMap((n, r) => along(0, 1, n).map((c) => [(c - (n - 1) / 2) * 0.285, 0.525 - r * 0.212])), DECK = 5.93; // from the top row down
 export const DECKGUN = { size: 0.88 }; // of the gun that ships carry, or it would not go under the doors
 export const DEFENCE = { pin: 1.85 }; // how high its pin is above the platform
-export const MOUNTS = { podair: LAUNCHER, podshield: { ...LAUNCHER, back: 0, up: DECK + DEFENCE.pin, reach: 1.75 }, podgun: { ...LAUNCHER, back: 0, up: DECK + 1.75 * DECKGUN.size, reach: 2.4 * DECKGUN.size } };
+// The anti-air launcher: two boxes of six cells, their outer columns first and from the top row down, one side after the other
+export const AIRAT = [0.47, 0, -0.47].flatMap((y) => [1.255, 0.775].flatMap((x) => [[x, y], [-x, y]])), AIRBOX = { pin: 1.95, reach: 2.0 };
+export const MOUNTS = { podair: { ...LAUNCHER, back: 0, up: DECK + AIRBOX.pin, reach: AIRBOX.reach }, podshield: { ...LAUNCHER, back: 0, up: DECK + DEFENCE.pin, reach: 1.75 }, podgun: { ...LAUNCHER, back: 0, up: DECK + 1.75 * DECKGUN.size, reach: 2.4 * DECKGUN.size } };
 
 // Hatches open before anything leaves. A weapon waits in its tube for `hold` seconds, moving with the boat, while its
 // hatch opens, and the hatch shuts again a little later. `at` is where it waits.

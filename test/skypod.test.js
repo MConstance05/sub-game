@@ -5,8 +5,8 @@ import { Room } from '../src/sim/room.js';
 import { cleanRules } from '../src/sim/rules.js';
 import { remembered } from '../src/ui/remember.js';
 import { SKYPOD } from '../src/sim/constants.js';
-import { incoming, mouthOf } from '../src/sim/skypod.js';
-import { CELLAT, MOUNTS, TUBEAT } from '../src/sim/ports.js';
+import { incoming, mouthOf, cellOf } from '../src/sim/skypod.js';
+import { AIRAT, AIRBOX, CELLAT, MOUNTS, DECK } from '../src/sim/ports.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 
 const terrain = buildTerrain(), NAMES = ['podair', 'podshield', 'podgun'];
@@ -46,8 +46,17 @@ test('none of them goes for an SLBM or for a missile of a friend', () => {
   g.missiles[0].big = true; assert.equal(incoming(g, a, SKYPOD.podshield).length, 0); g.missiles[0].big = false; g.missiles[0].owner = 'a'; assert.equal(incoming(g, a, SKYPOD.podshield).length, 0);
 });
 test('missiles leave where the model has its cells', () => {
-  assert.equal(CELLAT.length, SKYPOD.podshield.count); assert.equal(TUBEAT.length >= SKYPOD.podair.count, true);
+  assert.equal(CELLAT.length, SKYPOD.podshield.count); assert.equal(AIRAT.length, SKYPOD.podair.count); assert.equal(MOUNTS.podair.up, DECK + AIRBOX.pin);
   const s = { x: 0, y: 0, z: 0, hdg: 0 }, m = mouthOf(s, { yaw: 0, el: 0 }, 'podshield', CELLAT[0]), L = MOUNTS.podshield; assert.ok(Math.abs(m.z - (L.z - L.reach)) < 0.01); assert.ok(Math.abs(m.y - (L.up + CELLAT[0][1])) < 0.01); assert.ok(Math.abs(m.x - CELLAT[0][0]) < 0.01);
+});
+test('a missile against aircraft leaves the cell that is next, and the launcher holds still until it is out', () => {
+  const { g, a, b } = match(1); b.y = b.orderY = -12; run(g, 0.3); g.action('b', { a: 'awacs' }); const q = g.aircraft[0], put = (x) => Object.assign(q, { x, y: 250, z: -300 }); put(700); g.action('a', { a: 'rockets' });
+  let shot = null; for (let i = 0; i < 300 && !shot; i++) { put(700); g.tick(1 / 30); shot = g.takeEvents().map((e) => e.ev).find((e) => e.e === 'podShot'); }
+  assert.ok(shot, 'it fires'); assert.equal(shot.n, 0); assert.ok(g.sams.some((m) => m.id === shot.i), 'the report says which missile it is'); const aim = () => [a.pod.yaw, a.pod.el], held = aim();
+  for (let i = 0; i < 5; i++) { put(-700); g.tick(1 / 30); assert.deepEqual(aim(), held); } for (let i = 0; i < 20; i++) { put(-700); g.tick(1 / 30); } assert.notDeepEqual(aim(), held, 'and then it turns again');
+});
+test('with more missiles than cells it goes round them again, also after it was folded away', () => {
+  const { a } = match(2); a.used.podshield = 23; assert.equal(cellOf(a, 2), 2); const { g, a: s } = match(2); s.used.podshield = 23; g.action('a', { a: 'rockets' }); assert.equal(s.pod.n, 2);
 });
 test('where the match has none of the load somebody picked, they get the first there is', () => {
   const load = (o, pod) => new Game({ players: [{ id: 'a', name: 'Ann', pod }], terrain, ...o }).subs.get('a').podLoad;

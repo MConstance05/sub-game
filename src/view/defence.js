@@ -5,10 +5,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CELLAT, DEFENCE } from '../sim/ports.js';
 
 const V3 = THREE.Vector3, M4 = THREE.Matrix4, E = new THREE.Euler(), Q = new THREE.Quaternion(), HALF = Math.PI / 2;
-const at = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new M4().compose(new V3(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), new V3(sx, sy, sz));
+export const at = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new M4().compose(new V3(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), new V3(sx, sy, sz));
 const PALE = 0xa09f95, ARM = 0x8c918f, HATCH = 0x757c7c, REAR = 0xb0a797, DARK = 0x1b1e20, WELL = 0x4a5051, IRON = 0x63686a, STEEL = 0xa3a7a6, RUBBER = 0x111314, RIB = 0x83877f, BASE = 0x5a605c;
 // roughness and metalness of each, from 0 to 255
-const PAINTED = [150, 20], MATT = [215, 10], METAL = [95, 190], BLACK = [235, 0];
+export const PAINTED = [150, 20], MATT = [215, 10], METAL = [95, 190], BLACK = [235, 0];
 
 // Collects pieces into one mesh with a colour and a paint for every corner, as the paint of the hull wants them (hull.js)
 export function forge() {
@@ -23,15 +23,15 @@ export function forge() {
   };
   return f;
 }
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d), rod = (r, l, n = 10) => new THREE.CylinderGeometry(r, r, l, n), shape = (pts) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+export const box = (w, h, d) => new THREE.BoxGeometry(w, h, d), rod = (r, l, n = 10) => new THREE.CylinderGeometry(r, r, l, n), shape = (pts) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
 // A plate of any outline, flat on the xy plane with its face towards +z, its edges bevelled
-const plate = (s, thick, edge = 0.008, n = 1) => new THREE.ExtrudeGeometry(s, { depth: Math.max(0.0001, thick - edge), bevelThickness: edge, bevelSize: edge, bevelOffset: -edge, bevelSegments: n, steps: 1, curveSegments: 6 });
+export const plate = (s, thick, edge = 0.008, n = 1) => new THREE.ExtrudeGeometry(s, { depth: Math.max(0.0001, thick - edge), bevelThickness: edge, bevelSize: edge, bevelOffset: -edge, bevelSegments: n, steps: 1, curveSegments: 6 });
 // A box with its edges taken off
-function block(w, h, d, e = 0.02) { return new THREE.ExtrudeGeometry(shape([[-w / 2 + e, -h / 2 + e], [w / 2 - e, -h / 2 + e], [w / 2 - e, h / 2 - e], [-w / 2 + e, h / 2 - e]]), { depth: d - 2 * e, bevelThickness: e, bevelSize: e, bevelSegments: 1, steps: 1 }).translate(0, 0, -d / 2 + e); }
-function rounded(w, h, r) { const s = new THREE.Shape(), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r); s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y); s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y); return s; }
-const wire = (pts, r, n = 24, k = 6) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new V3(...p))), n, r, k);
+export function block(w, h, d, e = 0.02) { return new THREE.ExtrudeGeometry(shape([[-w / 2 + e, -h / 2 + e], [w / 2 - e, -h / 2 + e], [w / 2 - e, h / 2 - e], [-w / 2 + e, h / 2 - e]]), { depth: d - 2 * e, bevelThickness: e, bevelSize: e, bevelSegments: 1, steps: 1 }).translate(0, 0, -d / 2 + e); }
+export function rounded(w, h, r) { const s = new THREE.Shape(), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r); s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y); s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y); return s; }
+export const wire = (pts, r, n = 24, k = 6) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new V3(...p))), n, r, k);
 // A handle of bent rod, standing out along +z
-const grip = (w, out, r = 0.011) => mergeGeometries([rod(r, w, 7).rotateZ(HALF).translate(0, 0, out), rod(r, out, 7).rotateX(HALF).translate(-w / 2, 0, out / 2), rod(r, out, 7).rotateX(HALF).translate(w / 2, 0, out / 2)]);
+export const grip = (w, out, r = 0.011) => mergeGeometries([rod(r, w, 7).rotateZ(HALF).translate(0, 0, out), rod(r, out, 7).rotateX(HALF).translate(-w / 2, 0, out / 2), rod(r, out, 7).rotateX(HALF).translate(w / 2, 0, out / 2)]);
 
 // ---- the housing --------------------------------------------------------------------
 // The outline of the housing at one place along it: chamfered below, with long sloping shoulders, and between z1 and z2 let in at the sides

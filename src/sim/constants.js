@@ -323,11 +323,12 @@ export const ROCKETS = {
 // the launcher folded away. The last three stay up for as long as the boat is on the surface, look round and fire by themselves.
 //   from, near: how far off they reach; low: how far off they make out what skims the sea or is small; every: seconds between shots; at: how many targets at a time; again: seconds until another one at the same aircraft, or the same jet; jets: from how far it makes out a jet
 //   turn, tilt: radians a second; el: how far down and up they tilt; off: how far from straight ahead a missile can leave; cover: a missile coming down this close to the boat is one to stop
+//   still: how long it does not move after a shot, so that the missile leaves its cell straight; ready: seconds until the first covers are open
 export const PODS = ['rockets', 'podair', 'podshield', 'podgun'];
 export const SKYPOD = {
   restock: 30, flare: 4, heard: 2200,
   look: { wide: 2.5, pace: 0.33, turn: 0.8 }, // the search: how far to either side, how fast it swings to and fro, and its top speed
-  podair: { count: 12, from: 1600, near: 150, every: 0.9, at: 3, again: [5, 2.5], jets: 1600, turn: 2.4, tilt: 1.5, el: [0.2, 0.559], off: 0.3 },
+  podair: { count: 12, from: 1600, near: 150, every: 0.9, at: 3, again: [5, 2.5], jets: 1600, turn: 2.4, tilt: 1.5, el: [0.2, 0.559], off: 0.3, still: 0.22, ready: 0.3 },
   podshield: { count: 21, from: 1200, near: 110, low: 750, every: 0.75, at: 3, turn: 2.8, tilt: 1.8, el: [0.05, 0.5], off: 0.35, cover: 260, chance: 0.5, speed: 640, boost: 900, steer: 3.2, life: 5 },
   // burst: seconds until a burst tells, busy: until the next one. air, airChance, harm: against aircraft. sub, bite: at a boat on the surface, and what a burst takes off its hull
   podgun: { count: 24, from: 950, near: 80, low: 600, burst: 0.9, busy: 1.25, chance: 0.3, turn: 3.2, tilt: 2.6, el: [-0.12, 1.3], off: 0.07, cover: 160, air: 650, airChance: 0.2, harm: [24, 48], sub: 600, bite: 1.6 },

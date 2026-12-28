@@ -160,7 +160,7 @@ export const GUIDE = {
         facts: [['Fire from', `${m(SAM.depth)} or shallower`], ['Reach', m(SAM.range)], ['You carry', SAM.count]],
       }],
       ['podair', 'Launcher: anti-air', {
-        is: 'The canister launcher, loaded with missiles against aircraft.',
+        is: 'Two boxes that rise out of the deck, with twelve missiles against aircraft.',
         does: `Raised, it looks round, turns to any enemy jet, helicopter or radar plane that you can see and fires by itself, at several one after the other. You choose it before the match. 7 raises it and folds it away.`,
         counter: `Stay further away than ${m(P.podair.from)}, or drop flares. Every shot shows where the boat is, and on the surface it is an easy target for missiles and torpedoes.`,
         facts: [['Fire from', 'The surface'], ['Reach', m(P.podair.from)], ['You carry', P.podair.count]],

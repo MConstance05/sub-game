@@ -3,8 +3,8 @@
 import { LAUNCHER, TUBEAT } from './ports.js';
 import { flyTorpedo } from './warship.js';
 import { shipAt, hitShip } from './shipwreck.js';
-import { workSky, podLeft } from './skypod.js';
-import { ROCKETS, PODS, clamp, wrapAngle, bearingTo, rocketTime } from './constants.js';
+import { workSky, podLeft, cellOf } from './skypod.js';
+import { ROCKETS, PODS, SKYPOD, clamp, wrapAngle, bearingTo, rocketTime } from './constants.js';
 
 // Twelve places round the aim point, in shares of the spread, and the depths they are set to when no target's depth is known
 const SPOTS = [[0.08, 0.05], [0.95, 0.25], [-0.5, 0.35], [0.3, -0.95], [-0.9, -0.35], [0.45, 0.45], [-0.3, -0.55], [0.15, 0.95], [0.55, -0.4], [-0.95, 0.3], [0.85, -0.55], [-0.45, 0.9]], DEPTHS = [100, 45, 80, 60, 25, 95, 70, 35, 90, 50, 100, 75];
@@ -26,7 +26,7 @@ export function raisePod(g, s, m) {
 function raiseSky(g, s, kind) {
   if (s.pod?.stage === 'up') { lowerPod(g, s); return; }
   if (!g.allowed(PODS[kind]) || podLeft(s, kind) <= 0 || -s.y > ROCKETS.awash || s.bay || s.bays.length) return;
-  s.pod = { ...(s.pod ?? { open: 0, lift: 0, yaw: 0, el: 0, n: s.used[PODS[kind]] }), stage: 'up', kind, wait: 0, scan: 0, look: 0, marks: [] }; g.emit({ e: 'pod', k: kind }, [s.id]);
+  s.pod = { ...(s.pod ?? { open: 0, lift: 0, yaw: 0, el: 0, n: cellOf(s, kind) }), stage: 'up', kind, wait: SKYPOD[PODS[kind]].ready ?? 0, scan: 0, look: 0, marks: [] }; g.emit({ e: 'pod', k: kind }, [s.id]);
 }
 export function lowerPod(g, s) {
   const p = s.pod, R = ROCKETS; if (p.stage === 'down') return; p.stage = 'down';
