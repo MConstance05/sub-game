@@ -16,10 +16,10 @@ export const blastGlow = (t) => Math.exp(-t * 11) + 0.32 * Math.exp(-t * 1.35) +
 export const bubbleSize = (t) => (t < 0.26 ? 0.12 + 0.88 * Math.sin((t / 0.26) * 1.571) : t < COLLAPSE ? 0.73 + 0.27 * Math.cos(((t - 0.26) / (COLLAPSE - 0.26)) * 3.142) : 0.46 + 0.5 * Math.sin(Math.min(1, (t - COLLAPSE) / 0.7) * 1.571));
 
 const COMMON = /* glsl */ `
-  uniform vec3 uAt, uFog, uAir, uDusk; uniform float uT, uK, uGlow, uOwn, uFogDensity, uLight, uUnder; uniform sampler2D uNoise;
+  uniform vec3 uAt, uFog, uAir, uDusk; uniform float uShare, uT, uK, uGlow, uOwn, uFogDensity, uLight, uUnder; uniform sampler2D uNoise;
   vec3 dusk() { return uUnder > 0.5 ? mix(vec3(1.0), uDusk, 0.45) : uDusk; } // as orbitalscan.js dims the rest of the picture
   vec3 through(float d) { return exp(-d * vec3(0.0016, 0.0008, 0.0007)) * exp(-pow(d * uFogDensity, 2.0)); } // what the water leaves of a light that far away
-  vec3 burn(float l, float d) { return 1.0 - exp(-l * vec3(2.2, 1.34, 0.62) * through(d)); } // light as a camera sees it: white where it is strongest, then gold, then amber
+  vec3 burn(float l, float d) { return 1.0 - exp(-l * uShare * vec3(2.2, 1.34, 0.62) * through(d)); } // light as a camera sees it: white where it is strongest, then gold, then amber
   float spread(float t) { return 1.0 - exp(-t * 5.2) + 0.10 * (1.0 - exp(-t * 0.9)); }`;
 const BALL = `uniform vec4 uBalls[${BALLS}], uWhen[${BALLS}]; /* place and radius | when it starts, how long it lasts, how bright, how round */`;
 const premultiplied = { transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
@@ -143,14 +143,16 @@ const grainsShape = () => {
 export function createSeaBlasts(scene) {
   const square = new THREE.PlaneGeometry(2, 2), sphere = new THREE.SphereGeometry(1, 72, 44), box = new THREE.BoxGeometry(2, 2, 2), balls = ballsShape(), grains = grainsShape();
   const pool = Array.from({ length: MANY }, () => {
-    const u = { ...shared, uAt: { value: new THREE.Vector3() }, uT: { value: 0 }, uK: { value: 1 }, uGlow: { value: 0 }, uOwn: { value: 0 }, uSize: { value: 1 }, uLift: { value: 0 }, uSteps: { value: 24 }, uSilt: { value: 0 }, uBox: { value: new THREE.Vector3(1, 1, 1) }, uBalls: { value: Array.from({ length: BALLS }, () => new THREE.Vector4()) }, uWhen: { value: Array.from({ length: BALLS }, () => new THREE.Vector4(0, 1, 1, 0)) } };
+    const u = { ...shared, uAt: { value: new THREE.Vector3() }, uShare: { value: 1 }, uT: { value: 0 }, uK: { value: 1 }, uGlow: { value: 0 }, uOwn: { value: 0 }, uSize: { value: 1 }, uLift: { value: 0 }, uSteps: { value: 24 }, uSilt: { value: 0 }, uBox: { value: new THREE.Vector3(1, 1, 1) }, uBalls: { value: Array.from({ length: BALLS }, () => new THREE.Vector4()) }, uWhen: { value: Array.from({ length: BALLS }, () => new THREE.Vector4(0, 1, 1, 0)) } };
     const make = (Kind, shape, shader, order, more) => { const o = new Kind(shape, glows(new THREE.ShaderMaterial({ ...shader, ...premultiplied, uniforms: u, ...more }))); o.frustumCulled = false; o.visible = false; o.renderOrder = order; scene.add(o); return o; };
     return { u, t: 1e9, core: make(THREE.Mesh, square, coreShader, 6.3), froth: make(THREE.Mesh, box, frothShader, 5.5, { side: THREE.BackSide }), gas: make(THREE.Mesh, sphere, ballShader, 5.6, { defines: { BUBBLE: 1 } }), balls: make(THREE.Mesh, balls, ballShader, 6.1, { side: THREE.DoubleSide }), grains: make(THREE.Points, grains, grainShader, 6.2) };
   });
+  // Several that go off side by side share the light, or they melt into one flat glare
+  const share = (b) => { let crowd = 0; for (const q of pool) if (q !== b && q.t < 2) crowd += Math.exp(-q.t * 1.5) * Math.max(0, 1 - q.u.uAt.value.distanceTo(b.u.uAt.value) / 70); return 1 / (1 + 0.9 * crowd); };
   const parts = (b) => [b.core, b.froth, b.gas, b.balls, b.grains];
   function put(b) {
     const { u, t, k, y } = b; if (t > LASTS) { for (const o of parts(b)) o.visible = false; return; }
-    u.uT.value = t; u.uGlow.value = blastGlow(t); u.uSize.value = 14 * k * bubbleSize(t);
+    u.uT.value = t; u.uGlow.value = blastGlow(t); u.uShare.value = share(b); u.uSize.value = 14 * k * bubbleSize(t);
     const wide = k * (13 + 15 * (1 - Math.exp(-Math.max(0, t - 0.1) * 0.9)) + 1.2 * t); u.uBox.value.set(wide, wide * (1 + 0.06 * t), wide); u.uLift.value = 1.8 * t + 3.4 * t * t / (1.4 + t); // it climbs faster at first
     if (y + u.uLift.value > -wide * 0.45) u.uLift.value = Math.max(0, Math.min(u.uLift.value, -wide * 0.45 - y)); // and spreads out under the surface
     b.core.visible = t < 2.4; b.gas.visible = t < 1.9; b.balls.visible = t < 2.3; b.grains.visible = t < 6.8; b.froth.visible = t > 0.1;
