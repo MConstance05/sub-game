@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { CARRIER, WORLD } from '../src/sim/constants.js';
-import { cleanRules, describe, START, FLEET } from '../src/sim/rules.js';
+import { cleanRules, describe, START, FLEET, cleanFleet } from '../src/sim/rules.js';
 import { MAPS, USUAL } from '../src/sim/maps.js';
 import { LAYOUTS } from '../src/sim/layouts.js';
 import { hitShip, shipAt } from '../src/sim/shipwreck.js';
@@ -59,4 +59,11 @@ for (const map of Object.keys(MAPS)) test(`it sails the ${map} map without runni
       if (i % 30 === 0) { for (const r of [-150, -75, 0, 75, 150]) { const p = fromShip(q, { x: 0, y: 0, z: r }); assert.ok(terrain.heightAt(p.x, p.z) < -CARRIER.draught, `aground: ${map} ${l} ${seed} at ${Math.round(g.time)} s`); } if (e) assert.ok(Math.hypot(e.x - q.x, e.z - q.z) > 110, `collision ${map} ${l} ${seed}`); } }
     assert.ok(gone > 300, `${map} ${l} ${seed} went ${Math.round(gone)} m`);
   } }); terrain.use(USUAL); assert.ok(short <= 1, `${short} matches without room for it`);
+});
+
+test('the buttons for the carrier change its rules and nothing else, and they are hidden until everything about it works', async () => {
+  const { fleetHtml, fleetSet, READY } = await import('../src/ui/fleet.js'), f = cleanFleet();
+  assert.equal(fleetSet(f, 'warships', { by: 1 }), null); assert.equal(fleetSet(f, 'fleet.count', { by: 1 }).count, 1); assert.equal(fleetSet({ ...f, jets: 12 }, 'fleet.jets', { by: 1 }).jets, 12);
+  assert.deepEqual(fleetSet(f, 'fleet.rearm', { value: '240' }), { ...f, rearm: 240 }); assert.equal(fleetSet(f, 'fleet.nukes', { value: '1' }).nukes, true); assert.equal(fleetSet(f, 'fleet.side', { value: 'bots' }).side, 'bots');
+  if (!READY) assert.equal(fleetHtml(f, () => '', () => '', true), '');
 });
