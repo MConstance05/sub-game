@@ -8,7 +8,9 @@ import { glareMaterial } from './submarine.js';
 
 const { at, round, turned, body, sheet, std, kit, common, mesh } = tools, HALF = Math.PI / 2, TAU = Math.PI * 2, { sin, cos } = Math;
 const NOSE = -5, CAP = -4.64, FAIRING = -2.92, FRONT = -2.05, JOINT = 0.24, TAIL = 4.93, R = 0.845, SIDES = 72; // where each part begins, and the radius
-const W = 3072, H = 1536, BURN = [0.5, 3.8]; // the seconds after the first stage has gone between which the second one burns
+const W = 3072, H = 1536;
+// Seconds after burnout: the first stage's flame dies and it is let go, the second lights, burns out and is let go
+const CUT = 0.4, BURN = [0.8, 4], DROP = 4.55;
 const STEEL = 0x8b9092, DARK = 0x17191a, PRIMER = 0x5b6157, FOIL = 0x9a7a3a, SOOT = 0x0c0d0e;
 // Bands of paint from the tail to the nose, [from, to, colour]. A 'case' is a motor wound from black fibre, or painted over it
 const LIVERY = {
@@ -163,15 +165,16 @@ export function createStage(kind = 'regular', name = 'first') { const g = new TH
 export const STAGE_AT = { first: 2.6, second: -0.9 }; // where the middle of each is on the whole missile
 
 export function createIcbm(kind = 'regular') {
-  const g = new THREE.Group(), nose = part('front', kind), two = part('second', kind), one = part('first', kind), flames = [[5.1, 1], [0.6, 0.6]].map(([z, size]) => { const o = nukeFlame(), halo = new THREE.Sprite(glareMaterial()); halo.position.z = 3; o.add(halo); o.position.z = z; o.userData = { halo, size }; return o; }), hot = heat();
+  const g = new THREE.Group(), nose = part('front', kind), two = part('second', kind), one = part('first', kind), flames = [[5.1, 1], [0.6, 0.6]].map(([z, size]) => { const o = nukeFlame(), halo = new THREE.Sprite(glareMaterial()); halo.position.z = 3; halo.renderOrder = 6.1; o.add(halo); o.position.z = z; o.userData = { halo, size }; return o; }), hot = heat();
   const spark = new THREE.Sprite(glareMaterial()); spark.position.z = -4.9; spark.renderOrder = 6.25; g.add(nose, two, one, ...flames, hot, spark); g.rotation.order = 'YXZ';
   const u = g.userData; let alone = -1, heated = 0; u.burning = false;
   // stage as in the snapshots. dy: how steeply it climbs, 1 straight up. Gives the name of a stage that has just been let go
   u.animate = (dt, stage, dy = 1) => {
     let gone; const was = two.visible; if (stage === 3) { if (alone < 0) alone = dy > 0.6 ? 0 : 99; else alone += dt; }
-    if (stage >= 3 && one.visible) gone = 'first'; one.visible = stage < 3; two.visible = stage < 3 || (stage === 3 && alone < BURN[1] + 0.5); if (was && !two.visible && alone < 90 && stage === 3) gone = 'second';
-    u.burning = stage === 3 && alone > BURN[0] && alone < BURN[1]; flames[0].visible = stage === 2; flames[1].visible = u.burning;
-    for (const o of flames) if (o.visible) { const j = (0.92 + Math.random() * 0.16) * o.userData.size; o.scale.set(j, j, (0.92 + Math.random() * 0.2) * o.userData.size); o.userData.halo.scale.setScalar(30 * j / o.userData.size); }
+    const had = one.visible; one.visible = stage < 3 || (stage === 3 && alone < CUT); two.visible = stage < 3 || (stage === 3 && alone < DROP); if (was && !two.visible && alone < 90 && stage === 3) gone = 'second'; if (had && !one.visible) gone = 'first';
+    const ends = stage === 3 ? Math.max(0, 1 - alone / CUT) ** 1.3 : stage === 2 ? 1 : 0, second = stage === 3 ? Math.max(0, Math.min(1, (alone - BURN[0]) / 0.3, (BURN[1] - alone) / 0.45)) : 0; // a motor takes a moment to catch, and to die
+    u.lit = !u.burning && second > 0 && alone < BURN[0] + 0.3; u.burning = second > 0; u.thrust = Math.max(ends, second); u.alone = alone; [ends, second].forEach((k, i) => { flames[i].visible = k > 0.03; flames[i].userData.power = k; });
+    for (const o of flames) if (o.visible) { const k = o.userData.power, j = (0.92 + Math.random() * 0.16) * o.userData.size * (0.45 + 0.55 * k), long = (0.92 + Math.random() * 0.2) * o.userData.size * k; o.scale.set(j, j, long); o.userData.halo.scale.setScalar(30 * k * (0.92 + Math.random() * 0.16)); }
     heated += ((stage === 3 && dy < 0 ? Math.min(1, -dy * 1.5) : 0) - heated) * Math.min(1, dt * 1.2); hot.visible = spark.visible = heated > 0.02; if (hot.visible) { hot.material.uniforms.uHeat.value = heated * (0.92 + Math.random() * 0.08); spark.scale.setScalar((9 + Math.random() * 1.5) * heated); }
     return gone;
   };
@@ -209,3 +212,14 @@ function nukeFlame() {
   return g;
 }
 
+
+// The charge that cuts a stage free: a ring of sparks and a flat ring of gas thrown out from the joint. d: the way the missile points. v: its speed
+export function cutFree(fx, x, y, z, d, v, big) {
+  const side = Math.hypot(d.x, d.z) || 1, a = side < 0.02 ? [1, 0, 0] : [-d.z / side, 0, d.x / side], b = [a[1] * d.z - a[2] * d.y, a[2] * d.x - a[0] * d.z, a[0] * d.y - a[1] * d.x];
+  const ring = (kind, n, r, out, along, size, life, growth, alpha) => { for (let i = 0; i < n; i++) {
+    const t = (i + Math.random()) / n * TAU, c = Math.cos(t), s = Math.sin(t), q = out * (0.55 + Math.random() * 0.7), w = v + (Math.random() - 0.6) * along, o = [0, 1, 2].map((k) => a[k] * c + b[k] * s);
+    fx.emit(kind, x + o[0] * r, y + o[1] * r, z + o[2] * r, d.x * w + o[0] * q, d.y * w + o[1] * q, d.z * w + o[2] * q, size * (0.6 + Math.random() * 0.8), life * (0.6 + Math.random() * 0.8), growth, alpha);
+  } };
+  const k = big ? 1 : 0.7; fx.flash(x, y, z, 2600 * k, 0.16, 0xffe0b8);
+  ring('tracer', 130 * k, 1, 19, 8, 0.2, 0.7, 0, 1); ring('glow', 14 * k, 0.9, 5, 1, 1.5, 0.12, 0.6, 0.8); ring('smoke', 70 * k, 1.1, 13, 6, 0.9, 1.5, 3.4, 0.4);
+}
