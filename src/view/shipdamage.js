@@ -16,13 +16,14 @@ const COMMON = /* glsl */ `
 
 // `kind`: 'hull' and 'steel' lose whatever is inside a hole, 'inner' is what shows behind them and has smaller holes, 'cargo' is whole containers
 export function shipMaterial(options, kind, u) {
+  const within = kind === 'inner' || kind === 'holds'; // 'holds' is the inside of a ship without funnels
   const mat = throughWater(new THREE.MeshStandardMaterial(options)), wet = mat.onBeforeCompile;
   mat.onBeforeCompile = (s) => {
     wet(s); Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${COMMON}${kind === 'cargo' ? '\nattribute vec3 aBox; varying float vScorch;' : `\nattribute float _piece; uniform float uGone[${PIECES}], uStump;`}`).replace('#include <begin_vertex>', `#include <begin_vertex>
       vShip = position;` + (kind === 'cargo' ? /* glsl */ `
       vScorch = 0.0;
-      if (uCount > 0 || uCut.x > -90.0 || uCut.y < 90.0) {
+      if (uCount > 0 || uCut.x > -900.0 || uCut.y < 900.0) {
         float own = sh(aBox * 0.37 + 2.0), gone = 0.0, shove = 0.0; vec3 off = vec3(0.0);
         for (int i = 0; i < uCount; i++) {
           if (uKinds[i] < 0.5) continue; // torpedoes don't reach the deck
@@ -40,13 +41,13 @@ export function shipMaterial(options, kind, u) {
         transformed = aBox + c * (1.0 - gone) + off;
       }` : /* glsl */ `
       if ((uGone[int(_piece + 0.5)] > 0.5) != (uStump > 0.5)) transformed = vec3(0.0); // torn off, or what is left where something was`));
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}\nfloat dGlow = 0.0;${kind === 'cargo' ? ' varying float vScorch;' : kind === 'inner' ? ` uniform float uGone[${PIECES}];` : ''}`).replace('#include <color_fragment>', `#include <color_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}\nfloat dGlow = 0.0;${kind === 'cargo' ? ' varying float vScorch;' : within ? ` uniform float uGone[${PIECES}];` : ''}`).replace('#include <color_fragment>', `#include <color_fragment>
       ${kind === 'cargo' ? 'if (vScorch > 0.0) { float r = lumpy(vShip * 0.8); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.012, 0.011, 0.01), vec3(0.09, 0.045, 0.025), r), clamp(vScorch * (0.75 + r * 0.6), 0.0, 0.96)); }' : /* glsl */ `
-      if (uCount > 0 || uLit > 0 || uCut.x > -90.0 || uCut.y < 90.0) {
+      if (uCount > 0 || uLit > 0 || uCut.x > -900.0 || uCut.y < 900.0) {
         float rough = lumpy(vShip * 0.75) * 0.6 + lumpy(vShip * 2.1) * 0.4, torn = 0.0, scorch = 0.0, open = 0.0;
-        if (uCut.x > -90.0 || uCut.y < 90.0) { float at = tornAt(vShip), room = min(at - uCut.x, uCut.y - at); if (room < 0.0) discard; torn = 1.0 - smoothstep(0.1, 0.35, room); scorch = 0.7 * (1.0 - smoothstep(0.5, 7.0, room)); open = 1.0 - smoothstep(0.0, 16.0, room); }
+        if (uCut.x > -900.0 || uCut.y < 900.0) { float at = tornAt(vShip), room = min(at - uCut.x, uCut.y - at); if (room < 0.0) discard; torn = 1.0 - smoothstep(0.1, 0.35, room); scorch = 0.7 * (1.0 - smoothstep(0.5, 7.0, room)); open = 1.0 - smoothstep(0.0, 16.0, room); }
         for (int i = 0; i < uCount; i++) {
-          vec3 q = vShip - uHits[i].xyz; float under = uKinds[i] < 0.5 ? 1.0 : 0.0, d = length(q * vec3(${kind === 'inner' ? '0.75' : '0.55'}, 1.0, 0.85)) / uHits[i].w${kind === 'inner' ? ' * 1.5' : ''}, edge = 0.52 + 0.55 * (rough - 0.35);
+          vec3 q = vShip - uHits[i].xyz; float under = uKinds[i] < 0.5 ? 1.0 : 0.0, d = length(q * vec3(${within ? '0.75' : '0.55'}, 1.0, 0.85)) / uHits[i].w${within ? ' * 1.5' : ''}, edge = 0.52 + 0.55 * (rough - 0.35);
           if (d < edge) discard;
           torn = max(torn, 1.0 - smoothstep(edge, edge + 0.045, d));
           scorch = max(scorch, (1.0 - smoothstep(0.6, (under > 0.5 ? 1.7 : 2.6) + rough * 1.2, d)) * (under > 0.5 ? 0.8 : 1.0));
@@ -59,9 +60,9 @@ export function shipMaterial(options, kind, u) {
           scorch = max(scorch, 1.0 - smoothstep(0.25, 0.95 + rough * 0.75, d)); dGlow += uHeat[i] * exp(-d * 2.6) * 1.1 * (0.65 + 0.35 * sin(uTime * 15.0 + float(i) * 2.7) * sin(uTime * 6.1 + vShip.z * 0.6));
         }
         if (uLit > 0) dGlow *= 0.04 + 0.2 * rough * rough; // by day a fire hardly lights the plating round it
-        ${kind === 'inner' ? /* glsl */ `// rooms and holds: dark beyond the reach of daylight, ribbed, streaked with rust and oil
+        ${within ? /* glsl */ `// rooms and holds: dark beyond the reach of daylight, ribbed, streaked with rust and oil
         float rib = max(smoothstep(0.84, 0.92, abs(sin(vShip.z * 1.05))), smoothstep(0.9, 0.96, abs(sin(vShip.y * 1.2))) * 0.8);
-        if (vShip.y > 15.3 && ((uGone[2] > 0.5 && abs(vShip.z - 7.9) < 8.0) || (uGone[3] > 0.5 && abs(vShip.z - 28.8) < 8.0))) discard; // nothing stands up out of a funnel that has lost its top
+        ${kind === 'holds' ? '' : 'if (vShip.y > 15.3 && ((uGone[2] > 0.5 && abs(vShip.z - 7.9) < 8.0) || (uGone[3] > 0.5 && abs(vShip.z - 28.8) < 8.0))) discard;'} // nothing stands up out of a funnel that has lost its top
         diffuseColor.rgb *= (0.12 + 0.55 * open) * mix(0.6, 1.25, rib) * mix(1.1, 0.45, smoothstep(0.35, 0.7, lumpy(vShip * vec3(0.7, 0.3, 0.7) + 5.0)));
         scorch = min(1.0, scorch * 1.1);` : ''}
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.011, 0.010), clamp(scorch * (0.6 + 0.6 * rough), 0.0, 0.95));
@@ -71,7 +72,7 @@ export function shipMaterial(options, kind, u) {
           diffuseColor.rgb = mix(vec3(0.035, 0.022, 0.017), vec3(0.17, 0.10, 0.075), frame) * (1.0 - 0.7 * scorch);
         }`}
       }`}`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.0, 0.34, 0.08) * min(dGlow, 1.1) * uBurning * ' + (kind === 'inner' ? '0.9' : '0.16') + ';');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.0, 0.34, 0.08) * min(dGlow, 1.1) * uBurning * ' + (within ? '0.9' : '0.16') + ';');
   };
   mat.customProgramCacheKey = () => 'ship-' + kind;
   return mat;
@@ -79,10 +80,10 @@ export function shipMaterial(options, kind, u) {
 
 export const damageUniforms = (time) => ({ uHits: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, uKinds: { value: new Array(MOST).fill(0) }, uCount: { value: 0 }, uCut: { value: new THREE.Vector2(-999, 999) }, uBurning: { value: 0 }, uRoll: { value: 0 }, uTrim: { value: 0 }, uGone: { value: new Array(PIECES).fill(0) }, uStump: { value: 0 }, uFires: { value: Array.from({ length: FIRES }, () => new THREE.Vector4()) }, uHeat: { value: new Array(FIRES).fill(0) }, uLit: { value: 0 }, uTime: time });
 
-// Plates bent out of the way round a hole in the side. `wide(z, y)` is half the width of the hull there
+// Plates bent out of the way round a hole in the side. `wide(z, y, side)` is half the width of the hull there
 export function peeled([x, y, z, r], wide) {
   const side = Math.sign(x) || 1, pos = [], n = 18, rnd = (i) => { const v = Math.sin(i * 91.7 + z * 12.9 + y * 78.2) * 43758.5; return v - Math.floor(v); };
-  const at = (a, k, out) => { const Y = y + Math.sin(a) * k * r, Z = z + Math.cos(a) * k * r * 1.18; return [side * (wide(Z, Y) + out), Y, Z]; };
+  const at = (a, k, out) => { const Y = y + Math.sin(a) * k * r, Z = z + Math.cos(a) * k * r * 1.18; return [side * (wide(Z, Y, side) + out), Y, Z]; };
   for (let i = 0; i < n; i++) {
     const a = ((i + rnd(i) * 0.6) / n) * 6.283, w = 0.13 + rnd(i + 20) * 0.1, out = rnd(i + 40) < 0.55 ? 1 : -1, len = r * (0.1 + 0.24 * rnd(i + 60) ** 2);
     const A = at(a - w, 0.62, 0.04), B = at(a + w, 0.62, 0.04), C = at(a - w * 0.8, 0.5, out * len * 0.45), D = at(a + w * 0.8, 0.49, out * len * 0.5), E = at(a - w * 0.3, 0.42, out * len * 1.1), F = at(a + w * 0.5, 0.44, out * len);
@@ -105,7 +106,7 @@ export function breakable(g, hits, { half, wide, bentMat, fix = (h) => h, holed 
     if (mark !== shown) {
       shown = mark; hits.uCount.value = Math.min(MOST, list.length); for (const o of bent.children) o.geometry.dispose(); bent.clear();
       list.slice(0, MOST).forEach((h, i) => {
-        const [x, y, z, r, kind] = fix(h), low = kind === 0, X = low ? Math.sign(x || 1) * wide(z, y) : x;
+        const [x, y, z, r, kind] = fix(h), low = kind === 0, X = low ? Math.sign(x || 1) * wide(z, y, Math.sign(x || 1)) : x;
         hits.uHits.value[i].set(X, y, z, r * (kind === 1 ? 1.25 : 1)); hits.uKinds.value[i] = kind;
         if (low) bent.add(new THREE.Mesh(peeled([X, y, z, r], wide), bentMat));
       });
