@@ -5,6 +5,7 @@ import { WAVE_SPEED } from './sonar.js';
 import { shared, SEEN, startTide, clearWaves, SWELL_GLSL } from './water.js';
 import { createCloud } from './nuclear.js';
 import { glows, evening } from './glow.js';
+import { blink, dark } from './nearlight.js';
 
 const MAX = 40000;
 const KIND = { bubble: 0, spray: 1, smoke: 2, fire: 3, foam: 4, cloud: 5, trail: 6, pocket: 7, soot: 8, glow: 9, sheet: 10, mist: 11, tracer: 12, billow: 13 };
@@ -238,6 +239,10 @@ export function createEffects(scene, terrain) {
   const lamps = Array.from({ length: 2 }, () => { const l = new THREE.PointLight(0xffd9a0, 0, 500, 1.2); scene.add(l); return l; });
   let lamp = 0; const at = new THREE.Vector3(), suns = new Set(); // suns: the light of each nuclear blast on the sea
   function flash(x, y, z, power, time, color = 0xffd9a0) {
+    if (y > -1 && power < 300000) { // not a nuclear blast, nor one under water, which is what lights the dark there
+      blink(x, Math.max(y, 2), z, color, Math.min(240, 14 + Math.sqrt(power) * 0.7), Math.min(9, 0.5 + Math.sqrt(power) / 32), time, true); // these lamps reach whatever is solid, and this the water
+      power /= 1 + dark() * (1.1 + power / 12000); // eyes and cameras that are used to the dark would see nothing but white
+    }
     const eye = shared.uEye.value, felt = (p, q) => q / (1 + p.distanceToSquared(eye) / 1e5); let l = lamps[lamp++ % lamps.length];
     if (l.intensity > 0) { const now = lamps.map((o) => felt(o.position, o.intensity)), weak = now[0] <= now[1] ? 0 : 1; if (now[weak] > felt(at.set(x, y, z), power)) return; l = lamps[weak]; } // both are taken: the one that matters least goes out
     l.position.set(x, y, z); l.color.set(color);
