@@ -69,11 +69,14 @@ Pick **Watch** instead of **Command a submarine**, in the room of a match with f
 | --- | --- |
 | W A S D, Space, C, Shift | Fly anywhere, over and under the water. The wheel sets how fast |
 | ← → | Follow the submarines, ships and aircraft, one after another. The wheel sets how far away you are |
+| Tab | See what one player sees: their view, their instruments and map, and only what they have found. ← and → go on to the next player. Tab again, or E, and the free camera is back where you left it |
 | V | Follow a weapon: the newest first, then the next older one |
 | F or a click | Follow what is in the middle of the screen, or let it go |
 | M | Map. Click on something to follow it, or anywhere else to go there |
 | L | Clear water, or the real light under water |
 | N, H, O | Names and marks, everything on the screen, the list of keys |
+
+Through a player's eyes the view goes where they look, also while they watch a torpedo or fly a jet or a helicopter. The computer's submarines look nowhere, so there the mouse turns the view. Nothing can be steered or fired. When that player is sunk, the free camera comes back after a few seconds.
 
 Players who are out for the rest of a round get the same camera until it ends. The host can switch that off in the room.
 

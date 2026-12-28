@@ -213,7 +213,12 @@ canvas.map.large { width: min(660px, 66vh); right: 50%; bottom: 50%; transform: 
 .watching .feed { right: 18px; } .watchbar { display: none; } .watching .watchbar { display: block; } #hud:has(+ #screen:not([hidden])) .watchbar { display: none; }
 .followed { position: absolute; bottom: 34px; left: 50%; transform: translateX(-50%); padding: 5px 16px 7px; border-radius: 4px; background: rgba(4, 14, 20, 0.5); display: grid; justify-items: center; gap: 1px; text-align: center; white-space: nowrap; } .followed:empty { display: none; }
 .followed b { font-size: 26px; line-height: 1.1; font-weight: 700; } .followed span { font-size: 18px; font-variant-numeric: tabular-nums; } .followed kbd { text-shadow: none; }
-.spectating #flash { filter: opacity(0.3); } /* they came to see it, not to be blinded */
+/* Through a player's eyes: whose view it is, below the names at the top */
+.eyesbar { white-space: nowrap; position: absolute; top: 92px; left: 18px; padding: 6px 14px 9px; border-radius: 4px; background: var(--panel); display: grid; gap: 1px; max-width: 330px; } #hud:has(+ #screen:not([hidden])) .eyesbar, .eyesbar[hidden] { display: none; }
+.eyesbar b { font-size: 26px; line-height: 1.1; font-weight: 700; } .eyesbar span { font-size: 16px; } .eyesbar i { display: flex; gap: 16px; margin-top: 5px; font-style: normal; font-size: 16px; color: var(--dim); } .eyesbar kbd { display: inline-block; min-width: 21px; margin-right: 5px; text-align: center; font-size: 13px; }
+@media (max-height: 760px), (max-width: 1100px) { .eyesbar { padding: 3px 11px 6px; } .eyesbar b { font-size: 21px; } .eyesbar span { font-size: 15px; } .eyesbar i { gap: 10px; margin-top: 2px; } } @media (max-height: 660px) { .eyesbar { top: 88px; } .eyesbar > span { display: none; } }
+.through.free .player { pointer-events: auto; cursor: pointer; } .through.free .player:hover { outline: 2px solid var(--sea); }
+.spectating #flash, .through #flash { filter: opacity(0.3); } /* they came to see it, not to be blinded */
 .legend { position: absolute; left: 18px; bottom: 18px; padding: 9px 13px; display: grid; gap: 5px; font-size: 16px; border-radius: 4px; } .legend > div { display: grid; grid-template-columns: 100px 1fr; align-items: center; } .legend kbd { display: inline-block; min-width: 21px; margin-right: 3px; padding: 0 5px; text-align: center; font-size: 13px; }
 .watching .ribbons { bottom: 118px; } .bare > * { display: none !important; }
 .free .watching .player { pointer-events: auto; cursor: pointer; } .free .watching .player:hover { outline: 2px solid var(--sea); }

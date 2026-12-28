@@ -923,6 +923,13 @@ export class Stage {
     this.silt.update(dt, this.under, this.quality); this.surf(dt); this.blaze.update(dt, this.camera, this.few); this.heat.update(dt, this.camera, this.under, this.few); settleNear(dt, this.camera); settleCarried(); settleShade(this.renderer, this.objects.values(), this.under, this.quality);
   }
 
+  // Somebody goes on to look through other eyes. The boat that was `was` for the host is 'me' here no longer, and that of `now` is (either may be null). The models stay as they are
+  asOwn(was, now) {
+    const swap = (from, to) => { const o = this.objects.get(from); if (o) { this.objects.delete(from); this.objects.set(to, o); } if (this.gone.delete(from)) this.gone.add(to); };
+    if (was) swap('me', 's' + was); if (now) swap('s' + now, 'me');
+    this.clearDots(); this.scan = this.fly = this.kill = this.chase = this.chaseFrom = this.scanFrom = this.killFrom = this.chaseEnd = this.plain = null; this.side = 0; this.focusReady = this.focusAir = false;
+  }
+
   // Where the view is centred, once the great wave has had its way with the boat there
   lifted(t) {
     if (!rolling()) return t;
