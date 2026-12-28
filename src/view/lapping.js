@@ -37,8 +37,9 @@ const material = () => new THREE.ShaderMaterial({
     vec4 clear(vec3 q) {
       float r = max(length(q.xy), 0.01), a = atan(abs(q.x), q.y) / 3.14159, R = steel(q.z, a), R1 = steel(q.z + 1.0, a), R0 = steel(q.z - 1.0, a), lean = clamp((R1 - R0) * 0.5, -3.0, 3.0), past = max(abs(q.z) - 55.0, 0.0);
       vec4 best = vec4((r - R) / sqrt(1.0 + lean * lean) + past, normalize(vec2(q.x / r + 1e-3, -lean)), length(vec2(q.x / r, lean)) / sqrt(1.0 + lean * lean)); if (past > 0.0) best.x = length(vec2(max(r - 1.0, 0.0), past));
-      if (q.y > 4.5) { float half_ = 1.52 * sqrt(clamp((q.z + 23.4) / 3.0, 0.0, 1.0)) * pow(clamp((-9.4 - q.z) / 10.0, 0.0, 1.0), 0.75), end = max(max(${SAIL.fore.toFixed(1)} - 0.8 - q.z, q.z + 9.4), 0.0); vec2 o = vec2(max(abs(q.x) - half_, 0.0), end); float d = length(vec3(o, max(q.y - ${SAIL.top.toFixed(1)}, 0.0) * 3.0)); if (d < best.x) best = vec4(d, normalize(vec2(sign(q.x) * (o.x + 0.01), sign(q.z + 16.0) * o.y)), 1.0); }
-      if (q.z > 38.0 && q.y > 0.5) { vec2 o = vec2(max(abs(q.x) - 0.27, 0.0), max(max(42.4 + q.y * 0.33 - q.z, q.z - 48.2), 0.0)); float d = length(vec3(o, max(q.y - 7.4, 0.0) * 3.0)); /* nothing stops at a line above its tip */ if (d < best.x) best = vec4(d, normalize(vec2(sign(q.x) * (o.x + 0.01), sign(q.z - 46.0) * o.y)), 1.0); }
+      // Halfway to the sail or the fin the one goes over into the other bit by bit, or the foam round them would stop at a line
+      if (q.y > 4.5) { float half_ = 1.52 * sqrt(clamp((q.z + 23.4) / 3.0, 0.0, 1.0)) * pow(clamp((-9.4 - q.z) / 10.0, 0.0, 1.0), 0.75), end = max(max(${SAIL.fore.toFixed(1)} - 0.8 - q.z, q.z + 9.4), 0.0); vec2 o = vec2(max(abs(q.x) - half_, 0.0), end); float d = length(vec3(o, max(q.y - ${SAIL.top.toFixed(1)}, 0.0) * 3.0)); if (d < best.x) best = vec4(d, normalize(vec2(sign(q.x) * (o.x + 0.01), sign(q.z + 16.0) * o.y)), mix(best.w, 1.0, smoothstep(0.0, 1.4, best.x - d))); }
+      if (q.z > 38.0 && q.y > 0.5) { vec2 o = vec2(max(abs(q.x) - 0.27, 0.0), max(max(42.4 + q.y * 0.33 - q.z, q.z - 48.2), 0.0)); float d = length(vec3(o, max(q.y - 7.4, 0.0) * 3.0)); /* nothing stops at a line above its tip */ if (d < best.x) best = vec4(d, normalize(vec2(sign(q.x) * (o.x + 0.01), sign(q.z - 46.0) * o.y)), mix(best.w, 1.0, smoothstep(0.0, 1.4, best.x - d))); }
       return best;
     }
     void main() {
