@@ -1,14 +1,10 @@
 // The aircraft carriers on the page for a match of your own, and the box for them in a standard one.
 import { FLEET, cleanFleet } from '../sim/rules.js';
 
-// Turned on once the carriers can fly, fight and take damage. Until then #carrier at the end of the address shows them
-export const READY = false;
-export const carriersOn = () => READY || (typeof location !== 'undefined' && location.hash === '#carrier');
-
 const SIDES = [['all', 'Everyone'], ['bots', 'The players'], ['players', 'The enemy subs']]; // named after whom it fights
 const REARM = FLEET.rearm.map((t) => [String(t), t < 120 ? '1 min' : `${t / 60} min`]), SKILL = [['calm', 'Calm'], ['usual', 'Usual'], ['fierce', 'Fierce']];
 export function fleetHtml(f, step, pick, bots) {
-  if (!carriersOn()) return ''; const row = (what, small, how) => `<div class="row"><div>${what}${small ? `<small>${small}</small>` : ''}</div>${how}</div>`, n = (k, name) => step(`fleet.${k}`, f[k], FLEET.most[k], name), each = f.count > 1 ? ' each' : '';
+  const row = (what, small, how) => `<div class="row"><div>${what}${small ? `<small>${small}</small>` : ''}</div>${how}</div>`, n = (k, name) => step(`fleet.${k}`, f[k], FLEET.most[k], name), each = f.count > 1 ? ' each' : '';
   return `<section class="fleet"><h3>Aircraft carrier</h3>
     ${row('Aircraft carriers', 'Run by the computer. They launch jets and helicopters over the whole map', n('count', 'Aircraft carriers'))}
     ${f.count ? `${row(`Jets${each}`, '', n('jets', 'Jets'))}${row(`Helicopters${each}`, '', n('helis', 'Helicopters'))}${row(`Escorts${each}`, 'Destroyers that stay round it, besides those above', n('escorts', 'Escorts'))}

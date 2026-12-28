@@ -1,7 +1,7 @@
 // Help from above. A radio buoy floats up from the boat and links it with aircraft: a radar plane that circles over the
 // place for a while, and a helicopter that hunts with a sonar on a cable, drops torpedoes and fires missiles. Whoever they are looking for can
 // destroy the buoy, which cuts the link, or shoot the aircraft down with surface-to-air missiles.
-import { BUOY, AWACS, HELI, JET, SAM, WARSHIP, WORLD, ICBM, PRACTICE, SUB, ANTI, QUIET, clamp, wrapAngle, bearingTo } from './constants.js';
+import { WINGCRAFT, BUOY, AWACS, HELI, JET, SAM, WARSHIP, WORLD, ICBM, PRACTICE, SUB, ANTI, QUIET, clamp, wrapAngle, bearingTo } from './constants.js';
 import { outAt, HOLD, openPort, waits, rises, AIRDEFENCE, LEAN, BUOYHATCH } from './ports.js';
 import { identify } from './traffic.js';
 import { drop, padOf, padHit } from './warship.js';
@@ -295,7 +295,7 @@ function moveSam(g, m, dt) {
   const cp = Math.cos(m.pitch), step = m.v * dt; m.x += Math.sin(m.hdg) * cp * step; m.z -= Math.cos(m.hdg) * cp * step; m.y += Math.sin(m.pitch) * step;
   const near = Math.hypot(q.x - m.x, q.y - m.y, q.z - m.z);
   if (m.target.kind === 'jet') { if (samTricked(g, m, near)) return; } else if (!m.flare && !m.tried && near < M.warned && m.target.flares > 0) { // it throws out flares, which may or may not draw the missile off
-    m.tried = true; const h = m.target; h.flares--; const fooled = g.random() < HELI.dodge;
+    m.tried = true; const h = m.target; h.flares--; const fooled = g.random() < (h.wing ? WINGCRAFT.dodge : HELI.dodge);
     g.emit({ e: 'flares', i: h.id, k: h.kind, v: r1(h.v), x: r1(h.x), y: r1(h.y), z: r1(h.z), h: r3(h.hdg) });
     if (fooled) { m.flare = { x: h.x - Math.sin(h.hdg) * 24 + Math.cos(h.hdg) * 26, y: h.y - 6, z: h.z + Math.cos(h.hdg) * 24 + Math.sin(h.hdg) * 26 }; g.emit({ e: 'samFooled', own: m.owner, k: h.kind }, [m.owner, h.owner]); return; }
   }

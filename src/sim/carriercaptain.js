@@ -163,7 +163,8 @@ function areas(g, q, m, n) {
 // How much it is worth to give this job to this aircraft now
 function worth(g, q, m, w, t) {
   const c = w.craft; let v = t[w.kind]; if (!v || (t.only && c && c.load !== t.load)) return -1; if (w.kind === 'jet' && c) { const air = !!t.target && t.load === 'air'; if (c.load === 'nuke' && t.load !== 'nuke') v *= 0.8; if (air !== (c.load === 'air')) v *= air ? 0.8 : t.kind === 'strike' || t.kind === 'hunt' ? 0.45 : t.kind === 'guard' ? 1 : 0.9; if (t.kind === 'guard' && c.load !== 'air') v *= 0.85; }
-  const same = w.task === t.key, far = gap(c ?? q, t) / (w.kind === 'jet' ? 220 : 110); const risk = m.hot.reduce((a, h) => a + M.wary[2] * clamp(1 - gap(h, t) / M.wary[0], 0, 1), 0); return t.pri * v - far - (gap(t, q) > 700 ? risk : 0) + (same ? M.stick : 0) + (!c && !same ? (w.at === 'hangar' ? -12 : -3) : 0);
+  const same = w.task === t.key, far = gap(c ?? q, t) / (w.kind === 'jet' ? 220 : 110); const risk = m.hot.reduce((a, h) => a + M.wary[2] * clamp(1 - gap(h, t) / M.wary[0], 0, 1), 0); const flak = w.kind === 'heli' ? m.ships.reduce((a, k) => a + M.flak[1] * clamp((M.flak[0] - gap(k, t)) / 500, 0, 1), 0) : 0; // a helicopter doesn't live long near a warship
+  return t.pri * v - flak - far - (gap(t, q) > 700 ? risk : 0) + (same ? M.stick : 0) + (!c && !same ? (w.at === 'hangar' ? -12 : -3) : 0);
 }
 function assign(g, q, m) {
   const S = skillOf(q), stop = q.noLaunch, whole = q.wing.filter((w) => w.at !== 'lost'); // from here on w.task is only this captain's note of which of its wishes the job came from
