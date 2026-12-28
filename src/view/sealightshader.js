@@ -62,5 +62,6 @@ export const SHAFT_GLSL = /* glsl */ `
   uniform sampler2D uShafts; uniform vec2 uShaftStep; uniform vec3 uShaftHue;
   float shafts(float len) {
     vec4 s = texture2D(uShafts, gl_FragCoord.xy * uShaftStep); const vec4 R = vec4(${REACH.map((v) => v.toFixed(1)).join(', ')});
-    return len < R.x ? s.x * len / R.x : len < R.y ? mix(s.x, s.y, (len - R.x) / (R.y - R.x)) : len < R.z ? mix(s.y, s.z, (len - R.y) / (R.z - R.y)) : mix(s.z, s.w, min((len - R.z) / (R.w - R.z), 1.0));
+    float v = len < R.x ? s.x * len / R.x : len < R.y ? mix(s.x, s.y, (len - R.x) / (R.y - R.x)) : len < R.z ? mix(s.y, s.z, (len - R.y) / (R.z - R.y)) : mix(s.z, s.w, min((len - R.z) / (R.w - R.z), 1.0));
+    return v < 0.0 ? 0.5 * (exp(v * 2.0) - 1.0) : v; // even in the shadow of a ship the water still gets light from all round
   }`;
