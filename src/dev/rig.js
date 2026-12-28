@@ -110,7 +110,7 @@ export function createRig(game) {
     const was = [], set = (q, k, v) => { was.push([q, k, q[k]]); q[k] = v; }, up = top(o), hasLight = (q) => { let any = false; q.traverse((c) => { any ||= !!c.isLight; }); return any; };
     for (const q of scene.children) { if (q === up || q === stage.sun || q === stage.sky || q === ground.plane) continue; if (!hasLight(q)) set(q, 'visible', false); else q.traverse((c) => { if (c.isLight) set(c, 'intensity', 0); else if (c.isMesh || c.isPoints || c.isLine || c.isSprite) set(c, 'visible', false); }); }
     if (up !== o) up.traverse((c) => { if (c !== o && !isIn(c, o) && !isIn(o, c) && (c.isMesh || c.isPoints || c.isSprite)) set(c, 'visible', false); }); let q = o; while (q && q !== scene) { set(q, 'visible', true); q = q.parent; }
-    o.traverse((c) => { if (c.isLight) { if (p.light === 'studio') set(c, 'intensity', 0); } else if (c.isSprite || c.isPoints || (c.isLine && !entry.id.startsWith('tow'))) set(c, 'visible', false); else if (c.isMesh && ([c.material].flat().some(isGlow) || hidden(c))) { set(c, 'layers', new THREE.Layers()); c.layers.disableAll(); } });
+    o.traverse((c) => { if (c.isLight) { if (p.light === 'studio' || p.light === 'rake') set(c, 'intensity', 0); } else if (c.isSprite || c.isPoints || (c.isLine && !entry.id.startsWith('tow'))) set(c, 'visible', false); else if (c.isMesh && ([c.material].flat().some(isGlow) || hidden(c))) { set(c, 'layers', new THREE.Layers()); c.layers.disableAll(); } });
     try { return f(); } finally { for (const [q, k, v] of was.reverse()) q[k] = v; }
   }
   const isIn = (c, o) => { for (; c; c = c.parent) if (c === o) return true; return false; };
