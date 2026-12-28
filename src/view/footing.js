@@ -39,6 +39,7 @@ export function footing(o, key, at, R, q, time) {
   if (!f || Math.hypot(f.x - at.x, f.y - at.y, f.z - at.z) > 1) { if (all.size > 24) all.delete(all.keys().next().value); all.set(key, (f = { x: at.x, y: at.y, z: at.z, R: 0, holds: [], mark: null, tries: 0})); }
   if (R > f.R * 1.15) { f.R = R; f.reach = Math.max(f.reach ?? 0, R * 1.1); f.tries = 0; f.dry = 0; }
   if (mark !== f.mark) { // it has been hit again, or something has gone: what stood there goes out
+    const hits = u.hits.uCount.value; if (hits > (f.hits ?? hits)) for (let i = f.hits; i < hits; i++) { const h = u.hits.uHits.value[i]; if (Math.hypot(h.x - at.x, h.y - at.y, h.z - at.z) < h.w + f.R * 2) f.struck = (f.struck ?? 0) + 1; } f.hits = hits; // hit again, right here: the fire flares up
     f.mark = mark; f.had = -1; f.ring = 0; f.tries = 0; f.dry = 0; f.holds = f.holds.filter((h) => { if (h.rim || h.box || !fits(u, h, gone)) { h.dead = true; return false; } return true; });
     for (const h of (u.rims ?? []).flat()) { const d = v.copy(h.p).sub(at).length(); if (d < f.R * 1.2 + h.w * 1.1) add(u, f, { p: h.p.clone(), n: h.n, rim: true, id: 0 }, d, gone); }
     for (let i = 0; i < u.hits.uCount.value; i++) { const h = u.hits.uHits.value[i], d = Math.hypot(h.x - at.x, h.y - at.y, h.z - at.z); if (d < h.w) { f.reach = Math.max(f.reach, d + h.w * 1.5); if (u.boxes || (u.rims ?? [])[i]?.length) f.ring = Math.max(f.ring, d + h.w * 2.2); } } // the hole itself has nothing to stand on: it has to reach past it
@@ -80,17 +81,25 @@ function boxes(u, f, at) {
   for (const h of list.sort(() => Math.random() - 0.5)) { if (f.holds.length > MANY * 0.3) break; h.p = new THREE.Vector3(); if (onBox(u, h, h.p)) add(u, f, h, h.p.distanceTo(v.set(at.x, at.y, at.z)), 0); }
 }
 
-// The next place for a flame. The fire has a seat that creeps on along the steel every few seconds. Flames stand all round it, mostly each one next to the last, so that they run along what burns
-export function step(o, f, wide) {
-  const l = f.holds, u = o.userData; if (!l.length) return null;
+// The next place for a flame. A fire has a heart, and as many smaller ones as its size allows, which creep on along the steel every few seconds. Flames crowd at them
+// and join there, and thin out away from them. f.core: how near to a heart this one is, 1 to 0
+export function step(o, f, wide, heart = false) { // heart: only at the first of them
+  const l = f.holds, u = o.userData; if (!l.length) return null; const S = Math.max(wide * 1.15 + 1.2, f.ring ?? 0), hearts = (f.hearts ??= []);
   if (!f.seat || f.seat.dead || f.until < frame || f.until > frame + 20 || f.had !== l.length) {
     if (!f.seat || f.seat.dead) f.seat = l.reduce((p, h) => (h.d < p.d ? h : p)); else if (f.until < frame) { const h = f.near[Math.floor(Math.random() * f.near.length)]; if (h && !h.dead && h.d < 0.75) f.seat = h; }
-    f.had = l.length; f.until = frame + up(3, 7); const S = Math.max(wide * 1.15 + 1.2, f.ring ?? 0), by = (h) => h.p.distanceTo(f.seat.p), sorted = [...l].sort((p, q) => by(p) - by(q)); let n = sorted.findIndex((h) => by(h) > S); if (n < 0) n = l.length; f.near = sorted.slice(0, Math.max(n, 7)); f.last = null;
+    f.had = l.length; f.until = frame + up(5, 10); const by = (h) => h.p.distanceTo(f.seat.p), sorted = [...l].sort((p, q) => by(p) - by(q)); let n = sorted.findIndex((h) => by(h) > S); if (n < 0) n = l.length; f.near = sorted.slice(0, Math.max(n, 7)); for (const c of hearts) c.until = -1;
   }
-  const near = f.near, any = () => near[Math.floor(Math.random() * near.length)], close = (to, n) => { let best = null, least = 1e9; for (let i = 0; i < n; i++) { const h = any(), d = h.p.distanceToSquared(to.p); if (h !== to && d < least) { least = d; best = h; } } return best; };
-  const p = (f.last && !f.last.dead && Math.random() < 0.65 && close(f.last, 6)) || any(); f.last = p;
-  const q = close(p, 8); if (!q || p.box || q.box || p.aft !== q.aft || p.n.dot(q.n) < 0.96) return p; v.copy(q.p).sub(p.p); const far = v.length(), off = Math.abs(v.dot(p.n)); if (far > 5 || off > 0.12 + far * 0.03) return p; // anywhere between two places on the same plate
-  const c = { p: p.p.clone().addScaledVector(v, Math.random()), n: p.n, d: p.d, aft: p.aft, rim: p.rim, of: [p, q] }; return holed(u, c.p, p.rim ? -0.1 : 0.01) ? p : c;
+  const near = f.near, any = () => near[Math.floor(Math.random() * near.length)], many = Math.min(6, 1 + Math.round(S / 2.6)), i = heart ? 0 : Math.floor(Math.random() ** 1.7 * many); let c = hearts[i];
+  if (!c || c.h.dead || c.until < frame || c.until > frame + 20) {
+    const was = c && !c.h.dead && near.includes(c.h) ? c.h : null; let h = f.seat; if (i) { h = any(); for (let k = 0; k < 5; k++) { const p = any(); if (was ? p !== was && p.p.distanceToSquared(was.p) < h.p.distanceToSquared(was.p) : hearts.every((q, j) => !q || j === i || q.h.p.distanceTo(p.p) > q.h.p.distanceTo(h.p))) h = p; } }
+    const size = i ? up(0.35, 0.85) : 1, R = (0.9 + Math.min(S, wide * 1.15 + 1.2) * 0.62) * (0.55 + 0.45 * size), by = (p) => p.p.distanceTo(h.p); let round = near.filter((p) => by(p) < R && p.n.dot(h.n) > -0.2); if (round.length < 4) round = [...near].sort((p, q) => by(p) - by(q)).slice(0, 5);
+    c = hearts[i] = { h, size, R, round, until: frame + up(2.5, 7) };
+  }
+  const stray = !heart && Math.random() < 0.07; let p = stray ? any() : c.round[Math.floor(Math.random() * c.round.length)]; if (!stray) for (let k = 0; k < 1; k++) { const q = c.round[Math.floor(Math.random() * c.round.length)]; if (q.p.distanceToSquared(c.h.p) < p.p.distanceToSquared(c.h.p)) p = q; }
+  const core = (at) => { f.core = stray ? 0 : c.size * Math.max(0, 1 - at.distanceTo(c.h.p) / (c.R * 1.15)); }; core(p.p);
+  let q = null, least = 1e9; for (let k = 0; k < 8; k++) { const h = c.round[Math.floor(Math.random() * c.round.length)], d = h.p.distanceToSquared(p.p); if (h !== p && d < least) { least = d; q = h; } }
+  if (!q || p.box || q.box || p.aft !== q.aft || p.n.dot(q.n) < 0.96) return p; v.copy(q.p).sub(p.p); const far = v.length(), off = Math.abs(v.dot(p.n)); if (far > 5 || off > 0.12 + far * 0.03) return p; // anywhere between two places on the same plate
+  const m = { p: p.p.clone().addScaledVector(v, Math.random()), n: p.n, d: p.d, aft: p.aft, rim: p.rim, of: [p, q] }; if (holed(u, m.p, p.rim ? -0.1 : 0.01)) return p; core(m.p); return m;
 }
 // Where it is in the world now. false: what it stood on has gone
 export function stand(o, h, p, n = null) {
