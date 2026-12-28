@@ -31,6 +31,7 @@ node $S --fight carrierfight --times 14,30,50               # a real battle
 ## Views: choose those that apply
 | Kind | At least |
 |---|---|
+| Living thing | `--shots shape` first; then face from straight ahead, above, below and the side; joints bent; skin in slanting light; moving |
 | Model | bow34, stern34, side, top, underside (`--plain`), close-ups of each changed part, normal game distance, far, night |
 | Material | close, normal, far; low sun; wet or under water if it goes there |
 | Light | day, sunset, night, dusk; over deck, sea and under water; with a blast near |
@@ -45,6 +46,7 @@ Also once on Low for anything with quality levels, and once in a real battle.
 ## Bug list
 Go through it with the pictures open. Name what you saw, not "fine".
 
+**Real or not**: too round or inflated; a part that looks attached; an expression nobody meant; eyes like beads; copies at equal steps; surfaces like plastic, rubber or clay; edges without definition; detail the old version had and this one has not.
 **Shape**: floating or detached parts; clipping, also at the ends of movement; gaps, holes, missing faces, faces inside out; z-fighting; stray corners (long spikes, often only in the far version); wrong size beside a person; bare or blocky parts; empty interiors.
 **Surface**: stretched, smeared, blurry or repeating textures; seams; one flat colour; white or untextured parts; wrong material; plastic shine; normals that make light or dark lines.
 **Light**: no contact shadow; light through walls; too bright, too black; parts that glow or go dark at dusk; reflections that do not match; a lamp without a source.
@@ -55,4 +57,4 @@ Go through it with the pictures open. Name what you saw, not "fine".
 **Neighbours**: the usual afternoon, and other things that share the code, look as before.
 
 ## The independent reviewer
-`.claude/agents/visual-reviewer.md`. For large jobs, after your own passes. Give it: what was asked in the owner's words, reference paths, before and after folders, strips or clips, the subject's name in `look.mjs` and its id in the viewer, and which guides apply. Not your own opinion. It returns a ranked list. Fix or answer each point, then photograph those places again. One round is usually enough; a second only if serious faults were found.
+`.claude/agents/visual-reviewer.md`. For large jobs, after your own passes. Give it: what was asked in the owner's words, photographs and other reference paths, before and after folders, strips or clips, the subject's name in `look.mjs` and its id in the viewer, and which guides apply. Not your own opinion. It returns a ranked list. Fix or answer each point, then photograph those places again. One round is usually enough; a second only if serious faults were found.

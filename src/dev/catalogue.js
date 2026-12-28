@@ -108,7 +108,7 @@ for (const [file, name, id, called, kind] of [['air', 'tug', 'tug', 'Aircraft tu
 }
 
 // ---- people. Every movement is a state. What they wear is the game's own
-const DRESS = [...Object.keys(deckcrew.JERSEY ?? {}).map((c, i) => [`flight deck, ${c}`, () => deckcrew.wearOf(c, i)]), ...(shipcrew.FOLK ?? []).map((f, i) => [`destroyer ${i + 1}`, () => f.wear])];
+const DRESS = [...Object.keys(deckcrew.JERSEY ?? {}).map((c, i) => [`flight deck, ${c}`, () => deckcrew.wearOf(c, i)]), ...(shipcrew.FOLK ?? []).map((f, i) => [`destroyer ${i + 1}`, () => f.wear]), ['bare head', () => ({ shirt: 0x3a4654, on: 'hair', gloves: null })]]; // the last one hides nothing of the face and the hands
 if (people.createPeople && moves.CLIPS) {
   const BONE = moves.BONES, clips = Object.keys(moves.CLIPS), F = new Float32Array(BONE.length * 12), at = (who, i, out = []) => { const j = moves.JOINT[i], o = i * 12; for (let r = 0; r < 3; r++) out[r] = F[o + r * 4] * j[0] + F[o + r * 4 + 1] * j[1] + F[o + r * 4 + 2] * j[2] + F[o + r * 4 + 3]; return out; };
   add('person', 'Person on deck', 'people', 'character', (ctx) => {

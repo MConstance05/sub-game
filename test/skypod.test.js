@@ -71,3 +71,25 @@ test('it is picked in the lobby, each for themselves, and stays as it is once th
   r.disconnected(two.player, two); const back = join(two.player.token); assert.equal(back.player, two.player); r.handle(back.player, { t: 'launcher', pod: 0 }); assert.deepEqual(held(), [2, 3]); assert.equal(back.player.pod, 3);
 });
 test('what was picked is remembered, and nonsense is canisters', () => { assert.equal(remembered({ pod: 2 }).pod, 2); for (const pod of [undefined, 7, -1, '2', 1.5, null]) assert.equal(remembered({ pod }).pod, 0); });
+
+test('with the launcher up, whatever it holds, every missile and a strike plan can be launched, and it stays up and goes on with its work', () => {
+  for (let k = 0; k < 4; k++) {
+    const { g, a } = match(k), up = () => { if (!a.pod) { a.podCd = 0; g.action('a', { a: 'rockets', x: 900, z: 0 }); } }, sent = () => [a.missiles, a.hypers, a.icbms, a.deeps]; up(); run(g, 3); assert.equal(a.pod.stage, 'up'); const was = sent();
+    g.action('a', { a: 'missile', x: 0, z: -1200, depth: 20 }); run(g, 3); g.action('a', { a: 'hyper', x: 0, z: -2400, depth: 20 }); run(g, 3); assert.deepEqual(sent(), [was[0] - 1, was[1] - 1, was[2], was[3]]);
+    g.action('a', { a: 'plan', sync: true, shots: [{ k: 'm', x: 0, z: -1200 }, { k: 'h', x: 0, z: -2400 }, { k: 'n', x: 1500, z: 0 }, { k: 'd', x: 0, z: 1500 }] }); assert.ok(a.plan && a.bay && a.bays.length === 1, NAMES[k - 1] ?? 'canisters');
+    run(g, 50, () => { a.hull = 100; if (!k) up(); else assert.equal(a.pod.stage, 'up'); }); assert.deepEqual(sent(), [was[0] - 2, was[1] - 2, was[2] - 1, was[3] - 1]); assert.equal(a.plan, null);
+  }
+});
+test('and the other way round it comes up while an SLBM is being prepared, and while its doors stand open', () => {
+  for (let k = 0; k < 4; k++) for (const s of [2, 36]) { const { g, a } = match(k); g.action('a', { a: 'icbm', x: 1500, z: 0 }); run(g, s); assert.equal(!!a.bay.open, s === 36); g.action('a', { a: 'rockets', x: 900, z: 0 }); run(g, 2.5); assert.equal(a.pod.lift, 1); const left = a.icbms; run(g, 41 - s); assert.equal(a.icbms, left - 1); }
+});
+test('an SLBM from the rearmost silo passes clear of the raised launcher, also at full speed', () => {
+  const { g, a } = match(1); a.thr = 5; run(g, 25); g.action('a', { a: 'rockets' }); run(g, 3); const n = 14; a.silos[n].full = true; g.action('a', { a: 'icbm', x: a.x, z: a.z + 1500 }); Object.assign(a.bay, { n, open: true, t: 39.9 }); let near = 99;
+  run(g, 5, () => { const m = g.missiles.find((q) => q.big); if (!m || !a.pod) return; for (let u = -5; u <= 5; u += 0.5) { const f = Math.cos(m.pitch) * u, x = m.x + Math.sin(m.hdg) * f - a.x, y = m.y + Math.sin(m.pitch) * u - a.y, z = m.z - Math.cos(m.hdg) * f - a.z; if (y > 6 && y < 10) near = Math.min(near, Math.hypot(x, z - MOUNTS.podair.z)); } });
+  assert.ok(a.v > 25); assert.ok(near > 3 + 0.86, `${near}`);
+});
+test("a computer's boat with its launcher up launches its missiles from the surface", () => {
+  const g = new Game({ players: [{ id: 'a', name: 'Ann' }], terrain: { ...terrain, heightAt: () => -400, lineBlocked: () => false }, practice: true, captains: ['gunner'] }), s = [...g.subs.values()].find((q) => q.target), a = g.subs.get('a'); g.time = 200; let sent = 0;
+  for (let i = 0; i < 60 * 30 && !sent; i++) { Object.assign(a, { x: 0, z: 0, y: -20, orderY: -20, v: 0, thr: 1, hull: 100 }); s.hull = 100; s.podLoad = 1; if (i === 0) Object.assign(s, { x: 1100, z: 0, y: -3, orderY: -3 }); s.deck ??= { kind: 1, left: 45, idle: 0 }; s.deck.idle = 0; s.deck.left = 45; s.raidCd = s.fireCd = s.icbms = s.deeps = 0; a.exposed = 10; const was = s.missiles + s.hypers; g.tick(1 / 30); g.takeEvents(); if (s.missiles + s.hypers < was) { sent++; assert.equal(s.pod?.stage, 'up'); assert.ok(-s.y < 8); } }
+  assert.equal(sent, 1);
+});

@@ -7,7 +7,7 @@ import { ICBM, MISSILE, PLAN } from '../src/sim/constants.js';
 const DT = 1 / 30, terrain = buildTerrain(7);
 function begin(y = -12, more = {}) {
   const g = new Game({ players: [{ id: 'a', name: 'A', hyper: 0 }, { id: 'b', name: 'B' }], terrain, random: () => 0.4, ...more }), a = g.subs.get('a'), b = g.subs.get('b'), log = [], emit = g.emit.bind(g); g.time = 1; let depth = y;
-  g.emit = (e, to) => { if (['missile', 'icbm', 'planEnd', 'planOn', 'bayOff', 'orbitHunt', 'sam', 'samNo'].includes(e.e)) log.push({ ...e, at: g.time }); emit(e, to); };
+  g.emit = (e, to) => { if (['missile', 'icbm', 'planEnd', 'planOn', 'bayOff', 'orbitHunt', 'sam', 'samNo', 'boom'].includes(e.e)) log.push({ ...e, at: g.time }); emit(e, to); };
   const hold = () => { Object.assign(a, { x: 0, z: 900, y: depth, orderY: depth, v: 0, vy: 0, thr: 1, hull: 100 }); Object.assign(b, { x: -2000, z: 0, y: -260, orderY: -260, v: 0, hull: 100 }); g.over = null; }; hold();
   return { g, a, b, log, hold, run: (s) => { for (let i = 0; i < s / DT; i++) { hold(); g.tick(DT); } }, dive: (d) => { depth = d; hold(); }, count: (e) => log.filter((q) => q.e === e).length };
 }
@@ -70,4 +70,9 @@ test('missiles whose target has sunk stay on board, and the rest still go togeth
   const t = begin(), order = (more) => t.g.action('a', { a: 'plan', ...more });
   order({ sync: true, shots: [...cruise(4).map((q, i) => ({ ...q, i })), { ...nukes[0], i: 7 }, { ...nukes[1], i: 8 }] }); t.run(10); order({ aim: [{ i: 0, off: true }, { i: 3, off: true }, { i: 7, off: true }] }); t.run(20); assert.equal(t.count('missile'), 0); t.run(25);
   assert.equal(t.count('missile'), 2); assert.equal(t.a.icbms, 1); assert.equal(t.a.deeps, 0); const end = t.log.find((q) => q.e === 'planEnd'); assert.equal(end.why, 'done'); assert.deepEqual([...end.i].sort(), [1, 2, 8]);
+});
+test('a deep SLBM on the plan keeps the depth it was set to, and it can be changed until it leaves', () => {
+  const t = begin(-12), d = nukes[1]; t.g.action('a', { a: 'plan', shots: [{ ...d, i: 5, burst: 90 }] }); assert.equal(t.g.snapshotFor('a').me.ip[7], 90);
+  t.g.action('a', { a: 'plan', aim: [{ k: 'd', i: 5, x: d.x, z: d.z, burst: 60 }] }); assert.equal(t.g.snapshotFor('a').me.ip[7], 60); t.run(ICBM.prepare + ICBM.flight + 6);
+  assert.equal(t.log.find((q) => q.e === 'boom' && q.k === 'deep').y, -60);
 });

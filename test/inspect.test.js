@@ -16,6 +16,7 @@ test('a wrong setting is reported and not used', () => {
 test('every kind has its views, with names of their own', () => {
   for (const kind of Object.keys(SETS)) { const l = shotsFor({ kind }), names = l.map((s) => s.name); assert.equal(new Set(names).size, names.length, kind); for (const s of l) { assert.ok(findShot({ kind }, s.name), s.name); if (s.with) assert.deepEqual(read(write({ ...defaults(), ...s.with })).wrong, []); } }
   assert.ok(shotsFor({ kind: 'ship' }, 'left,30:10').length === 2); assert.throws(() => shotsFor({ kind: 'ship' }, 'nowhere')); assert.ok(TECH.length > 8);
+  for (const kind of Object.keys(SETS)) for (const s of shotsFor({ kind }, 'shape')) { assert.equal(s.with.mode, 'form'); assert.deepEqual(read(write({ ...defaults(), ...s.with })).wrong, []); } assert.ok(shotsFor({ kind: 'character' }, 'shape').some((s) => s.name === 'face'));
   const has = (kind, ...n) => n.forEach((q) => assert.ok(SETS[kind].some((s) => s.name.includes(q)), kind + ' ' + q)); has('character', 'face', 'hand', 'clothing', 'bent'); has('marine', 'face', 'fin', 'tail', 'bottom', 'swimming'); has('ship', 'bow', 'stern', 'superstructure', 'deck', 'waterline', 'below');
 });
 test('a model fills the picture whatever its size, and stays inside', () => {

@@ -97,7 +97,7 @@ export const SHOWN = {
   doorgun: [['', { ...heli({ cb: 0 }), key: 'A911', state: (S, t, dt, stage) => {
     const a = round(S, t, 200, 9, 60), b = out(a, 105, 18); if (every(t, dt, HELI.guns.every, 0.8)) stage.doorGun({ i: 911, j: 912 });
     return { ac: [{ i: 911, ak: 1, tl: 2, hl: 2, rp: 1, ...a }, { i: 912, ak: 1, tl: 2, hl: 2, rp: 1, ...a, ...b, y: 66, h: a.h + 0.3 }] };
-  }, az: 2.75, el: 0.16 }]],
+  }, az: 2.75, el: 0.16 }], ['Aimed by hand', { ...heli({ cb: 0 }), key: 'A911', state: (S, t) => { const a = round(S, t, 200, 9, 30); return { ac: [{ i: 911, ak: 1, tl: 2, hl: 2, rp: 1, ...a, gn: [1, a.h + 1.5 + 0.25 * Math.sin(t * 0.7), -0.3 + 0.06 * Math.sin(t), t % 3 > 0.6 ? 1 : 0, 0] }] }; }, az: 0.9, el: 0.2 }]],
   jetgun: [['', { ...jet((t) => (t % 2.6 > 0.4 && t % 2.6 < 1.3 ? { gu: 1 } : {}), null, 30), az: 0.5, el: 0.24 }]],
   heat: [['', shot('jm', { w: ARMS.indexOf('heat') }, [0.7, 0.7, 2.9], 130, { key: 'J920' })]],
   radar: [['', shot('jm', { w: ARMS.indexOf('radar') }, [0.8, 0.8, 3.4], 130, { key: 'J920' })]],

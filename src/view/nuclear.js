@@ -7,7 +7,7 @@ import { SUN, shared, HIGH_AIR, SWELL_GLSL, AFLOAT_GLSL, seaUniforms } from './w
 import { coarse, coarseness, crowded } from './coarse.js';
 import { ICBM } from '../sim/constants.js';
 
-const LAST = ICBM.cloud, WIND = [5.2, 2.0]; // seconds until the last of it has blown away; metres a second that it drifts, the way the waves run
+const W = ICBM.shock, LAST = ICBM.cloud, WIND = [5.2, 2.0]; // seconds until the last of it has blown away; metres a second that it drifts, the way the waves run
 export const soft = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 
 // Billows in three dimensions that repeat without a seam: round lumps, large to small, as in a cauliflower
@@ -123,7 +123,7 @@ export function createCloud(scene, terrain) {
     u.uGone.value = 0.62 * soft(30, LAST * 0.8, s) + 0.38 * soft(LAST * 0.7, LAST, s); u.uAge.value = s; u.uFoot.value = -c.y * soft(0.4, 4, s) - 14; u.uCut.value = -c.y - 440 + 1150 * soft(32, 135, s); // the stem goes first, from below
     { const d = s < 20 ? 0 : s < 60 ? (s - 20) ** 2 / 80 : s - 40; u.uAt.value.set(c.x + WIND[0] * d, c.y, c.z + WIND[1] * d); }
     u.uBound.value.set(wide + thick * 1.75, height - c.y + thick * 1.75);
-    c.dome.visible &&= s < 2.6; c.dome.scale.setScalar(60 + 390 * s); c.dome.material.uniforms.uA.value = 0.6 * soft(0.15, 0.5, s) * (1 - soft(0.7, 2.5, s));
+    c.dome.visible &&= s < 2.6; c.dome.scale.setScalar(W.from + W.speed * s); c.dome.material.uniforms.uA.value = 0.6 * soft(0.15, 0.5, s) * (1 - soft(0.8, (W.reach - W.from) / W.speed + 0.1, s)); // it is gone where it no longer does harm
     c.glare.visible &&= s < 3.2; c.glare.scale.setScalar(700 + 420 * soft(0, 0.5, s)); c.glare.position.y = height; c.bright = 1.5 * Math.min(1, s / 0.05 + 0.4) * Math.exp(-((s / 1.35) ** 2) * 1.6); c.glare.material.uniforms.uA.value.y = Math.exp(-s / 1.1) * 1.3;
   };
   return {

@@ -1,0 +1,68 @@
+# People, animals and other living things
+
+A machine is right when its parts are right. A living thing is right when its **form** is: everybody has seen faces and bodies all their life and feels a fault before they can name it. Detail, skin and equipment do not repair a wrong form; they hide it from its author.
+
+## Order of work
+Each step is judged in clay before the next begins (`--shots shape`: no skin, light from the side, dark behind). Many short rounds here are cheaper than one round of skin.
+
+1. **Measure.** Published proportions, and photographs from the side, the front, above and below. Write the places of the landmarks as shares of the length or height, and compare the same numbers on the model.
+2. **Skeleton and joints.** Joints where the bones have them; for a face: skull, eye sockets, cheekbones, jaw and its hinge.
+3. **Big volumes**: ribcage, pelvis, muscle and fat, as they lie on the skeleton. Cut through in thought at five or more places: a real cross-section is an egg, a wedge, flat below or keeled, and changes along the way. It is hardly ever a circle.
+4. **Transitions**: how one form runs into the next. Neck into shoulder, jaw into throat, fin into flank. They overlap and share a surface; a crease lies only where skin folds.
+5. **Face**, by itself, at full size.
+6. **Small forms**: lids, lips, nostrils, gills, knuckles, folds.
+7. **Movement**: bend every joint to its limit before any skin is painted.
+8. **Skin, eyes, teeth, hair**. Then clothing and equipment, last.
+
+Do not assemble a body from spheres, capsules and cylinders, nor lathe it round an axis. Start from one continuous, sculpted or measured surface. If you can't reach a good form, begin with a base mesh whose licence allows publishing it (CC0), and change that.
+
+## How the form gives itself away
+- **Inflated**: every curve is equally round and convex. Real forms alternate: taut over bone, full over muscle, flat or slightly hollow between them. Look for the flat and hollow places in the photograph and check that the model has them.
+- **Stuck on**: a jaw, ear, fin or hand with a groove all round it, like a separate ball. Follow the photograph: from which places does it grow, and where does its outline disappear into the body?
+- **Too blunt or too pointed ends**: snout, nose, chin, fingers. Lay the outline over a photograph (`--match`).
+- **Too even**: left and right are mirror images, teeth, gills or fingers are copies at equal steps. Vary size, lean and spacing a little, with neighbours resembling each other.
+- **Simplified**: places where a photograph shows three forms and the model one.
+
+**A side outline that fits proves only the side.** The same body can be a ball from the front. Compare the outline from ahead and from above too, and follow the light across the clay: if it fades equally softly everywhere over the head, the head is a balloon, however well its profile fits. Where there is no photograph from that side, the form there is "judged from knowledge", never "correct".
+
+## The face
+Look from straight ahead at eye level, from slightly above and slightly below, three quarters and side, near and at game distance.
+
+- **Expression.** Say in one word what it seems to feel. If that is not what was meant, it is a fault: an animal at rest is neither glad nor sad. Rising mouth corners smile, and so does a rising colour border; check in clay which of the two it is.
+- **Eyes** sit *in* something: a socket, lids or a rim, with a shadow above. A dark dot or perfect disc on a smooth surface is a bead. They need the right size and place, a wet glint that follows the light, and visible structure close up.
+- **Mouth**: jaw muscle, lips or lip fold, gum, and depth behind. Check it closed, ajar and open. **Closing the mouth, or covering a face with goggles, a helmet or shadow, is not a repair.** The form beneath has to be right when it shows.
+- **Teeth** stand in gums, in rows that follow the jaw, uneven, not pure white, in the shapes of the kind (upper and lower differ).
+
+## Skin and other surfaces
+Three sizes at once, or it looks like plastic, rubber or clay:
+- **Large**: areas of different colour, thin or thick skin, and where they meet. The edge of a marking is crisp in one place, broken in another.
+- **Middle**: folds, scars, spots, veins, creases at joints. Few, irregular, with a cause.
+- **Fine**: pores, scales, denticles, hair. Seen as a break-up of the highlight more than as colour, and fading with distance.
+
+Roughness varies as well: wet or oily places shine, others are dull. **Too noisy and too smooth are both faults.** When noise is removed, something finer and calmer must take its place. Check with `--shots skin` in slanting light, and look whether the texture is sharp enough for the nearest view the game allows.
+Speckles, torn lips and jagged colour edges are often overlapping or stretched texture patches, not the shape: count the overlapped texels before remodelling.
+
+## Animals
+- Fins, tails and wings: broad at the root, one continuous curve, the thickest place in the front third, thin but not paper at the rear edge. Nothing thinner than the grid it is sculpted on, or its edge turns into a saw.
+- An animal in a photograph is bent. Match on the stiff front part, and do not take a bent tail for a wrong proportion.
+- Swimming and flying: see `animation.md`.
+
+## People
+- An adult is 7 to 7.5 heads tall. The crotch is at about half the height, the wrists level with it, the knees at a little over a quarter. Shoulders of a man are about two heads wide *in height of the head*, those of a woman a little less. A hand covers the face from chin to hairline; a foot is as long as the forearm.
+- Head: the eyes lie at **half its height**, not higher; one eye's width between them; the ear between brow and base of the nose, behind the middle of the head seen from the side. The skull is deep: too flat a back of the head is the most common fault.
+- The neck leans forwards and is set into the shoulders by a slope of muscle; the arm hangs from the shoulder blade, slightly bent, with the palm to the thigh; the forearm is widest just below the elbow; the lower leg curves back.
+- Standing is never symmetrical: weight on one leg, hips and shoulders tilted against each other.
+- **Judge the bare head and the bare body first**, without helmet, goggles, vest and gloves, then dressed. In the viewer: the "bare head" clothing (`--params "set=dress:N"`, numbers from `--models`), and `--size 1000x1250`, as a person does not fill a wide picture.
+- Clothing hangs from shoulders, waist and elbows, folds where it is squeezed and pulls where it is stretched, and has thickness at its edges. It does not follow the skin like paint, and nothing of the body comes through in any pose.
+- Bending: shoulder raised, elbow, wrist, hip and knee at 90 degrees or more. Volume stays; no candy-wrapper twist, no pinched elbow. Fingers curl round what they hold.
+- Several people differ in height, build, face, posture and timing, not only in colour.
+- Do not copy the likeness of a real person.
+
+## Before the skin: questions for the clay
+1. Would somebody name the kind, the sex and the rough age, or the exact species, from the clay alone?
+2. Which outline differs most from the photograph, and by how much?
+3. Where is it a balloon? Where does something look attached?
+4. What does the face express?
+
+## Before showing it: answer each with a place in a picture
+Head and nose too round, from the front and from above as well? Jaw attached? Expression? Eyes like beads? Teeth or fingers all alike? Forms run into each other as in the photograph? Skin at all three sizes, neither noisy nor bare? Anything hidden instead of solved? "Looks good" is not an answer.
