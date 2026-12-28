@@ -8,6 +8,7 @@ import { carrierFiles } from './carriermodel.js';
 import { jetView, jetReady } from './jetview.js';
 import { airModel } from './airmodels.js';
 import { DECK, STAND, STRIP, CATS, SPOTS, stripAt } from '../sim/carrierplan.js';
+import { newTraffic, drive } from './decktraffic.js';
 import { clamp, wrapAngle } from '../sim/constants.js';
 
 const j = (k) => (Math.random() - 0.5) * k, rand = (a, b) => a + Math.random() * (b - a), ease = (t) => t * t * (3 - 2 * t), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), e1 = new THREE.Euler(0, 0, 0, 'YXZ'), m1 = new THREE.Matrix4(), Z = new THREE.Vector3(0, 0, 1);
@@ -90,6 +91,7 @@ function shadowOf(name, geos) {
   kit.quad ??= new THREE.PlaneGeometry(SIZE, SIZE).rotateX(-Math.PI / 2); return (shade[name] = mat);
 }
 const shadow = (kind) => { const l = standing(kind); if (!l) return new THREE.Group(); const m = new THREE.Mesh(kit.quad ?? new THREE.BufferGeometry(), shadowOf(kind, l.filter(([, mat]) => !mat.transparent).map(([g]) => g))); m.geometry = kit.quad; m.renderOrder = 0.5; return m; };
+const tugShade = () => { const l = []; kit.tug.traverse((m) => m.isMesh && l.push(m.geometry)); const m = new THREE.Mesh(kit.quad, shadowOf('tug', l)); m.geometry = kit.quad; m.position.y = 0.05; m.renderOrder = 0.5; return m; };
 // Hung under one that moves on deck, and only there while it is low over it
 function shadeUnder(o, q, on) {
   const u = o.userData, a = u.shade; if (!on) { if (a) a.visible = false; return; } const kind = q.ak === 2 ? 'jet' : 'heli'; if (!a) { if (!(kit ?? build())) return; u.shade = shadow(kind); o.add(u.shade); }
@@ -104,7 +106,8 @@ function crew(o) { // everything here that belongs to one ship and lives as long
   const ropes = [0, 1].map(() => { const m = new THREE.Mesh(kit.line, kit.rope); m.visible = false; g.add(m); return m; });
   const cats = CATS.map((c) => ({ c, s: 0, going: false, steam: 0 })), across = [Math.cos(STRIP.hdg), Math.sin(STRIP.hdg)];
   const wires = STRIP.wires.map((s) => { const [x, z] = stripAt(s); return { a: [x - across[0] * 14.2, z - across[1] * 14.2], b: [x + across[0] * 14.2, z + across[1] * 14.2], mid: [x, z], pull: null }; });
-  o.add(g); return { g, wrecks, spots, tugs, ropes, cats, wires, sp: '' };
+  const traffic = newTraffic(); for (const c of traffic.carts) { c.o = copy(kit.tug); c.o.rotation.order = 'YXZ'; g.add(c.o); } for (const m of [...tugs, ...traffic.carts]) m.o.add(tugShade());
+  o.add(g); return { g, traffic, wrecks, spots, tugs, ropes, cats, wires, sp: '' };
 }
 const span = (m, x, y, z, X_, Y_, Z_) => { v1.set(X_ - x, Y_ - y, Z_ - z); m.position.set(x, y, z); m.scale.set(1, 1, v1.length()); m.quaternion.setFromUnitVectors(Z, v1.normalize()); };
 // Turns a place on the ship into one in the world
@@ -120,7 +123,7 @@ export function drawDecks(stage, state, dt) {
     const D = u.deck, gone = !!q.lo || q.br !== undefined, on = (state.ac ?? []).filter((a) => a.dk === q.i); D.g.visible = !gone; if (gone) continue;
     if (q.cvn.sp !== D.sp) { D.sp = q.cvn.sp; D.spots.forEach((m, i) => { m.visible = /\d/.test(D.sp[i] ?? '-'); const s = SPOTS[i], w = D.wrecks[i]; if (D.sp[i] === 'x' && !w) { const b = (D.wrecks[i] = wreckOf(s.kind)); b.position.set(s.x, DECK + STAND[s.kind] - b.userData.sunk, s.z); b.rotation.set(0.03, -s.h + 0.1, 0.07, 'YXZ'); const d = b.children.at(-1); d.rotation.set(-0.03, 0, -0.07); d.position.y = b.userData.sunk - STAND[s.kind] + 0.07; D.g.add(b); } else if (w) w.visible = D.sp[i] === 'x'; }); }
     for (const m of D.spots) if (m.visible) for (const c of m.children) c.visible = c === m.userData.far ? far >= FAR : far < 700 || (far < FAR && c === m.children[0]);
-    const speed = [Math.sin(q.h) * q.v, -Math.cos(q.h) * q.v]; catapults(stage, o, D, q, on, dt, far, speed); arrest(o, D, on, dt); tractors(stage, o, D, on, dt, far);
+    const speed = [Math.sin(q.h) * q.v, -Math.cos(q.h) * q.v]; catapults(stage, o, D, q, on, dt, far, speed); arrest(o, D, on, dt); tractors(stage, o, D, on, dt, far); carts(D, q, on, state, dt, far);
     if (far < 1500) for (const a of on) if (a.ak === 2) blast(stage, o, a, dt, speed, q);
   }
 }
@@ -168,5 +171,12 @@ function tractors(stage, o, D, on, dt, far) {
   });
 }
 
+// Carts that go about their work while nothing flies (decktraffic.js)
+function carts(D, q, on, state, dt, far) {
+  const show = far < 1200; for (const c of D.traffic.carts) c.o.visible = show; if (!show) return;
+  const landing = (state.ac ?? []).some((a) => a.ak === 2 && a.g && a.dk === undefined && Math.hypot(a.x - q.x, a.z - q.z) < 1500), hurt = !!q.ht?.length || Math.abs(q.r ?? 0) > 0.12;
+  drive(D.traffic, { movers: on, landing, sp: q.cvn.sp, shut: hurt }, Math.min(dt, 0.1)); for (const c of D.traffic.carts) { c.o.position.set(c.x, DECK, c.z); c.o.rotation.y = -c.h; }
+}
+
 // One of each, for the warm-up
-export function decksWarm() { if (!(kit ?? build())) return []; const g = new THREE.Group(); legs(g).set(1, 1, true); return [make('jet'), make('heli'), wreckOf('jet'), wreckOf('heli'), shadow('jet'), shadow('heli'), copy(kit.tug), new THREE.Mesh(kit.line, kit.rope), g]; }
+export function decksWarm() { if (!(kit ?? build())) return []; const g = new THREE.Group(); legs(g).set(1, 1, true); return [tugShade(), make('jet'), make('heli'), wreckOf('jet'), wreckOf('heli'), shadow('jet'), shadow('heli'), copy(kit.tug), new THREE.Mesh(kit.line, kit.rope), g]; }
