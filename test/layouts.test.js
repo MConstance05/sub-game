@@ -80,3 +80,9 @@ test('only the host chooses the layout, a random one changes each round, and som
   r.nextRound(); assert.notEqual(c.last('round').layout, first); assert.equal(c.last('round').layout, a.last('round').layout);
   r.stop(); for (const o of r.players) clearTimeout(o.dropTimer);
 });
+
+test('a floor worked out ahead of time is the one the match gets, and takes no time then', () => {
+  const ahead = buildTerrain(USUAL), t = buildTerrain(USUAL); ahead.use(USUAL, 'trenches');
+  t.keep(USUAL, 'trenches', ahead.data); assert.ok(t.has(USUAL, 'trenches')); assert.ok(t.use(USUAL, 'trenches')); assert.equal(t.data, ahead.data);
+  const own = buildTerrain(USUAL); own.use(USUAL, 'trenches'); assert.deepEqual(own.data, t.data);
+});

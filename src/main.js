@@ -18,6 +18,7 @@ import { MOST, KINDS as FIGHTERS, WEAPONS, START, cleanRules, describe, tubesUse
 import { createFlight, WHY } from './fly.js';
 import { PODS, SKYPOD, CARRIER, WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, NUKETORP, needleTime, WIRE, MINE, COVER, SATELLITE, SIGHT, SUB, PLUNGE, TORPEDO, DECOY, MISSILE, HYPER, PLAN, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, sweepsOf, DAY, ORBITAL, WORLD, JET, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
+import { createFloors } from './floors.js';
 import { USUAL } from './sim/maps.js';
 import { mapPick, mapRow, onMap, floorPick, floorRow, onFloor, lengths } from './ui/mappick.js';
 import { Session } from './net/session.js';
@@ -52,7 +53,7 @@ const save = () => store.set('settings', settings);
 const screen = $('#screen'), hudEl = $('#hud'), view = $('#view'), flashEl = $('#flash');
 const sound = new Sound(settings.volume);
 await loading.step(0.12, 'Shaping the sea floor');
-const terrain = buildTerrain();
+const terrain = buildTerrain(), floors = createFloors(terrain);
 const interp = new Interpolator();
 
 let stage, hud, flight, jetBooms;
@@ -182,7 +183,7 @@ function creator(from) {
   if (length) { length.oninput = () => { const n = Number(length.value); own().custom = cleanRules({ ...own().custom, minutes: n > ROUND.most ? UNLIMITED : n }); save(); showLength(); }; showLength(); }
   const showRacks = () => { onMix(settings, own().custom.off, save); onPod(settings, own().custom, save); onRacks(own().custom.limited && !own().custom.full && tubesUsed(own().custom), own().custom.off); if (own().custom.full) onLoadout(); }; showRacks();
   $('#all').onclick = () => change({ off: own().custom.off.length ? [] : WEAPONS.map(([k]) => k) });
-  onMap((map) => { own().map = map; save(); mixMap(map); }); onFloor((layout) => { own().layout = layout; save(); });
+  onMap((map) => { own().map = map; save(); mixMap(map); floors.ready(map, own().layout); }); onFloor((layout) => { own().layout = layout; save(); floors.ready(own().map, layout); });
   if ($('#solo')) $('#solo').onclick = () => { creating = null; host(settings.name, true); };
   if ($('#back')) $('#back').onclick = () => menu();
   if ($('#forget')) $('#forget').onclick = () => change(START);
@@ -393,7 +394,7 @@ function onMessage(m) {
       break;
     case 'lobby':
       noteReady(lobby, m);
-      lobby = m;
+      lobby = m; floors.ready(m.map, m.layout);
       if (m.phase === 'lobby' && !session.told) { session.told = true; for (const o of packing(settings)) session.send(o); if (session.isHost && !session.alone) for (const o of orders(settings)) session.send(o); }
       if (session.alone) { if (m.phase === 'lobby') { if (!session.started) startAlone(); else if (result) againScreen(); } } else if (m.phase === 'lobby' && creating !== 'lobby') lobbyScreen();
       if (round) refreshRoster();
@@ -1646,7 +1647,7 @@ try {
   menu();
   for (let i = 0; i < 3; i++) { idleFrame(0.016); stage.render(); await stage.warm.settled(); }
   last = performance.now(); stage.renderer.setAnimationLoop(frame);
-  loading.done();
+  loading.done(); floors.ready(settings.solo.map, settings.solo.layout);
   if (bench) import('./bench.js').then((b) => { window.bench = b; if (location.hash === '#bench') b.run(window.game); });
 } catch (err) {
   console.error(err);
