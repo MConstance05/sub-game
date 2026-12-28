@@ -1,5 +1,6 @@
 // The things in the guide, alive in the game's own sea and sky. Each one is a small made-up snapshot, like the one behind the menu, that the
 // stage draws as it draws a match: so they are the same models, flames and wakes, and nothing has to be loaded for them.
+import { PARKED, SPOTS } from '../sim/carrierplan.js';
 import * as THREE from 'three';
 import { AWACS, DEEPNUKE, HELI, JET, ORBITAL, ROCKETS, SUB, WARSHIP, WORLD, clamp, rocketTime } from '../sim/constants.js';
 import { rocketAt } from '../sim/rockets.js';
@@ -46,6 +47,10 @@ export const SHOWN = {
     ['On the surface', { alone: false, key: 'me', off: [0, 3, 0], half: [8, 10, SUB.halfLength + 2], at: 'over', az: 0.75, el: 0.16, state: (S, t) => ({ me: boat(S, t, SURFACED) }) }],
   ],
   destroyer: [['', aboard([0, 9, 4], [11, 20, WARSHIP.length / 2], null, { az: 0.72, el: 0.13 })]],
+  carrier: [
+    ['At sea', aboard([0, 14, 0], [38, 36, 170], null, { az: 0.72, el: 0.16, state: (S, t) => ({ tr: [{ i: 900, k: 1, w: 1, cl: 1, hl: 100, cvn: { el: [0, 0, 0], jb: [0, 0, 0, 0], wr: 1, sp: '-'.repeat(SPOTS.length), pk: '1'.repeat(PARKED.length) }, ...round(S, t, 420, 12, 0) }] }) })],
+    ['Flight deck', { ...aboard([6, 22, 60], [24, 14, 62], null, { near: true, az: 0.5, el: 0.3, alone: false }), state: (S, t) => ({ tr: [{ i: 900, k: 1, w: 1, cl: 1, hl: 100, cvn: { el: [0, Math.min(1, Math.max(0, 1.2 * Math.sin(t * 0.25))), 0], jb: [t % 16 > 8 ? 1 : 0, 0, 0, t % 16 < 8 ? 1 : 0], wr: 1, sp: '-'.repeat(SPOTS.length), pk: '1'.repeat(PARKED.length) }, ...round(S, t, 420, 12, 0) }] }) }],
+  ],
   jet: [
     ['Flying', { ...jet({}), alone: 'Doors closed' }],
     ['Afterburner', { ...jet({ bu: 1, th: 1 }), alone: false }],
@@ -58,7 +63,7 @@ export const SHOWN = {
     ['Up close', { model: (stage) => stage.orbital.view.ship, focus: (S) => ({ x: S.x, y: LOW, z: S.z }), h: 0, half: [520, 190, 520], at: 'over', az: 0.62, el: 0.24, then: (stage) => { const { ship, dusk } = stage.orbital.view; ship.position.y = LOW; ship.userData.set(1, 0, dusk * 0.25, null, 0); ship.userData.haze.visible = false; }, state: (S, t) => ({ ob: { x: S.x, z: S.z, h: 0.0001, pass: null } }) }],
     ['Searching the sea', { alone: false, focus: (S) => ({ x: S.x, y: 60, z: S.z }), h: 0, half: [420, 150, 420], at: 'over', az: 0.4, el: 0.12, state: (S, t, dt, stage, now) => { const n = Math.floor(t / 17); return { ob: { x: S.x, z: S.z, h: 0.0001, pass: { n, k: 'cross', x: S.x, z: S.z, a: 0.7 + n, at: now - (t % 17) } } }; } }],
   ],
-  whale: [['', { key: 'q905', half: [5, 4, 9], at: 'under', az: 0.8, el: 0.1, state: (S, t) => ({ tr: [{ i: 905, k: 0, c: 3, s: 0, ...round(S, t, 180, 3, -26 + 4 * sin(t * 0.12), { p: 0.09 * cos(t * 0.12) }) }] }) }]],
+  whale: [['Swimming', { key: 'q905', half: [5, 4, 9], at: 'under', az: 0.8, el: 0.1, state: (S, t) => ({ tr: [{ i: 905, k: 0, c: 3, s: 0, ...round(S, t, 180, 3, -26 + 4 * sin(t * 0.12), { p: 0.09 * cos(t * 0.12) }) }] }) }], ['Jumping', leaper()]],
   drone: [['', { key: 'q906', half: [1.2, 1, 4.6], at: 'under', az: 0.75, el: 0.16, state: (S, t) => ({ sd: [{ i: 906, o: 0, f: 1, age: 10 + t, bat: 90, ...round(S, t, 180, 9, -30) }] }) }]],
   buoy: [['', { key: 'B907', off: [0, 1.6, 0], half: [1.7, 3.6, 1.7], at: 'over', az: 0.6, el: 0.2, state: (S) => ({ by: [{ i: 907, o: 0, up: 1, x: S.x, y: 0, z: S.z }] }) }]],
 
@@ -109,6 +114,18 @@ export const SHOWN = {
   salvo: [['', aboard([5.6, MORTAR[1], MORTAR[2]], [5, 4, 6], (stage, S, t, dt, q) => { if (every(t, dt, 6.5, 0.8)) { const to = out(q, 330, -190); stage.warSalvo({ i: 900, n: 1, x: to.x, y: -10, z: to.z, T: 5 }); } }, { az: 2, el: 0.25 })]],
   strike: [['', { model: (stage) => stage.orbital.view.missile, focus: (S, t, stage) => stage.orbital.view.missile.position, h: 0, half: [8, 24, 8], at: 'over', az: 1.2, el: -0.12, state: (S, t, dt, stage, now) => { const T = ORBITAL.fall * 0.9, s = t % T; return { ob: { x: S.x, z: S.z, h: 0.0001, pass: null, m: { at: now - ORBITAL.lock - 0.4 - s, x: S.x + 260, y: 0, z: S.z, sx: S.x, sz: S.z } } }; } }]],
 };
+
+// A whale comes up fast, throws itself out of the water, falls back on its side and swims off below, again and again
+function leaper() {
+  const T = 12, UP = 2.2, V = 3.9, H = 0.9, FLY = 2.4; let n = -1, down = false; // UP: when it breaks the surface, FLY: how long it is in the air
+  return { alone: false, key: (t) => `q${970 + Math.floor(t / T)}`, focus: (S) => ({ x: S.x, y: 3.2, z: S.z }), h: H, half: [9, 9, 10], at: 'over', az: 1.35, el: 0.06, state: (S, t, dt, stage) => {
+    const m = Math.floor(t / T), a = t - m * T - UP, b = a - FLY, q = { i: 970 + m, k: 0, c: 0, s: 0, h: H, v: 11 }; if (m !== n) { n = m; down = false; }
+    const on = V * (a - FLY / 2) - (b > 0 ? b * 0.6 : 0); q.x = S.x + sin(H) * on; q.z = S.z - cos(H) * on;
+    if (a < 0) { q.y = -2 + 11.5 * a; q.p = 1.25; } else if (b < 0) { q.y = -2 + 11.5 * a - 4.9 * a * a; q.p = 1.25 - 1.6 * clamp(a / FLY, 0, 1) ** 1.3; q.lp = a; q.v = 8; }
+    else { if (!down) { down = true; stage.slap({ x: q.x, z: q.z, h: H }); } q.y = -2.6 - 12 * (1 - Math.exp(-b * 0.4)); q.p = -0.35; q.v = 3.4; }
+    return { tr: [q] };
+  } };
+}
 
 // One capsule of a decoy by itself
 function capsule(stage) {

@@ -1,7 +1,7 @@
 // The guide: every ship, aircraft and weapon with a live model beside it, what it does or is for, and what to do against it.
 // The numbers come from the rules of the game, so they cannot get out of step with it. Something new in the game needs an entry here and one in
 // SHOWN (view/showcase.js); a test sees to it that both are there.
-import { ANTI, ARRAY, AWACS, BUOY, DECOY, DEEPNUKE, DEEPWAVE, HELI, HYPER, ICBM, JET, KNOT, MINE, MISSILE, NEEDLE, NUKETORP, ORBITAL, ROCKETS, SAM, SCAN, SUB, TOMAHAWK, TORPEDO, WARSHIP, WIRE, crushDepthOf } from '../sim/constants.js';
+import { ANTI, ARRAY, AWACS, BUOY, CARRIER, DECOY, DEEPNUKE, DEEPWAVE, HELI, HYPER, ICBM, JET, KNOT, MINE, MISSILE, NEEDLE, NUKETORP, ORBITAL, ROCKETS, SAM, SCAN, SUB, TOMAHAWK, TORPEDO, WARSHIP, WIRE, crushDepthOf } from '../sim/constants.js';
 
 const W = WARSHIP, m = (n) => (n >= 1000 ? `${Number((n / 1000).toFixed(1))} km` : `${Math.round(n)} m`), kn = (v) => `${Math.round(v / KNOT)} knots`, pc = (k) => `${Math.round(k * 100)}%`, mins = (s) => `${s / 60} minutes`, span = (a, b) => (b >= 1000 && a < 1000 ? `${m(a)} to ${m(b)}` : a >= 1000 ? `${a / 1000} to ${m(b)}` : `${a} to ${m(b)}`), hull = (n) => `${Math.round(n)}% of a sound hull`;
 
@@ -23,6 +23,13 @@ export const GUIDE = {
         counter: `Go slow and silent and keep away, or sink it. About three torpedoes do it, or two that hit close together near the middle. Fire several missiles at once: each close-in gun can only take one at a time. Its crew puts out fires and repairs it, so don't wait long between attacks.`,
         facts: [['Length', m(W.length)], ['Hunting speed', kn(W.hunt)], ['Top speed', kn(W.dash)], ['Sonar pulse reaches', m(W.ping.range)], ['Helicopter', `Back in the air after ${W.hawk.rearm / 60} minutes`]],
         carries: ['asroc', 'light', 'deckgun', 'ciws', 'shipsam', 'shield', 'tow', 'bait', 'salvo'],
+      }],
+      ['carrier', 'Aircraft carrier', {
+        is: 'A nuclear-powered warship with fighter jets and helicopters on board, and destroyers around it.',
+        does: `Its aircraft patrol, search for submarines and attack whatever the group has found. The ship itself hardly hears anything under water. It leaves that to its escorts and helicopters, and shoots down missiles and aircraft that come close.`,
+        counter: `Get past the escorts, slow and silent. It takes about ${Math.round(100 / CARRIER.damage.torpedo.harm)} torpedoes, or ${CARRIER.damage.breaks} that hit close together. Fires, a wrecked elevator or a hole in the deck keep its aircraft from flying. Fire many missiles at once, or few get through.`,
+        facts: [['Length', m(CARRIER.length)], ['On patrol', kn(CARRIER.patrol)], ['Top speed', kn(CARRIER.dash)], ['Elevators', '3'], ['Catapults', '4']],
+        carries: ['ciws', 'shipsam'],
       }],
       ['cargo', 'Cargo ship', {
         is: 'Harmless traffic that crosses the map.',
@@ -74,7 +81,7 @@ export const GUIDE = {
       }],
       ['whale', 'Whales', {
         is: 'They live here, and they sound like something worth chasing.',
-        does: 'They call for a while and then fall silent. Now and then one sends out a sonar pulse that shows where it is.',
+        does: 'They call for a while and then fall silent. Now and then one sends out a sonar pulse that shows where it is. They come up to breathe, and some throw themselves right out of the water.',
         counter: 'Get close or ping, and the game marks them for what they are. Torpedoes don\'t home on them.',
         facts: [], carries: [],
       }],

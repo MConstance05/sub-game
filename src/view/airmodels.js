@@ -32,3 +32,4 @@ export function airModel(name) {
   const o = models[name].clone(); g.add(o); o.traverse((c) => { if (c !== o && c.name) { part[c.name] = c; c.userData = { base: c.quaternion.clone() }; } });
   return { g, part, turn: (n, axis, a) => part[n].quaternion.copy(part[n].userData.base).multiply(q.setFromAxisAngle(axis, a)) };
 }
+export const airPaint = (name) => { let map = null; models[name]?.traverse((o) => { if (o.isMesh) map ??= o.material.map; }); return map; }; // the picture on one of them, for a lighter copy of it

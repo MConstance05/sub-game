@@ -1,4 +1,4 @@
-// The models of what else is at sea: a container ship and a humpback whale. Both point their bow at -z.
+// The model of a container ship, and of a container adrift. The bow points at -z. Whales are in whales.js
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { throughWater } from './seabed.js';
@@ -126,47 +126,4 @@ export function createShip() {
   breakable(g, hits, { half, wide, bentMat: k.bent, fix, moved: (aft) => aft.add(screw) });
   u.dispose = () => { for (const m of made) m.dispose(); u.unbend(); };
   return g;
-}
-
-// ---- the humpback: 14 m, knobbled head, pleated throat and very long flippers ----
-// It swims by beating its tail up and down: a slow wave that grows towards the flukes
-export const SWIM = /* glsl */ `float back = clamp((position.z + 2.5) / 9.0, 0.0, 1.0), beat = uTime * 1.5 + modelMatrix[3].x * 0.05 + modelMatrix[3].z * 0.03;
-        transformed.y += sin(beat - position.z * 0.28) * 1.15 * back * back + sin(beat * 0.5) * 0.09 * max(0.0, abs(position.x) - 1.6);`;
-const WHALE = 7; // half its length
-let whale;
-function buildWhale() {
-  const N = 60, M = 32, pos = [], col = [], uv = [], idx = [], dark = new THREE.Color(0x23282c), pale = new THREE.Color(0xa9aca6), c = new THREE.Color();
-  const girth = (u) => Math.max(0.02, u < 0.36 ? 1.62 * Math.sin((u / 0.36) * Math.PI / 2) ** 0.52 : mix(1.62, 0.2, step(0.36, 1.08, u) ** 0.9));
-  for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) {
-    const u = i / N, a = (j / M) * Math.PI * 2, r = girth(u), s = Math.sin(a), k = Math.cos(a), below = Math.max(0, -k); // a runs from the back, round
-    const pleat = u < 0.55 && u > 0.03 ? below ** 0.6 * 0.035 * Math.sin(a * 34) * step(0.55, 0.42, u) * step(0.03, 0.1, u) : 0, jaw = u < 0.3 ? below * 0.2 * step(0.02, 0.2, u) : 0;
-    const knob = u < 0.17 && k > 0.2 ? 0.05 * Math.max(0, Math.sin(u * 115) * Math.sin(a * 7)) : 0, hump = 0.34 * Math.exp(-(((u - 0.66) / 0.035) ** 2)) * Math.max(0, k) ** 14;
-    const rr = r * (1 + jaw) + pleat + knob + hump, flat = u < 0.3 ? mix(0.72, 1, u / 0.3) : 1, thin = mix(1, 0.62, step(0.7, 1, u));
-    pos.push(s * rr * thin, k * rr * (k > 0 ? flat : 1) + (u < 0.2 ? -0.15 * (1 - u / 0.2) : 0), mix(-WHALE, WHALE * 0.86, u)); uv.push(u * 4, j / M * 4);
-    c.copy(dark).lerp(pale, Math.min(0.85, step(0.45, 0.95, below) * step(0.75, 0.35, u) * (0.75 + 0.25 * Math.sin(u * 47 + a * 9)))).toArray(col, col.length);
-  }
-  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
-  const body = new THREE.BufferGeometry(); body.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); body.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); body.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); body.setIndex(idx); body.computeVertexNormals();
-  // Flippers and the two halves of the tail lie flat, swept back
-  const fins = gather(), R = (x, y, z) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(x, y, z)), T = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
-  const flipper = finGeometry({ chord: 1.15, tip: 0.34, thick: 0.24, span: 4.3, sweep: 1.7, cap: 0.4, n: 14 }), fluke = finGeometry({ chord: 1.5, tip: 0.28, thick: 0.2, span: 2.15, sweep: 1.0, cap: 0.5, n: 14 });
-  for (const s of [-1, 1]) { fins.add(flipper, 0x6d7374, T(s * 1.25, -0.75, -2.7).multiply(R(0, 0, -s * 1.95))); fins.add(fluke, 0x22272b, T(s * 0.02, 0, WHALE * 0.83).multiply(R(0, 0, -s * Math.PI / 2))); }
-  const EYE = girth(2.7 / 13.02) * 0.93;
-  for (const s of [-1, 1]) fins.add(new THREE.SphereGeometry(0.09, 10, 8), 0x05070a, T(s * EYE, -0.42, -4.3));
-  const skin = paint(256, 256, (g, r) => { g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 1500; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '255,255,250' : '40,44,46'},${0.04 + 0.12 * r()})`; g.beginPath(); g.ellipse(r() * 256, r() * 256, 1 + r() * 7, 0.6 + r() * 2, r() * 3, 0, 7); g.fill(); } g.strokeStyle = 'rgba(255,255,255,0.35)'; for (let i = 0; i < 26; i++) { const x = r() * 256, y = r() * 256; g.lineWidth = 0.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 70, y + (r() - 0.5) * 24); g.stroke(); } });
-  const mat = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, map: skin, roughness: 0.5, metalness: 0 })), wet = mat.onBeforeCompile;
-  mat.onBeforeCompile = (s) => {
-    wet(s); s.uniforms.uTime = shared.uTime;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        ${SWIM}`);
-  };
-  mat.customProgramCacheKey = () => 'whale';
-  whale = { body, fins: fins.done(), mat };
-  return whale;
-}
-export function createWhale(grown = 1.25) { // a big one is 17 m long
-  const k = whale ?? buildWhale(), g = new THREE.Group(); g.scale.setScalar(grown || 1);
-  g.add(new THREE.Mesh(k.body, k.mat), new THREE.Mesh(k.fins, k.mat));
-  g.rotation.order = 'YXZ'; g.userData.whale = true; return g;
 }

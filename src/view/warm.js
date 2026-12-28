@@ -13,8 +13,9 @@ import { createHyper } from './hyper.js';
 import { createDrone } from './drone.js';
 import { createPlane, createHeli, createBuoy, createLightTorpedo } from './aircraft.js';
 import { createHellfire } from './hellfire.js';
-import { createShip, createWhale, createContainer } from './traffic.js';
-import { createCarrier } from './carrierstand.js';
+import { createShip, createContainer } from './traffic.js';
+import { createWhale } from './whales.js';
+import { createCarrier } from './carrier.js';
 import { createWarship, warshipReady } from './warship.js';
 import { createTowed, createBait, createTether } from './guards.js';
 import { createArray } from './array.js';
@@ -26,7 +27,11 @@ import { warmWaves } from './water.js';
 const hurtShip = () => { const o = createShip(); o.userData.damage({ i: 0, ht: [[14, -5, 0, 7, 0], [0, 12, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); return o; }; // holes, the inside and both halves
 const warships = () => { if (!warshipReady()) return []; const a = createWarship(), b = createWarship(); a.userData.animate(0, {}, 0); b.userData.damage({ i: 0, ht: [[10, -3, 0, 6, 0], [0, 12, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); const c = createWarship(), all = { i: 0, hl: 60, tn: 30, pt: '0333333333333333', bh: [[9, 6, 0, -1.55, 0]], ht: [[10, 12, -3, 6, 1]], fs: [[0, 14, 0, 1, 1]] }, bits = []; c.userData.damage(all); c.userData.wreck({ i: 0 }); c.userData.animate(0, all, 0); c.userData.wreck(all, (id, m) => bits.push(m)); return [a, b, c, ...bits]; }; // the last one has parts torn off, holes in it, and the parts that came off
 
-const carriers = () => { const o = createCarrier(); o.userData.damage({ i: 0, ht: [[20, -5, 0, 7, 0], [0, 19, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); return [o]; };
+const carriers = () => {
+  const cvn = { el: [0, 0, 0], jb: [1, 0, 0, 0], wr: 1, sp: '', pk: '10'.repeat(12) }, whole = createCarrier(), torn = createCarrier(), broken = createCarrier(), bits = []; whole.userData.animate(0, { cvn }, 0);
+  const hurt = { i: 0, hl: 50, cvn, pt: '0'.repeat(22), tn: (1 << 1) | (1 << 2) | (1 << 10), bh: [[20, 6, 0, -1.55, 0]], ht: [[20, 5, 0, 7, 0], [0, 19, 30, 5, 1]], fs: [[0, 19, 30, 1, 1]] }; torn.userData.wreck({ cvn }); torn.userData.damage(hurt); torn.userData.wreck(hurt, (id, body) => bits.push(body)); torn.userData.animate(0, hurt, 0);
+  broken.userData.damage({ i: 0, ht: [[20, -5, 0, 7, 0], [0, 19, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); broken.userData.animate(0, { cvn, br: 10 }, 800); return [whole, torn, broken, ...bits];
+};
 
 const PATIENCE = 15000; // ms without a single program finishing
 const APART = 1; // the layer on which one thing at a time is drawn
