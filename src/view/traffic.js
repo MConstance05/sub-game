@@ -127,7 +127,7 @@ export function createShip() {
     radars.forEach((r, i) => { const [x, y, z, , turn] = SCANNERS[i]; r.rotation.y += dt * turn * wires.power.value.w; r.visible = far < 1500 && !(q.ht ?? []).some((h) => Math.hypot(h[0] - x, h[1] - y, h[2] - z) < h[3] * 1.3); });
   };
   const fix = ([x, y, z, r, kind]) => [x, kind === 0 || z > 46 ? y : Math.min(y, DECK + 1.5), z, r, kind];
-  breakable(g, hits, { half, wide, fix, moved: (aft) => aft.add(screw, ...radars) }); u.steel = k.skin; u.closed = DECK - 1; u.wide0 = wide; u.boxes = k.stow;
+  breakable(g, hits, { half, wide, plate: (z, y) => (y > FORM.top(z) + 0.1 || y < foot((z + HALF_LONG) / (HALF_LONG * 2)) ? 0 : FORM.side(z, y)), fix, moved: (aft) => aft.add(screw, ...radars) }); u.steel = k.skin; u.closed = DECK - 1; u.wide0 = wide; u.boxes = k.stow;
   u.dispose = () => { for (const m of made) m.dispose(); lamps.userData.dispose(); u.unbend(); };
   return g;
 }

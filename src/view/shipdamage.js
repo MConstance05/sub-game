@@ -86,8 +86,9 @@ export const damageUniforms = (time) => ({ uHits: { value: Array.from({ length: 
 let torn = null; const tornSteel = () => (torn ??= throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05, envMapIntensity: 0.5, side: THREE.DoubleSide }))); // the same for every ship
 
 // Holes, fire and the break, from what the host says about a ship. `half(cut)` draws the whole ship, or one of the two parts of a
-// broken one; `moved(aft, cutAt)` hands over whatever turns or moves on the part behind the break
-export function breakable(g, hits, { half, wide, skin = null, fix = (h) => h, holed = () => {}, moved }) {
+// broken one; `plate`: like `wide`, but 0 where there is no plating, so that
+// no torn steel hangs in the air. `moved(aft, cutAt)` hands over whatever turns or moves on the part behind the break
+export function breakable(g, hits, { half, wide, plate = wide, skin = null, fix = (h) => h, holed = () => {}, moved }) {
   const u = g.userData, fore = half(new THREE.Vector2(-999, 999)), bent = new THREE.Group(); let aft = null, shown = 0, cutAt = null;
   g.add(fore, bent); g.rotation.order = 'YXZ';
   u.fore = fore; u.hits = hits; u.cutAt = null; u.rims = [];
@@ -101,7 +102,7 @@ export function breakable(g, hits, { half, wide, skin = null, fix = (h) => h, ho
       list.slice(0, MOST).forEach((h, i) => {
         const [x, y, z, r, kind] = fix(h), low = kind === 0, X = low ? Math.sign(x || 1) * wide(z, y, Math.sign(x || 1)) : x;
         hits.uHits.value[i].set(X, y, z, r * (kind === 1 ? 1.25 : 1)); hits.uKinds.value[i] = kind;
-        const strips = tornPlate([X, y, z], r * (kind === 1 ? 1.25 : 1), kind, { skin, wide }); u.rims.push(strips?.userData.rim ?? []); if (strips) bent.add(new THREE.Mesh(strips, tornSteel()));
+        const strips = tornPlate([X, y, z], r * (kind === 1 ? 1.25 : 1), kind, { skin, wide: plate }); u.rims.push(strips?.userData.rim ?? []); if (strips) bent.add(new THREE.Mesh(strips, tornSteel()));
       });
       fore.userData.inner.visible = list.length > 0; holed(hits.uHits.value.slice(0, hits.uCount.value));
     }
