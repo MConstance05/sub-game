@@ -48,7 +48,7 @@ import { createDeepNukes, rideSea } from './deepnuke.js';
 import { createOrbital } from './orbitalglue.js';
 import { duskOrder } from './glow.js';
 import { lampNight } from './lamps.js';
-import { createWakes, pushAt, sizeOf, DESTROYER } from './wake.js';
+import { createWakes, pushAt, sizeOf, DESTROYER, CARGO } from './wake.js';
 import { createFlares } from './flares.js';
 import { shine, blink, settleNear, clearNear } from './nearlight.js';
 import { settleCarried } from './shiplight.js';
@@ -236,14 +236,9 @@ export class Stage {
     { const s = rideSea(o.userData.sea ??= {}, q.x, q.z, q.h, dt, this.time), k = big ? sway * 0.35 : sway; o.position.x += s.dx * k; o.position.y += s.y * k; o.position.z += s.dz * k; o.rotation.x += s.p * k; o.rotation.z -= s.r * k; } // it rides the sea with all its weight
     if (far > (big ? 4500 : 2800)) return;
     if (q.ht || q.lo || q.fs || q.pt) this.shipSuffers(o, q, dt);
-    if (far > (big ? 3600 : 1800) || q.y < -8) return;
-    if (war || o.userData.hull) { this.warWater(o, q, dt, far); return; }
-    if (q.v < 0.8) return;
+    if (far > (big ? 3600 : 1800) || q.y < (big ? -26 : -12)) return;
+    if (!war && !big) o.userData.hull = CARGO; this.warWater(o, q, dt, far); if (war || big || q.v < 0.8) return;
     for (let n = 110 * dt; Math.random() < n; n--) {
-      const s = Math.random() < 0.5 ? 1 : -1, d = Math.random(), z = (-100 + d * 195) * L, x = s * (3 + 11.5 * Math.min(1, d * 4)) * B; // along the hull from the stem
-      if (p.y > -30) fx.emit('foam', q.x - sin * z + cos * x, 0.3, q.z + cos * z + sin * x, cos * s * 2.2, 0, sin * s * 2.2, 1.5 + Math.random() * 2.5, 5 + Math.random() * 6, 1.6, d < 0.12 ? 0.4 : 0.14);
-      const a = 96 * L + Math.random() * 6, w = j(16 * B); // churned up astern
-      if (p.y > -30) fx.emit('foam', q.x - sin * a + cos * w, 0.3, q.z + cos * a + sin * w, j(1), 0, j(1), 3 + Math.random() * 3, 10 + Math.random() * 12, 1.3, 0.24);
       if (p.y < 2 && Math.random() < 0.7) fx.emit('bubble', q.x - sin * (91 * L + j(3)) + cos * j(6), -6 + j(6), q.z + cos * (91 * L + j(3)) + sin * j(6), j(1.5) - sin * 2, 0.7, j(1.5) + cos * 2, 0.15 + Math.random() * 0.5, 4 + Math.random() * 4, 0.5, 0.5);
     }
   }
@@ -284,25 +279,27 @@ export class Stage {
     const small = e.k === 'rocket' || e.k === 'gun'; this.scatter(e, small ? 5 : 15, small ? 0.8 : 1.4, out, small ? 14 : 30);
     if (o && !o.userData.war && e.k !== 'torpedo') this.overboard(e.x, e.z, e.k === 'rocket' ? 1 : 7, 26);
   }
-  // The destroyer, or the carrier, in the sea: its wake, the spray off its bow, and what happens when a great wave has thrown it up and it comes down again
+  // A ship in the sea: its wake, the spray off its bow, and what happens when a great wave has thrown it up and it comes down again
   warWater(o, q, dt, far) {
     const fx = this.effects, key = 'q' + q.i, u = o.userData, hull = u.hull ?? DESTROYER, { stem: STEM, draught: DRAUGHT, half: halfAt } = hull, S = sizeOf(hull), few = u.hull ? { low: 0.35, medium: 0.7, high: 1 }[this.quality] ?? 0.7 : 1, sin = Math.sin(q.h), cos = Math.cos(q.h), j = (a) => (Math.random() - 0.5) * a, slope = Math.sin(o.rotation.x), p = o.position;
     const place = (s, L) => [p.x + sin * (STEM - s) + cos * L, p.z - cos * (STEM - s) + sin * L]; // s metres behind the stem, L to starboard
     const deep = (s) => { const [x, z] = place(s, 0); return waveHeight(x, z, this.time) - (p.y + slope * (STEM - s)) + DRAUGHT; }; // how far the keel is under water there
     const bow = deep(4 * S), was = u.water ??= { bow, parts: [8, 34, 72, 110, 138].map((a) => ({ s: a * S, deep: deep(a * S), low: 9 })), slams: [], wet: 0 }, sunk = q.lo || q.br, dive = dt > 0 ? (bow - was.bow) / dt : 0; was.bow = bow;
-    this.wakes.follow(key, p, q.h, sunk ? 0 : q.v, clamp(bow / DRAUGHT, 0, 2), dt, this.time, hull);
+    const ends = [bow, deep(hull.long / 2), deep(hull.long)], tall = DRAUGHT * 2.5, wet = (s) => { const f = clamp(s / hull.long, 0, 1) * 2, d = f < 1 ? ends[0] + (ends[1] - ends[0]) * f : ends[1] + (ends[2] - ends[1]) * (f - 1); return clamp((d / DRAUGHT - 0.15) * 3, 0, 1) * clamp((tall * 1.35 - d) / (tall * 0.25), 0, 1) * (q.lo ? 1.85 + 0.5 * Math.exp(-(((d - tall) / (tall * 0.12)) ** 2)) : 1); }; // no foam where the hull hangs clear of the water, or where it has gone under
+    this.wakes.follow(key, p, q.h, sunk ? q.v * 0.7 : q.v, clamp(bow / DRAUGHT, 0, 2), dt, this.time, hull, wet);
     if (dt <= 0 || sunk) return;
     // Spray off the stem and the lip of the bow wave, more when the bow digs into a sea
     const push = pushAt(q.v), H = this.wakes.height(key), near = clamp(1.4 - far / (1300 * S), 0.15, 1) * few, dig = clamp(dive / 3, 0, 1.5) * (bow > 5 ? 1 : 0), side = () => (Math.random() < 0.5 ? 1 : -1);
     if (H > 0.4 && this.camera.position.y > -2) {
-      for (let n = (70 + 1300 * push * push) * (S > 1 ? 1.5 : 1) * (1 + 1.5 * dig) * near * dt; Math.random() < n; n--) {
+      for (let n = (70 + 1300 * push * push) * (S > 1 ? 2.2 : 1.3) * (1 + 1.5 * dig) * near * dt; Math.random() < n; n--) {
         const a = side(), s = (1.5 + Math.random() ** 1.5 * 24) * S, tall = H * Math.exp(-Math.max(0, s - 7 * S) / ((12 + 2.2 * H) * S)) * Math.min(1, s / (5 * S)), [x, z] = place(s, a * (halfAt(s) + 0.5 + s * 0.06 + tall * (0.5 + Math.random() * 0.9))), w = 2 + 5.5 * push * Math.random(), y = waveHeight(x, z, this.time), fall = 0.45 + 0.3 * Math.random();
-        fx.emit('spray', x + j(1), y + tall * (0.45 + 0.45 * Math.random()), z + j(1), cos * a * w + sin * q.v * fall, 0.4 + Math.random() ** 2 * (1.5 + 4.5 * push + 7 * dig), sin * a * w - cos * q.v * fall, 0.15 + Math.random() ** 2 * (0.7 + 1.1 * push), 0.6 + Math.random() * 0.8, 1.6, 0.35 + 0.4 * Math.random());
+        fx.emit('spray', x + j(1), y + tall * (0.45 + 0.45 * Math.random()), z + j(1), cos * a * w + sin * q.v * fall, (0.4 + Math.random() ** 2 * (1.5 + 4.5 * push + 7 * dig)) * S ** 0.35, sin * a * w - cos * q.v * fall, (0.12 + Math.random() ** 3 * (0.5 + 0.7 * push + 0.8 * dig)) * S ** 0.25, 0.6 + Math.random() * 0.8, 1.2, 0.3 + 0.35 * Math.random()); // fine: large ones show as round dots against a dark hull
       }
-      for (let n = 26 * (push * push + dig) * near * dt; Math.random() < n; n--) { const a = side(), s = (2 + Math.random() * 16) * S, [x, z] = place(s, a * (halfAt(s) + 1.5)); fx.emit('mist', x, waveHeight(x, z, this.time) + H * 0.5, z, cos * a * 4 + sin * q.v * 0.5, 2 + 3 * push + 5 * dig, sin * a * 4 - cos * q.v * 0.5, 1.6 + Math.random() * 2, 1 + Math.random(), 1.8, 0.16 + 0.12 * dig); }
+      for (let n = 26 * (push * push + dig) * near * dt; Math.random() < n; n--) { const a = side(), s = (2 + Math.random() * 16) * S, [x, z] = place(s, a * (halfAt(s) + 1.5)); fx.emit('mist', x, waveHeight(x, z, this.time) + H * 0.5, z, cos * a * 4 + sin * q.v * 0.5, (2 + 3 * push + 5 * dig) * S ** 0.35, sin * a * 4 - cos * q.v * 0.5, (1.6 + Math.random() * 2) * S, 1 + Math.random(), 1.8, (0.16 + 0.12 * dig) / S); }
       for (let n = 90 * S * push * near * dt; Math.random() < n; n--) { const [x, z] = place((151 + Math.random() * 9) * S, j(13 * S)); fx.emit('spray', x, waveHeight(x, z, this.time) + 0.2, z, j(3), 1 + Math.random() * 3 * push, j(3), 0.4 + Math.random() * 0.8, 0.8 + Math.random() * 0.7, 1.4, 0.3); } // boiling up over the screws
     }
     if (this.camera.position.y < 2) for (let n = (20 + 60 * push) * dt; Math.random() < n; n--) { const [x, z] = place((142 + j(3)) * S, j(6 * S * S)); fx.emit('bubble', x, -6 * (S > 1 ? 1.35 : 1) + j(4), z, j(1.5) - sin * 2, 0.7, j(1.5) + cos * 2, 0.15 + Math.random() * 0.5, 4 + Math.random() * 4, 0.5, 0.5); }
+    if (this.camera.position.y > -2) this.slaps(q, place, hull, u, near, dt);
     // Each part of the hull by itself: how far it has been out of the water, and how hard it goes back in
     let hard = 0;
     for (const b of was.parts) {
@@ -332,6 +329,21 @@ export class Stage {
       const outside = was.parts.filter((b) => b.deep < 1.2); if (!outside.length) was.wet = Math.max(0, was.wet - dt);
       else for (let n = 260 * near * dt * outside.length; Math.random() < n; n--) { const b = outside[Math.floor(Math.random() * outside.length)], s = clamp(b.s + j(36 * S), 1, 150 * S), a = side(), [x, z] = place(s, a * halfAt(s) * (0.3 + 0.7 * Math.random())), keel = p.y + slope * (STEM - s) - DRAUGHT; fx.emit('sheet', x, keel + Math.random() * 6, z, sin * q.v * 0.7 + j(1), -1 - Math.random() * 3, -cos * q.v * 0.7 + j(1), 0.8 + Math.random() * 2.2, 0.8 + Math.random() * 0.8, 0.6, 0.4); }
     }
+  }
+  // Now and then a sea runs up against the side of a hull and breaks there. More of them, and higher, when it is rough or the ship drives into it
+  slaps(q, place, hull, u, near, dt) {
+    const fx = this.effects, S = sizeOf(hull), list = (u.slaps ??= []), side = Math.random() < 0.5 ? 1 : -1, s = (0.03 + Math.random() * 0.94) * hull.long, L = side * (hull.half(s) + 0.6), sin = Math.sin(q.h), cos = Math.cos(q.h), j = (a) => (Math.random() - 0.5) * a;
+    const sea = (l, ago) => { const [x, z] = place(s + q.v * ago, l); return waveHeight(x, z, this.time - ago); }, now = sea(L, 0), rise = (now - sea(L, 0.25)) / 0.25, lean = (sea(L + side * 5, 0) - now) / 5; // how fast the water climbs the side there, and whether it runs at it
+    const hard = clamp((rise - 0.45) / 2.2, 0, 1.6) * clamp(0.6 + lean * 9, 0, 1.5); if (list.length < 5 && Math.random() < hard * dt * 7 * Math.sqrt(S)) list.push({ s, side, k: (0.35 + 0.65 * Math.random()) * Math.min(1.3, 0.4 + hard), t: 0 });
+    u.slaps = list.filter((m) => {
+      const T = 0.3, { k } = m; m.t += dt;
+      for (let n = (240 * k * near * dt) / T; Math.random() < n; n--) { // a fan thrown up along the plates that falls back outwards
+        const off = (Math.random() + Math.random() - 1) * (4 + 7 * k) * Math.sqrt(S), a = clamp(m.s + off, 0, hull.long), [x, z] = place(a, m.side * (hull.half(a) + 0.4 + Math.random() * 0.9)), e = 1 - Math.abs(off) / ((4 + 7 * k) * Math.sqrt(S) + 0.1), out = m.side * (0.8 + Math.random() * 3.2 * k);
+        fx.emit('spray', x, waveHeight(x, z, this.time) + 0.2, z, cos * out + sin * q.v * 0.5 + j(1), (2.5 + 8.5 * Math.random() * e) * Math.sqrt(k) * S ** 0.25, sin * out - cos * q.v * 0.5 + j(1), 0.2 + Math.random() ** 2 * 1.2 * k, 0.9 + Math.random() * 0.9, 1.5, 0.3 + 0.35 * Math.random());
+      }
+      for (let n = (22 * k * near * dt) / T; Math.random() < n; n--) { const a = clamp(m.s + j(10 * Math.sqrt(S)), 0, hull.long), [x, z] = place(a, m.side * (hull.half(a) + 1)); fx.emit('mist', x, waveHeight(x, z, this.time) + 0.8, z, cos * m.side * 1.5 + sin * q.v * 0.4, (2 + 4 * Math.random()) * Math.sqrt(k), sin * m.side * 1.5 - cos * q.v * 0.4, 1 + Math.random() * 1.6, 1.1 + Math.random() * 0.9, 1.7, 0.24); }
+      return m.t < T;
+    });
   }
   // ---- the destroyer's weapons ----
   // Its torpedo rocket: a hatch opens, fire comes up out of the deck and smoke rolls over it
