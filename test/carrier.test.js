@@ -61,9 +61,10 @@ for (const map of Object.keys(MAPS)) test(`it sails the ${map} map without runni
   } }); terrain.use(USUAL); assert.ok(short <= 1, `${short} matches without room for it`);
 });
 
-test('the buttons for the carrier change its rules and nothing else, and they are hidden until everything about it works', async () => {
-  const { fleetHtml, fleetSet, READY } = await import('../src/ui/fleet.js'), f = cleanFleet();
+test('the buttons for the carrier change its rules and nothing else', async () => {
+  const { fleetHtml, fleetSet } = await import('../src/ui/fleet.js'), f = cleanFleet();
   assert.equal(fleetSet(f, 'warships', { by: 1 }), null); assert.equal(fleetSet(f, 'fleet.count', { by: 1 }).count, 1); assert.equal(fleetSet({ ...f, jets: 12 }, 'fleet.jets', { by: 1 }).jets, 12);
   assert.deepEqual(fleetSet(f, 'fleet.rearm', { value: '240' }), { ...f, rearm: 240 }); assert.equal(fleetSet(f, 'fleet.nukes', { value: '1' }).nukes, true); assert.equal(fleetSet(f, 'fleet.side', { value: 'bots' }).side, 'bots');
-  if (!READY) assert.equal(fleetHtml(f, () => '', () => '', true), '');
+  const step = (id) => `[${id}]`, pick = (id) => `[${id}]`; assert.ok(!fleetHtml(f, step, pick, true).includes('fleet.jets'), 'the rest shows once there is one');
+  const page = fleetHtml({ ...f, count: 1 }, step, pick, true); for (const k of Object.keys(f)) assert.ok(page.includes(`[fleet.${k}]`), k); assert.ok(!fleetHtml({ ...f, count: 1 }, step, pick, false).includes('fleet.side'), 'without enemies it fights everybody');
 });

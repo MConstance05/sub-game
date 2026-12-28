@@ -2,7 +2,6 @@
 // The numbers come from the rules of the game, so they cannot get out of step with it. Something new in the game needs an entry here and one in
 // SHOWN (view/showcase.js); a test sees to it that both are there.
 import { ANTI, ARRAY, AWACS, BUOY, CARRIER, DECOY, DEEPNUKE, DEEPWAVE, HELI, HYPER, ICBM, JET, KNOT, MINE, MISSILE, NEEDLE, NUKETORP, ORBITAL, ROCKETS, SAM, SCAN, SUB, TOMAHAWK, TORPEDO, WARSHIP, WIRE, crushDepthOf } from '../sim/constants.js';
-import { carriersOn } from './fleet.js';
 
 const W = WARSHIP, m = (n) => (n >= 1000 ? `${Number((n / 1000).toFixed(1))} km` : `${Math.round(n)} m`), kn = (v) => `${Math.round(v / KNOT)} knots`, pc = (k) => `${Math.round(k * 100)}%`, mins = (s) => `${s / 60} minutes`, span = (a, b) => (b >= 1000 && a < 1000 ? `${m(a)} to ${m(b)}` : a >= 1000 ? `${a / 1000} to ${m(b)}` : `${a} to ${m(b)}`), hull = (n) => `${Math.round(n)}% of a sound hull`;
 
@@ -302,12 +301,11 @@ export const GUIDE = {
   ],
 };
 export const ENTRIES = new Map(Object.entries(GUIDE).flatMap(([tab, groups]) => groups.flatMap(([group, list]) => list.map(([id, name, e]) => [id, { id, name, tab, group, ...e }]))));
-const hidden = (id) => id === 'carrier' && !carriersOn(); // until it is switched on in fleet.js
 const CARRIERS = [...ENTRIES.values()].filter((e) => e.carries?.length);
 
 const chips = (ids) => `<div class="chips">${ids.map((id) => `<button type="button" data-go="${id}">${ENTRIES.get(id).name}</button>`).join('')}</div>`;
 function pageHtml(e) {
-  const from = CARRIERS.filter((c) => c.carries.includes(e.id) && !hidden(c.id)).map((c) => c.id), part = (h, body) => `<h4>${h}</h4>${body}`;
+  const from = CARRIERS.filter((c) => c.carries.includes(e.id)).map((c) => c.id), part = (h, body) => `<h4>${h}</h4>${body}`;
   return `<h3 tabindex="-1">${e.name}</h3><p class="is">${e.is}</p>
     ${part(e.tab === 'ships' ? 'What it does' : 'What it is for', `<p>${e.does}</p>`)}${part(e.tab === 'ships' ? 'What to do about it' : 'How to counter it', `<p>${e.counter}</p>`)}
     ${e.facts.length ? `<dl>${e.facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
@@ -327,7 +325,7 @@ export function createGuide({ shows, SHOWN, busy, onClose }) {
     const e = ENTRIES.get(id); if (!e) return; const fresh = e.tab !== el.dataset.tab; now = id; last[e.tab] = id;
     if (fresh) {
       el.dataset.tab = e.tab; list.setAttribute('aria-labelledby', `tab-${e.tab}`); for (const b of el.querySelectorAll('[data-tab]')) { const on = b.dataset.tab === e.tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }
-      list.innerHTML = GUIDE[e.tab].map(([group, items]) => `<h4>${group}</h4>${items.filter(([k]) => !hidden(k)).map(([k, name]) => `<button type="button" data-go="${k}">${name}</button>`).join('')}`).join('');
+      list.innerHTML = GUIDE[e.tab].map(([group, items]) => `<h4>${group}</h4>${items.map(([k, name]) => `<button type="button" data-go="${k}">${name}</button>`).join('')}`).join('');
     }
     for (const b of list.querySelectorAll('button')) { const on = b.dataset.go === id; if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     page.innerHTML = pageHtml(e); page.scrollTop = 0; if (focus) $('h3').focus({ preventScroll: true });
