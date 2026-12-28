@@ -164,9 +164,9 @@ export class Game {
     const all = [...this.subs.values()], people = all.filter((s) => !s.target), me = people[0];
     let x = 0, z = 0, found = false;
     const far = WORLD.far && farPlace(this, (s) => this.ffa || !s.target, false);
-    if (far) { ({ x, z } = far); found = true; } else if (people.length > 1) for (let k = 0; k < 300; k++) { // away from everyone
+    if (far) { ({ x, z } = far); found = true; } else if (people.length !== 1) for (let k = 0; k < 300; k++) { // away from everyone
       const a = this.random() * Math.PI * 2, d = Math.sqrt(this.random()) * (WORLD.battleRadius - 300), clear = (list, far) => list.every((s) => !s.alive || Math.hypot(s.x - x, s.z - z) > far - k * 3);
-      x = Math.sin(a) * d; z = Math.cos(a) * d; if (this.openWater(x, z) && clear(people, 1200 * WORLD.apart) && clear(all, 500 * WORLD.apart)) { found = true; break; }
+      x = Math.sin(a) * d; z = Math.cos(a) * d; if (this.openWater(x, z) && clear(people, 1200 * WORLD.apart) && clear(all, (people.length ? 500 : 900) * WORLD.apart)) { found = true; break; }
     } else for (let k = 0; k < 200; k++) { // ahead of the player if possible, then anywhere around them
       const a = me.hdg + (this.random() - 0.5) * Math.min(6.28, 0.6 + k * 0.06);
       const d = t.distance * WORLD.apart * (0.85 + this.random() * 0.3);
@@ -1683,7 +1683,8 @@ export class Game {
   // ---- what one player is allowed to know --------------------------------
   snapshotFor(id) {
     const me = this.subs.get(id);
-    const all = !me || !me.alive; // sunk players watch the rest of the round
+    const all = !me || !me.alive; // sunk players watch the rest of the round, and spectators (id null) all of it. room.js sees to it that nobody who still plays gets that
+    const whose = (q) => ({ o: q.owner === id ? 1 : 0, ...(all && q.owner && { ow: q.owner }) }); // whose it is, only for those who see everything anyway
     const contacts = [];
     for (const s of this.subs.values()) {
       if (s.id === id) continue;
@@ -1718,7 +1719,7 @@ export class Game {
       ...(this.orbital && { ob: orbitalSeen(this, all || !!me && radarUp(this, id)) }), by: air.by, ac: air.ac, sa: air.sa, ch: air.ch, hf: air.hf, jm: air.jm, jb: air.jb,
       c: contacts, pr: [...(me?.prints ?? [])].map(([k, worn]) => [k, r3(worn)]),
       sd: this.drones.filter((d) => d.owner === id || all || this.seesDrone(me, d)).map((d) => ({
-        i: d.id, o: d.owner === id ? 1 : 0, x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.hdg), p: r3(d.pitch), f: d.age < SCAN.launch ? 0 : 1, age: r2(d.age),
+        i: d.id, ...whose(d), x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.hdg), p: r3(d.pitch), f: d.age < SCAN.launch ? 0 : 1, age: r2(d.age),
         ...(d.owner === id ? { bat: Math.ceil(d.left), q: d.lure ? 1 : 0, ...(d.lure ? { thr: d.thr, v: r1(d.v), oy: r1(d.orderY) } : {}), idle: d.manual || d.goal || d.lure ? 0 : 1, ...(d.goal ? { to: [Math.round(d.goal.x), Math.round(d.goal.z)] } : {}), ...(d.route.length ? { way: d.route.map((p) => [Math.round(p.x), Math.round(p.z)]) } : {}) } : {}),
       })),
       tr: this.traffic.filter((q) => all || under(q, q.kind === 'ship' ? 2800 : 1200) || Math.hypot(q.x - me.x, q.z - me.z) < (q.kind === 'ship' ? (q.y < -40 ? 900 : 2800) : q.shown.get(id) > this.time ? 2600 : q.y > -6 ? 1500 : 800)).map((q) => ({ i: q.id, k: q.kind === 'ship' ? 1 : 0, ...(q.kind === 'ship' ? { x: r1(q.x), y: r1(q.y), z: r1(q.z) } : { x: r2(q.x), y: r2(q.y), z: r2(q.z) }), h: r3(q.hdg), p: r3(q.pitch), v: r1(q.v), ...(q.kind === 'ship' ? shipSeen(q) : { s: q.calls ? 1 : 0, c: q.pod, ...(q.leap !== null ? { lp: r2(q.leap) } : {}), ...(q.shown.get(id) > this.time ? { pl: 1 } : {}) }), ...(me && q.known.has(id) ? { n: 1 } : {}) })),
@@ -1728,27 +1729,27 @@ export class Game {
         if (m.hold > 0) return [];
         // l: 2 its place is known, 1 only roughly, 0 merely in sight
         const own = m.owner === id, n = own ? 2 : all ? 0 : m.known.get(id) ?? 0, out = [];
-        if (own || all || n > 1 || (near(m, MINE.seen) && !this.terrain.lineBlocked(me.x, me.y, me.z, m.x, m.y, m.z))) out.push({ i: m.id, o: own ? 1 : 0, l: n > 1 ? 2 : 0, x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r2(m.hdg), age: r1(Math.min(m.age, 10)) });
+        if (own || all || n > 1 || (near(m, MINE.seen) && !this.terrain.lineBlocked(me.x, me.y, me.z, m.x, m.y, m.z))) out.push({ i: m.id, ...whose(m), l: n > 1 ? 2 : 0, x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r2(m.hdg), age: r1(Math.min(m.age, 10)) });
         if (n === 1) { const q = m.rough.get(id); out.push({ i: `r${m.id}`, o: 0, l: 1, x: r1(q.x), y: r1(m.y), z: r1(q.z), err: MINE.error }); }
         return out;
       }),
       tp: this.torpedoes.filter((t) => !(t.hold > 0) && near(t, t.lit || t.nuke ? torpRange * 2 : torpRange)).map((t) => ({
-        i: t.id, o: t.owner === id ? 1 : 0, x: r1(t.x), y: r1(t.y), z: r1(t.z), h: r3(t.hdg), p: r3(t.pitch),
+        i: t.id, ...whose(t), x: r1(t.x), y: r1(t.y), z: r1(t.z), h: r3(t.hdg), p: r3(t.pitch),
         ...(t.wire && t.owner === id ? { wr: Math.max(1, Math.ceil((WIRE.length - t.run) / 20) * 20) } : {}), ...(t.fast ? { nd: t.lit ? 2 : 1 } : {}), ...(t.nuke ? { nk: t.run > NUKETORP.enableRun ? 2 : 1 } : {}), ...(t.harm ? { lt: 1 } : {}),
         hm: t.target && (t.target === id || (t.owner === id && !t.fast)) ? 1 : 0,
         ...(t.kill && t.owner === id ? { ks: t.target } : {}), // only the shooter is told
       })),
       ml: withEnded(this, 'missiles').filter((m) => !(m.hold > 0) && ((m.phase > 0 && (!m.big || m.sky || all || this.mastUp(me))) || near(m, 900))).map((m) => ({
-        i: m.id, ...ends(m), o: m.owner === id ? 1 : 0, f: m.stage, ...(m.big ? { b: 1 } : {}), ...(m.hyper ? { hy: 1, v: Math.round(m.phase === 1 ? speedAt(m.flight, m.t) : m.phase ? HYPER.sink : 24) } : {}), ...(m.sky ? { sk: 1 } : {}), ...(m.capsule ? { k: 1 } : {}), ...(m.capsule && m.owner === id && !m.lock && !m.ship ? { at: [Math.round(m.tx), Math.round(m.tz)] } : {}), x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch),
+        i: m.id, ...ends(m), ...whose(m), f: m.stage, ...(m.big ? { b: 1 } : {}), ...(m.hyper ? { hy: 1, v: Math.round(m.phase === 1 ? speedAt(m.flight, m.t) : m.phase ? HYPER.sink : 24) } : {}), ...(m.sky ? { sk: 1 } : {}), ...(m.capsule ? { k: 1 } : {}), ...(m.capsule && m.owner === id && !m.lock && !m.ship ? { at: [Math.round(m.tx), Math.round(m.tz)] } : {}), x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch),
         ...(m.kill && m.owner === id ? { ks: m.kill } : {}), ...(m.owner === id ? {} : inbound(m)), ...(m.big && m.owner !== id ? (m.phase === 2 ? {} : { left: r1(m.phase ? m.flight.T - m.t : m.flight.T + 1) }) : m.big ? { left: r1(m.deep ? (m.phase === 2 ? (m.y - m.to) / DEEPNUKE.sink : (m.phase ? m.flight.T - m.t : m.flight.T + 1) + this.burstDepth(m.tx, m.tz) / DEEPNUKE.sink) : m.phase ? m.flight.T - m.t : m.flight.T + 1), ...(m.deep && { dp: 1 }), ...(m.owner === id && !m.sky ? { to: [Math.round(m.tx), Math.round(m.tz)] } : {}) } : {}), // only its owner knows where it will come down
       })),
-      rk: this.rockets.filter((q) => q.f < 2 || near(q, 900)).map((q) => ({ i: q.id, o: q.owner === id ? 1 : 0, rf: q.f, ...(q.war ? { w: 1 } : {}), x: r1(q.x), y: r1(q.y), z: r1(q.z), h: r3(q.hdg), p: r3(q.pitch) })),
+      rk: this.rockets.filter((q) => q.f < 2 || near(q, 900)).map((q) => ({ i: q.id, ...whose(q), rf: q.f, ...(q.war ? { w: 1 } : {}), x: r1(q.x), y: r1(q.y), z: r1(q.z), h: r3(q.hdg), p: r3(q.pitch) })),
       // Seen by those near where it was fired from, and by whoever is about to lose a missile to it
       an: withEnded(this, 'antis').filter((a) => !(a.hold > 0)).filter((a) => near(a, ANTI.heard) || (a.target.owner === id && a.t > 0 && Math.hypot(a.x - a.target.x, a.y - a.target.y, a.z - a.target.z) < 600)).map((a) => ({
-        i: a.id, ...ends(a), o: a.owner === id ? 1 : 0, w: a.t < 0 ? 1 : 0, x: r1(a.x), y: r1(a.y), z: r1(a.z), h: r3(a.hdg), p: r3(a.pitch),
+        i: a.id, ...ends(a), ...whose(a), w: a.t < 0 ? 1 : 0, x: r1(a.x), y: r1(a.y), z: r1(a.z), h: r3(a.hdg), p: r3(a.pitch),
       })),
       bt: baitsSeen(this, (b) => near(b, 1400)),
-      dc: this.decoys.filter((d) => near(d, 1200)).map((d) => ({ i: d.id, o: d.owner === id ? 1 : 0, x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.h), v: r2(d.v), p: r3(d.p), r: r3(d.r), w: r3(d.w), u: r2(d.u), q: r2(d.q), age: r3(d.age), f: r3(Math.min(1, d.life / DECOY.fade)) })),
+      dc: this.decoys.filter((d) => near(d, 1200)).map((d) => ({ i: d.id, ...whose(d), x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.h), v: r2(d.v), p: r3(d.p), r: r3(d.r), w: r3(d.w), u: r2(d.u), q: r2(d.q), age: r3(d.age), f: r3(Math.min(1, d.life / DECOY.fade)) })),
     };
   }
 }

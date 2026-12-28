@@ -15,6 +15,7 @@ const PLAIN = {
   war: [true, (v) => v !== false, (on) => ({ t: 'war', on })],
   carrier: [false, (v) => v === true, (on) => ({ t: 'carrier', on })],
   bombs: [true, (v) => v !== false, (on) => ({ t: 'bombs', on })], // nuclear bombs for the jets
+  roam: [true, (v) => v !== false, (on) => ({ t: 'roam', on })], // the free camera for players who are out for the rest of the round
   map: [USUAL, cleanMap, (map) => ({ t: 'map', map })],
   layout: [RANDOM, cleanLayout, (layout) => ({ t: 'layout', layout })],
 };

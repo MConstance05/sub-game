@@ -1,4 +1,4 @@
-// A room holds up to four players, their lobby settings and the running match.
+// A room holds up to four players, those who only watch, their lobby settings and the running match.
 // It only talks to connection objects shaped like { send(msg), close(), open, busy }, so the same
 // code runs inside the hosting player's browser today and could run on a dedicated server later.
 import { WORLD, TICK_RATE, SNAPSHOT_RATE, MAX_PLAYERS, PLAYER_COLORS, ROUND, PRACTICE, cleanRacks } from './constants.js';
@@ -9,6 +9,7 @@ import { cleanMix } from './hyper.js';
 import { cleanPod } from './skypod.js';
 import { USUAL, cleanMap } from './maps.js';
 import { RANDOM, cleanLayout, pickLayout } from './layouts.js';
+import { MAX_WATCHERS, forWatchers, worthWatching } from './spectate.js';
 import { Slimmer } from '../net/slim.js';
 
 const terrain = buildTerrain();
@@ -21,7 +22,7 @@ export class Room {
   constructor(code, onEmpty) {
     this.code = code;
     this.onEmpty = onEmpty;
-    this.players = [];
+    this.players = []; // everyone in the room. Those with `watch` have no submarine
     this.hostId = null;
     this.wins = 2;
     this.rules = null; // the host's own match, or null for a standard one
@@ -29,6 +30,7 @@ export class Room {
     this.bombs = true; // may the jets carry nuclear bombs in a standard match?
     this.war = true; // does a destroyer patrol a standard match?
     this.carrier = false; // and does an aircraft carrier with the usual group sail in it?
+    this.roam = true; // may players who are out for the rest of the round fly about freely, or only follow the others?
     this.rev = 0; // goes up when the host changes the match, so that nobody is ready for something they have not seen
     this.map = USUAL; // how large the sea is, one of MAPS
     this.layout = RANDOM; // and what its floor looks like, one of LAYOUTS or another one each round
@@ -38,6 +40,10 @@ export class Room {
     this.timer = null;
   }
 
+  get seats() { return this.players.filter((p) => !p.watch); }
+  get watchers() { return this.players.filter((p) => p.watch); }
+  freeColor() { return PLAYER_COLORS.find((c) => !this.seats.some((q) => q.color === c)); }
+
   add(conn, name, token) {
     let p = token && this.players.find((q) => q.token === token);
     if (p) { // same browser coming back after a refresh or dropped connection
@@ -46,11 +52,11 @@ export class Room {
       p.conn = conn; p.ready = false;
       if (old && old !== conn) { old.player = null; old.close(); }
     } else {
-      if (this.phase !== 'lobby') return 'That match has already started. You can join when it ends.';
-      if (this.players.length >= MAX_PLAYERS) return 'That room is full.';
-      const color = PLAYER_COLORS.find((c) => !this.players.some((q) => q.color === c));
-      p = { id: randomId(4), token: randomId(16), name: cleanName(name), color, conn, score: 0, kills: 0 };
+      const watch = this.phase !== 'lobby' || this.seats.length >= MAX_PLAYERS; // no submarine left for them, but they can watch
+      if (watch && this.watchers.length >= MAX_WATCHERS) return this.phase === 'lobby' ? 'That room is full.' : 'That match has already started, and it has all the spectators it can take. You can join when it ends.';
+      p = { id: randomId(4), token: randomId(16), name: cleanName(name), color: watch ? null : this.freeColor(), conn, score: 0, kills: 0, watch };
       this.players.push(p);
+      if (this.phase !== 'lobby') for (const q of this.players) if (q !== p) this.send(q, { t: 'watching', name: p.name, players: this.roster() }); // nobody sees everything without the others knowing
       this.hostId ??= p.id;
     }
     conn.player = p;
@@ -81,19 +87,19 @@ export class Room {
     if (p.conn) { p.conn.player = null; p.conn.room = null; }
     if (this.players.length === 0) { this.stop(); this.onEmpty(this); return; }
     if (this.hostId === p.id) this.hostId = (this.players.find((q) => q.conn) ?? this.players[0]).id;
-    if (this.phase === 'playing' && !this.practice && this.players.length < 2 && !this.bots.length) this.endMatch(this.players[0].id);
+    if (this.phase === 'playing' && !this.practice && !p.watch && this.seats.length < 2 && !this.bots.length) this.endMatch(this.seats[0]?.id ?? null);
     this.sendLobby();
   }
 
   send(p, msg) { if (p.conn?.open) p.conn.send(msg); }
   broadcast(msg) { for (const p of this.players) this.send(p, msg); }
 
-  roster() { return this.players.map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, kills: p.kills, online: !!p.conn })); }
+  roster() { return this.players.map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, kills: p.kills, online: !!p.conn, ...(p.watch && { watch: true }) })); }
   // Everything the host chooses for the match. What is added here is shown to everyone, and changing it means getting ready again
-  settings() { return { wins: this.wins, rules: this.rules, limited: this.rules ? this.rules.limited && !this.rules.full : this.limited, war: this.war, carrier: this.carrier, bombs: this.bombs, map: this.map, layout: this.layout }; }
+  settings() { return { wins: this.wins, rules: this.rules, limited: this.rules ? this.rules.limited && !this.rules.full : this.limited, war: this.war, carrier: this.carrier, bombs: this.bombs, roam: this.roam, map: this.map, layout: this.layout }; }
   sendLobby() { this.broadcast({ t: 'lobby', rev: this.rev, code: this.code, host: this.hostId, phase: this.phase, ...this.settings(), players: this.roster().map((r, i) => (this.players[i].ready ? { ...r, ready: true } : r)) }); }
-  // The host is ready by pressing start. Everyone else has to say so, and somebody who dropped out has to come back or lose their seat first
-  allReady() { return this.players.every((p) => this.fits(p) && (p.id === this.hostId || (p.conn && p.ready))); }
+  // The host is ready by pressing start, and whoever only watches has nothing to get ready. Everyone else has to say so, and somebody who dropped out has to come back or lose their seat first
+  allReady() { return this.seats.every((p) => this.fits(p) && (p.id === this.hostId || (p.conn && p.ready))); }
   // May this player go into the match with what they have chosen? Always, for now. A loadout with a budget is to be checked here: it then holds for getting ready and, the host included, for the start
   fits(p) { return true; }
   // The host changes the match: whoever was ready was ready for something else
@@ -105,19 +111,23 @@ export class Room {
   }
   // A player changes what they command or take along, so only they have to be ready again. True if it is something new
   refit(p, k, v) { if (JSON.stringify(p[k]) === JSON.stringify(v)) return false; p[k] = v; const was = p.ready; p.ready = false; return was; }
-  roundMessage() { return { t: 'round', map: this.map, layout: this.ground, n: this.round, wins: this.wins, practice: this.practice, ffa: !!this.ffa, war: this.war, custom: this.custom, off: this.custom ? this.rules.off : standardOff(this.bombs), minutes: this.custom ? this.rules.minutes : WORLD.minutes, sweeps: !this.custom || this.rules.sweeps, loadout: this.custom && this.rules.full ? this.rules.loadout : null, day: !!this.custom && this.rules.day && !this.rules.orbital, players: this.roster(), targets: this.bots.map(({ id, name, color }) => ({ id, name, color, score: this.botScore.get(id) ?? 0 })), botWins: this.botWins }; }
+  roundMessage() { return { t: 'round', map: this.map, layout: this.ground, n: this.round, wins: this.wins, practice: this.practice, ffa: !!this.ffa, roam: this.roam, war: this.war, custom: this.custom, off: this.custom ? this.rules.off : standardOff(this.bombs), minutes: this.custom ? this.rules.minutes : WORLD.minutes, sweeps: !this.custom || this.rules.sweeps, loadout: this.custom && this.rules.full ? this.rules.loadout : null, day: !!this.custom && this.rules.day && !this.rules.orbital, players: this.roster(), targets: this.bots.map(({ id, name, color }) => ({ id, name, color, score: this.botScore.get(id) ?? 0 })), botWins: this.botWins }; }
 
   handle(p, m) {
     const isHost = p.id === this.hostId;
     switch (m.t) {
-      case 'in': this.game?.input(p.id, m); break;
-      case 'act': this.game?.action(p.id, m); break;
+      case 'in': if (!p.watch) this.game?.input(p.id, m); break;
+      case 'act': if (!p.watch) this.game?.action(p.id, m); break;
+      case 'watch': // take a submarine, or only watch. Never during a match: nobody may see everything and then play on
+        if (this.phase !== 'lobby' || !!m.on === !!p.watch || (m.on ? this.watchers.length >= MAX_WATCHERS : this.seats.length >= MAX_PLAYERS)) break;
+        p.color = m.on ? null : this.freeColor(); p.watch = !!m.on; p.ready = false; this.sendLobby(); break;
       case 'wins': if (isHost && this.phase === 'lobby' && [1, 2, 3].includes(m.n)) this.change(() => { this.wins = m.n; }); break;
       case 'map': if (isHost && this.phase === 'lobby') this.change(() => { this.map = cleanMap(m.map); }); break;
       case 'layout': if (isHost && this.phase === 'lobby') this.change(() => { this.layout = cleanLayout(m.layout); }); break;
       case 'rules': if (isHost && this.phase === 'lobby') this.change(() => { this.rules = cleanRules(m.rules); }); break;
       case 'limit': if (isHost && this.phase === 'lobby') this.change(() => { if (this.rules) this.rules.limited = !!m.on; else this.limited = !!m.on; }); break;
       case 'bombs': if (isHost && this.phase === 'lobby') this.change(() => { this.bombs = m.on !== false; }); break;
+      case 'roam': if (isHost && this.phase === 'lobby') this.change(() => { this.roam = m.on !== false; }); break;
       case 'carrier': if (isHost && this.phase === 'lobby') this.change(() => { this.carrier = m.on === true; }); break;
       case 'war': if (isHost && this.phase === 'lobby') this.change(() => { this.war = !!m.on; }); break;
       case 'remove': { // the host makes room, or stops waiting for somebody who never gets ready. They can come back with the code
@@ -125,11 +135,11 @@ export class Room {
         if (q) { this.send(q, { t: 'err', m: 'The host removed you from the room.' }); this.remove(q); }
         break;
       }
-      case 'ready': if (!isHost && this.phase === 'lobby' && !!m.on !== !!p.ready && (!m.on || (m.rev === this.rev && this.fits(p)))) { p.ready = !!m.on; this.sendLobby(); } break;
+      case 'ready': if (!isHost && !p.watch && this.phase === 'lobby' && !!m.on !== !!p.ready && (!m.on || (m.rev === this.rev && this.fits(p)))) { p.ready = !!m.on; this.sendLobby(); } break;
       case 'racks': if (this.phase === 'lobby') { if (this.refit(p, 'racks', cleanRacks(m.racks))) this.sendLobby(); } break; // what this player takes along with limited torpedoes. Nobody else is told
       case 'hatches': if (this.phase === 'lobby') { if (this.refit(p, 'hyper', cleanMix(m.hyper))) this.sendLobby(); } break; // and how many of the cruise hatches hold a hypersonic
       case 'launcher': if (this.phase === 'lobby') { if (this.refit(p, 'pod', cleanPod(m.pod))) this.sendLobby(); } break; // and what the launcher in the deck holds
-      case 'start': if (isHost && this.phase === 'lobby' && this.allReady()) this.startMatch(!!m.ffa, typeof m.war === 'boolean' && this.players.length < 2 ? m.war : this.war); break;
+      case 'start': if (isHost && this.phase === 'lobby' && this.allReady() && (this.seats.length || worthWatching(this.rules))) this.startMatch(!!m.ffa, typeof m.war === 'boolean' && this.seats.length < 2 ? m.war : this.war); break;
       case 'end': if (isHost && this.practice && this.phase === 'playing') this.endMatch(null); break;
       case 'leave': this.remove(p); break;
       default:
@@ -137,9 +147,9 @@ export class Room {
   }
 
   startMatch(ffa = false, war = true) {
-    const r = this.rules, alone = this.players.length < 2; this.custom = !!r;
-    this.practice = r ? !r.ends || (alone && !r.bots.length) : alone; // practice: sunk boats come back and weapons refill
-    this.ffa = r ? r.sides === 'ffa' : this.practice && ffa;
+    const r = this.rules, n = this.seats.length, alone = n < 2; this.custom = !!r;
+    this.practice = r ? !r.ends || (n ? alone && !r.bots.length : r.bots.length < 2) : alone; // practice: sunk boats come back and weapons refill
+    this.ffa = !n || (r ? r.sides === 'ffa' : this.practice && ffa); // with nobody to fight, the enemies fight each other
     this.war = r ? r.warships : war;
     this.bots = r ? botsOf(r) : this.practice ? PRACTICE.targets : [];
     this.botWins = 0; this.botScore = new Map(); // rounds won by the enemy submarines together, and by each of them
@@ -167,7 +177,8 @@ export class Room {
     this.round++;
     this.pause = 0;
     this.ground = pickLayout(this.layout, this.ground); terrain.use(this.map, this.ground); // before anything is placed on it
-    this.game = new Game({ players: this.players, terrain, practice: this.practice, ffa: this.ffa, traffic: true, war: this.war, targets: this.bots, limited: this.rules ? this.rules.limited && !this.rules.full : this.limited, limit: WORLD.minutes * 60, off: standardOff(this.bombs), fleet: { ...FLEET.usual, count: this.carrier ? 1 : 0 }, ...(this.custom && { limit: limitOf(this.rules), sweeps: this.rules.sweeps, loadout: this.rules.full ? this.rules.loadout : null, off: this.rules.off, orbital: this.rules.orbital, cargo: this.rules.cargo, fleet: this.rules.fleet }) });
+    if (!this.seats.length) this.ffa = true; // the last player has left, and somebody still watches
+    this.game = new Game({ players: this.seats, terrain, practice: this.practice, ffa: this.ffa, traffic: true, war: this.war, targets: this.bots, limited: this.rules ? this.rules.limited && !this.rules.full : this.limited, limit: WORLD.minutes * 60, off: standardOff(this.bombs), fleet: { ...FLEET.usual, count: this.carrier ? 1 : 0 }, ...(this.custom && { limit: limitOf(this.rules), sweeps: this.rules.sweeps, loadout: this.rules.full ? this.rules.loadout : null, off: this.rules.off, orbital: this.rules.orbital, cargo: this.rules.cargo, fleet: this.rules.fleet }) });
     this.broadcast(this.roundMessage());
   }
 
@@ -178,14 +189,14 @@ export class Room {
         const k = this.players.find((p) => p.id === ev.by);
         if (k) k.kills++;
       }
-      for (const p of this.players) if (!to || to.has(p.id)) this.send(p, { t: 'ev', ev });
+      for (const p of this.players) if (!to || to.has(p.id) || (p.watch && forWatchers(ev))) this.send(p, { t: 'ev', ev });
     }
     if (!this.game.over) return;
     if (!this.pause) {
       this.pause = ROUND.endPause;
       const won = this.game.over.winner, winner = this.players.find((p) => p.id === won); let score = 0;
       if (winner) score = ++winner.score;
-      else if (won === 'players') { for (const p of this.players) p.score++; score = this.players[0].score; }
+      else if (won === 'players') { for (const p of this.seats) p.score++; score = this.seats[0]?.score ?? 0; }
       else if (won === 'bots') score = ++this.botWins;
       else if (won) { score = (this.botScore.get(won) ?? 0) + 1; this.botScore.set(won, score); }
       const final = score >= this.wins || this.round >= ROUND.maxRounds;
@@ -195,15 +206,20 @@ export class Room {
     this.pause -= dt;
     if (this.pause > 0) return;
     if (this.finalNext) {
-      const sides = this.bots.length && !this.ffa ? [['players', this.players[0]?.score ?? 0], ['bots', this.botWins]] : [...this.players.map((p) => [p.id, p.score]), ...this.botScore];
+      const sides = this.bots.length && !this.ffa ? [['players', this.seats[0]?.score ?? 0], ['bots', this.botWins]] : [...this.seats.map((p) => [p.id, p.score]), ...this.botScore];
       const best = sides.sort((a, b) => b[1] - a[1]);
       this.endMatch(best.length > 1 && best[0][1] === best[1][1] ? null : best[0]?.[0] ?? null);
     } else this.nextRound();
   }
 
   sendSnapshots() {
-    // A slow connection skips snapshots instead of building a backlog
-    for (const p of this.players) if (p.conn && !p.conn.busy) this.send(p, p.conn.slim.pack(this.game.snapshotFor(p.id)));
+    // A slow connection skips snapshots instead of building a backlog. All spectators see the same, so that is worked out once, and packed once for all who had the last one
+    let whole = null; const packed = new Map();
+    for (const p of this.players) {
+      if (!p.conn || p.conn.busy) continue; const slim = p.conn.slim, had = slim.had;
+      if (!p.watch) { if (this.game.subs.has(p.id)) this.send(p, slim.pack(this.game.snapshotFor(p.id))); continue; } // without a submarine of its own a snapshot would show everything
+      whole ??= this.game.snapshotFor(null); if (packed.has(had)) slim.had = whole; else packed.set(had, slim.pack(whole)); this.send(p, packed.get(had));
+    }
   }
 
   endMatch(winner) {
