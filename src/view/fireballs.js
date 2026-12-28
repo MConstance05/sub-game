@@ -14,7 +14,7 @@ const shaders = {
       vec4 c = projectionMatrix * vec4(0.0, 0.0, min(mid.z + uBox.x * 0.5, -0.3), 1.0); gl_Position.z = c.z / c.w * gl_Position.w; // as deep as its middle, so that the sea and the hills do not cut its far side off
     }`,
   fragmentShader: /* glsl */ `
-    uniform vec3 uBox, uAt, uSun, uAir, uFog, uDusk; uniform vec4 uAge, uLook; uniform float uFogDensity; uniform sampler2D uNoise; varying vec3 vP; varying float vD, vM; // uAge: seconds, share of its life, its own number, heat. uLook: how dark (1 to 2: grey to black, and from 1.6 fire shows in patches between the smoke), how torn, how thick, 1 when it stands on the ground, 2 a column of water
+    uniform vec3 uBox, uAt, uSun, uAir, uFog, uDusk; uniform vec4 uAge, uLook; uniform float uFogDensity; uniform sampler2D uNoise; varying vec3 vP; varying float vD, vM; // uAge: seconds, share of its life, its own number, heat. uLook: how dark (1 to 2: grey to black, from 1.6 fire shows in patches between the smoke, and above 2 it never turns pale: burning fuel), how torn, how thick, 1 when it stands on the ground, 2 a column of water
     const mat3 TURN = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6); // so that the layers of the noise lie along no direction in particular
     float gSharp; // set once for each pixel. The noise is read in a loop that skips steps, where the graphics card cannot work out for itself how sharp to read it, and gets it wrong in blocks
     float puffs(vec3 p, float s) { float l = gSharp + log2(s), z = p.z * 5.0, i = floor(z), f = z - i; f = f * f * (3.0 - 2.0 * f); return mix(textureLod(uNoise, p.xy + i * vec2(0.37, 0.61), l).r, textureLod(uNoise, p.xy + (i + 1.0) * vec2(0.37, 0.61), l).r, f); }
@@ -30,7 +30,7 @@ const shaders = {
       gSharp = log2(512.0 * max(0.05, length(fwidth(vP)) / uBox.x)); vec3 eye = cameraPosition - uAt, rd = normalize(vP - eye), inv = 1.0 / rd, a = (-uBox - eye) * inv, b = (uBox - eye) * inv, lo = min(a, b), hi = max(a, b);
       float t0 = max(max(max(lo.x, lo.y), lo.z), 0.0), t1 = min(min(hi.x, hi.y), hi.z), dt = (t1 - t0) / 26.0; if (dt <= 0.0) discard;
       float t = t0 + dt * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + uAge.x * 9.0) * 43758.5453), left = 1.0; vec3 c = vec3(0.0);
-      float pale = uLook.x > 1.0 ? smoothstep(0.06, 0.52, uAge.y) : 0.0; // black smoke only at the moment of the hit: it turns light grey as it spreads, then it is gone
+      float pale = uLook.x > 1.0 && uLook.x < 2.0 ? smoothstep(0.06, 0.52, uAge.y) : 0.0; // black smoke only at the moment of the hit: it turns light grey as it spreads, then it is gone
       for (int i = 0; i < 26; i++, t += dt) {
         vec3 p = eye + rd * t, u = p / uBox; if ((uLook.w < 1.5 && dot(u, u) > 1.0) || uAt.y + p.y < 0.0) continue; float e = body(u, true); if (e <= 0.0) continue;
         float thick = smoothstep(0.0, 0.30, e) * uLook.z * smoothstep(0.0, 1.5, uAt.y + p.y), k = 1.0 - exp(-thick * dt / uBox.x * 9.0);

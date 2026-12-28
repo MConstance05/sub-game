@@ -35,7 +35,7 @@ export function createCarrierFx(stage) {
     shipBang(e) {
       for (const g of going) if (g.i === e.i && g.kind === 'fuse') g.end = 0; const { x, y, z } = e, ball = (a, b, c, how) => stage.fireballs.ball(a, b, c, { torn: 1.25, ...how });
       fx.flash(x, y + 8, z, 140000, 0.6); fx.emit('glow', x, y + 8, z, 0, 0, 0, 130, 0.12, 0.6, 1);
-      ball(x, y + 6, z, { size: 44, life: 8, heat: 0.8, dark: 1.8, rise: 5 }); ball(x + r(16), y + 28, z + r(12), { size: 36, life: 9, heat: 0.7, dark: 1.9, rise: 9, quick: 2 }); ball(x + r(12), y + 50, z + r(12), { size: 28, life: 9.5, heat: 0.6, dark: 1.9, rise: 11, quick: 1.8 });
+      ball(x, y + 6, z, { size: 44, life: 8, heat: 0.8, dark: 2.1, rise: 5 }); ball(x + r(16), y + 28, z + r(12), { size: 36, life: 9, heat: 0.7, dark: 2.1, rise: 9, quick: 2 }); ball(x + r(12), y + 50, z + r(12), { size: 28, life: 9.5, heat: 0.6, dark: 2.1, rise: 11, quick: 1.8 });
       stage.fireballs.sparks(x, y + 4, z, 130, 95, 1.3); stage.fireballs.pieces(x, y + 4, z, 22, 40, 105, 0, 22, 0); stage.scatter(e, 30, 2.4, { x: 0, y: 1, z: 0 }, 52); burning(e, 9, 46, 3, 7);
       for (let i = 0; i < 70 * (stage.few ?? 1); i++) { const a = Math.random() * 6.283, q = up(14, 46); stage.blaze.puff({ x: x + Math.cos(a) * 12, y: y + 1.6, z: z + Math.sin(a) * 12, vx: Math.cos(a) * q, vy: up(0, 3), vz: Math.sin(a) * q, size: up(2, 4.5), life: up(3, 8), rise: up(1, 3), glow: 0.7 }); } // it rolls out over the deck
       start(e, 'after', 17, (g, dt) => {
@@ -48,7 +48,7 @@ export function createCarrierFx(stage) {
     },
     // An aircraft on deck goes up: its fuel bursts, runs out over the deck and burns
     deckLoss(e) {
-      const { x, y, z } = e, jet = e.k !== 'heli'; fx.flash(x, y + 2, z, 10000, 0.35, 0xffc070); stage.fireballs.ball(x, y + 1.5, z, { size: jet ? 10 : 8, life: 6.5, heat: 0.65, dark: 1.75, rise: 3.2, torn: 1.2 }); stage.fireballs.sparks(x, y + 1, z, 46, 42, 0.9);
+      const { x, y, z } = e, jet = e.k !== 'heli'; fx.flash(x, y + 2, z, 10000, 0.35, 0xffc070); stage.fireballs.ball(x, y + 1.5, z, { size: jet ? 10 : 8, life: 6.5, heat: 0.65, dark: 2.1, rise: 3.2, torn: 1.2 }); stage.fireballs.sparks(x, y + 1, z, 46, 42, 0.9);
       stage.scatter(e, 8, 1, { x: 0, y: 1, z: 0 }, 16); burning(e, 2, 17, 1.2, 3);
       start(e, 'pool', 14, (g, dt) => {
         const { o, at } = g, k = Math.max(0, 1 - g.t / 14), R = (jet ? 5.5 : 4) * Math.min(1, 0.45 + g.t * 0.5); fire(o, 'pool' + Math.round(at.x) + Math.round(at.z), at, Math.min(1, k * 1.3), R, 1.25);
