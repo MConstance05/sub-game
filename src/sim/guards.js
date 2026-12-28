@@ -62,7 +62,8 @@ function fireSalvo(g, q, t, past = false) { // past: at one that is on its way t
   const fit = works(q, 'mortars'); if (q.salvos <= 0 || q.salvoIn > 0 || !fit) return;
   const vx = Math.sin(t.hdg) * t.v, vz = -Math.cos(t.hdg) * t.v; let T = 2; for (let i = 0; i < 8; i++) T = SALVO.ready + Math.hypot(t.x + vx * T - q.x, t.z + vz * T - q.z) / SALVO.speed;
   const x = t.x + vx * T, z = t.z + vz * T, d = Math.hypot(x - q.x, z - q.z); if (d < SALVO.near || d > SALVO.far || (!past && vx * (q.x - x) + vz * (q.z - z)) < 0) return;
-  const n = SALVO.count - q.salvos; q.salvos--; q.salvoIn = SALVO.every / fit; g.salvos.push({ t, fit, x, z, y: t.y, at: g.time + T });
+  let n = SALVO.count - q.salvos; if (!works(q, `mortars${(n % 2) + 1}`)) n++; q.salvos--; // from the launcher that still works
+  q.salvoIn = SALVO.every / fit; g.salvos.push({ t, fit, x, z, y: t.y, at: g.time + T });
   g.emit({ e: 'udav', i: q.id, n, x: r0(x), y: r0(Math.min(-4, t.y)), z: r0(z), T: Math.round(T * 100) / 100 }, null);
 }
 

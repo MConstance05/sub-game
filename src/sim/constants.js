@@ -2,7 +2,7 @@
 // Units are metres, seconds and radians. Bearings run clockwise from north:
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
-import { SIZE as BIG, PARTS, PIECES } from './carrierplan.js';
+import { SIZE as BIG, PARTS, PIECES, SETS, ON } from './carrierplan.js';
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
 export const PROTOCOL = 93;
@@ -130,10 +130,12 @@ export const WARSHIP = {
   damage: { torpedo: { harm: 36, hole: 6.5, leak: 0.05, fire: 0.1 }, missile: { harm: 26, hole: 5, leak: 0.02, fire: 0.6 }, rocket: { harm: 9.5, hole: 2.4, leak: 0, fire: 0.15 }, hellfire: { harm: 13, hole: 3.4, leak: 0, fire: 0.35 }, gun: { harm: 2.5, hole: 1.4, leak: 0, fire: 0.06 }, bomb: { harm: 46, hole: 6.5, leak: 0.025, fire: 0.65 }, sdb: { harm: 11.5, hole: 2.6, leak: 0, fire: 0.25 }, most: 8, snap: 30, sinks: 0.5, seep: 0.35, doom: 0.02, fall: 7, fold: 0.75 },
   // What can be hurt by itself (shipparts.js): its middle (x to starboard, y up, z towards the stern) and half its size, in metres
   parts: [['gun', 0, 9.5, -50.5, 2, 2, 3], ['cells', 0, 8.3, -40.3, 3.5, 1, 4.5], ['bridge', 0, 14.5, -21, 7.5, 4.5, 9], ['ciws1', 0, 21, -26.3, 1, 2, 1], ['radar', 0, 29, -11.5, 2, 7, 3], ['funnel1', 0, 15, 8, 4, 4.5, 5.5], ['funnel2', 0, 15, 28.7, 4, 4.5, 5.5],
-    ['tubes1', -7.8, 8.5, 29.5, 1, 1, 2.5], ['tubes2', 7.8, 8.5, 29.5, 1, 1, 2.5], ['ciws2', 0, 17.8, 41.8, 1, 2, 1], ['cells2', 0, 13.6, 49.2, 3, 1, 2.5], ['mortars', 0, 14.6, 49.5, 6.5, 1, 1], ['pad', 0, 7.5, 63, 8, 1.5, 12], ['stern', 0, 4.5, 76, 5, 2.5, 2.5], ['sonar', 0, -5, -63, 2, 2, 7], ['engines', 0, -2, 16, 8, 3.5, 16]],
+    ['tubes1', -7.8, 8.5, 29.5, 1, 1, 2.5], ['tubes2', 7.8, 8.5, 29.5, 1, 1, 2.5], ['ciws2', 0, 17.8, 41.8, 1, 2, 1], ['cells2', 0, 13.6, 49.2, 3, 1, 2.5], ['mortars1', -5.6, 14.6, 49.5, 1.2, 1, 1.2], ['mortars2', 5.6, 14.6, 49.5, 1.2, 1, 1.2], ['pad', 0, 7.5, 63, 8, 1.5, 12], ['stern', 0, 4.5, 76, 5, 2.5, 2.5], ['sonar', 0, -5, -63, 2, 2, 7], ['engines', 0, -2, 16, 8, 3.5, 16],
+    ['radar1', 0, 32.6, -13.3, 1.4, 0.9, 0.9], ['dir1', 0, 23.4, -17.3, 1.1, 1.3, 1.1], ['dir2', -5.7, 15, 38.8, 1.1, 1.2, 1], ['dir3', 5.7, 15, 38.8, 1.1, 1.2, 1]], // the antenna that turns on the mast, and three that guide missiles
+  sets: { radar: ['radar1', 'dir1', 'dir2', 'dir3'], mortars: ['mortars1', 'mortars2'] }, on: { radar1: 'radar' }, // as for the carrier (carrierplan.js)
   // What can be torn off: its number in the model, where it is, how near a hole has to come, and the part it belongs to, with which it goes
   pieces: [[1, 0, 29, -11.5, 0, 'radar'], [2, 0, 18, 8, 0, 'funnel1'], [3, 0, 18, 28.7, 0, 'funnel2'], [4, -7.6, 16.7, -23.4, 1.5], [5, 7.6, 16.7, -23.4, 1.5], [6, -7.75, 8.5, 8.5, 2], [7, 7.75, 8.5, 8.5, 2], [8, -3.9, 10.5, 53, 2], [9, 3.9, 10.5, 53, 2], [10, 0, 21, -14, 0, 'bridge'], [11, 0, 5, 79, 0, 'stern'], [12, 0, 7.5, 78, 2],
-    [13, -8.4, 8, 21, 1.5], [14, 8.4, 8, 21, 1.5], [15, 0, 12, 18.4, 1.5], [16, 0, 14, 53, 1], [17, 0, 21, -26.3, 0, 'ciws1'], [18, 0, 17.8, 41.8, 0, 'ciws2'], [19, 0, 23, -17, 0, 'radar'], [20, -5.6, 14.5, 38.6, 1], [21, 5.6, 14.5, 38.6, 1], [22, -5.6, 14.6, 49.5, 0, 'mortars'], [23, 5.6, 14.6, 49.5, 0, 'mortars'], [24, -7.8, 8.5, 29.5, 0, 'tubes1'], [25, 7.8, 8.5, 29.5, 0, 'tubes2']],
+    [13, -8.4, 8, 21, 1.5], [14, 8.4, 8, 21, 1.5], [15, 0, 12, 18.4, 1.5], [16, 0, 14, 53, 1], [17, 0, 21, -26.3, 0, 'ciws1'], [18, 0, 17.8, 41.8, 0, 'ciws2'], [19, 0, 23, -17, 0, 'dir1'], [20, -5.6, 14.5, 38.6, 0, 'dir2'], [21, 5.6, 14.5, 38.6, 0, 'dir3'], [22, -5.6, 14.6, 49.5, 0, 'mortars1'], [23, 5.6, 14.6, 49.5, 0, 'mortars2'], [24, -7.8, 8.5, 29.5, 0, 'tubes1'], [25, 7.8, 8.5, 29.5, 0, 'tubes2']],
   wound: { torpedo: [1.1, 13], missile: [1.25, 8.5], bomb: [1.5, 10], rocket: [0.4, 4], hellfire: [0.7, 5], sdb: [0.55, 5], gun: [0.2, 3.5], wave: 1.1 }, // how much each hit takes off a part it lands on, out of 1, and how far off it still does something. wave: what a nuclear blast or its wave takes off every part, against what it takes off the hull
   mend: { after: 15, teams: 2, rate: 0.01, douse: 0.012, burn: 0.0045, scorch: 0.003, spread: 0.01, fires: 6, hull: 0.1, patch: 0.02, pump: 0.0015 }, // the crew starts this many seconds after the last hit; the rest is for each second: mending a part, putting a fire out, a fire going down by itself, what it does to what is near, how likely it spreads, patching the hull, closing leaks and pumping water out
   patrol: 7.2, hunt: 9.5, dash: 14.5, accel: 0.5, turn: 0.075, room: 14, // speeds in m/s; room: water it wants under the keel
@@ -160,7 +162,7 @@ export const CARRIER = {
   id: 'carrier', length: BIG.length, beam: BIG.beam, wide: BIG.wide, draught: BIG.draught, bump: 30, mast: 4200, over: 85, // wide: of the deck; over: aircraft that pass stay this high above it
   damage: { torpedo: { harm: 14.5, hole: 7, leak: 0.016, fire: 0.1 }, missile: { harm: 9, hole: 5, leak: 0.004, fire: 0.5 }, rocket: { harm: 2.6, hole: 2.4, leak: 0, fire: 0.15 }, hellfire: { harm: 3.6, hole: 3.4, leak: 0, fire: 0.3 }, gun: { harm: 0.8, hole: 1.4, leak: 0, fire: 0.05 }, bomb: { harm: 15, hole: 7, leak: 0.004, fire: 0.6 }, sdb: { harm: 3.4, hole: 2.8, leak: 0, fire: 0.25 },
     most: 8, snap: 34, breaks: 4, sinks: 0.5, seep: 0.35, doom: 0.011, fall: 6, fold: 0.6, folds: 0.017, tip: 0.0003, sag: 9 }, // folds: how fast its halves turn. breaks: so many torpedoes close together break its back. tip and sag: how far water in it tips it, and presses it down
-  parts: PARTS, pieces: PIECES, pyre: [[8, 20, -20], [-10, 20, 90], [24, 26, 88], [4, 20, -90]], // pyre: where it burns once it is wrecked
+  parts: PARTS, pieces: PIECES, sets: SETS, on: ON, pyre: [[8, 20, -20], [-10, 20, 90], [24, 26, 88], [4, 20, -90]], // pyre: where it burns once it is wrecked
   wound: { torpedo: [1.1, 16], missile: [1, 10], bomb: [1.3, 13], rocket: [0.3, 4], hellfire: [0.55, 5], sdb: [0.45, 5], gun: [0.15, 3.5], cook: [0.35, 9], magazine: [1.4, 38], wave: 0.8 },
   mend: { after: 15, teams: 3, rate: 0.01, douse: 0.012, burn: 0.0045, scorch: 0.003, spread: 0.012, fires: 6, hull: 0.05, patch: 0.02, pump: 0.0015 }, // as for the destroyer
   patrol: 7, dash: 15.5, accel: 0.22, turn: 0.034, helm: 0.35, room: 12, look: { from: 180, to: 1000, step: 90, side: 75 }, // speeds in m/s; helm: how fast its rudder goes over; look: how far ahead and to the sides it wants free water

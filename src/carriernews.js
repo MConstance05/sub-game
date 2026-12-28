@@ -1,7 +1,7 @@
 // What you see, hear and read of an aircraft carrier's defences and of what happens on board. True when the event was one of these
 import { CARRIER } from './sim/constants.js';
 
-const PART = { gun: 'deck gun', cells: 'forward missile cells', cells2: 'after missile cells', radar: 'radar', comms: 'radio masts', lights: 'landing lights', mortars: 'anti-torpedo rockets', tubes1: 'port torpedo tubes', tubes2: 'starboard torpedo tubes' }; export const partName = (k) => PART[k] ?? (k.startsWith('ciws') ? 'close-in gun' : 'missile launcher');
+const PART = { gun: 'deck gun', cells: 'forward missile cells', cells2: 'after missile cells', radar: 'radar', radar1: 'mast radar', radar2: 'mast radar', radar3: 'mast radar', lights: 'landing lights', tubes1: 'port torpedo tubes', tubes2: 'starboard torpedo tubes' }; export const partName = (k) => PART[k] ?? ({ ciws: 'close-in gun', dome: 'satellite dome', dir: 'guidance radar', mortars: 'anti-torpedo rocket launcher' }[k.replace(/\d/, '')] ?? 'missile launcher');
 const STATE = { hurt: ['The aircraft carrier is damaged', 'warn'], crippled: ['The aircraft carrier is crippled', 'good'] };
 export function carrierEvent(e, mine, { stage, sound, hud, who }) {
   const note = (text, where = 'feed', time = 6000, kind = '') => hud.note(text, where, time, kind), at = (far) => sound.at(e.x, e.y ?? 5, e.z, far);

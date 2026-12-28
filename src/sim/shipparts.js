@@ -9,15 +9,19 @@ const HOLES = 40, SCARS = 8, SOOT = 40, // SOOT: seconds of full fire until it h
 export const partNo = (name, T = WARSHIP) => { if (!numbers.has(T)) numbers.set(T, Object.fromEntries(T.parts.map((p, i) => [p[0], i]))); return numbers.get(T)[name]; }; // each class of ship has parts of its own
 export const newParts = (T = WARSHIP) => ({ parts: T.parts.map(() => 1), torn: 0, fires: [], burnt: [], holes: [], struck: -99, tend: 0 });
 // How well a part works, from 1 down to 0. It gets worse faster than it gets hurt at first, and a wrecked one does nothing
-export const works = (q, name) => { const h = q.parts?.[partNo(name, q.cls ? build(q) : WARSHIP)] ?? 1; return h <= 0 ? 0 : 0.35 + 0.65 * h * h * (3 - 2 * h); };
+export function works(q, name) {
+  const T = q.cls ? build(q) : WARSHIP, h = q.parts?.[partNo(name, T)] ?? 1, own = h <= 0 ? 0 : 0.35 + 0.65 * h * h * (3 - 2 * h), set = T.sets[name];
+  return set ? Math.min(own, set.reduce((a, n) => a + works(q, n), 0) / set.length) : own; // several that do one job together
+}
 const off = ([, x, y, z, a, b, c], p) => Math.hypot(Math.max(0, Math.abs(p.x - x) - a), Math.max(0, Math.abs(p.y - y) - b), Math.max(0, Math.abs(p.z - z) - c)); // metres from the outside of a part
 const tear = (q, id) => { q.torn |= 1 << id; };
 
 export function hurt(q, i, much, least = 0) { // least: what is left of a sound part however much it is hurt
-  const { parts: PARTS, pieces: PIECES } = build(q);
+  const { parts: PARTS, pieces: PIECES, on = {} } = build(q);
   if (q.parts[i] <= 0 || much <= 0) return;
   q.parts[i] = Math.max(q.parts[i] > least ? least : q.parts[i], q.parts[i] - much); if (q.parts[i] < 0.03) q.parts[i] = 0;
-  if (q.parts[i] === 0) for (const [id, , , , , part] of PIECES) if (part === PARTS[i][0]) tear(q, id);
+  if (q.parts[i] > 0) return; for (const [id, , , , , part] of PIECES) if (part === PARTS[i][0]) tear(q, id);
+  for (const n in on) if (on[n] === PARTS[i][0]) q.parts[partNo(n, build(q))] = 0; // what stood on it
 }
 // Something has gone off at `p`, in the ship's own directions, and tore a hole `hole` metres wide
 export function hurtParts(g, q, p, kind, hole, fire) {
