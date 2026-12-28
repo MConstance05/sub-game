@@ -27,6 +27,7 @@ export const WORLD = {
   spawnRadius: 1900,
   edge: 3150, // where ships come and go
   wide: 1, // how wide the battle area is beside the usual one
+  far: 1500, // no enemy submarine begins, or comes back, nearer than this (starts.js). 0: there is no room for that
   apart: 1, // how far off the computer's submarines begin, beside the usual distance
   whales: 4,
   drift: 1, light: 1, lull: 1, // the orbital ship: how fast it drifts, how far its light reaches and how long it waits between passes (and after a shot, but never less than usual there), beside the usual
@@ -471,6 +472,7 @@ export const PRACTICE = {
   // up and shoot at it, fear: for so many seconds after a missile came at them they are ready for more, stay: the longest they stay up, rest: until the next time
   deck: { from: 60, near: 260, far: 1150, deep: 92, rise: 115, think: 6, guard: 1700, fear: 25, canisters: 0.4, fond: 0.6, stay: 45, rest: 50, shy: 1500 },
   roam: 1300, // how far from the middle they search in a free for all
+  search: { stagger: 25, remember: 90, alone: 900, patience: 150, reach: 0.85, brisk: 700 }, // as one side (search.js): seconds between setting out, how long the place where they last heard you is worth a look, and by how few of them, when they give up on a place, and from how far off they hurry there
   icbm: { from: 90, scatter: 160, react: [1.5, 5], heed: 0.65 }, // none in the first minute and a half. When one is launched at them, this share of them dive for safety after a moment
   // How each kind of captain fights. icbm: how often a missile attack is a ballistic one; thr: cruising speed; depth and sway, or floor: height above the ground;
   // react: seconds from hearing you to acting; reload, range: torpedoes; missiles: how often they choose them;

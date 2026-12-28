@@ -8,6 +8,7 @@ import { planFlight, hitsLand, SINK } from './flight.js';
 import { planHyper, hyperTime } from './hyper.js';
 import { captainAir } from './air.js';
 import { workDeck } from './podcaptain.js';
+import { nextGoal } from './search.js';
 
 const DEEPEST = 300; // they keep clear of crush depth
 const between = (g, [a, b]) => a + g.random() * (b - a);
@@ -77,13 +78,14 @@ function steer(g, s, prey, chaser, dt) {
     else if (heard && s.captain === 'trapper') steerFor(g, s, away); // runs, and leaves its mines in between
     else if (s.captain === 'ghost') hide(g, s, heard, away);
     else if (g.ffa && !heard) roam(g, s);
+    else if (!heard && WORLD.far) { const q = nextGoal(g, s); s.brisk = !!q && Math.hypot(q.x - s.x, q.z - s.z) > PRACTICE.search.brisk; if (q) steerFor(g, s, bearingTo(s.x, s.z, q.x, q.z)); }
   }
   if (!chaser && heard) {
     if (s.captain === 'hunter' && d > 650) s.thr = 3;
     if (s.captain === 'gunner' && d < 1300) s.thr = 3;
     if (s.captain === 'trapper' && d < 1200) s.thr = 3;
   }
-  if (!chaser && !heard && g.ffa && s.captain !== 'ghost') s.thr = 3;
+  if (!chaser && !heard && (g.ffa || s.brisk) && s.captain !== 'ghost') s.thr = 3;
   if (!chaser && s.captain === 'ghost' && s.lying > 0) { s.lying -= dt; s.thr = 1; }
   s.dodging = !!chaser;
   // Held fast against the ground: back off, then try another way
