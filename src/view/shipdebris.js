@@ -12,7 +12,7 @@ export function createShipDebris(scene, effects, splash) {
   // `o`: the ship. `body`: the piece in the ship's own space, with its middle at `mid`
   function tear(o, id, body, mid, q) {
     const near = (q.ht ?? []).filter((h) => h[4] > 0).sort((a, b) => Math.hypot(a[0] - mid.x, a[2] - mid.z) - Math.hypot(b[0] - mid.x, b[2] - mid.z))[0], side = Math.abs(mid.x) > 1.5 ? Math.sign(mid.x) : near && Math.abs(near[0]) > 0.5 ? -Math.sign(near[0]) : id % 2 ? 1 : -1;
-    const g = new THREE.Group(), h = HINGE[id], big = new THREE.Box3().setFromObject(body).getSize(v).length(); body.position.sub(mid); g.add(body); const b = { o, id, g, mid: mid.clone(), side, big, t: 0, a: 0.04, spin: h ? 0.1 : 0, h, v: new THREE.Vector3(), turn: new THREE.Vector3(r(1), r(1), r(1)).normalize(), rate: (h ? 0.7 : 2.6) * (0.6 + Math.random() * 0.8) / Math.max(1, big / 6), wet: 0 };
+    const g = new THREE.Group(), h = (o.userData.hinge ?? HINGE)[id], big = new THREE.Box3().setFromObject(body).getSize(v).length(); body.position.sub(mid); g.add(body); const b = { o, id, g, mid: mid.clone(), side, big, t: 0, a: 0.04, spin: h ? 0.1 : 0, h, v: new THREE.Vector3(), turn: new THREE.Vector3(r(1), r(1), r(1)).normalize(), rate: (h ? 0.7 : 2.6) * (0.6 + Math.random() * 0.8) / Math.max(1, big / 6), wet: 0 };
     if (h) { o.add(g); place(b); } else { g.position.copy(mid).applyMatrix4(o.matrixWorld); o.getWorldQuaternion(g.quaternion); scene.add(g); b.v.set(side * (3 + Math.random() * 5) , 6 + Math.random() * 6, r(5)).applyQuaternion(g.quaternion); b.v.x += Math.sin(q.h) * (q.v ?? 0); b.v.z -= Math.cos(q.h) * (q.v ?? 0); }
     list.push(b); while (list.length > 26) drop(list.shift());
     g.getWorldPosition(w); for (let i = 0; i < 14; i++) { effects.emit('spray', w.x + r(3), w.y + r(3), w.z + r(3), r(16), 4 + Math.random() * 10, r(16), 0.12 + Math.random() * 0.2, 0.8, 0.3, 0.9); effects.emit('soot', w.x + r(4), w.y + r(3), w.z + r(4), r(5), 3 + Math.random() * 3, r(5), 1.5 + Math.random() * 2, 2.5 + Math.random() * 2, 2, 0.5); }
@@ -33,7 +33,7 @@ export function createShipDebris(scene, effects, splash) {
       if (low > 0) {
         b.v.y -= 9.8 * dt; p.addScaledVector(b.v, dt);
         // off the ship's side, or the roof it lands on
-        const at = o.worldToLocal(w.copy(p)); if (b.t < 9 && at.y > -3 && Math.abs(at.x) < (o.userData.wideAt?.(at.z, at.y - b.big * 0.12) ?? 0) - 0.3) { v.set(b.side * (5 + Math.random() * 3), 0, r(2)).applyQuaternion(o.getWorldQuaternion(q4)); b.v.x = b.v.x * 0.3 + v.x; b.v.z = b.v.z * 0.3 + v.z; if (b.v.y < 0) b.v.y *= -0.28; p.y += dt * 4; b.rate *= 1.05; }
+        const at = o.worldToLocal(w.copy(p)); if (b.t < 9 && at.y > -3 && Math.abs(at.x) < (o.userData.wideAt?.(at.z, at.y - b.big * 0.12, Math.sign(at.x)) ?? 0) - 0.3) { v.set(b.side * (5 + Math.random() * 3), 0, r(2)).applyQuaternion(o.getWorldQuaternion(q4)); b.v.x = b.v.x * 0.3 + v.x; b.v.z = b.v.z * 0.3 + v.z; if (b.v.y < 0) b.v.y *= -0.28; p.y += dt * 4; b.rate *= 1.05; }
         if (b.t < 6 && Math.random() < dt * 26) effects.emit('soot', p.x + r(1.5), p.y + r(1.5), p.z + r(1.5), b.v.x * 0.2 + r(1), 1, b.v.z * 0.2 + r(1), 0.7 + Math.random() * b.big * 0.16, 2 + Math.random() * 2, 2, 0.42);
       } else {
         if (!b.wet) { b.wet = 0.001; splash(p.x, p.z, Math.min(0.5, 0.05 + b.big * 0.022)); b.v.multiplyScalar(0.35); b.rate *= 0.4; }

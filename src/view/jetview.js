@@ -18,6 +18,7 @@ export async function loadJet(url = file) {
   return model;
 }
 export const jetReady = () => !!model;
+export const jetPaint = () => { let map = null; model?.traverse((o) => { if (o.isMesh && o.material.name === 'skin') map ??= o.material.map; }); return map; }; // the picture on its skin, for those that stand on a deck
 
 function clouds() { // a small block of soft noise that repeats, for the vapour and the flames
   const n = 32, d = new Uint8Array(n ** 3); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, f = new Float32Array(n ** 3);
