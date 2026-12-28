@@ -26,7 +26,7 @@ export const SMOKE = {
   stricken: { from: 0.5, wide: 2.0, life: 7, thick: 0.95, dark: 0.55, step: 4 }, // a dead engine
   singed: { from: 0.12, wide: 1.4, life: 4.5, thick: 0.6, dark: 2.55, step: 4 }, ablaze: { from: 0.30, wide: 3.0, life: 8, thick: 0.97, dark: 3, step: 4 }, fuel: { from: 0.03, wide: 0.34, life: 1.8, thick: 0.3, dark: 2, step: 6 }, // a jet that has been hit: a hole that smokes, one that burns, and fuel that runs out
   tip: { from: 0.05, wide: 0.16, life: 1.5, thick: 0.4, dark: 0, step: 7 }, // vapour off the tips of its wings
-  burnt: { from: 0.9, wide: 3, life: 9, thick: 0.85, dark: 0.85, step: 4 }, // an aircraft going down
+  burnt: { from: 1.2, wide: 4.5, life: 9, thick: 0.97, dark: 2.95, step: 4 }, // an aircraft going down
   asroc: { from: 0.8, wide: 2.8, life: 14, thick: 0.95, dark: 0.12, step: 5 },
   salvo: { from: 0.2, wide: 0.75, life: 4.5, thick: 0.6, dark: 0.12, step: 3 },
   wreck: { from: 0.4, wide: 1.5, life: 3.6, thick: 0.5, dark: 0.7, step: 2 }, // burning pieces

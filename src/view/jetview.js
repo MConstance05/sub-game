@@ -193,6 +193,7 @@ const CONE = BOX + `uniform vec3 uSun, uLit, uShade; const float W = 7.6;
   }`;
 let boxes = null;
 const box = (a, b) => { const g = new THREE.BoxGeometry(b[0] - a[0], b[1] - a[1], b[2] - a[2]); g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); return g; };
+const TAIL = [0, 0.1, 6.2, 0.8, 0]; // a jet that falls burns from its engines too
 const TO = [[-1.1, -0.25, -0.9], [1.1, 1.35, 5.6]], FL = [[-1.0, -0.9, 0], [1.0, 0.9, 11.5]], VA = [[1.15, 0.10, -3.9], [6.5, 1.75, 8.2]], CO = [[-8.8, -6.6, -3.0], [8.8, 7.0, 6.6]];
 
 export const jetLight = { sun: new THREE.Vector3(0.3, 0.8, 0.4), lit: new THREE.Color(0.60, 0.63, 0.69), shade: new THREE.Color(0.20, 0.25, 0.33) }; // the day's light on the vapour
@@ -221,7 +222,7 @@ export function jetView(arm = null) {
   };
   const add = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }, over = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
   const flames = ['L', 'R'].map((s) => { const f = volume(boxes.flame, FL, FLAME, { uDry: { value: 0 }, uOpen: { value: 1 }, uLip: { value: 0 } }, add, 6.2); f.position.copy(point['nozzle' + s].position); glows(f.material); return f; });
-  const torches = [0, 1].map(() => { const f = volume(boxes.torch, TO, TORCH, { uWide: { value: 0.5 } }, add, 6.21); glows(f.material); return f; });
+  const torches = [0, 1, 2].map(() => { const f = volume(boxes.torch, TO, TORCH, { uWide: { value: 0.5 } }, add, 6.21); glows(f.material); return f; });
   const sun = { value: new THREE.Vector3() }, sky = { uSun: sun, uLit: { value: jetLight.lit }, uShade: { value: jetLight.shade } };
   const mist = [volume(boxes.right, VA, VAPOUR, sky, over, 6.15), volume(boxes.left, [[-VA[1][0], VA[0][1], VA[0][2]], [-VA[0][0], VA[1][1], VA[1][2]]], VAPOUR, sky, over, 6.15)];
   const cone = volume(boxes.cone, CO, CONE, sky, over, 6.16);
@@ -231,7 +232,7 @@ export function jetView(arm = null) {
   const E = { night: 1, thrL: 3, thrR: 3, fireL: 5, fireR: 5, vecL: 7, vecR: 7, bays: 5, side: 7, pitch: 9, roll: 9, yaw: 9, brake: 6, loadL: 7, loadR: 7, cone: 6 }, now = Object.fromEntries(Object.keys(E).map((k) => [k, 0])); let time = Math.random() * 50, lost = 0, torn = 0, bad = '', hurt_ = 0;
   // night 0..1. thr, fire: engine power without the burner, and the burner, 0..1. vec: the nozzles, 1 is all the way up, which lifts the nose. pitch, roll, yaw: what
   // the control surfaces are asked for, -1..1: nose up, right wing down, nose right. brake: 0..1. load: vapour over the wings. cone: the cloud near the speed of sound.
-  // dead: engines that have stopped, 1 left, 2 right. lost: bits, see PARTS. holes: how many, [left wing, right wing, body, tail]. Whatever has an L and an R can be given once for both
+  // dead: engines that have stopped, 1 left, 2 right. lost: bits, see PARTS. holes: how many, [left wing, right wing, body, tail]. Whatever has an L and an R can be given once for both falls: it is going down and burns all over
   function set(s = {}, dt = 0.016) {
     time += dt; for (const k in E) { const v = s[k] ?? (/[LR]$/.test(k) ? s[k.slice(0, -1)] : undefined); if (v !== undefined) now[k] += (v - now[k]) * Math.min(1, dt * E[k]); }
     const { bays, side, pitch, roll, yaw, brake } = now, dead = s.dead ?? 0, stir = 0.012 * Math.sin(time * 9.1) * Math.sin(time * 5.3); // the computer that flies it never leaves them quite still
@@ -250,7 +251,7 @@ export function jetView(arm = null) {
     const open = bays > 0.01 || side > 0.01; for (const c of within) c.visible = open; if (part.lids) part.lids.visible = !open; // nothing of the bays shows past the shut doors: a black sheet lies behind them
     cone.visible = now.cone > 0.02; cone.material.uniforms.uK.value = now.cone; cone.material.uniforms.uTime.value = time;
     if (s.lost !== undefined || s.holes || s.scars || dead) damage(s.lost ?? 0, s.scars ?? (s.holes && fromHoles(s.holes)), dead, s.id); if (s.torn) rip(s.torn);
-    torches.forEach((f, i) => { const at = sores[i], k = clamp((hurt_ - 0.70 - 0.1 * i) / 0.14, 0, 1); f.visible = !!at && k > 0.02; if (!f.visible) return; const U = f.material.uniforms; f.position.set(at[0], at[1], at[2]); f.rotation.z = at[4]; U.uWide.value = clamp(at[3], 0.3, 0.85); U.uK.value = k; U.uTime.value = time + i * 11; U.uDim.value = 1.5 + 1.1 * now.night; });
+    torches.forEach((f, i) => { const at = i === 2 ? TAIL : sores[i], falls = !!s.falls, k = falls ? 1 : i === 2 ? 0 : clamp((hurt_ - 0.70 - 0.1 * i) / 0.14, 0, 1); f.visible = !!at && k > 0.02; if (!f.visible) return; const U = f.material.uniforms; f.position.set(at[0], at[1], at[2]); f.rotation.z = at[4]; f.scale.setScalar(i === 2 ? 1.9 : falls ? 1.4 : 1); U.uWide.value = clamp(at[3], 0.3, 0.85); U.uK.value = k; U.uTime.value = time + i * 11; U.uDim.value = (1.5 + 1.1 * now.night) * (i === 2 ? 0.4 : falls ? 0.7 : 1); });
     const wet = Math.max(now.loadL, now.loadR); mist.forEach((m, i) => { const k = torn & (i ? 1 : 2) ? 0 : i ? now.loadL : now.loadR; m.visible = k > 0.04; m.material.uniforms.uK.value = k; m.material.uniforms.uTime.value = time; });
     if (s.stores !== undefined) carry(s.stores, bays > 0.02, side > 0.02);
     g.updateMatrixWorld(); u.uJet.value.copy(g.matrixWorld).invert(); sun.value.copy(jetLight.sun).transformDirection(u.uJet.value);
