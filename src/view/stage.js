@@ -16,7 +16,7 @@ import { STAGE_AT, createIcbm, createStage, cutFree } from './ballistic.js';
 import { createPlumes } from './plumes.js';
 import { createFireballs } from './fireballs.js';
 import { flyHyper, createShocks, hyperView } from './hyper.js';
-import { flyMissile, flyRocket, flyDart, flyHellfire, flyVolleys, dropVolleys, lights } from './missileflight.js';
+import { flyMissile, flyRocket, flyDart, flyRound, startRounds, flyHellfire, flyVolleys, dropVolleys, lights } from './missileflight.js';
 import { createNeedle } from './needle.js';
 import { createNukeTorp } from './nuketorp.js';
 import { createWaterline } from './waterline.js';
@@ -121,7 +121,7 @@ export class Stage {
     this.focus = new THREE.Vector3();
     this.shake = 0;
     this.objects = new Map();
-    this.blasts = new Set(); this.adrift = []; this.wrecks = []; this.debris = []; this.scraps = []; this.flotsam = []; this.streams = []; this.decks = []; this.volleys = []; this.bursts = []; this.gone = new Set(); this.kill = this.chase = null; // chase: the torpedo or missile the camera is following
+    this.blasts = new Set(); this.adrift = []; this.wrecks = []; this.debris = []; this.scraps = []; this.flotsam = []; this.streams = []; this.decks = []; this.rounds = new Map(); this.volleys = []; this.bursts = []; this.gone = new Set(); this.kill = this.chase = null; // chase: the torpedo or missile the camera is following
     this.rocket = new THREE.PointLight(0xffa860, 0, 420, 1.2); this.scene.add(this.rocket);
     this.time = 0;
     this.scale = 1;
@@ -169,7 +169,7 @@ export class Stage {
     this.wrecks = []; this.breakup.clear(); this.torn?.clear(); this.doomed = null;
     for (const b of this.debris) this.scene.remove(b.o);
     for (const b of this.flotsam) this.scene.remove(b.o);
-    this.flotsam = []; this.streams = []; this.decks = []; this.volleys = []; this.bursts = [];
+    this.flotsam = []; this.streams = []; this.decks = []; this.rounds = new Map(); this.volleys = []; this.bursts = [];
     for (const a of this.adrift) this.discard(a.o);
     this.adrift = []; this.debris = []; this.scraps = []; this.gone.clear(); this.scan = this.fly = this.kill = this.chase = this.chaseFrom = this.scanFrom = this.killFrom = this.chaseEnd = this.plain = null; this.shake = this.rocketOn = this.nextChirp = 0;
     this.effects.clear(); this.clearDots(); this.waterline.clear(); this.closing.clear(); this.subsea.clear(); this.side = 0;
@@ -626,11 +626,12 @@ export class Stage {
     if (!o?.userData.tubeAt?.(e.g ?? 0, p, d)) { p.set(e.x, e.y, e.z); d.set(Math.sin(e.h) * Math.cos(ROCKETS.tilted), Math.sin(ROCKETS.tilted), -Math.cos(e.h) * Math.cos(ROCKETS.tilted)); }
     fx.puff(p, d); if (this.camera.position.distanceTo(p) < 160) this.shake = Math.max(this.shake, 0.12);
   }
-  // A missile leaves the launcher in the deck by itself: one against aircraft (k 1) or one against missiles (k 2), whose cells are open at the back
+  // A missile leaves the launcher in the deck by itself: one against aircraft (k 1) or one against missiles (k 2). The cells of both are open at the back
   deckShot(e) {
     const u = this.objects.get(e.own)?.userData, fx = this.effects, p = (this.tmp16 ??= new THREE.Vector3()), d = (this.tmp17 ??= new THREE.Vector3()), c = Math.cos(e.u);
     if (!u?.tubeAt?.(e.n, p, d)) { p.set(e.x, e.y, e.z); d.set(Math.sin(e.h) * c, Math.sin(e.u), -Math.cos(e.h) * c); }
-    const pod = u?.turret?.(); fx.backblast(p, e.k === 2 ? pod?.tail?.(e.n, new THREE.Vector3()) ?? p.clone().addScaledVector(d, -3) : null, d); if (e.k === 2 && pod?.tail) this.decks.push({ own: e.own, cell: e.n, t: 0 });
+    const pod = u?.turret?.(); if (e.k === 1 && e.i !== undefined && pod?.launch) { pod.launch(e.n); this.rounds.set(e.i, { own: e.own, n: e.n, t: 0, p: new THREE.Vector3(), d: new THREE.Vector3() }); }
+    fx.backblast(p, pod?.tail?.(e.n, new THREE.Vector3()) ?? p.clone().addScaledVector(d, -3), d); if (e.k === 2 && pod?.tail) this.decks.push({ own: e.own, cell: e.n, t: 0 });
     if (this.camera.position.distanceTo(p) < 160) this.shake = Math.max(this.shake, 0.16);
   }
   // A radar plane or a helicopter. The rotor wash whitens the sea under a low one, and one that is hit trails fire
@@ -831,7 +832,8 @@ export class Stage {
         this.drawMissile(m, dt, seen);
       }
       for (const m of state.an ?? []) flyDart(this, m, dt, seen, 'anti');
-      for (const m of state.sa ?? []) flyDart(this, m, dt, seen, m.big ? 'shield' : m.rm ? 'slim' : 'sam', m.big ? 3.2 : m.rm ? 1.5 : 1.9);
+      for (const m of state.sa ?? []) if (m.pa) flyRound(this, m, dt, seen); else flyDart(this, m, dt, seen, m.big ? 'shield' : m.rm ? 'slim' : 'sam', m.big ? 3.2 : m.rm ? 1.5 : 1.9);
+      startRounds(this, state, dt, seen);
       deckStart(this, state); drawDecks(this, state, dt);
       for (const q of state.ac ?? []) if (q.ak === 2) drawJet(this, q, dt, seen); else this.drawAircraft(q, dt, seen);
       for (const m of state.jm ?? []) drawJetShot(this, m, dt, seen);

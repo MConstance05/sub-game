@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { WARSHIP } from '../sim/constants.js';
 
-import { createMissile, createCapsule, createBooster, createDart, createSeaRocket, createSalvoRocket, hellfireFire } from './missiles.js';
+import { createMissile, createCapsule, createBooster, createDart, createRound, ROUND, createSeaRocket, createSalvoRocket, hellfireFire } from './missiles.js';
 import { createCanister } from './boat.js';
 import { createHellfire } from './hellfire.js';
 
@@ -93,6 +93,33 @@ export function flyDart(stage, m, dt, seen, kind, size) {
   if (m.w) wake(stage, u, m, d, 0.35, 3, (f, x, y, z) => f.emit('bubble', x + j(1.2), y + j(1.5), z + j(1.2), j(2.5), 2, j(2.5), 0.35 + Math.random() * 0.6, 2.2, 0.6, 0.7));
   else { const b = 2.1 * o.scale.x + (kind === 'shield' ? 7 : 2.5), deck = m.pa || m.rm; if (deck && !u.dry) { u.dry = 9; } if (m.y - dy * b > 0) stage.plumes.lay(o, m.x - dx * b, m.y - dy * b, m.z - dz * b, dx, dy, dz, kind === 'shield' || kind === 'slim' ? kind : 'dart'); u.dry = (u.dry ?? 0) + dt; if (kind !== 'shield' && u.dry < 0.35) streams(stage, m, d, dt, 4, 0.6); light(stage, m, d, 9, 0.12); }
   Object.assign(u.last, { x: m.x, y: m.y, z: m.z });
+}
+
+// ---- out of the anti-air launcher ----
+// The host only says that one has left (an event), and a tenth of a second later where it is. Until then, and for a moment after, it is drawn as it slides out of the
+// very cell it lay in, along the axis of that cell, and from there it goes over to where the host has it. Its fins swing out once the tail is clear
+const PULL = 300, LIGHTS = 0.05, soft = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+export function flyRound(stage, m, dt, seen) {
+  const q = stage.rounds.get(m.i), at = { ...m }; let out = 1, along = 400, burning = 1, tail = true;
+  if (q) {
+    const pod = stage.objects.get(q.own)?.userData.turret?.(), t = Math.max(0, q.t - LIGHTS), s = -(pod?.rest ?? 1.8) + 0.5 * PULL * t * t; if (s < 2 || !q.set) { if (pod?.launch && pod.mouth(q.n, q.p, q.d)) q.set = true; }
+    const k = q.real ? soft(0.2, 0.95, q.t - q.real + 0.12) : 0, a = [q.p.x + q.d.x * s, q.p.y + q.d.y * s, q.p.z + q.d.z * s], h = heading(m), mix = (u, v) => u + (v - u) * k; at.x = mix(a[0], m.x ?? a[0]); at.y = mix(a[1], m.y ?? a[1]); at.z = mix(a[2], m.z ?? a[2]);
+    const v = m.x === undefined ? [q.d.x, q.d.y, q.d.z] : [mix(q.d.x, h[0]), mix(q.d.y, h[1]), mix(q.d.z, h[2])]; at.h = Math.atan2(v[0], -v[2]); at.p = Math.atan2(v[1], Math.hypot(v[0], v[2])); along = Math.hypot(at.x - q.p.x, at.y - q.p.y, at.z - q.p.z) * (s < 0 ? 0 : 1);
+    out = soft(2, 11, s); tail = s > 2.2; burning = 0.35 + 0.65 * soft(0, 0.12, q.t); if (q.t > 6) stage.rounds.delete(m.i);
+  }
+  const o = stage.place('a' + m.i, createRound, at, seen), u = o.userData, d = heading(at), size = 1 + 1.4 * soft(30, 260, along), b = ROUND.long * size * 0.5 + 2.4 * size; u.fly(out, size, burning, stage.camera);
+  if (tail && at.y - d[1] * b > 0) stage.plumes.lay(o, at.x - d[0] * b, at.y - d[1] * b, at.z - d[2] * b, ...d, 'dart'); light(stage, at, d, 4 + 3 * size, 0.12);
+}
+// White smoke: it bursts out behind while the motor burns in the cell, follows the tail out in front, and then drifts from both ends of the empty cell for a while
+function cellSmoke(stage, q, dt) {
+  const fx = stage.effects, pod = stage.objects.get(q.own)?.userData.turret?.(), a = (stage.tmp21 ??= new THREE.Vector3()), t = q.t, { p, d } = q; if (t > 2.2 || !pod?.tail) return; pod.tail(q.n, a);
+  const puff = (o, way, n, v0, v1, size, life, alpha) => { for (let i = n * dt; Math.random() < i; i--) { const v = rand(v0, v1) * way, s = rand(0, 0.06) * v; fx.emit('billow', o.x + d.x * s + j(0.25), o.y + d.y * s + j(0.25), o.z + d.z * s + j(0.25), d.x * v + j(1.6 + v0 * 0.2), d.y * v + rand(0, 1.4), d.z * v + j(1.6 + v0 * 0.2), rand(0.5, 1) * size, rand(0.6, 1.2) * life, 2.8, alpha); } };
+  if (t < 0.24) puff(a, -1, 520, 9, 42, 1.0, 2.1, 0.5); if (t > 0.17 && t < 0.42) puff(p, 1, 460, 4, 30, 0.9, 2.0, 0.5);
+  if (t > 0.2) { const k = 1 - t / 2.2; puff(p, 1, 46 * k, 0.3, 1.6, 0.4, 1.4, 0.3 * k); puff(a, -1, 46 * k, 0.3, 1.4, 0.4, 1.4, 0.3 * k); }
+}
+// Those that have left their cells and are not in the host's reports yet
+export function startRounds(stage, state, dt, seen) {
+  for (const [i, q] of stage.rounds) { q.t += dt; if (q.set) cellSmoke(stage, q, dt); if ((state.sa ?? []).some((m) => m.i === i)) { q.real ??= q.t; continue; } if (q.real || q.t > 0.9) { stage.rounds.delete(i); continue; } flyRound(stage, { i, h: 0, p: 0 }, 0, seen); }
 }
 
 export function flyHellfire(stage, m, dt, seen) {
