@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { planFlight, hitsLand, SINK } from './sim/flight.js';
 import { sheetsAt, awayFrom, nearPass, fallAt, lands } from './sim/orbital.js';
 import { FALL } from './view/orbitalfall.js';
-import { MOST, KINDS as FIGHTERS, WEAPONS, START, cleanRules, describe, tubesUsed, LOADOUT, UNLIMITED, SILOCOUNT, emptyOf, limitOf } from './sim/rules.js';
+import { MOST, KINDS as FIGHTERS, WATCHKINDS, WEAPONS, START, cleanRules, describe, tubesUsed, LOADOUT, UNLIMITED, SILOCOUNT, emptyOf, limitOf } from './sim/rules.js';
 import { createFlight, WHY } from './fly.js';
 import { PODS, SKYPOD, CARRIER, WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, NUKETORP, needleTime, WIRE, MINE, COVER, SATELLITE, SIGHT, SUB, PLUNGE, TORPEDO, DECOY, MISSILE, HYPER, PLAN, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, sweepsOf, DAY, ORBITAL, WORLD, JET, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
@@ -153,7 +153,7 @@ function creator(from) {
     ${from === 'menu' ? `<div class="command role"><span>You</span>${pick('role', watch ? '1' : '0', ROLES)}</div>
     <section class="setups">${pick('setup', String(watch && setupOf(r) === 0 ? WATCHED[0] : setupOf(r)), SETUPS.map(([n], i) => [String(i), watch && i === WATCHED[0] ? 'Endless' : n]).filter((_, i) => !watch || WATCHED.includes(i)))}<p class="fine">${watch ? 'Computer submarines fight each other. You fly around freely and see everything.' : SETUPS[setupOf(r)]?.[1] ?? 'Your own match.'}</p></section>` : ''}
     <section><h3>${watch ? 'Submarines' : 'Enemy submarines'} <span>${r.bots.length ? `${r.bots.length} of ${MOST.bots}` : 'None'}</span></h3>
-      ${FIGHTERS.map(([k, name, what]) => { const n = r.bots.filter((q) => q === k).length; return `<div class="row"><div>${name}<small>${what}</small></div>${step(k, n, n + kindsLeft, name)}</div>`; }).join('')}
+      ${FIGHTERS.map(([k, name, what]) => { const n = r.bots.filter((q) => q === k).length; return `<div class="row"><div>${name}<small>${(watch && WATCHKINDS[k]) || what}</small></div>${step(k, n, n + kindsLeft, name)}</div>`; }).join('')}
       ${r.bots.length && !watch ? `<div class="row"><div>Sides</div>${pick('sides', r.sides, [['team', 'Players against them'], ['ffa', 'Every sub for itself']])}</div>` : ''}</section>
     <section><h3>On the surface</h3>
       <div class="row"><div>Destroyers<small>Run by the computer, they hunt everyone</small></div>${step('warships', r.warships, MOST.warships, 'Destroyers')}</div>
@@ -1518,7 +1518,7 @@ function watchFrame(dt, t, s) {
   hud.update({ me: undefined, now: s?.now ?? -1, round: round.n, practice: round.practice, custom: true, limit: limitOf(round), sweeps: round.sweeps, ffa: round.ffa, terrain, watched: true });
   hud.drawMap({ me: undefined, contacts, state: s && { ...s, me: undefined }, yaw: v.yaw, players: round.players, meId, eye: watch.pos });
   hud.drawOverlay({ stage, me: undefined, contacts: [], state: null, players: round.players, yaw: v.yaw, zoom: v.zoom, spectating: true, bare: watch.bare });
-  if (watch.marks && !hud.bigMap) drawWatch(hud, { stage, watch, W: window.innerWidth, H: window.innerHeight }); watch.words(t);
+  if (watch.marks && !hud.bigMap && !paused) drawWatch(hud, { stage, watch, W: window.innerWidth, H: window.innerHeight }); watch.words(t);
   const ship = nearest(contacts, 900);
   hear({
     on: false, ship: ship && { ...ship, speed: Math.min(1, Math.abs(ship.of.v ?? 0) / SUB.vmax) }, fish: nearest(s?.tp ?? [], 700), jet: nearest((s?.ml ?? []).filter((m) => m.f === 3 || m.f === 6), 420),

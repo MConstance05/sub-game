@@ -13,6 +13,7 @@ export const KINDS = [ // how a computer captain fights (PRACTICE.captains); `an
   ['hunter', 'Hunter', 'Comes after you with torpedoes'], ['ghost', 'Ghost', 'Hides on the sea floor and ambushes'],
   ['gunner', 'Gunner', 'Keeps its distance and fires missiles'], ['trapper', 'Trapper', 'Lays mines and leads you over them'], ['any', 'Surprise', 'Any of the four, you find out which'],
 ];
+export const WATCHKINDS = { hunter: 'Hunts with torpedoes', trapper: 'Lays mines and lures others over them' }; // for whoever watches them fight each other
 export const WEAPONS = [
   ['icbm', 'SLBMs'], ['torpedo', 'Torpedoes'], ['needle', 'Needles'], ['nuketorp', 'Nuclear torpedoes'], ['tomahawk', 'Tomahawks'], ['missile', 'Cruise missiles'], ['hyper', 'Hypersonic missiles'], ['rockets', 'Canister launcher'], ['podair', 'Launcher: anti-air missiles'], ['podshield', 'Launcher: missile defence'], ['podgun', 'Launcher: close-in gun'], ['mine', 'Mines'],
   ['anti', 'Anti-missile missiles'], ['decoy', 'Decoys'], ['scan', 'SeaScan drone'], ['plane', 'Radar plane'], ['heli', 'Helicopter'], ['jet', 'Fighter jet'], ['jetnuke', 'Nuclear bombs for jets'], ['sam', 'Surface-to-air missiles'],

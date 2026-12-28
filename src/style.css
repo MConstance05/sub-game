@@ -210,7 +210,7 @@ canvas.map.large { width: min(660px, 66vh); right: 50%; bottom: 50%; transform: 
 .guiding #screen, .guiding #full { visibility: hidden; }
 
 /* Spectators: what they follow, at the bottom, and their keys in the corner */
-.watchbar { display: none; } .watching .watchbar { display: block; }
+.watching .feed { right: 18px; } .watchbar { display: none; } .watching .watchbar { display: block; } #hud:has(+ #screen:not([hidden])) .watchbar { display: none; }
 .followed { position: absolute; bottom: 34px; left: 50%; transform: translateX(-50%); padding: 5px 16px 7px; border-radius: 4px; background: rgba(4, 14, 20, 0.5); display: grid; justify-items: center; gap: 1px; text-align: center; white-space: nowrap; } .followed:empty { display: none; }
 .followed b { font-size: 26px; line-height: 1.1; font-weight: 700; } .followed span { font-size: 18px; font-variant-numeric: tabular-nums; } .followed kbd { text-shadow: none; }
 .spectating #flash { filter: opacity(0.3); } /* they came to see it, not to be blinded */

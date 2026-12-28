@@ -631,7 +631,7 @@ export class Hud {
     const shade = g.createLinearGradient(0, 0, 0, 150);
     shade.addColorStop(0, 'rgba(5,18,26,0.62)'); shade.addColorStop(0.6, 'rgba(5,18,26,0.34)'); shade.addColorStop(1, 'rgba(5,18,26,0)');
     g.fillStyle = shade; g.fillRect(0, 0, W, 150);
-    this.compass(g, W, yaw, me, contacts, players);
+    if (!(this.bigMap && !me && H < 760)) this.compass(g, W, yaw, me, contacts, players); // a spectator's map covers it on a small screen
     const p = {};
     const text = (s, x, y, col = WHITE, size = 14, weight = 600) => { g.font = `${weight} ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,14,20,0.7)'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); };
     const from = riding?.ak ? riding : me ?? stage.camera.position; // the helicopter you fly

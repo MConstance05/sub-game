@@ -130,7 +130,7 @@ export function createWatch({ stage, hud, sound, play, settings, save, getRound 
   const say = (text) => { hud.r.ribbons.querySelector('.said')?.remove(); hud.note(text, 'ribbons', 2200, 'said'); };
   const DO = {
     ArrowLeft: () => step(-1), ArrowRight: () => step(1), KeyV: weapon, KeyF: () => pick(), KeyE: () => let_go(), KeyM: () => { hud.toggleMap(pos); sound.click(); },
-    KeyL: () => { settings.clearWater = !clear(); save(); sound.click(); say(clear() ? 'Clear water' : 'Real light: dark from 200 m down'); },
+    KeyL: () => { settings.clearWater = !clear(); save(); sound.click(); say(clear() ? 'Clear water' : 'Real light: dark from 200 m down. <kbd>L</kbd> for clear water'); },
     KeyN: () => { marks = !marks; sound.click(); }, KeyH: () => { bare = !bare; sound.click(); if (bare && hud.bigMap) hud.toggleMap(); dress(); }, KeyO: () => { legend = legend ? 0 : Infinity; settings.watchKeys = !!legend; save(); sound.click(); },
     // These take you off what you follow, and on from there
     KeyW: () => let_go(true), KeyS: () => let_go(true), KeyA: () => let_go(true), KeyD: () => let_go(true), ArrowUp: () => let_go(true), ArrowDown: () => let_go(true), Space: () => let_go(true), KeyC: () => let_go(true),
@@ -165,6 +165,6 @@ export function createWatch({ stage, hud, sound, play, settings, save, getRound 
   return {
     start, stop, look, words, press, pick, clickMap, wheel, turn, tell, step, pos,
     follow: (id) => { const q = find('sub' + id); if (q) { sound.click(); follow(q); } },
-    get on() { return on; }, get list() { return list; }, get marks() { return marks && !bare; }, get bare() { return bare; }, get key() { return key; }, get aim() { return aim; }, get flown() { return flown; },
+    get on() { return on; }, get list() { return list; }, get marks() { return marks && !bare; }, get bare() { return bare; }, get key() { return key; }, get aim() { return aim; }, get keys() { return !!legend; }, get flown() { return flown; },
   };
 }
