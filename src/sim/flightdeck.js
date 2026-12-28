@@ -184,8 +184,8 @@ const ACTS = {
     let route, lift; if (w.spot) route = fromStrip(w.spot); else { lift = freeLift(q, [1, 0]); if (lift === null) return; route = fromStrip(ELEVATORS[lift].name); } // nowhere to stand: straight down to the hangar
     if (claimed(q, route[0].nodes, 'in', m)) return; if (lift !== undefined) { m.lift = lift; m.goes = 'below'; } m.way = route[0]; m.then = route[1]; m.nodes = [...route[0].nodes]; m.dir = 'in'; m.met = null; m.s = 0; m.crossing = crosses(m.nodes); goes(m, 'in');
   },
-  in(g, q, m, dt) { m.th = 0.3; if (m.onStrip && !inStrip(m)) m.onStrip = false; rolls(q, m, dt, O.taxi, m.way.len); if (m.s >= m.way.len) goes(m, 'tug'); },
-  tug(g, q, m) { m.th = 0.3 * Math.max(0, 1 - m.t / 2); if (m.t < 3.2) return; m.tug = 1; m.th = 0; m.way = m.then; m.then = null; m.s = 0; m.v = 0; goes(m, 'push'); },
+  in(g, q, m, dt) { m.th = 0.3; if (m.onStrip && !inStrip(m)) m.onStrip = false; rolls(q, m, dt, O.taxi, m.way.len); if (m.s >= m.way.len) { goes(m, 'tug'); m.tug = 1; } },
+  tug(g, q, m) { m.th = 0.3 * Math.max(0, 1 - m.t / 2); if (m.t < 4) return; m.th = 0; m.way = m.then; m.then = null; m.s = 0; m.v = 0; goes(m, 'push'); },
   push(g, q, m, dt) {
     m.th = 0; rolls(q, m, dt, O.tow, m.way.len); if (m.s < m.way.len) return; m.nodes = [];
     if (m.goes === 'below') { if (m.t > 0 && q.el[m.lift] < 0.02) goes(m, 'down'); return; } settled(q, m);

@@ -1,0 +1,144 @@
+// What moves on the flight deck of an aircraft carrier, and what stands there ready to go: landing gear and hook, the tugs, the catapults with their steam,
+// the wires that stop a jet, smoke from its tyres, and its jet blast against the deflector. The rules of it are in sim/flightdeck.js.
+// `stage` is the 3D view (stage.js). The ship and its moving parts are drawn by carrier.js.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { throughWater } from './seabed.js';
+import { carrierFiles } from './carriermodel.js';
+import { jetView, jetReady } from './jetview.js';
+import { airModel } from './airmodels.js';
+import { createLamps } from './lamps.js';
+import { DECK, STAND, STRIP, CATS, SPOTS, stripAt } from '../sim/carrierplan.js';
+import { clamp, wrapAngle } from '../sim/constants.js';
+
+const j = (k) => (Math.random() - 0.5) * k, rand = (a, b) => a + Math.random() * (b - a), ease = (t) => t * t * (3 - 2 * t), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), e1 = new THREE.Euler(0, 0, 0, 'YXZ'), m1 = new THREE.Matrix4(), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), UP = new THREE.Vector3(0, 1, 0);
+const HOOK = [0, -1.95, 6.7], NOSE = -5.4; // where the hook of a jet touches the deck, and its nose wheel
+let kit = null;
+function build() {
+  const f = carrierFiles(); if (!f) return null;
+  const plain = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })), rope = throughWater(new THREE.MeshStandardMaterial({ color: 0x191a1b, roughness: 0.6, metalness: 0.3 }));
+  return (kit = { plain, gear: f.gear.getObjectByName('gear'), hook: f.gear.getObjectByName('hook'), tug: f.air.getObjectByName('tug'), rope, line: new THREE.CylinderGeometry(0.045, 0.045, 1, 6).rotateX(Math.PI / 2).translate(0, 0, 0.5) });
+}
+const copy = (o) => { const c = o.clone(); c.traverse((m) => { if (m.isMesh) m.material = kit.plain; }); return c; };
+
+// ---- wheels and hook --------------------------------------------------------------------------
+// The legs fold up into the body, the nose one forwards and the two others forwards as well. `down` and `hook` run from 0 to 1
+function legs(o) {
+  const g = copy(kit.gear), h = copy(kit.hook), part = {}; g.traverse((c) => { if (c.name) part[c.name] = c; }); o.add(g, h);
+  const wheels = { down: 0, hook: 0, g, h, part, set(down, hook, bar, squat = 0) {
+    g.visible = down > 0.02; h.visible = hook > 0.02; const up = 1 - ease(clamp(down, 0, 1));
+    part.gear_nose.rotation.x = up * 1.75; part.gear_left.rotation.set(up * 1.35, 0, up * -0.35); part.gear_right.rotation.set(up * 1.35, 0, up * 0.35); for (const n of ['gear_nose', 'gear_left', 'gear_right']) { part[n].visible = up < 0.93; part[n].position.y = part[n].userData.y + squat; }
+    h.rotation.x = (1 - ease(clamp(hook, 0, 1))) * -0.42 + (hook > 0.02 ? 0 : 0); part.launchbar.rotation.x = bar ? 0 : -1.25;
+  } };
+  for (const n of ['gear_nose', 'gear_left', 'gear_right']) part[n].userData = { y: part[n].position.y }; return wheels;
+}
+// Called for every jet that is drawn. Its legs are only made when it needs them for the first time
+export function wheels(o, q, dt) {
+  const u = o.userData; if (!u.legs) { if (!(q.g || q.hk) || !(kit ?? build())) return; u.legs = legs(o); u.legs.down = q.dk !== undefined || q.v > 150 ? 1 : 0; u.legs.hook = q.dk !== undefined && q.hk ? 1 : 0; }
+  const L = u.legs, to = (v, want, s) => v + clamp(want - v, -dt / s, dt / s); L.down = to(L.down, q.g ? 1 : 0, 2.6); L.hook = to(L.hook, q.hk ? 1 : 0, 1.6);
+  L.set(L.down, L.hook, !!q.lb);
+}
+
+// ---- where it stands ----------------------------------------------------------------------------
+// The ship is drawn riding the sea, a little beside its place in the rules. An aircraft on deck rides with it, and one that comes in or has just left does so more and
+// more the nearer it is, so that nothing jumps when wheels touch the deck
+export function onShip(stage, o, q) {
+  if (q.dk !== undefined) {
+    const ship = stage.objects.get('q' + q.dk); if (!ship || !q.on) return; const a = q.on; ship.updateMatrixWorld(); o.position.set(a.x, a.y, a.z).applyMatrix4(ship.matrixWorld); o.quaternion.copy(ship.quaternion).multiply(q1.setFromEuler(e1.set(a.p ?? 0, -a.h, -(a.r ?? 0)))); return;
+  }
+  for (const s of stage.carriers ?? []) {
+    const d = Math.hypot(q.x - s.q.x, q.z - s.q.z); if (d > 520 || q.y > 150) continue; const near = ease(clamp((520 - d) / 300, 0, 1)) * ease(clamp((150 - q.y) / 90, 0, 1)); if (near <= 0) continue;
+    v1.set(q.x, q.y, q.z).applyMatrix4(s.back).applyMatrix4(s.o.matrixWorld); o.position.lerp(v1, near); o.userData.over = d < 190 ? s : null; return;
+  }
+  o.userData.over = null;
+}
+
+// ---- those that stand ready ------------------------------------------------------------------------
+// A jet or helicopter that stands still is one shape for each of its paints, made from the real thing, wings spread. Everything that does not show is left out
+const still = {};
+function melt(g, skip) {
+  g.updateMatrixWorld(true); const by = new Map(), back = g.matrixWorld.clone().invert();
+  g.traverse((o) => { if (!o.isMesh || skip(o)) return; let p = o; while (p && p !== g) { if (!p.visible) return; p = p.parent; } const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); geo.applyMatrix4(m1.multiplyMatrices(back, o.matrixWorld)); if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(geo); });
+  return [...by].map(([mat, list]) => { const keep = Object.keys(list[0].attributes).filter((n) => list.every((l) => l.attributes[n])); for (const l of list) for (const n of Object.keys(l.attributes)) if (!keep.includes(n)) l.deleteAttribute(n); return [mergeGeometries(list), mat]; });
+}
+function standing(kind) {
+  if (still[kind]) return still[kind]; if (!(kit ?? build())) return null; let list;
+  if (kind === 'jet') { if (!jetReady()) return null; const { g, set } = jetView(); set({ thr: 0 }, 0); legs(g).set(1, 0, false); list = melt(g, (o) => o.material.name === 'bay' || o.material.isShaderMaterial); }
+  else { const m = airModel('helicopter'); if (!m) return null; m.part.sonar.visible = false; list = melt(m.g, () => false); }
+  list.sort((a, b) => b[0].attributes.position.count - a[0].attributes.position.count); return (still[kind] = list);
+}
+const make = (kind) => { const g = new THREE.Group(), l = standing(kind) ?? []; for (const [geo, mat] of l) { const m = new THREE.Mesh(geo, mat); if (mat.transparent) m.renderOrder = 5.5; g.add(m); } return g; };
+
+// ---- one ship ---------------------------------------------------------------------------------------
+const YARD = [[12.2, 79, Math.PI], [12.2, 84.5, Math.PI], [12.2, 90, Math.PI]]; // where the tugs wait, along the wall of the island
+function crew(o) { // everything here that belongs to one ship and lives as long as it does
+  const g = new THREE.Group(), spots = SPOTS.map((s) => { const m = make(s.kind); m.position.set(s.x, DECK + STAND[s.kind], s.z); m.rotation.y = -s.h; m.visible = false; g.add(m); return m; });
+  const tugs = YARD.map(([x, z, h]) => { const m = copy(kit.tug); m.rotation.order = 'YXZ'; g.add(m); return { o: m, x, z, h, v: 0, busy: null }; });
+  const ropes = [0, 1].map(() => { const m = new THREE.Mesh(kit.line, kit.rope); m.visible = false; g.add(m); return m; }), bar = new THREE.Mesh(kit.line, kit.rope); void bar;
+  const cats = CATS.map((c) => ({ c, s: 0, going: false, steam: 0 })), across = [Math.cos(STRIP.hdg), Math.sin(STRIP.hdg)];
+  const wires = STRIP.wires.map((s) => { const [x, z] = stripAt(s); return { a: [x - across[0] * 14.2, z - across[1] * 14.2], b: [x + across[0] * 14.2, z + across[1] * 14.2], mid: [x, z], pull: null }; });
+  o.add(g); return { g, spots, tugs, ropes, cats, wires, sp: '' };
+}
+const span = (m, x, y, z, X_, Y_, Z_) => { v1.set(X_ - x, Y_ - y, Z_ - z); m.position.set(x, y, z); m.scale.set(1, 1, v1.length()); m.quaternion.setFromUnitVectors(Z, v1.normalize()); };
+// Turns a place on the ship into one in the world
+const world = (o, x, y, z, to = v2) => to.set(x, y, z).applyMatrix4(o.matrixWorld);
+
+// Before any aircraft is drawn: which ships there are, and how to get from the place of one in the rules to the one where it is drawn
+export function deckStart(stage, state) {
+  stage.carriers = []; for (const q of state.tr ?? []) if (q.cvn) { const o = stage.objects.get('q' + q.i); if (!o) continue; o.updateMatrixWorld(); const back = new THREE.Matrix4().compose(new THREE.Vector3(q.x, q.y, q.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(q.p ?? 0, -q.h, -(q.r ?? 0), 'YXZ')), new THREE.Vector3(1, 1, 1)).invert(); stage.carriers.push({ q, o, back }); }
+}
+export function drawDecks(stage, state, dt) {
+  for (const { q, o } of stage.carriers) {
+    const far = stage.camera.position.distanceTo(o.position), u = o.userData; if (far > 4200) { if (u.deck) u.deck.g.visible = false; continue; } if (!u.deck) { if (!(kit ?? build())) return; u.deck = crew(o); }
+    const D = u.deck, gone = !!q.lo || q.br !== undefined, on = (state.ac ?? []).filter((a) => a.dk === q.i); D.g.visible = !gone; if (gone) continue;
+    if (q.cvn.sp !== D.sp) { D.sp = q.cvn.sp; D.spots.forEach((m, i) => { m.visible = /\d/.test(D.sp[i] ?? '-'); }); }
+    for (const m of D.spots) if (m.visible) for (const c of m.children) c.visible = far < 700 || c === m.children[0];
+    const speed = [Math.sin(q.h) * q.v, -Math.cos(q.h) * q.v]; catapults(stage, o, D, q, on, dt, far, speed); arrest(o, D, on, dt); tractors(stage, o, D, on, dt, far);
+    if (far < 1500) for (const a of on) if (a.ak === 2) blast(stage, o, a, dt, speed, q);
+  }
+}
+
+// The shuttle runs along its slot with the jet on it, and back again by itself. Steam leaks out of the slot behind it, and hangs over the deck
+function catapults(stage, o, D, q, on, dt, far, [vx, vz]) {
+  const fx = stage.effects; for (const [i, k] of D.cats.entries()) {
+    const { c } = k, long = Math.hypot(c.to[0] - c.from[0], c.to[1] - c.from[1]), dx = Math.sin(c.hdg), dz = -Math.cos(c.hdg), a = on.find((e) => e.ct === i + 1), at = a ? clamp((a.on.x - c.from[0]) * dx + (a.on.z - c.from[1]) * dz, 0, long) : null;
+    const was = k.s; if (at !== null) { k.s = at; if (at > 1) k.going = true; } else if (k.going) { k.s = Math.min(long, k.s + 60 * dt); if (k.s >= long) k.going = false; } else k.s = Math.max(0, k.s - (k.rest > 0 ? 0 : 24) * dt); k.rest = k.going ? 1.6 : Math.max(0, (k.rest ?? 0) - dt);
+    const part = o.userData.part?.['shuttle' + (i + 1)]; if (part?.userData.home) part.position.set(part.userData.home.x + dx * k.s, part.userData.home.y, part.userData.home.z + dz * k.s);
+    if (at !== null && at < 1) k.steam = Math.max(k.steam, 0.35); if (k.going) k.steam = 1; k.steam = Math.max(0, k.steam - dt / 9); if (far > 1500 || k.steam <= 0) continue;
+    const puff = (s, v, big, thick) => { const p = world(o, c.from[0] + dx * (s - NOSE) + j(0.5), DECK + 0.15, c.from[1] + dz * (s - NOSE) + j(0.5)); fx.emit('mist', p.x, p.y, p.z, vx * 0.55 + j(1.6), rand(0.4, v), vz * 0.55 + j(1.6), big, rand(1.6, 3.6), 1.5, thick); };
+    if (k.going && k.s > was) for (let n = (k.s - was) * 5; Math.random() < n; n--) puff(was + Math.random() * (k.s - was), 2.4, rand(0.5, 1.3), 0.3); // right behind the shuttle
+    else for (let n = dt * 46 * k.steam; Math.random() < n; n--) puff(Math.random() * (k.rest > 0 || k.s > 1 ? long : 14), 1.3, rand(0.4, 1.1), 0.17 * k.steam + 0.05);
+  }
+}
+// The jet of the engines hits the deflector and goes up. Where a jet has come down its tyres smoke, and the hook throws sparks
+function blast(stage, o, a, dt, [vx, vz], q) {
+  const fx = stage.effects, s = Math.sin(a.on.h), c = Math.cos(a.on.h), at = (x, y, z, to) => world(o, a.on.x + x * c - z * s, a.on.y + y, a.on.z + x * s + z * c, to), k = ((stage.landed ??= new Map()).get(a.i) ?? { v: a.v, was: a.v });
+  if (a.ct && a.th > 0.6) { const p0 = at(0, 0, 15.5, v2).clone(), p1 = at(0, 1, 17, v3).clone().sub(p0); for (let n = dt * 70 * (a.th - 0.5) * (a.v < 4 ? 1 : 0); Math.random() < n; n--) fx.emit(Math.random() < 0.25 ? 'smoke' : 'mist', p0.x + j(5), p0.y + rand(-1, 1.6), p0.z + j(5), p1.x * 3 + vx + j(4), rand(8, 17), p1.z * 3 + vz + j(4), rand(0.8, 1.8), rand(0.7, 1.6), 2.4, 0.09); }
+  if (a.hk && a.v > 6) { // it is on the strip: once, when it comes down, and then for as long as the hook drags
+    if (!k.down) { k.down = true; for (const x of [-1.6, 1.6]) for (let n = 0; n < 34; n++) { const p = at(x + j(0.6), -1.9, 2.4 + j(1.5)); fx.emit('smoke', p.x, p.y, p.z, vx + j(5) + Math.sin(q.h) * rand(0, 16), rand(0.3, 2.6), vz + j(5) - Math.cos(q.h) * rand(0, 16), rand(0.35, 0.9), rand(0.9, 2.2), 2.2, 0.3); } }
+    const p = at(...HOOK), w = Math.sin(q.h + a.on.h), e = -Math.cos(q.h + a.on.h); for (let n = dt * 150 * clamp(a.v / 40, 0, 1); Math.random() < n; n--) fx.emit('tracer', p.x + j(0.3), p.y, p.z + j(0.3), w * a.v * rand(0.2, 0.7) + j(7), rand(0.5, 5), e * a.v * rand(0.2, 0.7) + j(7), rand(0.05, 0.12), rand(0.12, 0.4), 0, 1);
+  } else if (a.v < 1) k.down = false;
+  stage.landed.set(a.i, k); if (stage.landed.size > 60) stage.landed.clear();
+}
+// The wire that is caught is pulled out into a V. When the jet has stopped it falls off the hook and is wound back in
+function arrest(o, D, on, dt) {
+  const a = on.find((e) => e.aw), i = a ? a.aw - 1 : D.held; D.ropes.forEach((r) => { r.visible = false; }); D.wires.forEach((w, n) => { const p = o.userData.part?.['wire' + (n + 1)]; if (p && (n === i)) p.visible = false; }); if (i === undefined) return; const w = D.wires[i];
+  if (a) { D.held = i; const s = Math.sin(a.on.h), c = Math.cos(a.on.h); w.pull = [a.on.x + HOOK[0] * c - HOOK[2] * s, a.on.z + HOOK[0] * s + HOOK[2] * c]; }
+  else if (w.pull) { const dx = w.mid[0] - w.pull[0], dz = w.mid[1] - w.pull[1], d = Math.hypot(dx, dz), step = Math.min(d, dt * (6 + d * 0.7)); if (d < 0.1) { w.pull = null; D.held = undefined; const p = o.userData.part?.['wire' + (i + 1)]; if (p) p.visible = true; return; } w.pull[0] += (dx / d) * step; w.pull[1] += (dz / d) * step; } else { D.held = undefined; return; }
+  span(D.ropes[0], w.a[0], DECK + 0.09, w.a[1], w.pull[0], DECK + 0.1, w.pull[1]); span(D.ropes[1], w.b[0], DECK + 0.09, w.b[1], w.pull[0], DECK + 0.1, w.pull[1]); D.ropes[0].visible = D.ropes[1].visible = true;
+}
+// Tugs: one drives out to each jet that needs it, holds on to its nose wheel, and goes back to its place by the island
+function tractors(stage, o, D, on, dt, far) {
+  const need = on.filter((a) => a.tg), show = far < 1200; for (const t of D.tugs) if (t.busy && !need.some((a) => a.i === t.busy)) { t.busy = null; t.on = false; }
+  for (const a of need) if (!D.tugs.some((t) => t.busy === a.i)) { const s = Math.sin(a.on.h), c = Math.cos(a.on.h), t = D.tugs.filter((e) => !e.busy).sort((p, r) => Math.hypot(p.x - a.on.x, p.z - a.on.z) - Math.hypot(r.x - a.on.x, r.z - a.on.z))[0]; if (!t) break; t.busy = a.i; t.on = a.v > 0.3 || Math.hypot(t.x - a.on.x, t.z - a.on.z) > 90; void s; void c; }
+  D.tugs.forEach((t, i) => {
+    t.o.visible = show; const a = t.busy && need.find((e) => e.i === t.busy); let gx, gz, gh;
+    if (a) { const ahead = a.ak === 2 ? 8.9 : 7.2; gh = a.on.h + Math.PI; gx = a.on.x + Math.sin(a.on.h) * ahead; gz = a.on.z - Math.cos(a.on.h) * ahead; t.y = a.on.y - STAND[a.ak === 2 ? 'jet' : 'heli']; if (t.on) { t.x = gx; t.z = gz; t.h = gh; } }
+    else { [gx, gz, gh] = YARD[i]; t.y = DECK; }
+    if (!t.on || !a) { const dx = gx - t.x, dz = gz - t.z, d = Math.hypot(dx, dz), pace = a ? 14 : 6; if (d < 0.25) { t.x = gx; t.z = gz; const w = wrapAngle(gh - t.h); t.h += clamp(w, -2.4 * dt, 2.4 * dt); if (a && Math.abs(w) < 0.05) t.on = true; t.v = 0; } else { t.v = Math.min(pace, (t.v ?? 0) + 5 * dt, 1 + d * 1.6); t.h = wrapAngle(t.h + clamp(wrapAngle(Math.atan2(dx, -dz) - t.h), -2.6 * dt, 2.6 * dt)); const go = Math.min(d, t.v * dt); t.x += (dx / d) * go; t.z += (dz / d) * go; } }
+    t.o.position.set(t.x, t.y, t.z); t.o.rotation.y = -t.h;
+  });
+}
+
+// One of each, for the warm-up
+export function decksWarm() { if (!(kit ?? build())) return []; const g = new THREE.Group(); legs(g).set(1, 1, true); return [make('jet'), make('heli'), copy(kit.tug), new THREE.Mesh(kit.line, kit.rope), g]; }
