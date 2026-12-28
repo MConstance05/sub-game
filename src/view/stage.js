@@ -247,11 +247,11 @@ export class Stage {
     if (!q.k) { if (far < (q.pl ? 2600 : p.y < 0 ? 800 : 1500)) this.drawWhales(q, seen, dt); return; }
     if (p.y < 0 && far > 900) return; // lost in the murk
     const big = !!q.cl, war = !big && q.w && warshipReady(), o = this.place('q' + q.i, big ? createCarrier : war ? createWarship : createShip, q, seen), sway = clamp(1 + q.y / 12, 0, 1), L = big ? 1.75 : war ? 0.78 : 1, B = big ? 1.75 : war ? 0.68 : 1;
-    if (war || big) { o.userData.animate(dt, q, far, p); if (q.tn || q.bh || q.ht || q.pt) { o.updateMatrixWorld(); o.userData.wreck(q, (id, body, mid) => this.shipDebris().tear(o, id, body, mid, q)); } else o.userData.wreck(q); } else o.userData.animate(dt, clamp(q.v / 5, 0, 1)); o.userData.damage(q); o.userData.now = q; o.userData.long = L; o.userData.wide = B; o.userData.war = !!q.w;
+    if (war || big) { o.userData.animate(dt, q, far, p); if (q.tn || q.bh || q.ht || q.pt) { o.updateMatrixWorld(); o.userData.wreck(q, (id, body, mid) => this.shipDebris().tear(o, id, body, mid, q)); } else o.userData.wreck(q); } else o.userData.animate(dt, clamp(q.v / 5, 0, 1), q, Math.hypot(far, p.y - q.y)); o.userData.damage(q); o.userData.now = q; o.userData.long = L; o.userData.wide = B; o.userData.war = !!q.w;
     { const s = rideSea(o.userData.sea ??= {}, q.x, q.z, q.h, dt, this.time), k = big ? sway * 0.35 : sway; o.position.x += s.dx * k; o.position.y += s.y * k; o.position.z += s.dz * k; o.rotation.x += s.p * k; o.rotation.z -= s.r * k; } // it rides the sea with all its weight
     if (p.y > 0 && q.y > (big ? -60 : -30)) { const hull = big ? o.userData.hull : war ? DESTROYER : CARGO; wantMirror(o, hull.long / 2, hull.half(hull.long / 2), (big ? 66 : war ? 44 : 34) + q.y); }
     if (far > (big ? 4500 : 2800)) return;
-    if (war) shipCrew(this, o, q, dt, far); if (q.ht || q.lo || q.fs || q.pt) this.shipSuffers(o, q, dt);
+    if (!big) shipCrew(this, o, q, dt, far, war ? 'navy' : 'cargo'); if (q.ht || q.lo || q.fs || q.pt) this.shipSuffers(o, q, dt);
     if (far > (big ? 3600 : 1800) || q.y < (big ? -26 : -12)) return;
     if (!war && !big) o.userData.hull = CARGO; this.warWater(o, q, dt, far); if (war || big || q.v < 0.8) return;
     for (let n = 110 * dt; Math.random() < n; n--) {
@@ -262,7 +262,7 @@ export class Stage {
   shipSuffers(o, q, dt) {
     const fx = this.effects, r = (k) => (Math.random() - 0.5) * k, v = (this.tmp10 ??= new THREE.Vector3()), L = o.userData.long, B = o.userData.wide, spots = (q.ht ?? []).filter((h) => h[4] > 0).slice(-3); o.updateMatrixWorld();
     if (o.userData.wideAt) { if (this.camera.position.y > -12) this.shipBurns(o, q, dt); } else if (q.fv > 0 && this.camera.position.y > -12) (spots.length ? spots : [[0, 14, -30 * L, 6], [4 * B, 14, 20 * L, 6]]).forEach((h, i) => {
-      const k = Math.min(1, (h[4] === 2 ? 0.4 : 0.8) * (0.4 + 0.75 * q.fv)), R = h[3] * 0.8; this.fireOn(o, `q${q.i}-${h[0]},${h[2]}`, q, k, R, new THREE.Vector3(h[0], Math.min(10.5, Math.max(8, h[1])), h[2]));
+      const k = Math.min(1, (h[4] === 2 ? 0.4 : 0.8) * (0.4 + 0.75 * q.fv)), R = h[3] * 0.8; this.fireOn(o, `q${q.i}-${h[0]},${h[2]}`, q, k, R, new THREE.Vector3(h[0], Math.min(h[2] > 46 && h[2] < 74 ? 33 : 10.5, Math.max(8, h[1])), h[2]));
     });
     const deep = q.y < -14, busy = q.lo ? (deep ? 1 : 0.7) : 0.15; if (q.y < -200 && q.v < 0.1 && this.floorAt?.(q.x, q.z) > q.y - 14) return;
     for (let n = dt * 90 * busy; Math.random() < n; n--) { v.set(r(24 * B), deep ? r(14) : -3 - Math.random() * 6, r(175 * L)).applyMatrix4(o.matrixWorld); fx.emit('bubble', v.x, Math.min(-0.5, v.y), v.z, r(2), 3 + Math.random() * 5, r(2), 0.5 + Math.random() * 1.6, 4 + Math.random() * 4, 0.7, 0.7); }

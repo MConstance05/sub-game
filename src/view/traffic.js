@@ -6,11 +6,11 @@ import { finGeometry } from './fittings.js';
 import { shared } from './water.js';
 import { shipMaterial, damageUniforms, breakable } from './shipdamage.js';
 import { skinOf } from './shipholes.js';
-import { TRAFFIC } from '../sim/constants.js';
-
-const HALF_LONG = TRAFFIC.ship.length / 2, HALF_WIDE = TRAFFIC.ship.beam / 2, DRAUGHT = TRAFFIC.ship.draught, DECK = 9;
-const mix = (a, b, k) => a + (b - a) * k, step = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
-function rng(s) { return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
+import { HALF_LONG, DRAUGHT, DECK, mix, step, rng, breadth, foot, plating, FORM, BOX, stow } from './cargohull.js';
+import { cargoParts, cargoRooms, lashings, SCANNERS, FUNNEL, HOUSE } from './cargoparts.js';
+import { bakeCargo, cargoMaterial, createPower } from './cargolight.js';
+import { createLamps, lampDark } from './lamps.js';
+import { kit } from './shipkit.js';
 
 function paint(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), rng(91)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; }
 
@@ -28,62 +28,30 @@ export function gather() {
 }
 const at = (x, y, z, sx = 1, sy = 1, sz = 1, ry = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(sx, sy, sz));
 
-// Half the width of the hull at a place along it (0 bow, 1 stern) and a height (0 keel, 1 deck)
-function breadth(u, h) {
-  const entry = mix(0.34, 0.16, h), run = mix(0.62, 0.9, Math.min(1, h * 1.5));
-  const fore = Math.sin(Math.min(1, u / entry) * Math.PI / 2) ** mix(1.3, 0.75, h), aft = u > run ? mix(1, mix(0.04, 0.86, step(0.3, 0.75, h)), step(0, 1, (u - run) / (1 - run))) : 1;
-  return HALF_WIDE * fore * aft * Math.min(1, 0.72 + (h / 0.1) * 0.28); // a turned bilge
-}
 function hull() {
-  const N = 64, M = 18, pos = [], uv = [], col = [], idx = [], c = new THREE.Color(), low = new THREE.Color(0x5e2018), high = new THREE.Color(0x16293f), band = new THREE.Color(0xa9aca8);
-  for (const side of [-1, 1]) for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) {
-    const u = i / N, h = (j / M) ** 1.1, lift = 3.4 * step(0.14, 0, u), y = mix(mix(-DRAUGHT, -1.5, step(0.9, 0.945, u)), DECK + lift, h), rake = -11 * (1 - u) ** 6 * step(0.3, 1, h);
-    pos.push(side * breadth(u, h), y, mix(-HALF_LONG, HALF_LONG, u) + rake); uv.push(u * 12, y / 20);
-    (y < -0.6 ? c.copy(low) : y < 0.4 ? c.copy(band) : c.copy(high)).toArray(col, col.length);
-  }
-  const row = M + 1, off = (N + 1) * row;
+  const N = 150, M = 26, pos = [], idx = [], row = M + 1, off = (N + 1) * row;
+  for (const side of [-1, 1]) for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const [x, y, z] = plating(i / N, (j / M) ** 1.1); pos.push(side * x, y, z); }
   for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * row + j, b = a + row; idx.push(a, a + 1, b, a + 1, b + 1, b); const p = a + off, q = b + off; idx.push(p, q, p + 1, p + 1, q, q + 1); }
-  for (let j = 0; j < M; j++) { const a = N * row + j, b = a + off; idx.push(a, a + 1, b, a + 1, b + 1, b); } // the transom
-  for (let i = 0; i < N; i++) { const a = i * row, b = a + row; idx.push(a, b, a + off, b, b + off, a + off); } // the flat bottom
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const stern = off * 2; for (const side of [0, 1]) for (let j = 0; j <= M; j++) pos.push(...pos.slice((side * off + N * row + j) * 3, (side * off + N * row + j) * 3 + 3)); // the transom has corners of its own, so that its edge stays sharp
+  for (let j = 0; j < M; j++) { const a = stern + j, b = a + row; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  const keel = pos.length / 3; for (const side of [0, 1]) for (let i = 0; i <= N; i++) { const a = (side * off + i * row) * 3; pos.push(pos[a], pos[a + 1], pos[a + 2]); } for (let i = 0; i < N; i++) { const a = keel + i, c = a + N + 1; idx.push(a, a + 1, c, a + 1, c + 1, c); } // the flat bottom
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]]; // facing outwards
   g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 function deckPlate() { // just below the top of the plating, which stands up round it as a bulwark
-  const pos = [], idx = [], uv = [];
-  for (let i = 0; i <= 64; i++) { const u = i / 64, w = breadth(u, 0.97) - 0.05, z = mix(-HALF_LONG, HALF_LONG, u) - 9.5 * (1 - u) ** 6, y = DECK - 1.1 + 3.4 * step(0.14, 0, u); pos.push(-w, y, z, w, y, z); uv.push(0, z / 20, 1, z / 20); if (i) { const a = i * 2; idx.push(a - 2, a, a - 1, a - 1, a, a + 1); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const pos = [], idx = [];
+  for (let i = 0; i <= 64; i++) { const u = i / 64, w = breadth(u, 0.97) - 0.05, z = mix(-HALF_LONG, HALF_LONG, u) - 9.5 * (1 - u) ** 6, y = DECK - 1.1 + 3.4 * step(0.14, 0, u); pos.push(-w, y, z, w, y, z); if (i) { const a = i * 2; idx.push(a - 2, a, a - 1, a - 1, a, a + 1); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
 let ship;
 function buildShip() {
-  const box = new THREE.BoxGeometry(1, 1, 1), rnd = rng(7331), steel = gather(), cargo = gather(), white = 0xc9ccc6;
-  steel.add(deckPlate(), 0x5a3a30);
-  // Hatch coamings, the lashing bridges between the bays, and the boxes themselves, stacked unevenly
+  const box = new THREE.BoxGeometry(1, 1, 1), cargo = gather(), { bays, crates, rnd } = stow();
   const PAINT = [0x7b2a20, 0x8a3c22, 0x24456b, 0x1f5a4c, 0x9b9d98, 0x5d6064, 0xa8772a, 0x3b3f66, 0x6d2230, 0x2e6d8c];
-  const LONG = 12.2, WIDE = 2.44, TALL = 2.6, bays = [-70, -56.5, -43, -29.5, -16, -2.5, 11, 24.5, 38, 80];
-  bays.forEach((z, b) => {
-    const u = (z + HALF_LONG) / (HALF_LONG * 2), across = Math.min(10, Math.floor((Math.min(breadth(u - 0.03, 0.97), breadth(Math.min(1, u + 0.03), 0.97)) * 2 - 1.2) / WIDE)), base = DECK + 0.4;
-    steel.add(box, 0x3a4044, at(0, base - 0.75, z, across * WIDE - 0.4, 1.5, LONG));
-    if (b < bays.length - 1) for (let k = 0; k <= across; k += 2) steel.add(box, 0x6a6f70, at((k - across / 2) * WIDE, base + 3.2, z + LONG / 2 + 0.65, 0.22, 6.6, 0.5));
-    if (b < bays.length - 1) for (const y of [2.6, 5.2]) steel.add(box, 0x6a6f70, at(0, base + y, z + LONG / 2 + 0.65, across * WIDE, 0.18, 0.9));
-    const most = b === 0 ? 2 : b === 1 ? 3 : 5;
-    for (let k = 0; k < across; k++) { const high = Math.max(1, most - Math.floor(rnd() ** 2 * 3.2)); for (let y = 0; y < high; y++) cargo.add(box, new THREE.Color(PAINT[Math.floor(rnd() * PAINT.length)]).multiplyScalar(0.7 + rnd() * 0.45), at((k - (across - 1) / 2) * WIDE, base + (y + 0.5) * TALL, z, WIDE - 0.09, TALL - 0.07, LONG - 0.1)); }
-  });
-  // The accommodation block with its bridge wings, windows, funnel and masts
-  const Z = 56, floors = 8;
-  for (let k = 0; k < floors; k++) { const y = DECK - 1 + k * 2.8, w = k < 2 ? 25 : 20; steel.add(box, white, at(0, y + 1.4, Z, w, 2.72, 13)); steel.add(box, 0x8f948f, at(0, y + 2.78, Z, w + 1.3, 0.14, 14.2)); for (const s of [-1, 1]) { for (let q = 0; q < 6; q++) steel.add(box, 0x14202a, at((q - 2.5) * 2.9, y + 1.6, Z + s * 6.52, 0.8, 0.8, 0.06)); for (let q = 0; q < 4; q++) steel.add(box, 0x14202a, at(s * (w / 2 + 0.02), y + 1.6, Z + (q - 1.5) * 2.9, 0.06, 0.8, 0.8)); } }
-  const top = DECK - 1 + floors * 2.8;
-  steel.add(box, white, at(0, top + 1.5, Z - 1, 29, 3, 7)); steel.add(box, 0x101a22, at(0, top + 1.9, Z - 4.53, 27.4, 1.15, 0.08)); steel.add(box, 0x101a22, at(0, top + 1.9, Z + 2.53, 27.4, 1.0, 0.08)); for (const s of [-1, 1]) steel.add(box, 0x101a22, at(s * 14.53, top + 1.9, Z - 1, 0.08, 1.15, 5.6));
-  for (let k = 0; k < 14; k++) steel.add(box, white, at((k - 6.5) * 2.05, top + 1.9, Z - 4.58, 0.16, 1.2, 0.06));
-  steel.add(new THREE.CylinderGeometry(0.22, 0.4, 10, 10), white, at(0, top + 8, Z - 1)); steel.add(box, white, at(0, top + 9.5, Z - 1.4, 5.4, 0.25, 0.35)); steel.add(box, white, at(0, top + 6.6, Z - 1.4, 3.4, 0.25, 0.35)); steel.add(new THREE.SphereGeometry(0.9, 14, 10), 0xd7d9d4, at(4, top + 4, Z)); steel.add(new THREE.SphereGeometry(0.6, 12, 8), 0xd7d9d4, at(-4, top + 3.7, Z));
-  steel.add(box, 0x1b3350, at(0, DECK + 12, Z + 11, 8, 26, 7)); steel.add(box, 0x111416, at(0, DECK + 25.6, Z + 11, 8.1, 1.6, 7.1)); steel.add(box, white, at(0, DECK + 19, Z + 11, 8.1, 3, 7.1)); for (const x of [-2, 0, 2]) steel.add(new THREE.CylinderGeometry(0.5, 0.5, 3, 12), 0x151719, at(x, DECK + 27.5, Z + 11));
-  for (const s of [-1, 1]) { steel.add(new THREE.CapsuleGeometry(1.3, 5, 6, 14), 0xc2501a, new THREE.Matrix4().makeTranslation(s * 12, DECK + 7.5, Z).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2))); steel.add(box, white, at(s * 11.6, DECK + 9.6, Z - 2.6, 1.6, 0.3, 0.3)); steel.add(box, white, at(s * 11.6, DECK + 9.6, Z + 2.6, 1.6, 0.3, 0.3)); }
-  // Foremast, windlasses and anchors at the bow
-  steel.add(new THREE.CylinderGeometry(0.25, 0.45, 13, 10), white, at(0, DECK + 7.5, -86)); for (const s of [-1, 1]) { steel.add(new THREE.CylinderGeometry(0.9, 0.9, 2.2, 14).rotateZ(Math.PI / 2), 0x3a4044, at(s * 2.6, DECK + 2.8, -84)); steel.add(box, 0x22282c, at(s * 6.4, DECK - 1.5, -87, 0.7, 2.4, 1.2)); }
-  // Rudder and a five-bladed screw
-  steel.add(box, 0x5e2018, at(0, -5.4, HALF_LONG - 2, 0.7, 8, 4.4));
+  for (const c of crates) cargo.add(box, new THREE.Color(PAINT[c.paint]).multiplyScalar(c.shade), at(...c.at, BOX.wide - 0.09, BOX.tall - 0.07, BOX.long - 0.1));
+  const parts = cargoParts(FORM, bays, BOX), deck = kit(); deck.geo(0x5e2b20, deckPlate()); const main = mergeGeometries([deck.done(), parts.main]); // the house, the gear on deck and all else that stands on the hull
+  // A five-bladed screw
   const screw = gather(); screw.add(new THREE.SphereGeometry(0.9, 14, 10), 0x9a7a3c, at(0, 0, 0, 1, 1, 1.5));
   for (let k = 0; k < 5; k++) screw.add(finGeometry({ chord: 2.1, tip: 1.5, thick: 0.22, span: 3.1, sweep: 0.3 }), 0x9a7a3c, new THREE.Matrix4().makeRotationZ((k / 5) * Math.PI * 2).multiply(new THREE.Matrix4().makeRotationY(1)));
   const weathered = paint(512, 256, (g, r) => { g.fillStyle = '#e9e9e9'; g.fillRect(0, 0, 512, 256); for (let i = 0; i < 700; i++) { const x = r() * 512, y = r() * 256; g.fillStyle = `rgba(${r() < 0.4 ? '120,70,40' : '70,74,76'},${0.03 + 0.1 * r()})`; g.fillRect(x, y, 1 + r() * 2.5, 10 + r() * 70); } g.strokeStyle = 'rgba(30,34,38,0.22)'; for (let x = 0; x < 512; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 256); g.stroke(); } for (let y = 0; y < 256; y += 42) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); } });
@@ -92,20 +60,22 @@ function buildShip() {
   for (let i = 0; i < p.count; i += 36) { const c = [0, 0, 0]; for (let j = i; j < i + 36; j++) { c[0] += p.getX(j) / 36; c[1] += p.getY(j) / 36; c[2] += p.getZ(j) / 36; } for (let j = i; j < i + 36; j++) centre.set(c, j * 3); }
   boxes.setAttribute('aBox', new THREE.BufferAttribute(centre, 3));
   const plain = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.1 }));
-  const bare = (g) => { const n = new THREE.BufferGeometry(); n.setAttribute('position', g.attributes.position); n.setIndex(g.index ?? [...Array(g.attributes.position.count).keys()]); return n; }, stow = []; for (let i = 0; i < p.count; i += 36) stow.push([centre[i * 3], centre[i * 3 + 1], centre[i * 3 + 2]]);
-  ship = { hull: hull(), steel: steel.done(), cargo: boxes, inner: insides(box, rnd), screw: screw.done(), weathered, ribbed, plain, stow }; ship.skin = skinOf(mergeGeometries([bare(ship.hull), bare(ship.steel)])); // for flames to stand on (footing.js)
+  const bare = (g) => { const n = new THREE.BufferGeometry(); n.setAttribute('position', g.attributes.position); n.setIndex(g.index ?? [...Array(g.attributes.position.count).keys()]); return n; }, where = []; for (let i = 0; i < p.count; i += 36) where.push([centre[i * 3], centre[i * 3 + 1], centre[i * 3 + 2]]);
+  const shell = hull(), solid = [[-HOUSE.low, HOUSE.low, 0, 13.6, HOUSE.fore, HOUSE.aft], [-HOUSE.wide, HOUSE.wide, 13, HOUSE.top, HOUSE.fore, HOUSE.aft], [-5.6, 5.6, 0, 16.6, 64.2, 72.2], [-3.6, 3.6, 16, 32.5, FUNNEL - 3.1, FUNNEL + 3.1], ...bays.map((b) => [-b.across * BOX.wide / 2, b.across * BOX.wide / 2, 0, b.base + BOX.tall * Math.min(...b.stacks), b.z - BOX.long / 2, b.z + BOX.long / 2])];
+  const radar = kit(); radar.box(0xd4d6d0, 0, 0, 0, 1, 0.2, 0.26); radar.box(0x2a3034, 0, 0, -0.15, 0.96, 0.13, 0.06); radar.turned(0x8d9290, [0, -0.2, 0], [[0.12, 0], [0.12, 0.12]], 10);
+  ship = { hull: shell, main, small: parts.small, fine: parts.fine, glass: parts.glass, lamps: parts.lamps, light: { value: bakeCargo(parts.pools, solid) }, radar: radar.done(), cargo: boxes, lash: lashings(bays, BOX), inner: insides(box, rnd), screw: screw.done(), weathered, ribbed, plain, stow: where }; ship.skin = skinOf(mergeGeometries([bare(shell), bare(main)])); // for flames to stand on (footing.js)
   return ship;
 }
 // What is inside: watertight walls, decks, the inner skin and the containers stowed in the holds
 function insides(box, rnd) {
-  const g = gather(), RUST = 0x6b3f30, GREY = 0x565b5a, W = (z, y) => breadth((z + HALF_LONG) / (HALF_LONG * 2), Math.min(1, Math.max(0.02, (y + DRAUGHT) / (DECK + DRAUGHT))));
+  const g = gather(), RUST = 0x6b3f30, GREY = 0x565b5a, low = (z) => foot((z + HALF_LONG) / (HALF_LONG * 2)) + 0.3, W = (z, y) => (y < low(z) ? 0.25 : FORM.side(z, y)); // nothing sticks out where the hull draws in over the screw
   const sheet = (n, m, f, c) => { const pos = [], idx = []; for (let i = 0; i <= n; i++) for (let k = 0; k <= m; k++) { pos.push(...f(i / n, k / m)); if (i && k) { const a = i * (m + 1) + k, b = a - m - 1; idx.push(b - 1, a - 1, b, b, a - 1, a); } } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(pos.flatMap((v, i) => (i % 3 === 2 ? [] : [v / 9])), 2)); o.setIndex(idx); o.computeVertexNormals(); g.add(o, c); };
-  for (let k = 0; k <= 6; k++) { const z = Math.min(HALF_LONG - 9, Math.max(-HALF_LONG + 5, -HALF_LONG + (k * HALF_LONG) / 3)) + 1.2; sheet(12, 10, (u, v) => { const y = mix(-DRAUGHT + 0.4, DECK - 1.2, v); return [(u * 2 - 1) * (W(z, y) - 0.25), y, z]; }, GREY); }
+  for (let k = 0; k <= 6; k++) { const z = Math.min(HALF_LONG - 9, Math.max(-HALF_LONG + 5, -HALF_LONG + (k * HALF_LONG) / 3)) + 1.2; sheet(12, 10, (u, v) => { const y = mix(low(z) + 0.1, DECK - 1.2, v); return [(u * 2 - 1) * (W(z, y) - 0.25), y, z]; }, GREY); }
   for (const [y, c] of [[-7.9, RUST], [2.2, GREY]]) sheet(40, 2, (u, v) => { const z = mix(-HALF_LONG + 8, HALF_LONG - 10, u), w = Math.max(0.1, W(z, y) - 0.25), x = (v * 2 - 1) * w; return [x, y, z]; }, c);
-  for (const s of [-1, 1]) sheet(50, 6, (u, v) => { const z = mix(-HALF_LONG + 14, HALF_LONG - 14, u), y = mix(-7.9, DECK - 1.2, v); return [s * Math.max(0.2, W(z, y) - 2.4), y, z]; }, RUST);
+  for (const s of [-1, 1]) sheet(50, 6, (u, v) => { const z = mix(-HALF_LONG + 14, HALF_LONG - 14, u), y = mix(Math.max(-7.9, low(z) + 0.1), DECK - 1.2, v); return [s * Math.max(0.2, W(z, y) - 2.4), y, z]; }, RUST);
   const PAINT = [0x7b2a20, 0x8a3c22, 0x24456b, 0x1f5a4c, 0x9b9d98, 0xa8772a, 0x2e6d8c];
   for (const z of [-56.5, -43, -29.5, -16, -2.5, 11, 24.5, 38]) for (let k = 0; k < 9; k++) for (let y = 0; y < 5; y++) { const x = (k - 4) * 2.44; if (Math.abs(x) + 1.4 > W(z - 6, -6 + y * 2.6) - 2.5) continue; g.add(box, new THREE.Color(PAINT[Math.floor(rnd() * PAINT.length)]).multiplyScalar(0.75), at(x, -6.5 + y * 2.62, z, 2.34, 2.5, 12)); }
-  return g.done();
+  cargoRooms((o, hex, m) => g.add(o, hex, m), box); return g.done();
 }
 const wide = (z, y) => breadth(Math.min(1, Math.max(0, (z + HALF_LONG) / (HALF_LONG * 2))), Math.min(1, Math.max(0.02, (y + DRAUGHT) / (DECK + DRAUGHT))));
 
@@ -115,17 +85,49 @@ export function createContainer() {
   const k = ship ?? buildShip(); loose ??= [0x7b2a20, 0x24456b, 0x1f5a4c, 0xa8772a, 0x5d6064].map((c) => throughWater(new THREE.MeshStandardMaterial({ color: c, map: k.ribbed, roughness: 0.7, metalness: 0.15 })));
   return new THREE.Mesh(k.crate ??= new THREE.BoxGeometry(2.44, 2.6, 12.2), loose[Math.floor(Math.random() * loose.length)]);
 }
+// Her paint, worked out for each point, so its edges are sharp however close one is: red below the water, a pale line, and blue above it. The plates show faintly, rust
+// runs down from the deck, and there is slime where the sea washes. `cut`: how wide a line may be at this distance without flickering
+const HULL_COAT = /* glsl */ `
+  { vec3 p = vShip; if (vShipN.y < -0.9 && p.y < -9.0) p.y = -12.0 - p.x; float along = abs(vShipN.z) > 0.8 ? p.x : p.z, px = max(length(fwidth(vec2(along, p.y))), 0.001), y = p.y, near = 1.0 - smoothstep(0.05, 0.5, px);
+    float mid = texture2D(uNoise, vec2(along / 57.0, y / 23.0)).r, fine = texture2D(uNoise, vec2(along, y) / 3.7).g, much = texture2D(uNoise, vec2(along / 143.0 + 0.37, 0.21)).g, runs = texture2D(uNoise, vec2(along * 0.337 + 1.7 * mid, y * 0.021 + 0.13)).r, thin = texture2D(uNoise, vec2(along * 1.31, y * 0.035)).g, e = max(px * 0.7, 0.006);
+    float tall = 2.45, row = floor(y / tall), fy = abs(fract(y / tall) - 0.5), fz = abs(fract(along / 10.4 + row * 0.5) - 0.5); vec2 cell = vec2(floor(along / 10.4 + row * 0.5), row); float plate = fract(sin(dot(cell, vec2(12.7, 78.2))) * 437.5);
+    float seam = max(1.0 - smoothstep(0.0, 1.0, (0.5 - fy) * tall / max(0.045, px)), 1.0 - smoothstep(0.0, 1.0, (0.5 - fz) * 10.4 / max(0.045, px))) * min(1.0, 0.045 / px + 0.15);
+    vec3 blue = vec3(0.0085, 0.0235, 0.052) * (0.86 + 0.20 * plate), red = vec3(0.150, 0.021, 0.013) * (0.80 + 0.28 * plate), pale = vec3(0.47, 0.47, 0.43);
+    float chalk = smoothstep(0.35, 0.75, mid * 0.7 + fine * 0.3); blue = mix(blue, blue * 1.5 + 0.010, chalk * 0.42); red = mix(red, red * vec3(0.62, 0.95, 0.9), chalk * 0.7);
+    vec3 c = mix(red, pale, smoothstep(0.85 - e, 0.85 + e, y)); c = mix(c, blue, smoothstep(1.20 - e, 1.20 + e, y));
+    c *= 1.0 - 0.34 * seam; float slime = smoothstep(-1.4, 0.0, y) * smoothstep(1.35, 0.35, y + (runs - 0.5) * 1.6); c = mix(c, vec3(0.022, 0.026, 0.014), slime * (0.42 + 0.45 * fine));
+    float top = smoothstep(-1.0, 7.0, y), rust = smoothstep(0.55, 0.74, runs * 0.50 + thin * 0.34 + (much - 0.5) * 0.55 + 0.115) * mix(0.25, 0.85, top) + smoothstep(0.62, 0.78, fine * 0.5 + mid * 0.5) * 0.35 * seam; c = mix(c, mix(vec3(0.085, 0.034, 0.014), vec3(0.030, 0.017, 0.011), thin), clamp(rust, 0.0, 1.0) * 0.55);
+    c = mix(c, c * 0.55 + vec3(0.012), smoothstep(0.55, 0.7, thin) * 0.25 * near); diffuseColor.rgb = c; cRough = 0.18 * rust + 0.12 * chalk - 0.10 + slime * 0.1; }`;
+// Everything else: dirt, rain marks, rust here and there; decks worn pale where people walk
+const STEEL_COAT = /* glsl */ `
+  { vec3 a = abs(vShipN); float side = 1.0 - smoothstep(0.5, 0.8, a.y), along = a.x > a.z ? vShip.z : vShip.x; vec2 m = side > 0.5 ? vec2(along, vShip.y) : vShip.xz;
+    float mid = texture2D(uNoise, m / 5.3 + vShip.x * 0.011).r, fine = texture2D(uNoise, m * 0.71).g, runs = smoothstep(0.52, 0.74, texture2D(uNoise, vec2(along * 0.47, vShip.y * 0.04 + 0.3)).r) * side; vec3 c = diffuseColor.rgb;
+    c *= mix(0.82 + 0.24 * mid + 0.12 * fine, 0.92 + 0.10 * mid + 0.04 * fine, side); c = mix(c, c * vec3(0.72, 0.62, 0.52), runs * (0.16 + 0.34 * smoothstep(0.4, 0.65, mid))); c = mix(c, vec3(0.085, 0.040, 0.020), smoothstep(0.62, 0.74, fine * 0.5 + mid * 0.5) * mix(0.42, 0.10, side));
+    float floor_ = (1.0 - side) * step(0.0, vShipN.y); c = mix(c, c * 1.35 + vec3(0.012, 0.010, 0.008), floor_ * smoothstep(0.42, 0.62, texture2D(uNoise, m / 17.0 + 0.4).r) * 0.6); c *= 1.0 - 0.22 * floor_ * smoothstep(0.35, 0.85, texture2D(uNoise, m / 6.1 + 0.7).r); diffuseColor.rgb = c; cRough = (mid - 0.5) * 0.3 + 0.12 * floor_; }`;
+
+// The rooms of the house lie close behind its walls: what burns in them lights them from below, in tongues that move, and by day only a little
+function burning(mat) {
+  const was = mat.onBeforeCompile; mat.onBeforeCompile = (s, r) => { was(s, r); s.uniforms.uAfter = lampDark; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAfter;').replace('* min(dGlow, 1.1) * uBurning *', '* min(dGlow, 1.1) * uBurning * (vShip.y > 9.0 ? mix(0.35, 1.0, uAfter) * (0.06 + 2.6 * pow(lumpy(vShip * vec3(0.8, 0.55, 0.8) - vec3(0.0, uTime * 1.6, 0.0)) * 0.7 + lumpy(vShip * 2.3 - vec3(0.0, uTime * 3.1, 0.0)) * 0.3, 3.0)) : 1.0) *'); };
+  mat.customProgramCacheKey = () => 'cargo-inner'; return mat;
+}
 export function createShip() {
-  const k = ship ?? buildShip(), g = new THREE.Group(), u = g.userData, hits = damageUniforms(shared.uTime), made = [];
+  const k = ship ?? buildShip(), g = new THREE.Group(), u = g.userData, hits = damageUniforms(shared.uTime), made = [], lamps = createLamps(k.lamps, true), wires = createPower(lamps), light = { power: wires.power, lamp: wires.lamp, tex: k.light }, small = [], fine = [];
   const half = (cut) => { // the whole ship, or one of the two parts of a broken one
-    const own = { ...hits, uCut: { value: cut } }, o = new THREE.Group(), opt = (more) => ({ vertexColors: true, metalness: 0.15, ...more });
-    const mats = { hull: shipMaterial(opt({ map: k.weathered, roughness: 0.6, side: THREE.DoubleSide }), 'hull', own), steel: shipMaterial(opt({ roughness: 0.65, metalness: 0.1, side: THREE.DoubleSide }), 'steel', own), cargo: shipMaterial(opt({ map: k.ribbed, roughness: 0.7 }), 'cargo', own), inner: shipMaterial(opt({ map: k.weathered, roughness: 0.85, side: THREE.DoubleSide }), 'inner', own) };
-    const inner = new THREE.Mesh(k.inner, mats.inner), cargo = new THREE.Mesh(k.cargo, mats.cargo); inner.visible = false; cargo.frustumCulled = false; o.add(new THREE.Mesh(k.hull, mats.hull), new THREE.Mesh(k.steel, mats.steel), cargo, inner); o.userData = { own, inner }; made.push(...Object.values(mats)); return o;
+    const own = { ...hits, uCut: { value: cut } }, o = new THREE.Group(), both = { side: THREE.DoubleSide }, paint = { vertexColors: true, metalness: 0.1, roughness: 0.65 };
+    const mats = {
+      hull: cargoMaterial(shipMaterial({ metalness: 0.1, roughness: 0.56, ...both }, 'hull', own), 'hull', { light, coat: HULL_COAT }), steel: cargoMaterial(shipMaterial({ ...paint, ...both }, 'steel', own), 'steel', { light, coat: STEEL_COAT }), glass: cargoMaterial(shipMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.09, ...both }, 'steel', own), 'glass', { light, panes: true }),
+      cargo: cargoMaterial(shipMaterial({ ...paint, map: k.ribbed, metalness: 0.15, roughness: 0.7 }, 'cargo', own), 'boxes', { light }), inner: burning(shipMaterial({ vertexColors: true, metalness: 0.15, map: k.weathered, roughness: 0.85, ...both }, 'inner', own)),
+    };
+    const mesh = (geo, m) => { const x = new THREE.Mesh(geo, m); o.add(x); return x; }; mesh(k.hull, mats.hull); mesh(k.main, mats.steel); mesh(k.cargo, mats.cargo).frustumCulled = false; mesh(k.glass, mats.glass); small.push(mesh(k.small, mats.steel), mesh(k.lash, mats.cargo)); small.at(-1).frustumCulled = false; fine.push(mesh(k.fine, mats.steel)); const inner = mesh(k.inner, mats.inner); inner.visible = false; o.userData = { own, inner }; made.push(...Object.values(mats)); return o;
   };
-  const screw = new THREE.Mesh(k.screw, k.plain); screw.position.set(0, -6, HALF_LONG - 6.4); g.add(screw);
-  u.animate = (dt, speed = 1) => { screw.rotation.z += dt * 8 * speed; };
+  const screw = new THREE.Mesh(k.screw, k.plain), radars = SCANNERS.map(([x, y, z, wide]) => { const r = new THREE.Mesh(k.radar, k.plain); r.position.set(x, y, z); r.scale.x = wide; r.scale.y = r.scale.z = 1 + wide / 9; g.add(r); return r; }); screw.position.set(0, -6, HALF_LONG - 6.4); g.add(screw, lamps);
+  // `q`: the state of the ship, `far`: how far off she is
+  u.animate = (dt, speed = 1, q = {}, far = 0) => {
+    screw.rotation.z += dt * 8 * speed; wires.update(g, q, dt, far); for (const m of small) m.visible = far < 900; for (const m of fine) m.visible = far < 260;
+    radars.forEach((r, i) => { const [x, y, z, , turn] = SCANNERS[i]; r.rotation.y += dt * turn * wires.power.value.w; r.visible = far < 1500 && !(q.ht ?? []).some((h) => Math.hypot(h[0] - x, h[1] - y, h[2] - z) < h[3] * 1.3); });
+  };
   const fix = ([x, y, z, r, kind]) => [x, kind === 0 || z > 46 ? y : Math.min(y, DECK + 1.5), z, r, kind];
-  breakable(g, hits, { half, wide, fix, moved: (aft) => aft.add(screw) }); u.steel = k.skin; u.closed = DECK - 1; u.wide0 = wide; u.boxes = k.stow;
-  u.dispose = () => { for (const m of made) m.dispose(); u.unbend(); };
+  breakable(g, hits, { half, wide, fix, moved: (aft) => aft.add(screw, ...radars) }); u.steel = k.skin; u.closed = DECK - 1; u.wide0 = wide; u.boxes = k.stow;
+  u.dispose = () => { for (const m of made) m.dispose(); lamps.userData.dispose(); u.unbend(); };
   return g;
 }

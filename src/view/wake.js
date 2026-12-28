@@ -10,8 +10,8 @@ import { NEAR_GLSL, NEAR_MOST } from './nearshader.js';
 // and how far its screws are from the middle line, as a share of half its width at the stern (less than 0: a round hull without a flat stern, a submarine or its sail)
 const LONG = 150;
 export const DESTROYER = { stem: 71.75, long: LONG, draught: 6.4, screws: 0.46, half: (s) => (s < 72 ? 10.2 * (1 - (1 - Math.max(0, s) / 72) ** 2) : 10.2 - 2 * Math.min(1, Math.max(0, (s - 110) / 45))) };
-// The cargo ship's, with a single screw
-export const CARGO = { stem: 95, long: 188, draught: 10, screws: 0, half: (s) => (s < 42 ? 14 * (1 - (1 - Math.max(0, s) / 42) ** 2) : 14 - 3.5 * Math.min(1, Math.max(0, (s - 160) / 34)) ** 2) };
+// The cargo ship's, with a single screw. Her hull draws in under the stern, but the track she leaves is as wide as she is above it (`track`)
+export const CARGO = { stem: 95, long: 188, draught: 10, screws: 0, track: 11.7, half: (s) => (s < 42 ? 14 * (1 - (1 - Math.max(0, s) / 42) ** 2) : s < 165 ? 14 : 0.6 + 13.4 * (1 - smooth(165, 181, s))) };
 // Everything below is drawn for a ship of that size. A larger one makes the same pattern, only larger: `S` is how many times
 export const sizeOf = (hull) => hull.long / LONG;
 
@@ -69,7 +69,7 @@ const trackMaterial = () => new THREE.ShaderMaterial({
 
       // Astern: what the screws and the hull have churned up. It widens quickly at first, then slowly, and its rim bulges out in clouds
       // A round hull without a flat stern (screws less than 0: a submarine) drags a broad band of foam along both its sides, which closes behind it into a long, narrow track
-      float slim = step(vShip.x, -0.001), small = slim * smoothstep(0.5, 0.15, S), W = mix(half_ * 0.98 + 0.95 * sqrt(aft) + 0.052 * aft, half_ * 0.98 + 9.5 * exp(-aft / 50.0) + 0.75 * sqrt(aft) + mix(0.034, 0.052, small) * aft, slim), grow = 0.3 + 0.7 * smoothstep(0.0, 70.0, a), lean = vShip.w * clamp(vWake.x / W * 1.6, -1.0, 1.0), r = L / W + (n1 * 0.80 + n2 * 0.55 + n3 * 0.25 + slim * (n3 * 0.45 + (grain - 0.5) * 0.7)) * grow, here = smoothstep(mix(-1.5, -9.0, slim), mix(2.0, 1.0, slim), a + slim * n3 * 8.0);
+      float slim = step(vShip.x, -0.001), small = slim * smoothstep(0.5, 0.15, S), W = mix(half_ * 0.98 + 0.95 * sqrt(aft) + 0.052 * aft, half_ * 0.98 + 9.5 * exp(-aft / 50.0) + 0.75 * sqrt(aft) + mix(0.034, 0.052, small) * aft, slim), grow = 0.3 + 0.7 * smoothstep(0.0, 70.0, a), lean = vShip.w * clamp(vWake.x / W * 1.6, -1.0, 1.0), r = L / W + (n1 * 0.80 + n2 * 0.55 + n3 * 0.25 + slim * (n3 * 0.45 + (grain - 0.5) * 0.7)) * grow, lone = step(abs(vShip.x), 0.0001), here = smoothstep(mix(-1.5, -9.0, slim), mix(2.0, 1.0, slim) + 3.0 * lone, a + slim * n3 * 8.0 + lone * (n1 * 1.4 + n2) * 9.0); // behind a hull that ends in a sharp edge the track begins softly
       float body = here * (1.0 - smoothstep(mix(0.74, 0.40, slim), mix(1.04, 1.12, slim), r)), band = bell((L / W - vShip.x) / 0.30), lanes = mix(0.55 + 0.6 * band, 0.8 + 0.25 * band, smoothstep(0.0, 260.0, a) * 0.6) * (1.0 + 0.35 * lean);
       float white = body * lanes * power * (0.80 * exp(-age / 8.0) + 0.58 * exp(-age / 26.0) + 0.24 * exp(-age / 60.0));
       // Long streaks that run with the track, and others that roll out across it
@@ -80,8 +80,8 @@ const trackMaterial = () => new THREE.ShaderMaterial({
       float pale = here * (1.0 - smoothstep(0.62, 1.10, r)) * power * (0.62 + 0.38 * lanes) * (0.86 + 0.8 * n1 + 0.5 * n2) * (0.55 * exp(-age / 26.0) + 0.62 * exp(-age / 70.0));
 
       // Along the hull: a white seam where the water rubs along it, and sheets of foam that the bow wave has left, torn into patches that drift out and are left behind
-      float o = L - half_, by = smoothstep(${LONG.toFixed(1)}, ${(LONG - 5).toFixed(1)}, d) * smoothstep(0.5, 5.0, d), wet = min(vShip.y, 1.0), boil = max(vShip.y - 1.0, 0.0), seam = by * wet * (1.0 - smoothstep(0.2, 0.9 + 10.0 * boil * (1.0 + 2.5 * n1 + 1.5 * n2) + 1.2 * power + 5.0 * max(n2 + 0.10, 0.0), o)) * (0.26 + 0.40 * power + 0.9 * n1 + 0.5 * n2 + 0.55 * boil);
-      float reach = 1.5 + 0.105 * d + (n1 * 1.6 + n2) * (3.0 + 0.05 * d), sheet = (o + step(0.0, a) * half_ * 0.1) / max(reach, 0.5), torn = smoothstep(-0.10, 0.16, n1 * 0.9 + n2 * 0.7 + 0.16 * exp(-d / 60.0)), side = smoothstep(14.0, 40.0, d) * smoothstep(-0.3, 0.25, sheet) * (1.0 - smoothstep(0.55, 1.1, sheet)) * power * torn * exp(-max(0.0, d - 110.0) / 190.0) * (1.0 - body) * 0.86 * (1.0 + 0.3 * lean) * (1.0 - slim);
+      float o = L - half_, over = L - mix(half_, max(half_, 9.3), lone * step(100.0, d)), by = smoothstep(${LONG.toFixed(1)}, ${(LONG - 5).toFixed(1)}, d) * smoothstep(0.5, 5.0, d), wet = min(vShip.y, 1.0), boil = max(vShip.y - 1.0, 0.0), seam = by * wet * (1.0 - smoothstep(0.2, 0.9 + 10.0 * boil * (1.0 + 2.5 * n1 + 1.5 * n2) + 1.2 * power + 5.0 * max(n2 + 0.10, 0.0), o)) * (0.26 + 0.40 * power + 0.9 * n1 + 0.5 * n2 + 0.55 * boil);
+      float reach = 1.5 + 0.105 * d + (n1 * 1.6 + n2) * (3.0 + 0.05 * d), sheet = (over + step(0.0, a) * half_ * 0.1) / max(reach, 0.5), torn = smoothstep(-0.10, 0.16, n1 * 0.9 + n2 * 0.7 + 0.16 * exp(-d / 60.0)), side = smoothstep(14.0, 40.0, d) * smoothstep(-0.3, 0.25, sheet) * (1.0 - smoothstep(0.55, 1.1, sheet)) * power * torn * exp(-max(0.0, d - 110.0) / 190.0) * (1.0 - body) * 0.86 * (1.0 + 0.3 * lean) * (1.0 - slim);
       float thrown = vMore.x * (S < 0.9 ? smoothstep(-4.0, 16.0, d + n1 * 14.0) : 1.0) * (1.0 - smoothstep(15.0, 30.0, L + (n1 + n2) * 14.0)) * exp(-age / 14.0), more = max(max(seam, side), thrown), low2 = 0.76 - 0.66 * min(more, 1.0), pat2 = fine * 0.46 + grain * 0.26 + (n3 + 0.5) * 0.28, froth2 = smoothstep(low2, low2 + 0.16, pat2) * smoothstep(0.02, 0.12, more);
       thrown *= mix(1.0, smoothstep(0.03, 0.45, vMore.x + n1 * 0.7 + n2 * 0.5), slim); float lace = 0.0, blue = 0.0; if (slim > 0.5 && a < 3.0) {
         float wideB = (2.0 + 9.5 * smoothstep(2.0, 30.0, d) - 3.0 * smoothstep(45.0, 100.0, d)), u = max(o, 0.0) / wideB + smoothstep(16.0, 21.0, o) + (n1 * 0.75 + n2 * 0.75 + n3 * 0.40) * smoothstep(0.0, 0.35, max(o, 0.0) / wideB), on = smoothstep(1.0, 9.0, d) * smoothstep(3.0, -1.0, a) * max(wet, smoothstep(-9.0, -3.0, a)) * power;
@@ -186,7 +186,7 @@ export function createWakes(scene) {
 
   // The track: along the hull the rows go with the ship, behind it they stay where the stern has been
   function layTrack(w, time, rowsTo) {
-    const P = w.t.position.array, A = w.t.aWake.array, M = w.t.aMore.array, B = w.t.aShip.array, { hull, S, rows } = w, n = rows.length, life = lifeOf(w), end = hull.half(hull.long), screws = hull.screws ?? 0.56, o = w.o, sin = Math.sin(w.h), cos = Math.cos(w.h), turn = clamp(w.turn / 0.04, -1, 1) * 0.8; let i = 0;
+    const P = w.t.position.array, A = w.t.aWake.array, M = w.t.aMore.array, B = w.t.aShip.array, { hull, S, rows } = w, n = rows.length, life = lifeOf(w), end = hull.track ?? hull.half(hull.long), screws = hull.screws ?? 0.56, o = w.o, sin = Math.sin(w.h), cos = Math.cos(w.h), turn = clamp(w.turn / 0.04, -1, 1) * 0.8; let i = 0;
     for (let r = 0; r < rowsTo; r++) {
       let x, z, nx, nz, astern, age, k, left, half, D, wet = 0, foam, bend = 0;
       if (r < SIDE) { // from the stem to the stern
