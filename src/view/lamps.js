@@ -33,7 +33,7 @@ export function createLamps(list, own = false) {
     put('position', 3, (l) => l[0]); put('aTint', 3, (l) => c.set(l[1]).toArray()); put('aLamp', 4, (l) => [l[2], ...(l[3] || [0, 0, 0])]); put('aSide', 3, (l) => l[4] || [0, 0, -1]); put('aOn', 1, () => [1]); shapes.set(key, g);
   }
   if (own) { const base = g; g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(base.attributes)) g.setAttribute(n, n === 'aOn' ? a.clone() : a); }
-  const o = new THREE.Points(g, material()); o.renderOrder = 7; if (!own) return o;
+  const o = new THREE.Points(g, material()); o.renderOrder = 5.96; if (!own) return o; // before the smoke of fires (5.97), which hides them
   const on = g.attributes.aOn, keep = list.map(() => 1); let was = '';
   o.userData.keep = (f) => { list.forEach((l, i) => { keep[i] = f(l[0], i) ? 1 : 0; }); was = ''; };
   o.userData.power = (p, ends) => { const now = `${p.x.toFixed(2)}${p.y.toFixed(2)}${p.z.toFixed(2)}${p.w.toFixed(2)}`; if (now === was) return; was = now; list.forEach((l, i) => { const z = l[0][2]; on.array[i] = keep[i] * (z < ends[0] ? p.x : z < ends[1] ? p.y : z < ends[2] ? p.z : p.w); }); on.needsUpdate = true; };
