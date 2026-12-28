@@ -12,7 +12,7 @@ import { PODS, podAt, muzzle } from '../sim/pods.js';
 import { createSubmarine, createCanister, loadSubmarine, ARRAY_PORT } from './boat.js';
 import { SILOS, BUOYHATCH } from '../sim/ports.js';
 import { createTorpedo, createScrap, createScrapHeap } from './submarine.js';
-import { STAGE_AT, createIcbm, createStage } from './ballistic.js';
+import { STAGE_AT, createIcbm, createStage, cutFree } from './ballistic.js';
 import { createPlumes } from './plumes.js';
 import { createFireballs } from './fireballs.js';
 import { flyHyper, createShocks, hyperView } from './hyper.js';
@@ -59,6 +59,7 @@ import { shine, blink, settleNear, clearNear } from './nearlight.js';
 import { createBlaze, loadBlaze } from './blaze.js';
 import { createHeat } from './heat.js';
 import { meets } from './shipholes.js';
+import { footing, step, stand } from './footing.js';
 import { settleCarried } from './shiplight.js';
 import { settleShade } from './sunshade.js';
 
@@ -257,20 +258,20 @@ export class Stage {
   shipSuffers(o, q, dt) {
     const fx = this.effects, r = (k) => (Math.random() - 0.5) * k, v = (this.tmp10 ??= new THREE.Vector3()), L = o.userData.long, B = o.userData.wide, spots = (q.ht ?? []).filter((h) => h[4] > 0).slice(-3); o.updateMatrixWorld();
     if (o.userData.wideAt) { if (this.camera.position.y > -12) this.shipBurns(o, q, dt); } else if (q.fv > 0 && this.camera.position.y > -12) (spots.length ? spots : [[0, 14, -30 * L, 6], [4 * B, 14, 20 * L, 6]]).forEach((h, i) => {
-      const k = Math.min(1, (h[4] === 2 ? 0.4 : 0.8) * (0.4 + 0.75 * q.fv)), R = h[3] * 0.8; this.fireOn(o, `q${q.i}-${i}`, q, k, R, (v, a, c) => v.set(h[0] + a * R, Math.max(10, h[1]) + 0.6, h[2] + c * R * 1.4));
+      const k = Math.min(1, (h[4] === 2 ? 0.4 : 0.8) * (0.4 + 0.75 * q.fv)), R = h[3] * 0.8; this.fireOn(o, `q${q.i}-${h[0]},${h[2]}`, q, k, R, new THREE.Vector3(h[0], Math.min(10.5, Math.max(8, h[1])), h[2]));
     });
     const deep = q.y < -14, busy = q.lo ? (deep ? 1 : 0.7) : 0.15; if (q.y < -200 && q.v < 0.1 && this.floorAt?.(q.x, q.z) > q.y - 14) return;
     for (let n = dt * 90 * busy; Math.random() < n; n--) { v.set(r(24 * B), deep ? r(14) : -3 - Math.random() * 6, r(175 * L)).applyMatrix4(o.matrixWorld); fx.emit('bubble', v.x, Math.min(-0.5, v.y), v.z, r(2), 3 + Math.random() * 5, r(2), 0.5 + Math.random() * 1.6, 4 + Math.random() * 4, 0.7, 0.7); }
     if (q.lo && q.y < -4 && q.y > -70) for (let n = dt * 60; Math.random() < n; n--) { v.set(r(34 * B), 0, r(185 * L)).applyMatrix4(o.matrixWorld); fx.emit('foam', v.x, 0.3, v.z, r(3), 0, r(3), 3 + Math.random() * 6, 5 + Math.random() * 5, 1.5, 0.4); }
     if (q.lo && q.y > -30 && Math.random() < dt * 1.4) { v.set(r(20 * B), 8, r(170 * L)).applyMatrix4(o.matrixWorld); if (v.y < 3) fx.splash(v.x, v.z, 0.1 + Math.random() * 0.12); } // hatches blowing out
   }
-  // A fire on something that moves (blaze.js). place(v, a, c): where on it, a and c from -1 to 1 across the fire
-  fireOn(o, key, q, k, wide, place, tall = 1) {
-    const far = Math.hypot(o.position.x - this.camera.position.x, o.position.z - this.camera.position.z), speed = q.lo ? 0 : q.v ?? 0, v = (this.tmp12 ??= new THREE.Vector3());
-    this.blaze.burn(key, { k, wide, far, tall, v: [Math.sin(q.h) * speed, -Math.cos(q.h) * speed], dark: 0.55 + 0.45 * Math.min(1, k * 1.5), spot: (s) => {
-      const t = Math.random() * 6.283, d = Math.sqrt(Math.random()) * (0.75 + 0.25 * Math.sin(t * 3 + key.length + wide)), a = Math.cos(t) * d, c = Math.sin(t) * d, p = place(v, a, c), lx = p.x, ly = p.y, lz = p.z; s.dx = a; s.dz = c;
-      s.at = (f) => { v.set(lx, ly, lz).applyMatrix4((o.userData.partAt?.(lz) ?? o).matrixWorld); f.x = v.x; f.y = v.y; f.z = v.z; if (v.y < 0.2) f.t = 99; }; s.at(s); return s.y > 0.4;
-    } });
+  // A fire on something that moves (blaze.js). at: its middle, in the ship's own directions. Its flames stand on what is there (footing.js)
+  fireOn(o, key, q, k, wide, at, tall = 1) {
+    const far = Math.hypot(o.position.x - this.camera.position.x, o.position.z - this.camera.position.z), speed = q.lo ? 0 : q.v ?? 0, v = (this.tmp12 ??= new THREE.Vector3()), f = footing(o, key, at, wide, q, this.time), p = new THREE.Vector3();
+    const put = (h, s) => { if (!stand(o, h, v, s.n) || v.y < waveHeight(v.x, v.z, this.time) + 0.15) return false; s.x = v.x; s.y = v.y; s.z = v.z; return true; };
+    this.blaze.burn(key, { k, wide, far, tall, over: (f.ring ?? 0) * 0.55, v: [Math.sin(q.h) * speed, -Math.cos(q.h) * speed], dark: 0.55 + 0.45 * Math.min(1, k * 1.5),
+      foot: (s) => { const h = step(o, f, wide); s.n = new THREE.Vector3(); if (!h || !put(h, s) || s.n.y < -0.35) return false; s.d = h.d; s.at = (l) => { if (!put(h, l)) l.t = 99; }; return true; },
+      spot: (s) => { const h = step(o, f, wide); if (!h || !stand(o, h, v)) return false; p.copy(v); if (stand(o, f.seat, v)) p.lerp(v, Math.random() * 0.6); if (h.rim) p.lerp(v.copy(at).applyMatrix4((o.userData.partAt?.(at.z) ?? o).matrixWorld), Math.random() * 0.7); if (p.y < 0.4) return false; s.x = p.x; s.y = p.y; s.z = p.z; return true; } });
   }
   // Fires on the destroyer, each as big as the host says, and thin smoke and sparks from parts that are hurt but not burning
   shipBurns(o, q, dt) {
@@ -278,7 +279,7 @@ export class Stage {
     const out = (x, y, z, sure = false) => { // the open air nearest to a place inside: through the side when it is close to one, or up through the roof
       const past = o.userData.past?.(x, y, z); if (past) return v.set(...past); const w = wide(z, y, Math.sign(x) || 1); if (w > 1 && Math.abs(x) > w * 0.45 && (sure ? Math.abs(x) > w * 0.6 : Math.random() < 0.6)) return v.set(Math.sign(x) * (w + 0.3), y + r(1.5), z); const roof = o.userData.skin && meets(o.userData.skin, [x, y, z], [0, 1, 0], 16, q.tn ?? 0); return v.set(x, roof ? roof.p.y + 0.1 : y, z);
     };
-    (q.fs ?? []).forEach(([x, y, z, k], i) => { if (!k) return; const R = (1.1 + 2.7 * k) * (q.cl ? 1.7 : 1); this.fireOn(o, `q${q.i}-${i}`, q, k, R, (v, a, c) => (y < DECK - 1 && Math.abs(x) > wide(z, y, Math.sign(x) || 1) * 0.6 && q.cl ? out(x, y + a * R * 0.45, z + c * R * 0.8, true) : out(x + a * R, y + r(R * 0.5), z + c * R * 1.6, true))); });
+    for (const [x, y, z, k] of q.fs ?? []) if (k) this.fireOn(o, `q${q.i}-${x},${y},${z}`, q, k, (1.1 + 2.7 * k) * (q.cl ? 1.7 : 1), new THREE.Vector3(x, y, z));
     if (q.pt && !q.lo) for (let i = 0; i < q.pt.length; i++) {
       const all = q.cl ? CARRIERPARTS : SPOTS, h = +q.pt[i]; if (h > 5 || all[i][2] < 5) continue; const [, x, y, z, a, , c] = all[i], bad = (6 - h) / 6;
       for (let n = dt * 5 * bad; Math.random() < n; n--) { out(x + r(a), y, z + r(c)).applyMatrix4(o.matrixWorld); if (v.y > 0.5) fx.emit('smoke', v.x, v.y + 0.5, v.z, 2.6 + r(1), 1.8 + Math.random() * 1.6, 1.1 + r(1), 0.6 + Math.random() * 1.1, 3 + Math.random() * 3, 2.2, 0.10 + 0.22 * bad); }
@@ -547,8 +548,8 @@ export class Stage {
       if (m.f === 2) { fx.ignite(m.x, m.y, m.z, true); this.onIgnite?.(m); }
       u.stage = m.f;
     }
-    const spent = u.animate?.(dt, m.f, dy), v = Math.min(120, u.last ? Math.hypot(m.x - u.last.x, m.y - u.last.y, m.z - u.last.z) / Math.max(dt, 0.001) : 0);
-    if (spent && !first && m.f === 3) { const b = STAGE_AT[spent], k = v * 0.82; this.debris.push({ big: spent === 'first', size: 1, o: this.scene.add(createStage(m.dp ? 'deep' : 'regular', spent)).children.at(-1), x: m.x - dx * b, y: m.y - dy * b, z: m.z - dz * b, vx: dx * k, vy: dy * k, vz: dz * k, h: m.h, p: m.p, t: 0, slow: true }); }
+    const spent = u.animate?.(dt, m.f, dy), v = Math.min(120, u.last ? Math.hypot(m.x - u.last.x, m.y - u.last.y, m.z - u.last.z) / Math.max(dt, 0.001) : 0); if (dt > 0) u.v = u.v === undefined ? v : u.v + (Math.min(420, Math.hypot(m.x - u.last.x, m.y - u.last.y, m.z - u.last.z) / dt) - u.v) * Math.min(1, dt * 12);
+    if (spent && !first && m.f === 3) { const b = STAGE_AT[spent], k = u.v - 8, cut = spent === 'first' ? 0.1 : -2.05; cutFree(fx, m.x - dx * cut, m.y - dy * cut, m.z - dz * cut, { x: dx, y: dy, z: dz }, u.v, spent === 'first'); this.debris.push({ big: spent === 'first', size: 1, o: this.scene.add(createStage(m.dp ? 'deep' : 'regular', spent)).children.at(-1), x: m.x - dx * b - dx * k * dt, y: m.y - dy * b - dy * k * dt, z: m.z - dz * b - dz * k * dt, vx: dx * k, vy: dy * k, vz: dz * k, h: m.h, p: m.p, t: 0, slow: true, pull: spent === 'first' ? 12 : 38, wash: spent === 'first' ? [dx, dy, dz] : null }); }
     // Lay the trail along the path flown since the last frame, however long that frame was
     const q = u.last, len = Math.min(120, Math.hypot(m.x - q.x, m.y - q.y, m.z - q.z)), j = (k) => (Math.random() - 0.5) * k;
     const gap = m.f === 0 ? 0.24 : m.f === 4 ? 0.16 : m.f === 2 ? 1.1 : m.f === 3 ? (u.burning ? 1.6 : 1.2) : 1e9;
@@ -556,7 +557,7 @@ export class Stage {
     const n = Math.min(260, Math.floor(u.trail));
     u.trail -= Math.floor(u.trail);
     for (let i = 0; i < n; i++) {
-      const k = (i + Math.random()) / n, back = m.f === 2 ? 24 : m.f === 0 ? 9 : u.burning ? 14 : 5;
+      const k = (i + Math.random()) / n, back = m.f === 2 ? 24 : m.f === 0 ? 9 : u.burning ? 14 * u.thrust + 3 : 5;
       const x = q.x + (m.x - q.x) * k - dx * back, y = q.y + (m.y - q.y) * k - dy * back, z = q.z + (m.z - q.z) * k - dz * back;
       if (m.f === 2) { // a thick column of smoke that hangs in the sky
         if (y > 0) fx.emit('smoke', x, y, z, j(8) - dx * 14, j(8) - dy * 14, j(8) - dz * 14, 3.4 + Math.random() * 4.4, 15 + Math.random() * 10, 3.6, 0.62);
@@ -567,7 +568,11 @@ export class Stage {
     }
     if (m.f === 1) for (let i = dt * 160; Math.random() < i; i--) fx.emit('spray', m.x + j(1.5), m.y - 4 + j(8), m.z + j(1.5), j(3), 2, j(3), 0.7, 1.4, 0.8, 0.5); // water streaming off
     Object.assign(q, { x: m.x, y: m.y, z: m.z });
-    if (m.f === 2 || u.burning) { this.rocket.position.set(m.x - dx * 8, m.y - dy * 8, m.z - dz * 8); this.rocketOn = 0.45; }
+    if (m.f === 2 || u.burning) { this.rocket.position.set(m.x - dx * 8, m.y - dy * 8, m.z - dz * 8); this.rocketOn = 0.45 * (u.thrust ?? 1); }
+    if (u.lit) { // the second motor catches, and its first breath blows back over the stage it has just left
+      fx.flash(m.x - dx * 4, m.y - dy * 4, m.z - dz * 4, 5000, 0.35, 0xffc890);
+      for (let i = 0; i < 80; i++) { const w = u.v - 20 - Math.random() * 45; fx.emit('smoke', m.x - dx * 3, m.y - dy * 3, m.z - dz * 3, dx * w + j(26), dy * w + j(26), dz * w + j(26), 0.7 + Math.random() * 1.2, 1.6 + Math.random() * 1.6, 3.4, 0.4); }
+    }
   }
 
   // nd: 1 before its rocket lights, 2 running in its bubble
@@ -669,14 +674,17 @@ export class Stage {
   // Spent boosters tumble into the sea
   fall(dt) {
     this.debris = this.debris.filter((b) => {
-      b.t += dt; b.vy = b.wet ? b.vy + (-4 - b.vy) * Math.min(1, dt * 1.2) : b.vy - 9.8 * dt; // under water it slows and sinks
+      b.t += dt; b.vy = b.wet ? b.vy + (-4 - b.vy) * Math.min(1, dt * 1.2) : b.vy - (b.pull && b.t < 3 ? b.pull : 9.8) * dt; if (b.wash && b.t > 0.4 && b.t < 1.4) { b.vx -= b.wash[0] * 20 * dt; b.vy -= b.wash[1] * 20 * dt; b.vz -= b.wash[2] * 20 * dt; } // pull: keeps it behind the missile, which slows faster than a falling thing would. wash: the flame of the stage above pushes on it. Under water it slows and sinks
       const drag = Math.exp(-dt * (b.wet ? 1.1 : 0.35)); b.vx *= drag; b.vz *= drag;
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
       b.o.position.set(b.x, b.y, b.z);
       if (b.wet) b.y = Math.min(b.y, -1.5);
       b.o.position.y = b.y; const s = Math.max(0, b.t - 0.3), on = b.slow ? 0.55 * s ** 3 / (s * s + 1.5) : b.t; b.o.rotation.set(b.p + on * (b.wet ? 0.7 : 3.1), -b.h + on * (b.wet ? 0.3 : 0.7), 0); // slow: it first slides clear of what it came off
       b.o.scale.setScalar(b.size ?? (b.big ? 1.15 : 1.25));
-      if (!b.cold && b.t < 2.2) for (let n = dt * (b.slow ? 110 : 40); Math.random() < n; n--) { const k = b.slow ? Math.random() * dt : 0; this.effects.emit('smoke', b.x - b.vx * k, b.y - b.vy * k, b.z - b.vz * k, 0, 0, 0, 0.8, 3, 2, 0.35 * (b.slow ? 1 - b.t / 2.2 : 1)); } // spread along its way, or it shows as a row of dots
+      if (b.slow) { // the last of the smoke pours out of its bell
+        const cp = Math.cos(b.o.rotation.x), h = b.o.rotation.y, w = b.big ? 2.7 : 1.9, ax = -Math.sin(h) * cp, ay = Math.sin(b.o.rotation.x), az = -Math.cos(h) * cp, go = Math.max(0, 1 - b.t / 3.2);
+        for (let n = go * dt * 260; Math.random() < n; n--) { const q = Math.random() * dt, r = () => (Math.random() - 0.5) * 5; this.effects.emit('smoke', b.x - ax * w - b.vx * q, b.y - ay * w - b.vy * q, b.z - az * w - b.vz * q, b.vx * 0.6 - ax * 6 + r(), b.vy * 0.6 - ay * 6 + r(), b.vz * 0.6 - az * 6 + r(), 0.7 + Math.random() * 0.9, 1.6 + Math.random() * 1.6, 3.2, 0.16 * go + 0.02); }
+      } else if (!b.cold && b.t < 2.2 && Math.random() < dt * 40) this.effects.emit('smoke', b.x, b.y, b.z, 0, 0, 0, 0.8, 3, 2, 0.35);
       if (b.wet ? b.t < 14 && b.y > this.terrain.heightAt(b.x, b.z) : b.y > 0 && b.t < 30) return true;
       if (b.y <= 0 && !b.wet) { if (b.big) this.effects.splash(b.x, b.z); this.effects.burst('spray', 60, b.x, 0.5, b.z, 5, 1, 1.6, { up: 13, growth: 1, alpha: 0.6 }); this.effects.foamPatch(b.x, b.z, 4, 12); }
       this.scene.remove(b.o);
@@ -965,6 +973,9 @@ export class Stage {
     p.copy(mid).addScaledVector(d, -far); p.y = wet ? Math.min(p.y, sea() - 2.5) : Math.max(p.y, sea() + 3); p.y = Math.max(p.y, T.heightAt(p.x, p.z) + 3); cam.lookAt(mid);
   }
 
+  // Alongside a ballistic missile, out of its smoke, where its stages can be seen coming off
+  beside(sin, cos) { return (this.besideAt ??= new THREE.Vector3()).set(cos * 31 - sin * 9, 3, sin * 31 + cos * 9); }
+
   chaseCamera(dt, m) {
     if (m.look && (m.y > 0 || m.fa)) { this.chaseFrom = null; this.airCamera(dt, m); return; } this.focusAir = false;
     if (m.f === undefined || (m.k && (m.f === 0 || m.f === 5))) { this.rideCamera(dt, m); return; } // with a Tomahawk until it surfaces
@@ -978,7 +989,7 @@ export class Stage {
     const wet = m.f === 4, ty = wet ? m.y : Math.max(0, m.y); if (c.f !== m.f) { c.since = c.f === undefined ? 9 : 0; c.f = m.f; } c.since += dt;
     const soft = clamp(c.since / (wet ? 0.35 : 1.1), 0, 1) ** 2, by = (rate) => 1 - Math.exp(-dt * rate * soft); // each stage of the flight takes the view over gently
     if (m.sk && m.hy && m.y > ORBITAL.high - 1300) { const h = (c.held ??= { x: m.x + off.x, y: m.y + off.y, z: m.z + off.z }); off.set(h.x - m.x, h.y - m.y, h.z - m.z); } // at the orbital ship it goes on alone, and the camera sees it strike, or be stopped, from there
-    else if (m.hy && m.f !== 4 && (m.f === 3 || m.y > 45)) { hyperView(m, off, dt); this.chaseEnd = null; } else if (m.f < 3) { want.set(c.x - m.x, c.y - ty, c.z - m.z).clampLength(0, m.b ? 190 : 130); off.lerp(want, 1 - Math.exp(-dt * 20)); } else if (m.f === 3 || m.f === 6) { const cp = Math.cos(m.p); const far = m.wide ?? (m.over ? (m.b ? 40 : 3) : m.b ? 1.5 : 1); want.set((-sin * cp * 30 + cos * 9) * far, m.over && m.b ? 95 : 7 * far - Math.sin(m.p) * 24, (cos * cp * 30 + sin * 9) * far); off.lerp(want, by(m.quick || (m.b && m.over) ? 4 : 1.7)); this.chaseEnd = null; } else {
+    else if (m.hy && m.f !== 4 && (m.f === 3 || m.y > 45)) { hyperView(m, off, dt); this.chaseEnd = null; } else if (m.f < 3) { want.set(c.x - m.x, c.y - ty, c.z - m.z).clampLength(0, m.b ? 190 : 130); if (m.b) { const near = THREE.MathUtils.smoothstep(m.y, 70, 410); if (near) { c.beside = true; want.lerp(this.beside(sin, cos), near); } } off.lerp(want, 1 - Math.exp(-dt * 20)); } else if (m.f === 3 || m.f === 6) { const cp = Math.cos(m.p); const far = m.wide ?? (m.over ? (m.b ? 40 : 3) : m.b ? 1.5 : 1); want.set((-sin * cp * 30 + cos * 9) * far, m.over && m.b ? 95 : 7 * far - Math.sin(m.p) * 24, (cos * cp * 30 + sin * 9) * far); if (m.b && !m.over && m.f === 3 && c.beside) want.lerp(this.beside(sin, cos), 1 - THREE.MathUtils.smoothstep(c.since, 6.4, 9)); off.lerp(want, by(m.quick || (m.b && m.over) ? 4 : 1.7)); this.chaseEnd = null; } else {
       // into the water after it, then off to one side to see it curve down and go off
       this.chaseEnd ??= { x: m.x - sin * 34 + cos * 62, z: m.z + cos * 34 + sin * 62 };
       want.set(this.chaseEnd.x - m.x, Math.min(-9, m.y * 0.6) - ty, this.chaseEnd.z - m.z); off.lerp(want, by(4));

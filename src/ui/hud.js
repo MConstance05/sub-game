@@ -221,8 +221,8 @@ export class Hud {
   jetRow(q, me) {
     if (this.last.jetting !== !!q) { this.last.jetting = !!q; this.root.classList.toggle('jetting', !!q); } if (!q) return; this.root.classList.toggle('flying', (this.last.flying = true));
     const load = KINDS[q.ld ?? 0]; if (this.last.jetload !== load) { this.last.jetload = load; this.slots.jetmain.el.querySelector('svg').outerHTML = icons[{ radar: 'hellfire', ship: 'missile', nuke: 'icbm' }[JET.loads[load][0]] ?? 'bomb']; this.slots.jetmain.el.title = JETLOAD[q.ld ?? 0][2]; }
-    this.slot('jetgun', q.rd, 1 - q.rd / JET.gun.rounds, q.rd > 0); this.slot('jetmain', q.mw, 0, q.mw > 0); this.slot('jetheat', q.hm, 0, q.hm > 0); this.slot('jetflare', q.fl, 0, q.fl > 0); this.slots.jetflare.el.classList.toggle('urge', !!me?.jw && !me.jw[2] && q.fl > 0);
-    this.slot('jetjam', '', q.jm ? 0 : q.jc / JET.jam.every, q.jm || !q.jc); this.tag('jetjam', q.jm ? 'On' : q.jc ? `${q.jc} s` : ''); this.slots.jetjam.el.classList.toggle('urge', !!me?.jw?.[2] && !q.jm && !q.jc); this.slot('jetback', '', 0, true); this.tag('jetback', 'Boat');
+    this.slot('jetgun', q.rd, 1 - q.rd / JET.gun.rounds, q.rd > 0 && !((q.sy ?? 0) & 1)); this.tag('jetgun', (q.sy ?? 0) & 1 ? 'Out' : ''); this.tag('jetmain', (q.sy ?? 0) & 4 ? 'Out' : ''); this.slot('jetmain', q.mw, 0, q.mw > 0 && !((q.sy ?? 0) & 4)); this.slot('jetheat', q.hm, 0, q.hm > 0); this.slot('jetflare', q.fl, 0, q.fl > 0); this.slots.jetflare.el.classList.toggle('urge', !!me?.jw && !me.jw[2] && q.fl > 0);
+    this.slot('jetjam', '', q.jm ? 0 : q.jc / JET.jam.every, (q.jm || !q.jc) && !((q.sy ?? 0) & 2)); this.tag('jetjam', (q.sy ?? 0) & 2 ? 'Out' : q.jm ? 'On' : q.jc ? `${q.jc} s` : ''); this.slots.jetjam.el.classList.toggle('urge', !!me?.jw?.[2] && !q.jm && !q.jc); this.slot('jetback', '', 0, true); this.tag('jetback', 'Boat');
   }
 
   slot(id, n, cool, ok) {
