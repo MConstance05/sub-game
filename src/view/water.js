@@ -72,6 +72,7 @@ export const shared = {
   ...carriedUniforms(), // and from the lamps of a carrier (shiplight.js)
   ...closingUniforms(), // the water that closes over submarines (closing.js)
   uFlare: { value: new THREE.Vector4(0, 0, 0, 0) }, // the last explosion: position and brightness
+  uFlareHue: { value: new THREE.Vector3(0.42, 0.88, 1) }, // and its colour on bubbles: cold, or golden for a torpedo (effects.js)
   uReach: { value: 190 }, // how far that light carries, in metres
   uDusk: { value: new THREE.Color(1, 1, 1) }, // how far the evening that comes with the orbital ship dims everything (orbitalscan.js)
   uDeeps: { value: 0 }, uShocks: { value: fours() }, uTorn: { value: fours() }, uMounds: { value: fours() }, // the deep blasts, see DEEPS_GLSL
