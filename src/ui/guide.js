@@ -43,7 +43,7 @@ export const GUIDE = {
       ['jet', 'Fighter jet', {
         is: 'The fastest thing you can call. You can fly it yourself.',
         does: `It comes to the spot you pick with one of five loads: radar missiles, anti-ship missiles, heavy bombs, small bombs or nuclear bombs. Heat seekers and the gun are always on board. By itself it attacks aircraft, destroyers and submarines near the surface, sooner if they give themselves away by firing or you have them on sonar.`,
-        counter: `Go deep. Only its nuclear bombs reach further down than ${m(JET.bomb.deep)}. Surface-to-air missiles, a destroyer, a helicopter's door guns and other jets can all hit it. ${JET.mach ? 'Hits kill an engine or tear off flaps, and then it turns worse. ' : ''}It shows on radar only at close range.`,
+        counter: `Go deep. Only its nuclear bombs reach further down than ${m(JET.bomb.deep)}. Surface-to-air missiles, a destroyer, a helicopter's door guns and other jets can all hit it. ${JET.mach ? 'Guns wear it down: they stop an engine, the gun or the weapon bays and tear off flaps, and only a great many hits destroy it. A missile does far more. ' : ''}It shows on radar only at close range.`,
         facts: [['Stays', mins(JET.stay)], ['Next one after', mins(JET.again)], ['Flies as high as', m(JET.ceiling)], ['Fastest', `${JET.mach ? 'Faster than sound, ' : ''}${JET.fast} m/s`]],
         carries: ['jetgun', 'heat', 'radar', 'ship', 'bomb', 'sdb', 'nukebomb', 'flares'],
       }],
