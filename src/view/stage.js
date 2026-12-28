@@ -724,7 +724,7 @@ export class Stage {
       b.o.scale.setScalar(b.size ?? (b.big ? 1.15 : 1.25));
       if (b.slow) { // the last of the smoke pours out of its bell
         const cp = Math.cos(b.o.rotation.x), h = b.o.rotation.y, w = b.big ? 2.7 : 1.9, ax = -Math.sin(h) * cp, ay = Math.sin(b.o.rotation.x), az = -Math.cos(h) * cp, go = Math.max(0, 1 - b.t / 3.2);
-        for (let n = go * dt * 90; Math.random() < n; n--) { const q = Math.random() * dt, r = () => (Math.random() - 0.5) * 2; this.effects.emit('smoke', b.x - ax * w - b.vx * q, b.y - ay * w - b.vy * q, b.z - az * w - b.vz * q, b.vx * 0.6 - ax * 6 + r(), b.vy * 0.6 - ay * 6 + r(), b.vz * 0.6 - az * 6 + r(), 0.6 + Math.random() * 0.5, 1.6 + Math.random() * 1.6, 2.6, 0.3 * go + 0.05); }
+        for (let n = go * dt * 260; Math.random() < n; n--) { const q = Math.random() * dt, r = () => (Math.random() - 0.5) * 5; this.effects.emit('smoke', b.x - ax * w - b.vx * q, b.y - ay * w - b.vy * q, b.z - az * w - b.vz * q, b.vx * 0.6 - ax * 6 + r(), b.vy * 0.6 - ay * 6 + r(), b.vz * 0.6 - az * 6 + r(), 0.7 + Math.random() * 0.9, 1.6 + Math.random() * 1.6, 3.2, 0.16 * go + 0.02); }
       } else if (!b.cold && b.t < 2.2 && Math.random() < dt * 40) this.effects.emit('smoke', b.x, b.y, b.z, 0, 0, 0, 0.8, 3, 2, 0.35);
       if (b.wet ? b.t < 14 && b.y > this.terrain.heightAt(b.x, b.z) : b.y > 0 && b.t < 30) return true;
       if (b.y <= 0 && !b.wet) { if (b.big) this.effects.splash(b.x, b.z); this.effects.burst('spray', 60, b.x, 0.5, b.z, 5, 1, 1.6, { up: 13, growth: 1, alpha: 0.6 }); this.effects.foamPatch(b.x, b.z, 4, 12); }
