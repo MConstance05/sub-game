@@ -22,7 +22,7 @@ export function createOrbital({ scene, terrain, ocean, seabed }) {
       if (f?.k > 0) { // out of the ring, and then to the place it was sent to
         const c = Math.cos(ob.h), s = Math.sin(ob.h), left = Math.max(0, 1 - f.k * 2) ** 2; drop = { x: f.x + (c * EXIT[0] - s * EXIT[2]) * left, y: f.y + EXIT[1] * (1 - f.k), z: f.z + (s * EXIT[0] + c * EXIT[2]) * left, k: f.k };
       }
-      view.update(dt, time, camera, under, { ship: wreck ? null : { x: ob.x, y: ORBITAL.high, z: ob.z, h: ob.h }, sheets: wreck ? [] : sheetsAt(pass, now), blind: out && !wreck ? { at: out.at, s: now - out.at, left: out.to - now } : null, drop, blaze, shots, wreck }, detail);
+      view.update(dt, time, camera, under, { ship: wreck ? null : { x: ob.x, y: ORBITAL.high, z: ob.z, h: ob.h }, sheets: wreck ? [] : sheetsAt(pass, now), jz: ob.jz, blind: out && !wreck ? { at: out.at, s: now - out.at, left: out.to - now } : null, drop, blaze, shots, wreck }, detail);
     },
     strike(x, y, z) { if (y < 1) startTide(x, z, ORBITAL.wave); view.strikeAt(x, y, z); },
     crash(x, z) { startTide(x, z, ORBITAL.wave * ORBITAL.crash); }, // the view sets off the blast of the wreck itself

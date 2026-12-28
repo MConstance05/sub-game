@@ -245,7 +245,7 @@ function moveHellfire(g, m, dt) {
 
 export function down(g, q, by, why) {
   if (q.state === 'fall' || q.dead) return;
-  if (q.home) q.home.hawk.lost = true; leaveStick(g, q, 'down');
+  if (q.home?.hawk) q.home.hawk.lost = true; leaveStick(g, q, 'down');
   q.state = 'fall'; q.t = 0; q.vy = q.kind === 'heli' ? 2 : 0; q.cable = 0; q.spin = (g.random() < 0.5 ? -1 : 1) * (q.kind === 'heli' ? 4 : 0.7);
   g.emit({ e: 'airDown', k: q.kind, own: q.owner, by: by ?? null, why, x: r0(q.x), y: r0(q.y), z: r0(q.z) });
 }
@@ -349,8 +349,8 @@ export function moveAir(g, dt) {
   }
   g.buoys = g.buoys.filter((b) => !b.dead);
   for (const q of g.aircraft) {
-    if (q.home && q.state !== 'fall' && (q.home.lost || padHit(q.home))) noPad(g, q); if (q.dead) continue;
-    if (q.state !== 'go' && q.state !== 'fall' && !q.home && !g.subs.get(q.owner)?.alive) { leaveStick(g, q); q.state = 'go'; }
+    if (q.home?.hawk && q.state !== 'fall' && (q.home.lost || padHit(q.home))) noPad(g, q); if (q.dead) continue;
+    if (q.state !== 'go' && q.state !== 'fall' && !q.home && !q.orphan && !g.subs.get(q.owner)?.alive) { leaveStick(g, q); q.state = 'go'; }
     if (q.state === 'fall') fall(g, q, dt); else if (q.kind === 'plane') movePlane(g, q, dt); else if (q.kind === 'jet') moveJet(g, q, dt); else moveHeli(g, q, dt);
   }
   doorGuns(g, dt); moveJets(g, dt);

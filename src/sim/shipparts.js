@@ -21,7 +21,7 @@ function harm(q, i, much, least = 0) {
 // Something has gone off at `p`, in the ship's own directions, and tore a hole `hole` metres wide
 export function hurtParts(g, q, p, kind, hole, fire) {
   const { parts: PARTS, pieces: PIECES, wound: WOUND } = build(q), [much, reach] = WOUND[kind] ?? [0, 1]; q.struck = g.time;
-  PARTS.forEach((o, i) => { const d = off(o, p); if (d < reach) harm(q, i, much * (1 - d / reach), q.parts[i] > 0.7 ? 0.1 : 0); }); // one hit alone never finishes off a part that was sound
+  PARTS.forEach((o, i) => { const d = off(o, p); if (d < reach) harm(q, i, much * (1 - d / reach), q.parts[i] > 0.7 || kind === 'cook' ? 0.1 : 0); }); // one hit alone never finishes off a part that was sound, and neither do fuel and weapons that burn on board
   for (const [id, x, y, z, r, part] of PIECES) if (!part && Math.hypot(p.x - x, p.y - y, p.z - z) < hole * 0.95 + r) tear(q, id);
   if (fire > 0 && p.y > 1) light(q, p.x, p.y, p.z, fire);
 }

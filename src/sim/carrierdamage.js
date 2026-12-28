@@ -78,7 +78,7 @@ function magazine(g, q, s) {
     for (const k of [1, 2]) q.leaks[k] += M.leak; q.hull = Math.max(0, q.hull - M.harm); if (q.hull <= 0) { q.cut ??= z; doom(g, q); } return; }
   if (q.blown || q.drowned) return;
   if (h <= 0) { q.blows = g.time + among(g, M.fuse); g.emit({ e: 'shipFuse', i: q.id, ...out(g, q, x, DECK, z) }); return; }
-  q.drown = h < 0.6 ? (q.drown ?? 0) + s : 0; if (q.drown > M.drown) { q.drowned = true; q.holds[1] = Math.min(1, q.holds[1] + 0.12); }
+  if (h < 0.6 || q.drown) q.drown = (q.drown ?? 0) + s; if (q.drown > M.drown) { q.drowned = true; q.holds[1] = Math.min(1, q.holds[1] + 0.12); }
 }
 
 // ---- every step -----------------------------------------------------------------------
@@ -105,13 +105,13 @@ const holed = (q) => SPOTS.filter((s) => { const part = s.z < -60 ? 'deck1' : s.
 function sinking(g, q, dt) {
   if (!q.left_) {
     q.left_ = true; q.blows = 0; q.jam = null; for (const o of onBoard(q)) { o.dead = true; lose(o.w); } for (const w of q.wing) if (w.at !== 'air') lose(w);
-    for (const o of g.aircraft) if (o.home === q && o.kind === 'heli' && !o.dead && o.state !== 'fall') q.orphans = [...(q.orphans ?? []), o];
+    for (const o of g.aircraft) if (o.home === q && o.kind === 'heli' && !o.dead && o.state !== 'fall') { q.orphans = [...(q.orphans ?? []), o]; o.home = null; o.orphan = true; if (['lift', 'land', 'home'].includes(o.state)) Object.assign(o, { state: 'move', power: 1, tx: o.x + 150, tz: o.z }); }
   }
-  if (q.orphans?.length) q.orphans = q.orphans.filter((o) => { if (o.dead || o.state === 'fall' || takeIn(g, q, o)) return false; if (o.left > 0) return true; down(g, o, null, 'fuel'); return false; });
+  if (q.orphans?.length) q.orphans = q.orphans.filter((o) => { if (o.dead || o.state === 'fall' || takeIn(g, q, o)) return false; if (o.left > 0) return true; if (o.wing) lose(o.wing); down(g, o, null, 'fuel'); return false; });
   if (q.y > -8 && (q.nextBang = (q.nextBang ?? 5) - dt) < 0) { q.nextBang = 4 + g.random() * 9; const [x, y, z] = C.pyre[Math.floor(g.random() * C.pyre.length)]; cookOff(g, q, { x: x + g.random() * 14 - 7, y, z: z + g.random() * 40 - 20 }); } // fuel and weapons go on burning until the sea closes over them
 }
 // An escort whose own helicopter is gone for good has an empty pad
 function takeIn(g, q, o) {
   const e = g.traffic.find((t) => t.war && !t.cls && !t.lost && t.hawk?.lost && !padHit(t) && g.sameSide(t.cid, o.owner) && !g.aircraft.some((a) => a.home === t)); if (!e) return false;
-  if (o.wing) { lose(o.wing); o.wing = null; } e.hawk.lost = false; e.hawk.wait = 0; Object.assign(o, { home: e, owner: e.cid, state: 'home', cable: 0 }); return true;
+  if (o.wing) { lose(o.wing); o.wing = null; } e.hawk.lost = false; e.hawk.wait = 0; Object.assign(o, { orphan: false, home: e, owner: e.cid, state: 'home', cable: 0 }); return true;
 }

@@ -170,7 +170,7 @@ export const CARRIER = {
   orbit: { direct: 220, core: 480, harm: [78, 62], beyond: 0.45 }, // an orbital missile that comes down within `direct` metres of its middle destroys it. From there to `core` it takes this much off the hull, falling from the first number to the second, and further out this share of what other ships suffer
   // What a hit does on board (carrierdamage.js). bite: [harm in the middle, metres it reaches] to aircraft standing there, out of 100. burn: seconds until a wreck is pushed over the side; cook: how often one goes off
   bite: { missile: [150, 17], bomb: [190, 23], hellfire: [95, 8], sdb: [95, 9], rocket: [70, 7], gun: [45, 5], cook: [95, 16], magazine: [200, 45] }, burn: 45, cook: 0.33,
-  magazine: { harm: 28, leak: 0.03, fuse: [2.5, 5], drown: 25 }, // wrecked, it blows up after `fuse` seconds. Hurt for `drown` seconds, the crew floods it: it can't blow up any more, but arming aircraft is slow from then on
+  magazine: { harm: 28, leak: 0.03, fuse: [2.5, 5], drown: 25 }, // wrecked, it blows up after `fuse` seconds. If it is only badly hurt, the crew has flooded it `drown` seconds later: it can't blow up any more, but arming aircraft is slow from then on
   level: { rate: 0.0005, most: 0.075, cost: 0.7 }, // flooding the other side against a list: how fast, how much of it the pumps can hold in all, and the water that takes
 };
 export const seaRoom = () => WORLD.battleRadius - 150; // whales turn back here

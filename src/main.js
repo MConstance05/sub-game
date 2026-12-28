@@ -29,6 +29,7 @@ import { createGuide } from './ui/guide.js';
 import { createJetFlight, eitherFlight, JETWHY } from './jetfly.js';
 import { KINDS as JETLOADS } from './sim/jetaim.js';
 import { jetEvent } from './jetnews.js';
+import { carrierEvent } from './carriernews.js';
 import { createJetBooms } from './jetboom.js';
 import { loading } from './ui/loading.js';
 import { Hud, esc, km } from './ui/hud.js';
@@ -578,6 +579,7 @@ function onEvent(e) {
   const fx = stage.effects;
   const mine = e.own === meId;
   if (jetEvent(e, mine, { stage, sound, hud, refuse, who, meId, bearingText, why: JETWHY, latest: interp.latest })) return; // jetnews.js
+  if (carrierEvent(e, mine, { stage, sound, hud, who })) return; // carriernews.js
   switch (e.e) {
     case 'boom': {
       if (e.k === 'deep') { // the flash and the push at once, the crash of the bubble falling in later
@@ -707,6 +709,7 @@ function onEvent(e) {
     case 'samFooled': hud.note(mine ? `The ${e.k === 'plane' ? 'radar plane' : 'helicopter'}'s flares drew your missile away` : `Flares worked. Your ${e.k === 'plane' ? 'radar plane' : 'helicopter'} dodged the missile`, 'ribbons', 4500, mine ? 'bad' : 'good'); break;
     case 'samMiss': hud.note('Surface-to-air missile missed', 'ribbons', 3500, 'bad'); break;
     case 'airDown': {
+      if (e.why === 'fuel' && e.k === 'heli') { hud.note('A helicopter ran out of fuel and came down in the sea', 'feed', 6000); break; }
       const what = e.k === 'heli' ? 'helicopter' : 'radar plane';
       if (mine) { sound.denied(); hud.note(`Your ${what} was shot down`, 'ribbons', 5000, 'bad'); } else if (e.by === meId) { sound.good(); hud.note(`${e.k === 'heli' ? 'Helicopter' : 'Radar plane'} shot down`, 'ribbons', 5000, 'good'); }
       hud.note(e.by ? `${who(e.by)} shot down ${e.own === meId ? 'your' : 'a'} ${what}` : `A ${what} was shot down`, 'feed', 8000); break;
