@@ -5,7 +5,7 @@
 import { SIZE as BIG, PARTS, PIECES } from './carrierplan.js';
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 89;
+export const PROTOCOL = 90;
 // The day and night cycle, a match option: how long it takes, and when the sun goes down in every round. It is up again just before a round of ten minutes ends
 export const DAY = { cycle: 1200, sunset: 75 };
 
@@ -101,6 +101,8 @@ export const MISSILE = {
   minRange: 350, maxRange: 3600, speed: 200, blast: 85, damage: 62, // two direct hits sink an undamaged boat
   // Fired at a spot, it looks for a boat by itself over the last `seek` metres, as far off as a Tomahawk would see it. It turns and tips by up to `turn` a second
   seek: 900, turn: 0.9,
+  // It goes no deeper than `full` metres. A boat down to there takes all of the blast, one further down less, and from `deepest` on nothing
+  full: 60, deepest: 80,
 };
 // The hypersonic missile, in the same hatches (hyper.js). Aimed ahead of its target and then never turned again. minRange: it needs that much room to
 // climb and tip over; there is no greatest range. push: how fast it gathers speed, top: the fastest it gets, about five times the speed of sound,
@@ -402,6 +404,7 @@ export const HELI = {
 };
 // A player at the stick of it. Speeds in m/s, heights in metres
 export const PILOT = {
+  decoy: 320, // while its captain is at the stick, a submarine drops a decoy at a torpedo that homes on it and is this near. Later, a decoy works less often
   ahead: 78, astern: 22, aside: 28, turn: 1.5, climb: 12, sink: 10, floor: 9, ceiling: 160, over: 48, // over: how high it stays above a ship
   aim: 0.7, // Hellfires leave towards a target this near to straight ahead
   dip: { speed: 6, high: 40 }, drop: { every: 2, far: 500, high: 90 }, // the sonar goes down, and a torpedo is let go, no higher than this
@@ -469,7 +472,7 @@ export const PRACTICE = {
   nuke: { from: 60, near: 620, far: 1300, slow: 16, clear: 480 }, // nuclear torpedoes: from when on, how far off and how slow their target has to be, and how far they stay from their own
   dodge: { chance: 0.55, from: 4.5, to: 2.5, hold: 5 }, // how often they throw a hard turn at a torpedo, how many seconds before it hits, and for how long
   // Missiles: they have to come up to launch, as you do, which gives them away
-  raid: { between: 25, near: 500, depth: 24, give: 45, scatter: 85, hyper: 0.4, tight: 45 }, // hyper: how often a missile attack from far enough off is with hypersonics, and tight: their scatter
+  raid: { reach: 70, between: 25, near: 500, depth: 24, give: 45, scatter: 85, hyper: 0.4, tight: 45 }, // reach: how deep a target may be for a cruise missile, hyper: how often a missile attack from far enough off is with hypersonics, and tight: their scatter
   duck: [0.8, 3], // how long before they turn away from a hypersonic missile
   antiDelay: [1.2, 3], antiRise: 100, // they take a moment to react to a missile, and only come up for it from this depth
   air: { from: 60, every: [90, 170], scatter: 220, shoots: 0.08 }, // when they start using radio buoys, how often, how far off they send the helicopter, and how readily they shoot at yours

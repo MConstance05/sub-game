@@ -75,12 +75,13 @@ test('what is sent stays small, and somebody who joins again gets all of it', ()
   assert.equal(new Filler().fill(new Slimmer().pack(o.g.snapshotFor('a'))).me.fy, o.heli().id);
 });
 test('two players over the wire: both see it flown, and one who drops out and comes back has it again only after asking', () => {
-  const conn = () => ({ open: true, busy: false, filler: new Filler(), send(m) { m = JSON.parse(JSON.stringify(m)); if (m.t === 's') this.state = this.filler.fill(m); }, close() {} }), room = new Room('TEST', () => {}), host = conn(), guest = conn();
+  const conn = () => ({ open: true, busy: false, filler: new Filler(), send(m) { m = JSON.parse(JSON.stringify(m)); (this.got ??= []).push(m); if (m.t === 's') this.state = this.filler.fill(m); }, close() {} }), room = new Room('TEST', () => {}), host = conn(), guest = conn();
   room.add(host, 'A'); room.add(guest, 'B'); const h = host.player, p = guest.player; room.handle(p, { t: 'ready', on: true, rev: room.rev }); room.handle(h, { t: 'start' }); clearInterval(room.timer); room.timer = 1; let c = guest, stick = { f: 0, s: 0, u: 0, h: 1 }, hold = true;
   const g = () => room.game, me = () => g().subs.get(p.id), run = (s) => { for (let i = 0; i < s * 30; i++) { me().y = me().orderY = -12; me().hull = g().subs.get(h.id).hull = 100; if (hold && i % 2) room.handle(p, { t: 'in', thr: 1, rud: 0, dive: 0, fly: stick }); room.step(1 / 30); if (i % 2) room.sendSnapshots(); } };
   while (g().time < 1) run(1); room.handle(p, { t: 'act', a: 'heli', x: me().x + 100, z: me().z }); const q = g().aircraft.find((o) => o.owner === p.id); Object.assign(q, { x: me().x + 40, z: me().z, y: 60, state: 'move' }); Object.assign(g().subs.get(h.id), { x: me().x + 500, z: me().z, y: -4, orderY: -4 });
   room.handle(h, { t: 'act', a: 'fly', on: true }); room.handle(h, { t: 'act', a: 'flyDip' }); assert.ok(!q.pilot, 'nobody can take another player\'s'); room.handle(p, { t: 'act', a: 'fly', on: true }); stick.u = 1; run(3);
   assert.equal(guest.state.me.fy, q.id); assert.ok(!host.state.me.fy); assert.deepEqual(guest.state, JSON.parse(JSON.stringify(g().snapshotFor(p.id)))); assert.ok(q.y > 80);
+  torpedo(g(), me(), h.id, 280); run(1); const told = (k) => k.got.some((m) => JSON.stringify(m).includes('crewDecoy')); assert.ok(g().decoys.some((d) => d.owner === p.id) && told(guest) && !told(host), 'the boat of a guest drops a decoy too, and only the guest is told'); g().torpedoes.length = 0;
   hold = false; room.disconnected(p, guest); clearTimeout(p.dropTimer); run(4); assert.ok(!q.pilot && q.state !== 'fly', 'the crew flies on');
   c = conn(); assert.equal(room.add(c, 'B', p.token), null); run(1); assert.ok(!c.state.me.fy); assert.ok(c.state.ac.some((o) => o.i === q.id && o.o)); hold = true; room.handle(p, { t: 'act', a: 'fly', on: true }); run(1); assert.equal(c.state.me.fy, q.id);
   room.stop(); for (const o of room.players) clearTimeout(o.dropTimer);
@@ -92,4 +93,23 @@ test('it never flies through the masts of a destroyer or a cargo ship, and gets 
     o.run(25, () => { Object.assign(s, { x: 0, z: 0, hdg: 0, v: 0, hull: 100 }); q.left = 60; if (Math.abs(q.z) < 60 && Math.abs(q.x) < 9) { over++; if (q.y < 43) bad++; } });
     assert.equal(bad, 0, `${war} ${h}`); assert.ok(over > 0, 'over it'); assert.ok(Math.hypot(q.x, q.z) > 200, 'and away');
   }
+});
+// A torpedo on its way to `s` from `far` metres off
+const torpedo = (g, s, own, far = 600, more = {}) => { const t = { id: g.nextId++, owner: own, x: s.x + far, y: s.y - 10, z: s.z, hdg: -Math.PI / 2, pitch: 0, v: 52, age: 5, run: 400, cmd: -Math.PI / 2, depthY: s.y, lock: s.id, mine: null, ship: null, spot: 0, to: null, slope: null, target: s.id, decoy: null, fooledBy: new Set(), ...more }; g.torpedoes.push(t); return t; };
+test('while its captain flies, the boat drops decoys by itself at a torpedo that homes on it', () => {
+  const own = (o) => o.g.decoys.filter((d) => d.owner === 'a').length;
+  { const o = set(), left = o.a.decoys; o.fly(); o.run(0.2); const t = torpedo(o.g, o.a, 'b'); let at = null; o.run(8, () => { if (at === null && own(o)) at = Math.hypot(t.x - o.a.x, t.z - o.a.z); }); assert.ok(at > 200 && at < PILOT.decoy + 5, `${at}`);
+    const e = o.seen.filter((q) => q.e === 'crewDecoy'); assert.ok(e.length >= 1); assert.deepEqual([...e[0].to], ['a']); assert.equal(o.a.decoys, left - e.length); assert.equal(o.a.decoyUp < 2, true); }
+  { const o = set(); o.run(0.2); torpedo(o.g, o.a, 'b'); o.run(8); assert.equal(own(o), 0, 'not while the player is in the boat'); assert.ok(!o.has('crewDecoy')); }
+  { const o = set(); o.fly(); o.run(0.2); o.g.action('a', { a: 'fly', on: false }); torpedo(o.g, o.a, 'b'); o.run(8); assert.equal(own(o), 0, 'nor once they are back'); }
+});
+test('it wastes none: not from far off, not behind rock, not on a torpedo after someone else, and one at a time', () => {
+  const still = (o, t, s, f) => o.run(s, () => { Object.assign(t, { x: t.sx ??= t.x, z: t.sz ??= t.z, y: -20, target: t.keep ?? 'a', age: 5 }); f?.(); });
+  { const o = set(); o.fly(); o.run(0.2); still(o, torpedo(o.g, o.a, 'b', PILOT.decoy + 60), 3); assert.ok(!o.has('crewDecoy'), 'far off'); }
+  { const o = set({ terrain: { ...flat, lineBlocked: (x, y, z, X, Y) => y < 0 && Y < 0 } }); o.fly(); o.run(0.2); assert.ok(o.heli().pilot); still(o, torpedo(o.g, o.a, 'b', 250), 3); assert.ok(!o.has('crewDecoy'), 'behind rock'); }
+  { const o = set(); o.fly(); o.run(0.2); still(o, torpedo(o.g, o.a, 'a', 250, { keep: 'b' }), 3); assert.ok(!o.has('crewDecoy'), 'after someone else'); }
+  // It lets one go by and keeps coming: another follows, as soon as the tubes allow. One that has not had its chance is waited for
+  { const o = set(); o.fly(); o.run(0.2); const t = torpedo(o.g, o.a, 'b', 250); const n = () => o.seen.filter((q) => q.e === 'crewDecoy').length, all = (yes) => { for (const d of o.g.decoys) if (yes) t.fooledBy.add(d.id); else t.fooledBy.delete(d.id); };
+    let mode = false; const run = (s) => { for (let i = 0; i < s * 30; i++) { all(mode); Object.assign(t, { x: 250, z: 0, y: -22, target: 'a', decoy: null, dead: false, hdg: Math.PI / 2 }); o.run(1 / 30); } };
+    o.g.random = () => 0.999; run(0.2); assert.equal(n(), 1); mode = true; run(2); assert.equal(n(), 1, 'the next is not ready'); run(2); assert.equal(n(), 2); const c = o.a.decoys; o.a.decoys = 0; o.a.decoyLoad = 0; o.a.decoyCd = 0; o.a.decoyUp = 2; run(1); assert.equal(n(), 2, 'none left'); o.a.decoys = c; }
 });

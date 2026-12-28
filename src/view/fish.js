@@ -8,19 +8,22 @@ import { KINDS, createSchool, createSea, moveSchool } from './shoal.js';
 import file from '../assets/fish.glb?url';
 
 const { sin, cos, min, max, hypot, tan } = Math;
-// wave: how far the tail swings, how much of that the head does, how much the swing gathers at the tail, and how many waves the body holds. root: of the fin at the side
+// wave: how far the tail swings, how much of that the head does, how much the swing gathers at the tail, and how many waves the body holds. root: of the fin at the side.
+// fins: how much those row with the beat, and how much they tilt against each other in a turn. The shark holds them out like wings; its jaw and gills move as it breathes
 const SHAPE = {
   mackerel: { wave: [0.085, 0.16, 2.2, 6.2], root: [0.05, -0.002, -0.275] }, jack: { wave: [0.075, 0.12, 2.8, 5.6], root: [0.055, -0.022, -0.238] }, tuna: { wave: [0.07, 0.07, 4.2, 5.2], root: [0.086, -0.004, -0.215] },
-  swordfish: { wave: [0.07, 0.09, 3.6, 5.4], root: [0.03, -0.06, -0.06] }, shark: { wave: [0.08, 0.1, 2.7, 5.2], root: [0.08, -0.062, -0.188] },
+  swordfish: { wave: [0.07, 0.09, 3.6, 5.4], root: [0.04, -0.058, 0.014] }, shark: { wave: [0.082, 0.035, 2.9, 4.7], root: [0.074, -0.06, -0.135], fins: [0.02, 0.22] },
 };
 const MOST_OF = [0.2, 0.7, 2], ROOM = 200, NEAR = 90, MIDDLE = 14; // how many of a kind at once, and how many dots long one is on the screen when its better models take over
 const BEND = /* glsl */ `
-  attribute float aLimb, aFin; attribute vec4 aSwim; attribute vec4 aLook; uniform vec4 uWave; uniform vec3 uRoot; varying float vFin; varying vec2 vLook;
+  attribute float aLimb, aFin, aJaw; attribute vec4 aSwim; attribute vec4 aLook; uniform vec4 uWave; uniform vec3 uRoot; uniform vec2 uFins; varying float vFin; varying vec2 vLook;
   // aSwim: where the beat of its tail is, how hard it swims, how much it curves to starboard, how far the fins at its side are open. aLook: brightness, and how much it curves upwards
+  // aJaw: above 0 what hangs on the lower jaw, below 0 the flaps of the gills. Only the shark has it, for the others it is 0
   void bend(inout vec3 p, inout vec3 n) {
+    float breath = sin(aSwim.x * 0.5 + 1.0) * 0.5 + 0.5; p.y -= max(aJaw, 0.0) * max(0.0, -0.355 - p.z) * (0.045 * breath + 0.14 * max(0.0, aSwim.y - 0.95)); p.x += sign(p.x) * max(-aJaw, 0.0) * 0.0035 * breath;
     float w = abs(aLimb), s = p.z + 0.5; vFin = aFin; vLook = aLook.xy;
     if (w > 0.001) {
-      float e = sign(aLimb), k = min(w * 1.6, 1.0) * (1.0 - 0.3 * min(w * 1.6, 1.0)), a = e * (aSwim.w * 0.75 * k + 0.10 * w * sin(aSwim.x * 0.5)), b = e * (0.16 - aSwim.w * 0.35) * k; vec3 r = vec3(uRoot.x * e, uRoot.yz);
+      float e = sign(aLimb), k = min(w * 1.6, 1.0) * (1.0 - 0.3 * min(w * 1.6, 1.0)), a = e * (aSwim.w * 0.75 * k + uFins.x * w * sin(aSwim.x * 0.5)) - aSwim.z * uFins.y * w, b = e * (0.16 - aSwim.w * 0.35) * k; vec3 r = vec3(uRoot.x * e, uRoot.yz);
       mat2 A = mat2(cos(a), -sin(a), sin(a), cos(a)), B = mat2(cos(b), sin(b), -sin(b), cos(b)); p -= r; p.xy = A * p.xy; n.xy = A * n.xy; p.xz = B * p.xz; n.xz = B * n.xz; p += r; s = mix(s, r.z + 0.5, smoothstep(0.0, 0.2, w));
     }
     float z = s - 0.5, late = smoothstep(0.93, 1.02, s) * aFin * abs(p.y) * 5.0, q = clamp(s, 0.0, 1.2), at = uWave.w * q - aSwim.x - late, big = uWave.x * aSwim.y, g = uWave.y * (1.0 - q * 0.75) * (1.0 - q * 0.75) + (1.0 - uWave.y) * pow(q, uWave.z);
@@ -33,13 +36,13 @@ const BEND = /* glsl */ `
 let kit = null;
 export async function loadFish() {
   if (kit) return; const { scene } = await new GLTFLoader().loadAsync(file), all = {};
-  scene.traverse((o) => { if (!o.isMesh) return; const g = o.geometry, [, kind, lod] = o.name.match(/^([a-z]+)(\d)$/); g.setAttribute('aLimb', g.attributes._limb); g.setAttribute('aFin', g.attributes._fin); g.deleteAttribute('_limb'); g.deleteAttribute('_fin'); (all[kind] ??= { geo: [] }).geo[lod] = g; all[kind].paint = o.material; });
+  scene.traverse((o) => { if (!o.isMesh) return; const g = o.geometry, [, kind, lod] = o.name.match(/^([a-z]+)(\d)$/); g.setAttribute('aLimb', g.attributes._limb); g.setAttribute('aFin', g.attributes._fin); g.deleteAttribute('_limb'); g.deleteAttribute('_fin'); if (g.attributes._jaw) { g.setAttribute('aJaw', g.attributes._jaw); g.deleteAttribute('_jaw'); } (all[kind] ??= { geo: [] }).geo[lod] = g; all[kind].paint = o.material; });
   for (const q of Object.values(all)) for (const t of [q.paint.map, q.paint.normalMap, q.paint.roughnessMap]) { t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; }
   kit = all;
 }
 
 function skin(kind) {
-  const { paint } = kit[kind], mat = throughWater(new THREE.MeshStandardMaterial({ map: paint.map, normalMap: paint.normalMap, roughnessMap: paint.roughnessMap, metalnessMap: paint.metalnessMap, roughness: 1, metalness: 1 })), wet = mat.onBeforeCompile, own = { uWave: { value: new THREE.Vector4(...SHAPE[kind].wave) }, uRoot: { value: new THREE.Vector3(...SHAPE[kind].root) } };
+  const { paint } = kit[kind], mat = throughWater(new THREE.MeshStandardMaterial({ map: paint.map, normalMap: paint.normalMap, roughnessMap: paint.roughnessMap, metalnessMap: paint.metalnessMap, roughness: 1, metalness: 1 })), wet = mat.onBeforeCompile, own = { uWave: { value: new THREE.Vector4(...SHAPE[kind].wave) }, uRoot: { value: new THREE.Vector3(...SHAPE[kind].root) }, uFins: { value: new THREE.Vector2(...(SHAPE[kind].fins ?? [0.1, 0])) } };
   mat.onBeforeCompile = (s, r) => {
     wet(s, r); Object.assign(s.uniforms, own);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${BEND}`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal, laid = position; bend(laid, objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed = laid;');
