@@ -3,7 +3,7 @@
 // Subs, destroyers, helicopters and other jets can all shoot at it, and it has flares, a jammer and a missile warning.
 import { WINGCRAFT, JET, SAM, SUB, WORLD, ANTI, PRACTICE, HELI, clamp, wrapAngle, bearingTo } from './constants.js';
 import { enginePower, KINDS, ARMS, BOMBS, isBomb, dropAt, lead, offNose, fallTime } from './jetaim.js';
-import { linked, transmit, down, fromAir } from './air.js';
+import { linked, transmit, down, fromAir, over, withEnded, ends } from './air.js';
 import { leaveStick, flownBy, seesFrom } from './pilot.js';
 import { hitShip, shipAt, afloat, inShip, build } from './shipwreck.js';
 import { identify } from './traffic.js';
@@ -255,7 +255,7 @@ function moveSlug(g, b, dt) {
 // Rounds and fragments wear an aircraft down. A helicopter falls in the end. A jet loses its systems first and takes far more: it is lost when it is
 // worn out, when nobody can steer it any more, or when it comes down without engines
 export function hurt(g, o, harm, by, at = null, why = 'gun') {
-  const jet = o.kind === 'jet', was = o.hp ?? 100; o.hp = was - (harm * (jet && why === 'gun' ? J.wound.guns : 1) * 100) / J.hp[o.kind]; if (jet) { wound(g, o, ...(at ?? anywhere(g)), harm / J.gun.harm); o.hitBy = { by, why }; if (why !== 'gun') o.hp = Math.max(1, o.hp); }
+  const jet = o.kind === 'jet', was = o.hp ?? 100; o.ht = g.time; o.hp = was - (harm * (jet && why === 'gun' ? J.wound.guns : 1) * 100) / J.hp[o.kind]; if (jet) { wound(g, o, ...(at ?? anywhere(g)), harm / J.gun.harm); o.hitBy = { by, why }; if (why !== 'gun') o.hp = Math.max(1, o.hp); }
   if (!(g.time - (o.struck ?? -9) < 0.12)) { o.struck = g.time; g.emit({ e: 'jetHit', i: o.id, own: by, x: r1(o.x), y: r1(o.y), z: r1(o.z) }); }
   if (jet && o.hp > 0) { if (wild(o)) down(g, o, by, why); } else if (o.hp <= 0) { g.emit({ e: 'boom', k: 'intercept', x: r1(o.x), y: r1(o.y), z: r1(o.z), h: r3(o.hdg) }); down(g, o, by, why); }
 }
@@ -275,7 +275,7 @@ function moveShot(g, m, dt) {
   if (m.t > 0.25) { const x = o.x + vx * t, y = o.y + vy * t, z = o.z + vz * t, w = M.turn * dt; m.hdg = wrapAngle(m.hdg + clamp(wrapAngle(bearingTo(m.x, m.z, x, z) - m.hdg), -w, w)); m.pitch += clamp(Math.atan2(y - m.y, Math.hypot(x - m.x, z - m.z)) - m.pitch, -w, w); } else m.y -= 4 * dt;
   fly(m, dt); const near = far3(o, m);
   if (!m.flare && tricked(g, m, near)) return;
-  if (near < M.fuse + (m.v + (m.flare ? 0 : o.v)) * dt * 0.55) { m.dead = true; if (m.flare) { puff(g, m); return; } if (o.kind === 'jet') { burst(g, o, m.owner, 'jet', m.radar); return; } g.emit({ e: 'boom', k: 'intercept', x: r1(o.x), y: r1(o.y), z: r1(o.z), h: r3(o.hdg) }); down(g, m.target, m.owner, 'jet'); return; }
+  if (near < M.fuse + (m.v + (m.flare ? 0 : o.v)) * dt * 0.55) { m.dead = true; if (m.flare) { puff(g, m); return; } m.x = o.x; m.y = o.y; m.z = o.z; if (o.kind === 'jet') { burst(g, o, m.owner, 'jet', m.radar); return; } g.emit({ e: 'boom', k: 'intercept', x: r1(o.x), y: r1(o.y), z: r1(o.z), h: r3(o.hdg) }); down(g, m.target, m.owner, 'jet'); return; }
   if (m.t > M.life || g.terrain.heightAt(m.x, m.z) > m.y || m.y < 0) { m.dead = true; puff(g, m); g.emit({ e: 'jetMiss', w: m.w }, [m.owner]); }
 }
 const fly = (m, dt) => { const c = Math.cos(m.pitch), step = m.v * dt; m.x += Math.sin(m.hdg) * c * step; m.z -= Math.cos(m.hdg) * c * step; m.y += Math.sin(m.pitch) * step; };
@@ -376,7 +376,7 @@ export function moveJets(g, dt) {
   if (g.aircraft.some((q) => q.kind !== 'plane' && up(q))) for (const w of g.traffic) if (w.war && !w.cls) shipFires(g, w, dt);
   if (g.aircraft.some((q) => q.kind === 'jet' && up(q))) { for (const h of g.aircraft) if (h.kind === 'heli' && up(h) && h.state !== 'land' && h.state !== 'lift') doorGun(g, h, dt); }
   for (const b of g.slugs) moveSlug(g, b, dt); g.slugs = g.slugs.filter((b) => !b.dead);
-  for (const m of g.jetShots) if (!m.dead) moveShot(g, m, dt); g.jetShots = g.jetShots.filter((m) => !m.dead);
+  for (const m of g.jetShots) if (!m.dead) moveShot(g, m, dt); over(g, 'jetShots');
   for (const b of g.bombs) if (!b.dead) moveBomb(g, b, dt); g.bombs = g.bombs.filter((b) => !b.dead);
 }
 
@@ -404,5 +404,5 @@ export function jetMe(g, s) {
 }
 export function jetArms(g, id, all, me) {
   const seen = (m) => all || m.owner === id || g.mastUp(me) || far3(m, me) < ANTI.heard || fromAir(g, id, m, 2500) || m.target?.owner === id, put = (m, k) => ({ i: m.id, o: m.owner === id ? 1 : 0, w: k, x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch) });
-  return { jm: g.jetShots.filter(seen).map((m) => ({ ...put(m, ARMS.indexOf(m.w)), ...(m.sky && { sk: 1 }), ...(m.t < 0.25 && { c: 1 }) })), jb: g.bombs.filter(seen).map((b) => ({ ...put(b, BOMBS.indexOf(b.w)), ...(b.open && { op: 1 }), ...(b.owner === id && { tx: r0(b.tx), tz: r0(b.tz) }) })) };
+  return { jm: withEnded(g, 'jetShots').filter(seen).map((m) => ({ ...put(m, ARMS.indexOf(m.w)), ...ends(m), ...(m.sky && { sk: 1 }), ...(m.t < 0.25 && { c: 1 }) })), jb: g.bombs.filter(seen).map((b) => ({ ...put(b, BOMBS.indexOf(b.w)), ...(b.open && { op: 1 }), ...(b.owner === id && { tx: r0(b.tx), tz: r0(b.tz) }) })) };
 }

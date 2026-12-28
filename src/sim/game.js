@@ -34,6 +34,7 @@ const r2 = (v) => Math.round(v * 100) / 100;
 // While it bursts out of the sea: its angle more exactly, and how fast that changes
 const leapOf = (s) => (s.leap ? { p: Math.round(s.pitch * 1e5) / 1e5, y: Math.round(s.y * 1e4) / 1e4, tip: Math.round(s.tip * 1e4) / 1e4 } : null);
 const r3 = (v) => Math.round(v * 1000) / 1000;
+const LATE = new Set(['jetClash', 'jetHit', 'jetHurt', 'jetWinged', 'airDown', 'crash']);
 const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
 
 // Where a weapon waits inside its torpedo tube
@@ -194,7 +195,8 @@ export class Game {
     }
   }
 
-  emit(ev, to = null) { this.events.push({ to: to ? new Set(to) : null, ev }); }
+  // What happens to aircraft says when (`due`): they are drawn a moment late, and it must be seen when they are drawn there
+  emit(ev, to = null) { if (LATE.has(ev.e) || (ev.e === 'boom' && (ev.k === 'intercept' || ev.k === 'puff')) || (ev.e === 'flyOff' && ev.why === 'down')) ev.due ??= r3(this.time); this.events.push({ to: to ? new Set(to) : null, ev }); }
   takeEvents() { const e = this.events; this.events = []; return e; }
 
   // ---- player input ------------------------------------------------------
