@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { WORLD } from '../src/sim/constants.js';
 import { MAPS, USUAL, cleanMap } from '../src/sim/maps.js';
+import { LAYOUTS } from '../src/sim/layouts.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { Game } from '../src/sim/game.js';
 import { Room } from '../src/sim/room.js';
@@ -105,4 +106,19 @@ test('the orbital ship covers most of every map in a round, and leaves more time
     assert.ok(done / sea > 0.6, `${map}: ${Math.round((100 * done) / sea)}%`);
   }
   assert.ok(MAPS.small.world.lull > 1);
+});
+
+for (const map of ['medium', 'large']) for (const layout of Object.keys(LAYOUTS)) test(`${layout}, ${map}: enemies begin far away, and come back far away`, () => {
+  terrain.use(map, layout); const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  for (let k = 1; k < 25; k++) {
+    const players = Array.from({ length: 1 + (k % 4) }, (_, i) => ({ id: `p${i}` })), targets = BOTS.slice(0, 1 + (k % 6)).map(([name, color, distance], i) => ({ id: `e${i}`, name, color, distance }));
+    const g = new Game({ players, terrain, random: seeded(k * 313), practice: true, targets, traffic: true, war: 1 }), subs = [...g.subs.values()], people = subs.filter((s) => !s.target), bots = subs.filter((s) => s.target);
+    for (const p of people) for (const b of bots) assert.ok(gap(p, b) >= WORLD.far, `${b.id} begins ${gap(p, b)} from one of ${people.length}`);
+    g.time = 60;
+    for (const s of [bots[0], people[0]]) {
+      s.alive = false; s.sunkFor = 99; g.respawnSunk(0.03); const now = g.subs.get(s.id); assert.ok(now.alive && g.openWater(now.x, now.z));
+      for (const o of g.subs.values()) if (!g.sameSide(o.id, s.id)) assert.ok(gap(o, now) >= WORLD.far * 0.95, `${s.id} comes back ${gap(o, now)} from ${o.id}`);
+      for (const q of g.traffic) if (q.kind === 'ship') assert.ok(gap(q, now) > 400);
+    }
+  }
 });

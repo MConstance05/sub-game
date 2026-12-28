@@ -14,6 +14,7 @@ import { warHears, warArms } from './warship.js';
 import { deckSeen } from './flightdeck.js';
 import { toBait, baitsSeen } from './guards.js';
 import { command, pickCaptain } from './captains.js';
+import { farPlace, turnBetween } from './starts.js';
 import { PODS, podAt, STERN, turned } from './pods.js';
 import { planIntercept, curveAt, flown } from './intercept.js';
 import { outAt, HOLD, openPort, waits, rises, portsOf, CRUISE, SILOS, COUNTERS, TUBES, SPLAY, DECOYS, MINEPORTS } from './ports.js';
@@ -81,7 +82,7 @@ export class Game {
     this.nextSweep = this.sweeps[0] ?? Infinity;
     this.over = null; this.traffic = []; this.sea = traffic; this.shells = []; this.buoys = []; this.aircraft = []; this.sams = []; this.chutes = []; this.fires = []; this.shields = []; this.baits = []; this.salvos = []; this.jetShots = []; this.bombs = []; this.slugs = [];
     const turn = random() * Math.PI * 2;
-    players.forEach((p, i) => this.spawn(p, turn + (i * Math.PI * 2) / players.length));
+    const allies = targets.length > 0 && !ffa; players.forEach((p, i) => this.spawn(p, turn + i * turnBetween(players.length, allies)));
     for (const t of targets) this.spawnTarget(t);
     if (traffic) startTraffic(this);
     this.orbital = null; if (orbital) startOrbital(this);
@@ -108,14 +109,16 @@ export class Game {
 
   spawn(p, angle) {
     let x = 0, z = 0, found = false; const others = this.time < 1 ? [...this.subs.values()].filter((s) => s.alive && s.id !== p.id) : [];
+    const foe = (s) => this.ffa || !this.targets.length || !!s.target, back = this.time < 1 || !WORLD.far ? null : farPlace(this, foe, true);
+    if (back) ({ x, z } = back); // it comes back, away from every enemy
     // Slide around the ring until there is deep, open water
-    for (let k = 0; k < 90; k++) {
+    for (let k = 0; k < 90 && !back; k++) {
       const a = angle + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.05;
       x = Math.sin(a) * WORLD.spawnRadius;
       z = -Math.cos(a) * WORLD.spawnRadius;
-      if (this.openWater(x, z) && others.every((s) => Math.hypot(s.x - x, s.z - z) > WORLD.spawnRadius * 0.7)) { found = true; break; }
+      if (this.openWater(x, z) && others.every((s) => Math.hypot(s.x - x, s.z - z) > Math.max(WORLD.spawnRadius * 0.7, foe(s) ? WORLD.far : 0))) { found = true; break; }
     }
-    if (!found) ({ x, z } = this.emptiest(others)); // where shallows or a large island take up that side
+    if (!found && !back) ({ x, z } = this.emptiest(others)); // where shallows or a large island take up that side
     this.stock(this.addSub(p.id, x, z, bearingTo(x, z, 0, 0), p.hyper, p.pod), p.racks);
   }
 
@@ -160,7 +163,8 @@ export class Game {
   spawnTarget(t) {
     const all = [...this.subs.values()], people = all.filter((s) => !s.target), me = people[0];
     let x = 0, z = 0, found = false;
-    if (people.length > 1) for (let k = 0; k < 300; k++) { // away from everyone
+    const far = WORLD.far && farPlace(this, (s) => this.ffa || !s.target, false);
+    if (far) { ({ x, z } = far); found = true; } else if (people.length > 1) for (let k = 0; k < 300; k++) { // away from everyone
       const a = this.random() * Math.PI * 2, d = Math.sqrt(this.random()) * (WORLD.battleRadius - 300), clear = (list, far) => list.every((s) => !s.alive || Math.hypot(s.x - x, s.z - z) > far - k * 3);
       x = Math.sin(a) * d; z = Math.cos(a) * d; if (this.openWater(x, z) && clear(people, 1200 * WORLD.apart) && clear(all, 500 * WORLD.apart)) { found = true; break; }
     } else for (let k = 0; k < 200; k++) { // ahead of the player if possible, then anywhere around them

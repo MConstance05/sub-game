@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FIRST, KINDS, WAITING, MOST, PAUSE, createSchool, createSea, moveSchool, startle } from '../src/view/shoal.js';
+import { FIRST, KINDS, MOST, PAUSE, createSchool, createSea, moveSchool, startle } from '../src/view/shoal.js';
 
 const { hypot, max, min, abs } = Math;
 const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -38,7 +38,7 @@ test('now and then some come by, close enough to see and not in the way; sharks 
     for (const s of sea.schools) { const d = hypot(s.x - world.x, s.y - world.y, s.z - world.z); if (!known.has(s)) { seen[s.kind] = (seen[s.kind] ?? 0) + 1; assert.ok(d > 100, 'none appears close by'); } known.set(s, min(known.get(s) ?? 1e9, d)); }
   }
   for (const d of known.values()) near.push(d); near.sort((a, b) => a - b); assert.ok(most <= MOST); assert.ok(near[near.length >> 1] < 60, `half come within ${near[near.length >> 1]} m`);
-  const all = known.size, share = (seen.shark ?? 0) / all; assert.ok(all > 90 && all < 300, `${all} in twelve hours`); assert.ok((share > 0) !== WAITING.has('shark') && share < 0.08, `${seen.shark} sharks of ${all}`); for (const kind of WAITING) assert.ok(!seen[kind], `${kind} is still being made`); assert.ok(PAUSE[0] >= 40 && FIRST[0] > 5);
+  const all = known.size, share = (seen.shark ?? 0) / all; assert.ok(all > 90 && all < 300, `${all} in twelve hours`); assert.ok(share > 0 && share < 0.08, `${seen.shark} sharks of ${all}`); assert.ok(PAUSE[0] >= 40 && FIRST[0] > 5);
   Object.values(KINDS).forEach((k, i) => { k.many = many[i]; }); assert.ok(busy / steps < 0.5, `some are in sight ${busy / steps} of the time`);
   if (process.env.SAY) console.log(seen, all, busy / steps, near.slice(0, 5), near[near.length >> 1], near.at(-1));
 });

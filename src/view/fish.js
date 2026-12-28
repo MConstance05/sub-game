@@ -11,7 +11,7 @@ const { sin, cos, min, max, hypot, tan } = Math;
 // wave: how far the tail swings, how much of that the head does, how much the swing gathers at the tail, and how many waves the body holds. root: of the fin at the side
 const SHAPE = {
   mackerel: { wave: [0.085, 0.16, 2.2, 6.2], root: [0.05, -0.002, -0.275] }, jack: { wave: [0.075, 0.12, 2.8, 5.6], root: [0.055, -0.022, -0.238] }, tuna: { wave: [0.07, 0.07, 4.2, 5.2], root: [0.086, -0.004, -0.215] },
-  swordfish: { wave: [0.07, 0.09, 3.6, 5.4], root: [0.03, -0.06, -0.06] }, shark: { wave: [0.085, 0.16, 2.1, 6], root: [0.078, -0.055, -0.165] },
+  swordfish: { wave: [0.07, 0.09, 3.6, 5.4], root: [0.03, -0.06, -0.06] }, shark: { wave: [0.08, 0.1, 2.7, 5.2], root: [0.08, -0.062, -0.188] },
 };
 const MOST_OF = [0.2, 0.7, 2], ROOM = 200, NEAR = 90, MIDDLE = 14; // how many of a kind at once, and how many dots long one is on the screen when its better models take over
 const BEND = /* glsl */ `
@@ -45,6 +45,7 @@ function skin(kind) {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${BEND}`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal, laid = position; bend(laid, objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed = laid;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFin; varying vec2 vLook;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= vLook.x;')
       .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
+        reflectedLight.directDiffuse *= texelRoughness.r; reflectedLight.directSpecular *= texelRoughness.r; reflectedLight.indirectDiffuse *= texelRoughness.r; reflectedLight.indirectSpecular *= texelRoughness.r; // no light finds its way into a mouth or a gill
         #if NUM_DIR_LIGHTS > 0
         { // a silver flank is a mirror for the water it faces: bright above, blue ahead, dark below, and a flash where it catches the sun. Less light comes from below. Light comes through a fin from behind
           float silver = metalnessFactor, low = transformDirectionByInverseViewMatrix(normal, viewMatrix).y; vec3 back = reflect(-normalize(vViewPosition), normal), day = directionalLights[0].color; float up = transformDirectionByInverseViewMatrix(back, viewMatrix).y, flash = pow(max(0.0, dot(back, directionalLights[0].direction)), 10.0);
