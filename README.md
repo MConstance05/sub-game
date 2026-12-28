@@ -69,7 +69,7 @@ Pick **Watch** instead of **Command a submarine**, in the room of a match with f
 | --- | --- |
 | W A S D, Space, C, Shift | Fly anywhere, over and under the water. The wheel sets how fast |
 | ← → | Follow the submarines, ships and aircraft, one after another. The wheel sets how far away you are |
-| Tab | See what one player sees: their view, their instruments and map, and only what they have found. ← and → go on to the next player. Tab again, or E, and the free camera is back where you left it |
+| Tab | See what one player sees: their view, their instruments and map, without the row of weapon buttons, and only what they have found. ← and → go on to the next player. Tab again, or E, and the free camera is back where you left it |
 | V | Follow a weapon: the newest first, then the next older one |
 | F or a click | Follow what is in the middle of the screen, or let it go |
 | M | Map. Click on something to follow it, or anywhere else to go there |
