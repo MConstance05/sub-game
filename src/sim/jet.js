@@ -255,7 +255,7 @@ function moveSlug(g, b, dt) {
 // Rounds and fragments wear an aircraft down. A helicopter falls in the end. A jet loses its systems first and takes far more: it is lost when it is
 // worn out, when nobody can steer it any more, or when it comes down without engines
 export function hurt(g, o, harm, by, at = null, why = 'gun') {
-  const jet = o.kind === 'jet', was = o.hp ?? 100; o.ht = g.time; o.hp = was - (harm * (jet && why === 'gun' ? J.wound.guns : 1) * 100) / J.hp[o.kind]; if (jet) { wound(g, o, ...(at ?? anywhere(g)), harm / J.gun.harm); o.hitBy = { by, why }; if (why !== 'gun') o.hp = Math.max(1, o.hp); }
+  const jet = o.kind === 'jet', was = o.hp ?? 100; o.ht = g.time; const share = (harm * (jet && why === 'gun' ? J.wound.guns : 1) * 100) / J.hp[o.kind]; o.hp = was - share; if (jet) { wound(g, o, ...(at ?? anywhere(g)), harm / J.gun.harm, share, why); o.hitBy = { by, why }; if (why !== 'gun') o.hp = Math.max(1, o.hp); }
   if (!(g.time - (o.struck ?? -9) < 0.12)) { o.struck = g.time; g.emit({ e: 'jetHit', i: o.id, own: by, x: r1(o.x), y: r1(o.y), z: r1(o.z) }); }
   if (jet && o.hp > 0) { if (wild(o)) down(g, o, by, why); } else if (o.hp <= 0) { g.emit({ e: 'boom', k: 'intercept', x: r1(o.x), y: r1(o.y), z: r1(o.z), h: r3(o.hdg) }); down(g, o, by, why); }
 }

@@ -9,6 +9,7 @@ import { waveHeight } from './water.js';
 import { createLamps, tipsOfModel, flyingLamps } from './lamps.js';
 import { shine } from './nearlight.js';
 import { onShip, wheels } from './deckops.js';
+import { worn } from './jetwounds.js';
 import { createJetArm, hangJetArm, jetArmsWarm, ARM } from './jetarms.js';
 
 const j = (k) => (Math.random() - 0.5) * k, rand = (a, b) => a + Math.random() * (b - a), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), LIT = new THREE.Color(0.8, 0.83, 0.9), SHADE = new THREE.Color(0.42, 0.5, 0.62);
@@ -26,7 +27,7 @@ function create() {
 // One with everything showing, for the warm-up
 export function jetsWarm() {
   const a = jetReady() ? [create()] : []; for (const g of a) g.userData.view.set({ thr: 1, fire: 1, load: 1, cone: 1, bays: 1, side: 1, stores: { kind: 'air', left: 4, heat: 2 } }, 10);
-  if (jetReady()) { const g = create(); g.userData.view.set({ thr: 1, lost: 1, holes: [1, 0, 0, 0] }, 10); a.push(g); } // and one that has been hit
+  if (jetReady()) { const g = create(); g.userData.view.set({ thr: 1, lost: 1, scars: '666666660000000' }, 10); a.push(g); } // and one that has been hit
   return [...a, ...jetArmsWarm()];
 }
 
@@ -55,6 +56,20 @@ export function jetMach(stage, e) {
   if (o) stage.shocks.leave([m.x - d[0] * 3, m.y - d[1] * 3, m.z - d[2] * 3], d, m.h, m.p, 7.5, JET.mach); stage.shocks.strike(m.x, m.y, m.z, 0.9);
 }
 
+// What comes out of a jet that has been hit: smoke from its worst holes, thin at first and then thick and black, fire in the end, fuel out of a tank, and
+// soot out of an engine that is about to stop
+function suffers(stage, o, q, d, dt, far, dark) {
+  const u = o.userData, fx = stage.effects, bad = worn(q.sc), S = (u.sores ??= [{}, {}, {}, {}, {}]), at = u.view.sores; o.updateMatrixWorld();
+  const smoke = (n, p, kind, k, back = 0.6) => { v1.set(p[0], p[1], p[2] + back).applyMatrix4(o.matrixWorld); stage.plumes.lay(S[n], v1.x, v1.y, v1.z, ...d, kind, k); };
+  if (bad > 0.3 && at[0]) smoke(0, at[0], bad > 0.7 ? 'ablaze' : 'singed', bad > 0.7 ? 1 : ramp(0.25, 0.6, bad)); if (bad > 0.55 && at[1]) smoke(1, at[1], 'singed', ramp(0.45, 0.8, bad));
+  if (+q.sc[14] || bad > 0.62) smoke(2, [q.i % 2 ? 2.7 : -2.7, -0.02, 5.4], 'fuel', 0.9, 0);
+  for (const i of [0, 1]) if (+q.sc[12 + i] === 2) { const p = u.view.point[i ? 'nozzleR' : 'nozzleL'].position; smoke(3 + i, [p.x, p.y, p.z], 'singed', 0.55 + 0.45 * Math.sin(stage.time * 5 + i * 2)); }
+  if (bad < 0.74 || far > 1500) return; const hot = ramp(0.7, 0.95, bad); // it burns: tongues that start at the edge of the hole and are drawn out by the wind
+  for (const [n, p] of at.entries()) { if (n > (bad > 0.84 ? 1 : 0)) break; v1.set(p[0], p[1] + 0.06, p[2]).applyMatrix4(o.matrixWorld); const { x, y, z } = v1, big = 0.6 + p[3] * 0.7;
+    for (let k = dt * 95 * hot; Math.random() < k; k--) { const b = Math.random() ** 1.5 * 0.018 * q.v, w = 0.35 * p[3]; fx.emit('fire', x - d[0] * b + j(w), y - d[1] * b + j(w * 0.4) + 0.05, z - d[2] * b + j(w), d[0] * q.v * 0.86 + j(3), d[1] * q.v * 0.86 + j(3), d[2] * q.v * 0.86 + j(3), rand(0.35, 0.8) * big, rand(0.10, 0.24), 1.3, 0.9); }
+    if (!n) shine(x, y + 0.8, z, 0xff8a3a, 16, (0.35 + 0.65 * dark) * hot * (0.7 + 0.5 * Math.random())); }
+}
+
 export function drawJet(stage, q, dt, seen) {
   const o = stage.place('A' + q.i, create, q, seen), u = o.userData, fx = stage.effects, cam = stage.camera.position, d = heading(q); o.visible = cam.y > -20 || q.y < 60; onShip(stage, o, q); if (u.view) wheels(o, q, dt);
   if (!u.view) return; const was = (u.was ??= { r: q.r, p: q.p }), far = cam.distanceTo(o.position), rate = dt > 0 ? 1 / dt : 0;
@@ -63,7 +78,7 @@ export function drawJet(stage, q, dt, seen) {
   // What the pilot asks of the control surfaces and nozzles. A little of how it really moves is mixed in, as that is smoother than the steps the snapshot comes in
   const [cp, cr, cy] = q.cs ?? [clamp(nod + q.pl * 0.35, -1, 1), roll, 0], [nl, nr] = q.nz ?? [cp, cp], mach = q.v / JET.mach, damp = 1 - 0.55 * ramp(250, 1000, q.y);
   pieces(stage, o, q, d);
-  u.view.set({ thr: q.fa ? 0 : q.th ?? 0.6, fire: q.fa ? 0 : q.bu * (0.35 + 0.65 * enginePower(q.y)), vecL: q.fa ? 0 : nl, vecR: q.fa ? 0 : nr, brake: q.ab ?? 0, dead: q.fa ? 3 : q.ed ?? 0, lost: q.lo ?? 0, torn: q.wo ?? 0, holes: q.ho, cone: q.fa ? 0 : ramp(0.915, 0.985, mach) * (1 - ramp(1.0, 1.045, mach)) * damp,
+  u.view.set({ thr: q.fa ? 0 : q.th ?? 0.6, fire: q.fa ? 0 : q.bu * (0.35 + 0.65 * enginePower(q.y)), vecL: q.fa ? 0 : nl, vecR: q.fa ? 0 : nr, brake: q.ab ?? 0, dead: q.fa ? 3 : q.ed ?? 0, lost: q.lo ?? 0, torn: q.wo ?? 0, holes: q.ho, scars: q.sc, id: q.i, cone: q.fa ? 0 : ramp(0.915, 0.985, mach) * (1 - ramp(1.0, 1.045, mach)) * damp,
     bays: q.do === 1 ? 1 : 0, side: q.do === 2 ? 1 : 0, pitch: clamp(cp * 0.85 + nod * 0.3, -1, 1), roll: q.fa ? 0.6 : clamp(cr * 0.8 + roll * 0.3, -1, 1), yaw: q.fa ? 0.3 : cy, load: wet, loadL: wing(1), loadR: wing(-1), night: dark, ...(q.ld !== undefined && { stores: { kind: KINDS[q.ld], left: q.mw, heat: q.hm } }) }, dt);
   u.view.details.visible = far < 380; u.lamps.visible = !q.fa && !q.lo && !q.ed && !q.wo; // hurt, it goes dark
   if (!q.fa && q.bu > 0.25 && q.y < 160) shine(q.x - d[0] * 11, q.y - d[1] * 11, q.z - d[2] * 11, 0xff9a50, 34, 1.3 * q.bu * (0.85 + 0.3 * Math.random())); // its flames light the deck and the sea under it
@@ -80,7 +95,7 @@ export function drawJet(stage, q, dt, seen) {
     const k = rand(12, 60), s = Math.random() < 0.5 ? -1 : 1, off = s * (2 + k * 0.32) + j(3), x = q.x - d[0] * k - d[2] * off, z = q.z - d[2] * k + d[0] * off; if (stage.terrain.heightAt(x, z) > 0) continue; const wet_ = Math.random() < 0.6;
     fx.emit(wet_ ? 'spray' : 'mist', x, waveHeight(x, z, stage.time) + 0.6, z, d[0] * 26 - d[2] * s * 9, rand(4, 15), d[2] * 26 + d[0] * s * 9, wet_ ? rand(0.8, 2.2) : rand(2.6, 5.5), rand(0.8, 1.9), 1.7, wet_ ? 0.65 : 0.42);
   }
-  if (q.mh && !q.ed) { if (!u.hurt) u.hurt = {}; stage.plumes.lay(u.hurt, q.x - d[0] * 7, q.y - d[1] * 7, q.z - d[2] * 7, ...d, 'wreck', 0.7); } // it has been hit
+  if (q.sc) suffers(stage, o, q, d, dt, far, dark);
   // Thin white threads off the wing tips while it turns hard
   if (far < 1800) { o.updateMatrixWorld(); for (const [i, name] of ['tipL', 'tipR'].entries()) { const k = clamp((wing(i ? -1 : 1) - 0.4) / 0.45, 0, 1), p = u.view.point[name], t = u.tips[i]; if (p && k > 0.05) { p.getWorldPosition(v1); stage.plumes.lay(t, v1.x, v1.y, v1.z, ...d, 'tip', k); } else if (t.plume) stage.plumes.stop(t); } }
   if (q.gu) { // a stream of tracer from beside the cockpit

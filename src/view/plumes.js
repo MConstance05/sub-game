@@ -24,6 +24,7 @@ export const SMOKE = {
   sting: { from: 0.14, wide: 0.6, life: 5, thick: 0.5, dark: 0, step: 5 },
   skimmer: { from: 0.26, wide: 1.25, life: 9, thick: 0.85, dark: 0.04, step: 5 }, // its anti-ship missile
   stricken: { from: 0.5, wide: 2.0, life: 7, thick: 0.95, dark: 0.55, step: 4 }, // a dead engine
+  singed: { from: 0.16, wide: 1.1, life: 4.5, thick: 0.55, dark: 0.45, step: 4 }, ablaze: { from: 0.42, wide: 2.4, life: 8, thick: 0.95, dark: 0.8, step: 4 }, fuel: { from: 0.05, wide: 0.55, life: 2.2, thick: 0.34, dark: 0, step: 6 }, // a jet that has been hit: a hole that smokes, one that burns, and fuel that runs out
   tip: { from: 0.05, wide: 0.16, life: 1.5, thick: 0.4, dark: 0, step: 7 }, // vapour off the tips of its wings
   burnt: { from: 0.9, wide: 3, life: 9, thick: 0.85, dark: 0.85, step: 4 }, // an aircraft going down
   asroc: { from: 0.8, wide: 2.8, life: 14, thick: 0.95, dark: 0.12, step: 5 },

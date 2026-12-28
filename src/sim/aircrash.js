@@ -59,11 +59,11 @@ function loseWing(g, q, side) { tearWing(q, side); down(g, q, null, 'crash'); q.
 // One of the two after a clip. `parts`: where it was touched, by part. `by`: which parts of the other did it
 function hurtBy(g, q, parts, other) {
   const body = parts.get('body'), wing = parts.get('wing'), tail = parts.get('tail'), r = g.random; if (q.kind === 'heli') { blown(g, q); return; }
-  const cost = body ? C.body : C.clip; q.hp = (q.hp ?? 100) - (cost[0] + r() * (cost[1] - cost[0])) * (q.kind === 'plane' ? 1.3 : 1);
+  const cost = body ? C.body : C.clip, share = (cost[0] + r() * (cost[1] - cost[0])) * (q.kind === 'plane' ? 1.3 : 1); q.hp = (q.hp ?? 100) - share;
   if (q.kind === 'plane') { if (q.hp <= 0) blown(g, q); return; }
   if (q.hp <= 0) { blown(g, q); return; }
   if (wing && !body) { const deep = clamp((6.9 - Math.abs(wing[0])) / 3.6, 0, 1); if (r() < C.tear[0] + (C.tear[1] - C.tear[0]) * deep * (other.kind === 'jet' ? 1 : 1.3)) { loseWing(g, q, wing[0] > 0 ? 1 : 0); return; } }
-  q.hitBy = { by: null, why: 'crash' }; for (const p of [body, wing, tail]) if (p) for (let i = 0; i < 2; i++) wound(g, q, p[0], p[2], C.much); // it flies on, knocked aside
+  q.hitBy = { by: null, why: 'crash' }; for (const p of [body, wing, tail]) if (p) for (let i = 0; i < 2; i++) wound(g, q, p[0], p[2], C.much, share / 2 / [body, wing, tail].filter(Boolean).length, 'crash'); // it flies on, knocked aside
   const side = Math.sign((body ?? wing ?? tail)[0]) || 1; q.roll = clamp(q.roll + side * 0.5, -1.45, 1.45); q.hdg = wrapAngle(q.hdg + side * 0.06); q.v *= 0.93;
 }
 function clash(g, a, b, hit) {
