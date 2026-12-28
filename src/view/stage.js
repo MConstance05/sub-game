@@ -263,8 +263,8 @@ export class Stage {
   fireOn(o, key, q, k, wide, at, tall = 1) {
     const far = Math.hypot(o.position.x - this.camera.position.x, o.position.z - this.camera.position.z), speed = q.lo ? 0 : q.v ?? 0, v = (this.tmp12 ??= new THREE.Vector3()), f = footing(o, key, at, wide, q, this.time), p = new THREE.Vector3();
     const put = (h, s) => { if (!stand(o, h, v, s.n) || v.y < waveHeight(v.x, v.z, this.time) + 0.15) return false; s.x = v.x; s.y = v.y; s.z = v.z; return true; };
-    this.blaze.burn(key, { k, wide, far, tall, over: (f.ring ?? 0) * 0.55, v: [Math.sin(q.h) * speed, -Math.cos(q.h) * speed], dark: 0.55 + 0.45 * Math.min(1, k * 1.5),
-      foot: (s) => { const h = step(o, f, wide); s.n = new THREE.Vector3(); if (!h || !put(h, s) || s.n.y < -0.35) return false; s.d = h.d; s.at = (l) => { if (!put(h, l)) l.t = 99; }; return true; },
+    this.blaze.burn(key, { k, wide, far, tall, over: (f.ring ?? 0) * 0.55, struck: f.struck ?? 0, v: [Math.sin(q.h) * speed, -Math.cos(q.h) * speed], dark: 0.55 + 0.45 * Math.min(1, k * 1.5),
+      foot: (s, heart) => { const h = step(o, f, wide, heart); s.n = new THREE.Vector3(); if (!h || !put(h, s) || s.n.y < -0.35) return false; s.core = f.core; s.at = (l) => { if (!put(h, l)) l.t = 99; }; return true; },
       spot: (s) => { const h = step(o, f, wide); if (!h || !stand(o, h, v)) return false; p.copy(v); if (stand(o, f.seat, v)) p.lerp(v, Math.random() * 0.6); if (h.rim) p.lerp(v.copy(at).applyMatrix4((o.userData.partAt?.(at.z) ?? o).matrixWorld), Math.random() * 0.7); if (p.y < 0.4) return false; s.x = p.x; s.y = p.y; s.z = p.z; return true; } });
   }
   // Fires on the destroyer, each as big as the host says, and thin smoke and sparks from parts that are hurt but not burning

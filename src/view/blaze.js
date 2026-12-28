@@ -26,7 +26,7 @@ const vertexShader = /* glsl */ `
     } else { // it stands on its foot, and leans over. From straight above one sees it as a lump, never as a line
       vec3 a = (viewMatrix * vec4(aLean.xyz, 0.0)).xyz; float flat_ = length(a.xy); vec2 along = normalize(a.xy + vec2(0.0, 0.25 * (1.0 - flat_))) * mix(0.55, 1.0, flat_), side = normalize(vec2(along.y, -along.x)); float k = position.y * 0.5 + 0.5;
       mv.xy += side * position.x * size * aLean.w + along * (k * 2.0 - 0.19) * size; mv.z += a.z * k * size; // where it is seen is where it stands; only its depth is a little nearer, so that the steel does not cut it
-      nearer = min(0.5 + size * 0.3, vD * 0.3); vUv = vec2(position.x * (fract(aMore.w * 7.0) > 0.5 ? 0.5 : -0.5) + 0.5, k); vSun = vUp = vec3(0.0); vHow.w *= smoothstep(0.4, 1.8, vD / size);
+      nearer = min(0.5 + size * 0.7, vD * 0.3); vUv = vec2(position.x * (fract(aMore.w * 7.0) > 0.5 ? 0.5 : -0.5) + 0.5, k); vSun = vUp = vec3(0.0); vHow.w *= smoothstep(0.4, 1.8, vD / size);
     }
     gl_Position = vHow.w > 0.003 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); if (nearer > 0.0 && vHow.w > 0.003) { vec4 c = projectionMatrix * vec4(0.0, 0.0, min(mv.z + nearer, -0.2), 1.0); gl_Position.z = c.z / c.w * gl_Position.w; }
   }`;
@@ -66,29 +66,41 @@ export async function createBlaze(scene) {
     if (count > MOST - 20) return; count++; const pace = up(24, 34), from = Math.random() * Math.max(1, 62 - pace * life); list.push({ x, y, z, at, high, wide, life, heat, vx, vy, vz, lx: lean ? lean[0] : 0, lz: lean ? lean[1] : 0, t: 0, from, pace, row: Math.random() < 0.5 ? 9 : 10, own: Math.random(), dir });
   }
 
-  // Something burns. how: spot(o) puts a place on it for smoke, in the world, into o.x, o.y, o.z (and may refuse with false); foot(o) one on its surface for a flame, which way that faces (o.n), and how far out it is (o.d, 0 to 1); k: 0 to 1; wide: metres across, half; v: its speed, [x, z];
+  // Something burns. how: spot(o) puts a place on it for smoke, in the world, into o.x, o.y, o.z (and may refuse with false); foot(o) one on its surface for a flame, which way that faces (o.n), and how near to the heart of the fire (o.core, 1 to 0), at the heart itself if asked for; struck: a count that goes up when it is hit again; k: 0 to 1; wide: metres across, half; v: its speed, [x, z];
   // far: metres to the camera; dark: colour of its smoke; tall: how high its flames get for its width; over: metres its flames are spread over, if that is more than wide, as round a hole
   function burn(key, how) {
     let f = fires.get(key); if (!f) fires.set(key, (f = { licks: [], soot: 0, seed: Math.random() * 90, x: 0, y: -99, z: 0, n: 0 })); f.seen = clock; f.how = how; return f;
   }
+  function tongue(f, o, high, wide, life, lean, heat) { // the wind does not blow it into a wall
+    const wall = o.n.y < 0.5 ? 3 : 0, into = Math.min(0, lean[0] * o.n.x + lean[1] * o.n.z), was = list.length; lick({ ...o, high, wide, life, lean: [lean[0] + o.n.x * (wall - into), lean[1] + o.n.z * (wall - into)], heat });
+    if (list.length === was) return false; const l = list[was]; if (!f.lit) l.t = Math.random() * l.life; f.licks.push(l); return true;
+  }
   function tend(f, dt) {
-    const { k, wide, v = [0, 0], far = 0, dark = 1, tall = 1, spot, foot, over = 0, thick = 1 } = f.how, s = f.seed, t = clock; if (!(k > 0)) return;
+    const { k, wide, v = [0, 0], far = 0, dark = 1, tall = 1, spot, foot, over = 0, struck = 0, thick = 1 } = f.how, s = f.seed, t = clock; if (!(k > 0)) return;
     // No fire is the same from one moment to the next: it breathes, dies down, and flares up when it finds something new
     f.flare = Math.max(0, (f.flare ?? 0) - dt * 0.7); if (Math.random() < dt * 0.11) f.flare = up(0.4, 1); const live = k * (0.80 + 0.16 * Math.sin(t * 0.43 + s) + 0.12 * Math.sin(t * 1.27 + s * 2) + 0.45 * f.flare); f.live = live;
+    // A great flame, when something heavy has just caught or fuel gets into it, and now and then in a big fire. In some seconds it has burnt off, and what clings to the steel is left
+    const fresh = k - (f.calm ?? 0) > 0.22, hit = struck > (f.struck ?? struck); f.struck = struck; f.calm = fresh ? k : (f.calm ?? 0) + (k - (f.calm ?? 0)) * Math.min(1, dt * 0.3);
+    if (fresh || hit) f.great = Math.max(f.great ?? 0, Math.min(1, 0.25 + 0.75 * k) * up(0.75, 1)); else if (k > 0.45 && !(f.great > 0.05) && Math.random() < dt * 0.035 * k) f.great = k * up(0.45, 0.95);
+    f.great = Math.max(0, (f.great ?? 0) - dt * (0.07 + 0.10 * (f.great ?? 0))); const great = f.great ** 1.15;
     const g = gust(t), lean = [WIND[0] * g - v[0], WIND[1] * g - v[1]], want = Math.max(2, Math.round((9 + (15 + 7 * Math.min(8, Math.max(wide, over))) * k) * (0.55 + 0.45 * few) * (far > 1400 ? 0.5 : 1)));
     f.licks = f.licks.filter((l) => l.t < l.life); for (let n = want - f.licks.length; n > 0; n--) {
-      const o = {}; if (foot(o) === false) continue; const c = Math.random(), wall = o.n.y < 0.5, into = Math.min(0, lean[0] * o.n.x + lean[1] * o.n.z); // many low ones that lie along the steel, some taller, and few that stand high, near the middle. The wind does not blow them into a wall
-      const high = Math.max(1.1, tall * (0.9 + wide * 0.95) * (0.45 + 0.85 * live) * (c < 0.45 ? up(0.24, 0.42) : c < 0.82 ? up(0.42, 0.72) : up(0.7, 1.1) * (1 - 0.45 * o.d)) * (wall ? 0.75 : 1) * (far > 900 ? 1.25 : 1));
-      lick({ ...o, high, wide: c < 0.45 ? up(1.4, 2.3) : up(0.9, 1.5), life: up(0.6, 1.5), lean: [lean[0] - o.n.x * into + (wall ? o.n.x * 3 : 0), lean[1] - o.n.z * into + (wall ? o.n.z * 3 : 0)], heat: up(0.95, 1.3) }); const l = list[list.length - 1]; if (l.high) { if (!f.lit) l.t = Math.random() * l.life; f.licks.push(l); }
+      const o = {}; if (foot(o) === false) continue; const wall = o.n.y < 0.5, c = o.core; // tall and close together at the heart, where they join; low at the edge
+      const high = Math.max(0.8, tall * (0.9 + wide * 0.95) * (0.45 + 0.85 * live) * (0.26 + 0.86 * c ** 1.2) * up(0.6, 1.2) * (1 + great * c) * (wall ? 0.8 : 1) * (far > 900 ? 1.25 : 1));
+      tongue(f, o, high, up(1.25, 2.1) - 0.35 * c, up(0.7, 1.7), lean, up(0.9, 1.1) + 0.14 * c);
+    }
+    // The great flame: a few tall ones, one within the other, from the heart of the fire
+    f.tall = (f.tall ?? []).filter((l) => l.t < l.life); for (let n = Math.round((3 + 9 * great) * (0.6 + 0.4 * few)) * (great > 0.03) - f.tall.length; n > 0; n--) {
+      const o = {}; if (foot(o, true) === false) continue; const high = tall * (3 + wide * 3.7) * (0.25 + 0.85 * great) * (0.45 + 0.6 * o.core) * up(0.55, 1.1); if (tongue(f, o, high, up(0.9, 1.35), up(0.8, 1.7), lean, up(0.82, 1.02))) f.tall.push(f.licks.pop());
     }
     f.lit = true; const o = {}; if (spot(o) !== false) { f.x += (o.x - f.x) * (f.y < -90 ? 1 : 0.06); f.z += (o.z - f.z) * (f.y < -90 ? 1 : 0.06); f.y += (o.y - f.y) * (f.y < -90 ? 1 : 0.06); f.ok = clock; }
     if (clock - (f.ok ?? -9) > 0.5) return; const flick = 0.72 + 0.16 * Math.sin(t * 9.1 + s) + 0.12 * Math.sin(t * 15.7 + s * 3) * Math.sin(t * 5.3 + s);
-    shine(f.x + lean[0] * 0.12, f.y + 1.5 + wide * 0.6, f.z + lean[1] * 0.12, 0xff8c20, 16 + 9 * wide, (0.9 + 3.2 * live) * flick);
+    shine(f.x + lean[0] * 0.12, f.y + 1.5 + wide * 0.6, f.z + lean[1] * 0.12, 0xff8c20, 16 + 9 * wide, (0.9 + 3.2 * live + 4 * great) * flick);
     const flow = Math.hypot(lean[0], lean[1]) / (0.7 + 0.5 * wide); // so many that each one still touches the last
     f.soot += dt * Math.max(2.2 + 5.2 * k, Math.min(9, flow * 1.1)) * (0.5 + 0.5 * few) * thick * (count > MOST * 0.6 ? 0.45 : 1) * (far > 1600 ? 0.6 : 1);
     while (f.soot > 1) {
-      f.soot--; if (spot(o) === false) continue; const n = f.n++, rank = n % 4 === 0 ? 1 : n % 2 === 0 ? 0.6 : k > 0.7 ? 0.2 : 0.34, beat = 0.88 + 0.26 * Math.sin(t * 1.9 + s) + 0.26 * Math.sin(t * 0.62 + s * 2), size = (0.7 + 0.5 * wide) * (0.6 + 0.5 * live) * beat * up(0.6, 1.45), high = (0.9 + wide * 0.95) * (0.4 + 0.6 * live) * tall;
-      puff({ x: o.x + lean[0] * 0.055 * high, y: o.y + high * up(0.7, 1.15), z: o.z + lean[1] * 0.05 * high, vx: v[0] * 0.5 + r(1.5) + (o.ox ?? 0), vy: 0, vz: v[1] * 0.5 + r(1.5) + (o.oz ?? 0), size, life: (14 + 52 * k) * rank * up(0.8, 1.15), rise: (3.4 + 4.4 * live) * beat * up(0.74, 1.24), dark: dark * up(0.86, 1), glow: 0.9 * Math.min(1, 0.4 + live), cover: up(0.8, 0.97) * Math.min(1, 0.5 + k), grow: 1.4 - 0.4 * k, wide: (0.55 + 0.5 * live) * up(0.75, 1.3) });
+      f.soot--; if (spot(o) === false) continue; const n = f.n++, rank = n % 4 === 0 ? 1 : n % 2 === 0 ? 0.6 : k > 0.7 ? 0.2 : 0.34, beat = 0.88 + 0.26 * Math.sin(t * 1.9 + s) + 0.26 * Math.sin(t * 0.62 + s * 2), size = (0.7 + 0.5 * wide) * (0.6 + 0.5 * live) * (1 + 0.35 * great) * beat * up(0.6, 1.45), high = (0.9 + wide * 0.95) * (0.4 + 0.6 * live) * (1 + 1.5 * great) * tall;
+      puff({ x: o.x + lean[0] * 0.055 * high, y: o.y + high * up(0.7, 1.15), z: o.z + lean[1] * 0.05 * high, vx: v[0] * 0.5 + r(1.5) + (o.ox ?? 0), vy: 0, vz: v[1] * 0.5 + r(1.5) + (o.oz ?? 0), size, life: (14 + 52 * k) * rank * up(0.8, 1.15), rise: (3.4 + 4.4 * live) * beat * up(0.74, 1.24), dark: dark * up(0.86, 1), glow: 0.9 * Math.min(1, 0.4 + live) + 0.5 * great, cover: up(0.8, 0.97) * Math.min(1, 0.5 + k), grow: 1.4 - 0.4 * k, wide: (0.55 + 0.5 * live) * up(0.75, 1.3) });
     }
     if (far < 500 && Math.random() < dt * 6 * live * few) api.onEmber?.(o.x, o.y + 1 + wide * 0.5, o.z, lean[0] * 0.5, up(3, 9), lean[1] * 0.5);
   }
