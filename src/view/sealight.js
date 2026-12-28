@@ -8,7 +8,7 @@ import { WATER, WIDE, FINE, REACH, FIELD_GLSL } from './sealightshader.js';
 import { SHADE_GLSL } from './nearshader.js';
 
 // fine, wide: dots along the side of each picture; rays: along each side of the sheet; steps: along each line of sight through the shafts; share: the size of their picture against the screen
-const LEVELS = { low: { fine: 512, wide: 512, rays: 192, steps: 12, share: 0.125 }, medium: { fine: 768, wide: 512, rays: 288, steps: 20, share: 0.2 }, high: { fine: 1024, wide: 1024, rays: 512, steps: 32, share: 0.25 } };
+const LEVELS = { low: { fine: 640, wide: 512, rays: 320, steps: 12, share: 0.125 }, medium: { fine: 768, wide: 768, rays: 420, steps: 20, share: 0.2 }, high: { fine: 1024, wide: 1024, rays: 512, steps: 32, share: 0.25 } };
 const SPAN = { fine: 172, wide: 520 }, OVER = 0.12; // metres across; how far the sheet of rays hangs over each edge
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
