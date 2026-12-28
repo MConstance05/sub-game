@@ -87,7 +87,7 @@ export function step(o, f, wide, heart = false) { // heart: only at the first of
   const l = f.holds, u = o.userData; if (!l.length) return null; const S = Math.max(wide * 1.15 + 1.2, f.ring ?? 0), hearts = (f.hearts ??= []);
   if (!f.seat || f.seat.dead || f.until < frame || f.until > frame + 20 || f.had !== l.length) {
     if (!f.seat || f.seat.dead) f.seat = l.reduce((p, h) => (h.d < p.d ? h : p)); else if (f.until < frame) { const h = f.near[Math.floor(Math.random() * f.near.length)]; if (h && !h.dead && h.d < 0.75) f.seat = h; }
-    f.had = l.length; f.until = frame + up(5, 10); const by = (h) => h.p.distanceTo(f.seat.p), sorted = [...l].sort((p, q) => by(p) - by(q)); let n = sorted.findIndex((h) => by(h) > S); if (n < 0) n = l.length; f.near = sorted.slice(0, Math.max(n, 7)); for (const c of hearts) c.until = -1;
+    f.had = l.length; f.until = frame + up(5, 10); const by = (h) => h.p.distanceTo(f.seat.p), sorted = [...l].sort((p, q) => by(p) - by(q)); let n = sorted.findIndex((h) => by(h) > S); if (n < 0) n = l.length; f.near = sorted.slice(0, Math.max(n, 7)); for (const c of hearts) if (c) c.until = -1; // they are lit in any order, so there can be gaps
   }
   const near = f.near, any = () => near[Math.floor(Math.random() * near.length)], many = Math.min(6, 1 + Math.round(S / 2.6)), i = heart ? 0 : Math.floor(Math.random() ** 1.7 * many); let c = hearts[i];
   if (!c || c.h.dead || c.until < frame || c.until > frame + 20) {
