@@ -57,6 +57,7 @@ function skin(kind) {
             vec3 water = mix(uFog * 0.45, uFog * 1.7 + day * vec3(0.03, 0.085, 0.11), smoothstep(-0.3, 0.95, up)) + day * vec3(0.5, 0.75, 0.8) * flash * 0.55; reflectedLight.indirectSpecular += water * silver * diffuseColor.rgb * 1.25;
           }
           reflectedLight.directDiffuse += diffuseColor.rgb * day * 0.16 * smoothstep(0.15, 0.5, vFin) * max(0.0, -dot(normal, directionalLights[0].direction));
+          if (uUnder > 0.5 && uDye > 0.0) { vec3 dye = dyed(0.6 * length(vViewPosition)); reflectedLight.directDiffuse *= dye; reflectedLight.directSpecular *= dye; } // sunlight too turns blue on its way to the eye, or a grey back looks brown from afar
         }
         #endif`);
   };
