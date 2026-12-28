@@ -1,6 +1,7 @@
 // Smooths snapshots from the host. Everything is drawn a tenth of a second in the past, between
 // two known positions, so uneven network timing does not show.
 import { wrapAngle } from '../sim/constants.js';
+import { hang } from '../sim/hang.js';
 
 export const DELAY = 0.11;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -29,6 +30,16 @@ function blendList(a, b, key, t) {
   return b.map((e) => { const p = before.get(e[key]); return p && e.l !== 1 && p.l !== 1 && p.dk === e.dk ? blend(p, e, t) : e; });
 }
 
+// Aircraft that move on the deck of a ship are sent (as `da`) with their places in the ship's own directions, so they lie as smoothly as the ship does. From here
+// on they are in the world like the others, and keep `dk`, the ship's number, and `on`, their place on it. One that leaves the deck or comes down on
+// it between two snapshots is blended in the world, where nothing jumps
+const inWorld = (q, ships) => { const s = q.dk !== undefined && ships.find((o) => o.i === q.dk); return s ? { ...q, ...hang(s, q), on: { x: q.x, y: q.y, z: q.z, h: q.h, p: q.p, r: q.r } } : q; };
+function blendAir(a, b, t, ships) {
+  const now = [...(b.ac ?? none), ...(b.da ?? none)]; if (!b.da?.length && !a.da?.length) return blendList(a.ac ?? none, now, 'i', t);
+  const before = new Map([...(a.ac ?? none), ...(a.da ?? none)].map((q) => [q.i, q]));
+  return now.map((q) => { const p = before.get(q.i); if (!p) return inWorld(q, ships); if (p.dk === q.dk) return inWorld(blend(p, q, t), ships); const { dk, on, ...o } = blend(inWorld(p, a.tr ?? none), inWorld(q, b.tr ?? none), t); return o; }).filter((q) => q.dk === undefined || q.on);
+}
+
 export class Interpolator {
   constructor() { this.reset(); }
   reset() { this.snaps = []; this.offset = this.shown = null; }
@@ -52,9 +63,10 @@ export class Interpolator {
     while (s.length > 2 && s[1].now <= at) s.shift();
     const a = s[0], b = s[1] ?? a;
     const t = b === a ? 1 : Math.min(1.5, Math.max(0, (at - a.now) / (b.now - a.now || 1)));
+    const tr = blendList(a.tr ?? [], b.tr ?? [], 'i', t);
     return {
       now: at, pr: b.pr, nb: b.nb, ...(b.ob && { ob: a.ob ? blend(a.ob, b.ob, t) : b.ob }), me: b.me && (a.me ? blend(a.me, b.me, t) : b.me),
-      c: blendList(a.c, b.c, 'k', t), tp: blendList(a.tp, b.tp, 'i', t), ml: blendList(a.ml, b.ml, 'i', t), an: blendList(a.an, b.an, 'i', t), rk: blendList(a.rk ?? [], b.rk ?? [], 'i', t), dc: blendList(a.dc, b.dc, 'i', t), sd: blendList(a.sd, b.sd, 'i', t), tr: blendList(a.tr ?? [], b.tr ?? [], 'i', t), by: blendList(a.by ?? [], b.by ?? [], 'i', t), ac: blendList(a.ac ?? [], b.ac ?? [], 'i', t), sa: blendList(a.sa ?? [], b.sa ?? [], 'i', t), ch: blendList(a.ch ?? [], b.ch ?? [], 'i', t), hf: blendList(a.hf ?? [], b.hf ?? [], 'i', t), jm: blendList(a.jm ?? [], b.jm ?? [], 'i', t), jb: blendList(a.jb ?? [], b.jb ?? [], 'i', t), bt: blendList(a.bt ?? [], b.bt ?? [], 'i', t), mn: blendList(a.mn, b.mn, 'i', t),
+      c: blendList(a.c, b.c, 'k', t), tp: blendList(a.tp, b.tp, 'i', t), ml: blendList(a.ml, b.ml, 'i', t), an: blendList(a.an, b.an, 'i', t), rk: blendList(a.rk ?? [], b.rk ?? [], 'i', t), dc: blendList(a.dc, b.dc, 'i', t), sd: blendList(a.sd, b.sd, 'i', t), tr, by: blendList(a.by ?? [], b.by ?? [], 'i', t), ac: blendAir(a, b, t, tr), sa: blendList(a.sa ?? [], b.sa ?? [], 'i', t), ch: blendList(a.ch ?? [], b.ch ?? [], 'i', t), hf: blendList(a.hf ?? [], b.hf ?? [], 'i', t), jm: blendList(a.jm ?? [], b.jm ?? [], 'i', t), jb: blendList(a.jb ?? [], b.jb ?? [], 'i', t), bt: blendList(a.bt ?? [], b.bt ?? [], 'i', t), mn: blendList(a.mn, b.mn, 'i', t),
     };
   }
 }

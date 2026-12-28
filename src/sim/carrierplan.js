@@ -38,7 +38,7 @@ export const PARKED = [
 ];
 // Taxiways: crossings and the ways between them. `strip`: only while nobody is landing
 export const LANES = {
-  at: { aft: [11, 118], isle: [9.5, 90], a: [8.4, 50], b: [8, 31], c: [7.5, 12], d: [8, -8], e: [13, -24], q1: [17.6, -40], q2: [-3, -38], off: [-15.8, 15] }, // off: where a jet that has landed turns off the strip; q1, q2: behind the catapults
+  at: { aft: [7.4, 118], isle: [6, 90], a: [8.4, 50], b: [8, 31], c: [7.5, 12], d: [8, -8], e: [8.6, -21], q1: [17.6, -40], q2: [-3, -38], off: [-15.8, 15] }, // off: where a jet that has landed turns off the strip; q1, q2: behind the catapults
   ways: [['aft', 'isle', 'strip'], ['isle', 'a', 'strip'], ['a', 'b'], ['b', 'c'], ['c', 'd'], ['d', 'e'], ['e', 'q1'], ['d', 'q2'], ['off', 'c'], ['off', 'd']],
   spots: { j1: 'a', j2: 'b', j3: 'c', j4: 'c', j5: 'd', j6: 'aft', j7: 'aft', j8: 'aft' },
 };
