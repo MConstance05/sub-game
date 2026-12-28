@@ -48,7 +48,7 @@ function build() {
   kit = {
     hull: hull(), steel: steel.done(), inner: inner.done(), jet: plane('jet'), heli: plane('heli'),
     lift: ELEVATORS.map((e) => own([[0x3a3f42, at(0, -0.6, 0, e.w - 0.7, 1.2, e.l - 0.7)], [YELLOW, at(0, 0.02, 0, 0.3, 0.06, e.l - 2)]])), board: own([[0x4a4f52, at(0, 0, 2, 11, 0.2, 4)]]), gun: own([[WHITE, at(0, 0.6, 0, 2, 3, 2)], [DARK, at(0, 0.6, -2, 0.5, 0.5, 2.6)]]), box: own([[WHITE, at(0, 0.6, -0.4, 2.2, 2, 3)]]),
-    plain: throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.1 })), burnt: throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.1, color: 0x2a2624 })), bent: throughWater(new THREE.MeshStandardMaterial({ color: 0x2b2a28, roughness: 0.7, metalness: 0.4, side: THREE.DoubleSide })),
+    plain: throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.1 })), burnt: throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.1, color: 0x2a2624 })),
   };
   return kit;
 }
@@ -64,7 +64,7 @@ export function createCarrier() {
   for (const n of ['ciws1', 'ciws2', 'ciws3']) put(n, k.gun, ...partAt(n)); for (const n of ['ram1', 'ram2', 'essm1', 'essm2']) put(n, k.box, ...partAt(n));
   const parked = PARKED.map((p) => { const o = new THREE.Mesh(k[p.kind], k.plain); o.position.set(p.x, DECK + STAND[p.kind], p.z); o.rotation.y = -p.h; g.add(o); return o; });
   const wing = SPOTS.map((p) => { const o = new THREE.Mesh(k[p.kind], k.plain); o.position.set(p.x, DECK + STAND[p.kind], p.z); o.rotation.y = -p.h; o.visible = false; g.add(o); return o; });
-  breakable(g, hits, { half, wide: halfWide, bentMat: k.bent, moved: (aft, cut) => { for (const o of [...Object.values(part), ...parked, ...wing]) (o.position.z > cut ? aft : u.fore).add(o); } });
+  breakable(g, hits, { half, wide: halfWide, moved: (aft, cut) => { for (const o of [...Object.values(part), ...parked, ...wing]) (o.position.z > cut ? aft : u.fore).add(o); } });
   u.wideAt = (z, y) => (y > DECK ? 0 : halfWide(z, y));
   u.animate = (dt, q = {}) => {
     const c = q.cvn; if (!c) return; ELEVATORS.forEach((e, i) => { part[e.name].position.y = DECK + (HANGAR - DECK) * c.el[i]; }); c.jb.forEach((on, i) => { const o = part[`jbd${i + 1}`]; o.rotation.order = 'YXZ'; o.rotation.x += ((on ? -0.9 : 0) - o.rotation.x) * Math.min(1, dt * 2); });

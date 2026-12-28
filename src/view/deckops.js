@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { throughWater } from './seabed.js';
+import { wreckGeo, wreckMat, WAYS } from './deckwreck.js';
 import { carrierFiles } from './carriermodel.js';
 import { jetView, jetReady } from './jetview.js';
 import { airModel } from './airmodels.js';
@@ -75,10 +76,8 @@ function distant(kind) {
   if (plain[kind]) return plain[kind]; const geos = [], mat = kit.burnt.clone(); mat.onBeforeCompile = kit.burnt.onBeforeCompile; mat.customProgramCacheKey = kit.burnt.customProgramCacheKey; mat.color.setHex(kind === 'jet' ? 0x6b7072 : 0x7f878c); mat.roughness = 0.6;
   carrierFiles().air.getObjectByName(`${kind}_far`)?.traverse((m) => m.isMesh && geos.push([m.geometry, mat])); return (plain[kind] = geos);
 }
-// Burnt out, it lies on its belly, black
-const charred = new Map(); // its own paint shows faintly through the soot
-function sooty(m) { if (m.transparent || !m.map || !m.isMeshStandardMaterial) return kit.burnt; if (!charred.has(m)) { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.color.multiplyScalar(m.envMapIntensity === undefined || m.metalnessMap ? 0.05 : 0.13); c.color.g *= 0.92; c.color.b *= 0.82; c.metalness = 0; c.roughness = 1; c.envMapIntensity = 0.25; charred.set(m, c); } return charred.get(m); }
-function wreckOf(kind) { const g = make(kind); for (const m of g.children) m.material = sooty(m.material); const d = shadow(kind); g.add(d); d.scale.set(1.5, 1, 1.35); g.userData.sunk = kind === 'jet' ? 0.85 : 0.5; return g; }
+// Burnt out and broken up (deckwreck.js)
+function wreckOf(kind, way = 0) { const g = new THREE.Group(), geos = []; carrierFiles().air.getObjectByName(`${kind}_near`).traverse((m) => m.isMesh && geos.push(m.geometry)); g.add(new THREE.Mesh(wreckGeo(kind, way % WAYS, geos, STAND[kind]), wreckMat())); const d = shadow(kind); g.add(d); d.scale.set(1.5, 1, 1.35); return g; }
 const make = (kind) => { const g = new THREE.Group(), l = standing(kind) ?? []; for (const [geo, mat] of l) { const m = new THREE.Mesh(geo, mat); if (mat.transparent) m.renderOrder = 5.5; g.add(m); } return g; };
 
 // The dark patch under an aircraft, without which it seems to float: its outline from above, blurred. `size` metres of deck across the picture
@@ -120,7 +119,7 @@ export function drawDecks(stage, state, dt) {
   for (const { q, o } of stage.carriers) {
     const far = stage.camera.position.distanceTo(o.position), u = o.userData; if (far > 4200) { if (u.deck) u.deck.g.visible = false; continue; } if (!u.deck) { if (!(kit ?? build())) return; u.deck = crew(o); }
     const D = u.deck, gone = !!q.lo || q.br !== undefined, on = (state.ac ?? []).filter((a) => a.dk === q.i); D.g.visible = !gone; if (gone) continue;
-    if (q.cvn.sp !== D.sp) { D.sp = q.cvn.sp; D.spots.forEach((m, i) => { m.visible = /\d/.test(D.sp[i] ?? '-'); const s = SPOTS[i], w = D.wrecks[i]; if (D.sp[i] === 'x' && !w) { const b = (D.wrecks[i] = wreckOf(s.kind)); b.position.set(s.x, DECK + STAND[s.kind] - b.userData.sunk, s.z); b.rotation.set(0.03, -s.h + 0.1, 0.07, 'YXZ'); const d = b.children.at(-1); d.rotation.set(-0.03, 0, -0.07); d.position.y = b.userData.sunk - STAND[s.kind] + 0.07; D.g.add(b); } else if (w) w.visible = D.sp[i] === 'x'; }); }
+    if (q.cvn.sp !== D.sp) { D.sp = q.cvn.sp; D.spots.forEach((m, i) => { m.visible = /\d/.test(D.sp[i] ?? '-'); const s = SPOTS[i], w = D.wrecks[i]; if (D.sp[i] === 'x' && !w) { const b = (D.wrecks[i] = wreckOf(s.kind, i)); b.position.set(s.x, DECK + STAND[s.kind], s.z); b.rotation.y = -s.h + 0.1; b.children.at(-1).position.y = 0.07 - STAND[s.kind]; D.g.add(b); } else if (w) w.visible = D.sp[i] === 'x'; }); }
     for (const m of D.spots) if (m.visible) for (const c of m.children) c.visible = c === m.userData.far ? far >= FAR : far < 700 || (far < FAR && c === m.children[0]);
     const speed = [Math.sin(q.h) * q.v, -Math.cos(q.h) * q.v]; catapults(stage, o, D, q, on, dt, far, speed); arrest(o, D, on, dt); tractors(stage, o, D, on, dt, far);
     if (far < 1500) for (const a of on) if (a.ak === 2) blast(stage, o, a, dt, speed, q);
@@ -171,4 +170,4 @@ function tractors(stage, o, D, on, dt, far) {
 }
 
 // One of each, for the warm-up
-export function decksWarm() { if (!(kit ?? build())) return []; const g = new THREE.Group(); legs(g).set(1, 1, true); return [make('jet'), make('heli'), wreckOf('jet'), wreckOf('heli'), shadow('jet'), shadow('heli'), copy(kit.tug), new THREE.Mesh(kit.line, kit.rope), g]; }
+export function decksWarm() { if (!(kit ?? build())) return []; const g = new THREE.Group(); legs(g).set(1, 1, true); return [make('jet'), make('heli'), ...[0, 1, 2].flatMap((w) => [wreckOf('jet', w), wreckOf('heli', w)]), shadow('jet'), shadow('heli'), copy(kit.tug), new THREE.Mesh(kit.line, kit.rope), g]; }

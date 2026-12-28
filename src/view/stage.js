@@ -31,7 +31,7 @@ import { loadJets, drawJet, drawJetShot, drawJetBomb, jetHit, jetMach } from './
 import { createCarrier, loadCarrier } from './carrier.js';
 import { deckStart, drawDecks, onShip } from './deckops.js';
 import { loadCarrierFiles } from './carriermodel.js';
-import { PARTS as CARRIERPARTS } from '../sim/carrierplan.js';
+import { PARTS as CARRIERPARTS, DECK } from '../sim/carrierplan.js';
 import { createWarship, loadWarship, warshipReady } from './warship.js';
 import { createShipDebris } from './shipdebris.js';
 import { createCarrierFx } from './carrierfx.js';
@@ -51,6 +51,9 @@ import { lampNight } from './lamps.js';
 import { createWakes, pushAt, sizeOf, DESTROYER, CARGO } from './wake.js';
 import { createFlares } from './flares.js';
 import { shine, blink, settleNear, clearNear } from './nearlight.js';
+import { createBlaze, loadBlaze } from './blaze.js';
+import { createHeat } from './heat.js';
+import { meets } from './shipholes.js';
 import { settleCarried } from './shiplight.js';
 
 const ABOVE = { fog: [0.75, 0.82, 0.87], up: [0.4, 0.6, 0.8] };
@@ -78,7 +81,7 @@ export class Stage {
 
   // Builds the world. `step` is called before each part with how far along it is, from 0 to 1.
   async build(step) {
-    const { terrain } = this, boat = loadSubmarine(), model = Promise.all([loadWarship().catch((e) => console.warn('No destroyer model', e)), loadCarrierFiles().catch(() => {}), Promise.all([loadAirModels().catch((e) => console.warn('No aircraft models', e)), loadJets().catch((e) => console.warn('No jet model', e))]).then(loadCarrier).catch((e) => console.warn('No carrier model', e))]), whales = loadWhales().catch((e) => console.warn('No whale model', e)); // fetched while the rest is made
+    loadBlaze().catch(() => {}); const { terrain } = this, boat = loadSubmarine(), model = Promise.all([loadWarship().catch((e) => console.warn('No destroyer model', e)), loadCarrierFiles().catch(() => {}), Promise.all([loadAirModels().catch((e) => console.warn('No aircraft models', e)), loadJets().catch((e) => console.warn('No jet model', e))]).then(loadCarrier).catch((e) => console.warn('No carrier model', e))]), whales = loadWhales().catch((e) => console.warn('No whale model', e)); // fetched while the rest is made
     boat.catch(() => {}); // waited for below
     await step(0, 'Filling the ocean');
     this.sun = new THREE.DirectionalLight(0xfff0d8, 3);
@@ -102,7 +105,7 @@ export class Stage {
     await step(0.85, 'Mixing the bubbles');
     this.effects = createEffects(this.scene, terrain); this.deepNuke = createDeepNukes(this.scene, this.effects, terrain); this.torches = createFlares(this.scene, this.effects); this.orbital = createOrbital(this); this.tracers = createTracers(this.scene, this.effects);
     this.breakup = createBreakup(this); this.wakes = createWakes(this.scene);
-    this.shocks = createShocks(this.scene); this.plumes = createPlumes(this.scene); this.fireballs = createFireballs(this.scene, this.effects, this.plumes);
+    this.shocks = createShocks(this.scene); this.plumes = createPlumes(this.scene); this.heat = createHeat(this.scene); this.fireballs = createFireballs(this.scene, this.effects, this.plumes, this.heat); this.blaze = await createBlaze(this.scene); this.blaze.onEmber = (x, y, z, vx, vy, vz) => this.effects.emit('fire', x, y, z, vx, vy, vz, 0.07 + Math.random() * 0.09, 0.7 + Math.random() * 1.1, 0.2, 1);
 
     this.waterline = createWaterline(this.renderer); this.closing = createClosing(this.effects);
 
@@ -154,7 +157,7 @@ export class Stage {
   clear() {
     this.blasts = new Set(); clearNear(); this.deepNuke?.clear(); this.orbital?.clear(); this.torches?.clear(); this.tracers?.clear(); this.wakes?.clear();
     for (const o of this.objects.values()) this.discard(o);
-    this.objects.clear(); dropVolleys(this); this.plumes?.clear(); this.shocks?.clear(); this.fireballs?.clear(); this.carrierFx?.clear();
+    this.objects.clear(); dropVolleys(this); this.plumes?.clear(); this.shocks?.clear(); this.fireballs?.clear(); this.blaze?.clear(); this.heat?.clear(); this.carrierFx?.clear();
     for (const w of this.wrecks) if (w.o) { this.scene.remove(w.o); w.o.userData.dispose(); }
     this.wrecks = []; this.breakup.clear(); this.torn?.clear(); this.doomed = null;
     for (const b of this.debris) this.scene.remove(b.o);
@@ -231,7 +234,7 @@ export class Stage {
     if (!q.k) { if (far < (q.pl ? 2600 : p.y < 0 ? 800 : 1500)) this.drawWhales(q, seen, dt); return; }
     if (p.y < 0 && far > 900) return; // lost in the murk
     const big = !!q.cl, war = !big && q.w && warshipReady(), o = this.place('q' + q.i, big ? createCarrier : war ? createWarship : createShip, q, seen), sway = clamp(1 + q.y / 12, 0, 1), L = big ? 1.75 : war ? 0.78 : 1, B = big ? 1.75 : war ? 0.68 : 1;
-    if (war || big) { o.userData.animate(dt, q, far, p); if (q.tn || q.bh || q.ht || q.pt) { o.updateMatrixWorld(); o.userData.wreck(q, (id, body, mid) => this.shipDebris().tear(o, id, body, mid, q)); } else o.userData.wreck(q); } else o.userData.animate(dt, clamp(q.v / 5, 0, 1)); o.userData.damage(q); o.userData.long = L; o.userData.wide = B; o.userData.war = !!q.w;
+    if (war || big) { o.userData.animate(dt, q, far, p); if (q.tn || q.bh || q.ht || q.pt) { o.updateMatrixWorld(); o.userData.wreck(q, (id, body, mid) => this.shipDebris().tear(o, id, body, mid, q)); } else o.userData.wreck(q); } else o.userData.animate(dt, clamp(q.v / 5, 0, 1)); o.userData.damage(q); o.userData.now = q; o.userData.long = L; o.userData.wide = B; o.userData.war = !!q.w;
     { const s = rideSea(o.userData.sea ??= {}, q.x, q.z, q.h, dt, this.time), k = big ? sway * 0.35 : sway; o.position.x += s.dx * k; o.position.y += s.y * k; o.position.z += s.dz * k; o.rotation.x += s.p * k; o.rotation.z -= s.r * k; } // it rides the sea with all its weight
     if (far > (big ? 4500 : 2800)) return;
     if (q.ht || q.lo || q.fs || q.pt) this.shipSuffers(o, q, dt);
@@ -244,28 +247,29 @@ export class Stage {
   // Fire and smoke from the wrecked cargo, water boiling round the hull as it fills, and air pouring out on its way down
   shipSuffers(o, q, dt) {
     const fx = this.effects, r = (k) => (Math.random() - 0.5) * k, v = (this.tmp10 ??= new THREE.Vector3()), L = o.userData.long, B = o.userData.wide, spots = (q.ht ?? []).filter((h) => h[4] > 0).slice(-3); o.updateMatrixWorld();
-    if (o.userData.wideAt) { if (this.camera.position.y > -12) this.shipBurns(o, q, dt); } else if (q.fv > 0 && this.camera.position.y > -12) for (const h of spots.length ? spots : [[0, 14, -30 * L, 6], [4 * B, 14, 20 * L, 6]]) {
-      v.set(h[0] + r(h[3] * 1.6), Math.max(10, h[1]) + 1, h[2] + r(h[3] * 2.4)).applyMatrix4(o.matrixWorld); if (v.y < 0.5) continue;
-      const size = (h[4] === 2 ? 0.5 : 1) * (0.5 + 0.7 * q.fv);
-      for (let n = dt * 26; Math.random() < n; n--) fx.emit('fire', v.x + r(3), v.y, v.z + r(3), r(2) + 1.5, 5 + Math.random() * 7, r(2), (1.8 + Math.random() * 3.4) * size, 0.6 + Math.random() * 0.8, 1.2, 0.95);
-      for (let n = dt * 9; Math.random() < n; n--) fx.emit('soot', v.x + r(3), v.y + 5, v.z + r(3), 3.5 + r(2), 9 + Math.random() * 6, 1.5 + r(2), (4 + Math.random() * 4) * size, 9 + Math.random() * 6, 3.2, 0.62);
-    }
+    if (o.userData.wideAt) { if (this.camera.position.y > -12) this.shipBurns(o, q, dt); } else if (q.fv > 0 && this.camera.position.y > -12) (spots.length ? spots : [[0, 14, -30 * L, 6], [4 * B, 14, 20 * L, 6]]).forEach((h, i) => {
+      const k = Math.min(1, (h[4] === 2 ? 0.4 : 0.8) * (0.4 + 0.75 * q.fv)), R = h[3] * 0.8; this.fireOn(o, `q${q.i}-${i}`, q, k, R, (v, a, c) => v.set(h[0] + a * R, Math.max(10, h[1]) + 0.6, h[2] + c * R * 1.4));
+    });
     const deep = q.y < -14, busy = q.lo ? (deep ? 1 : 0.7) : 0.15; if (q.y < -200 && q.v < 0.1 && this.floorAt?.(q.x, q.z) > q.y - 14) return;
     for (let n = dt * 90 * busy; Math.random() < n; n--) { v.set(r(24 * B), deep ? r(14) : -3 - Math.random() * 6, r(175 * L)).applyMatrix4(o.matrixWorld); fx.emit('bubble', v.x, Math.min(-0.5, v.y), v.z, r(2), 3 + Math.random() * 5, r(2), 0.5 + Math.random() * 1.6, 4 + Math.random() * 4, 0.7, 0.7); }
     if (q.lo && q.y < -4 && q.y > -70) for (let n = dt * 60; Math.random() < n; n--) { v.set(r(34 * B), 0, r(185 * L)).applyMatrix4(o.matrixWorld); fx.emit('foam', v.x, 0.3, v.z, r(3), 0, r(3), 3 + Math.random() * 6, 5 + Math.random() * 5, 1.5, 0.4); }
     if (q.lo && q.y > -30 && Math.random() < dt * 1.4) { v.set(r(20 * B), 8, r(170 * L)).applyMatrix4(o.matrixWorld); if (v.y < 3) fx.splash(v.x, v.z, 0.1 + Math.random() * 0.12); } // hatches blowing out
   }
+  // A fire on something that moves (blaze.js). place(v, a, c): where on it, a and c from -1 to 1 across the fire
+  fireOn(o, key, q, k, wide, place, tall = 1) {
+    const far = Math.hypot(o.position.x - this.camera.position.x, o.position.z - this.camera.position.z), speed = q.lo ? 0 : q.v ?? 0, v = (this.tmp12 ??= new THREE.Vector3());
+    this.blaze.burn(key, { k, wide, far, tall, v: [Math.sin(q.h) * speed, -Math.cos(q.h) * speed], dark: 0.55 + 0.45 * Math.min(1, k * 1.5), spot: (s) => {
+      const t = Math.random() * 6.283, d = Math.sqrt(Math.random()) * (0.75 + 0.25 * Math.sin(t * 3 + key.length + wide)), a = Math.cos(t) * d, c = Math.sin(t) * d, p = place(v, a, c), lx = p.x, ly = p.y, lz = p.z; s.dx = a; s.dz = c;
+      s.at = (f) => { v.set(lx, ly, lz).applyMatrix4((o.userData.partAt?.(lz) ?? o).matrixWorld); f.x = v.x; f.y = v.y; f.z = v.z; if (v.y < 0.2) f.t = 99; }; s.at(s); return s.y > 0.4;
+    } });
+  }
   // Fires on the destroyer, each as big as the host says, and thin smoke and sparks from parts that are hurt but not burning
   shipBurns(o, q, dt) {
     const fx = this.effects, r = (k) => (Math.random() - 0.5) * k, v = (this.tmp10 ??= new THREE.Vector3()), wide = o.userData.wideAt; if (!wide) return;
-    const out = (x, y, z) => { // the open air nearest to a place inside: through the side when it is close to one, or up through the roof
-      const past = o.userData.past?.(x, y, z); if (past) return v.set(...past); const w = wide(z, y, Math.sign(x) || 1); if (w > 1 && Math.abs(x) > w * 0.45 && Math.random() < 0.6) return v.set(Math.sign(x) * (w + 0.3), y + r(1.5), z); let top = y; while (top < 26 && wide(z, top, Math.sign(x) || 1) > Math.abs(x)) top += 0.7; return v.set(x, top + 0.2, z);
+    const out = (x, y, z, sure = false) => { // the open air nearest to a place inside: through the side when it is close to one, or up through the roof
+      const past = o.userData.past?.(x, y, z); if (past) return v.set(...past); const w = wide(z, y, Math.sign(x) || 1); if (w > 1 && Math.abs(x) > w * 0.45 && (sure ? Math.abs(x) > w * 0.6 : Math.random() < 0.6)) return v.set(Math.sign(x) * (w + 0.3), y + r(1.5), z); const roof = o.userData.skin && meets(o.userData.skin, [x, y, z], [0, 1, 0], 16, q.tn ?? 0); return v.set(x, roof ? roof.p.y + 0.1 : y, z);
     };
-    for (const [x, y, z, k] of q.fs ?? []) {
-      if (!k) continue; const R = (1.2 + 3.2 * k) * (q.cl ? 1.6 : 1);
-      for (let n = dt * (16 + 50 * k); Math.random() < n; n--) { out(x + r(R * 1.2), y + r(R), z + r(R * 1.7)).applyMatrix4(o.matrixWorld); if (v.y > 0.5) fx.emit('fire', v.x, v.y, v.z, r(1.4) + 0.9, 1.5 + Math.random() * (2.5 + 3.5 * k), r(1.4), (0.7 + Math.random() * 2.4) * (0.45 + 0.8 * k), 0.45 + Math.random() * 0.75, 1.1, 0.95); }
-      for (let n = dt * (3 + 9 * k); Math.random() < n; n--) { out(x + r(R), y, z + r(R * 1.6)).applyMatrix4(o.matrixWorld); if (v.y > 0.5) fx.emit(k > 0.3 ? 'soot' : 'smoke', v.x, v.y + 2 + 3 * k, v.z, 3.2 + r(1.6), 4 + Math.random() * 3 + 5 * k, 1.4 + r(1.6), (1.5 + Math.random() * 3) * (0.5 + 0.9 * k), 5 + Math.random() * 6 * (0.4 + k), 3, 0.25 + 0.38 * k); }
-    }
+    (q.fs ?? []).forEach(([x, y, z, k], i) => { if (!k) return; const R = (1.1 + 2.7 * k) * (q.cl ? 1.7 : 1); this.fireOn(o, `q${q.i}-${i}`, q, k, R, (v, a, c) => (y < DECK - 1 && Math.abs(x) > wide(z, y, Math.sign(x) || 1) * 0.6 && q.cl ? out(x, y + a * R * 0.45, z + c * R * 0.8, true) : out(x + a * R, y + r(R * 0.5), z + c * R * 1.6, true))); });
     if (q.pt && !q.lo) for (let i = 0; i < q.pt.length; i++) {
       const all = q.cl ? CARRIERPARTS : SPOTS, h = +q.pt[i]; if (h > 5 || all[i][2] < 5) continue; const [, x, y, z, a, , c] = all[i], bad = (6 - h) / 6;
       for (let n = dt * 5 * bad; Math.random() < n; n--) { out(x + r(a), y, z + r(c)).applyMatrix4(o.matrixWorld); if (v.y > 0.5) fx.emit('smoke', v.x, v.y + 0.5, v.z, 2.6 + r(1), 1.8 + Math.random() * 1.6, 1.1 + r(1), 0.6 + Math.random() * 1.1, 3 + Math.random() * 3, 2.2, 0.10 + 0.22 * bad); }
@@ -489,11 +493,15 @@ export class Stage {
       const water = b.y < 0, drag = Math.exp(-dt * (water ? 1.6 : 0.1));
       b.vx *= drag; b.vz *= drag; b.vy = water ? -2.6 + (b.vy + 2.6) * drag : b.vy - 9.8 * dt;
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-      b.o.position.set(b.x, b.y, b.z); b.o.rotation.set(b.a * (1 + b.t * 0.5), b.b * (1 + b.t * 0.35), b.a);
+      if (b.vy < 0 && b.y > 8 && b.y < 26) for (const c of this.carriers ?? []) { // it comes down on a flight deck: it bounces, slides and lies there
+        const p = (this.tmp13 ??= new THREE.Vector3()).set(b.x, b.y, b.z).applyMatrix4((this.tmpM ??= new THREE.Matrix4()).copy(c.o.matrixWorld).invert()); if (p.y > DECK + 0.15 || p.y < DECK - 2.5 || Math.abs(p.z) > 158 || Math.abs(p.x) > (c.o.userData.wideAt?.(p.z, DECK - 1, Math.sign(p.x) || 1) ?? 0)) continue;
+        const vx = Math.sin(c.q.h) * c.q.v, vz = -Math.cos(c.q.h) * c.q.v, k = b.vy < -3 ? 0.55 : Math.exp(-dt * 5); b.vy = b.vy < -3 ? b.vy * -0.24 : 0; b.vx = vx + (b.vx - vx) * k; b.vz = vz + (b.vz - vz) * k; if (!b.vy) { b.lies = true; b.a = 0.12; } p.y = DECK + 0.16; p.applyMatrix4(c.o.matrixWorld); b.y = p.y;
+      }
+      b.o.position.set(b.x, b.y, b.z); if (!b.lies) b.o.rotation.set(b.a * (1 + b.t * 0.5), b.b * (1 + b.t * 0.35), b.a);
       b.o.visible = b.o.position.distanceTo(this.camera.position) > 8 + b.o.scale.x * 2; // never a sheet of black across the lens
       if (b.burn && b.t < b.burn) { // a burning piece leaves fire and black smoke behind it until the sea puts it out
         if (water) { b.burn = 0; this.effects.burst('spray', 26, b.x, 0.4, b.z, 3, 0.8, 1.4, { up: 9, growth: 1, alpha: 0.6 }); this.effects.foamPatch(b.x, b.z, 2.5, 5); }
-        else { const v = Math.hypot(b.vx, b.vy, b.vz) || 1; this.plumes.lay(b, b.x, b.y, b.z, b.vx / v, b.vy / v, b.vz / v, 'wreck', Math.min(1, (b.burn - b.t) * 0.7, Math.max(0, b.t - 0.12) * 1.6)); for (let n = dt * 60; Math.random() < n; n--) { const k = Math.random() * dt; this.effects.emit('fire', b.x - b.vx * k, b.y - b.vy * k, b.z - b.vz * k, b.vx * 0.7, b.vy * 0.7, b.vz * 0.7 + Math.random() - 0.5, 0.4 + Math.random() * 0.8, 0.12 + Math.random() * 0.2, 1.9, 0.8); } }
+        else { const v = Math.hypot(b.vx, b.vy, b.vz) || 1; this.plumes.lay(b, b.x, b.y, b.z, b.vx / v, b.vy / v, b.vz / v, 'wreck', Math.min(1, (b.burn - b.t) * 0.7, Math.max(0, b.t - 0.12) * 1.6)); b.next = (b.next ?? 0) - dt; if (b.next < 0) { b.next = 0.045; this.blaze.lick({ x: b.x, y: b.y, z: b.z, vx: b.vx * 0.75, vy: b.vy * 0.75, vz: b.vz * 0.75, dir: [-b.vx, -b.vy + 3, -b.vz], high: 1.4 + v * 0.07, wide: 0.9, life: 0.32 }); } }
       }
       if (Math.random() < dt * 3 && water) this.effects.emit('bubble', b.x, b.y, b.z, 0, 0, 0, 0.4, 2.5, 0.5, 0.5);
       if (b.t < 22 && b.y > this.terrain.heightAt(b.x, b.z)) return true;
@@ -901,7 +909,7 @@ export class Stage {
     this.torches.update(dt, this.camera, this.under, (x, z) => waveHeight(x, z, this.time));
     this.tracers.update(dt, this.camera);
     fx.update(dt, this.renderer.domElement.height, this.camera.fov, this.under, { low: 22, medium: 32, high: 44 }[this.quality] ?? 32, this.camera.position);
-    this.surf(dt); settleNear(dt, this.camera); settleCarried();
+    this.surf(dt); this.blaze.update(dt, this.camera, this.few); this.heat.update(dt, this.camera, this.under, this.few); settleNear(dt, this.camera); settleCarried();
   }
 
   // Where the view is centred, once the great wave has had its way with the boat there

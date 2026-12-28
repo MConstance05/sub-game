@@ -14,7 +14,7 @@ const shaders = {
       vec4 c = projectionMatrix * vec4(0.0, 0.0, min(mid.z + uBox.x * 0.5, -0.3), 1.0); gl_Position.z = c.z / c.w * gl_Position.w; // as deep as its middle, so that the sea and the hills do not cut its far side off
     }`,
   fragmentShader: /* glsl */ `
-    uniform vec3 uBox, uAt, uSun, uAir, uFog, uDusk; uniform vec4 uAge, uLook; uniform float uFogDensity; uniform sampler2D uNoise; varying vec3 vP; varying float vD, vM; // uAge: seconds, share of its life, its own number, heat. uLook: how dark (1 to 2: grey to black, and from 1.6 fire shows in patches between the smoke), how torn, how thick, 1 when it stands on the ground, 2 a column of water
+    uniform vec3 uBox, uAt, uSun, uAir, uFog, uDusk; uniform vec4 uAge, uLook; uniform float uFogDensity; uniform sampler2D uNoise; varying vec3 vP; varying float vD, vM; // uAge: seconds, share of its life, its own number, heat. uLook: how dark (1 to 2: grey to black, from 1.6 fire shows in patches between the smoke, and above 2 it never turns pale: burning fuel), how torn, how thick, 1 when it stands on the ground, 2 a column of water
     const mat3 TURN = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6); // so that the layers of the noise lie along no direction in particular
     float gSharp; // set once for each pixel. The noise is read in a loop that skips steps, where the graphics card cannot work out for itself how sharp to read it, and gets it wrong in blocks
     float puffs(vec3 p, float s) { float l = gSharp + log2(s), z = p.z * 5.0, i = floor(z), f = z - i; f = f * f * (3.0 - 2.0 * f); return mix(textureLod(uNoise, p.xy + i * vec2(0.37, 0.61), l).r, textureLod(uNoise, p.xy + (i + 1.0) * vec2(0.37, 0.61), l).r, f); }
@@ -24,13 +24,13 @@ const shaders = {
         return min(0.70 - 0.36 * pow(h, 0.7) + 0.30 * exp(-h * 16.0) - r + (n * 1.0 + m * 0.75) * (0.35 + 0.55 * h) - 0.9 * smoothstep(0.62, 1.1, h + n * 1.1) - 1.35 * uAge.y * uAge.y, 1.5 * (0.98 - r));
       }
       vec3 q = u; float base = uLook.w * smoothstep(0.2, -1.0, u.y); q *= 0.21; q.y -= uAge.x * 0.018; q += uAge.z;
-      q = TURN * q; float n = puffs(q, 0.21) - 0.5, m = fine ? puffs(q.zxy * 3.1 + 3.1, 0.65) - 0.5 : 0.0, r = length(u); return min(0.80 - (uLook.x > 1.6 ? 0.30 * smoothstep(0.6, 1.0, r) - 0.15 : 0.0) - r * (1.0 - 0.3 * base) + (n * 1.25 + m * 0.75) * uLook.y - (uLook.x > 1.0 ? 0.38 : 0.75) * uAge.y * uAge.y, 1.6 * (0.97 - r));
+      q = TURN * q; float n = puffs(q, 0.21) - 0.5, m = fine ? puffs(q.zxy * 3.1 + 3.1, 0.65) - 0.5 : 0.0, r = length(u); return min(0.80 - (uLook.x > 1.6 ? 0.30 * smoothstep(0.6, 1.0, r) - 0.15 : 0.0) - r * (1.0 - 0.3 * base) + (n * 1.25 + m * 0.75) * uLook.y * (1.0 + 0.9 * uAge.y) - (uLook.x > 1.0 ? 0.38 : 0.75) * uAge.y * uAge.y - 0.62 * smoothstep(0.35, 1.0, uAge.y), 1.6 * (0.97 - r)); // in the end it comes apart into wisps, so that no round edge is left of it
     }
     void main() {
       gSharp = log2(512.0 * max(0.05, length(fwidth(vP)) / uBox.x)); vec3 eye = cameraPosition - uAt, rd = normalize(vP - eye), inv = 1.0 / rd, a = (-uBox - eye) * inv, b = (uBox - eye) * inv, lo = min(a, b), hi = max(a, b);
       float t0 = max(max(max(lo.x, lo.y), lo.z), 0.0), t1 = min(min(hi.x, hi.y), hi.z), dt = (t1 - t0) / 26.0; if (dt <= 0.0) discard;
       float t = t0 + dt * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + uAge.x * 9.0) * 43758.5453), left = 1.0; vec3 c = vec3(0.0);
-      float pale = uLook.x > 1.0 ? smoothstep(0.06, 0.52, uAge.y) : 0.0; // black smoke only at the moment of the hit: it turns light grey as it spreads, then it is gone
+      float pale = uLook.x > 1.0 && uLook.x < 2.0 ? smoothstep(0.06, 0.52, uAge.y) : 0.0; // black smoke only at the moment of the hit: it turns light grey as it spreads, then it is gone
       for (int i = 0; i < 26; i++, t += dt) {
         vec3 p = eye + rd * t, u = p / uBox; if ((uLook.w < 1.5 && dot(u, u) > 1.0) || uAt.y + p.y < 0.0) continue; float e = body(u, true); if (e <= 0.0) continue;
         float thick = smoothstep(0.0, 0.30, e) * uLook.z * smoothstep(0.0, 1.5, uAt.y + p.y), k = 1.0 - exp(-thick * dt / uBox.x * 9.0);
@@ -51,12 +51,12 @@ export function createBurst(order = 5.95, clear = false) {
   const o = new THREE.Mesh(box, glows(new THREE.ShaderMaterial({ ...shaders, uniforms: u, transparent: true, depthWrite: false, fog: false, side: THREE.BackSide }))); o.frustumCulled = false; o.visible = false; o.renderOrder = order; return { o, u, t: 1e9, life: 1 };
 }
 
-export function createFireballs(scene, fx, plumes) {
+export function createFireballs(scene, fx, plumes, shimmer = null) {
   const pool = Array.from({ length: MANY }, () => { const b = createBurst(); scene.add(b.o); return b; });
   let next = 0; const bits = [];
   // size: metres across when it has grown, half. heat: how long it burns, seconds. tall: height for its width
   function ball(x, y, z, { size, life = 5, heat = 0.6, dark = 0.8, torn = 1, thick = 1, tall = 1, rise = 1.6, ground = 0, quick = 7 }) {
-    const b = pool[next++ % MANY]; Object.assign(b, { high: 0, x, y, z, size, life, heat, tall, rise, quick, t: 0 }); b.u.uAge.value.z = Math.random() * 9; b.u.uLook.value.set(dark, torn, thick, ground); b.o.visible = true; put(b, 0);
+    const b = pool[next++ % MANY]; Object.assign(b, { high: 0, x, y, z, size, life, heat, tall, rise, quick, t: 0 }); b.u.uAge.value.z = Math.random() * 9; b.u.uLook.value.set(dark, torn, thick, ground); b.o.visible = true; put(b, 0); if (size >= 7 && ground < 2 && shimmer) shimmer.burst(x, y, z, size);
   }
   function put(b, dt) {
     b.t += dt; if (b.t > b.life) { b.o.visible = false; return; } const u = b.u, r = b.size * (0.25 + 0.75 * (1 - Math.exp(-b.t * b.quick)) + 0.32 * (1 - Math.exp(-b.t * 0.5)));
@@ -70,7 +70,9 @@ export function createFireballs(scene, fx, plumes) {
   function pieces(x, y, z, n, from, to, vx = 0, vy = 0, vz = 0, kind = 'shard') {
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, c = rand(-0.75, 1), s = Math.sqrt(1 - c * c), v = rand(from, to); bits.push({ x, y, z, vx: vx + Math.cos(a) * s * v, vy: vy + c * v, vz: vz + Math.sin(a) * s * v, t: 0, life: rand(0.7, 1.9), kind }); }
   }
-  const sparks = (x, y, z, n, v, life = 0.6) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, c = rand(-1, 1), s = Math.sqrt(1 - c * c), q = v * rand(0.3, 1); fx.emit('tracer', x, y, z, Math.cos(a) * s * q, c * q, Math.sin(a) * s * q, rand(0.25, 0.6), life * rand(0.4, 1.2), 0, 0.95); } };
+  const sparks = (x, y, z, n, v, life = 0.6) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, c = rand(-1, 1), s = Math.sqrt(1 - c * c), q = v * rand(0.3, 1); fx.emit('tracer', x, y, z, Math.cos(a) * s * q, c * q, Math.sin(a) * s * q, rand(0.25, 0.6), life * rand(0.4, 1.2), 0, 0.95); }
+    for (let i = 0; i < n * 0.35; i++) { const a = Math.random() * 6.283, q = v * rand(0.08, 0.4); fx.emit('tracer', x, y, z, Math.cos(a) * q, v * rand(0.1, 0.55), Math.sin(a) * q, rand(0.08, 0.26), rand(1.2, 3), 0, 1); } // and some that are thrown up and rain down slowly
+  };
   const KINDS = {
     intercept(x, y, z, e) { // a missile hit by another: a hard flash, its fuel burning off, and pieces everywhere
       fx.flash(x, y, z, 90000, 0.35, 0xfff2dc); fx.emit('glow', x, y, z, 0, 0, 0, 46, 0.1, 0.6, 0.9); const h = e?.h ?? 0, v = 34;
