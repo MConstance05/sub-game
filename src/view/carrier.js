@@ -1,6 +1,7 @@
 // The aircraft carrier: a modern nuclear-powered one, 333 m long, from the model files. It takes damage through the same shader as the other ships.
 // The elevators, blast deflectors, catapult shuttles, arresting wires, radars, weapons, screws and rudders are parts by themselves, named as in
 // sim/carrierplan.js. The aircraft that never fly are drawn here, all of a kind at once. Bow at -z, the waterline at y = 0.
+import { turnBarrels, FINE } from './ciws.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { throughWater } from './seabed.js';
@@ -22,7 +23,7 @@ import { airPaint } from './airmodels.js';
 import { DECK, HANGAR, STAND, PARKED, PARTS, PIECES, ELEVATORS, ISLAND } from '../sim/carrierplan.js';
 
 const BOW = -166, DZ = 3, NZ = 113, LOW = -12.4, DY = 1.5, NY = 22; // where the width of the hull is measured
-const FIXED = ['body', 'deck', 'fittings', 'details', 'glass', 'lamps', 'hangar', 'stumps'], NAMES = PARTS.map((p) => p[0]);
+const FIXED = ['body', 'deck', 'fittings', 'details', 'fine', 'glass', 'lamps', 'hangar', 'stumps'], NAMES = PARTS.map((p) => p[0]);
 const TORN = Object.fromEntries(PIECES.map(([id, , , , , part]) => [id, part])), STILL = [1, 2, 10]; // the pieces that are marked in what stands still. The others are parts that move
 const WEAPONS = ['ciws1', 'ciws2', 'ciws3', 'ram1', 'ram2', 'essm1', 'essm2'], NEAR = 900, CLOSE = 420;
 export const HULL = { stem: 156.5, long: 317, draught: 11.9, flare: 0.62, half: (s) => (s < 116 ? 20.4 * (1 - (1 - Math.max(0, s) / 116) ** 1.85) : 20.4 * (1 - 0.37 * Math.min(1, Math.max(0, (s - 212.5) / 104)) ** 1.9)) }; // its waterline, for the sea round it (carriersea.js)
@@ -86,17 +87,29 @@ function windows(mat, power, alone = false) {
 }
 function panes(geo) { const a = new Float32Array(geo.attributes.position.count), P = geo.attributes.position; for (const p of piecesOf(geo)) if (p.at[1] > DECK + 6) for (const i of p.list) a[i] = paneOf(p.at) * (0.45 + 0.6 * (P.getY(i) - p.box.min.y) / Math.max(0.1, p.size[1])); geo.setAttribute('aPane', new THREE.BufferAttribute(a, 1)); return geo; }
 
+// Things of which there are many (life rafts, hose reels) are in the file once, with a list of where each stands: x, y, z, the way it faces, and the piece of the ship it goes with
+function spread(o) {
+  const g = o.geometry.clone().applyMatrix4(o.matrixWorld), at = o.userData.at, n = g.attributes.position.count, m = g.index.count, P = g.attributes.position.array, N = g.attributes.normal, C = g.attributes.color.array, p = new Float32Array(n * 3 * at.length), l = new Int8Array(p.length), c = new Float32Array(p.length), s = new Float32Array(n * at.length), I = new Uint32Array(m * at.length);
+  at.forEach(([x, y, z, a, id], k) => {
+    const cos = Math.cos(a), sin = Math.sin(a), b = k * n * 3; c.set(C, b); s.fill(id, k * n, (k + 1) * n);
+    for (let i = 0, q = b; i < n; i++, q += 3) { const u = P[i * 3], w = P[i * 3 + 2], e = N.getX(i), f = N.getZ(i); p[q] = x + u * cos + w * sin; p[q + 1] = y + P[i * 3 + 1]; p[q + 2] = z - u * sin + w * cos; l[q] = Math.round((e * cos + f * sin) * 127); l[q + 1] = Math.round(N.getY(i) * 127); l[q + 2] = Math.round((f * cos - e * sin) * 127); }
+    for (let i = 0; i < m; i++) I[k * m + i] = g.index.array[i] + k * n;
+  });
+  const out = new THREE.BufferGeometry(); for (const [name, a, w, norm] of [['position', p, 3], ['normal', l, 3, true], ['color', c, 3], ['_piece', s, 1]]) out.setAttribute(name, new THREE.BufferAttribute(a, w, norm)); out.setIndex(new THREE.BufferAttribute(I, 1)); return out;
+}
 // Fetched while the loading screen is up, once the jets and the aircraft are there: those on deck share their pictures
 export async function loadCarrier() {
-  if (kit) return; const f = await loadCarrierFiles(), got = {}, parts = {}; let map = null;
+  if (kit) return; const f = await loadCarrierFiles(), got = {}, parts = {}, many = { copy: [], copyfine: [] }; let map = null;
   for (const o of [...(f.ship.getObjectByName('carrier') ?? f.ship).children]) {
-    if (FIXED.includes(o.name) && o.isMesh) { got[o.name] = o.geometry.clone().applyMatrix4(o.matrixWorld); if (o.name === 'body') map = o.material.map; } else if (!/_muzzle$/.test(o.name)) parts[o.name] = o;
+    if (o.userData.at) many[o.name.split('_')[0]].push(spread(o));
+    else if (FIXED.includes(o.name) && o.isMesh) { got[o.name] = o.geometry.clone().applyMatrix4(o.matrixWorld); if (o.name === 'body') map = o.material.map; } else if (!/_muzzle$/.test(o.name)) parts[o.name] = o;
   }
+  for (const [n, l] of [['details', many.copy], ['fine', many.copyfine]]) { const g = got[n], w = new THREE.BufferGeometry(); for (const a of ['position', 'color', '_piece']) w.setAttribute(a, g.attributes[a]); const N = g.attributes.normal, e = new Int8Array(N.count * 3); for (let i = 0; i < N.count; i++) { e[i * 3] = Math.round(N.getX(i) * 127); e[i * 3 + 1] = Math.round(N.getY(i) * 127); e[i * 3 + 2] = Math.round(N.getZ(i) * 127); } w.setAttribute('normal', new THREE.BufferAttribute(e, 3, true)); w.setIndex(g.index); got[n] = mergeGeometries([w, ...l]); got[n].computeBoundingBox(); got[n].computeBoundingSphere(); }
   map.anisotropy = 8; const plain = (color = 0xffffff) => { const m = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })); m.color.set(color); return m; }, wide = measure(got.body), dark = plain(0x544c47), list = carrierLamps(wide.wide); panes(got.glass);
   const k = { ...got, map, deckMap: f.deck, plain: plain(), sooty: plain(0x8f8983), black: dark, bronze: throughWater(new THREE.MeshStandardMaterial({ color: 0x9c7f50, roughness: 0.35, metalness: 0.9 })), board: paintDeck(throughWater(new THREE.MeshStandardMaterial({ roughness: 0.9 })), f.deck, 'lift'), parts, wide: wide.wide, inner: rooms(wide.at), sheet: holeSheet(), lamps: got.lamps, points: list.filter((l) => l[2] !== 0), light: bake(sourcesOf(got, list)) };
-  for (const o of Object.values(parts)) o.traverse((m) => { if (m.isMesh) m.material = m.material.name === 'deck' ? k.board : /^screw/.test(o.name) ? k.bronze : k.plain; });
+  for (const o of Object.values(parts)) o.traverse((m) => { if (m.isMesh) m.material = (m.userData.top = /^deck/.test(m.material.name)) ? k.board : /^screw/.test(o.name) ? k.bronze : k.plain; });
   const bare = (g) => { const n = new THREE.BufferGeometry(); n.setAttribute('position', g.attributes.position); n.setAttribute('_piece', g.attributes._piece ?? new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); n.setIndex(g.index); return n; }; k.skin = skinOf(mergeGeometries([bare(got.body), bare(got.deck)]));
-  k.pieces = Object.fromEntries(STILL.map((id) => [id, ['fittings', 'details', 'glass', 'lamps'].map((n) => cutOut(got[n], id)).filter(Boolean)]));
+  k.pieces = Object.fromEntries(STILL.map((id) => [id, ['fittings', 'details', 'fine', 'glass', 'lamps'].map((n) => cutOut(got[n], id)).filter(Boolean)]));
   k.burnt = throughWater(new THREE.MeshStandardMaterial({ color: 0x1d1b19, roughness: 0.95 })); // aircraft that have burnt out
   const skin = { jet: throughWater(new THREE.MeshStandardMaterial({ map: jetPaint(), vertexColors: true, roughness: 0.6 })), heli: throughWater(new THREE.MeshStandardMaterial({ map: airPaint('helicopter'), vertexColors: true, roughness: 0.6 })) };
   k.air = Object.fromEntries(['jet', 'heli'].map((n) => [n, Object.fromEntries(['near', 'far'].map((d) => { const l = []; f.air.getObjectByName(`${n}_${d}`).traverse((m) => m.isMesh && l.push([m.geometry, m.material.name === 'skin' ? skin[n] : k.plain])); return [d, l]; }))]));
@@ -118,8 +131,8 @@ export function createCarrier() {
       stump: shipMaterial(steel, 'steel', { ...own, uStump: { value: 1 } }), hole: shipMaterial({ map: k.sheet, vertexColors: true, roughness: 0.7, ...both, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 'steel', own),
     };
     const mesh = (geo, m) => { const x = new THREE.Mesh(geo, m); o.add(x); return x; }; mesh(k.body, mats.hull); mesh(k.deck, mats.deck); mesh(k.fittings, mats.steel);
-    const inner = mesh(k.inner, mats.inner), stumps = mesh(k.stumps, mats.stump), marks = mesh(holes.geo, mats.hole), small = [mesh(k.details, mats.steel), mesh(k.glass, mats.glass), mesh(k.lamps, mats.lamps)], panes = mesh(k.glass, mats.panes); mesh(k.hangar, mats.hangar); inner.visible = stumps.visible = marks.visible = false;
-    o.userData = { own, inner, stumps, marks, small, panes }; made.push(...Object.values(mats)); return o;
+    const inner = mesh(k.inner, mats.inner), stumps = mesh(k.stumps, mats.stump), marks = mesh(holes.geo, mats.hole), fine = mesh(k.fine, mats.steel), small = [mesh(k.details, mats.steel), mesh(k.glass, mats.glass), mesh(k.lamps, mats.lamps)], panes = mesh(k.glass, mats.panes); mesh(k.hangar, mats.hangar); inner.visible = stumps.visible = marks.visible = false;
+    o.userData = { own, inner, stumps, marks, small, fine, panes }; made.push(...Object.values(mats)); return o;
   };
   // Moving parts keep the way they stand in the model, and turn from there
   const part = {}, set = (name, axis, a) => { const o = part[name]; o.quaternion.copy(o.userData.base).multiply(q4.setFromAxisAngle(axis, a)); };
@@ -166,7 +179,7 @@ export function createCarrier() {
       for (const x of k.pieces[id]) g2.add(new THREE.Mesh(x, s)); if (+id === 1) for (const n of Object.keys(k.parts)) if (ALOFT.test(n)) g2.add(k.parts[n].clone()); if (!g2.children.length) continue;
       box.setFromObject(g2); const mid = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()).length(); mine.uLit.value = 1; mine.uFires.value[0].set(mid.x, box.min.y, mid.z, size * 0.5); fell(+id, g2, mid); // scorched where it broke
     }
-    const pt = q.pt ?? 'whole'; if (pt !== looks) { looks = pt; for (const [name, o] of Object.entries(part)) { const i = NAMES.indexOf(/^(screw|rudder)\d/.test(name) ? name.slice(0, -1) + 's' : /^jbd|^shuttle/.test(name) ? 'cat' + name.at(-1) : /^wire/.test(name) ? 'wires' : /^radar_/.test(name) ? 'radar' : name), h = i < 0 || !q.pt ? 9 : +q.pt[i]; o.userData.dead = h === 0; if (/^screw/.test(name)) continue; const m = h === 0 ? k.black : h < 5 ? k.sooty : k.plain; o.traverse((x) => { if (x.isMesh && !x.userData.patch) x.material = x.geometry.attributes.uv ? k.board : m; }); } }
+    const pt = q.pt ?? 'whole'; if (pt !== looks) { looks = pt; for (const [name, o] of Object.entries(part)) { const i = NAMES.indexOf(/^(screw|rudder)\d/.test(name) ? name.slice(0, -1) + 's' : /^jbd|^shuttle/.test(name) ? 'cat' + name.at(-1) : /^wire/.test(name) ? 'wires' : /^radar_/.test(name) ? 'radar' : name), h = i < 0 || !q.pt ? 9 : +q.pt[i]; o.userData.dead = h === 0; if (/^screw/.test(name)) continue; const m = h === 0 ? k.black : h < 5 ? k.sooty : k.plain; o.traverse((x) => { if (x.isMesh && !x.userData.patch) x.material = x.userData.top ? k.board : m; }); } }
   };
   const reach = (o, to, dt, rate) => o + (to - o) * Math.min(1, dt * rate);
   // `q`: what the host says. `far`: how far the camera is
@@ -174,7 +187,7 @@ export function createCarrier() {
     const near = far < NEAR, c = q.cvn, spin = (part.screw1.userData.a += dt * (q.v ?? 0) * 0.55);
     for (let i = 1; i <= 4; i++) { set('screw' + i, ON, i % 2 ? spin : -spin); part['screw' + i].visible = near; } for (const n of ['rudder1', 'rudder2']) set(n, UP, (q.ru ?? 0) * 0.6);
     for (const n of Object.keys(part)) if (/^radar_/.test(n) && !part[n].userData.dead && !q.lo) set(n, UP, (part[n].userData.a += dt * (n === 'radar_3' ? 1.1 : 2.4)));
-    for (const n of WEAPONS) { const o = part[n].userData; if (o.want !== undefined && !o.dead) { const d = Math.atan2(Math.sin(o.want - o.a), Math.cos(o.want - o.a)); o.a += Math.sign(d) * Math.min(Math.abs(d), dt * (n[0] === 'c' ? 5 : 2.2)); set(n, UP, o.a); const gun = part[n].getObjectByName(n + '_gun'), k = dt * (n[0] === 'c' ? 2.5 : 1.2); if (gun) gun.rotation.z += Math.min(k, Math.max(-k, (o.up ?? 0) - gun.rotation.z)); } }
+    for (const n of WEAPONS) { const o = part[n].userData; turnBarrels(part[n], o, dt, far); if (o.want !== undefined && !o.dead) { const d = Math.atan2(Math.sin(o.want - o.a), Math.cos(o.want - o.a)); o.a += Math.sign(d) * Math.min(Math.abs(d), dt * (n[0] === 'c' ? 5 : 2.2)); set(n, UP, o.a); const gun = part[n].getObjectByName(n + '_gun'), k = dt * (n[0] === 'c' ? 2.5 : 1.2); if (gun) gun.rotation.z += Math.min(k, Math.max(-k, (o.up ?? 0) - gun.rotation.z)); } }
     if (c) {
       ELEVATORS.forEach((e, i) => { part[e.name].position.y = DECK + (HANGAR - DECK) * c.el[i]; });
       c.jb.forEach((on, i) => { const o = part[`jbd${i + 1}`]; if (o.userData.dead) return; const was = o.userData.a; o.userData.a = reach(was, on ? 0.92 : 0, dt, 2); if (Math.abs(was - o.userData.a) > 1e-5 || !o.userData.laid) { o.userData.laid = true; set(o.name, OVER, -o.userData.a); } });
@@ -182,10 +195,11 @@ export function createCarrier() {
     }
     for (const n of ['wire1', 'wire2', 'wire3', 'shuttle1', 'shuttle2', 'shuttle3', 'shuttle4', ...loose]) if (!part[n].userData.gone) part[n].visible = near;
     for (const m of [...herd, ...(tail ?? [])]) m.visible = m.userData.how === 'under' ? far < 1200 : far < 4200 && (m.userData.how === 'near') === far < CLOSE;
-    for (const o of [u.fore, tail?.[0]?.parent]) if (o?.userData.small) { for (const m of o.userData.small) m.visible = near; o.userData.panes.visible = near && evening(); o.userData.stumps.visible = !!q.tn; o.userData.marks.visible = near && !!(q.bh || q.ht); }
+    for (const o of [u.fore, tail?.[0]?.parent]) if (o?.userData.small) { for (const m of o.userData.small) m.visible = near; o.userData.fine.visible = far < FINE; o.userData.panes.visible = near && evening(); o.userData.stumps.visible = !!q.tn; o.userData.marks.visible = near && !!(q.bh || q.ht); }
     shining.update(g, q, dt, far, camera ?? g.position); if (!tail) wantShade(g, hits.uGone, far); air.visible = far < 1800 && !tail && !q.lo;
   };
   // Turns a weapon towards something, and says where it fires from
+  u.firing = (n) => { const o = part[`ciws${n + 1}`]?.userData; if (o) o.hot = 0.2; };
   const v = new THREE.Vector3(); u.aim = (name, to) => {
     const o = part[name]; g.updateMatrixWorld(true); const l = o.parent.worldToLocal(v.copy(to)).sub(o.position), e = o.userData; e.front ??= Math.atan2(-ON.clone().applyQuaternion(e.base).z, ON.clone().applyQuaternion(e.base).x); e.want = Math.atan2(-l.z, l.x) - e.front; e.up = Math.min(name[0] === 'c' ? 1.3 : 0.8, Math.max(-0.2, Math.atan2(l.y - 1.9, Math.hypot(l.x, l.z)))); // its muzzle is along its own x
     return o.getObjectByName(name + '_muzzle').getWorldPosition(new THREE.Vector3());
