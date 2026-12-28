@@ -15,8 +15,6 @@ import plan from '../assets/submarine.json';
 import boat from '../assets/boat.pack?url';
 import launcher from '../assets/launcher.pack?url';
 import canister from '../assets/canister.pack?url';
-import regular from '../assets/nuke-regular.pack?url';
-import deep from '../assets/nuke-deep.pack?url';
 
 const models = {};
 // The files are packed with gzip, which makes them a quarter of the size to fetch
@@ -39,7 +37,7 @@ function emptyDecoyTubes(o) {
 }
 export async function loadSubmarine() {
   const loader = new GLTFLoader();
-  await Promise.all(Object.entries({ boat, launcher, canister, regular, deep }).map(async ([name, url]) => {
+  await Promise.all(Object.entries({ boat, launcher, canister }).map(async ([name, url]) => {
     const data = await fetchModel(url).catch(() => fetchModel(url)); // once more if the line dropped
     models[name] = (await loader.parseAsync(data, '')).scene;
   }));
@@ -214,8 +212,3 @@ export function createSail() {
 }
 
 export const createCanister = () => { const g = new THREE.Group(); g.add(new THREE.Mesh(models.canister.children[0].geometry, (kit.can ??= paintMaterial()))); g.children[0].position.z = -0.5; g.rotation.order = 'YXZ'; return g; };
-// The ballistic missile's parts by name: upper, first (stage), bell, spikeIn and spikeOut (the spike on its nose, folded and out)
-export function nukeParts(kind) {
-  const paint = (shared().nuke ??= paintMaterial());
-  return parts(kind, paint, paint).part;
-}
