@@ -12,10 +12,9 @@ export const KINDS = {
   swordfish: { len: [4.2, 4.8], many: [1, 1], cruise: 3.6, burst: 15, space: 2, stride: 1, shy: 17, turn: 1, often: 8, far: 220 },
   shark: { len: [5.4, 6.2], many: [1, 1], cruise: 2.2, burst: 8, space: 2, stride: 0.75, shy: 9, turn: 0.55, often: 4, far: 230 },
 };
-export const WAITING = new Set(['swordfish', 'shark']); // being remade: neither in the sea nor in the guide until taken off this list
 export const PAUSE = [60, 190], FIRST = [15, 60], MOST = 2, DEEPEST = 170; // seconds from when one has gone until the next comes by, how many at a time, and the depth in metres below which it is too dark for them
 
-const pick = (r) => { const all = Object.entries(KINDS).filter(([name]) => !WAITING.has(name)); let k = r() * all.reduce((a, [, q]) => a + q.often, 0); for (const [name, q] of all) if ((k -= q.often) < 0) return name; return 'jack'; };
+const pick = (r) => { let k = r() * Object.values(KINDS).reduce((a, q) => a + q.often, 0); for (const [name, q] of Object.entries(KINDS)) if ((k -= q.often) < 0) return name; return 'jack'; };
 
 // One school, or one fish by itself, with its middle at x, y, z and on its way to h
 export function createSchool(kind, n, { x, y, z, h, r = Math.random }) {
