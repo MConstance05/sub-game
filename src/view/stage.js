@@ -714,7 +714,7 @@ export class Stage {
       if (b.wet) b.y = Math.min(b.y, -1.5);
       b.o.position.y = b.y; const s = Math.max(0, b.t - 0.3), on = b.slow ? 0.55 * s ** 3 / (s * s + 1.5) : b.t; b.o.rotation.set(b.p + on * (b.wet ? 0.7 : 3.1), -b.h + on * (b.wet ? 0.3 : 0.7), 0); // slow: it first slides clear of what it came off
       b.o.scale.setScalar(b.size ?? (b.big ? 1.15 : 1.25));
-      if (!b.cold && b.t < 2.2 && Math.random() < dt * 40) this.effects.emit('smoke', b.x, b.y, b.z, 0, 0, 0, 0.8, 3, 2, 0.35);
+      if (!b.cold && b.t < 2.2) for (let n = dt * (b.slow ? 110 : 40); Math.random() < n; n--) { const k = b.slow ? Math.random() * dt : 0; this.effects.emit('smoke', b.x - b.vx * k, b.y - b.vy * k, b.z - b.vz * k, 0, 0, 0, 0.8, 3, 2, 0.35 * (b.slow ? 1 - b.t / 2.2 : 1)); } // spread along its way, or it shows as a row of dots
       if (b.wet ? b.t < 14 && b.y > this.terrain.heightAt(b.x, b.z) : b.y > 0 && b.t < 30) return true;
       if (b.y <= 0 && !b.wet) { if (b.big) this.effects.splash(b.x, b.z); this.effects.burst('spray', 60, b.x, 0.5, b.z, 5, 1, 1.6, { up: 13, growth: 1, alpha: 0.6 }); this.effects.foamPatch(b.x, b.z, 4, 12); }
       this.scene.remove(b.o);
