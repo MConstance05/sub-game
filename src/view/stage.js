@@ -29,6 +29,7 @@ import { flyCamera } from './flycam.js';
 import { createPlane, createHeli, createBuoy, createLightTorpedo } from './aircraft.js';
 import { createShip, createContainer } from './traffic.js';
 import { createWhale, loadWhales, wetWhale, blow, crash, follow } from './whales.js';
+import { createFish, loadFish } from './fish.js';
 import { loadAirModels } from './airmodels.js';
 import { loadJets, drawJet, drawJetShot, drawJetBomb, jetHit, jetMach } from './jets.js';
 import { createCarrier, loadCarrier } from './carrier.js';
@@ -88,7 +89,7 @@ export class Stage {
 
   // Builds the world. `step` is called before each part with how far along it is, from 0 to 1.
   async build(step) {
-    loadBlaze().catch(() => {}); const { terrain } = this, boat = loadSubmarine(), model = Promise.all([loadWarship().catch((e) => console.warn('No destroyer model', e)), loadCarrierFiles().catch(() => {}), Promise.all([loadAirModels().catch((e) => console.warn('No aircraft models', e)), loadJets().catch((e) => console.warn('No jet model', e))]).then(loadCarrier).catch((e) => console.warn('No carrier model', e))]), whales = loadWhales().catch((e) => console.warn('No whale model', e)); // fetched while the rest is made
+    loadBlaze().catch(() => {}); const { terrain } = this, boat = loadSubmarine(), model = Promise.all([loadWarship().catch((e) => console.warn('No destroyer model', e)), loadCarrierFiles().catch(() => {}), Promise.all([loadAirModels().catch((e) => console.warn('No aircraft models', e)), loadJets().catch((e) => console.warn('No jet model', e))]).then(loadCarrier).catch((e) => console.warn('No carrier model', e))]), fish = loadFish().catch((e) => console.warn('No fish models', e)), whales = loadWhales().catch((e) => console.warn('No whale model', e)); // fetched while the rest is made
     boat.catch(() => {}); // waited for below
     await step(0, 'Filling the ocean');
     this.sun = new THREE.DirectionalLight(0xfff0d8, 3);
@@ -104,7 +105,7 @@ export class Stage {
     const seabed = (this.seabed = createSeabed(terrain));
     this.scene.add(seabed);
     await step(0.6, 'Building the submarines');
-    await boat; await whales;
+    await boat; await whales; await fish; this.fish = createFish(this);
     this.sonar = createSonar(this.scene, terrain, seabed.userData.rocks);
     this.survey = createSurvey(this.scene, terrain, seabed.userData.rocks);
     this.echoes = createEchoes(this.scene, terrain, this.sonar);
@@ -172,7 +173,7 @@ export class Stage {
     this.flotsam = []; this.streams = []; this.decks = []; this.rounds = new Map(); this.volleys = []; this.bursts = [];
     for (const a of this.adrift) this.discard(a.o);
     this.adrift = []; this.debris = []; this.scraps = []; this.gone.clear(); this.scan = this.fly = this.kill = this.chase = this.chaseFrom = this.scanFrom = this.killFrom = this.chaseEnd = this.plain = null; this.shake = this.rocketOn = this.nextChirp = 0;
-    this.effects.clear(); this.clearDots(); this.waterline.clear(); this.closing.clear(); this.subsea.clear(); this.side = 0;
+    this.fish?.clear(); this.effects.clear(); this.clearDots(); this.waterline.clear(); this.closing.clear(); this.subsea.clear(); this.side = 0;
     this.focusReady = false;
   }
 
@@ -526,7 +527,7 @@ export class Stage {
       w.t = 0.01; w.crush = false;
     }
   }
-  shakeFrom(p, amount) { this.shake = Math.max(this.shake, amount * Math.max(0, 1 - this.camera.position.distanceTo(p) / 1400)); }
+  shakeFrom(p, amount) { this.fish?.scare(p, amount); this.shake = Math.max(this.shake, amount * Math.max(0, 1 - this.camera.position.distanceTo(p) / 1400)); }
 
   subWake(o, e, dt) {
     const fx = this.effects, f = Math.abs(e.v) / SUB.vmax, sin = Math.sin(e.h), cos = Math.cos(e.h);
@@ -897,7 +898,7 @@ export class Stage {
     if (lit) { const a = lit.p - 0.42; L.set(lit.x + Math.sin(lit.h) * 5, lit.y, lit.z - Math.cos(lit.h) * 5, Math.min(1, lit.age * 0.6)); shared.uLampDir.value.set(Math.sin(lit.h) * Math.cos(a), Math.sin(a), -Math.cos(lit.h) * Math.cos(a)); } else L.w = 0;
     this.under = this.camera.position.y < waveHeight(this.camera.position.x, this.camera.position.z, this.time);
     this.waterline.update(dt, this.camera, this.time, (up) => this.crossed(up));
-    this.light(); this.deepNuke.update(dt, this.camera, this.under, this.onDeep); this.catchUp(state?.nb, state?.now);
+    this.fish.update(dt); this.light(); this.deepNuke.update(dt, this.camera, this.under, this.onDeep); this.catchUp(state?.nb, state?.now);
     this.orbital.update(dt, state?.ob, state?.now ?? 0, this.time, this.camera, this.under, { low: 0.3, medium: 0.65, high: 1 }[this.quality] ?? 0.65, fx.blaze(), this.night, state?.jm, state?.ml);
     this.torches.update(dt, this.camera, this.under, (x, z) => waveHeight(x, z, this.time));
     this.tracers.update(dt, this.camera);
