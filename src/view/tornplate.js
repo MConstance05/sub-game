@@ -9,8 +9,8 @@ function lumpy(x, y, z) {
   const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), a = smooth(x - i), b = smooth(y - j), c = smooth(z - k);
   return mix(mix(mix(sh(i, j, k), sh(i + 1, j, k), a), mix(sh(i, j + 1, k), sh(i + 1, j + 1, k), a), b), mix(mix(sh(i, j, k + 1), sh(i + 1, j, k + 1), a), mix(sh(i, j + 1, k + 1), sh(i + 1, j + 1, k + 1), a), b), c);
 }
-export { lumpy };
-const edgeAt = (p) => 0.52 + 0.55 * (lumpy(p.x * 0.75, p.y * 0.75, p.z * 0.75) * 0.6 + lumpy(p.x * 2.1, p.y * 2.1, p.z * 2.1) * 0.4 - 0.35);
+export { lumpy, sh };
+export const edgeAt = (p) => 0.52 + 0.55 * (lumpy(p.x * 0.75, p.y * 0.75, p.z * 0.75) * 0.6 + lumpy(p.x * 2.1, p.y * 2.1, p.z * 2.1) * 0.4 - 0.35);
 const chance = (seed) => { let a = Math.floor(seed) | 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
 // at: the middle of the hole; w: how wide, as the shader has it. skin: the ship in slices (shipholes.js), or null; wide(z, y, side): half its width
@@ -61,5 +61,5 @@ export function tornPlate(at, w, kind, { skin = null, wide = null }) {
     const e = get(Math.floor(r() * n)); if (!e || (!deck && e.in.y > -0.2)) continue; const l = up(0.5, 0.42 * w), fat = r() < 0.3 ? 0.07 : 0.028, c = r() < 0.25 ? [0.10, 0.075, 0.03] : SOOT, s = new THREE.Vector3().copy(U).multiplyScalar(fat), s2 = new THREE.Vector3().copy(deck ? V : N).multiplyScalar(fat); let p = e.p.clone().addScaledVector(N, -0.25), dx = e.in.clone().multiplyScalar(up(0.1, 0.5)); if (!deck) dx.y = 0;
     for (let k = 0; k < 4; k++) { const q = p.clone().addScaledVector(dx, l / 4 * (1 - k * 0.3)); q.y -= l / 4; q.addScaledVector(U, up(-0.06, 0.06)); quad(p.clone().sub(s), p.clone().add(s), q.clone().sub(s), q.clone().add(s), c); quad(p.clone().sub(s2), p.clone().add(s2), q.clone().sub(s2), q.clone().add(s2), c); p = q; }
   }
-  if (!pos.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+  if (!pos.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); g.userData.rim = rim.filter(Boolean).map((e) => ({ p: e.p, n: N, w })); return g;
 }
