@@ -214,7 +214,8 @@ function tractors(stage, o, D, on, dt, far) {
 // Carts that go about their work while nothing flies (decktraffic.js)
 function carts(D, q, on, state, dt, far) {
   const show = far < 1200; for (const c of D.wheeled) c.o.visible = show; for (const c of D.traffic.carts) c.lamp.visible = !!c.way; if (!show) return;
-  const landing = (state.ac ?? []).some((a) => a.ak === 2 && a.g && a.dk === undefined && Math.hypot(a.x - q.x, a.z - q.z) < 1500), hurt = !!q.ht?.length || Math.abs(q.r ?? 0) > 0.12;
+  const landing = (state.ac ?? []).some((a) => a.ak === 2 && a.g && a.dk === undefined && Math.hypot(a.x - q.x, a.z - q.z) < 1500), hurt = (q.ht?.length ?? 0) > 3 || !!q.ht?.some((h) => h[1] > 12) || Math.abs(q.r ?? 0) > 0.12; // holes far down leave the deck at work, one in the deck itself does not
+ 
   drive(D.traffic, { movers: on.map((a) => ({ ak: a.ak, ct: a.ct, z: a.on.z })), landing, sp: q.cvn.sp, shut: hurt }, Math.min(dt, 0.1)); for (const c of D.wheeled) { c.o.position.set(c.x, DECK, c.z); c.o.rotation.y = -c.h; }
   if (far < 800 && !hurt) crewStep(D.team, { movers: on.map((a) => ({ i: a.i, ak: a.ak, ct: a.ct, th: a.th, bu: a.bu, aw: a.aw, v: a.v, ...a.on })), landing, sp: q.cvn.sp, carts: D.wheeled, parked: PARKED.filter((_, i) => /\d/.test(q.cvn.pk?.[i] ?? '-')) }, Math.min(dt, 0.1)); D.people.visible = far < 800 && !hurt; if (D.people.visible) { for (const c of D.traffic.carts) c.taken = !!c.way; for (const t of D.tugs) t.taken = !!t.busy || t.v > 0.1; D.people.userData.show(D.team.list, [...D.traffic.carts, ...D.tugs]); }
 }

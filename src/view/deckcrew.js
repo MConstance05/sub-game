@@ -7,7 +7,7 @@ import { wrapAngle, clamp } from '../sim/constants.js';
 export const JERSEY = { green: 0x1f7a3c, yellow: 0xe0ac12, red: 0xa81f1c, purple: 0x55308a, blue: 0x1d4c9c, brown: 0x6b4526, white: 0xe4e6e2 };
 const JETS = SPOTS.map((s, i) => ({ ...s, i })).filter((s) => s.kind === 'jet'), WALK = 1.5, RUN = 4.6, TAU = Math.PI * 2;
 // Places that nothing drives or flies over: between the noses of the jets, before and behind the island, between the bow catapults, by the helicopters, at the stern
-const PLACES = [...JETS.filter((s) => s.z < 60).map((s) => [17.4, s.z + 7]), [17.4, -26.5], [12.9, 84], [19, 104.8], [23.5, 105.2], [28, 104.6], [5.6, -66], [4.6, -84], [3.6, -104], [2, -128], [-33.5, 77], [-33.5, 95], [-22.5, 122], [-33, 113], [14, 153]].filter(([x, z]) => onDeck(x, z));
+const PLACES = [...JETS.filter((s) => s.z < 60).map((s) => [17.4, s.z + 7]), [17.4, -26.5], [19, 104.8], [23.5, 105.2], [28, 104.6], [5.6, -66], [4.6, -84], [3.6, -104], [2, -128], [-33.5, 77], [-33.5, 95], [-22.5, 122], [-33, 113], [14, 153]].filter(([x, z]) => onDeck(x, z));
 const SAFETY = [-33.2, 113.5], BOWTEAM = [6.6, -58];
 const TEAM = [['yellow', 'shooter'], ['yellow', 'director'], ['green', 'hook'], ['green', 'hook'], ['red', 'arms'], ['red', 'arms'], ['red', 'arms'], ['red', 'arms'], ['brown', 'nose'], ['brown', 'nose'], ['brown', 'nose'], ['white', 'safety'], ['white', 'safety'],
   ['purple', 'walk'], ['purple', 'walk'], ['blue', 'walk'], ['blue', 'walk'], ['green', 'walk'], ['green', 'walk'], ['green', 'walk'], ['yellow', 'walk'], ['white', 'walk'], ['blue', 'walk'], ['red', 'walk']];
