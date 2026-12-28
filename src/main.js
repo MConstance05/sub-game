@@ -853,7 +853,7 @@ function seeAs(to, s) {
 // The match or the round is over, or you are somebody else now
 function closeEyes() { turning = null; if (!eyes.id) return; eyes.open(null); meId = selfId; watch.resume(); document.body.classList.remove('through'); play.scan = play.fly = play.chase = play.kill = null; stage.fly = null; hud.flyer(null); hud.jetRow(null); }
 const EYEKEYS = {
-  Tab: () => { sound.click(); see(null); }, ArrowLeft: () => { sound.click(); see(eyes.id, -1); }, ArrowRight: () => { sound.click(); see(eyes.id, 1); }, KeyM: () => { KEYS.KeyM(); sound.click(); }, KeyO: toggleDeck,
+  Tab: () => { sound.click(); see(null); }, ArrowLeft: () => { sound.click(); see(eyes.id, -1); }, ArrowRight: () => { sound.click(); see(eyes.id, 1); }, KeyM: () => { watch.show(); KEYS.KeyM(); sound.click(); }, KeyH: () => watch.hide(), KeyO: toggleDeck,
   KeyE: () => { if (hud.bigMap) EYEKEYS.KeyM(); else EYEKEYS.Tab(); }, KeyP: () => { if (!eyes.look) switchSide(); },
 };
 function eyeKey(code) {
@@ -1691,8 +1691,8 @@ function playFrame(dt, t, s, me) {
   hud.adding = play.keys.has('ShiftLeft') || play.keys.has('ShiftRight');
   hud.drawMap({ lock: play.lock, me, contacts, state: s, yaw: v.yaw, players: round.players, meId, survey: stage.survey.layer, riding: riding ?? pilot, lines: play.lines, names: play.names });
   hud.drawFall({ me, contacts, state: s, yaw: v.yaw });
-  hud.drawOverlay({ sea, stage, me, contacts, lock: play.lock, suggest: play.suggest, aim, state: s, players: round.players, yaw: v.yaw, zoom: v.zoom, spectating: !me?.alive || !!play.chase || !!play.kill || !!riding || !!pilot, riding: riding ?? pilot });
-  if (pilot && !hud.bigMap) flight.draw(hud.g, s, pilot);
+  hud.drawOverlay({ sea, stage, me, contacts, lock: play.lock, suggest: play.suggest, aim, state: s, players: round.players, yaw: v.yaw, zoom: v.zoom, bare: seen && watch.bare, spectating: !me?.alive || !!play.chase || !!play.kill || !!riding || !!pilot, riding: riding ?? pilot });
+  if (pilot && !hud.bigMap && !(seen && watch.bare)) flight.draw(hud.g, s, pilot);
   const ready = me?.alive ? me.tubes.filter((q) => q === 0).length : 0;
   if (me?.alive && ready > (play.ready ?? 9)) sound.reload(); // you can hear a tube being loaded again
   play.ready = me?.alive ? ready : 9;
