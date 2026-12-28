@@ -1,4 +1,4 @@
-// What hits do to a fighter jet. Guns never blow it up. They stop its systems one by one: engines lose power and go out, holes in a wing cost lift, and flaps, ailerons, tailplanes
+// What hits do to a fighter jet. Guns stop its systems one by one, and destroy it only after a great many hits: engines lose power and go out, holes in a wing cost lift, and flaps, ailerons, tailplanes
 // and rudders are shot away, and the gun, the jammer, the weapon bays or a fuel tank fail for a while. All of it changes how the jet flies (jet.js asks `fit`). Places are metres on the jet: x to its right, z to its back.
 import { JET, clamp } from './constants.js';
 

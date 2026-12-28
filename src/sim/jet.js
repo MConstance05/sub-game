@@ -240,12 +240,12 @@ function moveSlug(g, b, dt) {
   for (const s of g.subs.values()) if (s.alive && s.id !== b.by && !g.sameSide(s.id, b.by) && -s.y <= SUB.surfaceDepth + 2 && g.hullPoint(s, p.x, s.y + 4, p.z).d < 7) { b.dead = true; const R = (s.raked ??= { n: 0 }); R.n += J.gun.sub; R.by = b.by; R.at ??= g.time; return; }
   if (b.y < 0) b.dead = true;
 }
-// Rounds and fragments wear an aircraft down. A helicopter falls in the end. A jet loses its systems instead, and guns alone never blow it up: it is lost when nobody can
-// steer it any more, or when it comes down without engines
+// Rounds and fragments wear an aircraft down. A helicopter falls in the end. A jet loses its systems first and takes far more: it is lost when it is
+// worn out, when nobody can steer it any more, or when it comes down without engines
 export function hurt(g, o, harm, by, at = null, why = 'gun') {
-  const jet = o.kind === 'jet', was = o.hp ?? 100; o.hp = was - (harm * 100) / J.hp[o.kind]; if (jet) { wound(g, o, ...(at ?? anywhere(g)), harm / J.gun.harm); o.hitBy = { by, why }; o.hp = Math.max(why === 'gun' ? Math.min(was, J.wound.worn) : 1, o.hp); }
+  const jet = o.kind === 'jet', was = o.hp ?? 100; o.hp = was - (harm * (jet && why === 'gun' ? J.wound.guns : 1) * 100) / J.hp[o.kind]; if (jet) { wound(g, o, ...(at ?? anywhere(g)), harm / J.gun.harm); o.hitBy = { by, why }; if (why !== 'gun') o.hp = Math.max(1, o.hp); }
   if (!(g.time - (o.struck ?? -9) < 0.12)) { o.struck = g.time; g.emit({ e: 'jetHit', i: o.id, own: by, x: r1(o.x), y: r1(o.y), z: r1(o.z) }); }
-  if (jet) { if (wild(o)) down(g, o, by, why); } else if (o.hp <= 0) { g.emit({ e: 'boom', k: 'intercept', x: r1(o.x), y: r1(o.y), z: r1(o.z), h: r3(o.hdg) }); down(g, o, by, why); }
+  if (jet && o.hp > 0) { if (wild(o)) down(g, o, by, why); } else if (o.hp <= 0) { g.emit({ e: 'boom', k: 'intercept', x: r1(o.x), y: r1(o.y), z: r1(o.z), h: r3(o.hdg) }); down(g, o, by, why); }
 }
 // A missile goes off beside it. A sound jet survives some of them, with its fragments in several places. Those that follow heat go off at the engines
 export function burst(g, q, by, why, radar) {
