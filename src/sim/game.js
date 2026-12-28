@@ -369,7 +369,7 @@ export class Game {
     if (late === null && s.bay && !s.bay.gone) { if (m.off) { this.shutBay(s); if (s.plan) endPlan(this, s, 'off'); } return; }
     const ship = m.ship === true && !m.deep; if (ship) { if (!this.orbital || this.orbital.wreck) return; m = { x: this.orbital.x, z: this.orbital.z, ship, i: m.i }; } // at the orbital ship
     const ready = [s.bay, ...s.bays].filter((b) => b && !b.gone && !b.deep === !m.deep).length; // these are spoken for
-    if (m.off || (!late && (s.bay || s.bays.length)) || s.pod || (m.deep ? s.deeps : s.icbms) <= ready || -s.y > SUB.missileDepth || ![m.x, m.z].every(Number.isFinite)) return;
+    if (m.off || (!late && (s.bay || s.bays.length)) || (m.deep ? s.deeps : s.icbms) <= ready || -s.y > SUB.missileDepth || ![m.x, m.z].every(Number.isFinite)) return;
     if (!ship && !this.canStrike(s, m.x, m.z, m.deep)) return;
     const n = siloFor(s, !!m.deep), ahead = late ? [s.bay, ...s.bays].at(-1) : null, from = Math.min(isOpen(s, n) ? ICBM.saves : 0, ahead ? ahead.t - PLAN.apart : Infinity);
     const b = { n, all: ICBM.prepare - from, planned: late !== null, i: m.i ?? null, ...(m.deep && { deep: true, burst: Number.isFinite(m.burst) ? m.burst : null }), ...(ship && { ship }), t: from, gone: false, x: m.x, z: m.z, end: 1e9, told: new Set() };

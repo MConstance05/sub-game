@@ -187,7 +187,7 @@ function decide(g, s, dt) {
   const open = d < C.range && !g.terrain.lineBlocked(s.x, s.y, s.z, me.x, me.y, me.z);
   // A missile reaches further than a torpedo, and over whatever is in between
   const unarmed = ![0, 2].some((k) => g.canLoad(s, k)), armed = g.allowed('missile') && (s.missiles > 0 || !g.loadout), cruise = armed && -me.y < PRACTICE.raid.reach, dash = g.allowed('hyper') && s.hypers > 0 && d > HYPER.minRange * 1.05 && -me.y < HYPER.half, rises = armed || dash ? C.missiles : g.allowed('icbm') ? C.icbm ?? 0 : 0;
-  if (rises > 0 && !chaser && !s.deck && placed && (s.missiles > 0 || dash || (g.loadout && s.icbms + s.deeps > 0)) && s.raidCd <= 0 && g.time >= gap.raid && d > PRACTICE.raid.near && (d < MISSILE.maxRange || dash) && (!open || unarmed || g.random() < C.missiles)) {
+  if (rises > 0 && !chaser && (!s.deck || s.deck.kind) && placed && (s.missiles > 0 || dash || (g.loadout && s.icbms + s.deeps > 0)) && s.raidCd <= 0 && g.time >= gap.raid && d > PRACTICE.raid.near && (d < MISSILE.maxRange || dash) && (!open || unarmed || g.random() < C.missiles)) {
     const raid = { left: PRACTICE.raid.give, shots: 0, hyper: dash && (s.missiles <= 0 || !cruise || d >= MISSILE.maxRange || g.random() < PRACTICE.raid.hyper) };
     s.raidCd = C.raidEvery; gap.raid = g.time + PRACTICE.raid.between; // one boat at a time
     // Too deep for the missiles it has: it only comes up if it is going to send a nuclear one
@@ -233,7 +233,7 @@ const nuclearToo = (g, s) => g.time > PRACTICE.icbm.from && (s.icbms > 0 || s.de
 // Rises to launch depth, which gives it away, fires a short salvo at where its target should be, and goes back down
 function raid(g, s, me, gap, seen, chaser, dt) {
   const R = PRACTICE.raid, q = s.raid, left = q.hyper ? s.hypers : s.missiles;
-  s.orderY = -R.depth;
+  if (!s.deck) s.orderY = -R.depth; // with its launcher raised it stays on the surface, and launches from there
   if ((q.left -= dt) <= 0 || (chaser && !(q.big && s.bay && s.bay.t > ICBM.prepare - ICBM.doors)) || q.shots >= Math.min(PRACTICE.captains[s.captain].salvo, q.hyper ? 2 : 9) || (left <= 0 && !q.big && !(g.loadout && q.big === undefined))) { endRaid(s); return; }
   if (!seen || -s.y > SUB.missileDepth || s.missileCd > 0) return;
   const N = PRACTICE.icbm;

@@ -11,7 +11,7 @@ export function startPlan(g, s, m) {
   if (s.plan && Array.isArray(m.aim)) { for (const q of m.aim.slice(0, PLAN.cruise + PLAN.nukes)) if (q && Number.isInteger(q.i)) aim(g, s, q); return; }
   // Once it is under way it can be called off, and until the first missile has left, `sync` can still be changed
   if (s.plan) { if (m.off) endPlan(g, s, 'off'); else if (typeof m.sync === 'boolean' && unfired(s.plan)) s.plan.sync = m.sync && waiting(first(s)); return; }
-  if (m.off || !Array.isArray(m.shots) || s.pod || -s.y > SUB.missileDepth) return;
+  if (m.off || !Array.isArray(m.shots) || -s.y > SUB.missileDepth) return;
   const shots = m.shots.slice(0, PLAN.cruise + PLAN.nukes).filter(ok), aboard = { m: g.allowed('missile') ? s.missiles : 0, h: g.allowed('hyper') ? s.hypers : 0 }, cruise = shots.filter((q) => q.k in aboard && aboard[q.k]-- > 0).slice(0, PLAN.cruise);
   const left = { n: s.icbms, d: s.deeps }, nukes = shots.filter((q) => q.k in left && left[q.k]-- > 0).slice(0, PLAN.nukes); if (nukes.length && (s.bay || s.bays.length)) return;
   let ready = 0; for (const q of nukes) if (g.fireIcbm(s, { x: q.x, z: q.z, ...(q.k === 'd' && { deep: true, burst: q.burst }), ...(q.ship && { ship: true }), i: numbered(q) }, ready)) ready++;
