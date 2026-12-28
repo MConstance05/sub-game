@@ -21,7 +21,7 @@ export function ship(fleet = {}, seed = 5) {
 export function run({ g, q }, s, each = () => {}, turn = 0) {
   const ev = []; for (let i = 0; i < s * 30; i++) {
     g.over = null; for (const o of g.subs.values()) Object.assign(o, { thr: 0, v: 0, x: 9000, z: 9000, y: -300, orderY: -300, hull: 100, alive: true });
-    q.lookIn = 1e9; q.order = { hdg: q.hdg + (q.steady > g.time ? 0 : turn), v: 7 }; g.tick(1 / 30); ev.push(...g.takeEvents().map((e) => e.ev)); if (each(i / 30) === false) break;
+    q.lookIn = 1e9; if (!(q.steady > g.time)) q.order = { hdg: q.hdg + turn, v: 7 }; g.tick(1 / 30); ev.push(...g.takeEvents().map((e) => e.ev)); if (each(i / 30) === false) break;
   } return ev;
 }
 let no = 1; const order = (q, w, kind = 'patrol', at = { x: q.x + 900, z: q.z - 900 }) => { w.job = { no: no++, kind, r: 600, load: 'air', target: null, ...at }; };
@@ -52,6 +52,9 @@ test('every way over the deck stays on it, clear of the island and of all that s
   const walk = (list, spot, what) => { for (const w of list) for (let s = 0; s <= w.len; s += 1) { const p = ways.along(w, s), me = boxes('jet', p.x, p.z, p.h); n++; assert.ok(onDeck(p.x, p.z), `${what} leaves the deck`); assert.ok(!touch(me, isle), `${what} at the island`);
     for (const o of SPOTS) if (o.name !== spot && !(what.includes('elev1') && o.name === 'j5') && !(what.includes('elev2') && o.name === 'h4')) assert.ok(!touch(me, boxes(o.kind, o.x, o.z, o.h)), `${what} touches ${o.name} at ${Math.round(p.x)}, ${Math.round(p.z)}`); } };
   for (const s of jets) { for (const c of [0, 1]) walk([ways.toCat(s.name, c)], s.name, `${s.name} to ${CATS[c].name}`); walk(ways.fromStrip(s.name), s.name, `strip to ${s.name}`); for (const e of ['elev1', 'elev2']) { walk(ways.between(s.name, e), s.name, `${s.name} to ${e}`); walk(ways.between(e, s.name), s.name, `${e} to ${s.name}`); } }
+  // A helicopter towed to its spot, and turned there
+  for (const s of SPOTS.filter((o) => o.kind === 'heli' && o.x < 0)) { const [w] = ways.heliWay(s.name), end = ways.along(w, w.len), at = []; for (let k = 18; k <= w.len; k++) at.push(ways.along(w, k)); for (let k = 0; k <= 1; k += 0.05) at.push({ ...end, h: end.h + (s.h - end.h) * k });
+    for (const p of at) { const me = boxes('heli', p.x, p.z, p.h); for (const o of SPOTS) if (o.name !== s.name) assert.ok(!touch(me, boxes(o.kind, o.x, o.z, o.h)), `${s.name} touches ${o.name}`); PARKED.forEach((o, i) => assert.ok(o.kind === 'jet' || !touch(me, boxes('heli', o.x, o.z, o.h)), `${s.name} touches parked ${i} at ${Math.round(p.x)}, ${Math.round(p.z)}`)); } }
   assert.ok(n > 1000);
 });
 test('a jet goes up from the catapult, does its job, lands with a wire, is pushed into its spot, armed, and goes up again', () => {
@@ -77,7 +80,7 @@ test('a helicopter goes up from its spot, dips where it was sent, lands on its s
   for (const s of ['spin', 'lift', 'dip', 'home', 'land', 'stop']) assert.ok(saw.includes(s), `${s}: ${saw.join(' ')}`); assert.equal(w.at, 'deck'); assert.equal(w.ready, 1); assert.ok(low > DECK, `went down to ${low} beside the ship`);
 });
 test('without wires nobody lands: they wait, and when their fuel is gone they go into the sea', () => {
-  const S = ship({ jets: 1, helis: 0 }), { q } = S, [w] = q.wing; order(q, w); fly(S, w); wreck(q, 'wires'); w.job = null; const ev = run(S, 700, () => w.at !== 'lost'); assert.equal(w.at, 'lost'); assert.ok(ev.some((e) => e.e === 'airDown' && e.why === 'fuel') && ev.some((e) => e.e === 'crash')); assert.equal(q.spot, undefined);
+  const S = ship({ jets: 1, helis: 0 }), { q } = S, [w] = q.wing; order(q, w); fly(S, w); wreck(q, 'wires'); w.job = null; const ev = run(S, 900, () => w.at !== 'lost'); assert.equal(w.at, 'lost'); assert.ok(ev.some((e) => e.e === 'airDown' && e.why === 'fuel') && ev.some((e) => e.e === 'crash')); assert.equal(q.spot, undefined);
 });
 test('wires that are mended in time let them land', () => { const S = ship({ jets: 1, helis: 0 }), { q } = S, [w] = q.wing; order(q, w); fly(S, w); const i = CARRIER.parts.findIndex((p) => p[0] === 'wires'); q.parts[i] = 0.2; w.job = null; run(S, 60, () => { q.parts[i] = 0.2; }); assert.equal(w.at, 'air'); q.parts[i] = 1; run(S, 200, () => w.at !== 'deck'); assert.equal(w.at, 'deck'); });
 test('with the bow catapults gone it goes up from the slanted deck, and with all of them gone it stays', () => {

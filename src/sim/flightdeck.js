@@ -5,11 +5,12 @@
 // An aircraft is in one of three places. Standing on its spot or in the hangar it is only an entry of `q.wing`. While it moves on deck it is in
 // `q.movers` as well, with its place in the ship's own directions, so that it stays on the ship whatever the ship does. In the air it is one of
 // `g.aircraft`, like everybody else's, with `home` for its ship and `wing` for its entry.
-import { JET, HELI, clamp, wrapAngle, bearingTo } from './constants.js';
+import { JET, HELI, CARRIER, WORLD, clamp, wrapAngle, bearingTo } from './constants.js';
 import { DECK, HANGAR, STAND, STRIP, CATS, ELEVATORS, LANES, SPOTS, stripAt, wayOver } from './carrierplan.js';
 import { spotOf, freeSpot, lose } from './airwing.js';
 import { hang, poseOf } from './hang.js';
 import { steer } from './jet.js';
+import { clearFor } from './carriercaptain.js';
 import { inShip } from './shipwreck.js';
 import { canLaunch, canLand, canLift, canHover, rearmPace } from './carrierdamage.js';
 
@@ -19,14 +20,14 @@ export const OPS = {
   gate: 1900, turnIn: 1500, land: 71, // metres astern where the way down begins, and where gear and hook come out; metres a second over the wires
   wide: 3.6, miss: 0.05, // metres off the middle at which it still lands; how often the hook of a sound jet misses the wires
   ring: 750, high: 240, step: 60, // the ring in which jets wait: how wide, how high the first one is, and metres between them
-  reserve: 300, bingo: 45, // seconds of fuel left for the way home once its time is up; and how much sooner than need be it turns home
+  reserve: 420, bingo: 45, // seconds of fuel left for the way home once its time is up; and how much sooner than need be it turns home
   worn: 45, below: 55, // an aircraft this badly hurt (of 100) comes home by itself, and one that is this badly hurt is mended in the hangar
   mend: 1.5, // mending from wreck to whole takes this many times as long as arming
   lift: 9, spin: 7, stop: 6, climb: 4, aside: 85, // elevator: seconds for one way. Rotor: seconds to start and to stop, metres a second straight up, and metres out over the side
 };
 const O = OPS, G = 9.8, up1 = (v) => Math.min(1, Math.max(0, v)), r0 = Math.round, r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), HOVER = DECK + STAND.heli + 12;
-export const newOps = () => ({ movers: [], final: null, next: null, steady: 0, noLaunch: false, turnNo: 0 });
+export const newOps = () => ({ movers: [], final: null, next: null, steady: 0, landOn: null, steep: false, landTry: 0, recIn: 0, noLaunch: false, turnNo: 0 });
 const LENGTH = Math.hypot(STRIP.to[0] - STRIP.from[0], STRIP.to[1] - STRIP.from[1]);
 
 // ---- ways over the deck ----------------------------------------------------------
@@ -70,8 +71,8 @@ function into(from, name, list) {
 const OFF = LANES.at.off, START = stripAt(STRIP.stop);
 export function fromStrip(name) { const p = placeOf(name), z = p.z > 25 ? 12 : 2, list = names('off', p.lane); return into([START, stripAt(STRIP.stop + 9), [laneX(z) - 6, z]], name, list.slice(1)); }
 function between(a, b) { const p = placeOf(a), q = placeOf(b), list = names(p.lane, q.lane); return into([[p.x, p.z], [laneX(p.z), p.z]], b, list); }
-// A helicopter with its rotor folded, from the elevator at the stern to its spot on the port side
-function heliWay(name) { const p = placeOf(name), e = placeOf('elev3'); return [way([[e.x, e.z], [-18.6, 138], [-18.6, p.z + 17], [p.x, p.z + 8], [p.x, p.z]], false, 0)]; }
+// A helicopter with its rotor folded, from the elevator at the stern to its spot on the port side: nose first between its neighbours, and there the tug turns it on the spot
+function heliWay(name) { const p = placeOf(name), e = placeOf('elev3'); return [way([[e.x, e.z], [-18.6, 138], [-18.6, p.z], [p.x, p.z]])]; }
 export const ways = { toCat, fromStrip, between, heliWay, along };
 
 // ---- who may go where ----------------------------------------------------------------
@@ -96,6 +97,7 @@ const wanted = (w) => !!w.job && w.job.kind !== 'home';
 // ---- every step ------------------------------------------------------------------------
 export function runDeck(g, q, dt) {
   if (q.lost) return; const comes = (c) => (c && !c.dead && ['home', 'final'].includes(c.state) ? c : null); q.final = comes(q.final); q.next = comes(q.next); if (!q.final) { q.final = q.next; q.next = null; }
+  if ((q.recIn -= dt) <= 0) { q.recIn = 1; recovers(g, q); }
   const pace = rearmPace(q); for (const w of q.wing) { if (w.at === 'lost') continue; readiness(q, w, dt, pace); if (w.at === 'deck' && !w.craft) leaves(g, q, w); else if (w.at === 'hangar' && !w.craft) comesUp(g, q, w); }
   for (const m of q.movers) if (!m.dead) moves(g, q, m, dt); q.movers = q.movers.filter((m) => !m.dead);
   CATS.forEach((c, n) => { q.jbd[n] = q.movers.some((m) => m.cat === n && (m.act === 'hook' || m.act === 'shot')) ? 1 : 0; });
@@ -122,8 +124,9 @@ function leaves(g, q, w) {
 const LIFTSPOT = { 0: 'j5', 1: 'h4' }; // an elevator can't be used while somebody stands on it
 const freeLift = (q, list) => list.find((n) => canLift(q, n) && !q.movers.some((m) => m.lift === n || (m.w.spot === LIFTSPOT[n] && m.act !== 'taxi' && m.act !== 'hook' && m.act !== 'shot')) && !(LIFTSPOT[n] && (standing(q, LIFTSPOT[n]) || q.wing.some((w) => w.spot === LIFTSPOT[n] && w.at === 'air' && ['lift', 'home', 'land', 'final'].includes(w.craft?.state))))) ?? null;
 const liftBusy = (q, spot, me) => q.movers.some((m) => m !== me && !m.dead && LIFTSPOT[m.lift] === spot && m.w.spot !== spot);
+// Those behind a tug may come from either end, so nobody else is let into their part of the lane
 function goesBelow(g, q, w, n) {
-  const [a, b] = between(w.spot, ELEVATORS[n].name); if (claimed(q, a.nodes, 'in') || near(q)) return; mover(g, q, w, spotOf(w.spot), { act: 'tow', lift: n, way: a, then: b, nodes: [...a.nodes], dir: 'in', tug: 1, goes: 'below' });
+  const [a, b] = between(w.spot, ELEVATORS[n].name); const crossing = crosses(a.nodes); if (claimed(q, a.nodes, `tow${w.n}`) || near(q) || (crossing && (q.final || !stripFree(q)))) return; mover(g, q, w, spotOf(w.spot), { crossing, act: 'tow', lift: n, way: a, then: b, nodes: [...a.nodes], dir: `tow${w.n}`, tug: 1, goes: 'below' });
 }
 function comesUp(g, q, w) {
   if (!(w.ready >= 1)) return; if (!w.spot) { const s = freeSpot(q, w.kind); if (!s || q.movers.some((m) => m.act === 'wait')) return; w.spot = s.name; }
@@ -187,7 +190,7 @@ const ACTS = {
     m.th = 0; rolls(q, m, dt, O.tow, m.way.len); if (m.s < m.way.len) return; m.nodes = [];
     if (m.goes === 'below') { if (m.t > 0 && q.el[m.lift] < 0.02) goes(m, 'down'); return; } settled(q, m);
   },
-  tow(g, q, m, dt) { rolls(q, m, dt, O.tow * 1.3, m.way.len); if (m.s < m.way.len) return; if (!m.then) { settled(q, m); m.nodes = []; return; } m.way = m.then; m.then = null; m.s = m.v = 0; goes(m, 'push'); },
+  tow(g, q, m, dt) { if (m.s < m.way.len) { rolls(q, m, dt, O.tow * 1.3, m.way.len); return; } if (!m.then) { const left = wrapAngle(spotOf(m.w.spot).h - m.h); m.h = wrapAngle(m.h + clamp(left, -0.3 * dt, 0.3 * dt)); if (Math.abs(left) < 0.005) { settled(q, m); m.nodes = []; } return; } m.way = m.then; m.then = null; m.s = m.v = 0; goes(m, 'push'); },
   // ---- on an elevator
   down(g, q, m, dt) { if (!canLift(q, m.lift)) return; q.el[m.lift] = up1(q.el[m.lift] + dt / O.lift); m.y = DECK + (HANGAR - DECK) * q.el[m.lift] + STAND[m.kind]; if (q.el[m.lift] >= 1) goes(m, 'below'); },
   below(g, q, m, dt) { m.x -= 2.2 * dt; if (m.t < 6.4) return; m.dead = true; m.w.craft = null; m.w.at = 'hangar'; },
@@ -196,7 +199,7 @@ const ACTS = {
   },
   rise(g, q, m, dt) {
     if (canLift(q, m.lift)) q.el[m.lift] = up1(q.el[m.lift] - dt / O.lift); m.y = DECK + (HANGAR - DECK) * q.el[m.lift] + STAND[m.kind]; if (q.el[m.lift] > 0) return; m.w.at = 'deck'; if (m.straight) { settled(q, m); return; }
-    if (m.lift === 2) { if (near(q) || !stripFree(q, m)) return; m.way = heliWay(m.w.spot)[0]; m.dir = 'in'; m.nodes = []; } else { const [a, b] = between(ELEVATORS[m.lift].name, m.w.spot); if (claimed(q, a.nodes, 'in', m) || near(q)) return; m.way = a; m.then = b; m.nodes = [...a.nodes]; m.dir = 'in'; m.met = null; } m.s = 0; m.lift = null; goes(m, 'tow');
+    if (m.lift === 2) { if (near(q) || !stripFree(q, m)) return; m.way = heliWay(m.w.spot)[0]; m.dir = 'in'; m.nodes = []; } else { const [a, b] = between(ELEVATORS[m.lift].name, m.w.spot); m.crossing = crosses(a.nodes); if (claimed(q, a.nodes, `tow${m.w.n}`, m) || near(q) || (m.crossing && (q.final || !stripFree(q, m)))) return; m.way = a; m.then = b; m.nodes = [...a.nodes]; m.dir = `tow${m.w.n}`; m.met = null; } m.s = 0; m.lift = null; goes(m, 'tow');
   },
   // ---- helicopters
   spin(g, q, m) { if (!wanted(m.w) && m.t < 1) { settled(q, m); return; } m.rp = up1(m.t / O.spin); if (m.rp >= 1 && canHover(q)) airborne(g, q, m, 'lift'); },
@@ -244,37 +247,62 @@ function climbs(g, q, ship, dt) {
   flies(q, dt, out, q.t < 0.35 ? 0.1 : 0.24, 190, q.t < 0.5 ? 1.5 : 26, 24); if (q.t > 3.6 && q.y > 70) { q.state = 'come'; q.left = Math.max(q.left, 30); q.burn = 0; q.vy = 0; }
 }
 // Where it is as seen from the strip: metres astern of the place where it should touch down, metres to the right of the middle, and metres above the slope
+// The way down: a gentle slope, and with hills astern (`ship.steep`) a steeper one before it. Metres above the deck, `d` metres from it
+const downAt = (d, steep) => Math.max(0, d) * STRIP.slope + (steep ? Math.max(0, d - 900) * 0.16 : 0);
 function onSlope(q, ship) {
   const [x, z] = stripAt(STRIP.touch), t = hang(poseOf(ship), { x, y: DECK + STAND.jet, z }), D = wrapAngle(ship.hdg + STRIP.hdg), dx = q.x - t.x, dz = q.z - t.z, away = -(dx * Math.sin(D) - dz * Math.cos(D));
-  return { away, off: dx * Math.cos(D) + dz * Math.sin(D), up: q.y - t.y - Math.max(0, away) * STRIP.slope, D, t };
+  return { away, off: dx * Math.cos(D) + dz * Math.sin(D), up: q.y - t.y - downAt(away, ship.steep), D, t };
 }
-// Is the way down over water? Asked now and then only
-function wayClear(g, ship) {
-  if (!(ship.lookAt > g.time)) { ship.lookAt = g.time + 1; const { D, t } = onSlope(ship, ship); ship.clear = true; for (let d = 60; d <= O.turnIn && ship.clear; d += 60) for (const s of [-35, 0, 35]) if (g.terrain.heightAt(t.x - Math.sin(D) * d + Math.cos(D) * s, t.z + Math.cos(D) * d + Math.sin(D) * s) > d * STRIP.slope - 12 && d > 120) { ship.clear = false; break; } }
-  return ship.clear;
+// Is the way down over water, for a ship at x, z that heads for `hdg`? 
+function wayOverSea(g, x, z, hdg, steep) {
+  const { D, t } = onSlope({ x: 0, z: 0, y: 0 }, { x, y: 0, z, hdg, pitch: 0, roll: 0 }), sn = Math.sin(D), c = Math.cos(D);
+  for (let d = 180; d <= O.gate; d += 60) for (const s of d > 900 ? [-70, 0, 70] : [-35, 0, 35]) if (g.terrain.heightAt(t.x - sn * d + c * s, t.z + c * d + sn * s) > downAt(d, steep) - (d > 900 ? 25 : 12)) return false; return true;
 }
+// Metres of deep water straight ahead of the ship on that course
+function straight(g, q, hdg) {
+  const sn = Math.sin(hdg), c = Math.cos(hdg), low = -CARRIER.draught - CARRIER.room; for (let d = 80; d <= 1600; d += 80) { const x = q.x + sn * d, z = q.z - c * d; if (Math.hypot(x, z) > WORLD.battleRadius - 60 || [-70, 0, 70].some((s) => g.terrain.heightAt(x + c * s, z + sn * s) > low)) return d - 80; } return 1600;
+}
+const wayClear = (g, ship) => { if (!(ship.lookAt > g.time)) { ship.lookAt = g.time + 1; ship.clear = wayOverSea(g, ship.x, ship.z, ship.hdg, ship.steep); } return ship.clear; };
+// With jets on their way home the ship needs a straight course that has open sea ahead of it, and astern for those that come down. It takes the one nearest to where it heads,
+// and stays on it until they are down. Only a torpedo or a submarine close by goes first (carriercaptain.js)
+function recovers(g, q) {
+  const home = g.aircraft.filter((o) => o.home === q && o.kind === 'jet' && !o.dead && ['home', 'final', 'wave'].includes(o.state) && far(o, q) < 4500); if (!home.length || !canLand(q)) { q.landOn = null; return; } if (q.fled > g.time) { q.landOn = null; return; }
+  const busy = q.final && q.final.state === 'final'; if (q.landOn !== null && !busy && (Math.abs(wrapAngle(q.order.hdg - q.landOn)) > 0.02 || !(clearFor(g, q, q.landOn, CARRIER.patrol) > 45) || (Math.abs(wrapAngle(q.hdg - q.landOn)) < 0.1 && !wayClear(g, q)))) q.landOn = null;
+  if (q.landOn === null && !busy) {
+    if (q.landTry > g.time) return; q.landTry = g.time + 6;
+    // The best one: a long way straight on, but it must not take too long to turn there
+    let high = -Infinity; for (let k = 0; k < 32; k++) {
+      const h = wrapAngle(q.hdg + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.2), run = straight(g, q, h), worth = Math.min(run, 1600) / CARRIER.patrol - (Math.abs(wrapAngle(h - q.hdg)) / CARRIER.turn) * 1.4; if (run < 500 || worth <= high || !(clearFor(g, q, h, CARRIER.patrol) > 50)) continue;
+      for (const steep of [false, true]) if (worth - (steep ? 15 : 0) > high && [0, 200, 400].every((m) => wayOverSea(g, q.x + Math.sin(h) * m, q.z - Math.cos(h) * m, h, steep))) { high = worth - (steep ? 15 : 0); q.landOn = h; q.steep = steep; q.lookAt = 0; break; }
+    }
+    if (q.landOn === null) return; q.course = q.order.hdg = q.landOn;
+  }
+  q.steady = g.time + 3;
+}
+const settledShip = (g, q) => q.landOn !== null && Math.abs(wrapAngle(q.hdg - q.landOn)) < 0.22 && canTake(g, q);
 const steadyShip = (q) => Math.abs(q.rud) < 0.45 && Math.abs(q.roll) < 0.1;
 export const canTake = (g, q) => !q.lost && canLand(q) && steadyShip(q) && wayClear(g, q);
 // Those whose spot is behind the island have to cross the strip, which takes a while: nobody else comes down close behind one of them
 // Round the ship until it is its turn. The one with the least fuel comes first, and the next one sets out while the one before it is on the slope
 const longWay = (w) => !!w.spot && spotOf(w.spot).z > 105;
-const clearSoon = (q) => !q.movers.some((m) => !m.dead && (m.crossing ? !['push', 'start', 'hook', 'shot'].includes(m.act) : ['trap', 'free'].includes(m.act) && longWay(m.w))) && !(q.final && longWay(q.final.wing));
+const clearSoon = (q) => !q.movers.some((m) => !m.dead && (m.crossing ? !['push', 'start', 'hook', 'shot', 'wait', 'rise'].includes(m.act) : ['trap', 'free'].includes(m.act) && longWay(m.w))) && !(q.final && longWay(q.final.wing));
 function waits(g, q, ship, dt) {
   const list = g.aircraft.filter((o) => o.home === ship && o.kind === 'jet' && o.state === 'home' && !o.dead).sort((a, b) => a.left - b.left), S = onSlope(q, ship); q.burn = 0; q.gear = q.hook = 0;
-  if (ship.final !== q && ship.next !== q && !ship.lost && canLand(ship) && !(q.again > g.time) && list.find((o) => o !== ship.final && o !== ship.next && far(o, ship) < 3500 && !(o.again > g.time)) === q && clearSoon(ship)) { if (!ship.final) ship.final = q; else if (!ship.next && ship.final.state === 'final' && ship.final.away < 300) ship.next = q; }
+  if (!settledShip(g, ship)) handsOn(ship, q); // the ship still turns
+  else if (ship.final !== q && ship.next !== q && !ship.lost && !(q.again > g.time) && list.find((o) => o !== ship.final && o !== ship.next && far(o, ship) < 3500 && !(o.again > g.time)) === q && clearSoon(ship)) { if (!ship.final) ship.final = q; else if (!ship.next && ship.final.state === 'final' && ship.final.away < 300) ship.next = q; }
   if (ship.final !== q && ship.next !== q) { const d = far(q, ship), R = O.ring, h = bearingTo(q.x, q.z, ship.x, ship.z) - clamp(((R * 1.9 - d) / R) * (Math.PI / 2), 0, 2.2), high = O.high + O.step * Math.max(0, list.indexOf(q)); steer(g, q, h, clamp((high - q.y) / 400, -0.3, 0.25), d > 2500 ? JET.quick : JET.slow + 25, dt); return; }
-  q.away = S.away; ship.steady = g.time + 4; const gx = S.t.x - Math.sin(S.D) * O.gate, gz = S.t.z + Math.cos(S.D) * O.gate, d = Math.hypot(gx - q.x, gz - q.z), high = STAND.jet + DECK + O.gate * STRIP.slope;
+  q.away = S.away; const gx = S.t.x - Math.sin(S.D) * O.gate, gz = S.t.z + Math.cos(S.D) * O.gate, d = Math.hypot(gx - q.x, gz - q.z), high = STAND.jet + DECK + downAt(O.gate, ship.steep);
   const first = (!ship.final || ship.final === q) && stripFree(ship); // with somebody ahead of it, it comes the whole way round
   if (d < 420 || (S.away > (first ? 1000 : 1750) && S.away < 2600 && Math.abs(S.off) < S.away * 0.3 && Math.abs(wrapAngle(q.hdg - S.D)) < 0.7 && Math.abs(q.y - high) < 60)) { q.state = 'final'; q.t = 0; q.vy = Math.sin(q.pitch) * q.v; comesDown(g, q, ship, dt); return; }
   steer(g, q, bearingTo(q.x, q.z, gx, gz), clamp(((d > 1500 ? high + 60 : high) - q.y) / 300, -0.25, 0.25), d > 1100 ? JET.quick : JET.slow, dt);
 }
 function comesDown(g, q, ship, dt) {
-  const S = onSlope(q, ship), { away, off, up, D } = S; q.away = away; ship.steady = g.time + 4; q.gear = away < O.turnIn ? 1 : 0; q.hook = q.gear; q.burn = 0;
-  const wrong = away < 700 && (Math.abs(off) > 14 + away * 0.12 || Math.abs(up) > 8 + away * 0.04), shut = away < 240 && (!stripFree(ship) || (away > 40 && !canTake(g, ship)));
-  if (ship.lost || wrong || shut || q.t > 60 || g.terrain.heightAt(q.x + Math.sin(q.hdg) * 160, q.z - Math.cos(q.hdg) * 160) > q.y - 12) { again(g, q, ship); return; }
+  const S = onSlope(q, ship), { away, off, up, D } = S; q.away = away; q.gear = away < O.turnIn ? 1 : 0; q.hook = q.gear; q.burn = 0;
+  const ground = g.terrain.heightAt(q.x + Math.sin(q.hdg) * 160, q.z - Math.cos(q.hdg) * 160), wrong = away < 700 && (Math.abs(off) > 14 + away * 0.12 || Math.abs(up) > 8 + away * 0.04), shut = away < 240 && (!stripFree(ship) || (away > 40 && !canTake(g, ship)));
+  if (ship.lost || wrong || shut || q.t > 60 || (away < 1300 && ground > q.y - 12)) { again(g, q, ship); return; }
   // Sideways it closes in on the middle of the strip, which moves on with the ship at a slant
   const vs = ship.v * Math.sin(ship.hdg - D), most = 0.75 * q.v * clamp(away / 900, 0.12, 1), side = clamp(-off * (away < 700 ? 0.42 : 0.24), -most, most) + vs, h = D + Math.asin(clamp(side / Math.max(q.v, 50), -0.95, 0.95)), w = away > 900 ? 0.42 : 0.2;
-  const v = away > 1000 ? 98 : O.land + ship.v * 0.98 + 14 * clamp((away - 350) / 650, 0, 1), close = q.v * Math.cos(q.hdg - D) - ship.v * Math.cos(ship.hdg - D), deckUp = 0, down = away > 1500 ? clamp(-up * 0.5, -14, 14) : -close * STRIP.slope * (away > 0 ? 1 : 0.6) - clamp(up * 0.7, -8, 14) + deckUp;
+  const v = away > 1000 ? 98 : O.land + ship.v * 0.98 + 14 * clamp((away - 350) / 650, 0, 1), close = q.v * Math.cos(q.hdg - D) - ship.v * Math.cos(ship.hdg - D), down = away > 1500 ? clamp(-up * 0.5, -14, 14) - (ship.steep ? q.v * 0.22 : 0) : -close * (STRIP.slope + (ship.steep && away > 900 ? 0.16 : 0)) * (away > 0 ? 1 : 0.6) - clamp(up * 0.7, -8, 14) + (away > 1300 && ground > q.y - 35 ? 16 : 0);
   flies(q, dt, clamp(wrapAngle(h - q.hdg) * 1.6, -w, w), away < 1300 ? 0.105 : 0.04, v, down); q.th = clamp(0.5 + (v - q.v) * 0.1, 0.25, 0.9); q.air = q.v > v + 6 ? 1 : 0;
   if (away > 0) return;
   if (Math.abs(off) > O.wide || Math.abs(q.y - S.t.y) > 3.5) { again(g, q, ship); return; }

@@ -58,7 +58,7 @@ function threats(g, q, m) {
 
 // ---- the ship -------------------------------------------------------------------------
 // How long the ship can go before it meets land, the edge or another ship, if it turns to heading `h` now: so long a hull has to be followed round its bend. Its own escorts keep clear by themselves
-function clearFor(g, q, h, v) {
+export function clearFor(g, q, h, v) {
   const L = CARRIER.length / 2, low = -CARRIER.draught - CARRIER.room, dt = 5, all = 80, others = g.traffic.filter((o) => o !== q && o.kind === 'ship' && o.escorts !== q && o.y > -20 && gap(o, q) < 2200); let { x, z, hdg } = q; const s = Math.max(q.v, v);
   for (let t = dt; t <= all; t += dt) {
     const w = CARRIER.turn * clamp(s / 8, 0.35, 1) * dt * 0.9 * (t < 10 ? 0.6 : 1); hdg = wrapAngle(hdg + clamp(wrapAngle(h - hdg), -w, w)); const sn = Math.sin(hdg), c = Math.cos(hdg); x += sn * s * dt; z -= c * s * dt;
@@ -84,7 +84,7 @@ function steerShip(g, q, m) {
   }
   if (q.fled > g.time) { if (!free(g, q, CARRIER.dash)) go(q.course, CARRIER.dash); return; }
   const near = threats(g, q, m)[0], d = near ? gap(near, q) : Infinity, range = Math.min(M.near, WORLD.battleRadius * 0.65) * (q.hull < 50 ? 1.4 : 1);
-  if (q.steady > g.time && d > 700) { const v = Math.min(Math.max(CARRIER.patrol, q.order.v), slow); if (!free(g, q, v)) go(q.course, v); return; } // somebody is about to land
+  if (q.steady > g.time && d > 700) { const v = Math.min(Math.max(CARRIER.patrol, q.order.v), slow); if (!(clearFor(g, q, q.course, v) > (q.final?.state === 'final' ? 22 : 40))) go(q.course, v); return; } // somebody is about to land
   if (d < range) { // away from it, with a bend now and then so that nobody can aim far ahead of it
     m.goal = null; if (g.time > m.zigAt) { m.zigAt = g.time + M.zig[0] * (0.7 + 0.6 * g.random()); m.zig = -m.zig; }
     const out = bearingTo(near.x, near.z, q.x, q.z), rim = Math.hypot(q.x, q.z) / WORLD.battleRadius, side = Math.sign(wrapAngle(bearingTo(q.x, q.z, 0, 0) - out)) || 1; // near the edge of the map it turns along it and not into it

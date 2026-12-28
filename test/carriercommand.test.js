@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';
 import { buildTerrain } from '../src/sim/terrain.js';
-import { COMMAND, WARSHIP, WORLD } from '../src/sim/constants.js';
+import { CARRIER, COMMAND, WARSHIP, WORLD } from '../src/sim/constants.js';
 import { FLEET } from '../src/sim/rules.js';
 import { USUAL } from '../src/sim/maps.js';
 import { drop, warships } from '../src/sim/warship.js';
@@ -15,15 +15,7 @@ const sea = { heightAt: () => -400, lineBlocked: () => false }, terrain = buildT
 const game = (fleet = {}, more = {}) => new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: sea, random: rng(5), traffic: true, cargo: 0, fleet: { ...FLEET.usual, count: 1, ...fleet }, ...more });
 const hide = (g) => { let k = 0; for (const s of g.subs.values()) Object.assign(s, { thr: 1, v: 0, quietOn: true, x: (k++ ? -1 : 1) * WORLD.battleRadius, z: 0, y: -320, orderY: -320 }); };
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), escorts = (g, q) => g.traffic.filter((o) => o.escorts === q);
-// Stands in for the flight deck: whoever has a job goes up at once, flies to its place, and comes back when it is told to
-function fly(g, q, dt) {
-  for (const w of q.wing) {
-    const go = w.job && w.job.kind !== 'home'; if (!w.craft) { w.ready = Math.min(1, w.ready + dt / 120); if (go && w.at === 'deck') Object.assign(w, { at: 'air', craft: { x: q.x, y: 100, z: q.z, left: w.kind === 'jet' ? 300 : 120, main: 2, heat: 2, fish: 2, darts: 2, load: w.job.load, state: 'on' } }); continue; }
-    const c = w.craft, p = go ? w.job : q, d = gap(p, c), s = Math.min(d, (w.kind === 'jet' ? 170 : 70) * dt); c.left -= dt; assert.ok(c.left > 0, `${w.kind} out of fuel`); if (d > 1) { c.x += ((p.x - c.x) / d) * s; c.z += ((p.z - c.z) / d) * s; }
-    if (!go && d < 60) Object.assign(w, { at: 'deck', craft: null, job: null, ready: 0 });
-  }
-}
-function run(g, s, each = () => {}) { const [q] = carriers(g); for (let i = 0; i < s * 30; i++) { g.over = null; each(i / 30); g.tick(1 / 30); g.events = []; if (g.time > 0) fly(g, q, 1 / 30); } }
+function run(g, s, each = () => {}) { for (let i = 0; i < s * 30; i++) { g.over = null; each(i / 30); g.tick(1 / 30); g.events = []; } }
 const known = (g, q, p) => { const s = g.subs.get('a'); Object.assign(s, { y: -100, orderY: -100, v: 0, thr: 1, ...p }); g.reveal(q.cid, 'a', 1); return s; };
 
 test('with three jets one stays near and the other two watch areas far apart', () => {
@@ -39,10 +31,10 @@ test('a job changes in the air: jets go to a boat near the surface, a helicopter
   }
 });
 test('aircraft come home before the fuel is gone and go up again', () => {
-  const g = game(), [q] = carriers(g), trips = new Map(); let was = []; run(g, 560, () => { hide(g); q.wing.forEach((w) => { if (w.craft && !was[w.n]) trips.set(w.n, (trips.get(w.n) ?? 0) + 1); was[w.n] = !!w.craft; }); }); assert.ok([...trips.values()].every((n) => n >= 2) && trips.size === 5, JSON.stringify([...trips]));
+  const g = game(), [q] = carriers(g), trips = new Map(); let was = []; run(g, 900, () => { hide(g); q.wing.forEach((w) => { if (w.craft && !was[w.n]) trips.set(w.n, (trips.get(w.n) ?? 0) + 1); was[w.n] = !!w.craft; }); }); assert.ok([...trips.values()].every((n) => n >= 2) && trips.size === 5, JSON.stringify([...trips]));
 });
 test('a jet stays on deck while nothing can take off, and none is sent twice', () => {
-  const g = game(), [q] = carriers(g); q.noLaunch = 'jet'; run(g, 80, () => hide(g)); assert.ok(q.wing.every((w) => (w.kind === 'jet' ? !w.craft : true)) && q.wing.some((w) => w.kind === 'heli' && w.craft));
+  const g = game(), [q] = carriers(g); for (const c of ['cat1', 'cat2', 'cat3', 'cat4']) q.parts[CARRIER.parts.findIndex((p) => p[0] === c)] = 0; run(g, 80,  () => hide(g)); assert.ok(q.wing.every((w) => (w.kind === 'jet' ? !w.craft : true)) && q.wing.some((w) => w.kind === 'heli' && w.craft));
 });
 test('a large wing keeps some jets back, unless something is close', () => {
   const g = game({ jets: 12, helis: 6 }), [q] = carriers(g); let high = 0; run(g, 170, () => { hide(g); high = Math.max(high, q.wing.filter((w) => w.kind === 'jet' && w.craft).length); }); assert.equal(high, COMMAND.skills.usual.up[0]);
