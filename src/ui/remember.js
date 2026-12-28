@@ -35,11 +35,12 @@ export const SETUPS = [
   ['Free for all', 'The same, but the enemies fight each other as well.', { ...PRACTICE, sides: 'ffa' }],
   ['Battle', 'Weapons run out. Sink all three enemies before they sink you.', START],
 ].map(([name, what, r]) => [name, what, cleanRules(r)]);
+export const WATCHED = [1, 2]; // those that differ when nobody plays: endless, or until one is left
 export const setupOf = (r) => SETUPS.findIndex(([, , q]) => JSON.stringify(q) === JSON.stringify(r)); // -1: something of their own
 // The match this player plays alone is kept apart from the one they host. Before it was, practice had a few switches of its own on the menu
 function soloOf(s, room) {
   const o = s?.solo && typeof s.solo === 'object' ? s.solo : { ...room, custom: { ...PRACTICE, ...(s?.ffa === true && { sides: 'ffa' }), ...(!room.war && { warships: 0 }), ...(!room.bombs && { off: ['jetnuke'] }) } };
-  return { map: cleanMap(o.map), layout: cleanLayout(o.layout), wins: ROUNDS.includes(o.wins) ? o.wins : 1, custom: rulesOf(o.custom, PRACTICE) };
+  return { watch: o.watch === true, map: cleanMap(o.map), layout: cleanLayout(o.layout), wins: ROUNDS.includes(o.wins) ? o.wins : 1, custom: rulesOf(o.custom, PRACTICE) };
 }
 
 // The match settings among everything that is stored. `kind` is missing until this player hosts for the first time
