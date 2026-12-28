@@ -623,7 +623,7 @@ function onEvent(e) {
         sound.nuclear(sound.at(e.x, e.y, e.z, 4200), d); stage.shake = Math.max(stage.shake, clamp(2 - d / 1100, 0.25, 1.9));
         break;
       }
-      fx.explosion(e.x, e.y, e.z, e.k, e);
+      fx.explosion(e.x, e.y, e.z, e.k, e); if (e.y < -4) stage.silt.burst(e.x, e.y, e.z, e.k === 'land' ? 0.8 : 1);
       if (e.k === 'intercept' || e.k === 'puff') { if (e.k === 'intercept') stage.shotDown(e); sound.airburst(sound.at(e.x, e.y, e.z, 2200), e.k === 'puff' ? 0.4 : 1); break; }
       const at = sound.at(e.x, e.y, e.z), n = at.near;
       sound.boom(at, e.k === 'missile' || e.k === 'land' ? 1.1 : 1);
