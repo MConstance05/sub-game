@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { MUFFLE, TIDE } from '../sim/constants.js';
 import { CLOSINGS, CLOSING_GLSL, closingUniforms } from './closingsea.js';
-import { nearUniforms, NEAR_GLSL } from './nearshader.js';
+import { nearUniforms, carriedUniforms, NEAR_GLSL } from './nearshader.js';
 import { waveUniforms, swellAt, GREAT, SWELL_GLSL, CREST_GLSL } from './waves.js';
 export { GREAT, GREAT_GLSL, SWELL_GLSL, AFLOAT_GLSL, seaUniforms, greatAt, startGreat, startTide, clearWaves, moveWaves, drawWaves, warmWaves, useTerrain, waves, rolling, crestOf, wayOf, landfalls } from './waves.js'; // take them from here: the two files need each other, and this one has to come first
 
@@ -68,6 +68,7 @@ export const shared = {
   uLampDir: { value: new THREE.Vector3(0, 0, -1) },
   ...waveUniforms, // the waves from nuclear blasts
   ...nearUniforms(), // light from fires, flashes and lamps (nearlight.js)
+  ...carriedUniforms(), // and from the lamps of a carrier (shiplight.js)
   ...closingUniforms(), // the water that closes over submarines (closing.js)
   uFlare: { value: new THREE.Vector4(0, 0, 0, 0) }, // the last explosion: position and brightness
   uReach: { value: 190 }, // how far that light carries, in metres
