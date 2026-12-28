@@ -23,9 +23,9 @@ const ALL = [[4, 'Quiet'], [20, 'Aircraft, missiles, ships'], [31, 'Launches'], 
 // `jets`: you fly a fighter jet with its burner lit, through the speed of sound and back, among six others, with guns and missiles, and it is hit again and again
 const JETS = [[4, 'Quiet'], [10, 'Burner'], [18, 'Past the speed of sound'], [27, 'Turning, guns, damage'], [36, 'Badly damaged']];
 // `carrier0`, `carrier1`, `carrier3`: past a place at sea with no aircraft carrier, with one and its usual group, and with one that has all its aircraft and escorts.
-// `carrierfight`: the last one again, on fire and under attack. The camera goes round it by itself: far off, close by, along the deck and on it
+// `carrierdeck`: the same before the first of them has left. `carrierfight`: with all of them again, on fire and under attack. The camera goes round it by itself: far off, close by, along the deck and on it
 const CARRIER = [[2, 'Getting ready'], [12, 'From a periscope'], [24, 'From the air'], [36, 'Along the deck'], [48, 'On the deck'], [60, 'The group from far off']];
-const FLEETS = { carrier0: { count: 0 }, carrier1: { count: 1 }, carrier3: { count: 1, jets: 12, helis: 6, escorts: 3, rearm: 60 } }; FLEETS.carrierfight = { ...FLEETS.carrier3, skill: 'fierce' };
+const FLEETS = { carrier0: { count: 0 }, carrier1: { count: 1 }, carrier3: { count: 1, jets: 12, helis: 6, escorts: 3, rearm: 60 } }; FLEETS.carrierdeck = { ...FLEETS.carrier3, before: 4 }; FLEETS.carrierfight = { ...FLEETS.carrier3, skill: 'fierce' };
 const BEFORE = 200; // seconds that pass before the clock starts, so that aircraft are up
 const track = (t) => { // from, to, angle; in the ship's own directions
   if (t < 12) return [[310, 5, 40 - t * 12], [0, 18, 0], 40]; if (t < 24) { const a = (t - 12) * 0.35; return [[Math.sin(a) * 270, 110, Math.cos(a) * 270], [0, 15, 0], 50]; }
@@ -81,7 +81,7 @@ function script(game, show, map) {
       [6, () => { for (const q of ships) hitShip(g, q, { x: q.x, y: 4, z: q.z, k: 'missile' }, 'missile', 'none'); }], ...[8, 12, 16, 34, 40, 50].map((t) => [t, each((s, i) => g.fireMissile(s, { x: i * 80 - 240, z: 250 - (i % 3) * 200, depth: 5 }, i % 3 === 0))]), ...[36, 37.5, 39, 40.5, 52, 53.5, 55, 56.5].map((t, i) => [t, () => g.torpedoBlast({ x: (i % 4) * 230 - 345, y: [-30, -90, -150, -60][i % 4], z: 350 - Math.floor(i / 4) * 330, owner: 'none', nuke: true })]));
     plan.sort((a, b) => a[0] - b[0]);
   }
-  for (let i = fleet ? -30 * BEFORE : 0; i < 30 * until; i++) {
+  for (let i = fleet ? -30 * (fleet.before ?? BEFORE) : 0; i < 30 * until; i++) {
     now = i / 30;
     while (plan.length && plan[0][0] <= now) plan.shift()[1]();
     if (wreck) for (const m of g.missiles) if (m.sky) m.fate = -1; // it gets through
