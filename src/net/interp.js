@@ -27,7 +27,7 @@ function blend(a, b, t) {
   return o;
 }
 // An aircraft that is hit between the two snapshots shows nothing of it until the moment itself (`ht`), and is thrown aside only from then on
-const HARM = ['fa', 'wo', 'lo', 'ho', 'ed', 'mh', 'hu']; let clock = 0, from = 0; // the moment that is being drawn, and that of the snapshot before it
+const HARM = ['fa', 'wo', 'lo', 'ho', 'sc', 'ed', 'mh', 'hu']; let clock = 0, from = 0; // the moment that is being drawn, and that of the snapshot before it
 function struck(a, b, o) {
   if (clock < b.ht) for (const k of HARM) if (a[k] === undefined) delete o[k]; else o[k] = a[k];
   if (Math.abs(wrapAngle(b.r - a.r)) > 0.25) o.r = mixAngle(a.r, b.r, Math.min(1.5, Math.max(0, (clock - b.ht) / Math.max(0.01, from + span - b.ht))));

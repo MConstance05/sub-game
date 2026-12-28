@@ -53,6 +53,7 @@ From the great white after 109. Its tail and outline were praised; these remaine
 - **Effects started before contact**: crashing jets threw debris and smoke, and exploded, before they touched (100). Start at visible contact.
 - Two parts of one event must meet in time: the plume reaches the surface as the water domes, not after.
 - A missile that switched to straight down at the water. No sudden changes of direction.
+- A row of containers vanished in the frame in which the cargo ship broke in two (after 104). **Swapping a whole model for a broken one must not change anything you can see: compare the last frame before with the first after, from all sides, also hurt, burning and at night.** Lamps, crew, soot and foam count too.
 
 ### Wrong thing left over
 - A destroyed CIWS turned black and popped off whole, and three domes that stand apart broke off as one piece (116). What is destroyed goes up in an explosion, sheds metal bits, and leaves a wreck of itself in place (`mountwreck.js`). **What stands apart breaks apart**: check which triangles share a piece and which rule it hangs on.

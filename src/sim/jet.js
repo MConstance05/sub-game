@@ -267,7 +267,7 @@ function moveSlug(g, b, dt) {
 // Rounds and fragments wear an aircraft down. A helicopter falls in the end. A jet loses its systems first and takes far more: it is lost when it is
 // worn out, when nobody can steer it any more, or when it comes down without engines
 export function hurt(g, o, harm, by, at = null, why = 'gun', counts = J.wound.guns) {
-  const jet = o.kind === 'jet', was = o.hp ?? 100; o.ht = g.time; o.hp = was - (harm * (jet && why === 'gun' ? counts : 1) * 100) / J.hp[o.kind]; if (jet) { wound(g, o, ...(at ?? anywhere(g)), harm / J.gun.harm); o.hitBy = { by, why }; if (why !== 'gun') o.hp = Math.max(1, o.hp); }
+  const jet = o.kind === 'jet', was = o.hp ?? 100; o.ht = g.time; const share = (harm * (jet && why === 'gun' ? counts : 1) * 100) / J.hp[o.kind]; o.hp = was - share; if (jet) { wound(g, o, ...(at ?? anywhere(g)), harm / J.gun.harm, share, why); o.hitBy = { by, why }; if (why !== 'gun') o.hp = Math.max(1, o.hp); }
   if (!(g.time - (o.struck ?? -9) < 0.12)) { o.struck = g.time; g.emit({ e: 'jetHit', i: o.id, own: by, x: r1(o.x), y: r1(o.y), z: r1(o.z) }); }
   if (jet && o.hp > 0) { if (wild(o)) down(g, o, by, why); } else if (o.hp <= 0) { g.emit({ e: 'boom', k: 'intercept', x: r1(o.x), y: r1(o.y), z: r1(o.z), h: r3(o.hdg) }); down(g, o, by, why); }
 }
@@ -415,6 +415,7 @@ export function jetMe(g, s) {
   return { jc: s.jetCd > 0 ? 0 : 1, jcd: q && q.state !== 'go' ? 0 : Math.ceil(s.jetCd), ...(m.length && { jw: [r3(bearingTo(q.x, q.z, m[0].x, m[0].z)), r0(far3(m[0], q) / 10) * 10, m[0].radar ? 1 : 0, m.length] }) };
 }
 export function jetArms(g, id, all, me) {
-  const seen = (m) => all || m.owner === id || g.mastUp(me) || far3(m, me) < ANTI.heard || fromAir(g, id, m, 2500) || m.target?.owner === id, put = (m, k) => ({ i: m.id, o: m.owner === id ? 1 : 0, w: k, x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch) });
+  const whose = (q) => ({ o: q.owner === id ? 1 : 0, ...(all && q.owner && { ow: q.owner }) }); // as in snapshotFor
+  const seen = (m) => all || m.owner === id || g.mastUp(me) || far3(m, me) < ANTI.heard || fromAir(g, id, m, 2500) || m.target?.owner === id, put = (m, k) => ({ i: m.id, ...whose(m), w: k, x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch) });
   return { jm: withEnded(g, 'jetShots').filter(seen).map((m) => ({ ...put(m, ARMS.indexOf(m.w)), ...ends(m), ...(m.sky && { sk: 1 }), ...(m.t < 0.25 && { c: 1 }) })), jb: g.bombs.filter(seen).map((b) => ({ ...put(b, BOMBS.indexOf(b.w)), ...(b.open && { op: 1 }), ...(b.owner === id && { tx: r0(b.tx), tz: r0(b.tz) }) })) };
 }

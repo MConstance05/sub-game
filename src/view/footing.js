@@ -19,8 +19,8 @@ function stowed(u, [x, y, z], out) {
     if (uKinds.value[i] < 0.5) continue; const h = uHits.value[i]; v.set(x - h.x, (y - h.y) * 0.5, (z - h.z) * 0.62); const d = v.length() / h.w; if (d < 1.25 + own * 0.75) return null; // a little more than the shader, whose sums are coarser
     const k = 1 - smooth(1.3, 3.1, d); if (own >= 0.25) shove = Math.max(shove, k); v.y += 0.8; out.off.addScaledVector(v.normalize(), k * (0.4 + own));
   }
-  if (!slid(u.hits, x, y, z, own, way) || way.over > 0) return null; out.off.x += way.x; // nothing burns on one that falls
-  if (u.cutAt != null && Math.abs(z - u.cutAt) < 8 + own * 12) return null; out.a = (own - 0.5) * shove * 1.3; out.b = (((own * 7) % 1) - 0.5) * shove * 0.9; return out;
+  if (!slid(u.hits, x, y, z, own, way) || way.over > 0) return null; out.off.x += way.x; out.off.z += way.z; // nothing burns on one that falls
+  out.a = (own - 0.5) * shove * 1.3; out.b = (((own * 7) % 1) - 0.5) * shove * 0.9; return out;
 }
 const box = { off: new THREE.Vector3(), a: 0, b: 0 }, way = {};
 function onBox(u, h, p) { // a place on one, wherever that has got to
