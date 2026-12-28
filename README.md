@@ -92,6 +92,7 @@ npm install
 npm run dev      # local server
 npm test         # match rules
 npm run build    # static site in dist/
+npm run inspect  # model viewer for development (or double-click inspect.cmd on Windows)
 ```
 
 Every push to `main` runs the tests and publishes to GitHub Pages.

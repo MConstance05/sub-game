@@ -90,7 +90,7 @@ const add = (id, name, cat, kind, make, more = {}) => MADE.push({ id, name, cat,
 const from = (lib, name) => (typeof lib[name] === 'function' ? lib[name] : null);
 const made = (id, name, cat, kind, lib, fn, args = [], tick = null, more = {}) => { if (from(lib, fn)) add(id, name, cat, kind, still(() => lib[fn](...args), tick, more), more); };
 
-made('sail', 'Sail, blown off', 'submarines', 'equipment', boat, 'createSail', [], null, { reach: [4.8, 4.2, 6.6], middle: [0, 9, -15.5] }); made('scrap', 'Torn plate', 'submarines', 'equipment', sub, 'createScrap');
+made('sail', 'Sail, blown off', 'submarines', 'equipment', boat, 'createSail', [], null, { reach: [4.8, 4.2, 6.6], middle: [0, 0, 0.5] }); made('scrap', 'Torn plate', 'submarines', 'equipment', sub, 'createScrap');
 made('container', 'Container', 'ships', 'equipment', traffic, 'createContainer');
 made('canister', 'Canister of the launcher', 'equipment', 'weapon', boat, 'createCanister'); made('searocket', 'Rocket of the canister launcher', 'weapons', 'weapon', weapons, 'createSeaRocket'); made('salvorocket', 'Mortar rocket', 'weapons', 'weapon', weapons, 'createSalvoRocket'); made('round', 'Anti-air round of the submarine', 'defences', 'weapon', weapons, 'createRound', [], (o, dt, t, opt, far, { camera }) => o.userData.fly?.(opt.out ?? 1, 1, opt.fire ?? 0, camera), { opts: [range('out', 'Fins unfolded', 0, 1, 1), flag('fire', 'Motor burning')] });
 for (const [part, name] of [[undefined, 'whole'], ['cap', 'cap'], ['tube', 'tube']]) made(`capsule${part ?? ''}`, `Launch capsule, ${name}`, 'equipment', 'weapon', weapons, 'createCapsule', part ? [part] : [], part ? null : (o, dt) => o.userData.animate?.(dt));
@@ -126,7 +126,7 @@ function fishes(stage) {
   const names = { mackerel: 'Mackerel', jack: 'Jack', tuna: 'Tuna', swordfish: 'Swordfish', shark: 'Great white shark' }, list = SHOWN.fish ?? [];
   return fishKinds(stage).map((kind) => { const there = list.find(([n]) => n.toLowerCase().startsWith(kind.slice(0, 4)));
     return { id: kind, name: names[kind] ?? kind[0].toUpperCase() + kind.slice(1), cat: 'sealife', kind: 'marine', lods: [0, 1, 2], fish: kind, states: [['on the spot'], ...(there ? [['in the sea', there[1]]] : [])],
-      opts: [range('v', 'Speed', 0, 12, 2.4), range('amp', 'Strength of the stroke', 0, 1.6, 0.6), range('bend', 'Turning', -1, 1, 0), range('flare', 'Fins spread', 0, 1, 0), range('lift', 'Climbing', -0.5, 0.5, 0), ...['jaw', 'gape', 'bite'].map((k) => ({ ...range(k, 'Jaw', 0, 1, 0), only: k }))],
+      opts: [range('v', 'Speed', 0, 12, 2.4), range('amp', 'Strength of the stroke', 0, 1.6, 0.6), range('bend', 'Turning', -1, 1, 0), range('flare', 'Fins spread', 0, 1, 0), range('lift', 'Climbing', -0.5, 0.5, 0), ...['jaw', 'gape', 'bite'].filter((k) => stage.fish.pose(kind)[k]).map((k) => range(k, 'Jaw', 0, 1, 0))],
       make: ({ S }) => { // its place in the list of the stage is the one the guide uses for a single fish
         const s = stage.fish.pose(kind); s.seed[0] = 0.5; const L = (s.len[0] = (s.K.len[0] + s.K.len[1]) / 2); s.beat[0] = 0; for (const k of ['x', 'y', 'z']) s[k] = 0; let depth = 20;
         return { o: stage.fish.view, own: true, reach: null, tick(dt, t, opt) {
