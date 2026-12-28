@@ -71,10 +71,10 @@ const trackMaterial = () => new THREE.ShaderMaterial({
       float pale = here * (1.0 - smoothstep(0.62, 1.10, r)) * power * (0.62 + 0.38 * lanes) * (0.86 + 0.8 * n1 + 0.5 * n2) * (0.55 * exp(-age / 26.0) + 0.62 * exp(-age / 70.0));
 
       // Along the hull: a white seam where the water rubs along it, and sheets of foam that the bow wave has left, torn into patches that drift out and are left behind
-      float o = L - half_, by = smoothstep(${LONG.toFixed(1)}, ${(LONG - 5).toFixed(1)}, d) * smoothstep(0.5, 5.0, d), wet = min(vShip.y, 1.0), boil = max(vShip.y - 1.0, 0.0), seam = by * wet * (1.0 - smoothstep(0.2, 0.9 + 7.0 * boil * (1.0 + 2.0 * n1) + 1.2 * power + 5.0 * max(n2 + 0.10, 0.0), o)) * (0.26 + 0.40 * power + 0.9 * n1 + 0.5 * n2 + 0.5 * boil);
+      float o = L - half_, by = smoothstep(${LONG.toFixed(1)}, ${(LONG - 5).toFixed(1)}, d) * smoothstep(0.5, 5.0, d), wet = min(vShip.y, 1.0), boil = max(vShip.y - 1.0, 0.0), seam = by * wet * (1.0 - smoothstep(0.2, 0.9 + 10.0 * boil * (1.0 + 2.5 * n1 + 1.5 * n2) + 1.2 * power + 5.0 * max(n2 + 0.10, 0.0), o)) * (0.26 + 0.40 * power + 0.9 * n1 + 0.5 * n2 + 0.55 * boil);
       float reach = 1.5 + 0.105 * d + (n1 * 1.6 + n2) * (3.0 + 0.05 * d), sheet = (o + step(0.0, a) * half_ * 0.1) / max(reach, 0.5), torn = smoothstep(-0.10, 0.16, n1 * 0.9 + n2 * 0.7 + 0.16 * exp(-d / 60.0)), side = smoothstep(14.0, 40.0, d) * smoothstep(-0.3, 0.25, sheet) * (1.0 - smoothstep(0.55, 1.1, sheet)) * power * torn * exp(-max(0.0, d - 90.0) / 120.0) * (1.0 - body) * 0.86 * (1.0 + 0.3 * lean);
       float thrown = vMore.x * (1.0 - smoothstep(15.0, 30.0, L + (n1 + n2) * 14.0)) * exp(-age / 14.0), more = max(max(seam, side), thrown), low2 = 0.76 - 0.66 * min(more, 1.0), pat2 = fine * 0.46 + grain * 0.26 + (n3 + 0.5) * 0.28, froth2 = smoothstep(low2, low2 + 0.16, pat2) * smoothstep(0.02, 0.12, more);
-      if (a < 0.0 && o < -1.2 && vMore.x < 0.05) discard; // under the hull
+      if (a < 0.0 && o < -1.2 && vMore.x < 0.05 && boil < 0.92) discard; // under the hull, until the deck itself goes under
 
       float foam = clamp(max(max(froth, threads * 0.75), froth2) * left, 0.0, 1.0), milk = clamp(max(pale, more * 0.42) * left, 0.0, 0.86);
       vec3 v = normalize(cameraPosition - vW); float up = texture2D(uNoise, p / 8.0).r * 0.6 + texture2D(uNoise, p / 27.0).r * 0.9, lit = up - texture2D(uNoise, (p + uSun.xz * 1.7) / 8.0).r * 0.6 - texture2D(uNoise, (p + uSun.xz * 4.0) / 27.0).r * 0.9, light = clamp(0.72 + lit * 1.7 + (grain - 0.5) * 0.45, 0.0, 1.0), sky = 0.55 * pow(1.0 - max(v.y, 0.0), 5.0);
@@ -120,7 +120,7 @@ const bowMaterial = () => new THREE.ShaderMaterial({
       float lip = mix(smoothstep(0.02, 0.36, o), bell((o - 0.44) / 0.24), off), white = smoothstep(0.3, 7.0, s) * (0.42 + 0.62 * lip) * (0.72 + 0.28 * smoothstep(0.1, 1.2, tall)) + n1 * 0.35, foam = smoothstep(0.66 - white * 0.70, 0.92 - white * 0.58, pat);
       float light = clamp(0.58 + 0.40 * dot(N, uSun) + (pat - 0.5) * 1.1 + 0.16 * (1.0 - o), 0.0, 1.0), fres = pow(1.0 - max(dot(N, v), 0.0), 4.0);
       vec3 water = mix(vec3(0.04, 0.23, 0.28), vec3(0.62, 0.74, 0.82), 0.10 + 0.7 * fres) + vec3(0.10, 0.24, 0.22) * max(0.0, dot(-v, uSun)), col = mix(water, mix(vec3(0.50, 0.65, 0.73), vec3(0.98, 0.99, 0.99), light), foam);
-      float ragged = (pat - 0.5) * 1.5 + n2 * 0.7, edge = smoothstep(1.0, 0.62, o + ragged * (0.55 + 0.25 * off)) * mix(1.0, smoothstep(0.0, 0.30, o + ragged * 0.4), off) * smoothstep(0.0, 1.2, s) * smoothstep(0.0, 0.30, left + (n1 * 1.3 + n2 * 0.9) * smoothstep(8.0, 34.0, s) - 0.04), a = edge * mix(0.50, 0.97, foam);
+      float ragged = (pat - 0.5) * 1.5 + n2 * 0.7, edge = smoothstep(1.0, 0.62, o + ragged * (0.55 + 0.25 * off)) * mix(1.0, smoothstep(0.0, 0.30, o + ragged * 0.4), off) * smoothstep(0.0, 1.2, s) * smoothstep(0.0, mix(0.30, 0.14, off), left + (n1 * 1.3 + n2 * 0.9) * smoothstep(8.0, 34.0, s) + (pat - 0.5) * 0.9 * off - 0.04), a = edge * mix(0.50 * (1.0 - 0.75 * off), 0.97, foam);
       if (a < 0.01) discard; gl_FragColor = onSea(col, a);
     }`,
 });
@@ -159,7 +159,7 @@ export function createWakes(scene) {
 
   // The track: along the hull the rows go with the ship, behind it they stay where the stern has been
   function layTrack(w, time) {
-    const { position: P, aWake: A, aMore: M, aShip: B } = w.t, { hull, S, rows } = w, n = rows.length, life = lifeOf(w), end = hull.half(hull.long), screws = hull.screws ?? 0.5, o = w.o, sin = Math.sin(w.h), cos = Math.cos(w.h), turn = clamp(w.turn / 0.04, -1, 1) * 0.8; let i = 0;
+    const { position: P, aWake: A, aMore: M, aShip: B } = w.t, { hull, S, rows } = w, n = rows.length, life = lifeOf(w), end = hull.half(hull.long), screws = hull.screws ?? 0.56, o = w.o, sin = Math.sin(w.h), cos = Math.cos(w.h), turn = clamp(w.turn / 0.04, -1, 1) * 0.8; let i = 0;
     for (let r = 0; r < ROWS; r++) {
       let x, z, nx, nz, astern, age, k, left, half, D, wet = 0, foam, bend = 0;
       if (r < SIDE) { // from the stem to the stern

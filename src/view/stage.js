@@ -281,8 +281,8 @@ export class Stage {
     const place = (s, L) => [p.x + sin * (STEM - s) + cos * L, p.z - cos * (STEM - s) + sin * L]; // s metres behind the stem, L to starboard
     const deep = (s) => { const [x, z] = place(s, 0); return waveHeight(x, z, this.time) - (p.y + slope * (STEM - s)) + DRAUGHT; }; // how far the keel is under water there
     const bow = deep(4 * S), was = u.water ??= { bow, parts: [8, 34, 72, 110, 138].map((a) => ({ s: a * S, deep: deep(a * S), low: 9 })), slams: [], wet: 0 }, sunk = q.lo || q.br, dive = dt > 0 ? (bow - was.bow) / dt : 0; was.bow = bow;
-    const ends = [bow, deep(hull.long / 2), deep(hull.long)], tall = DRAUGHT * 2.5, wet = (s) => { const f = clamp(s / hull.long, 0, 1) * 2, d = f < 1 ? ends[0] + (ends[1] - ends[0]) * f : ends[1] + (ends[2] - ends[1]) * (f - 1); return clamp((d / DRAUGHT - 0.15) * 3, 0, 1) * clamp((tall * 1.25 - d) / (tall * 0.3), 0, 1) * (q.lo ? 1.9 : 1); }; // no foam where the hull hangs clear of the water, or where it has gone under
-    this.wakes.follow(key, p, q.h, sunk ? 0 : q.v, clamp(bow / DRAUGHT, 0, 2), dt, this.time, hull, wet);
+    const ends = [bow, deep(hull.long / 2), deep(hull.long)], tall = DRAUGHT * 2.5, wet = (s) => { const f = clamp(s / hull.long, 0, 1) * 2, d = f < 1 ? ends[0] + (ends[1] - ends[0]) * f : ends[1] + (ends[2] - ends[1]) * (f - 1); return clamp((d / DRAUGHT - 0.15) * 3, 0, 1) * clamp((tall * 1.35 - d) / (tall * 0.25), 0, 1) * (q.lo ? 1.85 + 0.5 * Math.exp(-(((d - tall) / (tall * 0.12)) ** 2)) : 1); }; // no foam where the hull hangs clear of the water, or where it has gone under
+    this.wakes.follow(key, p, q.h, sunk ? q.v * 0.7 : q.v, clamp(bow / DRAUGHT, 0, 2), dt, this.time, hull, wet);
     if (dt <= 0 || sunk) return;
     // Spray off the stem and the lip of the bow wave, more when the bow digs into a sea
     const push = pushAt(q.v), H = this.wakes.height(key), near = clamp(1.4 - far / (1300 * S), 0.15, 1) * few, dig = clamp(dive / 3, 0, 1.5) * (bow > 5 ? 1 : 0), side = () => (Math.random() < 0.5 ? 1 : -1);
