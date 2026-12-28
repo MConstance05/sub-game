@@ -1,7 +1,8 @@
 // The files of the aircraft carrier: the ship, the picture of its flight deck, and the aircraft that stand on it with their wings folded.
-// To keep them small their numbers are packed (carrier/source/slim.mjs): places in 16 bits, colours as square roots in 8. `unpack` undoes that.
+// To keep them small their numbers are packed (carrier/source/slim.mjs): places in 16 bits, colours as square roots in 8 (`unpack` undoes that), and squeezed with meshopt.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import shipFile from '../assets/carrier.glb?url';
 import airFile from '../assets/deckair.glb?url';
 import gearFile from '../assets/jetgear.glb?url';
@@ -15,7 +16,7 @@ export function unpack(geo) {
   if (S) { const s = new Float32Array(S.count); for (let i = 0; i < S.count; i++) s[i] = S.getX(i); geo.setAttribute('_piece', new THREE.BufferAttribute(s, 1)); }
   geo.computeBoundingBox(); geo.computeBoundingSphere(); return geo;
 }
-async function model(url) { const { scene } = await new GLTFLoader().loadAsync(url); scene.traverse((o) => { if (o.isMesh) unpack(o.geometry); }); scene.updateMatrixWorld(true); return scene; }
+async function model(url) { const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url); scene.traverse((o) => { if (o.isMesh) unpack(o.geometry); }); scene.updateMatrixWorld(true); return scene; }
 // Three grey strips, one above the other, become the colours of one picture: how far it is to the edge of the white and of the yellow paint, and how worn the deck is
 async function deckPicture() {
   const W = 4096, H = 1024, im = await createImageBitmap(await (await fetch(deckFile)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = new OffscreenCanvas(W, H), x = c.getContext('2d', { willReadFrequently: true }), out = new Uint8Array(W * H * 4).fill(255);

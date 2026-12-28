@@ -4,9 +4,10 @@ import { Game } from '../src/sim/game.js';
 import { FLEET, START } from '../src/sim/rules.js';
 import { Room } from '../src/sim/room.js';
 import { Filler } from '../src/net/slim.js';
+import { newTraffic, drive } from '../src/view/decktraffic.js';
 import { carriers, fromShip } from '../src/sim/carrier.js';
 import { hang, poseOf } from '../src/sim/hang.js';
-import { ways, OPS } from '../src/sim/flightdeck.js';
+import { ways, OPS, deckSeen } from '../src/sim/flightdeck.js';
 import { SPOTS, CATS, ELEVATORS, PARKED, ISLAND, DECK, onDeck } from '../src/sim/carrierplan.js';
 import { shipSeen } from '../src/sim/shipwreck.js';
 import { Interpolator } from '../src/net/interp.js';
@@ -111,4 +112,16 @@ test('two players over the wire: both see the same deck with the largest wing, a
   room.disconnected(p, guest); clearTimeout(p.dropTimer); until(() => false, 15); const back = conn(); assert.equal(room.add(back, 'B', p.token), null); until(() => false, 0.2);
   assert.deepEqual(deck(back), deck(host)); assert.deepEqual(back.state.tr.find((t) => t.cvn).cvn, host.state.tr.find((t) => t.cvn).cvn);
   until(() => false, 40); assert.ok(back.most < 2500 && host.most < 2500, `${back.most} ${host.most}`); room.stop(); for (const o of room.players) clearTimeout(o.dropTimer);
+});
+test('the carts that drive over the deck, and what they tow, never touch an aircraft, nor leave the deck', () => {
+  for (const [jets, helis, seed] of [[3, 2, 9], [12, 6, 5]]) {
+    const S = ship({ jets, helis }, seed), { g, q } = S, T = newTraffic(), random = rng(seed); let trips = 0, out = false;
+    run(S, 600, (t) => {
+      for (const w of q.wing) if (w.at === 'deck' && !w.craft && !w.job && w.ready >= 1 && Math.round(t * 30) % 900 === 0) order(q, w); else if (w.at === 'air' && w.craft.state === 'on') w.job = null;
+      const on = deckSeen(g, () => true), sp = SPOTS.map((s) => { const w = q.wing.find((o) => o.spot === s.name && o.at === 'deck' && !o.craft); return w ? Math.floor(w.ready * 9) : '-'; }).join(''); drive(T, { movers: on, landing: !!q.final, sp }, 1 / 30, random);
+      const now = T.carts.some((c) => c.way); if (now && !out) trips++; out = now;
+      for (const c of T.carts.flatMap((e) => (e.tow ? [e, e.tow] : [e]))) { assert.ok(onDeck(c.x, c.z), 'on deck'); const me = [{ x: c.x, z: c.z, h: c.h, w: 0.95, l: c.c ? 2.2 : 1.6 }]; // the second one tows something
+        for (const m of q.movers) if (m.y > DECK - 3) assert.ok(!touch(me, boxes(m.kind, m.x, m.z, m.h)), `cart at ${Math.round(c.x)}, ${Math.round(c.z)} touches one that does ${m.act}`); for (const s of SPOTS) if (q.wing.some((w) => w.spot === s.name && w.at === 'deck' && !w.craft)) assert.ok(!touch(me, boxes(s.kind, s.x, s.z, s.h)), `cart touches ${s.name}`); assert.ok(!touch(me, [{ ...isle[0], x: isle[0].x + 1.5, w: isle[0].w - 1.5 }]), 'the wall of the island'); }
+    }); assert.ok(trips >= 1, `${trips} trips`);
+  }
 });

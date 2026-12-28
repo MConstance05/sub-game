@@ -12,7 +12,8 @@ import { fallAt, lands, stopShot, awayFrom } from './orbital.js';
 import { jetsAt, hurt } from './jet.js';
 import { fit, workDamage } from './carrierdamage.js';
 
-const C = CARRIER, r0 = Math.round, AT = Object.fromEntries(PARTS.map(([n, x, y, z]) => [n, { x, y, z }])), LOOKS = { ciws1: 0.6, ciws2: -1.57, ciws3: 3.1 }; // which way each gun looks when it is at rest
+const C = CARRIER, r0 = Math.round, AT = Object.fromEntries(PARTS.map(([n, x, y, z]) => [n, { x, y, z }]));
+export const LOOKS = { ciws1: 0.6, ciws2: -1.57, ciws3: 3.1 }; // which way each gun looks when it is at rest
 const GUNS = ['ciws1', 'ciws2', 'ciws3'], RACKS = [['essm', 0], ['essm', 1], ['ram', 0], ['ram', 1]];
 const newArms = () => ({ essm: [0, 1].map(() => ({ n: C.essm.count, wait: 0, back: 0, air: 0 })), ram: [0, 1].map(() => ({ n: C.ram.count, wait: 0, back: 0, air: 0 })), ciws: [0, 0, 0] });
 const afloat = (g) => g.traffic.filter((q) => q.cls === 'carrier' && !q.down);
