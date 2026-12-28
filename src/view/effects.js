@@ -296,7 +296,6 @@ export function createEffects(scene, terrain) {
       const k = kind === 'missile' || kind === 'mine' ? 1.35 : kind === 'rocket' ? 0.72 : 1;
       const floor = terrain.heightAt(x, z); flash(x, Math.max(y, Math.min(-1.5, floor + 14)), z, 8500 * k, 2.6, 0xffb45c, blastGlow); // never right on the ground, where its light would only graze it and show every bump as a hard patch
       seaBlasts.start(x, y, z, k, Math.min(1, Math.max(0, 1.4 - (y - floor) / (16 * k)))); // see seablast.js
-      shell(x, y, z, 0xd8ecec, { radius: 210 * k, time: 0.3, start: 5, power: 6, strength: 0.09, ease: 0.8 }); // the shock wave, gone in a blink
       burst('pocket', 9 * k, x, y, z, 16 * k, 2.6, 4, { growth: 0.6, up: 9, alpha: 0.8, spread: 8 * k });
       if (y > -75) column(x, z, k * (1 - -y / 110));
     },
