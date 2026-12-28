@@ -170,11 +170,11 @@ export class Hud {
     if (this.last.load !== load) { this.last.load = load; const e = this.slots.torpedo.el; e.querySelector('svg').outerHTML = icons[load]; e.title = { torpedo: 'Torpedo', tomahawk: 'Tomahawk, fired from a torpedo tube', needle: 'Needle: very fast, runs dead straight, no homing', nuketorp: 'Nuclear torpedo: slow, homes a little, goes off near its target' }[load] + '. Tab changes what is loaded'; }
     const stock = me.rk ? me.rk[me.ld] : sub ? me.tk : load === 'nuketorp' ? me.nt : Infinity; this.racks(me);
     this.slot('torpedo', stock, ready ? 0 : 1, ready > 0 && stock > 0 && (!sub || -me.y <= TOMAHAWK.deepest));
-    this.tubes.forEach((e, i) => { const q = me.tubes[i]; e.style.setProperty('--p', 1 - q / TORPEDO.reload); e.className = q === 0 ? 'ready' : ''; });
+    this.tubes.forEach((e, i) => { const q = me.tubes[i]; e.style.setProperty('--p', 1 - q / TORPEDO.reload); e.className = q === 0 ? 'ready' : q < 0 ? 'none' : ''; }); // no mark for a tube there is nothing left for
     this.slot('missile', me.ms, me.mcd / MISSILE.cooldown, me.ms > 0 && me.mcd === 0 && !dive);
     const at = this.lockAt; this.slot('hyper', me.hy, me.mcd / HYPER.cooldown, me.hy > 0 && me.mcd === 0 && !dive && !(at && Math.hypot(at.x - me.x, at.z - me.z) < HYPER.minRange) && !(at && -at.y >= HYPER.deepest));
     this.slot('decoy', me.dn, me.dcd / (me.dq[0] > 0 ? DECOY.gap : DECOY.reload), me.dcd === 0 && me.dn > 0);
-    this.pair.forEach((e, i) => { const up = i < Math.min(me.dq[0], me.dn); e.style.setProperty('--p', i < me.dn ? 1 - me.dq[1] / DECOY.reload : 0); e.className = up ? 'ready' : ''; });
+    this.pair.forEach((e, i) => { const up = i < Math.min(me.dq[0], me.dn); e.style.setProperty('--p', i < me.dn ? 1 - me.dq[1] / DECOY.reload : 0); e.className = up ? 'ready' : i < me.dn ? '' : 'none'; });
     this.slot('scan', drone ? drone.bat : '', drone ? 1 - drone.bat / SCAN.life : me.xcd / SCAN.reload, !!drone || me.xcd === 0);
     this.slots.scan.el.classList.toggle('out', !!drone); this.slots.scan.el.classList.toggle('auto', !!drone);
     const doing = !drone ? '' : drone.q ? 'Noise' : drone.idle ? 'Watch' : 'Moving'; if (this.last.doing !== doing) { this.last.doing = doing; this.slots.scan.el.querySelector('b').textContent = doing; }

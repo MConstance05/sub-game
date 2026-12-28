@@ -120,3 +120,12 @@ test('only its rockets work on a Needle', async () => {
 test('steering a torpedo by its wire takes it off a decoy', async () => {
   const { g, q, run } = await meet({ away: 2600, y: -200 }); run(13); const t = sendAt(g, q, 2.5); t.bait = g.baits.find((b) => b.tow); t.ship = null; g.takeOver(t); assert.equal(t.bait, null);
 });
+
+test('it warns and then shoots at enemy helicopters, not at its own or at those that stay low and further off', async () => {
+  const at = async (d, y, own = 'a') => {
+    const o = await meet({ away: 2200, y: -12 }), h = { id: 900, kind: 'heli', owner: own ?? o.q.cid, x: 0, z: -d, y, v: 0, hdg: 0, pitch: 0, roll: 0, state: 'fly', flares: 0, darts: 0, fish: 0, left: 99, t: 0, cable: 0, tx: 0, tz: -d, cx: 0, cz: -d };
+    o.g.aircraft = [h]; const seen = o.run(25, () => { if (h.state !== 'fall' && !h.dead) Object.assign(h, { x: o.q.x, z: o.q.z - d, y, v: 0, state: 'fly', left: 99 }); o.g.over = null; }); return { gone: h.dead || h.state === 'fall', seen };
+  };
+  const high = await at(1000, 60); assert.ok(high.gone); assert.ok(high.seen.findIndex((e) => e.e === 'aaAim') < high.seen.findIndex((e) => e.e === 'aaShot'));
+  assert.ok((await at(200, 20)).gone); assert.ok(!(await at(780, 14)).gone); assert.ok(!(await at(300, 40, null)).gone);
+});

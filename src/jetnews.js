@@ -19,7 +19,8 @@ export function jetEvent(e, mine, { stage, sound, hud, refuse, who, meId, bearin
     case 'jetHurt': { const gone = e.p.filter((p) => !p.startsWith('hit')).map(partName); if (gone.length && stage.fly?.ak === 2) { sound.denied(); note(`${gone.map((s, i) => (i ? s.toLowerCase() : s)).join(' and ')} lost`, 'ribbons', 3000, 'bad'); } return true; }
     case 'jetWinged': note(e.own === meId ? 'Your jet took a missile and still flies' : 'Hit. Their jet is damaged and still flies', 'ribbons', 3500, e.own === meId ? 'bad' : 'good'); return true; if (stage.fly?.ak === 2) note('Missile missed', 'ribbons', 2500, 'bad'); return true;
     case 'jam': sound.report(); return true;
-    case 'aaShot': sound.dart(sound.at(e.x, e.y, e.z, 2400)); return true;
+    case 'aaAim': sound.alarm(0.4); note('A destroyer is aiming at your helicopter<small>Fly lower, or get behind land</small>', 'ribbons', 4000, 'warn'); return true;
+    case 'aaShot': sound.dart(sound.at(e.x, e.y, e.z, 2400)); if (e.to === meId) { sound.alarm(0.7); note('Missile fired at your helicopter', 'ribbons', 4500, 'bad'); } return true;
     default:
   }
   if (e.k !== 'jet') return false;

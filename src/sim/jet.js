@@ -322,15 +322,20 @@ function tricked(g, m, near) {
 // The destroyer: missiles guided by radar from far off, and its close-in guns when it comes near
 function shipFires(g, w, dt) {
   const A = J.sam, C = J.ciws, eye = works(w, 'radar'), from = cellsOf(w); if (w.lost || w.hull < 10) return; w.aa ??= A.count; w.aaIn = Math.max(0, (w.aaIn ?? 3) - dt); w.cwIn = Math.max(0, (w.cwIn ?? 0) - dt);
-  const list = g.aircraft.filter((q) => q.kind === 'jet' && up(q) && !g.sameSide(q.owner, w.cid) && Math.hypot(q.x - w.x, q.y * 0.6, q.z - w.z) < Math.max(C.from, A.range * eye)); if (!list.length) return;
+  const H = J.hover, range = (q) => (q.kind === 'jet' ? A.range : H.range * (q.y < H.low ? H.clutter : 1)) * eye;
+  const flat = (q) => Math.hypot(q.x - w.x, q.y * 0.6, q.z - w.z), list = g.aircraft.filter((q) => q.kind !== 'plane' && up(q) && !g.sameSide(q.owner, w.cid) && flat(q) < Math.max(C.from, range(q))); if (!list.length) return;
   const at = { x: w.x, y: 22, z: w.z }, q = list.sort((a, b) => far3(a, at) - far3(b, at)).find((o) => clearView(g, o, w, 22)); if (!q) return; const d = far3(q, at);
-  if (from && eye && w.aa > 0 && w.aaIn === 0 && d > A.near && !g.sams.some((m) => m.owner === w.cid && m.target === q && !m.dead && !m.flare)) {
-    w.aa--; w.aaIn = A.every / Math.max(0.3, from.rate); const { x, z } = from, y = from.y + 2;
-    g.sams.push({ id: g.nextId++, owner: w.cid, target: q, x, y, z, hdg: bearingTo(x, z, q.x, q.z), pitch: 1.35, v: 60, t: 0, air: true, radar: true }); g.emit({ e: 'aaShot', x: r0(x), y, z: r0(z) }, [...new Set([...g.hearing({ ...w, y: -5, id: null }, ANTI.heard, false), ...g.inTouch(q.owner)])]);
+  const heli = q.kind === 'heli', seen = from && eye && w.aa > 0 && d > A.near && (!heli || flat(q) < range(q));
+  if (heli && seen) { // it takes aim first, which the crew hears in time to go low or behind land
+    if (!(g.time - (q.litAt ?? -9) < 1.5)) { q.lit = g.time; g.emit({ e: 'aaAim', own: q.owner }, [q.owner]); } q.litAt = g.time;
+  }
+  if (seen && (!heli || g.time - q.lit > H.aims) && w.aaIn === 0 && !g.sams.some((m) => m.owner === w.cid && m.target === q && !m.dead && !m.flare)) {
+    w.aa--; w.aaIn = (heli ? H.every : A.every) / Math.max(0.3, from.rate); const { x, z } = from, y = from.y + 2;
+    g.sams.push({ id: g.nextId++, owner: w.cid, target: q, x, y, z, hdg: bearingTo(x, z, q.x, q.z), pitch: 1.35, v: 60, t: 0, air: true, radar: true }); g.emit({ e: 'aaShot', x: r0(x), y, z: r0(z), ...(heli && { to: q.owner }) }, [...new Set([...g.hearing({ ...w, y: -5, id: null }, ANTI.heard, false), ...g.inTouch(q.owner)])]);
   }
   if (d < C.from && w.cwIn === 0) {
     const n = [0, 1].find((k) => w.ciws[k] <= 0 && ciwsOf(w, k)); if (n === undefined) return; const fit = ciwsOf(w, n);
-    w.cwIn = w.ciws[n] = C.busy / fit; g.emit({ e: 'guard', i: w.id, n, m: q.id, x: r0(q.x), y: r0(q.y), z: r0(q.z) }); if (g.random() < C.chance * fit * clamp(1.6 - d / C.from, 0.6, 1.6)) hurt(g, q, C.harm[0] + g.random() * (C.harm[1] - C.harm[0]), w.cid);
+    w.cwIn = w.ciws[n] = C.busy / fit; g.emit({ e: 'guard', i: w.id, n, m: q.id, x: r0(q.x), y: r0(q.y), z: r0(q.z) }); if (g.random() < (q.kind === 'jet' ? C.chance : H.chance) * fit * clamp(1.6 - d / C.from, 0.6, 1.6)) hurt(g, q, C.harm[0] + g.random() * (C.harm[1] - C.harm[0]), w.cid);
   }
 }
 // Door guns of helicopters it comes close to
@@ -348,7 +353,8 @@ export function moveJets(g, dt) {
     if (s.jetCd > 0 && !g.aircraft.some((q) => q.owner === s.id && q.kind === 'jet' && up(q) && q.state !== 'go')) s.jetCd = Math.max(0, s.jetCd - dt); // the wait starts when it is gone
     if (s.raked?.n && g.time - s.raked.at > 0.35) { const { n, by } = s.raked; s.raked = null; if (s.alive) g.strike(s, n, by, 'cannon', 0); }
   }
-  if (g.aircraft.some((q) => q.kind === 'jet' && up(q))) { for (const w of g.traffic) if (w.war && !w.cls) shipFires(g, w, dt); for (const h of g.aircraft) if (h.kind === 'heli' && up(h) && h.state !== 'land' && h.state !== 'lift') doorGun(g, h, dt); }
+  if (g.aircraft.some((q) => q.kind !== 'plane' && up(q))) for (const w of g.traffic) if (w.war && !w.cls) shipFires(g, w, dt);
+  if (g.aircraft.some((q) => q.kind === 'jet' && up(q))) { for (const h of g.aircraft) if (h.kind === 'heli' && up(h) && h.state !== 'land' && h.state !== 'lift') doorGun(g, h, dt); }
   for (const b of g.slugs) moveSlug(g, b, dt); g.slugs = g.slugs.filter((b) => !b.dead);
   for (const m of g.jetShots) if (!m.dead) moveShot(g, m, dt); g.jetShots = g.jetShots.filter((m) => !m.dead);
   for (const b of g.bombs) if (!b.dead) moveBomb(g, b, dt); g.bombs = g.bombs.filter((b) => !b.dead);

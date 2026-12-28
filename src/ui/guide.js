@@ -248,15 +248,15 @@ export const GUIDE = {
       }],
       ['ciws', 'Close-in guns', {
         is: 'Two fast guns that shoot down missiles.',
-        does: `They fire by themselves at cruise missiles, Tomahawks, Hellfires, anti-ship missiles and small bombs, and at jets that come close.`,
+        does: `They fire by themselves at cruise missiles, Tomahawks, Hellfires, anti-ship missiles and small bombs, and at jets and helicopters that come close.`,
         counter: `Send several missiles at once: each gun takes one at a time. They can't stop torpedoes, SLBMs or heavy bombs, and hardly ever a hypersonic. A gun that is hit stops working until it is repaired.`,
         facts: [['Reach', m(W.guard.from)], ['Stops a missile', `${pc(W.guard.chance)} of the time, each burst`]],
       }],
       ['shipsam', 'Air defence missile', {
-        is: 'The destroyer\'s answer to jets.',
-        does: `It homes by radar on fighter jets that come within reach.`,
-        counter: `The jammer, which works ${pc(JET.jam.chance)} of the time. Flares do nothing against it. Or attack from further away than it reaches.`,
-        facts: [['Reach', m(JET.sam.range)], ['One destroyer has', JET.sam.count]],
+        is: 'The destroyer\'s answer to jets and helicopters.',
+        does: `It homes by radar on fighter jets and enemy helicopters that come within reach. It leaves radar planes alone.`,
+        counter: `The jammer, which works ${pc(JET.jam.chance)} of the time. Flares do nothing for a jet, but work ${pc(HELI.dodge)} of the time for a helicopter. A helicopter below ${JET.hover.low} m can get as close as ${m(Math.ceil(JET.hover.range * JET.hover.clutter / 50) * 50)} unseen.`,
+        facts: [['Reach', `${m(JET.sam.range)}, ${m(JET.hover.range)} for helicopters`], ['One destroyer has', JET.sam.count]],
       }],
       ['shield', 'Anti-SLBM missile', {
         is: 'The only thing that stops a nuclear missile in flight.',

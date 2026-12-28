@@ -255,6 +255,13 @@ export class Game {
   left(s, load) { return s.racks ? s.racks[load] : { tomahawk: s.tomahawks, nuketorp: s.nukes }[LOADS[load]] ?? Infinity; } // how many of this kind are aboard
   canLoad(s, load) { return this.allowed(LOADS[load]) && this.left(s, load) > 0; }
 
+  // No more tubes load than there are weapons for: the others stay empty (-1). The one that has longest to go is given up first
+  fitTubes(s) {
+    let more = this.left(s, s.load) - s.tubes.filter((t) => t >= 0).length;
+    for (; more < 0; more++) { let n = 0; s.tubes.forEach((t, i) => { if (t >= s.tubes[n]) n = i; }); s.tubes[n] = -1; }
+    for (let i = 0; i < s.tubes.length && more > 0; i++) if (s.tubes[i] < 0) { s.tubes[i] = TORPEDO.reload; more--; }
+  }
+
   // One has left this tube. After the last of its kind the tubes go on to the next kind there is
   spend(s, tube) {
     const k = s.load; s.tubes[tube] = TORPEDO.reload;
@@ -956,7 +963,7 @@ export class Game {
       s.array = clamp(s.array + (s.arrayOn ? dt : -dt) / ARRAY.time, 0, 1);
       const work = s.quiet > 0 || s.quietOn ? 0 : dt; // loading and repairs make noise, so they wait
       const rate = ok('tubes') ? 1 : 0.45;
-      s.tubes = s.tubes.map((t) => (t > 0 ? Math.max(0, t - work * rate) : t));
+      this.fitTubes(s); s.tubes = s.tubes.map((t) => (t > 0 ? Math.max(0, t - work * rate) : t));
       for (const k of SYSTEMS) s.sys[k] = Math.max(0, s.sys[k] - work);
       this.satellite(s, dt);
       if (s.bay) this.workBay(s, dt);
