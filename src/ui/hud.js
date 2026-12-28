@@ -390,7 +390,7 @@ export class Hud {
     if (me) this.mapSub(g, X(me.x), Y(me.z), me.h, color(meId), true);
     // Where your own SLBM will come down, and how far the blast reaches
     const plan = this.plan, planning = this.bigMap && this.strike === 'plan';
-    const blast = (x, z, live, deep) => { g.strokeStyle = deep ? '#7fc8ff' : '#ff8a3c'; g.fillStyle = `rgba(${deep ? '90,180,255' : '255,110,40'},${live ? 0.24 : 0.13})`; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), (deep ? DEEPNUKE.radius : ICBM.radius) * s, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(X(x) - 5, Y(z)); g.lineTo(X(x) + 5, Y(z)); g.moveTo(X(x), Y(z) - 5); g.lineTo(X(x), Y(z) + 5); g.stroke(); g.lineWidth = 1; };
+    const blast = (x, z, live, deep) => { g.strokeStyle = deep ? '#7fc8ff' : '#ff8a3c'; g.fillStyle = `rgba(${deep ? '90,180,255' : '255,110,40'},${live ? 0.24 : 0.13})`; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), (deep ? DEEPNUKE.radius : ICBM.radius) * s, 0, 7); g.fill(); g.stroke(); if (!deep && this.bigMap) { g.save(); g.globalAlpha *= 0.55; g.lineWidth = 1; g.setLineDash([3, 6]); g.beginPath(); g.arc(X(x), Y(z), ICBM.shock.reach * s, 0, 7); g.stroke(); g.restore(); } g.beginPath(); g.moveTo(X(x) - 5, Y(z)); g.lineTo(X(x) + 5, Y(z)); g.moveTo(X(x), Y(z) - 5); g.lineTo(X(x), Y(z) + 5); g.stroke(); g.lineWidth = 1; };
     for (const q of [me?.ip, ...(me?.iq ?? [])]) if (q && !q[4]) { blast(q[1], q[2], true, q[3]); if (this.bigMap && q[7]) tagDepth(g, X(q[1]), Y(q[2]), FONT, q[7]); }
     if (this.bigMap && me?.alive && plan?.shots.length) this.planMarks(g, X, Y, me, blast, planning);
     for (const m of state?.ml ?? []) if (m.to) { blast(m.to[0], m.to[1], true, m.dp); if (this.bigMap && m.to[2]) tagDepth(g, X(m.to[0]), Y(m.to[1]), FONT, m.to[2]); }

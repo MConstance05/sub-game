@@ -226,7 +226,11 @@ export const TOMAHAWK = {
 // where it comes down. That reaches `radius` metres across and `safe` metres down.
 export const ICBM = {
   count: 1, prepare: 40, doors: 8, flight: 20, // seconds from the order to the launch, and how long before the launch the bay door starts to open
-  restock: 60, minRange: 400, radius: 300, safe: 150,
+  restock: 60, minRange: 500, radius: 400, safe: 150,
+  // Ships: with their side within `wreck` metres they go down at once. From there to the edge of the blast they lose `near` of their hull, and beyond it the shockwave
+  // takes less and less, starting at `ship` (a carrier `carrier` of all that), until it has died away at `reach`. from, speed: how big it is at first, and metres a second. parts: how much harder it is on masts and
+  // radars than on the hull. boat, deep: what it takes off a submarine on the surface, and the depth where that ends. air: the same for aircraft, against JET.hp
+  wreck: 300, shock: { reach: 800, from: 60, speed: 390, bend: 1.3, near: [90, 35], ship: 28, carrier: 0.7, parts: 1.8, boat: 12, deep: 25, air: 70 },
   damage: 140, edge: 0.8, deep: 0.75, // full damage at the centre, and the share of it lost at the rim and just above the safe depth
   abort: 36, // diving deeper than this before it leaves calls the launch off
   saves: 5, // seconds saved when the silo already stands open
@@ -434,7 +438,7 @@ export const JET = {
   ship: { range: 3200, near: 350, cone: 1.2, speed: 205, boost: 90, turn: 0.9, life: 24, skim: 7, awash: 6, sub: 56 }, // skim: metres above the sea; sub: harm to a boat on the surface
   bomb: { fall: 150, blast: 40, sub: 88, deep: 24, reach: 1.25 }, // fall: its fastest, downwards; blast: metres; deep: how far down it does harm; reach: how far it can steer, beside where it would fall by itself
   sdb: { fall: 48, blast: 16, sub: 20, deep: 10, reach: 1.3 },
-  nuke: { fall: 42, deep: 60, safe: 700, reach: 0.9, wait: 12 }, // comes down on a parachute. As wide a blast as an SLBM, but it goes off on the surface and does not reach as deep. safe: the computer drops none nearer to its own side
+  nuke: { fall: 42, deep: 60, safe: 820, reach: 0.9, wait: 12 }, // comes down on a parachute. As wide a blast as an SLBM, but it goes off on the surface and does not reach as deep. safe: the computer drops none nearer to its own side
   flares: { count: 8, every: 1.5, burn: 1.6, chance: 0.75, near: 620 }, jam: { on: 6, every: 20, chance: 0.75, near: 1300 }, // one chance at each missile: flares at those that follow heat, the jammer at those with radar
   door: { range: 260, chance: 0.3, harm: [14, 24] }, // the door guns of a helicopter it comes close to
   loads: { air: ['radar', 4], ship: ['ship', 2], bomb: ['bomb', 2], sdb: ['sdb', 8], nuke: ['nuke', 2] }, // [weapon, how many]. Each comes with two heat seekers and the gun
