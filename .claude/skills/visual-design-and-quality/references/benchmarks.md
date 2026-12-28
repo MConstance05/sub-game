@@ -1,0 +1,34 @@
+# Benchmarks and reference notes
+
+## Measure new work against these
+Photograph the benchmark with the same camera as yours and put them side by side.
+
+| For | Benchmark | `look.mjs` | Why | Standing |
+|---|---|---|---|---|
+| Aircraft | fighter jet | `jet` | panels, joined nozzles, real cockpit, fitted bays | Matt likes it |
+| Living things | humpback | `whale` | anatomy, markings, bending body | Matt likes it |
+| Missiles | cruise, Tomahawk, SLBM | `cruise`, `tomahawk`, `slbm` | seams, markings, soot, nozzles | Matt likes them |
+| Fire and smoke | burning ship | `destroyer` or `carrier` with `fs`, `--fight carrierfight` | joined flames, clinging, one plume | Matt likes it |
+| Underwater blast | torpedo hit | `--fight main` from about 13 s | one body, fine bubbles | Matt: "great", then refined |
+| Water colour and light | submarine under water | `sub` | blue water, light from waves | Matt chose it |
+| Submarine at the surface | submarine | `sub --view 1` | bow wave, lapping, wet hull | Matt: "pretty good", then refined |
+| Large ship | aircraft carrier | `carrier`, `carrier --view 1` | construction, wear, shadows, lamps | several passes, latest not yet judged |
+| Warship fittings | destroyer | `destroyer` | gun, mast, boats, anchor | latest pass not yet judged |
+
+**Not benchmarks** (older or simpler; do not take them as the standard): the cargo ship, the radio buoy, the SeaScan drone, the sonar mine, small terrain props.
+
+Update "Standing" when Matt gives an opinion, and move things out of the second list once they are reworked.
+
+## Notes on references already studied
+Write down in words what a set of references showed, so that nobody has to study it again. Never store the pictures or say where Matt got them; his originals are in the project thread. Look at them again when you build the thing itself.
+
+- **Carrier hull**: after body narrows towards the water, round quarters, transom leaning in; flight deck overhang grows out of the side in a curve with frames beneath; anchors hang from pipes in a swelling of the hull; seams, drains, rust streaks.
+- **Carrier island**: folded walls that lean, not stacked blocks; pale radar panels in stepped, bolted frames; bridge panes lean in frames under a brow; domes pear-shaped on bolted rings; walks, caged ladders, cable pipes, whip aerials.
+- **Flight deck**: dark rubber along the landing strip, renewed patches, tie-down cups, steel catapult tracks with bolts, cables held up by bowed springs, deflectors of cooled panels.
+- **Destroyer**: folded steel gun shield on a bolted ring; stockless anchor in its pipe; mast as a plated column with braced legs, girder arms with walkways; inflatable boat under a slewing crane.
+- **Twin-tail stealth jet**: zigzag panel edges, burnt-metal nozzle flaps that carry on the shape of the body, vapour from the leading edge and wing root only in hard turns.
+- **Submarine at speed on the surface**: water slides smoothly over the bow, breaks white along both sides, a band of foam hugs the hull and closes into a long narrow wake; the sail alone makes its own small wave.
+- **Caustics**: thin branching lines, uneven cells, sharp only where light gathers; dark hull stays dark.
+- **Deck and landing lights**: domed coloured glass in a metal ring with clips and bolts.
+- **Humpback**: throat pleats, knobs on the head and flipper edge, barnacles, long patterned flippers, blowholes on a ridge.
+- **Great white**: blunt cone snout, heavy front, torn border between grey and white, folds at the gills, separate teeth, black tips under the side fins.
