@@ -190,3 +190,17 @@ test('it goes after a boat that gives itself away by firing, or that its own sub
   const went = (depth, f) => { const o = set(), q = o.over('bomb', { x: 0, z: 0 }); o.by = -depth; Object.assign(o.b, { x: 0, z: -1300 }); Object.assign(q, { x: 0, z: 0, think: 0 }); f(o); o.run(0.1); return q.goal?.at === o.b; };
   assert.ok(!went(18, () => {})); assert.ok(went(18, (o) => { o.b.flare = 4; })); assert.ok(!went(60, (o) => { o.b.flare = 4; }));
 });
+test('a jet that stays in the stream of a close-in gun soon loses systems and then falls, but one run past it does not cost it', () => {
+  const median = (a) => a.sort((x, y) => x - y)[a.length >> 1], first = [], lost = []; let passed = 0;
+  const pass = (seed, stay) => {
+    const o = set({ seed }), q = o.over('bomb'), w = ship(o, 0, -300); o.fly(); let n = 0, hurtAt = null; const down_ = () => q.state === 'fall' || q.dead;
+    if (!stay) Object.assign(q, { x: w.x, z: w.z + 1000 });
+    o.run(stay ? 60 : 10, () => {
+      n++; w.aa = 0; o.g.sams.length = 0; if (down_()) return false; const a = seed + n / 60;
+      if (stay) Object.assign(q, { x: w.x + Math.cos(a) * 285, z: w.z + Math.sin(a) * 285, y: 115 }); else Object.assign(q, { x: w.x, y: 250, hdg: 0, pitch: 0, roll: 0, v: 200 });
+      if (hurtAt === null && o.seen.some((e) => e.e === 'jetHurt')) hurtAt = n / 30; return true;
+    }); return { hurtAt: hurtAt ?? 60, t: down_() ? n / 30 : 60, down: down_() };
+  };
+  for (let s = 1; s <= 15; s++) { const r = pass(s * 13, true); first.push(r.hurtAt); lost.push(r.t); if (!pass(s * 13, false).down) passed++; }
+  assert.ok(median(first) < 8, `${median(first)}`); const t = median(lost); assert.ok(t > 9 && t < 32, `${t}`); assert.ok(passed >= 14, `${passed}`);
+});
