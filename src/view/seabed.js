@@ -76,21 +76,21 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
   const floorMaterial = (close) => { const mat = new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0 }); if (close) mat.defines.CLOSE = 1;
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; varying vec3 vSeaN;' + (close ? '\nvarying float vNet; uniform vec4 uPatchA, uPatchB; uniform sampler2D uNoise;' + GROUND_GLSL + RELIEF_GLSL : ''))
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; varying vec3 vSeaN;' + (close ? '\nvarying float vNet; varying vec2 vRel; uniform vec4 uPatchA, uPatchB; uniform sampler2D uNoise;' + GROUND_GLSL + RELIEF_GLSL : ''))
       .replace('#include <beginnormal_vertex>', close ? /* glsl */ `vNet = position.y; vec4 P = position.y > 0.5 ? uPatchB : uPatchA; vec2 at = P.xy + position.xz * P.z; vec3 g = groundSmooth(at); float flat_ = groundFlat(at), steepV = smoothstep(0.22, 0.75, length(g.yz));
-        vec2 e = abs(at - uPatchB.xy) / uPatchB.w; float own = smoothstep(0.96, 0.84, max(e.x, e.y)) * smoothstep(-3.0, -8.0, flat_), lod = log2(mix(uPatchA.z, uPatchB.z, P.z == uPatchB.z ? 1.0 : smoothstep(0.6, 0.97, max(abs(at.x - P.x), abs(at.y - P.y)) / P.w))), h0 = relief(at, steepV, lod); g.yz += (vec2(relief(at + vec2(1.0, 0.0), steepV, lod), relief(at + vec2(0.0, 1.0), steepV, lod)) - h0) * own;
+        vec2 e = abs(at - uPatchB.xy) / uPatchB.w; float own = smoothstep(0.96, 0.84, max(e.x, e.y)) * smoothstep(-3.0, -8.0, flat_), lod = log2(mix(uPatchA.z, uPatchB.z, P.z == uPatchB.z ? 1.0 : smoothstep(0.6, 0.97, max(abs(at.x - P.x), abs(at.y - P.y)) / P.w))), h0 = relief(at, steepV, lod); vRel = (vec2(relief(at + vec2(1.0, 0.0), steepV, lod), relief(at + vec2(0.0, 1.0), steepV, lod)) - h0) * own; g.yz += vRel;
         vec3 lies = vec3(at.x, mix(flat_, g.x + h0, own), at.y), objectNormal = normalize(vec3(-g.y, 1.0, -g.z));` : '#include <beginnormal_vertex>')
       .replace('#include <begin_vertex>', close ? 'vec3 transformed = lies; vSeaPos = lies; vSeaN = objectNormal;' : '#include <begin_vertex>\nvSeaPos = position; vSeaN = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; varying vec3 vSeaN; uniform vec4 uPatchA, uPatchB; uniform sampler2D uNormals, uNoise;' + (close ? 'varying float vNet;' : '') + ' uniform float uTime, uUnder; uniform vec3 uSun, uFog, uGlow, uSunAt;' + MURK + NEAR_GLSL + SHADE_GLSL + SEA_SUN_GLSL + STONE_GLSL)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; varying vec3 vSeaN; uniform vec4 uPatchA, uPatchB; uniform sampler2D uNormals, uNoise;' + (close ? 'varying float vNet; varying vec2 vRel;' + GROUND_GLSL + RELIEF_GLSL : '') + ' uniform float uTime, uUnder; uniform vec3 uSun, uFog, uGlow, uSunAt;' + MURK + NEAR_GLSL + SHADE_GLSL + SEA_SUN_GLSL + STONE_GLSL)
       .replace('#include <clipping_planes_fragment>', (close ? 'if (vSeaPos.y > -1.0) discard; { vec2 o = abs(vSeaPos.xz - uPatchA.xy); if (vNet > 0.5 && max(o.x, o.y) < uPatchA.w - 2.5) discard; }\n' : 'if (uPatchB.w > 0.0 && vSeaPos.y < -2.0) { vec2 o = abs(vSeaPos.xz - uPatchB.xy); if (max(o.x, o.y) < uPatchB.w * 0.985) discard; }\n') + 'if (uUnder > 0.5 && seen(vSeaPos) < 0.004) { gl_FragColor = vec4(murk(vec3(0.0), vSeaPos, uFog), 1.0); return; } // lost in the dark: most of the floor, so skip the work')
       .replace('#include <color_fragment>', /* glsl */ `
-        vec3 wp = vSeaPos; vec3 wn = normalize(vSeaN);
+        vec3 wp = vSeaPos; vec3 wn = normalize(vSeaN);${close ? ' { float k = smoothstep(0.94, 0.86, wn.y); if (k > 0.0) { vec2 g = groundSmooth(wp.xz).yz + vRel; wn = normalize(mix(wn, normalize(vec3(-g.x, 1.0, -g.y)), k)); } } // on a cliff the corners of the net are far apart, and their triangles would show' : ''} pushed = -wn * mix(0.5, 9.0, smoothstep(0.98, 0.70, wn.y)); // a slope would lie in the shadow of its own flat triangles, so it asks a little way out
         float n1 = texture2D(uNoise, wp.xz / 1300.0).r, n2 = texture2D(uNoise, wp.zx / 290.0).r;
         float n3 = texture2D(uNoise, wp.xz / 61.0).r, n5 = texture2D(uNoise, wp.zx / 17.0).b;
         float far = smoothstep(150.0, 900.0, length(vViewPosition));
-        vec2 wall = abs(wn.x) > abs(wn.z) ? wp.zy : wp.xy; // a cliff is drawn from the side, so its rock does not smear
-        float n4 = mix(texture2D(uNoise, wall * vec2(1.0, 2.3) / 120.0).g, n2, far * 0.6), crack = texture2D(uNoise, wall * vec2(1.6, 1.0) / 38.0).g; // strata and cracks
+        float side = smoothstep(0.35, 0.65, abs(wn.x) / (abs(wn.x) + abs(wn.z) + 1e-4)); // a cliff is drawn from the side, so its rock does not smear. Where it turns the one side fades into the other
+        float n4 = mix(mix(texture2D(uNoise, wp.xy * vec2(1.0, 2.3) / 120.0).g, texture2D(uNoise, wp.zy * vec2(1.0, 2.3) / 120.0).g, side), n2, far * 0.6), crack = mix(texture2D(uNoise, wp.xy * vec2(1.6, 1.0) / 38.0).g, texture2D(uNoise, wp.zy * vec2(1.6, 1.0) / 38.0).g, side); // strata and cracks
         float mixn = n1 * 0.4 + n2 * 0.35 + n3 * 0.25;
         float steep = smoothstep(0.88, 0.70, wn.y + (n2 - 0.5) * 0.12);
         ${FLOOR}
@@ -113,7 +113,9 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
         float bk = smoothstep(500.0, 60.0, length(vViewPosition)) * smoothstep(-4.0, 0.0, wp.y);
         #define H(o) (texture2D(uNoise, (wp.xz + o) / 61.0).r * 3.0 + texture2D(uNoise, (wp.xz + o) / 290.0).r * 9.0 + (wp.y > -2.0 ? texture2D(uNoise, (wp.zx + o.yx) / 118.0).g * 5.0 : 0.0))
         float h0 = H(vec2(0.0)); vec2 dh = vec2(H(vec2(1.2, 0.0)), H(vec2(0.0, 1.2))) - h0;
-        #ifndef CLOSE
+        #ifdef CLOSE
+        normal = normalize(mat3(viewMatrix) * wn);
+        #else
         normal = normalize(normal - mat3(viewMatrix) * vec3(dh.x, 0.0, dh.y) * (0.45 + steep * 0.35) * smoothstep(2200.0, 200.0, length(vViewPosition)));
         #endif
         G *= smoothstep(0.0, -4.0, wp.y); normal = normalize(normal - mat3(viewMatrix) * (G - wn * dot(G, wn)) * 1.25);
