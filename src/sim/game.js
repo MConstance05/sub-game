@@ -1000,7 +1000,9 @@ export class Game {
       if (s.racksRestock > 0 && (s.racksRestock -= dt) <= 0) this.stock(s, s.taken);
       if (s.antiRestock > 0 && (s.antiRestock -= dt) <= 0) { s.antis = this.full('anti'); s.used.anti = 0; }
       if (s.autoSam && !s.target && s.sams > 0 && s.samCd <= 0 && -s.y <= SAM.depth && this.aircraft.length) fireSam(this, s, {}, true);
-      if (s.auto && !s.target && s.antis > 0 && s.antiCd === 0 && this.missiles.length) this.fireAnti(s, true);
+      if (!s.target && s.antis > 0 && s.antiCd === 0 && this.missiles.length) { // by itself if its captain wants that, and always while they fly, when the crew does it. Their own setting stays as it is
+        const alone = !s.captain && !!flownBy(this, s.id); if ((alone || s.auto) && this.fireAnti(s, true) && alone) this.emit({ e: 'crewAnti', n: Number.isFinite(s.antis) ? s.antis : -1 }, [s.id]);
+      }
       if (!s.target) this.repair(s);
       if (s.dcT > 0) {
         s.dcT -= work;
