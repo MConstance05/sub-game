@@ -69,7 +69,7 @@ const CONTROLS = [
   ['W S', 'Speed up, slow down'], ['A D', 'Steer'], ['Space C', 'Rise, dive (hold)'], ['Mouse', 'Look and aim'], ['Wheel', 'Camera distance'], ['Right button', 'Zoom in. Near the surface with Tomahawks loaded, it raises the view and puts a ring on the sea: click to fire at that spot'],
   ['Click or 1', 'Fire a torpedo at the locked target, or at the point under your cursor, up or down, if none is locked'], ['Tab', `Step through what the torpedo tubes hold: torpedoes, Tomahawks, Needles or nuclear torpedoes. Changing takes as long as a reload. A Needle is a rocket torpedo, more than twice as fast, that runs dead straight and can't home. A nuclear torpedo is slow and loud, but it goes off near its target and sinks what is close. A Tomahawk can be fired from ${TOMAHAWK.deepest} m or shallower: its capsule climbs to the surface, then the missile flies to the locked target. With none locked, pick a spot on the map. On the way it locks on to a surfaced enemy within ${TOMAHAWK.seeSurfaced} m, or one at periscope depth within ${TOMAHAWK.seeMast} m, but never a deeper one`], ['2', 'Launch a cruise missile at the locked target. With none locked, pick a spot on the map: near it, the missile homes in on a surfaced boat or one at periscope depth'], ['Shift with 2', `Launch a hypersonic missile, at least ${HYPER.minRange / 1000} km away and as far as you like. With a target locked it is aimed ahead of it, otherwise pick a spot on the map. Nothing can turn it on the way`], ['3', `Drop a decoy. Two are ready at a time, ${DECOY.gap} seconds apart. ${DECOY.reload} seconds after the last one you have two again`], ['4', 'Launch the SeaScan drone, then switch between it and your submarine. It follows your cursor, and keeps watch when you leave it'], ['N', 'Make the SeaScan sound like a submarine, to lure enemies. It then sails like one, slowly: steer it with W S, A D, Space and C. Left alone it holds its course and depth. It finds nothing meanwhile'], ['5', 'Drop a sonar mine. It hangs where you leave it, pings when an enemy comes in range and explodes if they get really close'], ['6', 'Fire an anti-missile missile at the closest missile heading for you'], ['Z', 'Turn auto fire for anti-missile missiles on or off'], ['7', `Canister launcher, on the surface only: ${ROCKETS.count} explosive canisters at the locked target, or at a spot you pick on the map, ${ROCKETS.minRange} to ${ROCKETS.maxRange} m away`], ['8', 'Aim an SLBM on the map, then click to launch it. Press 8 again to call it off before it leaves'], ['9', 'The same with the missile that goes off deep under water'], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to the target you look at, or to the next one you know of. Shift and X goes back. A click on the large map also picks a target'], ['V', 'Ride along with your torpedoes, missiles and anti-missile missiles, newest first, then your aircraft and mines. The mouse looks around an aircraft or a mine, and the wheel moves closer to an aircraft or further off. Also skips the kill cam'], ['← → ↑ ↓', `Steer the torpedo you are watching, while its guidance wire holds. On the large map, the right button sends it to a spot. Otherwise they steer your submarine`], ['← →', 'After you are sunk, switch between the players you watch'], ['E', 'Straight back to your submarine from any other view'],
   ['R', `Release a radio buoy, from ${BUOY.deepest} m or shallower and at ${Math.round(BUOY.fastest / KNOT)} knots or slower. It stays joined to you by a ${BUOY.cable} m cable, which breaks if you go faster. At the end of the cable you drag the buoy along, at ${Math.round(BUOY.drag / KNOT)} knots or slower. Aircraft can be called while it works, or without one at periscope depth or shallower`], ['0', 'Call the radar plane to your buoy'], ['J', 'Call the submarine-hunting helicopter to a spot on the map. While it is flying, J again moves it to another spot'], ['B', `Fly your helicopter yourself, while you have a radio buoy or are at periscope depth or shallower. W S A D move it, the nose follows the mouse, Space and C go up and down. Click or 1 drops a torpedo where you look, 2 fires a Hellfire at a target on the surface, F lowers and raises the sonar while it hovers. B again gives it back to its crew, who also take over if the link breaks`], ['U', `Call your fighter jet to a spot on the map, with the weapons you pick there with 1 to 5. While it is flying, U puts you at its stick, as long as you have contact, and Shift with U moves it. The nose follows the mouse. W speeds up, Shift with W lights the afterburners, which use fuel ${JET.thirst} times as fast and take it past the speed of sound, S slows down for tighter turns, A and D turn, Space and C go up and down. Hold the mouse button or 1 for the gun, 2 fires the weapons it carries, Q a heat seeker, F throws flares and E jams radar. U gives it back to its pilot`], ['I', 'Strike plan: give your cruise missiles and SLBMs their targets on the map, then launch them all with Enter. Click an enemy you have found, or press L for the locked target, and they follow it until they leave'], ['Shift with K', 'Automatic surface-to-air missiles on or off'], ['K', `Fire a surface-to-air missile at an enemy aircraft you can see, from ${SAM.depth} m or shallower`],
-  ['P', `Switch between the view above and below the water, at ${SUB.periscopeDepth} m or shallower`], ['F', 'Active sonar ping'], ['Q', 'Silent running on or off'], ['H', `Towed sonar array out or in. Pressing it again while the array is coming in cuts it loose`], ['⇧ Space', 'Shift with Space, emergency surface. Blows the ballast tanks, and the submarine shoots up'], ['⇧ C', `Shift with C, emergency dive. Floods the ballast tanks and sinks fast to ${PLUNGE.depth} m, or to a safe depth above a nearer sea floor. The same again, or Space, levels off sooner`], ['M', 'Large map. The wheel zooms, and holding the wheel button moves the map. To send the SeaScan, switch it on with 4 or the button on the map, then click where it should go. Hold Shift and click several places to give it a route'], ['Ctrl', 'Hold it to free the cursor, so you can click the buttons, the speeds and the map. Let go to look around again. Ctrl with W closes the browser tab, which only full screen can prevent in Chrome and Edge. Elsewhere the browser asks first'], ['O', 'Show or hide your submarine from above, over the map. It shows every missile hatch: blue-green is loaded, amber is getting ready, red has gone. Hold Ctrl and click an SLBM silo to open or shut it, or Shift and click for all sixteen'], ['G', 'Full screen on or off'], ['Esc', 'Menu'],
+  ['Esc', 'Close the map, a target view or the camera you are watching, or else open the menu'], ['P', `Switch between the view above and below the water, at ${SUB.periscopeDepth} m or shallower`], ['F', 'Active sonar ping'], ['Q', 'Silent running on or off'], ['H', `Towed sonar array out or in. Pressing it again while the array is coming in cuts it loose`], ['⇧ Space', 'Shift with Space, emergency surface. Blows the ballast tanks, and the submarine shoots up'], ['⇧ C', `Shift with C, emergency dive. Floods the ballast tanks and sinks fast to ${PLUNGE.depth} m, or to a safe depth above a nearer sea floor. The same again, or Space, levels off sooner`], ['M', 'Large map. The wheel zooms, and holding the wheel button moves the map. To send the SeaScan, switch it on with 4 or the button on the map, then click where it should go. Hold Shift and click several places to give it a route'], ['Ctrl', 'Hold it to free the cursor, so you can click the buttons, the speeds and the map. Let go to look around again. Ctrl with W closes the browser tab, which only full screen can prevent in Chrome and Edge. Elsewhere the browser asks first'], ['O', 'Show or hide your submarine from above, over the map. It shows every missile hatch: blue-green is loaded, amber is getting ready, red has gone. Hold Ctrl and click an SLBM silo to open or shut it, or Shift and click for all sixteen'], ['G', 'Full screen on or off'], ['Esc', 'Menu'],
 ];
 const controlsHtml = () => `<dl class="controls">${CONTROLS.map(([k, v]) => `<div><dt>${k.split(' ').length <= 2 && !/button|Mouse|Wheel/.test(k) ? k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('') : `<kbd>${k}</kbd>`}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 const TIPS = `<ul class="tips">
@@ -359,7 +359,8 @@ function pauseScreen() {
   $('#leave').onclick = leave;
 }
 function resume() { paused = false; show(''); sound.start(); lockPointer(); }
-function lockPointer() { const p = view.requestPointerLock?.(); p?.catch?.(() => {}); }
+// For a second after Escape the browser refuses, so it asks once more
+function lockPointer(again = true) { const p = view.requestPointerLock?.(); p?.catch?.(() => { if (again) setTimeout(() => { if (playing() && !cursorFree && !document.pointerLockElement) lockPointer(false); }, 1300); }); }
 
 function leavePlay() {
   round = null; paused = false;
@@ -760,7 +761,7 @@ function onEvent(e) {
     case 'bump': stage.shake = 0.9; sound.crunch(Math.min(1, 0.3 + e.d / 25)); sound.creak(0.3, 0.9); hud.note(`Hull struck: ${Math.round(e.d)}% damage`, 'ribbons', 4000, 'bad'); break;
     case 'hit':
       if (e.to === meId) {
-        stage.shake = 1.5; sound.hit();
+        stage.shake = 1.5; sound.hit(); if (play.chase?.last.fa) play.chase = null; // back from watching an aircraft fall: this comes first
         const parts = [...e.broken.map((k) => NAMES[k]), ...(e.flood ? ['flooding'] : [])];
         hud.note(`Hit by ${CAUSES[e.k]}: ${e.d}% damage${parts.length ? `<small>${parts.join(', ')}</small>` : ''}`, 'ribbons', 5000, 'bad');
       } else { hud.note(`${{ missile: 'Missile', icbm: 'SLBM', deep: 'Deep SLBM', nuketorp: 'Nuclear torpedo', rocket: 'Canister', tide: 'Tidal wave', orbital: 'Orbital strike', mine: 'Mine', jetmissile: 'Anti-ship missile', bomb: 'Bomb', sdb: 'Small bomb', cannon: 'Jet gun', jetnuke: 'Nuclear bomb' }[e.k] ?? 'Torpedo'} hit: ${e.d}%${e.broken.length ? `<small>${e.broken.map((k) => NAMES[k]).join(', ')} damaged</small>` : ''}`, 'ribbons', 5000, 'good'); sound.good(); }
@@ -1240,25 +1241,36 @@ const KEYS = {
   ArrowLeft: () => watchNext(-1), ArrowRight: () => watchNext(1),
   Tab: changeLoad,
   KeyE: () => { // straight back to the submarine, whatever you are looking at
-    if (!play.kill && !play.chase && !play.scan && !hud.bigMap) return;
+    if (!looking()) return;
     if (play.kill) { play.skipped = play.kill.id; play.kill = null; }
     rideDrone(false); play.chase = null; if (hud.bigMap) hud.toggleMap(); sound.click();
   },
   KeyM: () => hud.toggleMap(ownDrone() ?? interp.latest?.me),
 };
-const playing = () => round && !paused;
+const playing = () => round && !paused, looking = () => !!(play.kill || play.chase || play.scan || hud.bigMap);
+// Escape closes what is open: the map with whatever is being aimed on it, or else the camera you are watching. False when there was nothing
+let escaped = -1e9;
+function closeView() {
+  if (!playing() || !looking()) return false; escaped = performance.now();
+  if (hud.bigMap) { hud.toggleMap(); sound.click(); } else KEYS.KeyE(); return true;
+}
 // Full screen: a button while a menu is up, and G at any time
 const full = $('#full');
 if (!document.documentElement.requestFullscreen) full.remove();
-function toggleFull() { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => hud.note('Your browser did not allow full screen', 'feed')); }
+// Browsers leave full screen on Escape, unless the page asks for that key: Chrome and Edge by navigator.keyboard, Firefox and Safari by an option,
+// which only those that know it read. Holding Escape still leaves
+let escOurs = false, goBack = false, leftFull = -1e9;
+const wholeScreen = () => document.documentElement.requestFullscreen({ navigationUI: 'hide', get keyboardLock() { escOurs = true; return 'browser'; } });
+function toggleFull() { goBack = false; (document.fullscreenElement ? document.exitFullscreen() : wholeScreen()).catch(() => hud.note('Your browser did not allow full screen', 'feed')); }
 full.onclick = () => { toggleFull(); full.blur(); };
-document.addEventListener('fullscreenchange', () => { full.firstChild.data = document.fullscreenElement ? 'Leave full screen ' : 'Full screen '; if (document.fullscreenElement) navigator.keyboard?.lock?.(['KeyW', 'KeyT', 'KeyN', 'Tab']).catch(() => {}); else navigator.keyboard?.unlock?.(); }); // there the browser lets go of Ctrl with W
+document.addEventListener('fullscreenchange', () => { full.firstChild.data = document.fullscreenElement ? 'Leave full screen ' : 'Full screen '; if (document.fullscreenElement) navigator.keyboard?.lock?.(['KeyW', 'KeyT', 'KeyN', 'Tab', 'Escape']).then(() => { escOurs = true; }, () => {}); else { leftFull = performance.now(); navigator.keyboard?.unlock?.(); } }); // there the browser lets go of Ctrl with W
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|SELECT/.test(e.target.tagName)) toggleFull();
   if (/^Control/.test(e.code) && playing() && !e.repeat) { freeCursor(true); return; }
   if (!round || (e.ctrlKey && !cursorFree) || e.metaKey || e.altKey) return;
   if (cursorFree) e.preventDefault(); // Ctrl with a letter is something else to the browser
+  if (e.code === 'Escape' && (e.repeat || justEscaped() || closeView())) return;
   if (e.code === 'Escape' && document.pointerLockElement) { document.exitPointerLock(); return; }
   if (e.code === 'Escape') { if (paused) resume(); else pauseScreen(); return; }
   if (!playing()) return;
@@ -1306,10 +1318,16 @@ function setSpeed(k) {
   play.thr = k; play.moved = true; sound.click();
 }
 window.addEventListener('keyup', (e) => { play.keys.delete(e.code); if (/^Control/.test(e.code)) freeCursor(false); });
-window.addEventListener('blur', () => { play.keys.clear(); if (cursorFree) { if (playing()) pauseScreen(); freeCursor(false); } });
+window.addEventListener('blur', () => { play.keys.clear(); if (justEscaped() && playing()) pauseScreen(); /* it was another window, not Escape */ if (cursorFree) { if (playing()) pauseScreen(); freeCursor(false); } });
 view.addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('contextmenu', (e) => { if (round) e.preventDefault(); });
-document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && round && !paused && !cursorFree) pauseScreen(); });
+// Outside full screen the browser takes Escape for itself and lets go of the mouse. That closes an open view too, and the next click takes the mouse back
+const justEscaped = () => performance.now() - escaped < 250;
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement || !round || paused || cursorFree) return;
+  if (!justEscaped() && (!document.hasFocus() || !closeView())) { pauseScreen(); return; }
+  goBack = !escOurs && (!!document.fullscreenElement || performance.now() - leftFull < 500); hud.note('Click to take the mouse back', 'ribbons', 4000);
+});
 let buttons = 0;
 // A click on the large map, at the pointer
 function clickMap(e) {
@@ -1323,7 +1341,7 @@ window.addEventListener('mousedown', (e) => {
   if (!playing() || screen.contains(e.target)) return;
   sound.start();
   if (cursorFree) { e.preventDefault(); clickScreen(e); return; }
-  if (!document.pointerLockElement) { lockPointer(); return; }
+  if (!document.pointerLockElement) { if (goBack) { goBack = false; if (!document.fullscreenElement) wholeScreen().catch(() => {}); } lockPointer(); return; }
   if (hud.bigMap && interp.latest?.me?.alive && e.button !== 1) { clickMap(e); return; }
   if (e.button === 1) { e.preventDefault(); return; }
   if (e.button === 0 && play.fly && !play.kill) { flight.drop(); return; }
@@ -1461,9 +1479,11 @@ function gameFrame(dt, t) {
   else if (play.kill) {
     if (play.sunk.has(play.kill.target)) { if (!play.kill.over) Object.assign(play.kill, { over: true, at: t }); if (t - play.kill.at > 8000) play.kill = null; } else if (t - play.kill.at > 250) play.kill = null;
   }
+  if (play.fell && me?.alive && !play.chase && !play.kill) play.chase = { id: play.fell.i, last: play.fell, at: t, air: true, look: { yaw: -0.29, pitch: -0.23, dist: 1 } }; // shot down while you flew it: stay with it to the sea
+  play.fell = null;
   if (play.chase) {
     const m = (play.chase.mine ? s?.mn : play.chase.missile ? s?.ml : play.chase.anti ? s && [...s.an, ...s.sa] : play.chase.air ? s?.ac : s?.tp)?.find((q) => q.i === play.chase.id);
-    if (m) Object.assign(play.chase, { last: m, at: t }); else if (t - play.chase.at > (play.chase.last.dp ? ((stage.deepNuke.of(play.chase.last)?.surfacing ?? 6) + 14) * 1000 : play.chase.last.b ? 14000 : play.chase.last.nk && stage.deepNuke.of(play.chase.last) ? (stage.deepNuke.of(play.chase.last).surfacing + 11) * 1000 : 2600)) play.chase = null; // stay for the impact
+    if (m) Object.assign(play.chase, { last: m, at: t }); else if (t - play.chase.at > (play.chase.last.dp ? ((stage.deepNuke.of(play.chase.last)?.surfacing ?? 6) + 14) * 1000 : play.chase.last.b ? 14000 : play.chase.last.nk && stage.deepNuke.of(play.chase.last) ? (stage.deepNuke.of(play.chase.last).surfacing + 11) * 1000 : play.chase.last.fa ? 5000 : 2600)) play.chase = null; // stay for the impact
   }
   stage.chase = play.chase && { ...play.chase.last, ...(!play.chase.air && { turn: play.chase.look }), ...(play.chase.mine ? { mine: true, over: play.chase.at !== t } : play.chase.air ? { f: 3, p: 0, look: play.chase.look, wide: play.chase.last.ak === 2 ? 1.5 : play.chase.last.ak ? 1.3 : 2.6, over: play.chase.at !== t } : play.chase.missile || play.chase.anti ? (play.chase.at === t ? (play.chase.anti ? { f: play.chase.last.w ? 0 : 3, quick: true } : {}) : play.chase.last.dp ? { f: 4, over: true } : play.chase.last.y > 12 || play.chase.last.b ? { f: 3, over: true } : { f: 4 }) : { over: play.chase.at !== t }) };
   const prey = play.kill && s.c.find((c) => c.k === play.kill.target && c.l === 2);
@@ -1478,7 +1498,8 @@ function gameFrame(dt, t) {
   const contacts = [...play.contacts.values()].map((c) => { if (c.ship) { const o = s?.tr?.find((e) => `f${e.i}` === c.k); return o ? { ...c, x: o.x, y: o.y - 6, z: o.z } : c; } const q = !c.lost && c.b === undefined && s?.c.find((o) => o.k === c.k); return q && q.b === undefined ? q : c; });
   const aim = me?.alive && s.now >= 0 ? handAim(me) : null;
 
-  if (play.kill) hud.alert('kill', play.kill.over ? 'Target destroyed · V to return' : 'Kill shot · V to skip', 'ok');
+  if (play.chase?.last.fa && !play.kill) hud.alert('chase', `Your ${play.chase.last.ak === 2 ? 'jet' : play.chase.last.ak ? 'helicopter' : 'radar plane'} was shot down · E back to your submarine`, 'bad');
+  else if (play.kill) hud.alert('kill', play.kill.over ? 'Target destroyed · V to return' : 'Kill shot · V to skip', 'ok');
   else if (play.chase) hud.alert('chase', `Watching your ${play.chase.mine ? 'mine' : play.chase.missile ? (play.chase.last.k ? 'Tomahawk' : play.chase.last.hy ? `hypersonic missile, Mach ${((play.chase.last.v ?? 0) / HYPER.sound).toFixed(1)}` : 'missile') : play.chase.air ? (play.chase.last.ak === 2 ? 'jet' : play.chase.last.ak ? 'helicopter' : 'radar plane') : play.chase.anti ? (s?.sa.some((q) => q.i === play.chase.id) || play.chase.sam ? ((play.chase.sam = true), 'surface-to-air missile') : 'anti-missile missile') : play.chase.last.nd ? 'Needle' : play.chase.last.nk ? 'nuclear torpedo' : 'torpedo'} · V ${nextWeapon() ? 'for the next one · E back to your submarine' : 'to return'}`, 'ok');
   else if (riding?.q) {
     hud.alert('scan', `SeaScan as a submarine · ${THROTTLES[play.dthr ?? riding.thr].name} · ${Math.round(riding.v / KNOT)} kn · ${Math.round(-riding.y)} m deep${Math.abs(riding.oy - riding.y) > 3 ? `, going to ${Math.round(-riding.oy)} m` : ''} · battery ${riding.bat} s`, 'ok');
