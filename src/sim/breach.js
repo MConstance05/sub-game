@@ -21,7 +21,7 @@ export function breach(s, dt) {
     const sp = Math.sin(s.pitch), cp = Math.cos(s.pitch); const back = s.vy < 0 || s.leap < 0 ? 1 : 0.15; const f0 = s.leap > 0 ? LIGHT : 1; let lift = 0, turn = 0, wet = 0, wetTurn = 0;
     for (const { s: at, r, area } of SLICES) {
       const u = under(-(s.y + sp * at), r); if (u <= 0) continue; const arm = at - MIDDLE, share = (area * u) / FLOATS, w = s.vy * cp - s.v * sp + s.tip * arm; // w: how fast this slice moves across the hull's own line
-      const f = share * (G * f0 - (DRAG * Math.abs(w) + (w < 0 ? 1.7 : 1) * HOLD) * w); lift += f; turn += f * arm; wet += share; wetTurn += share * arm * arm;
+      const f = share * (G * f0 - (DRAG * Math.abs(w) + (w < 0 ? 2.6 : 1) * HOLD) * w); lift += f; turn += f * arm; wet += share; wetTurn += share * arm * arm;
     }
     s.vy += ((lift - G) / (1 + WITH * wet)) * q; s.tip += ((turn * cp) / (TURNS + WITH * wetTurn)) * q; s.tip -= (RIGHT * s.pitch + CALM * s.tip) * Math.min(1, wet) * back * q; s.y += s.vy * q; s.pitch = Math.max(-0.5, Math.min(0.6, s.pitch + s.tip * q));
   }

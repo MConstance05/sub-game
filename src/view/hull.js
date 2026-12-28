@@ -70,9 +70,9 @@ const WETTED = /* glsl */ `
           bool sail = vHull.y > 6.04 && vHull.z > -23.6 && vHull.z < -9.0; float down = sail ? 13.0 - vHull.y : abs(atan(vHull.x, vHull.y)) * 5.6, along = vHull.z + (vHull.x > 0.0 ? 57.0 : 0.0), flat_ = sail ? 0.0 : smoothstep(4.6, 5.8, vHull.y);
           vec2 at = vec2(along, down); float broad = texture2D(uNoise, at / 21.0).r, close = texture2D(uNoise, at / 6.3 + 0.4).g; wetGrain = texture2D(uNoise, at / 3.1).b;
           damp = smoothstep(-0.06, 0.30, wet.r - (broad * 0.55 + close * 0.30 + wetGrain * 0.15) * 0.86 + 0.06) * smoothstep(0.0, 0.05, wet.r);
-          float bend = (broad - 0.5) * 0.16, run = down / 26.0 - uTime * 0.10, r1 = texture2D(uNoise, vec2(along / 5.0 + bend, run)).g, r2 = texture2D(uNoise, vec2(along / 1.7 + bend * 2.0, run * 2.3 + 0.3)).b, streams = r1 * 0.55 + r2 * 0.45;
-          float thin = smoothstep(0.80 - 0.30 * wet.g, 0.96 - 0.24 * wet.g, streams) * smoothstep(0.03, 0.35, wet.g) * mix(1.0, 0.35, flat_) * 0.34;
-          float sheet = smoothstep(0.05, 0.85, wet.b), low = sail ? 0.45 : smoothstep(1.5, 8.5, down), much = sheet * mix(0.42, 1.0, low), white = smoothstep(0.94 - 0.80 * much, 1.10 - 0.52 * much, r1 * 0.44 + r2 * 0.34 + broad * 0.22) * smoothstep(0.0, 0.25, much) * mix(0.62, 0.95, low); film = max(thin, white) * smoothstep(-1.2, 0.0, vSeaPos.y - uSeaAt); // none of it below the sea
+          float bend = (broad - 0.5) * 0.16, run = down / 26.0 - uTime * 0.10, r1 = texture2D(uNoise, vec2(along / 7.3 + bend * 2.6, run)).g, r2 = texture2D(uNoise, vec2(along / 1.7 + bend * 2.0, run * 2.3 + 0.3)).b, streams = r1 * 0.55 + r2 * 0.45;
+          float thin = smoothstep(0.66 - 0.30 * wet.g, 1.02 - 0.24 * wet.g, streams) * smoothstep(0.03, 0.35, wet.g) * smoothstep(0.30, 0.62, broad * 0.6 + close * 0.4) * mix(1.0, 0.35, flat_) * 0.34;
+          float sheet = smoothstep(0.05, 0.85, wet.b), low = sail ? 0.45 : smoothstep(1.5, 8.5, down), much = sheet * mix(sail ? 0.42 : 0.26, 1.0, low), white = smoothstep(0.84 - 0.84 * much, 1.22 - 0.50 * much, r1 * 0.44 + r2 * 0.34 + broad * 0.22) * smoothstep(0.0, 0.25, much) * mix(0.22, 0.86, low); film = max(thin, white) * smoothstep(-1.2, 0.0, vSeaPos.y - uSeaAt); // none of it below the sea
           diffuseColor.rgb *= mix(1.0, 0.44, damp); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.71, 0.75) * (0.34 + 1.05 * streams), film); }
         }`;
 // Under water, as far down as daylight goes: the net of light that the waves throw on whatever looks up, and a soft glow from above on all of its back
