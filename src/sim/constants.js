@@ -399,6 +399,7 @@ export const HELI = {
 };
 // A player at the stick of it. Speeds in m/s, heights in metres
 export const PILOT = {
+  decoy: 320, // while its captain is at the stick, a submarine drops a decoy at a torpedo that homes on it and is this near. Later, a decoy works less often
   ahead: 78, astern: 22, aside: 28, turn: 1.5, climb: 12, sink: 10, floor: 9, ceiling: 160, over: 48, // over: how high it stays above a ship
   aim: 0.7, // Hellfires leave towards a target this near to straight ahead
   dip: { speed: 6, high: 40 }, drop: { every: 2, far: 500, high: 90 }, // the sonar goes down, and a torpedo is let go, no higher than this

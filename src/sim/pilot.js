@@ -8,6 +8,15 @@ const P = PILOT, num = (v) => (Number.isFinite(v) ? clamp(v, -1, 1) : 0);
 const ownHeli = (g, id) => g.aircraft.find((q) => q.owner === id && q.kind === 'heli' && q.state !== 'fall' && !q.dead);
 export const flownBy = (g, id) => g.aircraft.find((q) => q.owner === id && q.pilot && !q.dead) ?? null;
 
+// Nobody is at the helm of a boat whose captain flies, so its crew launches the decoys: at a torpedo that homes on it, that is near enough and not
+// behind rock. Every decoy has one chance at every torpedo, so another only follows once this torpedo has let the last one go by
+export function mindBoat(g, s) {
+  if (s.captain || s.decoyCd > 0 || s.decoyUp <= 0 || s.decoys <= 0 || !g.allowed('decoy') || !flownBy(g, s.id)) return;
+  const untried = (t) => g.decoys.some((d) => d.owner === s.id && !d.spent && d.life > 0 && !t.fooledBy.has(d.id));
+  if (!g.torpedoes.some((t) => t.target === s.id && !t.dead && !t.decoy && Math.hypot(t.x - s.x, t.y - s.y, t.z - s.z) < P.decoy && !g.terrain.lineBlocked(t.x, t.y, t.z, s.x, s.y, s.z) && !untried(t))) return;
+  g.dropDecoy(s); g.emit({ e: 'crewDecoy', n: Number.isFinite(s.decoys) ? s.decoys : -1 }, [s.id]);
+}
+
 export function pilotAction(g, s, m) {
   if (m.a === 'fly') { if (m.on) takeStick(g, s); else { const q = flownBy(g, s.id); if (q) leaveStick(g, q); } return true; }
   const q = ['flyDip', 'flyDrop', 'flyDart'].includes(m.a) ? flownBy(g, s.id) : undefined; if (q === undefined) return false;
