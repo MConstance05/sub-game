@@ -26,6 +26,7 @@ import { fleetHtml, fleetSet } from './ui/fleet.js';
 import { crewHtml, goHtml } from './ui/lobby.js';
 import { worthWatching, MAX_WATCHERS } from './sim/spectate.js';
 import { createWatch, WATCHKEYS } from './watch.js';
+import { createEyes, createTeller, lookOf } from './eyes.js';
 import { drawWatch } from './ui/watchmarks.js';
 import { remembered, hosting, forget, isUsual, orders, SETUPS, setupOf, WATCHED, packing } from './ui/remember.js';
 import { Interpolator, DELAY } from './net/interp.js';
@@ -63,7 +64,7 @@ let stage, hud, flight, jetBooms, watch; // watch: the camera of whoever only wa
 let session = null;
 let lobby = null; // latest lobby message
 let round = null; // latest round message while playing
-let meId = null;
+let selfId = null, meId = null; // who you are, and whose submarine is drawn as your own: another's while you look through their eyes as a spectator (eyes.js)
 let result = null; // last match result, shown in the lobby
 let status = null;
 let paused = false;
@@ -362,7 +363,7 @@ function pauseScreen() {
       <label class="check"><input type="checkbox" id="autosam" ${settings.autoSam ? 'checked' : ''}>Fire surface-to-air missiles automatically</label>${round?.watched ? '</div>' : ''}
       <label>Graphics<select id="qual">${['low', 'medium', 'high'].map((q) => `<option ${q === settings.quality ? 'selected' : ''} value="${q}">${q[0].toUpperCase() + q.slice(1)}</option>`).join('')}</select></label>
     </div>
-    ${GUIDE_BUTTON}${watch.on ? controlsHtml(WATCHKEYS) : ''}${round?.watched ? '' : controlsHtml() + TIPS}
+    ${GUIDE_BUTTON}${watch.on || eyes.id ? controlsHtml(WATCHKEYS) : ''}${round?.watched ? '' : controlsHtml() + TIPS}
     ${session?.isHost && !session.alone && round?.practice ? '<button class="wide" id="end">End the match and go back to the room</button>' : ''}
     <button class="quiet" id="leave">${session?.isHost && !session.alone && !round?.practice ? 'Leave and end the match for everyone' : 'Leave'}</button>
   </main>`, 'over');
@@ -380,7 +381,7 @@ function resume() { paused = false; show(''); sound.start(); lockPointer(); }
 function lockPointer(again = true) { const p = view.requestPointerLock?.(); p?.catch?.(() => { if (again) setTimeout(() => { if (playing() && !cursorFree && !document.pointerLockElement) lockPointer(false); }, 1300); }); }
 
 function leavePlay() {
-  round = null; paused = false; watch?.stop();
+  closeEyes(); round = null; paused = false; watch?.stop();
   hudEl.hidden = true;
   hud?.clearOverlay();
   rideDrone(false); if (hud?.bigMap) hud.toggleMap();
@@ -399,7 +400,7 @@ function boundless(me) {
 function onMessage(m) {
   switch (m.t) {
     case 'joined':
-      meId = m.id;
+      closeEyes(); selfId = meId = m.id;
       if (!session.isHost) sessionStorage.setItem('seat', JSON.stringify({ code: m.code, token: m.token }));
       if (m.code) history.replaceState(null, '', session.isHost ? location.pathname : `?room=${m.code}`);
       break;
@@ -411,12 +412,16 @@ function onMessage(m) {
       if (round) refreshRoster();
       break;
     case 'round': startRound(m); break;
+    case 'eyes': turning = m; break; // the snapshot that comes next is what they see
+    case 'look': eyes.told(m); break;
+    case 'shown': session.shown = m.on ? createTeller((o) => session.send(o)) : null; break;
     case 'watching': if (round) hud.note(`${esc(m.name)} is watching the match`, 'feed', 9000); break;
     case 's':
       if (!round) break;
+      if (turning) { const to = turning.id; turning = null; seeAs(to, m); }
       if (m.me) boundless(m.me); interp.push(m, performance.now() / 1000);
       if (play.fresh && m.me) { play.fresh = false; stage.view.side = 0; stage.view.yaw = m.me.h; play.thr = m.me.thr; }
-      if (!round.watched) { noteContacts(m); planFollow(m.now); }
+      if (!round.watched || eyes.id) noteContacts(m); if (!round.watched && !eyes.id) planFollow(m.now);
       break;
     case 'ev': if (round) onEvent(m.ev); break;
     case 'roundEnd': {
@@ -424,8 +429,8 @@ function onMessage(m) {
       round.players = [...seated(m.players), ...round.targets.map((t) => { if (!t.score) t.score = 0; if (t.id === m.winner) t.score++; return t; })];
       refreshRoster();
       const w = round.players.find((p) => p.id === m.winner), side = m.winner === 'players' || m.winner === 'bots'; round.botWins = m.botWins;
-      play.banner = { title: side ? (m.winner === 'bots' ? `The ${round.watched ? 'computer’s' : 'enemy'} submarines win the round` : round.watched ? 'The players win the round' : round.players.length - round.targets.length > 1 ? 'Your side wins the round' : 'You win the round') : !w ? 'Nobody wins the round' : w.id === meId ? 'You win the round' : `${w.name} wins the round`, text: m.reason === 'time' ? (m.winner ? 'Time ran out. The strongest hull takes it.' : 'Time ran out.') : m.final ? 'That decides the match.' : 'Next round starts shortly.', until: Infinity };
-      if (w?.id === meId || (m.winner === 'players' && !round.watched)) sound.good();
+      play.banner = { title: side ? (m.winner === 'bots' ? `The ${round.watched ? 'computer’s' : 'enemy'} submarines win the round` : round.watched ? 'The players win the round' : round.players.length - round.targets.length > 1 ? 'Your side wins the round' : 'You win the round') : !w ? 'Nobody wins the round' : w.id === selfId ? 'You win the round' : `${w.name} wins the round`, text: m.reason === 'time' ? (m.winner ? 'Time ran out. The strongest hull takes it.' : 'Time ran out.') : m.final ? 'That decides the match.' : 'Next round starts shortly.', until: Infinity };
+      if (w?.id === selfId || (m.winner === 'players' && !round.watched)) sound.good();
       break;
     }
     case 'matchEnd':
@@ -441,7 +446,7 @@ function onMessage(m) {
 // The match is on another map than the last one
 function useMap(map, layout) { if (terrain.use(map, layout)) { stage.newMap(); hud.newMap(); berth(); } }
 function startRound(m) {
-  guide.close();
+  guide.close(); closeEyes();
   const first = !round; soon.length = 0; drawn = -1e9;
   rideDrone(false); if (hud.bigMap) hud.toggleMap();
   round = { ...m, players: [...seated(m.players), ...m.targets], watched: m.players.some((p) => p.id === meId && p.watch) };
@@ -456,8 +461,8 @@ function startRound(m) {
   refreshRoster();
   if (first) { show(''); paused = false; if (!document.pointerLockElement) lockPointer(); }
 }
-const refreshRoster = () => hud.setRoster(round.practice && !round.watched ? [] : [...((lobby?.players && seated(lobby.players))?.map((p) => ({ ...p, ...round.players.find((q) => q.id === p.id), online: p.online })) ?? round.players.filter((p) => !round.targets.includes(p))), ...round.targets.map((t) => ({ ...t, online: true, ...(!round.ffa && !round.practice && { score: round.botWins ?? 0 }) }))], meId, round.practice ? 0 : round.wins, play.sunk);
-const who = (id) => { if (String(id).startsWith('carrier')) return '<b style="color:#c3ccd2">The aircraft carrier</b>'; if (String(id).startsWith(WARSHIP.id)) return '<b style="color:#c3ccd2">The destroyer</b>'; const p = round.players.find((q) => q.id === id); return p ? `<b style="color:${p.color}">${id === meId ? 'You' : esc(p.name)}</b>` : 'Someone'; };
+const refreshRoster = () => hud.setRoster(round.practice && !round.watched ? [] : [...((lobby?.players && seated(lobby.players))?.map((p) => ({ ...p, ...round.players.find((q) => q.id === p.id), online: p.online })) ?? round.players.filter((p) => !round.targets.includes(p))), ...round.targets.map((t) => ({ ...t, online: true, ...(!round.ffa && !round.practice && { score: round.botWins ?? 0 }) }))], selfId, round.practice ? 0 : round.wins, play.sunk);
+const who = (id) => { if (String(id).startsWith('carrier')) return '<b style="color:#c3ccd2">The aircraft carrier</b>'; if (String(id).startsWith(WARSHIP.id)) return '<b style="color:#c3ccd2">The destroyer</b>'; const p = round.players.find((q) => q.id === id); return p ? `<b style="color:${p.color}">${id === selfId ? 'You' : esc(p.name)}</b>` : 'Someone'; };
 
 // Players on one side against the computer's submarines
 const allied = (id) => id !== meId && !round.ffa && round.targets.length > 0 && round.players.some((p) => p.id === id) && !round.targets.some((t) => t.id === id);
@@ -609,7 +614,7 @@ for (const k of ['good', 'denied', 'contact', 'alarm', 'report', 'click', 'blowF
 function onEvent(e) {
   if (e.due > drawn && !document.hidden) { soon.push(e); return; }
   if (e.hy && e.due === undefined && (e.e === 'boom' || e.e === 'splash')) { const then = round; setTimeout(() => { if (round === then) onEvent({ ...e, hy: 0 }); }, DELAY * 1000); return; } // everything that flies is drawn a moment late, and in that moment a hypersonic goes more than a hundred metres
-  if (!round.watched) { happen(e); return; }
+  if (!round.watched || eyes.id) { happen(e); return; }
   hushed = hud.hush = true; try { happen(e.e === 'ping' ? { ...e, e: 'pinged' } : e); } finally { hushed = hud.hush = false; }
   watch.tell(e, who);
 }
@@ -808,9 +813,9 @@ function happen(e) {
         stage.implode(key, wreck);
         sound.implode(sound.at(e.x, e.y, e.z));
       } else { stage.wreck(key, wreck); sound.breakup(sound.at(e.x, e.y, e.z)); }
-      hud.note(e.by ? `${who(e.by)} sank ${e.id === meId ? '<b>you</b>' : who(e.id)}` : `${who(e.id)} ${e.id === meId ? 'were' : 'was'} lost to ${CAUSES[e.k] ?? 'the sea'}`, 'feed', 10000);
+      hud.note(e.by ? `${who(e.by)} sank ${e.id === selfId ? '<b>you</b>' : who(e.id)}` : `${who(e.id)} ${e.id === selfId ? 'were' : 'was'} lost to ${CAUSES[e.k] ?? 'the sea'}`, 'feed', 10000);
       if (e.by === meId) hud.note('Submarine sunk', 'ribbons', 6000, 'good big');
-      if (e.id === meId) { rideDrone(false); play.chase = null; play.dead = performance.now(); play.banner = { title: e.crushed ? 'The sea crushed your hull' : 'You were sunk', text: round.practice ? 'You get a new submarine in a moment.' : round.roam ? 'You can fly around freely until the round ends.' : 'Watching the rest of the round. Left and right arrows change player.', until: performance.now() + 6000 }; }
+      if (e.id === meId) { rideDrone(false); play.chase = null; play.dead = performance.now(); play.banner = eyes.id ? { title: `${esc(round.players.find((p) => p.id === eyes.id)?.name)} was sunk`, text: 'Back to the free camera in a moment.', until: performance.now() + 5000 } : { title: e.crushed ? 'The sea crushed your hull' : 'You were sunk', text: round.practice ? 'You get a new submarine in a moment.' : round.roam ? 'You can fly around freely until the round ends.' : 'Watching the rest of the round. Left and right arrows change player.', until: performance.now() + 6000 }; }
       refreshRoster();
       break;
     }
@@ -831,6 +836,28 @@ function droneKey() {
   const me = interp.latest?.me;
   if (!me?.alive || interp.latest.now < 0) return;
   if (ownDrone()) { rideDrone(!play.scan); sound.click(); } else if (me.xcd > 0) refuse(`Next SeaScan ready in ${Math.ceil(me.xcd)} s`); else act('scan');
+}
+
+// ---- a player's view, for spectators (eyes.js) ----
+let eyes = { id: null }, turning = null; // turning: the host has changed whose view it sends
+const see = (id, by) => session?.send({ t: 'view', id, ...(by && { by }) });
+// From this snapshot on you see what player `to` sees, or with null everything again from the free camera, where you left it
+function seeAs(to, s) {
+  const mine = round.watched ? null : selfId, was = eyes.id ?? mine, now = to ?? mine, v = stage.view; if ((eyes.id ?? null) === to) return;
+  if (hud.bigMap) hud.toggleMap(); if (!eyes.id) watch.hold();
+  soon.length = 0; interp.reset(); stage.asOwn(was, now); stage.fly = null; hud.flyer(null); hud.jetRow(null); v.aim = false; v.zoom = v.side = 0;
+  Object.assign(play, { lock: null, suggest: null, chase: null, kill: null, scan: null, fly: null, fell: null, contacts: new Map(), lines: new Map(), names: new Map(), heardAt: new Map(s.c.map((c) => [c.k, s.now])), skipped: 0, spy: 0, ready: 9, dthr: null, doors: null, linked: false, deepest: undefined, banner: null, fresh: !!to });
+  hud.clearNotes(); hud.alerts?.clear(); eyes.open(to); meId = now ?? selfId; document.body.classList.toggle('through', !!to);
+  if (to) Object.assign(v, { pitch: -0.16, dist: 135 }); else watch.resume();
+}
+// The match or the round is over, or you are somebody else now
+function closeEyes() { turning = null; if (!eyes.id) return; eyes.open(null); meId = selfId; watch.resume(); document.body.classList.remove('through'); play.scan = play.fly = play.chase = play.kill = null; stage.fly = null; hud.flyer(null); hud.jetRow(null); }
+const EYEKEYS = {
+  Tab: () => { sound.click(); see(null); }, ArrowLeft: () => { sound.click(); see(eyes.id, -1); }, ArrowRight: () => { sound.click(); see(eyes.id, 1); }, KeyM: () => { KEYS.KeyM(); sound.click(); }, KeyO: toggleDeck,
+  KeyE: () => { if (hud.bigMap) EYEKEYS.KeyM(); else EYEKEYS.Tab(); }, KeyP: () => { if (!eyes.look) switchSide(); },
+};
+function eyeKey(code) {
+  if (EYEKEYS[code]) EYEKEYS[code](); else if (/^(Digit|Key|Space|Shift[SCD]|Arrow)/.test(code) && code !== 'KeyG') { hud.r.ribbons.querySelector('.said')?.remove(); hud.note('You are only watching. <kbd>Tab</kbd> for the free camera', 'ribbons', 2500, 'said'); }
 }
 
 // ---- flying the helicopter yourself (fly.js) ----
@@ -866,7 +893,7 @@ function barred(code) {
   refuse(`${code === 'Digit1' || code === 'Tab' ? 'Torpedoes' : code === 'KeyR' ? 'Aircraft' : WEAPONS.find(([k]) => k === need[0])[1]} ${/s$/.test(WEAPONS.find(([k]) => k === need[0])[1]) || code === 'KeyR' ? 'are' : 'is'} switched off in this match`); return true;
 }
 const HOLDS = ['canisters', 'anti-air missiles', 'missile defence', 'close-in gun'], POD = ['Canister launcher', 'Anti-air launcher', 'Missile defence', 'Close-in gun']; // what the launcher holds, and what it is called then, in the order of PODS
-const act = (a, extra) => session?.send({ t: 'act', a, ...extra });
+const act = (a, extra) => eyes.id ? undefined : session?.send({ t: 'act', a, ...extra });
 const refuse = (text) => { sound.denied(); hud.note(text, 'ribbons', 2500, 'bad'); };
 
 // With no target locked: where to point so that a torpedo fired by hand meets the best detected enemy
@@ -922,7 +949,7 @@ function fireTorpedo() {
   if (!play.watched) hud.note(LOADS[me.ld] === 'needle' ? 'Press V to ride along with your Needle' : 'Press V to ride along with your torpedo and steer it', 'feed', 6000);
 }
 // Near the surface with Tomahawks in the tubes, the right button raises the view and puts a ring on the sea where the next one will hit
-const seaAiming = (me) => play.fly ? false : me?.alive && playing() && buttons & 2 && !hud.bigMap && LOADS[me.ld] === 'tomahawk' && !play.scan && !play.chase && !play.kill && (-me.y <= TOMAHAWK.awash || (canSwitchSide(me) && stage.camera.position.y > 0));
+const seaAiming = (me) => eyes.id ? eyes.look?.a : play.fly ? false : me?.alive && playing() && buttons & 2 && !hud.bigMap && LOADS[me.ld] === 'tomahawk' && !play.scan && !play.chase && !play.kill && (-me.y <= TOMAHAWK.awash || (canSwitchSide(me) && stage.camera.position.y > 0));
 function seaTarget(me) {
   const p = stage.seaPoint(me);
   const why = p.land ? 'Land is in the way' : p.d < TOMAHAWK.minRange ? 'Too close' : null; return { ...p, bad: why };
@@ -1228,6 +1255,7 @@ function watchNext(by) {
 const mayRoam = () => { const me = interp.latest?.me; return !!round && !round.watched && round.roam && !round.practice && !!me && !me.alive; };
 const roam = () => { if (!watch.on && mayRoam()) { rideDrone(false); watch.start(survivors(interp.latest)[0]?.k); hud.clearNotes(); } return watch.on; };
 const rank = (q) => (q.l ? 2 : q.ak !== undefined ? 1 : 0);
+const rideWith = (q) => { play.chase = { id: q.i, last: q, at: performance.now(), missile: q.f !== undefined, anti: q.w !== undefined, air: q.ak !== undefined, rank: rank(q), mine: !!q.l, look: q.l ? null : q.ak !== undefined ? { yaw: -0.29, pitch: -0.23, dist: 1 } : { yaw: 0, pitch: 0, dist: 1 } }; };
 const nextWeapon = () => { const l = ownWeapons(); if (!play.chase) return l[0]; const k = l.findIndex((q) => q.i === play.chase.id); return k < 0 ? l.find((q) => rank(q) > play.chase.rank || (rank(q) === play.chase.rank && q.i < play.chase.id)) : l[k + 1]; };
 
 // At periscope depth the view can be from above the water or below it, whichever side the boat is on
@@ -1278,7 +1306,7 @@ const KEYS = {
     // Newest first, then the next older one, then back to the submarine
     const mine = nextWeapon();
     if (!mine) { if (play.chase) play.chase = null; else refuse('You have no weapon to watch'); return; }
-    play.chase = { id: mine.i, last: mine, at: performance.now(), missile: mine.f !== undefined, anti: mine.w !== undefined, air: mine.ak !== undefined, rank: rank(mine), mine: !!mine.l, look: mine.l ? null : mine.ak !== undefined ? { yaw: -0.29, pitch: -0.23, dist: 1 } : { yaw: 0, pitch: 0, dist: 1 } };
+    rideWith(mine);
     if (mine.l) stage.view.pitch = -0.12; play.watched = true;
   },
   ArrowLeft: () => watchNext(-1), ArrowRight: () => watchNext(1),
@@ -1290,7 +1318,7 @@ const KEYS = {
   },
   KeyM: () => hud.toggleMap(ownDrone() ?? interp.latest?.me),
 };
-const playing = () => round && !paused, looking = () => !!(play.kill || play.chase || play.scan || hud.bigMap);
+const playing = () => round && !paused, looking = () => !!(hud.bigMap || (!eyes.id && (play.kill || play.chase || play.scan)));
 // Escape closes what is open: the map with whatever is being aimed on it, or else the camera you are watching. False when there was nothing
 let escaped = -1e9;
 function closeView() {
@@ -1326,6 +1354,7 @@ window.addEventListener('keydown', (e) => {
 });
 // What a key does, or a click on the button that shows it
 function press(code) {
+  if (eyes.id) { eyeKey(code); return; }
   if (watch.on || (!/^Shift/.test(code) && roam())) { watch.press(code); return; }
   if (flight.key(code)) return;
   if (hud.strike === 'jet' && /^Digit[1-5]$/.test(code) && !flight.jet.own()) { pickLoad(JETLOADS[code[5] - 1]); return; }
@@ -1340,7 +1369,8 @@ function freeCursor(on) {
 }
 const BUTTONS = { flytorp: 'Digit1', flydart: 'Digit2', flydip: 'KeyF', flyback: 'KeyB', torpedo: 'Digit1', missile: 'Digit2', hyper: 'ShiftDigit2', decoy: 'Digit3', scan: 'Digit4', mine: 'Digit5', anti: 'Digit6', rockets: 'Digit7', icbm: 'Digit8', deep: 'Digit9', ping: 'KeyF', array: 'KeyH', quiet: 'KeyQ', blow: 'ShiftSpace', plunge: 'ShiftC', buoy: 'KeyR', plane: 'Digit0', heli: 'KeyJ', sam: 'KeyK', jet: 'KeyU', jetmain: 'Digit2', jetheat: 'KeyQ', jetflare: 'KeyF', jetjam: 'KeyE', jetback: 'KeyU' };
 function clickScreen(e) {
-  const card = watch.on && e.target.closest?.('.player'); if (card) { watch.follow(card.dataset.id); return; }
+  const card = (watch.on || eyes.id) && e.target.closest?.('.player'); if (card) { if (eyes.id) see(card.dataset.id); else watch.follow(card.dataset.id); return; }
+  if (eyes.id && e.target !== hud.r.map) return;
   const slot = e.target.closest?.('.slot'), speed = e.target.closest?.('.telegraph span');
   if (e.target === hud.r.map) { if (hud.bigMap) { hud.placePointer(e.clientX, e.clientY); clickMap(e); } else if (e.button === 0) press('KeyM'); return; }
   if (e.button !== 0) return;
@@ -1376,7 +1406,7 @@ document.addEventListener('pointerlockchange', () => {
 let buttons = 0;
 // A click on the large map, at the pointer
 function clickMap(e) {
-  if (watch.on) { watch.clickMap(e); return; }
+  if (eyes.id) return; if (watch.on) { watch.clickMap(e); return; }
   if (!interp.latest?.me?.alive) return;
   if (e.button === 2) { if (helm()) { if (hud.strike === 'plan') planUndo(); else guideTorpedo(); } return; }
   if (e.button !== 0) return;
@@ -1389,7 +1419,7 @@ window.addEventListener('mousedown', (e) => {
   if (cursorFree) { e.preventDefault(); clickScreen(e); return; }
   if (!document.pointerLockElement) { if (goBack) { goBack = false; if (!document.fullscreenElement) wholeScreen().catch(() => {}); } lockPointer(); return; }
   if (hud.bigMap && (watch.on || interp.latest?.me?.alive) && e.button !== 1) { clickMap(e); return; }
-  if (e.button === 1) { e.preventDefault(); return; }
+  if (e.button === 1) { e.preventDefault(); return; } if (eyes.id) return;
   if (watch.on || roam()) { if (e.button === 0) watch.pick(); return; }
   if (e.button === 0 && play.fly && !play.kill) { flight.drop(); return; }
   if (e.button === 0) { if (interp.latest?.me?.alive) { if (!barred('Digit1')) fireTorpedo(); } else watchNext(1); }
@@ -1401,12 +1431,12 @@ window.addEventListener('mousemove', (e) => {
   if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return; // some browsers report a jump on lock
   if (hud.bigMap && (watch.on || interp.latest?.me?.alive)) { hud[e.buttons & 4 ? 'dragMap' : 'pointMap'](e.movementX * settings.sensitivity, e.movementY * settings.sensitivity); return; }
   const v = stage.view, k = 0.0021 * settings.sensitivity * (1 - v.zoom * 0.68);
-  if (watch.on) { watch.turn(e.movementX * k, e.movementY * k); return; }
+  if (watch.on) { watch.turn(e.movementX * k, e.movementY * k); return; } if (eyes.look) return; // their own mouse turns it
   const l = (play.kill ?? play.chase)?.look; if (l) { l.yaw = wrapAngle(l.yaw + e.movementX * k); l.pitch = clamp(l.pitch - e.movementY * k, -1.45, 1.2); return; } // round whatever you are watching
   v.yaw = wrapAngle(v.yaw + e.movementX * k);
   v.pitch = clamp(v.pitch - e.movementY * k, -1.35, 0.9);
 });
-window.addEventListener('wheel', (e) => { if (!playing()) return; if (hud.bigMap) { hud.zoomMap(e.deltaY * (e.deltaMode === 1 ? 33 : 1)); return; } if (watch.on) { watch.wheel(e.deltaY * (e.deltaMode === 1 ? 33 : 1)); return; } const l = (play.kill ?? play.chase)?.look; if (l) { l.dist = clamp(l.dist * Math.exp(e.deltaY * 0.0009), 0.6, 4); return; } stage.view.dist = clamp(stage.view.dist * Math.exp(e.deltaY * 0.0009), 75, 330); }, { passive: true });
+window.addEventListener('wheel', (e) => { if (!playing()) return; if (hud.bigMap) { hud.zoomMap(e.deltaY * (e.deltaMode === 1 ? 33 : 1)); return; } if (watch.on) { watch.wheel(e.deltaY * (e.deltaMode === 1 ? 33 : 1)); return; } if (eyes.look) return; const l = (play.kill ?? play.chase)?.look; if (l) { l.dist = clamp(l.dist * Math.exp(e.deltaY * 0.0009), 0.6, 4); return; } stage.view.dist = clamp(stage.view.dist * Math.exp(e.deltaY * 0.0009), 75, 330); }, { passive: true });
 window.addEventListener('resize', () => { stage.resize(); hud.resize(); });
 window.addEventListener('beforeunload', (e) => { if (cursorFree || (session?.isHost && !session.alone && lobby?.players.length > 1)) e.preventDefault(); }); // with Ctrl held, W would close the game
 window.addEventListener('pagehide', () => { if (session?.isHost) session.close(); });
@@ -1529,16 +1559,17 @@ function watchFrame(dt, t, s) {
 function gameFrame(dt, t) {
   const s = interp.sample(t / 1000), me = s?.me; if (s) { drawn = s.now; ripe(); }
   jetBooms(s, stage.camera.position);
+  if (eyes.id) { playFrame(dt, t, s, me); keepUp(dt); return; }
   if (watch.on && me?.alive) watch.stop(); else if (!watch.on && t - play.dead > 6000) roam();
   if (watch.on) { watchFrame(dt, t, s); keepUp(dt); return; }
   playFrame(dt, t, s, me); keepUp(dt);
 }
 function playFrame(dt, t, s, me) {
   const pilot = flight.update(s); // your helicopter, while you are at its stick
-  if (playing()) sendHelm();
-  const v = stage.view;
+  const v = stage.view, seen = !!eyes.id, short = (text) => (seen ? text.replace(/ · (V|E|4|B|W S|N) .*$/, '') : text); // the keys in it are the player's
+  if (seen) eyes.follow(s, dt, pilot); else if (playing()) sendHelm();
   v.aim = !!seaAiming(me);
-  v.zoom += ((playing() && buttons & 2 && !hud.bigMap ? 1 : 0) - v.zoom) * Math.min(1, dt * 12);
+  v.zoom += (((eyes.look ? eyes.zoom : playing() && buttons & 2) && !hud.bigMap ? 1 : 0) - v.zoom) * Math.min(1, dt * 12);
 
   let watching = null;
   if (me?.alive) play.watch = null;
@@ -1550,7 +1581,7 @@ function playFrame(dt, t, s, me) {
   if (at) target.set(at.x, at.y, at.z);
   if (pilot) target.set(pilot.x, pilot.y, pilot.z);
   // Kill cam: ride with a torpedo that is about to sink its target, live. A miss or a decoy ends it.
-  const shot = me?.alive && [...s.tp, ...s.ml].find((q) => q.o && q.ks && q.i !== play.skipped);
+  const shot = me?.alive && (!eyes.look || eyes.look.k) && [...s.tp, ...s.ml].find((q) => q.o && q.ks && q.i !== play.skipped);
   if (shot && (!play.kill || play.kill.id === shot.i || play.kill.over)) play.kill = { look: play.kill?.id === shot.i ? play.kill.look : (play.chase?.id === shot.i && play.chase.look) || { yaw: 0, pitch: 0, dist: 1 }, id: shot.i, target: shot.ks, last: shot, at: t, missile: shot.f !== undefined, prey: play.kill?.id === shot.i ? play.kill.prey : null, preyH: play.kill?.id === shot.i ? play.kill.preyH : undefined };
   else if (play.kill) {
     if (play.sunk.has(play.kill.target)) { if (!play.kill.over) Object.assign(play.kill, { over: true, at: t }); if (t - play.kill.at > 8000) play.kill = null; } else if (t - play.kill.at > 250) play.kill = null;
@@ -1574,19 +1605,19 @@ function playFrame(dt, t, s, me) {
   const contacts = [...play.contacts.values()].map((c) => { if (c.ship) { const o = s?.tr?.find((e) => `f${e.i}` === c.k); return o ? { ...c, x: o.x, y: o.y - 6, z: o.z } : c; } const q = !c.lost && c.b === undefined && s?.c.find((o) => o.k === c.k); return q && q.b === undefined ? q : c; });
   const aim = me?.alive && s.now >= 0 ? handAim(me) : null;
 
-  if (play.chase?.last.fa && !play.kill) hud.alert('chase', `Your ${play.chase.last.ak === 2 ? 'jet' : play.chase.last.ak ? 'helicopter' : 'radar plane'} was shot down · E back to your submarine`, 'bad');
-  else if (play.kill) hud.alert('kill', play.kill.over ? 'Target destroyed · V to return' : 'Kill shot · V to skip', 'ok');
-  else if (play.chase) hud.alert('chase', `Watching your ${play.chase.mine ? 'mine' : play.chase.missile ? (play.chase.last.k ? 'Tomahawk' : play.chase.last.hy ? `hypersonic missile, Mach ${((play.chase.last.v ?? 0) / HYPER.sound).toFixed(1)}` : 'missile') : play.chase.air ? (play.chase.last.ak === 2 ? 'jet' : play.chase.last.ak ? 'helicopter' : 'radar plane') : play.chase.anti ? (s?.sa.some((q) => q.i === play.chase.id) || play.chase.sam ? ((play.chase.sam = true), 'surface-to-air missile') : 'anti-missile missile') : play.chase.last.nd ? 'Needle' : play.chase.last.nk ? 'nuclear torpedo' : 'torpedo'} · V ${nextWeapon() ? 'for the next one · E back to your submarine' : 'to return'}`, 'ok');
+  if (play.chase?.last.fa && !play.kill) hud.alert('chase', short(`Your ${play.chase.last.ak === 2 ? 'jet' : play.chase.last.ak ? 'helicopter' : 'radar plane'} was shot down · E back to your submarine`), 'bad');
+  else if (play.kill) hud.alert('kill', short(play.kill.over ? 'Target destroyed · V to return' : 'Kill shot · V to skip'), 'ok');
+  else if (play.chase) hud.alert('chase', short(`Watching your ${play.chase.mine ? 'mine' : play.chase.missile ? (play.chase.last.k ? 'Tomahawk' : play.chase.last.hy ? `hypersonic missile, Mach ${((play.chase.last.v ?? 0) / HYPER.sound).toFixed(1)}` : 'missile') : play.chase.air ? (play.chase.last.ak === 2 ? 'jet' : play.chase.last.ak ? 'helicopter' : 'radar plane') : play.chase.anti ? (s?.sa.some((q) => q.i === play.chase.id) || play.chase.sam ? ((play.chase.sam = true), 'surface-to-air missile') : 'anti-missile missile') : play.chase.last.nd ? 'Needle' : play.chase.last.nk ? 'nuclear torpedo' : 'torpedo'} · V ${nextWeapon() ? 'for the next one · E back to your submarine' : 'to return'}`), 'ok');
   else if (riding?.q) {
     hud.alert('scan', `SeaScan as a submarine · ${THROTTLES[play.dthr ?? riding.thr].name} · ${Math.round(riding.v / KNOT)} kn · ${Math.round(-riding.y)} m deep${Math.abs(riding.oy - riding.y) > 3 ? `, going to ${Math.round(-riding.oy)} m` : ''} · battery ${riding.bat} s`, 'ok');
-    hud.alert('sail', `W S speed · A D steer · Space C rise, dive · N noise off · 4 or E leave it`, 'ok');
-  } else if (riding) hud.alert('scan', riding.f < 1 ? 'SeaScan launching' : `SeaScan · battery ${riding.bat} s · N ${riding.q ? 'stops the fake noise' : 'fake submarine noise'} · 4 or E leave on watch`, 'ok');
+    if (!seen) hud.alert('sail', `W S speed · A D steer · Space C rise, dive · N noise off · 4 or E leave it`, 'ok');
+  } else if (riding) hud.alert('scan', short(riding.f < 1 ? 'SeaScan launching' : `SeaScan · battery ${riding.bat} s · N ${riding.q ? 'stops the fake noise' : 'fake submarine noise'} · 4 or E leave on watch`), 'ok');
   // Aircraft of yours can fly on, but only talk to you through your mast or a buoy
   const flying = me?.alive && s.ac.some((q) => q.o && !q.fa); if (flying && play.linked && !me.lk) hud.note('Lost contact with your aircraft<small>' + (me.bw ? 'Your buoy is still on its way up' : 'Rise to ' + SUB.periscopeDepth + ' m or release a buoy with R') + '</small>', 'ribbons', 5000, 'bad'); play.linked = flying && !!me.lk;
   // An enemy drone comes into view
   const spy = me?.alive && s.sd.find((d) => !d.o); if (spy && spy.i !== play.spy) hud.note('Enemy SeaScan spotted', 'feed', 6000, 'warn'); if (spy) play.spy = spy.i;
   if (status) hud.alert('net', esc(status));
-  if (playing() && !document.pointerLockElement && !cursorFree) hud.alert('click', 'Click to take the helm', 'ok');
+  if (playing() && !document.pointerLockElement && !cursorFree && !eyes.look) hud.alert('click', seen ? 'Click to look around' : 'Click to take the helm', 'ok');
   // The missile that will reach you first
   const incoming = me?.alive && s.now > 0 ? s.ml.filter((q) => q.in !== undefined).sort((a, b) => a.in - b.in)[0] : null;
   if (me?.alive && s.now > 0) {
@@ -1604,7 +1635,7 @@ function playFrame(dt, t, s, me) {
     if (incoming) {
       const left = incoming.in, far = Math.hypot(incoming.x - me.x, incoming.y - me.y, incoming.z - me.z), b = bearingTo(me.x, me.z, incoming.x, incoming.z), side = wrapAngle(b - v.yaw);
       const where = Math.abs(side) < 0.6 ? 'ahead' : Math.abs(side) > 2.5 ? 'behind you' : side > 0 ? 'to your right' : 'to your left';
-      const todo = !incoming.hy && !incoming.k && -me.y >= MISSILE.deepest ? ' · you are too deep for it' : me.an <= 0 || incoming.f === 4 ? '' : -me.y > ANTI.depth ? ` · rise to ${ANTI.depth} m to shoot it down` : settings.auto ? ' · auto fire is on' : far > ANTI.range ? ' · not in range yet' : s.an.some((q) => q.o) || me.acd > 0 ? '' : ' · press 6';
+      const todo = !incoming.hy && !incoming.k && -me.y >= MISSILE.deepest ? ' · you are too deep for it' : me.an <= 0 || incoming.f === 4 ? '' : -me.y > ANTI.depth ? ` · rise to ${ANTI.depth} m to shoot it down` : (seen ? eyes.auto : settings.auto) ? ' · auto fire is on' : far > ANTI.range ? ' · not in range yet' : s.an.some((q) => q.o) || me.acd > 0 ? '' : ' · press 6';
       hud.alert('missile', `Incoming ${incoming.hy ? 'hypersonic missile' : 'missile'} ${where}, bearing ${String(Math.round((b * 180) / Math.PI + 360) % 360).padStart(3, '0')} · ${Math.max(0, Math.ceil(left))} s${incoming.hy && incoming.f !== 4 ? ' · turn and dive now' : todo}`, 'danger');
       if (t > (play.pips ?? 0)) { play.pips = t + clamp(left * 170, 640, 1500); sound.incoming(); }
     }
@@ -1641,7 +1672,7 @@ function playFrame(dt, t, s, me) {
     if (me.fl > 0 && me.rt === 0) hud.alert('flood', me.qo || me.qp > 0 ? 'Flooding. Repairs wait until silent running ends · Q' : me.rcd > 0 ? `Flooding. Damage control is ready in ${Math.ceil(me.rcd)} s` : 'Flooding', 'danger');
     if (me.rt > 0) hud.alert('dc', me.qo ? 'Damage control waits until silent running ends' : 'Damage control at work', me.qo ? 'warn' : 'ok');
     if (me.qo) hud.alert('quiet', me.qp < 1 ? 'Going silent' : `Running silent${-me.y > QUIET.unseen ? ' · satellites miss you' : ''} · no reloading or repairs · Q ends it`, 'ok');
-    if (wired()) hud.alert('wire', `W S up, down · A D turn · ${wired().wr} m of wire left`, 'ok');
+    if (wired()) hud.alert('wire', `${seen ? '' : 'W S up, down · A D turn · '}${wired().wr} m of wire left`, 'ok');
     if (me.ws > 0.2) hud.alert('strain', 'Guidance wire about to snap. Slow down and steady up', 'warn');
     if (me.ao || me.ar > 0) hud.alert('array', me.ar >= 1 ? 'Towed array out · H reels it in' : me.ao ? 'Towed array going out' : 'Reeling in · H cuts it loose', 'ok');
     if (me.cav && me.thr >= 4) hud.alert('cav', 'Propeller is cavitating. Very loud. Slow down or go deeper.');
@@ -1653,9 +1684,10 @@ function playFrame(dt, t, s, me) {
   if (s && s.now < 0) hud.alert('count', `<strong>${Math.ceil(-s.now)}</strong>Get ready`, 'banner');
 
   const own = me?.alive && s.by.find((q) => q.o); const knots = (v) => `${Math.round(v / KNOT)} knots`; if (own?.st) hud.alert('cable', `Too fast for the buoy's cable. Slow down to ${knots(own.ta ? BUOY.drag : BUOY.fastest)}`); else if (own?.ta) hud.alert('cable', own.dg ? `Dragging the buoy. Stay below ${knots(BUOY.drag)}` : `The buoy's cable is all out. Go no faster than ${knots(BUOY.drag)}`, 'ok'); else if (own?.cl <= 150 && Math.abs(me.v) > BUOY.drag) hud.alert('cable', `Buoy cable: ${own.cl} m left. Slow down to ${knots(BUOY.drag)} to drag it along`);
-  hud.viewHint(canSwitchSide(me) && s.now > 0 ? `<kbd>P</kbd> View ${stage.side > 0 ? 'below' : 'above'} water` : '');
+  hud.viewHint(!eyes.look && canSwitchSide(me) && s.now > 0 ? `<kbd>P</kbd> View ${stage.side > 0 ? 'below' : 'above'} water` : '');
   const air = s && { buoy: s.by.find((q) => q.o), plane: s.ac.find((q) => q.o && !q.ak && !q.fa), heli: s.ac.find((q) => q.o && q.ak === 1 && !q.fa), jet: s.ac.find((q) => q.o && q.ak === 2 && !q.fa), enemyAir: s.ac.some((q) => !q.o && !q.fa && me && Math.hypot(q.x - me.x, q.z - me.z) < SAM.range) };
-  hud.autoSam = settings.autoSam; { const c = play.contacts.get(play.lock); hud.lockAt = c && (c.b === undefined ? c : c.fix); } hud.update({ me, air: air ?? undefined, drone, now: s?.now ?? -1, round: round.n, practice: round.practice, custom: round.custom && !session?.alone, limit: limitOf(round), sweeps: round.sweeps, ffa: round.ffa, hint: play.fly ? '' : hintText(s), terrain, auto: settings.auto, incoming });
+  hud.autoSam = seen ? eyes.autoSam : settings.autoSam; { const c = play.contacts.get(play.lock); hud.lockAt = c && (c.b === undefined ? c : c.fix); } hud.update({ me, air: air ?? undefined, drone, now: s?.now ?? -1, round: round.n, practice: round.practice, custom: round.custom && !session?.alone, limit: limitOf(round), sweeps: round.sweeps, ffa: round.ffa, hint: play.fly || seen ? '' : hintText(s), terrain, auto: seen ? eyes.auto : settings.auto, incoming });
+  if (seen) { const p = round.players.find((q) => q.id === eyes.id); eyes.words(esc(p?.name ?? ''), p?.color ?? '#fff', me?.alive !== false, round.targets.some((q) => q.id === eyes.id)); } else session?.shown?.(lookOf(v, play, { zoom: playing() && buttons & 2 && !hud.bigMap, map: hud.bigMap, auto: settings.auto, autoSam: settings.autoSam }), t);
   hud.adding = play.keys.has('ShiftLeft') || play.keys.has('ShiftRight');
   hud.drawMap({ lock: play.lock, me, contacts, state: s, yaw: v.yaw, players: round.players, meId, survey: stage.survey.layer, riding: riding ?? pilot, lines: play.lines, names: play.names });
   hud.drawFall({ me, contacts, state: s, yaw: v.yaw });
@@ -1698,12 +1730,13 @@ try {
   stage.onIgnite = (m) => { if (!m.b) sound.rocket(sound.at(m.x, 0, m.z)); };
   hud = new Hud(hudEl, $('#overlay'), terrain);
   const stick = { act, refuse, sound, stage, hud, play, interp, helm, leaveOthers() { rideDrone(false); play.chase = null; }, trigger: () => playing() && !cursorFree && !!document.pointerLockElement && !!(buttons & 1) };
-  watch = createWatch({ stage, hud, sound, play, settings, save, getRound: () => round });
+  watch = createWatch({ stage, hud, sound, play, settings, save, getRound: () => round, see });
+  eyes = createEyes({ stage, hud, play, rideDrone, rideWith, own: ownWeapons });
   shows = createShowcase(stage, terrain); guide = createGuide({ shows, SHOWN, busy: () => !!round });
   flight = eitherFlight(createFlight(stick), createJetFlight(stick));
   stage.setQuality(settings.quality);
   const bench = /^#bench/.test(location.hash);
-  if (import.meta.env.DEV || import.meta.env.VITE_DEBUG || bench) window.game = { onMessage, playAs(s) { session = s; }, stage, hud, interp, play, frame, sendHelm, THREE, sound, sub: createSubmarine, dart: createDart, tails: { createTorpedo, createMissile, createBooster, createDrone, createMine }, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent, shows, guide, watch };
+  if (import.meta.env.DEV || import.meta.env.VITE_DEBUG || bench) window.game = { onMessage, playAs(s) { session = s; }, stage, hud, interp, play, frame, sendHelm, THREE, sound, sub: createSubmarine, dart: createDart, tails: { createTorpedo, createMissile, createBooster, createDrone, createMine }, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent, shows, guide, watch, get eyes() { return eyes; } };
   // The model viewer of the developers (src/dev), in builds made for that only: in the public one this is never true, and nothing of it is in there
   if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG) && location.hash.startsWith('#inspect')) { loading.done(); await (await import('./dev/inspect.js')).start(window.game); } else {
   // Have the graphics card get everything ready before the menu opens, so that nothing stutters there or in play

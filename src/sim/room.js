@@ -9,7 +9,7 @@ import { cleanMix } from './hyper.js';
 import { cleanPod } from './skypod.js';
 import { USUAL, cleanMap } from './maps.js';
 import { RANDOM, cleanLayout, pickLayout } from './layouts.js';
-import { MAX_WATCHERS, forWatchers, worthWatching } from './spectate.js';
+import { MAX_WATCHERS, forWatchers, worthWatching, cleanLook, LINGER } from './spectate.js';
 import { Slimmer } from '../net/slim.js';
 
 const terrain = buildTerrain();
@@ -50,7 +50,7 @@ export class Room {
       clearTimeout(p.dropTimer);
       const old = p.conn;
       p.conn = conn; p.ready = false;
-      if (old && old !== conn) { old.player = null; old.close(); }
+      this.lookThrough(p, null); if (old && old !== conn) { old.player = null; old.close(); }
     } else {
       const watch = this.phase !== 'lobby' || this.seats.length >= MAX_PLAYERS; // no submarine left for them, but they can watch
       if (watch && this.watchers.length >= MAX_WATCHERS) return this.phase === 'lobby' ? 'That room is full.' : 'That match has already started, and it has all the spectators it can take. You can join when it ends.';
@@ -65,12 +65,13 @@ export class Room {
     this.send(p, { t: 'joined', code: this.code, id: p.id, token: p.token });
     this.sendLobby();
     if (this.phase === 'playing') this.send(p, this.roundMessage());
+    if (this.seenBy(p.id).length) this.send(p, { t: 'shown', on: true });
     return null;
   }
 
   disconnected(p, conn) {
     if (p.conn !== conn) return;
-    p.conn = null; p.ready = false;
+    p.conn = null; p.ready = false; this.lookThrough(p, null);
     if (this.phase === 'lobby') p.dropTimer = setTimeout(() => this.remove(p), 10_000);
     else p.dropTimer = setTimeout(() => this.remove(p), RECONNECT_GRACE);
     const g = this.game;
@@ -82,7 +83,7 @@ export class Room {
     clearTimeout(p.dropTimer);
     const i = this.players.indexOf(p);
     if (i < 0) return;
-    this.players.splice(i, 1);
+    this.players.splice(i, 1); if (p.eyes) this.shown(p.eyes);
     this.game?.scuttle(p.id);
     if (p.conn) { p.conn.player = null; p.conn.room = null; }
     if (this.players.length === 0) { this.stop(); this.onEmpty(this); return; }
@@ -118,6 +119,8 @@ export class Room {
     switch (m.t) {
       case 'in': if (!p.watch) this.game?.input(p.id, m); break;
       case 'act': if (!p.watch) this.game?.action(p.id, m); break;
+      case 'look': if (!p.watch) { const to = this.seenBy(p.id); if (to.length) { p.look = cleanLook(m); for (const q of to) if (!q.conn?.busy) this.send(q, { t: 'look', id: p.id, ...p.look }); } } break;
+      case 'view': this.see(p, typeof m.id === 'string' ? m.id : null, Math.sign(m.by) || 0); break;
       case 'watch': // take a submarine, or only watch. Never during a match: nobody may see everything and then play on
         if (this.phase !== 'lobby' || !!m.on === !!p.watch || (m.on ? this.watchers.length >= MAX_WATCHERS : this.seats.length >= MAX_PLAYERS)) break;
         p.color = m.on ? null : this.freeColor(); p.watch = !!m.on; p.ready = false; this.sendLobby(); break;
@@ -145,6 +148,25 @@ export class Room {
       default:
     }
   }
+
+  // ---- through a player's eyes ----
+  seenBy(id) { return this.players.filter((q) => q.eyes === id); }
+  // May they look at whatever they like? Spectators may, and players who are out for the rest of the round, if the host lets those fly about
+  mayLook(p) { return !!p.watch || (this.roam && !this.practice && this.game?.subs.get(p.id)?.alive === false); }
+  // From the next snapshot on somebody sees what player `id` does, or everything again (null). by: 1 or -1 for the one after or before that player instead
+  see(p, id, by = 0) {
+    if (!this.game || !this.mayLook(p)) return;
+    if (id && by) { const all = [...this.game.subs.values()], k = all.findIndex((s) => s.id === id), n = all.length; id = null; for (let i = 1; i <= n && !id; i++) { const s = all[(k + by * i + n * 2) % n]; if (s.alive) id = s.id; } }
+    if (id && !this.game.subs.get(id)?.alive) return;
+    this.lookThrough(p, id);
+  }
+  lookThrough(p, id) {
+    const was = p.eyes ?? null; if (was === id) return; p.eyes = id; p.linger = 0; if (p.conn) p.conn.slim = new Slimmer(); // the next snapshot is a whole one
+    this.send(p, { t: 'eyes', id }); if (was) this.shown(was); if (!id) return;
+    const q = this.players.find((o) => o.id === id); if (!q) return; if (q.look) this.send(p, { t: 'look', id, ...q.look }); this.shown(id);
+  }
+  // A player's computer tells where they look only while somebody looks through their eyes
+  shown(id) { const q = this.players.find((o) => o.id === id), on = this.seenBy(id).length > 0; if (!q || !!q.shown === on) return; q.shown = on; if (!on) q.look = null; this.send(q, { t: 'shown', on }); }
 
   startMatch(ffa = false, war = true) {
     const r = this.rules, n = this.seats.length, alone = n < 2; this.custom = !!r;
@@ -180,6 +202,7 @@ export class Room {
     if (!this.seats.length) this.ffa = true; // the last player has left, and somebody still watches
     this.game = new Game({ players: this.seats, terrain, practice: this.practice, ffa: this.ffa, traffic: true, war: this.war, targets: this.bots, limited: this.rules ? this.rules.limited && !this.rules.full : this.limited, limit: WORLD.minutes * 60, off: standardOff(this.bombs), fleet: { ...FLEET.usual, count: this.carrier ? 1 : 0 }, ...(this.custom && { limit: limitOf(this.rules), sweeps: this.rules.sweeps, loadout: this.rules.full ? this.rules.loadout : null, off: this.rules.off, orbital: this.rules.orbital, cargo: this.rules.cargo, fleet: this.rules.fleet }) });
     this.broadcast(this.roundMessage());
+    for (const p of this.players) if (p.eyes) { const id = p.eyes; this.lookThrough(p, null); this.see(p, id); } // and on through the same eyes
   }
 
   step(dt) {
@@ -189,8 +212,9 @@ export class Room {
         const k = this.players.find((p) => p.id === ev.by);
         if (k) k.kills++;
       }
-      for (const p of this.players) if (!to || to.has(p.id) || (p.watch && forWatchers(ev))) this.send(p, { t: 'ev', ev });
+      for (const p of this.players) if (!to || to.has(p.eyes ?? p.id) || (p.watch && !p.eyes && forWatchers(ev))) this.send(p, { t: 'ev', ev });
     }
+    for (const p of this.players) if (p.eyes) { const s = this.game.subs.get(p.eyes); if (s?.alive) p.linger = 0; else if (!s || (p.linger = (p.linger ?? 0) + dt) > LINGER) this.lookThrough(p, null); }
     if (!this.game.over) return;
     if (!this.pause) {
       this.pause = ROUND.endPause;
@@ -216,13 +240,16 @@ export class Room {
     // A slow connection skips snapshots instead of building a backlog. All spectators see the same, so that is worked out once, and packed once for all who had the last one
     let whole = null; const packed = new Map();
     for (const p of this.players) {
-      if (!p.conn || p.conn.busy) continue; const slim = p.conn.slim, had = slim.had;
+      if (!p.conn || p.conn.busy) continue;
+      if (p.eyes && !this.mayLook(p)) this.lookThrough(p, null); // back in a submarine of their own
+      const slim = p.conn.slim, had = slim.had; if (p.eyes) { this.send(p, slim.pack(this.game.snapshotFor(p.eyes))); continue; }
       if (!p.watch) { if (this.game.subs.has(p.id)) this.send(p, slim.pack(this.game.snapshotFor(p.id))); continue; } // without a submarine of its own a snapshot would show everything
       whole ??= this.game.snapshotFor(null); if (packed.has(had)) slim.had = whole; else packed.set(had, slim.pack(whole)); this.send(p, packed.get(had));
     }
   }
 
   endMatch(winner) {
+    for (const p of this.players) this.lookThrough(p, null);
     this.stop();
     this.broadcast({ t: 'matchEnd', winner, practice: this.practice, custom: this.custom, players: this.roster(), targets: this.bots.map(({ id, name, color }) => ({ id, name, color, score: this.botScore.get(id) ?? 0 })) });
     this.phase = 'lobby';

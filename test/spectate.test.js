@@ -75,3 +75,44 @@ test('when the last player leaves a match with enemies, whoever watches sees the
   const l = room(t, 2); l.people[0].say({ t: 'rules', rules: START }); l.people[1].say({ t: 'watch', on: true }); assert.ok(l.start()); l.people[0].say({ t: 'leave' }); l.run(25);
   assert.equal(l.r.phase, 'playing'); assert.equal(l.r.round, 2); assert.equal(l.r.game.ffa, true); assert.equal(l.r.game.over, null);
 });
+
+// ---- through a player's eyes ----
+const four = (t) => { const l = room(t, 4); l.people[2].say({ t: 'watch', on: true }); l.people[3].say({ t: 'watch', on: true }); assert.ok(l.start()); l.run(6); return l; };
+const plain = (o) => JSON.parse(JSON.stringify(o)), whole = (q) => { const f = new Filler(); let s; for (const m of q.got) { if (m.t === 'eyes') s = null; if (m.t === 's') s = f.fill(m); } return s; };
+test('through a player’s eyes a spectator is sent what that player is, and nothing more', (t) => {
+  const l = four(t), [a, b, w, other] = l.people; w.say({ t: 'view', id: a.p.id }); assert.equal(w.last('eyes').id, a.p.id);
+  for (let i = 0; i < 5; i++) { l.run(0.3); l.r.sendSnapshots(); } assert.deepEqual(plain(whole(w)), plain(whole(a))); assert.ok(!JSON.stringify(whole(w)).includes('"ow"')); assert.deepEqual(subs(whole(w)), []);
+  assert.equal(subs(whole(other)).length, 2, 'the other spectator still sees everything');
+  w.say({ t: 'view', id: a.p.id, by: 1 }); l.r.sendSnapshots(); assert.equal(w.last('eyes').id, b.p.id); assert.deepEqual(plain(whole(w).me), plain(whole(b).me));
+  w.say({ t: 'view', id: b.p.id, by: 1 }); assert.equal(w.last('eyes').id, a.p.id, 'and round again');
+  w.say({ t: 'view', id: null }); l.r.sendSnapshots(); assert.equal(whole(w).me, undefined); assert.deepEqual(plain(whole(w)), plain(whole(other)));
+});
+test('and hears what that player is told, no more', (t) => {
+  const l = four(t), [a, b, w] = l.people, g = l.r.game; w.say({ t: 'view', id: a.p.id }); const from = w.got.length, was = a.got.length;
+  g.emit({ e: 'homing' }, [a.p.id]); g.emit({ e: 'homing', other: 1 }, [b.p.id]); g.emit({ e: 'launch', own: b.p.id, x: 0, z: 0 }, [b.p.id]); l.run(0.1);
+  const told = (q, n) => q.got.slice(n).filter((m) => m.t === 'ev'); assert.deepEqual(told(w, from), told(a, was)); assert.equal(told(w, from).filter((m) => m.ev.e === 'homing').length, 1); assert.ok(!told(w, from).some((m) => m.ev.e === 'launch'));
+});
+test('nobody who still plays can look through another’s eyes', (t) => {
+  const l = four(t), [a, b] = l.people; a.say({ t: 'view', id: b.p.id }); assert.equal(a.last('eyes'), undefined); l.r.sendSnapshots(); assert.equal(whole(a).me.x, Math.round(l.r.game.subs.get(a.p.id).x * 100) / 100);
+  a.say({ t: 'look', y: 1 }); assert.equal(b.last('look'), undefined);
+});
+test('somebody who is out may, if the host lets them fly about, and is back in their own submarine for the next round', (t) => {
+  for (const roam of [true, false]) {
+    const l = room(t, 3); l.people[0].say({ t: 'roam', on: roam }); assert.ok(l.start()); l.run(6); const [a, b, c] = l.people, s = l.r.game.subs.get(a.p.id); a.say({ t: 'view', id: b.p.id }); assert.equal(a.last('eyes'), undefined);
+    l.r.game.strike(s, 999, b.p.id, 'torpedo', 2, { x: s.x, y: s.y, z: s.z }); assert.equal(s.alive, false); a.say({ t: 'view', id: b.p.id }); assert.equal(a.last('eyes')?.id, roam ? b.p.id : undefined); if (!roam) continue;
+    l.r.nextRound(); assert.equal(a.last('eyes').id, null); l.r.sendSnapshots(); assert.equal(whole(a).me.alive, true); assert.equal(b.last('shown').on, false); assert.ok(c.p);
+  }
+});
+test('when the player is sunk the spectator stays with the wreck for a moment, then has the free camera again', (t) => {
+  const l = room(t, 4), w = l.people[3]; w.say({ t: 'watch', on: true }); assert.ok(l.start()); l.run(6); const a = l.people[0], s = l.r.game.subs.get(a.p.id); w.say({ t: 'view', id: a.p.id });
+  l.r.game.strike(s, 999, null, 'torpedo', 2, { x: s.x, y: s.y, z: s.z }); l.run(3); assert.equal(w.last('eyes').id, a.p.id); l.run(3); assert.equal(w.last('eyes').id, null); w.say({ t: 'view', id: a.p.id }); assert.equal(w.last('eyes').id, null, 'there is nothing to look through');
+});
+test('a player tells where they look only while somebody looks through their eyes, and only spectators of theirs hear it', (t) => {
+  const l = four(t), [a, b, w, other] = l.people; a.say({ t: 'look', y: 1 }); assert.equal(a.last('shown'), undefined); w.say({ t: 'view', id: a.p.id }); assert.equal(a.last('shown').on, true);
+  a.say({ t: 'look', y: 1, p: 'x', d: 1e9, l: 'x'.repeat(99), w: [7, 0, 1, 1, 1], junk: '<b>' }); const m = w.last('look'); assert.deepEqual([m.id, m.y, m.p, m.d, m.l.length, m.junk, m.w[0]], [a.p.id, 1, 0, 2000, 24, undefined, 7]);
+  assert.equal(other.last('look'), undefined); assert.equal(b.last('look'), undefined); other.say({ t: 'view', id: a.p.id }); assert.equal(other.last('look').y, 1, 'somebody who comes later knows at once');
+  w.say({ t: 'view', id: null }); assert.equal(a.last('shown').on, true); l.r.disconnected(other.p, other.c); assert.equal(a.last('shown').on, false);
+});
+test('a spectator goes on through the same eyes in the next round', (t) => {
+  const l = four(t), [a, , w] = l.people; w.say({ t: 'view', id: a.p.id }); l.r.nextRound(); assert.equal(w.last('eyes').id, a.p.id); assert.ok(w.got.findLastIndex((m) => m.t === 'eyes') > w.got.findLastIndex((m) => m.t === 'round')); l.run(1); l.r.sendSnapshots(); assert.deepEqual(plain(whole(w).me), plain(whole(a).me));
+});
