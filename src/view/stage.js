@@ -27,6 +27,7 @@ import { drawSeaLight, bendSun } from './sealight.js';
 import { createSonar } from './sonar.js';
 import { createDrone } from './drone.js';
 import { flyCamera } from './flycam.js';
+import { drawDoorGun } from './doorgun.js';
 import { createPlane, createHeli, createBuoy, createLightTorpedo } from './aircraft.js';
 import { createShip, createContainer } from './traffic.js';
 import { createWhale, loadWhales, wetWhale, blow, crash, follow } from './whales.js';
@@ -641,7 +642,7 @@ export class Stage {
   // A radar plane or a helicopter. The rotor wash whitens the sea under a low one, and one that is hit trails fire
   drawAircraft(q, dt, seen) {
     const o = this.place('A' + q.i, q.ak ? createHeli : createPlane, q, seen), fx = this.effects, j = (k) => (Math.random() - 0.5) * k; o.visible = this.camera.position.y > -20 || q.y < 60; onShip(this, o, q);
-    o.userData.animate(dt, q.cb ?? 0, q.y, !!q.fa, q.tl, q.hl, this.camera.position.distanceTo(o.position), q.rp ?? 1);
+    o.userData.animate(dt, q.cb ?? 0, q.y, !!q.fa, q.tl, q.hl, this.camera.position.distanceTo(o.position), q.rp ?? 1); if (q.ak && !q.fa) drawDoorGun(this, q, o, dt);
     if (q.fa) { for (let n = dt * 70; Math.random() < n; n--) { const s = q.ak ? 0.6 : 1.3; fx.emit('soot', q.x + j(3), q.y + j(2), q.z + j(3), j(3), 2, j(3), (2 + Math.random() * 2) * s, 5 + Math.random() * 3, 2.4, 0.8); if (Math.random() < 0.6) fx.emit('fire', q.x + j(3), q.y + 1, q.z + j(3), Math.sin(q.h) * q.v * 0.8 + j(3), j(3) - 4, -Math.cos(q.h) * q.v * 0.8 + j(3), (1.4 + Math.random() * 2) * s, 0.5, 1.3, 0.95); } return; }
     if (q.hu) for (let n = dt * (q.hu === 2 ? 34 : 12); Math.random() < n; n--) fx.emit(q.hu === 2 ? 'soot' : 'smoke', q.x + j(1), q.y + 1.6, q.z + j(1), j(2), 1.5, j(2), 0.8 + Math.random(), 2.5 + Math.random() * 2, 2.2, 0.5); // shot up
     if (!q.ak) { if (this.camera.position.y > 0) for (let n = dt * 30; Math.random() < n; n--) for (const e of o.userData.trails ?? []) { const w = (this.tmp17 ??= new THREE.Vector3()).copy(e).applyMatrix4(o.matrixWorld); fx.emit('mist', w.x, w.y, w.z, j(1), j(1), j(1), 0.7, 5, 1.2, 0.08); } return; }
@@ -675,7 +676,7 @@ export class Stage {
     this.bursts = this.bursts.filter((s) => {
       const a = this.objects.get('A' + s.i), b = this.objects.get('A' + s.j); if (!a?.userData.shoot || !b) return false;
       this.tracers.fire('door', a.userData.shoot(b.position, (this.tmp16 ??= new THREE.Vector3())), b.position, { dt: this.step ?? 0.016, hold: s.hold });
-      s.t += this.step ?? 0.016; return s.t < 1.1;
+      a.userData.busy = this.time + 0.1; s.t += this.step ?? 0.016; return s.t < 1.1;
     });
   }
   jetHit(e) { jetHit(this, e); }
@@ -884,6 +885,7 @@ export class Stage {
     this.rocket.intensity = this.rocketOn ? 1500 * this.rocketOn * (0.8 + Math.random() * 0.4) : 0;
     if (this.rocketOn) { const p = this.rocket.position; shine(p.x, p.y, p.z, 0xffa860, 60, 5 * this.rocketOn * (0.8 + Math.random() * 0.4), true); } this.rocketOn = 0;
     if (this.plain) this.camera.position.copy(this.plain); // where the view was before it was turned, which is what these views go on from
+    { const near = this.door && this.fly && !this.show && !this.kill && !this.scan ? 0.3 : 1; if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); } } // the gun you stand behind is closer than anything else ever is
     if (this.show) this.show(dt); // the guide has a camera of its own
     else if (this.kill) this.killCamera(dt, this.kill);
     else if (this.scan) this.droneCamera(dt, this.scan, state.me);

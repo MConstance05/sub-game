@@ -1,5 +1,6 @@
 // At the stick of your own helicopter: what the keys do, where its weapons are aimed, and what is drawn over the view. The host
 // decides whether you have it (`me.fy`), so losing the link, running out of time or joining again needs nothing special here.
+import { createDoor } from './doorfly.js';
 import { HELI, PILOT, KNOT, clamp, wrapAngle, bearingTo } from './sim/constants.js';
 
 const THROUGH = ['Digit3', 'Digit6', 'Digit0', 'KeyK', 'KeyR', 'KeyT', 'KeyX', 'KeyM', 'KeyZ', 'KeyO', 'KeyJ', 'ShiftSpace', 'ShiftC']; // these still go to your boat
@@ -9,11 +10,12 @@ export const WHY = {
   idle: ['Your helicopter\'s crew has taken over', 'Nobody was flying it', ''],
 };
 
-export function createFlight({ act, refuse, sound, stage, hud, play, interp, helm, leaveOthers }) {
+export function createFlight({ act, refuse, sound, stage, hud, play, interp, helm, leaveOthers, trigger }) {
   let left = -1e4; const v = stage.view, mineOn = () => !!play.fly && !play.fly.jet; // a jet you fly has its own (jetfly.js)
   const mine = (s = interp.latest) => (s?.me?.alive && s.me.fy ? s.ac.find((q) => q.i === s.me.fy && q.ak === 1) ?? null : null);
+  const door = createDoor({ sound, stage, hud, play, interp, trigger, mine }); // Q: at one of its door guns
   function enter(q) { leaveOthers(); play.fly = { yaw: v.yaw, pitch: v.pitch, dist: v.dist }; play.keys.clear(); Object.assign(v, { yaw: q.h, pitch: -0.22, dist: 130 }); if (hud.bigMap) hud.toggleMap(); }
-  function leave() { if (!mineOn()) return; const q = interp.latest?.ac.find((o) => o.o && o.ak === 1 && o.fa); if (q) play.fell = q; Object.assign(v, play.fly); play.fly = null; play.keys.clear(); }
+  function leave() { if (!mineOn()) return; const q = interp.latest?.ac.find((o) => o.o && o.ak === 1 && o.fa); if (q) play.fell = q; const { yaw, pitch, dist } = play.fly; Object.assign(v, { yaw, pitch, dist }); play.fly = null; play.keys.clear(); }
   function back() { act('fly', { on: false }); left = performance.now(); leave(); sound.click(); }
   // The way the view points
   const ray = () => { const c = Math.cos(v.pitch); return [Math.sin(v.yaw) * c, Math.sin(v.pitch), -Math.cos(v.yaw) * c]; };
@@ -45,7 +47,7 @@ export function createFlight({ act, refuse, sound, stage, hud, play, interp, hel
     if (!s.me.fd) { if (Math.abs(q.v) > PILOT.dip.speed) return refuse('Hover first to lower the sonar'); if (q.y > PILOT.dip.high) return refuse(s.tr.some((o) => !o.lo && far(q, o) < 110) ? 'Fly clear of the ship first' : `Go below ${PILOT.dip.high} m to lower the sonar`); if (stage.terrain.heightAt(q.x, q.z) > -HELI.shallow) return refuse('The water here is too shallow for the sonar'); }
     act('flyDip'); sound.click();
   }
-  const KEYS = { KeyB: back, KeyE: back, Digit1: drop, Digit2: dart, KeyF: dip };
+  const KEYS = { KeyQ: () => door.toggle(), KeyB: back, KeyE: back, Digit1: drop, Digit2: dart, KeyF: dip };
   return {
     mine,
     // B: take it or leave it
@@ -64,24 +66,25 @@ export function createFlight({ act, refuse, sound, stage, hud, play, interp, hel
       if (THROUGH.includes(code)) return false;
       if (BUSY.includes(code)) refuse(`B takes you back to your submarine first`); return true;
     },
-    drop,
+    drop() { if (!door.at()) drop(); }, // a click. At a gun the button is its trigger
     stick() {
-      if (!mineOn()) return undefined; const k = play.keys, on = (a, b) => (k.has(a) || k.has(b) ? 1 : 0);
+      if (!mineOn()) return undefined; const k = play.keys, on = (a, b) => (k.has(a) || k.has(b) ? 1 : 0); if (door.at()) { const o = door.stick(k, on); if (o) return o; }
       return { f: on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), s: on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), u: on('Space') - on('KeyC'), h: Math.round(v.yaw * 100) / 100 };
     },
     // Each frame: goes in and out as the host says, and gives back the helicopter to look from
     update(s) {
       const has = !!mine(); if (has && !mineOn() && performance.now() - left > 1000) enter(mine()); else if (!has && mineOn()) leave();
-      const q = mineOn() && !play.kill ? mine(s) : null; stage.fly = q; hud.flyer(q, s?.me); return q;
+      const q = mineOn() && !play.kill ? mine(s) : null; stage.fly = q; door.look(q, s); hud.flyer(q, s?.me, door.at() && q); return q;
     },
     draw(g, s, q) {
       if (!q) return; const W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2, p = {}, o = q.hl > 0 ? surface(q, s) : null, at = q.tl > 0 ? spot(q, s) : null;
       const line = (path) => { for (const [w, c] of [[3.4, 'rgba(4,14,20,0.45)'], [1.5, null]]) { g.lineWidth = w; if (c) g.strokeStyle = c; path(!c); g.stroke(); } };
       const text = (t, x, y, col) => { g.font = `500 14px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,14,20,0.7)'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); };
-      line((top) => { if (top) g.strokeStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); for (const e of [-1, 1]) { g.moveTo(cx + e * 6, cy); g.lineTo(cx + e * 22, cy); g.moveTo(cx, cy + e * 6); g.lineTo(cx, cy + e * 14); } });
+      if (!door.at()) line((top) => { if (top) g.strokeStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); for (const e of [-1, 1]) { g.moveTo(cx + e * 6, cy); g.lineTo(cx + e * 22, cy); g.moveTo(cx, cy + e * 6); g.lineTo(cx, cy + e * 14); } });
       // Speed on the left, height on the right, and the time it has left above
       const t = Math.max(0, q.left), late = t < 20, big = (v, unit, x, side) => { g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,14,20,0.6)'; g.textAlign = side < 0 ? 'right' : 'left'; for (const [str, font, y, col] of [[v, `600 26px ${FONT}`, cy - 6, WHITE], [unit, `500 14px ${FONT}`, cy + 14, '#b9ccd3']]) { g.font = font; g.strokeText(str, x, y); g.fillStyle = col; g.fillText(str, x, y); } line((top) => { if (top) g.strokeStyle = 'rgba(127,227,196,0.85)'; g.beginPath(); g.moveTo(x - side * 4, cy - 24); g.lineTo(x - side * 10, cy - 24); g.lineTo(x - side * 10, cy + 24); g.lineTo(x - side * 4, cy + 24); }); };
-      big(Math.round(Math.abs(q.v) / KNOT), 'knots', cx - 130, -1); big(Math.round(q.y), 'm up', cx + 130, 1); text(`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} of fuel`, cx, cy - 34, late ? RED : '#b9ccd3');
+      big(Math.round(Math.abs(q.v) / KNOT), 'knots', cx - 130, -1); big(Math.round(q.y), 'm up', cx + 130, 1); text(`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} of fuel`, cx - (door.at() ? 156 : 0), cy + (door.at() ? 38 : -34), late ? RED : '#b9ccd3');
+      if (door.at()) { door.draw(g, s, q, cx, cy, line, text); return; }
       if (o) { stage.project(o.x, o.y, o.z, p); if (p.on) { const c = o.bad ? RED : ICE; line((top) => { if (top) g.strokeStyle = c; g.beginPath(); for (const x of [-1, 1]) for (const y of [-1, 1]) { g.moveTo(p.x + x * 20, p.y + y * 12); g.lineTo(p.x + x * 20, p.y + y * 18); g.lineTo(p.x + x * 14, p.y + y * 18); } }); text(o.bad ?? 'Hellfire ready', p.x, p.y + 32, c); } }
       else if (at && !at.bad && !q.cb) text(at.lock ? 'Torpedo at the submarine' : `Torpedo ${Math.round(at.d / 10) * 10} m`, cx, cy + 34, WHITE);
     },

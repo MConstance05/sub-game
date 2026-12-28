@@ -92,7 +92,7 @@ export class Sound {
   // ---- what you hear all the time ----
   // me: your boat. ship: the nearest detected submarine. fish: the nearest torpedo that is not yours.
   // chaser: how far off the nearest one homing on you is.
-  ambience({ on, speed = 0, cav = false, flood = 0, depth = 0, jet = null, ship = null, fish = null, chaser = null, drone = false, ride = false, quiet = 0, lure = null, whale = null, freighter = null, rotor = null, plane = null, fighter = null, cannon = null, warship = null }) {
+  ambience({ on, speed = 0, cav = false, flood = 0, depth = 0, jet = null, ship = null, fish = null, chaser = null, drone = false, ride = false, quiet = 0, lure = null, whale = null, freighter = null, rotor = null, plane = null, fighter = null, cannon = null, gunner = null, warship = null }) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const under = this.ear.under, now = this.ctx.currentTime, deep = clamp(depth / 320, 0, 1);
     this.bed('sea', { gain: under ? 0.34 + 0.16 * deep : 0.05, pitch: under ? 900 - 450 * deep : 380, rate: 1 - 0.18 * deep });
@@ -116,6 +116,7 @@ export class Sound {
     this.bed('airliner', plane ? { gain: plane.near ** 1.5 * (under ? 0.05 : 0.5), pan: plane.pan, pitch: under ? 200 : 350 + 2600 * plane.near ** 2, ease: 0.4 } : { gain: 0, ease: 0.6 });
     this.bed('fighter', fighter ? { gain: (fighter.own ? 0.3 : fighter.near ** 1.8 * 0.95) * (0.7 + 0.45 * fighter.burn) * (under ? 0.12 : 1), pan: fighter.own ? 0 : fighter.pan, pitch: under ? 260 : (fighter.own ? 1500 : 500 + 6500 * fighter.near ** 2) * (1 + 0.8 * fighter.burn), rate: 0.9 + 0.2 * fighter.burn, ease: fighter.own ? 0.3 : 0.12 } : { gain: 0, ease: 0.5 });
     this.bed('cannon6', cannon ? { gain: (cannon.own ? 0.62 : 0.9 * cannon.near ** 1.6) * (under ? 0.15 : 1), pan: cannon.own ? 0 : cannon.pan, pitch: under ? 300 : cannon.own ? 5200 : 700 + 8000 * cannon.near, ease: 0.02 } : { gain: 0, ease: 0.05 });
+    this.bed('minigun', gunner ? { gain: (gunner.own ? 0.6 : 0.75 * gunner.near ** 1.6) * (under ? 0.12 : 1), pan: gunner.own ? 0 : gunner.pan, pitch: under ? 300 : gunner.own ? 7000 : 700 + 8000 * gunner.near, ease: 0.02 } : { gain: 0, ease: 0.04 });
     this.other('fish', 'runner', fish && { ...fish, gain: fish.near ** 2 * 0.75, rate: fish.of?.nk ? 0.55 : 1, pitch: 350 + 3600 * fish.near ** 2 });
     this.bed('thruster', { gain: drone ? 0.13 : 0, pitch: 2400, ease: 0.7 });
     if (ride) this.other('ride', 'runner', { near: 1, pan: 0, gain: 0.3, rate: ride === 'slow' ? 0.55 : 1, pitch: 2600 }); else this.other('ride', 'runner', null);

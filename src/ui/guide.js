@@ -210,10 +210,10 @@ export const GUIDE = {
         facts: [['Reach', m(HELI.hellfire.range)], ['A hit takes', hull(HELI.hellfire.harm)], ['One helicopter has', HELI.hellfire.count]],
       }],
       ['doorgun', 'Door guns', {
-        is: 'How helicopters fight each other.',
-        does: `They open fire by themselves on an enemy helicopter within ${m(HELI.guns.range)}, and on a jet within ${m(JET.door.range)}.`,
-        counter: `Keep your aircraft out of reach. They do nothing to ships and submarines.`,
-        facts: [['Reach', m(HELI.guns.range)]],
+        is: 'How helicopters fight each other. You can fire them yourself.',
+        does: `They open fire by themselves on an enemy helicopter within ${m(HELI.guns.range)}, and on a jet within ${m(JET.door.range)}. While you fly the helicopter, Q puts you behind the one on your side. Aimed by hand it also hits mines just under the surface, buoys, and ships and submarines on the surface, though it can't sink them.`,
+        counter: `Keep your aircraft out of reach, or stay in front of the helicopter's nose, where neither gun can point. Under water you are safe.`,
+        facts: [['Reach by itself', m(HELI.guns.range)], ['Aimed by hand', m(HELI.manned.range)], ['Too hot after', `${HELI.manned.heat} seconds of fire`]],
       }],
       ['jetgun', 'Jet cannon', {
         is: 'For close fights in the air.',
