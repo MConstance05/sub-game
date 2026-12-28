@@ -40,7 +40,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('sub-game.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('sub-game.' + k, JSON.stringify(v)); } catch { /* private window */ } },
 };
-const settings = { name: '', volume: 0.7, quality: 'high', sensitivity: 1, war: true, carrier: false, bombs: true, jet: 'air', auto: false, autoSam: false, deck: true, wins: 1, custom: START, map: USUAL, limited: false, racks: RACKS.usual, hyper: HYPER.count, ...store.get('settings', {}) };
+const settings = { name: '', volume: 0.7, quality: 'high', sensitivity: 1, war: true, carrier: false, bombs: true, jet: 'air', auto: false, autoSam: false, wins: 1, custom: START, map: USUAL, limited: false, racks: RACKS.usual, hyper: HYPER.count, ...store.get('settings', {}) };
 Object.assign(settings, remembered(settings));
 const own = () => (creating === 'menu' ? settings.solo : settings); // the match on that screen: the one to play alone, or the one they host
 let creating = null; // the screen for a match of your own is open: 'menu', or 'lobby' when a room already is
@@ -425,7 +425,7 @@ function startRound(m) {
   rideDrone(false); if (hud.bigMap) hud.toggleMap();
   round = { ...m, players: [...m.players, ...m.targets] };
   if (m.loadout) round.off = [...(m.off ?? []), ...emptyOf(m.loadout), ...(m.loadout.icbm === 0 ? ['surface'] : []), ...(m.loadout.deep === 0 ? ['deep'] : [])]; // what nobody carries is not on the bar either
-  hud.bar(round.off ?? []); hud.toggleDeck(settings.deck); hud.plan = freshPlan();
+  hud.bar(round.off ?? []); hud.toggleDeck(topView); hud.plan = freshPlan();
   result = null;
   useMap(m.map, m.layout); interp.reset(); stage.clear();
   Object.assign(play, { lock: null, suggest: null, chase: null, kill: null, scan: null, contacts: new Map(), lines: new Map(), names: new Map(), heardAt: new Map(), sunk: new Set(), dead: 0, watch: 0, sent: '', banner: null, fresh: true, thr: 2, skipped: 0, spy: 0, dthr: null, ready: 9 }); // numbers of torpedoes and drones start again from 1
@@ -1292,7 +1292,8 @@ function clickPort(id, all) {
   if (on && -me.y > SUB.missileDepth) { refuse(`Rise to ${SUB.missileDepth} m to open the silos`); return; }
   act('hatch', { n, on, ...(all && { all }) }); if (on) sound.bay(); else sound.click();
 }
-function toggleDeck() { settings.deck = !settings.deck; save(); hud.toggleDeck(settings.deck); sound.click(); }
+let topView = true; // hidden with O it stays so only until the page is opened again, or somebody who pressed it by accident would never see it again
+function toggleDeck() { topView = !topView; hud.toggleDeck(topView); sound.click(); }
 function setSpeed(k) {
   const me = helm(); if (k < 0) return; if (play.scan) { refuse('Press 4 to go back to your submarine first'); return; }
   const most = !me ? 9 : me.qo ? QUIET.throttle : towing(me) ? ARRAY.throttle : 9;
