@@ -50,7 +50,7 @@ export const SEA_SUN_GLSL = FIELD_GLSL + /* glsl */ `
   vec3 dyed(float d) { vec3 t = exp(-uAbsorb * d); return t / max(dot(t, vec3(0.25, 0.6, 0.15)), 0.5); }
   float seaTop = 0.0; vec3 pushed = vec3(0.0); // pushed: how far a dent has moved this spot. Shadows are drawn from the whole hull, so they are looked up where the spot was
   void seaSun(inout IncidentLight l, vec3 w, vec3 n) {
-    vec2 gx = dFdx(w.xz), gy = dFdy(w.xz); l.color *= sunShade(w - pushed, n); float d = seaTop - w.y; if (d <= 0.0) return;
+    vec2 gx = dFdx(w.xz), gy = dFdy(w.xz); float d = seaTop - w.y; l.color *= mix(1.0, sunShade(w - pushed, n), exp(-max(d, 0.0) / 80.0)); if (d <= 0.0) return; // deep down the light comes from all round, and shadows melt away
     l.direction = normalize((viewMatrix * vec4(uBent, 0.0)).xyz); vec3 dye = dyed(d / uBent.y), white = vec3(dot(dye, vec3(0.25, 0.6, 0.15))), sun = l.color; dye = mix(dye, white, 0.12 * exp(-d / 60.0)); l.color *= dye;
     if (uNet <= 0.0 || dot(n, uBent) <= 0.0) return;
     vec3 more = (net(w, d, gx, gy) - 1.0) * uNet * exp(-d * ${WATER.scatter.toFixed(5)}) * smoothstep(0.0, 1.5, d);
