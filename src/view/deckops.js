@@ -28,7 +28,8 @@ function build() {
   const burnt = throughWater(new THREE.MeshStandardMaterial({ color: 0x0e0d0c, roughness: 0.95 }));
   return (kit = { plain, burnt, gear: f.gear.getObjectByName('gear'), hook: f.gear.getObjectByName('hook'), tug: f.air.getObjectByName('tug'), cart: f.ship.getObjectByName('cart_tug'), bombs: f.ship.getObjectByName('cart_bombs'), rope, line: new THREE.CylinderGeometry(0.045, 0.045, 1, 6).rotateX(Math.PI / 2).translate(0, 0, 0.5) });
 }
-const copy = (o) => { const c = o.clone(); c.traverse((m) => { if (m.isMesh) m.material = kit.plain; }); return c; };
+const bare = (o) => { const c = o.clone(); for (const m of c.children.filter((k) => k.userData.patch)) c.remove(m); return c; }; // without the soft patch under it (contact.js)
+const copy = (o) => { const c = bare(o); c.traverse((m) => { if (m.isMesh) m.material = kit.plain; }); return c; };
 
 // ---- wheels and hook --------------------------------------------------------------------------
 // The legs fold up into the body, the nose one forwards and the two others forwards as well. `down` and `hook` run from 0 to 1
@@ -163,7 +164,7 @@ function letGo(o, D, on) {
   D.spots.forEach((m, i) => { const s = SPOTS[i]; if (m.visible) take(open(m), s.x, s.z, s.h, STAND[s.kind], s.kind === 'jet' ? 5.5 : 4.5); const w = D.wrecks[i]; if (w?.visible) take(w, s.x, s.z, s.h + 0.1, STAND[s.kind], 5); });
   for (const a of on) if (a.on.y > DECK - 1 && a.on.y < DECK + 4 && !a.stays) { const kind = a.ak === 2 ? 'jet' : 'heli'; take(make(kind), a.on.x, a.on.z, a.on.h, STAND[kind], kind === 'jet' ? 6 : 4.5); }
   for (const c of [...D.tugs, ...D.wheeled]) take(c.o, c.x, c.z, c.h, 0, 1.6);
-  for (const [n, m] of Object.entries(o.userData.part ?? {})) if (/^(cart_|fire_|forklift|crane)/.test(n) && !m.userData.gone) { const p = m.userData.home; take(m.clone(), p.x, p.z, -2 * Math.atan2(m.quaternion.y, m.quaternion.w), 0, n === 'crane' ? 4 : 1.6); m.userData.gone = true; m.visible = false; } // the ones that stand about
+  for (const [n, m] of Object.entries(o.userData.part ?? {})) if (/^(cart_|fire_|forklift|crane)/.test(n) && !m.userData.gone) { const p = m.userData.home; take(bare(m), p.x, p.z, -2 * Math.atan2(m.quaternion.y, m.quaternion.w), 0, n === 'crane' ? 4 : 1.6); m.userData.gone = true; m.visible = false; } // the ones that stand about
   for (const [p, body] of o.userData.hand?.() ?? []) take(body, p.x, p.z, p.h, STAND[p.kind], p.kind === 'jet' ? 5 : 4); return list;
 }
 

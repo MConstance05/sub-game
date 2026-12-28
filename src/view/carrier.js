@@ -183,7 +183,7 @@ export function createCarrier() {
     for (const n of ['wire1', 'wire2', 'wire3', 'shuttle1', 'shuttle2', 'shuttle3', 'shuttle4', ...loose]) if (!part[n].userData.gone) part[n].visible = near;
     for (const m of [...herd, ...(tail ?? [])]) m.visible = m.userData.how === 'under' ? far < 1200 : far < 4200 && (m.userData.how === 'near') === far < CLOSE;
     for (const o of [u.fore, tail?.[0]?.parent]) if (o?.userData.small) { for (const m of o.userData.small) m.visible = near; o.userData.panes.visible = near && evening(); o.userData.stumps.visible = !!q.tn; o.userData.marks.visible = near && !!(q.bh || q.ht); }
-    shining.update(g, q, dt, far, camera ?? g.position); if (!tail && !q.lo) wantShade(g, hits.uGone, far); air.visible = far < 1800 && !tail && !q.lo;
+    shining.update(g, q, dt, far, camera ?? g.position); if (!tail) wantShade(g, hits.uGone, far); air.visible = far < 1800 && !tail && !q.lo;
   };
   // Turns a weapon towards something, and says where it fires from
   const v = new THREE.Vector3(); u.aim = (name, to) => {
