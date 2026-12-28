@@ -21,7 +21,7 @@ const BOW = -166, DZ = 3, NZ = 113, LOW = -12.4, DY = 1.5, NY = 22; // where the
 const FIXED = ['body', 'deck', 'fittings', 'details', 'crew', 'glass', 'lamps', 'hangar', 'stumps'], NAMES = PARTS.map((p) => p[0]);
 const TORN = Object.fromEntries(PIECES.map(([id, , , , , part]) => [id, part])), STILL = [1, 2, 10]; // the pieces that are marked in what stands still. The others are parts that move
 const WEAPONS = ['ciws1', 'ciws2', 'ciws3', 'ram1', 'ram2', 'essm1', 'essm2'], NEAR = 900, CLOSE = 420;
-export const HULL = { stem: 156.5, long: 317, draught: 11.9, flare: 0.62, half: (s) => (s < 116 ? 20.4 * (1 - (1 - Math.max(0, s) / 116) ** 1.85) : 20.4 - 4.4 * Math.min(1, Math.max(0, (s - 216) / 100)) ** 1.7) }; // its waterline, for the sea round it (carriersea.js)
+export const HULL = { stem: 156.5, long: 317, draught: 11.9, flare: 0.62, half: (s) => (s < 116 ? 20.4 * (1 - (1 - Math.max(0, s) / 116) ** 1.85) : 20.4 * (1 - 0.37 * Math.min(1, Math.max(0, (s - 212.5) / 104)) ** 1.9)) }; // its waterline, for the sea round it (carriersea.js)
 const UP = new THREE.Vector3(0, 1, 0), ON = new THREE.Vector3(1, 0, 0), OVER = new THREE.Vector3(0, 0, 1), q4 = new THREE.Quaternion(), m4 = new THREE.Matrix4(), NONE = new THREE.Matrix4().makeScale(1e-4, 1e-4, 1e-4);
 let kit = null;
 export const carrierReady = () => !!kit;
