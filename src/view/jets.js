@@ -27,7 +27,7 @@ function create() {
 // One with everything showing, for the warm-up
 export function jetsWarm() {
   const a = jetReady() ? [create()] : []; for (const g of a) g.userData.view.set({ thr: 1, fire: 1, load: 1, cone: 1, bays: 1, side: 1, stores: { kind: 'air', left: 4, heat: 2 } }, 10);
-  if (jetReady()) { const g = create(); g.userData.view.set({ thr: 1, lost: 1, scars: '666666660000000' }, 10); a.push(g); } // and one that has been hit
+  if (jetReady()) { const g = create(); g.userData.view.set({ thr: 1, lost: 1, scars: '666666660000220' }, 10); a.push(g); } // and one that has been hit
   return [...a, ...jetArmsWarm()];
 }
 
@@ -61,13 +61,11 @@ export function jetMach(stage, e) {
 function suffers(stage, o, q, d, dt, far, dark) {
   const u = o.userData, fx = stage.effects, bad = worn(q.sc), S = (u.sores ??= [{}, {}, {}, {}, {}]), at = u.view.sores; o.updateMatrixWorld();
   const smoke = (n, p, kind, k, back = 0.6) => { v1.set(p[0], p[1], p[2] + back).applyMatrix4(o.matrixWorld); stage.plumes.lay(S[n], v1.x, v1.y, v1.z, ...d, kind, k); };
-  if (bad > 0.3 && at[0]) smoke(0, at[0], bad > 0.7 ? 'ablaze' : 'singed', bad > 0.7 ? 1 : ramp(0.25, 0.6, bad)); if (bad > 0.55 && at[1]) smoke(1, at[1], 'singed', ramp(0.45, 0.8, bad));
+  for (const [i, p] of at.slice(0, 2).entries()) { const burns = bad > 0.72 + 0.1 * i; if (bad > 0.28 + 0.25 * i) smoke(i, burns ? [p[0], p[1] + 0.5, p[2] + 2.6] : p, burns ? 'ablaze' : 'singed', burns ? 1 : ramp(0.15 + 0.25 * i, 0.55 + 0.2 * i, bad)); } // where it burns, the smoke comes off the end of the flames
   if (+q.sc[14] || bad > 0.62) smoke(2, [q.i % 2 ? 2.7 : -2.7, -0.02, 5.4], 'fuel', 0.9, 0);
   for (const i of [0, 1]) if (+q.sc[12 + i] === 2) { const p = u.view.point[i ? 'nozzleR' : 'nozzleL'].position; smoke(3 + i, [p.x, p.y, p.z], 'singed', 0.55 + 0.45 * Math.sin(stage.time * 5 + i * 2)); }
-  if (bad < 0.74 || far > 1500) return; const hot = ramp(0.7, 0.95, bad); // it burns: tongues that start at the edge of the hole and are drawn out by the wind
-  for (const [n, p] of at.entries()) { if (n > (bad > 0.84 ? 1 : 0)) break; v1.set(p[0], p[1] + 0.06, p[2]).applyMatrix4(o.matrixWorld); const { x, y, z } = v1, big = 0.6 + p[3] * 0.7;
-    for (let k = dt * 95 * hot; Math.random() < k; k--) { const b = Math.random() ** 1.5 * 0.018 * q.v, w = 0.35 * p[3]; fx.emit('fire', x - d[0] * b + j(w), y - d[1] * b + j(w * 0.4) + 0.05, z - d[2] * b + j(w), d[0] * q.v * 0.86 + j(3), d[1] * q.v * 0.86 + j(3), d[2] * q.v * 0.86 + j(3), rand(0.35, 0.8) * big, rand(0.10, 0.24), 1.3, 0.9); }
-    if (!n) shine(x, y + 0.8, z, 0xff8a3a, 16, (0.35 + 0.65 * dark) * hot * (0.7 + 0.5 * Math.random())); }
+  if (bad < 0.74 || far > 1500) return; const hot = ramp(0.7, 0.95, bad); // it burns, and that lights what is around it
+  if (at[0]) { v1.set(at[0][0], at[0][1] + 0.8, at[0][2] + 0.6).applyMatrix4(o.matrixWorld); shine(v1.x, v1.y, v1.z, 0xff8a3a, 16, (0.35 + 0.65 * dark) * hot * (0.7 + 0.5 * Math.random())); }
 }
 
 export function drawJet(stage, q, dt, seen) {
@@ -80,7 +78,7 @@ export function drawJet(stage, q, dt, seen) {
   pieces(stage, o, q, d);
   u.view.set({ thr: q.fa ? 0 : q.th ?? 0.6, fire: q.fa ? 0 : q.bu * (0.35 + 0.65 * enginePower(q.y)), vecL: q.fa ? 0 : nl, vecR: q.fa ? 0 : nr, brake: q.ab ?? 0, dead: q.fa ? 3 : q.ed ?? 0, lost: q.lo ?? 0, torn: q.wo ?? 0, holes: q.ho, scars: q.sc, id: q.i, cone: q.fa ? 0 : ramp(0.915, 0.985, mach) * (1 - ramp(1.0, 1.045, mach)) * damp,
     bays: q.do === 1 ? 1 : 0, side: q.do === 2 ? 1 : 0, pitch: clamp(cp * 0.85 + nod * 0.3, -1, 1), roll: q.fa ? 0.6 : clamp(cr * 0.8 + roll * 0.3, -1, 1), yaw: q.fa ? 0.3 : cy, load: wet, loadL: wing(1), loadR: wing(-1), night: dark, ...(q.ld !== undefined && { stores: { kind: KINDS[q.ld], left: q.mw, heat: q.hm } }) }, dt);
-  u.view.details.visible = far < 380; u.lamps.visible = !q.fa && !q.lo && !q.ed && !q.wo; // hurt, it goes dark
+  u.view.details.visible = far < 380; u.lamps.visible = !q.fa && !q.lo && !q.ed && !q.wo && !(q.sc && worn(q.sc) > 0.55); // hurt, it goes dark
   if (!q.fa && q.bu > 0.25 && q.y < 160) shine(q.x - d[0] * 11, q.y - d[1] * 11, q.z - d[2] * 11, 0xff9a50, 34, 1.3 * q.bu * (0.85 + 0.3 * Math.random())); // its flames light the deck and the sea under it
   if (q.fa) { // it tumbles down in flames, and leaves a rope of black smoke
     stage.plumes.lay(o, q.x, q.y, q.z, ...d, 'burnt'); o.rotation.z += (u.spin = (u.spin ?? 0) + dt * (q.wo === 2 ? -5.6 : q.wo ? 5.6 : 4.2)); // the side without a wing goes down first
