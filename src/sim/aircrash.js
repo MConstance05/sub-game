@@ -67,7 +67,7 @@ function hurtBy(g, q, parts, other) {
 }
 function clash(g, a, b, hit) {
   const full = hit.full, x = a.x + hit.at[0], y = a.y + hit.at[1], z = a.z + hit.at[2]; g.emit({ e: 'jetClash', a: a.id, b: b.id, x: r1(x), y: r1(y), z: r1(z), ...(full && { f: 1 }), own: [...new Set([a.owner, b.owner])] });
-  if (full) { for (const q of [a, b]) { if (q.kind === 'jet' && g.random() < C.shorn) tearWing(q, g.random() < 0.5 ? 1 : 0); blown(g, q); } return; }
+  if (full) { for (const q of [a, b]) { if (q.kind === 'jet') { const s = g.random() < 0.5 ? 1 : 0; tearWing(q, s); if (g.random() < C.shorn) tearWing(q, 1 - s); } blown(g, q); } return; }
   hurtBy(g, a, hit.a, b); hurtBy(g, b, hit.b, a);
 }
 // Every step, after all of them have moved

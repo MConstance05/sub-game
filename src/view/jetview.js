@@ -47,9 +47,9 @@ const HURT = `uniform vec4 uHoles[32], uTorn; uniform vec3 uWing; uniform float 
     float soot = 0.0, bare = 0.0, n = texture(uNoise, vIn * vec3(0.9, 0.9, 0.35)).r, f = texture(uNoise, vIn * vec3(2.6, 2.6, 1.6)).r;
     if (uTorn.w > 0.0) { float l = dot(vPart, uTorn.xyz) + (f - 0.5) * 0.42 + (n - 0.5) * 0.2; if (l > uTorn.w) discard; bare = smoothstep(uTorn.w - 0.035, uTorn.w - 0.01, l) * 0.8; soot = smoothstep(uTorn.w - 0.45, uTorn.w, l) * 0.8; }
     if (uWing.x + uWing.y + abs(uWing.z) > 0.0) { // a wing has been torn off, or this is that wing: x, y the left and the right one are gone, z which one to keep, -1 or 1
-      float l = abs(vIn.x) - 2.95 - 0.10 * vIn.z + (f - 0.5) * 1.1 + (n - 0.5) * 0.7; bool flat_ = abs(vIn.y) < 0.55 && vIn.z < 6.45, cut = (vIn.x < 0.0 ? uWing.x : uWing.y) > 0.5;
+      float l = abs(vIn.x) - 2.95 - 0.10 * vIn.z + (texture(uNoise, vec3(0.37, 0.61, vIn.z * 0.13)).r - 0.5) * 1.5 + (texture(uNoise, vec3(0.83, 0.19, vIn.z * 0.55)).r - 0.5) * 0.45; /* it runs along the jet alone, so that the edge is jagged and leaves no loose crumbs */ bool flat_ = abs(vIn.y) < 0.55 && vIn.z < 6.45, cut = (vIn.x < 0.0 ? uWing.x : uWing.y) > 0.5;
       if (uWing.z != 0.0) { if (!flat_ || vIn.x * uWing.z < 0.0 || l < 0.0) discard; } else if (flat_ && cut && l > 0.0) discard;
-      if (flat_ && (cut || uWing.z != 0.0)) { bare = max(bare, smoothstep(0.10, 0.02, abs(l)) * 0.8); soot = max(soot, smoothstep(0.9, 0.0, abs(l)) * 0.7); } }
+      if (flat_ && (cut || uWing.z != 0.0)) { bare = max(bare, smoothstep(0.09, 0.02, abs(l)) * (0.25 + 0.9 * f)); soot = max(soot, smoothstep(1.0, 0.0, abs(l)) * (0.35 + 0.9 * n)); } }
     for (int i = 0; i < 32; i++) { if (i >= uHoleN) break; vec4 h = uHoles[i]; vec3 q = vIn - h.xyz; float kind = uKinds[i], id = float(i); if (kind > 1.5 ? abs(q.x) > 0.8 || vIn.y < 0.25 : abs(q.y) > 0.3) continue;
       vec2 e = kind > 1.5 ? q.yz : q.xz; float a = atan(e.y, e.x), r = length(e) / (h.w * (0.40 + 1.05 * texture(uNoise, vec3(e / max(length(e), 1e-4) * 0.13, id * 0.171)).r + 0.30 * texture(uNoise, vec3(e / max(length(e), 1e-4) * 0.42, id * 0.37)).r)) + (texture(uNoise, vec3(e * 5.5, id * 0.23)).r - 0.5) * 0.9;
       if (r < 1.0) { if (kind == 1.0) { c = vec3(0.006); return; } discard; }
