@@ -47,11 +47,12 @@ const shaftU = { ...shared, uSteps: { value: 32 }, uInv: { value: new THREE.Matr
     void main() {
       vec3 r = normalize(vRay); vec4 sum = vec4(0.0); float N = float(uSteps), last = r.y > 0.001 ? -uFrom.y / r.y : 1e4, end = min(${REACH[3].toFixed(1)}, last), jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), t0 = 0.0;
       float c = dot(r, uBent), phase = 0.55 + 1.7 * pow(max(c, 0.0), 6.0) + 0.35 * c * c; // water throws most of the light on nearly the way it was going
+      float along = 1.0 - 0.85 * smoothstep(0.80, 0.99, c < 0.0 ? -c : c * 0.97); // looking straight along the shafts, one of them would lie on itself the whole way and burn a spot into the picture
       for (int i = 0; i < 64; i++) {
         if (i >= uSteps) break; float k = (float(i) + 1.0) / N, t1 = end * k * k * 0.75 + end * k * 0.25, dt = t1 - t0, t = t0 + dt * jit; vec3 p = uFrom + r * t; float d = max(-p.y, 0.05);
         vec2 way = (r.xz - uBent.xz / uBent.y * r.y) * max(dt * 0.5, 0.6), side = vec2(-way.y, way.x) / max(length(way), 0.01) * (0.9 + t * 0.006);
         float f = netWide(cameIn(p, d), d, way, side); vec2 e = abs(cameIn(p, d) - uWideAt[0].xy) / uWideAt[0].z; f = mix(1.0, f, smoothstep(0.48, 0.38, max(e.x, e.y)));
-        float cloud = texture2D(uNoise, p.xz / 173.0 + vec2(p.y / 131.0, uTime * 0.0016)).g * 0.6 + texture2D(uNoise, p.zx / 61.0 + vec2(uTime * 0.003, p.y / 47.0)).r * 0.4; /* water is clearer here and thicker there */ f = (f * sunShade(p, vec3(0.0)) - 1.0) * mix(0.5, 1.75, smoothstep(0.34, 0.66, cloud)); f *= exp(-d / 48.0 - t / 170.0) * smoothstep(0.0, 4.0, d) * smoothstep(1.0, 14.0, t) * phase * dt / 60.0;
+        float cloud = texture2D(uNoise, p.xz / 173.0 + vec2(p.y / 131.0, uTime * 0.0016)).g * 0.6 + texture2D(uNoise, p.zx / 61.0 + vec2(uTime * 0.003, p.y / 47.0)).r * 0.4; /* water is clearer here and thicker there */ f = (min(f, 3.0) * sunShade(p, vec3(0.0)) - 1.0) * along * mix(0.5, 1.75, smoothstep(0.34, 0.66, cloud)); f *= exp(-d / 48.0 - t / 170.0) * smoothstep(0.0, 4.0, d) * smoothstep(1.0, 14.0, t) * phase * dt / 60.0;
         sum += f * step(vec4(t), vec4(${REACH.map((v) => v.toFixed(1)).join(', ')})); t0 = t1;
       }
       gl_FragColor = sum; }` });
@@ -66,7 +67,7 @@ function fit(quality) {
 const sunIn = shared.uBent.value, black = new THREE.Color(0), was = new THREE.Color(), size = new THREE.Vector2();
 export function bendSun() { const e = 1 / WATER.index, up = Math.sqrt(1 - e * e * (1 - SUN.y * SUN.y)); sunIn.set(SUN.x * e, up, SUN.z * e); } // SUN points to the light, and is one long
 
-let turn = 0; const drawn = [];
+let turn = 0; const drawn = [], drew = { at: -9 };
 function cast(renderer, k, x, z, depths) {
   const L = level[k], span = SPAN[k], dot = span / L, cx = Math.round(x / dot / 8) * dot * 8, cz = Math.round(z / dot / 8) * dot * 8, all = span * (1 + 2 * OVER); // whole dots, so that nothing crawls as it moves along
   at.value.set(cx, cz, all, 0); renderer.setRenderTarget(slopes[k]); renderer.render(scene, eye);
@@ -81,7 +82,12 @@ export function drawSeaLight(renderer, camera, quality, { clear = 1, sun = 1, un
   const e = shared.uEye.value, c = camera.position, near = under || c.y < 160, day = clear * sun; shared.uNet.value = shared.uFineAt.value.w = 0; shared.uShaftHue.value.setScalar(0);
   if (day <= 0.01 || !near || (under && e.y < -235)) return; const L = fit(quality), to = renderer.getRenderTarget(), auto = renderer.autoClear, alpha = renderer.getClearAlpha(); renderer.getClearColor(was); renderer.setClearColor(black, 0); renderer.autoClear = true;
   const d = Math.max(-e.y, 0), first = Math.max(0.8, d - 14), last = Math.max(d + 1, first + 7), fine = [first, (first + last) / 2, last, clamp(-floor, last + 5, last + 42)]; // the last of them on the sea floor, when that is near
-  cast(renderer, 'wide', c.x * 0.6 + e.x * 0.4, c.z * 0.6 + e.z * 0.4, under ? WIDE : WIDE.slice(0, 3)); /* from above the water hides whatever lies deeper than this */ if (d < (under ? 130 : 30)) { const lean = Math.min(0.4, 26 / Math.max(1, Math.hypot(c.x - e.x, c.z - e.z))); /* a little towards the camera, for the sea floor in front of it */ cast(renderer, 'fine', e.x + (c.x - e.x) * lean + (sunIn.x / sunIn.y) * d, e.z + (c.z - e.z) * lean + (sunIn.z / sunIn.y) * d, fine); shared.uFineDeep.value.fromArray(fine); }
+  // From above only a little of it shows through the surface, and at a high frame rate it hardly changes from one picture to the next: then the last one is used again
+  const now = shared.uTime.value, still = drew.level === L && drew.under === under && Math.abs(now - drew.at) < (under ? 0.012 : 0.03) && Math.hypot(c.x - drew.x, c.z - drew.z) < 3 && Math.abs(d - drew.d) < 0.3;
+  if (still) shared.uFineAt.value.w = drew.fine; else {
+    cast(renderer, 'wide', c.x * 0.6 + e.x * 0.4, c.z * 0.6 + e.z * 0.4, under ? WIDE : WIDE.slice(0, 3)); /* from above the water hides whatever lies deeper than this */ if (d < (under ? 130 : 30)) { const lean = Math.min(0.4, 26 / Math.max(1, Math.hypot(c.x - e.x, c.z - e.z))); /* a little towards the camera, for the sea floor in front of it */ cast(renderer, 'fine', e.x + (c.x - e.x) * lean + (sunIn.x / sunIn.y) * d, e.z + (c.z - e.z) * lean + (sunIn.z / sunIn.y) * d, fine); shared.uFineDeep.value.fromArray(fine); }
+    Object.assign(drew, { level: L, under, at: now, x: c.x, z: c.z, d, fine: shared.uFineAt.value.w });
+  }
   shared.uNet.value = day; const strong = under ? day * daylight(e.y) ** 1.2 : 0;
   if (strong > 0.02) {
     renderer.getDrawingBufferSize(size); const w = Math.max(2, Math.round(size.x * L.share)), h = Math.max(2, Math.round(size.y * L.share)); for (const p of pics) if (p.width !== w || p.height !== h) p.setSize(w, h);
