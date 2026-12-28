@@ -10,6 +10,8 @@ import { throughWater } from './seabed.js';
 import { MAX_SCARS, hullPoint, hullMaterial, paintMaterial, tornPlates, bendAt } from './hull.js';
 import { SAIL_Z, tileTexture, buildLooseEnds } from './fittings.js';
 import { buildInterior } from './interior.js';
+import { createDefence } from './defence.js';
+import { createDeckGun, loadCiws } from './ciws.js';
 import { hasTube, tubeShape, coverShape, lidShape } from './silo.js';
 import plan from '../assets/submarine.json';
 import boat from '../assets/boat.pack?url';
@@ -37,10 +39,10 @@ function emptyDecoyTubes(o) {
 }
 export async function loadSubmarine() {
   const loader = new GLTFLoader();
-  await Promise.all(Object.entries({ boat, launcher, canister }).map(async ([name, url]) => {
+  await Promise.all([loadCiws(), ...Object.entries({ boat, launcher, canister }).map(async ([name, url]) => {
     const data = await fetchModel(url).catch(() => fetchModel(url)); // once more if the line dropped
     models[name] = (await loader.parseAsync(data, '')).scene;
-  }));
+  })]);
   models.boat.traverse((o) => { if (o.name === 'fittings') emptyDecoyTubes(o); });
 }
 
@@ -83,6 +85,12 @@ function pose(o, moves, v) { // one after the other, each over its own share of 
   }
 }
 
+const TURRETS = { 2: 'defence', 3: 'gun' }, MAKE = { defence: createDefence, gun: createDeckGun }; // by the number of the load (PODS)
+// The plain platform of the launcher, for what stands on it: without the collar round the piston
+let bare; function platform(geo) {
+  if (bare) return bare; const g = geo.index ? geo.toNonIndexed() : geo.clone(), p = g.attributes.position, keep = []; for (let i = 0; i < p.count; i += 3) { let up = 0, wide = 9; for (const k of [0, 1, 2]) { up = Math.max(up, p.getY(i + k) + 2.54); wide = Math.min(wide, Math.hypot(p.getX(i + k), p.getZ(i + k))); } if (!(up > 0.285 && wide < 1.3)) keep.push(i, i + 1, i + 2); }
+  g.setIndex(keep); return (bare = g);
+}
 // The canister launcher. It lies folded under its two doors, and is only made for a boat that uses it
 function createLauncher(moving) {
   const { part, list } = parts('launcher', moving, moving), can = models.canister.children[0], tubes = plan.canisters;
@@ -91,7 +99,8 @@ function createLauncher(moving) {
   const load = (n) => { if (n === gone) return; if (n > gone && gone >= 0) kick = 0.07; gone = n; tubes.forEach((p, i) => cans.setMatrixAt(i, i < n ? M.makeScale(0, 0, 0) : M.makeTranslation(...p))); cans.instanceMatrix.needsUpdate = true; };
   load(0);
   return {
-    list, part, cans,
+    list, mat: cans.material, dispose: () => cans.dispose(),
+    mouth(n, p, way) { part.podbox.updateWorldMatrix(true, false); p.fromArray(plan.canisters[n % 24]); p.z -= 0.18; p.applyMatrix4(part.podbox.matrixWorld); way.set(0, 0, -1).transformDirection(part.podbox.matrixWorld); return true; },
     // [how far open, how far up, which way it faces, its tilt, tubes empty], easing between the host's reports. Says if it is still out
     pose(p, dt) {
       const want = p ?? [0, 0, 0, 0, gone], e = 1 - Math.exp(-dt * 14);
@@ -101,6 +110,25 @@ function createLauncher(moving) {
       part.podpost.position.y = POST + up; part.podlift.position.y = up; part.podplat.position.y = up * (FLUSH / RISE); part.podlift.rotation.y = -at[2];
       part.podbox.rotation.x = at[3]; part.podbox.position.set(0, PIN.at[1] - POST - kick * Math.sin(at[3]), PIN.at[2] - plan.parts.podpost.at[2] + kick * Math.cos(at[3]));
       if (p) load(p[4]);
+      return !!p || at[0] > 0;
+    },
+  };
+}
+
+// What stands on the platform instead of the canisters: the missile defence launcher or the close-in gun. The platform carries it up out of the deck
+const FLOOR = -2.32; // the top of the platform, from the head of its piston
+function createTurret(moving, make) {
+  const { part, list } = parts('launcher', moving, moving), mat = paintMaterial(), body = make(mat), d = body.userData, at = [0, 0, 0, 0]; let kick = 0, gone = -1;
+  part.podlift.removeFromParent(); part.podplat.geometry = platform(part.podplat.geometry); part.podplat.add(body); body.position.y = FLOOR;
+  return {
+    list, mat, body, dispose: d.dispose, mouth: (n, p, way) => d.mouth(n, p, way),
+    pose(p, dt, far) {
+      const want = p ?? [0, 0, 0, 0, gone], e = 1 - Math.exp(-dt * 14);
+      for (let i = 0; i < 4; i++) { const w = i === 2 ? wrapAngle(want[2] - at[2]) : want[i] - at[i]; at[i] = Math.abs(w) < 0.0008 ? want[i] : i === 2 ? wrapAngle(at[2] + w * e) : at[i] + w * e; }
+      const fold = THREE.MathUtils.degToRad(160) * ease(clamp(at[0], 0, 1)), up = ease(clamp(at[1], 0, 1)); kick *= Math.exp(-dt * 9);
+      part.podleaf1.rotation.z = fold; part['podleaf-1'].rotation.z = -fold; part.podpost.position.y = POST + up * RISE; part.podplat.position.y = up * FLUSH;
+      d.point(at[2], at[3], kick); d.work?.(dt, far);
+      if (p && p[4] !== gone) { if (gone >= 0 && p[4] > gone) kick = 0.02; gone = p[4]; d.spent?.(gone); }
       return !!p || at[0] > 0;
     },
   };
@@ -180,15 +208,16 @@ export function createSubmarine() {
     part.wells.visible = open.size > 0;
   };
   // The canister launcher, posed as the host reports it. `tubeAt` is where a tube's mouth is now
-  let pod = null, out = false;
-  u.pod = (p, dt = 1) => {
+  const pods = {}; let pod = null, out = false;
+  u.pod = (p, dt = 1, far = 0) => {
     if (!p && !out) return;
-    if (!pod) { pod = createLauncher(moving); g.add(...pod.list); }
-    const now = pod.pose(p, dt); if (now !== out) { out = now; for (const o of pod.list) o.visible = now; part.shut_launcher.visible = !now; }
+    const kind = p ? TURRETS[p[5]] ?? 'cans' : null;
+    if (kind && (!pod || pod.kind !== kind)) { if (pod) for (const o of pod.list) o.visible = false; if (!pods[kind]) { pods[kind] = kind === 'cans' ? createLauncher(moving) : createTurret(moving, MAKE[kind]); pods[kind].kind = kind; g.add(...pods[kind].list); } pod = pods[kind]; out = null; }
+    const now = pod.pose(p, dt, far); if (now !== out) { out = now; for (const o of pod.list) o.visible = now; part.shut_launcher.visible = !now; }
   };
-  u.tubeAt = (n, p, way) => { if (!pod) return false; pod.part.podbox.updateWorldMatrix(true, false); p.fromArray(plan.canisters[n]); p.z -= 0.18; p.applyMatrix4(pod.part.podbox.matrixWorld); way.set(0, 0, -1).transformDirection(pod.part.podbox.matrixWorld); return true; };
+  u.tubeAt = (n, p, way) => (pod ? pod.mouth(n, p, way) : false); u.turret = () => (out ? pod : null);
   u.burn = (v) => { damage.uBurn.value = v; };
-  u.dispose = () => { for (const m of [skin, fixed, moving, dry, inside?.material, pod?.cans.material]) m?.dispose(); pod?.cans.dispose(); for (const o of g.children) if (o.userData.own) o.geometry.dispose(); for (const p of plates) p.geometry.dispose(); };
+  u.dispose = () => { for (const m of [skin, fixed, moving, dry, inside?.material, ...Object.values(pods).map((q) => q.mat)]) m?.dispose(); for (const q of Object.values(pods)) q.dispose?.(); for (const o of g.children) if (o.userData.own) o.geometry.dispose(); for (const p of plates) p.geometry.dispose(); };
 
   g.rotation.order = 'YXZ';
   const turn = (name, a) => part[name].quaternion.setFromAxisAngle(A.fromArray(plan.parts[name].axis), a);

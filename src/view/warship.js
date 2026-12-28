@@ -11,6 +11,7 @@ import { createHeli } from './aircraft.js';
 import { createLamps } from './lamps.js';
 import { createLauncher, LAUNCHERS } from './guards.js';
 import { skinOf, holeSheet, createHoles } from './shipholes.js';
+import { loadCiws, ciwsParts, partsOf, turnBarrels, TILT } from './ciws.js';
 import { WARSHIP } from '../sim/constants.js';
 import file from '../assets/destroyer.glb?url';
 
@@ -84,7 +85,7 @@ function cutOut(geo, id) {
 // Fetched while the loading screen is up
 export async function loadWarship() {
   if (kit) return;
-  const { scene } = await new GLTFLoader().loadAsync(file); scene.updateMatrixWorld(true);
+  const [{ scene }] = await Promise.all([new GLTFLoader().loadAsync(file), loadCiws().catch(() => {})]); scene.updateMatrixWorld(true);
   const found = {}, fixed = {}, movers = [], hatches = []; let map = null, hatch = null;
   scene.traverse((o) => {
     if (/_hatch_/.test(o.name)) { hatches.push(o.matrixWorld.clone()); hatch ??= o.geometry; return; }
@@ -120,7 +121,7 @@ export function createWarship() {
   // Moving parts keep the way they stand in the model, and turn from there
   const part = {}, lids = new THREE.InstancedMesh(k.hatch, k.plain, k.hatches.length), open = new Map(), m4 = new THREE.Matrix4(), turn = new THREE.Matrix4(), q4 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), ON = new THREE.Vector3(1, 0, 0);
   const lidAt = k.hatches.map((m) => new THREE.Vector3().setFromMatrixPosition(m)), lost = new Set(); let halves = null, tail = null;
-  for (const o of k.movers) { const c = o.clone(); c.userData = { base: o.quaternion.clone(), a: 0 }; part[o.name] = c; g.add(c); }
+  const guns = {}; for (const o of k.movers) { const guard = /^ciws/.test(o.name) && ciwsParts(), c = guard || o.clone(); if (guard) { c.name = o.name; c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.traverse((m) => { if (m.isMesh) m.material = k.plain; }); guns[o.name] = { ...partsOf(c), S: { up: 0 } }; } c.userData = { base: o.quaternion.clone(), a: 0 }; part[o.name] = c; g.add(c); }
   const hawk = (part.hawk = createHeli()); hawk.position.set(0, WARSHIP.hawk.pad[1], WARSHIP.hawk.pad[0]); g.add(hawk); // its helicopter, while it stands on deck
   const edge = [-1, 1].flatMap((s) => [-9.5, -4.75, 0, 4.75, 9.5].map((z) => [[s * 8.3, -1.7, z], 0x38ff7a, 0.9])), lit = (part.pad_lamps = createLamps([...edge, ...[-3.7, 0, 3.7].map((x) => [[x, -1.7, 10.6], 0xfff0d0, 0.8])])); lit.position.copy(hawk.position); g.add(lit); // the lamps round the pad
   const launchers = LAUNCHERS.map((p, i) => { const o = (part[`launcher_${i + 1}`] = createLauncher()); o.position.set(...p); o.userData.a = Math.PI + (i ? -0.12 : 0.12); o.userData.up = 0.12; o.userData.point(o.userData.a, 0.12); g.add(o); return o; }); // rockets against torpedoes
@@ -165,7 +166,8 @@ export function createWarship() {
     gun += (-(q.gy ?? 0) - gun) * Math.min(1, dt * 12); set('gun_1', UP, gun); lift += ((part.gun_1.userData.dead ? -0.17 : q.gy ? aim : 0.05) - lift) * Math.min(1, dt * 2); barrel.rotation.z = lift; kick = Math.max(0, kick - dt * 2.5); barrel.position.x = 1.5 - 0.7 * kick;
     for (const [i, t] of open) { const n = t + dt; if (n > 7) { open.delete(i); lay(i, 0); } else { open.set(i, n); if (!halves) lay(i, 1.7 * Math.min(1, n / 0.35, (7 - n) / 1.2)); } }
     for (const [s, name] of [[-1, 'torpedo_tubes_1'], [1, 'torpedo_tubes_2']]) { const o = part[name].userData; if (o.t > 0) { o.t -= dt; o.a += ((o.t > 2 ? 1 : 0) - o.a) * Math.min(1, dt * 1.6); set(name, UP, -s * o.a * 1.2); } }
-    for (const n of ['ciws_1', 'ciws_2']) { const o = part[n].userData; if (o.want !== undefined) { o.a += Math.atan2(Math.sin(o.want - o.a), Math.cos(o.want - o.a)) * Math.min(1, dt * 14); set(n, UP, o.a); } }
+    for (const n of ['ciws_1', 'ciws_2']) { const o = part[n].userData; if (o.want !== undefined) { o.a += Math.atan2(Math.sin(o.want - o.a), Math.cos(o.want - o.a)) * Math.min(1, dt * 14); set(n, UP, o.a); }
+      const G = guns[n]; if (G) { turnBarrels(part[n], G.S, dt, far); const l = dt * 4; G.gun.rotation.z += Math.max(-l, Math.min(l, (o.dead ? TILT.low : o.up ?? 0) - G.gun.rotation.z)); } } // a dead one hangs its barrels
     hawk.visible = !!q.hd && far < 2000; if (hawk.visible) hawk.userData.animate(0, 0, 0, false, Math.floor((q.hd - 1) / 3), (q.hd - 1) % 3, far, 0); // with the weapons that are on it so far
     lit.visible = !q.lo && !lit.userData.gone;
     const near = far < 900; for (const o of [u.fore, tail?.parent]) if (o) { o.userData.details.visible = near; o.userData.stumps.visible = !!q.tn; o.userData.marks.visible = near && !!(q.bh || q.ht); } lids.visible = near; if (tail) tail.visible = near;
@@ -180,8 +182,10 @@ export function createWarship() {
   u.guard = (p, n) => {
     g.updateMatrixWorld(); const to = g.worldToLocal(v.copy(p)).clone(), name = n ? 'ciws_2' : 'ciws_1', o = part[name]; if (!o.visible) return null;
     const base = 2 * Math.atan2(o.userData.base.y, o.userData.base.w), a = Math.atan2(-(to.z - o.position.z), to.x - o.position.x); o.userData.want = a - base; // its barrels point along +x when it isn't turned
+    if (guns[name]) { o.userData.up = Math.max(TILT.low, Math.min(TILT.high, Math.atan2(to.y - o.position.y - TILT.axle, Math.hypot(to.x - o.position.x, to.z - o.position.z)) - TILT.rest)); return guns[name].muzzle.getWorldPosition(new THREE.Vector3()); }
     return o.localToWorld(new THREE.Vector3(2.36, 1.85, 0));
   };
+  u.firing = (n) => { const G = guns[n ? 'ciws_2' : 'ciws_1']; if (G) G.S.hot = 0.2; };
   // Turns a rocket launcher to a bearing from the bow, and says where one of its ten tubes ends
   u.rockets = (n, a, up, k) => { const o = launchers[n % 2], d = o.userData; if (!o.visible) return null; d.a += Math.atan2(Math.sin(a - d.a), Math.cos(a - d.a)) * k; d.up += (up - d.up) * k; d.point(d.a, d.up); return (tube, out) => { o.updateWorldMatrix(true, true); return d.muzzle(tube, out); }; };
   u.dispose = () => { holes.dispose(); for (const m of made) m.dispose(); u.unbend(); lids.dispose(); tail?.dispose(); };

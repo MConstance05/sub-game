@@ -195,7 +195,7 @@ export class Stage {
     const o = this.place(key, createSubmarine, e, seen);
     if (o.userData.hits !== undefined && e.sc?.length > o.userData.hits) this.scrapsFrom(o, e.sc.at(-1));
     o.userData.hits = e.sc?.length ?? 0;
-    o.userData.scars(e.sc); const bays = [e.bay, ...(e.bays ?? []), ...(e.hs ?? [])].filter(Boolean); o.userData.ports(e.pt, bays, dt); o.userData.pod(e.pd, dt);
+    o.userData.scars(e.sc); const bays = [e.bay, ...(e.bays ?? []), ...(e.hs ?? [])].filter(Boolean); o.userData.ports(e.pt, bays, dt); o.userData.pod(e.pd, dt, e.pd ? this.camera.position.distanceTo(o.position) : 0);
     for (const bay of bays) if (!bay[2] && bay[1] < 1 && e.y < -4) { // air trapped under the door streams out as it lifts
       const [x, , z] = SILOS[bay[0]], p = (this.tmp7 ??= new THREE.Vector3());
       for (let i = dt * 130 * (1.1 - bay[1]); Math.random() < i; i--) { p.set(x + (Math.random() - 0.5) * 2.2, 6 + bay[1] * 0.6, z + (Math.random() - 0.5) * 2.2).applyMatrix4(o.matrixWorld); this.effects.emit('bubble', p.x, p.y, p.z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.25 + Math.random() * 0.5, 3.5, 0.5, 0.75); }
@@ -390,7 +390,7 @@ export class Stage {
     flyVolleys(this, dt); this.step = dt; this.drawBursts();
     this.streams = this.streams.filter((s) => {
       s.t += dt; const m = flying?.find((o) => o.i === s.m); if (m) { if (dt > 0 && s.seen) { const v = (this.tmp18 ??= new THREE.Vector3()).set(m.x, m.y, m.z).sub(s.at).divideScalar(dt).clampLength(0, 500); if (s.v) s.v.lerp(v, Math.min(1, dt * 9)); else s.v = v.clone(); } s.seen = true; s.at.set(m.x, m.y, m.z); } else if (s.t > 0.4 && !s.st) return false;
-      const own = this.objects.get('q' + s.i)?.userData, from = own?.guard ? own.guard(s.at, s.n) : own?.aim?.(`ciws${s.n + 1}`, s.at); if (!from) return false; if (s.t < 0.25) return true; // swinging round. A carrier has three
+      const own = this.objects.get('q' + s.i)?.userData, from = own?.guard ? own.guard(s.at, s.n) : own?.aim?.(`ciws${s.n + 1}`, s.at); if (!from) return false; if (s.t < 0.25) return true; own.firing?.(s.n); // swinging round. A carrier has three
       const to = (this.tmp12 ??= new THREE.Vector3()).copy(s.at); if (s.v) for (let k = 0; k < 2; k++) to.copy(s.at).addScaledVector(s.v, from.distanceTo(to) / GUNS.ciws.speed); // ahead of the missile, where it will be
       this.tracers.fire('ciws', from, to, { dt, hold: s.hold });
       return s.t < 1.2;

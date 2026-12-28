@@ -22,9 +22,11 @@ export const TUBEAT = (() => {
   return [...volley(0), ...volley(1)];
 })();
 
-// The missile defence launcher has 21 cells in five rows, and the close-in gun one muzzle. Measured like the tubes above, from the pin they tilt on; `up` is how high that is when it is raised
-export const CELLAT = [5, 4, 4, 4, 4].flatMap((n, r) => along(0, 1, n).map((c) => [(c - (n - 1) / 2) * 0.27, 0.2 + r * 0.24]));
-export const MOUNTS = { podair: LAUNCHER, podshield: { ...LAUNCHER, reach: 1.9 }, podgun: { ...LAUNCHER, reach: 1.9 } };
+// The missile defence launcher has 21 cells in six rows, and the close-in gun one muzzle. Measured like the tubes above, from the pin they tilt on; `up` is how high that is when it is raised
+export const CELLAT = [3, 4, 3, 4, 3, 4].flatMap((n, r) => along(0, 1, n).map((c) => [(c - (n - 1) / 2) * 0.285, 0.525 - r * 0.212])), DECK = 5.93; // from the top row down
+export const DECKGUN = { size: 0.88 }; // of the gun that ships carry, or it would not go under the doors
+export const DEFENCE = { pin: 1.85 }; // how high its pin is above the platform
+export const MOUNTS = { podair: LAUNCHER, podshield: { ...LAUNCHER, back: 0, up: DECK + DEFENCE.pin, reach: 1.75 }, podgun: { ...LAUNCHER, back: 0, up: DECK + 1.75 * DECKGUN.size, reach: 2.4 * DECKGUN.size } };
 
 // Hatches open before anything leaves. A weapon waits in its tube for `hold` seconds, moving with the boat, while its
 // hatch opens, and the hatch shuts again a little later. `at` is where it waits.
