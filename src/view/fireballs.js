@@ -55,13 +55,13 @@ export function createBurst(order = 5.95, clear = false) {
 export function createFireballs(scene, fx, plumes, shimmer = null) {
   const pool = Array.from({ length: MANY }, () => { const b = createBurst(); scene.add(b.o); return b; });
   let next = 0; const bits = [];
-  // size: metres across when it has grown, half. heat: how long it burns, seconds. tall: height for its width
-  function ball(x, y, z, { size, life = 5, heat = 0.6, dark = 0.8, torn = 1, thick = 1, tall = 1, rise = 1.6, ground = 0, quick = 7 }) {
-    const b = pool[next++ % MANY]; Object.assign(b, { high: 0, x, y, z, size, life, heat, tall, rise, quick, t: 0 }); b.u.uAge.value.z = Math.random() * 9; b.u.uLook.value.set(dark, torn, thick, ground); b.u.uFloor.value = api.floor?.(x, y, z) ?? 0; b.o.visible = true; put(b, 0); if (size >= 7 && ground < 2 && shimmer) shimmer.burst(x, y, z, size);
+  // size: metres across when it has grown, half. heat: how long it burns, seconds. tall: height for its width. vx, vz: how fast what blew up sails on, so that the fire stays with it and only the smoke is left behind
+  function ball(x, y, z, { size, life = 5, heat = 0.6, dark = 0.8, torn = 1, thick = 1, tall = 1, rise = 1.6, ground = 0, quick = 7, vx = 0, vz = 0 }) {
+    const b = pool[next++ % MANY]; Object.assign(b, { high: 0, x, y, z, vx, vz, size, life, heat, tall, rise, quick, t: 0 }); b.u.uAge.value.z = Math.random() * 9; b.u.uLook.value.set(dark, torn, thick, ground); b.u.uFloor.value = api.floor?.(x, y, z) ?? 0; b.o.visible = true; put(b, 0); if (size >= 7 && ground < 2 && shimmer) shimmer.burst(x, y, z, size);
   }
   function put(b, dt) {
     b.t += dt; if (b.t > b.life) { b.o.visible = false; return; } const u = b.u, r = b.size * (0.25 + 0.75 * (1 - Math.exp(-b.t * b.quick)) + 0.32 * (1 - Math.exp(-b.t * 0.5)));
-    u.uBox.value.set(r, r * b.tall, r); u.uAt.value.set(b.x + 1.5 * b.t, b.y + b.rise * b.t + (b.tall > 1 ? r * b.tall * 0.62 : 0), b.z); b.o.position.copy(u.uAt.value); // the position is only used to sort it among the others
+    u.uBox.value.set(r, r * b.tall, r); const on = 2 * (1 - Math.exp(-b.t / 2)), wind = b.vx || b.vz ? 0.5 : 1.5; u.uAt.value.set(b.x + wind * b.t + b.vx * on, b.y + b.rise * b.t + (b.tall > 1 ? r * b.tall * 0.62 : 0), b.z + b.vz * on); b.o.position.copy(u.uAt.value); // the position is only used to sort it among the others
     if (b.high) { const h = Math.max(2, b.high * (1 - (1 - b.t / b.top) ** 2)) * 0.5, w = b.size * (0.45 + 0.55 * (1 - Math.exp(-b.t * 2.2)) + 0.05 * b.t); u.uBox.value.set(w, h, w); u.uAt.value.set(b.x + 0.8 * b.t, h - 0.5, b.z); b.o.position.copy(u.uAt.value); } // thrown up, and it falls back
     const k = u.uAge.value; k.x = b.t; k.y = b.t / b.life; k.w = 2.5 * Math.exp(-b.t / b.heat);
   }
