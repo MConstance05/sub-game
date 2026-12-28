@@ -27,6 +27,7 @@ export const WORLD = {
   spawnRadius: 1900,
   edge: 3150, // where ships come and go
   wide: 1, // how wide the battle area is beside the usual one
+  far: 1500, // no enemy submarine begins, or comes back, nearer than this (starts.js). 0: there is no room for that
   apart: 1, // how far off the computer's submarines begin, beside the usual distance
   whales: 4,
   drift: 1, light: 1, lull: 1, // the orbital ship: how fast it drifts, how far its light reaches and how long it waits between passes (and after a shot, but never less than usual there), beside the usual
