@@ -28,7 +28,7 @@ function legs(o) {
   const wheels = { down: 0, hook: 0, g, h, part, set(down, hook, bar) {
     g.visible = down > 0.02; h.visible = hook > 0.02; const up = 1 - ease(clamp(down, 0, 1));
     part.gear_nose.rotation.x = up * 1.75; part.gear_left.rotation.set(up * 1.35, 0, up * -0.35); part.gear_right.rotation.set(up * 1.35, 0, up * 0.35); for (const n of ['gear_nose', 'gear_left', 'gear_right']) { part[n].visible = up < 0.93; }
-    h.rotation.x = (1 - ease(clamp(hook, 0, 1))) * -0.42; part.launchbar.rotation.x = bar ? 0 : -1.25;
+    h.rotation.x = ease(clamp(hook, 0, 1)) * 0.5; part.launchbar.rotation.x = bar ? 0 : -1.25;
   } };
   return wheels;
 }
@@ -125,8 +125,8 @@ function catapults(stage, o, D, q, on, dt, far, [vx, vz]) {
     const part = o.userData.part?.['shuttle' + (i + 1)]; if (part?.userData.home) part.position.set(part.userData.home.x + dx * k.s, part.userData.home.y, part.userData.home.z + dz * k.s);
     if (at !== null && at < 1) k.steam = Math.max(k.steam, 0.35); if (k.going) k.steam = 1; k.steam = Math.max(0, k.steam - dt / 9); if (far > 1500 || k.steam <= 0) continue;
     const puff = (s, v, big, thick) => { const p = world(o, c.from[0] + dx * (s - NOSE) + j(0.5), DECK + 0.15, c.from[1] + dz * (s - NOSE) + j(0.5)); fx.emit('mist', p.x, p.y, p.z, vx * 0.55 + j(1.6), rand(0.4, v), vz * 0.55 + j(1.6), big, rand(1.6, 3.6), 1.5, thick); };
-    if (k.going && k.s > was) for (let n = (k.s - was) * 5; Math.random() < n; n--) puff(was + Math.random() * (k.s - was), 2.4, rand(0.5, 1.3), 0.3); // right behind the shuttle
-    else for (let n = dt * 46 * k.steam; Math.random() < n; n--) puff(Math.random() * (k.rest > 0 || k.s > 1 ? long : 14), 1.3, rand(0.4, 1.1), 0.17 * k.steam + 0.05);
+    if (k.going && k.s > was) for (let n = (k.s - was) * 9; Math.random() < n; n--) puff(was + Math.random() * (k.s - was), 3.2, rand(0.6, 1.7), 0.42); // right behind the shuttle
+    else for (let n = dt * (k.rest > 0 || k.s > 1 ? 210 : 50) * k.steam; Math.random() < n; n--) puff(Math.random() * (k.rest > 0 || k.s > 1 ? long : 14), 1.8, rand(0.6, 1.5), 0.3 * k.steam + 0.06);
   }
 }
 // The jet of the engines hits the deflector and goes up. Where a jet has come down its tyres smoke, and the hook throws sparks
@@ -152,7 +152,7 @@ function tractors(stage, o, D, on, dt, far) {
   for (const a of need) if (!D.tugs.some((t) => t.busy === a.i)) { const t = D.tugs.filter((e) => !e.busy).sort((p, r) => Math.hypot(p.x - a.on.x, p.z - a.on.z) - Math.hypot(r.x - a.on.x, r.z - a.on.z))[0]; if (!t) break; t.busy = a.i; t.on = a.v > 0.3 || Math.hypot(t.x - a.on.x, t.z - a.on.z) > 90; }
   D.tugs.forEach((t, i) => {
     t.o.visible = show; const a = t.busy && need.find((e) => e.i === t.busy); let gx, gz, gh;
-    if (a) { const ahead = a.ak === 2 ? 8.9 : 7.2; gh = a.on.h + Math.PI; gx = a.on.x + Math.sin(a.on.h) * ahead; gz = a.on.z - Math.cos(a.on.h) * ahead; t.y = a.on.y - STAND[a.ak === 2 ? 'jet' : 'heli']; if (t.on) { t.x = gx; t.z = gz; t.h = gh; } }
+    if (a) { const ahead = a.ak === 2 ? 8.4 : 8.1; gh = a.on.h; gx = a.on.x + Math.sin(a.on.h) * ahead; gz = a.on.z - Math.cos(a.on.h) * ahead; t.y = a.on.y - STAND[a.ak === 2 ? 'jet' : 'heli']; if (t.on) { t.x = gx; t.z = gz; t.h = gh; } }
     else { [gx, gz, gh] = YARD[i]; t.y = DECK; }
     if (!t.on || !a) { const dx = gx - t.x, dz = gz - t.z, d = Math.hypot(dx, dz), pace = a ? 14 : 6; if (d < 0.25) { t.x = gx; t.z = gz; const w = wrapAngle(gh - t.h); t.h += clamp(w, -2.4 * dt, 2.4 * dt); if (a && Math.abs(w) < 0.05) t.on = true; t.v = 0; } else { t.v = Math.min(pace, (t.v ?? 0) + 5 * dt, 1 + d * 1.6); t.h = wrapAngle(t.h + clamp(wrapAngle(Math.atan2(dx, -dz) - t.h), -2.6 * dt, 2.6 * dt)); const go = Math.min(d, t.v * dt); t.x += (dx / d) * go; t.z += (dz / d) * go; } }
     t.o.position.set(t.x, t.y, t.z); t.o.rotation.y = -t.h;
