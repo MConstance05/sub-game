@@ -81,7 +81,7 @@ export function carrierLamps(wide) {
   for (let i = 0; i < 5; i++) for (const s of [-1, 1]) put([-39.2 + s * (1 + i * 0.45), DECK + 0.75, 88.3], 0x37ff74, 0.7, i === 2 && { reach: 6, k: 0.35 }); put([-39.2, DECK + 1.6, 88.4], 0xffb02a, 1.3, { reach: 6, k: 0.5 }); // what guides them down
   for (const e of ELEVATORS) for (const s of [-1, 1]) put([e.x - (Math.sign(e.x) * e.w) / 2, y, e.z + (s * e.l) / 2], 0xffa31f, -0.9, tiny(7, 1.2)); // amber where the deck can open
   // Floodlights on the ends of the island and on the mast forward, and lamps over its doors
-  for (const x of [19, 24, 29]) { put([x, 27.4, I.z[0] - 0.3], 0xffd9a0, -1, { at: [x, 27.2, I.z[0] - 1], ...flood([0, 0, -1], x) }); put([x, 26.5, I.z[1] + 0.5], 0xffd9a0, -1, { at: [x, 26.3, I.z[1] + 1.2], ...flood([0, 0, 1], x) }); }
+  for (const x of [19, 24, 29]) { const y = x > 26 ? 26 : 27.4; put([x, y, I.z[0] - 0.3], 0xffd9a0, -1, { at: [x, y - 0.2, I.z[0] - 1], ...flood([0, 0, -1], x) }); put([x, 26.5, I.z[1] + 0.5], 0xffd9a0, -1, { at: [x, 26.3, I.z[1] + 1.2], ...flood([0, 0, 1], x) }); }
   for (const z of [82, 90, 98]) put([I.x[1] + 0.3, 25.5, z], 0xffd9a0, -0.8, { at: [I.x[1] + 1, 25.3, z], reach: 14, k: 0.9, aim: unit([0.4, -0.9, 0]), tight: 2 });
   put([34, 30, -71], 0xffd9a0, -1.2, { at: [33.4, 29.8, -71], reach: 60, k: 4.5, aim: unit([-0.75, -0.65, 0.2]), tight: 3, soft: 3 });
   // Under the edge of the deck, over the walkways: they light patches of the side, with the dark between them
