@@ -8,7 +8,8 @@ import { leaveStick, flownBy, seesFrom } from './pilot.js';
 import { hitShip, shipAt, afloat, inShip, build } from './shipwreck.js';
 import { identify } from './traffic.js';
 import { eyeOf, riseFrom, rise, nearPass, scanNear } from './orbital.js';
-import { works, riddle } from './shipparts.js';
+import { works } from './shipparts.js';
+import { rake, softSpot } from './rake.js';
 import { fit, wound, struckAt, anywhere, partsSeen, mend, stopped, powerless, wild } from './jetparts.js';
 import { cellsOf, ciwsOf } from './warship.js';
 import { wingJet } from './flightdeck.js';
@@ -139,7 +140,7 @@ const shipFoes = (g, q) => g.traffic.filter((o) => o.kind === 'ship' && !o.lost 
 function fliesItself(g, q, dt) {
   if ((q.think -= dt) <= 0) { q.think = 0.4; look(g, q); }
   const o = q.goal; if (o && (o.at.dead || o.at.lost || o.at.alive === false || o.at.state === 'fall')) q.goal = null;
-  if (q.goal) { if (q.goal.sky) climbAtShip(g, q, dt); else if (q.goal.air) dogfight(g, q, q.goal.at, dt); else attack(g, q, q.goal.at, dt); return; }
+  if (q.goal) { if (q.goal.sky) climbAtShip(g, q, dt); else if (q.goal.air) dogfight(g, q, q.goal.at, dt); else if (q.goal.gun) strafe(g, q, q.goal, dt); else attack(g, q, q.goal.at, dt); return; }
   // Round and round the place, inside the edge of its area
   const d = Math.hypot(q.x - q.cx, q.z - q.cz), ring = area(q) * 0.72, b = bearingTo(q.x, q.z, q.cx, q.cz), h = b + q.turning * clamp(((ring * 1.9 - d) / ring) * (Math.PI / 2), 0, 2.2);
   steer(g, q, d > area(q) * 2 ? b : h, clamp((J.high - q.y) / 500, -0.25, 0.3), q.state === 'come' ? J.dash : J.cruise, dt);
@@ -154,7 +155,10 @@ function look(g, q) {
   if (upThere(g, q) && inDanger(g, q)) { q.goal = { at: g.orbital, sky: true, main: q.main }; return; }
   const below = q.main > 0 && q.w !== 'radar' ? [...prey(g, q), ...shipFoes(g, q)].filter(near).filter((o) => q.w !== 'nuke' || nukeOk(g, q, o)) : [];
   below.sort((a, b) => first(q, a) - first(q, b) + flat(a, q) - flat(b, q));
-  if (below[0]) q.goal = { at: below[0] }; else q.goal = null;
+  if (below[0]) { q.goal = { at: below[0] }; return; }
+  // Only its gun left for a warship: it rakes what stands on deck, one weapon, radar or parked aircraft in each pass, as long as it is in good shape itself
+  const ship = q.main <= 0 && q.w !== 'radar' && q.rounds >= J.strafe.least && (q.hp ?? 100) > J.strafe.worn ? shipFoes(g, q).filter((o) => o.war && near(o)).sort((a, b) => first(q, a) - first(q, b) + flat(a, q) - flat(b, q))[0] : null;
+  q.goal = !ship ? null : q.goal?.gun && q.goal.at === ship ? q.goal : { at: ship, gun: true, spot: softSpot(g, ship) }; if (q.goal && !q.goal.spot) q.goal = null;
 }
 const first = (q, o) => (o === q.mark ? -1e4 : o.kind ? 0 : -1500); // what it was sent for, and then submarines: they are gone again soon
 // The computer drops no nuclear bomb close to anyone on its own side
@@ -183,6 +187,12 @@ function climbAtShip(g, q, dt) {
   if (q.wide > g.time) { steer(g, q, q.hdg, -0.1, J.quick, dt); return; } // down again, for another try
   if (near && q.y > J.ceiling - 130) { q.wide = g.time + 4; return; }
   steer(g, q, bearingTo(q.x, q.z, e.x, e.z), d < 1250 ? Math.min(1.15, Math.atan2(e.y - q.y, d)) : clamp((900 - q.y) / 400, -0.2, 0.5), J.quick, dt); if (q.wait <= 0 && !q.shoot && near && reachesShip(a)) release(g, q, 'main', g.orbital);
+}
+function strafe(g, q, goal, dt) {
+  const { at: o, spot: s } = goal, S = J.strafe, sn = Math.sin(o.hdg), c = Math.cos(o.hdg), at = { x: o.x + s.x * c - s.z * sn, y: o.y + s.y, z: o.z + s.x * sn + s.z * c }, d = flat(at, q), far = Math.hypot(d, at.y - q.y), T = far / (J.gun.speed + q.v), p = { x: at.x + sn * o.v * T, y: at.y, z: at.z - c * o.v * T };
+  if (q.wide > g.time) { steer(g, q, q.hdg, clamp((S.high - q.y) / 300, -0.1, 0.35), J.quick, dt); return; }
+  const b = bearingTo(q.x, q.z, p.x, p.z), off = Math.abs(wrapAngle(b - q.hdg)); if (d < S.till || (off > 0.9 && d < 900)) { q.wide = g.time + S.out; goal.spot = softSpot(g, o); if (!goal.spot) q.goal = null; return; } // over it and away, and back for something else
+  steer(g, q, b, d > S.from * 1.25 ? clamp((S.high - q.y) / 300, -0.3, 0.3) : Math.atan2(p.y - q.y, d), d > S.from * 1.25 ? J.cruise : S.pace, dt); if (far < S.from && offNose(q, p) < 0.012) shoot(g, q, dt);
 }
 function attack(g, q, o, dt) {
   const d = flat(o, q), b = bearingTo(q.x, q.z, o.x, o.z), off = Math.abs(wrapAngle(b - q.hdg)), bomb = isBomb(q.w), high = bomb ? 330 : 160, climb = clamp((high - q.y) / 400, -0.3, 0.3);
@@ -243,11 +253,12 @@ function moveSlug(g, b, dt) {
     const t = clamp((o.x - b.x) * ux + (o.y - b.y) * uy + (o.z - b.z) * uz, 0, L), d = Math.hypot(b.x + ux * t - o.x, b.y + uy * t - o.y, b.z + uz * t - o.z);
     if (d < SIZE[o.kind]) { b.dead = true; hurt(g, o, J.gun.harm, b.by, o.kind === 'jet' ? struckAt(g, o, { x: b.x + ux * t - o.x, y: b.y + uy * t - o.y, z: b.z + uz * t - o.z }, { x: ux, y: uy, z: uz }) : null); return; }
   }
+  if (rake(g, b, ux, uy, uz, L)) { b.dead = true; return; } // a warship stopped it
   b.x += ux * L; b.y += uy * L; b.z += uz * L;
   const land = g.terrain.heightAt(b.x, b.z); if (b.t > J.gun.life || b.y < land) b.dead = true;
   if (b.dead || b.y > 45) return;
   const k = b.y < 0 ? b.y / uy : 0, p = { x: b.x - ux * k, y: Math.max(1, b.y), z: b.z - uz * k }; // where it met the water
-  const ship = shipAt(g, p); if (ship && ship.cid !== b.by) { b.dead = true; ship.hull = Math.max(1, ship.hull - J.gun.ship); if (ship.war) { const l = inShip(ship, p), f = inShip(ship, { x: p.x + ux, y: p.y + uy, z: p.z + uz }); riddle(g, ship, l, { x: f.x - l.x, y: f.y - l.y, z: f.z - l.z }); } return; }
+  const ship = shipAt(g, p); if (ship && !ship.war) { b.dead = true; if (ship.hull > 1) ship.hull = Math.max(1, ship.hull - J.gun.ship); return; }
   if (b.y >= 6) return;
   for (const s of g.subs.values()) if (s.alive && s.id !== b.by && !g.sameSide(s.id, b.by) && -s.y <= SUB.surfaceDepth + 2 && g.hullPoint(s, p.x, s.y + 4, p.z).d < 7) { b.dead = true; const R = (s.raked ??= { n: 0 }); R.n += J.gun.sub; R.by = b.by; R.at ??= g.time; return; }
   if (b.y < 0) b.dead = true;

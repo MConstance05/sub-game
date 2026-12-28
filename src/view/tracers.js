@@ -59,6 +59,7 @@ export function createTracers(scene, effects) {
   }));
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 6.4; mesh.visible = false; scene.add(mesh);
 
+  let ships = null; // (gun, place, velocity) => what a round will hit on a ship, from strafed.js
   let next = 0, first = -1, count = 0, until = -1, marks = [], shells = [];
   const now = () => shared.uTime.value;
   function put(x, y, z, born, vx, vy, vz, life, wide, blur, red, power) {
@@ -69,9 +70,9 @@ export function createTracers(scene, effects) {
   // One round, aimed a little high so that it falls to where it is meant to go. ago: seconds since it left the muzzle
   function round(gun, p, to, { speed = GUNS[gun].speed, ago = 0, spread = GUNS[gun].spread } = {}) {
     const K = GUNS[gun], far = Math.max(1, Math.hypot(to.x - p.x, to.y - p.y, to.z - p.z)), T = far / speed, w = far * spread, off = () => jolt(w) + jolt(w), hit = Math.random() < K.hits;
-    const vx = (to.x - p.x + off()) / T, vy = (to.y - p.y + off()) / T + 0.5 * G * T, vz = (to.z - p.z + off()) / T, sea = reach(p.y, vy), born = now() - ago, life = Math.min(K.burn, sea, hit ? T : 9), burnt = life === K.burn;
+    const vx = (to.x - p.x + off()) / T, vy = (to.y - p.y + off()) / T + 0.5 * G * T, vz = (to.z - p.z + off()) / T, sea = reach(p.y, vy), struck = ships?.(gun, p, vx, vy, vz, Math.min(K.burn, sea)), born = now() - ago, life = Math.min(K.burn, sea, hit ? T : 9, struck?.t ?? 9), burnt = life === K.burn;
     put(p.x, p.y, p.z, born, vx, vy, vz, life, K.wide, K.blur, K.red, K.power * rand(0.8, 1.1) * (burnt ? 1 : -1));
-    if (!burnt) marks.push({ at: born + life, x: p.x + vx * life, y: hit && life === T ? p.y + vy * T - 0.5 * G * T * T : 0, z: p.z + vz * life, vx, vy: vy - G * life, vz, K, hit: life === T });
+    if (!burnt) marks.push({ at: born + life, x: p.x + vx * life, y: hit && life === T ? p.y + vy * T - 0.5 * G * T * T : 0, z: p.z + vz * life, vx, vy: vy - G * life, vz, K, hit: life === T, struck: life === struck?.t ? struck : null });
   }
   // Everything a gun does while it fires: its rounds, evenly spaced whatever the frame rate, the fire at its muzzle and its smoke
   function fire(gun, p, to, { speed, dt, hold, spread }) {
@@ -87,6 +88,7 @@ export function createTracers(scene, effects) {
   // Where a round ends: a spurt of water, sometimes with the round skipping on, or sparks off what it hit
   function mark(m, camera) {
     const near = Math.hypot(m.x - camera.position.x, m.z - camera.position.z); if (near > 2200) return;
+    if (m.struck) { m.struck.show(m, near); return; }
     if (m.hit) { effects.emit('glow', m.x, m.y, m.z, 0, 0, 0, 0.9, 0.06, 0, 1); for (let i = 0; i < 4; i++) effects.emit('tracer', m.x, m.y, m.z, m.vx * 0.03 + jolt(34), jolt(30), m.vz * 0.03 + jolt(34), rand(0.12, 0.26), rand(0.12, 0.35), 0, 1); return; }
     const k = m.K.wide * 10, v = Math.hypot(m.vx, m.vz) || 1, tilt = -m.vy / v;
     for (let i = 0; i < 4; i++) effects.emit(i ? 'spray' : 'mist', m.x, 0.3, m.z, m.vx * 0.004 + jolt(2), rand(5, 13) * (0.6 + 0.4 * k), m.vz * 0.004 + jolt(2), rand(0.4, 0.9) * (0.5 + 0.5 * k), rand(0.7, 1.4), 1.4, 0.55);
@@ -108,7 +110,7 @@ export function createTracers(scene, effects) {
     for (let i = 0; i < 5; i++) { const l = long * (1 - i * 0.16) * rand(0.75, 1.1) * k, w = wide * (0.35 + i * 0.22) * (0.5 + 0.5 * k), q = l * 0.05 * i; put(p.x, p.y, p.z, now(), ux * l + jolt(q), uy * l + jolt(q), uz * l + jolt(q), 0.026, w, -1, i < 2 ? 0 : 0.35, rand(0.7, 1) * (0.4 + 0.6 * k)); }
   }
   return {
-    mesh, fire, round, blast, tongue,
+    mesh, fire, round, blast, tongue, meet(f) { ships = f; },
     // It flies exactly as long as the host says, so that it comes down when the host says so
     shell(p, to, T) {
       const vx = (to.x - p.x) / T, vy = ((to.y ?? 0) - p.y) / T + 0.5 * G * T, vz = (to.z - p.z) / T;

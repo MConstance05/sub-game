@@ -216,8 +216,8 @@ export const GUIDE = {
         facts: [['Reach', m(HELI.guns.range)]],
       }],
       ['jetgun', 'Jet cannon', {
-        is: 'For close fights in the air.',
-        does: `Strong against aircraft in front of the nose. It can also rake a ship or a submarine on the surface, but that does little.`,
+        is: 'For close fights in the air, and for raking the deck of a warship.',
+        does: `Strong against aircraft in front of the nose. On an aircraft carrier or a destroyer it wrecks what stands in the open: close-in guns, missile launchers, radars, masts and parked aircraft. A close-in gun takes about two good passes, a parked jet one. It never sinks a ship, and does little to a submarine on the surface.`,
         counter: `Turn hard and don't fly straight in front of a jet. Under water you are safe.`,
         facts: [['Rounds', JET.gun.rounds], ['Lasts for', `${JET.gun.rounds / JET.gun.rate} seconds of fire`]],
       }],

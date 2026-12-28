@@ -32,7 +32,10 @@ const track = (t) => { // from, to, angle; in the ship's own directions
   if (t < 36) { const z = 230 - (t - 24) * 34; return [[-30, 50, z], [6, 18, z - 110], 55]; } if (t < 48) { const a = (t - 36) * 0.3 - 0.4; return [[2, 21.6, 96], [2 + Math.sin(a) * 40, 21, 96 - Math.cos(a) * 40], 55]; }
   return [[900, 120, -700], [0, 0, 0], 45];
 };
-const FIGHTS = { ...Object.fromEntries(Object.keys(FLEETS).map((k) => [k, CARRIER])), all: ALL, jets: JETS, torpedoes: TORPEDOES, hyper: FAST, salvo: SALVO, strike: STRIKE, wreck: WRECK }, lasts = (show) => (FIGHTS[show] ?? PARTS).at(-1)[0];
+// `strafe`: you fly a jet that rakes the deck of a carrier with its gun: twice a close-in gun, then a parked jet, seen from behind your own jet the second time, and the masts
+FLEETS.strafe = { ...FLEETS.carrier1, jets: 3, helis: 2, escorts: 0, before: 5, side: 'all' }; const PASS = 8, RAKED = [[[-38.5, 17, 11], -1.75], [[-38.5, 17, 11], -1.4], [[-10.4, 21, -96], -1.9], [[-10.4, 21, -96], -1.3], [[24, 32, 101], 1.9], [[24, 38, 92], 1.3]]; // what each pass is aimed at, and the angle off the bow that it comes from
+const SEEN = [[[-66, 27, 44], [-38, 17, 8], 42], [[-62, 25, -14], [-38, 16, 11], 40], [[-52, 34, -58], [-9, 20, -100], 45], null, [[70, 48, 150], [24, 32, 98], 42], [[80, 40, 60], [24, 36, 94], 42]];
+const FIGHTS = { ...Object.fromEntries(Object.keys(FLEETS).map((k) => [k, CARRIER])), strafe: RAKED.map((_, i) => [(i + 1) * PASS, `Pass ${i + 1}`]), all: ALL, jets: JETS, torpedoes: TORPEDOES, hyper: FAST, salvo: SALVO, strike: STRIKE, wreck: WRECK }, lasts = (show) => (FIGHTS[show] ?? PARTS).at(-1)[0];
 const yields = new MessageChannel(), waiting = []; // not slowed down in a tab that is out of sight, unlike a timer
 yields.port1.onmessage = () => waiting.shift()?.();
 export const breathe = () => new Promise((r) => { waiting.push(r); yields.port2.postMessage(0); });
@@ -66,6 +69,14 @@ function script(game, show, map) {
   const c = g.traffic.find((q) => q.cls === 'carrier');
   if (fleet) {
     g.hurt = () => {}; plan.length = 0; me.y = me.orderY = -8;
+    if (show === 'strafe') {
+      let j = null; const steer = (t) => () => {
+        const i = Math.min(RAKED.length - 1, Math.floor(t / PASS)), [[x, y, z], a] = RAKED[i], s = Math.sin(c.hdg), k = Math.cos(c.hdg), X = c.x + x * k - z * s, Z = c.z + x * s + z * k, h = c.hdg + a; me.mast = true; me.jetCd = 0; g.sams = []; g.jetShots = [];
+        if (!j || j.dead) { callJet(g, me, { x: c.x, z: c.z, load: 'sdb' }); j = g.aircraft.find((q) => q.owner === p.id && q.kind === 'jet'); if (!j) return; } if (j.pass !== i) Object.assign(j, { pass: i, x: X + Math.sin(h) * 1080, z: Z - Math.cos(h) * 1080, y: 290, hdg: h + Math.PI, pitch: -0.2, roll: 0, v: 170, state: 'on' });
+        const d = Math.hypot(X - j.x, Z - j.z), near = d < 270 || j.off === i; if (near) j.off = i; Object.assign(j, { left: 200, hp: 100, hurt: undefined, rounds: 480 }); act({ a: 'jetFly', on: true });
+        j.pilot = { f: -0.5, s: 0, u: 0, h: near ? j.hdg : Math.atan2(X + Math.sin(c.hdg) * c.v * 0.9 - j.x, -(Z - Math.cos(c.hdg) * c.v * 0.9 - j.z)) + 0.004 * Math.sin(t * 5), p: near ? 0.25 : Math.atan2(y - j.y, d) + 0.003 * Math.cos(t * 7), g: !near && d < 760, at: g.time, cut: 0 };
+      }; for (let t = 0; t < RAKED.length * PASS; t += 1 / 30) plan.push([t, steer(t)]);
+    }
     if (show === 'carrierfight') {
       const hit = (x, y, z, k = 'missile') => { const a = Math.sin(c.hdg), b = Math.cos(c.hdg); hitShip(g, c, { x: c.x + x * b - z * a, y, z: c.z + x * a + z * b, k }, k, 'none'); };
       [[0, 19, 40], [24, 26, 90], [20, 5, -20], [6, 19, -90], [-20, 6, 60], [28, 19, 120]].forEach((a, i) => plan.push([1 + i * 1.5, () => hit(...a)]));
@@ -96,14 +107,13 @@ function script(game, show, map) {
 // Puts the game in the hands of the script. Returns next(), which draws one more frame, and the clock
 export function takeOver(game, { fps = 60, show = null, map = null, night = false } = {}) {
   const chance = Math.random, real = performance.now.bind(performance); let clock = 1000, i = 0;
-  Math.random = seeded(7); const list = script(game, show, map); Math.random = seeded(11);
+  const view = { yaw: 0, pitch: -0.05, dist: 135 }; Math.random = seeded(7); const list = script(game, show, map); Math.random = seeded(11);
   game.pauseLoop(); game.playAs({ send() {}, close() {}, alone: true, started: true, isHost: true });
-  performance.now = () => clock; const { stage } = game, { update, moveCamera } = stage; let ship = null;
+  performance.now = () => clock; const { stage } = game, seenAt = () => SEEN[Math.min(SEEN.length - 1, Math.max(0, Math.floor((clock / 1000 - 1) / PASS)))], { update, moveCamera } = stage; let ship = null;
   if (FLEETS[show]) {
-    stage.update = function (dt, s, t) { ship = s?.tr?.find((q) => q.cl) ?? null; if (night) stage.clock = 220; update.call(stage, dt, s, t); };
-    stage.moveCamera = (_, t) => { const [f, to, fov] = track(clock / 1000 - 1), h = ship?.h ?? 0, x = ship?.x ?? t.x - 280, z = ship?.z ?? t.z, at = ([a, b, c]) => [x + a * Math.cos(h) - c * Math.sin(h), b, z + a * Math.sin(h) + c * Math.cos(h)], cam = stage.camera; cam.position.set(...at(f)); cam.up.set(0, 1, 0); cam.lookAt(...at(to)); if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); } };
+    stage.update = function (dt, s, t) { ship = s?.tr?.find((q) => q.cl) ?? null; if (night) stage.clock = 220; if (show === 'strafe') { const j = stage.fly; if (j && !seenAt()) view.yaw = j.h; else stage.fly = null; } update.call(stage, dt, s, t); };
+    stage.moveCamera = (_, t) => { const [f, to, fov] = (show === 'strafe' && seenAt()) || track(clock / 1000 - 1), h = ship?.h ?? 0, x = ship?.x ?? t.x - 280, z = ship?.z ?? t.z, at = ([a, b, c]) => [x + a * Math.cos(h) - c * Math.sin(h), b, z + a * Math.sin(h) + c * Math.cos(h)], cam = stage.camera; cam.position.set(...at(f)); cam.up.set(0, 1, 0); cam.lookAt(...at(to)); if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); } };
   }
-  const view = { yaw: 0, pitch: -0.05, dist: 135 };
   return {
     real, view, get time() { return clock / 1000 - 1; },
     next(before = () => {}, ms = 1000 / fps) {

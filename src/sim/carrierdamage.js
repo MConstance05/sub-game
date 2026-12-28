@@ -61,6 +61,12 @@ const later = (g, q, s, p) => { (q.cooking ??= []).push({ at: g.time + s, ...p }
 function cookOff(g, q, p) { // fuel or weapons go off in the heat
   g.emit({ e: 'boom', k: 'deck', ...out(g, q, p.x, p.y, p.z) }); if (q.lost) return; hurtParts(g, q, p, 'cook', 2.4, 0.35); hurtAboard(g, q, p, 'cook');
 }
+// Bullets hit an aircraft on deck (rake.js): one of the air wing, one that moves about, or one that only stands there
+export function shotAboard(g, q, o, harm, by) {
+  if (o.w) injure(g, q, o.w, harm, o.s); else if (o.m) hurtCraft(g, q, o.m, harm);
+  else { q.pierced ??= PARKED.map(() => 100); if ((q.pierced[o.park] -= harm) <= 0 && q.parked[o.park] === 1) { q.parked[o.park] = 0; const s = PARKED[o.park]; burn(g, q, { park: o.park, x: s.x, z: s.z, kind: s.kind }); } }
+  if ((o.w?.hp ?? o.m?.w.hp ?? q.pierced?.[o.park]) <= 0) g.emit({ e: 'raked', i: q.id, cl: 1, k: o.kind, own: by, ...out(g, q, o.box[0], DECK + 1, o.box[2]) });
+}
 // A nuclear blast or a great wave sweeps the whole deck
 export function sweepDeck(g, q, harm) {
   if (harm < 15) return; const hit = () => harm * (0.6 + 1.4 * g.random());

@@ -5,6 +5,7 @@ import { createTowed, createBait, createTether } from './guards.js';
 import { ORBITAL, SUB, ROCKETS, HELI, WARSHIP, TOMAHAWK, MISSILE, NUKETORP, clamp, wrapAngle, TIDE, tideAt } from '../sim/constants.js';
 import { daytime } from './day.js';
 import { createTracers, GUNS } from './tracers.js';
+import { strafed } from './strafed.js';
 import { daylight, shared, SUN, waveHeight, createSky, createOcean, greatAt, rolling, waves, crestOf, wayOf, landfalls, startTide, useTerrain, moveWaves, drawWaves, GREAT } from './water.js';
 import { createSeabed } from './seabed.js';
 import { createSnow, createDrift } from './drift.js';
@@ -113,7 +114,7 @@ export class Stage {
     this.survey = createSurvey(this.scene, terrain, seabed.userData.rocks);
     this.echoes = createEchoes(this.scene, terrain, this.sonar);
     await step(0.85, 'Mixing the bubbles');
-    this.effects = createEffects(this.scene, terrain); this.deepNuke = createDeepNukes(this.scene, this.effects, terrain); this.torches = createFlares(this.scene, this.effects); this.orbital = createOrbital(this); this.tracers = createTracers(this.scene, this.effects);
+    this.effects = createEffects(this.scene, terrain); this.deepNuke = createDeepNukes(this.scene, this.effects, terrain); this.torches = createFlares(this.scene, this.effects); this.orbital = createOrbital(this); this.tracers = createTracers(this.scene, this.effects); this.tracers.meet(strafed(this));
     this.breakup = createBreakup(this); this.wakes = createWakes(this.scene);
     this.shocks = createShocks(this.scene); this.plumes = createPlumes(this.scene); this.heat = createHeat(this.scene); this.fireballs = createFireballs(this.scene, this.effects, this.plumes, this.heat); this.fireballs.floor = (x, y, z) => { const v = (this.tmp13 ??= new THREE.Vector3()); return (this.carriers ?? []).some(({ o }) => { o.worldToLocal(v.set(x, y, z)); return v.y > DECK - 2 && v.y < 50 && onDeck(v.x, v.z); }) ? DECK : 0; }; this.blaze = await createBlaze(this.scene); this.blaze.onEmber = (x, y, z, vx, vy, vz) => this.effects.emit('fire', x, y, z, vx, vy, vz, 0.07 + Math.random() * 0.09, 0.7 + Math.random() * 1.1, 0.2, 1);
 
