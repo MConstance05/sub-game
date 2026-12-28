@@ -62,7 +62,10 @@ export const SLOPE_GLSL = /* glsl */ `${SWELL_GLSL} ${CLOSING_GLSL} ${RISING_GLS
     if (uClosings > 0) { float h = closing(p); g += vec2(closing(p + vec2(0.7, 0.0)) - h, closing(p + vec2(0.0, 0.7)) - h) / 0.7; }
     if (uRisings > 0) { float h = rising(p); g += vec2(rising(p + vec2(0.7, 0.0)) - h, rising(p + vec2(0.0, 0.7)) - h) / 0.7; } if (uRings > 0) g += ringing(p).yz;
     float gust = 0.65 + 0.7 * texture2D(uNoise, p / 1100.0 + uTime * 0.0012).r;
-    return g * 1.15 + (chop(p, 13.0, 0.35, 1.5) * 0.13 + chop(p, 41.0, 0.75, 2.6) * 0.11 + chop(p, 137.0, 0.1, 4.6) * 0.07) * gust;
+    // The wind lies on the sea in patches: here small ripples, there longer ones, there hardly any. So the net of light is fine and sharp in one place and wide and loose in the next
+    vec2 a = smoothstep(0.32, 0.68, texture2D(uNoise, p / 118.0 + uTime * 0.0021).rg), b = smoothstep(0.32, 0.68, texture2D(uNoise, mat2(0.8, -0.6, 0.6, 0.8) * p / 271.0 - uTime * 0.0013).gb);
+    vec2 small = mix(chop(p, 23.0, 1.9, 1.9) * 0.15, chop(p, 13.0, 0.35, 1.5) * 0.13, a.x) * mix(0.65, 1.4, a.y);
+    return g * 1.15 + (small + chop(p, 41.0, 0.75, 2.6) * 0.11 * mix(0.7, 1.5, b.x) + chop(p, 137.0, 0.1, 4.6) * 0.07) * gust;
   }`;
 let sea = null; // the ocean, which needs a closer net while the great wave runs
 export const closeNet = (on) => { if (sea) sea.geometry = on ? sea.userData.fine() : sea.userData.plain; };

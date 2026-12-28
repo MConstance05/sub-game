@@ -38,7 +38,9 @@ export const FIELD_GLSL = /* glsl */ `
     gx = broad(gx, least, vec2(1.0, 0.0)); gy = broad(gy, least, vec2(0.0, 1.0)); float far = smoothstep(0.48, 0.40, max(a.x, a.y)), near = uFineAt.w * smoothstep(0.49, 0.40, max(b.x, b.y)) * smoothstep(uFineDeep.w + 14.0, uFineDeep.w + 4.0, d) * smoothstep(uFineDeep.x - 7.0, uFineDeep.x - 2.0, d), k = 1.0;
     if (near < 1.0) k = mix(1.0, netWide(q, d, gx, gy), far); if (near <= 0.0) return vec3(k);
     vec2 o = normalize(uBent.xz + 1e-4) * min(0.05 + d * 0.006, 0.22); // blue is bent a little more than red, which gives the bright lines their coloured edges
-    return mix(vec3(k), vec3(netFine(q - o, d, gx, gy), netFine(q, d, gx, gy), netFine(q + o, d, gx, gy)), near);
+    float haze = near < 1.0 ? k : netWide(q, d, max(abs(gx), vec2(0.9, 0.0)), max(abs(gy), vec2(0.0, 0.9))); // light that the water has scattered a little lies softly round every line
+    vec3 f = vec3(netFine(q - o, d, gx, gy), netFine(q, d, gx, gy), netFine(q + o, d, gx, gy)); f = mix(f, vec3(haze), 0.2) + 0.16 * max(f - 2.0, 0.0); // but where it is gathered most it stays sharp
+    return mix(vec3(k), f, near);
   }`;
 
 // For anything with the light of three.js on it, after SHADE_GLSL: the sun as it is under water, bent, coloured, and gathered into a net by the waves. seaTop: how high the sea stands there
@@ -49,8 +51,10 @@ export const SEA_SUN_GLSL = FIELD_GLSL + /* glsl */ `
   float seaTop = 0.0;
   void seaSun(inout IncidentLight l, vec3 w, vec3 n) {
     vec2 gx = dFdx(w.xz), gy = dFdy(w.xz); l.color *= sunShade(w, n); float d = seaTop - w.y; if (d <= 0.0) return;
-    l.direction = normalize((viewMatrix * vec4(uBent, 0.0)).xyz); l.color *= dyed(d / uBent.y);
-    if (uNet > 0.0 && dot(n, uBent) > 0.0) l.color *= 1.0 + (net(w, d, gx, gy) - 1.0) * uNet * exp(-d * ${WATER.scatter.toFixed(5)}) * smoothstep(0.0, 1.5, d);
+    l.direction = normalize((viewMatrix * vec4(uBent, 0.0)).xyz); vec3 dye = dyed(d / uBent.y), white = vec3(dot(dye, vec3(0.25, 0.6, 0.15))), sun = l.color; dye = mix(dye, white, 0.12 * exp(-d / 60.0)); l.color *= dye;
+    if (uNet <= 0.0 || dot(n, uBent) <= 0.0) return;
+    vec3 more = (net(w, d, gx, gy) - 1.0) * uNet * exp(-d * ${WATER.scatter.toFixed(5)}) * smoothstep(0.0, 1.5, d);
+    l.color += sun * (dye * more + (white - dye) * max(more, 0.0) * 0.62 * exp(-d / 60.0)); // near the surface the brightest lines are nearly white
   }`;
 
 // The shafts of light between the eye and something len metres away
