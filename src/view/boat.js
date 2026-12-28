@@ -7,6 +7,7 @@ import { clamp, wrapAngle } from '../sim/constants.js';
 import { TUBES, DECOYS, DECK, LAUNCHER } from '../sim/ports.js';
 import { AWAY } from '../sim/pods.js';
 import { throughWater } from './seabed.js';
+import { takeOutline } from './lapping.js';
 import { MAX_SCARS, MAX_DENTS, measureSkin, hullPoint, hullMaterial, paintMaterial, tornPlates, bendAt, sunkAt, RIDES } from './hull.js';
 import { SAIL_Z, tileTexture, buildLooseEnds } from './fittings.js';
 import { buildInterior } from './interior.js';
@@ -158,7 +159,7 @@ export const looseKey = (z, s) => `${z}/${s}`, looseEnds = (z, s) => buildLooseE
 export function createSubmarine() {
   const k = shared(), g = new THREE.Group();
   const skin = hullMaterial({ vertexColors: true }), damage = skin.userData.damage; damage.uHull.value = g.matrixWorld; const fixed = hullMaterial({ vertexColors: true }, damage, 'fixed'), moving = hullMaterial({ vertexColors: true }, damage, 'moving');
-  const { part, list } = parts('boat', fixed, moving); part.skin.material = skin; g.add(...list);
+  const { part, list } = parts('boat', fixed, moving); part.skin.material = skin; takeOutline(part.skin.geometry); g.add(...list);
   const doors = {}; for (const [kind, [system, name]] of Object.entries(KINDS)) doors[kind] = Array.from({ length: COUNT[kind] }, (_, n) => part[name(n)]);
   for (const o of Object.values(doors).flat()) o.visible = false;
   for (const n in part) if (n.startsWith('cap_')) part[n].visible = false;

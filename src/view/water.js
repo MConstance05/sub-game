@@ -23,6 +23,13 @@ export function waveHeight(x, z, t) {
   return h;
 }
 
+// How high the sea stands over a place as it is drawn: the waves carry the water to and fro as well (see surface below), and the smallest are only shading
+export function floatsAt(x, z, t) {
+  const s = swellAt(x, z, t), k = 1 + 1.2 * Math.min(1, Math.max(0, s.g / GREAT.high)); let px = x, pz = z, h = 0;
+  for (let n = 0; n < 3; n++) { let sx = 0, sz = 0; h = 0; for (const w of WAVES) { if (w.len < 11) continue; const q = w.x * px + w.z * pz + w.w * t, c = (1.5 * w.a * Math.cos(q) * w.len) / 6.28319; h += w.a * Math.sin(q); sx += w.x * c; sz += w.z * c; } px = x - sx * k; pz = z - sz * k; }
+  return s.h + h * k;
+}
+
 // A shock wave in the sea, where it meets the surface. It spreads as a sphere from the blast, so on the surface it opens as a ring, very
 // fast at first. The squeezed water is thrown up in a low hump with a few ripples after it, and the sea behind lies dark and smooth, the
 // "slick" seen at real tests. It weakens the further it has come. x: height, y: how far the sea behind it has gone dark, z: how strong it is
@@ -469,7 +476,7 @@ export function createOcean() {
         // Whitecaps, only on the highest crests
         float grain = texture2D(uNoise, p / 46.0 + uTime * 0.004).g * 0.55 + texture2D(uNoise, mat2(0.8, -0.6, 0.6, 0.8) * p / 21.0).b * 0.45;
         float patchy = texture2D(uNoise, p / 260.0 + uTime * 0.003).r;
-        float cap = smoothstep(1.02, 1.5, crest + (patchy - 0.5) * 1.5) * smoothstep(0.42, 0.68, grain + (crest - 1.1) * 0.18);
+        float cap = smoothstep(1.02, 1.5, crest + (patchy - 0.5) * 1.5) * smoothstep(0.42, 0.68, grain + (crest - 1.1) * 0.18); if (uLees > 0) cap *= lee(p); // none beside a submarine: there the foam belongs to its hull
         for (int i = 0; i < 4; i++) { if (uBooms[i].w <= 0.0) continue; float b = uBooms[i].z - length(p - uBooms[i].xy); if (b < -3.0 || b > 170.0) continue; // a shock from the air whips it white in one line, and leaves it ruffled
           cap = max(cap, uBooms[i].w * smoothstep(-2.5, 0.5, b) * (exp(-b / 6.0) * smoothstep(0.30, 0.56, grain) + 0.75 * exp(-b / 45.0) * smoothstep(0.50, 0.66, grain))); }
         col = mix(col, foamy * uAir, max(cap * 0.85 * (1.0 - far * 0.6), min(surf, 0.94)));
