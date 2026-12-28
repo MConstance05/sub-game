@@ -30,7 +30,7 @@ function addWhale(g) {
   for (let k = 0; k < 60; k++) {
     const a = g.random() * Math.PI * 2, r = (500 + g.random() * 1700) * WORLD.wide, x = Math.sin(a) * r, z = Math.cos(a) * r;
     if (g.terrain.heightAt(x, z) > -140) continue;
-    g.traffic.push({ id: g.nextId++, kind: 'whale', x, y: -40 - g.random() * 40, z, hdg: g.random() * Math.PI * 2, pitch: 0, v: TRAFFIC.whale.speed, turn: 0, noise: 0, calls: false, wait: g.random() * 20, pulse: between(g, TRAFFIC.whale.pulse), pod: 1 + Math.floor(g.random() * 3), shown: new Map(), leap: null, breaths: 3, air: between(g, TRAFFIC.whale.dive), depth: 60, known: new Set(), heard: new Map() });
+    g.traffic.push({ id: g.nextId++, kind: 'whale', x, y: -40 - g.random() * 40, z, hdg: g.random() * Math.PI * 2, pitch: 0, v: TRAFFIC.whale.speed, turn: 0, noise: 0, calls: false, wait: g.random() * 20, pulse: between(g, TRAFFIC.whale.pulse), pod: 1 + Math.floor(g.random() * 3), shown: new Map(), leap: null, run: 0, sink: 0, fluke: 0, gap: 3, breaths: 3, air: between(g, TRAFFIC.whale.dive), depth: 60, known: new Set(), heard: new Map() });
     return;
   }
 }
@@ -84,15 +84,25 @@ function swim(g, q, dt) {
     for (const s of g.subs.values()) if (Math.hypot(s.x - q.x, s.y - q.y, s.z - q.z) < W.reach) { q.known.add(s.id); q.shown.set(s.id, g.time + W.shown); to.push(s.id); }
     if (to.length) g.emit({ e: 'whalePulse', i: q.id, x: Math.round(q.x), y: Math.round(q.y), z: Math.round(q.z) }, to);
   }
-  if (q.leap !== null) { // in the air: thrown up and out, and down again on its side
+  if (q.leap !== null) { // in the air: thrown up and out, it tips over and comes down on its side
     q.leap += dt; const vy = 11.5 - 9.8 * q.leap;
-    q.x += Math.sin(q.hdg) * 4 * dt; q.z -= Math.cos(q.hdg) * 4 * dt; q.y += vy * dt; q.pitch = clamp(vy * 0.11, -0.7, 1.15);
-    if (vy < 0 && q.y < -2) { q.leap = null; g.emit({ e: 'slap', x: Math.round(q.x), z: Math.round(q.z) }); }
+    q.x += Math.sin(q.hdg) * 4 * dt; q.z -= Math.cos(q.hdg) * 4 * dt; q.y += vy * dt; q.pitch += (clamp(vy * 0.1, -0.2, 1.2) - q.pitch) * Math.min(1, dt * 3);
+    if (vy < 0 && q.y < -1.5) { q.leap = null; q.sink = vy * 0.45; q.v = 3.4; q.gap = 7; g.emit({ e: 'slap', x: Math.round(q.x), z: Math.round(q.z), h: Math.round(q.hdg * 100) / 100 }); }
     return;
   }
-  // Every minute or two it comes up to breathe
-  q.air -= dt;
-  if (q.air < 0) { q.depth = 1.5; if (q.y > -3 && q.breaths === 3 && g.random() < W.leap) { q.leap = 0; q.breaths--; return; } if (q.y > -3) { g.emit({ e: 'spout', x: Math.round(q.x), z: Math.round(q.z) }); q.breaths = q.breaths - 1; q.air = q.breaths > 0 ? 9 : -0.01; if (q.breaths <= 0) { q.breaths = 3; q.air = between(g, W.dive); q.depth = 25 + g.random() * 70; } } }
+  // Every minute or two it comes up to breathe: three breaths, sinking a little after each, and then it dives with its tail in the air. Some come up so fast that they leave the water
+  const was = q.air; q.air -= dt;
+  if (was >= 0 && q.air < 0) { q.run = g.random() < W.leap ? 1 : 0; q.gap = 3; q.breaths = 3; }
+  if (q.air < 0) {
+    if (q.run) { q.depth = 24; if (Math.abs(q.y + 24) < 3) q.run = 2; }
+    else {
+      if (q.y > -7) q.gap -= dt; q.depth = q.gap > 3.4 ? 4 : -0.6;
+      if (q.gap <= 0 && q.y > -1.1) {
+        g.emit({ e: 'spout', i: q.id, x: Math.round(q.x + Math.sin(q.hdg) * 5), z: Math.round(q.z - Math.cos(q.hdg) * 5) }); q.gap = 9;
+        if (--q.breaths <= 0) { q.air = between(g, W.dive); q.depth = 25 + g.random() * 70; q.fluke = 7; }
+      }
+    }
+  }
   q.turn = clamp(q.turn + (g.random() - 0.5) * dt * 0.12, -0.05, 0.05);
   let want = q.hdg + q.turn * 4, floor = -1e9;
   for (const f of [0, 60, 140]) floor = Math.max(floor, g.terrain.heightAt(q.x + Math.sin(q.hdg) * f, q.z - Math.cos(q.hdg) * f));
@@ -100,12 +110,15 @@ function swim(g, q, dt) {
   if (Math.hypot(q.x, q.z) > seaRoom()) want = bearingTo(q.x, q.z, 0, 0);
   let hurry = 1;
   for (const s of g.subs.values()) if (s.alive && Math.hypot(s.x - q.x, s.y - q.y, s.z - q.z) < W.shy) { want = bearingTo(s.x, s.z, q.x, q.z); hurry = 2.2; }
-  q.v += (W.speed * hurry - q.v) * Math.min(1, dt * 0.6);
+  if (q.run && floor > -45) q.run = 0;
+  const up = q.run === 2, dive = (q.fluke -= dt) > 0 && q.y > -14 && floor < -50;
+  if (up) q.v = Math.min(12.4, q.v + 3.4 * dt); else q.v += (W.speed * hurry - q.v) * Math.min(1, dt * 0.6);
   q.hdg = wrapAngle(q.hdg + clamp(wrapAngle(want - q.hdg), -0.16 * dt, 0.16 * dt));
-  const y = Math.min(-1.5, Math.max(-q.depth, floor + 25)), climb = clamp((y - q.y) * 0.1, -0.35, 0.35);
-  q.pitch += (climb - q.pitch) * Math.min(1, dt * 0.7);
+  const y = Math.max(-q.depth, floor + 25), climb = up ? 1.25 : dive ? -1.3 : clamp((y - q.y) * 0.1, -0.35, 0.35);
+  q.pitch += up ? clamp(climb - q.pitch, 0, 0.7 * dt) : (climb - q.pitch) * Math.min(1, dt * (dive ? 1 : 0.7));
   const cp = Math.cos(q.pitch);
-  q.x += Math.sin(q.hdg) * cp * q.v * dt; q.z -= Math.cos(q.hdg) * cp * q.v * dt; q.y = Math.min(-1.2, q.y + Math.sin(q.pitch) * q.v * dt);
+  q.x += Math.sin(q.hdg) * cp * q.v * dt; q.z -= Math.cos(q.hdg) * cp * q.v * dt; q.y = Math.min(-0.7, q.y + (Math.sin(q.pitch) * q.v + q.sink) * dt); q.sink *= Math.exp(-dt * 1.1);
+  if (up && q.y > -2) { q.run = 0; if (q.pitch > 0.8) { q.leap = 0; q.breaths = 2; } }
 }
 
 function listen(g, v) {
