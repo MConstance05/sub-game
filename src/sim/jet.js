@@ -306,14 +306,14 @@ function throwFlares(g, q) {
   g.emit({ e: 'flares', i: q.id, k: 'jet', v: r1(q.v), x: r1(q.x), y: r1(q.y), z: r1(q.z), h: r3(q.hdg) });
 }
 function startJam(g, q) { if (q.jamCd > 0 || stopped(q, 'jam')) return; q.jamT = J.jam.on; q.jamCd = J.jam.every; q.jamNo = (q.jamNo ?? 0) + 1; g.emit({ e: 'jam' }, [q.owner]); }
-// One missile against the jet's defences. Each burst of flares, and each time the jammer runs, gives one chance at each missile
+// One missile against the jet's defences. They work by themselves, whoever flies it, and a player can also set them off sooner. Each burst of flares, and each time the jammer runs, gives one chance at each missile
 function fooled(g, m, near) {
   const q = m.target; if (m.flare) return false; if (!q.pilot && near < 900 && q.left > 30) q.flee = g.time + 0.8; // it lights the burner to get away
   if (m.radar) {
-    if (!q.pilot && near < 1000) startJam(g, q); if (!(q.jamT > 0) || near > J.jam.near || near < 60 || m.jammed === q.jamNo) return false;
+    if (near < 1000) startJam(g, q); if (!(q.jamT > 0) || near > J.jam.near || near < 60 || m.jammed === q.jamNo) return false;
     m.jammed = q.jamNo; if (g.random() >= J.jam.chance) return false; m.flare = ahead(m);
   } else {
-    if (!q.pilot && near < 430) throwFlares(g, q); if (!(q.flaring > g.time) || near > J.flares.near || near < 40 || m.flared === q.flareNo) return false;
+    if (near < 430) throwFlares(g, q); if (!(q.flaring > g.time) || near > J.flares.near || near < 40 || m.flared === q.flareNo) return false;
     m.flared = q.flareNo; if (g.random() >= J.flares.chance) return false; m.flare = { x: q.x - Math.sin(q.hdg) * 40, y: q.y - 12, z: q.z + Math.cos(q.hdg) * 40 };
   }
   g.emit({ e: 'samFooled', own: m.owner, k: 'jet', ...(m.radar && { j: 1 }) }, [m.owner, q.owner]); return true;

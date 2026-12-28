@@ -259,7 +259,7 @@ export const GUIDE = {
       }],
       ['flares', 'Flares and jammer', {
         is: 'How a jet shakes off missiles.',
-        does: `Flares draw away missiles that follow heat: heat seekers and a submarine's surface-to-air missiles. The jammer blinds those with radar: radar missiles and a destroyer's air defence.`,
+        does: `Flares draw away missiles that follow heat: heat seekers and a submarine's surface-to-air missiles. The jammer blinds those with radar: radar missiles and a destroyer's air defence. Both work by themselves, also when you fly. In a jet, F or E sets them off sooner.`,
         counter: `Each gives one chance at each missile, so fire a second one. The jammer needs ${JET.jam.every} seconds before it works again.`,
         facts: [['Works', `${pc(JET.flares.chance)} of the time`], ['Flares', `${JET.flares.count} times`], ['Jammer', `${JET.jam.on} seconds at a time`]],
       }],

@@ -24,9 +24,9 @@ const SLOTS = [
 
 const AIR = [['buoy', 'R', 'Radio buoy. Links you with aircraft while you are deeper than your mast reaches'], ['plane', '0', 'Radar plane, called to your buoy or to you'], ['heli', 'J', 'Submarine-hunting helicopter, sent to a spot on the map. J again moves it. B flies it yourself'], ['jet', 'U', 'Fighter jet, sent to a spot on the map with the weapons you choose. U again flies it yourself, Shift with U moves it'], ['sam', 'K', 'Surface-to-air missile. Shift with K turns automatic fire on or off']];
 // And what a helicopter has while you fly it
-const FLYER = [['flytorp', '1', 'Torpedo, dropped where you look', 'torpedo'], ['flydart', '2', 'Hellfire, at what you have identified on the surface', 'hellfire'], ['flydip', 'F', 'Sonar on a cable, while it hovers low', 'dip'], ['flyback', 'B', 'Give it back to its crew', 'sub']];
+const FLYER = [['flytorp', '1', 'Torpedo, dropped where you look', 'torpedo'], ['flydart', '2', 'Hellfire, at what you have identified on the surface', 'hellfire'], ['flydip', 'F', 'Sonar on a cable, while it hovers low', 'dip'], ['flyflare', '', 'Flares, against missiles. The crew throws them by itself', 'flare'], ['flyback', 'B', 'Give it back to its crew', 'sub']];
 // And a jet
-const JETROW = [['jetgun', '1', 'Gun. Hold it down', 'cannon'], ['jetmain', '2', 'The weapons it was sent with', 'hellfire'], ['jetheat', 'Q', 'Heat-seeking missile, at aircraft', 'hellfire'], ['jetflare', 'F', 'Flares, against missiles that follow heat', 'flare'], ['jetjam', 'E', 'Jammer, against missiles with radar', 'jammer'], ['jetback', 'U', 'Give it back to its pilot', 'sub']];
+const JETROW = [['jetgun', '1', 'Gun. Hold it down', 'cannon'], ['jetmain', '2', 'The weapons it was sent with', 'hellfire'], ['jetheat', 'Q', 'Heat-seeking missile, at aircraft', 'hellfire'], ['jetflare', 'F', 'Flares, against missiles that follow heat. They go off by themselves, and F throws some sooner', 'flare'], ['jetjam', 'E', 'Jammer, against missiles with radar. It starts by itself, and E starts it sooner', 'jammer'], ['jetback', 'U', 'Give it back to its pilot', 'sub']];
 
 const PLAN_BUTTON = { x: 30, y: 68, w: 138, h: 32 };
 const SCAN_BUTTON = { x: 30, y: 30, w: 138, h: 32 }; // on the large map
@@ -216,15 +216,15 @@ export class Hud {
     if (this.last.flying !== !!q) this.root.classList.toggle('flying', (this.last.flying = !!q)); if (!q) return; const down = me.fd || q.cb > 0, P = PILOT;
     this.slot('flytorp', q.tl, me.fc / P.drop.every, q.tl > 0 && !me.fc && !down); this.slot('flydart', q.hl, me.dc / HELI.hellfire.every, q.hl > 0 && !me.dc); this.tag('flydart', me.dc && q.hl ? `${me.dc} s` : '');
     this.slot('flydip', '', 0, down || Math.abs(q.v) < P.dip.speed); this.slots.flydip.el.classList.toggle('out', !!down); this.tag('flydip', me.fd === 2 ? 'Listening' : me.fd ? 'Lowering' : q.cb > 0 ? 'Raising' : '');
-    this.slot('flyback', '', 0, true); this.tag('flyback', 'Boat');
+    this.slot('flyflare', q.fl ?? 0, 0, q.fl > 0); this.tag('flyflare', q.fl > 0 ? 'Auto' : ''); this.slot('flyback', '', 0, true); this.tag('flyback', 'Boat');
   }
 
   // The row of a jet you fly
   jetRow(q, me) {
     if (this.last.jetting !== !!q) { this.last.jetting = !!q; this.root.classList.toggle('jetting', !!q); } if (!q) return; this.root.classList.toggle('flying', (this.last.flying = true));
     const load = KINDS[q.ld ?? 0]; if (this.last.jetload !== load) { this.last.jetload = load; this.slots.jetmain.el.querySelector('svg').outerHTML = icons[{ radar: 'hellfire', ship: 'missile', nuke: 'icbm' }[JET.loads[load][0]] ?? 'bomb']; this.slots.jetmain.el.title = JETLOAD[q.ld ?? 0][2]; }
-    this.slot('jetgun', q.rd, 1 - q.rd / JET.gun.rounds, q.rd > 0 && !((q.sy ?? 0) & 1)); this.tag('jetgun', (q.sy ?? 0) & 1 ? 'Out' : ''); this.tag('jetmain', (q.sy ?? 0) & 4 ? 'Out' : ''); this.slot('jetmain', q.mw, 0, q.mw > 0 && !((q.sy ?? 0) & 4)); this.slot('jetheat', q.hm, 0, q.hm > 0); this.slot('jetflare', q.fl, 0, q.fl > 0); this.slots.jetflare.el.classList.toggle('urge', !!me?.jw && !me.jw[2] && q.fl > 0);
-    this.slot('jetjam', '', q.jm ? 0 : q.jc / JET.jam.every, (q.jm || !q.jc) && !((q.sy ?? 0) & 2)); this.tag('jetjam', (q.sy ?? 0) & 2 ? 'Out' : q.jm ? 'On' : q.jc ? `${q.jc} s` : ''); this.slots.jetjam.el.classList.toggle('urge', !!me?.jw?.[2] && !q.jm && !q.jc); this.slot('jetback', '', 0, true); this.tag('jetback', 'Boat');
+    this.slot('jetgun', q.rd, 1 - q.rd / JET.gun.rounds, q.rd > 0 && !((q.sy ?? 0) & 1)); this.tag('jetgun', (q.sy ?? 0) & 1 ? 'Out' : ''); this.tag('jetmain', (q.sy ?? 0) & 4 ? 'Out' : ''); this.slot('jetmain', q.mw, 0, q.mw > 0 && !((q.sy ?? 0) & 4)); this.slot('jetheat', q.hm, 0, q.hm > 0); this.slot('jetflare', q.fl, 0, q.fl > 0); this.tag('jetflare', q.fl > 0 ? 'Auto' : '');
+    this.slot('jetjam', '', q.jm ? 0 : q.jc / JET.jam.every, (q.jm || !q.jc) && !((q.sy ?? 0) & 2)); this.tag('jetjam', (q.sy ?? 0) & 2 ? 'Out' : q.jm ? 'On' : q.jc ? `${q.jc} s` : 'Auto'); this.slot('jetback', '', 0, true); this.tag('jetback', 'Boat');
   }
 
   slot(id, n, cool, ok) {
