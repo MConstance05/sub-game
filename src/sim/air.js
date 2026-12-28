@@ -9,6 +9,7 @@ import { hitShip } from './shipwreck.js';
 import { lose } from './airwing.js';
 import { wingHeli, padWay, overCarrier } from './flightdeck.js';
 import { flown, flownBy, leaveStick, pilotAction, pilotSeen } from './pilot.js';
+import { crashes } from './aircrash.js';
 import { jetAction, moveJet, moveJets, burst, jetSeen, jetMe, jetArms, jetsAt, samTricked, captainJet } from './jet.js';
 
 const r0 = Math.round, r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000;
@@ -360,7 +361,7 @@ export function moveAir(g, dt) {
     if (q.state !== 'go' && q.state !== 'fall' && !q.home && !q.orphan && !g.subs.get(q.owner)?.alive) { leaveStick(g, q); q.state = 'go'; }
     if (q.state === 'fall') fall(g, q, dt); else if (q.kind === 'plane') movePlane(g, q, dt); else if (q.kind === 'jet') moveJet(g, q, dt); else moveHeli(g, q, dt);
   }
-  doorGuns(g, dt); moveJets(g, dt);
+  crashes(g); doorGuns(g, dt); moveJets(g, dt);
   g.aircraft = g.aircraft.filter((q) => !q.dead);
   for (const m of g.sams) moveSam(g, m, dt);
   g.sams = g.sams.filter((m) => !m.dead);

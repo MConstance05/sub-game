@@ -62,7 +62,19 @@ function lowest(g, q) {
   return low;
 }
 // Turns the nose towards heading `h` and pitch `p`, at a speed of `pace`. It has to bank before it can turn
+// The computer turns away from any aircraft that it would come too close to: up or down, whichever way they already part, and to the side. After its prey, only at the last moment
+function clear(g, q, h, p) {
+  const K = J.clash, prey = q.goal?.air ? q.goal.at : null, vx = Math.sin(q.hdg) * Math.cos(q.pitch) * q.v, vy = Math.sin(q.pitch) * q.v, vz = -Math.cos(q.hdg) * Math.cos(q.pitch) * q.v; let best = null, soon = Infinity;
+  for (const o of g.aircraft) {
+    if (o === q || o.dead || o.state === 'fall') continue; const x = o.x - q.x, y = o.y - q.y, z = o.z - q.z; if (Math.abs(y) > 260 || Math.hypot(x, z) > K.range * (o === prey ? 0.4 : 1)) continue;
+    const c = Math.cos(o.pitch), u = Math.sin(o.hdg) * c * o.v - vx, v = Math.sin(o.pitch) * o.v - vy, w = -Math.cos(o.hdg) * c * o.v - vz, t = clamp(-(x * u + y * v + z * w) / Math.max(1, u * u + v * v + w * w), 0, K.ahead * (o === prey ? 0.4 : 1)), miss = [x + u * t, y + v * t, z + w * t], d = Math.hypot(...miss), wide = (K.near + (o.kind === 'plane' ? 25 : 0)) * (o === prey ? 0.6 : 1);
+    if (d < wide && t < soon) { soon = t; best = { o, miss, hard: 1 - 0.5 * (d / wide) }; }
+  }
+  if (!best) return [h, p]; const { o, miss, hard } = best, up = Math.abs(miss[1]) > 1 ? -Math.sign(miss[1]) : q.id > o.id ? 1 : -1, right = miss[0] * Math.cos(q.hdg) + miss[2] * Math.sin(q.hdg), side = Math.abs(right) > 1 ? -Math.sign(right) : 1; // both to their right when they meet head on
+  return [wrapAngle(q.hdg + side * 0.9 * hard), clamp(q.pitch + up * 0.6 * hard, -0.6, 0.7)];
+}
 export function steer(g, q, h, p, pace, dt) {
+  if (!q.pilot) [h, p] = clear(g, q, h, p);
   const R = Math.hypot(q.x, q.z), rim = WORLD.battleRadius + (WORLD.half - WORLD.battleRadius) * J.beyond, F = fit(q), w = Math.min(J.turn, (J.load * G) / Math.max(q.v, 60)) * F.turn, wp = Math.min(J.turn, (J.load * G) / Math.max(q.v, 60)) * F.nose;
   const out = Math.cos(q.hdg - Math.atan2(q.x, -q.z)); if (q.state !== 'go' && q.state !== 'come' && q.state !== 'home' && out > -0.5 && R + Math.max(0, out) * (q.v / w) > rim) { h = bearingTo(q.x, q.z, 0, 0); pace = Math.min(pace, J.quick); } // no further out
   const low = lowest(g, q), sink = Math.min(0, Math.sin(q.pitch)) * q.v, room = q.y - low + sink * 1.5;

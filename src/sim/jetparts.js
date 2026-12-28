@@ -19,10 +19,11 @@ function weigh(h) {
     drag: (2 - wL - wR) * 2.5 + gone('ail') + gone('flap') + gone('stab') + gone('rudder'), lean: clamp((wL - wR) * 0.25 + (eL - eR) * 0.08, -0.3, 0.3),
   };
 }
+const newHurt = () => ({ engine: [1, 1], wing: [1, 1], lost: 0, holes: [0, 0, 0, 0], sys: {}, out: [0, 0], relit: [false, false] });
 const spot = { wing: 0, body: 2, tail: 3 };
 // One hit at (x, z). `much`: 1 for two rounds of a jet's gun
 export function wound(g, q, x, z, much) {
-  const h = (q.hurt ??= { engine: [1, 1], wing: [1, 1], lost: 0, holes: [0, 0, 0, 0], sys: {}, out: [0, 0], relit: [false, false] }), s = x > 0 ? 1 : 0, out = Math.abs(x), r = g.random, W = JET.wound, say = [];
+  const h = (q.hurt ??= newHurt()), s = x > 0 ? 1 : 0, out = Math.abs(x), r = g.random, W = JET.wound, say = [];
   const hole = (i) => { h.holes[i] = Math.min(8, h.holes[i] + Math.max(1, Math.round(much))); }, lose = (name, chance) => { const b = bit(name, s); if (!(h.lost & b) && r() < chance * much) { h.lost |= b; say.push(name + (s ? 'R' : 'L')); } };
   if (z > 6 && out > 1.6) { hole(spot.tail); lose('stab', W.piece); } else if (z > 3 && out > 1.1 && out < 2.4) { hole(spot.tail); lose('rudder', W.piece); } else if (out >= 1.9) {
     hole(spot.wing + s); h.wing[s] = Math.max(0, h.wing[s] - W.wing * much * (0.6 + 0.8 * r())); if (z > 2) lose(out > 4.2 ? 'ail' : 'flap', W.piece);
@@ -31,6 +32,8 @@ export function wound(g, q, x, z, much) {
   }
   weigh(h); if (say.length) g.emit({ e: 'jetHurt', i: q.id, p: say }, [q.owner]);
 }
+// A wing comes off in a collision: 0 the left one, 1 the right one
+export function tearWing(q, side) { const h = (q.hurt ??= newHurt()); h.torn = (h.torn ?? 0) | (1 << side); h.wing[side] = 0; weigh(h); }
 // What comes back: systems after a while, and an engine that went out, once and with less power
 export function mend(g, q) {
   const h = q.hurt; if (!h) return; const say = [];
@@ -49,4 +52,4 @@ function onJet(x, z) { z = clamp(z, -8, 8.5); const wide = z < -3 ? 1.2 : z < 5.
 export const anywhere = (g) => onJet((g.random() + g.random() - 1) * 7, g.random() * 15 - 6.5);
 
 // For everyone who sees it: dead engines, what is gone, and how many holes there are. For its owner also how well it still turns, in per cent
-export const partsSeen = (q, own, now) => { const h = q.hurt; if (!h) return {}; const ed = (h.engine[0] <= 0 ? 1 : 0) + (h.engine[1] <= 0 ? 2 : 0); return { ...(ed && { ed }), ...(h.lost && { lo: h.lost }), ho: [...h.holes], ...(own && { tu: Math.round(h.fit.turn * 100), pw: h.engine.map((e) => Math.round(works(e) * 100)), sy: SYSTEMS.reduce((a, n, i) => a | (h.sys[n] ? 1 << i : 0), 0), re: h.out.map((t) => (t ? Math.max(1, Math.ceil(t - now)) : 0)) }) }; };
+export const partsSeen = (q, own, now) => { const h = q.hurt; if (!h) return {}; const ed = (h.engine[0] <= 0 ? 1 : 0) + (h.engine[1] <= 0 ? 2 : 0); return { ...(ed && { ed }), ...(h.lost && { lo: h.lost }), ...(h.torn && { wo: h.torn }), ho: [...h.holes], ...(own && { tu: Math.round(h.fit.turn * 100), pw: h.engine.map((e) => Math.round(works(e) * 100)), sy: SYSTEMS.reduce((a, n, i) => a | (h.sys[n] ? 1 << i : 0), 0), re: h.out.map((t) => (t ? Math.max(1, Math.ceil(t - now)) : 0)) }) }; };

@@ -15,6 +15,7 @@ export function jetEvent(e, mine, { stage, sound, hud, refuse, who, meId, bearin
       return true;
     }
     case 'jetHit': stage.jetHit(e); sound.airburst(sound.at(e.x, e.y, e.z, 1200), 0.3); return true;
+    case 'jetClash': { stage.jetClash(e); const p = sound.at(e.x, e.y, e.z, e.f ? 3200 : 1900); sound.scrap(p); sound.airburst(p, e.f ? 1 : 0.6); if (e.f) sound.boom(p, 1); if (e.own.includes(meId)) { const d = stage.camera.position.distanceTo(e); if (d < 300) stage.shake = Math.max(stage.shake, 1.2); if (!e.f) note('Collision<small>Your aircraft touched another one</small>', 'ribbons', 3500, 'bad'); } return true; }
     case 'jetMach': stage.jetMach?.(e); if (!latest?.ac.some((q) => q.i === e.i)) { const d = stage.camera.position.distanceTo(e); if (d < 5000) stage.onBang(e, d, undefined, true); } return true; // with the jet in sight, the boom comes from jetboom.js
     case 'jetHurt': { const gone = e.p.filter((p) => !p.startsWith('hit')).map(partName); if (gone.length && stage.fly?.ak === 2) { sound.denied(); note(`${gone.map((s, i) => (i ? s.toLowerCase() : s)).join(' and ')} hit`, 'ribbons', 3000, 'bad'); } return true; }
     case 'jetFixed': if (stage.fly?.ak === 2) { sound.report(); note(`${e.p.map(partName).map((s, i) => (i ? s.toLowerCase() : s)).join(' and ')} working again`, 'ribbons', 2500, 'good'); } return true;
@@ -34,6 +35,7 @@ export function jetEvent(e, mine, { stage, sound, hud, refuse, who, meId, bearin
     case 'leaving': note('Your jet is out of fuel and leaves the area', 'ribbons', 4000); return true;
     case 'samFooled': note(mine ? `The jet's ${e.j ? 'jammer' : 'flares'} drew your missile away` : `${e.j ? 'Jammer' : 'Flares'} worked. Your jet dodged the missile`, 'ribbons', 3500, mine ? 'bad' : 'good'); return true;
     case 'airDown':
+      if (e.why === 'crash') { if (mine) { sound.denied(); note(`Your jet was lost in a collision<small>The next one takes ${JET.again / 60} minutes</small>`, 'ribbons', 5000, 'bad'); } note(`${mine ? 'Your' : 'A'} jet was lost in a collision`, 'feed', 8000); return true; }
       if (mine) { sound.denied(); note(`Your jet was ${e.by === meId ? 'caught in your own blast' : 'shot down'}<small>The next one takes ${JET.again / 60} minutes</small>`, 'ribbons', 5000, 'bad'); } else if (e.by === meId) { sound.good(); note('Fighter jet shot down', 'ribbons', 5000, 'good'); }
       note(mine && e.by === meId ? 'Your jet was caught in your own blast' : e.by ? `${who(e.by)} shot down ${mine ? 'your' : 'a'} jet` : 'A jet was shot down', 'feed', 8000); return true;
     default: return false;
