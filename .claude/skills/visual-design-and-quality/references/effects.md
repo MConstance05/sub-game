@@ -17,7 +17,7 @@ One event reads as one body of fire, smoke or water with structure inside it, no
 - **Debris** has believable size and material: bent plate of a metre or less, not black slabs of six metres, which looked like a bug.
 - **Timing**: effects begin at visible contact, not before.
 - Vapour, shock rings and cones appear only where physics makes them: hard turns, near the speed of sound, moist air.
-- Fine and dim beats large and bright. Few glittering bits, moving slowly. Matt's word for the opposite is "cartoonish".
+- Fine and dim beats large and bright. Few glittering bits, moving slowly. The owner's word for the opposite is "cartoonish".
 
 ## Seen from everywhere
 From above, beside, below, inside, far away, through water, against bright sky and against dark sea, by day and by night, and with the camera moving round it, so that nothing turns out to be a flat card.

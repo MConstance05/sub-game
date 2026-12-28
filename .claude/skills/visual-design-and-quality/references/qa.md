@@ -17,7 +17,7 @@ node $S sub --with '{"y":-120}'                             # deeper
 node $S --fight carrierfight --times 14,30,50               # a real battle
 ```
 
-- It writes to the temp folder (or `--out`): single pictures, `sheet.jpg`, `stats.json`. **Open `sheet.jpg`, then the single pictures that matter at full size.** Small sheets hide exactly the faults Matt finds.
+- It writes to the temp folder (or `--out`): single pictures, `sheet.jpg`, `stats.json`. **Open `sheet.jpg`, then the single pictures that matter at full size.** Small sheets hide exactly the faults the owner finds.
 - Loading takes 10 to 20 seconds with a graphics card and 2 to 3 minutes without, plus some seconds for each picture. Put angles, times and places into one run instead of starting it again and again; every angle is taken for every place and time, so choose few.
 - The camera stays above water for ships and aircraft, so photograph a propeller or keel with `--plain`. A close-up from a bad side can end up inside a neighbouring part: take another angle.
 - `--ref` before and after must use the same angles, places and size.
@@ -53,4 +53,4 @@ Go through it with the pictures open. Name what you saw, not "fine".
 **Neighbours**: the usual afternoon, and other things that share the code, look as before.
 
 ## The independent reviewer
-`.claude/agents/visual-reviewer.md`. For large jobs, after your own passes. Give it: what was asked in Matt's words, reference paths, before and after folders, strips or clips, the subject's name in `look.mjs`, and which guides apply. Not your own opinion. It returns a ranked list. Fix or answer each point, then photograph those places again. One round is usually enough; a second only if serious faults were found.
+`.claude/agents/visual-reviewer.md`. For large jobs, after your own passes. Give it: what was asked in the owner's words, reference paths, before and after folders, strips or clips, the subject's name in `look.mjs`, and which guides apply. Not your own opinion. It returns a ranked list. Fix or answer each point, then photograph those places again. One round is usually enough; a second only if serious faults were found.

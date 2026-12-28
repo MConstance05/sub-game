@@ -9,14 +9,14 @@ A model is finished when its **parts** convince up close, not when its outline i
 3. **Joins.** Where two volumes meet there is a fillet, frame, flange, bracket or seam. Overhangs have supports under them.
 4. **Working parts** with a reason: hinge, pivot, rail, ram, cable, bolts. Ask "how is it held on, and how does it move?"
 5. **Small detail** at the scale of a person: handles, rungs, rails, hatches, lamps, pipes, lettering. This is what tells the eye the size.
-6. **Insides** of everything that opens: bays, silos, hangars, cockpits, tubes, hatches. Matt sees an empty white room at once.
+6. **Insides** of everything that opens: bays, silos, hangars, cockpits, tubes, hatches. The owner sees an empty white room at once.
 
 ## Faults that have come back again and again here
 - **Boxes, capsules and cylinders standing in for equipment**: deck guns, launchers, radar dishes, vehicles, life rafts, anchors, boats. If a part could be described as "a box with a tube", it is not done.
 - **The stern, the rear and the underside** treated as leftovers. Do the worst angle second, not last.
 - **Parts that do not join**: engine nozzles like cubes with gaps, fins that look detached, lids lying level on a sloping deck, a ladder across a door.
 - **Smooth, inflated animals.** A shark with an even skin and drawn-on gills reads as a blow-up toy. Living things need planes, muscle, folds, a real mouth, an eye set in a socket, uneven colour borders, scars, fins with thickness that grow out of the body.
-- **People as pegs.** Use the crew figure (`peoplefigure.js`) or a properly shaped body; if you can't make a good one, use a base whose licence allows publishing it (CC0). Matt accepts an import over a poor own model.
+- **People as pegs.** Use the crew figure (`peoplefigure.js`) or a properly shaped body; if you can't make a good one, use a base whose licence allows publishing it (CC0). The owner accepts an import over a poor own model.
 - **Identical copies in a row.** Vary angle, spacing, wear, load, wing fold.
 - **Decimated far versions with stray corners.** The far shape must stay inside the near one (there is a test for parked aircraft).
 

@@ -1,6 +1,6 @@
 # Speed
 
-Matt plays at 3440x1440 on High with a fast card, at up to 144 frames a second; others have less. High must look its best. Save elsewhere: distance, Medium and Low, and what nobody sees.
+The main target is 3440x1440 on High with a fast card, at up to 144 frames a second; others have less. High must look its best. Save elsewhere: distance, Medium and Low, and what nobody sees.
 
 ## Means already here
 - **Detail levels** by distance: fine fittings within about 260 to 380 m, details within 900 m, a plain shape beyond. The change must not be visible: check just before and after it.
@@ -19,4 +19,4 @@ A weapon 6,000 to 10,000 triangles in 2 to 6 draws. A whale 15,000 near, 3,000 f
 - Shader programs after loading and after play: `look.mjs` prints both, and they must be equal. State the new total. A cold start matters too: the first use of an effect must not freeze.
 - Test the worst case: close to the camera, several at once, inside the biggest fight.
 
-If looks and speed collide on High in a way players would feel, ask Matt, with a picture and the number for each choice.
+If looks and speed collide on High in a way players would feel, ask the owner, with a picture and the number for each choice.

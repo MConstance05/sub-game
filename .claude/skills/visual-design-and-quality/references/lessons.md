@@ -1,8 +1,8 @@
-# Lessons from Matt's feedback
+# Lessons from the owner's feedback
 
 One line for each lesson that would apply again. Newest facts win. How to add: SKILL.md, section 7. Numbers are pull requests.
 
-## What he likes: do more of this
+## What the owner likes: do more of this
 - Realistic models with visible construction: the missiles after 20, the jet after 51, the rebuilt SLBMs (70).
 - Animals with real anatomy, skin and behaviour: the humpbacks (52).
 - Joined-up flames and billowing smoke (68), one clean blast under water (77 to 80).
@@ -34,7 +34,7 @@ One line for each lesson that would apply again. Newest facts win. How to add: S
 - Deck lights as flat bright discs. Real lens, housing, glow at night (96).
 - White-out of a ship by a close explosion (71).
 - Decoys with lit rings and bands looked like science fiction. Plain metal, at the size that fits their tube.
-- A spike on the missile's nose: real, but odd to look at, and he did not want it (70). Realistic is not enough when it reads as a mistake.
+- A spike on the missile's nose: real, but odd to look at, and not wanted (70). Realistic is not enough when it reads as a mistake.
 
 ### Motion without weight
 - The breach looked like few keyframes, stiff on the way down. Computed from buoyancy, blended with turning speed (82).
@@ -56,8 +56,8 @@ One line for each lesson that would apply again. Newest facts win. How to add: S
 - Blurry lettering on the destroyer (91).
 - Blocky squares at the edge of smoke (24, 42).
 
-## How he works
-- Gives feedback by voice, one thing at a time. Read for meaning; say how you read an unclear phrase.
+## How the feedback works
+- It is often dictated and comes one thing at a time. Read for meaning; say how you read an unclear phrase.
 - "Pretty good" with a "but" is a request for one more pass on that point only. Keep the rest exactly as it is.
 - "Slightly", "a little" and "5%" are meant literally.
 - Prefers before and after pictures, and clips for motion.
