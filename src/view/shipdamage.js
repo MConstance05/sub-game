@@ -4,12 +4,12 @@
 import * as THREE from 'three';
 import { throughWater } from './seabed.js';
 import { tornPlate } from './tornplate.js';
-import { SLIDE, pastUniforms, remember } from './cargoslide.js';
+import { SLIDE, pastUniforms, remember, broken } from './cargoslide.js';
 
 export const MOST = 8, PIECES = 20, FIRES = 8;
 const COMMON = /* glsl */ `
   uniform vec4 uHits[${MOST}]; uniform float uKinds[${MOST}]; uniform int uCount; uniform vec2 uCut; uniform float uBurning, uTime, uRoll, uTrim;
-  uniform vec4 uFires[${FIRES}]; uniform float uHeat[${FIRES}], uSoot[${FIRES}]; uniform int uLit;
+  uniform vec4 uFires[${FIRES}]; uniform float uHeat[${FIRES}], uSoot[${FIRES}]; uniform int uLit; uniform vec4 uBroke;
   varying vec3 vShip;
   float sh(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float lumpy(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -36,9 +36,12 @@ export function shipMaterial(options, kind, u) {
         vec3 c = position - box; // knocked crooked
         float a = (own - 0.5) * shove * 1.3, b = (fract(own * 7.0) - 0.5) * shove * 0.9;
         c.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * c.xz; c.xy = mat2(cos(b), -sin(b), sin(b), cos(b)) * c.xy;
-        vec4 way = slid(box, own); off += way.xyz; if (way.w < 0.0 || (aBox.w < 0.0 && dot(way.xyz, way.xyz) > 0.0)) gone = 1.0; // over the side; and lashing rods (below 0) are off as soon as it moves
+        float nose; vec4 way = slid(box, own, nose); off += way.xyz; if (way.w < 0.0 || (aBox.w < 0.0 && dot(way.xyz, way.xyz) > 0.0)) gone = 1.0; // over the side; and lashing rods (below 0) are off as soon as it moves
         float r = way.w * (uRoll < 0.0 ? 1.0 : -1.0); c.xy = mat2(cos(r), sin(r), -sin(r), cos(r)) * c.xy; r = max(way.w, 0.0) * (fract(own * 5.0) - 0.5) * 1.3; c.xz = mat2(cos(r), sin(r), -sin(r), cos(r)) * c.xz;
-        float brk = min(abs(box.z - uCut.x), abs(box.z - uCut.y)); if (brk < 7.0 + own * 12.0 || box.z < uCut.x || box.z > uCut.y) gone = 1.0;
+        if (nose != 0.0) { // into the gap: end down, and where the blast was, stove in
+          float k = min(abs(nose), 1.0) * step(own, 0.45); c.y *= 1.0 - 0.3 * k * (0.6 + 0.4 * sin(c.z * 1.1 + own * 20.0)); c.x *= 1.0 + 0.12 * k * sin(c.z * 0.9 + own * 9.0); c.yz = mat2(cos(nose), sin(nose), -sin(nose), cos(nose)) * c.yz;
+        }
+        if (box.z <= uCut.x || box.z > uCut.y) gone = 1.0; // on the other half
         transformed = box + c * (1.0 - gone) + off;
       }` : /* glsl */ `
       if ((uGone[int(_piece + 0.5)] > 0.5) != (uStump > 0.5)) transformed = vec3(0.0); // torn off, or what is left where something was`));
@@ -46,7 +49,7 @@ export function shipMaterial(options, kind, u) {
       ${kind === 'cargo' ? 'if (vScorch > 0.0) { float r = lumpy(vShip * 0.8) * 0.45 + lumpy(vShip * vec3(2.6, 1.1, 2.6)) * 0.35 + lumpy(vShip * 7.0) * 0.2; diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.014, 0.013, 0.012), vec3(0.052, 0.029, 0.019), r * smoothstep(0.45, 0.9, vScorch)), clamp(vScorch * (0.78 + r * 0.42), 0.0, 0.96)); }' : /* glsl */ `
       if (uCount > 0 || uLit > 0 || uCut.x > -900.0 || uCut.y < 900.0) {
         float rough = lumpy(vShip * 0.75) * 0.6 + lumpy(vShip * 2.1) * 0.4, torn = 0.0, scorch = 0.0, open = 0.0;
-        if (uCut.x > -900.0 || uCut.y < 900.0) { float at = tornAt(vShip), room = min(at - uCut.x, uCut.y - at); if (room < 0.0) discard; torn = 1.0 - smoothstep(0.1, 0.35, room); scorch = 0.7 * (1.0 - smoothstep(0.5, 7.0, room)); open = 1.0 - smoothstep(0.0, 16.0, room); }
+        if (uCut.x > -900.0 || uCut.y < 900.0) { float at = tornAt(vShip), room = min(at - uCut.x, uCut.y - at); if (room < 0.0) discard; float seen = smoothstep(0.0, 3.0, uBroke.y); torn = seen * (1.0 - smoothstep(0.1, 0.35, room)); scorch = seen * 0.7 * (1.0 - smoothstep(0.5, 7.0, room)); open = seen * (1.0 - smoothstep(0.0, 16.0, room)); } // the crack shows as it opens, not all at once
         for (int i = 0; i < uCount; i++) {
           vec3 q = vShip - uHits[i].xyz; float under = uKinds[i] < 0.5 ? 1.0 : 0.0, d = length(q * vec3(${within ? '0.75' : '0.55'}, 1.0, 0.85)) / uHits[i].w${within ? ' * 1.5' : ''}, edge = 0.52 + 0.55 * (rough - 0.35);
           if (d < edge) discard;
@@ -94,7 +97,7 @@ export function breakable(g, hits, { half, wide, plate = wide, skin = null, fix 
   u.fore = fore; u.hits = hits; u.cutAt = null; u.rims = [];
   u.damage = (q) => {
     const list = q.ht ?? [];
-    hits.uBurning.value = q.fv ?? 0; hits.uRoll.value = q.r ?? 0; hits.uTrim.value = q.p ?? 0; remember(hits, hits.uTime.value);
+    hits.uBurning.value = q.fv ?? 0; hits.uRoll.value = q.r ?? 0; hits.uTrim.value = q.p ?? 0; remember(hits, hits.uTime.value); broken(hits, q, hits.uTime.value);
     hits.uLit.value = Math.min(FIRES, q.fs?.length ?? 0); q.fs?.slice(0, FIRES).forEach(([x, y, z, v, most, soot = 1], i) => { hits.uFires.value[i].set(x, y, z, 2.5 + 4.5 * most); hits.uHeat.value[i] = v; hits.uSoot.value[i] = soot; });
     const mark = list.length ? list.length * 1000 + list.at(-1)[2] : 0;
     if (mark !== shown) {
@@ -112,7 +115,7 @@ export function breakable(g, hits, { half, wide, plate = wide, skin = null, fix 
     }
     if (aft) { // both broken ends sink lowest
       const f = q.fo ?? 0, gap = q.y < -20 ? 5 : f * 7;
-      for (const [o, a, away] of [[fore, f * 0.42, -gap], [aft, f * -0.5, gap]]) { o.rotation.x = a; o.position.set(0, Math.sin(a) * cutAt - f * 5, cutAt * (1 - Math.cos(a)) + away); }
+      for (const [o, a, away] of [[fore, f * 0.42, -gap], [aft, f * -0.5, gap]]) { o.rotation.x = a; hits.uTilt.value[o === aft ? 'y' : 'x'] = a; hits.uBroke.value.w = gap; o.position.set(0, Math.sin(a) * cutAt - f * 5, cutAt * (1 - Math.cos(a)) + away); }
     }
   };
   u.partAt = (z) => (aft && z > cutAt ? aft : fore); // which half a place is on

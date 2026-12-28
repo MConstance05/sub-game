@@ -302,12 +302,12 @@ export class Stage {
     const fx = this.effects, key = 'q' + q.i, u = o.userData, hull = u.hull ?? DESTROYER, { stem: STEM, draught: DRAUGHT, half: halfAt } = hull, S = sizeOf(hull), few = u.hull ? { low: 0.35, medium: 0.7, high: 1 }[this.quality] ?? 0.7 : 1, sin = Math.sin(q.h), cos = Math.cos(q.h), j = (a) => (Math.random() - 0.5) * a, slope = Math.sin(o.rotation.x), p = o.position;
     const place = (s, L) => [p.x + sin * (STEM - s) + cos * L, p.z - cos * (STEM - s) + sin * L]; // s metres behind the stem, L to starboard
     const deep = (s) => { const [x, z] = place(s, 0); return waveHeight(x, z, this.time) - (p.y + slope * (STEM - s)) + DRAUGHT; }; // how far the keel is under water there
-    const bow = deep(4 * S), was = u.water ??= { bow, parts: [8, 34, 72, 110, 138].map((a) => ({ s: a * S, deep: deep(a * S), low: 9 })), slams: [], wet: 0 }, sunk = q.lo || q.br, dive = dt > 0 ? (bow - was.bow) / dt : 0; was.bow = bow;
-    const ends = [bow, deep(hull.long / 2), deep(hull.long)], tall = DRAUGHT * 2.5, wet = (s) => { const f = clamp(s / hull.long, 0, 1) * 2, d = f < 1 ? ends[0] + (ends[1] - ends[0]) * f : ends[1] + (ends[2] - ends[1]) * (f - 1); return clamp((d / DRAUGHT - 0.15) * 3, 0, 1) * clamp((tall * 1.35 - d) / (tall * 0.25), 0, 1) * (q.lo ? 1.85 + 0.5 * Math.exp(-(((d - tall) / (tall * 0.12)) ** 2)) : 1); }; // no foam where the hull hangs clear of the water, or where it has gone under
-    this.wakes.follow(key, p, q.h, sunk ? q.v * 0.7 : q.v, clamp(bow / DRAUGHT, 0, 2), dt, this.time, hull, wet);
-    if (dt <= 0 || sunk) return;
+    const bow = deep(4 * S), was = u.water ??= { bow, parts: [8, 34, 72, 110, 138].map((a) => ({ s: a * S, deep: deep(a * S), low: 9 })), slams: [], wet: 0 }, sunk = q.lo || q.br, dive = dt > 0 ? (bow - was.bow) / dt : 0; was.bow = bow; const dying = (was.dying = sunk ? Math.min(1, (was.dying ?? (was.seen ? 0 : 1)) + dt / 4) : 0); was.seen = true; // what the water does changes over some seconds, not in the frame in which she is lost
+    const ends = [bow, deep(hull.long / 2), deep(hull.long)], tall = DRAUGHT * 2.5, wet = (s) => { const f = clamp(s / hull.long, 0, 1) * 2, d = f < 1 ? ends[0] + (ends[1] - ends[0]) * f : ends[1] + (ends[2] - ends[1]) * (f - 1); return clamp((d / DRAUGHT - 0.15) * 3, 0, 1) * clamp((tall * 1.35 - d) / (tall * 0.25), 0, 1) * (q.lo ? 1 + dying * (0.85 + 0.5 * Math.exp(-(((d - tall) / (tall * 0.12)) ** 2))) : 1); }; // no foam where the hull hangs clear of the water, or where it has gone under
+    this.wakes.follow(key, p, q.h, q.v * (1 - 0.3 * dying), clamp(bow / DRAUGHT, 0, 2), dt, this.time, hull, wet);
+    if (dt <= 0 || dying >= 1) return;
     // Spray off the stem and the lip of the bow wave, more when the bow digs into a sea
-    const push = pushAt(q.v), H = this.wakes.height(key), near = clamp(1.4 - far / (1300 * S), 0.15, 1) * few, dig = clamp(dive / 3, 0, 1.5) * (bow > 5 ? 1 : 0), side = () => (Math.random() < 0.5 ? 1 : -1);
+    const push = pushAt(q.v), H = this.wakes.height(key), near = clamp(1.4 - far / (1300 * S), 0.15, 1) * few * (1 - dying), dig = clamp(dive / 3, 0, 1.5) * (bow > 5 ? 1 : 0), side = () => (Math.random() < 0.5 ? 1 : -1);
     if (H > 0.4 && this.camera.position.y > -2) {
       for (let n = (70 + 1300 * push * push) * (S > 1 ? 2.2 : 1.3) * (1 + 1.5 * dig) * near * dt; Math.random() < n; n--) {
         const a = side(), s = (1.5 + Math.random() ** 1.5 * 24) * S, tall = H * Math.exp(-Math.max(0, s - 7 * S) / ((12 + 2.2 * H) * S)) * Math.min(1, s / (5 * S)), [x, z] = place(s, a * (halfAt(s) + 0.5 + s * 0.06 + tall * (0.5 + Math.random() * 0.9))), w = 2 + 5.5 * push * Math.random(), y = waveHeight(x, z, this.time), fall = 0.45 + 0.3 * Math.random();
@@ -416,13 +416,13 @@ export class Stage {
   }
   // Containers adrift: thrown there by a blast, or (`below`) come loose under water, from where they float up one by one
   overboard(x, z, count, spread, below = false) {
-    for (let i = 0; i < count; i++) { const o = createContainer(), a = Math.random() * 6.28, d = 20 + Math.random() * spread; this.scene.add(o); this.flotsam.push({ o, x: x + Math.sin(a) * d, z: z + Math.cos(a) * d, y: below ? -10 - Math.random() * 30 : 12 + Math.random() * 10, vy: 6 * Math.random(), up: below, a: Math.random() * 6.28, b: Math.random() * 6, t: 0, life: 70 + Math.random() * 60, low: 0.4 + Math.random() * 0.9 }); }
+    for (let i = 0; i < count; i++) { const o = createContainer(), a = Math.random() * 6.28, d = 20 + Math.random() * spread; this.scene.add(o); this.flotsam.push({ o, x: x + Math.sin(a) * d, z: z + Math.cos(a) * d, y: below ? -26 - Math.random() * 34 : 12 + Math.random() * 10, vy: 6 * Math.random(), up: below, a: Math.random() * 6.28, b: Math.random() * 6, t: 0, life: 70 + Math.random() * 60, low: 0.4 + Math.random() * 0.9 }); }
     while (this.flotsam.length > 36) this.scene.remove(this.flotsam.shift().o);
   }
   float(dt) {
     this.flotsam = this.flotsam.filter((b) => {
       b.t += dt;
-      if (b.up) { b.y += (2.4 + b.vy * 0.4) * dt; b.o.rotation.set(Math.sin(b.t * 0.5 + b.b) * 0.7, b.a + b.t * 0.1, Math.sin(b.t * 0.4 + b.a) * 0.6); if (b.y >= waveHeight(b.x, b.z, this.time) * 0.8 - b.low) { b.up = false; b.soft = b.t; b.was = [b.o.rotation.x, b.o.rotation.z]; this.effects.foamPatch(b.x, b.z, 4, 6); } }
+      if (b.up) { b.y += (2.4 + b.vy * 0.4) * dt; b.o.rotation.set(Math.sin(b.t * 0.5 + b.b) * 0.7, b.a + b.t * 0.1, Math.sin(b.t * 0.4 + b.a) * 0.6); if (b.y > -5 && !b.boil) { b.boil = true; this.effects.foamPatch(b.x, b.z, 5, 8); } if (b.y >= waveHeight(b.x, b.z, this.time) * 0.8 - b.low) { b.up = false; b.soft = b.t; b.was = [b.o.rotation.x, b.o.rotation.z]; this.effects.foamPatch(b.x, b.z, 4, 6); } }
       else if (b.y > 0 && !b.wet) { b.vy -= 9.8 * dt; b.y += b.vy * dt; b.o.rotation.set(b.b + b.t * 2, b.a, b.t * 1.4); if (b.y <= 0) { b.wet = true; this.effects.splash(b.x, b.z, 0.1); } }
       else { b.wet = true; const gone = Math.max(0, b.t - b.life); b.y = waveHeight(b.x, b.z, this.time) * 0.8 - b.low - gone * 0.4; b.x += 0.3 * dt; b.o.rotation.set(Math.sin(this.time * 0.7 + b.a) * 0.12, b.a + b.t * 0.01, Math.sin(this.time * 0.9 + b.b) * 0.14 + 0.1); if (b.was) { const k = Math.exp(-(b.t - b.soft) * 1.2); b.o.rotation.x += (b.was[0] - b.o.rotation.x) * k; b.o.rotation.z += (b.was[1] - b.o.rotation.z) * k; if (k < 0.01) b.was = null; } if (gone > 60) { this.scene.remove(b.o); return false; } }
       b.o.position.set(b.x, b.y, b.z); return true;

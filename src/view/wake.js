@@ -224,7 +224,7 @@ export function createWakes(scene) {
   const under0 = new Float64Array(3), under1 = new Float64Array(3); let from0 = 0, from1 = 0;
   const seas = (o, sin, cos, ahead, from, out, side, time, to) => { for (let n = 0; n < 3; n++) { const L = (from + out * 0.8 * n) * side; const x = o.x + sin * ahead + cos * L, z = o.z - cos * ahead + sin * L; to[n] = waveHeight(x, z, time) + lowWave(x, z); } };
   function layBow(w, o, h, time) {
-    const P = w.b.position.array, A = w.b.aWake.array, M = w.b.aMore.array, { normal: N } = w.b, sin = Math.sin(h), cos = Math.cos(h), H = w.high, S = w.S, { stem: STEM, flare: F = 0.28 } = w.hull, far = 20 + 9 * H / S ** 0.3; let i = 0;
+    const P = w.b.position.array, A = w.b.aWake.array, M = w.b.aMore.array, { normal: N } = w.b, sin = Math.sin(h), cos = Math.cos(h), H = w.high, thin = smooth(0.12, 0.6, H), S = w.S, { stem: STEM, flare: F = 0.28 } = w.hull, far = 20 + 9 * H / S ** 0.3; let i = 0;
     for (let m = 0; m < 2; m++) { const side = m ? 1 : -1, away = clamp((-side * ((mid.value.x - o.x) * cos + (mid.value.y - o.z) * sin)) / (12 * S), 0, 1); // away: 1 for the wave on the far side of the hull, from where one looks
       for (let r = 0; r < ALONG; r++) {
         const s = REACH * (r / (ALONG - 1)) ** 1.35 * S, e_ = s / S, q = s - w.D, off = smooth(9, 30, e_), wild = 0.4 + 0.8 * smooth(4, 30, e_), g = q / Math.sqrt(S), fine = q / S; // a larger ship has larger lumps, so that the rows of points can follow them
@@ -237,7 +237,7 @@ export function createWakes(scene) {
         const g_ = from1 > from0 ? (s - from0) / (from1 - from0) : 0, y0 = mix(under0[0], under1[0], g_), y1 = mix(under0[1], under1[1], g_), y2 = mix(under0[2], under1[2], g_);
         for (let c = 0; c < ACROSS; c++, i++) {
           const [e, y, free] = CURL[c], up = a * mix(y, free, off), L = from + out * e + (1 - off) * (e < 0.4 ? a * y * F : a * F * Math.max(0, 1 - (e - 0.4) * 1.4)), f = Math.max(0, e) / 0.8, Y = (f < 1 ? mix(y0, y1, f) : mix(y1, y2, f - 1)) + up + 0.10; // it follows the flare of the hull (metres out for each metre up)
-          put3(P, i, o.x + sin * (STEM - s) + cos * L * side, Y, o.z - cos * (STEM - s) + sin * L * side); put4(A, i, L * side + m * 31, q - L * 0.7, Math.max(e_, Math.min(s, 9)) + (w.hull.white ?? 0), clamp(e / 1.6, 0, 1)); put4(M, i, a, off, tall * smooth(REACH, REACH * 0.7, e_) * (1 + lump * wild), w.hull.white ? 1 + away : 0);
+          put3(P, i, o.x + sin * (STEM - s) + cos * L * side, Y, o.z - cos * (STEM - s) + sin * L * side); put4(A, i, L * side + m * 31, q - L * 0.7, Math.max(e_, Math.min(s, 9)) + (w.hull.white ?? 0), clamp(e / 1.6, 0, 1)); put4(M, i, a, off, thin * tall * smooth(REACH, REACH * 0.7, e_) * (1 + lump * wild), w.hull.white ? 1 + away : 0);
         }
       }
     }
@@ -264,7 +264,7 @@ export function createWakes(scene) {
       const back = hull.stem - hull.long, D = w.D, tail = hull.white ? clamp((wet(hull.long * 0.97) - 0.3) * 2, 0, 1) : Math.min(1, wet(hull.long * 0.97) * 1.4); w.tail = hull.white && w.rows.length ? w.tail + (tail - w.tail) * Math.min(1, dt * 1.6) : tail;/* a stern that comes out and goes back in leaves no holes with straight edges */ let q = home(o.x + sin * hull.stem, o.z - cos * hull.stem, time), ok = trail(w, w.bows, q.x, q.z, h, v, push * Math.min(1, dip * 1.6), time, gap * 1.4, ARMS);
       q = home(o.x + sin * back, o.z - cos * back, time); w.D = D - hull.long; ok = trail(w, w.rows, q.x, q.z, h, v, push * w.tail, time, gap, ASTERN) && ok; w.D = D; w.rows[0].turn = -clamp(w.turn / 0.04, -1, 1) * 0.8;
       if (!ok) { fresh(w); return this.follow(key, o, h, v, dip, dt, time, hull, wet); }
-      const want = v < 2 ? 0 : (0.35 + 3.5 * push ** 1.25) * S ** 0.3 * (dip < 1 ? Math.max(0, dip * 1.4 - 0.4) : 1 + 0.55 * Math.min(1.2, dip - 1)) * (hull.tall ?? 1); w.amp += (want - w.amp) * Math.min(1, dt * (want < w.amp ? 5 : 3)); w.kick = Math.max(0, w.kick - dt / 1.6); w.high = w.amp + 4.2 * w.kick * w.kick * (hull.kick ?? 1); // the bow coming down pushes up a wave of its own
+      const want = smooth(0.8, 3.2, v) * (0.35 + 3.5 * push ** 1.25) * S ** 0.3 * (dip < 1 ? Math.max(0, dip * 1.4 - 0.4) : 1 + 0.55 * Math.min(1.2, dip - 1)) * (hull.tall ?? 1); w.amp += (want - w.amp) * Math.min(1, dt * (want < w.amp ? 5 : 3)); w.kick = Math.max(0, w.kick - dt / 1.6); w.high = w.amp + 4.2 * w.kick * w.kick * (hull.kick ?? 1); // the bow coming down pushes up a wave of its own
       w.wave.visible = w.high > 0.12; if (w.wave.visible) layBow(w, o, h, time); return w;
     },
     // Foam where a hull has come down, `s` metres behind the stem

@@ -128,9 +128,9 @@ export function createShip() {
     radars.forEach((r, i) => { const [x, y, z, , turn] = SCANNERS[i]; r.rotation.y += dt * turn * wires.power.value.w; r.visible = far < 1500 && !(q.ht ?? []).some((h) => Math.hypot(h[0] - x, h[1] - y, h[2] - z) < h[3] * 1.3); });
   };
   const fix = ([x, y, z, r, kind]) => [x, kind === 0 || z > 46 ? y : Math.min(y, DECK + 1.5), z, r, kind];
-  breakable(g, hits, { half, wide, plate: (z, y) => (y > FORM.top(z) + 0.1 || y < foot((z + HALF_LONG) / (HALF_LONG * 2)) ? 0 : FORM.side(z, y)), fix, moved: (aft) => aft.add(screw, ...radars) }); u.steel = k.skin; u.closed = DECK - 1; u.wide0 = wide; u.boxes = k.stow;
+  breakable(g, hits, { half, wide, plate: (z, y) => (y > FORM.top(z) + 0.1 || y < foot((z + HALF_LONG) / (HALF_LONG * 2)) ? 0 : FORM.side(z, y)), fix, moved: (aft, cut) => { aft.add(screw, ...radars); u.fore.add(lamps); const more = createLamps(k.lamps, true); aft.add(more); wires.split(more, cut); } }); u.steel = k.skin; u.closed = DECK - 1; u.wide0 = wide; u.boxes = k.stow;
   // The containers that reach the sea in this frame. `there(x, z, k)` gets each place, and how hard it comes down
-  const wet = new Set(), way = {}, p = new THREE.Vector3(); u.drops = (there) => { if (hits.uPast.value[0] < 0.1) return; k.stow.forEach(([x, y, z], i) => { if (wet.has(i)) return; const own = ownOf(x, y, z), w = slid(hits, x, y, z, own, way); if (!w || w.over > 5) { wet.add(i); return; } if (w.over <= 0) return; p.set(x + w.x, y + w.y, z + w.z).applyMatrix4((u.cutAt == null ? g : u.partAt(z)).matrixWorld); if (p.y < 1) { wet.add(i); if (!blown(u, x, y, z, own)) there(p.x, p.z, Math.min(1, w.fall / 22)); } }); };
+  const wet = new Set(), way = {}, p = new THREE.Vector3(); u.drops = (there) => { if (hits.uPast.value[0] < 0.1 && hits.uBroke.value.y < 0) return; k.stow.forEach(([x, y, z], i) => { if (wet.has(i)) return; const own = ownOf(x, y, z), w = slid(hits, x, y, z, own, way); if (!w || w.over > 5) { wet.add(i); return; } if (w.over <= 0) return; p.set(x + w.x, y + w.y, z + w.z).applyMatrix4((u.cutAt == null ? g : u.partAt(z)).matrixWorld); if (p.y < 1) { wet.add(i); if (!blown(u, x, y, z, own)) there(p.x, p.z, Math.min(1, w.fall / 22)); } }); };
   u.dispose = () => { for (const m of made) m.dispose(); lamps.userData.dispose(); u.unbend(); };
   return g;
 }
