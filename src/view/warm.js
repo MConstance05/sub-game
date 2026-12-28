@@ -22,6 +22,7 @@ import { createArray } from './array.js';
 import { createMine } from './mine.js';
 import { createDecoy } from './decoy.js';
 import { jetsWarm } from './jets.js';
+import { decksWarm } from './deckops.js';
 import { warmWaves } from './water.js';
 
 const hurtShip = () => { const o = createShip(); o.userData.damage({ i: 0, ht: [[14, -5, 0, 7, 0], [0, 12, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); return o; }; // holes, the inside and both halves
@@ -58,7 +59,7 @@ export function createWarmUp({ renderer, scene, camera, ocean, effects, echoes, 
       () => { const boat = createSubmarine(), u = boat.userData; u.scars([[-4, 0.6, 5]]); u.ports(['c0', 's0', 'a0', 't0', 'b0', 'p0', 'd0', 'm0'], [[0, 1, 0]]); u.pod([1, 1, 0, 0.5, 0]); return [boat]; }, // the scar opens the hull, which builds the rooms inside and the torn plates
       () => { const half = createSubmarine(); half.userData.slice(-99, 0); return [half]; }, // with the torn ends of a boat that has broken in two
       () => [createSeaRocket(), createCanister(), createIcbm('regular'), createIcbm('deep'), createSail(), createScrap(), createTorpedo(), createNeedle(), createNukeTorp(), createBooster(), createMissile('cruise'), createMissile('tomahawk'), createHyper(), createCapsule(), createCapsule('cap'), createCapsule('tube'), createSalvoRocket(), createDart('anti'), createDart('sam'), createDart('shield'), createDecoy(), createArray()],
-      () => [hurtShip()], warships, carriers, () => [createContainer(), createTowed(), createBait(), createTether(), createPlane(), createHeli(), createLightTorpedo(), createHellfire(), createBuoy(), createWhale()], jetsWarm,
+      () => [hurtShip()], warships, carriers, decksWarm, () => [createContainer(), createTowed(), createBait(), createTether(), createPlane(), createHeli(), createLightTorpedo(), createHellfire(), createBuoy(), createWhale()], jetsWarm,
       () => [...effects.samples(), ...echoes.samples(), ...survey.samples(), createDrone(), createMine()],
     ]) { spare.add(...make(), new THREE.Group()); await pause(); }
     spare.traverse((o) => { o.visible = true; });

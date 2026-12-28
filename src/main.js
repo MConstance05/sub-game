@@ -30,6 +30,7 @@ import { createGuide } from './ui/guide.js';
 import { createJetFlight, eitherFlight, JETWHY } from './jetfly.js';
 import { KINDS as JETLOADS } from './sim/jetaim.js';
 import { jetEvent } from './jetnews.js';
+import { deckEvent } from './decknews.js';
 import { carrierEvent } from './carriernews.js';
 import { createJetBooms } from './jetboom.js';
 import { loading } from './ui/loading.js';
@@ -583,6 +584,7 @@ function onEvent(e) {
   if (e.hy && (e.e === 'boom' || e.e === 'splash')) { const then = round; setTimeout(() => { if (round === then) onEvent({ ...e, hy: 0 }); }, DELAY * 1000); return; } // everything that flies is drawn a moment late, and in that moment a hypersonic goes more than a hundred metres
   const fx = stage.effects;
   const mine = e.own === meId;
+  if (deckEvent(e, { sound, hud })) return; // decknews.js
   if (jetEvent(e, mine, { stage, sound, hud, refuse, who, meId, bearingText, why: JETWHY, latest: interp.latest })) return; // jetnews.js
   if (carrierEvent(e, mine, { stage, sound, hud, who })) return; // carriernews.js
   switch (e.e) {
@@ -1448,7 +1450,7 @@ function hearOrbital(state) {
 function hear(state) { hearOrbital(state); stage.camera.getWorldDirection(facing); sound.listen(stage.camera.position, Math.atan2(facing.x, -facing.z), stage.under); sound.ambience(state); }
 // The roar of the nearest jet and its gun, from the inside while you fly it
 function jetSounds(s, pilot) {
-  const jets = (s?.ac ?? []).filter((q) => q.ak === 2 && !q.fa), own = pilot?.ak === 2, near = own ? { own, of: pilot } : nearest(jets, 2600), gun = own && pilot.gu ? { own } : nearest(jets.filter((q) => q.gu), 2200);
+  const jets = (s?.ac ?? []).filter((q) => q.ak === 2 && !q.fa && (q.dk === undefined || q.th > 0.5)), own = pilot?.ak === 2, near = own ? { own, of: pilot } : nearest(jets, 2600), gun = own && pilot.gu ? { own } : nearest(jets.filter((q) => q.gu), 2200);
   return { fighter: near && { ...near, burn: near.of.bu ?? 0 }, cannon: gun };
 }
 // The nearest of these to you, and where it is
@@ -1592,7 +1594,7 @@ function gameFrame(dt, t) {
   hear({
     on: !!at?.alive, speed: fast(at?.v), cav: at?.cav, flood: me?.alive ? me.fl : 0, depth: me?.alive ? -me.y : 0, chaser,
     ship: ship && { ...ship, speed: fast(ship.of.v) }, fish: nearest((s?.tp ?? []).filter((q) => !q.o), 700), jet: nearest((s?.ml ?? []).filter((m) => m.f === 3 || m.f === 6), 420),
-    rotor: nearest((s?.ac ?? []).filter((q) => q.ak === 1 && !q.fa), 1500), ...jetSounds(s, pilot), plane: nearest((s?.ac ?? []).filter((q) => !q.ak && !q.fa), 1600),
+    rotor: nearest((s?.ac ?? []).filter((q) => q.ak === 1 && !q.fa && !(q.rp < 0.4)), 1500), ...jetSounds(s, pilot), plane: nearest((s?.ac ?? []).filter((q) => !q.ak && !q.fa), 1600),
     quiet: me?.alive ? me.qp : 0, whale: nearest((s?.tr ?? []).filter((q) => !q.k && q.s), 1700), warship: nearest((s?.tr ?? []).filter((q) => q.w && q.v > 0.8 && q.y > -8), 1700), freighter: nearest((s?.tr ?? []).filter((q) => q.k && !q.w && q.v > 0.8 && q.y > -8), 1300), lure: drone?.q ? nearest([drone], 500) : null, drone: !!riding && riding.f >= 1, ride: !!(play.chase && !play.chase.missile && !play.chase.anti && !play.chase.air && !play.chase.mine && play.chase.at === t) && (play.chase.last.nk ? 'slow' : true),
   });
 

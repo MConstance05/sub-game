@@ -184,8 +184,8 @@ const ACTS = {
     let route, lift; if (w.spot) route = fromStrip(w.spot); else { lift = freeLift(q, [1, 0]); if (lift === null) return; route = fromStrip(ELEVATORS[lift].name); } // nowhere to stand: straight down to the hangar
     if (claimed(q, route[0].nodes, 'in', m)) return; if (lift !== undefined) { m.lift = lift; m.goes = 'below'; } m.way = route[0]; m.then = route[1]; m.nodes = [...route[0].nodes]; m.dir = 'in'; m.met = null; m.s = 0; m.crossing = crosses(m.nodes); goes(m, 'in');
   },
-  in(g, q, m, dt) { m.th = 0.3; if (m.onStrip && !inStrip(m)) m.onStrip = false; rolls(q, m, dt, O.taxi, m.way.len); if (m.s >= m.way.len) goes(m, 'tug'); },
-  tug(g, q, m) { m.th = 0.3 * Math.max(0, 1 - m.t / 2); if (m.t < 3.2) return; m.tug = 1; m.th = 0; m.way = m.then; m.then = null; m.s = 0; m.v = 0; goes(m, 'push'); },
+  in(g, q, m, dt) { m.th = 0.3; if (m.onStrip && !inStrip(m)) m.onStrip = false; rolls(q, m, dt, O.taxi, m.way.len); if (m.s >= m.way.len) { goes(m, 'tug'); m.tug = 1; } },
+  tug(g, q, m) { m.th = 0.3 * Math.max(0, 1 - m.t / 2); if (m.t < 4) return; m.th = 0; m.way = m.then; m.then = null; m.s = 0; m.v = 0; goes(m, 'push'); },
   push(g, q, m, dt) {
     m.th = 0; rolls(q, m, dt, O.tow, m.way.len); if (m.s < m.way.len) return; m.nodes = [];
     if (m.goes === 'below') { if (m.t > 0 && q.el[m.lift] < 0.02) goes(m, 'down'); return; } settled(q, m);
@@ -203,7 +203,8 @@ const ACTS = {
   },
   // ---- helicopters
   spin(g, q, m) { if (!wanted(m.w) && m.t < 1) { settled(q, m); return; } m.rp = up1(m.t / O.spin); if (m.rp >= 1 && canHover(q)) airborne(g, q, m, 'lift'); },
-  stop(g, q, m) { m.rp = 1 - up1(m.t / O.stop); if (m.rp <= 0) settled(q, m); },
+  stop(g, q, m, dt) { // the crew draws it on to its mark
+    const s = spotOf(m.w.spot), k = Math.min(1, dt * 0.9); if (s) { m.x += (s.x - m.x) * k; m.z += (s.z - m.z) * k; m.h = wrapAngle(m.h + wrapAngle(s.h - m.h) * k); } m.rp = 1 - up1(m.t / O.stop); if (m.rp <= 0) settled(q, m); },
 };
 // Its catapult has been hit while it waited: to another one, if there is a way from where it is
 function reroute(q, m) {
@@ -285,11 +286,13 @@ export const canTake = (g, q) => !q.lost && canLand(q) && steadyShip(q) && wayCl
 // Those whose spot is behind the island have to cross the strip, which takes a while: nobody else comes down close behind one of them
 // Round the ship until it is its turn. The one with the least fuel comes first, and the next one sets out while the one before it is on the slope
 const longWay = (w) => !!w.spot && spotOf(w.spot).z > 105;
+// And now and then those that want to take off get their turn, unless somebody up there is short of fuel
+const turnOut = (q, c) => c.left > -O.reserve * 0.5 && q.movers.some((m) => m.act === 'start' && m.t > 50);
 const clearSoon = (q) => !q.movers.some((m) => !m.dead && (m.crossing ? !['push', 'start', 'hook', 'shot', 'wait', 'rise'].includes(m.act) : ['trap', 'free'].includes(m.act) && longWay(m.w))) && !(q.final && longWay(q.final.wing));
 function waits(g, q, ship, dt) {
   const list = g.aircraft.filter((o) => o.home === ship && o.kind === 'jet' && o.state === 'home' && !o.dead).sort((a, b) => a.left - b.left), S = onSlope(q, ship); q.burn = 0; q.gear = q.hook = 0;
   if (!settledShip(g, ship)) handsOn(ship, q); // the ship still turns
-  else if (ship.final !== q && ship.next !== q && !ship.lost && !(q.again > g.time) && list.find((o) => o !== ship.final && o !== ship.next && far(o, ship) < 3500 && !(o.again > g.time)) === q && clearSoon(ship)) { if (!ship.final) ship.final = q; else if (!ship.next && ship.final.state === 'final' && ship.final.away < 300) ship.next = q; }
+  else if (ship.final !== q && ship.next !== q && !ship.lost && !(q.again > g.time) && list.find((o) => o !== ship.final && o !== ship.next && far(o, ship) < 3500 && !(o.again > g.time)) === q && clearSoon(ship) && !turnOut(ship, q)) { if (!ship.final) ship.final = q; else if (!ship.next && ship.final.state === 'final' && ship.final.away < 300) ship.next = q; }
   if (ship.final !== q && ship.next !== q) { const d = far(q, ship), R = O.ring, h = bearingTo(q.x, q.z, ship.x, ship.z) - clamp(((R * 1.9 - d) / R) * (Math.PI / 2), 0, 2.2), high = O.high + O.step * Math.max(0, list.indexOf(q)); steer(g, q, h, clamp((high - q.y) / 400, -0.3, 0.25), d > 2500 ? JET.quick : JET.slow + 25, dt); return; }
   q.away = S.away; const gx = S.t.x - Math.sin(S.D) * O.gate, gz = S.t.z + Math.cos(S.D) * O.gate, d = Math.hypot(gx - q.x, gz - q.z), high = STAND.jet + DECK + downAt(O.gate, ship.steep);
   const first = (!ship.final || ship.final === q) && stripFree(ship); // with somebody ahead of it, it comes the whole way round
@@ -348,7 +351,7 @@ export function wingHeli(g, q, dt) {
   if (q.state === 'land') {
     if (!canHover(ship) || ship.blocked.includes(q.pad)) { if (!anotherPad(ship, q)) q.state = 'home'; } const { l, side } = padOn(ship, q), turn = clamp(wrapAngle(ship.hdg + l.h - q.hdg), -0.7 * dt, 0.7 * dt); q.hdg = wrapAngle(q.hdg + turn);
     q.over ||= !liftBusy(ship, q.pad) && drifts(q, ship, 0, l.x, l.z, HOVER, 9) < 1 && Math.abs(turn) < 0.004; const k = drifts(q, ship, dt, l.x, l.z, q.over ? DECK + STAND.heli - 1 : HOVER, 9), low = inShip(ship, q); if (k > 2.5) q.over = false;
-    if (q.over && low.y <= DECK + STAND.heli + 0.05) { aboard(g, ship, q, { x: l.x, z: l.z, h: l.h }, { act: 'stop', rp: 1, fish: q.fish, darts: q.darts }); return true; } return true;
+    if (q.over && low.y <= DECK + STAND.heli + 0.05) { aboard(g, ship, q, { x: low.x, z: low.z, h: wrapAngle(q.hdg - ship.hdg) }, { act: 'stop', rp: 1, fish: q.fish, darts: q.darts }); return true; } return true;
   }
   // On its job: a new place, or time to go
   const back = far(q, ship) / HELI.speed; if (!j || j.kind === 'home' || (q.hp ?? 100) < O.worn || q.left < Math.min(20, back * 0.5)) q.left = Math.min(q.left, 0); else if (q.job !== j.no || Math.hypot(q.asked.x - j.x, q.asked.z - j.z) > 300) { q.job = j.no; q.asked = { x: j.x, z: j.z }; q.mark = j.target?.kind ? j.target : null; q.newJob = { x: j.x, z: j.z }; }

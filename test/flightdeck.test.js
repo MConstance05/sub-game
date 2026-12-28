@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';
-import { FLEET } from '../src/sim/rules.js';
+import { FLEET, START } from '../src/sim/rules.js';
+import { Room } from '../src/sim/room.js';
+import { Filler } from '../src/net/slim.js';
 import { carriers, fromShip } from '../src/sim/carrier.js';
 import { hang, poseOf } from '../src/sim/hang.js';
 import { ways, OPS } from '../src/sim/flightdeck.js';
@@ -100,4 +102,13 @@ test('what a player sees has no jumps, from the spot to the air and back', () =>
     if (w.at === 'air' && w.craft.state === 'on') w.job = null; Object.assign(s, { x: q.x + 500, y: 0, z: q.z }); const k = Math.round(t * 30); if (k % 3 !== 2) I.push(JSON.parse(JSON.stringify(g.snapshotFor('a'))), t); if (t < 1) return true;
     for (const f of [0, 0.5]) { const p = I.sample(t + f / 30), at = p.now; for (const a of p.ac) { const l = last.get(a.i), dt = l && at - l.at; if (l && dt > 0.012) { const v = [(a.x - l.x) / dt, (a.y - l.y) / dt, (a.z - l.z) / dt], j = l.v ? Math.hypot(v[0] - l.v[0], v[1] - l.v[1], v[2] - l.v[2]) : 0; if (a.dk !== undefined) seen++; if (j > worst) { worst = j; what = `${a.ak} ${a.dk} ${w.craft?.act ?? w.craft?.state} ${t.toFixed(1)}`; } last.set(a.i, { x: a.x, y: a.y, z: a.z, at, v }); } else if (!l) last.set(a.i, { x: a.x, y: a.y, z: a.z, at }); } } return true;
   }); assert.ok(seen > 500); assert.ok(worst < 14, `${worst.toFixed(1)} m/s at once: ${what}`);
+});
+test('two players over the wire: both see the same deck with the largest wing, and one who drops out in the middle of a launch comes back to all of it', () => {
+  const conn = () => ({ open: true, busy: false, filler: new Filler(), most: 0, send(m) { const t = JSON.stringify(m); if (m.t === 's') { if (this.state) this.most = Math.max(this.most, t.length); this.state = this.filler.fill(JSON.parse(t)); } }, close() {} }), room = new Room('TEST', () => {}), host = conn(), guest = conn();
+  room.add(host, 'A'); room.add(guest, 'B'); const p = guest.player; room.handle(host.player, { t: 'rules', rules: { ...START, bots: [], warships: 0, cargo: 0, fleet: { ...FLEET.usual, count: 1, jets: 12, helis: 6, escorts: 0, side: 'bots' } } }); room.handle(p, { t: 'ready', on: true, rev: room.rev }); room.handle(host.player, { t: 'start' }); clearInterval(room.timer); room.timer = 1;
+  const g = () => room.game, q = () => carriers(g())[0], deck = (c) => c.state.da; const until = (f, most = 200) => { for (let i = 0; i < most * 30; i++) { for (const [n, s] of [...g().subs.values()].entries()) Object.assign(s, { x: q().x + 700 + n * 80, z: q().z, y: -2, orderY: -2, v: 0, thr: 0, hull: 100 }); g().torpedoes.length = 0; room.step(1 / 30); if (i % 2) room.sendSnapshots(); if (f()) return true; } return false; };
+  assert.ok(until(() => q().movers.some((m) => m.act === 'shot'))); until(() => false, 0.1); assert.ok(deck(host).length > 0); assert.deepEqual(deck(guest), deck(host));
+  room.disconnected(p, guest); clearTimeout(p.dropTimer); until(() => false, 15); const back = conn(); assert.equal(room.add(back, 'B', p.token), null); until(() => false, 0.2);
+  assert.deepEqual(deck(back), deck(host)); assert.deepEqual(back.state.tr.find((t) => t.cvn).cvn, host.state.tr.find((t) => t.cvn).cvn);
+  until(() => false, 40); assert.ok(back.most < 2500 && host.most < 2500, `${back.most} ${host.most}`); room.stop(); for (const o of room.players) clearTimeout(o.dropTimer);
 });

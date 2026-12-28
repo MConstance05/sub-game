@@ -166,7 +166,8 @@ function moveHeli(g, q, dt) {
     const p = padOf(q.home), s = q.home, lead = s.v / 0.42, near = Math.hypot(p.x - q.x, p.z - q.z); to = { x: p.x + Math.sin(s.hdg) * lead, z: p.z - Math.cos(s.hdg) * lead }; high = near > 260 ? H.cruise : p.y + 13;
     if (near < 9 && q.y < p.y + 20) { q.state = 'land'; q.t = 0; return; }
   }
-  if (q.state === 'come' && d > 260) high = H.cruise; if (threat && q.state !== 'home') high = Math.min(high, JET.hover.skims); if (!wet && q.state !== 'home') high = Math.max(high, overCarrier(g, q)); // under its radar, and over a carrier
+  if (q.state === 'come' && d > 260) high = H.cruise; if (threat && q.state !== 'home') high = Math.min(high, JET.hover.skims); // under its radar
+  if (!wet && q.state !== 'home') high = Math.max(high, overCarrier(g, q));
   const waitOff = threat && threat === q.mark && q.darts > 0 && Math.hypot(threat.x - q.x, threat.z - q.z) < HELI.hellfire.range + 60; // it takes 230 m to stop, and stays out of reach
   // It leans into its turns, noses down to go and up to stop
   const far = Math.hypot(to.x - q.x, to.z - q.z), b = bearingTo(q.x, q.z, to.x, to.z), pace = wet || waitOff ? 0 : Math.min(q.state === 'run' ? H.dash : H.speed, far * 0.42, q.wing && q.state === 'home' ? Math.sqrt(1.6 * H.brake * far) : 999), was = q.v;
