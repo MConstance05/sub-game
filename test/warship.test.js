@@ -59,7 +59,7 @@ test('its close-in guns stop most missiles but not all', async () => {
     g.fireMissile(a, { x: q.x, z: q.z - 60, depth: 4, lock: `f${q.id}` }); const ev = run(16, () => { q.v = 0; q.hdg = 0; q.aware = 0; });
     if (has(ev, 'guarded')) down++; if (ev.some((e) => e.e === 'shipHit')) hit++;
   }
-  assert.ok(down >= 18 && hit > 0, `${down} shot down, ${hit} hit`);
+  assert.ok(down >= 13 && down <= 21 && hit > 3, `${down} shot down, ${hit} hit`);
 });
 test('they fire on Hellfires too, and a second burst follows a miss', async () => {
   let bursts = 0, down = 0;
