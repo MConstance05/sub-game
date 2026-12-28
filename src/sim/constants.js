@@ -159,7 +159,7 @@ export const WARSHIP = {
 export const CARRIER = {
   id: 'carrier', length: BIG.length, beam: BIG.beam, wide: BIG.wide, draught: BIG.draught, bump: 30, mast: 4200, over: 85, // wide: of the deck; over: aircraft that pass stay this high above it
   damage: { torpedo: { harm: 14.5, hole: 7, leak: 0.016, fire: 0.1 }, missile: { harm: 9, hole: 5, leak: 0.004, fire: 0.5 }, rocket: { harm: 2.6, hole: 2.4, leak: 0, fire: 0.15 }, hellfire: { harm: 3.6, hole: 3.4, leak: 0, fire: 0.3 }, gun: { harm: 0.8, hole: 1.4, leak: 0, fire: 0.05 }, bomb: { harm: 15, hole: 7, leak: 0.004, fire: 0.6 }, sdb: { harm: 3.4, hole: 2.8, leak: 0, fire: 0.25 },
-    most: 8, snap: 34, breaks: 4, sinks: 0.5, seep: 0.35, doom: 0.011, fall: 6, fold: 0.6, tip: 0.0003, sag: 9 }, // breaks: so many torpedoes close together break its back. tip and sag: how far water in it tips it, and presses it down
+    most: 8, snap: 34, breaks: 4, sinks: 0.5, seep: 0.35, doom: 0.011, fall: 6, fold: 0.6, folds: 0.017, tip: 0.0003, sag: 9 }, // folds: how fast its halves turn. breaks: so many torpedoes close together break its back. tip and sag: how far water in it tips it, and presses it down
   parts: PARTS, pieces: PIECES, pyre: [[8, 20, -20], [-10, 20, 90], [24, 26, 88], [4, 20, -90]], // pyre: where it burns once it is wrecked
   wound: { torpedo: [1.1, 16], missile: [1, 10], bomb: [1.3, 13], rocket: [0.3, 4], hellfire: [0.55, 5], sdb: [0.45, 5], gun: [0.15, 3.5], cannon: [0.01, 1], cook: [0.35, 9], magazine: [1.4, 38], wave: 0.8 },
   mend: { after: 15, teams: 3, rate: 0.01, douse: 0.012, burn: 0.0045, scorch: 0.003, spread: 0.012, fires: 6, hull: 0.05, patch: 0.02, pump: 0.0015 }, // as for the destroyer

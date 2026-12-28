@@ -29,6 +29,7 @@ import { createDrone } from './drone.js';
 import { flyCamera } from './flycam.js';
 import { createPlane, createHeli, createBuoy, createLightTorpedo } from './aircraft.js';
 import { createShip, createContainer } from './traffic.js';
+import { settled, SINKS } from './halves.js';
 import { createWhale, loadWhales, wetWhale, blow, crash, follow } from './whales.js';
 import { createFish, loadFish } from './fish.js';
 import { loadAirModels } from './airmodels.js';
@@ -247,12 +248,12 @@ export class Stage {
     if (!q.k) { if (far < (q.pl ? 2600 : p.y < 0 ? 800 : 1500)) this.drawWhales(q, seen, dt); return; }
     if (p.y < 0 && far > 900) return; // lost in the murk
     const big = !!q.cl, war = !big && q.w && warshipReady(), o = this.place('q' + q.i, big ? createCarrier : war ? createWarship : createShip, q, seen), sway = clamp(1 + q.y / 12, 0, 1), L = big ? 1.75 : war ? 0.78 : 1, B = big ? 1.75 : war ? 0.68 : 1;
-    if (war || big) { o.userData.animate(dt, q, far, p); if (q.tn || q.bh || q.ht || q.pt) { o.updateMatrixWorld(); o.userData.wreck(q, (id, body, mid) => this.shipDebris().tear(o, id, body, mid, q)); } else o.userData.wreck(q); } else o.userData.animate(dt, clamp(q.v / 5, 0, 1), q, Math.hypot(far, p.y - q.y)); o.userData.damage(q); o.userData.now = q; o.userData.long = L; o.userData.wide = B; o.userData.war = !!q.w;
+    if (war || big) { o.userData.animate(dt, q, far, p); if (q.tn || q.bh || q.ht || q.pt) { o.updateMatrixWorld(); o.userData.wreck(q, (id, body, mid) => this.shipDebris().tear(o, id, body, mid, q)); } else o.userData.wreck(q); } else o.userData.animate(dt, clamp(q.v / 5, 0, 1), q, Math.hypot(far, p.y - q.y)); o.userData.damage(q); o.position.y -= settled(q, big ? SINKS.carrier : q.w ? SINKS.destroyer : SINKS.cargo); o.userData.now = q; o.userData.long = L; o.userData.wide = B; o.userData.war = !!q.w;
     { const s = rideSea(o.userData.sea ??= {}, q.x, q.z, q.h, dt, this.time), k = big ? sway * 0.35 : sway; o.position.x += s.dx * k; o.position.y += s.y * k; o.position.z += s.dz * k; o.rotation.x += s.p * k; o.rotation.z -= s.r * k; } // it rides the sea with all its weight
     if (p.y > 0 && q.y > (big ? -60 : -30)) { const hull = big ? o.userData.hull : war ? DESTROYER : CARGO; wantMirror(o, hull.long / 2, hull.half(hull.long / 2), (big ? 66 : war ? 44 : 34) + q.y); }
     if (far > (big ? 4500 : 2800)) return;
     if (!big) shipCrew(this, o, q, dt, far, war ? 'navy' : 'cargo'); if (q.ht || q.lo || q.fs || q.pt) this.shipSuffers(o, q, dt);
-    if (far > (big ? 3600 : 1800) || q.y < (big ? -26 : -12)) return;
+    if (far > (big ? 3600 : 1800) || q.y < (big ? -26 : -12) * (q.lo ? 6 : 1)) return; // a ship that goes down has an end up long after her middle is under
     if (!war && !big) o.userData.hull = CARGO; this.warWater(o, q, dt, far); if (war || big || q.v < 0.8) return;
     for (let n = 110 * dt; Math.random() < n; n--) {
       if (p.y < 2 && Math.random() < 0.7) fx.emit('bubble', q.x - sin * (91 * L + j(3)) + cos * j(6), -6 + j(6), q.z + cos * (91 * L + j(3)) + sin * j(6), j(1.5) - sin * 2, 0.7, j(1.5) + cos * 2, 0.15 + Math.random() * 0.5, 4 + Math.random() * 4, 0.5, 0.5);
@@ -267,7 +268,18 @@ export class Stage {
     o.userData.drops?.((x, z, k) => { fx.burst('spray', 130, x, 0.4, z, 4 + 4 * k, 0.32, 1.5, { up: 8 + 15 * k, growth: 1.1, alpha: 0.75, spread: 2.5 }); fx.burst('mist', 16, x, 1.5, z, 3, 2.4, 1.5, { growth: 1.8, up: 5 + 8 * k, alpha: 0.4, spread: 2.5 }); fx.foamPatch(x, z, 3 + 3 * k, 14); });
     const deep = q.y < -14, busy = q.lo ? (deep ? 1 : 0.7) : 0.15; if (q.y < -200 && q.v < 0.1 && this.floorAt?.(q.x, q.z) > q.y - 14) return;
     for (let n = dt * 90 * busy; Math.random() < n; n--) { v.set(r(24 * B), deep ? r(14) : -3 - Math.random() * 6, r(175 * L)).applyMatrix4(o.matrixWorld); fx.emit('bubble', v.x, Math.min(-0.5, v.y), v.z, r(2), 3 + Math.random() * 5, r(2), 0.5 + Math.random() * 1.6, 4 + Math.random() * 4, 0.7, 0.7); }
-    if (q.lo && q.y < -4 && q.y > -70) for (let n = dt * 60; Math.random() < n; n--) { v.set(r(34 * B), 0, r(185 * L)).applyMatrix4(o.matrixWorld); fx.emit('foam', v.x, 0.3, v.z, r(3), 0, r(3), 3 + Math.random() * 6, 5 + Math.random() * 5, 1.5, 0.4); }
+    if (q.lo && q.y < -4 && q.y > -40 - 70 * L) { // the sea boils where she goes through it, the more the bigger she is and the faster she goes
+      const u = o.userData, vy = dt > 0 && u.was !== undefined ? (u.was - q.y) / dt : 0, fast = clamp((vy - 0.6) / 4, 0, 1); u.sinks = (u.sinks ?? 0) + (fast - (u.sinks ?? 0)) * Math.min(1, dt * 2);
+      for (let n = dt * 230 * L * L; Math.random() < n; n--) {
+        v.set(r(34 * B), Math.random() * 14 * L, r(185 * L)); v.applyMatrix4((u.partAt?.(v.z) ?? o).matrixWorld); if (v.y > 5) continue;
+        if (v.y < -5) { // what is already under goes on giving up its air: white water heaves up over it, less and less the deeper it is
+          if (Math.random() > 0.07 * u.sinks * Math.exp((v.y + 5) / (22 * L))) continue;
+          const wide = 5 + 5 * L * Math.random(); fx.foamPatch(v.x, v.z, wide, 12); fx.burst('mist', 4, v.x, 0.6, v.z, 3, 2 * L, 2.4, { growth: 1.9, up: 3 + 3 * L, alpha: 0.3, spread: wide * 0.5 }); fx.burst('spray', 18, v.x, 0.3, v.z, 4, 0.34, 1.3, { up: 5 + 5 * L, growth: 1.1, alpha: 0.7, spread: wide * 0.5 }); continue;
+        }
+        fx.emit('foam', v.x, 0.3, v.z, r(3), 0, r(3), 3 + Math.random() * 6 * L, 5 + Math.random() * 5, 1.5, 0.4);
+        if (Math.random() < 0.10 * u.sinks) { fx.foamPatch(v.x, v.z, 7 + 6 * L * Math.random(), 16); fx.burst('mist', 7, v.x, 1, v.z, 4, 2.4 * L, 2, { growth: 1.8, up: 6 + 5 * L, alpha: 0.35, spread: 4 }); fx.burst('spray', 26, v.x, 0.4, v.z, 5, 0.32, 1.6, { up: 8 + 6 * L, growth: 1.1, alpha: 0.7, spread: 4 }); }
+      }
+    } o.userData.was = q.y;
     if (q.lo && q.y > -30 && Math.random() < dt * 1.4) { v.set(r(20 * B), 8, r(170 * L)).applyMatrix4(o.matrixWorld); if (v.y < 3) fx.splash(v.x, v.z, 0.1 + Math.random() * 0.12); } // hatches blowing out
   }
   // A fire on something that moves (blaze.js). at: its middle, in the ship's own directions. Its flames stand on what is there (footing.js)
@@ -301,10 +313,11 @@ export class Stage {
   warWater(o, q, dt, far) {
     const fx = this.effects, key = 'q' + q.i, u = o.userData, hull = u.hull ?? DESTROYER, { stem: STEM, draught: DRAUGHT, half: halfAt } = hull, S = sizeOf(hull), few = u.hull ? { low: 0.35, medium: 0.7, high: 1 }[this.quality] ?? 0.7 : 1, sin = Math.sin(q.h), cos = Math.cos(q.h), j = (a) => (Math.random() - 0.5) * a, slope = Math.sin(o.rotation.x), p = o.position;
     const place = (s, L) => [p.x + sin * (STEM - s) + cos * L, p.z - cos * (STEM - s) + sin * L]; // s metres behind the stem, L to starboard
-    const deep = (s) => { const [x, z] = place(s, 0); return waveHeight(x, z, this.time) - (p.y + slope * (STEM - s)) + DRAUGHT; }; // how far the keel is under water there
+    const deep = (s) => { const [x, z] = place(s, 0); if (u.cutAt != null) { const Z = s - STEM, h = u.partAt(Z), c = Math.cos(h.rotation.x), n = Math.sin(h.rotation.x); return waveHeight(x, z, this.time) - (p.y + h.position.y - DRAUGHT * c - Z * n - slope * (h.position.z - DRAUGHT * n + Z * c)); } return waveHeight(x, z, this.time) - (p.y + slope * (STEM - s)) + DRAUGHT; }; // how far the keel is under water there
     const bow = deep(4 * S), was = u.water ??= { bow, parts: [8, 34, 72, 110, 138].map((a) => ({ s: a * S, deep: deep(a * S), low: 9 })), slams: [], wet: 0 }, sunk = q.lo || q.br, dive = dt > 0 ? (bow - was.bow) / dt : 0; was.bow = bow; const dying = (was.dying = sunk ? Math.min(1, (was.dying ?? (was.seen ? 0 : 1)) + dt / 4) : 0); was.seen = true; // what the water does changes over some seconds, not in the frame in which she is lost
-    const ends = [bow, deep(hull.long / 2), deep(hull.long)], tall = DRAUGHT * 2.5, wet = (s) => { const f = clamp(s / hull.long, 0, 1) * 2, d = f < 1 ? ends[0] + (ends[1] - ends[0]) * f : ends[1] + (ends[2] - ends[1]) * (f - 1); return clamp((d / DRAUGHT - 0.15) * 3, 0, 1) * clamp((tall * 1.35 - d) / (tall * 0.25), 0, 1) * (q.lo ? 1 + dying * (0.85 + 0.5 * Math.exp(-(((d - tall) / (tall * 0.12)) ** 2))) : 1); }; // no foam where the hull hangs clear of the water, or where it has gone under
+    const ends = [bow, deep(hull.long / 2), deep(hull.long)], tall = DRAUGHT * 2.5, wet = (s) => { const f = clamp(s / hull.long, 0, 1) * 2, d = u.cutAt != null ? deep(s) : f < 1 ? ends[0] + (ends[1] - ends[0]) * f : ends[1] + (ends[2] - ends[1]) * (f - 1); return Math.max(clamp((d / DRAUGHT - 0.15) * 3, 0, 1) * clamp((tall * 1.35 - d) / (tall * 0.25), 0, 1) * (q.lo ? 1 + dying * (0.85 + 0.5 * Math.exp(-(((d - tall) / (tall * 0.12)) ** 2))) : 1), d > tall ? 2.1 * clamp((u.sinks ?? 0) * 1.6, 0, 1) * clamp((tall * 2.7 - d) / (tall * 1.4), 0, 1) : 0); }; // no foam where the hull hangs clear of the water, or where it lies deep. Over what has just gone under at speed the air it gives up keeps the sea white for a while
     this.wakes.follow(key, p, q.h, q.v * (1 - 0.3 * dying), clamp(bow / DRAUGHT, 0, 2), dt, this.time, hull, wet);
+    if (dt > 0 && q.lo) { was.gone ??= Array(9).fill(false); was.gone.forEach((g, i) => { const s = hull.long * (i + 0.5) / 9; if (!g && deep(s) > tall * 1.1) { was.gone[i] = true; if (was.above?.[i]) this.wakes.churn(key, s, Math.min(1, 0.45 + 0.3 * S), true); } }); was.above = was.gone.map((g) => !g); } // where a piece of her has just slid under, a white patch stays and fades
     if (dt <= 0 || dying >= 1) return;
     // Spray off the stem and the lip of the bow wave, more when the bow digs into a sea
     const push = pushAt(q.v), H = this.wakes.height(key), near = clamp(1.4 - far / (1300 * S), 0.15, 1) * few * (1 - dying), dig = clamp(dive / 3, 0, 1.5) * (bow > 5 ? 1 : 0), side = () => (Math.random() < 0.5 ? 1 : -1);
@@ -471,6 +484,18 @@ export class Stage {
   // Pieces torn off a ship, falling and sinking
   shipDebris() { return (this.torn ??= createShipDebris(this.scene, this.effects, (x, z, s) => { this.effects.splash(x, z, s); this.onSplash?.(new THREE.Vector3(x, 0, z), Math.min(1, 0.2 + s)); })); }
   // What happens on board an aircraft carrier (carrierfx.js). True when it was one of those events
+  // Something that goes off aboard a ship that is going down happens where that part of her is drawn, not where it would be on a whole one. Nothing when the sea has it already
+  aboard(e) {
+    if (e.k !== 'deck' && !['deckLoss', 'overside', 'shipFuse', 'shipBang'].includes(e.e)) return e;
+    for (const o of this.objects.values()) {
+      const q = o.userData.now; if (!q?.lo || !o.userData.partAt || (e.i !== undefined && e.i !== q.i)) continue;
+      const at = new THREE.Vector3(e.x, e.y, e.z).applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(q.x, q.y, q.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(q.p ?? 0, -q.h, -(q.r ?? 0), 'YXZ')), new THREE.Vector3(1, 1, 1)).invert());
+      if (Math.abs(at.z) > 100 * o.userData.long || Math.abs(at.x) > 26 * o.userData.wide || Math.abs(at.y - 14) > 24) continue;
+      o.updateMatrixWorld(); const p = at.clone().applyMatrix4(o.userData.partAt(at.z).matrixWorld); if (p.y > 0.5 && e.e !== 'overside') return { ...e, x: p.x, y: p.y, z: p.z, at };
+      if (p.y > -12) this.effects.splash(p.x, p.z, 0.35); return null;
+    }
+    return e;
+  }
   carrierEvent(e) { return (this.carrierFx ??= createCarrierFx(this)).on(e); }
   get few() { return { low: 0.35, medium: 0.7, high: 1 }[this.quality] ?? 0.7; } // how many particles a large effect may use
   scatter(p, count, size, out, speed) {

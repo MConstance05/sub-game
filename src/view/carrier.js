@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { throughWater } from './seabed.js';
 import { shared } from './water.js';
 import { shipMaterial, damageUniforms, breakable } from './shipdamage.js';
+import { SINKS } from './halves.js';
 import { wreckGeo, wreckMat, litter, WAYS } from './deckwreck.js';
 import { skinOf, holeSheet, createHoles } from './shipholes.js';
 import { glows, evening } from './glow.js';
@@ -175,7 +176,7 @@ export function createCarrier() {
   };
   dress(); u.hangar = () => u.fore?.userData.below;
   breakable(g, hits, {
-    half, wide: k.wide, skin: k.skin,
+    half, wide: k.wide, sinks: SINKS.carrier, skin: k.skin,
     holed(list) { for (const n of [...WEAPONS, 'jbd1', 'jbd2', 'jbd3', 'jbd4', ...loose]) { const o = part[n], p = o.userData.home; if (list.some((h) => Math.hypot((p.x - h.x) * 0.55, p.y - h.y, (p.z - h.z) * 0.85) < h.w * 0.6)) { o.visible = false; o.userData.gone = true; } } }, // whatever stood where the hole is now has gone
     moved(aft, cut) { cutAt = cut; u.aft = aft; lain = '-'; for (const o of Object.values(part)) (o.userData.home.z > cut ? aft : u.fore).add(o); tail = herd.map((m) => { const c = new THREE.InstancedMesh(m.geometry, m.material, m.count); c.frustumCulled = false; c.userData = { ...m.userData, aft: true }; c.renderOrder = m.renderOrder; c.setColorAt(0, SOUND); aft.add(c); u.fore.add(m); return c; }); dress(); },
   });

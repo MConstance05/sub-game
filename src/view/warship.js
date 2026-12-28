@@ -9,6 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { throughWater } from './seabed.js';
 import { shared } from './water.js';
 import { shipMaterial, damageUniforms, breakable } from './shipdamage.js';
+import { SINKS } from './halves.js';
 import { createHeli } from './aircraft.js';
 import { createLamps } from './lamps.js';
 import { createLauncher, LAUNCHERS } from './guards.js';
@@ -154,7 +155,7 @@ export function createWarship() {
   k.hatches.forEach((m, i) => lids.setMatrixAt(i, m)); lids.frustumCulled = false; g.add(lids);
   const lay = (i, a) => { m4.copy(k.hatches[i]); if (lost.has(i)) m4.scale(new THREE.Vector3(1e-4, 1e-4, 1e-4)); else m4.multiply(turn.makeRotationZ(a)); lids.setMatrixAt(i, m4); lids.instanceMatrix.needsUpdate = true; };
   breakable(g, hits, {
-    half, wide: k.wide, skin: k.skin,
+    half, wide: k.wide, sinks: SINKS.destroyer, skin: k.skin,
     // Whatever stood where the hole is now has gone
     holed(list) {
       const gone = (p) => list.some((h) => { const dx = (p.x - h.x) * 0.6, dy = p.y - h.y, dz = (p.z - h.z) * 0.85; return Math.hypot(dx, dy, dz) < h.w * 0.62; });

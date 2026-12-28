@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { throughWater } from './seabed.js';
 import { tornPlate } from './tornplate.js';
+import { halves, SINKS } from './halves.js';
 import { SLIDE, pastUniforms, remember, broken } from './cargoslide.js';
 
 export const MOST = 8, PIECES = 20, FIRES = 8;
@@ -91,7 +92,7 @@ let torn = null; const tornSteel = () => (torn ??= throughWater(new THREE.MeshSt
 // Holes, fire and the break, from what the host says about a ship. `half(cut)` draws the whole ship, or one of the two parts of a
 // broken one; `plate`: like `wide`, but 0 where there is no plating, so that
 // no torn steel hangs in the air. `moved(aft, cutAt)` hands over whatever turns or moves on the part behind the break
-export function breakable(g, hits, { half, wide, plate = wide, skin = null, fix = (h) => h, holed = () => {}, moved }) {
+export function breakable(g, hits, { half, wide, sinks, plate = wide, skin = null, fix = (h) => h, holed = () => {}, moved }) {
   const u = g.userData, fore = half(new THREE.Vector2(-999, 999)), bent = new THREE.Group(); let aft = null, shown = 0, cutAt = null;
   g.add(fore, bent); g.rotation.order = 'YXZ';
   u.fore = fore; u.hits = hits; u.cutAt = null; u.rims = [];
@@ -114,8 +115,8 @@ export function breakable(g, hits, { half, wide, plate = wide, skin = null, fix 
       const near = [...bent.children]; for (const m of near) (m.geometry.boundingSphere ?? (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere)).center.z > cutAt && aft.add(m);
     }
     if (aft) { // both broken ends sink lowest
-      const f = q.fo ?? 0, gap = q.y < -20 ? 5 : f * 7;
-      for (const [o, a, away] of [[fore, f * 0.42, -gap], [aft, f * -0.5, gap]]) { o.rotation.x = a; hits.uTilt.value[o === aft ? 'y' : 'x'] = a; hits.uBroke.value.w = gap; o.position.set(0, Math.sin(a) * cutAt - f * 5, cutAt * (1 - Math.cos(a)) + away); }
+      const T = sinks ?? SINKS.destroyer, two = halves(q, T);
+      [fore, aft].forEach((o, n) => { const h = two[n]; o.rotation.set(h.a, 0, h.r); o.position.set(0, h.y, h.z); }); hits.uTilt.value.set(two[0].a, two[1].a); hits.uBroke.value.w = ((two[1].z - two[0].z) + (T.length / 2 - cutAt) * (1 - Math.cos(two[1].a)) - (-T.length / 2 - cutAt) * (1 - Math.cos(two[0].a))) / 2; // half the gap
     }
   };
   u.partAt = (z) => (aft && z > cutAt ? aft : fore); // which half a place is on
