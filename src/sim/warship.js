@@ -11,6 +11,7 @@ import { guards, workGuards, workBaits } from './guards.js';
 import { newParts, works } from './shipparts.js';
 import { build } from './shipclass.js';
 import { workCarriers, flyGuard } from './carrierguns.js';
+import { flyDart } from './skypod.js';
 import { mayHunt, giveWay, keepStation, covered, covers } from './escort.js';
 
 const W = WARSHIP, r0 = Math.round, between = (g, [a, b]) => a + (b - a) * g.random();
@@ -235,7 +236,7 @@ export function warArms(g, dt) {
     const struck = !hit && shipAt(g, { x: o.x, y: 2, z: o.z }); if (struck && struck.cid !== o.by) { hit = true; hitShip(g, struck, { x: o.x, y: 9, z: o.z }, 'gun', o.by); }
     g.emit({ e: 'shell', x: r0(o.x), z: r0(o.z), ...(hit ? { h: 1 } : {}), ...(g.terrain.heightAt(o.x, o.z) > 0 ? { y: r0(g.terrain.heightAt(o.x, o.z)) } : {}) }); return false;
   });
-  for (const o of g.shields) (o.cvn ? flyGuard : flyShield)(g, o, dt); g.shields = g.shields.filter((o) => !o.dead);
+  for (const o of g.shields) (o.pod ? flyDart : o.cvn ? flyGuard : flyShield)(g, o, dt); g.shields = g.shields.filter((o) => !o.dead);
   for (const q of warships(g)) defend(g, q, dt);
   workCarriers(g, dt);
   workBaits(g, dt);

@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Game } from '../src/sim/game.js';
+import { Room } from '../src/sim/room.js';
+import { cleanRules } from '../src/sim/rules.js';
+import { remembered } from '../src/ui/remember.js';
+import { SKYPOD } from '../src/sim/constants.js';
+import { incoming, mouthOf } from '../src/sim/skypod.js';
+import { CELLAT, MOUNTS, TUBEAT } from '../src/sim/ports.js';
+import { buildTerrain } from '../src/sim/terrain.js';
+
+const terrain = buildTerrain(), NAMES = ['podair', 'podshield', 'podgun'];
+function match(k = 0, depth = 3) {
+  const g = new Game({ players: [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Bo' }], terrain: { ...terrain, heightAt: () => -400, lineBlocked: () => false } }); g.time = 5;
+  const a = g.subs.get('a'), b = g.subs.get('b');
+  Object.assign(a, { x: 0, z: 0, y: -depth, orderY: -depth, hdg: 0, v: 0, thr: 1, podLoad: k }); Object.assign(b, { x: 2600, z: 0, y: -60, orderY: -60, v: 0, thr: 1 }); return { g, a, b };
+}
+const run = (g, s, each = () => {}) => { const ev = []; for (let i = 0; i < s * 30; i++) { g.tick(1 / 30); ev.push(...g.takeEvents().map((e) => e.ev)); each(); } return ev; };
+const cruise = (g, b) => { b.y = b.orderY = -20; b.missiles = 9; b.missileCd = 0; g.fireMissile(b, { x: 0, z: 0, depth: 2, lock: 'a' }); }; // a real one, launched by the other boat
+
+test('everyone has the load they picked, for the whole match', () => {
+  const people = [['a', 2], ['b', 3], ['c', 9], ['d']].map(([id, pod]) => ({ id, name: id, pod })), g = new Game({ players: people, terrain }), held = () => people.map((p) => g.snapshotFor(p.id).me.lo); assert.deepEqual(held(), [2, 3, 0, 0]);
+  g.time = 5; g.action('a', { a: 'podLoad', k: 1 }); run(g, 1); assert.deepEqual(held(), [2, 3, 0, 0], 'nothing changes it any more');
+});
+test("the computer's boats pick one too, and keep it when they come back", () => {
+  const seen = new Set(); for (let i = 0; i < 12; i++) {
+    const g = new Game({ players: [{ id: 'a', name: 'Ann' }], terrain, practice: true, captains: ['hunter', 'gunner', 'trapper'] }), bots = () => [...g.subs.values()].filter((s) => s.target), had = new Map(bots().map((s) => [s.id, s.podLoad]));
+    for (const k of had.values()) seen.add(k); for (const s of bots()) { g.subs.delete(s.id); g.spawnTarget(s.target); } for (const s of bots()) assert.equal(s.podLoad, had.get(s.id));
+  }
+  assert.equal(seen.size, 4);
+});
+test('raised, each load stays up and looks round without firing, until it is called back or the boat dives', () => {
+  NAMES.forEach((name, i) => {
+    const { g, a } = match(i + 1), seen = new Set(); g.action('a', { a: 'rockets' }); const ev = run(g, 25, () => a.pod && seen.add(Math.round(a.pod.yaw * 2)));
+    assert.equal(a.pod?.stage, 'up', name); assert.ok(seen.size > 4, `${name} looks round`); assert.ok(!ev.some((e) => e.e === 'podShot' || e.e === 'podGun')); assert.equal(a.podLeft[i + 1], SKYPOD[name].count);
+    if (i) g.action('a', { a: 'rockets' }); else a.y = a.orderY = -30; run(g, 8); assert.equal(a.pod, null, `${name} is folded away`);
+  });
+  const { g, a } = match(1, 12); g.action('a', { a: 'rockets' }); assert.equal(a.pod, null, 'only on the surface');
+});
+test('missile defence and the gun shoot down cruise missiles by themselves, and anti-air leaves them alone', () => {
+  const stops = [1, 2, 3].map((k) => { let n = 0; for (let i = 0; i < 12; i++) { const { g, a, b } = match(k); a.hull = 1e5; g.action('a', { a: 'rockets' }); run(g, 3); cruise(g, b); n += run(g, 40).some((e) => e.e === 'antiHit'); assert.ok(k === 1 || a.podLeft[k] < SKYPOD[NAMES[k - 1]].count); } return n; });
+  assert.equal(stops[0], 0); assert.ok(stops[1] >= 7, `${stops}`); assert.ok(stops[2] >= 1, `${stops}`);
+});
+test('none of them goes for an SLBM or for a missile of a friend', () => {
+  const { g, a, b } = match(2); cruise(g, b); assert.equal(g.missiles.length, 1); Object.assign(g.missiles[0], { x: 700, y: 30, z: 0, phase: 1 }); assert.equal(incoming(g, a, SKYPOD.podshield).length, 1);
+  g.missiles[0].big = true; assert.equal(incoming(g, a, SKYPOD.podshield).length, 0); g.missiles[0].big = false; g.missiles[0].owner = 'a'; assert.equal(incoming(g, a, SKYPOD.podshield).length, 0);
+});
+test('missiles leave where the model has its cells', () => {
+  assert.equal(CELLAT.length, SKYPOD.podshield.count); assert.equal(TUBEAT.length >= SKYPOD.podair.count, true);
+  const s = { x: 0, y: 0, z: 0, hdg: 0 }, m = mouthOf(s, { yaw: 0, el: 0 }, 'podshield', CELLAT[0]), L = MOUNTS.podshield; assert.ok(Math.abs(m.z - (L.z - L.reach)) < 0.01); assert.ok(Math.abs(m.y - (L.up + CELLAT[0][1])) < 0.01); assert.ok(Math.abs(m.x - CELLAT[0][0]) < 0.01);
+});
+test('where the match has none of the load somebody picked, they get the first there is', () => {
+  const load = (o, pod) => new Game({ players: [{ id: 'a', name: 'Ann', pod }], terrain, ...o }).subs.get('a').podLoad;
+  assert.equal(load({ off: ['podair'] }, 1), 0); assert.equal(load({ off: ['rockets', 'podair'] }, 1), 2); assert.equal(load({ off: ['rockets'] }, 3), 3);
+  assert.equal(load({ loadout: cleanRules({ full: true, loadout: { podgun: 0 } }).loadout }, 3), 0);
+});
+test('it is picked in the lobby, each for themselves, and stays as it is once the match runs, also for somebody who comes back', (t) => {
+  const r = new Room('TEST', () => {}), join = (token) => { const c = { open: true, busy: false, send() {}, close() {} }; r.add(c, 'P', token); return c; }, one = join(), two = join(); t.after(() => { r.stop(); for (const p of r.players) clearTimeout(p.dropTimer); });
+  r.handle(one.player, { t: 'launcher', pod: 2 }); r.handle(two.player, { t: 'launcher', pod: 1 }); r.handle(two.player, { t: 'ready', on: true, rev: r.rev });
+  r.handle(two.player, { t: 'launcher', pod: 1 }); assert.ok(two.player.ready, 'the same again changes nothing'); r.handle(two.player, { t: 'launcher', pod: 3 }); assert.ok(!two.player.ready); r.handle(two.player, { t: 'ready', on: true, rev: r.rev });
+  r.handle(one.player, { t: 'start' }); clearInterval(r.timer); const held = () => [one, two].map((c) => r.game.snapshotFor(c.player.id).me.lo); assert.deepEqual(held(), [2, 3]);
+  r.disconnected(two.player, two); const back = join(two.player.token); assert.equal(back.player, two.player); r.handle(back.player, { t: 'launcher', pod: 0 }); assert.deepEqual(held(), [2, 3]); assert.equal(back.player.pod, 3);
+});
+test('what was picked is remembered, and nonsense is canisters', () => { assert.equal(remembered({ pod: 2 }).pod, 2); for (const pod of [undefined, 7, -1, '2', 1.5, null]) assert.equal(remembered({ pod }).pod, 0); });

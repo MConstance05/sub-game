@@ -1,6 +1,7 @@
 import { createSubmarine } from './view/boat.js';
 import { createTorpedo } from './view/submarine.js';
 import { mixHtml, onMix, mixMap } from './ui/mix.js';
+import { podHtml, onPod } from './ui/launcher.js';
 import { planHyper, hyperTime } from './sim/hyper.js';
 import { createDart, createMissile, createBooster } from './view/missiles.js';
 import { createDrone } from './view/drone.js';
@@ -15,14 +16,14 @@ import { sheetsAt, awayFrom, nearPass, fallAt, lands } from './sim/orbital.js';
 import { FALL } from './view/orbitalfall.js';
 import { MOST, KINDS as FIGHTERS, WEAPONS, START, cleanRules, describe, tubesUsed, LOADOUT, UNLIMITED, SILOCOUNT, emptyOf, limitOf } from './sim/rules.js';
 import { createFlight, WHY } from './fly.js';
-import { CARRIER, WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, NUKETORP, needleTime, WIRE, MINE, COVER, SATELLITE, SIGHT, SUB, PLUNGE, TORPEDO, DECOY, MISSILE, HYPER, PLAN, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, sweepsOf, DAY, ORBITAL, WORLD, JET, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
+import { PODS, SKYPOD, CARRIER, WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, NUKETORP, needleTime, WIRE, MINE, COVER, SATELLITE, SIGHT, SUB, PLUNGE, TORPEDO, DECOY, MISSILE, HYPER, PLAN, ICBM, crushDepthOf, DEEPNUKE, DEEPWAVE, ROCKETS, ANTI, ROUND, sweepsOf, DAY, ORBITAL, WORLD, JET, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
 import { USUAL } from './sim/maps.js';
 import { mapPick, mapRow, onMap, floorPick, floorRow, onFloor, lengths } from './ui/mappick.js';
 import { Session } from './net/session.js';
 import { fleetHtml, fleetSet } from './ui/fleet.js';
 import { crewHtml, goHtml } from './ui/lobby.js';
-import { remembered, hosting, forget, isUsual, orders, SETUPS, setupOf } from './ui/remember.js';
+import { remembered, hosting, forget, isUsual, orders, SETUPS, setupOf, packing } from './ui/remember.js';
 import { Interpolator, DELAY } from './net/interp.js';
 import { Stage } from './view/stage.js';
 import { createShowcase, SHOWN } from './view/showcase.js';
@@ -42,7 +43,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('sub-game.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('sub-game.' + k, JSON.stringify(v)); } catch { /* private window */ } },
 };
-const settings = { name: '', volume: 0.7, quality: 'high', sensitivity: 1, war: true, carrier: false, bombs: true, jet: 'air', auto: false, autoSam: false, wins: 1, custom: START, map: USUAL, limited: false, racks: RACKS.usual, hyper: HYPER.count, ...store.get('settings', {}) };
+const settings = { name: '', volume: 0.7, quality: 'high', sensitivity: 1, war: true, carrier: false, bombs: true, jet: 'air', auto: false, autoSam: false, wins: 1, custom: START, map: USUAL, limited: false, racks: RACKS.usual, hyper: HYPER.count, pod: 0, ...store.get('settings', {}) };
 Object.assign(settings, remembered(settings));
 const own = () => (creating === 'menu' ? settings.solo : settings); // the match on that screen: the one to play alone, or the one they host
 let creating = null; // the screen for a match of your own is open: 'menu', or 'lobby' when a room already is
@@ -67,7 +68,7 @@ const play = { thr: 2, lock: null, suggest: null, chase: null, kill: null, scan:
 // ---- screens ---------------------------------------------------------------
 const CONTROLS = [
   ['W S', 'Speed up, slow down'], ['A D', 'Steer'], ['Space C', 'Rise, dive (hold)'], ['Mouse', 'Look and aim'], ['Wheel', 'Camera distance'], ['Right button', 'Zoom in. Near the surface with Tomahawks loaded, it raises the view and puts a ring on the sea: click to fire at that spot'],
-  ['Click or 1', 'Fire a torpedo at the locked target, or at the point under your cursor, up or down, if none is locked'], ['Tab', `Step through what the torpedo tubes hold: torpedoes, Tomahawks, Needles or nuclear torpedoes. Changing takes as long as a reload. A Needle is a rocket torpedo, more than twice as fast, that runs dead straight and can't home. A nuclear torpedo is slow and loud, but it goes off near its target and sinks what is close. A Tomahawk can be fired from ${TOMAHAWK.deepest} m or shallower: its capsule climbs to the surface, then the missile flies to the locked target. With none locked, pick a spot on the map. On the way it locks on to a surfaced enemy within ${TOMAHAWK.seeSurfaced} m, or one at periscope depth within ${TOMAHAWK.seeMast} m, but never a deeper one`], ['2', 'Launch a cruise missile at the locked target. With none locked, pick a spot on the map: near it, the missile homes in on a surfaced boat or one at periscope depth'], ['Shift with 2', `Launch a hypersonic missile, at least ${HYPER.minRange / 1000} km away and as far as you like. With a target locked it is aimed ahead of it, otherwise pick a spot on the map. Nothing can turn it on the way`], ['3', `Drop a decoy. Two are ready at a time, ${DECOY.gap} seconds apart. ${DECOY.reload} seconds after the last one you have two again`], ['4', 'Launch the SeaScan drone, then switch between it and your submarine. It follows your cursor, and keeps watch when you leave it'], ['N', 'Make the SeaScan sound like a submarine, to lure enemies. It then sails like one, slowly: steer it with W S, A D, Space and C. Left alone it holds its course and depth. It finds nothing meanwhile'], ['5', 'Drop a sonar mine. It hangs where you leave it, pings when an enemy comes in range and explodes if they get really close'], ['6', 'Fire an anti-missile missile at the closest missile heading for you'], ['Z', 'Turn auto fire for anti-missile missiles on or off'], ['7', `Canister launcher, on the surface only: ${ROCKETS.count} explosive canisters at the locked target, or at a spot you pick on the map, ${ROCKETS.minRange} to ${ROCKETS.maxRange} m away`], ['8', 'Aim an SLBM on the map, then click to launch it. Press 8 again to call it off before it leaves'], ['9', 'The same with the missile that goes off deep under water'], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to the target you look at, or to the next one you know of. Shift and X goes back. A click on the large map also picks a target'], ['V', 'Ride along with your torpedoes, missiles and anti-missile missiles, newest first, then your aircraft and mines. The mouse looks around an aircraft or a mine, and the wheel moves closer to an aircraft or further off. Also skips the kill cam'], ['← → ↑ ↓', `Steer the torpedo you are watching, while its guidance wire holds. On the large map, the right button sends it to a spot. Otherwise they steer your submarine`], ['← →', 'After you are sunk, switch between the players you watch'], ['E', 'Straight back to your submarine from any other view'],
+  ['Click or 1', 'Fire a torpedo at the locked target, or at the point under your cursor, up or down, if none is locked'], ['Tab', `Step through what the torpedo tubes hold: torpedoes, Tomahawks, Needles or nuclear torpedoes. Changing takes as long as a reload. A Needle is a rocket torpedo, more than twice as fast, that runs dead straight and can't home. A nuclear torpedo is slow and loud, but it goes off near its target and sinks what is close. A Tomahawk can be fired from ${TOMAHAWK.deepest} m or shallower: its capsule climbs to the surface, then the missile flies to the locked target. With none locked, pick a spot on the map. On the way it locks on to a surfaced enemy within ${TOMAHAWK.seeSurfaced} m, or one at periscope depth within ${TOMAHAWK.seeMast} m, but never a deeper one`], ['2', 'Launch a cruise missile at the locked target. With none locked, pick a spot on the map: near it, the missile homes in on a surfaced boat or one at periscope depth'], ['Shift with 2', `Launch a hypersonic missile, at least ${HYPER.minRange / 1000} km away and as far as you like. With a target locked it is aimed ahead of it, otherwise pick a spot on the map. Nothing can turn it on the way`], ['3', `Drop a decoy. Two are ready at a time, ${DECOY.gap} seconds apart. ${DECOY.reload} seconds after the last one you have two again`], ['4', 'Launch the SeaScan drone, then switch between it and your submarine. It follows your cursor, and keeps watch when you leave it'], ['N', 'Make the SeaScan sound like a submarine, to lure enemies. It then sails like one, slowly: steer it with W S, A D, Space and C. Left alone it holds its course and depth. It finds nothing meanwhile'], ['5', 'Drop a sonar mine. It hangs where you leave it, pings when an enemy comes in range and explodes if they get really close'], ['6', 'Fire an anti-missile missile at the closest missile heading for you'], ['Z', 'Turn auto fire for anti-missile missiles on or off'], ['7', `The launcher behind the sail, on the surface only. With canisters: ${ROCKETS.count} explosive ones at the locked target, or at a spot you pick on the map, ${ROCKETS.minRange} to ${ROCKETS.maxRange} m away. With the other loads it comes up, looks round and fires by itself until you press 7 again. You choose the load before the match`], ['8', 'Aim an SLBM on the map, then click to launch it. Press 8 again to call it off before it leaves'], ['9', 'The same with the missile that goes off deep under water'], ['T', 'Lock the suggested target, or unlock'], ['X', 'Switch to the target you look at, or to the next one you know of. Shift and X goes back. A click on the large map also picks a target'], ['V', 'Ride along with your torpedoes, missiles and anti-missile missiles, newest first, then your aircraft and mines. The mouse looks around an aircraft or a mine, and the wheel moves closer to an aircraft or further off. Also skips the kill cam'], ['← → ↑ ↓', `Steer the torpedo you are watching, while its guidance wire holds. On the large map, the right button sends it to a spot. Otherwise they steer your submarine`], ['← →', 'After you are sunk, switch between the players you watch'], ['E', 'Straight back to your submarine from any other view'],
   ['R', `Release a radio buoy, from ${BUOY.deepest} m or shallower and at ${Math.round(BUOY.fastest / KNOT)} knots or slower. It stays joined to you by a ${BUOY.cable} m cable, which breaks if you go faster. At the end of the cable you drag the buoy along, at ${Math.round(BUOY.drag / KNOT)} knots or slower. Aircraft can be called while it works, or without one at periscope depth or shallower`], ['0', 'Call the radar plane to your buoy'], ['J', 'Call the submarine-hunting helicopter to a spot on the map. While it is flying, J again moves it to another spot'], ['B', `Fly your helicopter yourself, while you have a radio buoy or are at periscope depth or shallower. W S A D move it, the nose follows the mouse, Space and C go up and down. Click or 1 drops a torpedo where you look, 2 fires a Hellfire at a target on the surface, F lowers and raises the sonar while it hovers. B again gives it back to its crew, who also take over if the link breaks`], ['U', `Call your fighter jet to a spot on the map, with the weapons you pick there with 1 to 5. While it is flying, U puts you at its stick, as long as you have contact, and Shift with U moves it. The nose follows the mouse. W speeds up, Shift with W lights the afterburners, which use fuel ${JET.thirst} times as fast and take it past the speed of sound, S slows down for tighter turns, A and D turn, Space and C go up and down. Hold the mouse button or 1 for the gun, 2 fires the weapons it carries, Q a heat seeker, F throws flares and E jams radar. U gives it back to its pilot`], ['I', 'Strike plan: give your cruise missiles and SLBMs their targets on the map, then launch them all with Enter. Click an enemy you have found, or press L for the locked target, and they follow it until they leave'], ['Shift with K', 'Automatic surface-to-air missiles on or off'], ['K', `Fire a surface-to-air missile at an enemy aircraft you can see, from ${SAM.depth} m or shallower`],
   ['Esc', 'Close the map, a target view or the camera you are watching, or else open the menu'], ['P', `Switch between the view above and below the water, at ${SUB.periscopeDepth} m or shallower`], ['F', 'Active sonar ping'], ['Q', 'Silent running on or off'], ['H', `Towed sonar array out or in. Pressing it again while the array is coming in cuts it loose`], ['⇧ Space', 'Shift with Space, emergency surface. Blows the ballast tanks, and the submarine shoots up'], ['⇧ C', `Shift with C, emergency dive. Floods the ballast tanks and sinks fast to ${PLUNGE.depth} m, or to a safe depth above a nearer sea floor. The same again, or Space, levels off sooner`], ['M', 'Large map. The wheel zooms, and holding the wheel button moves the map. To send the SeaScan, switch it on with 4 or the button on the map, then click where it should go. Hold Shift and click several places to give it a route'], ['Ctrl', 'Hold it to free the cursor, so you can click the buttons, the speeds and the map. Let go to look around again. Ctrl with W closes the browser tab, which only full screen can prevent in Chrome and Edge. Elsewhere the browser asks first'], ['O', 'Show or hide your submarine from above, over the map. It shows every missile hatch: blue-green is loaded, amber is getting ready, red has gone. Hold Ctrl and click an SLBM silo to open or shut it, or Shift and click for all sixteen'], ['G', 'Full screen on or off'], ['Esc', 'Menu'],
 ];
@@ -94,6 +95,7 @@ const TIPS = `<ul class="tips">
   <li><b>Limited torpedoes</b> is a setting of the match. Then every captain chooses beforehand how many torpedoes, Tomahawks, Needles and nuclear torpedoes to take, up to ${RACKS.most} together. What is left shows above the torpedo button. Every round starts with a full load.</li>
   <li><b>Tomahawks</b> go in the torpedo tubes, ${TOMAHAWK.count} a round unless torpedoes are limited. Press Tab until they load. They can leave from ${TOMAHAWK.deepest} m down and give away where the capsule surfaces, not where you are. They fly low and climb over islands, but they are slower than the missiles in the hatches. Fired at a locked target, one steers after it, but it only dives to ${TOMAHAWK.dives} m and goes off there. Once it is in the water a decoy can fool it, but diving deeper is the surer way out. Fired at a spot, it locks on to a surfaced boat within ${TOMAHAWK.seeSurfaced} m, and once in the sea to anything within ${TOMAHAWK.near} m that is no deeper than that.</li>
   <li><b>The canister launcher</b> behind the sail only works on the surface. Press 7 and the deck opens, it rises, turns to your target and throws ${ROCKETS.count} explosive canisters one after another, up to ${ROCKETS.maxRange / 1000} km. They land spread out, sink and explode next to a submarine or at ${ROCKETS.deepest} m at the latest, so anyone deeper is safe. You have ${ROCKETS.salvos} loads a round. With a locked target they are aimed ahead of it, at where it will be when they get there. Without one you pick a spot on the map.</li>
+  <li><b>The launcher can hold something else.</b> You choose one of four loads before the match, and that stays so. Anti-air missiles go after jets, helicopters and radar planes within ${SKYPOD.podair.from / 1000} km. Missile defence shoots down cruise missiles, Tomahawks, Hellfires, anti-ship missiles and bombs that come for you or a friend beside you. The close-in gun fires bullets at missiles, at aircraft within ${SKYPOD.podgun.air} m and at surfaced submarines. Press 7 and the launcher stays up, looks round and fires by itself. It needs you on the surface, and every shot shows enemies where you are. Several missiles at once can get through, and none of the three stops SLBMs or torpedoes.</li>
   <li><b>The second big bay holds a deep SLBM.</b> Press 9 and pick a spot on the map. It comes down, sinks to just above the sea floor and goes off there. It sinks submarines nearby and reaches ${DEEPNUKE.radius} m, but rock takes most of it, and ${DEEPNUKE.calm[0]} m deep or shallower you feel little. So diving saves you from the first kind, and coming up saves you from this one. When the blast breaks through the surface it sends out a wave, which damages ships and shallow submarines within ${DEEPWAVE.near} m. The deeper the sea there, the smaller the burst, the wave and that damage.</li>
   <li><b>Everyone has one SLBM for the surface a round</b>, an SLBM launched from under water, unless the host set another number. Press 8 at ${SUB.missileDepth} m or shallower and pick a spot on the map. It takes ${ICBM.prepare} seconds to get ready, or ${ICBM.prepare - ICBM.saves} if you opened its silo beforehand, with the bay doors opening for the last ${ICBM.doors}, and the flight takes ${ICBM.flight}. It hits everything within ${ICBM.radius} m, wave included, that is less than ${ICBM.safe} m deep, you included. Only a destroyer can shoot it down: it has ${WARSHIP.shield.count} missiles for that, for SLBMs that would come down near it, and each works ${WARSHIP.shield.chance * 100}% of the time. Everyone hears it leave, but only with a mast up, at ${SUB.periscopeDepth} m or shallower, do satellites tell you that the doors are opening, that it is on its way and when it comes down. Nobody is told which of the two kinds it is.</li>
   <li><b>Call for aircraft.</b> Press R to release a radio buoy. It floats up from as deep as ${BUOY.deepest} m, so you can stay hidden, and works for ${BUOY.life / 60} minutes. A cable joins you to it: faster than ${Math.round(BUOY.fastest / KNOT)} knots it breaks. ${BUOY.cable} m away it is all out, and then you drag the buoy along if you go no faster than ${Math.round(BUOY.drag / KNOT)} knots. Faster, or if the buoy catches on land, and you lose it. Every call shows enemies where the buoy is, but not where you are. At ${SUB.periscopeDepth} m or shallower your own mast does the same job, but then a call gives you away. Go deeper without a buoy and you lose contact with your aircraft. Enemies can destroy the buoy. Without contact you can't call anyone or see what the plane sees.</li>
@@ -162,7 +164,7 @@ function creator(from) {
       <div class="row"><div>Full custom loadout<small>You set how many of each weapon every sub carries</small></div>${pick('full', r.full ? '1' : '0', [['0', 'Off'], ['1', 'On']])}</div>
       <div class="row"><div>Orbital ship<small>Scans the sea from high above. What it finds within ${ORBITAL.sees} m of the surface, it strikes</small></div>${pick('orbital', r.orbital ? '1' : '0', [['0', 'Off'], ['1', 'On']])}</div>
       <div class="row"><div>Day and night<small>${r.orbital ? 'Always dusk while the orbital ship is on' : `A full day takes ${DAY.cycle / 60} minutes, with a sunset and a sunrise in the first ten`}</small></div>${pick('day', r.day ? '1' : '0', [['0', 'Off'], ['1', 'On']])}</div></section>
-    ${racksHtml()}${r.full ? loadoutHtml(r) : mixHtml(settings, r.off, own().map)}
+    ${racksHtml()}${r.full ? loadoutHtml(r) : mixHtml(settings, r.off, own().map)}${podHtml()}
     <section><h3>Weapons allowed <button type="button" class="quiet" id="all">${r.off.length ? 'Allow all' : 'Clear all'}</button></h3>
       <div class="arms">${WEAPONS.map(([k, n]) => `<label class="check"><input type="checkbox" data-arm="${k}" ${r.off.includes(k) ? '' : 'checked'}>${n}</label>`).join('')}</div></section>
     ${from === 'menu' ? `<div class="dock"><button class="primary" id="solo">Start</button></div><button class="quiet" id="back">Back</button>` : '<div class="dock"><button class="primary" id="done">Use these rules</button></div><button class="quiet" id="forget">Reset to defaults</button>'}
@@ -178,7 +180,7 @@ function creator(from) {
   for (const b of screen.querySelectorAll('[data-arm]')) b.onchange = () => { own().custom = cleanRules({ ...own().custom, off: b.checked ? own().custom.off.filter((k) => k !== b.dataset.arm) : [...own().custom.off, b.dataset.arm] }); save(); $('#all').textContent = own().custom.off.length ? 'Allow all' : 'Clear all'; showRacks(); };
   const length = $('#length'), showLength = () => { const m = own().custom.minutes, free = m === UNLIMITED; length.nextElementSibling.textContent = free ? 'Unlimited' : `${m} min`; $('#lengthnote').textContent = free ? 'Until one side is left, without sweeps' : r.bots.length && r.sides !== 'ffa' ? 'Nobody wins if time runs out' : 'On time, the least damaged wins'; $('#sweeprow').style.display = free ? 'none' : ''; $('#sweepnote').textContent = `Show every sub for a few seconds, again and again from ${clockOf(sweepsOf(m * 60)[0] ?? 0)} on`; };
   if (length) { length.oninput = () => { const n = Number(length.value); own().custom = cleanRules({ ...own().custom, minutes: n > ROUND.most ? UNLIMITED : n }); save(); showLength(); }; showLength(); }
-  const showRacks = () => { onMix(settings, own().custom.off, save); onRacks(own().custom.limited && !own().custom.full && tubesUsed(own().custom), own().custom.off); if (own().custom.full) onLoadout(); }; showRacks();
+  const showRacks = () => { onMix(settings, own().custom.off, save); onPod(settings, own().custom, save); onRacks(own().custom.limited && !own().custom.full && tubesUsed(own().custom), own().custom.off); if (own().custom.full) onLoadout(); }; showRacks();
   $('#all').onclick = () => change({ off: own().custom.off.length ? [] : WEAPONS.map(([k]) => k) });
   onMap((map) => { own().map = map; save(); mixMap(map); }); onFloor((layout) => { own().layout = layout; save(); });
   if ($('#solo')) $('#solo').onclick = () => { creating = null; host(settings.name, true); };
@@ -190,17 +192,17 @@ function creator(from) {
 const clockOf = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 // The full custom loadout: a slider for each weapon, and a box that makes it unlimited
 const loadoutHtml = (r) => `<section class="racks loadout" id="loadout"><h3>Every sub carries <button type="button" class="quiet" id="usual">Back to normal</button></h3>${LOADOUT.map(([k, , name, most]) => `<label data-load="${k}"><span>${name}${NOTES[k] ? `<small>${NOTES[k]}</small>` : ''}</span><input type="range" min="0" max="${most}" step="1" aria-label="${name}"><b></b></label><label class="check" data-free="${k}"><input type="checkbox" ${r.loadout[k] === UNLIMITED ? 'checked' : ''}>Unlimited</label>`).join('')}<p class="fine">Radio buoys, the radar plane, the helicopter and the SeaScan stay as they are.</p></section>`;
-const NOTES = { missile: 'Share 12 hatches with the hypersonic ones', hyper: `Very fast and straight, from ${HYPER.minRange / 1000} km away, no deeper than ${HYPER.deepest} m`, icbm: `Both kinds share ${SILOCOUNT} silos`, rockets: `${ROCKETS.count} canisters in each` };
+const NOTES = { missile: 'Share 12 hatches with the hypersonic ones', hyper: `Very fast and straight, from ${HYPER.minRange / 1000} km away, no deeper than ${HYPER.deepest} m`, icbm: `Both kinds share ${SILOCOUNT} silos`, rockets: `${ROCKETS.count} canisters in each`, podair: 'Against aircraft. Fires by itself', podshield: 'Against missiles and bombs. Fires by itself', podgun: 'Bullets against missiles, close aircraft and surfaced boats' };
 function onLoadout() {
   const box = $('#loadout'), rows = LOADOUT.map(([k, of, , most, usual]) => { const row = box.querySelector(`[data-load="${k}"]`), free = box.querySelector(`[data-free="${k}"]`); return { k, of, most, usual, row, free, slide: row.querySelector('input'), tick: free.querySelector('input'), out: row.querySelector('b') }; });
   const L = () => own().custom.loadout, other = { icbm: 'deep', deep: 'icbm', missile: 'hyper', hyper: 'missile' }, room = (k, most) => (other[k] ? most - Math.max(0, L()[other[k]]) : most);
   const draw = () => { for (const q of rows) { const n = L()[q.k], free = n === UNLIMITED; q.row.hidden = q.free.hidden = own().custom.off.includes(q.of); q.tick.checked = free; q.slide.disabled = free; if (!free) q.slide.value = n; q.out.textContent = free ? '∞' : n; } };
-  const set = (k, n) => { own().custom = cleanRules({ ...own().custom, loadout: { ...L(), [k]: n } }); save(); draw(); };
+  const set = (k, n) => { own().custom = cleanRules({ ...own().custom, loadout: { ...L(), [k]: n } }); save(); draw(); onPod(settings, own().custom, save); };
   for (const q of rows) {
     q.slide.oninput = () => set(q.k, Math.min(Number(q.slide.value), room(q.k, q.most)));
     q.tick.onchange = () => set(q.k, q.tick.checked ? UNLIMITED : Math.min(Math.max(q.usual === UNLIMITED ? q.most : q.usual, Number(q.slide.value)), room(q.k, q.most)));
   }
-  $('#usual').onclick = () => { own().custom = cleanRules({ ...own().custom, loadout: null }); save(); draw(); };
+  $('#usual').onclick = () => { own().custom = cleanRules({ ...own().custom, loadout: null }); save(); draw(); onPod(settings, own().custom, save); };
   draw();
 }
 
@@ -245,7 +247,7 @@ function host(name, alone = false) {
 function startAlone() {
   session.started = true;
   const { custom, wins, map, layout } = settings.solo;
-  for (const m of [{ t: 'rules', rules: custom }, { t: 'wins', n: wins }, { t: 'map', map }, { t: 'layout', layout }, { t: 'racks', racks: settings.racks }, { t: 'hatches', hyper: settings.hyper }, { t: 'start' }]) session.send(m);
+  for (const m of [{ t: 'rules', rules: custom }, { t: 'wins', n: wins }, { t: 'map', map }, { t: 'layout', layout }, ...packing(settings), { t: 'start' }]) session.send(m);
 }
 function resultHtml() {
   if (!result) return ''; const w = result.winner, title = w === 'bots' ? 'The enemy submarines win the match' : w === 'players' ? (result.players.filter((p) => !p.bot).length > 1 ? 'Your side wins the match' : 'You win the match') : w ? `${esc(result.name)} wins the match` : 'The match is a draw';
@@ -283,7 +285,7 @@ function lobbyLive() {
   const html = goHtml(lobby, meId, few, session.unreadied);
   if (go.dataset.html !== html) { go.dataset.html = html; go.innerHTML = html; if (held) go.querySelector('button:not(:disabled)')?.focus({ preventScroll: true }); }
   if ($('#start')) $('#start').onclick = () => session.send({ t: 'start' });
-  if ($('#ready')) $('#ready').onclick = () => { const on = !lobby.players.find((p) => p.id === meId)?.ready; session.unreadied = false; if (on) { session.send({ t: 'racks', racks: settings.racks }); session.send({ t: 'hatches', hyper: settings.hyper }); } session.send({ t: 'ready', on, rev: lobby.rev }); };
+  if ($('#ready')) $('#ready').onclick = () => { const on = !lobby.players.find((p) => p.id === meId)?.ready; session.unreadied = false; if (on) { for (const o of packing(settings)) session.send(o); } session.send({ t: 'ready', on, rev: lobby.rev }); };
 }
 // Was this player ready until the host changed the match?
 function noteReady(before, m) {
@@ -308,6 +310,7 @@ function lobbyScreen() {
     ${tubesUsed(custom) && !custom?.full ? `<div class="command"><span>Torpedoes</span>${isHost ? `<fieldset class="pick limit" aria-label="Torpedoes">${LIMITS.map(([v, t]) => `<label><input type="radio" name="limit" value="${v}" ${lobby.limited === (v === '1') ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>` : `<b>${lobby.limited ? 'Limited' : 'Unlimited'}</b>`}</div>` : ''}
     ${racksHtml()}
     ${custom?.full ? '' : mixHtml(settings, custom?.off, lobby.map)}
+    ${podHtml()}
     ${custom ? '' : isHost ? `<label class="check war"><input type="checkbox" id="war" ${lobby.war ? 'checked' : ''}>A destroyer patrols the surface and hunts everyone</label>` : `<div class="command"><span>Destroyer that hunts everyone</span><b>${lobby.war ? 'On' : 'Off'}</b></div>`}
     ${custom ? '' : isHost ? `<label class="check war"><input type="checkbox" id="carrier" ${lobby.carrier ? 'checked' : ''}>An aircraft carrier with its jets, helicopters and an escort fights everyone</label>` : `<div class="command"><span>Aircraft carrier</span><b>${lobby.carrier ? 'On' : 'Off'}</b></div>`}
     ${custom ? '' : isHost ? `<label class="check war"><input type="checkbox" id="bombs" ${lobby.bombs ? 'checked' : ''}>Jets may carry nuclear bombs</label>` : `<div class="command"><span>Nuclear bombs for jets</span><b>${lobby.bombs ? 'On' : 'Off'}</b></div>`}
@@ -320,13 +323,14 @@ function lobbyScreen() {
   onMap((map) => { keepMap(map); session.send({ t: 'map', map }); });
   onFloor((layout) => { keepFloor(layout); session.send({ t: 'layout', layout }); });
   onMix(settings, custom?.off, () => { save(); session.send({ t: 'hatches', hyper: settings.hyper }); lobbyLive(); });
+  onPod(settings, custom, () => { save(); session.send({ t: 'launcher', pod: settings.pod }); lobbyLive(); });
   onRacks(lobby.limited && tubesUsed(custom), custom?.off, () => { session.send({ t: 'racks', racks: settings.racks }); lobbyLive(); });
   for (const b of screen.querySelectorAll('.limit input')) b.onchange = () => { const on = b.value === '1'; if (custom) settings.custom.limited = on; else settings.limited = on; save(); session.send({ t: 'limit', on }); };
   for (const b of screen.querySelectorAll('.kind input')) b.onchange = () => { settings.kind = b.value ? 'custom' : 'standard'; save(); session.send({ t: 'rules', rules: b.value ? settings.custom : null }); };
   if ($('#edit')) $('#edit').onclick = () => creator('lobby');
   $('#copy').onclick = async (e) => { try { await navigator.clipboard.writeText(url); e.target.textContent = 'Link copied'; } catch { prompt('Copy this link', url); } };
   for (const b of screen.querySelectorAll('[data-n]')) b.onclick = () => { settings.wins = Number(b.dataset.n); save(); session.send({ t: 'wins', n: settings.wins }); };
-  if ($('#forget')) $('#forget').onclick = () => { forget(settings); save(); session.send({ t: 'racks', racks: settings.racks }); session.send({ t: 'hatches', hyper: settings.hyper }); for (const o of orders(settings)) session.send(o); delete screen.querySelector('.lobby').dataset.key; lobbyScreen(); };
+  if ($('#forget')) $('#forget').onclick = () => { forget(settings); save(); for (const o of packing(settings)) session.send(o); for (const o of orders(settings)) session.send(o); delete screen.querySelector('.lobby').dataset.key; lobbyScreen(); };
   if ($('#war')) $('#war').onchange = (e) => { settings.war = e.target.checked; save(); session.send({ t: 'war', on: settings.war }); };
   if ($('#carrier')) $('#carrier').onchange = (e) => { settings.carrier = e.target.checked; save(); session.send({ t: 'carrier', on: settings.carrier }); };
   if ($('#bombs')) $('#bombs').onchange = (e) => { settings.bombs = e.target.checked; save(); session.send({ t: 'bombs', on: settings.bombs }); };
@@ -376,7 +380,7 @@ function leavePlay() {
 // What never runs out arrives as UNLIMITED, a number below zero
 function boundless(me) {
   for (const k of ['ms', 'ib', 'ud', 'an', 'mn', 'rs', 'sm', 'dn']) if (me[k] === UNLIMITED) me[k] = Infinity;
-  if (me.rk) me.rk = me.rk.map((n) => (n === UNLIMITED ? Infinity : n));
+  for (const k of ['rk', 'la']) if (me[k]) me[k] = me[k].map((n) => (n === UNLIMITED ? Infinity : n));
 }
 
 // ---- messages from the host --------------------------------------------------
@@ -390,7 +394,7 @@ function onMessage(m) {
     case 'lobby':
       noteReady(lobby, m);
       lobby = m;
-      if (m.phase === 'lobby' && !session.told) { session.told = true; session.send({ t: 'racks', racks: settings.racks }); session.send({ t: 'hatches', hyper: settings.hyper }); if (session.isHost && !session.alone) for (const o of orders(settings)) session.send(o); }
+      if (m.phase === 'lobby' && !session.told) { session.told = true; for (const o of packing(settings)) session.send(o); if (session.isHost && !session.alone) for (const o of orders(settings)) session.send(o); }
       if (session.alone) { if (m.phase === 'lobby') { if (!session.started) startAlone(); else if (result) againScreen(); } } else if (m.phase === 'lobby' && creating !== 'lobby') lobbyScreen();
       if (round) refreshRoster();
       break;
@@ -574,13 +578,14 @@ const IGNORED = {
 };
 const bearingText = (e) => { const me = interp.latest?.me; return me ? String(Math.round((bearingTo(me.x, me.z, e.x, e.z) * 180) / Math.PI + 360) % 360).padStart(3, '0') : ''; };
 const NAMES = { engine: 'engine', sonar: 'sonar', tubes: 'torpedo tubes', rudder: 'steering' };
-const CAUSES = { torpedo: 'a torpedo', missile: 'a missile', icbm: 'an SLBM', deep: 'a deep SLBM', nuketorp: 'a nuclear torpedo', hellfire: 'a Hellfire missile', rocket: 'an explosive canister', gun: 'a naval gun', tide: 'a tidal wave', orbital: 'the orbital ship', mine: 'a mine', jetmissile: 'an anti-ship missile', bomb: 'a bomb', sdb: 'a small bomb', cannon: 'a jet\'s gun', jetnuke: 'a nuclear bomb', flooding: 'flooding', collision: 'a collision', grounding: 'running aground', 'crush depth': 'diving too deep', abandoned: 'leaving the match' };
+const CAUSES = { torpedo: 'a torpedo', missile: 'a missile', icbm: 'an SLBM', deep: 'a deep SLBM', nuketorp: 'a nuclear torpedo', hellfire: 'a Hellfire missile', rocket: 'an explosive canister', podgun: 'a close-in gun', gun: 'a naval gun', tide: 'a tidal wave', orbital: 'the orbital ship', mine: 'a mine', jetmissile: 'an anti-ship missile', bomb: 'a bomb', sdb: 'a small bomb', cannon: 'a jet\'s gun', jetnuke: 'a nuclear bomb', flooding: 'flooding', collision: 'a collision', grounding: 'running aground', 'crush depth': 'diving too deep', abandoned: 'leaving the match' };
 // White all over for a moment. With several blasts at once a weaker flash never cuts a stronger one short
 let dazzled = null;
 function dazzle(k) {
   if (dazzled?.playState === 'running' && Number(getComputedStyle(flashEl).opacity) >= k) return;
   dazzled?.cancel(); dazzled = flashEl.animate([{ opacity: k }, { opacity: k * 0.85, offset: 0.08 }, { opacity: 0 }], { duration: 900 + 1500 * k, easing: 'ease-out' });
 }
+const firedBy = (e) => ({ ...e, own: e.own === meId ? 'me' : `s${e.own}` }); // the name the stage has for that boat
 function onEvent(e) {
   if (e.hy && (e.e === 'boom' || e.e === 'splash')) { const then = round; setTimeout(() => { if (round === then) onEvent({ ...e, hy: 0 }); }, DELAY * 1000); return; } // everything that flies is drawn a moment late, and in that moment a hypersonic goes more than a hundred metres
   const fx = stage.effects;
@@ -727,9 +732,11 @@ function onEvent(e) {
     case 'crash': stage.crash(e); sound.boom(sound.at(e.x, e.y, e.z, 2400), e.k === 'heli' ? 0.7 : 1); if (e.w) sound.splash(sound.at(e.x, 0, e.z, 1500)); break;
     case 'count': sound.report(); break;
     case 'bay': sound.bay(); break;
-    case 'pod': sound.bay(); break;
-    case 'podDown': if (!e.n) hud.note('Canister launcher folded away, nothing fired', 'ribbons', 4000); break;
-    case 'rocket': stage.canisterShot(e); sound.thump(sound.at(e.x, e.y, e.z, 2600)); if (!mine && !e.n) hud.note(`${who(e.own)} launched canisters`, 'feed', 6000, 'warn'); break;
+    case 'pod': sound.bay(); if (e.k) hud.note(`${POD[e.k]} coming up<small>It looks round and fires by itself. Stay on the surface. 7 folds it away</small>`, 'ribbons', 4500, 'good'); break;
+    case 'podShot': stage.deckShot(firedBy(e)); sound.salvo(sound.at(e.x, e.y, e.z, 2600)); if (!mine && e.f) hud.note(`${who(e.own)} is firing ${e.k === 1 ? 'anti-air' : 'defence'} missiles from the surface`, 'feed', 6000, 'warn'); break;
+    case 'podGun': stage.deckGun(firedBy(e)); sound.gatling(sound.at(e.at[0], 0, e.at[1], 2600)); break;
+    case 'podDown': if (e.k) { sound.bay(); if (!e.left) hud.note(`${POD[e.k]} has nothing left`, 'ribbons', 4500, 'warn'); } else if (!e.n) hud.note('Canister launcher folded away, nothing fired', 'ribbons', 4000); break;
+    case 'rocket': stage.canisterShot(firedBy(e)); sound.thump(sound.at(e.x, e.y, e.z, 2600)); if (!mine && !e.n) hud.note(`${who(e.own)} launched canisters`, 'feed', 6000, 'warn'); break;
     case 'rain': sound.alarm(0.7); hud.note(`Canisters falling around you<small>They sink to ${ROCKETS.deepest} m at most. Move away or go deeper</small>`, 'ribbons', 6000, 'bad'); break;
     case 'bayOff': if (interp.latest?.me?.sp) break; sound.denied(); hud.note('SLBM launch called off', 'ribbons', 4000); break;
     case 'doors': sound.alarm(0.8); play.doors = { who: e.own, until: performance.now() + e.t * 1000 }; hud.note(`Satellite warning: ${who(e.own)} opened SLBM doors`, 'feed', 9000, 'warn'); break;
@@ -765,7 +772,7 @@ function onEvent(e) {
         stage.shake = 1.5; sound.hit(); if (play.chase?.last.fa) play.chase = null; // back from watching an aircraft fall: this comes first
         const parts = [...e.broken.map((k) => NAMES[k]), ...(e.flood ? ['flooding'] : [])];
         hud.note(`Hit by ${CAUSES[e.k]}: ${e.d}% damage${parts.length ? `<small>${parts.join(', ')}</small>` : ''}`, 'ribbons', 5000, 'bad');
-      } else { hud.note(`${{ missile: 'Missile', icbm: 'SLBM', deep: 'Deep SLBM', nuketorp: 'Nuclear torpedo', rocket: 'Canister', tide: 'Tidal wave', orbital: 'Orbital strike', mine: 'Mine', jetmissile: 'Anti-ship missile', bomb: 'Bomb', sdb: 'Small bomb', cannon: 'Jet gun', jetnuke: 'Nuclear bomb' }[e.k] ?? 'Torpedo'} hit: ${e.d}%${e.broken.length ? `<small>${e.broken.map((k) => NAMES[k]).join(', ')} damaged</small>` : ''}`, 'ribbons', 5000, 'good'); sound.good(); }
+      } else { hud.note(`${{ missile: 'Missile', icbm: 'SLBM', deep: 'Deep SLBM', nuketorp: 'Nuclear torpedo', rocket: 'Canister', podgun: 'Gun', tide: 'Tidal wave', orbital: 'Orbital strike', mine: 'Mine', jetmissile: 'Anti-ship missile', bomb: 'Bomb', sdb: 'Small bomb', cannon: 'Jet gun', jetnuke: 'Nuclear bomb' }[e.k] ?? 'Torpedo'} hit: ${e.d}%${e.broken.length ? `<small>${e.broken.map((k) => NAMES[k]).join(', ')} damaged</small>` : ''}`, 'ribbons', 5000, 'good'); sound.good(); }
       break;
     case 'sunk': {
       play.sunk.add(e.id); stage.echoes.drop(e.id); play.contacts.delete(e.id); planSunk(e.id);
@@ -826,11 +833,12 @@ function droneNoise() {
 
 // ---- input -----------------------------------------------------------------
 // Weapons the host has switched off for this match
-const NEEDS = { Digit1: ['torpedo', 'needle', 'tomahawk', 'nuketorp'], Tab: ['torpedo', 'needle', 'tomahawk', 'nuketorp'], Digit2: ['missile'], ShiftDigit2: ['hyper'], Digit3: ['decoy'], Digit4: ['scan'], KeyY: ['scan'], Digit5: ['mine'], Digit6: ['anti'], KeyZ: ['anti'], Digit7: ['rockets'], Digit8: ['icbm'], Digit9: ['icbm'], KeyR: ['plane', 'heli', 'jet'], KeyU: ['jet'], Digit0: ['plane'], KeyJ: ['heli'], KeyB: ['heli'], KeyK: ['sam'] };
+const NEEDS = { Digit1: ['torpedo', 'needle', 'tomahawk', 'nuketorp'], Tab: ['torpedo', 'needle', 'tomahawk', 'nuketorp'], Digit2: ['missile'], ShiftDigit2: ['hyper'], Digit3: ['decoy'], Digit4: ['scan'], KeyY: ['scan'], Digit5: ['mine'], Digit6: ['anti'], KeyZ: ['anti'], Digit7: PODS, Digit8: ['icbm'], Digit9: ['icbm'], KeyR: ['plane', 'heli', 'jet'], KeyU: ['jet'], Digit0: ['plane'], KeyJ: ['heli'], KeyB: ['heli'], KeyK: ['sam'] };
 function barred(code) {
   const off = round?.off, need = NEEDS[code]; if (!off?.length || !(need?.every((k) => off.includes(k)) || (code === 'Digit8' && off.includes('surface')) || (code === 'Digit9' && off.includes('deep')))) return false;
   refuse(`${code === 'Digit1' || code === 'Tab' ? 'Torpedoes' : code === 'KeyR' ? 'Aircraft' : WEAPONS.find(([k]) => k === need[0])[1]} ${/s$/.test(WEAPONS.find(([k]) => k === need[0])[1]) || code === 'KeyR' ? 'are' : 'is'} switched off in this match`); return true;
 }
+const HOLDS = ['canisters', 'anti-air missiles', 'missile defence', 'close-in gun'], POD = ['Canister launcher', 'Anti-air launcher', 'Missile defence', 'Close-in gun']; // what the launcher holds, and what it is called then, in the order of PODS
 const act = (a, extra) => session?.send({ t: 'act', a, ...extra });
 const refuse = (text) => { sound.denied(); hud.note(text, 'ribbons', 2500, 'bad'); };
 
@@ -969,12 +977,15 @@ function fireRockets(spot) {
   const me = helm(), aimed = Number.isFinite(spot?.x);
   if (!me) return;
   if (hud.strike && !aimed) { hud.toggleMap(); return; }
-  if (me.pd) { if (!me.pd[4]) act('rockets', {}); return; }
-  if (me.rs <= 0) { refuse(round.practice ? 'Canisters are being restocked' : 'No canisters left'); return; }
-  if (me.pdc > 0) { refuse(`Canister launcher reloading, ${Math.ceil(me.pdc)} s`); return; }
-  if (-me.y > ROCKETS.awash) { refuse('Surface to use the canister launcher'); return; }
+  const load = me.lo ?? 0; if (me.pd) { if (me.pd[5] || !me.pd[4]) act('rockets', {}); return; }
+  if (round.off?.includes(PODS[load])) { refuse(`${POD[load]} is switched off in this match`); return; }
+  if (load && me.la[load] <= 0) { refuse(`${round.practice ? 'Being restocked' : 'Nothing left'}: ${HOLDS[load]}`); return; }
+  if (!load && me.rs <= 0) { refuse(round.practice ? 'Canisters are being restocked' : 'No canisters left'); return; }
+  if (!load && me.pdc > 0) { refuse(`Canister launcher reloading, ${Math.ceil(me.pdc)} s`); return; }
+  if (-me.y > ROCKETS.awash) { refuse(load ? 'Surface to raise the launcher' : 'Surface to use the canister launcher'); return; }
   if (me.ip || me.iq) { refuse('Busy with the SLBM launch'); return; }
   if (me.bay || me.bays) { refuse('The bay door is still closing'); return; }
+  if (load) { act('rockets', {}); return; }
   const c = aimed ? null : play.contacts.get(play.lock), p = aimed ? spot : c?.b !== undefined ? c.fix : c;
   if (!p) { rideDrone(false); play.chase = null; if (!hud.bigMap) hud.toggleMap(me); hud.strike = 'rockets'; sound.click(); return; }
   const d = Math.hypot(p.x - me.x, p.z - me.z);
@@ -1151,7 +1162,7 @@ function planGo(me) {
   if (me.sp) { act('plan', { off: true }); return; }
   const P = hud.plan, shots = P.shots; if (!shots.length) { refuse('Click on the map to give your missiles targets first'); return; }
   if (-me.y > SUB.missileDepth) { refuse(`Rise to ${SUB.missileDepth} m to start the strike. The plan stays as it is`); return; }
-  if (me.pd) { refuse('The canister launcher is in the way. Press 7 to fold it away'); return; }
+  if (me.pd) { refuse('The launcher is in the way. Press 7 to fold it away'); return; }
   if (shots.some((q) => big(q.k)) && (me.bay || me.bays || me.ip || me.iq)) { refuse(me.ip || me.iq ? 'An SLBM is already being prepared' : 'The bay door is still closing'); return; }
   const bad = shots.find((q) => big(q.k) && !q.ship && planFar(q.k, q.x, q.z, me)); if (bad) { refuse(`${bad.k === 'd' ? 'Deep SLBM' : 'SLBM'}: ${planFar(bad.k, bad.x, bad.z, me)}`); return; }
   act('plan', { sync: P.sync, shots: shots.map((q) => shotAt(q, me)) }); hud.toggleMap();
@@ -1277,7 +1288,7 @@ window.addEventListener('keydown', (e) => {
   if (!playing()) return;
   if (['Space', 'KeyC', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
   if (e.shiftKey && !play.fly?.jet && (e.code === 'Space' || e.code === 'KeyC') && !play.keys.has(e.code)) { if (!e.repeat) press(e.code === 'Space' ? 'ShiftSpace' : 'ShiftC'); return; } // the ballast tanks
-  if (e.shiftKey && !play.fly && e.code === 'Digit2') { if (!e.repeat) press('ShiftDigit2'); return; }
+  if (e.shiftKey && !play.fly && e.code === 'Digit2') { if (!e.repeat) press('Shift' + e.code); return; }
   play.keys.add(e.code);
   if (PLAN_KEYS[e.code] && hud.strike === 'plan') e.preventDefault();
   if (!e.repeat) press(e.code);
@@ -1552,7 +1563,7 @@ function gameFrame(dt, t) {
       const safe = nuke.dp ? -me.y <= DEEPNUKE.calm[0] : -me.y >= ICBM.safe, own = nuke.o && nuke.to && Math.hypot(nuke.to[0] - me.x, nuke.to[1] - me.z) > (nuke.dp ? DEEPNUKE.radius : ICBM.radius) + 60;
       hud.alert('nuke', `Your ${nuke.dp ? 'deep ' : ''}SLBM ${nuke.dp ? 'goes off' : 'hits'} in ${Math.max(0, Math.ceil(nuke.left))} s${own ? '' : nuke.dp ? safe ? ' · you are shallow enough' : ` · come up to ${DEEPNUKE.calm[0]} m or get away` : safe ? ' · you are deep enough' : ` · dive below ${ICBM.safe} m`}`, own || safe ? 'ok' : 'danger');
     } else if (play.doors && t < play.doors.until && -me.y <= SUB.periscopeDepth) hud.alert('nuke', `${who(play.doors.who)} is opening SLBM doors`, 'danger');
-    if (me.pd && !me.pd[4] && me.pd[0] < 1) hud.alert('pod', `Canister launcher rising · stay on the surface · 7 puts it away`);
+    if (me.pd && !me.pd[5] && !me.pd[4] && me.pd[0] < 1) hud.alert('pod', `Canister launcher rising · stay on the surface · 7 puts it away`);
     else if (me.sp) hud.alert('bay', `Strike under way${me.sp[1] ? ` · ${me.sp[0]} of ${me.sp[1]} cruise missiles launched` : ''}${nukesDue(me)} · stay above ${ICBM.abort} m`);
     else if (me.ip) hud.alert('bay', `${me.ip[0] > ICBM.doors ? 'Preparing SLBM' : 'Bay doors opening'} · launch in ${Math.max(0, Math.ceil(me.ip[0]))} s · ${me.ip[4] ? `aimed at the orbital ship · stay above ${ICBM.abort} m` : Math.hypot(me.ip[1] - me.x, me.ip[2] - me.z) < (me.ip[3] ? DEEPNUKE.radius : ICBM.radius) + 60 ? 'you are inside its blast area' : `stay above ${ICBM.abort} m`} · ${me.ip[3] ? '9' : '8'} calls it off`);
     if (me.flr > 0) hud.alert('flare', `Your launch shows you to enemies within ${ANTI.heard / 1000} km`);

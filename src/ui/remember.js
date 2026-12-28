@@ -2,6 +2,7 @@
 // What was stored may be from an older version of the game, or damaged, so nothing of it is trusted.
 import { RACKS, cleanRacks } from '../sim/constants.js';
 import { cleanMix } from '../sim/hyper.js';
+import { cleanPod } from '../sim/skypod.js';
 import { START, cleanRules } from '../sim/rules.js';
 import { USUAL, cleanMap } from '../sim/maps.js';
 import { RANDOM, cleanLayout } from '../sim/layouts.js';
@@ -23,7 +24,7 @@ function grown(r) {
   if (!Array.isArray(r) || r.length >= RACKS.usual.length) return r; const all = cleanRacks(r); all[3] = RACKS.usual[3];
   while (all.reduce((a, n) => a + n, 0) > RACKS.most) all[all.indexOf(Math.max(...all))]--; return all;
 }
-const usual = () => ({ kind: 'standard', wins: WINS, ...plain((k, [or]) => or), racks: [...RACKS.usual], hyper: cleanMix(), custom: cleanRules(START) });
+const usual = () => ({ kind: 'standard', wins: WINS, ...plain((k, [or]) => or), racks: [...RACKS.usual], hyper: cleanMix(), pod: cleanPod(), custom: cleanRules(START) });
 
 const ROUNDS = [1, 2, 3], rulesOf = (r, or) => cleanRules({ ...or, ...(r && typeof r === 'object' && !Array.isArray(r) && r) });
 // Ready-made matches to play alone: [name, what it is, its rules]. Practice is the first
@@ -43,10 +44,12 @@ function soloOf(s, room) {
 // The match settings among everything that is stored. `kind` is missing until this player hosts for the first time
 export function remembered(s) {
   const kind = ['standard', 'custom'].includes(s?.kind) ? s.kind : undefined, room = plain((k, [, clean]) => clean(s?.[k]));
-  return { kind, wins: kind && ROUNDS.includes(s.wins) ? s.wins : WINS, ...room, racks: cleanRacks(grown(s?.racks)), hyper: cleanMix(s?.hyper), custom: rulesOf(s?.custom, START), solo: soloOf(s, room) };
+  return { kind, wins: kind && ROUNDS.includes(s.wins) ? s.wins : WINS, ...room, racks: cleanRacks(grown(s?.racks)), hyper: cleanMix(s?.hyper), pod: cleanPod(s?.pod), custom: rulesOf(s?.custom, START), solo: soloOf(s, room) };
 }
 export function hosting(s) { s.kind ??= 'standard'; } // a room is opened
 export const forget = (s) => Object.assign(s, usual());
 export const isUsual = (s) => Object.entries(usual()).every(([k, v]) => JSON.stringify(s[k]) === JSON.stringify(v));
+// What this player takes along, as messages to the room
+export const packing = (s) => [{ t: 'racks', racks: s.racks }, { t: 'hatches', hyper: s.hyper }, { t: 'launcher', pod: s.pod }];
 // The same as messages to the room, from the standard match it starts with. What it already has changes nothing there
 export const orders = (s) => [{ t: 'rules', rules: null }, ...Object.entries(PLAIN).map(([k, [, , tell]]) => tell(s[k])), { t: 'wins', n: s.wins }, ...(s.kind === 'custom' ? [{ t: 'rules', rules: s.custom }] : [])];

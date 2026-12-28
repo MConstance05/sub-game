@@ -27,7 +27,7 @@ test('the pod does nothing under water, out of range, or while it reloads', () =
   const { g, a } = match(3); a.podCd = 5; g.action('a', { a: 'rockets', x: 0, z: -900 }); assert.equal(a.pod, null);
 });
 test('diving folds the pod away and keeps the canisters', () => {
-  const { g, a } = match(3); g.action('a', { a: 'rockets', x: 0, z: -900 }); run(g, 2); assert.ok(a.pod);
+  const { g, a } = match(3); g.action('a', { a: 'rockets', x: 0, z: -900 }); run(g, 1); assert.ok(a.pod);
   a.y = a.orderY = -30; run(g, 8); assert.equal(a.pod, null); assert.equal(a.salvos, ROCKETS.salvos); assert.equal(a.podCd, 0);
 });
 test('the box only turns once it is all the way up, and is level and straight before it goes down', () => {

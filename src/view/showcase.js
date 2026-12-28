@@ -2,9 +2,9 @@
 // stage draws as it draws a match: so they are the same models, flames and wakes, and nothing has to be loaded for them.
 import { PARKED, SPOTS } from '../sim/carrierplan.js';
 import * as THREE from 'three';
-import { AWACS, DEEPNUKE, HELI, JET, ORBITAL, ROCKETS, SUB, WARSHIP, WORLD, clamp, rocketTime } from '../sim/constants.js';
+import { AWACS, DEEPNUKE, HELI, JET, ORBITAL, PODS, ROCKETS, SUB, WARSHIP, WORLD, clamp, rocketTime } from '../sim/constants.js';
 import { rocketAt } from '../sim/rockets.js';
-import { LAUNCHER, TUBEAT, outAt } from '../sim/ports.js';
+import { CELLAT, LAUNCHER, MOUNTS, TUBEAT, outAt } from '../sim/ports.js';
 import { STERN } from '../sim/pods.js';
 import { ARMS, BOMBS } from '../sim/jetaim.js';
 import { shared, waveHeight } from './water.js';
@@ -81,6 +81,9 @@ export const SHOWN = {
     ['Sinking', { alone: 'The part that sinks', ...fly('ml', (S, t) => { const q = falling(S, t, -16, -90, 7, 0.01); return { ...q, i: 940 + q.n, b: 1, dp: 1, f: 4 }; }, [1.6, 2.6, 1.6], { off: [0, 0, -3.5], key: (t) => `m${940 + Math.floor(t / (74 / 7))}`, az: 1.4, el: 0.05 }), at: 'under' }],
   ],
   rockets: [['', launcher()]],
+  podair: [['', onWatch(1)]],
+  podshield: [['', onWatch(2)]],
+  podgun: [['', onWatch(3)]],
   mine: [['', { key: 'n908', still: 4, half: [0.8, 0.75, 0.8], at: 'under', az: 0.6, el: 0.12, state: (S, t) => ({ mn: [{ i: 908, l: 2, o: 1, x: S.x, y: -30, z: S.z, h: 0.4, age: min(10, 1 + t) }] }) }]],
   anti: [['', shot('an', { w: 0 }, [0.8, 0.8, 4], 120, { key: 'a920' })]],
   sam: [['', shot('sa', { w: 0 }, [1.2, 1.2, 7.2], 120, { key: 'a920' })]],
@@ -146,6 +149,18 @@ function launcher() {
     }
     sent = sent.filter((q) => { if (t - q.t0 < q.T) return true; stage.effects.splash(q.tx, q.tz, 0.2); return false; });
     return { me: { ...me, pd: s < down + 2 + R.rise + R.open ? pose(s, half + gone) : null }, rk: sent.map((q) => { const k = (t - q.t0) / q.T; return { i: q.i, rf: 0, ...rocketAt(q, k), h: q.h, p: Math.atan2(tan(R.tilted) * (1 - 2 * k), 1) }; }) };
+  } };
+}
+
+// With its other loads it comes up, looks round, swings to what is coming, fires at it and folds away again
+function onWatch(kind) {
+  const R = ROCKETS, L = MOUNTS[PODS[kind]], up = R.open * 0.7 + R.rise, T = 16, down = 11.5, AIM = 0.95, EL = kind === 1 ? 0.42 : 0.3, shots = kind === 3 ? [5, 7.6] : [5, 6.2, 7.4], FLY = 1.5, turn = (s) => clamp((s - 4) / 0.8, 0, 1) ** 2 * (3 - 2 * clamp((s - 4) / 0.8, 0, 1)); let sent = [], n = -1;
+  const pose = (s) => { const k = s < down, open = k ? min(1, s / R.open) : clamp(1 - (s - down - 0.6 - R.rise) / R.open, 0, 1), lift = k ? clamp((s - R.open * 0.7) / R.rise, 0, 1) : clamp(1 - (s - down - 0.6) / R.rise, 0, 1), on = k ? clamp((s - up) / 0.6, 0, 1) : clamp(1 - (s - down) / 0.6, 0, 1), look = -0.7 * sin(max(0, s - up) * 1.1); return [open, lift, (look + (AIM - look) * turn(s)) * on, (0.25 + (EL - 0.25) * turn(s)) * on, shots.filter((q) => q < s).length, kind]; };
+  return { key: 'me', near: true, still: 4.9, off: [0, 9, L.z], half: [6, 6, 7], at: 'over', az: kind === 2 ? 2.1 : 0.5, el: 0.24, state: (S, t, dt, stage) => {
+    const m = Math.floor(t / T), s = t - m * T, me = boat(S, t, SURFACED, 3); if (m !== n) { n = m; sent = []; } const way = me.h + AIM, dir = [sin(way) * cos(EL), sin(EL), -cos(way) * cos(EL)], from = { x: me.x - sin(me.h) * L.z + dir[0] * L.reach, y: me.y + L.up + dir[1] * L.reach, z: me.z + cos(me.h) * L.z + dir[2] * L.reach };
+    shots.forEach((q, k) => { if (s >= q && sent.length === k) { sent.push({ i: 1000 + (m % 50) * 4 + k, t0: t, d: 130 * FLY + 120 * FLY * FLY, ...from, dir, h: way }); const o = sent[k], hit = { x: from.x + dir[0] * o.d, y: from.y + dir[1] * o.d, z: from.z + dir[2] * o.d }; o.hit = hit; if (kind === 3) stage.deckGun({ own: 'me', m: 0, ...hit }); else stage.deckShot({ own: 'me', k: kind, n: k, x: from.x, y: from.y, z: from.z, h: way, u: EL }); } });
+    const sa = [], ml = []; for (const q of sent) { const a = t - q.t0; if (a < FLY) { const d = 130 * a + 120 * a * a, b = (FLY - a) * 190; if (kind < 3) sa.push({ i: q.i, ...(kind === 1 ? { pa: 1 } : { rm: 1 }), w: 0, x: q.x + q.dir[0] * d, y: q.y + q.dir[1] * d, z: q.z + q.dir[2] * d, h: q.h, p: EL }); if (kind > 1) ml.push({ i: q.i + 900, f: 3, x: q.hit.x + sin(q.h) * b, y: q.hit.y, z: q.hit.z - cos(q.h) * b, h: q.h + PI, p: 0 }); } else if (!q.done) { q.done = true; stage.effects.explosion(q.hit.x, q.hit.y, q.hit.z, 'intercept', q.hit); } }
+    return { me: { ...me, pd: s < down + 0.6 + R.rise + R.open ? pose(s) : null }, sa, ml };
   } };
 }
 
