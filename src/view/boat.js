@@ -121,7 +121,7 @@ function createTurret(moving, make) {
   const { part, list } = parts('launcher', moving, moving), mat = paintMaterial(), body = make(mat), d = body.userData, at = [0, 0, 0, 0]; let kick = 0, gone = -1;
   part.podlift.removeFromParent(); part.podplat.geometry = platform(part.podplat.geometry); part.podplat.add(body); body.position.y = FLOOR;
   return {
-    list, mat, body, dispose: d.dispose, mouth: (n, p, way) => d.mouth(n, p, way),
+    list, mat, body, dispose: d.dispose, tail: d.tail, mouth: (n, p, way) => d.mouth(n, p, way),
     pose(p, dt, far) {
       const want = p ?? [0, 0, 0, 0, gone], e = 1 - Math.exp(-dt * 14);
       for (let i = 0; i < 4; i++) { const w = i === 2 ? wrapAngle(want[2] - at[2]) : want[i] - at[i]; at[i] = Math.abs(w) < 0.0008 ? want[i] : i === 2 ? wrapAngle(at[2] + w * e) : at[i] + w * e; }

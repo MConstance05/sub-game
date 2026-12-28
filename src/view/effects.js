@@ -366,6 +366,13 @@ export function createEffects(scene, terrain) {
       for (let i = 0; i < 12; i++) { const k = Math.random(), v = 26 * k; emit('fire', p.x + d.x * k * 1.6, p.y + d.y * k * 1.6, p.z + d.z * k * 1.6, d.x * v + rand(-1, 1), d.y * v + rand(-1, 1), d.z * v + rand(-1, 1), rand(0.45, 0.95) * (1.15 - k * 0.6), rand(0.05, 0.11), 1.1, 1); }
       for (let i = 0; i < 20; i++) { const v = rand(2, 17); emit('smoke', p.x + d.x * rand(0.2, 1.4), p.y + d.y * rand(0.2, 1.4), p.z + d.z * rand(0.2, 1.4), d.x * v + rand(-1.6, 1.6), d.y * v + rand(-1, 1.6), d.z * v + rand(-1.6, 1.6), rand(0.35, 0.9), rand(1.1, 2.6), 2.6, 0.42); }
     },
+    // A motor that burns inside an open tube: a flame out of the front, and out of the back a long, wide blast with a haze that hangs over the deck.
+    // p: the mouth, back: the other end, or null for a tube that is shut there, d: the way it goes. The flames themselves are the launcher's (defence.js)
+    backblast(p, back, d) {
+      const n = d.clone().negate(), wide = (k) => rand(-k, k); if (back) flash(back.x + n.x * 3, back.y + n.y * 3 + 0.6, back.z + n.z * 3, 2600, 0.2, 0xffa850); else flash(p.x + d.x, p.y + d.y, p.z + d.z, 1200, 0.14, 0xffc890);
+      if (back) for (let i = 0; i < 60; i++) { const k = Math.random(), v = 6 + 34 * k; emit('mist', back.x + n.x * k * 5 + wide(0.2 + k * 0.6), back.y + n.y * k * 5 + wide(0.2 + k * 0.4), back.z + n.z * k * 5 + wide(0.2 + k * 0.6), n.x * v + wide(3.5), n.y * v * 0.5 + rand(0, 2.6), n.z * v + wide(3.5), rand(0.45, 1.3), rand(1.3, 3.4), 2.6, 0.42); }
+      for (let i = 0; i < 20; i++) { const v = rand(1, 15); emit('mist', p.x + d.x * rand(0, 1), p.y + d.y * rand(0, 1), p.z + d.z * rand(0, 1), d.x * v + wide(1.8), d.y * v + rand(-0.4, 1.8), d.z * v + wide(1.8), rand(0.35, 0.9), rand(1, 2.6), 2.4, 0.34); }
+    },
     // A missile leaves its tube in a ball of gas
     eject(x, y, z) { burst('cloud', 46, x, y, z, 11, 6, 2.6, { growth: 1.7, up: 12, alpha: 0.4, spread: 3 }); burst('bubble', 260, x, y, z, 15, 1.7, 4, { up: 14, alpha: 0.8, spread: 4 }); },
     // A nuclear missile is pushed out of its silo by steam: a skirt of gas spreads from the mouth and the missile stands clear of it

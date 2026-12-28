@@ -5,7 +5,7 @@
 import { SIZE as BIG, PARTS, PIECES } from './carrierplan.js';
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 84;
+export const PROTOCOL = 85;
 // The day and night cycle, a match option: how long it takes, and when the sun goes down in every round. It is up again just before a round of ten minutes ends
 export const DAY = { cycle: 1200, sunset: 75 };
 

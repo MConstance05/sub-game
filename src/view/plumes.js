@@ -17,6 +17,7 @@ export const SMOKE = {
   second: { from: 0.45, wide: 1.5, life: 9, thick: 0.6, dark: 0.05, step: 6 },
   turbine: { from: 0.3, wide: 0.7, life: 2.4, thick: 0.1, dark: 0.3, step: 9 }, // a jet engine leaves only a little haze
   dart: { from: 0.32, wide: 1.35, life: 11, thick: 0.85, dark: 0, step: 5 },
+  slim: { from: 0.26, wide: 0.95, life: 7, thick: 0.75, dark: 0, step: 4 },
   shield: { from: 0.9, wide: 3.2, life: 15, thick: 0.95, dark: 0.05, step: 6 },
   hellfire: { from: 0.2, wide: 0.75, life: 6, thick: 0.5, dark: 0.12, step: 4 },
   lance: { from: 0.2, wide: 0.85, life: 7, thick: 0.62, dark: 0, step: 6 }, // the jet's missiles

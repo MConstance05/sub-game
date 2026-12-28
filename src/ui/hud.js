@@ -1,6 +1,6 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
 import { Deck } from './deck.js';
-import { THROTTLES, sweepsOf, SUB, WORLD, KNOT, TORPEDO, MISSILE, HYPER, PLAN, ICBM, DEEPNUKE, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, NUKETORP, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, PLUNGE, PILOT, SYSTEMS, SYSTEM_REPAIR, ROUND, ORBITAL, JET, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
+import { PODS, SKYPOD, THROTTLES, sweepsOf, SUB, WORLD, KNOT, TORPEDO, MISSILE, HYPER, PLAN, ICBM, DEEPNUKE, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, NUKETORP, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, PLUNGE, PILOT, SYSTEMS, SYSTEM_REPAIR, ROUND, ORBITAL, JET, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
 import { KINDS } from '../sim/jetaim.js';
 import { LOADS as JETLOAD } from '../jetfly.js';
 import { lightRange, sheetsAt, lands, passTime } from '../sim/orbital.js';
@@ -18,7 +18,7 @@ const many = (n) => (n === Infinity ? '∞' : n);
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
 
 const SLOTS = [
-  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Cruise missile'], ['hyper', '⇧ 2', 'Hypersonic missile: Shift with 2. Very fast, never turns, from 2 km away. For targets near the surface'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone. N turns its fake submarine noise on or off'], ['mine', '5', 'Sonar mine'], ['anti', '6', 'Anti-missile missile. Z turns auto fire on or off'], ['rockets', '7', 'Canister launcher: twelve explosive canisters, only on the surface'], ['icbm', '8', 'SLBM for the surface, aimed on the map'], ['deep', '9', 'SLBM that sinks and goes off deep under water, aimed on the map'],
+  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Cruise missile'], ['hyper', '⇧ 2', 'Hypersonic missile: Shift with 2. Very fast, never turns, from 2 km away. For targets near the surface'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone. N turns its fake submarine noise on or off'], ['mine', '5', 'Sonar mine'], ['anti', '6', 'Anti-missile missile. Z turns auto fire on or off'], ['rockets', '7', ''], ['icbm', '8', 'SLBM for the surface, aimed on the map'], ['deep', '9', 'SLBM that sinks and goes off deep under water, aimed on the map'],
   ['ping', 'F', 'Active ping'], ['array', 'H', 'Towed sonar array'], ['quiet', 'Q', 'Silent running'], ['repair', '', 'Damage control. It starts by itself when something is damaged, then takes a minute to recharge'], ['blow', '⇧ Space', 'Emergency surface: Shift with Space'], ['plunge', '⇧ C', 'Emergency dive: Shift with C floods the ballast tanks and sinks to 150 m. Again levels off'],
 ];
 
@@ -54,7 +54,7 @@ export class Hud {
         </div>
       </div>
       <canvas class="depth" data-r="gauge"></canvas><div class="sidehint" data-r="side"></div>
-      <div class="weapons" data-r="weapons">${SLOTS.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em>${id === 'anti' ? '<b class="auto">Auto</b>' : id === 'scan' || id === 'quiet' || id === 'array' || id === 'plunge' ? '<b class="auto"></b>' : ''}${id === 'torpedo' ? '<div class="tubes"><i></i><i></i><i></i><i></i></div>' : id === 'decoy' ? '<div class="tubes"><i></i><i></i></div>' : ''}</div>`).join('')}<div class="racks" data-r="racks"></div></div>
+      <div class="weapons" data-r="weapons">${SLOTS.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em>${id === 'anti' ? '<b class="auto">Auto</b>' : id === 'scan' || id === 'quiet' || id === 'array' || id === 'plunge' || id === 'rockets' ? '<b class="auto"></b>' : ''}${id === 'torpedo' ? '<div class="tubes"><i></i><i></i><i></i><i></i></div>' : id === 'decoy' ? '<div class="tubes"><i></i><i></i></div>' : ''}</div>`).join('')}<div class="racks" data-r="racks"></div></div>
       <div class="weapons flybar">${FLYER.map(([id, key, name, icon]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[icon]}<kbd>${key}</kbd><em></em><b class="auto"></b></div>`).join('')}</div>
       <div class="weapons flybar jetbar">${JETROW.map(([id, key, name, icon]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[icon]}<kbd>${key}</kbd><em></em><b class="auto"></b></div>`).join('')}</div>
       <div class="hint" data-r="hint"></div>
@@ -110,7 +110,7 @@ export class Hud {
   // Weapons that are switched off in this match have no button
   bar(off) {
     this.offs = off; this.deck.clear();
-    const none = (...k) => k.every((q) => off.includes(q)), gone = { icbm: none('icbm') || none('surface'), deep: none('icbm') || none('deep'), torpedo: none('torpedo', 'needle', 'tomahawk', 'nuketorp'), buoy: none('plane', 'heli', 'jet'), asroc: none('torpedo'), bait: none('decoy'), hawk: none('heli') };
+    const none = (...k) => k.every((q) => off.includes(q)), gone = { icbm: none('icbm') || none('surface'), deep: none('icbm') || none('deep'), torpedo: none('torpedo', 'needle', 'tomahawk', 'nuketorp'), buoy: none('plane', 'heli', 'jet'), asroc: none('torpedo'), bait: none('decoy'), rockets: none(...PODS), hawk: none('heli') };
     for (const [id, q] of Object.entries(this.slots)) q.el.hidden = gone[id] ?? off.includes(id);
   }
 
@@ -182,7 +182,9 @@ export class Hud {
     this.slot('anti', me.an, me.acd / ANTI.cooldown, me.an > 0 && me.acd === 0 && -me.y <= ANTI.depth);
     this.slots.anti.el.classList.toggle('auto', !!auto); this.slots.anti.el.classList.toggle('urge', !!incoming && !auto && me.an > 0 && me.acd === 0 && -me.y <= ANTI.depth && Math.hypot(incoming.x - me.x, incoming.y - me.y, incoming.z - me.z) < ANTI.range);
     for (const [id, n, deep] of [['icbm', me.ib, 0], ['deep', me.ud, 1]]) { const on = [me.ip, ...(me.iq ?? [])].find((q) => q && q[3] === deep); this.slot(id, n, on ? Math.min(1, on[0] / on[6]) : 0, n > 0 && !dive); this.slots[id].el.classList.toggle('urge', !!on); }
-    this.slot('rockets', me.rs, me.pdc / ROCKETS.reload, me.rs > 0 && me.pdc === 0 && -me.y <= ROCKETS.awash); this.slots.rockets.el.classList.toggle('out', !!me.pd);
+    const lo = me.lo ?? 0, held = lo ? me.la[lo] : me.rs, box = this.slots.rockets.el, went = me.pd && this.last.lift > me.pd[1]; this.last.lift = me.pd?.[1] ?? 0;
+    if (this.last.pod !== lo) { this.last.pod = lo; box.querySelector('svg').outerHTML = icons[PODS[lo]]; box.title = `${['Canister launcher: twelve explosive canisters', 'Launcher with anti-air missiles: goes up, looks round and fires by itself', 'Launcher with missile defence: goes up, looks round and fires by itself', 'Launcher with a close-in gun: goes up, looks round and fires by itself'][lo]}. Only on the surface. Shift with 7 changes the load`; }
+    this.slot('rockets', held, me.lw ? me.lw / SKYPOD.swap : lo ? 0 : me.pdc / ROCKETS.reload, held > 0 && !me.lw && (lo > 0 || me.pdc === 0) && -me.y <= ROCKETS.awash && !this.offs?.includes(PODS[lo])); box.classList.toggle('out', !!me.pd); this.tag('rockets', me.lw ? `${Math.ceil(me.lw)} s` : me.pd && lo ? (went ? 'Folding' : me.pd[1] < 1 ? 'Rising' : me.lt ? 'Firing' : 'Watch') : '');
     this.slot('buoy', me.bn, me.bw ? 0 : me.bcl / BUOY.cooldown, me.bw || (me.bn > 0 && me.bcl === 0 && -me.y <= BUOY.deepest)); this.slots.buoy.el.classList.toggle('out', !!me.bw); this.tag('buoy', me.bw === 2 ? (buoy?.left < 60 ? clock(buoy.left) : buoy?.ta ? 'Dragged' : `${buoy?.cl ?? 0} m`) : me.bw ? 'Rising' : '');
     this.slot('plane', me.aw, 0, plane || (me.aw > 0 && me.lk)); this.slots.plane.el.classList.toggle('out', !!plane); this.tag('plane', plane ? (plane.on ? clock(plane.left) : plane.left > 0 ? 'Coming' : 'Leaving') : '');
     this.slot('heli', '', heli ? 0 : me.hcd / HELI.again, heli || (me.hc > 0 && me.lk)); this.slots.heli.el.classList.toggle('out', !!heli); this.tag('heli', heli ? (heli.left > 0 ? clock(heli.left) : 'Leaving') : me.hcd > 0 ? clock(me.hcd) : '');
