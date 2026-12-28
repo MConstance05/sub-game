@@ -23,6 +23,11 @@ export function fitPoints(points, mid, dir, fov, wide, flatOnly = false, margin 
   for (const p of points) { const v = p.map((x, i) => x - mid[i]), on = (q) => v[0] * q[0] + v[1] * q[1] + v[2] * q[2], x = on(right) / tx, y = on(up) / ty, z = flatOnly ? 0 : on(back); a = Math.max(a, x + z); b = Math.max(b, z - x); c = Math.max(c, y + z); e = Math.max(e, z - y); }
   const x0 = ((a - b) / 2) * tx, y0 = ((c - e) / 2) * ty, d = Math.max((a + b) / 2, (c + e) / 2, 1e-3); return { d, flat: d * ty * margin, to: mid.map((m, i) => m + right[i] * x0 + up[i] * y0) };
 }
+// End on, something long would reach into the camera. Then a longer lens from farther back, as a photographer would do it; `fov` is the lens that was needed
+export function fitClear(points, mid, dir, fov, wide, flatOnly = false, margin = 1.07) {
+  const u = unit(dir), z = points.map((q) => dot(sub(q, mid), u)), front = max(...z), room = (front - Math.min(...z)) * 0.3; let f = fov, r = fitPoints(points, mid, dir, f, wide, flatOnly, margin);
+  for (let i = 0; i < 60 && !flatOnly && r.d < front + room; i++) { f *= 0.92; r = fitPoints(points, mid, dir, f, wide, flatOnly, margin); } return { ...r, fov: f };
+}
 export const fitBall = (r, fov, wide, margin = 1.04) => { const t = tan((fov * RAD) / 2) * Math.min(1, wide); return { d: (r * margin) / t, flat: (r * margin) / Math.min(1, wide) }; };
 // Where a place is in the picture: 0,0 is the top left corner and 1,1 the bottom right one
 export function seenAt(p, { eye, to, roll = 0, fov, wide }) { const a = axes(eye, to, roll), q = sub(p, eye), z = -dot(q, a.back), t = tan((fov * RAD) / 2); return [0.5 + dot(q, a.right) / (z * t * wide) / 2, 0.5 - dot(q, a.up) / (z * t) / 2, z]; }

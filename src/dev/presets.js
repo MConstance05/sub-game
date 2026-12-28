@@ -57,7 +57,8 @@ const clean = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/
 export const shotId = clean;
 // The pictures for a review. set: 'review' (all of its kind, and its own places), 'parts', 'tech', 'quick', 'turn' (all the way round), or names of shots and az:el pairs with commas between
 export function shotsFor({ kind, spots = [] }, set = 'review') {
-  const whole = [...(SETS[kind] ?? SETS.equipment), ...spots]; if (set === 'review') return whole; if (set === 'tech') return TECH; if (set === 'quick') return QUICK;
+  const own = new Set(spots.map((q) => clean(q.name))), whole = [...(SETS[kind] ?? SETS.equipment).filter((q) => !own.has(clean(q.name))), ...spots]; // a place of the model itself replaces the general one of that name
+  if (set === 'review') return whole; if (set === 'tech') return TECH; if (set === 'quick') return QUICK;
   if (set === 'parts') return whole.filter((s) => s.at || s.spot || s.joint); if (set === 'turn') return Array.from({ length: 12 }, (_, i) => ({ name: `round ${String(i * 30).padStart(3, '0')}`, az: i * 30, el: 10 }));
   return set.split(',').map((n) => findShot({ kind, spots }, n.trim()) ?? (() => { throw new Error(`No view called ${n}. There are: ${[...Object.keys(ANGLES), ...whole.map((s) => clean(s.name))].filter((v, i, a) => a.indexOf(v) === i).join(', ')}`); })());
 }

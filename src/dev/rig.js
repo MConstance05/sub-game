@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { catalogue } from './catalogue.js';
 import { defaults } from './params.js';
 import { findShot } from './presets.js';
-import { towards, fit, fitBall, fitPoints, axes } from './lens.js';
+import { towards, fit, fitBall, fitClear, axes } from './lens.js';
 import { shared } from '../view/water.js';
 import { dress, undress, edges, isGlow } from './modes.js';
 import { tune, plainLight, createGround } from './studio.js';
@@ -86,10 +86,10 @@ export function createRig(game) {
   function lens() {
     const e = edge(), wide = (innerWidth - e.l - e.r) / (innerHeight - e.b), part = 1 - e.b / innerHeight, F0 = (Math.atan(Math.tan((p.fov * RAD) / 2) * part) * 2) / RAD;
     const shot = p.az === null || p.el === null ? findShot(entry, p.view) : null, b = frame(), long = Math.max(...b.h); if (p.cam) return { eye: p.cam.slice(0, 3), to: p.cam.slice(3, 6), roll: p.cam[6] ?? 0, fov: p.fov, flat: null };
-    let az = (p.az ?? shot?.az ?? 42) + spun + (b.turn ?? 0); const el = p.el ?? shot?.el ?? 14; let dir = towards(az, el); const F = p.fov; let to = b.c, r = null; if (p.at) { to = p.at.slice(0, 3); r = p.at[3]; }
+    let az = (p.az ?? shot?.az ?? 42) + spun + (b.turn ?? 0); const el = p.el ?? shot?.el ?? 14; let dir = towards(az, el); let F = p.fov, to = b.c, r = null; if (p.at) { to = p.at.slice(0, 3); r = p.at[3]; }
     else if (shot && focus !== 'all') { if (shot.spot) { to = shot.spot; r = shot.r < 1 && shot.at ? shot.r * long : shot.r; if (shot.at) to = [b.c[0], shot.spot[1], b.c[2] + shot.at[2] * b.h[2]]; } else if (shot.at) { to = shot.at.map((v, i) => b.c[i] + v * b.h[i]); r = shot.r * long; } else if (shot.joint) { const j = joints().find((q) => q.name === shot.joint); if (j) { to = j.p; r = shot.r; } } }
     if (shot?.spot && !p.at && p.az === null) { az = open(shot, to, r, el, fitBall(r, F0, wide).d) + spun; dir = towards(az, el); }
-    const near = r ? fitBall(r, F0, wide) : b.points ? fitPoints(b.points, b.c, dir, F0, wide, p.ortho, entry.kind === 'marine' ? 1.16 : 1.07) : fit(b.h, dir, F0, wide), { d, flat: f } = near; if (near.to) to = near.to;
+    const near = r ? fitBall(r, F0, wide) : b.points ? fitClear(b.points, b.c, dir, F0, wide, p.ortho, entry.kind === 'marine' ? 1.16 : 1.07) : fit(b.h, dir, F0, wide), { d, flat: f } = near; if (near.to) to = near.to; if (near.fov) F = near.fov === F0 ? F : (Math.atan(Math.tan((near.fov * RAD) / 2) / part) * 2) / RAD;
     const D = p.dist ?? d * p.zoom; return { eye: to.map((v, i) => v + dir[i] * D), to: [...to], roll: 0, fov: F, flat: p.ortho ? (p.dist ? D * Math.tan((F * RAD) / 2)   : (f * p.zoom) / part) : null, dist: D, az, el, reach: Math.hypot(...b.h) };
   }
   let spun = 0, focus = 'shot'; const q2 = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
@@ -161,7 +161,7 @@ export function createRig(game) {
     apply(next, fresh = false) {
       warnings = []; const was = { ...p, set: { ...p.set } }; Object.assign(p, next); if ('model' in next || !entry) { const e = list.find((q) => q.id === p.model) ?? list.find((q) => q.name.toLowerCase().startsWith(String(p.model).toLowerCase())); if (!e) throw new Error(`No model called ${p.model}`); p.model = e.id; if (e !== entry) { undress(); entry = e; fresh = true; box = null; spun = 0; } }
       let n = entry.states.findIndex(([q]) => q === String(p.state).toLowerCase()); if (n < 0 && p.state !== '' && entry.states[+p.state]) n = +p.state; if (n < 0 && p.state !== '') n = entry.states.findIndex(([q]) => q.startsWith(String(p.state).toLowerCase())); if (n < 0) { if (p.state !== '') warnings.push(`${entry.name} has no state called ${p.state}`); n = 0; p.state = ''; }
-      if (n !== state || fresh) { state = n; def = entry.states[n][1] ?? null; fresh = true; } for (const k of Object.keys(p.set)) if (!entry.opts.some((c) => c.k === k)) warnings.push(`${entry.name} has no setting called ${k}. It has: ${entry.opts.map((c) => c.k).join(' ') || 'none'}`);
+      if (n !== state || fresh) { state = n; def = entry.states[n][1] ?? null; fresh = true; } for (const k of Object.keys(p.set)) if (!entry.opts.some((c) => c.k === k)) warnings.push(`${entry.name} has no setting called ${k}. It has: ${entry.opts.map((c) => c.k).join(' ') || 'none'}`); else if (p.set[k] && ['list', 'sink'].includes(k) && p.scene === 'plain') warnings.push(`${k} shows only with scene=sea, because the plain scene stands the ship upright`);
       if (entry.place && p.scene === 'plain') p.scene = 'sea'; if (p.quality !== was.quality) stage.setQuality(p.quality); if (p.az === null && p.view && !findShot(entry, p.view)) { warnings.push(`No view called ${p.view}`); p.view = 'bow34'; }
       const changed = fresh || JSON.stringify([was.set, was.raw, was.depth, was.scene, was.lod]) !== JSON.stringify([p.set, p.raw, p.depth, p.scene, p.lod]); if (changed) { reset(); box = null; goTo(p.t); } else goTo(p.t);
       if (!entry.place) { const l = lens(), D = l.dist ?? Math.hypot(...l.eye.map((v, i) => v - l.to[i])); if (Math.abs(D / lastDist - 1) > 0.05) { lastDist = D; step(1e-5); } } // the detail that belongs to this distance
