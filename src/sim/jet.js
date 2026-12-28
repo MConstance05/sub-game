@@ -9,6 +9,7 @@ import { hitShip, shipAt, afloat, inShip, build } from './shipwreck.js';
 import { identify } from './traffic.js';
 import { eyeOf, riseFrom, rise, nearPass, scanNear } from './orbital.js';
 import { works, riddle } from './shipparts.js';
+import { manned, moveRound, settleRounds } from './doorgun.js';
 import { fit, wound, struckAt, anywhere, partsSeen, mend, stopped, powerless, wild } from './jetparts.js';
 import { cellsOf, ciwsOf } from './warship.js';
 import { wingJet } from './flightdeck.js';
@@ -235,7 +236,7 @@ function shoot(g, q, dt) {
     g.slugs.push({ by: q.owner, from: q, x: q.x, y: q.y, z: q.z, vx: Math.sin(h) * c * (V + q.v), vy: Math.sin(p) * (V + q.v), vz: -Math.cos(h) * c * (V + q.v), t: 0 });
   }
 }
-const SIZE = { jet: 6.5, heli: 6.5, plane: 14 };
+export const SIZE = { jet: 6.5, heli: 6.5, plane: 14 };
 function moveSlug(g, b, dt) {
   const L = Math.hypot(b.vx, b.vy, b.vz) * dt, ux = (b.vx * dt) / L, uy = (b.vy * dt) / L, uz = (b.vz * dt) / L; b.t += dt;
   for (const o of g.aircraft) {
@@ -361,7 +362,7 @@ function shipFires(g, w, dt) {
 // Door guns of helicopters it comes close to
 function doorGun(g, h, dt) {
   h.jetIn = Math.max(0, (h.jetIn ?? 0) - dt); if (h.jetIn > 0) return;
-  const q = g.aircraft.find((o) => o.kind === 'jet' && up(o) && foe(g, h, o) && far3(o, h) < J.door.range); if (!q || !clearView(g, h, q, q.y)) return;
+  const q = g.aircraft.find((o) => o.kind === 'jet' && up(o) && foe(g, h, o) && far3(o, h) < J.door.range && !manned(h, wrapAngle(bearingTo(h.x, h.z, o.x, o.z) - h.hdg))); if (!q || !clearView(g, h, q, q.y)) return;
   h.jetIn = HELI.guns.every; g.emit({ e: 'doorGun', i: h.id, j: q.id, x: r0(h.x), y: r0(h.y), z: r0(h.z) }); if (g.random() < J.door.chance) hurt(g, q, J.door.harm[0] + g.random() * (J.door.harm[1] - J.door.harm[0]), h.owner);
 }
 // What the destroyer's close-in guns can shoot down of what a jet sends
@@ -375,7 +376,7 @@ export function moveJets(g, dt) {
   }
   if (g.aircraft.some((q) => q.kind !== 'plane' && up(q))) for (const w of g.traffic) if (w.war && !w.cls) shipFires(g, w, dt);
   if (g.aircraft.some((q) => q.kind === 'jet' && up(q))) { for (const h of g.aircraft) if (h.kind === 'heli' && up(h) && h.state !== 'land' && h.state !== 'lift') doorGun(g, h, dt); }
-  for (const b of g.slugs) moveSlug(g, b, dt); g.slugs = g.slugs.filter((b) => !b.dead);
+  for (const b of g.slugs) (b.gun === 'door' ? moveRound : moveSlug)(g, b, dt); settleRounds(g); g.slugs = g.slugs.filter((b) => !b.dead);
   for (const m of g.jetShots) if (!m.dead) moveShot(g, m, dt); over(g, 'jetShots');
   for (const b of g.bombs) if (!b.dead) moveBomb(g, b, dt); g.bombs = g.bombs.filter((b) => !b.dead);
 }

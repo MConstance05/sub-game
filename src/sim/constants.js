@@ -395,6 +395,9 @@ export const HELI = {
   torpedo: { count: 2, harm: 30, life: 45, short: 120, miss: 14, sink: 11 }, // short: how far from the boat it is let go; sink: metres a second under its parachute
   hellfire: { count: 2, harm: 18, range: 950, near: 90, every: 7, speed: 240, boost: 200, turn: 1.6, awash: 5, life: 9, mark: 170 }, // awash: boats no deeper than this can be hit; mark: a ship this near the spot you pick becomes its target
   guns: { range: 150, every: 1.9, burst: 1.1, chance: 0.5, harm: [14, 26] }, // door guns, only against other helicopters: a hit takes this much of its 100
+  // The same guns with a player behind one. rate: rounds a second; heat, cool: seconds of fire until it is too hot, and until it is cold again; again: how cool it has to be to go on. arc: how far from the nose it can point;
+  // up, down: and how high and low. harm, ship, sub: what two rounds do to an aircraft and to a hull of 100, which they never bring below `spare`; part: to a part of a warship, against a jet's cannon. mine, buoy: pairs that destroy one, `small` metres round it, a mine no deeper than `deep`
+  manned: { rate: 50, speed: 830, range: 620, spread: 0.007, heat: 5, cool: 6, again: 0.4, arc: [0.45, 2.45], up: 0.27, down: 1.1, harm: 1.7, ship: 0.01, sub: 0.05, spare: 10, part: 0.3, mine: 8, buoy: 4, small: 2.6, deep: 3.2, every: 1.2 },
   heard: 1200, heardTo: 60, // boats no deeper than this hear it
 };
 // A player at the stick of it. Speeds in m/s, heights in metres

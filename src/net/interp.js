@@ -21,6 +21,7 @@ function blend(a, b, t) {
   for (const k of ['h', 'p', 'r']) if (a[k] !== undefined && b[k] !== undefined) o[k] = mixAngle(a[k], b[k], t);
   if (a.tip !== undefined && b.tip !== undefined) { o.y = curve(a.y, b.y, a.vy, b.vy, span, t); o.p = curve(a.p, b.p, a.tip, b.tip, span, t); } // a boat that bursts out of the sea
   if (b.cvn && a.cvn) o.cvn = { ...b.cvn, el: b.cvn.el.map((v, i) => mix(a.cvn.el[i], v, t)) }; // the elevators of a carrier
+  if (b.gn && a.gn?.[0] === b.gn[0]) o.gn = [b.gn[0], mixAngle(a.gn[1], b.gn[1], t), mix(a.gn[2], b.gn[2], t), b.gn[3], b.gn[4]]; // the door gun somebody aims
   if (b.ht !== undefined && b.ht !== a.ht) struck(a, b, o);
   blendDoors(a, b, t, o);
   return o;
