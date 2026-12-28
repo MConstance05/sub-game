@@ -185,7 +185,7 @@ export const GUIDE = {
       }],
       ['decoy', 'Decoy', {
         is: 'A burst of noisy capsules that draws torpedoes away.',
-        does: `Drop one about 300 m before a torpedo reaches you, slow down and turn. Done well it works up to ${pc(DECOY.best)} of the time. Late, loud or straight on, that falls to as little as ${pc(DECOY.worst)}.`,
+        does: `Drop one about 300 m before a torpedo reaches you, slow down and turn. Done well it works up to ${pc(DECOY.best)} of the time. Late, loud or straight on, that falls to as little as ${pc(DECOY.worst)}. While you fly a jet or helicopter, your crew drops them for you.`,
         counter: `Steer your torpedo by its wire: then it ignores decoys. Needles never fall for them.`,
         facts: [['Ready', `${DECOY.ready} at a time`], ['Reload', `${DECOY.reload} seconds`], ['Works for', `${DECOY.life} seconds`]],
       }],

@@ -7,7 +7,7 @@ import {
 } from './constants.js';
 import { waveField, wayTo, merged, echoStep } from './waves.js';
 import { startTraffic, moveTraffic, identify, shipAt, shipSeen, afloat, trafficHeard } from './traffic.js';
-import { pilotInput, flownBy, spotted } from './pilot.js';
+import { pilotInput, flownBy, spotted, mindBoat } from './pilot.js';
 import { airKit, airAction, moveAir, blastAir, nukeAir, airSeen, fireSam, radarUp, over, withEnded, ends } from './air.js';
 import { hitShip, wreckShip, waveHit, toShip } from './shipwreck.js';
 import { warHears, warArms } from './warship.js';
@@ -994,6 +994,7 @@ export class Game {
       if (s.hyperRestock > 0 && (s.hyperRestock -= dt) <= 0) { s.hypers = s.allHypers; reloadHatches(s, 'h'); }
       if (s.decoyLoad > 0 && (s.decoyLoad -= dt) <= 0) { s.decoyUp = DECOY.ready; s.decoyCd = 0; }
       if (s.decoyRestock > 0 && (s.decoyRestock -= dt) <= 0) s.decoys = this.full('decoy');
+      mindBoat(this, s);
       if (s.tomahawkRestock > 0 && (s.tomahawkRestock -= dt) <= 0) s.tomahawks = TOMAHAWK.count;
       if (s.nukeRestock > 0 && (s.nukeRestock -= dt) <= 0) s.nukes = NUKETORP.count;
       if (s.racksRestock > 0 && (s.racksRestock -= dt) <= 0) this.stock(s, s.taken);
