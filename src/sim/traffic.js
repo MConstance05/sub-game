@@ -4,6 +4,7 @@
 import { tendShip } from './shipparts.js';
 import { whole, afloat, flood, build, shipSeen, shipAt } from './shipwreck.js';
 import { addWarship, sailWarship } from './warship.js';
+import { addCarrier, sailCarrier, moreCarriers } from './carrier.js';
 import { flownBy, seesFrom } from './pilot.js';
 import { TRAFFIC, WARSHIP, WORLD, SUB, clamp, wrapAngle, bearingTo, seaRoom } from './constants.js';
 
@@ -37,18 +38,20 @@ function addWhale(g) {
 export function startTraffic(g) {
   for (let i = 0; i < g.cargo; i++) addShip(g, true);
   for (let i = 0; i < WORLD.whales; i++) addWhale(g);
+  for (let i = 0; i < (g.fleet?.count ?? 0); i++) addCarrier(g);
   for (let i = 0; i < g.war; i++) addWarship(g);
 }
 
 export function moveTraffic(g, dt) {
   for (const q of g.traffic) {
-    if (q.kind === 'ship') { if (q.war && !q.lost) sailWarship(g, q, dt); if (q.war && !q.down) tendShip(g, q, dt); sail(g, q, dt); if (q.hits.length || q.lost) flood(g, q, dt); continue; }
+    if (q.kind === 'ship') { if (q.war && !q.lost) (q.cls ? sailCarrier : sailWarship)(g, q, dt); if (q.war && !q.down) tendShip(g, q, dt); sail(g, q, dt); if (q.hits.length || q.lost) flood(g, q, dt); continue; }
     swim(g, q, dt);
   }
   const wrecks = g.traffic.filter((q) => q.down);
   g.traffic = g.traffic.filter((q) => q.kind !== 'ship' || (q.down ? wrecks.indexOf(q) >= wrecks.length - 3 : q.left > 0 || q.lost || q.war)); // the last few wrecks stay on the sea floor
   if (g.sea && g.traffic.filter((q) => q.kind === 'ship' && !q.war && !q.lost).length < g.cargo && g.random() < dt / TRAFFIC.ship.wait) addShip(g, false);
-  if (g.war && g.practice && g.traffic.filter((q) => q.war && !q.lost).length < g.war && (g.warIn = (g.warIn ?? WARSHIP.again) - dt) <= 0) { g.warIn = null; addWarship(g); }
+  moreCarriers(g, dt);
+  if (g.war && g.practice && g.traffic.filter((q) => q.war && !q.cls && !q.escorts && !q.lost).length < g.war && (g.warIn = (g.warIn ?? WARSHIP.again) - dt) <= 0) { g.warIn = null; addWarship(g); }
   for (const v of g.subs.values()) listen(g, v);
 }
 
@@ -129,14 +132,14 @@ function listen(g, v) {
   }
 }
 function sees(g, v, q, d) {
-  if (d < TRAFFIC.seen + (q.kind === 'ship' ? TRAFFIC.ship.length / 2 : 0) && !g.terrain.lineBlocked(v.x, v.y, v.z, q.x, Math.min(q.y, -4), q.z)) return true;
+  if (d < TRAFFIC.seen + (q.kind === 'ship' ? build(q).length / 2 : 0) && !g.terrain.lineBlocked(v.x, v.y, v.z, q.x, Math.min(q.y, -4), q.z)) return true;
   if (afloat(q) && !v.target) { const h = flownBy(g, v.id); if (h && seesFrom(g, h, q, TRAFFIC.ship.mast)) return true; }
-  return afloat(q) && g.mastUp(v) && d < TRAFFIC.ship.mast && !g.terrain.lineBlocked(v.x, 12, v.z, q.x, 12, q.z);
+  return afloat(q) && g.mastUp(v) && d < build(q).mast && !g.terrain.lineBlocked(v.x, 12, v.z, q.x, 12, q.z);
 }
 export function identify(g, id, q) {
   if (q.known.has(id)) return;
-  q.known.add(id); g.emit({ e: 'known', k: q.heard.get(id)?.key, id: q.war ? 'war' : q.kind }, [id]);
+  q.known.add(id); g.emit({ e: 'known', k: q.heard.get(id)?.key, id: q.cls ?? (q.war ? 'war' : q.kind) }, [id]);
 }
 
 // What one captain hears of it all
-export const trafficHeard = (g, id) => g.traffic.flatMap((q) => { const c = q.heard.get(id); return c?.on ? [{ ...g.heardAs(c), ...(q.known.has(id) ? { id: q.war ? 'war' : q.kind } : {}) }] : []; });
+export const trafficHeard = (g, id) => g.traffic.flatMap((q) => { const c = q.heard.get(id); return c?.on ? [{ ...g.heardAs(c), ...(q.known.has(id) ? { id: q.cls ?? (q.war ? 'war' : q.kind) } : {}) }] : []; });

@@ -12,6 +12,7 @@ const WINS = 2; // rounds to win, unless the host picks something else
 const PLAIN = {
   limited: [false, (v) => v === true, (on) => ({ t: 'limit', on })],
   war: [true, (v) => v !== false, (on) => ({ t: 'war', on })],
+  carrier: [false, (v) => v === true, (on) => ({ t: 'carrier', on })],
   bombs: [true, (v) => v !== false, (on) => ({ t: 'bombs', on })], // nuclear bombs for the jets
   map: [USUAL, cleanMap, (map) => ({ t: 'map', map })],
   layout: [RANDOM, cleanLayout, (layout) => ({ t: 'layout', layout })],

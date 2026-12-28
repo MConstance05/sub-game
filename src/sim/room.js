@@ -4,7 +4,7 @@
 import { WORLD, TICK_RATE, SNAPSHOT_RATE, MAX_PLAYERS, PLAYER_COLORS, ROUND, PRACTICE, cleanRacks } from './constants.js';
 import { buildTerrain } from './terrain.js';
 import { Game } from './game.js';
-import { cleanRules, botsOf, limitOf, standardOff } from './rules.js';
+import { cleanRules, FLEET, botsOf, limitOf, standardOff } from './rules.js';
 import { cleanMix } from './hyper.js';
 import { USUAL, cleanMap } from './maps.js';
 import { RANDOM, cleanLayout, pickLayout } from './layouts.js';
@@ -27,6 +27,7 @@ export class Room {
     this.limited = false; // torpedoes in a standard match; a match of the host's own has it in its rules
     this.bombs = true; // may the jets carry nuclear bombs in a standard match?
     this.war = true; // does a destroyer patrol a standard match?
+    this.carrier = false; // and does an aircraft carrier with the usual group sail in it?
     this.rev = 0; // goes up when the host changes the match, so that nobody is ready for something they have not seen
     this.map = USUAL; // how large the sea is, one of MAPS
     this.layout = RANDOM; // and what its floor looks like, one of LAYOUTS or another one each round
@@ -88,7 +89,7 @@ export class Room {
 
   roster() { return this.players.map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, kills: p.kills, online: !!p.conn })); }
   // Everything the host chooses for the match. What is added here is shown to everyone, and changing it means getting ready again
-  settings() { return { wins: this.wins, rules: this.rules, limited: this.rules ? this.rules.limited && !this.rules.full : this.limited, war: this.war, bombs: this.bombs, map: this.map, layout: this.layout }; }
+  settings() { return { wins: this.wins, rules: this.rules, limited: this.rules ? this.rules.limited && !this.rules.full : this.limited, war: this.war, carrier: this.carrier, bombs: this.bombs, map: this.map, layout: this.layout }; }
   sendLobby() { this.broadcast({ t: 'lobby', rev: this.rev, code: this.code, host: this.hostId, phase: this.phase, ...this.settings(), players: this.roster().map((r, i) => (this.players[i].ready ? { ...r, ready: true } : r)) }); }
   // The host is ready by pressing start. Everyone else has to say so, and somebody who dropped out has to come back or lose their seat first
   allReady() { return this.players.every((p) => this.fits(p) && (p.id === this.hostId || (p.conn && p.ready))); }
@@ -116,6 +117,7 @@ export class Room {
       case 'rules': if (isHost && this.phase === 'lobby') this.change(() => { this.rules = cleanRules(m.rules); }); break;
       case 'limit': if (isHost && this.phase === 'lobby') this.change(() => { if (this.rules) this.rules.limited = !!m.on; else this.limited = !!m.on; }); break;
       case 'bombs': if (isHost && this.phase === 'lobby') this.change(() => { this.bombs = m.on !== false; }); break;
+      case 'carrier': if (isHost && this.phase === 'lobby') this.change(() => { this.carrier = m.on === true; }); break;
       case 'war': if (isHost && this.phase === 'lobby') this.change(() => { this.war = !!m.on; }); break;
       case 'remove': { // the host makes room, or stops waiting for somebody who never gets ready. They can come back with the code
         const q = isHost && this.phase === 'lobby' && this.players.find((o) => o.id === m.id && o !== p);
@@ -163,7 +165,7 @@ export class Room {
     this.round++;
     this.pause = 0;
     this.ground = pickLayout(this.layout, this.ground); terrain.use(this.map, this.ground); // before anything is placed on it
-    this.game = new Game({ players: this.players, terrain, practice: this.practice, ffa: this.ffa, traffic: true, war: this.war, targets: this.bots, limited: this.rules ? this.rules.limited && !this.rules.full : this.limited, limit: WORLD.minutes * 60, off: standardOff(this.bombs), ...(this.custom && { limit: limitOf(this.rules), sweeps: this.rules.sweeps, loadout: this.rules.full ? this.rules.loadout : null, off: this.rules.off, orbital: this.rules.orbital, cargo: this.rules.cargo }) });
+    this.game = new Game({ players: this.players, terrain, practice: this.practice, ffa: this.ffa, traffic: true, war: this.war, targets: this.bots, limited: this.rules ? this.rules.limited && !this.rules.full : this.limited, limit: WORLD.minutes * 60, off: standardOff(this.bombs), fleet: { ...FLEET.usual, count: this.carrier ? 1 : 0 }, ...(this.custom && { limit: limitOf(this.rules), sweeps: this.rules.sweeps, loadout: this.rules.full ? this.rules.loadout : null, off: this.rules.off, orbital: this.rules.orbital, cargo: this.rules.cargo, fleet: this.rules.fleet }) });
     this.broadcast(this.roundMessage());
   }
 

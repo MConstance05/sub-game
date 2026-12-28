@@ -15,6 +15,7 @@ import { createPlane, createHeli, createBuoy, createLightTorpedo } from './aircr
 import { createHellfire } from './hellfire.js';
 import { createShip, createContainer } from './traffic.js';
 import { createWhale } from './whales.js';
+import { createCarrier } from './carrierstand.js';
 import { createWarship, warshipReady } from './warship.js';
 import { createTowed, createBait, createTether } from './guards.js';
 import { createArray } from './array.js';
@@ -25,6 +26,8 @@ import { warmWaves } from './water.js';
 
 const hurtShip = () => { const o = createShip(); o.userData.damage({ i: 0, ht: [[14, -5, 0, 7, 0], [0, 12, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); return o; }; // holes, the inside and both halves
 const warships = () => { if (!warshipReady()) return []; const a = createWarship(), b = createWarship(); a.userData.animate(0, {}, 0); b.userData.damage({ i: 0, ht: [[10, -3, 0, 6, 0], [0, 12, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); const c = createWarship(), all = { i: 0, hl: 60, tn: 30, pt: '0333333333333333', bh: [[9, 6, 0, -1.55, 0]], ht: [[10, 12, -3, 6, 1]], fs: [[0, 14, 0, 1, 1]] }, bits = []; c.userData.damage(all); c.userData.wreck({ i: 0 }); c.userData.animate(0, all, 0); c.userData.wreck(all, (id, m) => bits.push(m)); return [a, b, c, ...bits]; }; // the last one has parts torn off, holes in it, and the parts that came off
+
+const carriers = () => { const o = createCarrier(); o.userData.damage({ i: 0, ht: [[20, -5, 0, 7, 0], [0, 19, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); return [o]; };
 
 const PATIENCE = 15000; // ms without a single program finishing
 const APART = 1; // the layer on which one thing at a time is drawn
@@ -51,7 +54,7 @@ export function createWarmUp({ renderer, scene, camera, ocean, effects, echoes, 
       () => { const boat = createSubmarine(), u = boat.userData; u.scars([[-4, 0.6, 5]]); u.ports(['c0', 's0', 'a0', 't0', 'b0', 'p0', 'd0', 'm0'], [[0, 1, 0]]); u.pod([1, 1, 0, 0.5, 0]); return [boat]; }, // the scar opens the hull, which builds the rooms inside and the torn plates
       () => { const half = createSubmarine(); half.userData.slice(-99, 0); return [half]; }, // with the torn ends of a boat that has broken in two
       () => [createSeaRocket(), createCanister(), createIcbm('regular'), createIcbm('deep'), createSail(), createScrap(), createTorpedo(), createNeedle(), createNukeTorp(), createBooster(), createMissile('cruise'), createMissile('tomahawk'), createHyper(), createCapsule(), createCapsule('cap'), createCapsule('tube'), createSalvoRocket(), createDart('anti'), createDart('sam'), createDart('shield'), createDecoy(), createArray()],
-      () => [hurtShip()], warships, () => [createContainer(), createTowed(), createBait(), createTether(), createPlane(), createHeli(), createLightTorpedo(), createHellfire(), createBuoy(), createWhale()], jetsWarm,
+      () => [hurtShip()], warships, carriers, () => [createContainer(), createTowed(), createBait(), createTether(), createPlane(), createHeli(), createLightTorpedo(), createHellfire(), createBuoy(), createWhale()], jetsWarm,
       () => [...effects.samples(), ...echoes.samples(), ...survey.samples(), createDrone(), createMine()],
     ]) { spare.add(...make(), new THREE.Group()); await pause(); }
     spare.traverse((o) => { o.visible = true; });
