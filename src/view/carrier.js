@@ -1,7 +1,7 @@
 // The aircraft carrier: a modern nuclear-powered one, 333 m long, from the model files. It takes damage through the same shader as the other ships.
 // The elevators, blast deflectors, catapult shuttles, arresting wires, radars, weapons, screws and rudders are parts by themselves, named as in
 // sim/carrierplan.js. The aircraft that never fly are drawn here, all of a kind at once. Bow at -z, the waterline at y = 0.
-import { turnBarrels, FINE } from './ciws.js';
+import { turnBarrels, FINE, TILT } from './ciws.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { throughWater } from './seabed.js';
@@ -201,7 +201,7 @@ export function createCarrier() {
   // Turns a weapon towards something, and says where it fires from
   u.firing = (n) => { const o = part[`ciws${n + 1}`]?.userData; if (o) o.hot = 0.2; };
   const v = new THREE.Vector3(); u.aim = (name, to) => {
-    const o = part[name]; g.updateMatrixWorld(true); const l = o.parent.worldToLocal(v.copy(to)).sub(o.position), e = o.userData; e.front ??= Math.atan2(-ON.clone().applyQuaternion(e.base).z, ON.clone().applyQuaternion(e.base).x); e.want = Math.atan2(-l.z, l.x) - e.front; e.up = Math.min(name[0] === 'c' ? 1.3 : 0.8, Math.max(-0.2, Math.atan2(l.y - 1.9, Math.hypot(l.x, l.z)))); // its muzzle is along its own x
+    const o = part[name]; g.updateMatrixWorld(true); const l = o.parent.worldToLocal(v.copy(to)).sub(o.position), e = o.userData; e.front ??= Math.atan2(-ON.clone().applyQuaternion(e.base).z, ON.clone().applyQuaternion(e.base).x); e.want = Math.atan2(-l.z, l.x) - e.front; e.up = Math.min(name[0] === 'c' ? 1.3 : 0.8, Math.max(-0.2, Math.atan2(l.y - 1.9, Math.hypot(l.x, l.z)) - (name[0] === 'c' ? TILT.rest : 0))); // its muzzle is along its own x
     return o.getObjectByName(name + '_muzzle').getWorldPosition(new THREE.Vector3());
   };
   u.part = part; u.dispose = () => { shining.dispose(); lights.userData.dispose(); air.userData.dispose(); holes.dispose(); for (const m of made) m.dispose(); u.unbend(); for (const m of [...herd, ...(tail ?? [])]) m.dispose(); };

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { carrierFiles } from './carriermodel.js';
 
-export const TILT = { low: -0.2, high: 1.3, axle: 1.75 }, FINE = 380; // how far it tilts (radians), how high its axle is, and from how near its rivets and rounds are drawn
+export const TILT = { low: -0.2, high: 1.3, axle: 1.75, rest: 0.07 }, FINE = 380; // how far it tilts (radians), how high its axle is, how far up its barrels point at rest, and from how near its rivets and rounds are drawn
 const FAST = 38, v = new THREE.Vector3();
 const partsOf = (o) => { const own = {}; o.traverse((m) => { const k = /_(gun|barrels|muzzle)$/.exec(m.name)?.[1]; if (k) own[k] = m; if (/_near$/.test(m.name)) (own.near ??= []).push(m); }); return own; };
 
@@ -19,7 +19,7 @@ export function createCiws(material) {
   const g = new THREE.Group(), turn = from.clone(), S = { a: 0, up: 0, want: 0, tilt: 0 }; turn.position.set(0, 0, 0); turn.quaternion.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.PI / 2); g.add(turn);
   const mat = material ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }); turn.traverse((m) => { if (m.isMesh) m.material = mat; }); const own = partsOf(turn);
   // Look at a place in the world. Returns where its shots leave the barrels
-  g.userData.aim = (to) => { g.updateWorldMatrix(true, true); const l = g.worldToLocal(v.copy(to)); S.want = Math.atan2(-l.x, -l.z); S.tilt = THREE.MathUtils.clamp(Math.atan2(l.y - TILT.axle, Math.hypot(l.x, l.z)), TILT.low, TILT.high); return own.muzzle.getWorldPosition(new THREE.Vector3()); };
+  g.userData.aim = (to) => { g.updateWorldMatrix(true, true); const l = g.worldToLocal(v.copy(to)); S.want = Math.atan2(-l.x, -l.z); S.tilt = THREE.MathUtils.clamp(Math.atan2(l.y - TILT.axle, Math.hypot(l.x, l.z)) - TILT.rest, TILT.low, TILT.high); return own.muzzle.getWorldPosition(new THREE.Vector3()); };
   g.userData.rest = () => { S.want = S.tilt = 0; };
   g.userData.fire = () => { S.hot = 0.2; }; // every frame that it fires
   g.userData.update = (dt, far = 0) => {
