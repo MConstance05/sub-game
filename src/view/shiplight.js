@@ -127,7 +127,7 @@ export function shipLights(base, points) {
       for (const p of points) { p.visible = shown; p.userData.power(zones, ZONES); }
       if (whole && far < 3000 && dark() > 0.02 && q.y > -10) { o.updateMatrixWorld(); const from = eye.copy(camera).applyMatrix4(back.copy(o.matrixWorld).invert()); aboard.push({ far, o, zones, tex: own?.tex ?? base.tex });
         const sea = (x, y, z, hex, reach, k, side) => { if (side) { const a = from.x - x, b = from.z - z, turn = Math.cos((56 * Math.PI) / 180), see = clamp((((a * side) * 0.829 - b * 0.559) / Math.hypot(a, b) - turn) * 12 + 0.5, 0, 1); k *= see; if (!see) return; } const p = zones.getComponent(zoneOf(z)); if (p < 0.02) return; v.set(x, y, z).applyMatrix4(o.matrixWorld); if (v.y > 0.5) shine(v.x, v.y, v.z, hex, reach, k * p, true); }; // and the water, which has no such picture
-        if (far < 1400) { sea(-17, 17, -158, 0xff2a1c, 34, 4, -1); sea(17, 17, -158, 0x1fff5e, 34, 3.4, 1); sea(2, 14, 170, 0xffe0b0, 36, 4); if (out.size < 60) for (const e of ELEVATORS.slice(0, 2)) sea(37, 13, e.z, 0xffb868, 44, 5); sea(-41, 14, 90, 0xffc27a, 36, 2.1); sea(-41, 14, -20, 0xffc27a, 36, 1.9); sea(38, 24, 90, 0xffc27a, 42, 3); } }
+        if (far < 1400) { sea(-17, 17, -158, 0xff2a1c, 30, 2.8, -1); sea(17, 17, -158, 0x1fff5e, 30, 2, 1); sea(2, 14, 170, 0xffe0b0, 36, 4); if (out.size < 60) for (const e of ELEVATORS.slice(0, 2)) sea(37, 13, e.z, 0xffb868, 44, 5); sea(-41, 14, 90, 0xffc27a, 36, 2.1); sea(-41, 14, -20, 0xffc27a, 36, 1.9); sea(38, 24, 90, 0xffc27a, 42, 3); } }
     },
     dispose() { own?.tex?.dispose(); own = null; },
   };
