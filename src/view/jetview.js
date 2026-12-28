@@ -121,7 +121,7 @@ const FLAME = BOX + `uniform float uDry, uOpen, uLip;
       float n = textureLod(uNoise, vec3(p.x * 0.55 + uSeed, p.y * 0.55, p.z * 0.16 - uTime * 3.1), 0.0).r - 0.5, n2 = textureLod(uNoise, vec3(p.x * 1.7, p.y * 1.7 + uSeed, p.z * 0.5 - uTime * 7.0), 0.0).r - 0.5;
       vec2 q = p.xy + vec2(n, n2) * mix(0.34, 0.22, uDry) * z; float w = mix(0.47, 0.34, smoothstep(0.0, 0.5, z)) + 0.10 * z, h = mix(0.25, 0.33, smoothstep(0.0, 0.3, z)) + 0.08 * z; h *= uOpen;
       float r = length(vec2(q.x / w, q.y / h)), cell = p.z / 1.32 - 0.12, k = mix(0.5 + 0.5 * cos(6.2832 * cell), 0.35, uDry), pinch = mix(1.0, 0.74, k * (1.0 - z));
-      float body = exp(-pow(r / 0.92, 4.0) * 1.6), core = exp(-pow(r / (0.62 * pinch + 0.08), 2.0) * 1.4) * mix(0.30, 1.0, pow(k, 1.6)), fade = pow(1.0 - z, 1.5) * smoothstep(0.0, 0.015, z) * mix(1.0, smoothstep(uLip - 0.30, uLip + 0.45, p.z + n2 * 0.3), across);
+      float body = exp(-pow(r / 0.92, 4.0) * 1.6), core = exp(-pow(r / (0.62 * pinch + 0.08), 2.0) * 1.4) * mix(0.30, 1.0, pow(k, 1.6)), fade = pow(1.0 - z, 1.5) * smoothstep(0.0, 0.015, z) * mix(1.0, smoothstep(uLip, uLip + 0.55, p.z - abs(n2) * 0.3), across);
       vec3 rim = mix(vec3(1.0, 0.36, 0.10), vec3(0.42, 0.20, 0.50), smoothstep(0.05, 0.62, z)), hot = mix(mix(vec3(1.0, 0.36, 0.05), vec3(1.0, 0.80, 0.42), smoothstep(0.15, 0.8, uK)), vec3(1.0, 0.52, 0.56), smoothstep(0.08, 0.6, z));
       sum += st * fade * (rim * body * (0.85 + n2) * 0.95 + hot * core * (1.0 + n * 0.8) * 7.5 * exp(-z * 1.6));
     }
