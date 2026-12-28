@@ -1,5 +1,5 @@
 // The shader side of nearlight.js. A file of its own, because the sea and the ships both need it before anything else is there
-import { Vector4 } from 'three';
+import { Vector4, Matrix4, Data3DTexture } from 'three';
 
 export const NEAR_MOST = 14;
 const fours = () => Array.from({ length: NEAR_MOST }, () => new Vector4());
@@ -24,3 +24,17 @@ export const NEAR_GLSL = /* glsl */ `
     }
     return sum;
   }`;
+
+// The light of a carrier's own lamps, worked out once for the room round it (shiplight.js) and carried along with the ship. It falls on the ship, on the aircraft and
+// tugs that stand on it, and on whoever flies close by. Each picture holds the colour in its first half and the way the light comes from in its second
+export const CARRIED = 2, ROOM = { x: -44, y: -1, z: -170, w: 88, h: 68, l: 340, cell: 2, most: 4 };
+const nothing = new Data3DTexture(new Uint8Array(8), 1, 1, 2);
+export const carriedUniforms = () => ({ uCarried: { value: 0 }, uAboard: { value: Array.from({ length: CARRIED }, () => new Matrix4()) }, uZones: { value: fours().slice(0, CARRIED) }, uLamps0: { value: nothing }, uLamps1: { value: nothing } });
+export const ZONES = [-80, -5, 70]; // where one part of the ship's wiring ends and the next begins, from the bow to the stern
+export const ZONE_GLSL = `float zoned(vec4 p, float z) { return mix(mix(mix(p.x, p.y, smoothstep(${ZONES[0] - 2}.0, ${ZONES[0] + 2}.0, z)), p.z, smoothstep(${ZONES[1] - 2}.0, ${ZONES[1] + 2}.0, z)), p.w, smoothstep(${ZONES[2] - 2}.0, ${ZONES[2] + 2}.0, z)); }`;
+const one = (i) => `if (uCarried > ${i}) { vec3 p = (uAboard[${i}] * vec4(w, 1.0)).xyz, m = mat3(uAboard[${i}]) * n, q = (p + m - low) / size; if (all(greaterThan(q, vec3(0.0))) && all(lessThan(q, vec3(1.0)))) {
+      float z = clamp(q.z, ${(1 / (ROOM.l / ROOM.cell)).toFixed(5)}, ${(1 - 1 / (ROOM.l / ROOM.cell)).toFixed(5)}) * 0.5; vec3 c = texture(uLamps${i}, vec3(q.xy, z)).rgb;
+      if (c.r + c.g + c.b > 0.01) { vec3 d = texture(uLamps${i}, vec3(q.xy, z + 0.5)).rgb * 2.0 - 1.0; sum += c * c * ${ROOM.most.toFixed(1)} * zoned(uZones[${i}], p.z) * (0.35 * (1.0 - min(length(d), 1.0)) + max(dot(m, d), 0.0) + 0.06); } } }`;
+export const CARRIED_GLSL = /* glsl */ `
+  uniform int uCarried; uniform mat4 uAboard[${CARRIED}]; uniform vec4 uZones[${CARRIED}]; uniform highp sampler3D uLamps0, uLamps1; ${ZONE_GLSL}
+  vec3 carriedLight(vec3 w, vec3 n) { const vec3 low = vec3(${ROOM.x}.0, ${ROOM.y}.0, ${ROOM.z}.0), size = vec3(${ROOM.w}.0, ${ROOM.h}.0, ${ROOM.l}.0); vec3 sum = vec3(0.0); ${one(0)} ${one(1)} return sum; }`;

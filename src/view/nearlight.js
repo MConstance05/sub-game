@@ -11,7 +11,7 @@
 // By day none of it shows, and the picture is the same as without it. It comes with the night, and with the dusk of the orbital ship
 import * as THREE from 'three';
 import { shared } from './water.js';
-import { lampNight } from './lamps.js';
+import { lampNight, lampDark } from './lamps.js';
 import { NEAR_MOST } from './nearshader.js';
 
 const asked = [], fading = [], colours = new Map(), spare = [];
@@ -27,6 +27,7 @@ export function clearNear() { fading.length = asked.length = 0; shared.uNear.val
 
 // Once a frame, when everything has asked and the camera stands where it will
 export function settleNear(dt, camera) {
+  lampDark.value = dark();
   for (let i = fading.length - 1; i >= 0; i--) { const f = fading[i], left = 1 - f.t / f.seconds; if (left <= 0) { fading.splice(i, 1); continue; } shine(f.x, f.y, f.z, f.hex, f.reach, f.strength * left * left, f.sea); f.t += dt; }
   const p = camera.position; for (const l of asked) l.worth = (l.k * l.reach * l.reach) / (l.reach * l.reach + (l.x - p.x) ** 2 + (l.y - p.y) ** 2 + (l.z - p.z) ** 2);
   asked.sort((a, b) => b.worth - a.worth); const n = Math.min(NEAR_MOST, asked.length), cut = asked[NEAR_MOST]?.worth ?? 0;

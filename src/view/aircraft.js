@@ -6,7 +6,7 @@ import { gather } from './traffic.js';
 import { airModel } from './airmodels.js';
 import { createHellfire } from './hellfire.js';
 import { createTorpedo } from './submarine.js';
-import { createLamps } from './lamps.js';
+import { createLamps, tipsOfModel, flyingLamps, HELI_TIPS } from './lamps.js';
 import { HELI } from '../sim/constants.js';
 
 const M4 = THREE.Matrix4, place = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new M4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
@@ -27,11 +27,13 @@ function build() {
   return kit;
 }
 // The radar plane: its disc goes round once in six seconds, and its fans turn with the engines
+let planeLamps = null;
 export function createPlane() {
   const m = airModel('awacs'); if (!m) return bare(); const { g, part, turn } = m; let a = 0, b = 0;
+  const lamps = createLamps((planeLamps ??= flyingLamps(tipsOfModel(g), [0, 3.2, -8], [0, -2.6, -4], -2.2))); g.add(lamps);
   g.userData.trails = [1, 2, 3, 4].map((n) => part['engine_' + n].position);
   g.userData.animate = (dt, out, height, dead = false, fish, darts, far = 0) => {
-    turn('rotodome', UP, (a = (a + dt * 1.05) % 6.28319)); b = (b + dt * (dead ? 5 : 19)) % 6.28319; for (let n = 1; n < 5; n++) turn('fan_' + n, UP, b + n); part.details.visible = far < 320;
+    turn('rotodome', UP, (a = (a + dt * 1.05) % 6.28319)); b = (b + dt * (dead ? 5 : 19)) % 6.28319; for (let n = 1; n < 5; n++) turn('fan_' + n, UP, b + n); part.details.visible = far < 320; lamps.visible = !dead;
   };
   return g;
 }
@@ -44,7 +46,7 @@ export function createHeli() {
   const blurs = [haze(kit.disc), haze(kit.disk)]; part.main_rotor.add(blurs[0]); part.tail_rotor.add(blurs[1]); const darted = ['port', 'starboard'].map((s) => { const old = part[`hellfire_${s}_1`], o = createHellfire(); o.position.copy(old.position); g.add(o); old.removeFromParent(); part[`hellfire_${s}_2`].removeFromParent(); return o; }); // it carries two missiles, in place of the four plain ones of the file
   const guns = [-1, 1].map((s) => { const o = new THREE.Mesh(kit.gun, kit.metal); o.position.set(s * DOOR[0], DOOR[1], DOOR[2]); o.rotation.order = 'YXZ'; o.rotation.y = -s * 1.35; o.rotation.x = -0.18; g.add(o); return o; });
   // Red to port, green to starboard, white astern, and red beacons above and below that flash in turn
-  const lamps = createLamps([[[-2.75, -0.45, 1], 0xff2010, 1.5], [[2.75, -0.45, 1], 0x18ff50, 1.5], [[0, 1.35, 10.9], 0xfff2dc, 0.8], [[0, 1.35, 3.2], 0xff1808, 2.6, [1.3, 0.1, 0]], [[0, -1.75, 1.8], 0xff1808, 2.6, [1.3, 0.1, 0.5]]]); g.add(lamps);
+  const lamps = createLamps(flyingLamps(HELI_TIPS, [0, 1.35, 3.2], [0, -1.75, 1.8])); g.add(lamps);
   hang.position.copy(part.cable_top.position); hang.add(line, part.sonar); part.sonar.position.set(0, 0, 0); g.add(hang);
   for (const n of ['torpedo_port', 'torpedo_starboard']) { const o = slung(); if (!o) break; o.position.copy(part[n].position); part[n].parent.add(o); part[n].removeFromParent(); part[n] = o; }
   // Turns the gun on the side of `p` towards it, as far as the door lets it, and says where its muzzle is
