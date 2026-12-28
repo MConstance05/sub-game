@@ -14,7 +14,7 @@ import { createDrone } from './drone.js';
 import { createPlane, createHeli, createBuoy, createLightTorpedo } from './aircraft.js';
 import { createHellfire } from './hellfire.js';
 import { createShip, createWhale, createContainer } from './traffic.js';
-import { createCarrier } from './carrierstand.js';
+import { createCarrier } from './carrier.js';
 import { createWarship, warshipReady } from './warship.js';
 import { createTowed, createBait, createTether } from './guards.js';
 import { createArray } from './array.js';

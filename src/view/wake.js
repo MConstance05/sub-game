@@ -3,11 +3,13 @@
 import * as THREE from 'three';
 import { shared, waveHeight, greatAt, rolling, SURFACE_GLSL, SEEN } from './water.js';
 
-// The destroyer's waterline: metres from its middle to the stem and stern, half its width `s` metres behind the stem, and how deep it sits
-export const STEM = 71.75, LONG = 150, DRAUGHT = 6.4;
-export const halfAt = (s) => (s < 72 ? 10.2 * (1 - (1 - Math.max(0, s) / 72) ** 2) : 10.2 - 2 * Math.min(1, Math.max(0, (s - 110) / 45)));
+// A ship's waterline, here the destroyer's: metres from its middle to the stem and stern, half its width `s` metres behind the stem, and how deep it sits
+const LONG = 150;
+export const DESTROYER = { stem: 71.75, long: LONG, draught: 6.4, half: (s) => (s < 72 ? 10.2 * (1 - (1 - Math.max(0, s) / 72) ** 2) : 10.2 - 2 * Math.min(1, Math.max(0, (s - 110) / 45))) };
+// Everything below is drawn for a ship of that size. A larger one makes the same pattern, only larger: `S` is how many times
+export const sizeOf = (hull) => hull.long / LONG;
 
-const ROWS = 132, COLS = 21, GAP = 5, LIFE = 62; // a row of points every GAP metres, kept for LIFE seconds
+const ROWS = 132, COLS = 21, GAP = 5, LIFE = 62; // a row of points every GAP metres (more for a larger ship), kept for LIFE seconds
 const ALONG = 48, ACROSS = 10, REACH = 56; // the net of the bow wave, on each side, and how far aft it goes
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 // How hard a ship pushes the water: nothing below 2 m/s, 1 at full speed
@@ -102,26 +104,26 @@ export function createWakes(scene) {
 
   // Lays the track out: across it COLS points, wider the further back
   function layTrack(w, time) {
-    const { position: P, aWake: A, aMore: M } = w.t, n = w.rows.length; let i = 0;
+    const { position: P, aWake: A, aMore: M } = w.t, n = w.rows.length, S = w.S; let i = 0;
     for (let r = 0; r < ROWS; r++) {
       const q = w.rows[Math.min(r, n - 1)], a = w.rows[Math.max(0, Math.min(r, n - 1) - 1)], b = w.rows[Math.min(n - 1, r + 1)]; let dx = a.x - b.x, dz = a.z - b.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-      const d = w.D - q.D, wide = 13 + 0.36 * d, age = time - q.t, left = clamp((LIFE - age) / 25, 0, 1) * clamp((ROWS - 1 - r) / 14, 0, 1) * (r >= n - 1 ? 0 : 1);
+      const d = (w.D - q.D) / S, wide = 13 + 0.36 * d, age = time - q.t, left = clamp((LIFE - age) / 25, 0, 1) * clamp((ROWS - 1 - r) / 14, 0, 1) * (r >= n - 1 ? 0 : 1);
       for (let c = 0; c < COLS; c++, i++) {
         const u = (c / (COLS - 1)) * 2 - 1, L = Math.sign(u) * Math.abs(u) ** 1.25 * wide; // closer together towards the middle
-        P.setXYZ(i, q.x - dz * L, 0, q.z + dx * L); A.setXYZW(i, L, d, age, q.k); M.setXY(i, q.more, left);
+        P.setXYZ(i, q.x - dz * L * S, 0, q.z + dx * L * S); A.setXYZW(i, L, d, age, q.k); M.setXY(i, q.more, left);
       }
     }
     P.needsUpdate = A.needsUpdate = M.needsUpdate = true;
   }
   function layBow(w, o, h, time) {
-    const { position: P, aWake: A, normal: N } = w.b, sin = Math.sin(h), cos = Math.cos(h), H = w.high; let i = 0;
+    const { position: P, aWake: A, normal: N } = w.b, sin = Math.sin(h), cos = Math.cos(h), H = w.high, S = w.S, { stem: STEM, flare: F = 0.28 } = w.hull; let i = 0;
     for (let m = 0; m < 2; m++) { const side = m ? 1 : -1;
       for (let r = 0; r < ALONG; r++) {
-        const s = REACH * (r / (ALONG - 1)) ** 1.35, q = s - w.D, rough = 1 + 0.12 * Math.sin(q * 0.37 + m * 2) + 0.07 * Math.sin(q * 0.81 + m) + 0.05 * Math.sin(time * 3.1 + s * 0.4 + m * 3), a = H * smooth(-1.5, 6, s) * Math.exp(-Math.max(0, s - 7) / (12 + 2.2 * H)) * rough;
-        const from = halfAt(s), out = 0.5 + s * 0.13 + a * 0.75, at = (L) => waveHeight(o.x + sin * (STEM - s) + cos * L * side, o.z - cos * (STEM - s) + sin * L * side, time), y0 = at(from), y1 = at(from + out * 1.7);
+        const s = REACH * (r / (ALONG - 1)) ** 1.35 * S, q = s - w.D, rough = 1 + 0.12 * Math.sin(q * 0.37 + m * 2) + 0.07 * Math.sin(q * 0.81 + m) + 0.05 * Math.sin(time * 3.1 + s * 0.4 + m * 3), a = H * smooth(-1.5, 6 * S ** 0.4, s) * Math.exp(-Math.max(0, s - 7 * S) / ((12 + 2.2 * H) * S)) * rough;
+        const from = w.hull.half(s), out = 0.5 + s * 0.13 + a * 0.75, at = (L) => waveHeight(o.x + sin * (STEM - s) + cos * L * side, o.z - cos * (STEM - s) + sin * L * side, time), y0 = at(from), y1 = at(from + out * 1.7);
         for (let c = 0; c < ACROSS; c++, i++) {
-          const [e, y] = CURL[c], L = from + out * e + (e < 0.4 ? a * y * 0.28 : a * 0.28 * Math.max(0, 1 - (e - 0.4) * 1.4)), Y = y0 + (y1 - y0) * clamp(e / 1.7, 0, 1) + a * y + 0.12; // it follows the flare of the hull
-          P.setXYZ(i, o.x + sin * (STEM - s) + cos * L * side, Y, o.z - cos * (STEM - s) + sin * L * side); A.setXYZW(i, L * side + m * 31, q - L * 0.9, s, clamp(e / 1.7, 0, 1));
+          const [e, y] = CURL[c], L = from + out * e + (e < 0.4 ? a * y * F : a * F * Math.max(0, 1 - (e - 0.4) * 1.4)), Y = y0 + (y1 - y0) * clamp(e / 1.7, 0, 1) + a * y + 0.12; // it follows the flare of the hull (metres out for each metre up)
+          P.setXYZ(i, o.x + sin * (STEM - s) + cos * L * side, Y, o.z - cos * (STEM - s) + sin * L * side); A.setXYZW(i, L * side + m * 31, q - L * 0.9, Math.max(s / S, Math.min(s, 9)), clamp(e / 1.7, 0, 1));
         }
       }
     }
@@ -129,19 +131,19 @@ export function createWakes(scene) {
   }
 
   return {
-    // Once a frame for each ship. o: where it is drawn, h: heading, v: speed, dip: how deep the stem is in the sea, 1 as usual, 0 clear of it
-    follow(key, o, h, v, dip, dt, time) {
-      let w = all.get(key); if (!w) { w = spare.pop() ?? make(); w.rows.length = 0; w.D = 0; w.amp = w.kick = 0; all.set(key, w); }
-      const x = o.x + Math.sin(h) * STEM, z = o.z - Math.cos(h) * STEM, k = pushAt(v) * Math.min(1, dip * 1.6), at = home(x, z, time); let head = w.rows[0];
+    // Once a frame for each ship. o: where it is drawn, h: heading, v: speed, dip: how deep the stem is in the sea, 1 as usual, 0 clear of it. hull: its waterline
+    follow(key, o, h, v, dip, dt, time, hull = DESTROYER) {
+      let w = all.get(key); if (!w) { w = spare.pop() ?? make(); w.rows.length = 0; w.D = 0; w.amp = w.kick = 0; all.set(key, w); } w.hull = hull; w.S = sizeOf(hull);
+      const x = o.x + Math.sin(h) * hull.stem, z = o.z - Math.cos(h) * hull.stem, k = pushAt(v) * Math.min(1, dip * 1.6), at = home(x, z, time); let head = w.rows[0];
       if (!head) { w.rows.push({ x: at.x, z: at.z, D: 0, t: time, k, more: 0 }, { x: at.x - Math.sin(h), z: at.z + Math.cos(h), D: -1, t: time, k: 0, more: 0 }); head = w.rows[0]; }
-      const next = w.rows[1], step = Math.hypot(at.x - next.x, at.z - next.z); if (step > 60) { w.rows.length = 0; this.follow(key, o, h, v, dip, dt, time); return w; } // it has been put somewhere else
+      const next = w.rows[1], step = Math.hypot(at.x - next.x, at.z - next.z); if (step > 60) { w.rows.length = 0; this.follow(key, o, h, v, dip, dt, time, hull); return w; } // it has been put somewhere else
       Object.assign(head, { x: at.x, z: at.z, D: next.D + step, t: time, k }); w.D = head.D; w.h = h; w.seen = true;
-      if (step > GAP) { w.rows.unshift({ ...head, more: 0 }); if (w.rows.length > ROWS) w.rows.pop(); }
-      const push = pushAt(v), want = v < 2 ? 0 : (0.35 + 3.5 * push ** 1.25) * (dip < 1 ? Math.max(0, dip * 1.4 - 0.4) : 1 + 0.55 * Math.min(1.2, dip - 1)); w.amp += (want - w.amp) * Math.min(1, dt * (want < w.amp ? 5 : 3)); w.kick = Math.max(0, w.kick - dt / 1.6); w.high = w.amp + 4.2 * w.kick * w.kick; // the bow coming down pushes up a wave of its own
+      if (step > GAP * w.S) { w.rows.unshift({ ...head, more: 0 }); if (w.rows.length > ROWS) w.rows.pop(); }
+      const push = pushAt(v), want = v < 2 ? 0 : (0.35 + 3.5 * push ** 1.25) * w.S ** 0.3 * (dip < 1 ? Math.max(0, dip * 1.4 - 0.4) : 1 + 0.55 * Math.min(1.2, dip - 1)); w.amp += (want - w.amp) * Math.min(1, dt * (want < w.amp ? 5 : 3)); w.kick = Math.max(0, w.kick - dt / 1.6); w.high = w.amp + 4.2 * w.kick * w.kick; // the bow coming down pushes up a wave of its own
       w.wave.visible = w.high > 0.12; if (w.wave.visible) layBow(w, o, h, time); return w;
     },
     // Foam where a hull has come down, `s` metres behind the stem
-    churn(key, s, k) { const w = all.get(key); if (w && s < 60) w.kick = Math.max(w.kick, k); if (w) for (const r of w.rows) { const d = Math.abs(w.D - r.D - s); if (d < 34) r.more = Math.max(r.more, Math.min(1, k * 1.5) * (1 - (d / 34) ** 2)); } },
+    churn(key, s, k) { const w = all.get(key); if (w && s < 60 * w.S) w.kick = Math.max(w.kick, k); if (w) for (const r of w.rows) { const d = Math.abs(w.D - r.D - s); if (d < 34 * w.S) r.more = Math.max(r.more, Math.min(1, k * 1.5) * (1 - (d / (34 * w.S)) ** 2)); } },
     height: (key) => all.get(key)?.amp ?? 0,
     // After the ships: what is left behind goes on fading, also when its ship is gone or out of sight
     update(time, camera) {
