@@ -27,6 +27,8 @@ import { createPlane, createHeli, createBuoy, createLightTorpedo } from './aircr
 import { createShip, createWhale, createContainer } from './traffic.js';
 import { loadAirModels } from './airmodels.js';
 import { loadJets, drawJet, drawJetShot, drawJetBomb, jetHit, jetMach } from './jets.js';
+import { createCarrier } from './carrierstand.js';
+import { PARTS as CARRIERPARTS } from '../sim/carrierplan.js';
 import { createWarship, loadWarship, warshipReady } from './warship.js';
 import { createShipDebris } from './shipdebris.js';
 const SPOTS = WARSHIP.parts;
@@ -218,9 +220,9 @@ export class Stage {
       return;
     }
     if (p.y < 0 && far > 900) return; // lost in the murk
-    const war = q.w && warshipReady(), o = this.place('q' + q.i, war ? createWarship : createShip, q, seen), sway = clamp(1 + q.y / 12, 0, 1), L = war ? 0.78 : 1, B = war ? 0.68 : 1;
-    if (war) { o.userData.animate(dt, q, far); if (q.tn || q.bh || q.ht || q.pt) { o.updateMatrixWorld(); o.userData.wreck(q, (id, body, mid) => (this.torn ??= createShipDebris(this.scene, this.effects, (x, z, s) => { this.effects.splash(x, z, s); this.onSplash?.(new THREE.Vector3(x, 0, z), Math.min(1, 0.2 + s)); })).tear(o, id, body, mid, q)); } else o.userData.wreck(q); } else o.userData.animate(dt, clamp(q.v / 5, 0, 1)); o.userData.damage(q); o.userData.long = L; o.userData.wide = B; o.userData.war = !!q.w;
-    { const s = rideSea(o.userData.sea ??= {}, q.x, q.z, q.h, dt, this.time); o.position.x += s.dx * sway; o.position.y += s.y * sway; o.position.z += s.dz * sway; o.rotation.x += s.p * sway; o.rotation.z -= s.r * sway; } // it rides the sea with all its weight
+    const big = !!q.cl, war = !big && q.w && warshipReady(), o = this.place('q' + q.i, big ? createCarrier : war ? createWarship : createShip, q, seen), sway = clamp(1 + q.y / 12, 0, 1), L = big ? 1.7 : war ? 0.78 : 1, B = big ? 1.4 : war ? 0.68 : 1;
+    if (war || big) { o.userData.animate(dt, q, far); if (q.tn || q.bh || q.ht || q.pt) { o.updateMatrixWorld(); o.userData.wreck(q, (id, body, mid) => (this.torn ??= createShipDebris(this.scene, this.effects, (x, z, s) => { this.effects.splash(x, z, s); this.onSplash?.(new THREE.Vector3(x, 0, z), Math.min(1, 0.2 + s)); })).tear(o, id, body, mid, q)); } else o.userData.wreck(q); } else o.userData.animate(dt, clamp(q.v / 5, 0, 1)); o.userData.damage(q); o.userData.long = L; o.userData.wide = B; o.userData.war = !!q.w;
+    { const s = rideSea(o.userData.sea ??= {}, q.x, q.z, q.h, dt, this.time), k = big ? sway * 0.35 : sway; o.position.x += s.dx * k; o.position.y += s.y * k; o.position.z += s.dz * k; o.rotation.x += s.p * k; o.rotation.z -= s.r * k; } // it rides the sea with all its weight
     if (far > 2800) return;
     if (q.ht || q.lo || q.fs || q.pt) this.shipSuffers(o, q, dt);
     if (far > 1800 || q.y < -8) return;
@@ -260,7 +262,7 @@ export class Stage {
       for (let n = dt * (3 + 9 * k); Math.random() < n; n--) { out(x + r(R), y, z + r(R * 1.6)).applyMatrix4(o.matrixWorld); if (v.y > 0.5) fx.emit(k > 0.3 ? 'soot' : 'smoke', v.x, v.y + 2 + 3 * k, v.z, 3.2 + r(1.6), 4 + Math.random() * 3 + 5 * k, 1.4 + r(1.6), (1.5 + Math.random() * 3) * (0.5 + 0.9 * k), 5 + Math.random() * 6 * (0.4 + k), 3, 0.25 + 0.38 * k); }
     }
     if (q.pt && !q.lo) for (let i = 0; i < q.pt.length; i++) {
-      const h = +q.pt[i]; if (h > 5 || SPOTS[i][2] < 5) continue; const [, x, y, z, a, , c] = SPOTS[i], bad = (6 - h) / 6;
+      const all = q.cl ? CARRIERPARTS : SPOTS, h = +q.pt[i]; if (h > 5 || all[i][2] < 5) continue; const [, x, y, z, a, , c] = all[i], bad = (6 - h) / 6;
       for (let n = dt * 5 * bad; Math.random() < n; n--) { out(x + r(a), y, z + r(c)).applyMatrix4(o.matrixWorld); if (v.y > 0.5) fx.emit('smoke', v.x, v.y + 0.5, v.z, 2.6 + r(1), 1.8 + Math.random() * 1.6, 1.1 + r(1), 0.6 + Math.random() * 1.1, 3 + Math.random() * 3, 2.2, 0.10 + 0.22 * bad); }
       if (h && Math.random() < dt * 0.35 * bad) { out(x + r(a), y, z + r(c)).applyMatrix4(o.matrixWorld); for (let n = 0; n < 9; n++) fx.emit('fire', v.x, v.y, v.z, r(5), 1 + Math.random() * 4, r(5), 0.1 + Math.random() * 0.12, 0.35 + Math.random() * 0.4, 0.4, 1); } // a cable shorting
     }

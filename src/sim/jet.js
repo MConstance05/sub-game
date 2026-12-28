@@ -54,7 +54,7 @@ function lowest(g, q) {
   for (const t of [0, 0.6, 1.2, 1.9, 2.7, 3.6]) top = Math.max(top, g.terrain.heightAt(q.x + sin * c * q.v * t, q.z - cos * c * q.v * t));
   let low = top + J.floor;
   if (q.y < J.over + 30) for (const o of g.traffic) if (afloat(o) && flat(o, q) < 700) {
-    const T = build(o); for (const t of [0, 0.7, 1.4, 2.1]) { const l = inShip(o, { x: q.x + sin * q.v * t, y: 0, z: q.z - cos * q.v * t }); if (Math.abs(l.x) < T.beam / 2 + 14 && Math.abs(l.z) < T.length / 2 + 14) low = Math.max(low, J.over); }
+    const T = build(o); for (const t of [0, 0.7, 1.4, 2.1]) { const l = inShip(o, { x: q.x + sin * q.v * t, y: 0, z: q.z - cos * q.v * t }); if (Math.abs(l.x) < (T.wide ?? T.beam) / 2 + 14 && Math.abs(l.z) < T.length / 2 + 14) low = Math.max(low, T.over ?? J.over); }
   }
   return low;
 }
@@ -114,7 +114,7 @@ function prey(g, q) {
   return list.filter((s) => seesBoat(g, q, s) || told.includes(s) || (old && g.time < old.until && old.at.includes(s)));
 }
 const boatFoes = (g, q) => [...g.subs.values()].filter((s) => s.id !== q.owner && !g.sameSide(s.id, q.owner) && seesBoat(g, q, s));
-const shipFoes = (g, q) => g.traffic.filter((o) => o.kind === 'ship' && !o.lost && o.y > -5 && (o.war ? o.cid !== q.owner : o === q.mark) && flat(o, q) < J.sees && clearView(g, q, o, 14));
+const shipFoes = (g, q) => g.traffic.filter((o) => o.kind === 'ship' && !o.lost && o.y > -5 && (o.war ? !g.sameSide(o.cid, q.owner) : o === q.mark) && flat(o, q) < J.sees && clearView(g, q, o, 14));
 
 // ---- flying by itself -------------------------------------------------------------
 function fliesItself(g, q, dt) {
@@ -322,7 +322,7 @@ function tricked(g, m, near) {
 // The destroyer: missiles guided by radar from far off, and its close-in guns when it comes near
 function shipFires(g, w, dt) {
   const A = J.sam, C = J.ciws, eye = works(w, 'radar'), from = cellsOf(w); if (w.lost || w.hull < 10) return; w.aa ??= A.count; w.aaIn = Math.max(0, (w.aaIn ?? 3) - dt); w.cwIn = Math.max(0, (w.cwIn ?? 0) - dt);
-  const list = g.aircraft.filter((q) => q.kind === 'jet' && up(q) && q.owner !== w.cid && Math.hypot(q.x - w.x, q.y * 0.6, q.z - w.z) < Math.max(C.from, A.range * eye)); if (!list.length) return;
+  const list = g.aircraft.filter((q) => q.kind === 'jet' && up(q) && !g.sameSide(q.owner, w.cid) && Math.hypot(q.x - w.x, q.y * 0.6, q.z - w.z) < Math.max(C.from, A.range * eye)); if (!list.length) return;
   const at = { x: w.x, y: 22, z: w.z }, q = list.sort((a, b) => far3(a, at) - far3(b, at)).find((o) => clearView(g, o, w, 22)); if (!q) return; const d = far3(q, at);
   if (from && eye && w.aa > 0 && w.aaIn === 0 && d > A.near && !g.sams.some((m) => m.owner === w.cid && m.target === q && !m.dead && !m.flare)) {
     w.aa--; w.aaIn = A.every / Math.max(0.3, from.rate); const { x, z } = from, y = from.y + 2;
@@ -348,7 +348,7 @@ export function moveJets(g, dt) {
     if (s.jetCd > 0 && !g.aircraft.some((q) => q.owner === s.id && q.kind === 'jet' && up(q) && q.state !== 'go')) s.jetCd = Math.max(0, s.jetCd - dt); // the wait starts when it is gone
     if (s.raked?.n && g.time - s.raked.at > 0.35) { const { n, by } = s.raked; s.raked = null; if (s.alive) g.strike(s, n, by, 'cannon', 0); }
   }
-  if (g.aircraft.some((q) => q.kind === 'jet' && up(q))) { for (const w of g.traffic) if (w.war) shipFires(g, w, dt); for (const h of g.aircraft) if (h.kind === 'heli' && up(h) && h.state !== 'land' && h.state !== 'lift') doorGun(g, h, dt); }
+  if (g.aircraft.some((q) => q.kind === 'jet' && up(q))) { for (const w of g.traffic) if (w.war && !w.cls) shipFires(g, w, dt); for (const h of g.aircraft) if (h.kind === 'heli' && up(h) && h.state !== 'land' && h.state !== 'lift') doorGun(g, h, dt); }
   for (const b of g.slugs) moveSlug(g, b, dt); g.slugs = g.slugs.filter((b) => !b.dead);
   for (const m of g.jetShots) if (!m.dead) moveShot(g, m, dt); g.jetShots = g.jetShots.filter((m) => !m.dead);
   for (const b of g.bombs) if (!b.dead) moveBomb(g, b, dt); g.bombs = g.bombs.filter((b) => !b.dead);

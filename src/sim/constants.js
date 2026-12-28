@@ -3,6 +3,7 @@
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
+import { SIZE as BIG, PARTS, PIECES } from './carrierplan.js';
 export const PROTOCOL = 78;
 // The day and night cycle, a match option: how long it takes, and when the sun goes down in every round. It is up again just before a round of ten minutes ends
 export const DAY = { cycle: 1200, sunset: 75 };
@@ -146,6 +147,19 @@ export const WARSHIP = {
   bait: { count: 3, every: 9, fly: 1.8, life: 32, deep: 9, from: 560, chance: 0.35, out: [[70, 40], [95, 75]] }, // launched noisemakers, in pairs: how far to the side and astern each comes down
   salvo: { count: 2, every: 14, ready: 1, speed: 125, from: 430, near: 85, far: 620, miss: 45, chance: 0.4 }, // rockets into the water in front of it
   again: 100, // practice: seconds until the next one sails in
+};
+// The aircraft carrier: the largest ship, and the only one with an air wing. Where everything on it is stands in carrierplan.js. The computer commands it
+export const CARRIER = {
+  id: 'carrier', length: BIG.length, beam: BIG.beam, wide: BIG.wide, draught: BIG.draught, bump: 30, mast: 4200, over: 85, // wide: of the deck; over: aircraft that pass stay this high above it
+  damage: { torpedo: { harm: 14.5, hole: 7, leak: 0.016, fire: 0.1 }, missile: { harm: 9, hole: 5, leak: 0.004, fire: 0.5 }, rocket: { harm: 2.6, hole: 2.4, leak: 0, fire: 0.15 }, hellfire: { harm: 3.6, hole: 3.4, leak: 0, fire: 0.3 }, gun: { harm: 0.8, hole: 1.4, leak: 0, fire: 0.05 }, bomb: { harm: 15, hole: 7, leak: 0.004, fire: 0.6 }, sdb: { harm: 3.4, hole: 2.8, leak: 0, fire: 0.25 },
+    most: 8, snap: 34, breaks: 4, sinks: 0.5, seep: 0.35, doom: 0.011, fall: 6, fold: 0.6, tip: 0.0003, sag: 9 }, // breaks: so many torpedoes close together break its back. tip and sag: how far water in it tips it, and presses it down
+  parts: PARTS, pieces: PIECES, pyre: [[8, 20, -20], [-10, 20, 90], [24, 26, 88], [4, 20, -90]], // pyre: where it burns once it is wrecked
+  wound: { torpedo: [1.1, 16], missile: [1, 10], bomb: [1.3, 13], rocket: [0.3, 4], hellfire: [0.55, 5], sdb: [0.45, 5], gun: [0.15, 3.5], cannon: [0.01, 1], wave: 0.8 },
+  mend: { after: 15, teams: 3, rate: 0.01, douse: 0.012, burn: 0.0045, scorch: 0.003, spread: 0.012, fires: 6, hull: 0.05, patch: 0.02, pump: 0.0015 }, // as for the destroyer
+  patrol: 7, dash: 15.5, accel: 0.22, turn: 0.034, helm: 0.35, room: 12, look: { from: 180, to: 1000, step: 90, side: 75 }, // speeds in m/s; helm: how fast its rudder goes over; look: how far ahead and to the sides it wants free water
+  noise: [0.55, 0.026], hears: 0.6, // hears: it has no sonar of its own to speak of
+  apart: 1500, again: 240, // metres from any submarine at the start; practice: seconds until the next one sails in
+  stations: [[330, -260], [-330, -260], [0, 420]], // where its escorts sail, to starboard and astern of its middle
 };
 export const seaRoom = () => WORLD.battleRadius - 150; // whales turn back here
 // What the torpedo tubes can be loaded with, in the order the key steps through. All tubes hold the same kind.

@@ -40,7 +40,8 @@ const kindOf = (t) => (t.nuke ? NUKETORP : t.fast ? NEEDLE : TORPEDO); // the nu
 const some = (n) => (n === Infinity ? UNLIMITED : n); // a message can't hold Infinity
 
 export class Game {
-  constructor({ players, terrain, random = Math.random, practice = false, captains = null, ffa = false, traffic = false, war = false, targets = practice ? PRACTICE.targets : [], off = [], limited = false, loadout = null, limit = ROUND.limit, sweeps = true, orbital = false, cargo = TRAFFIC.ship.count }) {
+  constructor({ players, terrain, random = Math.random, practice = false, captains = null, ffa = false, traffic = false, war = false, targets = practice ? PRACTICE.targets : [], off = [], limited = false, loadout = null, limit = ROUND.limit, sweeps = true, orbital = false, cargo = TRAFFIC.ship.count, fleet = null }) {
+    this.fleet = fleet; this.sides = new Map(); // carriers and what sails with them (rules.js), and on which side each ship is that isn't alone
     this.war = Number(war); // how many destroyers are on patrol
     this.targets = targets; // the boats that the computer commands
     this.limited = limited; // everyone takes a chosen number of torpedoes, Tomahawks and Needles, or has as many as they like
@@ -168,11 +169,9 @@ export class Game {
 
   player() { return [...this.subs.values()].find((s) => !s.target); }
   // Unless it is every sub for itself, the computer's boats are one side and the players the other
-  sameSide(a, b) {
-    if (a === b) return true;
-    if (this.ffa || !this.targets.length) return false;
-    const p = this.subs.get(a), q = this.subs.get(b); return !!p && !!q && !p.target === !q.target;
-  }
+  // A carrier, its aircraft and its escorts are a side too, or belong to one of those two
+  sideOf(id) { const s = this.sides.get(id); if (s) return s; if (this.ffa || !this.targets.length) return id; const p = this.subs.get(id); return p ? (p.target ? 'bots' : 'players') : id; }
+  sameSide(a, b) { return a === b || this.sideOf(a) === this.sideOf(b); }
   allowed(weapon) { return !this.off.has(weapon); }
 
   respawnSunk(dt) {
@@ -465,7 +464,7 @@ export class Game {
     for (const q of this.mines) if (!q.dead && felt(q) > 15) { this.endMine(q); this.emit({ e: 'mineEnd', own: q.owner, x: r1(q.x), y: r1(q.y), z: r1(q.z) }, [q.owner, ...q.known.keys()]); }
     blastAir(this, at, N.core);
     for (const q of this.traffic) if (q.kind === 'ship' && !q.down) {
-      const [least, , most] = [-55, 0, 55].map((f) => felt({ x: q.x + Math.sin(q.hdg) * f, y: -5, z: q.z - Math.cos(q.hdg) * f })).sort((a, b) => a - b); // along the hull
+      const [least, , most] = (q.cls ? [-120, 0, 120] : [-55, 0, 55]).map((f) => felt({ x: q.x + Math.sin(q.hdg) * f, y: -5, z: q.z - Math.cos(q.hdg) * f })).sort((a, b) => a - b); // along the hull
       if (most >= 100) wreckShip(this, q, t.owner); else if (most >= 1) waveHit(this, q, (most + least) / 2, t.owner, 'nuketorp');
     }
     for (const d of this.decoys) if (Math.hypot(d.x - at.x, d.y - y, d.z - at.z) < N.core) { d.spent = true; d.life = Math.min(d.life, DECOY.fade); }

@@ -39,7 +39,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('sub-game.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('sub-game.' + k, JSON.stringify(v)); } catch { /* private window */ } },
 };
-const settings = { name: '', volume: 0.7, quality: 'high', sensitivity: 1, war: true, bombs: true, jet: 'air', auto: false, autoSam: false, deck: true, wins: 1, custom: START, map: USUAL, limited: false, racks: RACKS.usual, hyper: HYPER.count, ...store.get('settings', {}) };
+const settings = { name: '', volume: 0.7, quality: 'high', sensitivity: 1, war: true, carrier: false, bombs: true, jet: 'air', auto: false, autoSam: false, deck: true, wins: 1, custom: START, map: USUAL, limited: false, racks: RACKS.usual, hyper: HYPER.count, ...store.get('settings', {}) };
 Object.assign(settings, remembered(settings));
 const own = () => (creating === 'menu' ? settings.solo : settings); // the match on that screen: the one to play alone, or the one they host
 let creating = null; // the screen for a match of your own is open: 'menu', or 'lobby' when a room already is
@@ -431,7 +431,7 @@ function startRound(m) {
   if (first) { show(''); paused = false; if (!document.pointerLockElement) lockPointer(); }
 }
 const refreshRoster = () => hud.setRoster(round.practice ? [] : [...(lobby?.players?.map((p) => ({ ...p, ...round.players.find((q) => q.id === p.id), online: p.online })) ?? round.players.filter((p) => !round.targets.includes(p))), ...round.targets.map((t) => ({ ...t, online: true, ...(!round.ffa && { score: round.botWins ?? 0 }) }))], meId, round.wins, play.sunk);
-const who = (id) => { if (String(id).startsWith(WARSHIP.id)) return '<b style="color:#c3ccd2">The destroyer</b>'; const p = round.players.find((q) => q.id === id); return p ? `<b style="color:${p.color}">${id === meId ? 'You' : esc(p.name)}</b>` : 'Someone'; };
+const who = (id) => { if (String(id).startsWith('carrier')) return '<b style="color:#c3ccd2">The aircraft carrier</b>'; if (String(id).startsWith(WARSHIP.id)) return '<b style="color:#c3ccd2">The destroyer</b>'; const p = round.players.find((q) => q.id === id); return p ? `<b style="color:${p.color}">${id === meId ? 'You' : esc(p.name)}</b>` : 'Someone'; };
 
 // Players on one side against the computer's submarines
 const allied = (id) => id !== meId && !round.ffa && round.targets.length > 0 && round.players.some((p) => p.id === id) && !round.targets.some((t) => t.id === id);
@@ -463,7 +463,7 @@ function plot(c, now) {
   return l.fix;
 }
 
-const SORTS = { whale: 'Whale', ship: 'Cargo ship', war: 'Destroyer' };
+const SORTS = { whale: 'Whale', ship: 'Cargo ship', war: 'Destroyer', carrier: 'Aircraft carrier' }, isNavy = (k) => k === 'war' || k === 'carrier';
 // Remember where contacts were last heard, for a while after they fade
 function noteContacts(m) {
   const now = m.now, live = new Set(), locked = play.contacts.get(play.lock);
@@ -472,7 +472,7 @@ function noteContacts(m) {
     const old = play.contacts.get(c.k);
     const quietly = c.id || now - (play.heardAt.get(c.k) ?? -99) < 60; play.heardAt.set(c.k, now); // a whale that calls again is not news
     if (!old || old.lost) { if (m.me?.alive && now > 0 && !quietly) sound.contact(); }
-    if (c.id) { play.contacts.set(c.k, { ...c, calm: true, war: c.id === 'war', seen: now, lost: false, name: SORTS[c.id] }); play.lines.delete(c.k); live.add(c.k); if (play.lock === c.k) play.lock = null; continue; }
+    if (c.id) { play.contacts.set(c.k, { ...c, calm: true, war: isNavy(c.id), seen: now, lost: false, name: SORTS[c.id] }); play.lines.delete(c.k); live.add(c.k); if (play.lock === c.k) play.lock = null; continue; }
     const heard = c.l === 1 && !c.sat && m.me?.alive;
     play.contacts.set(c.k, { ...c, seen: now, lost: false, ...(heard ? { fix: plot(c, now), name: `Contact ${play.names.get(c.k)}` } : {}), ...(allied(c.k) && { calm: true, friend: true, name: round.players.find((p) => p.id === c.k).name }) });
     live.add(c.k);
@@ -483,8 +483,8 @@ function noteContacts(m) {
   // So can a cargo ship, once you know it for what it is
   const ships = m.me?.alive ? m.tr.filter((q) => q.k && q.n && q.y > -14) : [];
   for (const q of ships) {
-    const k = `f${q.i}`; play.contacts.set(k, { k, ship: true, war: !!q.w, l: 2, x: q.x, y: q.y - 6, z: q.z, h: q.h, v: q.v, hull: q.hl, seen: now, lost: false }); live.add(k);
-    for (const c of m.c) if (c.id === (q.w ? 'war' : 'ship') && Math.abs(wrapAngle((c.b ?? 0) - bearingTo(m.me.x, m.me.z, q.x, q.z))) < 0.35) { play.contacts.delete(c.k); live.add(c.k); } // the sound of the same ship
+    const k = `f${q.i}`; play.contacts.set(k, { k, ship: true, war: !!q.w, cl: q.cl, l: 2, x: q.x, y: q.y - 6, z: q.z, h: q.h, v: q.v, hull: q.hl, seen: now, lost: false }); live.add(k);
+    for (const c of m.c) if (c.id === (q.cl ? 'carrier' : q.w ? 'war' : 'ship') && Math.abs(wrapAngle((c.b ?? 0) - bearingTo(m.me.x, m.me.z, q.x, q.z))) < 0.35) { play.contacts.delete(c.k); live.add(c.k); } // the sound of the same ship
   }
   for (const [k, c] of play.contacts) if (!live.has(k)) { if (c.mine || c.ship || c.l === 1 || now - c.seen > (c.dr ? 60 : 25) || play.sunk.has(k)) play.contacts.delete(k); else c.lost = true; }
   for (const [k, l] of play.lines) if (now - l.seen > LINES.after) play.lines.delete(k); else if (now - l.seen > 0.5) l.over = true; else l.over = false;
@@ -509,8 +509,8 @@ function suggestTarget(me) {
   }
   play.suggest = best;
 }
-const boatName = (e) => (e.w ? 'destroyer' : 'cargo ship');
-const contactName = (c) => (c.buoy ? 'radio buoy' : c.mine ? 'mine' : c.ship ? (c.war ? 'destroyer' : 'cargo ship') : c.l === 1 ? (c.rd ? 'radar contact' : c.sat ? 'satellite contact' : 'unknown sound') : round.players.find((p) => p.id === c.k)?.name ?? 'contact');
+const boatName = (e) => (e.cl ? 'aircraft carrier' : e.w ? 'destroyer' : 'cargo ship');
+const contactName = (c) => (c.buoy ? 'radio buoy' : c.mine ? 'mine' : c.ship ? (c.cl ? 'aircraft carrier' : c.war ? 'destroyer' : 'cargo ship') : c.l === 1 ? (c.rd ? 'radar contact' : c.sat ? 'satellite contact' : 'unknown sound') : round.players.find((p) => p.id === c.k)?.name ?? 'contact');
 function lockSuggested() {
   if (play.lock && (play.lock === play.suggest || !play.suggest)) { play.lock = null; sound.click(); return; } // free aim again
   const me = interp.latest?.me, ship = !play.suggest && me && [...play.contacts.values()].find((c) => c.ship && Math.abs(wrapAngle(bearingTo(me.x, me.z, c.x, c.z) - stage.view.yaw)) < 0.12);
@@ -645,10 +645,10 @@ function onEvent(e) {
       break;
     case 'missile': sound.eject(sound.at(e.x, -20, e.z)); if (!mine) hud.note(`${who(e.own)} launched a ${e.hy ? 'hypersonic missile' : 'missile'}`, 'feed', 7000, 'warn'); break;
     case 'load': sound.reload(); hud.note(e.was !== undefined ? `That was your last ${ONE[LOADS[e.was]]}<small>${e.k < 0 ? (round.practice ? `More in ${RACKS.restock} seconds` : 'Nothing left for the torpedo tubes') : `Loading ${KINDS[LOADS[e.k]]}`}</small>` : `Loading ${KINDS[LOADS[e.k]]}`, 'ribbons', 3500); break;
-    case 'known': { const n = play.names.get(e.k); hud.note(n ? `Contact ${n} is ${{ ship: 'a cargo ship', war: 'a destroyer. It hunts you' }[e.id] ?? 'a whale'}` : `${SORTS[e.id]} identified`, 'feed', 6000, e.id === 'war' ? 'warn' : ''); break; }
+    case 'known': { const n = play.names.get(e.k); hud.note(n ? `Contact ${n} is ${{ ship: 'a cargo ship', war: 'a destroyer. It hunts you', carrier: 'an aircraft carrier' }[e.id] ?? 'a whale'}` : `${SORTS[e.id]} identified`, 'feed', 6000, isNavy(e.id) ? 'warn' : ''); break; }
     case 'shipHit': stage.shipHit(e); if (mine) { sound.good(); hud.note(`${e.k === 'hellfire' ? 'Hellfire hit' : e.k === 'rocket' ? 'Rocket hit' : e.k === 'missile' ? 'Missile hit' : e.k === 'tide' ? 'Your wave broke' : e.k === 'nuketorp' ? 'Nuclear torpedo hit' : 'Torpedo hit'} on the ${boatName(e)}`, 'ribbons', 3000, 'good'); } break;
     case 'shipBreak': sound.breakup(sound.at(e.x, 0, e.z, 2600), 0.3); if (!play.sankAt || play.sankAt !== e.i) { play.sankAt = e.i; hud.note(`The ${boatName(e)} has broken in two`, 'feed', 6000); } break;
-    case 'shipLost': { const q = interp.latest?.tr?.find((o) => o.i === e.i); if (q) { sound.breakup(sound.at(q.x, 0, q.z, 2600), 2.5); if (!e.w) stage.overboard(q.x, q.z, 8, 60); } if (e.own) hud.note(`${who(e.own)} sank ${e.w ? 'the destroyer' : 'a cargo ship'}`, 'feed', e.w ? 10000 : 6000); if (mine && e.w) { sound.good(); hud.note('Destroyer sunk', 'ribbons', 6000, 'good big'); } break; }
+    case 'shipLost': { const q = interp.latest?.tr?.find((o) => o.i === e.i); if (q) { sound.breakup(sound.at(q.x, 0, q.z, 2600), 2.5); if (!e.w) stage.overboard(q.x, q.z, 8, 60); } if (e.own) hud.note(`${who(e.own)} sank ${e.cl ? 'the aircraft carrier' : e.w ? 'the destroyer' : 'a cargo ship'}`, 'feed', e.w ? 10000 : 6000); if (mine && e.w) { sound.good(); hud.note(e.cl ? 'Aircraft carrier sunk' : 'Destroyer sunk', 'ribbons', 6000, 'good big'); } break; }
     case 'shipSunk': sound.breakup(sound.at(e.x, -30, e.z, 2600), 0); if (!e.w) stage.overboard(e.x, e.z, 6, 50); break;
     case 'shipDown': sound.crunch(0.3 * sound.at(e.x, e.y, e.z, 1500).near); stage.effects.burst('cloud', 60, e.x, e.y + 4, e.z, 26, 11, 8, { growth: 1.4, up: 6, alpha: 0.4, spread: 50 }); break;
     case 'spout': stage.spout(e.x, e.z); sound.spout(sound.at(e.x, 0, e.z, 900)); break;
@@ -700,7 +700,7 @@ function onEvent(e) {
     case 'heliMoved': sound.report(); hud.note('Helicopter moving to the new spot', 'ribbons', 3000, 'good'); break;
     case 'hellfire':
       sound.dart(sound.at(e.x, e.y, e.z, 2200));
-      if (e.to === meId) { sound.alarm(0.9); hud.note('Hellfire missile incoming<small>Dive</small>', 'ribbons', 4500, 'bad'); } else if (mine) hud.note(`Your helicopter fired a Hellfire at ${e.to === 'ship' ? 'the cargo ship' : String(e.to).startsWith('destroyer') ? 'the destroyer' : who(e.to)}`, 'feed', 5000); break;
+      if (e.to === meId) { sound.alarm(0.9); hud.note('Hellfire missile incoming<small>Dive</small>', 'ribbons', 4500, 'bad'); } else if (mine) hud.note(`Your helicopter fired a Hellfire at ${e.to === 'ship' ? 'the cargo ship' : String(e.to).startsWith('destroyer') ? 'the destroyer' : String(e.to).startsWith('carrier') ? 'the aircraft carrier' : who(e.to)}`, 'feed', 5000); break;
     case 'sam': sound.dart(sound.at(e.x, e.y, e.z)); if (!mine) hud.note(`${who(e.own)} fired a surface-to-air missile`, 'feed', 6000, 'warn'); break;
     case 'samNo': refuse('No enemy aircraft in sight'); break;
     case 'flares': stage.flares(e); sound.flares(sound.at(e.x, e.y, e.z, 1800)); break;

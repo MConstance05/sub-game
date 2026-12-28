@@ -9,9 +9,11 @@ import { sendHawk } from './air.js';
 import { jetsAt } from './jet.js';
 import { guards, workGuards, workBaits } from './guards.js';
 import { newParts, works } from './shipparts.js';
+import { build } from './shipclass.js';
+import { stationOf } from './carrier.js';
 
 const W = WARSHIP, r0 = Math.round, between = (g, [a, b]) => a + (b - a) * g.random();
-export const warships = (g) => g.traffic.filter((q) => q.war && !q.lost);
+export const warships = (g) => g.traffic.filter((q) => q.war && !q.cls && !q.lost); // destroyers. A carrier is a warship too, with a class of its own
 export const isWar = (id) => String(id).startsWith(W.id);
 // Where the wheels of its helicopter stand, on the pad at its stern
 export const padOf = (q) => ({ x: q.x - Math.sin(q.hdg) * W.hawk.pad[0], y: q.y + W.hawk.pad[1], z: q.z + Math.cos(q.hdg) * W.hawk.pad[0] });
@@ -22,18 +24,19 @@ function aboard(h) {
   const n = Math.floor(4 * (1 - h.wait / W.hawk.rearm)), F = HELI.torpedo.count, D = HELI.hellfire.count; if (h.wait <= 0) return 3 * F + D;
   return 3 * Math.max(h.fish ?? 0, Math.min(F, n)) + Math.max(h.darts ?? 0, Math.min(D, n - F), 0);
 }
-export const warship = (g) => g.traffic.find((q) => q.war && !q.lost) ?? null;
+export const warship = (g) => warships(g)[0] ?? null;
 
 function newWarship(g, cid, x, z, hdg) {
   return { id: g.nextId++, cid, kind: 'ship', war: true, x, y: 0, z, hdg, v: W.patrol, left: 1, noise: 0.6, known: new Set(), heard: new Map(), ...whole(), ...newParts(), course: hdg, rud: 0, goal: null, prey: null, aware: 0, lookIn: 0, pingIn: 8, rocketIn: 0, tubeIn: 0, gunIn: 0, gunAt: 0, rockets: W.rocket.count, cell: 0, datum: null, seen: new Set(), dodge: 0, ciws: [0, 0], shield: W.shield.count, ...guards(), hawk: { wait: 0, lost: false } };
 }
-export function addWarship(g) {
+// `by`: an escort starts near its place beside the carrier
+export function addWarship(g, by = null) {
   for (let k = 0; k < 300; k++) { // out of everyone's way to begin with
-    const a = g.random() * 6.283, d = (0.25 + 0.6 * g.random()) * WORLD.battleRadius, x = Math.sin(a) * d, z = -Math.cos(a) * d;
+    const a = g.random() * 6.283, d = by ? k * 2 : (0.25 + 0.6 * g.random()) * WORLD.battleRadius, x = Math.sin(a) * d + (by?.x ?? 0), z = -Math.cos(a) * d + (by?.z ?? 0);
     const far = Math.min(1e4, ...[...g.subs.values()].filter((s) => s.alive).map((s) => Math.hypot(s.x - x, s.z - z)));
-    if (far < (1700 - k * 4) * WORLD.apart) continue;
-    const cid = ['', 2, 3, 4].map((n) => W.id + n).find((c) => !warships(g).some((o) => o.cid === c)); // each has its own ears and answers for its own weapons
-    const q = newWarship(g, cid, x, z, g.random() * 6.283 - 3.1416);
+    if (by ? Math.hypot(x, z) > WORLD.battleRadius || g.traffic.some((o) => o.kind === 'ship' && Math.hypot(o.x - x, o.z - z) < 230) : far < (1700 - k * 4) * WORLD.apart) continue;
+    const cid = ['', 2, 3, 4, 5, 6, 7, 8, 9].map((n) => W.id + n).find((c) => !warships(g).some((o) => o.cid === c)); // each has its own ears and answers for its own weapons
+    const q = newWarship(g, cid, x, z, by?.hdg ?? g.random() * 6.283 - 3.1416);
     if ([0, 1, 2, 3, 4, 5, 6, 7].some((n) => g.terrain.heightAt(x + Math.sin(n * 0.785) * 160, z - Math.cos(n * 0.785) * 160) > -W.draught - W.room)) continue;
     g.contacts.set(q.cid, new Map()); g.traffic.push(q); return q;
   }
@@ -42,11 +45,11 @@ export function addWarship(g) {
 
 // ---- what it hears and sees -------------------------------------------------
 const ears = (q) => ({ x: q.x, y: -5, z: q.z, hdg: q.hdg, v: q.v, quiet: 0, array: q.v < W.tow && works(q, 'stern') > 0.4 ? 1 : 0, sys: { sonar: q.hull < 40 || works(q, 'sonar') < 0.5 ? 1 : 0 } });
-function listen(g, q, dt) {
-  const v = ears(q), far = 0.35 + 0.65 * works(q, 'radar');
+export function listen(g, q, dt) {
+  const T = build(q), v = ears(q), far = 0.35 + 0.65 * works(q, 'radar');
   for (const s of g.subs.values()) {
-    const c = g.contact(q.cid, s.id); if (!s.alive) { c.level = c.solved = 0; c.heard = null; continue; }
-    const d = Math.hypot(s.x - q.x, s.y - v.y, s.z - q.z), r = g.passiveRange(v, s), blocked = () => g.terrain.lineBlocked(q.x, v.y, q.z, s.x, s.y, s.z);
+    const c = g.contact(q.cid, s.id); if (!s.alive || g.sameSide(q.cid, s.id)) { c.level = c.solved = 0; c.heard = null; continue; }
+    const d = Math.hypot(s.x - q.x, s.y - v.y, s.z - q.z), r = g.passiveRange(v, s) * (T.hears ?? 1), blocked = () => g.terrain.lineBlocked(q.x, v.y, q.z, s.x, s.y, s.z);
     const sight = (-s.y < W.gun.awash ? SIGHT.lookout.hull : g.mastUp(s) ? SIGHT.lookout.mast : 0) * far, near = g.sureOf(s);
     if ((d < sight && !g.terrain.lineBlocked(q.x, 14, q.z, s.x, 12, s.z)) || d < Math.min(near, COVER.close) || (d < near && !blocked())) c.until = Math.max(c.until, g.time + 2.5);
     if (c.until > g.time) { c.level = 2; c.solved = 1; c.heard = { x: s.x, y: s.y, z: s.z, vx: Math.sin(s.hdg) * s.v, vz: -Math.cos(s.hdg) * s.v, at: g.time }; } else if (d < r) g.workOut(v, c, s, d, r, dt); else c.level = c.solved = 0;
@@ -59,8 +62,8 @@ function listen(g, q, dt) {
 const hint = (g, q, x, z) => { q.datum = { x, z, at: g.time }; };
 // A captain who pings tells the destroyer as well
 export function warHears(g, s) {
-  for (const q of warships(g)) {
-    const d = Math.hypot(q.x - s.x, q.z - s.z); if (d < PING.range * 1.8 && !g.terrain.lineBlocked(s.x, s.y, s.z, q.x, -5, q.z)) g.delayed.push({ at: g.time + d / PING.soundSpeed, viewer: q.cid, target: s.id, hold: 9 });
+  for (const q of g.traffic) {
+    if (!q.war || q.lost || g.sameSide(q.cid, s.id)) continue; const d = Math.hypot(q.x - s.x, q.z - s.z); if (d < PING.range * 1.8 && !g.terrain.lineBlocked(s.x, s.y, s.z, q.x, -5, q.z)) g.delayed.push({ at: g.time + d / PING.soundSpeed, viewer: q.cid, target: s.id, hold: 9 });
   }
 }
 function ping(g, q) {
@@ -75,15 +78,18 @@ function ping(g, q) {
 }
 
 // ---- where it goes ------------------------------------------------------------
+const LOOK = { from: 90, to: 620, step: 65, side: 60 };
+export const openWater = (g, q, a) => open(g, q, a);
 function open(g, q, a) {
-  for (let f = 90; f <= 620; f += 65) {
+  const T = build(q), L = T.look ?? LOOK, most = Math.min(L.to, WORLD.battleRadius * 0.62), low = -T.draught - T.room, more = Math.max(0, T.length - 190) / 2;
+  for (let f = L.from; f <= most; f += L.step) {
     const s = Math.sin(a), c = Math.cos(a), x = q.x + s * f, z = q.z - c * f; if (Math.hypot(x, z) > WORLD.battleRadius) return false;
-    for (const w of [-60, 0, 60]) if (g.terrain.heightAt(x + c * w, z + s * w) > -W.draught - W.room) return false;
-    for (const o of g.traffic) if (o !== q && o.kind === 'ship' && o.y > -20 && Math.hypot(o.x + Math.sin(o.hdg) * o.v * f / 9 - x, o.z - Math.cos(o.hdg) * o.v * f / 9 - z) < 190) return false;
+    for (const w of [-L.side, 0, L.side]) if (g.terrain.heightAt(x + c * w, z + s * w) > low) return false;
+    for (const o of g.traffic) if (o !== q && o.kind === 'ship' && o.y > -20 && Math.hypot(o.x + Math.sin(o.hdg) * o.v * f / 9 - x, o.z - Math.cos(o.hdg) * o.v * f / 9 - z) < 190 + more + Math.max(0, build(o).length - 190) / 2) return false;
   }
   return true;
 }
-function steerFor(g, q, a) {
+export function steerFor(g, q, a) {
   for (let k = 0; k < 24; k++) { const b = wrapAngle(a + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.26); if (open(g, q, b)) { q.course = b; return; } }
   let low = Infinity; // hemmed in: towards the deepest water
   for (let k = 0; k < 20; k++) { const b = (k / 20) * 6.283 - 3.1416, h = Math.max(...[100, 180, 260, 340].map((f) => g.terrain.heightAt(q.x + Math.sin(b) * f, q.z - Math.cos(b) * f))) + Math.abs(wrapAngle(b - q.hdg)) * 8; if (h < low) { low = h; q.course = b; } }
@@ -105,7 +111,7 @@ export function sailWarship(g, q, dt) {
   if ((q.lookIn -= dt) <= 0) { q.lookIn += 0.25; listen(g, q, 0.25); think(g, q); }
   turnShip(q, clamp(wrapAngle(q.course - q.hdg) * 2.2, -1, 1), dt);
   const shoal = [90, 150, 210].some((f) => g.terrain.heightAt(q.x + Math.sin(q.hdg) * f, q.z - Math.cos(q.hdg) * f) > -W.draught - 5); // backs its engines
-  const top = W.dash * Math.min(clamp(q.hull / 100 - 0.05, 0.15, 1), 0.3 + 0.7 * works(q, 'engines'), 0.6 + 0.2 * works(q, 'funnel1') + 0.2 * works(q, 'funnel2')), speed = shoal ? 0 : Math.min(top, q.dodge > 0 ? W.dash : q.hunting ? W.hunt : W.patrol);
+  const top = W.dash * Math.min(clamp(q.hull / 100 - 0.05, 0.15, 1), 0.3 + 0.7 * works(q, 'engines'), 0.6 + 0.2 * works(q, 'funnel1') + 0.2 * works(q, 'funnel2')), speed = shoal ? 0 : Math.min(top, q.dodge > 0 ? W.dash : q.hunting ? W.hunt : q.escorts && !q.escorts.lost ? q.keep ?? W.patrol : W.patrol);
   q.v += clamp(speed - q.v, -W.accel * (shoal ? 3 : 1) * dt, W.accel * dt); q.noise = W.noise[0] + W.noise[1] * q.v;
 }
 // The rudder, and how it leans in a turn
@@ -127,6 +133,9 @@ function think(g, q) {
     const d = Math.hypot(q.datum.x - q.x, q.datum.z - q.z), b = bearingTo(q.x, q.z, q.datum.x, q.datum.z), old = g.time - q.datum.at;
     steerFor(g, q, old > 12 && d < 420 ? q.hdg + 0.7 : b + (d > 1000 ? 0.3 : d > 520 ? 0.75 : 1.8)); // closes in at an angle, then circles, and searches in circles once it has lost it
     if ((q.pingIn -= 0.25) <= 0) { q.pingIn = between(g, W.ping.every); ping(g, q); }
+  } else if (q.escorts && !q.escorts.lost) { // back to its place beside the carrier
+    q.datum = null; q.prey = null; const p = stationOf(q.escorts, q.station), d = Math.hypot(p.x - q.x, p.z - q.z), k = clamp(d / 260, 0, 1), a = q.escorts.hdg, b = bearingTo(q.x, q.z, p.x, p.z);
+    q.keep = clamp(q.escorts.v + Math.cos(wrapAngle(b - q.hdg)) * d * 0.03, 2, W.dash); steerFor(g, q, a + wrapAngle(b - a) * k);
   } else {
     q.datum = null; q.prey = null;
     if (!q.goal || Math.hypot(q.goal.x - q.x, q.goal.z - q.z) < 350) { const a = g.random() * 6.283, d = Math.sqrt(g.random()) * (WORLD.battleRadius - 450); q.goal = { x: Math.sin(a) * d, z: Math.cos(a) * d }; }

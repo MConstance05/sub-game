@@ -11,6 +11,7 @@ function blend(a, b, t) {
   const o = { ...b };
   for (const k of ['x', 'y', 'z', 'v', 'vy', 'rud', 'age']) if (a[k] !== undefined && b[k] !== undefined) o[k] = mix(a[k], b[k], t);
   for (const k of ['h', 'p', 'r']) if (a[k] !== undefined && b[k] !== undefined) o[k] = mixAngle(a[k], b[k], t);
+  if (b.cvn && a.cvn) o.cvn = { ...b.cvn, el: b.cvn.el.map((v, i) => mix(a.cvn.el[i], v, t)) }; // the elevators of a carrier
   blendDoors(a, b, t, o);
   return o;
 }
@@ -25,7 +26,7 @@ function blendDoors(a, b, t, o) {
 }
 function blendList(a, b, key, t) {
   const before = new Map(a.map((e) => [e[key], e]));
-  return b.map((e) => { const p = before.get(e[key]); return p && e.l !== 1 && p.l !== 1 ? blend(p, e, t) : e; });
+  return b.map((e) => { const p = before.get(e[key]); return p && e.l !== 1 && p.l !== 1 && p.dk === e.dk ? blend(p, e, t) : e; });
 }
 
 export class Interpolator {

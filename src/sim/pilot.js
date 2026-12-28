@@ -82,14 +82,14 @@ function steer(g, q, p, dt) {
 // A ship whose masts and funnels it would fly into. It waits beside them, going along with the ship, while it climbs
 function inTheWay(g, q, x, z) {
   if (q.y > P.over - 4) return null;
-  return g.traffic.find((o) => { if (!afloat(o) || Math.hypot(o.x - x, o.z - z) > 130) return false; const T = build(o), l = inShip(o, { x, y: 0, z }), was = inShip(o, { x: q.x, y: 0, z: q.z }); return Math.abs(l.x) < T.beam / 2 + 7 && Math.abs(l.z) < T.length / 2 + 7 && Math.abs(l.z) + Math.abs(l.x) < Math.abs(was.z) + Math.abs(was.x); }) ?? null; // it can always back away
+  return g.traffic.find((o) => { if (!afloat(o) || Math.hypot(o.x - x, o.z - z) > Math.max(130, build(o).length / 2 + 40)) return false; const T = build(o), l = inShip(o, { x, y: 0, z }), was = inShip(o, { x: q.x, y: 0, z: q.z }); return Math.abs(l.x) < (T.wide ?? T.beam) / 2 + 7 && Math.abs(l.z) < T.length / 2 + 7 && Math.abs(l.z) + Math.abs(l.x) < Math.abs(was.z) + Math.abs(was.x); }) ?? null; // it can always back away
 }
 // How low it may go here: clear of the sea, of land under it and ahead of it, and of ships
 function lowest(g, q, p, x, z) {
   let top = 0; for (const t of [0, 0.8, 1.8, 3]) top = Math.max(top, g.terrain.heightAt(x + p.vx * t, z + p.vz * t));
   let low = top + P.floor;
   for (const o of g.traffic) {
-    if (!afloat(o) || Math.hypot(o.x - x, o.z - z) > 130) continue; const T = build(o), l = inShip(o, { x, y: 0, z }); if (Math.abs(l.x) < T.beam / 2 + 10 && Math.abs(l.z) < T.length / 2 + 10) low = Math.max(low, P.over);
+    if (!afloat(o) || Math.hypot(o.x - x, o.z - z) > Math.max(130, build(o).length / 2 + 40)) continue; const T = build(o), l = inShip(o, { x, y: 0, z }); if (Math.abs(l.x) < (T.wide ?? T.beam) / 2 + 10 && Math.abs(l.z) < T.length / 2 + 10) low = Math.max(low, T.over ?? P.over);
   }
   return low;
 }

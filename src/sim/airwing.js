@@ -1,0 +1,28 @@
+// The aircraft that belong to a carrier, and where each of them stands. This file only keeps the books: who has which spot, what is armed and what is lost.
+// flightdeck.js moves them about, and whoever commands the ship gives each one its job.
+import { SPOTS, PARKED, CATS } from './carrierplan.js';
+
+export const JOBS = ['guard', 'patrol', 'recon', 'hunt', 'strike', 'support', 'home'];
+// One entry for each aircraft. at: hangar, deck, air or lost. ready: 1 is armed, repaired and refuelled. job: { kind, x, z, r, target } where it flies.
+// craft: what flies in g.aircraft while it is away. An aircraft keeps its spot while it is up, so that no two come back to the same one
+export function newWing({ jets, helis }) {
+  const wing = [], free = SPOTS.map((s) => s.name);
+  const add = (kind, n) => { for (let i = 0; i < n; i++) { const s = SPOTS.find((o) => o.kind === kind && free.includes(o.name)); if (s) free.splice(free.indexOf(s.name), 1); wing.push({ n: wing.length, kind, at: s ? 'deck' : 'hangar', spot: s?.name ?? null, ready: 1, hp: 100, job: null, craft: null }); } };
+  add('jet', jets); add('heli', helis); return wing;
+}
+export const spotOf = (name) => SPOTS.find((s) => s.name === name) ?? null;
+// The spot of one that is lost, or that has gone below, is free for another
+export const freeSpot = (q, kind) => SPOTS.find((s) => s.kind === kind && !q.wing.some((w) => w.at !== 'lost' && w.spot === s.name) && !q.blocked.includes(s.name)) ?? null;
+export const lose = (w) => { w.at = 'lost'; w.spot = null; w.craft = null; w.job = null; };
+// Those that only stand there leave room for the ones that fly: behind the island for a large wing, and on the bow when the second catapult is wanted
+export function newParked(jets) {
+  const used = new Set(SPOTS.filter((s) => s.kind === 'jet').slice(0, jets).map((s) => s.name)); if (jets > 6) used.add('cat2');
+  return PARKED.map((p) => (used.has(p.not) ? -1 : 1)); // -1 not there, 0 wrecked, 1 whole
+}
+export const newDeck = () => ({ el: [0, 0, 0], jbd: CATS.map(() => 0), wires: 1, blocked: [] }); // elevators: 1 is down. jbd: the blast deflectors, 1 is up. blocked: spots with a wreck or a hole
+
+// What a player's game needs to draw it. sp: for each spot, '-' nobody stands there, 0 to 9 how far that aircraft is armed. pk: those that never fly
+export function carrierSeen(q) {
+  return { cl: 1, cvn: { el: q.el.map((v) => Math.round(v * 100) / 100), jb: [...q.jbd], wr: q.wires,
+    sp: SPOTS.map((s) => { const w = q.wing.find((o) => o.spot === s.name && o.at === 'deck' && !o.craft); return w ? Math.floor(w.ready * 9) : '-'; }).join(''), pk: q.parked.map((v) => (v < 0 ? '-' : v)).join('') } };
+}
