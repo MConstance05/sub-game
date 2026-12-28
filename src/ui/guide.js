@@ -141,8 +141,8 @@ export const GUIDE = {
       }],
       ['deep', 'Deep SLBM', {
         is: 'The same threat for those who hide in the deep.',
-        does: `It sinks to just above the sea floor before it goes off. The shock runs through the water and sinks submarines nearby. Where it breaks the surface, a wave damages ships within ${m(DEEPWAVE.near)}.`,
-        counter: `Come up to ${m(DEEPNUKE.calm[0])} or shallower, or get rock between you and it: that takes most of the shock. The deeper the sea there, the smaller the burst and the wave at the surface.`,
+        does: `It sinks before it goes off. The mouse wheel sets how deep while you pick its spot, from ${m(DEEPNUKE.highest)} down to just above the sea floor. The shock runs through the water and sinks submarines nearby. Where it breaks the surface, a wave damages ships within ${m(DEEPWAVE.near)}.`,
+        counter: `Come up to ${m(DEEPNUKE.calm[0])} or shallower, or get rock between you and it: that takes most of the shock. Set shallow, it spares nobody within ${m(DEEPNUKE.core)}. The deeper it goes off, the smaller the burst and the wave at the surface.`,
         facts: [['Sinks within', `about ${m(DEEPNUKE.core)}`], ['Harms within', m(DEEPNUKE.radius)], ['Needs a sea of', `${m(DEEPNUKE.shallowest)} or deeper`], ['You carry', DEEPNUKE.count]],
       }],
       ['rockets', 'Canister launcher', {
@@ -155,7 +155,7 @@ export const GUIDE = {
     ['Submarine: defence', [
       ['anti', 'Anti-missile missile', {
         is: 'Shoots down missiles before they reach you.',
-        does: `Use it against cruise missiles and Tomahawks, your own trouble or someone else's. Fire early: the chance is ${pc(ANTI.chance)} at best and falls to ${pc(ANTI.least)} as the missile gets close.`,
+        does: `Use it against cruise missiles and Tomahawks, your own trouble or someone else's. Fire early: the chance is ${pc(ANTI.chance)} at best and falls to ${pc(ANTI.least)} as the missile gets close. While you fly a jet or helicopter, your crew fires them for you.`,
         counter: `Fire several missiles at once, or hypersonic ones. It can't touch SLBMs or anything lower than ${m(ANTI.low)}. Using it shows its owner to enemies within ${m(ANTI.heard)} for ${ANTI.exposed} seconds.`,
         facts: [['Fire from', `${m(ANTI.depth)} or shallower`], ['Reach', m(ANTI.range)], ['You carry', ANTI.count]],
       }],
@@ -210,10 +210,10 @@ export const GUIDE = {
         facts: [['Reach', m(HELI.hellfire.range)], ['A hit takes', hull(HELI.hellfire.harm)], ['One helicopter has', HELI.hellfire.count]],
       }],
       ['doorgun', 'Door guns', {
-        is: 'How helicopters fight each other.',
-        does: `They open fire by themselves on an enemy helicopter within ${m(HELI.guns.range)}, and on a jet within ${m(JET.door.range)}.`,
-        counter: `Keep your aircraft out of reach. They do nothing to ships and submarines.`,
-        facts: [['Reach', m(HELI.guns.range)]],
+        is: 'How helicopters fight each other. You can fire them yourself.',
+        does: `They open fire by themselves on an enemy helicopter within ${m(HELI.guns.range)}, and on a jet within ${m(JET.door.range)}. While you fly the helicopter, Q puts you behind the one on your side. Aimed by hand it also hits mines just under the surface, buoys, and ships and submarines on the surface, though it can't sink them.`,
+        counter: `Keep your aircraft out of reach, or stay in front of the helicopter's nose, where neither gun can point. Under water you are safe.`,
+        facts: [['Reach by itself', m(HELI.guns.range)], ['Aimed by hand', m(HELI.manned.range)], ['Too hot after', `${HELI.manned.heat} seconds of fire`]],
       }],
       ['jetgun', 'Jet cannon', {
         is: 'For close fights in the air.',
