@@ -79,6 +79,12 @@ export const GUIDE = {
         counter: `Any explosion close to it destroys it, and then its owner has to come up to periscope depth to reach their aircraft. Your own cable breaks if you go too fast.`,
         facts: [['Works for', mins(BUOY.life)], ['Cable', m(BUOY.cable)], ['Your top speed with it', kn(BUOY.fastest)], ['Dragging it', kn(BUOY.drag)], ['You carry', BUOY.count]], carries: [],
       }],
+      ['fish', 'Fish', {
+        is: 'They live here too, and now and then some swim by.',
+        does: 'Schools of mackerel and jacks, a few tuna, sometimes a swordfish and very rarely a great white shark. They shy away from hulls, torpedoes and explosions.',
+        counter: 'Nothing. They make no sound, a ping does not show them, and they stop no weapon.',
+        facts: [], carries: [],
+      }],
       ['whale', 'Whales', {
         is: 'They live here, and they sound like something worth chasing.',
         does: 'They call for a while and then fall silent. Now and then one sends out a sonar pulse that shows where it is. They come up to breathe, and some throw themselves right out of the water.',
