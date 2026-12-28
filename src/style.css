@@ -147,7 +147,7 @@ canvas.fall, .look { position: absolute; right: 18px; bottom: calc(26px + min(27
 /* The submarine from above. --tall is what is left between the sonar and the top of the screen */
 #hud { --tall: min(530px, 100vh - 206px - min(270px, 30vh)); --deck: calc(var(--tall) * 0.298); }
 .deck { position: absolute; right: 18px; bottom: calc(138px + min(270px, 30vh)); color: var(--sea); }
-.deck .whole { display: none; height: var(--tall); width: var(--deck); overflow: visible; } .decked .deck .whole { display: block; } .deck .tiny { width: 30px; } .decked .deck .tiny { display: none; }
+.deck .whole { display: none; height: var(--tall); width: var(--deck); overflow: visible; } .decked .deck .whole { display: block; } .deck .shut { display: flex; align-items: center; gap: 7px; font-size: 15px; line-height: 20px; padding: 4px 9px 4px 6px; background: var(--panel); border-radius: 4px; white-space: nowrap; } .deck .shut svg { width: 14px; height: 27px; } .decked .deck .shut { display: none; }
 .deck .hull { fill: rgba(6, 22, 30, 0.5); stroke: rgba(127, 227, 196, 0.6); stroke-width: 1.1; } .deck .fine { fill: none; stroke: rgba(127, 227, 196, 0.28); stroke-width: 0.8; }
 .deck text { fill: var(--ink); font-size: 14px; font-weight: 600; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9)); } .deck .am { fill: var(--amber); } .deck .rd { fill: var(--red); }
 .deck .x { display: none; } .free .deck .x { display: block; } .deck .x path { stroke: var(--ink); stroke-width: 1.6; }
