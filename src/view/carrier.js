@@ -20,6 +20,7 @@ const FIXED = ['body', 'deck', 'fittings', 'details', 'crew', 'glass', 'lamps', 
 const TORN = Object.fromEntries(PIECES.map(([id, , , , , part]) => [id, part])), STILL = [1, 2, 10]; // the pieces that are marked in what stands still. The others are parts that move
 const WEAPONS = ['ciws1', 'ciws2', 'ciws3', 'ram1', 'ram2', 'essm1', 'essm2'], NEAR = 900, CLOSE = 420;
 export const HULL = { stem: 156.5, long: 317, draught: 11.9, flare: 0.62, half: (s) => (s < 116 ? 20.4 * (1 - (1 - Math.max(0, s) / 116) ** 1.85) : 20.4 * (1 - 0.37 * Math.min(1, Math.max(0, (s - 212.5) / 104)) ** 1.9)) }; // its waterline, for the sea round it (carriersea.js)
+const ALOFT = /^(radar_|flag)/; // what goes with the mast
 const UP = new THREE.Vector3(0, 1, 0), ON = new THREE.Vector3(1, 0, 0), OVER = new THREE.Vector3(0, 0, 1), q4 = new THREE.Quaternion(), m4 = new THREE.Matrix4(), NONE = new THREE.Matrix4().makeScale(1e-4, 1e-4, 1e-4);
 let kit = null;
 export const carrierReady = () => !!kit;
@@ -117,6 +118,7 @@ export function createCarrier() {
   // Moving parts keep the way they stand in the model, and turn from there
   const part = {}, set = (name, axis, a) => { const o = part[name]; o.quaternion.copy(o.userData.base).multiply(q4.setFromAxisAngle(axis, a)); };
   for (const [name, o] of Object.entries(k.parts)) { const c = o.clone(); c.userData = { base: o.quaternion.clone(), home: o.position.clone(), a: 0 }; part[name] = c; g.add(c); }
+  const loose = Object.keys(part).filter((n) => /^(cart_|fire_|forklift|crane|flag)/.test(n)); // vehicles and flags: parts that can move by themselves
   const lights = createLamps(k.points), top = createLamps(k.high); g.add(lights, top); // those on the mast go with it
   // The aircraft that never fly, each kind near and far in one go
   const herd = []; let state = null;
@@ -129,7 +131,7 @@ export function createCarrier() {
   dress();
   breakable(g, hits, {
     half, wide: k.wide, bentMat: k.bent,
-    holed(list) { for (const n of [...WEAPONS, 'jbd1', 'jbd2', 'jbd3', 'jbd4']) { const o = part[n], p = o.userData.home; if (list.some((h) => Math.hypot((p.x - h.x) * 0.55, p.y - h.y, (p.z - h.z) * 0.85) < h.w * 0.6)) { o.visible = false; o.userData.gone = true; } } }, // whatever stood where the hole is now has gone
+    holed(list) { for (const n of [...WEAPONS, 'jbd1', 'jbd2', 'jbd3', 'jbd4', ...loose]) { const o = part[n], p = o.userData.home; if (list.some((h) => Math.hypot((p.x - h.x) * 0.55, p.y - h.y, (p.z - h.z) * 0.85) < h.w * 0.6)) { o.visible = false; o.userData.gone = true; } } }, // whatever stood where the hole is now has gone
     moved(aft, cut) { cutAt = cut; u.aft = aft; for (const o of Object.values(part)) (o.userData.home.z > cut ? aft : u.fore).add(o); tail = herd.map((m) => { const c = new THREE.InstancedMesh(m.geometry, m.material, m.count); c.frustumCulled = false; c.userData = { ...m.userData, aft: true }; c.setColorAt(0, SOUND); aft.add(c); u.fore.add(m); return c; }); lights.visible = top.visible = false; dress(); },
   });
   // Those that never fly, handed over to deckslide.js when the ship goes down: from then on they are not drawn here
@@ -146,11 +148,11 @@ export function createCarrier() {
   u.wreck = (q, fell) => {
     holes.show(q); const now = q.tn ?? 0, fresh = torn === null ? 0 : now & ~torn, first = torn === null; torn = now;
     if (fresh || (first && now)) for (const [id, name] of Object.entries(TORN)) if ((now >> id) & 1) {
-      const still = STILL.includes(+id), o = still ? null : part[name], was = !o || !o.userData.gone; if (still) hits.uGone.value[id] = 1; else { o.visible = false; o.userData.gone = true; } if (+id === 1) for (const n of Object.keys(part)) if (/^radar_/.test(n)) { part[n].visible = false; part[n].userData.gone = true; }
+      const still = STILL.includes(+id), o = still ? null : part[name], was = !o || !o.userData.gone; if (still) hits.uGone.value[id] = 1; else { o.visible = false; o.userData.gone = true; } if (+id === 1) for (const n of Object.keys(part)) if (ALOFT.test(n)) { part[n].visible = false; part[n].userData.gone = true; }
       if (!((fresh >> id) & 1) || !was || !fell) continue;
       if (o) { const c = o.clone(); c.visible = true; c.traverse((m) => { if (m.isMesh) m.material = k.black; }); fell(+id, c, o.position.clone()); continue; }
       const g2 = new THREE.Group(), box = new THREE.Box3(), mine = damageUniforms(shared.uTime), s = shipMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide }, 'steel', mine); made.push(s);
-      for (const x of k.pieces[id]) g2.add(new THREE.Mesh(x, s)); if (+id === 1) for (const n of Object.keys(k.parts)) if (/^radar_/.test(n)) g2.add(k.parts[n].clone()); if (!g2.children.length) continue;
+      for (const x of k.pieces[id]) g2.add(new THREE.Mesh(x, s)); if (+id === 1) for (const n of Object.keys(k.parts)) if (ALOFT.test(n)) g2.add(k.parts[n].clone()); if (!g2.children.length) continue;
       box.setFromObject(g2); const mid = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()).length(); mine.uLit.value = 1; mine.uFires.value[0].set(mid.x, box.min.y, mid.z, size * 0.5); fell(+id, g2, mid); // scorched where it broke
     }
     const pt = q.pt ?? 'whole'; if (pt !== looks) { looks = pt; for (const [name, o] of Object.entries(part)) { const i = NAMES.indexOf(/^(screw|rudder)\d/.test(name) ? name.slice(0, -1) + 's' : /^jbd|^shuttle/.test(name) ? 'cat' + name.at(-1) : /^wire/.test(name) ? 'wires' : /^radar_/.test(name) ? 'radar' : name), h = i < 0 || !q.pt ? 9 : +q.pt[i]; o.userData.dead = h === 0; if (/^screw/.test(name)) continue; const m = h === 0 ? k.black : h < 5 ? k.sooty : k.plain; o.traverse((x) => { if (x.isMesh) x.material = x.geometry.attributes.uv ? k.board : m; }); } }
@@ -167,7 +169,7 @@ export function createCarrier() {
       c.jb.forEach((on, i) => { const o = part[`jbd${i + 1}`]; if (o.userData.dead) return; const was = o.userData.a; o.userData.a = reach(was, on ? 0.92 : 0, dt, 2); if (Math.abs(was - o.userData.a) > 1e-5 || !o.userData.laid) { o.userData.laid = true; set(o.name, OVER, -o.userData.a); } });
       if (c.pk !== state) { state = c.pk; dress(); }
     }
-    for (const n of ['wire1', 'wire2', 'wire3', 'shuttle1', 'shuttle2', 'shuttle3', 'shuttle4']) if (!part[n].userData.gone) part[n].visible = near;
+    for (const n of ['wire1', 'wire2', 'wire3', 'shuttle1', 'shuttle2', 'shuttle3', 'shuttle4', ...loose]) if (!part[n].userData.gone) part[n].visible = near;
     for (const m of [...herd, ...(tail ?? [])]) m.visible = far < 4200 && (m.userData.how === 'near') === far < CLOSE;
     const people = near && far < 700 && !q.lo && !(q.ht?.length > 1); for (const o of [u.fore, tail?.[0]?.parent]) if (o?.userData.small) { for (const m of o.userData.small) m.visible = near; o.userData.crew.visible = people; o.userData.stumps.visible = !!q.tn; o.userData.marks.visible = near && !!(q.bh || q.ht); }
     lights.visible = power.value > 0.5 && far < 3500 && !tail; top.visible = lights.visible && !hits.uGone.value[1];
