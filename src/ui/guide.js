@@ -141,8 +141,8 @@ export const GUIDE = {
       }],
       ['deep', 'Deep SLBM', {
         is: 'The same threat for those who hide in the deep.',
-        does: `It sinks to just above the sea floor before it goes off. The shock runs through the water and sinks submarines nearby. Where it breaks the surface, a wave damages ships within ${m(DEEPWAVE.near)}.`,
-        counter: `Come up to ${m(DEEPNUKE.calm[0])} or shallower, or get rock between you and it: that takes most of the shock. The deeper the sea there, the smaller the burst and the wave at the surface.`,
+        does: `It sinks before it goes off. The mouse wheel sets how deep while you pick its spot, from ${m(DEEPNUKE.highest)} down to just above the sea floor. The shock runs through the water and sinks submarines nearby. Where it breaks the surface, a wave damages ships within ${m(DEEPWAVE.near)}.`,
+        counter: `Come up to ${m(DEEPNUKE.calm[0])} or shallower, or get rock between you and it: that takes most of the shock. Set shallow, it spares nobody within ${m(DEEPNUKE.core)}. The deeper it goes off, the smaller the burst and the wave at the surface.`,
         facts: [['Sinks within', `about ${m(DEEPNUKE.core)}`], ['Harms within', m(DEEPNUKE.radius)], ['Needs a sea of', `${m(DEEPNUKE.shallowest)} or deeper`], ['You carry', DEEPNUKE.count]],
       }],
       ['rockets', 'Canister launcher', {

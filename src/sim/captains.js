@@ -242,7 +242,8 @@ function raid(g, s, me, gap, seen, chaser, dt) {
     if (q.big) { // now and then it is a ballistic one, and then only that. It aims at where the target is heading
       const t = (ICBM.prepare + ICBM.flight) * g.random(), a = g.random() * Math.PI * 2, off = Math.sqrt(g.random()) * N.scatter;
       const x = me.x + Math.sin(me.hdg) * me.v * t + Math.sin(a) * off, z = me.z - Math.cos(me.hdg) * me.v * t + Math.cos(a) * off;
-      g.fireIcbm(s, { x, z, deep: s.icbms <= 0 || (me.y < -110 && s.deeps > 0 && g.terrain.heightAt(x, z) < -DEEPNUKE.shallowest && Math.hypot(x - s.x, z - s.z) > DEEPNUKE.minRange) }); // the kind that reaches where the target is
+      const low = g.terrain.heightAt(x, z) < -200; // they leave the deep kind set to the sea floor, and only use it where that is deep
+      if (s.icbms > 0 || low) g.fireIcbm(s, { x, z, deep: s.icbms <= 0 || (me.y < -110 && s.deeps > 0 && low && Math.hypot(x - s.x, z - s.z) > DEEPNUKE.minRange) }); // the kind that reaches where the target is
       q.big = !!s.bay; q.left = Math.max(q.left, ICBM.prepare + 2);
     }
   }

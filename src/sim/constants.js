@@ -234,17 +234,23 @@ export const ICBM = {
   open: 7.5, stay: 3, shut: 5, // seconds the door takes to open, stays open after the launch, and takes to close
   exposed: 15, // the launch shows you to everyone for this long
 };
-// The other bay holds one that comes down, sinks and goes off just above the sea floor. It is the opposite of the first:
-// it catches those who hide in the deep, and its blast hardly reaches those near the surface.
+// The other bay holds one that comes down, sinks and goes off as deep as its captain set it: just above the sea floor, or higher up, to `highest` metres.
+// Deep down it is the opposite of the first: it catches those who hide in the deep, and hardly reaches those near the surface. Set shallow it spares nobody
+// close by and its burst and wave are at their biggest, but the deep is safer from it.
 export const DEEPNUKE = {
-  count: 1, spare: 14, shallowest: 200, sink: 72, minRange: 650, // metres kept above the sea floor, the least depth of sea it needs, and metres a second on the way down
+  count: 1, spare: 14, highest: 50, shallowest: 64, sink: 72, minRange: 650, // metres kept above the sea floor, the least depth it can be set to and the least depth of sea it needs, and metres a second on the way down
   damage: 140, core: 200, radius: 600, // full damage within `core` metres, which is the blast itself, then less, out to `radius`
   calm: [20, 90], top: 0.2, // from the deeper of these up to the shallower a boat takes less and less of it, down to this share
   shade: 0.35, // the share that reaches you with rock in between
 };
-export function deepDamage(distance, depth) {
+// How deep it goes off: as deep as it was set (`set`, in metres, or nothing for the sea floor), where the sea is `sea` metres deep
+export const deepestBurst = (sea) => Math.max(5, sea - DEEPNUKE.spare);
+export const burstAt = (set, sea) => { const most = deepestBurst(sea); return Number.isFinite(set) ? clamp(set, Math.min(DEEPNUKE.highest, most), most) : most; };
+// Near the surface a boat takes less of it, unless the blast is up there as well: `from` is how deep that was. Within `core` metres of a shallow one there is no shelter
+export const deepShelter = (distance, depth, from = Infinity) => { const N = DEEPNUKE; return Math.max(N.top + (1 - N.top) * clamp((depth - N.calm[0]) / (N.calm[1] - N.calm[0]), 0, 1), clamp((N.core - from) / (N.core - N.highest), 0, 1) * clamp(2 - distance / N.core, 0, 1)); };
+export function deepDamage(distance, depth, from) {
   const N = DEEPNUKE; if (distance >= N.radius) return 0;
-  return N.damage * Math.min(1, 1 - (distance - N.core) / (N.radius - N.core)) * (N.top + (1 - N.top) * clamp((depth - N.calm[0]) / (N.calm[1] - N.calm[0]), 0, 1));
+  return N.damage * Math.min(1, 1 - (distance - N.core) / (N.radius - N.core)) * deepShelter(distance, depth, from);
 }
 // The tidal wave that runs out from the blast. It rocks and carries boats near the surface but does not harm them.
 export const TIDE = { speed: 52, from: 30, reach: 2300, high: 24, width: 46, deep: 45, push: 26, roll: 0.55, damage: 25, near: 300 }; // `damage`: hull lost when it breaks over a boat on the surface, only within `near` metres
@@ -273,7 +279,7 @@ export const DEEPPACE = { fall: 1.8, climb: 2.3 };
 // Seconds from a deep blast until it breaks out at the surface: it falls in, and then what is left climbs. It follows PLUME, PUSH and
 // domeAt in deepnuke.js. y: height of the blast (negative). ground: height of the sea floor under it
 // A smaller blast than that of a deep SLBM, less than `depth` times its size below the sea, does not fall in: the hollow reaches the surface and it blows straight out, `after` seconds times the root of its size later
-export const VENT = { depth: 125, after: 0.35 };
+export const VENT = { depth: 125, after: 0.35 }, vents = (y, size = 1) => -y < VENT.depth * size;
 // How much of a blast under water still shows at the surface, by how deep it went off: all of it within `all` metres, then less and less, down to
 // `least` from `none` metres. The column, the dome, the wave and the harm they do all go by it. What it does under water does not
 export const MUFFLE = { all: 50, none: 400, least: 0.08, bend: 1.9 };
@@ -281,7 +287,7 @@ export const surfaceShare = (y) => { const M = MUFFLE; return M.least + (1 - M.l
 export const plumeLeft = (share) => 0.44 * (0.3 + 0.7 * share); // how much of its size the plume still has when it gets to the surface: from deep down it has mixed with the sea
 // size: as NUKETORP.size. A smaller one is the same thing, that much smaller and quicker
 export function surfacesAfter(y, ground, size = 1, share = surfaceShare(y)) {
-  if (size < 1 && -y < VENT.depth * size) return VENT.after * Math.sqrt(size);
+  if (vents(y, size)) return VENT.after * Math.sqrt(size);
   if (size !== 1) return surfacesAfter(y / size, ground / size, 1, share) * Math.sqrt(size);
   const ease = (a, b, x) => { const q = clamp((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); }, depth = -(y + 40 * ease(1.1, 0.35, (y - ground) / 200)), fallen = 6.25, push = 1.1; let up = 0;
   for (let i = 0; i < 400; i++) {

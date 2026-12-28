@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';
-import { DEEPNUKE, DEEPWAVE, ICBM, WARSHIP, deepDamage, surfacesAfter, surfaceShare, shipWaveDamage } from '../src/sim/constants.js';
+import { turnDepth } from '../src/ui/burstdepth.js';
+import { DEEPNUKE, DEEPWAVE, ICBM, WARSHIP, burstAt, deepShelter, deepDamage, surfacesAfter, surfaceShare, shipWaveDamage } from '../src/sim/constants.js';
 
 const sea = (deep) => ({ heightAt: () => -deep, lineBlocked: () => false });
 function duel({ deep = 420, at = 0, depth = 200, ground, ...more } = {}) {
@@ -9,12 +10,12 @@ function duel({ deep = 420, at = 0, depth = 200, ground, ...more } = {}) {
   Object.assign(a, { x: 0, z: 1500, y: -15, orderY: -15, v: 0, thr: 1 }); Object.assign(b, { x: at, z: -500, y: -depth, orderY: -depth, v: 0, thr: 1 });
   return { g, a, b, run(s, until) { const all = []; for (let i = 0; i < s * 30; i++) { b.x = at; b.z = -500; b.y = b.orderY = -depth; g.tick(1 / 30); for (const { ev } of g.takeEvents()) { all.push(ev); if (until?.(ev)) return all; } } return all; } };
 }
-const fire = (t) => { t.g.action('a', { a: 'icbm', deep: true, x: 0, z: -500 }); return t.run(ICBM.prepare + ICBM.flight + 12, (e) => e.e === 'boom'); };
+const fire = (t, burst) => { t.g.action('a', { a: 'icbm', deep: true, x: 0, z: -500, burst }); return t.run(ICBM.prepare + ICBM.flight + 12, (e) => e.e === 'boom'); };
 
 test('the second nuclear missile comes down, sinks and goes off just above the sea floor', () => {
   const t = duel({ at: 900 }), seen = fire(t), b = seen.at(-1); assert.equal(b.k, 'deep'); assert.ok(Math.abs(b.y + 420 - DEEPNUKE.spare) < 3); assert.ok(seen.some((e) => e.e === 'icbm' && !('dp' in e))); assert.ok(seen.some((e) => e.e === 'splash')); assert.equal(t.a.deeps, 0); assert.equal(t.a.icbms, 1);
   const s = duel({ at: 900, deep: 230, depth: 60 }); assert.ok(Math.abs(fire(s).at(-1).y + 230 - DEEPNUKE.spare) < 3);
-  const land = duel({ deep: 150, depth: 30 }); land.g.action('a', { a: 'icbm', deep: true, x: 0, z: -500 }); assert.equal(land.a.bay, null, 'too shallow for it');
+  const land = duel({ deep: 60, depth: 30 }); land.g.action('a', { a: 'icbm', deep: true, x: 0, z: -500 }); assert.equal(land.a.bay, null, 'too shallow for it');
 });
 test('it sinks those in the deep and hardly touches those near the surface, the opposite of the first', () => {
   const low = duel({ depth: 230 }); fire(low); low.run(1); assert.equal(low.b.alive, false);
@@ -49,4 +50,23 @@ test('every blast has its own number, and those whose clouds still stand are tol
   const t = duel({ at: 900 }), first = fire(t).at(-1); t.g.nuclear({ x: 40, y: 0, z: 900, owner: 'a' }, -400); const second = t.g.takeEvents().map((q) => q.ev).find((e) => e.k === 'nuclear'); assert.ok(first.n > 0 && second.n > first.n);
   const told = () => t.g.snapshotFor('b').nb; assert.deepEqual(told().map((q) => [q.i, q.d]), [[first.n, 1], [second.n, 0]]); assert.equal(told()[1].x, 40);
   t.g.time += ICBM.cloud + 1; assert.equal(told().length, 0);
+});
+test('its captain can set how deep it goes off, from 50 m down to the sea floor, and is told so', () => {
+  for (const [set, deep, want] of [[50, 420, 50], [180, 420, 180], [5, 420, 50], [-40, 420, 50], [900, 420, 406], [null, 420, 406], [undefined, 420, 406], ['60', 420, 406], [NaN, 420, 406], [200, 100, 86], [50, 64, 50]]) {
+    assert.equal(burstAt(set, deep), want); const t = duel({ at: 900, deep, depth: 30 }), seen = fire(t, set); assert.equal(-seen.at(-1).y, want, `${set} in ${deep}`);
+  }
+  const t = duel({ at: 900 }); t.g.action('a', { a: 'icbm', deep: true, x: 0, z: -500, burst: 120 }); assert.equal(t.g.snapshotFor('a').me.ip[7], 120); let told = [], soon = 99;
+  t.run(ICBM.prepare + ICBM.flight + 12, (e) => { const m = t.g.snapshotFor('a').ml.find((q) => q.dp); if (m) { told = m.to; soon = Math.min(soon, m.left); assert.ok(!t.g.snapshotFor('b').ml.some((q) => q.to || q.dp)); } return e.e === 'boom'; }); assert.deepEqual(told, [0, -500, 120]); assert.ok(soon < 25);
+  const quick = duel({ at: 900 }), slow = duel({ at: 900 }); fire(quick, 50); fire(slow); assert.ok(slow.g.time - quick.g.time > 4, 'it sinks for less long');
+});
+test('set shallow it spares nobody close to it, and the deep is safer', () => {
+  const top = duel({ depth: 12 }); fire(top, 50); top.run(0.1); assert.equal(top.b.alive, false); assert.ok(deepShelter(60, 12) < 0.25 && deepShelter(60, 12, 50) === 1);
+  const off = duel({ depth: 12, at: 420 }); fire(off, 50); off.run(0.1); assert.ok(off.b.hull > 80, String(off.b.hull)); // further off the surface still shelters
+  const under = [50, null].map((set) => { const t = duel({ depth: 300, at: 400 }); fire(t, set); t.run(0.1); return t.b.hull; }); assert.ok(under[0] > under[1] + 15, String(under));
+  for (const d of [100, 300, 500]) assert.equal(deepDamage(d, 12, 406), deepDamage(d, 12)); // on a deep floor nothing has changed
+});
+test('the wheel sets the depth in steps of ten metres and stops at both ends', () => {
+  let now = 0; const turn = (at, by, sea = 414, wait = 500) => turnDepth(at, by, sea, now += wait);
+  assert.equal(turn(null, -120), 390); assert.equal(turn(390, -120), 380); assert.equal(turn(380, 100), 390); assert.equal(turn(390, 100), null); assert.equal(turn(null, 100), null); assert.equal(turn(50, -100), 50); assert.equal(turn(60, -100), 50);
+  assert.equal(turn(200, -100, 414, 20), 180, 'a quick spin'); let at = 200; for (let i = 0; i < 10; i++) at = turn(at, 4); assert.equal(at, 210, 'a touchpad'); assert.equal(turn(300, -100, 150), 130, 'from what the sea allows there'); assert.equal(turn(null, -100, 40), null);
 });
