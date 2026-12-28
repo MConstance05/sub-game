@@ -9,10 +9,10 @@ import file from '../assets/fish.glb?url';
 
 const { sin, cos, min, max, hypot, tan } = Math;
 // wave: how far the tail swings, how much of that the head does, how much the swing gathers at the tail, and how many waves the body holds. root: of the fin at the side.
-// fins: how much those row with the beat, and how much they tilt against each other in a turn. The shark holds them out like wings; its jaw and gills move as it breathes
+// dye: the light from all round takes on the colour of the water, this many metres of it and more with depth and distance; a grey animal looks brown without it. fins: how much those row with the beat, and how much they tilt against each other in a turn. The shark holds them out like wings; its jaw and gills move as it breathes
 const SHAPE = {
   mackerel: { wave: [0.085, 0.16, 2.2, 6.2], root: [0.05, -0.002, -0.275] }, jack: { wave: [0.075, 0.12, 2.8, 5.6], root: [0.055, -0.022, -0.238] }, tuna: { wave: [0.07, 0.07, 4.2, 5.2], root: [0.086, -0.004, -0.215] },
-  swordfish: { wave: [0.07, 0.09, 3.6, 5.4], root: [0.04, -0.058, 0.014] }, shark: { wave: [0.082, 0.035, 2.9, 4.7], root: [0.074, -0.06, -0.135], fins: [0.02, 0.22] },
+  swordfish: { wave: [0.07, 0.09, 3.6, 5.4], root: [0.04, -0.058, 0.014] }, shark: { wave: [0.082, 0.035, 2.9, 4.7], root: [0.074, -0.06, -0.135], fins: [0.02, 0.22], dye: 2 },
 };
 const MOST_OF = [0.2, 0.7, 2], ROOM = 200, NEAR = 90, MIDDLE = 14; // how many of a kind at once, and how many dots long one is on the screen when its better models take over
 const BEND = /* glsl */ `
@@ -20,7 +20,7 @@ const BEND = /* glsl */ `
   // aSwim: where the beat of its tail is, how hard it swims, how much it curves to starboard, how far the fins at its side are open. aLook: brightness, and how much it curves upwards
   // aJaw: above 0 what hangs on the lower jaw, below 0 the flaps of the gills. Only the shark has it, for the others it is 0
   void bend(inout vec3 p, inout vec3 n) {
-    float breath = sin(aSwim.x * 0.5 + 1.0) * 0.5 + 0.5; p.y -= max(aJaw, 0.0) * max(0.0, -0.355 - p.z) * (0.045 * breath + 0.14 * max(0.0, aSwim.y - 0.95)); p.x += sign(p.x) * max(-aJaw, 0.0) * 0.0035 * breath;
+    float breath = sin(aSwim.x * 0.5 + 1.0) * 0.5 + 0.5; p.y -= max(aJaw, 0.0) * max(0.0, -0.355 - p.z) * (0.03 * breath + 0.14 * max(0.0, aSwim.y - 0.95)); p.x += sign(p.x) * max(-aJaw, 0.0) * 0.0035 * breath;
     float w = abs(aLimb), s = p.z + 0.5; vFin = aFin; vLook = aLook.xy;
     if (w > 0.001) {
       float e = sign(aLimb), k = min(w * 1.6, 1.0) * (1.0 - 0.3 * min(w * 1.6, 1.0)), a = e * (aSwim.w * 0.75 * k + uFins.x * w * sin(aSwim.x * 0.5)) - aSwim.z * uFins.y * w, b = e * (0.16 - aSwim.w * 0.35) * k; vec3 r = vec3(uRoot.x * e, uRoot.yz);
@@ -42,18 +42,18 @@ export async function loadFish() {
 }
 
 function skin(kind) {
-  const { paint } = kit[kind], mat = throughWater(new THREE.MeshStandardMaterial({ map: paint.map, normalMap: paint.normalMap, roughnessMap: paint.roughnessMap, metalnessMap: paint.metalnessMap, roughness: 1, metalness: 1 })), wet = mat.onBeforeCompile, own = { uWave: { value: new THREE.Vector4(...SHAPE[kind].wave) }, uRoot: { value: new THREE.Vector3(...SHAPE[kind].root) }, uFins: { value: new THREE.Vector2(...(SHAPE[kind].fins ?? [0.1, 0])) } };
+  const { paint } = kit[kind], mat = throughWater(new THREE.MeshStandardMaterial({ map: paint.map, normalMap: paint.normalMap, roughnessMap: paint.roughnessMap, metalnessMap: paint.metalnessMap, roughness: 1, metalness: 1 })), wet = mat.onBeforeCompile, own = { uWave: { value: new THREE.Vector4(...SHAPE[kind].wave) }, uRoot: { value: new THREE.Vector3(...SHAPE[kind].root) }, uFins: { value: new THREE.Vector2(...(SHAPE[kind].fins ?? [0.1, 0])) }, uDye: { value: SHAPE[kind].dye ?? 0 } };
   mat.onBeforeCompile = (s, r) => {
     wet(s, r); Object.assign(s.uniforms, own);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${BEND}`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal, laid = position; bend(laid, objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed = laid;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFin; varying vec2 vLook;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= vLook.x;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFin; varying vec2 vLook; uniform float uDye;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= vLook.x;')
       .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
         reflectedLight.directDiffuse *= texelRoughness.r; reflectedLight.directSpecular *= texelRoughness.r; reflectedLight.indirectDiffuse *= texelRoughness.r; reflectedLight.indirectSpecular *= texelRoughness.r; // no light finds its way into a mouth or a gill
         #if NUM_DIR_LIGHTS > 0
         { // a silver flank is a mirror for the water it faces: bright above, blue ahead, dark below, and a flash where it catches the sun. Less light comes from below. Light comes through a fin from behind
           float silver = metalnessFactor, low = transformDirectionByInverseViewMatrix(normal, viewMatrix).y; vec3 back = reflect(-normalize(vViewPosition), normal), day = directionalLights[0].color; float up = transformDirectionByInverseViewMatrix(back, viewMatrix).y, flash = pow(max(0.0, dot(back, directionalLights[0].direction)), 10.0);
           if (uUnder > 0.5) {
-            float dim = mix(0.34, 1.0, smoothstep(-0.75, 0.7, low)); reflectedLight.indirectDiffuse *= dim; reflectedLight.directDiffuse *= dim; reflectedLight.directSpecular *= mix(0.8, 0.22, silver); reflectedLight.indirectSpecular *= 1.0 - 0.8 * silver;
+            float dim = mix(0.34, 1.0, smoothstep(-0.75, 0.7, low)); reflectedLight.indirectDiffuse *= dim; if (uDye > 0.0) { vec3 dye = dyed(uDye + 0.3 * max(0.0, -vSeaPos.y) + 0.4 * length(vViewPosition)); reflectedLight.indirectDiffuse *= dye; reflectedLight.indirectSpecular *= dye; } reflectedLight.directDiffuse *= dim; reflectedLight.directSpecular *= mix(0.8, 0.22, silver); reflectedLight.indirectSpecular *= 1.0 - 0.8 * silver;
             vec3 water = mix(uFog * 0.45, uFog * 1.7 + day * vec3(0.03, 0.085, 0.11), smoothstep(-0.3, 0.95, up)) + day * vec3(0.5, 0.75, 0.8) * flash * 0.55; reflectedLight.indirectSpecular += water * silver * diffuseColor.rgb * 1.25;
           }
           reflectedLight.directDiffuse += diffuseColor.rgb * day * 0.16 * smoothstep(0.15, 0.5, vFin) * max(0.0, -dot(normal, directionalLights[0].direction));
