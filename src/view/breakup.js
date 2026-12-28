@@ -17,7 +17,7 @@ export function createBreakup(stage) {
   let wrecks = [];
   const tmp = new THREE.Vector3(), axis = new THREE.Vector3(), turn = new THREE.Quaternion();
 
-  function boat(w) { const o = createSubmarine(); o.userData.scars(w.e.sc); return o; }
+  function boat(w) { const o = createSubmarine(); o.userData.scars(w.e.sc); o.userData.dents(w.e.dt); return o; }
   // A piece turns about its own middle. (from, to) are places along the hull of the boat it came from.
   function piece(w, o, middle, motion, ends = []) {
     const g = new THREE.Group();
@@ -115,7 +115,7 @@ export function createBreakup(stage) {
     collision(w) {
       return [[0.01, () => {
         w.e.sc = [...(w.e.sc ?? []), [-42, 0.9, 6.5], [-42, -1.1, 6], [-38, 2.6, 5]].slice(-6);
-        const o = w.o; scene.remove(o); w.o = null; o.userData.scars(w.e.sc);
+        const o = w.o; scene.remove(o); w.o = null; o.userData.scars(w.e.sc); o.userData.dents(w.e.dt);
         piece(w, o, 0, { v: new THREE.Vector3(0, 0, -w.speed * 0.3), w: new THREE.Vector3(-0.1, 0, 0.05), sink: 9, burn: 0.3, size: 52, vents: true });
         burstAt(w, -44, 0.8);
       }], [2.2, () => vent(w.pieces[0], -20, 1)], [3.8, () => vent(w.pieces[0], 0, 0.8)]];
@@ -173,7 +173,7 @@ export function createBreakup(stage) {
   return {
     // e: where the boat was, its angles, its hits, and what sank it (k)
     start(e) {
-      const o = createSubmarine(); o.userData.scars(e.sc);
+      const o = createSubmarine(); o.userData.scars(e.sc); o.userData.dents(e.dt);
       const w = { e: { ...e }, o, t: 0, pieces: [], ahead: [], spare: [], loose: new Map(), speed: e.v ?? 4, z: e.sc?.at(-1)?.[0] ?? -4, at: new THREE.Vector3(e.x, e.y, e.z), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(e.p ?? 0, -(e.h ?? 0), -(e.r ?? 0), 'YXZ')) };
       o.position.copy(w.at); o.quaternion.copy(w.turn); scene.add(o);
       w.plan = (PLANS[e.k] ?? PLANS.flooding)(w);
