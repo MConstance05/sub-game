@@ -10,6 +10,7 @@ import { airModel } from './airmodels.js';
 import { DECK, STAND, STRIP, CATS, SPOTS, PARKED, stripAt } from '../sim/carrierplan.js';
 import { newTraffic, drive } from './decktraffic.js';
 import { newCrew, crewStep } from './deckcrew.js';
+import { cutWings, hingeTop, HINGE, UPRIGHT } from './wingfold.js';
 import { createPeople } from './deckpeople.js';
 import { clamp, wrapAngle } from '../sim/constants.js';
 
@@ -48,7 +49,7 @@ export function wheels(o, q, dt) {
 export function onShip(stage, o, q) {
   if (q.dk === undefined) shadeUnder(o, q, false);
   if (q.dk !== undefined) {
-    const ship = stage.objects.get('q' + q.dk); if (!ship || !q.on) return; const a = q.on; ship.updateMatrixWorld(); o.position.set(a.x, a.y, a.z).applyMatrix4(ship.matrixWorld); o.quaternion.copy(ship.quaternion).multiply(q1.setFromEuler(e1.set(a.p ?? 0, -a.h, -(a.r ?? 0)))); shadeUnder(o, q, true); return;
+    const ship = stage.objects.get('q' + q.dk); if (!ship || !q.on) return; const a = q.on; ship.updateMatrixWorld(); o.position.set(a.x, a.y, a.z).applyMatrix4(ship.matrixWorld); o.quaternion.copy(ship.quaternion).multiply(q1.setFromEuler(e1.set(a.p ?? 0, -a.h, -(a.r ?? 0)))); shadeUnder(o, q, true); if (q.stays) o.visible = false; return;
   }
   for (const s of stage.carriers ?? []) {
     const d = Math.hypot(q.x - s.q.x, q.z - s.q.z); if (d > 520 || q.y > 150) continue; const near = ease(clamp((520 - d) / 300, 0, 1)) * ease(clamp((150 - q.y) / 90, 0, 1)); if (near <= 0) continue;
@@ -80,8 +81,17 @@ function distant(kind) {
 // Burnt out, it lies on its belly, black
 const charred = new Map(); // its own paint shows faintly through the soot
 function sooty(m) { if (m.transparent || !m.map || !m.isMeshStandardMaterial) return kit.burnt; if (!charred.has(m)) { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.color.multiplyScalar(m.envMapIntensity === undefined || m.metalnessMap ? 0.05 : 0.13); c.color.g *= 0.92; c.color.b *= 0.82; c.metalness = 0; c.roughness = 1; c.envMapIntensity = 0.25; charred.set(m, c); } return charred.get(m); }
-function wreckOf(kind) { const g = make(kind); for (const m of g.children) m.material = sooty(m.material); const d = shadow(kind); g.add(d); d.scale.set(1.5, 1, 1.35); g.userData.sunk = kind === 'jet' ? 0.85 : 0.5; return g; }
-const make = (kind) => { const g = new THREE.Group(), l = standing(kind) ?? []; for (const [geo, mat] of l) { const m = new THREE.Mesh(geo, mat); if (mat.transparent) m.renderOrder = 5.5; g.add(m); } return g; };
+function wreckOf(kind) { const g = make(kind); g.traverse((m) => { if (m.isMesh) m.material = sooty(m.material); }); g.userData.fold?.(1); const d = shadow(kind); g.add(d); d.scale.set(1.5, 1, 1.35); g.userData.sunk = kind === 'jet' ? 0.85 : 0.5; return g; }
+const parted = {}; // the jet in three: its body, and each outer wing
+function parts(kind) {
+  if (parted[kind]) return parted[kind]; const l = standing(kind); if (!l) return { body: [], left: [], right: [], top: 0 }; if (kind !== 'jet') return (parted[kind] = { body: l, left: [], right: [], top: 0 });
+  const top = hingeTop(l), p = { body: [], left: [], right: [], top }; for (const [geo, mat] of l) { const c = cutWings(geo, top); for (const k of ['body', 'left', 'right']) if (c[k]) p[k].push([c[k], mat]); } return (parted[kind] = p);
+}
+const make = (kind) => {
+  const g = new THREE.Group(), p = parts(kind), put = (to, l) => { for (const [geo, mat] of l) { const m = new THREE.Mesh(geo, mat); if (mat.transparent) m.renderOrder = 5.5; to.add(m); } }; put(g, p.body);
+  if (p.left.length) { const w = [-1, 1].map((s) => { const o = new THREE.Group(); o.position.set(s * HINGE, p.top, 0); put(o, s < 0 ? p.left : p.right); g.add(o); return o; }); g.userData.wings = w; g.userData.fold = (k) => { g.userData.folded = k; const a = ease(clamp(k, 0, 1)) * UPRIGHT; w[0].rotation.z = -a; w[1].rotation.z = a; if (g.userData.dark) g.userData.dark.scale.x = 1 - 0.34 * ease(clamp(k, 0, 1)); }; g.userData.fold(0); }
+  return g;
+};
 
 // The dark patch under an aircraft, without which it seems to float: its outline from above, blurred. `size` metres of deck across the picture
 const SIZE = 26, shade = {};
@@ -103,14 +113,14 @@ function shadeUnder(o, q, on) {
 // ---- one ship ---------------------------------------------------------------------------------------
 const YARD = [[15.7, 81, Math.PI], [15.7, 86.5, Math.PI], [15.7, 92, Math.PI]]; // where the tugs wait, along the wall of the island
 function crew(o) { // everything here that belongs to one ship and lives as long as it does
-  const g = new THREE.Group(), spots = SPOTS.map((s) => { const m = make(s.kind); m.position.set(s.x, DECK + STAND[s.kind], s.z); m.rotation.y = -s.h; m.visible = false; const d = shadow(s.kind); d.position.y = -STAND[s.kind] + 0.05; m.add(d); const f = new THREE.Group(); for (const [geo, mat] of distant(s.kind)) f.add(new THREE.Mesh(geo, mat)); f.visible = false; m.userData.far = f; m.add(f); g.add(m); return m; }), wrecks = SPOTS.map(() => null);
+  const g = new THREE.Group(), spots = SPOTS.map((s) => { const m = make(s.kind); m.position.set(s.x, DECK + STAND[s.kind], s.z); m.rotation.y = -s.h; m.visible = false; const d = shadow(s.kind); d.position.y = -STAND[s.kind] + 0.05; m.add(d); m.userData.dark = d; m.userData.fold?.(1); const f = new THREE.Group(); for (const [geo, mat] of distant(s.kind)) f.add(new THREE.Mesh(geo, mat)); f.visible = false; m.userData.far = f; m.add(f); g.add(m); return m; }), wrecks = SPOTS.map(() => null);
   const tugs = YARD.map(([x, z, h]) => { const m = copy(kit.tug); m.rotation.order = 'YXZ'; g.add(m); return { o: m, x, z, h, v: 0, busy: null }; });
   const ropes = [0, 1].map(() => { const m = new THREE.Mesh(kit.line, kit.rope); m.visible = false; g.add(m); return m; });
   const cats = CATS.map((c) => ({ c, s: 0, going: false, steam: 0 })), across = [Math.cos(STRIP.hdg), Math.sin(STRIP.hdg)];
   const wires = STRIP.wires.map((s) => { const [x, z] = stripAt(s); return { a: [x - across[0] * 14.2, z - across[1] * 14.2], b: [x + across[0] * 14.2, z + across[1] * 14.2], mid: [x, z], pull: null }; });
   const traffic = newTraffic(); for (const c of traffic.carts) { c.o = copy(kit.tug); c.o.rotation.order = 'YXZ'; g.add(c.o); } for (const m of [...tugs, ...traffic.carts]) m.o.add(tugShade());
   const team = newCrew(), people = createPeople(team.list.length); g.add(people);
-  o.add(g); return { g, traffic, team, people, wrecks, spots, tugs, ropes, cats, wires, sp: '' };
+  o.add(g); return { fresh: true, g, traffic, team, people, wrecks, spots, tugs, ropes, cats, wires, sp: '' };
 }
 const span = (m, x, y, z, X_, Y_, Z_) => { v1.set(X_ - x, Y_ - y, Z_ - z); m.position.set(x, y, z); m.scale.set(1, 1, v1.length()); m.quaternion.setFromUnitVectors(Z, v1.normalize()); };
 // Turns a place on the ship into one in the world
@@ -124,8 +134,14 @@ export function drawDecks(stage, state, dt) {
   for (const { q, o } of stage.carriers) {
     const far = stage.camera.position.distanceTo(o.position), u = o.userData; if (far > 4200) { if (u.deck) u.deck.g.visible = false; continue; } if (!u.deck) { if (!(kit ?? build())) return; u.deck = crew(o); }
     const D = u.deck, gone = !!q.lo || q.br !== undefined, on = (state.ac ?? []).filter((a) => a.dk === q.i); D.g.visible = !gone; if (gone) continue;
-    if (q.cvn.sp !== D.sp) { D.sp = q.cvn.sp; D.spots.forEach((m, i) => { m.visible = /\d/.test(D.sp[i] ?? '-'); const s = SPOTS[i], w = D.wrecks[i]; if (D.sp[i] === 'x' && !w) { const b = (D.wrecks[i] = wreckOf(s.kind)); b.position.set(s.x, DECK + STAND[s.kind] - b.userData.sunk, s.z); b.rotation.set(0.03, -s.h + 0.1, 0.07, 'YXZ'); const d = b.children.at(-1); d.rotation.set(-0.03, 0, -0.07); d.position.y = b.userData.sunk - STAND[s.kind] + 0.07; D.g.add(b); } else if (w) w.visible = D.sp[i] === 'x'; }); }
-    for (const m of D.spots) if (m.visible) for (const c of m.children) c.visible = c === m.userData.far ? far >= FAR : far < 700 || (far < FAR && c === m.children[0]);
+    if (q.cvn.sp !== D.sp) { D.sp = q.cvn.sp; D.spots.forEach((m, i) => { if (!m.userData.fold) m.visible = /\d/.test(D.sp[i] ?? '-'); const s = SPOTS[i], w = D.wrecks[i]; if (D.sp[i] === 'x' && !w) { const b = (D.wrecks[i] = wreckOf(s.kind)); b.position.set(s.x, DECK + STAND[s.kind] - b.userData.sunk, s.z); b.rotation.set(0.03, -s.h + 0.1, 0.07, 'YXZ'); const d = b.children.at(-1); d.rotation.set(-0.03, 0, -0.07); d.position.y = b.userData.sunk - STAND[s.kind] + 0.07; D.g.add(b); } else if (w) w.visible = D.sp[i] === 'x'; }); }
+    D.spots.forEach((m, i) => {
+      const s = SPOTS[i], here = /\d/.test(D.sp[i] ?? '-'), u = m.userData; if (u.fold) { // wings up while it stands, and down before it leaves. Until they are, this one is drawn and not the one with running engines
+        const a = here ? null : on.find((e) => e.ak === 2 && !e.tg && !e.ct && e.v < 0.05 && Math.hypot(e.on.x - s.x, e.on.z - s.z) < 0.3), was = u.folded, want = here ? 1 : a ? 1 - clamp((a.th / 0.35 - 0.08) / 0.7, 0, 1) : 0;
+        if (m.visible || a) u.fold(was + clamp(want - was, -dt / 2.6, dt / 5)); else u.fold(0); if (a && (want > 0 || u.folded > 0.01) && (m.visible || want > 0.5)) { a.stays = true; if (!m.visible) u.fold(want); } m.visible = here || !!a?.stays; if (D.fresh && here) u.fold(1);
+      }
+      if (m.visible) for (const c of m.children) c.visible = c === u.far ? far >= FAR : far < 700 || (far < FAR && (c === m.children[0] || !!u.wings?.includes(c)));
+    }); D.fresh = false;
     const speed = [Math.sin(q.h) * q.v, -Math.cos(q.h) * q.v]; catapults(stage, o, D, q, on, dt, far, speed); arrest(o, D, on, dt); tractors(stage, o, D, on, dt, far); carts(D, q, on, state, dt, far); if (D.people.visible && u.fore?.userData.crew) u.fore.userData.crew.visible = false;
     if (far < 1500) for (const a of on) if (a.ak === 2) blast(stage, o, a, dt, speed, q);
   }
