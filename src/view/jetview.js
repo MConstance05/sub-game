@@ -8,12 +8,14 @@ import { glows } from './glow.js';
 import file from '../assets/jet.glb?url';
 
 let model = null, noise = null;
+const LAMP_OUT = { redl: -0.32, grnl: 0.32 }; // metres
 const clamp = THREE.MathUtils.clamp, X = new THREE.Vector3(1, 0, 0), Q = new THREE.Quaternion();
 export async function loadJet(url = file) {
   const { scene } = await new GLTFLoader().loadAsync(url); model = scene.getObjectByName('jet') ?? scene;
   model.traverse((o) => { if (o.isMesh) for (const k of ['map', 'roughnessMap']) if (o.material[k]) o.material[k].anisotropy = k === 'map' ? 16 : 4; });
   // Where every point is while nothing has moved. The paint, the heat and the holes go by that, so that they stay on a part when it turns
   model.updateMatrixWorld(true); const M = new THREE.Matrix4(), v = new THREE.Vector3(), out = model.matrixWorld.clone().invert();
+  model.traverse((o) => { if (o.isMesh && LAMP_OUT[o.material.name]) o.geometry.translate(LAMP_OUT[o.material.name], 0, 0); }); // the glass sits on the very tip, where the light is
   model.traverse((o) => { if (!o.isMesh) return; M.multiplyMatrices(out, o.matrixWorld); const p = o.geometry.attributes.position, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(M).toArray(a, i * 3); o.geometry.setAttribute('aIn', new THREE.BufferAttribute(a, 3)); });
   return model;
 }

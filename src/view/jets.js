@@ -17,9 +17,11 @@ const ramp = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t *
 export const loadJets = () => loadJet();
 
 let jetLamps = null;
+// Its lights sit where their glass is, a little outside the wing tips so that they show from above and below, and at the tail
+const lampsOf = (view) => { const at = (n, out) => { const p = view.point[n].position; return [p.x + out, p.y, p.z]; }; return { left: at('tipL', -0.05), right: at('tipR', 0.05), tail: tipsOfModel(view.g).tail }; };
 function create() {
   if (!jetReady()) { const g = new THREE.Group(); g.rotation.order = 'YXZ'; return g; }
-  const view = jetView(hangJetArm), { g } = view; g.userData.view = view; g.userData.dispose = view.dispose; g.userData.tips = [{}, {}]; g.add((g.userData.lamps = createLamps((jetLamps ??= flyingLamps(tipsOfModel(g), [0, 1.25, 1.5], [0, -1.1, 0.5], -1.4))))); return g;
+  const view = jetView(hangJetArm), { g } = view; g.userData.view = view; g.userData.dispose = view.dispose; g.userData.tips = [{}, {}]; g.add((g.userData.lamps = createLamps((jetLamps ??= flyingLamps(lampsOf(view), [0, 1.25, 1.5], [0, -1.1, 0.5], -1.4))))); return g;
 }
 // One with everything showing, for the warm-up
 export function jetsWarm() {
