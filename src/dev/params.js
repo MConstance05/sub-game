@@ -1,6 +1,6 @@
 // Everything the viewer can be told, as words in its address: #inspect?model=destroyer&view=stern&mode=clay. The panel writes the same words,
 // so what is on the screen can always be copied, repeated and photographed. No page and no three.js here.
-export const LIGHTS = ['studio', 'day', 'sunrise', 'sunset', 'dusk', 'night', 'overcast'];
+export const LIGHTS = ['studio', 'rake', 'day', 'sunrise', 'sunset', 'dusk', 'night', 'overcast'];
 export const MODES = ['normal', 'clay', 'form', 'wire', 'edges', 'silhouette', 'normals', 'faces', 'uv', 'colour', 'roughness', 'metalness', 'relief', 'ao', 'glow'];
 const N = (d, about) => ({ d, about, read: (v) => { const n = Number(v); if (v === '' || !Number.isFinite(n)) throw new Error('wants a number'); return n; }, write: (v) => String(Math.round(v * 1e4) / 1e4) });
 const W = (d, about, of) => ({ d, about, of, read: (v) => { if (of && !of.includes(v)) throw new Error(`is one of ${of.join(' ')}`); return v; }, write: String });
@@ -15,7 +15,7 @@ export const PARAMS = {
   view: W('bow34', 'a named view of presets.js, or az:el'), az: N(null, 'degrees round from the bow, 90 is starboard'), el: N(null, 'degrees up'), zoom: N(1, 'distance: 0.5 is twice as near'),
   at: L([4], 'x,y,z,r: look at this place on the model and r metres round it'), dist: N(null, 'metres from the model, whatever its size'), cam: L([6, 7], 'x,y,z,tx,ty,tz(,roll): the camera exactly, in metres of the model'), box: L([6], 'x,y,z,a,b,c: the middle and half the size to frame, to keep it the same between two versions'),
   fov: N(30, 'field of view, degrees. The game has 58'), ortho: B(false, 'no perspective (plain scene only)'), turn: N(0, 'turns by itself, degrees a second'),
-  scene: W('plain', 'plain: by itself on a flat background. sea: in the game world', ['plain', 'sea']), light: W('studio', 'which light', LIGHTS), sun: L([2], 'az,el: where the light comes from'), key: N(1, 'strength of the main light'), fill: N(1, 'strength of the light from all round'), exposure: N(1, 'brightness of the picture'),
+  scene: W('plain', 'plain: by itself on a flat background. sea: in the game world', ['plain', 'sea']), light: W('studio', 'which light. rake: strong and from the side, which shows every bump and flat spot of a shape', LIGHTS), sun: L([2], 'az,el: where the light comes from'), key: N(1, 'strength of the main light'), fill: N(1, 'strength of the light from all round'), exposure: N(1, 'brightness of the picture'),
   bg: W('868b8f', 'background of the plain scene, as a web colour'), ground: B(false, 'a floor with a shadow and squares, in the plain scene'), depth: N(null, 'metres under water, or minus the height above it'),
   mode: W('normal', 'what is drawn', MODES), joints: B(false, 'skeleton, joints and pivots'), points: B(false, 'places where things are fixed or come out'), lod: N(null, 'level of detail, 0 is the finest. Left out: as the game picks it for the distance'), hide: W('', 'names of parts to hide, with commas between'),
   t: N(1, 'the second at which it is caught'), play: B(false, 'runs on from there'), speed: N(1, 'of the animation'), loop: N(0, 'starts again after this many seconds, 0 never'),

@@ -37,7 +37,7 @@ look.mjs --models                 what the viewer has: ids, states, settings and
 Every run writes the single pictures, sheet.jpg and stats.json. Look at the sheet first, then at the single pictures.`;
 
 const args = process.argv.slice(2), opt = {}, rest = [], FLAGS = new Set(['plain', 'list', 'help', 'models', 'json']);
-for (let i = 0; i < args.length; i++) { if (!args[i].startsWith('--')) { rest.push(args[i]); continue; } const k = args[i].slice(2); opt[k] = FLAGS.has(k) ? true : args[++i]; }
+for (let i = 0; i < args.length; i++) { if (!args[i].startsWith('--')) { rest.push(args[i]); continue; } const [k, ...v] = args[i].slice(2).split('='); opt[k] = v.length ? v.join('=') : FLAGS.has(k) ? true : args[++i]; }
 const fail = (m) => { console.error(m); process.exit(1); };
 if (opt.model || opt.models) { const { inspect } = await import('./inspect.mjs'); await inspect(opt, { fail }); process.exit(process.exitCode ?? 0); }
 if (opt.help || (!rest.length && !opt.list && !opt.fight)) { console.log(HELP); process.exit(0); }

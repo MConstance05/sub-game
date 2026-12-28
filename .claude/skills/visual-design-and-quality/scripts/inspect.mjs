@@ -13,6 +13,7 @@ look.mjs --model all              one picture of every model there is; with --be
 look.mjs --models                 every model with its states, settings and views (--json for a program)
 
   --shots <set>       review   all views for its kind and its own parts (default)
+                      shape    clay in slanting light, before any skin or paint: for judging form
                       parts, tech (clay, wireframe, normals, UV ...), quick (4 views), turn (12 round it),
                       states   one picture of everything it can be doing
                       or names and az:el pairs with commas between: face,tail,120:15
@@ -22,8 +23,10 @@ look.mjs --models                 every model with its states, settings and view
                       Same camera, light and moment. The sheet shows before, after and what changed
   --from <folder>     take the model from this worktree instead of this one. Nothing is written there
   --photo <list>      reference pictures from this computer, put on the sheet for comparison. name=file ties one to a view: left=C:/ref/side.jpg
+                      With --before: photograph, original and improved side by side on compare.jpg
   --match <file>      a photograph to stand exactly like: JSON { "photo": file, "pairs": [{ "model": [x,y,z], "photo": [u,v] }, ...], "fov": 30 }
-                      u and v from 0 to 1 from the top left corner. Gives photo, model, both on top of each other, and how far off each place is
+                      u and v from 0 to 1 from the top left corner. Gives photo, model, the outline of the model on the photo, both on top of each other,
+                      and how far off each place is. With --before also the original, from the same place
   --pick <u,v;...>    names the part, the material and the place on the model at these places of the first view
   --frames <n> --step <s>   a strip of n pictures of every view. --film <s>: also film.mp4 of the first view, that many seconds
   --size <WxH>        default 1600x900.  --out <dir>  default <temp>/visual/<id>
@@ -49,6 +52,8 @@ export async function open(browser, from, problems, size) {
   return { page, close: async () => { await page.close().catch(() => {}); await server.close(); } };
 }
 
+const earlier = (v) => (fs.existsSync(path.join(v, 'index.html')) ? path.resolve(v) : unpack(v, WORK)); // a worktree, or a version from git
+
 export async function inspect(opt) {
   if (opt.model === 'help' || opt.model === true) { console.log(HELP); return; } const began = Date.now(), params = await import(pathToFileURL(path.join(ROOT, 'src/dev/params.js')).href);
   if (opt.params === 'help') { for (const [k, p] of Object.entries(params.PARAMS)) console.log(`${k.padEnd(10)}${p.about}${p.of ? `: ${p.of.join(' ')}` : ''}`); return; }
@@ -63,10 +68,10 @@ export async function inspect(opt) {
     const shotId = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     const take = async (d, o, again = null, dt = 0) => { const r = await d.page.evaluate(([o, more, dt, width, height]) => { let w = []; if (dt) inspect.step(dt); else w = inspect.apply({ ...o, ...more }); return { ...inspect.capture({ width, height, type: 'image/jpeg' }), w }; }, [o, again, dt, width, height]); for (const w of r.w) if (!said.has(w)) { said.add(w); console.log(`Note: ${w}`); } return r; };
     await now.page.evaluate((o) => inspect.apply(o), base); const stats = { model: what.id, size: [width, height], params: opt.params ?? '', pictures: {} };
-    if (opt.pick) { const p = opt.pick.split(';').map((q) => q.split(',').map(Number)); const first = (await now.page.evaluate((s) => inspect.shots(s), opt.shots ?? 'quick'))[0]; await now.page.evaluate((o) => inspect.apply(o), { ...base, ...(opt.shots ? { view: first.name } : {}), ...first.with, set: { ...base.set, ...first.with?.set } }); for (const [x, y] of p) console.log(`${x},${y}: ${JSON.stringify(await now.page.evaluate(([x, y]) => inspect.pick(x, y), [x, y]))}`); return; }
-    if (opt.match) return await match(now, opt, base, OUT, save, height, browser);
+    if (opt.pick) { const p = opt.pick.split(';').map((q) => q.split(',').map(Number)); const first = (await now.page.evaluate((s) => inspect.shots(s), opt.shots ?? 'quick'))[0]; await now.page.evaluate((o) => inspect.apply(o), { ...base, ...(opt.shots ? (first.at || first.spot || first.joint ? { view: first.name } : { az: first.az, el: first.el }) : {}), ...first.with, set: { ...base.set, ...first.with?.set } }); for (const [x, y] of p) console.log(`${x},${y}: ${JSON.stringify(await now.page.evaluate(([x, y]) => inspect.pick(x, y), [x, y]))}`); return; }
+    if (opt.match) return await match(now, opt.before ? await door(earlier(opt.before)) : null, opt, base, OUT, save, height, browser);
 
-    const shots = every ? list.filter((e) => !opt.shots || opt.shots === 'review' || opt.shots.split(',').includes(e.cat)).map((e) => ({ name: e.id, az: 42, el: 14, with: { model: e.id } })) : opt.shots === 'states' ? what.states.map((q, i) => ({ name: q || `state ${i}`, az: 42, el: 14, with: { state: q || String(i) } })) : await now.page.evaluate((s) => inspect.shots(s), opt.shots ?? 'review'), rows = [], n = Number(opt.frames ?? 1), dt = Number(opt.step ?? 0.1), then = opt.before ? await door(fs.existsSync(path.join(opt.before, 'index.html')) ? path.resolve(opt.before) : unpack(opt.before, WORK)) : null;
+    const shots = every ? list.filter((e) => !opt.shots || opt.shots === 'review' || opt.shots.split(',').includes(e.cat)).map((e) => ({ name: e.id, az: 42, el: 14, with: { model: e.id } })) : opt.shots === 'states' ? what.states.map((q, i) => ({ name: q || `state ${i}`, az: 42, el: 14, with: { state: q || String(i) } })) : await now.page.evaluate((s) => inspect.shots(s), opt.shots ?? 'review'), rows = [], n = Number(opt.frames ?? 1), dt = Number(opt.step ?? 0.1), then = opt.before ? await door(earlier(opt.before)) : null;
     const photos = (opt.photo ?? '').split(',').filter(Boolean).map((q) => { const i = q.indexOf('='); return i > 0 ? { view: shotId(q.slice(0, i)), file: q.slice(i + 1) } : { view: null, file: q }; }); for (const q of photos) q.url = dataOf(q.file);
     for (const s of shots) {
       const o = { ...base, ...(s.az !== undefined && !s.at && !s.spot && !s.joint ? { az: s.az, el: s.el } : { view: s.name }), ...s.with, set: { ...base.set, ...s.with?.set } }, id = shotId(s.name);
@@ -82,6 +87,8 @@ export async function inspect(opt) {
     for (const r of rows) if (then) { cells.push([`before  ${r.name}`, r.before], [`after  ${r.name}`, r.after], [`changed  ${r.name}`, r.after, r.before]); } else if (cols === 2 && rows.some((q) => q.photo)) cells.push([`photograph  ${r.name}`, r.photo ?? null], [r.name, r.after]); else cells.push([r.name, r.after]);
     for (const q of loose) cells.unshift([`reference  ${path.basename(q.file)}`, q.url]); const each = cols * 4, names = []; let changed = {};
     for (let i = 0; i < cells.length; i += each) { const r = await sheet.evaluate(lay, [cells.slice(i, i + each), cols, height / width]), f = cells.length > each ? `sheet-${1 + i / each}.jpg` : 'sheet.jpg'; save(f, r.url); names.push(f); Object.assign(changed, r.changed); }
+    const tied = rows.filter((r) => r.photo); if (then && tied.length) { // reality first, so that the new one is held against it and not only against the old one
+      const r = await sheet.evaluate(lay, [tied.flatMap((r) => [[`photograph  ${r.name}`, r.photo], [`original  ${r.name}`, r.before], [`improved  ${r.name}`, r.after]]), 3, height / width]); save('compare.jpg', r.url); names.unshift('compare.jpg'); }
     if (then) stats.changed = changed; stats.problems = problems; const { model_, before, ...more } = stats; fs.writeFileSync(path.join(OUT, 'stats.json'), JSON.stringify({ ...more, after: model_, ...(before ? { before } : {}) }, null, 1));
     if (every) { console.log(`${rows.length} models in ${OUT} in ${Math.round((Date.now() - began) / 1000)} s. Look at ${names.join(', ')}.`); if (then) console.log(`Changed, in percent of the picture: ${Object.entries(changed).filter(([, v]) => v > 0).map(([k, v]) => `${k.replace('.jpg', '')} ${v}`).join(', ') || 'nothing'}`); if (problems.length) { console.log(`Errors on the page:\n${problems.join('\n')}`); process.exitCode = 1; } return; }
     const line = (s) => `${s.triangles.toLocaleString('en')} triangles, ${s.vertices.toLocaleString('en')} vertices, ${s.meshes} meshes, ${s.materials} materials, ${s.textures.length} textures of ${(s.memory / 1048576).toFixed(1)} MB, ${s.bones} bones, ${s.size?.join(' x ')} m`;
@@ -90,15 +97,24 @@ export async function inspect(opt) {
 }
 
 // The camera of a photograph, and the model seen through it
-async function match(now, opt, base, OUT, save, height, browser) {
-  const q = JSON.parse(fs.readFileSync(opt.match, 'utf8')), file = path.resolve(path.dirname(path.resolve(opt.match)), q.photo), url = dataOf(file), sheet = await browser.newPage(), [w, h] = await sheet.evaluate(async (u) => { const m = new Image(); m.src = u; await m.decode(); return [m.naturalWidth, m.naturalHeight]; }, url), W = Math.round((height * w) / h);
-  const c = await now.page.evaluate(([pairs, wide, o]) => inspect.match(pairs, wide, o), [q.pairs, w / h, { fov: q.fov ?? null }]); await now.page.setViewportSize({ width: W, height }); const o = { ...base, cam: [...c.eye, ...c.to, c.roll], fov: c.fov };
-  const r = await now.page.evaluate(([o, width, height]) => { inspect.apply(o); return inspect.capture({ width, height, type: 'image/jpeg' }); }, [o, W, height]); const both = await now.page.evaluate(async ([u, width, height, alpha]) => { await inspect.reference(u, { how: 'over', alpha, size: 1 }); return inspect.capture({ width, height, type: 'image/jpeg' }).url; }, [url, W, height, Number(opt.alpha ?? 0.5)]);
-  save('model.jpg', r.url); save('both.jpg', both); const s = await sheet.evaluate(lay, [[['photograph', url], ['model', r.url], ['one on the other', both]], 3, height / W]); save('sheet.jpg', s.url); fs.writeFileSync(path.join(OUT, 'stats.json'), JSON.stringify({ camera: c, address: r.address }, null, 1));
+async function match(now, then, opt, base, OUT, save, height, browser) {
+  const q = JSON.parse(fs.readFileSync(opt.match, 'utf8')), file = path.resolve(path.dirname(path.resolve(opt.match)), q.photo), url = dataOf(file); if (!(q.pairs?.length >= 4)) throw new Error('--match wants at least four pairs, better six or more'); const sheet = await browser.newPage(), [w, h] = await sheet.evaluate(async (u) => { const m = new Image(); m.src = u; await m.decode(); return [m.naturalWidth, m.naturalHeight]; }, url), W = Math.round((height * w) / h);
+  // The page takes its new shape a moment after it is told to, hence `fitted`
+  const c = await now.page.evaluate(([pairs, wide, o]) => inspect.match(pairs, wide, o), [q.pairs, w / h, { fov: q.fov ?? null }]); const fitted = async (d) => { await d.page.setViewportSize({ width: W, height }); await d.page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))); }; await fitted(now); const o = { ...base, cam: [...c.eye, ...c.to, c.roll], fov: c.fov };
+  const seen = (d, more = {}) => d.page.evaluate(([o, width, height]) => { inspect.apply(o); return inspect.capture({ width, height, type: 'image/jpeg' }); }, [{ ...o, ...more }, W, height]), shape = { mode: 'silhouette', scene: 'plain' };
+  if (then) await fitted(then); const old = then && (await seen(then)).url, oldShape = then && (await seen(then, shape)).url, newShape = (await seen(now, shape)).url, r = await seen(now);
+  const both = await now.page.evaluate(async ([u, width, height, alpha]) => { await inspect.reference(u, { how: 'over', alpha, size: 1 }); return inspect.capture({ width, height, type: 'image/jpeg' }).url; }, [url, W, height, Number(opt.alpha ?? 0.5)]);
+  const outline = await sheet.evaluate(outlined, [url, W, height, [...(old ? [[oldShape, [70, 170, 255]]] : []), [newShape, [255, 120, 20]]]]); save('model.jpg', r.url); save('both.jpg', both); save('outline.jpg', outline); if (old) save('original.jpg', old);
+  const s = await sheet.evaluate(lay, [[['photograph', url], ...(old ? [['original', old], ['improved', r.url], ['outlines: original blue, improved orange', outline]] : [['model', r.url], ['outline of the model', outline]]), ['one on the other', both]], old ? 3 : 2, height / W]); save('sheet.jpg', s.url); fs.writeFileSync(path.join(OUT, 'stats.json'), JSON.stringify({ camera: c, address: r.address }, null, 1));
   console.log(`Pictures in ${OUT}. Look at sheet.jpg.\nLens ${c.fov.toFixed(1)} degrees, tilted ${c.roll.toFixed(1)}. The places are off by ${(c.error * 100).toFixed(2)} % of the height of the picture on average${c.error > 0.03 ? ': more than 3, so check the pairs, or the model has other proportions there' : ''}\n${q.pairs.map((p, i) => `  ${p.name ?? p.model.join(',')}: ${(c.miss[i] * 100).toFixed(2)} %`).join('\n')}\nTo use this camera for other pictures: --params "${r.address.replace(/^inspect\?/, '')}"`);
 }
 
 // ---- these run on a page
+async function outlined([photo, W, H, shapes]) { // the edge of each shape, drawn as a line on the photograph. In a silhouette the model is dark on a light ground
+  const load = async (src) => { const m = new Image(); m.src = src; await m.decode(); return m; }, one = (m) => { const c = new OffscreenCanvas(W, H), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(m, 0, 0, W, H); return [c, g, g.getImageData(0, 0, W, H)]; }, [, g, out] = one(await load(photo)), R = 2;
+  for (const [src, ink] of shapes) { const d = one(await load(src))[2].data, on = (x, y) => d[(y * W + x) * 4] < 120; for (let y = R; y < H - R; y++) for (let x = R; x < W - R; x++) if (on(x, y) && !(on(x - R, y) && on(x + R, y) && on(x, y - R) && on(x, y + R))) out.data.set(ink, (y * W + x) * 4); }
+  const c = Object.assign(document.createElement('canvas'), { width: W, height: H }); g.putImageData(out, 0, 0); c.getContext('2d').drawImage(g.canvas, 0, 0); return c.toDataURL('image/jpeg', 0.94);
+}
 async function lay([cells, cols, ratio]) {
   const w = cols > 2 ? 900 : 1100, h = Math.round(w * ratio), c = Object.assign(document.createElement('canvas'), { width: cols * w, height: Math.ceil(cells.length / cols) * h }), g = c.getContext('2d'), changed = {}, load = async (src) => { const m = new Image(); m.src = src; await m.decode(); return m; }; g.imageSmoothingQuality = 'high'; g.font = '18px sans-serif'; g.fillStyle = '#14191d'; g.fillRect(0, 0, c.width, c.height);
   const put = (g, m, x, y) => { const k = Math.min((w - 3) / m.naturalWidth, (h - 3) / m.naturalHeight), a = m.naturalWidth * k, b = m.naturalHeight * k; g.drawImage(m, x + (w - 3 - a) / 2, y + (h - 3 - b) / 2, a, b); };
