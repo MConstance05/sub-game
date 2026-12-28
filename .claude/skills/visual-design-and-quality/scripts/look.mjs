@@ -2,18 +2,19 @@
 // Photographs the real game from fixed places, so that work can be looked at and two versions can be compared.
 // Needs nothing but the repository (npm ci) and a Playwright with a Chromium or Chrome. Works on Windows, macOS and Linux.
 //   node .claude/skills/visual-design-and-quality/scripts/look.mjs --help
-import { spawnSync } from 'node:child_process';
-import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
+import { ROOT, need, launch, quietPage, unpack } from './browser.mjs';
 
 const HELP = `
 look.mjs <subject> [options]      one entry of the guide (src/view/showcase.js), in the game's own sea and sky
 look.mjs --fight <name> [options] a scripted battle of src/bench.js (carrierfight, all, strike, wreck, hyper, jets, ...; "main" is the usual one)
 look.mjs --list                   the subjects and their views
+look.mjs --model <id> [options]   any model in the model viewer (src/dev): more models, sharper, faster. See look.mjs --model help
+look.mjs --models                 what the viewer has: ids, states, settings and views
 
   --view <n>          which view of the subject, from 0 (default 0)
   --plain             the bare model on grey, without sea, effects or fog: for shape, gaps and undersides
@@ -35,12 +36,12 @@ look.mjs --list                   the subjects and their views
   --script <file>     your own steps: export default async ({ page, shoot, step }) => {}, instead of the angles
 Every run writes the single pictures, sheet.jpg and stats.json. Look at the sheet first, then at the single pictures.`;
 
-const args = process.argv.slice(2), opt = {}, rest = [], FLAGS = new Set(['plain', 'list', 'help']);
+const args = process.argv.slice(2), opt = {}, rest = [], FLAGS = new Set(['plain', 'list', 'help', 'models', 'json']);
 for (let i = 0; i < args.length; i++) { if (!args[i].startsWith('--')) { rest.push(args[i]); continue; } const k = args[i].slice(2); opt[k] = FLAGS.has(k) ? true : args[++i]; }
 const fail = (m) => { console.error(m); process.exit(1); };
+if (opt.model || opt.models) { const { inspect } = await import('./inspect.mjs'); await inspect(opt, { fail }); process.exit(process.exitCode ?? 0); }
 if (opt.help || (!rest.length && !opt.list && !opt.fight)) { console.log(HELP); process.exit(0); }
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..'), need = createRequire(path.join(ROOT, 'package.json'));
 const num = (v, d) => { const n = v === undefined ? d : Number(v); if (!Number.isFinite(n)) fail(`Not a number: ${v}`); return n; };
 const [W, H] = (opt.size ?? '1600x900').split('x').map(Number), name = (opt.fight ? `fight-${opt.fight}` : rest[0] ?? 'list').replace(/[^\w-]/g, '_');
 const OUT = path.resolve(opt.out ?? path.join(os.tmpdir(), 'visual', name)), WORK = path.join(os.tmpdir(), 'visual-build');
@@ -54,19 +55,7 @@ let extra = null; if (opt.with) try { extra = JSON.parse(opt.with); } catch { fa
 const places = opt.at?.split(';').map((q) => { const p = q.split(',').map(Number); if (p.length < 3 || p.some((v) => !Number.isFinite(v))) fail(`--at wants x,y,z or x,y,z,metres: ${q}`); return p; }) ?? [null];
 
 // The version to photograph, built outside the repository
-function build() {
-  let from = ROOT; fs.mkdirSync(WORK, { recursive: true });
-  const git = (...a) => { const r = spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }); if (r.status) fail(r.stderr || `git ${a[0]} failed`); return r.stdout.trim(); };
-  if (opt.ref) {
-    const sha = git('rev-parse', '--short=12', '--verify', `${opt.ref}^{commit}`); from = path.join(WORK, `src-${sha}`);
-    if (!fs.existsSync(path.join(from, 'index.html'))) {
-      fs.mkdirSync(from, { recursive: true }); const tar = path.join(WORK, `${sha}.tar`); git('archive', '--format=tar', '-o', tar, sha);
-      if (spawnSync('tar', ['-xf', path.basename(tar), '-C', path.basename(from)], { cwd: WORK, stdio: 'inherit' }).status) fail('Could not unpack that version'); fs.rmSync(tar);
-    }
-    const mods = path.join(from, 'node_modules'); if (!fs.existsSync(mods)) fs.symlinkSync(path.join(ROOT, 'node_modules'), mods, 'junction');
-  }
-  return from;
-}
+function build() { fs.mkdirSync(WORK, { recursive: true }); try { return opt.ref ? unpack(opt.ref, WORK) : ROOT; } catch (e) { return fail(e.message); } }
 async function bundle(from) {
   const dist = path.join(WORK, `dist-${process.pid}`); process.env.VITE_DEBUG = '1';
   let vite; try { vite = await import(pathToFileURL(need.resolve('vite')).href); } catch { fail('Run npm ci in the repository first'); }
@@ -80,26 +69,11 @@ const serve = (dist) => new Promise((ok) => {
   const s = http.createServer((q, r) => { let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p === '/') p = '/index.html'; const f = path.join(dist, p); if (!f.startsWith(dist) || !fs.existsSync(f)) { r.writeHead(404).end(); return; } r.writeHead(200, { 'content-type': KIND[path.extname(f)] ?? 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
   s.listen(0, '127.0.0.1', () => ok(s));
 });
-async function chromium() {
-  const homes = [need, createRequire(import.meta.url)], g = spawnSync('npm', ['root', '-g'], { encoding: 'utf8', shell: process.platform === 'win32' }).stdout?.trim();
-  if (process.env.PLAYWRIGHT_DIR) homes.unshift(createRequire(path.join(process.env.PLAYWRIGHT_DIR, 'x.js'))); if (g) homes.push(createRequire(path.join(g, 'x.js')));
-  for (const r of homes) for (const m of ['playwright', 'playwright-core']) { try { const p = await import(pathToFileURL(r.resolve(m)).href); return p.chromium ?? p.default.chromium; } catch { /* the next place */ } }
-  return fail('No Playwright found. Install it outside the repository (npm i -g playwright-core) or set PLAYWRIGHT_DIR to the node_modules that has it. Do not add it to package.json.');
-}
-async function launch(cr) {
-  const soft = process.platform === 'linux' && !fs.existsSync('/dev/dri'), base = { headless: true, args: ['--ignore-gpu-blocklist', '--enable-gpu', ...(soft ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])] }, errors = [];
-  for (const o of [{}, { executablePath: '/opt/pw-browsers/chromium' }, { channel: 'chrome' }, { channel: 'msedge' }]) { if (o.executablePath && !fs.existsSync(o.executablePath)) continue; try { return await cr.launch({ ...base, ...o }); } catch (e) { errors.push(e.message.split('\n')[0]); } }
-  return fail(`No browser could be started:\n${errors.join('\n')}`);
-}
-
-const from = build(), dist = await bundle(from), server = await serve(dist), browser = await launch(await chromium());
+const from = build(), dist = await bundle(from), server = await serve(dist), browser = await launch().catch((e) => fail(e.message));
 const close = async () => { await browser.close().catch(() => {}); server.close(); fs.rmSync(dist, { recursive: true, force: true }); };
 const problems = [];
 try {
-  const page = await browser.newPage({ viewport: { width: 480, height: 270 }, deviceScaleFactor: 1 });
-  page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text().slice(0, 600)); }); page.on('pageerror', (e) => problems.push(`${e.message}`.slice(0, 600)));
-  // Never take the mouse of whoever sits at this computer
-  await page.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.resolve(); document.exitPointerLock = () => {}; });
+  const page = await quietPage(browser, problems, { viewport: { width: 480, height: 270 } });
   await page.goto(`http://127.0.0.1:${server.address().port}/#benchx`); const began = Date.now();
   await page.waitForFunction(() => window.game?.shows && window.bench && document.querySelector('.menu, main'), null, { timeout: 600000, polling: 500 });
   console.log(`Loaded in ${Math.round((Date.now() - began) / 1000)} s`);
