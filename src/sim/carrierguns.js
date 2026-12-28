@@ -124,7 +124,7 @@ function atAircraft(g, q) {
       const M = C[k]; if (d > M.air[0] * eye || d < M.air[1]) continue; const i = ready(q, k, o, M.spare); if (i === undefined || q.arms[k][i].air > 0) continue;
       const a = q.arms[k][i], name = k + (i + 1), w = fit(q, name), p = muzzle(q, name); a.n--; a.wait = M.every / w; for (const s of q.arms[k]) s.air = M.airEvery / w; // both keep time together, so that an aircraft gets a chance to come in
       g.sams.push({ id: g.nextId++, owner: q.cid, target: o, x: p.x, y: p.y, z: p.z, hdg: bearingTo(p.x, p.z, o.x, o.z), pitch: k === 'essm' ? 1.2 : 0.5, v: 60, t: 0, air: true, ...(k === 'essm' && { radar: true }) });
-      g.emit({ e: 'cvnShot', i: q.id, w: name, x: r0(p.x), y: r0(p.y), z: r0(p.z), h: 0 }); g.emit({ e: 'aaShot', x: r0(p.x), y: r0(p.y), z: r0(p.z) }, [...new Set([...g.hearing({ ...q, y: -5, id: null }, ANTI.heard, false), ...g.inTouch(o.owner)])]); break;
+      g.emit({ e: 'cvnShot', i: q.id, w: name, x: r0(p.x), y: r0(p.y), z: r0(p.z), h: 0 }); g.emit({ e: 'aaShot', x: r0(p.x), y: r0(p.y), z: r0(p.z), ...(o.kind === 'heli' && { to: o.owner }) }, [...new Set([...g.hearing({ ...q, y: -5, id: null }, ANTI.heard, false), ...g.inTouch(o.owner)])]); break;
     }
     const A = JET.ciws; if (d < A.from) { const n = gunFor(q, o); if (n !== undefined) { const w = burstAt(g, q, n, o); if (g.random() < A.chance * w * clamp(1.6 - d / A.from, 0.6, 1.6)) hurt(g, o, A.harm[0] + g.random() * (A.harm[1] - A.harm[0]), q.cid); } }
   }

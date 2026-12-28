@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { WORLD } from '../sim/constants.js';
 import { noise2 } from '../sim/noise.js';
 import { shared, MURK } from './water.js';
+import { NEAR_GLSL } from './nearshader.js';
+
+const LIT_NEAR = '\nif (uNear > 0 && uUnder < 0.5) reflectedLight.directDiffuse += diffuseColor.rgb * nearLight(vSeaPos, transformDirectionByInverseViewMatrix(normal, viewMatrix)); // fires, flashes and lamps (nearlight.js)';
 
 // Tints anything below the waterline when it is seen from above, as if through water
 export const SEEN_THROUGH_WATER = /* glsl */ `
@@ -37,7 +40,7 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; varying vec3 vSeaN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSeaPos = position; vSeaN = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; varying vec3 vSeaN; uniform sampler2D uNormals, uNoise; uniform float uTime, uUnder; uniform vec3 uSun, uFog, uGlow, uSunAt;' + MURK)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; varying vec3 vSeaN; uniform sampler2D uNormals, uNoise; uniform float uTime, uUnder; uniform vec3 uSun, uFog, uGlow, uSunAt;' + MURK + NEAR_GLSL)
       .replace('#include <clipping_planes_fragment>', 'if (uUnder > 0.5 && seen(vSeaPos) < 0.004) { gl_FragColor = vec4(murk(vec3(0.0), vSeaPos, uFog), 1.0); return; } // lost in the dark: most of the floor, so skip the work')
       .replace('#include <color_fragment>', /* glsl */ `
         vec3 wp = vSeaPos; vec3 wn = normalize(vSeaN);
@@ -82,7 +85,7 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
           float c1 = texture2D(uNormals, cp / 34.0 + uTime * 0.012).b, c2 = texture2D(uNormals, cp.yx / 27.0 - uTime * 0.015).b;
           float ca = pow(1.0 - abs(c1 - c2) * 1.7, 9.0);
           reflectedLight.directDiffuse += diffuseColor.rgb * ca * 1.25 * exp(wp.y * 0.018) * max(wn.y, 0.0) * vec3(0.7, 1.0, 0.95);
-        }`)
+        }` + LIT_NEAR)
       .replace('#include <fog_fragment>', SEEN_THROUGH_WATER);
   };
 
@@ -152,7 +155,8 @@ function throughWater(mat) {
     Object.assign(s.uniforms, shared);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvec4 seaP = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nseaP = instanceMatrix * seaP;\n#endif\nvSeaPos = (modelMatrix * seaP).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; uniform float uUnder; uniform vec3 uFog, uGlow, uSunAt;' + MURK)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; uniform float uUnder; uniform vec3 uFog, uGlow, uSunAt;' + MURK + NEAR_GLSL)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + LIT_NEAR)
       .replace('#include <fog_fragment>', SEEN_THROUGH_WATER);
   };
   return mat;
