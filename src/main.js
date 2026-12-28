@@ -430,7 +430,7 @@ function onMessage(m) {
 function useMap(map, layout) { if (terrain.use(map, layout)) { stage.newMap(); hud.newMap(); berth(); } }
 function startRound(m) {
   guide.close();
-  const first = !round;
+  const first = !round; soon.length = 0; drawn = -1e9;
   rideDrone(false); if (hud.bigMap) hud.toggleMap();
   round = { ...m, players: [...m.players, ...m.targets] };
   if (m.loadout) round.off = [...(m.off ?? []), ...emptyOf(m.loadout), ...(m.loadout.icbm === 0 ? ['surface'] : []), ...(m.loadout.deep === 0 ? ['deep'] : [])]; // what nobody carries is not on the bar either
@@ -587,8 +587,12 @@ function dazzle(k) {
   dazzled?.cancel(); dazzled = flashEl.animate([{ opacity: k }, { opacity: k * 0.85, offset: 0.08 }, { opacity: 0 }], { duration: 900 + 1500 * k, easing: 'ease-out' });
 }
 const firedBy = (e) => ({ ...e, own: e.own === meId ? 'me' : `s${e.own}` }); // the name the stage has for that boat
+// What happens to aircraft waits here until they are drawn where it happened
+let drawn = -1e9; const soon = [];
+function ripe() { for (let i = 0; i < soon.length; i++) if (soon[i].due <= drawn) onEvent(soon.splice(i--, 1)[0]); }
 function onEvent(e) {
-  if (e.hy && (e.e === 'boom' || e.e === 'splash')) { const then = round; setTimeout(() => { if (round === then) onEvent({ ...e, hy: 0 }); }, DELAY * 1000); return; } // everything that flies is drawn a moment late, and in that moment a hypersonic goes more than a hundred metres
+  if (e.due > drawn && !document.hidden) { soon.push(e); return; }
+  if (e.hy && e.due === undefined && (e.e === 'boom' || e.e === 'splash')) { const then = round; setTimeout(() => { if (round === then) onEvent({ ...e, hy: 0 }); }, DELAY * 1000); return; } // everything that flies is drawn a moment late, and in that moment a hypersonic goes more than a hundred metres
   const fx = stage.effects;
   const mine = e.own === meId;
   if (deckEvent(e, { sound, hud })) return; // decknews.js
@@ -1470,7 +1474,7 @@ function jetSounds(s, pilot) {
 function nearest(list, range) { let best = null, low = Infinity; const c = stage.camera.position; for (const q of list) { const d = Math.hypot(q.x - c.x, q.y - c.y, q.z - c.z); if (d < low && d < range) { low = d; best = q; } } return best && { ...sound.at(best.x, best.y, best.z, range), of: best }; }
 
 function gameFrame(dt, t) {
-  const s = interp.sample(t / 1000), me = s?.me;
+  const s = interp.sample(t / 1000), me = s?.me; if (s) { drawn = s.now; ripe(); }
   jetBooms(s, stage.camera.position); const pilot = flight.update(s); // your helicopter, while you are at its stick
   if (playing()) sendHelm();
   const v = stage.view;

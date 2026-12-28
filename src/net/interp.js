@@ -21,8 +21,20 @@ function blend(a, b, t) {
   for (const k of ['h', 'p', 'r']) if (a[k] !== undefined && b[k] !== undefined) o[k] = mixAngle(a[k], b[k], t);
   if (a.tip !== undefined && b.tip !== undefined) { o.y = curve(a.y, b.y, a.vy, b.vy, span, t); o.p = curve(a.p, b.p, a.tip, b.tip, span, t); } // a boat that bursts out of the sea
   if (b.cvn && a.cvn) o.cvn = { ...b.cvn, el: b.cvn.el.map((v, i) => mix(a.cvn.el[i], v, t)) }; // the elevators of a carrier
+  if (b.ht !== undefined && b.ht !== a.ht) struck(a, b, o);
   blendDoors(a, b, t, o);
   return o;
+}
+// An aircraft that is hit between the two snapshots shows nothing of it until the moment itself (`ht`), and is thrown aside only from then on
+const HARM = ['fa', 'wo', 'lo', 'ho', 'ed', 'mh', 'hu']; let clock = 0, from = 0; // the moment that is being drawn, and that of the snapshot before it
+function struck(a, b, o) {
+  if (clock < b.ht) for (const k of HARM) if (a[k] === undefined) delete o[k]; else o[k] = a[k];
+  if (Math.abs(wrapAngle(b.r - a.r)) > 0.25) o.r = mixAngle(a.r, b.r, Math.min(1.5, Math.max(0, (clock - b.ht) / Math.max(0.01, from + span - b.ht))));
+}
+// Missiles. One that has gone off (`ot` says when) flies all the way to that place, and then it is gone
+function flights(a, b, t) {
+  if (!b.some((e) => e.ot !== undefined)) return blendList(a, b, 'i', t); const before = new Map(a.map((e) => [e.i, e]));
+  return b.filter((e) => !(clock >= e.ot)).map((e) => { const p = before.get(e.i); return p ? blend(p, e, e.ot === undefined ? t : Math.max(0, (clock - from) / Math.max(0.001, e.ot - from))) : e; });
 }
 // The silo doors, each [which silo, how far open, whether it is empty], in up to three lists: one that starts a launch while it stands
 // open moves from one list to another. And the canister launcher: how far open, how far up, which way it faces, its tilt, tubes empty, its load
@@ -71,10 +83,12 @@ export class Interpolator {
     while (s.length > 2 && s[1].now <= at) s.shift();
     const a = s[0], b = s[1] ?? a;
     const t = b === a ? 1 : Math.min(1.5, Math.max(0, (at - a.now) / (b.now - a.now || 1)));
-    span = b.now - a.now; const tr = blendList(a.tr ?? [], b.tr ?? [], 'i', t);
+    span = b.now - a.now; clock = at; from = a.now; let me = b.me && (a.me ? blend(a.me, b.me, t) : b.me);
+    if (a.me?.fy && me && !me.fy && b.ac?.some((q) => q.i === a.me.fy && q.ht > at)) me = { ...a.me, ...me }; // you have it until you see it hit
+    const tr = blendList(a.tr ?? [], b.tr ?? [], 'i', t);
     return {
-      now: at, pr: b.pr, nb: b.nb, ...(b.ob && { ob: a.ob ? blend(a.ob, b.ob, t) : b.ob }), me: b.me && (a.me ? blend(a.me, b.me, t) : b.me),
-      c: blendList(a.c, b.c, 'k', t), tp: blendList(a.tp, b.tp, 'i', t), ml: blendList(a.ml, b.ml, 'i', t), an: blendList(a.an, b.an, 'i', t), rk: blendList(a.rk ?? [], b.rk ?? [], 'i', t), dc: blendList(a.dc, b.dc, 'i', t), sd: blendList(a.sd, b.sd, 'i', t), tr, by: blendList(a.by ?? [], b.by ?? [], 'i', t), ac: blendAir(a, b, t, tr), sa: blendList(a.sa ?? [], b.sa ?? [], 'i', t), ch: blendList(a.ch ?? [], b.ch ?? [], 'i', t), hf: blendList(a.hf ?? [], b.hf ?? [], 'i', t), jm: blendList(a.jm ?? [], b.jm ?? [], 'i', t), jb: blendList(a.jb ?? [], b.jb ?? [], 'i', t), bt: blendList(a.bt ?? [], b.bt ?? [], 'i', t), mn: blendList(a.mn, b.mn, 'i', t),
+      now: at, pr: b.pr, nb: b.nb, ...(b.ob && { ob: a.ob ? blend(a.ob, b.ob, t) : b.ob }), me,
+      c: blendList(a.c, b.c, 'k', t), tp: blendList(a.tp, b.tp, 'i', t), ml: blendList(a.ml, b.ml, 'i', t), an: blendList(a.an, b.an, 'i', t), rk: blendList(a.rk ?? [], b.rk ?? [], 'i', t), dc: blendList(a.dc, b.dc, 'i', t), sd: blendList(a.sd, b.sd, 'i', t), tr, by: blendList(a.by ?? [], b.by ?? [], 'i', t), ac: blendAir(a, b, t, tr), sa: flights(a.sa ?? [], b.sa ?? [], t), ch: blendList(a.ch ?? [], b.ch ?? [], 'i', t), hf: flights(a.hf ?? [], b.hf ?? [], t), jm: flights(a.jm ?? [], b.jm ?? [], t), jb: blendList(a.jb ?? [], b.jb ?? [], 'i', t), bt: blendList(a.bt ?? [], b.bt ?? [], 'i', t), mn: blendList(a.mn, b.mn, 'i', t),
     };
   }
 }
