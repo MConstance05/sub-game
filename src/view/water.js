@@ -331,7 +331,8 @@ export function createOcean() {
         return ((texture2D(uRipple, (m * p) / size - vec2(uTime * speed / size, 0.0)).xy - 0.502) * 3.5) * m;
       }
       void main() {
-        if (uUnder > 0.5 && seen(vW) < 0.004) { gl_FragColor = vec4(murk(vec3(0.0), vW, uFog), 1.0); return; } // lost in the dark
+        bool froth = false; if (uUnder > 0.5 && BLAST(uDeeps > 0)) for (int i = 0; i < DEEPS; i++) { if (i >= uDeeps) break; if (uSlams[i].y > 0.0 && distance(vW.xz, uMounds[i].xy) < uSlams[i].x * 1.7) froth = true; } // where a plume has struck it is white, and shows from further off
+        if (uUnder > 0.5 && !froth && seen(vW) < 0.004) { gl_FragColor = vec4(murk(vec3(0.0), vW, uFog), 1.0); return; } // lost in the dark
         vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 v = toCam / dist;
         vec2 p = vP, g = vec2(0.0); float crest = 0.0;
         ${slope}
