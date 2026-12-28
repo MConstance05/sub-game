@@ -68,6 +68,12 @@ function standing(kind) {
   else { const m = airModel('helicopter'); if (!m) return null; m.part.sonar.visible = false; list = melt(m.g, () => false); }
   list.sort((a, b) => b[0].attributes.position.count - a[0].attributes.position.count); return (still[kind] = list);
 }
+// Beyond this many metres, where one is a dozen pixels wide, the plain far shape that the model has for those that never fly will do
+const FAR = 900, plain = {};
+function distant(kind) {
+  if (plain[kind]) return plain[kind]; const geos = [], mat = kit.burnt.clone(); mat.onBeforeCompile = kit.burnt.onBeforeCompile; mat.customProgramCacheKey = kit.burnt.customProgramCacheKey; mat.color.setHex(kind === 'jet' ? 0x6b7072 : 0x7f878c); mat.roughness = 0.6;
+  carrierFiles().air.getObjectByName(`${kind}_far`)?.traverse((m) => m.isMesh && geos.push([m.geometry, mat])); return (plain[kind] = geos);
+}
 // Burnt out, it lies on its belly, black
 const charred = new Map(); // its own paint shows faintly through the soot
 function sooty(m) { if (m.transparent || !m.map || !m.isMeshStandardMaterial) return kit.burnt; if (!charred.has(m)) { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.color.multiplyScalar(m.envMapIntensity === undefined || m.metalnessMap ? 0.05 : 0.13); c.color.g *= 0.92; c.color.b *= 0.82; c.metalness = 0; c.roughness = 1; c.envMapIntensity = 0.25; charred.set(m, c); } return charred.get(m); }
@@ -93,7 +99,7 @@ function shadeUnder(o, q, on) {
 // ---- one ship ---------------------------------------------------------------------------------------
 const YARD = [[12.9, 79, Math.PI], [12.9, 84.5, Math.PI], [12.9, 90, Math.PI]]; // where the tugs wait, along the wall of the island
 function crew(o) { // everything here that belongs to one ship and lives as long as it does
-  const g = new THREE.Group(), spots = SPOTS.map((s) => { const m = make(s.kind); m.position.set(s.x, DECK + STAND[s.kind], s.z); m.rotation.y = -s.h; m.visible = false; const d = shadow(s.kind); d.position.y = -STAND[s.kind] + 0.05; m.add(d); g.add(m); return m; }), wrecks = SPOTS.map(() => null);
+  const g = new THREE.Group(), spots = SPOTS.map((s) => { const m = make(s.kind); m.position.set(s.x, DECK + STAND[s.kind], s.z); m.rotation.y = -s.h; m.visible = false; const d = shadow(s.kind); d.position.y = -STAND[s.kind] + 0.05; m.add(d); const f = new THREE.Group(); for (const [geo, mat] of distant(s.kind)) f.add(new THREE.Mesh(geo, mat)); f.visible = false; m.userData.far = f; m.add(f); g.add(m); return m; }), wrecks = SPOTS.map(() => null);
   const tugs = YARD.map(([x, z, h]) => { const m = copy(kit.tug); m.rotation.order = 'YXZ'; g.add(m); return { o: m, x, z, h, v: 0, busy: null }; });
   const ropes = [0, 1].map(() => { const m = new THREE.Mesh(kit.line, kit.rope); m.visible = false; g.add(m); return m; });
   const cats = CATS.map((c) => ({ c, s: 0, going: false, steam: 0 })), across = [Math.cos(STRIP.hdg), Math.sin(STRIP.hdg)];
@@ -113,7 +119,7 @@ export function drawDecks(stage, state, dt) {
     const far = stage.camera.position.distanceTo(o.position), u = o.userData; if (far > 4200) { if (u.deck) u.deck.g.visible = false; continue; } if (!u.deck) { if (!(kit ?? build())) return; u.deck = crew(o); }
     const D = u.deck, gone = !!q.lo || q.br !== undefined, on = (state.ac ?? []).filter((a) => a.dk === q.i); D.g.visible = !gone; if (gone) continue;
     if (q.cvn.sp !== D.sp) { D.sp = q.cvn.sp; D.spots.forEach((m, i) => { m.visible = /\d/.test(D.sp[i] ?? '-'); const s = SPOTS[i], w = D.wrecks[i]; if (D.sp[i] === 'x' && !w) { const b = (D.wrecks[i] = wreckOf(s.kind)); b.position.set(s.x, DECK + STAND[s.kind] - b.userData.sunk, s.z); b.rotation.set(0.03, -s.h + 0.1, 0.07, 'YXZ'); const d = b.children.at(-1); d.rotation.set(-0.03, 0, -0.07); d.position.y = b.userData.sunk - STAND[s.kind] + 0.07; D.g.add(b); } else if (w) w.visible = D.sp[i] === 'x'; }); }
-    for (const m of D.spots) if (m.visible) for (const c of m.children) c.visible = far < 700 || c === m.children[0];
+    for (const m of D.spots) if (m.visible) for (const c of m.children) c.visible = c === m.userData.far ? far >= FAR : far < 700 || (far < FAR && c === m.children[0]);
     const speed = [Math.sin(q.h) * q.v, -Math.cos(q.h) * q.v]; catapults(stage, o, D, q, on, dt, far, speed); arrest(o, D, on, dt); tractors(stage, o, D, on, dt, far);
     if (far < 1500) for (const a of on) if (a.ak === 2) blast(stage, o, a, dt, speed, q);
   }
