@@ -1,5 +1,6 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
 import { Deck } from './deck.js';
+import { drawGrid } from './mapgrid.js';
 import { PODS, THROTTLES, sweepsOf, SUB, WORLD, KNOT, TORPEDO, MISSILE, HYPER, PLAN, ICBM, DEEPNUKE, burstAt, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, NUKETORP, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, PLUNGE, PILOT, SYSTEMS, SYSTEM_REPAIR, ROUND, ORBITAL, JET, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
 import { KINDS } from '../sim/jetaim.js';
 import { LOADS as JETLOAD } from '../jetfly.js';
@@ -331,15 +332,7 @@ export class Hud {
     const X = (x) => (x - mid.x) * s + w / 2, Y = (z) => (z - mid.z) * s + w / 2, side = R * 2 * s;
     g.clearRect(0, 0, w, w); g.drawImage(this.chart, X(-R), Y(-R), side, side);
     if (survey) g.drawImage(survey, X(-R), Y(-R), side, side); // the floor your SeaScan has charted
-    g.strokeStyle = 'rgba(220,238,242,0.13)'; g.lineWidth = 1;
-    const cells = 8;
-    g.beginPath();
-    for (let i = 1; i < cells; i++) { const q = -R + (i * 2 * R) / cells, x = Math.round(X(q)) + 0.5, y = Math.round(Y(q)) + 0.5; g.moveTo(x, 0); g.lineTo(x, w); g.moveTo(0, y); g.lineTo(w, y); }
-    g.stroke();
-    g.fillStyle = 'rgba(220,238,242,0.55)'; g.font = `500 ${this.bigMap ? 13 : 10}px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'top';
-    for (let i = 0; i < cells; i++) { // a square that is cut off keeps its name at the edge
-      const a = -R + (i * 2 * R) / cells, b = a + (2 * R) / cells, x = Math.max(0, X(a)), y = Math.max(0, Y(a)); if (X(b) - x > 12 && x < w) g.fillText(String(i + 1), x + 3, 2); if (Y(b) - y > 30 && y < w && (i || zoom > 1)) g.fillText('ABCDEFGH'[i], 3, y + (y < 14 ? 16 : 2));
-    }
+    drawGrid(g, { X, Y, s, w, big: this.bigMap, font: FONT });
     g.strokeStyle = 'rgba(255,90,69,0.55)'; g.beginPath(); g.arc(X(0), Y(0), WORLD.battleRadius * s, 0, 7); g.stroke();
 
     const color = (id) => players.find((p) => p.id === id)?.color ?? WHITE;
