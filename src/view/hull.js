@@ -21,6 +21,8 @@ export function hullPoint(z, a, h = 0, out = new THREE.Vector3()) {
   return out.set(Math.sin(a) * r, Math.cos(a) * r, z);
 }
 
+export const RIDES = 200;
+const RIDING = '(vPaint.w > 150.0 && vPaint.z < 5.5)';
 const COMMON = /* glsl */ `
   uniform vec4 uScars[${MAX_SCARS}], uDents[${MAX_DENTS}]; uniform float uDeep[${MAX_DENTS}]; uniform int uDented; uniform float uCrush, uBurn; uniform vec2 uCut, uBend;
   varying vec3 vHull; varying float vBent;
@@ -56,7 +58,8 @@ const COMMON = /* glsl */ `
 
 // The paint of the new hull. There are no textures: colour is per vertex, and _paint is [roughness * 255, metalness * 255, pattern].
 // The pattern is drawn from the place on the hull. 0 fittings, 1 hull tiles with red below the waterline, 2 sail tiles, 3 fin
-// tiles, 4 deck coating, 5 nuclear missile, 6 the inside of a weapon tube, where the fourth number is the light of its lamps
+// tiles, 4 deck coating, 5 nuclear missile, 6 the inside of a weapon tube, where the fourth number is the light of its lamps.
+// Otherwise RIDES as the fourth number is for what stands on the deck: it goes down with the deck as one piece (sunkAt) and is not bent or torn itself
 export const PAINT = /* glsl */ `
   varying vec4 vPaint;
   float tile3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -107,7 +110,7 @@ const SAIL = /* glsl */ `if (uSail > 0.5) { bool onSail = vHull.y > 6.05 && vHul
 
 // What a dent has done to the coat of tiles: some lost, some cracked, the frames under it scraped down to metal, and soot
 const MARKED = /* glsl */ `
-        if (uDented > 0) {
+        if (uDented > 0 && !rides) {
           vec3 px = dFdx(vHull), py = dFdy(vHull); vec2 dent = dentNear(vHull) ? pressed(vHull, 1.0) : vec2(0.0);
           if (dent.y > 0.0) {
             float wide = length(px) + length(py), kind = floor(vPaint.z + 0.5), marks = dent.y; dentOn = 1.0; dentSlope = vec2(pressed(vHull + px, 1.0).x, pressed(vHull + py, 1.0).x) - dent.x;
@@ -140,7 +143,7 @@ export const bendAt = (z, z0, amount) => -amount * (Math.sqrt((z - z0) ** 2 + 9)
 // the torn ends of a broken boat; 'inside' for the interior, which is lit by its own lamps and by whatever is burning
 export function hullMaterial(options, share, parts = false) {
   const mat = throughWater(new THREE.MeshStandardMaterial({ ...options, side: THREE.DoubleSide }));
-  const u = share ?? { uScars: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uDents: { value: Array.from({ length: MAX_DENTS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uDeep: { value: new Array(MAX_DENTS).fill(0) }, uDented: { value: 0 }, uCrush: { value: 0 }, uBurn: { value: 0 }, uCut: { value: new THREE.Vector2(...WHOLE) }, uBend: { value: new THREE.Vector2() }, uSail: { value: 0 }, ...wetUniforms(), ...causticUniforms };
+  const u = share ?? { uScars: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uDents: { value: Array.from({ length: MAX_DENTS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uDeep: { value: new Array(MAX_DENTS).fill(0) }, uDented: { value: 0 }, uCrush: { value: 0 }, uBurn: { value: 0 }, uCut: { value: new THREE.Vector2(...WHOLE) }, uBend: { value: new THREE.Vector2() }, uHull: { value: new THREE.Matrix4() }, uSail: { value: 0 }, ...wetUniforms(), ...causticUniforms };
   mat.defines.OWN_LIGHT = parts === 'inside' ? '0.55' : '0.3';
   if (parts === 'inside') mat.defines.INSIDE = 1;
   const old = parts === 'inside' || parts === 'loose', skin = !old, water = mat.onBeforeCompile;
@@ -151,16 +154,16 @@ export function hullMaterial(options, share, parts = false) {
     Object.assign(s.uniforms, u);
     // The inside of a tube is dry for as long as its mouth is: it only looks as deep in the sea as the deck above it
     if (!old) s.vertexShader = s.vertexShader.replace('vSeaPos = (modelMatrix * seaP).xyz;', 'vSeaPos = (modelMatrix * seaP).xyz; if (_paint.z > 5.5) vSeaPos.y = max(vSeaPos.y, (modelMatrix * vec4(vHull.x, 5.9, vHull.z, 1.0)).y);');
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${COMMON}\n${old ? '' : `attribute vec4 _paint; varying vec4 vPaint;${parts === 'moving' ? ' attribute vec3 _rest;' : ''}`}`).replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${COMMON}\n${old ? '' : `attribute vec4 _paint; varying vec4 vPaint;${parts === 'moving' ? ' attribute vec3 _rest; uniform mat4 uHull;' : ''}`}`).replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
       vHull = ${parts === 'moving' ? '_rest' : 'position'}; vBent = 0.0; vec3 was = vHull; ${old ? '' : 'vPaint = _paint;'}
       if (uScars[0].w > 0.0 || uDented > 0 || uCrush > 0.0 || uBend.y != 0.0) {
-      vec3 moved = was, inward = -vec3(was.xy, 0.0) / max(length(was.xy), 0.01); vec4 skin = onSkin(was); inward *= skin.w;
+      vec3 moved = was, inward = -vec3(was.xy, 0.0) / max(length(was.xy), 0.01); vec4 skin = onSkin(was); inward *= skin.w;${old ? '' : ` bool rides = ${RIDING};`}
       for (int i = 0; i < ${MAX_SCARS}; i++) {
-        vec4 s = uScars[i]; if (s.w <= 0.0) continue;
+        vec4 s = uScars[i]; if (s.w <= 0.0${old ? '' : ' || rides'}) continue;
         float k = exp(-pow(distance(skin.xyz, s.xyz) / (s.w * 1.05), 2.0));
         moved += inward * s.w * 0.36 * k * (0.7 + 0.6 * lumps(skin.xyz * 0.6)); vBent += k;
       }
-      if (uDented > 0) moved += inward * pressed(skin.xyz, 0.0).x;
+      if (uDented > 0${old ? '' : ' && !rides'}) moved += inward * pressed(skin.xyz, 0.0).x;
       if (uCrush > 0.0) { // the hull folds in from amidships towards both ends
         float a = atan(was.x, was.y), here = clamp(uCrush * 2.0 - abs(was.z + 4.0) / 55.0, 0.0, 1.0);
         here = here * here * (3.0 - 2.0 * here);
@@ -169,7 +172,8 @@ export function hullMaterial(options, share, parts = false) {
         moved.z *= 1.0 - 0.16 * uCrush; vBent += here;
       }
       if (uBend.y != 0.0) moved.y -= uBend.y * (sqrt((was.z - uBend.x) * (was.z - uBend.x) + 9.0) - 3.0);
-      transformed += moved - was; }`);
+      vec3 by = moved - was;${parts === 'moving' ? ' by = transpose(mat3(modelMatrix)) * (mat3(uHull) * by); // it is pushed the way the hull is, however far the part has turned' : ''}
+      transformed += by; }`);
     if (old) {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aShine; varying float vShine;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vShine = aShine;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShine;')
@@ -183,9 +187,10 @@ export function hullMaterial(options, share, parts = false) {
         float damp = 0.0, film = 0.0, wetGrain = 0.5;${old ? '' : WETTED}
         float broken = 0.0; if (uCut.x > -90.0 || uCut.y < 90.0) { float at = ragged(vHull), room = min(at - uCut.x, uCut.y - at); if (room < 0.0) discard; broken = 1.0 - smoothstep(0.0, 9.0, room); torn = 1.0 - smoothstep(0.1, 0.4, room); scorch = 0.9 * (1.0 - smoothstep(0.6, 4.5, room)); }
         float rough = lumps(vHull * 1.7) * 0.6 + lumps(vHull * 4.3) * 0.4, glow = 0.0, nearHole = 0.0;
+        bool rides = ${old ? 'false' : RIDING};
         ${old ? '' : MARKED}
         for (int i = 0; i < ${MAX_SCARS}; i++) {
-          vec4 s = uScars[i]; if (s.w <= 0.0) continue;
+          vec4 s = uScars[i]; if (s.w <= 0.0 || rides) continue;
           float d = distance(vHull, s.xyz) / s.w, edge = 0.34 + 0.34 * rough;
           if (d < edge) discard;
           nearHole = max(nearHole, 1.0 - smoothstep(edge, edge + 1.5, d));
@@ -227,6 +232,15 @@ export function paintMaterial() {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vPaint.x / 255.0 + (grain - 0.5) * 0.16, 0.05, 1.0);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPaint.y / 255.0;');
   };
   return mat;
+}
+
+// How far the deck above a place has been pushed down by the hits and dents near it, much as the shader above does it: for what stands on it
+const hollow = (d) => { const k = clamp(1 - d, 0, 1); return k * k * (3 - 2 * k); };
+export function sunkAt(u, x, y, z) {
+  let down = 0, most = 0; const r = Math.hypot(x, y);
+  for (const s of u.uScars.value) if (s.w > 0) down += s.w * 0.36 * Math.exp(-(((x - s.x) ** 2 + (y - s.y) ** 2 + (z - s.z) ** 2) / (s.w * 1.05) ** 2));
+  for (let i = 0; i < u.uDented.value; i++) { const s = u.uDents.value[i]; most = Math.max(most, hollow(Math.hypot(x - s.x, y - s.y, (z - s.z) * 0.82) / s.w) * s.w * (0.06 + 0.17 * u.uDeep.value[i])); }
+  return (down + most) * y / r;
 }
 
 // How far out the skin really is, with its raised deck: the furthest corner in each patch of the hull, 1.5 m long and a 48th of the way round

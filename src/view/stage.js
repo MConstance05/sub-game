@@ -446,7 +446,7 @@ export class Stage {
       for (let n = dt * (e.hull < 40 ? 45 : 26); Math.random() < n; n--) {
         hullPoint(z + j(r), a, -0.6, p).applyMatrix4(o.matrixWorld);
         if (p.y < -0.5) this.effects.emit('bubble', p.x + j(1.5), p.y, p.z + j(1.5), j(2.5), 2 + Math.random() * 2, j(2.5), 0.06 + Math.random() ** 3 * 0.45, 3 + Math.random() * 2, 0.4, 0.85);
-        else if (Math.random() < 0.2) this.effects.emit('smoke', p.x, p.y + 0.5, p.z, j(2), 2, j(2), 1.6, 5, 3, 0.4);
+        else if (Math.random() < 0.75) this.effects.emit('smoke', p.x + j(1.2), p.y + 0.4, p.z + j(1.2), j(1.4), 1.2 + Math.random() * 1.6, j(1.4), 0.5 + Math.random() * 0.8, 3 + Math.random() * 3, 3.5, 0.07 + Math.random() * 0.1); // many thin wisps that run together, not a few round puffs
       }
     }
   }
