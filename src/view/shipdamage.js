@@ -37,7 +37,7 @@ export function shipMaterial(options, kind, u) {
         float a = (own - 0.5) * shove * 1.3, b = (fract(own * 7.0) - 0.5) * shove * 0.9;
         c.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * c.xz; c.xy = mat2(cos(b), -sin(b), sin(b), cos(b)) * c.xy;
         float nose; vec4 way = slid(box, own, nose); off += way.xyz; if (way.w < 0.0 || (aBox.w < 0.0 && dot(way.xyz, way.xyz) > 0.0)) gone = 1.0; // over the side; and lashing rods (below 0) are off as soon as it moves
-        float r = way.w * (uRoll < 0.0 ? 1.0 : -1.0); c.xy = mat2(cos(r), sin(r), -sin(r), cos(r)) * c.xy; r = max(way.w, 0.0) * (fract(own * 5.0) - 0.5) * 1.3; c.xz = mat2(cos(r), sin(r), -sin(r), cos(r)) * c.xz;
+        float r = way.w * (uRoll < 0.0 ? 1.0 : -1.0); c.xy = mat2(cos(r), sin(r), -sin(r), cos(r)) * c.xy; r = max(way.w, 0.0) * (fract(sin(box.z * 2.1 + box.x) * 47.3) - 0.5) * 1.1; c.xz = mat2(cos(r), sin(r), -sin(r), cos(r)) * c.xz;
         if (nose != 0.0) { // into the gap: end down, and where the blast was, stove in
           float k = min(abs(nose), 1.0) * step(own, 0.45); c.y *= 1.0 - 0.3 * k * (0.6 + 0.4 * sin(c.z * 1.1 + own * 20.0)); c.x *= 1.0 + 0.12 * k * sin(c.z * 0.9 + own * 9.0); c.yz = mat2(cos(nose), sin(nose), -sin(nose), cos(nose)) * c.yz;
         }

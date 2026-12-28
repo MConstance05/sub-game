@@ -422,9 +422,13 @@ export class Stage {
   float(dt) {
     this.flotsam = this.flotsam.filter((b) => {
       b.t += dt;
-      if (b.up) { b.y += (2.4 + b.vy * 0.4) * dt; b.o.rotation.set(Math.sin(b.t * 0.5 + b.b) * 0.7, b.a + b.t * 0.1, Math.sin(b.t * 0.4 + b.a) * 0.6); if (b.y > -5 && !b.boil) { b.boil = true; this.effects.foamPatch(b.x, b.z, 5, 8); } if (b.y >= waveHeight(b.x, b.z, this.time) * 0.8 - b.low) { b.up = false; b.soft = b.t; b.was = [b.o.rotation.x, b.o.rotation.z]; this.effects.foamPatch(b.x, b.z, 4, 6); } }
-      else if (b.y > 0 && !b.wet) { b.vy -= 9.8 * dt; b.y += b.vy * dt; b.o.rotation.set(b.b + b.t * 2, b.a, b.t * 1.4); if (b.y <= 0) { b.wet = true; this.effects.splash(b.x, b.z, 0.1); } }
+      if (b.up) { b.y += (2.4 + b.vy * 0.4) * dt; b.o.rotation.set(Math.sin(b.t * 0.5 + b.b) * 0.7, b.a + b.t * 0.1, Math.sin(b.t * 0.4 + b.a) * 0.6); if (b.y > -5 && !b.boil) { b.boil = true; this.effects.foamPatch(b.x, b.z, 5, 8); } if (b.y >= waveHeight(b.x, b.z, this.time) * 0.8 - b.low) { b.up = false; b.soft = b.t; b.a += b.t * 0.09; b.was = [b.o.rotation.x, b.o.rotation.z]; this.effects.foamPatch(b.x, b.z, 4, 6); } }
+      else if (b.y > 0 && !b.wet) { b.vy -= 9.8 * dt; b.y += b.vy * dt; b.o.rotation.set(b.b + b.t * 2, b.a, b.t * 1.4); if (b.y <= 0) { b.wet = true; this.effects.splash(b.x, b.z, 0.1); const half = (v) => v - Math.PI * Math.round(v / Math.PI); b.soft = b.t; b.was = [half(b.o.rotation.x), half(b.o.rotation.z)]; } }
       else { b.wet = true; const gone = Math.max(0, b.t - b.life); b.y = waveHeight(b.x, b.z, this.time) * 0.8 - b.low - gone * 0.4; b.x += 0.3 * dt; b.o.rotation.set(Math.sin(this.time * 0.7 + b.a) * 0.12, b.a + b.t * 0.01, Math.sin(this.time * 0.9 + b.b) * 0.14 + 0.1); if (b.was) { const k = Math.exp(-(b.t - b.soft) * 1.2); b.o.rotation.x += (b.was[0] - b.o.rotation.x) * k; b.o.rotation.z += (b.was[1] - b.o.rotation.z) * k; if (k < 0.01) b.was = null; } if (gone > 60) { this.scene.remove(b.o); return false; } }
+      if (b.up || b.wet) { // none lies in another, or in the side of a ship
+        for (const c of this.flotsam) if (c !== b && Math.abs(c.y - b.y) < 4) { const dx = b.x - c.x, dz = b.z - c.z, d = Math.hypot(dx, dz) || 1; if (d < 12) { b.x += (dx / d) * dt * 1.5; b.z += (dz / d) * dt * 1.5; } }
+        for (const o of this.objects.values()) { const q = o.userData.now; if (!q || q.y < -25) continue; const dx = b.x - q.x, dz = b.z - q.z, sn = Math.sin(q.h), cs = Math.cos(q.h), across = dx * cs + dz * sn, along = dx * sn - dz * cs, side = across < 0 ? -1 : 1; if (Math.abs(along) < 104 * (o.userData.long ?? 1) && Math.abs(across) < 22 * (o.userData.wide ?? 1)) { b.x += side * cs * dt * 5; b.z += side * sn * dt * 5; } }
+      }
       b.o.position.set(b.x, b.y, b.z); return true;
     });
   }

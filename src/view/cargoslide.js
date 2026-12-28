@@ -31,7 +31,7 @@ export function remember(hits, time) {
 export const SLIDE = /* glsl */ `
   uniform float uPast[${PAST}], uPhase; uniform vec2 uTilt;
   // How far beyond the break there is room, at a height h: the stacks across the gap come closer at the top as the halves tilt
-  float room(float back, float h) { return 7.2 - back + 2.0 * uBroke.w - max(h, 0.0) * (uTilt.x - uTilt.y); }
+  float room(float back, float h) { return 6.4 - back + 2.0 * uBroke.w - max(h, 0.0) * (uTilt.x - uTilt.y); }
   // As a stack that goes into the gap. nose: how far the end by the gap points down
   vec4 dropped(vec3 b, float own, float s, out float nose) {
     float back = max((uBroke.x - b.z) * s, 0.0), t = uBroke.y - 2.5 - 3.0 * (0.5 + 0.5 * sin(b.x * 1.9 + uBroke.x)), far = back + 0.8, slide = sqrt(far * 0.8); nose = 0.0;
@@ -51,25 +51,27 @@ export const SLIDE = /* glsl */ `
     if (uPast[0] <= hold) return vec4(0.0);
     float t = 99.0, young = 0.0, high = uPast[0];
     for (int i = 1; i < ${PAST}; i++) { float old = uPhase + float(i - 1); if (uPast[i] <= hold) { t = mix(young, old, (high - hold) / max(1e-5, high - uPast[i])); break; } young = old; high = uPast[i]; }
-    float pull = max(1.2, 9.8 * sin(abs(uRoll)) - 1.5) * (0.88 + 0.02 * (b.y - 9.0) + 0.05 * own), way = max(0.5, ${EDGE} - side * b.x), over = t - sqrt(2.0 * way / pull);
+    float pull = max(1.2, 9.8 * sin(abs(uRoll)) - 1.5) * 0.95, way = max(0.5, ${EDGE} - side * b.x), spin = fract(sin(b.z * 1.31 + b.x * 0.7) * 91.7); t -= (4.0 - floor((b.y - ${FLOOR.toFixed(1)}) / 2.6)) * min(1.1, 3.2 / sqrt(2.0 * way * pull)); // one after another, so that each is clear of the next when it tips. All of a stack turn alike
+    if (t <= 0.0) return vec4(0.0); float over = t - sqrt(2.0 * way / pull);
     if (over < 0.0) return vec4(side * 0.5 * pull * t * t, 0.0, 0.0, 0.0);
     float fall = over < 2.6 ? 4.9 * over * over : 33.0 + 5.0 * (over - 2.6); if (fall > 48.0) return vec4(0.0, 0.0, 0.0, -1.0);
-    return vec4(side * (way + sqrt(2.0 * way * pull) * min(over, 2.6) * 0.6), 0.0, (fract(own * 13.0) - 0.5) * 4.0 * min(over, 2.6), min(over, 2.6) * (0.35 + own * 1.3)) + vec4(vec3(cos(uTrim) * sin(uRoll), -cos(uTrim) * cos(uRoll), sin(uTrim)) * fall, 0.0);
+    return vec4(side * (way + sqrt(2.0 * way * pull) * min(over, 2.6) * 0.8), 0.0, (spin - 0.5) * 3.0 * min(over, 2.6), min(over, 2.6) * min(over, 2.6) / (min(over, 2.6) + 0.9) * (0.3 + spin * 0.9)) + vec4(vec3(cos(uTrim) * sin(uRoll), -cos(uTrim) * cos(uRoll), sin(uTrim)) * fall, 0.0);
   }`;
 
 export function slid(hits, x, y, z, own, out) {
   const roll = hits.uRoll.value, trim = hits.uTrim.value, p = hits.uPast.value, side = roll < 0 ? -1 : 1; out.x = out.y = out.z = out.turn = 0; out.over = -1; const B = hits.uBroke.value;
   const hold = 0.22 + 0.2 * bay(z) + 0.1 * clump(1 - (side * x) / 13, z) + (own - 0.5) * 0.016 - (y - 9) * 0.012; if (B.y >= 0 && Math.abs(z - B.x) < REACH && hold >= B.z) return dropped(B, x, y, z, own, roll, trim + (z > B.x ? hits.uTilt.value.y : hits.uTilt.value.x), hits.uTilt.value.x - hits.uTilt.value.y, out); if (p[0] <= hold) return out;
   let t = 99, young = 0, high = p[0]; for (let i = 1; i < PAST; i++) { const old = hits.uPhase.value + i - 1; if (p[i] <= hold) { t = young + ((old - young) * (high - hold)) / Math.max(1e-5, high - p[i]); break; } young = old; high = p[i]; }
-  const pull = Math.max(1.2, 9.8 * Math.sin(Math.abs(roll)) - 1.5) * (0.88 + 0.02 * (y - 9) + 0.05 * own), way = Math.max(0.5, EDGE - side * x), over = t - Math.sqrt((2 * way) / pull); out.over = over;
+  const pull = Math.max(1.2, 9.8 * Math.sin(Math.abs(roll)) - 1.5) * 0.95, way = Math.max(0.5, EDGE - side * x), sp = Math.sin(z * 1.31 + x * 0.7) * 91.7, spin = sp - Math.floor(sp); t -= (4 - Math.floor((y - FLOOR) / 2.6)) * Math.min(1.1, 3.2 / Math.sqrt(2 * way * pull)); if (t <= 0) return out;
+  const over = t - Math.sqrt((2 * way) / pull), o26 = Math.min(over, 2.6); out.over = over;
   if (over < 0) { out.x = side * 0.5 * pull * t * t; return out; }
   const fall = over < 2.6 ? 4.9 * over * over : 33 + 5 * (over - 2.6); out.fall = fall; if (fall > 48) return null;
-  out.x = side * (way + Math.sqrt(2 * way * pull) * Math.min(over, 2.6) * 0.6) + Math.cos(trim) * Math.sin(roll) * fall; out.y = -Math.cos(trim) * Math.cos(roll) * fall; out.z = Math.sin(trim) * fall + (((own * 13) % 1) - 0.5) * 4 * Math.min(over, 2.6); out.turn = Math.min(over, 2.6) * (0.35 + own * 1.3); return out;
+  out.x = side * (way + Math.sqrt(2 * way * pull) * o26 * 0.8) + Math.cos(trim) * Math.sin(roll) * fall; out.y = -Math.cos(trim) * Math.cos(roll) * fall; out.z = Math.sin(trim) * fall + (spin - 0.5) * 3 * o26; out.turn = (o26 * o26 / (o26 + 0.9)) * (0.3 + spin * 0.9); return out;
 }
 
 function dropped(B, x, y, z, own, roll, tilt, apart, out) {
   const s = z > B.x ? -1 : 1, back = Math.max((B.x - z) * s, 0), t = B.y - 2.5 - 3 * (0.5 + 0.5 * Math.sin(x * 1.9 + B.x)), far = back + 0.8; if (t <= 0) return out;
-  const over = t - Math.sqrt(far * 0.8); const room = (h) => 7.2 - back + 2 * B.w - Math.max(h, 0) * apart; if (over <= 0) { out.z = s * Math.min(1.25 * t * t, Math.max(0, room(y) - 6.1 + back)); return out; } out.over = over;
+  const over = t - Math.sqrt(far * 0.8); const room = (h) => 6.4 - back + 2 * B.w - Math.max(h, 0) * apart; if (over <= 0) { out.z = s * Math.min(1.25 * t * t, Math.max(0, room(y) - 6.1 + back)); return out; } out.over = over;
   const level = Math.floor((y - FLOOR) / 2.6), loose = Math.max(over - 0.8 - (4 - level) * 0.35 - 0.1 * own, 0), one = Math.min(over, 1), lean = 0.4 * one * one, k = Math.min(loose / 1.1, 1), free = k * k * (3 - 2 * k);
   const fall = loose < 1.5 ? 4.9 * loose * loose : 11.025 + 6.5 * (loose - 1.5); out.fall = fall; if (fall > 48) return null;
   const up = y - FLOOR, turned = lean + (1.3 + own * 0.3 - lean) * free, far_ = 0.8 * Math.cos(lean) + up * Math.sin(lean) + level * 0.45 * one * one; out.x = (own - 0.5) * 1.2 * Math.min(loose, 1.5) + Math.cos(tilt) * Math.sin(roll) * fall;
