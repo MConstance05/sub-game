@@ -8,6 +8,7 @@ import { CELLAT, LAUNCHER, MOUNTS, TUBEAT, outAt } from '../sim/ports.js';
 import { STERN } from '../sim/pods.js';
 import { ARMS, BOMBS } from '../sim/jetaim.js';
 import { shared, waveHeight } from './water.js';
+import { WAITING } from './shoal.js';
 
 const { sin, cos, min, max, hypot, tan, PI } = Math, FOV = 42, EMPTY = { c: [], tp: [], ml: [], dc: [], mn: [] };
 const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -63,7 +64,7 @@ export const SHOWN = {
     ['Up close', { model: (stage) => stage.orbital.view.ship, focus: (S) => ({ x: S.x, y: LOW, z: S.z }), h: 0, half: [520, 190, 520], at: 'over', az: 0.62, el: 0.24, then: (stage) => { const { ship, dusk } = stage.orbital.view; ship.position.y = LOW; ship.userData.set(1, 0, dusk * 0.25, null, 0); ship.userData.haze.visible = false; }, state: (S, t) => ({ ob: { x: S.x, z: S.z, h: 0.0001, pass: null } }) }],
     ['Searching the sea', { alone: false, focus: (S) => ({ x: S.x, y: 60, z: S.z }), h: 0, half: [420, 150, 420], at: 'over', az: 0.4, el: 0.12, state: (S, t, dt, stage, now) => { const n = Math.floor(t / 17); return { ob: { x: S.x, z: S.z, h: 0.0001, pass: { n, k: 'cross', x: S.x, z: S.z, a: 0.7 + n, at: now - (t % 17) } } }; } }],
   ],
-  fish: [['Mackerel', shoal('mackerel', 130, [7, 6, 9])], ['Jacks', shoal('jack', 26, [5, 4, 7])], ['Tuna', shoal('tuna', 4, [4, 3, 5])], ['Swordfish', shoal('swordfish', 1, [1.4, 1.2, 2.8])], ['Shark', shoal('shark', 1, [2, 1.6, 3.6])]],
+  fish: [['Mackerel', shoal('mackerel', 130, [7, 6, 9])], ['Jacks', shoal('jack', 26, [5, 4, 7])], ['Tuna', shoal('tuna', 4, [4, 3, 5])], ['Swordfish', shoal('swordfish', 1, [1.4, 1.2, 2.8])], ['Shark', shoal('shark', 1, [2, 1.6, 3.6])]].filter(([name]) => !WAITING.has(name.toLowerCase())),
   whale: [['Swimming', { key: 'q905', half: [5, 4, 9], at: 'under', az: 0.8, el: 0.1, state: (S, t) => ({ tr: [{ i: 905, k: 0, c: 3, s: 0, ...round(S, t, 180, 3, -26 + 4 * sin(t * 0.12), { p: 0.09 * cos(t * 0.12) }) }] }) }], ['Jumping', leaper()]],
   drone: [['', { key: 'q906', half: [1.2, 1, 4.6], at: 'under', az: 0.75, el: 0.16, state: (S, t) => ({ sd: [{ i: 906, o: 0, f: 1, age: 10 + t, bat: 90, ...round(S, t, 180, 9, -30) }] }) }]],
   buoy: [['', { key: 'B907', off: [0, 1.6, 0], half: [1.7, 3.6, 1.7], at: 'over', az: 0.6, el: 0.2, state: (S) => ({ by: [{ i: 907, o: 0, up: 1, x: S.x, y: 0, z: S.z }] }) }]],

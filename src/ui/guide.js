@@ -81,7 +81,7 @@ export const GUIDE = {
       }],
       ['fish', 'Fish', {
         is: 'They live here too, and now and then some swim by.',
-        does: 'Schools of mackerel and jacks, a few tuna, sometimes a swordfish and very rarely a great white shark. They shy away from hulls, torpedoes and explosions.',
+        does: 'Schools of mackerel and jacks, sometimes a few tuna. They shy away from hulls, torpedoes and explosions.',
         counter: 'Nothing. They make no sound, a ping does not show them, and they stop no weapon.',
         facts: [], carries: [],
       }],
