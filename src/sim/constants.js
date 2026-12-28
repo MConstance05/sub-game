@@ -2,9 +2,10 @@
 // Units are metres, seconds and radians. Bearings run clockwise from north:
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
-// Raise this when messages change shape, so a stale tab is told to refresh.
 import { SIZE as BIG, PARTS, PIECES } from './carrierplan.js';
-export const PROTOCOL = 78;
+
+// Raise this when messages change shape, so a stale tab is told to refresh.
+export const PROTOCOL = 80;
 // The day and night cycle, a match option: how long it takes, and when the sun goes down in every round. It is up again just before a round of ten minutes ends
 export const DAY = { cycle: 1200, sunset: 75 };
 
