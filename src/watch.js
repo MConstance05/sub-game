@@ -58,7 +58,7 @@ export function news(e, who) {
 
 export function createWatch({ stage, hud, sound, play, settings, save, getRound }) {
   const pos = { x: 0, y: 40, z: 0 }, vel = { x: 0, y: 0, z: 0 }, off = { x: 0, y: 0, z: 0 }, at = { x: 0, y: 0, z: 0 }, held = (...c) => c.some((k) => play.keys.has(k));
-  let on = false, key = null, dist = 170, pace = PACE.usual, list = [], last = null, fresh = true, back = null, marks = true, bare = false, legend = 0, flown = false, aim = null, told = -1e9;
+  let on = false, key = null, dist = 170, pace = PACE.usual, list = [], last = null, fresh = true, back = null, marks = true, bare = false, legend = 0, flown = false, aim = null, told = -1e9, room = 170;
   const v = stage.view, clear = () => settings.clearWater !== false, find = (k) => list.find((q) => q.key === k), said = new Map();
   const box = document.createElement('div'); box.className = 'watchbar'; box.innerHTML = `<div class="followed"></div><div class="legend panel">${LEGEND.map(([k, t]) => `<div><span>${k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('')}</span><span>${t}</span></div>`).join('')}</div>`; hud.root.append(box);
   const line = box.firstChild, keys = box.lastChild;
@@ -74,9 +74,11 @@ export function createWatch({ stage, hud, sound, play, settings, save, getRound 
     place(q); const p = seat(); Object.assign(off, { x: was.x - p.x, y: was.y - p.y, z: was.z - p.z }); if (cut || Math.hypot(off.x, off.y, off.z) > 700) Object.assign(off, { x: 0, y: 0, z: 0 }); // glides over to what is near, and is at once beside what is far away
   }
   function let_go(quiet) { if (!key) return; key = null; Object.assign(vel, { x: 0, y: 0, z: 0 }); if (!quiet) sound.click(); }
-  // Where the camera goes to look at `at` from `dist` metres away
-  function seat() {
+  // Where the camera goes to look at `at` from `dist` metres away. dt: it comes nearer or backs off smoothly
+  function seat(dt = 0) {
     const cp = Math.cos(v.pitch), x = Math.sin(v.yaw) * cp, y = Math.sin(v.pitch), z = -Math.cos(v.yaw) * cp; let d = dist;
+    if (at.y < -9 && at.y - y * d > -4) { const under = (at.y + 4) / y; if (under > last.far * 0.28) d = under; } // under water together with it, not at the waterline where nothing can be seen of it
+    room = dt ? room + (d - room) * (1 - Math.exp(-dt * 6)) : d; d = room;
     for (let k = 0; k < 14 && at.y - y * d < stage.terrain.heightAt(at.x - x * d, at.z - z * d) + 3; k++) d *= 0.87; // nearer, rather than through a hill
     return { x: at.x - x * d, y: at.y - y * d, z: at.z - z * d };
   }
@@ -87,7 +89,7 @@ export function createWatch({ stage, hud, sound, play, settings, save, getRound 
     const cam = stage.camera, T = stage.terrain, fov = 58 - 40 * v.zoom, q = key && find(key);
     if (q) {
       if (last && (q.arm || q.kind === 'air')) v.yaw = wrapAngle(v.yaw + clamp(wrapAngle(q.h - last.h), -0.3, 0.3)); // it turns along with what flies or runs
-      last = q; place(q); const p = seat(), ease = Math.exp(-dt * 5); off.x *= ease; off.y *= ease; off.z *= ease; Object.assign(pos, { x: p.x + off.x, y: p.y + off.y, z: p.z + off.z });
+      last = q; place(q); const p = seat(dt), ease = Math.exp(-dt * 5); off.x *= ease; off.y *= ease; off.z *= ease; Object.assign(pos, { x: p.x + off.x, y: p.y + off.y, z: p.z + off.z });
     } else {
       const cp = Math.cos(v.pitch), sin = Math.sin(v.yaw), cos = Math.cos(v.yaw), f = (held('KeyW', 'ArrowUp') ? 1 : 0) - (held('KeyS', 'ArrowDown') ? 1 : 0), r = (held('KeyD') ? 1 : 0) - (held('KeyA') ? 1 : 0), u = (held('Space') ? 1 : 0) - (held('KeyC') ? 1 : 0);
       const x = sin * cp * f + cos * r, y = Math.sin(v.pitch) * f + u, z = -cos * cp * f + sin * r, n = Math.hypot(x, y, z), go = n ? (pace * (held('ShiftLeft', 'ShiftRight') ? PACE.fast : 1)) / Math.max(1, n) : 0, ease = 1 - Math.exp(-dt * (n ? 5 : 6));

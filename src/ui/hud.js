@@ -478,7 +478,7 @@ export class Hud {
     g.font = `600 15px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3;
     for (const q of contacts) { const name = players.find((p) => p.id === q.k)?.name, x = X(q.x), y = Y(q.z) + 21; if (!name || x < 0 || x > w || y > w - 34) continue; g.strokeStyle = 'rgba(4,14,20,0.75)'; g.strokeText(name, x, y); g.fillStyle = color(q.k); g.fillText(name, x, y); }
     const x = X(this.mapAt.x), y = Y(this.mapAt.z); for (const [k, col] of [[3.4, 'rgba(4,14,20,0.7)'], [1.5, WHITE]]) { g.lineWidth = k; g.strokeStyle = col; g.beginPath(); for (const [i, j] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { g.moveTo(x + i * 4, y + j * 4); g.lineTo(x + i * 12, y + j * 12); } g.stroke(); } g.lineWidth = 1;
-    g.fillStyle = 'rgba(4,14,20,0.72)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.fillStyle = WHITE; g.fillText('Click on something to follow it, or anywhere to go there · M to close', w / 2, w - 14);
+    g.fillStyle = 'rgba(4,14,20,0.72)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.fillStyle = WHITE; g.fillText('Click on something to follow it, or anywhere to go there · M to close', w / 2, w - 14, w - 24);
   }
   mapSub(g, x, y, h, col, own) {
     const k = this.bigMap ? 1.5 : 1;
