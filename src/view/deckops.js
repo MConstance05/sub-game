@@ -97,7 +97,7 @@ function shadeUnder(o, q, on) {
 }
 
 // ---- one ship ---------------------------------------------------------------------------------------
-const YARD = [[12.9, 79, Math.PI], [12.9, 84.5, Math.PI], [12.9, 90, Math.PI]]; // where the tugs wait, along the wall of the island
+const YARD = [[15.7, 81, Math.PI], [15.7, 86.5, Math.PI], [15.7, 92, Math.PI]]; // where the tugs wait, along the wall of the island
 function crew(o) { // everything here that belongs to one ship and lives as long as it does
   const g = new THREE.Group(), spots = SPOTS.map((s) => { const m = make(s.kind); m.position.set(s.x, DECK + STAND[s.kind], s.z); m.rotation.y = -s.h; m.visible = false; const d = shadow(s.kind); d.position.y = -STAND[s.kind] + 0.05; m.add(d); const f = new THREE.Group(); for (const [geo, mat] of distant(s.kind)) f.add(new THREE.Mesh(geo, mat)); f.visible = false; m.userData.far = f; m.add(f); g.add(m); return m; }), wrecks = SPOTS.map(() => null);
   const tugs = YARD.map(([x, z, h]) => { const m = copy(kit.tug); m.rotation.order = 'YXZ'; g.add(m); return { o: m, x, z, h, v: 0, busy: null }; });
