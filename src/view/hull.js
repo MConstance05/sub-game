@@ -38,8 +38,9 @@ const COMMON = /* glsl */ `
   }
   // Dents: x how far in, metres, y how near to the middle of one, 0 to 1. The blast has pushed the plating in between the frames, which hold, and it has folded and creased
   float hollow(float d) { float k = clamp(1.0 - d, 0.0, 1.0); return k * k * (3.0 - 2.0 * k); }
+  bool dentNear(vec3 p) { for (int i = 0; i < ${MAX_DENTS}; i++) { if (i >= uDented) break; vec3 d = (p - uDents[i].xyz) * vec3(1.0, 1.0, 0.82); float r = uDents[i].w * 1.43; if (dot(d, d) < r * r) return true; } return false; } // most of the hull is nowhere near one
   vec2 pressed(vec3 p, float fine) {
-    vec2 o = vec2(0.0); float n = lumps(p * 0.55) - 0.5, wide = 0.0;
+    vec2 o = vec2(0.0); if (!dentNear(p)) return o; float n = lumps(p * 0.55) - 0.5, wide = 0.0;
     for (int i = 0; i < ${MAX_DENTS}; i++) {
       if (i >= uDented) break; vec4 s = uDents[i]; float d = length((p - s.xyz) * vec3(1.0, 1.0, 0.82)) / s.w + n * 0.55, k = hollow(d);
       o.x = max(o.x, k * s.w * (0.06 + 0.17 * uDeep[i])); o.y = max(o.y, clamp(1.15 - d, 0.0, 1.0) * (0.35 + 0.65 * uDeep[i])); wide = max(wide, k);
@@ -107,7 +108,7 @@ const SAIL = /* glsl */ `if (uSail > 0.5) { bool onSail = vHull.y > 6.05 && vHul
 // What a dent has done to the coat of tiles: some lost, some cracked, the frames under it scraped down to metal, and soot
 const MARKED = /* glsl */ `
         if (uDented > 0) {
-          vec3 px = dFdx(vHull), py = dFdy(vHull); vec2 dent = pressed(vHull, 1.0);
+          vec3 px = dFdx(vHull), py = dFdy(vHull); vec2 dent = dentNear(vHull) ? pressed(vHull, 1.0) : vec2(0.0);
           if (dent.y > 0.0) {
             float wide = length(px) + length(py), kind = floor(vPaint.z + 0.5), marks = dent.y; dentOn = 1.0; dentSlope = vec2(pressed(vHull + px, 1.0).x, pressed(vHull + py, 1.0).x) - dent.x;
             float n1 = lumps(vHull * 1.3 + 3.0), n2 = lumps(vHull * vec3(5.0, 5.0, 1.6)), n3 = lumps(vHull * 13.0);

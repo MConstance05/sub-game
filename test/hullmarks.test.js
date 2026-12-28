@@ -31,3 +31,11 @@ test('blasts in one place deepen one dent, there are only so many, and everyone 
   for (let i = 0; i < 30; i++) g.burst(blast(i % 2 ? 9 : -9, -60 + (i % 5) * 3, -40 + i * 2.6)); assert.ok(b.dents.length <= DENT.most);
   b.alive = true; const own = g.snapshotFor('b').me.dt; g.subs.get('a').alive = false; const seen = g.snapshotFor('a').c.find((c) => c.k === 'b').dt; assert.deepEqual(own, seen); assert.ok(own.length > 1);
 });
+
+test('plating is made finer only near a mark, without gaps along the edges two triangles share', async () => {
+  const THREE = await import('three'), { refined, refinedNear } = await import('../src/view/refine.js'), flatSheet = new THREE.PlaneGeometry(40, 10, 4, 1), fine = refined(flatSheet, () => 1);
+  const area = (g) => { const p = g.attributes.position, x = g.index.array; let s = 0; for (let i = 0; i < x.length; i += 3) s += ((p.getX(x[i + 1]) - p.getX(x[i])) * (p.getY(x[i + 2]) - p.getY(x[i])) - (p.getX(x[i + 2]) - p.getX(x[i])) * (p.getY(x[i + 1]) - p.getY(x[i]))) / 2; return s; };
+  const near = refinedNear(fine, [[-20, 0, 0, 3]]); for (const g of [fine, near]) assert.ok(Math.abs(area(g) - 400) < 0.01); assert.ok(near.index.count < fine.index.count / 2 && near.index.count > flatSheet.index.count);
+  const edges = new Map(), x = fine.index.array; for (let i = 0; i < x.length; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const k = [x[i + a], x[i + b]].sort((p, q) => p - q).join(); edges.set(k, (edges.get(k) ?? 0) + 1); }
+  const p = fine.attributes.position, rim = (i) => Math.abs(Math.abs(p.getX(i)) - 20) < 1e-4 || Math.abs(Math.abs(p.getY(i)) - 5) < 1e-4; for (const [k, n] of edges) if (n === 1) assert.ok(k.split(',').every((i) => rim(+i)));
+});

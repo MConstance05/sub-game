@@ -10,7 +10,7 @@ import { throughWater } from './seabed.js';
 import { MAX_SCARS, MAX_DENTS, measureSkin, hullPoint, hullMaterial, paintMaterial, tornPlates, bendAt } from './hull.js';
 import { SAIL_Z, tileTexture, buildLooseEnds } from './fittings.js';
 import { buildInterior } from './interior.js';
-import { refined } from './refine.js';
+import { refined, refinedNear, letGo } from './refine.js';
 import { hasTube, tubeShape, coverShape, lidShape } from './silo.js';
 import plan from '../assets/submarine.json';
 import boat from '../assets/boat.pack?url';
@@ -126,11 +126,19 @@ export function createSubmarine() {
   part.wells.visible = false; part.masts.position.y = LOWERED;
 
   let soft = false; // it has been hit, and is drawn with the shapes that can bend
-  let inside; // the rooms inside are only there once something has opened the hull
-  const holed = () => { if (inside) return; k.interior ??= refined(buildInterior(), () => 0.9); inside = new THREE.Mesh(k.interior, hullMaterial(k.rooms, damage, 'inside')); g.add(inside); };
+  let rooms = null, inside; // the rooms inside are only there once something has opened the hull
+  const holed = () => { if (inside) return; k.interior ??= refined(buildInterior(), () => 1.3); inside = new THREE.Mesh(k.interior, hullMaterial(k.rooms, damage, 'inside')); g.add(inside); fit(); };
   const add = (geo, mat) => { const o = new THREE.Mesh(soft && geo.attributes._paint ? bendable(geo) : geo, mat); g.add(o); return o; };
 
-  const soften = () => { if (soft) return; soft = true; g.traverse((o) => { if (o.isMesh && o.geometry.attributes._paint) o.geometry = bendable(o.geometry); }); measureSkin(part.skin.geometry); };
+  let fine = null, own = null; // the skin that can bend everywhere, and the one that can near the marks only, which is much less to draw
+  const soften = () => {
+    if (!soft) { soft = true; g.traverse((o) => { if (o.isMesh && o.geometry.attributes._paint) o.geometry = bendable(o.geometry); }); fine = part.skin.geometry; measureSkin(fine); }
+  };
+  const fit = () => {
+    if (!soft && !inside) return; const marks = []; for (const v of damage.uScars.value) if (v.w > 0) marks.push([v.x, v.y, v.z, v.w * 2.5, 1]); for (let i = 0; i < damage.uDented.value; i++) { const v = damage.uDents.value[i]; marks.push([v.x, v.y, v.z, v.w * 1.6]); }
+    const was = own, whole = damage.uCrush.value > 0 || damage.uBend.value.y !== 0; if (soft) { own = whole ? null : refinedNear(fine, marks); part.skin.geometry = own ?? fine; if (was) letGo(was); }
+    if (inside) { const old = rooms; inside.geometry = rooms = refinedNear(k.interior, marks.filter((m) => m[4]).map(([x, y, z, r]) => [x, y, z, r * 0.6])); if (old) letGo(old); }
+  };
   // Hits: [distance along the hull, angle, size]. The hull shader cuts the holes, plates go round them
   let known = 0, plates = [];
   const u = g.userData; u.water = damage;
@@ -140,19 +148,19 @@ export function createSubmarine() {
     for (const p of plates) { g.remove(p); p.geometry.dispose(); }
     if (hits.length) soften();
     plates = hits.map((q) => { const o = tornPlates(q, k.ripped); o.userData.z = q[0]; return o; });
-    if (plates.length) { g.add(...plates); holed(); }
     for (let i = 0; i < MAX_SCARS; i++) { const q = hits[i], v = damage.uScars.value[i]; if (q) { const p = hullPoint(q[0], q[1]); v.set(p.x, p.y, p.z, q[2]); } else v.set(0, 0, 0, 0); }
+    if (plates.length) g.add(...plates); if (plates.length && !inside) holed(); else fit();
   };
   // Dents: [distance along the hull, angle, size, how deep, 0 to 1]. The hull shader presses them in
   let dented = null;
   u.dents = (list = []) => {
     if (list === dented || (!list.length && !damage.uDented.value)) return; dented = list; if (list.length) soften(); damage.uDented.value = Math.min(MAX_DENTS, list.length);
-    list.slice(0, MAX_DENTS).forEach(([z, a, r, deep], i) => { const p = hullPoint(z, a); damage.uDents.value[i].set(p.x, p.y, p.z, r); damage.uDeep.value[i] = deep; });
+    list.slice(0, MAX_DENTS).forEach(([z, a, r, deep], i) => { const p = hullPoint(z, a); damage.uDents.value[i].set(p.x, p.y, p.z, r); damage.uDeep.value[i] = deep; }); fit();
   };
   // 0 is whole, 1 is crushed flat
-  u.crush = (c) => { damage.uCrush.value = c; if (c > 0.3) part.masts.visible = false; };
+  u.crush = (c) => { damage.uCrush.value = c; if (c > 0 && own) fit(); if (c > 0.3) part.masts.visible = false; };
   // A back that is about to break: up in the middle when `amount` is above zero, sagging below it
-  u.bend = (z0, amount) => { damage.uBend.value.set(z0, amount); for (const o of plates) o.position.y = bendAt(o.userData.z, z0, amount); };
+  u.bend = (z0, amount) => { damage.uBend.value.set(z0, amount); if (amount && own) fit(); for (const o of plates) o.position.y = bendAt(o.userData.z, z0, amount); };
   // Keep only the part of the hull between two places, with its insides showing at the broken ends
   u.slice = (from, to, sailToo = true, ends = null) => { // `ends`: loose ends made earlier, by looseKey
     damage.uCut.value.set(from, to); holed();
@@ -201,7 +209,7 @@ export function createSubmarine() {
   };
   u.tubeAt = (n, p, way) => { if (!pod) return false; pod.part.podbox.updateWorldMatrix(true, false); p.fromArray(plan.canisters[n]); p.z -= 0.18; p.applyMatrix4(pod.part.podbox.matrixWorld); way.set(0, 0, -1).transformDirection(pod.part.podbox.matrixWorld); return true; };
   u.burn = (v) => { damage.uBurn.value = v; };
-  u.dispose = () => { for (const m of [skin, fixed, moving, dry, inside?.material, pod?.cans.material]) m?.dispose(); pod?.cans.dispose(); for (const o of g.children) if (o.userData.own) o.geometry.dispose(); for (const p of plates) p.geometry.dispose(); };
+  u.dispose = () => { if (own) letGo(own); if (rooms) letGo(rooms); own = rooms = null; for (const m of [skin, fixed, moving, dry, inside?.material, pod?.cans.material]) m?.dispose(); pod?.cans.dispose(); for (const o of g.children) if (o.userData.own) o.geometry.dispose(); for (const p of plates) p.geometry.dispose(); };
 
   g.rotation.order = 'YXZ';
   const turn = (name, a) => part[name].quaternion.setFromAxisAngle(A.fromArray(plan.parts[name].axis), a);
