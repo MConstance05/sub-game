@@ -58,7 +58,7 @@ export const PACE = { walk: WALK.L, run: RUN.L, bag: WALK.L }; // metres for eac
 
 // ---- standing, and all kinds of work
 const stand = (t, o = {}) => { const s = Math.sin(t * Math.PI * 2), w = 0.028 * Math.sin(t * Math.PI * 2 + 0.6); return { root: [w, -0.012 - 0.006 * Math.abs(s), 0], hips: [0, 0, w * 0.9], spine: [0.02, 0, -w * 0.8], chest: [0.015 * Math.sin(t * Math.PI * 8), 0, 0], foot: { r: { at: [0.135, ANKLE, -0.02], yaw: -0.24 }, l: { at: [-0.125, ANKLE, 0.03], yaw: 0.22 } }, hand: { r: { bend: 0.3, swing: 0.04 }, l: { bend: 0.24, swing: 0.02 } }, ...o }; };
-const kneel = (o = {}) => ({ root: [0, -0.42, 0.02], hips: [0.1, 0, 0], spine: [0.22, 0, 0], chest: [0.16, 0, 0], neck: [0.12, 0, 0], head: [0.12, 0, 0], foot: { l: { at: [-0.15, ANKLE, -0.36], yaw: 0.1 }, r: { at: [0.13, 0.15, 0.47], pitch: 1.25, toe: 1.1, knee: [0.25, -0.6, -1] } }, ...o });
+const kneel = (o = {}) => ({ root: [0, -0.42, 0.02], hips: [0.1, 0, 0], spine: [0.22, 0, 0], chest: [0.16, 0, 0], neck: [0.12, 0, 0], head: [0.12, 0, 0], foot: { l: { at: [-0.15, ANKLE, -0.36], yaw: 0.1 }, r: { at: [0.13, 0.185, 0.47], pitch: 1.25, toe: 1.1, knee: [0.25, -0.6, -1] } }, ...o });
 const pole = (tip, through) => { const d = unit(sub(through, tip)); return { at: tip, q: times(carry(Y, X, d, X), [0, 0, 0, 1]) }; }, along = (tip, through, m) => add(tip, mul(unit(sub(through, tip)), m));
 const grip = (g, at, o = {}) => ({ at, elbow: [g * 0.7, -0.8, 0.3], ...o });
 // name: [seconds for one round, poses in a round, the pose at t from 0 to 1]

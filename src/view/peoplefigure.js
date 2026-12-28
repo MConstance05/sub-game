@@ -16,9 +16,9 @@ const SKINS = [0xc58a6b, 0xd19a7c, 0x9a6244, 0x6a4029, 0xb87c5c, 0x4e2e1e, 0xc99
 
 // ---- what somebody wears. o: { shirt, legs, vest, kind: 'vest' | 'kapok', hat, on: 'helmet' | 'cap' | 'hard', gloves, collar }, colours as numbers
 export function outfit(o, n = 0) {
-  const c = (hex) => { const k = new THREE.Color(hex ?? 0x222222); return [k.r, k.g, k.b]; }, parts = [PART.base, PART.head, PART[o.on ?? 'helmet'], o.gloves === null ? PART.hands : PART.gloves]; if (o.vest !== undefined) parts.push(PART[o.kind ?? 'vest']); if (o.collar) parts.push(PART.collar); if (o.on === 'cap' || o.on === 'hard') parts.push(PART.hair);
+  const c = (hex) => { const k = new THREE.Color(hex ?? 0x222222); return [k.r, k.g, k.b]; }, cloth = (hex) => { const k = c(hex), g = k[0] * 0.3 + k[1] * 0.55 + k[2] * 0.15; return k.map((v) => (v + (g - v) * 0.24) * 0.74); } /* cotton that has seen sun, salt and washing */, parts = [PART.base, PART.head, PART[o.on ?? 'helmet'], o.gloves === null ? PART.hands : PART.gloves]; if (o.vest !== undefined) parts.push(PART[o.kind ?? 'vest']); if (o.collar) parts.push(PART.collar); if (o.on === 'cap' || o.on === 'hard') parts.push(PART.hair);
   const worn = 0.9 + ((n * 7) % 5) * 0.035, dim = (a) => a.map((v) => v * worn); // washed more or less often
-  return { mask: parts.reduce((s, p) => s + 2 ** p, 0), dyes: [dim(c(o.shirt)), dim(c(o.legs ?? 0x1c2330)), c(SKINS[(n * 5 + 1) % SKINS.length]), dim(c(o.vest)), c(o.hat ?? o.shirt), c(HAIRS[(n * 3) % HAIRS.length]), [1, 1, 1], c(o.gloves ?? 0x1b1b1d)] };
+  return { mask: parts.reduce((s, p) => s + 2 ** p, 0), dyes: [dim(cloth(o.shirt)), dim(cloth(o.legs ?? 0x1c2330)), c(SKINS[(n * 5 + 1) % SKINS.length]), dim(cloth(o.vest)), cloth(o.hat ?? o.shirt), c(HAIRS[(n * 3) % HAIRS.length]), [1, 1, 1], c(o.gloves ?? 0x1b1b1d)] };
 }
 
 // ---- everybody's turns and colours
@@ -49,7 +49,7 @@ export function loadPeople() {
   })());
 }
 function material(map, normalMap) {
-  const m = throughWater(new THREE.MeshStandardMaterial({ map, normalMap, roughness: 1 })), was = m.onBeforeCompile; m.name = 'people';
+  const m = throughWater(new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(1.7, 1.7), roughness: 1 })), was = m.onBeforeCompile; m.name = 'people';
   m.onBeforeCompile = (s) => {
     was(s); s.uniforms.uCrew = crewBook; s.uniforms.uNight = lampDark; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${BEND_HEAD} varying vec3 vDye; varying vec2 vWear;`)
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n mat4 crewM = crewTurn(); float crewIn = crewTuck(); objectNormal = mat3(crewM) * objectNormal;')
