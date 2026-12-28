@@ -123,9 +123,9 @@ export const GUIDE = {
     ['Submarine: missiles', [
       ['cruise', 'Cruise missile', {
         is: 'A strong, fast blow at long range.',
-        does: `For ships and submarines you have found. Fire it at a locked target or at a spot on the map. It flies over the water and dives on what it is after.`,
-        counter: `Shoot it down with an anti-missile missile, early. Otherwise dive and move: it goes for a place, and its blast only reaches ${m(MISSILE.blast)}. It explodes if an island is in the way.`,
-        facts: [['Fire from', `${m(SUB.missileDepth)} or shallower`], ['Reach', span(MISSILE.minRange, MISSILE.maxRange)], ['A direct hit takes', hull(MISSILE.damage)], ['You carry', `${MISSILE.count - HYPER.count}, or up to ${MISSILE.count}`]],
+        does: `For ships and submarines you have found. Fire it at a locked target or at a spot on the map. It flies over the water and dives on what it is after. It goes no deeper than ${m(MISSILE.full)}, so use torpedoes against deep submarines.`,
+        counter: `Shoot it down with an anti-missile missile, early. Otherwise dive: it does less and less harm below ${m(MISSILE.full)} and none below ${m(MISSILE.deepest)}. Moving helps too, because it goes for a place. It explodes if an island is in the way.`,
+        facts: [['Fire from', `${m(SUB.missileDepth)} or shallower`], ['Reach', span(MISSILE.minRange, MISSILE.maxRange)], ['Deepest target', m(MISSILE.deepest)], ['A direct hit takes', hull(MISSILE.damage)], ['You carry', `${MISSILE.count - HYPER.count}, or up to ${MISSILE.count}`]],
       }],
       ['hyper', 'Hypersonic missile', {
         is: 'Five times the speed of sound. Almost nothing stops it.',
