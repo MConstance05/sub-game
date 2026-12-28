@@ -33,7 +33,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | 4 | Launch the SeaScan drone, then switch between it and your submarine. It maps the sea floor |
 | 5 | Drop a sonar mine. It pings when an enemy comes in range and explodes when they come within 70 m |
 | 7 | Canister launcher, on the surface only: twelve explosive canisters at the locked target, or at a spot picked on the map, 250 to 1400 m away |
-| 8 | Aim the round's one SLBM (a nuclear missile) on the map, then click to launch it (30 m or shallower). It leaves 40 seconds later. Press 8 again to call it off |
+| 8 | Aim the round's one SLBM (a nuclear missile) on the map, then click to launch it (30 m or shallower). It leaves 40 seconds later. It sinks ships within 300 m, harms everything within 400 m that is less than 150 m deep, and its shockwave does a little damage near the surface out to 800 m. Press 8 again to call it off |
 | 9 | The same with the round's one deep SLBM. It sinks to just above the sea floor and goes off there. It is deadly to submarines in the deep and does little near the surface, but its wave damages ships and shallow submarines close by |
 | R | Release a radio buoy (150 m deep or shallower, 15 knots or slower). A cable joins you to it, which breaks if you stay above 15 knots. With all 800 m of it out you drag the buoy along, at 10 knots or slower. It links you with your aircraft while you are deeper than 20 m. Shallower than that your own mast does |
 | 0 | Call the radar plane. It circles your buoy for five minutes and shows ships, missiles, aircraft and submarines down to 50 m |

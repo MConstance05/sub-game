@@ -3,7 +3,7 @@
 // the sea and whips it white. Much faster still, its nose and the thin layer of air in front of it begin to glow.
 // Everything here follows from how fast the missile is in the snapshot (v), so whoever joins late sees the same.
 import * as THREE from 'three';
-import { HYPER, clamp } from '../sim/constants.js';
+import { HYPER, ICBM, clamp } from '../sim/constants.js';
 import { finGeometry } from './fittings.js';
 import { gather } from './traffic.js';
 import { createJet } from './plumes.js';
@@ -155,6 +155,8 @@ export function createShocks(scene) {
     leave(from, d, h, p, wide, own) { const c = free(); Object.assign(c, { t: 0.16, from, d, speed: own * 0.55, wide0: wide, own, grow: 15, k: 0.17 }); c.u.uWide.value = wide; c.o.rotation.set(p, -h, 0); c.o.visible = true; },
     // It has gone through the speed of sound here: the shock reaches the sea a moment later. h: how high it was. strong: 1 for the climb
     strike(x, y, z, strong = 1) { waves.push({ x, z, h: Math.max(4, y), t: 0, was: 0, k: strong }); if (waves.length > 8) waves.shift(); },
+    // The shockwave of a nuclear blast on the surface, out to where it stops doing harm (ICBM.shock)
+    front(x, z) { waves.push({ x, z, h: 1, t: 0, was: 0, k: 1, far: ICBM.shock.reach, speed: ICBM.shock.speed }); if (waves.length > 8) waves.shift(); },
     clear() { waves = []; for (const c of pool) { c.id = null; c.t = -1; c.o.visible = false; } },
     update(stage, dt) {
       const air = shared.uAir.value, fx = stage.effects, cam = stage.camera.position; sun.copy(stage.sun.position).normalize();
@@ -167,10 +169,11 @@ export function createShocks(scene) {
         if (!c.o.visible) continue; c.o.visible = c.id !== null || c.t >= 0; c.u.uLit.value.setRGB(LIT.r * air.x, LIT.g * air.y, LIT.b * air.z); c.u.uShade.value.setRGB(SHADE.r * air.x, SHADE.g * air.y, SHADE.b * air.z); c.o.updateMatrixWorld(); c.u.uSun.value.copy(sun).transformDirection(M.copy(c.o.matrixWorld).invert());
       }
       let lit = 0; waves = waves.filter((w) => { // where the front meets the sea it whips it white: a ring that runs outwards, faster than anything on the water
-        w.t += dt; const now = Math.sqrt(Math.max(0, (SOUND * w.t) ** 2 - w.h * w.h)), was = w.was; w.was = now; if (now <= 0) return true; const reach = 170 + 1.1 * w.h; if (now > reach * 1.6) return false;
-        const k = w.k * Math.exp(-now / reach) * Math.min(1, 200 / Math.hypot(w.h, 60)), far = Math.hypot(cam.x - w.x, cam.z - w.z); if (far > 2600 || cam.y < -4) return true;
+        w.t += dt; const now = Math.sqrt(Math.max(0, ((w.speed ?? SOUND) * (w.t + (w.far ? ICBM.shock.from / w.speed : 0))) ** 2 - w.h * w.h)), was = w.was; w.was = now; if (now <= 0) return true; const reach = 170 + 1.1 * w.h; if (now > (w.far ?? reach * 1.6)) return false;
+        const k = w.far ? (1 - now / w.far) ** 0.5 : w.k * Math.exp(-now / reach) * Math.min(1, 200 / Math.hypot(w.h, 60)), far = Math.hypot(cam.x - w.x, cam.z - w.z); if (far > 2600 || cam.y < -4) return true;
         const e = shared.uBooms.value[lit]; if (lit < 4) { e.set(w.x, w.z, now, Math.min(1, k * 1.6)); lit++; }
-        if (far - now < 400) for (let n = Math.min(260, (now - was) * 16 * (0.3 + k)); Math.random() < n; n--) { const a = Math.random() * 6.2832, r = rand(was, now), x = w.x + Math.cos(a) * r, z = w.z + Math.sin(a) * r, o = rand(10, 40) * k; if (stage.terrain.heightAt(x, z) > 0) continue; fx.emit('spray', x, waveHeight(x, z, stage.time) + 0.3, z, Math.cos(a) * o, rand(2, 11) * (0.4 + k), Math.sin(a) * o, rand(0.12, 0.45), rand(0.35, 0.8), 1.2, 0.6); } // drops torn off the crests
+        if (far - now < 400) for (let n = Math.min(260, (now - was) * 16 * (0.3 + k)); Math.random() < (w.far ? n * 0.3 : n); n--) { const a = Math.random() * 6.2832, r = rand(was, now), x = w.x + Math.cos(a) * r, z = w.z + Math.sin(a) * r, o = rand(10, 40) * k; if (stage.terrain.heightAt(x, z) > 0) continue; fx.emit('spray', x, waveHeight(x, z, stage.time) + 0.3, z, Math.cos(a) * o, rand(2, 11) * (0.4 + k), Math.sin(a) * o, rand(0.12, 0.45), rand(0.35, 0.8), 1.2, 0.6); } // drops torn off the crests
+        if (w.far) for (let n = Math.min(26, (now - was) * 3.2) * (1 - now / w.far); Math.random() < n; n--) { const a = Math.random() * 6.2832, r = rand(was, now), x = w.x + Math.cos(a) * r, z = w.z + Math.sin(a) * r, v = rand(60, 150); if (stage.terrain.heightAt(x, z) < 0) fx.emit('mist', x, rand(2, 9), z, Math.cos(a) * v, rand(1, 9), Math.sin(a) * v, rand(9, 20), rand(0.9, 2), 1.5, 0.2); } // and drives a low mist before it
         return true;
       });
       for (; lit < 4; lit++) shared.uBooms.value[lit].w = 0;

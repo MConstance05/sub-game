@@ -58,8 +58,8 @@ export function doom(g, q) {
 export function wreckShip(g, q, by) { if (q.kind === 'ship' && !q.down) { q.by = by; q.cut ??= Math.round((g.random() - 0.5) * 40); q.hull = 0; q.leaks = q.leaks.map(() => 0.12); q.fire = 1; if (q.war) burnAll(q); doom(g, q); } }
 
 // A great wave breaks over it: the hull is wrenched and cargo goes, and enough of that is the end of it
-export function waveHit(g, q, harm, by, cause = 'tide') {
-  q.hull = Math.max(0, q.hull - harm); q.noise = 0.85; if (by) q.by = by; if (q.war) shakeParts(g, q, harm / 100); if (q.cls) sweepDeck(g, q, harm);
+export function waveHit(g, q, harm, by, cause = 'tide', shake = 1) { // shake: how much harder it is on what stands on deck
+  q.hull = Math.max(0, q.hull - harm); q.noise = 0.85; if (by) q.by = by; if (q.war) shakeParts(g, q, (harm * shake) / 100); if (q.cls) sweepDeck(g, q, harm);
   g.emit({ e: 'shipHit', i: q.id, ...(q.war && { w: 1 }), ...(q.cls && { cl: 1 }), own: by, k: cause, x: Math.round(q.x), y: 6, z: Math.round(q.z), hl: Math.round(q.hull) });
   if (q.hull <= 0) wreckShip(g, q, by);
 }

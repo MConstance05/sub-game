@@ -136,7 +136,7 @@ export const GUIDE = {
       ['slbm', 'SLBM', {
         is: 'A nuclear missile for everything near the surface.',
         does: `It sinks ships and shallow submarines over a wide area, and its wave does more. Everyone hears it leave, and it needs time to get ready. It can also bring down the orbital ship.`,
-        counter: `Dive below ${m(ICBM.safe)}, or get more than ${m(ICBM.radius)} away. Only a destroyer can shoot it down, and only if it comes down near that destroyer. Anti-missile missiles can't.`,
+        counter: `Dive below ${m(ICBM.safe)}, or get more than ${m(ICBM.radius)} away. Near the surface the shockwave still does a little damage out to ${m(ICBM.shock.reach)}. Only a destroyer can shoot it down, and only if it comes down near that destroyer. Anti-missile missiles can't.`,
         facts: [['Fire from', `${m(SUB.missileDepth)} or shallower`], ['Gets ready in', `${ICBM.prepare} seconds`], ['Flight', `${ICBM.flight} seconds`], ['You carry', ICBM.count]],
       }],
       ['deep', 'Deep SLBM', {
@@ -254,7 +254,7 @@ export const GUIDE = {
       ['nukebomb', 'Nuclear bomb', {
         is: 'Comes down slowly on a parachute, so that the jet can get away.',
         does: `For ships and shallow submarines whose place you only know roughly. The blast is as wide as an SLBM's, but it goes off on the surface.`,
-        counter: `Dive below ${m(JET.nuke.deep)}, or be more than ${m(ICBM.radius)} away. Nothing shoots it down, but the parachute gives you time.`,
+        counter: `Dive below ${m(JET.nuke.deep)}, or be more than ${m(ICBM.radius)} away. The shockwave does a little damage near the surface out to ${m(ICBM.shock.reach)}. Nothing shoots it down, but the parachute gives you time.`,
         facts: [['Harms within', m(ICBM.radius)], ['Harms to', `${m(JET.nuke.deep)} deep`], ['One jet has', JET.loads.nuke[1]]],
       }],
       ['flares', 'Flares and jammer', {

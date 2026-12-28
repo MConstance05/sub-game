@@ -9,6 +9,7 @@ import { waveField, wayTo, merged, echoStep } from './waves.js';
 import { startTraffic, moveTraffic, identify, shipAt, shipSeen, afloat, trafficHeard } from './traffic.js';
 import { pilotInput, flownBy, spotted } from './pilot.js';
 import { airKit, airAction, moveAir, blastAir, nukeAir, airSeen, fireSam, radarUp, over, withEnded, ends } from './air.js';
+import { blastShips, moveShocks } from './surfaceblast.js';
 import { hitShip, wreckShip, waveHit, toShip } from './shipwreck.js';
 import { warHears, warArms } from './warship.js';
 import { deckSeen } from './flightdeck.js';
@@ -69,7 +70,7 @@ export class Game {
     this.subs = new Map();
     this.torpedoes = [];
     this.missiles = [];
-    this.tides = []; this.greats = []; this.eased = new Map();
+    this.tides = []; this.greats = []; this.shocks = []; this.eased = new Map();
     this.blasts = []; // the nuclear blasts whose clouds still stand, for anybody who comes back into the round
     this.rockets = []; this.antis = [];
     this.decoys = [];
@@ -507,7 +508,7 @@ export class Game {
     nukeAir(this, m, m.owner);
     for (const d of this.drones) if (felt(d) > 0) this.endDrone(d, 'wrecked');
     for (const q of this.mines) if (!q.dead && felt(q) > 0) { this.endMine(q); this.emit({ e: 'mineEnd', own: q.owner, x: r1(q.x), y: r1(q.y), z: r1(q.z) }, [q.owner, ...q.known.keys()]); }
-    for (const q of this.traffic) if (q.kind === 'ship' && !q.down && felt({ x: q.x, y: q.y - 4, z: q.z }) > 15) wreckShip(this, q, m.owner);
+    blastShips(this, m, m.owner);
     for (const t of this.torpedoes) if (felt(t) > 0) t.dead = true;
     for (const s of this.subs.values()) {
       if (!s.alive || (s.id !== m.owner && this.sameSide(s.id, m.owner))) continue;
@@ -888,6 +889,7 @@ export class Game {
       if (s.target && s.alive) { command(this, s, dt); s.orderY = Math.max(s.orderY, 25 - crushDepthOf(s.hull)); } // no captain goes deeper than the hull can stand
       this.moveSub(s, dt);
     }
+    if (this.shocks.length) moveShocks(this, dt);
     if (this.tides.length || this.greats.length) this.meet();
     for (const w of this.tides) { const was = w.age; w.age += dt; if (w.age <= 0) continue; if (was <= 0 && w.air) nukeAir(this, { x: w.x, y: 0, z: w.z }, w.by, w.air); for (const s of this.subs.values()) if (s.alive) { this.ride(s, w, dt); if (w.back) this.ride(s, w.back, dt); } }
     if (this.tides.length) this.tides = this.tides.filter((w) => w.age * TIDE.speed < TIDE.reach * (w.size ?? 1));
