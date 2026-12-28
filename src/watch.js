@@ -37,7 +37,7 @@ export function news(e, who) {
   switch (e.e) {
     case 'sunk': return [e.by && e.by !== e.id ? `${who(e.by)} sank ${who(e.id)}` : `${who(e.id)} was lost to ${HITS[e.k] ?? { flooding: 'flooding', collision: 'a collision', grounding: 'running aground', 'crush depth': 'diving too deep' }[e.k] ?? 'the sea'}`, 10000];
     case 'respawn': return [`${who(e.id)} is back`, 5000];
-    case 'hit': return e.d >= 5 ? [`${who(e.to)} hit by ${HITS[e.k] ?? 'an explosion'}, ${e.d}% damage`, 6000] : null;
+    case 'hit': return e.d >= 5 ? [`${who(e.to)} hit by ${HITS[e.k] ?? 'an explosion'}, ${Math.min(100, e.d)}% damage`, 6000] : null;
     case 'launch': return e.nk ? [`${who(e.own)} fired a nuclear torpedo`, 8000, 'warn'] : [`${who(e.own)} fired a torpedo`, 5000, '', `t${e.own}`];
     case 'lit': return [`${who(e.own)} fired a Needle`, 5000, '', `n${e.own}`];
     case 'missile': return [`${who(e.own)} launched a ${e.hy ? 'hypersonic' : 'cruise'} missile`, 6000, '', `m${e.own}`];
@@ -65,7 +65,7 @@ export function createWatch({ stage, hud, sound, play, settings, save, getRound 
 
   function start(first = null) { if (on) return; on = true; key = null; fresh = true; back = null; bare = false; legend = settings.watchKeys === false ? 0 : Infinity; flown = false; play.chase = play.kill = null; Object.assign(vel, { x: 0, y: 0, z: 0 }); if (hud.bigMap) hud.toggleMap(); play.first = first; dress(); }
   function stop() { if (!on) return; on = false; key = null; list = []; stage.roam = null; stage.clearTo = 0; stage.focusReady = false; v.pitch = clamp(v.pitch, -1.35, 0.9); dress(); }
-  const dress = () => { hud.root.classList.toggle('watching', on); hud.root.classList.toggle('bare', on && bare); };
+  const dress = () => { document.body.classList.toggle('spectating', on); hud.root.classList.toggle('watching', on); hud.root.classList.toggle('bare', on && bare); };
   const place = (q, k = 0) => Object.assign(at, { x: q.x, y: q.y + (q.kind === 'ship' ? 14 : 0) + k, z: q.z });
 
   function follow(q, cut) {
@@ -147,7 +147,7 @@ export function createWatch({ stage, hud, sound, play, settings, save, getRound 
 
   // The words at the bottom: what you follow, and how it is doing
   function words(t) {
-    const q = key && find(key), depth = q && (q.y < -3 ? `${Math.round(-q.y)} m deep` : q.y > 20 ? `${Math.round(q.y / 10) * 10} m up` : 'on the surface');
+    const q = key && find(key), depth = q && (q.y < -3 ? `${Math.round(-q.y)} m deep` : q.y > 20 || q.kind === 'air' ? `${q.y > 95 ? Math.round(q.y / 10) * 10 : Math.round(q.y)} m up` : 'on the surface');
     const html = q ? `<b style="color:${q.color}">${esc(q.name)}</b><span>${[q.of && !q.main ? esc(q.of) : q.kind === 'air' ? esc(q.of) : '', q.v === undefined ? '' : `${Math.round(Math.abs(q.v) / KNOT)} knots`, q.kind === 'orbit' ? '' : depth, q.hull === undefined ? '' : `hull ${Math.round(q.hull)}%`].filter(Boolean).join(' · ')}</span>` : t - told < 1600 ? `<span>${Math.round(pace)} metres a second</span>` : aim && marks ? `<span><kbd>F</kbd> Follow ${esc(aim.name)}</span>` : '';
     if (line.dataset.html !== html) { line.dataset.html = html; line.innerHTML = html; }
     const shown = !!legend; if (keys.hidden === shown) keys.hidden = !shown;

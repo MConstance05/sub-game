@@ -8,6 +8,7 @@ export function drawWatch(hud, { stage, watch, W, H }) {
   for (const q of watch.list) {
     if (q.key === watch.key) continue; const far = Math.hypot(q.x - c.x, q.y - c.y, q.z - c.z); if (far > REACH[q.kind]) continue;
     stage.project(q.x, q.y + q.up, q.z, p); if (p.behind || p.x < -40 || p.x > W + 40 || p.y < 100 || p.y > H + 20) continue;
+    if ((p.y < 165 && Math.abs(p.x - W / 2) < 290) || (p.y > H - 96 && Math.abs(p.x - W / 2) < 190)) continue; // the compass, and the words about what is followed
     shown.push({ q, far, x: Math.round(p.x) + 0.5, y: Math.round(p.y) + 0.5, rank: (q === watch.aim ? 1 : q.kind === 'sub' ? 2 : q.main ? 3 : 4) * 1e5 + far });
   }
   shown.sort((a, b) => b.rank - a.rank); for (const { q, far, x, y } of shown) mark(hud, g, q, x, y, Math.min(1, 1.15 - far / REACH[q.kind] * 0.6), q === watch.aim);
