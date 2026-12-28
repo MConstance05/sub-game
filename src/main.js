@@ -762,7 +762,7 @@ function onEvent(e) {
     case 'bump': stage.shake = 0.9; sound.crunch(Math.min(1, 0.3 + e.d / 25)); sound.creak(0.3, 0.9); hud.note(`Hull struck: ${Math.round(e.d)}% damage`, 'ribbons', 4000, 'bad'); break;
     case 'hit':
       if (e.to === meId) {
-        stage.shake = 1.5; sound.hit();
+        stage.shake = 1.5; sound.hit(); if (play.chase?.last.fa) play.chase = null; // back from watching an aircraft fall: this comes first
         const parts = [...e.broken.map((k) => NAMES[k]), ...(e.flood ? ['flooding'] : [])];
         hud.note(`Hit by ${CAUSES[e.k]}: ${e.d}% damage${parts.length ? `<small>${parts.join(', ')}</small>` : ''}`, 'ribbons', 5000, 'bad');
       } else { hud.note(`${{ missile: 'Missile', icbm: 'SLBM', deep: 'Deep SLBM', nuketorp: 'Nuclear torpedo', rocket: 'Canister', tide: 'Tidal wave', orbital: 'Orbital strike', mine: 'Mine', jetmissile: 'Anti-ship missile', bomb: 'Bomb', sdb: 'Small bomb', cannon: 'Jet gun', jetnuke: 'Nuclear bomb' }[e.k] ?? 'Torpedo'} hit: ${e.d}%${e.broken.length ? `<small>${e.broken.map((k) => NAMES[k]).join(', ')} damaged</small>` : ''}`, 'ribbons', 5000, 'good'); sound.good(); }
@@ -1480,9 +1480,11 @@ function gameFrame(dt, t) {
   else if (play.kill) {
     if (play.sunk.has(play.kill.target)) { if (!play.kill.over) Object.assign(play.kill, { over: true, at: t }); if (t - play.kill.at > 8000) play.kill = null; } else if (t - play.kill.at > 250) play.kill = null;
   }
+  if (play.fell && me?.alive && !play.chase && !play.kill) play.chase = { id: play.fell.i, last: play.fell, at: t, air: true, look: { yaw: -0.29, pitch: -0.23, dist: 1 } }; // shot down while you flew it: stay with it to the sea
+  play.fell = null;
   if (play.chase) {
     const m = (play.chase.mine ? s?.mn : play.chase.missile ? s?.ml : play.chase.anti ? s && [...s.an, ...s.sa] : play.chase.air ? s?.ac : s?.tp)?.find((q) => q.i === play.chase.id);
-    if (m) Object.assign(play.chase, { last: m, at: t }); else if (t - play.chase.at > (play.chase.last.dp ? ((stage.deepNuke.of(play.chase.last)?.surfacing ?? 6) + 14) * 1000 : play.chase.last.b ? 14000 : play.chase.last.nk && stage.deepNuke.of(play.chase.last) ? (stage.deepNuke.of(play.chase.last).surfacing + 11) * 1000 : 2600)) play.chase = null; // stay for the impact
+    if (m) Object.assign(play.chase, { last: m, at: t }); else if (t - play.chase.at > (play.chase.last.dp ? ((stage.deepNuke.of(play.chase.last)?.surfacing ?? 6) + 14) * 1000 : play.chase.last.b ? 14000 : play.chase.last.nk && stage.deepNuke.of(play.chase.last) ? (stage.deepNuke.of(play.chase.last).surfacing + 11) * 1000 : play.chase.last.fa ? 5000 : 2600)) play.chase = null; // stay for the impact
   }
   stage.chase = play.chase && { ...play.chase.last, ...(!play.chase.air && { turn: play.chase.look }), ...(play.chase.mine ? { mine: true, over: play.chase.at !== t } : play.chase.air ? { f: 3, p: 0, look: play.chase.look, wide: play.chase.last.ak === 2 ? 1.5 : play.chase.last.ak ? 1.3 : 2.6, over: play.chase.at !== t } : play.chase.missile || play.chase.anti ? (play.chase.at === t ? (play.chase.anti ? { f: play.chase.last.w ? 0 : 3, quick: true } : {}) : play.chase.last.dp ? { f: 4, over: true } : play.chase.last.y > 12 || play.chase.last.b ? { f: 3, over: true } : { f: 4 }) : { over: play.chase.at !== t }) };
   const prey = play.kill && s.c.find((c) => c.k === play.kill.target && c.l === 2);
@@ -1497,7 +1499,8 @@ function gameFrame(dt, t) {
   const contacts = [...play.contacts.values()].map((c) => { if (c.ship) { const o = s?.tr?.find((e) => `f${e.i}` === c.k); return o ? { ...c, x: o.x, y: o.y - 6, z: o.z } : c; } const q = !c.lost && c.b === undefined && s?.c.find((o) => o.k === c.k); return q && q.b === undefined ? q : c; });
   const aim = me?.alive && s.now >= 0 ? handAim(me) : null;
 
-  if (play.kill) hud.alert('kill', play.kill.over ? 'Target destroyed · V to return' : 'Kill shot · V to skip', 'ok');
+  if (play.chase?.last.fa && !play.kill) hud.alert('chase', `Your ${play.chase.last.ak === 2 ? 'jet' : play.chase.last.ak ? 'helicopter' : 'radar plane'} was shot down · E back to your submarine`, 'bad');
+  else if (play.kill) hud.alert('kill', play.kill.over ? 'Target destroyed · V to return' : 'Kill shot · V to skip', 'ok');
   else if (play.chase) hud.alert('chase', `Watching your ${play.chase.mine ? 'mine' : play.chase.missile ? (play.chase.last.k ? 'Tomahawk' : play.chase.last.hy ? `hypersonic missile, Mach ${((play.chase.last.v ?? 0) / HYPER.sound).toFixed(1)}` : 'missile') : play.chase.air ? (play.chase.last.ak === 2 ? 'jet' : play.chase.last.ak ? 'helicopter' : 'radar plane') : play.chase.anti ? (s?.sa.some((q) => q.i === play.chase.id) || play.chase.sam ? ((play.chase.sam = true), 'surface-to-air missile') : 'anti-missile missile') : play.chase.last.nd ? 'Needle' : play.chase.last.nk ? 'nuclear torpedo' : 'torpedo'} · V ${nextWeapon() ? 'for the next one · E back to your submarine' : 'to return'}`, 'ok');
   else if (riding?.q) {
     hud.alert('scan', `SeaScan as a submarine · ${THROTTLES[play.dthr ?? riding.thr].name} · ${Math.round(riding.v / KNOT)} kn · ${Math.round(-riding.y)} m deep${Math.abs(riding.oy - riding.y) > 3 ? `, going to ${Math.round(-riding.oy)} m` : ''} · battery ${riding.bat} s`, 'ok');
