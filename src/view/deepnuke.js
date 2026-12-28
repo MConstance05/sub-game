@@ -13,7 +13,7 @@ import { SUN, shared, daylight, DEEPS, HIGH_AIR, GREAT, GREAT_GLSL, greatAt, sta
 import { billows, soft, farFirst } from './nuclear.js';
 import { coarse, coarseness, crowded } from './coarse.js';
 import { createFront } from './shockfront.js';
-import { DEEPPACE, NUKETORP, TIDE, VENT, plumeLeft, surfaceShare } from '../sim/constants.js';
+import { DEEPPACE, NUKETORP, TIDE, VENT, plumeLeft, surfaceShare, vents } from '../sim/constants.js';
 
 export const DEEP = { radius: 200, swell: 6.25, last: 82, blinding: 700, dazzle: 3000, reach: 600, plain: 900, faint: 1700, unseen: 2400 }; // metres the hollow reaches, seconds until it has fallen in, seconds in all, metres within which the screen goes white all over, metres beyond which it does not, metres within which it does harm. Under water: metres beyond which it is drawn more coarsely, begins to fade, and is not drawn at all
 const K = DEEP.radius / 130, C = 5, PACE = C / DEEP.swell, SHOCK = 420, // it is all worked out for a hollow of 130 m that takes 5 s, then drawn K times bigger and PACE times as fast
@@ -484,7 +484,7 @@ function createDeepNuke(scene, effects, terrain, common) {
     // kind: 'bright' for the dome of pale light, 'clear' for the hollow of air
     // big: how big it is, 1 for a deep SLBM
     start(x, y, z, how = 'bright', big = 1) {
-      size = fOf.value = big; share = surfaceShare(y); spent = spentAt(share); topOf.value = size * share; kOf.value = K * big; quick = Math.sqrt(big); open = big < 1 && -y < VENT.depth * big;
+      size = fOf.value = big; share = surfaceShare(y); spent = spentAt(share); topOf.value = size * share; kOf.value = K * big; quick = Math.sqrt(big); open = vents(y, big);
       at.set(x, y, z); t = real = 0; on = true; kind = how; waved = false; events.forEach((e) => (e.done = false)); surveyGround(terrain, at, ground); for (const k in sea) if (sea[k].isVector4) sea[k].w = sea[k].z = 0; sea.mound.w = 200; sea.glow.w = 300;
       foot = terrain ? (terrain.heightAt(x, z) - y) / kOf.value : -999; hug = soft(1.1, 0.35, -foot / 130); climb = planPlume(path, -from(), share);
       bits = Array.from({ length: PLUME.bits }, (_, i) => ({ born: climb * (0.16 + 0.68 * (i + Math.random() * 0.7) / PLUME.bits), turn: i * 2.4 + Math.random(), size: rand(0.12, 0.22), lag: rand(0.35, 0.6), low: rand(-0.45, 0.15) }));
@@ -522,7 +522,9 @@ function createDeepNuke(scene, effects, terrain, common) {
       { const h = since - climb, hit = (q) => h >= q && h - dt / PACE < q, sky = sea.mound.z; if (under && !open && hit(-0.05)) { // the blow itself: water and froth thrown out along the underside of the sea, and down
           for (let i = 0; i < 700 * size * (1 - spent); i++) { const a = Math.random() * 6.2832, v = rand(30, 150) * quick, c = Math.cos(a), z = Math.sin(a), r = rand(10, 45) * size; effects.emit('bubble', at.x + c * r, sky * 0.5 - rand(4, 26), at.z + z * r, c * v, rand(-34, 10), z * v, rand(0.2, 0.8), rand(2, 5), 1.1, 0.6); }
           for (let i = 0; i < 60 * (1 - spent); i++) { const a = Math.random() * 6.2832, v = rand(25, 85) * quick, c = Math.cos(a), z = Math.sin(a), r = 30 * size; effects.emit('cloud', at.x + c * r, -rand(6, 22) * size, at.z + z * r, c * v, rand(-16, 2), z * v, rand(14, 30) * size, rand(2.5, 5), 1.3, 0.16); } }
-        sea.slam.set(!open && h > -0.12 ? size * (0.2 + 0.8 * share) * (30 + 310 * (1 - Math.exp(-(h + 0.12) / 1.2))) : 0, open ? 0 : (1 - spent) * soft(-0.12, 0.18, h) * (1 - soft(2.5, 9, h)), 0, 0); }
+        // One that blows straight out: where the hollow cuts through the sea the sea is torn white round it
+        if (open) { const now = real / Math.sqrt(size), cut = Math.sqrt(Math.max(0, (R * size * K) ** 2 - at.y * at.y)), wide = Math.max(cut * 1.55, size * (50 + 190 * (1 - Math.exp(-now / 1.3)))); sea.slam.set(wide, soft(0.1, 0.5, now) * (1 - soft(4.5, 10, now)), 0, 0); }
+        else sea.slam.set(h > -0.12 ? size * (0.2 + 0.8 * share) * (30 + 310 * (1 - Math.exp(-(h + 0.12) / 1.2))) : 0, (1 - spent) * soft(-0.12, 0.18, h) * (1 - soft(2.5, 9, h)), 0, 0); }
       this.above(dt, L, s, under, slow); const run = (t0) => (real - t0) * quick * PACE * SHOCK; front.update(camera, under, at, 45 * size * hug, ground, [[run(0), size], [run(fell()), 0.35 * size], [open ? 0 : run(realAt(strikeAt())), 0.30 * size, true]], PACE * SHOCK, size);
     },
     // What is seen from above

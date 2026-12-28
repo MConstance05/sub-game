@@ -9,6 +9,10 @@ A surface should say what it is made of, how it was built and how it has been us
 - **How it varies**: colour and roughness differ a little from plate to plate and place to place. One flat colour over a large area is the most common reason something here looked unfinished.
 - **How it has been used**: rust below fittings and anchors, streaks that run *down* from drains, soot above funnels, salt near the water, tyre marks where aircraft land, wear where people walk. Put wear where its cause is.
 
+- **How it catches light**: the shape and break-up of the highlight says more about a material than its colour. Turn the light (`--params "light=rake"`) and compare with a photograph.
+
+Detail at three sizes: large areas that differ, middle marks with a cause, and a fine texture that breaks up the shine. If one is missing it looks like plastic, rubber, painted clay or even noise. Those looks are right only for things made of them. Edges are where materials show most: chipped or bright on metal, thick and soft on rubber and cloth.
+
 ## Rules
 - The submarine is always a dark, realistic colour. Only player icons differ in colour.
 - Military greys are not all one grey, and never pure white. Blank white parts have been sent back several times.

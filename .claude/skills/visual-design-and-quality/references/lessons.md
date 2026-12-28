@@ -7,6 +7,7 @@ One line for each lesson that would apply again. Newest facts win. How to add: S
 - Animals with real anatomy, skin and behaviour: the humpbacks (52).
 - Joined-up flames and billowing smoke (68), one clean blast under water (77 to 80).
 - Blue water, and light that comes from the real waves and sun (86).
+- Working equipment with a reason, lamps and wear on a ship that had been bare: the cargo ship (104). Mechanical detail is where this work is strongest.
 - Restraint: vapour, foam, streaks and lamps only where and when they occur in reality.
 - Being shown two to four different designs when the direction is open, with a recommendation.
 
@@ -18,6 +19,14 @@ One line for each lesson that would apply again. Newest facts win. How to add: S
 - The least flattering angle was not looked at: the carrier's rectangular stern, nozzles seen from the front and above. **Find the worst angle yourself.**
 - Interiors that can be seen were plain white: weapon bays, hangar, cockpit, silos. **Look into every opening.**
 - Keep comparing with *all* references, and improve what looks wrong unasked, *before* it goes in.
+
+### Better than before, but not yet real
+From the great white after 109. Its tail and outline were praised; these remained, and nobody had named them because every sheet compared it with the old one:
+- Head and snout too round, the lower jaw like a separate rounded piece, forms that meet without transition. **Clay, from the front and above, before any skin.**
+- An unintended smile; eyes like beads; teeth all the same triangle. **Say what the face expresses; look at each feature at full size beside a photograph.**
+- Noise taken off the skin until it was too smooth. **Removing a fault must not leave a gap.**
+- The mouth improved by hiding the teeth. **A closed mouth, goggles or a helmet do not repair a face.** The deck crew has the same trouble beneath its helmets.
+- The side profile matched the photograph and was taken as proof for the whole head. **It proves one side only.**
 
 ### Looks pasted on
 - Aircraft and equipment seemed placed on the deck until they had contact shadows (69).

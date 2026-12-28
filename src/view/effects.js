@@ -245,7 +245,7 @@ export function createEffects(scene, terrain) {
     shell(x, -2, z, 0xbfe6f0, { radius: 1500, time: 1.6, start: 20, power: 7, strength: 0.2, ease: 0.9 });
     cloud.start(x, top, z);
     if (y < 1) startTide(x, z);
-    ring(560, (c, s, q) => { const v = 60 + 420 * Math.sqrt(q) * rand(0.75, 1.1), h = rand(0, 1) ** 2; emit('mist', x + c * 20, 4 + h * 40, z + s * 20, c * v, 4 + h * 60, s * v, rand(18, 60) * (1 - 0.4 * h), rand(6, 15), 1.6, 0.42); });
+    ring(560, (c, s, q) => { const v = 80 + 550 * Math.sqrt(q) * rand(0.75, 1.1), h = rand(0, 1) ** 2; emit('mist', x + c * 20, 4 + h * 40, z + s * 20, c * v, 4 + h * 60, s * v, rand(18, 60) * (1 - 0.4 * h), rand(6, 15), 1.6, 0.42); });
     ring(260, (c, s, q) => { const v = 90 + 260 * q; emit('foam', x + c * 15, 0.3, z + s * 15, c * v, 0, s * v, rand(14, 34), rand(6, 13), 1.6, 0.55); });
     if (y < 1) { // over water: a column of sea goes up with it, and a hollow full of foam is left below
       ring(520, (c, s, q) => emit('spray', x + c * 45 * q, 0, z + s * 45 * q, c * rand(4, 40), rand(40, 150) * (1 - 0.6 * q), s * rand(4, 40), rand(2, 6), rand(3, 6), 1.5, 0.28));

@@ -1073,9 +1073,9 @@ test('a nuclear missile: 40 seconds to get ready, 20 of flight, one a round, fro
   strike(g, 0, -1900); assert.equal(a.icbms, 0); assert.equal(a.bay, null);
 });
 
-test('the blast sinks near the centre, hurts out to 300 m and spares anyone below 150 m', () => {
-  const g = nukeGame({ a: [0, 0, 20], near: [0, -1500, 25], rim: [285, -1500, 25], out: [330, -1500, 5], low: [0, -1510, 155], top: [0, -1790, 4] });
-  strike(g, 0, -1500); g.subs.get('low').thr = 1; for (let i = 0; i < 30 * 63; i++) { g.tick(1 / 30); if (g.time < 60) for (const [id, x, z, d] of [['near', 0, -1500, 25], ['rim', 285, -1500, 25], ['out', 330, -1500, 5], ['low', 0, -1510, 155], ['top', 0, -1790, 4]]) Object.assign(g.subs.get(id), { x, z, y: -d, orderY: -d, v: 0 }); }
+test('the blast sinks near the centre, hurts out to 400 m and spares anyone below 150 m or out of reach of its shockwave', () => {
+  const g = nukeGame({ a: [0, 0, 20], near: [0, -1500, 25], rim: [385, -1500, 25], out: [830, -1500, 5], low: [0, -1510, 155], top: [0, -1890, 4] });
+  strike(g, 0, -1500); g.subs.get('low').thr = 1; for (let i = 0; i < 30 * 63; i++) { g.tick(1 / 30); if (g.time < 60) for (const [id, x, z, d] of [['near', 0, -1500, 25], ['rim', 385, -1500, 25], ['out', 830, -1500, 5], ['low', 0, -1510, 155], ['top', 0, -1890, 4]]) Object.assign(g.subs.get(id), { x, z, y: -d, orderY: -d, v: 0 }); }
   const hull = (id) => g.subs.get(id).hull;
   assert.equal(g.subs.get('near').alive, false); assert.ok(hull('rim') < 95 && hull('rim') > 50, `${hull('rim')}`); assert.ok(hull('top') < 95 && g.subs.get('top').alive);
   assert.equal(hull('out'), 100); assert.equal(hull('low'), 100);
@@ -1090,12 +1090,12 @@ test('satellites warn those with a mast up that bay doors are opening, and divin
   assert.ok(!later.some((q) => q.e === 'icbm')); assert.equal(g.subs.get('a').icbms, 1); assert.equal(g.subs.get('a').bay, null);
 });
 
-test('nothing shoots down a nuclear missile, and its wave moves boats near the surface without harm', () => {
+test('nothing shoots down a nuclear missile, and further out its wave moves boats near the surface with next to no harm', () => {
   const g = nukeGame({ a: [0, 0, 20], b: [600, -1500, 8], c: [-600, -1500, 80] }), b = g.subs.get('b'), c = g.subs.get('c');
   b.auto = true; strike(g, 0, -1500); events(g, 52); g.action('b', { a: 'anti' }); assert.equal(g.antis.length, 0);
   assert.equal(g.snapshotFor('b').ml[0].to, undefined, 'only its owner sees where it will land'); assert.ok(g.snapshotFor('a').ml[0].to);
   let roll = 0; const x = b.x, cx = c.x; for (let i = 0; i < 30 * 30; i++) { g.tick(1 / 30); roll = Math.max(roll, Math.abs(b.roll)); }
-  assert.ok(b.x > x + 8, `pushed ${b.x - x}`); assert.ok(roll > 0.05, `rolled ${roll}`); assert.equal(b.hull, 100); assert.ok(Math.abs(c.x - cx) < 1);
+  assert.ok(b.x > x + 8, `pushed ${b.x - x}`); assert.ok(roll > 0.05, `rolled ${roll}`); assert.ok(b.hull > 94 && b.hull < 100, `${b.hull}`); assert.equal(c.hull, 100); assert.ok(Math.abs(c.x - cx) < 1);
 });
 
 test('the tidal wave hurts boats near the surface only within 300 m of the blast', () => {

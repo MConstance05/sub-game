@@ -297,8 +297,8 @@ export class Stage {
   // Something has hit a ship: bits of it fly, and containers go into the sea, where they float for a while
   shipHit(e) {
     const o = this.objects.get('q' + e.i), out = (this.tmp11 ??= new THREE.Vector3()).set(0, 1, 0);
-    const small = e.k === 'rocket' || e.k === 'gun'; this.scatter(e, small ? 5 : 15, small ? 0.8 : 1.4, out, small ? 14 : 30);
-    if (o && !o.userData.war && e.k !== 'torpedo') this.overboard(e.x, e.z, e.k === 'rocket' ? 1 : 7, 26);
+    const small = e.k === 'rocket' || e.k === 'gun' || e.k === 'shock'; this.scatter(e, small ? 5 : 15, small ? 0.8 : 1.4, out, small ? 14 : 30);
+    if (o && !o.userData.war && e.k !== 'torpedo') this.overboard(e.x, e.z, e.k === 'rocket' || e.k === 'shock' ? 1 : 7, 26);
   }
   // A ship in the sea: its wake, the spray off its bow, and what happens when a great wave has thrown it up and it comes down again
   warWater(o, q, dt, far) {
@@ -1038,7 +1038,7 @@ export class Stage {
   // A blast has gone off. n: its number, by which catchUp knows that it has been drawn
   nuclear(e) {
     this.blasts.add(e.n);
-    if (e.k === 'deep') this.deepNuke.start(e.x, e.y, e.z, 0, e.s); else this.effects.explosion(e.x, e.y, e.z, 'nuclear');
+    if (e.k === 'deep') this.deepNuke.start(e.x, e.y, e.z, 0, e.s); else { this.effects.explosion(e.x, e.y, e.z, 'nuclear'); this.shocks.front(e.x, e.z); }
   }
   // Somebody who comes back into a round finds the clouds and columns of the blasts that they missed. list: see blastsSeen in game.js
   catchUp(list, now) {

@@ -20,8 +20,8 @@ export function workDeck(g, s, me, gap, placed, chaser, dt) {
   if (g.missiles.some((m) => m.phase === 1 && !m.dead && !m.hyper && g.threat(s, m) !== null)) s.shotAt = g.time;
   s.deckIn = Math.max(0, (s.deckIn ?? D.think * g.random()) - dt);
   if (s.deck) { onDeck(g, s, me, chaser, dt); return; }
-  if (s.deckIn > 0 || s.raid || s.bay || s.bays.length || chaser) return; s.deckIn = 1;
-  const k = s.podLoad, near = me && placed ? flat(me, s) : Infinity, sky = hunted(g, s); if (!canPod(g, s, k) || -s.y > D.rise || shipNear(g, s)) return;
+  const k = s.podLoad; if (s.deckIn > 0 || (s.raid && !k) || chaser) return; s.deckIn = 1; // with a load that fires by itself it can go up in the middle of a missile attack
+  const near = me && placed ? flat(me, s) : Infinity, sky = hunted(g, s); if (!canPod(g, s, k) || -s.y > D.rise || shipNear(g, s)) return;
   if (k) { // with somebody that close by it is no time to sit on the surface and look at the sky
     const [air, shield] = FOR[PODS[k]]; if (near > 700 && ((sky && air) || (g.time - (s.shotAt ?? -999) < D.fear && shield))) s.deck = { kind: k, left: D.stay, idle: 0 }; return;
   }

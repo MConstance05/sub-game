@@ -16,7 +16,7 @@ export function raisePod(g, s, m) {
   if (kind) { raiseSky(g, s, kind); return; }
   if (!g.allowed('rockets')) return;
   if (s.pod) { if (s.pod.stage === 'up' && !s.pod.n) lowerPod(g, s); return; } // a second press before it fires puts it away again
-  if (s.salvos <= 0 || s.podCd > 0 || -s.y > R.awash || s.bay || s.bays.length || ![m.x, m.z].every(Number.isFinite)) return;
+  if (s.salvos <= 0 || s.podCd > 0 || -s.y > R.awash || ![m.x, m.z].every(Number.isFinite)) return;
   const d = Math.hypot(m.x - s.x, m.z - s.z);
   if (d < R.minRange || d > R.maxRange) return;
   s.pod = { stage: 'up', open: 0, lift: 0, yaw: 0, el: 0, n: 0, wait: 0, x: m.x, z: m.z, lock: g.whoIs(s, m.lock), ship: g.shipNamed(s, m.lock), depth: Number.isFinite(m.depth) ? clamp(m.depth, 8, R.deepest) : null, turned: g.random() * 6.28 };
@@ -25,7 +25,7 @@ export function raisePod(g, s, m) {
 // With one of its other loads it needs no aim: it comes up and stays up until it is called back, runs dry or the boat dives
 function raiseSky(g, s, kind) {
   if (s.pod?.stage === 'up') { lowerPod(g, s); return; }
-  if (!g.allowed(PODS[kind]) || podLeft(s, kind) <= 0 || -s.y > ROCKETS.awash || s.bay || s.bays.length) return;
+  if (!g.allowed(PODS[kind]) || podLeft(s, kind) <= 0 || -s.y > ROCKETS.awash) return;
   s.pod = { ...(s.pod ?? { open: 0, lift: 0, yaw: 0, el: 0, n: cellOf(s, kind) }), stage: 'up', kind, wait: SKYPOD[PODS[kind]].ready ?? 0, scan: 0, look: 0, marks: [] }; g.emit({ e: 'pod', k: kind }, [s.id]);
 }
 export function lowerPod(g, s) {

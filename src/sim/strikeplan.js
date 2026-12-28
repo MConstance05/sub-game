@@ -11,10 +11,10 @@ export function startPlan(g, s, m) {
   if (s.plan && Array.isArray(m.aim)) { for (const q of m.aim.slice(0, PLAN.cruise + PLAN.nukes)) if (q && Number.isInteger(q.i)) aim(g, s, q); return; }
   // Once it is under way it can be called off, and until the first missile has left, `sync` can still be changed
   if (s.plan) { if (m.off) endPlan(g, s, 'off'); else if (typeof m.sync === 'boolean' && unfired(s.plan)) s.plan.sync = m.sync && waiting(first(s)); return; }
-  if (m.off || !Array.isArray(m.shots) || s.pod || -s.y > SUB.missileDepth) return;
+  if (m.off || !Array.isArray(m.shots) || -s.y > SUB.missileDepth) return;
   const shots = m.shots.slice(0, PLAN.cruise + PLAN.nukes).filter(ok), aboard = { m: g.allowed('missile') ? s.missiles : 0, h: g.allowed('hyper') ? s.hypers : 0 }, cruise = shots.filter((q) => q.k in aboard && aboard[q.k]-- > 0).slice(0, PLAN.cruise);
   const left = { n: s.icbms, d: s.deeps }, nukes = shots.filter((q) => q.k in left && left[q.k]-- > 0).slice(0, PLAN.nukes); if (nukes.length && (s.bay || s.bays.length)) return;
-  let ready = 0; for (const q of nukes) if (g.fireIcbm(s, { x: q.x, z: q.z, ...(q.k === 'd' && { deep: true }), ...(q.ship && { ship: true }), i: numbered(q) }, ready)) ready++;
+  let ready = 0; for (const q of nukes) if (g.fireIcbm(s, { x: q.x, z: q.z, ...(q.k === 'd' && { deep: true, burst: q.burst }), ...(q.ship && { ship: true }), i: numbered(q) }, ready)) ready++;
   if (!ready && !cruise.length) { g.emit({ e: 'planEnd', why: 'none', m: 0, n: 0, d: 0 }, [s.id]); return; }
   s.plan = { cruise: cruise.map((q) => ({ x: q.x, z: q.z, depth: Number.isFinite(q.depth) ? q.depth : PLAN.depth, lock: named(q), i: numbered(q), hyper: q.k === 'h', ship: q.k === 'h' && q.ship === true })), sent: [], n: 0, k: 0, d: 0, lost: 0, sync: m.sync === true && ready > 0 };
   g.emit({ e: 'planOn' }, [s.id]);
@@ -25,7 +25,7 @@ function aim(g, s, q) {
   if (q.off === true) { if (k >= 0) p.cruise.splice(k, 1); else if (b) g.shutBay(s, b); return; }
   if (!Number.isFinite(q.x) || !Number.isFinite(q.z)) return;
   if (k >= 0) Object.assign(p.cruise[k], { x: q.x, z: q.z, lock: named(q), ...(Number.isFinite(q.depth) && { depth: q.depth }) });
-  else if (b && g.canStrike(s, q.x, q.z, b.deep)) Object.assign(b, { x: q.x, z: q.z }); // else it keeps the last place it can be sent to
+  else if (b && g.canStrike(s, q.x, q.z, b.deep)) Object.assign(b, { x: q.x, z: q.z, ...(b.deep && { burst: Number.isFinite(q.burst) ? q.burst : null }) }); // else it keeps the last place it can be sent to
 }
 export function workPlan(g, s) {
   const p = s.plan; if (!s.alive || g.over) { s.plan = null; return; }
