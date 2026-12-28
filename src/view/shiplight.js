@@ -48,17 +48,19 @@ function hidden(s, x, y, z) { // does something large stand between a lamp and t
   for (const [o, d, lo, hi] of [[a, x - a, I.x[0] + 1.5, I.x[1] - 1.5], [b, y - b, DECK, 37], [c, z - c, I.z[0] + 2, I.z[1] - 1]]) { if (Math.abs(d) < 1e-6) { if (o < lo || o > hi) return false; continue; } const p = (lo - o) / d, q = (hi - o) / d; from = Math.max(from, Math.min(p, q)); to = Math.min(to, Math.max(p, q)); if (from >= to) return false; }
   return true;
 }
-// Adds a lamp to the sums, or takes it away again (`sign` -1)
-function pour(sum, s, sign) {
-  const { at, reach: r, aim, k, c, tight = 1, soft = 9 } = s, lo = [0, 1, 2].map((i) => Math.max(0, Math.floor((at[i] - r - [ROOM.x, ROOM.y, ROOM.z][i]) / ROOM.cell))), hi = [0, 1, 2].map((i) => Math.min([NX, NY, NZ][i] - 1, Math.ceil((at[i] + r - [ROOM.x, ROOM.y, ROOM.z][i]) / ROOM.cell)));
-  for (let n = lo[2]; n <= hi[2]; n++) for (let j = lo[1]; j <= hi[1]; j++) for (let i = lo[0]; i <= hi[0]; i++) {
+// The cells that a lamp can reach
+function roomOf({ at, reach: r }) { return [[0, 1, 2].map((i) => Math.max(0, Math.floor((at[i] - r - [ROOM.x, ROOM.y, ROOM.z][i]) / ROOM.cell))), [0, 1, 2].map((i) => Math.min([NX, NY, NZ][i] - 1, Math.ceil((at[i] + r - [ROOM.x, ROOM.y, ROOM.z][i]) / ROOM.cell)))]; }
+// Adds a lamp to the sums, or takes it away again (`sign` -1), in the slices of its room from `a` up to `b`
+function pour(sum, s, sign, a = 0, b = NZ) {
+  const { at, reach: r, aim, k, c, tight = 1, soft = 9 } = s, [lo, hi] = roomOf(s);
+  for (let n = Math.max(a, lo[2]); n <= Math.min(b - 1, hi[2]); n++) for (let j = lo[1]; j <= hi[1]; j++) for (let i = lo[0]; i <= hi[0]; i++) {
     const x = ROOM.x + (i + 0.5) * ROOM.cell, y = ROOM.y + (j + 0.5) * ROOM.cell, z = ROOM.z + (n + 0.5) * ROOM.cell, dx = at[0] - x, dy = at[1] - y, dz = at[2] - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > r * r) continue;
     const d = Math.sqrt(d2) + 0.01, face = aim ? -(dx * aim[0] + dy * aim[1] + dz * aim[2]) / d : 1; if (face <= 0) continue; if (hidden(s, x, y, z)) continue;
     const q = d2 / (r * r), w = (sign * k * (1 - q) ** 2 * (aim ? face ** tight : 1)) / (1 + soft * q), o = (n * NY * NX + j * NX + i) * 7, lum = w * (c[0] + c[1] + c[2]); sum[o] += w * c[0]; sum[o + 1] += w * c[1]; sum[o + 2] += w * c[2]; sum[o + 3] += (lum * dx) / d; sum[o + 4] += (lum * dy) / d; sum[o + 5] += (lum * dz) / d; sum[o + 6] += lum;
   }
 }
-function paint(sum, data) {
-  const far = CELLS * 4; for (let n = 0; n < CELLS; n++) { const o = n * 7, p = n * 4, l = Math.max(sum[o + 6], 1e-5); for (let i = 0; i < 3; i++) { data[p + i] = 255 * Math.sqrt(clamp(sum[o + i] / ROOM.most, 0, 1)); data[far + p + i] = 127.5 + 127.5 * clamp(sum[o + 3 + i] / l, -1, 1); } }
+function paint(sum, data, a = 0, b = NZ) {
+  const far = CELLS * 4, slice = NX * NY; for (let n = a * slice; n < b * slice; n++) { const o = n * 7, p = n * 4, l = Math.max(sum[o + 6], 1e-5); for (let i = 0; i < 3; i++) { data[p + i] = 255 * Math.sqrt(clamp(sum[o + i] / ROOM.most, 0, 1)); data[far + p + i] = 127.5 + 127.5 * clamp(sum[o + 3 + i] / l, -1, 1); } }
 }
 const picture = (data) => { const t = new THREE.Data3DTexture(data, NX, NY, NZ * 2); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
 export function bake(list) { const sum = new Float32Array(CELLS * 7), data = new Uint8Array(CELLS * 8); for (const s of list) pour(sum, s, 1); paint(sum, data); return { list, sum, tex: picture(data) }; }
@@ -91,22 +93,29 @@ export function carrierLamps(wide) {
 
 // ---- one ship ------------------------------------------------------------------------
 const no = (name) => PARTS.findIndex((p) => p[0] === name), zoneOf = (z) => (z < ZONES[0] ? 0 : z < ZONES[1] ? 1 : z < ZONES[2] ? 2 : 3), MID = [-120, -42, 32, 120], FEEDS = ['deck1', 'deck2', 'deck2', 'deck3'];
-let ships = 0; const aboard = []; // the ships that are drawn in this frame
+const aboard = []; // the ships that are drawn in this frame
 // `points`: the lamps that show (createLamps). `base`: what `bake` made for a ship that nobody has touched
 export function shipLights(base, points) {
-  const zones = new THREE.Vector4(1, 1, 1, 1), back = new THREE.Matrix4(), v = new THREE.Vector3(), eye = new THREE.Vector3(), seed = (ships++ % 9) * 9.7; let own = null, mark = '', hits = 0, jolt = 0, sunk = 0, t = seed; const out = new Set(), charge = [1, 1, 1, 1];
+  const zones = new THREE.Vector4(1, 1, 1, 1), back = new THREE.Matrix4(), v = new THREE.Vector3(), eye = new THREE.Vector3(), unseen = -1; let seed = unseen, own = null, mark = '', hits = 0, jolt = 0, sunk = 0, t = 0; let stale = false; const jobs = [], touched = new Set(), out = new Set(), charge = [1, 1, 1, 1];
   const harm = (q) => { // lamps that stood where something went off are gone, and a few farther out
     const list = q.ht ?? [], key = `${list.length}|${list.at(-1)?.[2] ?? 0}|${q.tn ?? 0}`; if (key === mark) return; mark = key;
     const broken = ([x, y, z]) => list.some(([a, b, c, r, kind]) => { const d = Math.hypot(x - a, (y - b) * (kind ? 1 : 0.6), z - c); return d < r * 1.5 + 2 || (d < r * 4 + 6 && hash(x * 1.7 + z * 3.1 + y) < 0.45); }) || ((q.tn ?? 0) & 2 && y > 40) || ((q.tn ?? 0) & 1024 && x < -35 && y > DECK + 0.3 && Math.abs(z - 88) < 3);
     points.forEach((o) => o.userData.keep((at) => !broken(at))); const gone = base.list.filter((s) => broken(s.at)); if (!gone.length && !out.size) return;
-    if (!own) { const data = new Uint8Array(base.tex.image.data); own = { sum: new Float32Array(base.sum), tex: picture(data), data }; } let fresh = false;
-    for (const s of base.list) { const g = gone.includes(s); if (g !== out.has(s)) { pour(own.sum, s, g ? -1 : 1); g ? out.add(s) : out.delete(s); fresh = true; } } if (fresh) { paint(own.sum, own.data); own.tex.needsUpdate = true; }
+    for (const l of base.list) { const g = gone.includes(l); if (g !== out.has(l)) { jobs.push([l, g ? -1 : 1, 0]); g ? out.add(l) : out.delete(l); } }
+  };
+  // Taking lamps out of the picture is spread over a few frames, so that a hit costs no time that shows
+  const work = () => {
+    if (!jobs.length && !touched.size && !stale) return; if (!own) { own = { sum: new Float32Array(base.sum), data: null }; return; } if (!own.data) { own.data = new Uint8Array(base.tex.image.data); return; }
+    const end = performance.now() + 0.8; while (jobs.length) { const l = jobs[0], [lo, hi] = roomOf(l[0]), a = Math.max(lo[2], l[2]), b = Math.min(hi[2] + 1, a + 4); pour(own.sum, l[0], l[1], a, b); for (let n = a; n < b; n++) touched.add(n); if (b > hi[2]) jobs.shift(); else l[2] = b; if (performance.now() > end) return; }
+    for (const n of touched) { paint(own.sum, own.data, n, n + 1); touched.delete(n); stale = true; if (performance.now() > end) return; }
+    if (stale) { stale = false; own.tex ??= picture(own.data); own.tex.needsUpdate = true; }
   };
   return {
     zones,
     // What the state of the ship means for its lamps. Everyone gets that state from the host, so the same lamps are dark for all
     update(o, q, dt, far, camera) {
-      t += dt; harm(q); const n = q.ht?.length ?? 0; if (n > hits && dt > 0) jolt = 1.6; hits = n; jolt = Math.max(0, jolt - dt); const works = (name) => (q.pt ? +q.pt[no(name)] / 9 : 1), a = works('engine1') + works('engine2'), dying = q.lo || q.br !== undefined; if (dying) sunk += dt;
+      t += dt; harm(q); work(); const n = q.ht?.length ?? 0; if (n > hits && dt > 0) jolt = 1.6; hits = n; jolt = Math.max(0, jolt - dt); const works = (name) => (q.pt ? +q.pt[no(name)] / 9 : 1), a = works('engine1') + works('engine2'), dying = q.lo || q.br !== undefined; if (seed === unseen) { seed = ((q.i ?? 0) % 97) * 9.7; t = seed; if (dying && q.y < -3) sunk = 60; } if (dying) sunk += dt; // the same parts fail first for everyone, and one that comes into sight late is dark already
+     
       for (let i = 0; i < 4; i++) {
         const feed = Math.min(works(FEEDS[i]), i === 3 ? works('bridge') + 0.3 : 1); let sound = a <= 0 ? 0.3 : clamp(0.35 + 0.65 * Math.min(1, a) - 0.25 * (a < 1.3 ? 1 : 0), 0, 1) * clamp(feed * 2.2, 0, 1);
         if (dying) sound *= clamp(1.15 - sunk / (6 + 9 * hash(seed + i) + (q.br === undefined ? 5 : clamp(Math.abs(MID[i] - q.br) / 14, 0, 9))), 0, 1); // one part after another goes dark, the one by the break first
@@ -116,11 +125,11 @@ export function shipLights(base, points) {
       }
       const whole = q.br === undefined, shown = far < 3500 && whole; // the picture of the light only fits a ship in one piece. In two, the windows alone flicker on for a while
       for (const p of points) { p.visible = shown; p.userData.power(zones, ZONES); }
-      if (whole && far < 3000 && dark() > 0.02 && q.y > -10) { o.updateMatrixWorld(); const from = eye.copy(camera).applyMatrix4(back.copy(o.matrixWorld).invert()); aboard.push({ far, o, zones, tex: (own ?? base).tex });
+      if (whole && far < 3000 && dark() > 0.02 && q.y > -10) { o.updateMatrixWorld(); const from = eye.copy(camera).applyMatrix4(back.copy(o.matrixWorld).invert()); aboard.push({ far, o, zones, tex: own?.tex ?? base.tex });
         const sea = (x, y, z, hex, reach, k, side) => { if (side) { const a = from.x - x, b = from.z - z, turn = Math.cos((56 * Math.PI) / 180), see = clamp((((a * side) * 0.829 - b * 0.559) / Math.hypot(a, b) - turn) * 12 + 0.5, 0, 1); k *= see; if (!see) return; } const p = zones.getComponent(zoneOf(z)); if (p < 0.02) return; v.set(x, y, z).applyMatrix4(o.matrixWorld); if (v.y > 0.5) shine(v.x, v.y, v.z, hex, reach, k * p, true); }; // and the water, which has no such picture
-        if (far < 1400) { sea(-17, 17, -158, 0xff2a1c, 34, 4, -1); sea(17, 17, -158, 0x1fff5e, 34, 3.4, 1); sea(2, 14, 170, 0xffe0b0, 36, 4); if (out.size < 60) for (const e of ELEVATORS.slice(0, 2)) sea(37, 13, e.z, 0xffb868, 44, 5); sea(-41, 14, 90, 0xffc27a, 36, 3.4); sea(-41, 14, -20, 0xffc27a, 36, 3); sea(38, 24, 90, 0xffc27a, 42, 3); } }
+        if (far < 1400) { sea(-17, 17, -158, 0xff2a1c, 34, 4, -1); sea(17, 17, -158, 0x1fff5e, 34, 3.4, 1); sea(2, 14, 170, 0xffe0b0, 36, 4); if (out.size < 60) for (const e of ELEVATORS.slice(0, 2)) sea(37, 13, e.z, 0xffb868, 44, 5); sea(-41, 14, 90, 0xffc27a, 36, 2.1); sea(-41, 14, -20, 0xffc27a, 36, 1.9); sea(38, 24, 90, 0xffc27a, 42, 3); } }
     },
-    dispose() { own?.tex.dispose(); own = null; },
+    dispose() { own?.tex?.dispose(); own = null; },
   };
 }
 // Once a frame, when every ship has been drawn: the nearest are the ones whose lamps light what is on them

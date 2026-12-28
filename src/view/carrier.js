@@ -7,6 +7,7 @@ import { throughWater } from './seabed.js';
 import { shared } from './water.js';
 import { shipMaterial, damageUniforms, breakable } from './shipdamage.js';
 import { skinOf, holeSheet, createHoles } from './shipholes.js';
+import { glows, evening } from './glow.js';
 import { createLamps, lampDark, tipsOf, tipLamps, HELI_TIPS } from './lamps.js';
 import { carrierLamps, sourcesOf, piecesOf, paneOf, bake, shipLights } from './shiplight.js';
 import { ZONE_GLSL } from './nearshader.js';
@@ -74,9 +75,10 @@ function lit(mat, strength, power, key) {
   mat.customProgramCacheKey = () => 'lit-' + key; return mat;
 }
 // Windows with someone behind them: after dark the light inside shows, brighter towards the ceiling, and some rooms are dark. By day it is lost
-function windows(mat, power) {
-  const was = mat.onBeforeCompile; mat.onBeforeCompile = (s, r) => { was(s, r); s.uniforms.uPower = power; s.uniforms.uNight = lampDark; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPane; varying float vPane;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPane = aPane;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uPower; uniform float uNight; varying float vPane;' + ZONE_GLSL.replace('zoned', 'fed')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.0, 0.68, 0.34) * vPane * fed(uPower, vShip.z) * uNight;'); };
-  mat.customProgramCacheKey = () => 'windows'; return mat;
+// `alone`: only that light, drawn after the dusk of the orbital ship, which would dim it
+function windows(mat, power, alone = false) {
+  const was = mat.onBeforeCompile; mat.onBeforeCompile = (s, r) => { was(s, r); s.uniforms.uPower = power; s.uniforms.uNight = lampDark; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPane; varying float vPane;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPane = aPane;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uPower; uniform float uNight; varying float vPane;' + ZONE_GLSL.replace('zoned', 'fed')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.0, 0.68, 0.34) * vPane * fed(uPower, vShip.z) * uNight;'); if (alone) s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor = vec4(vec3(0.95, 0.78, 0.52) * (vPane * fed(uPower, vShip.z) * uNight * (1.0 - uUnder)), 1.0);'); };
+  mat.customProgramCacheKey = () => (alone ? 'windows-alone' : 'windows'); return alone ? glows(mat) : mat;
 }
 function panes(geo) { const a = new Float32Array(geo.attributes.position.count), P = geo.attributes.position; for (const p of piecesOf(geo)) if (p.at[1] > DECK + 6) for (const i of p.list) a[i] = paneOf(p.at) * (0.45 + 0.6 * (P.getY(i) - p.box.min.y) / Math.max(0.1, p.size[1])); geo.setAttribute('aPane', new THREE.BufferAttribute(a, 1)); return geo; }
 
@@ -108,11 +110,12 @@ export function createCarrier() {
     const mats = {
       hull: shipMaterial({ map: k.map, roughness: 0.6, ...both }, 'hull', own), steel: shipMaterial(steel, 'steel', own), deck: paintDeck(shipMaterial({ roughness: 0.9, ...both }, 'steel', own), k.deckMap, 'ship'),
       glass: windows(shipMaterial({ color: 0x1c2529, roughness: 0.08, ...both }, 'steel', own), power), inner: shipMaterial({ vertexColors: true, roughness: 0.85, ...both }, 'holds', own), lamps: lit(shipMaterial(steel, 'steel', own), 1.6, power, 'lamps'), hangar: lit(shipMaterial(steel, 'steel', own), 0.3, power, 'hangar'),
+      panes: windows(shipMaterial({ color: 0x000000, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }, 'steel', own), power, true),
       stump: shipMaterial(steel, 'steel', { ...own, uStump: { value: 1 } }), hole: shipMaterial({ map: k.sheet, vertexColors: true, roughness: 0.7, ...both, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 'steel', own),
     };
     const mesh = (geo, m) => { const x = new THREE.Mesh(geo, m); o.add(x); return x; }; mesh(k.body, mats.hull); mesh(k.deck, mats.deck); mesh(k.fittings, mats.steel);
-    const inner = mesh(k.inner, mats.inner), stumps = mesh(k.stumps, mats.stump), marks = mesh(holes.geo, mats.hole), small = [mesh(k.details, mats.steel), mesh(k.glass, mats.glass), mesh(k.lamps, mats.lamps)], crew = mesh(k.crew, mats.steel); mesh(k.hangar, mats.hangar); inner.visible = stumps.visible = marks.visible = false;
-    o.userData = { own, inner, stumps, marks, small, crew }; made.push(...Object.values(mats)); return o;
+    const inner = mesh(k.inner, mats.inner), stumps = mesh(k.stumps, mats.stump), marks = mesh(holes.geo, mats.hole), small = [mesh(k.details, mats.steel), mesh(k.glass, mats.glass), mesh(k.lamps, mats.lamps)], crew = mesh(k.crew, mats.steel), panes = mesh(k.glass, mats.panes); mesh(k.hangar, mats.hangar); inner.visible = stumps.visible = marks.visible = false;
+    o.userData = { own, inner, stumps, marks, small, crew, panes }; made.push(...Object.values(mats)); return o;
   };
   // Moving parts keep the way they stand in the model, and turn from there
   const part = {}, set = (name, axis, a) => { const o = part[name]; o.quaternion.copy(o.userData.base).multiply(q4.setFromAxisAngle(axis, a)); };
@@ -169,7 +172,7 @@ export function createCarrier() {
     }
     for (const n of ['wire1', 'wire2', 'wire3', 'shuttle1', 'shuttle2', 'shuttle3', 'shuttle4']) if (!part[n].userData.gone) part[n].visible = near;
     for (const m of [...herd, ...(tail ?? [])]) m.visible = far < 4200 && (m.userData.how === 'near') === far < CLOSE;
-    const people = near && far < 700 && !q.lo && !(q.ht?.length > 1); for (const o of [u.fore, tail?.[0]?.parent]) if (o?.userData.small) { for (const m of o.userData.small) m.visible = near; o.userData.crew.visible = people; o.userData.stumps.visible = !!q.tn; o.userData.marks.visible = near && !!(q.bh || q.ht); }
+    const people = near && far < 700 && !q.lo && !(q.ht?.length > 1); for (const o of [u.fore, tail?.[0]?.parent]) if (o?.userData.small) { for (const m of o.userData.small) m.visible = near; o.userData.crew.visible = people; o.userData.panes.visible = near && evening(); o.userData.stumps.visible = !!q.tn; o.userData.marks.visible = near && !!(q.bh || q.ht); }
     shining.update(g, q, dt, far, camera ?? g.position); air.visible = far < 1800 && !tail && !q.lo;
   };
   // Turns a weapon towards something, and says where it fires from
