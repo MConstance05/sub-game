@@ -7,11 +7,19 @@ export const DELAY = 0.11;
 const mix = (a, b, t) => a + (b - a) * t;
 const mixAngle = (a, b, t) => a + wrapAngle(b - a) * t;
 
+// Straight lines between two snapshots turn a long hull in small steps, which shows at its bow. With the speeds at both ends (va, vb, a second) it follows a curve
+let span = 0.05; // seconds between the two snapshots in hand
+function curve(a, b, va, vb, gap, t) {
+  if (t > 1) return b + vb * gap * (t - 1); const u = t * t * (3 - 2 * t), w = t * (1 - t);
+  return a + (b - a) * u + gap * w * (va * (1 - t) - vb * t);
+}
+
 // `f` is the stage that a weapon has got to, a number that means nothing halfway: mixed, it made the view and the flames jump
 function blend(a, b, t) {
   const o = { ...b };
   for (const k of ['x', 'y', 'z', 'v', 'vy', 'rud', 'age', 'lp']) if (a[k] !== undefined && b[k] !== undefined) o[k] = mix(a[k], b[k], t);
   for (const k of ['h', 'p', 'r']) if (a[k] !== undefined && b[k] !== undefined) o[k] = mixAngle(a[k], b[k], t);
+  if (a.tip !== undefined && b.tip !== undefined) { o.y = curve(a.y, b.y, a.vy, b.vy, span, t); o.p = curve(a.p, b.p, a.tip, b.tip, span, t); } // a boat that bursts out of the sea
   if (b.cvn && a.cvn) o.cvn = { ...b.cvn, el: b.cvn.el.map((v, i) => mix(a.cvn.el[i], v, t)) }; // the elevators of a carrier
   blendDoors(a, b, t, o);
   return o;
@@ -63,7 +71,7 @@ export class Interpolator {
     while (s.length > 2 && s[1].now <= at) s.shift();
     const a = s[0], b = s[1] ?? a;
     const t = b === a ? 1 : Math.min(1.5, Math.max(0, (at - a.now) / (b.now - a.now || 1)));
-    const tr = blendList(a.tr ?? [], b.tr ?? [], 'i', t);
+    span = b.now - a.now; const tr = blendList(a.tr ?? [], b.tr ?? [], 'i', t);
     return {
       now: at, pr: b.pr, nb: b.nb, ...(b.ob && { ob: a.ob ? blend(a.ob, b.ob, t) : b.ob }), me: b.me && (a.me ? blend(a.me, b.me, t) : b.me),
       c: blendList(a.c, b.c, 'k', t), tp: blendList(a.tp, b.tp, 'i', t), ml: blendList(a.ml, b.ml, 'i', t), an: blendList(a.an, b.an, 'i', t), rk: blendList(a.rk ?? [], b.rk ?? [], 'i', t), dc: blendList(a.dc, b.dc, 'i', t), sd: blendList(a.sd, b.sd, 'i', t), tr, by: blendList(a.by ?? [], b.by ?? [], 'i', t), ac: blendAir(a, b, t, tr), sa: blendList(a.sa ?? [], b.sa ?? [], 'i', t), ch: blendList(a.ch ?? [], b.ch ?? [], 'i', t), hf: blendList(a.hf ?? [], b.hf ?? [], 'i', t), jm: blendList(a.jm ?? [], b.jm ?? [], 'i', t), jb: blendList(a.jb ?? [], b.jb ?? [], 'i', t), bt: blendList(a.bt ?? [], b.bt ?? [], 'i', t), mn: blendList(a.mn, b.mn, 'i', t),

@@ -3,6 +3,14 @@
 import * as THREE from 'three';
 
 export const RISINGS = 4, RINGS = 6;
+// The waves of such rings that run now, and where the camera is: beyond some distance the net of the sea is too coarse to show them (water.js), so nothing that lies on the sea may follow them there either
+export const lowWaves = { list: [], x: 0, z: 0 };
+// How much higher the sea stands at a place because of them: the same as in the shader below
+export function lowWave(x, z) {
+  const { list } = lowWaves; if (!list.length) return 0; const near = Math.min(1, Math.max(0, (120 - Math.hypot(x - lowWaves.x, z - lowWaves.z)) / 60)); if (!near) return 0; let h = 0;
+  for (const r of list) { const ox = x - r.x, oz = z - r.z, s = ox * r.sin - oz * r.cos, a = ox * r.cos + oz * r.sin, q = Math.max(0.5, Math.hypot(Math.max(Math.abs(s) - r.half, 0), a)), e = q - r.run, W = r.long * (e > 0 ? 0.75 : 1.7); if (Math.abs(e) > W * 2.6) continue; const k = Math.min(1, q / 6); h += Math.exp(-((e / W) ** 2)) * r.now * k * k * (3 - 2 * k) * Math.cos((6.2832 * e) / r.long); }
+  return h * near * near * (3 - 2 * near);
+}
 const fours = (n) => ({ value: Array.from({ length: n }, () => new THREE.Vector4()) });
 export const risingUniforms = () => ({ uRisings: { value: 0 }, uRiseAt: fours(RISINGS), uRiseHow: fours(RISINGS), uRings: { value: 0 }, uRingAt: fours(RINGS), uRingHow: fours(RINGS) }); // place, sine and cosine of its heading | how deep its deck is, how much deeper with each metre forward, metres lifted, 0 || the same for a ring | how far it has run, how high it is, half the length of what made it, metres from crest to crest
 export const RISING_GLSL = /* glsl */ `uniform int uRisings, uRings; uniform vec4 uRiseAt[${RISINGS}], uRiseHow[${RISINGS}], uRingAt[${RINGS}], uRingHow[${RINGS}];

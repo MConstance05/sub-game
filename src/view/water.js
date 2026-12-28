@@ -345,7 +345,8 @@ export function createOcean() {
         return (mix(textureGrad(uNoise, vec2(a * floor(n + 0.5) + l * 0.37, y), gx, gy).r, textureGrad(uNoise, vec2(a * floor(n * 2.0 + 0.5) + (l + 1.0) * 0.37, y), gx * two, gy * two).r, f) - 0.5) / sqrt(f * f + (1.0 - f) * (1.0 - f)) + 0.5; }
       ${CHOP_GLSL}
       void main() {
-        if (uUnder > 0.5 && seen(vW) < 0.004) { gl_FragColor = vec4(murk(vec3(0.0), vW, uFog), 1.0); return; } // lost in the dark
+        bool froth = false; if (uUnder > 0.5 && BLAST(uDeeps > 0)) for (int i = 0; i < DEEPS; i++) { if (i >= uDeeps) break; if (uSlams[i].y > 0.0 && distance(vW.xz, uMounds[i].xy) < uSlams[i].x * 1.7) froth = true; } // where a plume has struck it is white, and shows from further off
+        if (uUnder > 0.5 && !froth && seen(vW) < 0.004) { gl_FragColor = vec4(murk(vec3(0.0), vW, uFog), 1.0); return; } // lost in the dark
         vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 v = toCam / dist;
         vec2 p = vP, g = vec2(0.0); float crest = 0.0;
         ${slope}
@@ -403,7 +404,7 @@ export function createOcean() {
             if (foam > surf) foamy = mix(vec3(0.50, 0.63, 0.70), vec3(0.95, 0.97, 0.98), clamp(0.35 + (run + n2 - 1.0) * 1.6 + 0.5 * c.w, 0.0, 1.0)); surf = max(surf, foam * 0.92); }
         }
         if (uRisings > 0) { float h0 = rising(p); g += vec2(rising(p + vec2(0.7, 0.0)) - h0, rising(p + vec2(0.0, 0.7)) - h0) / 0.7; } // the smooth back of water over a submarine that comes up
-        if (uRings > 0) { vec3 ring = ringing(p) * (0.35 + 1.1 * texture2D(uNoise, p / 53.0).r); g += ring.yz; crest += ring.x * 0.5; }
+        if (uRings > 0) { vec3 ring = ringing(p) * (0.35 + 1.1 * texture2D(uNoise, p / 53.0).r); g += ring.yz * 0.78; crest += ring.x * 0.5; }
         // Gusts: patches of rougher and smoother water
         float gust = 0.65 + 0.7 * texture2D(uNoise, p / 1100.0 + uTime * 0.0012).r;
         vec2 small = chop(p, 13.0, 0.35, 1.5), mid = chop(p, 41.0, 0.75, 2.6), big = chop(p, 137.0, 0.1, 4.6);

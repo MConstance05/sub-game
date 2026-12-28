@@ -267,7 +267,7 @@ export const DEEPPACE = { fall: 1.8, climb: 2.3 };
 export const VENT = { depth: 125, after: 0.35 };
 // How much of a blast under water still shows at the surface, by how deep it went off: all of it within `all` metres, then less and less, down to
 // `least` from `none` metres. The column, the dome, the wave and the harm they do all go by it. What it does under water does not
-export const MUFFLE = { all: 50, none: 350, least: 0.05, bend: 2.2 };
+export const MUFFLE = { all: 50, none: 400, least: 0.08, bend: 1.9 };
 export const surfaceShare = (y) => { const M = MUFFLE; return M.least + (1 - M.least) * Math.min(1, Math.max(0, 1 - (-y - M.all) / (M.none - M.all))) ** M.bend; };
 export const plumeLeft = (share) => 0.44 * (0.3 + 0.7 * share); // how much of its size the plume still has when it gets to the surface: from deep down it has mixed with the sea
 // size: as NUKETORP.size. A smaller one is the same thing, that much smaller and quicker

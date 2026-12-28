@@ -38,8 +38,8 @@ test('it breaks out at the surface when the picture does, and its wave damages s
   assert.equal(seen.filter((e) => e.e === 'shipHit' && e.k === 'tide').length, 2); assert.ok(first > surfacesAfter(-286, -300) && first < surfacesAfter(-286, -300) + 4, `${first}`);
 });
 test('the deeper it goes off, the less of it reaches the surface', () => {
-  for (const y of [-5, -30, -50]) assert.equal(surfaceShare(y), 1); let last = 1; for (let y = -60; y >= -340; y -= 20) { const now = surfaceShare(y); assert.ok(now < last, `${y}: ${now}`); last = now; }
-  assert.ok(surfaceShare(-350) < 0.06 && surfaceShare(-440) > 0);
+  for (const y of [-5, -30, -50]) assert.equal(surfaceShare(y), 1); let last = 1; for (let y = -60; y >= -390; y -= 20) { const now = surfaceShare(y); assert.ok(now < last, `${y}: ${now}`); last = now; }
+  assert.ok(surfaceShare(-400) < 0.1 && surfaceShare(-440) > 0);
 });
 test('the wave strikes a boat on the surface nearby, and only rocks one further off', () => {
   const near = duel({ at: 200, depth: 4, deep: 300 }); fire(near); const before = near.b.hull; near.run(30); assert.ok(near.b.hull < before - 8, `${near.b.hull}`);
