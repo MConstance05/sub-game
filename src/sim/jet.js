@@ -1,7 +1,7 @@
 // The fighter jet. A submarine calls it over the radio like the other aircraft (air.js), with a loadout chosen for the job. The
 // computer flies it round a place on the map and attacks what it finds there, or the player flies it for as long as the link holds.
 // Subs, destroyers, helicopters and other jets can all shoot at it, and it has flares, a jammer and a missile warning.
-import { JET, SAM, SUB, WORLD, ANTI, PRACTICE, HELI, clamp, wrapAngle, bearingTo } from './constants.js';
+import { WINGCRAFT, JET, SAM, SUB, WORLD, ANTI, PRACTICE, HELI, clamp, wrapAngle, bearingTo } from './constants.js';
 import { enginePower, KINDS, ARMS, BOMBS, isBomb, dropAt, lead, offNose, fallTime } from './jetaim.js';
 import { linked, transmit, down, fromAir } from './air.js';
 import { leaveStick, flownBy, seesFrom } from './pilot.js';
@@ -246,7 +246,7 @@ export function hurt(g, o, harm, by, at = null, why = 'gun') {
 }
 // A missile goes off beside it. A sound jet survives some of them, with its fragments in several places. Those that follow heat go off at the engines
 export function burst(g, q, by, why, radar) {
-  const [a, b] = J.wound.missile, share = a + g.random() * (b - a); if (share >= (q.hp ?? 100)) { g.emit({ e: 'boom', k: 'intercept', x: r1(q.x), y: r1(q.y), z: r1(q.z), h: r3(q.hdg) }); down(g, q, by, why); return; }
+  const [a, b] = J.wound.missile, share = (a + g.random() * (b - a)) * (q.wing ? WINGCRAFT.tough : 1); if (share >= (q.hp ?? 100)) { g.emit({ e: 'boom', k: 'intercept', x: r1(q.x), y: r1(q.y), z: r1(q.z), h: r3(q.hdg) }); down(g, q, by, why); return; }
   g.emit({ e: 'boom', k: 'puff', x: r1(q.x), y: r1(q.y), z: r1(q.z) }); g.emit({ e: 'jetWinged', own: q.owner, by }, [q.owner, by]);
   const [x, z] = radar ? anywhere(g) : [g.random() * 3 - 1.5, 5], n = J.wound.bits; for (let i = 0; i < n && up(q); i++) hurt(g, q, (share * J.hp.jet) / 100 / n, by, [x + (g.random() - 0.5) * 5, z + (g.random() - 0.5) * 7], why);
 }
@@ -319,7 +319,7 @@ export const samTricked = (g, m, near) => fooled(g, m, near);
 function tricked(g, m, near) {
   const q = m.target; if (q.kind === 'jet') return fooled(g, m, near);
   if (m.radar || m.tried || near > SAM.warned || !(q.flares > 0)) return false; // the others only have flares
-  m.tried = true; q.flares--; g.emit({ e: 'flares', i: q.id, k: q.kind, v: r1(q.v), x: r1(q.x), y: r1(q.y), z: r1(q.z), h: r3(q.hdg) }); if (g.random() >= HELI.dodge) return false;
+  m.tried = true; q.flares--; g.emit({ e: 'flares', i: q.id, k: q.kind, v: r1(q.v), x: r1(q.x), y: r1(q.y), z: r1(q.z), h: r3(q.hdg) }); if (g.random() >= (q.wing ? WINGCRAFT.dodge : HELI.dodge)) return false;
   m.flare = { x: q.x - Math.sin(q.hdg) * 30, y: q.y - 8, z: q.z + Math.cos(q.hdg) * 30 }; g.emit({ e: 'samFooled', own: m.owner, k: q.kind }, [m.owner, q.owner]); return true;
 }
 

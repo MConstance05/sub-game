@@ -175,6 +175,8 @@ export const CARRIER = {
   level: { rate: 0.0005, most: 0.075, cost: 0.7 }, // flooding the other side against a list: how fast, how much of it the pumps can hold in all, and the water that takes
 };
 // How the computer commands a carrier, its aircraft (carriercaptain.js) and its escorts (escort.js). Metres and seconds
+// Its aircraft don't come back once they are lost, so they stand more than a submarine's. dodge: how often a helicopter's flares draw a missile off; tough: how much of a missile hit a jet takes
+export const WINGCRAFT = { dodge: 0.7, tough: 0.7 };
 export const COMMAND = {
   torpedo: 1100, near: 1700, convoy: 13, limp: 10, zig: [38, 0.3], // it runs from a torpedo this near, and opens the distance to a submarine this near, no faster than its escorts can follow and with a bend this wide every so often. limp: its best speed while it is flooding
   forget: 150, solved: 0.6, radar: 3000, stealth: 1500, sees: { jet: 900, heli: 500, ship: 800 }, // how long it remembers where a submarine was; how far off its radar finds aircraft and jets; how much of the sea each of them looks over
@@ -182,6 +184,7 @@ export const COMMAND = {
   far: { heli: 2000 }, fuel: { jet: [35, 140], heli: [15, 45] }, hurt: 50, // how far out helicopters are sent; to come home in time: seconds to spare, and metres a second; and below this much of its strength an aircraft comes home
   stick: 14, least: 8, dwell: [70, 120], // how much an aircraft prefers what it is doing, for how long it does so at least, and how long it watches one area
   wary: [1300, 150, 40], // where an aircraft was lost: how wide, for how long and how much it keeps the others from there, unless that is right beside the ship
+  flak: [1700, 70], // helicopters are kept this far from warships of the other side, and how much it keeps them away
   nuke: { from: 240, every: 200, chance: 0.3, clear: 1600, deep: 60 }, // for jets with nuclear bombs, if the host allows them: never nearer than this to its own group
   // react: before it acts on something new. gap: between launches. up: the most jets and helicopters in the air at once, unless something is close. ships: how much it wants to attack warships. share: whether ship, escorts and friends see at once what one of them sees
   skills: { calm: { react: 9, gap: 24, up: [4, 2], ships: 40, pack: 1, leash: 1000, share: false }, usual: { react: 5, gap: 14, up: [6, 3], ships: 58, pack: 2, leash: 1400, share: true }, fierce: { react: 2, gap: 8, up: [8, 4], ships: 72, pack: 2, leash: 1900, share: true } },
