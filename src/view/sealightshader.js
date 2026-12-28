@@ -12,7 +12,7 @@ const flat = () => { const t = new DataArrayTexture(new Uint8Array([51, 51, 51, 
 export const seaLightUniforms = () => ({
   uBent: { value: new Vector3(0, 1, 0) }, // where the light comes from once it is under water
   uNet: { value: 0 }, // how clearly the net of light shows: 1 in full sun, 0 when it is not worked out
-  uFine: { value: flat() }, uWide: { value: flat() }, uFineAt: { value: new Vector4(0, 0, 1, 0) }, uWideAt: { value: new Vector4(0, 0, 1, 0) }, // middle and width of each, and 1 when it is there
+  uFine: { value: flat() }, uWide: { value: flat() }, uFineAt: { value: new Vector4(0, 0, 1, 0) }, uWideAt: { value: WIDE.map(() => new Vector4(0, 0, 1, 0)) }, // middle and width of each, and 1 when it is there. The wide ones take turns, so each has its own middle
   uFineDeep: { value: new Vector4(1, 2, 3, 4) },
   uAbsorb: { value: new Vector3(...WATER.absorb) },
   uShafts: { value: none }, uShaftStep: { value: new Vector2(1, 1) }, uShaftHue: { value: new Vector3() }, // hue: 0 when there are none
@@ -20,12 +20,12 @@ export const seaLightUniforms = () => ({
 
 // How bright the light of the sun is at w against plain daylight there, 1 on average. px: how far apart neighbouring dots of the screen are, along x and z of the world
 export const FIELD_GLSL = /* glsl */ `
-  uniform highp sampler2DArray uFine, uWide; uniform vec4 uFineAt, uFineDeep, uWideAt; uniform vec3 uBent, uAbsorb; uniform float uNet;
+  uniform highp sampler2DArray uFine, uWide; uniform vec4 uFineAt, uFineDeep, uWideAt[${WIDE.length}]; uniform vec3 uBent, uAbsorb; uniform float uNet;
   vec2 broad(vec2 g, float least, vec2 other) { return dot(g, g) < least * least ? other * least : g; }
   float netWide(vec2 q, float d, vec2 gx, vec2 gy) {
     const float D[${WIDE.length}] = float[](${WIDE.map((v) => v.toFixed(1)).join(', ')}); int i = 0; for (int k = 1; k < ${WIDE.length - 1}; k++) if (d > D[k]) i = k;
-    float f = clamp((d - D[i]) / (D[i + 1] - D[i]), 0.0, 1.0); vec2 uv = (q - uWideAt.xy) / uWideAt.z + 0.5; gx /= uWideAt.z; gy /= uWideAt.z;
-    return mix(textureGrad(uWide, vec3(uv, float(i)), gx, gy).r, textureGrad(uWide, vec3(uv, float(i + 1)), gx, gy).r, f);
+    float f = clamp((d - D[i]) / (D[i + 1] - D[i]), 0.0, 1.0); float s = uWideAt[0].z; vec2 uv = (q - uWideAt[i].xy) / s + 0.5, uw = (q - uWideAt[i + 1].xy) / s + 0.5; gx /= s; gy /= s;
+    return mix(textureGrad(uWide, vec3(uv, float(i)), gx, gy).r, textureGrad(uWide, vec3(uw, float(i + 1)), gx, gy).r, f);
   }
   float netFine(vec2 q, float d, vec2 gx, vec2 gy) {
     vec4 D = uFineDeep; int i = d > D.z ? 2 : d > D.y ? 1 : 0; float f = clamp((d - D[i]) / (D[i + 1] - D[i]), 0.0, 1.0); vec2 uv = (q - uFineAt.xy) / uFineAt.z + 0.5; gx /= uFineAt.z; gy /= uFineAt.z;
@@ -34,8 +34,8 @@ export const FIELD_GLSL = /* glsl */ `
   // Where the light that arrives at w, d metres down, came in through the surface
   vec2 cameIn(vec3 w, float d) { return w.xz + uBent.xz / uBent.y * d; }
   vec3 net(vec3 w, float d, vec2 gx, vec2 gy) {
-    vec2 q = cameIn(w, d), a = abs(q - uWideAt.xy) / uWideAt.z, b = abs(q - uFineAt.xy) / uFineAt.z; float least = d * ${WATER.blur.toFixed(4)};
-    gx = broad(gx, least, vec2(1.0, 0.0)); gy = broad(gy, least, vec2(0.0, 1.0)); float far = smoothstep(0.5, 0.42, max(a.x, a.y)), near = uFineAt.w * smoothstep(0.49, 0.40, max(b.x, b.y)) * smoothstep(uFineDeep.w + 14.0, uFineDeep.w + 4.0, d) * smoothstep(uFineDeep.x - 7.0, uFineDeep.x - 2.0, d), k = 1.0;
+    vec2 q = cameIn(w, d), a = abs(q - uWideAt[0].xy) / uWideAt[0].z, b = abs(q - uFineAt.xy) / uFineAt.z; float least = d * ${WATER.blur.toFixed(4)};
+    gx = broad(gx, least, vec2(1.0, 0.0)); gy = broad(gy, least, vec2(0.0, 1.0)); float far = smoothstep(0.48, 0.40, max(a.x, a.y)), near = uFineAt.w * smoothstep(0.49, 0.40, max(b.x, b.y)) * smoothstep(uFineDeep.w + 14.0, uFineDeep.w + 4.0, d) * smoothstep(uFineDeep.x - 7.0, uFineDeep.x - 2.0, d), k = 1.0;
     if (near < 1.0) k = mix(1.0, netWide(q, d, gx, gy), far); if (near <= 0.0) return vec3(k);
     vec2 o = normalize(uBent.xz + 1e-4) * min(0.05 + d * 0.006, 0.22); // blue is bent a little more than red, which gives the bright lines their coloured edges
     return mix(vec3(k), vec3(netFine(q - o, d, gx, gy), netFine(q, d, gx, gy), netFine(q + o, d, gx, gy)), near);
