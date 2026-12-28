@@ -3,6 +3,8 @@
 // missile hatches move by themselves. Bow at -z, the waterline at y = 0.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { unpack } from './carriermodel.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { throughWater } from './seabed.js';
 import { shared } from './water.js';
@@ -82,29 +84,50 @@ function cutOut(geo, id) {
   const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(geo.attributes)) { const out = new Float32Array(from.length * a.itemSize); from.forEach((i, k) => { for (let c = 0; c < a.itemSize; c++) out[k * a.itemSize + c] = a.getComponent(i, c); }); g.setAttribute(n, new THREE.BufferAttribute(out, a.itemSize)); }
   return g;
 }
+// Paint that has been at sea: cloudy patches, streaks that ran down, a little rust. One small picture, laid on from three sides, so guns, radars and boats need none of their own
+let grime = null;
+function worn(mat) {
+  if (!grime) {
+    const N = 256, d = new Uint8Array(N * N * 4); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const field = (nx, ny) => { const g = Float32Array.from({ length: nx * ny }, rnd); return (x, y) => { const u = (x / N) * nx, v = (y / N) * ny, i = Math.floor(u), j = Math.floor(v), s = (t) => t * t * (3 - 2 * t), a = s(u - i), b = s(v - j), at = (p, q) => g[((q + ny) % ny) * nx + ((p + nx) % nx)]; return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b; }; };
+    const cloud = [[4, 4, 0.5], [11, 11, 0.3], [37, 37, 0.2]].map(([x, y, w]) => [field(x, y), w]), run = [[46, 3, 0.6], [97, 5, 0.4]].map(([x, y, w]) => [field(x, y), w]), spot = [[9, 9, 0.45], [31, 31, 0.35], [83, 83, 0.2]].map(([x, y, w]) => [field(x, y), w]), sum = (l, x, y) => l.reduce((s, [f, w]) => s + f(x, y) * w, 0);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const o = (y * N + x) * 4; d[o] = sum(cloud, x, y) * 255; d[o + 1] = sum(run, x, y) * 255; d[o + 2] = sum(spot, x, y) * 255; d[o + 3] = 255; }
+    const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; grime = { value: t };
+  }
+  const before = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (s, r) => {
+    before(s, r); s.uniforms.uGrime = grime;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOwn, vFace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOwn = position; vFace = normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOwn, vFace; uniform sampler2D uGrime;').replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+      { vec3 w = pow(abs(normalize(vFace)), vec3(4.0)); w /= w.x + w.y + w.z; vec3 p = vOwn * 0.31;
+        vec3 q = texture2D(uGrime, p.zy).rgb * w.x + texture2D(uGrime, p.xz).rgb * w.y + texture2D(uGrime, p.xy).rgb * w.z, f = texture2D(uGrime, p.zy * 3.7).rgb * w.x + texture2D(uGrime, p.xz * 3.7).rgb * w.y + texture2D(uGrime, p.xy * 3.7).rgb * w.z;
+        float side = 1.0 - w.y, run = smoothstep(0.5, 0.78, q.g) * side, rust = smoothstep(0.60, 0.74, q.b * 0.72 + f.b * 0.28);
+        diffuseColor.rgb *= 0.80 + 0.30 * q.r + 0.16 * (f.r - 0.5) - 0.20 * run;
+        float grey = 1.0 - smoothstep(0.02, 0.10, max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b) - min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b)); // not on red wheels or orange buoys
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.115, 0.060, 0.032), rust * 0.55 * grey); }`);
+  };
+  mat.customProgramCacheKey = () => key + '-worn'; return mat;
+}
 // Fetched while the loading screen is up
 export async function loadWarship() {
   if (kit) return;
-  const [{ scene }] = await Promise.all([new GLTFLoader().loadAsync(file), loadCiws().catch(() => {})]); scene.updateMatrixWorld(true);
+  const [{ scene }] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(file), loadCiws().catch(() => {})]); scene.traverse((o) => { if (o.isMesh) unpack(o.geometry); }); scene.updateMatrixWorld(true);
   const found = {}, fixed = {}, movers = [], hatches = []; let map = null, hatch = null;
   scene.traverse((o) => {
     if (/_hatch_/.test(o.name)) { hatches.push(o.matrixWorld.clone()); hatch ??= o.geometry; return; }
     let top = o; while (top && !MOVING.test(top.name)) top = top.parent;
     if (top || !o.isMesh) { if (top === o && o.name !== 'gun_1_barrel') movers.push(o); return; }
     const geo = o.geometry.clone().applyMatrix4(o.matrixWorld), name = o.material.name; // everything that stands still goes into the ship's own space
-    (found[name === 'body' ? 'body' : name.startsWith('glass') ? 'glass' : /^details/.test(o.name) || /^details/.test(o.parent?.name) ? 'details' : /^stumps/.test(o.name) || /^stumps/.test(o.parent?.name) ? 'stumps' : 'fittings'] ??= []).push(geo);
+    (found[name === 'body' ? 'body' : name.startsWith('glass') ? 'glass' : /^details/.test(o.name) || /^details/.test(o.parent?.name) ? 'details' : /^fine/.test(o.name) || /^fine/.test(o.parent?.name) ? 'fine' : /^stumps/.test(o.name) || /^stumps/.test(o.parent?.name) ? 'stumps' : 'fittings'] ??= []).push(geo);
     if (name === 'body') map = o.material.map;
   });
   for (const [k, l] of Object.entries(found)) fixed[k] = l.length > 1 ? mergeGeometries(l.map((x) => { for (const a of Object.keys(x.attributes)) if (!['position', 'normal', '_piece'].includes(a)) x.deleteAttribute(a); return x; })) : l[0];
-  // In the model the arms that hold a radar dish come out through its front. Their front faces are brought back behind it
-  // The old guns stood on a box that is part of the deckhouse. The new gun has a foot of its own, so the box is pressed flat: it would stand through that one
-  for (const o of movers) if (/^ciws/.test(o.name)) for (const { attributes: { position: P } } of Object.values(fixed)) for (let i = 0; i < P.count; i++) { const y = P.getY(i) - o.position.y; if (y > 0.5 && y < 0.8 && Math.abs(P.getX(i) - o.position.x) < 1 && Math.abs(P.getZ(i) - o.position.z) < 1) P.setY(i, o.position.y - 0.06); }
-  for (const o of movers) if (/^director_/.test(o.name)) { const P = o.geometry.attributes.position; for (let i = 0; i < 72; i++) { const most = i < 24 ? 0.12 : -0.1; if (P.getX(i) > most) P.setX(i, most); else if (i >= 24) P.setX(i, -0.4); } P.needsUpdate = true; }
   map.anisotropy = 8;
-  const plain = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })), bronze = throughWater(new THREE.MeshStandardMaterial({ color: 0x9c7f50, roughness: 0.35, metalness: 0.9 }));
+  const plain = worn(throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }))), bronze = throughWater(new THREE.MeshStandardMaterial({ color: 0x9c7f50, roughness: 0.35, metalness: 0.9 }));
   const dress = (o) => { o.traverse((m) => { if (m.isMesh) m.material = /propeller/.test(o.name) ? bronze : plain; }); return o; };
-  const w = measure(fixed.body), pieces = {}; for (let id = 1; id <= 16; id++) pieces[id] = { body: cutOut(fixed.body, id), steel: ['fittings', 'details'].map((n) => cutOut(fixed[n], id)).filter(Boolean) };
-  const tone = (color) => { const m = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })); m.color.set(color); return m; };
+  const w = measure(fixed.body), pieces = {}; for (let id = 1; id <= 16; id++) pieces[id] = { body: cutOut(fixed.body, id), steel: ['fittings', 'details', 'fine'].map((n) => cutOut(fixed[n], id)).filter(Boolean) };
+  for (const { attributes: { _piece: A } } of Object.values(fixed)) for (let i = 0; A && i < A.count; i++) if (Math.round(A.getX(i)) === 17) A.setX(i, 1); // the flag lines: gone with the mast, but nothing that falls
+  const tone = (color) => { const m = worn(throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }))); m.color.set(color); return m; };
   kit = { ...fixed, map, plain, pieces, skin: skinOf(fixed.body), sheet: holeSheet(), sooty: tone(0x8f8983), black: tone(0x544c47), hatch, hatches, movers: movers.map(dress), inner: rooms(w, roof(fixed.body)), wide: between(w), };
 }
 
@@ -113,12 +136,12 @@ export function createWarship() {
   const half = (cut) => {
     const own = { ...hits, uCut: { value: cut } }, o = new THREE.Group(), both = { side: THREE.DoubleSide };
     const mats = {
-      hull: shipMaterial({ map: k.map, roughness: 0.6, ...both }, 'hull', own), steel: shipMaterial({ vertexColors: true, roughness: 0.6, ...both }, 'steel', own),
+      hull: shipMaterial({ map: k.map, roughness: 0.6, ...both }, 'hull', own), steel: worn(shipMaterial({ vertexColors: true, roughness: 0.6, ...both }, 'steel', own)),
       glass: shipMaterial({ color: 0x1c2529, roughness: 0.08, ...both }, 'steel', own), inner: shipMaterial({ vertexColors: true, roughness: 0.85, ...both }, 'inner', own),
       stump: shipMaterial({ vertexColors: true, roughness: 0.6, ...both }, 'steel', { ...own, uStump: { value: 1 } }), hole: shipMaterial({ map: k.sheet, vertexColors: true, roughness: 0.7, ...both, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 'steel', own),
     };
-    const inner = new THREE.Mesh(k.inner, mats.inner), details = new THREE.Mesh(k.details, mats.steel), stumps = new THREE.Mesh(k.stumps, mats.stump), marks = new THREE.Mesh(holes.geo, mats.hole); inner.visible = stumps.visible = marks.visible = false;
-    o.add(new THREE.Mesh(k.body, mats.hull), new THREE.Mesh(k.fittings, mats.steel), new THREE.Mesh(k.glass, mats.glass), details, inner, stumps, marks); o.userData = { own, inner, details, stumps, marks }; made.push(...Object.values(mats)); return o;
+    const inner = new THREE.Mesh(k.inner, mats.inner), details = new THREE.Mesh(k.details, mats.steel), fine = new THREE.Mesh(k.fine, mats.steel), stumps = new THREE.Mesh(k.stumps, mats.stump), marks = new THREE.Mesh(holes.geo, mats.hole); inner.visible = stumps.visible = marks.visible = false;
+    o.add(new THREE.Mesh(k.body, mats.hull), new THREE.Mesh(k.fittings, mats.steel), new THREE.Mesh(k.glass, mats.glass), details, fine, inner, stumps, marks); o.userData = { own, inner, details, fine, stumps, marks }; made.push(...Object.values(mats)); return o;
   };
   // Moving parts keep the way they stand in the model, and turn from there
   const part = {}, lids = new THREE.InstancedMesh(k.hatch, k.plain, k.hatches.length), open = new Map(), m4 = new THREE.Matrix4(), turn = new THREE.Matrix4(), q4 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), ON = new THREE.Vector3(1, 0, 0);
@@ -172,7 +195,7 @@ export function createWarship() {
       const G = guns[n]; if (G) { turnBarrels(part[n], G.S, dt, far); const l = dt * 4; G.gun.rotation.z += Math.max(-l, Math.min(l, (o.dead ? TILT.low : o.up ?? 0) - G.gun.rotation.z)); } } // a dead one hangs its barrels
     hawk.visible = !!q.hd && far < 2000; if (hawk.visible) hawk.userData.animate(0, 0, 0, false, Math.floor((q.hd - 1) / 3), (q.hd - 1) % 3, far, 0); // with the weapons that are on it so far
     lit.visible = !q.lo && !lit.userData.gone;
-    const near = far < 900; for (const o of [u.fore, tail?.parent]) if (o) { o.userData.details.visible = near; o.userData.stumps.visible = !!q.tn; o.userData.marks.visible = near && !!(q.bh || q.ht); } lids.visible = near; if (tail) tail.visible = near;
+    const near = far < 900; for (const o of [u.fore, tail?.parent]) if (o) { o.userData.details.visible = near; o.userData.fine.visible = far < 260; o.userData.stumps.visible = !!q.tn; o.userData.marks.visible = near && !!(q.bh || q.ht); } lids.visible = near; if (tail) tail.visible = near;
   };
   u.launch = (n) => open.set(n % 72, 0); // the hatch swings open and shuts again
   u.fire = () => { kick = 1; };
