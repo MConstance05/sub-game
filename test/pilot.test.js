@@ -82,6 +82,8 @@ test('two players over the wire: both see it flown, and one who drops out and co
   room.handle(h, { t: 'act', a: 'fly', on: true }); room.handle(h, { t: 'act', a: 'flyDip' }); assert.ok(!q.pilot, 'nobody can take another player\'s'); room.handle(p, { t: 'act', a: 'fly', on: true }); stick.u = 1; run(3);
   assert.equal(guest.state.me.fy, q.id); assert.ok(!host.state.me.fy); assert.deepEqual(guest.state, JSON.parse(JSON.stringify(g().snapshotFor(p.id)))); assert.ok(q.y > 80);
   torpedo(g(), me(), h.id, 280); run(1); const told = (k) => k.got.some((m) => JSON.stringify(m).includes('crewDecoy')); assert.ok(g().decoys.some((d) => d.owner === p.id) && told(guest) && !told(host), 'the boat of a guest drops a decoy too, and only the guest is told'); g().torpedoes.length = 0;
+  { // an anti-missile missile as well, with the setting of the guest off, and it stays off
+    const n = me().antis; coming(g(), h.id, me()); run(6); const heard = (k) => k.got.some((m) => JSON.stringify(m).includes('crewAnti')); assert.ok(me().antis < n && heard(guest) && !heard(host), 'the boat of a guest shoots at a missile, and only the guest is told'); assert.ok(!me().auto); g().missiles.length = 0; }
   hold = false; room.disconnected(p, guest); clearTimeout(p.dropTimer); run(4); assert.ok(!q.pilot && q.state !== 'fly', 'the crew flies on');
   c = conn(); assert.equal(room.add(c, 'B', p.token), null); run(1); assert.ok(!c.state.me.fy); assert.ok(c.state.ac.some((o) => o.i === q.id && o.o)); hold = true; room.handle(p, { t: 'act', a: 'fly', on: true }); run(1); assert.equal(c.state.me.fy, q.id);
   room.stop(); for (const o of room.players) clearTimeout(o.dropTimer);
@@ -112,4 +114,13 @@ test('it wastes none: not from far off, not behind rock, not on a torpedo after 
   { const o = set(); o.fly(); o.run(0.2); const t = torpedo(o.g, o.a, 'b', 250); const n = () => o.seen.filter((q) => q.e === 'crewDecoy').length, all = (yes) => { for (const d of o.g.decoys) if (yes) t.fooledBy.add(d.id); else t.fooledBy.delete(d.id); };
     let mode = false; const run = (s) => { for (let i = 0; i < s * 30; i++) { all(mode); Object.assign(t, { x: 250, z: 0, y: -22, target: 'a', decoy: null, dead: false, hdg: Math.PI / 2 }); o.run(1 / 30); } };
     o.g.random = () => 0.999; run(0.2); assert.equal(n(), 1); mode = true; run(2); assert.equal(n(), 1, 'the next is not ready'); run(2); assert.equal(n(), 2); const c = o.a.decoys; o.a.decoys = 0; o.a.decoyLoad = 0; o.a.decoyCd = 0; o.a.decoyUp = 2; run(1); assert.equal(n(), 2, 'none left'); o.a.decoys = c; }
+});
+// A cruise missile that `by` fires at `s`, about to come down on it
+const coming = (g, by, s) => { const b = g.subs.get(by), was = { ...b }; Object.assign(b, { x: s.x + 2400, z: s.z, y: -20, orderY: -20, missileCd: 0 }); const n = g.missiles.length; g.action(by, { a: 'missile', x: s.x, z: s.z, depth: 12, lock: s.id }); Object.assign(b, { x: was.x, z: was.z, y: was.y, orderY: was.orderY }); assert.equal(g.missiles.length, n + 1); return g.missiles.at(-1); };
+test('while its captain flies, the boat shoots at missiles that come for it, whatever the setting, and the setting stays', () => {
+  const shots = (o) => o.seen.filter((q) => q.e === 'crewAnti');
+  for (const auto of [false, true]) { const o = set(); o.g.input('a', { auto }); o.fly(); o.run(0.2); const n = o.a.antis; coming(o.g, 'b', o.a); o.run(25); assert.ok(shots(o).length >= 1, `setting ${auto}`); assert.deepEqual([...shots(o)[0].to], ['a']); assert.equal(o.a.antis, n - shots(o).length); assert.equal(o.a.auto, auto); }
+  { const o = set(); o.g.input('a', { auto: false }); o.run(0.2); const n = o.a.antis; coming(o.g, 'b', o.a); o.run(25); assert.equal(o.a.antis, n, 'off: not while the player is in the boat'); }
+  { const o = set(); o.g.input('a', { auto: false }); o.fly(); o.run(0.2); o.g.action('a', { a: 'fly', on: false }); const n = o.a.antis; coming(o.g, 'b', o.a); o.run(25); assert.equal(o.a.antis, n, 'off again once they are back'); }
+  { const o = set(); o.g.input('a', { auto: true }); o.fly(); o.run(0.2); o.g.action('a', { a: 'fly', on: false }); const n = o.a.antis; coming(o.g, 'b', o.a); o.run(25); assert.ok(o.a.antis < n, 'on stays on'); assert.equal(shots(o).length, 0, 'but that is no news'); }
 });
