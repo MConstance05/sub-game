@@ -753,6 +753,18 @@ test('anti-missile missiles hit about 80% of the time, and less when fired late'
   assert.ok(late < early - 0.12, `late ${late}`);
 });
 
+test('a missile that is shot down is drawn up to where the flash is', () => {
+  let n = 0; for (let seed = 0; seed < 12; seed++) {
+    const { g, a } = underFire({ seed: seed * 977 + 3 }), eye = new Interpolator(), at = (s, t) => s.push(structuredClone(g.snapshotFor('b')), t); let last = null, flash = null; g.takeEvents(); g.action('a', { a: 'anti' });
+    for (let i = 0; i < 240 && !(flash && g.time > flash.due + 0.3); i++) {
+      g.tick(DT); if (i % 3 !== 1) at(eye, g.time); flash ??= g.takeEvents().map((e) => e.ev).find((e) => e.e === 'boom' && e.k === 'intercept') ?? null;
+      const s = eye.sample(g.time); if (s?.ml.length) last = { now: s.now, m: s.ml[0] };
+    }
+    if (!flash) continue; n++; assert.ok(last.now < flash.due && flash.due - last.now < 0.04, `${last.now} ${flash.due}`); assert.ok(Math.hypot(last.m.x - flash.x, last.m.y - flash.y, last.m.z - flash.z) < 12);
+  }
+  assert.ok(n > 5, `${n} shot down`);
+});
+
 test('anti-missile missiles: six, 60 m or shallower, three seconds apart, and none for your own missiles', () => {
   let { g, a } = underFire({ depth: 70 });
   g.action('a', { a: 'anti' }); assert.equal(g.antis.length, 0);

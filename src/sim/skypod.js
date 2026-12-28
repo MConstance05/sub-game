@@ -97,7 +97,7 @@ function send(g, s, p, K, name, { o }) {
 }
 const puff = (g, o) => { o.dead = true; g.emit({ e: 'boom', k: 'puff', x: r0(o.x), y: r0(Math.max(1, o.y)), z: r0(o.z) }); };
 // A missile stopped in the air. Its owner is told
-function stopped(g, s, m) { m.dead = true; g.emit({ e: 'boom', k: 'intercept', x: r0(m.x), y: r0(m.y), z: r0(m.z), h: r2(m.hdg ?? 0), ...(m.hyper && { hy: 1 }) }); g.emit({ e: 'antiHit', own: s }, [...new Set([s, ...(g.subs.has(m.owner) ? [m.owner] : [])])]); }
+function stopped(g, s, m) { m.dead = true; m.ot = g.time; g.emit({ e: 'boom', k: 'intercept', x: r0(m.x), y: r0(m.y), z: r0(m.z), h: r2(m.hdg ?? 0), ...(m.hyper && { hy: 1 }) }); g.emit({ e: 'antiHit', own: s }, [...new Set([s, ...(g.subs.has(m.owner) ? [m.owner] : [])])]); }
 // One of the missiles against missiles, every tick: it steers for where the other will be
 export function flyDart(g, o, dt) {
   const K = SKYPOD.podshield, m = o.target; o.t += dt; if (m.dead || (m.phase ?? 1) !== 1 || o.t > K.life) { puff(g, o); return; }

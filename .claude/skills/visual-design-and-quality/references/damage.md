@@ -1,0 +1,27 @@
+# Damage and destruction
+
+## The bar
+Where it was hit, by what, and how hard, can be read from the picture.
+
+## Rules
+- Damage sits where the rules say the hit was, sized by its strength. A near miss dents; a hit that does little must not open a four-metre hole.
+- Holes have torn, bent, uneven edges rooted in the plating, scorching round them, and something behind them: frames, decks, pipes, cables, rooms. Never a black disc, never a hollow tube.
+- Long triangles cannot bend. Refine the mesh near a mark (`refine.js`) so that hatches, lids and rooms deform with the hull, open or shut.
+- Soot grows and darkens while a fire burns, and stays after it.
+- Broken parts come off as recognisable parts, fall, splash and sink. The stump that is left is modelled too.
+- Working things stop working visibly: radar stands still, lamps out, engine dark.
+- **Every cause of death has its own way of breaking up**: add it to `PLANS` in `breakup.js`, or the submarine sinks whole.
+- Sinking is slow and heavy: listing, water over the deck with foam, air escaping, the wreck landing with silt. Wing or hull does not stop dead at first touch of the bottom.
+- Loose things slide when the deck tilts. People do not stand in fire or on holes.
+- Everything stays attached: fires, soot, holes, lamps and foam follow the moving, listing, breaking hull, and each stays with its own half.
+- Damaged versions show no floating leftovers: flag lines, wires, rails and decals go with what held them.
+
+## Check separately
+Whole, lightly hurt, badly hurt, broken, sinking, on the bottom, repaired. By day and night. After a hit on bow, middle, stern and superstructure. As a guest who joined later: marks travel in snapshots, and lists there must be fresh copies.
+
+`look.mjs` shows made-up states with `--with`:
+- destroyer and carrier: `hl` hull, `fs` fires `[x,y,z,size,most,soot]`, `pt` one digit for each part (9 whole, 0 wrecked), `bh` bullet holes, `tn` torn off (`src/sim/shipparts.js`)
+- cargo ship: `ht` holes `[x,y,z,metres,kind]`, `fv` fire from 0 to 1
+- submarine: `sc` holes, `dt` dents (`src/sim/hullmarks.js`)
+
+`--fight carrierfight`, `--fight wreck` and `--fight main` show it as the rules make it.

@@ -1,0 +1,64 @@
+# Lessons from the owner's feedback
+
+One line for each lesson that would apply again. Newest facts win. How to add: SKILL.md, section 7. Numbers are pull requests.
+
+## What the owner likes: do more of this
+- Realistic models with visible construction: the missiles after 20, the jet after 51, the rebuilt SLBMs (70).
+- Animals with real anatomy, skin and behaviour: the humpbacks (52).
+- Joined-up flames and billowing smoke (68), one clean blast under water (77 to 80).
+- Blue water, and light that comes from the real waves and sun (86).
+- Restraint: vapour, foam, streaks and lamps only where and when they occur in reality.
+- Being shown two to four different designs when the direction is open, with a recommendation.
+
+## What came back, and the check it became
+
+### Finished too early
+- A new asset was shown while its parts were still blocks: carrier platforms, vehicles, dishes and masts (55, then 61, 64, 69, 79, 96), deck guns, anchors and boats of the destroyer (33, then 91). **Go part by part before showing it.**
+- Great white "like a blow-up toy", swordfish "horrible" (92, remade in 98): smooth skin, drawn-on features, no anatomy. The better fish of the same batch hid it. **Judge each item of a set by itself; hold back the weak ones.**
+- The least flattering angle was not looked at: the carrier's rectangular stern, nozzles seen from the front and above. **Find the worst angle yourself.**
+- Interiors that can be seen were plain white: weapon bays, hangar, cockpit, silos. **Look into every opening.**
+- Keep comparing with *all* references, and improve what looks wrong unasked, *before* it goes in.
+
+### Looks pasted on
+- Aircraft and equipment seemed placed on the deck until they had contact shadows (69).
+- Foam, splashes and run-off showed the edges of flat textures, or sat above a dip in the sea with a hard edge and a gap (76, 82, 85, 88).
+- A hard line between sea and hull. There must be lapping and foam, also when lying still (88).
+- Caustics looked like a bright texture on the hull, later like an even pool pattern (86).
+- Fire floated as a blob. It must cling and creep along edges (73, 78).
+
+### Too much, too even, too bright
+- Long pale streaks on the fin; then none at all was too few on the hull. Few, faint, only where water really runs (90, 94).
+- Several golden rings for one torpedo (77). One event, one shape.
+- Bubbles like cotton wool, growing downwards (77, 80). Big round cartoon bubbles on the deep blast. Fine, many, uneven, rising.
+- Glitter that whizzes about. Fewer and slower.
+- Deck lights as flat bright discs. Real lens, housing, glow at night (96).
+- White-out of a ship by a close explosion (71).
+- Decoys with lit rings and bands looked like science fiction. Plain metal, at the size that fits their tube.
+- A spike on the missile's nose: real, but odd to look at, and not wanted (70). Realistic is not enough when it reads as a mistake.
+
+### Motion without weight
+- The breach looked like few keyframes, stiff on the way down. Computed from buoyancy, blended with turning speed (82).
+- Ships bobbed too fast on a great wave. Large ships roll in about 12 seconds.
+- A falling wing stopped dead when its tip touched the bottom. Splashes should run along the edge as each part hits.
+- Hatches jerked because positions were not blended (`interp.js`).
+- **Effects started before contact**: crashing jets threw debris and smoke, and exploded, before they touched (100). Start at visible contact.
+- Two parts of one event must meet in time: the plume reaches the surface as the water domes, not after.
+- A missile that switched to straight down at the water. No sudden changes of direction.
+
+### Wrong thing left over
+- Black box in a hit (oversized debris, 22); black spikes under parked jets (stray corners in the far model, 89); a sharp triangle of rock (one grid point, 36); a menu submarine with a bow wave while standing still (88).
+- The far wall of a nozzle seen through its flame (22).
+- A rising bubble that stopped at an invisible wall (81). Let things dissolve.
+- Things that came out beside their port, or did not fit it.
+- Bow wave and wake too small to notice, or a wake that did not widen (82, 85). Correct must also be **visible** at game distance.
+
+### Sharpness
+- Blurry lettering on the destroyer (91).
+- Blocky squares at the edge of smoke (24, 42).
+
+## How the feedback works
+- It is often dictated and comes one thing at a time. Read for meaning; say how you read an unclear phrase.
+- "Pretty good" with a "but" is a request for one more pass on that point only. Keep the rest exactly as it is.
+- "Slightly", "a little" and "5%" are meant literally.
+- Prefers before and after pictures, and clips for motion.
+- Never "cartoonish".

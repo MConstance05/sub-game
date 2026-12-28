@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';
 import { JET } from '../src/sim/constants.js';
 import { touches, partAt } from '../src/sim/aircrash.js';
+import { Interpolator } from '../src/net/interp.js';
 
 const flat = { heightAt: () => -300, lineBlocked: () => false, hit: () => null };
 const seeded = (a) => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -48,4 +49,25 @@ test('the shapes: body, wings, tail, and nothing beside them', () => {
 test('jets that the computer flies keep clear of each other', () => {
   let hits = 0; for (let seed = 0; seed < 24; seed++) { const o = set({ seed }), a = o.over(), b = o.over('air', { x: 900, z: 900 }, 'b'), k = seed / 24 * 6.28; o.g.sides?.set?.('b', o.g.sideOf?.('a')); for (const q of [a, b]) Object.assign(q, { y: 300, v: 190, rounds: 0, heat: 0, main: 0, think: 1e9 }); Object.assign(a, { x: 0, z: 0, hdg: 0, cx: 0, cz: -700 }); Object.assign(b, { x: Math.sin(k) * 700, z: -500 - Math.cos(k) * 700, hdg: k + Math.PI, cx: 0, cz: -700 }); o.by = -12; o.run(20); hits += o.n('jetClash'); }
   assert.equal(hits, 0);
+});
+// What a player sees: snapshots twenty times a second, drawn a moment late, sixty times a second
+function watch(m, sec = 1.6) {
+  const eye = new Interpolator(), out = { drawn: [], due: null }; let n = 0, k = 0;
+  m.o.run(sec, () => { const t = m.o.g.time; if (n++ % 3 !== 1) eye.push(structuredClone(m.o.snap()), t); for (; k < t * 120; k++) { const s = eye.sample(k / 120); if (s) out.drawn.push({ now: s.now, a: s.ac.find((q) => q.i === m.a.id), b: s.ac.find((q) => q.i === m.b.id) }); } for (const q of [m.a, m.b]) if (q.state === 'on') Object.assign((q.pilot ??= { cut: 0 }), { at: t, cut: 0, f: 1, s: 0, u: 0, h: q === m.a ? 0 : Math.PI, p: 0, g: 0 }); m.o.by = -12; });
+  return out;
+}
+const body = (q) => ({ kind: 'jet', hdg: q.h, pitch: q.p, roll: q.r }), touching = (s) => touches(body(s.a), body(s.b), [s.b.x - s.a.x, s.b.y - s.a.y, s.b.z - s.a.z], [0, 0, 0]);
+test('a crash is seen when the drawn jets touch, not before, and nothing is torn off sooner', () => {
+  for (const dx of [0, 9]) for (let seed = 0; seed < 10; seed++) {
+    const m = meet({ seed, dx, dz: -300 - seed * 3.1 }), { drawn } = watch(m), e = m.clash()[0]; assert.ok(e);
+    const all = m.o.seen.filter((k) => ['airDown', 'boom'].includes(k.e)); assert.ok(all.every((k) => k.due === e.due), 'everything about it at one moment');
+    const first = drawn.find((s) => s.a && s.b && touching(s)); assert.ok(Math.abs(first.now - e.due) < 0.02, `${dx} ${seed}: seen to touch at ${first.now}, told ${e.due}`);
+    for (const s of drawn) if (s.now < e.due) for (const q of [s.a, s.b]) assert.ok(!q || (!q.fa && !q.wo && !q.ed && !q.lo), 'whole until then');
+    const s = drawn.find((k) => k.now >= e.due), d = Math.hypot(s.a.x - e.x, s.a.y - e.y, s.a.z - e.z); assert.ok(d < 14, `the place is on the jet: ${d}`);
+  }
+});
+test('a missile is drawn up to where it goes off', () => {
+  const o = set(), q = o.over('air', { x: 300, z: 900 }, 'b'); o.by = -12; q.flares = 0; q.jamCd = 99; const eye = new Interpolator(), seen = []; let n = 0; o.g.action('a', { a: 'sam' });
+  o.run(12, () => { if (n++ % 3 !== 1) eye.push(structuredClone(o.snap()), o.g.time); const s = eye.sample(o.g.time); if (s) seen.push(s); q.flares = 0; q.think = 1e9; return !o.has('boom') || o.g.time < o.seen.find((e) => e.e === 'boom').due + 0.3; });
+  const e = o.seen.find((k) => k.e === 'boom'); assert.ok(e?.due); const last = seen.filter((s) => s.sa.length).at(-1); assert.ok(e.due - last.now < 0.04 && last.now < e.due); assert.ok(seen.filter((s) => s.now >= e.due).every((s) => !s.sa.length));
 });
