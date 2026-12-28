@@ -9,7 +9,7 @@ const mixAngle = (a, b, t) => a + wrapAngle(b - a) * t;
 // `f` is the stage that a weapon has got to, a number that means nothing halfway: mixed, it made the view and the flames jump
 function blend(a, b, t) {
   const o = { ...b };
-  for (const k of ['x', 'y', 'z', 'v', 'vy', 'rud', 'age']) if (a[k] !== undefined && b[k] !== undefined) o[k] = mix(a[k], b[k], t);
+  for (const k of ['x', 'y', 'z', 'v', 'vy', 'rud', 'age', 'lp']) if (a[k] !== undefined && b[k] !== undefined) o[k] = mix(a[k], b[k], t);
   for (const k of ['h', 'p', 'r']) if (a[k] !== undefined && b[k] !== undefined) o[k] = mixAngle(a[k], b[k], t);
   if (b.cvn && a.cvn) o.cvn = { ...b.cvn, el: b.cvn.el.map((v, i) => mix(a.cvn.el[i], v, t)) }; // the elevators of a carrier
   blendDoors(a, b, t, o);

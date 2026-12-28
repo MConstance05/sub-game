@@ -81,7 +81,7 @@ export const GUIDE = {
       }],
       ['whale', 'Whales', {
         is: 'They live here, and they sound like something worth chasing.',
-        does: 'They call for a while and then fall silent. Now and then one sends out a sonar pulse that shows where it is.',
+        does: 'They call for a while and then fall silent. Now and then one sends out a sonar pulse that shows where it is. They come up to breathe, and some throw themselves right out of the water.',
         counter: 'Get close or ping, and the game marks them for what they are. Torpedoes don\'t home on them.',
         facts: [], carries: [],
       }],

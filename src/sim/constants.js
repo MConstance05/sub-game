@@ -2,9 +2,10 @@
 // Units are metres, seconds and radians. Bearings run clockwise from north:
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
-// Raise this when messages change shape, so a stale tab is told to refresh.
 import { SIZE as BIG, PARTS, PIECES } from './carrierplan.js';
-export const PROTOCOL = 78;
+
+// Raise this when messages change shape, so a stale tab is told to refresh.
+export const PROTOCOL = 80;
 // The day and night cycle, a match option: how long it takes, and when the sun goes down in every round. It is up again just before a round of ten minutes ends
 export const DAY = { cycle: 1200, sunset: 75 };
 
@@ -160,6 +161,19 @@ export const CARRIER = {
   noise: [0.55, 0.026], hears: 0.6, // hears: it has no sonar of its own to speak of
   apart: 1500, again: 240, // metres from any submarine at the start; practice: seconds until the next one sails in
   stations: [[330, -260], [-330, -260], [0, 420]], // where its escorts sail, to starboard and astern of its middle
+};
+// How the computer commands a carrier, its aircraft (carriercaptain.js) and its escorts (escort.js). Metres and seconds
+export const COMMAND = {
+  torpedo: 1100, near: 1700, convoy: 13, limp: 10, zig: [38, 0.3], // it runs from a torpedo this near, and opens the distance to a submarine this near, no faster than its escorts can follow and with a bend this wide every so often. limp: its best speed while it is flooding
+  forget: 150, solved: 0.6, radar: 3000, stealth: 1500, sees: { jet: 900, heli: 500, ship: 800 }, // how long it remembers where a submarine was; how far off its radar finds aircraft and jets; how much of the sea each of them looks over
+  shallow: 24, awash: 6, strike: 25, // jets go for what is no deeper than this, and that was seen no longer ago
+  far: { heli: 2000 }, fuel: { jet: [35, 140], heli: [15, 45] }, hurt: 50, // how far out helicopters are sent; to come home in time: seconds to spare, and metres a second; and below this much of its strength an aircraft comes home
+  stick: 14, least: 8, dwell: [70, 120], // how much an aircraft prefers what it is doing, for how long it does so at least, and how long it watches one area
+  nuke: { from: 240, every: 200, chance: 0.3, clear: 1600, deep: 60 }, // for jets with nuclear bombs, if the host allows them: never nearer than this to its own group
+  // react: before it acts on something new. gap: between launches. up: the most jets and helicopters in the air at once, unless something is close. ships: how much it wants to attack warships. share: whether ship, escorts and friends see at once what one of them sees
+  skills: { calm: { react: 9, gap: 24, up: [4, 2], ships: 40, pack: 1, leash: 1000, share: false }, usual: { react: 5, gap: 14, up: [6, 3], ships: 58, pack: 2, leash: 1400, share: true }, fierce: { react: 2, gap: 8, up: [8, 4], ships: 72, pack: 2, leash: 1900, share: true } },
+  // Escorts. ring: how far from the middle of the carrier. sweep: now and then one looks further out: how often, for how long and how far. ahead: how many seconds of its course each one thinks through. room: free water it wants between itself and another hull. cover: from this near they shoot at what is coming for the carrier, and how well
+  escort: { ring: 420, spread: 0.85, sweep: { every: [50, 90], last: 75, out: 850 }, ahead: 44, step: 4, room: 90, cover: 700, aim: 0.5 },
 };
 export const seaRoom = () => WORLD.battleRadius - 150; // whales turn back here
 // What the torpedo tubes can be loaded with, in the order the key steps through. All tubes hold the same kind.

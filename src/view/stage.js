@@ -24,7 +24,8 @@ import { createSonar } from './sonar.js';
 import { createDrone } from './drone.js';
 import { flyCamera } from './flycam.js';
 import { createPlane, createHeli, createBuoy, createLightTorpedo } from './aircraft.js';
-import { createShip, createWhale, createContainer } from './traffic.js';
+import { createShip, createContainer } from './traffic.js';
+import { createWhale, loadWhales, wetWhale, blow, crash, follow } from './whales.js';
 import { loadAirModels } from './airmodels.js';
 import { loadJets, drawJet, drawJetShot, drawJetBomb, jetHit, jetMach } from './jets.js';
 import { createCarrier, loadCarrier } from './carrier.js';
@@ -33,7 +34,6 @@ import { PARTS as CARRIERPARTS } from '../sim/carrierplan.js';
 import { createWarship, loadWarship, warshipReady } from './warship.js';
 import { createShipDebris } from './shipdebris.js';
 const SPOTS = WARSHIP.parts;
-const createCow = () => createWhale(1.05), createCalf = () => createWhale(0.55);
 import { createArray } from './array.js';
 import { createMine } from './mine.js';
 import { createDecoy } from './decoy.js';
@@ -74,7 +74,7 @@ export class Stage {
 
   // Builds the world. `step` is called before each part with how far along it is, from 0 to 1.
   async build(step) {
-    const { terrain } = this, boat = loadSubmarine(), model = Promise.all([loadWarship().catch((e) => console.warn('No destroyer model', e)), loadCarrierFiles().catch(() => {}), Promise.all([loadAirModels().catch((e) => console.warn('No aircraft models', e)), loadJets().catch((e) => console.warn('No jet model', e))]).then(loadCarrier).catch((e) => console.warn('No carrier model', e))]); // fetched while the rest is made
+    const { terrain } = this, boat = loadSubmarine(), model = Promise.all([loadWarship().catch((e) => console.warn('No destroyer model', e)), loadCarrierFiles().catch(() => {}), Promise.all([loadAirModels().catch((e) => console.warn('No aircraft models', e)), loadJets().catch((e) => console.warn('No jet model', e))]).then(loadCarrier).catch((e) => console.warn('No carrier model', e))]), whales = loadWhales().catch((e) => console.warn('No whale model', e)); // fetched while the rest is made
     boat.catch(() => {}); // waited for below
     await step(0, 'Filling the ocean');
     this.sun = new THREE.DirectionalLight(0xfff0d8, 3);
@@ -91,7 +91,7 @@ export class Stage {
     const seabed = (this.seabed = createSeabed(terrain));
     this.scene.add(seabed);
     await step(0.6, 'Building the submarines');
-    await boat;
+    await boat; await whales;
     this.sonar = createSonar(this.scene, terrain, seabed.userData.rocks);
     this.survey = createSurvey(this.scene, terrain, seabed.userData.rocks);
     this.echoes = createEchoes(this.scene, terrain, this.sonar);
@@ -208,18 +208,22 @@ export class Stage {
     return { h: g.h, x: g.x * g.push * 0.5 * k, y: g.h * k, z: g.z * g.push * 0.5 * k };
   }
 
+  // A whale and the rest of its pod
+  drawWhales(q, seen, dt) {
+    const swim = (key, size, seed, e) => {
+      const o = this.place(key, () => createWhale(size, seed), e, seen), u = o.userData, c = this.camera.position, away = Math.hypot(e.x - c.x, e.y - c.y, e.z - c.z);
+      o.position.y += e.lp === undefined ? waveHeight(e.x, e.z, this.time) * 0.55 * clamp(1 + e.y / 12, 0, 1) : 0; const great = this.greatLift(e.x, e.y, e.z); o.position.x += great.x; o.position.y += great.y; o.position.z += great.z;
+      u.animate?.(dt, e, away); if (e.lp !== undefined) u.roll = (seed % 2 ? 1 : -1) * 2.1 * clamp(e.lp / 2.2, 0, 1) ** 1.3; else u.roll = (u.roll ?? 0) * Math.exp(-dt * 0.9); // it turns over in the air, and rights itself under water
+      o.rotation.z = -(u.bank ?? 0) - u.roll; if (away < 500) wetWhale(this.effects, o, e, dt, this.time); return o;
+    };
+    const o = swim('q' + q.i, 1.22, q.i, q), pod = (o.userData.pod ??= []);
+    for (let n = 0; n < Math.min(3, q.c ?? 0); n++) { const { m, blew } = follow(pod, q, n, dt, this.time, this.terrain.heightAt), w = swim(`q${q.i}.${n}`, n === 2 ? 0.52 : 1.02 + 0.07 * n, q.i + 17 * (n + 1), m); if (blew && w.userData.blowhole) blow(this.effects, w.userData.blowhole(new THREE.Vector3()), n === 2 ? 0.55 : 0.9); }
+  }
+
   // A cargo ship with its bow wave and wake, or a whale
   drawTraffic(q, seen, dt) {
     const p = this.camera.position, far = Math.hypot(q.x - p.x, q.z - p.z), fx = this.effects, sin = Math.sin(q.h), cos = Math.cos(q.h), j = (k) => (Math.random() - 0.5) * k;
-    if (!q.k) { if (far > (q.pl ? 2600 : p.y < 0 ? 800 : 1500)) return;
-      const o = this.place('q' + q.i, createWhale, q, seen), u = o.userData, wash = q.y > -3 && q.y < 0 ? waveHeight(q.x, q.z, this.time) * 0.4 : 0; o.position.y += wash;
-      if (q.y > -1) { o.rotation.z = Math.min(1.6, (u.roll = (u.roll ?? 0) + dt * 0.8)); for (let n = 160 * dt; Math.random() < n; n--) fx.emit('spray', q.x + j(5), Math.max(0.2, q.y - 3 + j(3)), q.z + j(5), j(3), 1 + j(3), j(3), 0.5 + Math.random() * 0.8, 1.3, 1, 0.5); if (!u.up) { u.up = true; fx.splash(q.x, q.z, 0.2); } } else { u.up = false; u.roll = 0; }
-      for (let n = 0; n < (q.c ?? 0); n++) { // the rest of its pod keeps close, each a little behind and to one side
-        const calf = n === 2, s = n % 2 ? -1 : 1, t = this.time * 0.13 + n * 2 + q.i, a = 9 + n * 5 + Math.sin(t) * 3, b = calf ? 4 : s * (9 + Math.cos(t * 0.8) * 2.5), y = Math.min(-1.4, (q.y > -1 ? -4 : q.y) + (calf ? 1.8 : Math.sin(t * 1.3) * 2.5 - 1)), x = q.x - sin * a + cos * b, z = q.z + cos * a + sin * b;
-        this.place('q' + q.i + '.' + n, calf ? createCalf : createCow, { x, y: Math.max(y, this.terrain.heightAt(x, z) + 3), z, h: q.h + Math.sin(t) * 0.07, p: (q.y > -1 ? 0 : q.p) + Math.cos(t * 1.3) * 0.05 }, seen);
-      }
-      return;
-    }
+    if (!q.k) { if (far < (q.pl ? 2600 : p.y < 0 ? 800 : 1500)) this.drawWhales(q, seen, dt); return; }
     if (p.y < 0 && far > 900) return; // lost in the murk
     const big = !!q.cl, war = !big && q.w && warshipReady(), o = this.place('q' + q.i, big ? createCarrier : war ? createWarship : createShip, q, seen), sway = clamp(1 + q.y / 12, 0, 1), L = big ? 1.75 : war ? 0.78 : 1, B = big ? 1.75 : war ? 0.68 : 1;
     if (war || big) { o.userData.animate(dt, q, far); if (q.tn || q.bh || q.ht || q.pt) { o.updateMatrixWorld(); o.userData.wreck(q, (id, body, mid) => (this.torn ??= createShipDebris(this.scene, this.effects, (x, z, s) => { this.effects.splash(x, z, s); this.onSplash?.(new THREE.Vector3(x, 0, z), Math.min(1, 0.2 + s)); })).tear(o, id, body, mid, q)); } else o.userData.wreck(q); } else o.userData.animate(dt, clamp(q.v / 5, 0, 1)); o.userData.damage(q); o.userData.long = L; o.userData.wide = B; o.userData.war = !!q.w;
@@ -378,8 +382,9 @@ export class Stage {
   }
   // The sonar pulse of a whale: a ring through the water
   whalePulse(e) { this.effects.ping(e.x, e.y, e.z, 'whale', 520); }
-  // A whale breathing out: a tall soft plume that drifts off
-  spout(x, z) { for (let i = 0; i < 70; i++) { const h = Math.random(); this.effects.emit('mist', x + (Math.random() - 0.5) * 0.8, 0.8 + h * 2.5, z + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 1.6 + 0.8, 3 + h * 7, (Math.random() - 0.5) * 1.6, 0.5 + Math.random() * 0.9, 1.6 + Math.random() * 1.8, 1.1, 0.22); } }
+  // A whale breathes out, and falls back into the sea after a jump
+  spout(e) { const o = this.objects.get('q' + e.i); blow(this.effects, o?.userData.blowhole ? o.userData.blowhole(new THREE.Vector3()) : { x: e.x, y: 0.6, z: e.z }); }
+  slap(e) { crash(this.effects, e.x, e.z, e.h ?? 0); }
 
   // The towed array, out of the tube on the outer edge of the starboard tail fin. Cut loose, it sinks away
   tow(key, o, e, seen, dt) {
