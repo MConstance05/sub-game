@@ -8,6 +8,7 @@ import { CELLAT, LAUNCHER, MOUNTS, TUBEAT, outAt } from '../sim/ports.js';
 import { STERN } from '../sim/pods.js';
 import { ARMS, BOMBS } from '../sim/jetaim.js';
 import { shared, waveHeight } from './water.js';
+import { WAITING } from './shoal.js';
 
 const { sin, cos, min, max, hypot, tan, PI } = Math, FOV = 42, EMPTY = { c: [], tp: [], ml: [], dc: [], mn: [] };
 const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -63,6 +64,7 @@ export const SHOWN = {
     ['Up close', { model: (stage) => stage.orbital.view.ship, focus: (S) => ({ x: S.x, y: LOW, z: S.z }), h: 0, half: [520, 190, 520], at: 'over', az: 0.62, el: 0.24, then: (stage) => { const { ship, dusk } = stage.orbital.view; ship.position.y = LOW; ship.userData.set(1, 0, dusk * 0.25, null, 0); ship.userData.haze.visible = false; }, state: (S, t) => ({ ob: { x: S.x, z: S.z, h: 0.0001, pass: null } }) }],
     ['Searching the sea', { alone: false, focus: (S) => ({ x: S.x, y: 60, z: S.z }), h: 0, half: [420, 150, 420], at: 'over', az: 0.4, el: 0.12, state: (S, t, dt, stage, now) => { const n = Math.floor(t / 17); return { ob: { x: S.x, z: S.z, h: 0.0001, pass: { n, k: 'cross', x: S.x, z: S.z, a: 0.7 + n, at: now - (t % 17) } } }; } }],
   ],
+  fish: [['Mackerel', shoal('mackerel', 130, [7, 6, 9])], ['Jacks', shoal('jack', 26, [5, 4, 7])], ['Tuna', shoal('tuna', 4, [4, 3, 5])], ['Swordfish', shoal('swordfish', 1, [1.4, 1.2, 2.8])], ['Shark', shoal('shark', 1, [2, 1.6, 3.6])]].filter(([name]) => !WAITING.has(name.toLowerCase())),
   whale: [['Swimming', { key: 'q905', half: [5, 4, 9], at: 'under', az: 0.8, el: 0.1, state: (S, t) => ({ tr: [{ i: 905, k: 0, c: 3, s: 0, ...round(S, t, 180, 3, -26 + 4 * sin(t * 0.12), { p: 0.09 * cos(t * 0.12) }) }] }) }], ['Jumping', leaper()]],
   drone: [['', { key: 'q906', half: [1.2, 1, 4.6], at: 'under', az: 0.75, el: 0.16, state: (S, t) => ({ sd: [{ i: 906, o: 0, f: 1, age: 10 + t, bat: 90, ...round(S, t, 180, 9, -30) }] }) }]],
   buoy: [['', { key: 'B907', off: [0, 1.6, 0], half: [1.7, 3.6, 1.7], at: 'over', az: 0.6, el: 0.2, state: (S) => ({ by: [{ i: 907, o: 0, up: 1, x: S.x, y: 0, z: S.z }] }) }]],
@@ -117,6 +119,9 @@ export const SHOWN = {
   salvo: [['', aboard([5.6, MORTAR[1], MORTAR[2]], [5, 4, 6], (stage, S, t, dt, q) => { if (every(t, dt, 6.5, 0.8)) { const to = out(q, 330, -190); stage.warSalvo({ i: 900, n: 1, x: to.x, y: -10, z: to.z, T: 5 }); } }, { az: 2, el: 0.25 })]],
   strike: [['', { model: (stage) => stage.orbital.view.missile, focus: (S, t, stage) => stage.orbital.view.missile.position, h: 0, half: [8, 24, 8], at: 'over', az: 1.2, el: -0.12, state: (S, t, dt, stage, now) => { const T = ORBITAL.fall * 0.9, s = t % T; return { ob: { x: S.x, z: S.z, h: 0.0001, pass: null, m: { at: now - ORBITAL.lock - 0.4 - s, x: S.x + 260, y: 0, z: S.z, sx: S.x, sz: S.z } } }; } }]],
 };
+
+// Fish of one kind, going round in the open sea. By itself: one of them
+function shoal(kind, n, half) { return { model: (stage) => { stage.fish.pose(kind); stage.fish.update(0); return stage.fish.view; }, focus: (S, t, stage) => stage.fish.shown ?? { x: S.x, y: -20, z: S.z }, h: (stage) => (stage.fish.shown?.n === 1 ? stage.fish.shown.yaw[0] : 0), half, at: 'under', az: 1.1, el: 0.08, state: (S, t, dt, stage) => { stage.fish.show(kind, n, { x: S.x, y: -20, z: S.z }, dt); return {}; } }; }
 
 // A whale comes up fast, throws itself out of the water, falls back on its side and swims off below, again and again
 function leaper() {
@@ -211,7 +216,7 @@ export function createShowcase(stage, terrain) {
   function camera(dt) {
     const e = 1 - Math.exp(-dt * 11); if (turn && !still?.matches) want.az += dt * 0.09;
     for (const k of ['az', 'el', 'zoom']) at[k] += (want[k] - at[k]) * e;
-    const key = typeof on.key === 'function' ? on.key(t, S) : on.key, o = !alone && key && stage.objects.get(key), h = alone ? 0 : on.h ?? on.last?.h ?? 0;
+    const key = typeof on.key === 'function' ? on.key(t, S) : on.key, o = !alone && key && stage.objects.get(key), h = alone ? 0 : (typeof on.h === 'function' ? on.h(stage) : on.h) ?? on.last?.h ?? 0;
     if (alone) look.copy(alone); else if (on.focus) look.copy(on.focus(S, t, stage)); else if (o) { look.fromArray(on.off ?? [0, 0, 0]).applyQuaternion(o.quaternion).add(o.position); }
     const ce = cos(at.el), dx = sin(h + at.az) * ce, dy = sin(at.el), dz = -cos(h + at.az) * ce, [a, b, c] = on.half, r = 1 / hypot((cos(at.az) * ce) / c, dy / b, (sin(at.az) * ce) / a); // r: how far it reaches towards the camera
     let d = fit() * at.zoom; const least = r * 1.12 + max(0.7, r * 0.06); if (d < least) { d = least; if (want.zoom < at.zoom) want.zoom = at.zoom; }
