@@ -124,14 +124,16 @@ export function createCarrier() {
     const own = PARKED.map((p, i) => [p, i]).filter(([p]) => p.kind === kind), m = new THREE.InstancedMesh(geo, mat, own.length); m.frustumCulled = false; m.userData = { own, how }; own.forEach((_, n) => { m.setMatrixAt(n, NONE); m.setColorAt(n, new THREE.Color(1, 1, 1)); }); herd.push(m); g.add(m);
   }
   let tail = null, cutAt = 999; const dress = () => { // who is there, who is burnt, and on which half of a broken ship
-    for (const m of [...herd, ...(tail ?? [])]) { m.userData.own.forEach(([p, i], n) => { const s = state?.[i] ?? '1', here = s !== '-' && (p.z > cutAt) === !!m.userData.aft; m.setMatrixAt(n, here ? m4.makeRotationY(-p.h).setPosition(p.x, DECK + STAND[p.kind] - (s === '0' ? 0.25 : 0), p.z) : NONE); m.setColorAt(n, s === '0' ? BURNT : SOUND); }); m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; }
+    for (const m of [...herd, ...(tail ?? [])]) { m.userData.own.forEach(([p, i], n) => { const s = state?.[i] ?? '1', here = s !== '-' && !u.taken?.has(i) && (p.z > cutAt) === !!m.userData.aft; m.setMatrixAt(n, here ? m4.makeRotationY(-p.h).setPosition(p.x, DECK + STAND[p.kind] - (s === '0' ? 0.25 : 0), p.z) : NONE); m.setColorAt(n, s === '0' ? BURNT : SOUND); }); m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; }
   };
   dress();
   breakable(g, hits, {
     half, wide: k.wide, bentMat: k.bent,
     holed(list) { for (const n of [...WEAPONS, 'jbd1', 'jbd2', 'jbd3', 'jbd4']) { const o = part[n], p = o.userData.home; if (list.some((h) => Math.hypot((p.x - h.x) * 0.55, p.y - h.y, (p.z - h.z) * 0.85) < h.w * 0.6)) { o.visible = false; o.userData.gone = true; } } }, // whatever stood where the hole is now has gone
-    moved(aft, cut) { cutAt = cut; for (const o of Object.values(part)) (o.userData.home.z > cut ? aft : u.fore).add(o); tail = herd.map((m) => { const c = new THREE.InstancedMesh(m.geometry, m.material, m.count); c.frustumCulled = false; c.userData = { ...m.userData, aft: true }; c.setColorAt(0, SOUND); aft.add(c); u.fore.add(m); return c; }); lights.visible = top.visible = false; dress(); },
+    moved(aft, cut) { cutAt = cut; u.aft = aft; for (const o of Object.values(part)) (o.userData.home.z > cut ? aft : u.fore).add(o); tail = herd.map((m) => { const c = new THREE.InstancedMesh(m.geometry, m.material, m.count); c.frustumCulled = false; c.userData = { ...m.userData, aft: true }; c.setColorAt(0, SOUND); aft.add(c); u.fore.add(m); return c; }); lights.visible = top.visible = false; dress(); },
   });
+  // Those that never fly, handed over to deckslide.js when the ship goes down: from then on they are not drawn here
+  u.hand = () => { u.taken = new Set(); const out = []; PARKED.forEach((p, i) => { const s = state?.[i] ?? '-'; if (s === '-') return; u.taken.add(i); const o = new THREE.Group(); for (const [geo, mat] of k.air[p.kind].near) o.add(new THREE.Mesh(geo, s === '0' ? k.burnt : mat)); out.push([p, o]); }); dress(); return out; };
   // A burnt aircraft by itself, to go over the side
   u.husk = (kind) => { const o = new THREE.Group(); for (const [geo] of k.air[kind].near) o.add(new THREE.Mesh(geo, k.burnt)); return o; };
   u.wideAt = k.wide; u.hull = HULL; u.hinge = { 1: { at: [24.9, 42.9, 90], over: 1.55, slow: 0.42 } };

@@ -9,6 +9,7 @@ import { jetView, jetReady } from './jetview.js';
 import { airModel } from './airmodels.js';
 import { DECK, STAND, STRIP, CATS, SPOTS, PARKED, stripAt } from '../sim/carrierplan.js';
 import { newTraffic, drive } from './decktraffic.js';
+import { loose, slideOn } from './deckslide.js';
 import { newCrew, crewStep } from './deckcrew.js';
 import { cutWings, hingeTop, HINGE, UPRIGHT } from './wingfold.js';
 import { createPeople } from './deckpeople.js';
@@ -102,8 +103,8 @@ function shadowOf(name, geos) {
   const map = new THREE.CanvasTexture(b), mat = new THREE.MeshBasicMaterial({ map, color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   kit.quad ??= new THREE.PlaneGeometry(SIZE, SIZE).rotateX(-Math.PI / 2); return (shade[name] = mat);
 }
-const shadow = (kind) => { const l = standing(kind); if (!l) return new THREE.Group(); const m = new THREE.Mesh(kit.quad ?? new THREE.BufferGeometry(), shadowOf(kind, l.filter(([, mat]) => !mat.transparent).map(([g]) => g))); m.geometry = kit.quad; m.renderOrder = 0.5; return m; };
-const tugShade = () => { const l = []; kit.tug.traverse((m) => m.isMesh && l.push(m.geometry)); const m = new THREE.Mesh(kit.quad, shadowOf('tug', l)); m.geometry = kit.quad; m.position.y = 0.05; m.renderOrder = 0.5; return m; };
+const shadow = (kind) => { const l = standing(kind); if (!l) return new THREE.Group(); const m = new THREE.Mesh(kit.quad ?? new THREE.BufferGeometry(), shadowOf(kind, l.filter(([, mat]) => !mat.transparent).map(([g]) => g))); m.geometry = kit.quad; m.renderOrder = 0.5; m.userData.shade = true; return m; };
+const tugShade = () => { const l = []; kit.tug.traverse((m) => m.isMesh && l.push(m.geometry)); const m = new THREE.Mesh(kit.quad, shadowOf('tug', l)); m.geometry = kit.quad; m.position.y = 0.05; m.renderOrder = 0.5; m.userData.shade = true; return m; };
 // Hung under one that moves on deck, and only there while it is low over it
 function shadeUnder(o, q, on) {
   const u = o.userData, a = u.shade; if (!on) { if (a) a.visible = false; return; } const kind = q.ak === 2 ? 'jet' : 'heli'; if (!a) { if (!(kit ?? build())) return; u.shade = shadow(kind); o.add(u.shade); }
@@ -133,7 +134,7 @@ export function deckStart(stage, state) {
 export function drawDecks(stage, state, dt) {
   for (const { q, o } of stage.carriers) {
     const far = stage.camera.position.distanceTo(o.position), u = o.userData; if (far > 4200) { if (u.deck) u.deck.g.visible = false; continue; } if (!u.deck) { if (!(kit ?? build())) return; u.deck = crew(o); }
-    const D = u.deck, gone = !!q.lo || q.br !== undefined, on = (state.ac ?? []).filter((a) => a.dk === q.i); D.g.visible = !gone; if (gone) continue;
+    const D = u.deck, gone = !!q.lo || q.br !== undefined, on = (state.ac ?? []).filter((a) => a.dk === q.i); D.g.visible = !gone; if (gone) { D.slide ??= { list: letGo(o, D, on) }; for (const a of on) a.stays = true; slideOn(stage, D.slide, o, q, dt); continue; }
     if (q.cvn.sp !== D.sp) { D.sp = q.cvn.sp; D.spots.forEach((m, i) => { if (!m.userData.fold) m.visible = /\d/.test(D.sp[i] ?? '-'); const s = SPOTS[i], w = D.wrecks[i]; if (D.sp[i] === 'x' && !w) { const b = (D.wrecks[i] = wreckOf(s.kind)); b.position.set(s.x, DECK + STAND[s.kind] - b.userData.sunk, s.z); b.rotation.set(0.03, -s.h + 0.1, 0.07, 'YXZ'); const d = b.children.at(-1); d.rotation.set(-0.03, 0, -0.07); d.position.y = b.userData.sunk - STAND[s.kind] + 0.07; D.g.add(b); } else if (w) w.visible = D.sp[i] === 'x'; }); }
     D.spots.forEach((m, i) => {
       const s = SPOTS[i], here = /\d/.test(D.sp[i] ?? '-'), u = m.userData; if (u.fold) { // wings up while it stands, and down before it leaves. Until they are, this one is drawn and not the one with running engines
@@ -145,6 +146,14 @@ export function drawDecks(stage, state, dt) {
     const speed = [Math.sin(q.h) * q.v, -Math.cos(q.h) * q.v]; catapults(stage, o, D, q, on, dt, far, speed); arrest(o, D, on, dt); tractors(stage, o, D, on, dt, far); carts(D, q, on, state, dt, far); if (D.people.visible && u.fore?.userData.crew) u.fore.userData.crew.visible = false;
     if (far < 1500) for (const a of on) if (a.ak === 2) blast(stage, o, a, dt, speed, q);
   }
+}
+
+// The ship is lost: all that stands or drives on its deck is on its own now
+function letGo(o, D, on) {
+  const list = [], take = (body, x, z, h, up, r) => { list.push(loose(body, x, z, h, up, r)); }, open = (m) => { for (const c of m.children) c.visible = c !== m.userData.far; return m; };
+  D.spots.forEach((m, i) => { const s = SPOTS[i]; if (m.visible) take(open(m), s.x, s.z, s.h, STAND[s.kind], s.kind === 'jet' ? 5.5 : 4.5); const w = D.wrecks[i]; if (w?.visible) take(w, s.x, s.z, s.h + 0.1, STAND[s.kind] - w.userData.sunk, 5); });
+  for (const a of on) if (a.on.y > DECK - 1 && a.on.y < DECK + 4 && !a.stays) { const kind = a.ak === 2 ? 'jet' : 'heli'; take(make(kind), a.on.x, a.on.z, a.on.h, STAND[kind], kind === 'jet' ? 6 : 4.5); }
+  for (const c of [...D.tugs, ...D.traffic.carts]) take(c.o, c.x, c.z, c.h, 0, 1.6); for (const [p, body] of o.userData.hand?.() ?? []) take(body, p.x, p.z, p.h, STAND[p.kind], p.kind === 'jet' ? 5 : 4); return list;
 }
 
 // The shuttle runs along its slot with the jet on it, and back again by itself. Steam leaks out of the slot behind it, and hangs over the deck
