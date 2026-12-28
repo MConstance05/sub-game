@@ -1384,6 +1384,17 @@ test('a whale gives itself away with a sonar pulse now and then, and jumps', () 
   assert.ok(high > 2 && high < 9, `${high}`); assert.ok(spouts > 4 && spouts < 40, `${spouts}`);
 });
 
+test('a whale takes three breaths and dives with its tail up, and while one jumps everyone is told how long it has been in the air', () => {
+  const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: real, random: seeded(8), traffic: true }); g.time = 0;
+  const w = g.traffic.find((q) => q.kind === 'whale'), a = g.subs.get('a'); g.traffic = [w]; Object.assign(a, { x: w.x + 900, z: w.z }); let steep = 0, air = 0, told = [];
+  Object.assign(w, { x: 0, y: -8, z: 0, air: -0.1, run: 0, gap: 3, breaths: 3 }); g.terrain = { ...real, heightAt: () => -200 };
+  run(g, 60, () => { steep = Math.min(steep, w.pitch); for (const { ev } of g.takeEvents()) if (ev.e === 'spout') told.push(ev.i); });
+  assert.deepEqual(told, [w.id, w.id, w.id]); assert.ok(steep < -0.8, `${steep}`); assert.ok(w.air > 0);
+  Object.assign(w, { y: -24, pitch: 0, air: -0.1, run: 1 }); let slaps = 0;
+  run(g, 20, () => { const q = g.snapshotFor('a').tr[0]; assert.equal(q.lp !== undefined, w.leap !== null); air = Math.max(air, q.lp ?? 0); slaps += g.takeEvents().filter((e) => e.ev.e === 'slap').length; });
+  assert.equal(slaps, 1); assert.ok(air > 1.8 && air < 3, `${air}`);
+});
+
 test('two decoys are ready at a time, three seconds apart, and 14 seconds after the last one both are again', () => {
   const { g, b } = duel(), at = []; let on = true;
   const go = (s) => run(g, s, () => { const n = g.decoys.at(-1)?.id; if (on) g.action('b', { a: 'decoy' }); if (g.decoys.length && g.decoys.at(-1).id !== n) at.push(g.time); });

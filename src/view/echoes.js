@@ -7,7 +7,7 @@ import { shared } from './water.js';
 import { WAVE_SPEED, LOOK } from './sonar.js';
 import { createSubmarine } from './boat.js';
 import { createTorpedo } from './submarine.js';
-import { createWhale, SWIM } from './traffic.js';
+import { createWhale, BEND, stance } from './whales.js';
 
 const SUBS = 3, FISH = 16, WHALES = 12; // the most of each that can be lit at once
 const REGAIN = 45; // a print this close to its submarine catches hold of it again
@@ -19,7 +19,7 @@ function cover(model, count) {
   let total = 0;
   model.traverseVisible((o) => {
     if (!o.isMesh) return;
-    const p = o.geometry.attributes.position, nor = o.geometry.attributes.normal, idx = o.geometry.index, turn = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
+    const p = o.geometry.attributes.position, limb = o.geometry.attributes.aLimb, nor = o.geometry.attributes.normal, idx = o.geometry.index, turn = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
     for (let i = 0; i < (idx ? idx.count : p.count); i += 3) {
       const [i0, i1, i2] = [0, 1, 2].map((k) => (idx ? idx.getX(i + k) : i + k));
       a.fromBufferAttribute(p, i0).applyMatrix4(o.matrixWorld); b.fromBufferAttribute(p, i1).applyMatrix4(o.matrixWorld); c.fromBufferAttribute(p, i2).applyMatrix4(o.matrixWorld);
@@ -27,36 +27,37 @@ function cover(model, count) {
       if (!(area > 0)) continue;
       n.fromBufferAttribute(nor, i0).applyMatrix3(turn).normalize();
       total += area;
-      tris.push({ to: total, a: a.clone(), b: b.clone(), c: c.clone(), n: n.clone() });
+      tris.push({ to: total, a: a.clone(), b: b.clone(), c: c.clone(), n: n.clone(), limb: limb && [i0, i1, i2].map((k) => limb.getX(k)) });
     }
   });
-  const at = new Float32Array(count * 3), face = new Float32Array(count * 3), roll = new Float32Array(count);
+  const at = new Float32Array(count * 3), face = new Float32Array(count * 3), roll = new Float32Array(count), limbs = new Float32Array(count);
   let t = 0;
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < count && tris.length; i++) {
     const want = ((i + Math.random()) / count) * total;
     while (t < tris.length - 1 && tris[t].to < want) t++;
     const q = tris[t]; let u = Math.random(), v = Math.random();
     if (u + v > 1) { u = 1 - u; v = 1 - v; }
     a.copy(q.a).addScaledVector(b.copy(q.b).sub(q.a), u).addScaledVector(c.copy(q.c).sub(q.a), v).addScaledVector(q.n, 0.04);
-    a.toArray(at, i * 3); q.n.toArray(face, i * 3); roll[i] = Math.random();
+    a.toArray(at, i * 3); q.n.toArray(face, i * 3); roll[i] = Math.random(); if (q.limb) limbs[i] = q.limb[0] * (1 - u - v) + q.limb[1] * u + q.limb[2] * v;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(at, 3));
   geo.setAttribute('aFace', new THREE.BufferAttribute(face, 3));
   geo.setAttribute('aRoll', new THREE.BufferAttribute(roll, 1));
+  if (!tris.length || tris[0].limb) geo.setAttribute('aLimb', new THREE.BufferAttribute(limbs, 1));
   return geo;
 }
 
 // uFull: how near it must be for all its points to show. Further off fewer do, so they stay separate points.
 const paint = (full, least, swims) => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  uniforms: { ...shared, uFrom: { value: new THREE.Vector3() }, uStart: { value: -1e6 }, uWorn: { value: 0 }, uPower: { value: 1 }, uFull: { value: full }, uLeast: { value: least } },
+  uniforms: { ...shared, uFrom: { value: new THREE.Vector3() }, uStart: { value: -1e6 }, uWorn: { value: 0 }, uPower: { value: 1 }, uFull: { value: full }, uLeast: { value: least }, ...(swims && stance()) },
   vertexShader: /* glsl */ `
-    attribute vec3 aFace; attribute float aRoll; varying float vB;
+    attribute vec3 aFace; attribute float aRoll; varying float vB; ${swims ? BEND : ''}
     uniform vec3 uFrom; uniform float uStart, uWorn, uPower, uFull, uLeast, uTime, uScale, uUnder, uSee;
     void main() {
-      vec3 spot = position; ${swims ? SWIM.replaceAll('transformed', 'spot') : ''}
-      vec3 to = uFrom - position; float run = length(to), age = uTime - uStart - run / ${WAVE_SPEED.toFixed(1)}, facing = dot(aFace, to / run);
+      vec3 spot = position, face = aFace; ${swims ? 'bend(spot, face);' : ''}
+      vec3 to = uFrom - spot; float run = length(to), age = uTime - uStart - run / ${WAVE_SPEED.toFixed(1)}, facing = dot(face, to / run);
       vec4 mv = modelViewMatrix * vec4(spot, 1.0); float d = max(1.0, -mv.z), show = clamp(uFull * uFull / (d * d), uLeast, 1.0);
       if (age < 0.0 || uWorn >= 1.0 || uUnder < 0.5 || facing < 0.04 || aRoll > show) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; vB = 0.0; return; }
       float lucky = fract(aRoll * 7919.0);
@@ -71,7 +72,7 @@ const paint = (full, least, swims) => new THREE.ShaderMaterial({
 
 export function createEchoes(scene, terrain, sonar) {
   // Rubber tiles soak up most of a ping, so a hull answers with few points for its size
-  const subShape = cover(createSubmarine(), 2200), fishShape = cover(createTorpedo(), 700), whaleShape = cover(createWhale(false), 1500);
+  const subShape = cover(createSubmarine(), 2200), fishShape = cover(createTorpedo(), 700), whaleShape = cover(createWhale(1), 1800);
   const make = (geo, full, least, swims) => { const o = new THREE.Points(geo, paint(full, least, swims)); o.frustumCulled = false; o.renderOrder = 6; o.visible = false; scene.add(o); return o; };
   const free = { s: Array.from({ length: SUBS }, () => make(subShape, 230, 0.02)), t: Array.from({ length: FISH }, () => make(fishShape, 110, 0.4)), q: Array.from({ length: WHALES }, () => make(whaleShape, 130, 0.08, true)) };
   const lit = new Map(); // key of the object -> its print
@@ -113,7 +114,7 @@ export function createEchoes(scene, terrain, sonar) {
         if (terrain.lineBlocked(wave.from.x, wave.from.y, wave.from.z, o.position.x, o.position.y, o.position.z)) continue;
         const q = lit.get(key) ?? { o: null };
         Object.assign(q, { from: wave.from, start: wave.start, born: sonar.worn }); lit.set(key, q);
-        if (light(key, q, 2.4)) { q.o.position.copy(o.position); q.o.quaternion.copy(o.quaternion); q.o.scale.copy(o.scale); aim(q); }
+        if (light(key, q, 2.4)) { if (o.userData.pose) for (const [k, v] of Object.entries(o.userData.pose)) q.o.material.uniforms[k] = v; /* the points bend with the animal */ q.o.position.copy(o.position); q.o.quaternion.copy(o.quaternion); q.o.scale.copy(o.scale); aim(q); }
       }
       for (const [key, q] of [...lit]) {
         const real = objects.get(key);
