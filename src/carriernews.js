@@ -11,7 +11,8 @@ function leaves(stage, e) {
 export function carrierEvent(e, mine, { stage, sound, hud, who }) {
   const note = (text, where = 'feed', time = 6000, kind = '') => hud.note(text, where, time, kind), at = (far) => sound.at(e.x, e.y ?? 5, e.z, far);
   switch (e.e) {
-    case 'cvnShot': leaves(stage, e); sound.salvo(at(2800)); return true;
+    case 'cvnShot': { const o = stage.objects.get(`q${e.i}`); o?.userData.aim?.(e.w, o.position.clone().set(e.x + Math.sin(e.h) * 200, e.y + 40, e.z - Math.cos(e.h) * 200)); } leaves(stage, e); // the box turns to where the missile goes
+      sound.salvo(at(2800)); return true;
     case 'cvnState': note(...[STATE[e.s]?.[0], 'feed', 7000, STATE[e.s]?.[1]]); return true;
     case 'deckLoss': stage.fireballs.ball(e.x, e.y + 1, e.z, { size: 6, life: 8, heat: 0.6, dark: 1.7, rise: 2.6, torn: 1.2 }); stage.scatter(e, 8, 1, { x: 0, y: 1, z: 0 }, 16); sound.airburst(at(2000), 0.8); return true;
     case 'overside': stage.effects.splash(e.x, e.z, 0.5); sound.splash(at(1200)); return true;
