@@ -91,7 +91,7 @@ export function flyDart(stage, m, dt, seen, kind, size) {
   if (!u.last) { u.last = { x: m.x, y: m.y, z: m.z }; if (m.w) { fx.burst('cloud', 14, m.x, m.y, m.z, 7, 3, 2, { growth: 1.7, up: 8, alpha: 0.35, spread: 1 }); fx.burst('bubble', 90, m.x, m.y, m.z, 9, 1, 3, { up: 12, alpha: 0.8, spread: 1.5 }); } }
   if (u.wet && !m.w) lights(stage, m.x - dx * 3, m.y - dy * 3, m.z - dz * 3, d, 0.3); u.wet = !!m.w; u.animate(!m.w, dt, size, stage.camera);
   if (m.w) wake(stage, u, m, d, 0.35, 3, (f, x, y, z) => f.emit('bubble', x + j(1.2), y + j(1.5), z + j(1.2), j(2.5), 2, j(2.5), 0.35 + Math.random() * 0.6, 2.2, 0.6, 0.7));
-  else { const b = 2.1 * o.scale.x + (kind === 'shield' ? 7 : 2.5); if (m.y - dy * b > 0) stage.plumes.lay(o, m.x - dx * b, m.y - dy * b, m.z - dz * b, dx, dy, dz, kind === 'shield' ? 'shield' : 'dart'); u.dry = (u.dry ?? 0) + dt; if (kind !== 'shield' && u.dry < 0.35) streams(stage, m, d, dt, 4, 0.6); light(stage, m, d, 9, 0.12); }
+  else { const b = 2.1 * o.scale.x + (kind === 'shield' ? 7 : 2.5), deck = m.pa || m.rm; if (deck && !u.dry) { u.dry = 9; } if (m.y - dy * b > 0) stage.plumes.lay(o, m.x - dx * b, m.y - dy * b, m.z - dz * b, dx, dy, dz, kind === 'shield' || kind === 'slim' ? kind : 'dart'); u.dry = (u.dry ?? 0) + dt; if (kind !== 'shield' && u.dry < 0.35) streams(stage, m, d, dt, 4, 0.6); light(stage, m, d, 9, 0.12); }
   Object.assign(u.last, { x: m.x, y: m.y, z: m.z });
 }
 

@@ -1,9 +1,9 @@
 // The guide: every ship, aircraft and weapon with a live model beside it, what it does or is for, and what to do against it.
 // The numbers come from the rules of the game, so they cannot get out of step with it. Something new in the game needs an entry here and one in
 // SHOWN (view/showcase.js); a test sees to it that both are there.
-import { ANTI, ARRAY, AWACS, BUOY, CARRIER, DECOY, DEEPNUKE, DEEPWAVE, HELI, HYPER, ICBM, JET, KNOT, MINE, MISSILE, NEEDLE, NUKETORP, ORBITAL, ROCKETS, SAM, SCAN, SUB, TOMAHAWK, TORPEDO, WARSHIP, WIRE, crushDepthOf } from '../sim/constants.js';
+import { SKYPOD, ANTI, ARRAY, AWACS, BUOY, CARRIER, DECOY, DEEPNUKE, DEEPWAVE, HELI, HYPER, ICBM, JET, KNOT, MINE, MISSILE, NEEDLE, NUKETORP, ORBITAL, ROCKETS, SAM, SCAN, SUB, TOMAHAWK, TORPEDO, WARSHIP, WIRE, crushDepthOf } from '../sim/constants.js';
 
-const W = WARSHIP, m = (n) => (n >= 1000 ? `${Number((n / 1000).toFixed(1))} km` : `${Math.round(n)} m`), kn = (v) => `${Math.round(v / KNOT)} knots`, pc = (k) => `${Math.round(k * 100)}%`, mins = (s) => `${s / 60} minutes`, span = (a, b) => (b >= 1000 && a < 1000 ? `${m(a)} to ${m(b)}` : a >= 1000 ? `${a / 1000} to ${m(b)}` : `${a} to ${m(b)}`), hull = (n) => `${Math.round(n)}% of a sound hull`;
+const W = WARSHIP, P = SKYPOD, m = (n) => (n >= 1000 ? `${Number((n / 1000).toFixed(1))} km` : `${Math.round(n)} m`), kn = (v) => `${Math.round(v / KNOT)} knots`, pc = (k) => `${Math.round(k * 100)}%`, mins = (s) => `${s / 60} minutes`, span = (a, b) => (b >= 1000 && a < 1000 ? `${m(a)} to ${m(b)}` : a >= 1000 ? `${a / 1000} to ${m(b)}` : `${a} to ${m(b)}`), hull = (n) => `${Math.round(n)}% of a sound hull`;
 
 export const TABS = [['ships', 'Ships and aircraft'], ['weapons', 'Weapons']];
 // By group: [id, name, { is: one line on what it is, does: what it does or is for, counter: what to do against it, facts, carries: the weapons on it }]
@@ -15,7 +15,7 @@ export const GUIDE = {
         does: `Quiet, deep and armed for every kind of target. Slow, it is hard to hear. At full speed it can be heard for kilometres and its own sonar goes deaf. Torpedoes can leave at any depth, most missiles only near the surface.`,
         counter: `Listen for it, then fix its place with a ping, a SeaScan or a satellite report before you fire. Two good hits usually sink one. A damaged hull can't go as deep: at half strength it is crushed below about ${m(crushDepthOf(50))}.`,
         facts: [['Top speed', kn(SUB.vmax)], ['Deepest', m(SUB.crushDepth)], ['Torpedo tubes', TORPEDO.tubes], ['Towed sonar', `Hears ${pc(ARRAY.hear - 1)} further`]],
-        carries: ['torpedo', 'tomahawk', 'needle', 'nuketorp', 'cruise', 'hyper', 'slbm', 'deep', 'rockets', 'mine', 'anti', 'sam', 'decoy'],
+        carries: ['torpedo', 'tomahawk', 'needle', 'nuketorp', 'cruise', 'hyper', 'slbm', 'deep', 'rockets', 'mine', 'anti', 'podshield', 'podgun', 'sam', 'podair', 'decoy'],
       }],
       ['destroyer', 'Destroyer', {
         is: 'A warship run by the computer. It hunts every submarine.',
@@ -158,6 +158,24 @@ export const GUIDE = {
         does: `It homes on jets, helicopters and radar planes. You have to know where they are: raise your mast, listen, or have your own radar plane up.`,
         counter: `Flares. They fool about half of these missiles from a helicopter and ${pc(JET.flares.chance)} from a jet. The jammer does nothing, because this missile follows heat.`,
         facts: [['Fire from', `${m(SAM.depth)} or shallower`], ['Reach', m(SAM.range)], ['You carry', SAM.count]],
+      }],
+      ['podair', 'Launcher: anti-air', {
+        is: 'The canister launcher, loaded with missiles against aircraft.',
+        does: `Raised, it looks round, turns to any enemy jet, helicopter or radar plane that you can see and fires by itself, at several one after the other. You choose it before the match. 7 raises it and folds it away.`,
+        counter: `Stay further away than ${m(P.podair.from)}, or drop flares. Every shot shows where the boat is, and on the surface it is an easy target for missiles and torpedoes.`,
+        facts: [['Fire from', 'The surface'], ['Reach', m(P.podair.from)], ['You carry', P.podair.count]],
+      }],
+      ['podshield', 'Launcher: missile defence', {
+        is: 'A launcher with 21 cells that shoots down what comes for you.',
+        does: `You choose it before the match. Raised, it fires by itself at cruise missiles, Tomahawks, Hellfires, anti-ship missiles and bombs that are on their way to you or to a friend beside you. The blast of each missile goes out at the back.`,
+        counter: `Send many missiles at once, or hypersonic ones: it has ${P.podshield.at} missiles in the air at most. It can't stop torpedoes or SLBMs, and the boat has to stay on the surface.`,
+        facts: [['Fire from', 'The surface'], ['Reach', m(P.podshield.from)], ['One missile stops its target', `${pc(P.podshield.chance)} of the time`], ['You carry', P.podshield.count]],
+      }],
+      ['podgun', 'Launcher: close-in gun', {
+        is: 'The fast gun of the warships, on a submarine.',
+        does: `You choose it before the match. It comes up out of the deck and fires bullets by itself at missiles and bombs, at aircraft that come close and at enemy submarines on the surface.`,
+        counter: `Send several missiles at once: it takes one at a time. Aircraft are safe further than ${m(P.podgun.air)} away. It is weaker than the guns on a warship.`,
+        facts: [['Fire from', 'The surface'], ['Reach', m(P.podgun.from)], ['Stops a missile', `${pc(P.podgun.chance)} of the time, each burst`], ['You carry', `${P.podgun.count} bursts`]],
       }],
       ['decoy', 'Decoy', {
         is: 'A burst of noisy capsules that draws torpedoes away.',

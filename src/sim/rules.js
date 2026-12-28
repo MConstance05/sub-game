@@ -14,7 +14,7 @@ export const KINDS = [ // how a computer captain fights (PRACTICE.captains); `an
   ['gunner', 'Gunner', 'Keeps its distance and fires missiles'], ['trapper', 'Trapper', 'Lays mines and leads you over them'], ['any', 'Surprise', 'Any of the four, you find out which'],
 ];
 export const WEAPONS = [
-  ['icbm', 'SLBMs'], ['torpedo', 'Torpedoes'], ['needle', 'Needles'], ['nuketorp', 'Nuclear torpedoes'], ['tomahawk', 'Tomahawks'], ['missile', 'Cruise missiles'], ['hyper', 'Hypersonic missiles'], ['rockets', 'Canister launcher'], ['mine', 'Mines'],
+  ['icbm', 'SLBMs'], ['torpedo', 'Torpedoes'], ['needle', 'Needles'], ['nuketorp', 'Nuclear torpedoes'], ['tomahawk', 'Tomahawks'], ['missile', 'Cruise missiles'], ['hyper', 'Hypersonic missiles'], ['rockets', 'Canister launcher'], ['podair', 'Launcher: anti-air missiles'], ['podshield', 'Launcher: missile defence'], ['podgun', 'Launcher: close-in gun'], ['mine', 'Mines'],
   ['anti', 'Anti-missile missiles'], ['decoy', 'Decoys'], ['scan', 'SeaScan drone'], ['plane', 'Radar plane'], ['heli', 'Helicopter'], ['jet', 'Fighter jet'], ['jetnuke', 'Nuclear bombs for jets'], ['sam', 'Surface-to-air missiles'],
 ];
 // The full custom loadout: how many of each a submarine carries, chosen by the host for everyone. UNLIMITED never runs out.
@@ -23,7 +23,7 @@ export const UNLIMITED = -1, SILOCOUNT = 16;
 export const LOADOUT = [
   ['icbm', 'icbm', 'SLBMs', SILOCOUNT, 1], ['deep', 'icbm', 'Deep SLBMs', SILOCOUNT, 1], ['missile', 'missile', 'Cruise missiles', 12, 8], ['hyper', 'hyper', 'Hypersonic missiles', 12, 4],
   ['torpedo', 'torpedo', 'Torpedoes', 24, UNLIMITED], ['tomahawk', 'tomahawk', 'Tomahawks', 24, 4], ['needle', 'needle', 'Needles', 24, UNLIMITED], ['nuketorp', 'nuketorp', 'Nuclear torpedoes', 12, 2],
-  ['rockets', 'rockets', 'Canister launcher loads', 6, 2], ['mine', 'mine', 'Mines', 12, 4], ['decoy', 'decoy', 'Decoys', 20, UNLIMITED], ['anti', 'anti', 'Anti-missile missiles', 6, 6], ['sam', 'sam', 'Surface-to-air missiles', 8, 8],
+  ['rockets', 'rockets', 'Canister launcher loads', 6, 2], ['podair', 'podair', 'Launcher anti-air missiles', 48, 12], ['podshield', 'podshield', 'Launcher missile defence missiles', 63, 21], ['podgun', 'podgun', 'Launcher close-in gun bursts', 72, 24], ['mine', 'mine', 'Mines', 12, 4], ['decoy', 'decoy', 'Decoys', 20, UNLIMITED], ['anti', 'anti', 'Anti-missile missiles', 6, 6], ['sam', 'sam', 'Surface-to-air missiles', 8, 8],
 ];
 export function cleanLoadout(l) {
   if (l && typeof l === 'object' && l.missile !== undefined && l.hyper === undefined) l = { ...l, ...(l.missile === 12 ? { missile: 8 } : { hyper: 0 }) }; // chosen before there were hypersonics: the usual twelve become the usual mix

@@ -153,24 +153,32 @@ export function createCapsule(part) {
 
 // ---- missiles that go after things in the air ----------------------------------
 // 'anti' meets other missiles: slim, with long low strakes. 'sam' goes for aircraft: a glass eye, and small wings to steer by. 'shield' is the
-// destroyer's, against ballistic missiles: a slim upper part on a wide first stage
+// destroyer's, against ballistic missiles: a slim upper part on a wide first stage. 'slim' leaves a cell of the launcher in the deck: white, with dark rings and a stepped nose
 const DARTS = {
   anti: { z0: -2.3, z1: 1.85, r: 0.15, base: '#cfd3d2', nose: 1.0, blunt: 0.66, jet: { wide: 0.115, long: 3.7, shocks: 0.8, bright: 1.15, mouth: 0.13 } },
   sam: { z0: -2.3, z1: 1.85, r: 0.15, base: '#aab2b0', nose: 0.42, blunt: 0.5, jet: { wide: 0.115, long: 3.7, shocks: 0.8, bright: 1.15, mouth: 0.13 } },
+  slim: { z0: -2.3, z1: 1.85, r: 0.094, base: '#e8e8e2', nose: 0.34, blunt: 0.6, start: 0.7, jet: { wide: 0.085, long: 3.6, shocks: 0.9, bright: 1.25, mouth: 0.085 } },
   shield: { z0: -2.3, z1: 1.85, r: 0.15, base: '#d9dcda', nose: 0.95, blunt: 0.7, jet: { wide: 0.15, long: 5.2, sheath: 1.2, mouth: 0.156 } },
 };
 function buildDart(kind) {
-  const K = DARTS[kind], { r, z0, z1 } = K, C = common(), s = sheet(z0, z1, r, 1536, 256, K.base, { anti: 61, sam: 83, shield: 29 }[kind]), f = gather(), fin = gather(), front = gather(), PALE = kind === 'sam' ? 0x99a19f : 0xc2c7c6, DARK = 0x30363a;
+  const K = DARTS[kind], { r, z0, z1 } = K, C = common(), s = sheet(z0, z1, r, 1536, 256, K.base, { anti: 61, sam: 83, shield: 29, slim: 47 }[kind]), f = gather(), fin = gather(), front = gather(), PALE = kind === 'sam' ? 0x99a19f : 0xc2c7c6, DARK = 0x30363a;
   let line;
   if (kind === 'shield') {
     s.band(z0, 0.95, '#8d9597'); s.band(0.42, 1.43, '#7f888a'); s.band(-0.62, 0.07, '#b98f2c'); s.band(-0.5, 0.03, '#7f2f22');
     line = [...nose(z0, K.nose, r * 0.8, K.blunt), [-0.2, r * 0.8], [0.12, r * 0.8], [0.4, r * 1.32], [1.7, r * 1.32], [1.78, r * 1.2], [z1, r * 1.05]];
   } else if (kind === 'sam') { s.band(z0, 0.42, '#0d1114'); s.band(-1.88, 0.16, '#7a8384'); s.band(-0.92, 0.06, '#b98f2c'); s.band(0.38, 0.04, '#7f2f22'); line = [...nose(z0, K.nose, r, K.blunt), [1.7, r], [z1, r * 0.9]]; }
-  else { s.band(z0, 0.95, '#e6e3d6'); s.band(-1.35, 0.03, '#33393c'); s.band(-0.72, 0.06, '#b98f2c'); s.band(-0.6, 0.03, '#7f2f22'); line = [...nose(z0, K.nose, r, K.blunt), [1.68, r], [z1, r * 0.88]]; }
-  s.wear(0.7); for (const [z, n] of [[-1.3, 10], [-0.35, 10], [0.34, 0], [1.24, 12]]) s.joint(z, n); for (const v of [0.31, 0.69]) { s.words({ anti: 'ESSM  0418', sam: 'SAM-N  227', shield: 'SM  3-0092' }[kind], -0.02, v, 0.07); s.words('NO HANDHOLD', 0.8, v, 0.035, 'rgba(120,38,28,0.9)'); s.panel(-1.05, v, 0.24, 0.1); }
+  else if (kind === 'slim') {
+    s.band(z0, 0.4, '#30363a'); s.band(-1.86, 0.26, '#15181a'); s.band(-1.5, 0.05, '#2f5f9a'); s.band(-1.3, 0.035, '#d9b43a'); s.band(-0.55, 0.03, '#7d8586'); s.band(1.3, 0.2, '#15181a');
+    line = [...nose(z0, K.nose, r * 0.62, K.blunt), [-1.9, r * 0.62], [-1.84, r * 0.9], [-1.6, r], [1.72, r], [z1, r * 0.92]];
+  } else { s.band(z0, 0.95, '#e6e3d6'); s.band(-1.35, 0.03, '#33393c'); s.band(-0.72, 0.06, '#b98f2c'); s.band(-0.6, 0.03, '#7f2f22'); line = [...nose(z0, K.nose, r, K.blunt), [1.68, r], [z1, r * 0.88]]; }
+  s.wear(0.7); for (const [z, n] of [[-1.3, 10], [-0.35, 10], [0.34, 0], [1.24, 12]]) s.joint(z, n); for (const v of [0.31, 0.69]) { s.words({ anti: 'ESSM  0418', sam: 'SAM-N  227', shield: 'SM  3-0092', slim: 'MD  1174' }[kind], -0.02, v, kind === 'slim' ? 0.045 : 0.07); s.words('NO HANDHOLD', 0.8, v, 0.035, 'rgba(120,38,28,0.9)'); s.panel(-1.05, v, 0.24, 0.1); }
   s.soot(1.3, z1, 0.6);
   const mouth = kind === 'shield' ? r * 1.05 : r * 0.88; f.add(turned([[z1 - 0.01, mouth * 1.005], [z1 + 0.015, mouth * 0.98], [z1 + 0.015, mouth * 0.82], [z1 - 0.1, mouth * 0.5], [z1 - 0.14, 0]], 24), 0x171819);
-  if (kind === 'anti') { // low strakes that run on into the tail
+  if (kind === 'slim') { // two thin feelers beside the nose, and small fins that unfold
+    for (const q of [1, -1]) { f.add(new THREE.CylinderGeometry(0.009, 0.013, 0.34, 7), DARK, at(q * r * 0.86, 0, -2.0, HALF)); f.add(new THREE.BoxGeometry(0.03, 0.03, 0.1), DARK, at(q * r * 0.9, 0, -1.8)); }
+    for (const z of [-0.95, 0.5]) f.add(new THREE.BoxGeometry(0.03, 0.014, 0.12), 0x9aa09e, at(0, r + 0.004, z));
+    fin.add(finGeometry({ chord: 0.26, tip: 0.16, thick: 0.016, span: 0.2, sweep: 0.08 }), PALE);
+  } else if (kind === 'anti') { // low strakes that run on into the tail
     for (let i = 0; i < 4; i++) f.add(new THREE.BoxGeometry(0.014, 0.085, 1.75), PALE, round(Math.PI / 4 + i * HALF, at(0, r + 0.035, 0.32))); f.add(new THREE.BoxGeometry(0.035, 0.022, 2.6), PALE, at(0, r + 0.004, 0.25));
     fin.add(finGeometry({ chord: 0.36, tip: 0.2, thick: 0.026, span: 0.3, sweep: 0.12 }), PALE); fin.add(new THREE.CylinderGeometry(0.03, 0.035, 0.05, 8), DARK, at(0, 0.012, 0.02));
   } else if (kind === 'sam') {
@@ -187,7 +195,7 @@ export function createDart(kind = 'anti') {
   for (let i = 0; i < 4; i++) { const f = new THREE.Group(); f.rotation.z = Math.PI / 4 + i * HALF; fins.push(mesh(k.fin, k.parts, f, 1.44)); fins.at(-1).position.y = k.foot; if (k.front) { fins.push(mesh(k.front, k.parts, f, -1.5)); fins.at(-1).position.y = 0.135; } g.add(f); }
   const jet = createJet('dart-' + kind, K.jet), shine = glare(g, K.z1 + 0.35, 2.3); jet.position.z = K.z1 + 0.02; g.add(jet); g.rotation.order = 'YXZ'; g.scale.setScalar(1.6); let out = 0;
   g.userData.animate = (burning, dt = 0, size = 1, camera) => { // it fits its tube, and unfolds and grows to a little over life size once it is out
-    out = Math.min(1, out + (burning ? dt * 2.5 : 0)); for (const f of fins) f.scale.y = 0.15 + 0.85 * out; const scale = size > 1 ? 0.85 + (1.6 * size - 0.85) * out : 0.9 + 0.7 * out; g.scale.setScalar(scale);
+    out = Math.min(1, out + (burning ? dt * 2.5 : 0)); for (const f of fins) f.scale.y = 0.15 + 0.85 * out; const low = K.start ?? 0.85, scale = size > 1 || K.start ? low + (1.6 * size - low) * out : 0.9 + 0.7 * out; g.scale.setScalar(scale);
     jet.visible = shine.visible = burning; if (burning) { const j = 0.92 + Math.random() * 0.16; jet.scale.set(j, j, 0.82 + Math.random() * 0.36); shine.userData.flicker(camera, scale); }
   };
   return g;

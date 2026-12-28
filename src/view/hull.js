@@ -1,10 +1,11 @@
 // The hull's paint and plating, with everything that can happen to it: holes and dents where weapons
 // hit, crumpling when the sea crushes it, and the clean break when it comes apart.
 import * as THREE from 'three';
+import { clamp } from '../sim/constants.js';
 import { throughWater } from './seabed.js';
 import { wetUniforms, WET_GLSL } from './wetshader.js';
 
-export const HULL_RADIUS = 5.6, MAX_SCARS = 6;
+export const HULL_RADIUS = 5.6, MAX_SCARS = 6, MAX_DENTS = 8;
 
 // Cross-section radius along the hull; z from -55 (bow) to 55 (stern)
 export function radiusAt(z) {
@@ -19,8 +20,10 @@ export function hullPoint(z, a, h = 0, out = new THREE.Vector3()) {
   return out.set(Math.sin(a) * r, Math.cos(a) * r, z);
 }
 
+export const RIDES = 200;
+const RIDING = '(vPaint.w > 150.0 && vPaint.z < 5.5)';
 const COMMON = /* glsl */ `
-  uniform vec4 uScars[${MAX_SCARS}]; uniform float uCrush, uBurn; uniform vec2 uCut, uBend;
+  uniform vec4 uScars[${MAX_SCARS}], uDents[${MAX_DENTS}]; uniform float uDeep[${MAX_DENTS}]; uniform int uDented; uniform float uCrush, uBurn; uniform vec2 uCut, uBend;
   varying vec3 vHull; varying float vBent;
   float hash3(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float lumps(vec3 x) { // the four corners of each face at once: written out one by one, the graphics card took many seconds to build it
@@ -29,12 +32,33 @@ const COMMON = /* glsl */ `
     vec4 xy = X.xyxy * Y.xxyy, sum = X.xyxy + Y.xxyy, c = mix(fract(xy * Z.x * (sum + Z.x)), fract(xy * Z.y * (sum + Z.y)), f.z); vec2 d = mix(c.xy, c.zw, f.y);
     return mix(d.x, d.y, f.x);
   }
+  // The place on the skin that a part under it is behind, and in w how much of the way it goes when the skin above is pushed in: less the deeper it is, so that nothing inside is overtaken by the skin
+  vec4 onSkin(vec3 p) {
+    float t = p.z < -39.0 ? min(1.0, (-39.0 - p.z) / 16.0) : clamp((p.z - 17.0) / 38.0, 0.0, 1.0), full = 5.6 * (p.z < -39.0 ? sqrt(max(0.0, 1.0 - pow(t, 2.3))) : 1.0 - 0.82 * pow(t, 1.75)), r = max(length(p.xy), 0.01);
+    return vec4(p.xy * max(1.0, full / r), p.z, min(1.0, r / max(full, 0.01)));
+  }
+  // Dents: x how far in, metres, y how near to the middle of one, 0 to 1. The blast has pushed the plating in between the frames, which hold, and it has folded and creased
+  float hollow(float d) { float k = clamp(1.0 - d, 0.0, 1.0); return k * k * (3.0 - 2.0 * k); }
+  bool dentNear(vec3 p) { for (int i = 0; i < ${MAX_DENTS}; i++) { if (i >= uDented) break; vec3 d = (p - uDents[i].xyz) * vec3(1.0, 1.0, 0.82); float r = uDents[i].w * 1.43; if (dot(d, d) < r * r) return true; } return false; } // most of the hull is nowhere near one
+  vec2 pressed(vec3 p, float fine) {
+    vec2 o = vec2(0.0); if (!dentNear(p)) return o; float n = lumps(p * 0.55) - 0.5, wide = 0.0;
+    for (int i = 0; i < ${MAX_DENTS}; i++) {
+      if (i >= uDented) break; vec4 s = uDents[i]; float d = length((p - s.xyz) * vec3(1.0, 1.0, 0.82)) / s.w + n * 0.55, k = hollow(d);
+      o.x = max(o.x, k * s.w * (0.06 + 0.17 * uDeep[i])); o.y = max(o.y, clamp(1.15 - d, 0.0, 1.0) * (0.35 + 0.65 * uDeep[i])); wide = max(wide, k);
+    }
+    if (o.x <= 0.0) return o;
+    float frame = pow(abs(sin(p.z * 1.9)), 5.0), beam = pow(abs(sin(atan(p.x, p.y) * 8.0)), 9.0); // where the frames and stringers of the inside are
+    o.x *= 1.0 - (0.30 * frame + 0.10 * beam) * smoothstep(0.0, 0.5, wide);
+    if (fine > 0.5) { float a = abs(lumps(p * vec3(1.0, 1.0, 0.7) * 1.15 + 5.0) - 0.5), b = abs(lumps(p * 2.7 + 9.0) - 0.5); o.x += wide * ((0.5 - a) * 0.30 + (0.5 - b) * 0.09) * min(1.0, o.x * 2.0); }
+    return o;
+  }
   // Distance along the hull with the ragged line of a break worked in
   float ragged(vec3 p) { return p.z + (lumps(vec3(atan(p.x, p.y) * 2.2, p.xy * 0.8)) - 0.5) * 6.0 + (lumps(p * 1.9) - 0.5) * 1.6; }`;
 
 // The paint of the new hull. There are no textures: colour is per vertex, and _paint is [roughness * 255, metalness * 255, pattern].
 // The pattern is drawn from the place on the hull. 0 fittings, 1 hull tiles with red below the waterline, 2 sail tiles, 3 fin
-// tiles, 4 deck coating, 5 nuclear missile, 6 the inside of a weapon tube, where the fourth number is the light of its lamps
+// tiles, 4 deck coating, 5 nuclear missile, 6 the inside of a weapon tube, where the fourth number is the light of its lamps.
+// Otherwise RIDES as the fourth number is for what stands on the deck: it goes down with the deck as one piece (sunkAt) and is not bent or torn itself
 export const PAINT = /* glsl */ `
   varying vec4 vPaint;
   float tile3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -77,6 +101,33 @@ const WETTED = /* glsl */ `
 // The sail is part of the hull's mesh. uSail: 0 whole, 1 the sail is gone, 2 only the sail
 const SAIL = /* glsl */ `if (uSail > 0.5) { bool onSail = vHull.y > 6.05 && vHull.z < -9.0 && vHull.z > -22.0; if (onSail == (uSail < 1.5)) discard; }`;
 
+// What a dent has done to the coat of tiles: some lost, some cracked, the frames under it scraped down to metal, and soot
+const MARKED = /* glsl */ `
+        if (uDented > 0 && !rides) {
+          vec3 px = dFdx(vHull), py = dFdy(vHull); vec2 dent = dentNear(vHull) ? pressed(vHull, 1.0) : vec2(0.0);
+          if (dent.y > 0.0) {
+            float wide = length(px) + length(py), kind = floor(vPaint.z + 0.5), marks = dent.y; dentOn = 1.0; dentSlope = vec2(pressed(vHull + px, 1.0).x, pressed(vHull + py, 1.0).x) - dent.x;
+            float n1 = lumps(vHull * 1.3 + 3.0), n2 = lumps(vHull * vec3(5.0, 5.0, 1.6)), n3 = lumps(vHull * 13.0);
+            if (kind > 0.5 && kind < 3.5) { // the same rows of tiles as in the paint
+              vec3 p = vec3(-vHull.z, -vHull.x, vHull.y); vec2 at = kind < 1.5 ? vec2(p.x, atan(p.y, p.z) * 5.6) : kind < 2.5 ? vec2(p.x, p.z) : vec2(p.x, max(abs(p.y), abs(p.z)));
+              float row = floor(at.y / 0.62); vec2 q = vec2(at.x / 0.92 + 0.5 * mod(row, 2.0), at.y / 0.62), f = abs(fract(q) - 0.5); float own = hash3(vec3(floor(q), 5.0));
+              vec2 mid = (vec2(0.5) - fract(q)) * vec2(0.92, 0.62); vec3 tile = vHull + vec3(vec2(-vHull.y, vHull.x) / max(length(vHull.xy), 0.1) * mid.y, -mid.x); // its middle: a tile goes as a whole
+              float hurt = pressed(tile, 0.0).y, lost = step(own * 0.8 + (0.5 - lumps(tile * 1.1 + 3.0)) * 0.7, hurt * hurt * 0.62 - 0.02), rim = max(f.x, f.y * 0.93 + 0.035) + (n3 - 0.5) * 0.05, gone = lost * (1.0 - smoothstep(0.44, 0.465, rim));
+              vec3 under = mix(vec3(0.085, 0.082, 0.076), vec3(0.10, 0.052, 0.032), smoothstep(0.45, 0.75, n2 * 0.5 + n1 * 0.5)) * (0.75 + 0.5 * n3); // old glue and primer, with rust coming through
+              diffuseColor.rgb = mix(diffuseColor.rgb, under, gone * 0.92); diffuseColor.rgb *= 1.0 - 0.55 * lost * smoothstep(0.40, 0.45, rim);
+              vec2 in_ = fract(q) - 0.5; float tilt = (hash3(vec3(floor(q), 9.0)) - 0.5) * 5.0, crack = abs(in_.y + in_.x * tilt * 0.4 + (own - 0.5) * 0.4 + (n2 - 0.5) * 0.22) / max(wide * 1.6, 0.018); // one jagged line across
+              diffuseColor.rgb *= 1.0 - 0.8 * (1.0 - smoothstep(0.4, 1.0, crack)) * (1.0 - lost) * step(1.0 - hurt * 0.75, hash3(vec3(floor(q), 2.0))) * min(1.0, 0.03 / max(wide, 0.03));
+              diffuseColor.rgb *= 1.0 - 0.35 * hurt * hash3(vec3(floor(q), 7.0));
+            }
+            float ridge = pow(abs(sin(vHull.z * 1.9)), 14.0); // the frames stand proud: there it is scraped bare
+            float patchy = smoothstep(0.42, 0.68, n1), line = lumps(vHull * vec3(17.0, 17.0, 1.7) + 2.0), fine = 1.0 - smoothstep(0.03, 0.12, wide);
+            scraped = max(smoothstep(0.74, 0.84, line + 0.10 * n3) * patchy * mix(0.15, 0.6, fine), ridge * smoothstep(0.38, 0.66, n2 * 0.6 + n3 * 0.4) * smoothstep(0.3, 0.6, n1 + marks * 0.3) * 0.5) * smoothstep(0.15, 0.55, marks);
+            scorch = max(scorch, smoothstep(0.25, 1.0, marks) * (0.30 + 0.50 * smoothstep(0.35, 0.7, n1)));
+          }
+        }`;
+// The slope of the dent, from how much further in it is one step to the side and one step up on the screen
+const SLOPE = /* glsl */ ` if (dentOn > 0.5) { vec3 vx = -dFdx(vViewPosition), vy = -dFdy(vViewPosition), r1 = cross(vy, normal), r2 = cross(normal, vx); float det = dot(vx, r1); normal = normalize(abs(det) * normal + sign(det) * (dentSlope.x * r1 + dentSlope.y * r2)); }\n`;
+
 export const WHOLE = [-99, 99];
 export const bendAt = (z, z0, amount) => -amount * (Math.sqrt((z - z0) ** 2 + 9) - 3); // how far a breaking back moves up or down
 
@@ -85,7 +136,7 @@ export const bendAt = (z, z0, amount) => -amount * (Math.sqrt((z - z0) ** 2 + 9)
 // the torn ends of a broken boat; 'inside' for the interior, which is lit by its own lamps and by whatever is burning
 export function hullMaterial(options, share, parts = false) {
   const mat = throughWater(new THREE.MeshStandardMaterial({ ...options, side: THREE.DoubleSide }));
-  const u = share ?? { uScars: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uCrush: { value: 0 }, uBurn: { value: 0 }, uCut: { value: new THREE.Vector2(...WHOLE) }, uBend: { value: new THREE.Vector2() }, uSail: { value: 0 }, ...wetUniforms() };
+  const u = share ?? { uScars: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uDents: { value: Array.from({ length: MAX_DENTS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uDeep: { value: new Array(MAX_DENTS).fill(0) }, uDented: { value: 0 }, uCrush: { value: 0 }, uBurn: { value: 0 }, uCut: { value: new THREE.Vector2(...WHOLE) }, uBend: { value: new THREE.Vector2() }, uHull: { value: new THREE.Matrix4() }, uSail: { value: 0 }, ...wetUniforms() };
   mat.defines.OWN_LIGHT = parts === 'inside' ? '0.55' : '0.3';
   if (parts === 'inside') mat.defines.INSIDE = 1;
   const old = parts === 'inside' || parts === 'loose', skin = !old, water = mat.onBeforeCompile;
@@ -96,15 +147,16 @@ export function hullMaterial(options, share, parts = false) {
     Object.assign(s.uniforms, u);
     // The inside of a tube is dry for as long as its mouth is: it only looks as deep in the sea as the deck above it
     if (!old) s.vertexShader = s.vertexShader.replace('vSeaPos = (modelMatrix * seaP).xyz;', 'vSeaPos = (modelMatrix * seaP).xyz; if (_paint.z > 5.5) vSeaPos.y = max(vSeaPos.y, (modelMatrix * vec4(vHull.x, 5.9, vHull.z, 1.0)).y);');
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${COMMON}\n${old ? '' : `attribute vec4 _paint; varying vec4 vPaint;${parts === 'moving' ? ' attribute vec3 _rest;' : ''}`}`).replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
-      vHull = ${parts === 'moving' ? '_rest' : 'position'}; vBent = 0.0; vec3 was = vHull; ${old ? '' : 'vPaint = _paint;'}
-      if (uScars[0].w > 0.0 || uCrush > 0.0 || uBend.y != 0.0) {
-      vec3 moved = was, inward = -vec3(was.xy, 0.0) / max(length(was.xy), 0.01);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vPushed;\n${COMMON}\n${old ? '' : `attribute vec4 _paint; varying vec4 vPaint;${parts === 'moving' ? ' attribute vec3 _rest; uniform mat4 uHull;' : ''}`}`).replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
+      vHull = ${parts === 'moving' ? '_rest' : 'position'}; vBent = 0.0; vPushed = vec3(0.0); vec3 was = vHull; ${old ? '' : 'vPaint = _paint;'}
+      if (uScars[0].w > 0.0 || uDented > 0 || uCrush > 0.0 || uBend.y != 0.0) {
+      vec3 moved = was, inward = -vec3(was.xy, 0.0) / max(length(was.xy), 0.01); vec4 skin = onSkin(was); inward *= skin.w;${old ? '' : ` bool rides = ${RIDING};`}
       for (int i = 0; i < ${MAX_SCARS}; i++) {
-        vec4 s = uScars[i]; if (s.w <= 0.0) continue;
-        float k = exp(-pow(distance(was, s.xyz) / (s.w * 1.05), 2.0));
-        moved += inward * s.w * 0.36 * k * (0.7 + 0.6 * lumps(was * 0.9)); vBent += k;
+        vec4 s = uScars[i]; if (s.w <= 0.0${old ? '' : ' || rides'}) continue;
+        float k = exp(-pow(distance(skin.xyz, s.xyz) / (s.w * 1.05), 2.0));
+        moved += inward * s.w * 0.36 * k * (0.7 + 0.6 * lumps(skin.xyz * 0.6)); vBent += k;
       }
+      if (uDented > 0${old ? '' : ' && !rides'}) moved += inward * pressed(skin.xyz, 0.0).x;
       if (uCrush > 0.0) { // the hull folds in from amidships towards both ends
         float a = atan(was.x, was.y), here = clamp(uCrush * 2.0 - abs(was.z + 4.0) / 55.0, 0.0, 1.0);
         here = here * here * (3.0 - 2.0 * here);
@@ -113,21 +165,24 @@ export function hullMaterial(options, share, parts = false) {
         moved.z *= 1.0 - 0.16 * uCrush; vBent += here;
       }
       if (uBend.y != 0.0) moved.y -= uBend.y * (sqrt((was.z - uBend.x) * (was.z - uBend.x) + 9.0) - 3.0);
-      transformed += moved - was; }`);
+      vec3 by = moved - was;${parts === 'moving' ? ' by = transpose(mat3(modelMatrix)) * (mat3(uHull) * by); // it is pushed the way the hull is, however far the part has turned' : ''}
+      transformed += by; vPushed = mat3(modelMatrix) * by; }`);
     if (old) {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aShine; varying float vShine;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vShine = aShine;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShine;')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.34, min(1.0, vShine));').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(metalness, 0.8, vShine > 1.5 ? 0.0 : vShine);');
     } else s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vPaint.x / 255.0 + (grain - 0.5) * 0.16 + scorch * 0.3, 0.05, 1.0); roughnessFactor = mix(roughnessFactor, 0.17 + 0.18 * wetGrain, damp * 0.88); roughnessFactor = mix(roughnessFactor, 0.5, film);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPaint.y / 255.0 * (1.0 - scorch) * (1.0 - film);');
-    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (uUnder > 0.5) reflectedLight.indirectDiffuse *= 1.0 + 0.45 * uLight * uLight; // near the surface light comes from all sides').replace('#include <common>', `#include <common>\nuniform float uLight;\n${COMMON}\n${old ? '' : PAINT + WET_GLSL}\nuniform sampler2D uNoise; uniform vec3 uSun; uniform float uTime, uSail; float inside = 0.0, torn = 0.0, scorch = 0.0;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (uUnder > 0.5) reflectedLight.indirectDiffuse *= 1.0 + 0.45 * uLight * uLight; // near the surface light comes from all sides').replace('#include <common>', `#include <common>\nuniform float uLight; varying vec3 vPushed;\n${COMMON}\n${old ? '' : PAINT + WET_GLSL}\nuniform sampler2D uNoise; uniform vec3 uSun; uniform float uTime, uSail; float inside = 0.0, torn = 0.0, scorch = 0.0, scraped = 0.0, dentOn = 0.0; vec2 dentSlope = vec2(0.0);`)
       .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
         ${old ? '' : `${SAIL}\n        diffuseColor.rgb *= vColor.rgb; float grain = paintHull(diffuseColor.rgb, vHull, floor(vPaint.z + 0.5));`}
-        float damp = 0.0, film = 0.0, wetGrain = 0.5;${old ? '' : ' seaTop = uSeaAt;' + WETTED}
+        pushed = vPushed; float damp = 0.0, film = 0.0, wetGrain = 0.5;${old ? '' : ' seaTop = uSeaAt;' + WETTED}
         float broken = 0.0; if (uCut.x > -90.0 || uCut.y < 90.0) { float at = ragged(vHull), room = min(at - uCut.x, uCut.y - at); if (room < 0.0) discard; broken = 1.0 - smoothstep(0.0, 9.0, room); torn = 1.0 - smoothstep(0.1, 0.4, room); scorch = 0.9 * (1.0 - smoothstep(0.6, 4.5, room)); }
         float rough = lumps(vHull * 1.7) * 0.6 + lumps(vHull * 4.3) * 0.4, glow = 0.0, nearHole = 0.0;
+        bool rides = ${old ? 'false' : RIDING};
+        ${old ? '' : MARKED}
         for (int i = 0; i < ${MAX_SCARS}; i++) {
-          vec4 s = uScars[i]; if (s.w <= 0.0) continue;
+          vec4 s = uScars[i]; if (s.w <= 0.0 || rides) continue;
           float d = distance(vHull, s.xyz) / s.w, edge = 0.34 + 0.34 * rough;
           if (d < edge) discard;
           nearHole = max(nearHole, 1.0 - smoothstep(edge, edge + 1.5, d));
@@ -145,13 +200,13 @@ export function hullMaterial(options, share, parts = false) {
           scorch = max(0.0, scorch * 1.25 - 0.45);
         #endif
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.006, 0.0055, 0.005), scorch * (0.72 + 0.28 * rough));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.15, 0.145, 0.135), torn * 0.8);
+        diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(0.115, 0.113, 0.108), scraped), vec3(0.06, 0.058, 0.054) * (0.35 + 1.1 * lumps(vHull * 9.0)), torn * 0.8);
         if (!gl_FrontFacing && ${parts ? 'false' : 'true'}) { // looking in through a hole: frames, stringers and whatever is burning
           inside = 1.0;
           float frame = smoothstep(0.80, 0.88, abs(sin(vHull.z * 1.9))), beam = smoothstep(0.90, 0.96, abs(sin(atan(vHull.x, vHull.y) * 8.0)));
           diffuseColor.rgb = mix(vec3(0.018, 0.02, 0.021), vec3(0.11, 0.115, 0.11), max(frame, beam * 0.8));
         }`)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (vBent > 0.02) normal = normalize(mix(normal, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), clamp(vBent * 1.6, 0.0, 0.85)));')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (old ? '' : SLOPE) + ' if (vBent > 0.02) normal = normalize(mix(normal, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), clamp(vBent * 1.6, 0.0, 0.85)));')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (old ? '' : 'if (vPaint.z > 5.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.84, 0.62) * (vPaint.w / 255.0) * (1.0 - scorch);\n') + ' totalEmissiveRadiance += vec3(1.0, 0.36, 0.09) * (glow * inside * 0.42 * (1.0 - uCrush) + uBurn * broken * (0.25 + 1.6 * inside) * (0.5 + 0.5 * lumps(vHull * 0.8 + uTime * 2.0)));'
         + (parts === 'inside' ? '\n { float on = step(1.5, vShine) * step(0.45, hash3(floor(vHull * 0.7))) * (1.0 - scorch); totalEmissiveRadiance = min(totalEmissiveRadiance, vec3(0.42, 0.15, 0.04)) * 0.4 + diffuseColor.rgb * (0.05 + 1.1 * on * (0.75 + 0.25 * sin(uTime * 31.0 + floor(vHull.z)))); }' : ''));
   };
@@ -171,17 +226,49 @@ export function paintMaterial() {
   return mat;
 }
 
-// Plates peeled back around the hole of one hit
+// How far the deck above a place has been pushed down by the hits and dents near it, much as the shader above does it: for what stands on it
+const hollow = (d) => { const k = clamp(1 - d, 0, 1); return k * k * (3 - 2 * k); };
+export function sunkAt(u, x, y, z) {
+  let down = 0, most = 0; const r = Math.hypot(x, y);
+  for (const s of u.uScars.value) if (s.w > 0) down += s.w * 0.36 * Math.exp(-(((x - s.x) ** 2 + (y - s.y) ** 2 + (z - s.z) ** 2) / (s.w * 1.05) ** 2));
+  for (let i = 0; i < u.uDented.value; i++) { const s = u.uDents.value[i]; most = Math.max(most, hollow(Math.hypot(x - s.x, y - s.y, (z - s.z) * 0.82) / s.w) * s.w * (0.06 + 0.17 * u.uDeep.value[i])); }
+  return (down + most) * y / r;
+}
+
+// How far out the skin really is, with its raised deck: the furthest corner in each patch of the hull, 1.5 m long and a 48th of the way round
+const ALONG = 74, ROUND = 48; let skinAt = null;
+export function measureSkin(geo) {
+  if (skinAt) return; skinAt = new Float32Array(ALONG * ROUND); const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, y), least = radiusAt(z); if (y > 6.1 || Math.abs(z) > 42 || r < least - 0.3 || r > least + 1.3) continue; // not the sail or the fins
+    const k = Math.floor((z + 55) / 1.5) * ROUND + ((Math.round((Math.atan2(x, y) / 6.28319) * ROUND) + ROUND) % ROUND); if (r > skinAt[k]) skinAt[k] = r;
+  }
+}
+function skinRadius(z, a) {
+  const f = (a / 6.28319) * ROUND, i = Math.floor(f), row = clamp(Math.floor((z + 55) / 1.5), 0, ALONG - 1) * ROUND, at = (n) => skinAt?.[row + (((n % ROUND) + ROUND) % ROUND)] || radiusAt(z);
+  return at(i) + (at(i + 1) - at(i)) * (f - i);
+}
+// The same lumps as in the shader above
+const hash3 = (x, y, z) => { const f = (v) => { const q = v * 0.3183 + 0.1; return (q - Math.floor(q)) * 17; }, a = f(x), b = f(y), c = f(z), v = a * b * c * (a + b + c); return v - Math.floor(v); };
+function lumps(x, y, z) {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), s = (t) => t * t * (3 - 2 * t), u = s(x - i), v = s(y - j), w = s(z - k), m = (a, b, t) => a + (b - a) * t, h = (p, q, r) => hash3(i + p, j + q, k + r);
+  return m(m(m(h(0, 0, 0), h(1, 0, 0), u), m(h(0, 1, 0), h(1, 1, 0), u), v), m(m(h(0, 0, 1), h(1, 0, 1), u), m(h(0, 1, 1), h(1, 1, 1), u), v), w);
+}
+
+// Plates peeled back around the hole of one hit, rooted in the plating where the shader has pushed it to
 export function tornPlates([z, a, r], mat) {
   const pos = [], idx = [], p = new THREE.Vector3(), n = 24;
   const rnd = (i) => { const v = Math.sin(i * 91.7 + z * 12.9 + a * 78.2) * 43758.5; return v - Math.floor(v); };
-  const R0 = Math.max(1, radiusAt(z)), at = (ang, rho, h) => { hullPoint(z + Math.cos(ang) * rho, a + (Math.sin(ang) * rho) / R0, h, p); pos.push(p.x, p.y, p.z); };
+  const R0 = Math.max(1, radiusAt(z)), mid = hullPoint(z, a);
+  const at = (ang, rho, h) => {
+    const q = z + Math.cos(ang) * rho, b = a + (Math.sin(ang) * rho) / R0, out = skinRadius(q, b); p.set(Math.sin(b) * out, Math.cos(b) * out, q);
+    const k = Math.exp(-((p.distanceTo(mid) / (r * 1.05)) ** 2)), sunk = r * 0.36 * k * (0.7 + 0.6 * lumps(p.x * 0.6, p.y * 0.6, p.z * 0.6)), to = (out - sunk + h) / out; pos.push(p.x * to, p.y * to, q);
+  };
   for (let i = 0; i < n; i++) {
     const c = ((i + rnd(i) * 0.7) / n) * Math.PI * 2, w = 0.1 + rnd(i + 20) * 0.12, out = rnd(i + 40) < 0.4 ? 1 : -1, len = r * (0.07 + 0.17 * rnd(i + 60) ** 2), b = pos.length / 3;
-    const sink = -r * 0.16; // the plating around the hole is dented in
-    at(c - w, r * 0.62, sink + 0.06); at(c + w, r * 0.62, sink + 0.06);
-    at(c - w * 0.8, r * (0.5 + 0.05 * rnd(i + 9)), sink + out * len * 0.35); at(c + w * 0.75, r * (0.49 + 0.06 * rnd(i + 11)), sink + out * len * 0.4);
-    at(c - w * (0.5 * rnd(i + 80) - 0.1), r * (out > 0 ? 0.5 : 0.4), sink + out * len * (0.8 + 0.5 * rnd(i + 13))); at(c + w * (0.2 + 0.5 * rnd(i + 90)), r * (out > 0 ? 0.52 : 0.36), sink + out * len * (0.7 + 0.6 * rnd(i + 17)));
+    at(c - w, r * 0.62, 0.05); at(c + w, r * 0.62, 0.05);
+    at(c - w * 0.8, r * (0.5 + 0.05 * rnd(i + 9)), out * len * 0.35); at(c + w * 0.75, r * (0.49 + 0.06 * rnd(i + 11)), out * len * 0.4);
+    at(c - w * (0.5 * rnd(i + 80) - 0.1), r * (out > 0 ? 0.5 : 0.4), out * len * (0.8 + 0.5 * rnd(i + 13))); at(c + w * (0.2 + 0.5 * rnd(i + 90)), r * (out > 0 ? 0.52 : 0.36), out * len * (0.7 + 0.6 * rnd(i + 17)));
     idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2, b + 2, b + 3, b + 4, b + 3, b + 5, b + 4);
   }
   const g = new THREE.BufferGeometry();

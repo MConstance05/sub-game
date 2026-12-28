@@ -103,8 +103,12 @@ export function createTracers(scene, effects) {
     for (let i = 0; i < 7; i++) { const l = rand(5, 12); put(p.x, p.y, p.z, now(), ux * l + jolt(3), uy * l + jolt(3), uz * l + jolt(3), rand(0.04, 0.1), rand(0.25, 0.55), -1, 0.35, 1); }
   }
 
+  // Fire that stands still along (ux, uy, uz) for this frame: the blast of a motor in an open tube. k: 1 as it lights, down to 0. Thin and bright in the middle, ragged outside
+  function tongue(p, ux, uy, uz, long, wide, k) {
+    for (let i = 0; i < 5; i++) { const l = long * (1 - i * 0.16) * rand(0.75, 1.1) * k, w = wide * (0.35 + i * 0.22) * (0.5 + 0.5 * k), q = l * 0.05 * i; put(p.x, p.y, p.z, now(), ux * l + jolt(q), uy * l + jolt(q), uz * l + jolt(q), 0.026, w, -1, i < 2 ? 0 : 0.35, rand(0.7, 1) * (0.4 + 0.6 * k)); }
+  }
   return {
-    mesh, fire, round, blast,
+    mesh, fire, round, blast, tongue,
     // It flies exactly as long as the host says, so that it comes down when the host says so
     shell(p, to, T) {
       const vx = (to.x - p.x) / T, vy = ((to.y ?? 0) - p.y) / T + 0.5 * G * T, vz = (to.z - p.z) / T;
