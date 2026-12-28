@@ -80,7 +80,9 @@ export function createRig(game) {
   // From the side it is meant to be seen from, unless something of the model stands in the way: then the nearest side that is free
   const seen = new Map(); function open(shot, to, r, el, d) {
     const key = [entry.id, state, shot.name, JSON.stringify(p.set)].join(), o = root(); if (seen.has(key)) return seen.get(key); if (!o || o.children.length + (o.isMesh ? 1 : 0) === 0) return shot.az; o.updateWorldMatrix(true, true); const l = [], at = o.getWorldPosition(V()), quat = o.getWorldQuaternion(new THREE.Quaternion()), end = new THREE.Vector3(...to).applyQuaternion(quat).add(at), ray = new THREE.Raycaster(); o.traverse((c) => { if (c.isMesh && shown(c) && ![c.material].flat().every(isGlow)) l.push(c); });
-    let best = shot.az, far = -1; for (const more of [0, 30, -30, 60, -60, 90, -90, 130, -130, 180]) { const dir = new THREE.Vector3(...towards(shot.az + more, el)).applyQuaternion(quat); ray.set(end.clone().addScaledVector(dir, d), dir.clone().negate()); const hit = []; for (const c of l) c.raycast(ray, hit); const free = Math.min(d, ...hit.map((q) => q.distance)); if (free > far + 0.01) { far = free; best = shot.az + more; } if (free > d - r * 1.3) break; }
+    let best = shot.az, far = -1; for (const more of [0, 30, -30, 60, -60, 90, -90, 130, -130, 180]) { const dir = new THREE.Vector3(...towards(shot.az + more, el)).applyQuaternion(quat); const side = V().crossVectors(Y, dir).normalize(), up = V().crossVectors(dir, side); let free = 0; // the middle and four places round it: a part half hidden behind something looks cut off
+      for (const [a, b] of [[0, 0], [0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]]) { ray.set(end.clone().addScaledVector(dir, d).addScaledVector(side, a * r).addScaledVector(up, b * r), dir.clone().negate()); const hit = []; for (const c of l) c.raycast(ray, hit); if (Math.min(d, ...hit.map((q) => q.distance)) > d - r * 1.3) free += a || b ? 1 : 2; }
+      if (free > far) { far = free; best = shot.az + more; } if (free === 6) break; }
     seen.set(key, best); return best;
   }
   function lens() {
