@@ -1,0 +1,17 @@
+body.inspecting #screen, body.inspecting #hud, body.inspecting #overlay, body.inspecting #full, body.inspecting #load { display: none !important; }
+.insp, .insp * { box-sizing: border-box; }
+.insp { --ink: #dfe6ea; --dim: #8b99a3; --line: #ffffff1c; --on: #5cc4e6; color: var(--ink); font: 13px/1.35 system-ui, sans-serif; letter-spacing: 0; text-transform: none; } .insp input, .insp select, .insp button, .insp output, .insp span { font-size: 13px; }
+.insp-over { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 40; touch-action: none; cursor: grab; }
+.insp-over:active { cursor: grabbing; }
+.insp-side { position: fixed; z-index: 41; top: 0; bottom: 0; width: 290px; background: #11181dec; overflow-y: auto; padding: 10px 12px 30px; scrollbar-width: thin; }
+.insp-left { left: 0; border-right: 1px solid var(--line); width: 220px; } .insp-right { right: 0; border-left: 1px solid var(--line); }
+.insp h2 { font: 600 12px/1 system-ui, sans-serif; color: var(--dim); margin: 16px 0 7px; } .insp h2:first-child { margin-top: 4px; }
+.insp button { font: inherit; color: var(--ink); background: #ffffff10; border: 1px solid transparent; border-radius: 4px; padding: 4px 8px; margin: 0 4px 4px 0; cursor: pointer; } .insp button:hover { background: #ffffff22; } .insp button.on { border-color: var(--on); color: #fff; background: #5cc4e633; }
+.insp :focus-visible { outline: 2px solid var(--on); outline-offset: 1px; }
+.insp .insp-item { display: block; width: 100%; text-align: left; background: none; margin: 0; padding: 3px 6px; } .insp .insp-item:hover { background: #ffffff14; } .insp .insp-item.on { background: #5cc4e633; }
+.insp label { font: inherit; color: inherit; padding: 0; text-transform: none; display: grid; grid-template-columns: 96px 1fr 46px; gap: 8px; align-items: center; margin: 4px 0; } .insp label output { text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; } .insp label.insp-check { grid-template-columns: 1fr 18px; }
+.insp input[type=range] { width: 100%; accent-color: var(--on); margin: 0; } .insp select, .insp input[type=search], .insp input[type=text], .insp input[type=color] { width: 100%; font: inherit; color: var(--ink); background: #0b1014; border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; } .insp input[type=color] { padding: 1px; height: 26px; } .insp label > select { grid-column: 2 / 4; }
+.insp table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } .insp td { padding: 2px 0; vertical-align: top; } .insp td:last-child { text-align: right; } .insp td:first-child { color: var(--dim); }
+.insp-bar { position: fixed; z-index: 41; bottom: 0; left: 220px; right: 290px; background: #11181dec; border-top: 1px solid var(--line); height: 50px; padding: 0 12px; display: flex; gap: 10px; align-items: center; } .insp-bar input[type=range] { flex: 1; } .insp-bar button { margin: 0; white-space: nowrap; } .insp-bar select { width: auto; } .insp-bar output { min-width: 62px; text-align: right; font-variant-numeric: tabular-nums; }
+.insp-note { color: #ffcf7a; margin: 6px 0; } .insp-small { color: var(--dim); font-size: 12px; margin: 4px 0; user-select: text; overflow-wrap: anywhere; }
+.insp-ref { position: fixed; z-index: 40; top: 0; bottom: 0; right: 290px; width: 38%; background: #0b1014; } .insp-ref img { width: 100%; height: 100%; object-fit: contain; }
