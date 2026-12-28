@@ -5,7 +5,7 @@
 import { SIZE as BIG, PARTS, PIECES } from './carrierplan.js';
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
-export const PROTOCOL = 80;
+export const PROTOCOL = 81;
 // The day and night cycle, a match option: how long it takes, and when the sun goes down in every round. It is up again just before a round of ten minutes ends
 export const DAY = { cycle: 1200, sunset: 75 };
 
@@ -405,6 +405,7 @@ export const JET = {
   door: { range: 260, chance: 0.3, harm: [14, 24] }, // the door guns of a helicopter it comes close to
   loads: { air: ['radar', 4], ship: ['ship', 2], bomb: ['bomb', 2], sdb: ['sdb', 8], nuke: ['nuke', 2] }, // [weapon, how many]. Each comes with two heat seekers and the gun
   sam: { count: 5, every: 30, range: 1500, near: 300 }, ciws: { from: 700, busy: 1.4, chance: 0.14, harm: [28, 55] }, // what a destroyer has against jets
+  hover: { range: 1300, chance: 0.22, low: 25, clutter: 0.55, aims: 4, every: 9, skims: 14 }, // and against helicopters, with the same missiles and guns. Lower than `low` metres its radar loses them among the waves, and they get this much nearer before it can send a missile. aims: seconds of warning before the first one; every: seconds between them; skims: how low the crew flies near one by themselves
   bots: { from: 150, every: [70, 170], nuke: 0.12 }, // the computer's captains: from when on, how often they think of it, and how often it carries nuclear bombs
 };
 // Holding at periscope depth raises a mast and, every `time` seconds that it stays up, downloads rough enemy positions, all over the map

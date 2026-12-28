@@ -1182,7 +1182,7 @@ test('changing what the tubes hold can be undone at once, is refused in silent r
   load(); run(g, 1); load(); assert.equal(LOADS[a.load], 'needle'); run(g, 1); load(); assert.equal(LOADS[a.load], 'nuketorp'); run(g, 1); load(); assert.equal(a.load, 0); assert.deepEqual(a.tubes, full);
   g.action('a', { a: 'quiet' }); load(); assert.equal(a.load, 0); g.action('a', { a: 'quiet' }); run(g, 5);
   load(); run(g, 23); for (let i = 0; i < 4; i++) g.action('a', { a: 'torpedo', x: 0, z: 1500 });
-  assert.equal(g.missiles.length, 4); assert.equal(a.load, 0); load(); assert.equal(LOADS[a.load], 'needle'); load(); run(g, 23); assert.deepEqual(a.tubes, full);
+  assert.equal(g.missiles.length, 4); assert.equal(a.load, 0); load(); assert.equal(LOADS[a.load], 'needle'); load(); run(g, 23); assert.deepEqual(a.tubes, [0, 0, -1, -1]); // two nuclear torpedoes, so only two tubes load
   g.action('a', { a: 'torpedo', hdg: 0 }); assert.equal(g.torpedoes.length, 1);
 });
 

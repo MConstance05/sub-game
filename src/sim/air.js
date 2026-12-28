@@ -1,7 +1,7 @@
 // Help from above. A radio buoy floats up from the boat and links it with aircraft: a radar plane that circles over the
 // place for a while, and a helicopter that hunts with a sonar on a cable, drops torpedoes and fires missiles. Whoever they are looking for can
 // destroy the buoy, which cuts the link, or shoot the aircraft down with surface-to-air missiles.
-import { BUOY, AWACS, HELI, SAM, WARSHIP, WORLD, ICBM, PRACTICE, SUB, ANTI, QUIET, clamp, wrapAngle, bearingTo } from './constants.js';
+import { BUOY, AWACS, HELI, JET, SAM, WARSHIP, WORLD, ICBM, PRACTICE, SUB, ANTI, QUIET, clamp, wrapAngle, bearingTo } from './constants.js';
 import { outAt, HOLD, openPort, waits, rises, AIRDEFENCE, LEAN, BUOYHATCH } from './ports.js';
 import { identify } from './traffic.js';
 import { drop, padOf, padHit } from './warship.js';
@@ -156,7 +156,9 @@ function moveHeli(g, q, dt) {
     }
   }
   if (q.state === 'run' && q.t > 0 && (d < 14 || q.t > 14)) { dropTorpedo(g, q); q.state = 'move'; q.tx = q.cx; q.tz = q.cz; }
-  if (!['come', 'go', 'home'].includes(q.state)) strikeSurface(g, q, dt);
+  const threat = g.traffic.find((o) => o.war && !o.lost && !g.sameSide(o.cid, q.owner) && Math.hypot(o.x - q.x, o.z - q.z) < JET.hover.range + 300);
+  if (!['go', 'home'].includes(q.state) && (q.state !== 'come' || threat)) strikeSurface(g, q, dt); // near a destroyer it fires on the way in
+  if (threat && threat === q.mark && q.darts <= 0 && q.state === 'come') headHome(g, q); // it did what it was sent for, and does not go any closer
   if (q.left <= 0 && (q.state === 'dip' || q.state === 'reel')) { q.state = 'reel'; q.after = 'moved'; } // time to go: the sonar comes up first
   if (q.state === 'move' && (q.left <= 0 || (q.fish + q.darts <= 0 && !(q.home && scansOn(g, q))))) headHome(g, q);
   if (q.state === 'go') { const a = Math.atan2(q.x, -q.z); q.tx = q.x + Math.sin(a) * 900; q.tz = q.z - Math.cos(a) * 900; to = { x: q.tx, z: q.tz }; high = H.cruise; if (Math.hypot(q.x, q.z) > WORLD.half) { q.dead = true; return; } }
@@ -164,9 +166,11 @@ function moveHeli(g, q, dt) {
     const p = padOf(q.home), s = q.home, lead = s.v / 0.42, near = Math.hypot(p.x - q.x, p.z - q.z); to = { x: p.x + Math.sin(s.hdg) * lead, z: p.z - Math.cos(s.hdg) * lead }; high = near > 260 ? H.cruise : p.y + 13;
     if (near < 9 && q.y < p.y + 20) { q.state = 'land'; q.t = 0; return; }
   }
-  if (q.state === 'come' && d > 260) high = H.cruise; if (!wet && q.state !== 'home') high = Math.max(high, overCarrier(g, q));
+  if (q.state === 'come' && d > 260) high = H.cruise; if (threat && q.state !== 'home') high = Math.min(high, JET.hover.skims); // under its radar
+  if (!wet && q.state !== 'home') high = Math.max(high, overCarrier(g, q));
+  const waitOff = threat && threat === q.mark && q.darts > 0 && Math.hypot(threat.x - q.x, threat.z - q.z) < HELI.hellfire.range + 60; // it takes 230 m to stop, and stays out of reach
   // It leans into its turns, noses down to go and up to stop
-  const far = Math.hypot(to.x - q.x, to.z - q.z), b = bearingTo(q.x, q.z, to.x, to.z), pace = wet ? 0 : Math.min(q.state === 'run' ? H.dash : H.speed, far * 0.42, q.wing && q.state === 'home' ? Math.sqrt(1.6 * H.brake * far) : 999), was = q.v;
+  const far = Math.hypot(to.x - q.x, to.z - q.z), b = bearingTo(q.x, q.z, to.x, to.z), pace = wet || waitOff ? 0 : Math.min(q.state === 'run' ? H.dash : H.speed, far * 0.42, q.wing && q.state === 'home' ? Math.sqrt(1.6 * H.brake * far) : 999), was = q.v;
   if (far > 12) q.hdg = wrapAngle(q.hdg + clamp(wrapAngle(b - q.hdg), -H.turn * dt, H.turn * dt));
   q.v += clamp(pace * Math.max(0, Math.cos(wrapAngle(b - q.hdg))) - q.v, -H.brake * dt, H.accel * dt);
   const vx = Math.sin(q.hdg) * q.v, vz = -Math.cos(q.hdg) * q.v; q.x += vx * dt; q.z += vz * dt;
