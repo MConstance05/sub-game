@@ -25,7 +25,7 @@ const shaders = {
         return min(0.70 - 0.36 * pow(h, 0.7) + 0.30 * exp(-h * 16.0) - r + (n * 1.0 + m * 0.75) * (0.35 + 0.55 * h) - 0.9 * smoothstep(0.62, 1.1, h + n * 1.1) - 1.35 * uAge.y * uAge.y, 1.5 * (0.98 - r));
       }
       vec3 q = u; float base = uLook.w * smoothstep(0.2, -1.0, u.y); q *= 0.21; q.y -= uAge.x * 0.018; q += uAge.z;
-      q = TURN * q; float n = puffs(q, 0.21) - 0.5, m = fine ? puffs(q.zxy * 3.1 + 3.1, 0.65) - 0.5 : 0.0, r = length(u); return min(0.80 - (uLook.x > 1.6 ? 0.30 * smoothstep(0.6, 1.0, r) - 0.15 : 0.0) - r * (1.0 - 0.3 * base) + (n * 1.25 + m * 0.75) * uLook.y * (1.0 + 0.9 * uAge.y) - (uLook.x > 1.0 ? 0.38 : 0.75) * uAge.y * uAge.y - 0.62 * smoothstep(0.35, 1.0, uAge.y), 1.6 * (0.97 - r)); // in the end it comes apart into wisps, so that no round edge is left of it
+      q = TURN * q; float n = puffs(q, 0.21) - 0.5, m = fine ? puffs(q.zxy * 3.1 + 3.1, 0.65) - 0.5 : 0.0, r = length(u); return min(0.80 - (uLook.x > 1.6 ? 0.30 * smoothstep(0.6, 1.0, r) - 0.15 : 0.0) - r * (1.0 - 0.3 * base) + (n * 1.25 + m * 0.75) * uLook.y * (1.0 + 0.9 * uAge.y) - (uLook.x > 1.0 ? 0.38 : 0.75) * uAge.y * uAge.y - 0.62 * smoothstep(0.35, 1.0, uAge.y), min(1.6 * (0.74 + 1.15 * n + 0.45 * m - r), 4.0 * (0.98 - r))); // it billows out to its edge, which is no perfect ball, and in the end it comes apart into wisps, so that no round edge is left of it
     }
     void main() {
       gSharp = log2(512.0 * max(0.05, length(fwidth(vP)) / uBox.x)); vec3 eye = cameraPosition - uAt, rd = normalize(vP - eye), inv = 1.0 / rd, a = (-uBox - eye) * inv, b = (uBox - eye) * inv, lo = min(a, b), hi = max(a, b);
@@ -34,7 +34,7 @@ const shaders = {
       float pale = uLook.x > 1.0 && uLook.x < 2.0 ? smoothstep(0.06, 0.52, uAge.y) : 0.0; // black smoke only at the moment of the hit: it turns light grey as it spreads, then it is gone
       for (int i = 0; i < 26; i++, t += dt) {
         vec3 p = eye + rd * t, u = p / uBox; if ((uLook.w < 1.5 && dot(u, u) > 1.0) || uAt.y + p.y < uFloor) continue; float e = body(u, true); if (e <= 0.0) continue;
-        float thick = smoothstep(0.0, 0.30, e) * uLook.z * smoothstep(0.0, 1.5, uAt.y + p.y - uFloor), k = 1.0 - exp(-thick * dt / uBox.x * 9.0);
+        float thick = smoothstep(0.0, 0.30, e) * uLook.z * smoothstep(0.0, max(1.5, uBox.y * 0.35), uAt.y + p.y - uFloor), k = 1.0 - exp(-thick * dt / uBox.x * 9.0);
         float shade = exp(-3.2 * max(0.0, body(u + uSun * 0.26, false))), lit = shade * 0.8 + 0.2 * (0.5 + 0.5 * u.y);
         vec3 smoke = mix(mix(vec3(0.42, 0.46, 0.51), vec3(0.97, 0.95, 0.92), lit), mix(vec3(0.075, 0.07, 0.068), vec3(0.44, 0.41, 0.38), lit), min(1.0, uLook.x)); float black = clamp(uLook.x - 1.0, 0.0, 1.0); smoke = mix(smoke, mix(vec3(0.018, 0.017, 0.017), vec3(0.20, 0.185, 0.175), lit * lit), black); smoke = mix(smoke, mix(vec3(0.34, 0.355, 0.375), vec3(0.76, 0.765, 0.77), lit), pale) * uAir * uDusk;
         float spots = smoothstep(0.44, 0.60, puffs(u.zxy * 0.55 + uAge.z * 3.0 + vec3(0.0, -uAge.x * 0.04, 0.0), 0.55)), heat = uAge.w * mix(0.12 + 2.1 * e, (0.45 + 1.2 * e) * mix(1.0, 1.5 * spots, smoothstep(2.3, 1.6, uAge.w)), smoothstep(1.55, 1.75, uLook.x)) - 0.2; heat = clamp(heat + (puffs(u * 0.4 + uAge.z * 2.0 + vec3(0.0, -uAge.x * 0.05, 0.0), 0.4) - 0.5) * 1.6 * smoothstep(0.0, 0.5, uAge.w) * smoothstep(1.9, 0.8, uAge.w), 0.0, 1.5);

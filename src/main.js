@@ -624,6 +624,7 @@ function happen(e) {
   const mine = e.own === meId;
   if (deckEvent(e, { sound, hud })) return; // decknews.js
   if (jetEvent(e, mine, { stage, sound, hud, refuse, who, meId, bearingText, why: JETWHY, latest: interp.latest })) return; // jetnews.js
+  if (!(e = stage.aboard(e))) return;
   if (carrierEvent(e, mine, { stage, sound, hud, who })) return; // carriernews.js
   switch (e.e) {
     case 'boom': {
