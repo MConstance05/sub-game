@@ -13,7 +13,7 @@ export function createFlight({ act, refuse, sound, stage, hud, play, interp, hel
   let left = -1e4; const v = stage.view, mineOn = () => !!play.fly && !play.fly.jet; // a jet you fly has its own (jetfly.js)
   const mine = (s = interp.latest) => (s?.me?.alive && s.me.fy ? s.ac.find((q) => q.i === s.me.fy && q.ak === 1) ?? null : null);
   function enter(q) { leaveOthers(); play.fly = { yaw: v.yaw, pitch: v.pitch, dist: v.dist }; play.keys.clear(); Object.assign(v, { yaw: q.h, pitch: -0.22, dist: 130 }); if (hud.bigMap) hud.toggleMap(); }
-  function leave() { if (!mineOn()) return; Object.assign(v, play.fly); play.fly = null; play.keys.clear(); }
+  function leave() { if (!mineOn()) return; const q = interp.latest?.ac.find((o) => o.o && o.ak === 1 && o.fa); if (q) play.fell = q; Object.assign(v, play.fly); play.fly = null; play.keys.clear(); }
   function back() { act('fly', { on: false }); left = performance.now(); leave(); sound.click(); }
   // The way the view points
   const ray = () => { const c = Math.cos(v.pitch); return [Math.sin(v.yaw) * c, Math.sin(v.pitch), -Math.cos(v.yaw) * c]; };

@@ -23,7 +23,7 @@ export function createJetFlight({ act, refuse, sound, stage, hud, play, interp, 
   const mine = (s = interp.latest) => (s?.me?.alive && s.me.fy ? s.ac.find((q) => q.i === s.me.fy && q.ak === 2) ?? null : null);
   const own = () => interp.latest?.ac.find((q) => q.o && q.ak === 2 && !q.fa) ?? null;
   function enter(q) { leaveOthers(); const was = play.fly ?? { yaw: v.yaw, pitch: v.pitch, dist: v.dist }; play.fly = { yaw: was.yaw, pitch: was.pitch, dist: was.dist, jet: true }; play.keys.clear(); Object.assign(v, { yaw: q.h, pitch: clamp(q.p - 0.05, -0.5, 0.5), dist: 150 }); if (hud.bigMap) hud.toggleMap(); }
-  function leave() { if (!on()) return; const { yaw, pitch, dist } = play.fly; Object.assign(v, { yaw, pitch, dist }); play.fly = null; play.keys.clear(); }
+  function leave() { if (!on()) return; const q = interp.latest?.ac.find((o) => o.o && o.ak === 2 && o.fa); if (q) play.fell = q; const { yaw, pitch, dist } = play.fly; Object.assign(v, { yaw, pitch, dist }); play.fly = null; play.keys.clear(); }
   function back() { act('jetFly', { on: false }); left = performance.now(); leave(); sound.click(); }
   const ray = () => { const c = Math.cos(v.pitch); return [Math.sin(v.yaw) * c, Math.sin(v.pitch), -Math.cos(v.yaw) * c]; };
   // Snapshots name things shortly. This is what the sums in jetaim.js want

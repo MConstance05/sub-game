@@ -959,9 +959,10 @@ export class Stage {
   // Round one of your aircraft, turning with the mouse. It keeps its place beside the aircraft as that turns
   airCamera(dt, m) {
     const cam = this.camera, l = m.look; if (this.airOf !== m.i || !this.focusAir) { this.airOf = m.i; this.airYaw = m.h; this.focusAir = true; }
-    this.airYaw = wrapAngle(this.airYaw + wrapAngle(m.h - this.airYaw) * (1 - Math.exp(-dt * 2.5)));
-    const yaw = this.airYaw + l.yaw, cp = Math.cos(l.pitch), d = l.dist * 31 * m.wide;
+    if (!m.fa) this.airYaw = wrapAngle(this.airYaw + wrapAngle(m.h - this.airYaw) * (1 - Math.exp(-dt * 2.5)));
+    const yaw = this.airYaw + l.yaw, cp = Math.cos(l.pitch), d = l.dist * 31 * m.wide * (m.fa ? 1 + clamp(1 - m.y / 160, 0, 1) * 0.9 : 1), was = m.fa && (this.tmp7 ??= new THREE.Vector3()).copy(cam.position);
     cam.position.set(m.x - Math.sin(yaw) * cp * d, m.y - Math.sin(l.pitch) * d, m.z + Math.cos(yaw) * cp * d);
+    if (was && was.distanceTo(cam.position) < 900) cam.position.lerpVectors(was, cam.position, 1 - Math.exp(-dt * 3)); // it drops behind a falling one, and glides up to where it went in
     cam.position.y = Math.max(cam.position.y, this.terrain.heightAt(cam.position.x, cam.position.z) + 5, waveHeight(cam.position.x, cam.position.z, this.time) + 2.5);
     if (Math.abs(cam.fov - 58) > 0.05) { cam.fov = 58; cam.updateProjectionMatrix(); }
     cam.lookAt(m.x, m.y + 1.5, m.z); this.focusReady = false;
@@ -979,7 +980,7 @@ export class Stage {
   }
 
   chaseCamera(dt, m) {
-    if (m.look && m.y > 0) { this.chaseFrom = null; this.airCamera(dt, m); return; } this.focusAir = false;
+    if (m.look && (m.y > 0 || m.fa)) { this.chaseFrom = null; this.airCamera(dt, m); return; } this.focusAir = false;
     if (m.f === undefined || (m.k && (m.f === 0 || m.f === 5))) { this.rideCamera(dt, m); return; } // with a Tomahawk until it surfaces
     const cam = this.camera, sin = Math.sin(m.h), cos = Math.cos(m.h);
     if (this.chaseFrom?.id !== m.i || this.chaseFrom.x === undefined) {
