@@ -97,6 +97,8 @@ export async function loadWarship() {
   });
   for (const [k, l] of Object.entries(found)) fixed[k] = l.length > 1 ? mergeGeometries(l.map((x) => { for (const a of Object.keys(x.attributes)) if (!['position', 'normal', '_piece'].includes(a)) x.deleteAttribute(a); return x; })) : l[0];
   // In the model the arms that hold a radar dish come out through its front. Their front faces are brought back behind it
+  // The old guns stood on a box that is part of the deckhouse. The new gun has a foot of its own, so the box is pressed flat: it would stand through that one
+  for (const o of movers) if (/^ciws/.test(o.name)) for (const { attributes: { position: P } } of Object.values(fixed)) for (let i = 0; i < P.count; i++) { const y = P.getY(i) - o.position.y; if (y > 0.5 && y < 0.8 && Math.abs(P.getX(i) - o.position.x) < 1 && Math.abs(P.getZ(i) - o.position.z) < 1) P.setY(i, o.position.y - 0.06); }
   for (const o of movers) if (/^director_/.test(o.name)) { const P = o.geometry.attributes.position; for (let i = 0; i < 72; i++) { const most = i < 24 ? 0.12 : -0.1; if (P.getX(i) > most) P.setX(i, most); else if (i >= 24) P.setX(i, -0.4); } P.needsUpdate = true; }
   map.anisotropy = 8;
   const plain = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })), bronze = throughWater(new THREE.MeshStandardMaterial({ color: 0x9c7f50, roughness: 0.35, metalness: 0.9 }));
