@@ -102,7 +102,7 @@ export async function loadWarship() {
   const dress = (o) => { o.traverse((m) => { if (m.isMesh) m.material = /propeller/.test(o.name) ? bronze : plain; }); return o; };
   const w = measure(fixed.body), pieces = {}; for (let id = 1; id <= 16; id++) pieces[id] = { body: cutOut(fixed.body, id), steel: ['fittings', 'details'].map((n) => cutOut(fixed[n], id)).filter(Boolean) };
   const tone = (color) => { const m = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })); m.color.set(color); return m; };
-  kit = { ...fixed, map, plain, pieces, skin: skinOf(fixed.body), sheet: holeSheet(), sooty: tone(0x8f8983), black: tone(0x544c47), hatch, hatches, movers: movers.map(dress), inner: rooms(w, roof(fixed.body)), wide: between(w), bent: throughWater(new THREE.MeshStandardMaterial({ color: 0x2b2a28, roughness: 0.7, metalness: 0.4, side: THREE.DoubleSide })) };
+  kit = { ...fixed, map, plain, pieces, skin: skinOf(fixed.body), sheet: holeSheet(), sooty: tone(0x8f8983), black: tone(0x544c47), hatch, hatches, movers: movers.map(dress), inner: rooms(w, roof(fixed.body)), wide: between(w), };
 }
 
 export function createWarship() {
@@ -128,7 +128,7 @@ export function createWarship() {
   k.hatches.forEach((m, i) => lids.setMatrixAt(i, m)); lids.frustumCulled = false; g.add(lids);
   const lay = (i, a) => { m4.copy(k.hatches[i]); if (lost.has(i)) m4.scale(new THREE.Vector3(1e-4, 1e-4, 1e-4)); else m4.multiply(turn.makeRotationZ(a)); lids.setMatrixAt(i, m4); lids.instanceMatrix.needsUpdate = true; };
   breakable(g, hits, {
-    half, wide: k.wide, bentMat: k.bent,
+    half, wide: k.wide, skin: k.skin,
     // Whatever stood where the hole is now has gone
     holed(list) {
       const gone = (p) => list.some((h) => { const dx = (p.x - h.x) * 0.6, dy = p.y - h.y, dz = (p.z - h.z) * 0.85; return Math.hypot(dx, dy, dz) < h.w * 0.62; });
@@ -141,7 +141,7 @@ export function createWarship() {
       lidAt.forEach((p, i) => (p.z > cut ? lids : tail).setMatrixAt(i, none)); lids.instanceMatrix.needsUpdate = tail.instanceMatrix.needsUpdate = true; fore.add(lids); aft.add(tail);
     },
   });
-  u.wideAt = k.wide;
+  u.skin = k.skin; u.wideAt = k.wide;
   // What has been torn off, and how each part looks now. Hands every piece that has just gone to `fell`, but not those that were gone when the ship came into sight
   let torn = null, state = '';
   u.wreck = (q, fell) => {

@@ -91,7 +91,7 @@ function buildShip() {
   for (let i = 0; i < p.count; i += 36) { const c = [0, 0, 0]; for (let j = i; j < i + 36; j++) { c[0] += p.getX(j) / 36; c[1] += p.getY(j) / 36; c[2] += p.getZ(j) / 36; } for (let j = i; j < i + 36; j++) centre.set(c, j * 3); }
   boxes.setAttribute('aBox', new THREE.BufferAttribute(centre, 3));
   const plain = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.1 }));
-  ship = { hull: hull(), steel: steel.done(), cargo: boxes, inner: insides(box, rnd), screw: screw.done(), weathered, ribbed, plain, bent: throughWater(new THREE.MeshStandardMaterial({ color: 0x3a2a26, roughness: 0.6, metalness: 0.4, side: THREE.DoubleSide, flatShading: true })) };
+  ship = { hull: hull(), steel: steel.done(), cargo: boxes, inner: insides(box, rnd), screw: screw.done(), weathered, ribbed, plain };
   return ship;
 }
 // What is inside: watertight walls, decks, the inner skin and the containers stowed in the holds
@@ -123,7 +123,7 @@ export function createShip() {
   const screw = new THREE.Mesh(k.screw, k.plain); screw.position.set(0, -6, HALF_LONG - 6.4); g.add(screw);
   u.animate = (dt, speed = 1) => { screw.rotation.z += dt * 8 * speed; };
   const fix = ([x, y, z, r, kind]) => [x, kind === 0 || z > 46 ? y : Math.min(y, DECK + 1.5), z, r, kind];
-  breakable(g, hits, { half, wide, bentMat: k.bent, fix, moved: (aft) => aft.add(screw) });
+  breakable(g, hits, { half, wide, fix, moved: (aft) => aft.add(screw) });
   u.dispose = () => { for (const m of made) m.dispose(); u.unbend(); };
   return g;
 }

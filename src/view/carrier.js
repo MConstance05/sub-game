@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { throughWater } from './seabed.js';
 import { shared } from './water.js';
 import { shipMaterial, damageUniforms, breakable } from './shipdamage.js';
+import { wreckGeo, wreckMat, litter, WAYS } from './deckwreck.js';
 import { skinOf, holeSheet, createHoles } from './shipholes.js';
 import { glows, evening } from './glow.js';
 import { createLamps, lampDark, tipsOf, tipLamps, HELI_TIPS } from './lamps.js';
@@ -21,7 +22,7 @@ import { airPaint } from './airmodels.js';
 import { DECK, HANGAR, STAND, PARKED, PARTS, PIECES, ELEVATORS, ISLAND } from '../sim/carrierplan.js';
 
 const BOW = -166, DZ = 3, NZ = 113, LOW = -12.4, DY = 1.5, NY = 22; // where the width of the hull is measured
-const FIXED = ['body', 'deck', 'fittings', 'details', 'crew', 'glass', 'lamps', 'hangar', 'stumps'], NAMES = PARTS.map((p) => p[0]);
+const FIXED = ['body', 'deck', 'fittings', 'details', 'glass', 'lamps', 'hangar', 'stumps'], NAMES = PARTS.map((p) => p[0]);
 const TORN = Object.fromEntries(PIECES.map(([id, , , , , part]) => [id, part])), STILL = [1, 2, 10]; // the pieces that are marked in what stands still. The others are parts that move
 const WEAPONS = ['ciws1', 'ciws2', 'ciws3', 'ram1', 'ram2', 'essm1', 'essm2'], NEAR = 900, CLOSE = 420;
 export const HULL = { stem: 156.5, long: 317, draught: 11.9, flare: 0.62, half: (s) => (s < 116 ? 20.4 * (1 - (1 - Math.max(0, s) / 116) ** 1.85) : 20.4 * (1 - 0.37 * Math.min(1, Math.max(0, (s - 212.5) / 104)) ** 1.9)) }; // its waterline, for the sea round it (carriersea.js)
@@ -74,7 +75,7 @@ function cutOut(geo, id) {
 }
 // Lamps, and the hangar with its own light: they shine in the colour they have. `power`: how well each part of the ship is fed (shiplight.js)
 function lit(mat, strength, power, key) {
-  const was = mat.onBeforeCompile; mat.onBeforeCompile = (s, r) => { was(s, r); s.uniforms.uPower = power; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uPower;' + ZONE_GLSL.replace('zoned', 'fed')).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += vColor.rgb * fed(uPower, vShip.z) * ${strength.toFixed(2)};`); };
+  const was = mat.onBeforeCompile; mat.onBeforeCompile = (s, r) => { was(s, r); s.uniforms.uPower = power; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uPower;' + ZONE_GLSL.replace('zoned', 'fed')).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += vColor.rgb * fed(uPower, vShip.z) * (1.0 - 0.94 * dDark) * ${strength.toFixed(2)};`); };
   mat.customProgramCacheKey = () => 'lit-' + key; return mat;
 }
 // Windows with someone behind them: after dark the light inside shows, brighter towards the ceiling, and some rooms are dark. By day it is lost
@@ -97,7 +98,6 @@ export async function loadCarrier() {
   const bare = (g) => { const n = new THREE.BufferGeometry(); n.setAttribute('position', g.attributes.position); n.setAttribute('_piece', g.attributes._piece ?? new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); n.setIndex(g.index); return n; }; k.skin = skinOf(mergeGeometries([bare(got.body), bare(got.deck)]));
   k.pieces = Object.fromEntries(STILL.map((id) => [id, ['fittings', 'details', 'glass', 'lamps'].map((n) => cutOut(got[n], id)).filter(Boolean)]));
   k.burnt = throughWater(new THREE.MeshStandardMaterial({ color: 0x1d1b19, roughness: 0.95 })); // aircraft that have burnt out
-  k.bent = throughWater(new THREE.MeshStandardMaterial({ color: 0x2b2a28, roughness: 0.7, metalness: 0.4, side: THREE.DoubleSide }));
   const skin = { jet: throughWater(new THREE.MeshStandardMaterial({ map: jetPaint(), vertexColors: true, roughness: 0.6 })), heli: throughWater(new THREE.MeshStandardMaterial({ map: airPaint('helicopter'), vertexColors: true, roughness: 0.6 })) };
   k.air = Object.fromEntries(['jet', 'heli'].map((n) => [n, Object.fromEntries(['near', 'far'].map((d) => { const l = []; f.air.getObjectByName(`${n}_${d}`).traverse((m) => m.isMesh && l.push([m.geometry, m.material.name === 'skin' ? skin[n] : k.plain])); return [d, l]; }))]));
   k.under = Object.fromEntries(['jet', 'heli'].map((n) => [n, patchOf(k.air[n].near.map(([geo]) => geo), 26, 0.05 - STAND[n])])); for (const [n, o] of Object.entries(parts)) if (/^(cart_|fire_|forklift|crane)/.test(n)) o.add(patchUnder(o));
@@ -118,8 +118,8 @@ export function createCarrier() {
       stump: shipMaterial(steel, 'steel', { ...own, uStump: { value: 1 } }), hole: shipMaterial({ map: k.sheet, vertexColors: true, roughness: 0.7, ...both, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 'steel', own),
     };
     const mesh = (geo, m) => { const x = new THREE.Mesh(geo, m); o.add(x); return x; }; mesh(k.body, mats.hull); mesh(k.deck, mats.deck); mesh(k.fittings, mats.steel);
-    const inner = mesh(k.inner, mats.inner), stumps = mesh(k.stumps, mats.stump), marks = mesh(holes.geo, mats.hole), small = [mesh(k.details, mats.steel), mesh(k.glass, mats.glass), mesh(k.lamps, mats.lamps)], crew = mesh(k.crew, mats.steel), panes = mesh(k.glass, mats.panes); mesh(k.hangar, mats.hangar); inner.visible = stumps.visible = marks.visible = false;
-    o.userData = { own, inner, stumps, marks, small, crew, panes }; made.push(...Object.values(mats)); return o;
+    const inner = mesh(k.inner, mats.inner), stumps = mesh(k.stumps, mats.stump), marks = mesh(holes.geo, mats.hole), small = [mesh(k.details, mats.steel), mesh(k.glass, mats.glass), mesh(k.lamps, mats.lamps)], panes = mesh(k.glass, mats.panes); mesh(k.hangar, mats.hangar); inner.visible = stumps.visible = marks.visible = false;
+    o.userData = { own, inner, stumps, marks, small, panes }; made.push(...Object.values(mats)); return o;
   };
   // Moving parts keep the way they stand in the model, and turn from there
   const part = {}, set = (name, axis, a) => { const o = part[name]; o.quaternion.copy(o.userData.base).multiply(q4.setFromAxisAngle(axis, a)); };
@@ -131,27 +131,32 @@ export function createCarrier() {
   for (const kind of ['jet', 'heli']) for (const how of ['near', 'far', 'under']) for (const [geo, mat] of how === 'under' ? [[k.under[kind].geo, k.under[kind].mat]] : k.air[kind][how]) {
     const own = PARKED.map((p, i) => [p, i]).filter(([p]) => p.kind === kind), m = new THREE.InstancedMesh(geo, mat, own.length); m.frustumCulled = false; m.userData = { own, how }; if (how === 'under') m.renderOrder = 0.5; own.forEach((_, n) => { m.setMatrixAt(n, NONE); m.setColorAt(n, new THREE.Color(1, 1, 1)); }); herd.push(m); g.add(m);
   }
+  const burnt = new Map(), rubble = []; // what is left of those that have burnt, and what lies about where something has
   const air = createLamps(k.airLamps, true), stood = PARKED.flatMap((p, i) => tipLamps(k.tips[p.kind]).map(() => i)); g.add(air);
   let tail = null, cutAt = 999; const dress = () => { // who is there, who is burnt, and on which half of a broken ship
-    for (const m of [...herd, ...(tail ?? [])]) { m.userData.own.forEach(([p, i], n) => { const s = state?.[i] ?? '1', here = s !== '-' && (p.z > cutAt) === !!m.userData.aft; m.setMatrixAt(n, here ? m4.makeRotationY(-p.h).setPosition(p.x, DECK + STAND[p.kind] - (s === '0' && m.userData.how !== 'under' ? 0.25 : 0), p.z) : NONE); m.setColorAt(n, s === '0' ? BURNT : SOUND); }); m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; }
-    air.userData.keep((_, n) => (state?.[stood[n]] ?? '1') === '1'); air.userData.power({ x: 1, y: 1, z: 1, w: 1 }, [0, 0, 0]);
+    for (const m of [...herd, ...(tail ?? [])]) { m.userData.own.forEach(([p, i], n) => { const s = state?.[i] ?? '1', here = (m.userData.how === 'under' ? s !== '-' : s === '1') && !u.taken?.has(i) && (p.z > cutAt) === !!m.userData.aft; m.setMatrixAt(n, here ? m4.makeRotationY(-p.h).setPosition(p.x, DECK + STAND[p.kind], p.z) : NONE); m.setColorAt(n, SOUND); }); m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; }
+    PARKED.forEach((p, i) => { let o = burnt.get(i); if (state?.[i] !== '0' || u.taken?.has(i)) { if (o) o.visible = false; return; } if (!o) { o = new THREE.Mesh(wreckGeo(p.kind, i % WAYS, k.air[p.kind].near.map(([g]) => g), STAND[p.kind]), wreckMat()); o.position.set(p.x, DECK + STAND[p.kind], p.z); o.rotation.y = -p.h; burnt.set(i, o); } o.visible = true; (p.z > cutAt ? u.partAt(p.z) : u.fore).add(o); });
+    air.userData.keep((_, n) => (state?.[stood[n]] ?? '1') === '1' && !u.taken?.has(stood[n])); air.userData.power({ x: 1, y: 1, z: 1, w: 1 }, [0, 0, 0]);
   };
   dress();
   breakable(g, hits, {
-    half, wide: k.wide, bentMat: k.bent,
+    half, wide: k.wide, skin: k.skin,
     holed(list) { for (const n of [...WEAPONS, 'jbd1', 'jbd2', 'jbd3', 'jbd4', ...loose]) { const o = part[n], p = o.userData.home; if (list.some((h) => Math.hypot((p.x - h.x) * 0.55, p.y - h.y, (p.z - h.z) * 0.85) < h.w * 0.6)) { o.visible = false; o.userData.gone = true; } } }, // whatever stood where the hole is now has gone
-    moved(aft, cut) { cutAt = cut; for (const o of Object.values(part)) (o.userData.home.z > cut ? aft : u.fore).add(o); tail = herd.map((m) => { const c = new THREE.InstancedMesh(m.geometry, m.material, m.count); c.frustumCulled = false; c.userData = { ...m.userData, aft: true }; c.renderOrder = m.renderOrder; c.setColorAt(0, SOUND); aft.add(c); u.fore.add(m); return c; }); dress(); },
+    moved(aft, cut) { cutAt = cut; u.aft = aft; lain = '-'; for (const o of Object.values(part)) (o.userData.home.z > cut ? aft : u.fore).add(o); tail = herd.map((m) => { const c = new THREE.InstancedMesh(m.geometry, m.material, m.count); c.frustumCulled = false; c.userData = { ...m.userData, aft: true }; c.renderOrder = m.renderOrder; c.setColorAt(0, SOUND); aft.add(c); u.fore.add(m); return c; }); dress(); },
   });
+  // Those that never fly, handed over to deckslide.js when the ship goes down: from then on they are not drawn here
+  u.hand = () => { u.taken = new Set(); const out = []; PARKED.forEach((p, i) => { const s = state?.[i] ?? '-'; if (s === '-') return; u.taken.add(i); const o = new THREE.Group(); if (s === '0') o.add(new THREE.Mesh(wreckGeo(p.kind, i % WAYS, k.air[p.kind].near.map(([g]) => g), STAND[p.kind]), wreckMat())); else for (const [geo, mat] of k.air[p.kind].near) o.add(new THREE.Mesh(geo, mat)); out.push([p, o]); }); dress(); return out; };
   // A burnt aircraft by itself, to go over the side
-  u.husk = (kind) => { const o = new THREE.Group(); for (const [geo] of k.air[kind].near) o.add(new THREE.Mesh(geo, k.burnt)); return o; };
-  u.wideAt = k.wide; u.hull = HULL; u.hinge = { 1: { at: [24.9, 42.9, 90], over: 1.55, slow: 0.42 } };
+  u.husk = (kind) => { const o = new THREE.Group(); o.add(new THREE.Mesh(wreckGeo(kind, Math.floor(Math.random() * WAYS), k.air[kind].near.map(([g]) => g), STAND[kind]), wreckMat())); return o; };
+  u.skin = k.skin; u.wideAt = k.wide; u.hull = HULL; u.hinge = { 1: { at: [24.9, 42.9, 90], over: 1.55, slow: 0.42 } };
   u.past = (x, y, z) => { // where smoke and fire come out of a fire inside the island
     if (y < DECK + 0.5 || y > 36 || x < ISLAND.x[0] || x > ISLAND.x[1] || z < ISLAND.z[0] || z > ISLAND.z[1]) return null; const gaps = [x - ISLAND.x[0], ISLAND.x[1] - x, z - ISLAND.z[0], ISLAND.z[1] - z], i = gaps.indexOf(Math.min(...gaps));
     return i < 2 ? [ISLAND.x[i] + (i ? 0.4 : -0.4), y, z] : [x, y, ISLAND.z[i - 2] + (i === 3 ? 0.4 : -0.4)];
   };
   // What has been torn off, and how each part looks now. Hands every piece that has just gone to `fell`, but not those that were gone when the ship came into sight
-  let torn = null, looks = '';
+  let torn = null, looks = '', lain = '';
   u.wreck = (q, fell) => {
+    const lying = (q.fs ?? []).filter((f) => Math.abs(f[1] - DECK - 0.5) < 1.6 && f[4] >= 0.4), mark = lying.map((f) => f[0] + ',' + f[2]).join(); if (mark !== lain) { lain = mark; while (rubble.length < lying.length) rubble.push(new THREE.Mesh(litter(), wreckMat())); rubble.forEach((o, i) => { const f = lying[i]; o.visible = !!f; if (!f) return; o.position.set(f[0], DECK, f[2]); o.rotation.y = f[0] * 3 + f[2]; u.partAt(f[2]).add(o); }); }
     holes.show(q); const now = q.tn ?? 0, fresh = torn === null ? 0 : now & ~torn, first = torn === null; torn = now;
     if (fresh || (first && now)) for (const [id, name] of Object.entries(TORN)) if ((now >> id) & 1) {
       const still = STILL.includes(+id), o = still ? null : part[name], was = !o || !o.userData.gone; if (still) hits.uGone.value[id] = 1; else { o.visible = false; o.userData.gone = true; } if (+id === 1) for (const n of Object.keys(part)) if (ALOFT.test(n)) { part[n].visible = false; part[n].userData.gone = true; }
@@ -169,7 +174,7 @@ export function createCarrier() {
     const near = far < NEAR, c = q.cvn, spin = (part.screw1.userData.a += dt * (q.v ?? 0) * 0.55);
     for (let i = 1; i <= 4; i++) { set('screw' + i, ON, i % 2 ? spin : -spin); part['screw' + i].visible = near; } for (const n of ['rudder1', 'rudder2']) set(n, UP, (q.ru ?? 0) * 0.6);
     for (const n of Object.keys(part)) if (/^radar_/.test(n) && !part[n].userData.dead && !q.lo) set(n, UP, (part[n].userData.a += dt * (n === 'radar_3' ? 1.1 : 2.4)));
-    for (const n of WEAPONS) { const o = part[n].userData; if (o.want !== undefined && !o.dead) { const d = Math.atan2(Math.sin(o.want - o.a), Math.cos(o.want - o.a)); o.a += Math.sign(d) * Math.min(Math.abs(d), dt * (n[0] === 'c' ? 5 : 2.2)); set(n, UP, o.a); } }
+    for (const n of WEAPONS) { const o = part[n].userData; if (o.want !== undefined && !o.dead) { const d = Math.atan2(Math.sin(o.want - o.a), Math.cos(o.want - o.a)); o.a += Math.sign(d) * Math.min(Math.abs(d), dt * (n[0] === 'c' ? 5 : 2.2)); set(n, UP, o.a); const gun = part[n].getObjectByName(n + '_gun'), k = dt * (n[0] === 'c' ? 2.5 : 1.2); if (gun) gun.rotation.z += Math.min(k, Math.max(-k, (o.up ?? 0) - gun.rotation.z)); } }
     if (c) {
       ELEVATORS.forEach((e, i) => { part[e.name].position.y = DECK + (HANGAR - DECK) * c.el[i]; });
       c.jb.forEach((on, i) => { const o = part[`jbd${i + 1}`]; if (o.userData.dead) return; const was = o.userData.a; o.userData.a = reach(was, on ? 0.92 : 0, dt, 2); if (Math.abs(was - o.userData.a) > 1e-5 || !o.userData.laid) { o.userData.laid = true; set(o.name, OVER, -o.userData.a); } });
@@ -177,15 +182,15 @@ export function createCarrier() {
     }
     for (const n of ['wire1', 'wire2', 'wire3', 'shuttle1', 'shuttle2', 'shuttle3', 'shuttle4', ...loose]) if (!part[n].userData.gone) part[n].visible = near;
     for (const m of [...herd, ...(tail ?? [])]) m.visible = m.userData.how === 'under' ? far < 1200 : far < 4200 && (m.userData.how === 'near') === far < CLOSE;
-    const people = near && far < 700 && !q.lo && !(q.ht?.length > 1); for (const o of [u.fore, tail?.[0]?.parent]) if (o?.userData.small) { for (const m of o.userData.small) m.visible = near; o.userData.crew.visible = people; o.userData.panes.visible = near && evening(); o.userData.stumps.visible = !!q.tn; o.userData.marks.visible = near && !!(q.bh || q.ht); }
+    for (const o of [u.fore, tail?.[0]?.parent]) if (o?.userData.small) { for (const m of o.userData.small) m.visible = near; o.userData.panes.visible = near && evening(); o.userData.stumps.visible = !!q.tn; o.userData.marks.visible = near && !!(q.bh || q.ht); }
     shining.update(g, q, dt, far, camera ?? g.position); if (!tail && !q.lo) wantShade(g, hits.uGone, far); air.visible = far < 1800 && !tail && !q.lo;
   };
   // Turns a weapon towards something, and says where it fires from
   const v = new THREE.Vector3(); u.aim = (name, to) => {
-    const o = part[name]; g.updateMatrixWorld(true); const l = o.parent.worldToLocal(v.copy(to)).sub(o.position), e = o.userData; e.front ??= Math.atan2(-ON.clone().applyQuaternion(e.base).z, ON.clone().applyQuaternion(e.base).x); e.want = Math.atan2(-l.z, l.x) - e.front; // its muzzle is along its own x
+    const o = part[name]; g.updateMatrixWorld(true); const l = o.parent.worldToLocal(v.copy(to)).sub(o.position), e = o.userData; e.front ??= Math.atan2(-ON.clone().applyQuaternion(e.base).z, ON.clone().applyQuaternion(e.base).x); e.want = Math.atan2(-l.z, l.x) - e.front; e.up = Math.min(name[0] === 'c' ? 1.3 : 0.8, Math.max(-0.2, Math.atan2(l.y - 1.9, Math.hypot(l.x, l.z)))); // its muzzle is along its own x
     return o.getObjectByName(name + '_muzzle').getWorldPosition(new THREE.Vector3());
   };
   u.part = part; u.dispose = () => { shining.dispose(); lights.userData.dispose(); air.userData.dispose(); holes.dispose(); for (const m of made) m.dispose(); u.unbend(); for (const m of [...herd, ...(tail ?? [])]) m.dispose(); };
   return g;
 }
-const SOUND = new THREE.Color(1, 1, 1), BURNT = new THREE.Color(0.1, 0.09, 0.085);
+const SOUND = new THREE.Color(1, 1, 1);

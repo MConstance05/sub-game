@@ -13,7 +13,7 @@ export function skinOf(geo) {
   return slabs;
 }
 // Where a line from `o` along `d` first meets the skin, no further than `far`. `gone`: which pieces are no longer there
-function meets(slabs, o, d, far, gone) {
+export function meets(slabs, o, d, far, gone) {
   let best = far, hit = null; const z = [o[2], o[2] + d[2] * far].sort((a, b) => a - b), done = new Set();
   for (let s = Math.floor(z[0] / SLAB); s <= Math.floor(z[1] / SLAB); s++) for (const t of slabs.get(s) ?? []) {
     if (done.has(t) || (gone >> t.id) & 1 && t.id) continue; done.add(t);
