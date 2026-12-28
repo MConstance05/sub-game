@@ -176,7 +176,7 @@ export const CARRIER = {
 };
 // How the computer commands a carrier, its aircraft (carriercaptain.js) and its escorts (escort.js). Metres and seconds
 // Its aircraft don't come back once they are lost, so they stand more than a submarine's. dodge: how often a helicopter's flares draw a missile off; tough: how much of a missile hit a jet takes
-export const WINGCRAFT = { dodge: 0.7, tough: 0.7 };
+export const WINGCRAFT = { dodge: 0.7, tough: 0.85 };
 export const COMMAND = {
   torpedo: 1100, near: 1700, convoy: 13, limp: 10, zig: [38, 0.3], // it runs from a torpedo this near, and opens the distance to a submarine this near, no faster than its escorts can follow and with a bend this wide every so often. limp: its best speed while it is flooding
   forget: 150, solved: 0.6, radar: 3000, stealth: 1500, sees: { jet: 900, heli: 500, ship: 800 }, // how long it remembers where a submarine was; how far off its radar finds aircraft and jets; how much of the sea each of them looks over
