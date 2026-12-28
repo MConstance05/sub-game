@@ -131,16 +131,18 @@ export function createCarrier() {
   const burnt = new Map(), rubble = []; // what is left of those that have burnt, and what lies about where something has
   const air = createLamps(k.airLamps, true), stood = PARKED.flatMap((p, i) => tipLamps(k.tips[p.kind]).map(() => i)); g.add(air);
   let tail = null, cutAt = 999; const dress = () => { // who is there, who is burnt, and on which half of a broken ship
-    for (const m of [...herd, ...(tail ?? [])]) { m.userData.own.forEach(([p, i], n) => { const s = state?.[i] ?? '1', here = s === '1' && (p.z > cutAt) === !!m.userData.aft; m.setMatrixAt(n, here ? m4.makeRotationY(-p.h).setPosition(p.x, DECK + STAND[p.kind], p.z) : NONE); m.setColorAt(n, SOUND); }); m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; }
-    PARKED.forEach((p, i) => { let o = burnt.get(i); if (state?.[i] !== '0') { if (o) o.visible = false; return; } if (!o) { o = new THREE.Mesh(wreckGeo(p.kind, i % WAYS, k.air[p.kind].near.map(([g]) => g), STAND[p.kind]), wreckMat()); o.position.set(p.x, DECK + STAND[p.kind], p.z); o.rotation.y = -p.h; burnt.set(i, o); } o.visible = true; (p.z > cutAt ? u.partAt(p.z) : u.fore).add(o); });
-    air.userData.keep((_, n) => (state?.[stood[n]] ?? '1') === '1'); air.userData.power({ x: 1, y: 1, z: 1, w: 1 }, [0, 0, 0]);
+    for (const m of [...herd, ...(tail ?? [])]) { m.userData.own.forEach(([p, i], n) => { const s = state?.[i] ?? '1', here = s === '1' && !u.taken?.has(i) && (p.z > cutAt) === !!m.userData.aft; m.setMatrixAt(n, here ? m4.makeRotationY(-p.h).setPosition(p.x, DECK + STAND[p.kind], p.z) : NONE); m.setColorAt(n, SOUND); }); m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; }
+    PARKED.forEach((p, i) => { let o = burnt.get(i); if (state?.[i] !== '0' || u.taken?.has(i)) { if (o) o.visible = false; return; } if (!o) { o = new THREE.Mesh(wreckGeo(p.kind, i % WAYS, k.air[p.kind].near.map(([g]) => g), STAND[p.kind]), wreckMat()); o.position.set(p.x, DECK + STAND[p.kind], p.z); o.rotation.y = -p.h; burnt.set(i, o); } o.visible = true; (p.z > cutAt ? u.partAt(p.z) : u.fore).add(o); });
+    air.userData.keep((_, n) => (state?.[stood[n]] ?? '1') === '1' && !u.taken?.has(stood[n])); air.userData.power({ x: 1, y: 1, z: 1, w: 1 }, [0, 0, 0]);
   };
   dress();
   breakable(g, hits, {
     half, wide: k.wide, skin: k.skin,
     holed(list) { for (const n of [...WEAPONS, 'jbd1', 'jbd2', 'jbd3', 'jbd4', ...loose]) { const o = part[n], p = o.userData.home; if (list.some((h) => Math.hypot((p.x - h.x) * 0.55, p.y - h.y, (p.z - h.z) * 0.85) < h.w * 0.6)) { o.visible = false; o.userData.gone = true; } } }, // whatever stood where the hole is now has gone
-    moved(aft, cut) { cutAt = cut; lain = '-'; for (const o of Object.values(part)) (o.userData.home.z > cut ? aft : u.fore).add(o); tail = herd.map((m) => { const c = new THREE.InstancedMesh(m.geometry, m.material, m.count); c.frustumCulled = false; c.userData = { ...m.userData, aft: true }; c.setColorAt(0, SOUND); aft.add(c); u.fore.add(m); return c; }); dress(); },
+    moved(aft, cut) { cutAt = cut; u.aft = aft; lain = '-'; for (const o of Object.values(part)) (o.userData.home.z > cut ? aft : u.fore).add(o); tail = herd.map((m) => { const c = new THREE.InstancedMesh(m.geometry, m.material, m.count); c.frustumCulled = false; c.userData = { ...m.userData, aft: true }; c.setColorAt(0, SOUND); aft.add(c); u.fore.add(m); return c; }); dress(); },
   });
+  // Those that never fly, handed over to deckslide.js when the ship goes down: from then on they are not drawn here
+  u.hand = () => { u.taken = new Set(); const out = []; PARKED.forEach((p, i) => { const s = state?.[i] ?? '-'; if (s === '-') return; u.taken.add(i); const o = new THREE.Group(); if (s === '0') o.add(new THREE.Mesh(wreckGeo(p.kind, i % WAYS, k.air[p.kind].near.map(([g]) => g), STAND[p.kind]), wreckMat())); else for (const [geo, mat] of k.air[p.kind].near) o.add(new THREE.Mesh(geo, mat)); out.push([p, o]); }); dress(); return out; };
   // A burnt aircraft by itself, to go over the side
   u.husk = (kind) => { const o = new THREE.Group(); o.add(new THREE.Mesh(wreckGeo(kind, Math.floor(Math.random() * WAYS), k.air[kind].near.map(([g]) => g), STAND[kind]), wreckMat())); return o; };
   u.skin = k.skin; u.wideAt = k.wide; u.hull = HULL; u.hinge = { 1: { at: [24.9, 42.9, 90], over: 1.55, slow: 0.42 } };
@@ -169,7 +171,7 @@ export function createCarrier() {
     const near = far < NEAR, c = q.cvn, spin = (part.screw1.userData.a += dt * (q.v ?? 0) * 0.55);
     for (let i = 1; i <= 4; i++) { set('screw' + i, ON, i % 2 ? spin : -spin); part['screw' + i].visible = near; } for (const n of ['rudder1', 'rudder2']) set(n, UP, (q.ru ?? 0) * 0.6);
     for (const n of Object.keys(part)) if (/^radar_/.test(n) && !part[n].userData.dead && !q.lo) set(n, UP, (part[n].userData.a += dt * (n === 'radar_3' ? 1.1 : 2.4)));
-    for (const n of WEAPONS) { const o = part[n].userData; if (o.want !== undefined && !o.dead) { const d = Math.atan2(Math.sin(o.want - o.a), Math.cos(o.want - o.a)); o.a += Math.sign(d) * Math.min(Math.abs(d), dt * (n[0] === 'c' ? 5 : 2.2)); set(n, UP, o.a); } }
+    for (const n of WEAPONS) { const o = part[n].userData; if (o.want !== undefined && !o.dead) { const d = Math.atan2(Math.sin(o.want - o.a), Math.cos(o.want - o.a)); o.a += Math.sign(d) * Math.min(Math.abs(d), dt * (n[0] === 'c' ? 5 : 2.2)); set(n, UP, o.a); const gun = part[n].getObjectByName(n + '_gun'), k = dt * (n[0] === 'c' ? 2.5 : 1.2); if (gun) gun.rotation.z += Math.min(k, Math.max(-k, (o.up ?? 0) - gun.rotation.z)); } }
     if (c) {
       ELEVATORS.forEach((e, i) => { part[e.name].position.y = DECK + (HANGAR - DECK) * c.el[i]; });
       c.jb.forEach((on, i) => { const o = part[`jbd${i + 1}`]; if (o.userData.dead) return; const was = o.userData.a; o.userData.a = reach(was, on ? 0.92 : 0, dt, 2); if (Math.abs(was - o.userData.a) > 1e-5 || !o.userData.laid) { o.userData.laid = true; set(o.name, OVER, -o.userData.a); } });
@@ -182,7 +184,7 @@ export function createCarrier() {
   };
   // Turns a weapon towards something, and says where it fires from
   const v = new THREE.Vector3(); u.aim = (name, to) => {
-    const o = part[name]; g.updateMatrixWorld(true); const l = o.parent.worldToLocal(v.copy(to)).sub(o.position), e = o.userData; e.front ??= Math.atan2(-ON.clone().applyQuaternion(e.base).z, ON.clone().applyQuaternion(e.base).x); e.want = Math.atan2(-l.z, l.x) - e.front; // its muzzle is along its own x
+    const o = part[name]; g.updateMatrixWorld(true); const l = o.parent.worldToLocal(v.copy(to)).sub(o.position), e = o.userData; e.front ??= Math.atan2(-ON.clone().applyQuaternion(e.base).z, ON.clone().applyQuaternion(e.base).x); e.want = Math.atan2(-l.z, l.x) - e.front; e.up = Math.min(name[0] === 'c' ? 1.3 : 0.8, Math.max(-0.2, Math.atan2(l.y - 1.9, Math.hypot(l.x, l.z)))); // its muzzle is along its own x
     return o.getObjectByName(name + '_muzzle').getWorldPosition(new THREE.Vector3());
   };
   u.part = part; u.dispose = () => { shining.dispose(); lights.userData.dispose(); air.userData.dispose(); holes.dispose(); for (const m of made) m.dispose(); u.unbend(); for (const m of [...herd, ...(tail ?? [])]) m.dispose(); };

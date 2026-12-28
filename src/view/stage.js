@@ -30,8 +30,9 @@ import { loadAirModels } from './airmodels.js';
 import { loadJets, drawJet, drawJetShot, drawJetBomb, jetHit, jetMach } from './jets.js';
 import { createCarrier, loadCarrier } from './carrier.js';
 import { deckStart, drawDecks, onShip } from './deckops.js';
+import { watchSkies } from './gunwatch.js';
 import { loadCarrierFiles } from './carriermodel.js';
-import { PARTS as CARRIERPARTS, DECK } from '../sim/carrierplan.js';
+import { PARTS as CARRIERPARTS, DECK, onDeck } from '../sim/carrierplan.js';
 import { createWarship, loadWarship, warshipReady } from './warship.js';
 import { createShipDebris } from './shipdebris.js';
 import { createCarrierFx } from './carrierfx.js';
@@ -105,7 +106,7 @@ export class Stage {
     await step(0.85, 'Mixing the bubbles');
     this.effects = createEffects(this.scene, terrain); this.deepNuke = createDeepNukes(this.scene, this.effects, terrain); this.torches = createFlares(this.scene, this.effects); this.orbital = createOrbital(this); this.tracers = createTracers(this.scene, this.effects);
     this.breakup = createBreakup(this); this.wakes = createWakes(this.scene);
-    this.shocks = createShocks(this.scene); this.plumes = createPlumes(this.scene); this.heat = createHeat(this.scene); this.fireballs = createFireballs(this.scene, this.effects, this.plumes, this.heat); this.blaze = await createBlaze(this.scene); this.blaze.onEmber = (x, y, z, vx, vy, vz) => this.effects.emit('fire', x, y, z, vx, vy, vz, 0.07 + Math.random() * 0.09, 0.7 + Math.random() * 1.1, 0.2, 1);
+    this.shocks = createShocks(this.scene); this.plumes = createPlumes(this.scene); this.heat = createHeat(this.scene); this.fireballs = createFireballs(this.scene, this.effects, this.plumes, this.heat); this.fireballs.floor = (x, y, z) => { const v = (this.tmp13 ??= new THREE.Vector3()); return (this.carriers ?? []).some(({ o }) => { o.worldToLocal(v.set(x, y, z)); return v.y > DECK - 2 && v.y < 50 && onDeck(v.x, v.z); }) ? DECK : 0; }; this.blaze = await createBlaze(this.scene); this.blaze.onEmber = (x, y, z, vx, vy, vz) => this.effects.emit('fire', x, y, z, vx, vy, vz, 0.07 + Math.random() * 0.09, 0.7 + Math.random() * 1.1, 0.2, 1);
 
     this.waterline = createWaterline(this.renderer); this.closing = createClosing(this.effects);
 
@@ -860,7 +861,7 @@ export class Stage {
     for (const [k, o] of this.objects) if (!seen.has(k)) { this.objects.delete(k); if (o.userData.out > 0.15) this.adrift.push({ o, left: 14 }); else this.discard(o); }
     this.adrift = this.adrift.filter((a) => { if ((a.left -= dt) <= 0) this.discard(a.o); else a.o.userData.follow(null, null, a.o.userData.out, 0, dt, this.floorAt); return a.left > 0; });
 
-    this.drift(dt); this.float(dt); this.drawFire(dt, state && [...state.ml, ...(state.hf ?? []), ...(state.ac ?? []).filter((q) => q.ak === 2), ...(state.jm ?? []), ...(state.jb ?? [])]);
+    this.drift(dt); this.float(dt); watchSkies(this, state, state ? [...state.ml, ...(state.hf ?? []), ...(state.jm ?? []), ...(state.jb ?? [])] : [], dt); this.drawFire(dt, state && [...state.ml, ...(state.hf ?? []), ...(state.ac ?? []).filter((q) => q.ak === 2), ...(state.jm ?? []), ...(state.jb ?? [])]);
     this.breakup.update(dt);
     for (const w of [...this.wrecks]) if (w.crush) this.crushStep(w, dt);
     this.wrecks = this.wrecks.filter((w) => {

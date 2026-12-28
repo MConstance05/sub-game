@@ -8,13 +8,13 @@ import { glows } from './glow.js';
 const MANY = 12, rand = (a, b) => a + Math.random() * (b - a), box = new THREE.BoxGeometry(2, 2, 2);
 const shaders = {
   vertexShader: /* glsl */ `
-    uniform vec3 uBox, uAt; uniform float uUnder; varying vec3 vP; varying float vD, vM; ${SEEN}
+    uniform vec3 uBox, uAt; uniform float uUnder, uFloor; varying vec3 vP; varying float vD, vM; ${SEEN}
     void main() {
       vP = position * uBox; vec4 mv = viewMatrix * vec4(uAt + vP, 1.0), mid = viewMatrix * vec4(uAt, 1.0); vD = max(1.0, -mid.z); vM = uUnder > 0.5 ? seen(uAt) : 1.0; gl_Position = projectionMatrix * mv;
-      vec4 c = projectionMatrix * vec4(0.0, 0.0, min(mid.z + uBox.x * 0.5, -0.3), 1.0); gl_Position.z = c.z / c.w * gl_Position.w; // as deep as its middle, so that the sea and the hills do not cut its far side off
+      vec4 c = projectionMatrix * vec4(0.0, 0.0, min(mid.z + uBox.x * (uFloor > 0.0 ? 0.95 : 0.5), -0.3), 1.0); gl_Position.z = c.z / c.w * gl_Position.w; // as deep as its middle, so that the sea and the hills do not cut its far side off; as deep as its near side on a flight deck, which would cut it along a straight line
     }`,
   fragmentShader: /* glsl */ `
-    uniform vec3 uBox, uAt, uSun, uAir, uFog, uDusk; uniform vec4 uAge, uLook; uniform float uFogDensity; uniform sampler2D uNoise; varying vec3 vP; varying float vD, vM; // uAge: seconds, share of its life, its own number, heat. uLook: how dark (1 to 2: grey to black, from 1.6 fire shows in patches between the smoke, and above 2 it never turns pale: burning fuel), how torn, how thick, 1 when it stands on the ground, 2 a column of water
+    uniform vec3 uBox, uAt, uSun, uAir, uFog, uDusk; uniform vec4 uAge, uLook; uniform float uFogDensity, uFloor; uniform sampler2D uNoise; varying vec3 vP; varying float vD, vM; // uAge: seconds, share of its life, its own number, heat. uLook: how dark (1 to 2: grey to black, from 1.6 fire shows in patches between the smoke, and above 2 it never turns pale: burning fuel), how torn, how thick, 1 when it stands on the ground, 2 a column of water
     const mat3 TURN = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6); // so that the layers of the noise lie along no direction in particular
     float gSharp; // set once for each pixel. The noise is read in a loop that skips steps, where the graphics card cannot work out for itself how sharp to read it, and gets it wrong in blocks
     float puffs(vec3 p, float s) { float l = gSharp + log2(s), z = p.z * 5.0, i = floor(z), f = z - i; f = f * f * (3.0 - 2.0 * f); return mix(textureLod(uNoise, p.xy + i * vec2(0.37, 0.61), l).r, textureLod(uNoise, p.xy + (i + 1.0) * vec2(0.37, 0.61), l).r, f); }
@@ -32,8 +32,8 @@ const shaders = {
       float t = t0 + dt * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + uAge.x * 9.0) * 43758.5453), left = 1.0; vec3 c = vec3(0.0);
       float pale = uLook.x > 1.0 && uLook.x < 2.0 ? smoothstep(0.06, 0.52, uAge.y) : 0.0; // black smoke only at the moment of the hit: it turns light grey as it spreads, then it is gone
       for (int i = 0; i < 26; i++, t += dt) {
-        vec3 p = eye + rd * t, u = p / uBox; if ((uLook.w < 1.5 && dot(u, u) > 1.0) || uAt.y + p.y < 0.0) continue; float e = body(u, true); if (e <= 0.0) continue;
-        float thick = smoothstep(0.0, 0.30, e) * uLook.z * smoothstep(0.0, 1.5, uAt.y + p.y), k = 1.0 - exp(-thick * dt / uBox.x * 9.0);
+        vec3 p = eye + rd * t, u = p / uBox; if ((uLook.w < 1.5 && dot(u, u) > 1.0) || uAt.y + p.y < uFloor) continue; float e = body(u, true); if (e <= 0.0) continue;
+        float thick = smoothstep(0.0, 0.30, e) * uLook.z * smoothstep(0.0, 1.5, uAt.y + p.y - uFloor), k = 1.0 - exp(-thick * dt / uBox.x * 9.0);
         float shade = exp(-3.2 * max(0.0, body(u + uSun * 0.26, false))), lit = shade * 0.8 + 0.2 * (0.5 + 0.5 * u.y);
         vec3 smoke = mix(mix(vec3(0.42, 0.46, 0.51), vec3(0.97, 0.95, 0.92), lit), mix(vec3(0.075, 0.07, 0.068), vec3(0.44, 0.41, 0.38), lit), min(1.0, uLook.x)); float black = clamp(uLook.x - 1.0, 0.0, 1.0); smoke = mix(smoke, mix(vec3(0.018, 0.017, 0.017), vec3(0.20, 0.185, 0.175), lit * lit), black); smoke = mix(smoke, mix(vec3(0.34, 0.355, 0.375), vec3(0.76, 0.765, 0.77), lit), pale) * uAir * uDusk;
         float spots = smoothstep(0.44, 0.60, puffs(u.zxy * 0.55 + uAge.z * 3.0 + vec3(0.0, -uAge.x * 0.04, 0.0), 0.55)), heat = uAge.w * mix(0.12 + 2.1 * e, (0.45 + 1.2 * e) * mix(1.0, 1.5 * spots, smoothstep(2.3, 1.6, uAge.w)), smoothstep(1.55, 1.75, uLook.x)) - 0.2; heat = clamp(heat + (puffs(u * 0.4 + uAge.z * 2.0 + vec3(0.0, -uAge.x * 0.05, 0.0), 0.4) - 0.5) * 1.6 * smoothstep(0.0, 0.5, uAge.w) * smoothstep(1.9, 0.8, uAge.w), 0.0, 1.5);
@@ -47,7 +47,7 @@ const shaders = {
 
 // One of them for something else to drive, seconds by seconds. clear: seen from kilometres away through thin air, so no haze over it
 export function createBurst(order = 5.95, clear = false) {
-  const u = { ...shared, uBox: { value: new THREE.Vector3(1, 1, 1) }, uAt: { value: new THREE.Vector3() }, uAge: { value: new THREE.Vector4() }, uLook: { value: new THREE.Vector4() } }; if (clear) u.uFogDensity = { value: 0 };
+  const u = { ...shared, uBox: { value: new THREE.Vector3(1, 1, 1) }, uAt: { value: new THREE.Vector3() }, uAge: { value: new THREE.Vector4() }, uLook: { value: new THREE.Vector4() }, uFloor: { value: 0 } }; if (clear) u.uFogDensity = { value: 0 };
   const o = new THREE.Mesh(box, glows(new THREE.ShaderMaterial({ ...shaders, uniforms: u, transparent: true, depthWrite: false, fog: false, side: THREE.BackSide }))); o.frustumCulled = false; o.visible = false; o.renderOrder = order; return { o, u, t: 1e9, life: 1 };
 }
 
@@ -56,7 +56,7 @@ export function createFireballs(scene, fx, plumes, shimmer = null) {
   let next = 0; const bits = [];
   // size: metres across when it has grown, half. heat: how long it burns, seconds. tall: height for its width
   function ball(x, y, z, { size, life = 5, heat = 0.6, dark = 0.8, torn = 1, thick = 1, tall = 1, rise = 1.6, ground = 0, quick = 7 }) {
-    const b = pool[next++ % MANY]; Object.assign(b, { high: 0, x, y, z, size, life, heat, tall, rise, quick, t: 0 }); b.u.uAge.value.z = Math.random() * 9; b.u.uLook.value.set(dark, torn, thick, ground); b.o.visible = true; put(b, 0); if (size >= 7 && ground < 2 && shimmer) shimmer.burst(x, y, z, size);
+    const b = pool[next++ % MANY]; Object.assign(b, { high: 0, x, y, z, size, life, heat, tall, rise, quick, t: 0 }); b.u.uAge.value.z = Math.random() * 9; b.u.uLook.value.set(dark, torn, thick, ground); b.u.uFloor.value = api.floor?.(x, y, z) ?? 0; b.o.visible = true; put(b, 0); if (size >= 7 && ground < 2 && shimmer) shimmer.burst(x, y, z, size);
   }
   function put(b, dt) {
     b.t += dt; if (b.t > b.life) { b.o.visible = false; return; } const u = b.u, r = b.size * (0.25 + 0.75 * (1 - Math.exp(-b.t * b.quick)) + 0.32 * (1 - Math.exp(-b.t * 0.5)));
@@ -98,8 +98,8 @@ export function createFireballs(scene, fx, plumes, shimmer = null) {
   KINDS.deck = KINDS.air;
   const was = fx.explosion; fx.explosion = (x, y, z, kind, e) => { const k = KINDS[kind] ?? (kind !== 'nuclear' && y > 1 ? KINDS.air : null); if (k) k(x, y, z, e); else was(x, y, z, kind); };
   fx.onColumn = (x, z, k) => { if (k > 0.35) column(x, z, 42 * k, 19 * Math.sqrt(k)); };
-  return {
-    ball, column, pieces, sparks, samples: () => [pool[0].o],
+  const api = { // floor(x, y, z): how high the flight deck is there, or 0, set by stage.js
+    ball, column, floor: null, pieces, sparks, samples: () => [pool[0].o],
     update(dt) {
       for (const b of pool) if (b.o.visible) put(b, dt);
       for (let i = bits.length - 1; i >= 0; i--) {
@@ -109,4 +109,5 @@ export function createFireballs(scene, fx, plumes, shimmer = null) {
     },
     clear() { bits.length = 0; for (const b of pool) b.o.visible = false; },
   };
+  return api;
 }
