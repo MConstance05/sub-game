@@ -254,8 +254,8 @@ function moveSlug(g, b, dt) {
 }
 // Rounds and fragments wear an aircraft down. A helicopter falls in the end. A jet loses its systems first and takes far more: it is lost when it is
 // worn out, when nobody can steer it any more, or when it comes down without engines
-export function hurt(g, o, harm, by, at = null, why = 'gun') {
-  const jet = o.kind === 'jet', was = o.hp ?? 100; o.ht = g.time; o.hp = was - (harm * (jet && why === 'gun' ? J.wound.guns : 1) * 100) / J.hp[o.kind]; if (jet) { wound(g, o, ...(at ?? anywhere(g)), harm / J.gun.harm); o.hitBy = { by, why }; if (why !== 'gun') o.hp = Math.max(1, o.hp); }
+export function hurt(g, o, harm, by, at = null, why = 'gun', counts = J.wound.guns) {
+  const jet = o.kind === 'jet', was = o.hp ?? 100; o.ht = g.time; o.hp = was - (harm * (jet && why === 'gun' ? counts : 1) * 100) / J.hp[o.kind]; if (jet) { wound(g, o, ...(at ?? anywhere(g)), harm / J.gun.harm); o.hitBy = { by, why }; if (why !== 'gun') o.hp = Math.max(1, o.hp); }
   if (!(g.time - (o.struck ?? -9) < 0.12)) { o.struck = g.time; g.emit({ e: 'jetHit', i: o.id, own: by, x: r1(o.x), y: r1(o.y), z: r1(o.z) }); }
   if (jet && o.hp > 0) { if (wild(o)) down(g, o, by, why); } else if (o.hp <= 0) { g.emit({ e: 'boom', k: 'intercept', x: r1(o.x), y: r1(o.y), z: r1(o.z), h: r3(o.hdg) }); down(g, o, by, why); }
 }
@@ -355,7 +355,7 @@ function shipFires(g, w, dt) {
   }
   if (d < C.from && w.cwIn === 0) {
     const n = [0, 1].find((k) => w.ciws[k] <= 0 && ciwsOf(w, k)); if (n === undefined) return; const fit = ciwsOf(w, n);
-    w.cwIn = w.ciws[n] = C.busy / fit; g.emit({ e: 'guard', i: w.id, n, m: q.id, x: r0(q.x), y: r0(q.y), z: r0(q.z) }); if (g.random() < (q.kind === 'jet' ? C.chance : H.chance) * fit * clamp(1.6 - d / C.from, 0.6, 1.6)) hurt(g, q, C.harm[0] + g.random() * (C.harm[1] - C.harm[0]), w.cid);
+    w.cwIn = w.ciws[n] = C.busy / fit; g.emit({ e: 'guard', i: w.id, n, m: q.id, x: r0(q.x), y: r0(q.y), z: r0(q.z) }); if (g.random() < (q.kind === 'jet' ? C.jet : H.chance) * fit * clamp(1.6 - d / C.from, 0.6, 1.6)) hurt(g, q, C.harm[0] + g.random() * (C.harm[1] - C.harm[0]), w.cid, null, 'gun', C.counts);
   }
 }
 // Door guns of helicopters it comes close to

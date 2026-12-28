@@ -331,8 +331,8 @@ export const SKYPOD = {
   look: { wide: 2.5, pace: 0.33, turn: 0.8 }, // the search: how far to either side, how fast it swings to and fro, and its top speed
   podair: { count: 12, from: 1600, near: 150, every: 0.9, at: 3, again: [5, 2.5], jets: 1600, turn: 2.4, tilt: 1.5, el: [0.2, 0.559], off: 0.3, still: 0.22, ready: 0.3 },
   podshield: { count: 21, from: 1200, near: 110, low: 750, every: 0.75, at: 3, turn: 2.8, tilt: 1.8, el: [0.05, 0.5], off: 0.35, cover: 260, chance: 0.5, speed: 640, boost: 900, steer: 3.2, life: 5 },
-  // burst: seconds until a burst tells, busy: until the next one. air, airChance, harm: against aircraft. sub, bite: at a boat on the surface, and what a burst takes off its hull
-  podgun: { count: 24, from: 950, near: 80, low: 600, burst: 0.9, busy: 1.25, chance: 0.3, turn: 3.2, tilt: 2.6, el: [-0.12, 1.3], off: 0.07, cover: 160, air: 650, airChance: 0.2, harm: [24, 48], sub: 600, bite: 1.6 },
+  // burst: seconds until a burst tells, busy: until the next one. air, airChance, harm: against aircraft, and jetChance: how often a burst finds a jet. sub, bite: at a boat on the surface, and what a burst takes off its hull
+  podgun: { count: 24, from: 950, near: 80, low: 600, burst: 0.9, busy: 1.25, chance: 0.3, turn: 3.2, tilt: 2.6, el: [-0.12, 1.3], off: 0.07, cover: 160, air: 650, airChance: 0.2, jetChance: 0.45, harm: [24, 48], sub: 600, bite: 1.6 },
 };
 export const rocketTime = (d) => Math.sqrt((2 * d * Math.tan(ROCKETS.tilted)) / ROCKETS.fall); // seconds from the box to the water
 // Anti-missile missiles shoot down missiles in the air. The chance is best when fired `early` or more seconds before
@@ -426,7 +426,7 @@ export const JET = {
   flares: { count: 8, every: 1.5, burn: 1.6, chance: 0.75, near: 620 }, jam: { on: 6, every: 20, chance: 0.75, near: 1300 }, // one chance at each missile: flares at those that follow heat, the jammer at those with radar
   door: { range: 260, chance: 0.3, harm: [14, 24] }, // the door guns of a helicopter it comes close to
   loads: { air: ['radar', 4], ship: ['ship', 2], bomb: ['bomb', 2], sdb: ['sdb', 8], nuke: ['nuke', 2] }, // [weapon, how many]. Each comes with two heat seekers and the gun
-  sam: { count: 5, every: 30, range: 1500, near: 300 }, ciws: { from: 700, busy: 1.4, chance: 0.14, harm: [28, 55] }, // what a destroyer has against jets
+  sam: { count: 5, every: 30, range: 1500, near: 300 }, ciws: { from: 700, busy: 1.4, chance: 0.14, jet: 0.45, counts: 0.55, harm: [28, 55] }, // what a destroyer has against jets. Close-in guns, on every ship and boat: chance: how often a burst finds a helicopter, and jet: a jet; counts: how much of that harm goes towards destroying a jet, which is more than of a jet's own gun (`guns` above)
   hover: { range: 1300, chance: 0.22, low: 25, clutter: 0.55, aims: 4, every: 9, skims: 14 }, // and against helicopters, with the same missiles and guns. Lower than `low` metres its radar loses them among the waves, and they get this much nearer before it can send a missile. aims: seconds of warning before the first one; every: seconds between them; skims: how low the crew flies near one by themselves
   bots: { from: 150, every: [70, 170], nuke: 0.12 }, // the computer's captains: from when on, how often they think of it, and how often it carries nuclear bombs
 };
