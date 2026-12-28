@@ -51,5 +51,5 @@ export function daytime(seconds) {
   const low = clamp(1 - e / 14, 0, 1), dawn = !fixed && at.x > 0 ? clamp(1 - Math.abs(e) / 16, 0, 1) : 0; // the morning is clearer and more golden, with less red than the evening
   if (dawn > 0) { const g = shared.uGlow.value, h = shared.uHor.value, m = shared.uMid.value; g.set(g.x * (1 - 0.18 * dawn), g.y * (1 + 0.22 * dawn), g.z); h.x -= 0.05 * dawn; h.y += 0.015 * dawn; h.z += 0.05 * dawn; m.x -= 0.05 * dawn; m.y += 0.01 * dawn; m.z += 0.02 * dawn; }
   shared.uDisc.value.set(...k.disc, 0.9994); shared.uLow.value = fixed || e < -3 ? 0 : low;
-  k.fixed = fixed; k.level = k.air[0] * 0.3 + k.air[1] * 0.6 + k.air[2] * 0.1; return k;
+  k.fixed = fixed; k.sunny = moon ? 0.22 * clamp((-6 - e) / 8, 0, 1) : clamp((e + 3) / 15, 0, 1) ** 0.7; k.level = k.air[0] * 0.3 + k.air[1] * 0.6 + k.air[2] * 0.1; return k;
 }
