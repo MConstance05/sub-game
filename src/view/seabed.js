@@ -7,8 +7,10 @@ import { NEAR_GLSL, CARRIED_GLSL, SHADE_GLSL } from './nearshader.js';
 
 const LIT_NEAR = '\nif (uNear > 0 && uUnder < 0.5) reflectedLight.directDiffuse += diffuseColor.rgb * nearLight(vSeaPos, transformDirectionByInverseViewMatrix(normal, viewMatrix)); // fires, flashes and lamps (nearlight.js)', LIT_CARRIED = '\nif (uCarried > 0 && uUnder < 0.5) reflectedLight.directDiffuse += diffuseColor.rgb * carriedLight(vSeaPos, transformDirectionByInverseViewMatrix(normal, viewMatrix)); // the lamps of a carrier (shiplight.js)';
 
+// Close to an explosion its light is hundreds of times that of the sun, and all became flat white: it stops at a few times the sun
+const BLAST = 'getPointLightInfo( pointLight, geometryPosition, directLight );', FEW = '\n\t\tdirectLight.color /= 1.0 + max( directLight.color.r, directLight.color.g ) / 14.0;';
 // The light of the sun, held back where a carrier stands in its way
-const SUNLIT = 'getDirectionalLightInfo( directionalLight, directLight );', SHADED = THREE.ShaderChunk.lights_fragment_begin.replace(SUNLIT, SUNLIT + '\n\t\tdirectLight.color *= sunShade( vSeaPos, transformDirectionByInverseViewMatrix( normal, viewMatrix ) );');
+const SUNLIT = 'getDirectionalLightInfo( directionalLight, directLight );', SHADED = THREE.ShaderChunk.lights_fragment_begin.replace(BLAST, BLAST + FEW).replace(SUNLIT, SUNLIT + '\n\t\tdirectLight.color *= sunShade( vSeaPos, transformDirectionByInverseViewMatrix( normal, viewMatrix ) );');
 
 // Tints anything below the waterline when it is seen from above, as if through water
 export const SEEN_THROUGH_WATER = /* glsl */ `

@@ -78,7 +78,7 @@ export const SHOWN = {
   slbm: [['', climbing({}, [2, 10, 3])]],
   deep: [
     ['On its way up', { ...climbing({ dp: 1 }, [2, 10, 3]), alone: 'Whole missile' }],
-    ['Sinking', { alone: 'The part that sinks', ...fly('ml', (S, t) => { const q = falling(S, t, -16, -90, 7, 0.01); return { ...q, i: 940 + q.n, b: 1, dp: 1, f: 4 }; }, [2, 4.2, 2], { off: [0, 0, -2.4], key: (t) => `m${940 + Math.floor(t / (74 / 7))}`, az: 1.4, el: 0.05 }), at: 'under' }],
+    ['Sinking', { alone: 'The part that sinks', ...fly('ml', (S, t) => { const q = falling(S, t, -16, -90, 7, 0.01); return { ...q, i: 940 + q.n, b: 1, dp: 1, f: 4 }; }, [1.6, 2.6, 1.6], { off: [0, 0, -3.5], key: (t) => `m${940 + Math.floor(t / (74 / 7))}`, az: 1.4, el: 0.05 }), at: 'under' }],
   ],
   rockets: [['', launcher()]],
   mine: [['', { key: 'n908', still: 4, half: [0.8, 0.75, 0.8], at: 'under', az: 0.6, el: 0.12, state: (S, t) => ({ mn: [{ i: 908, l: 2, o: 1, x: S.x, y: -30, z: S.z, h: 0.4, age: min(10, 1 + t) }] }) }]],
