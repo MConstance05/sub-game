@@ -6,6 +6,7 @@ import { build } from './shipclass.js';
 import { inCarrier, halfWide, onDeck, DECK } from './carrierplan.js';
 import { carrierSeen } from './airwing.js';
 import { hurtParts, shakeParts, burnAll, partsSeen } from './shipparts.js';
+import { hurtAboard, sweepDeck } from './carrierdamage.js';
 
 export { build };
 
@@ -41,6 +42,7 @@ export function hitShip(g, q, p, kind, owner) {
   const k = clamp(Math.floor((z + HALF) / (HALF / 3)), 0, 5), leak = big.leak * (low ? 1 : 0.35);
   q.leaks[k] += leak; if (k > 0) q.leaks[k - 1] += leak * 0.25; if (k < 5) q.leaks[k + 1] += leak * 0.25;
   if (q.war) hurtParts(g, q, { x, y, z }, kind, big.hole, low ? 0 : big.fire); if (!low) q.fire = Math.min(1, q.fire + big.fire);
+  if (flat) hurtAboard(g, q, { x, y: l.y, z }, kind);
   const near = low && Math.abs(z) < (flat ? 100 : 48) && q.hits.filter((h) => h[4] === 0 && Math.abs(h[2] - z) < D.snap).length >= (D.breaks ?? 2);
   if (near && q.cut === null) { q.cut = Math.round(z); q.hull = 0; g.emit({ e: 'shipBreak', x: Math.round(q.x), z: Math.round(q.z), i: q.id, ...(q.war && { w: 1 }), ...(q.cls && { cl: 1 }) }); }
   q.noise = 0.85; // everyone hears it
@@ -48,7 +50,7 @@ export function hitShip(g, q, p, kind, owner) {
   g.emit({ e: 'shipHit', i: q.id, ...(q.war && { w: 1 }), ...(q.cls && { cl: 1 }), own: owner, k: kind, x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z), hl: Math.round(q.hull) });
   if (q.hull <= 0) doom(g, q);
 }
-function doom(g, q) {
+export function doom(g, q) {
   if (q.lost) return;
   q.lost = true; q.lostAt = g.time;
   g.emit({ e: 'shipLost', i: q.id, ...(q.war && { w: 1 }), ...(q.cls && { cl: 1 }), own: q.by ?? null });
@@ -57,7 +59,7 @@ export function wreckShip(g, q, by) { if (q.kind === 'ship' && !q.down) { q.by =
 
 // A great wave breaks over it: the hull is wrenched and cargo goes, and enough of that is the end of it
 export function waveHit(g, q, harm, by, cause = 'tide') {
-  q.hull = Math.max(0, q.hull - harm); q.noise = 0.85; if (by) q.by = by; if (q.war) shakeParts(g, q, harm / 100);
+  q.hull = Math.max(0, q.hull - harm); q.noise = 0.85; if (by) q.by = by; if (q.war) shakeParts(g, q, harm / 100); if (q.cls) sweepDeck(g, q, harm);
   g.emit({ e: 'shipHit', i: q.id, ...(q.war && { w: 1 }), ...(q.cls && { cl: 1 }), own: by, k: cause, x: Math.round(q.x), y: 6, z: Math.round(q.z), hl: Math.round(q.hull) });
   if (q.hull <= 0) wreckShip(g, q, by);
 }

@@ -19,10 +19,10 @@ export function newParked(jets) {
   const used = new Set(SPOTS.filter((s) => s.kind === 'jet').slice(0, jets).map((s) => s.name)); if (jets > 6) used.add('cat2');
   return PARKED.map((p) => (used.has(p.not) ? -1 : 1)); // -1 not there, 0 wrecked, 1 whole
 }
-export const newDeck = () => ({ el: [0, 0, 0], jbd: CATS.map(() => 0), wires: 1, blocked: [] }); // elevators: 1 is down. jbd: the blast deflectors, 1 is up. blocked: spots with a wreck or a hole
+export const newDeck = () => ({ el: [0, 0, 0], jbd: CATS.map(() => 0), wires: 1, blocked: [], wrecks: [] }); // elevators: 1 is down. jbd: the blast deflectors, 1 is up. blocked: spots with a wreck or a hole
 
-// What a player's game needs to draw it. sp: for each spot, '-' nobody stands there, 0 to 9 how far that aircraft is armed. pk: those that never fly
+// What a player's game needs to draw it. sp: for each spot, '-' nobody stands there, 0 to 9 how far that aircraft is armed, x a wreck. jm: its jammer runs. pk: those that never fly
 export function carrierSeen(q) {
   return { cl: 1, cvn: { el: q.el.map((v) => Math.round(v * 100) / 100), jb: [...q.jbd], wr: q.wires,
-    sp: SPOTS.map((s) => { const w = q.wing.find((o) => o.spot === s.name && o.at === 'deck' && !o.craft); return w ? Math.floor(w.ready * 9) : '-'; }).join(''), pk: q.parked.map((v) => (v < 0 ? '-' : v)).join('') } };
+    ...(q.jam?.on && { jm: 1 }), sp: SPOTS.map((s) => { if (q.wrecks.some((o) => o.spot === s.name)) return 'x'; const w = q.wing.find((o) => o.spot === s.name && o.at === 'deck' && !o.craft); return w ? Math.floor(w.ready * 9) : '-'; }).join(''), pk: q.parked.map((v) => (v < 0 ? '-' : v)).join('') } };
 }

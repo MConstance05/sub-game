@@ -9,6 +9,7 @@ import { soft } from './nuclear.js';
 import { createWreck } from './orbitalwreck.js';
 import { createGuard } from './orbitalguard.js';
 import { createHit } from './orbitalhit.js';
+import { jamFlicker } from '../carriernews.js';
 import { FALL, wreckAt } from './orbitalfall.js';
 
 export { SHIP, FALL, wreckAt };
@@ -41,7 +42,7 @@ export function createOrbitalView({ scene, terrain, ocean, seabed }) {
       guard.set(of?.shots, s?.h ?? of?.wreck?.h ?? 0);
       dusk = ease(dusk, s || w || (blast && t < 6) ? MOOD.dusk : 0, s || w ? 2.5 : 5);
       const wide = spread * spread * (3 - 2 * spread); ship.updateMatrixWorld(); tips.set(...SHIP.prong).applyMatrix4(ship.matrixWorld); arm.setFromMatrixColumn(ship.matrixWorld, 0).multiplyScalar(SHIP.lamp); if (on) last = lit;
-      const beams = bright > 0.01 && wide > 0.02 ? last.map(([a, b, c, d], i) => ({ x: (a + c) / 2, z: (b + d) / 2, a: Math.atan2(d - b, c - a), l: Math.max(Math.hypot(c - a, d - b) / 2 * wide, 4), p: bright * Math.min(1, wide * 3) * (0.96 + 0.04 * Math.sin(time * 31 + i)), s: i + 1 })) : [];
+      const beams = bright > 0.01 && wide > 0.02 ? last.map(([a, b, c, d], i) => ({ x: (a + c) / 2, z: (b + d) / 2, a: Math.atan2(d - b, c - a), l: Math.max(Math.hypot(c - a, d - b) / 2 * wide, 4), p: bright * jamFlicker(of?.jz, [a, b, c, d], time, i) * Math.min(1, wide * 3) * (0.96 + 0.04 * Math.sin(time * 31 + i)), s: i + 1 })) : [];
       const m = of?.drop; if (m) { falling += dt; aim.set(missile.position.x - m.x, missile.position.y - m.y, missile.position.z - m.z); if (falling > dt * 1.5 && aim.y > 0.01) missile.quaternion.setFromUnitVectors(UP, aim.normalize()); else if (falling <= dt * 1.5) missile.quaternion.identity(); missile.position.set(m.x, m.y, m.z); // nose along the way it falls
       missile.userData.set(falling, 1); } else falling = 0;
       look = (under, dt, camera) => { wasUnder = under; missile.visible = !!m && !under; ship.userData.set(under ? 0 : shown, bright, dusk, fire, wide, b, blow.was); hit.set(under ? null : b, tips, arm, dusk);

@@ -68,7 +68,7 @@ export function createCarrier() {
   u.wideAt = (z, y) => (y > DECK ? 0 : halfWide(z, y));
   u.animate = (dt, q = {}) => {
     const c = q.cvn; if (!c) return; ELEVATORS.forEach((e, i) => { part[e.name].position.y = DECK + (HANGAR - DECK) * c.el[i]; }); c.jb.forEach((on, i) => { const o = part[`jbd${i + 1}`]; o.rotation.order = 'YXZ'; o.rotation.x += ((on ? -0.9 : 0) - o.rotation.x) * Math.min(1, dt * 2); });
-    parked.forEach((o, i) => { o.visible = c.pk[i] !== '-'; o.material = c.pk[i] === '0' ? k.burnt : k.plain; }); wing.forEach((o, i) => { o.visible = c.sp[i] !== '-'; });
+    parked.forEach((o, i) => { o.visible = c.pk[i] !== '-'; o.material = c.pk[i] === '0' ? k.burnt : k.plain; }); wing.forEach((o, i) => { o.visible = c.sp[i] !== '-'; o.material = c.sp[i] === 'x' ? k.burnt : k.plain; });
   };
   u.wreck = () => {}; // nothing comes off this one
   // Turns a weapon towards something, and says where it fires from
