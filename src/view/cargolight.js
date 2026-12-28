@@ -35,7 +35,8 @@ export function bakeCargo(pools, solid) {
 const FED = /* glsl */ `uniform vec4 uFeed; uniform float uGlowK; float fed(float z) { return mix(mix(mix(uFeed.x, uFeed.y, smoothstep(${CUTS[0] - 2}.0, ${CUTS[0] + 2}.0, z)), uFeed.z, smoothstep(${CUTS[1] - 2}.0, ${CUTS[1] + 2}.0, z)), uFeed.w, smoothstep(${CUTS[2] - 2}.0, ${CUTS[2] + 2}.0, z)); }`;
 const LIT = /* glsl */ `if (uGlowK > 0.0) { vec3 n_ = normalize(vShipN) * (gl_FrontFacing ? 1.0 : -1.0), q_ = (vShip + n_ - vec3(${ROOM.x}.0, ${ROOM.y}.0, ${ROOM.z}.0)) / vec3(${ROOM.w}.0, ${ROOM.h}.0, ${ROOM.l}.0); if (all(greaterThan(q_, vec3(0.0))) && all(lessThan(q_, vec3(1.0)))) {
       float z_ = clamp(q_.z, ${(1 / NZ).toFixed(5)}, ${(1 - 1 / NZ).toFixed(5)}) * 0.5; vec3 c_ = texture(uGlow3, vec3(q_.xy, z_)).rgb; if (c_.r + c_.g + c_.b > 0.01) { vec3 d_ = texture(uGlow3, vec3(q_.xy, z_ + 0.5)).rgb * 2.0 - 1.0;
-      totalEmissiveRadiance += diffuseColor.rgb * c_ * c_ * ${ROOM.most.toFixed(1)} * fed(vShip.z) * uGlowK * (0.35 * (1.0 - min(length(d_), 1.0)) + max(dot(n_, d_), 0.0) + 0.06) * (1.0 - 0.9 * dDark); } } }`;
+      totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.4, 0.4, 0.2))), 0.4) * c_ * c_ * ${ROOM.most.toFixed(1)} * fed(vShip.z) * uGlowK * (0.35 * (1.0 - min(length(d_), 1.0)) + max(dot(n_, d_), 0.0) + 0.06) * (1.0 - 0.9 * dDark); } }
+    diffuseColor.rgb *= 1.0 - 0.52 * min(uGlowK, 1.0) * smoothstep(0.12, 0.5, dot(diffuseColor.rgb, vec3(0.333))); }`; // white paint under the moon: dim enough for the lamps on it to show
 // Soot on walls that are white shows every spot of a coarse pattern: here it is finer, and drawn out upwards
 const SOOT = 'soot = lumpy(vShip * vec3(0.42, 0.16, 0.42)) * 0.38 + lumpy(vShip * vec3(1.7, 0.6, 1.7)) * 0.26 + lumpy(vShip * vec3(5.0, 2.2, 5.0)) * 0.20 + lumpy(vShip * 13.0) * 0.16';
 // `coat`: what is painted on it, worked out for each point (GLSL, with `diffuseColor`, `vShip` and `vShipN` to hand), and `rough` for how it shines
@@ -45,8 +46,9 @@ export function cargoMaterial(mat, key, { light, coat = '', rough = '', panes = 
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vShipN;${panes ? ' attribute float aPane; varying float vPane;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvShipN = normal;${panes ? ' vPane = aPane;' : ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vShipN; uniform highp sampler3D uGlow3; ${/uniform[^;]*uNoise/.test(s.fragmentShader) ? '' : 'uniform sampler2D uNoise;'} ${FED} ${panes ? 'varying float vPane; uniform float uAfter;' : ''}\nfloat cRough = 0.0;`).replace('#include <color_fragment>', `#include <color_fragment>\n${coat}`)
       .replace('torn = 0.0, scorch = 0.0', SOOT + ', torn = 0.0, scorch = 0.0').replace('+ rough * 1.2, d)) * (under', '+ soot * 1.2, d)) * (under').replace('smoothstep(0.25, 0.75, rough) * 0.6);', 'smoothstep(0.25, 0.75, soot) * 0.6);').replace('scorch * (0.6 + 0.6 * rough)', 'scorch * (0.6 + 0.6 * soot)')
+      .replace('vec3(0.09, 0.045, 0.025), r), clamp', 'vec3(0.10, 0.046, 0.024), smoothstep(0.35, 0.75, r)) * (0.35 + 1.1 * smoothstep(0.35, 0.95, sampledDiffuseColor.g)), clamp')
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + cRough, 0.05, 1.0); ${rough}`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${LIT}${panes ? `\n{ vec3 warm = mix(vec3(1.0, 0.66, 0.32), vec3(1.0, 0.86, 0.62), step(2.0, vPane)); totalEmissiveRadiance += warm * vPane * fed(vShip.z) * uAfter * (1.0 - 0.94 * dDark); }` : ''}`);
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${LIT}${panes ? `\n{ vec3 warm = mix(vec3(1.0, 0.66, 0.32), vec3(1.0, 0.86, 0.62), step(2.0, vPane)); totalEmissiveRadiance += warm * vPane * (vPane > 2.5 ? 1.0 : 0.45 + 0.9 * texture2D(uNoise, vec2(vShip.x + vShip.z, vShip.y * 0.6) / 4.7).r) * fed(vShip.z) * uAfter * (1.0 - 0.94 * dDark); }` : ''}`);
   }; mat.customProgramCacheKey = () => 'cargo-' + key; return mat;
 }
 
