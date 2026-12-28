@@ -25,7 +25,7 @@ export const LAP_GLSL = /* glsl */ `
 // Under it the hull has the colour of the sea in front of it, so the place where one cuts the other does not show
 export const LAPPED = /* glsl */ `
   if (lapOn > 0.0 && uUnder < 0.5 && lapHigh < 3.0 && lapHigh > -1.6) {
-    vec3 v = normalize(cameraPosition - vSeaPos), Nw = transformDirectionByInverseViewMatrix(normal, viewMatrix); float px = fwidth(lapHigh), round_ = vHull.y > 6.04 && vHull.z < -9.0 ? vHull.y : atan(vHull.x, vHull.y) * 5.6; vec2 at = vec2(vHull.z, round_);
+    vec3 v = normalize(cameraPosition - vSeaPos), Nw = transformDirectionByInverseViewMatrix(normal, viewMatrix); float px = fwidth(lapHigh), round_ = (vHull.y > 6.04 && vHull.z < -9.0) || (vHull.z > 38.0 && abs(vHull.x) < 0.6 && vHull.y > 1.0) ? vHull.y : atan(vHull.x, vHull.y) * 5.6; vec2 at = vec2(vHull.z, round_);
     float close = exp(-distance(vSeaPos, cameraPosition) / 260.0), n1 = texture2D(uNoise, at / 9.7 + vec2(uTime * 0.013, 0.0)).r, n2 = texture2D(uNoise, at / 3.7 + n1 * 0.25 - vec2(uTime * 0.02, 0.0)).g, n3 = mix(0.5, texture2D(uNoise, at / 1.35 + n2 * 0.3).b, close), pat = n1 * 0.30 + n2 * 0.40 + n3 * 0.30;
     float level = 1.0 - smoothstep(0.55, 0.95, abs(Nw.y)), top = lapAt(vHull.xz, lapStir.x) * mix(0.55, 1.0, level) + lapStir.y * (0.10 + 0.5 * n1) + (n1 * 0.4 + n2 * 0.6 - 0.5) * 0.14, wide = max(top, 0.05) + px;
     float skin = smoothstep(top + px * 0.7, min(top * 0.25, top - 0.05) - px * 0.7, lapHigh) * smoothstep(-1.6, -0.5, lapHigh);
@@ -33,7 +33,7 @@ export const LAPPED = /* glsl */ `
     vec3 water = mix((vec3(0.012, 0.085, 0.135) + vec3(0.012, 0.17, 0.165) * 0.30 * (0.35 + 0.65 * back)) * uAir, skyColor(normalize(r)), min(fres, 0.6)); gl_FragColor.rgb = mix(gl_FragColor.rgb, water, skin * lapOn * mix(0.9, 0.62, smoothstep(0.0, wide, lapHigh)));
     // The foam: a broken line along the top of the skin, and what the last wave has left behind above it, which drains away in threads
     float thread = exp(-pow((lapHigh - top * 0.86) / (0.03 + 0.05 * lapStir.x + 0.05 * lapStir.y + px * 0.8), 2.0)) * smoothstep(0.50 - 0.22 * lapStir.x, 0.66 - 0.20 * lapStir.x, n1 * 0.45 + n2 * 0.55), froth = skin * smoothstep(-0.5, 0.05, lapHigh) * smoothstep(0.64 - 0.12 * lapStir.x - 0.07 * lapStir.y, 0.78 - 0.08 * lapStir.x, pat);
-    float fall = texture2D(uNoise, vec2(vHull.z / 4.6 + n1 * 0.20, round_ / 15.0 * sign(vHull.x) - uTime * 0.030)).g * 0.6 + texture2D(uNoise, vec2(vHull.z / 1.7 + n1 * 0.3, round_ / 7.0 * sign(vHull.x) - uTime * 0.06)).b * 0.4, left_ = lapHigh / max(lapMark, 0.08), drops = step(0.0, lapHigh) * smoothstep(1.05, 0.25, left_) * smoothstep(0.60 - 0.12 * lapStir.y, 0.74, fall) * (0.05 + 0.14 * lapStir.x + 0.42 * lapStir.y) * level * close;
+    float fall = texture2D(uNoise, vec2(vHull.z / 5.2 + n1 * 0.30, round_ / 9.0 * sign(vHull.x) - uTime * 0.030)).g * 0.6 + texture2D(uNoise, vec2(vHull.z / 1.9 + n2 * 0.4, round_ / 3.4 * sign(vHull.x) - uTime * 0.06)).b * 0.4, left_ = lapHigh / max(lapMark, 0.08), drops = step(0.0, lapHigh) * smoothstep(1.05, 0.25, left_) * smoothstep(0.60 - 0.12 * lapStir.y, 0.74, fall) * (0.05 + 0.14 * lapStir.x + 0.42 * lapStir.y) * level * close;
     float foam = clamp(max(max(thread * (0.40 + 0.45 * lapStir.x), froth * (0.35 + 0.5 * lapStir.x)), drops), 0.0, 0.9) * lapOn * min(1.0, 0.10 / max(px, 0.10) + 0.35);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(vec3(0.50, 0.64, 0.71), vec3(0.93, 0.97, 0.98), clamp(0.5 + 0.35 * dot(Nw, uSun) + (n2 + n3 - 1.0) * 0.9, 0.0, 1.0)) * uAir, foam);
   }`;
