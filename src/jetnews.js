@@ -8,7 +8,7 @@ export function jetEvent(e, mine, { stage, sound, hud, refuse, who, meId, bearin
   switch (e.e) {
     case 'jetMoved': sound.report(); note('Jet moving to the new spot', 'ribbons', 3000, 'good'); return true;
     case 'jetHeard': sound.alarm(0.4); note(`Jet overhead, bearing ${bearingText(e)}<small>Its bombs reach ${JET.bomb.deep} m down. Only a nuclear one goes deeper</small>`, 'ribbons', 5000, 'warn'); return true;
-    case 'jetNo': refuse(e.w === 'ship' ? 'No ship or surfaced submarine in reach ahead' : e.w === 'sky' ? 'The orbital ship is out of reach. Climb, and fly under it' : 'No enemy aircraft in reach ahead'); return true;
+    case 'jetNo': refuse(e.w === 'bay' ? 'The weapon bays are damaged and will not open yet' : e.w === 'ship' ? 'No ship or surfaced submarine in reach ahead' : e.w === 'sky' ? 'The orbital ship is out of reach. Climb, and fly under it' : 'No enemy aircraft in reach ahead'); return true;
     case 'jetFired': {
       const p = sound.at(e.x, e.y, e.z, 2400); if (e.w === 'bomb' || e.w === 'sdb' || e.w === 'nuke') sound.thump(p); else sound.dart(p);
       if (e.w === 'nuke' && !mine) { sound.alarm(0.9); note(`${who(e.own)}'s jet dropped a nuclear bomb<small>Dive below ${JET.nuke.deep} m or get away</small>`, 'ribbons', 7000, 'bad'); } else if (e.to === meId) { sound.alarm(0.9); note(`A jet fired ${NAME[e.w]} at you<small>Dive</small>`, 'ribbons', 4500, 'bad'); } else if (mine && !stage.fly) note(`Your jet ${/bomb/.test(NAME[e.w]) ? 'dropped' : 'fired'} ${NAME[e.w]}`, 'feed', 5000);
@@ -16,7 +16,8 @@ export function jetEvent(e, mine, { stage, sound, hud, refuse, who, meId, bearin
     }
     case 'jetHit': stage.jetHit(e); sound.airburst(sound.at(e.x, e.y, e.z, 1200), 0.3); return true;
     case 'jetMach': stage.jetMach?.(e); if (!latest?.ac.some((q) => q.i === e.i)) { const d = stage.camera.position.distanceTo(e); if (d < 5000) stage.onBang(e, d, undefined, true); } return true; // with the jet in sight, the boom comes from jetboom.js
-    case 'jetHurt': { const gone = e.p.filter((p) => !p.startsWith('hit')).map(partName); if (gone.length && stage.fly?.ak === 2) { sound.denied(); note(`${gone.map((s, i) => (i ? s.toLowerCase() : s)).join(' and ')} lost`, 'ribbons', 3000, 'bad'); } return true; }
+    case 'jetHurt': { const gone = e.p.filter((p) => !p.startsWith('hit')).map(partName); if (gone.length && stage.fly?.ak === 2) { sound.denied(); note(`${gone.map((s, i) => (i ? s.toLowerCase() : s)).join(' and ')} hit`, 'ribbons', 3000, 'bad'); } return true; }
+    case 'jetFixed': if (stage.fly?.ak === 2) { sound.report(); note(`${e.p.map(partName).map((s, i) => (i ? s.toLowerCase() : s)).join(' and ')} working again`, 'ribbons', 2500, 'good'); } return true;
     case 'jetWinged': note(e.own === meId ? 'Your jet took a missile and still flies' : 'Hit. Their jet is damaged and still flies', 'ribbons', 3500, e.own === meId ? 'bad' : 'good'); return true; if (stage.fly?.ak === 2) note('Missile missed', 'ribbons', 2500, 'bad'); return true;
     case 'jam': sound.report(); return true;
     case 'aaAim': sound.alarm(0.4); note('A destroyer is aiming at your helicopter<small>Fly lower, or get behind land</small>', 'ribbons', 4000, 'warn'); return true;
