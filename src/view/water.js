@@ -5,6 +5,7 @@ import { MUFFLE, TIDE } from '../sim/constants.js';
 import { CLOSINGS, CLOSING_GLSL, closingUniforms } from './closingsea.js';
 import { RISING_GLSL, risingUniforms } from './risingsea.js';
 import { nearUniforms, carriedUniforms, shadeUniforms, NEAR_GLSL } from './nearshader.js';
+import { mirrorUniforms, MIRROR_GLSL } from './mirrorshader.js';
 import { waveUniforms, swellAt, GREAT, SWELL_GLSL, CREST_GLSL } from './waves.js';
 export { GREAT, GREAT_GLSL, SWELL_GLSL, AFLOAT_GLSL, seaUniforms, greatAt, startGreat, startTide, clearWaves, moveWaves, drawWaves, warmWaves, useTerrain, waves, rolling, crestOf, wayOf, landfalls } from './waves.js'; // take them from here: the two files need each other, and this one has to come first
 
@@ -70,6 +71,7 @@ export const shared = {
   uLampDir: { value: new THREE.Vector3(0, 0, -1) },
   ...waveUniforms, // the waves from nuclear blasts
   ...nearUniforms(), // light from fires, flashes and lamps (nearlight.js)
+  ...mirrorUniforms(), // the ships mirrored in the sea (mirror.js)
   ...shadeUniforms(), // the shadows on a carrier (sunshade.js)
   ...carriedUniforms(), // and from the lamps of a carrier (shiplight.js)
   ...closingUniforms(), // the water that closes over submarines (closing.js)
@@ -319,6 +321,7 @@ export function createOcean() {
       ${SKY}
       ${MURK}
       ${NEAR_GLSL}
+      ${MIRROR_GLSL}
       // Lanes of foam that run straight out from a blast. Laid out by the metre they would slide round the ring as it grows
       float lane(float a, float r, float y) { float k = log2(max(r, 2.0) / 100.0), l = floor(k), f = smoothstep(0.1, 0.9, k - l), n = 6.98 * exp2(l); a /= 6.2832; vec2 da = vec2(dFdx(a), dFdy(a)); da -= floor(da + 0.5); vec2 gx = vec2(da.x * n, dFdx(y)), gy = vec2(da.y * n, dFdy(y)), two = vec2(2.0, 1.0); // its own slopes, or a line shows where the lanes split
         return (mix(textureGrad(uNoise, vec2(a * floor(n + 0.5) + l * 0.37, y), gx, gy).r, textureGrad(uNoise, vec2(a * floor(n * 2.0 + 0.5) + (l + 1.0) * 0.37, y), gx * two, gy * two).r, f) - 0.5) / sqrt(f * f + (1.0 - f) * (1.0 - f)) + 0.5; }
@@ -425,7 +428,7 @@ export function createOcean() {
         float fres = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
         fres = mix(fres, min(fres, 0.62), far);
         vec3 r = reflect(-v, N); r.y = abs(r.y) + 0.04 + 0.2 * far;
-        vec3 sky = skyColor(normalize(r));
+        vec3 sky = skyColor(normalize(r)); vec4 ship = uMirrors > 0 ? mirrored(vW, v, n * 1.1, 0.035 + 0.03 * far) : vec4(0.0); sky = sky * (1.0 - ship.a) + ship.rgb;
         // Light passing through thin crests turns them green
         float back = pow(max(dot(-v.xz, normalize(uSun.xz)) * 0.5 + 0.5, 0.0), 2.0);
         vec3 body = vec3(0.012, 0.085, 0.135) + vec3(0.012, 0.17, 0.165) * clamp(crest * 0.42 + 0.22 + n.x * 0.5, 0.0, 1.0) * (0.35 + 0.65 * back);
@@ -433,7 +436,7 @@ export function createOcean() {
         vec3 col = mix(body, sky, clamp(fres, 0.0, 1.0));
         vec3 hv = normalize(uSun + v);
         float nh = max(dot(N, hv), 0.0);
-        col += vec3(1.0, 0.93, 0.78) * uKey * (pow(nh, mix(900.0, 160.0, far)) * mix(1.8, 0.5, far) + pow(nh, 60.0) * 0.07 + uLow * (pow(nh, 130.0) * 0.16 + pow(nh, 420.0) * 0.45 * (1.0 - 0.5 * far)));
+        col += (1.0 - ship.a) * vec3(1.0, 0.93, 0.78) * uKey * (pow(nh, mix(900.0, 160.0, far)) * mix(1.8, 0.5, far) + pow(nh, 60.0) * 0.07 + uLow * (pow(nh, 130.0) * 0.16 + pow(nh, 420.0) * 0.45 * (1.0 - 0.5 * far)));
         col *= 1.0 - 0.40 * min(jolt.y, 1.0); col += vec3(0.42, 0.56, 0.62) * max(jolt.x, 0.0) * 0.016; // the hump catches the sky, the slick does not
         // A fine ring with four ticks and a dot, clear water inside
         float mark = 0.0; vec2 wide = vec2(length(dFdx(p)), length(dFdy(p))); float px = clamp(uScale / 1400.0, 0.7, 1.4);

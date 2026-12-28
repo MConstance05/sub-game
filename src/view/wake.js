@@ -117,24 +117,26 @@ const bowMaterial = () => new THREE.ShaderMaterial({
     attribute vec4 aWake, aMore; varying vec3 vW; varying vec2 vP; varying vec4 vWake, vMore; varying vec3 vN; ${NEARER}
     void main() { vW = position; vP = aWake.xy; vWake = aWake; vMore = aMore; vN = normal; gl_Position = nearer(position, 0.14); }`,
   fragmentShader: /* glsl */ `
-    varying vec4 vWake, vMore; varying vec3 vN; ${COMMON} // where the foam in it is, out and along | behind the stem, 0 at the hull to 1 outside || how high it is, how far it has come away, how much of it is left, 1 when it comes out from under water that slides over the bow (subsea.js)
+    varying vec4 vWake, vMore; varying vec3 vN; ${COMMON} // where the foam in it is, out and along | behind the stem, 0 at the hull to 1 outside || how high it is, how far it has come away, how much of it is left, 1 when it comes out from under water that slides over the bow (subsea.js), up to 2 on the far side of the hull
     void main() {
-      float s = vWake.z, o = vWake.w, tall = vMore.x, off = vMore.y, left = vMore.z; vec3 N = normalize(vN), v = normalize(cameraPosition - vW); if (dot(N, v) < 0.0) N = -N;
+      float s = vWake.z, o = vWake.w, tall = vMore.x, off = vMore.y, left = vMore.z, under = min(vMore.w, 1.0), away = max(vMore.w - 1.0, 0.0); vec3 N = normalize(vN), v = normalize(cameraPosition - vW); if (N.y < 0.0) N = -N; float facing = abs(dot(N, v)); // its upper side, from wherever one looks: turned towards the viewer the light would jump where the wave is seen edge on
       vec2 u = vP; float n1 = texture2D(uNoise, u / 47.0).r - 0.5, n2 = texture2D(uNoise, TURN * u / 19.0 + n1 * 0.2).r - 0.5, fall = o * 5.0 - uTime * 0.55; // streaks run out over the lip and down with the water
       float streak = texture2D(uNoise, vec2(u.y / 8.5 + n2 * 0.25, fall * 0.10 + n1 * 0.3)).g, clot = texture2D(uNoise, u / 7.0 + vec2(-uTime * 0.05, 0.0) + n2 * 0.2).r, fine = texture2D(uNoise, TURN2 * u / 3.1 + vec2(uTime * 0.09, 0.0)).b, pat = streak * 0.36 + clot * 0.34 + fine * 0.30;
       // Clear water where it is lifted at the stem, white from its lip down to where it breaks into the sea
-      float lip = mix(smoothstep(0.02, 0.36, o), bell((o - 0.44) / 0.24), off), white = smoothstep(0.3, 7.0, s) * (0.42 + 0.62 * lip) * (0.72 + 0.28 * smoothstep(0.1, 1.2, tall)) + n1 * 0.35, foam = smoothstep(0.66 - white * 0.70, 0.92 - white * 0.58, pat); float heavy = vMore.w * smoothstep(1.2, 3.2, tall), inner = vMore.w * step(dot(normalize(vN), v), 0.0); foam = max(foam, max(heavy, inner) * smoothstep(0.18, 0.42, pat + 0.25 * o)); // water driven out by a falling hull is white all through
-      float light = clamp(0.58 + 0.40 * dot(N, uSun) + (pat - 0.5) * 1.1 + 0.16 * (1.0 - o), 0.0, 1.0), fres = pow(1.0 - max(dot(N, v), 0.0), 4.0);
-      vec3 water = mix(vec3(0.04, 0.23, 0.28), vec3(0.62, 0.74, 0.82), (0.10 + 0.7 * fres) * (1.0 - 0.6 * vMore.w)) + vec3(0.10, 0.24, 0.22) * max(0.0, dot(-v, uSun)), col = mix(water, mix(vec3(0.50, 0.65, 0.73), vec3(0.98, 0.99, 0.99), light), foam);
+      float lip = mix(smoothstep(0.02, 0.36, o), bell((o - 0.44) / 0.24), off), white = smoothstep(0.3, 7.0, s) * (0.42 + 0.62 * lip) * (0.72 + 0.28 * smoothstep(0.1, 1.2, tall)) + n1 * 0.35, foam = smoothstep(0.66 - white * 0.70, 0.92 - white * 0.58, pat); foam = max(foam, under * smoothstep(0.18, 0.42, pat + 0.25 * o)); // off a hull like that it is white all through
+      float light = clamp(0.58 + 0.40 * dot(N, uSun) + (pat - 0.5) * 1.1 + 0.16 * (1.0 - o), 0.0, 1.0), fres = pow(1.0 - facing, 4.0);
+      vec3 water = mix(vec3(0.04, 0.23, 0.28), vec3(0.62, 0.74, 0.82), (0.10 + 0.7 * fres) * (1.0 - 0.6 * under)) + vec3(0.10, 0.24, 0.22) * max(0.0, dot(-v, uSun)), col = mix(water, mix(vec3(0.50, 0.65, 0.73), vec3(0.98, 0.99, 0.99), light), foam);
       float ragged = (pat - 0.5) * 1.5 + n2 * 0.7, edge = smoothstep(1.0, 0.62, o + ragged * (0.55 + 0.25 * off)) * mix(1.0, smoothstep(0.0, 0.30, o + ragged * 0.4), off) * smoothstep(0.0, 1.2, s) * smoothstep(0.0, mix(0.30, 0.14, off), left + (n1 * 1.3 + n2 * 0.9) * smoothstep(8.0, 34.0, s) + (pat - 0.5) * 0.9 * off - 0.04), a = edge * mix(0.50 * (1.0 - 0.75 * off), 0.97, foam);
-      a *= mix(1.0, smoothstep(0.03, 0.20, o + ragged * 0.10) * smoothstep(8.0, 11.0, s), vMore.w); if (a < 0.01) discard; gl_FragColor = onSea(col, a);
+      a *= mix(1.0, smoothstep(0.03, 0.20, o + ragged * 0.10) * smoothstep(8.0, 11.0, s), under) * mix(1.0, smoothstep(0.14, 0.42, v.y + 0.012 * max(s - 30.0, 0.0)), away); if (a < 0.01) discard; gl_FragColor = onSea(col, a); // from low down the water on the bow hides the wave on its far side
     }`,
 });
 
-const grid = (rows, cols, sides, names) => {
+// `outwards`: drawn column after column and not row after row, so that of a wave which hides its own back the front comes last
+const grid = (rows, cols, sides, names, outwards) => {
   const g = new THREE.BufferGeometry(), n = rows * cols * sides, idx = [], out = {};
   for (const [name, size] of Object.entries({ position: 3, ...names })) { const a = new THREE.BufferAttribute(new Float32Array(n * size), size); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); out[name] = a; }
-  for (let m = 0; m < sides; m++) for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) { const a = m * rows * cols + r * cols + c; idx.push(a, a + cols, a + 1, a + 1, a + cols, a + cols + 1); }
+  const piece = (m, r, c) => { const a = m * rows * cols + r * cols + c; idx.push(a, a + cols, a + 1, a + 1, a + cols, a + cols + 1); };
+  for (let m = 0; m < sides; m++) if (outwards) for (let c = 0; c < cols - 1; c++) for (let r = 0; r < rows - 1; r++) piece(m, r, c); else for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) piece(m, r, c);
   g.setIndex(idx); return { g, ...out };
 };
 // All of a net goes to the graphics card, or only its first `n` points, and with them whatever is still waiting from before: it may be laid several times before it is drawn
@@ -145,7 +147,7 @@ const SPREAD = Array.from({ length: COLS }, (_, c) => { const u = (c / (COLS - 1
 export function createWakes(scene) {
   const looks = [trackMaterial(), armMaterial(), bowMaterial()], all = new Map(), spare = [], g = { x: 0, z: 0 };
   const make = () => {
-    const t = grid(ROWS, COLS, 1, { aWake: 4, aMore: 4, aShip: 4 }), a = grid(ARMS, BAND, 2, { aArm: 4, aWay: 4 }), b = grid(ALONG, ACROSS, 2, { aWake: 4, aMore: 4, normal: 3 });
+    const t = grid(ROWS, COLS, 1, { aWake: 4, aMore: 4, aShip: 4 }), a = grid(ARMS, BAND, 2, { aArm: 4, aWay: 4 }), b = grid(ALONG, ACROSS, 2, { aWake: 4, aMore: 4, normal: 3 }, true);
     const w = { t, a, b, track: new THREE.Mesh(t.g, looks[0]), arms: new THREE.Mesh(a.g, looks[1]), wave: new THREE.Mesh(b.g, looks[2]), rows: [], bows: [], falls: [], D: 0, amp: 0, kick: 0, no: 0 };
     for (const [m, order] of [[w.arms, 5.1], [w.track, 5.12], [w.wave, 5.2]]) { m.frustumCulled = false; m.renderOrder = order; m.visible = false; scene.add(m); } return w;
   };
@@ -206,7 +208,7 @@ export function createWakes(scene) {
   const seas = (o, sin, cos, ahead, from, out, side, time, to) => { for (let n = 0; n < 3; n++) { const L = (from + out * 0.8 * n) * side; to[n] = waveHeight(o.x + sin * ahead + cos * L, o.z - cos * ahead + sin * L, time); } };
   function layBow(w, o, h, time) {
     const P = w.b.position.array, A = w.b.aWake.array, M = w.b.aMore.array, { normal: N } = w.b, sin = Math.sin(h), cos = Math.cos(h), H = w.high, S = w.S, { stem: STEM, flare: F = 0.28 } = w.hull, far = 20 + 9 * H / S ** 0.3; let i = 0;
-    for (let m = 0; m < 2; m++) { const side = m ? 1 : -1;
+    for (let m = 0; m < 2; m++) { const side = m ? 1 : -1, away = clamp((-side * ((mid.value.x - o.x) * cos + (mid.value.y - o.z) * sin)) / (12 * S), 0, 1); // away: 1 for the wave on the far side of the hull, from where one looks
       for (let r = 0; r < ALONG; r++) {
         const s = REACH * (r / (ALONG - 1)) ** 1.35 * S, e_ = s / S, q = s - w.D, off = smooth(9, 30, e_), wild = 0.4 + 0.8 * smooth(4, 30, e_), g = q / Math.sqrt(S), fine = q / S; // a larger ship has larger lumps, so that the rows of points can follow them
         // Lumps that stay with the water, so they run aft along the ship, and others that come and go
@@ -218,7 +220,7 @@ export function createWakes(scene) {
         const g_ = from1 > from0 ? (s - from0) / (from1 - from0) : 0, y0 = mix(under0[0], under1[0], g_), y1 = mix(under0[1], under1[1], g_), y2 = mix(under0[2], under1[2], g_);
         for (let c = 0; c < ACROSS; c++, i++) {
           const [e, y, free] = CURL[c], up = a * mix(y, free, off), L = from + out * e + (1 - off) * (e < 0.4 ? a * y * F : a * F * Math.max(0, 1 - (e - 0.4) * 1.4)), f = Math.max(0, e) / 0.8, Y = (f < 1 ? mix(y0, y1, f) : mix(y1, y2, f - 1)) + up + 0.10; // it follows the flare of the hull (metres out for each metre up)
-          put3(P, i, o.x + sin * (STEM - s) + cos * L * side, Y, o.z - cos * (STEM - s) + sin * L * side); put4(A, i, L * side + m * 31, q - L * 0.7, Math.max(e_, Math.min(s, 9)) + (w.hull.white ?? 0), clamp(e / 1.6, 0, 1)); put4(M, i, a, off, tall * smooth(REACH, REACH * 0.7, e_) * (1 + lump * wild), w.hull.white ? 1 : 0);
+          put3(P, i, o.x + sin * (STEM - s) + cos * L * side, Y, o.z - cos * (STEM - s) + sin * L * side); put4(A, i, L * side + m * 31, q - L * 0.7, Math.max(e_, Math.min(s, 9)) + (w.hull.white ?? 0), clamp(e / 1.6, 0, 1)); put4(M, i, a, off, tall * smooth(REACH, REACH * 0.7, e_) * (1 + lump * wild), w.hull.white ? 1 + away : 0);
         }
       }
     }
