@@ -27,6 +27,10 @@ export async function quietPage(browser, problems, o = {}) {
 // A version of the game from git, unpacked outside the repository
 export function unpack(ref, work) {
   const git = (...a) => { const r = spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }); if (r.status) throw new Error(r.stderr || `git ${a[0]} failed`); return r.stdout.trim(); }, sha = git('rev-parse', '--short=12', '--verify', `${ref}^{commit}`), from = path.join(work, `src-${sha}`);
-  if (!fs.existsSync(path.join(from, 'index.html'))) { fs.mkdirSync(from, { recursive: true }); const tar = path.join(work, `${sha}.tar`); git('archive', '--format=tar', '-o', tar, sha); if (spawnSync('tar', ['-xf', path.basename(tar), '-C', path.basename(from)], { cwd: work, stdio: 'inherit' }).status) throw new Error('Could not unpack that version'); fs.rmSync(tar); }
-  const mods = path.join(from, 'node_modules'); if (!fs.existsSync(mods)) fs.symlinkSync(path.join(ROOT, 'node_modules'), mods, 'junction'); return from;
+  if (!fs.existsSync(path.join(from, 'index.html'))) { // under a name of its own until it is whole, because somebody else may be unpacking the same version
+    fs.mkdirSync(work, { recursive: true }); const own = `${sha}-${process.pid}`, tar = path.join(work, `${own}.tar`), part = path.join(work, `part-${own}`); fs.mkdirSync(part, { recursive: true }); git('archive', '--format=tar', '-o', tar, sha);
+    if (spawnSync('tar', ['-xf', path.basename(tar), '-C', path.basename(part)], { cwd: work, stdio: 'inherit' }).status) throw new Error('Could not unpack that version'); fs.rmSync(tar);
+    try { fs.renameSync(part, from); } catch (e) { if (!fs.existsSync(path.join(from, 'index.html'))) throw e; fs.rmSync(part, { recursive: true, force: true }); }
+  }
+  const mods = path.join(from, 'node_modules'); if (!fs.existsSync(mods)) try { fs.symlinkSync(path.join(ROOT, 'node_modules'), mods, 'junction'); } catch (e) { if (!fs.existsSync(mods)) throw e; } return from;
 }
