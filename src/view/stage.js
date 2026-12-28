@@ -862,6 +862,7 @@ export class Stage {
       e.p += e.spin * dt * Math.exp(-w.t * 0.12); e.r += e.spin * dt;
       const along = e.drift * Math.exp(-w.t * 0.5);
       const floor = this.terrain.heightAt(e.x, e.z) + 5;
+      if (e.y <= floor + 1 && !w.down) { w.down = true; for (const d of [-38, 0, 38]) this.silt.burst(e.x + Math.sin(e.h) * d, floor - 5, e.z - Math.cos(e.h) * d, 0.8); } // it comes down in a cloud of silt
       if (e.y > floor) { e.y -= e.sink * dt; e.x += Math.sin(e.h) * along * dt; e.z -= Math.cos(e.h) * along * dt; }
       w.o.position.set(e.x, e.y, e.z);
       w.o.rotation.set(e.p, -e.h, -e.r);

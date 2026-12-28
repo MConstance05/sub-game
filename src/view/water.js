@@ -420,7 +420,7 @@ export function createOcean() {
           // Every wave down to the smallest that still shows at this distance. What is too small to see makes the picture blurred instead (dull)
           float px = dist / uScale / max(abs(v.y), 0.06), keep1 = smoothstep(1.3, 0.15, px), keep2 = smoothstep(0.4, 0.05, px); vec2 tiny = chop(p, 6.1, 1.3, 1.1), wa = smoothstep(0.32, 0.68, texture2D(uNoise, p / 118.0 + uTime * 0.0021).rg);
           vec2 n = g * 1.15 + ((small * 0.075 * mix(0.6, 1.4, wa.x) + chop(p, 23.0, 1.9, 1.9) * 0.095 * mix(1.4, 0.6, wa.x)) * keep1 + mid * 0.13 + big * 0.08) * gust + tiny * 0.035 * keep2 * mix(0.4, 1.5, wa.y);
-          float dull = 0.03 + 0.085 * (1.0 - keep1) + 0.03 * (1.0 - keep2);
+          float dull = 0.045 + 0.08 * (1.0 - keep1) + 0.03 * (1.0 - keep2);
           vec3 N = normalize(vec3(n.x, -1.0, n.y)), look = -v; // facing down, towards the camera
           float c = max(dot(v, N), 0.0), k0 = 1.0 - 1.7956 * (1.0 - c * c); // below zero the surface is a perfect mirror: outside Snell's window
           // How much comes through from the air (Fresnel), over the range of slopes that one dot of the picture covers
@@ -428,11 +428,11 @@ export function createOcean() {
           vec3 through = k0 > 0.0 ? refract(look, N, 1.34) : normalize(vec3(look.x, 0.02, look.z)), sky = skyColor(normalize(vec3(through.x, max(through.y, 0.04), through.z)));
           // The mirror: the water below, darker the steeper one looks down into it, with the sea floor and the boats in it
           vec3 back = reflect(look, N); back.y = min(back.y, -0.015); back = normalize(back); float down = -back.y;
-          vec3 mirror = mix(mix(uFog, uUp, 0.45), mix(uFog, uUp, 0.12) * 0.48, smoothstep(0.0, 0.8, down)) * (1.0 + 0.5 * clamp(dot(back.xz, uBent.xz), -0.4, 0.6));
-          if (uGroundAt.w > 0.5) { float deep = max(-groundFlat(p), 0.5), t = deep / down; vec2 at = p + back.xz * t; deep = max(-groundFlat(at), 0.5); t = min(t, deep / down * 1.3); float lit = exp(-deep / 55.0) * exp(-t / 95.0) * smoothstep(0.5, 6.0, deep); vec3 bed = vec3(0.34, 0.60, 0.58) * uLight * (0.55 + 0.9 * texture2D(uNoise, at / 61.0).r); mirror = mix(mirror, bed * min(1.0, 0.4 + dot(uUp, vec3(0.8))), lit * 0.85); }
+          vec3 mirror = mix(mix(uFog, uUp, 0.45), mix(uFog, uUp, 0.20) * 0.62, smoothstep(0.0, 0.95, down)) * (1.0 + 0.5 * clamp(dot(back.xz, uBent.xz), -0.4, 0.6));
+          if (uGroundAt.w > 0.5) { float deep = max(-groundFlat(p), 0.5), t = deep / down; vec2 at = p + back.xz * t; deep = max(-groundFlat(at), 0.5); t = min(t, deep / down * 1.3); float lit = exp(-deep / 55.0) * exp(-t / 95.0) * smoothstep(0.5, 6.0, deep); vec3 bed = vec3(0.30, 0.58, 0.66) * uLight * (0.55 + 0.9 * texture2D(uNoise, at / 61.0).r); mirror = mix(mirror, bed * min(1.0, 0.4 + dot(uUp, vec3(0.8))), lit * 0.85); }
           for (int i = 0; i < ${KEELS}; i++) { vec4 K = uKeels[i]; if (K.w <= 0.0) continue; // a boat, as a long round body with a sail: the lit back of it is what shows
             vec3 A = uKeelWay[i].xyz, o = vW - K.xyz; float oa = dot(o, A), ra = dot(back, A), q1 = 1.0 - ra * ra, q2 = dot(o, back) - oa * ra, q3 = dot(o, o) - oa * oa, h = q2 * q2 - q1 * (q3 - 31.4); if (h <= 0.0 || q1 < 0.001) continue; float t = (-q2 - sqrt(h)) / q1, along = oa + ra * t; if (t <= 0.0) continue;
-            float end = smoothstep(56.0, 47.0, abs(along)); vec3 f = normalize(o + back * t - A * along); float edge = smoothstep(0.0, 6.0, h / q1); vec3 skin = mix(uFog * 0.16, mix(uFog, uUp, 0.5) * 0.62, smoothstep(-0.2, 0.9, f.y)); mirror = mix(mirror, skin, end * edge * K.w * exp(-t / 140.0)); }
+            float end = smoothstep(56.0, 47.0, abs(along)); vec3 f = normalize(o + back * t - A * along); float edge = smoothstep(0.0, 14.0, h / q1); vec3 skin = mix(uFog * 0.42, mix(uFog, uUp, 0.5) * 0.68, smoothstep(-0.4, 0.9, f.y)); mirror = mix(mirror, skin, 0.8 * end * edge * K.w * exp(-t / 140.0)); }
           vec3 col = mix(mirror, sky * vec3(0.60, 0.92, 1.0) * 1.12, win);
           // The sun, broken up by the waves: a blinding core, sparks round it on every wave that leans the right way
           float s = k0 > 0.0 ? max(dot(through, uSun), 0.0) : 0.0;
