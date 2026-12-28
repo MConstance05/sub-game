@@ -7,6 +7,7 @@ import { throughWater } from './seabed.js';
 import { carrierFiles } from './carriermodel.js';
 import { jetView, jetReady } from './jetview.js';
 import { airModel } from './airmodels.js';
+import { createLamps, tipsOf, tipLamps, HELI_TIPS } from './lamps.js';
 import { DECK, STAND, STRIP, CATS, SPOTS, stripAt } from '../sim/carrierplan.js';
 import { clamp, wrapAngle } from '../sim/constants.js';
 
@@ -98,9 +99,10 @@ function shadeUnder(o, q, on) {
 
 // ---- one ship ---------------------------------------------------------------------------------------
 const YARD = [[15.7, 81, Math.PI], [15.7, 86.5, Math.PI], [15.7, 92, Math.PI]]; // where the tugs wait, along the wall of the island
+const ends = {};
 function crew(o) { // everything here that belongs to one ship and lives as long as it does
-  const g = new THREE.Group(), spots = SPOTS.map((s) => { const m = make(s.kind); m.position.set(s.x, DECK + STAND[s.kind], s.z); m.rotation.y = -s.h; m.visible = false; const d = shadow(s.kind); d.position.y = -STAND[s.kind] + 0.05; m.add(d); const f = new THREE.Group(); for (const [geo, mat] of distant(s.kind)) f.add(new THREE.Mesh(geo, mat)); f.visible = false; m.userData.far = f; m.add(f); g.add(m); return m; }), wrecks = SPOTS.map(() => null);
-  const tugs = YARD.map(([x, z, h]) => { const m = copy(kit.tug); m.rotation.order = 'YXZ'; g.add(m); return { o: m, x, z, h, v: 0, busy: null }; });
+  const g = new THREE.Group(), spots = SPOTS.map((s) => { const m = make(s.kind); m.add(createLamps((ends[s.kind] ??= tipLamps(s.kind === 'heli' ? HELI_TIPS : tipsOf((standing(s.kind) ?? []).filter(([, mat]) => !mat.transparent).map(([geo]) => geo)), 0.9)))); m.position.set(s.x, DECK + STAND[s.kind], s.z); m.rotation.y = -s.h; m.visible = false; const d = shadow(s.kind); d.position.y = -STAND[s.kind] + 0.05; m.add(d); const f = new THREE.Group(); for (const [geo, mat] of distant(s.kind)) f.add(new THREE.Mesh(geo, mat)); f.visible = false; m.userData.far = f; m.add(f); g.add(m); return m; }), wrecks = SPOTS.map(() => null);
+  const tugs = YARD.map(([x, z, h]) => { const m = copy(kit.tug); m.rotation.order = 'YXZ'; const lamp = createLamps([[[0, 1.75, 0.6], 0xffa31f, -1.6, [0.9, 0.25, 0]]]); m.add(lamp); g.add(m); return { o: m, lamp, x, z, h, v: 0, busy: null }; });
   const ropes = [0, 1].map(() => { const m = new THREE.Mesh(kit.line, kit.rope); m.visible = false; g.add(m); return m; });
   const cats = CATS.map((c) => ({ c, s: 0, going: false, steam: 0 })), across = [Math.cos(STRIP.hdg), Math.sin(STRIP.hdg)];
   const wires = STRIP.wires.map((s) => { const [x, z] = stripAt(s); return { a: [x - across[0] * 14.2, z - across[1] * 14.2], b: [x + across[0] * 14.2, z + across[1] * 14.2], mid: [x, z], pull: null }; });
@@ -159,7 +161,7 @@ function tractors(stage, o, D, on, dt, far) {
   const need = on.filter((a) => a.tg), show = far < 1200; for (const t of D.tugs) if (t.busy && !need.some((a) => a.i === t.busy)) { t.busy = null; t.on = false; }
   for (const a of need) if (!D.tugs.some((t) => t.busy === a.i)) { const t = D.tugs.filter((e) => !e.busy).sort((p, r) => Math.hypot(p.x - a.on.x, p.z - a.on.z) - Math.hypot(r.x - a.on.x, r.z - a.on.z))[0]; if (!t) break; t.busy = a.i; t.on = a.v > 0.3 || Math.hypot(t.x - a.on.x, t.z - a.on.z) > 90; }
   D.tugs.forEach((t, i) => {
-    t.o.visible = show; const a = t.busy && need.find((e) => e.i === t.busy); let gx, gz, gh;
+    t.o.visible = show; t.lamp.visible = !!t.busy; const a = t.busy && need.find((e) => e.i === t.busy); let gx, gz, gh;
     if (a) { const ahead = a.ak === 2 ? 8.4 : 8.1; gh = a.on.h; gx = a.on.x + Math.sin(a.on.h) * ahead; gz = a.on.z - Math.cos(a.on.h) * ahead; t.y = a.on.y - STAND[a.ak === 2 ? 'jet' : 'heli']; if (t.on) { t.x = gx; t.z = gz; t.h = gh; } }
     else { [gx, gz, gh] = YARD[i]; t.y = DECK; }
     if (a && !t.on && Math.hypot(gx - t.x, gz - t.z) < 2.5) { const k = Math.exp(-3.5 * dt), w = wrapAngle(gh - t.h); t.x = gx + (t.x - (t.gx ?? gx)) * k; t.z = gz + (t.z - (t.gz ?? gz)) * k; t.h = wrapAngle(t.h + clamp(w, -2.4 * dt, 2.4 * dt)); if (Math.abs(w) < 0.05 && Math.hypot(gx - t.x, gz - t.z) < 0.12) t.on = true; } // close by: it goes along with the aircraft while it lines up under the nose

@@ -231,7 +231,7 @@ export class Stage {
     if (!q.k) { if (far < (q.pl ? 2600 : p.y < 0 ? 800 : 1500)) this.drawWhales(q, seen, dt); return; }
     if (p.y < 0 && far > 900) return; // lost in the murk
     const big = !!q.cl, war = !big && q.w && warshipReady(), o = this.place('q' + q.i, big ? createCarrier : war ? createWarship : createShip, q, seen), sway = clamp(1 + q.y / 12, 0, 1), L = big ? 1.75 : war ? 0.78 : 1, B = big ? 1.75 : war ? 0.68 : 1;
-    if (war || big) { o.userData.animate(dt, q, far); if (q.tn || q.bh || q.ht || q.pt) { o.updateMatrixWorld(); o.userData.wreck(q, (id, body, mid) => this.shipDebris().tear(o, id, body, mid, q)); } else o.userData.wreck(q); } else o.userData.animate(dt, clamp(q.v / 5, 0, 1)); o.userData.damage(q); o.userData.long = L; o.userData.wide = B; o.userData.war = !!q.w;
+    if (war || big) { o.userData.animate(dt, q, far, p); if (q.tn || q.bh || q.ht || q.pt) { o.updateMatrixWorld(); o.userData.wreck(q, (id, body, mid) => this.shipDebris().tear(o, id, body, mid, q)); } else o.userData.wreck(q); } else o.userData.animate(dt, clamp(q.v / 5, 0, 1)); o.userData.damage(q); o.userData.long = L; o.userData.wide = B; o.userData.war = !!q.w;
     { const s = rideSea(o.userData.sea ??= {}, q.x, q.z, q.h, dt, this.time), k = big ? sway * 0.35 : sway; o.position.x += s.dx * k; o.position.y += s.y * k; o.position.z += s.dz * k; o.rotation.x += s.p * k; o.rotation.z -= s.r * k; } // it rides the sea with all its weight
     if (far > (big ? 4500 : 2800)) return;
     if (q.ht || q.lo || q.fs || q.pt) this.shipSuffers(o, q, dt);
@@ -862,7 +862,7 @@ export class Stage {
     this.fall(dt); this.torn?.move(dt, this.time); if (dt > 0 && this.camera.position.y > -12) this.carrierFx?.update(dt);
     this.fireballs.update(dt); this.plumes.update();
     this.rocket.intensity = this.rocketOn ? 1500 * this.rocketOn * (0.8 + Math.random() * 0.4) : 0;
-    this.rocketOn = 0;
+    if (this.rocketOn) { const p = this.rocket.position; shine(p.x, p.y, p.z, 0xffa860, 60, 5 * this.rocketOn * (0.8 + Math.random() * 0.4), true); } this.rocketOn = 0;
     if (this.plain) this.camera.position.copy(this.plain); // where the view was before it was turned, which is what these views go on from
     if (this.show) this.show(dt); // the guide has a camera of its own
     else if (this.kill) this.killCamera(dt, this.kill);

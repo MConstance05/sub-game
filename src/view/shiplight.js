@@ -21,19 +21,20 @@ export function piecesOf(geo) {
 }
 const v0 = new THREE.Vector3(), I = ISLAND, onIsle = ([x, y, z]) => y > DECK + 3 && y < 44 && x > I.x[0] - 2 && x < I.x[1] + 2 && z > I.z[0] - 2 && z < I.z[1] + 3;
 const outward = ([x, , z]) => { const gaps = [x - I.x[0], I.x[1] - x, z - I.z[0], I.z[1] - z], i = gaps.indexOf(Math.min(...gaps)); return [[-1, 0, 0], [1, 0, 0], [0, 0, -1], [0, 0, 1]][i]; };
+const flood = (o, n) => { const a = hash(n), b = hash(n * 3.3) - 0.5, out = 0.55 + 1.1 * a; return { reach: 46, k: 1.1 + 0.5 * a, aim: unit([o[0] * out + o[2] * b * 1.5, -0.75, o[2] * out + o[0] * b * 1.5]), tight: 4, soft: 3 }; }; // each points at a place of its own
 const unit = (v) => { const l = Math.hypot(...v); return v.map((a) => a / l); };
 
 // Each: at, c (its colour), reach in metres, k (how strong), aim (left out: it shines all round), tight (how narrow), inside (in the hangar), isle (on the island, which cannot stand in its own light)
-export function sourcesOf({ lamps, glass }, points, wide) {
+export function sourcesOf({ lamps, glass }, points) {
   const list = [];
   for (const p of piecesOf(lamps)) {
     const [x, y, z] = p.at, white = p.c[2] > 0.3 && p.c[0] > 0.5; if (white && y < DECK) list.push({ at: [x, y - 0.4, z], c: WARM, reach: 13, k: 0.55, aim: [0, -1, 0], tight: 1, inside: true });
-    else if (white && onIsle(p.at)) { const o = outward(p.at); list.push({ at: [x + o[0] * 0.6, y, z + o[2] * 0.6], c: WARM, reach: 36, k: 2.1, aim: unit([o[0] * 0.8, -0.75, o[2] * 0.8]), tight: 3, isle: true }); }
+    else if (white && onIsle(p.at)) { const o = outward(p.at); list.push({ at: [x + o[0] * 0.6, y, z + o[2] * 0.6], c: WARM, ...flood(o, z), isle: true }); }
     else if (!white && y > DECK && hash(x * 3 + y * 7 + z) < 0.4) list.push({ at: p.at, c: p.c, reach: 6, k: 0.25, isle: true });
   }
   for (const p of piecesOf(glass)) if (onIsle(p.at)) { const o = outward(p.at), lit = paneOf(p.at); if (lit > 0.3) list.push({ at: p.at.map((v, i) => v + o[i] * 0.7), c: [1, 0.74, 0.42], reach: 8, k: 0.42 * lit, aim: unit([o[0], -0.55, o[2]]), tight: 1, isle: true }); }
   for (const p of points) if (p.pool) list.push({ at: p.pool.at ?? [p[0][0], p[0][1] + 2.4, p[0][2]], c: linear(p[1]), isle: onIsle(p[0]), ...p.pool });
-  void wide; return list;
+  return list;
 }
 export const paneOf = (at) => { const h = hash(Math.round(at[0] * 1.3) + Math.round(at[1]) * 17 + Math.round(at[2] * 1.3) * 3.7); return h < 0.24 ? 0.05 : 0.35 + 0.65 * hash(h * 91); }; // some rooms are dark
 
@@ -49,11 +50,11 @@ function hidden(s, x, y, z) { // does something large stand between a lamp and t
 }
 // Adds a lamp to the sums, or takes it away again (`sign` -1)
 function pour(sum, s, sign) {
-  const { at, reach: r, aim, k, c, tight = 1 } = s, lo = [0, 1, 2].map((i) => Math.max(0, Math.floor((at[i] - r - [ROOM.x, ROOM.y, ROOM.z][i]) / ROOM.cell))), hi = [0, 1, 2].map((i) => Math.min([NX, NY, NZ][i] - 1, Math.ceil((at[i] + r - [ROOM.x, ROOM.y, ROOM.z][i]) / ROOM.cell)));
+  const { at, reach: r, aim, k, c, tight = 1, soft = 9 } = s, lo = [0, 1, 2].map((i) => Math.max(0, Math.floor((at[i] - r - [ROOM.x, ROOM.y, ROOM.z][i]) / ROOM.cell))), hi = [0, 1, 2].map((i) => Math.min([NX, NY, NZ][i] - 1, Math.ceil((at[i] + r - [ROOM.x, ROOM.y, ROOM.z][i]) / ROOM.cell)));
   for (let n = lo[2]; n <= hi[2]; n++) for (let j = lo[1]; j <= hi[1]; j++) for (let i = lo[0]; i <= hi[0]; i++) {
     const x = ROOM.x + (i + 0.5) * ROOM.cell, y = ROOM.y + (j + 0.5) * ROOM.cell, z = ROOM.z + (n + 0.5) * ROOM.cell, dx = at[0] - x, dy = at[1] - y, dz = at[2] - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > r * r) continue;
     const d = Math.sqrt(d2) + 0.01, face = aim ? -(dx * aim[0] + dy * aim[1] + dz * aim[2]) / d : 1; if (face <= 0) continue; if (hidden(s, x, y, z)) continue;
-    const q = d2 / (r * r), w = (sign * k * (1 - q) ** 2 * (aim ? face ** tight : 1)) / (1 + 9 * q), o = (n * NY * NX + j * NX + i) * 7, lum = w * (c[0] + c[1] + c[2]); sum[o] += w * c[0]; sum[o + 1] += w * c[1]; sum[o + 2] += w * c[2]; sum[o + 3] += (lum * dx) / d; sum[o + 4] += (lum * dy) / d; sum[o + 5] += (lum * dz) / d; sum[o + 6] += lum;
+    const q = d2 / (r * r), w = (sign * k * (1 - q) ** 2 * (aim ? face ** tight : 1)) / (1 + soft * q), o = (n * NY * NX + j * NX + i) * 7, lum = w * (c[0] + c[1] + c[2]); sum[o] += w * c[0]; sum[o + 1] += w * c[1]; sum[o + 2] += w * c[2]; sum[o + 3] += (lum * dx) / d; sum[o + 4] += (lum * dy) / d; sum[o + 5] += (lum * dz) / d; sum[o + 6] += lum;
   }
 }
 function paint(sum, data) {
@@ -69,29 +70,31 @@ const PORT = arc(-56, 56), STARBOARD = arc(56, 56), AHEAD = arc(0, 112), ASTERN 
 export function carrierLamps(wide) {
   const y = DECK + 0.12, l = [], a = [Math.cos(STRIP.hdg), Math.sin(STRIP.hdg)], put = (at, hex, size, pool, blink, sector) => { const e = [at, hex, size, blink, sector]; e.pool = pool; l.push(e); };
   const tiny = (reach, k) => ({ reach, k });
-  put([-13.6, 17.4, -160], 0xff2a1c, 3.4, { reach: 9, k: 0.7 }, 0, PORT); put([13.6, 17.4, -160], 0x1fff5e, 3.4, { reach: 9, k: 0.6 }, 0, STARBOARD); put([13.3, 34, 90], 0xff2a1c, 2.4, { reach: 6, k: 0.4 }, 0, PORT); put([34.4, 33, 88], 0x1fff5e, 2.4, { reach: 6, k: 0.4 }, 0, STARBOARD);
-  put([23.5, 61.6, 89.4], 0xfff4dc, 3, 0, 0, AHEAD); put([0, 15.2, 166.6], 0xfff4dc, 2.6, { reach: 8, k: 0.5 }, 0, ASTERN); put([23.5, 63.2, 90], 0xff2a1c, 2.2, 0, [1.6, 0.45, 0]);
+  put([-13.1, 17.2, -160], 0xff2a1c, 2.4, { reach: 9, k: 0.7 }, 0, PORT); put([13.1, 17.2, -160], 0x2cff6a, 2.4, { reach: 9, k: 0.6 }, 0, STARBOARD); put([13.8, 33.4, 90], 0xff2a1c, 1.2, { reach: 6, k: 0.4 }, 0, PORT); put([34.2, 33, 88], 0x2cff6a, 1.6, { reach: 6, k: 0.4 }, 0, STARBOARD);
+  put([23.5, 61.6, 90], 0xfff4dc, 2.2, 0, 0, AHEAD); put([0, 15.2, 166.4], 0xfff4dc, 1.8, { reach: 8, k: 0.5 }, 0, ASTERN); put([23.5, 63.2, 90], 0xff2a1c, 1.8, 0, [1.6, 0.45, 0]);
   const on = (s, o, hex, r, pool) => { const [x, z] = stripAt(s); put([x + a[0] * o, y, z + a[1] * o], hex, r, pool); };
-  for (let s = 6; s < 226; s += 11) { on(s, 0, 0xfff1d2, 0.7, tiny(7, 0.5)); for (const o of [-1, 1]) on(s, (o * STRIP.wide) / 2, 0xfff1d2, 0.8, tiny(7, 0.55)); } for (let o = -10; o <= 10; o += 4) on(2, o, 0x37ff74, 0.9, tiny(6, 0.4)); // the strip, green where it begins
+  for (let s = 6; s < 226; s += 11) { on(s, 0, 0xfff1d2, 0.7, tiny(7, 1.1)); for (const o of [-1, 1]) on(s, (o * STRIP.wide) / 2, 0xfff1d2, 0.8, tiny(7, 1.2)); } for (let o = -10; o <= 10; o += 4) on(2, o, 0x37ff74, 0.9, tiny(7, 1)); // the strip, green where it begins
   for (let i = 0; i < 5; i++) put([stripAt(0)[0] - 0.1, 17.4 - i * 1.7, 167.2], 0xff3a22, 0.9, i % 2 ? 0 : { reach: 5, k: 0.3, at: [stripAt(0)[0], 17.4 - i * 1.7, 168.4] }); // hanging down the stern: with the strip they show whether one is in line
-  for (let i = 0; i < EDGE.length; i++) { const [x, z] = EDGE[i], [X, Z] = EDGE[(i + 1) % EDGE.length], n = Math.max(1, Math.round(Math.hypot(X - x, Z - z) / 14)); for (let k = 0; k < n; k++) put([(x + ((X - x) * k) / n) * 0.992, y, (z + ((Z - z) * k) / n) * 0.997], 0x3f6dff, 0.75, tiny(6.5, 0.8)); }
-  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) put([-39.2 + s * (1 + i * 0.45), DECK + 0.75, 88.5], 0x37ff74, 0.7, i === 2 && { reach: 6, k: 0.35 }); put([-39.2, DECK + 1.6, 88.6], 0xffb02a, 1.3, { reach: 6, k: 0.5 }); // what guides them down
-  for (const e of ELEVATORS) for (const s of [-1, 1]) put([e.x - (Math.sign(e.x) * e.w) / 2, y, e.z + (s * e.l) / 2], 0xffa31f, 0.9, tiny(5, 0.5)); // amber where the deck can open
+  for (let i = 0; i < EDGE.length; i++) { const [x, z] = EDGE[i], [X, Z] = EDGE[(i + 1) % EDGE.length], n = Math.max(1, Math.round(Math.hypot(X - x, Z - z) / 14)); for (let k = 0; k < n; k++) put([(x + ((X - x) * k) / n) * 0.992, y, (z + ((Z - z) * k) / n) * 0.997], 0x4f7dff, 0.65, x > 30 && X > 30 && Math.abs(z + ((Z - z) * k) / n - 90) < 24 ? 0 : tiny(8, 2.2)); }
+  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) put([-39.2 + s * (1 + i * 0.45), DECK + 0.75, 88.3], 0x37ff74, 0.7, i === 2 && { reach: 6, k: 0.35 }); put([-39.2, DECK + 1.6, 88.4], 0xffb02a, 1.3, { reach: 6, k: 0.5 }); // what guides them down
+  for (const e of ELEVATORS) for (const s of [-1, 1]) put([e.x - (Math.sign(e.x) * e.w) / 2, y, e.z + (s * e.l) / 2], 0xffa31f, -0.9, tiny(7, 1.2)); // amber where the deck can open
   // Floodlights on the ends of the island and on the mast forward, and lamps over its doors
-  for (const x of [19, 24, 29]) { put([x, 27.4, I.z[0] - 0.3], 0xffd9a0, 1, { at: [x, 27.2, I.z[0] - 1], reach: 34, k: 1.6, aim: unit([0, -0.75, -0.8]), tight: 3 }); put([x, 26.5, I.z[1] + 0.5], 0xffd9a0, 1, { at: [x, 26.3, I.z[1] + 1.2], reach: 30, k: 1.4, aim: unit([0, -0.8, 0.75]), tight: 3 }); }
-  for (const z of [82, 90, 98]) put([I.x[1] + 0.3, 25.5, z], 0xffd9a0, 0.8, { at: [I.x[1] + 1, 25.3, z], reach: 14, k: 0.9, aim: unit([0.4, -0.9, 0]), tight: 2 });
-  put([34, 30, -71], 0xffd9a0, 1.2, { at: [33.4, 29.8, -71], reach: 40, k: 1.7, aim: unit([-0.8, -0.7, 0.1]), tight: 3 });
+  for (const x of [19, 24, 29]) { put([x, 27.4, I.z[0] - 0.3], 0xffd9a0, -1, { at: [x, 27.2, I.z[0] - 1], ...flood([0, 0, -1], x) }); put([x, 26.5, I.z[1] + 0.5], 0xffd9a0, -1, { at: [x, 26.3, I.z[1] + 1.2], ...flood([0, 0, 1], x) }); }
+  for (const z of [82, 90, 98]) put([I.x[1] + 0.3, 25.5, z], 0xffd9a0, -0.8, { at: [I.x[1] + 1, 25.3, z], reach: 14, k: 0.9, aim: unit([0.4, -0.9, 0]), tight: 2 });
+  put([34, 30, -71], 0xffd9a0, -1.2, { at: [33.4, 29.8, -71], reach: 60, k: 4.5, aim: unit([-0.75, -0.65, 0.2]), tight: 3, soft: 3 });
   // Under the edge of the deck, over the walkways: they light patches of the side, with the dark between them
-  for (const s of [-1, 1]) for (let z = -132; z < 140; z += 27) { const x = s * (wide(z, 14, s) + 0.7); if (Math.abs(x) > 12) put([x, 15.6, z], 0xffcf90, 0.6, { at: [x + s * 0.6, 15.4, z], reach: 12, k: 0.8, aim: [0, -1, 0], tight: 1 }); }
+  for (const s of [-1, 1]) for (let z = -132; z < 140; z += 27) { const x = s * (Math.max(wide(z, 12, s), wide(z, 14, s)) + 0.8); if (Math.abs(x) > 10) put([x, 14.4, z], 0xffcf90, -0.8, { at: [x + s * 1.6, 14.2, z], reach: 15, k: 1.5, aim: unit([-s * 0.45, -0.9, 0]), tight: 1.5 }); }
+  // On the roofs of the island: they pick out the number and the foot of the mast
+  for (const [x, z, a] of [[12.4, 85, [0.55, 0.8, 0.25]], [12.4, 93, [0.55, 0.8, -0.1]], [35, 90, [-0.6, 0.8, 0]], [24, 78, [0, 0.8, 0.6]], [24, 105, [0, 0.8, -0.5]]]) l.push(Object.assign([[x, 34, z], 0xe8efff, 0, 0, 0], { pool: { at: [x, 33.6, z], reach: 19, k: 1.5, aim: unit(a), tight: 1.6, isle: true } }));
   return l;
 }
 
 // ---- one ship ------------------------------------------------------------------------
 const no = (name) => PARTS.findIndex((p) => p[0] === name), zoneOf = (z) => (z < ZONES[0] ? 0 : z < ZONES[1] ? 1 : z < ZONES[2] ? 2 : 3), MID = [-120, -42, 32, 120], FEEDS = ['deck1', 'deck2', 'deck2', 'deck3'];
-const aboard = []; // the ships that are drawn in this frame
+let ships = 0; const aboard = []; // the ships that are drawn in this frame
 // `points`: the lamps that show (createLamps). `base`: what `bake` made for a ship that nobody has touched
 export function shipLights(base, points) {
-  const zones = new THREE.Vector4(1, 1, 1, 1), back = new THREE.Matrix4(), v = new THREE.Vector3(), seed = Math.random() * 90; let own = null, mark = '', hits = 0, jolt = 0, sunk = 0, t = seed; const out = new Set(), charge = [1, 1, 1, 1];
+  const zones = new THREE.Vector4(1, 1, 1, 1), back = new THREE.Matrix4(), v = new THREE.Vector3(), eye = new THREE.Vector3(), seed = (ships++ % 9) * 9.7; let own = null, mark = '', hits = 0, jolt = 0, sunk = 0, t = seed; const out = new Set(), charge = [1, 1, 1, 1];
   const harm = (q) => { // lamps that stood where something went off are gone, and a few farther out
     const list = q.ht ?? [], key = `${list.length}|${list.at(-1)?.[2] ?? 0}|${q.tn ?? 0}`; if (key === mark) return; mark = key;
     const broken = ([x, y, z]) => list.some(([a, b, c, r, kind]) => { const d = Math.hypot(x - a, (y - b) * (kind ? 1 : 0.6), z - c); return d < r * 1.5 + 2 || (d < r * 4 + 6 && hash(x * 1.7 + z * 3.1 + y) < 0.45); }) || ((q.tn ?? 0) & 2 && y > 40) || ((q.tn ?? 0) & 1024 && x < -35 && y > DECK + 0.3 && Math.abs(z - 88) < 3);
@@ -102,7 +105,7 @@ export function shipLights(base, points) {
   return {
     zones,
     // What the state of the ship means for its lamps. Everyone gets that state from the host, so the same lamps are dark for all
-    update(o, q, dt, far) {
+    update(o, q, dt, far, camera) {
       t += dt; harm(q); const n = q.ht?.length ?? 0; if (n > hits && dt > 0) jolt = 1.6; hits = n; jolt = Math.max(0, jolt - dt); const works = (name) => (q.pt ? +q.pt[no(name)] / 9 : 1), a = works('engine1') + works('engine2'), dying = q.lo || q.br !== undefined; if (dying) sunk += dt;
       for (let i = 0; i < 4; i++) {
         const feed = Math.min(works(FEEDS[i]), i === 3 ? works('bridge') + 0.3 : 1); let sound = a <= 0 ? 0.3 : clamp(0.35 + 0.65 * Math.min(1, a) - 0.25 * (a < 1.3 ? 1 : 0), 0, 1) * clamp(feed * 2.2, 0, 1);
@@ -112,9 +115,9 @@ export function shipLights(base, points) {
         const want = sound <= 0.02 ? 0 : (0.3 + 0.7 * sound) * (off ? 0.12 : 1); charge[i] += (want - charge[i]) * Math.min(1, dt * (want < charge[i] ? 30 : 14)); zones.setComponent(i, charge[i] < 0.004 ? 0 : charge[i]);
       }
       const shown = far < 3500; for (const p of points) { p.visible = shown; p.userData.power(zones, ZONES); }
-      if (far < 3000 && dark() > 0.02 && q.y > -10) { o.updateMatrixWorld(); aboard.push({ far, o, zones, tex: (own ?? base).tex, back });
-        const sea = (x, y, z, hex, reach, k) => { const p = zones.getComponent(zoneOf(z)); if (p < 0.02) return; v.set(x, y, z).applyMatrix4(o.matrixWorld); if (v.y > 0.5) shine(v.x, v.y, v.z, hex, reach, k * p, true); }; // and the water, which has no such picture
-        if (far < 1400) { sea(-17, 17, -158, 0xff2a1c, 13, 0.5); sea(17, 17, -158, 0x1fff5e, 13, 0.4); sea(2, 14, 170, 0xffe0b0, 16, 0.5); if (out.size < 60) for (const e of ELEVATORS.slice(0, 2)) sea(37, 13, e.z, 0xffb868, 20, 0.6); sea(-41, 14, 90, 0xffc27a, 14, 0.35); sea(-41, 14, -20, 0xffc27a, 14, 0.3); sea(38, 24, 90, 0xffc27a, 18, 0.35); } }
+      if (far < 3000 && dark() > 0.02 && q.y > -10) { o.updateMatrixWorld(); const from = eye.copy(camera).applyMatrix4(back.copy(o.matrixWorld).invert()); aboard.push({ far, o, zones, tex: (own ?? base).tex });
+        const sea = (x, y, z, hex, reach, k, side) => { if (side) { const a = from.x - x, b = from.z - z, turn = Math.cos((56 * Math.PI) / 180), see = clamp((((a * side) * 0.829 - b * 0.559) / Math.hypot(a, b) - turn) * 12 + 0.5, 0, 1); k *= see; if (!see) return; } const p = zones.getComponent(zoneOf(z)); if (p < 0.02) return; v.set(x, y, z).applyMatrix4(o.matrixWorld); if (v.y > 0.5) shine(v.x, v.y, v.z, hex, reach, k * p, true); }; // and the water, which has no such picture
+        if (far < 1400) { sea(-17, 17, -158, 0xff2a1c, 34, 4, -1); sea(17, 17, -158, 0x1fff5e, 34, 3.4, 1); sea(2, 14, 170, 0xffe0b0, 36, 4); if (out.size < 60) for (const e of ELEVATORS.slice(0, 2)) sea(37, 13, e.z, 0xffb868, 44, 5); sea(-41, 14, 90, 0xffc27a, 36, 3.4); sea(-41, 14, -20, 0xffc27a, 36, 3); sea(38, 24, 90, 0xffc27a, 42, 3); } }
     },
     dispose() { own?.tex.dispose(); own = null; },
   };
