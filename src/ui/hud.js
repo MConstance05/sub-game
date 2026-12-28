@@ -14,7 +14,7 @@ const FONT = '"Barlow Condensed", "Arial Narrow", sans-serif';
 const deg3 = (a) => String(Math.round(((a * 180) / Math.PI + 360) % 360) % 360).padStart(3, '0');
 export const km = (m) => (m / 1000).toFixed(m < 9950 ? 1 : 0) + ' km';
 const FAST = '#ffe27a', big = (k) => k === 'n' || k === 'd'; // hypersonics, and whether a kind on the plan is an SLBM
-const DEPTH_MAX = 440;
+const DEPTH_MAX = 440, TARGET_ROOM = 48; // the second: pixels beside the depth gauge for the depth you are going to
 const many = (n) => (n === Infinity ? '∞' : n);
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
 
@@ -245,12 +245,12 @@ export class Hud {
     const c = this.r.gauge, g = c.getContext('2d'), d = this.dpr;
     if (!c.width) return;
     g.setTransform(d, 0, 0, d, 0, 0);
-    const w = c.width / d, h = c.height / d, top = 14, bot = h - 14, x = w - 34;
+    const w = c.width / d - TARGET_ROOM, h = c.height / d, top = 14, bot = h - 14, x = w - 34;
     const y = (dep) => top + (clamp(dep, 0, DEPTH_MAX) / DEPTH_MAX) * (bot - top);
-    const floor = -terrain.heightAt(me.x, me.z), crush = me.cr ?? SUB.crushDepth, key = [w, h, d, ...[y(floor), y(crush), y(-me.oy), y(-me.y)].map((q) => Math.round(q * d * 2))].join();
+    const floor = -terrain.heightAt(me.x, me.z), crush = me.cr ?? SUB.crushDepth, target = `${Math.round(-me.oy)} m`, key = [w, h, d, ...[y(floor), y(crush), y(-me.oy), y(-me.y)].map((q) => Math.round(q * d * 2)), target].join();
     if (this.gaugeKey === key) return; // nothing has moved by half a pixel
     this.gaugeKey = key;
-    g.clearRect(0, 0, w, h);
+    g.clearRect(0, 0, w + TARGET_ROOM, h);
     g.fillStyle = 'rgba(8,24,33,0.6)'; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(4,14,20,0.7)'; g.fillRect(x, top, 22, bot - top);
     g.fillStyle = 'rgba(127,227,196,0.35)'; g.fillRect(x, y(0), 22, y(SUB.missileDepth) - y(0));
@@ -269,7 +269,10 @@ export class Hud {
     g.setLineDash([3, 3]); g.strokeStyle = '#8fc7dd'; g.beginPath(); g.moveTo(x - 6, y(WORLD.layerDepth)); g.lineTo(x + 22, y(WORLD.layerDepth)); g.stroke(); g.setLineDash([]);
     g.fillStyle = RED; g.fillRect(x - 5, y(crush) - 1, 27, 2); { const at = crush + 22, near = Math.round(at / 100) * 100; g.fillText(crush < SUB.crushDepth - 4 ? `Crush ${crush}` : 'Crush', x - 9, y(Math.abs(at - near) < 20 ? near + (at < near ? -22 : 22) : at)); }
     g.shadowBlur = 0;
-    const oy = y(-me.oy); g.strokeStyle = AMBER; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 3, oy); g.lineTo(x + 25, oy); g.stroke(); g.lineWidth = 1;
+    const oy = y(-me.oy); g.strokeStyle = AMBER; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 3, oy); g.lineTo(w + 5, oy); g.stroke(); g.lineWidth = 1;
+    // The depth you are going to, on a tag of its own at the end of the amber line
+    g.font = `700 16px ${FONT}`; g.textAlign = 'left'; const tag = g.measureText(target).width + 9, ty = clamp(oy, 10, h - 10);
+    g.fillStyle = 'rgba(8,24,33,0.82)'; g.fillRect(w + 4, ty - 10, tag, 20); g.fillStyle = AMBER; g.fillRect(w + 4, ty - 10, 2, 20); g.fillText(target, w + 10, ty + 1);
     const my = y(-me.y); g.fillStyle = WHITE; g.beginPath(); g.moveTo(x + 22, my); g.lineTo(x + 32, my - 6); g.lineTo(x + 32, my + 6); g.fill(); g.fillRect(x, my - 1, 22, 2);
   }
 
