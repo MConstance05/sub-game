@@ -83,3 +83,8 @@ export function wayOver(from, to, strip = true) {
   while (queue.length) { const n = queue.shift(); if (n === to) break; for (const [a, b, s] of ways) { const o = a === n ? b : b === n ? a : null; if (o && !came.has(o) && (strip || !s)) { came.set(o, n); queue.push(o); } } }
   if (!came.has(to)) return null; const out = []; for (let n = to; n; n = came.get(n)) out.unshift(at[n]); return out;
 }
+// Where aircraft stand below: x, z, heading. The model leaves these places free (JETS and HELIS in hangar.py). The first are the ones that the doors show
+export const BAYS = {
+  jet: [62.7, -12.7, 52.6, -2.8, 72.8, -22.6, 82.7, 42.4, 32.2, 92.8, 103, 7.4].map((z) => [-7.2, z, Math.PI / 2]),
+  heli: [[-8.5, 133.5, -Math.PI / 2], ...[38.5, 27, 95, 106.5, 118, -38].map((z) => [9.5, z, 0])],
+};

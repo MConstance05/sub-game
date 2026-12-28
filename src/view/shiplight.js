@@ -69,16 +69,18 @@ export function bake(list) { const sum = new Float32Array(CELLS * 7), data = new
 // Navigation lights show red to port, green to starboard and white ahead and astern, each only from the side it is meant for. See createLamps (lamps.js) for what stands where
 const arc = (deg, half) => [Math.sin((deg * Math.PI) / 180), -Math.cos((deg * Math.PI) / 180), Math.cos((half * Math.PI) / 180)];
 const PORT = arc(-56, 56), STARBOARD = arc(56, 56), AHEAD = arc(0, 112), ASTERN = arc(180, 68);
-export function carrierLamps(wide) {
+const WIDE = [0, 1, -0.2]; // seen from behind the ship, and a little from the side
+export function carrierLamps(wide, lamps) {
   const y = DECK + 0.12, l = [], a = [Math.cos(STRIP.hdg), Math.sin(STRIP.hdg)], put = (at, hex, size, pool, blink, sector) => { const e = [at, hex, size, blink, sector]; e.pool = pool; l.push(e); };
   const tiny = (reach, k) => ({ reach, k });
   put([-13.1, 17.2, -160], 0xff2a1c, 2.4, { reach: 9, k: 0.7 }, 0, PORT); put([13.1, 17.2, -160], 0x2cff6a, 2.4, { reach: 9, k: 0.6 }, 0, STARBOARD); put([13.8, 33.4, 90], 0xff2a1c, 1.2, { reach: 6, k: 0.4 }, 0, PORT); put([34.2, 33, 88], 0x2cff6a, 1.6, { reach: 6, k: 0.4 }, 0, STARBOARD);
   put([23.5, 61.6, 90], 0xfff4dc, 2.2, 0, 0, AHEAD); put([0, 15.2, 166.4], 0xfff4dc, 1.8, { reach: 8, k: 0.5 }, 0, ASTERN); put([23.5, 63.2, 90], 0xff2a1c, 1.8, 0, [1.6, 0.45, 0]);
   const on = (s, o, hex, r, pool) => { const [x, z] = stripAt(s); put([x + a[0] * o, y, z + a[1] * o], hex, r, pool); };
   for (let s = 6; s < 226; s += 11) { on(s, 0, 0xfff1d2, 0.7, tiny(7, 1.1)); for (const o of [-1, 1]) on(s, (o * STRIP.wide) / 2, 0xfff1d2, 0.8, tiny(7, 1.2)); } for (let o = -10; o <= 10; o += 4) on(2, o, 0x37ff74, 0.9, tiny(7, 1)); // the strip, green where it begins
-  for (let i = 0; i < 5; i++) put([stripAt(0)[0] - 0.1, 17.4 - i * 1.7, 167.2], 0xff3a22, 0.9, i % 2 ? 0 : { reach: 5, k: 0.3, at: [stripAt(0)[0], 17.4 - i * 1.7, 168.4] }); // hanging down the stern: with the strip they show whether one is in line
   for (let i = 0; i < EDGE.length; i++) { const [x, z] = EDGE[i], [X, Z] = EDGE[(i + 1) % EDGE.length], n = Math.max(1, Math.round(Math.hypot(X - x, Z - z) / 14)); for (let k = 0; k < n; k++) put([(x + ((X - x) * k) / n) * 0.992, y, (z + ((Z - z) * k) / n) * 0.997], 0x4f7dff, 0.65, x > 30 && X > 30 && Math.abs(z + ((Z - z) * k) / n - 90) < 24 ? 0 : tiny(8, 2.2)); }
-  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) put([-39.2 + s * (1 + i * 0.45), DECK + 0.75, 88.3], 0x37ff74, 0.7, i === 2 && { reach: 6, k: 0.35 }); put([-39.2, DECK + 1.6, 88.4], 0xffb02a, 1.3, { reach: 6, k: 0.5 }); // what guides them down
+  // What guides them down, and the line of red lamps that hangs down the stern: one for each lens that the model has there
+  let n = 0; for (const p of piecesOf(lamps)) { const [x, y, z] = p.at, [r, g, b] = p.c, stern = z > 160, hue = g > 0.5 && b > 0.3 && r < 0.3 ? 0x21ffc8 : g > 0.3 && b < 0.1 ? 0xffc23a : r > 0.6 && g < 0.1 ? 0xff2412 : 0; if (!hue || !(stern || (Math.abs(z - 88) < 3 && x < -35)) || Math.max(...p.size) < 0.2) continue;
+    put([x, y, z + 0.22], hue, -(hue === 0xffc23a ? 1.9 : 1.35), n++ % 4 ? 0 : stern ? { reach: 5, k: 0.3, at: [x, y, z + 1.4] } : { reach: 6, k: 0.32, at: [x, y, z + 0.8] }, 0, WIDE); }
   for (const e of ELEVATORS) for (const s of [-1, 1]) put([e.x - (Math.sign(e.x) * e.w) / 2, y, e.z + (s * e.l) / 2], 0xffa31f, -0.9, tiny(7, 1.2)); // amber where the deck can open
   // Floodlights on the ends of the island and on the mast forward, and lamps over its doors
   for (const x of [19, 24, 29]) { const y = x > 26 ? 26 : 27.4; put([x, y, I.z[0] - 0.3], 0xffd9a0, -1, { at: [x, y - 0.2, I.z[0] - 1], ...flood([0, 0, -1], x) }); put([x, 26.5, I.z[1] + 0.5], 0xffd9a0, -1, { at: [x, 26.3, I.z[1] + 1.2], ...flood([0, 0, 1], x) }); }

@@ -131,7 +131,7 @@ function goesBelow(g, q, w, n) {
 function comesUp(g, q, w) {
   if (!(w.ready >= 1)) return; if (!w.spot) { const s = freeSpot(q, w.kind); if (!s || q.movers.some((m) => m.act === 'wait')) return; w.spot = s.name; }
   const port = w.kind === 'heli' && w.spot !== 'h4', onto = w.spot === 'h4' ? 1 : w.spot === 'j5' ? 0 : null, n = freeLift(q, port ? [2] : onto !== null ? [onto] : [1, 0]); if (n === null) { if (!w.craft && w.hold === undefined) w.hold = g.time; if (g.time - w.hold > 60) { w.spot = null; w.hold = undefined; } return; }
-  w.hold = undefined; const e = placeOf(ELEVATORS[n].name), m = mover(g, q, w, { x: e.x + (n === 2 ? 0 : -14), z: e.z + (n === 2 ? -14 : 0), h: e.h }, { act: 'wait', lift: n, tug: 1, straight: onto !== null }); m.y = HANGAR + STAND[w.kind];
+  w.hold = undefined; const e = placeOf(ELEVATORS[n].name), m = mover(g, q, w, { x: e.x + (n === 2 ? 14 : -14), z: e.z, h: e.h }, { act: 'wait', lift: n, tug: 1, straight: onto !== null }); m.y = HANGAR + STAND[w.kind];
 }
 
 // The room an aircraft takes up on deck: its body and its wings, as boxes [ahead, half across, half along], and whether two of them meet
@@ -193,7 +193,8 @@ const ACTS = {
   tow(g, q, m, dt) { if (m.s < m.way.len) { rolls(q, m, dt, O.tow * 1.3, m.way.len); return; } if (!m.then) { const left = wrapAngle(spotOf(m.w.spot).h - m.h); m.h = wrapAngle(m.h + clamp(left, -0.3 * dt, 0.3 * dt)); if (Math.abs(left) < 0.005) { settled(q, m); m.nodes = []; } return; } m.way = m.then; m.then = null; m.s = m.v = 0; goes(m, 'push'); },
   // ---- on an elevator
   down(g, q, m, dt) { if (!canLift(q, m.lift)) return; q.el[m.lift] = up1(q.el[m.lift] + dt / O.lift); m.y = DECK + (HANGAR - DECK) * q.el[m.lift] + STAND[m.kind]; if (q.el[m.lift] >= 1) goes(m, 'below'); },
-  below(g, q, m, dt) { m.x -= 2.2 * dt; if (m.t < 6.4) return; m.dead = true; m.w.craft = null; m.w.at = 'hangar'; },
+  below(g, q, m, dt) { m.x += (m.lift === 2 ? 2.2 : -2.2) * dt; // towards the middle of the ship
+    if (m.t < 6.4) return; m.dead = true; m.w.craft = null; m.w.at = 'hangar'; },
   wait(g, q, m, dt) { // in the hangar, until the platform is down, and on to it
     if (q.el[m.lift] < 1) return; const e = placeOf(ELEVATORS[m.lift].name), d = Math.hypot(e.x - m.x, e.z - m.z), k = Math.min(1, (2.2 * dt) / Math.max(d, 1e-6)); m.x += (e.x - m.x) * k; m.z += (e.z - m.z) * k; if (d < 0.05) goes(m, 'rise');
   },
