@@ -77,7 +77,7 @@ const SIZE = 26, shade = {};
 function shadowOf(name, geos) {
   if (shade[name]) return shade[name]; const n = 128, c = document.createElement('canvas'), b = document.createElement('canvas'); c.width = c.height = b.width = b.height = n; const x = c.getContext('2d'), y = b.getContext('2d'), k = n / SIZE; x.fillStyle = '#000'; x.beginPath();
   for (const g of geos) { const P = g.attributes.position, I = g.index, at = (i) => (I ? I.getX(i) : i); for (let i = 0; i < (I ? I.count : P.count); i += 3) for (let e = 0; e < 3; e++) { const v = at(i + e); x[e ? 'lineTo' : 'moveTo'](n / 2 + P.getX(v) * k, n / 2 + P.getZ(v) * k); } }
-  x.fill('nonzero'); x.strokeStyle = '#000'; x.lineWidth = 0.6; x.stroke(); y.filter = 'blur(3.5px)'; y.globalAlpha = 0.62; y.drawImage(c, 0, 0); y.filter = 'blur(1.5px)'; y.globalAlpha = 0.25; y.drawImage(c, 0, 0);
+  x.fill('nonzero'); x.strokeStyle = '#000'; x.lineWidth = 0.6; x.stroke(); y.filter = 'blur(2.2px)'; y.globalAlpha = 0.5; y.drawImage(c, 0, 0); y.filter = 'blur(1.5px)'; y.globalAlpha = 0.22; y.drawImage(c, 0, 0);
   const map = new THREE.CanvasTexture(b), mat = new THREE.MeshBasicMaterial({ map, color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   kit.quad ??= new THREE.PlaneGeometry(SIZE, SIZE).rotateX(-Math.PI / 2); return (shade[name] = mat);
 }
@@ -154,8 +154,9 @@ function tractors(stage, o, D, on, dt, far) {
     t.o.visible = show; const a = t.busy && need.find((e) => e.i === t.busy); let gx, gz, gh;
     if (a) { const ahead = a.ak === 2 ? 8.4 : 8.1; gh = a.on.h; gx = a.on.x + Math.sin(a.on.h) * ahead; gz = a.on.z - Math.cos(a.on.h) * ahead; t.y = a.on.y - STAND[a.ak === 2 ? 'jet' : 'heli']; if (t.on) { t.x = gx; t.z = gz; t.h = gh; } }
     else { [gx, gz, gh] = YARD[i]; t.y = DECK; }
-    if (!t.on || !a) { const dx = gx - t.x, dz = gz - t.z, d = Math.hypot(dx, dz), pace = a ? 14 : 6; if (d < 0.25) { t.x = gx; t.z = gz; const w = wrapAngle(gh - t.h); t.h += clamp(w, -2.4 * dt, 2.4 * dt); if (a && Math.abs(w) < 0.05) t.on = true; t.v = 0; } else { t.v = Math.min(pace, (t.v ?? 0) + 5 * dt, 1 + d * 1.6); t.h = wrapAngle(t.h + clamp(wrapAngle(Math.atan2(dx, -dz) - t.h), -2.6 * dt, 2.6 * dt)); const go = Math.min(d, t.v * dt); t.x += (dx / d) * go; t.z += (dz / d) * go; } }
-    t.o.position.set(t.x, t.y, t.z); t.o.rotation.y = -t.h;
+    if (a && !t.on && Math.hypot(gx - t.x, gz - t.z) < 2.5) { const k = Math.exp(-3.5 * dt), w = wrapAngle(gh - t.h); t.x = gx + (t.x - (t.gx ?? gx)) * k; t.z = gz + (t.z - (t.gz ?? gz)) * k; t.h = wrapAngle(t.h + clamp(w, -2.4 * dt, 2.4 * dt)); if (Math.abs(w) < 0.05 && Math.hypot(gx - t.x, gz - t.z) < 0.12) t.on = true; } // close by: it goes along with the aircraft while it lines up under the nose
+    else if (!t.on || !a) { const dx = gx - t.x, dz = gz - t.z, d = Math.hypot(dx, dz), pace = a ? 14 : 6; if (d < 0.25) { t.x = gx; t.z = gz; const w = wrapAngle(gh - t.h); t.h += clamp(w, -2.4 * dt, 2.4 * dt); if (a && Math.abs(w) < 0.05) t.on = true; t.v = 0; } else { t.v = Math.min(pace, (t.v ?? 0) + 5 * dt, 1 + d * 1.6); t.h = wrapAngle(t.h + clamp(wrapAngle(Math.atan2(dx, -dz) - t.h), -2.6 * dt, 2.6 * dt)); const go = Math.min(d, t.v * dt); t.x += (dx / d) * go; t.z += (dz / d) * go; } }
+    t.gx = a ? gx : undefined; t.gz = a ? gz : undefined; t.o.position.set(t.x, t.y, t.z); t.o.rotation.y = -t.h;
   });
 }
 
