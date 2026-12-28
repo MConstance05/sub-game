@@ -21,6 +21,8 @@ import { createNeedle } from './needle.js';
 import { createNukeTorp } from './nuketorp.js';
 import { createWaterline } from './waterline.js';
 import { createClosing } from './closing.js';
+import { createSubSea } from './subsea.js';
+import { drawCaustics, causticUniforms } from './caustics.js';
 import { createSonar } from './sonar.js';
 import { createDrone } from './drone.js';
 import { flyCamera } from './flycam.js';
@@ -112,7 +114,7 @@ export class Stage {
     this.breakup = createBreakup(this); this.wakes = createWakes(this.scene);
     this.shocks = createShocks(this.scene); this.plumes = createPlumes(this.scene); this.heat = createHeat(this.scene); this.fireballs = createFireballs(this.scene, this.effects, this.plumes, this.heat); this.fireballs.floor = (x, y, z) => { const v = (this.tmp13 ??= new THREE.Vector3()); return (this.carriers ?? []).some(({ o }) => { o.worldToLocal(v.set(x, y, z)); return v.y > DECK - 2 && v.y < 50 && onDeck(v.x, v.z); }) ? DECK : 0; }; this.blaze = await createBlaze(this.scene); this.blaze.onEmber = (x, y, z, vx, vy, vz) => this.effects.emit('fire', x, y, z, vx, vy, vz, 0.07 + Math.random() * 0.09, 0.7 + Math.random() * 1.1, 0.2, 1);
 
-    this.waterline = createWaterline(this.renderer); this.closing = createClosing(this.effects);
+    this.waterline = createWaterline(this.renderer); this.closing = createClosing(this.effects); this.subsea = createSubSea(this);
 
     this.near = { shine, blink }; // light on whatever is round it, for those who only have the stage (nearlight.js)
     this.view = { yaw: 0, pitch: -0.16, dist: 135, zoom: 0, side: 0 }; // side: 1 keeps the camera above the water, -1 below, 0 follows the boat
@@ -170,7 +172,7 @@ export class Stage {
     this.flotsam = []; this.streams = []; this.volleys = []; this.bursts = [];
     for (const a of this.adrift) this.discard(a.o);
     this.adrift = []; this.debris = []; this.scraps = []; this.gone.clear(); this.scan = this.fly = this.kill = this.chase = this.chaseFrom = this.scanFrom = this.killFrom = this.chaseEnd = this.plain = null; this.shake = this.rocketOn = this.nextChirp = 0;
-    this.effects.clear(); this.clearDots(); this.waterline.clear(); this.closing.clear(); this.side = 0;
+    this.effects.clear(); this.clearDots(); this.waterline.clear(); this.closing.clear(); this.subsea.clear(); this.side = 0;
     this.focusReady = false;
   }
 
@@ -210,9 +212,10 @@ export class Stage {
       o.rotation.x += ((bow - stern) / 70) * 0.5 * k;
       o.rotation.z += Math.sin(this.time * 0.7 + e.x * 0.01) * 0.018 * k;
     }
+    this.subsea.sway(key, o, e, dt);
     o.userData.animate(dt, { speed: e.v, rudder: e.rud ?? 0, climb: clamp((e.vy ?? 0) / 8, -1, 1), depth });
     if (depth < 12 && this.camera.position.y > 0) wantMirror(o, 55, 5, 13 - Math.max(0, depth));
-    this.subWake(o, e, dt); this.surfacing(o, e, dt); this.closing.follow(key, o, e, dt, this.time, this.camera.position, (k) => this.onSplash?.(e, 0.35 * k)); this.tow(key, o, e, seen, dt);
+    this.subWake(o, e, dt); this.subsea.follow(key, o, e, dt); this.closing.follow(key, o, e, dt, this.time, this.camera.position, (k) => this.onSplash?.(e, 0.35 * k)); this.tow(key, o, e, seen, dt);
     return o;
   }
 
@@ -266,8 +269,8 @@ export class Stage {
   fireOn(o, key, q, k, wide, at, tall = 1) {
     const far = Math.hypot(o.position.x - this.camera.position.x, o.position.z - this.camera.position.z), speed = q.lo ? 0 : q.v ?? 0, v = (this.tmp12 ??= new THREE.Vector3()), f = footing(o, key, at, wide, q, this.time), p = new THREE.Vector3();
     const put = (h, s) => { if (!stand(o, h, v, s.n) || v.y < waveHeight(v.x, v.z, this.time) + 0.15) return false; s.x = v.x; s.y = v.y; s.z = v.z; return true; };
-    this.blaze.burn(key, { k, wide, far, tall, over: (f.ring ?? 0) * 0.55, v: [Math.sin(q.h) * speed, -Math.cos(q.h) * speed], dark: 0.55 + 0.45 * Math.min(1, k * 1.5),
-      foot: (s) => { const h = step(o, f, wide); s.n = new THREE.Vector3(); if (!h || !put(h, s) || s.n.y < -0.35) return false; s.d = h.d; s.at = (l) => { if (!put(h, l)) l.t = 99; }; return true; },
+    this.blaze.burn(key, { k, wide, far, tall, over: (f.ring ?? 0) * 0.55, struck: f.struck ?? 0, v: [Math.sin(q.h) * speed, -Math.cos(q.h) * speed], dark: 0.55 + 0.45 * Math.min(1, k * 1.5),
+      foot: (s, heart) => { const h = step(o, f, wide, heart); s.n = new THREE.Vector3(); if (!h || !put(h, s) || s.n.y < -0.35) return false; s.core = f.core; s.at = (l) => { if (!put(h, l)) l.t = 99; }; return true; },
       spot: (s) => { const h = step(o, f, wide); if (!h || !stand(o, h, v)) return false; p.copy(v); if (stand(o, f.seat, v)) p.lerp(v, Math.random() * 0.6); if (h.rim) p.lerp(v.copy(at).applyMatrix4((o.userData.partAt?.(at.z) ?? o).matrixWorld), Math.random() * 0.7); if (p.y < 0.4) return false; s.x = p.x; s.y = p.y; s.z = p.z; return true; } });
   }
   // Fires on the destroyer, each as big as the host says, and thin smoke and sparks from parts that are hurt but not burning
@@ -424,43 +427,6 @@ export class Stage {
     line.userData.follow(from, back, e.ar, e.v ?? 0, dt, this.floorAt ??= (x, z) => this.terrain.heightAt(x, z));
   }
 
-  // Breaking the surface. The bow throws up water as it bursts through, water pours off whatever is in the
-  // air, and the hull slams down in a sheet of spray. Everything scales with how fast the boat moves, so a
-  // slow rise only drains quietly off the deck.
-  surfacing(o, e, dt) {
-    const u = o.userData, fx = this.effects, j = (k) => (Math.random() - 0.5) * k, vy = e.vy ?? 0;
-    const cp = Math.cos(e.p), sp = Math.sin(e.p), sin = Math.sin(e.h), cos = Math.cos(e.h);
-    const at = (s, side, up) => [e.x + sin * cp * s + cos * side, e.y + sp * s + up, e.z - cos * cp * s + sin * side]; // s metres forward of the middle
-    const was = u.sea ??= { bow: 0, wet: 0 }, bow = e.y + sp * 50 + 4, speed = dt > 0 ? (bow - was.bow) / dt : 0;
-    if (was.seen && was.bow < 0 && bow >= 0 && speed > 5) { // the bow bursts through
-      const k = Math.min(1.4, speed / 14), [x, , z] = at(48, 0, 0);
-      for (let i = 0; i < 420 * k; i++) { const a = Math.random() * 6.283, q = Math.random(); fx.emit('spray', x + Math.cos(a) * 6 * q, 0, z + Math.sin(a) * 6 * q, Math.cos(a) * (3 + 11 * q) * k + sin * e.v * 0.6, (6 + Math.random() * 22 * (1 - q * 0.6)) * k, Math.sin(a) * (3 + 11 * q) * k - cos * e.v * 0.6, 0.7 + Math.random() * 2.4, 1.8 + Math.random() * 2.6, 1.3, 0.35 + Math.random() * 0.35); }
-      fx.foamPatch(x, z, 15 * k, 50); this.onSplash?.(e, 0.45 * k);
-    }
-    if (was.seen && bow < was.bow && speed < -5 && was.high > 9 && bow < 5) { // and slams back down
-      const k = Math.min(1.5, (was.high - 4) / 14); was.high = 0;
-      for (let i = 0; i < 900 * k; i++) {
-        const side = Math.random() < 0.5 ? -1 : 1, s = -12 + Math.random() * 64, [x, , z] = at(s, side * 5, 0), out = (5 + Math.random() * 17) * k, up = (3 + Math.random() * 15) * k * (0.5 + 0.5 * Math.max(0, s) / 52);
-        fx.emit('spray', x + j(3), 0, z + j(3), cos * side * out + sin * e.v * 0.5, up, sin * side * out - cos * e.v * 0.5, 0.8 + Math.random() * 3, 1.8 + Math.random() * 2.8, 1.5, 0.3 + Math.random() * 0.35);
-      }
-      for (let i = 0; i < 46 * k; i++) { const side = i % 2 ? 1 : -1, [x, , z] = at(Math.random() * 52, side * 9, 0); fx.emit('mist', x, 2, z, cos * side * 6, 3 + Math.random() * 6, sin * side * 6, 4 + Math.random() * 4, 2.5 + Math.random() * 2, 1.7, 0.3); }
-      for (const s of [6, 24, 42]) { const [x, , z] = at(s, 0, 0); fx.foamPatch(x, z, 17, 34); }
-      this.onSplash?.(e, 0.9 * k); this.shakeFrom(e, 1.1 * k);
-    }
-    was.high = bow > 0 ? Math.max(was.high ?? 0, bow) : 0;
-    const top = e.y + Math.abs(sp) * 50 + 5; // the highest part of the hull
-    if (top > 0.5 && (vy > 0.6 || speed > 2)) was.wet = Math.max(was.wet, clamp(Math.max(vy, speed) / 9, 0.18, 1)); else was.wet = Math.max(0, was.wet - dt / 5);
-    if (was.wet > 0.02 && top > 0.5) {
-      for (let n = dt * 760 * was.wet; Math.random() < n; n--) { // sheets of water running off the deck and sides
-        const s = -48 + Math.random() * 98, side = Math.random() < 0.5 ? -1 : 1, a = 0.5 + Math.random() * 1.2, w = hullPoint(-s, a * side, 0.1, (this.tmp18 ??= new THREE.Vector3())), [x, y, z] = at(s, w.x, w.y);
-        if (y > 0.6) fx.emit('sheet', x, y, z, cos * side * (1.5 + Math.random() * 2) + sin * e.v * 1.2, vy * 0.6 + Math.random(), sin * side * (1.5 + Math.random() * 2) - cos * e.v * 1.2, 2.4 + Math.random() * 3, 0.8 + Math.random() * 0.7, 0.6, 0.3 + 0.45 * was.wet);
-      }
-      const cut = Math.abs(sp) > 0.03 ? clamp(-e.y / sp, -52, 50) : null; // where the sloping hull meets the sea
-      if (cut !== null) for (let n = dt * 260 * was.wet; Math.random() < n; n--) { const side = Math.random() < 0.5 ? -1 : 1, [x, , z] = at(cut + j(9), side * 6, 0); fx.emit(Math.random() < 0.5 ? 'foam' : 'spray', x, 0.3, z, cos * side * (3 + Math.random() * 5), 2 + Math.random() * 7 * was.wet, sin * side * (3 + Math.random() * 5), 1.4 + Math.random() * 2.6, 1.6 + Math.random() * 3, 1.6, 0.4); }
-    }
-    was.bow = bow; was.seen = true;
-  }
-
   // Air, oil and smoke coming out of the holes
   leak(o, e, dt) {
     if (!e.sc?.length) return;
@@ -561,14 +527,7 @@ export class Stage {
       if (y > 0) { fx.emit('spray', x, y, z, cos * side * (1 + Math.random() * 3) + r() * 2, 6 + Math.random() * 13, sin * side * (1 + Math.random() * 3) + r() * 2, 0.4 + Math.random() * 1.1, 0.9 + Math.random() * 1.1, 2.2, 0.4); if (Math.random() < 0.12) fx.emit('mist', x, y + 1, z, cos * side * 2, 6 + Math.random() * 8, sin * side * 2, 1 + Math.random() * 1.4, 1.2 + Math.random(), 2, 0.3); }
       else fx.emit('bubble', x, y, z, cos * side * (2 + Math.random() * 3) + r() * 2, 4 + Math.random() * 7, sin * side * (2 + Math.random() * 3) + r() * 2, 0.4 + Math.random() * 1.3, 2 + Math.random() * 3, 0.8, 0.7);
     }
-    if (e.y > -8 && f > 0.12) {
-      every(120 * f, () => {
-        const side = Math.random() < 0.5 ? 1 : -1, d = -50 + Math.random() * 105;
-        const [x, , z] = back(d, side * (5 + Math.max(0, d + 50) * 0.07), 0);
-        fx.emit('foam', x, 0.3, z, cos * side * 3, 0, sin * side * 3, 1.5 + Math.random() * 2.5, 4 + Math.random() * 5, 2.2, 0.3 * f + 0.08);
-        if (d < -38) fx.emit('spray', x, 0.4, z, cos * side * 5, 4 * f + Math.random() * 3, sin * side * 5, 1 + Math.random(), 1, 0.5, 0.5);
-      });
-    } else {
+    if (e.y < -8 || f <= 0.12) { // at the surface it draws a wake (subsea.js)
       const rate = (e.cav ? 130 : 26 * f * f) + (e.bt > 0 ? 260 : 0) + (e.fl > 0 ? 70 : 0);
       every(rate, () => {
         const blow = e.bt > 0 && Math.random() < 0.65, leak = !blow && e.fl > 0 && Math.random() < 0.6;
@@ -836,7 +795,7 @@ export class Stage {
     const seen = new Set(), fx = this.effects;
     if (state) {
       if (state.me) this.drawSub('me', state.me, seen, dt);
-      for (const c of state.c) if (c.l === 2 && c.alive) this.drawSub('s' + c.k, c, seen, dt); this.closing.done();
+      for (const c of state.c) if (c.l === 2 && c.alive) this.drawSub('s' + c.k, c, seen, dt); this.closing.done(); this.subsea.done(dt);
       for (const q of state.tr ?? []) this.drawTraffic(q, seen, dt);
       this.wakes.update(this.time, this.camera.position);
       for (const t of state.tp) {
@@ -1148,7 +1107,7 @@ export class Stage {
     const day = daytime(this.clock ?? null), dim = day.fixed ? 1 : day.level; // clock: seconds into the round when the day goes by, otherwise null
     const light = under ? daylight(shared.uEye.value.y) * dim : 1, k = 1 - daylight(under ? shared.uEye.value.y : 0);
     this.night = lampNight.value = clamp((0.62 - dim) / 0.35, 0, 1);
-    shared.uLight.value = light;
+    shared.uLight.value = light; causticUniforms.uCausticLight.value = shared.uEye.value.y > -240 && [...this.objects.values()].some((o) => o.userData.water && o.position.y > -230) ? dim : 0;
     // How far you can see: about 600 m near the surface, easing down to a small pool of light in the dark
     shared.uSee.value = (k0 || this.chase ? 230 : this.scan?.f >= 1 ? 150 : 110) + 500 * light;
     const a = under ? SHALLOW : ABOVE, b = under ? DEEP : ABOVE;
@@ -1226,7 +1185,7 @@ export class Stage {
       this.effects.emit('bubble', c.x + Math.sin(a) * d, c.y - 3 + R() * 3.5, c.z - Math.cos(a) * d, (R() - 0.5) * 1.5, 0.5 + R(), (R() - 0.5) * 1.5, 0.04 + R() * 0.12, 0.8 + R() * 1.3, 0.1, 0.55);
     }
   }
-  render() { if (this.bare) { this.bare(); return; } drawWaves(this.renderer, this.time, this.quality === 'low' ? 0.6 : 1); this.ocean.userData.choose(); this.light(false); drawMirror(this.renderer, this.scene, this.camera, this.time, this.quality); this.waterline.render(this.scene, this.camera, this.time, (under) => this.light(under)); this.deepNuke.post(this.renderer, this.camera, this.under, this.chase?.dp ? 0.25 : 1); }
+  render() { if (this.bare) { this.bare(); return; } drawWaves(this.renderer, this.time, this.quality === 'low' ? 0.6 : 1); this.ocean.userData.choose(); this.light(false); if (causticUniforms.uCausticLight.value > 0) drawCaustics(this.renderer); drawMirror(this.renderer, this.scene, this.camera, this.time, this.quality); this.waterline.render(this.scene, this.camera, this.time, (under) => this.light(under)); this.deepNuke.post(this.renderer, this.camera, this.under, this.chase?.dp ? 0.25 : 1); }
 
   // World position to screen pixels; `behind` is true when it is out of view
   project(x, y, z, out = {}) {
