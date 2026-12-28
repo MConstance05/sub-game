@@ -3,6 +3,7 @@
 import { WARSHIP, clamp, wrapAngle, bearingTo } from './constants.js';
 import { afloat } from './shipwreck.js';
 import { works } from './shipparts.js';
+import { stray } from './escort.js';
 
 const { decoy: TOW, bait: BAIT, salvo: SALVO } = WARSHIP, r0 = Math.round, gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const guards = () => ({ tows: TOW.count, towIn: 0, rope: 0, baits: BAIT.count, baitIn: 0, salvos: SALVO.count, salvoIn: 0 });
@@ -27,6 +28,7 @@ export function workGuards(g, q, dt) {
     if ((t.x - q.x) * Math.sin(q.hdg) - (t.z - q.z) * Math.cos(q.hdg) > 40) continue; // from ahead the ship itself is in between
     t.tried.add(tow); lure(g, t, tow, TOW.chance * (0.4 + 0.6 * winch), 'tow');
   }
+  const wide = q.salvos > 1 && !coming.length && stray(g, q); if (wide) fireSalvo(g, q, wide, true); // an escort keeps the last salvo for itself
   const near = (l) => l.sort((a, b) => gap(a, q) - gap(b, q))[0];
   const first = near(coming.filter((t) => t.ship === q && !t.bait && gap(t, q) < BAIT.from && gap(t, q) > 200)); if (first && ![...(first.tried ?? [])].some((b) => b.n !== undefined)) throwBaits(g, q, first);
   const close = near(coming.filter((t) => !t.bait && (t.fast || gap(t, q) < SALVO.from) && !g.salvos.some((s) => s.t === t))); if (close) fireSalvo(g, q, close);
@@ -56,10 +58,10 @@ function moveBait(g, b, dt) {
 }
 
 // Ten rockets that come down where the torpedo will be. One that has turned away meanwhile is safe
-function fireSalvo(g, q, t) {
+function fireSalvo(g, q, t, past = false) { // past: at one that is on its way to another ship
   const fit = works(q, 'mortars'); if (q.salvos <= 0 || q.salvoIn > 0 || !fit) return;
   const vx = Math.sin(t.hdg) * t.v, vz = -Math.cos(t.hdg) * t.v; let T = 2; for (let i = 0; i < 8; i++) T = SALVO.ready + Math.hypot(t.x + vx * T - q.x, t.z + vz * T - q.z) / SALVO.speed;
-  const x = t.x + vx * T, z = t.z + vz * T, d = Math.hypot(x - q.x, z - q.z); if (d < SALVO.near || d > SALVO.far || (vx * (q.x - x) + vz * (q.z - z)) < 0) return;
+  const x = t.x + vx * T, z = t.z + vz * T, d = Math.hypot(x - q.x, z - q.z); if (d < SALVO.near || d > SALVO.far || (!past && vx * (q.x - x) + vz * (q.z - z)) < 0) return;
   const n = SALVO.count - q.salvos; q.salvos--; q.salvoIn = SALVO.every / fit; g.salvos.push({ t, fit, x, z, y: t.y, at: g.time + T });
   g.emit({ e: 'udav', i: q.id, n, x: r0(x), y: r0(Math.min(-4, t.y)), z: r0(z), T: Math.round(T * 100) / 100 }, null);
 }
