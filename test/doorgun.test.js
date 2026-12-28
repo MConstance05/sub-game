@@ -50,7 +50,7 @@ test('mines just under the surface, buoys and boats on the surface are hit; what
 test('a ship gets holes and hurt parts, sparks where the rounds strike, and stays afloat', () => {
   for (const war of [true, false]) {
     const o = set({ more: { traffic: true, war } }), s = o.g.traffic.find((q) => q.kind === 'ship' && !!q.war === war); o.g.traffic = [s]; const hold = () => { Object.assign(s, { x: 450, z: 0, hdg: 0, v: 0, course: 0 }); o.q.hp = 100; Object.assign(o.q, { x: 300, y: 40, z: 0 }); };
-    o.run(0.3, hold); o.at(450, 6, 0); o.run(1, hold); const d = o.me().ac[0].gn[4]; assert.ok(d > 120 && d < 160, `${war} ${d}`); o.run(60, () => { hold(); o.at(450, 13, -21); }); assert.ok(s.hull > 80 && !s.lost, `${s.hull}`); if (war) { assert.ok(s.holes.length > 10); assert.ok(s.parts.every((p) => p > 0.1), `${s.parts}`); assert.ok(s.parts.some((p) => p < 1)); }
+    o.run(0.3, hold); o.at(450, 6, 0); o.run(1, hold); const d = o.me().ac[0].gn[4]; if (war) assert.equal(d, 0, 'the drawing finds the place itself'); else assert.ok(d > 120 && d < 160, `${d}`); o.run(60, () => { hold(); o.at(450, 13, -21); }); assert.ok(s.hull > 80 && !s.lost, `${s.hull}`); if (war) { assert.ok(s.holes.length > 10); assert.ok(s.parts.every((p) => p > 0.1), `${s.parts}`); assert.ok(s.parts.some((p) => p < 1)); }
     s.hull = 10.2; o.run(20, () => { hold(); o.at(450, 6, 0); s.hull = Math.min(s.hull, 10.2); }); assert.ok(s.hull >= M.spare - 0.01);
   }
 });

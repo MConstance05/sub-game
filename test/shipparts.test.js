@@ -4,7 +4,7 @@ import { Game } from '../src/sim/game.js';
 import { WARSHIP } from '../src/sim/constants.js';
 import { addWarship, padHit, ciwsOf, cellsOf } from '../src/sim/warship.js';
 import { hitShip, waveHit, shipSeen } from '../src/sim/shipwreck.js';
-import { works, partNo, riddle, partsSeen } from '../src/sim/shipparts.js';
+import { works, partNo, pierce, partsSeen } from '../src/sim/shipparts.js';
 import { Slimmer, Filler } from '../src/net/slim.js';
 
 const sea = { heightAt: () => -400, lineBlocked: () => false };
@@ -33,16 +33,16 @@ test('the crew puts fires out and mends parts, but not a wrecked one, and not wh
 test('its helicopter can use the pad again once it is patched', () => {
   const { q, run } = meet(); q.struck = 0; set(q, 'pad', 0.4); assert.ok(padHit(q)); run(80); assert.ok(!padHit(q));
 });
-test('cannon rounds leave holes where they go in, wear down what is behind, and never more than the list holds', () => {
-  const { g, q } = meet(); for (let i = 0; i < 70; i++) riddle(g, q, { x: 9, y: 17.5, z: 41 + (i % 5) * 0.4 }, { x: -1, y: 0, z: 0 });
-  assert.ok(q.holes.length <= 40); assert.ok(works(q, 'ciws2') < 0.5); assert.equal(works(q, 'ciws1'), 1); assert.deepEqual(q.holes[0].slice(0, 2), [9, 17.5]);
+test('holes stay where the rounds went in, and never more of them than the list holds', () => {
+  const { q } = meet(); for (let i = 0; i < 70; i++) pierce(q, { x: 9, y: 17.5, z: 41 + (i % 5) * 0.4 }, { x: -1, y: 0, z: 0 });
+  assert.ok(q.holes.length <= 40); assert.deepEqual(q.holes[0].slice(0, 2), [9, 17.5]);
 });
 test('the towed decoy is cut loose when the stern goes', () => {
   const { g, q, run } = meet(); run(5); assert.ok(g.baits.some((b) => b.tow)); set(q, 'stern', 0); run(1); assert.ok(!g.baits.some((b) => b.tow));
 });
 test('somebody who joins late gets the same damage as everyone else', () => {
   const { g, q, run } = meet(), early = new Slimmer(), a = new Filler(), see = () => ({ t: 1, now: g.time, tr: [{ i: q.id, k: 1, ...shipSeen(q) }] }); let had = a.fill(JSON.parse(JSON.stringify(early.pack(see()))));
-  for (const [p, k] of [[{ x: 4, y: 20, z: -24 }, 'missile'], [{ x: 0, y: 17, z: 41 }, 'bomb']]) { hitShip(g, q, p, k, 'a'); riddle(g, q, p, { x: 0.6, y: -0.2, z: 0.77 }); run(7); had = a.fill(JSON.parse(JSON.stringify(early.pack(see())))); }
+  for (const [p, k] of [[{ x: 4, y: 20, z: -24 }, 'missile'], [{ x: 0, y: 17, z: 41 }, 'bomb']]) { hitShip(g, q, p, k, 'a'); pierce(q, p, { x: 0.6, y: -0.2, z: 0.77 }); run(7); had = a.fill(JSON.parse(JSON.stringify(early.pack(see())))); }
   const late = new Filler().fill(JSON.parse(JSON.stringify(new Slimmer().pack(see())))); const { pt, tn, fs, bh } = late.tr[0]; assert.ok(pt && tn && fs && bh); for (const k of ['pt', 'tn', 'fs', 'bh', 'ht']) assert.deepEqual(had.tr[0][k], late.tr[0][k], k);
   assert.equal(pt.length, WARSHIP.parts.length); assert.deepEqual(partsSeen(meet().q), {}, 'a whole ship sends none of it');
 });

@@ -13,7 +13,7 @@ export const works = (q, name) => { const h = q.parts?.[partNo(name, q.cls ? bui
 const off = ([, x, y, z, a, b, c], p) => Math.hypot(Math.max(0, Math.abs(p.x - x) - a), Math.max(0, Math.abs(p.y - y) - b), Math.max(0, Math.abs(p.z - z) - c)); // metres from the outside of a part
 const tear = (q, id) => { q.torn |= 1 << id; };
 
-function harm(q, i, much, least = 0) {
+export function hurt(q, i, much, least = 0) { // least: what is left of a sound part however much it is hurt
   const { parts: PARTS, pieces: PIECES } = build(q);
   if (q.parts[i] <= 0 || much <= 0) return;
   q.parts[i] = Math.max(q.parts[i] > least ? least : q.parts[i], q.parts[i] - much); if (q.parts[i] < 0.03) q.parts[i] = 0;
@@ -22,12 +22,12 @@ function harm(q, i, much, least = 0) {
 // Something has gone off at `p`, in the ship's own directions, and tore a hole `hole` metres wide
 export function hurtParts(g, q, p, kind, hole, fire) {
   const { parts: PARTS, pieces: PIECES, wound: WOUND } = build(q), [much, reach] = WOUND[kind] ?? [0, 1]; q.struck = g.time;
-  PARTS.forEach((o, i) => { const d = off(o, p); if (d < reach) harm(q, i, much * (1 - d / reach), q.parts[i] > 0.7 || kind === 'cook' ? 0.1 : 0); }); // one hit alone never finishes off a part that was sound, and neither do fuel and weapons that burn on board
+  PARTS.forEach((o, i) => { const d = off(o, p); if (d < reach) hurt(q, i, much * (1 - d / reach), q.parts[i] > 0.7 || kind === 'cook' ? 0.1 : 0); }); // one hit alone never finishes off a part that was sound, and neither do fuel and weapons that burn on board
   for (const [id, x, y, z, r, part] of PIECES) if (!part && Math.hypot(p.x - x, p.y - y, p.z - z) < hole * 0.95 + r) tear(q, id);
   if (fire > 0 && p.y > 1) light(q, p.x, p.y, p.z, fire);
 }
 // A nuclear blast, or the wave it raises, reaches the whole ship: every part suffers, some of them far worse than others
-export function shakeParts(g, q, share) { q.struck = g.time; q.parts.forEach((h, i) => harm(q, i, share * build(q).wound.wave * (0.3 + g.random()), h > 0.7 ? 0.1 : 0)); }
+export function shakeParts(g, q, share) { q.struck = g.time; q.parts.forEach((h, i) => hurt(q, i, share * build(q).wound.wave * (0.3 + g.random()), h > 0.7 ? 0.1 : 0)); }
 export function light(q, x, y, z, v) {
   const MEND = build(q).mend;
   const r = Math.round, near = q.fires.find((f) => Math.hypot(f.x - x, f.y - y, f.z - z) < 6); if (near) { near.v = Math.min(1, near.v + v * 0.6); near.most = Math.max(near.most, near.v); return; }
@@ -36,11 +36,8 @@ export function light(q, x, y, z, v) {
   q.fires.push({ x: r(x * 10) / 10, y: r(y * 10) / 10, z: r(z * 10) / 10, v, most: v, soot: 0 });
 }
 const out = (q, f) => { q.fires = q.fires.filter((o) => o !== f); q.burnt.push(f); if (q.burnt.length > SCARS - build(q).mend.fires) q.burnt.shift(); }; // what it blackened stays black
-// A cannon round goes in at `p`, on its way along `u`: it hurts the first part in its way, and leaves a hole
-export function riddle(g, q, p, u, much = 1, least = 0) { // much: against a jet's cannon. least: it can't bring a part below this
-  const { parts: PARTS, wound: WOUND } = build(q);
-  q.struck = g.time;
-  for (let s = 0; s < 18; s += 1.5) { const at = { x: p.x + u.x * s, y: p.y + u.y * s, z: p.z + u.z * s }, i = PARTS.findIndex((o) => off(o, at) < 0.8); if (i >= 0) { harm(q, i, WOUND.cannon[0] * much, Math.min(least, q.parts[i])); break; } }
+// The hole of a round that goes in at `p`, on its way along `u`
+export function pierce(q, p, u) {
   const r = (v) => Math.round(v * 10) / 10; q.holes.push([r(p.x), r(p.y), r(p.z), Math.round(Math.atan2(u.x, -u.z) * 20) / 20, Math.round(Math.asin(clamp(u.y, -1, 1)) * 20) / 20]); if (q.holes.length > HOLES) q.holes.shift();
 }
 export function burnAll(q) { for (const [x, y, z] of build(q).pyre ?? [[0, 14, -20], [3, 14, 10], [-3, 12, 38]]) light(q, x, y, z, 0.8); }
@@ -51,7 +48,7 @@ export function tendShip(g, q, dt) {
   if ((q.tend += dt) < 0.5) return; const s = q.tend; q.tend = 0; const calm = !q.lost && g.time - q.struck > MEND.after;
   for (const f of q.fires) {
     f.v += s * (q.y + f.y < 1 ? -0.5 : q.lost ? 0.006 : -(calm ? MEND.douse : MEND.burn)); f.v = Math.min(1, f.v); f.soot = Math.min(1, (f.soot ?? 0) + (Math.max(0, f.v) * s) / SOOT); if (f.v <= 0 || q.lost) continue;
-    PARTS.forEach((o, i) => { if (off(o, f) < 5) harm(q, i, f.v * MEND.scorch * s, 0.12); }); // a fire alone doesn't finish a part off
+    PARTS.forEach((o, i) => { if (off(o, f) < 5) hurt(q, i, f.v * MEND.scorch * s, 0.12); }); // a fire alone doesn't finish a part off
     if (f.v > 0.5 && q.fires.length < MEND.fires && g.random() < f.v * MEND.spread * s) {
       const to = PARTS.filter((o) => { const d = Math.hypot(o[1] - f.x, o[2] - f.y, o[3] - f.z); return o[2] > 5 && d > 6 && d < 19 && !q.fires.some((e) => Math.hypot(o[1] - e.x, o[2] - e.y, o[3] - e.z) < 6); });
       if (to.length) { const o = to[Math.floor(g.random() * to.length)]; light(q, o[1], o[2], o[3], 0.25); f.v *= 0.8; }

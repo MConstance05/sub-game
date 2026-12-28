@@ -3,8 +3,8 @@
 // when nobody aims, go on firing by themselves (air.js, jet.js)
 import { HELI, MINE, SUB, clamp, wrapAngle } from './constants.js';
 import { SIZE, hurt } from './jet.js';
-import { shipAt, inShip, build } from './shipwreck.js';
-import { riddle } from './shipparts.js';
+import { shipAt, build } from './shipwreck.js';
+import { inWay, strikes } from './rake.js';
 import { endBuoy } from './air.js';
 
 const M = HELI.manned;
@@ -61,28 +61,26 @@ export function moveRound(g, b, dt) {
     if (o.dead || o.state === 'fall' || o === b.from || ours(o.owner)) continue; const t = clamp((o.x - b.x) * ux + (o.y - b.y) * uy + (o.z - b.z) * uz, 0, L), p = at(t);
     if (Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) < SIZE[o.kind]) nearer(t, () => { hurt(g, o, M.harm, b.by, o.kind === 'jet' ? [(g.random() - 0.5) * 8, (g.random() - 0.5) * 14] : null); return true; });
   }
+  const war = inWay(g, b, ux, uy, uz, L); if (war) nearer(war.t, () => { strikes(g, b, war); return false; }); // the drawing finds by itself where on a warship each round lands
   const sea = uy < 0 ? -b.y / uy : Infinity, low = uy < 0 ? Math.max(0, (60 - b.y) / uy) : b.y < 60 ? 0 : Infinity;
   if (sea <= L) nearer(Math.max(0, sea), () => inSea(g, b, at(sea), ours));
   if (low < L) {
-    const ships = g.traffic.filter((q) => q.kind === 'ship' && !q.down && q.cid !== b.by && Math.hypot(q.x - b.x, q.z - b.z) < L + build(q).length), boats = [...g.subs.values()].filter((s) => s.alive && !ours(s.id) && -s.y <= SUB.surfaceDepth + 2 && Math.hypot(s.x - b.x, s.z - b.z) < L + SUB.halfLength + 8);
+    const ships = g.traffic.filter((q) => q.kind === 'ship' && !q.war && !q.down && q.cid !== b.by && Math.hypot(q.x - b.x, q.z - b.z) < L + build(q).length), boats = [...g.subs.values()].filter((s) => s.alive && !ours(s.id) && -s.y <= SUB.surfaceDepth + 2 && Math.hypot(s.x - b.x, s.z - b.z) < L + SUB.halfLength + 8);
     for (let t = low, step = ships.length || boats.length ? 1.2 : 6; t <= Math.min(L, end?.t ?? L); t += step) {
       const p = at(t); if (p.y < g.terrain.heightAt(p.x, p.z)) { nearer(t, () => false); break; }
-      const ship = ships.length ? shipAt(g, p) : null; if (ship && ships.includes(ship)) { nearer(t, () => onShip(g, ship, p, ux, uy, uz)); break; }
-      const s = boats.find((s) => g.hullPoint(s, p.x, p.y, p.z).d < SUB.radius); if (s) { nearer(t, () => rake(g, b, s)); break; }
+      const ship = ships.length ? shipAt(g, p) : null; if (ship && ships.includes(ship)) { nearer(t, () => onShip(ship)); break; }
+      const s = boats.find((s) => g.hullPoint(s, p.x, p.y, p.z).d < SUB.radius); if (s) { nearer(t, () => pelt(g, b, s)); break; }
     }
   }
   if (!end) { Object.assign(b, at(L)); b.gone += L; return; }
   b.dead = true; if (end.does()) b.from.doorHit = { at: g.time, d: b.gone + end.t };
 }
-// Holes, and a little off the part behind them. That alone wrecks nothing and sinks nobody
-function onShip(g, ship, p, ux, uy, uz) {
-  ship.hull = Math.max(Math.min(ship.hull, M.spare), ship.hull - M.ship);
-  if (ship.war) { const l = inShip(ship, p), f = inShip(ship, { x: p.x + ux, y: p.y + uy, z: p.z + uz }); riddle(g, ship, l, { x: f.x - l.x, y: f.y - l.y, z: f.z - l.z }, M.part, 0.15); } return true;
-}
-function rake(g, b, s) { const R = (s.pelted ??= { n: 0, at: g.time }); R.n += M.sub; R.by = b.by; return true; }
+// A cargo ship hardly feels them, and they sink nobody. Warships are rake.js's
+function onShip(ship) { ship.hull = Math.max(Math.min(ship.hull, M.spare), ship.hull - M.ship); return true; }
+function pelt(g, b, s) { const R = (s.pelted ??= { n: 0, at: g.time }); R.n += M.sub; R.by = b.by; return true; }
 // Into the water: what floats on it or hangs just under it is hit, and a boat whose back is awash
 function inSea(g, b, p, ours) {
-  for (const s of g.subs.values()) if (s.alive && !ours(s.id) && -s.y <= SUB.surfaceDepth + 2 && g.hullPoint(s, p.x, s.y + 4, p.z).d < 7) return rake(g, b, s);
+  for (const s of g.subs.values()) if (s.alive && !ours(s.id) && -s.y <= SUB.surfaceDepth + 2 && g.hullPoint(s, p.x, s.y + 4, p.z).d < 7) return pelt(g, b, s);
   for (const o of g.buoys) if (!o.dead && !ours(o.owner) && o.y > -1.5 && Math.hypot(o.x - p.x, o.z - p.z) < M.small) { if ((o.shot = (o.shot ?? 0) + 1) >= M.buoy) endBuoy(g, o, 'hit'); return true; }
   for (const m of g.mines) if (!m.dead && !ours(m.owner) && m.y > -M.deep && Math.hypot(m.x - p.x, m.z - p.z) < M.small) {
     if ((m.shot = (m.shot ?? 0) + 1) >= M.mine) { g.endMine(m); g.boom(m, 'mine'); g.emit({ e: 'mineEnd', own: m.owner, x: Math.round(m.x), y: Math.round(m.y), z: Math.round(m.z) }, [m.owner, b.by, ...m.known.keys()]); } return true;
