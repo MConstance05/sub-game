@@ -1,13 +1,13 @@
 // What the launcher in the deck does with its other loads: missiles against aircraft, missiles against missiles, or a close-in gun. Raised, each stays up for as
 // long as the boat is on the surface, looks round, turns to whatever of its kind comes in, and fires by itself, at several targets one after the other.
 import { SKYPOD, PODS, ROCKETS, ANTI, HYPER, JET, clamp, wrapAngle, bearingTo } from './constants.js';
-import { TUBEAT, CELLAT, MOUNTS } from './ports.js';
+import { AIRAT, CELLAT, MOUNTS } from './ports.js';
 import { UNLIMITED } from './rules.js';
 import { seesAir } from './air.js';
 import { hurt } from './jet.js';
 import { lowerPod } from './rockets.js';
 
-const r0 = Math.round, r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100, CELLS = { podair: TUBEAT.length, podshield: CELLAT.length, podgun: 1e9 };
+const r0 = Math.round, r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100, CELLS = { podair: AIRAT.length, podshield: CELLAT.length, podgun: 1e9 };
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 // ---- which load it has ----------------------------------------------------------------
@@ -22,7 +22,8 @@ export const canPod = (g, s, k) => s.podLoad === k && g.allowed(PODS[k]) && podL
 export function loadPod(g, s, dt) {
   for (let k = 1; k < PODS.length; k++) if (s.podBack[k] > 0 && (s.podBack[k] -= dt) <= 0) { s.podLeft[k] = g.full(PODS[k]); s.used[PODS[k]] = 0; }
 }
-function spend(g, s, p) { const k = p.kind; s.podLeft[k]--; s.used[PODS[k]]++; p.n = s.used[PODS[k]] % CELLS[PODS[k]]; if (g.practice && s.podLeft[k] <= 0) s.podBack[k] = SKYPOD.restock; }
+export const cellOf = (s, k) => s.used[PODS[k]] % CELLS[PODS[k]]; // the next cell to fire
+function spend(g, s, p) { const k = p.kind; s.podLeft[k]--; s.used[PODS[k]]++; p.n = s.podLeft[k] > 0 ? cellOf(s, k) : CELLS[PODS[k]]; /* empty, it stays so until it is folded away */ if (g.practice && s.podLeft[k] <= 0) s.podBack[k] = SKYPOD.restock; }
 const some = (n) => (n === Infinity ? UNLIMITED : n);
 export const podStateOf = (s) => ({ lo: s.podLoad, la: s.podLeft.map(some), ...(s.pod?.kind && s.pod.on && { lt: s.pod.on }) }); // lt: how many targets it has
 
@@ -55,7 +56,7 @@ const taken = (g, s, o) => g.shields.some((m) => m.target === o && m.owner === s
 export function workSky(g, s, p, dt) {
   const name = PODS[p.kind], K = SKYPOD[name], gun = name === 'podgun'; p.wait = Math.max(0, p.wait - dt);
   if (gun) telling(g, s, p, K);
-  if (podLeft(s, p.kind) <= 0) return p.wait === 0 && !p.burst;
+  if (podLeft(s, p.kind) <= 0) return p.wait === 0 && !p.burst; if (p.wait > K.every - K.still) return false; // it holds still until the missile is out of its cell
   if ((p.scan -= dt) <= 0) { p.scan = 0.1; p.marks = LOOK[name](g, s, K); }
   const up = p.marks.filter((q) => !q.o.dead && q.o.state !== 'fall' && (q.o.phase ?? 1) === 1), mark = (gun && p.burst && up.find((q) => q.o === p.burst.o)) || up.find((q) => (gun ? sees(s, p, K, q) : !(q.o.hyper && q.o.podTried === s.id) && !(q.air && g.time - (p.sent?.get(q.o.id) ?? -99) < K.again[q.o.kind === 'jet' ? 1 : 0]) && !taken(g, s, q.o))) || null; p.on = up.length;
   if (!mark) { search(p, K, up[0] && !gun ? aimAt(s, p, up[0]) : null, dt); return false; }
@@ -87,12 +88,12 @@ export function mouthOf(s, p, name, [side, up]) {
   return { x: s.x - Math.sin(s.hdg) * L.z + Math.sin(way) * reach + Math.cos(way) * side, y: s.y + L.up + L.reach * Math.sin(p.el) + up * Math.cos(p.el), z: s.z + Math.cos(s.hdg) * L.z - Math.cos(way) * reach + Math.sin(way) * side, way };
 }
 function send(g, s, p, K, name, { o }) {
-  const cell = p.n, { x, y, z, way } = mouthOf(s, p, name, (name === 'podair' ? TUBEAT : CELLAT)[cell]), it = { id: g.nextId++, owner: s.id, target: o, pod: true, x, y, z, hdg: wrapAngle(way), pitch: p.el, t: 0 };
+  const cell = p.n, { x, y, z, way } = mouthOf(s, p, name, (name === 'podair' ? AIRAT : CELLAT)[cell]), it = { id: g.nextId++, owner: s.id, target: o, pod: true, x, y, z, hdg: wrapAngle(way), pitch: p.el, t: 0 };
   if (name === 'podair') (p.sent ??= new Map()).set(o.id, g.time);
   if (name === 'podair') g.sams.push({ ...it, v: 60, air: true }); else { g.shields.push({ ...it, v: 90, chance: o.hyper ? HYPER.caught : K.chance }); if (o.hyper) o.podTried = s.id; } // against a hypersonic there is only time for one
   spend(g, s, p); p.wait = K.every; s.transient = Math.max(s.transient, 0.4); s.flare = Math.max(s.flare, SKYPOD.flare);
   const fresh = !(g.time - (s.podFired ?? -99) < 12); s.podFired = g.time;
-  g.emit({ e: 'podShot', own: s.id, k: p.kind, n: cell, x: r1(x), y: r1(y), z: r1(z), h: r2(way), u: r2(p.el), ...(fresh && { f: 1 }) }, [...new Set([...g.hearing(s, SKYPOD.heard, true), ...(o.owner ? g.inTouch(o.owner) : [])])]);
+  g.emit({ e: 'podShot', own: s.id, i: it.id, k: p.kind, n: cell, x: r1(x), y: r1(y), z: r1(z), h: r2(way), u: r2(p.el), ...(fresh && { f: 1 }) }, [...new Set([...g.hearing(s, SKYPOD.heard, true), ...(o.owner ? g.inTouch(o.owner) : [])])]);
 }
 const puff = (g, o) => { o.dead = true; g.emit({ e: 'boom', k: 'puff', x: r0(o.x), y: r0(Math.max(1, o.y)), z: r0(o.z) }); };
 // A missile stopped in the air. Its owner is told

@@ -7,11 +7,13 @@ import { clamp, wrapAngle } from '../sim/constants.js';
 import { TUBES, DECOYS, DECK, LAUNCHER } from '../sim/ports.js';
 import { AWAY } from '../sim/pods.js';
 import { throughWater } from './seabed.js';
+import { takeOutline } from './lapping.js';
 import { MAX_SCARS, MAX_DENTS, measureSkin, hullPoint, hullMaterial, paintMaterial, tornPlates, bendAt, sunkAt, RIDES } from './hull.js';
 import { SAIL_Z, tileTexture, buildLooseEnds } from './fittings.js';
 import { buildInterior } from './interior.js';
 import { refined, refinedNear, letGo } from './refine.js';
 import { createDefence } from './defence.js';
+import { createAirBoxes } from './airboxes.js';
 import { createDeckGun, loadCiws } from './ciws.js';
 import { hasTube, tubeShape, coverShape, lidShape } from './silo.js';
 import plan from '../assets/submarine.json';
@@ -100,7 +102,7 @@ function pose(o, moves, v) { // one after the other, each over its own share of 
   }
 }
 
-const TURRETS = { 2: 'defence', 3: 'gun' }, MAKE = { defence: createDefence, gun: createDeckGun }; // by the number of the load (PODS)
+const TURRETS = { 1: 'air', 2: 'defence', 3: 'gun' }, MAKE = { air: createAirBoxes, defence: createDefence, gun: createDeckGun }; // by the number of the load (PODS)
 // The plain platform of the launcher, for what stands on it: without the collar round the piston
 let bare; function platform(geo) {
   if (bare) return bare; const g = geo.index ? geo.toNonIndexed() : geo.clone(), p = g.attributes.position, keep = []; for (let i = 0; i < p.count; i += 3) { let up = 0, wide = 9; for (const k of [0, 1, 2]) { up = Math.max(up, p.getY(i + k) + 2.54); wide = Math.min(wide, Math.hypot(p.getX(i + k), p.getZ(i + k))); } if (!(up > 0.285 && wide < 1.3)) keep.push(i, i + 1, i + 2); }
@@ -130,19 +132,20 @@ function createLauncher(moving) {
   };
 }
 
-// What stands on the platform instead of the canisters: the missile defence launcher or the close-in gun. The platform carries it up out of the deck
+// What stands on the platform instead of the canisters: the anti-air launcher, the missile defence launcher or the close-in gun. The platform carries it up out of the deck
+const HEAVY = 18; // how quickly the boxes of the anti-air launcher follow: they weigh tonnes, so they gather way and slow down without a jerk
 const FLOOR = -2.32; // the top of the platform, from the head of its piston
 function createTurret(moving, make) {
-  const { part, list, base, settle } = launcherParts(moving), mat = paintMaterial(), body = make(mat), d = body.userData, at = [0, 0, 0, 0]; let kick = 0, gone = -1;
+  const { part, list, base, settle } = launcherParts(moving), mat = paintMaterial(), body = make(mat), d = body.userData, at = [0, 0, 0, 0], speed = [0, 0]; let kick = 0, gone = -1;
   part.podlift.removeFromParent(); part.podplat.geometry = platform(part.podplat.geometry); part.podplat.add(body); body.position.y = FLOOR;
   return {
-    list, settle, mat, body, dispose: d.dispose, tail: d.tail, mouth: (n, p, way) => d.mouth(n, p, way),
+    list, settle, mat, body, dispose: d.dispose, tail: d.tail, launch: d.launch, rest: d.rest, mouth: (n, p, way) => d.mouth(n, p, way),
     pose(p, dt, far) {
       const want = p ?? [0, 0, 0, 0, gone], e = 1 - Math.exp(-dt * 14);
-      for (let i = 0; i < 4; i++) { const w = i === 2 ? wrapAngle(want[2] - at[2]) : want[i] - at[i]; at[i] = Math.abs(w) < 0.0008 ? want[i] : i === 2 ? wrapAngle(at[2] + w * e) : at[i] + w * e; }
+      for (let i = 0; i < 4; i++) { const w = i === 2 ? wrapAngle(want[2] - at[2]) : want[i] - at[i]; if (i > 1 && d.recoils) { const v = speed[i - 2], c = v - w * HEAVY, s = Math.exp(-HEAVY * dt); at[i] = wrapAngle(want[i] + (c * dt - w) * s); speed[i - 2] = (v - c * HEAVY * dt) * s; } else at[i] = Math.abs(w) < 0.0008 ? want[i] : i === 2 ? wrapAngle(at[2] + w * e) : at[i] + w * e; }
       const fold = THREE.MathUtils.degToRad(160) * ease(clamp(at[0], 0, 1)), up = ease(clamp(at[1], 0, 1)); kick *= Math.exp(-dt * 9);
       part.podleaf1.rotation.z = fold; part['podleaf-1'].rotation.z = -fold; part.podpost.position.y = base + POST + up * RISE; part.podplat.position.y = up * FLUSH;
-      d.point(at[2], at[3], kick); d.work?.(dt, far);
+      d.point(at[2], at[3], kick); d.work?.(dt, far, !!p && p[1] > 0.86);
       if (p && p[4] !== gone) { if (gone >= 0 && p[4] > gone) kick = 0.02; gone = p[4]; d.spent?.(gone); }
       return !!p || at[0] > 0;
     },
@@ -158,7 +161,7 @@ export const looseKey = (z, s) => `${z}/${s}`, looseEnds = (z, s) => buildLooseE
 export function createSubmarine() {
   const k = shared(), g = new THREE.Group();
   const skin = hullMaterial({ vertexColors: true }), damage = skin.userData.damage; damage.uHull.value = g.matrixWorld; const fixed = hullMaterial({ vertexColors: true }, damage, 'fixed'), moving = hullMaterial({ vertexColors: true }, damage, 'moving');
-  const { part, list } = parts('boat', fixed, moving); part.skin.material = skin; g.add(...list);
+  const { part, list } = parts('boat', fixed, moving); part.skin.material = skin; takeOutline(part.skin.geometry); g.add(...list);
   const doors = {}; for (const [kind, [system, name]] of Object.entries(KINDS)) doors[kind] = Array.from({ length: COUNT[kind] }, (_, n) => part[name(n)]);
   for (const o of Object.values(doors).flat()) o.visible = false;
   for (const n in part) if (n.startsWith('cap_')) part[n].visible = false;
