@@ -247,7 +247,7 @@ export class Stage {
   drawTraffic(q, seen, dt) {
     const p = this.camera.position, far = Math.hypot(q.x - p.x, q.z - p.z), fx = this.effects, sin = Math.sin(q.h), cos = Math.cos(q.h), j = (k) => (Math.random() - 0.5) * k;
     if (!q.k) { if (far < (q.pl ? 2600 : p.y < 0 ? 800 : 1500)) this.drawWhales(q, seen, dt); return; }
-    if (p.y < 0 && far > 900) return; // lost in the murk
+    if (p.y < 0 && far > 900 + 700 * shared.uClear.value) return; // lost in the murk
     const big = !!q.cl, war = !big && q.w && warshipReady(), o = this.place('q' + q.i, big ? createCarrier : war ? createWarship : createShip, q, seen), sway = clamp(1 + q.y / 12, 0, 1), L = big ? 1.75 : war ? 0.78 : 1, B = big ? 1.75 : war ? 0.68 : 1;
     if (war || big) { o.userData.animate(dt, q, far, p); if (q.tn || q.bh || q.ht || q.pt) { o.updateMatrixWorld(); o.userData.wreck(q, (id, body, mid) => this.shipDebris().tear(o, id, body, mid, q)); } else o.userData.wreck(q); } else o.userData.animate(dt, clamp(q.v / 5, 0, 1), q, Math.hypot(far, p.y - q.y)); o.userData.damage(q); o.userData.now = q; o.userData.long = L; o.userData.wide = B; o.userData.war = !!q.w;
     { const s = rideSea(o.userData.sea ??= {}, q.x, q.z, q.h, dt, this.time), k = big ? sway * 0.35 : sway; o.position.x += s.dx * k; o.position.y += s.y * k; o.position.z += s.dz * k; o.rotation.x += s.p * k; o.rotation.z -= s.r * k; } // it rides the sea with all its weight
@@ -895,6 +895,7 @@ export class Stage {
     if (this.plain) this.camera.position.copy(this.plain); // where the view was before it was turned, which is what these views go on from
     { const near = this.door && this.fly && !this.show && !this.kill && !this.scan ? 0.3 : 1; if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); } } // the gun you stand behind is closer than anything else ever is
     if (this.show) this.show(dt); // the guide has a camera of its own
+    else if (this.roam) this.roam(dt); // and so have those who watch (watch.js)
     else if (this.kill) this.killCamera(dt, this.kill);
     else if (this.scan) this.droneCamera(dt, this.scan, state.me);
     else if (this.fly) flyCamera(this, dt, this.fly);
@@ -902,7 +903,7 @@ export class Stage {
     else if (camTarget) { this.chaseFrom = null; this.moveCamera(dt, this.lifted(camTarget)); }
     const about = this.kill ? { ...(this.kill.prey ?? this.kill.last), over: true, look: this.kill.look } : !this.scan && !this.fly && !this.focusAir && this.chase && !this.chase.mine ? { x: this.chase.x, y: this.camera.position.y < 0 ? this.chase.y : Math.max(0, this.chase.y), z: this.chase.z, over: this.chase.over, look: this.chase.turn } : null;
     this.plain = about?.look ? (this.plain ?? new THREE.Vector3()).copy(this.camera.position) : null; if (about?.look) this.swing(about, about.look);
-    this.eyeAt = camTarget;
+    this.eyeAt = this.roam ? null : camTarget; { const c = shared.uClear, to = this.roam ? this.clearTo ?? 0 : 0; c.value = this.roam ? c.value + (to - c.value) * (1 - Math.exp(-dt * 5)) : 0; if (Math.abs(to - c.value) < 0.002) c.value = to; }
     const ride = this.kill ? !this.kill.over && this.kill.last : this.chase && !this.chase.over && !this.chase.mine && this.chase;
     if (ride && ride.y < 0 && !ride.dp && this.time > (this.nextChirp ?? 0)) { // the torpedo's own seeker lights its way
       this.nextChirp = this.time + 1.5; this.sonar.scan(ride.x, ride.y, ride.z, 420, 0.8, false);
@@ -1147,7 +1148,8 @@ export class Stage {
     this.night = lampNight.value = clamp((0.62 - dim) / 0.35, 0, 1);
     shared.uLight.value = light;
     // How far you can see: about 600 m near the surface, easing down to a small pool of light in the dark
-    shared.uSee.value = (k0 || this.chase ? 230 : this.scan?.f >= 1 ? 150 : 110) + 500 * light;
+    const clear = 1 + 1.6 * shared.uClear.value; // for spectators
+    shared.uSee.value = ((k0 || this.chase ? 230 : this.scan?.f >= 1 ? 150 : 110) + 500 * light) * clear;
     const a = under ? SHALLOW : ABOVE, b = under ? DEEP : ABOVE;
     lerp3(shared.uFog.value, a.fog, b.fog, k);
     lerp3(shared.uUp.value, a.up, b.up, k);
@@ -1158,7 +1160,7 @@ export class Stage {
     shared.uAir.value.set(...(under ? [1, 1, 1] : day.air)); this.sun.position.copy(SUN);
     // three.js mixes fog in after colour conversion, so hand it the matching linear colour
     this.scene.fog.color.copy(shared.uFog.value).convertSRGBToLinear();
-    const density = under ? 0.0029 + 0.0007 * k : 0.00024;
+    const density = under ? (0.0029 + 0.0007 * k) / clear : 0.00024;
     this.scene.fog.density = shared.uFogDensity.value = density;
     this.sun.intensity = under ? 6.5 * light : day.power;
     this.sun.color.setRGB(...day.sun, THREE.LinearSRGBColorSpace);

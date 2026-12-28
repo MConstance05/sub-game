@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { planFlight, hitsLand, SINK } from './sim/flight.js';
 import { sheetsAt, awayFrom, nearPass, fallAt, lands } from './sim/orbital.js';
 import { FALL } from './view/orbitalfall.js';
-import { MOST, KINDS as FIGHTERS, WEAPONS, START, cleanRules, describe, tubesUsed, LOADOUT, UNLIMITED, SILOCOUNT, emptyOf, limitOf } from './sim/rules.js';
+import { MOST, KINDS as FIGHTERS, WATCHKINDS, WEAPONS, START, cleanRules, describe, tubesUsed, LOADOUT, UNLIMITED, SILOCOUNT, emptyOf, limitOf } from './sim/rules.js';
 import { createFlight, WHY } from './fly.js';
 import { PODS, SKYPOD, CARRIER, WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, NUKETORP, needleTime, WIRE, MINE, COVER, SATELLITE, SIGHT, SUB, PLUNGE, TORPEDO, DECOY, MISSILE, HYPER, PLAN, ICBM, crushDepthOf, DEEPNUKE, burstAt, deepShelter, DEEPWAVE, ROCKETS, ANTI, ROUND, sweepsOf, DAY, ORBITAL, WORLD, JET, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
@@ -24,7 +24,10 @@ import { mapPick, mapRow, onMap, floorPick, floorRow, onFloor, lengths } from '.
 import { Session } from './net/session.js';
 import { fleetHtml, fleetSet } from './ui/fleet.js';
 import { crewHtml, goHtml } from './ui/lobby.js';
-import { remembered, hosting, forget, isUsual, orders, SETUPS, setupOf, packing } from './ui/remember.js';
+import { worthWatching, MAX_WATCHERS } from './sim/spectate.js';
+import { createWatch, WATCHKEYS } from './watch.js';
+import { drawWatch } from './ui/watchmarks.js';
+import { remembered, hosting, forget, isUsual, orders, SETUPS, setupOf, WATCHED, packing } from './ui/remember.js';
 import { Interpolator, DELAY } from './net/interp.js';
 import { Stage } from './view/stage.js';
 import { createShowcase, SHOWN } from './view/showcase.js';
@@ -57,7 +60,7 @@ await loading.step(0.12, 'Shaping the sea floor');
 const terrain = buildTerrain(), floors = createFloors(terrain);
 const interp = new Interpolator();
 
-let stage, hud, flight, jetBooms;
+let stage, hud, flight, jetBooms, watch; // watch: the camera of whoever only watches
 let session = null;
 let lobby = null; // latest lobby message
 let round = null; // latest round message while playing
@@ -74,7 +77,7 @@ const CONTROLS = [
   ['R', `Release a radio buoy, from ${BUOY.deepest} m or shallower and at ${Math.round(BUOY.fastest / KNOT)} knots or slower. It stays joined to you by a ${BUOY.cable} m cable, which breaks if you go faster. At the end of the cable you drag the buoy along, at ${Math.round(BUOY.drag / KNOT)} knots or slower. Aircraft can be called while it works, or without one at periscope depth or shallower`], ['0', 'Call the radar plane to your buoy'], ['J', 'Call the submarine-hunting helicopter to a spot on the map. While it is flying, J again moves it to another spot'], ['B', `Fly your helicopter yourself, while you have a radio buoy or are at periscope depth or shallower. W S A D move it, the nose follows the mouse, Space and C go up and down. Click or 1 drops a torpedo where you look, 2 fires a Hellfire at a target on the surface, F lowers and raises the sonar while it hovers. Q puts you behind a door gun: hold the left button to fire out of the side you look towards, A and D turn the helicopter, and Q goes back. B again gives it back to its crew, who also take over if the link breaks. The crew throws out flares by itself`], ['U', `Call your fighter jet to a spot on the map, with the weapons you pick there with 1 to 5. While it is flying, U puts you at its stick, as long as you have contact, and Shift with U moves it. The nose follows the mouse. W speeds up, Shift with W lights the afterburners, which use fuel ${JET.thirst} times as fast and take it past the speed of sound, S slows down for tighter turns, A and D turn, Space and C go up and down. Hold the mouse button or 1 for the gun, 2 fires the weapons it carries, Q a heat seeker, flares and the jammer work by themselves, and F or E sets them off sooner. U gives it back to its pilot`], ['I', 'Strike plan: give your cruise missiles and SLBMs their targets on the map, then launch them all with Enter. Click an enemy you have found, or press L for the locked target, and they follow it until they leave'], ['Shift with K', 'Automatic surface-to-air missiles on or off'], ['K', `Fire a surface-to-air missile at an enemy aircraft you can see, from ${SAM.depth} m or shallower`],
   ['Esc', 'Close the map, a target view or the camera you are watching, or else open the menu'], ['P', `Switch between the view above and below the water, at ${SUB.periscopeDepth} m or shallower`], ['F', 'Active sonar ping'], ['Q', 'Silent running on or off'], ['H', `Towed sonar array out or in. Pressing it again while the array is coming in cuts it loose`], ['⇧ Space', 'Shift with Space, emergency surface. Blows the ballast tanks, and the submarine shoots up'], ['⇧ C', `Shift with C, emergency dive. Floods the ballast tanks and sinks fast to ${PLUNGE.depth} m, or to a safe depth above a nearer sea floor. The same again, or Space, levels off sooner`], ['M', 'Large map. The wheel zooms, and holding the wheel button moves the map. To send the SeaScan, switch it on with 4 or the button on the map, then click where it should go. Hold Shift and click several places to give it a route'], ['Ctrl', 'Hold it to free the cursor, so you can click the buttons, the speeds and the map. Let go to look around again. Ctrl with W closes the browser tab, which only full screen can prevent in Chrome and Edge. Elsewhere the browser asks first'], ['O', 'Show or hide your submarine from above, over the map. It shows every missile hatch: blue-green is loaded, amber is getting ready, red has gone. Hold Ctrl and click an SLBM silo to open or shut it, or Shift and click for all sixteen'], ['G', 'Full screen on or off'], ['Esc', 'Menu'],
 ];
-const controlsHtml = () => `<dl class="controls">${CONTROLS.map(([k, v]) => `<div><dt>${k.split(' ').length <= 2 && !/button|Mouse|Wheel/.test(k) ? k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('') : `<kbd>${k}</kbd>`}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+const controlsHtml = (list = CONTROLS) => `<dl class="controls">${list.map(([k, v]) => `<div><dt>${k.split(' ').length <= 2 && !/button|Mouse|Wheel|Ctrl/.test(k) || /^W A/.test(k) ? k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('') : `<kbd>${k}</kbd>`}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 const TIPS = `<ul class="tips">
   <li><b>What each ship, aircraft and weapon does,</b> and what helps against it, is in the guide. Here is how to use them.</li>
   <li><b>Slow is quiet.</b> Speed carries your sound for kilometres and deafens your own sonar.</li>
@@ -142,16 +145,17 @@ function menu(error) {
 // A match of your own: who is in it, how it ends and which weapons work
 // The match to play alone, which starts with the ready-made ones, or a custom match in a room
 function creator(from) {
-  creating = from; const r = own().custom, kindsLeft = MOST.bots - r.bots.length;
+  creating = from; const r = own().custom, watch = from === 'menu' && settings.solo.watch, idle = watch && !worthWatching(r), kindsLeft = MOST.bots - r.bots.length;
   const step = (id, n, most, name) => `<div class="step"><button type="button" data-step="${id}" data-by="-1" aria-label="Fewer: ${name}" ${n <= 0 ? 'disabled' : ''}>−</button><b>${n}</b><button type="button" data-step="${id}" data-by="1" aria-label="More: ${name}" ${n >= most ? 'disabled' : ''}>+</button></div>`;
   const pick = (id, now, list) => `<fieldset class="pick" aria-label="${id}">${list.map(([v, n]) => `<label><input type="radio" name="${id}" value="${v}" ${v === now ? 'checked' : ''}><span>${n}</span></label>`).join('')}</fieldset>`;
   const top = screen.querySelector('.creator') ? screen.scrollTop : 0, on = document.activeElement?.dataset, back = on?.step ? `[data-step="${on.step}"][data-by="${on.by}"]` : null;
   show(`<main class="menu creator">
     <h2>${from === 'menu' ? 'Play alone' : 'Custom match'}</h2>
-    ${from === 'menu' ? `<section class="setups">${pick('setup', String(setupOf(r)), SETUPS.map(([n], i) => [String(i), n]))}<p class="fine">${SETUPS[setupOf(r)]?.[1] ?? 'Your own match.'}</p></section>` : ''}
-    <section><h3>Enemy submarines <span>${r.bots.length ? `${r.bots.length} of ${MOST.bots}` : 'None'}</span></h3>
-      ${FIGHTERS.map(([k, name, what]) => { const n = r.bots.filter((q) => q === k).length; return `<div class="row"><div>${name}<small>${what}</small></div>${step(k, n, n + kindsLeft, name)}</div>`; }).join('')}
-      ${r.bots.length ? `<div class="row"><div>Sides</div>${pick('sides', r.sides, [['team', 'Players against them'], ['ffa', 'Every sub for itself']])}</div>` : ''}</section>
+    ${from === 'menu' ? `<div class="command role"><span>You</span>${pick('role', watch ? '1' : '0', ROLES)}</div>
+    <section class="setups">${pick('setup', String(watch && setupOf(r) === 0 ? WATCHED[0] : setupOf(r)), SETUPS.map(([n], i) => [String(i), watch && i === WATCHED[0] ? 'Endless' : n]).filter((_, i) => !watch || WATCHED.includes(i)))}<p class="fine">${watch ? 'Computer submarines fight each other. You fly around freely and see everything.' : SETUPS[setupOf(r)]?.[1] ?? 'Your own match.'}</p></section>` : ''}
+    <section><h3>${watch ? 'Submarines' : 'Enemy submarines'} <span>${r.bots.length ? `${r.bots.length} of ${MOST.bots}` : 'None'}</span></h3>
+      ${FIGHTERS.map(([k, name, what]) => { const n = r.bots.filter((q) => q === k).length; return `<div class="row"><div>${name}<small>${(watch && WATCHKINDS[k]) || what}</small></div>${step(k, n, n + kindsLeft, name)}</div>`; }).join('')}
+      ${r.bots.length && !watch ? `<div class="row"><div>Sides</div>${pick('sides', r.sides, [['team', 'Players against them'], ['ffa', 'Every sub for itself']])}</div>` : ''}</section>
     <section><h3>On the surface</h3>
       <div class="row"><div>Destroyers<small>Run by the computer, they hunt everyone</small></div>${step('warships', r.warships, MOST.warships, 'Destroyers')}</div>
       <div class="row"><div>Cargo ships</div>${step('cargo', r.cargo, MOST.cargo, 'Cargo ships')}</div></section>
@@ -166,10 +170,10 @@ function creator(from) {
       <div class="row"><div>Full custom loadout<small>You set how many of each weapon every sub carries</small></div>${pick('full', r.full ? '1' : '0', [['0', 'Off'], ['1', 'On']])}</div>
       <div class="row"><div>Orbital ship<small>Scans the sea from high above. What it finds within ${ORBITAL.sees} m of the surface, it strikes</small></div>${pick('orbital', r.orbital ? '1' : '0', [['0', 'Off'], ['1', 'On']])}</div>
       <div class="row"><div>Day and night<small>${r.orbital ? 'Always dusk while the orbital ship is on' : `A full day takes ${DAY.cycle / 60} minutes, with a sunset and a sunrise in the first ten`}</small></div>${pick('day', r.day ? '1' : '0', [['0', 'Off'], ['1', 'On']])}</div></section>
-    ${racksHtml()}${r.full ? loadoutHtml(r) : mixHtml(settings, r.off, own().map)}${podHtml()}
+    ${r.full ? loadoutHtml(r) : ''}<div ${watch ? 'hidden' : ''}>${racksHtml()}${r.full ? '' : mixHtml(settings, r.off, own().map)}${podHtml()}</div>
     <section><h3>Weapons allowed <button type="button" class="quiet" id="all">${r.off.length ? 'Allow all' : 'Clear all'}</button></h3>
       <div class="arms">${WEAPONS.map(([k, n]) => `<label class="check"><input type="checkbox" data-arm="${k}" ${r.off.includes(k) ? '' : 'checked'}>${n}</label>`).join('')}</div></section>
-    ${from === 'menu' ? `<div class="dock"><button class="primary" id="solo">Start</button></div><button class="quiet" id="back">Back</button>` : '<div class="dock"><button class="primary" id="done">Use these rules</button></div><button class="quiet" id="forget">Reset to defaults</button>'}
+    ${from === 'menu' ? `<div class="dock"><button class="primary" id="solo" ${idle ? 'disabled' : ''}>${watch ? 'Start watching' : 'Start'}</button>${idle ? '<p class="ask" role="status">Choose at least two submarines, or one and a warship.</p>' : ''}</div><button class="quiet" id="back">Back</button>` : '<div class="dock"><button class="primary" id="done">Use these rules</button></div><button class="quiet" id="forget">Reset to defaults</button>'}
   </main>`);
   screen.scrollTop = top; if (back) (screen.querySelector(`${back}:not(:disabled)`) ?? screen.querySelector(`[data-step="${on.step}"]:not(:disabled)`))?.focus({ preventScroll: true });
   const change = (o) => { own().custom = cleanRules({ ...own().custom, ...o }); save(); creator(from); };
@@ -178,7 +182,7 @@ function creator(from) {
     const bots = [...r.bots]; if (by > 0) bots.push(k); else bots.splice(bots.lastIndexOf(k), 1);
     change({ bots: FIGHTERS.flatMap(([q]) => bots.filter((o) => o === q)) });
   };
-  for (const b of screen.querySelectorAll('.creator .pick:not(.mappick) input')) b.onchange = () => { const fleet = fleetSet(r.fleet, b.name, { value: b.value }); if (fleet) change({ fleet }); else if (b.name === 'setup') change(SETUPS[b.value][2]); else if (b.name === 'wins') { own().wins = Number(b.value); save(); } else change(b.name === 'ends' ? { ends: b.value === '1' } : b.name === 'limited' ? { limited: b.value === '1' } : b.name === 'full' ? { full: b.value === '1' } : b.name === 'orbital' ? { orbital: b.value === '1' } : b.name === 'sweeps' ? { sweeps: b.value === '1' } : b.name === 'day' ? { day: b.value === '1' } : { sides: b.value }); };
+  for (const b of screen.querySelectorAll('.creator .pick:not(.mappick) input')) b.onchange = () => { const fleet = fleetSet(r.fleet, b.name, { value: b.value }); if (fleet) change({ fleet }); else if (b.name === 'role') { settings.solo.watch = b.value === '1'; save(); creator(from); } else if (b.name === 'setup') change(SETUPS[b.value][2]); else if (b.name === 'wins') { own().wins = Number(b.value); save(); } else change(b.name === 'ends' ? { ends: b.value === '1' } : b.name === 'limited' ? { limited: b.value === '1' } : b.name === 'full' ? { full: b.value === '1' } : b.name === 'orbital' ? { orbital: b.value === '1' } : b.name === 'sweeps' ? { sweeps: b.value === '1' } : b.name === 'day' ? { day: b.value === '1' } : { sides: b.value }); };
   for (const b of screen.querySelectorAll('[data-arm]')) b.onchange = () => { own().custom = cleanRules({ ...own().custom, off: b.checked ? own().custom.off.filter((k) => k !== b.dataset.arm) : [...own().custom.off, b.dataset.arm] }); save(); $('#all').textContent = own().custom.off.length ? 'Allow all' : 'Clear all'; showRacks(); };
   const length = $('#length'), showLength = () => { const m = own().custom.minutes, free = m === UNLIMITED; length.nextElementSibling.textContent = free ? 'Unlimited' : `${m} min`; $('#lengthnote').textContent = free ? 'Until one side is left, without sweeps' : r.bots.length && r.sides !== 'ffa' ? 'Nobody wins if time runs out' : 'On time, the least damaged wins'; $('#sweeprow').style.display = free ? 'none' : ''; $('#sweepnote').textContent = `Show every sub for a few seconds, again and again from ${clockOf(sweepsOf(m * 60)[0] ?? 0)} on`; };
   if (length) { length.oninput = () => { const n = Number(length.value); own().custom = cleanRules({ ...own().custom, minutes: n > ROUND.most ? UNLIMITED : n }); save(); showLength(); }; showLength(); }
@@ -209,7 +213,7 @@ function onLoadout() {
 }
 
 // Limited torpedoes: how many of each this player takes along
-const LIMITS = [['0', 'Unlimited'], ['1', 'Limited']], RACKNAMES = [['Torpedoes', 'Home in on their target'], ['Tomahawks', 'Fly to a target far away'], ['Needles', 'Very fast, dead straight'], ['Nuclear', `Slow, huge blast, ${RACKS.each[3]} at most`]];
+const ROLES = [['0', 'Command a submarine'], ['1', 'Watch']], LIMITS = [['0', 'Unlimited'], ['1', 'Limited']], RACKNAMES = [['Torpedoes', 'Home in on their target'], ['Tomahawks', 'Fly to a target far away'], ['Needles', 'Very fast, dead straight'], ['Nuclear', `Slow, huge blast, ${RACKS.each[3]} at most`]];
 const racksHtml = () => `<section class="racks" id="racks" hidden><h3>Your torpedoes <span></span></h3>${RACKNAMES.map(([n, what], i) => `<label><span>${n}<small>${what}</small></span><input type="range" min="0" max="${RACKS.each[i]}" step="1" data-rack="${i}"><b></b></label>`).join('')}</section>`;
 function onRacks(on, off, then) {
   const box = $('#racks'), inputs = [...box.querySelectorAll('input')]; off ??= []; box.hidden = !on; if (box.hidden) return;
@@ -248,16 +252,16 @@ function host(name, alone = false) {
 // Alone there is no lobby: the match starts at once, and starts again when asked to
 function startAlone() {
   session.started = true;
-  const { custom, wins, map, layout } = settings.solo;
-  for (const m of [{ t: 'rules', rules: custom }, { t: 'wins', n: wins }, { t: 'map', map }, { t: 'layout', layout }, ...packing(settings), { t: 'start' }]) session.send(m);
+  const { custom, wins, map, layout, watch } = settings.solo;
+  for (const m of [{ t: 'watch', on: watch }, { t: 'rules', rules: custom }, { t: 'wins', n: wins }, { t: 'map', map }, { t: 'layout', layout }, ...packing(settings), { t: 'start' }]) session.send(m);
 }
 function resultHtml() {
-  if (!result) return ''; const w = result.winner, title = w === 'bots' ? 'The enemy submarines win the match' : w === 'players' ? (result.players.filter((p) => !p.bot).length > 1 ? 'Your side wins the match' : 'You win the match') : w ? `${esc(result.name)} wins the match` : 'The match is a draw';
+  if (!result) return ''; const w = result.winner, title = w === 'bots' ? `The ${result.watched ? 'computer’s' : 'enemy'} submarines win the match` : w === 'players' ? (result.watched ? 'The players win the match' : result.players.filter((p) => !p.bot).length > 1 ? 'Your side wins the match' : 'You win the match') : w ? `${esc(result.name)} wins the match` : 'The match is a draw';
   return `<div class="result"><h2>${title}</h2>
       <table><tr><th>Captain</th><th>Rounds won</th><th>Sunk</th></tr>${result.players.map((p) => `<tr><td><i style="background:${p.color}"></i>${esc(p.name)}</td><td>${p.score}</td><td>${p.kills ?? ''}</td></tr>`).join('')}</table></div>`;
 }
 function againScreen() {
-  show(`<main class="menu">${resultHtml()}<button class="primary" id="again">Play again</button><button class="wide" id="edit">Change the match</button><button class="quiet" id="leave">Main menu</button></main>`);
+  show(`<main class="menu">${resultHtml()}<button class="primary" id="again">${result?.watched ? 'Watch another' : 'Play again'}</button><button class="wide" id="edit">Change the match</button><button class="quiet" id="leave">Main menu</button></main>`);
   $('#again').onclick = startAlone; $('#edit').onclick = () => { leave(); creator('menu'); }; $('#leave').onclick = leave;
 }
 function join(code, name) {
@@ -278,13 +282,15 @@ function leave() {
 }
 
 // Most of the lobby only changes with the match itself. When it is only about who is here and who is ready, just that is drawn again
-function lobbyKey() { return JSON.stringify([lobby.code, lobby.host, lobby.rev, lobby.rules, lobby.wins, lobby.limited, lobby.war, lobby.carrier, lobby.bombs, lobby.map, lobby.layout, result]); }
+function lobbyKey() { return JSON.stringify([lobby.code, lobby.host, lobby.rev, lobby.rules, lobby.wins, lobby.limited, lobby.war, lobby.carrier, lobby.bombs, lobby.roam, lobby.map, lobby.layout, watcher(), noChange(), result]); }
+const seated = (l) => (l ?? []).filter((p) => !p.watch); // those with a submarine
+const watcher = () => !!lobby?.players.find((p) => p.id === meId)?.watch, roomFor = (watch) => (watch ? lobby.players.length - seated(lobby.players).length < MAX_WATCHERS : seated(lobby.players).length < 4), noChange = () => !roomFor(!watcher());
 function lobbyLive() {
-  const go = $('#go-live'), few = lobby.players.length < 2 && !lobby.rules?.bots.length, held = go.contains(document.activeElement);
+  const go = $('#go-live'), held = go.contains(document.activeElement);
   $('#crew').innerHTML = crewHtml(lobby, meId);
   if ($('#forget')) $('#forget').hidden = isUsual(settings);
   for (const b of screen.querySelectorAll('[data-remove]')) b.onclick = () => session.send({ t: 'remove', id: b.dataset.remove });
-  const html = goHtml(lobby, meId, few, session.unreadied);
+  const html = goHtml(lobby, meId, session.unreadied);
   if (go.dataset.html !== html) { go.dataset.html = html; go.innerHTML = html; if (held) go.querySelector('button:not(:disabled)')?.focus({ preventScroll: true }); }
   if ($('#start')) $('#start').onclick = () => session.send({ t: 'start' });
   if ($('#ready')) $('#ready').onclick = () => { const on = !lobby.players.find((p) => p.id === meId)?.ready; session.unreadied = false; if (on) { for (const o of packing(settings)) session.send(o); } session.send({ t: 'ready', on, rev: lobby.rev }); };
@@ -299,23 +305,26 @@ function lobbyScreen() {
   if (drawn?.dataset.key === key) { lobbyLive(); return; }
   const top = drawn ? screen.scrollTop : 0, open = !!drawn?.querySelector('details')?.open;
   const isHost = lobby.host === meId, url = `${location.origin}${location.pathname}?room=${lobby.code}`;
-  const custom = lobby.rules;
+  const custom = lobby.rules, watch = watcher(), out = !custom || custom.ends;
   show(`<main class="menu lobby">
     ${resultHtml()}
     <div class="roomcode"><span>Room code</span><b>${esc(lobby.code)}</b><button id="copy">Copy invite link</button></div>
     <ul class="crew" id="crew"></ul>
+    <div class="command role"><span>You</span><fieldset class="pick" aria-label="You">${ROLES.map(([v, t]) => `<label><input type="radio" name="role" value="${v}" ${watch === (v === '1') ? 'checked' : noChange() ? 'disabled' : ''}><span>${t}</span></label>`).join('')}</fieldset></div>
+    ${watch ? '<p class="fine watching">You fly around freely and see everything. Nobody can hear you, and you can’t change anything.</p>' : ''}
     <div class="command"><span>Match</span>${isHost ? `<fieldset class="pick kind" aria-label="Match">${[['', 'Standard'], ['1', 'Custom']].map(([v, t]) => `<label><input type="radio" name="kind" value="${v}" ${!!custom === !!v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>` : `<b>${custom ? 'Custom' : 'Standard'}</b>`}</div>
     ${mapRow(lobby.map, isHost)}
     ${floorRow(lobby.layout, isHost)}
     ${custom ? `<ul class="rules">${describe(custom).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${isHost ? '<button class="wide" id="edit">Change the match</button>' : ''}` : ''}
     ${custom && !custom.ends ? '' : '<div class="wins"><span>Rounds to win</span>'}${custom && !custom.ends ? '' : [1, 2, 3].map((k) => `<button data-n="${k}" ${isHost ? '' : 'disabled'} class="${k === lobby.wins ? 'on' : ''}">${k}</button>`).join('') + '</div>'}
     ${tubesUsed(custom) && !custom?.full ? `<div class="command"><span>Torpedoes</span>${isHost ? `<fieldset class="pick limit" aria-label="Torpedoes">${LIMITS.map(([v, t]) => `<label><input type="radio" name="limit" value="${v}" ${lobby.limited === (v === '1') ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>` : `<b>${lobby.limited ? 'Limited' : 'Unlimited'}</b>`}</div>` : ''}
-    ${racksHtml()}
+    <div ${watch ? 'hidden' : ''}>${racksHtml()}
     ${custom?.full ? '' : mixHtml(settings, custom?.off, lobby.map)}
-    ${podHtml()}
+    ${podHtml()}</div>
     ${custom ? '' : isHost ? `<label class="check war"><input type="checkbox" id="war" ${lobby.war ? 'checked' : ''}>A destroyer patrols the surface and hunts everyone</label>` : `<div class="command"><span>Destroyer that hunts everyone</span><b>${lobby.war ? 'On' : 'Off'}</b></div>`}
     ${custom ? '' : isHost ? `<label class="check war"><input type="checkbox" id="carrier" ${lobby.carrier ? 'checked' : ''}>An aircraft carrier with its jets, helicopters and an escort fights everyone</label>` : `<div class="command"><span>Aircraft carrier</span><b>${lobby.carrier ? 'On' : 'Off'}</b></div>`}
     ${custom ? '' : isHost ? `<label class="check war"><input type="checkbox" id="bombs" ${lobby.bombs ? 'checked' : ''}>Jets may carry nuclear bombs</label>` : `<div class="command"><span>Nuclear bombs for jets</span><b>${lobby.bombs ? 'On' : 'Off'}</b></div>`}
+    ${!out ? '' : isHost ? `<label class="check war"><input type="checkbox" id="roam" ${lobby.roam ? 'checked' : ''}>Sunk players fly around freely until the round ends</label>` : `<div class="command"><span>Free camera for sunk players</span><b>${lobby.roam ? 'On' : 'Off'}</b></div>`}
     <div id="go-live"></div>${isHost ? '<p class="fine">You are hosting, so keep this tab open until the match ends.</p>' : ''}
     ${isHost ? `<button class="quiet" id="forget">Reset to defaults</button>` : ''}
     <button class="quiet" id="leave">Leave room</button>
@@ -336,6 +345,8 @@ function lobbyScreen() {
   if ($('#war')) $('#war').onchange = (e) => { settings.war = e.target.checked; save(); session.send({ t: 'war', on: settings.war }); };
   if ($('#carrier')) $('#carrier').onchange = (e) => { settings.carrier = e.target.checked; save(); session.send({ t: 'carrier', on: settings.carrier }); };
   if ($('#bombs')) $('#bombs').onchange = (e) => { settings.bombs = e.target.checked; save(); session.send({ t: 'bombs', on: settings.bombs }); };
+  if ($('#roam')) $('#roam').onchange = (e) => { settings.roam = e.target.checked; save(); session.send({ t: 'roam', on: settings.roam }); };
+  for (const b of screen.querySelectorAll('.role input')) b.onchange = () => session.send({ t: 'watch', on: b.value === '1' });
   $('#leave').onclick = leave;
 }
 
@@ -343,16 +354,16 @@ function pauseScreen() {
   paused = true;
   play.keys.clear();
   show(`<main class="menu pause">
-    <h2>${round?.custom && round.practice && !session?.alone ? 'Custom match' : round?.practice ? 'Practice' : 'The match is still running'}</h2>
-    <button class="primary" id="resume">Back to the helm</button>
+    <h2>${round?.watched ? 'You are watching' : round?.custom && round.practice && !session?.alone ? 'Custom match' : round?.practice ? 'Practice' : 'The match is still running'}</h2>
+    <button class="primary" id="resume">${round?.watched ? 'Back to the match' : 'Back to the helm'}</button>
     <div class="settings">
       <label>Volume<input type="range" id="vol" min="0" max="1" step="0.05" value="${settings.volume}"></label>
       <label>Mouse speed<input type="range" id="sens" min="0.3" max="2.5" step="0.1" value="${settings.sensitivity}"></label>
-      <label class="check"><input type="checkbox" id="auto" ${settings.auto ? 'checked' : ''}>Fire anti-missile missiles automatically</label>
-      <label class="check"><input type="checkbox" id="autosam" ${settings.autoSam ? 'checked' : ''}>Fire surface-to-air missiles automatically</label>
+      ${round?.watched ? '<div hidden>' : ''}<label class="check"><input type="checkbox" id="auto" ${settings.auto ? 'checked' : ''}>Fire anti-missile missiles automatically</label>
+      <label class="check"><input type="checkbox" id="autosam" ${settings.autoSam ? 'checked' : ''}>Fire surface-to-air missiles automatically</label>${round?.watched ? '</div>' : ''}
       <label>Graphics<select id="qual">${['low', 'medium', 'high'].map((q) => `<option ${q === settings.quality ? 'selected' : ''} value="${q}">${q[0].toUpperCase() + q.slice(1)}</option>`).join('')}</select></label>
     </div>
-    ${GUIDE_BUTTON}${controlsHtml()}${TIPS}
+    ${GUIDE_BUTTON}${watch.on ? controlsHtml(WATCHKEYS) : ''}${round?.watched ? '' : controlsHtml() + TIPS}
     ${session?.isHost && !session.alone && round?.practice ? '<button class="wide" id="end">End the match and go back to the room</button>' : ''}
     <button class="quiet" id="leave">${session?.isHost && !session.alone && !round?.practice ? 'Leave and end the match for everyone' : 'Leave'}</button>
   </main>`, 'over');
@@ -370,7 +381,7 @@ function resume() { paused = false; show(''); sound.start(); lockPointer(); }
 function lockPointer(again = true) { const p = view.requestPointerLock?.(); p?.catch?.(() => { if (again) setTimeout(() => { if (playing() && !cursorFree && !document.pointerLockElement) lockPointer(false); }, 1300); }); }
 
 function leavePlay() {
-  round = null; paused = false;
+  round = null; paused = false; watch?.stop();
   hudEl.hidden = true;
   hud?.clearOverlay();
   rideDrone(false); if (hud?.bigMap) hud.toggleMap();
@@ -401,25 +412,26 @@ function onMessage(m) {
       if (round) refreshRoster();
       break;
     case 'round': startRound(m); break;
+    case 'watching': if (round) hud.note(`${esc(m.name)} is watching the match`, 'feed', 9000); break;
     case 's':
       if (!round) break;
       if (m.me) boundless(m.me); interp.push(m, performance.now() / 1000);
       if (play.fresh && m.me) { play.fresh = false; stage.view.side = 0; stage.view.yaw = m.me.h; play.thr = m.me.thr; }
-      noteContacts(m); planFollow(m.now);
+      if (!round.watched) { noteContacts(m); planFollow(m.now); }
       break;
     case 'ev': if (round) onEvent(m.ev); break;
     case 'roundEnd': {
       if (!round) break;
-      round.players = [...m.players, ...round.targets.map((t) => { if (!t.score) t.score = 0; if (t.id === m.winner) t.score++; return t; })];
+      round.players = [...seated(m.players), ...round.targets.map((t) => { if (!t.score) t.score = 0; if (t.id === m.winner) t.score++; return t; })];
       refreshRoster();
       const w = round.players.find((p) => p.id === m.winner), side = m.winner === 'players' || m.winner === 'bots'; round.botWins = m.botWins;
-      play.banner = { title: side ? (m.winner === 'bots' ? 'The enemy submarines win the round' : round.players.length - round.targets.length > 1 ? 'Your side wins the round' : 'You win the round') : !w ? 'Nobody wins the round' : w.id === meId ? 'You win the round' : `${w.name} wins the round`, text: m.reason === 'time' ? (m.winner ? 'Time ran out. The strongest hull takes it.' : 'Time ran out.') : m.final ? 'That decides the match.' : 'Next round starts shortly.', until: Infinity };
-      if (w?.id === meId || m.winner === 'players') sound.good();
+      play.banner = { title: side ? (m.winner === 'bots' ? `The ${round.watched ? 'computer’s' : 'enemy'} submarines win the round` : round.watched ? 'The players win the round' : round.players.length - round.targets.length > 1 ? 'Your side wins the round' : 'You win the round') : !w ? 'Nobody wins the round' : w.id === meId ? 'You win the round' : `${w.name} wins the round`, text: m.reason === 'time' ? (m.winner ? 'Time ran out. The strongest hull takes it.' : 'Time ran out.') : m.final ? 'That decides the match.' : 'Next round starts shortly.', until: Infinity };
+      if (w?.id === meId || (m.winner === 'players' && !round.watched)) sound.good();
       break;
     }
     case 'matchEnd':
-      const bots = (m.targets ?? []).map((t) => ({ ...t, bot: true })), all = [...m.players, ...(round?.ffa ? bots : [])];
-      result = m.practice ? null : { winner: m.winner, name: all.find((p) => p.id === m.winner)?.name, players: all.sort((a, b) => b.score - a.score || (b.kills ?? 0) - (a.kills ?? 0)) };
+      const bots = (m.targets ?? []).map((t) => ({ ...t, bot: true })), all = [...seated(m.players), ...(round?.ffa ? bots : [])];
+      result = m.practice ? null : { watched: round?.watched, winner: m.winner, name: all.find((p) => p.id === m.winner)?.name, players: all.sort((a, b) => b.score - a.score || (b.kills ?? 0) - (a.kills ?? 0)) };
       leavePlay();
       break;
     case 'err': { const text = m.m; session?.close(); session = null; sessionStorage.removeItem('seat'); menu(text); break; }
@@ -433,18 +445,19 @@ function startRound(m) {
   guide.close();
   const first = !round; soon.length = 0; drawn = -1e9;
   rideDrone(false); if (hud.bigMap) hud.toggleMap();
-  round = { ...m, players: [...m.players, ...m.targets] };
+  round = { ...m, players: [...seated(m.players), ...m.targets], watched: m.players.some((p) => p.id === meId && p.watch) };
   if (m.loadout) round.off = [...(m.off ?? []), ...emptyOf(m.loadout), ...(m.loadout.icbm === 0 ? ['surface'] : []), ...(m.loadout.deep === 0 ? ['deep'] : [])]; // what nobody carries is not on the bar either
   hud.bar(round.off ?? []); hud.toggleDeck(topView); hud.plan = freshPlan();
   result = null;
   useMap(m.map, m.layout); interp.reset(); stage.clear();
   Object.assign(play, { lock: null, suggest: null, chase: null, kill: null, scan: null, contacts: new Map(), lines: new Map(), names: new Map(), heardAt: new Map(), sunk: new Set(), dead: 0, watch: 0, sent: '', banner: null, fresh: true, thr: 2, skipped: 0, spy: 0, dthr: null, ready: 9 }); // numbers of torpedoes and drones start again from 1
+  if (!round.watched || first) watch.stop(); if (round.watched) watch.start();
   hudEl.hidden = false;
   hud.clearNotes(); hud.resize();
   refreshRoster();
   if (first) { show(''); paused = false; if (!document.pointerLockElement) lockPointer(); }
 }
-const refreshRoster = () => hud.setRoster(round.practice ? [] : [...(lobby?.players?.map((p) => ({ ...p, ...round.players.find((q) => q.id === p.id), online: p.online })) ?? round.players.filter((p) => !round.targets.includes(p))), ...round.targets.map((t) => ({ ...t, online: true, ...(!round.ffa && { score: round.botWins ?? 0 }) }))], meId, round.wins, play.sunk);
+const refreshRoster = () => hud.setRoster(round.practice && !round.watched ? [] : [...((lobby?.players && seated(lobby.players))?.map((p) => ({ ...p, ...round.players.find((q) => q.id === p.id), online: p.online })) ?? round.players.filter((p) => !round.targets.includes(p))), ...round.targets.map((t) => ({ ...t, online: true, ...(!round.ffa && !round.practice && { score: round.botWins ?? 0 }) }))], meId, round.practice ? 0 : round.wins, play.sunk);
 const who = (id) => { if (String(id).startsWith('carrier')) return '<b style="color:#c3ccd2">The aircraft carrier</b>'; if (String(id).startsWith(WARSHIP.id)) return '<b style="color:#c3ccd2">The destroyer</b>'; const p = round.players.find((q) => q.id === id); return p ? `<b style="color:${p.color}">${id === meId ? 'You' : esc(p.name)}</b>` : 'Someone'; };
 
 // Players on one side against the computer's submarines
@@ -591,9 +604,17 @@ const firedBy = (e) => ({ ...e, own: e.own === meId ? 'me' : `s${e.own}` }); // 
 // What happens to aircraft waits here until they are drawn where it happened
 let drawn = -1e9; const soon = [];
 function ripe() { for (let i = 0; i < soon.length; i++) if (soon[i].due <= drawn) onEvent(soon.splice(i--, 1)[0]); }
+// A spectator hears and sees all that happens, but what is written for a captain is not for them: they get news of their own (watch.js)
+let hushed = false;
+for (const k of ['good', 'denied', 'contact', 'alarm', 'report', 'click', 'blowFar', 'plunge']) { const f = sound[k]; sound[k] = (...a) => { if (!hushed) f.apply(sound, a); }; }
 function onEvent(e) {
   if (e.due > drawn && !document.hidden) { soon.push(e); return; }
   if (e.hy && e.due === undefined && (e.e === 'boom' || e.e === 'splash')) { const then = round; setTimeout(() => { if (round === then) onEvent({ ...e, hy: 0 }); }, DELAY * 1000); return; } // everything that flies is drawn a moment late, and in that moment a hypersonic goes more than a hundred metres
+  if (!round.watched) { happen(e); return; }
+  hushed = hud.hush = true; try { happen(e.e === 'ping' ? { ...e, e: 'pinged' } : e); } finally { hushed = hud.hush = false; }
+  watch.tell(e, who);
+}
+function happen(e) {
   const fx = stage.effects;
   const mine = e.own === meId;
   if (deckEvent(e, { sound, hud })) return; // decknews.js
@@ -661,7 +682,7 @@ function onEvent(e) {
     case 'splash': fx.splash(e.x, e.z, e.s ? 0.26 : 0.45); break;
     case 'breach': fx.breach(e.x, e.z, e.s); if (!e.s) sound.breach(sound.at(e.x, 0, e.z)); break;
     case 'launch':
-      if (mine) sound.torpedo(e.nk);
+      if (mine) sound.torpedo(e.nk); else if (round.watched) sound.launch(sound.at(e.x, -60, e.z, 2200), e.nk);
       else { const me = interp.latest?.me; if (me?.alive) { sound.launch(sound.at(e.x, me.y, e.z, e.nk ? 4000 : 2200), e.nk); hud.note(`${e.nk ? 'Heavy launch heard. It may be a nuclear torpedo' : 'Torpedo launch heard'}, bearing ${String(Math.round((bearingTo(me.x, me.z, e.x, e.z) * 180) / Math.PI + 360) % 360).padStart(3, '0')}`, 'feed', 6000, 'warn'); } }
       break;
     case 'missile': sound.eject(sound.at(e.x, -20, e.z)); if (!mine) hud.note(`${who(e.own)} launched a ${e.hy ? 'hypersonic missile' : 'missile'}`, 'feed', 7000, 'warn'); break;
@@ -791,7 +812,7 @@ function onEvent(e) {
       } else { stage.wreck(key, wreck); sound.breakup(sound.at(e.x, e.y, e.z)); }
       hud.note(e.by ? `${who(e.by)} sank ${e.id === meId ? '<b>you</b>' : who(e.id)}` : `${who(e.id)} ${e.id === meId ? 'were' : 'was'} lost to ${CAUSES[e.k] ?? 'the sea'}`, 'feed', 10000);
       if (e.by === meId) hud.note('Submarine sunk', 'ribbons', 6000, 'good big');
-      if (e.id === meId) { rideDrone(false); play.chase = null; play.dead = performance.now(); play.banner = { title: e.crushed ? 'The sea crushed your hull' : 'You were sunk', text: round.practice ? 'You get a new submarine in a moment.' : 'Watching the rest of the round. Left and right arrows change player.', until: performance.now() + 6000 }; }
+      if (e.id === meId) { rideDrone(false); play.chase = null; play.dead = performance.now(); play.banner = { title: e.crushed ? 'The sea crushed your hull' : 'You were sunk', text: round.practice ? 'You get a new submarine in a moment.' : round.roam ? 'You can fly around freely until the round ends.' : 'Watching the rest of the round. Left and right arrows change player.', until: performance.now() + 6000 }; }
       refreshRoster();
       break;
     }
@@ -1209,6 +1230,9 @@ function watchNext(by) {
   const k = list.findIndex((c) => c.k === play.watch);
   play.watch = list[k < 0 ? 0 : (k + by + list.length) % list.length].k; sound.click();
 }
+// Out for the rest of the round, with the free camera if the host allows it
+const mayRoam = () => { const me = interp.latest?.me; return !!round && !round.watched && round.roam && !round.practice && !!me && !me.alive; };
+const roam = () => { if (!watch.on && mayRoam()) { rideDrone(false); watch.start(survivors(interp.latest)[0]?.k); hud.clearNotes(); } return watch.on; };
 const rank = (q) => (q.l ? 2 : q.ak !== undefined ? 1 : 0);
 const nextWeapon = () => { const l = ownWeapons(); if (!play.chase) return l[0]; const k = l.findIndex((q) => q.i === play.chase.id); return k < 0 ? l.find((q) => rank(q) > play.chase.rank || (rank(q) === play.chase.rank && q.i < play.chase.id)) : l[k + 1]; };
 
@@ -1300,14 +1324,15 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape') { if (paused) resume(); else pauseScreen(); return; }
   if (!playing()) return;
   if (['Space', 'KeyC', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
-  if (e.shiftKey && !play.fly?.jet && (e.code === 'Space' || e.code === 'KeyC') && !play.keys.has(e.code)) { if (!e.repeat) press(e.code === 'Space' ? 'ShiftSpace' : 'ShiftC'); return; } // the ballast tanks
-  if (e.shiftKey && !play.fly && e.code === 'Digit2') { if (!e.repeat) press('Shift' + e.code); return; }
+  if (e.shiftKey && !watch.on && !play.fly?.jet && (e.code === 'Space' || e.code === 'KeyC') && !play.keys.has(e.code)) { if (!e.repeat) press(e.code === 'Space' ? 'ShiftSpace' : 'ShiftC'); return; } // the ballast tanks
+  if (e.shiftKey && !watch.on && !play.fly && e.code === 'Digit2') { if (!e.repeat) press('Shift' + e.code); return; }
   play.keys.add(e.code);
   if (PLAN_KEYS[e.code] && hud.strike === 'plan') e.preventDefault();
   if (!e.repeat) press(e.code);
 });
 // What a key does, or a click on the button that shows it
 function press(code) {
+  if (watch.on || (!/^Shift/.test(code) && roam())) { watch.press(code); return; }
   if (flight.key(code)) return;
   if (hud.strike === 'jet' && /^Digit[1-5]$/.test(code) && !flight.jet.own()) { pickLoad(JETLOADS[code[5] - 1]); return; }
   if (hud.strike === 'plan' && helm() && PLAN_KEYS[code]) { if (!['Digit2', 'ShiftDigit2', 'Digit8', 'Digit9'].includes(code) || !barred(code)) planDo(PLAN_KEYS[code]); return; }
@@ -1321,8 +1346,9 @@ function freeCursor(on) {
 }
 const BUTTONS = { flytorp: 'Digit1', flydart: 'Digit2', flydip: 'KeyF', flygun: 'KeyQ', flyback: 'KeyB', torpedo: 'Digit1', missile: 'Digit2', hyper: 'ShiftDigit2', decoy: 'Digit3', scan: 'Digit4', mine: 'Digit5', anti: 'Digit6', rockets: 'Digit7', icbm: 'Digit8', deep: 'Digit9', ping: 'KeyF', array: 'KeyH', quiet: 'KeyQ', blow: 'ShiftSpace', plunge: 'ShiftC', buoy: 'KeyR', plane: 'Digit0', heli: 'KeyJ', sam: 'KeyK', jet: 'KeyU', jetmain: 'Digit2', jetheat: 'KeyQ', jetflare: 'KeyF', jetjam: 'KeyE', jetback: 'KeyU' };
 function clickScreen(e) {
+  const card = watch.on && e.target.closest?.('.player'); if (card) { watch.follow(card.dataset.id); return; }
   const slot = e.target.closest?.('.slot'), speed = e.target.closest?.('.telegraph span');
-  if (e.target === hud.r.map) { if (hud.bigMap) { hud.placePointer(e.clientX, e.clientY); clickMap(e); } else if (e.button === 0) KEYS.KeyM(); return; }
+  if (e.target === hud.r.map) { if (hud.bigMap) { hud.placePointer(e.clientX, e.clientY); clickMap(e); } else if (e.button === 0) press('KeyM'); return; }
   if (e.button !== 0) return;
   const port = e.target.closest?.('[data-p]'); if (e.target.closest?.('[data-hide]')) { toggleDeck(); return; } if (port) { clickPort(port.dataset.p, e.shiftKey); return; }
   if (speed) setSpeed(hud.tele.indexOf(speed)); else if (e.target.closest?.('.sidehint')) press('KeyP');
@@ -1356,6 +1382,7 @@ document.addEventListener('pointerlockchange', () => {
 let buttons = 0;
 // A click on the large map, at the pointer
 function clickMap(e) {
+  if (watch.on) { watch.clickMap(e); return; }
   if (!interp.latest?.me?.alive) return;
   if (e.button === 2) { if (helm()) { if (hud.strike === 'plan') planUndo(); else guideTorpedo(); } return; }
   if (e.button !== 0) return;
@@ -1367,8 +1394,9 @@ window.addEventListener('mousedown', (e) => {
   sound.start();
   if (cursorFree) { e.preventDefault(); clickScreen(e); return; }
   if (!document.pointerLockElement) { if (goBack) { goBack = false; if (!document.fullscreenElement) wholeScreen().catch(() => {}); } lockPointer(); return; }
-  if (hud.bigMap && interp.latest?.me?.alive && e.button !== 1) { clickMap(e); return; }
+  if (hud.bigMap && (watch.on || interp.latest?.me?.alive) && e.button !== 1) { clickMap(e); return; }
   if (e.button === 1) { e.preventDefault(); return; }
+  if (watch.on || roam()) { if (e.button === 0) watch.pick(); return; }
   if (e.button === 0 && play.fly && !play.kill) { flight.drop(); return; }
   if (e.button === 0) { if (interp.latest?.me?.alive) { if (!barred('Digit1')) fireTorpedo(); } else watchNext(1); }
 });
@@ -1377,13 +1405,14 @@ window.addEventListener('mousemove', (e) => {
   if (cursorFree && playing()) { if (hud.bigMap && e.target === hud.r.map) { if (e.buttons & 4) hud.dragMap(e.movementX, e.movementY); else hud.placePointer(e.clientX, e.clientY); } return; }
   if (!playing() || !(document.pointerLockElement || e.buttons)) return;
   if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return; // some browsers report a jump on lock
-  if (hud.bigMap && interp.latest?.me?.alive) { hud[e.buttons & 4 ? 'dragMap' : 'pointMap'](e.movementX * settings.sensitivity, e.movementY * settings.sensitivity); return; }
+  if (hud.bigMap && (watch.on || interp.latest?.me?.alive)) { hud[e.buttons & 4 ? 'dragMap' : 'pointMap'](e.movementX * settings.sensitivity, e.movementY * settings.sensitivity); return; }
   const v = stage.view, k = 0.0021 * settings.sensitivity * (1 - v.zoom * 0.68);
+  if (watch.on) { watch.turn(e.movementX * k, e.movementY * k); return; }
   const l = (play.kill ?? play.chase)?.look; if (l) { l.yaw = wrapAngle(l.yaw + e.movementX * k); l.pitch = clamp(l.pitch - e.movementY * k, -1.45, 1.2); return; } // round whatever you are watching
   v.yaw = wrapAngle(v.yaw + e.movementX * k);
   v.pitch = clamp(v.pitch - e.movementY * k, -1.35, 0.9);
 });
-window.addEventListener('wheel', (e) => { if (!playing()) return; if (hud.bigMap) { const turn = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 33 : 1); if (e.shiftKey || !wheelDepth(turn)) hud.zoomMap(turn); return; } const l = (play.kill ?? play.chase)?.look; if (l) { l.dist = clamp(l.dist * Math.exp(e.deltaY * 0.0009), 0.6, 4); return; } stage.view.dist = clamp(stage.view.dist * Math.exp(e.deltaY * 0.0009), 75, 330); }, { passive: true });
+window.addEventListener('wheel', (e) => { if (!playing()) return; if (hud.bigMap) { const turn = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 33 : 1); if (e.shiftKey || !wheelDepth(turn)) hud.zoomMap(turn); return; } if (watch.on) { watch.wheel(e.deltaY * (e.deltaMode === 1 ? 33 : 1)); return; } const l = (play.kill ?? play.chase)?.look; if (l) { l.dist = clamp(l.dist * Math.exp(e.deltaY * 0.0009), 0.6, 4); return; } stage.view.dist = clamp(stage.view.dist * Math.exp(e.deltaY * 0.0009), 75, 330); }, { passive: true });
 window.addEventListener('resize', () => { stage.resize(); hud.resize(); });
 window.addEventListener('beforeunload', (e) => { if (cursorFree || (session?.isHost && !session.alone && lobby?.players.length > 1)) e.preventDefault(); }); // with Ctrl held, W would close the game
 window.addEventListener('pagehide', () => { if (session?.isHost) session.close(); });
@@ -1481,9 +1510,37 @@ function jetSounds(s, pilot) {
 // The nearest of these to you, and where it is
 function nearest(list, range) { let best = null, low = Infinity; const c = stage.camera.position; for (const q of list) { const d = Math.hypot(q.x - c.x, q.y - c.y, q.z - c.z); if (d < low && d < range) { low = d; best = q; } } return best && { ...sound.at(best.x, best.y, best.z, range), of: best }; }
 
+// A frame for whoever only watches
+function watchFrame(dt, t, s) {
+  const v = stage.view; v.aim = false; v.zoom += ((playing() && buttons & 2 && !hud.bigMap ? 1 : 0) - v.zoom) * Math.min(1, dt * 12);
+  watch.look(s); stage.chase = stage.kill = stage.scan = null;
+  stage.clock = round.day ? s?.now ?? 0 : null; stage.update(dt, s, null); stage.ringSea(null, []);
+  if (status) hud.alert('net', esc(status));
+  if (playing() && !document.pointerLockElement && !cursorFree) hud.alert('click', 'Click to look around', 'ok');
+  if (play.banner && t < play.banner.until) hud.alert('banner', `<strong>${esc(play.banner.title)}</strong>${esc(play.banner.text)}`, 'banner');
+  if (s && s.now < 0) hud.alert('count', `<strong>${Math.ceil(-s.now)}</strong>${round.watched ? 'The match is about to start' : 'Get ready'}`, 'banner');
+  if (s?.ob?.m) hud.alert('orbit', `Orbital strike in ${Math.max(0, Math.ceil(lands(s.ob.m) - s.now))} s`);
+  const contacts = (s?.c ?? []).filter((c) => c.l === 2 && c.alive);
+  hud.update({ me: undefined, now: s?.now ?? -1, round: round.n, practice: round.practice, custom: true, limit: limitOf(round), sweeps: round.sweeps, ffa: round.ffa, terrain, watched: true });
+  hud.drawMap({ me: undefined, contacts, state: s && { ...s, me: undefined }, yaw: v.yaw, players: round.players, meId, eye: watch.pos });
+  hud.drawOverlay({ stage, me: undefined, contacts: [], state: null, players: round.players, yaw: v.yaw, zoom: v.zoom, spectating: true, bare: watch.bare });
+  if (watch.marks && !hud.bigMap && !paused) drawWatch(hud, { stage, watch, W: window.innerWidth, H: window.innerHeight }); watch.words(t);
+  const ship = nearest(contacts, 900);
+  hear({
+    on: false, ship: ship && { ...ship, speed: Math.min(1, Math.abs(ship.of.v ?? 0) / SUB.vmax) }, fish: nearest(s?.tp ?? [], 700), jet: nearest((s?.ml ?? []).filter((m) => m.f === 3 || m.f === 6), 420),
+    rotor: nearest((s?.ac ?? []).filter((q) => q.ak === 1 && !q.fa && !(q.rp < 0.4)), 1500), ...jetSounds(s, null), plane: nearest((s?.ac ?? []).filter((q) => !q.ak && !q.fa), 1600),
+    whale: nearest((s?.tr ?? []).filter((q) => !q.k && q.s), 1700), warship: nearest((s?.tr ?? []).filter((q) => q.w && q.v > 0.8 && q.y > -8), 1700), freighter: nearest((s?.tr ?? []).filter((q) => q.k && !q.w && q.v > 0.8 && q.y > -8), 1300),
+  });
+}
 function gameFrame(dt, t) {
   const s = interp.sample(t / 1000), me = s?.me; if (s) { drawn = s.now; ripe(); }
-  jetBooms(s, stage.camera.position); const pilot = flight.update(s); // your helicopter, while you are at its stick
+  jetBooms(s, stage.camera.position);
+  if (watch.on && me?.alive) watch.stop(); else if (!watch.on && t - play.dead > 6000) roam();
+  if (watch.on) { watchFrame(dt, t, s); keepUp(dt); return; }
+  playFrame(dt, t, s, me); keepUp(dt);
+}
+function playFrame(dt, t, s, me) {
+  const pilot = flight.update(s); // your helicopter, while you are at its stick
   if (playing()) sendHelm();
   const v = stage.view;
   v.aim = !!seaAiming(me);
@@ -1623,6 +1680,8 @@ function gameFrame(dt, t) {
     quiet: me?.alive ? me.qp : 0, whale: nearest((s?.tr ?? []).filter((q) => !q.k && q.s), 1700), warship: nearest((s?.tr ?? []).filter((q) => q.w && q.v > 0.8 && q.y > -8), 1700), freighter: nearest((s?.tr ?? []).filter((q) => q.k && !q.w && q.v > 0.8 && q.y > -8), 1300), lure: drone?.q ? nearest([drone], 500) : null, drone: !!riding && riding.f >= 1, ride: !!(play.chase && !play.chase.missile && !play.chase.anti && !play.chase.air && !play.chase.mine && play.chase.at === t) && (play.chase.last.nk ? 'slow' : true),
   });
 
+}
+function keepUp(dt) {
   // Drop the quality once if this computer cannot keep up. One long pause, such as a window that was covered, does not count.
   slow = gap > 0.4 ? slow : dt > 0.04 ? slow + dt : Math.max(0, slow - dt * 0.5);
   if (slow > 6 && !document.hidden && settings.quality !== 'low') { slow = 0; settings.quality = settings.quality === 'high' ? 'medium' : 'low'; stage.setQuality(settings.quality); hud.note(`Graphics set to ${settings.quality} to keep the game smooth`, 'feed'); }
@@ -1645,11 +1704,12 @@ try {
   stage.onIgnite = (m) => { if (!m.b) sound.rocket(sound.at(m.x, 0, m.z)); };
   hud = new Hud(hudEl, $('#overlay'), terrain);
   const stick = { act, refuse, sound, stage, hud, play, interp, helm, leaveOthers() { rideDrone(false); play.chase = null; }, trigger: () => playing() && !cursorFree && !!document.pointerLockElement && !!(buttons & 1) };
+  watch = createWatch({ stage, hud, sound, play, settings, save, getRound: () => round });
   shows = createShowcase(stage, terrain); guide = createGuide({ shows, SHOWN, busy: () => !!round });
   flight = eitherFlight(createFlight(stick), createJetFlight(stick));
   stage.setQuality(settings.quality);
   const bench = /^#bench/.test(location.hash);
-  if (import.meta.env.DEV || import.meta.env.VITE_DEBUG || bench) window.game = { onMessage, playAs(s) { session = s; }, stage, hud, interp, play, frame, sendHelm, THREE, sound, sub: createSubmarine, dart: createDart, tails: { createTorpedo, createMissile, createBooster, createDrone, createMine }, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent, shows, guide };
+  if (import.meta.env.DEV || import.meta.env.VITE_DEBUG || bench) window.game = { onMessage, playAs(s) { session = s; }, stage, hud, interp, play, frame, sendHelm, THREE, sound, sub: createSubmarine, dart: createDart, tails: { createTorpedo, createMissile, createBooster, createDrone, createMine }, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent, shows, guide, watch };
   // The model viewer of the developers (src/dev), in builds made for that only: in the public one this is never true, and nothing of it is in there
   if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG) && location.hash.startsWith('#inspect')) { loading.done(); await (await import('./dev/inspect.js')).start(window.game); } else {
   // Have the graphics card get everything ready before the menu opens, so that nothing stutters there or in play

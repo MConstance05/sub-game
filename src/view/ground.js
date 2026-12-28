@@ -23,11 +23,12 @@ function net([, a, , b]) {
 
 export function createPatch(material) {
   const mesh = new THREE.Mesh(net(SIZES.high), material); mesh.frustumCulled = false; mesh.visible = false; let made = 'high';
+  // For a spectator in clear water the outer net reaches twice as far, or the coarse ground behind it would show its corners
   // Once a frame. Whole squares at a time, so that the ground does not swim as the net moves over it
   mesh.userData.follow = (on, camera, quality) => {
     const { uPatchA: { value: A }, uPatchB: { value: B }, uEye: { value: e } } = shared; mesh.visible = on; if (!on) { A.w = B.w = 0; return; }
     if (made !== quality && SIZES[quality]) { made = quality; mesh.geometry.dispose(); mesh.geometry = net(SIZES[quality]); }
-    const [s, a, S, b] = SIZES[made], x = (e.x + camera.x) / 2, z = (e.z + camera.z) / 2, near = Math.hypot(e.x - camera.x, e.z - camera.z) < 400, X = near ? x : camera.x, Z = near ? z : camera.z;
+    const [s, a, S0, b] = SIZES[made], S = S0 * (shared.uClear.value > 0 ? 2 : 1), x = (e.x + camera.x) / 2, z = (e.z + camera.z) / 2, near = Math.hypot(e.x - camera.x, e.z - camera.z) < 400, X = near ? x : camera.x, Z = near ? z : camera.z;
     A.set(Math.round(X / s) * s, Math.round(Z / s) * s, s, (s * a) / 2); B.set(Math.round(X / S) * S, Math.round(Z / S) * S, S, (S * b) / 2);
   };
   return mesh;

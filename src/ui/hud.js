@@ -9,7 +9,7 @@ import { hyperTime } from '../sim/hyper.js';
 import { drawDepth, tagDepth } from './burstdepth.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const AMBER = '#ffc452', RED = '#ff5a45', WHITE = '#e9f1f3', OWN = '#7fe3c4', ICE = '#9fd8ff', CALM = '#a9b8bd';
+const AMBER = '#ffc452', RED = '#ff5a45', WHITE = '#e9f1f3', OWN = '#7fe3c4', ICE = '#9fd8ff', NAVY = '#c3ccd2', CALM = '#a9b8bd';
 const FONT = '"Barlow Condensed", "Arial Narrow", sans-serif';
 const deg3 = (a) => String(Math.round(((a * 180) / Math.PI + 360) % 360) % 360).padStart(3, '0');
 export const km = (m) => (m / 1000).toFixed(m < 9950 ? 1 : 0) + ' km';
@@ -116,7 +116,7 @@ export class Hud {
   }
 
   setRoster(players, meId, wins, sunk) {
-    const card = (p) => `<div class="player ${sunk.has(p.id) ? 'sunk' : ''} ${p.online ? '' : 'away'}" style="--c:${p.color}">${icons.sub}<span>${esc(p.name)}${p.id === meId ? ' <small>you</small>' : ''}</span><span class="pips">${Array.from({ length: wins }, (_, i) => `<i class="${i < p.score ? 'on' : ''}"></i>`).join('')}</span></div>`;
+    const card = (p) => `<div data-id="${esc(p.id)}" class="player ${sunk.has(p.id) ? 'sunk' : ''} ${p.online ? '' : 'away'}" style="--c:${p.color}">${icons.sub}<span>${esc(p.name)}${p.id === meId ? ' <small>you</small>' : ''}</span><span class="pips">${Array.from({ length: wins }, (_, i) => `<i class="${i < p.score ? 'on' : ''}"></i>`).join('')}</span></div>`;
     this.r.left.parentElement.classList.toggle('many', players.length > 6);
     const half = Math.ceil(players.length / 2);
     this.r.left.innerHTML = players.slice(0, half).map(card).join('');
@@ -124,6 +124,7 @@ export class Hud {
   }
 
   note(html, box = 'feed', ms = 7000, cls = '') {
+    if (this.hush) return; // meant for a captain, not for a spectator
     const e = document.createElement('div');
     e.className = cls; e.innerHTML = html;
     this.r[box].append(e);
@@ -133,13 +134,14 @@ export class Hud {
   alert(key, text, cls = 'warn') { (this.alerts ??= new Map()).set(key, { text, cls, until: performance.now() + 400 }); }
   clearNotes() { for (const k of ['feed', 'ribbons', 'alerts']) this.r[k].innerHTML = ''; this.last = {}; }
 
-  update({ me, air = {}, drone, now, round, practice, custom, limit = ROUND.limit, sweeps = true, ffa, hint, terrain, auto, incoming }) {
+  update({ me, air = {}, drone, now, round, practice, custom, limit = ROUND.limit, sweeps = true, ffa, hint, terrain, auto, incoming, watched }) {
     const r = this.r;
+    if (watched && practice) limit = Infinity; // it goes on until somebody ends it
     if (this.limit !== limit || this.swept !== sweeps) { this.limit = limit; this.swept = sweeps; this.sweeps = sweeps ? sweepsOf(limit) : []; }
     const left = now < 0 ? Math.ceil(-now) : limit === Infinity ? now : now < this.sweeps[0] ? this.sweeps[0] - now : Math.max(0, limit - now); // without a limit it counts up
-    this.set(r.time, 'text', practice && now >= 0 ? (custom ? 'CUSTOM MATCH' : 'PRACTICE') : now < 0 ? String(left) : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`);
+    this.set(r.time, 'text', practice && now >= 0 && !watched ? (custom ? 'CUSTOM MATCH' : 'PRACTICE') : now < 0 ? String(left) : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`);
     const next = this.sweeps.find((t) => t > now);
-    this.set(r.round, 'text', practice ? (ffa ? 'Every sub for itself' : 'Weapons refill') : now < 0 ? `Round ${round} starts` : limit === Infinity ? `Round ${round} · no time limit` : !this.sweeps.length ? `Round ${round} · time left` : now < this.sweeps[0] ? `Round ${round} · until sweeps` : `Time left · ${next ? `sweep in ${Math.ceil(next - now)} s` : 'last sweep is over'}`);
+    this.set(r.round, 'text', practice ? (watched ? 'Goes on until you leave' : ffa ? 'Every sub for itself' : 'Weapons refill') : now < 0 ? `Round ${round} starts` : limit === Infinity ? `Round ${round} · no time limit` : !this.sweeps.length ? `Round ${round} · time left` : now < this.sweeps[0] ? `Round ${round} · until sweeps` : `Time left · ${next ? `sweep in ${Math.ceil(next - now)} s` : 'last sweep is over'}`);
     this.set(r.hint, 'text', hint ?? '');
     const t = performance.now();
     let html = '';
@@ -319,7 +321,7 @@ export class Hud {
 
   // How many metres so many pixels are on the map as it is zoomed now
   metres(px) { return (px * WORLD.hardRadius * 2) / (this.r.map.width / this.dpr) / this.mapZoom; }
-  drawMap({ lock, me, contacts, state, yaw, players, meId, survey, riding, lines, names }) {
+  drawMap({ lock, me, contacts, state, yaw, players, meId, survey, riding, lines, names, eye }) {
     const c = this.r.map, g = c.getContext('2d'), d = this.dpr;
     if (!c.width) return;
     // 25 times a second is plenty for a small chart. The large one has a pointer on it, so it keeps up with the mouse
@@ -342,8 +344,9 @@ export class Hud {
     }
     g.strokeStyle = 'rgba(255,90,69,0.55)'; g.beginPath(); g.arc(X(0), Y(0), WORLD.battleRadius * s, 0, 7); g.stroke();
 
-    const color = (id) => players.find((p) => p.id === id)?.color ?? WHITE;
-    for (const q of state?.mn ?? []) if (q.o) { g.strokeStyle = 'rgba(159,216,255,0.4)'; g.fillStyle = 'rgba(159,216,255,0.05)'; g.beginPath(); g.arc(X(q.x), Y(q.z), MINE.far * s, 0, 7); g.fill(); g.stroke(); }
+    const color = (id) => players.find((p) => p.id === id)?.color ?? (eye ? NAVY : WHITE), hue = (q, own = OWN) => (eye ? color(q.ow) : q.o ? own : RED); // eye: where a spectator is, who sees whose everything is
+    if (eye) this.mapEye(g, X(eye.x), Y(eye.z), yaw, s);
+    for (const q of state?.mn ?? []) if (q.o && !eye) { g.strokeStyle = 'rgba(159,216,255,0.4)'; g.fillStyle = 'rgba(159,216,255,0.05)'; g.beginPath(); g.arc(X(q.x), Y(q.z), MINE.far * s, 0, 7); g.fill(); g.stroke(); }
     for (const q of state?.ac ?? []) if (q.o && q.on) { // how far your radar plane sees
       g.strokeStyle = 'rgba(159,216,255,0.75)'; g.fillStyle = 'rgba(159,216,255,0.09)'; g.setLineDash([6, 4]); g.beginPath(); g.arc(X(q.cx), Y(q.cz), AWACS.sees * s, 0, 7); g.fill(); g.stroke(); g.setLineDash([]);
     }
@@ -365,26 +368,26 @@ export class Hud {
       g.globalAlpha = 1;
     }
     for (const q of state?.mn ?? []) {
-      if (!q.l) continue;
+      if (!q.l && !eye) continue;
       if (q.l === 1) { g.strokeStyle = RED; g.fillStyle = 'rgba(255,90,69,0.14)'; g.setLineDash([3, 3]); g.beginPath(); g.arc(X(q.x), Y(q.z), Math.max(5, q.err * s), 0, 7); g.fill(); g.stroke(); g.setLineDash([]); }
-      this.mineMark(g, X(q.x), Y(q.z), this.bigMap ? 6 : 4, q.o ? ICE : RED);
+      this.mineMark(g, X(q.x), Y(q.z), this.bigMap ? 6 : 4, hue(q, ICE));
     }
-    for (const q of state?.tr ?? []) if (q.n) { g.fillStyle = q.w ? RED : CALM; g.save(); g.translate(X(q.x), Y(q.z)); g.rotate(q.h); g.beginPath(); if (q.cl) { g.moveTo(-1.5, -15); g.lineTo(1.5, -15); g.lineTo(2, -8); g.lineTo(3.6, -6); g.lineTo(3.6, 14); g.lineTo(-1.8, 15); g.lineTo(-3.8, 12); g.lineTo(-3.8, -5); g.lineTo(-1.8, -8); } else if (q.w) { g.moveTo(0, -9); g.lineTo(2.4, -3); g.lineTo(2.4, 5); g.lineTo(1.5, 7); g.lineTo(-1.5, 7); g.lineTo(-2.4, 5); g.lineTo(-2.4, -3); } else if (q.k) { g.moveTo(0, -7); g.lineTo(2.6, -3); g.lineTo(2.6, 6); g.lineTo(-2.6, 6); g.lineTo(-2.6, -3); } else g.ellipse(0, 0, 1.8, 4, 0, 0, 7); g.fill(); g.restore(); }
-    for (const t of state?.tp ?? []) { if (t.nk) { g.strokeStyle = t.o ? OWN : RED; g.globalAlpha = t.nk === 2 ? 0.8 : 0.4; g.setLineDash([4, 4]); g.beginPath(); g.arc(X(t.x), Y(t.z), NUKETORP.radius * s, 0, 7); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; } g.fillStyle = t.o ? OWN : RED; g.save(); g.translate(X(t.x), Y(t.z)); g.rotate(t.h); g.fillRect(-1, -4, 2, 8); if (t.wr && this.bigMap) { g.strokeStyle = OWN; g.beginPath(); g.arc(0, 0, 8, 0, 7); g.stroke(); } g.restore(); }
-    for (const m of state?.ml ?? []) { g.strokeStyle = m.o ? OWN : RED; g.lineWidth = 2; g.beginPath(); g.arc(X(m.x), Y(m.z), 3.5, 0, 7); g.stroke(); g.lineWidth = 1; }
-    for (const m of state?.an ?? []) { g.fillStyle = m.o ? OWN : RED; g.beginPath(); g.arc(X(m.x), Y(m.z), 1.8, 0, 7); g.fill(); }
+    for (const q of state?.tr ?? []) if (q.n || eye) { g.fillStyle = q.w ? (eye ? NAVY : RED) : CALM; g.save(); g.translate(X(q.x), Y(q.z)); g.rotate(q.h); g.beginPath(); if (q.cl) { g.moveTo(-1.5, -15); g.lineTo(1.5, -15); g.lineTo(2, -8); g.lineTo(3.6, -6); g.lineTo(3.6, 14); g.lineTo(-1.8, 15); g.lineTo(-3.8, 12); g.lineTo(-3.8, -5); g.lineTo(-1.8, -8); } else if (q.w) { g.moveTo(0, -9); g.lineTo(2.4, -3); g.lineTo(2.4, 5); g.lineTo(1.5, 7); g.lineTo(-1.5, 7); g.lineTo(-2.4, 5); g.lineTo(-2.4, -3); } else if (q.k) { g.moveTo(0, -7); g.lineTo(2.6, -3); g.lineTo(2.6, 6); g.lineTo(-2.6, 6); g.lineTo(-2.6, -3); } else g.ellipse(0, 0, 1.8, 4, 0, 0, 7); g.fill(); g.restore(); }
+    for (const t of state?.tp ?? []) { if (t.nk) { g.strokeStyle = hue(t); g.globalAlpha = t.nk === 2 ? 0.8 : 0.4; g.setLineDash([4, 4]); g.beginPath(); g.arc(X(t.x), Y(t.z), NUKETORP.radius * s, 0, 7); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; } g.fillStyle = hue(t); g.save(); g.translate(X(t.x), Y(t.z)); g.rotate(t.h); g.fillRect(-1, -4, 2, 8); if (t.wr && this.bigMap) { g.strokeStyle = OWN; g.beginPath(); g.arc(0, 0, 8, 0, 7); g.stroke(); } g.restore(); }
+    for (const m of state?.ml ?? []) { g.strokeStyle = hue(m); g.lineWidth = 2; g.beginPath(); g.arc(X(m.x), Y(m.z), 3.5, 0, 7); g.stroke(); g.lineWidth = 1; }
+    for (const m of state?.an ?? []) { g.fillStyle = hue(m); g.beginPath(); g.arc(X(m.x), Y(m.z), 1.8, 0, 7); g.fill(); }
     for (const q of state?.sd ?? []) { 
       if (q.o && q.f >= 1) { // how far it sees, and where it was sent
         g.strokeStyle = 'rgba(255,224,138,0.5)'; g.fillStyle = 'rgba(255,224,138,0.07)'; g.beginPath(); g.arc(X(q.x), Y(q.z), SCAN.sight * s, 0, 7); if (!q.q) { g.fill(); g.stroke(); }
         if (q.to) this.route(g, X, Y, q);
       }
-      g.fillStyle = q.o ? '#ffe08a' : RED; g.save(); g.translate(X(q.x), Y(q.z)); g.rotate(q.h); g.beginPath(); g.moveTo(0, -5); g.lineTo(3, 4); g.lineTo(-3, 4); g.fill(); g.restore(); }
-    for (const m of state?.jm ?? []) { g.fillStyle = m.o ? OWN : RED; g.beginPath(); g.arc(X(m.x), Y(m.z), 1.8, 0, 7); g.fill(); }
+      g.fillStyle = hue(q, '#ffe08a'); g.save(); g.translate(X(q.x), Y(q.z)); g.rotate(q.h); g.beginPath(); g.moveTo(0, -5); g.lineTo(3, 4); g.lineTo(-3, 4); g.fill(); g.restore(); }
+    for (const m of state?.jm ?? []) { g.fillStyle = hue(m); g.beginPath(); g.arc(X(m.x), Y(m.z), 1.8, 0, 7); g.fill(); }
     this.shipAt = null; if (state?.ob) this.orbit(g, X, Y, s, state);
-    for (const q of state?.dc ?? []) { g.fillStyle = q.o ? OWN : RED; g.fillRect(X(q.x) - 1.5, Y(q.z) - 1.5, 3, 3); }
-    for (const q of state?.by ?? []) this.buoyMark(g, X(q.x), Y(q.z), this.bigMap ? 7 : 5, q.o ? ICE : RED);
-    for (const q of state?.ac ?? []) if (q.dk === undefined) this.airMark(g, X(q.x), Y(q.z), this.bigMap ? 1.5 : 1, q.o ? ICE : RED, q);
-    for (const m of state?.sa ?? []) { g.fillStyle = m.o ? OWN : RED; g.beginPath(); g.arc(X(m.x), Y(m.z), 1.8, 0, 7); g.fill(); }
+    for (const q of state?.dc ?? []) { g.fillStyle = hue(q); g.fillRect(X(q.x) - 1.5, Y(q.z) - 1.5, 3, 3); }
+    for (const q of state?.by ?? []) this.buoyMark(g, X(q.x), Y(q.z), this.bigMap ? 7 : 5, hue(q, ICE));
+    for (const q of state?.ac ?? []) if (q.dk === undefined) this.airMark(g, X(q.x), Y(q.z), this.bigMap ? 1.5 : 1, hue(q, ICE), q);
+    for (const m of state?.sa ?? []) { g.fillStyle = hue(m); g.beginPath(); g.arc(X(m.x), Y(m.z), 1.8, 0, 7); g.fill(); }
     const held = lock && contacts.find((c) => c.k === lock && (c.b === undefined || c.fix)); // four corners round the locked target
     if (held && me?.alive) { const { x, z } = held.fix ?? held, b = this.bigMap ? 15 : 10, l = b * 0.45; for (const [w, col] of [[3.6, 'rgba(4,14,20,0.7)'], [1.7, OWN]]) { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); for (const i of [-1, 1]) for (const j of [-1, 1]) { g.moveTo(X(x) + i * (b - l), Y(z) + j * b); g.lineTo(X(x) + i * b, Y(z) + j * b); g.lineTo(X(x) + i * b, Y(z) + j * (b - l)); } g.stroke(); } g.lineWidth = 1; }
     if (me) this.mapSub(g, X(me.x), Y(me.z), me.h, color(meId), true);
@@ -394,8 +397,9 @@ export class Hud {
     for (const q of [me?.ip, ...(me?.iq ?? [])]) if (q && !q[4]) { blast(q[1], q[2], true, q[3]); if (this.bigMap && q[7]) tagDepth(g, X(q[1]), Y(q[2]), FONT, q[7]); }
     if (this.bigMap && me?.alive && plan?.shots.length) this.planMarks(g, X, Y, me, blast, planning);
     for (const m of state?.ml ?? []) if (m.to) { blast(m.to[0], m.to[1], true, m.dp); if (this.bigMap && m.to[2]) tagDepth(g, X(m.to[0]), Y(m.to[1]), FONT, m.to[2]); }
-    for (const b of state?.jb ?? []) if (b.w === 2 && b.tx !== undefined) blast(b.tx, b.tz, true); else { g.strokeStyle = b.o ? OWN : RED; g.lineWidth = 1.4; g.beginPath(); g.arc(X(b.x), Y(b.z), 2.6, 0, 7); g.stroke(); g.lineWidth = 1; }
+    for (const b of state?.jb ?? []) if (b.w === 2 && b.tx !== undefined) blast(b.tx, b.tz, true); else { g.strokeStyle = hue(b); g.lineWidth = 1.4; g.beginPath(); g.arc(X(b.x), Y(b.z), 2.6, 0, 7); g.stroke(); g.lineWidth = 1; }
     if (this.bigMap && !planning && this.strike !== 'jet') { const by = this.strike === 'deep' ? 'Shift and scroll to zoom' : 'Scroll to zoom', tag = zoom > 1 ? `${zoom.toFixed(1)}×${this.strike === 'deep' ? ` · ${by}` : ''}` : by; g.font = `500 14px ${FONT}`; g.textAlign = 'right'; g.textBaseline = 'top'; const long = g.measureText(tag).width; g.fillStyle = 'rgba(4,14,20,0.6)'; g.fillRect(w - long - 14, 18, long + 14, 22); g.fillStyle = 'rgba(233,241,243,0.85)'; g.fillText(tag, w - 7, 22); }
+    if (eye && this.bigMap) this.watchMap(g, X, Y, w, contacts, color, players);
     if (planning && me?.alive) this.planMode(g, X, Y, w, me, blast, contacts); else if (this.bigMap && this.strike === 'jet' && me?.alive) this.jetMode(g, X, Y, w, s, state); else
     if (this.bigMap && this.strike === 'heli' && me?.alive) {
       const { x, z } = this.mapAt, ok = this.canHover(this.mapAt); g.strokeStyle = ok ? ICE : RED; g.fillStyle = ok ? 'rgba(159,216,255,0.16)' : 'rgba(255,90,69,0.12)'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), HELI.reach * s, 0, 7); g.fill(); g.stroke(); this.airMark(g, X(x), Y(z), 1.6, ok ? ICE : RED, { ak: 1, h: 0 });
@@ -474,6 +478,18 @@ export class Hud {
       if (last && this.bigMap) g.fillText(i + 1, x + 8, y - 7);
     });
     g.lineWidth = 1;
+  }
+  // A spectator on the map: where they are and which way they look
+  mapEye(g, x, y, yaw, s) {
+    const far = 700 * s, cone = g.createRadialGradient(x, y, 0, x, y, far); cone.addColorStop(0, 'rgba(255,255,255,0.42)'); cone.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = cone; g.beginPath(); g.moveTo(x, y); g.arc(x, y, far, yaw - Math.PI / 2 - 0.5, yaw - Math.PI / 2 + 0.5); g.fill(); g.fillStyle = 'rgba(4,14,20,0.7)'; g.beginPath(); g.arc(x, y, 4.4, 0, 7); g.fill(); g.fillStyle = WHITE; g.beginPath(); g.arc(x, y, 2.8, 0, 7); g.fill();
+  }
+  // Their large map: names, a pointer, and what a click does
+  watchMap(g, X, Y, w, contacts, color, players) {
+    g.font = `600 15px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3;
+    for (const q of contacts) { const name = players.find((p) => p.id === q.k)?.name, x = X(q.x), y = Y(q.z) + 21; if (!name || x < 0 || x > w || y > w - 34) continue; g.strokeStyle = 'rgba(4,14,20,0.75)'; g.strokeText(name, x, y); g.fillStyle = color(q.k); g.fillText(name, x, y); }
+    const x = X(this.mapAt.x), y = Y(this.mapAt.z); for (const [k, col] of [[3.4, 'rgba(4,14,20,0.7)'], [1.5, WHITE]]) { g.lineWidth = k; g.strokeStyle = col; g.beginPath(); for (const [i, j] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { g.moveTo(x + i * 4, y + j * 4); g.lineTo(x + i * 12, y + j * 12); } g.stroke(); } g.lineWidth = 1;
+    g.fillStyle = 'rgba(4,14,20,0.72)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.fillStyle = WHITE; g.fillText('Click on something to follow it, or anywhere to go there · M to close', w / 2, w - 14, w - 24);
   }
   mapSub(g, x, y, h, col, own) {
     const k = this.bigMap ? 1.5 : 1;
@@ -619,15 +635,15 @@ export class Hud {
     draw(3.2, 'rgba(2,18,27,0.5)'); draw(1.4); // a soft dark edge keeps it clear against the sky
   }
 
-  drawOverlay({ sea, stage, me, contacts, lock, suggest, aim, state, players, yaw, zoom, spectating, riding }) {
+  drawOverlay({ sea, stage, me, contacts, lock, suggest, aim, state, players, yaw, zoom, spectating, riding, bare }) {
     const g = this.g, d = this.dpr, W = window.innerWidth, H = window.innerHeight;
     g.setTransform(d, 0, 0, d, 0, 0);
-    g.clearRect(0, 0, W, H);
+    g.clearRect(0, 0, W, H); if (bare) return;
     g.lineJoin = 'round';
     const shade = g.createLinearGradient(0, 0, 0, 150);
     shade.addColorStop(0, 'rgba(5,18,26,0.62)'); shade.addColorStop(0.6, 'rgba(5,18,26,0.34)'); shade.addColorStop(1, 'rgba(5,18,26,0)');
     g.fillStyle = shade; g.fillRect(0, 0, W, 150);
-    this.compass(g, W, yaw, me, contacts, players);
+    if (!(this.bigMap && !me && H < 760)) this.compass(g, W, yaw, me, contacts, players); // a spectator's map covers it on a small screen
     const p = {};
     const text = (s, x, y, col = WHITE, size = 14, weight = 600) => { g.font = `${weight} ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,14,20,0.7)'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); };
     const from = riding?.ak ? riding : me ?? stage.camera.position; // the helicopter you fly

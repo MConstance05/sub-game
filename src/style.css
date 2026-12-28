@@ -208,3 +208,15 @@ canvas.map.large { width: min(660px, 66vh); right: 50%; bottom: 50%; transform: 
   #guide.plain { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); } #guide.plain article { padding: 18px; }
 }
 .guiding #screen, .guiding #full { visibility: hidden; }
+
+/* Spectators: what they follow, at the bottom, and their keys in the corner */
+.watching .feed { right: 18px; } .watchbar { display: none; } .watching .watchbar { display: block; } #hud:has(+ #screen:not([hidden])) .watchbar { display: none; }
+.followed { position: absolute; bottom: 34px; left: 50%; transform: translateX(-50%); padding: 5px 16px 7px; border-radius: 4px; background: rgba(4, 14, 20, 0.5); display: grid; justify-items: center; gap: 1px; text-align: center; white-space: nowrap; } .followed:empty { display: none; }
+.followed b { font-size: 26px; line-height: 1.1; font-weight: 700; } .followed span { font-size: 18px; font-variant-numeric: tabular-nums; } .followed kbd { text-shadow: none; }
+.spectating #flash { filter: opacity(0.3); } /* they came to see it, not to be blinded */
+.legend { position: absolute; left: 18px; bottom: 18px; padding: 9px 13px; display: grid; gap: 5px; font-size: 16px; border-radius: 4px; } .legend > div { display: grid; grid-template-columns: 100px 1fr; align-items: center; } .legend kbd { display: inline-block; min-width: 21px; margin-right: 3px; padding: 0 5px; text-align: center; font-size: 13px; }
+.watching .ribbons { bottom: 118px; } .bare > * { display: none !important; }
+.free .watching .player { pointer-events: auto; cursor: pointer; } .free .watching .player:hover { outline: 2px solid var(--sea); }
+.role .pick { flex: none; } .fine.watching { margin: -4px 0 16px; } .crew .eye { width: 17px; margin: 0 -2px; flex: none; color: var(--dim); }
+.setups { padding-top: 0; } .dock .ask { margin-top: 8px; }
+@media (max-width: 900px), (max-height: 560px) { .legend { display: none; } }
