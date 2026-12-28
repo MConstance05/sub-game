@@ -8,6 +8,7 @@ import { whole } from '../src/sim/shipwreck.js';
 import { Game } from '../src/sim/game.js';
 import { MAPS } from '../src/sim/maps.js';
 import { Room } from '../src/sim/room.js';
+import { Interpolator } from '../src/net/interp.js';
 import { Filler } from '../src/net/slim.js';
 import { WORLD, ROUND, sweepsOf, SUB, crushDepthOf, TORPEDO, needleTime, SYSTEMS, PRACTICE, MISSILE, ANTI, SCAN, LISTEN, ARRAY, THROTTLES, TOMAHAWK, LOADS, MINE, bearingTo, wrapAngle, DECOY, DAMAGE_CONTROL } from '../src/sim/constants.js';
 
@@ -473,6 +474,18 @@ test('an emergency blow throws the boat out of the sea, and it settles; a slow r
     assert.ok(Math.abs(a.y + 2.4) < 0.5 && Math.abs(a.pitch) < 0.06 && a.hull === 100, `settled at ${a.y}, ${a.pitch}`);
     if (blow) assert.ok(nose > 0.38, `nose up ${nose}`);
   }
+});
+
+test('after an emergency blow the hull tips over with weight: no jolts, for a player who joins as well, and the crew can dive again', () => {
+  const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: flat, random: seeded() }), a = g.subs.get('a'), I = new Interpolator(); g.time = 0; Object.assign(a, { y: -70, orderY: -70, v: 8, thr: 3 }); g.action('a', { a: 'blow' });
+  const seen = []; let next = 0, was = 0, jolt = 0, up = null, down = null; for (let i = 0; i < 30 * 26; i++) {
+    const before = a.pitch; g.tick(1 / 30); const turn = (a.pitch - before) * 30; if (a.leap) { jolt = Math.max(jolt, Math.abs(turn - was)); if (up === null && a.pitch < 0.4) up = g.time; if (down === null && a.pitch < 0.02) down = g.time; } was = turn;
+    if (g.time >= next) { next += 1 / 20; I.push(JSON.parse(JSON.stringify(g.snapshotFor('a'))), g.time); } for (let k = 0; k < 4; k++) seen.push(I.sample(g.time + k / 120).me.p);
+  }
+  assert.ok(jolt < 0.03, `it turns ${jolt} rad/s faster within a thirtieth of a second`); assert.ok(down - up > 2, `it tips over in ${down - up} s`);
+  let step = 0; for (let i = 122; i < seen.length; i++) step = Math.max(step, Math.abs(seen[i] - 2 * seen[i - 1] + seen[i - 2]) * 120); assert.ok(step < 0.035, `drawn, its turning jumps by ${step} rad/s`);
+  assert.equal(a.leap, 0); assert.equal(g.snapshotFor('a').me.tip, undefined);
+  for (let i = 0; i < 600 && !(a.leap < 0); i++) { if (!i) { a.y = a.orderY = -70; a.blowCd = 0; g.action('a', { a: 'blow' }); } g.tick(1 / 30); } g.input('a', { dive: -1 }); for (let i = 0; i < 300; i++) g.tick(1 / 30); assert.ok(!a.leap && a.y < -20, `ordered down it is at ${a.y}`);
 });
 
 test('an emergency dive sinks fast to 150 m, or stops above the floor and above what a damaged hull stands, and can be called off', () => {

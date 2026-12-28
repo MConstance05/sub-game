@@ -77,9 +77,10 @@ export function createSubSea(stage) {
   return {
     // How it rocks and bobs: it has weight, so it swings on past the place where it comes to rest. Before the rest is worked out from where it is drawn
     sway(key, o, e, dt) {
-      const b = get(key, e), near = clamp((e.y + 13) / 7, 0, 1), p = e.p ?? 0, v = dt > 0 ? (e.y - b.y) / dt : b.v;
+      const b = get(key, e), p = e.p ?? 0, v = dt > 0 ? (e.y - b.y) / dt : b.v;
+      b.own = clamp((b.own ?? 0) + (e.tip === undefined ? -dt / 3 : dt / 0.4), 0, 1); const near = clamp((e.y + 13) / 7, 0, 1) * (1 - soft(0, 1, b.own)); // a boat that bursts out moves by the rules of its own weight already (sim/breach.js)
       if (dt > 0) {
-        if (e.y < -REST - 0.12) b.up += (Math.max(0, v) - b.up) * Math.min(1, dt * 14); // how fast it came up, just before it got there
+        if (e.tip !== undefined) b.up = 0; else if (e.y < -REST - 0.12) b.up += (Math.max(0, v) - b.up) * Math.min(1, dt * 14); // how fast it came up, just before it got there
         else if (b.up > 0.25 && Math.abs(e.y + REST) < 0.12 && v < 0.35) { b.hv += Math.min(b.up, 6) * 0.42; b.stopped = b.up; b.up = 0; } else if (e.y > -REST + 0.5) b.up = 0;
         if (near <= 0) { b.p = p; b.pv = b.h = b.hv = 0; }
         else for (let left = Math.min(dt, 0.25); left > 1e-6; left -= 0.02) { const q = Math.min(left, 0.02); b.pv += (PITCH * PITCH * (p - b.p) - 2 * PITCH_CALM * PITCH * b.pv) * q; b.p += b.pv * q; b.hv += (-HEAVE * HEAVE * b.h - 2 * HEAVE_CALM * HEAVE * b.hv) * q; b.h += b.hv * q; }
