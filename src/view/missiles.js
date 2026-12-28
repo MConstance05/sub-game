@@ -201,6 +201,36 @@ export function createDart(kind = 'anti') {
   return g;
 }
 
+// ---- the missile of the anti-air launcher in the deck -----------------------------------------------
+// It is made to fit its cell: 3.4 m long and 25 cm across, with eight fins that lie folded round the body and swing out once it is clear. A pale radome, a
+// grey part with its electronics, the warhead and the motor behind it
+export const ROUND = { long: 3.42, r: 0.125, fold: 2.25 };
+function buildRound() {
+  const { long, r } = ROUND, z0 = -long / 2, z1 = long / 2, C = common(), s = sheet(z0, z1, r, 2048, 384, '#c6cac6', 91), f = gather(), wing = gather(), tail = gather(), PALE = 0xb4b9b7, DARK = 0x3a4043, STEEL = 0x8f9695;
+  s.band(z0, 0.5, '#d9d5c4'); s.band(-1.21, 0.4, '#8f9899'); s.band(-0.81, 0.52, '#b9bfbc'); s.band(-0.7, 0.05, '#c9a632'); s.band(0.2, 0.045, '#6d3f22'); s.band(1.18, 0.53, '#a7adab'); s.wear(0.8); for (const [z, n] of [[-1.21, 12], [-0.81, 14], [-0.29, 14], [0.14, 12], [1.18, 12]]) s.joint(z, n);
+  for (const v of [0.31, 0.69]) { s.words('GUIDED MISSILE  SURFACE TO AIR', -0.5, v, 0.026); s.words('SER 0227   LOT 12', -0.5, v - 0.06, 0.02); s.words('ROCKET MOTOR', 0.62, v, 0.034, 'rgba(110,50,26,0.9)'); s.words('NO STEP', 0.98, v + 0.08, 0.024, 'rgba(120,38,28,0.9)'); s.panel(-1.02, v, 0.2, 0.09); s.panel(-0.42, v + 0.11, 0.12, 0.06); s.panel(0.36, v - 0.12, 0.1, 0.05); } s.slot(-0.92, 0.5, 0.1, 0.05, 'rgba(40,46,49,0.9)'); s.soot(1.25, z1, 0.5);
+  const line = [...nose(z0, 0.62, r, 0.6, 0.004, 18), [1.56, r], [1.62, r * 0.97], [z1 - 0.02, r * 0.93], [z1, r * 0.9]], foot = r + 0.036;
+  f.add(turned([[-1.215, r + 0.0005], [-1.212, r + 0.004], [-1.192, r + 0.004], [-1.188, r + 0.0005]], 36), STEEL); f.add(turned([[z1 - 0.004, r * 0.9], [z1 + 0.004, r * 0.86], [z1 - 0.02, r * 0.76], [z1 - 0.09, r * 0.42], [z1 - 0.12, r * 0.34], [z1 - 0.13, 0]], 30), 0x1a1b1c); f.add(turned([[z1 - 0.002, r * 0.91], [z1 + 0.008, r * 0.9], [z1 + 0.008, r * 0.83], [z1 - 0.01, r * 0.8]], 30), 0x6d7473);
+  for (const q of [0, Math.PI]) f.add(new THREE.BoxGeometry(0.03, 0.014, 1.75), 0xa4aaa8, round(HALF + q, at(0, r + 0.004, 0.3))); for (const z of [-0.6, 0.42, 1.24]) { f.add(new THREE.BoxGeometry(0.034, 0.02, 0.08), STEEL, at(0, r + 0.008, z)); f.add(new THREE.BoxGeometry(0.07, 0.008, 0.07), STEEL, at(0, r + 0.02, z)); } // the shoes that hang on the rail
+  for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * HALF; for (const [z, l] of [[-0.06, 0.4], [1.42, 0.3]]) { f.add(finGeometry({ chord: l, thick: 0.02, span: 0.04, cap: 0.02, n: 4 }), PALE, round(a, at(0, r - 0.004, z))); f.add(new THREE.CylinderGeometry(0.009, 0.009, l * 0.8, 8).rotateX(HALF), DARK, round(a, at(0, foot, z))); f.add(new THREE.CylinderGeometry(0.03, 0.036, 0.012, 14), STEEL, round(a, at(0, r + 0.002, z))); } }
+  wing.add(finGeometry({ chord: 0.4, tip: 0.1, thick: 0.014, span: 0.165, sweep: 0.14, cap: 0.08, n: 5 }), PALE); tail.add(finGeometry({ chord: 0.3, tip: 0.19, thick: 0.013, span: 0.15, sweep: 0.05, cap: 0.08, n: 5 }), PALE);
+  const w = wing.done(), t = tail.done(), shut = gather(); for (let i = 0; i < 4; i++) for (const [g, z] of [[w, -0.06], [t, 1.42]]) shut.add(g.clone(), PALE, round(Math.PI / 4 + i * HALF, at(0, foot, z, 0, 0, ROUND.fold)));
+  return { body: body(line, z0, z1, 40), skin: std({ map: s.done(), roughness: 0.42, metalness: 0.12 }), fixed: f.done(), fins: [[w, -0.06], [t, 1.42]], shut: shut.done(), parts: C.parts, foot };
+}
+// One that flies. out: how far its fins have swung out, size: how large it is drawn
+export function createRound() {
+  const k = kit('round', buildRound), g = new THREE.Group(), fins = []; mesh(k.body, k.skin, g); mesh(k.fixed, k.parts, g);
+  for (let i = 0; i < 4; i++) { const a = new THREE.Group(); a.rotation.z = Math.PI / 4 + i * HALF; for (const [geo, z] of k.fins) { const o = mesh(geo, k.parts, a, z); o.position.y = k.foot; fins.push(o); } g.add(a); }
+  const jet = createJet('round', { wide: 0.09, long: 3.3, sheath: 1.05, shocks: 0.8, bright: 1.3, mouth: 0.088 }), shine = glare(g, ROUND.long / 2 + 0.3, 1.7); jet.position.z = ROUND.long / 2 + 0.01; g.add(jet); g.rotation.order = 'YXZ';
+  g.userData.fly = (out, size, burning, camera) => { for (const f of fins) f.rotation.z = ROUND.fold * (1 - out); g.scale.setScalar(size); jet.visible = shine.visible = burning > 0; if (jet.visible) { const j = 0.92 + Math.random() * 0.16; jet.scale.set(j, j, (0.82 + Math.random() * 0.36) * burning); shine.userData.flicker(camera, size); } };
+  g.userData.fly(1, 1, 1); return g;
+}
+// Up to n that lie in their cells with their fins folded
+export function createRounds(n) {
+  const k = kit('round', buildRound), g = new THREE.Group(), m = new M4(), all = [[k.body, k.skin], [k.fixed, k.parts], [k.shut, k.parts]].map(([geo, mat]) => { const o = new THREE.InstancedMesh(geo, mat, n); o.frustumCulled = false; g.add(o); return o; });
+  g.userData = { put(i, x, y, z) { m.makeTranslation(x, y, z); if (i < n) for (const o of all) o.setMatrixAt(i, m); }, show(c) { for (const o of all) { o.count = Math.min(c, n); o.visible = c > 0; o.instanceMatrix.needsUpdate = true; } }, dispose() { for (const o of all) o.dispose(); } }; return g;
+}
+
 // ---- the destroyer's rockets ----------------------------------------------------
 // The rocket that carries a torpedo: the torpedo's nose under a cap, a ring that lets it go, the motor and four fins
 function buildSeaRocket() {

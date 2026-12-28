@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { clamp } from '../sim/constants.js';
 import { throughWater } from './seabed.js';
 import { wetUniforms, WET_GLSL } from './wetshader.js';
+import { LAP_GLSL, LAPPED } from './lapshader.js';
+import { SKY } from './water.js';
 
 export const HULL_RADIUS = 5.6, MAX_SCARS = 6, MAX_DENTS = 8;
 
@@ -89,15 +91,26 @@ export const PAINT = /* glsl */ `
 
 // Water on the paint (wetness.js): dark and glossy where it is wet, which shrinks to patches as it dries, with rivulets that run down round the hull and, where the
 // hull has just come out, a white sheet that slides off it
+const TRICKLES = /* glsl */ `
+  // What is left on a wall runs down in single trickles: each winds a little, has a drop at its head and a tail that thins out and breaks off. It is clear
+  // water, so it shows by its gloss and a little sky in it. at: metres along and down, wide: from one to the next, long_: their length, fast: metres a second, much: how many
+  float trickles(vec2 at, float wide, float long_, float fast, float much) {
+    if (much < 0.04) return 0.0; float n = floor(at.x / wide), a = fract(sin(n * 12.9898) * 43758.5453), v = (at.y - uTime * fast * (0.55 + 0.9 * a)) / (long_ * (0.6 + 0.8 * a)) + a * 17.0, k = floor(v), f = v - k, b = fract(sin(n * 78.233 + k * 37.719) * 43758.5453), c = fract(b * 91.7);
+    if (b > much * 0.62) return 0.0; float x = (fract(at.x / wide) - 0.5) * wide - (c - 0.5) * wide * 0.45 - wide * (0.09 * sin(at.y * 2.1 + a * 40.0) + 0.05 * sin(at.y * 5.3 + a * 90.0)), px = max(fwidth(at.x), fwidth(at.y)), tail = smoothstep(0.05 + 0.45 * c, 0.95, f), w = 0.006 + 0.020 * tail * tail, seen = max(w, px * 0.6), far = smoothstep(0.055, 0.018, px); if (far <= 0.0) return 0.0;
+    return smoothstep(seen * 1.6, seen * 0.3, abs(x)) * min(1.0, w / seen * 1.3) * (0.25 + 0.75 * tail) * tail * smoothstep(1.0, 0.985, f) * far; }`;
 const WETTED = /* glsl */ `
         if (uWetOn > 0.5 && uUnder < 0.5 && vPaint.z < 4.5) {
+          if (uLap.x > 0.0) { vec2 line; lineAt(vHull.xz, line, lapStir); lapOn = uLap.x; lapHigh = vSeaPos.y - line.x; lapMark = line.y; }
           vec4 wet = wetAt(vHull); if (wet.r + wet.g + wet.b > 0.01) {
-          bool sail = vHull.y > 6.04 && vHull.z > -23.6 && vHull.z < -9.0; float down = sail ? 13.0 - vHull.y : abs(atan(vHull.x, vHull.y)) * 5.6, along = vHull.z + (vHull.x > 0.0 ? 57.0 : 0.0), flat_ = sail ? 0.0 : smoothstep(4.6, 5.8, vHull.y);
+          bool sail = vHull.y > 6.04 && vHull.z > -23.6 && vHull.z < -9.0, wing = vPaint.z > 2.5 && vPaint.z < 3.5, fin = wing && vHull.z > 38.0 && abs(vHull.x) < 0.6; // the fins and the sail stand upright: there the water runs straight down, not round the hull
+          float down = sail || fin ? 13.0 - vHull.y : wing ? abs(vHull.x) : abs(atan(vHull.x, vHull.y)) * 5.6, along = vHull.z + (vHull.x > 0.0 ? 57.0 : 0.0), flat_ = sail || fin ? 0.0 : wing ? 1.0 : smoothstep(4.6, 5.8, vHull.y);
+          if (fin) { float out_ = max(vSeaPos.y - uSeaAt, 0.0); wet.g *= exp(-out_ * 0.32); } // the hull below it may still be deep, but its top has been out for a while
           vec2 at = vec2(along, down); float broad = texture2D(uNoise, at / 21.0).r, close = texture2D(uNoise, at / 6.3 + 0.4).g; wetGrain = texture2D(uNoise, at / 3.1).b;
           damp = smoothstep(-0.06, 0.30, wet.r - (broad * 0.55 + close * 0.30 + wetGrain * 0.15) * 0.86 + 0.06) * smoothstep(0.0, 0.05, wet.r);
-          float bend = (broad - 0.5) * 0.16, run = down / 26.0 - uTime * 0.10, r1 = texture2D(uNoise, vec2(along / 7.3 + bend * 2.6, run)).g, r2 = texture2D(uNoise, vec2(along / 1.7 + bend * 2.0, run * 2.3 + 0.3)).b, streams = r1 * 0.55 + r2 * 0.45;
-          float thin = smoothstep(0.66 - 0.30 * wet.g, 1.02 - 0.24 * wet.g, streams) * smoothstep(0.03, 0.35, wet.g) * smoothstep(0.30, 0.62, broad * 0.6 + close * 0.4) * mix(1.0, 0.35, flat_) * 0.34;
+          float bend = (broad - 0.5) * 0.16, run = down / 26.0 - uTime * 0.10, r1 = texture2D(uNoise, vec2(along / 7.3 + bend * 2.6, run)).g, r2 = texture2D(uNoise, vec2(along / 2.6 + bend * 2.0, run * 2.3 + 0.3)).b, streams = r1 * 0.55 + r2 * 0.45;
+          rill = max(trickles(vec2(along, down), 0.62, 2.3, 0.55, wet.g), 0.8 * trickles(vec2(along + 31.7, down), 0.37, 1.3, 0.32, wet.g * 0.8)) * (1.0 - flat_) * smoothstep(0.42, 0.62, texture2D(uNoise, vec2(along / 23.0, down / 31.0 + 0.6)).b * 0.65 + close * 0.35); float thin = rill * 0.13 + wet.g * wet.g * (1.0 - flat_) * 0.035 * smoothstep(0.35, 0.65, broad * 0.5 + r1 * 0.5); // in groups, and a faint sheen where a thin skin of it still slides down
           float sheet = smoothstep(0.05, 0.85, wet.b), low = sail ? 0.45 : smoothstep(1.5, 8.5, down), much = sheet * mix(sail ? 0.42 : 0.26, 1.0, low), white = smoothstep(0.84 - 0.84 * much, 1.22 - 0.50 * much, r1 * 0.44 + r2 * 0.34 + broad * 0.22) * smoothstep(0.0, 0.25, much) * mix(0.22, 0.86, low); film = max(thin, white) * smoothstep(-1.2, 0.0, vSeaPos.y - uSeaAt); // none of it below the sea
+          if (lapOn > 0.0) damp = max(damp, lapOn * smoothstep(lapMark + 0.12, lapMark - 0.20, lapHigh + (broad - 0.5) * 0.5 + (close - 0.5) * 0.35)); // the band the last waves have wet
           diffuseColor.rgb *= mix(1.0, 0.44, damp); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.71, 0.75) * (0.34 + 1.05 * streams), film); }
         }`;
 // The sail is part of the hull's mesh. uSail: 0 whole, 1 the sail is gone, 2 only the sail
@@ -175,11 +188,12 @@ export function hullMaterial(options, share, parts = false) {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShine;')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.34, min(1.0, vShine));').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(metalness, 0.8, vShine > 1.5 ? 0.0 : vShine);');
     } else s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vPaint.x / 255.0 + (grain - 0.5) * 0.16 + scorch * 0.3 + lip * uUnder, 0.05, 1.0); roughnessFactor = mix(roughnessFactor, 0.17 + 0.18 * wetGrain, damp * 0.88); roughnessFactor = mix(roughnessFactor, 0.5, film);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPaint.y / 255.0 * (1.0 - scorch) * (1.0 - film);');
-    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (uUnder > 0.5) reflectedLight.indirectDiffuse *= 1.0 + 0.45 * uLight * uLight; // near the surface light comes from all sides').replace('#include <common>', `#include <common>\nuniform float uLight; varying vec3 vPushed;\n${COMMON}\n${old ? '' : PAINT + WET_GLSL}\nuniform sampler2D uNoise; uniform vec3 uSun; uniform float uTime, uSail; float inside = 0.0, torn = 0.0, scorch = 0.0, scraped = 0.0, dentOn = 0.0; vec2 dentSlope = vec2(0.0);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vPaint.x / 255.0 + (grain - 0.5) * 0.16 + scorch * 0.3 + lip * uUnder, 0.05, 1.0); roughnessFactor = mix(roughnessFactor, 0.17 + 0.18 * wetGrain, damp * 0.88); roughnessFactor = mix(roughnessFactor, 0.5, film * (1.0 - rill)); roughnessFactor = mix(roughnessFactor, 0.10, rill * 0.8);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPaint.y / 255.0 * (1.0 - scorch) * (1.0 - film);');
+    if (!old) s.fragmentShader = s.fragmentShader.replace('void main() {', SKY.replace('uGlow, uHalo, uSunAt, uMoonAt', 'uHalo, uMoonAt') + '\nvoid main() {').replace('if (uUnder < 0.5 && vSeaPos.y < 0.0)', LAPPED + '\nif (uUnder < 0.5 && vSeaPos.y < 0.0)');
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (uUnder > 0.5) reflectedLight.indirectDiffuse *= 1.0 + 0.45 * uLight * uLight; // near the surface light comes from all sides').replace('#include <common>', `#include <common>\nuniform float uLight; varying vec3 vPushed;\n${COMMON}\nuniform sampler2D uNoise; uniform vec3 uSun; uniform float uTime, uSail;\n${old ? '' : PAINT + WET_GLSL + LAP_GLSL + TRICKLES + 'float lapOn = 0.0, lapHigh = 9.0, lapMark = 0.0; vec2 lapStir = vec2(0.0);'}\n float inside = 0.0, torn = 0.0, scorch = 0.0, scraped = 0.0, dentOn = 0.0; vec2 dentSlope = vec2(0.0);`)
       .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
         ${old ? '' : `${SAIL}\n        diffuseColor.rgb *= vColor.rgb; float grain = paintHull(diffuseColor.rgb, vHull, floor(vPaint.z + 0.5));`}
-        pushed = vPushed; float damp = 0.0, film = 0.0, wetGrain = 0.5;${old ? '' : ' seaTop = uSeaAt;' + WETTED}
+        pushed = vPushed; float damp = 0.0, film = 0.0, rill = 0.0, wetGrain = 0.5;${old ? '' : ' seaTop = uSeaAt;' + WETTED}
         float broken = 0.0; if (uCut.x > -90.0 || uCut.y < 90.0) { float at = ragged(vHull), room = min(at - uCut.x, uCut.y - at); if (room < 0.0) discard; broken = 1.0 - smoothstep(0.0, 9.0, room); torn = 1.0 - smoothstep(0.1, 0.4, room); scorch = 0.9 * (1.0 - smoothstep(0.6, 4.5, room)); }
         float rough = lumps(vHull * 1.7) * 0.6 + lumps(vHull * 4.3) * 0.4, glow = 0.0, nearHole = 0.0;
         bool rides = ${old ? 'false' : RIDING};

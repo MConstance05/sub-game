@@ -9,7 +9,7 @@ import { createNukeTorp } from './nuketorp.js';
 import { createSubmarine, createSail, createCanister } from './boat.js';
 import { createScrap, createTorpedo } from './submarine.js';
 import { createIcbm } from './ballistic.js';
-import { createBooster, createMissile, createCapsule, createDart, createSeaRocket, createSalvoRocket } from './missiles.js';
+import { createBooster, createMissile, createCapsule, createDart, createRound, createSeaRocket, createSalvoRocket } from './missiles.js';
 import { createHyper } from './hyper.js';
 import { createDrone } from './drone.js';
 import { createPlane, createHeli, createBuoy, createLightTorpedo } from './aircraft.js';
@@ -61,9 +61,9 @@ export function createWarmUp({ renderer, scene, camera, ocean, effects, echoes, 
     for (const make of [
       () => [new THREE.Mesh(ocean.userData.fine(), ocean.userData.stormy)], // the sea while a blast runs through it
       () => { const boat = createSubmarine(), u = boat.userData; u.scars([[-4, 0.6, 5]]); u.ports(['c0', 's0', 'a0', 't0', 'b0', 'p0', 'd0', 'm0'], [[0, 1, 0]]); u.pod([1, 1, 0, 0.5, 0]); return [boat]; }, // the scar opens the hull, which builds the rooms inside and the torn plates
-      () => [2, 3].map((k) => { const boat = createSubmarine(); boat.userData.pod([1, 1, 0, 0.3, 0, k]); return boat; }), // what else the launcher in the deck can be
+      () => [1, 2, 3].map((k) => { const boat = createSubmarine(); boat.userData.pod([1, 1, 0, 0.3, k === 1 ? 1 : 0, k]); return boat; }), // what else the launcher in the deck can be
       () => { const half = createSubmarine(); half.userData.slice(-99, 0); return [half]; }, // with the torn ends of a boat that has broken in two
-      () => [createSeaRocket(), createCanister(), createIcbm('regular'), createIcbm('deep'), createSail(), createScrap(), createTorpedo(), createNeedle(), createNukeTorp(), createBooster(), createMissile('cruise'), createMissile('tomahawk'), createHyper(), createCapsule(), createCapsule('cap'), createCapsule('tube'), createSalvoRocket(), createDart('anti'), createDart('sam'), createDart('shield'), createDart('slim'), createDecoy(), createArray()],
+      () => [createSeaRocket(), createCanister(), createIcbm('regular'), createIcbm('deep'), createSail(), createScrap(), createTorpedo(), createNeedle(), createNukeTorp(), createBooster(), createMissile('cruise'), createMissile('tomahawk'), createHyper(), createCapsule(), createCapsule('cap'), createCapsule('tube'), createSalvoRocket(), createDart('anti'), createDart('sam'), createDart('shield'), createDart('slim'), createRound(), createDecoy(), createArray()],
       () => [hurtShip()], warships, carriers, decksWarm, () => [createContainer(), createTowed(), createBait(), createTether(), createPlane(), createHeli(), createLightTorpedo(), createHellfire(), createBuoy(), createWhale()], jetsWarm,
       () => [...effects.samples(), ...echoes.samples(), ...survey.samples(), createDrone(), createMine()],
     ]) { spare.add(...make(), new THREE.Group()); await pause(); }

@@ -1428,14 +1428,14 @@ function frame(t = performance.now()) {
 }
 function idleFrame(dt) {
   if (shows?.on) { shows.frame(dt); hear({ on: false }); return; }
-  // Behind the menus: a submarine running on the surface near an island
+  // Behind the menus: a submarine lying still on the surface near an island
   idleYaw += dt * 0.025;
   idleState.now += dt;
   Object.assign(stage.view, { yaw: idleYaw, pitch: -0.1, dist: 150, zoom: 0 });
   stage.clock = null; stage.update(dt, idleState, target.set(idleState.me.x, idleState.me.y, idleState.me.z));
   hear({ on: false });
 }
-const idleState = { now: 0, me: { x: -60, y: -SUB.surfaceDepth, z: 330, h: -0.9, p: 0, r: 0, v: 7, vy: 0, rud: 0, alive: true }, c: [], tp: [], ml: [], dc: [], mn: [] };
+const idleState = { now: 0, me: { x: -60, y: -SUB.surfaceDepth, z: 330, h: -0.9, p: 0, r: 0, v: 0, vy: 0, rud: 0, alive: true }, c: [], tp: [], ml: [], dc: [], mn: [] };
 // The nearest place to where it usually lies with water all round it: on another map there may be an island there
 function berth() {
   const deep = (x, z) => { for (let a = 0; a < 6.28; a += 0.5) if (terrain.heightAt(x + Math.sin(a) * 170, z + Math.cos(a) * 170) > -30) return false; return terrain.heightAt(x, z) < -40; };
