@@ -32,9 +32,9 @@ const track = (t) => { // from, to, angle; in the ship's own directions
   if (t < 36) { const z = 230 - (t - 24) * 34; return [[-30, 50, z], [6, 18, z - 110], 55]; } if (t < 48) { const a = (t - 36) * 0.3 - 0.4; return [[2, 21.6, 96], [2 + Math.sin(a) * 40, 21, 96 - Math.cos(a) * 40], 55]; }
   return [[900, 120, -700], [0, 0, 0], 45];
 };
-// `strafe`: you fly a jet that rakes the deck of a carrier with its gun: twice a close-in gun, then a parked jet, seen from behind your own jet the second time, and the masts
-FLEETS.strafe = { ...FLEETS.carrier1, jets: 3, helis: 2, escorts: 0, before: 5, side: 'all' }; const PASS = 8, RAKED = [[[-38.5, 17, 11], -1.75], [[-38.5, 17, 11], -1.4], [[-10.4, 21, -96], -1.9], [[-10.4, 21, -96], -1.3], [[24, 32, 101], 1.9], [[24, 38, 92], 1.3]]; // what each pass is aimed at, and the angle off the bow that it comes from
-const SEEN = [[[-66, 27, 44], [-38, 17, 8], 42], [[-62, 25, -14], [-38, 16, 11], 40], [[-52, 34, -58], [-9, 20, -100], 45], null, [[70, 48, 150], [24, 32, 98], 42], [[80, 40, 60], [24, 36, 94], 42]];
+// `strafe`: you fly a jet that rakes the deck of a carrier with its gun: a close-in gun, two parked jets, the second seen from behind your own jet, and the masts
+FLEETS.strafe = { ...FLEETS.carrier1, jets: 3, helis: 2, escorts: 0, before: 5, side: 'all' }; const PASS = 8, RAKED = [[[-38.5, 17, 11], -1.75], [[-10.4, 21, -96], -1.9], [[-11.5, 21, -127], -1.3], [[24, 32, 101], 1.9]]; // what each pass is aimed at, and the angle off the bow that it comes from
+const SEEN = [[[-66, 27, 44], [-38, 17, 8], 42], [[-52, 34, -58], [-9, 20, -100], 45], null, [[70, 48, 150], [24, 32, 98], 42]]; // null: from behind your own jet
 const FIGHTS = { ...Object.fromEntries(Object.keys(FLEETS).map((k) => [k, CARRIER])), strafe: RAKED.map((_, i) => [(i + 1) * PASS, `Pass ${i + 1}`]), all: ALL, jets: JETS, torpedoes: TORPEDOES, hyper: FAST, salvo: SALVO, strike: STRIKE, wreck: WRECK }, lasts = (show) => (FIGHTS[show] ?? PARTS).at(-1)[0];
 const yields = new MessageChannel(), waiting = []; // not slowed down in a tab that is out of sight, unlike a timer
 yields.port1.onmessage = () => waiting.shift()?.();

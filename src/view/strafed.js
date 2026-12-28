@@ -29,7 +29,7 @@ export function strafed(stage) {
 // A white flash, sparks that bounce off the way a stone would, chips that fall, and a puff of burnt paint. A round that comes in flat throws its sparks far along the plating
 function strike(fx, { ship, l, n, d, k }, near) {
   at.copy(l).applyMatrix4(ship.matrixWorld); if (at.y < 0.2) return; const N = out.copy(n).transformDirection(ship.matrixWorld).clone(), D = d.clone().transformDirection(ship.matrixWorld), into = -D.dot(N), B = D.addScaledVector(N, 1.75 * into).normalize(), few = near > 900 ? 0.5 : 1, p = at.addScaledVector(N, 0.12);
-  fx.emit('glow', p.x, p.y, p.z, 0, 0, 0, rand(0.7, 1.3) * k, 0.055, 0, 1); if (Math.random() < 0.6) fx.emit('fire', p.x, p.y, p.z, N.x * 3, N.y * 3 + 1, N.z * 3, rand(0.4, 0.9) * k, rand(0.07, 0.13), 0.8, 0.9);
-  for (let i = Math.round(7 * k * few); i > 0; i--) { const v = rand(14, 62), w = v * 0.55; fx.emit('tracer', p.x, p.y, p.z, B.x * v + jolt(w), B.y * v + jolt(w), B.z * v + jolt(w), rand(0.05, 0.13), rand(0.12, 0.5), 0, 1); }
-  for (let i = Math.round(2 * k); i > 0; i--) fx.emit(Math.random() < 0.6 ? 'soot' : 'smoke', p.x + jolt(0.4), p.y + jolt(0.4), p.z + jolt(0.4), N.x * 4 + jolt(2.5), N.y * 4 + 0.8 + jolt(2), N.z * 4 + jolt(2.5), rand(0.3, 0.6) * k, rand(0.7, 1.9), 2.4, 0.32);
+  fx.emit('glow', p.x, p.y, p.z, 0, 0, 0, rand(1, 1.8) * k, 0.06, 0, 1); if (Math.random() < 0.6) fx.emit('fire', p.x, p.y, p.z, N.x * 3, N.y * 3 + 1, N.z * 3, rand(0.4, 0.9) * k, rand(0.07, 0.13), 0.8, 0.9);
+  for (let i = Math.round(10 * k * few); i > 0; i--) { const v = rand(14, 62), w = v * 0.55; fx.emit('tracer', p.x, p.y, p.z, B.x * v + jolt(w), B.y * v + jolt(w), B.z * v + jolt(w), rand(0.07, 0.17), rand(0.12, 0.55), 0, 1); }
+  for (let i = Math.round(2 * k); i > 0; i--) fx.emit(Math.random() < 0.6 ? 'soot' : 'smoke', p.x + jolt(0.4), p.y + jolt(0.4), p.z + jolt(0.4), N.x * 4 + jolt(2.5), N.y * 4 + 0.8 + jolt(2), N.z * 4 + jolt(2.5), rand(0.4, 0.85) * k, rand(0.7, 1.9), 2.4, 0.32);
 }

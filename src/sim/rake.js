@@ -56,7 +56,7 @@ export function strikes(g, b, { q, what, p, u }) {
   if (g.random() < RAKE.holes * k && !what.kind) pierce(q, p, u);
   if (what.kind) { if (big) shotAboard(g, q, what, RAKE.craft * k, b.by); else hawkHit(g, q, RAKE.craft * k, b.by); return; }
   if (what.part === undefined) return; const [n, least = 0] = [TOUGH[q.cls ?? 'destroyer'][what.name]].flat(); hurtPart(q, what.part, k / n, least);
-  if (q.parts[what.part] > 0) return; const [, x, y, z] = build(q).parts[what.part]; light(q, x, y, z, 0.3); wrecked(g, q, what.name, x, y, z, b.by);
+  if (q.parts[what.part] > 0) return; const [, x, y, z] = build(q).parts[what.part]; light(q, x, y, z, 0.2); wrecked(g, q, what.name, x, y, z, b.by);
 }
 const r1 = (v) => Math.round(v * 10) / 10;
 function wrecked(g, q, k, x, y, z, by) { const s = Math.sin(q.hdg), c = Math.cos(q.hdg); g.emit({ e: 'raked', i: q.id, k, own: by, x: r1(q.x + x * c - z * s), y: r1(q.y + y), z: r1(q.z + x * s + z * c), ...(q.cls && { cl: 1 }) }); }
