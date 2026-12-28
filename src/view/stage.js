@@ -11,7 +11,8 @@ import { hullPoint } from './hull.js';
 import { PODS, podAt, muzzle } from '../sim/pods.js';
 import { createSubmarine, createCanister, loadSubmarine, ARRAY_PORT } from './boat.js';
 import { SILOS, BUOYHATCH } from '../sim/ports.js';
-import { createTorpedo, createIcbm, createStage, createScrap, createScrapHeap } from './submarine.js';
+import { createTorpedo, createScrap, createScrapHeap } from './submarine.js';
+import { STAGE_AT, createIcbm, createStage } from './ballistic.js';
 import { createPlumes } from './plumes.js';
 import { createFireballs } from './fireballs.js';
 import { flyHyper, createShocks, hyperView } from './hyper.js';
@@ -574,7 +575,7 @@ export class Stage {
     }
   }
 
-  // A ballistic missile. f: 0 rising under water, 1 clear of the sea, 2 first stage burning, 3 the upper part alone. The others are in missileflight.js
+  // A ballistic missile. f: 0 rising under water, 1 clear of the sea, 2 first stage burning, 3 the second stage and the front, which later comes down alone. The others are in missileflight.js
   drawMissile(m, dt, seen) {
     if (m.hy) { flyHyper(this, m, dt, seen); return; }
     if (!m.b) { flyMissile(this, m, dt, seen); return; }
@@ -583,28 +584,29 @@ export class Stage {
     if (first) { u.stage = m.f; u.last = { x: m.x, y: m.y, z: m.z }; if (m.f === 0) fx.silo(m.x, m.y + 5.5, m.z); }
     if (m.f !== u.stage) {
       if (m.f === 2) { fx.ignite(m.x, m.y, m.z, true); this.onIgnite?.(m); }
-      if (m.f === 3 && u.stage === 2) this.debris.push({ big: true, o: this.scene.add(createStage(m.dp ? 'deep' : 'regular')).children.at(-1), x: m.x - dx * 5, y: m.y - dy * 5, z: m.z - dz * 5, vx: dx * 95, vy: dy * 110, vz: dz * 95, h: m.h, p: m.p, t: 0 });
       u.stage = m.f;
     }
-    u.animate?.(dt, m.f);
+    const spent = u.animate?.(dt, m.f, dy), v = Math.min(120, u.last ? Math.hypot(m.x - u.last.x, m.y - u.last.y, m.z - u.last.z) / Math.max(dt, 0.001) : 0);
+    if (spent && !first && m.f === 3) { const b = STAGE_AT[spent], k = v * 0.82; this.debris.push({ big: spent === 'first', size: 1, o: this.scene.add(createStage(m.dp ? 'deep' : 'regular', spent)).children.at(-1), x: m.x - dx * b, y: m.y - dy * b, z: m.z - dz * b, vx: dx * k, vy: dy * k, vz: dz * k, h: m.h, p: m.p, t: 0, slow: true }); }
     // Lay the trail along the path flown since the last frame, however long that frame was
     const q = u.last, len = Math.min(120, Math.hypot(m.x - q.x, m.y - q.y, m.z - q.z)), j = (k) => (Math.random() - 0.5) * k;
-    const gap = m.f === 0 ? 0.24 : m.f === 4 ? 0.16 : m.f === 2 ? 1.1 : m.f === 3 ? 0.8 : 1e9;
+    const gap = m.f === 0 ? 0.24 : m.f === 4 ? 0.16 : m.f === 2 ? 1.1 : m.f === 3 ? (u.burning ? 1.6 : 1.2) : 1e9;
     u.trail += len / gap;
     const n = Math.min(260, Math.floor(u.trail));
     u.trail -= Math.floor(u.trail);
     for (let i = 0; i < n; i++) {
-      const k = (i + Math.random()) / n, back = m.f === 2 ? 24 : m.f === 0 ? 9 : 6;
+      const k = (i + Math.random()) / n, back = m.f === 2 ? 24 : m.f === 0 ? 9 : u.burning ? 14 : 5;
       const x = q.x + (m.x - q.x) * k - dx * back, y = q.y + (m.y - q.y) * k - dy * back, z = q.z + (m.z - q.z) * k - dz * back;
       if (m.f === 2) { // a thick column of smoke that hangs in the sky
         if (y > 0) fx.emit('smoke', x, y, z, j(8) - dx * 14, j(8) - dy * 14, j(8) - dz * 14, 3.4 + Math.random() * 4.4, 15 + Math.random() * 10, 3.6, 0.62);
-      } else if (m.f === 3) { // glowing hot on the way down
-        if (dy < -0.2) { fx.emit('mist', x, y, z, j(1.5), j(1.5), j(1.5), 2 + Math.random() * 1.2, 4 + Math.random() * 3, 2.4, 0.5); const v = (len / Math.max(dt, 0.001)) * (0.75 + Math.random() * 0.2); fx.emit('fire', m.x - dx * 2.5 + j(1.8), m.y - dy * 2.5 + j(1.8), m.z - dz * 2.5 + j(1.8), dx * v, dy * v, dz * v, 1.7 + Math.random(), 0.16 + Math.random() * 0.2, 0.7, 0.85); }
+      } else if (m.f === 3) {
+        if (u.burning) fx.emit('smoke', x, y, z, j(5) - dx * 10, j(5) - dy * 10, j(5) - dz * 10, 1.8 + Math.random() * 2.2, 7 + Math.random() * 5, 3, 0.4);
+        else if (dy < -0.2) fx.emit('smoke', x, y, z, j(0.8), j(0.8), j(0.8), 0.7 + Math.random() * 0.5, 4 + Math.random() * 3, 2.6, 0.34); // a thin white line on the way down
       } else fx.emit('bubble', x + j(3), y + j(3), z + j(3), j(5), 2, j(5), 0.7 + Math.random() * 1.3, 2.5, 0.6, 0.7);
     }
     if (m.f === 1) for (let i = dt * 160; Math.random() < i; i--) fx.emit('spray', m.x + j(1.5), m.y - 4 + j(8), m.z + j(1.5), j(3), 2, j(3), 0.7, 1.4, 0.8, 0.5); // water streaming off
     Object.assign(q, { x: m.x, y: m.y, z: m.z });
-    if (m.f === 2) { this.rocket.position.set(m.x - dx * 8, m.y - dy * 8, m.z - dz * 8); this.rocketOn = 0.45; }
+    if (m.f === 2 || u.burning) { this.rocket.position.set(m.x - dx * 8, m.y - dy * 8, m.z - dz * 8); this.rocketOn = 0.45; }
   }
 
   // nd: 1 before its rocket lights, 2 running in its bubble
@@ -711,9 +713,9 @@ export class Stage {
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
       b.o.position.set(b.x, b.y, b.z);
       if (b.wet) b.y = Math.min(b.y, -1.5);
-      b.o.position.y = b.y; b.o.rotation.set(b.p + b.t * (b.wet ? 0.7 : 3.1), -b.h + b.t * (b.wet ? 0.3 : 0.7), 0);
+      b.o.position.y = b.y; const s = Math.max(0, b.t - 0.3), on = b.slow ? 0.55 * s ** 3 / (s * s + 1.5) : b.t; b.o.rotation.set(b.p + on * (b.wet ? 0.7 : 3.1), -b.h + on * (b.wet ? 0.3 : 0.7), 0); // slow: it first slides clear of what it came off
       b.o.scale.setScalar(b.size ?? (b.big ? 1.15 : 1.25));
-      if (!b.cold && b.t < 2.2 && Math.random() < dt * 40) this.effects.emit('smoke', b.x, b.y, b.z, 0, 0, 0, 0.8, 3, 2, 0.35);
+      if (!b.cold && b.t < 2.2) for (let n = dt * (b.slow ? 110 : 40); Math.random() < n; n--) { const k = b.slow ? Math.random() * dt : 0; this.effects.emit('smoke', b.x - b.vx * k, b.y - b.vy * k, b.z - b.vz * k, 0, 0, 0, 0.8, 3, 2, 0.35 * (b.slow ? 1 - b.t / 2.2 : 1)); } // spread along its way, or it shows as a row of dots
       if (b.wet ? b.t < 14 && b.y > this.terrain.heightAt(b.x, b.z) : b.y > 0 && b.t < 30) return true;
       if (b.y <= 0 && !b.wet) { if (b.big) this.effects.splash(b.x, b.z); this.effects.burst('spray', 60, b.x, 0.5, b.z, 5, 1, 1.6, { up: 13, growth: 1, alpha: 0.6 }); this.effects.foamPatch(b.x, b.z, 4, 12); }
       this.scene.remove(b.o);

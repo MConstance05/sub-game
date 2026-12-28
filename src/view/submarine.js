@@ -5,7 +5,7 @@ import { shared } from './water.js';
 
 import { throughWater } from './seabed.js';
 import { finGeometry } from './fittings.js';
-import { nukeParts, rippedMetal } from './boat.js';
+import { rippedMetal } from './boat.js';
 
 // A bent scrap of plating
 let scrapShapes, scrapMetal;
@@ -78,55 +78,6 @@ function buildFlameKit() {
     hot: fire([1.6, 1.5, 1.2], [1.3, 0.75, 0.25], '1.2'), warm: fire([1.0, 0.55, 0.2], [0.7, 0.2, 0.04], '2.0'),
     halo: glows(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false, toneMapped: false })), // tone mapping would turn its orange to grey
   };
-}
-
-// The ballistic missile: a wide first stage that falls away, and an upper part that carries on alone. `kind`: 'regular'
-// has a pale nose, 'deep' a black one. A spike comes out of the nose as it leaves the sea, which eases its way through the air
-export function createStage(kind = 'regular') { // the spent first stage, which falls into the sea
-  const g = new THREE.Group(), part = nukeParts(kind); g.add(part.first, part.bell);
-  return g;
-}
-export function createIcbm(kind = 'regular') {
-  const g = new THREE.Group(), part = nukeParts(kind), k = flamePart(); g.add(...['upper', 'first', 'bell', 'spikeIn', 'spikeOut'].map((n) => part[n]));
-  const flame = nukeFlame(); flame.position.z = 5.1; g.add(flame);
-  const halo = new THREE.Sprite(k.halo); halo.position.z = 3; flame.add(halo);
-  g.rotation.order = 'YXZ'; let out = 0;
-  g.userData.animate = (dt, stage) => {
-    const spike = stage > 0 && stage < 3; out = Math.min(1, out + (spike ? dt * 3 : 0));
-    part.first.visible = part.bell.visible = stage < 3; part.spikeIn.visible = !spike; part.spikeOut.visible = spike; part.spikeOut.position.z = 1.4 * (1 - out); flame.visible = stage === 2;
-    if (flame.visible) { const j = 0.92 + Math.random() * 0.16; flame.scale.set(j, j, 0.92 + Math.random() * 0.2); halo.scale.setScalar(30 * j); }
-  };
-  return g;
-}
-// Burning solid fuel: a blinding core that swells as it leaves the bell, inside a ragged sheath of yellow fire
-let flameKit;
-function nukeFlame() {
-  flameKit ??= (() => {
-    const cone = (rows, seg = 28) => { const geo = new THREE.LatheGeometry(rows.map(([r, z]) => new THREE.Vector2(r, z)), seg); return geo.rotateX(Math.PI / 2); };
-    const fire = (hot, cool, long, rough, edge) => glows(new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime: shared.uTime, uHot: { value: new THREE.Vector3(...hot) }, uCool: { value: new THREE.Vector3(...cool) } },
-      vertexShader: `varying float vL; varying vec3 vN, vV, vP; uniform float uTime;
-        void main() {
-          vL = clamp(position.z / ${long.toFixed(1)}, 0.0, 1.0); vP = position; vec3 q = position;
-          q.xy *= 1.0 + ${rough.toFixed(2)} * vL * (sin(uTime * 61.0 - q.z * 1.7) + 0.6 * sin(uTime * 97.0 - q.z * 3.1 + q.x * 2.0));
-          vec4 p = modelViewMatrix * vec4(q, 1.0); vN = normalMatrix * normal; vV = -p.xyz; gl_Position = projectionMatrix * p;
-        }`,
-      fragmentShader: `varying float vL; varying vec3 vN, vV, vP; uniform float uTime; uniform vec3 uHot, uCool;
-        float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }
-        float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-        void main() {
-          float a = atan(vP.x, vP.y) * 3.0, z = vP.z * 0.55 - uTime * 26.0, licks = n(vec2(sin(a) * 1.6, z)) * 0.6 + n(vec2(cos(a) * 2.9 + 7.0, z * 2.3)) * 0.4;
-          float face = pow(abs(dot(normalize(vN), normalize(vV))), ${edge.toFixed(1)}), f = face * smoothstep(1.0, 0.25, vL + (licks - 0.5) * 0.7 * vL) * (0.65 + 0.7 * licks) * smoothstep(0.0, 0.012, vL);
-          gl_FragColor = vec4(mix(uHot, uCool, smoothstep(0.05, 0.8, vL + 0.2 * (0.5 - licks))) * f, 1.0);
-        }`,
-    }));
-    return {
-      core: cone([[0.42, 0], [0.62, 1], [0.78, 2.6], [0.8, 5], [0.66, 9], [0.3, 13], [0.02, 15]]), sheath: cone([[0.5, 0], [1.0, 1.4], [1.45, 4], [1.8, 9], [1.9, 15], [1.5, 22], [0.5, 28]]),
-      hot: fire([2.6, 2.3, 1.75], [1.7, 1.0, 0.35], 15, 0.05, 0.9), warm: fire([1.35, 0.78, 0.3], [0.75, 0.24, 0.05], 28, 0.1, 1.5),
-    };
-  })();
-  const g = new THREE.Group(); g.add(new THREE.Mesh(flameKit.sheath, flameKit.warm), new THREE.Mesh(flameKit.core, flameKit.hot)); for (const o of g.children) o.renderOrder = 6.2; // over the sea (5), which hid it, and over the smoke it stands in
-  return g;
 }
 
 let smallKit;
