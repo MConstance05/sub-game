@@ -155,7 +155,7 @@ export const GUIDE = {
     ['Submarine: defence', [
       ['anti', 'Anti-missile missile', {
         is: 'Shoots down missiles before they reach you.',
-        does: `Use it against cruise missiles and Tomahawks, your own trouble or someone else's. Fire early: the chance is ${pc(ANTI.chance)} at best and falls to ${pc(ANTI.least)} as the missile gets close.`,
+        does: `Use it against cruise missiles and Tomahawks, your own trouble or someone else's. Fire early: the chance is ${pc(ANTI.chance)} at best and falls to ${pc(ANTI.least)} as the missile gets close. While you fly a jet or helicopter, your crew fires them for you.`,
         counter: `Fire several missiles at once, or hypersonic ones. It can't touch SLBMs or anything lower than ${m(ANTI.low)}. Using it shows its owner to enemies within ${m(ANTI.heard)} for ${ANTI.exposed} seconds.`,
         facts: [['Fire from', `${m(ANTI.depth)} or shallower`], ['Reach', m(ANTI.range)], ['You carry', ANTI.count]],
       }],
