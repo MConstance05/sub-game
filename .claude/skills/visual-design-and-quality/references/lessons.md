@@ -53,6 +53,7 @@ From the great white after 109. Its tail and outline were praised; these remaine
 - **Effects started before contact**: crashing jets threw debris and smoke, and exploded, before they touched (100). Start at visible contact.
 - Two parts of one event must meet in time: the plume reaches the surface as the water domes, not after.
 - A missile that switched to straight down at the water. No sudden changes of direction.
+- A row of containers vanished in the frame in which the cargo ship broke in two (after 104). **Swapping a whole model for a broken one must not change anything you can see: compare the last frame before with the first after, from all sides, also hurt, burning and at night.** Lamps, crew, soot and foam count too.
 
 ### Wrong thing left over
 - Black box in a hit (oversized debris, 22); black spikes under parked jets (stray corners in the far model, 89); a sharp triangle of rock (one grid point, 36); a menu submarine with a bow wave while standing still (88).
