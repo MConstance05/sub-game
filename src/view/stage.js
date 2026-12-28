@@ -5,8 +5,9 @@ import { createTowed, createBait, createTether } from './guards.js';
 import { ORBITAL, SUB, ROCKETS, HELI, WARSHIP, TOMAHAWK, MISSILE, NUKETORP, clamp, wrapAngle, TIDE, tideAt } from '../sim/constants.js';
 import { daytime } from './day.js';
 import { createTracers, GUNS } from './tracers.js';
-import { daylight, shared, SUN, waveHeight, createSky, createOcean, createSnow, greatAt, rolling, waves, crestOf, wayOf, landfalls, startTide, useTerrain, moveWaves, drawWaves, GREAT } from './water.js';
+import { daylight, shared, SUN, waveHeight, createSky, createOcean, greatAt, rolling, waves, crestOf, wayOf, landfalls, startTide, useTerrain, moveWaves, drawWaves, GREAT } from './water.js';
 import { createSeabed } from './seabed.js';
+import { createSnow, createDrift } from './drift.js';
 import { hullPoint } from './hull.js';
 import { PODS, podAt, muzzle } from '../sim/pods.js';
 import { createSubmarine, createCanister, loadSubmarine, ARRAY_PORT } from './boat.js';
@@ -98,7 +99,7 @@ export class Stage {
     const skyDome = createSky();
     this.scene.environment = this.makeEnvironment();
     this.ocean = createOcean();
-    this.snow = createSnow();
+    this.snow = createSnow(); this.silt = createDrift(this.scene, terrain);
     this.scene.add(skyDome, this.ocean, this.snow);
     await step(0.25, 'Raising the islands');
     const seabed = (this.seabed = createSeabed(terrain));
@@ -159,7 +160,7 @@ export class Stage {
   }
 
   // The terrain is another map now: everything made from it is made again
-  newMap() { this.seabed.userData.remake(); this.clear(); }
+  newMap() { this.seabed.userData.remake(); this.silt.clear(); this.clear(); }
   discard(o) { this.scene.remove(o); o.userData.dispose?.(); if (o.isPoints) o.geometry.dispose(); }
   clear() {
     this.blasts = new Set(); clearNear(); clearMirror(); this.deepNuke?.clear(); this.orbital?.clear(); this.torches?.clear(); this.tracers?.clear(); this.wakes?.clear();
@@ -215,7 +216,7 @@ export class Stage {
     this.subsea.sway(key, o, e, dt);
     o.userData.animate(dt, { speed: e.v, rudder: e.rud ?? 0, climb: clamp((e.vy ?? 0) / 8, -1, 1), depth });
     if (depth < 12 && this.camera.position.y > 0) wantMirror(o, 55, 5, 13 - Math.max(0, depth));
-    this.subWake(o, e, dt); this.subsea.follow(key, o, e, dt); this.closing.follow(key, o, e, dt, this.time, this.camera.position, (k) => this.onSplash?.(e, 0.35 * k)); this.tow(key, o, e, seen, dt);
+    this.subWake(o, e, dt); this.silt.boat(key, o, e.v, dt); this.subsea.follow(key, o, e, dt); this.closing.follow(key, o, e, dt, this.time, this.camera.position, (k) => this.onSplash?.(e, 0.35 * k)); this.tow(key, o, e, seen, dt);
     return o;
   }
 
@@ -900,7 +901,7 @@ export class Stage {
     this.torches.update(dt, this.camera, this.under, (x, z) => waveHeight(x, z, this.time));
     this.tracers.update(dt, this.camera);
     fx.update(dt, this.renderer.domElement.height, this.camera.fov, this.under, { low: 22, medium: 32, high: 44 }[this.quality] ?? 32, this.camera.position, { low: 0, medium: 0.6, high: 1 }[this.quality] ?? 0.6);
-    this.surf(dt); this.blaze.update(dt, this.camera, this.few); this.heat.update(dt, this.camera, this.under, this.few); settleNear(dt, this.camera); settleCarried(); settleShade(this.renderer, this.objects.values(), this.under, this.quality);
+    this.silt.update(dt, this.under, this.quality); this.surf(dt); this.blaze.update(dt, this.camera, this.few); this.heat.update(dt, this.camera, this.under, this.few); settleNear(dt, this.camera); settleCarried(); settleShade(this.renderer, this.objects.values(), this.under, this.quality);
   }
 
   // Where the view is centred, once the great wave has had its way with the boat there
@@ -1150,8 +1151,8 @@ export class Stage {
     this.scene.environmentIntensity = under ? 0.03 + 0.25 * light : 0.4 * (0.2 + 0.8 * dim);
     this.renderer.toneMappingExposure = 1.05;
     this.ocean.position.set(c.x, 0, c.z);
-    this.snow.visible = under;
-    this.seabed.userData.show(under);
+    this.snow.visible = under; this.snow.userData.quality(this.quality);
+    this.seabed.userData.show(under, c, this.quality);
     this.sonar.show(under); this.survey.show(under); this.echoes.show(under);
   }
 

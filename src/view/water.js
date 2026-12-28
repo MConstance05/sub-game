@@ -7,6 +7,8 @@ import { RISING_GLSL, risingUniforms } from './risingsea.js';
 import { nearUniforms, carriedUniforms, shadeUniforms, NEAR_GLSL } from './nearshader.js';
 import { mirrorUniforms, MIRROR_GLSL } from './mirrorshader.js';
 import { seaLightUniforms, SHAFT_GLSL } from './sealightshader.js';
+import { groundUniforms, GROUND_GLSL } from './groundshader.js';
+import { driftUniforms, KEELS } from './driftshader.js';
 import { waveUniforms, swellAt, GREAT, SWELL_GLSL, CREST_GLSL } from './waves.js';
 export { GREAT, GREAT_GLSL, SWELL_GLSL, AFLOAT_GLSL, seaUniforms, greatAt, startGreat, startTide, clearWaves, moveWaves, drawWaves, warmWaves, useTerrain, waves, rolling, crestOf, wayOf, landfalls } from './waves.js'; // take them from here: the two files need each other, and this one has to come first
 
@@ -91,6 +93,8 @@ export const shared = {
   ...waveUniforms, // the waves from nuclear blasts
   ...nearUniforms(), // light from fires, flashes and lamps (nearlight.js)
   ...seaLightUniforms(), // the light under water (sealight.js)
+  ...driftUniforms(), // the boats that stir the water (drift.js)
+  ...groundUniforms(), // the sea floor (ground.js)
   ...mirrorUniforms(), // the ships mirrored in the sea (mirror.js)
   ...shadeUniforms(), // the shadows on a carrier (sunshade.js)
   ...carriedUniforms(), // and from the lamps of a carrier (shiplight.js)
@@ -337,12 +341,13 @@ export function createOcean() {
         #define BLAST(x) (x)
       #endif
       varying vec3 vW; varying vec2 vP;
-      uniform vec4 uMarks[5], uBooms[4]; uniform float uScale, uTime, uUnder, uFogDensity, uLight; uniform vec3 uSun, uFog, uUp; uniform sampler2D uNormals, uRipple, uNoise; ${DEEPS_GLSL} uniform vec4 uDeepGlows[DEEPS], uSlams[DEEPS]; ${SWELL_GLSL} ${CREST_GLSL} ${SHOCK_GLSL} ${CLOSING_GLSL} ${RISING_GLSL}
+      uniform vec4 uMarks[5], uBooms[4]; uniform float uScale, uTime, uUnder, uFogDensity, uLight; uniform vec3 uSun, uFog, uUp, uBent; uniform sampler2D uNormals, uRipple, uNoise; ${DEEPS_GLSL} uniform vec4 uDeepGlows[DEEPS], uSlams[DEEPS]; ${SWELL_GLSL} ${CREST_GLSL} ${SHOCK_GLSL} ${CLOSING_GLSL} ${RISING_GLSL}
       float hair(float d, float w, float px) { return smoothstep(px + 0.8, px - 0.2, abs(d) / max(w, 1e-4)); }
       ${SKY}
       ${MURK}
       ${NEAR_GLSL}
       ${MIRROR_GLSL}
+      ${GROUND_GLSL} uniform vec4 uKeels[${KEELS}], uKeelWay[${KEELS}];
       // Lanes of foam that run straight out from a blast. Laid out by the metre they would slide round the ring as it grows
       float lane(float a, float r, float y) { float k = log2(max(r, 2.0) / 100.0), l = floor(k), f = smoothstep(0.1, 0.9, k - l), n = 6.98 * exp2(l); a /= 6.2832; vec2 da = vec2(dFdx(a), dFdy(a)); da -= floor(da + 0.5); vec2 gx = vec2(da.x * n, dFdx(y)), gy = vec2(da.y * n, dFdy(y)), two = vec2(2.0, 1.0); // its own slopes, or a line shows where the lanes split
         return (mix(textureGrad(uNoise, vec2(a * floor(n + 0.5) + l * 0.37, y), gx, gy).r, textureGrad(uNoise, vec2(a * floor(n * 2.0 + 0.5) + (l + 1.0) * 0.37, y), gx * two, gy * two).r, f) - 0.5) / sqrt(f * f + (1.0 - f) * (1.0 - f)) + 0.5; }
@@ -412,21 +417,27 @@ export function createOcean() {
         float gust = 0.65 + 0.7 * texture2D(uNoise, p / 1100.0 + uTime * 0.0012).r;
         vec2 small = chop(p, 13.0, 0.35, 1.5), mid = chop(p, 41.0, 0.75, 2.6), big = chop(p, 137.0, 0.1, 4.6);
         if (uUnder > 0.5) {
-          vec2 n = g * 1.25 + (mid * 0.05 + big * 0.085 + small * 0.022 * smoothstep(120.0, 20.0, dist));
-          vec3 N = normalize(vec3(n.x, -1.0, n.y)); // facing down, towards the camera
-          vec3 look = -v;
-          vec3 through = refract(look, N, 1.333);
-          vec3 sky = vec3(0.0);
-          float c = max(dot(v, N), 0.0);
-          float k = 1.0 - 1.777 * (1.0 - c * c); // below zero the surface is a perfect mirror
-          float win = smoothstep(-0.02, 0.34, k);
-          if (k > 0.0) sky = skyColor(normalize(vec3(through.x, max(through.y, 0.06), through.z)));
-          vec3 mirror = mix(uFog, uUp, 0.42 + 0.9 * clamp(n.x * uSun.x + n.y * uSun.z, -0.35, 0.5));
-          vec3 col = mix(mirror, sky * vec3(0.58, 0.9, 0.97) * 1.05, win);
-          // The sun, broken up by the waves
-          float s = k > 0.0 ? max(dot(through, uSun), 0.0) : 0.0;
-          col += vec3(1.0, 1.0, 0.92) * uKey * (pow(s, 220.0) * 1.3 + pow(s, 14.0) * 0.22) * win;
-          col += uUp * 0.35 * smoothstep(0.15, 0.75, dot(n, uSun.xz) * 3.0 + 0.2) * (1.0 - win);
+          // Every wave down to the smallest that still shows at this distance. What is too small to see makes the picture blurred instead (dull)
+          float px = dist / uScale / max(abs(v.y), 0.06), keep1 = smoothstep(1.3, 0.15, px), keep2 = smoothstep(0.4, 0.05, px); vec2 tiny = chop(p, 6.1, 1.3, 1.1), wa = smoothstep(0.32, 0.68, texture2D(uNoise, p / 118.0 + uTime * 0.0021).rg);
+          vec2 n = g * 1.15 + ((small * 0.075 * mix(0.6, 1.4, wa.x) + chop(p, 23.0, 1.9, 1.9) * 0.095 * mix(1.4, 0.6, wa.x)) * keep1 + mid * 0.13 + big * 0.08) * gust + tiny * 0.035 * keep2 * mix(0.4, 1.5, wa.y);
+          float dull = 0.03 + 0.085 * (1.0 - keep1) + 0.03 * (1.0 - keep2);
+          vec3 N = normalize(vec3(n.x, -1.0, n.y)), look = -v; // facing down, towards the camera
+          float c = max(dot(v, N), 0.0), k0 = 1.0 - 1.7956 * (1.0 - c * c); // below zero the surface is a perfect mirror: outside Snell's window
+          // How much comes through from the air (Fresnel), over the range of slopes that one dot of the picture covers
+          float win = 0.0; for (int i = -1; i <= 1; i++) { float q = clamp(c + float(i) * dull, 0.0, 1.0), k = 1.0 - 1.7956 * (1.0 - q * q); if (k > 0.0) { float t = sqrt(k), rs = (1.34 * q - t) / (1.34 * q + t), rp = (1.34 * t - q) / (1.34 * t + q); win += (1.0 - 0.5 * (rs * rs + rp * rp)) * (i == 0 ? 0.5 : 0.25); } }
+          vec3 through = k0 > 0.0 ? refract(look, N, 1.34) : normalize(vec3(look.x, 0.02, look.z)), sky = skyColor(normalize(vec3(through.x, max(through.y, 0.04), through.z)));
+          // The mirror: the water below, darker the steeper one looks down into it, with the sea floor and the boats in it
+          vec3 back = reflect(look, N); back.y = min(back.y, -0.015); back = normalize(back); float down = -back.y;
+          vec3 mirror = mix(mix(uFog, uUp, 0.45), mix(uFog, uUp, 0.12) * 0.48, smoothstep(0.0, 0.8, down)) * (1.0 + 0.5 * clamp(dot(back.xz, uBent.xz), -0.4, 0.6));
+          if (uGroundAt.w > 0.5) { float deep = max(-groundFlat(p), 0.5), t = deep / down; vec2 at = p + back.xz * t; deep = max(-groundFlat(at), 0.5); t = min(t, deep / down * 1.3); float lit = exp(-deep / 55.0) * exp(-t / 95.0) * smoothstep(0.5, 6.0, deep); vec3 bed = vec3(0.34, 0.60, 0.58) * uLight * (0.55 + 0.9 * texture2D(uNoise, at / 61.0).r); mirror = mix(mirror, bed * min(1.0, 0.4 + dot(uUp, vec3(0.8))), lit * 0.85); }
+          for (int i = 0; i < ${KEELS}; i++) { vec4 K = uKeels[i]; if (K.w <= 0.0) continue; // a boat, as a long round body with a sail: the lit back of it is what shows
+            vec3 A = uKeelWay[i].xyz, o = vW - K.xyz; float oa = dot(o, A), ra = dot(back, A), q1 = 1.0 - ra * ra, q2 = dot(o, back) - oa * ra, q3 = dot(o, o) - oa * oa, h = q2 * q2 - q1 * (q3 - 31.4); if (h <= 0.0 || q1 < 0.001) continue; float t = (-q2 - sqrt(h)) / q1, along = oa + ra * t; if (t <= 0.0) continue;
+            float end = smoothstep(56.0, 47.0, abs(along)); vec3 f = normalize(o + back * t - A * along); float edge = smoothstep(0.0, 6.0, h / q1); vec3 skin = mix(uFog * 0.16, mix(uFog, uUp, 0.5) * 0.62, smoothstep(-0.2, 0.9, f.y)); mirror = mix(mirror, skin, end * edge * K.w * exp(-t / 140.0)); }
+          vec3 col = mix(mirror, sky * vec3(0.60, 0.92, 1.0) * 1.12, win);
+          // The sun, broken up by the waves: a blinding core, sparks round it on every wave that leans the right way
+          float s = k0 > 0.0 ? max(dot(through, uSun), 0.0) : 0.0;
+          col += vec3(1.0, 1.0, 0.92) * uKey * (pow(s, 260.0) * 1.5 + pow(s, 40.0) * 0.35 + pow(s, 8.0) * 0.12) * win;
+          float lean = dot(n, normalize(uBent.xz + 1e-4)); col += mix(uUp, vec3(0.75, 0.95, 1.0) * dot(uUp, vec3(0.4)), 0.4) * 0.30 * smoothstep(0.10, 0.42, lean) * (1.0 - win) * uLight; // daylight caught in the slopes that face it
           float fogK = 1.0 - exp(-pow(dist * uFogDensity * 0.85, 2.0));
           float up = smoothstep(0.0, 1.0, look.y);
           vec3 seen = murk(mix(col, mix(uFog, uUp, up * up), fogK), vW, uFog);
@@ -490,29 +501,3 @@ export function createOcean() {
   return m;
 }
 
-// Drifting specks that give a sense of speed underwater
-export function createSnow() {
-  const n = 1600, box = 160, pos = new Float32Array(n * 3);
-  for (let i = 0; i < n * 3; i++) pos[i] = Math.random() * box;
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { ...shared, uBox: { value: box } },
-    vertexShader: /* glsl */ `
-      uniform float uTime, uBox; varying float vA; ${SEEN}
-      void main() {
-        vec3 p = position + vec3(sin(uTime * 0.2 + position.y) * 1.5, -uTime * 0.5, cos(uTime * 0.17 + position.x) * 1.5);
-        p = mod(p - cameraPosition, uBox) - uBox * 0.5;
-        float d = length(p); vA = smoothstep(uBox * 0.5, 12.0, d) * smoothstep(2.0, 9.0, d);
-        vA *= seen(p + cameraPosition);
-        if (p.y + cameraPosition.y > -1.0) vA = 0.0;
-        gl_Position = projectionMatrix * viewMatrix * vec4(p + cameraPosition, 1.0);
-        gl_PointSize = clamp(130.0 / d, 1.0, 5.0);
-      }`,
-    fragmentShader: 'varying float vA; uniform float uLight; void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vec3(0.72, 0.9, 0.95) * (0.2 + 0.8 * uLight), vA * smoothstep(0.5, 0.1, d) * 0.34); }',
-  });
-  const m = new THREE.Points(geo, mat);
-  m.frustumCulled = false;
-  m.renderOrder = 8;
-  return m;
-}
