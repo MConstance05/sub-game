@@ -187,7 +187,7 @@ export function createShowcase(stage, terrain) {
     box.makeEmpty(); o.traverseVisible((c) => { if (!c.isMesh || c.layers.mask === 0) return; if (c.isInstancedMesh) { c.computeBoundingBox(); one.copy(c.boundingBox); } else { c.geometry.boundingBox ?? c.geometry.computeBoundingBox(); one.copy(c.geometry.boundingBox); } box.union(one.applyMatrix4(c.matrixWorld)); });
     const mid = box.getCenter(new THREE.Vector3()), reach = box.getSize(new THREE.Vector3()).multiplyScalar(0.5); if (on.near) mid.fromArray(on.off).add(o.position); else on.half = [reach.x, reach.y, reach.z].map((v) => max(v, 0.2));
     alone = mid; stage.bare = () => {
-      stage.clock = null; stage.light(false); shared.uFogDensity.value = scene.fog.density = 0; shared.uDusk.value.setRGB(1, 1, 1); shared.uFlare.value.w = shared.uLamp.value.w = 0; scene.environmentIntensity = 0.75;
+      stage.clock = null; stage.light(false); shared.uFogDensity.value = scene.fog.density = 0; shared.uDusk.value.setRGB(1, 1, 1); shared.uFlare.value.w = shared.uLamp.value.w = shared.uShadeOn.value = 0; scene.environmentIntensity = 0.75;
       stage.sun.position.set(-0.55, 0.75, 0.75).applyQuaternion(cam.quaternion); stage.sun.position.y = max(stage.sun.position.y, 0.25); stage.renderer.render(scene, cam);
     };
     undo = () => { for (const [q, k, v] of was.reverse()) q[k] = v; o.position.copy(place[0]); o.quaternion.copy(place[1]); undo = alone = stage.bare = null; stage.light(); };

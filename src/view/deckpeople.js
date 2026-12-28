@@ -45,6 +45,9 @@ const BEND = `
   }
   void turnX(inout vec3 p, float a, float y) { float c = cos(a), s = sin(a); p.y -= y; p = vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c); p.y += y; }
 `;
+const BENT = `if (aLimb.y > 0.5) turnX(transformed, bA.y, bJoint); if (aLimb.x > 0.5) turnX(transformed, bA.x, bAt); if (aLimb.x < 0.5 || aLimb.x > 2.5) turnX(transformed, -lean, ${HIP}); transformed.y -= 0.43 * iMove.z + 0.03 * iMove.y * abs(sin(iMove.x));`;
+// For whatever draws them once more in another way (sunshade.js). A shape without these numbers has zeros there and stays as it is
+export const BEND_HEAD = `attribute vec2 aLimb; attribute vec4 iMove;\n${BEND}`, BEND_BODY = `float bAt, bJoint; vec2 bA = bend(aLimb.x, aLimb.y, iMove, bAt, bJoint); float lean = 0.12 * iMove.y + 0.22 * iMove.z; ${BENT}`;
 const SEAT = [-0.02, 0.2]; // where one sits in a tug or cart: how much higher than standing, and how far behind its middle
 let kit = null;
 function build() {
@@ -52,7 +55,7 @@ function build() {
   mat.onBeforeCompile = (s, r) => {
     was?.(s, r); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float aDye; attribute vec2 aLimb; attribute vec4 iMove; attribute vec3 iDye;\n${BEND}`)
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n float bAt, bJoint; vec2 bA = bend(aLimb.x, aLimb.y, iMove, bAt, bJoint); float lean = 0.12 * iMove.y + 0.22 * iMove.z; if (aLimb.y > 0.5) turnX(objectNormal, bA.y, 0.0); if (aLimb.x > 0.5) turnX(objectNormal, bA.x, 0.0); if (aLimb.x < 0.5 || aLimb.x > 2.5) turnX(objectNormal, -lean, 0.0);')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n if (aLimb.y > 0.5) turnX(transformed, bA.y, bJoint); if (aLimb.x > 0.5) turnX(transformed, bA.x, bAt); if (aLimb.x < 0.5 || aLimb.x > 2.5) turnX(transformed, -lean, ${HIP}); transformed.y -= 0.43 * iMove.z + 0.03 * iMove.y * abs(sin(iMove.x));`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n ${BENT}`)
       .replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = mix(vColor.rgb, vColor.rgb * iDye, aDye);');
   };
   mat.customProgramCacheKey = () => `people-${key?.() ?? ''}`;

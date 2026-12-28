@@ -56,6 +56,7 @@ import { createBlaze, loadBlaze } from './blaze.js';
 import { createHeat } from './heat.js';
 import { meets } from './shipholes.js';
 import { settleCarried } from './shiplight.js';
+import { settleShade } from './sunshade.js';
 
 const ABOVE = { fog: [0.75, 0.82, 0.87], up: [0.4, 0.6, 0.8] };
 const SHALLOW = { fog: [0.055, 0.33, 0.43], up: [0.2, 0.6, 0.7] };
@@ -910,7 +911,7 @@ export class Stage {
     this.torches.update(dt, this.camera, this.under, (x, z) => waveHeight(x, z, this.time));
     this.tracers.update(dt, this.camera);
     fx.update(dt, this.renderer.domElement.height, this.camera.fov, this.under, { low: 22, medium: 32, high: 44 }[this.quality] ?? 32, this.camera.position);
-    this.surf(dt); this.blaze.update(dt, this.camera, this.few); this.heat.update(dt, this.camera, this.under, this.few); settleNear(dt, this.camera); settleCarried();
+    this.surf(dt); this.blaze.update(dt, this.camera, this.few); this.heat.update(dt, this.camera, this.under, this.few); settleNear(dt, this.camera); settleCarried(); settleShade(this.renderer, this.objects.values(), this.under, this.quality);
   }
 
   // Where the view is centred, once the great wave has had its way with the boat there

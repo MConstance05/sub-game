@@ -1,5 +1,5 @@
 // The shader side of nearlight.js. A file of its own, because the sea and the ships both need it before anything else is there
-import { Vector4, Matrix4, Data3DTexture } from 'three';
+import { Vector2, Vector4, Matrix4, Data3DTexture } from 'three';
 
 export const NEAR_MOST = 14;
 const fours = () => Array.from({ length: NEAR_MOST }, () => new Vector4());
@@ -38,3 +38,14 @@ const one = (i) => `if (uCarried > ${i}) { vec3 p = (uAboard[${i}] * vec4(w, 1.0
 export const CARRIED_GLSL = /* glsl */ `
   uniform int uCarried; uniform mat4 uAboard[${CARRIED}]; uniform vec4 uZones[${CARRIED}]; uniform highp sampler3D uLamps0, uLamps1; ${ZONE_GLSL}
   vec3 carriedLight(vec3 w, vec3 n) { const vec3 low = vec3(${ROOM.x}.0, ${ROOM.y}.0, ${ROOM.z}.0), size = vec3(${ROOM.w}.0, ${ROOM.h}.0, ${ROOM.l}.0); vec3 sum = vec3(0.0); ${one(0)} ${one(1)} return sum; }`;
+
+// The shadow that the sun, or the moon, throws on a carrier and on what stands on it or flies low over it (sunshade.js): how far the light gets, seen from the sun
+export const shadeUniforms = () => ({ uShadeOn: { value: 0 }, uShade: { value: new Matrix4() }, uShadeStep: { value: new Vector2(1, 1) }, uShadeMap: { value: null } });
+export const SHADE_GLSL = /* glsl */ `
+  uniform float uShadeOn; uniform mat4 uShade; uniform vec2 uShadeStep; uniform highp sampler2DShadow uShadeMap;
+  float sunShade(vec3 w, vec3 n) { // 1 in the sun, 0 in the shade
+    if (uShadeOn <= 0.0) return 1.0; vec3 p = (uShade * vec4(w + n * 0.09, 1.0)).xyz; if (any(lessThan(p, vec3(0.002))) || any(greaterThan(p, vec3(0.998)))) return 1.0;
+    vec2 s = uShadeStep; float k = textureLod(uShadeMap, p, 0.0) * 2.0;
+    k += textureLod(uShadeMap, p + vec3(s.x * 1.1, s.y * 0.45, 0.0), 0.0) + textureLod(uShadeMap, p + vec3(-s.x * 0.45, s.y * 1.1, 0.0), 0.0) + textureLod(uShadeMap, p + vec3(-s.x * 1.1, -s.y * 0.45, 0.0), 0.0) + textureLod(uShadeMap, p + vec3(s.x * 0.45, -s.y * 1.1, 0.0), 0.0);
+    return mix(1.0, k / 6.0, uShadeOn);
+  }`;
