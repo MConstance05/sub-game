@@ -55,7 +55,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | Shift with C | Emergency dive to 150 m |
 | M | Large map, the mouse wheel zooms. Amber lines show the direction of what you hear; where lines from different places cross is the enemy. Hold the wheel button to move it. Press 4 or the button on the map to switch the SeaScan on, then click where to send it, or hold Shift and click several places to give it a route |
 | Hold Ctrl | Free the cursor to click the buttons, the speeds and the map |
-| Esc | Menu |
+| Esc | Close the map, the Strike Plan, a target view or the camera you are watching. With none open, the menu. In full screen (G) it stays in full screen; hold it to leave |
 
 ### The guide
 
