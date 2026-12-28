@@ -433,10 +433,10 @@ export class Stage {
     o.updateMatrixWorld();
     const p = (this.tmp3 ??= new THREE.Vector3()), j = (k) => (Math.random() - 0.5) * k;
     for (const [z, a, r] of e.sc) {
-      for (let n = dt * (e.hull < 40 ? 15 : 8); Math.random() < n; n--) {
+      for (let n = dt * (e.hull < 40 ? 45 : 26); Math.random() < n; n--) {
         hullPoint(z + j(r), a, -0.6, p).applyMatrix4(o.matrixWorld);
-        if (p.y < -0.5) this.effects.emit('bubble', p.x + j(1.5), p.y, p.z + j(1.5), j(4), 1, j(4), 0.4 + Math.random() * 1.1, 3 + Math.random() * 2, 0.7, 0.65);
-        else if (Math.random() < 0.6) this.effects.emit('smoke', p.x, p.y + 0.5, p.z, j(2), 2, j(2), 1.6, 5, 3, 0.4);
+        if (p.y < -0.5) this.effects.emit('bubble', p.x + j(1.5), p.y, p.z + j(1.5), j(2.5), 2 + Math.random() * 2, j(2.5), 0.06 + Math.random() ** 3 * 0.45, 3 + Math.random() * 2, 0.4, 0.85);
+        else if (Math.random() < 0.2) this.effects.emit('smoke', p.x, p.y + 0.5, p.z, j(2), 2, j(2), 1.6, 5, 3, 0.4);
       }
     }
   }
@@ -476,7 +476,7 @@ export class Stage {
         if (water) { b.burn = 0; this.effects.burst('spray', 26, b.x, 0.4, b.z, 3, 0.8, 1.4, { up: 9, growth: 1, alpha: 0.6 }); this.effects.foamPatch(b.x, b.z, 2.5, 5); }
         else { const v = Math.hypot(b.vx, b.vy, b.vz) || 1; this.plumes.lay(b, b.x, b.y, b.z, b.vx / v, b.vy / v, b.vz / v, 'wreck', Math.min(1, (b.burn - b.t) * 0.7, Math.max(0, b.t - 0.12) * 1.6)); b.next = (b.next ?? 0) - dt; if (b.next < 0) { b.next = 0.045; this.blaze.lick({ x: b.x, y: b.y, z: b.z, vx: b.vx * 0.75, vy: b.vy * 0.75, vz: b.vz * 0.75, dir: [-b.vx, -b.vy + 3, -b.vz], high: 1.4 + v * 0.07, wide: 0.9, life: 0.32 }); } }
       }
-      if (Math.random() < dt * 3 && water) this.effects.emit('bubble', b.x, b.y, b.z, 0, 0, 0, 0.4, 2.5, 0.5, 0.5);
+      if (Math.random() < dt * 9 && water) { const j = () => Math.random() - 0.5; this.effects.emit('bubble', b.x + j(), b.y + j(), b.z + j(), j(), 1.5 + Math.random() * 2, j(), 0.05 + Math.random() ** 3 * 0.16, 2.5, 0.3, 0.9); } // fine ones, which rise from it
       if (b.t < 22 && b.y > this.terrain.heightAt(b.x, b.z)) return true;
       return false;
     });
