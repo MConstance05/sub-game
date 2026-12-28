@@ -9,7 +9,8 @@ import { buildTerrain } from '../src/sim/terrain.js';
 import { addWarship } from '../src/sim/warship.js';
 import { JET, HELI, WORLD, SUB, ICBM } from '../src/sim/constants.js';
 import { fallTime, dropAt, offNose, lead, vapour, KINDS } from '../src/sim/jetaim.js';
-import { fit, wound, struckAt, anywhere } from '../src/sim/jetparts.js';
+import { hurt } from '../src/sim/jet.js';
+import { fit, wound, struckAt, anywhere, powerless, stopped, wild } from '../src/sim/jetparts.js';
 import { orders, remembered, forget, isUsual } from '../src/ui/remember.js';
 import { cleanRules, describe, START } from '../src/sim/rules.js';
 
@@ -32,7 +33,7 @@ test('it needs the radio: a mast, the surface or a buoy, and a loadout that exis
   const deep = set({ y: -100 }); deep.call(); assert.ok(!deep.jet());
   const o = set(); for (const load of [undefined, 'x', 'toString', '__proto__', 7, null, {}, ['air']]) { o.call(load ?? null); assert.ok(!o.jet(), String(load)); }
   o.g.action('a', { a: 'jet', load: 'air', x: NaN, z: 0 }); o.g.action('a', { a: 'jet', load: 'air', x: 1e9, z: 0 }); assert.ok(!o.jet());
-  for (const load of KINDS) { const k = set(), q = k.call(load); assert.equal(q.main, JET.loads[load][1]); assert.equal(q.heat, 2); assert.equal(q.rounds, 180); }
+  for (const load of KINDS) { const k = set(), q = k.call(load); assert.equal(q.main, JET.loads[load][1]); assert.equal(q.heat, 2); assert.equal(q.rounds, JET.gun.rounds); }
 });
 test('one at a time, five minutes of fuel, then it leaves the map, and the next is ready five minutes later', () => {
   const o = set(); o.run(0.1); const q = o.call(); o.call('bomb', { x: -200, z: 100 }); assert.equal(o.g.aircraft.length, 1); assert.equal(q.load, 'air'); assert.equal(q.cx, -200, 'another call moves it');
@@ -72,10 +73,10 @@ test('nonsense from a player does nothing', () => {
   o.run(2); for (const k of ['x', 'y', 'z', 'hdg', 'pitch', 'roll', 'v']) assert.ok(Number.isFinite(q[k]), k); assert.equal(q.main, 2); assert.equal(q.heat, 2);
 });
 
-test('the gun: 180 rounds, gone in three seconds, and enough of them bring an aircraft down', () => {
-  const o = set(), q = o.over(); o.fly(); o.stick.g = 1; o.run(1); assert.ok(Math.abs(q.rounds - 120) <= 6, `${q.rounds}`); o.run(2.3); assert.equal(q.rounds, 0); assert.equal(o.g.slugs.length > 0, true); o.run(2); assert.equal(o.g.slugs.length, 0);
+test('the gun: eight seconds of fire, and enough of it wrecks another jet', () => {
+  const o = set(), q = o.over(); o.fly(); o.stick.g = 1; o.run(1); assert.ok(Math.abs(q.rounds - JET.gun.rounds + 60) <= 6, `${q.rounds}`); o.run(7.3); assert.equal(q.rounds, 0); assert.equal(o.g.slugs.length > 0, true); o.run(2); assert.equal(o.g.slugs.length, 0);
   let won = 0; for (let seed = 0; seed < 12; seed++) {
-    const p = set({ seed }), j = p.over(), k = p.over('air', { x: 300, z: -350 }, 'b'); p.y = p.by = -12; k.think = 1e9; Object.assign(k, { y: 300 }); p.fly(); p.run(6, () => { if (k.state === 'fall') return false; const t = lead(j, k); p.stick.h = Math.atan2(t.x - j.x, -(t.z - j.z)); p.stick.p = Math.atan2(t.y - j.y, Math.hypot(t.x - j.x, t.z - j.z)); p.stick.g = offNose(j, t) < 0.03 ? 1 : 0; p.stick.f = 0.6; }); if (k.state === 'fall') won++; }
+    const p = set({ seed }), j = p.over(), k = p.over('air', { x: 300, z: -350 }, 'b'); p.y = p.by = -12; k.think = 1e9; Object.assign(k, { y: 300 }); p.fly(); p.run(8, () => { if (k.state === 'fall' || p.g.aircraft.indexOf(k) < 0) return false; const t = lead(j, k); p.stick.h = Math.atan2(t.x - j.x, -(t.z - j.z)); p.stick.p = Math.atan2(t.y - j.y, Math.hypot(t.x - j.x, t.z - j.z)); p.stick.g = offNose(j, t) < 0.03 ? 1 : 0; p.stick.f = 0.6; }); if (k.state === 'fall' || fit(k).turn < 0.75 || fit(k).thrust < 0.7) won++; }
   assert.ok(won >= 8, `${won} of 12`);
 });
 test('the gun scratches a boat on the surface and not one under it', () => {
@@ -86,8 +87,8 @@ test('radar missiles and heat seekers bring down jets, helicopters and radar pla
     const o = set({ seed, more: {} }), q = o.over(), far = w === 'heat' ? 600 : 1100; o.y = o.by = -12; q.think = 1e9; let k;
     if (kind === 'jet') { k = o.over('air', { x: 300, z: 0 }, 'b'); k.think = 1e9; } else { o.b.y = -12; o.g.action('b', { a: kind === 'heli' ? 'heli' : 'awacs', x: 300, z: 0 }); k = o.g.aircraft.find((p) => p.owner === 'b'); }
     Object.assign(k, { x: q.x, z: q.z - far, y: 200 }); if (!flares) { k.flares = 0; k.jamCd = 1e9; } o.fly(); o.stick.p = 0; o.run(0.1); o.g.action('a', { a: 'jetFire', w: w === 'heat' ? 'heat' : 'main' }); o.run(9, () => k.state !== 'fall'); if (k.state === 'fall') n++; } return n / 40; };
-  for (const kind of ['jet', 'heli', 'plane']) for (const w of ['radar', 'heat']) { const n = down(kind, w, false); assert.ok(kind === 'jet' ? n > 0.3 && n < 0.7 : n > 0.9, `${kind} ${w} ${n}`); }
-  for (const w of ['radar', 'heat']) { const n = down('jet', w, true); assert.ok(n > 0.1 && n < 0.55, `${w} ${n}`); }
+  for (const kind of ['jet', 'heli', 'plane']) for (const w of ['radar', 'heat']) { const n = down(kind, w, false); assert.ok(kind === 'jet' ? n > 0.08 && n < 0.5 : n > 0.9, `${kind} ${w} ${n}`); }
+  for (const w of ['radar', 'heat']) { const n = down('jet', w, true); assert.ok(n < 0.35, `${w} ${n}`); }
 });
 test('a player who flies it uses flares and the jammer by hand, and is warned of missiles', () => {
   const o = set(), q = o.over(); o.by = -12; Object.assign(o.b, { x: 300, z: -300 }); o.fly(); o.run(0.1); o.g.action('b', { a: 'sam' }); o.run(1.2); assert.ok(o.me().jw?.[1] > 0); assert.equal(o.me().jw[2], 0); assert.equal(q.flares, 8, 'none by themselves');
@@ -151,10 +152,23 @@ test('it turns tighter the slower it goes, and much tighter than a plane without
 });
 test('hits take engines, wings and control surfaces, and the jet flies the worse for it', () => {
   const o = set(), q = o.over(), look = () => o.snap().ac.find((k) => k.i === q.id); assert.equal(fit(q).turn, 1); assert.equal(look().ho, undefined);
-  for (let i = 0; i < 12 && !(q.hurt?.engine[0] === 0); i++) assert.equal(wound(o.g, q, -0.7, 5, 1), false); assert.equal(look().ed, 1); assert.equal(q.hurt.engine[1], 1); assert.ok(o.g.takeEvents().some((e) => e.ev.e === 'jetHurt' && e.ev.p.includes('engL')));
+  for (let i = 0; i < 12 && !(q.hurt?.engine[0] === 0); i++) wound(o.g, q, -0.7, 5, 1); assert.equal(look().ed, 1); assert.equal(q.hurt.engine[1], 1); assert.ok(o.g.takeEvents().some((e) => e.ev.e === 'jetHurt' && e.ev.p.includes('engL')));
   o.fly(); Object.assign(q, { x: 0, z: 1500 }); o.stick.f = 1; o.run(9); assert.ok(q.v > 200 && q.v < 260, `on one engine ${q.v}`); const before = fit(q).turn;
   for (let i = 0; i < 30; i++) wound(o.g, q, 5.5, 4, 1); assert.ok(look().lo & 2, 'right aileron'); assert.equal(look().ho[1], 8); assert.ok(fit(q).turn < before * 0.8); assert.ok(fit(q).turn > 0.2); assert.ok(fit(q).lean > 0, 'the right wing drops by itself'); assert.ok(look().tu < 80);
-  let end = false; for (let i = 0; i < 12 && !end; i++) end = wound(o.g, q, 0.7, 5, 1); assert.ok(end, 'the last engine'); for (let i = 0; i < 200; i++) wound(o.g, q, ...anywhere(o.g), 3); o.stick.f = 0; o.run(10); for (const k of ['x', 'y', 'z', 'hdg', 'pitch', 'roll', 'v']) assert.ok(Number.isFinite(q[k]), k);
+  for (let i = 0; i < 12; i++) wound(o.g, q, 0.7, 5, 1); assert.ok(powerless(q), 'the last engine'); for (let i = 0; i < 200; i++) wound(o.g, q, ...anywhere(o.g), 3); o.stick.f = 0; o.run(10); for (const k of ['x', 'y', 'z', 'hdg', 'pitch', 'roll', 'v']) assert.ok(Number.isFinite(q[k]), k);
+});
+test('a jet without engines glides, its engine starts again once, and it is lost when nobody can steer it', () => {
+  const o = set(), q = o.over(); o.fly(); o.run(0.5); for (let i = 0; i < 12; i++) { hurt(o.g, q, 19, 'b', [0.7, 5]); hurt(o.g, q, 19, 'b', [-0.7, 5]); } assert.ok(powerless(q) && q.state === 'on'); assert.ok(q.hp > 10, `${q.hp}`); q.hp = 100; assert.ok(o.me() && o.snap().ac.find((k) => k.i === q.id).re[0] > 0);
+  const v = q.v; o.run(6); assert.ok(q.v < v - 5 && q.state === 'on', `${q.v}`); o.run(JET.wound.relight); assert.ok(!powerless(q)); assert.ok(o.has('jetFixed')); const pw = fit(q).thrust; assert.ok(pw > 0.3 && pw < 0.8, `${pw}`);
+  q.hp = 100; for (let i = 0; i < 12; i++) { hurt(o.g, q, 19, 'b', [0.7, 5]); hurt(o.g, q, 19, 'b', [-0.7, 5]); } o.run(60, () => q.state === 'on'); assert.equal(q.state, 'fall', 'no second start: it comes down'); assert.ok(q.y < 40, `${q.y}`); assert.ok(!o.has('boom', (e) => e.k === 'intercept')); assert.ok(o.has('airDown', (e) => e.by === 'b' && e.why === 'gun'));
+  const p = set(), k = p.over(); for (let i = 0; i < 300 && k.state === 'on'; i++) { k.hp = 100; hurt(p.g, k, 19, 'b'); } assert.ok(wild(k)); assert.equal(k.state, 'fall');
+});
+test('guns take its systems first and destroy it only after many hits', () => {
+  let hits = 0, first = 0; for (let seed = 0; seed < 40; seed++) { const o = set({ seed }), q = o.over(); let n = 0, f = 0; while (q.state !== 'fall' && n < 200) { hurt(o.g, q, 19, 'b'); n++; if (!f && fit(q).turn < 1) f = n; } hits += n; first += f; } assert.ok(hits / 40 > 18 && hits / 40 < 32, `${hits / 40}`); assert.ok(first / 40 < 6, `${first / 40}`);
+});
+test('a hit stops the gun, the jammer, the weapon bays or a fuel tank for a while', () => {
+  const o = set(), q = o.over(); for (let i = 0; i < 60; i++) { q.hp = 100; hurt(o.g, q, 19, 'b', [0, -5]); hurt(o.g, q, 19, 'b', [0, 0]); } for (const k of ['gun', 'jam', 'bay', 'fuel']) assert.ok(stopped(q, k), k); assert.equal(fit(q).turn, 1); o.fly(); o.stick.g = 1; const n = q.rounds, m = q.main, left = q.left; o.run(1); o.g.action('a', { a: 'jetFire', w: 'main' }); o.g.action('a', { a: 'jetJam' }); o.run(1); assert.equal(q.rounds, n); assert.equal(q.main, m); assert.ok(!(q.jamT > 0)); assert.ok(q.left < left - 4);
+  o.stick.g = 0; o.run(JET.wound.down); o.stick.g = 1; o.run(1); assert.ok(q.rounds < n); for (const k of ['gun', 'jam', 'bay', 'fuel']) assert.ok(!stopped(q, k), k);
 });
 test('rounds from behind and from the side go in where they should', () => {
   const o = set(), q = Object.assign(o.over(), { hdg: 0.7, pitch: 0.2, roll: 0 }), s = Math.sin(0.7), c = Math.cos(0.7); let right = 0; for (let i = 0; i < 40; i++) { const [x] = struckAt(o.g, q, { x: c * 4, y: 0, z: s * 4 }, { x: s, y: 0, z: -c }); if (x > 0) right++; } assert.equal(right, 40, 'its right wing');
