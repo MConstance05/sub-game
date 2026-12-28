@@ -16,6 +16,7 @@ function polylineDistance(line, x, z) {
   }
   return best;
 }
+const MOST = Object.keys(MAPS).length * Object.keys(LAYOUTS).length; // floors kept
 const bump = (d) => (d >= 1 ? 0 : (1 - d * d) ** 2);
 
 function rawHeight(x, z, { islands, seamounts, canyons, shift: [sx, sz] }) {
@@ -66,6 +67,7 @@ export function buildTerrain(map = USUAL) {
   };
   const terrain = {
     map: null, layout: null, heightAt, lineBlocked,
+    has: (key, layout) => made.has(key + layout), keep(key, layout, data) { made.set(key + layout, data); if (made.size > MOST) made.delete(made.keys().next().value); },
     // Returns whether the ground is new
     use(name, kind = 'classic') {
       const key = cleanMap(name), layout = Object.hasOwn(LAYOUTS, kind) ? kind : 'classic', land = LAYOUTS[layout].land[key], { world } = MAPS[key]; Object.assign(WORLD, world);
@@ -76,7 +78,7 @@ export function buildTerrain(map = USUAL) {
         else { data = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) data[j * n + i] = rawHeight(i * size - half, j * size - half, land); }
         settle(data, n);
       }
-      made.set(key + layout, data); if (made.size > 6) made.delete(made.keys().next().value);
+      terrain.keep(key, layout, data);
       Object.assign(terrain, { map: key, layout, data, n, size }); return true;
     },
   };
