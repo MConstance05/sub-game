@@ -6,6 +6,7 @@ import { shared, SEEN, startTide, clearWaves, SWELL_GLSL } from './water.js';
 import { createCloud } from './nuclear.js';
 import { glows, evening } from './glow.js';
 import { blink, dark } from './nearlight.js';
+import { createSeaBlasts, blastGlow } from './seablast.js';
 
 const MAX = 40000;
 const KIND = { bubble: 0, spray: 1, smoke: 2, fire: 3, foam: 4, cloud: 5, trail: 6, pocket: 7, soot: 8, glow: 9, sheet: 10, mist: 11, tracer: 12, billow: 13 };
@@ -91,7 +92,7 @@ export function createEffects(scene, terrain) {
         if (vK > 5.5 && vK < 6.5) { vA *= clamp(gl_PointSize / 1.6, 0.6, 1.0); gl_PointSize = max(gl_PointSize, 1.6); vA *= 0.3 + 0.7 * smoothstep(10.0, 130.0, vD); }
       }`,
     fragmentShader: /* glsl */ `
-      varying float vA, vK, vT, vD, vS, vM, vSoot, vFlat, vFar, vLit, vOver; uniform vec3 uFog, uAir; uniform float uFogDensity, uLight, uUnder; uniform sampler2D uNoise, uFizz;
+      varying float vA, vK, vT, vD, vS, vM, vSoot, vFlat, vFar, vLit, vOver; uniform vec3 uFog, uAir, uFlareHue; uniform float uFogDensity, uLight, uUnder; uniform sampler2D uNoise, uFizz;
       void main() {
         vec2 q = gl_PointCoord - 0.5; q.y /= vFlat; float d = length(q) * 2.0; if (d > 1.0) discard;
         vec3 c; float a;
@@ -145,7 +146,7 @@ export function createEffects(scene, terrain) {
           c = mix(vec3(0.17, 0.44, 0.52), vec3(0.78, 0.93, 0.95), smoothstep(-0.5, 0.55, -q.y * 0.35 + (n - 0.5) * 2.2)) * (1.0 - 0.25 * vT);
         }
         if (vK < 0.5 || vK > 6.5) c *= 0.1 + 0.9 * max(uLight, vLit); else if (vK > 4.5) c *= 0.45 + 0.55 * max(uLight, vLit);
-        c *= mix(vec3(1.0), vec3(0.42, 0.88, 1.0), min(1.0, vLit * 1.5) * (1.0 - uLight));
+        c *= mix(vec3(1.0), uFlareHue, min(1.0, vLit * 1.5) * (1.0 - uLight));
         if (vK < 2.5 || vK > 3.5) c *= uAir; // fire gives its own light
         float f = exp(-pow(vD * uFogDensity, 2.0));
         gl_FragColor = vec4(mix(uFog, c, f) * vM, a * vA * (0.25 + 0.75 * f) * min(1.0, vM * 1.6));
@@ -203,42 +204,10 @@ export function createEffects(scene, terrain) {
     scene.add(m);
     live.push({ t: 0, time, step: (t) => { m.scale.setScalar(Math.max(0.01, start + (radius - start) * t ** ease)); m.material.uniforms.uA.value = strength * (1 - t) ** 1.4; }, end: () => { scene.remove(m); m.material.dispose(); } });
   }
-  // The gas from an underwater blast: a ball that swells in a quarter of a second, is squeezed back by the
-  // sea, swells again and breaks up into foam. It is one mesh, so it costs far less than a cloud of points.
-  const gasMaterial = () => new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { ...shared, uAge: { value: 0 }, uSeed: { value: Math.random() * 9 } },
-    vertexShader: /* glsl */ `
-      uniform float uAge, uSeed; uniform sampler2D uNoise; varying vec3 vN, vV; varying float vL, vF; varying vec2 vU;
-      void main() {
-        vec3 n = normalize(position); vU = vec2(atan(n.z, n.x) / 6.2832, n.y * 0.5) ; float turn = abs(vU.x) * 2.0; // mirrored, so there is no seam
-        float a = texture2D(uNoise, vec2(turn * 0.4, vU.y * 0.6) + uSeed).r, b = texture2D(uNoise, vec2(turn * 1.3, vU.y * 1.9 - uAge * 0.15) + uSeed * 1.7).r;
-        vL = a * 0.6 + b * 0.4; vec3 p = position * (1.0 + (vL - 0.5) * (0.5 + 1.5 * uAge));
-        vec4 mv = modelViewMatrix * vec4(p, 1.0); vN = normalize(normalMatrix * n); vV = normalize(-mv.xyz); vF = -mv.z; gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform float uAge, uSeed, uLight, uFogDensity; uniform vec3 uFog, uAir; uniform sampler2D uNoise; varying vec3 vN, vV; varying float vL, vF; varying vec2 vU;
-      void main() {
-        vec2 u = vec2(abs(vU.x) * 2.0, vU.y); float n = texture2D(uNoise, u * vec2(2.2, 2.8) + uSeed - vec2(0.0, uAge * 0.3)).r, f = texture2D(uNoise, u * vec2(6.0, 7.0) + uSeed).g;
-        float face = abs(dot(normalize(vN), normalize(vV))), rim = 1.0 - face, up = 0.5 + 0.5 * normalize(vN).y, foam = smoothstep(0.42, 0.7, n * 0.6 + f * 0.25 + rim * 0.3 + uAge * 0.12);
-        vec3 c = mix(vec3(0.05, 0.16, 0.2), vec3(0.5, 0.74, 0.8), up * 0.7 + (vL - 0.5)); // a dark, glassy cavity, mirrored where it faces up
-        c = mix(c, vec3(0.88, 0.97, 0.98), foam); c *= (0.18 + 0.82 * uLight) * uAir;
-        c += vec3(0.9, 0.97, 1.0) * 1.6 * exp(-uAge * 16.0); // lit from inside for an instant
-        float a = (0.55 + 0.45 * foam) * smoothstep(0.0, 0.35, face) * (1.0 - smoothstep(0.55, 1.0, uAge + (n - 0.5) * 0.5));
-        gl_FragColor = vec4(mix(uFog, c, exp(-pow(vF * uFogDensity, 2.0))), a);
-      }`,
-  });
-  function gas(x, y, z, r) {
-    const m = new THREE.Mesh(ball, gasMaterial());
-    m.position.set(x, y, z); m.rotation.y = Math.random() * 6.28; m.renderOrder = 5; m.frustumCulled = false; scene.add(m);
-    live.push({ t: 0, time: 1.5, step: (t) => {
-      const s = t * 1.5, size = s < 0.26 ? 0.15 + 0.85 * Math.sin((s / 0.26) * 1.571) : s < 0.7 ? 0.76 + 0.24 * Math.cos(((s - 0.26) / 0.44) * 3.142) : 0.52 + 0.5 * Math.sin(((s - 0.7) / 0.8) * 1.571);
-      m.scale.setScalar(r * size); m.position.y = Math.min(-r * size * 0.7, y + s * 4); m.material.uniforms.uAge.value = t;
-    }, end: () => { scene.remove(m); m.material.dispose(); } });
-  }
   // A fixed set of lights, because adding lights later makes every material recompile
   const lamps = Array.from({ length: 2 }, () => { const l = new THREE.PointLight(0xffd9a0, 0, 500, 1.2); scene.add(l); return l; });
-  let lamp = 0; const at = new THREE.Vector3(), suns = new Set(); // suns: the light of each nuclear blast on the sea
-  function flash(x, y, z, power, time, color = 0xffd9a0) {
+  let lamp = 0; const at = new THREE.Vector3(), suns = new Set(), flares = new Set(); let lit = false; // flares: blasts under water that still shine. suns: the light of each nuclear blast on the sea
+  function flash(x, y, z, power, time, color = 0xffd9a0, course = null) { // course: how it dies away over the seconds, for one that does not simply fade
     if (y > -1 && power < 300000) { // not a nuclear blast, nor one under water, which is what lights the dark there
       blink(x, Math.max(y, 2), z, color, Math.min(240, 14 + Math.sqrt(power) * 0.7), Math.min(9, 0.5 + Math.sqrt(power) / 32), time, true); // these lamps reach whatever is solid, and this the water
       power /= 1 + dark() * (1.1 + power / 12000); // eyes and cameras that are used to the dark would see nothing but white
@@ -247,9 +216,8 @@ export function createEffects(scene, terrain) {
     if (l.intensity > 0) { const now = lamps.map((o) => felt(o.position, o.intensity)), weak = now[0] <= now[1] ? 0 : 1; if (now[weak] > felt(at.set(x, y, z), power)) return; l = lamps[weak]; } // both are taken: the one that matters least goes out
     l.position.set(x, y, z); l.color.set(color);
     const mine = {}; l.userData.owner = mine;
-    if (y < 0 && power > 5000) shared.uFlare.value.set(x, y, z, 0); // a blast lights up the water around it
-    const flare = y < 0 && power > 5000 ? Math.min(1.1, power / 9000) : 0;
-    live.push({ t: 0, time, step: (t) => { if (l.userData.owner !== mine) return; l.intensity = power * (1 - t) ** 2; if (flare) shared.uFlare.value.w = flare * (1 - t) ** 1.5; }, end: () => { if (l.userData.owner !== mine) return; l.intensity = 0; if (flare) shared.uFlare.value.w = 0; } });
+    const flare = y < 0 && power > 5000 ? { x, y, z, w: 0, top: Math.min(1.1, power / 9000), warm: !!course } : null; if (flare) flares.add(flare); // a blast lights up the water around it
+    live.push({ t: 0, time, step: (t) => { const k = course ? course(t * time) * Math.min(1, (1 - t) * 4) : (1 - t) ** 2; if (flare) flare.w = flare.top * (course ? Math.min(1, k * 2.6) : (1 - t) ** 1.5); if (l.userData.owner === mine) l.intensity = power * k; }, end: () => { flares.delete(flare); if (l.userData.owner === mine) l.intensity = 0; } });
   }
 
   let thrown = null; // what draws the body of a big column (fireballs.js)
@@ -266,7 +234,7 @@ export function createEffects(scene, terrain) {
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, q = Math.sqrt(Math.random()) * r; emit('foam', x + Math.cos(a) * q, 0.3, z + Math.sin(a) * q, Math.cos(a) * 3, 0, Math.sin(a) * 3, rand(3, 9), rand(5, 11), 1.4, 0.4); }
   }
 
-  const cloud = createCloud(scene, terrain);
+  const cloud = createCloud(scene, terrain), seaBlasts = createSeaBlasts(scene);
   // A nuclear burst on the surface: a blinding flash, a cloud that climbs and rolls over into a cap (nuclear.js), a wall of mist racing out across the sea, and a shock that goes down into the water
   function nuclear(x, y, z) {
     const eye = shared.uEye.value, share = Math.hypot(x - eye.x, z - eye.z) > 2600 ? 0.6 : 1; // from the far side fewer specks do
@@ -292,7 +260,7 @@ export function createEffects(scene, terrain) {
     cloudAt: (x, y, z, age) => cloud.start(x, y, z, age), warm: (renderer, camera) => cloud.warm(renderer, camera),
     // Everything within r metres is gone: the cavity of a deep blast has swallowed it
     swallow(x, y, z, r) { for (let i = 0; i < MAX; i++) if (Math.hypot(pos.getX(i) - x, pos.getY(i) - y, pos.getZ(i) - z) < r) info.setY(i, 0.001); whole = true; count = Math.max(count, 1); if (first < 0) first = 0; },
-    samples: () => [shellMaterial(0xffffff, 1, 1), gasMaterial()].map((m) => new THREE.Mesh(ball, m)).concat(cloud.samples()), // see warm.js
+    samples: () => [new THREE.Mesh(ball, shellMaterial(0xffffff, 1, 1))].concat(cloud.samples()), // see warm.js
     explosion(x, y, z, kind) {
       if (kind === 'nuclear') { nuclear(x, y, z); return; }
       if (kind === 'land') { // a warhead against rock: fireball, earth thrown up and a tall column of smoke
@@ -326,15 +294,10 @@ export function createEffects(scene, terrain) {
         return;
       }
       const k = kind === 'missile' || kind === 'mine' ? 1.35 : kind === 'rocket' ? 0.72 : 1;
-      flash(x, y, z, 11000 * k, 0.3, 0xe4f4ff);
-      emit('glow', x, y, z, 0, 0, 0, 44 * k, 0.16, 0.8, 1);
-      shell(x, y, z, 0xbfe6f0, { radius: 210 * k, time: 0.3, start: 5, power: 6, strength: 0.16, ease: 0.8 }); // the shock wave, gone in a blink
-      gas(x, y, z, 17 * k);
-      burst('soot', 16, x, y, z, 22 * k, 5, 3, { growth: 1.8, alpha: 0.3, spread: 7 }); // burnt explosive and dirt
-      burst('cloud', 96 * k, x, y, z, 42 * k, 12 * k, 4.8, { growth: 1.6, up: 9, alpha: 0.42, spread: 9 });
-      burst('bubble', 300 * k, x, y, z, 58 * k, 2.4, 6, { growth: 0.9, up: 16, alpha: 0.85, spread: 9 });
-      burst('bubble', 60, x, y, z, 24 * k, 4.6, 4.4, { growth: 0.7, up: 12, alpha: 0.8, spread: 9 });
-      burst('pocket', 12 * k, x, y, z, 16 * k, 4.2, 4, { growth: 0.6, up: 9, alpha: 0.9, spread: 9 });
+      const floor = terrain.heightAt(x, z); flash(x, Math.max(y, Math.min(-1.5, floor + 14)), z, 8500 * k, 2.6, 0xffb45c, blastGlow); // never right on the ground, where its light would only graze it and show every bump as a hard patch
+      seaBlasts.start(x, y, z, k, Math.min(1, Math.max(0, 1.4 - (y - floor) / (16 * k)))); // see seablast.js
+      shell(x, y, z, 0xd8ecec, { radius: 210 * k, time: 0.3, start: 5, power: 6, strength: 0.09, ease: 0.8 }); // the shock wave, gone in a blink
+      burst('pocket', 9 * k, x, y, z, 16 * k, 2.6, 4, { growth: 0.6, up: 9, alpha: 0.8, spread: 8 * k });
       if (y > -75) column(x, z, k * (1 - -y / 110));
     },
     // The gas charge that throws a decoy's canister out: a jet of churned water and bubbles along the way it leaves (`d`), which the
@@ -404,7 +367,7 @@ export function createEffects(scene, terrain) {
       for (let i = 0; i < 34; i++) { const k = Math.random(); emit('fire', x + dx * k * 7, y + k * 0.8, z + dz * k * 7, dx * 34 * k + rand(-3, 3), rand(-2, 4), dz * 34 * k + rand(-3, 3), rand(1.6, 3.4) * (1.1 - k * 0.6), rand(0.1, 0.26), 1.2, 1); }
     },
     ping(x, y, z, own, reach = 1300) { shell(x, y, z, own === 'whale' ? 0x9fe8d8 : own ? 0x8fd0ff : 0xff6a4a, { radius: reach, time: reach / WAVE_SPEED, start: 8, power: 4, strength: own ? 0.24 : 0.42 }); },
-    update(dt, height, fov, under, steps, eye) {
+    update(dt, height, fov, under, steps, eye, few = 1) {
       cloud.update(dt, under, steps, eye); embers.visible = evening();
       shared.uScale.value = height / (2 * Math.tan((fov * Math.PI) / 360));
       for (let i = live.length - 1; i >= 0; i--) {
@@ -412,10 +375,15 @@ export function createEffects(scene, terrain) {
         f.t += dt / f.time;
         if (f.t >= 1) { f.end(); live.splice(i, 1); } else f.step(f.t);
       }
+      if (flares.size || lit) { // one light at a time shows in the water: the one that matters most from here
+        let best = null, most = -1; for (const s of flares) { const k = s.w / (1 + ((s.x - eye.x) ** 2 + (s.y - eye.y) ** 2 + (s.z - eye.z) ** 2) / 4e4); if (k > most) { most = k; best = s; } }
+        const F = shared.uFlare.value, nuke = shared.uDeeps.value && !(best?.w > F.w); if (!nuke) { if (best) F.set(best.x, best.y, best.z, best.w); else F.w = 0; } lit = !!best; if (best?.warm && !nuke) shared.uFlareHue.value.set(1, 0.76, 0.42); else shared.uFlareHue.value.set(0.42, 0.88, 1);
+      }
+      seaBlasts.update(dt, eye, few);
       if (suns.size) { let best = null, most = -1; for (const s of suns) { const k = s.w / (1 + ((s.x - eye.x) ** 2 + (s.z - eye.z) ** 2) / 4e5); if (k > most) { most = k; best = s; } } shared.uFlare.value.set(best.x, -8, best.z, best.w); }
       flush();
     },
     blaze: () => cloud.light(),
-    clear() { cloud.clear(); clearWaves(); for (const f of live) f.end(); live.length = 0; suns.clear(); for (let i = 0; i < MAX; i++) info.setX(i, -1e6); info.clearUpdateRanges(); info.needsUpdate = true; first = -1; count = 0; whole = true; },
+    clear() { cloud.clear(); seaBlasts.clear(); flares.clear(); clearWaves(); for (const f of live) f.end(); live.length = 0; suns.clear(); for (let i = 0; i < MAX; i++) info.setX(i, -1e6); info.clearUpdateRanges(); info.needsUpdate = true; first = -1; count = 0; whole = true; },
   };
 }
