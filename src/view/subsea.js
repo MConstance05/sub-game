@@ -30,7 +30,7 @@ function curtainMaterial() {
         vec3 toEye = normalize(cameraPosition - vW); float flat_ = abs(dot(normalize(cross(dFdx(vW), dFdy(vW))), toEye)); // seen along its edge a thin sheet would be a line
         float n1 = texture2D(uNoise, vec2(a / 31.0, run / 60.0)).r, n2 = texture2D(uNoise, vec2(a / 11.0 + n1 * 0.3, run / 24.0)).r, n3 = texture2D(uNoise, vec2(a / 4.5 + n1 * 0.5, run / 11.0 + 0.3)).b;
         float n4 = texture2D(uNoise, vec2(a / 1.9 + n2 * 0.4, run / 5.2)).g, pat = n1 * 0.24 + n2 * 0.32 + n3 * 0.26 + n4 * 0.18, open = 0.84 - 0.70 * much + 0.26 * t; // whole at its lip, torn into strings and drops on the way down
-        float body = smoothstep(open - 0.06, open + 0.34, pat), veil = 0.34 * much * (1.0 - 0.6 * t) * smoothstep(0.25, 0.7, n1 * 0.6 + n2 * 0.4); float alpha = max(body * 0.88, veil * (up ? 1.7 : 1.15)) * smoothstep(0.05, 0.40, flat_) * (up ? smoothstep(1.0, 0.55, t + (n2 - 0.5) * 0.7) : smoothstep(0.0, 2.4 + 2.5 * (1.0 - much), vFall.y + (pat - 0.5) * 3.2) * smoothstep(1.0, 0.72, t));
+        float body = smoothstep(open - 0.06, open + 0.34, pat), veil = 0.34 * much * (1.0 - 0.6 * t) * smoothstep(0.25, 0.7, n1 * 0.6 + n2 * 0.4); float alpha = max(body * 0.88, veil * (up ? 0.5 : 1.15)) * smoothstep(0.05, 0.40, flat_) * (up ? smoothstep(1.0, 0.55, t + (n2 - 0.5) * 0.7) : smoothstep(0.0, 2.4 + 2.5 * (1.0 - much), vFall.y + (pat - 0.5) * 3.2) * smoothstep(1.0, 0.72, t));
         if (alpha < 0.01) discard; vec3 col = mix(vec3(0.42, 0.57, 0.64), vec3(0.95, 0.98, 0.99), clamp(0.40 + (n2 + n3 - 1.0) * 1.1 + body * 0.35, 0.0, 1.0)) * uAir;
         for (int i = 0; i < ${NEAR_MOST}; i++) { if (i >= uNear) break; vec4 l = uNearAt[i]; vec3 o = l.xyz - vW; float q = dot(o, o) / (l.w * l.w); if (q < 1.0) col += sqrt(uNearCol[i].rgb) * (1.0 - q) * (1.0 - q) / (1.0 + 14.0 * q) * 0.35; }
         float f = exp(-pow(distance(vW, cameraPosition) * uFogDensity, 2.0)); gl_FragColor = vec4(mix(uFog, col, f), alpha);
@@ -101,7 +101,7 @@ export function createSubSea(stage) {
 
       // The water on it
       if (u) {
-        if (u.uSeaAt) u.uSeaAt.value = mid + p.y; b.wet ??= createWetness(); u.uWetMap.value = b.wet.map; u.uWetOn.value = 1;
+        if (u.uSeaAt) { let low = 0; if (rings.length && mid < 14) for (const s of [40, 20, 0, -25]) low = Math.min(low, ringAt(...place(s, 0))); u.uSeaAt.value = mid + p.y + low * 1.6 - 3 * Math.min(1, -low); } b.wet ??= createWetness(); u.uWetMap.value = b.wet.map; u.uWetOn.value = 1;
         const nose = clamp((6.2 - Math.max(bow, 0)) / 4, 0, 1) * (bow > -2 ? 1 : 0); b.due = (b.due ?? 9) + dt; if (b.due > (far < 150 ? 0 : Math.min(0.12, far / 6000))) b.wet.update(o.updateMatrixWorld() ?? o.matrixWorld, time, Math.min(b.due, dt ? 1 : 0), (z) => press * nose * soft(-26, -47, z) + (z > -24 && z < -21 && mid > 5 ? press * 0.35 : 0), 0.7 + 0.06 * v), b.due = 0; // far off it is worked out less often
       }
 
@@ -123,11 +123,17 @@ export function createSubSea(stage) {
           fx.emit('spray', x, waveHeight(x, z, time) + R() * press * 0.45 * k, z, cos * a * (1 + 3 * R()) * k + sin * v * 0.4, (1 + 4 * R() ** 2) * k * clamp(v / 9, 0.4, 1.3), sin * a * (1 + 3 * R()) * k - cos * v * 0.4, (0.03 + R() ** 4 * 0.1) * (0.5 + 0.5 * k), 0.3 + R() * 0.4, 0.2, 0.5 + 0.4 * R()); }
       }
 
-      // A sea that meets the sail at speed bursts up in a sheet on either side of it
+      // A sea that meets the sail at speed bursts up on either side of it
       const met = at(d, 23) - 5.9; b.sailed = Math.max(0, (b.sailed ?? 0) - dt); if (above && dt > 0 && !fresh && far < 900 && v > 5 && !b.sailed && met > 0.3 && met < 6.5) {
-        const rise = (met - (at(was, 23) - 5.9)) / dt; if (rise > 0.5) { const k = clamp((rise - 0.2) / 2.6, 0.12, 1) * clamp((v - 4) / 10, 0.2, 1.3); b.sailed = 1.3 + R() * 0.5; burst({ s: -SAIL.fore - 3.5, wide: 5.5, base: 5.6 + met - at(d, 23), k, up: 5 + 8 * k, out: 3.5 + 6 * k, off: 1.0, on: v * 0.35 }, p, sin, cos, sp, far);
+        const rise = (met - (at(was, 23) - 5.9)) / dt; if (rise > 0.3 && rise < 14) { const k = clamp(0.3 + 0.4 * R() + rise / 3, 0.2, 1.2) * clamp((v - 4) / 10, 0.2, 1.3); b.sailed = 1.9 + R() * 1.4; b.burst = { k, t: 0 };
           if (k > 0.3) stage.onSplash?.(p, 0.25 * k); }
       }
+
+      if (b.burst && dt > 0) { const q = b.burst, k = q.k, top = met + 5.5; for (let n = 8500 * k * few * dt * (1 - q.t / 0.45); R() < n; n--) {
+        const side = R() < 0.5 ? -1 : 1, back = R() ** 1.5 * 5.5, f = R(), [x, z] = place(-SAIL.fore - 0.2 - back, side * (SAIL.half(SAIL.fore + back) + 0.15)), fan = 1 - back / 9, out = (2 + 6.5 * f) * (0.6 + 0.4 * k), size = 0.05 + R() ** 3 * 0.30;
+        fx.emit('spray', x, p.y + top + R() * 0.8, z, cos * side * out + sin * v * 0.72 + j(1), (2.5 + 7.5 * (1 - 0.55 * f) * R() ** 0.6) * fan * (0.5 + 0.6 * k), sin * side * out - cos * v * 0.72 + j(1), size, 0.5 + R() * 0.7, 0.5, 0.5 + 0.4 * R());
+        if (R() < 0.07) fx.emit('mist', x, p.y + top + 0.6, z, cos * side * out * 0.7 + sin * v * 0.7, 2.5 + 3 * R(), sin * side * out * 0.7 - cos * v * 0.7, 0.8 + R() * 1.6, 0.45 + R() * 0.4, 1.8, 0.24); }
+        if ((q.t += dt) > 0.45) b.burst = null; }
 
       // The hump over its back while it is still under
       const rising = !fresh && dt > 0 ? clamp((at(was, 20) - at(d, 20)) / dt, 0, 16) : 0, want = 2.7 * clamp((rising - 0.7) / 11, 0, 1) ** 0.8 + (v > 3 ? 0.45 * press / 3.9 * soft(12, 7, mid) : 0); b.lift += (want - b.lift) * Math.min(1, dt * (want > b.lift ? 3.5 : 1.3));
@@ -149,7 +155,7 @@ export function createSubSea(stage) {
         for (const q of b.parts) {
           const now = at(d, q.s), fall = (now - q.d) / dt; q.d = now; if (now < 0.2) { q.low = Math.min(q.low, now); q.fast = Math.max(q.fast * (1 - dt), clamp(fall, 0, 25)); }
           if (now < -2.4 || now > 0.6) q.in = false; if (q.in) q.low = 9; // it strikes the sea once each time
-          if (q.low < -1.2 && now > -1.5 && fall > 0.6) { q.in = true; const k = clamp((Math.max(q.fast, fall) / 13) * (0.4 + 0.6 * clamp((-q.low - 1) / 9, 0, 1)), 0, 1.4); q.low = 9; q.fast = 0; if (k > 0.05) { b.slams.push({ s: q.s, k, t: 0, up: 1, wide: 15, T: 0.35 + 0.3 * k }); wakes.churn(key + ' hull', STEM - q.s, k * 0.9); if (k > 0.12 && far < 1500) burst({ s: q.s, wide: 13, k, up: 4 + 9 * k, out: 4 + 7.5 * k, off: 0.3, on: v * 0.5 }, p, sin, cos, sp, far); hard = Math.max(hard, k); where += q.s * k; sum += k; } } else if (now > 0.6) q.low = 9;
+          if (q.low < -1.2 && now > -1.5 && fall > 0.6) { q.in = true; const k = clamp((Math.max(q.fast, fall) / 13) * (0.4 + 0.6 * clamp((-q.low - 1) / 9, 0, 1)), 0, 1.4); q.low = 9; q.fast = 0; if (k > 0.05) { b.slams.push({ s: q.s, k, t: 0, up: 1, wide: 15, T: 0.35 + 0.3 * k }); wakes.churn(key + ' hull', STEM - q.s, k * 0.9); if (k > 0.12 && far < 1500) burst({ s: q.s, wide: 13, k, up: 4 + 9 * k, out: 4 + 7.5 * k, off: 0.3, on: v * 0.5 }, p, sin, cos); hard = Math.max(hard, k); where += q.s * k; sum += k; } } else if (now > 0.6) q.low = 9;
         }
         if (hard) { b.quiet = 0; b.hit = Math.max(b.hit ?? 0, hard); b.hitAt = where / sum; if (hard > 0.15) { stage.onSplash?.(p, Math.min(1, 0.25 + 0.75 * hard)); stage.shakeFrom(p, 1.3 * hard); } }
         if (b.hit && (b.quiet += dt) > 0.12) { ring(...place(b.hitAt, 0), e.h, Math.min(2.1, 0.7 * b.hit + 1.15 * b.hit * b.hit), 22, 6, 19 + 8 * b.hit); b.hit = 0; }
@@ -193,15 +199,15 @@ export function createSubSea(stage) {
     P.needsUpdate = N.needsUpdate = A.needsUpdate = true;
   }
 
-  // Sheets of water thrown up and outwards on both sides of the hull, or of the sail. s: metres ahead of its middle, wide: half its length, up and out: metres a second at its lip, off: how far
+  // Sheets of water thrown up and outwards on both sides of the hull. s: metres ahead of its middle, wide: half its length, up and out: metres a second at its lip, off: how far
   // from the steel it starts, on: how fast it goes on with the boat
-  function burst(q, p, sin, cos, sp, far) { if (thrown.length >= BURSTS) { thrown.sort((a, b) => a.k * (1 - a.t / a.T) - b.k * (1 - b.t / b.T)); if (thrown[0].k * (1 - thrown[0].t / thrown[0].T) > q.k) return; thrown.shift(); } thrown.push({ ...q, x: p.x, y: p.y, z: p.z, sin, cos, sp, t: 0, T: (q.up / G) * 1.65 + 0.25, seed: R() * 500 }); }
+  function burst(q, p, sin, cos) { if (thrown.length >= BURSTS) { thrown.sort((a, b) => a.k * (1 - a.t / a.T) - b.k * (1 - b.t / b.T)); if (thrown[0].k * (1 - thrown[0].t / thrown[0].T) > q.k) return; thrown.shift(); } thrown.push({ ...q, x: p.x, z: p.z, sin, cos, t: 0, T: (q.up / G) * 1.65 + 0.25, seed: R() * 500 }); }
   function ringAt(x, z) { let h = 0; for (const r of rings) { const ox = x - r.x, oz = z - r.z, s = ox * r.sin - oz * r.cos, a = ox * r.cos + oz * r.sin, q = Math.hypot(Math.max(Math.abs(s) - r.half, 0), a), e = q - r.run, W = r.long * (e > 0 ? 0.75 : 1.7); h += Math.exp(-((e / W) ** 2)) * r.now * soft(0, 6, q) * Math.cos((2 * Math.PI * e) / r.long); } return h; } // as in risingsea.js
   function throwUp(m, q) {
     const P = m.geometry.attributes.position, A = m.geometry.attributes.aFall, t = q.t, left = 1 - t / q.T; let i = 0;
     for (const side of [-1, 1]) for (let n = 0; n < POSTS; n++) {
-      const e = (n / (POSTS - 1)) * 2 - 1, s = q.s + e * q.wide, g = s + side * 40 + q.seed, uneven = 0.74 + 0.20 * Math.sin(g * 0.9) + 0.16 * Math.sin(g * 2.1 + 1) + 0.10 * Math.sin(g * 4.3), shape = (1 - e * e) ** 0.7, half = q.base === undefined ? radiusAt(-s) * 0.92 : SAIL.half(clamp(-s, SAIL.fore, SAIL.aft));
-      const bx = q.x + q.sin * (s + q.on * t), bz = q.z - q.cos * (s + q.on * t), y0 = q.base === undefined ? waveHeight(bx, bz, stage.time) + ringAt(bx + q.cos * side * half, bz + q.sin * side * half) - 0.4 : q.y + q.sp * s + q.base; let was = 0, high = 0, wide_ = 0;
+      const e = (n / (POSTS - 1)) * 2 - 1, s = q.s + e * q.wide, g = s + side * 40 + q.seed, uneven = 0.74 + 0.20 * Math.sin(g * 0.9) + 0.16 * Math.sin(g * 2.1 + 1) + 0.10 * Math.sin(g * 4.3), shape = (1 - e * e) ** 0.7, half = radiusAt(-s) * 0.92;
+      const bx = q.x + q.sin * (s + q.on * t), bz = q.z - q.cos * (s + q.on * t), y0 = waveHeight(bx, bz, stage.time) + ringAt(bx + q.cos * side * half, bz + q.sin * side * half) - 0.4; let was = 0, high = 0, wide_ = 0;
       for (let k = 0; k < FALL; k++, i++) { const u = k / (FALL - 1), y = q.up * shape * uneven * u ** 0.85 * t - (G / 2) * t * t * u, L = half + q.off + q.out * (0.25 + 0.75 * u) * (0.6 + 0.4 * uneven) * t * Math.exp(-t * 0.35); if (k) was += Math.hypot(y - high, L - wide_); high = y; wide_ = L; P.setXYZ(i, bx + q.cos * side * L, y0 + y, bz + q.sin * side * L); A.setXYZW(i, g, was, u, -Math.min(1, (0.55 + 0.5 * q.k) * soft(0, 0.10, t) * soft(0, 0.8, left) * (0.25 + 0.75 * shape)) - 0.0001); }
     }
     P.needsUpdate = A.needsUpdate = true;
