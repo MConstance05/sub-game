@@ -41,7 +41,7 @@ export function createEyes({ stage, hud, play, rideDrone, rideWith, own }) {
     },
     // Whose view it is, and how to get out of it
     words(name, color, alive, bot) {
-      const html = `<b style="color:${color}">${name}</b><span>${!alive ? 'Sunk' : look?.m ? 'Looking at the map' : bot ? 'You see what it sees. The mouse looks round' : 'You see what they see'}</span><i><span><kbd>Tab</kbd>Free camera</span><span><kbd>←</kbd><kbd>→</kbd>Next player</span></i>`;
+      const html = `<b style="color:${color}">${name}</b><span>${!alive ? 'Sunk' : look?.m ? 'Looking at the map' : bot ? 'You see what it sees. The mouse looks round' : 'You see what they see'}</span><i><span><kbd>Tab</kbd>Free camera</span><span><kbd>←</kbd><kbd>→</kbd>Next player</span><span><kbd>H</kbd>Hide all</span></i>`;
       if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }
     },
   };

@@ -9,7 +9,7 @@ export const PACE = { least: 6, usual: 60, most: 900, fast: 4 }; // metres a sec
 export const WATCHKEYS = [
   ['W A S D', 'Fly, where you look'], ['Space C', 'Up, down'], ['⇧', 'Faster while you hold it'], ['Wheel', 'Set how fast you fly, or how far you are from what you follow'], ['Right button', 'Zoom in'],
   ['← →', 'Follow the submarines, ships and aircraft, one after another'], ['Tab', 'See what one player sees, with what they have found and no more. ← → go on to the next player, Tab or E back to where you were'], ['V', 'Follow a weapon: the newest first, then the next older one'], ['F', 'Follow what is in the middle of the screen, or let it go. A click does the same'],
-  ['M', 'Map. Click on something to follow it, or anywhere else to go there'], ['L', 'Clear water, or the real light under water'], ['N', 'Names and marks on or off'], ['H', 'Hide everything but the picture'], ['O', 'Show or hide the keys'], ['Ctrl', 'Hold it for a mouse pointer, to click on a name at the top or on the map'], ['G', 'Full screen'], ['Esc', 'Menu'],
+  ['M', 'Map. Click on something to follow it, or anywhere else to go there'], ['L', 'Clear water, or the real light under water'], ['N', 'Names and marks on or off'], ['H', 'Hide everything but the picture, also in a player’s view. H again brings it back'], ['O', 'Show or hide the keys'], ['Ctrl', 'Hold it for a mouse pointer, to click on a name at the top or on the map'], ['G', 'Full screen'], ['Esc', 'Menu'],
 ];
 const LEGEND = [['W A S D', 'Fly'], ['Space C', 'Up, down'], ['⇧', 'Faster'], ['← →', 'Follow subs, ships, aircraft'], ['V', 'Follow weapons'], ['Tab', 'Through a player’s eyes'], ['F', 'Follow what you look at'], ['M', 'Map'], ['L', 'Clear water or real light'], ['N', 'Names'], ['H', 'Hide all'], ['O', 'Hide this']];
 
@@ -67,7 +67,7 @@ export function createWatch({ stage, hud, sound, play, settings, save, getRound,
 
   function start(first = null) { if (on) return; kept = null; on = true; key = null; fresh = true; back = null; bare = false; legend = settings.watchKeys === false ? 0 : Infinity; flown = false; play.chase = play.kill = null; Object.assign(vel, { x: 0, y: 0, z: 0 }); if (hud.bigMap) hud.toggleMap(); play.first = first; dress(); }
   // Out of the way while you look through a player's eyes, and back to where the camera was
-  function hold() { if (!on) return; const { yaw, pitch, dist: far } = v; stop(true); kept = { yaw, pitch, dist: far }; }
+  function hold() { if (!on) return; const { yaw, pitch, dist: far } = v; stop(true); kept = { yaw, pitch, dist: far }; dress(); }
   function resume() { if (!kept) return; Object.assign(v, kept); kept = null; on = true; fresh = false; back = null; if (hud.bigMap) hud.toggleMap(); play.chase = play.kill = null; dress(); }
   // Whose eyes to go to: those of the one you follow, or whose weapon or aircraft it is, or else of whoever is nearest
   function whose() {
@@ -75,7 +75,10 @@ export function createWatch({ stage, hud, sound, play, settings, save, getRound,
     const far = (o) => Math.hypot(o.x - pos.x, o.y - pos.y, o.z - pos.z); return id(subs.sort((a, b) => far(a) - far(b))[0]) ?? null;
   }
   function stop(hold) { kept = null; if (!on) return; on = false; if (hold !== true) { key = null; list = []; } stage.roam = null; stage.clearTo = 0; stage.focusReady = false; v.pitch = clamp(v.pitch, -1.35, 0.9); dress(); }
-  const dress = () => { document.body.classList.toggle('spectating', on); hud.root.classList.toggle('watching', on); hud.root.classList.toggle('bare', on && bare); };
+  const dress = () => { document.body.classList.toggle('spectating', on); hud.root.classList.toggle('watching', on); hud.root.classList.toggle('bare', (on || !!kept) && bare); };
+  // Nothing but the picture, or everything again. It stays that way in and out of a player's eyes
+  function hide() { bare = !bare; sound.click(); if (bare && hud.bigMap) hud.toggleMap(); dress(); }
+  function show() { if (bare) { bare = false; dress(); } }
   const place = (q, k = 0) => Object.assign(at, { x: q.x, y: q.y + (q.kind === 'ship' ? 14 : 0) + k, z: q.z });
 
   function follow(q, cut) {
@@ -139,10 +142,10 @@ export function createWatch({ stage, hud, sound, play, settings, save, getRound,
   }
   const say = (text) => { hud.r.ribbons.querySelector('.said')?.remove(); hud.note(text, 'ribbons', 2200, 'said'); };
   const DO = {
-    ArrowLeft: () => step(-1), ArrowRight: () => step(1), KeyV: weapon, KeyF: () => pick(), KeyE: () => let_go(), KeyM: () => { hud.toggleMap(pos); sound.click(); },
+    ArrowLeft: () => step(-1), ArrowRight: () => step(1), KeyV: weapon, KeyF: () => pick(), KeyE: () => let_go(), KeyM: () => { show(); hud.toggleMap(pos); sound.click(); },
     KeyL: () => { settings.clearWater = !clear(); save(); sound.click(); say(clear() ? 'Clear water' : 'Real light: dark from 200 m down. <kbd>L</kbd> for clear water'); },
     Tab: () => { const id = whose(); if (id) { sound.click(); see(id); } else say('Nobody is left to look through'); },
-    KeyN: () => { marks = !marks; sound.click(); }, KeyH: () => { bare = !bare; sound.click(); if (bare && hud.bigMap) hud.toggleMap(); dress(); }, KeyO: () => { legend = legend ? 0 : Infinity; settings.watchKeys = !!legend; save(); sound.click(); },
+    KeyN: () => { marks = !marks; sound.click(); }, KeyH: hide, KeyO: () => { legend = legend ? 0 : Infinity; settings.watchKeys = !!legend; save(); sound.click(); },
     // These take you off what you follow, and on from there
     KeyW: () => let_go(true), KeyS: () => let_go(true), KeyA: () => let_go(true), KeyD: () => let_go(true), ArrowUp: () => let_go(true), ArrowDown: () => let_go(true), Space: () => let_go(true), KeyC: () => let_go(true),
   };
@@ -174,7 +177,7 @@ export function createWatch({ stage, hud, sound, play, settings, save, getRound,
   }
   const press = (code) => { DO[code]?.(); };
   return {
-    start, stop, hold, resume, look, words, press, pick, clickMap, wheel, turn, tell, step, pos,
+    start, stop, hold, resume, hide, show, look, words, press, pick, clickMap, wheel, turn, tell, step, pos,
     follow: (id) => { const q = find('sub' + id); if (q) { sound.click(); follow(q); } },
     get on() { return on; }, get list() { return list; }, get marks() { return marks && !bare; }, get bare() { return bare; }, get key() { return key; }, get aim() { return aim; }, get keys() { return !!legend; }, get flown() { return flown; },
   };
