@@ -3,6 +3,7 @@
 // Metres in the ship's own directions: x to starboard, y up from the water, z aft from her middle. Nothing here is read from a file
 import * as THREE from 'three';
 import { plating } from './cargohull.js';
+import { ownOf } from './cargoslide.js';
 import { kit, sub, add, cross, unit, lerp } from './shipkit.js';
 
 const WHITE = 0xc6c9c3, RAIL = 0xd2d4ce, DECKS = 0x6b3427, GREY = 0x6c7273, DARK = 0x272c2f, BUFF = 0xb08a3e, NAVY = 0x16293f, BLACK = 0x101214, ROPE = 0x9c8c66, ORANGE = 0xc8480f, RED = 0xa01f16, GLASS = 0x0d161c;
@@ -13,13 +14,13 @@ const level = (k) => HOUSE.floor + HOUSE.storey * k;
 // `form`: the shape of the hull. side(z, y): half its width there. out(side, z, y, off): a place `off` metres outside its plating. deck(z): how high the deck lies there. wide(z): half its width. top(z): the top of the bulwark
 // The gear on the ends of the containers that one can see: lashing rods, and the bars on their doors. Each goes with its own container (`aBox`), also when that slides or is gone
 export function lashings(bays, box) {
-  const k = kit(), centre = [], own = (c, from) => { for (let i = from; i < k.pos.length; i += 3) centre.push(...c); };
+  const k = kit(), centre = [], own = (c, from) => { for (let i = from; i < k.pos.length; i += 3) centre.push(...c, ownOf(...c)); };
   bays.forEach((b, i) => { for (const e of [i === 0 || i === bays.length - 1 ? -1 : 0, i >= bays.length - 2 ? 1 : 0]) if (e) b.stacks.forEach((high, n) => {
     const x = (n - (b.across - 1) / 2) * box.wide, f = b.z + e * (box.long / 2 + 0.05), a = 1.08; for (let j = 0; j < high; j++) { const y = b.base + j * box.tall, from = k.pos.length;
       if (j < 2) for (const s of [-1, 1]) { k.bar(0x9a9f9f, [x - s * a, y + 0.05, f + e * 0.05], [x + s * a, y + 2.5, f], 0.022, 3); if (j === 1) k.bar(0x9a9f9f, [x - s * a, y - 2.3, f + e * 0.09], [x + s * a, y + 2.4, f + e * 0.03], 0.022, 3); }
       if (e > 0) for (const d of [-0.75, -0.32, 0.32, 0.75]) k.bar(0x858a89, [x + d, y + 0.12, f + 0.01], [x + d, y + 2.45, f + 0.01], 0.02, 3); own([x, y + box.tall / 2, b.z], from); }
   }); });
-  const g = k.done(); g.setAttribute('aBox', new THREE.BufferAttribute(new Float32Array(centre), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((centre.length / 3) * 2).fill(0.51), 2)); return g;
+  const g = k.done(); g.setAttribute('aBox', new THREE.BufferAttribute(new Float32Array(centre), 4)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((centre.length / 4) * 2).fill(0.51), 2)); return g;
 }
 
 export function cargoParts(form, bays, box) {
@@ -33,7 +34,7 @@ export function cargoParts(form, bays, box) {
   const window_ = (m, r, n, w = 0.62, h = 0.8, lit = null) => {
     const up = [0, 1, 0], g = 0.055, p = (i, j, o) => [m[0] + r[0] * i + n[0] * o, m[1] + up[1] * j, m[2] + r[2] * i + n[2] * o], a = w / 2, b = h / 2, c = 0.13, ring = [[-a + c, -b], [a - c, -b], [a, -b + c], [a, b - c], [a - c, b], [-a + c, b], [-a, b - c], [-a, -b + c]], room = hash(Math.round(m[0] * 0.55) * 3.1 + Math.round(m[1] / 2.8) * 17.3 + Math.round(m[2] * 0.5) * 5.7);
     glass.light = lit ?? (room < 0.38 ? 0.015 : 0.9 + 1.0 * hash(room * 91)); for (let i = 1; i < 7; i++) glass.quad(GLASS, p(...ring[0], 0.02), p(...ring[i], 0.02), p(...ring[i + 1], 0.02)); glass.light = 0;
-    for (let i = 0; i < 8; i++) { const [x0, y0] = ring[i], [x1, y1] = ring[(i + 1) % 8], f = 1.17; small.quad(WHITE, p(x0, y0, g), p(x0 * f, y0 * f, g), p(x1 * f, y1 * f, g), p(x1, y1, g)); small.quad(WHITE, p(x0 * f, y0 * f, g), p(x0 * f, y0 * f, 0), p(x1 * f, y1 * f, 0), p(x1 * f, y1 * f, g)); small.quad(DARK, p(x0, y0, 0.02), p(x0, y0, g), p(x1, y1, g), p(x1, y1, 0.02)); }
+    for (let i = 0; i < 8; i++) { const [x0, y0] = ring[i], [x1, y1] = ring[(i + 1) % 8], f = 1.17; small.quad(0x8b9290, p(x0, y0, g), p(x0 * f, y0 * f, g), p(x1 * f, y1 * f, g), p(x1, y1, g)); small.quad(WHITE, p(x0 * f, y0 * f, g), p(x0 * f, y0 * f, 0), p(x1 * f, y1 * f, 0), p(x1 * f, y1 * f, g)); small.quad(DARK, p(x0, y0, 0.02), p(x0, y0, g), p(x1, y1, g), p(x1, y1, 0.02)); }
   };
   const at3 = (m, r, n, i, j, o) => [m[0] + r[0] * i + n[0] * o, m[1] + j, m[2] + r[2] * i + n[2] * o];
   // A steel door on its sill, with a small window, clips and a lamp over it. m: the middle of its sill

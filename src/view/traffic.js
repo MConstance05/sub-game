@@ -11,6 +11,7 @@ import { cargoParts, cargoRooms, lashings, SCANNERS, FUNNEL, HOUSE } from './car
 import { bakeCargo, cargoMaterial, createPower } from './cargolight.js';
 import { createLamps, lampDark } from './lamps.js';
 import { kit } from './shipkit.js';
+import { slid, blown, ownOf } from './cargoslide.js';
 
 function paint(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), rng(91)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; }
 
@@ -56,9 +57,9 @@ function buildShip() {
   for (let k = 0; k < 5; k++) screw.add(finGeometry({ chord: 2.1, tip: 1.5, thick: 0.22, span: 3.1, sweep: 0.3 }), 0x9a7a3c, new THREE.Matrix4().makeRotationZ((k / 5) * Math.PI * 2).multiply(new THREE.Matrix4().makeRotationY(1)));
   const weathered = paint(512, 256, (g, r) => { g.fillStyle = '#e9e9e9'; g.fillRect(0, 0, 512, 256); for (let i = 0; i < 700; i++) { const x = r() * 512, y = r() * 256; g.fillStyle = `rgba(${r() < 0.4 ? '120,70,40' : '70,74,76'},${0.03 + 0.1 * r()})`; g.fillRect(x, y, 1 + r() * 2.5, 10 + r() * 70); } g.strokeStyle = 'rgba(30,34,38,0.22)'; for (let x = 0; x < 512; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 256); g.stroke(); } for (let y = 0; y < 256; y += 42) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); } });
   const ribbed = paint(256, 128, (g, r) => { for (let x = 0; x < 256; x++) { const k = 205 + 40 * Math.sin((x / 256) * Math.PI * 2 * 20); g.fillStyle = `rgb(${k},${k},${k})`; g.fillRect(x, 0, 1, 128); } g.fillStyle = 'rgba(60,60,60,0.5)'; for (const [x, y, w, h] of [[0, 0, 256, 5], [0, 122, 256, 6], [0, 0, 4, 128], [252, 0, 4, 128]]) g.fillRect(x, y, w, h); for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(90,52,30,${0.05 + 0.16 * r()})`; g.fillRect(r() * 256, r() * 128, 1 + r() * 4, 4 + r() * 26); } });
-  const boxes = cargo.done(), p = boxes.attributes.position, centre = new Float32Array(p.count * 3); // every corner knows the middle of its own container
-  for (let i = 0; i < p.count; i += 36) { const c = [0, 0, 0]; for (let j = i; j < i + 36; j++) { c[0] += p.getX(j) / 36; c[1] += p.getY(j) / 36; c[2] += p.getZ(j) / 36; } for (let j = i; j < i + 36; j++) centre.set(c, j * 3); }
-  boxes.setAttribute('aBox', new THREE.BufferAttribute(centre, 3));
+  const boxes = cargo.done(), p = boxes.attributes.position, centre = new Float32Array(p.count * 4); // every corner knows the middle of its own container, and its number
+  for (let i = 0; i < p.count; i += 36) { const c = [0, 0, 0]; for (let j = i; j < i + 36; j++) { c[0] += p.getX(j) / 36; c[1] += p.getY(j) / 36; c[2] += p.getZ(j) / 36; } c.push(ownOf(...c)); for (let j = i; j < i + 36; j++) centre.set(c, j * 4); }
+  boxes.setAttribute('aBox', new THREE.BufferAttribute(centre, 4));
   const plain = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.1 }));
   const bare = (g) => { const n = new THREE.BufferGeometry(); n.setAttribute('position', g.attributes.position); n.setIndex(g.index ?? [...Array(g.attributes.position.count).keys()]); return n; }, where = []; for (let i = 0; i < p.count; i += 36) where.push([centre[i * 3], centre[i * 3 + 1], centre[i * 3 + 2]]);
   const shell = hull(), solid = [[-HOUSE.low, HOUSE.low, 0, 13.6, HOUSE.fore, HOUSE.aft], [-HOUSE.wide, HOUSE.wide, 13, HOUSE.top, HOUSE.fore, HOUSE.aft], [-5.6, 5.6, 0, 16.6, 64.2, 72.2], [-3.6, 3.6, 16, 32.5, FUNNEL - 3.1, FUNNEL + 3.1], ...bays.map((b) => [-b.across * BOX.wide / 2, b.across * BOX.wide / 2, 0, b.base + BOX.tall * Math.min(...b.stacks), b.z - BOX.long / 2, b.z + BOX.long / 2])];
@@ -97,17 +98,17 @@ const HULL_COAT = /* glsl */ `
     vec3 c = mix(red, pale, smoothstep(0.85 - e, 0.85 + e, y)); c = mix(c, blue, smoothstep(1.20 - e, 1.20 + e, y));
     c *= 1.0 - 0.34 * seam; float slime = smoothstep(-1.4, 0.0, y) * smoothstep(1.35, 0.35, y + (runs - 0.5) * 1.6); c = mix(c, vec3(0.022, 0.026, 0.014), slime * (0.42 + 0.45 * fine));
     float top = smoothstep(-1.0, 7.0, y), rust = smoothstep(0.55, 0.74, runs * 0.50 + thin * 0.34 + (much - 0.5) * 0.55 + 0.115) * mix(0.25, 0.85, top) + smoothstep(0.62, 0.78, fine * 0.5 + mid * 0.5) * 0.35 * seam; c = mix(c, mix(vec3(0.085, 0.034, 0.014), vec3(0.030, 0.017, 0.011), thin), clamp(rust, 0.0, 1.0) * 0.55);
-    c = mix(c, c * 0.55 + vec3(0.012), smoothstep(0.55, 0.7, thin) * 0.25 * near); diffuseColor.rgb = c; cRough = 0.18 * rust + 0.12 * chalk - 0.10 + slime * 0.1; }`;
+    c = mix(c, c * 0.55 + vec3(0.012), smoothstep(0.55, 0.7, thin) * 0.25 * near); diffuseColor.rgb = c; { float down = 5.6 - y, w = 1.0 - smoothstep(0.35, 1.3 + down * 0.05, abs(p.z + 84.6)); diffuseColor.rgb = mix(c, mix(vec3(0.070, 0.030, 0.014), vec3(0.026, 0.016, 0.011), fine), w * smoothstep(-0.2, 0.6, down) * smoothstep(7.5, 0.5, down) * smoothstep(0.30, 0.62, thin * 0.6 + runs * 0.4) * 0.7 * step(abs(vShipN.z), 0.8)); } cRough = 0.18 * rust + 0.12 * chalk - 0.10 + slime * 0.1; }`;
 // Everything else: dirt, rain marks, rust here and there; decks worn pale where people walk
 const STEEL_COAT = /* glsl */ `
   { vec3 a = abs(vShipN); float side = 1.0 - smoothstep(0.5, 0.8, a.y), along = a.x > a.z ? vShip.z : vShip.x; vec2 m = side > 0.5 ? vec2(along, vShip.y) : vShip.xz;
     float mid = texture2D(uNoise, m / 5.3 + vShip.x * 0.011).r, fine = texture2D(uNoise, m * 0.71).g, runs = smoothstep(0.52, 0.74, texture2D(uNoise, vec2(along * 0.47, vShip.y * 0.04 + 0.3)).r) * side; vec3 c = diffuseColor.rgb;
     c *= mix(0.82 + 0.24 * mid + 0.12 * fine, 0.92 + 0.10 * mid + 0.04 * fine, side); c = mix(c, c * vec3(0.72, 0.62, 0.52), runs * (0.16 + 0.34 * smoothstep(0.4, 0.65, mid))); c = mix(c, vec3(0.085, 0.040, 0.020), smoothstep(0.62, 0.74, fine * 0.5 + mid * 0.5) * mix(0.42, 0.10, side));
-    float floor_ = (1.0 - side) * step(0.0, vShipN.y); c = mix(c, c * 1.35 + vec3(0.012, 0.010, 0.008), floor_ * smoothstep(0.42, 0.62, texture2D(uNoise, m / 17.0 + 0.4).r) * 0.6); { vec2 w = vec2(abs(fract(vShip.x / 2.9) - 0.5) * 2.9, abs(fract(vShip.z / 8.7) - 0.5) * 8.7); float px = max(length(fwidth(m)), 0.001), weld = max(1.0 - smoothstep(0.0, max(0.05, px), 1.45 - w.x), 1.0 - smoothstep(0.0, max(0.05, px), 4.35 - w.y)); c *= 1.0 - 0.36 * weld * floor_ * min(1.0, 0.05 / px + 0.05); } c *= 1.0 - 0.22 * floor_ * smoothstep(0.35, 0.85, texture2D(uNoise, m / 6.1 + 0.7).r); diffuseColor.rgb = c; cRough = (mid - 0.5) * 0.3 + 0.12 * floor_; }`;
+    float floor_ = (1.0 - side) * step(0.0, vShipN.y); c = mix(c, c * 1.35 + vec3(0.012, 0.010, 0.008), floor_ * smoothstep(0.42, 0.62, texture2D(uNoise, m / 17.0 + 0.4).r) * 0.6); { vec2 w = vec2(abs(fract(vShip.x / 2.9) - 0.5) * 2.9, abs(fract(vShip.z / 8.7) - 0.5) * 8.7); float px = max(length(fwidth(m)), 0.001), weld = max(1.0 - smoothstep(0.0, max(0.05, px), 1.45 - w.x), 1.0 - smoothstep(0.0, max(0.05, px), 4.35 - w.y)); c *= 1.0 - 0.36 * weld * floor_ * min(1.0, 0.05 / px + 0.05); } c *= 1.0 - 0.22 * floor_ * smoothstep(0.35, 0.85, texture2D(uNoise, m / 6.1 + 0.7).r); if (side > 0.5 && vShip.y > 14.0 && vShip.y < 30.0 && vShip.z > 49.9 && vShip.z < 62.2) { float px = max(fwidth(vShip.y), 0.001), at = abs(fract((vShip.y - 8.0) / 2.8 + 0.5) - 0.5) * 2.8; c *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, max(0.05, px), at)) * min(1.0, 0.05 / px + 0.12); c *= 1.0 - 0.10 * smoothstep(0.7, 0.0, at) * step(0.5, fract((vShip.y - 8.0) / 2.8 + 0.5)); } diffuseColor.rgb = c; cRough = (mid - 0.5) * 0.3 + 0.12 * floor_; }`;
 
 // What burns inside lights the rooms and holds from below, in tongues that move, and by day only a little
 function burning(mat) {
-  const was = mat.onBeforeCompile; mat.onBeforeCompile = (s, r) => { was(s, r); s.uniforms.uAfter = lampDark; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAfter;').replace('* min(dGlow, 1.1) * uBurning *', '* min(dGlow, 1.1) * uBurning * (mix(0.35, 1.0, uAfter) * (0.05 + 2.6 * pow(lumpy(vShip * vec3(0.8, 0.55, 0.8) - vec3(0.0, uTime * 1.6, 0.0)) * 0.7 + lumpy(vShip * 2.3 - vec3(0.0, uTime * 3.1, 0.0)) * 0.3, 3.0))) *'); };
+  const was = mat.onBeforeCompile; mat.onBeforeCompile = (s, r) => { was(s, r); s.uniforms.uAfter = lampDark; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAfter;').replace('* min(dGlow, 1.1) * uBurning *', '* min(dGlow, 1.1) * uBurning * (mix(0.35, 0.6, uAfter) * (0.02 + 3.4 * pow(lumpy(vShip * vec3(0.8, 0.55, 0.8) - vec3(0.0, uTime * 1.6, 0.0)) * 0.7 + lumpy(vShip * 2.3 - vec3(0.0, uTime * 3.1, 0.0)) * 0.3, 4.0))) *').replace('vec3(0.13, 0.12, 0.11), torn * 0.75', 'vec3(0.045, 0.04, 0.036), torn * 0.6'); };
   mat.customProgramCacheKey = () => 'cargo-inner'; return mat;
 }
 export function createShip() {
@@ -128,6 +129,8 @@ export function createShip() {
   };
   const fix = ([x, y, z, r, kind]) => [x, kind === 0 || z > 46 ? y : Math.min(y, DECK + 1.5), z, r, kind];
   breakable(g, hits, { half, wide, plate: (z, y) => (y > FORM.top(z) + 0.1 || y < foot((z + HALF_LONG) / (HALF_LONG * 2)) ? 0 : FORM.side(z, y)), fix, moved: (aft) => aft.add(screw, ...radars) }); u.steel = k.skin; u.closed = DECK - 1; u.wide0 = wide; u.boxes = k.stow;
+  // The containers that reach the sea in this frame. `there(x, z, k)` gets each place, and how hard it comes down
+  const wet = new Set(), way = {}, p = new THREE.Vector3(); u.drops = (there) => { if (hits.uPast.value[0] < 0.1) return; k.stow.forEach(([x, y, z], i) => { if (wet.has(i)) return; const own = ownOf(x, y, z), w = slid(hits, x, y, z, own, way); if (!w || w.over > 5) { wet.add(i); return; } if (w.over <= 0) return; p.set(x + w.x, y + w.y, z + w.z).applyMatrix4((u.cutAt == null ? g : u.partAt(z)).matrixWorld); if (p.y < 1) { wet.add(i); if (!blown(u, x, y, z, own)) there(p.x, p.z, Math.min(1, w.fall / 22)); } }); };
   u.dispose = () => { for (const m of made) m.dispose(); lamps.userData.dispose(); u.unbend(); };
   return g;
 }

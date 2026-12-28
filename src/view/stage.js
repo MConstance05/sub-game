@@ -264,6 +264,7 @@ export class Stage {
     if (o.userData.wideAt) { if (this.camera.position.y > -12) this.shipBurns(o, q, dt); } else if (q.fv > 0 && this.camera.position.y > -12) (spots.length ? spots : [[0, 14, -30 * L, 6], [4 * B, 14, 20 * L, 6]]).forEach((h, i) => {
       const k = Math.min(1, (h[4] === 2 ? 0.4 : 0.8) * (0.4 + 0.75 * q.fv)), R = h[3] * 0.8; this.fireOn(o, `q${q.i}-${h[0]},${h[2]}`, q, k, R, new THREE.Vector3(h[0], Math.min(h[2] > 46 && h[2] < 74 ? 33 : 10.5, Math.max(8, h[1])), h[2]));
     });
+    o.userData.drops?.((x, z, k) => { fx.burst('spray', 34, x, 0.4, z, 3 + 3 * k, 0.55, 1.5, { up: 6 + 13 * k, growth: 1.1, alpha: 0.6 }); fx.foamPatch(x, z, 3 + 3 * k, 7); });
     const deep = q.y < -14, busy = q.lo ? (deep ? 1 : 0.7) : 0.15; if (q.y < -200 && q.v < 0.1 && this.floorAt?.(q.x, q.z) > q.y - 14) return;
     for (let n = dt * 90 * busy; Math.random() < n; n--) { v.set(r(24 * B), deep ? r(14) : -3 - Math.random() * 6, r(175 * L)).applyMatrix4(o.matrixWorld); fx.emit('bubble', v.x, Math.min(-0.5, v.y), v.z, r(2), 3 + Math.random() * 5, r(2), 0.5 + Math.random() * 1.6, 4 + Math.random() * 4, 0.7, 0.7); }
     if (q.lo && q.y < -4 && q.y > -70) for (let n = dt * 60; Math.random() < n; n--) { v.set(r(34 * B), 0, r(185 * L)).applyMatrix4(o.matrixWorld); fx.emit('foam', v.x, 0.3, v.z, r(3), 0, r(3), 3 + Math.random() * 6, 5 + Math.random() * 5, 1.5, 0.4); }
