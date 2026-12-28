@@ -1,8 +1,10 @@
 // Behind and a little above the helicopter you fly. The mouse turns the view, and the nose follows it
+import { doorCamera } from './doorgun.js';
 import { waveHeight } from './water.js';
 import { clamp } from '../sim/constants.js';
 
 export function flyCamera(stage, dt, q) {
+  if (stage.door && q.ak === 1) { doorCamera(stage, dt, q, stage.door); return; }
   const v = stage.view, cam = stage.camera, cp = Math.cos(v.pitch), x = Math.sin(v.yaw) * cp, y = Math.sin(v.pitch), z = -Math.cos(v.yaw) * cp, fov = 58 - 34 * v.zoom; let d = v.dist * 0.24 * (1 - 0.35 * v.zoom);
   const lift = 3 + d * 0.16; for (let k = 0; k < 10 && q.y + lift - y * d < stage.terrain.heightAt(q.x - x * d, q.z - z * d) + 3; k++) d *= 0.85; // rather closer than through a hillside
   if (Math.abs(fov - cam.fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 12); cam.updateProjectionMatrix(); }
