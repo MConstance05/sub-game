@@ -2,6 +2,7 @@
 // While the ship fights they get under cover, and whoever is near a hole or a fire is gone. How they look: peoplefigure.js, how they move: crewmoves.js
 import { createPeople, outfit } from './peoplefigure.js';
 import { wrapAngle, clamp } from '../sim/constants.js';
+import { FORM } from './cargohull.js';
 
 const NAVY = 0x18202f, PI = Math.PI, SEEN = 700;
 const STEEL = [[-76, 11.3], [-72, 10.72], [-70, 10.46], [-68, 10.21], [-66, 9.96], [-64, 9.72], [-60, 9.28], [-56, 8.89], [-52, 8.53], [-48, 8.22], [-44, 7.95], [-40, 7.72], [-36, 7.53], [-32, 7.38], [-28, 7.28], [-24, 7.22], [-20, 7.2], [80, 7.2]]; // the deck rises towards the bow
@@ -20,8 +21,19 @@ export const FOLK = [
   { wear: deckhand, holds: 'toolbag', carries: true, round: [[-6.7, 16.2, 0, 'squat', 13], [-6.4, 25], [-6.4, 34.2], [-7.6, 35.5], [-8.85, 37], [-8.85, 48.6, -PI / 2, 'ease', 11], [-8.85, 37], [-7.6, 35.5], [-6.4, 34.2], [-6.4, 25]], cover: [[-6.5, 25]] },
   { wear: deckhand, round: [[3.2, 71, -1.2, 'sweep', 15], [1.6, 71.6, -1.4, 'sweep', 14], [0, 71.4, -1.7, 'sweep', 15], [1.6, 70.4, 1.4, 'idle', 6], [3, 70.4, 0.6, 'hips', 8]], sweeps: true, cover: [[4.5, 57.2]] },
 ];
-export function newFolk(random = Math.random) {
-  return FOLK.map((f, n) => { const k = Math.floor(random() * f.round.length), [x, z, h = 0] = f.round[k]; return { ...f, n, wear: outfit(f.wear, n + 3), at: k, left: random() * 12, x, z, h, v: 0, y: 0, act: 'idle', size: 0.95 + random() * 0.09, hid: 0, look: [0, 0] }; });
+// On the container ship, in overalls: at the windlass, talking at the bow, at the paint, sweeping the stern, on the way along the house, and a mate on lookout beside the bridge. `up`: how high somebody stands who is not on the main deck
+const overall = { shirt: 0xc8480f, legs: 0xb8420e, on: 'hard', hat: 0xe9e9e4, gloves: 0x6e5a38 };
+export const CARGOFOLK = [
+  { wear: overall, round: [[-2.45, -83.2, 0, 'wheel', 15], [-2.45, -83.1, 0, 'hips', 9], [-1.6, -83.0, 0.8, 'talk', 8]], cover: [[-1.6, -83.0]] },
+  { wear: { ...overall, hat: 0x1d4c9c }, round: [[0.6, -86.8, -PI / 2, 'point', 7], [0.6, -86.8, -PI / 2, 'talk', 11], [0.8, -88.6, 0.3, 'fix', 14], [0.6, -86.8, PI, 'idle', 8]], cover: [[0.4, -83.2]] },
+  { wear: overall, round: [[-13.12, 52.6, PI / 2, 'paint', 26], [-13.12, 53.8, PI / 2, 'paint', 24], [-13.2, 53.2, -PI / 2, 'hips', 7]], cover: [[-13.1, 56.8]] },
+  { wear: { ...overall, hat: 0xd9b01c }, holds: 'toolbag', carries: true, round: [[13.1, 50.2, 0, 'ease', 12], [13.1, 60.6, PI, 'hips', 9]], cover: [[13.1, 57.2]] },
+  { wear: { ...overall, hat: 0xd9b01c }, round: [[-1.9, 90.9, 1.2, 'sweep', 15], [0, 91.0, 1.4, 'sweep', 14], [1.8, 90.8, 1.7, 'sweep', 15], [0.4, 90.7, PI, 'idle', 7]], cover: [[0, 90.6]] },
+  { wear: { shirt: 0xd6d6d0, legs: NAVY, on: 'cap', hat: 0xd6d6d0, gloves: null }, round: [[11.1, 60.7, PI / 2, 'binos', 30], [11.0, 60.6, PI / 2 + 0.5, 'idle', 9]], stays: true, up: 30.41 },
+];
+const PLANS = { navy: { folk: FOLK, deck: steelAt }, cargo: { folk: CARGOFOLK, deck: FORM.deck } };
+export function newFolk(random = Math.random, folk = FOLK) {
+  return folk.map((f, n) => { const k = Math.floor(random() * f.round.length), [x, z, h = 0] = f.round[k]; return { ...f, n, wear: outfit(f.wear, n + 3), at: k, left: random() * 12, x, z, h, v: 0, y: 0, act: 'idle', size: 0.95 + random() * 0.09, hid: 0, look: [0, 0] }; });
 }
 // fight: the ship is firing or aimed at. heli: null, or how near a helicopter is that comes in or stands on the pad
 export function folkStep(T, { fight = false, heli = null, pad = false }, dt) {
@@ -34,14 +46,14 @@ export function folkStep(T, { fight = false, heli = null, pad = false }, dt) {
     else if (hide) { if (!last) p.hid++; else act = 'squat'; } else if (p.hid) p.hid--; else if (!last) p.at = (p.at + 1) % p.round.length;
     else { p.busy = true; act = to[3]; face = to[2]; p.left -= dt; if (p.pad && heli !== null) { act = heli < 25 ? 'stop' : 'come'; face = PI; } else if (p.left <= 0) { p.at = (p.at + 1) % p.round.length; p.left = p.round[p.at][4] ?? 0; } }
     p.v += (v - p.v) * Math.min(1, dt * 6); if (face !== null) p.h = wrapAngle(p.h + clamp(wrapAngle(face - p.h), -4.5 * dt, 4.5 * dt)); if (p.v < 0.15 && face !== null && Math.abs(wrapAngle(face - p.h)) > 0.5) act = 'idle';
-    p.act = p.v > 2.5 ? 'run' : p.v > 0.3 ? (p.carries && !hide ? 'bag' : 'walk') : act ?? 'idle'; p.y = p.stays ? 16.31 : steelAt(p.z);
+    p.act = p.v > 2.5 ? 'run' : p.v > 0.3 ? (p.carries && !hide ? 'bag' : 'walk') : act ?? 'idle'; p.y = p.up ?? (p.stays ? 16.31 : (T.deck ?? steelAt)(p.z));
   }
 }
-// Once a frame for each destroyer that is drawn. o: the ship, q: what the host says of it
-export function shipCrew(stage, o, q, dt, far) {
+// Once a frame for each destroyer or container ship that is drawn. o: the ship, q: what the host says of it
+export function shipCrew(stage, o, q, dt, far, plan = 'navy') {
   const u = o.userData, away = far > SEEN || q.lo || q.br !== undefined || Math.abs(q.r ?? 0) > 0.14 || stage.camera.position.y < 0; if (away) { if (u.crew) u.crew.g.visible = false; return; }
-  if (!u.crew) { const list = newFolk(), g = createPeople(list.length); if (!g) return; o.add(g); u.crew = { list, g }; const was = u.dispose; u.dispose = () => { g.userData.dispose(); was?.(); }; for (const n of ['launch', 'fire', 'firing', 'rockets', 'tubes']) { const f = u[n]; if (f) u[n] = (...a) => { u.crew.hot = 8; return f(...a); }; } } // whatever it fires sends them to cover
+  if (!u.crew) { const list = newFolk(Math.random, PLANS[plan].folk), g = createPeople(list.length); if (!g) return; o.add(g); u.crew = { list, g, deck: PLANS[plan].deck }; const was = u.dispose; u.dispose = () => { g.userData.dispose(); was?.(); }; for (const n of ['launch', 'fire', 'firing', 'rockets', 'tubes']) { const f = u[n]; if (f) u[n] = (...a) => { u.crew.hot = 8; return f(...a); }; } } // whatever it fires sends them to cover
   const T = u.crew; T.g.visible = true; let heli = null; for (const a of stage.aloft ?? []) if (a.ak !== 2 && a.y < 90) { const d = Math.hypot(a.x - q.x, a.z - q.z); if (d < 260) heli = Math.min(heli ?? 999, d); }
   const mark = (q.ht?.length ?? 0) + ',' + (q.bh?.length ?? 0) + ',' + (q.fs?.length ?? 0); if (mark !== T.mark) { T.mark = mark; for (const p of T.list) p.off ||= [...(q.ht ?? []).map((h) => [h[0], h[2], h[3] + 5]), ...(q.fs ?? []).map((f) => [f[0], f[2], 5])].some(([x, z, r]) => Math.hypot(p.x - x, p.z - z) < r); }
-  folkStep(T, { fight: !!q.gy || (T.hot = Math.max(0, (T.hot ?? 0) - dt)) > 0, heli: q.hd ? null : heli, pad: !!q.hd }, Math.min(dt, 0.1)); T.g.userData.show(T.list, dt, stage.camera);
+  folkStep(T, { fight: !!q.gy || (plan === 'cargo' && !!q.ht?.length) || (T.hot = Math.max(0, (T.hot ?? 0) - dt)) > 0, heli: q.hd ? null : heli, pad: !!q.hd }, Math.min(dt, 0.1)); T.g.userData.show(T.list, dt, stage.camera);
 }

@@ -33,13 +33,14 @@ The standard is the same for all three; only the amount of checking changes. Lea
 | Holes, wrecks, breaking up, sinking | [damage.md](references/damage.md) |
 | Icons, HUD, map, menus | [interface.md](references/interface.md) |
 | Cost, detail levels, loading | [performance.md](references/performance.md) |
+| Any model: pictures, comparing, photographs, inspection | [viewer.md](references/viewer.md) |
 | Views to check, bug list, the camera tool | [qa.md](references/qa.md) |
 | What the owner liked and disliked, and why | [lessons.md](references/lessons.md) |
 | The best assets to measure against, notes on references | [benchmarks.md](references/benchmarks.md) |
 
 ## 3. Before building
 
-1. **Photograph what is there now** with `scripts/look.mjs` (see `qa.md`) and keep the folder: it is the "before", from cameras you can repeat.
+1. **Photograph what is there now.** A model: `node …/scripts/look.mjs --model <id>` takes every view that belongs to its kind, in the model viewer. An effect, or anything in its surroundings: the same tool without `--model`. The version before stays available later through `--before origin/main`, so nothing has to be kept by hand ([viewer.md](references/viewer.md)).
 2. **References.** the owner's pictures are the main target for the whole job, not a one-time look. Open each one, and write a checklist of what it shows, part by part: silhouette, proportions, construction, equipment and where it sits, materials, colour, light, wear, movement. Say for each picture whether to match the design, the graphical quality, or both. For real subjects without enough pictures, look up photos from several sides, rear and underside included; check `benchmarks.md` first, in case it is already noted. Never say you looked at a picture you could not open.
 3. **Pick the benchmark**: the best comparable asset in the game. The new thing must stand next to it without looking simpler.
 4. **Ask the owner only** when directions differ a lot, references conflict, looks cost real speed, or balance is affected. Ask once, recommend one, and go on with the rest meanwhile. Fix obvious faults without asking.
@@ -54,6 +55,8 @@ A pass means: take pictures, **open them and look**, write down specific faults,
 
 For each picture ask: *What would the owner circle in this one?* If the answer is "nothing", look at the part that got the least work, at twice the zoom.
 
+**The loop for a model**, without asking anyone in between: pictures of the original, references, change, `--model <id> --before origin/main --photo …`, open the sheet and then the single pictures, write the faults down, change again. Stop when a whole pass over the sheet finds nothing left to circle, not when a number of rounds is reached. Then look at it in the game.
+
 Anything that moves is judged from a strip of frames or a clip, never from one still.
 
 **Independent review (large jobs):** start the `visual-reviewer` agent with the reference paths, the before and after folders, and what was asked for. Do not tell it what you think of the result. Fix what it finds, or say why not, then check those points again.
@@ -62,7 +65,8 @@ Anything that moves is judged from a strip of frames or a clip, never from one s
 
 Every visual task, of any size:
 
-1. The result was looked at **in the game**, not only as a bare model.
+1. The result was looked at **in the game**, not only as a bare model. The viewer shows how a thing is made; whether it works at game distance, in the sea and in a fight shows only there.
+   For a model, also: its whole `--model <id>` review set was opened, compared with the version before and with the references, and `--shots tech` showed no turned faces, stretched UVs or broken normals.
 2. It was looked at from the angle the owner will see it, and from its worst angle.
 3. The bug list in `qa.md` was gone through for the parts that changed.
 4. Nothing floats, clips, gapes, flickers or stops at a hard edge.
@@ -75,7 +79,7 @@ If something could not be checked, say so plainly. Never call a thing visually c
 
 ## 6. Showing it
 
-Few words: what changed, a before and after picture from the same camera (a clip if it moves), what it costs, and what was not checked. The owner's reference pictures and screenshots of other works never go into this public repository, nor do anyone's personal details.
+Few words: what changed, a before and after picture from the same camera (`--before` makes the sheet; `--film` a clip if it moves), what it costs, and what was not checked. The owner's reference pictures and screenshots of other works never go into this public repository, nor do anyone's personal details.
 
 ## 7. Learn from the answer
 
@@ -89,4 +93,4 @@ Keep `lessons.md` under about 120 lines by merging lines, not by letting it grow
 
 ## Handing work to others
 
-An agent that starts with fresh context does not know any of this. In every brief for visual work, include: "Use the visual-design-and-quality skill (`.claude/skills/visual-design-and-quality/SKILL.md`) and meet its section 5", the reference paths, the benchmark, and which guide applies. Give one owner to each shared shader or view file. After merging parallel work, look at the results together in one scene.
+An agent that starts with fresh context does not know any of this. In every brief for visual work, include: "Use the visual-design-and-quality skill (`.claude/skills/visual-design-and-quality/SKILL.md`) and meet its section 5", the reference paths, the benchmark, which guide applies, and for models `references/viewer.md`. Give one owner to each shared shader or view file. After merging parallel work, look at the results together in one scene.
