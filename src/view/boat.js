@@ -129,7 +129,7 @@ export function createSubmarine() {
 
   // Hits: [distance along the hull, angle, size]. The hull shader cuts the holes, plates go round them
   let known = 0, plates = [];
-  const u = g.userData;
+  const u = g.userData; u.water = damage;
   u.scars = (hits = []) => {
     if (hits.length === known && hits.at(-1)?.[0] === u.newest) return;
     known = hits.length; u.newest = hits.at(-1)?.[0];
@@ -199,7 +199,7 @@ export function createSubmarine() {
     const e = 1 - Math.exp(-dt * 5); helm += (rudder - helm) * e; dive += (climb - dive) * e; // the planes take a moment to turn
     turn('rotor', (spin -= dt * speed * 0.55));
     turn('flap0', helm * 0.5); turn('flap180', -helm * 0.5); turn('flap90', -dive * 0.4); turn('flap-90', dive * 0.4); turn('sailplane-1', dive * 0.35); turn('sailplane1', -dive * 0.35);
-    part.masts.position.y += ((depth < 17 ? 0 : LOWERED) - part.masts.position.y) * Math.min(1, dt * 0.9);
+    part.masts.position.y += ((depth < 17 ? 0 : LOWERED) - part.masts.position.y) * Math.min(1, dt * 0.9); u.mastsUp = 1 - part.masts.position.y / LOWERED;
   };
   return g;
 }

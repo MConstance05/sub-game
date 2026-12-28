@@ -1,0 +1,13 @@
+// The shader side of wetness.js. A file of its own, because the paint needs it before anything else is there
+import * as THREE from 'three';
+
+export const W = 64, ROUND = 24, UP = 8, H = ROUND + UP; // columns along the hull; rows round it (the middle one is the top) and up the sail, port in the first half and starboard in the second
+export const SAIL = { fore: -22.6, aft: -9.6, foot: 6, top: 12.6, half: (z) => 1.52 * Math.sqrt(Math.max(0, Math.min(1, (z + 23.4) / 3))) * Math.min(1, Math.max(0, (-9.4 - z) / 10)) ** 0.75 }; // along z, and half its width there
+
+const dry = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); dry.needsUpdate = true;
+export const wetUniforms = () => ({ uWetMap: { value: dry }, uWetOn: { value: 0 } });
+export const WET_GLSL = /* glsl */ `uniform sampler2D uWetMap; uniform float uWetOn;
+  vec4 wetAt(vec3 h) { // damp, running, how hard
+    vec2 at = h.y > 6.04 && h.z > -23.6 && h.z < -9.0 ? vec2((h.x > 0.0 ? ${W / 2}.5 : 0.5) + clamp((h.z - ${SAIL.fore.toFixed(1)}) / ${(SAIL.aft - SAIL.fore).toFixed(1)}, 0.0, 1.0) * ${W / 2 - 1}.0, ${ROUND}.5 + clamp((h.y - 6.0) / 6.6, 0.0, 1.0) * ${UP - 1}.0)
+      : vec2((h.z + 56.0) / 112.0 * ${W}.0, 0.5 + (atan(h.x, h.y) / 6.2831853 + 0.5) * ${ROUND - 1}.0);
+    return textureLod(uWetMap, at / vec2(${W}.0, ${H}.0), 0.0); }`;
