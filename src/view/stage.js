@@ -247,11 +247,11 @@ export class Stage {
     if (!q.k) { if (far < (q.pl ? 2600 : p.y < 0 ? 800 : 1500)) this.drawWhales(q, seen, dt); return; }
     if (p.y < 0 && far > 900) return; // lost in the murk
     const big = !!q.cl, war = !big && q.w && warshipReady(), o = this.place('q' + q.i, big ? createCarrier : war ? createWarship : createShip, q, seen), sway = clamp(1 + q.y / 12, 0, 1), L = big ? 1.75 : war ? 0.78 : 1, B = big ? 1.75 : war ? 0.68 : 1;
-    if (war || big) { o.userData.animate(dt, q, far, p); if (q.tn || q.bh || q.ht || q.pt) { o.updateMatrixWorld(); o.userData.wreck(q, (id, body, mid) => this.shipDebris().tear(o, id, body, mid, q)); } else o.userData.wreck(q); } else o.userData.animate(dt, clamp(q.v / 5, 0, 1)); o.userData.damage(q); o.userData.now = q; o.userData.long = L; o.userData.wide = B; o.userData.war = !!q.w;
+    if (war || big) { o.userData.animate(dt, q, far, p); if (q.tn || q.bh || q.ht || q.pt) { o.updateMatrixWorld(); o.userData.wreck(q, (id, body, mid) => this.shipDebris().tear(o, id, body, mid, q)); } else o.userData.wreck(q); } else o.userData.animate(dt, clamp(q.v / 5, 0, 1), q, Math.hypot(far, p.y - q.y)); o.userData.damage(q); o.userData.now = q; o.userData.long = L; o.userData.wide = B; o.userData.war = !!q.w;
     { const s = rideSea(o.userData.sea ??= {}, q.x, q.z, q.h, dt, this.time), k = big ? sway * 0.35 : sway; o.position.x += s.dx * k; o.position.y += s.y * k; o.position.z += s.dz * k; o.rotation.x += s.p * k; o.rotation.z -= s.r * k; } // it rides the sea with all its weight
     if (p.y > 0 && q.y > (big ? -60 : -30)) { const hull = big ? o.userData.hull : war ? DESTROYER : CARGO; wantMirror(o, hull.long / 2, hull.half(hull.long / 2), (big ? 66 : war ? 44 : 34) + q.y); }
     if (far > (big ? 4500 : 2800)) return;
-    if (war) shipCrew(this, o, q, dt, far); if (q.ht || q.lo || q.fs || q.pt) this.shipSuffers(o, q, dt);
+    if (!big) shipCrew(this, o, q, dt, far, war ? 'navy' : 'cargo'); if (q.ht || q.lo || q.fs || q.pt) this.shipSuffers(o, q, dt);
     if (far > (big ? 3600 : 1800) || q.y < (big ? -26 : -12)) return;
     if (!war && !big) o.userData.hull = CARGO; this.warWater(o, q, dt, far); if (war || big || q.v < 0.8) return;
     for (let n = 110 * dt; Math.random() < n; n--) {
@@ -262,8 +262,9 @@ export class Stage {
   shipSuffers(o, q, dt) {
     const fx = this.effects, r = (k) => (Math.random() - 0.5) * k, v = (this.tmp10 ??= new THREE.Vector3()), L = o.userData.long, B = o.userData.wide, spots = (q.ht ?? []).filter((h) => h[4] > 0).slice(-3); o.updateMatrixWorld();
     if (o.userData.wideAt) { if (this.camera.position.y > -12) this.shipBurns(o, q, dt); } else if (q.fv > 0 && this.camera.position.y > -12) (spots.length ? spots : [[0, 14, -30 * L, 6], [4 * B, 14, 20 * L, 6]]).forEach((h, i) => {
-      const k = Math.min(1, (h[4] === 2 ? 0.4 : 0.8) * (0.4 + 0.75 * q.fv)), R = h[3] * 0.8; this.fireOn(o, `q${q.i}-${h[0]},${h[2]}`, q, k, R, new THREE.Vector3(h[0], Math.min(10.5, Math.max(8, h[1])), h[2]));
+      const k = Math.min(1, (h[4] === 2 ? 0.4 : 0.8) * (0.4 + 0.75 * q.fv)), R = h[3] * 0.8; this.fireOn(o, `q${q.i}-${h[0]},${h[2]}`, q, k, R, new THREE.Vector3(h[0], Math.min(h[2] > 46 && h[2] < 74 ? 33 : 10.5, Math.max(8, h[1])), h[2]));
     });
+    o.userData.drops?.((x, z, k) => { fx.burst('spray', 130, x, 0.4, z, 4 + 4 * k, 0.32, 1.5, { up: 8 + 15 * k, growth: 1.1, alpha: 0.75, spread: 2.5 }); fx.burst('mist', 16, x, 1.5, z, 3, 2.4, 1.5, { growth: 1.8, up: 5 + 8 * k, alpha: 0.4, spread: 2.5 }); fx.foamPatch(x, z, 3 + 3 * k, 14); });
     const deep = q.y < -14, busy = q.lo ? (deep ? 1 : 0.7) : 0.15; if (q.y < -200 && q.v < 0.1 && this.floorAt?.(q.x, q.z) > q.y - 14) return;
     for (let n = dt * 90 * busy; Math.random() < n; n--) { v.set(r(24 * B), deep ? r(14) : -3 - Math.random() * 6, r(175 * L)).applyMatrix4(o.matrixWorld); fx.emit('bubble', v.x, Math.min(-0.5, v.y), v.z, r(2), 3 + Math.random() * 5, r(2), 0.5 + Math.random() * 1.6, 4 + Math.random() * 4, 0.7, 0.7); }
     if (q.lo && q.y < -4 && q.y > -70) for (let n = dt * 60; Math.random() < n; n--) { v.set(r(34 * B), 0, r(185 * L)).applyMatrix4(o.matrixWorld); fx.emit('foam', v.x, 0.3, v.z, r(3), 0, r(3), 3 + Math.random() * 6, 5 + Math.random() * 5, 1.5, 0.4); }
@@ -413,15 +414,17 @@ export class Stage {
       return s.t < 1.2;
     });
   }
-  overboard(x, z, count, spread) {
-    for (let i = 0; i < count; i++) { const o = createContainer(), a = Math.random() * 6.28, d = 20 + Math.random() * spread; this.scene.add(o); this.flotsam.push({ o, x: x + Math.sin(a) * d, z: z + Math.cos(a) * d, y: 12 + Math.random() * 10, vy: 6 * Math.random(), a: Math.random() * 6.28, b: Math.random() * 6, t: 0, life: 70 + Math.random() * 60, low: 0.4 + Math.random() * 0.9 }); }
+  // Containers adrift: thrown there by a blast, or (`below`) come loose under water, from where they float up one by one
+  overboard(x, z, count, spread, below = false) {
+    for (let i = 0; i < count; i++) { const o = createContainer(), a = Math.random() * 6.28, d = 20 + Math.random() * spread; this.scene.add(o); this.flotsam.push({ o, x: x + Math.sin(a) * d, z: z + Math.cos(a) * d, y: below ? -10 - Math.random() * 30 : 12 + Math.random() * 10, vy: 6 * Math.random(), up: below, a: Math.random() * 6.28, b: Math.random() * 6, t: 0, life: 70 + Math.random() * 60, low: 0.4 + Math.random() * 0.9 }); }
     while (this.flotsam.length > 36) this.scene.remove(this.flotsam.shift().o);
   }
   float(dt) {
     this.flotsam = this.flotsam.filter((b) => {
       b.t += dt;
-      if (b.y > 0 && !b.wet) { b.vy -= 9.8 * dt; b.y += b.vy * dt; b.o.rotation.set(b.b + b.t * 2, b.a, b.t * 1.4); if (b.y <= 0) { b.wet = true; this.effects.splash(b.x, b.z, 0.1); } }
-      else { b.wet = true; const gone = Math.max(0, b.t - b.life); b.y = waveHeight(b.x, b.z, this.time) * 0.8 - b.low - gone * 0.4; b.x += 0.3 * dt; b.o.rotation.set(Math.sin(this.time * 0.7 + b.a) * 0.12, b.a + b.t * 0.01, Math.sin(this.time * 0.9 + b.b) * 0.14 + 0.1); if (gone > 60) { this.scene.remove(b.o); return false; } }
+      if (b.up) { b.y += (2.4 + b.vy * 0.4) * dt; b.o.rotation.set(Math.sin(b.t * 0.5 + b.b) * 0.7, b.a + b.t * 0.1, Math.sin(b.t * 0.4 + b.a) * 0.6); if (b.y >= waveHeight(b.x, b.z, this.time) * 0.8 - b.low) { b.up = false; b.soft = b.t; b.was = [b.o.rotation.x, b.o.rotation.z]; this.effects.foamPatch(b.x, b.z, 4, 6); } }
+      else if (b.y > 0 && !b.wet) { b.vy -= 9.8 * dt; b.y += b.vy * dt; b.o.rotation.set(b.b + b.t * 2, b.a, b.t * 1.4); if (b.y <= 0) { b.wet = true; this.effects.splash(b.x, b.z, 0.1); } }
+      else { b.wet = true; const gone = Math.max(0, b.t - b.life); b.y = waveHeight(b.x, b.z, this.time) * 0.8 - b.low - gone * 0.4; b.x += 0.3 * dt; b.o.rotation.set(Math.sin(this.time * 0.7 + b.a) * 0.12, b.a + b.t * 0.01, Math.sin(this.time * 0.9 + b.b) * 0.14 + 0.1); if (b.was) { const k = Math.exp(-(b.t - b.soft) * 1.2); b.o.rotation.x += (b.was[0] - b.o.rotation.x) * k; b.o.rotation.z += (b.was[1] - b.o.rotation.z) * k; if (k < 0.01) b.was = null; } if (gone > 60) { this.scene.remove(b.o); return false; } }
       b.o.position.set(b.x, b.y, b.z); return true;
     });
   }

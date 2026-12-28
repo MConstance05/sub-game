@@ -2,7 +2,8 @@
 // following lines from outside to the first steel they meet, a few in each frame, and kept for as long as that steel is there. Everything is in the ship's own directions
 import * as THREE from 'three';
 import { meets } from './shipholes.js';
-import { edgeAt, lumpy, sh } from './tornplate.js';
+import { slid, ownOf } from './cargoslide.js';
+import { edgeAt, lumpy } from './tornplate.js';
 
 const MANY = 80, TRIES = 420, up = (a, b) => a + Math.random() * (b - a), v = new THREE.Vector3(), smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 let frame = -1, spent = 0;
@@ -13,16 +14,15 @@ function holed(u, p, slack) { // the shader leaves a hole here
 }
 // Where a stowed container is now, by the same sum as in the shader: shoved, crooked, sliding or gone. null: gone
 function stowed(u, [x, y, z], out) {
-  const { uHits, uKinds, uCount, uRoll, uTrim } = u.hits, own = sh(x * 0.37 + 2, y * 0.37 + 2, z * 0.37 + 2), roll = uRoll.value, trim = uTrim.value; let shove = 0; out.off.set(0, 0, 0);
+  const { uHits, uKinds, uCount } = u.hits, own = ownOf(x, y, z); let shove = 0; out.off.set(0, 0, 0);
   for (let i = 0; i < uCount.value; i++) {
     if (uKinds.value[i] < 0.5) continue; const h = uHits.value[i]; v.set(x - h.x, (y - h.y) * 0.5, (z - h.z) * 0.62); const d = v.length() / h.w; if (d < 1.25 + own * 0.75) return null; // a little more than the shader, whose sums are coarser
     const k = 1 - smooth(1.3, 3.1, d); if (own >= 0.25) shove = Math.max(shove, k); v.y += 0.8; out.off.addScaledVector(v.normalize(), k * (0.4 + own));
   }
-  const lean = Math.max(Math.abs(roll) * 1.5, Math.abs(trim)), slip = Math.max(0, lean - (0.16 + own * 0.42 - (y - 9) * 0.012)) / 0.09; if (slip > 1.2) return null;
-  out.off.x += Math.sign(roll + 0.0001) * slip * 16; out.off.y -= slip * slip * 7; if (Math.abs(trim) >= 0.2) out.off.z -= Math.sign(trim) * slip * 3;
+  if (!slid(u.hits, x, y, z, own, way) || way.over > 0) return null; out.off.x += way.x; // nothing burns on one that falls
   if (u.cutAt != null && Math.abs(z - u.cutAt) < 8 + own * 12) return null; out.a = (own - 0.5) * shove * 1.3; out.b = (((own * 7) % 1) - 0.5) * shove * 0.9; return out;
 }
-const box = { off: new THREE.Vector3(), a: 0, b: 0 };
+const box = { off: new THREE.Vector3(), a: 0, b: 0 }, way = {};
 function onBox(u, h, p) { // a place on one, wherever that has got to
   if (!stowed(u, h.box, box)) return false; const [x, y, z] = h.at, c = Math.cos(box.a), s = Math.sin(box.a), X = c * x + s * z, Z = c * z - s * x, C = Math.cos(box.b), S = Math.sin(box.b); // GLSL has its matrices by columns, and so has this
   p.set(h.box[0] + C * X + S * y + box.off.x, h.box[1] + C * y - S * X + box.off.y, h.box[2] + Z + box.off.z); return true;

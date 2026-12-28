@@ -4,13 +4,14 @@ import { clamp, wrapAngle } from '../sim/constants.js';
 
 const { sin, cos, min, max, hypot, atan2, abs, exp, PI } = Math;
 // len: metres, many: how many together, cruise and burst: m/s, space: how far apart, in lengths, stride: how far one beat of the tail takes it, in lengths,
-// shy: metres from a hull at which it turns away, turn: how fast it can turn, often: out of 100 that come by, far: metres off at which it appears
+// shy: metres from a hull at which it turns away, turn: how fast it can turn, often: out of 100 that come by, far: metres off at which it appears,
+// lean: how far it leans into a turn, heavy: how slowly its body follows
 export const KINDS = {
   mackerel: { len: [0.62, 0.8], many: [70, 170], cruise: 2.6, burst: 9, space: 1.25, stride: 0.95, shy: 11, turn: 3.2, often: 33, far: 150 },
   jack: { len: [0.95, 1.3], many: [14, 42], cruise: 2.4, burst: 9, space: 1.35, stride: 0.95, shy: 12, turn: 2.4, often: 31, far: 160 },
   tuna: { len: [2.1, 2.9], many: [2, 7], cruise: 4.2, burst: 13, space: 1.9, stride: 1.05, shy: 15, turn: 1.3, often: 25, far: 200 },
   swordfish: { len: [4.2, 4.8], many: [1, 1], cruise: 3.6, burst: 15, space: 2, stride: 1, shy: 17, turn: 1, often: 8, far: 220 },
-  shark: { len: [5.4, 6.2], many: [1, 1], cruise: 2.2, burst: 8, space: 2, stride: 0.75, shy: 9, turn: 0.55, often: 4, far: 230 },
+  shark: { len: [5.4, 6.2], many: [1, 1], cruise: 2.2, burst: 8, space: 2, stride: 0.75, shy: 9, turn: 0.5, often: 4, far: 230, lean: 1.05, heavy: 2.4 },
 };
 export const PAUSE = [60, 190], FIRST = [15, 60], MOST = 2, DEEPEST = 170; // seconds from when one has gone until the next comes by, how many at a time, and the depth in metres below which it is too dark for them
 
@@ -81,8 +82,8 @@ export function moveSchool(s, dt, world) {
     const old = s.yaw[i], turning = K.turn * (1 + 1.6 * scare), aim = wrapAngle(atan2(ux, -uz) - old), by = clamp(aim, -turning * dt, turning * dt), yaw = wrapAngle(old + by), rise = clamp(atan2(uy, flat), -0.75, 0.75), pw = s.pitch[i], pitch = pw + clamp(rise - pw, -turning * 0.6 * dt, turning * 0.6 * dt);
     vx[i] = sin(yaw) * cos(pitch) * go; vy[i] = sin(pitch) * go; vz[i] = -cos(yaw) * cos(pitch) * go; px[i] += vx[i] * dt; py[i] += vy[i] * dt; pz[i] += vz[i] * dt; s.yaw[i] = yaw; s.pitch[i] = pitch;
     // What its body does with that
-    const soft = 1 - exp(-dt * 7), w = by / dt, push = clamp((go - was) / dt / K.cruise, -0.4, 1.5), L = s.len[i], rest = 0.5 + 0.5 * sin(s.age * (0.9 + s.seed[i]) * 1.5 + s.seed[i] * 40), drive = clamp(0.3 + 0.55 * rest + push * 0.5 + abs(w) * 0.15 + scare * 0.55, 0.22, 1.6);
-    s.bend[i] += (clamp((w * L) / max(go, 1) , -1, 1) - s.bend[i]) * soft; s.lift[i] += (clamp((((pitch - pw) / dt) * L) / max(go, 1), -0.5, 0.5) - s.lift[i]) * soft; s.roll[i] += (clamp(w * 0.42, -0.95, 0.95) + 0.05 * sin(s.age * 0.8 + s.seed[i] * 50) - s.roll[i]) * (1 - exp(-dt * 4)); s.amp[i] += (drive - s.amp[i]) * (1 - exp(-dt * 4)); s.beat[i] = (s.beat[i] + ((dt * 6.283 * go) / (K.stride * L)) * (0.55 + 0.45 * min(1, s.amp[i]))) % 6283.185;
+    const slow = K.heavy ?? 1, soft = 1 - exp((-dt * 7) / slow), w = by / dt, push = clamp((go - was) / dt / K.cruise, -0.4, 1.5), L = s.len[i], rest = 0.5 + 0.5 * sin(s.age * (0.9 + s.seed[i]) * 1.5 + s.seed[i] * 40), drive = clamp(0.3 + 0.55 * rest + push * 0.5 + abs(w) * 0.15 + scare * 0.55, 0.22, 1.6);
+    s.bend[i] += (clamp((w * L) / max(go, 1) , -1, 1) - s.bend[i]) * soft; s.lift[i] += (clamp((((pitch - pw) / dt) * L) / max(go, 1), -0.5, 0.5) - s.lift[i]) * soft; s.roll[i] += (clamp(w * (K.lean ?? 0.42), -0.95, 0.95) + 0.05 * sin(s.age * 0.8 + s.seed[i] * 50) - s.roll[i]) * (1 - exp((-dt * 4) / slow)); s.amp[i] += (drive - s.amp[i]) * (1 - exp((-dt * 4) / slow)); s.beat[i] = (s.beat[i] + ((dt * 6.283 * go) / (K.stride * L)) * (0.55 + 0.45 * min(1, s.amp[i]))) % 6283.185;
     s.flare[i] += (clamp(-push * 0.7 + abs(w) * 0.35 + 0.12 * sin(s.age * 1.1 + s.seed[i] * 30) - scare * 0.5, -0.5, 0.9) - s.flare[i]) * (1 - exp(-dt * 5));
   }
 }
