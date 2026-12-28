@@ -33,17 +33,19 @@ function man() {
   }
   return mergeGeometries(l);
 }
-// uses: aLimb (which limb: 0 body, 1 and 2 legs, 3 and 4 arms; and whether below knee or elbow), iMove (step, how fast it goes, crouched, right arm raised)
+// uses: aLimb (which limb: 0 body, 1 and 2 legs, 3 and 4 arms; and whether below knee or elbow), iMove (step, how fast it goes, or -1 for one who sits and steers, crouched, right arm raised)
 const BEND = `
   vec2 bend(float limb, float low, vec4 m, out float at, out float joint) { // angles at hip or shoulder, and at knee or elbow
     float s = (limb < 1.5 || (limb > 2.5 && limb < 3.5)) ? 1.0 : -1.0, w = sin(m.x) * s, g = m.y; at = ${HIP}; joint = ${KNEE};
     if (limb < 0.5) return vec2(0.0);
+    if (g < 0.0) return limb < 2.5 ? vec2(1.5, -1.2) : vec2(0.8, 0.55);
     if (limb < 2.5) { float a = w * (0.28 + 0.3 * g) * min(g * 2.0, 1.0), k = -max(0.0, cos(m.x) * s) * (0.35 + 0.65 * g) * min(g * 2.0, 1.0); vec2 c = s > 0.0 ? vec2(1.45, -1.5) : vec2(-0.08, -1.5); return mix(vec2(a, k), c, m.z); }
     at = ${SHOULDER}; joint = ${ELBOW}; float a = -w * (0.25 + 0.3 * g) * min(g * 2.0, 1.0), e = 0.18 + 0.75 * max(0.0, g - 0.3); vec2 c = vec2(mix(a, 0.75, m.z), mix(e, 0.7, m.z));
     return s < 0.0 ? mix(c, vec2(m.w, 0.22 + 0.25 * m.z), min(m.w * 1.4, 1.0)) : c;
   }
   void turnX(inout vec3 p, float a, float y) { float c = cos(a), s = sin(a); p.y -= y; p = vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c); p.y += y; }
 `;
+const SEAT = [-0.02, 0.2]; // where one sits in a tug or cart: how much higher than standing, and how far behind its middle
 let kit = null;
 function build() {
   const geo = man(), mat = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })), was = mat.onBeforeCompile, key = mat.customProgramCacheKey?.bind(mat);
@@ -60,12 +62,13 @@ function build() {
 }
 const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), one = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), dye = new THREE.Color();
 
-// `count` people, to hang on a ship. show(list) puts them where they are
+// `count` people, to hang on a ship. show(list, seats) puts them where they are: those of `list` on the deck, and one on each of the seats that is taken. A seat is { x, z, h, taken }
 export function createPeople(count) {
   const k = kit ?? build(), g = new THREE.Group(), geo = new THREE.InstancedBufferGeometry(); geo.index = k.geo.index; for (const [n, a] of Object.entries(k.geo.attributes)) geo.setAttribute(n, a);
   const move = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4), color = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3); move.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('iMove', move); geo.setAttribute('iDye', color); geo.instanceCount = count;
   const men = new THREE.InstancedMesh(geo, k.mat, count), dots = new THREE.InstancedMesh(k.spot, k.dark, count); men.frustumCulled = dots.frustumCulled = false; dots.renderOrder = 0.5; g.add(men, dots); let dressed = false;
-  g.userData.show = (list) => {
+  g.userData.show = (list, seats = []) => {
+    seats.forEach((p, n) => { const i = list.length + n; m4.compose(v3.set(p.x - Math.sin(p.h) * SEAT[1], DECK + SEAT[0], p.z + Math.cos(p.h) * SEAT[1]), q4.setFromAxisAngle(UP, -p.h), one.setScalar(p.taken ? 1 : 0)); men.setMatrixAt(i, m4); m4.makeScale(0, 0, 0); dots.setMatrixAt(i, m4); move.setXYZW(i, 0, -1, 0, 0); if (!dressed) { dye.setHex(JERSEY[n % 3 ? 'blue' : 'yellow']); color.setXYZ(i, dye.r, dye.g, dye.b); } });
     list.forEach((p, i) => { m4.compose(v3.set(p.x, DECK + 0.02, p.z), q4.setFromAxisAngle(UP, -p.h), one.setScalar(p.size)); men.setMatrixAt(i, m4); m4.compose(v3.set(p.x, DECK + 0.045, p.z), q4, one.setScalar(1)); dots.setMatrixAt(i, m4); move.setXYZW(i, p.phase, p.gait, p.kneel, p.arm); if (!dressed) { dye.setHex(JERSEY[p.color]); color.setXYZ(i, dye.r, dye.g, dye.b); } });
     if (!dressed) color.needsUpdate = dressed = true; move.needsUpdate = men.instanceMatrix.needsUpdate = dots.instanceMatrix.needsUpdate = true;
   };

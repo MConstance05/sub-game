@@ -16,7 +16,7 @@ export function comers(S, list, ships, dt) {
 export function watchSkies(stage, state, list, dt) {
   const S = (stage.guard ??= { seen: new Map() }), ships = (state?.tr ?? []).filter((q) => (q.cvn || q.w) && !q.lo && q.br === undefined); if (!ships.length) { S.seen.clear(); return; }
   comers(S, list, ships, dt).forEach((due, n) => {
-    const q = ships[n], u = stage.objects.get('q' + q.i)?.userData; if (!u) return; if (!due.length) { if (u.alert && (u.alert -= dt) <= 0) { u.alert = 0; for (const p of Object.values(u.part ?? {})) if (p.userData.want !== undefined) p.userData.want = 0; } return; } u.alert = 3;
+    const q = ships[n], u = stage.objects.get('q' + q.i)?.userData; if (!u) return; if (!due.length) { if (u.alert && (u.alert -= dt) <= 0) { u.alert = 0; for (const p of Object.values(u.part ?? {})) if (p.userData.want !== undefined) p.userData.want = p.userData.up = 0; } return; } u.alert = 3;
     if (q.cvn) HAND.forEach((name, k) => { // each takes the nearest it can reach, and no two launchers the same one while there are more
       const own = due.filter((e) => { if (!LOOKS[name]) return true; const b = bearingTo(q.x, q.z, e.x, e.z) - q.h, d = Math.hypot(e.x - q.x, e.z - q.z), [x, z] = AT[name]; return Math.abs(wrapAngle(Math.atan2(Math.sin(b) * d - x, Math.cos(b) * d + z) - LOOKS[name])) < CARRIER.ciws.arc; }), e = own[k % Math.max(1, Math.min(2, own.length))]; if (e && u.part[name]?.visible) u.aim(name, v.set(e.x, e.y, e.z));
     });
