@@ -3,7 +3,7 @@
 // light that falls on it from six sides (assets/smoke-a.webp and smoke-b.webp), so that the sun, the sky and the fire below light it rightly from anywhere.
 // Flames and smoke are sorted together and drawn in one go.
 //   blaze.burn(key, how)   every frame for as long as something burns
-//   blaze.lick(how)        one tongue of flame
+//   blaze.lick(how)        one tongue of flame, or a jet of it with dir
 //   blaze.puff(how)        one puff of smoke
 import * as THREE from 'three';
 import { shared, SEEN } from './water.js';
@@ -22,7 +22,7 @@ const vertexShader = /* glsl */ `
     vec3 at = aAt.xyz; vec4 mv = viewMatrix * vec4(at, 1.0); vHow = aHow; vMore = aMore; vD = max(1.0, -mv.z); vFire = step(9.0, aHow.y); vM = uUnder > 0.5 ? seen(at) : 1.0; float size = aAt.w;
     vec3 sun = normalize((viewMatrix * vec4(uSun, 0.0)).xyz), sky = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz; vec2 q = position.xy;
     if (vFire < 0.5) {
-      float c = cos(aHow.x), s = sin(aHow.x); mv.xy += mat2(c, s, -s, c) * q * size; mat2 back = mat2(c, -s, s, c); vSun = vec3(back * sun.xy, sun.z); vUp = vec3(back * sky.xy, sky.z); vUv = q * 0.5 + 0.5; mv.z += min(size * 0.55, vD * 0.4); vHow.w *= smoothstep(0.25, 1.6, vD / size); // nearer than it is, so that a deck does not cut it, and gone before the lens is inside it
+      float c = cos(aHow.x), s = sin(aHow.x); mv.xy += mat2(c, s, -s, c) * q * size; mat2 back = mat2(c, -s, s, c); vSun = vec3(back * sun.xy, sun.z); vUp = vec3(back * sky.xy, sky.z); vUv = q * 0.5 + 0.5; mv.z += min(size * 0.55, vD * 0.4); vHow.w *= smoothstep(0.6, 2.3, vD / size); // nearer than it is, so that a deck does not cut it, and gone before the lens is inside it
     } else { // it stands on its foot, and leans over. From straight above one sees it as a lump, never as a line
       vec3 a = (viewMatrix * vec4(aLean.xyz, 0.0)).xyz; float flat_ = length(a.xy); vec2 along = normalize(a.xy + vec2(0.0, 0.25 * (1.0 - flat_))) * mix(0.55, 1.0, flat_), side = normalize(vec2(along.y, -along.x)); float k = position.y * 0.5 + 0.5;
       mv.xy += side * position.x * size * aLean.w + along * (k * 2.0 - 0.10) * size; mv.z += a.z * k * size + min(1.4 + size * 0.25, vD * 0.3); vUv = vec2(position.x * (fract(aMore.w * 7.0) > 0.5 ? 0.5 : -0.5) + 0.5, k); vSun = vUp = vec3(0.0); vHow.w *= smoothstep(0.4, 1.8, vD / size);
@@ -38,7 +38,7 @@ const fragmentShader = /* glsl */ `
     if (vFire > 0.5) {
       vec2 u = vUv; float n = texture2D(uNoise, vec2(u.x * 0.35 + vMore.w * 5.0, u.y * 0.5 - uTime * 0.55 + vMore.w)).r - 0.5; u.x += n * 0.22 * u.y; u.y += n * 0.08 * u.y;
       vec2 dx = dFdx(vUv) / vec2(16.0, 8.0), dy = dFdy(vUv) / vec2(16.0, 8.0); float at = clamp(vHow.x, 0.0, 62.99), i = floor(at), row = step(9.5, vHow.y), v = mix(frame(u, i, row, dx, dy), frame(u, i + 1.0, row, dx, dy), at - i);
-      v *= smoothstep(0.015, 0.17, vUv.y + n * 0.1); v = max(0.0, v - (1.0 - vHow.w) * 0.8) * (1.0 + n * 0.9); // it dies from its edges inwards
+      v *= smoothstep(0.02, 0.24, vUv.y + n * 0.16 - 0.10 * pow(abs(vUv.x * 2.0 - 1.0), 2.0)); v = max(0.0, v - (1.0 - vHow.w) * 0.8) * (1.0 + n * 0.9); // it dies from its edges inwards
       float heat = v * vMore.x * (1.12 - 0.55 * vUv.y); vec3 c = mix(mix(vec3(0.42, 0.055, 0.008), vec3(1.0, 0.36, 0.045), smoothstep(0.05, 0.38, heat)), mix(vec3(1.0, 0.62, 0.17), vec3(1.0, 0.93, 0.66), smoothstep(0.72, 1.0, heat)), smoothstep(0.34, 0.74, heat));
       float a = smoothstep(0.03, 0.34, v); if (a < 0.004) discard; gl_FragColor = vec4(mix(uFog, c, f) * a, a * mix(0.45, 0.92, smoothstep(0.1, 0.6, v))) * min(1.0, vM * 1.6); return;
     }
@@ -46,7 +46,7 @@ const fragmentShader = /* glsl */ `
     float g = clamp(vHow.z, 0.0, 2.999), i = floor(g), row = 3.0 - vHow.y; vec2 c0 = (vec2(i, row) + u) * 0.25, c1 = (vec2(i + 1.0, row) + u) * 0.25; vec3 a = mix(textureGrad(uPuffA, c0, dx, dy).rgb, textureGrad(uPuffA, c1, dx, dy).rgb, g - i), b = mix(textureGrad(uPuffB, c0, dx, dy).rgb, textureGrad(uPuffB, c1, dx, dy).rgb, g - i);
     float cover = b.b * vHow.w; if (cover < 0.004) discard; float back = 1.0 - 0.9 * b.b, lit = six(vSun, a, b, back) * vMore.y, sky = 0.15 + 0.85 * six(vUp, a, b, 0.5 * (a.g + back)), warm = six(-vUp, a, b, back);
     vec3 black = vec3(0.012, 0.012, 0.014) + vec3(0.044, 0.047, 0.054) * sky + vec3(0.165, 0.160, 0.158) * lit, pale = vec3(0.16, 0.175, 0.19) + vec3(0.30, 0.32, 0.345) * sky + vec3(0.50, 0.485, 0.455) * lit, c = mix(pale, black, vMore.x) * uAir * uDusk;
-    c += vec3(1.0, 0.30, 0.045) * vMore.z * (warm * warm * warm * 1.1 + 0.02); gl_FragColor = vec4(mix(uFog, c, f), 1.0) * cover * min(1.0, vM * 1.6); gl_FragColor.rgb *= vM;
+    c += vec3(1.0, 0.30, 0.045) * vMore.z * (0.75 + 2.4 * (1.0 - min(1.0, uAir.g))) * (warm * warm * warm * 1.1 + 0.02); gl_FragColor = vec4(mix(uFog, c, f), 1.0) * cover * min(1.0, vM * 1.6); gl_FragColor.rgb *= vM;
   }`;
 
 export async function createBlaze(scene) {
@@ -61,8 +61,8 @@ export async function createBlaze(scene) {
     if (count > MOST - 60) return; count++; list.push({ smoke: true, x, y, z, vx, vy, vz, size, life, rise, dark, glow, cover, grow, sun, wide, t: 0, a: Math.random() * 6.283, spin: r(0.12), kind: Math.floor(Math.random() * 4), own: Math.random(), old: r(0.5) });
   }
   // A tongue of flame. at(o): puts it where its foot is now, so that it goes along with what burns. high: metres. lean: metres a second of wind over it
-  function lick({ x = 0, y = 0, z = 0, at = null, high = 4, wide = 1, life = 1.4, lean = null, heat = 1, vx = 0, vy = 0, vz = 0 }) {
-    if (count > MOST - 20) return; count++; const pace = up(24, 34), from = Math.random() * Math.max(1, 62 - pace * life); list.push({ x, y, z, at, high, wide, life, heat, vx, vy, vz, lx: lean ? lean[0] : 0, lz: lean ? lean[1] : 0, t: 0, from, pace, row: Math.random() < 0.5 ? 9 : 10, own: Math.random(), ly: 1 });
+  function lick({ x = 0, y = 0, z = 0, at = null, high = 4, wide = 1, life = 1.4, lean = null, heat = 1, vx = 0, vy = 0, vz = 0, dir = null }) {
+    if (count > MOST - 20) return; count++; const pace = up(24, 34), from = Math.random() * Math.max(1, 62 - pace * life); list.push({ x, y, z, at, high, wide, life, heat, vx, vy, vz, lx: lean ? lean[0] : 0, lz: lean ? lean[1] : 0, t: 0, from, pace, row: Math.random() < 0.5 ? 9 : 10, own: Math.random(), dir });
   }
 
   // Something burns. how: spot(o) puts a place on it, in the world, into o.x, o.y, o.z (and may refuse with false); k: 0 to 1; wide: metres across, half; v: its speed, [x, z];
@@ -80,11 +80,12 @@ export async function createBlaze(scene) {
     }
     f.lit = true; const o = {}; if (spot(o) !== false) { f.x += (o.x - f.x) * (f.y < -90 ? 1 : 0.06); f.z += (o.z - f.z) * (f.y < -90 ? 1 : 0.06); f.y += (o.y - f.y) * (f.y < -90 ? 1 : 0.06); f.ok = clock; }
     if (clock - (f.ok ?? -9) > 0.5) return; const flick = 0.72 + 0.16 * Math.sin(t * 9.1 + s) + 0.12 * Math.sin(t * 15.7 + s * 3) * Math.sin(t * 5.3 + s);
-    shine(f.x + lean[0] * 0.12, f.y + 1.5 + wide * 0.6, f.z + lean[1] * 0.12, 0xff7426, 16 + 9 * wide, (0.7 + 2.6 * live) * flick);
-    f.soot += dt * (2.2 + 5.2 * k) * (0.5 + 0.5 * few) * thick * (count > MOST * 0.6 ? 0.45 : 1) * (far > 1600 ? 0.6 : 1);
+    shine(f.x + lean[0] * 0.12, f.y + 1.5 + wide * 0.6, f.z + lean[1] * 0.12, 0xff8c20, 16 + 9 * wide, (0.9 + 3.2 * live) * flick);
+    const flow = Math.hypot(lean[0], lean[1]) / (0.7 + 0.5 * wide); // so many that each one still touches the last
+    f.soot += dt * Math.max(2.2 + 5.2 * k, Math.min(9, flow * 1.1)) * (0.5 + 0.5 * few) * thick * (count > MOST * 0.6 ? 0.45 : 1) * (far > 1600 ? 0.6 : 1);
     while (f.soot > 1) {
-      f.soot--; if (spot(o) === false) continue; const n = f.n++, rank = n % 6 === 0 ? 1 : n % 3 === 0 ? 0.62 : n % 2 === 0 ? 0.36 : 0.18, beat = 0.86 + 0.24 * Math.sin(t * 1.9 + s) + 0.16 * Math.sin(t * 0.7 + s * 2), size = (0.7 + 0.5 * wide) * (0.6 + 0.5 * live) * beat * up(0.75, 1.25), high = (0.9 + wide * 0.95) * (0.4 + 0.6 * live) * tall;
-      puff({ x: o.x + lean[0] * 0.055 * high, y: o.y + high * up(0.7, 1.15), z: o.z + lean[1] * 0.05 * high, vx: v[0] * 0.5 + r(1.5) + (o.ox ?? 0), vy: 0, vz: v[1] * 0.5 + r(1.5) + (o.oz ?? 0), size, life: (14 + 52 * k) * rank * up(0.8, 1.15), rise: (3.4 + 4.4 * live) * beat * up(0.88, 1.12), dark: dark * up(0.86, 1), glow: 0.9 * Math.min(1, 0.4 + live), cover: up(0.8, 0.97) * Math.min(1, 0.5 + k), wide: 0.55 + 0.5 * live });
+      f.soot--; if (spot(o) === false) continue; const n = f.n++, rank = n % 4 === 0 ? 1 : n % 2 === 0 ? 0.6 : k > 0.7 ? 0.2 : 0.34, beat = 0.88 + 0.26 * Math.sin(t * 1.9 + s) + 0.26 * Math.sin(t * 0.62 + s * 2), size = (0.7 + 0.5 * wide) * (0.6 + 0.5 * live) * beat * up(0.6, 1.45), high = (0.9 + wide * 0.95) * (0.4 + 0.6 * live) * tall;
+      puff({ x: o.x + lean[0] * 0.055 * high, y: o.y + high * up(0.7, 1.15), z: o.z + lean[1] * 0.05 * high, vx: v[0] * 0.5 + r(1.5) + (o.ox ?? 0), vy: 0, vz: v[1] * 0.5 + r(1.5) + (o.oz ?? 0), size, life: (14 + 52 * k) * rank * up(0.8, 1.15), rise: (3.4 + 4.4 * live) * beat * up(0.74, 1.24), dark: dark * up(0.86, 1), glow: 0.9 * Math.min(1, 0.4 + live), cover: up(0.8, 0.97) * Math.min(1, 0.5 + k), grow: 1.4 - 0.4 * k, wide: (0.55 + 0.5 * live) * up(0.75, 1.3) });
     }
     if (far < 500 && Math.random() < dt * 6 * live * few) api.onEmber?.(o.x, o.y + 1 + wide * 0.5, o.z, lean[0] * 0.5, up(3, 9), lean[1] * 0.5);
   }
@@ -106,11 +107,13 @@ export async function createBlaze(scene) {
       for (const p of list) {
         if (p.d < -p.size || (!p.smoke && p.d < 0)) continue; const q = p.t / p.life, j = i++ * SIZE; D[j] = p.x; D[j + 1] = p.y; D[j + 2] = p.z;
         if (p.smoke) {
-          const in_ = Math.min(1, p.t / 0.45), out = q > 0.3 ? 1 - (q - 0.3) / 0.7 : 1; D[j + 3] = p.size * 1.32; D[j + 4] = p.a; D[j + 5] = p.kind; D[j + 6] = Math.max(0, Math.min(3, p.t * 0.10 + p.old)); D[j + 7] = p.cover * in_ * out ** 1.3;
-          D[j + 8] = p.dark * (1 - 0.30 * Math.min(1, p.t / 40)); D[j + 9] = p.sun; D[j + 10] = p.glow * Math.exp(-p.t * 1.3); D[j + 11] = p.own;
+          const in_ = Math.min(1, p.t / 0.45), out = q > 0.3 ? 1 - (q - 0.3) / 0.7 : 1; D[j + 3] = p.size * 1.32; D[j + 4] = p.a; D[j + 5] = p.kind; D[j + 6] = Math.max(0, Math.min(3, p.t * 0.10 + p.old)); const big = p.size / Math.max(p.d, 1); D[j + 7] = p.cover * in_ * out ** 1.3 * (big > 0.18 ? Math.max(0, Math.min(1, (0.18 / big - p.own) * 5 + 1)) : 1); // inside a cloud a few of them are enough, for each one covers the whole picture
+          if (D[j + 7] < 0.01) { i--; continue; }
+          D[j + 8] = p.dark * (1 - 0.30 * Math.min(1, p.t / 40)); D[j + 9] = p.sun; D[j + 10] = p.glow * Math.exp(-p.t * 1.1); D[j + 11] = p.own;
         } else {
+          if (p.dir) { const l = Math.hypot(...p.dir) || 1; D[j + 12] = p.dir[0] / l; D[j + 13] = p.dir[1] / l; D[j + 14] = p.dir[2] / l; }
           const w = Math.hypot(p.lx, p.lz), bend = Math.min(1.1, w * 0.062) / Math.max(w, 0.01), lx = p.lx * bend, lz = p.lz * bend, l = Math.hypot(lx, 1, lz), on = Math.min(1, p.t / 0.22) * Math.min(1, (p.life - p.t) / 0.32); D[j + 3] = p.high * 0.62 * (0.8 + 0.2 * on); D[j + 4] = p.from + p.t * p.pace; D[j + 5] = p.row; D[j + 6] = 0; D[j + 7] = on;
-          D[j + 8] = p.heat; D[j + 9] = 0; D[j + 10] = 0; D[j + 11] = p.own; D[j + 12] = lx / l; D[j + 13] = 1 / l; D[j + 14] = lz / l; D[j + 15] = 0.5625 * p.wide;
+          D[j + 8] = p.heat; D[j + 9] = 0; D[j + 10] = 0; D[j + 11] = p.own; if (!p.dir) { D[j + 12] = lx / l; D[j + 13] = 1 / l; D[j + 14] = lz / l; } D[j + 15] = 0.5625 * p.wide;
         }
       }
       mesh.visible = i > 0; geo.instanceCount = i; if (i) { data.clearUpdateRanges(); data.addUpdateRange(0, i * SIZE); data.needsUpdate = true; }

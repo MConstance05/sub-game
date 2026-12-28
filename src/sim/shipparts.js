@@ -4,7 +4,8 @@
 import { WARSHIP, clamp } from './constants.js';
 import { build } from './shipclass.js';
 
-const HOLES = 40, SCARS = 8, numbers = new Map();
+const HOLES = 40, SCARS = 8, SOOT = 40, // SOOT: seconds of full fire until it has blackened all it will
+  numbers = new Map();
 export const partNo = (name, T = WARSHIP) => { if (!numbers.has(T)) numbers.set(T, Object.fromEntries(T.parts.map((p, i) => [p[0], i]))); return numbers.get(T)[name]; }; // each class of ship has parts of its own
 export const newParts = (T = WARSHIP) => ({ parts: T.parts.map(() => 1), torn: 0, fires: [], burnt: [], holes: [], struck: -99, tend: 0 });
 // How well a part works, from 1 down to 0. It gets worse faster than it gets hurt at first, and a wrecked one does nothing
@@ -32,7 +33,7 @@ export function light(q, x, y, z, v) {
   const r = Math.round, near = q.fires.find((f) => Math.hypot(f.x - x, f.y - y, f.z - z) < 6); if (near) { near.v = Math.min(1, near.v + v * 0.6); near.most = Math.max(near.most, near.v); return; }
   if (q.fires.length >= MEND.fires) out(q, q.fires.reduce((a, f) => (f.v < a.v ? f : a)));
   q.burnt = q.burnt.filter((f) => Math.hypot(f.x - x, f.y - y, f.z - z) > 3); v = Math.min(1, 0.25 + v);
-  q.fires.push({ x: r(x * 10) / 10, y: r(y * 10) / 10, z: r(z * 10) / 10, v, most: v });
+  q.fires.push({ x: r(x * 10) / 10, y: r(y * 10) / 10, z: r(z * 10) / 10, v, most: v, soot: 0 });
 }
 const out = (q, f) => { q.fires = q.fires.filter((o) => o !== f); q.burnt.push(f); if (q.burnt.length > SCARS - build(q).mend.fires) q.burnt.shift(); }; // what it blackened stays black
 // A cannon round goes in at `p`, on its way along `u`: it hurts the first part in its way, and leaves a hole
@@ -49,7 +50,7 @@ export function tendShip(g, q, dt) {
   const { parts: PARTS, mend: MEND } = build(q);
   if ((q.tend += dt) < 0.5) return; const s = q.tend; q.tend = 0; const calm = !q.lost && g.time - q.struck > MEND.after;
   for (const f of q.fires) {
-    f.v += s * (q.y + f.y < 1 ? -0.5 : q.lost ? 0.006 : -(calm ? MEND.douse : MEND.burn)); f.v = Math.min(1, f.v); if (f.v <= 0 || q.lost) continue;
+    f.v += s * (q.y + f.y < 1 ? -0.5 : q.lost ? 0.006 : -(calm ? MEND.douse : MEND.burn)); f.v = Math.min(1, f.v); f.soot = Math.min(1, (f.soot ?? 0) + (Math.max(0, f.v) * s) / SOOT); if (f.v <= 0 || q.lost) continue;
     PARTS.forEach((o, i) => { if (off(o, f) < 5) harm(q, i, f.v * MEND.scorch * s, 0.12); }); // a fire alone doesn't finish a part off
     if (f.v > 0.5 && q.fires.length < MEND.fires && g.random() < f.v * MEND.spread * s) {
       const to = PARTS.filter((o) => { const d = Math.hypot(o[1] - f.x, o[2] - f.y, o[3] - f.z); return o[2] > 5 && d > 6 && d < 19 && !q.fires.some((e) => Math.hypot(o[1] - e.x, o[2] - e.y, o[3] - e.z) < 6); });
@@ -62,8 +63,8 @@ export function tendShip(g, q, dt) {
   const list = q.parts.map((h, i) => [h, i]).filter(([h, i]) => h > 0 && h < 1 && !q.fires.some((f) => f.v > 0.25 && off(PARTS[i], f) < 5)).sort((a, b) => a[0] - b[0]);
   for (const [, i] of list.slice(0, MEND.teams)) q.parts[i] = Math.min(1, q.parts[i] + MEND.rate * s);
 }
-// pt: a digit for each part, 9 is whole and 0 wrecked. tn: what has been torn off. fs: the fires, how big each one is and was at its biggest; one that is out has left its mark. bh: bullet holes and which way each round went
+// pt: a digit for each part, 9 is whole and 0 wrecked. tn: what has been torn off. fs: the fires, how big each one is and was at its biggest, and how much soot it has left (0 to 1); one that is out has left its mark. bh: bullet holes and which way each round went
 export const partsSeen = (q) => ({
   ...(q.parts.some((h) => h < 1) ? { pt: q.parts.map((h) => (h <= 0 ? 0 : Math.max(1, Math.floor(h * 9)))).join('') } : {}), ...(q.torn ? { tn: q.torn } : {}),
-  ...(q.fires.length + q.burnt.length ? { fs: [...q.fires, ...q.burnt].map((f) => [f.x, f.y, f.z, f.v > 0 ? Math.max(0.05, Math.round(f.v * 20) / 20) : 0, Math.round(f.most * 10) / 10]) } : {}), ...(q.holes.length ? { bh: [...q.holes] } : {}),
+  ...(q.fires.length + q.burnt.length ? { fs: [...q.fires, ...q.burnt].map((f) => [f.x, f.y, f.z, f.v > 0 ? Math.max(0.05, Math.round(f.v * 20) / 20) : 0, Math.round(f.most * 10) / 10, Math.round((f.soot ?? 0) * 20) / 20]) } : {}), ...(q.holes.length ? { bh: [...q.holes] } : {}),
 });
