@@ -7,7 +7,7 @@ import {
 } from './constants.js';
 import { waveField, wayTo, merged, echoStep } from './waves.js';
 import { startTraffic, moveTraffic, identify, shipAt, shipSeen, afloat, trafficHeard } from './traffic.js';
-import { pilotInput, flownBy, spotted } from './pilot.js';
+import { pilotInput, flownBy, spotted, mindBoat } from './pilot.js';
 import { airKit, airAction, moveAir, blastAir, nukeAir, airSeen, fireSam, radarUp, over, withEnded, ends } from './air.js';
 import { hitShip, wreckShip, waveHit, toShip } from './shipwreck.js';
 import { warHears, warArms } from './warship.js';
@@ -337,7 +337,7 @@ export class Game {
     if (!this.allowed(hyper ? 'hyper' : 'missile')) return;
     if ((hyper ? s.hypers : s.missiles) <= 0 || s.missileCd > 0 || -s.y > SUB.missileDepth) return;
     const sky = hyper && m.ship === true; if (sky) { if (!this.orbital || this.orbital.wreck) return; const e = eyeOf(this.orbital); m = { x: e.x, z: e.z, depth: 0 }; } // at the orbital ship
-    if (![m.x, m.z, m.depth].every(Number.isFinite)) return;
+    if (![m.x, m.z, m.depth].every(Number.isFinite) || (!hyper && m.depth >= MISSILE.deepest)) return; // it can do nothing that far down
     let dx = m.x - s.x, dz = m.z - s.z;
     const d = Math.hypot(dx, dz);
     if (!sky && d < (hyper ? HYPER : MISSILE).minRange) return;
@@ -350,7 +350,7 @@ export class Game {
     s.transient = 0.6;
     s.exposed = Math.max(s.exposed, 10);
     const at = [CRUISE[hatch][0], CRUISE[hatch][1] - 4.4, CRUISE[hatch][2]], { x, y, z } = outAt(s, at); openPort(s, 'c' + hatch, HOLD.cruise);
-    const ty = clamp(-m.depth, hyper ? -HYPER.deepest : -400, -2);
+    const ty = clamp(-m.depth, -(hyper ? HYPER.deepest : MISSILE.full), -2);
     this.missiles.push({
       id: this.nextId++, owner: s.id, phase: 0, x, y, z, at, hold: HOLD.cruise, sx: x, sz: z,
       tx: s.x + dx, tz: s.z + dz, ty, t: 0, lock: this.whoIs(s, m.lock), seek: !hyper && (m.seek === true || typeof m.lock !== 'string'), ...(hyper && { hyper }), ...(sky && { sky }),
@@ -995,6 +995,7 @@ export class Game {
       if (s.hyperRestock > 0 && (s.hyperRestock -= dt) <= 0) { s.hypers = s.allHypers; reloadHatches(s, 'h'); }
       if (s.decoyLoad > 0 && (s.decoyLoad -= dt) <= 0) { s.decoyUp = DECOY.ready; s.decoyCd = 0; }
       if (s.decoyRestock > 0 && (s.decoyRestock -= dt) <= 0) s.decoys = this.full('decoy');
+      mindBoat(this, s);
       if (s.tomahawkRestock > 0 && (s.tomahawkRestock -= dt) <= 0) s.tomahawks = TOMAHAWK.count;
       if (s.nukeRestock > 0 && (s.nukeRestock -= dt) <= 0) s.nukes = NUKETORP.count;
       if (s.racksRestock > 0 && (s.racksRestock -= dt) <= 0) this.stock(s, s.taken);

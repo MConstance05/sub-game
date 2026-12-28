@@ -18,7 +18,7 @@ const heading = (m) => { const c = Math.cos(m.p); return [Math.sin(m.h) * c, Mat
 
 // ---- the missile -----------------------------------------------------------
 const Z0 = -5.2, Z1 = -0.95, B0 = -2.6, B1 = 2.45, R = 0.5; // the glide body from its tip to its foot, and the booster about its own middle
-const GLIDE = [[Z0, 0.012], [Z0 + 0.03, 0.03], [Z0 + 0.12, 0.052], [-3.3, 0.235], [-2.0, 0.345], [Z1 - 0.12, 0.425], [Z1, 0.41]];
+const GLIDE = [[Z0 - 0.004, 0], [Z0, 0.012], [Z0 + 0.03, 0.03], [Z0 + 0.12, 0.052], [-3.3, 0.235], [-2.0, 0.345], [Z1 - 0.12, 0.425], [Z1, 0.41]];
 function glideSkin() {
   const s = sheet(Z0, Z1, 0.42, 2048, 512, '#34383b', 57), { g, X } = s;
   for (let k = 0; k < 15; k++) { const z = -4.35 + k * 0.23, x = X(z); g.fillStyle = 'rgba(8,9,10,0.55)'; g.fillRect(x, 0, 2, 512); for (let i = 0; i < 16; i++) { g.fillRect(x, ((i + (k % 2) / 2) / 16) * 512, 0.23 * 482, 1.6); if ((i * 7 + k * 5) % 6 < 2) { g.fillStyle = `rgba(${(i + k) % 2 ? '150,158,160' : '0,0,0'},0.075)`; g.fillRect(x, ((i + (k % 2) / 2) / 16) * 512, 0.23 * 482, 32); g.fillStyle = 'rgba(8,9,10,0.55)'; } } } // heat tiles, laid like bricks
@@ -58,7 +58,7 @@ export function createHyperBooster(fins = null) {
 // The glow: the skin itself, hottest at the tip and along the edges, the thin layer of air before it, and the wake that glows on behind it. One shell a
 // little wider than the body, on which both are drawn
 const glowing = () => kit('hyper-glow', () => {
-  const line = [[Z0 - 0.10, 0.001], [Z0 - 0.07, 0.05], [Z0 + 0.06, 0.085], ...GLIDE.slice(3).map(([z, r]) => [z, r + 0.035 + 0.02 * (z - Z0)]), [0.5, 0.42], [3, 0.36], [7, 0.30], [12, 0.2]];
+  const line = [[Z0 - 0.10, 0.001], [Z0 - 0.07, 0.05], [Z0 + 0.06, 0.085], ...GLIDE.slice(4).map(([z, r]) => [z, r + 0.035 + 0.02 * (z - Z0)]), [0.5, 0.42], [3, 0.36], [7, 0.30], [12, 0.2]];
   return { geo: turned(line, 40), mat: glows(new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
     uniforms: { uTime: shared.uTime, uNoise: shared.uNoise, uHeat: { value: 0 } },

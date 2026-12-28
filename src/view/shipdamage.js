@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { throughWater } from './seabed.js';
 import { tornPlate } from './tornplate.js';
+import { SLIDE, pastUniforms, remember } from './cargoslide.js';
 
 export const MOST = 8, PIECES = 20, FIRES = 8;
 const COMMON = /* glsl */ `
@@ -21,29 +22,28 @@ export function shipMaterial(options, kind, u) {
   const mat = throughWater(new THREE.MeshStandardMaterial(options)), wet = mat.onBeforeCompile;
   mat.onBeforeCompile = (s) => {
     wet(s); Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${COMMON}${kind === 'cargo' ? '\nattribute vec3 aBox; varying float vScorch;' : `\nattribute float _piece; uniform float uGone[${PIECES}], uStump;`}`).replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${COMMON}${kind === 'cargo' ? `\nattribute vec4 aBox; varying float vScorch;${SLIDE}` : `\nattribute float _piece; uniform float uGone[${PIECES}], uStump;`}`).replace('#include <begin_vertex>', `#include <begin_vertex>
       vShip = position;` + (kind === 'cargo' ? /* glsl */ `
       vScorch = 0.0;
-      if (uCount > 0 || uCut.x > -900.0 || uCut.y < 900.0) {
-        float own = sh(aBox * 0.37 + 2.0), gone = 0.0, shove = 0.0; vec3 off = vec3(0.0);
+      if (uCount > 0 || uPast[0] > 0.0 || uCut.x > -900.0 || uCut.y < 900.0) {
+        vec3 box = aBox.xyz; float own = abs(aBox.w), gone = 0.0, shove = 0.0; vec3 off = vec3(0.0);
         for (int i = 0; i < uCount; i++) {
           if (uKinds[i] < 0.5) continue; // torpedoes don't reach the deck
-          vec3 q = aBox - uHits[i].xyz; q.z *= 0.62; q.y *= 0.5; float d = length(q) / uHits[i].w;
+          vec3 q = box - uHits[i].xyz; q.z *= 0.62; q.y *= 0.5; float d = length(q) / uHits[i].w;
           if (d < 1.15 + own * 0.75) gone = 1.0;
           float k = 1.0 - smoothstep(1.3, 3.1, d); shove = max(shove, k * step(0.25, own)); off += normalize(q + vec3(0.0, 0.8, 0.0)) * k * (0.4 + own); vScorch = max(vScorch, 1.0 - smoothstep(1.4, 3.6 + own, d));
         }
-        vec3 c = position - aBox; // knocked crooked
+        vec3 c = position - box; // knocked crooked
         float a = (own - 0.5) * shove * 1.3, b = (fract(own * 7.0) - 0.5) * shove * 0.9;
         c.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * c.xz; c.xy = mat2(cos(b), -sin(b), sin(b), cos(b)) * c.xy;
-        // Lashings give way as she leans, the top ones first, and the boxes go over the side
-        float lean = max(abs(uRoll) * 1.5, abs(uTrim)), hold = 0.16 + own * 0.42 - (aBox.y - 9.0) * 0.012, slip = max(0.0, lean - hold) / 0.09, side = sign(uRoll + 0.0001);
-        off += vec3(side * slip * 16.0, -slip * slip * 7.0, sign(uTrim) * -slip * 3.0 * step(0.2, abs(uTrim))); if (slip > 2.2) gone = 1.0;
-        float brk = min(abs(aBox.z - uCut.x), abs(aBox.z - uCut.y)); if (brk < 7.0 + own * 12.0 || aBox.z < uCut.x || aBox.z > uCut.y) gone = 1.0;
-        transformed = aBox + c * (1.0 - gone) + off;
+        vec4 way = slid(box, own); off += way.xyz; if (way.w < 0.0 || (aBox.w < 0.0 && dot(way.xyz, way.xyz) > 0.0)) gone = 1.0; // over the side; and lashing rods (below 0) are off as soon as it moves
+        float r = way.w * (uRoll < 0.0 ? 1.0 : -1.0); c.xy = mat2(cos(r), sin(r), -sin(r), cos(r)) * c.xy; r = max(way.w, 0.0) * (fract(own * 5.0) - 0.5) * 1.3; c.xz = mat2(cos(r), sin(r), -sin(r), cos(r)) * c.xz;
+        float brk = min(abs(box.z - uCut.x), abs(box.z - uCut.y)); if (brk < 7.0 + own * 12.0 || box.z < uCut.x || box.z > uCut.y) gone = 1.0;
+        transformed = box + c * (1.0 - gone) + off;
       }` : /* glsl */ `
       if ((uGone[int(_piece + 0.5)] > 0.5) != (uStump > 0.5)) transformed = vec3(0.0); // torn off, or what is left where something was`));
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}\nfloat dGlow = 0.0, dDark = 0.0;${kind === 'cargo' ? ' varying float vScorch;' : within ? ` uniform float uGone[${PIECES}];` : ''}`).replace('#include <color_fragment>', `#include <color_fragment>
-      ${kind === 'cargo' ? 'if (vScorch > 0.0) { float r = lumpy(vShip * 0.8); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.012, 0.011, 0.01), vec3(0.09, 0.045, 0.025), r), clamp(vScorch * (0.75 + r * 0.6), 0.0, 0.96)); }' : /* glsl */ `
+      ${kind === 'cargo' ? 'if (vScorch > 0.0) { float r = lumpy(vShip * 0.8) * 0.45 + lumpy(vShip * vec3(2.6, 1.1, 2.6)) * 0.35 + lumpy(vShip * 7.0) * 0.2; diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.014, 0.013, 0.012), vec3(0.052, 0.029, 0.019), r * smoothstep(0.45, 0.9, vScorch)), clamp(vScorch * (0.78 + r * 0.42), 0.0, 0.96)); }' : /* glsl */ `
       if (uCount > 0 || uLit > 0 || uCut.x > -900.0 || uCut.y < 900.0) {
         float rough = lumpy(vShip * 0.75) * 0.6 + lumpy(vShip * 2.1) * 0.4, torn = 0.0, scorch = 0.0, open = 0.0;
         if (uCut.x > -900.0 || uCut.y < 900.0) { float at = tornAt(vShip), room = min(at - uCut.x, uCut.y - at); if (room < 0.0) discard; torn = 1.0 - smoothstep(0.1, 0.35, room); scorch = 0.7 * (1.0 - smoothstep(0.5, 7.0, room)); open = 1.0 - smoothstep(0.0, 16.0, room); }
@@ -81,19 +81,20 @@ export function shipMaterial(options, kind, u) {
   return mat;
 }
 
-export const damageUniforms = (time) => ({ uHits: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, uKinds: { value: new Array(MOST).fill(0) }, uCount: { value: 0 }, uCut: { value: new THREE.Vector2(-999, 999) }, uBurning: { value: 0 }, uRoll: { value: 0 }, uTrim: { value: 0 }, uGone: { value: new Array(PIECES).fill(0) }, uStump: { value: 0 }, uFires: { value: Array.from({ length: FIRES }, () => new THREE.Vector4()) }, uHeat: { value: new Array(FIRES).fill(0) }, uSoot: { value: new Array(FIRES).fill(1) }, uLit: { value: 0 }, uTime: time });
+export const damageUniforms = (time) => ({ uHits: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, uKinds: { value: new Array(MOST).fill(0) }, uCount: { value: 0 }, uCut: { value: new THREE.Vector2(-999, 999) }, uBurning: { value: 0 }, uRoll: { value: 0 }, uTrim: { value: 0 }, ...pastUniforms(), uGone: { value: new Array(PIECES).fill(0) }, uStump: { value: 0 }, uFires: { value: Array.from({ length: FIRES }, () => new THREE.Vector4()) }, uHeat: { value: new Array(FIRES).fill(0) }, uSoot: { value: new Array(FIRES).fill(1) }, uLit: { value: 0 }, uTime: time });
 
 let torn = null; const tornSteel = () => (torn ??= throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05, envMapIntensity: 0.5, side: THREE.DoubleSide }))); // the same for every ship
 
 // Holes, fire and the break, from what the host says about a ship. `half(cut)` draws the whole ship, or one of the two parts of a
-// broken one; `moved(aft, cutAt)` hands over whatever turns or moves on the part behind the break
-export function breakable(g, hits, { half, wide, skin = null, fix = (h) => h, holed = () => {}, moved }) {
+// broken one; `plate`: like `wide`, but 0 where there is no plating, so that
+// no torn steel hangs in the air. `moved(aft, cutAt)` hands over whatever turns or moves on the part behind the break
+export function breakable(g, hits, { half, wide, plate = wide, skin = null, fix = (h) => h, holed = () => {}, moved }) {
   const u = g.userData, fore = half(new THREE.Vector2(-999, 999)), bent = new THREE.Group(); let aft = null, shown = 0, cutAt = null;
   g.add(fore, bent); g.rotation.order = 'YXZ';
   u.fore = fore; u.hits = hits; u.cutAt = null; u.rims = [];
   u.damage = (q) => {
     const list = q.ht ?? [];
-    hits.uBurning.value = q.fv ?? 0; hits.uRoll.value = q.r ?? 0; hits.uTrim.value = q.p ?? 0;
+    hits.uBurning.value = q.fv ?? 0; hits.uRoll.value = q.r ?? 0; hits.uTrim.value = q.p ?? 0; remember(hits, hits.uTime.value);
     hits.uLit.value = Math.min(FIRES, q.fs?.length ?? 0); q.fs?.slice(0, FIRES).forEach(([x, y, z, v, most, soot = 1], i) => { hits.uFires.value[i].set(x, y, z, 2.5 + 4.5 * most); hits.uHeat.value[i] = v; hits.uSoot.value[i] = soot; });
     const mark = list.length ? list.length * 1000 + list.at(-1)[2] : 0;
     if (mark !== shown) {
@@ -101,7 +102,7 @@ export function breakable(g, hits, { half, wide, skin = null, fix = (h) => h, ho
       list.slice(0, MOST).forEach((h, i) => {
         const [x, y, z, r, kind] = fix(h), low = kind === 0, X = low ? Math.sign(x || 1) * wide(z, y, Math.sign(x || 1)) : x;
         hits.uHits.value[i].set(X, y, z, r * (kind === 1 ? 1.25 : 1)); hits.uKinds.value[i] = kind;
-        const strips = tornPlate([X, y, z], r * (kind === 1 ? 1.25 : 1), kind, { skin, wide }); u.rims.push(strips?.userData.rim ?? []); if (strips) bent.add(new THREE.Mesh(strips, tornSteel()));
+        const strips = tornPlate([X, y, z], r * (kind === 1 ? 1.25 : 1), kind, { skin, wide: plate }); u.rims.push(strips?.userData.rim ?? []); if (strips) bent.add(new THREE.Mesh(strips, tornSteel()));
       });
       fore.userData.inner.visible = list.length > 0; holed(hits.uHits.value.slice(0, hits.uCount.value));
     }

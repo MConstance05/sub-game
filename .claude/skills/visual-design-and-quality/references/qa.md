@@ -1,5 +1,7 @@
 # Visual QA: camera tool, views and bug list
 
+For a single model use the model viewer first: `look.mjs --model <id>`, see [viewer.md](viewer.md). It is sharper, faster, frames by itself and compares versions and photographs. The rest of this page is for the game around it: sea, light, effects, battles.
+
 ## The camera tool
 `scripts/look.mjs` builds the game, opens it in a hidden browser and photographs it from fixed places. Nothing in the repository changes. It blocks pointer lock, so it is safe on a computer somebody is using.
 
@@ -53,4 +55,4 @@ Go through it with the pictures open. Name what you saw, not "fine".
 **Neighbours**: the usual afternoon, and other things that share the code, look as before.
 
 ## The independent reviewer
-`.claude/agents/visual-reviewer.md`. For large jobs, after your own passes. Give it: what was asked in the owner's words, reference paths, before and after folders, strips or clips, the subject's name in `look.mjs`, and which guides apply. Not your own opinion. It returns a ranked list. Fix or answer each point, then photograph those places again. One round is usually enough; a second only if serious faults were found.
+`.claude/agents/visual-reviewer.md`. For large jobs, after your own passes. Give it: what was asked in the owner's words, reference paths, before and after folders, strips or clips, the subject's name in `look.mjs` and its id in the viewer, and which guides apply. Not your own opinion. It returns a ranked list. Fix or answer each point, then photograph those places again. One round is usually enough; a second only if serious faults were found.

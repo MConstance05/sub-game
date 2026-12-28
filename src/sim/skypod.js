@@ -116,7 +116,7 @@ function shoot(g, s, p, K, { o, d, air, boat }) {
 function telling(g, s, p, K) {
   const b = p.burst; if (!b || g.time < b.at) return; p.burst = null; const o = b.o; if (o.dead || o.state === 'fall') return;
   if (b.boat) { if (o.alive && -o.y <= ROCKETS.awash + 1) g.strike(o, K.bite * (0.6 + 0.8 * g.random()), s.id, 'podgun', 0); return; }
-  if (b.air) { if (g.random() < K.airChance * clamp(1.6 - b.d / K.air, 0.6, 1.6) * (o.kind === 'heli' ? 1.5 : 1)) hurt(g, o, K.harm[0] + g.random() * (K.harm[1] - K.harm[0]), s.id); return; }
+  if (b.air) { if (g.random() < (o.kind === 'jet' ? K.jetChance : K.airChance) * clamp(1.6 - b.d / K.air, 0.6, 1.6) * (o.kind === 'heli' ? 1.5 : 1)) hurt(g, o, K.harm[0] + g.random() * (K.harm[1] - K.harm[0]), s.id, null, 'gun', JET.ciws.counts); return; }
   if ((o.phase ?? 1) === 1 && g.random() < (o.hyper ? HYPER.burst : K.chance)) stopped(g, s.id, o);
 }
 // Called back, sunk or out of reach: for the captains of the computer
