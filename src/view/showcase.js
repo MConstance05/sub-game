@@ -1,5 +1,6 @@
 // The things in the guide, alive in the game's own sea and sky. Each one is a small made-up snapshot, like the one behind the menu, that the
 // stage draws as it draws a match: so they are the same models, flames and wakes, and nothing has to be loaded for them.
+import { PARKED, SPOTS } from '../sim/carrierplan.js';
 import * as THREE from 'three';
 import { AWACS, DEEPNUKE, HELI, JET, ORBITAL, ROCKETS, SUB, WARSHIP, WORLD, clamp, rocketTime } from '../sim/constants.js';
 import { rocketAt } from '../sim/rockets.js';
@@ -46,6 +47,10 @@ export const SHOWN = {
     ['On the surface', { alone: false, key: 'me', off: [0, 3, 0], half: [8, 10, SUB.halfLength + 2], at: 'over', az: 0.75, el: 0.16, state: (S, t) => ({ me: boat(S, t, SURFACED) }) }],
   ],
   destroyer: [['', aboard([0, 9, 4], [11, 20, WARSHIP.length / 2], null, { az: 0.72, el: 0.13 })]],
+  carrier: [
+    ['At sea', aboard([0, 14, 0], [38, 36, 170], null, { az: 0.72, el: 0.16, state: (S, t) => ({ tr: [{ i: 900, k: 1, w: 1, cl: 1, hl: 100, cvn: { el: [0, 0, 0], jb: [0, 0, 0, 0], wr: 1, sp: '-'.repeat(SPOTS.length), pk: '1'.repeat(PARKED.length) }, ...round(S, t, 420, 12, 0) }] }) })],
+    ['Flight deck', { ...aboard([6, 22, 60], [24, 14, 62], null, { near: true, az: 0.5, el: 0.3, alone: false }), state: (S, t) => ({ tr: [{ i: 900, k: 1, w: 1, cl: 1, hl: 100, cvn: { el: [0, Math.min(1, Math.max(0, 1.2 * Math.sin(t * 0.25))), 0], jb: [t % 16 > 8 ? 1 : 0, 0, 0, t % 16 < 8 ? 1 : 0], wr: 1, sp: '-'.repeat(SPOTS.length), pk: '1'.repeat(PARKED.length) }, ...round(S, t, 420, 12, 0) }] }) }],
+  ],
   jet: [
     ['Flying', { ...jet({}), alone: 'Doors closed' }],
     ['Afterburner', { ...jet({ bu: 1, th: 1 }), alone: false }],
