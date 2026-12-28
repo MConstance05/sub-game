@@ -141,7 +141,7 @@ export function createWarship() {
       lidAt.forEach((p, i) => (p.z > cut ? lids : tail).setMatrixAt(i, none)); lids.instanceMatrix.needsUpdate = tail.instanceMatrix.needsUpdate = true; fore.add(lids); aft.add(tail);
     },
   });
-  u.skin = k.skin; u.wideAt = k.wide;
+  u.skin = u.steel = k.skin; u.closed = 99; u.wideAt = u.wide0 = k.wide;
   // What has been torn off, and how each part looks now. Hands every piece that has just gone to `fell`, but not those that were gone when the ship came into sight
   let torn = null, state = '';
   u.wreck = (q, fell) => {
