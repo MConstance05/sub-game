@@ -22,11 +22,14 @@ import { planHyper, speedAt, cleanMix, fillHatches, useHatch, reloadHatches, hat
 import { layOut, refill, siloFor, isOpen, orderHatch, workSilos, bayOf, portState } from './silos.js';
 import { startPlan, workPlan, endPlan, planOf } from './strikeplan.js';
 import { startOrbital, moveOrbital, orbitalSeen, doorsSeen, climb, eyeOf, aimUp, dash } from './orbital.js';
+import { breach, bowOut, settled } from './breach.js';
 import { raisePod, workPod, moveRocket, podOf } from './rockets.js';
 import { planFlight, planCruise, planHoming, planTurn, placeAt, planSwim, underAt, hitsLand } from './flight.js';
 
 const r1 = (v) => Math.round(v * 10) / 10;
 const r2 = (v) => Math.round(v * 100) / 100;
+// While it bursts out of the sea: its angle more exactly, and how fast that changes
+const leapOf = (s) => (s.leap ? { p: Math.round(s.pitch * 1e5) / 1e5, y: Math.round(s.y * 1e4) / 1e4, tip: Math.round(s.tip * 1e4) / 1e4 } : null);
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
 
@@ -1022,25 +1025,22 @@ export class Game {
       vyTarget = clamp((s.orderY - s.y) * 0.3, -cap, cap) - s.flood * 0.7;
     }
     const rest = -SUB.surfaceDepth;
-    if (s.leap) { // out of the water or falling back in: gravity pulls it down, buoyancy pushes it up again
-      s.vy += (s.y > rest ? -9 : clamp((rest - s.y) * 2.2, 0, 9)) * dt;
-      if (s.y < rest) s.vy *= Math.exp(-dt * 1.1);
-      if (s.leap < 0 && Math.abs(s.y - rest) < 0.35 && Math.abs(s.vy) < 0.6) s.leap = 0;
-    } else s.vy = approach(s.vy, vyTarget, (s.blowT > 0 || s.plunging ? 4 : 2.6) * dt);
-    const wantPitch = s.leap ? (s.vy > 1.5 ? (s.leap > 0 ? 0.45 : 0.14) : s.vy < -1.5 && s.leap > 0 ? -0.1 : 0) : s.alive ? clamp(Math.atan2(s.vy, Math.max(Math.abs(s.v), 11)), -0.45, 0.45) : -0.5;
-    s.pitch += (wantPitch - s.pitch) * Math.min(1, dt * (s.leap && s.vy < 1.5 ? 1.7 : 0.9));
+    // Coming up fast, as after an emergency blow, it bursts out of the sea and slams back down (breach.js)
+    if (!s.leap && s.alive && s.blowT > 0 && s.vy > 5 && bowOut(s)) { s.leap = 1; s.tip = 0; s.orderY = rest; }
+    if (s.leap && (s.y >= rest || s.vy <= 0)) s.blowT = 0; // the tanks are heard until it is up
+    if (s.leap && (!s.alive || (s.leap < 0 && s.y < rest && (settled(s) || s.orderY < rest - 1)))) s.leap = 0;
+    const from = s.y; if (s.leap) breach(s, dt); else s.vy = approach(s.vy, vyTarget, (s.blowT > 0 || s.plunging ? 4 : 2.6) * dt);
+    const wantPitch = s.alive ? clamp(Math.atan2(s.vy, Math.max(Math.abs(s.v), 11)), -0.45, 0.45) : -0.5;
+    if (!s.leap) s.pitch += (wantPitch - s.pitch) * Math.min(1, dt * 0.9);
     const wantRoll = s.alive ? s.rud * 0.13 * clamp(s.v / SUB.vmax, 0, 1) : 0.6;
     s.roll += (wantRoll - s.roll) * Math.min(1, dt * 0.7);
 
     s.yaw = yawRate; const hdg = wrapAngle(s.hdg + yawRate * dt);
     let x = s.x + Math.sin(hdg) * s.v * dt;
     let z = s.z - Math.cos(hdg) * s.v * dt;
-    let y = s.y + s.vy * dt;
-    if (y > rest && !s.leap) {
-      // Coming up fast, as after an emergency blow, it bursts out of the sea and slams back down
-      if (s.alive && s.vy > 5) { s.leap = 1; s.vy *= 0.72; s.blowT = 0; s.orderY = rest; } else { y = rest; s.vy = Math.min(0, s.vy); }
-    }
-    if (s.leap > 0 && y < rest) { s.leap = -1; s.transient = Math.max(s.transient, 0.5); }
+    let y = s.leap ? s.y : s.y + s.vy * dt; s.y = from;
+    if (y > rest && !s.leap) { y = rest; s.vy = Math.min(0, s.vy); }
+    if (s.leap > 0 && y < rest && s.vy < 0) { s.leap = -1; s.transient = Math.max(s.transient, 0.5); }
     const rad = Math.hypot(x, z);
     if (rad > WORLD.hardRadius) { x *= WORLD.hardRadius / rad; z *= WORLD.hardRadius / rad; }
 
@@ -1691,7 +1691,7 @@ export class Game {
       if (all || c?.level === 2) {
         contacts.push({
           k: s.id, l: 2, x: r2(s.x), y: r2(s.y), z: r2(s.z), h: r3(s.hdg), p: r3(s.pitch), r: r3(s.roll),
-          v: r2(s.v), vy: r2(s.vy), hull: Math.ceil(s.hull), alive: s.alive, ...(me && s.id !== id && this.sameSide(id, s.id) ? { fr: 1 } : {}), cav: s.cav, ...(s.array > 0 ? { ar: r2(s.array) } : {}), fl: s.flood > 0, sc: [...s.scars], ...bayOf(s), ...podOf(s), ...portsOf(s), ...(c && this.time - c.drone < 1 ? { dr: 1 } : {}),
+          v: r2(s.v), vy: r2(s.vy), ...leapOf(s), hull: Math.ceil(s.hull), alive: s.alive, ...(me && s.id !== id && this.sameSide(id, s.id) ? { fr: 1 } : {}), cav: s.cav, ...(s.array > 0 ? { ar: r2(s.array) } : {}), fl: s.flood > 0, sc: [...s.scars], ...bayOf(s), ...podOf(s), ...portsOf(s), ...(c && this.time - c.drone < 1 ? { dr: 1 } : {}),
         });
       } else if (c?.level === 1 && !(c.sat?.radar && c.sat.until > this.time)) { // a radar fix says more than a bearing
         contacts.push(this.heardAs(c));
@@ -1708,7 +1708,7 @@ export class Game {
     return {
       t: 's', now: r3(this.time),
       me: me && {
-        x: r2(me.x), y: r2(me.y), z: r2(me.z), h: r3(me.hdg), p: r3(me.pitch), r: r3(me.roll), v: r2(me.v), vy: r2(me.vy),
+        x: r2(me.x), y: r2(me.y), z: r2(me.z), h: r3(me.hdg), p: r3(me.pitch), r: r3(me.roll), v: r2(me.v), vy: r2(me.vy), ...leapOf(me),
         thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), cr: Math.round(crushDepthOf(me.hull)), alive: me.alive, sc: [...me.scars], ...bayOf(me), ...portState(me), ...podOf(me), ...portsOf(me), rs: some(me.salvos), pdc: r1(me.podCd), ib: some(me.icbms), ud: some(me.deeps), dn: some(me.decoys), ...(me.bay && !me.bay.gone ? { ip: [r1(ICBM.prepare - me.bay.t), Math.round(me.bay.x), Math.round(me.bay.z), me.bay.deep ? 1 : 0, me.bay.ship ? 1 : 0, me.bay.n, me.bay.all] } : {}), ...(me.bays.some((b) => !b.gone) ? { iq: me.bays.filter((b) => !b.gone).map((b) => [r1(ICBM.prepare - b.t), Math.round(b.x), Math.round(b.z), b.deep ? 1 : 0, b.ship ? 1 : 0, b.n, b.all]) } : {}), ...planOf(me),  fl: r2(me.flood),
         sys: SYSTEMS.map((k) => r1(me.sys[k])), tubes: me.tubes.map(r1),
         an: some(me.antis), acd: r1(me.antiCd), flr: r1(me.flare), ms: some(me.missiles), hy: some(me.hypers), ...hatchState(me), mcd: r1(me.missileCd), dcd: r1(me.decoyCd), dq: [me.decoyUp, r1(Math.max(0, me.decoyLoad))], pcd: r1(me.pingCd), sat: r1(me.sat), xcd: r1(me.scanCd), mn: some(me.mines), ncd: r1(me.mineCd), mast: this.mastUp(me),
