@@ -16,7 +16,7 @@ export function createCarrierFx(stage) {
   // A jet of flame out of the ship, one puff of its smoke, and a patch that burns on the deck, in the ship's own directions (blaze.js)
   const jet = (o, x, y, z, dx, dy, dz, high, life) => { d.set(dx, dy, dz).applyQuaternion(turn); const dir = [d.x, d.y, d.z]; stage.blaze.lick({ at: (f) => { v.set(x, y, z).applyMatrix4(o.matrixWorld); f.x = v.x; f.y = v.y; f.z = v.z; if (v.y < 0) f.t = 99; }, dir, high, life, wide: up(0.6, 1), heat: 1.3 }); };
   const smoke = (o, x, y, z, vx, vy, vz, size, life, rise, glow) => { v.set(x, y, z).applyMatrix4(o.matrixWorld); if (v.y > 0.5) stage.blaze.puff({ x: v.x, y: v.y, z: v.z, vx, vy, vz, size, life, rise, glow }); };
-  const fire = (o, key, at, k, wide, tall) => { const q = o.userData.now; if (q && k > 0.03) stage.fireOn(o, 'q' + q.i + key, q, k, wide, new THREE.Vector3(at.x, DECK, at.z), tall); };
+  const fire = (o, key, at, k, wide, tall) => { const q = o.userData.now; if (q && k > 0.03) stage.fireOn(o, 'q' + q.i + key, q, k, wide, new THREE.Vector3(at.x, q.cl ? DECK : at.y - 1, at.z), tall); };
   const often = (dt, n, f) => { for (n *= dt * (stage.few ?? 1); Math.random() < n; n--) f(); };
   const burning = (at, n, speed, size, sec) => { const was = stage.scraps.length; stage.scatter(at, n, size, { x: 0, y: 1.1, z: 0 }, speed); for (const s of stage.scraps.slice(was)) s.burn = up(sec * 0.6, sec); };
 

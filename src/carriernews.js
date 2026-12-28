@@ -8,7 +8,7 @@ export function carrierEvent(e, mine, { stage, sound, hud, who }) {
   switch (e.e) {
     case 'cvnShot': stage.carrierEvent(e); sound.salvo(at(2800)); return true; // these five are drawn in view/carrierfx.js
     case 'raked': { // a jet's or helicopter's guns have finished something off (sim/rake.js)
-      const ship = e.cl ? 'aircraft carrier' : 'destroyer', craft = e.k === 'jet' || e.k === 'heli'; stage.raked?.(e); if (!e.cl || !craft) sound.airburst(at(1600), 0.6); if (mine) { sound.good(); note(craft ? `${e.k === 'jet' ? 'Jet' : 'Helicopter'} on the ${ship} destroyed` : `The ${ship}’s ${partName(e.k)} ${/s$/.test(partName(e.k)) ? 'are' : 'is'} out of action`, 'ribbons', 4000, 'good'); } return true;
+      const ship = e.cl ? 'aircraft carrier' : 'destroyer', craft = e.k === 'jet' || e.k === 'heli'; if (craft && !e.cl) stage.carrierEvent({ ...e, e: 'deckLoss' }); if (!e.cl || !craft) sound.airburst(at(1600), 0.6); if (mine) { sound.good(); note(craft ? `${e.k === 'jet' ? 'Jet' : 'Helicopter'} on the ${ship} destroyed` : `The ${ship}’s ${partName(e.k)} ${/s$/.test(partName(e.k)) ? 'are' : 'is'} out of action`, 'ribbons', 4000, 'good'); } return true;
     }
     case 'cvnState': note(...[STATE[e.s]?.[0], 'feed', 7000, STATE[e.s]?.[1]]); return true;
     case 'deckLoss': stage.carrierEvent(e); sound.airburst(at(2000), 0.8); return true;
