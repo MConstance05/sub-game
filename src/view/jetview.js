@@ -45,7 +45,7 @@ const PARTS = ['ailL', 'ailR', 'flapL', 'flapR', 'stabL', 'stabR', 'rudderL', 'r
 const HURT = `uniform vec4 uHoles[32], uTorn; uniform vec3 uWing; uniform float uKinds[32]; uniform int uHoleN; uniform vec2 uSoot;
   void hurt(inout vec3 c) {
     float soot = 0.0, bare = 0.0, n = texture(uNoise, vIn * vec3(0.9, 0.9, 0.35)).r, f = texture(uNoise, vIn * vec3(2.6, 2.6, 1.6)).r;
-    if (uTorn.w > 0.0) { float l = dot(vPart, uTorn.xyz) + (f - 0.5) * 0.42 + (n - 0.5) * 0.2; if (l > uTorn.w) discard; bare = smoothstep(uTorn.w - 0.035, uTorn.w - 0.01, l) * 0.8; soot = smoothstep(uTorn.w - 0.45, uTorn.w, l) * 0.8; }
+    if (uTorn.w > 0.0) { float a = dot(vPart, uTorn.xyz); vec3 w = vPart - uTorn.xyz * a; float l = a + (texture(uNoise, w * 0.45 + 0.37).r - 0.5) * 0.6 + (texture(uNoise, w * 1.6 + 0.71).r - 0.5) * 0.2; /* it changes along the tear alone, so nothing hangs loose beyond it */ if (l > uTorn.w) discard; bare = smoothstep(uTorn.w - 0.035, uTorn.w - 0.01, l) * 0.8; soot = smoothstep(uTorn.w - 0.45, uTorn.w, l) * 0.8; }
     if (uWing.x + uWing.y + abs(uWing.z) > 0.0) { // a wing has been torn off, or this is that wing: x, y the left and the right one are gone, z which one to keep, -1 or 1
       float l = abs(vIn.x) - 2.95 - 0.10 * vIn.z + (texture(uNoise, vec3(0.37, 0.61, vIn.z * 0.13)).r - 0.5) * 1.5 + (texture(uNoise, vec3(0.83, 0.19, vIn.z * 0.55)).r - 0.5) * 0.45; /* it runs along the jet alone, so that the edge is jagged and leaves no loose crumbs */ bool flat_ = abs(vIn.y) < 0.55 && vIn.z < 6.45, cut = (vIn.x < 0.0 ? uWing.x : uWing.y) > 0.5;
       if (uWing.z != 0.0) { if (!flat_ || vIn.x * uWing.z < 0.0 || l < 0.0) discard; } else if (flat_ && cut && l > 0.0) discard;
@@ -252,11 +252,15 @@ export function jetView(arm = null) {
   }
   // A wing is gone, 1 the left one, 2 the right one: a ragged stump stays
   const ofWing = (q) => ['ail', 'flap', 'slat'].map((n) => part[n + q]).filter(Boolean);
-  function rip(bits) { if (torn === bits) return; torn = bits; if (!sore) damage(0, [0, 0, 0, 0], 4); u.uWing.value.set(bits & 1, bits & 2 ? 1 : 0, 0); for (const [i, q] of ['L', 'R'].entries()) if (bits & (1 << i)) for (const c of ofWing(q)) c.visible = false; }
+  // Whatever is fixed to a wing outside the tear and is not its skin, such as the lamp glass at the tip, goes with it
+  const gone = new Set(); // what went with a wing stays out of sight, also when the details are switched on again
+  const fixed = (side) => { const list = []; part.hull?.traverse((c) => { const a = c.isMesh && c.material !== sore && c.material.name !== 'skin' && c.geometry.attributes.aIn; if (!a) return; for (let i = 0; i < a.count; i++) if (a.getX(i) * (side ? 1 : -1) < 4.2) return; list.push(c); }); return list; };
+  function rip(bits) { if (torn === bits) return; torn = bits; if (!sore) damage(0, [0, 0, 0, 0], 4); u.uWing.value.set(bits & 1, bits & 2 ? 1 : 0, 0); for (const [i, q] of ['L', 'R'].entries()) if (bits & (1 << i)) for (const c of [...ofWing(q), ...fixed(i)]) { c.visible = false; gone.add(c); } }
   // That wing by itself, to fall into the sea. Ask before set() is told that it is gone. side: 0 left, 1 right
   function wing(side) {
     if (torn & (1 << side) || !part.hull) return null; const k = side ? 1 : -1, w = new THREE.Group(), in_ = new THREE.Group(), m = skinned(skin, { ...u, uWing: { value: new THREE.Vector3(0, 0, k) }, uBurn: { value: new THREE.Vector2() } }, true), to = new THREE.Matrix4(); own.push(m); in_.position.set(-4.4 * k, -0.05, -2.6); w.add(in_); g.updateMatrixWorld(true); to.copy(g.matrixWorld).invert();
     for (const p of [part.hull, ...ofWing(side ? 'R' : 'L')]) p.traverse((c) => { if (!c.isMesh || c.material.name !== 'skin' && c.material !== sore && !own.includes(c.material)) return; if (p === part.hull && c.material !== sore && c.material.name !== 'skin') return; const n = new THREE.Mesh(c.geometry, m); n.matrixAutoUpdate = false; n.matrix.multiplyMatrices(to, c.matrixWorld); in_.add(n); });
+    for (const c of fixed(side)) { const m = c.material.clone(); m.color.multiplyScalar(0.3); m.emissive?.setScalar(0); m.onBeforeCompile = c.material.onBeforeCompile; m.customProgramCacheKey = c.material.customProgramCacheKey; own.push(m); const n = new THREE.Mesh(c.geometry, m); n.matrixAutoUpdate = false; n.matrix.multiplyMatrices(to, c.matrixWorld); in_.add(n); } // its lamp, out
     return { o: w, at: g.localToWorld(new THREE.Vector3(4.4 * k, 0.05, 2.6)) };
   }
   // A part as it was, to be thrown clear when it is shot off. Ask before set() is told that it is gone
@@ -274,5 +278,5 @@ export function jetView(arm = null) {
     if (stores && (side || racks.heat)) rack('heat')?.forEach((w, i, l) => { w.visible = side && i >= l.length - stores.heat; });
   }
   set({}, 0);
-  return { g, part, point, set, shed, wing, details: { get visible() { return details[0].visible; }, set visible(v) { for (const d of details) d.visible = v; } }, dispose() { g.removeFromParent(); for (const m of own) m.dispose(); } };
+  return { g, part, point, set, shed, wing, details: { get visible() { return details[0].visible; }, set visible(v) { for (const d of details) d.visible = v && !gone.has(d); } }, dispose() { g.removeFromParent(); for (const m of own) m.dispose(); } };
 }
