@@ -2,28 +2,47 @@
 // meets, so it sits flat on whatever is there. They are worked out from what the host says and nothing else: everybody sees the same.
 import * as THREE from 'three';
 
-const SLAB = 3, MOST = 240;
-// The skin of the ship in slices along its length, for following a line through it quickly
+const CELL = 2, MOST = 240;
+// The skin of the ship in cubes of two metres, each with the triangles that pass through it, for following a line through it quickly: a hit asks for hundreds of lines
 export function skinOf(geo) {
-  const P = geo.attributes.position, I = geo.index, piece = geo.attributes._piece, slabs = new Map(), at = (i) => [P.getX(i), P.getY(i), P.getZ(i)];
-  for (let t = 0; t < I.count; t += 3) {
-    const a = at(I.getX(t)), b = at(I.getX(t + 1)), c = at(I.getX(t + 2)), tri = { a, e: b.map((v, k) => v - a[k]), f: c.map((v, k) => v - a[k]), id: Math.round(piece?.getX(I.getX(t)) ?? 0) };
-    for (let s = Math.floor(Math.min(a[2], b[2], c[2]) / SLAB); s <= Math.floor(Math.max(a[2], b[2], c[2]) / SLAB); s++) { let l = slabs.get(s); if (!l) slabs.set(s, (l = [])); l.push(tri); }
+  const P = geo.attributes.position, I = geo.index, piece = geo.attributes._piece, n = I.count / 3, T = new Float64Array(n * 9), ids = new Uint8Array(n), low = [1e9, 1e9, 1e9], high = [-1e9, -1e9, -1e9];
+  for (let t = 0; t < n; t++) {
+    const i = I.getX(t * 3), j = I.getX(t * 3 + 1), k = I.getX(t * 3 + 2), o = t * 9; ids[t] = Math.round(piece?.getX(i) ?? 0);
+    T[o] = P.getX(i); T[o + 1] = P.getY(i); T[o + 2] = P.getZ(i); T[o + 3] = P.getX(j) - T[o]; T[o + 4] = P.getY(j) - T[o + 1]; T[o + 5] = P.getZ(j) - T[o + 2]; T[o + 6] = P.getX(k) - T[o]; T[o + 7] = P.getY(k) - T[o + 1]; T[o + 8] = P.getZ(k) - T[o + 2];
+    for (let e = 0; e < 3; e++) { const v = T[o + e], p = T[o + 3 + e], q = T[o + 6 + e]; low[e] = Math.min(low[e], v, v + p, v + q); high[e] = Math.max(high[e], v, v + p, v + q); }
   }
-  return slabs;
+  const at = low.map((v) => v - 0.5), size = high.map((v, e) => Math.floor((v + 0.5 - at[e]) / CELL) + 1), [nx, ny] = size, many = nx * ny * size[2], start = new Uint32Array(many + 1); let list = null;
+  // Twice through all of them: first to count, then to write down
+  const lo = [0, 0, 0], hi = [0, 0, 0], through = (put) => {
+    for (let t = 0; t < n; t++) {
+      const o = t * 9; for (let e = 0; e < 3; e++) { const v = T[o + e], p = T[o + 3 + e], q = T[o + 6 + e]; lo[e] = Math.floor((v + Math.min(0, p, q) - 0.001 - at[e]) / CELL); hi[e] = Math.floor((v + Math.max(0, p, q) + 0.001 - at[e]) / CELL); }
+      const x = T[o + 4] * T[o + 8] - T[o + 5] * T[o + 7], y = T[o + 5] * T[o + 6] - T[o + 3] * T[o + 8], z = T[o + 3] * T[o + 7] - T[o + 4] * T[o + 6], reach = (Math.abs(x) + Math.abs(y) + Math.abs(z)) * (CELL / 2 + 0.001); // cubes that its plane does not touch are left out
+      for (let c = lo[2]; c <= hi[2]; c++) for (let b = lo[1]; b <= hi[1]; b++) for (let a = lo[0]; a <= hi[0]; a++) if (Math.abs(x * (at[0] + (a + 0.5) * CELL - T[o]) + y * (at[1] + (b + 0.5) * CELL - T[o + 1]) + z * (at[2] + (c + 0.5) * CELL - T[o + 2])) <= reach) put((c * ny + b) * nx + a, t);
+    }
+  };
+  through((c) => start[c + 1]++); for (let c = 0; c < many; c++) start[c + 1] += start[c]; list = new Uint32Array(start[many]); const next = start.slice(); through((c, t) => { list[next[c]++] = t; });
+  return { T, ids, at, size, start, list, seen: new Uint32Array(n), turn: 0 };
 }
 // Where a line from `o` along `d` first meets the skin, no further than `far`. `gone`: which pieces are no longer there
-export function meets(slabs, o, d, far, gone) {
-  let best = far, hit = null; const z = [o[2], o[2] + d[2] * far].sort((a, b) => a - b), done = new Set();
-  for (let s = Math.floor(z[0] / SLAB); s <= Math.floor(z[1] / SLAB); s++) for (const t of slabs.get(s) ?? []) {
-    if (done.has(t) || (gone >> t.id) & 1 && t.id) continue; done.add(t);
-    const { a, e, f } = t, px = d[1] * f[2] - d[2] * f[1], py = d[2] * f[0] - d[0] * f[2], pz = d[0] * f[1] - d[1] * f[0], det = e[0] * px + e[1] * py + e[2] * pz; if (Math.abs(det) < 1e-7) continue;
-    const x = o[0] - a[0], y = o[1] - a[1], w = o[2] - a[2], u = (x * px + y * py + w * pz) / det; if (u < 0 || u > 1) continue;
-    const qx = y * e[2] - w * e[1], qy = w * e[0] - x * e[2], qz = x * e[1] - y * e[0], v = (d[0] * qx + d[1] * qy + d[2] * qz) / det; if (v < 0 || u + v > 1) continue;
-    const r = (f[0] * qx + f[1] * qy + f[2] * qz) / det; if (r > 0.02 && r < best) { best = r; hit = t; }
+export function meets(skin, o, d, far, gone) {
+  const { T, ids, at, size, start, list, seen } = skin, turn = ++skin.turn; let best = far, hit = -1;
+  // From cube to cube along the line, until the next one lies beyond what has been met
+  const c = o.map((v, e) => Math.floor((v - at[e]) / CELL)), step = d.map(Math.sign), each = d.map((v) => (v ? CELL / Math.abs(v) : Infinity)), next = d.map((v, e) => (v ? (at[e] + (c[e] + (v > 0 ? 1 : 0)) * CELL - o[e]) / v : Infinity));
+  for (let here = 0; here <= best;) {
+    if (c[0] >= 0 && c[1] >= 0 && c[2] >= 0 && c[0] < size[0] && c[1] < size[1] && c[2] < size[2]) {
+      const k = (c[2] * size[1] + c[1]) * size[0] + c[0];
+      for (let i = start[k]; i < start[k + 1]; i++) {
+        const t = list[i]; if (seen[t] === turn) continue; seen[t] = turn; if ((gone >> ids[t]) & 1 && ids[t]) continue;
+        const n = t * 9, ex = T[n + 3], ey = T[n + 4], ez = T[n + 5], fx = T[n + 6], fy = T[n + 7], fz = T[n + 8], px = d[1] * fz - d[2] * fy, py = d[2] * fx - d[0] * fz, pz = d[0] * fy - d[1] * fx, det = ex * px + ey * py + ez * pz; if (Math.abs(det) < 1e-7) continue;
+        const x = o[0] - T[n], y = o[1] - T[n + 1], w = o[2] - T[n + 2], u = (x * px + y * py + w * pz) / det; if (u < 0 || u > 1) continue;
+        const qx = y * ez - w * ey, qy = w * ex - x * ez, qz = x * ey - y * ex, v = (d[0] * qx + d[1] * qy + d[2] * qz) / det; if (v < 0 || u + v > 1) continue;
+        const r = (fx * qx + fy * qy + fz * qz) / det; if (r > 0.02 && (r < best || (r === best && t < hit))) { best = r; hit = t; }
+      }
+    }
+    const e = next[0] < next[1] ? (next[0] < next[2] ? 0 : 2) : next[1] < next[2] ? 1 : 2; here = next[e]; next[e] += each[e]; c[e] += step[e];
   }
-  if (!hit) return null; const n = new THREE.Vector3(...hit.e).cross(new THREE.Vector3(...hit.f)).normalize(); if (n.x * d[0] + n.y * d[1] + n.z * d[2] > 0) n.negate();
-  return { p: new THREE.Vector3(o[0] + d[0] * best, o[1] + d[1] * best, o[2] + d[2] * best), n, id: hit.id };
+  if (hit < 0) return null; const h = hit * 9, n = new THREE.Vector3(T[h + 3], T[h + 4], T[h + 5]).cross(new THREE.Vector3(T[h + 6], T[h + 7], T[h + 8])).normalize(); if (n.x * d[0] + n.y * d[1] + n.z * d[2] > 0) n.negate();
+  return { p: new THREE.Vector3(o[0] + d[0] * best, o[1] + d[1] * best, o[2] + d[2] * best), n, id: ids[hit] };
 }
 const chance = (seed) => { let a = Math.floor(seed) | 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 

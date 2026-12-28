@@ -92,6 +92,7 @@ export function carrierLamps(wide) {
 }
 
 // ---- one ship ------------------------------------------------------------------------
+const SHARE = 7000;
 const no = (name) => PARTS.findIndex((p) => p[0] === name), zoneOf = (z) => (z < ZONES[0] ? 0 : z < ZONES[1] ? 1 : z < ZONES[2] ? 2 : 3), MID = [-120, -42, 32, 120], FEEDS = ['deck1', 'deck2', 'deck2', 'deck3'];
 const aboard = []; // the ships that are drawn in this frame
 // `points`: the lamps that show (createLamps). `base`: what `bake` made for a ship that nobody has touched
@@ -103,11 +104,11 @@ export function shipLights(base, points) {
     points.forEach((o) => o.userData.keep((at) => !broken(at))); const gone = base.list.filter((s) => broken(s.at)); if (!gone.length && !out.size) return;
     for (const l of base.list) { const g = gone.includes(l); if (g !== out.has(l)) { jobs.push([l, g ? -1 : 1, 0]); g ? out.add(l) : out.delete(l); } }
   };
-  // Taking lamps out of the picture is spread over a few frames, so that a hit costs no time that shows
+  // Taking lamps out of the picture is spread over some frames, so that a hit costs no time that shows: so many cubes of the room in each, about half a millisecond
   const work = () => {
     if (!jobs.length && !touched.size && !stale) return; if (!own) { own = { sum: new Float32Array(base.sum), data: null }; return; } if (!own.data) { own.data = new Uint8Array(base.tex.image.data); return; }
-    const end = performance.now() + 0.8; while (jobs.length) { const l = jobs[0], [lo, hi] = roomOf(l[0]), a = Math.max(lo[2], l[2]), b = Math.min(hi[2] + 1, a + 4); pour(own.sum, l[0], l[1], a, b); for (let n = a; n < b; n++) touched.add(n); if (b > hi[2]) jobs.shift(); else l[2] = b; if (performance.now() > end) return; }
-    for (const n of touched) { paint(own.sum, own.data, n, n + 1); touched.delete(n); stale = true; if (performance.now() > end) return; }
+    let left = SHARE; while (jobs.length) { const l = jobs[0], [lo, hi] = roomOf(l[0]), a = Math.max(lo[2], l[2]), one = (hi[0] - lo[0] + 1) * (hi[1] - lo[1] + 1), b = Math.min(hi[2] + 1, a + Math.max(1, Math.ceil(left / one))); left -= (b - a) * one + 60; pour(own.sum, l[0], l[1], a, b); for (let n = a; n < b; n++) touched.add(n); if (b > hi[2]) jobs.shift(); else l[2] = b; if (left <= 0) return; }
+    for (const n of touched) { paint(own.sum, own.data, n, n + 1); touched.delete(n); stale = true; if ((left -= NX * NY) <= 0) return; }
     if (stale) { stale = false; own.tex ??= picture(own.data); own.tex.needsUpdate = true; }
   };
   return {
