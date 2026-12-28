@@ -51,6 +51,7 @@ import { createOrbital } from './orbitalglue.js';
 import { duskOrder } from './glow.js';
 import { lampNight } from './lamps.js';
 import { createWakes, pushAt, sizeOf, DESTROYER, CARGO } from './wake.js';
+import { wantMirror, drawMirror, clearMirror } from './mirror.js';
 import { createFlares } from './flares.js';
 import { shine, blink, settleNear, clearNear } from './nearlight.js';
 import { createBlaze, loadBlaze } from './blaze.js';
@@ -159,7 +160,7 @@ export class Stage {
   newMap() { this.seabed.userData.remake(); this.clear(); }
   discard(o) { this.scene.remove(o); o.userData.dispose?.(); if (o.isPoints) o.geometry.dispose(); }
   clear() {
-    this.blasts = new Set(); clearNear(); this.deepNuke?.clear(); this.orbital?.clear(); this.torches?.clear(); this.tracers?.clear(); this.wakes?.clear();
+    this.blasts = new Set(); clearNear(); clearMirror(); this.deepNuke?.clear(); this.orbital?.clear(); this.torches?.clear(); this.tracers?.clear(); this.wakes?.clear();
     for (const o of this.objects.values()) this.discard(o);
     this.objects.clear(); dropVolleys(this); this.plumes?.clear(); this.shocks?.clear(); this.fireballs?.clear(); this.blaze?.clear(); this.heat?.clear(); this.carrierFx?.clear();
     for (const w of this.wrecks) if (w.o) { this.scene.remove(w.o); w.o.userData.dispose(); }
@@ -210,6 +211,7 @@ export class Stage {
       o.rotation.z += Math.sin(this.time * 0.7 + e.x * 0.01) * 0.018 * k;
     }
     o.userData.animate(dt, { speed: e.v, rudder: e.rud ?? 0, climb: clamp((e.vy ?? 0) / 8, -1, 1), depth });
+    if (depth < 12 && this.camera.position.y > 0) wantMirror(o, 55, 5, 13 - Math.max(0, depth));
     this.subWake(o, e, dt); this.surfacing(o, e, dt); this.closing.follow(key, o, e, dt, this.time, this.camera.position, (k) => this.onSplash?.(e, 0.35 * k)); this.tow(key, o, e, seen, dt);
     return o;
   }
@@ -240,6 +242,7 @@ export class Stage {
     const big = !!q.cl, war = !big && q.w && warshipReady(), o = this.place('q' + q.i, big ? createCarrier : war ? createWarship : createShip, q, seen), sway = clamp(1 + q.y / 12, 0, 1), L = big ? 1.75 : war ? 0.78 : 1, B = big ? 1.75 : war ? 0.68 : 1;
     if (war || big) { o.userData.animate(dt, q, far, p); if (q.tn || q.bh || q.ht || q.pt) { o.updateMatrixWorld(); o.userData.wreck(q, (id, body, mid) => this.shipDebris().tear(o, id, body, mid, q)); } else o.userData.wreck(q); } else o.userData.animate(dt, clamp(q.v / 5, 0, 1)); o.userData.damage(q); o.userData.now = q; o.userData.long = L; o.userData.wide = B; o.userData.war = !!q.w;
     { const s = rideSea(o.userData.sea ??= {}, q.x, q.z, q.h, dt, this.time), k = big ? sway * 0.35 : sway; o.position.x += s.dx * k; o.position.y += s.y * k; o.position.z += s.dz * k; o.rotation.x += s.p * k; o.rotation.z -= s.r * k; } // it rides the sea with all its weight
+    if (p.y > 0 && q.y > (big ? -60 : -30)) { const hull = big ? o.userData.hull : war ? DESTROYER : CARGO; wantMirror(o, hull.long / 2, hull.half(hull.long / 2), (big ? 66 : war ? 44 : 34) + q.y); }
     if (far > (big ? 4500 : 2800)) return;
     if (q.ht || q.lo || q.fs || q.pt) this.shipSuffers(o, q, dt);
     if (far > (big ? 3600 : 1800) || q.y < (big ? -26 : -12)) return;
@@ -1213,7 +1216,7 @@ export class Stage {
       this.effects.emit('bubble', c.x + Math.sin(a) * d, c.y - 3 + R() * 3.5, c.z - Math.cos(a) * d, (R() - 0.5) * 1.5, 0.5 + R(), (R() - 0.5) * 1.5, 0.04 + R() * 0.12, 0.8 + R() * 1.3, 0.1, 0.55);
     }
   }
-  render() { if (this.bare) { this.bare(); return; } drawWaves(this.renderer, this.time, this.quality === 'low' ? 0.6 : 1); this.ocean.userData.choose(); this.waterline.render(this.scene, this.camera, this.time, (under) => this.light(under)); this.deepNuke.post(this.renderer, this.camera, this.under, this.chase?.dp ? 0.25 : 1); }
+  render() { if (this.bare) { this.bare(); return; } drawWaves(this.renderer, this.time, this.quality === 'low' ? 0.6 : 1); this.ocean.userData.choose(); this.light(false); drawMirror(this.renderer, this.scene, this.camera, this.time, this.quality); this.waterline.render(this.scene, this.camera, this.time, (under) => this.light(under)); this.deepNuke.post(this.renderer, this.camera, this.under, this.chase?.dp ? 0.25 : 1); }
 
   // World position to screen pixels; `behind` is true when it is out of view
   project(x, y, z, out = {}) {
