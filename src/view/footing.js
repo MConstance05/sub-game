@@ -42,13 +42,21 @@ export function footing(o, key, at, R, q, time) {
     f.mark = mark; f.had = -1; f.ring = 0; f.tries = 0; f.dry = 0; f.holds = f.holds.filter((h) => { if (h.rim || h.box || !fits(u, h, gone)) { h.dead = true; return false; } return true; });
     for (const h of (u.rims ?? []).flat()) { const d = v.copy(h.p).sub(at).length(); if (d < f.R * 1.2 + h.w * 1.1) add(u, f, { p: h.p.clone(), n: h.n, rim: true, id: 0 }, d, gone); }
     for (let i = 0; i < u.hits.uCount.value; i++) { const h = u.hits.uHits.value[i], d = Math.hypot(h.x - at.x, h.y - at.y, h.z - at.z); if (d < h.w) { f.reach = Math.max(f.reach, d + h.w * 1.5); if (u.boxes || (u.rims ?? [])[i]?.length) f.ring = Math.max(f.ring, d + h.w * 2.2); } } // the hole itself has nothing to stand on: it has to reach past it
+    f.holds = f.holds.filter((h) => h.rim || astray(u, f, h) === false || !(h.dead = true));
     if (u.boxes) boxes(u, f, at);
   }
   if (frame !== time) { frame = time; spent = 0; }
-  const t0 = performance.now(); while (f.holds.length < MANY && f.tries < TRIES && spent < 1.1) { f.tries++; const had = f.holds.length; seek(u, f, at, gone); if (f.holds.length > had) f.dry = 0; else if (++f.dry > 12 && f.holds.length < 12 && f.reach < f.R * 2.6 + 7) { f.reach *= 1.25; f.dry = 0; } if ((f.tries & 1) === 0 && performance.now() - t0 + spent > 1.1) break; }
+  const t0 = performance.now(); while (f.holds.length < MANY && f.tries < TRIES && spent < 1.1) { f.tries++; const had = f.holds.length; seek(u, f, at, gone); if (f.holds.length > had) f.dry = 0; else if (++f.dry > 12 && f.holds.length < 12 && f.reach < f.R * 2.6 + 7) { f.reach *= 1.25; f.dry = 0; } if (performance.now() - t0 + spent > 1.1) break; }
   spent += performance.now() - t0; return f;
 }
 function add(u, f, h, d, gone) { if (!fits(u, h, gone)) return; h.d = Math.min(1, d / f.reach); f.holds.push(h); }
+
+// Round a hole the fire keeps to its edge. A tongue alone on bare plating well away from it looks as if it hung in the air
+const astray = (u, f, h) => f.ring > 0 && !h.box && !holed(u, h.p, h.n.y < 0.5 ? 0.35 : 0.8);
+function thin(u, h, gone) { // a rail, a post or a wire: a flame is wider than that, and would seem to float
+  const { x, y, z } = h.n, across = Math.abs(y) > 0.7 ? [[1, 0, 0], [0, 0, 1]] : [[0, 1, 0], [z, 0, -x]], steel = ([a, b, c], k) => meets(u.steel, [h.p.x + x * 0.6 + a * k, h.p.y + y * 0.6 + b * k, h.p.z + z * 0.6 + c * k], [-x, -y, -z], 1.2, gone);
+  return across.some((a) => !steel(a, 0.45) && !steel(a, -0.45));
+}
 
 function seek(u, f, at, gone) {
   const t = Math.random() * 6.283, d = Math.sqrt(Math.random()) * f.reach; let from, way, far;
@@ -59,7 +67,7 @@ function seek(u, f, at, gone) {
   const h = meets(u.steel, from, way, far, gone); if (!h || h.n.y < -0.25) return; const away = Math.hypot(h.p.x - at.x, (h.p.y - at.y) * 0.8, h.p.z - at.z); if (away > f.reach) return;
   if (!way[1] && meets(u.steel, [h.p.x + h.n.x * 0.2, h.p.y + 0.2, h.p.z + h.n.z * 0.2], [h.n.x, 0, h.n.z], 5, gone)) return; // in a gap no one sees into
   if (u.boxes && h.n.y > 0.5 && u.boxes.some((b) => Math.abs(b[0] - h.p.x) < 1.3 && Math.abs(b[2] - h.p.z) < 6.3 && b[1] > h.p.y && stowed(u, b, box))) return; // under a container
-  add(u, f, { p: h.p, n: h.n, id: h.id }, away, gone);
+  if (astray(u, f, h) || thin(u, h, gone)) return; add(u, f, { p: h.p, n: h.n, id: h.id }, away, gone);
 }
 function boxes(u, f, at) {
   const there = u.boxes.filter((b) => Math.hypot(b[0] - at.x, (b[1] - at.y) * 0.7, Math.max(0, Math.abs(b[2] - at.z) - 6)) < f.reach + 2 && stowed(u, b, box)), taken = (x, y, z) => there.some((b) => Math.abs(b[0] - x) < 1 && Math.abs(b[1] - y) < 1 && Math.abs(b[2] - z) < 2), list = [];

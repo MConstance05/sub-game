@@ -35,3 +35,7 @@ test('flames go out with a part that has been torn off, and stay on their own ha
   const b = ship(), mid = new THREE.Vector3(0, 10, -30); b.u.cutAt = -30; b.aft.position.y = -3; b.o.updateMatrixWorld(true); const g = seek(b.o, mid, 14), p = new THREE.Vector3(); assert.ok(g.holds.some((h) => h.aft) && g.holds.some((h) => !h.aft));
   for (const h of g.holds) if (h.n.y > 0.9) { stand(b.o, h, p); assert.ok(Math.abs(p.y - (h.aft ? 7 : 10)) < 0.1); }
 });
+test('nothing burns on a thin rail, where it would seem to float', () => {
+  const g = new THREE.BoxGeometry(0.2, 0.2, 40).translate(0, 14, 0), deck = new THREE.BoxGeometry(30, 2, 200).translate(0, 9, 0), s = ship(); const join = (a, b) => { const n = a.attributes.position.count, r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute([...a.attributes.position.array, ...b.attributes.position.array], 3)); r.setAttribute('_piece', new THREE.Float32BufferAttribute(new Array(n + b.attributes.position.count).fill(0), 1)); r.setIndex([...a.index.array, ...[...b.index.array].map((i) => i + n)]); return r; };
+  s.u.steel = skinOf(join(g, deck)); const f = seek(s.o, new THREE.Vector3(0, 12, 0), 5); assert.ok(f.holds.length > 20); assert.ok(f.holds.every((h) => h.p.y < 10.5));
+});
