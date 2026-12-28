@@ -8,7 +8,8 @@ import { MAPS, USUAL } from '../src/sim/maps.js';
 import { LAYOUTS } from '../src/sim/layouts.js';
 import { hitShip, shipAt } from '../src/sim/shipwreck.js';
 import { carriers, fromShip } from '../src/sim/carrier.js';
-import { SPOTS, DECK } from '../src/sim/carrierplan.js';
+import { SPOTS, DECK, BAYS } from '../src/sim/carrierplan.js';
+import { carrierSeen } from '../src/sim/airwing.js';
 import { Slimmer, Filler } from '../src/net/slim.js';
 
 const rng = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -68,3 +69,10 @@ test('the buttons for the carrier change its rules and nothing else', async () =
   const step = (id) => `[${id}]`, pick = (id) => `[${id}]`; assert.ok(!fleetHtml(f, step, pick, true).includes('fleet.jets'), 'the rest shows once there is one');
   const page = fleetHtml({ ...f, count: 1 }, step, pick, true); for (const k of Object.keys(f)) assert.ok(page.includes(`[fleet.${k}]`), k); assert.ok(!fleetHtml({ ...f, count: 1 }, step, pick, false).includes('fleet.side'), 'without enemies it fights everybody');
 });
+test('each aircraft below has a bay of its own, keeps it, and is seen there as whole as it is', () => {
+  const g = game({ fleet: { ...usual, jets: 12, helis: 6 } }), [q] = carriers(g), seen = () => carrierSeen(q).cvn.hg ?? [], below = q.wing.filter((w) => w.at === 'hangar'), first = seen();
+  assert.equal(first.length, below.length); assert.ok(first.every((v) => v[2] === 9)); assert.equal(new Set(first.map(([bay, kind]) => kind * 100 + bay)).size, first.length); for (const [bay, kind] of first) assert.ok(BAYS[kind ? 'heli' : 'jet'][bay]);
+  const [gone, stays] = below.filter((w) => w.kind === 'jet'), was = stays.bay, free = gone.bay; gone.at = 'deck'; const hurt = q.wing[0]; hurt.at = 'hangar'; hurt.hp = 30; const now = seen();
+  assert.equal(stays.bay, was); assert.equal(hurt.bay, free); assert.equal(now.find(([bay, kind]) => kind === 0 && bay === free)[2], 2); assert.equal(gone.bay, null);
+});
+test('nobody stands in the hangar unless there were too many for the deck, or one is hurt', () => { const g = game(), [q] = carriers(g); assert.equal(carrierSeen(q).cvn.hg, undefined); });

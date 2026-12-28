@@ -13,7 +13,7 @@ const material = () => (mat ??= glows(new THREE.ShaderMaterial({
     void main() {
       vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; float far = max(1.0, -p.z), on = aLamp.y > 0.0 ? smoothstep(0.0, 0.05, fract(uTime / aLamp.y + aLamp.w)) * (1.0 - smoothstep(aLamp.z, aLamp.z + 0.12, fract(uTime / aLamp.y + aLamp.w))) : 1.0;
       float px = abs(aLamp.x) * mix(0.55, aSide.z > -0.9 ? 1.4 : 1.0, uNight) * projectionMatrix[1][1] * 520.0 / far, small = min(1.0, px / 3.0);
-      gl_PointSize = clamp(px, 3.0, 90.0); vNight = uNight; vec2 eye = normalize((inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xz - position.xz + 1e-4); on *= aOn * mix(1.0, smoothstep(aSide.z - 0.04, aSide.z + 0.04, dot(eye, aSide.xy)), uNight) * (aLamp.x < 0.0 ? uNight : 1.0); // some show from one side only, and those with a size below 0 after dark only
+      gl_PointSize = clamp(px, 3.0, mix(90.0, 280.0, uNight)); vNight = uNight; vec2 eye = normalize((inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xz - position.xz + 1e-4); on *= aOn * mix(1.0, smoothstep(aSide.z - 0.04, aSide.z + 0.04, dot(eye, aSide.xy)), uNight) * (aLamp.x < 0.0 ? uNight : 1.0); // some show from one side only, and those with a size below 0 after dark only
       vTint = aTint * on * small * small * mix(0.45, 1.0, uNight) * exp(-far * 0.0004) * (1.0 - uUnder);
       if (on < 0.01 || uUnder > 0.5) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
     }`,
