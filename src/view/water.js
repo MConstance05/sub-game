@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { MUFFLE, TIDE } from '../sim/constants.js';
 import { CLOSINGS, CLOSING_GLSL, closingUniforms } from './closingsea.js';
+import { nearUniforms, NEAR_GLSL } from './nearshader.js';
 import { waveUniforms, swellAt, GREAT, SWELL_GLSL, CREST_GLSL } from './waves.js';
 export { GREAT, GREAT_GLSL, SWELL_GLSL, AFLOAT_GLSL, seaUniforms, greatAt, startGreat, startTide, clearWaves, moveWaves, drawWaves, warmWaves, useTerrain, waves, rolling, crestOf, wayOf, landfalls } from './waves.js'; // take them from here: the two files need each other, and this one has to come first
 
@@ -66,6 +67,7 @@ export const shared = {
   uLamp: { value: new THREE.Vector4(0, 0, 0, 0) }, // a drone's headlights: where they are and how bright
   uLampDir: { value: new THREE.Vector3(0, 0, -1) },
   ...waveUniforms, // the waves from nuclear blasts
+  ...nearUniforms(), // light from fires, flashes and lamps (nearlight.js)
   ...closingUniforms(), // the water that closes over submarines (closing.js)
   uFlare: { value: new THREE.Vector4(0, 0, 0, 0) }, // the last explosion: position and brightness
   uReach: { value: 190 }, // how far that light carries, in metres
@@ -311,6 +313,7 @@ export function createOcean() {
       float hair(float d, float w, float px) { return smoothstep(px + 0.8, px - 0.2, abs(d) / max(w, 1e-4)); }
       ${SKY}
       ${MURK}
+      ${NEAR_GLSL}
       // Lanes of foam that run straight out from a blast. Laid out by the metre they would slide round the ring as it grows
       float lane(float a, float r, float y) { float k = log2(max(r, 2.0) / 100.0), l = floor(k), f = smoothstep(0.1, 0.9, k - l), n = 6.98 * exp2(l); a /= 6.2832; vec2 da = vec2(dFdx(a), dFdy(a)); da -= floor(da + 0.5); vec2 gx = vec2(da.x * n, dFdx(y)), gy = vec2(da.y * n, dFdy(y)), two = vec2(2.0, 1.0); // its own slopes, or a line shows where the lanes split
         return (mix(textureGrad(uNoise, vec2(a * floor(n + 0.5) + l * 0.37, y), gx, gy).r, textureGrad(uNoise, vec2(a * floor(n * 2.0 + 0.5) + (l + 1.0) * 0.37, y), gx * two, gy * two).r, f) - 0.5) / sqrt(f * f + (1.0 - f) * (1.0 - f)) + 0.5; }
@@ -441,6 +444,7 @@ export function createOcean() {
         for (int i = 0; i < 4; i++) { if (uBooms[i].w <= 0.0) continue; float b = uBooms[i].z - length(p - uBooms[i].xy); if (b < -3.0 || b > 170.0) continue; // a shock from the air whips it white in one line, and leaves it ruffled
           cap = max(cap, uBooms[i].w * smoothstep(-2.5, 0.5, b) * (exp(-b / 6.0) * smoothstep(0.30, 0.56, grain) + 0.75 * exp(-b / 45.0) * smoothstep(0.50, 0.66, grain))); }
         col = mix(col, foamy * uAir, max(cap * 0.85 * (1.0 - far * 0.6), min(surf, 0.94)));
+        if (uNear > 0) col += nearSea(vW, N, v, far, max(cap, min(surf, 0.94)));
         float fogK = (1.0 - exp(-pow(dist * uFogDensity, 2.0))) * (1.0 - 0.75 * mark);
         gl_FragColor = vec4(mix(col, hazeAt(-v), fogK), mix(0.88, 1.0, clamp(fres * 2.0 + dist * 0.002 + cap + solid, 0.0, 1.0)));
       }`,
