@@ -48,24 +48,25 @@ const craggy = (terrain) => (x, z) => {
 
 // The floor under water: sand that the current has laid in ripples, silt, gravel and shells, and layered rock where it is steep, with sediment left in its hollows. Sets c, and G, the slopes of it all
 const FLOOR = /* glsl */ `
-        vec3 G = vec3(0.0), W = facing3(wn), Q = wp; Q.xz += (texture2D(uNoise, wp.zx / 97.0).rg - 0.5) * 5.0; float away = length(vViewPosition);
+        float flatter = smoothstep(0.55, 0.88, wn.y), m2 = mix(aside(290.0, side).r, n2, flatter), m3 = mix(aside(61.0, side).r, n3, flatter), m5 = mix(aside(17.0, side).b, n5, flatter); // on a slope these too are laid on from the side, or they would smear down it
+        vec3 G = vec3(0.0), W = facing3(wn), Q = wp; Q.xz += (textureLod(uNoise, wp.zx / 97.0, 4.0).rg - 0.5) * 5.0; /* a smooth bend: a finer one would pull the stone out into streaks */ float away = length(vViewPosition);
         vec4 r1 = laid(uRock, Q / 9.0, W, G, 1.0), r2 = laid(uRock, Q.zyx / 41.0 + 0.37, W, G, 0.0); vec3 rockG = G; { vec3 g2 = vec3(0.0); g2.xz = (r2.ab - 0.5) * W.y; g2.y = (r2.b - 0.5) * (1.0 - W.y); rockG += g2 * 1.3; }
-        float rh = r1.r * 0.45 + r2.r * 0.55, open = r1.g * mix(0.6, 1.0, r2.g), outcrop = smoothstep(0.60, 0.72, n2 * 0.55 + n1 * 0.45) * 0.55;
-        float bare = smoothstep(0.38, 0.62, smoothstep(0.95, 0.70, wn.y + (n2 - 0.5) * 0.10) * 1.05 + outcrop + (rh - 0.52) * 0.9);
+        float rh = r1.r * 0.45 + r2.r * 0.55, open = r1.g * mix(0.6, 1.0, r2.g), outcrop = smoothstep(0.60, 0.72, m2 * 0.55 + n1 * 0.45) * 0.55;
+        float bare = smoothstep(0.38, 0.62, smoothstep(0.95, 0.70, wn.y + (m2 - 0.5) * 0.10) * 1.05 + outcrop + (rh - 0.52) * 0.9);
         mat2 turn = mat2(0.8, 0.6, -0.6, 0.8); vec4 s1 = texture2D(uGrit, wp.xz / 4.7), s2 = texture2D(uGrit, turn * wp.xz / 17.0 + 0.4);
-        float grav = smoothstep(0.50, 0.68, n3 * 0.6 + n2 * 0.4 + (1.0 - wn.y) * 1.2), fineS = smoothstep(0.35, 0.65, n1 * 0.6 + n3 * 0.4);
-        vec3 bottom = mix(vec3(0.25, 0.235, 0.18), vec3(0.54, 0.49, 0.37), fineS) * (0.80 + 0.40 * n5), pebble = mix(vec3(0.10, 0.10, 0.095), vec3(0.62, 0.58, 0.49), smoothstep(0.55, 1.0, s1.g));
+        float grav = smoothstep(0.50, 0.68, m3 * 0.6 + m2 * 0.4 + (1.0 - wn.y) * 1.2), fineS = smoothstep(0.35, 0.65, n1 * 0.6 + m3 * 0.4);
+        vec3 bottom = mix(vec3(0.25, 0.235, 0.18), vec3(0.54, 0.49, 0.37), fineS) * (0.80 + 0.40 * m5), pebble = mix(vec3(0.10, 0.10, 0.095), vec3(0.62, 0.58, 0.49), smoothstep(0.55, 1.0, s1.g));
         float many = grav * 0.9 + 0.12, stones = smoothstep(0.50, 0.56, s1.g) * step(1.0 - many, fract(s1.g * 7.3)) , big = smoothstep(0.50, 0.56, s2.g) * grav;
         bottom = mix(bottom, mix(vec3(0.19, 0.18, 0.155), bottom, 0.45), grav); bottom = mix(bottom, pebble, stones * 0.8); bottom = mix(bottom, mix(vec3(0.12, 0.12, 0.11), vec3(0.44, 0.41, 0.35), fract(s2.g * 9.1)), big * 0.8); bottom *= mix(0.82, 1.12, s2.r);
         // Ripples, across the current, which break off, fork and lie at another angle further on
-        float bend = texture2D(uNoise, wp.xz / 134.0).r * 26.0 + n3 * 5.0 + texture2D(uNoise, wp.zx / 23.0).r * 2.2, lay = smoothstep(0.46, 0.54, n2); vec2 D = lay > 0.5 ? vec2(0.86, 0.51) : vec2(0.35, 0.94);
+        float bend = texture2D(uNoise, wp.xz / 134.0).r * 26.0 + m3 * 5.0 + texture2D(uNoise, wp.zx / 23.0).r * 2.2, lay = smoothstep(0.46, 0.54, m2); vec2 D = lay > 0.5 ? vec2(0.86, 0.51) : vec2(0.35, 0.94);
         float q = dot(D, wp.xz) * 3.7 + bend, qw = max(fwidth(dot(D, wp.xz) * 3.7), 0.001), much = (1.0 - grav) * (1.0 - bare) * smoothstep(0.90, 0.97, wn.y) * abs(lay * 2.0 - 1.0) * smoothstep(0.30, 0.55, texture2D(uNoise, wp.zx / 181.0 + 0.6).r) * smoothstep(2.4, 0.7, qw);
         float qs = q + 0.55 * sin(q), crestS = 0.5 + 0.5 * cos(qs); bottom *= 1.0 + much * (crestS * 0.42 - 0.22);
         vec3 sandG = vec3(s1.a - 0.5, 0.0, s1.b - 0.5) * (0.35 + 0.9 * grav) + vec3(s2.a - 0.5, 0.0, s2.b - 0.5) * (0.3 + 0.7 * grav); sandG.xz -= D * sin(qs) * (1.0 + 0.55 * cos(q)) * 0.30 * much;
-        vec3 crust = mix(vec3(0.085, 0.085, 0.08), vec3(0.33, 0.305, 0.26), clamp(r2.r * 0.7 + r1.r * 0.7 - 0.25 + (n3 - 0.5) * 0.5, 0.0, 1.0)); crust = mix(crust, crust * vec3(1.25, 0.95, 0.72), smoothstep(0.5, 0.7, n2) * 0.6);
-        float lives = smoothstep(-150.0, -40.0, wp.y) * smoothstep(-3.0, -14.0, wp.y); crust = mix(crust, mix(vec3(0.07, 0.085, 0.045), vec3(0.20, 0.19, 0.10), n5), lives * smoothstep(0.45, 0.62, n3 * 0.5 + n2 * 0.3 + r1.r * 0.3) * 0.8); // weed and crusts of life, where there is light for it
-        bottom = mix(bottom, mix(vec3(0.07, 0.08, 0.05), vec3(0.16, 0.16, 0.09), n5), lives * smoothstep(0.55, 0.70, n1 * 0.45 + n2 * 0.35 + n5 * 0.25) * 0.55);
-        crust *= mix(0.42, 1.08, open); float dust = (1.0 - smoothstep(0.35, 0.62, rh)) * smoothstep(0.45, 0.85, wn.y) * 0.75; crust = mix(crust, bottom * 0.85, dust);
+        vec3 crust = mix(vec3(0.085, 0.085, 0.08), vec3(0.33, 0.305, 0.26), clamp(r2.r * 0.7 + r1.r * 0.7 - 0.25 + (m3 - 0.5) * 0.5, 0.0, 1.0)); crust = mix(crust, crust * vec3(1.25, 0.95, 0.72), smoothstep(0.5, 0.7, m2) * 0.6);
+        float lives = smoothstep(-150.0, -40.0, wp.y) * smoothstep(-3.0, -14.0, wp.y); crust = mix(crust, mix(vec3(0.07, 0.085, 0.045), vec3(0.20, 0.19, 0.10), m5), lives * smoothstep(0.45, 0.62, m3 * 0.5 + m2 * 0.3 + r1.r * 0.3) * 0.8); // weed and crusts of life, where there is light for it
+        bottom = mix(bottom, mix(vec3(0.07, 0.08, 0.05), vec3(0.16, 0.16, 0.09), m5), lives * smoothstep(0.55, 0.70, n1 * 0.45 + m2 * 0.35 + m5 * 0.25) * 0.55);
+        crust *= mix(0.42, 1.08, open); float dust = (1.0 - smoothstep(0.35, 0.62, rh)) * smoothstep(0.60, 0.90, wn.y) * 0.75; crust = mix(crust, bottom * 0.85, dust);
         vec3 c = mix(bottom * mix(1.0, 0.80, bare * 2.0 * (1.0 - bare)), crust, bare); G = mix(sandG, rockG * (1.0 - 0.6 * dust), bare) * smoothstep(420.0, 60.0, away);`;
 
 export function createSeabed(terrain) { // group.userData.rocks lists every boulder as [x, y, z, size]
@@ -93,6 +94,7 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
         float n4 = mix(mix(texture2D(uNoise, wp.xy * vec2(1.0, 2.3) / 120.0).g, texture2D(uNoise, wp.zy * vec2(1.0, 2.3) / 120.0).g, side), n2, far * 0.6), crack = mix(texture2D(uNoise, wp.xy * vec2(1.6, 1.0) / 38.0).g, texture2D(uNoise, wp.zy * vec2(1.6, 1.0) / 38.0).g, side); // strata and cracks
         float mixn = n1 * 0.4 + n2 * 0.35 + n3 * 0.25;
         float steep = smoothstep(0.88, 0.70, wn.y + (n2 - 0.5) * 0.12);
+        #define aside(w, k) mix(texture2D(uNoise, wp.xy / (w)), texture2D(uNoise, wp.zy / (w)), k)
         ${FLOOR}
         if (wp.y > -4.0) {
           vec3 beach = mix(vec3(0.40, 0.34, 0.25), vec3(0.56, 0.49, 0.37), n3) * (0.85 + 0.3 * n5);
