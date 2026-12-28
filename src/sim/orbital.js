@@ -4,11 +4,12 @@
 //
 // A pass and a shot are never changed once made, and everything about them follows from the time, so the host and every player
 // work out the same picture from the few numbers in a snapshot (`ob`).
-import { HYPER, ORBITAL, TIDE, WORLD, clamp, wrapAngle } from './constants.js';
+import { CARRIER, HYPER, JET, ORBITAL, TIDE, WORLD, clamp, wrapAngle } from './constants.js';
 import { wreckShip, waveHit } from './shipwreck.js';
 import { nukeAir } from './air.js';
 import { climbAt, placeAt } from './flight.js';
 import { planUp } from './hyper.js';
+import { jammed, jamsNear } from './carrierguns.js';
 
 const { sin, cos, exp, hypot, min, max, PI } = Math;
 const ease = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
@@ -139,7 +140,7 @@ export function moveOrbital(g, dt) {
     const sheets = sheetsAt(o.pass, now);
     if (!sheets.length) { o.next = o.pass.at + SHAPES[o.pass.k].T + ORBITAL.gap * WORLD.lull; o.pass = null; return; }
     mark(o.seen, sheets);
-    const found = targets(g).find((q) => sheets.some((s) => awayFrom(s, q.x, q.z) < ORBITAL.width));
+    const found = targets(g).filter((q) => !jammed(g, q)).find((q) => sheets.some((s) => awayFrom(s, q.x, q.z) < ORBITAL.width));
     if (found && !g.over) find(g, found);
     return;
   }
@@ -252,6 +253,12 @@ function blast(g, s) {
   if (s.y <= 0) g.tides.push({ x: s.x, z: s.z, age: 0, by: null, hit: new Set(), size: ORBITAL.wave });
   g.orbital.shocks.push({ x: s.x, z: s.z, y: s.y, r: 0 });
 }
+// What it does to an aircraft carrier `r` metres off, where another ship would lose `harm`: a direct hit is the end of it, and one close by cripples it
+export const onCarrier = (r, harm) => { const O = CARRIER.orbit, [most, least] = O.harm; return r < O.direct ? 100 : r < O.core ? most + ((least - most) * (r - O.direct)) / (O.core - O.direct) : harm * O.beyond; };
+// Something has stopped its missile on the way down. It waits as long as after a hit
+export function stopShot(g, shot) { const o = g.orbital; if (o?.shot !== shot || !shot) return false; o.shot = null; o.next = g.time + ORBITAL.rest * max(1, WORLD.lull); return true; }
+// Whether it searches near a ship, now or next
+export const scanNear = (g, q) => !!g.orbital && !g.orbital.wreck && [g.orbital.pass, g.orbital.ahead].some((p) => Number.isFinite(p?.x) && nearPass(p, q.x, q.z) < JET.sky.close);
 // The shock front goes out over the sea, and does its harm as it passes
 function spread(g, w, from, to) {
   const B = ORBITAL, size = w.k ?? 1, harms = (r, depth) => orbitalDamage(r / size, depth / size), passed = (q) => { const d = hypot(q.x - w.x, q.z - w.z); return d >= from && d < to ? d : -1; }, at = { x: w.x, y: w.y, z: w.z };
@@ -261,7 +268,7 @@ function spread(g, w, from, to) {
   for (const t of g.torpedoes) { const r = passed(t); if (r >= 0 && harms(r, -t.y) > 15) t.dead = true; }
   for (const q of g.traffic) {
     const r = q.kind === 'ship' && !q.down && !q.lost ? passed(q) : -1; if (r < 0) continue;
-    const harm = harms(r, 0); if (harm >= 100) wreckShip(g, q, null); else if (harm >= 1) waveHit(g, q, harm, null, 'orbital');
+    const harm = q.cls ? onCarrier(r / size, harms(r, 0)) : harms(r, 0); if (harm >= 100) wreckShip(g, q, null); else if (harm >= 1) waveHit(g, q, harm, null, 'orbital');
   }
   for (const s of g.subs.values()) {
     const r = s.alive ? passed(s) : -1, damage = r < 0 ? 0 : harms(r, -s.y);
@@ -269,9 +276,10 @@ function spread(g, w, from, to) {
   }
 }
 
+// jz: where a carrier jams the light just now, as [x, z] each.
 // What a snapshot says about it. The pass and the shot are never changed, so they can go as they are. bl: its light is out, since when and until when. nx: its next pass, only for `ahead`, those
 // with a radar plane. While it is after an open missile door that has no `at` yet, and moves with the boat
-export const orbitalSeen = (g, ahead = false) => { const o = g.orbital; return o ? { x: Math.round(o.x * 10) / 10, z: Math.round(o.z * 10) / 10, h: Math.round(o.h * 1e4) / 1e4, pass: o.pass, m: o.shot, ...(o.shots.length && { sh: [...o.shots] }), ...(o.wreck && { w: o.wreck }), ...(o.blind && { bl: { ...o.blind } }), ...(ahead && o.ahead && !o.shot && { nx: { ...o.ahead } }) } : null; };
+export const orbitalSeen = (g, ahead = false) => { const o = g.orbital; return o ? { x: Math.round(o.x * 10) / 10, z: Math.round(o.z * 10) / 10, h: Math.round(o.h * 1e4) / 1e4, pass: o.pass, m: o.shot, ...(o.shots.length && { sh: [...o.shots] }), ...(o.wreck && { w: o.wreck }), ...(o.blind && { bl: { ...o.blind } }), ...jamsNear(g, sheetsAt(o.pass, g.time)), ...(ahead && o.ahead && !o.shot && { nx: { ...o.ahead } }) } : null; };
 
 // Practice captains know about it too: most stay under its light while it searches nearby, and run deep when something comes down close by
 export function shyOf(g, s) {

@@ -7,7 +7,7 @@ import { linked, transmit, down, fromAir } from './air.js';
 import { leaveStick, flownBy, seesFrom } from './pilot.js';
 import { hitShip, shipAt, afloat, inShip, build } from './shipwreck.js';
 import { identify } from './traffic.js';
-import { eyeOf, riseFrom, rise, nearPass } from './orbital.js';
+import { eyeOf, riseFrom, rise, nearPass, scanNear } from './orbital.js';
 import { works, riddle } from './shipparts.js';
 import { fit, wound, struckAt, anywhere, partsSeen } from './jetparts.js';
 import { cellsOf, ciwsOf } from './warship.js';
@@ -157,7 +157,8 @@ const skyward = (g, q) => { const o = g.orbital; if (!o || o.wreck || q.w !== 'r
 const reachesShip = (a) => !!a && a.d < J.sky.range && a.off < J.sky.cone;
 const upThere = (g, q) => g.orbital && !g.orbital.wreck && !g.orbital.blind && q.w === 'radar' && q.main > 2 && q.left > 20 && !chased(g, q, g.orbital) && Math.hypot(g.orbital.x - q.cx, g.orbital.z - q.cz) < J.patrol + 900;
 // Its boat is near the surface, or near to where the ship searches now or next. Asked again after each missile
-const inDanger = (g, q) => { const s = g.subs.get(q.owner), o = g.orbital; return !!s?.alive && (-s.y <= J.sky.shallow || [o.pass, o.ahead].some((p) => Number.isFinite(p?.x) && nearPass(p, s.x, s.z) < J.sky.close)); };
+const inDanger = (g, q) => { const own = g.traffic.find((o) => o.cls && o.cid === q.owner); if (own) return !own.lost && scanNear(g, own); // a carrier's jet: when it searches near the ship
+  const s = g.subs.get(q.owner), o = g.orbital; return !!s?.alive && (-s.y <= J.sky.shallow || [o.pass, o.ahead].some((p) => Number.isFinite(p?.x) && nearPass(p, s.x, s.z) < J.sky.close)); };
 function climbAtShip(g, q, dt) {
   const a = skyward(g, q); if (!a || !upThere(g, q) || q.main < q.goal.main) { q.goal = null; return; } const { e } = a, d = flat(e, q), near = Math.hypot(d, e.y - q.y) < J.sky.range * 0.93;
   if (q.wide > g.time) { steer(g, q, q.hdg, -0.1, J.quick, dt); return; } // down again, for another try
@@ -233,7 +234,7 @@ function moveSlug(g, b, dt) {
   if (b.y < 0) b.dead = true;
 }
 // Rounds and fragments wear an aircraft down until it falls
-function hurt(g, o, harm, by, at = null, why = 'gun') {
+export function hurt(g, o, harm, by, at = null, why = 'gun') {
   const out = o.kind === 'jet' && wound(g, o, ...(at ?? anywhere(g)), harm / J.gun.harm); // with its last engine gone it goes down too
   o.hp = (o.hp ?? 100) - (harm * 100) / J.hp[o.kind];
   if (!(g.time - (o.struck ?? -9) < 0.12)) { o.struck = g.time; g.emit({ e: 'jetHit', i: o.id, own: by, x: r1(o.x), y: r1(o.y), z: r1(o.z) }); }

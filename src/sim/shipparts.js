@@ -27,7 +27,7 @@ export function hurtParts(g, q, p, kind, hole, fire) {
 }
 // A nuclear blast, or the wave it raises, reaches the whole ship: every part suffers, some of them far worse than others
 export function shakeParts(g, q, share) { q.struck = g.time; q.parts.forEach((h, i) => harm(q, i, share * build(q).wound.wave * (0.3 + g.random()), h > 0.7 ? 0.1 : 0)); }
-function light(q, x, y, z, v) {
+export function light(q, x, y, z, v) {
   const MEND = build(q).mend;
   const r = Math.round, near = q.fires.find((f) => Math.hypot(f.x - x, f.y - y, f.z - z) < 6); if (near) { near.v = Math.min(1, near.v + v * 0.6); near.most = Math.max(near.most, near.v); return; }
   if (q.fires.length >= MEND.fires) out(q, q.fires.reduce((a, f) => (f.v < a.v ? f : a)));
