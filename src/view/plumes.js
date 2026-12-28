@@ -23,8 +23,8 @@ export const SMOKE = {
   lance: { from: 0.2, wide: 0.85, life: 7, thick: 0.62, dark: 0, step: 6 }, // the jet's missiles
   sting: { from: 0.14, wide: 0.6, life: 5, thick: 0.5, dark: 0, step: 5 },
   skimmer: { from: 0.26, wide: 1.25, life: 9, thick: 0.85, dark: 0.04, step: 5 }, // its anti-ship missile
-  stricken: { from: 0.5, wide: 2.0, life: 7, thick: 0.95, dark: 0.55, step: 4 }, // a dead engine
-  singed: { from: 0.12, wide: 1.4, life: 4.5, thick: 0.6, dark: 2.55, step: 4 }, ablaze: { from: 0.30, wide: 3.0, life: 8, thick: 0.97, dark: 3, step: 4 }, fuel: { from: 0.03, wide: 0.34, life: 1.8, thick: 0.3, dark: 2, step: 6 }, // a jet that has been hit: a hole that smokes, one that burns, and fuel that runs out
+  stricken: { from: 0.4, wide: 2.4, life: 7, thick: 0.95, dark: 2.8, step: 4 }, // a dead engine
+  singed: { from: 0.18, wide: 2.0, life: 4.5, thick: 0.6, dark: 2.7, step: 4 }, ablaze: { from: 0.55, wide: 5.0, life: 8, thick: 0.97, dark: 3, step: 4 }, fuel: { from: 0.03, wide: 0.34, life: 1.8, thick: 0.3, dark: 2, step: 6 }, // a jet that has been hit: a hole that smokes, one that burns, and fuel that runs out
   tip: { from: 0.05, wide: 0.16, life: 1.5, thick: 0.4, dark: 0, step: 7 }, // vapour off the tips of its wings
   burnt: { from: 1.2, wide: 4.5, life: 9, thick: 0.97, dark: 2.95, step: 4 }, // an aircraft going down
   asroc: { from: 0.8, wide: 2.8, life: 14, thick: 0.95, dark: 0.12, step: 5 },
@@ -53,8 +53,8 @@ export function createPlumes(scene) {
         vec3 to = cameraPosition - p; float d = length(to); to /= d; vec3 side = cross(w.xyz, to); float sine = length(side); side /= max(sine, 1e-3);
         vec4 mv = viewMatrix * vec4(p, 1.0); vD = -mv.z; float thin = max(r, 0.75 * max(vD, 1.0) / uScale); // never thinner than a pixel and a half
         p += side * position.x * thin;
-        float on = (late ? aMore.y : aMore.x) * aLook.w * r / thin * smoothstep(0.0, aMore.w > 1.5 ? 0.045 : 0.13, age) * smoothstep(0.0, 5.0 * aLook.x + 1.0, w.w) * smoothstep(1.0, 0.35, t) * (0.45 + 0.55 * smoothstep(0.05, 0.35, sine)) * smoothstep(1.5, 9.0, vD) * smoothstep(-0.3, 1.2, a.y);
-        vI = vec4(position.x, w.w, on, t); vL = vec4(aLook.y, seed, aMore.w, exp(-age * 9.0)); vSide = side; vTo = to; vM = uUnder > 0.5 ? seen(p) : 1.0;
+        float on = (late ? aMore.y : aMore.x) * aLook.w * r / thin * smoothstep(0.0, aMore.w > 1.5 ? 0.030 : 0.13, age) * smoothstep(0.0, 5.0 * aLook.x + 1.0, w.w) * smoothstep(1.0, 0.35, t) * (0.45 + 0.55 * smoothstep(0.05, 0.35, sine)) * smoothstep(1.5, 9.0, vD) * smoothstep(-0.3, 1.2, a.y);
+        vI = vec4(position.x, w.w, on, t); vL = vec4(aLook.y, seed, aMore.w, aMore.w > 1.5 ? smoothstep(0.08, 0.55, sine) : exp(-age * 9.0)); /* how much it glows still, or for smoke that does not, how much it is seen from the side */ vSide = side; vTo = to; vM = uUnder > 0.5 ? seen(p) : 1.0;
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: /* glsl */ `
@@ -62,10 +62,12 @@ export function createPlumes(scene) {
       void main() {
         float cold = step(1.5, vL.z), sooty = vL.z - 2.0 * cold;
         float x = vI.x, t = vI.w, s = vI.y / max(vL.x, 0.5), n = texture2D(uNoise, vec2(s * 0.034 + vL.y, x * 0.10 + vL.y * 1.7 + t * 0.10)).r, m = texture2D(uNoise, vec2(s * 0.115 - vL.y, x * 0.27 + vL.y - t * 0.16)).r, f = texture2D(uNoise, vec2(s * 0.37, x * 0.8 + vL.y * 5.0)).g;
-        float k = (n - 0.5) * 0.9 + (m - 0.5) * 0.9 + (f - 0.5) * 0.35, round_ = 1.0 - x * x, torn = 0.75 + 1.7 * t; // it is torn more and more as it gets old
-        float a = smoothstep(0.0, 0.62, round_ + k * torn - 0.25 * t) * smoothstep(0.0, 0.22, round_) * mix(1.0, round_ * round_, min(1.0, vL.w * 1.6)); if (a * vI.z < 0.003) discard;
+        float edge = 1.0; if (cold > 0.5) { edge = smoothstep(0.0, 0.14, 1.0 - abs(x)); float h = texture2D(uNoise, vec2(vI.y * 0.013 + vL.y, 0.31 + 0.2 * t)).r, g = texture2D(uNoise, vec2(vI.y * 0.047, vL.y * 3.0)).r; // smoke of a fire boils from the start: measured in metres, not in its own width
+          n = texture2D(uNoise, vec2(vI.y * 0.011 + vL.y, x * 0.10 + vL.y)).r; m = texture2D(uNoise, vec2(vI.y * 0.030 - vL.y, x * 0.24 - t * 0.2)).r; f = texture2D(uNoise, vec2(vI.y * 0.085, x * 0.55 + vL.y * 5.0)).g; x = x * 1.3 + ((h - 0.5) * 1.0 + (g - 0.5) * 0.5) * (0.5 + 0.5 * vL.w); edge *= mix(0.85 - 0.25 * vL.w, 1.0, smoothstep(0.38, 0.58, 0.5 * n + 0.5 * m)); }
+        float k = ((n - 0.5) * 0.9 + (m - 0.5) * 0.9 + (f - 0.5) * 0.35) * mix(1.0, 0.45 + 0.55 * vL.w, cold), round_ = 1.0 - x * x, torn = 0.75 + 0.35 * cold + (1.7 - 0.9 * cold) * t; // it is torn more and more as it gets old
+        float a = smoothstep(0.0, 0.62, round_ + k * torn - 0.25 * t) * smoothstep(0.0, 0.22, round_) * mix(1.0, round_ * round_, min(1.0, vL.w * 1.6 * (1.0 - cold))) * edge; if (a * vI.z < 0.003) discard;
         vec3 nrm = vSide * (x + (m - 0.5) * 1.5 + (f - 0.5) * 0.7) + vTo * sqrt(round_) + vec3(0.0, (n - 0.5) * 0.9, 0.0); float lit = smoothstep(-0.75, 0.85, dot(nrm, uSun)), through = pow(max(0.0, -dot(vTo, uSun)), 6.0) * (1.0 - 0.6 * a);
-        vec3 c = mix(mix(vec3(0.60, 0.66, 0.73), vec3(1.0, 0.985, 0.955), lit) + 0.10 * through, mix(vec3(0.05, 0.047, 0.045), vec3(0.33, 0.31, 0.29), lit), sooty);
+        vec3 c = mix(mix(vec3(0.60, 0.66, 0.73), vec3(1.0, 0.985, 0.955), lit) + 0.10 * through, mix(vec3(0.05, 0.047, 0.045), vec3(0.33, 0.31, 0.29) * (1.0 - 0.5 * cold), lit), sooty);
         c = mix(uFog, c * uAir, exp(-pow(vD * uFogDensity, 2.0))) * vM + vec3(1.0, 0.42, 0.08) * vL.w * 0.6 * (1.0 - cold);
         gl_FragColor = vec4(c, a * vI.z * min(1.0, vM * 1.6));
       }`,

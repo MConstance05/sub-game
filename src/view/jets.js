@@ -61,7 +61,7 @@ export function jetMach(stage, e) {
 function suffers(stage, o, q, d, dt, far, dark) {
   const u = o.userData, fx = stage.effects, bad = worn(q.sc), S = (u.sores ??= [{}, {}, {}, {}, {}]), at = u.view.sores; o.updateMatrixWorld();
   const smoke = (n, p, kind, k, back = 0.6) => { v1.set(p[0], p[1], p[2] + back).applyMatrix4(o.matrixWorld); stage.plumes.lay(S[n], v1.x, v1.y, v1.z, ...d, kind, k); };
-  for (const [i, p] of at.slice(0, 2).entries()) { const burns = bad > 0.72 + 0.1 * i; if (bad > 0.28 + 0.25 * i) smoke(i, burns ? [p[0], p[1] + 0.5, p[2] + 2.6] : p, burns ? 'ablaze' : 'singed', burns ? 1 : ramp(0.15 + 0.25 * i, 0.55 + 0.2 * i, bad)); } // where it burns, the smoke comes off the end of the flames
+  for (const [i, p] of at.slice(0, 2).entries()) { const burns = bad > 0.72 + 0.1 * i; if (i && bad > 0.72 && Math.hypot(p[0] - at[0][0], (p[1] - at[0][1])) < 1.6) continue; /* it goes into the same smoke */ if (bad > 0.28 + 0.25 * i) smoke(i, burns ? [p[0], p[1] + 0.5, p[2] + 2.6] : p, burns ? 'ablaze' : 'singed', burns ? 1 : ramp(0.15 + 0.25 * i, 0.55 + 0.2 * i, bad)); } // where it burns, the smoke comes off the end of the flames
   if (+q.sc[14] || bad > 0.62) smoke(2, [q.i % 2 ? 2.7 : -2.7, -0.02, 5.4], 'fuel', 0.9, 0);
   for (const i of [0, 1]) if (+q.sc[12 + i] === 2) { const p = u.view.point[i ? 'nozzleR' : 'nozzleL'].position; smoke(3 + i, [p.x, p.y, p.z], 'singed', 0.55 + 0.45 * Math.sin(stage.time * 5 + i * 2)); }
   if (bad < 0.74 || far > 1500) return; const hot = ramp(0.7, 0.95, bad); // it burns, and that lights what is around it
