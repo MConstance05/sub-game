@@ -17,7 +17,7 @@ const PARTS = [46, 34, 20, 4, -14, -34]; // each part of the hull that can come 
 const PITCH = 2.1, PITCH_CALM = 0.3, HEAVE = 1.25, HEAVE_CALM = 0.24; // how fast it rocks and bobs, and how soon that dies away
 
 // The sheets that fall from the sides while they hang above the sea, and from the two planes on the sail
-const CROWN = 34, SPAN = 25, CROWNS = 4; // the net of water pushed up over the bow
+const CROWN = 34, SPAN = 25, CROWNS = 4, swell = new Float32Array(84); // the net of water pushed up over the bow
 const POSTS = 46, FALL = 8, PLANE = 9, SHEETS = 3;
 function curtainMaterial() {
   return new THREE.ShaderMaterial({
@@ -99,8 +99,8 @@ export function createSubSea(stage) {
 
       // The water on it
       if (u) {
-        b.wet ??= createWetness(); u.uWetMap.value = b.wet.map; u.uWetOn.value = 1;
-        const nose = clamp((6.2 - Math.max(bow, 0)) / 4, 0, 1) * (bow > -2 ? 1 : 0); b.wet.update(o.updateMatrixWorld() ?? o.matrixWorld, time, dt, (z) => press * nose * soft(-26, -47, z) + (z > -24 && z < -21 && mid > 5 ? press * 0.35 : 0), 0.7 + 0.06 * v);
+        if (u.uSeaAt) u.uSeaAt.value = mid + p.y; b.wet ??= createWetness(); u.uWetMap.value = b.wet.map; u.uWetOn.value = 1;
+        const nose = clamp((6.2 - Math.max(bow, 0)) / 4, 0, 1) * (bow > -2 ? 1 : 0); b.due = (b.due ?? 9) + dt; if (b.due > (far < 150 ? 0 : Math.min(0.12, far / 6000))) b.wet.update(o.updateMatrixWorld() ?? o.matrixWorld, time, Math.min(b.due, dt ? 1 : 0), (z) => press * nose * soft(-26, -47, z) + (z > -24 && z < -21 && mid > 5 ? press * 0.35 : 0), 0.7 + 0.06 * v), b.due = 0; // far off it is worked out less often
       }
 
       // Bow waves and wakes: the hull's own, and one for the sail or the masts when the deck is under
@@ -111,14 +111,14 @@ export function createSubSea(stage) {
         if (press > 0.15 && dip > 0.05 && above && far < 1300) pushing.push({ far, high: press * 1.05 * dip, stem: STEM, size: 1, run: b.gone, place, half: (s) => at(b.half, STEM - s), v });
         wakes.follow(key + ' hull', p, e.h, v, dip, dt, time, hull, (s) => lies(s) * (1 + Math.max(0.95 * b.boil, 0.62 * clamp((v - 4) / 11, 0, 1) * soft(12, 30, s))));
       }
-      for (const [name, z0, z1, foot, head, h] of [['sail', SAIL.fore, SAIL.aft, 5.9, 12.6, SAIL.half], ['mast', -17.3, -13.6, 12.6, 16.3, () => 0.34]]) {
+      for (const [name, z0, z1, foot, head, h] of [['sail', SAIL.fore, SAIL.aft, 5.9, 12.6, SAIL.half], ['mast', -17.3, -11.4, 12.6, 16.3, () => 0.34]]) {
         const deep = at(d, -(z0 + z1) / 2) - foot, up = name === 'mast' ? clamp((o.userData.mastsUp ?? 0) * 4 - 3, 0, 1) : 1; if (deep < 0.4 || deep > head - foot + 0.2 || !up) continue; // the sea stands somewhere up its height
         const long = z1 - z0, on = clamp((deep - 0.4) / 1.2, 0, 1) * clamp((head - foot + 0.2 - deep) / 0.6, 0, 1), hull = (b[name] ??= { stem: -z0, long, draught: 4, screws: 0, flare: 0, calm: 0.5, white: 8, tall: 0.6, half: (s) => h(z0 + s) });
         if (press > 0.15 && above && far < 500) pushing.push({ far: far + 1, high: Math.min(press, 3) * (name === 'mast' ? 0.28 : 0.62) * on, stem: -z0, size: name === 'mast' ? 0.07 : 0.2, run: b.gone, place, half: (s) => h(z0 + s), v });
         wakes.follow(`${key} ${name}`, p, e.h, v, on, dt, time, hull, () => on * (1 + 0.6 * b.boil));
-        if (above && dt > 0 && v > 2.5) for (let n = dt * (name === 'mast' ? 90 : 420) * clamp((v - 2) / 11, 0, 1.2) ** 1.4 * on * few; R() < n; n--) { // spray off its leading edge
-          const a = R() < 0.5 ? -1 : 1, s = R() ** 1.6 * long * 0.7, [x, z] = place(-z0 - s, a * (h(z0 + s) + 0.15 + s * 0.05)), k = name === 'mast' ? 0.5 : 1;
-          fx.emit('spray', x, waveHeight(x, z, time) + R() * press * 0.45 * k, z, cos * a * (1 + 3 * R()) * k + sin * v * 0.4, (1 + 4 * R() ** 2) * k * clamp(v / 9, 0.4, 1.3), sin * a * (1 + 3 * R()) * k - cos * v * 0.4, (0.06 + R() ** 3 * 0.3) * (0.5 + 0.5 * k), 0.4 + R() * 0.6, 1.2, 0.3 + 0.35 * R()); }
+        if (above && dt > 0 && v > 2.5) for (let n = dt * (name === 'mast' ? 110 : 700) * clamp((v - 2) / 11, 0, 1.2) ** 1.4 * on * few; R() < n; n--) { // spray off its leading edge
+          const a = R() < 0.5 ? -1 : 1, s = R() ** 1.6 * long * 0.4, [x, z] = place(-z0 - s, a * (h(z0 + s) + 0.15 + s * 0.05)), k = name === 'mast' ? 0.5 : 1;
+          fx.emit('spray', x, waveHeight(x, z, time) + R() * press * 0.45 * k, z, cos * a * (1 + 3 * R()) * k + sin * v * 0.4, (1 + 4 * R() ** 2) * k * clamp(v / 9, 0.4, 1.3), sin * a * (1 + 3 * R()) * k - cos * v * 0.4, (0.03 + R() ** 4 * 0.1) * (0.5 + 0.5 * k), 0.3 + R() * 0.4, 0.2, 0.5 + 0.4 * R()); }
       }
 
       // The hump over its back while it is still under
@@ -127,20 +127,20 @@ export function createSubSea(stage) {
       if (b.stopped) { ring(p.x, p.z, e.h, 0.09 * Math.min(b.stopped, 6), 40, 6, 13); b.stopped = 0; }
 
       if (dt > 0 && !fresh) {
-        const push = (s, k, side, x, z, out, up, size) => fx.emit('spray', x + j(1.4), waveHeight(x, z, time) + 0.1, z + j(1.4), cos * side * out + sin * v * 0.5 + j(2), up, sin * side * out - cos * v * 0.5 + j(2), size, 1 + R() * 1.3 + 0.6 * k, 1.6, 0.28 + 0.4 * R());
+        const push = (s, k, side, x, z, out, up, size) => fx.emit('spray', x + j(1.4), waveHeight(x, z, time) + 0.1, z + j(1.4), cos * side * out + sin * v * 0.5 + j(2), up, sin * side * out - cos * v * 0.5 + j(2), size, 0.6 + R() * 1.0 + 0.4 * k, 0.9, 0.35 + 0.45 * R());
         // The bow bursts through: a crown of water thrown up and outwards round it
         const bowUp = (at(was, 47) - bow) / dt; if (at(was, 47) > 4.4 && bow <= 4.4 && bowUp > 1.2) { const k = clamp((bowUp - 0.8) / 14, 0.05, 1.35); b.slams.push({ s: 44, k: k * 0.85, t: 0, up: 1.45, wide: 13, T: 0.7 }); ring(...place(40, 0), e.h, 0.5 * k, 9, 5, 17); if (k > 0.2) stage.onSplash?.(p, 0.45 * k); }
         // Where the hull slides up out of the sea it drags water up with it, and more pours back
         for (let i = 1; i < N - 1; i++) {
           const w = (was[i] - d[i]) / dt, cut = Math.abs(d[i]) < WIDE[i] + 0.3; if (!cut || !above) continue; const k = clamp((w - 0.9) / 11, 0, 1.2) + 0.55 * (b.wet?.rushAt(-ALONG[i]) ?? 0) * (d[i] < 3.2 ? 1 : 0.4); if (k < 0.02) continue;
-          for (let n = dt * 78 * k ** 1.2 * few; R() < n; n--) { const side = R() < 0.5 ? -1 : 1, s = ALONG[i] + j(4), [x, z] = place(s, side * (at(half, s) + 0.3 + R() * 1.2)); push(s, k, side, x, z, 0.8 + 4.5 * R() * k, (1 + 9 * R() ** 1.7) * Math.sqrt(k), 0.12 + R() ** 3 * (0.6 + 1.1 * k)); }
-          for (let n = dt * 7 * k * few; R() < n; n--) { const side = R() < 0.5 ? -1 : 1, s = ALONG[i] + j(4), [x, z] = place(s, side * (at(half, s) + 1.2)); fx.emit('mist', x, waveHeight(x, z, time) + 0.7, z, cos * side * 2.5 + sin * v * 0.5, 1.5 + 4 * R() * k, sin * side * 2.5 - cos * v * 0.5, 1.2 + R() * 2.2 * (0.5 + k), 1.2 + R() * 1.4, 1.7, 0.30); }
+          for (let n = dt * 78 * k ** 1.2 * few; R() < n; n--) { const side = R() < 0.5 ? -1 : 1, s = ALONG[i] + j(4), [x, z] = place(s, side * (at(half, s) + 0.3 + R() * 1.2)); push(s, k, side, x, z, 0.8 + 4.5 * R() * k, (1 + 9 * R() ** 1.7) * Math.sqrt(k), 0.09 + R() ** 3 * (0.35 + 0.5 * k)); }
+          for (let n = dt * 4 * k * few; R() < n; n--) { const side = R() < 0.5 ? -1 : 1, s = ALONG[i] + j(4), [x, z] = place(s, side * (at(half, s) + 1.2)); fx.emit('mist', x, waveHeight(x, z, time) + 0.7, z, cos * side * 2.5 + sin * v * 0.5, 1.5 + 4 * R() * k, sin * side * 2.5 - cos * v * 0.5, 1.6 + R() * 2.6 * (0.5 + k), 0.7 + R() * 0.8, 1.9, 0.2); }
         }
         // Each part that has been out goes back in as hard as it falls
         let hard = 0, where = 0, sum = 0;
         for (const q of b.parts) {
           const now = at(d, q.s), fall = (now - q.d) / dt; q.d = now; if (now < 0.2) { q.low = Math.min(q.low, now); q.fast = Math.max(q.fast * (1 - dt), clamp(fall, 0, 25)); }
-          if (q.low < -1.2 && now > -1.5 && fall > 0.6) { const k = clamp((Math.max(q.fast, fall) / 13) * (0.4 + 0.6 * clamp((-q.low - 1) / 9, 0, 1)), 0, 1.4); q.low = 9; q.fast = 0; if (k > 0.05) { b.slams.push({ s: q.s, k, t: 0, up: 1, wide: 15, T: 0.35 + 0.3 * k }); wakes.churn(key + ' hull', STEM - q.s, k); hard = Math.max(hard, k); where += q.s * k; sum += k; } } else if (now > 0.6) q.low = 9;
+          if (q.low < -1.2 && now > -1.5 && fall > 0.6) { const k = clamp((Math.max(q.fast, fall) / 13) * (0.4 + 0.6 * clamp((-q.low - 1) / 9, 0, 1)), 0, 1.4); q.low = 9; q.fast = 0; if (k > 0.05) { b.slams.push({ s: q.s, k, t: 0, up: 1, wide: 15, T: 0.35 + 0.3 * k }); wakes.churn(key + ' hull', STEM - q.s, k * 0.68); hard = Math.max(hard, k); where += q.s * k; sum += k; } } else if (now > 0.6) q.low = 9;
         }
         if (hard) { b.quiet = 0; b.hit = Math.max(b.hit ?? 0, hard); b.hitAt = where / sum; if (hard > 0.15) { stage.onSplash?.(p, Math.min(1, 0.25 + 0.75 * hard)); stage.shakeFrom(p, 1.3 * hard); } }
         if (b.hit && (b.quiet += dt) > 0.12) { ring(...place(b.hitAt, 0), e.h, 0.95 * Math.min(1.1, b.hit), 20, 6, 18 + 5 * b.hit); b.hit = 0; }
@@ -148,8 +148,8 @@ export function createSubSea(stage) {
           const k = m.k, r = Math.sqrt(k), left = 1 - m.t / m.T; m.t += dt;
           if (c.y < 1) for (let n = (700 * k * few * dt) / m.T; R() < n; n--) { const s = clamp(m.s + j(m.wide * 2.6), -46, 53), side = R() < 0.5 ? -1 : 1, [x, z] = place(s, side * R() * (at(half, s) + 1.5)); fx.emit('bubble', x, -1 - R() * 6 * r, z, cos * side * 5 * R() * r + j(3), -3 * r * R(), sin * side * 5 * R() * r + j(3), 0.2 + R() ** 2 * 1.3, 1.6 + R() * 2.6, 0.7, 0.7); } // the air it drives down with it, seen from below
           if (!above) return m.t < m.T;
-          for (let n = (2100 * k * few * dt * (0.25 + 1.5 * left * left)) / m.T; R() < n; n--) { const side = R() < 0.5 ? -1 : 1, off = (R() + R() + R() - 1.5) * m.wide * 1.3, s = clamp(m.s + off, -46, 53), [x, z] = place(s, side * (at(half, s) + 0.4 + R() * 1.6)), f = R(), q = 1 - Math.min(1, Math.abs(off) / (m.wide * 1.7)); push(s, k, side, x, z, (3 + 15 * f) * r, (2 + 18 * (1 - 0.7 * f) * R() ** 1.3) * r * (0.3 + 0.7 * q) * m.up, (0.16 + R() ** 2.6 * 1.9) * (0.5 + 0.5 * r)); }
-          for (let n = (140 * k * few * dt * (0.3 + 1.4 * left * left)) / m.T; R() < n; n--) { const side = R() < 0.5 ? -1 : 1, s = clamp(m.s + (R() + R() - 1) * m.wide * 1.2, -46, 53), f = R(), [x, z] = place(s, side * (at(half, s) + 0.8 + R() * 2)); fx.emit('mist', x, waveHeight(x, z, time) + 0.8, z, cos * side * (4 + 11 * f) * r + sin * v * 0.5, (1.5 + R() * 7 * (1 - 0.6 * f)) * r * m.up, sin * side * (4 + 11 * f) * r - cos * v * 0.5, (1 + R() ** 2 * 5) * (0.5 + 0.5 * r), 0.7 + R() * 1.1, 2.1, 0.2 + 0.2 * R()); }
+          for (let n = (2900 * k * few * dt * (0.25 + 1.5 * left * left)) / m.T + (m.t <= dt ? 420 * k * few : 0); R() < n; n--) { const side = R() < 0.5 ? -1 : 1, off = (R() + R() + R() - 1.5) * m.wide * 1.3, s = clamp(m.s + off, -46, 53), [x, z] = place(s, side * (at(half, s) + 0.4 + R() * 1.6)), f = R(), q = 1 - Math.min(1, Math.abs(off) / (m.wide * 1.7)); push(s, k, side, x, z, (3 + 15 * f) * r, (2 + 18 * (1 - 0.7 * f) * R() ** 1.3) * r * (0.3 + 0.7 * q) * m.up, (0.09 + R() ** 3 * 0.75) * (0.5 + 0.5 * r)); }
+          for (let n = (75 * k * few * dt * (0.3 + 1.4 * left * left)) / m.T; R() < n; n--) { const side = R() < 0.5 ? -1 : 1, s = clamp(m.s + (R() + R() - 1) * m.wide * 1.2, -46, 53), f = R(), [x, z] = place(s, side * (at(half, s) + 0.8 + R() * 2)); fx.emit('mist', x, waveHeight(x, z, time) + 0.8, z, cos * side * (4 + 11 * f) * r + sin * v * 0.5, (1.5 + R() * 7 * (1 - 0.6 * f)) * r * m.up, sin * side * (4 + 11 * f) * r - cos * v * 0.5, (2 + R() ** 2 * 5) * (0.5 + 0.5 * r), 0.5 + R() * 0.7, 2.1, 0.14 + 0.16 * R()); }
           return m.t < m.T;
         });
         // Bow spray under way
@@ -174,10 +174,12 @@ export function createSubSea(stage) {
 
   // Heap the water up in front of a stem and over what follows
   function heap(m, { high, stem, size: S, run, place, half }) {
-    const { position: P, normal: N, aHow: A } = m.geometry.attributes, time = stage.time; let i = 0;
+    const { position: P, normal: N, aHow: A } = m.geometry.attributes, time = stage.time, low = (c, r) => swell[(c >> 2) * 12 + r]; let i = 0; // the sea's own height is looked up at every third row and fourth column, and blended between them
     for (let r = 0; r < CROWN; r++) { const s = (-8 + 46 * (r / (CROWN - 1)) ** 1.15) * S, e = s / S, w = half(Math.max(s, 0.3 * S)), out = w + (4.5 + 0.10 * Math.max(e, 0)) * S, up = high * (e < 5 ? Math.exp(-(((e - 5) / 5.6) ** 2)) : Math.exp(-(((e - 5) / 17) ** 2))) * (1 + 0.07 * Math.sin((s - run) * 0.21 / S ** 0.5) + 0.05 * Math.sin(time * 2.3 + e * 0.3));
-      for (let c = 0; c < SPAN; c++, i++) { const u = (c / (SPAN - 1)) * 2 - 1, L = u * out, a = Math.max(0, Math.abs(L) - w * 0.62) / (out - w * 0.62), fall = 0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, a)), h = up * fall, [x, z] = place(stem - s, L); P.setXYZ(i, x, waveHeight(x, z, time) + h, z); A.setXYZW(i, (s - run) / S ** 0.5, L / S ** 0.5, h * soft(1, 0.8, r / (CROWN - 1)), soft(2, 13, e) * (0.25 + 0.75 * soft(0.15, 0.75, a)) + soft(18, 34, e) * 0.4); } }
-    const p = P.array, n = N.array; for (let r = 0, q = 0; r < CROWN; r++) for (let c = 0; c < SPAN; c++, q++) { const a = (r ? q - SPAN : q) * 3, b = (r < CROWN - 1 ? q + SPAN : q) * 3, d = (c ? q - 1 : q) * 3, e = (c < SPAN - 1 ? q + 1 : q) * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[e] - p[d], vy = p[e + 1] - p[d + 1], vz = p[e + 2] - p[d + 2]; let X = uy * vz - uz * vy, Y = uz * vx - ux * vz, Z = ux * vy - uy * vx; const l = (Y < 0 ? -1 : 1) / (Math.hypot(X, Y, Z) || 1); n[q * 3] = X * l; n[q * 3 + 1] = Y * l; n[q * 3 + 2] = Z * l; }
+      for (let c = 0; c < SPAN; c++, i++) { const u = (c / (SPAN - 1)) * 2 - 1, L = u * out, a = Math.max(0, Math.abs(L) - w * 0.62) / (out - w * 0.62), fall = 0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, a)), h = up * fall, [x, z] = place(stem - s, L); P.setXYZ(i, x, h, z); A.setXYZW(i, (s - run) / S ** 0.5, L / S ** 0.5, h * soft(1, 0.8, r / (CROWN - 1)), soft(2, 13, e) * (0.25 + 0.75 * soft(0.15, 0.75, a)) + soft(18, 34, e) * 0.4); } }
+    const p = P.array, n = N.array; for (let c = 0; c < SPAN; c += 4) for (let r = 0; r < CROWN; r += 3) { const q = (r * SPAN + c) * 3; swell[(c >> 2) * 12 + r / 3] = waveHeight(p[q], p[q + 2], time); }
+    for (let r = 0, q = 1; r < CROWN; r++) for (let c = 0; c < SPAN; c++, q += 3) { const a = Math.min(10, (r / 3) | 0), k = r / 3 - a, d = Math.min(SPAN - 5, c & ~3), f = (c - d) / 4, h0 = low(d, a) + (low(d, a + 1) - low(d, a)) * k, h1 = low(d + 4, a) + (low(d + 4, a + 1) - low(d + 4, a)) * k; p[q] += h0 + (h1 - h0) * f; }
+    for (let r = 0, q = 0; r < CROWN; r++) for (let c = 0; c < SPAN; c++, q++) { const a = (r ? q - SPAN : q) * 3, b = (r < CROWN - 1 ? q + SPAN : q) * 3, d = (c ? q - 1 : q) * 3, e = (c < SPAN - 1 ? q + 1 : q) * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[e] - p[d], vy = p[e + 1] - p[d + 1], vz = p[e + 2] - p[d + 2]; let X = uy * vz - uz * vy, Y = uz * vx - ux * vz, Z = ux * vy - uy * vx; const l = (Y < 0 ? -1 : 1) / (Math.hypot(X, Y, Z) || 1); n[q * 3] = X * l; n[q * 3 + 1] = Y * l; n[q * 3 + 2] = Z * l; }
     P.needsUpdate = N.needsUpdate = A.needsUpdate = true;
   }
 
