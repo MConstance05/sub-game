@@ -7,6 +7,7 @@ import { newParts, works } from './shipparts.js';
 import { newWing, newParked, newDeck } from './airwing.js';
 import { addWarship, listen, openWater } from './warship.js';
 import { carrierCaptain } from './carriercaptain.js';
+import { runDeck, newOps } from './flightdeck.js';
 
 const C = CARRIER;
 export const carriers = (g) => g.traffic.filter((q) => q.cls === 'carrier' && !q.lost);
@@ -18,7 +19,7 @@ export function fromShip(q, { x, y, z }) {
 
 function newCarrier(g, cid, x, z, hdg, f) {
   return { id: g.nextId++, cid, cls: 'carrier', kind: 'ship', war: true, x, y: 0, z, hdg, v: C.patrol, left: 1, noise: 0.7, known: new Set(), heard: new Map(), ...whole(), ...newParts(C), rud: 0, gunAt: 0, lookIn: 0, seen: new Set(), prey: null,
-    group: cid, order: { hdg, v: C.patrol }, course: hdg, goal: null, wing: newWing(f), parked: newParked(f.jets), ...newDeck(), rearm: f.rearm, skill: f.skill, nukes: f.nukes && g.allowed('jetnuke') };
+    group: cid, order: { hdg, v: C.patrol }, course: hdg, goal: null, wing: newWing(f), parked: newParked(f.jets), ...newDeck(), ...newOps(), rearm: f.rearm, skill: f.skill, nukes: f.nukes && g.allowed('jetnuke') };
 }
 // On which side it is: everyone's enemy, or with the enemy submarines or the players
 const sideFor = (g, cid, f) => (f.side === 'all' || g.ffa || !g.targets.length ? cid : f.side);
@@ -48,6 +49,7 @@ export function sailCarrier(g, q, dt) {
   const turn = q.rud * C.turn * (0.25 + 0.75 * works(q, 'rudders')) * clamp(q.v / 8, 0.35, 1); q.hdg = wrapAngle(q.hdg + turn * dt); q.course = o.hdg;
   if (!q.hits.length) q.roll += (-q.rud * 0.045 * (q.v / C.dash) - q.roll) * Math.min(1, dt * 0.4); // it heels outwards, slowly
   q.v += clamp(want - q.v, -C.accel * (shoal ? 4 : 1) * dt, C.accel * dt); q.noise = C.noise[0] + C.noise[1] * q.v;
+  runDeck(g, q, dt);
 }
 // Practice: another group sails in some time after the last one was lost
 export function moreCarriers(g, dt) {
