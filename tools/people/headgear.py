@@ -26,6 +26,7 @@ def dome(name, tab, off, keep, paint, nu=72, nv=40, vmax=2.5, seam=np.pi):  # a 
     w = verts(o, False); a, b, _ = uvof(w); uvs = []
     for l in o.data.loops: i = l.vertex_index; uvs.append((np.sin(a[i]) * b[i] * .115 + .3, np.cos(a[i]) * b[i] * .115 + .3))
     o.data.uv_layers[0].data.foreach_set('uv', np.array(uvs).ravel())
+    if (normals(o) * (w - C)).sum() < 0: o.data.flip_normals()  # it looks away from the head, so that its edges turn inwards
     for f in keep: cl.cut(o, f)
     return o
 ay = lambda p: np.abs(p[:, 0]); EAR = np.array((.088, -.020, 1.652))
@@ -34,7 +35,7 @@ LY, LZ = np.array([-.16, -.125, -.097, -.083, -.072, -.056, .030, .060, .10]), n
 line = lambda p: sum(np.interp(p[:, 1] + d, LY, LZ) * w for d, w in ((-.009, .15), (-.0045, .22), (0, .26), (.0045, .22), (.009, .15)))  # rounded where it turns
 def edge_of(p): return min(np.linalg.norm(p[1:] - (a + (b - a) * np.clip((p[1:] - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1))) for a, b in zip(np.c_[LY, LZ][:-3], np.c_[LY, LZ][1:-2]))
 def puff(u, v): p = C + dirs(u, v) * .1; k = math.exp(-((p[1] - EAR[1]) / .035) ** 2 - ((p[2] - EAR[2]) / .04) ** 2) * (abs(p[0]) > .05); q = C + dirs(u, v) * look(BARE, u, v); near = float(smooth(.002, .024, edge_of(q))) if q[1] < -.03 else 1.; return .0008 + .0037 * near + .019 * k * near * float(smooth(-.082, -.050, q[1]))  # its edge lies on the cheek like a gasket, so that the ear behind it is not seen
-cap = dome('cap', np.maximum(BARE, blur(BARE, 6)), puff, [lambda p: p[:, 2] - line(p)], 'liner', 84, 48); s.rim(cap, .003, steps=1); s.tag(cap, 'liner', 'head')
+cap = dome('cap', np.maximum(BARE, blur(BARE, 6)), puff, [lambda p: p[:, 2] - line(p)], 'liner', 84, 48); cv0 = verts(cap, False); put(cap, cl.outside(cv0, face_tree, np.where((cv0[:, 1] > -.09) & (cv0[:, 2] > 1.60), .0022, .0010))); cap_tree = BVHTree.FromPolygons(verts(cap, False).tolist(), [list(p.vertices) for p in cap.data.polygons]); s.rim(cap, .003, steps=1); s.tag(cap, 'liner', 'head')
 # --- the shells
 arch = lambda p: np.hypot((p[:, 1] - EAR[1] - .002) / .050, (p[:, 2] - EAR[2] + .012) / .072) - 1
 front = dome('shell_front', HULL, .0125, [lambda p: -.010 - p[:, 1] - .10 * np.maximum(0, 1.77 - p[:, 2]) * 0, lambda p: p[:, 2] - np.interp(p[:, 1], [-.17, -.10, -.06, 0], [1.7385, 1.7315, 1.716, 1.712]), arch], 'shell', 84, 46, 1.9)
@@ -74,7 +75,7 @@ Q, N = [], []
 for t in np.linspace(0, 1, 41):
     q = chin(t); h = face_tree.find_nearest(Vector(q)); Q.append(np.array(h[0])); N.append(np.array(h[1]))
 for _ in range(14): Q[1:-1] = [(a + b * 2 + c) / 4 for a, b, c in zip(Q, Q[1:], Q[2:])]; N[1:-1] = [(a + b + c) / 3 for a, b, c in zip(N, N[1:], N[2:])]
-N = [n / np.linalg.norm(n) for n in N]; gap_ = [.0014 + .0006 * float(smooth(1.0, .45, abs(t - .5) * 2)) for t in np.linspace(0, 1, 41)]; Q = [q + n * g for q, n, g in zip(Q, N, gap_)]; cs = s.ribbon('chin', Q, N, .019, .0022, 'webbing', 'head'); cv_ = verts(cs, False); gp = np.array([(v - np.array(Q[i])) @ N[i] for v, i in zip(cv_, [int(np.argmin(((np.array(Q) - v) ** 2).sum(1))) for v in cv_])]); import cloth as cl_; put(cs, cl_.outside(cv_, face_tree, np.where(gp > .0010, .0032, .0010))); cl_.weigh(cs, sk, 5); P.append(cs); k = 34; T_ = Q[k + 1] - Q[k - 1]; P.append(s.box('snap', Q[k] + N[k] * .0025, T_, np.cross(N[k], T_), N[k], (.022, .021, .004), .0012, 'plastic', 'head')); P[-1].vertex_groups.clear(); cl_.weigh(P[-1], cs, 3)
+N = [n / np.linalg.norm(n) for n in N]; gap_ = [.0014 + .0006 * float(smooth(1.0, .45, abs(t - .5) * 2)) for t in np.linspace(0, 1, 41)]; Q = [q + n * g for q, n, g in zip(Q, N, gap_)]; cs = s.ribbon('chin', Q, N, .019, .0022, 'webbing', 'head'); cv_ = verts(cs, False); gp = np.array([(v - np.array(Q[i])) @ N[i] for v, i in zip(cv_, [int(np.argmin(((np.array(Q) - v) ** 2).sum(1))) for v in cv_])]); import cloth as cl_; put(cs, cl_.outside(cv_, face_tree, np.where(gp > .0010, .0032, .0010))); c2_ = verts(cs, False); on_cap = c2_[:, 2] > np.interp(c2_[:, 1], LY, LZ) - .004; c2_[on_cap] = cl_.outside(c2_[on_cap], cap_tree, np.where(gp[on_cap] > .0010, .0042, .0026)); put(cs, c2_); cl_.weigh(cs, sk, 5); P.append(cs); k = 34; T_ = Q[k + 1] - Q[k - 1]; P.append(s.box('snap', Q[k] + N[k] * .0025, T_, np.cross(N[k], T_), N[k], (.022, .021, .004), .0012, 'plastic', 'head')); P[-1].vertex_groups.clear(); cl_.weigh(P[-1], cs, 3)
 helmet = s.join('helmet', [front, back, cap] + P)
 # --- goggles, worn up on the helmet or down over the eyes
 def goggles(name, centre, on_, strap):  # centre(a): middle line of the frame at angle a from the front, radius: outward direction
