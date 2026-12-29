@@ -21,7 +21,7 @@ All timings come from one fast gaming PC. **No weaker computer, no laptop, no St
 4. **The most visible weakness is the first start: 15 to 18 seconds** on a fast PC, almost all of it spent building 204 graphics programs. A desktop version would not fix that by itself.
 5. **The graphics are held back by one missing part, not by the browser.** The game paints straight to the screen. Without an intermediate picture with depth and full brightness range, there's no contact shading, bloom, smoother edges, or soft smoke across the whole scene. That part can be added to the present engine.
 6. **Multiplayer works well for four friends, but isn't ready to be sold.** It relies on free public services without guarantees, it stutters when a connection loses packets, the match ends when the host leaves, and the host can cheat.
-7. **One real fault was found.** In the largest custom matches a player who joins, returns or watches can be disconnected, because one message exceeds a limit of the connection library. It is a small fix and should come first.
+7. **One real fault was found.** In the largest custom matches a player who joins, returns or watches can be disconnected, because one message exceeds a limit of the connection library. **Fixed on 29 December 2026** (`src/net/pieces.js`): large messages now travel in pieces.
 8. **Steam is realistic with the present code,** packaged with Electron. The main technical question, whether the Steam overlay works reliably, should be answered by a small trial before any promise is made.
 9. **The code grew very fast:** 719 commits in six days and about 3.2 MB of source. The rules are clean and well tested. The three largest files and very long lines are now the main cost of each new feature.
 
@@ -269,7 +269,7 @@ PeerJS refuses any single message of 16,300 bytes or more on this kind of channe
 - With unlimited missiles and heavy fire it was over the limit 11 to 13% of the time for spectators, up to 2% for players. The largest was 18.0 KB.
 - **Confirmed in a real connection:** after one message of 16.4 KB the host had dropped the guest. The guest noticed only 8.3 seconds later, by silence, then came back. If the whole situation is still too large, the same thing happens again.
 
-Each new kind of object makes the message larger, so ordinary matches will reach the limit in time. The fix is to cut large messages into pieces, and add a test that watches the size. It's small.
+Each new kind of object makes the message larger, so ordinary matches will reach the limit in time. The fix is to cut large messages into pieces, and add a test that watches the size. It's small. **Done on 29 December 2026:** `src/net/pieces.js`, watched by `test/pieces.test.js`.
 
 ### What it is suitable for
 
