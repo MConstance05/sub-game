@@ -111,6 +111,10 @@ for s_ in (1, -1):  # the hand: sinews over its back, the three lines of the pal
     h_ -= .00045 * ln * un_; col[k] *= 1 - (ln * un_)[:, None] * np.array((.10, .19, .19)); hgt[k] += h_
 hgt -= crease * .00036; col *= (1 - .10 * np.clip(crease, 0, 1))[:, None]; hgt *= 1 - inside_; hgt = hgt * (1 - nail) - .00001 * nail
 vein = hand * (n[:, 0] * np.sign(p[:, 0]) > .3) * (z > .80) * (z < .90); vn = np.exp(-(f.noise(p * (1, 1, .16), 85, 41) / .20) ** 2) * vein; hgt += .00026 * vn; col = col * (1 - .10 * vn[:, None] * np.array((1.2, .5, .2)))
+ruddy = f.fbm(p, 55, 3, 77); tip = np.zeros(len(p))
+for s_ in (1, -1):
+    for fg in ('index', 'middle', 'ring', 'pinky', 'thumb'): tip = np.maximum(tip, hand * np.exp(-(np.linalg.norm(p * (s_, 1, 1) - tail[f'{fg}_03_l'], axis=1) / .013) ** 2))
+col *= 1 + (hand * (.55 * np.clip(knuck, 0, 1) + .5 * tip + .35 * ruddy))[:, None] * np.array((.03, -.17, -.17))  # hands that work: red knuckles and fingertips, uneven between
 # colour of the fine relief, spots, beard, nails, lips
 col *= (1 + .065 * n1 + .055 * n2 + .05 * n3)[:, None]; blot = f.fbm(p, 120, 3, 23); col *= 1 + (blot * head)[:, None] * np.array((.01, -.045, -.05)); col *= (1 - (.10 * pore * (.4 + nose) * head + .07 * net * np.where(head, .5, 1)))[:, None]
 fa, fb, fn = f.cells(p, 170, 14); fr = (fn > .80) * smooth(.23, .12, fa + .05 * n3) * np.where(head, both((.03, -.14, 1.64), .05), .35); col *= (1 - .13 * fr[:, None] * np.array((.7, 1, 1.2)))

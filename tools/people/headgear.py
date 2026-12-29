@@ -90,8 +90,10 @@ def goggles(name, centre, on_, strap):  # centre(a): middle line of the frame at
     m = 56; ts = np.arange(2 * m) / (2 * m)
     def edge(t):  # place in the frame's own plane: (angle, height)
         th = t * 2 * np.pi; ca, sa = math.cos(th), math.sin(th); f = (abs(ca) ** 3.2 + abs(sa) ** 3.2) ** (-1 / 3.2); return ca * f, sa * f
+    def curve(q, j, f):  # round, not in straight pieces: the lens shows every bend
+        p0, p1, p2, p3 = q[max(j - 1, 0)], q[j], q[j + 1], q[min(j + 2, 36)]; p0 = 2 * p1 - p2 if j == 0 else p0; p3 = 2 * p2 - p1 if j == 35 else p3; return p1 + .5 * f * (p2 - p0 + f * (2 * p0 - 5 * p1 + 4 * p2 - p3 + f * (3 * (p1 - p2) + p3 - p0)))
     def at(a, h, o):  # a -1..1 along, h -1..1 up, o outwards
-        a = np.clip(a, -1.06, 1.06); i = (a + 1) / 2 * 36; j = int(np.clip(i, 0, 35)); f = i - j; cc, nn, uu = (q[j] * (1 - f) + q[j + 1] * f for q in (c, n, up)); H = .0365 * (1 - .22 * abs(a) ** 3); y = h * H + (.0135 * math.exp(-abs(a / .20) ** 2.6) if h < 0 else 0) * -h; return cc + uu * y + nn * o
+        a = np.clip(a, -1.06, 1.06); i = (a + 1) / 2 * 36; j = int(np.clip(i, 0, 35)); f = i - j; cc, nn, uu = (curve(q, j, f) for q in (c, n, up)); H = .0365 * (1 - .22 * abs(a) ** 3); y = h * H + (.0135 * math.exp(-abs(a / .20) ** 2.6) if h < 0 else 0) * -h; return cc + uu * y + nn * o
     # moved out until nothing of the head touches the frame, then a foam lip down to it all round
     def under(p, n_): h = on_.ray_cast(Vector(p + n_ * .05), Vector(-n_), .12); return .05 - h[3] if h[0] else -.05
     need = np.full(37, -.05)
@@ -100,18 +102,25 @@ def goggles(name, centre, on_, strap):  # centre(a): middle line of the frame at
     for i in range(37): need[i] = max(need[i], under(at(A[i], .97, 0), n[i]), under(at(A[i], -.97, 0), n[i]))
     need = np.maximum(need, need[::-1]); wide_ = np.array([max(need[max(0, i - 4):i + 5]) for i in range(37)]); wide_ = np.convolve(np.pad(wide_, 5, mode='edge'), np.ones(11) / 11, 'valid'); wide_ = np.full(37, wide_.max()) if on_ is shells else wide_; c = c + n * (wide_ + .0045)[:, None]; print(name, 'moved', wide_.round(3)[::6])
     foam = []
-    for q_, k_ in ((1, .93), (1, 1.035), (.72, 1.055), (.30, 1.05), (-.05, 1.03)):
-        r_ = []
-        for t in ts: e_ = edge(t); a_ = e_[0] * (1 - (1 - k_) * .45); p_ = at(a_, e_[1] * k_, .001); i = int(round((np.clip(a_, -1, 1) + 1) * 18)); d_ = min(.026, max(0, -under(p_, n[i]) + .0012)); r_.append(p_ - n[i] * d_ * q_)
+    for q_, k_ in ((1, .93), (1, 1.035), (.72, 1.055), (.30, 1.05), (-.05, 1.03), (None, 1.0)):  # the last one lies inside the frame
+        r_ = []; dep = []
+        for t in ts: e_ = edge(t); a_ = e_[0] * (1 - (1 - k_) * .45); p_ = at(a_, e_[1] * k_, .001); i = int(round((np.clip(a_, -1, 1) + 1) * 18)); dep.append(min(.036, max(0, -under(p_, n[i]) + .0012))); r_.append((p_, n[i]))
+        dep = np.array(dep); dep = np.max([np.roll(dep, j) for j in range(-2, 3)], 0); dep = np.mean([np.roll(dep, j) for j in range(-1, 2)], 0)  # beside the nose the face falls away in a step: the foam follows it early, a little inside the skin
+        r_ = [p_ - n_ * d_ * q_ if q_ is not None else p_ + n_ * .008 for (p_, n_), d_ in zip(r_, dep)]
         foam.append(r_)
     f_ = np.array(foam); 
-    for _ in range(3): f_[:-1] = (np.roll(f_[:-1], 1, 1) + 2 * f_[:-1] + np.roll(f_[:-1], -1, 1)) / 4
+    for _ in range(3): f_[:-2] = (np.roll(f_[:-2], 1, 1) + 2 * f_[:-2] + np.roll(f_[:-2], -1, 1)) / 4
     G.append(s.grid(list(f_), True, name='lip', paint='foam', bone='head', flip=True))
     for o, k_ in pr: rows.append([at(edge(t)[0] * (1 - (1 - k_) * .45), edge(t)[1] * k_, o) for t in ts])
     G.append(s.grid(rows, True, name='frame', paint='rubber', bone='head', flip=True)); G.append(s.grid(rows[:1] + [[at(edge(t)[0] * .93, edge(t)[1] * .80, .001) for t in ts], [at(edge(t)[0] * .93, edge(t)[1] * .84, .020) for t in ts]], True, name='inner', paint='rubber', bone='head'))
     L, LU = [], []
     for q in (1.0, .965, .86, .72, .56, .4, .22, .06): LU += [(q * .98, float(t) * .98 + .01) for t in ts]; L.append([at(edge(t)[0] * .955 * q, edge(t)[1] * .885 * q, .0240 + .0025 * (1 - q * q)) for t in ts])
     LU += [(0., .5)] * 4; lens = s.grid(L, True, (7,), name='lens' + name[7:], paint='lens', bone='head'); lens.data.uv_layers[0].data.foreach_set('uv', [c_ for l_ in lens.data.loops for c_ in LU[l_.vertex_index]])  # its outer side looks away from the face; across: how near the edge, up: place along it
+    def sheet(a, h): i = (np.clip(a, -1, 1) + 1) / 2 * 36; j = int(np.clip(i, 0, 35)); return curve(c, j, i - j) + curve(up, j, i - j) * h * .0365 + curve(n, j, i - j) * .0025 * (1 - a * a) * (1 - h * h)
+    nl = []  # which way the lens faces, from its own smooth sheet and not from the pieces it is drawn with
+    for q in (1.0, .965, .86, .72, .56, .4, .22, .06, 0):
+        for t in (ts if q else (0.,)): a_, h_ = edge(t)[0] * .955 * q, edge(t)[1] * .885 * q; v_ = np.cross(sheet(a_ + .02, h_) - sheet(a_ - .02, h_), sheet(a_, h_ + .02) - sheet(a_, h_ - .02)); v_ /= np.linalg.norm(v_); nl.append(v_ if v_ @ n[18] > 0 else -v_)
+    lens.data.normals_split_custom_set_from_vertices(nl)
     for sd in (1, -1):
         k_ = -1 if sd > 0 else 0; q = at(sd * 1.0, 0, .012); al = np.cross(up[k_], n[k_]) * sd; al = al if al @ (q - c[18]) > 0 else -al; G.append(s.box('post', q + al * .001, up[k_], n[k_], al, (.031, .0085, .0085), .002, 'plastic', 'head'))
     S, M = strap(at); G.append(s.ribbon('strap', S, M, .024, .0014, 'elastic', 'head')); return s.join(name, G)
