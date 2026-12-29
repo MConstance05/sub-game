@@ -35,6 +35,12 @@ def underjaw(o):  # where the chin strap runs the skin goes with the head and th
         for m, w in g.items():
             if m.startswith('clavicle'): o.vertex_groups[m].add([int(j)], w * (1 - high[j]), 'REPLACE')
 underjaw(D['skin'])
+def blunt(o, most, rounds=12):  # no fold ends in a spike: a point stands out from its neighbours by no more than this
+    v = verts(o); e = edges(o); n = np.bincount(e.ravel(), minlength=len(v)); start = v.copy(); inside = np.bincount(np.array([p.edge_keys for p in o.data.polygons if len(p.vertices) == 4]).reshape(-1, 4, 2)[:, :, 0].ravel(), minlength=len(v)) > 0
+    for _ in range(rounds):
+        m = np.stack([np.bincount(e[:, 0], v[e[:, 1], c], len(v)) + np.bincount(e[:, 1], v[e[:, 0], c], len(v)) for c in range(3)], 1) / np.maximum(n, 1)[:, None]; d = m - v; l = np.linalg.norm(d, axis=1); k = np.where((n == 4) & inside & (start[:, 2] < .46), np.clip(1 - most / np.maximum(l, 1e-9), 0, 1), 0); v = v + d * (k * .7)[:, None]
+    print('blunt', o.name, 'moved', (np.linalg.norm(v - start, axis=1) > 1e-4).sum(), 'of', len(v), 'by at most', np.linalg.norm(v - start, axis=1).max().round(4)); M = np.linalg.inv(np.array(o.matrix_world)); put(o, v @ M[:3, :3].T + M[:3, 3])
+blunt(D['trousers'], .0016)
 steady(D['jersey'], 1.425, 1.462, .0038, .16, .6, .65); steady(D['shirt'], 1.425, 1.462, .0026, .16, .8, .85)
 from mathutils.bvhtree import BVHTree
 import cloth as cl
