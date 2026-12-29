@@ -26,7 +26,6 @@ for p, n in enumerate(('face', 'hands', 'arms')):
     I = sk['I'].reshape(-1, 3)[which == p]; u, inv = np.unique(I, return_inverse=True); OUT.append(dict(sk, name=n, part=p, I=inv.ravel(), **{k: sk[k][u] for k in 'PNUBW'}))
 for n, mat, part in (('brows', 'hair', 0), ('lashes', 'hair', 0), ('hair', 'hair', 3), ('hair_low', 'hair', 4), ('eye_l', 'eye', 0), ('eye_r', 'eye', 0), ('socket_l', 'eye', 0), ('socket_r', 'eye', 0), *((k, 'cloth', PARTS.index(k)) for k in ('jersey', 'trousers', 'shirt')), *((k, 'gear', PARTS.index(k)) for k in ('vest', 'helmet', 'goggles_up', 'goggles_down', 'belt', 'radio', 'boots', 'gloves', 'tool'))):
     q = piece(n, D[n], mat, part, TINT.get(n, 0)); 
-    if n.startswith('socket'): q['U'][:] = (.02, .02)
     OUT.append(q)
 blob, L = bytearray(), []
 for q in OUT:

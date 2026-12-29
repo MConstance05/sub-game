@@ -17,13 +17,15 @@ def picture(size=512, colour=((.215, .235, .225), (.265, .235, .175)), seed=3, p
             i, j = int((px / .012 + 1) / 2 * size), int((py / .012 + 1) / 2 * size); c = int(4)
             if c < i < size - c and c < j < size - c: s_ = np.s_[j - c:j + c + 1, i - c:i + c + 1]; red[s_] = np.maximum(red[s_], .6 * np.exp(-((x[s_] * .012 - px) ** 2 + (y[s_] * .012 - py) ** 2) / (2 * w * w)))
             d += rng.normal(0, .28); px += np.cos(d) * .00006; py += np.sin(d) * .00006
-    e = np.clip(np.abs(x), 0, 1); scl = np.array((.80, .765, .735)) * (1 - .10 * smooth(.45, 1, e))[..., None] * np.array((1, 1, 1)); scl = scl * (1 - np.array((.02, .10, .12)) * smooth(.5, 1, e)[..., None]); scl = scl * (1 - np.array((.06, .42, .42)) * red[..., None])
-    k = smooth(IRIS * 1.07, IRIS * .93, r)[..., None]; c = np.clip(scl * (1 - k) + ir * k, 0, 1)
+    e = np.clip(np.abs(x), 0, 1); scl = np.array((.71, .675, .645)) * (1 - .10 * smooth(.45, 1, e))[..., None] * np.array((1, 1, 1)); scl = scl * (1 - np.array((.02, .10, .12)) * smooth(.5, 1, e)[..., None]); scl = scl * (1 - np.array((.06, .42, .42)) * red[..., None])
+    k = smooth(IRIS * 1.07, IRIS * .93, r)[..., None]; c = np.clip(scl * (1 - k) + ir * k, 0, 1); u_ = np.clip((x + 1) / 2 / .12, 0, 1); pt = (x < -.75) & (y < -.75); g_ = smooth(.05, .85, u_)[..., None]; c = np.where(pt[..., None], np.array((.66, .56, .52)) * (1 - g_) + np.array((.50, .235, .20)) * g_, c)  # low on the left: from the white of the eye to flesh, for the corners
     im = bpy.data.images.new('eye', size, size); im.pixels = np.dstack([c, np.ones_like(r)]).astype(np.float32).ravel(); im.filepath_raw = path; im.file_format = 'PNG'; im.save(); return im
 def socket(name, at, side):  # flesh behind the ball: closes the corners, with the pink caruncle at the nose
-    V = [(0, -.0045, 0)]; F = []; n = 20
-    for i in range(n): a = 2 * math.pi * i / n; c = math.cos(a) * side; V.append((.0158 * math.cos(a), .0010 * max(c, 0) - .0058 * max(-c, 0) - .003, .0085 * math.sin(a)))
-    F = [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)]; m = bpy.data.meshes.new(name); m.from_pydata(V, [], F); m.polygons.foreach_set('use_smooth', [True] * n); o = link(bpy.data.objects.new(name, m)); o.location = at; return o
+    V, F, U = [], [], []; n = 28; Z = .0088  # rows of [distance to the side, depth], close along the ball where it comes out, then outwards
+    for r_, d_ in ((.0092, -.0074), (.0108, -.0062), (.0120, -.0054), (.0134, -.0046), (.0156, -.0036)):
+        for i in range(n):
+            a = 2 * math.pi * i / n; nose = max(-math.cos(a) * side, 0); V.append((r_ * math.cos(a), d_ - .0016 * nose * float(smooth(.0105, .0150, r_)) + (.0010 + .0030 * float(smooth(.0125, .0160, r_))) * (1 - nose), Z * math.sin(a) * r_ / .0156)); U.append((.012 + .10 * float(np.clip((r_ * abs(math.cos(a)) - (.0112 if nose else .0143)) / .0030, 0, 1)), .06))
+    F = [(k * n + i, k * n + n + i, k * n + n + (i + 1) % n, k * n + (i + 1) % n) for k in range(4) for i in range(n)]; m = bpy.data.meshes.new(name); m.from_pydata(V, [], F); u = m.uv_layers.new(name='UVMap'); u.data.foreach_set('uv', [c for l in m.loops for c in U[l.vertex_index]]); m.polygons.foreach_set('use_smooth', [True] * len(F)); o = link(bpy.data.objects.new(name, m)); o.location = at; return o
 def eye(name, at, seg=24, rings=(0, .0011, .0022, .0034, .0047, .0058, .0068, .0082, .0098, .0113, .01225)):  # rings: distance from the axis
     V, F, U = [], [], []; hx = lambda r: math.sqrt(R * R - r * r)
     def depth(r):  # the ball, and the cornea standing on it, joined softly at the limbus

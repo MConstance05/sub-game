@@ -14,7 +14,10 @@ v0 = cl.part(j0, lambda c: np.isin(tl[:, 1], (1, 3)), 'vest_0')
 def armhole(p): q = np.abs(p[:, 0]); return np.hypot((q - .216) / np.where(q < .216, .066, .09), (p[:, 2] - 1.335) / np.where(p[:, 2] < 1.335, .100, .125)) - 1
 def neck(p): f = p[:, 1] < .0; zc = np.where(f, 1.500, 1.535); return np.maximum(np.hypot(p[:, 0] / np.where(f, .072, .082), (p[:, 2] - zc) / np.where(f, .092, .052)) - 1, zc * 0 - 1)
 for f in (lambda p: p[:, 2] - (1.052 + .012 * np.cos(p[:, 0] * 14)), armhole, neck): cl.cut(v0, f)
-co = verts(v0, False); E = edges(v0); ed = cl.border(v0); n = normals(v0); co = co + n * .012; co = cl.relax(co, E, 26, .5, np.where(ed, .25, 1.)); jt = tree_of(U['jersey_hi']); co = cl.outside(co, jt, np.where(ed, .012, .017)); put(v0, cl.relax(co, E, 2, .4))
+co = verts(v0, False); E = edges(v0); ed = cl.border(v0); n = normals(v0); co = co + n * .012; co = cl.relax(co, E, 26, .5, np.where(ed, .25, 1.)); jt = tree_of(U['jersey_hi']); co = cl.outside(co, jt, np.where(ed, .012, .017)); 
+w_ = smooth(1.36, 1.42, co[:, 2]) * smooth(.75, .12, armhole(co)); d_ = []
+for i in np.where(w_ > 0)[0]: h = jt.find_nearest(Vector(co[i])); a, m = np.array(h[0]), np.array(h[1]); d_.append(np.linalg.norm(co[i] - a)); co[i] += (a + m * .0065 - co[i]) * w_[i]  # over the shoulder it lies on the jersey
+print('shoulder stood off', np.percentile(d_, [10, 50, 90, 100]).round(4)); put(v0, cl.relax(co, E, 2, .4))
 lo = cl.finer(v0, 'vest'); hi = cl.finer(lo, 'vest_hi', 2)
 def quilt(o):  # panels: seams pull it in, the filling pushes it out
     p = verts(o, False); n = normals(o); ax, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; frontm = smooth(-.0, -.03, y); lines = np.full(len(p), 9.)
@@ -28,9 +31,9 @@ def bodyonly(o):  # the vest goes with the chest; an arm that is raised lifts it
     N_ = {g.index: g.name for g in o.vertex_groups}; get = {n: (o.vertex_groups.get(n) or o.vertex_groups.new(name=n)) for n in ('spine_02', 'spine_03', 'clavicle_l', 'clavicle_r')}
     for v in o.data.vertices:
         a = [(g.group, g.weight) for g in v.groups if re.match('(upperarm|lowerarm|hand)', N_.get(g.group, ''))]; w = sum(x for _, x in a)
+        keep = float(smooth(1.425, 1.470, v.co.z)); part_ = a; w *= 1 - keep  # over the shoulder it sinks with the arm, or it would stand off like a wing
         if w: up_ = .35 * float(smooth(1.38, 1.44, v.co.z)); lo_ = float(smooth(1.30, 1.20, v.co.z)); get['clavicle_l' if v.co.x > 0 else 'clavicle_r'].add([v.index], w * up_, 'ADD'); get['spine_03'].add([v.index], w * (1 - up_) * (1 - lo_), 'ADD'); get['spine_02'].add([v.index], w * (1 - up_) * lo_, 'ADD')
-    for i, n in N_.items():
-        if re.match('(upperarm|lowerarm|hand)', n): o.vertex_groups.remove(o.vertex_groups[n])
+        for g, x in part_: o.vertex_groups[N_[g]].add([v.index], x * keep, 'REPLACE') if keep else o.vertex_groups[N_[g]].remove([v.index])
     return o
 for o in (lo, hi, v0):
     cl.weigh(o, U['jersey'], 6); bodyonly(o); s.tag(o, 'vest'); o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons))
@@ -48,7 +51,7 @@ zs = np.linspace(1.402, 1.080, 60); Q, N = [], []
 for z in zs: h = vt.ray_cast(Vector((.0004, -.6, z)), Vector((0, 1, 0))); h = h if h[0] and h[0].y < 0 else vt.find_nearest(Vector((0, -.2, z))); Q.append(np.array(h[0]) * (0, 1, 0) + (0, 0, z)); N.append(np.array((0, -1., .0)))
 Q = np.array(Q); 
 for _ in range(6): Q[1:-1] = (Q[:-2] + 2 * Q[1:-1] + Q[2:]) / 4
-z_ = s.ribbon('zip', Q + (0, -.0022, 0), N, .026, .0022, 'zip'); cl.weigh(z_, U['jersey'], 6); bodyonly(z_); s.tag(z_, 'zip'); P.append(z_)
+z_ = s.ribbon('zip', Q + (0, -.0052, 0), N, .024, .0022, 'zip'); z_.data.flip_normals(); cl.weigh(z_, U['jersey'], 6); bodyonly(z_); s.tag(z_, 'zip'); P.append(z_)
 g = Q[5] + (0, -.0042, 0); P.append(s.box('slider', g, (1, 0, 0), (0, 0, 1), (0, -1, 0), (.009, .013, .0045), .0015, 'metal', 'spine_03')); P.append(s.box('pull', g + (0, -.003, -.020), (1, 0, 0), (0, 0, 1), (0, -1, 0), (.006, .030, .0022), .001, 'webbing', 'spine_03'))
 # inflation handle: a red bead on a short cord, low on the left
 h_ = vt.ray_cast(Vector((.128, -.6, 1.115)), Vector((0, 1, 0)))[0]; h_ = np.array(h_); P.append(s.tube('cord', s.curve([h_ + (0, .002, .035), h_ + (.002, -.006, .022), h_ + (.001, -.006, .006)], 10), .0013, 6, 'webbing', 'spine_01')); P.append(s.ball('bead', h_ + (.001, -.0075, -.004), (.0062, .0062, .0095), 12, 'red', 'spine_01'))
@@ -62,7 +65,13 @@ for x_, r_, h__ in ((-.012, .0062, .012), (.004, .0050, .009)): o = top + X * x_
 o = top + X * .019; R.append(s.grid([A(.0052, -.002, o), A(.0052, .010, o), A(.0040, .014, o), A(.0036, .080, o), A(.0028, .083, o)], True, (4,), 'aerial', 'rubber', k, 40))
 # lead: from the left cup, down behind the shoulder of the vest to the radio, coiled for a hand's length
 def lead(p): h = vt.find_nearest(Vector(p)); a, m = np.array(h[0]), np.array(h[1]); return a + m * .006
-st = np.array((.108, -.020, 1.603)); L = s.curve([st, (.112, -.020, 1.570), (.104, -.050, 1.535), lead((.095, -.09, 1.47)), lead((.060, -.16, 1.36)), lead((.030, -.19, 1.318)), lead((-.030, -.19, 1.300)), lead((-.075, -.2, 1.325)), top + nn * .0 + X * .0 + Yv * .006], 150); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))]; T, Na, Nb = s.frames(L); co_ = smooth(.115, .135, d) * smooth(.300, .280, d); rr = .0042 * co_
+st = np.array((.108, -.020, 1.603)); L = s.curve([st, (.112, -.020, 1.570), (.104, -.050, 1.535), lead((.095, -.09, 1.47)), lead((.060, -.16, 1.36)), lead((.030, -.19, 1.318)), lead((-.030, -.19, 1.300)), lead((-.075, -.2, 1.325)), top + nn * .0 + X * .0 + Yv * .006], 150)
+for _ in range(6):  # nowhere closer to the vest than its own coils and the tape on it need
+    for i in range(38, 143):
+        h = vt.find_nearest(Vector(L[i])); a, m = np.array(h[0]), np.array(h[1]); want = .0100 if i < 100 else .0050; g_ = (L[i] - a) @ m
+        if g_ < want: L[i] = L[i] + m * (want - g_)
+    L[1:-1] = L[1:-1] * .5 + (L[:-2] + L[2:]) * .25
+d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))]; T, Na, Nb = s.frames(L); co_ = smooth(.115, .135, d) * smooth(.300, .280, d); rr = .0042 * co_
 fine = np.interp(np.linspace(0, d[-1], 620), d, np.arange(150)); at = lambda a, i: np.stack([np.interp(i, np.arange(150), a[:, q]) for q in range(3)], 1); ph = np.cumsum(np.interp(fine, np.arange(150), co_)) * 2 * np.pi / 12; r_ = np.interp(fine, np.arange(150), rr); H = at(L, fine) + at(Na, fine) * (np.cos(ph) * r_)[:, None] + at(Nb, fine) * (np.sin(ph) * r_)[:, None]
 keep = np.r_[0:len(H):6]; mk = np.interp(fine, np.arange(150), co_) > .02; keep = np.array(sorted(set(keep) | set(np.where(mk)[0][::1]))); lead_ = s.tube('lead', H[keep], .0014, 5, 'rubber'); lv = verts(lead_, False); lead_.vertex_groups.clear(); a = lead_.vertex_groups.new(name='head'); b = lead_.vertex_groups.new(name='spine_03'); hw = smooth(1.50, 1.595, lv[:, 2]) * (np.arange(len(lv)) < len(lv) * .4)
 for i, q in enumerate(hw): a.add([i], float(q), 'REPLACE'); b.add([i], float(1 - q), 'REPLACE')
