@@ -70,7 +70,7 @@ TONE = np.array((1.0, .90, .82)); col = col * TONE * .93  # a face that works ou
 n1 = f.fbm(p, 60, 4, 1); n2 = f.fbm(p, 260, 3, 5); n3 = f.fbm(p, 900, 2, 9)
 red = .34 * both((.050, -.126, 1.644), .030) + .10 * g3((0, -.172, 1.636), .020) + .5 * both((.098, -.02, 1.66), .034) + .28 * g3((0, -.148, 1.568), .018) + .25 * both((.030, -.150, 1.700), .025) + .35 * smooth(.02, .10, z - 1.46) * 0
 red = red + .35 * (1 - smooth(1.50, 1.58, z)) * head * smooth(-.02, -.09, y)
-red = red - .75 * np.clip(g3((0, -.165, 1.642), .022) + .75 * both((.022, -.148, 1.638), .016), 0, 1); red *= 1 + 1.0 * n1 + .6 * n2; red = np.clip(red, -.8, 1.3)[:, None]; col = col * (1 - red * np.array((.015, .20, .19)))
+red = red - .75 * np.clip(g3((0, -.165, 1.642), .022) + .75 * both((.022, -.148, 1.638), .016), 0, 1); red *= 1.25 + 1.2 * n1 + .8 * n2; red = np.clip(red, -.9, 1.5)[:, None]; col = col * (1 - red * np.array((.015, .20, .19)))
 tan_ = np.clip(.5 + .5 * smooth(1.60, 1.72, z) - .3 * both((.036, -.15, 1.66), .02), 0, 1) * head; col = col * (1 - .10 * tan_[:, None] * np.array((.5, .9, 1.4)))
 # hands
 def seg(a, b): a, b = np.array(a), np.array(b); d = b - a; t = np.clip(((p * (s_, 1, 1)) - a) @ d / (d @ d), 0, 1); return t, np.linalg.norm(p * (s_, 1, 1) - a - t[:, None] * d, axis=1)
@@ -131,7 +131,7 @@ for s_ in (1, -1):
     for fg in ('index', 'middle', 'ring', 'pinky', 'thumb'): tip = np.maximum(tip, hand * np.exp(-(np.linalg.norm(p * (s_, 1, 1) - tail[f'{fg}_03_l'], axis=1) / .013) ** 2))
 col *= 1 + (hand * (.55 * np.clip(knuck, 0, 1) + .5 * tip + .35 * ruddy))[:, None] * np.array((.03, -.17, -.17))  # hands that work: red knuckles and fingertips, uneven between
 # colour of the fine relief, spots, beard, nails, lips
-col *= (1 + .065 * n1 + .055 * n2 + .05 * n3)[:, None]; blot = f.fbm(p, 120, 3, 23); col *= 1 + (blot * head)[:, None] * np.array((.01, -.045, -.05)); col *= (1 - (.10 * pore * (.4 + nose) * head + .07 * net * np.where(head, .5, 1)))[:, None]
+col *= (1 + .065 * n1 + .055 * n2 + .05 * n3)[:, None]; blot = f.fbm(p, 120, 3, 23); col *= 1 + (blot * head)[:, None] * np.array((.015, -.075, -.08)); col *= (1 - (.10 * pore * (.4 + nose) * head + .07 * net * np.where(head, .5, 1)))[:, None]
 fa, fb, fn = f.cells(p, 170, 14); fr = (fn > .80) * smooth(.23, .12, fa + .05 * n3) * np.where(head, both((.03, -.14, 1.64), .05), .35); col *= (1 - .13 * fr[:, None] * np.array((.7, 1, 1.2)))
 ma, _, mn = f.cells(p, 38, 15); mole = (mn > .90) * smooth(.045, .028, ma) * head * (1 - sc); col *= (1 - .55 * mole[:, None]); hgt += mole * .0002
 beard = hairline.beard(p) * head; ba, _, bn = f.cells(p, 1250, 51); dots = np.exp(-(ba / .27) ** 2) * (bn > .25); bd = beard * (.75 + .25 * n2); col = col * (1 - bd[:, None] * np.array((.19, .15, .10))) * (1 - .52 * (beard * dots)[:, None]); hgt += beard * dots * .00004

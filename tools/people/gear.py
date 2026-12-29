@@ -13,7 +13,7 @@ j0 = U['jersey_0']; uvj = np.empty(len(j0.data.loops) * 2); j0.data.uv_layers[0]
 v0 = cl.part(j0, lambda c: np.isin(tl[:, 1], (1, 3)), 'vest_0')
 armhole = vl.armhole
 for f in (vl.hem, armhole, vl.neck): cl.cut(v0, f)
-co = verts(v0, False); E = edges(v0); ed = cl.border(v0); n = normals(v0); co = co + n * .012; co = cl.relax(co, E, 26, .5, np.where(ed, .25, 1.)); jt = tree_of(U['jersey_hi']); co = cl.outside(co, jt, np.where(ed, .009, .014 + .010 * smooth(1.20, 1.08, co[:, 2]))); 
+co = verts(v0, False); E = edges(v0); ed = cl.border(v0); n = normals(v0); co = co + n * .010; co = cl.relax(co, E, 26, .5, np.where(ed, .25, 1.)); jt = tree_of(U['jersey_hi']); co = cl.outside(co, jt, np.where(ed, .009, .0115 + .006 * smooth(1.20, 1.08, co[:, 2]))); 
 w_ = smooth(1.36, 1.42, co[:, 2]) * smooth(.75, .12, armhole(co)); d_ = []
 for i in np.where(w_ > 0)[0]: h = jt.find_nearest(Vector(co[i])); a, m = np.array(h[0]), np.array(h[1]); d_.append(np.linalg.norm(co[i] - a)); co[i] += (a + m * .0065 - co[i]) * w_[i]  # over the shoulder it lies on the jersey
 print('shoulder stood off', np.percentile(d_, [10, 50, 90, 100]).round(4)); put(v0, cl.relax(co, E, 2, .4))
@@ -23,7 +23,7 @@ def shape(o):  # flat panels of heavy cloth over foam: narrow seams, bound edges
     ridge = lambda q, fr, seed: np.clip(1 - np.abs(fl.noise(q + .02 * np.stack([fl.noise(q, 9, seed + i) for i in (1, 2, 3)], 1), fr, seed)) * 2.2, 0, 1) ** 1.6
     flank = smooth(.06, .15, ax); low = smooth(1.24, 1.12, z); w1 = ridge(p * (.35, .35, 1) + (p[:, :1] * .25) * np.array((0, 0, 1.)) * front[:, None], 15, 21); w2 = ridge(p * (.6, .6, 1), 34, 27); pull = np.exp(-((z - 1.24) / .10) ** 2) * flank  # it folds at the waist and under the arms
     wr = (.0062 * (.35 + .65 * np.maximum(np.maximum(flank * .9, pull), .75 * (1 - front))) * (.5 + .5 * low) * (w1 - .30) + .0026 * (.4 + .6 * flank) * (w2 - .3) + .0009 * fl.fbm(p, 60, 3, 8)) * body_ + fl.noise(p * (.7, .7, 1.4), 120, 12) * .0007 * np.exp(-(l / .010) ** 2) * body_
-    return p + n * (.0036 * full * (1 - zip_) - .0015 * zip_ + wr * (1 - zip_))[:, None]
+    return p + n * (.0024 * full * (1 - zip_) - .0015 * zip_ + wr * (1 - zip_))[:, None]
 put(hi, shape(hi)); hv = verts(hi, False); put(lo, hv[:len(lo.data.vertices)]); put(v0, hv[:len(v0.data.vertices)]); vt = tree_of(lo)
 sm = verts(lo, False); sm = cl.relax(sm, edges(lo), 14, .5, np.where(cl.border(lo), 0, 1.)); sm = cl.outside(sm, vt, np.full(len(sm), .0004)); ev = cl.finer(v0, 'even'); put(ev, sm); st_ = tree_of(ev); bpy.data.objects.remove(ev)  # tape and labels span the seams
 def bodyonly(o):  # the vest goes with the chest; an arm that is raised lifts its shoulder a little, no more

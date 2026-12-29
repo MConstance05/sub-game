@@ -52,7 +52,7 @@ export function createBody(rig, { seed = 0.37, name = 'idle' } = {}) {
         const b = Math.sin((life * TAU) / 4.3) * me.breath; pitchYaw(q, B.spine_02 * 4, 0, -b * 0.35 * RAD); pitchYaw(q, B.spine_03 * 4, 0, -b * 0.55 * RAD); pitchYaw(q, B.neck_01 * 4, 0, b * 0.7 * RAD); pitchYaw(q, B.clavicle_r * 4, 0, 0, -b * 0.8 * RAD); pitchYaw(q, B.clavicle_l * 4, 0, 0, b * 0.8 * RAD);
         const shut = me.blink ?? (blink ? (blink < 0.07 ? ease(blink / 0.07) : blink < 0.11 ? 1 : 1 - ease((blink - 0.11) / 0.15)) : 0), down = eye[1]; bulge = shut;
         const cross = Math.atan(0.0305 / Math.max(me.near, 0.3)); // both eyes on the same thing; awake but at ease, the upper lid rests on the iris, one a little lower than the other
-        for (const [i, e] of eyes.entries()) { pitchYaw(q, e.eye, eye[0] + (i ? -cross : cross), eye[1]); const idle = (i ? 4.6 : 3.6) * (1 - shut) * (1 + 0.25 * Math.sin(life * 0.37 + seed * 9)); post(q, e.up, ...about(e.upN, (-38 * shut - idle - clamp(down, -0.3, 0.5) * 38 * (1 - shut)) * RAD)); post(q, e.low, ...about(e.lowN, (8 * shut + 1.6 * (1 - shut) - clamp(down, -0.3, 0.4) * 10 * (1 - shut)) * RAD)); }
+        for (const [i, e] of eyes.entries()) { pitchYaw(q, e.eye, eye[0] + (i ? -cross : cross), eye[1]); const idle = (i ? 2.8 : 2.2) * (1 - shut) * (1 + 0.25 * Math.sin(life * 0.37 + seed * 9)); post(q, e.up, ...about(e.upN, (-38 * shut - idle - clamp(down, -0.3, 0.5) * 38 * (1 - shut)) * RAD)); post(q, e.low, ...about(e.lowN, (8 * shut + 2.4 * (1 - shut) - clamp(down, -0.3, 0.4) * 10 * (1 - shut)) * RAD)); }
         if (me.jaw) post(q, B.jaw * 4, ...about('jaw', -me.jaw * RAD));
         if (me.fist) for (const s of ['l', 'r']) { const c = me.fist[s] ?? 0; if (c) for (const [f, a] of FIST) for (let k = 1; k < 4; k++) post(q, B[`${f}_0${k}_${s}`] * 4, ...about(`${f}_0${k}_${s}`, a[k - 1] * c * RAD)); }
       }
@@ -85,7 +85,7 @@ export function createBody(rig, { seed = 0.37, name = 'idle' } = {}) {
   function turnTo(i, ax, ay, az, bx, by, bz) { const l = Math.hypot(ax, ay, az) * Math.hypot(bx, by, bz), x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, w = l + ax * bx + ay * by + az * bz, n = 1 / Math.hypot(x, y, z, w); pre(D, i * 4, x * n, y * n, z * n, w * n); }
   return me;
 }
-const FIST = [['index', [55, 72, 40]], ['middle', [55, 69, 39]], ['ring', [53, 63, 37]], ['pinky', [51, 56, 32]], ['thumb', [12, 24, 22]]];
+const FIST = [['index', [61, 90, 65]], ['middle', [67, 84, 71]], ['ring', [69, 87, 65]], ['pinky', [73, 72, 57]], ['thumb', [16, 30, 28]]];
 
 // ---- somebody who does one thing after another by themself, and goes only as far as the feet carry. plan: [[movement, seconds or null], ...]; walking takes its metres instead
 export function createActor(rig, place, plan, o = {}) {
