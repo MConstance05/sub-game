@@ -83,7 +83,7 @@
     "aircraft": { "triangles": 160000, "card": 110, "draws": 25, "bytes": 5, "for": "up to a dozen in the air, or one that is flown" },
     "crowd": { "triangles": 30000, "card": 45, "draws": 6, "bytes": 3, "for": "people and animals, dozens at a time. What counts is the cost of each further one" },
     "sea life": { "triangles": 170000, "card": 185, "draws": 16, "bytes": 7, "for": "several kinds of animal in one file" },
-    "weapon": { "triangles": 45000, "card": 20, "draws": 8, "bytes": 1.5, "for": "many at a time and small in the picture" },
+    "weapon": { "triangles": 45000, "card": 20, "draws": 12, "bytes": 1.5, "for": "many at a time and small in the picture" },
     "part": { "triangles": 60000, "card": 50, "draws": 12, "bytes": 2.5, "for": "a part of something larger" },
     "scenery": { "triangles": 250000, "card": 100, "draws": 20, "bytes": 5, "for": "sea floor, land, sky" }
   },
