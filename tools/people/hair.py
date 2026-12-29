@@ -34,7 +34,7 @@ for s in (1, -1):
     n = 0
     while n < 1250:
         x = rng.uniform(.010, .060); z = np.interp(x, hairline.BROW[:, 0], hairline.BROW[:, 1]); w = np.interp(x, hairline.BROW[:, 0], hairline.BROW[:, 2]); d = rng.normal(0, .62) * w; dens = hairline.brow(np.array([[x, -.14, z + d]]))[0]
-        if rng.random() > dens * 1.15: continue
+        if rng.random() > dens * 1.15 or dens < .12 or abs(d) > 1.35 * w: continue
         n += 1; r = tree.ray_cast(Vector((x * s, -1, z + d + (.0004 if s > 0 else 0))), Vector((0, 1, 0)))[0]
         if r is None: continue
         p = np.array(r); N = smoothn(p); t = (x - .012) / .046; up = 1.15 * max(0, 1 - t) ** 1.5 - .34 * t - .55 * d / w * smooth(.05, .5, t) - .1; up += rng.normal(0, .16); D = unit(np.array((s * 1., 0, up))); D = unit(D - N * (D @ N)); L = rng.uniform(.0040, .0076) * (1 - .35 * t); lift = rng.uniform(.06, .22); P = [p - N * .0002]; bend = rng.normal(0, .25)

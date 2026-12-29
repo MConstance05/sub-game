@@ -98,7 +98,7 @@ def spanner():  # open jaw at one end, a ring at the other, the edges rounded of
         for l in f.loops: c_ = l.vert.co; l[u].uv = (c_.x, c_.y + (.06 if f.normal.z > 0 else 0)) if k_ else (c_.x + c_.y * .6, c_.z + (.12 if f.normal.y > 0 else .15))
     b_.to_mesh(m_); b_.free(); o = link(bpy.data.objects.new('tool', m_)); th = np.arange(36) / 36 * 2 * np.pi; hexa = lambda r: r * (1 + .035 * np.cos(12 * th)); ring_ = lambda r, z: np.stack([-.124 + r * np.cos(th), r * np.sin(th), 0 * th + z], 1)
     q_ = [ring_(hexa(.0118), -.0052), ring_(hexa(.0126), -.0064), ring_(.0165 + 0 * th, -.0064), ring_(.0186 + 0 * th, -.0050), ring_(.0192 + 0 * th, 0), ring_(.0186 + 0 * th, .0050), ring_(.0165 + 0 * th, .0064), ring_(hexa(.0126), .0064), ring_(hexa(.0118), .0052), ring_(hexa(.0118), 0), ring_(hexa(.0118), -.0052)]; o2 = s.grid(q_, True, name='ringend', paint='steel', sharp=50)
-    for o_i in (o, o2): v_ = verts(o_i, False); put(o_i, mc + v_[:, :1] * tr_ + v_[:, 1:2] * dx_ + v_[:, 2:] * pn); s.tag(o_i, 'steel', 'hand_r')
+    for o_i in (o, o2): v_ = verts(o_i, False); put(o_i, mc + v_[:, :1] * tr_ + v_[:, 1:2] * pn + v_[:, 2:] * dx_); s.tag(o_i, 'steel', 'hand_r')
     s.crisp(o, 50); return s.join('tool', [o, o2])
 tool = spanner()
 # ================= belt

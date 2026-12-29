@@ -35,13 +35,33 @@ def underjaw(o):  # where the chin strap runs the skin goes with the head and th
         for m, w in g.items():
             if m.startswith('clavicle'): o.vertex_groups[m].add([int(j)], w * (1 - high[j]), 'REPLACE')
 underjaw(D['skin'])
+def undercollar(o):  # the neck inside the collar keeps still when the head turns: only what is seen above it follows
+    v = verts(o); zz = v[:, 2] - .6 * np.clip(v[:, 1], -.08, .06); low = (1 - smooth(1.488, 1.530, zz)) * (np.hypot(v[:, 0], v[:, 1] + .02) < .12) * (v[:, 2] > 1.40) * .75; G = {q.index: q for q in o.vertex_groups}; sp = o.vertex_groups['spine_03']
+    for j in np.where(low > 0)[0]:
+        g = {G[q.group].name: q.weight for q in o.data.vertices[j].groups}; m = {n: g.get(n, 0) * low[j] for n in ('neck_01', 'head')}
+        for n, w in m.items():
+            if w: o.vertex_groups[n].add([int(j)], g[n] - w, 'REPLACE')
+        sp.add([int(j)], g.get('spine_03', 0) + sum(m.values()), 'REPLACE')
+undercollar(D['skin'])
+def cling(o, on, low, high, near=.0075):  # a knitted collar moves with the skin under it: the same weights, so that nothing can come through
+    from mathutils.kdtree import KDTree
+    v, u = verts(o), verts(on); kd = KDTree(len(u)); [kd.insert(Vector(p), i) for i, p in enumerate(u)]; kd.balance(); H = {q.index: q.name for q in on.vertex_groups}; G = {q.index: q.name for q in o.vertex_groups}; r = np.hypot(v[:, 0], v[:, 1] + .02); k = smooth(low, high, v[:, 2] - .3 * np.clip(v[:, 1], -.08, .06)) * (1 - smooth(.095, .125, r)); W = {}
+    for i in np.where(k > 0)[0]:
+        new = {}; f = kd.find_n(Vector(v[i]), 8); t = sum(1 / (d + 1e-3) for *_, d in f)
+        for _, j, d in f:
+            for q in on.data.vertices[j].groups: new[H[q.group]] = new.get(H[q.group], 0) + q.weight / (d + 1e-3) / t
+        old = {G[q.group]: q.weight for q in o.data.vertices[i].groups}; s_ = sum(old.values()) or 1
+        for n in set(old) | set(new): W.setdefault(n, []).append((int(i), old.get(n, 0) / s_ * (1 - k[i]) + new.get(n, 0) * k[i]))
+    for n, l in W.items():
+        q = o.vertex_groups.get(n) or o.vertex_groups.new(name=n)
+        for i, w in l: q.add([i], w, 'REPLACE')
 def blunt(o, most, rounds=12):  # no fold ends in a spike: a point stands out from its neighbours by no more than this
     v = verts(o); e = edges(o); n = np.bincount(e.ravel(), minlength=len(v)); start = v.copy(); inside = np.bincount(np.array([p.edge_keys for p in o.data.polygons if len(p.vertices) == 4]).reshape(-1, 4, 2)[:, :, 0].ravel(), minlength=len(v)) > 0
     for _ in range(rounds):
         m = np.stack([np.bincount(e[:, 0], v[e[:, 1], c], len(v)) + np.bincount(e[:, 1], v[e[:, 0], c], len(v)) for c in range(3)], 1) / np.maximum(n, 1)[:, None]; d = m - v; l = np.linalg.norm(d, axis=1); k = np.where((n == 4) & inside & (start[:, 2] < .46), np.clip(1 - most / np.maximum(l, 1e-9), 0, 1), 0); v = v + d * (k * .7)[:, None]
     print('blunt', o.name, 'moved', (np.linalg.norm(v - start, axis=1) > 1e-4).sum(), 'of', len(v), 'by at most', np.linalg.norm(v - start, axis=1).max().round(4)); M = np.linalg.inv(np.array(o.matrix_world)); put(o, v @ M[:3, :3].T + M[:3, 3])
 blunt(D['trousers'], .0016)
-steady(D['jersey'], 1.425, 1.462, .0038, .16, .6, .65); steady(D['shirt'], 1.425, 1.462, .0026, .16, .8, .85)
+steady(D['jersey'], 1.425, 1.462, .0042, .16, .4, .4); cling(D['jersey'], D['skin'], 1.435, 1.470); steady(D['shirt'], 1.425, 1.462, .0030, .16, .4, .4); cling(D['shirt'], D['skin'], 1.435, 1.470)
 from mathutils.bvhtree import BVHTree
 import cloth as cl
 sk_ = D['skin']; vs = verts(D['shirt']); up_ = (vs[:, 2] > 1.42) & (np.hypot(vs[:, 0], vs[:, 1] + .02) < .095); vs[up_] = cl.outside(vs[up_], BVHTree.FromPolygons(verts(sk_).tolist(), [list(p.vertices) for p in sk_.data.polygons]), np.full(up_.sum(), .0030)); M_ = np.linalg.inv(np.array(D['shirt'].matrix_world)); put(D['shirt'], vs @ M_[:3, :3].T + M_[:3, 3])
