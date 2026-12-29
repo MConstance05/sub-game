@@ -10,12 +10,12 @@ From open source bodies and recorded movement to the files in `src/assets/people
 | Step | Makes | Needs |
 |---|---|---|
 | `body` (with `skeleton`, `face`) | the bare man, his face, skeleton and weights | downloads |
-| `register`, `skin` | skin layout and pictures | body |
+| `register`, `skin` (with `hairline`, `lids`) | skin layout and pictures, painted stubble, weights of lids and lips | body |
 | `hair` (with `hairline`), `eyes` | hair, brows, lashes, eyes | body, skin |
 | `uniform shirt`, `uniform jersey`, `uniform trousers` | clothes grown from the body and draped | body |
 | `gear`, `headgear` | vest, belt, radio, boots, gloves, tool; helmet, headset, goggles | uniform |
 | `paint cloth`, `paint gear` | one picture for each group | uniform, gear, headgear |
-| `bash all.sh` | export, pictures, movements (`moves.mjs`), GLB with four levels (`pack.mjs`) | all of them |
+| `bash all.sh` | export (with `mouth`: teeth, gums, tongue), pictures, movements (`moves.mjs`), GLB with four levels (`pack.mjs`) | all of them |
 
 After a change run that step, those that need it, and `all.sh`: vest changed: `gear`, `paint gear`, `all.sh`. Movement changed: `node moves.mjs && node pack.mjs`, five seconds. `skin` changed: also `hair`, then `all.sh`. `bash run.sh t_pv <name> "gear:vest,belt" x,y,z,radius,az,el` takes a quick clay picture without the game. `vestlines.py` holds the seams of the vest, which `gear` shapes and `paint` stitches.
 
@@ -35,6 +35,10 @@ Build it in `gear.py` or `headgear.py` from the parts in `solid.py`, give it a p
 - A face with its inside out shows black: `--shots tech` finds it.
 - A stiff thing (zip, belt, waistband, lead) takes the pull of arms and thighs through copied weights: take those bones out (`still`, `keep`).
 - Weights in the armpit need a hand's width of transition, or the cloth tears open when the arm goes forward.
+- Levels of detail: open every one with `lod=<n>` after a change. Only the farthest may be thinned without regard to the pictures (`remade` in `pack.mjs`): nearer it shows torn patches. A sewn-on patch sinks into cloth thinned too far, so the vest keeps a larger share.
+- Weights of lids found by distance alone leave the eye open: `lids.py` finds the rim with rays and measures along the skin.
+- Short sides need three layers that overlap: tufts that get smaller, single hairs, painted stubble. One alone ends in a hard edge. `hairline.fade` drives all three.
+- Thigh pockets belong to the trousers: `paint cloth` after `gear`.
 - A deep inner edge (`rim`) gets jagged where it meets the cloth below unless its directions and weights are evened out (`even=`).
 - A strap laid along the smooth line of the chin sinks into it: keep it 3 mm off, and give it the weights of the skin.
 - Fingers round a tool: close each joint until it touches (`closeOn` in `moves.mjs`); angles by eye never fit.

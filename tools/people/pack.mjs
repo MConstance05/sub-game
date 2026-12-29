@@ -1,4 +1,4 @@
-// pack.mjs: one GLB of the crew member: four levels of detail with four materials each, the skeleton and all movements. Any tool that reads glTF opens it. -> src/assets/people/crewman.glb
+// pack.mjs: one GLB of the crew member: four levels of detail with up to six materials each, the skeleton and all movements. Any tool that reads glTF opens it. -> src/assets/people/crewman.glb
 // Every point says which piece it belongs to (_PART.x) and which colour of the wearer it takes (_PART.y), so that one drawing serves people who wear different things
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 import { MeshoptSimplifier as M } from '../../node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js';
