@@ -10,12 +10,14 @@ import { drawOver } from './overlay.js';
 import { read, write, defaults, PARAMS } from './params.js';
 import { shotsFor } from './presets.js';
 import { matchCamera } from './lens.js';
+import { loadCrewman, loadCrewmanClose } from '../view/crewman.js';
 import * as ground from '../view/ground.js';
 
 let tell; export const ready = new Promise((ok) => { tell = ok; });
 export async function start(game) {
   game.pauseLoop(); document.body.classList.add('inspecting'); document.body.classList.remove('guiding'); const { stage } = game, first = read(location.hash); if (first.wrong.length) console.warn(first.wrong.join('. '));
   await ground.bakeGround?.(stage.renderer); // the sea floor is painted while the game loads, which is skipped here
+  await loadCrewman().then(loadCrewmanClose).catch((e) => console.warn('No crew member', e)); // the game itself does not fetch them yet
   const rig = createRig(game), canvas = Object.assign(document.createElement('canvas'), { className: 'insp insp-over' }), side = Object.assign(document.createElement('div'), { className: 'insp insp-ref' }); document.body.append(canvas); let panel = null, dirty = true, auto = false;
   const now = { image: null, how: 'beside', alpha: 0.5, size: 1, x: 0, y: 0, turn: 0, flip: false }, url = () => `${location.origin}${location.pathname}#${write(rig.p)}`; let timer = 0;
   const reference = { now, async open(from) { const b = typeof from === 'string' ? await (await fetch(from)).blob() : from; now.image = await createImageBitmap(b); now.url = URL.createObjectURL(b); reference.set({}); return [now.image.width, now.image.height]; }, set(o) { Object.assign(now, o); if (now.image && now.how === 'beside' && rig.p.ui) { side.replaceChildren(Object.assign(new Image(), { src: now.url, alt: 'Reference picture' })); document.body.append(side); } else side.remove(); dirty = true; panel?.refresh(); } };

@@ -33,7 +33,9 @@ else:
     # the vest and the gloves carry the body's layout on their first faces, metres on the sewn-on pieces
     for o, h in ((v, vh), (g, gh)):
         a = np.empty(len(o.data.polygons), int); o.data.attributes['paint'].data.foreach_get('value', a); m = a == ID['vest' if o is v else 'glove']; first = len(m) if m.all() else int(np.argmin(m)); u = o.data.uv_layers[0]; w = np.empty(len(o.data.loops) * 2); u.data.foreach_get('uv', w); k = o.data.polygons[first].loop_start * 2 if first < len(m) else len(w); w[:k] *= TILE; u.data.foreach_set('uv', w); scaleuv(h, TILE); o['first'] = first
-    he, gu, gd = bring('headgear', ['helmet', 'goggles_up', 'goggles_down']); SETS = [(v, vh, 1.), (he, None, 1.25), (gu, None, 1.25), (b, None, .9), (r, None, 1.1), (bo, None, 1.), (g, gh, 1.05)]
+    he, gu, gd = bring('headgear', ['helmet', 'goggles_up', 'goggles_down'])
+    for o in (he, gu, gd, b, r, bo): q = bmesh.new(); q.from_mesh(o.data); bmesh.ops.recalc_face_normals(q, faces=q.faces); q.to_mesh(o.data); q.free()  # all faces look outwards
+    SETS = [(v, vh, 1.), (he, None, 1.25), (gu, None, 1.25), (b, None, .9), (r, None, 1.1), (bo, None, 1.), (g, gh, 1.05)]
 # --- layout
 los = [a for a, _, _ in SETS]
 for a, _, k in SETS:

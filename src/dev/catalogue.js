@@ -11,6 +11,7 @@
 //   points, joints  (o, ctx) => [{ name, p: [x, y, z], from? }] in metres of the model
 // Everything is imported as a whole, so that an older version of the game without some of it can still be shown.
 import * as THREE from 'three';
+import { crewEntry } from './crewview.js';
 import * as showcase from '../view/showcase.js';
 import * as boat from '../view/boat.js';
 import * as weapons from '../view/missiles.js';
@@ -151,5 +152,5 @@ export function catalogue(stage) {
     const [name, cat, kind, more = {}] = NAMED[id] ?? [id, 'other', 'equipment']; if (more.skip) continue;
     list.push({ id, name, cat, kind, opts: [], lods: [60, 600, 2000], ...more, spots: more.spots?.() ?? [], states: views.map(([n, d], i) => [(n || (views.length > 1 ? `view ${i}` : '')).toLowerCase(), d]) });
   }
-  return [...list, ...MADE.map((a) => ({ spots: [], ...a })), ...fishes(stage).map((a) => ({ spots: [], ...a }))].sort((a, b) => CATS.findIndex(([c]) => c === a.cat) - CATS.findIndex(([c]) => c === b.cat));
+  const crew = crewEntry(); return [...list, ...(crew ? [{ spots: [], ...crew }] : []), ...MADE.map((a) => ({ spots: [], ...a })), ...fishes(stage).map((a) => ({ spots: [], ...a }))].sort((a, b) => CATS.findIndex(([c]) => c === a.cat) - CATS.findIndex(([c]) => c === b.cat));
 }

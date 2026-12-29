@@ -22,10 +22,13 @@ export function outfit(o, n = 0) {
 }
 
 // ---- everybody's turns and colours
-const data = new Float32Array(WIDE * ROWS * 4), book = new THREE.DataTexture(data, WIDE, ROWS, THREE.RGBAFormat, THREE.FloatType), free = Array.from({ length: ROWS }, (_, i) => ROWS - 1 - i); book.needsUpdate = true;
+let data = new Float32Array(WIDE * ROWS * 4); const book = new THREE.DataTexture(data, WIDE, ROWS, THREE.RGBAFormat, THREE.FloatType), free = Array.from({ length: ROWS }, (_, i) => ROWS - 1 - i); book.needsUpdate = true;
 export const crewBook = { value: book };
+// More lines at the end of the same picture, for figures with more bones (crewman.js): such a one takes several lines one after the other. The shadows read them all from here
+export function moreLines(n) { const from = book.image.height, d = new Float32Array(WIDE * (from + n) * 4); d.set(data); data = d; book.dispose(); book.image = { data: d, width: WIDE, height: from + n }; book.needsUpdate = true; return from; }
+export const bookData = () => data, BOOKWIDE = WIDE;
 export const BEND_HEAD = `attribute vec4 aBone, aWeight; attribute vec3 aPart; attribute vec2 iWho; uniform sampler2D uCrew;
-  vec4 crewAt(float x) { return texelFetch(uCrew, ivec2(int(x), int(iWho.x + 0.5)), 0); }
+  vec4 crewAt(float x) { int i = int(x + 0.5); return texelFetch(uCrew, ivec2(i % ${WIDE}, int(iWho.x + 0.5) + i / ${WIDE}), 0); }
   mat4 crewBone(float b) { return transpose(mat4(crewAt(b * 3.0), crewAt(b * 3.0 + 1.0), crewAt(b * 3.0 + 2.0), vec4(0.0, 0.0, 0.0, 1.0))); }
   float crewHas(float part) { return mod(floor(iWho.y / exp2(part) + 0.0001), 2.0); }
   mat4 crewTurn() { return crewBone(aBone.x) * aWeight.x + crewBone(aBone.y) * aWeight.y + crewBone(aBone.z) * aWeight.z + crewBone(aBone.w) * aWeight.w; }
