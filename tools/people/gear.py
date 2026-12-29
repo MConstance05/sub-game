@@ -35,10 +35,12 @@ for sd in (1, -1):
     o, p, m, up = sew('pocket', sd * .078, -.18, 1.170, .092, .100, t=.0065, puff=.007, nu=9, nv=9, r=.008); P.append(o); P.append(sew('flap', sd * .078, -.18, 1.216, .098, .040, t=.0165, puff=.001, nu=9, nv=4, r=.009)[0]); q, k_ = sew('snap', sd * .078, -.2, 1.206, .010, .010, t=.0200, paint='metal', nu=4, nv=4, r=.0048)[0], 0; P.append(q)
 P.append(sew('stencil', .0, .18, 1.300, .150, .060, t=.0016, paint='label', nu=16, nv=8, r=.003)[0]); P.append(sew('nametape', .086, -.18, 1.300, .074, .022, t=.0016, paint='label', nu=6, nv=3, r=.002)[0])
 # zip down the front, with its pull
-zs = np.linspace(1.402, 1.080, 34); Q, N = [], []
+zs = np.linspace(1.402, 1.080, 60); Q, N = [], []
 for z in zs: h = vt.ray_cast(Vector((.0004, -.6, z)), Vector((0, 1, 0))); h = h if h[0] and h[0].y < 0 else vt.find_nearest(Vector((0, -.2, z))); Q.append(np.array(h[0]) * (0, 1, 0) + (0, 0, z)); N.append(np.array((0, -1., .0)))
-Q = np.array(Q); Q[1:-1] = (Q[:-2] + 2 * Q[1:-1] + Q[2:]) / 4; z_ = s.ribbon('zip', Q + (0, -.0005, 0), N, .026, .0022, 'zip'); cl.weigh(z_, U['jersey'], 6); s.tag(z_, 'zip'); P.append(z_)
-g = Q[3] + (0, -.0042, 0); P.append(s.box('slider', g, (1, 0, 0), (0, 0, 1), (0, -1, 0), (.009, .013, .0045), .0015, 'metal', 'spine_03')); P.append(s.box('pull', g + (0, -.003, -.020), (1, 0, 0), (0, 0, 1), (0, -1, 0), (.006, .030, .0022), .001, 'webbing', 'spine_03'))
+Q = np.array(Q); 
+for _ in range(6): Q[1:-1] = (Q[:-2] + 2 * Q[1:-1] + Q[2:]) / 4
+z_ = s.ribbon('zip', Q + (0, -.0022, 0), N, .026, .0022, 'zip'); cl.weigh(z_, U['jersey'], 6); s.tag(z_, 'zip'); P.append(z_)
+g = Q[5] + (0, -.0042, 0); P.append(s.box('slider', g, (1, 0, 0), (0, 0, 1), (0, -1, 0), (.009, .013, .0045), .0015, 'metal', 'spine_03')); P.append(s.box('pull', g + (0, -.003, -.020), (1, 0, 0), (0, 0, 1), (0, -1, 0), (.006, .030, .0022), .001, 'webbing', 'spine_03'))
 # inflation handle: a red bead on a short cord, low on the left
 h_ = vt.ray_cast(Vector((.128, -.6, 1.115)), Vector((0, 1, 0)))[0]; h_ = np.array(h_); P.append(s.tube('cord', s.curve([h_ + (0, .002, .035), h_ + (.002, -.006, .022), h_ + (.001, -.006, .006)], 10), .0013, 6, 'webbing', 'spine_01')); P.append(s.ball('bead', h_ + (.001, -.0075, -.004), (.0062, .0062, .0095), 12, 'red', 'spine_01'))
 # collar binding and shoulder loops
@@ -52,8 +54,8 @@ o = top + X * .019; R.append(s.grid([A(.0052, -.002, o), A(.0052, .010, o), A(.0
 # lead: from the left cup, down behind the shoulder of the vest to the radio, coiled for a hand's length
 def lead(p): h = vt.find_nearest(Vector(p)); a, m = np.array(h[0]), np.array(h[1]); return a + m * .006
 st = np.array((.108, -.020, 1.603)); L = s.curve([st, (.112, -.020, 1.570), (.104, -.050, 1.535), lead((.095, -.09, 1.47)), lead((.060, -.16, 1.36)), lead((.030, -.19, 1.318)), lead((-.030, -.19, 1.300)), lead((-.075, -.2, 1.325)), top + nn * .0 + X * .0 + Yv * .006], 150); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))]; T, Na, Nb = s.frames(L); co_ = smooth(.115, .135, d) * smooth(.300, .280, d); rr = .0042 * co_
-fine = np.interp(np.linspace(0, d[-1], 620), d, np.arange(150)); at = lambda a, i: np.stack([np.interp(i, np.arange(150), a[:, q]) for q in range(3)], 1); ph = np.cumsum(np.interp(fine, np.arange(150), co_)) * 2 * np.pi / 13; r_ = np.interp(fine, np.arange(150), rr); H = at(L, fine) + at(Na, fine) * (np.cos(ph) * r_)[:, None] + at(Nb, fine) * (np.sin(ph) * r_)[:, None]
-keep = np.r_[0:len(H):6]; mk = np.interp(fine, np.arange(150), co_) > .02; keep = np.array(sorted(set(keep) | set(np.where(mk)[0][::2]))); lead_ = s.tube('lead', H[keep], .0014, 5, 'rubber'); lv = verts(lead_, False); lead_.vertex_groups.clear(); a = lead_.vertex_groups.new(name='head'); b = lead_.vertex_groups.new(name='spine_03'); hw = smooth(1.50, 1.595, lv[:, 2]) * (np.arange(len(lv)) < len(lv) * .4)
+fine = np.interp(np.linspace(0, d[-1], 620), d, np.arange(150)); at = lambda a, i: np.stack([np.interp(i, np.arange(150), a[:, q]) for q in range(3)], 1); ph = np.cumsum(np.interp(fine, np.arange(150), co_)) * 2 * np.pi / 12; r_ = np.interp(fine, np.arange(150), rr); H = at(L, fine) + at(Na, fine) * (np.cos(ph) * r_)[:, None] + at(Nb, fine) * (np.sin(ph) * r_)[:, None]
+keep = np.r_[0:len(H):6]; mk = np.interp(fine, np.arange(150), co_) > .02; keep = np.array(sorted(set(keep) | set(np.where(mk)[0][::1]))); lead_ = s.tube('lead', H[keep], .0014, 5, 'rubber'); lv = verts(lead_, False); lead_.vertex_groups.clear(); a = lead_.vertex_groups.new(name='head'); b = lead_.vertex_groups.new(name='spine_03'); hw = smooth(1.50, 1.595, lv[:, 2]) * (np.arange(len(lv)) < len(lv) * .4)
 for i, q in enumerate(hw): a.add([i], float(q), 'REPLACE'); b.add([i], float(1 - q), 'REPLACE')
 radio = s.join('radio', R + [lead_])
 # ================= belt
@@ -99,7 +101,7 @@ for sd, S in ((1, '_l'), (-1, '_r')):
     n_ = 40; ta = np.arange(n_) / n_ * 2 * np.pi; pt = lambda l, w, z: O + f * l + side * w + up * z
     H0, T0 = heel - .010, toe + .016; Lh = T0 - H0
     def shaft(z): # rings round the shin; angle 0 at the front
-        yb, yf = np.interp(z, [.04, .07, .10, .14, .20], [H0 + .001, H0 + .003, H0 + .011, H0 + .016, H0 + .012]), np.interp(z, [.085, .10, .14, .20], [.066, .050, .042, .047]); w = np.interp(z, [.05, .09, .14, .20], [.036, .038, .042, .049]); return [pt((yf + yb) / 2 + (yf - yb) / 2 * np.sign(math.cos(a)) * abs(math.cos(a)) ** .9, w * math.sin(a) + wmid(0) * .5, z) for a in ta]
+        yb, yf = np.interp(z, [.04, .07, .10, .14, .20], [H0 + .001, H0 + .003, H0 + .011, H0 + .016, H0 + .012]), np.interp(z, [.085, .10, .14, .20], [.066, .048, .036, .034]); w = np.interp(z, [.05, .09, .14, .20], [.036, .037, .038, .040]); return [pt((yf + yb) / 2 + (yf - yb) / 2 * np.sign(math.cos(a)) * abs(math.cos(a)) ** .9, w * math.sin(a) + wmid(0) * .5, z) for a in ta]
     rows = [shaft(z) for z in (.200, .180, .160, .142, .126, .112)]
     # then rings leaning forward about the bend of the instep, until they stand across the foot
     def ring(t): # t 0 lying (ankle) .. 1 standing at the toe
@@ -112,7 +114,7 @@ for sd, S in ((1, '_l'), (-1, '_r')):
         th = k / 12 * math.pi / 2 * .98; r_ = []
         for a in ta:
             ca, sa = math.cos(a), math.sin(a)  # ca 1 front/top, -1 back/bottom
-            back = np.array((H0 + .001, .112)) if False else None; dl, dz = -math.cos(th), -math.sin(th); far = min((piv[0] - (H0 + .002)) / max(math.cos(th), 1e-3), (piv[1] - .004) / max(math.sin(th), 1e-3)); near = -.004; m = (near + far) / 2; q = m - (far - near) / 2 * np.sign(ca) * abs(ca) ** .85; l, z = piv[0] + dl * q, piv[1] + dz * q; w = np.interp(z, [.0, .03, .07, .11], [ws(np.clip(l, H0 + .004, .06)), ws(np.clip(l, H0 + .004, .06)) + .001, .036, .038]); r_.append(pt(l, w * np.sign(sa) * abs(sa) ** .8 + wmid(np.clip(l, 0, .1)) * .8, z))
+            back = np.array((H0 + .001, .112)) if False else None; dl, dz = -math.cos(th), -math.sin(th); far = min((piv[0] - (H0 + .002)) / max(math.cos(th), 1e-3), (piv[1] - .004) / max(math.sin(th), 1e-3)); near = -.004; m = (near + far) / 2; q = m - (far - near) / 2 * np.sign(ca) * abs(ca) ** (.85 if ca > 0 else .55); l, z = piv[0] + dl * q, piv[1] + dz * q; w = np.interp(z, [.0, .03, .07, .11], [ws(np.clip(l, H0 + .004, .06)), ws(np.clip(l, H0 + .004, .06)) + .001, .036, .038]); r_.append(pt(l, w * np.sign(sa) * abs(sa) ** (.8 if ca > 0 else .8 - .42 * smooth(.25, .6, math.sin(th))) + wmid(np.clip(l, 0, .1)) * .8, z))
         rows.append(r_)
     for l in np.r_[np.linspace(.075, T0 - .040, 8), T0 - .026, T0 - .014, T0 - .006, T0 - .0015]:
         zt = prof_top(l); w = ws(l); zb_ = .002; r_ = []
@@ -124,14 +126,16 @@ for sd, S in ((1, '_l'), (-1, '_r')):
     if normals(ub)[3 * n_ + 0] @ f < 0: ub.data.flip_normals()
     BO.append((ub, sd)); ut = tree_of(ub)
     # collar of the shaft
-    top_ = np.array(shaft(.2)); cc = top_.mean(0); BO.append((s.grid([top_ + (0, 0, -.004), top_ + (top_ - cc) * .05 + (0, 0, .0), top_ + (top_ - cc) * .05 + (0, 0, .010), top_ - (top_ - cc) * .02 + (0, 0, .013), top_ - (top_ - cc) * .09 + (0, 0, .004), top_ - (top_ - cc) * .10 - (0, 0, .03)], True, name='collar', paint='leather'), sd))
+    top_ = np.array(shaft(.2)); cc = top_.mean(0); BO.append((s.grid([top_ + (0, 0, -.004), top_ + (top_ - cc) * .02 + (0, 0, .0), top_ + (top_ - cc) * .02 + (0, 0, .010), top_ - (top_ - cc) * .02 + (0, 0, .013), top_ - (top_ - cc) * .09 + (0, 0, .004), top_ - (top_ - cc) * .10 - (0, 0, .03)], True, name='collar', paint='leather'), sd))
     # sole: outline in rows, with a heel
-    m_ = 28; ls = H0 - .003 + (Lh + .007) * (1 - np.cos(np.linspace(0, np.pi, m_))) / 2; ls[0] += .0004; ls[-1] -= .0004; w_ = np.array([ws(np.clip(l, H0 + .0006, T0 - .0006)) + .0045 for l in ls]); w_[0] = w_[-1] = .004; cen = np.array([wmid(np.clip(l, 0, toe - .03)) for l in ls]); out = np.r_[np.stack([ls, cen + w_], 1), np.stack([ls, cen - w_], 1)[::-1]]
+    m_ = 28; ls = H0 - .002 + (Lh + .004) * (1 - np.cos(np.linspace(0, np.pi, m_))) / 2; ls[0] += .0004; ls[-1] -= .0004; w_ = np.array([ws(np.clip(l, H0 + .0006, T0 - .0006)) + .0026 for l in ls]); w_[0] = w_[-1] = .004; cen = np.array([wmid(np.clip(l, 0, toe - .03)) for l in ls]); out = np.r_[np.stack([ls, cen + w_], 1), np.stack([ls, cen - w_], 1)[::-1]]
     for _ in range(3): out = out * .5 + (np.roll(out, 1, 0) + np.roll(out, -1, 0)) * .25
+    dd = np.r_[0, np.cumsum(np.linalg.norm(np.roll(out, -1, 0) - out, axis=1))]; o2 = np.r_[out, out[:1]]; uu = np.linspace(0, dd[-1], 65)[:-1]; out = np.stack([np.interp(uu, dd, o2[:, i]) for i in (0, 1)], 1)
+    for _ in range(2): out = out * .5 + (np.roll(out, 1, 0) + np.roll(out, -1, 0)) * .25
     mid_ = out.mean(0); arch_ = lambda l: Z0 + .0085 * np.exp(-(((l - .035) / .024) ** 4)) + .010 * smooth(T0 - .06, T0 + .01, l) ** 2
     def lay(k, z): return [pt(mid_[0] + (l - mid_[0]) * k, mid_[1] + (w - mid_[1]) * k, z(l) if callable(z) else z) for l, w in out]
-    so = s.grid([lay(.93, .0095), lay(.965, .0090), lay(1.0, .0075), lay(1.0, .0022), lay(.985, .0012), lay(.985, -.0006), lay(1.005, -.002), lay(1.0, lambda l: arch_(l) + .003), lay(.975, lambda l: arch_(l))], True, name='sole', paint='sole', sharp=42); 
-    if (verts(so, False)[2 * len(out)] - pt(*mid_, 0)) @ normals(so)[2 * len(out)] < 0: so.data.flip_normals()
+    so = s.grid([lay(.60, .0160), lay(.86, .0120), lay(.93, .0100), lay(.965, .0090), lay(1.0, .0075), lay(1.0, .0022), lay(.985, .0012), lay(.985, -.0006), lay(1.005, -.002), lay(1.0, lambda l: arch_(l) + .003), lay(.975, lambda l: arch_(l))], True, name='sole', paint='sole', sharp=42); 
+    if (verts(so, False)[4 * len(out)] - pt(*mid_, 0)) @ normals(so)[4 * len(out)] < 0: so.data.flip_normals()
     BO.append((so, sd)); bt = s.mesh('tread', lay(.975, lambda l: arch_(l)), [list(range(len(out)))], [(l, w + .2 * sd) for l, w in out], 'sole'); 
     if bt.data.polygons[0].normal.z > 0: bt.data.flip_normals()
     BO.append((bt, sd))
@@ -144,7 +148,6 @@ for sd, S in ((1, '_l'), (-1, '_r')):
     for i in range(len(ey) - 1):
         for q in (0, 1): a_, b_ = ey[i][q], ey[i + 1][1 - q]; m1 = (a_[0] + b_[0]) / 2; h = ut.find_nearest(Vector(m1)); nn_ = (a_[1] + b_[1]) / 2; nn_ /= np.linalg.norm(nn_); BO.append((s.tube('lace', s.curve([a_[0] - a_[1] * .001, a_[0] + a_[1] * .0022, m1 + nn_ * (.0036 + .0014 * q), b_[0] + b_[1] * .0022, b_[0] - b_[1] * .001], 9), .0015, 5, 'lace', cap=False), sd))
     a_, b_ = ey[0]; BO.append((s.tube('lace', s.curve([a_[0], a_[0] + a_[1] * .002, (a_[0] + b_[0]) / 2 + a_[1] * .003, b_[0] + b_[1] * .002, b_[0]], 7), .0015, 5, 'lace', cap=False), sd))
-    BO.append((s.patch('heelstrip', ut, pt(H0, wmid(0) * .8, .105), -f, up, .024, .125, .0018, 4, 8, .003, 0, 'leather'), sd)); 
     wl = pt(T0 - .035, wmid(toe - .03), .048)
 for o, sd in BO:  # by height and length: shin, foot, toes
     S = '_l' if sd > 0 else '_r'; v = verts(o, False); an_, ba = B['foot' + S], B['ball' + S]; f = (ba - an_) * (1, 1, 0); f /= np.linalg.norm(f); l = (v - ba) @ f; sh = smooth(.075, .135, v[:, 2] + .25 * np.minimum(0, (v - an_) @ f - .03)); to = smooth(-.016, .022, l) * (1 - sh); o.vertex_groups.clear()

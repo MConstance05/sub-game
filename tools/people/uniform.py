@@ -1,6 +1,6 @@
 # uniform.py: shirt, green jersey and work trousers, draped over the body. -> uniform.blend: <name> (light), <name>_hi (fine), same uv
 from common import *
-import cloth as c, bmesh
+import cloth as c, fields as fl, bmesh
 from mathutils.bvhtree import BVHTree
 WHICH = args() or ['jersey', 'trousers', 'shirt']
 load('body'); body = bpy.data.objects['body']; rig = bpy.data.objects['skeleton']; next(m for m in body.modifiers if m.type == 'MULTIRES').levels = 1; B = {b.name: np.array(b.head_local) for b in rig.data.bones}
@@ -13,17 +13,23 @@ uv0 = np.empty(len(b0.data.loops) * 2); b0.data.uv_layers[0].data.foreach_get('u
 seg = lambda p, a, b: ((p - a) @ (b - a)) / ((b - a) @ (b - a))
 def arm(p): q = p * np.where(p[:, :1] < 0, (-1, 1, 1), 1); return seg(q, B['lowerarm_l'], B['hand_l']), q
 def tuck(o): o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons)); return o
-def garment(name, faces, trim, loose, before, pin, calm=None, **kw):  # loose(points, normals): how far off the body
+ridge = lambda p, fr, seed: (lambda q: np.clip(1 - np.abs(q) * 2.6, 0, 1) ** 1.5)(fl.noise(p + .012 * np.stack([fl.noise(p, 11, seed + i) for i in (1, 2, 3)], 1), fr, seed))  # long soft creases
+def garment(name, faces, trim, loose, before, pin, calm=None, fold=None, soft=None, **kw):  # loose(points, normals): how far off the body
     k = np.zeros(len(b0.data.polygons), bool); k[faces] = True; o = c.part(b0, lambda _: k, name + '_0')
     for f in trim: c.cut(o, f)
     co, E = verts(o, False), edges(o); edge = c.border(o); n = normals(o); co = co + n * loose(co)[:, None]; co = before(co, E, edge); put(o, co); lo = c.finer(o, name); hi = c.finer(lo, name + '_hi'); h = verts(hi, False); h = c.outside(h, tree, np.full(len(h), .0035)); put(hi, h)
-    c.drape(hi, [solid], pin(h, c.border(hi)), calm=calm(h) if calm else None, **kw); h = verts(hi, False); E2 = edges(hi); h = c.relax(h, E2, 2, .35); put(hi, h); fin = c.finer(hi, name + '_hi2'); bpy.data.objects.remove(hi); fin.name = name + '_hi'; f2 = verts(fin, False); put(lo, f2[:len(lo.data.vertices)]); put(o, f2[:len(o.data.vertices)]); tuck(lo); tuck(fin); tuck(o); print(name, len(o.data.polygons), len(lo.data.polygons), len(fin.data.polygons)); return lo
+    c.drape(hi, [solid], pin(h, c.border(hi)), calm=calm(h) if calm else None, **kw); h = verts(hi, False); E2 = edges(hi); h = c.relax(h, E2, 2, .35); h = c.relax(h, E2, 14, .5, soft(h), hold=c.border(hi)) if soft else h; put(hi, h)
+    if fold: h = h + normals(hi) * fold(h)[:, None]; h = c.outside(h, tree, np.full(len(h), .0025)); put(hi, h)
+    fin = c.finer(hi, name + '_hi2'); bpy.data.objects.remove(hi); fin.name = name + '_hi'; f2 = verts(fin, False); put(lo, f2[:len(lo.data.vertices)]); put(o, f2[:len(o.data.vertices)]); tuck(lo); tuck(fin); tuck(o); print(name, len(o.data.polygons), len(lo.data.polygons), len(fin.data.polygons)); return lo
 torso = [i for i, (a, b) in enumerate(T) if b in (1, 3)]; arms = [i for i, (a, b) in enumerate(T) if a == 3 and b in (0, 2)]; wrist = [i for i, (a, b) in enumerate(T) if a == 2 and b in (0, 2) and abs(b0.data.polygons[i].center.x) > .33 and b0.data.polygons[i].center.z > .90]; legs = [i for i, (a, b) in enumerate(T) if a in (5, 6, 7, 8) and b in (0, 2)]
 if 'jersey' in WHICH:
     def loose(p): t, q = arm(p); a = smooth(.20, .27, q[:, 0]); under = np.exp(-(((q - (.165, .01, 1.27)) / .06) ** 2).sum(1)); return np.maximum(.003, .013 * (1 - a) + a * (.013 + .007 * smooth(.0, .5, t)) * smooth(.87, .74, t) + .006 * under + .004 * smooth(1.25, 1.10, p[:, 2]) * (1 - a) - .016 * smooth(1.10, 1.06, p[:, 2]) * (1 - a) - .010 * smooth(1.42, 1.50, p[:, 2]))
     def before(co, E, edge): return c.relax(co, E, 10, .5, hold=edge)
     def pin(p, edge): t, q = arm(p); return np.maximum(edge * 1., np.maximum(smooth(1.080, 1.055, p[:, 2]) * (np.abs(p[:, 0]) < .25), 0))
-    garment('jersey', torso + arms + wrist, [lambda p: p[:, 2] - 1.028, lambda p: .875 - np.where(np.abs(p[:, 0]) > .25, arm(p)[0], 0)], loose, before, pin, calm=lambda p: np.maximum(smooth(1.24, 1.40, p[:, 2]) * (1 - .6 * smooth(.2, .28, np.abs(p[:, 0]))), smooth(.76, .85, arm(p)[0]) * (np.abs(p[:, 0]) > .25)), grow=.075, frames=36, stiff=10, bend=.3); j = bpy.data.objects['jersey']
+    def fold(p):  # creases across the sleeve at the elbow and above the cuff, and slanting ones from the armpit
+        t, q = arm(p); a = smooth(.21, .26, q[:, 0]); ax_ = B['hand_l'] - B['upperarm_l']; ax_ = ax_ / np.linalg.norm(ax_); w = q - B['upperarm_l']; al = w @ ax_; r = w - al[:, None] * ax_; L = np.linalg.norm(B['lowerarm_l'] - B['upperarm_l']); u = np.c_[al + r[:, 1] * .5, r[:, 1] * .22, r[:, 2] * .22] + (p[:, :1] < 0) * 3.3
+        el = np.exp(-((al - L) / .075) ** 2) * (.55 + .45 * smooth(.03, -.03, q[:, 1])); cu = smooth(.30, .55, t) * smooth(.86, .78, t); up = np.exp(-((al - .06) / .06) ** 2) * .6; return a * (.0075 * el + .0070 * cu + .0045 * up + .0015) * (ridge(u, 22, 31) - .22) + a * (.003 * el + .003 * cu) * (ridge(u, 45, 32) - .22)
+    garment('jersey', torso + arms + wrist, [lambda p: p[:, 2] - 1.028, lambda p: .875 - np.where(np.abs(p[:, 0]) > .25, arm(p)[0], 0)], loose, before, pin, calm=lambda p: np.maximum(smooth(1.24, 1.40, p[:, 2]) * (1 - .6 * smooth(.2, .28, np.abs(p[:, 0]))), smooth(.76, .85, arm(p)[0]) * (np.abs(p[:, 0]) > .25)), fold=fold, soft=lambda p: np.maximum(.35 * smooth(.2, .27, np.abs(p[:, 0])), smooth(.80, .85, arm(p)[0]) * (np.abs(p[:, 0]) > .25)), grow=.075, frames=36, stiff=10, bend=.3); j = bpy.data.objects['jersey']
     c.band('jersey_collar', j, lambda p: p[:, 2] > 1.40, (0, .20, 1), [(.004, .0055), (.012, .0060), (.024, .0055), (.034, .0055), (.037, .0045), (.034, .0025), (.020, .0015)], tree)
     for s, S in ((1, '_l'), (-1, '_r')): c.band('jersey_cuff' + S, j, lambda p: (p[:, 0] * s > .25) & (p[:, 2] < 1.2), B['hand' + S] - B['lowerarm' + S], [(.004, .0060), (.012, .0048), (.030, .0042), (.050, .0042), (.054, .0034), (.050, .0016), (.030, .0010)], tree)
 if 'shirt' in WHICH:
@@ -37,7 +43,11 @@ if 'trousers' in WHICH:
     def before(co, E, edge):
         z = co[:, 2]; ax_y = np.interp(z, [.05, .45, .9], [.055, .012, .0]); s = np.sign(co[:, 0]); ax_x = np.interp(z, [.05, .30, .47, .80], [.182, .168, .147, .105]); low = smooth(.80, .55, z); r = np.stack([co[:, 0] - s * ax_x, co[:, 1] - ax_y], 1); l = np.linalg.norm(r, axis=1); want = np.interp(z, [.05, .2, .35, .48, .7], [.104, .100, .098, .094, .098]); k = np.maximum(1, (l * (1 - .6 * low) + want * .6 * low) / np.maximum(l, 1e-6)); co = co.copy(); co[:, 0] = s * ax_x + r[:, 0] * k; co[:, 1] = ax_y + r[:, 1] * k; return c.relax(co, E, 14, .5, hold=edge)
     def pin(p, edge): return np.maximum(smooth(1.015, 1.035, p[:, 2]), 0)
-    garment('trousers', legs + torso, [lambda p: 1.045 - p[:, 2], lambda p: p[:, 2] - HEM, lambda p: .26 - np.abs(p[:, 0])], loose, before, pin, grow=.045, frames=36, stiff=14, bend=.5)
+    def fold(p):  # the cloth stacks above the boots, creases behind the knee and fans out from the crotch
+        z = p[:, 2]; q = np.abs(p[:, 0]); cx = np.interp(z, [.05, .30, .47, .80, .9], [.182, .168, .147, .105, .10]); r = np.c_[q - cx, p[:, 1]]; u = np.c_[z + r[:, 1] * .45 + r[:, 0] * .25, r[:, 0] * .20, r[:, 1] * .20] + (p[:, :1] < 0) * 2.7
+        low = smooth(.42, .24, z) * smooth(.085, .115, z); kn = np.exp(-((z - .50) / .075) ** 2) * (.45 + .75 * smooth(-.03, .05, p[:, 1])); d = np.hypot(q, z - .84); cr = np.exp(-(np.abs(z - .82) / .075) ** 2) * smooth(.19, .06, q); an = np.arctan2(z - .86, q + .01); fan = np.clip(1 - np.abs(fl.noise(np.c_[an * .30, 0 * an, p[:, 1] * 1.2 + (p[:, 0] < 0)], 16, 44)) * 2.6, 0, 1) ** 1.5; seat = np.exp(-((z - .775) / .05) ** 2) * smooth(.0, .05, p[:, 1])
+        return (.0085 * low + .0075 * kn + .0045 * seat + .0016) * (ridge(u, 17, 41) - .22) + (.0035 * low + .003 * kn) * (ridge(u, 38, 42) - .22) + .0055 * cr * (fan - .25)
+    garment('trousers', legs + torso, [lambda p: 1.045 - p[:, 2], lambda p: p[:, 2] - HEM, lambda p: .26 - np.abs(p[:, 0])], loose, before, pin, fold=fold, soft=lambda p: .8 * smooth(1.03, .98, p[:, 2]), grow=.045, frames=36, stiff=14, bend=.5)
 if 'trousers' in WHICH: c.band('trousers_band', bpy.data.objects['trousers'], lambda p: p[:, 2] > .9, (0, 0, 1), [(.003, .0130), (.018, .0130), (.034, .0130), (.037, .0110), (.034, .0070), (.02, .0060)], tree)
 for q in list(bpy.data.objects):
     if q.name not in ('skeleton',) and not any(q.name.startswith(w) for w in WHICH): bpy.data.objects.remove(q)
