@@ -16,7 +16,7 @@ Photograph the benchmark with the same camera as yours and put them side by side
 | Merchant ship, deck equipment | cargo ship | `cargo` | bridge block, winches, rails, lamps, wear | The owner likes it |
 | Warship fittings | destroyer | `destroyer` | gun, mast, boats, anchor | latest pass not yet judged |
 
-**Not benchmarks** (older or simpler; do not take them as the standard): the great white (outline and tail are good; face, teeth, eye and skin are not yet), the deck crew's bare faces and hands (made for a distance, under helmets), the radio buoy, the SeaScan drone, the sonar mine, small terrain props.
+**Not benchmarks** (older or simpler; do not take them as the standard): the great white (much better since 122, but the owner still wants changes), the deck crew's bare faces and hands (made for a distance, under helmets), the radio buoy, the SeaScan drone, the sonar mine, small terrain props.
 
 Update "Standing" when the owner gives an opinion, and move things out of the second list once they are reworked.
 
@@ -33,4 +33,4 @@ Write down in words what a set of references showed, so that nobody has to study
 - **Caustics**: thin branching lines, uneven cells, sharp only where light gathers; dark hull stays dark.
 - **Deck and landing lights**: domed coloured glass in a metal ring with clips and bolts.
 - **Humpback**: throat pleats, knobs on the head and flipper edge, barnacles, long patterned flippers, blowholes on a ridge.
-- **Great white** (shares of the total length): mouth 6 to 7, eye 5.5 to 8, first gill 21, side fin from 25, upper tail lobe 21, depth and width about 20. Broad cone of a snout, dark tip; mouth under and behind it, a wide shallow line from the front and a broad U from below; a fold runs back from its corner. Five gill slits in front of the side fin. Grey meets white low on the flank. Tail nearly a crescent with a small notch and flat keels at its root; black tips under the side fins.
+- **Great white** (shares of the total length): mouth 6 to 7, eye 5.5 to 8, first gill 21, side fin from 25, upper tail lobe 21, depth and width about 20. Broad cone of a snout, dark tip; mouth under and behind it, a wide shallow line from the front and a broad U from below; a fold runs back from its corner. Five gill slits in front of the side fin. Grey meets white low on the flank. From ahead, the space between the eyes and the width of the mouth are each about 0.57 of the width of the head. Tail nearly a crescent with a small notch and flat keels at its root; black tips under the side fins.
