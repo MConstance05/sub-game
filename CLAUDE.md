@@ -2,6 +2,10 @@
 
 Browser submarine game: three.js and Vite, no framework. `README.md` explains the game, the folders and the commands (`npm ci`, `npm test`, `npm run build`). Every push to `main` publishes the game, so work on a branch and open a pull request.
 
+**What the owner has decided about the future of the game is in `docs/project-direction.md`** (technology, Steam, multiplayer, budgets, trials). Follow it, and don't start roadmap items that have not been commissioned.
+
+The state of the technology, measured limits, and the recommended path are in `docs/technical-assessment.md`. Read it before a large technical change. Tools to measure again: `tools/perf/README.md`.
+
 ## Visual work
 
 **For anything that changes what the player sees, use the `visual-design-and-quality` skill first**, whether or not the request mentions it: models, materials, light, water, effects, animation, damage, terrain, icons, HUD, visual bugs, and planning or reviewing any of these. The result has to be looked at in rendered pictures and corrected before it is shown to the owner; a first version that merely works is not finished.
@@ -12,6 +16,10 @@ Browser submarine game: three.js and Vite, no framework. `README.md` explains th
 - When you hand visual work to another agent or session, name the skill in the brief, pass on the reference paths, and ask for its section 5. Fresh agents know nothing of it otherwise.
 - For large visual jobs, have the `visual-reviewer` agent look at the result independently.
 - When the owner comments on a look, follow the skill's section 7, so that the lesson is kept.
+
+## Speed
+
+**For anything that can cost frame rate, memory, loading time or bandwidth, use the `performance-budget-and-regression` skill** (models, crew, effects, light, maps, gameplay, networking, optimisation). `npm run perf -- plan` names the checks a change needs, `npm run perf -- quick --with main` is what the check on GitHub looks at. Budgets show a cost and ask for a reason; they never forbid better looks. Never report frame rates from a session without a graphics card, and never change `tools/perf/baseline` by hand. Manual: `tools/perf/README.md`.
 
 ## Rules that are easy to break
 

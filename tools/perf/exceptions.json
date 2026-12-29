@@ -1,0 +1,32 @@
+[
+  {
+    "metric": "asset/jet.glb/card",
+    "upTo": 200,
+    "reason": "The approved fighter jet has seven pictures of its own, three of them for parts that are only seen close up. The owner approved its look before there were budgets",
+    "benefit": "The most detailed aircraft of the game, which the player flies and sees from close by",
+    "feature": "fighter jet",
+    "cost": "197 MB on the graphics card, where 110 is the budget for an aircraft; 6.1 MB to fetch",
+    "review": "When the jet is worked on again, or when small graphics cards run out of memory",
+    "until": "2027-06-30"
+  },
+  {
+    "metric": "asset/jet.glb/bytes",
+    "upTo": 6.5,
+    "reason": "The approved fighter jet has seven pictures of its own, three of them for parts that are only seen close up. The owner approved its look before there were budgets",
+    "benefit": "The most detailed aircraft of the game, which the player flies and sees from close by",
+    "feature": "fighter jet",
+    "cost": "197 MB on the graphics card, where 110 is the budget for an aircraft; 6.1 MB to fetch",
+    "review": "When the jet is worked on again, or when small graphics cards run out of memory",
+    "until": "2027-06-30"
+  },
+  {
+    "metric": "asset/jet.glb/draws",
+    "upTo": 50,
+    "reason": "The approved fighter jet has seven pictures of its own, three of them for parts that are only seen close up. The owner approved its look before there were budgets",
+    "benefit": "The most detailed aircraft of the game, which the player flies and sees from close by",
+    "feature": "fighter jet",
+    "cost": "197 MB on the graphics card, where 110 is the budget for an aircraft; 6.1 MB to fetch",
+    "review": "When the jet is worked on again, or when small graphics cards run out of memory",
+    "until": "2027-06-30"
+  }
+]

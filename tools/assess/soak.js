@@ -1,0 +1,4 @@
+// Runs in the page (drive.mjs). The same match over and over with new ships, weapons and blasts each time, as fast as the machine allows, to see whether anything is left behind. --rounds 6 --fight all
+const R = game.stage.renderer, out = [], rounds = +(opts.rounds ?? 6), row = (name) => { gc(); gc(); out.push(`${name.padEnd(10)} heap ${(performance.memory.usedJSHeapSize / 1048576).toFixed(0).padStart(5)} MB, geometries ${R.info.memory.geometries}, textures ${R.info.memory.textures}, programs ${R.info.programs.length}, objects ${(() => { let n = 0; game.stage.scene.traverse(() => n++); return n; })()}`); };
+row('before'); for (let k = 0; k < rounds; k++) { const r = await bench.run(game, { fight: opts.fight ?? 'all', quality: 'low', width: 640, height: 360 }); const ms = r.frames.map((q) => q.all); row(`match ${k + 1}`); out[out.length - 1] += `, frame ${(ms.reduce((a, b) => a + b, 0) / ms.length).toFixed(2)} ms`; }
+return { text: out.join('\n') };
