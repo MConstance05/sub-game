@@ -16,7 +16,7 @@ Photograph the benchmark with the same camera as yours and put them side by side
 | Merchant ship, deck equipment | cargo ship | `cargo` | bridge block, winches, rails, lamps, wear | The owner likes it |
 | Warship fittings | destroyer | `destroyer` | gun, mast, boats, anchor | latest pass not yet judged |
 
-**Not benchmarks** (older or simpler; do not take them as the standard): the great white (much better since 122, but the owner still wants changes), the deck crew's bare faces and hands (made for a distance, under helmets), the radio buoy, the SeaScan drone, the sonar mine, small terrain props.
+**Not benchmarks** (older or simpler; do not take them as the standard): the great white (outline and tail are good; face, teeth, eye and skin are not yet), the deck crew's bare faces and hands (made for a distance, under helmets), the radio buoy, the SeaScan drone, the sonar mine, small terrain props.
 
 Update "Standing" when the owner gives an opinion, and move things out of the second list once they are reworked.
 
