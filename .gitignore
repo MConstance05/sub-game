@@ -3,3 +3,7 @@ dist
 .DS_Store
 *.log
 .perf
+
+# Results downloaded from a run on GitHub
+/performance/
+/github-pages/
