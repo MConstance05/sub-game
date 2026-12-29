@@ -4,13 +4,16 @@
 import { Peer } from 'peerjs';
 import { PROTOCOL } from '../sim/constants.js';
 import { Filler } from './slim.js';
-import { cut, Joiner } from './pieces.js';
+import { Cutter, Joiner, BROKEN } from './pieces.js';
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O, they read as numbers
 const PREFIX = 'sub-game-v1-';
 const JOIN_TIMEOUT = 15_000;
 const SILENCE_LIMIT = 8000;
 const RETRY_FOR = 40_000;
+const FULL = 64_000, EASED = 16_000; // bytes waiting to leave: above the first a player gets no more snapshots, and below the second they do again
+const BREAKS = 3; // messages from the host that could not be put together, within a minute, before we give up
+const MINOR = ['message-too-big', 'not-open-yet']; // what PeerJS reports when it did not send one message, while the connection itself is fine
 
 // The default is the free public PeerJS broker. Set these at build time to use your own.
 const env = import.meta.env ?? {};
@@ -59,8 +62,7 @@ export class Session {
       const c = this.guests.get(d.to);
       if (!c?.open) return;
       c.send(d.m);
-      const busy = (c.dataChannel?.bufferedAmount ?? 0) > 64_000;
-      if (busy !== c.wasBusy) { c.wasBusy = busy; this.worker.postMessage({ busy: d.to, value: busy }); }
+      if ((c.dataChannel?.bufferedAmount ?? 0) > FULL) this.setBusy(d.to, c, true);
     };
     this.worker.onerror = () => this.fail('The match stopped because of an error. Start a new one.');
     this.deliver = (m) => this.worker.postMessage({ from: 'local', m });
@@ -96,22 +98,31 @@ export class Session {
 
   accept(c) {
     const cid = c.connectionId;
-    c.on('open', () => this.guests.set(cid, c));
+    c.on('open', () => {
+      this.guests.set(cid, c);
+      c.dataChannel.bufferedAmountLowThreshold = EASED; c.dataChannel.addEventListener('bufferedamountlow', () => this.setBusy(cid, c, false));
+    });
     c.on('data', (m) => { if (this.guests.has(cid)) this.worker.postMessage({ from: cid, m }); });
     const gone = () => { if (this.guests.delete(cid)) this.worker.postMessage({ gone: cid }); };
     c.on('close', gone);
-    c.on('error', gone);
+    c.on('error', (err) => {
+      if (MINOR.includes(err?.type)) { console.error('A message to a player was not sent.', err); if (this.guests.has(cid)) this.worker.postMessage({ lost: cid }); return; }
+      gone(); c.close(); // or they would only find out by the silence
+    });
   }
+
+  setBusy(cid, c, on) { if (!!c.wasBusy !== on && this.guests.get(cid) === c) { c.wasBusy = on; this.worker.postMessage({ busy: cid, value: on }); } }
 
   // ---- joining -----------------------------------------------------------
   join(code, name, token) {
     this.code = code.toUpperCase();
     this.name = name;
     this.token = token;
-    this.deliver = (m) => { if (this.link?.open) for (const part of cut(m)) this.link.send(part); };
+    this.deliver = (m) => { if (this.link?.open) for (const part of this.link.cutter.cut(m) ?? []) this.link.send(part); };
     this.connect();
     this.watch = setInterval(() => {
       if (this.link?.open && performance.now() - this.heard > SILENCE_LIMIT) this.dropped(this.link);
+      else if (this.link?.joiner.late()) this.broken(this.link);
     }, 1000);
   }
 
@@ -123,7 +134,8 @@ export class Session {
       this.attemptFailed(peer, 'Could not reach the host. Their network or yours may be blocking direct connections. Try again, or have someone else host.');
     }, JOIN_TIMEOUT);
     peer.on('open', () => {
-      const link = peer.connect(PREFIX + this.code, { serialization: 'json', reliable: true }), joiner = new Joiner();
+      const link = peer.connect(PREFIX + this.code, { serialization: 'json', reliable: true });
+      link.cutter = new Cutter(); link.joiner = new Joiner(); // nothing half received is taken over into another connection
       link.on('open', () => {
         clearTimeout(giveUp);
         this.link = link;
@@ -132,7 +144,8 @@ export class Session {
         this.on.status(null);
         link.send({ t: 'join', v: PROTOCOL, name: this.name, token: this.token });
       });
-      link.on('data', (m) => { if (this.link === link) this.receive(joiner.take(m)); });
+      link.on('data', (d) => { if (this.link !== link) return; const m = link.joiner.take(d); if (m === BROKEN) this.broken(link); else this.receive(m); });
+      link.on('error', (err) => console.error('The connection to the host reports a problem.', err)); // if it is the end of it, 'close' follows
       link.on('close', () => { if (this.link === link) this.dropped(link); });
     });
     peer.on('error', (err) => {
@@ -149,6 +162,14 @@ export class Session {
       peer.destroy();
       setTimeout(() => { if (!this.closed) this.connect(); }, 2000);
     } else this.fail(this.lostAt ? 'The connection to the host was lost, so the match has ended.' : text);
+  }
+
+  // Every snapshot builds on the one before, so after a gap only a new start is right: reconnecting gives the seat back and everything whole
+  broken(link) {
+    const now = performance.now(); this.breaks = [...(this.breaks ?? []).filter((t) => now - t < 60_000), now];
+    console.error('A message from the host did not arrive whole.');
+    if (this.breaks.length > BREAKS) this.fail('What the host sends does not arrive whole. Both refresh the page and try again.');
+    else this.dropped(link);
   }
 
   dropped(link) {
