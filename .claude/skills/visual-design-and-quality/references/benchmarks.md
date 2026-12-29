@@ -14,9 +14,10 @@ Photograph the benchmark with the same camera as yours and put them side by side
 | Submarine at the surface | submarine | `sub --view 1` | bow wave, lapping, wet hull | The owner: "pretty good", then refined |
 | Large ship | aircraft carrier | `carrier`, `carrier --view 1` | construction, wear, shadows, lamps | several passes, latest not yet judged |
 | Merchant ship, deck equipment | cargo ship | `cargo` | bridge block, winches, rails, lamps, wear | The owner likes it |
+| People in supporting roles | green-jersey crew member | `--model crewman` | proportions, face, arms, equipment, movement | The owner approved it as foundation and standard; not for first person |
 | Warship fittings | destroyer | `destroyer` | gun, mast, boats, anchor | latest pass not yet judged |
 
-**Not benchmarks** (older or simpler; do not take them as the standard): the great white (outline and tail are good; face, teeth, eye and skin are not yet), the deck crew's bare faces and hands (made for a distance, under helmets), the radio buoy, the SeaScan drone, the sonar mine, small terrain props.
+**Not benchmarks** (older or simpler; do not take them as the standard): the great white (outline and tail are good; face, teeth, eye and skin are not yet), the older deck crew still in the game (`peoplefigure.js`), the radio buoy, the SeaScan drone, the sonar mine, small terrain props.
 
 Update "Standing" when the owner gives an opinion, and move things out of the second list once they are reworked.
 

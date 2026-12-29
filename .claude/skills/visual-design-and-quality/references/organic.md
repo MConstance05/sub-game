@@ -3,7 +3,7 @@
 A machine is right when its parts are right. A living thing is right when its **form** is: everybody has seen faces and bodies all their life and feels a fault before they can name it. Detail, skin and equipment do not repair a wrong form; they hide it from its author.
 
 ## Order of work
-Each step is judged in clay before the next begins (`--shots shape`: no skin, light from the side, dark behind). Many short rounds here are cheaper than one round of skin.
+Each step is judged in clay before the next begins (`--shots shape`: no skin, light from the side, dark behind). A fault found here costs minutes, under the skin it costs hours.
 
 1. **Measure.** Published proportions, and photographs from the side, the front, above and below. Write the places of the landmarks as shares of the length or height, and compare the same numbers on the model.
 2. **Skeleton and joints.** Joints where the bones have them; for a face: skull, eye sockets, cheekbones, jaw and its hinge.
@@ -22,6 +22,7 @@ Do not assemble a body from spheres, capsules and cylinders, nor lathe it round 
 - **Too blunt or too pointed ends**: snout, nose, chin, fingers. Lay the outline over a photograph (`--match`).
 - **Too even**: left and right are mirror images, teeth, gills or fingers are copies at equal steps. Vary size, lean and spacing a little, with neighbours resembling each other.
 - **Simplified**: places where a photograph shows three forms and the model one.
+- **Swollen where forms meet**: blending two nearly equal forms adds about a quarter of their width. Measure the width along the length and look for jumps in slope.
 
 **A side outline that fits proves only the side.** The same body can be a ball from the front. Compare the outline from ahead and from above too, and follow the light across the clay: if it fades equally softly everywhere over the head, the head is a balloon, however well its profile fits. Where there is no photograph from that side, the form there is "judged from knowledge", never "correct".
 
@@ -29,18 +30,18 @@ Do not assemble a body from spheres, capsules and cylinders, nor lathe it round 
 Look from straight ahead at eye level, from slightly above and slightly below, three quarters and side, near and at game distance.
 
 - **Expression.** Say in one word what it seems to feel. If that is not what was meant, it is a fault: an animal at rest is neither glad nor sad. Rising mouth corners smile, and so does a rising colour border; check in clay which of the two it is.
-- **Eyes** sit *in* something: a socket, lids or a rim, with a shadow above. A dark dot or perfect disc on a smooth surface is a bead. They need the right size and place, a wet glint that follows the light, and visible structure close up.
-- **Mouth**: jaw muscle, lips or lip fold, gum, and depth behind. Check it closed, ajar and open. **Closing the mouth, or covering a face with goggles, a helmet or shadow, is not a repair.** The form beneath has to be right when it shows.
-- **Teeth** stand in gums, in rows that follow the jaw, uneven, not pure white, in the shapes of the kind (upper and lower differ).
+- **Eyes** sit *in* something: a socket, lids or a rim, with a shadow above. A dark dot or perfect disc on a smooth surface is a bead. They need the right size and place, a wet glint that follows the light, and visible structure close up. Keep them round in the lighter detail levels too.
+- **Mouth**: jaw muscle, lips or lip fold, gum, and depth behind. Check it closed, ajar and open, and its line from several heights. **Closing the mouth, or covering a face with goggles, a helmet or shadow, is not a repair.** The form beneath has to be right when it shows.
+- **Teeth** stand in gums, in rows that follow the jaw, uneven, not pure white, in the shapes of the kind (upper and lower differ). Root them where the *finished* surface lies, or they float.
 
 ## Skin and other surfaces
 Three sizes at once, or it looks like plastic, rubber or clay:
-- **Large**: areas of different colour, thin or thick skin, and where they meet. The edge of a marking is crisp in one place, broken in another.
+- **Large**: areas of different colour, thin or thick skin, and where they meet. The edge of a marking is crisp in one place, broken in another; pale patches with sharp edges all round read as camouflage. Judge colour at playing distance, beside something familiar.
 - **Middle**: folds, scars, spots, veins, creases at joints. Few, irregular, with a cause.
 - **Fine**: pores, scales, denticles, hair. Seen as a break-up of the highlight more than as colour, and fading with distance.
 
 Roughness varies as well: wet or oily places shine, others are dull. **Too noisy and too smooth are both faults.** When noise is removed, something finer and calmer must take its place. Check with `--shots skin` in slanting light, and look whether the texture is sharp enough for the nearest view the game allows.
-Speckles, torn lips and jagged colour edges are often overlapping or stretched texture patches, not the shape: count the overlapped texels before remodelling.
+Speckles, torn lips and jagged colour edges are often overlapping or stretched texture patches, not the shape: look at the layout before repainting or remodelling.
 
 ## Animals
 - Fins, tails and wings: broad at the root, one continuous curve, the thickest place in the front third, thin but not paper at the rear edge. Nothing thinner than the grid it is sculpted on, or its edge turns into a saw.
@@ -48,11 +49,13 @@ Speckles, torn lips and jagged colour edges are often overlapping or stretched t
 - Swimming and flying: see `animation.md`.
 
 ## People
+**Begin with the approved foundation, never with a new body.** The green-jersey crew member (`tools/people`, `crewman.js`) is the owner's standard for people in supporting roles. Taken over as they are: mesh and layout, 64 bones and weights, elbow, hand and lid solutions, recorded movements, blinking and gaze, skin and eye materials, attachment points, detail levels, tests. New for each person: face (`FACES` in `refine.py`), build, clothing and equipment (`DRESSED`, `WEAR`), colours, and movements of the role. A repair of something shared goes into the shared source, so that everybody gets it. First-person bodies are class 1 and will need finer hands and skin on the same base.
+
 - An adult is 7 to 7.5 heads tall. The crotch is at about half the height, the wrists level with it, the knees at a little over a quarter. Shoulders of a man are about two heads wide *in height of the head*, those of a woman a little less. A hand covers the face from chin to hairline; a foot is as long as the forearm.
 - Head: the eyes lie at **half its height**, not higher; one eye's width between them; the ear between brow and base of the nose, behind the middle of the head seen from the side. The skull is deep: too flat a back of the head is the most common fault.
 - The neck leans forwards and is set into the shoulders by a slope of muscle; the arm hangs from the shoulder blade, slightly bent, with the palm to the thigh; the forearm is widest just below the elbow; the lower leg curves back.
 - Standing is never symmetrical: weight on one leg, hips and shoulders tilted against each other.
-- **Judge the bare head and the bare body first**, without helmet, goggles, vest and gloves, then dressed. In the viewer: the "bare head" clothing (`--params "set=dress:N"`, numbers from `--models`), and `--size 1000x1250`, as a person does not fill a wide picture.
+- **Judge a new face or build bare first**, without helmet, goggles, vest and gloves (`--params "set=helmet:0,goggles:0,…"`), then dressed; `--size 1000x1250`, as a person does not fill a wide picture.
 - Clothing hangs from shoulders, waist and elbows, folds where it is squeezed and pulls where it is stretched, and has thickness at its edges. It does not follow the skin like paint, and nothing of the body comes through in any pose.
 - Bending: shoulder raised, elbow, wrist, hip and knee at 90 degrees or more. Volume stays; no candy-wrapper twist, no pinched elbow. Fingers curl round what they hold.
 - Several people differ in height, build, face, posture and timing, not only in colour.

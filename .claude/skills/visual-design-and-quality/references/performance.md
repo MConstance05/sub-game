@@ -10,6 +10,8 @@ The main target is 3440x1440 on High with a fast card, at up to 144 frames a sec
 - Expensive work after a hit is spread over frames; ray tests against a hull go through a grid.
 - Reuse vectors and arrays in per-frame code. Remove what you made: geometry, textures, listeners.
 
+A person of the detailed crew has four levels (3, 10, 35 m), and all people share one drawing per material and level.
+
 ## For scale
 A weapon 6,000 to 10,000 triangles in 2 to 6 draws. A whale 15,000 near, 3,000 far. The destroyer about 190,000 with detail levels, the carrier about 0.8 ms at 3200x1800. A jet in view about 0.3 ms. All light under water about 1 ms on High. The model files together are about 30 MB; say how much yours adds to the download.
 

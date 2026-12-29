@@ -28,6 +28,9 @@ After a change run that step, those that need it, and `all.sh`: vest changed: `g
 - `src/view/crewman.js`: draws everybody with one drawing for each material and level. `DRESSED` lists who wears what; a new role is a line there. Clothing pieces and the three dye colours cost no new material.
 - `src/view/crewrig.js`: reads skeleton, attachment points (`at_*`) and movements from the GLB.
 
+## A new person
+Start from this one, not from a new body: a face in `FACES`, build, a line in `DRESSED` with clothing and colours, and movements only where the role needs its own. Skeleton, weights, materials, detail levels, attachment points and tests stay shared.
+
 ## A new piece of clothing or equipment
 Build it in `gear.py` or `headgear.py` from the parts in `solid.py`, give it a paint of `PAINT_ORDER`, hang it on a bone or let it take the weights of the cloth under it, add it to `SETS` in `paint.py` and to the parts in `export.py`, then to `WEAR` and `DRESSED`.
 
