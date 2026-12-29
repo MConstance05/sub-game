@@ -50,6 +50,13 @@ else:
     tl, = bring('gear', ['tool']); he, gu, gd = bring('headgear', ['helmet', 'goggles_up', 'goggles_down'])
     for o in (he, gu, gd, b, r, bo, tl): q = bmesh.new(); q.from_mesh(o.data); bmesh.ops.recalc_face_normals(q, faces=q.faces); q.to_mesh(o.data); q.free()  # all faces look outwards
     SETS = [(v, vh, 1.), (he, None, 1.25), (gu, None, 1.25), (b, None, .9), (r, None, 1.1), (bo, None, 1.), (g, gh, 1.05), (tl, None, .8)]
+def still(o):  # what sits round the waist stays with the hips when a knee goes up, or the band would gape
+    T_ = [g.index for g in o.vertex_groups if g.name.startswith('thigh')]; p_ = o.vertex_groups.get('pelvis') or o.vertex_groups.new(name='pelvis')
+    for v in o.data.vertices:
+        k = float(smooth(.90, 1.0, v.co.z)); a = [(g.group, g.weight) for g in v.groups if g.group in T_]
+        if k and a: [o.vertex_groups[g].add([v.index], w * (1 - k), 'REPLACE') for g, w in a]; p_.add([v.index], k * sum(w for _, w in a), 'ADD')
+for q in [a for a, _, _ in SETS]:
+    if q.name.split('.')[0] in ('jersey', 'trousers', 'shirt', 'belt', 'vest'): still(q)
 # --- layout
 los = [a for a, _, _ in SETS]
 for a, _, k in SETS:

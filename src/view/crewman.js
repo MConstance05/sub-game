@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { throughWater } from './seabed.js';
 import { BEND_HEAD, crewBook, moreLines, bookData, BOOKWIDE } from './peoplefigure.js';
-import { createRigOf } from './crewmotion.js';
+import { rigFrom } from './crewrig.js';
 import farShape from '../assets/people/crewman.glb?url';
 import nearShape from '../assets/people/crewman-near.glb?url';
 const PICTURES = import.meta.glob('../assets/people/*.webp', { query: '?url', import: 'default', eager: true }), url = (name) => PICTURES[`../assets/people/${name}.webp`];
@@ -33,13 +33,8 @@ function shapesOf(gltf, into) { gltf.scene.traverse((m) => { if (!m.isMesh) retu
 export function loadCrewman() {
   return (coming ??= (async () => {
     const maps = {}, wait = []; for (const g of ['skin', 'cloth', 'gear']) for (const k of ['color', 'normal', 'arm']) wait.push(picture(`${g}-${k}-far`, k === 'color').then((t) => { (maps[g] ??= {})[k] = t; })); wait.push(picture('hair', true).then((t) => { maps.hair = { color: t }; }), picture('eye', true).then((t) => { maps.eye = { color: t }; }));
-    const [gltf] = await Promise.all([loader().loadAsync(farShape), ...wait]), extras = gltf.parser.json.extras, nodes = {}; gltf.scene.updateMatrixWorld(true); const bones = [], hang = [], levels = []; shapesOf(gltf, levels);
-    gltf.scene.traverse((o) => { if (o.isBone && !o.name.startsWith('at_')) nodes[o.name] = o; }); for (const j of gltf.parser.json.skins[0].joints) { const n = gltf.parser.json.nodes[j], o = nodes[n.name], v = o.getWorldPosition(new THREE.Vector3()); bones.push({ name: n.name, parent: bones.findIndex((b) => b.name === o.parent.name), at: [v.x, v.y, v.z], axes: n.extras.axes, end: n.extras.end }); }
-    gltf.scene.traverse((o) => { if (o.name.startsWith('at_')) { const v = o.getWorldPosition(new THREE.Vector3()); hang.push({ name: o.name.slice(3), bone: bones.findIndex((b) => b.name === o.parent.name), at: [v.x, v.y, v.z] }); } });
-    const N = bones.length, clips = {}; for (const c of gltf.animations) { const info = extras.moves[c.name], n = info.on.length, q = new Float32Array(n * N * 4), hips = new Float32Array(n * 3); let root = null; for (let i = 3; i < q.length; i += 4) q[i] = 1;
-      for (const t of c.tracks) { const [name, what] = t.name.split('.'), b = bones.findIndex((k) => k.name === name), one = t.times.length === 1; if (what === 'quaternion' && b > 0) for (let f = 0; f < n; f++) for (let k = 0; k < 4; k++) q[(f * N + b) * 4 + k] = t.values[(one ? 0 : f * 4) + k]; else if (what === 'position' && b === 1) hips.set(t.values); else if (b === 0) { root ??= new Float32Array(n * 3); for (let f = 0; f < n; f++) { if (what === 'position') { root[f * 3] = t.values[f * 3]; root[f * 3 + 1] = t.values[f * 3 + 2]; } else root[f * 3 + 2] = -2 * Math.atan2(t.values[f * 4 + 1], t.values[f * 4 + 3]); } } }
-      clips[c.name] = { name: c.name, n, fps: 30, loop: info.loop, v: info.v, enter: info.enter, on: info.on, q, hips, root }; }
-    const base = moreLines(MOST * LINES), free = Array.from({ length: MOST }, (_, i) => base + (MOST - 1 - i) * LINES); kit = { parts: extras.parts, rig: createRigOf(bones, clips), hang, levels, maps, mats: materials(maps), free };
+    const [gltf] = await Promise.all([loader().loadAsync(farShape), ...wait]), extras = gltf.parser.json.extras, levels = []; shapesOf(gltf, levels); const { rig, hang } = rigFrom(gltf);
+    const base = moreLines(MOST * LINES), free = Array.from({ length: MOST }, (_, i) => base + (MOST - 1 - i) * LINES); kit = { parts: extras.parts, rig, hang, levels, maps, mats: materials(maps), free };
   })().catch((e) => { coming = null; throw e; }));
 }
 // The finest shape and pictures, for whoever is looked at from close by. Until they are there the next level does

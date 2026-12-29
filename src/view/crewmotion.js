@@ -26,20 +26,24 @@ export function createBody(rig, { seed = 0.37, name = 'idle' } = {}) {
   const me = { rig, q, D, P, hips, travel: [0, 0, 0], gaze: null, blink: null, breath: 1, lean: null, jaw: 0, fist: null,
     get clip() { return clip.name; }, get time() { return t; }, get done() { return !clip.loop && t >= (clip.n - 1) / clip.fps; }, get length() { return clip.loop ? clip.n / clip.fps : (clip.n - 1) / clip.fps; }, get blending() { return fade < 1; },
     // Another movement, into which the present one flows. at: where in it to begin; it can be told to run faster
-    play(next, { over = 0.3, at = 0, speed = 1 } = {}) { const c = rig.clips[next]; if (!c) throw new Error(`No movement called ${next}`); rate = speed; if (c === clip) return me; prev = clip; tPrev = t; clip = c; t = at; fade = over > 0 ? 0 : 1; fadeFor = Math.max(1e-3, over); return me; },
+    play(next, { over = 0.3, at = 0, speed = 1 } = {}) { const c = rig.clips[next]; if (!c) throw new Error(`No movement called ${next}`); rate = speed; if (c === clip) return me;
+      // From standing into something else: the feet stay where they stand, and come to their new place only when that movement lifts them
+      const stands = clip.loop ? !clip.v : t >= (clip.n - 1) / clip.fps - 1e-6; if (stands) me.pose(false, true); LEGS.forEach(([, , b], n) => { for (let k = 0; k < 7; k++) shown[n * 7 + k] = k < 3 ? P[b * 3 + k] : D[b * 4 + k - 3]; });
+      prev = clip; tPrev = t; clip = c; t = at; fade = over > 0 ? 0 : 1; fadeFor = Math.max(1e-3, over); keep[0] = keep[1] = 0; if (stands) { sample(rig, clip, t, q, hips); forward(); LEGS.forEach(([, , b], n) => { if (!lands(n)) return; keep[n] = 1; const o = n * 7, i = b * 4; for (let k = 0; k < 3; k++) apart[o + k] = shown[o + k] - P[b * 3 + k]; mul(apart, o + 3, shown[o + 3], shown[o + 4], shown[o + 5], shown[o + 6], -D[i], -D[i + 1], -D[i + 2], D[i + 3]); if (apart[o + 6] < 0) for (let k = 3; k < 7; k++) apart[o + k] *= -1; if (Math.hypot(apart[o], apart[o + 2]) > 0.3) keep[n] = 0; }); } return me; },
     speed(v) { rate = v; return me; }, seek(at) { t = at; return me; },
     // dt seconds on. travel: how far the figure went by itself in this step [right, back, turn to the right], as it stood at the beginning of the step
     step(dt) {
       life += dt; const t0 = t; t += dt * rate; const end = (clip.n - 1) / clip.fps; rootAt(clip, Math.min(t0, clip.loop ? 1e9 : end), P2, 0); rootAt(clip, Math.min(t, clip.loop ? 1e9 : end), P2, 3); if (!clip.loop && t > end) t = end; let dx = P2[3] - P2[0], dz = P2[4] - P2[1], dh = P2[5] - P2[2], c = Math.cos(P2[2]), s = Math.sin(P2[2]); let rx = dx * c + dz * s, rz = -dx * s + dz * c;
       if (fade < 1) { fade = Math.min(1, fade + dt / fadeFor); const w = ease(fade), o0 = tPrev; tPrev += dt; const e2 = (prev.n - 1) / prev.fps; rootAt(prev, prev.loop ? o0 : Math.min(o0, e2), P2, 0); rootAt(prev, prev.loop ? tPrev : Math.min(tPrev, e2), P2, 3); dx = P2[3] - P2[0]; dz = P2[4] - P2[1]; c = Math.cos(P2[2]); s = Math.sin(P2[2]); rx = rx * w + (dx * c + dz * s) * (1 - w); rz = rz * w + (-dx * s + dz * c) * (1 - w); dh = dh * w + (P2[5] - P2[2]) * (1 - w); }
+      for (const n of [0, 1]) if (keep[n] && (!lands(n) || clip.v)) keep[n] = Math.max(0, keep[n] - dt / 0.22);
       me.travel[0] = rx; me.travel[1] = rz; me.travel[2] = dh;
       if (life > nextBlink) { blink = 0.0001; nextBlink = life + 2 + 4.5 * ((Math.sin(life * 12.9898 + seed * 78) * 43758.5453) % 1 + 1) % 4.5; } if (blink) { blink += dt; if (blink > 0.26) blink = 0; }
       if (life > nextDart) { const r = (k) => { const v = Math.sin(life * k + seed * 31) * 9301.7; return v - Math.floor(v) - 0.5; }; dart[0] = r(7.1) * 7 * RAD; dart[1] = r(3.7) * 4 * RAD; nextDart = life + 0.5 + (r(5.3) + 0.5) * 2.2; }
       const g = me.gaze ?? [0, 0], k = 1 - Math.exp(-dt * 5), f = 1 - Math.exp(-dt * 28); const wantY = clamp(g[0], -1.35, 1.35), wantP = clamp(g[1], -0.7, 0.6); head[0] += (Math.abs(wantY) > 0.09 ? wantY * 0.82 - head[0] : -head[0]) * k; head[1] += (wantP * 0.7 - head[1]) * k; eye[0] += (clamp(wantY - head[0] + dart[0], -0.6, 0.6) - eye[0]) * f; eye[1] += (clamp(wantP - head[1] + dart[1], -0.4, 0.45) - eye[1]) * f; return me;
     },
     // Everything worked out for this moment: D and P, the turn and the place of every bone in the figure's own room
-    pose(fine = true) {
-      sample(rig, clip, t, q, hips); if (fade < 1) { sample(rig, prev, tPrev, was, wasHips); const w = ease(fade); for (let i = 0; i < N * 4; i += 4) nlerp(q, i, was, i, q, i, w); for (let c = 0; c < 3; c++) hips[c] = wasHips[c] * (1 - w) + hips[c] * w; }
+    pose(fine = true, bare = false) {
+      sample(rig, clip, t, q, hips); const kept = keep[0] || keep[1]; if (kept) { if (fade < 1) { forward(); stand(); } } if (fade < 1) { sample(rig, prev, tPrev, was, wasHips); const w = ease(fade); for (let i = 0; i < N * 4; i += 4) nlerp(q, i, was, i, q, i, w); for (let c = 0; c < 3; c++) hips[c] = wasHips[c] * (1 - w) + hips[c] * w; }
       if (me.edit) me.edit(q, hips);
       if (Math.abs(head[0]) + Math.abs(head[1]) > 1e-3) { pitchYaw(q, B.spine_03 * 4, head[0] * 0.14, 0); pitchYaw(q, B.neck_01 * 4, head[0] * 0.3, head[1] * 0.4); pitchYaw(q, B.head * 4, head[0] * 0.56, head[1] * 0.6, head[0] * 0.05); }
       if (fine) {
@@ -49,7 +53,7 @@ export function createBody(rig, { seed = 0.37, name = 'idle' } = {}) {
         if (me.jaw) post(q, B.jaw * 4, ...about('jaw', -me.jaw * RAD));
         if (me.fist) for (const s of ['l', 'r']) { const c = me.fist[s] ?? 0; if (c) for (const [f, a] of FIST) for (let k = 1; k < 4; k++) post(q, B[`${f}_0${k}_${s}`] * 4, ...about(`${f}_0${k}_${s}`, a[k - 1] * c * RAD)); }
       }
-      forward(); if (me.lean) upright(me.lean[0], me.lean[1]); return me;
+      forward(); if (kept) { if (fade >= 1) stand(); LEGS.forEach(([a, b, c, d], n) => { if (keep[n]) leg(a, b, c, d, n * 7); }); } if (me.lean && !bare) upright(me.lean[0], me.lean[1]); return me;
     },
     // Three rows of four numbers for each bone, ready for the graphics card
     write(out, at) { for (let i = 0, o = at; i < N; i++, o += 12) { const x = D[i * 4], y = D[i * 4 + 1], z = D[i * 4 + 2], w = D[i * 4 + 3], a = rest[i * 3], b = rest[i * 3 + 1], c = rest[i * 3 + 2], m0 = 1 - 2 * (y * y + z * z), m1 = 2 * (x * y - z * w), m2 = 2 * (x * z + y * w), m3 = 2 * (x * y + z * w), m4 = 1 - 2 * (x * x + z * z), m5 = 2 * (y * z - x * w), m6 = 2 * (x * z - y * w), m7 = 2 * (y * z + x * w), m8 = 1 - 2 * (x * x + y * y);
@@ -58,7 +62,9 @@ export function createBody(rig, { seed = 0.37, name = 'idle' } = {}) {
   const spin = (i, x, y, z, o) => { const a = D[i * 4], b = D[i * 4 + 1], c = D[i * 4 + 2], w = D[i * 4 + 3], tx = 2 * (b * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - b * x); o[0] = x + w * tx + b * tz - c * ty; o[1] = y + w * ty + c * tx - a * tz; o[2] = z + w * tz + a * ty - b * tx; return o; }, V = [0, 0, 0];
   function forward(from = 0, skip = null) { for (let i = from; i < N; i++) { const p = parent[i]; if (p < 0) { D[i * 4] = D[i * 4 + 1] = D[i * 4 + 2] = 0; D[i * 4 + 3] = 1; P[i * 3] = P[i * 3 + 1] = P[i * 3 + 2] = 0; continue; } if (skip?.has(i)) continue; mul(D, i * 4, D[p * 4], D[p * 4 + 1], D[p * 4 + 2], D[p * 4 + 3], q[i * 4], q[i * 4 + 1], q[i * 4 + 2], q[i * 4 + 3]); if (i === B.pelvis) { P[i * 3] = hips[0]; P[i * 3 + 1] = hips[1]; P[i * 3 + 2] = hips[2]; } else { spin(p, off[i * 3], off[i * 3 + 1], off[i * 3 + 2], V); P[i * 3] = P[p * 3] + V[0]; P[i * 3 + 1] = P[p * 3 + 1] + V[1]; P[i * 3 + 2] = P[p * 3 + 2] + V[2]; } } }
   // The deck leans by these angles (to the right, and with the bow down, radians): the feet stay flat on it and everything above them stands towards the sky. The knees make up for it
-  const LEGS = ['l', 'r'].map((s) => [B[`thigh_${s}`], B[`calf_${s}`], B[`foot_${s}`], B[`ball_${s}`]]), foot = new Float64Array(14);
+  const LEGS = ['l', 'r'].map((s) => [B[`thigh_${s}`], B[`calf_${s}`], B[`foot_${s}`], B[`ball_${s}`]]), foot = new Float64Array(14), shown = new Float64Array(14), apart = new Float64Array(14), keep = [0, 0], lands = (n) => !!(clip.on[Math.min(clip.n - 1, Math.floor(clip.loop ? (t * clip.fps) % clip.n : t * clip.fps))] & (n + 1));
+  // Where the feet of the present movement are, moved to where they were standing
+  function stand() { LEGS.forEach(([, , b], n) => { const k = ease(keep[n]), o = n * 7, i = b * 4; for (let c = 0; c < 3; c++) foot[o + c] = P[b * 3 + c] + apart[o + c] * k; const x = apart[o + 3] * k, y = apart[o + 4] * k, z = apart[o + 5] * k, w = 1 - k + apart[o + 6] * k, l = 1 / Math.hypot(x, y, z, w); mul(foot, o + 3, x * l, y * l, z * l, w * l, D[i], D[i + 1], D[i + 2], D[i + 3]); }); }
   function upright(side, bow) {
     if (Math.abs(side) + Math.abs(bow) < 2e-3) return; LEGS.forEach(([, , f, b], n) => { for (let c = 0; c < 3; c++) foot[n * 7 + c] = P[f * 3 + c]; for (let c = 0; c < 4; c++) foot[n * 7 + 3 + c] = D[f * 4 + c]; void b; }); const cx = (P[LEGS[0][2] * 3] + P[LEGS[1][2] * 3]) / 2, cz = (P[LEGS[0][2] * 3 + 2] + P[LEGS[1][2] * 3 + 2]) / 2, y0 = 0.1;
     const h = [0, 0, Math.sin(side / 2), Math.cos(side / 2)], v = [Math.sin(bow / 2), 0, 0, Math.cos(bow / 2)], r = [0, 0, 0, 0]; mul(r, 0, ...v, ...h); // all of it turns about the ankles
@@ -82,7 +88,7 @@ export function createActor(rig, place, plan, o = {}) {
   const next = () => { i = (i + 1) % plan.length; const [what, much] = plan[i]; if (what === 'walk') { stage = 'start'; body.play('start', { over: 0.25 }); left = much; } else { stage = what; body.play(what, { over: 0.35 }); left = much ?? null; } };
   p.step = (dt) => {
     if (i < 0) next(); body.step(dt); const c = Math.cos(p.h), s = Math.sin(p.h), [r, b, h] = body.travel; p.x += r * c - b * s; p.z += r * s + b * c; p.h += h; if (left !== null) left -= stage === 'start' || stage === 'go' ? Math.hypot(r, b) : dt;
-    if (stage === 'start' && body.done) { stage = 'go'; body.play('walk', { over: 0 }); } else if (stage === 'go') { const w = rig.clips.walk, e = (rig.clips.stop.enter ?? 0) / w.fps, round = w.n / w.fps, at = body.time % round; if (left < 0.9 && at >= e && at < e + dt * 1.5) { stage = 'stop'; body.play('stop', { over: 0.12 }); } } else if (stage !== 'start' && (left !== null ? left <= 0 : body.done)) next();
+    if (stage === 'start' && body.done) { stage = 'go'; body.play('walk', { over: 0 }); } else if (stage === 'go') { const w = rig.clips.walk, e = (rig.clips.stop.enter ?? 0) / w.fps, round = w.n / w.fps, at = body.time % round; if (left < 0.9 && at >= e && at < e + dt * 1.5) { stage = 'stop'; left = null; body.play('stop', { over: 0.12 }); } } else if (stage !== 'start' && (left !== null ? left <= 0 : body.done)) next();
     return p;
   };
   return p;
