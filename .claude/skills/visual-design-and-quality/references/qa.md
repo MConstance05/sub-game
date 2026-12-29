@@ -29,6 +29,7 @@ node $S --fight carrierfight --times 14,30,50               # a real battle
 - Do not write another capture script. If this one lacks something, extend it.
 
 ## Views: choose those that apply
+Only for what is new or changed. Views of parts that already passed and were not touched need no repeating.
 | Kind | At least |
 |---|---|
 | Living thing | `--shots shape` first; then face from straight ahead, above, below and the side; joints bent; skin in slanting light; moving |
@@ -57,4 +58,4 @@ Go through it with the pictures open. Name what you saw, not "fine".
 **Neighbours**: the usual afternoon, and other things that share the code, look as before.
 
 ## The independent reviewer
-`.claude/agents/visual-reviewer.md`. For large jobs, after your own passes. Give it: what was asked in the owner's words, photographs and other reference paths, before and after folders, strips or clips, the subject's name in `look.mjs` and its id in the viewer, and which guides apply. Not your own opinion. It returns a ranked list. Fix or answer each point, then photograph those places again. One round is usually enough; a second only if serious faults were found.
+`.claude/agents/visual-reviewer.md`. Give it: what was asked in the owner's words, photographs and other reference paths, before and after folders, strips or clips, the subject's name in `look.mjs` and its id in the viewer, and which guides apply. Not your own opinion. It returns a ranked list. Fix or answer each point, then photograph those places again. Once, and only for the reasons in section 4 of SKILL.md. Afterwards check the corrected places yourself.

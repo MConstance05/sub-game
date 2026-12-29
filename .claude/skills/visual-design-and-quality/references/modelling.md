@@ -3,6 +3,23 @@
 ## The bar
 A model is finished when its **parts** convince up close, not when its outline is recognisable. Judge at three distances: outline from afar, construction at normal distance, fittings close up.
 
+## Reuse first
+Look here before making anything. If one nearly fits, extend it, so that everything using it gains; do not copy it.
+
+| Need | Take |
+|---|---|
+| Rails, stairs, ladders, windows, letters | `shipkit.js`; fins, tiles, merging: `fittings.js` |
+| Lamps and what they light | `shiplight.js`, `lamps.js`, `nearlight.js` |
+| Ship in the sea: bow wave, foam, wake, reflection | `wake.js`, `mirror.js`; a submarine lying still: `lapping.js` |
+| Shadows on decks | `sunshade.js`, `contact.js` |
+| Holes, torn plates, dents, wrecks, sinking | `shipdamage.js`, `tornplate.js`, `shipholes.js`, `mountwreck.js`, `halves.js` |
+| Fire, smoke, trails, blasts | `blaze.js`, `plumes.js`, `fireballs.js`, `seablast.js` |
+| Close-in gun, launchers, missiles, stores | `ciws.js`, `airboxes.js`, `missiles.js`, `jetstores.js` |
+| People at a distance | `peoplefigure.js`, see [organic.md](organic.md) |
+| Many of one thing | instancing, as in `fish.js` |
+
+All in `src/view`; the first lines of each file say what it does.
+
 ## Build in this order
 1. **Big shape** from the reference: length, beam, height, where masses sit. Real dimensions in metres; the numbers the rules use (`src/sim/constants.js`, `ports.js`, `carrierplan.js`) win over your eye. The bow points at -z.
 2. **Curvature.** Hulls taper and flare; bodies are not tubes. Corners have a radius. Flat faces are for things that are flat in reality.

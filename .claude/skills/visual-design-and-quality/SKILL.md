@@ -9,21 +9,31 @@ Work as two people: a senior game artist who builds it, and a harsh reviewer who
 
 **The measure is reality, not the version before.** Much better than it was is not yet good, and how much work went into it says nothing about it.
 
-The most common failure here is stopping at the first version that works: right silhouette, plain surfaces, one flattering camera angle. The second most common is comparing only with the old version and calling the progress success. Everything below exists to prevent that.
+The most common failure here is stopping at the first version that works: right silhouette, plain surfaces, one flattering camera angle. The second most common is comparing only with the old version and calling the progress success. The third is the opposite: round after round over ever smaller faults, with stacks of pictures nobody needed. Good preparation, one careful look, one correction, done: that is the aim.
 
-## 1. Size the job
+## 1. Class and size
 
-| | Small: one fault, one part, one number | Medium: one asset or effect | Large: new vehicle, creature, system or a full pass |
+**Class: what the thing is for.** It sets how good it has to be, and at what distance that is judged. Go by its real use, how near the game lets anybody come, and how long it is looked at.
+
+| Class | Examples | Has to hold |
+|---|---|---|
+| 1 Hero | submarines the player drives, first-person bodies, interiors, whatever is seen very close and often | at arm's length: finest shape, materials, movement |
+| 2 Primary | carrier, destroyer, aircraft, helicopters, main weapons, large animals | close passes: true outline, convincing materials, mechanical detail, believable movement |
+| 3 Secondary | deck crew, vehicles, cargo ships, equipment | normal game distance and a short look from nearby: sound anatomy or construction, believable movement |
+| 4 Background | distant scenery, props | as part of the picture: outline, material, light, low cost |
+
+A foundation that many others will be made from may get more than its class. Performance budgets have classes of their own (`tools/perf/budgets.json`).
+
+**Size: how much this change can spoil.** It sets how much is checked.
+
+| | Small: one fault, part or number | Medium: one asset or effect, or a rework of part of it | Large: new class 1 or 2 asset, new system, new foundation |
 |---|---|---|---|
 | Read | the one guide that fits | guides that fit + `lessons.md` | the same + `benchmarks.md` |
-| Review passes (section 4) | 1, where the change shows | 2 or 3 | at least 3, more while faults remain |
-| Pictures | 2 to 4 | about 6 to 12 | every view that applies in `qa.md` |
-| Photographs (section 3) | only if shape or material is in question | 2 or 3, side by side | several sides, at least one matched exactly |
-| Independent reviewer | no | if the result is in doubt | yes, once passes 1 to 3 are done |
+| Look and correct (section 4) | where the change shows | one inspection, one correction, check of what changed | the same, after the shape alone was judged first |
+| Pictures | 2 to 4 | about 6 to 12 | the views in `qa.md` that apply |
+| Independent reviewer | no | no | only for the reasons in section 4 |
 
-The standard is the same for all three; only the amount of checking changes. Leave approved things you were not asked about alone, but report faults you notice in them.
-
-Spend the time on the picture, not on the process. Use the references, notes (`benchmarks.md`), match files and views that exist; look up only what is missing; write no reports nobody asked for. Raise the size when a face, a person or something seen close up is involved.
+Leave approved things you were not asked about alone, but mention real faults you notice in them.
 
 ## 2. Load only what fits
 
@@ -44,62 +54,66 @@ Spend the time on the picture, not on the process. Use the references, notes (`b
 | What the owner liked and disliked, and why | [lessons.md](references/lessons.md) |
 | The best assets to measure against, notes on references | [benchmarks.md](references/benchmarks.md) |
 
-## 3. Before building
+## 3. Before building: make the first version good
 
-1. **Photograph what is there now.** A model: `node …/scripts/look.mjs --model <id>` takes every view that belongs to its kind, in the model viewer. An effect, or anything in its surroundings: the same tool without `--model`. The version before stays available later through `--before origin/main`, so nothing has to be kept by hand ([viewer.md](references/viewer.md)).
-   **Write down what is already good in it**: proportions, a texture, crisp detail, a movement. That list is checked again after each pass.
-2. **References.** The owner's pictures are the main target for the whole job, not a one-time look. Open each one, and write a checklist of what it shows, part by part: silhouette, proportions, construction, equipment and where it sits, materials, colour, light, wear, movement. Say for each picture whether to match the design, the graphical quality, or both. For real subjects without enough pictures, look up photos from several sides, rear and underside included; check `benchmarks.md` first, in case it is already noted. Never say you looked at a picture you could not open.
-   Keep the photographs outside the repository, in one folder for each subject with their match files, and tell the next one where it is.
-3. **Pick the benchmark**: the best comparable asset in the game. The new thing must stand next to it without looking simpler.
-4. **Ask the owner only** when directions differ a lot, references conflict, looks cost real speed, or balance is affected. Ask once, recommend one, and go on with the rest meanwhile. Fix obvious faults without asking.
+Most rounds of correction came from something that could have been known at the start. Settle these first, in a few notes for yourself, no report:
 
-## 4. Build, look, correct
+1. **Class**, nearest and usual viewing distance, and the performance budget (`performance-budget-and-regression` skill).
+2. **What can be reused**: the table in [modelling.md](references/modelling.md), people in [organic.md](references/organic.md). A new generator, material, rig or tool only when none of those fits.
+3. **Known traps** of this kind of thing: `lessons.md`, the guide that fits, and the README beside its source.
+4. **What is there now**, if anything: `look.mjs --model <id>`, or without `--model` for effects and surroundings. The old version stays available through `--before origin/main` ([viewer.md](references/viewer.md)). Note what is already good in it; that must survive.
+5. **References.** The owner's pictures are the main target for the whole job. Open each one and list what it shows: silhouette, proportions, construction, equipment and where it sits, materials, wear, movement. Say whether to match the design, the graphical quality, or both. For real subjects without enough pictures, look up photographs from several sides, rear and underside included; `benchmarks.md` may have them noted already. Never say you looked at a picture you could not open. Keep them outside the repository, in one folder per subject with their match files, and pass the place on.
+6. **Proportions and outline as numbers**, the working parts with their reasons, and what has to move or bend, how far.
+7. **The benchmark**: the best comparable asset in the game. The new thing must stand next to it without looking simpler.
 
-A pass means: take pictures, **open them and look**, write down specific faults, fix them, take the same pictures again. Tests, code reading and unopened screenshots are not a pass. Never make changes just to fill a pass.
+**Ask the owner only** when directions differ a lot, references conflict, looks cost real speed, or balance is affected. Ask once, recommend one, and go on with the rest meanwhile. Fix obvious faults without asking.
 
-- **Pass 1, structure:** silhouette, proportions, scale beside its neighbours, where parts sit, missing major parts, rear and underside. In clay first (`--shots shape`). Compare with the references: same angle, same framing, side by side, landmark by landmark; for the best photograph the outline laid over it (`--match`).
-- **Pass 2, detail and surface:** go close, part by part. Plain boxes, bare areas, parts that look glued on, texture faults, empty interiors, open and closed states. Compare again.
-- **Pass 3, light, motion, world:** day, night and low sun; moving; meeting water, deck and smoke; damaged states; graphics settings; inside a real fight. Then the bug list in `qa.md`.
+## 4. Build, look, correct, finish
 
-For each picture ask: *What would the owner circle in this one?* If the answer is "nothing", look at the part that got the least work, at twice the zoom.
+1. **Build it properly the first time**, everything from section 3 included. For a new shape look at the clay from all sides (`--shots shape`) *before* materials: a wrong form found later costs everything built on it.
+2. **Inspect once, thoroughly.** Take the pictures that fit, **open them and look**. Tests, code and unopened screenshots are no inspection. Go through:
+   - *Shape*: silhouette, proportions, scale beside its neighbours, rear and underside, beside the photograph from the same angle.
+   - *Parts and surface*: plain boxes, bare areas, glued-on parts, texture faults, insides, open and closed.
+   - *Light, motion, world*: day, night, low sun; moving, from a strip of frames, never one still; water, deck and smoke; damage; a real fight. Then the bug list in `qa.md`.
+   - *With fresh eyes*: put the old version away, open the photograph and the result. What gives it away as computer made, first and second? What would the owner circle?
+3. **Sort what you found:**
+   - **Blocking**: visibly harms looks, function, correctness or speed at the distances of its class. Always fixed.
+   - **Worthwhile**: a clear visible gain for reasonable work. Fixed.
+   - **Polish**: hardly visible in play, or out of proportion to its cost. One line in the README beside the source or in the pull request, and left alone.
+4. **Correct everything of the first two kinds in one go**, not one by one with a round of pictures for each.
+5. **Check what changed, and only that.** What passed and was not touched stays passed; pictures, test results and measurements of it stay valid. Another correction only if something blocking is left.
 
-**After the last pass, judge it as if you had never seen the original.** Put the old version away, open the photograph and the result, and answer in writing, with places in the picture:
-1. Would this convince somebody who does not know it is from a game?
-2. What gives it away as computer made, first, second and third?
-3. What still looks simplified, artificial or unfinished?
-4. What would an experienced 3D artist do next?
+**Finished** means: it meets its class; outline and proportions convince; materials answer to light; no significant faults in shape, clipping or bending; movement and use work; it sits right in the game; speed is within budget, or named as waiting for a test the owner has to allow; and further work would bring little for its use. Then stop. New small faults are no reason to begin again: a further cycle needs something blocking or the owner's request.
 
-Whatever comes up in 2 and 3 is the next pass, unless it does not show at the nearest view the game allows. If it stays, it is named when the work is shown.
+**Nothing good may be lost.** Typical losses: noise removed and the skin left bare, a smoother shape with less definition, a fault hidden instead of solved (a mouth closed, a face behind goggles).
 
-**Nothing good may be lost.** Go through the list of what was good. Typical losses: noise removed and the skin left bare, a smoother shape with softer edges and less definition, variation gone, a fault hidden instead of solved (a mouth closed, a face behind goggles, a bare place in shadow). A hidden fault is still a fault.
-
-**The loop for a model**, without asking anyone in between: pictures of the original, references, change, `--model <id> --before origin/main --photo …`, open the sheet and then the single pictures, write the faults down, change again. Stop when a whole pass over the sheet finds nothing left to circle, not when a number of rounds is reached. Then look at it in the game.
-
-Anything that moves is judged from a strip of frames or a clip, never from one still.
-
-**Independent review (large jobs):** start the `visual-reviewer` agent with the reference paths, the before and after folders, and what was asked for. Do not tell it what you think of the result. Hold each finding against the photographs: fix it where they agree, and say why not where they don't. A reviewer can be wrong too. Then take pictures of those places again.
+**Independent review** costs a lot. Use the `visual-reviewer` agent, once, only for: a new foundation or class 1 asset, a high technical risk, a blocking fault you can't solve or can't judge, or an unusually complex asset. One reviewer with one clear task; give it the references, what was asked, and what has already passed, but not your opinion. Hold its findings against the photographs and sort them like your own.
 
 ## 5. Mandatory before showing the owner
 
-Every visual task, of any size:
+For **what this job changed or could have affected**, whatever the size:
 
-1. The result was looked at **in the game**, not only as a bare model. The viewer shows how a thing is made; whether it works at game distance, in the sea and in a fight shows only there.
-   For a model, also: its whole `--model <id>` review set was opened, compared with the version before and with the references, and `--shots tech` showed no turned faces, stretched UVs or broken normals.
-2. It was looked at from the angle the owner will see it, and from its worst angle.
-3. It was judged against reality, not only against the version before: the four questions of section 4, and for a real subject at least one photograph beside it from the same angle.
-4. Nothing that was good before is worse now.
-5. The bug list in `qa.md` was gone through for the parts that changed.
-6. Nothing floats, clips, gapes, flickers or stops at a hard edge.
-7. No console errors, and the number of shader programs does not rise during play.
-8. The tests and the build pass.
-
-And where they apply: compared with every reference; checked at night; motion checked in frames; whole, hurt and destroyed states checked; speed measured before and after for medium and large jobs; neighbours that share the code still look right.
+1. It was looked at **in the game**, not only as a bare model, from the angle the owner will see it and from its worst angle. For a new or reshaped model also: the views of its `--model <id>` set that show the change, and `--shots tech` without turned faces, stretched UVs or broken normals.
+2. It was judged against reality, with a photograph from the same angle where shape or material of a real subject changed, not only against the version before.
+3. Nothing that was good before is worse now, neighbours that share the code included.
+4. The bug list in `qa.md` was gone through for those parts. Nothing floats, clips, gapes, flickers or stops at a hard edge.
+5. Where they apply: night, motion in frames, whole, hurt and destroyed.
+6. No console errors, the number of shader programs does not rise during play, the tests and the build pass.
+7. Speed: what `npm run perf -- plan` names. On the owner's computer only when the owner has allowed it; otherwise say that it is waiting.
 
 If something could not be checked, say so plainly. Never call a thing visually checked when you did not open a picture of it.
 
 ## 6. Showing it
 
-Few words: what changed, a before and after picture from the same camera (`--before` makes the sheet; `--film` a clip if it moves), what it costs, what still falls short of the real thing, and what was not checked. For an important asset of a real kind the sheet has three columns: photograph, original, improved (`--before … --photo …` or `--match`). It goes to the owner, never into the repository. The red picture of what changed shows where to look for unwanted changes. It is no evidence that something looks more real. The owner's reference pictures and screenshots of other works never go into this public repository, nor do anyone's personal details.
+Normally exactly this:
+- **one** compact before and after sheet from the same cameras (`--before` makes it; with a photograph as third column for an important real subject),
+- **one** picture in the game,
+- **one** short clip if it moves (`--film`),
+- a few sentences: what is better, what still falls short in a way that matters, what it costs if known, what was not checked.
+
+More only when it shows an important problem or the owner asks. No series of large inspection pictures, no long report. The red picture of what changed only shows where to look for unwanted changes; it proves nothing about realism.
+
+It goes to the owner, never into the repository. The owner's reference pictures, screenshots of other works and personal details never go into this public repository.
 
 ## 7. Learn from the answer
 
@@ -113,4 +127,4 @@ Keep `lessons.md` under about 120 lines by merging lines, not by letting it grow
 
 ## Handing work to others
 
-An agent that starts with fresh context does not know any of this. In every brief for visual work, include: "Use the visual-design-and-quality skill (`.claude/skills/visual-design-and-quality/SKILL.md`) and meet its section 5", the reference paths, the benchmark, which guide applies, and for models `references/viewer.md`. Give one owner to each shared shader or view file. After merging parallel work, look at the results together in one scene.
+An agent that starts with fresh context does not know any of this. In every brief for visual work, include: "Use the visual-design-and-quality skill (`.claude/skills/visual-design-and-quality/SKILL.md`) and meet its section 5", the class of the asset, the reference paths, the benchmark, what has already passed, which guide applies, and for models `references/viewer.md`. Give one owner to each shared shader or view file. After merging parallel work, look at the results together in one scene.

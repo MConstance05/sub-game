@@ -10,10 +10,12 @@ The state of the technology, measured limits, and the recommended path are in `d
 
 **For anything that changes what the player sees, use the `visual-design-and-quality` skill first**, whether or not the request mentions it: models, materials, light, water, effects, animation, damage, terrain, icons, HUD, visual bugs, and planning or reviewing any of these. The result has to be looked at in rendered pictures and corrected before it is shown to the owner; a first version that merely works is not finished.
 
+**High quality with little repetition** (the owner's rule for all assets): give the asset its class (hero, primary, secondary, background), prepare so that the first version is good, reuse what exists, inspect once, correct once, check only what changed, and stop when it meets its class. Fix blocking faults and worthwhile improvements, note polish for later. Report with one sheet, one picture in the game, one clip and a few sentences. Sections 1, 3, 4 and 6 of the skill say how.
+
 - Models are inspected in the model viewer (`src/dev`): `node .claude/skills/visual-design-and-quality/scripts/look.mjs --model <id>` for pictures, sheets, before and after and reference photographs; `npm run inspect` to look by hand. Manual: `references/viewer.md` in the skill. It must stay out of the public build (`test/inspect.test.js`).
 - Its camera tool is `node .claude/skills/visual-design-and-quality/scripts/look.mjs --help`. Use it instead of writing another one.
 - When you hand visual work to another agent or session, name the skill in the brief, pass on the reference paths, and ask for its section 5. Fresh agents know nothing of it otherwise.
-- For large visual jobs, have the `visual-reviewer` agent look at the result independently.
+- The `visual-reviewer` agent is for foundations, hero assets, high risk and unsolved faults, not for every job.
 - When the owner comments on a look, follow the skill's section 7, so that the lesson is kept.
 
 ## Speed
