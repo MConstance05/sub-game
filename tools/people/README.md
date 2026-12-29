@@ -17,7 +17,7 @@ From open source bodies and recorded movement to the files in `src/assets/people
 | `paint cloth`, `paint gear` | one picture for each group | uniform, gear, headgear |
 | `bash all.sh` | export, pictures, movements (`moves.mjs`), GLB with four levels (`pack.mjs`) | all of them |
 
-After a change run that step, those that need it, and `all.sh`: vest changed: `gear`, `paint gear`, `all.sh`. Movement changed: `node moves.mjs && node pack.mjs`, five seconds. `t_*.py` take quick pictures in Blender.
+After a change run that step, those that need it, and `all.sh`: vest changed: `gear`, `paint gear`, `all.sh`. Movement changed: `node moves.mjs && node pack.mjs`, five seconds. `skin` changed: also `hair`, then `all.sh`. `bash run.sh t_pv <name> "gear:vest,belt" x,y,z,radius,az,el` takes a quick clay picture without the game. `vestlines.py` holds the seams of the vest, which `gear` shapes and `paint` stitches.
 
 ## Looking at them
 - Model: `look.mjs --model crewman` (viewer.md of the visual skill). `state=<movement>`, `set=set_:<n>` clothing, `set=helmet:0` or any other piece off, `set=test:<n>,much:0.8` bends one joint, `lod=0..3`, `at=x,y,z,radius`. Always ask for the finest level for close-ups.
@@ -35,6 +35,12 @@ Build it in `gear.py` or `headgear.py` from the parts in `solid.py`, give it a p
 - A face with its inside out shows black: `--shots tech` finds it.
 - A stiff thing (zip, belt, waistband, lead) takes the pull of arms and thighs through copied weights: take those bones out (`still`, `keep`).
 - Weights in the armpit need a hand's width of transition, or the cloth tears open when the arm goes forward.
+- A deep inner edge (`rim`) gets jagged where it meets the cloth below unless its directions and weights are evened out (`even=`).
+- A strap laid along the smooth line of the chin sinks into it: keep it 3 mm off, and give it the weights of the skin.
+- Fingers round a tool: close each joint until it touches (`closeOn` in `moves.mjs`); angles by eye never fit.
+- A recorded swinging foot skims the deck. `tidy` lifts it; without that it reads as sliding.
+- Brows and lashes thinner than a pixel break into specks. The shader thickens them with distance and lets them fade into the painted brow.
+- Folds drawn as lines of equal height look like worms; use plain noise, and put real folds in the mesh.
 - Kneeling: the ball of the foot rests on the deck with bent toes, the knee joint is 6 cm above it. The tests check it.
 - Bend every joint and look from behind, too: the waistband gaped only there.
 - The bench replaces `performance.now`; take the real clock before it starts, or every frame lasts 16.67 ms.
