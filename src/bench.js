@@ -105,10 +105,10 @@ function script(game, show, map, watch) {
   return list;
 }
 
-// Puts the game in the hands of the script. Returns next(), which draws one more frame, and the clock
-export function takeOver(game, { fps = 60, show = null, map = null, night = false, watch = false } = {}) {
+// Puts the game in the hands of the script. Returns next(), which draws one more frame, and the clock. `told`: the messages of a fight worked out elsewhere (tools/perf/lib/matches.mjs)
+export function takeOver(game, { fps = 60, show = null, map = null, night = false, watch = false, told = null } = {}) {
   const chance = Math.random, real = performance.now.bind(performance); let clock = 1000, i = 0;
-  const view = { yaw: 0, pitch: -0.05, dist: 135 }; Math.random = seeded(7); const list = script(game, show, map, watch); Math.random = seeded(11);
+  const view = { yaw: 0, pitch: -0.05, dist: 135 }; Math.random = seeded(7); const list = told ?? script(game, show, map, watch); Math.random = seeded(11);
   game.pauseLoop(); game.playAs({ send() {}, close() {}, alone: true, started: true, isHost: true });
   performance.now = () => clock; const { stage } = game, seenAt = () => SEEN[Math.min(SEEN.length - 1, Math.max(0, Math.floor((clock / 1000 - 1) / PASS)))], { update, moveCamera } = stage; let ship = null;
   if (FLEETS[show] && !watch) {

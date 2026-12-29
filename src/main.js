@@ -1770,6 +1770,7 @@ try {
   for (let i = 0; i < 3; i++) { idleFrame(0.016); stage.render(); await stage.warm.settled(); }
   last = performance.now(); stage.renderer.setAnimationLoop(frame);
   loading.done(); floors.ready(settings.solo.map, settings.solo.layout);
+  if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG) && /[?&]perf\b/.test(location.search)) await (await import('./dev/perf.js')).start(window.game); // what each frame costs, for the developers only
   if (bench) import('./bench.js').then((b) => { window.bench = b; if (location.hash === '#bench') b.run(window.game); });
   }
 } catch (err) {

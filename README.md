@@ -111,6 +111,7 @@ Needs Node 20.19 or newer.
 npm install
 npm run dev      # local server
 npm test         # match rules
+npm run perf     # what the game costs, and whether it got slower (tools/perf/README.md)
 npm run build    # static site in dist/
 npm run inspect  # model viewer for development (or double-click inspect.cmd on Windows)
 ```

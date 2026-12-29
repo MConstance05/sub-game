@@ -12,7 +12,8 @@
     "build": "vite build",
     "inspect": "vite --port 5180 --open \"/#inspect\"",
     "preview": "vite preview",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "perf": "node tools/perf/cli.mjs"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.1",

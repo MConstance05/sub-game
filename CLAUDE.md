@@ -4,7 +4,7 @@ Browser submarine game: three.js and Vite, no framework. `README.md` explains th
 
 **What the owner has decided about the future of the game is in `docs/project-direction.md`** (technology, Steam, multiplayer, budgets, trials). Follow it, and don't start roadmap items that have not been commissioned.
 
-The state of the technology, measured limits, and the recommended path are in `docs/technical-assessment.md`. Read it before a large technical change. Tools to measure again: `tools/assess/README.md`.
+The state of the technology, measured limits, and the recommended path are in `docs/technical-assessment.md`. Read it before a large technical change. Tools to measure again: `tools/perf/README.md`.
 
 ## Visual work
 
@@ -15,6 +15,10 @@ The state of the technology, measured limits, and the recommended path are in `d
 - When you hand visual work to another agent or session, name the skill in the brief, pass on the reference paths, and ask for its section 5. Fresh agents know nothing of it otherwise.
 - For large visual jobs, have the `visual-reviewer` agent look at the result independently.
 - When the owner comments on a look, follow the skill's section 7, so that the lesson is kept.
+
+## Speed
+
+**For anything that can cost frame rate, memory, loading time or bandwidth, use the `performance-budget-and-regression` skill** (models, crew, effects, light, maps, gameplay, networking, optimisation). `npm run perf -- plan` names the checks a change needs, `npm run perf -- quick --with main` is what the check on GitHub looks at. Budgets show a cost and ask for a reason; they never forbid better looks. Never report frame rates from a session without a graphics card, and never change `tools/perf/baseline` by hand. Manual: `tools/perf/README.md`.
 
 ## Rules that are easy to break
 
