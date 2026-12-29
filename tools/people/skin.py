@@ -53,7 +53,7 @@ col = np.clip(col, 0, 1) ** 2.2; mean = np.clip(mean, 0, 1) ** 2.2
 import hairline; sc = np.maximum(hairline.scalp(p, .012, .012), smooth(-.045, -.020, y) * smooth(1.50, 1.54, z) * (1 - np.minimum(1, 1.4 * both((.098, -.02, 1.66), .036)))) * head; col = col * (1 - .85 * sc[:, None]) + mean * np.array((.94, .92, .90)) * (.85 * sc)[:, None]
 TONE = np.array((1.0, .90, .82)); col = col * TONE * .93  # a face that works outdoors
 n1 = f.fbm(p, 60, 4, 1); n2 = f.fbm(p, 260, 3, 5); n3 = f.fbm(p, 900, 2, 9)
-red = .30 * both((.046, -.128, 1.640), .027) + .27 * g3((0, -.172, 1.636), .020) + .5 * both((.098, -.02, 1.66), .034) + .28 * g3((0, -.148, 1.568), .018) + .25 * both((.030, -.150, 1.700), .025) + .35 * smooth(.02, .10, z - 1.46) * 0
+red = .30 * both((.046, -.128, 1.640), .027) + .14 * g3((0, -.172, 1.636), .020) + .5 * both((.098, -.02, 1.66), .034) + .28 * g3((0, -.148, 1.568), .018) + .25 * both((.030, -.150, 1.700), .025) + .35 * smooth(.02, .10, z - 1.46) * 0
 red = red + .35 * (1 - smooth(1.50, 1.58, z)) * head * smooth(-.02, -.09, y)
 red *= 1 + 1.0 * n1 + .6 * n2; red = np.clip(red, 0, 1.3)[:, None]; col = col * (1 - red * np.array((.015, .20, .19)))
 tan_ = np.clip(.5 + .5 * smooth(1.60, 1.72, z) - .3 * both((.036, -.15, 1.66), .02), 0, 1) * head; col = col * (1 - .10 * tan_[:, None] * np.array((.5, .9, 1.4)))

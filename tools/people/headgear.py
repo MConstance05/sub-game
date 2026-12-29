@@ -30,8 +30,10 @@ def dome(name, tab, off, keep, paint, nu=72, nv=40, vmax=2.5, seam=np.pi):  # a 
     return o
 ay = lambda p: np.abs(p[:, 0]); EAR = np.array((.088, -.020, 1.652))
 # --- the cap
-line = lambda p: np.interp(p[:, 1], [-.16, -.125, -.097, -.083, -.072, -.056, .030, .060, .10], [1.7265, 1.7225, 1.703, 1.660, 1.612, 1.596, 1.596, 1.602, 1.606])
-def puff(u, v): p = C + dirs(u, v) * .1; k = math.exp(-((p[1] - EAR[1]) / .035) ** 2 - ((p[2] - EAR[2]) / .04) ** 2) * (abs(p[0]) > .05); near = float(smooth(.002, .026, p[2] - line(p[None])[0])) if p[1] < -.03 else 1.; return .0012 + .0033 * near + .019 * k * float(smooth(-.082, -.050, p[1]))  # its edge lies on the cheek like a gasket, so that the ear behind it is not seen
+LY, LZ = np.array([-.16, -.125, -.097, -.083, -.072, -.056, .030, .060, .10]), np.array([1.7265, 1.7225, 1.703, 1.660, 1.612, 1.596, 1.596, 1.602, 1.606])
+line = lambda p: sum(np.interp(p[:, 1] + d, LY, LZ) * w for d, w in ((-.009, .15), (-.0045, .22), (0, .26), (.0045, .22), (.009, .15)))  # rounded where it turns
+def edge_of(p): return min(np.linalg.norm(p[1:] - (a + (b - a) * np.clip((p[1:] - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1))) for a, b in zip(np.c_[LY, LZ][:-3], np.c_[LY, LZ][1:-2]))
+def puff(u, v): p = C + dirs(u, v) * .1; k = math.exp(-((p[1] - EAR[1]) / .035) ** 2 - ((p[2] - EAR[2]) / .04) ** 2) * (abs(p[0]) > .05); q = C + dirs(u, v) * look(BARE, u, v); near = float(smooth(.002, .024, edge_of(q))) if q[1] < -.03 else 1.; return .0008 + .0037 * near + .019 * k * near * float(smooth(-.082, -.050, q[1]))  # its edge lies on the cheek like a gasket, so that the ear behind it is not seen
 cap = dome('cap', np.maximum(BARE, blur(BARE, 6)), puff, [lambda p: p[:, 2] - line(p)], 'liner', 84, 48); s.rim(cap, .003, steps=1); s.tag(cap, 'liner', 'head')
 # --- the shells
 arch = lambda p: np.hypot((p[:, 1] - EAR[1] - .002) / .050, (p[:, 2] - EAR[2] + .012) / .072) - 1
@@ -84,11 +86,11 @@ def goggles(name, centre, on_, strap):  # centre(a): middle line of the frame at
     c, n, up = zip(*[centre(a) for a in A])
     c, n, up = map(np.array, (c, n, up))
     # the rim is a closed loop: along the top, round the end, back along the bottom
-    m = 44; ts = np.arange(2 * m) / (2 * m)
+    m = 56; ts = np.arange(2 * m) / (2 * m)
     def edge(t):  # place in the frame's own plane: (angle, height)
         th = t * 2 * np.pi; ca, sa = math.cos(th), math.sin(th); f = (abs(ca) ** 3.2 + abs(sa) ** 3.2) ** (-1 / 3.2); return ca * f, sa * f
     def at(a, h, o):  # a -1..1 along, h -1..1 up, o outwards
-        a = np.clip(a, -1.06, 1.06); i = (a + 1) / 2 * 36; j = int(np.clip(i, 0, 35)); f = i - j; cc, nn, uu = (q[j] * (1 - f) + q[j + 1] * f for q in (c, n, up)); H = .0365 * (1 - .22 * abs(a) ** 3); y = h * H + (.014 * math.exp(-(a / .15) ** 2) if h < 0 else 0) * -h; return cc + uu * y + nn * o
+        a = np.clip(a, -1.06, 1.06); i = (a + 1) / 2 * 36; j = int(np.clip(i, 0, 35)); f = i - j; cc, nn, uu = (q[j] * (1 - f) + q[j + 1] * f for q in (c, n, up)); H = .0365 * (1 - .22 * abs(a) ** 3); y = h * H + (.0135 * math.exp(-abs(a / .20) ** 2.6) if h < 0 else 0) * -h; return cc + uu * y + nn * o
     # moved out until nothing of the head touches the frame, then a foam lip down to it all round
     def under(p, n_): h = on_.ray_cast(Vector(p + n_ * .05), Vector(-n_), .12); return .05 - h[3] if h[0] else -.05
     need = np.full(37, -.05)

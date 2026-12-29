@@ -58,7 +58,7 @@ for s, S_ in ((1, '_l'), (-1, '_r')):
             az = np.linspace(E[0, 0] + 9, E[-1, 0] - 3, 22); el = np.interp(az, E[:, 0], E[:, 1]); R_ = []
             for q_, r_ in ((-.4, .01268), (.9, .01262), (2.4, .01246)): a, b = np.radians(az), np.radians(el + q_); R_.append(e + np.stack([s * np.sin(a) * np.cos(b), -np.cos(a) * np.cos(b), np.sin(b)], 1) * r_)
             for j in range(2):
-                for i in range(21): k = len(TE.v); up_n = unit(np.array((0, -.72, .70))); TE.v += [R_[j][i], R_[j][i + 1], R_[j + 1][i + 1], R_[j + 1][i]]; TE.f.append((k, k + 1, k + 2, k + 3) if s > 0 else (k + 3, k + 2, k + 1, k)); TE.uv += [(.014, .06)] * 4; TE.w += [rimw(TE.v[-4 + c_], -1, S_) for c_ in range(4)]; TE.n += [up_n] * 4
+                for i in range(21): k = len(TE.v); up_n = unit(np.array((0, -.72, .70))); TE.v += [R_[j][i], R_[j][i + 1], R_[j + 1][i + 1], R_[j + 1][i]]; TE.f.append((k, k + 1, k + 2, k + 3) if s > 0 else (k + 3, k + 2, k + 1, k)); TE.uv += [(.074, .06)] * 4; TE.w += [rimw(TE.v[-4 + c_], -1, S_) for c_ in range(4)]; TE.n += [up_n] * 4
         for i in range(num):
             t = (i + rng.uniform(-.4, .4)) / num; az = lo + (hi - lo) * t; el = np.interp(az, E[:, 0], E[:, 1]) + up * (rng.uniform(-.5, .7) if up > 0 else rng.uniform(-.4, .5)); a, b = math.radians(az), math.radians(el); d = np.array((s * math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b))); 
             c, _ = near(e + d * .0152); q = c - e; p = c; L = L0 * rng.uniform(.75, 1.1) * (.62 + .5 * t) ; fan = s * (az / 50) * .75 + s * .10; clump = .30 * math.sin(i * .9) * rng.uniform(.4, 1) + rng.normal(0, .06); D0 = unit(np.array((fan + clump, -1.0, -.05) if up > 0 else (fan + clump, -.80, -.62))); P = [p + D0 * -.0004]

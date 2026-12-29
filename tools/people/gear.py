@@ -129,10 +129,10 @@ bpy.context.view_layer.update(); bh = link(body.copy()); bh.data = body.data.cop
 wrist = lambda p: .55 + (((flip(p) - B['lowerarm_l']) @ (B['hand_l'] - B['lowerarm_l'])) / ((B['hand_l'] - B['lowerarm_l']) ** 2).sum() - .97)
 cl.cut(g0, lambda p: wrist(p) - .55); co = verts(g0, False); n = normals(g0); tip_ = np.zeros(len(co)); fc_ = flip(co)
 for f in ('index', 'middle', 'ring', 'pinky', 'thumb'): tip_ = np.maximum(tip_, np.exp(-(np.linalg.norm(fc_ - TL[f'{f}_03_l'], axis=1) / .020) ** 2))
-co = co + n * (.0034 + .0022 * tip_)[:, None]; co = cl.relax(co, edges(g0), 6, .4, np.where(cl.border(g0), 0, 1.)); body_t = tree_of(bh); co = cl.outside(co, body_t, np.full(len(co), .0022)); put(g0, co)
+co = co + n * (.0030 + .0009 * tip_)[:, None]; co = cl.relax(co, edges(g0), 6, .4, np.where(cl.border(g0), 0, 1.)); body_t = tree_of(bh); co = cl.outside(co, body_t, np.full(len(co), .0022)); put(g0, co)
 gl = cl.finer(g0, 'gloves'); gh = cl.finer(gl, 'gloves_hi', 2); p = verts(gh, False); n = normals(gh); q = flip(p); w = np.zeros(len(p))
 for f in ('index', 'middle', 'ring', 'pinky', 'thumb'):
-    for i in (1, 2, 3): c = B[f'{f}_0{i}_l']; d = TL[f'{f}_0{i}_l'] - c; d /= np.linalg.norm(d); r = np.linalg.norm(q - c, axis=1); w += np.exp(-(r / .012) ** 2) * np.sin((q - c) @ d * 2 * np.pi / .0052 + 2 * fl.noise(p, 180, i)) * .0008
+    for i in (1, 2, 3): c = B[f'{f}_0{i}_l']; d = TL[f'{f}_0{i}_l'] - c; d /= np.linalg.norm(d); r = np.linalg.norm(q - c, axis=1); w += np.exp(-(r / .012) ** 2) * np.sin((q - c) @ d * 2 * np.pi / .0058 + 2 * fl.noise(p, 180, i)) * .0007
 wr_ = np.linalg.norm((q - B['hand_l']) * (1, 1, 1), axis=1); rg_ = lambda fr, sd_, k=(1, 1, 1): fl.fbm(p * k, fr, 2, sd_)
 h = w + fl.fbm(p, 70, 3, 5) * .0007 + .0030 * np.exp(-(wr_ / .034) ** 2) * rg_(70, 51, (.4, .4, 1.5)) + .0011 * rg_(55, 57); put(gh, p + n * h[:, None]); put(gl, verts(gh, False)[:len(gl.data.vertices)]); put(g0, verts(gh, False)[:len(g0.data.vertices)])
 bones_only = lambda o: None
