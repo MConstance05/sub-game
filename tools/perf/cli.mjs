@@ -30,7 +30,6 @@ Needs no graphics card (the same numbers on every computer)
   models             the same for all of them                                                                   3 minutes
   sim [--full]       the rules of the game: time and work of a step, also with many more ships and weapons      1 minute, full 5
   net                messages: sizes and kbit/s, worked out without a connection                                20 seconds
-  net --line         two real browsers with a slow and lossy line between them                                  2 minutes
   leak               what stays behind after each match, map and guide page                                     8 minutes
   plan [kinds]       which checks the present changes need. Kinds: ${WORK.join(' ')}
 
@@ -38,6 +37,7 @@ Needs the graphics card, and a computer that does nothing else
   render             frames a second of the scenes: --group ${GROUPS.join('|')}, --only <ids>, --work <kind>
                      --passes shows the parts of each picture instead                                           25 seconds a scene
   startup            loading, first and second visit, matches and maps (--salted: nothing known to the driver)  4 minutes
+  net --line         a hosted match between real browsers, with a slow and lossy line between them              3 minutes
   soak               battle after battle: --minutes 30
   full               all of it but soak                                                                         about 45 minutes
 
@@ -50,11 +50,11 @@ Comparing and approving
 Options
   --with <ref>       also compare with this version (main, a branch, a commit, a folder)
   --of <ref>         measure that version instead of the files as they are here
-  --size 2560x1440   --dpr 1   --quality low|medium|high   --repeat 3   --stress (also scenes beyond the game's limits)
+  --size 2560x1440   --dpr 1   --quality low|medium|high   --repeat 3   --stress (also scenes beyond the game's limits)   --long (also whole fights)
   --counts           only what needs no graphics card      --profile  also: which files the time goes to
   --open             opens the page when it is done        --json <file>  --md <file>  --html <file>  also writes them there`;
 
-const { values: O, positionals: [what = 'help', ...rest] } = parseArgs({ allowPositionals: true, options: { with: { type: 'string' }, of: { type: 'string' }, size: { type: 'string' }, dpr: { type: 'string', default: '1' }, quality: { type: 'string', default: 'high' }, repeat: { type: 'string', default: '3' }, group: { type: 'string' }, only: { type: 'string' }, work: { type: 'string' }, stress: { type: 'boolean' }, counts: { type: 'boolean' }, passes: { type: 'boolean' }, profile: { type: 'boolean' }, full: { type: 'boolean' }, line: { type: 'boolean' }, salted: { type: 'boolean' }, minutes: { type: 'string', default: '30' }, rounds: { type: 'string', default: '8' }, reason: { type: 'string' }, file: { type: 'string' }, open: { type: 'boolean' }, json: { type: 'string' }, md: { type: 'string' }, html: { type: 'string' }, pictures: { type: 'string' }, help: { type: 'boolean' } } });
+const { values: O, positionals: [what = 'help', ...rest] } = parseArgs({ allowPositionals: true, options: { with: { type: 'string' }, of: { type: 'string' }, size: { type: 'string' }, dpr: { type: 'string', default: '1' }, quality: { type: 'string', default: 'high' }, repeat: { type: 'string', default: '3' }, group: { type: 'string' }, only: { type: 'string' }, work: { type: 'string' }, stress: { type: 'boolean' }, long: { type: 'boolean' }, counts: { type: 'boolean' }, passes: { type: 'boolean' }, profile: { type: 'boolean' }, full: { type: 'boolean' }, line: { type: 'boolean' }, salted: { type: 'boolean' }, minutes: { type: 'string', default: '30' }, rounds: { type: 'string', default: '8' }, reason: { type: 'string' }, file: { type: 'string' }, open: { type: 'boolean' }, json: { type: 'string' }, md: { type: 'string' }, html: { type: 'string' }, pictures: { type: 'string' }, help: { type: 'boolean' } } });
 const say = (...a) => console.error(...a), [w, h] = (O.size ?? '1920x1080').split('x').map(Number), dpr = Number(O.dpr), repeat = Number(O.repeat); if (!(w > 0 && h > 0)) throw new Error('--size is written like 2560x1440');
 const budgets = env.read(path.join(env.ROOT, 'tools/perf/budgets.json')), allowed = checkAllowances(env.read(path.join(env.ROOT, 'tools/perf/exceptions.json')));
 const cardHere = () => !noCard(), MB = 1048576;
@@ -105,7 +105,7 @@ function finish(result, refs, { suite = result.suite, store = true } = {}) {
 const openPage = (f) => spawn(process.platform === 'win32' ? 'explorer' : process.platform === 'darwin' ? 'open' : 'xdg-open', [f], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
 
 // ---- what to run
-const picked = (more = {}) => { const l = choose({ only: O.only, group: O.group, work: O.work, stress: O.stress, ...more }); if (!l.length) throw new Error('No scene fits that'); return l; };
+const picked = (more = {}) => { const l = choose({ only: O.only, group: O.group, work: O.work, stress: O.stress, long: O.long, ...more }); if (!l.length) throw new Error('No scene fits that'); return l; };
 const quickCounts = () => [['assets'], ['net', { counted: true }], ['counts', { list: choose({ quick: true }) }], ['copies'], ['look']];
 // Counts of a version that cannot change any more are kept, as long as the tools are the same
 const tools = () => { const l = []; const walk = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { if (f.name === 'baseline') continue; const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (/\.m?js$/.test(f.name)) l.push(fs.readFileSync(p, 'utf8')); } }; walk(path.join(env.ROOT, 'tools/perf')); return env.digest(l); };
@@ -139,7 +139,7 @@ const RUN = {
   // For GitHub: everything that is the same on every computer, against the version it is to go into
   ci: () => go('ci', [...quickCounts(), ['sim', { set: 'quick', counted: true }]], O.with ?? 'main'),
   assets: () => go('assets', [['assets']]), sim: async () => { if (O.profile) { const r = (await profileOf(versionOf().root, [O.only ?? 'mixed:2']))[0].profile; console.log(`Where the time of the rules goes (${O.only ?? 'mixed:2'}), in percent\n${r.files.slice(0, 20).map((f) => `${String(f.share).padStart(6)}  ${f.name}`).join('\n')}\n\nBy function\n${r.functions.map((f) => `${String(f.share).padStart(6)}  ${f.name}`).join('\n')}`); return; } await go('sim', [['sim']]); },
-  net: async () => { if (O.line) { await go('line', [['line']]); return; } await go('net', [['net']]); },
+  net: async () => { if (O.line) { if (!cardHere()) throw new Error('This opens three real copies of the game at once, which takes too long without a graphics card. Run it on a computer that has one'); await go('line', [['line']]); return; } await go('net', [['net']]); },
   model: () => { if (!rest[0]) throw new Error('Which model? npm run perf -- model destroyer. The names are those of the model viewer (npm run inspect)'); const ids = rest[0].split(','), kinds = ids.map((i) => KIND_OF[i]).filter(Boolean); return go(`model-${ids.join('-')}`, [['look', { ids, time: cardHere() && !O.counts }], ...(kinds.length ? [['copies', { kinds }]] : [])]); },
   models: () => go('models', [['assets'], ['look'], ['copies']]),
   render: () => { needCard(); const list = picked(); return go(`render-${env.digest(list.map((s) => s.id)).slice(0, 6)}`, O.passes ? [['passes', { list }]] : O.counts ? [['counts', { list }]] : [['counts', { list }], ['times', { list }]]); },

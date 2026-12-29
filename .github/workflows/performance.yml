@@ -1,6 +1,6 @@
 # Tells a pull request what it does to the speed of the game. It checks only what is the same on every computer (draw calls, memory, files, messages, work of the
 # simulation): there is no graphics card here, so frame rates are measured on a real computer instead (tools/perf/README.md).
-name: Performance
+name: Performance and tests
 
 on:
   pull_request:
@@ -16,6 +16,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 30

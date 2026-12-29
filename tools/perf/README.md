@@ -25,7 +25,7 @@ Each check prints what needs attention and writes `.perf/report.html` (a page fo
 | Which part of the picture costs the time? | `render --only carrier --passes` | yes | 1 min |
 | Are the rules of the game slower? | `sim --with main`, `sim --full`, `sim --profile` | no | 2, 5, 1 min |
 | Are the messages larger? | `net --with main` | no | 1 min |
-| How does it play on a poor line? | `net --line` | no | 2 min |
+| How does it play on a poor line? | `net --line` | yes | 3 min |
 | How long does loading take? | `startup` (`--salted`: nothing known to the graphics driver) | yes | 4 min |
 | Does anything stay behind? | `leak`, `leak --only match` | no | 8 min, 1 min |
 | Does it hold for an hour? | `soak --minutes 60` | yes | as long |
