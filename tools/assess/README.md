@@ -20,6 +20,8 @@ npm run build
 | How large are the network messages in the fullest match? | `node tools/assess/snapshot-size.mjs` (`--salvo` for the worst case) | 1 min |
 | How does a real hosted match with guests behave? | see the top of `hosted.mjs` | 2 min |
 | Is anything left behind after many fights? | `node tools/assess/drive.mjs tools/assess/soak.js --rounds 5 --fight carrierfight` | 4 min |
+| Do large messages reach everybody, over real connections? | `node tools/assess/padded.mjs . <folder>`, then `node tools/assess/large.mjs <folder>` (`--only-full --build 150 --full 60` for the fullest custom match) | 1 to 4 min |
+| What does sending in pieces cost? | `node tools/assess/pieces-cost.mjs` | 5 s |
 | What do the model files hold? | `node tools/assess/assets.mjs` | 1 s |
 | How large and how tangled is the code? | `node tools/assess/code-size.mjs` | 2 s |
 
