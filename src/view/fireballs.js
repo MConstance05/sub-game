@@ -19,6 +19,7 @@ const shaders = {
     const mat3 TURN = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6); // so that the layers of the noise lie along no direction in particular
     float gSharp; // set once for each pixel. The noise is read in a loop that skips steps, where the graphics card cannot work out for itself how sharp to read it, and gets it wrong in blocks
     float puffs(vec3 p, float s) { float l = gSharp + log2(s), z = p.z * 5.0, i = floor(z), f = z - i; f = f * f * (3.0 - 2.0 * f); return mix(textureLod(uNoise, p.xy + i * vec2(0.37, 0.61), l).r, textureLod(uNoise, p.xy + (i + 1.0) * vec2(0.37, 0.61), l).r, f); }
+    float billows(vec3 u) { vec3 w = TURN * (u * 0.55 + uAge.z - vec3(0.0, uAge.x * 0.03, 0.0)); float a = abs(puffs(w, 0.55) - 0.5), b = abs(puffs(w.yzx * 2.3 + a * 0.3, 1.27) - 0.5), c = abs(puffs(w.zxy * 5.6, 3.1) - 0.5); return (a - 0.10) * 1.5 + (b - 0.10) * 0.9 + (c - 0.10) * 0.45; } // round lumps with sharp creases between them
     float body(vec3 u, bool fine) { // above 0 inside it
       if (uLook.w > 1.5) { // water: jets that run up it, widest at the foot, with a torn crown
         float h = u.y * 0.5 + 0.5, r = length(u.xz), n = puffs(TURN * vec3(u.x * 0.34, u.y * 0.10 - uAge.x * 0.03, u.z * 0.34) + uAge.z, 0.34) - 0.5, m = fine ? puffs(TURN * vec3(u.x * 1.1, u.y * 0.34 - uAge.x * 0.06, u.z * 1.1) + uAge.z, 1.1) - 0.5 : 0.0;
@@ -32,16 +33,18 @@ const shaders = {
       float t0 = max(max(max(lo.x, lo.y), lo.z), 0.0), t1 = min(min(hi.x, hi.y), hi.z), dt = (t1 - t0) / 26.0; if (dt <= 0.0) discard;
       float t = t0 + dt * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + uAge.x * 9.0) * 43758.5453), left = 1.0; vec3 c = vec3(0.0);
       float pale = uLook.x > 1.0 && uLook.x < 2.0 ? smoothstep(0.06, 0.52, uAge.y) : 0.0; // black smoke only at the moment of the hit: it turns light grey as it spreads, then it is gone
+      float fuel = step(2.0, uLook.x), thin = fuel * smoothstep(0.12, 0.75, uAge.y); // the smoke of burning fuel thins out in clumps. Faded all at once it was a smooth dark ball one could see through
       for (int i = 0; i < 26; i++, t += dt) {
         vec3 p = eye + rd * t, u = p / uBox; if ((uLook.w < 1.5 && dot(u, u) > 1.0) || uAt.y + p.y < uFloor) continue; float e = body(u, true); if (e <= 0.0) continue;
-        float thick = smoothstep(0.0, 0.30, e) * uLook.z * smoothstep(0.0, max(1.5, uBox.y * 0.35), uAt.y + p.y - uFloor), k = 1.0 - exp(-thick * dt / uBox.x * 9.0);
-        float shade = exp(-3.2 * max(0.0, body(u + uSun * 0.26, false))), lit = shade * 0.8 + 0.2 * (0.5 + 0.5 * u.y);
-        vec3 smoke = mix(mix(vec3(0.42, 0.46, 0.51), vec3(0.97, 0.95, 0.92), lit), mix(vec3(0.075, 0.07, 0.068), vec3(0.44, 0.41, 0.38), lit), min(1.0, uLook.x)); float black = clamp(uLook.x - 1.0, 0.0, 1.0); smoke = mix(smoke, mix(vec3(0.018, 0.017, 0.017), vec3(0.20, 0.185, 0.175), lit * lit), black); smoke = mix(smoke, mix(vec3(0.34, 0.355, 0.375), vec3(0.76, 0.765, 0.77), lit), pale) * uAir * uDusk;
+        float lump = 0.0, relief = 0.0; if (fuel > 0.5) { lump = billows(u); relief = lump - billows(u + uSun * 0.07); e += lump * 0.55 * (0.5 + thin) - 0.05 * thin; if (e <= 0.0) continue; }
+        float thick = smoothstep(0.0, mix(0.30, 0.16 + 0.30 * thin, fuel), e) * uLook.z * mix(1.0, 0.12 + 1.5 * smoothstep(-0.12, 0.14, lump), thin) * (1.0 - 0.72 * thin) * smoothstep(0.0, max(1.5, uBox.y * 0.35), uAt.y + p.y - uFloor), k = 1.0 - exp(-thick * dt / uBox.x * 9.0);
+        float shade = exp(-3.2 * max(0.0, body(u + uSun * 0.26, false))), lit = clamp(shade * 0.8 + 0.2 * (0.5 + 0.5 * u.y) + lump * 0.9 + relief * 2.6, 0.0, 1.0);
+        vec3 smoke = mix(mix(vec3(0.42, 0.46, 0.51), vec3(0.97, 0.95, 0.92), lit), mix(vec3(0.075, 0.07, 0.068), vec3(0.44, 0.41, 0.38), lit), min(1.0, uLook.x)); float black = clamp(uLook.x - 1.0, 0.0, 1.0); smoke = mix(smoke, mix(vec3(0.018, 0.017, 0.017), vec3(0.20, 0.185, 0.175) * (1.0 + 0.35 * fuel), lit * lit), black); smoke = mix(smoke, mix(vec3(0.34, 0.355, 0.375), vec3(0.76, 0.765, 0.77), lit), pale) * uAir * uDusk;
         float spots = smoothstep(0.44, 0.60, puffs(u.zxy * 0.55 + uAge.z * 3.0 + vec3(0.0, -uAge.x * 0.04, 0.0), 0.55)), heat = uAge.w * mix(0.12 + 2.1 * e, (0.45 + 1.2 * e) * mix(1.0, 1.5 * spots, smoothstep(2.3, 1.6, uAge.w)), smoothstep(1.55, 1.75, uLook.x)) - 0.2; heat = clamp(heat + (puffs(u * 0.4 + uAge.z * 2.0 + vec3(0.0, -uAge.x * 0.05, 0.0), 0.4) - 0.5) * 1.6 * smoothstep(0.0, 0.5, uAge.w) * smoothstep(1.9, 0.8, uAge.w), 0.0, 1.5);
         vec3 fire = mix(mix(vec3(0.55, 0.09, 0.015), vec3(1.0, 0.45, 0.09), smoothstep(0.1, 0.5, heat)), vec3(1.25, 1.05, 0.72), smoothstep(0.55, 1.15, heat));
         c += left * k * mix(smoke, fire, smoothstep(0.03, 0.30, heat)); left *= 1.0 - k; if (left < 0.02) break;
       }
-      float cover = (1.0 - left) * smoothstep(1.0, uLook.w > 1.5 ? 0.45 : uLook.x > 1.0 ? 0.25 : 0.7, uAge.y); if (cover < 0.004) discard; c /= max(1.0 - left, 1e-3);
+      float cover = (1.0 - left) * smoothstep(1.0, uLook.w > 1.5 ? 0.45 : uLook.x > 2.0 ? 0.55 : uLook.x > 1.0 ? 0.25 : 0.7, uAge.y); if (cover < 0.004) discard; c /= max(1.0 - left, 1e-3);
       gl_FragColor = vec4(mix(uFog, c, exp(-pow(vD * uFogDensity, 2.0))) * vM, cover * min(1.0, vM * 1.6));
     }`,
 };
