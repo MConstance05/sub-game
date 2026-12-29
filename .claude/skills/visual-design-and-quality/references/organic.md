@@ -11,7 +11,7 @@ Each step is judged in clay before the next begins (`--shots shape`: no skin, li
 4. **Transitions**: how one form runs into the next. Neck into shoulder, jaw into throat, fin into flank. They overlap and share a surface; a crease lies only where skin folds.
 5. **Face**, by itself, at full size.
 6. **Small forms**: lids, lips, nostrils, gills, knuckles, folds.
-7. **Movement**: bend every joint to its limit before any skin is painted.
+7. **Movement**: bend every joint to its limit before any skin is painted (see "Joints and poses").
 8. **Skin, eyes, teeth, hair**. Then clothing and equipment, last.
 
 Do not assemble a body from spheres, capsules and cylinders, nor lathe it round an axis. Start from one continuous, sculpted or measured surface. If you can't reach a good form, begin with a base mesh whose licence allows publishing it (CC0), and change that.
@@ -30,9 +30,18 @@ Do not assemble a body from spheres, capsules and cylinders, nor lathe it round 
 Look from straight ahead at eye level, from slightly above and slightly below, three quarters and side, near and at game distance.
 
 - **Expression.** Say in one word what it seems to feel. If that is not what was meant, it is a fault: an animal at rest is neither glad nor sad. Rising mouth corners smile, and so does a rising colour border; check in clay which of the two it is.
-- **Eyes** sit *in* something: a socket, lids or a rim, with a shadow above. A dark dot or perfect disc on a smooth surface is a bead. They need the right size and place, a wet glint that follows the light, and visible structure close up. Keep them round in the lighter detail levels too.
-- **Mouth**: jaw muscle, lips or lip fold, gum, and depth behind. Check it closed, ajar and open, and its line from several heights. **Closing the mouth, or covering a face with goggles, a helmet or shadow, is not a repair.** The form beneath has to be right when it shows.
+- **Eyes** sit *in* something: a socket, lids or a rim, with a shadow above. A dark dot or perfect disc on a smooth surface is a bead. They need the right size and place, a wet glint that follows the light, and visible structure close up. Both look at **one point**, at the right distance; the upper lid cuts the iris, the white is shaded by the lids and never shows all round. Keep them round in the lighter detail levels too.
+- **Mouth**: jaw muscle, lips or lip fold, gum, and depth behind. Check it closed, ajar and open, and its line from several heights. Its corners taper into a fold, and inside it is dark and matt. **Closing the mouth, or covering a face with goggles, a helmet or shadow, is not a repair.** The form beneath has to be right when it shows.
 - **Teeth** stand in gums, in rows that follow the jaw, uneven, not pure white, in the shapes of the kind (upper and lower differ). Root them where the *finished* surface lies, or they float.
+
+## Joints and poses
+Limbs that look broken or hands that look stiff mostly come from here, not from the shape of the skin.
+- **Find the cause before correcting.** Lay the skeleton over the bare body (`--params "joints=1"`), then look at shape, rest pose, movement and clothing one by one. Wider sleeves or a new pose only hide it.
+- **Never bend twice.** A body modelled with slightly bent arms already has that bend in its rest pose. Recorded movement comes from people with another rest pose: carry over the turn about the real hinge, measured from *this* rest pose, not the copied angles. Otherwise elbows go backwards and fingers curl into hooks. The same goes for lids, jaws and fins that are modelled part way.
+- Elbows and knees turn about one axis and never past straight.
+- **Hands at rest**: fingers slightly curled, a little more towards the little finger, none hooked, the thumb beside them, left and right not alike. To hold something, close each joint until it touches; angles set by eye never fit.
+- **Alive at rest**: breathing, blinks at uneven intervals, now and then a glance in which eyes lead, lids follow and the head comes last. Small, or it looks nervous. Look at lids half shut and shut, from the side too.
+- **Turning and starting**: weight goes onto the standing foot first, then hips, chest and head follow one after another while the other foot steps. A body that spins in one piece slides.
 
 ## Skin and other surfaces
 Three sizes at once, or it looks like plastic, rubber or clay:
@@ -55,6 +64,7 @@ Speckles, torn lips and jagged colour edges are often overlapping or stretched t
 - Standing is never symmetrical: weight on one leg, hips and shoulders tilted against each other.
 - **Judge a new face or build bare first**, without helmet, goggles, vest and gloves, then dressed: `--params "set=dress:N"`, numbers from `--models`, and `--size 1000x1250`, as a person does not fill a wide picture.
 - Clothing hangs from shoulders, waist and elbows, folds where it is squeezed and pulls where it is stretched, and has thickness at its edges. It does not follow the skin like paint, and nothing of the body comes through in any pose.
+- Equipment is carried by something: rigid things follow one bone and do not stretch with the cloth, straps follow the body closely and run to a real fixing, pads touch. Check it with head and arms at their limits, not only standing.
 - Bending: shoulder raised, elbow, wrist, hip and knee at 90 degrees or more. Volume stays; no candy-wrapper twist, no pinched elbow. Fingers curl round what they hold.
 - Several people differ in height, build, face, posture and timing, not only in colour.
 - Do not copy the likeness of a real person.

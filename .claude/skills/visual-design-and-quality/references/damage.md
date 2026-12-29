@@ -12,7 +12,7 @@ Where it was hit, by what, and how hard, can be read from the picture.
 - Broken parts come off as recognisable parts, fall, splash and sink. The stump that is left is modelled too.
 - Working things stop working visibly: radar stands still, lamps out, engine dark.
 - **Every cause of death has its own way of breaking up**: add it to `PLANS` in `breakup.js`, or the submarine sinks whole.
-- Sinking is slow and heavy: listing, water over the deck with foam, air escaping, the wreck landing with silt. Wing or hull does not stop dead at first touch of the bottom.
+- Sinking is slow and heavy: the ends of a broken ship lift moderately while the whole already settles, they do not rear up; listing, water over the deck with foam, air escaping, the wreck landing with silt. Wing or hull does not stop dead at first touch of the bottom.
 - Loose things slide when the deck tilts. People do not stand in fire or on holes.
 - Everything stays attached: fires, soot, holes, lamps and foam follow the moving, listing, breaking hull, and each stays with its own half.
 - Damaged versions show no floating leftovers: flag lines, wires, rails and decals go with what held them.

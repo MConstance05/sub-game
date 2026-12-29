@@ -117,13 +117,20 @@ It goes to the owner, never into the repository. The owner's reference pictures,
 
 ## 7. Learn from the answer
 
-When the owner comments on a look, good or bad, decide whether it would apply to **another** asset too.
+When the owner comments on a look, good or bad, sort each point first. Do it in the same pull request as the fix.
 
-- Yes: add or sharpen one line in `lessons.md`, and in the matching guide if it is a check. Do it in the same pull request as the fix.
+| What it is | Where it goes |
+|---|---|
+| **Reusable lesson**: would apply to another asset too | One line in the guide that fits, or in `lessons.md` if it is about taste or way of working. Write the cause and the check, not the incident |
+| **Preference for this asset** | With the asset: the README beside its source, or its line in `benchmarks.md` |
+| **One-off correction** | Only the fix |
+| **Wider decision** about style, scope or technology | `docs/project-direction.md`, if the owner clearly decided it. If you are not sure, ask |
+
+- **A cheap check beats a reminder.** If a technical fault can be found by a test or an existing tool, extend that (`test/models.test.js` looks at every model file, `look.mjs` takes the pictures) and leave the sentence out. Not for matters of taste.
+- **Keep what worked too**: a method that solved a hard thing, or a look the owner praised, so that it is repeated.
+- **One comment is not a law.** Write down the principle behind it, as narrowly as it holds, and leave room for other designs. If it contradicts an older line, change that line.
 - Already covered: do not add it again. If the rule existed and was missed, make it easier to notice.
-- Only about this thing: leave it out, or note it in `benchmarks.md` if it settles how that asset must look.
-
-Keep `lessons.md` under about 120 lines by merging lines, not by letting it grow.
+- Most jobs add nothing. Keep `lessons.md` under about 120 lines by merging.
 
 ## Handing work to others
 

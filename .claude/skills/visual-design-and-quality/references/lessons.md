@@ -5,6 +5,7 @@ One line for each lesson that would apply again. Newest facts win. How to add: S
 ## What the owner likes: do more of this
 - Realistic models with visible construction: the missiles after 20, the jet after 51, the rebuilt SLBMs (70).
 - Animals with real anatomy, skin and behaviour: the humpbacks (52).
+- The crew member (130), approved as the foundation for other people. What worked: an open source body instead of an own one, recorded movement, average measures of real heads, the cause of the "broken" elbows searched on the bare skeleton, and changes kept small around what was already praised.
 - Joined-up flames and billowing smoke (68), one clean blast under water (77 to 80).
 - Blue water, and light that comes from the real waves and sun (86).
 - Working equipment with a reason, lamps and wear on a ship that had been bare: the cargo ship (104). Mechanical detail is where this work is strongest.
