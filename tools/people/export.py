@@ -19,6 +19,22 @@ def piece(name, o, mat, part, tint):
         l = sorted(((g.weight, gi[g.group]) for g in v.groups if gi[g.group] >= 0 and g.weight > .003), reverse=True)[:4]; s = sum(w for w, _ in l) or 1
         for k, (w, b) in enumerate(l): B[i, k] = b; W[i, k] = w / s
     key = np.c_[vi, np.round(nn * 400).astype(int), np.round(uv * 16384).astype(int)]; _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); w8 = np.rint(W * 255).astype(int); w8[:, 0] += 255 - w8.sum(1); return dict(name=name, mat=mat, part=part, tint=tint, P=co[vi[first]], N=nn[first], U=uv[first], B=B[vi[first]], W=w8[vi[first]].astype(np.uint8), I=inv[tri])
+def steady(o, low, high, out, inner=.16, most=.35, share=.45):  # the collar goes with the chest and a little with the neck, never with the head or an arm; and it stands off the neck a little
+    v = verts(o); r = np.hypot(v[:, 0], v[:, 1] + .02); k = smooth(low, high, v[:, 2] + .35 * np.clip(v[:, 1], -.10, .06)) * (1 - smooth(inner - .05, inner, r)); g = {q.index: q.name for q in o.vertex_groups}; W = {}
+    for i in np.where(k > 0)[0]:
+        w = {g[q.group]: q.weight for q in o.data.vertices[i].groups}; t = sum(w.values()) or 1; nk = min(most * t, share * (w.get('neck_01', 0) + w.get('head', 0))); new = {'neck_01': nk, 'spine_03': t - nk}
+        for n in set(w) | set(new): W.setdefault(n, []).append((int(i), w.get(n, 0) * (1 - k[i]) + new.get(n, 0) * k[i]))
+    for n, l in W.items():
+        q = o.vertex_groups.get(n) or o.vertex_groups.new(name=n)
+        for i, w in l: q.add([i], w, 'REPLACE')
+    v[:, 0] += v[:, 0] / np.maximum(r, 1e-6) * out * k; v[:, 1] += (v[:, 1] + .02) / np.maximum(r, 1e-6) * out * k; M = np.linalg.inv(np.array(o.matrix_world)); put(o, v @ M[:3, :3].T + M[:3, 3])
+def underjaw(o):  # where the chin strap runs the skin goes with the head and the jaw, not with the neck: the strap stays on it
+    v = verts(o); a = np.linspace(-1, 1, 81); q = refine.warp(np.stack([.0735 * np.sign(a) * np.abs(a) ** .8, -.130 + .072 * np.abs(a) ** 1.8, 1.5450 + .066 * np.abs(a) ** 2.2], 1)); i = np.where((v[:, 2] > 1.46) & (v[:, 2] < 1.66) & (v[:, 1] < .01))[0]; d = np.sqrt(((v[i, None] - q[None]) ** 2).sum(-1)).min(1); up = v[i, 2] > 1.535 - .25 * np.clip(v[i, 1] + .10, -.05, .09) * 0; k = 1 - smooth(.010, .034, d); nk, hd = o.vertex_groups['neck_01'], o.vertex_groups['head']
+    for j, w in zip(i, k):
+        if w <= 0: continue
+        g = {q.group: q.weight for q in o.data.vertices[j].groups}; n = g.get(nk.index, 0)
+        if n: nk.add([int(j)], n * (1 - w), 'REPLACE'); hd.add([int(j)], g.get(hd.index, 0) + n * w, 'REPLACE')
+underjaw(D['skin']); steady(D['jersey'], 1.425, 1.462, .0030); steady(D['shirt'], 1.425, 1.462, .0026, .16, .8, .85)
 OUT = []
 a, b = (np.array(rig.data.bones[n].head_local) for n in ('lowerarm_l', 'hand_l'))
 sk = piece('skin', D['skin'], 'skin', 0, 4); q = game(sk['P'][sk['I'].reshape(-1, 3)].mean(1) - (0, LIFT, 0)); q = np.stack([-sk['P'][:, 0], sk['P'][:, 2], sk['P'][:, 1] - LIFT], 1)[sk['I'].reshape(-1, 3)].mean(1); f = q * np.where(q[:, :1] < 0, (-1, 1, 1), 1); t = ((f - a) @ (b - a)) / ((b - a) @ (b - a)); which = np.where(f[:, 0] < .16, 0, np.where(t > .72, 1, 2))

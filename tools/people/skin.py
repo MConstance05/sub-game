@@ -39,7 +39,22 @@ only(hi, np.repeat(kf, ct * 16))
 for ob in (hi, lo): ob.data.polygons.foreach_set('use_smooth', [True] * len(ob.data.polygons)); ob.data.update()
 bpy.data.objects.remove(o)  # with it in the scene the baking can hang
 # --- what lies under each texel
-P, N = f.bake(hi, S, 'pos'), f.bake(hi, S, 'nor'); LN, LT = f.bake(lo, S, 'nor'), f.bake(lo, S, 'tan'); M = (P[..., 3] > .5) & (LN[..., 3] > .5); AO = f.bake(hi, 1024, 'AO', margin=4, samples=16)[..., 0]; AO = f.blur(np.repeat(np.repeat(AO, S // 1024, 0), S // 1024, 1), 2) if S > 1024 else AO
+P, N = f.bake(hi, S, 'pos'), f.bake(hi, S, 'nor')
+def finer(pick, times=1):  # more points where the light mesh has to fold: each new one is put on the fine shape by its place in the picture
+    for _ in range(times):
+        b = bmesh.new(); b.from_mesh(lo.data); b.verts.ensure_lookup_table(); n = len(b.verts); k = pick(verts(lo, False)); E_ = [e for e in b.edges if k[e.verts[0].index] and k[e.verts[1].index]]; bmesh.ops.subdivide_edges(b, edges=E_, cuts=1, use_grid_fill=True); b.verts.ensure_lookup_table(); lay = b.loops.layers.uv.active; moved = 0
+        for v in b.verts[n:]:
+            q = []
+            for l in v.link_loops:
+                x_, y_ = l[lay].uv.x * S - .5, l[lay].uv.y * S - .5; i, j = int(np.floor(x_)), int(np.floor(y_)); fx, fy = x_ - i, y_ - j; w_ = np.array(((1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy)); t_ = np.array([P[min(max(j + b_, 0), S - 1), min(max(i + a_, 0), S - 1)] for b_ in (0, 1) for a_ in (0, 1)]); w_ = w_ * (t_[:, 3] > .5)
+                if w_.sum() > .4: q.append((w_[:, None] * t_[:, :3]).sum(0) / w_.sum())
+            if q and max(np.linalg.norm(z_ - q[0]) for z_ in q) < .0006: v.co = np.mean(q, 0); moved += 1
+        b.to_mesh(lo.data); b.free(); lo.data.update(); print('finer: from', n, 'to', len(lo.data.vertices), 'points,', moved, 'on the fine shape')
+    lo.data.polygons.foreach_set('use_smooth', [True] * len(lo.data.polygons)); lo.data.update()
+def lidpart(v, far): q = v * np.where(v[:, :1] < 0, (-1, 1, 1), 1) - bone['eye_l']; r_ = np.linalg.norm(q, axis=1); a_ = np.degrees(np.arctan2(q[:, 2], -q[:, 1])); return (r_ < far) & (r_ > .0125) & (a_ > -40) & (a_ < 62) & (q[:, 1] < .002)
+finer(lambda v: lidpart(v, .0225)); finer(lambda v: lidpart(v, .0178))
+finer(lambda v: (np.abs(np.abs(v[:, 0]) - .028) < .010) & (np.abs(v[:, 2] - 1.596) < .010) & (v[:, 1] < -.128))
+LN, LT = f.bake(lo, S, 'nor'), f.bake(lo, S, 'tan'); M = (P[..., 3] > .5) & (LN[..., 3] > .5); AO = f.bake(hi, 1024, 'AO', margin=4, samples=16)[..., 0]; AO = f.blur(np.repeat(np.repeat(AO, S // 1024, 0), S // 1024, 1), 2) if S > 1024 else AO
 P, N, LN, LT = (a[..., :3] for a in (P, N, LN, LT)); _fold = sum(np.exp(-(np.linalg.norm(P - np.array((s_ * bone['eye_l'][0], *bone['eye_l'][1:])), axis=-1) / .0175) ** 6) for s_ in (1, -1)); AO = 1 - (1 - AO) * (1 - .6 * _fold);  # the fold of the lid opens in a blink
 p, n = P[M].astype(np.float64), N[M]; print('texels', len(p))
 E3 = np.array(face.EYE); ax = np.abs(p[:, 0]); y, z = p[:, 1], p[:, 2]; head = z > 1.45; hand = (ax > .33) & (z < 1.03); g3 = lambda c, r, s=None: np.exp(-(((p if s is None else p * (s, 1, 1)) - np.array(c)) ** 2).sum(1) / r ** 2)
@@ -53,7 +68,7 @@ col = np.clip(col, 0, 1) ** 2.2; mean = np.clip(mean, 0, 1) ** 2.2
 import hairline; sc = np.maximum(hairline.scalp(p, .012, .012), smooth(-.045, -.020, y) * smooth(1.50, 1.54, z) * (1 - np.minimum(1, 1.4 * both((.098, -.02, 1.66), .036)))) * head; col = col * (1 - .85 * sc[:, None]) + mean * np.array((.94, .92, .90)) * (.85 * sc)[:, None]
 TONE = np.array((1.0, .90, .82)); col = col * TONE * .93  # a face that works outdoors
 n1 = f.fbm(p, 60, 4, 1); n2 = f.fbm(p, 260, 3, 5); n3 = f.fbm(p, 900, 2, 9)
-red = .30 * both((.046, -.128, 1.640), .027) + .14 * g3((0, -.172, 1.636), .020) + .5 * both((.098, -.02, 1.66), .034) + .28 * g3((0, -.148, 1.568), .018) + .25 * both((.030, -.150, 1.700), .025) + .35 * smooth(.02, .10, z - 1.46) * 0
+red = .34 * both((.050, -.126, 1.644), .030) + .10 * g3((0, -.172, 1.636), .020) + .5 * both((.098, -.02, 1.66), .034) + .28 * g3((0, -.148, 1.568), .018) + .25 * both((.030, -.150, 1.700), .025) + .35 * smooth(.02, .10, z - 1.46) * 0
 red = red + .35 * (1 - smooth(1.50, 1.58, z)) * head * smooth(-.02, -.09, y)
 red *= 1 + 1.0 * n1 + .6 * n2; red = np.clip(red, 0, 1.3)[:, None]; col = col * (1 - red * np.array((.015, .20, .19)))
 tan_ = np.clip(.5 + .5 * smooth(1.60, 1.72, z) - .3 * both((.036, -.15, 1.66), .02), 0, 1) * head; col = col * (1 - .10 * tan_[:, None] * np.array((.5, .9, 1.4)))
@@ -120,17 +135,19 @@ col *= (1 + .065 * n1 + .055 * n2 + .05 * n3)[:, None]; blot = f.fbm(p, 120, 3, 
 fa, fb, fn = f.cells(p, 170, 14); fr = (fn > .80) * smooth(.23, .12, fa + .05 * n3) * np.where(head, both((.03, -.14, 1.64), .05), .35); col *= (1 - .13 * fr[:, None] * np.array((.7, 1, 1.2)))
 ma, _, mn = f.cells(p, 38, 15); mole = (mn > .90) * smooth(.045, .028, ma) * head * (1 - sc); col *= (1 - .55 * mole[:, None]); hgt += mole * .0002
 beard = hairline.beard(p) * head; ba, _, bn = f.cells(p, 1250, 51); dots = np.exp(-(ba / .27) ** 2) * (bn > .25); bd = beard * (.75 + .25 * n2); col = col * (1 - bd[:, None] * np.array((.27, .20, .12))) * (1 - .52 * (beard * dots)[:, None]); hgt += beard * dots * .00004
-col = col * (1 - nail[:, None]) + nail[:, None] * np.clip(mean * np.array((1.22, 1.06, 1.0)), 0, 1)
+col = col * (1 - nail[:, None]) + nail[:, None] * np.clip(mean * np.array((1.24, 1.02, .97)), 0, 1)
 lipc = np.array((.335, .165, .128)); lk = lipm * (.62 + .2 * n1); col = col * (1 - lk[:, None]) + lipc * (1 + .15 * n2 - .10 * np.abs(f.noise(lw, 900, 21)))[:, None] * lk[:, None]
 brow = hairline.brow(p) * head; bk_ = np.clip(brow * (.70 + .25 * f.noise(p * (.5, 1, 1), 900, 97)), 0, .82)[:, None]; col = col * (1 - bk_) + np.array((.110, .062, .040)) * bk_
+# the lid itself and its fold, which only a blink shows: plain thin skin, without the streaks and the dark that the fold gives the photograph
+q_ = p * np.where(p[:, :1] < 0, (-1, 1, 1), 1) - E3; r_ = np.linalg.norm(q_, axis=1); a_ = np.degrees(np.arctan2(q_[:, 2], -q_[:, 1])); plate = head * smooth(.0172, .0158, r_) * smooth(9, 17, a_) * smooth(.0125, .0130, r_) * smooth(.019, .016, np.abs(q_[:, 0])); plate = np.maximum(plate, head * smooth(-.25, -.60, N[M][:, 2]) * smooth(.0205, .0190, r_) * smooth(.0125, .0130, r_) * smooth(16, 21, a_) * smooth(.019, .016, np.abs(q_[:, 0]))); pk = (.88 * plate)[:, None]; near_ = head & (np.abs(q_[:, 0]) < .014) & (r_ > .0200) & (r_ < .0250) & (a_ > 20) & (a_ < 60); col = col * (1 - pk) + (col[near_].mean(0) * np.array((.95, .87, .85)) * (1 + .05 * n1 + .04 * n2)[:, None]) * pk; hgt *= 1 - .75 * plate; plate_ = np.zeros(M.shape, np.float32); plate_[M] = plate; AO = 1 - (1 - AO) * (1 - .9 * f.blur(plate_, 3))
 lid = both((.0348, -.141, 1.6727), .0145); col = col * (1 - .10 * lid[:, None] * np.array((.9, .95, .85)))
 ear = (np.where(M)[1] / S * 2 % 1 > .79) & (np.where(M)[0] > S / 2)
 # the hair's shadowed ground: dark at the root, thinner to the edge and down the sides
-fd = hairline.fade(p); hs = hairline.scalp(p, .004 + .010 * (1 - fd), -.001 - .004 * (1 - fd)) * head * ~hairline.on_ear(p, ear); strand = .5 + .5 * f.noise(np.stack([p[:, 0], p[:, 1] * .35, p[:, 2] * .35], 1), 1500, 81); thick = .92 + .04 * smooth(1.66, 1.75, z); sa, sb, _s = f.cells(p * (1, 1, .55), 1250, 83); dots = np.exp(-(sa / .34) ** 2); hk = np.clip(hs * ((thick * (.82 + .3 * strand)) * fd + (1 - fd) * ((.58 + .32 * fd ** .6) + (.62 - .4 * fd) * (dots - .3))), 0, .95)[:, None]; col = col * (1 - hk) + np.array((.030, .021, .015)) * hk
-rough = .50 + .05 * n2 + .05 * n3 - .10 * nose - .05 * fore + .06 * net - .13 * lipm - .20 * nail + .05 * hand + .06 * sc; rough = np.clip(rough, .25, .8); rough = rough * (1 - hole) + .95 * hole; rough = rough * (1 - inside_) + (.42 + .5 * deep_) * inside_
+fd = hairline.fade(p); hs = hairline.scalp(p, .0065 + .009 * (1 - fd), -.001 - .004 * (1 - fd)) * head * ~hairline.on_ear(p, ear); strand = .5 + .5 * f.noise(np.stack([p[:, 0], p[:, 1] * .35, p[:, 2] * .35], 1), 1500, 81); thick = .92 + .04 * smooth(1.66, 1.75, z); sa, sb, _s = f.cells(p * (1, 1, .55), 1250, 83); dots = np.exp(-(sa / .34) ** 2); hk = np.clip(hs * ((thick * (.82 + .3 * strand)) * fd + (1 - fd) * ((.58 + .32 * fd ** .6) + (.62 - .4 * fd) * (dots - .3))), 0, .95)[:, None]; col = col * (1 - hk) + np.array((.030, .021, .015)) * hk
+rough = .50 + .05 * n2 + .05 * n3 - .10 * nose - .05 * fore + .06 * net - .13 * lipm - .27 * nail + .05 * hand + .06 * sc; rough = np.clip(rough, .25, .8); rough = rough * (1 - hole) + .95 * hole; rough = rough * (1 - inside_) + (.42 + .5 * deep_) * inside_
 # --- pictures
 def pic(v): a = np.zeros(M.shape + v.shape[1:], np.float32); a[M] = v; return a
-T = f.slope(P, N, pic(hgt), M); du = np.roll(P, -1, 1) - np.roll(P, 1, 1); dv = np.roll(P, -1, 0) - np.roll(P, 1, 0); hand_ = np.where((np.cross(du, dv) * N).sum(-1) < 0, -1, 1).astype(np.float32); inn = M.copy()
+T = f.slope(P, N, pic(hgt), M); w_ = f.blur(plate_, 3)[..., None]; T = T * (1 - w_) + LN * w_; T /= np.maximum(np.linalg.norm(T, axis=-1, keepdims=True), 1e-9); du = np.roll(P, -1, 1) - np.roll(P, 1, 1); dv = np.roll(P, -1, 0) - np.roll(P, 1, 0); hand_ = np.where((np.cross(du, dv) * N).sum(-1) < 0, -1, 1).astype(np.float32); inn = M.copy()
 for a_ in (0, 1):
     for d_ in (1, -1): inn &= np.roll(M, d_, a_)
 hand_ = f.spread(hand_[..., None], inn, 3)[..., 0]; ts = f.tangent(T, LN, LT, hand_); ts[~M] = (0, 0, 1)

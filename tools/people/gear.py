@@ -67,7 +67,8 @@ h_ = vt.ray_cast(Vector((.128, -.6, 1.115)), Vector((0, 1, 0)))[0]; h_ = np.arra
 # collar binding and shoulder loops
 vest = s.join('vest', [lo] + P[:]); 
 # ================= radio in its pouch on the right breast, with the lead to the headset
-R = []; h_ = np.array(vt.ray_cast(Vector((-.112, -.6, 1.262)), Vector((0, 1, 0)))[0]); nn = np.array((-.28, -1., .10)); nn /= np.linalg.norm(nn); X = np.cross((0, 0, 1.), nn); X /= np.linalg.norm(X); Yv = np.cross(nn, X); c = h_ + nn * .017; k = 'spine_03'
+R = []; on_ = lambda x, z: np.array(vt.ray_cast(Vector((x, -.6, z)), Vector((0, 1, 0)))[0]); h_ = on_(-.108, 1.262); nn = np.cross(on_(-.108, 1.300) - on_(-.108, 1.215), on_(-.134, 1.258) - on_(-.084, 1.258)); nn *= -np.sign(nn[1]); nn /= np.linalg.norm(nn); print('radio lies along', nn.round(2));  # it lies flat on the breast
+X = np.cross((0, 0, 1.), nn); X /= np.linalg.norm(X); Yv = np.cross(nn, X); c = h_ + nn * .0155; k = 'spine_03'; R += [s.box('loop', c + Yv * q_ - nn * .0165, X, Yv, nn, (.086, .016, .0050), .0016, 'webbing', k) for q_ in (.012, -.034)]  # and hangs in two loops sewn to the vest
 R.append(s.box('pouch', c - Yv * .016, X, Yv, nn, (.062, .078, .036), .006, 'webbing', k, 3)); R.append(s.box('radio', c + Yv * .030, X, Yv, nn, (.054, .060, .028), .005, 'plastic', k, 3)); R.append(s.box('strap', c + nn * .001 + Yv * .010, X, Yv, nn, (.020, .104, .0385), .003, 'webbing', k))
 top = c + Yv * .060; A = lambda r, h, o: [o + Yv * h + (np.cos(a) * X + np.sin(a) * nn) * r for a in np.arange(12) / 12 * 2 * np.pi]
 for x_, r_, h__ in ((-.012, .0062, .012), (.004, .0050, .009)): o = top + X * x_; R.append(s.grid([A(r_, -.002, o), A(r_, h__ - .001, o), A(r_ * .85, h__, o)], True, (2,), 'knob', 'plastic', k, 40))
@@ -82,7 +83,7 @@ for _ in range(6):  # nowhere closer to the vest than its own coils and the tape
     L[1:-1] = L[1:-1] * .5 + (L[:-2] + L[2:]) * .25
 d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))]; T, Na, Nb = s.frames(L); co_ = smooth(.115, .135, d) * smooth(.300, .280, d); rr = .0042 * co_
 fine = np.interp(np.linspace(0, d[-1], 620), d, np.arange(150)); at = lambda a, i: np.stack([np.interp(i, np.arange(150), a[:, q]) for q in range(3)], 1); ph = np.cumsum(np.interp(fine, np.arange(150), co_)) * 2 * np.pi / 12; r_ = np.interp(fine, np.arange(150), rr); H = at(L, fine) + at(Na, fine) * (np.cos(ph) * r_)[:, None] + at(Nb, fine) * (np.sin(ph) * r_)[:, None]
-keep = np.r_[0:len(H):6]; mk = np.interp(fine, np.arange(150), co_) > .02; keep = np.array(sorted(set(keep) | set(np.where(mk)[0][::1]))); lead_ = s.tube('lead', H[keep], .0014, 5, 'rubber'); lv = verts(lead_, False); lead_.vertex_groups.clear(); a = lead_.vertex_groups.new(name='head'); b = lead_.vertex_groups.new(name='spine_03'); hw = smooth(1.50, 1.595, lv[:, 2]) * (np.arange(len(lv)) < len(lv) * .4)
+keep = np.r_[0:len(H):6]; mk = np.interp(fine, np.arange(150), co_) > .02; keep = np.array(sorted(set(keep) | set(np.where(mk)[0][::1]))); lead_ = s.tube('lead', H[keep], .0014, 5, 'rubber'); lv = verts(lead_, False); lead_.vertex_groups.clear(); a = lead_.vertex_groups.new(name='head'); b = lead_.vertex_groups.new(name='spine_03'); hw = smooth(1.50, 1.590, lv[:, 2])  # by height alone: the closing point of the tube stands last in the list
 for i, q in enumerate(hw): a.add([i], float(q), 'REPLACE'); b.add([i], float(1 - q), 'REPLACE')
 radio = s.join('radio', R + [lead_])
 # ================= an open spanner, held in the right fist
@@ -116,6 +117,7 @@ for a in (.62, 1.55, 2.6, -.62, -1.55, -2.6):
     i = int(a / 2 / np.pi * seg) % seg; d = np.array((np.sin(an[i]), -np.cos(an[i]), 0)); K.append(s.box('loop', round_(zb, .0052)[i], np.cross((0, 0, 1.), d), (0, 0, 1), d, (.0125, .050, .0030), .0011, 'trousers', 'pelvis'))
 # a pouch with a torch on the right hip
 i = int(-1.10 / 2 / np.pi * seg) % seg; d = np.array((np.sin(an[i]), -np.cos(an[i]), 0)); x = np.cross((0, 0, 1.), d); c = round_(zb, 0)[i] + d * .0225 + (0, 0, -.070); K += [s.box('tunnel', round_(zb, 0)[i] + d * .0045 + x * q + (0, 0, -.012), x, (0, 0, 1), d, (.016, .064, .0095), .0014, 'webbing', 'pelvis') for q in (.017, -.017)]; K += [s.box('toolpouch', c, x, (0, 0, 1), d, (.058, .100, .034), .006, 'webbing', 'pelvis', 3), s.box('toolflap', c + d * .0015 + (0, 0, .034), x, (0, 0, 1), d, (.062, .042, .038), .005, 'webbing', 'pelvis', 3)]
+for o_ in K[-2:]: v_ = range(len(o_.data.vertices)); o_.vertex_groups.clear(); o_.vertex_groups.new(name='pelvis').add(v_, .10, 'REPLACE'); o_.vertex_groups.new(name='thigh_r' if c[0] < 0 else 'thigh_l').add(v_, .90, 'REPLACE')  # a leg that comes up pushes it along
 belt = s.join('belt', K)
 # trouser pockets, sewn on (they go with the trousers)
 tw_ = W['trousers']; tv_ = verts(tw_, False); keep_ = tv_.copy(); tv_ = cl.relax(tv_, edges(tw_), 10, .5, np.where(cl.border(tw_), 0, 1.)); tv_ = cl.outside(tv_, tree_of(W['trousers_hi']), np.full(len(tv_), .0008)); put(tw_, tv_); wt = tree_of(tw_); put(tw_, keep_); TP = []

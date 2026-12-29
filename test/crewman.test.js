@@ -39,10 +39,14 @@ test('a foot that stands does not slide, also when he starts, stops and turns', 
   assert.ok(far > 3.5, 'he did not get anywhere'); assert.ok(low > 600, `a foot stood only ${low} times`); assert.ok(slid / (low * dt) < 0.03, `${((slid / (low * dt)) * 100).toFixed(1)} cm/s`);
 });
 
+test('a movement that has ended can be played again', () => {
+  const b = createBody(rig); b.play('turn_right', { over: 0 }); let h = 0; const go = () => { for (let i = 0; i < 600 && !b.done; i++) { b.step(1 / 60); h += b.travel[2]; } }; go(); const one = h; assert.ok(Math.abs(one) > 1.3); b.play('turn_right', { over: 0.2 }); assert.ok(!b.done); go(); assert.ok(Math.abs(h - 2 * one) < 0.05, `${h} and ${one}`);
+});
+
 test('he looks at what he is told to and stays upright on a deck that leans', () => {
   const b = createBody(rig, { seed: 0.3 }); for (let i = 0; i < 60; i++) b.step(1 / 60); b.pose(true); const a = bone(b, 'head'); b.lean = [0.1, 0]; for (let i = 0; i < 60; i++) b.step(1 / 60); b.pose(true); assert.ok(Math.hypot(bone(b, 'head')[0] - a[0], bone(b, 'head')[2] - a[2]) > 0.05);
 });
 
 test('nothing of him is in the public game yet: only the developers\' viewer and test ask for him', () => {
-  const src = new URL('../src/', import.meta.url), all = fs.readdirSync(src, { recursive: true }).map(String).filter((f) => f.endsWith('.js') && !/^dev[\\/]/.test(f)); for (const f of all) if (!/crew(man|rig|motion)\.js$/.test(f)) assert.ok(!/from '[^']*crew(man|motion|rig)\.js'/.test(fs.readFileSync(new URL(f.replaceAll('\\', '/'), src), 'utf8')), f);
+  const src = new URL('../src/', import.meta.url), all = fs.readdirSync(src, { recursive: true }).map(String).filter((f) => f.endsWith('.js') && !/^dev[\\/]/.test(f)); for (const f of all) if (!/crew(man|rig|motion)\.js$/.test(f)) assert.ok(!/(from |import\()'[^']*crew(man|motion|rig)\.js'/.test(fs.readFileSync(new URL(f.replaceAll('\\', '/'), src), 'utf8')), f);
 });

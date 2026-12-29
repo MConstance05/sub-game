@@ -41,7 +41,12 @@ def spread(a, m, n=24):  # grows the pictures past the edges of the pieces, so t
         s = np.zeros_like(a); c = np.zeros(m.shape, np.float32)
         for ax, d in ((0, 1), (0, -1), (1, 1), (1, -1)): q = np.roll(m, d, ax); s += np.roll(a, d, ax) * q[..., None]; c += q
         k = ~m & (c > 0); a[k] = s[k] / c[k][:, None]; m |= k
-    if (~m).any(): a[~m] = a[m].mean(0)
+    if (~m).any():  # further out: what lies nearest, from ever smaller copies, so that no pale ground gets into the small pictures of a dark piece
+        P_ = [(a * m[..., None], m.astype(np.float32))]
+        while min(P_[-1][1].shape) > 1: q, w = P_[-1]; g = lambda z: z.reshape(z.shape[0] // 2, 2, z.shape[1] // 2, 2, *z.shape[2:]).sum((1, 3)); q2, w2 = g(q), g(w); P_.append((q2 / np.maximum(w2, 1e-9)[..., None] * np.minimum(w2, 1)[..., None], np.minimum(w2, 1)))
+        up = None
+        for q, w in P_[::-1]: full = q / np.maximum(w, 1e-9)[..., None]; up = full if up is None else np.where((w > 0)[..., None], full, up.repeat(2, 0).repeat(2, 1))
+        a[~m] = up[~m]
     return a
 def slope(P, N, h, m):  # normals of the surface P, N with a height h (metres) on it; h, m: pictures
     def d(a, ax):  # differences that stay on the piece

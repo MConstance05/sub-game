@@ -45,7 +45,7 @@ B.make('brows')
 H = Mesh()
 for s, S_ in ((1, '_l'), (-1, '_r')):
     e = np.array(rig.data.bones['eye' + S_].head_local); 
-    for up, num, L0 in ((1, 170, .0064), (-1, 54, .0030)):
+    for up, num, L0 in ((1, 190, .0060), (-1, 60, .0026)):
         E = []
         for az in np.linspace(-46, 50, 60):
             for el in np.arange(0, 45, .4):
@@ -53,24 +53,24 @@ for s, S_ in ((1, '_l'), (-1, '_r')):
                 if h[0] is not None and h[3] < .0175: E.append((az, el * up, h[3])); break
         E = np.array(E); 
         if len(E) < 9: print('no lid edge', S_, up, len(E)); continue
-        E[:, 1] = np.convolve(np.pad(E[:, 1], 3, mode='edge'), np.ones(7) / 7, 'valid'); lo, hi = E[0, 0] + 5, E[-1, 0] - 1
+        E[:, 1] = np.convolve(np.pad(E[:, 1], 3, mode='edge'), np.ones(7) / 7, 'valid'); lo, hi = E[0, 0] + 5, E[-1, 0] + (3 if up > 0 else -4)
         if up < 0:  # the wet line where the lid meets the eye: it catches the light
-            az = np.linspace(E[0, 0] + 9, E[-1, 0] - 3, 22); el = np.interp(az, E[:, 0], E[:, 1]); R_ = []
-            for q_, r_ in ((-.4, .01268), (.9, .01262), (2.4, .01246)): a, b = np.radians(az), np.radians(el + q_); R_.append(e + np.stack([s * np.sin(a) * np.cos(b), -np.cos(a) * np.cos(b), np.sin(b)], 1) * r_)
+            az = np.linspace(E[0, 0] + 9, E[-1, 0] - 3, 22); el = np.interp(az, E[:, 0], E[:, 1]); R_ = []; thin_ = np.sin(np.linspace(0, np.pi, 22)) ** .55
+            for q_, r_ in ((-.4, .01268), (.7, .01262), (1.7, .01246)): a, b = np.radians(az), np.radians(el + .2 + (q_ - .2) * thin_); R_.append(e + np.stack([s * np.sin(a) * np.cos(b), -np.cos(a) * np.cos(b), np.sin(b)], 1) * r_)
             for j in range(2):
                 for i in range(21): k = len(TE.v); up_n = unit(np.array((0, -.72, .70))); TE.v += [R_[j][i], R_[j][i + 1], R_[j + 1][i + 1], R_[j + 1][i]]; TE.f.append((k, k + 1, k + 2, k + 3) if s > 0 else (k + 3, k + 2, k + 1, k)); TE.uv += [(.050, .06)] * 4; TE.w += [rimw(TE.v[-4 + c_], -1, S_) for c_ in range(4)]; TE.n += [up_n] * 4
         for i in range(num):
-            t = (i + rng.uniform(-.4, .4)) / num; az = lo + (hi - lo) * t; el = np.interp(az, E[:, 0], E[:, 1]) + up * (rng.uniform(-.5, .7) if up > 0 else rng.uniform(-.4, .5)); a, b = math.radians(az), math.radians(el); d = np.array((s * math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b))); 
+            t = (i + rng.uniform(-.4, .4)) / num; az = lo + (hi - lo) * t; el = np.interp(az, E[:, 0], E[:, 1]) + up * (rng.uniform(-.5, .7) if up > 0 else rng.uniform(-1.6, -.6)); a, b = math.radians(az), math.radians(el); d = np.array((s * math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b))); 
             c, _ = near(e + d * .0152); q = c - e; p = c; L = L0 * rng.uniform(.75, 1.1) * (.62 + .5 * t) ; fan = s * (az / 50) * .75 + s * .10; clump = .30 * math.sin(i * .9) * rng.uniform(.4, 1) + rng.normal(0, .06); D0 = unit(np.array((fan + clump, -1.0, -.05) if up > 0 else (fan + clump, -.80, -.62))); P = [p + D0 * -.0004]
             for k in (.35, .7, 1): P.append(p + D0 * L * k + np.array((0, .15 * k * k * L, up * L * ((-.24 * k + .84 * k * k) if up > 0 else (.08 * k + .30 * k * k)))))
-            sd = unit(np.cross(D0, (0, 0, 1.))); wd = rng.uniform(.00012, .00018) * (1 if up > 0 else .60); H.strip(P, [sd] * 4, [wd, wd * .9, wd * .6, 0], *LASH, .02, .98, rimw(c, up, S_), [unit(np.array((0, -.6, .8)))] * 4)
+            sd = unit(np.cross(D0, (0, 0, 1.))); wd = rng.uniform(.00009, .00014) * (1 if up > 0 else .60); H.strip(P, [sd] * 4, [wd, wd * .9, wd * .6, 0], *LASH, .02, .98, rimw(c, up, S_), [unit(np.array((0, -.6, .8)))] * 4)
 H.make('lashes'); TE.make('tears')
 # --- the cut: a crown from which it all grows; longest on top, short at the sides, shorter still at the nape
 CROWN = np.array((.012, .035, 1.795))
 def length(p): x, y, z = abs(p[0]), p[1], p[2]; top = smooth(1.735, 1.772, z); side = .0045 + .0075 * smooth(1.655, 1.735, z); return (side * (1 - top) + (.019 + .009 * smooth(-.02, -.10, y)) * top)
 def flow(p, N): 
     d = p - CROWN; top = smooth(1.735, 1.775, p[2]); d = unit(d) * (1 - .55 * top) + np.array((-.38, -.85, 0)) * top * smooth(.05, -.02, p[1]); d = d + np.array((0, 0, -.9)) * (1 - top) + np.array((0, .25, 0)) * (1 - top) * (p[1] > -.05); return unit(d - N * (d @ N))
-cand = []; A_ = np.array([p.area for p in sk.data.polygons]); cen = np.array([p.center for p in sk.data.polygons]); dens = hairline.scalp(cen, .002, -.001); uvc = np.empty(len(sk.data.loops) * 2); sk.data.uv_layers[0].data.foreach_get('uv', uvc); uvc = uvc.reshape(-1, 4, 2).mean(1); dens = dens * ~hairline.on_ear(cen, (uvc[:, 0] * 2 % 1 > .79) & (uvc[:, 1] > .5)); pick = rng.choice(len(A_), 110000, p=A_ * dens / (A_ * dens).sum()); C = {}; T, U = Mesh(), Mesh()
+cand = []; A_ = np.array([p.area for p in sk.data.polygons]); cen = np.array([p.center for p in sk.data.polygons]); dens = hairline.scalp(cen, .002, -.001); uvc = np.empty(len(sk.data.loops) * 2); sk.data.uv_layers[0].data.foreach_get('uv', uvc); cnt = np.array([p.loop_total for p in sk.data.polygons]); own_ = np.repeat(np.arange(len(cnt)), cnt); uvc = np.stack([np.bincount(own_, uvc.reshape(-1, 2)[:, k_]) / cnt for k_ in (0, 1)], 1); dens = dens * ~hairline.on_ear(cen, (uvc[:, 0] * 2 % 1 > .79) & (uvc[:, 1] > .5)); pick = rng.choice(len(A_), 110000, p=A_ * dens / (A_ * dens).sum()); C = {}; T, U = Mesh(), Mesh()
 def free(p, r):
     k = tuple(np.floor(p / .008).astype(int)); 
     for a in (-1, 0, 1):

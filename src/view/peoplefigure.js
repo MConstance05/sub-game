@@ -65,6 +65,7 @@ function material(map, normalMap) {
   };
   m.customProgramCacheKey = () => 'people'; return m;
 }
+let feet = null; export const footSpot = () => (feet ??= (() => { const { dark } = dots(); return { dark, spot: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2) }; })()); // for the detailed crew (crewman.js)
 function dots() {
   const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 1, 16, 16, 16); g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(0.45, 'rgba(0,0,0,0.28)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32);
   return { spot: new THREE.PlaneGeometry(1.15, 1.15).rotateX(-Math.PI / 2), dark: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }) };

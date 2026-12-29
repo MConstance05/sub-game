@@ -55,7 +55,7 @@ def oval(c, X, Y, Z, rows, seg=36, p=2.5):  # rows: out, half width, half height
     a = np.arange(seg) / seg * 2 * np.pi; f = (np.abs(np.cos(a)) ** p + np.abs(np.sin(a)) ** p) ** (-1 / p); return [c + X * o + (np.cos(a) * f)[:, None] * Y * w + (np.sin(a) * f)[:, None] * Z * h for o, w, h in rows]
 for sd, S in ((1, '_l'), (-1, '_r')):
     c = np.array((sd * .0835, EAR[1], EAR[2])); X = np.array((sd * 1., -.05, .10)); X /= np.linalg.norm(X); Z = np.array((0, .10, 1.)); Z -= X * (Z @ X); Z /= np.linalg.norm(Z); Y = np.cross(Z, X); k = dict(bone='head')
-    P.append(s.grid(oval(c, X, Y, Z, [(.004, .025, .034), (.004, .036, .046), (.008, .0385, .0485), (.014, .0385, .0485), (.0185, .0365, .0465), (.0185, .030, .040)]), True, (0,), name='cushion' + S, paint='rubber', flip=sd > 0, **k))
+    P.append(s.grid(oval(c, X, Y, Z, [(.004, .025, .034), (.004, .036, .046), (.008, .0385, .0485), (.014, .0385, .0485), (.0185, .0345, .0465), (.0185, .030, .040)]), True, (0,), name='cushion' + S, paint='rubber', flip=sd > 0, **k))
     P.append(s.grid(oval(c, X, Y, Z, [(.0165, .0345, .0445), (.0165, .0385, .0485), (.0175, .0400, .0500), (.0215, .0400, .0500), (.0225, .0390, .0490), (.0235, .0375, .0475), (.032, .0368, .0468), (.0405, .0345, .0442), (.0455, .0300, .0390), (.0478, .0235, .0315), (.0486, .0150, .0210)], p=2.7), True, (10,), name='cup' + S, paint='cup', flip=sd > 0, **k))
     P.append(s.grid(oval(c, X, Y, Z, [(.0478, .0190, .0262), (.0500, .0180, .0250), (.0503, .0168, .0236), (.0492, .0155, .0220), (.0488, .0080, .0120)], p=2.4), True, (4,), name='plate' + S, paint='cup', flip=sd > 0, **k))
     # wire yoke and its slide on the shell
@@ -75,14 +75,14 @@ Q, N = [], []
 for t in np.linspace(0, 1, 41):
     q = chin(t); h = face_tree.find_nearest(Vector(q)); Q.append(np.array(h[0])); N.append(np.array(h[1]))
 for _ in range(14): Q[1:-1] = [(a + b * 2 + c) / 4 for a, b, c in zip(Q, Q[1:], Q[2:])]; N[1:-1] = [(a + b + c) / 3 for a, b, c in zip(N, N[1:], N[2:])]
-N = [n / np.linalg.norm(n) for n in N]; gap_ = [.0014 + .0006 * float(smooth(1.0, .45, abs(t - .5) * 2)) for t in np.linspace(0, 1, 41)]; Q = [q + n * g for q, n, g in zip(Q, N, gap_)]; cs = s.ribbon('chin', Q, N, .019, .0022, 'webbing', 'head'); cv_ = verts(cs, False); gp = np.array([(v - np.array(Q[i])) @ N[i] for v, i in zip(cv_, [int(np.argmin(((np.array(Q) - v) ** 2).sum(1))) for v in cv_])]); import cloth as cl_; put(cs, cl_.outside(cv_, face_tree, np.where(gp > .0010, .0032, .0010))); c2_ = verts(cs, False); on_cap = c2_[:, 2] > np.interp(c2_[:, 1], LY, LZ) - .004; c2_[on_cap] = cl_.outside(c2_[on_cap], cap_tree, np.where(gp[on_cap] > .0010, .0042, .0026)); put(cs, c2_); cl_.weigh(cs, sk, 5); P.append(cs); k = 34; T_ = Q[k + 1] - Q[k - 1]; P.append(s.box('snap', Q[k] + N[k] * .0025, T_, np.cross(N[k], T_), N[k], (.022, .021, .004), .0012, 'plastic', 'head')); P[-1].vertex_groups.clear(); cl_.weigh(P[-1], cs, 3)
+N = [n / np.linalg.norm(n) for n in N]; gap_ = [.0014 + .0006 * float(smooth(1.0, .45, abs(t - .5) * 2)) for t in np.linspace(0, 1, 41)]; Q = [q + n * g for q, n, g in zip(Q, N, gap_)]; cs = s.ribbon('chin', Q, N, .019, .0022, 'webbing', 'head'); cv_ = verts(cs, False); gp = np.array([(v - np.array(Q[i])) @ N[i] for v, i in zip(cv_, [int(np.argmin(((np.array(Q) - v) ** 2).sum(1))) for v in cv_])]); import cloth as cl_; put(cs, cl_.outside(cv_, face_tree, np.where(gp > .0010, .0032, .0010))); c2_ = verts(cs, False); on_cap = c2_[:, 2] > np.interp(c2_[:, 1], LY, LZ) - .004; c2_[on_cap] = cl_.outside(c2_[on_cap], cap_tree, np.where(gp[on_cap] > .0010, .0042, .0026)); put(cs, c2_); cs.vertex_groups.clear(); cs.vertex_groups.new(name='head').add(range(len(cs.data.vertices)), 1, 'REPLACE'); P.append(cs); k = 34; T_ = Q[k + 1] - Q[k - 1]; P.append(s.box('snap', Q[k] + N[k] * .0025, T_, np.cross(N[k], T_), N[k], (.022, .021, .004), .0012, 'plastic', 'head')); P[-1].vertex_groups.clear(); cl_.weigh(P[-1], cs, 3)
 helmet = s.join('helmet', [front, back, cap] + P)
 # --- goggles, worn up on the helmet or down over the eyes
 def goggles(name, centre, on_, strap):  # centre(a): middle line of the frame at angle a from the front, radius: outward direction
     G = []; A = np.linspace(-1, 1, 37)
     def section(a, inner=0):  # rounded frame, 30 mm deep
         hh = .036 * (1 - .30 * abs(a) ** 3); nose = .013 * math.exp(-(a / .16) ** 2); return hh - inner, nose
-    pr = [(0, 1.00), (.004, 1.045), (.012, 1.05), (.020, 1.03), (.0255, 1.0), (.0275, .955), (.0270, .90), (.0235, .875)]  # out, share of the height
+    pr = [(0, 1.00), (.004, 1.045), (.010, 1.05), (.0165, 1.03), (.0210, 1.0), (.0227, .955), (.0223, .90), (.0194, .875)]  # out, share of the height
     rows = []
     c, n, up = zip(*[centre(a) for a in A])
     c, n, up = map(np.array, (c, n, up))
@@ -93,7 +93,7 @@ def goggles(name, centre, on_, strap):  # centre(a): middle line of the frame at
     def curve(q, j, f):  # round, not in straight pieces: the lens shows every bend
         p0, p1, p2, p3 = q[max(j - 1, 0)], q[j], q[j + 1], q[min(j + 2, 36)]; p0 = 2 * p1 - p2 if j == 0 else p0; p3 = 2 * p2 - p1 if j == 35 else p3; return p1 + .5 * f * (p2 - p0 + f * (2 * p0 - 5 * p1 + 4 * p2 - p3 + f * (3 * (p1 - p2) + p3 - p0)))
     def at(a, h, o):  # a -1..1 along, h -1..1 up, o outwards
-        a = np.clip(a, -1.06, 1.06); i = (a + 1) / 2 * 36; j = int(np.clip(i, 0, 35)); f = i - j; cc, nn, uu = (curve(q, j, f) for q in (c, n, up)); H = .0365 * (1 - .22 * abs(a) ** 3); y = h * H + (.0135 * math.exp(-abs(a / .20) ** 2.6) if h < 0 else 0) * -h; return cc + uu * y + nn * o
+        a = np.clip(a, -1.06, 1.06); i = (a + 1) / 2 * 36; j = int(np.clip(i, 0, 35)); f = i - j; cc, nn, uu = (curve(q, j, f) for q in (c, n, up)); H = .0345 * (1 - .22 * abs(a) ** 3); y = h * H + (.0135 * math.exp(-abs(a / .20) ** 2.6) if h < 0 else 0) * -h; return cc + uu * y + nn * o
     # moved out until nothing of the head touches the frame, then a foam lip down to it all round
     def under(p, n_): h = on_.ray_cast(Vector(p + n_ * .05), Vector(-n_), .12); return .05 - h[3] if h[0] else -.05
     need = np.full(37, -.05)
@@ -112,11 +112,11 @@ def goggles(name, centre, on_, strap):  # centre(a): middle line of the frame at
     for _ in range(3): f_[:-2] = (np.roll(f_[:-2], 1, 1) + 2 * f_[:-2] + np.roll(f_[:-2], -1, 1)) / 4
     G.append(s.grid(list(f_), True, name='lip', paint='foam', bone='head', flip=True))
     for o, k_ in pr: rows.append([at(edge(t)[0] * (1 - (1 - k_) * .45), edge(t)[1] * k_, o) for t in ts])
-    G.append(s.grid(rows, True, name='frame', paint='rubber', bone='head', flip=True)); G.append(s.grid(rows[:1] + [[at(edge(t)[0] * .93, edge(t)[1] * .80, .001) for t in ts], [at(edge(t)[0] * .93, edge(t)[1] * .84, .020) for t in ts]], True, name='inner', paint='rubber', bone='head'))
+    G.append(s.grid(rows, True, name='frame', paint='rubber', bone='head', flip=True)); G.append(s.grid(rows[:1] + [[at(edge(t)[0] * .93, edge(t)[1] * .80, .001) for t in ts], [at(edge(t)[0] * .93, edge(t)[1] * .84, .0165) for t in ts]], True, name='inner', paint='rubber', bone='head'))
     L, LU = [], []
-    for q in (1.0, .965, .80, .56, .30, .08): LU += [(q * .98, float(t) * .98 + .01) for t in ts]; L.append([at(edge(t)[0] * .955 * q, edge(t)[1] * .885 * q, .0240 + .0025 * (1 - q * q)) for t in ts])
+    for q in (1.0, .965, .80, .56, .30, .08): LU += [(q * .98, float(t) * .98 + .01) for t in ts]; L.append([at(edge(t)[0] * .955 * q, edge(t)[1] * .885 * q, .0198 + .0025 * (1 - q * q)) for t in ts])
     LU += [(0., .5)] * 4; lens = s.grid(L, True, (5,), name='lens' + name[7:], paint='lens', bone='head'); lens.data.uv_layers[0].data.foreach_set('uv', [c_ for l_ in lens.data.loops for c_ in LU[l_.vertex_index]])  # its outer side looks away from the face; across: how near the edge, up: place along it
-    def sheet(a, h): i = (np.clip(a, -1, 1) + 1) / 2 * 36; j = int(np.clip(i, 0, 35)); return curve(c, j, i - j) + curve(up, j, i - j) * h * .0365 + curve(n, j, i - j) * .0025 * (1 - a * a) * (1 - h * h)
+    def sheet(a, h): i = (np.clip(a, -1, 1) + 1) / 2 * 36; j = int(np.clip(i, 0, 35)); return curve(c, j, i - j) + curve(up, j, i - j) * h * .0345 + curve(n, j, i - j) * .0025 * (1 - a * a) * (1 - h * h)
     nl = []  # which way the lens faces, from its own smooth sheet and not from the pieces it is drawn with
     for q in (1.0, .965, .80, .56, .30, .08, 0):
         for t in (ts if q else (0.,)): a_, h_ = edge(t)[0] * .955 * q, edge(t)[1] * .885 * q; v_ = np.cross(sheet(a_ + .02, h_) - sheet(a_ - .02, h_), sheet(a_, h_ + .02) - sheet(a_, h_ - .02)); v_ /= np.linalg.norm(v_); nl.append(v_ if v_ @ n[18] > 0 else -v_)
@@ -125,7 +125,7 @@ def goggles(name, centre, on_, strap):  # centre(a): middle line of the frame at
         k_ = -1 if sd > 0 else 0; q = at(sd * 1.0, 0, .012); al = np.cross(up[k_], n[k_]) * sd; al = al if al @ (q - c[18]) > 0 else -al; G.append(s.box('post', q + al * .001, up[k_], n[k_], al, (.031, .0085, .0085), .002, 'plastic', 'head'))
     S, M = strap(at); G.append(s.ribbon('strap', S, M, .024, .0014, 'elastic', 'head')); return s.join(name, G)
 def upc(a):  # over the brow of the front shell
-    u = a * .86; v = 1.02 + .06 * a * a; p = on(u, v, .0035); n = dirs(np.array(u), np.array(v + .05)); t = np.array((0, 0, 1.)); t = t - n * (t @ n); t /= np.linalg.norm(t); return p, n, t
+    u = a * .86; v = 1.02 + .06 * a * a; p = on(u, v, .0035); n = dirs(np.array(u), np.array(v + .17)); t = np.array((0, 0, 1.)); t = t - n * (t @ n); t /= np.linalg.norm(t); return p, n, t
 def band(at, vs):
     S, M = [], []; a0, a1 = at(1.0, 0, .012), at(-1.0, 0, .012); u0, v0, _ = uvof(a0); u1, _, _ = uvof(a1)
     for t in np.linspace(0, 1, 49):

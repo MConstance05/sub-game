@@ -31,8 +31,8 @@ def make():
             rows.append(ring if up > 0 else ring[::-1])
         add(rows, GUM, bone)
     rows = []  # tongue
-    for t in np.linspace(0, 1, 13):
-        y = -.1375 + .070 * t; w = .0195 * math.sqrt(max(.002, 1 - (1 - min(1, t / .42)) ** 2)); h = .0060 * math.sqrt(max(.01, 1 - (1 - min(1, t / .30)) ** 2)); z = 1.5830 + .0065 * math.sin(math.pi * min(1, t * .75)); a = np.arange(16) / 16 * 2 * np.pi; rows.append([(math.cos(b) * w, y, z + math.sin(b) * h - (.0016 * math.exp(-(math.cos(b) / .25) ** 2) if math.sin(b) > 0 else 0)) for b in a])
+    for t in np.linspace(0, 1, 17) ** 1.7:
+        y = -.1375 + .070 * t; w = .0195 * math.sqrt(max(.002, 1 - (1 - min(1, t / .42)) ** 2)); h = .0060 * math.sqrt(max(.01, 1 - (1 - min(1, t / .30)) ** 2)); z = 1.5865 + .0065 * math.sin(math.pi * min(1, t * .75)); a = np.arange(16) / 16 * 2 * np.pi; rows.append([(math.cos(b) * w, y, z + math.sin(b) * h - (.0016 * math.exp(-(math.cos(b) / .25) ** 2) if math.sin(b) > 0 else 0)) for b in a])
     add(rows, TONGUE, 'jaw')
     m = bpy.data.meshes.new('mouth'); m.from_pydata(V, [], F); u = m.uv_layers.new(name='UVMap'); u.data.foreach_set('uv', [c for l in m.loops for c in U[l.vertex_index]]); m.polygons.foreach_set('use_smooth', [True] * len(F))
     import bmesh; b = bmesh.new(); b.from_mesh(m); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(m); b.free(); o = link(bpy.data.objects.new('mouth', m))
