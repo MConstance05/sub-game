@@ -13,6 +13,9 @@ One line for each lesson that would apply again. Newest facts win. How to add: S
 
 ## What came back, and the check it became
 
+### Too many rounds
+- The crew member (130) was liked in the end, but took far too many review rounds, reviewers and picture sheets. **Prepare well, inspect once, correct once, stop (SKILL.md, sections 3, 4 and 6).** What would have saved most: bending every joint and closing the eyes before painting; looking at the bones laid over the body; opening the far versions early; comparing with real photographs from the first day.
+
 ### Finished too early
 - A new asset was shown while its parts were still blocks: carrier platforms, vehicles, dishes and masts (55, then 61, 64, 69, 79, 96), deck guns, anchors and boats of the destroyer (33, then 91). **Go part by part before showing it.**
 - Great white "like a blow-up toy", swordfish "horrible" (92); the remade shark still "somewhat cartoonish" from the front, with a tail of "two blades" (98); rebuilt once more after that. Each round had been judged from its best side. **Judge each item of a set by itself, face to face and from behind, and hold back the weak ones.**
@@ -25,7 +28,7 @@ From the great white after 109. Its tail and outline were praised; these remaine
 - Head and snout too round, the lower jaw like a separate rounded piece, forms that meet without transition. **Clay, from the front and above, before any skin.**
 - An unintended smile; eyes like beads; teeth all the same triangle. **Say what the face expresses; look at each feature at full size beside a photograph.**
 - Noise taken off the skin until it was too smooth. **Removing a fault must not leave a gap.**
-- The mouth improved by hiding the teeth. **A closed mouth, goggles or a helmet do not repair a face.** The deck crew has the same trouble beneath its helmets.
+- The mouth was improved by hiding the teeth. **A closed mouth, goggles or a helmet do not repair a face.** The deck crew has the same trouble beneath its helmets.
 - The side profile matched the photograph and was taken as proof for the whole head. **It proves one side only.**
 
 ### Looks pasted on

@@ -42,7 +42,7 @@ Three kinds of statements are kept apart here:
 
 ### Crew people
 
-14. The new detailed crew member is still being refined and isn't approved for wide use.
+14. The new detailed crew member is approved as the foundation and quality standard for people in supporting roles (29 December 2026). Replacing the present crews and making variants hasn't been commissioned yet.
 15. Before it spreads to other vessels, it gets budgets for speed and files, based on measurements.
 
 ### How work is done

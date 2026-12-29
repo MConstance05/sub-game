@@ -35,8 +35,8 @@ Framing follows the size of the model, so a round and an aircraft carrier fill t
 4. Change the model.
 5. `--before origin/main` with the same `--shots`. Open the sheets, then what matters at full size.
 6. Compare with the original and the photographs, part by part. Write down faults, missing detail and technical faults (`--shots tech`).
-7. Go on until a whole pass finds nothing. Then `--model all --before origin/main` if shared code changed, and the thing in the game (`qa.md`).
-8. Show the before and after sheet.
+7. Sort and correct in one go, then take only the pictures of what changed (SKILL.md, section 4). `--model all --before origin/main` if shared code changed, and the thing in the game (`qa.md`).
+8. Show one before and after sheet.
 
 ## By hand
 `npm run inspect`, or double-click `inspect.cmd` on Windows. Choose a model on the left; states, moving parts, damage, camera, light, inspection, reference picture and measurements are on the right, time below. Drag turns, right drag moves, wheel goes nearer, double-click names a part and its place. "Copy the address" gives exactly that view: what follows `#inspect?` also works as `--params`.
