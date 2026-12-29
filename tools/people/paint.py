@@ -42,7 +42,7 @@ if GROUP == 'cloth':
             lo_ = float(smooth(1.30, 1.20, z)); w = k * sum(b for _, b in a); tg['spine_02'].add([q.index], w * lo_, 'ADD'); tg['spine_03'].add([q.index], w * (1 - lo_), 'ADD')
     # and the change from arm to chest is spread over a hand's width, or the cloth would tear open in the armpit
     from cloth import relax
-    n_ = len(j.data.vertices); Wt = np.zeros((n_, len(j.vertex_groups))); [Wt.__setitem__((q.index, g.group), g.weight) for q in j.data.vertices for g in q.groups]; Pj = verts(j, False); near = np.exp(-((np.abs(Pj[:, 0]) - .195) / .055) ** 2 - ((Pj[:, 2] - 1.29) / .085) ** 2); Wt /= np.maximum(Wt.sum(1, keepdims=True), 1e-6); Wt = relax(Wt, edges(j), 24, .5, np.clip(near * 1.6, 0, 1))
+    n_ = len(j.data.vertices); Wt = np.zeros((n_, len(j.vertex_groups))); [Wt.__setitem__((q.index, g.group), g.weight) for q in j.data.vertices for g in q.groups]; Pj = verts(j, False); near = np.exp(-((np.abs(Pj[:, 0]) - .215) / .075) ** 2 - ((Pj[:, 2] - 1.28) / .095) ** 2); Wt /= np.maximum(Wt.sum(1, keepdims=True), 1e-6); Wt = relax(Wt, edges(j), 80, .5, np.clip(near * 1.6, 0, 1))
     for q in np.where(near > .02)[0]:
         for g, w in enumerate(Wt[q]): j.vertex_groups[g].add([int(q)], float(w), 'REPLACE') if w > .004 else j.vertex_groups[g].remove([int(q)])
     for q in (c1, c2, c3): weigh(q, j, 5)
