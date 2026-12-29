@@ -53,7 +53,7 @@ export function compare(result, refs, budgets, exceptions = [], { today = new Da
       const c = change(m, was); let level = judge(rule, c, budgets.defaults); row.against.push({ name: r.name, kind: r.kind, was: was.v, by: c.by, part: c.part, level, sure: c.sure });
       if (r.kind === 'approved' && main?.metrics[name] && level === 'critical') { const mine = change(m, main.metrics[name]); if (judge(rule, mine, budgets.defaults) === 'same') level = 'warning'; } // it was there before this change: it has to be seen, but this change is not to blame
       if (r.kind === 'previous' && rank(level) > rank('info')) level = 'info'; // the last run may have been anything
-      if (level !== 'same') raise(level, level === 'better' ? null : `${c.by > 0 ? '+' : ''}${show(UP.has(m.unit) ? -c.by : c.by)} ${m.unit} ${Number.isFinite(c.part) ? `(${(100 * c.part).toFixed(1)}% worse) ` : ''}than ${r.name}${c.sure ? '' : ', not certain: repeat it'}`);
+      if (level !== 'same') raise(level, level === 'better' ? null : `${c.by > 0 && !UP.has(m.unit) ? '+' : ''}${show(UP.has(m.unit) ? -c.by : c.by)} ${m.unit} ${Number.isFinite(c.part) ? `(${(100 * c.part).toFixed(1)}% worse) ` : ''}than ${r.name}${c.sure ? '' : ', not certain: repeat it'}`);
     }
     if (rank(row.level) >= rank('warning')) { const e = excused(exceptions, name, m.v, m.unit, today); if (e?.holds) { row.excused = e; row.was = row.level; row.level = 'info'; row.why.push(`allowed up to ${show(e.upTo)}${e.until ? ` until ${e.until}` : ''}: ${e.reason}`); } else if (e) row.why.push(e.late ? `its allowance ended on ${e.until}` : `beyond its allowance of ${show(e.upTo)}`); if (rule.hint) row.hint = rule.hint; }
     rows.push(row);
