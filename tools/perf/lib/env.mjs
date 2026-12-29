@@ -34,6 +34,6 @@ export function apart(a, b) {
   differ('processor', a.machine?.cpu, b.machine?.cpu); differ('graphics card', a.page?.renderer, b.page?.renderer); differ('kind of drawing', a.class, b.class); differ('resolution', a.page?.drawn?.join('x'), b.page?.drawn?.join('x')); differ('quality', a.page?.quality, b.page?.quality); differ('operating system', a.machine?.platform, b.machine?.platform); return l;
 }
 // Smaller things that may explain a difference
-export function notes(a, b) { const l = []; if (a.page?.browser !== b.page?.browser) l.push(`browser ${a.page?.browser} and ${b.page?.browser}`); if (a.machine?.card?.driver !== b.machine?.card?.driver) l.push(`driver ${a.machine?.card?.driver} and ${b.machine?.card?.driver}`); if (a.machine?.node !== b.machine?.node) l.push(`Node ${a.machine?.node} and ${b.machine?.node}`); return l; }
+export function notes(a, b) { const l = [], add = (name, x, y) => { if (x && y && x !== y) l.push(`${name} ${x} and ${y}`); }; add('browser', a.page?.browser, b.page?.browser); add('driver', a.machine?.card?.driver, b.machine?.card?.driver); add('Node', a.machine?.node, b.machine?.node); return l; } // the approved counts have no browser: they hold on every computer
 export const digest = (o) => crypto.createHash('sha256').update(JSON.stringify(o)).digest('hex').slice(0, 16);
 export const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
