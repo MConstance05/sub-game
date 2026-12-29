@@ -2,6 +2,8 @@
 
 Browser submarine game: three.js and Vite, no framework. `README.md` explains the game, the folders and the commands (`npm ci`, `npm test`, `npm run build`). Every push to `main` publishes the game, so work on a branch and open a pull request.
 
+**What the owner has decided about the future of the game is in `docs/project-direction.md`** (technology, Steam, multiplayer, budgets, trials). Follow it, and don't start roadmap items that have not been commissioned.
+
 The state of the technology, measured limits, and the recommended path are in `docs/technical-assessment.md`. Read it before a large technical change. Tools to measure again: `tools/assess/README.md`.
 
 ## Visual work
