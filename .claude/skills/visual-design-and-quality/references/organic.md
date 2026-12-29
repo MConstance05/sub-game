@@ -56,6 +56,8 @@ Speckles, torn lips and jagged colour edges are often overlapping or stretched t
 - Clothing hangs from shoulders, waist and elbows, folds where it is squeezed and pulls where it is stretched, and has thickness at its edges. It does not follow the skin like paint, and nothing of the body comes through in any pose.
 - Bending: shoulder raised, elbow, wrist, hip and knee at 90 degrees or more. Volume stays; no candy-wrapper twist, no pinched elbow. Fingers curl round what they hold.
 - Several people differ in height, build, face, posture and timing, not only in colour.
+- Joints are checked bent, and **from behind as well**: armpit, waistband, hem and cuffs open where nobody looks. Knees, toes and hands on the floor: measure their height, a picture hides 5 cm. Feet that stand must not glide when one movement flows into the next.
+- How our people are built and changed: `tools/people/README.md`.
 - Do not copy the likeness of a real person.
 
 ## Before the skin: questions for the clay

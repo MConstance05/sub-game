@@ -1,0 +1,40 @@
+# How the people are made
+
+From open source bodies and recorded movement to the files in `src/assets/people`. Every step is a script, so anything can be changed and built again. Sources and licences: `src/assets/people/CREDITS.md`.
+
+**Needed:** Blender 5.3 (`BLENDER=<path>`, otherwise `../../../../tools/blender`), Node, and a folder for downloads and working files outside this repository (`PEOPLE_STORE=<path>`, otherwise `../../../../people`), with the sources of CREDITS.md under `downloads/`. No Python besides the one in Blender. Open downloaded .blend files without their scripts (`common.py` does).
+
+## Steps
+`bash run.sh <step>` runs one in Blender and saves `work/<step>.blend`, which can be opened and edited by hand.
+
+| Step | Makes | Needs |
+|---|---|---|
+| `body` (with `skeleton`, `face`) | the bare man, his face, skeleton and weights | downloads |
+| `register`, `skin` | skin layout and pictures | body |
+| `hair` (with `hairline`), `eyes` | hair, brows, lashes, eyes | body, skin |
+| `uniform shirt`, `uniform jersey`, `uniform trousers` | clothes grown from the body and draped | body |
+| `gear`, `headgear` | vest, belt, radio, boots, gloves, tool; helmet, headset, goggles | uniform |
+| `paint cloth`, `paint gear` | one picture for each group | uniform, gear, headgear |
+| `bash all.sh` | export, pictures, movements (`moves.mjs`), GLB with four levels (`pack.mjs`) | all of them |
+
+After a change run that step, those that need it, and `all.sh`: vest changed: `gear`, `paint gear`, `all.sh`. Movement changed: `node moves.mjs && node pack.mjs`, five seconds. `t_*.py` take quick pictures in Blender.
+
+## Looking at them
+- Model: `look.mjs --model crewman` (viewer.md of the visual skill). `state=<movement>`, `set=set_:<n>` clothing, `set=helmet:0` or any other piece off, `set=test:<n>,much:0.8` bends one joint, `lod=0..3`, `at=x,y,z,radius`. Always ask for the finest level for close-ups.
+- In the game: `node deck.mjs --out <dir> --shots near,work,walk --clock night --tilt 0.1`; `--speed game,group,face --size 3440x1440` measures 0, 8 and 40 people in turns. By hand: a developers' build with `?crewman` in the address.
+
+## In the game's code
+- `src/view/crewmotion.js`: bodies: `createBody` plays, blends and poses; breathing, blinking, gaze and a leaning deck are added on top; feet that stand stay where they are. `createActor` walks one through a plan. No three.js, so it is tested in Node (`test/crewman.test.js`).
+- `src/view/crewman.js`: draws everybody with one drawing for each material and level. `DRESSED` lists who wears what; a new role is a line there. Clothing pieces and the three dye colours cost no new material.
+- `src/view/crewrig.js`: reads skeleton, attachment points (`at_*`) and movements from the GLB.
+
+## A new piece of clothing or equipment
+Build it in `gear.py` or `headgear.py` from the parts in `solid.py`, give it a paint of `PAINT_ORDER`, hang it on a bone or let it take the weights of the cloth under it, add it to `SETS` in `paint.py` and to the parts in `export.py`, then to `WEAR` and `DRESSED`.
+
+## Mistakes already made
+- A face with its inside out shows black: `--shots tech` finds it.
+- A stiff thing (zip, belt, waistband, lead) takes the pull of arms and thighs through copied weights: take those bones out (`still`, `keep`).
+- Weights in the armpit need a hand's width of transition, or the cloth tears open when the arm goes forward.
+- Kneeling: the ball of the foot rests on the deck with bent toes, the knee joint is 6 cm above it. The tests check it.
+- Bend every joint and look from behind, too: the waistband gaped only there.
+- The bench replaces `performance.now`; take the real clock before it starts, or every frame lasts 16.67 ms.
