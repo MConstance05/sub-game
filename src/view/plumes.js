@@ -43,30 +43,39 @@ export function createPlumes(scene) {
     transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, uniforms: shared,
     vertexShader: /* glsl */ `
       attribute vec4 aA, aB, aAway, aBway, aLook, aMore; // place and when it was laid, twice | which way it runs there and metres from its start, twice | from, wide, life, thick | strength at both ends, a number of its own, dark
-      uniform float uTime, uScale, uUnder; varying vec4 vI, vL; varying vec3 vSide, vTo; varying float vD, vM; ${SEEN}
+      uniform float uTime, uScale, uUnder; varying vec4 vI, vL; varying vec3 vSide, vTo; varying float vD, vM, vR; ${SEEN}
       void main() {
         bool late = position.y > 0.5; vec4 a = late ? aB : aA, w = late ? aBway : aAway; float age = max(0.0, uTime - a.w), life = aLook.z, t = age / life, seed = aMore.z;
-        gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vI = vL = vec4(0.0); vSide = vTo = vec3(0.0); vD = vM = 0.0;
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vI = vL = vec4(0.0); vSide = vTo = vec3(0.0); vD = vM = vR = 0.0;
         if (uTime - aB.w > life) return; // gone
         float swell = 1.0 - exp(-age * 1.5), r = aLook.x + aLook.y * (0.62 * swell + 0.085 * age), slack = aLook.y * (1.0 - exp(-age * 0.3));
         vec3 p = a.xyz + vec3(1.5, 0.45, 0.0) * age + slack * vec3(sin(w.w * 0.047 + seed) + 0.6 * sin(w.w * 0.131 + seed * 3.0), 0.7 * sin(w.w * 0.061 + seed * 2.0), cos(w.w * 0.053 + seed * 1.7)); // it drifts, and winds a little as it does
         vec3 to = cameraPosition - p; float d = length(to); to /= d; vec3 side = cross(w.xyz, to); float sine = length(side); side /= max(sine, 1e-3);
         vec4 mv = viewMatrix * vec4(p, 1.0); vD = -mv.z; float thin = max(r, 0.75 * max(vD, 1.0) / uScale); // never thinner than a pixel and a half
         p += side * position.x * thin;
-        float on = (late ? aMore.y : aMore.x) * aLook.w * r / thin * smoothstep(0.0, aMore.w > 1.5 ? 0.030 : 0.13, age) * smoothstep(0.0, 5.0 * aLook.x + 1.0, w.w) * smoothstep(1.0, 0.35, t) * (0.45 + 0.55 * smoothstep(0.05, 0.35, sine)) * smoothstep(1.5, 9.0, vD) * smoothstep(-0.3, 1.2, a.y);
-        vI = vec4(position.x, w.w, on, t); vL = vec4(aLook.y, seed, aMore.w, aMore.w > 1.5 ? smoothstep(0.08, 0.55, sine) : exp(-age * 9.0)); /* how much it glows still, or for smoke that does not, how much it is seen from the side */ vSide = side; vTo = to; vM = uUnder > 0.5 ? seen(p) : 1.0;
+        float on = (late ? aMore.y : aMore.x) * aLook.w * r / thin * smoothstep(0.0, aMore.w > 1.5 ? 0.030 : 0.13, age) * smoothstep(0.0, 5.0 * aLook.x + 1.0, w.w) * smoothstep(1.0, 0.35, t) * (0.45 + 0.55 * smoothstep(0.05, 0.35, sine)) * smoothstep(1.5, 9.0, vD) * smoothstep(0.6, 2.4, vD / r) /* nor when it is wider than the view: then one is inside it */ * smoothstep(-0.3, 1.2, a.y);
+        vI = vec4(position.x, w.w, on, t); vL = vec4(aLook.y, seed, aMore.w, aMore.w > 1.5 ? smoothstep(0.08, 0.55, sine) : exp(-age * 9.0)); /* how much it glows still, or for smoke that does not, how much it is seen from the side */ vSide = side; vTo = to; vR = thin; vM = uUnder > 0.5 ? seen(p) : 1.0;
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      varying vec4 vI, vL; varying vec3 vSide, vTo; varying float vD, vM; uniform vec3 uFog, uAir, uSun; uniform float uFogDensity; uniform sampler2D uNoise;
+      varying vec4 vI, vL; varying vec3 vSide, vTo; varying float vD, vM, vR; uniform vec3 uFog, uAir, uSun; uniform float uFogDensity, uScale; uniform sampler2D uNoise;
       void main() {
         float cold = step(1.5, vL.z), sooty = vL.z - 2.0 * cold;
         float x = vI.x, t = vI.w, s = vI.y / max(vL.x, 0.5), n = texture2D(uNoise, vec2(s * 0.034 + vL.y, x * 0.10 + vL.y * 1.7 + t * 0.10)).r, m = texture2D(uNoise, vec2(s * 0.115 - vL.y, x * 0.27 + vL.y - t * 0.16)).r, f = texture2D(uNoise, vec2(s * 0.37, x * 0.8 + vL.y * 5.0)).g;
         float edge = 1.0; if (cold > 0.5) { edge = smoothstep(0.0, 0.14, 1.0 - abs(x)); float h = texture2D(uNoise, vec2(vI.y * 0.013 + vL.y, 0.31 + 0.2 * t)).r, g = texture2D(uNoise, vec2(vI.y * 0.047, vL.y * 3.0)).r; // smoke of a fire boils from the start: measured in metres, not in its own width
           n = texture2D(uNoise, vec2(vI.y * 0.011 + vL.y, x * 0.10 + vL.y)).r; m = texture2D(uNoise, vec2(vI.y * 0.030 - vL.y, x * 0.24 - t * 0.2)).r; f = texture2D(uNoise, vec2(vI.y * 0.085, x * 0.55 + vL.y * 5.0)).g; x = x * 1.3 + ((h - 0.5) * 1.0 + (g - 0.5) * 0.5) * (0.5 + 0.5 * vL.w); edge *= mix(0.85 - 0.25 * vL.w, 1.0, smoothstep(0.38, 0.58, 0.5 * n + 0.5 * m)); }
-        float k = ((n - 0.5) * 0.9 + (m - 0.5) * 0.9 + (f - 0.5) * 0.35) * mix(1.0, 0.45 + 0.55 * vL.w, cold), round_ = 1.0 - x * x, torn = 0.75 + 0.35 * cold + (1.7 - 0.9 * cold) * t; // it is torn more and more as it gets old
-        float a = smoothstep(0.0, 0.62, round_ + k * torn - 0.25 * t) * smoothstep(0.0, 0.22, round_) * mix(1.0, round_ * round_, min(1.0, vL.w * 1.6 * (1.0 - cold))) * edge; if (a * vI.z < 0.003) discard;
-        vec3 nrm = vSide * (x + (m - 0.5) * 1.5 + (f - 0.5) * 0.7) + vTo * sqrt(round_) + vec3(0.0, (n - 0.5) * 0.9, 0.0); float lit = smoothstep(-0.75, 0.85, dot(nrm, uSun)), through = pow(max(0.0, -dot(vTo, uSun)), 6.0) * (1.0 - 0.6 * a);
+        // Close by, the pictures above are stretched over so many pixels that nothing is left in them. Finer ones come in then, measured in metres both ways, each once it is big enough to be seen
+        float wide = vR * uScale / max(vD, 1.0), close = smoothstep(60.0, 220.0, wide), curl = 0.0, unit = 0.3 + 0.42 * vL.x; // unit: metres to a cloud of this kind of trail
+        vec2 cloud = vec2(vI.y, vI.x * vR) / unit, fine = fwidth(cloud); float level = log2(max(max(fine.x, fine.y), 1e-6) * float(textureSize(uNoise, 0).x)); // which size of picture to read is settled out here, so that the card really skips the rest for trails far away
+        if (close > 0.0) {
+          float px = unit * uScale / max(vD, 1.0);
+          vec2 q = cloud + vL.y * 7.0; q += (textureLod(uNoise, q * 0.05 + 0.03 * t, level - 4.3).rg - 0.5) * 1.5;
+          float a1 = textureLod(uNoise, q * 0.10 + vec2(0.0, 0.12 * t), level - 3.3).r - 0.5, a2 = textureLod(uNoise, q.yx * 0.27 + a1 * 0.10 - 0.14 * t, level - 1.9).r - 0.5, a3 = textureLod(uNoise, q * 0.71 + a2 * 0.10, level - 0.5).r - 0.5, a4 = textureLod(uNoise, q.yx * 1.9 + a3 * 0.08, level + 0.9).r - 0.5;
+          curl = (a1 * 0.4 + a2 * 0.7 + a3 * 0.55 * smoothstep(20.0, 60.0, px) + a4 * 0.38 * smoothstep(60.0, 180.0, px)) * close; x += curl * 0.3; edge *= mix(1.0, smoothstep(0.0, 0.4, 1.0 - abs(vI.x) + curl * 0.35 * abs(vI.x)) * smoothstep(0.0, 0.1, 1.0 - abs(vI.x)), close); // and never a straight rim
+        }
+        float k = curl * 0.6 + ((n - 0.5) * 0.9 + (m - 0.5) * 0.9 + (f - 0.5) * 0.35) * mix(1.0, 0.45 + 0.55 * vL.w, cold), round_ = 1.0 - x * x, torn = 0.75 + 0.35 * cold + (1.7 - 0.9 * cold) * t; // it is torn more and more as it gets old
+        float a = smoothstep(0.0, 0.62, round_ + k * torn - 0.25 * t) * smoothstep(0.0, 0.22, round_) * mix(1.0, round_ * round_, min(1.0, vL.w * 1.6 * (1.0 - cold))) * edge; a *= mix(1.0, smoothstep(-0.95, 0.25, curl * 1.5 + round_ * 0.7 - 0.45), close); if (a * vI.z < 0.003) discard;
+        vec3 nrm = vSide * (x + (m - 0.5) * 1.5 + (f - 0.5) * 0.7) + vTo * sqrt(max(round_, 0.0)) + vec3(0.0, (n - 0.5) * 0.9, 0.0) + (vSide + vec3(0.0, 0.8, 0.0)) * curl * 2.4; float lit = smoothstep(-0.75, 0.85, dot(nrm, uSun)), through = pow(max(0.0, -dot(vTo, uSun)), 6.0) * (1.0 - 0.6 * a);
         vec3 c = mix(mix(vec3(0.60, 0.66, 0.73), vec3(1.0, 0.985, 0.955), lit) + 0.10 * through, mix(vec3(0.05, 0.047, 0.045), vec3(0.33, 0.31, 0.29) * (1.0 - 0.5 * cold), lit), sooty);
         c = mix(uFog, c * uAir, exp(-pow(vD * uFogDensity, 2.0))) * vM + vec3(1.0, 0.42, 0.08) * vL.w * 0.6 * (1.0 - cold);
         gl_FragColor = vec4(c, a * vI.z * min(1.0, vM * 1.6));
