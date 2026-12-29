@@ -26,7 +26,7 @@ export const KINDS = Object.keys(COPIES);
 // Which kind in the sea goes with which model of the viewer
 export const KIND_OF = { sub: 'subs', destroyer: 'destroyers', cargo: 'cargo', carrier: 'carriers', whale: 'whales', jet: 'jets', heli: 'helicopters', plane: 'planes', cruise: 'missiles', torpedo: 'torpedoes' };
 export async function copies(version, { kinds = KINDS, how = 'count', repeat = 3, ...o } = {}) {
-  const N = [0, 1, 4], S = (k, n) => ({ id: `${k}*${n}`, group: 'model', kind: 'usual', title: k, still: { depth: COPIES[k].y < 0 ? 14 : 4 }, put: [[k, n, COPIES[k]]], view: { yaw: 0, side: COPIES[k].y < 0 ? -1 : 1, pitch: -0.05, dist: 60 }, from: 1, to: 5 });
+  const N = [0, 1, 4], S = (k, n) => ({ id: `${k}*${n}`, group: 'model', kind: 'usual', title: k, still: { depth: COPIES[k].y < 0 ? 14 : 4 }, put: [[k, n, { ...COPIES[k], same: true }]], view: { yaw: 0, side: COPIES[k].y < 0 ? -1 : 1, pitch: -0.05, dist: 60 }, from: 1, to: 5 });
   const deep = (k) => COPIES[k].y < 0, empty = (k) => kinds.find((q) => deep(q) === deep(k)); // an empty sea is the same for all that are seen from above, and for all from below
   const r = await render(kinds.flatMap((k) => N.filter((n) => n || empty(k) === k).map((n) => S(k, n))), { dist: buildOf(version), root: version.root, how, repeat, samples: 2, ...o }), metrics = {}, list = [];
   for (const k of kinds) {

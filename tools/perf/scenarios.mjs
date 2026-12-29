@@ -45,7 +45,7 @@ export const SCENARIOS = [
 
   S('carrier', 'carrier', 'usual', 'The whole aircraft carrier with its group, from the air', { fight: 'carrier3', from: 13, to: 23, when: ['ship', 'model', 'light'], quick: true }),
   S('carrier-tower', 'carrier', 'usual', 'Close to its superstructure', { fight: 'carrier3', from: 24, to: 34, camera: { from: [75, 34, 60], fromEnd: [70, 40, 125], to: [26, 33, 88] }, when: ['ship', 'model'] }),
-  S('carrier-deck', 'carrier', 'usual', 'On the flight deck at eye level, among crew and aircraft', { fight: 'carrier3', from: 37, to: 47, when: ['ship', 'crew', 'people', 'model'], quick: true }),
+  S('carrier-deck', 'carrier', 'usual', 'On the flight deck at eye level, among crew and aircraft', { fight: 'carrier3', from: 37, to: 47, camera: { from: [8, 21, 62], fromEnd: [12, 21, 50], to: [23, 21, 18] }, when: ['ship', 'crew', 'people', 'model'], quick: true }),
   S('carrier-launch', 'carrier', 'heavy', 'Aircraft leave a full deck', { fight: 'carrierdeck', from: 14, to: 36, when: ['ship', 'crew', 'gameplay'] }),
   S('carrier-lands', 'carrier', 'usual', 'Seen from the approach, with aircraft on their way home', { fight: 'carrier3', from: 30, to: 45, camera: { from: [-40, 32, 260], to: [-6, 20, 60] }, when: ['ship', 'gameplay'] }),
 

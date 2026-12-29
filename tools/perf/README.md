@@ -80,6 +80,7 @@ How frame numbers are worked out: `lib/stats.mjs`. In short: frames a second is 
 
 - The same random numbers, the same moment, the same camera each time. Counts must be the same twice; if they are not, that is a fault of the scene.
 - Timings are not switched on in ways that slow the frame: the graphics card is asked for its time without waiting. `--passes` and `--profile` do slow it, and are never compared.
+- Two pictures in a row are counted and halved, because the light in the water is drawn in two halves that take turns (half a million triangles each).
 - The work of a simulation step is counted by V8 (how often each piece of code ran), so a slowdown of a few percent shows even on a busy computer.
 - Old tools in `tools/assess` are still there for questions of the technical assessment. Use these ones for anything that is compared.
 

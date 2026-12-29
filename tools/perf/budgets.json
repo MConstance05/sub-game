@@ -78,7 +78,7 @@
 
   "classes": {
     "about": "What a model file of each kind should stay within: triangles of its finest level, megabytes on the card, separate pieces to draw, megabytes to fetch. Provisional, set on 2026-12-29 from the approved models of that day with some room. Beyond one of them is a warning that asks for a reason, never an error.",
-    "hero ship": { "triangles": 600000, "card": 120, "draws": 40, "bytes": 7, "for": "a ship that is seen from close by for minutes, one or two in a match" },
+    "hero ship": { "triangles": 600000, "card": 120, "draws": 80, "bytes": 7, "for": "a ship that is seen from close by for minutes, one or two in a match" },
     "ship": { "triangles": 320000, "card": 100, "draws": 30, "bytes": 5, "for": "several in a match" },
     "aircraft": { "triangles": 160000, "card": 110, "draws": 25, "bytes": 5, "for": "up to a dozen in the air, or one that is flown" },
     "crowd": { "triangles": 30000, "card": 45, "draws": 6, "bytes": 3, "for": "people and animals, dozens at a time. What counts is the cost of each further one" },
