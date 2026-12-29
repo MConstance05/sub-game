@@ -3,6 +3,7 @@
 from common import *
 import face, refine
 from mathutils.bvhtree import BVHTree
+TURN = 38.  # what the upper one turns in fact: it slides down as well
 SHUT = (44., 8.)  # degrees that the upper and the lower lid turn in a blink (crewmotion.js)
 def edge(tree, e, s, up):  # the rim of a lid, found by looking out from the middle of the eye: places in the eye's own room, x to the temple
     R = []
@@ -33,8 +34,11 @@ def weigh(o, rig):
             seeds = sorted({int(np.argmin(((P - q) ** 2).sum(1))) for q in rim[u]}); g = geodesic(n, E, np.where(near[:, None], co, co + 9.), seeds, .03); g = np.where(near, g, 9.)
             for _ in range(8): t = np.zeros(n); c = np.zeros(n); far = np.minimum(g, .03); np.add.at(t, E[:, 0], far[E[:, 1]]); np.add.at(t, E[:, 1], far[E[:, 0]]); np.add.at(c, E[:, 0], 1); np.add.at(c, E[:, 1], 1); g = np.where(near & (g > .002), .4 * g + .6 * t / np.maximum(c, 1), g)  # along edges the way zigzags: evened out
             w = np.interp(az_, X, tab) * fade * np.where(inner, 1 - smooth(20, 46, u * ang), np.interp(g, *F)) * near
+            if u == 1:  # above the lid the skin lies evenly between the closed rim and the brow, wherever the open eye keeps it folded away
+                far_ = near & (np.abs(g - .017) < .0018) & (P[:, 1] < 0) & (ang > 12); q = np.where(far_)[0]; q = q[np.argsort(az_[q])]; top = np.interp(az_, X, np.array([np.average(ang[q], weights=np.exp(-((az_[q] - x_) / 7) ** 2) + 1e-9) for x_ in X]))
+                full = np.interp(az_, X, tab); low_ = np.interp(az_, X, A[1]) - TURN * full; even = np.clip((ang - low_ - (top - low_) * np.clip(g / .017, 0, 1)) / TURN, 0, full) * (1 - smooth(.0135, .018, g)) * (ang > 0); k_ = smooth(.0030, .0052, g); w = np.where(inner | ~near, w, (full * (1 - k_) + even * k_) * fade)
             both_ = rim[-u]; mid_ = np.interp(az_, X, (A[1] + A[-1]) / 2); w = w * (smooth(-2.5, 2.5, u * (ang - mid_))); out[u] = w  # each lid on its own side of the slit
-        for _ in range(22):
+        for _ in range(8):
             for u in (1, -1): w = out[u]; t = np.zeros(n); c = np.zeros(n); np.add.at(t, E[:, 0], w[E[:, 1]]); np.add.at(t, E[:, 1], w[E[:, 0]]); np.add.at(c, E[:, 0], 1); np.add.at(c, E[:, 1], 1); soft = near & (r > .0134) & (g > .0024); out[u] = np.where(soft, .5 * w + .5 * t / np.maximum(c, 1), w)
         G['lid_upper' + S_], G['lid_lower' + S_] = out[1], out[-1]; head = head * (1 - out[1] - out[-1])
     # lips: what faces down belongs to the upper one, what faces up to the lower one

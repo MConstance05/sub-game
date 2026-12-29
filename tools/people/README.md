@@ -37,6 +37,7 @@ Build it in `gear.py` or `headgear.py` from the parts in `solid.py`, give it a p
 - Weights in the armpit need a hand's width of transition, or the cloth tears open when the arm goes forward.
 - Levels of detail: open every one with `lod=<n>` after a change. Only the farthest may be thinned without regard to the pictures (`remade` in `pack.mjs`): nearer it shows torn patches. A sewn-on patch sinks into cloth thinned too far, so the vest keeps a larger share.
 - Weights of lids found by distance alone leave the eye open: `lids.py` finds the rim with rays and measures along the skin.
+- A closed lid that looks like a pasted patch: the skin hidden above the open eye was bunched up (`lids.py` now spreads it evenly) and still took light as if it faced down (`lidShade` in `crewman.js`). Look at `set=blink:1` and `blink:.5` from 0, 40 and 90 degrees after every change there.
 - Short sides need three layers that overlap: tufts that get smaller, single hairs, painted stubble. One alone ends in a hard edge. `hairline.fade` drives all three.
 - Thigh pockets belong to the trousers: `paint cloth` after `gear`.
 - A deep inner edge (`rim`) gets jagged where it meets the cloth below unless its directions and weights are evened out (`even=`).
