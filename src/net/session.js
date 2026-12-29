@@ -4,6 +4,7 @@
 import { Peer } from 'peerjs';
 import { PROTOCOL } from '../sim/constants.js';
 import { Filler } from './slim.js';
+import { cut, Joiner } from './pieces.js';
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O, they read as numbers
 const PREFIX = 'sub-game-v1-';
@@ -41,6 +42,7 @@ export class Session {
   receive(m) {
     if (this.closed) return; // something still in flight when the room closed
     this.heard = performance.now();
+    if (m === undefined) return; // a piece of a message that is not whole yet
     if (m?.t === 'time') { this.latency = performance.now() - m.c; return; }
     if (m?.t === 'joined') this.token = m.token;
     this.on.message(m?.t === 's' ? this.filler.fill(m) : m);
@@ -106,7 +108,7 @@ export class Session {
     this.code = code.toUpperCase();
     this.name = name;
     this.token = token;
-    this.deliver = (m) => { if (this.link?.open) this.link.send(m); };
+    this.deliver = (m) => { if (this.link?.open) for (const part of cut(m)) this.link.send(part); };
     this.connect();
     this.watch = setInterval(() => {
       if (this.link?.open && performance.now() - this.heard > SILENCE_LIMIT) this.dropped(this.link);
@@ -121,7 +123,7 @@ export class Session {
       this.attemptFailed(peer, 'Could not reach the host. Their network or yours may be blocking direct connections. Try again, or have someone else host.');
     }, JOIN_TIMEOUT);
     peer.on('open', () => {
-      const link = peer.connect(PREFIX + this.code, { serialization: 'json', reliable: true });
+      const link = peer.connect(PREFIX + this.code, { serialization: 'json', reliable: true }), joiner = new Joiner();
       link.on('open', () => {
         clearTimeout(giveUp);
         this.link = link;
@@ -130,7 +132,7 @@ export class Session {
         this.on.status(null);
         link.send({ t: 'join', v: PROTOCOL, name: this.name, token: this.token });
       });
-      link.on('data', (m) => { if (this.link === link) this.receive(m); });
+      link.on('data', (m) => { if (this.link === link) this.receive(joiner.take(m)); });
       link.on('close', () => { if (this.link === link) this.dropped(link); });
     });
     peer.on('error', (err) => {

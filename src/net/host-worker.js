@@ -3,14 +3,15 @@
 // so the match keeps running if the host looks at another window.
 import { Room } from '../sim/room.js';
 import { PROTOCOL } from '../sim/constants.js';
+import { cut, Joiner } from './pieces.js';
 
 const SILENCE_LIMIT = 10_000;
 const conns = new Map();
 let room = null;
 
 class Conn {
-  constructor(cid) { this.cid = cid; this.open = true; this.busy = false; this.heard = performance.now(); }
-  send(m) { postMessage({ to: this.cid, m }); }
+  constructor(cid) { this.cid = cid; this.open = true; this.busy = false; this.heard = performance.now(); this.joiner = new Joiner(); }
+  send(m) { for (const part of this.cid === 'local' ? [m] : cut(m)) postMessage({ to: this.cid, m: part }); }
   close() { if (this.open) { this.open = false; conns.delete(this.cid); postMessage({ close: this.cid }); } }
 }
 
@@ -29,7 +30,7 @@ onmessage = ({ data: d }) => {
   let c = conns.get(d.from);
   if (!c) { c = new Conn(d.from); conns.set(d.from, c); }
   c.heard = performance.now();
-  const m = d.m;
+  const m = c.joiner.take(d.m);
   if (!m || typeof m !== 'object') return;
   if (m.t === 'time') c.send({ t: 'time', c: m.c });
   else if (c.player) room.handle(c.player, m);
