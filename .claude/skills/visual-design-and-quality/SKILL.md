@@ -60,7 +60,7 @@ Most rounds of correction came from something that could have been known at the 
 
 1. **Class**, nearest and usual viewing distance, and the performance budget (`performance-budget-and-regression` skill).
 2. **What can be reused**: the table in [modelling.md](references/modelling.md), people in [organic.md](references/organic.md). A new generator, material, rig or tool only when none of those fits.
-3. **Known traps** of this kind of thing: `lessons.md`, the guide that fits, and the README beside its source.
+3. **Known traps** of this kind of thing: `lessons.md`, the guide that fits, and the README beside its source, where there is one.
 4. **What is there now**, if anything: `look.mjs --model <id>`, or without `--model` for effects and surroundings. The old version stays available through `--before origin/main` ([viewer.md](references/viewer.md)). Note what is already good in it; that must survive.
 5. **References.** The owner's pictures are the main target for the whole job. Open each one and list what it shows: silhouette, proportions, construction, equipment and where it sits, materials, wear, movement. Say whether to match the design, the graphical quality, or both. For real subjects without enough pictures, look up photographs from several sides, rear and underside included; `benchmarks.md` may have them noted already. Never say you looked at a picture you could not open. Keep them outside the repository, in one folder per subject with their match files, and pass the place on.
 6. **Proportions and outline as numbers**, the working parts with their reasons, and what has to move or bend, how far.
