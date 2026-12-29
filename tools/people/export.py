@@ -1,6 +1,6 @@
 # export.py: all painted pieces as plain lists for pack.mjs, in the game's axes (right +x, up +y, forward -z). -> parts.json, parts.bin
 from common import *
-import eyes, mouth
+import eyes, mouth, refine
 PARTS = ['face', 'hands', 'arms', 'hair', 'hair_low', 'jersey', 'trousers', 'shirt', 'vest', 'helmet', 'goggles_up', 'goggles_down', 'belt', 'radio', 'boots', 'gloves', 'tool']
 TINT = dict(jersey=1, vest=2, helmet=3, hair=5, hair_low=5, brows=5, lashes=5); LIFT = .0225  # the soles, under the bare foot
 empty(); D = {}
@@ -10,7 +10,7 @@ D.update({n: o for n, o in take('headgear', 'lens_up', 'lens_down').items()}); r
 for s in ('_l', '_r'):
     at = rig.data.bones['eye' + s].head_local
     for n, o, b in (('eye' + s, eyes.eye('eye' + s, at, 1 if s == '_l' else -1), 'eye' + s), ('socket' + s, eyes.socket('socket' + s, at, 1 if s == '_l' else -1), 'head')): g = o.vertex_groups.new(name=b); g.add(range(len(o.data.vertices)), 1., 'REPLACE'); D[n] = o
-D['mouth'] = mouth.make(); bpy.context.view_layer.update(); game = lambda a: np.stack([-a[:, 0], a[:, 2], a[:, 1]], 1)
+D['mouth'] = mouth.make(); bpy.context.view_layer.update(); refine.lay(D.values(), rig); bpy.context.view_layer.update(); game = lambda a: np.stack([-a[:, 0], a[:, 2], a[:, 1]], 1)
 def piece(name, o, mat, part, tint):
     m = o.data; m.calc_loop_triangles(); n = len(m.loops); tri = np.empty(len(m.loop_triangles) * 3, int); m.loop_triangles.foreach_get('loops', tri); vi = np.empty(n, int); m.loops.foreach_get('vertex_index', vi); co = verts(o); co = game(co) + (0, LIFT, 0); nn = np.empty(n * 3); m.corner_normals.foreach_get('vector', nn); nn = game(nn.reshape(-1, 3)); uv = np.zeros(n * 2)
     if m.uv_layers: m.uv_layers[0].data.foreach_get('uv', uv)

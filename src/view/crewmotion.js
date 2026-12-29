@@ -1,7 +1,7 @@
 // How the detailed people move (crewman.js draws them): recorded and posed movements that flow into each other, and on top of them what every living person does: breathing,
 // blinking, eyes that jump ahead of the head, and staying upright on a deck that leans. No drawing and no three.js here, only numbers.
 // The figure looks along -z, its right is +x, its feet stand at y = 0. At rest every bone stands straight, so a turn of nothing is the model as it was made
-const TAU = Math.PI * 2, RAD = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (t) => t * t * (3 - 2 * t);
+const CROSS = 1, TAU = Math.PI * 2, RAD = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (t) => t * t * (3 - 2 * t);
 // ---- the skeleton and the movements, once for everybody. bones: [{ name, parent, at, axes }]; clips: { name: { n, fps, loop, v, on, q: Float32Array(n * bones * 4), hips, root } }
 export function createRigOf(bones, clips) {
   const N = bones.length, B = Object.fromEntries(bones.map((b, i) => [b.name, i])), rest = new Float32Array(N * 3), off = new Float32Array(N * 3), parent = new Int16Array(N); bones.forEach((b, i) => { parent[i] = b.parent; for (let c = 0; c < 3; c++) { rest[i * 3 + c] = b.at[c]; off[i * 3 + c] = b.at[c] - (b.parent < 0 ? 0 : bones[b.parent].at[c]); } });
@@ -23,7 +23,7 @@ export function createBody(rig, { seed = 0.37, name = 'idle' } = {}) {
   const { N, B, off, rest, parent } = rig, q = new Float32Array(N * 4), was = new Float32Array(N * 4), hips = [0, 1, 0], wasHips = [0, 1, 0], D = new Float64Array(N * 4), P = new Float64Array(N * 3); let clip = rig.clips[name], t = 0, prev = null, tPrev = 0, fade = 1, fadeFor = 0.3, life = seed * 97, nextBlink = 1 + seed * 3, blink = 0, rate = 1; const eye = [0, 0], head = [0, 0], dart = [0, 0]; let nextDart = 0;
   const axis = (n) => rig.bones[B[n]].axes, about = (n, a) => { const [x, y, z, w] = axis(n), s = Math.sin(a / 2); return [(1 - 2 * (y * y + z * z)) * s, 2 * (x * y + z * w) * s, 2 * (x * z - y * w) * s, Math.cos(a / 2)]; }; // a turn about the bone's own cross axis
   const eyes = ['l', 'r'].map((s) => ({ eye: B[`eye_${s}`] * 4, up: B[`lid_upper_${s}`] * 4, low: B[`lid_lower_${s}`] * 4, upN: `lid_upper_${s}`, lowN: `lid_lower_${s}` }));
-  const me = { rig, q, D, P, hips, travel: [0, 0, 0], gaze: null, blink: null, breath: 1, lean: null, jaw: 0, fist: null,
+  const me = { rig, q, D, P, hips, travel: [0, 0, 0], gaze: null, near: 2.5, blink: null, breath: 1, lean: null, jaw: 0, fist: null,
     get clip() { return clip.name; }, get time() { return t; }, get done() { return !clip.loop && t >= (clip.n - 1) / clip.fps; }, get length() { return clip.loop ? clip.n / clip.fps : (clip.n - 1) / clip.fps; }, get blending() { return fade < 1; },
     // Another movement, into which the present one flows. at: where in it to begin; it can be told to run faster
     play(next, { over = 0.3, at = 0, speed = 1 } = {}) { const c = rig.clips[next]; if (!c) throw new Error(`No movement called ${next}`); rate = speed; if (c === clip) return me;
@@ -49,7 +49,8 @@ export function createBody(rig, { seed = 0.37, name = 'idle' } = {}) {
       if (fine) {
         const b = Math.sin((life * TAU) / 4.3) * me.breath; pitchYaw(q, B.spine_02 * 4, 0, -b * 0.35 * RAD); pitchYaw(q, B.spine_03 * 4, 0, -b * 0.55 * RAD); pitchYaw(q, B.neck_01 * 4, 0, b * 0.7 * RAD); pitchYaw(q, B.clavicle_r * 4, 0, 0, -b * 0.8 * RAD); pitchYaw(q, B.clavicle_l * 4, 0, 0, b * 0.8 * RAD);
         const shut = me.blink ?? (blink ? (blink < 0.07 ? ease(blink / 0.07) : blink < 0.11 ? 1 : 1 - ease((blink - 0.11) / 0.15)) : 0), down = eye[1];
-        for (const e of eyes) { pitchYaw(q, e.eye, eye[0], eye[1]); post(q, e.up, ...about(e.upN, (-44 * shut - clamp(down, -0.3, 0.5) * 38 * (1 - shut)) * RAD)); post(q, e.low, ...about(e.lowN, (8 * shut - clamp(down, -0.3, 0.4) * 10 * (1 - shut)) * RAD)); }
+        const cross = Math.atan(0.0305 / Math.max(me.near, 0.3)); // both eyes on the same thing; awake but at ease, the upper lid rests on the iris, one a little lower than the other
+        for (const [i, e] of eyes.entries()) { pitchYaw(q, e.eye, eye[0] + (i ? -cross : cross) * CROSS, eye[1]); const idle = (i ? 4.6 : 3.6) * (1 - shut) * (1 + 0.25 * Math.sin(life * 0.37 + seed * 9)); post(q, e.up, ...about(e.upN, (-44 * shut - idle - clamp(down, -0.3, 0.5) * 38 * (1 - shut)) * RAD)); post(q, e.low, ...about(e.lowN, (8 * shut + 1.6 * (1 - shut) - clamp(down, -0.3, 0.4) * 10 * (1 - shut)) * RAD)); }
         if (me.jaw) post(q, B.jaw * 4, ...about('jaw', -me.jaw * RAD));
         if (me.fist) for (const s of ['l', 'r']) { const c = me.fist[s] ?? 0; if (c) for (const [f, a] of FIST) for (let k = 1; k < 4; k++) post(q, B[`${f}_0${k}_${s}`] * 4, ...about(`${f}_0${k}_${s}`, a[k - 1] * c * RAD)); }
       }

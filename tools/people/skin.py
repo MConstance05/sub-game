@@ -53,9 +53,9 @@ col = np.clip(col, 0, 1) ** 2.2; mean = np.clip(mean, 0, 1) ** 2.2
 import hairline; sc = np.maximum(hairline.scalp(p, .012, .012), smooth(-.045, -.020, y) * smooth(1.50, 1.54, z) * (1 - np.minimum(1, 1.4 * both((.098, -.02, 1.66), .036)))) * head; col = col * (1 - .85 * sc[:, None]) + mean * np.array((.94, .92, .90)) * (.85 * sc)[:, None]
 TONE = np.array((1.0, .90, .82)); col = col * TONE * .93  # a face that works outdoors
 n1 = f.fbm(p, 60, 4, 1); n2 = f.fbm(p, 260, 3, 5); n3 = f.fbm(p, 900, 2, 9)
-red = .55 * both((.040, -.135, 1.632), .024) + .40 * g3((0, -.172, 1.636), .018) + .5 * both((.098, -.02, 1.66), .034) + .28 * g3((0, -.148, 1.568), .018) + .25 * both((.030, -.150, 1.700), .025) + .35 * smooth(.02, .10, z - 1.46) * 0
+red = .30 * both((.046, -.128, 1.640), .027) + .27 * g3((0, -.172, 1.636), .020) + .5 * both((.098, -.02, 1.66), .034) + .28 * g3((0, -.148, 1.568), .018) + .25 * both((.030, -.150, 1.700), .025) + .35 * smooth(.02, .10, z - 1.46) * 0
 red = red + .35 * (1 - smooth(1.50, 1.58, z)) * head * smooth(-.02, -.09, y)
-red *= 1 + .8 * n1 + .6 * n2; red = np.clip(red, 0, 1.3)[:, None]; col = col * (1 - red * np.array((.015, .20, .19)))
+red *= 1 + 1.0 * n1 + .6 * n2; red = np.clip(red, 0, 1.3)[:, None]; col = col * (1 - red * np.array((.015, .20, .19)))
 tan_ = np.clip(.5 + .5 * smooth(1.60, 1.72, z) - .3 * both((.036, -.15, 1.66), .02), 0, 1) * head; col = col * (1 - .10 * tan_[:, None] * np.array((.5, .9, 1.4)))
 # hands
 def seg(a, b): a, b = np.array(a), np.array(b); d = b - a; t = np.clip(((p * (s_, 1, 1)) - a) @ d / (d @ d), 0, 1); return t, np.linalg.norm(p * (s_, 1, 1) - a - t[:, None] * d, axis=1)
@@ -112,14 +112,14 @@ for s_ in (1, -1):  # the hand: sinews over its back, the three lines of the pal
 hgt -= crease * .00036; col *= (1 - .10 * np.clip(crease, 0, 1))[:, None]; hgt *= 1 - inside_; hgt = hgt * (1 - nail) - .00001 * nail
 vein = hand * (n[:, 0] * np.sign(p[:, 0]) > .3) * (z > .80) * (z < .90); vn = np.exp(-(f.noise(p * (1, 1, .16), 85, 41) / .20) ** 2) * vein; hgt += .00026 * vn; col = col * (1 - .10 * vn[:, None] * np.array((1.2, .5, .2)))
 # colour of the fine relief, spots, beard, nails, lips
-col *= (1 + .050 * n1 + .045 * n2 + .05 * n3)[:, None]; col *= (1 - (.10 * pore * (.4 + nose) * head + .07 * net * np.where(head, .5, 1)))[:, None]
-fa, fb, fn = f.cells(p, 170, 14); fr = (fn > .72) * smooth(.23, .12, fa + .05 * n3) * np.where(head, both((.03, -.14, 1.64), .05), .35); col *= (1 - .20 * fr[:, None] * np.array((.7, 1, 1.2)))
+col *= (1 + .065 * n1 + .055 * n2 + .05 * n3)[:, None]; blot = f.fbm(p, 120, 3, 23); col *= 1 + (blot * head)[:, None] * np.array((.01, -.045, -.05)); col *= (1 - (.10 * pore * (.4 + nose) * head + .07 * net * np.where(head, .5, 1)))[:, None]
+fa, fb, fn = f.cells(p, 170, 14); fr = (fn > .80) * smooth(.23, .12, fa + .05 * n3) * np.where(head, both((.03, -.14, 1.64), .05), .35); col *= (1 - .13 * fr[:, None] * np.array((.7, 1, 1.2)))
 ma, _, mn = f.cells(p, 38, 15); mole = (mn > .90) * smooth(.045, .028, ma) * head * (1 - sc); col *= (1 - .55 * mole[:, None]); hgt += mole * .0002
 beard = hairline.beard(p) * head; ba, _, bn = f.cells(p, 1250, 51); dots = np.exp(-(ba / .27) ** 2) * (bn > .25); bd = beard * (.75 + .25 * n2); col = col * (1 - bd[:, None] * np.array((.27, .20, .12))) * (1 - .52 * (beard * dots)[:, None]); hgt += beard * dots * .00004
 col = col * (1 - nail[:, None]) + nail[:, None] * np.clip(mean * np.array((1.22, 1.06, 1.0)), 0, 1)
-lipc = np.array((.36, .150, .118)); col = col * (1 - .55 * lipm[:, None]) + lipc * (1 + .15 * n2)[:, None] * .55 * lipm[:, None]
+lipc = np.array((.335, .165, .128)); lk = lipm * (.62 + .2 * n1); col = col * (1 - lk[:, None]) + lipc * (1 + .15 * n2 - .10 * np.abs(f.noise(lw, 900, 21)))[:, None] * lk[:, None]
 brow = hairline.brow(p) * head; bk_ = np.clip(brow * (.70 + .25 * f.noise(p * (.5, 1, 1), 900, 97)), 0, .82)[:, None]; col = col * (1 - bk_) + np.array((.110, .062, .040)) * bk_
-lid = both((.0348, -.141, 1.6727), .0145); col = col * (1 - .10 * lid[:, None] * np.array((.6, 1, .85)))
+lid = both((.0348, -.141, 1.6727), .0145); col = col * (1 - .10 * lid[:, None] * np.array((.9, .95, .85)))
 ear = (np.where(M)[1] / S * 2 % 1 > .79) & (np.where(M)[0] > S / 2)
 # the hair's shadowed ground: dark at the root, thinner to the edge and down the sides
 fd = hairline.fade(p); hs = hairline.scalp(p, .004 + .010 * (1 - fd), -.001 - .004 * (1 - fd)) * head * ~hairline.on_ear(p, ear); strand = .5 + .5 * f.noise(np.stack([p[:, 0], p[:, 1] * .35, p[:, 2] * .35], 1), 1500, 81); thick = .92 + .04 * smooth(1.66, 1.75, z); sa, sb, _s = f.cells(p * (1, 1, .55), 1250, 83); dots = np.exp(-(sa / .34) ** 2); hk = np.clip(hs * ((thick * (.82 + .3 * strand)) * fd + (1 - fd) * ((.58 + .32 * fd ** .6) + (.62 - .4 * fd) * (dots - .3))), 0, .95)[:, None]; col = col * (1 - hk) + np.array((.030, .021, .015)) * hk

@@ -30,12 +30,12 @@ def dome(name, tab, off, keep, paint, nu=72, nv=40, vmax=2.5, seam=np.pi):  # a 
     return o
 ay = lambda p: np.abs(p[:, 0]); EAR = np.array((.088, -.020, 1.652))
 # --- the cap
-line = lambda p: np.interp(p[:, 1], [-.16, -.125, -.095, -.076, -.064, -.050, .030, .060, .10], [1.738, 1.734, 1.712, 1.668, 1.612, 1.596, 1.596, 1.602, 1.606])
-def puff(u, v): p = C + dirs(u, v) * .1; k = math.exp(-((p[1] - EAR[1]) / .035) ** 2 - ((p[2] - EAR[2]) / .04) ** 2) * (abs(p[0]) > .05); return .0045 + .019 * k
+line = lambda p: np.interp(p[:, 1], [-.16, -.125, -.097, -.083, -.072, -.056, .030, .060, .10], [1.7265, 1.7225, 1.703, 1.660, 1.612, 1.596, 1.596, 1.602, 1.606])
+def puff(u, v): p = C + dirs(u, v) * .1; k = math.exp(-((p[1] - EAR[1]) / .035) ** 2 - ((p[2] - EAR[2]) / .04) ** 2) * (abs(p[0]) > .05); near = float(smooth(.002, .026, p[2] - line(p[None])[0])) if p[1] < -.03 else 1.; return .0012 + .0033 * near + .019 * k * float(smooth(-.082, -.050, p[1]))  # its edge lies on the cheek like a gasket, so that the ear behind it is not seen
 cap = dome('cap', np.maximum(BARE, blur(BARE, 6)), puff, [lambda p: p[:, 2] - line(p)], 'liner', 84, 48); s.rim(cap, .003, steps=1); s.tag(cap, 'liner', 'head')
 # --- the shells
 arch = lambda p: np.hypot((p[:, 1] - EAR[1] - .002) / .050, (p[:, 2] - EAR[2] + .012) / .072) - 1
-front = dome('shell_front', HULL, .0125, [lambda p: -.010 - p[:, 1] - .10 * np.maximum(0, 1.77 - p[:, 2]) * 0, lambda p: p[:, 2] - np.interp(p[:, 1], [-.17, -.10, -.06, 0], [1.752, 1.744, 1.722, 1.715]), arch], 'shell', 84, 46, 1.9)
+front = dome('shell_front', HULL, .0125, [lambda p: -.010 - p[:, 1] - .10 * np.maximum(0, 1.77 - p[:, 2]) * 0, lambda p: p[:, 2] - np.interp(p[:, 1], [-.17, -.10, -.06, 0], [1.7385, 1.7315, 1.716, 1.712]), arch], 'shell', 84, 46, 1.9)
 back = dome('shell_back', HULL, .0125, [lambda p: p[:, 1] - .008, lambda p: p[:, 2] - np.interp(p[:, 1], [0, .05, .11], [1.690, 1.650, 1.642]), arch], 'shell', 84, 46, 2.3)
 for o in (front, back): s.rim(o, .0042, steps=2); s.tag(o, 'shell', 'head')
 shells = BVHTree.FromPolygons((sv := np.vstack([verts(front, False), verts(back, False)])).tolist(), [list(p.vertices) for p in front.data.polygons] + [[i + len(front.data.vertices) for i in p.vertices] for p in back.data.polygons])
@@ -46,7 +46,7 @@ def stick(name, u, v, w, h, turn=0, paint='reflective', t=.0006): n = normal(u, 
 stick('tape_f', 0, .62, .050, .058, 0); stick('tape_b1', math.pi - .42, .92, .036, .070); stick('tape_b2', math.pi + .42, .92, .036, .070); 
 for sd in (1, -1): stick('tape_s', sd * 1.02, .93, .040, .026, sd * 10); 
 for u, v in ((.30, .30), (-.30, .30), (.55, 1.10), (-.55, 1.10), (math.pi - .22, .38), (math.pi + .22, .38), (math.pi - .62, 1.36), (math.pi + .62, 1.36), (math.pi, 1.42)):
-    n = normal(u, v); c = on(u, v); T = np.cross(n, (.3, .2, 1.)); T /= np.linalg.norm(T); B = np.cross(n, T); a = np.arange(12) / 12 * 2 * np.pi; ring = lambda r, h: c + n * h + (np.cos(a)[:, None] * T + np.sin(a)[:, None] * B) * r; P.append(s.grid([ring(.0066, -.0005), ring(.0066, .0012), ring(.0056, .0022), ring(.0030, .0024)], True, (3,), 'stud', 'metal', 'head', sharp=45))
+    n = normal(u, v); c = on(u, v); T = np.cross(n, (.3, .2, 1.)); T /= np.linalg.norm(T); B = np.cross(n, T); a = np.arange(12) / 12 * 2 * np.pi; ring = lambda r, h: c + n * h + (np.cos(a)[:, None] * T + np.sin(a)[:, None] * B) * r; P.append(s.grid([ring(.0058, -.0005), ring(.0058, .0010), ring(.0050, .0018), ring(.0042, .0014), ring(.0030, .0018)], True, (4,), 'stud', 'darkmetal', 'head', sharp=45))
 # --- ear cups: oval bowls on black cushions
 def oval(c, X, Y, Z, rows, seg=36, p=2.5):  # rows: out, half width, half height, tilt
     a = np.arange(seg) / seg * 2 * np.pi; f = (np.abs(np.cos(a)) ** p + np.abs(np.sin(a)) ** p) ** (-1 / p); return [c + X * o + (np.cos(a) * f)[:, None] * Y * w + (np.sin(a) * f)[:, None] * Z * h for o, w, h in rows]
@@ -72,7 +72,7 @@ Q, N = [], []
 for t in np.linspace(0, 1, 41):
     q = chin(t); h = face_tree.find_nearest(Vector(q)); Q.append(np.array(h[0])); N.append(np.array(h[1]))
 for _ in range(14): Q[1:-1] = [(a + b * 2 + c) / 4 for a, b, c in zip(Q, Q[1:], Q[2:])]; N[1:-1] = [(a + b + c) / 3 for a, b, c in zip(N, N[1:], N[2:])]
-N = [n / np.linalg.norm(n) for n in N]; gap_ = [.0030 + .0045 * float(smooth(1.0, .45, abs(t - .5) * 2)) for t in np.linspace(0, 1, 41)]; Q = [q + n * g for q, n, g in zip(Q, N, gap_)]; cs = s.ribbon('chin', Q, N, .019, .0022, 'webbing', 'head'); cv_ = verts(cs, False); gp = np.array([(v - np.array(Q[i])) @ N[i] for v, i in zip(cv_, [int(np.argmin(((np.array(Q) - v) ** 2).sum(1))) for v in cv_])]); import cloth as cl_; put(cs, cl_.outside(cv_, face_tree, np.where(gp > .0010, .0050, .0028))); cl_.weigh(cs, sk, 5); P.append(cs); k = 34; T_ = Q[k + 1] - Q[k - 1]; P.append(s.box('snap', Q[k] + N[k] * .0025, T_, np.cross(N[k], T_), N[k], (.022, .021, .004), .0012, 'plastic', 'head')); P[-1].vertex_groups.clear(); cl_.weigh(P[-1], cs, 3)
+N = [n / np.linalg.norm(n) for n in N]; gap_ = [.0014 + .0006 * float(smooth(1.0, .45, abs(t - .5) * 2)) for t in np.linspace(0, 1, 41)]; Q = [q + n * g for q, n, g in zip(Q, N, gap_)]; cs = s.ribbon('chin', Q, N, .019, .0022, 'webbing', 'head'); cv_ = verts(cs, False); gp = np.array([(v - np.array(Q[i])) @ N[i] for v, i in zip(cv_, [int(np.argmin(((np.array(Q) - v) ** 2).sum(1))) for v in cv_])]); import cloth as cl_; put(cs, cl_.outside(cv_, face_tree, np.where(gp > .0010, .0032, .0010))); cl_.weigh(cs, sk, 5); P.append(cs); k = 34; T_ = Q[k + 1] - Q[k - 1]; P.append(s.box('snap', Q[k] + N[k] * .0025, T_, np.cross(N[k], T_), N[k], (.022, .021, .004), .0012, 'plastic', 'head')); P[-1].vertex_groups.clear(); cl_.weigh(P[-1], cs, 3)
 helmet = s.join('helmet', [front, back, cap] + P)
 # --- goggles, worn up on the helmet or down over the eyes
 def goggles(name, centre, on_, strap):  # centre(a): middle line of the frame at angle a from the front, radius: outward direction
@@ -106,9 +106,9 @@ def goggles(name, centre, on_, strap):  # centre(a): middle line of the frame at
     G.append(s.grid(list(f_), True, name='lip', paint='foam', bone='head', flip=True))
     for o, k_ in pr: rows.append([at(edge(t)[0] * (1 - (1 - k_) * .45), edge(t)[1] * k_, o) for t in ts])
     G.append(s.grid(rows, True, name='frame', paint='rubber', bone='head', flip=True)); G.append(s.grid(rows[:1] + [[at(edge(t)[0] * .93, edge(t)[1] * .80, .001) for t in ts], [at(edge(t)[0] * .93, edge(t)[1] * .84, .020) for t in ts]], True, name='inner', paint='rubber', bone='head'))
-    L = []
-    for q in (1.0, .86, .72, .56, .4, .22, .06): L.append([at(edge(t)[0] * .955 * q, edge(t)[1] * .885 * q, .0240 + .0025 * (1 - q * q)) for t in ts])
-    lens = s.grid(L, True, (6,), name='lens' + name[7:], paint='lens', bone='head', flip=True); lens.data.uv_layers[0].data.foreach_set('uv', [.5] * (2 * len(lens.data.loops)))
+    L, LU = [], []
+    for q in (1.0, .965, .86, .72, .56, .4, .22, .06): LU += [(q * .98, float(t) * .98 + .01) for t in ts]; L.append([at(edge(t)[0] * .955 * q, edge(t)[1] * .885 * q, .0240 + .0025 * (1 - q * q)) for t in ts])
+    LU += [(0., .5)] * 4; lens = s.grid(L, True, (7,), name='lens' + name[7:], paint='lens', bone='head'); lens.data.uv_layers[0].data.foreach_set('uv', [c_ for l_ in lens.data.loops for c_ in LU[l_.vertex_index]])  # its outer side looks away from the face; across: how near the edge, up: place along it
     for sd in (1, -1):
         k_ = -1 if sd > 0 else 0; q = at(sd * 1.0, 0, .012); al = np.cross(up[k_], n[k_]) * sd; al = al if al @ (q - c[18]) > 0 else -al; G.append(s.box('post', q + al * .001, up[k_], n[k_], al, (.031, .0085, .0085), .002, 'plastic', 'head'))
     S, M = strap(at); G.append(s.ribbon('strap', S, M, .024, .0014, 'elastic', 'head')); return s.join(name, G)
