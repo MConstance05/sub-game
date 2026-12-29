@@ -44,7 +44,7 @@ def bodyonly(o):  # the vest goes with the chest; an arm that is raised lifts it
     return o
 for o in (lo, hi, v0):
     cl.weigh(o, U['jersey'], 6); bodyonly(o); s.tag(o, 'vest'); o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons))
-    if o is not hi: s.rim(o, .080, steps=2)
+    if o is not hi: s.rim(o, .080, steps=2, even=14)
 def sew(name, x, y, z, w, h, n=None, turn=0, t=.003, paint='vest', puff=0, nu=8, nv=8, r=.006, tree=vt, src=None, drop=.0006):  # by a point near the surface
     c = Vector((x, y, z)); q = tree.find_nearest(c); p, m = np.array(q[0]), np.array(q[1]); m = np.array(n, float) if n is not None else m * (1 if m @ (p - (0, .02, z)) > 0 else -1); m[2] *= .4; m /= np.linalg.norm(m); up = np.array((0, 0, 1.)); up -= m * (up @ m); up /= np.linalg.norm(up); a = math.radians(turn); up = up * math.cos(a) + np.cross(m, up) * math.sin(a); o = s.patch(name, tree, p, m, up, w, h, t, nu, nv, r, puff, paint, drop=drop); cl.weigh(o, src or U['jersey'], 6); src or bodyonly(o); s.tag(o, paint); return o, p, m, up
 P = []
@@ -119,7 +119,7 @@ belt = s.join('belt', K)
 # trouser pockets, sewn on (they go with the trousers)
 tw_ = W['trousers']; tv_ = verts(tw_, False); keep_ = tv_.copy(); tv_ = cl.relax(tv_, edges(tw_), 10, .5, np.where(cl.border(tw_), 0, 1.)); tv_ = cl.outside(tv_, tree_of(W['trousers_hi']), np.full(len(tv_), .0008)); put(tw_, tv_); wt = tree_of(tw_); put(tw_, keep_); TP = []
 for sd in (1, -1):
-    for nm, z, w, h, t, pf in (('cargo', .640, .138, .165, .0050, .008), ('cargoflap', .728, .146, .056, .0135, .0010)): TP.append(sew(nm, sd * .24, .012, z, w, h, n=(sd, -.10, 0), t=t, puff=pf, paint='trousers', nu=10, nv=9 if h > .1 else 4, r=.006, tree=wt, src=W['trousers'], drop=.007 if nm == 'cargo' else .0015)[0])
+    for nm, z, w, h, t, pf in (('cargo', .640, .138, .165, .0050, .008), ('cargoflap', .728, .146, .056, .0135, .0010)): TP.append(sew(nm, sd * .24, .012, z, w, h, n=(sd, -.10, 0), t=t, puff=pf, paint='trousers', nu=10, nv=9 if h > .1 else 4, r=.006, tree=wt, src=W['trousers'], drop=.007 if nm == 'cargo' else .011)[0])
     TP.append(sew('hippocket', sd * .072, .14, .930, .115, .012, n=(sd * .25, 1, 0), t=.0016, paint='trousers', nu=8, nv=3, r=.002, tree=wt, src=W['trousers'])[0])
 pockets = s.join('trousers_pockets', TP)
 # ================= gloves: the hand itself a little larger, with a cuff

@@ -56,7 +56,7 @@ def ball(name, c, r, seg=12, paint='foam', bone=None, axis=None):
     a = np.linspace(.12, np.pi - .12, seg // 2 + 1); t = np.arange(seg) / seg * 2 * np.pi; r = np.broadcast_to(np.asarray(r, float), 3); P = [np.stack([np.sin(q) * np.cos(t), np.sin(q) * np.sin(t), np.full(seg, np.cos(q))], 1) * r for q in a]
     if axis is not None: z = np.asarray(axis, float); z /= np.linalg.norm(z); x = np.cross(z, (0, 0, 1.)) if abs(z[2]) < .9 else np.cross(z, (1., 0, 0)); x /= np.linalg.norm(x); M = np.stack([x, np.cross(z, x), z]); P = [p @ M for p in P]
     return grid([p + np.asarray(c) for p in P], True, True, name, paint, bone, flip=True)
-def rim(o, depth, inward=.35, steps=2, edge=None):  # turns the open edges inwards, as thickness
+def rim(o, depth, inward=.35, steps=2, edge=None, even=0):  # turns the open edges inwards, as thickness
     b = bmesh.new(); b.from_mesh(o.data); b.normal_update(); u = b.loops.layers.uv.active; D = b.verts.layers.deform.active
     E = [e for e in b.edges if e.is_boundary and (edge is None or edge(np.array([(e.verts[0].co + e.verts[1].co) / 2]))[0])]; N = {v: v.normal.copy() for e in E for v in e.verts}; out = {}
     for e in E:
@@ -66,13 +66,20 @@ def rim(o, depth, inward=.35, steps=2, edge=None):  # turns the open edges inwar
     for a, c, f in prevE:
         for l in f.loops:
             if l.vert in (a, c): luv[(l.vert, f)] = l[u].uv.copy()
+    near = {v: [v] for v in N}
+    for a, c, f in prevE: near[a].append(c); near[c].append(a)
+    N = {v: n.copy() for v, n in N.items()}; W_ = {v: dict(v[D].items()) for v in N} if D is not None else {}
+    for _ in range(even):  # a deep rim: its directions, and how it moves, change evenly along the edge
+        N = {v: sum((N[q] for q in near[v]), Vector()).normalized() for v in N}; out = {v: sum((out[q].normalized() for q in near[v]), Vector()) for v in N}
+        if D is not None: W_ = {v: {g: sum(W_[q].get(g, 0) for q in near[v]) / len(near[v]) for g in {g for q in near[v] for g in W_[q]}} for v in N}
     prof = [(1 - math.cos(math.pi / 2 * (k + 1) / steps), math.sin(math.pi / 2 * (k + 1) / steps)) for k in range(steps)] if steps > 1 else [(1, 1)]; w = depth * .28; lay = [(w * (1 - math.cos(math.pi / 2 * (k + 1) / steps)), w * .5 * math.sin(math.pi / 2 * (k + 1) / steps)) for k in range(steps)] + [(depth, w * .5 - depth * inward * .3)]; done = 0; last = (0, 0)
     for dn, do in lay:
         new = {}
         for v in N: q = b.verts.new(v.co - N[v] * dn + out[v].normalized() * do); new[v] = q; 
         if D is not None:
             for v in N:
-                for g, x in v[D].items(): new[v][D][g] = x
+                a_ = min(1, dn / depth * 1.5) if even else 0
+                for g in set(W_[v]) | set(v[D].keys()): new[v][D][g] = W_[v].get(g, 0) * a_ + (v[D][g] if g in v[D] else 0) * (1 - a_)
         s = math.hypot(dn - last[0], do - last[1]); done += s; last = (dn, do)
         for a, c, f in prevE:
             order = [l.vert for l in f.loops]; i, j = order.index(a), order.index(c); fw = (i + 1) % len(order) == j; p, q = (a, c) if fw else (c, a); nf = b.faces.new((cur[q], cur[p], new[p], new[q])); nf.smooth = True; ctr = sum((l[u].uv for l in f.loops), Vector((0, 0))) / len(f.loops)
