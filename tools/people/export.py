@@ -29,12 +29,16 @@ def steady(o, low, high, out, inner=.16, most=.35, share=.45):  # the collar goe
         for i, w in l: q.add([i], w, 'REPLACE')
     v[:, 0] += v[:, 0] / np.maximum(r, 1e-6) * out * k; v[:, 1] += (v[:, 1] + .02) / np.maximum(r, 1e-6) * out * k; M = np.linalg.inv(np.array(o.matrix_world)); put(o, v @ M[:3, :3].T + M[:3, 3])
 def underjaw(o):  # where the chin strap runs the skin goes with the head and the jaw, not with the neck: the strap stays on it
-    v = verts(o); a = np.linspace(-1, 1, 81); q = refine.warp(np.stack([.0735 * np.sign(a) * np.abs(a) ** .8, -.130 + .072 * np.abs(a) ** 1.8, 1.5450 + .066 * np.abs(a) ** 2.2], 1)); i = np.where((v[:, 2] > 1.46) & (v[:, 2] < 1.66) & (v[:, 1] < .01))[0]; d = np.sqrt(((v[i, None] - q[None]) ** 2).sum(-1)).min(1); up = v[i, 2] > 1.535 - .25 * np.clip(v[i, 1] + .10, -.05, .09) * 0; k = 1 - smooth(.010, .034, d); nk, hd = o.vertex_groups['neck_01'], o.vertex_groups['head']
-    for j, w in zip(i, k):
-        if w <= 0: continue
-        g = {q.group: q.weight for q in o.data.vertices[j].groups}; n = g.get(nk.index, 0)
-        if n: nk.add([int(j)], n * (1 - w), 'REPLACE'); hd.add([int(j)], g.get(hd.index, 0) + n * w, 'REPLACE')
-underjaw(D['skin']); steady(D['jersey'], 1.425, 1.462, .0030); steady(D['shirt'], 1.425, 1.462, .0026, .16, .8, .85)
+    v = verts(o); q = refine.warp(np.load(os.path.join(WORK, 'chin.npy'))); print('chin strap lies', np.sqrt(((verts(D['helmet'])[:, None] - q[None, ::4]) ** 2).sum(-1)).min(0).max().round(4), 'from its path'); i = np.where((v[:, 2] > 1.40) & (v[:, 2] < 1.70) & (np.abs(v[:, 0]) < .12))[0]; d = np.sqrt(((v[i, None] - q[None]) ** 2).sum(-1)).min(1); k = 1 - smooth(.016, .045, d); K = np.zeros(len(v)); K[i] = k; G = {q.index: q for q in o.vertex_groups}; nk, hd = o.vertex_groups['neck_01'], o.vertex_groups['head']; high = smooth(1.475, 1.505, v[:, 2]) * (np.abs(v[:, 0]) < .10)
+    for j in np.where((K > 0) | (high > 0))[0]:  # and nothing up there hangs on the collarbones
+        g = {G[q.group].name: q.weight for q in o.data.vertices[j].groups}; c = sum(w for n, w in g.items() if n.startswith('clavicle')); n = g.get('neck_01', 0) + c * high[j]; n, h = n * (1 - K[j]), g.get('head', 0) + n * K[j]; nk.add([int(j)], n, 'REPLACE'); hd.add([int(j)], h, 'REPLACE')
+        for m, w in g.items():
+            if m.startswith('clavicle'): o.vertex_groups[m].add([int(j)], w * (1 - high[j]), 'REPLACE')
+underjaw(D['skin'])
+steady(D['jersey'], 1.425, 1.462, .0038, .16, .6, .65); steady(D['shirt'], 1.425, 1.462, .0026, .16, .8, .85)
+from mathutils.bvhtree import BVHTree
+import cloth as cl
+sk_ = D['skin']; vs = verts(D['shirt']); up_ = (vs[:, 2] > 1.42) & (np.hypot(vs[:, 0], vs[:, 1] + .02) < .095); vs[up_] = cl.outside(vs[up_], BVHTree.FromPolygons(verts(sk_).tolist(), [list(p.vertices) for p in sk_.data.polygons]), np.full(up_.sum(), .0030)); M_ = np.linalg.inv(np.array(D['shirt'].matrix_world)); put(D['shirt'], vs @ M_[:3, :3].T + M_[:3, 3])
 OUT = []
 a, b = (np.array(rig.data.bones[n].head_local) for n in ('lowerarm_l', 'hand_l'))
 sk = piece('skin', D['skin'], 'skin', 0, 4); q = game(sk['P'][sk['I'].reshape(-1, 3)].mean(1) - (0, LIFT, 0)); q = np.stack([-sk['P'][:, 0], sk['P'][:, 2], sk['P'][:, 1] - LIFT], 1)[sk['I'].reshape(-1, 3)].mean(1); f = q * np.where(q[:, :1] < 0, (-1, 1, 1), 1); t = ((f - a) @ (b - a)) / ((b - a) @ (b - a)); which = np.where(f[:, 0] < .16, 0, np.where(t > .72, 1, 2))

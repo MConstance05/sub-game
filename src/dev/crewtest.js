@@ -16,7 +16,7 @@ const more = (n) => Array.from({ length: n }, (_, i) => [2 + (i % 8) * 1.3, 24 +
 export async function start(stage, count = ROSTER.length) {
   await crewman.loadCrewman(); await crewman.loadCrewmanClose(); const rig = crewman.crewmanRig(), up = new THREE.Vector3(), q = new THREE.Quaternion();
   // One of each shape in the scene while the graphics card gets everything ready
-  const first = crewman.createCrewmen(1); first.traverse((m) => { if (m.isInstancedMesh) { m.count = 1; m.visible = true; m.setMatrixAt(0, new THREE.Matrix4()); m.userData.w.setXY(0, 0, 1); } }); stage.scene.add(first); const cart = workpiece(); first.add(cart);
+  const first = crewman.createCrewmen(1); first.traverse((m) => { if (m.isInstancedMesh) { m.count = 1; m.visible = true; m.setMatrixAt(0, new THREE.Matrix4()); m.userData.w?.setXY(0, 0, 1); } }); stage.scene.add(first); const cart = workpiece(); first.add(cart);
   const wear = crewman.dressed(crewman.DRESSED[GREEN]), tool = crewman.dressed({ ...crewman.DRESSED[GREEN], wear: [...crewman.DRESSED[GREEN].wear, 'tool'] });
   const member = ([x, z, h, does], i) => {
     const place = { x, y: DECK, z, h, size: 0.97 + ((i * 37) % 7) / 100, wear: does === 'work' || does === 'kneel' ? tool : wear }, seed = (i * 0.618) % 1;
