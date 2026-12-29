@@ -72,7 +72,7 @@ Q, N = [], []
 for t in np.linspace(0, 1, 41):
     q = chin(t); h = face_tree.find_nearest(Vector(q)); Q.append(np.array(h[0])); N.append(np.array(h[1]))
 for _ in range(14): Q[1:-1] = [(a + b * 2 + c) / 4 for a, b, c in zip(Q, Q[1:], Q[2:])]; N[1:-1] = [(a + b + c) / 3 for a, b, c in zip(N, N[1:], N[2:])]
-N = [n / np.linalg.norm(n) for n in N]; Q = [q + n * .0016 for q, n in zip(Q, N)]; P.append(s.ribbon('chin', Q, N, .017, .0014, 'webbing', 'head')); k = 34; T_ = Q[k + 1] - Q[k - 1]; P.append(s.box('snap', Q[k] + N[k] * .0025, T_, np.cross(N[k], T_), N[k], (.022, .021, .004), .0012, 'plastic', 'head'))
+N = [n / np.linalg.norm(n) for n in N]; Q = [q + n * .0016 for q, n in zip(Q, N)]; cs = s.ribbon('chin', Q, N, .017, .0014, 'webbing', 'head'); cv_ = verts(cs, False); gp = np.array([(v - np.array(Q[i])) @ N[i] for v, i in zip(cv_, [int(np.argmin(((np.array(Q) - v) ** 2).sum(1))) for v in cv_])]); import cloth as cl_; put(cs, cl_.outside(cv_, face_tree, np.where(gp > .0006, .0030, .0012))); P.append(cs); k = 34; T_ = Q[k + 1] - Q[k - 1]; P.append(s.box('snap', Q[k] + N[k] * .0025, T_, np.cross(N[k], T_), N[k], (.022, .021, .004), .0012, 'plastic', 'head'))
 helmet = s.join('helmet', [front, back, cap] + P)
 # --- goggles, worn up on the helmet or down over the eyes
 def goggles(name, centre, radius, tilt, strap):  # centre(a): middle line of the frame at angle a from the front, radius: outward direction

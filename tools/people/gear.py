@@ -1,6 +1,6 @@
 # gear.py: flotation vest, belt, boots, gloves, radio and the lead to the headset. -> gear.blend
 from common import *
-import solid as s, cloth as cl, fields as fl, bmesh
+import re, solid as s, cloth as cl, fields as fl, bmesh
 from mathutils.bvhtree import BVHTree
 load('body'); body = bpy.data.objects['body']; rig = bpy.data.objects['skeleton']; B = {b.name: np.array(b.head_local) for b in rig.data.bones}; TL = {b.name: np.array(b.tail_local) for b in rig.data.bones}
 next(m for m in body.modifiers if m.type == 'MULTIRES').levels = 1; body.modifiers.remove(next(m for m in body.modifiers if m.type == 'ARMATURE')); body.parent = None
@@ -23,23 +23,32 @@ def quilt(o):  # panels: seams pull it in, the filling pushes it out
     edge = np.minimum(armhole(p) * .08, neck(p) * .07); edge = np.minimum(edge, z - 1.064); lines = np.minimum(lines, np.abs(edge - .010)); h = .0085 * (1 - np.exp(-(lines / .012) ** 1.3)); body_ = smooth(-.002, .012, edge); wr = fl.fbm(p * (1, 1, .55), 38, 3, 8) * .0016 * body_ + fl.noise(p * (.6, .6, 1.5), 90, 12) * .0011 * np.exp(-(lines / .012) ** 2); zip_ = np.exp(-(ax / .016) ** 4) * frontm; h = h * (1 - zip_) - .002 * zip_
     return p + n * (h + wr)[:, None]
 put(hi, quilt(hi)); hv = verts(hi, False); put(lo, hv[:len(lo.data.vertices)]); put(v0, hv[:len(v0.data.vertices)]); vt = tree_of(lo)
+sm = verts(lo, False); sm = cl.relax(sm, edges(lo), 14, .5, np.where(cl.border(lo), 0, 1.)); sm = cl.outside(sm, vt, np.full(len(sm), .0004)); ev = cl.finer(v0, 'even'); put(ev, sm); st_ = tree_of(ev); bpy.data.objects.remove(ev)  # tape and labels span the seams
+def bodyonly(o):  # the vest goes with the chest; an arm that is raised lifts its shoulder a little, no more
+    N_ = {g.index: g.name for g in o.vertex_groups}; get = {n: (o.vertex_groups.get(n) or o.vertex_groups.new(name=n)) for n in ('spine_02', 'spine_03', 'clavicle_l', 'clavicle_r')}
+    for v in o.data.vertices:
+        a = [(g.group, g.weight) for g in v.groups if re.match('(upperarm|lowerarm|hand)', N_.get(g.group, ''))]; w = sum(x for _, x in a)
+        if w: up_ = .35 * float(smooth(1.38, 1.44, v.co.z)); lo_ = float(smooth(1.30, 1.20, v.co.z)); get['clavicle_l' if v.co.x > 0 else 'clavicle_r'].add([v.index], w * up_, 'ADD'); get['spine_03'].add([v.index], w * (1 - up_) * (1 - lo_), 'ADD'); get['spine_02'].add([v.index], w * (1 - up_) * lo_, 'ADD')
+    for i, n in N_.items():
+        if re.match('(upperarm|lowerarm|hand)', n): o.vertex_groups.remove(o.vertex_groups[n])
+    return o
 for o in (lo, hi, v0):
-    cl.weigh(o, U['jersey'], 6); s.tag(o, 'vest'); o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons))
+    cl.weigh(o, U['jersey'], 6); bodyonly(o); s.tag(o, 'vest'); o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons))
     if o is not hi: s.rim(o, .022, steps=2)
 def sew(name, x, y, z, w, h, n=None, turn=0, t=.003, paint='vest', puff=0, nu=8, nv=8, r=.006, tree=vt, src=None):  # by a point near the surface
-    c = Vector((x, y, z)); q = tree.find_nearest(c); p, m = np.array(q[0]), np.array(q[1]); m = np.array(n, float) if n is not None else m * (1 if m @ (p - (0, .02, z)) > 0 else -1); m[2] *= .4; m /= np.linalg.norm(m); up = np.array((0, 0, 1.)); up -= m * (up @ m); up /= np.linalg.norm(up); a = math.radians(turn); up = up * math.cos(a) + np.cross(m, up) * math.sin(a); o = s.patch(name, tree, p, m, up, w, h, t, nu, nv, r, puff, paint); cl.weigh(o, src or U['jersey'], 6); s.tag(o, paint); return o, p, m, up
+    c = Vector((x, y, z)); q = tree.find_nearest(c); p, m = np.array(q[0]), np.array(q[1]); m = np.array(n, float) if n is not None else m * (1 if m @ (p - (0, .02, z)) > 0 else -1); m[2] *= .4; m /= np.linalg.norm(m); up = np.array((0, 0, 1.)); up -= m * (up @ m); up /= np.linalg.norm(up); a = math.radians(turn); up = up * math.cos(a) + np.cross(m, up) * math.sin(a); o = s.patch(name, tree, p, m, up, w, h, t, nu, nv, r, puff, paint); cl.weigh(o, src or U['jersey'], 6); src or bodyonly(o); s.tag(o, paint); return o, p, m, up
 P = []
 for sd in (1, -1):
-    P.append(sew('refl', sd * .098, -.16, 1.392, .052, .088, turn=sd * 14, t=.0019, paint='reflective', nu=8, nv=12, r=.002)[0])
-    P.append(sew('reflback', sd * .085, .16, 1.395, .055, .095, turn=-sd * 8, t=.0019, paint='reflective', nu=8, nv=12, r=.002)[0])
+    P.append(sew('refl', sd * .098, -.16, 1.392, .052, .088, turn=sd * 14, t=.0019, paint='reflective', nu=8, nv=12, r=.002, tree=st_)[0])
+    P.append(sew('reflback', sd * .085, .16, 1.395, .055, .095, turn=-sd * 8, t=.0019, paint='reflective', nu=8, nv=12, r=.002, tree=st_)[0])
     o, p, m, up = sew('pocket', sd * .078, -.18, 1.170, .092, .100, t=.0065, puff=.007, nu=9, nv=9, r=.008); P.append(o); P.append(sew('flap', sd * .078, -.18, 1.216, .098, .040, t=.0165, puff=.001, nu=9, nv=4, r=.009)[0]); q, k_ = sew('snap', sd * .078, -.2, 1.206, .010, .010, t=.0200, paint='metal', nu=4, nv=4, r=.0048)[0], 0; P.append(q)
-P.append(sew('stencil', .0, .18, 1.300, .150, .060, t=.0016, paint='label', nu=16, nv=8, r=.003)[0]); P.append(sew('nametape', .086, -.18, 1.300, .074, .022, t=.0016, paint='label', nu=6, nv=3, r=.002)[0])
+P.append(sew('stencil', .0, .18, 1.300, .150, .060, t=.0016, paint='label', nu=16, nv=8, r=.003, tree=st_)[0]); P.append(sew('nametape', .086, -.18, 1.300, .074, .022, t=.0016, paint='label', nu=6, nv=3, r=.002, tree=st_)[0])
 # zip down the front, with its pull
 zs = np.linspace(1.402, 1.080, 60); Q, N = [], []
 for z in zs: h = vt.ray_cast(Vector((.0004, -.6, z)), Vector((0, 1, 0))); h = h if h[0] and h[0].y < 0 else vt.find_nearest(Vector((0, -.2, z))); Q.append(np.array(h[0]) * (0, 1, 0) + (0, 0, z)); N.append(np.array((0, -1., .0)))
 Q = np.array(Q); 
 for _ in range(6): Q[1:-1] = (Q[:-2] + 2 * Q[1:-1] + Q[2:]) / 4
-z_ = s.ribbon('zip', Q + (0, -.0022, 0), N, .026, .0022, 'zip'); cl.weigh(z_, U['jersey'], 6); s.tag(z_, 'zip'); P.append(z_)
+z_ = s.ribbon('zip', Q + (0, -.0022, 0), N, .026, .0022, 'zip'); cl.weigh(z_, U['jersey'], 6); bodyonly(z_); s.tag(z_, 'zip'); P.append(z_)
 g = Q[5] + (0, -.0042, 0); P.append(s.box('slider', g, (1, 0, 0), (0, 0, 1), (0, -1, 0), (.009, .013, .0045), .0015, 'metal', 'spine_03')); P.append(s.box('pull', g + (0, -.003, -.020), (1, 0, 0), (0, 0, 1), (0, -1, 0), (.006, .030, .0022), .001, 'webbing', 'spine_03'))
 # inflation handle: a red bead on a short cord, low on the left
 h_ = vt.ray_cast(Vector((.128, -.6, 1.115)), Vector((0, 1, 0)))[0]; h_ = np.array(h_); P.append(s.tube('cord', s.curve([h_ + (0, .002, .035), h_ + (.002, -.006, .022), h_ + (.001, -.006, .006)], 10), .0013, 6, 'webbing', 'spine_01')); P.append(s.ball('bead', h_ + (.001, -.0075, -.004), (.0062, .0062, .0095), 12, 'red', 'spine_01'))
@@ -58,6 +67,17 @@ fine = np.interp(np.linspace(0, d[-1], 620), d, np.arange(150)); at = lambda a, 
 keep = np.r_[0:len(H):6]; mk = np.interp(fine, np.arange(150), co_) > .02; keep = np.array(sorted(set(keep) | set(np.where(mk)[0][::1]))); lead_ = s.tube('lead', H[keep], .0014, 5, 'rubber'); lv = verts(lead_, False); lead_.vertex_groups.clear(); a = lead_.vertex_groups.new(name='head'); b = lead_.vertex_groups.new(name='spine_03'); hw = smooth(1.50, 1.595, lv[:, 2]) * (np.arange(len(lv)) < len(lv) * .4)
 for i, q in enumerate(hw): a.add([i], float(q), 'REPLACE'); b.add([i], float(1 - q), 'REPLACE')
 radio = s.join('radio', R + [lead_])
+# ================= an open spanner, held in the right fist
+hr, dx_ = B['hand_r'], B['middle_01_r'] - B['hand_r']; dx_ /= np.linalg.norm(dx_); tr_ = B['index_01_r'] - B['pinky_01_r']; tr_ -= dx_ * (tr_ @ dx_); tr_ /= np.linalg.norm(tr_); pn = np.cross(dx_, tr_); pn *= np.sign(pn @ (B['middle_03_r'] - B['middle_01_r'] - dx_ * ((B['middle_03_r'] - B['middle_01_r']) @ dx_)) + 1e-9); mc = (B['index_01_r'] + B['pinky_01_r']) / 2 + pn * .024 + dx_ * .006
+def spanner():
+    hd = np.array((.125, 0)); a_ = np.radians(np.linspace(35, 325, 26) + 15); jaw = np.radians(15); u_ = np.array((math.cos(jaw), math.sin(jaw))); w_ = np.array((-u_[1], u_[0])); o_ = [hd + .0195 * np.array((math.cos(q), math.sin(q))) for q in a_]; o_ += [hd + u_ * .021 - w_ * .0078, hd - u_ * .003 - w_ * .0078, hd - u_ * .0075, hd - u_ * .003 + w_ * .0078, hd + u_ * .021 + w_ * .0078]
+    keep_ = [q for q in o_ if not (q[0] < .110 and abs(q[1]) < .0075)]; k0 = next(i for i, q in enumerate(o_) if q[0] < .110 and abs(q[1]) < .0075); out_ = o_[:k0]; rest_ = [q for q in o_[k0:] if not (q[0] < .110 and abs(q[1]) < .0075)]; t_ = np.radians(np.linspace(90, 270, 14)); shank = [np.array((x, .0062)) for x in np.linspace(.104, -.085, 12)] + [np.array((-.094, 0)) + .0125 * np.array((math.cos(q), math.sin(q))) for q in np.radians(np.linspace(35, 325, 18))] + [np.array((x, -.0062)) for x in np.linspace(-.085, .104, 12)]
+    L_ = np.array(out_ + shank + rest_); b_ = bmesh.new(); vs_ = [b_.verts.new((x, y, -.0032)) for x, y in L_]; f_ = b_.faces.new(vs_); r_ = bmesh.ops.extrude_face_region(b_, geom=[f_]); bmesh.ops.translate(b_, verts=[g for g in r_['geom'] if isinstance(g, bmesh.types.BMVert)], vec=(0, 0, .0064)); bmesh.ops.recalc_face_normals(b_, faces=b_.faces); bmesh.ops.triangulate(b_, faces=[f for f in b_.faces if len(f.verts) > 4]); m_ = bpy.data.meshes.new('tool'); u = b_.loops.layers.uv.new('UVMap')
+    for f in b_.faces:
+        k_ = abs(f.normal.z) > .5
+        for l in f.loops: c_ = l.vert.co; l[u].uv = (c_.x, c_.y + (.05 if c_.z > 0 else 0)) if k_ else (c_.x + c_.y * .6, c_.z + (.10 if f.normal.y > 0 else .12))
+    b_.to_mesh(m_); b_.free(); o = link(bpy.data.objects.new('tool', m_)); v_ = verts(o, False); put(o, mc + v_[:, :1] * tr_ + v_[:, 1:2] * dx_ + v_[:, 2:] * pn); s.tag(o, 'metal', 'hand_r'); s.crisp(o, 40); return o
+tool = spanner()
 # ================= belt
 tt = tree_of(W['trousers_band']); mid = np.array((0, .012, 0.)); K = []; seg = 72; an = np.arange(seg) / seg * 2 * np.pi; bandv = verts(W['trousers_band'], False); zb = bandv[:, 2].min() + .0185
 def round_(z, off):
@@ -155,7 +175,7 @@ for o, sd in BO:  # by height and length: shin, foot, toes
         g = o.vertex_groups.new(name=nme + S)
         for i in np.where(w > .003)[0]: g.add([int(i)], float(w[i]), 'REPLACE')
 boots = s.join('boots', [o for o, _ in BO])
-KEEP = ('vest', 'vest_hi', 'vest_0', 'belt', 'radio', 'boots', 'gloves', 'gloves_hi', 'gloves_0', 'trousers_pockets', 'skeleton')
+KEEP = ('vest', 'vest_hi', 'vest_0', 'belt', 'radio', 'boots', 'gloves', 'gloves_hi', 'gloves_0', 'trousers_pockets', 'tool', 'skeleton')
 for q in list(bpy.data.objects):
     if q.name not in KEEP: bpy.data.objects.remove(q)
 for q in bpy.data.objects:

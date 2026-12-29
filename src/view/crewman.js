@@ -13,10 +13,10 @@ const PICTURES = import.meta.glob('../assets/people/*.webp', { query: '?url', im
 
 const LEVELS = [3, 10, 35], DYES = 5, FIRST = 64 * 3, LINES = Math.ceil((FIRST + DYES) / BOOKWIDE), MOST = 40; // metres through a lens of 50 degrees; lines of the picture for each person
 // What can be worn. face is always there
-export const WEAR = ['hands', 'arms', 'hair', 'hair_low', 'jersey', 'trousers', 'shirt', 'vest', 'helmet', 'goggles_up', 'goggles_down', 'belt', 'radio', 'boots', 'gloves'];
+export const WEAR = ['hands', 'arms', 'hair', 'hair_low', 'jersey', 'trousers', 'shirt', 'vest', 'helmet', 'goggles_up', 'goggles_down', 'belt', 'radio', 'boots', 'gloves', 'tool'];
 export const DRESSED = { // who wears what. More of these make more people
-  'flight deck, green': { wear: ['hair_low', 'jersey', 'trousers', 'vest', 'helmet', 'goggles_up', 'belt', 'radio', 'boots', 'gloves'], jersey: 0x2f7f45, vest: 0x2c6b3e, helmet: 0x1f7a3c },
-  'uniform only': { wear: ['hands', 'hair', 'hair_low', 'jersey', 'trousers', 'belt', 'boots'], jersey: 0x2f7f45 },
+  'flight deck, green': { wear: ['hair_low', 'jersey', 'trousers', 'vest', 'helmet', 'goggles_up', 'belt', 'radio', 'boots', 'gloves'], jersey: 0x2b5f3c, vest: 0x2a5238, helmet: 0x1f6a38 },
+  'uniform only': { wear: ['hands', 'hair', 'hair_low', 'jersey', 'trousers', 'belt', 'boots'], jersey: 0x2b5f3c },
   'shirt and trousers': { wear: ['hands', 'arms', 'hair', 'hair_low', 'shirt', 'trousers', 'boots'] },
 };
 const dye = (hex, k = 2) => { const c = new THREE.Color(hex); return [c.r * k, c.g * k, c.b * k]; }; // cloth is painted in middle grey, so a colour counts twice
@@ -62,9 +62,9 @@ const RELIEF = /* glsl */ `vec4 relief = texture2D( normalMap, vNormalMapUv ); v
 const WEAVE = /* glsl */ `
   // The threads themselves, too fine for the pictures: knitted, twilled, webbed or grained. They fade out before they would flicker
   vec3 weave(float kind, vec2 uv) { vec2 p = uv * 1750.0; float w = max(length(dFdx(p)), length(dFdy(p))); vec3 o = vec3(0.0); // x y: slope, z: light and shade; p in millimetres
-    if (kind > 0.1 && kind < 0.3) { p *= 0.72; float f = smoothstep(0.55, 0.16, w * 0.72), a = p.x * 6.2832, b = p.y * 6.2832 + abs(fract(p.x) - 0.5) * 7.0; o = vec3(cos(a) * 0.34 + 0.12 * cos(b), 0.24 * cos(b), 0.10 * (sin(b) * 0.5 + cos(a))) * f; }
-    else if (kind < 0.5 && kind >= 0.3) { p *= 1.1; float f = smoothstep(0.6, 0.18, w * 1.1), a = (p.x + p.y * 1.7) * 6.2832; o = vec3(0.20 * cos(a), 0.32 * cos(a), 0.10 * sin(a)) * f; }
-    else if (kind < 0.7 && kind >= 0.5) { p *= 0.55; float f = smoothstep(0.6, 0.2, w * 0.55), a = p.x * 6.2832, b = p.y * 6.2832; o = vec3(0.35 * cos(a) * step(0.0, sin(b)), 0.35 * cos(b) * step(sin(b), 0.0), 0.10 * sin(a) * sin(b)) * f; }
+    if (kind > 0.1 && kind < 0.3) { p *= 0.72; float f = smoothstep(0.38, 0.13, w * 0.72), a = p.x * 6.2832, b = p.y * 6.2832 + abs(fract(p.x) - 0.5) * 7.0; o = vec3(cos(a) * 0.34 + 0.12 * cos(b), 0.24 * cos(b), 0.10 * (sin(b) * 0.5 + cos(a))) * f; }
+    else if (kind < 0.5 && kind >= 0.3) { p *= 1.1; float f = smoothstep(0.22, 0.09, w * 1.1), a = (p.x + p.y * 1.7) * 6.2832; o = vec3(0.20 * cos(a), 0.32 * cos(a), 0.10 * sin(a)) * f; }
+    else if (kind < 0.7 && kind >= 0.5) { p *= 0.55; float f = smoothstep(0.38, 0.14, w * 0.55), a = p.x * 6.2832, b = p.y * 6.2832; o = vec3(0.35 * cos(a) * step(0.0, sin(b)), 0.35 * cos(b) * step(sin(b), 0.0), 0.10 * sin(a) * sin(b)) * f; }
     return o; }`;
 function materials(maps) {
   const std = (g, o = {}) => { const { color, normal, arm } = maps[g]; return new THREE.MeshStandardMaterial({ map: color, normalMap: normal, roughnessMap: arm, aoMap: arm, roughness: 1, ...o }); };
