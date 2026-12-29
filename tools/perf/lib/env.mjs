@@ -9,7 +9,7 @@ import { card } from './chrome.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 export const git = (root, ...a) => { const r = spawnSync('git', a, { cwd: root, encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : null; };
-export function version(root) { return { commit: git(root, 'rev-parse', '--short=12', 'HEAD'), branch: git(root, 'rev-parse', '--abbrev-ref', 'HEAD'), subject: git(root, 'log', '-1', '--format=%s'), changed: (git(root, 'status', '--porcelain', '--', 'src', 'index.html', 'package-lock.json', 'vite.config.js') ?? '') !== '' }; }
+export function version(root) { const commit = git(root, 'rev-parse', '--short=12', 'HEAD'), state = git(root, 'status', '--porcelain', '--', 'src', 'index.html', 'package-lock.json', 'vite.config.js'); return { commit: commit ?? 'unknown', branch: git(root, 'rev-parse', '--abbrev-ref', 'HEAD'), subject: git(root, 'log', '-1', '--format=%s'), changed: state !== '' }; } // git cannot say: then it counts as changed
 
 // hardware: a real graphics card. software: drawn by the processor, times mean nothing. virtual: a card shared with other computers, times mean little
 export function classOf(renderer) {
@@ -27,7 +27,7 @@ export const askPage = `(() => { const g = game.stage.renderer.getContext(), e =
 
 // The computer and the settings, in a word for a file name. Two results with the same word can be compared
 const slug = (s) => s.toLowerCase().replace(/\(.*?\)|nvidia|geforce|amd|intel|angle|google|direct3d.*|vs_.*|\bcpu\b|@.*|\d+-core processor|processor/g, ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-export function placeOf(env) { const g = env.machine.card?.name ?? env.page?.renderer?.match(/ANGLE \([^,]+, ([^,(]+)/)?.[1] ?? env.page?.renderer ?? 'none', p = env.page; return [slug(env.machine.cpu), slug(g), p ? p.screen.join('x') : '', p?.quality ?? ''].filter(Boolean).join('_'); }
+export function placeOf(env) { const g = env.machine.card?.name ?? env.page?.renderer?.match(/ANGLE \([^,]+, ([^,(]+)/)?.[1] ?? env.page?.renderer ?? 'none', p = env.page; return [slug(env.machine.cpu), slug(g), p ? p.drawn.join('x') : '', p?.quality ?? ''].filter(Boolean).join('_'); }
 // Why these two must not be compared by their times. An empty list: they may
 export function apart(a, b) {
   const l = [], differ = (name, x, y) => { if (x !== undefined && y !== undefined && String(x) !== String(y)) l.push(`${name}: ${x} and ${y}`); };

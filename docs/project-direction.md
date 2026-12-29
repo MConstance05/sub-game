@@ -1,0 +1,71 @@
+# Project direction
+
+What the owner has decided about the future of the game, as of 29 December 2026. The reasons and measurements behind it are in the [technical assessment](technical-assessment.md). That report recommends. This page decides.
+
+Three kinds of statements are kept apart here:
+
+- **Agreed:** follow it. Only the owner changes it.
+- **Approved trial:** may be tried in a branch of its own once the owner commissions it. A trial decides nothing.
+- **Idea for later:** not to be built now. Just don't make it needlessly impossible.
+
+## Agreed
+
+### Technology
+
+1. JavaScript, three.js and WebGL 2 stay for the foreseeable future.
+2. The game's own rules and architecture stay where they serve their purpose.
+3. One shared codebase for the browser and any later desktop version.
+4. The browser version is supported throughout, and stays after a desktop release where that is practical.
+5. No move to another engine, and no full move to WebGPU, at this stage.
+6. The developers' model viewer and the visual design and quality process stay.
+7. The architecture stays open for better rendering, dedicated servers, larger matches and first person. That is a reason to avoid dead ends, not to build ahead.
+
+### Release
+
+8. A commercial release on Steam is a real long-term goal. It isn't near: the game is to be largely complete, polished, thoroughly tested and optimised first.
+
+### Multiplayer and hosting
+
+9. For now multiplayer is for friends and private groups.
+10. Nothing paid is bought, subscribed to or deployed at this stage. Reasonable monthly costs are possible later. Before that, the owner gets an assessment of the options: monthly cost in Australian dollars, how far each one scales, upkeep, and when it becomes necessary.
+
+### Speed and quality
+
+11. The development computer is far stronger than what many players have. Don't optimise for it alone. Graphics settings should scale: a reasonable range of gaming computers runs well, and strong ones look clearly better.
+12. Judge changes by all of these where they matter, not by average frames alone:
+    - average frames a second, slowest 1% and 0.1%, evenness of frame times
+    - processor and graphics card time, draw calls, geometry, texture and card memory
+    - first loading, building of graphics programs, download size
+    - network traffic and the cost of the rules
+    - long sessions, and the most demanding fights
+13. No permanent limits are set without representative measurements. Weaker computers haven't been measured yet.
+
+### Crew people
+
+14. The new detailed crew member is still being refined and isn't approved for wide use.
+15. Before it spreads to other vessels, it gets budgets for speed and files, based on measurements.
+
+### How work is done
+
+16. The items of the assessment's roadmap aren't started by themselves. The owner commissions each one.
+
+## Approved trials
+
+| Trial | State |
+| --- | --- |
+| Desktop version with Electron, to learn about compatibility | Approved. In a branch of its own, commissioned separately |
+| One submarine control room on a moving vessel, in first person | Intended before any decision about first person. Not commissioned yet |
+
+## Ideas for later
+
+- Public matches, private rooms, larger matches, dedicated servers.
+- First person: controlling single crew members, walking through submarines, working at physical stations, several players in one submarine, using equipment and weapons, boarding ships, missions.
+- Better rendering, such as a picture pipeline, and WebGPU as a measured trial.
+
+## Keeping this page true
+
+When the owner decides something that lasts, change it here in the same pull request or a small one of its own, with the date. Details of a single feature don't belong here.
+
+| Date | Change |
+| --- | --- |
+| 29 December 2026 | First version |

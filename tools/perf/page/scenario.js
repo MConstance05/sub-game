@@ -15,12 +15,13 @@ async function copies() {
     pick('subs', s.c?.find((q) => q.l === 2)); pick('destroyers', s.tr?.find((q) => q.w && !q.ht?.length)); pick('cargo', s.tr?.find((q) => q.k && !q.w && !q.ht?.length)); if (t > 6.5) pick('burning', s.tr?.find((q) => q.w && (q.ht?.length || q.fs?.length)));
     pick('jets', s.ac?.find((q) => q.ak === 2)); pick('helicopters', s.ac?.find((q) => q.ak === 1)); pick('planes', s.ac?.find((q) => !q.ak)); pick('missiles', s.ml?.find((q) => q.f === 3 && !q.hy)); pick('torpedoes', s.tp?.[0]); pick('whales', s.tr?.find((q) => !q.k));
   });
-  look('carrier1', 1, (s) => pick('carriers', s.tr?.find((q) => q.cl))); kinds.torpedoes ??= { i: 1, o: 0, x: 0, y: -40, z: 0, h: 0, p: 0, hm: 0 }; kinds.missiles ??= { i: 1, o: 0, f: 3, x: 0, y: 40, z: 0, h: 0, p: 0 }; kinds.whales ??= null;
+  look('carrier1', 1, (s) => pick('carriers', s.tr?.find((q) => q.cl))); kinds.torpedoes ??= { i: 1, o: 0, x: 0, y: -40, z: 0, h: 0, p: 0, hm: 0 }; kinds.missiles ??= { i: 1, o: 0, f: 3, x: 0, y: 40, z: 0, h: 0, p: 0 }; kinds.whales ??= { i: 1, k: 0, x: 0, y: -20, z: 0, h: 0, p: 0, v: 2.6 }; for (const k of Object.keys(LIST)) if (!kinds[k]) throw new Error(`Nothing of the kind ${k} was found to copy`); // or a scene would lack it without a word
+ 
   return (window.__kinds = kinds);
 }
 const LIST = { subs: 'c', destroyers: 'tr', cargo: 'tr', burning: 'tr', carriers: 'tr', whales: 'tr', jets: 'ac', helicopters: 'ac', planes: 'ac', missiles: 'ml', torpedoes: 'tp' };
 const GAP = { carriers: 420, destroyers: 190, cargo: 190, burning: 190, subs: 190 }, NEAR = { carriers: 420, destroyers: 200, cargo: 200, burning: 200, subs: 160 };
-const kinds = S.put || S.still ? await copies() : null;
+const kinds = S.put || S.still ? await copies() : null; for (const [k] of S.put ?? []) if (!LIST[k]) throw new Error(`Nothing called ${k} can be put into a scene`);
 
 // ---- the scene
 if (opts.told && !/told/.test(String(bench.takeOver))) throw new Error('This version of the game cannot play a match that was worked out beforehand');
@@ -52,7 +53,7 @@ if (S.camera) stage.moveCamera = (dt, t) => { // from, to: places in the ship's 
 };
 
 // ---- up to the moment it is about, without drawing, then a second or more of drawing that isn't counted
-const draw = stage.render, warm = S.warm ?? 1, from = S.from ?? 0, to = S.to ?? from + 12;
+const draw = stage.render, warm = S.warm ?? 1, lead = S.from === undefined && !S.menu ? warm : 0, from = (S.from ?? 0) + lead, to = S.to === undefined ? from + 12 : S.to + (S.fight || S.match || !(S.still || S.put) ? 0 : lead); // a scene that has no beginning of its own still gets its warm-up
 stage.render = () => {}; while (b.time < from - warm) b.next(undefined, 33.3); stage.render = draw;
 const guide = S.menu === 'guide' ? S.models ?? ['sub', 'carrier', 'destroyer', 'jet'] : null, switches = []; let shown = -1;
 const page = (i) => { const a = real(); game.guide.open(guide[i]); switches.push([guide[i], real() - a]); }; // as a click on it does
@@ -74,7 +75,7 @@ P.resetPeak(); let uploads = 0;
 
 if (opts.how === 'count') {
   const samples = opts.samples ?? 8, gap = (to - from) / samples;
-  for (let i = 0; i < samples; i++) { stage.render = () => {}; const until = from + gap * (i + 0.5); while (b.time < until - 0.2) b.next(undefined, 33.3); stage.render = draw; if (guide) page(i % guide.length); b.next(undefined, 33.3); b.next(undefined, 33.3); R.info.reset(); const p = P.book.passes; b.next(undefined, 33.3); if (opts.pictures && i === samples >> 1) pictures.push(R.domElement.toDataURL('image/jpeg', 0.8)); counts.push({ t: b.time, calls: R.info.render.calls, tris: R.info.render.triangles, points: R.info.render.points, binds: P.book.passes - p, ...census() }); }
+  for (let i = 0; i < samples; i++) { stage.render = () => {}; const until = from + gap * (i + 0.5); while (b.time < until - 0.2) { const look = opts.count && b.time > from - 1; for (let n = 0; n < 7 && b.time < until - 0.2; n++) b.next(undefined, 33.3); if (look && b.time < until - 0.2) { stage.render = draw; b.next(undefined, 33.3); stage.render = () => {}; } } stage.render = draw; /* four pictures a second between the counted ones, so that whatever comes and goes is met: it may need a new program */ if (guide) page(i % guide.length); b.next(undefined, 33.3); b.next(undefined, 33.3); R.info.reset(); const p = P.book.passes; b.next(undefined, 33.3); if (opts.pictures && i === samples >> 1) pictures.push(R.domElement.toDataURL('image/jpeg', 0.8)); counts.push({ t: b.time, calls: R.info.render.calls, tris: R.info.render.triangles, points: R.info.render.points, binds: P.book.passes - p, ...census() }); }
 } else if (opts.how === 'passes') {
   // Each picture the renderer makes, timed by itself. The card is asked after every frame, so this is slower than play
   const inner = R.render; let list = [], nth = 0;

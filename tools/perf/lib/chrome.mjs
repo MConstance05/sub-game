@@ -20,8 +20,9 @@ export function findChrome() {
   if (!exe) throw new Error('No Chrome found. Install Google Chrome, or set CHROME to the path of one.');
   return exe;
 }
+const hasCard = () => { try { return fs.readdirSync('/dev/dri').some((f) => f.startsWith('render')); } catch { return false; } };
 // No graphics card at all: the browser has to draw on the processor, and says so
-const noCard = () => process.platform === 'linux' && !fs.existsSync('/dev/dri');
+export const noCard = () => process.platform === 'linux' && !hasCard();
 
 // Hands out a built game the way GitHub Pages does: files may be kept for ten minutes. `gzip: true` also packs text the way Pages does
 export async function serve(dir, { cache = 600 } = {}) {

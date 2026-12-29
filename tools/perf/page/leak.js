@@ -3,7 +3,7 @@ const { stage } = game, R = stage.renderer, P = __perf, real = performance.now.b
 const fight = async (o, seconds, step = 50) => { const b = bench.takeOver(game, o), draw = stage.render; stage.render = () => {}; for (let n = 0; b.time < seconds; n++) { b.next(undefined, step); if (n % 40 === 0) { stage.render = draw; b.next(undefined, 17); stage.render = () => {}; await sleep(0); } } stage.render = draw; b.next(undefined, 17); b.stop(); };
 const CYCLES = {
   match: () => fight({ show: 'hyper' }, 12), weapons: () => fight({ show: null }, 34), carrier: () => fight({ show: 'carrierfight' }, 45), blasts: () => fight({ show: 'torpedoes' }, 20),
-  maps: async (i) => { await fight({ show: 'hyper', map: ['small', 'medium', 'large'][i % 3] }, 3); },
+  maps: async () => { for (const map of ['small', 'medium', 'large']) await fight({ show: 'hyper', map }, 3); },
   guide: async () => { for (const id of ['sub', 'carrier', 'destroyer', 'cargo', 'jet', 'heli', 'plane', 'orbital', 'slbm', 'torpedo', 'mine', 'whale']) { game.guide.open(id); for (let i = 0; i < 6; i++) { game.frame(performance.now() + i * 50); await sleep(0); } } game.guide.close(); },
 };
 const tidy = async () => { for (let i = 0; i < 3; i++) { gc(); await sleep(60); } }, count = (o) => { let n = 0; o.traverse(() => n++); return n; };

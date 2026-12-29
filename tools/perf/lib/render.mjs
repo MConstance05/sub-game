@@ -35,7 +35,7 @@ export function digestLive(id, runs) {
   put('stutters', 'a minute', 'measured', (r) => S[runs.indexOf(r)].stuttersPerMinute); put('cpu.mean', 'ms', 'measured', (r) => mean(r.frames.work)); put('cpu.p99', 'ms', 'measured', (r) => quantile(r.frames.work, 0.99));
   put('gpu.mean', 'ms', 'measured', (r) => (gpu[runs.indexOf(r)].length ? mean(gpu[runs.indexOf(r)]) : null)); put('gpu.p99', 'ms', 'measured', (r) => (gpu[runs.indexOf(r)].length ? quantile(gpu[runs.indexOf(r)], 0.99) : null));
   put('live.draws.mean', 'calls', 'counted', (r) => mean(r.frames.calls)); put('live.draws.most', 'calls', 'counted', (r) => Math.max(...r.frames.calls)); put('live.triangles.mean', 'triangles', 'counted', (r) => mean(r.frames.tris)); put('live.upload', 'MB/s', 'counted', (r) => r.uploadBytes / MB / S[runs.indexOf(r)].seconds);
-  put('programs.new', 'programs', 'counted', (r) => r.after.programs - r.before.programs); put('live.memory.card', 'MB', 'estimated', (r) => r.after.card.peak / MB); put('memory.heap', 'MB', 'measured', (r) => quantile(r.frames.heap, 1) / MB); put('setup', 'ms', 'measured', (r) => r.setup);
+  const fresh = runs.map((r) => r.after.programs - r.before.programs); M[`${id}/live.programs.new`] = metric(Math.max(...fresh), 'programs', 'counted'); // the first run is the one that shows it: afterwards they are there put('live.memory.card', 'MB', 'estimated', (r) => r.after.card.peak / MB); put('memory.heap', 'MB', 'measured', (r) => quantile(r.frames.heap, 1) / MB); put('setup', 'ms', 'measured', (r) => r.setup);
   const gaps = runs.map((r) => r.switches?.map(([, ms]) => ms) ?? []); put('switch.worst', 'ms', 'measured', (r) => (gaps[runs.indexOf(r)].length ? Math.max(...gaps[runs.indexOf(r)]) : null));
   const mid = runs[S.map((s, i) => [s.mean, i]).sort((a, b) => a[0] - b[0])[runs.length >> 1][1]], m = frameStats(mid.frames.ms), g = mid.frames.gpu.filter((v) => v !== null); // the run in the middle stands for all of them in the pictures of the report
   const lost = mid.frames.heap.filter((v, i, q) => i && q[i - 1] - v > MB), detail = { over: m.over, frames: m.frames, seconds: m.seconds, stutterMs: m.stutterMs, bound: boundBy({ work: mean(mid.frames.work), gpu: g.length ? mean(g) : null, frame: m.mean }), collections: lost.length, census: mid.counts.at(-1), switches: mid.switches, longTasks: mid.longTasks.length, series: series(mid.frames) }; return { metrics: M, detail };
@@ -58,7 +58,7 @@ export async function render(list, { dist = 'dist', root = ROOT, w = 1920, h = 1
   const g = await openGame({ dist, w, h, dpr, count: how === 'count' && !pictures, query: people ? '?perf' : '' }), env = { page: { ...g.seen, quality }, class: g.class }, metrics = {}, detail = {}, failed = [];
   try {
     const m = await g.page.ev('({ programs: game.stage.renderer.info.programs.length, geometries: game.stage.renderer.info.memory.geometries, textures: game.stage.renderer.info.memory.textures, card: __perf.memory(), largest: __perf.largest("tex", 16), targets: __perf.largest("target", 12) })');
-    metrics['loaded/programs'] = metric(m.programs, 'programs', 'counted'); metrics['loaded/geometries'] = metric(m.geometries, 'shapes', 'counted'); metrics['loaded/textures'] = metric(m.textures, 'textures', 'counted'); for (const k of ['textures', 'targets', 'depth', 'buffers', 'renderbuffers', 'total']) metrics[`loaded/memory.${k}`] = metric(m.card[k] / MB, 'MB', 'estimated'); detail.loaded = m;
+    if (how === 'count') { metrics['loaded/programs'] = metric(m.programs, 'programs', 'counted'); metrics['loaded/geometries'] = metric(m.geometries, 'shapes', 'counted'); metrics['loaded/textures'] = metric(m.textures, 'textures', 'counted'); for (const k of ['textures', 'targets', 'depth', 'buffers', 'renderbuffers', 'total']) metrics[`loaded/memory.${k}`] = metric(m.card[k] / MB, 'MB', 'estimated'); detail.loaded = m; }
     const told = new Map(); for (const s of list) {
       try {
         if (s.match && !told.has(s.match)) { const file = path.join(path.resolve(dist), `perf-${s.match}-${process.pid}.json`); fs.writeFileSync(file, JSON.stringify(await play(root, s.match))); told.set(s.match, file); }
@@ -67,7 +67,7 @@ export async function render(list, { dist = 'dist', root = ROOT, w = 1920, h = 1
         const r = how === 'live' ? digestLive(s.id, runs) : how === 'count' ? digestCount(s.id, runs[0]) : { metrics: {}, detail: { passes: runs[0].passes, timer: runs[0].timer } }; Object.assign(metrics, r.metrics); detail[s.id] = { title: s.title, kind: s.kind, ...r.detail }; onDone(s, r);
       } catch (e) { if (s.optional && /has no people of the kind/.test(e.message)) continue; failed.push({ id: s.id, why: e.message.split('\n')[0] }); onDone(s, null, e); }
     } for (const f of told.values()) fs.rmSync(f, { force: true });
-    const end = await g.page.ev('game.stage.renderer.info.programs.length'); metrics['played/programs'] = metric(end, 'programs', 'counted');
+    const end = await g.page.ev('game.stage.renderer.info.programs.length'); if (how === 'count') metrics['played/programs'] = metric(end, 'programs', 'counted');
     return { env, metrics, detail, failed, problems: g.page.problems };
   } finally { await g.close(); }
 }

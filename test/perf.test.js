@@ -5,14 +5,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { frameStats, quantile, median, spread, slope, boundBy } from '../tools/perf/lib/stats.mjs';
-import { compare, ruleFor, special } from '../tools/perf/lib/compare.mjs';
+import { checkAllowances, compare, ruleFor, special } from '../tools/perf/lib/compare.mjs';
 import { approve, approved, sealed, DIR } from '../tools/perf/lib/baseline.mjs';
 import { apart, classOf, digest } from '../tools/perf/lib/env.mjs';
 import { auditAssets, pictureSize } from '../tools/perf/lib/assets.mjs';
 import { growing } from '../tools/perf/lib/leak.mjs';
 import { markdown, html } from '../tools/perf/lib/report.mjs';
 import { choose, SCENARIOS, WORK } from '../tools/perf/scenarios.mjs';
-import { merge, metric } from '../tools/perf/lib/render.mjs';
+import { digestLive, merge, metric } from '../tools/perf/lib/render.mjs';
 
 const budgets = JSON.parse(fs.readFileSync('tools/perf/budgets.json', 'utf8')), exceptions = JSON.parse(fs.readFileSync('tools/perf/exceptions.json', 'utf8'));
 const machine = { cpu: 'Some processor', platform: 'linux', node: 'v22.1.0', os: 'x' }, page = { renderer: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti Direct3D11)', drawn: [3440, 1440], screen: [3440, 1440], quality: 'high', browser: 'Chrome/1' };
@@ -46,7 +46,9 @@ test('times of different computers, or without a graphics card, are never compar
   assert.equal(classOf('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)))'), 'software'); assert.equal(classOf(page.renderer), 'hardware'); assert.equal(classOf(null), 'none'); assert.ok(apart({ machine, page, class: 'hardware' }, { machine, page: { ...page, drawn: [1, 1] }, class: 'hardware' }).length);
 });
 test('hard limits and frame rates to reach', () => {
-  assert.equal(level(against({ 'net/usual/piece.largest': counted(16400, 'bytes') }, { 'net/usual/piece.largest': counted(16400, 'bytes') }), 'net/usual/piece.largest'), 'critical'); assert.equal(level(against({ 'leak/match/programs': counted(1, 'programs a round') }, {}), 'leak/match/programs'), 'critical');
+  assert.equal(level(against({ 'net/usual/piece.largest': counted(16400, 'bytes') }, { 'net/usual/piece.largest': counted(12000, 'bytes') }), 'net/usual/piece.largest'), 'critical');
+  const old = against({ 'net/usual/piece.largest': counted(16400, 'bytes') }, { 'net/usual/piece.largest': counted(16400, 'bytes') }); assert.equal(level(old, 'net/usual/piece.largest'), 'warning'); assert.equal(old.blocking.length, 0); // seen, but it is not this change that did it
+  assert.equal(level(against({ 'leak/match/programs': counted(1, 'programs a round') }, {}), 'leak/match/programs'), 'critical');
   assert.equal(level(against({ 'sea/fps.mean': timed([90, 91, 90], 'fps') }, { 'sea/fps.mean': timed([90, 91, 90], 'fps') }), 'sea/fps.mean'), 'warning'); assert.equal(level(against({ 'sea/fps.mean': timed([110, 111, 110], 'fps') }, { 'sea/fps.mean': timed([110, 111, 110], 'fps') }), 'sea/fps.mean'), 'same');
 });
 test('something new is said once and weighed by its kind', () => {
@@ -61,15 +63,29 @@ test('an allowance holds up to its number, until its day, and for nothing else',
 test('what was there before is seen, but not blamed on this change', () => {
   const now = { 'sea/draws.mean': counted(1400) }, v = compare(result(now), [{ name: 'main', kind: 'main', result: result(now) }, { name: 'approved', kind: 'approved', result: result({ 'sea/draws.mean': counted(1000) }) }], budgets); assert.equal(level(v, 'sea/draws.mean'), 'warning'); assert.equal(v.blocking.length, 0);
 });
+test('a comparison that is missing is said, and never looks like a good result', () => {
+  const r = result({ 'sea/draws.mean': counted(9000) }), v = compare(r, [{ name: 'main', kind: 'main', result: result({}, { failed: [{ id: 'sea', why: 'It broke' }] }) }], budgets); assert.equal(v.missing.length, 1); assert.match(markdown(r, v), /not everything could be compared/); assert.match(markdown(r, v), /It broke/);
+});
+test('the run before can advise, not block', () => {
+  const now = { 'sea/draws.mean': counted(1400) }, v = compare(result(now), [{ name: 'main', kind: 'main', result: result(now) }, { name: 'before', kind: 'previous', result: result({ 'sea/draws.mean': counted(1000) }) }], budgets); assert.equal(level(v, 'sea/draws.mean'), 'info'); assert.equal(v.status, 'good');
+});
+test('an allowance with a mistake in it is refused', () => {
+  assert.equal(checkAllowances(exceptions), exceptions); const [e] = exceptions; for (const bad of [{ upTo: undefined, upto: 5 }, { until: undefined }, { until: 'soon' }, { reason: '' }, { metric: 'asset/jet.glb/*' }]) assert.throws(() => checkAllowances([{ ...e, ...bad }]), /Allowance 1/);
+  const now = { 'sea/draws.mean': counted(1400) }, was = { 'sea/draws.mean': counted(1000) }, a = { metric: 'sea/draws.mean', upTo: 1450, reason: 'x' }; assert.equal(level(against(now, was, { exceptions: [{ ...a, until: '2026-01-01' }, { ...a, until: '2027-01-01' }] }), 'sea/draws.mean'), 'info'); // the renewal counts, not the one that has ended
+});
+test('a graphics program that only the first run needed is not lost among the others', () => {
+  const run = (n) => ({ frames: Object.fromEntries(['ms', 't', 'work', 'gpu', 'calls', 'tris', 'heap'].map((k) => [k, Array(50).fill(10)])), before: { programs: 100, card: { peak: 1 } }, after: { programs: 100 + n, card: { peak: 1 } }, counts: [{}], longTasks: [], uploadBytes: 0, setup: 1 }); assert.equal(digestLive('sea', [run(5), run(0), run(0)]).metrics['sea/live.programs.new'].v, 5); assert.equal(level(against({ 'sea/live.programs.new': counted(5, 'programs') }, {}), 'sea/live.programs.new'), 'critical');
+});
 test('numbers that depend on their surroundings are only held against the same ones', () => {
-  assert.equal(level(against({ 'sea/memory.card': metric(1500, 'MB', 'estimated') }, { 'sea/memory.card': metric(900, 'MB', 'estimated') }, { was: { set: 'other' } }), 'sea/memory.card'), 'same'); assert.equal(level(against({ 'sim/usual-1/work': counted(9000) }, { 'sim/usual-1/work': counted(5000) }, { was: { env: { machine: { ...machine, node: 'v24.0.0' }, page, class: 'hardware' } } }), 'sim/usual-1/work'), 'same');
+  assert.equal(level(against({ 'sea/memory.card': metric(1500, 'MB', 'estimated') }, { 'sea/memory.card': metric(900, 'MB', 'estimated') }, { was: { set: 'other' } }), 'sea/memory.card'), 'same'); assert.equal(level(against({ 'loaded/memory.total': metric(1500, 'MB', 'estimated') }, { 'loaded/memory.total': metric(900, 'MB', 'estimated') }, { now: { counted: [3440, 1440] }, was: { counted: [1920, 1080] } }), 'loaded/memory.total'), 'same'); assert.equal(level(against({ 'sim/usual-1/work': counted(9000) }, { 'sim/usual-1/work': counted(5000) }, { was: { env: { machine: { ...machine, node: 'v24.0.0' }, page, class: 'hardware' } } }), 'sim/usual-1/work'), 'same');
 });
 test('what a check no longer measures is said', () => { assert.deepEqual(against({}, { 'sea/draws.mean': counted(5) }).gone, ['sea/draws.mean']); });
 
 test('the approved state only changes with a reason, and never by hand', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'perf-test-')); try {
     const r = result({ 'sea/draws.mean': counted(1000), 'sea/fps.mean': timed([90, 91, 92], 'fps') }); assert.throws(() => approve(r, '', { dir }), /Say why/); assert.throws(() => approve({ ...r, failed: [{ id: 'x', why: 'y' }] }, 'a good long reason', { dir }), /failed/); approve(r, 'The first approved state', { dir }); assert.equal(fs.readdirSync(dir).length, 2); assert.equal(approved(r, dir).length, 2);
-    const [done] = approve(result({ 'sea/draws.mean': counted(1100), 'land/draws.mean': counted(7) }), 'The new harbour was approved', { dir }); assert.deepEqual(done.changed, [['sea/draws.mean', 1000, 1100]]); const f = path.join(dir, 'counts.json'), b = JSON.parse(fs.readFileSync(f)); assert.equal(b.history.length, 1); assert.ok(sealed(b));
+    const [done] = approve(result({ 'sea/draws.mean': counted(1100), 'land/draws.mean': counted(7) }), 'The new harbour was approved', { dir }); assert.deepEqual(done.changed, [['sea/draws.mean', 1000, 1100]]); const f = path.join(dir, 'counts.json'), b = JSON.parse(fs.readFileSync(f)); assert.equal(b.history.length, 1); assert.ok(sealed(b)); assert.ok(!sealed({ ...b, approved: { ...b.approved, reason: 'Another one' } }));
+    approve(result({ 'sim/x/work': counted(5) }, { env: { machine: { ...machine, node: 'v24.0.0' }, page, class: 'hardware' }, set: 'other' }), 'Only the simulation this time', { dir }); const c = JSON.parse(fs.readFileSync(f)), of = (k) => c.conditions[c.metrics[k].c]; assert.equal(of('sea/draws.mean').node, 'v22'); assert.equal(of('sea/draws.mean').set, 's'); assert.equal(of('sim/x/work').node, 'v24'); // each number keeps the conditions it was found under
     fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('1100', '1900')); assert.throws(() => approved(r, dir), /by hand/); assert.throws(() => approve(r, 'Another good reason', { dir }), /by hand/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   if (fs.existsSync(DIR)) for (const f of fs.readdirSync(DIR).filter((n) => n.endsWith('.json'))) assert.ok(sealed(JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'))), `${f} was changed by hand: npm run perf -- baseline --reason "..."`);
@@ -87,7 +103,7 @@ test('files are weighed as they are, and the same one twice is noticed', () => {
 test('every scene has a name of its own, and every number a budget', () => {
   assert.equal(new Set(SCENARIOS.map((s) => s.id)).size, SCENARIOS.length); for (const s of SCENARIOS) { assert.ok(s.title && ['usual', 'heavy', 'stress'].includes(s.kind) && s.when.length, s.id); assert.ok(s.when.every((w) => WORK.includes(w)), s.id); } for (const w of WORK) assert.ok(choose({ work: w }).length, w);
   assert.throws(() => choose({ only: 'nothing' })); assert.ok(choose({ quick: true }).every((s) => !s.dev && s.kind !== 'stress'));
-  for (const k of ['sea/draws.mean', 'sea/fps.low1', 'loaded/programs', 'sim/usual-1/tick', 'net/usual/kbit.host', 'asset/x/y.glb/card', 'copy/jets/each.draws', 'look/jet/0/triangles', 'leak/match/heap', 'startup/cold.menu', 'build/first.sent']) assert.ok(ruleFor(budgets, k) && !ruleFor(budgets, k).skip, k);
+  for (const k of ['sea/draws.mean', 'sea/fps.low1', 'loaded/programs', 'sim/usual-1/tick', 'net/usual/kbit.host', 'asset/x/y.glb/card', 'copy/jets/each.draws', 'look/jet/0/triangles', 'leak/match/heap', 'asset/x.glb/draws', 'startup/cold.menu', 'build/first.sent']) assert.ok(ruleFor(budgets, k) && !ruleFor(budgets, k).skip, k);
 });
 test('the reports can be written, and names in them do no harm', () => {
   const r = result({ 'sea/draws.mean': counted(1400), 'sea/fps.mean': timed([80, 81, 82], 'fps') }, { detail: { sea: { title: '<b>The sea</b>', kind: 'usual', bound: 'processor' } }, suite: 'test' }); r.version = { commit: 'abc', branch: '<script>', changed: false }; const v = compare(r, [{ name: 'main', kind: 'main', result: result({ 'sea/draws.mean': counted(1000) }) }], budgets), page = html(r, v, budgets); assert.ok(!page.includes('<script>') && !page.includes('<b>The sea')); assert.match(markdown(r, v), /Critical/);
