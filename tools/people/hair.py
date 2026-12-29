@@ -94,7 +94,7 @@ for i in pick:
 line_ = A_ * dens * (hairline.scalp(cen, .003, .006) * (1 - hairline.scalp(cen, .003, -.010)) + 1e-6); n = 0
 for i in rng.choice(len(A_), 16000, p=line_ / line_.sum()):
     v = co[F[i]]; p = rng.dirichlet(np.ones(len(v))) @ v; inn = hairline.scalp(p[None], .0025, .0005)[0]; deep = hairline.scalp(p[None], .003, -.007)[0]
-    if inn * (1 - deep) * min(1, 1.6 * hairline.fade(p[None])[0]) < rng.random() * .9 or n > 3200: continue
+    if inn * (1 - deep) * min(1, 1.6 * hairline.fade(p[None])[0]) < rng.random() * .9 or n > 2200: continue
     n += 1; N = smoothn(p); D = flow(p, N); D = unit(D + np.cross(N, D) * rng.normal(0, .35)); top = smooth(1.735, 1.772, p[2]); L = length(p) * rng.uniform(.45, .9) * (.4 + .6 * hairline.fade(p[None])[0]); lift = .34 + .12 * top; P = []; X = unit(np.cross(D, N))
     for t in (0, .5, 1): q = p + D * L * t; c, m = near(q); P.append(c + N * (L * lift * (t * 1.35 - .55 * t * t) - .0002))
     wd = rng.uniform(.00011, .00018); low = p[2] < np.interp(p[1], [-.125, -.095, -.076, -.064, -.050, .030, .060, .10], [1.722, 1.702, 1.664, 1.618, 1.610, 1.610, 1.614, 1.618]); (U if low else T).strip(P, [X] * 3, [wd, wd * .9, 0], *FLAT, .02, .98, {'head': 1}, [unit(N + D * .15)] * 3)

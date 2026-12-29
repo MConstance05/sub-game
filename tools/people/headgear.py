@@ -114,11 +114,11 @@ def goggles(name, centre, on_, strap):  # centre(a): middle line of the frame at
     for o, k_ in pr: rows.append([at(edge(t)[0] * (1 - (1 - k_) * .45), edge(t)[1] * k_, o) for t in ts])
     G.append(s.grid(rows, True, name='frame', paint='rubber', bone='head', flip=True)); G.append(s.grid(rows[:1] + [[at(edge(t)[0] * .93, edge(t)[1] * .80, .001) for t in ts], [at(edge(t)[0] * .93, edge(t)[1] * .84, .020) for t in ts]], True, name='inner', paint='rubber', bone='head'))
     L, LU = [], []
-    for q in (1.0, .965, .86, .72, .56, .4, .22, .06): LU += [(q * .98, float(t) * .98 + .01) for t in ts]; L.append([at(edge(t)[0] * .955 * q, edge(t)[1] * .885 * q, .0240 + .0025 * (1 - q * q)) for t in ts])
-    LU += [(0., .5)] * 4; lens = s.grid(L, True, (7,), name='lens' + name[7:], paint='lens', bone='head'); lens.data.uv_layers[0].data.foreach_set('uv', [c_ for l_ in lens.data.loops for c_ in LU[l_.vertex_index]])  # its outer side looks away from the face; across: how near the edge, up: place along it
+    for q in (1.0, .965, .80, .56, .30, .08): LU += [(q * .98, float(t) * .98 + .01) for t in ts]; L.append([at(edge(t)[0] * .955 * q, edge(t)[1] * .885 * q, .0240 + .0025 * (1 - q * q)) for t in ts])
+    LU += [(0., .5)] * 4; lens = s.grid(L, True, (5,), name='lens' + name[7:], paint='lens', bone='head'); lens.data.uv_layers[0].data.foreach_set('uv', [c_ for l_ in lens.data.loops for c_ in LU[l_.vertex_index]])  # its outer side looks away from the face; across: how near the edge, up: place along it
     def sheet(a, h): i = (np.clip(a, -1, 1) + 1) / 2 * 36; j = int(np.clip(i, 0, 35)); return curve(c, j, i - j) + curve(up, j, i - j) * h * .0365 + curve(n, j, i - j) * .0025 * (1 - a * a) * (1 - h * h)
     nl = []  # which way the lens faces, from its own smooth sheet and not from the pieces it is drawn with
-    for q in (1.0, .965, .86, .72, .56, .4, .22, .06, 0):
+    for q in (1.0, .965, .80, .56, .30, .08, 0):
         for t in (ts if q else (0.,)): a_, h_ = edge(t)[0] * .955 * q, edge(t)[1] * .885 * q; v_ = np.cross(sheet(a_ + .02, h_) - sheet(a_ - .02, h_), sheet(a_, h_ + .02) - sheet(a_, h_ - .02)); v_ /= np.linalg.norm(v_); nl.append(v_ if v_ @ n[18] > 0 else -v_)
     lens.data.normals_split_custom_set_from_vertices(nl)
     for sd in (1, -1):

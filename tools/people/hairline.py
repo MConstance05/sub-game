@@ -2,7 +2,7 @@
 import numpy as np
 from common import smooth
 def _l(a, x, y): return np.interp(a, x, y)
-SIDE = ([-.115, -.095, -.080, -.070, -.062, -.052, -.040, -.030, -.012, .002, .010, .018, .030, .050, .070, .1], [1.76, 1.752, 1.738, 1.715, 1.685, 1.640, 1.640, 1.674, 1.678, 1.640, 1.604, 1.590, 1.582, 1.572, 1.568, 1.568])
+SIDE = ([-.115, -.095, -.080, -.074, -.067, -.058, -.040, -.030, -.012, .002, .010, .018, .030, .050, .070, .1], [1.76, 1.752, 1.738, 1.715, 1.682, 1.650, 1.674, 1.670, 1.669, 1.634, 1.600, 1.588, 1.582, 1.572, 1.568, 1.568])
 LINE = np.array(SIDE).T
 def above(p):  # how far above the line a place is, and how much it belongs to the sides and the nape
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
@@ -13,7 +13,7 @@ def above(p):  # how far above the line a place is, and how much it belongs to t
     for a, b in zip(LINE, LINE[1:]): e = b - a; t = np.clip(((y - a[0]) * e[0] + (z - a[1]) * e[1]) / (e @ e), 0, 1); d = np.minimum(d, np.hypot(y - a[0] - t * e[0], z - a[1] - t * e[1]))
     return (z - line) * (1 - k) + np.where(z > side, d, -d) * k + wob, k  # at the sides measured straight to the line, which stands steep there
 def on_ear(p, isl):  # isl: in the ear's part of the layout, which also holds the bare skull round it
-    x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; return isl & (z < 1.694) & ((x > .0805) | (y < .002))
+    x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; return isl & (z < 1.694) & ((x > .0805) | ((y < .002) & (y > -.047) & ((z < 1.676) | (x > .0765))))
 def scalp(p, soft=.004, low=0):  # 1 under the hair. The line runs over the forehead, back at the temples, down in front of the ear, round behind it and across the nape
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; e, _ = above(p); ear = smooth(.0850, .0870, x) * (z < 1.690) * (y > -.040) * (y < .012); return smooth(-soft, soft, e + low) * (1 - ear)
 def fade(p):  # clipped shorter and shorter down the sides and the nape: 0 at the line (stubble, painted on the skin), 1 where the hair has its length
