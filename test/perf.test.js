@@ -106,6 +106,9 @@ test('every scene has a name of its own, and every number a budget', () => {
   assert.throws(() => choose({ only: 'nothing' })); assert.ok(choose({ quick: true }).every((s) => !s.dev && s.kind !== 'stress'));
   for (const k of ['sea/draws.mean', 'sea/fps.low1', 'loaded/programs', 'sim/usual-1/tick', 'net/usual/kbit.host', 'asset/x/y.glb/card', 'copy/jets/each.draws', 'look/jet/0/triangles', 'leak/match/heap', 'asset/x.glb/draws', 'startup/cold.menu', 'build/first.sent']) assert.ok(ruleFor(budgets, k) && !ruleFor(budgets, k).skip, k);
 });
+test('the plans name only scenes that exist, and give each step a limit', () => {
+  for (const f of fs.readdirSync('tools/perf/plans')) for (const s of JSON.parse(fs.readFileSync(`tools/perf/plans/${f}`, 'utf8'))) { assert.ok(s.name && s.minutes > 0 && s.args.length, f); const i = s.args.indexOf('--only'); if (i >= 0) { const l = s.args[i + 1]; assert.equal(choose({ only: l }).length, l.split(',').length, `${f}, ${s.name}`); } }
+});
 test('the reports can be written, and names in them do no harm', () => {
   const r = result({ 'sea/draws.mean': counted(1400), 'sea/fps.mean': timed([80, 81, 82], 'fps') }, { detail: { sea: { title: '<b>The sea</b>', kind: 'usual', bound: 'processor' } }, suite: 'test' }); r.version = { commit: 'abc', branch: '<script>', changed: false }; const v = compare(r, [{ name: 'main', kind: 'main', result: result({ 'sea/draws.mean': counted(1000) }) }], budgets), page = html(r, v, budgets); assert.ok(!page.includes('<script>') && !page.includes('<b>The sea')); assert.match(markdown(r, v), /Critical/);
 });

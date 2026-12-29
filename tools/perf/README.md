@@ -29,6 +29,8 @@ Each check prints what needs attention and writes `.perf/report.html` (a page fo
 | Are the messages larger? | `net --with main` | no | 1 min |
 | How does it play on a poor line? | `net --line` | yes | 3 min |
 | How long does loading take? | `startup` (`--salted`: nothing known to the graphics driver) | yes | 4 min |
+| What do people cost, today's and the new ones? | `render --only crew-40,crewman-40` | yes | 25 s each |
+| Several checks with nobody watching | `node tools/perf/sequence.mjs tools/perf/plans/crew.json 90` | yes | the minutes at the end |
 | Does anything stay behind? | `leak`, `leak --only match` | no | 8 min, 1 min |
 | Does it hold for an hour? | `soak --minutes 60` | yes | as long |
 | Everything | `full` | yes | 45 min |
@@ -80,7 +82,8 @@ The same version can be 6 to 12% faster or slower at another time of the day on 
 - **Something new in the simulation**: `COUNTS` and `MAKE` in `lib/sim.mjs`.
 - **A number**: any check may return `metrics: { 'group/name': metric(value, unit, 'counted') }`. Give it a rule in `budgets.json`.
 - **A new way of drawing** (another renderer): `page/probe.js` counts what goes through WebGL 2. Everything else asks three.js or the clock. A WebGPU renderer needs a second probe with the same `__perf`.
-- **First person, interiors, more people**: scenes of the group `people` stand by themselves already; `src/dev/perf.js` makes the crowd.
+- **First person, interiors, more people**: scenes of the group `people` stand by themselves already; `src/dev/perf.js` makes the crowd. A scene stops with a message when fewer people were drawn than it asked for, and its result names the files and levels of detail that were really used, so that a comparison can't measure the wrong figure unnoticed. `startup --address crewman` measures loading with the word in the address that developers use.
+- **A plan** (`plans/*.json`): checks one after the other, each with the minutes it may take. What hangs is stopped, the rest goes on.
 
 ## How it stays honest
 

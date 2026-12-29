@@ -15,7 +15,7 @@
     { "name": "Memory of the graphics card after loading, small parts", "category": "memory", "match": ["loaded/memory.*", "loaded/geometries", "loaded/textures"], "size": true, "least": 10 },
 
     { "name": "Frame rate", "category": "frame time", "match": ["*/fps.mean", "*/fps.low1", "*/fps.low01", "*/fps.median"], "real": true, "least": 2, "hint": "See what it is bound by in the report. Bound by the processor: draw calls and work for each thing. Bound by the graphics card: resolution, see-through layers, shaders." },
-    { "name": "Time of a frame", "category": "frame time", "match": ["*/frame.mean", "*/frame.median", "*/frame.p95", "*/frame.p99", "*/cpu.mean", "*/gpu.mean"], "real": true, "least": 0.4, "hint": "Compare the passes: npm run perf -- render --only <scenario> --passes." },
+    { "name": "Time of a frame", "category": "frame time", "match": ["*/frame.mean", "*/frame.median", "*/frame.p95", "*/frame.p99", "*/people.ms", "*/cpu.mean", "*/gpu.mean"], "real": true, "least": 0.4, "hint": "Compare the passes: npm run perf -- render --only <scenario> --passes." },
     { "name": "Evenness", "category": "frame time", "match": ["*/frame.worst", "*/frame.p999", "*/frame.pacing", "*/cpu.p99", "*/gpu.p99"], "real": true, "least": 1.5, "warn": 0.3, "critical": 1.5, "hint": "A few long frames. Look for new graphics programs, uploads and memory clean-up." },
     { "name": "Stutters", "category": "frame time", "match": "*/stutters", "real": true, "least": 1.5, "warn": 0.3, "critical": 2, "hint": "Frames over 25 ms that took more than twice as long as those before them." },
     { "name": "Opening a model in the guide", "category": "frame time", "match": "*/switch.worst", "real": true, "least": 10, "warn": 0.3, "critical": 1 },
