@@ -1,0 +1,44 @@
+# lids.py: how eyelids and lips follow their bones, worked out on the fine skin mesh. A lid turns as far as the eye is open above it, so that it meets the other one everywhere;
+# above the crease the skin unrolls by its distance along the surface, and nothing folds over itself. body.py gives only a first guess
+from common import *
+import face
+from mathutils.bvhtree import BVHTree
+SHUT = (44., 8.)  # degrees that the upper and the lower lid turn in a blink (crewmotion.js)
+def edge(tree, e, s, up):  # the rim of a lid, found by looking out from the middle of the eye: places in the eye's own room, x to the temple
+    R = []
+    for az in np.linspace(-58, 66, 125):
+        mid = np.interp(az, (-50, 0, 40, 66), (-2, -5, -11, -15))  # inside the slit, whose outer corner lies lower
+        for el in np.arange(0, 45, .4):
+            a, b = math.radians(az), math.radians(mid + el * up); d = np.array((s * math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b))); h = tree.ray_cast(Vector(e), Vector(d))
+            if h[0] is not None and h[3] < .0175: R.append((np.array(h[0]) - e) * (s, 1, 1)); break
+    return np.array(R)
+def weigh(o, rig):
+    co = verts(o, False); no = normals(o); E = edges(o); n = len(co); tree = BVHTree.FromPolygons(co.tolist(), [list(p.vertices) for p in o.data.polygons]); vg = o.vertex_groups; G = {}
+    def read(k):
+        w = np.zeros(n); i = vg[k].index
+        for v in o.data.vertices:
+            for g in v.groups:
+                if g.group == i: w[v.index] = g.weight
+        return w
+    head, jaw = read('head'), read('jaw')
+    for s, S_ in ((1, '_l'), (-1, '_r')): head += read('lid_upper' + S_) + read('lid_lower' + S_)
+    for s, S_ in ((1, '_l'), (-1, '_r')):
+        e = np.array(rig.data.bones['eye' + S_].head_local); P = (co - e) * (s, 1, 1); r = np.linalg.norm(P, axis=1); ang = np.degrees(np.arctan2(P[:, 2], -P[:, 1])); near = (r < .034) & (P[:, 1] < .004); inner = r < .0122
+        rim = {u: edge(tree, e, s, u) for u in (1, -1)}; X = np.linspace(-.0118, max(rim[1][:, 0].max(), rim[-1][:, 0].max()) + .0005, 56); A = {}
+        for u in (1, -1): q = rim[u]; k = np.argsort(q[:, 0]); a = np.interp(X, q[k, 0], np.degrees(np.arctan2(q[k, 2], -q[k, 1]))); A[u] = np.convolve(np.pad(a, 2, mode='edge'), np.ones(5) / 5, 'valid')
+        gap = np.maximum(A[1] - A[-1], 0); k0 = int(np.argmax(gap > 32)); gap[:k0] = gap[k0]; lw = np.clip(gap / gap.max(), 0, 1); uw = np.clip((gap - SHUT[1] * lw + 1.6 * smooth(0, 6, gap)) / SHUT[0], 0, 1); print('eye', S_, 'open', gap.max().round(1), 'degrees; upper lid follows', uw.max().round(2), 'ends', X[-1].round(4), gap[::6].round(0))
+        fade = smooth(-.0165, -.0125, P[:, 0]) * (1 - smooth(X[-1], X[-1] + .005, P[:, 0])); out = {}
+        for u, tab, F in ((1, uw, ((0, .0032, .0055, .0080, .0110, .0150, .0200), (1, 1, .86, .58, .32, .11, 0))), (-1, lw, ((0, .002, .005, .009, .013), (1, 1, .70, .22, 0)))):
+            seeds = sorted({int(np.argmin(((P - q) ** 2).sum(1))) for q in rim[u]}); g = geodesic(n, E, np.where(near[:, None], co, co + 9.), seeds, .03); g = np.where(near, g, 9.)
+            for _ in range(8): t = np.zeros(n); c = np.zeros(n); far = np.minimum(g, .03); np.add.at(t, E[:, 0], far[E[:, 1]]); np.add.at(t, E[:, 1], far[E[:, 0]]); np.add.at(c, E[:, 0], 1); np.add.at(c, E[:, 1], 1); g = np.where(near & (g > .002), .4 * g + .6 * t / np.maximum(c, 1), g)  # along edges the way zigzags: evened out
+            w = np.interp(P[:, 0], X, tab) * fade * np.where(inner, 1 - smooth(20, 46, u * ang), np.interp(g, *F)) * near
+            both_ = rim[-u]; mid_ = np.interp(P[:, 0], X, (A[1] + A[-1]) / 2); w = w * (smooth(-2.5, 2.5, u * (ang - mid_))); out[u] = w  # each lid on its own side of the slit
+        for _ in range(3):
+            for u in (1, -1): w = out[u]; t = np.zeros(n); c = np.zeros(n); np.add.at(t, E[:, 0], w[E[:, 1]]); np.add.at(t, E[:, 1], w[E[:, 0]]); np.add.at(c, E[:, 0], 1); np.add.at(c, E[:, 1], 1); soft = near & (r > .0150); out[u] = np.where(soft, .5 * w + .5 * t / np.maximum(c, 1), w)
+        G['lid_upper' + S_], G['lid_lower' + S_] = out[1], out[-1]; head = head * (1 - out[1] - out[-1])
+    # lips: what faces down belongs to the upper one, what faces up to the lower one
+    x, y, z = np.abs(co[:, 0]), co[:, 1], co[:, 2]; all_ = head + jaw; k = (y < -.128) * (1 - smooth(.026, .031, x)) * (1 - smooth(.0022, .0042, np.abs(z - face.LIP(x)))); up = smooth(-.25, .25, no[:, 2]); jw = jaw / np.maximum(all_, 1e-6); jw = jw * (1 - k) + up * k; jaw = all_ * jw; head = all_ - jaw
+    G['head'], G['jaw'] = head, jaw
+    for k, w in G.items():
+        vg[k].remove(range(n))
+        for i in np.where(w > .004)[0]: vg[k].add([int(i)], float(w[i]), 'REPLACE')

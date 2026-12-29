@@ -20,7 +20,7 @@ for side in (1, -1):
         if n == 'root': h, t = Vector(), Vector((0, .15, 0))
         elif n == 'upperarm_twist_l': a_, b_ = P['upperarm_l'], P['lowerarm_l']; h, t = a_, a_.lerp(b_, .5)
         elif n == 'lowerarm_twist_l': a_, b_ = P['lowerarm_l'], P['hand_l']; h, t = a_.lerp(b_, .5), b_
-        elif n in ('eye_l', 'lid_upper_l', 'lid_lower_l'): h = P['eye_l']; t = h + Vector((0, -.03 if n == 'eye_l' else -.022, 0))
+        elif n in ('eye_l', 'lid_upper_l', 'lid_lower_l'): h = P['eye_l'] - Vector((0, 0, .002 if n == 'lid_upper_l' else 0)); t = h + Vector((0, -.03 if n == 'eye_l' else -.022, 0))
         else: h, t = P[n], P[sk.TAIL[n]]
         bone(s(n), h, t, s(p) if p else None, side)
 # which way each bone turns: x across, so that bending is a turn about x

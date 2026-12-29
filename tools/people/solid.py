@@ -87,8 +87,13 @@ def rim(o, depth, inward=.35, steps=2, edge=None, even=0):  # turns the open edg
             for l, z, dd in zip(nf.loops, (uq, up, up, uq), (done - s, done - s, done, done)): l[u].uv = z + nn * dd
         cur = new
     b.to_mesh(o.data); b.free(); o.data.update(); return o
-def patch(name, tree, c, n, up, w, h, thick=.003, nu=8, nv=8, r=.006, puff=0, paint='vest', drop=.0006, bone=None, shape=None, reach=.08):  # a sewn-on piece: laid on the surface below, with rounded corners and edge
-    c, n, up = (np.asarray(q, float) for q in (c, n, up)); n /= np.linalg.norm(n); x = np.cross(up, n); x /= np.linalg.norm(x); y = np.cross(n, x); e = min(thick * .9, min(w, h) * .2); us = np.r_[-w / 2, np.linspace(-w / 2 + e, w / 2 - e, nu + 1), w / 2]; vs = np.r_[-h / 2, np.linspace(-h / 2 + e, h / 2 - e, nv + 1), h / 2]; P = np.zeros((len(vs), len(us), 3)); hit = None
+def patch(name, tree, c, n, up, w, h, thick=.003, nu=8, nv=8, r=.006, puff=0, paint='vest', drop=.0006, bone=None, shape=None, reach=.08, around=None):  # a sewn-on piece: laid on the surface below, with rounded corners and edge
+    c, n, up = (np.asarray(q, float) for q in (c, n, up)); n /= np.linalg.norm(n); x = np.cross(up, n); x /= np.linalg.norm(x); y = np.cross(n, x); far = np.linalg.norm(c - np.asarray(around)) if around is not None else 0; e = min(thick * .9, min(w, h) * .2); us = np.r_[-w / 2, np.linspace(-w / 2 + e, w / 2 - e, nu + 1), w / 2]; vs = np.r_[-h / 2, np.linspace(-h / 2 + e, h / 2 - e, nv + 1), h / 2]; P = np.zeros((len(vs), len(us), 3)); limb = None
+    if around is not None:  # laid round a limb: measured along the turn, the folds of the cloth under it evened out
+        way = lambda a: n * math.cos(a / far) + x * math.sin(a / far); mid = c - n * far; limb = np.full(P.shape[:2], far)
+        for i, b in enumerate(vs):
+            for j, a in enumerate(us): hh = tree.ray_cast(Vector(mid + y * b + way(a) * (far + .06)), Vector(-way(a)), far + .03); limb[i, j] = far + .06 - hh[3] if hh[0] else limb[i, max(0, j - 1)]
+        for _ in range(3): q = np.pad(limb, 1, mode='edge'); limb = limb * .4 + .6 * (q[:-2, 1:-1] + q[2:, 1:-1] + q[1:-1, :-2] + q[1:-1, 2:]) / 4
     for i, b in enumerate(vs):
         for j, a in enumerate(us):
             aa, bb = a, b; cx, cy = w / 2 - r, h / 2 - r; dx, dy = abs(a) - cx, abs(b) - cy
@@ -97,7 +102,7 @@ def patch(name, tree, c, n, up, w, h, thick=.003, nu=8, nv=8, r=.006, puff=0, pa
             if shape: aa, bb = shape(aa, bb)
             q = c + x * aa + y * bb; s = tree.ray_cast(Vector(q + n * reach / 2), Vector(-n), reach)
             if s[0] is None: s = tree.find_nearest(Vector(q))
-            g, m_ = np.array(s[0]), np.array(s[1]); m_ = m_ if m_ @ n > 0 else -m_; edge = i in (0, len(vs) - 1) or j in (0, len(us) - 1); lift = -drop if edge else thick + puff * (1 - (2 * a / w) ** 4) * (1 - (2 * b / h) ** 4); P[i, j] = g + m_ * lift
+            g, m_ = np.array(s[0]), np.array(s[1]); m_ = m_ if m_ @ n > 0 else -m_; edge = i in (0, len(vs) - 1) or j in (0, len(us) - 1); lift = -drop if edge else thick + puff * (1 - (2 * a / w) ** 4) * (1 - (2 * b / h) ** 4); P[i, j] = g + m_ * lift if limb is None else mid + y * bb + way(aa) * (limb[i, j] + lift)
     return grid(P, name=name, paint=paint, bone=bone)
 def ribbon(name, P, N, w, thick=.0016, paint='webbing', bone=None, closed=False):  # a strap along P lying on normals N
     P, N = np.asarray(P, float), np.asarray(N, float); T = np.roll(P, -1, 0) - np.roll(P, 1, 0) if closed else np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); S = np.cross(T, N); S /= np.linalg.norm(S, axis=1, keepdims=True); prof = [(-.5, 0), (-.5, 1), (-.25, 1.15), (0, 1.2), (.25, 1.15), (.5, 1), (.5, 0)]; G = np.stack([P + S * w * a + N * thick * b for a, b in prof], 0); return grid(np.concatenate([G, G[:, :1]], 1) if closed else G, name=name, paint=paint, bone=bone, sharp=50)
