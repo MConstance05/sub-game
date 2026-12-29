@@ -98,7 +98,7 @@ rx, ry = np.where(M)[1] / S * 2 % 1, np.where(M)[0] / S; inside_ = np.zeros(len(
 from mathutils.kdtree import KDTree
 box_ = np.where((ax < .055) & (y < .02) & (np.abs(z - 1.60) < .07) & head)[0]; near_ = np.where((np.abs(hv[:, 0]) < .06) & (hv[:, 1] < .03) & (np.abs(hv[:, 2] - 1.60) < .075))[0]; kd_ = KDTree(len(near_)); [kd_.insert(hv[i], i) for i in near_]; kd_.balance()
 for i in box_: inside_[i] = np.mean([bagv[j] for _, j, _ in kd_.find_n(Vector(p[i]), 3)])
-print('mouth', bagv.sum(), 'points,', int(inside_.sum()), 'texels'); bag = inside_[:, None]; deep_ = smooth(-.145, -.105, y); col = col * (1 - bag) + np.array((.20, .050, .045)) * (1 - .95 * deep_)[:, None] * bag
+print('mouth', bagv.sum(), 'points,', int(inside_.sum()), 'texels'); bag = inside_[:, None]; deep_ = smooth(-.145, -.105, y); col = col * (1 - bag) + np.array((.105, .036, .032)) * (1 - .95 * deep_)[:, None] * bag
 slit = np.exp(-((z - face.LIP(ax)) / .0011) ** 2) * (1 - .75 * smooth(.022, .030, ax)) * (ax < .031) * smooth(-.1615, -.1570, y) * (y < -.12) * head; col = col * (1 - np.maximum(slit, 0) * .72 * (1 - inside_))[:, None]
 hole = np.clip(both((.0098, -.1500, 1.6275), .0062) * 1.5, 0, 1) * smooth(.75, .40, AO[M]) * head; col = col * (1 - .94 * hole)[:, None]
 # --- fine relief, metres
