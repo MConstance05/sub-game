@@ -1,11 +1,15 @@
 // What you see, hear and read of an aircraft carrier's defences and of what happens on board. True when the event was one of these
 import { CARRIER } from './sim/constants.js';
 
+const PART = { gun: 'deck gun', cells: 'forward missile cells', cells2: 'after missile cells', radar: 'radar', radar1: 'mast radar', radar2: 'mast radar', radar3: 'mast radar', lights: 'landing lights', tubes1: 'port torpedo tubes', tubes2: 'starboard torpedo tubes' }; export const partName = (k) => PART[k] ?? ({ ciws: 'close-in gun', dome: 'satellite dome', dir: 'guidance radar', mortars: 'anti-torpedo rocket launcher' }[k.replace(/\d/, '')] ?? 'missile launcher');
 const STATE = { hurt: ['The aircraft carrier is damaged', 'warn'], crippled: ['The aircraft carrier is crippled', 'good'] };
 export function carrierEvent(e, mine, { stage, sound, hud, who }) {
   const note = (text, where = 'feed', time = 6000, kind = '') => hud.note(text, where, time, kind), at = (far) => sound.at(e.x, e.y ?? 5, e.z, far);
   switch (e.e) {
     case 'cvnShot': stage.carrierEvent(e); sound.salvo(at(2800)); return true; // these five are drawn in view/carrierfx.js
+    case 'raked': { // a jet's or helicopter's guns have finished something off (sim/rake.js)
+      const ship = e.cl ? 'aircraft carrier' : 'destroyer', craft = e.k === 'jet' || e.k === 'heli'; if (craft && !e.cl) stage.carrierEvent({ ...e, e: 'deckLoss' }); if (!e.cl || !craft) sound.airburst(at(1600), 0.6); if (mine) { sound.good(); note(craft ? `${e.k === 'jet' ? 'Jet' : 'Helicopter'} on the ${ship} destroyed` : `The ${ship}’s ${partName(e.k)} ${/s$/.test(partName(e.k)) ? 'are' : 'is'} out of action`, 'ribbons', 4000, 'good'); } return true;
+    }
     case 'cvnState': note(...[STATE[e.s]?.[0], 'feed', 7000, STATE[e.s]?.[1]]); return true;
     case 'deckLoss': stage.carrierEvent(e); sound.airburst(at(2000), 0.8); return true;
     case 'overside': stage.carrierEvent(e); sound.splash(at(1200)); return true;

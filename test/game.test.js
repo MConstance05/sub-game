@@ -507,7 +507,7 @@ test('a room runs a match, keeps a seat for a dropped player and refuses a fifth
   const room = new Room('TEST', () => {});
   const cs = [conn(), conn(), conn(), conn(), conn()];
   for (const c of cs.slice(0, 4)) assert.equal(room.add(c, 'P'), null);
-  assert.match(room.add(cs[4], 'P'), /full/);
+  assert.equal(room.add(cs[4], 'P'), null); assert.equal(cs[4].player.watch, true, 'the fifth can only watch'); room.remove(cs[4].player);
   for (const c of cs.slice(0, 4)) room.handle(c.player, { t: 'ready', on: true, rev: room.rev });
   room.handle(cs[1].player, { t: 'start' });
   assert.equal(room.phase, 'lobby', 'only the host can start');

@@ -79,7 +79,7 @@ export function flood(g, q, dt) {
   const over = full > D.sinks ? (full - D.sinks) / (1 - D.sinks) : 0, tip = clamp(pull * (D.tip ?? 0.00085), -0.16, 0.16) * (q.cut === null ? 1 : 0.3), lean = clamp(q.lean * 1.6, -0.3, 0.3) * Math.min(1, full * 4);
   const steep = q.cut === null ? q.trim * over ** 1.5 * 0.75 : 0;
   q.pitch += (tip + steep - q.pitch) * Math.min(1, dt * 0.35); q.roll += (lean * (1 + over * 2) - q.roll) * Math.min(1, dt * 0.25);
-  if (q.cut !== null) q.fold = q.rest > 0 ? Math.max(0.12, q.fold - dt * 0.12) : Math.min(D.fold, q.fold + dt * 0.035 * (1 + q.fold * 3));
+  if (q.cut !== null) q.fold = q.rest > 0 ? Math.max(0.12, q.fold - dt * 0.12) : q.fold < D.fold ? Math.min(D.fold, q.fold + dt * (D.folds ?? 0.035) * (1 + q.fold * 3)) : Math.min(D.fold + 0.36, q.fold + dt * 0.012); // past that it only tells how long the halves have been filling
   q.v = Math.max(0, q.v - (q.lost ? 0.35 : q.war ? 0 : Math.max(0, q.v - T.speed * clamp(q.hull / 100 - 0.15, 0, 1)) * 0.1) * dt);
   if (!q.war) q.fire = Math.max(0, q.fire - dt * (q.y < -9 ? 0.3 : 0.0035));
   if (!q.lost || q.y > -9 && over < 0.55) { q.y += (-full * (D.sag ?? 11) - q.y) * Math.min(1, dt * 0.3); q.vy = 0; }

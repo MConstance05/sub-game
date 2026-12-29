@@ -31,7 +31,7 @@ Framing follows the size of the model, so a round and an aircraft carrier fill t
 ## The way of working
 1. Original: `--model <id>`. Look, and note what is wrong already.
 2. References: gather photographs from several sides, open them, list what they show. They stay outside the repository, with their match files, for whoever comes next. Free collections such as Wikimedia Commons do; look at them for form and surface, and take no textures from them unless the licence allows it.
-3. For the best photograph, match the camera. Find 6 or more places that can be told apart on both, spread over the length, height and depth: `--model <id> --shots left --pick "0.31,0.42;0.6,0.5"` gives the model coordinates of places in the picture; the photograph's places are read off by eye, from 0 to 1 from its top left corner. The file: `{ "photo": "side.jpg", "pairs": [{ "name": "eye", "model": [0.4, 0.1, -2.6], "photo": [0.12, 0.40] }] }`. The tool gives how far each place is off: a place that stays off when the others fit is a wrong proportion, or a part that is bent or turned in the photograph. Then look at the outline on the photograph: it shows what numbers do not. For something that bends, take the places from its stiff part.
+3. For the best photograph, match the camera. Find 6 or more places that can be told apart on both, spread over the length, height and depth: `--model <id> --shots left --pick "0.31,0.42;0.6,0.5"` gives the model coordinates of places in the picture; the photograph's places are read off by eye, from 0 to 1 from its top left corner. The file: `{ "photo": "side.jpg", "pairs": [{ "name": "eye", "model": [0.4, 0.1, -2.6], "photo": [0.12, 0.40] }] }`. The tool gives how far each place is off: a place that stays off when the others fit is a wrong proportion, or a part that is bent or turned in the photograph. Then look at the outline on the photograph: it shows what numbers do not. For something that bends, take the places from its stiff part. Places read off by eye on a real photograph come out 1 to 2 percent off, so only what is clearly more means something.
 4. Change the model.
 5. `--before origin/main` with the same `--shots`. Open the sheets, then what matters at full size.
 6. Compare with the original and the photographs, part by part. Write down faults, missing detail and technical faults (`--shots tech`).
@@ -51,4 +51,6 @@ A script of your own can use `window.inspect`: `apply(settings)`, `capture({ wid
 - Import game modules as `import * as` where an older version may lack them.
 
 ## What it does not tell
+A thing in front of a part looks like a part cut off. Look at every fault from a second side (`--shots 90:0 --params "at=x,y,z,radius"`) before calling it one.
+
 Frame times are of one model: judge speed in the game. The plain scene has no fog, sea or shadows of neighbours. Particles and smoke show only with `scene=sea`, and effects are judged with the camera tool of `qa.md`.

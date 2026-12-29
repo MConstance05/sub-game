@@ -147,7 +147,7 @@ export const GUIDE = {
       }],
       ['rockets', 'Canister launcher', {
         is: `Throws ${ROCKETS.count} explosive canisters over your target.`,
-        does: `For a shallow submarine or a ship close by. The canisters land spread out, sink, and explode beside a hull or at their set depth. Nothing gives a decoy a chance against them.`,
+        does: `For a shallow submarine or a ship close by. The canisters land spread out, sink, and explode beside a hull or at their set depth. Nothing gives a decoy a chance against them. Hold 7 to raise the launcher beforehand, and they leave sooner.`,
         counter: `Go deeper than ${m(ROCKETS.deepest)}, or move away sideways while they are in the air. The submarine that fires them has to be on the surface, so it is an easy target itself.`,
         facts: [['Fire from', 'The surface'], ['Reach', span(ROCKETS.minRange, ROCKETS.maxRange)], ['One canister takes', `up to ${hull(ROCKETS.damage)}`]],
       }],
@@ -211,13 +211,13 @@ export const GUIDE = {
       }],
       ['doorgun', 'Door guns', {
         is: 'How helicopters fight each other. You can fire them yourself.',
-        does: `They open fire by themselves on an enemy helicopter within ${m(HELI.guns.range)}, and on a jet within ${m(JET.door.range)}. While you fly the helicopter, Q puts you behind the one on your side. Aimed by hand it also hits mines just under the surface, buoys, and ships and submarines on the surface, though it can't sink them.`,
+        does: `They open fire by themselves on an enemy helicopter within ${m(HELI.guns.range)}, and on a jet within ${m(JET.door.range)}. While you fly the helicopter, Q puts you behind the one on your side. Aimed by hand it also hits mines just under the surface, buoys, and ships and submarines on the surface, though it can't sink them. On a warship it slowly wrecks close-in guns, launchers, radars and parked aircraft.`,
         counter: `Keep your aircraft out of reach, or stay in front of the helicopter's nose, where neither gun can point. Under water you are safe.`,
         facts: [['Reach by itself', m(HELI.guns.range)], ['Aimed by hand', m(HELI.manned.range)], ['Too hot after', `${HELI.manned.heat} seconds of fire`]],
       }],
       ['jetgun', 'Jet cannon', {
-        is: 'For close fights in the air.',
-        does: `Strong against aircraft in front of the nose. It can also rake a ship or a submarine on the surface, but that does little.`,
+        is: 'For close fights in the air, and for raking the deck of a warship.',
+        does: `Strong against aircraft in front of the nose. On an aircraft carrier or a destroyer it wrecks what stands in the open: close-in guns, missile launchers, radars, masts and parked aircraft. A close-in gun takes about two good passes, a parked jet one. It never sinks a ship, and does little to a submarine on the surface.`,
         counter: `Turn hard and don't fly straight in front of a jet. Under water you are safe.`,
         facts: [['Rounds', JET.gun.rounds], ['Lasts for', `${JET.gun.rounds / JET.gun.rate} seconds of fire`]],
       }],

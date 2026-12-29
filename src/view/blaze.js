@@ -58,8 +58,8 @@ export async function createBlaze(scene) {
   let list = []; const fires = new Map(); let clock = 0, count = 0, few = 1;
 
   // Smoke. size: metres, half. rise: how hard its heat carries it up. dark: 1 black, 0 pale grey. glow: light of the fire under it. rank: 0 lives longest; the others make it dense near the fire and leave once the smoke has spread
-  function puff({ x, y, z, vx = 0, vy = 0, vz = 0, size = 3, life = 30, rise = 6, dark = 1, glow = 0, cover = 0.95, grow = 1, sun = 1, wide = 1 }) {
-    if (count > MOST - 60) return; count++; list.push({ smoke: true, x, y, z, vx, vy, vz, size, life, rise, dark, glow, cover, grow, sun, wide, t: 0, a: Math.random() * 6.283, spin: r(0.12), kind: Math.floor(Math.random() * 4), own: Math.random(), old: r(0.5) });
+  function puff({ x, y, z, vx = 0, vy = 0, vz = 0, size = 3, life = 30, rise = 6, dark = 1, glow = 0, cover = 0.95, grow = 1, sun = 1, wide = 1, from = null }) {
+    if (count > MOST - 60) return; count++; list.push({ smoke: true, x, y, z, vx, vy, vz, size, life, rise, dark, glow, cover, grow, sun, wide, from, t: 0, a: Math.random() * 6.283, spin: r(0.12), kind: Math.floor(Math.random() * 4), own: Math.random(), old: r(0.5) });
   }
   // A tongue of flame. at(o): puts it where its foot is now, so that it goes along with what burns. high: metres. lean: metres a second of wind over it
   function lick({ x = 0, y = 0, z = 0, at = null, high = 4, wide = 1, life = 1.4, lean = null, heat = 1, vx = 0, vy = 0, vz = 0, dir = null }) {
@@ -100,7 +100,7 @@ export async function createBlaze(scene) {
     f.soot += dt * Math.max(2.2 + 5.2 * k, Math.min(9, flow * 1.1)) * (0.5 + 0.5 * few) * thick * (count > MOST * 0.6 ? 0.45 : 1) * (far > 1600 ? 0.6 : 1);
     while (f.soot > 1) {
       f.soot--; if (spot(o) === false) continue; const n = f.n++, rank = n % 4 === 0 ? 1 : n % 2 === 0 ? 0.6 : k > 0.7 ? 0.2 : 0.34, beat = 0.88 + 0.26 * Math.sin(t * 1.9 + s) + 0.26 * Math.sin(t * 0.62 + s * 2), size = (0.7 + 0.5 * wide) * (0.6 + 0.5 * live) * (1 + 0.35 * great) * beat * up(0.6, 1.45), high = (0.9 + wide * 0.95) * (0.4 + 0.6 * live) * (1 + 1.5 * great) * tall;
-      puff({ x: o.x + lean[0] * 0.055 * high, y: o.y + high * up(0.7, 1.15), z: o.z + lean[1] * 0.05 * high, vx: v[0] * 0.5 + r(1.5) + (o.ox ?? 0), vy: 0, vz: v[1] * 0.5 + r(1.5) + (o.oz ?? 0), size, life: (14 + 52 * k) * rank * up(0.8, 1.15), rise: (3.4 + 4.4 * live) * beat * up(0.74, 1.24), dark: dark * up(0.86, 1), glow: 0.9 * Math.min(1, 0.4 + live) + 0.5 * great, cover: up(0.8, 0.97) * Math.min(1, 0.5 + k), grow: 1.4 - 0.4 * k, wide: (0.55 + 0.5 * live) * up(0.75, 1.3) });
+      puff({ x: o.x + lean[0] * 0.055 * high, y: o.y + high * up(0.7, 1.15), z: o.z + lean[1] * 0.05 * high, vx: v[0] * 0.5 + r(1.5) + (o.ox ?? 0), vy: 0, vz: v[1] * 0.5 + r(1.5) + (o.oz ?? 0), size, life: (14 + 52 * k) * rank * up(0.8, 1.15), rise: (3.4 + 4.4 * live) * beat * up(0.74, 1.24), dark: dark * up(0.86, 1), glow: 0.9 * Math.min(1, 0.4 + live) + 0.5 * great, cover: up(0.8, 0.97) * Math.min(1, 0.5 + k), grow: 1.4 - 0.4 * k, wide: (0.55 + 0.5 * live) * up(0.75, 1.3), from: f });
     }
     if (far < 500 && Math.random() < dt * 6 * live * few) api.onEmber?.(o.x, o.y + 1 + wide * 0.5, o.z, lean[0] * 0.5, up(3, 9), lean[1] * 0.5);
   }
@@ -113,6 +113,7 @@ export async function createBlaze(scene) {
       const g = gust(clock), wx = WIND[0] * g, wz = WIND[1] * g, e = camera.matrixWorld.elements, cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, S = shared.uSun.value; let n = 0;
       for (const p of list) {
         p.t += dt; if (p.t > p.life) continue; list[n++] = p;
+        if (p.from && clock - (p.from.ok ?? clock) > 0.6) { const low = Math.max(0, 1 - p.y / 110); p.t += dt * 2.4 * low; p.y += dt * 2 * low; } // its fire is out or drowned: with nothing left to feed it, it thins and lifts, from below
         if (p.smoke) { // hot at first, it shoots up and then ever more slowly, bends over with the wind and takes in air, which makes it swell
           const k = Math.exp(-dt * 0.9), lift = p.rise * (p.t + 0.7) ** -0.36, more = 0.30 + 0.6 * p.wide; p.vx = wx + (p.vx - wx) * k; p.vz = wz + (p.vz - wz) * k; p.vy *= Math.exp(-dt * 1.6); p.x += p.vx * dt; p.z += p.vz * dt; p.y += (p.vy + lift) * dt; p.size += p.grow * more * lift * 0.43 * dt; p.a += p.spin * dt; if (p.y < p.size * 0.3) p.y += (p.size * 0.3 - p.y) * Math.min(1, dt); // it lies on the sea, not in it
         } else if (p.at) p.at(p); else { p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.y < -0.5) p.t = 99; }

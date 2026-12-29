@@ -45,7 +45,8 @@ export const LANES = {
 
 // What can be hurt by itself (shipparts.js): its middle and half its size. The model has a part of the same name wherever it moves or can be torn off
 export const PARTS = [
-  ['bridge', 23.5, 33, 88, 8, 7, 9], ['radar', 23.5, 52, 90, 9, 11, 6], ['comms', 25, 30, 101, 7, 6, 4],
+  ['bridge', 23.5, 33, 88, 8, 7, 9], ['radar', 23.5, 52, 90, 9, 11, 6], ['radar1', 18, 49, 89.8, 1.8, 0.9, 1.2], ['radar2', 29.2, 49.2, 89.8, 1.2, 1, 1.7], ['radar3', 20.6, 47.7, 85.7, 2, 2.4, 1.6], // the mast, and the three antennas that turn on it
+  ['dome1', 29.2, 26.8, 102.5, 1.7, 2.9, 2.5], ['dome2', 23.6, 28.7, 102.7, 1.4, 2.7, 2.4], ['dome3', 33.2, 32, 101.5, 1.7, 2.6, 2.1], // satellite domes behind the island
   ['deck1', 0, DECK, -112, 15, 1.5, 48], ['deck2', 8, DECK, -12, 26, 1.5, 48], ['deck3', -14, DECK, 85, 16, 1.5, 48], // bow, middle, landing area
   ['cat1', 13, DECK, -107, 2.5, 1.5, 50], ['cat2', -5, DECK, -106, 2.5, 1.5, 50], ['cat3', -23, DECK, -15, 2.5, 1.5, 50], ['cat4', -30.5, DECK, 2, 2.5, 1.5, 50],
   ['wires', -0.5, DECK - 1, 102, 13, 2, 14], ['lights', -39.5, DECK, 88, 2, 2, 4], // the wires that stop a jet, and the lights that guide it down
@@ -54,8 +55,10 @@ export const PARTS = [
   ['ram1', 24, 15, -103, 1.5, 2, 1.5], ['ram2', 18, 14.5, 167.5, 1.5, 2, 1.5], ['essm1', -20.5, 15.5, -100, 2, 2, 2], ['essm2', 28, 14, 157, 2, 2, 2], // short-range and medium-range missiles
   ['magazine', 0, -5, -72, 9, 4, 13], ['engine1', 0, -4, -20, 12, 5, 16], ['engine2', 0, -4, 50, 12, 5, 16], ['screws', 0, -7, 138, 13, 4, 10], ['rudders', 0, -7, 155, 9, 4, 5],
 ];
+// Several of a kind that do one job together, each hurt by itself: the job goes as well as they do on average, and never better than what they stand on, if that has the same name
+export const SETS = { radar: ['radar1', 'radar2', 'radar3'], comms: ['dome1', 'dome2', 'dome3'] }, ON = { radar1: 'radar', radar2: 'radar', radar3: 'radar' }; // ON: what falls with what
 // What can be torn off: number in the model (`_piece`, 1 to 30), where, how near a hole has to come, and the part with which it goes. The model thread fills this in
-export const PIECES = [[1, 23.5, 52, 90, 0, 'radar'], [2, 25, 30, 101, 0, 'comms'], [3, 25.5, 15.5, -97, 0, 'ciws1'], [4, -38.5, 16.5, 11, 0, 'ciws2'], [5, 9, 12.5, 166, 0, 'ciws3'], [6, 24, 15, -103, 0, 'ram1'], [7, 18, 14.5, 167.5, 0, 'ram2'], [8, -20.5, 15.5, -100, 0, 'essm1'], [9, 28, 14, 157, 0, 'essm2'], [10, -39.5, DECK, 88, 0, 'lights'], [11, 26.5, DECK - 1, -12.7, 0, 'elev1'], [12, 26.5, DECK - 1, 62.7, 0, 'elev2'], [13, -24.2, DECK - 1, 151, 0, 'elev3']];
+export const PIECES = [[1, 23.5, 52, 90, 0, 'radar'], [2, 29.2, 26.8, 102.5, 0, 'dome1'], [14, 23.6, 28.7, 102.7, 0, 'dome2'], [15, 33.2, 32, 101.5, 0, 'dome3'], [3, 25.5, 15.5, -97, 0, 'ciws1'], [4, -38.5, 16.5, 11, 0, 'ciws2'], [5, 9, 12.5, 166, 0, 'ciws3'], [6, 24, 15, -103, 0, 'ram1'], [7, 18, 14.5, 167.5, 0, 'ram2'], [8, -20.5, 15.5, -100, 0, 'essm1'], [9, 28, 14, 157, 0, 'essm2'], [10, -39.5, DECK, 88, 0, 'lights'], [11, 26.5, DECK - 1, -12.7, 0, 'elev1'], [12, 26.5, DECK - 1, 62.7, 0, 'elev2'], [13, -24.2, DECK - 1, 151, 0, 'elev3']];
 export const WING = { jets: 3, helis: 2, most: { jets: 12, helis: 6 } }; // the air wing that can fly, and the largest a host can choose. More than there are spots wait in the hangar
 
 // ---- its shape -----------------------------------------------------------------

@@ -9,9 +9,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { throughWater } from './seabed.js';
 import { shared } from './water.js';
 import { shipMaterial, damageUniforms, breakable } from './shipdamage.js';
+import { SINKS } from './halves.js';
 import { createHeli } from './aircraft.js';
 import { createLamps } from './lamps.js';
 import { createLauncher, LAUNCHERS } from './guards.js';
+import { ruin } from './mountwreck.js';
 import { skinOf, holeSheet, createHoles } from './shipholes.js';
 import { loadCiws, ciwsParts, partsOf, turnBarrels, TILT } from './ciws.js';
 import { WARSHIP } from '../sim/constants.js';
@@ -20,7 +22,8 @@ import file from '../assets/destroyer.glb?url';
 const BOW = -76.5, DZ = 3, NZ = 52, LOW = -6.3, DY = 1.55, NY = 25; // where the width of the hull and the houses on it is measured
 const MOVING = /^(gun_1|ciws_|director_|radar_|torpedo_tubes_|propeller_|rudder_)/;
 const TORN = { 17: 'ciws_1', 18: 'ciws_2', 19: 'director_1', 20: 'director_2', 21: 'director_3', 22: 'launcher_1', 23: 'launcher_2', 24: 'torpedo_tubes_1', 25: 'torpedo_tubes_2' }; // pieces that are parts which move. The rest are marked in the model
-const PARTS = WARSHIP.parts.map((p) => p[0]), MADE_OF = { gun_1: 'gun', ciws_1: 'ciws1', ciws_2: 'ciws2', director_1: 'radar', torpedo_tubes_1: 'tubes1', torpedo_tubes_2: 'tubes2', launcher_1: 'mortars', launcher_2: 'mortars' };
+const PARTS = WARSHIP.parts.map((p) => p[0]), MADE_OF = { gun_1: 'gun', ciws_1: 'ciws1', ciws_2: 'ciws2', radar_1: 'radar1', director_1: 'dir1', director_2: 'dir2', director_3: 'dir3', torpedo_tubes_1: 'tubes1', torpedo_tubes_2: 'tubes2', launcher_1: 'mortars1', launcher_2: 'mortars2' };
+const MOUNTS = { ciws_1: ['ciws', 'ciws', 0], ciws_2: ['ciws', 'ciws', 1], gun_1: ['gun', 'turret', 0], radar_1: ['scanner', 'bar', 0], director_1: ['director', 'dish', 0], director_2: ['director', 'dish', 1], director_3: ['director', 'dish', 2], launcher_1: ['mortar', 'box', 0], launcher_2: ['mortar', 'box', 1], torpedo_tubes_1: ['tubes', 'tubes', 0], torpedo_tubes_2: ['tubes', 'tubes', 1] }; // what is wrecked where it stands: the shape, how it breaks, which way (mountwreck.js)
 let kit = null;
 export const warshipReady = () => !!kit;
 
@@ -154,7 +157,7 @@ export function createWarship() {
   k.hatches.forEach((m, i) => lids.setMatrixAt(i, m)); lids.frustumCulled = false; g.add(lids);
   const lay = (i, a) => { m4.copy(k.hatches[i]); if (lost.has(i)) m4.scale(new THREE.Vector3(1e-4, 1e-4, 1e-4)); else m4.multiply(turn.makeRotationZ(a)); lids.setMatrixAt(i, m4); lids.instanceMatrix.needsUpdate = true; };
   breakable(g, hits, {
-    half, wide: k.wide, skin: k.skin,
+    half, wide: k.wide, sinks: SINKS.destroyer, skin: k.skin,
     // Whatever stood where the hole is now has gone
     holed(list) {
       const gone = (p) => list.some((h) => { const dx = (p.x - h.x) * 0.6, dy = p.y - h.y, dz = (p.z - h.z) * 0.85; return Math.hypot(dx, dy, dz) < h.w * 0.62; });
@@ -170,9 +173,9 @@ export function createWarship() {
   u.skin = u.steel = k.skin; u.closed = 99; u.wideAt = u.wide0 = k.wide;
   // What has been torn off, and how each part looks now. Hands every piece that has just gone to `fell`, but not those that were gone when the ship came into sight
   let torn = null, state = '';
-  u.wreck = (q, fell) => {
-    holes.show(q); const now = q.tn ?? 0, fresh = torn === null ? 0 : now & ~torn; torn = now;
-    if (fresh || state === '') for (let id = 1; id <= 25; id++) if ((now >> id) & 1) {
+  u.wreck = (q, fell, burst) => {
+    holes.show(q); const now = q.tn ?? 0, first = torn === null, fresh = first ? 0 : now & ~torn; torn = now;
+    if (fresh || state === '') for (let id = 1; id <= 25; id++) if (((now >> id) & 1) && !MOUNTS[TORN[id]]) {
       const o = part[TORN[id]], was = o && !o.userData.gone; if (id <= 16) hits.uGone.value[id] = 1; else if (o) { o.visible = false; o.userData.gone = true; } if (id === 1) { part.radar_1.visible = false; part.radar_1.userData.gone = true; }
       if (!((fresh >> id) & 1)) continue;
       if (o) { if (!was) continue; const c = o.clone(); c.visible = true; c.traverse((m) => { if (m.isMesh) m.material = k.black; }); fell(id, c, o.position.clone()); continue; }
@@ -180,7 +183,8 @@ export function createWarship() {
       if (body) g2.add(new THREE.Mesh(body, mats[0])); for (const x of steel) g2.add(new THREE.Mesh(x, s)); if (id === 1) { const r = part.radar_1.clone(); r.visible = true; g2.add(r); } if (!g2.children.length) continue;
       box.setFromObject(g2); const mid = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()).length(); mine.uLit.value = 1; mine.uFires.value[0].set(mid.x, box.min.y, mid.z, size * 0.62); fell(id, g2, mid); // scorched where it broke
     }
-    const pt = q.pt ?? 'whole'; if (pt !== state) { state = pt; for (const [name, p] of Object.entries(MADE_OF)) { const h = q.pt ? +q.pt[PARTS.indexOf(p)] : 9, m = h === 0 ? k.black : h < 5 ? k.sooty : k.plain; part[name].userData.dead = h === 0; if (!/launcher/.test(name)) part[name].traverse((x) => { if (x.isMesh) x.material = m; }); } }
+    const pt = q.pt ?? 'whole'; if (pt !== state) { state = pt; for (const [name, p] of Object.entries(MADE_OF)) { const h = q.pt ? +q.pt[PARTS.indexOf(p)] : 9, m = h === 0 ? k.black : h < 5 ? k.sooty : k.plain; part[name].userData.dead = h === 0; if (!/launcher/.test(name) && !part[name].userData.ruin) part[name].traverse((x) => { if (x.isMesh) x.material = m; });
+      const o2 = part[name]; if (h === 0 && !o2.userData.gone && !o2.userData.ruin) { const W = ruin(o2, ...MOUNTS[name]); if (!first && burst) burst(W, W.blast.clone().applyQuaternion(o2.quaternion).add(o2.position), o2.quaternion.clone(), o2.position.clone()); } } }
   };
   let gun = 0, lift = 0.05, kick = 0, aim = -0.07; const RISE = 0.102; // how far the barrel already points up in the model
   // `q`: what the host says. `far`: how far the camera is

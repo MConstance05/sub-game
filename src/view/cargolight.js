@@ -55,17 +55,18 @@ export function cargoMaterial(mat, key, { light, coat = '', rough = '', panes = 
 
 // One ship's wiring, in four parts from the bow to the stern. They flicker when something goes off, and fail one after another when she breaks or sinks
 export function createPower(lamps) {
-  const power = new THREE.Vector4(1, 1, 1, 1), v = new THREE.Vector3(), charge = [1, 1, 1, 1], MID = [-78, -30, 24, 66]; let t = 0, hits = -1, jolt = 0, sunk = 0, seed = null, mark = '';
+  const power = new THREE.Vector4(1, 1, 1, 1), v = new THREE.Vector3(), charge = [1, 1, 1, 1], sets = [[lamps, () => true]], MID = [-78, -30, 24, 66]; let t = 0, hits = -1, jolt = 0, sunk = 0, seed = null, mark = '';
   return { power: { value: power }, lamp: { value: 0 },
+    split(more, cut) { sets[0][1] = (z) => z <= cut; sets.push([more, (z) => z > cut]); mark = ''; }, // she is in two: each half carries its own lamps
     update(o, q, dt, far) {
       const n = q.ht?.length ?? 0, dying = q.lo || q.br !== undefined; if (seed === null) { seed = ((q.i ?? 0) % 97) * 9.7; t = seed; hits = n; if (dying && q.y < -3) sunk = 60; } t += dt; if (dying) sunk += dt; if (n > hits && dt > 0) jolt = 1.8; hits = n; jolt = Math.max(0, jolt - dt); const night = dark(); this.lamp.value = night / Math.max(0.25, shared.uDusk.value.g);
-      const key = `${n}|${q.ht?.at(-1)?.[2] ?? 0}|${q.br ?? ''}`; if (key !== mark) { mark = key; lamps.userData.keep(([x, y, z]) => !(q.ht ?? []).some(([a, b, c, r]) => Math.hypot(x - a, (y - b) * 0.8, z - c) < r * 1.5 + 2)); }
+      const key = `${n}|${q.ht?.at(-1)?.[2] ?? 0}|${q.br ?? ''}`; if (key !== mark) { mark = key; for (const [l, here] of sets) l.userData.keep(([x, y, z]) => here(z) && !(q.ht ?? []).some(([a, b, c, r]) => Math.hypot(x - a, (y - b) * 0.8, z - c) < r * 1.5 + 2)); }
       for (let i = 0; i < 4; i++) {
         const near = (q.ht ?? []).filter((h) => Math.abs(h[2] - MID[i]) < 26).length; let sound = 1 - 0.16 * near; if (dying) sound *= clamp(1.15 - sunk / (7 + 9 * hash(seed + i) + (q.br === undefined ? 4 : clamp(Math.abs(MID[i] - q.br) / 12, 0, 9))), 0, 1); if (jolt > 0) sound = Math.min(sound, 0.45 + 0.35 * hash(i + n)); if (q.y < -14) sound = 0; sound = clamp(sound, 0, 1);
         const bout = Math.sin(t * 0.9 + i * 2.3 + seed) + Math.sin(t * 0.37 + i * 5.1) * 0.7, off = sound > 0.97 ? 0 : hash(Math.floor(t * 13) + i * 31) < (1 - sound) * (bout > 0.2 || jolt > 0 ? 0.85 : 0.12) ? 1 : 0, want = sound <= 0.02 ? 0 : (0.3 + 0.7 * sound) * (off ? 0.12 : 1);
         charge[i] += (want - charge[i]) * Math.min(1, dt * (want < charge[i] ? 30 : 14)); power.setComponent(i, charge[i] < 0.004 ? 0 : charge[i]);
       }
-      lamps.visible = far < 3500 && q.br === undefined && q.y > -20; lamps.userData.power(power, CUTS);
-      if (far < 1100 && night > 0.02 && q.y > -8 && q.br === undefined) { o.updateMatrixWorld(); const sea = (x, y, z, hex, reach, k, p) => { if (p < 0.02) return; v.set(x, y, z).applyMatrix4(o.matrixWorld); if (v.y > 0.5) shine(v.x, v.y, v.z, hex, reach, k * p, true); }; for (const s of [-1, 1]) { sea(s * 17, 22, 55, 0xffc98a, 40, 3.4, power.w); sea(s * 16, 11, -8, 0xffc98a, 30, 1.7, power.y); } sea(0, 13, 98, 0xffd9a8, 32, 2.6, power.w); }
+      for (const [l] of sets) { l.visible = far < 3500 && q.y > -20; l.userData.power(power, CUTS); }
+      if (far < 1100 && night > 0.02 && q.y > -8) { o.updateMatrixWorld(); const sea = (x, y, z, hex, reach, k, p) => { if (p < 0.02) return; v.set(x, y, z).applyMatrix4(o.matrixWorld); if (v.y > 0.5) shine(v.x, v.y, v.z, hex, reach, k * p, true); }; for (const s of [-1, 1]) { sea(s * 17, 22, 55, 0xffc98a, 40, 3.4, power.w); sea(s * 16, 11, -8, 0xffc98a, 30, 1.7, power.y); } sea(0, 13, 98, 0xffd9a8, 32, 2.6, power.w); }
     } };
 }

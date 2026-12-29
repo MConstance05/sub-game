@@ -81,9 +81,16 @@ test('only the host can remove somebody, only in the lobby, and they can come ba
 test('alone, the host just starts', (t) => { const l = lobby(t, 1); l.say(0, { t: 'start', war: false }); assert.equal(l.r.phase, 'playing'); assert.equal(l.r.war, false); });
 test('the lobby says who it is waiting for, and names cannot carry markup', () => {
   const p = (id, o) => ({ id, name: id, color: '#fff', online: true, ...o }), l = (...players) => ({ host: 'Ann', players: [p('Ann'), ...players] });
-  assert.match(goHtml(l(p('Bob'), p('Cy')), 'Ann', false), /disabled.*Waiting for Bob and Cy to ready up\./);
-  assert.match(goHtml(l(p('Bob'), p('Cy', { online: false })), 'Ann', false), /Bob to ready up, and for Cy to reconnect/);
-  assert.doesNotMatch(goHtml(l(p('Bob', { ready: true })), 'Ann', false), /disabled/); assert.match(goHtml(l(), 'Ann', true), /disabled/);
-  assert.match(goHtml(l(p('Bob', { ready: true })), 'Bob', false), /Waiting for Ann to start/); assert.match(goHtml(l(p('Bob')), 'Bob', false, true), /changed the match/);
+  assert.match(goHtml(l(p('Bob'), p('Cy')), 'Ann'), /disabled.*Waiting for Bob and Cy to ready up\./);
+  assert.match(goHtml(l(p('Bob'), p('Cy', { online: false })), 'Ann'), /Bob to ready up, and for Cy to reconnect/);
+  assert.doesNotMatch(goHtml(l(p('Bob', { ready: true })), 'Ann'), /disabled/); assert.match(goHtml(l(), 'Ann'), /disabled/);
+  assert.match(goHtml(l(p('Bob', { ready: true })), 'Bob'), /Waiting for Ann to start/); assert.match(goHtml(l(p('Bob')), 'Bob', true), /changed the match/);
   assert.doesNotMatch(crewHtml(l(p('<b>x')), 'Ann'), /<b>/);
+});
+test('the lobby shows spectators apart from the players, and says what is missing when nobody plays', () => {
+  const p = (id, o) => ({ id, name: id, color: '#fff', online: true, ...o }), w = (id) => p(id, { watch: true, color: null }), l = (rules, ...players) => ({ host: 'Ann', rules, players }), rules = (bots, warships = 0) => ({ bots, warships, fleet: { count: 0 } });
+  assert.match(crewHtml(l(null, p('Ann'), w('Bob')), 'Ann'), /Room for 3 more.*Bob.*Spectator/s); assert.match(crewHtml(l(null, w('Ann')), 'Ann'), /Room for 4 captains.*Host, spectator/s);
+  assert.match(goHtml(l(null, p('Ann'), p('Cy', { ready: true }), w('Bob')), 'Ann'), /Everyone is ready/); assert.match(goHtml(l(null, p('Ann'), w('Bob')), 'Bob'), /You are a spectator\. Waiting for Ann to start/); assert.doesNotMatch(goHtml(l(null, p('Ann'), w('Bob')), 'Bob'), /Ready up/);
+  assert.match(goHtml(l(null, p('Ann'), w('Bob')), 'Ann'), /disabled.*nobody to play against/); assert.doesNotMatch(goHtml(l(null, w('Ann')), 'Ann'), /disabled/);
+  assert.match(goHtml(l(rules(['any']), w('Ann')), 'Ann'), /disabled.*something to watch/); assert.doesNotMatch(goHtml(l(rules(['any'], 1), w('Ann')), 'Ann'), /disabled/); assert.doesNotMatch(goHtml(l(rules(['any', 'any']), w('Ann')), 'Ann'), /disabled/);
 });

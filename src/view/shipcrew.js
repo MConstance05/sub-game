@@ -3,8 +3,9 @@
 import { createPeople, outfit } from './peoplefigure.js';
 import { wrapAngle, clamp } from '../sim/constants.js';
 import { FORM } from './cargohull.js';
+import { Vector3 } from 'three';
 
-const NAVY = 0x18202f, PI = Math.PI, SEEN = 700;
+const at = new Vector3(), NAVY = 0x18202f, PI = Math.PI, SEEN = 700;
 const STEEL = [[-76, 11.3], [-72, 10.72], [-70, 10.46], [-68, 10.21], [-66, 9.96], [-64, 9.72], [-60, 9.28], [-56, 8.89], [-52, 8.53], [-48, 8.22], [-44, 7.95], [-40, 7.72], [-36, 7.53], [-32, 7.38], [-28, 7.28], [-24, 7.22], [-20, 7.2], [80, 7.2]]; // the deck rises towards the bow
 export const steelAt = (z) => { for (let i = 1; i < STEEL.length; i++) if (z <= STEEL[i][0]) { const [a, b] = [STEEL[i - 1], STEEL[i]]; return a[1] + ((b[1] - a[1]) * clamp((z - a[0]) / (b[0] - a[0]), 0, 1)); } return 7.2; };
 const deckhand = { shirt: NAVY, legs: NAVY, collar: true, on: 'cap', hat: NAVY, gloves: null }, atRopes = { ...deckhand, on: 'hard', vest: 0xc8400f, kind: 'kapok', gloves: 0x6e5a38 };
@@ -51,9 +52,11 @@ export function folkStep(T, { fight = false, heli = null, pad = false }, dt) {
 }
 // Once a frame for each destroyer or container ship that is drawn. o: the ship, q: what the host says of it
 export function shipCrew(stage, o, q, dt, far, plan = 'navy') {
-  const u = o.userData, away = far > SEEN || q.lo || q.br !== undefined || Math.abs(q.r ?? 0) > 0.14 || stage.camera.position.y < 0; if (away) { if (u.crew) u.crew.g.visible = false; return; }
+  const u = o.userData, dying = q.lo || q.br !== undefined, away = far > SEEN || (dying && (!u.crew || q.y < -12)) || (!dying && Math.abs(q.r ?? 0) > 0.14) || stage.camera.position.y < 0; if (away) { if (u.crew) u.crew.g.visible = false; return; }
   if (!u.crew) { const list = newFolk(Math.random, PLANS[plan].folk), g = createPeople(list.length); if (!g) return; o.add(g); u.crew = { list, g, deck: PLANS[plan].deck }; const was = u.dispose; u.dispose = () => { g.userData.dispose(); was?.(); }; for (const n of ['launch', 'fire', 'firing', 'rockets', 'tubes']) { const f = u[n]; if (f) u[n] = (...a) => { u.crew.hot = 8; return f(...a); }; } } // whatever it fires sends them to cover
   const T = u.crew; T.g.visible = true; let heli = null; for (const a of stage.aloft ?? []) if (a.ak !== 2 && a.y < 90) { const d = Math.hypot(a.x - q.x, a.z - q.z); if (d < 260) heli = Math.min(heli ?? 999, d); }
   const mark = (q.ht?.length ?? 0) + ',' + (q.bh?.length ?? 0) + ',' + (q.fs?.length ?? 0); if (mark !== T.mark) { T.mark = mark; for (const p of T.list) p.off ||= [...(q.ht ?? []).map((h) => [h[0], h[2], h[3] + 5]), ...(q.fs ?? []).map((f) => [f[0], f[2], 5])].some(([x, z, r]) => Math.hypot(p.x - x, p.z - z) < r); }
-  folkStep(T, { fight: !!q.gy || (plan === 'cargo' && !!q.ht?.length) || (T.hot = Math.max(0, (T.hot ?? 0) - dt)) > 0, heli: q.hd ? null : heli, pad: !!q.hd }, Math.min(dt, 0.1)); T.g.userData.show(T.list, dt, stage.camera);
+  folkStep(T, { fight: !!q.gy || (plan === 'cargo' && !!q.ht?.length) || (T.hot = Math.max(0, (T.hot ?? 0) - dt)) > 0, heli: q.hd ? null : heli, pad: !!q.hd }, Math.min(dt, 0.1)); if (dying && (T.quit = (T.quit ?? 0) + (Math.abs(q.r ?? 0) > 0.06 || q.y < -4 ? dt : 0)) > 1) T.list.forEach((p, i) => { p.off ||= T.quit > 1 + i * 1.3; }); // one after another they leave her
+  const was = u.cutAt == null ? null : T.list.map((p) => { const h = u.partAt(p.z), { x, z } = p; h.updateMatrix(); at.set(x, p.y, z).applyMatrix4(h.matrix); p.x = at.x; p.y = at.y; p.z = at.z; return [x, z]; });
+  T.g.userData.show(T.list, dt, stage.camera); was?.forEach(([x, z], i) => { T.list[i].x = x; T.list[i].z = z; });
 }

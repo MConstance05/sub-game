@@ -32,7 +32,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | 3 | Drop a decoy (a burst of glowing pods that draws torpedoes away). Two are ready at a time, 3 seconds apart, and both are back 14 seconds after the last one. While you fly a jet or helicopter, your crew drops them for you when a torpedo homes on your submarine |
 | 4 | Launch the SeaScan drone, then switch between it and your submarine. It maps the sea floor |
 | 5 | Drop a sonar mine. It pings when an enemy comes in range and explodes when they come within 70 m |
-| 7 | Canister launcher, on the surface only: twelve explosive canisters at the locked target, or at a spot picked on the map, 250 to 1400 m away |
+| 7 | Canister launcher, on the surface only: twelve explosive canisters at the locked target, or at a spot picked on the map, 150 to 1400 m away. Hold 7 to raise the launcher without firing, and hold it again to fold it away |
 | 8 | Aim the round's one SLBM (a nuclear missile) on the map, then click to launch it (30 m or shallower). It leaves 40 seconds later. It sinks ships within 300 m, harms everything within 400 m that is less than 150 m deep, and its shockwave does a little damage near the surface out to 800 m. Press 8 again to call it off |
 | 9 | The same with the round's one deep SLBM. While you pick its spot the mouse wheel sets how deep it goes off, from 50 m down to just above the sea floor, and Shift with the wheel zooms the map. It is deadly to submarines in the deep and, unless it goes off shallow and close by, does little near the surface, but its wave damages ships and shallow submarines close by |
 | R | Release a radio buoy (150 m deep or shallower, 15 knots or slower). A cable joins you to it, which breaks if you stay above 15 knots. With all 800 m of it out you drag the buoy along, at 10 knots or slower. It links you with your aircraft while you are deeper than 20 m. Shallower than that your own mast does |
@@ -60,6 +60,26 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 ### The guide
 
 The guide on the main menu shows every ship, aircraft and weapon as a live 3D model that you can turn and zoom, with what it is for and how to counter it. "In action" shows it in the sea or the sky with its flames and wakes, "Model only" shows the bare model on grey. It is also in the lobby, and on the Esc menu during a match, where it shows only the text.
+
+### Watching
+
+Pick **Watch** instead of **Command a submarine**, in the room of a match with friends or under **Play alone**, where only the computer's submarines then fight. A spectator takes no player's place, makes no sound, can't be detected and can't change anything, and sees all of it: every submarine, ship, aircraft, missile, torpedo and mine, on the map too. Up to four people can watch a match, also from the middle of it on. Everyone in the match sees by name who watches.
+
+| Keys | What they do |
+| --- | --- |
+| W A S D, Space, C, Shift | Fly anywhere, over and under the water. The wheel sets how fast |
+| ← → | Follow the submarines, ships and aircraft, one after another. The wheel sets how far away you are |
+| Tab | See what one player sees: their view, their instruments and map, without the row of weapon buttons, and only what they have found. ← and → go on to the next player. Tab again, or E, and the free camera is back where you left it |
+| V | Follow a weapon: the newest first, then the next older one |
+| F or a click | Follow what is in the middle of the screen, or let it go |
+| M | Map. Click on something to follow it, or anywhere else to go there |
+| L | Clear water, or the real light under water |
+| N, O | Names and marks, the list of keys |
+| H | Hide everything on the screen but the picture, or show it again, also in a player's view |
+
+Through a player's eyes the view goes where they look, also while they watch a torpedo or fly a jet or a helicopter. The computer's submarines look nowhere, so there the mouse turns the view. Nothing can be steered or fired. When that player is sunk, the free camera comes back after a few seconds.
+
+Players who are out for the rest of a round get the same camera until it ends. The host can switch that off in the room.
 
 ### Your own match
 

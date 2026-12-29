@@ -33,7 +33,8 @@ export function createShipDebris(scene, effects, splash) {
       if (low > 0) {
         b.v.y -= 9.8 * dt; p.addScaledVector(b.v, dt);
         // off the ship's side, or the roof it lands on
-        const at = o.worldToLocal(w.copy(p)); if (b.t < 9 && at.y > -3 && Math.abs(at.x) < (o.userData.wideAt?.(at.z, at.y - b.big * 0.12, Math.sign(at.x)) ?? 0) - 0.3) { v.set(b.side * (5 + Math.random() * 3), 0, r(2)).applyQuaternion(o.getWorldQuaternion(q4)); b.v.x = b.v.x * 0.3 + v.x; b.v.z = b.v.z * 0.3 + v.z; if (b.v.y < 0) b.v.y *= -0.28; p.y += dt * 4; b.rate *= 1.05; }
+        const u = o.userData; let half = o, on = true; if (u.cutAt != null) { half = u.partAt(o.worldToLocal(w.copy(p)).z); half.worldToLocal(w.copy(p)); on = half === u.partAt(1e4) ? w.z > u.cutAt : w.z < u.cutAt; } // in the gap of a broken ship there is nothing to bounce off
+        const at = half.worldToLocal(w.copy(p)); if (on && b.t < 9 && at.y > -3 && Math.abs(at.x) < (o.userData.wideAt?.(at.z, at.y - b.big * 0.12, Math.sign(at.x)) ?? 0) - 0.3) { v.set(b.side * (5 + Math.random() * 3), 0, r(2)).applyQuaternion(o.getWorldQuaternion(q4)); b.v.x = b.v.x * 0.3 + v.x; b.v.z = b.v.z * 0.3 + v.z; if (b.v.y < 0) b.v.y *= -0.28; p.y += dt * 4; b.rate = b.calm ? b.rate : Math.min(5, b.rate * 1.05); }
         if (b.t < 6 && !b.calm && Math.random() < dt * 26) effects.emit('soot', p.x + r(1.5), p.y + r(1.5), p.z + r(1.5), b.v.x * 0.2 + r(1), 1, b.v.z * 0.2 + r(1), 0.7 + Math.random() * b.big * 0.16, 2 + Math.random() * 2, 2, 0.42);
       } else {
         if (!b.wet) { b.wet = 0.001; splash(p.x, p.z, Math.min(0.5, 0.05 + b.big * 0.022)); b.v.multiplyScalar(0.35); b.rate *= 0.4; }

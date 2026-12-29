@@ -1,5 +1,6 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
 import { Deck } from './deck.js';
+import { drawGrid } from './mapgrid.js';
 import { PODS, THROTTLES, sweepsOf, SUB, WORLD, KNOT, TORPEDO, MISSILE, HYPER, PLAN, ICBM, DEEPNUKE, burstAt, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, NUKETORP, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, PLUNGE, PILOT, SYSTEMS, SYSTEM_REPAIR, ROUND, ORBITAL, JET, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
 import { KINDS } from '../sim/jetaim.js';
 import { LOADS as JETLOAD } from '../jetfly.js';
@@ -7,15 +8,17 @@ import { lightRange, sheetsAt, lands, passTime } from '../sim/orbital.js';
 import { icons } from './icons.js';
 import { hyperTime } from '../sim/hyper.js';
 import { drawDepth, tagDepth } from './burstdepth.js';
+import { drawMeter, reading } from './depthmeter.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const AMBER = '#ffc452', RED = '#ff5a45', WHITE = '#e9f1f3', OWN = '#7fe3c4', ICE = '#9fd8ff', CALM = '#a9b8bd';
+const AMBER = '#ffc452', RED = '#ff5a45', WHITE = '#e9f1f3', OWN = '#7fe3c4', ICE = '#9fd8ff', NAVY = '#c3ccd2', CALM = '#a9b8bd';
 const FONT = '"Barlow Condensed", "Arial Narrow", sans-serif';
 const deg3 = (a) => String(Math.round(((a * 180) / Math.PI + 360) % 360) % 360).padStart(3, '0');
 export const km = (m) => (m / 1000).toFixed(m < 9950 ? 1 : 0) + ' km';
 const FAST = '#ffe27a', big = (k) => k === 'n' || k === 'd'; // hypersonics, and whether a kind on the plan is an SLBM
-const DEPTH_MAX = 440;
 const many = (n) => (n === Infinity ? '∞' : n);
+// The line of help at the bottom of a map `w` wide: smaller letters where it would not fit
+const helpLine = (g, text, w) => { g.font = `600 17px ${FONT}`; const size = Math.max(12, Math.floor(Math.min(17, (17 * (w - 16)) / g.measureText(text).width) * 2) / 2); g.font = `600 ${size}px ${FONT}`; g.fillText(text, w / 2, w - 14, w - 16); };
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
 
 const SLOTS = [
@@ -116,7 +119,7 @@ export class Hud {
   }
 
   setRoster(players, meId, wins, sunk) {
-    const card = (p) => `<div class="player ${sunk.has(p.id) ? 'sunk' : ''} ${p.online ? '' : 'away'}" style="--c:${p.color}">${icons.sub}<span>${esc(p.name)}${p.id === meId ? ' <small>you</small>' : ''}</span><span class="pips">${Array.from({ length: wins }, (_, i) => `<i class="${i < p.score ? 'on' : ''}"></i>`).join('')}</span></div>`;
+    const card = (p) => `<div data-id="${esc(p.id)}" class="player ${sunk.has(p.id) ? 'sunk' : ''} ${p.online ? '' : 'away'}" style="--c:${p.color}">${icons.sub}<span>${esc(p.name)}${p.id === meId ? ' <small>you</small>' : ''}</span><span class="pips">${Array.from({ length: wins }, (_, i) => `<i class="${i < p.score ? 'on' : ''}"></i>`).join('')}</span></div>`;
     this.r.left.parentElement.classList.toggle('many', players.length > 6);
     const half = Math.ceil(players.length / 2);
     this.r.left.innerHTML = players.slice(0, half).map(card).join('');
@@ -124,6 +127,7 @@ export class Hud {
   }
 
   note(html, box = 'feed', ms = 7000, cls = '') {
+    if (this.hush) return; // meant for a captain, not for a spectator
     const e = document.createElement('div');
     e.className = cls; e.innerHTML = html;
     this.r[box].append(e);
@@ -133,13 +137,14 @@ export class Hud {
   alert(key, text, cls = 'warn') { (this.alerts ??= new Map()).set(key, { text, cls, until: performance.now() + 400 }); }
   clearNotes() { for (const k of ['feed', 'ribbons', 'alerts']) this.r[k].innerHTML = ''; this.last = {}; }
 
-  update({ me, air = {}, drone, now, round, practice, custom, limit = ROUND.limit, sweeps = true, ffa, hint, terrain, auto, incoming }) {
+  update({ me, air = {}, drone, now, round, practice, custom, limit = ROUND.limit, sweeps = true, ffa, hint, terrain, auto, incoming, watched }) {
     const r = this.r;
+    if (watched && practice) limit = Infinity; // it goes on until somebody ends it
     if (this.limit !== limit || this.swept !== sweeps) { this.limit = limit; this.swept = sweeps; this.sweeps = sweeps ? sweepsOf(limit) : []; }
     const left = now < 0 ? Math.ceil(-now) : limit === Infinity ? now : now < this.sweeps[0] ? this.sweeps[0] - now : Math.max(0, limit - now); // without a limit it counts up
-    this.set(r.time, 'text', practice && now >= 0 ? (custom ? 'CUSTOM MATCH' : 'PRACTICE') : now < 0 ? String(left) : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`);
+    this.set(r.time, 'text', practice && now >= 0 && !watched ? (custom ? 'CUSTOM MATCH' : 'PRACTICE') : now < 0 ? String(left) : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`);
     const next = this.sweeps.find((t) => t > now);
-    this.set(r.round, 'text', practice ? (ffa ? 'Every sub for itself' : 'Weapons refill') : now < 0 ? `Round ${round} starts` : limit === Infinity ? `Round ${round} · no time limit` : !this.sweeps.length ? `Round ${round} · time left` : now < this.sweeps[0] ? `Round ${round} · until sweeps` : `Time left · ${next ? `sweep in ${Math.ceil(next - now)} s` : 'last sweep is over'}`);
+    this.set(r.round, 'text', practice ? (watched ? 'Goes on until you leave' : ffa ? 'Every sub for itself' : 'Weapons refill') : now < 0 ? `Round ${round} starts` : limit === Infinity ? `Round ${round} · no time limit` : !this.sweeps.length ? `Round ${round} · time left` : now < this.sweeps[0] ? `Round ${round} · until sweeps` : `Time left · ${next ? `sweep in ${Math.ceil(next - now)} s` : 'last sweep is over'}`);
     this.set(r.hint, 'text', hint ?? '');
     const t = performance.now();
     let html = '';
@@ -184,8 +189,8 @@ export class Hud {
     this.slots.anti.el.classList.toggle('auto', !!auto); this.slots.anti.el.classList.toggle('urge', !!incoming && !auto && me.an > 0 && me.acd === 0 && -me.y <= ANTI.depth && Math.hypot(incoming.x - me.x, incoming.y - me.y, incoming.z - me.z) < ANTI.range);
     for (const [id, n, deep] of [['icbm', me.ib, 0], ['deep', me.ud, 1]]) { const on = [me.ip, ...(me.iq ?? [])].find((q) => q && q[3] === deep); this.slot(id, n, on ? Math.min(1, on[0] / on[6]) : 0, n > 0 && !dive); this.slots[id].el.classList.toggle('urge', !!on); }
     const lo = me.lo ?? 0, held = lo ? me.la[lo] : me.rs, box = this.slots.rockets.el, went = me.pd && this.last.lift > me.pd[1]; this.last.lift = me.pd?.[1] ?? 0;
-    if (this.last.pod !== lo) { this.last.pod = lo; box.querySelector('svg').outerHTML = icons[PODS[lo]]; box.title = `${['Canister launcher: twelve explosive canisters', 'Launcher with anti-air missiles: goes up, looks round and fires by itself', 'Launcher with missile defence: goes up, looks round and fires by itself', 'Launcher with a close-in gun: goes up, looks round and fires by itself'][lo]}. Only on the surface`; }
-    this.slot('rockets', held, lo ? 0 : me.pdc / ROCKETS.reload, held > 0 && (lo > 0 || me.pdc === 0) && -me.y <= ROCKETS.awash && !this.offs?.includes(PODS[lo])); box.classList.toggle('out', !!me.pd); this.tag('rockets', me.pd && lo ? (went ? 'Folding' : me.pd[1] < 1 ? 'Rising' : me.lt ? 'Firing' : 'Watch') : '');
+    if (this.last.pod !== lo) { this.last.pod = lo; box.querySelector('svg').outerHTML = icons[PODS[lo]]; box.title = `${['Canister launcher: twelve explosive canisters. Hold 7 to raise it without firing', 'Launcher with anti-air missiles: goes up, looks round and fires by itself', 'Launcher with missile defence: goes up, looks round and fires by itself', 'Launcher with a close-in gun: goes up, looks round and fires by itself'][lo]}. Only on the surface`; }
+    this.slot('rockets', held, lo ? 0 : me.pdc / ROCKETS.reload, held > 0 && (lo > 0 || me.pdc === 0) && -me.y <= ROCKETS.awash && !this.offs?.includes(PODS[lo])); box.classList.toggle('out', !!me.pd); this.tag('rockets', me.pd && lo ? (went ? 'Folding' : me.pd[1] < 1 ? 'Rising' : me.lt ? 'Firing' : 'Watch') : lo ? '' : me.ph ? (me.ph === 4 ? 'Folding' : me.pd[1] < 1 ? 'Rising' : me.ph === 1 ? (me.pdc > 0 ? 'Loading' : 'Ready') : 'Firing') : held > 0 && -me.y <= ROCKETS.awash && !this.offs?.includes('rockets') ? 'Hold: up' : '');
     this.slot('buoy', me.bn, me.bw ? 0 : me.bcl / BUOY.cooldown, me.bw || (me.bn > 0 && me.bcl === 0 && -me.y <= BUOY.deepest)); this.slots.buoy.el.classList.toggle('out', !!me.bw); this.tag('buoy', me.bw === 2 ? (buoy?.left < 60 ? clock(buoy.left) : buoy?.ta ? 'Dragged' : `${buoy?.cl ?? 0} m`) : me.bw ? 'Rising' : '');
     this.slot('plane', me.aw, 0, plane || (me.aw > 0 && me.lk)); this.slots.plane.el.classList.toggle('out', !!plane); this.tag('plane', plane ? (plane.on ? clock(plane.left) : plane.left > 0 ? 'Coming' : 'Leaving') : '');
     this.slot('heli', '', heli ? 0 : me.hcd / HELI.again, heli || (me.hc > 0 && me.lk)); this.slots.heli.el.classList.toggle('out', !!heli); this.tag('heli', heli ? (heli.left > 0 ? clock(heli.left) : 'Leaving') : me.hcd > 0 ? clock(me.hcd) : '');
@@ -236,39 +241,15 @@ export class Hud {
     s.el.classList.toggle('ok', !!ok);
   }
 
+  pressing(on) { this.slots.rockets.el.classList.toggle('pressing', on); } // 7 is held down: its button fills up until the launcher rises
   tag(id, text) { const s = this.slots[id]; if (s.tag === text) return; s.tag = text; s.el.querySelector('.auto').textContent = text; s.el.classList.toggle('auto', !!text); }
   canHover({ x, z }) { return Math.hypot(x, z) <= WORLD.battleRadius && this.terrain.heightAt(x, z) <= -HELI.shallow; }
 
   drawGauge(me, terrain) {
-    const c = this.r.gauge, g = c.getContext('2d'), d = this.dpr;
-    if (!c.width) return;
-    g.setTransform(d, 0, 0, d, 0, 0);
-    const w = c.width / d, h = c.height / d, top = 14, bot = h - 14, x = w - 34;
-    const y = (dep) => top + (clamp(dep, 0, DEPTH_MAX) / DEPTH_MAX) * (bot - top);
-    const floor = -terrain.heightAt(me.x, me.z), crush = me.cr ?? SUB.crushDepth, key = [w, h, d, ...[y(floor), y(crush), y(-me.oy), y(-me.y)].map((q) => Math.round(q * d * 2))].join();
-    if (this.gaugeKey === key) return; // nothing has moved by half a pixel
-    this.gaugeKey = key;
-    g.clearRect(0, 0, w, h);
-    g.fillStyle = 'rgba(8,24,33,0.6)'; g.fillRect(0, 0, w, h);
-    g.fillStyle = 'rgba(4,14,20,0.7)'; g.fillRect(x, top, 22, bot - top);
-    g.fillStyle = 'rgba(127,227,196,0.35)'; g.fillRect(x, y(0), 22, y(SUB.missileDepth) - y(0));
-    g.fillStyle = 'rgba(159,216,255,0.28)'; g.fillRect(x, y(SUB.missileDepth), 22, y(ANTI.depth) - y(SUB.missileDepth));
-    g.fillStyle = 'rgba(233,241,243,0.45)'; g.fillRect(x, y(0), 22, y(SUB.periscopeDepth) - y(0));
-    g.fillStyle = 'rgba(255,90,69,0.4)'; g.fillRect(x, y(crush), 22, bot - y(crush));
-    g.fillStyle = '#7d705a'; g.fillRect(x, y(floor), 22, bot - y(floor));
-    g.font = `500 12px ${FONT}`; g.textAlign = 'right'; g.textBaseline = 'middle';
-    g.shadowColor = 'rgba(0,0,0,0.8)'; g.shadowBlur = 3;
-    g.fillStyle = 'rgba(233,241,243,0.75)';
-    for (let q = 0; q <= 400; q += 100) { g.fillRect(x - 5, y(q) - 0.5, 5, 1); if (q) g.fillText(q, x - 9, y(q)); }
-    g.fillStyle = WHITE; g.fillText('Satellite', x - 9, y(0) + 2);
-    g.fillStyle = OWN; g.fillText('Missiles', x - 9, y(SUB.missileDepth) - 2);
-    g.fillStyle = ICE; g.fillText('Anti-missile', x - 9, y(ANTI.depth) - 1);
-    g.fillStyle = '#8fc7dd'; g.fillText('Layer', x - 9, y(WORLD.layerDepth) + 1);
-    g.setLineDash([3, 3]); g.strokeStyle = '#8fc7dd'; g.beginPath(); g.moveTo(x - 6, y(WORLD.layerDepth)); g.lineTo(x + 22, y(WORLD.layerDepth)); g.stroke(); g.setLineDash([]);
-    g.fillStyle = RED; g.fillRect(x - 5, y(crush) - 1, 27, 2); { const at = crush + 22, near = Math.round(at / 100) * 100; g.fillText(crush < SUB.crushDepth - 4 ? `Crush ${crush}` : 'Crush', x - 9, y(Math.abs(at - near) < 20 ? near + (at < near ? -22 : 22) : at)); }
-    g.shadowBlur = 0;
-    const oy = y(-me.oy); g.strokeStyle = AMBER; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 3, oy); g.lineTo(x + 25, oy); g.stroke(); g.lineWidth = 1;
-    const my = y(-me.y); g.fillStyle = WHITE; g.beginPath(); g.moveTo(x + 22, my); g.lineTo(x + 32, my - 6); g.lineTo(x + 32, my + 6); g.fill(); g.fillRect(x, my - 1, 22, 2);
+    const c = this.r.gauge, d = this.dpr; if (!c.width) return;
+    const now = reading(me, -terrain.heightAt(me.x, me.z)), dot = (c.height / 440) * 2, key = [c.width, c.height, ...Object.values(now), Math.round(me.y * dot), Math.round(me.oy * dot)].join();
+    if (this.gaugeKey === key) return; // no number has changed and nothing has moved by half a dot
+    this.gaugeKey = key; drawMeter(c.getContext('2d'), c.width / d, c.height / d, d, now, -me.y, -me.oy);
   }
 
   // ---- chart -------------------------------------------------------------
@@ -319,7 +300,7 @@ export class Hud {
 
   // How many metres so many pixels are on the map as it is zoomed now
   metres(px) { return (px * WORLD.hardRadius * 2) / (this.r.map.width / this.dpr) / this.mapZoom; }
-  drawMap({ lock, me, contacts, state, yaw, players, meId, survey, riding, lines, names }) {
+  drawMap({ lock, me, contacts, state, yaw, players, meId, survey, riding, lines, names, eye }) {
     const c = this.r.map, g = c.getContext('2d'), d = this.dpr;
     if (!c.width) return;
     // 25 times a second is plenty for a small chart. The large one has a pointer on it, so it keeps up with the mouse
@@ -331,19 +312,12 @@ export class Hud {
     const X = (x) => (x - mid.x) * s + w / 2, Y = (z) => (z - mid.z) * s + w / 2, side = R * 2 * s;
     g.clearRect(0, 0, w, w); g.drawImage(this.chart, X(-R), Y(-R), side, side);
     if (survey) g.drawImage(survey, X(-R), Y(-R), side, side); // the floor your SeaScan has charted
-    g.strokeStyle = 'rgba(220,238,242,0.13)'; g.lineWidth = 1;
-    const cells = 8;
-    g.beginPath();
-    for (let i = 1; i < cells; i++) { const q = -R + (i * 2 * R) / cells, x = Math.round(X(q)) + 0.5, y = Math.round(Y(q)) + 0.5; g.moveTo(x, 0); g.lineTo(x, w); g.moveTo(0, y); g.lineTo(w, y); }
-    g.stroke();
-    g.fillStyle = 'rgba(220,238,242,0.55)'; g.font = `500 ${this.bigMap ? 13 : 10}px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'top';
-    for (let i = 0; i < cells; i++) { // a square that is cut off keeps its name at the edge
-      const a = -R + (i * 2 * R) / cells, b = a + (2 * R) / cells, x = Math.max(0, X(a)), y = Math.max(0, Y(a)); if (X(b) - x > 12 && x < w) g.fillText(String(i + 1), x + 3, 2); if (Y(b) - y > 30 && y < w && (i || zoom > 1)) g.fillText('ABCDEFGH'[i], 3, y + (y < 14 ? 16 : 2));
-    }
+    drawGrid(g, { X, Y, s, w, big: this.bigMap, font: FONT });
     g.strokeStyle = 'rgba(255,90,69,0.55)'; g.beginPath(); g.arc(X(0), Y(0), WORLD.battleRadius * s, 0, 7); g.stroke();
 
-    const color = (id) => players.find((p) => p.id === id)?.color ?? WHITE;
-    for (const q of state?.mn ?? []) if (q.o) { g.strokeStyle = 'rgba(159,216,255,0.4)'; g.fillStyle = 'rgba(159,216,255,0.05)'; g.beginPath(); g.arc(X(q.x), Y(q.z), MINE.far * s, 0, 7); g.fill(); g.stroke(); }
+    const color = (id) => players.find((p) => p.id === id)?.color ?? (eye ? NAVY : WHITE), hue = (q, own = OWN) => (eye ? color(q.ow) : q.o ? own : RED); // eye: where a spectator is, who sees whose everything is
+    if (eye) this.mapEye(g, X(eye.x), Y(eye.z), yaw, s);
+    for (const q of state?.mn ?? []) if (q.o && !eye) { g.strokeStyle = 'rgba(159,216,255,0.4)'; g.fillStyle = 'rgba(159,216,255,0.05)'; g.beginPath(); g.arc(X(q.x), Y(q.z), MINE.far * s, 0, 7); g.fill(); g.stroke(); }
     for (const q of state?.ac ?? []) if (q.o && q.on) { // how far your radar plane sees
       g.strokeStyle = 'rgba(159,216,255,0.75)'; g.fillStyle = 'rgba(159,216,255,0.09)'; g.setLineDash([6, 4]); g.beginPath(); g.arc(X(q.cx), Y(q.cz), AWACS.sees * s, 0, 7); g.fill(); g.stroke(); g.setLineDash([]);
     }
@@ -365,26 +339,26 @@ export class Hud {
       g.globalAlpha = 1;
     }
     for (const q of state?.mn ?? []) {
-      if (!q.l) continue;
+      if (!q.l && !eye) continue;
       if (q.l === 1) { g.strokeStyle = RED; g.fillStyle = 'rgba(255,90,69,0.14)'; g.setLineDash([3, 3]); g.beginPath(); g.arc(X(q.x), Y(q.z), Math.max(5, q.err * s), 0, 7); g.fill(); g.stroke(); g.setLineDash([]); }
-      this.mineMark(g, X(q.x), Y(q.z), this.bigMap ? 6 : 4, q.o ? ICE : RED);
+      this.mineMark(g, X(q.x), Y(q.z), this.bigMap ? 6 : 4, hue(q, ICE));
     }
-    for (const q of state?.tr ?? []) if (q.n) { g.fillStyle = q.w ? RED : CALM; g.save(); g.translate(X(q.x), Y(q.z)); g.rotate(q.h); g.beginPath(); if (q.cl) { g.moveTo(-1.5, -15); g.lineTo(1.5, -15); g.lineTo(2, -8); g.lineTo(3.6, -6); g.lineTo(3.6, 14); g.lineTo(-1.8, 15); g.lineTo(-3.8, 12); g.lineTo(-3.8, -5); g.lineTo(-1.8, -8); } else if (q.w) { g.moveTo(0, -9); g.lineTo(2.4, -3); g.lineTo(2.4, 5); g.lineTo(1.5, 7); g.lineTo(-1.5, 7); g.lineTo(-2.4, 5); g.lineTo(-2.4, -3); } else if (q.k) { g.moveTo(0, -7); g.lineTo(2.6, -3); g.lineTo(2.6, 6); g.lineTo(-2.6, 6); g.lineTo(-2.6, -3); } else g.ellipse(0, 0, 1.8, 4, 0, 0, 7); g.fill(); g.restore(); }
-    for (const t of state?.tp ?? []) { if (t.nk) { g.strokeStyle = t.o ? OWN : RED; g.globalAlpha = t.nk === 2 ? 0.8 : 0.4; g.setLineDash([4, 4]); g.beginPath(); g.arc(X(t.x), Y(t.z), NUKETORP.radius * s, 0, 7); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; } g.fillStyle = t.o ? OWN : RED; g.save(); g.translate(X(t.x), Y(t.z)); g.rotate(t.h); g.fillRect(-1, -4, 2, 8); if (t.wr && this.bigMap) { g.strokeStyle = OWN; g.beginPath(); g.arc(0, 0, 8, 0, 7); g.stroke(); } g.restore(); }
-    for (const m of state?.ml ?? []) { g.strokeStyle = m.o ? OWN : RED; g.lineWidth = 2; g.beginPath(); g.arc(X(m.x), Y(m.z), 3.5, 0, 7); g.stroke(); g.lineWidth = 1; }
-    for (const m of state?.an ?? []) { g.fillStyle = m.o ? OWN : RED; g.beginPath(); g.arc(X(m.x), Y(m.z), 1.8, 0, 7); g.fill(); }
+    for (const q of state?.tr ?? []) if (q.n || eye) { g.fillStyle = q.w ? (eye ? NAVY : RED) : CALM; g.save(); g.translate(X(q.x), Y(q.z)); g.rotate(q.h); g.beginPath(); if (q.cl) { g.moveTo(-1.5, -15); g.lineTo(1.5, -15); g.lineTo(2, -8); g.lineTo(3.6, -6); g.lineTo(3.6, 14); g.lineTo(-1.8, 15); g.lineTo(-3.8, 12); g.lineTo(-3.8, -5); g.lineTo(-1.8, -8); } else if (q.w) { g.moveTo(0, -9); g.lineTo(2.4, -3); g.lineTo(2.4, 5); g.lineTo(1.5, 7); g.lineTo(-1.5, 7); g.lineTo(-2.4, 5); g.lineTo(-2.4, -3); } else if (q.k) { g.moveTo(0, -7); g.lineTo(2.6, -3); g.lineTo(2.6, 6); g.lineTo(-2.6, 6); g.lineTo(-2.6, -3); } else g.ellipse(0, 0, 1.8, 4, 0, 0, 7); g.fill(); g.restore(); }
+    for (const t of state?.tp ?? []) { if (t.nk) { g.strokeStyle = hue(t); g.globalAlpha = t.nk === 2 ? 0.8 : 0.4; g.setLineDash([4, 4]); g.beginPath(); g.arc(X(t.x), Y(t.z), NUKETORP.radius * s, 0, 7); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; } g.fillStyle = hue(t); g.save(); g.translate(X(t.x), Y(t.z)); g.rotate(t.h); g.fillRect(-1, -4, 2, 8); if (t.wr && this.bigMap) { g.strokeStyle = OWN; g.beginPath(); g.arc(0, 0, 8, 0, 7); g.stroke(); } g.restore(); }
+    for (const m of state?.ml ?? []) { g.strokeStyle = hue(m); g.lineWidth = 2; g.beginPath(); g.arc(X(m.x), Y(m.z), 3.5, 0, 7); g.stroke(); g.lineWidth = 1; }
+    for (const m of state?.an ?? []) { g.fillStyle = hue(m); g.beginPath(); g.arc(X(m.x), Y(m.z), 1.8, 0, 7); g.fill(); }
     for (const q of state?.sd ?? []) { 
       if (q.o && q.f >= 1) { // how far it sees, and where it was sent
         g.strokeStyle = 'rgba(255,224,138,0.5)'; g.fillStyle = 'rgba(255,224,138,0.07)'; g.beginPath(); g.arc(X(q.x), Y(q.z), SCAN.sight * s, 0, 7); if (!q.q) { g.fill(); g.stroke(); }
         if (q.to) this.route(g, X, Y, q);
       }
-      g.fillStyle = q.o ? '#ffe08a' : RED; g.save(); g.translate(X(q.x), Y(q.z)); g.rotate(q.h); g.beginPath(); g.moveTo(0, -5); g.lineTo(3, 4); g.lineTo(-3, 4); g.fill(); g.restore(); }
-    for (const m of state?.jm ?? []) { g.fillStyle = m.o ? OWN : RED; g.beginPath(); g.arc(X(m.x), Y(m.z), 1.8, 0, 7); g.fill(); }
+      g.fillStyle = hue(q, '#ffe08a'); g.save(); g.translate(X(q.x), Y(q.z)); g.rotate(q.h); g.beginPath(); g.moveTo(0, -5); g.lineTo(3, 4); g.lineTo(-3, 4); g.fill(); g.restore(); }
+    for (const m of state?.jm ?? []) { g.fillStyle = hue(m); g.beginPath(); g.arc(X(m.x), Y(m.z), 1.8, 0, 7); g.fill(); }
     this.shipAt = null; if (state?.ob) this.orbit(g, X, Y, s, state);
-    for (const q of state?.dc ?? []) { g.fillStyle = q.o ? OWN : RED; g.fillRect(X(q.x) - 1.5, Y(q.z) - 1.5, 3, 3); }
-    for (const q of state?.by ?? []) this.buoyMark(g, X(q.x), Y(q.z), this.bigMap ? 7 : 5, q.o ? ICE : RED);
-    for (const q of state?.ac ?? []) if (q.dk === undefined) this.airMark(g, X(q.x), Y(q.z), this.bigMap ? 1.5 : 1, q.o ? ICE : RED, q);
-    for (const m of state?.sa ?? []) { g.fillStyle = m.o ? OWN : RED; g.beginPath(); g.arc(X(m.x), Y(m.z), 1.8, 0, 7); g.fill(); }
+    for (const q of state?.dc ?? []) { g.fillStyle = hue(q); g.fillRect(X(q.x) - 1.5, Y(q.z) - 1.5, 3, 3); }
+    for (const q of state?.by ?? []) this.buoyMark(g, X(q.x), Y(q.z), this.bigMap ? 7 : 5, hue(q, ICE));
+    for (const q of state?.ac ?? []) if (q.dk === undefined) this.airMark(g, X(q.x), Y(q.z), this.bigMap ? 1.5 : 1, hue(q, ICE), q);
+    for (const m of state?.sa ?? []) { g.fillStyle = hue(m); g.beginPath(); g.arc(X(m.x), Y(m.z), 1.8, 0, 7); g.fill(); }
     const held = lock && contacts.find((c) => c.k === lock && (c.b === undefined || c.fix)); // four corners round the locked target
     if (held && me?.alive) { const { x, z } = held.fix ?? held, b = this.bigMap ? 15 : 10, l = b * 0.45; for (const [w, col] of [[3.6, 'rgba(4,14,20,0.7)'], [1.7, OWN]]) { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); for (const i of [-1, 1]) for (const j of [-1, 1]) { g.moveTo(X(x) + i * (b - l), Y(z) + j * b); g.lineTo(X(x) + i * b, Y(z) + j * b); g.lineTo(X(x) + i * b, Y(z) + j * (b - l)); } g.stroke(); } g.lineWidth = 1; }
     if (me) this.mapSub(g, X(me.x), Y(me.z), me.h, color(meId), true);
@@ -394,19 +368,22 @@ export class Hud {
     for (const q of [me?.ip, ...(me?.iq ?? [])]) if (q && !q[4]) { blast(q[1], q[2], true, q[3]); if (this.bigMap && q[7]) tagDepth(g, X(q[1]), Y(q[2]), FONT, q[7]); }
     if (this.bigMap && me?.alive && plan?.shots.length) this.planMarks(g, X, Y, me, blast, planning);
     for (const m of state?.ml ?? []) if (m.to) { blast(m.to[0], m.to[1], true, m.dp); if (this.bigMap && m.to[2]) tagDepth(g, X(m.to[0]), Y(m.to[1]), FONT, m.to[2]); }
-    for (const b of state?.jb ?? []) if (b.w === 2 && b.tx !== undefined) blast(b.tx, b.tz, true); else { g.strokeStyle = b.o ? OWN : RED; g.lineWidth = 1.4; g.beginPath(); g.arc(X(b.x), Y(b.z), 2.6, 0, 7); g.stroke(); g.lineWidth = 1; }
+    for (const b of state?.jb ?? []) if (b.w === 2 && b.tx !== undefined) blast(b.tx, b.tz, true); else { g.strokeStyle = hue(b); g.lineWidth = 1.4; g.beginPath(); g.arc(X(b.x), Y(b.z), 2.6, 0, 7); g.stroke(); g.lineWidth = 1; }
     if (this.bigMap && !planning && this.strike !== 'jet') { const by = this.strike === 'deep' ? 'Shift and scroll to zoom' : 'Scroll to zoom', tag = zoom > 1 ? `${zoom.toFixed(1)}×${this.strike === 'deep' ? ` · ${by}` : ''}` : by; g.font = `500 14px ${FONT}`; g.textAlign = 'right'; g.textBaseline = 'top'; const long = g.measureText(tag).width; g.fillStyle = 'rgba(4,14,20,0.6)'; g.fillRect(w - long - 14, 18, long + 14, 22); g.fillStyle = 'rgba(233,241,243,0.85)'; g.fillText(tag, w - 7, 22); }
+    if (eye && this.bigMap) this.watchMap(g, X, Y, w, contacts, color, players);
     if (planning && me?.alive) this.planMode(g, X, Y, w, me, blast, contacts); else if (this.bigMap && this.strike === 'jet' && me?.alive) this.jetMode(g, X, Y, w, s, state); else
     if (this.bigMap && this.strike === 'heli' && me?.alive) {
       const { x, z } = this.mapAt, ok = this.canHover(this.mapAt); g.strokeStyle = ok ? ICE : RED; g.fillStyle = ok ? 'rgba(159,216,255,0.16)' : 'rgba(255,90,69,0.12)'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), HELI.reach * s, 0, 7); g.fill(); g.stroke(); this.airMark(g, X(x), Y(z), 1.6, ok ? ICE : RED, { ak: 1, h: 0 });
-      g.fillStyle = 'rgba(4,14,20,0.78)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ok ? ICE : RED; g.fillText(ok ? `Click to ${state.ac.some((q) => q.o && q.sp && q.ak === 1) ? 'move' : 'send'} the helicopter here · J to cancel` : 'The helicopter needs open water inside the battle area', w / 2, w - 14);
+      g.fillStyle = 'rgba(4,14,20,0.78)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ok ? ICE : RED; helpLine(g, ok ? `Click to ${state.ac.some((q) => q.o && q.sp && q.ak === 1) ? 'move' : 'send'} the helicopter here · J to cancel` : 'The helicopter needs open water inside the battle area', w);
     } else if (this.bigMap && this.strike && me?.alive) {
       const { x, z } = this.mapAt, d = Math.hypot(x - me.x, z - me.z), tom = this.strike === 'tomahawk', fast = this.strike === 'hyper', cruise = this.strike === 'cruise', pod = this.strike === 'rockets', deep = this.strike === 'deep', floor = deep ? -this.terrain.heightAt(x, z) : 999, shoal = floor < DEEPNUKE.shallowest, least = fast ? HYPER.minRange : tom ? TOMAHAWK.minRange : cruise ? MISSILE.minRange : pod ? ROCKETS.minRange : deep ? DEEPNUKE.minRange : ICBM.minRange, far = d > (pod ? ROCKETS.maxRange : cruise ? MISSILE.maxRange : Infinity), up = (this.strike === 'icbm' || fast) && this.overShip(), near = !up && (d < least || far || shoal);
       if (!up) if (pod) { g.strokeStyle = 'rgba(255,178,122,0.6)'; g.setLineDash([6, 6]); for (const r of [ROCKETS.minRange, ROCKETS.maxRange]) { g.beginPath(); g.arc(X(me.x), Y(me.z), r * s, 0, 7); g.stroke(); } g.setLineDash([]); g.strokeStyle = '#ffb27a'; g.fillStyle = 'rgba(255,178,122,0.18)'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), Math.max(7, (ROCKETS.spread + 14) * s), 0, 7); g.fill(); g.stroke(); g.lineWidth = 1; } else
       if (tom || cruise || fast) { if (fast) this.tooClose(g, X(me.x), Y(me.z), s); g.strokeStyle = fast ? (near ? RED : FAST) : '#ffb27a'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(z), 9, 0, 7); g.moveTo(X(x) - 14, Y(z)); g.lineTo(X(x) + 14, Y(z)); g.moveTo(X(x), Y(z) - 14); g.lineTo(X(x), Y(z) + 14); g.stroke(); g.lineWidth = 1; } else blast(x, z, false, deep);
       g.strokeStyle = 'rgba(255,255,255,0.5)'; g.setLineDash([4, 5]); g.beginPath(); g.moveTo(X(me.x), Y(me.z)); g.lineTo(X(x), Y(z)); g.stroke(); g.setLineDash([]);
-      g.fillStyle = 'rgba(4,14,20,0.78)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = near ? RED : deep ? '#9fd8ff' : '#ffb27a'; g.fillText(up ? (fast ? 'Click to fire a hypersonic at the orbital ship · ⇧2 to cancel' : 'Click to launch the SLBM at the orbital ship · 8 to cancel') : shoal ? 'The sea is too shallow there for the deep missile' : far ? (cruise ? `Too far. Cruise missiles reach ${km(MISSILE.maxRange)}` : `Too far. The canisters reach ${km(ROCKETS.maxRange)}`) : near ? (fast ? `Too close, ${km(d)} away. A hypersonic missile needs ${HYPER.minRange / 1000} km` : `Too close to you. Pick a spot at least ${least} m away`) : fast ? `Click to fire a hypersonic, ${km(d)}, there in ${Math.round(hyperTime(d))} s${this.shipAt ? ', or on the orbital ship' : ''} · ⇧2 to cancel` : tom ? `Click to send a Tomahawk here, ${km(d)} away · M to cancel` : cruise ? `Click to send a cruise missile here, ${km(d)} away · 2 to cancel` : pod ? `Click to launch canisters here, ${km(d)} away · 7 to cancel` : deep ? `Click to launch the deep missile here, ${km(d)} away. The wheel sets its depth · 9 to cancel` : `Click to launch the SLBM here, ${km(d)} away${this.shipAt ? ', or on the orbital ship' : ''} · 8 to cancel`, w / 2, w - 15, w - 16);
+      g.fillStyle = 'rgba(4,14,20,0.78)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = near ? RED : deep ? '#9fd8ff' : '#ffb27a'; helpLine(g, up ? (fast ? 'Click to fire a hypersonic at the orbital ship · ⇧2 to cancel' : 'Click to launch the SLBM at the orbital ship · 8 to cancel') : shoal ? 'The sea is too shallow there for the deep missile' : far ? (cruise ? `Too far. Cruise missiles reach ${km(MISSILE.maxRange)}` : `Too far. The canisters reach ${km(ROCKETS.maxRange)}`) : near ? (fast ? `Too close, ${km(d)} away. A hypersonic missile needs ${HYPER.minRange / 1000} km` : `Too close to you. Pick a spot at least ${least} m away`) : fast ? `Click to fire a hypersonic, ${km(d)}, there in ${Math.round(hyperTime(d))} s${this.shipAt ? ', or on the orbital ship' : ''} · ⇧2 to cancel` : tom ? `Click to send a Tomahawk here, ${km(d)} away · M to cancel` : cruise ? `Click to send a cruise missile here, ${km(d)} away · 2 to cancel` : pod ? `Click to launch canisters here, ${km(d)} away · 7 to cancel` : deep ? `Click to launch the deep missile here, ${km(d)} away. The wheel sets its depth · 9 to cancel` : `Click to launch the SLBM here, ${km(d)} away${this.shipAt ? ', or on the orbital ship' : ''} · 8 to cancel`, w);
       if (deep && !near) drawDepth(g, X(x), Y(z), w, FONT, this.burst, floor, this.boatNear(contacts, x, z));
+    } else if (this.bigMap && this.looksOn) { // the map of somebody else
+      g.fillStyle = 'rgba(4,14,20,0.72)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#e9f1f3'; helpLine(g, 'Hold the mouse wheel to move the map · M to close', w);
     } else if (this.bigMap && me?.alive) { // the pointer. With the SeaScan switched on, a click sends it there
       const on = this.scanOn, x = X(this.mapAt.x), y = Y(this.mapAt.z), draw = (width, col) => { g.lineWidth = width; g.strokeStyle = col; g.beginPath(); if (on) g.arc(x, y, 7, 0, 7); for (const [i, j] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { g.moveTo(x + i * 4, y + j * 4); g.lineTo(x + i * 12, y + j * 12); } g.stroke(); };
       draw(3.4, 'rgba(4,14,20,0.7)'); draw(1.5, on ? '#ffe08a' : '#e9f1f3'); g.lineWidth = 1;
@@ -418,7 +395,7 @@ export class Hud {
       }
       draw(1.5, on ? '#ffe08a' : '#e9f1f3'); g.lineWidth = 1;
       g.fillStyle = 'rgba(4,14,20,0.72)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const wired = state?.tp?.some((t) => t.wr); g.fillStyle = on ? '#ffe08a' : '#e9f1f3';
-      g.fillText(this.overScan(PLAN_BUTTON) ? 'Click to plan a strike with cruise missiles and SLBMs' : over ? `Click to switch SeaScan clicks ${on ? 'off' : 'on'}` : on ? (this.adding ? 'Click to add a stop to the SeaScan route' : 'Click to send your SeaScan there · hold Shift for a route · 4 to stop') : wired ? 'Right-click to send your torpedo there · M to close' : 'Click a target to lock it · hold the mouse wheel to move the map · M to close', w / 2, w - 14);
+      helpLine(g, this.overScan(PLAN_BUTTON) ? 'Click to plan a strike with cruise missiles and SLBMs' : over ? `Click to switch SeaScan clicks ${on ? 'off' : 'on'}` : on ? (this.adding ? 'Click to add a stop to the SeaScan route' : 'Click to send your SeaScan there · hold Shift for a route · 4 to stop') : wired ? 'Right-click to send your torpedo there · M to close' : 'Click a target to lock it · hold the mouse wheel to move the map · M to close', w);
     }
   }
   // How deep the nearest boat you know of within reach of a blast there is, if you know that too
@@ -474,6 +451,18 @@ export class Hud {
       if (last && this.bigMap) g.fillText(i + 1, x + 8, y - 7);
     });
     g.lineWidth = 1;
+  }
+  // A spectator on the map: where they are and which way they look
+  mapEye(g, x, y, yaw, s) {
+    const far = 700 * s, cone = g.createRadialGradient(x, y, 0, x, y, far); cone.addColorStop(0, 'rgba(255,255,255,0.42)'); cone.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = cone; g.beginPath(); g.moveTo(x, y); g.arc(x, y, far, yaw - Math.PI / 2 - 0.5, yaw - Math.PI / 2 + 0.5); g.fill(); g.fillStyle = 'rgba(4,14,20,0.7)'; g.beginPath(); g.arc(x, y, 4.4, 0, 7); g.fill(); g.fillStyle = WHITE; g.beginPath(); g.arc(x, y, 2.8, 0, 7); g.fill();
+  }
+  // Their large map: names, a pointer, and what a click does
+  watchMap(g, X, Y, w, contacts, color, players) {
+    g.font = `600 15px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3;
+    for (const q of contacts) { const name = players.find((p) => p.id === q.k)?.name, x = X(q.x), y = Y(q.z) + 21; if (!name || x < 0 || x > w || y > w - 34) continue; g.strokeStyle = 'rgba(4,14,20,0.75)'; g.strokeText(name, x, y); g.fillStyle = color(q.k); g.fillText(name, x, y); }
+    const x = X(this.mapAt.x), y = Y(this.mapAt.z); for (const [k, col] of [[3.4, 'rgba(4,14,20,0.7)'], [1.5, WHITE]]) { g.lineWidth = k; g.strokeStyle = col; g.beginPath(); for (const [i, j] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { g.moveTo(x + i * 4, y + j * 4); g.lineTo(x + i * 12, y + j * 12); } g.stroke(); } g.lineWidth = 1;
+    g.fillStyle = 'rgba(4,14,20,0.72)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.fillStyle = WHITE; g.fillText('Click on something to follow it, or anywhere to go there · M to close', w / 2, w - 14, w - 24);
   }
   mapSub(g, x, y, h, col, own) {
     const k = this.bigMap ? 1.5 : 1;
@@ -563,7 +552,7 @@ export class Hud {
     if (over) { g.strokeStyle = '#e9f1f3'; g.lineWidth = 1.6; g.beginPath(); for (const [i, j] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { g.moveTo(px + i * 4, py + j * 4); g.lineTo(px + i * 12, py + j * 12); } g.stroke(); g.lineWidth = 1; }
     const say = { m: 'cruise missiles', h: 'hypersonic missiles', n: 'the SLBM', d: 'the deep SLBM' };
     const text = over ? { sync: P.sync ? 'The cruise missiles wait until your SLBMs are ready to leave' : 'Everything leaves as soon as it is ready', lock: `Click to add ${{ m: 'a cruise missile', h: 'a hypersonic missile', n: 'an SLBM', d: 'a deep SLBM' }[P.kind]} for the locked target. It follows it until launch`, clear: 'Take every target off the plan', go: me.sp ? 'What has not left yet stays on board' : `You have to be at ${SUB.missileDepth} m or shallower, and stay there` }[over] ?? `Click, then pick targets for ${say[over]}` : D?.placed ? 'The wheel sets its depth, with Shift it zooms · right-click takes it off' : why ?? (up ? `Click to aim ${say[P.kind].replace('missiles', 'missile').replace(/^h/, 'a h')} at the orbital ship` : on ? `Click to target this ${on.lost ? 'lost contact' : 'contact'}, ${this.nameOf(on)} · the missile follows it until launch` : P.kind === 'd' ? 'Click to place the deep SLBM · the wheel sets its depth, with Shift it zooms' : `Click to add a target for ${say[P.kind]} · right-click takes one off · I closes`);
-    g.fillStyle = 'rgba(4,14,20,0.78)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.fillStyle = why ? RED : '#ffd2b0'; g.fillText(text, w / 2, w - 14, w - 16);
+    g.fillStyle = 'rgba(4,14,20,0.78)'; g.fillRect(0, w - 30, w, 30); g.font = `600 17px ${FONT}`; g.textAlign = 'center'; g.fillStyle = why ? RED : '#ffd2b0'; helpLine(g, text, w);
   }
   // Whether the pointer is on one of the buttons in the corner of the large map
   overScan(B = SCAN_BUTTON) {
@@ -619,15 +608,15 @@ export class Hud {
     draw(3.2, 'rgba(2,18,27,0.5)'); draw(1.4); // a soft dark edge keeps it clear against the sky
   }
 
-  drawOverlay({ sea, stage, me, contacts, lock, suggest, aim, state, players, yaw, zoom, spectating, riding }) {
+  drawOverlay({ sea, stage, me, contacts, lock, suggest, aim, state, players, yaw, zoom, spectating, riding, bare }) {
     const g = this.g, d = this.dpr, W = window.innerWidth, H = window.innerHeight;
     g.setTransform(d, 0, 0, d, 0, 0);
-    g.clearRect(0, 0, W, H);
+    g.clearRect(0, 0, W, H); if (bare) return;
     g.lineJoin = 'round';
     const shade = g.createLinearGradient(0, 0, 0, 150);
     shade.addColorStop(0, 'rgba(5,18,26,0.62)'); shade.addColorStop(0.6, 'rgba(5,18,26,0.34)'); shade.addColorStop(1, 'rgba(5,18,26,0)');
     g.fillStyle = shade; g.fillRect(0, 0, W, 150);
-    this.compass(g, W, yaw, me, contacts, players);
+    if (!(this.bigMap && !me && H < 760)) this.compass(g, W, yaw, me, contacts, players); // a spectator's map covers it on a small screen
     const p = {};
     const text = (s, x, y, col = WHITE, size = 14, weight = 600) => { g.font = `${weight} ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,14,20,0.7)'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); };
     const from = riding?.ak ? riding : me ?? stage.camera.position; // the helicopter you fly
