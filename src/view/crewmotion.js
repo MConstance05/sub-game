@@ -44,6 +44,7 @@ export function createBody(rig, { seed = 0.37, name = 'idle' } = {}) {
     },
     // Everything worked out for this moment: D and P, the turn and the place of every bone in the figure's own room
     pose(fine = true, bare = false) {
+      bulge = 0;
       sample(rig, clip, t, q, hips); const kept = keep[0] || keep[1]; if (kept) { if (fade < 1) { forward(); stand(); } } if (fade < 1) { sample(rig, prev, tPrev, was, wasHips); const w = ease(fade); for (let i = 0; i < N * 4; i += 4) nlerp(q, i, was, i, q, i, w); for (let c = 0; c < 3; c++) hips[c] = wasHips[c] * (1 - w) + hips[c] * w; }
       if (me.edit) me.edit(q, hips);
       if (Math.abs(head[0]) + Math.abs(head[1]) > 1e-3) { pitchYaw(q, B.spine_03 * 4, head[0] * 0.14, 0); pitchYaw(q, B.neck_01 * 4, head[0] * 0.3, head[1] * 0.4); pitchYaw(q, B.head * 4, head[0] * 0.56, head[1] * 0.6, head[0] * 0.05); }
