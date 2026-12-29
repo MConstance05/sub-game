@@ -34,6 +34,14 @@ def bodyonly(o):  # the vest goes with the chest; an arm that is raised lifts it
         keep = float(smooth(1.425, 1.470, v.co.z)); part_ = a; w *= 1 - keep  # over the shoulder it sinks with the arm, or it would stand off like a wing
         if w: up_ = .35 * float(smooth(1.38, 1.44, v.co.z)); lo_ = float(smooth(1.30, 1.20, v.co.z)); get['clavicle_l' if v.co.x > 0 else 'clavicle_r'].add([v.index], w * up_, 'ADD'); get['spine_03'].add([v.index], w * (1 - up_) * (1 - lo_), 'ADD'); get['spine_02'].add([v.index], w * (1 - up_) * lo_, 'ADD')
         for g, x in part_: o.vertex_groups[N_[g]].add([v.index], x * keep, 'REPLACE') if keep else o.vertex_groups[N_[g]].remove([v.index])
+    # nor do the collar bones pull at its middle and its lower half: the zip would be pinched
+    T_ = [g.index for g in o.vertex_groups if g.name.startswith('thigh')]; low_ = o.vertex_groups.get('spine_01') or o.vertex_groups.new(name='spine_01')
+    for v in o.data.vertices:  # a raised knee does not take the hem along
+        for g, x in [(g.group, g.weight) for g in v.groups if g.group in T_]: o.vertex_groups[g].remove([v.index]); low_.add([v.index], x, 'ADD')
+    S_ = get['spine_03'].index; C_ = [get['clavicle_l'].index, get['clavicle_r'].index]
+    for v in o.data.vertices:
+        c = 1 - float(smooth(.02, .075, abs(v.co.x)) * smooth(1.27, 1.38, v.co.z)); l = [(g.group, g.weight) for g in v.groups if g.group in C_]
+        for g, x in l: o.vertex_groups[g].add([v.index], x * (1 - c), 'REPLACE'); o.vertex_groups[S_].add([v.index], x * c, 'ADD')
     return o
 for o in (lo, hi, v0):
     cl.weigh(o, U['jersey'], 6); bodyonly(o); s.tag(o, 'vest'); o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons))
@@ -52,7 +60,8 @@ for z in zs: h = vt.ray_cast(Vector((.0004, -.6, z)), Vector((0, 1, 0))); h = h 
 Q = np.array(Q); 
 for _ in range(6): Q[1:-1] = (Q[:-2] + 2 * Q[1:-1] + Q[2:]) / 4
 z_ = s.ribbon('zip', Q + (0, -.0052, 0), N, .024, .0022, 'zip'); z_.data.flip_normals(); cl.weigh(z_, U['jersey'], 6); bodyonly(z_); s.tag(z_, 'zip'); P.append(z_)
-g = Q[5] + (0, -.0042, 0); P.append(s.box('slider', g, (1, 0, 0), (0, 0, 1), (0, -1, 0), (.009, .013, .0045), .0015, 'metal', 'spine_03')); P.append(s.box('pull', g + (0, -.003, -.020), (1, 0, 0), (0, 0, 1), (0, -1, 0), (.006, .030, .0022), .001, 'webbing', 'spine_03'))
+g = Q[5] + (0, -.0092, 0)
+for b_ in (s.box('slider', g, (1, 0, 0), (0, 0, 1), (0, -1, 0), (.009, .013, .0045), .0015, 'metal', None), s.box('pull', g + (0, -.003, -.020), (1, 0, 0), (0, 0, 1), (0, -1, 0), (.006, .030, .0022), .001, 'webbing', None)): b_.vertex_groups.clear(); cl.weigh(b_, z_, 1); P.append(b_)
 # inflation handle: a red bead on a short cord, low on the left
 h_ = vt.ray_cast(Vector((.128, -.6, 1.115)), Vector((0, 1, 0)))[0]; h_ = np.array(h_); P.append(s.tube('cord', s.curve([h_ + (0, .002, .035), h_ + (.002, -.006, .022), h_ + (.001, -.006, .006)], 10), .0013, 6, 'webbing', 'spine_01')); P.append(s.ball('bead', h_ + (.001, -.0075, -.004), (.0062, .0062, .0095), 12, 'red', 'spine_01'))
 # collar binding and shoulder loops
@@ -119,7 +128,11 @@ for f in ('index', 'middle', 'ring', 'pinky', 'thumb'):
 h = w + fl.fbm(p, 70, 3, 5) * .0006; put(gh, p + n * h[:, None]); put(gl, verts(gh, False)[:len(gl.data.vertices)]); put(g0, verts(gh, False)[:len(g0.data.vertices)])
 bones_only = lambda o: None
 GP = []
-for sd, S in ((1, '_l'), (-1, '_r')): o = cl.band('cuff' + S, gl, lambda p: (p[:, 0] * sd > 0), B['lowerarm' + S] - B['hand' + S], [(.003, .0066), (.009, .0068), (.021, .0072), (.024, .0060), (.019, .0048)], body_t); cl.weigh(o, b0, 6); s.tag(o, 'gloveknit'); GP.append(o)
+def swap_(o, S):  # the knitted cuff stays round the sleeve when the wrist bends
+    h = o.vertex_groups['hand' + S]; t = o.vertex_groups.get('lowerarm_twist' + S) or o.vertex_groups.new(name='lowerarm_twist' + S)
+    for v in o.data.vertices:
+        for x in [g.weight for g in v.groups if g.group == h.index]: h.add([v.index], x * .1, 'REPLACE'); t.add([v.index], x * .9, 'ADD')
+for sd, S in ((1, '_l'), (-1, '_r')): o = cl.band('cuff' + S, gl, lambda p: (p[:, 0] * sd > 0), B['lowerarm' + S] - B['hand' + S], [(.003, .0066), (.009, .0068), (.021, .0072), (.024, .0060), (.019, .0048)], body_t); cl.weigh(o, b0, 6); swap_(o, S); s.tag(o, 'gloveknit'); GP.append(o)
 for o in (gl, gh, g0): s.tag(o, 'glove'); o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons))
 gloves = s.join('gloves', [gl] + GP)
 # ================= boots: sections round the foot, turning from the shaft to the toe

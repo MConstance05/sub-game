@@ -37,8 +37,11 @@ if GROUP == 'cloth':
         for g, w in enumerate(Wt[q]): j.vertex_groups[g].add([int(q)], float(w), 'REPLACE') if w > .004 else j.vertex_groups[g].remove([int(q)])
     for q in (c1, c2, c3): weigh(q, j, 5)
     SETS.append((glue('jersey', [paintid(j, 'jersey')] + [paintid(q, 'rib') for q in (c1, c2, c3)]), jh, 1))
-    t, th, tb = bring('uniform_trousers', ['trousers', 'trousers_hi', 'trousers_band']); tp, = bring('gear', ['trousers_pockets']); [scaleuv(q, TILE) for q in (t, th)]; weigh(tb, t, 5); SETS.append((glue('trousers', [paintid(t, 'trousers'), paintid(tb, 'trousers'), tp]), th, .86))
-    q, qh, qc = bring('uniform_shirt', ['shirt', 'shirt_hi', 'shirt_collar']); [scaleuv(x, TILE) for x in (q, qh)]; weigh(qc, q, 5); SETS.append((glue('shirt', [paintid(q, 'shirt'), paintid(qc, 'rib')]), qh, .55))
+    t, th, tb = bring('uniform_trousers', ['trousers', 'trousers_hi', 'trousers_band']); top_ = np.percentile(verts(tb, False)[:, 2], 97); tp, = bring('gear', ['trousers_pockets']); [scaleuv(q, TILE) for q in (t, th)]; weigh(tb, t, 5); SETS.append((glue('trousers', [paintid(t, 'trousers'), paintid(tb, 'trousers'), tp]), th, .86))
+    q, qh, qc = bring('uniform_shirt', ['shirt', 'shirt_hi', 'shirt_collar'])
+    for x in (q, qh):  # its hem goes in behind the waistband
+        w = verts(x, False); m = (w[:, 2] < top_ + .02) & (np.abs(w[:, 0]) < .22); k = smooth(top_ + .010, top_ - .006, w[:, 2]) * m; c = np.array((0, w[m, 1].mean())); d = w[:, :2] - c; d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6); w[:, :2] -= d * (.016 * k)[:, None]; put(x, w)
+    [scaleuv(x, TILE) for x in (q, qh)]; weigh(qc, q, 5); SETS.append((glue('shirt', [paintid(q, 'shirt'), paintid(qc, 'rib')]), qh, .55))
 else:
     v, vh, b, r, bo, g, gh = bring('gear', ['vest', 'vest_hi', 'belt', 'radio', 'boots', 'gloves', 'gloves_hi'])
     # the vest and the gloves carry the body's layout on their first faces, metres on the sewn-on pieces
@@ -127,7 +130,7 @@ else:
     col[k] = (col * (1 - .40 * sc[:, None]))[k]; hgt[k] -= (.00007 * sc)[k]; rough[k] += (.18 * sc + .08 * N2)[k]; grime(k, .16 + .5 * smooth(.7, .15, ao), (.40, .33, .25))
     k = is_('rubber'); put_(k, (.018, .018, .019), .62, 0, 'none', 1 + .25 * N2 + .5 * np.clip(cv, 0, 1)); grime(k, np.full(len(p), .1), (2.6, 2.4, 2.1)); hgt[k] += (.00008 * N3)[k]
     k = is_('foam'); c1, c2, _ = f.cells(p, 800, 5); put_(k, (.012, .012, .012), .96, 0, 'none', .6 + .9 * c1); hgt[k] += (.0006 * c1)[k]
-    k = is_('metal'); put_(k, (.42, .41, .39), .36, 0, 'metal', 1 + .10 * N2); grime(k, .15 + .5 * smooth(.7, .2, ao), (.35, .30, .24)); rough[k] += (.10 * N2)[k]
+    k = is_('metal'); put_(k, (.36, .35, .335), .46, 0, 'metal', 1 + .10 * N2); grime(k, .15 + .5 * smooth(.7, .2, ao), (.35, .30, .24)); rough[k] += (.10 * N2)[k]
     k = is_('lens'); put_(k, (.010, .011, .013), .07, 0); rough[k] += (.10 * np.clip(N2, 0, 1) + .08 * (np.exp(-(f.noise(p * (1, .3, 1), 200, 31) / .012) ** 2)))[k]
     k = is_('elastic'); w = np.abs(np.sin(m[:, 1] * np.pi / .0016)); put_(k, (.030, .030, .032), .88, 0, 'web', var * (.8 + .3 * w)); hgt[k] += (.00022 * w)[k]; grime(k, np.full(len(p), .20), (2.4, 2.1, 1.8))
     k = is_('glove'); q = p * np.where(p[:, :1] < 0, (-1, 1, 1), 1); c = L(.27, .185, .095); palm = smooth(.0, -.5, n[:, 0] * np.sign(p[:, 0])); put_(k, c, .74, 0, 'grain', var * (1 + .55 * np.clip(cv, -.7, .8))); hgt[k] += (.0004 * N2 + .00012 * N3)[k]; seam(k, 1.6, .0005, .0028); grime(k, .30 + .45 * palm + .30 * smooth(.86, .76, p[:, 2]), (.28, .24, .21)); 
