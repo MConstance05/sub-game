@@ -52,7 +52,7 @@ def oval(c, X, Y, Z, rows, seg=36, p=2.5):  # rows: out, half width, half height
     a = np.arange(seg) / seg * 2 * np.pi; f = (np.abs(np.cos(a)) ** p + np.abs(np.sin(a)) ** p) ** (-1 / p); return [c + X * o + (np.cos(a) * f)[:, None] * Y * w + (np.sin(a) * f)[:, None] * Z * h for o, w, h in rows]
 for sd, S in ((1, '_l'), (-1, '_r')):
     c = np.array((sd * .0835, EAR[1], EAR[2])); X = np.array((sd * 1., -.05, .10)); X /= np.linalg.norm(X); Z = np.array((0, .10, 1.)); Z -= X * (Z @ X); Z /= np.linalg.norm(Z); Y = np.cross(Z, X); k = dict(bone='head')
-    P.append(s.grid(oval(c, X, Y, Z, [(.004, .025, .034), (.004, .036, .046), (.008, .0385, .0485), (.014, .0385, .0485), (.0185, .0365, .0465), (.0185, .030, .040)]), True, name='cushion' + S, paint='rubber', flip=sd > 0, **k))
+    P.append(s.grid(oval(c, X, Y, Z, [(.004, .025, .034), (.004, .036, .046), (.008, .0385, .0485), (.014, .0385, .0485), (.0185, .0365, .0465), (.0185, .030, .040)]), True, (0,), name='cushion' + S, paint='rubber', flip=sd > 0, **k))
     P.append(s.grid(oval(c, X, Y, Z, [(.0165, .0345, .0445), (.0165, .0385, .0485), (.0175, .0400, .0500), (.0215, .0400, .0500), (.0225, .0390, .0490), (.0235, .0375, .0475), (.032, .0368, .0468), (.0405, .0345, .0442), (.0455, .0300, .0390), (.0478, .0235, .0315), (.0486, .0150, .0210)], p=2.7), True, (10,), name='cup' + S, paint='cup', flip=sd > 0, **k))
     P.append(s.grid(oval(c, X, Y, Z, [(.0478, .0190, .0262), (.0500, .0180, .0250), (.0503, .0168, .0236), (.0492, .0155, .0220), (.0488, .0080, .0120)], p=2.4), True, (4,), name='plate' + S, paint='cup', flip=sd > 0, **k))
     # wire yoke and its slide on the shell
@@ -95,7 +95,7 @@ def goggles(name, centre, on_, strap):  # centre(a): middle line of the frame at
     for t in ts:
         a_ = float(np.clip(edge(t)[0], -1, 1)); i = int(round((a_ + 1) * 18)); need[i] = max(need[i], under(at(*edge(t), 0), n[i]))
     for i in range(37): need[i] = max(need[i], under(at(A[i], .97, 0), n[i]), under(at(A[i], -.97, 0), n[i]))
-    need = np.maximum(need, need[::-1]); wide_ = np.array([max(need[max(0, i - 4):i + 5]) for i in range(37)]); wide_ = np.convolve(np.pad(wide_, 5, mode='edge'), np.ones(11) / 11, 'valid'); c = c + n * (wide_ + .0045)[:, None]; print(name, 'moved', wide_.round(3)[::6])
+    need = np.maximum(need, need[::-1]); wide_ = np.array([max(need[max(0, i - 4):i + 5]) for i in range(37)]); wide_ = np.convolve(np.pad(wide_, 5, mode='edge'), np.ones(11) / 11, 'valid'); wide_ = np.full(37, wide_.max()) if on_ is shells else wide_; c = c + n * (wide_ + .0045)[:, None]; print(name, 'moved', wide_.round(3)[::6])
     foam = []
     for q_, k_ in ((1, .93), (1, 1.035), (.72, 1.055), (.30, 1.05), (-.05, 1.03)):
         r_ = []

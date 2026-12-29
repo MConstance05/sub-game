@@ -2,12 +2,22 @@
 import numpy as np
 from common import smooth
 def _l(a, x, y): return np.interp(a, x, y)
-def scalp(p, soft=.004, low=0):  # 1 under the hair. The line runs over the forehead, back at the temples, down in front of the ear, round behind it and across the nape
+SIDE = ([-.115, -.095, -.080, -.070, -.062, -.052, -.040, -.030, -.012, .002, .010, .018, .030, .050, .070, .1], [1.76, 1.752, 1.738, 1.715, 1.685, 1.640, 1.640, 1.674, 1.678, 1.640, 1.604, 1.590, 1.582, 1.572, 1.568, 1.568])
+LINE = np.array(SIDE).T
+def above(p):  # how far above the line a place is, and how much it belongs to the sides and the nape
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     front = _l(x, [0, .02, .035, .047, .058, .068, .08], [1.752, 1.7515, 1.753, 1.758, 1.752, 1.738, 1.722])  # height of the line seen from the front
-    side = _l(y, [-.115, -.095, -.080, -.070, -.060, -.050, -.040, -.030, -.012, .004, .012, .020, .040, .070, .1], [1.76, 1.752, 1.738, 1.715, 1.690, 1.652, 1.646, 1.676, 1.680, 1.634, 1.610, 1.597, 1.588, 1.586, 1.586])
-    k = smooth(.050, .072, x) * smooth(-.112, -.085, y) if hasattr(x, 'shape') else 0; k = np.maximum(k, smooth(-.075, -.055, y)); line = front * (1 - k) + side * k
-    wob = .0024 * np.sin(p[:, 0] * 310 + 4 * np.sin(p[:, 1] * 170)) + .0011 * np.sin(p[:, 1] * 520 + p[:, 0] * 260); ear = smooth(.0835, .0855, x) * (z < 1.690) * (y > -.052) * (y < .030); return smooth(-soft, soft, z - line + wob + low) * (1 - ear)
+    side = _l(y, *SIDE)
+    k = smooth(.050, .072, x) * smooth(-.112, -.085, y); k = np.maximum(k, smooth(-.075, -.055, y)); line = front * (1 - k) + side * k
+    wob = .0024 * np.sin(p[:, 0] * 310 + 4 * np.sin(p[:, 1] * 170)) + .0011 * np.sin(p[:, 1] * 520 + p[:, 0] * 260); d = np.full(len(z), 9.)
+    for a, b in zip(LINE, LINE[1:]): e = b - a; t = np.clip(((y - a[0]) * e[0] + (z - a[1]) * e[1]) / (e @ e), 0, 1); d = np.minimum(d, np.hypot(y - a[0] - t * e[0], z - a[1] - t * e[1]))
+    return (z - line) * (1 - k) + np.where(z > side, d, -d) * k + wob, k  # at the sides measured straight to the line, which stands steep there
+def on_ear(p, isl):  # isl: in the ear's part of the layout, which also holds the bare skull round it
+    x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; return isl & (z < 1.694) & ((x > .0805) | (y < .002))
+def scalp(p, soft=.004, low=0):  # 1 under the hair. The line runs over the forehead, back at the temples, down in front of the ear, round behind it and across the nape
+    x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; e, _ = above(p); ear = smooth(.0850, .0870, x) * (z < 1.690) * (y > -.040) * (y < .012); return smooth(-soft, soft, e + low) * (1 - ear)
+def fade(p):  # clipped shorter and shorter down the sides and the nape: 0 at the line (stubble, painted on the skin), 1 where the hair has its length
+    e, k = above(p); y = p[:, 1]; high = np.interp(y, [-.09, -.05, .0, .05, .1], [.010, .018, .030, .062, .074]); return (1 - k) + k * smooth(.010, high, e)
 BROW = np.array([(.0125, 1.6880, .0052), (.020, 1.6900, .0058), (.030, 1.6925, .0053), (.040, 1.6938, .0043), (.049, 1.6922, .0031), (.057, 1.6885, .0017)])  # x, height, half width
 def brow(p):
     x, z = np.abs(p[:, 0]), p[:, 2]; c = np.interp(x, BROW[:, 0], BROW[:, 1]); w = np.interp(x, BROW[:, 0], BROW[:, 2]); return np.exp(-((z - c) / w) ** 2) * smooth(.009, .015, x) * (1 - smooth(.053, .060, x)) * (p[:, 1] < -.08)

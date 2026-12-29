@@ -42,9 +42,9 @@ if 'shirt' in WHICH:
 if 'trousers' in WHICH:
     HEM = .160  # gathered round the shaft of the boot, the cloth above it hangs over
     def leg(p): q = p * np.where(p[:, :1] < 0, (-1, 1, 1), 1); return q
-    def loose(p): z = p[:, 2]; return np.interp(z, [.05, .30, .48, .75, .88, .96, 1.0, 1.05], [.020, .020, .021, .020, .021, .017, .012, .012]) * (1 - .6 * smooth(.09, .04, np.abs(p[:, 0])) * smooth(.88, .82, z))
+    def loose(p): z = p[:, 2]; return np.interp(z, [.05, .30, .48, .75, .88, .96, 1.0, 1.05], [.023, .024, .025, .025, .024, .018, .012, .012]) * (1 - .6 * smooth(.09, .04, np.abs(p[:, 0])) * smooth(.88, .82, z))
     def before(co, E, edge):
-        z = co[:, 2]; ax_y = np.interp(z, [.05, .45, .9], [.055, .012, .0]); s = np.sign(co[:, 0]); ax_x = np.interp(z, [.05, .30, .47, .80], [.182, .168, .147, .105]); low = smooth(.93, .66, z); r = np.stack([co[:, 0] - s * ax_x, co[:, 1] - ax_y], 1); l = np.linalg.norm(r, axis=1); want = np.interp(z, [.16, .20, .28, .35, .48, .62, .78], [.080, .088, .096, .098, .097, .104, .114]); k = np.maximum(1, (l * (1 - .8 * low) + want * .8 * low) / np.maximum(l, 1e-6)); co = co.copy(); co[:, 0] = s * ax_x + r[:, 0] * k; co[:, 1] = ax_y + r[:, 1] * k; below = z < .83; co[below, 0] = s[below] * np.maximum(np.abs(co[below, 0]), .005 + .03 * smooth(.83, .70, z[below])); co = c.relax(co, E, 14, .5, hold=edge)
+        z = co[:, 2]; ax_y = np.interp(z, [.05, .45, .9], [.055, .012, .0]); s = np.sign(co[:, 0]); ax_x = np.interp(z, [.05, .30, .47, .80], [.182, .168, .147, .105]); low = smooth(.93, .66, z); r = np.stack([co[:, 0] - s * ax_x, co[:, 1] - ax_y], 1); l = np.linalg.norm(r, axis=1); want = np.interp(z, [.16, .20, .28, .35, .48, .62, .78], [.088, .101, .110, .112, .111, .116, .122]); k = np.maximum(1, (l * (1 - .88 * low) + want * .88 * low) / np.maximum(l, 1e-6)); co = co.copy(); co[:, 0] = s * ax_x + r[:, 0] * k; co[:, 1] = ax_y + r[:, 1] * k; below = z < .83; co[below, 0] = s[below] * np.maximum(np.abs(co[below, 0]), .005 + .03 * smooth(.83, .70, z[below])); co = c.relax(co, E, 14, .5, hold=edge)
         g = smooth(.205, .172, co[:, 2])
         for i in np.where(g > 0)[0]: h = tree.find_nearest(Vector(co[i])); q = np.array(h[0]); v = co[i] - q; v[2] = 0; v /= max(np.linalg.norm(v), 1e-6); co[i, :2] += (q[:2] + v[:2] * .0065 - co[i, :2]) * g[i]
         return co
@@ -54,7 +54,7 @@ if 'trousers' in WHICH:
     def fold(p):  # the cloth stacks above the boots, creases behind the knee and fans out from the crotch
         z = p[:, 2]; q = np.abs(p[:, 0]); cx = np.interp(z, [.05, .30, .47, .80, .9], [.182, .168, .147, .105, .10]); r = np.c_[q - cx, p[:, 1]]; u = np.c_[z + r[:, 1] * .45 + r[:, 0] * .25, r[:, 0] * .20, r[:, 1] * .20] + (p[:, :1] < 0) * 2.7
         low = smooth(.42, .27, z) * smooth(.175, .205, z); kn = np.exp(-((z - .50) / .075) ** 2) * (.45 + .75 * smooth(-.03, .05, p[:, 1])); d = np.hypot(q, z - .84); cr = np.exp(-(np.abs(z - .82) / .075) ** 2) * smooth(.19, .06, q); an = np.arctan2(z - .86, q + .01); fan = np.clip(1 - np.abs(fl.noise(np.c_[an * .30, 0 * an, p[:, 1] * 1.2 + (p[:, 0] < 0)], 16, 44)) * 2.6, 0, 1) ** 1.5; seat = np.exp(-((z - .775) / .05) ** 2) * smooth(.0, .05, p[:, 1])
-        return (.0060 * low + .0065 * kn + .0050 * seat + .0020 * smooth(1.0, .94, z)) * (ridge(u, 17, 41) - .22) + (.0035 * low + .003 * kn) * (ridge(u, 38, 42) - .22) + .0055 * cr * (fan - .25)
+        return (.0085 * low + .0090 * kn + .0060 * seat + .0030 * smooth(1.0, .94, z)) * (ridge(u, 17, 41) - .22) + (.0045 * low + .004 * kn) * (ridge(u, 38, 42) - .22) + .0075 * cr * (fan - .25)
     garment('trousers', legs + torso, [lambda p: 1.045 - p[:, 2], lambda p: p[:, 2] - HEM, lambda p: .26 - np.abs(p[:, 0])], loose, before, pin, fold=fold, still=held, soft=lambda p: .45 * smooth(1.03, .98, p[:, 2]) + .5 * smooth(.27, .21, p[:, 2]), grow=.085, frames=44, stiff=12, bend=.9)
 if 'trousers' in WHICH: c.band('trousers_band', bpy.data.objects['trousers'], lambda p: p[:, 2] > .9, (0, 0, 1), [(.003, .0130), (.018, .0130), (.034, .0130), (.037, .0110), (.034, .0070), (.02, .0060)], tree)
 for q in list(bpy.data.objects):

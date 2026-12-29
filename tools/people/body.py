@@ -52,7 +52,7 @@ def even(w, times, k=.5):
     deg = np.zeros(n); np.add.at(deg, E[:, 0], 1); np.add.at(deg, E[:, 1], 1)
     for _ in range(times): s = np.zeros_like(w); np.add.at(s, E[:, 0], w[E[:, 1]]); np.add.at(s, E[:, 1], w[E[:, 0]]); w = w * (1 - k) + k * s / np.maximum(deg, 1).reshape((-1,) + (1,) * (w.ndim - 1))
     return w
-A = np.stack([G[g] for g in names], 1); A = even(A, 2); A /= A.sum(1, keepdims=True); G = {g: A[:, i] for i, g in enumerate(names)}
+A = np.stack([G[g] for g in names], 1); A = even(A, 2); sh_ = sum(np.exp(-(np.linalg.norm(co - np.array(P['upperarm_l'] * Vector((s_, 1, 1))) - (0, 0, .01), axis=1) / (.085 * K)) ** 4) for s_ in (1, -1))[:, None]; A = A * (1 - sh_) + even(A, 14) * sh_; A /= A.sum(1, keepdims=True); G = {g: A[:, i] for i, g in enumerate(names)}
 # the head is bone: nothing above the jaw follows the neck
 line = np.interp(co[:, 1] / K, [-.15, -.11, -.045, .0, .06], [1.462, 1.466, 1.500, 1.515, 1.520]); lim = (line - low) * K; k = smooth(-.020, .016, co[:, 2] - lim) * (np.abs(co[:, 0]) < .13)
 for g in names: G[g] = G[g] * (1 - k) + (k if g == 'head' else 0)

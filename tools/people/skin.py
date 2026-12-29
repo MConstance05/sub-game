@@ -122,7 +122,7 @@ brow = hairline.brow(p) * head; bk_ = np.clip(brow * (.70 + .25 * f.noise(p * (.
 lid = both((.0348, -.141, 1.6727), .0145); col = col * (1 - .10 * lid[:, None] * np.array((.6, 1, .85)))
 ear = (np.where(M)[1] / S * 2 % 1 > .79) & (np.where(M)[0] > S / 2)
 # the hair's shadowed ground: dark at the root, thinner to the edge and down the sides
-hs = hairline.scalp(p, .007, -.001) * head * ~ear; strand = .5 + .5 * f.noise(np.stack([p[:, 0], p[:, 1] * .35, p[:, 2] * .35], 1), 1500, 81); thick = .86 + .10 * smooth(1.66, 1.75, z); hk = np.clip(hs * thick * (.82 + .3 * strand), 0, .95)[:, None]; col = col * (1 - hk) + np.array((.030, .020, .013)) * hk
+fd = hairline.fade(p); hs = hairline.scalp(p, .004 + .010 * (1 - fd), -.001 - .004 * (1 - fd)) * head * ~hairline.on_ear(p, ear); strand = .5 + .5 * f.noise(np.stack([p[:, 0], p[:, 1] * .35, p[:, 2] * .35], 1), 1500, 81); thick = .92 + .04 * smooth(1.66, 1.75, z); sa, sb, _s = f.cells(p * (1, 1, .55), 1250, 83); dots = np.exp(-(sa / .34) ** 2); hk = np.clip(hs * ((thick * (.82 + .3 * strand)) * fd + (1 - fd) * ((.58 + .32 * fd ** .6) + (.62 - .4 * fd) * (dots - .3))), 0, .95)[:, None]; col = col * (1 - hk) + np.array((.030, .021, .015)) * hk
 rough = .50 + .05 * n2 + .05 * n3 - .10 * nose - .05 * fore + .06 * net - .13 * lipm - .20 * nail + .05 * hand + .06 * sc; rough = np.clip(rough, .25, .8); rough = rough * (1 - hole) + .95 * hole; rough = rough * (1 - inside_) + (.42 + .5 * deep_) * inside_
 # --- pictures
 def pic(v): a = np.zeros(M.shape + v.shape[1:], np.float32); a[M] = v; return a
