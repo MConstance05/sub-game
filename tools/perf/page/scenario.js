@@ -23,6 +23,7 @@ const GAP = { carriers: 420, destroyers: 190, cargo: 190, burning: 190, subs: 19
 const kinds = S.put || S.still ? await copies() : null;
 
 // ---- the scene
+if (opts.told && !/told/.test(String(bench.takeOver))) throw new Error('This version of the game cannot play a match that was worked out beforehand');
 const setup = real(), told = opts.told ? await (await fetch(opts.told)).json() : null, was = { sample: game.interp.sample, clock: stage.clock };
 let b = null, menuAt = 0;
 if (S.menu) { // the menu or the guide, as a player has them
@@ -41,6 +42,10 @@ if (S.still || S.put) game.interp.sample = (t) => { // a calm sea with nothing i
     s[list].push(...Array.from({ length: n }, (_, i) => { const e = structuredClone(like); if (list === 'c') e.k = `copy${id++}`; else e.i = id++; delete e.lk; e.o = 0; e.x = s.me.x + (o.x ?? 0) + ((i % wide) - (wide - 1) / 2) * gap; e.z = s.me.z - first - Math.floor(i / wide) * gap - row - moved; if (o.y !== undefined) e.y = o.y + (i % 3) * 4; e.h = o.h ?? 0.7; return e; })); row += o.row ?? 0; }
   return s;
 };
+if (S.people) { // people by themselves, high over the sea where nothing else is: only in a build for developers, with ?perf
+  const { kind, n, act, wide } = S.people, crowd = await window.perfkit?.crowd(kind, n, { act, wide }); if (!crowd) { b.stop(); throw new Error(window.perfkit ? `This version has no people of the kind ${kind}` : 'People can only be measured in a build for developers'); }
+  was.crowd = crowd.group; stage.scene.add(crowd.group); const put = stage.update; stage.update = function (dt, s, t) { crowd.group.position.set(t.x, 40, t.z); put.call(stage, dt, s, t); crowd.show(Math.max(dt, 1e-3), stage.camera); };
+}
 if (S.camera) stage.moveCamera = (dt, t) => { // from, to: places in the ship's own directions, or round the player if there is no ship
   const ship = game.interp.latest && stage.carriers?.[0]?.o, k = Math.min(1, Math.max(0, (b.time - (S.from ?? 0)) / Math.max(1, (S.to ?? 10) - (S.from ?? 0)))), mix = (p, q) => p.map((v, i) => v + ((q ?? p)[i] - v) * k), c = S.camera, f = mix(c.from, c.fromEnd), to = mix(c.to, c.toEnd), h = ship ? -ship.rotation.y : 0, x = ship?.position.x ?? t.x, z = ship?.position.z ?? t.z;
   const at = ([a, y, d]) => [x + a * Math.cos(h) - d * Math.sin(h), y, z + a * Math.sin(h) + d * Math.cos(h)], cam = stage.camera; cam.position.set(...at(f)); cam.up.set(0, 1, 0); cam.lookAt(...at(to)); const fov = c.fov ?? 55; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
@@ -93,5 +98,5 @@ if (opts.how === 'count') {
   for (let n = 0; asked.length && n < 400; n++) { hand(); await new Promise((r) => setTimeout(r, 5)); } for (const k of ['t', 'work', 'gpu', 'calls', 'tris', 'heap']) frames[k].length = frames.ms.length; // the last frame has no end
   counts.push({ t: b.time, calls: frames.calls.at(-1), tris: frames.tris.at(-1), ...census() });
 }
-const after = now(); b.stop(); delete stage.update; delete stage.moveCamera; delete game.interp.sample; stage.clock = was.clock; game.pauseLoop();
+const after = now(); b.stop(); if (was.crowd) { was.crowd.removeFromParent(); was.crowd.userData.dispose?.(); } delete stage.update; delete stage.moveCamera; delete game.interp.sample; stage.clock = was.clock; game.pauseLoop();
 return { id: S.id, how: opts.how ?? 'live', timer: !!T, setup: took, frames, counts, passes, pictures, switches, before, after, uploadBytes: P.book.uploadBytes - (uploads || up0), binds: P.book.passes - pass0, longTasks: P.longTasks.slice(long0), screen: [gl.drawingBufferWidth, gl.drawingBufferHeight, R.getPixelRatio()] };

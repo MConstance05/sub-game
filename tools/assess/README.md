@@ -1,5 +1,7 @@
 # Measuring the game
 
+**For anything that is compared, use [`npm run perf`](../perf/README.md).** It covers these questions with budgets, baselines and reports. The tools here are kept because the technical assessment was made with them, and for the odd question they answer alone.
+
 Small development tools behind [the technical assessment](../../docs/technical-assessment.md). None of them is part of the published game, and none changes it.
 
 They use the real graphics card through a hidden Chrome window. Each run prints which card and backend were used: if it says SwiftShader or "Basic Render", the numbers are worthless. Close other games first, and run one timed tool at a time.

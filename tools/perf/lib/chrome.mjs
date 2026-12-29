@@ -69,22 +69,23 @@ export async function openBrowser({ w = 1920, h = 1080, uncapped = false, profil
   let id = 0; const calls = new Map(), hears = new Map(); let open = true;
   const send = (method, params = {}, session) => new Promise((ok, no) => {
     if (!open) { no(new Error('The browser is closed')); return; }
-    const n = ++id; calls.set(n, [ok, no]); ws.send(JSON.stringify({ id: n, method, params, ...(session && { sessionId: session }) }));
+    const n = ++id; calls.set(n, [ok, no, session]); ws.send(JSON.stringify({ id: n, method, params, ...(session && { sessionId: session }) }));
   });
   ws.onclose = () => { open = false; for (const [, no] of calls.values()) no(new Error('The browser is gone')); calls.clear(); };
   ws.onmessage = ({ data }) => {
     const m = JSON.parse(data);
     if (m.id) { const c = calls.get(m.id); calls.delete(m.id); if (m.error) c?.[1](new Error(m.error.message)); else c?.[0](m.result); return; }
+    if (m.method === 'Inspector.targetCrashed') for (const [n, c] of calls) if (c[2] === m.sessionId) { calls.delete(n); c[1](new Error('The page crashed, most likely because the computer ran out of memory')); } // it would never answer
     for (const f of hears.get(m.sessionId ?? '') ?? []) f(m.method, m.params);
   };
   const hear = (session, f) => { const k = session ?? ''; if (!hears.has(k)) hears.set(k, []); hears.get(k).push(f); };
   const stop = async () => {
     try { await Promise.race([send('Browser.close'), sleep(3000)]); } catch { /* gone already */ }
     for (let i = 0; i < 30 && child.exitCode === null; i++) await sleep(100);
-    child.kill(); process.off('SIGINT', cut);
+    child.kill(); process.off('SIGINT', cut); process.off('SIGTERM', cut);
     if (own) for (let i = 0; i < 5; i++) { try { fs.rmSync(home, { recursive: true, force: true }); break; } catch { await sleep(400); } }
   };
-  const cut = () => { child.kill(); process.exit(130); }; process.once('SIGINT', cut);
+  const cut = () => { child.kill(); process.exit(130); }; process.once('SIGINT', cut); process.once('SIGTERM', cut);
 
   // `init`: scripts that run in the page before anything of its own. log(...) in the page prints here
   async function page({ width = w, height = h, dpr = 1, init = [], opts = {}, say = console.log } = {}) {
@@ -97,7 +98,7 @@ export async function openBrowser({ w = 1920, h = 1080, uncapped = false, profil
       const text = p.args.map((a) => a.value ?? a.description).join(' ');
       if (text.startsWith('LOG ')) say(text.slice(4)); else if (p.type === 'error') note(text.slice(0, 600));
     });
-    await tell('Page.enable'); await tell('Runtime.enable'); await tell('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
+    await tell('Inspector.enable'); await tell('Page.enable'); await tell('Runtime.enable'); await tell('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
     await tell('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile: false });
     const quiet = `Element.prototype.requestPointerLock = () => Promise.resolve(); document.exitPointerLock = () => {}; Element.prototype.requestFullscreen = () => Promise.resolve();
       window.log = (...a) => console.log('LOG ' + a.join(' ')); window.opts = ${JSON.stringify(opts)};`;

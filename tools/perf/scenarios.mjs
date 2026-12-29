@@ -11,11 +11,14 @@
 //   view                 { yaw, pitch, dist, side, spin } round the submarine. near, far, speed: rides towards it and back
 //   camera               { from, fromEnd, to, toEnd, fov } in the directions of the aircraft carrier
 //   clock                seconds of the day of the game: none for midday, 50 sunset, 220 night, 610 sunrise
+//   people               { kind, n, act } people by themselves (src/dev/perf.js)      dev: only in a build for developers      optional: left out in versions that don't have it
 //   quick                belongs to the short check        long: a whole fight, only in the full suite
 //
 // A new one is a new line here. For a battle of its own, add a match to lib/matches.mjs; the game itself needs no change.
 const S = (id, group, kind, title, o) => ({ id, group, kind, title, when: [], ...o });
 const NIGHT = 220, SUNSET = 50, SUNRISE = 610;
+
+const people = (n, kind, how, title, o = {}, view = {}, word = '') => S(`${kind}-${n}${word && `-${word}`}`, 'people', how, title, { still: { depth: 4 }, people: { kind, n, ...o }, camera: { from: [0, 41.7, 4], to: [0, 41, -8], ...view }, to: 8, dev: true, ...(kind !== 'crew' && { optional: true }), when: ['people'] });
 
 export const SCENARIOS = [
   S('menu', 'menu', 'usual', 'Main menu, waiting', { menu: 'menu', to: 10, when: ['menu', 'water'], quick: true }),
@@ -36,7 +39,7 @@ export const SCENARIOS = [
   S('mid-depth', 'underwater', 'usual', '120 metres down', { still: { depth: 120 }, view: { spin: 0.1 }, when: ['water', 'light'] }),
   S('deep', 'underwater', 'usual', '250 metres down', { still: { depth: 250 }, view: { spin: 0.1 }, when: ['light', 'map'] }),
   S('sea-floor', 'underwater', 'usual', 'Close over the sea floor', { still: { depth: 'floor' }, view: { pitch: -0.25, spin: 0.1 }, when: ['map', 'light'] }),
-  S('sea-life', 'underwater', 'heavy', 'Among whales and fish', { still: { depth: 25 }, put: [['whales', 4, { near: 60, gap: 45, y: -22 }]], view: { yaw: 0, pitch: -0.05, dist: 90 }, when: ['people', 'model', 'water'] }),
+  S('sea-life', 'underwater', 'heavy', 'Among whales and fish', { still: { depth: 25 }, put: [['whales', 4, { near: 60, gap: 45, y: -22 }]], view: { yaw: 0, pitch: -0.05, dist: 90 }, when: ['animal', 'model', 'water'] }),
   S('trails', 'underwater', 'heavy', 'Forty torpedoes and their trails', { still: { depth: 30 }, put: [['torpedoes', 40, { y: -30 }]], view: { yaw: 0, side: -1, pitch: 0.02 }, when: ['effect', 'model'] }),
   S('blasts-below', 'underwater', 'heavy', 'Nuclear torpedoes going off under water', { fight: 'torpedoes', from: 2, to: 16, when: ['effect', 'water'] }),
 
@@ -72,11 +75,17 @@ export const SCENARIOS = [
   S('night', 'light', 'usual', 'Ships at night with their lamps', { still: { depth: 4 }, put: [['destroyers', 2, { row: 260 }], ['cargo', 1]], view: { yaw: 0, side: 1, pitch: -0.08 }, clock: NIGHT, when: ['light', 'water', 'ship'] }),
   S('night-carrier', 'light', 'heavy', 'The carrier group at night', { fight: 'carrier3', from: 13, to: 23, clock: NIGHT, when: ['light', 'ship'] }),
   S('night-below', 'light', 'usual', 'Under water at night', { still: { depth: 30 }, view: { spin: 0.1 }, clock: NIGHT, when: ['light', 'water'] }),
+
+  // People by themselves: how the cost grows with their number. They need a build for developers, which is made when they are asked for
+  ...[1, 8, 20, 40, 80].map((n) => people(n, 'crew', n > 40 ? 'stress' : 'usual', `${n} of the crew, close by`)),
+  people(40, 'crew', 'heavy', '40 of the crew, all running', { act: 'run' }, {}, 'run'), people(40, 'crew', 'usual', '40 of the crew, 60 metres away', {}, { from: [0, 44, 60], to: [0, 41, -5] }, 'far'), people(40, 'crew', 'usual', '40 of the crew behind the camera', {}, { from: [0, 41.7, 4], to: [0, 41, 30] }, 'behind'),
+  ...[1, 8, 20, 40, 80].map((n) => people(n, 'crewman', n > 40 ? 'stress' : 'heavy', `${n} of the detailed crew, close by`)),
+  people(40, 'crewman', 'heavy', '40 of the detailed crew, all walking', { act: 'walk' }, {}, 'walk'), people(40, 'crewman', 'usual', '40 of the detailed crew, 60 metres away', {}, { from: [0, 44, 60], to: [0, 41, -5] }, 'far'), people(40, 'crewman', 'usual', '40 of the detailed crew behind the camera', {}, { from: [0, 41.7, 4], to: [0, 41, 30] }, 'behind'),
 ];
-export const GROUPS = [...new Set(SCENARIOS.map((s) => s.group))], WORK = ['model', 'ship', 'people', 'crew', 'effect', 'light', 'water', 'map', 'gameplay', 'menu'];
+export const GROUPS = [...new Set(SCENARIOS.map((s) => s.group))], WORK = ['model', 'ship', 'people', 'crew', 'animal', 'effect', 'light', 'water', 'map', 'gameplay', 'menu'];
 // Which ones: ids, groups or kinds of work, with commas between
-export function choose({ only, group, work, quick, stress = true } = {}) {
+export function choose({ only, group, work, quick, stress = true, dev = false } = {}) {
   const words = (v) => (v ? String(v).split(',').filter(Boolean) : null), ids = words(only), groups = words(group), works = words(work);
   for (const [list, known, what] of [[ids, SCENARIOS.map((s) => s.id), 'scenario'], [groups, GROUPS, 'group'], [works, WORK, 'kind of work']]) for (const w of list ?? []) if (!known.includes(w)) throw new Error(`No ${what} called ${w}. There are: ${known.join(' ')}`);
-  return SCENARIOS.filter((s) => (!ids || ids.includes(s.id)) && (!groups || groups.includes(s.group)) && (!works || s.when.some((w) => works.includes(w))) && (!quick || s.quick) && (stress || s.kind !== 'stress'));
+  return SCENARIOS.filter((s) => (!ids || ids.includes(s.id)) && (!groups || groups.includes(s.group)) && (!works || s.when.some((w) => works.includes(w))) && (!quick || s.quick) && (stress || s.kind !== 'stress') && (dev || ids || groups || !s.dev || works?.includes('people')));
 }

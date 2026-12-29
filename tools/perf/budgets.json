@@ -1,0 +1,98 @@
+{
+  "about": "What the game may cost, in one place. Every number a check produces is held against the first rule that fits its name. How to read and change this: tools/perf/README.md. A budget shows what something costs and asks for a reason; it never forbids a better look or a new feature (exceptions.json).",
+  "defaults": { "info": 0.05, "warn": 0.1, "critical": 0.25 },
+  "rules": [
+    { "name": "New graphics programs in play", "category": "rendering", "match": "*/programs.new", "enforce": true, "limit": { "critical": 0 }, "hint": "Something is drawn for the first time in the middle of a match, which freezes the picture for a moment. Build and draw it once in src/view/warm.js." },
+    { "name": "Graphics programs in all", "category": "rendering", "match": ["loaded/programs", "played/programs"], "enforce": true, "least": 0, "info": 0.001, "warn": 0.03, "critical": 0.1, "limit": { "warn": 225, "critical": 260 }, "hint": "Each program makes the first start longer. Share materials, use defines sparingly, and patch materials in the way the others are patched." },
+
+    { "name": "Draw calls in a scene", "category": "rendering", "match": ["*/draws.mean", "*/draws.most"], "enforce": true, "least": 12, "hint": "Merge parts that never move by themselves, or draw equal ones in one go (InstancedMesh, BatchedMesh). Draw calls are what holds this game back first." },
+    { "name": "Triangles in a scene", "category": "rendering", "match": "*/triangles.mean", "enforce": true, "least": 100000, "hint": "Look at the levels of detail (npm run perf -- model <id>), and at what casts shadows." },
+    { "name": "Things and materials in a scene", "category": "rendering", "match": ["*/meshes", "*/materials"], "least": 10, "hint": "Many separate meshes or materials cost time on the page's own thread even when they are small." },
+    { "name": "Lights", "category": "rendering", "match": "*/lights", "least": 0, "limit": { "warn": 8, "critical": 12 }, "hint": "Every lamp that is on costs every lit pixel. Changing how many there are also makes new graphics programs." },
+    { "name": "Memory of the graphics card in a scene", "category": "memory", "match": "*/memory.card", "order": true, "enforce": true, "least": 10, "limit": { "warn": 1700, "critical": 2200 }, "hint": "Pictures are most of it. A 4096 picture costs 85 MB, a 2048 one 21, a 1024 one 5." },
+    { "skip": true, "match": ["*/memory.now", "*/live.*", "*/live.*.*", "*/setup"] },
+    { "name": "Memory of the graphics card after loading", "category": "memory", "match": ["loaded/memory.total", "loaded/memory.textures", "loaded/memory.buffers"], "enforce": true, "least": 10, "info": 0.01, "warn": 0.05, "critical": 0.15, "limit": { "warn": 1600, "critical": 2000 }, "hint": "See the list of the largest pictures in the report. Share pictures between models, and use the size that the closest view needs." },
+    { "name": "Memory of the graphics card after loading, small parts", "category": "memory", "match": ["loaded/memory.*", "loaded/geometries", "loaded/textures"], "least": 10 },
+
+    { "name": "Frame rate", "category": "frame time", "match": ["*/fps.mean", "*/fps.low1", "*/fps.low01", "*/fps.median"], "real": true, "least": 2, "hint": "See what it is bound by in the report. Bound by the processor: draw calls and work for each thing. Bound by the graphics card: resolution, see-through layers, shaders." },
+    { "name": "Time of a frame", "category": "frame time", "match": ["*/frame.mean", "*/frame.median", "*/frame.p95", "*/frame.p99", "*/cpu.mean", "*/gpu.mean"], "real": true, "least": 0.4, "hint": "Compare the passes: npm run perf -- render --only <scenario> --passes." },
+    { "name": "Evenness", "category": "frame time", "match": ["*/frame.worst", "*/frame.p999", "*/frame.pacing", "*/cpu.p99", "*/gpu.p99"], "real": true, "least": 1.5, "warn": 0.3, "critical": 1.5, "hint": "A few long frames. Look for new graphics programs, uploads and memory clean-up." },
+    { "name": "Stutters", "category": "frame time", "match": "*/stutters", "real": true, "least": 1.5, "warn": 0.3, "critical": 2, "hint": "Frames over 25 ms that took more than twice as long as those before them." },
+    { "name": "Opening a model in the guide", "category": "frame time", "match": "*/switch.worst", "real": true, "least": 10, "warn": 0.3, "critical": 1 },
+    { "name": "Script memory in a scene", "category": "memory", "match": "*/memory.heap", "real": true, "least": 25, "warn": 0.2, "critical": 0.6 },
+    { "skip": true, "match": ["*/frame.deviation"] },
+
+    { "name": "Work of a simulation step", "category": "simulation", "match": "sim/*/work", "node": true, "enforce": true, "least": 500, "info": 0.02, "warn": 0.1, "critical": 0.3, "hint": "How many pieces of code run in one step, the same on every computer. Something now runs more often. Find it: npm run perf -- sim --profile." },
+    { "name": "Time of a simulation step", "category": "simulation", "match": ["sim/*/tick", "sim/*/snapshots"], "least": 0.05, "warn": 0.15, "critical": 0.4, "hint": "Counts only if the computer had nothing else to do. Compare with the work, which does not vary." },
+    { "name": "Slowest simulation steps", "category": "simulation", "match": "sim/*/tick.p99", "least": 0.5, "warn": 0.5, "critical": 2 },
+    { "name": "Room left for the simulation", "category": "simulation", "match": "sim/usual-1/headroom", "least": 5, "warn": 0.25, "critical": 0.6, "limit": { "warn": 15, "critical": 6 }, "hint": "How many times over a step would fit into its 33 ms. Small computers are two to four times slower than the owner's." },
+    { "name": "Room left at the largest match", "category": "simulation", "match": "sim/mixed-1/headroom", "least": 1, "warn": 0.25, "critical": 0.6, "limit": { "warn": 6, "critical": 3 } },
+    { "skip": true, "match": "sim/*/headroom" },
+    { "name": "Size of a snapshot", "category": "network", "match": "sim/*/bytes", "enforce": true, "least": 60, "warn": 0.1, "critical": 0.5, "hint": "See the biggest fields: tools/assess/snapshot-size.mjs." },
+
+    { "name": "Largest single piece of a message", "category": "network", "match": "net/*/piece.largest", "enforce": true, "least": 200, "limit": { "warn": 15500, "critical": 16299 }, "hint": "PeerJS refuses messages of 16,300 bytes and drops the player. Large messages have to go through src/net/pieces.js." },
+    { "name": "What somebody gets who joins", "category": "network", "match": ["net/*/join.player", "net/*/join.spectator"], "enforce": true, "least": 300, "warn": 0.15, "critical": 0.75, "limit": { "warn": 45000, "critical": 90000 } },
+    { "name": "Pieces of the largest message", "category": "network", "match": "net/*/join.pieces", "least": 0, "warn": 0.5, "critical": 3 },
+    { "name": "Data for one player", "category": "network", "match": ["net/*/kbit.player", "net/*/kbit.spectator"], "enforce": true, "least": 5, "warn": 0.15, "critical": 0.75, "limit": { "warn": 1200, "critical": 2500 }, "hint": "Everything that is in the snapshot but did not change is sent again unless src/net/slim.js leaves it out." },
+    { "name": "Data the host sends", "category": "network", "match": "net/*/kbit.host", "enforce": true, "least": 20, "warn": 0.15, "critical": 0.75, "limit": { "warn": 7000, "critical": 12000 }, "hint": "Many home lines send no more than 10 to 20 Mbit/s. Seven others at most are counted." },
+    { "name": "Size of a message", "category": "network", "match": ["net/*/message.mean", "net/*/message.p99"], "least": 100, "warn": 0.15, "critical": 0.75 },
+    { "name": "Messages a second", "category": "network", "match": "net/*/rate", "least": 1, "warn": 0.15, "critical": 0.75 },
+    { "name": "Time to pack and read messages", "category": "network", "match": "net/*/cost.*", "least": 0.15, "warn": 0.25, "critical": 1 },
+    { "name": "A real connection", "category": "network", "match": "line/**", "least": 5, "warn": 0.3, "critical": 1.5 },
+
+    { "name": "What a visitor fetches", "category": "loading", "match": ["build/first.sent", "build/first.bytes"], "enforce": true, "least": 0.2, "info": 0.01, "warn": 0.05, "critical": 0.2, "limit": { "warn": 45, "critical": 60 }, "hint": "New models and pictures are usually the reason: pack models with meshopt and pictures as webp." },
+    { "name": "Files a visitor fetches", "category": "loading", "match": "build/first.files", "least": 2, "warn": 0.15, "critical": 1 },
+    { "name": "Code a visitor fetches", "category": "loading", "match": "build/code.sent", "enforce": true, "least": 15, "info": 0.02, "warn": 0.1, "critical": 0.3, "hint": "A new library, or something for developers that got into the public build." },
+    { "name": "Pictures, models and the rest", "category": "loading", "match": "build/*", "least": 0.3 },
+    { "name": "Time until the menu", "category": "loading", "match": ["startup/cold.menu", "startup/warm.menu"], "real": true, "least": 400, "warn": 0.1, "critical": 0.35, "limit": { "warn": 20000, "critical": 30000 }, "hint": "The report says how long each step of the loading screen took. Graphics programs are most of it: see how many there are." },
+    { "name": "Time until a match can be played", "category": "loading", "match": ["startup/*.match", "startup/map.*"], "real": true, "least": 250, "warn": 0.2, "critical": 1 },
+    { "name": "Programs put together while loading", "category": "loading", "match": "startup/compiled", "least": 0, "warn": 0.05, "critical": 0.15 },
+    { "name": "Other parts of the start", "category": "loading", "match": "startup/*", "real": true, "least": 250, "warn": 0.2, "critical": 1 },
+
+    { "name": "Graphics programs left behind", "category": "stability", "match": "leak/*/programs", "enforce": true, "limit": { "critical": 0 }, "least": 1000000 },
+    { "name": "Shapes and textures left behind", "category": "stability", "match": ["leak/*/geometries", "leak/*/pictures"], "enforce": true, "least": 1000000, "limit": { "warn": 0.2, "critical": 2 }, "hint": "Something is made each round and never disposed of: geometry.dispose(), texture.dispose(), renderTarget.dispose()." },
+    { "name": "Things left behind", "category": "stability", "match": ["leak/*/objects", "leak/*/nodes", "leak/*/things"], "enforce": true, "least": 1000000, "limit": { "warn": 0.5, "critical": 10 }, "hint": "Something is added each round and never taken out." },
+    { "name": "Memory of the graphics card left behind", "category": "stability", "match": "leak/*/card", "enforce": true, "least": 1000000, "limit": { "warn": 0.5, "critical": 4 } },
+    { "name": "Script memory left behind", "category": "stability", "match": "leak/*/heap", "least": 1000000, "limit": { "warn": 1, "critical": 5 }, "hint": "Take two heap snapshots in Chrome's developer tools, some rounds apart, and compare them." },
+    { "name": "Slower after a long session", "category": "stability", "match": "soak/slower", "real": true, "least": 1000000, "limit": { "warn": 5, "critical": 15 } },
+    { "name": "Memory in a long session", "category": "stability", "match": ["soak/heap.hour", "soak/card.hour"], "least": 1000000, "limit": { "warn": 100, "critical": 400 } },
+    { "name": "New graphics programs in a long session", "category": "stability", "match": "soak/programs", "least": 1000000, "limit": { "critical": 0 } },
+    { "skip": true, "match": "soak/**" },
+
+    { "name": "Copies in the sea", "category": "models", "match": ["copy/*/first.draws", "copy/*/each.draws"], "least": 3, "warn": 0.15, "critical": 0.6, "hint": "What one more of these costs. Parts that are the same should be drawn in one go." },
+    { "name": "Copies in the sea, memory", "category": "models", "match": ["copy/*/first.memory", "copy/*/each.memory"], "least": 1, "warn": 0.2, "critical": 1, "fresh": 5, "hint": "A further copy should cost next to nothing: its shapes and pictures are there already." },
+    { "name": "Copies in the sea, the rest", "category": "models", "match": "copy/**", "least": 1000, "warn": 0.2, "critical": 1 },
+    { "name": "Drawing time in the viewer", "category": "models", "match": ["look/*/*/cpu", "look/*/*/gpu"], "real": true, "least": 0.15, "warn": 0.25, "critical": 1 },
+    { "name": "Draw calls of a model", "category": "models", "match": "look/*/*/draws", "least": 3, "warn": 0.15, "critical": 1, "hint": "One call for each material and moving part is enough." },
+    { "name": "Pictures of a model", "category": "models", "match": "look/*/*/textures", "least": 3, "warn": 0.15, "critical": 1 },
+    { "name": "Shape of a model", "category": "models", "match": "look/**", "least": 1500, "warn": 0.2, "critical": 1 },
+
+    { "name": "A file on the graphics card", "category": "models", "match": "asset/**/card", "least": 2, "warn": 0.15, "critical": 1, "hint": "The kind of model decides what is right (classes below)." },
+    { "name": "Size of a file", "category": "models", "match": "asset/**/bytes", "least": 0.1, "warn": 0.2, "critical": 1 },
+    { "name": "Triangles of a file", "category": "models", "match": "asset/**/triangles", "least": 2000, "warn": 0.2, "critical": 1 },
+    { "name": "All files together", "category": "models", "match": ["assets/card", "assets/bytes"], "enforce": true, "least": 5, "info": 0.01, "warn": 0.05, "critical": 0.2 },
+    { "name": "The same picture or file twice", "category": "models", "match": "assets/twice", "enforce": true, "least": 0, "limit": { "warn": 0 }, "hint": "Two files hold the same picture, so it is fetched and kept twice. Load it once and share it." }
+  ],
+
+  "classes": {
+    "about": "What a model file of each kind should stay within: triangles of its finest level, megabytes on the card, separate pieces to draw, megabytes to fetch. Provisional, set on 2026-12-29 from the approved models of that day with some room. Beyond one of them is a warning that asks for a reason, never an error.",
+    "hero ship": { "triangles": 600000, "card": 120, "draws": 40, "bytes": 7, "for": "a ship that is seen from close by for minutes, one or two in a match" },
+    "ship": { "triangles": 320000, "card": 100, "draws": 30, "bytes": 5, "for": "several in a match" },
+    "aircraft": { "triangles": 160000, "card": 110, "draws": 25, "bytes": 5, "for": "up to a dozen in the air, or one that is flown" },
+    "crowd": { "triangles": 30000, "card": 45, "draws": 6, "bytes": 3, "for": "people and animals, dozens at a time. What counts is the cost of each further one" },
+    "sea life": { "triangles": 170000, "card": 185, "draws": 16, "bytes": 7, "for": "several kinds of animal in one file" },
+    "weapon": { "triangles": 45000, "card": 20, "draws": 8, "bytes": 1.5, "for": "many at a time and small in the picture" },
+    "part": { "triangles": 60000, "card": 50, "draws": 12, "bytes": 2.5, "for": "a part of something larger" },
+    "scenery": { "triangles": 250000, "card": 100, "draws": 20, "bytes": 5, "for": "sea floor, land, sky" }
+  },
+  "which": {"carrier.glb": "hero ship", "destroyer.glb": "ship", "jet.glb": "aircraft", "helicopter.glb": "aircraft", "awacs.glb": "aircraft", "fish.glb": "sea life", "whale.glb": "crowd", "torpedo.glb": "weapon", "decoy.glb": "weapon", "buoy.glb": "weapon", "noisemaker.glb": "weapon", "ciws.glb": "part", "deckair.glb": "part", "jetgear.glb": "part", "hangar.glb": "scenery"},
+
+  "targets": {
+    "about": "Frames a second that the game should reach. Provisional, agreed as a starting point on 2026-12-29, not promises. 'usual' scenes stand for most of a match, 'heavy' ones for the worst that a real match can bring; 'stress' scenes have no target. Only measurements on a real graphics card are held against them.",
+    "list": [
+      { "name": "3440 x 1440, high, the owner's computer", "drawn": [3440, 1440], "quality": "high", "usual": { "fps.mean": 100, "fps.low1": 60 }, "heavy": { "fps.mean": 60, "fps.low1": 45 } },
+      { "name": "2560 x 1440, high, a computer of the middle range", "drawn": [2560, 1440], "quality": "high", "usual": { "fps.mean": 60, "fps.low1": 45 }, "heavy": { "fps.mean": 50, "fps.low1": 35 } },
+      { "name": "1920 x 1080, medium, a small computer", "drawn": [1920, 1080], "quality": "medium", "usual": { "fps.mean": 60, "fps.low1": 40 }, "heavy": { "fps.mean": 45, "fps.low1": 30 } }
+    ]
+  }
+}

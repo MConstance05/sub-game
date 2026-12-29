@@ -1,0 +1,45 @@
+# Tells a pull request what it does to the speed of the game. It checks only what is the same on every computer (draw calls, memory, files, messages, work of the
+# simulation): there is no graphics card here, so frame rates are measured on a real computer instead (tools/perf/README.md).
+name: Performance
+
+on:
+  pull_request:
+    paths-ignore: ['docs/**', '**/*.md']
+  workflow_dispatch:
+
+# It runs the code of the pull request, so it may read and nothing else: no secrets, and no writing to the repository
+permissions:
+  contents: read
+
+concurrency:
+  group: performance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Compare with the version it goes into
+        run: npm run perf -- ci --with "origin/$BASE" --json perf/result.json --md perf/summary.md --html perf/report.html
+        env:
+          BASE: ${{ github.base_ref || 'main' }}
+      - name: Show the summary
+        if: always()
+        run: if [ -f perf/summary.md ]; then cat perf/summary.md >> "$GITHUB_STEP_SUMMARY"; else echo "The check stopped before it had a result. See the log." >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: performance
+          path: perf
+          retention-days: 30
+          if-no-files-found: ignore

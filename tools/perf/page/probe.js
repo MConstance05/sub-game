@@ -28,8 +28,8 @@
 
   wrap('activeTexture', ([t]) => { unit = t; });
   wrap('bindTexture', ([t, o]) => { bound.set(`${unit}:${t}`, o); });
-  wrap('texStorage2D', ([t, levels, f, w, h]) => { let n = 0; for (let l = 0; l < levels; l++) n += Math.max(1, w >> l) * Math.max(1, h >> l) * size(f); put(at(t), isDepth(f) ? 'depth' : 'tex', 'all', n * (t === G.TEXTURE_CUBE_MAP ? 6 : 1), { w, h, d: t === G.TEXTURE_CUBE_MAP ? 6 : 1, f, levels }); });
-  wrap('texStorage3D', ([t, levels, f, w, h, d]) => { let n = 0; for (let l = 0; l < levels; l++) n += Math.max(1, w >> l) * Math.max(1, h >> l) * (t === G.TEXTURE_3D ? Math.max(1, d >> l) : d) * size(f); put(at(t), isDepth(f) ? 'depth' : 'tex', 'all', n, { w, h, d, f, levels }); });
+  wrap('texStorage2D', ([t, levels, f, w, h]) => { levels = Math.floor(levels); let n = 0; for (let l = 0; l < levels; l++) n += Math.max(1, w >> l) * Math.max(1, h >> l) * size(f); put(at(t), isDepth(f) ? 'depth' : 'tex', 'all', n * (t === G.TEXTURE_CUBE_MAP ? 6 : 1), { w, h, d: t === G.TEXTURE_CUBE_MAP ? 6 : 1, f, levels }); });
+  wrap('texStorage3D', ([t, levels, f, w, h, d]) => { levels = Math.floor(levels); let n = 0; for (let l = 0; l < levels; l++) n += Math.max(1, w >> l) * Math.max(1, h >> l) * (t === G.TEXTURE_3D ? Math.max(1, d >> l) : d) * size(f); put(at(t), isDepth(f) ? 'depth' : 'tex', 'all', n, { w, h, d, f, levels }); });
   wrap('texImage2D', (a) => { const [t, level, f] = a, long = a.length > 6, s = a[a.length - 1], w = long ? a[3] : s?.videoWidth ?? s?.naturalWidth ?? s?.width ?? 0, h = long ? a[4] : s?.videoHeight ?? s?.naturalHeight ?? s?.height ?? 0; put(at(t), isDepth(f) ? 'depth' : 'tex', `${t}:${level}`, w * h * size(f, long ? a[7] : a[4]), level ? {} : { w, h, d: face(t) === G.TEXTURE_CUBE_MAP ? 6 : 1, f, levels: 1 }); });
   wrap('texImage3D', ([t, level, f, w, h, d]) => put(at(t), 'tex', `${t}:${level}`, w * h * d * size(f), level ? {} : { w, h, d, f, levels: 1 }));
   wrap('compressedTexImage2D', (a) => { const s = a[6]; put(at(a[0]), 'tex', `${a[0]}:${a[1]}`, typeof s === 'number' ? s : s?.byteLength ?? 0, a[1] ? {} : { w: a[3], h: a[4], d: 1, f: a[2], levels: 1, packed: true }); });
@@ -50,6 +50,8 @@
   wrap('compileShader', () => { book.compiles++; }); wrap('linkProgram', () => { book.programs++; });
   wrap('bindFramebuffer', () => { book.passes++; });
   const DRAWS = ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements'];
+  // A line of its own in every program of this visit, so that the graphics driver cannot know any of them from an earlier one. It changes nothing in the picture
+  if (globalThis.opts?.salt) { const was = P.shaderSource, n = (1 + (parseInt(String(globalThis.opts.salt).replace(/\D/g, '').slice(-8), 10) % 9e6)) * 1e-30; P.shaderSource = function (s, text) { return was.call(this, s, /gl_FragCoord|pc_fragColor|out\s+(highp |mediump |lowp )?vec4/.test(text) && this.getShaderParameter(s, G.SHADER_TYPE) === G.FRAGMENT_SHADER ? text.replace(/\}\s*$/, () => (/pc_fragColor/.test(text) ? `pc_fragColor.r += ${n.toExponential(6)} * gl_FragCoord.x; }` : '}')) : text); }; }
   // Counting only: everything is prepared and counted as usual, but the pictures are not drawn. Without a graphics card that is thirty times faster, and every count is the same
   if (globalThis.opts?.count) for (const n of DRAWS) P[n] = function () { book.draws++; };
 
