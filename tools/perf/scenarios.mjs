@@ -32,7 +32,7 @@ export const SCENARIOS = [
   S('islands', 'surface', 'usual', 'Large islands on the largest map', { still: { depth: 4 }, map: 'large', view: { side: 1, pitch: -0.12, dist: 260, spin: 0.35 }, to: 18, when: ['map', 'light', 'water'] }),
   S('ships-near', 'surface', 'heavy', 'Three destroyers and four cargo ships close by', { still: { depth: 4 }, put: [['destroyers', 3, { row: 260 }], ['cargo', 4]], view: { yaw: 0, side: 1, pitch: -0.1, dist: 120 }, when: ['ship', 'model', 'crew'], quick: true }),
   S('ships-ride', 'surface', 'usual', 'Towards a destroyer and away again, through its levels of detail', { still: { depth: 4 }, put: [['destroyers', 1, { near: 40 }]], view: { yaw: 0, side: 1, pitch: -0.12, near: 60, far: 1500, speed: 180 }, to: 17, when: ['ship', 'model'] }),
-  S('ships-far', 'surface', 'usual', 'The same ships from two kilometres', { still: { depth: 4 }, put: [['destroyers', 3, { near: 2000, row: 260, x: 420 }], ['cargo', 4, { near: 2000, x: 420 }]], view: { yaw: 0, side: 1, pitch: -0.05, dist: 120 }, when: ['ship', 'model'] }),
+  S('ships-far', 'surface', 'usual', 'The same ships from two kilometres', { still: { depth: 4 }, put: [['destroyers', 3, { near: 2000, row: 260, x: 800 }], ['cargo', 4, { near: 2000, x: 800 }]], view: { yaw: 0, side: 1, pitch: -0.05, dist: 120 }, when: ['ship', 'model'] }),
 
   S('below-surface', 'underwater', 'usual', 'Just under the surface, looking up at it', { still: { depth: 14 }, view: { side: -1, pitch: 0.12, spin: 0.1 }, when: ['water', 'light'], quick: true }),
   S('shallow', 'underwater', 'usual', 'Shallow water with light patterns and shafts', { still: { depth: 30 }, view: { pitch: -0.1, spin: 0.1 }, when: ['water', 'light', 'map'] }),
