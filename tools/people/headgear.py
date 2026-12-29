@@ -31,7 +31,7 @@ def dome(name, tab, off, keep, paint, nu=72, nv=40, vmax=2.5, seam=np.pi):  # a 
 ay = lambda p: np.abs(p[:, 0]); EAR = np.array((.088, -.020, 1.652))
 # --- the cap
 line = lambda p: np.interp(p[:, 1], [-.16, -.125, -.095, -.076, -.064, -.050, .030, .060, .10], [1.738, 1.734, 1.712, 1.668, 1.612, 1.596, 1.596, 1.602, 1.606])
-def puff(u, v): p = C + dirs(u, v) * .1; k = math.exp(-((p[1] - EAR[1]) / .035) ** 2 - ((p[2] - EAR[2]) / .04) ** 2) * (abs(p[0]) > .05); return .0045 + .014 * k
+def puff(u, v): p = C + dirs(u, v) * .1; k = math.exp(-((p[1] - EAR[1]) / .035) ** 2 - ((p[2] - EAR[2]) / .04) ** 2) * (abs(p[0]) > .05); return .0045 + .019 * k
 cap = dome('cap', np.maximum(BARE, blur(BARE, 6)), puff, [lambda p: p[:, 2] - line(p)], 'liner', 84, 48); s.rim(cap, .003, steps=1); s.tag(cap, 'liner', 'head')
 # --- the shells
 arch = lambda p: np.hypot((p[:, 1] - EAR[1] - .002) / .050, (p[:, 2] - EAR[2] + .012) / .072) - 1
@@ -54,12 +54,12 @@ for sd, S in ((1, '_l'), (-1, '_r')):
     c = np.array((sd * .0835, EAR[1], EAR[2])); X = np.array((sd * 1., -.05, .10)); X /= np.linalg.norm(X); Z = np.array((0, .10, 1.)); Z -= X * (Z @ X); Z /= np.linalg.norm(Z); Y = np.cross(Z, X); k = dict(bone='head')
     P.append(s.grid(oval(c, X, Y, Z, [(.004, .025, .034), (.004, .036, .046), (.008, .0385, .0485), (.014, .0385, .0485), (.0185, .0365, .0465), (.0185, .030, .040)]), True, name='cushion' + S, paint='rubber', flip=sd > 0, **k))
     P.append(s.grid(oval(c, X, Y, Z, [(.0165, .0345, .0445), (.0165, .0385, .0485), (.0175, .0400, .0500), (.0215, .0400, .0500), (.0225, .0390, .0490), (.0235, .0375, .0475), (.032, .0368, .0468), (.0405, .0345, .0442), (.0455, .0300, .0390), (.0478, .0235, .0315), (.0486, .0150, .0210)], p=2.7), True, (10,), name='cup' + S, paint='cup', flip=sd > 0, **k))
-    P.append(s.box('plate' + S, c + X * .0488 + Z * .002, Y, Z, X, (.024, .034, .0022), .0010, 'cup', 'head'))
+    P.append(s.grid(oval(c, X, Y, Z, [(.0478, .0190, .0262), (.0500, .0180, .0250), (.0503, .0168, .0236), (.0492, .0155, .0220), (.0488, .0080, .0120)], p=2.4), True, (4,), name='plate' + S, paint='cup', flip=sd > 0, **k))
     # wire yoke and its slide on the shell
     a = math.radians(0); top = c + Z * .083 + X * .004; W = [c + X * .029 + Y * .0395 - Z * .004, c + X * .031 + Y * .0415 + Z * .022, c + X * .027 + Y * .036 + Z * .052, c + X * .021 + Y * .014 + Z * .066, c + X * .019 + Z * .068, c + X * .021 - Y * .014 + Z * .066, c + X * .027 - Y * .036 + Z * .052, c + X * .031 - Y * .0415 + Z * .022, c + X * .029 - Y * .0395 - Z * .004]
     P.append(s.tube('yoke' + S, s.curve(W, 40), .00135, 6, 'metal', 'head'))
     for q in (1, -1): P.append(s.ball('pivot' + S, c + X * .029 + Y * .0400 * q - Z * .004, (.0036, .0036, .0024), 10, 'metal', 'head', Y))
-    u_, v_, _ = uvof(c + Z * .082 + X * .02); n = normal(u_, v_); g = on(u_, v_); t = Z - n * (Z @ n); t /= np.linalg.norm(t); y = np.cross(t, n); P.append(s.box('slide' + S, g + n * .0030 - t * .004, y, t, n, (.024, .034, .0056), .0016, 'metal', 'head')); P.append(s.tube('stem' + S, s.curve([c + X * .019 + Z * .068, (c + X * .019 + Z * .068) * .5 + (g + n * .005) * .5, g + n * .005], 8), .0022, 8, 'metal', 'head'))
+    u_, v_, _ = uvof(c + Z * .082 + X * .02); n = normal(u_, v_); g = on(u_, v_); t = Z - n * (Z @ n); t /= np.linalg.norm(t); y = np.cross(t, n); P.append(s.box('slide' + S, g + n * .0030 - t * .004, y, t, n, (.022, .032, .0056), .0016, 'darkmetal', 'head')); P.append(s.tube('stem' + S, s.curve([c + X * .019 + Z * .068, (c + X * .019 + Z * .068) * .5 + (g + n * .004) * .5, g + n * .0024 + t * .002], 8), .0022, 8, 'metal', 'head'))
     if sd > 0: cupL, XL, YL, ZL = c, X, Y, Z
 fwd = -YL if YL[1] > 0 else YL
 # --- microphone on its boom, from the left cup to the corner of the mouth
@@ -67,12 +67,12 @@ mouth = np.array((.020, -.1865, 1.5945)); b0 = cupL + XL * .034 + fwd * .030 - Z
 P.append(s.box('hinge', b0, fwd, ZL, XL, (.018, .018, .012), .003, 'plastic', 'head')); P.append(s.tube('boom', path, .0019, 7, 'plastic', 'head')); P.append(s.ball('mic', mouth, (.0088, .0088, .0125), 16, 'foam', 'head', (1, .25, .1)))
 # --- chin strap
 def chin(t):  # from ear to ear under the chin
-    a = (t - .5) * 2; x = .0735 * np.sign(a) * abs(a) ** .8; z = 1.5450 + .066 * abs(a) ** 2.2; y = -.128 + .070 * abs(a) ** 1.9; return np.array((x, y, z))
+    a = (t - .5) * 2; x = .0735 * np.sign(a) * abs(a) ** .8; z = 1.5450 + .066 * abs(a) ** 2.2; y = -.130 + .072 * abs(a) ** 1.8; return np.array((x, y, z))
 Q, N = [], []
 for t in np.linspace(0, 1, 41):
     q = chin(t); h = face_tree.find_nearest(Vector(q)); Q.append(np.array(h[0])); N.append(np.array(h[1]))
 for _ in range(14): Q[1:-1] = [(a + b * 2 + c) / 4 for a, b, c in zip(Q, Q[1:], Q[2:])]; N[1:-1] = [(a + b + c) / 3 for a, b, c in zip(N, N[1:], N[2:])]
-N = [n / np.linalg.norm(n) for n in N]; Q = [q + n * .0016 for q, n in zip(Q, N)]; cs = s.ribbon('chin', Q, N, .017, .0014, 'webbing', 'head'); cv_ = verts(cs, False); gp = np.array([(v - np.array(Q[i])) @ N[i] for v, i in zip(cv_, [int(np.argmin(((np.array(Q) - v) ** 2).sum(1))) for v in cv_])]); import cloth as cl_; put(cs, cl_.outside(cv_, face_tree, np.where(gp > .0006, .0030, .0012))); P.append(cs); k = 34; T_ = Q[k + 1] - Q[k - 1]; P.append(s.box('snap', Q[k] + N[k] * .0025, T_, np.cross(N[k], T_), N[k], (.022, .021, .004), .0012, 'plastic', 'head'))
+N = [n / np.linalg.norm(n) for n in N]; gap_ = [.0030 + .0045 * float(smooth(1.0, .45, abs(t - .5) * 2)) for t in np.linspace(0, 1, 41)]; Q = [q + n * g for q, n, g in zip(Q, N, gap_)]; cs = s.ribbon('chin', Q, N, .019, .0022, 'webbing', 'head'); cv_ = verts(cs, False); gp = np.array([(v - np.array(Q[i])) @ N[i] for v, i in zip(cv_, [int(np.argmin(((np.array(Q) - v) ** 2).sum(1))) for v in cv_])]); import cloth as cl_; put(cs, cl_.outside(cv_, face_tree, np.where(gp > .0010, .0050, .0028))); cl_.weigh(cs, sk, 5); P.append(cs); k = 34; T_ = Q[k + 1] - Q[k - 1]; P.append(s.box('snap', Q[k] + N[k] * .0025, T_, np.cross(N[k], T_), N[k], (.022, .021, .004), .0012, 'plastic', 'head')); P[-1].vertex_groups.clear(); cl_.weigh(P[-1], cs, 3)
 helmet = s.join('helmet', [front, back, cap] + P)
 # --- goggles, worn up on the helmet or down over the eyes
 def goggles(name, centre, radius, tilt, strap):  # centre(a): middle line of the frame at angle a from the front, radius: outward direction

@@ -22,7 +22,7 @@ def join(name, objs):  # one mesh, each face keeps the number of its paint
     bpy.context.view_layer.objects.active = objs[0]
     if len(objs) > 1: bpy.ops.object.join()
     o = objs[0]; o.name = o.data.name = name; return o
-PAINT_ORDER = ['cloth', 'jersey', 'rib', 'trousers', 'shirt', 'vest', 'webbing', 'reflective', 'shell', 'liner', 'cup', 'rubber', 'foam', 'metal', 'lens', 'elastic', 'glove', 'gloveknit', 'boot', 'sole', 'lace', 'plastic', 'label', 'zip', 'red', 'leather']
+PAINT_ORDER = ['cloth', 'jersey', 'rib', 'trousers', 'shirt', 'vest', 'webbing', 'reflective', 'shell', 'liner', 'cup', 'rubber', 'foam', 'metal', 'lens', 'elastic', 'glove', 'gloveknit', 'boot', 'sole', 'lace', 'plastic', 'label', 'zip', 'red', 'leather', 'steel', 'darkmetal']
 def grid(P, wrap=False, cap=False, name='grid', paint=None, bone=None, sharp=None, flip=False):  # P (rows, n, 3)
     P = np.asarray(P, float); r, n = P.shape[:2]; V = P.reshape(-1, 3).tolist(); L = np.zeros((r, n + 1)); H = np.zeros((r, n + 1)); d = np.linalg.norm(np.roll(P, -1, 1) - P, axis=2); L[:, 1:] = np.cumsum(d, 1); L -= L.mean(1, keepdims=True); L += abs(L).max(); q = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=2).mean(1))]; H[:] = q[:, None]; F, U = [], []
     for i in range(r - 1):

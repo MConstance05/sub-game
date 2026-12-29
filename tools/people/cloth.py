@@ -57,8 +57,8 @@ def drape(o, bodies, pin, frames=40, grow=.06, stiff=12, bend=.35, gravity=1., m
     import time; t = time.time()
     for f in range(1, frames + 1): s.frame_set(f)
     apply(o); [o.vertex_groups.remove(o.vertex_groups[q]) for q in ('pin_', 'calm_') if q in o.vertex_groups]; print('draped', o.name, len(o.data.vertices), 'points in', round(time.time() - t), 's'); return o
-def band(name, o, at, up, rows, tree):  # a band sewn to an open edge: at(points) picks the edge; up: its axis; rows: (height, gap to the body or None for the edge's own place)
-    co = verts(o, False); k = np.where(border(o) & at(co))[0]; P = co[k]; mid = P.mean(0); up = np.array(up, float); up /= np.linalg.norm(up); x = np.cross(up, (0, 1, 0) if abs(up[1]) < .8 else (1, 0, 0)); x /= np.linalg.norm(x); y = np.cross(up, x); q = np.argsort(np.arctan2((P - mid) @ y, (P - mid) @ x)); P = P[q]; R = [P.copy()]
+def band(name, o, at, up, rows, tree, fine=1):  # a band sewn to an open edge: at(points) picks the edge; up: its axis; rows: (height, gap to the body or None for the edge's own place)
+    co = verts(o, False); k = np.where(border(o) & at(co))[0]; P = co[k]; mid = P.mean(0); up = np.array(up, float); up /= np.linalg.norm(up); x = np.cross(up, (0, 1, 0) if abs(up[1]) < .8 else (1, 0, 0)); x /= np.linalg.norm(x); y = np.cross(up, x); q = np.argsort(np.arctan2((P - mid) @ y, (P - mid) @ x)); P = P[q]; P = np.stack([np.stack([P * (1 - t / fine) + np.roll(P, -1, 0) * (t / fine)], 0)[0] for t in range(fine)], 1).reshape(-1, 3); R = [P.copy()]
     for h, g in rows:
         r = []
         for p in P:
@@ -66,7 +66,7 @@ def band(name, o, at, up, rows, tree):  # a band sewn to an open edge: at(points
         r = np.array(r); 
         for _ in range(4): r = r * .5 + (np.roll(r, 1, 0) + np.roll(r, -1, 0)) * .25
         R.append(r)
-    b = ring(name, R, len(P)); print(name, len(P), 'round'); return b
+    b = ring(name, R, len(P)); b['round'] = len(P); print(name, len(P), 'round'); return b
 def ring(name, rows, seg, closed=True):  # rows of points (k, seg, 3) -> a band with uv in metres; the seam at index 0
     k = len(rows); R = np.asarray(rows); V = R.reshape(-1, 3); F = [(r * seg + i, r * seg + (i + 1) % seg, (r + 1) * seg + (i + 1) % seg, (r + 1) * seg + i) for r in range(k - 1) for i in range(seg if closed else seg - 1)]
     m = bpy.data.meshes.new(name); m.from_pydata(V.tolist(), [], F); mid = R[k // 2]; L = np.r_[0, np.cumsum(np.linalg.norm(np.roll(mid, -1, 0) - mid, axis=1))]; H = np.r_[0, np.cumsum(np.linalg.norm(np.diff(R, axis=0), axis=2).mean(1))]; u = m.uv_layers.new(name='UVMap'); uv = []

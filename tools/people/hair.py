@@ -27,23 +27,23 @@ unit = lambda v: v / max(np.linalg.norm(v), 1e-9)
 def near(p): h = tree.find_nearest(Vector(p)); return np.array(h[0]), np.array(h[1])
 def smoothn(p): r = kd.find_n(Vector(p), 5); return unit(sum(nor[i] / (d + 1e-4) for _, i, d in r))
 # --- brows
-B = Mesh(); FLAT, LASH = (.970, .981), (.986, .998)
+B = Mesh(); FLAT, LASH = (.970, .981), (.986, .998); TE = Mesh()
 for s in (1, -1):
     n = 0
-    while n < 420:
+    while n < 760:
         x = rng.uniform(.010, .060); z = np.interp(x, hairline.BROW[:, 0], hairline.BROW[:, 1]); w = np.interp(x, hairline.BROW[:, 0], hairline.BROW[:, 2]); d = rng.normal(0, .62) * w; dens = hairline.brow(np.array([[x, -.14, z + d]]))[0]
         if rng.random() > dens * 1.15: continue
         n += 1; r = tree.ray_cast(Vector((x * s, -1, z + d + (.0004 if s > 0 else 0))), Vector((0, 1, 0)))[0]
         if r is None: continue
-        p = np.array(r); N = smoothn(p); t = (x - .012) / .046; up = 1.15 * max(0, 1 - t) ** 1.5 - .34 * t - .55 * d / w * smooth(.05, .5, t) - .1; up += rng.normal(0, .16); D = unit(np.array((s * 1., 0, up))); D = unit(D - N * (D @ N)); L = rng.uniform(.0055, .0095) * (1 - .35 * t); lift = rng.uniform(.10, .28); P = [p - N * .0002]; bend = rng.normal(0, .25)
+        p = np.array(r); N = smoothn(p); t = (x - .012) / .046; up = 1.15 * max(0, 1 - t) ** 1.5 - .34 * t - .55 * d / w * smooth(.05, .5, t) - .1; up += rng.normal(0, .16); D = unit(np.array((s * 1., 0, up))); D = unit(D - N * (D @ N)); L = rng.uniform(.0045, .0085) * (1 - .35 * t); lift = rng.uniform(.06, .22); P = [p - N * .0002]; bend = rng.normal(0, .25)
         for k in (.33, .67, 1): q = p + D * L * k + np.cross(N, D) * bend * L * k * k * .3; c, m = near(q); P.append(c + N * (.0002 + L * lift * k * (1.3 - k)))
-        S = unit(np.cross(N, D)); wd = rng.uniform(.00011, .00017); B.strip(P, [S] * 4, [wd, wd, wd * .75, 0], *FLAT, .02, .98, {'head': 1}, [unit(N + D * .2)] * 4)
+        S = unit(np.cross(N, D)); wd = rng.uniform(.00007, .00012); B.strip(P, [S] * 4, [wd, wd, wd * .7, 0], *FLAT, .02, .98, {'head': 1}, [unit(N + D * .2)] * 4)
 B.make('brows')
 # --- lashes: along the edge of each lid, found by looking out from the middle of the eye
 H = Mesh()
 for s, S_ in ((1, '_l'), (-1, '_r')):
     e = np.array(rig.data.bones['eye' + S_].head_local); 
-    for up, num, L0 in ((1, 90, .0066), (-1, 42, .0034)):
+    for up, num, L0 in ((1, 130, .0068), (-1, 54, .0030)):
         E = []
         for az in np.linspace(-46, 50, 60):
             for el in np.arange(0, 45, .4):
@@ -52,12 +52,17 @@ for s, S_ in ((1, '_l'), (-1, '_r')):
         E = np.array(E); 
         if len(E) < 9: print('no lid edge', S_, up, len(E)); continue
         E[:, 1] = np.convolve(np.pad(E[:, 1], 3, mode='edge'), np.ones(7) / 7, 'valid'); lo, hi = E[0, 0] + 5, E[-1, 0] - 1
+        if up < 0:  # the wet line where the lid meets the eye: it catches the light
+            az = np.linspace(E[0, 0] + 2, E[-1, 0] - 1, 22); el = np.interp(az, E[:, 0], E[:, 1]); R_ = []
+            for q_, r_ in ((-.4, .01268), (.9, .01262), (2.4, .01246)): a, b = np.radians(az), np.radians(el + q_); R_.append(e + np.stack([s * np.sin(a) * np.cos(b), -np.cos(a) * np.cos(b), np.sin(b)], 1) * r_)
+            for j in range(2):
+                for i in range(21): k = len(TE.v); up_n = unit(np.array((0, -.72, .70))); TE.v += [R_[j][i], R_[j][i + 1], R_[j + 1][i + 1], R_[j + 1][i]]; TE.f.append((k, k + 1, k + 2, k + 3) if s > 0 else (k + 3, k + 2, k + 1, k)); TE.uv += [(.014, .06)] * 4; TE.w += [{'lid_lower' + S_: 1}] * 4; TE.n += [up_n] * 4
         for i in range(num):
-            t = (i + rng.uniform(-.4, .4)) / num; az = lo + (hi - lo) * t; el = np.interp(az, E[:, 0], E[:, 1]) + up * rng.uniform(.3, 1.7); a, b = math.radians(az), math.radians(el); d = np.array((s * math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b))); 
-            c, _ = near(e + d * .0152); q = c - e; p = c; L = L0 * rng.uniform(.75, 1.1) * (.62 + .5 * t) ; fan = s * (az / 50) * .75 + s * .10; clump = rng.normal(0, .10); D0 = unit(np.array((fan + clump, -1.0, -.05 * up))); P = [p + D0 * -.0004]
-            for k in (.35, .7, 1): P.append(p + D0 * L * k + np.array((0, .15 * k * k * L, up * L * (.10 * k + .62 * k * k) * (1 if up > 0 else .55))))
-            sd = unit(np.cross(D0, (0, 0, 1.))); wd = rng.uniform(.00017, .00023) * (1 if up > 0 else .75); H.strip(P, [sd] * 4, [wd, wd * .9, wd * .6, 0], *LASH, .02, .98, {'lid_upper' + S_ if up > 0 else 'lid_lower' + S_: 1}, [unit(np.array((0, -.6, .8)))] * 4)
-H.make('lashes')
+            t = (i + rng.uniform(-.4, .4)) / num; az = lo + (hi - lo) * t; el = np.interp(az, E[:, 0], E[:, 1]) + up * (rng.uniform(.0, 1.2) if up > 0 else rng.uniform(-.4, .5)); a, b = math.radians(az), math.radians(el); d = np.array((s * math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b))); 
+            c, _ = near(e + d * .0152); q = c - e; p = c; L = L0 * rng.uniform(.75, 1.1) * (.62 + .5 * t) ; fan = s * (az / 50) * .75 + s * .10; clump = .30 * math.sin(i * .9) * rng.uniform(.4, 1) + rng.normal(0, .06); D0 = unit(np.array((fan + clump, -1.0, -.05 * up))); P = [p + D0 * -.0004]
+            for k in (.35, .7, 1): P.append(p + D0 * L * k + np.array((0, .15 * k * k * L, up * L * ((-.24 * k + .84 * k * k) if up > 0 else (.08 * k + .30 * k * k)))))
+            sd = unit(np.cross(D0, (0, 0, 1.))); wd = rng.uniform(.00012, .00018) * (1 if up > 0 else .60); H.strip(P, [sd] * 4, [wd, wd * .9, wd * .6, 0], *LASH, .02, .98, {'lid_upper' + S_ if up > 0 else 'lid_lower' + S_: 1}, [unit(np.array((0, -.6, .8)))] * 4)
+H.make('lashes'); TE.make('tears')
 # --- the cut: a crown from which it all grows; longest on top, short at the sides, shorter still at the nape
 CROWN = np.array((.012, .035, 1.795))
 def length(p): x, y, z = abs(p[0]), p[1], p[2]; top = smooth(1.735, 1.772, z); side = .0045 + .0075 * smooth(1.655, 1.735, z); return (side * (1 - top) + (.019 + .009 * smooth(-.02, -.10, y)) * top)
@@ -75,7 +80,7 @@ def free(p, r):
 for i in pick:
     v = co[F[i]]; a = rng.dirichlet(np.ones(len(v))); p = a @ v; L = length(p); 
     if hairline.scalp(p[None], .0015, -.0015)[0] < .5 or not free(p, (.0013 + .072 * L) * (1.25 - .25 * hairline.scalp(p[None], .010, -.008)[0])): continue
-    N = smoothn(p); D = flow(p, N); D = unit(D + np.cross(N, D) * rng.normal(0, .28)); top = smooth(1.735, 1.772, p[2]); lift = (.42 + rng.normal(0, .16)) * top + (.30 + rng.normal(0, .08)) * (1 - top); L *= rng.uniform(.8, 1.15); edge = hairline.scalp(p[None], .008, -.006)[0]; L *= .55 + .45 * edge
+    N = smoothn(p); D = flow(p, N); D = unit(D + np.cross(N, D) * rng.normal(0, .28)); top = smooth(1.735, 1.772, p[2]); lift = (.42 + rng.normal(0, .16)) * top + (.30 + rng.normal(0, .08)) * (1 - top); L *= rng.uniform(.8, 1.15); edge = hairline.scalp(p[None], .008, -.006)[0]; L *= .34 + .66 * edge
     k = 4 if top > .5 else 3; P, NN, SS = [], [], []; X = unit(np.cross(D, N)); 
     for j in range(k):
         t = j / (k - 1); q = p + D * L * t; c, m = near(q); h = L * lift * (t * 1.35 - .55 * t * t) - .0004; P.append(c + N * h); NN.append(unit(N + D * (.25 * t - .1) + X * rng.normal(0, .10))); SS.append(unit(X + N * 0))
@@ -85,7 +90,7 @@ for i in pick:
 line_ = A_ * dens * (hairline.scalp(cen, .003, .006) * (1 - hairline.scalp(cen, .003, -.010)) + 1e-6); n = 0
 for i in rng.choice(len(A_), 16000, p=line_ / line_.sum()):
     v = co[F[i]]; p = rng.dirichlet(np.ones(len(v))) @ v; inn = hairline.scalp(p[None], .0025, .0005)[0]; deep = hairline.scalp(p[None], .003, -.007)[0]
-    if inn * (1 - deep) < rng.random() * .9 or n > 2600: continue
+    if inn * (1 - deep) < rng.random() * .9 or n > 3200: continue
     n += 1; N = smoothn(p); D = flow(p, N); D = unit(D + np.cross(N, D) * rng.normal(0, .35)); top = smooth(1.735, 1.772, p[2]); L = length(p) * rng.uniform(.45, .9); lift = .34 + .12 * top; P = []; X = unit(np.cross(D, N))
     for t in (0, .5, 1): q = p + D * L * t; c, m = near(q); P.append(c + N * (L * lift * (t * 1.35 - .55 * t * t) - .0002))
     wd = rng.uniform(.00011, .00018); low = p[2] < np.interp(p[1], [-.12, -.07, .0, .06, .1], [1.760, 1.715, 1.690, 1.665, 1.655]); (U if low else T).strip(P, [X] * 3, [wd, wd * .9, 0], *FLAT, .02, .98, {'head': 1}, [unit(N + D * .15)] * 3)

@@ -1,6 +1,6 @@
 # gear.py: flotation vest, belt, boots, gloves, radio and the lead to the headset. -> gear.blend
 from common import *
-import re, solid as s, cloth as cl, fields as fl, bmesh
+import re, solid as s, cloth as cl, fields as fl, bmesh, vestlines as vl
 from mathutils.bvhtree import BVHTree
 load('body'); body = bpy.data.objects['body']; rig = bpy.data.objects['skeleton']; B = {b.name: np.array(b.head_local) for b in rig.data.bones}; TL = {b.name: np.array(b.tail_local) for b in rig.data.bones}
 next(m for m in body.modifiers if m.type == 'MULTIRES').levels = 1; body.modifiers.remove(next(m for m in body.modifiers if m.type == 'ARMATURE')); body.parent = None
@@ -11,21 +11,20 @@ OUT = []
 # ================= vest: grown from the jersey, two fingers thick, quilted
 j0 = U['jersey_0']; uvj = np.empty(len(j0.data.loops) * 2); j0.data.uv_layers[0].data.foreach_get('uv', uvj); tl = np.floor(uvj.reshape(-1, 2))[[p.loop_start for p in j0.data.polygons]].astype(int)
 v0 = cl.part(j0, lambda c: np.isin(tl[:, 1], (1, 3)), 'vest_0')
-def armhole(p): q = np.abs(p[:, 0]); return np.hypot((q - .216) / np.where(q < .216, .066, .09), (p[:, 2] - 1.335) / np.where(p[:, 2] < 1.335, .100, .125)) - 1
-def neck(p): f = p[:, 1] < .0; zc = np.where(f, 1.500, 1.535); return np.maximum(np.hypot(p[:, 0] / np.where(f, .072, .082), (p[:, 2] - zc) / np.where(f, .092, .052)) - 1, zc * 0 - 1)
-for f in (lambda p: p[:, 2] - (1.052 + .012 * np.cos(p[:, 0] * 14)), armhole, neck): cl.cut(v0, f)
-co = verts(v0, False); E = edges(v0); ed = cl.border(v0); n = normals(v0); co = co + n * .012; co = cl.relax(co, E, 26, .5, np.where(ed, .25, 1.)); jt = tree_of(U['jersey_hi']); co = cl.outside(co, jt, np.where(ed, .012, .017)); 
+armhole = vl.armhole
+for f in (vl.hem, armhole, vl.neck): cl.cut(v0, f)
+co = verts(v0, False); E = edges(v0); ed = cl.border(v0); n = normals(v0); co = co + n * .012; co = cl.relax(co, E, 26, .5, np.where(ed, .25, 1.)); jt = tree_of(U['jersey_hi']); co = cl.outside(co, jt, np.where(ed, .009, .014 + .010 * smooth(1.20, 1.08, co[:, 2]))); 
 w_ = smooth(1.36, 1.42, co[:, 2]) * smooth(.75, .12, armhole(co)); d_ = []
 for i in np.where(w_ > 0)[0]: h = jt.find_nearest(Vector(co[i])); a, m = np.array(h[0]), np.array(h[1]); d_.append(np.linalg.norm(co[i] - a)); co[i] += (a + m * .0065 - co[i]) * w_[i]  # over the shoulder it lies on the jersey
 print('shoulder stood off', np.percentile(d_, [10, 50, 90, 100]).round(4)); put(v0, cl.relax(co, E, 2, .4))
 lo = cl.finer(v0, 'vest'); hi = cl.finer(lo, 'vest_hi', 2)
-def quilt(o):  # panels: seams pull it in, the filling pushes it out
-    p = verts(o, False); n = normals(o); ax, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; frontm = smooth(-.0, -.03, y); lines = np.full(len(p), 9.)
-    for zz in (1.115, 1.180, 1.245, 1.310, 1.375, 1.430): lines = np.minimum(lines, np.abs(z - zz - .004 * np.sin(p[:, 0] * 40 + zz * 90)))
-    lines = np.minimum(lines, np.where(frontm > .5, np.abs(ax - .024), 9)); lines = np.minimum(lines, np.where(frontm < .5, np.abs(ax - .0), 9)); lines = np.minimum(lines, np.abs(ax - np.interp(z, [1.05, 1.25, 1.45], [.112, .112, .100])))
-    edge = np.minimum(armhole(p) * .08, neck(p) * .07); edge = np.minimum(edge, z - 1.064); lines = np.minimum(lines, np.abs(edge - .010)); h = .0085 * (1 - np.exp(-(lines / .012) ** 1.3)); body_ = smooth(-.002, .012, edge); wr = fl.fbm(p * (1, 1, .55), 38, 3, 8) * .0016 * body_ + fl.noise(p * (.6, .6, 1.5), 90, 12) * .0011 * np.exp(-(lines / .012) ** 2); zip_ = np.exp(-(ax / .016) ** 4) * frontm; h = h * (1 - zip_) - .002 * zip_
-    return p + n * (h + wr)[:, None]
-put(hi, quilt(hi)); hv = verts(hi, False); put(lo, hv[:len(lo.data.vertices)]); put(v0, hv[:len(v0.data.vertices)]); vt = tree_of(lo)
+def shape(o):  # flat panels of heavy cloth over foam: narrow seams, bound edges, and the wrinkles of something worn every day
+    p = verts(o, False); n = normals(o); ax, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; front = smooth(-.0, -.03, y); e = vl.edge(p); l = np.minimum(vl.seams(p), np.abs(e - .013)); full = 1 - np.exp(-(l / .0055) ** 1.6); body_ = smooth(.010, .030, e); zip_ = np.exp(-(ax / .016) ** 4) * front
+    ridge = lambda q, fr, seed: np.clip(1 - np.abs(fl.noise(q + .02 * np.stack([fl.noise(q, 9, seed + i) for i in (1, 2, 3)], 1), fr, seed)) * 2.2, 0, 1) ** 1.6
+    flank = smooth(.06, .15, ax); low = smooth(1.24, 1.12, z); w1 = ridge(p * (.35, .35, 1) + (p[:, :1] * .25) * np.array((0, 0, 1.)) * front[:, None], 15, 21); w2 = ridge(p * (.6, .6, 1), 34, 27); pull = np.exp(-((z - 1.24) / .10) ** 2) * flank  # it folds at the waist and under the arms
+    wr = (.0062 * (.35 + .65 * np.maximum(np.maximum(flank * .9, pull), .75 * (1 - front))) * (.5 + .5 * low) * (w1 - .30) + .0026 * (.4 + .6 * flank) * (w2 - .3) + .0009 * fl.fbm(p, 60, 3, 8)) * body_ + fl.noise(p * (.7, .7, 1.4), 120, 12) * .0007 * np.exp(-(l / .010) ** 2) * body_
+    return p + n * (.0036 * full * (1 - zip_) - .0015 * zip_ + wr * (1 - zip_))[:, None]
+put(hi, shape(hi)); hv = verts(hi, False); put(lo, hv[:len(lo.data.vertices)]); put(v0, hv[:len(v0.data.vertices)]); vt = tree_of(lo)
 sm = verts(lo, False); sm = cl.relax(sm, edges(lo), 14, .5, np.where(cl.border(lo), 0, 1.)); sm = cl.outside(sm, vt, np.full(len(sm), .0004)); ev = cl.finer(v0, 'even'); put(ev, sm); st_ = tree_of(ev); bpy.data.objects.remove(ev)  # tape and labels span the seams
 def bodyonly(o):  # the vest goes with the chest; an arm that is raised lifts its shoulder a little, no more
     N_ = {g.index: g.name for g in o.vertex_groups}; get = {n: (o.vertex_groups.get(n) or o.vertex_groups.new(name=n)) for n in ('spine_02', 'spine_03', 'clavicle_l', 'clavicle_r')}
@@ -45,13 +44,13 @@ def bodyonly(o):  # the vest goes with the chest; an arm that is raised lifts it
     return o
 for o in (lo, hi, v0):
     cl.weigh(o, U['jersey'], 6); bodyonly(o); s.tag(o, 'vest'); o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons))
-    if o is not hi: s.rim(o, .022, steps=2)
-def sew(name, x, y, z, w, h, n=None, turn=0, t=.003, paint='vest', puff=0, nu=8, nv=8, r=.006, tree=vt, src=None):  # by a point near the surface
-    c = Vector((x, y, z)); q = tree.find_nearest(c); p, m = np.array(q[0]), np.array(q[1]); m = np.array(n, float) if n is not None else m * (1 if m @ (p - (0, .02, z)) > 0 else -1); m[2] *= .4; m /= np.linalg.norm(m); up = np.array((0, 0, 1.)); up -= m * (up @ m); up /= np.linalg.norm(up); a = math.radians(turn); up = up * math.cos(a) + np.cross(m, up) * math.sin(a); o = s.patch(name, tree, p, m, up, w, h, t, nu, nv, r, puff, paint); cl.weigh(o, src or U['jersey'], 6); src or bodyonly(o); s.tag(o, paint); return o, p, m, up
+    if o is not hi: s.rim(o, .080, steps=2)
+def sew(name, x, y, z, w, h, n=None, turn=0, t=.003, paint='vest', puff=0, nu=8, nv=8, r=.006, tree=vt, src=None, drop=.0006):  # by a point near the surface
+    c = Vector((x, y, z)); q = tree.find_nearest(c); p, m = np.array(q[0]), np.array(q[1]); m = np.array(n, float) if n is not None else m * (1 if m @ (p - (0, .02, z)) > 0 else -1); m[2] *= .4; m /= np.linalg.norm(m); up = np.array((0, 0, 1.)); up -= m * (up @ m); up /= np.linalg.norm(up); a = math.radians(turn); up = up * math.cos(a) + np.cross(m, up) * math.sin(a); o = s.patch(name, tree, p, m, up, w, h, t, nu, nv, r, puff, paint, drop=drop); cl.weigh(o, src or U['jersey'], 6); src or bodyonly(o); s.tag(o, paint); return o, p, m, up
 P = []
 for sd in (1, -1):
-    P.append(sew('refl', sd * .098, -.16, 1.392, .052, .088, turn=sd * 14, t=.0019, paint='reflective', nu=8, nv=12, r=.002, tree=st_)[0])
-    P.append(sew('reflback', sd * .085, .16, 1.395, .055, .095, turn=-sd * 8, t=.0019, paint='reflective', nu=8, nv=12, r=.002, tree=st_)[0])
+    P.append(sew('refl', sd * .092, -.16, 1.398, .058, .092, turn=sd * 12, t=.0044, paint='reflective', nu=8, nv=12, r=.002, tree=st_, drop=-.0016)[0])
+    P.append(sew('reflback', sd * .082, .16, 1.410, .058, .092, turn=-sd * 8, t=.0044, paint='reflective', nu=8, nv=12, r=.002, tree=st_, drop=-.0016)[0])
     o, p, m, up = sew('pocket', sd * .078, -.18, 1.170, .092, .100, t=.0065, puff=.007, nu=9, nv=9, r=.008); P.append(o); P.append(sew('flap', sd * .078, -.18, 1.216, .098, .040, t=.0165, puff=.001, nu=9, nv=4, r=.009)[0]); q, k_ = sew('snap', sd * .078, -.2, 1.206, .010, .010, t=.0200, paint='metal', nu=4, nv=4, r=.0048)[0], 0; P.append(q)
 P.append(sew('stencil', .0, .18, 1.300, .150, .060, t=.0016, paint='label', nu=16, nv=8, r=.003, tree=st_)[0]); P.append(sew('nametape', .086, -.18, 1.300, .074, .022, t=.0016, paint='label', nu=6, nv=3, r=.002, tree=st_)[0])
 # zip down the front, with its pull
@@ -86,53 +85,63 @@ keep = np.r_[0:len(H):6]; mk = np.interp(fine, np.arange(150), co_) > .02; keep 
 for i, q in enumerate(hw): a.add([i], float(q), 'REPLACE'); b.add([i], float(1 - q), 'REPLACE')
 radio = s.join('radio', R + [lead_])
 # ================= an open spanner, held in the right fist
-hr, dx_ = B['hand_r'], B['middle_01_r'] - B['hand_r']; dx_ /= np.linalg.norm(dx_); tr_ = B['index_01_r'] - B['pinky_01_r']; tr_ -= dx_ * (tr_ @ dx_); tr_ /= np.linalg.norm(tr_); pn = np.cross(dx_, tr_); pn *= np.sign(pn @ (B['middle_03_r'] - B['middle_01_r'] - dx_ * ((B['middle_03_r'] - B['middle_01_r']) @ dx_)) + 1e-9); mc = (B['index_01_r'] + B['pinky_01_r']) / 2 + pn * .024 + dx_ * .006
-def spanner():
-    hd = np.array((.125, 0)); a_ = np.radians(np.linspace(35, 325, 26) + 15); jaw = np.radians(15); u_ = np.array((math.cos(jaw), math.sin(jaw))); w_ = np.array((-u_[1], u_[0])); o_ = [hd + .0195 * np.array((math.cos(q), math.sin(q))) for q in a_]; o_ += [hd + u_ * .021 - w_ * .0078, hd - u_ * .003 - w_ * .0078, hd - u_ * .0075, hd - u_ * .003 + w_ * .0078, hd + u_ * .021 + w_ * .0078]
-    keep_ = [q for q in o_ if not (q[0] < .110 and abs(q[1]) < .0075)]; k0 = next(i for i, q in enumerate(o_) if q[0] < .110 and abs(q[1]) < .0075); out_ = o_[:k0]; rest_ = [q for q in o_[k0:] if not (q[0] < .110 and abs(q[1]) < .0075)]; t_ = np.radians(np.linspace(90, 270, 14)); shank = [np.array((x, .0062)) for x in np.linspace(.104, -.085, 12)] + [np.array((-.094, 0)) + .0125 * np.array((math.cos(q), math.sin(q))) for q in np.radians(np.linspace(35, 325, 18))] + [np.array((x, -.0062)) for x in np.linspace(-.085, .104, 12)]
-    L_ = np.array(out_ + shank + rest_); b_ = bmesh.new(); vs_ = [b_.verts.new((x, y, -.0032)) for x, y in L_]; f_ = b_.faces.new(vs_); r_ = bmesh.ops.extrude_face_region(b_, geom=[f_]); bmesh.ops.translate(b_, verts=[g for g in r_['geom'] if isinstance(g, bmesh.types.BMVert)], vec=(0, 0, .0064)); bmesh.ops.recalc_face_normals(b_, faces=b_.faces); bmesh.ops.triangulate(b_, faces=[f for f in b_.faces if len(f.verts) > 4]); m_ = bpy.data.meshes.new('tool'); u = b_.loops.layers.uv.new('UVMap')
+hr, dx_ = B['hand_r'], B['middle_01_r'] - B['hand_r']; dx_ /= np.linalg.norm(dx_); tr_ = B['index_01_r'] - B['pinky_01_r']; tr_ -= dx_ * (tr_ @ dx_); tr_ /= np.linalg.norm(tr_); pn = np.cross(dx_, tr_); pn *= np.sign(pn @ (B['middle_03_r'] - B['middle_01_r'] - dx_ * ((B['middle_03_r'] - B['middle_01_r']) @ dx_)) + 1e-9); mc = (B['index_01_r'] + B['pinky_01_r']) / 2 + pn * .0235 - dx_ * .006  # where moves.mjs closes the fingers round it (BAR)
+
+def spanner():  # open jaw at one end, a ring at the other, the edges rounded off as forged steel is
+    hd = np.array((.128, 0)); jaw = np.radians(15); u_ = np.array((math.cos(jaw), math.sin(jaw))); w_ = np.array((-u_[1], u_[0])); a_ = np.radians(np.linspace(38, 322, 40) + 15); o_ = [hd + (.0235 + .0015 * math.cos(2 * (q - jaw))) * np.array((math.cos(q), math.sin(q))) for q in a_]; o_ += [hd + u_ * .0235 - w_ * .0105, hd - u_ * .002 - w_ * .0102, hd - u_ * .0085 - w_ * .006, hd - u_ * .0085 + w_ * .006, hd - u_ * .002 + w_ * .0102, hd + u_ * .0235 + w_ * .0105]
+    bar = lambda x: .0072 + .004 * smooth(.095, .112, x) + .003 * smooth(-.095, -.112, x); inn = lambda q: q[0] < .1085 and abs(q[1]) < .0105; k0 = next(i for i, q in enumerate(o_) if inn(q)); out_ = o_[:k0]; rest_ = [q for q in o_[k0:] if not inn(q)]; xs = np.linspace(.105, -.108, 24); L_ = np.array(out_ + [np.array((x, bar(x))) for x in xs] + [np.array((x, -bar(x))) for x in xs[::-1]] + rest_); T_ = .0046
+    b_ = bmesh.new(); f_ = b_.faces.new([b_.verts.new((x, y, -T_)) for x, y in L_]); r_ = bmesh.ops.extrude_face_region(b_, geom=[f_]); bmesh.ops.translate(b_, verts=[g for g in r_['geom'] if isinstance(g, bmesh.types.BMVert)], vec=(0, 0, 2 * T_)); bmesh.ops.recalc_face_normals(b_, faces=b_.faces); b_.normal_update(); bmesh.ops.bevel(b_, geom=[e for e in b_.edges if len(e.link_faces) == 2 and abs(e.verts[0].co.z - e.verts[1].co.z) < 1e-6 and e.calc_face_angle(0) > 1], offset=.0016, segments=2, profile=.6, affect='EDGES', clamp_overlap=True); bmesh.ops.triangulate(b_, faces=[f for f in b_.faces if len(f.verts) > 4]); m_ = bpy.data.meshes.new('tool'); u = b_.loops.layers.uv.new('UVMap')
     for f in b_.faces:
-        k_ = abs(f.normal.z) > .5
-        for l in f.loops: c_ = l.vert.co; l[u].uv = (c_.x, c_.y + (.05 if c_.z > 0 else 0)) if k_ else (c_.x + c_.y * .6, c_.z + (.10 if f.normal.y > 0 else .12))
-    b_.to_mesh(m_); b_.free(); o = link(bpy.data.objects.new('tool', m_)); v_ = verts(o, False); put(o, mc + v_[:, :1] * tr_ + v_[:, 1:2] * dx_ + v_[:, 2:] * pn); s.tag(o, 'metal', 'hand_r'); s.crisp(o, 40); return o
+        f.smooth = True; k_ = abs(f.normal.z) > .3
+        for l in f.loops: c_ = l.vert.co; l[u].uv = (c_.x, c_.y + (.06 if f.normal.z > 0 else 0)) if k_ else (c_.x + c_.y * .6, c_.z + (.12 if f.normal.y > 0 else .15))
+    b_.to_mesh(m_); b_.free(); o = link(bpy.data.objects.new('tool', m_)); th = np.arange(36) / 36 * 2 * np.pi; hexa = lambda r: r * (1 + .035 * np.cos(12 * th)); ring_ = lambda r, z: np.stack([-.124 + r * np.cos(th), r * np.sin(th), 0 * th + z], 1)
+    q_ = [ring_(hexa(.0118), -.0052), ring_(hexa(.0126), -.0064), ring_(.0165 + 0 * th, -.0064), ring_(.0186 + 0 * th, -.0050), ring_(.0192 + 0 * th, 0), ring_(.0186 + 0 * th, .0050), ring_(.0165 + 0 * th, .0064), ring_(hexa(.0126), .0064), ring_(hexa(.0118), .0052), ring_(hexa(.0118), 0), ring_(hexa(.0118), -.0052)]; o2 = s.grid(q_, True, name='ringend', paint='steel', sharp=50)
+    for o_i in (o, o2): v_ = verts(o_i, False); put(o_i, mc + v_[:, :1] * tr_ + v_[:, 1:2] * dx_ + v_[:, 2:] * pn); s.tag(o_i, 'steel', 'hand_r')
+    s.crisp(o, 50); return s.join('tool', [o, o2])
 tool = spanner()
 # ================= belt
-tt = tree_of(W['trousers_band']); mid = np.array((0, .012, 0.)); K = []; seg = 72; an = np.arange(seg) / seg * 2 * np.pi; bandv = verts(W['trousers_band'], False); zb = bandv[:, 2].min() + .0185
+b1_, b2_ = W['trousers_band'], W['trousers_hi']; n1_ = len(b1_.data.vertices); tt = BVHTree.FromPolygons(np.vstack([verts(b1_, False), verts(b2_, False)]).tolist(), [list(p.vertices) for p in b1_.data.polygons] + [[i + n1_ for i in p.vertices] for p in b2_.data.polygons if p.center.z > .9]); mid = np.array((0, .012, 0.)); K = []; seg = 72; an = np.arange(seg) / seg * 2 * np.pi; bandv = verts(W['trousers_band'], False); zb = bandv[:, 2].min() + .0185
 def round_(z, off):
     o = []
     for a in an: d = np.array((np.sin(a), -np.cos(a), 0)); h = tt.ray_cast(Vector((0, .01, z)) + Vector(d) * .4, Vector(-d)); o.append(np.array(h[0]) + d * off if h[0] else (o[-1] if o else np.array((0, .01, z)) + d * .15))
     o = np.array(o)
-    for _ in range(6): o = np.maximum(0, 1) * (np.roll(o, 1, 0) + 2 * o + np.roll(o, -1, 0)) / 4 + np.stack([np.sin(an), -np.cos(an), 0 * an], 1) * .0002
+    lim_ = np.linalg.norm((o - (0, .01, z))[:, :2], axis=1); lim_ = np.maximum(np.maximum(lim_, np.roll(lim_, 1)), np.roll(lim_, -1)) + .0004
+    for _ in range(6): o = (np.roll(o, 1, 0) + 2 * o + np.roll(o, -1, 0)) / 4 + np.stack([np.sin(an), -np.cos(an), 0 * an], 1) * .0002
+    v_ = (o - (0, .01, z)) * (1, 1, 0); r_ = np.linalg.norm(v_, axis=1); o = (0, .01, z) + v_ * (np.maximum(r_, lim_) / r_)[:, None]
     return o
 be = s.grid([round_(zb - .017, .0002), round_(zb - .017, .0032), round_(zb, .0038), round_(zb + .017, .0032), round_(zb + .017, .0002)], True, name='belt', paint='webbing', sharp=50); cl.weigh(be, W['trousers'], 6); s.tag(be, 'webbing'); fr = round_(zb, .0045)[0]; K.append(be)
-K += [s.box('buckle', fr + (0, -.0015, 0), (1, 0, 0), (0, 0, 1), (0, -1, 0), (.046, .037, .004), .0014, 'metal', 'pelvis', 2), s.box('tip', round_(zb, .0052)[4], (.95, .3, 0), (0, 0, 1), (.3, -.95, 0), (.052, .0335, .0026), .001, 'webbing', 'pelvis')]
+K += [*[s.box('buckle', fr + (x, -.0022, z), (1, 0, 0), (0, 0, 1), (0, -1, 0), sz, .0016, 'darkmetal', 'pelvis', 2) for x, z, sz in ((0, .0205, (.050, .0055, .0042)), (0, -.0205, (.050, .0055, .0042)), (.0225, 0, (.0055, .044, .0042)), (-.0225, 0, (.0055, .044, .0042)))], s.box('prong', fr + (.001, -.0042, 0), (1, 0, 0), (0, 0, 1), (0, -1, 0), (.046, .0042, .0028), .0012, 'darkmetal', 'pelvis', 2), s.box('tip', round_(zb, .0052)[4], (.95, .3, 0), (0, 0, 1), (.3, -.95, 0), (.052, .0335, .0026), .001, 'webbing', 'pelvis')]
 for a in (.62, 1.55, 2.6, -.62, -1.55, -2.6):
     i = int(a / 2 / np.pi * seg) % seg; d = np.array((np.sin(an[i]), -np.cos(an[i]), 0)); K.append(s.box('loop', round_(zb, .0052)[i], np.cross((0, 0, 1.), d), (0, 0, 1), d, (.0125, .050, .0030), .0011, 'trousers', 'pelvis'))
 # a pouch with a torch on the right hip
-i = int(-1.10 / 2 / np.pi * seg) % seg; d = np.array((np.sin(an[i]), -np.cos(an[i]), 0)); x = np.cross((0, 0, 1.), d); c = round_(zb, 0)[i] + d * .021 + (0, 0, -.028); K += [s.box('toolpouch', c, x, (0, 0, 1), d, (.058, .100, .034), .006, 'webbing', 'pelvis', 3), s.box('toolflap', c + d * .0015 + (0, 0, .034), x, (0, 0, 1), d, (.062, .042, .038), .005, 'webbing', 'pelvis', 3)]
+i = int(-1.10 / 2 / np.pi * seg) % seg; d = np.array((np.sin(an[i]), -np.cos(an[i]), 0)); x = np.cross((0, 0, 1.), d); c = round_(zb, 0)[i] + d * .0225 + (0, 0, -.070); K += [s.box('tunnel', round_(zb, 0)[i] + d * .0045 + x * q + (0, 0, -.012), x, (0, 0, 1), d, (.016, .064, .0095), .0014, 'webbing', 'pelvis') for q in (.017, -.017)]; K += [s.box('toolpouch', c, x, (0, 0, 1), d, (.058, .100, .034), .006, 'webbing', 'pelvis', 3), s.box('toolflap', c + d * .0015 + (0, 0, .034), x, (0, 0, 1), d, (.062, .042, .038), .005, 'webbing', 'pelvis', 3)]
 belt = s.join('belt', K)
 # trouser pockets, sewn on (they go with the trousers)
-wt = tree_of(W['trousers_hi']); TP = []
+tw_ = W['trousers']; tv_ = verts(tw_, False); keep_ = tv_.copy(); tv_ = cl.relax(tv_, edges(tw_), 10, .5, np.where(cl.border(tw_), 0, 1.)); tv_ = cl.outside(tv_, tree_of(W['trousers_hi']), np.full(len(tv_), .0008)); put(tw_, tv_); wt = tree_of(tw_); put(tw_, keep_); TP = []
 for sd in (1, -1):
-    for nm, z, w, h, t, pf in (('cargo', .640, .150, .165, .0045, .007), ('cargoflap', .728, .158, .056, .0125, .0010)): TP.append(sew(nm, sd * .24, .012, z, w, h, n=(sd, -.10, 0), t=t, puff=pf, paint='trousers', nu=10, nv=9 if h > .1 else 4, r=.006, tree=wt, src=W['trousers'])[0])
+    for nm, z, w, h, t, pf in (('cargo', .640, .138, .165, .0050, .008), ('cargoflap', .728, .146, .056, .0135, .0010)): TP.append(sew(nm, sd * .24, .012, z, w, h, n=(sd, -.10, 0), t=t, puff=pf, paint='trousers', nu=10, nv=9 if h > .1 else 4, r=.006, tree=wt, src=W['trousers'], drop=.007 if nm == 'cargo' else .0015)[0])
     TP.append(sew('hippocket', sd * .072, .14, .930, .115, .012, n=(sd * .25, 1, 0), t=.0016, paint='trousers', nu=8, nv=3, r=.002, tree=wt, src=W['trousers'])[0])
 pockets = s.join('trousers_pockets', TP)
 # ================= gloves: the hand itself a little larger, with a cuff
 b0 = link(body.copy()); b0.data = body.data.copy(); b0.modifiers.clear(); uvb = np.empty(len(b0.data.loops) * 2); b0.data.uv_layers[0].data.foreach_get('uv', uvb); tb = np.floor(uvb.reshape(-1, 2))[[p.loop_start for p in b0.data.polygons]].astype(int)
 bpy.context.view_layer.update(); bh = link(body.copy()); bh.data = body.data.copy(); apply(bh); lim = verts(bh, False)[:len(b0.data.vertices)]; put(b0, lim); g0 = cl.part(b0, lambda c: (tb[:, 0] == 2) & np.isin(tb[:, 1], (0, 2)) & (np.abs(c[:, 0]) > .33), 'gloves_0')
 wrist = lambda p: .55 + (((flip(p) - B['lowerarm_l']) @ (B['hand_l'] - B['lowerarm_l'])) / ((B['hand_l'] - B['lowerarm_l']) ** 2).sum() - .97)
-cl.cut(g0, lambda p: wrist(p) - .55); co = verts(g0, False); n = normals(g0); co = co + n * .0026; co = cl.relax(co, edges(g0), 5, .4, np.where(cl.border(g0), 0, 1.)); body_t = tree_of(bh); co = cl.outside(co, body_t, np.full(len(co), .0016)); put(g0, co)
+cl.cut(g0, lambda p: wrist(p) - .55); co = verts(g0, False); n = normals(g0); tip_ = np.zeros(len(co)); fc_ = flip(co)
+for f in ('index', 'middle', 'ring', 'pinky', 'thumb'): tip_ = np.maximum(tip_, np.exp(-(np.linalg.norm(fc_ - TL[f'{f}_03_l'], axis=1) / .020) ** 2))
+co = co + n * (.0034 + .0022 * tip_)[:, None]; co = cl.relax(co, edges(g0), 6, .4, np.where(cl.border(g0), 0, 1.)); body_t = tree_of(bh); co = cl.outside(co, body_t, np.full(len(co), .0022)); put(g0, co)
 gl = cl.finer(g0, 'gloves'); gh = cl.finer(gl, 'gloves_hi', 2); p = verts(gh, False); n = normals(gh); q = flip(p); w = np.zeros(len(p))
 for f in ('index', 'middle', 'ring', 'pinky', 'thumb'):
-    for i in (1, 2, 3): c = B[f'{f}_0{i}_l']; d = TL[f'{f}_0{i}_l'] - c; d /= np.linalg.norm(d); r = np.linalg.norm(q - c, axis=1); w += np.exp(-(r / .012) ** 2) * np.sin((q - c) @ d * 2 * np.pi / .0052 + 2 * fl.noise(p, 180, i)) * .00045
-h = w + fl.fbm(p, 70, 3, 5) * .0006; put(gh, p + n * h[:, None]); put(gl, verts(gh, False)[:len(gl.data.vertices)]); put(g0, verts(gh, False)[:len(g0.data.vertices)])
+    for i in (1, 2, 3): c = B[f'{f}_0{i}_l']; d = TL[f'{f}_0{i}_l'] - c; d /= np.linalg.norm(d); r = np.linalg.norm(q - c, axis=1); w += np.exp(-(r / .012) ** 2) * np.sin((q - c) @ d * 2 * np.pi / .0052 + 2 * fl.noise(p, 180, i)) * .0008
+wr_ = np.linalg.norm((q - B['hand_l']) * (1, 1, 1), axis=1); rg_ = lambda fr, sd_, k=(1, 1, 1): fl.fbm(p * k, fr, 2, sd_)
+h = w + fl.fbm(p, 70, 3, 5) * .0007 + .0030 * np.exp(-(wr_ / .034) ** 2) * rg_(70, 51, (.4, .4, 1.5)) + .0011 * rg_(55, 57); put(gh, p + n * h[:, None]); put(gl, verts(gh, False)[:len(gl.data.vertices)]); put(g0, verts(gh, False)[:len(g0.data.vertices)])
 bones_only = lambda o: None
 GP = []
 def swap_(o, S):  # the knitted cuff stays round the sleeve when the wrist bends
-    h = o.vertex_groups['hand' + S]; t = o.vertex_groups.get('lowerarm_twist' + S) or o.vertex_groups.new(name='lowerarm_twist' + S)
+    c0_ = verts(o, False)[:o['round']].mean(0); ax_ = B['lowerarm' + S] - B['hand' + S]; ax_ /= np.linalg.norm(ax_); h = o.vertex_groups['hand' + S]; t = o.vertex_groups.get('lowerarm_twist' + S) or o.vertex_groups.new(name='lowerarm_twist' + S)
     for v in o.data.vertices:
-        for x in [g.weight for g in v.groups if g.group == h.index]: h.add([v.index], x * .1, 'REPLACE'); t.add([v.index], x * .9, 'ADD')
-for sd, S in ((1, '_l'), (-1, '_r')): o = cl.band('cuff' + S, gl, lambda p: (p[:, 0] * sd > 0), B['lowerarm' + S] - B['hand' + S], [(.003, .0066), (.009, .0068), (.021, .0072), (.024, .0060), (.019, .0048)], body_t); cl.weigh(o, b0, 6); swap_(o, S); s.tag(o, 'gloveknit'); GP.append(o)
+        k = .9 * float(smooth(0, .010, (np.array(v.co) - c0_) @ ax_))
+        for x in [g.weight for g in v.groups if g.group == h.index]: h.add([v.index], x * (1 - k), 'REPLACE'); t.add([v.index], x * k, 'ADD')
+for sd, S in ((1, '_l'), (-1, '_r')): o = cl.band('cuff' + S, gl, lambda p: (p[:, 0] * sd > 0), B['lowerarm' + S] - B['hand' + S], [(.003, .0058), (.007, .0068), (.012, .0072), (.022, .0076), (.032, .0082), (.036, .0070), (.031, .0052)], body_t, fine=2); cl.weigh(o, b0, 6); swap_(o, S); s.tag(o, 'gloveknit'); GP.append(o)
 for o in (gl, gh, g0): s.tag(o, 'glove'); o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons))
 gloves = s.join('gloves', [gl] + GP)
 # ================= boots: sections round the foot, turning from the shaft to the toe
@@ -144,7 +153,14 @@ for sd, S in ((1, '_l'), (-1, '_r')):
     H0, T0 = heel - .010, toe + .016; Lh = T0 - H0
     def shaft(z): # rings round the shin; angle 0 at the front
         yb, yf = np.interp(z, [.04, .07, .10, .14, .20], [H0 + .001, H0 + .003, H0 + .011, H0 + .016, H0 + .012]), np.interp(z, [.085, .10, .14, .20], [.066, .048, .036, .034]); w = np.interp(z, [.05, .09, .14, .20], [.036, .037, .038, .040]); return [pt((yf + yb) / 2 + (yf - yb) / 2 * np.sign(math.cos(a)) * abs(math.cos(a)) ** .9, w * math.sin(a) + wmid(0) * .5, z) for a in ta]
-    rows = [shaft(z) for z in (.200, .180, .160, .142, .126, .112)]
+    shaft0 = shaft; ax0, ax1 = B['foot' + S], B['calf' + S]
+    def shaft(z):
+        c_ = ax0 + (ax1 - ax0) * (z - ax0[2]) / (ax1[2] - ax0[2]); r_ = []
+        for a in ta: d_ = f * math.cos(a) + side * math.sin(a); h_ = body_t.ray_cast(Vector(c_), Vector(d_), .12); r_.append(h_[3] if h_[0] else .045)
+        r_ = np.array(r_)
+        for _ in range(4): r_ = r_ * .5 + (np.roll(r_, 1) + np.roll(r_, -1)) * .25
+        k_ = float(smooth(.105, .165, z)); return [np.array(p_) * (1 - k_) + (c_ + (f * math.cos(a) + side * math.sin(a)) * (q + .0045)) * k_ for p_, a, q in zip(shaft0(z), ta, r_)]
+    ZT = .262; rows = [shaft(z) for z in (ZT, .245, .228, .211, .195, .180, .166, .152, .139, .126, .112)]
     # then rings leaning forward about the bend of the instep, until they stand across the foot
     def ring(t): # t 0 lying (ankle) .. 1 standing at the toe
         pass
@@ -168,24 +184,24 @@ for sd, S in ((1, '_l'), (-1, '_r')):
     if normals(ub)[3 * n_ + 0] @ f < 0: ub.data.flip_normals()
     BO.append((ub, sd)); ut = tree_of(ub)
     # collar of the shaft
-    top_ = np.array(shaft(.2)); cc = top_.mean(0); BO.append((s.grid([top_ + (0, 0, -.004), top_ + (top_ - cc) * .02 + (0, 0, .0), top_ + (top_ - cc) * .02 + (0, 0, .010), top_ - (top_ - cc) * .02 + (0, 0, .013), top_ - (top_ - cc) * .09 + (0, 0, .004), top_ - (top_ - cc) * .10 - (0, 0, .03)], True, name='collar', paint='leather'), sd))
+    top_ = np.array(shaft(ZT)); cc = top_.mean(0); BO.append((s.grid([top_ + (0, 0, -.004), top_ + (top_ - cc) * .02 + (0, 0, .0), top_ + (top_ - cc) * .02 + (0, 0, .010), top_ - (top_ - cc) * .02 + (0, 0, .013), top_ - (top_ - cc) * .09 + (0, 0, .004), top_ - (top_ - cc) * .10 - (0, 0, .03)], True, name='collar', paint='leather'), sd))
     # sole: outline in rows, with a heel
     m_ = 28; ls = H0 - .002 + (Lh + .004) * (1 - np.cos(np.linspace(0, np.pi, m_))) / 2; ls[0] += .0004; ls[-1] -= .0004; w_ = np.array([ws(np.clip(l, H0 + .0006, T0 - .0006)) + .0026 for l in ls]); w_[0] = w_[-1] = .004; cen = np.array([wmid(np.clip(l, 0, toe - .03)) for l in ls]); out = np.r_[np.stack([ls, cen + w_], 1), np.stack([ls, cen - w_], 1)[::-1]]
     for _ in range(3): out = out * .5 + (np.roll(out, 1, 0) + np.roll(out, -1, 0)) * .25
     dd = np.r_[0, np.cumsum(np.linalg.norm(np.roll(out, -1, 0) - out, axis=1))]; o2 = np.r_[out, out[:1]]; uu = np.linspace(0, dd[-1], 65)[:-1]; out = np.stack([np.interp(uu, dd, o2[:, i]) for i in (0, 1)], 1)
     for _ in range(2): out = out * .5 + (np.roll(out, 1, 0) + np.roll(out, -1, 0)) * .25
-    mid_ = out.mean(0); arch_ = lambda l: Z0 + .0085 * np.exp(-(((l - .035) / .024) ** 4)) + .010 * smooth(T0 - .06, T0 + .01, l) ** 2
+    mid_ = out.mean(0); arch_ = lambda l: Z0 + .0105 * np.exp(-(((l - .036) / .019) ** 6)) + .010 * smooth(T0 - .06, T0 + .01, l) ** 2
     def lay(k, z): return [pt(mid_[0] + (l - mid_[0]) * k, mid_[1] + (w - mid_[1]) * k, z(l) if callable(z) else z) for l, w in out]
-    so = s.grid([lay(.60, .0160), lay(.86, .0120), lay(.93, .0100), lay(.965, .0090), lay(1.0, .0075), lay(1.0, .0022), lay(.985, .0012), lay(.985, -.0006), lay(1.005, -.002), lay(1.0, lambda l: arch_(l) + .003), lay(.975, lambda l: arch_(l))], True, name='sole', paint='sole', sharp=42); 
+    so = s.grid([lay(.60, .0160), lay(.86, .0120), lay(.93, .0100), lay(.965, .0090), lay(1.0, .0070), lay(1.004, .0050), lay(1.0, .0024), lay(.978, .0014), lay(.978, -.0010), lay(.992, -.0024), lay(.988, lambda l: arch_(l) + .003), lay(.965, lambda l: arch_(l))], True, name='sole', paint='sole', sharp=42); 
     if (verts(so, False)[4 * len(out)] - pt(*mid_, 0)) @ normals(so)[4 * len(out)] < 0: so.data.flip_normals()
-    BO.append((so, sd)); bt = s.mesh('tread', lay(.975, lambda l: arch_(l)), [list(range(len(out)))], [(l, w + .2 * sd) for l, w in out], 'sole'); 
+    BO.append((so, sd)); bt = s.mesh('tread', lay(.965, lambda l: arch_(l)), [list(range(len(out)))], [(l, w + .2 * sd) for l, w in out], 'sole'); 
     if bt.data.polygons[0].normal.z > 0: bt.data.flip_normals()
     BO.append((bt, sd))
     # laces through eyelets, up the instep
-    zs_ = [(.118, .070), (.104, .079), (.089, .090), (.072, .104), (.056, .122), (.0475, .140), (.045, .158), (.046, .176)]; ey = []
+    zs_ = [(.118, .070), (.104, .079), (.089, .090), (.072, .104), (.056, .122), (.0475, .140), (.045, .158), (.046, .176), (.046, .195), (.046, .214), (.047, .233), (.048, .250)]; ey = []
     for l, z in zs_:
         r_ = []
-        for q in (1, -1): d_ = up * .6 + f * .8 if l > .06 else f; h = ut.ray_cast(Vector(pt(l, .0135 * q + wmid(np.clip(l, 0, .1)) * .8, z) + d_ * .05), Vector(-d_), .12); g = np.array(h[0]) if h[0] else pt(l, .0135 * q, z); nm = np.array(h[1]) if h[0] else f; nm = nm if nm @ d_ > 0 else -nm; r_.append((g, nm)); a_ = np.cross(nm, up); a_ /= np.linalg.norm(a_); b_ = np.cross(nm, a_); c8 = np.arange(8) / 8 * 2 * np.pi; rg = lambda r, h: g + nm * h + (np.cos(c8)[:, None] * a_ + np.sin(c8)[:, None] * b_) * r; BO.append((s.grid([rg(.0040, -.0004), rg(.0038, .0010), rg(.0024, .0010), rg(.0018, -.0002)], True, (3,), 'eyelet', 'metal'), sd))
+        for q in (1, -1): d_ = up * .6 + f * .8 if l > .06 else f; h = ut.ray_cast(Vector(pt(l, .0135 * q + wmid(np.clip(l, 0, .1)) * .8, z) + d_ * .05), Vector(-d_), .12); g = np.array(h[0]) if h[0] else pt(l, .0135 * q, z); nm = np.array(h[1]) if h[0] else f; nm = nm if nm @ d_ > 0 else -nm; r_.append((g, nm)); a_ = np.cross(nm, up); a_ /= np.linalg.norm(a_); b_ = np.cross(nm, a_); c8 = np.arange(8) / 8 * 2 * np.pi; rg = lambda r, h: g + nm * h + (np.cos(c8)[:, None] * a_ + np.sin(c8)[:, None] * b_) * r; BO.append((s.grid([rg(.0040, -.0004), rg(.0038, .0010), rg(.0024, .0010), rg(.0018, -.0002)], True, (3,), 'eyelet', 'darkmetal'), sd))
         ey.append(r_)
     for i in range(len(ey) - 1):
         for q in (0, 1): a_, b_ = ey[i][q], ey[i + 1][1 - q]; m1 = (a_[0] + b_[0]) / 2; h = ut.find_nearest(Vector(m1)); nn_ = (a_[1] + b_[1]) / 2; nn_ /= np.linalg.norm(nn_); BO.append((s.tube('lace', s.curve([a_[0] - a_[1] * .001, a_[0] + a_[1] * .0022, m1 + nn_ * (.0036 + .0014 * q), b_[0] + b_[1] * .0022, b_[0] - b_[1] * .001], 9), .0015, 5, 'lace', cap=False), sd))

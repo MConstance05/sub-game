@@ -24,14 +24,14 @@ def socket(name, at, side):  # flesh behind the ball: closes the corners, with t
     V, F, U = [], [], []; n = 28; Z = .0088  # rows of [distance to the side, depth], close along the ball where it comes out, then outwards
     for r_, d_ in ((.0092, -.0074), (.0108, -.0062), (.0120, -.0054), (.0134, -.0046), (.0156, -.0036)):
         for i in range(n):
-            a = 2 * math.pi * i / n; nose = max(-math.cos(a) * side, 0); V.append((r_ * math.cos(a), d_ - .0016 * nose * float(smooth(.0105, .0150, r_)) + (.0010 + .0030 * float(smooth(.0125, .0160, r_))) * (1 - nose), Z * math.sin(a) * r_ / .0156)); U.append((.012 + .10 * float(np.clip((r_ * abs(math.cos(a)) - (.0112 if nose else .0143)) / .0030, 0, 1)), .06))
+            a = 2 * math.pi * i / n; nose = max(-math.cos(a) * side, 0); V.append((r_ * math.cos(a), d_ - .0016 * nose * float(smooth(.0105, .0150, r_)) + (.0022 + .0030 * float(smooth(.0125, .0160, r_))) * (1 - nose), Z * math.sin(a) * r_ / .0156)); U.append((.012 + .10 * float(np.clip((r_ * abs(math.cos(a)) - (.0112 if nose else .0143)) / .0030, 0, 1)), .06))
     F = [(k * n + i, k * n + n + i, k * n + n + (i + 1) % n, k * n + (i + 1) % n) for k in range(4) for i in range(n)]; m = bpy.data.meshes.new(name); m.from_pydata(V, [], F); u = m.uv_layers.new(name='UVMap'); u.data.foreach_set('uv', [c for l in m.loops for c in U[l.vertex_index]]); m.polygons.foreach_set('use_smooth', [True] * len(F)); o = link(bpy.data.objects.new(name, m)); o.location = at; return o
-def eye(name, at, seg=24, rings=(0, .0011, .0022, .0034, .0047, .0058, .0068, .0082, .0098, .0113, .01225)):  # rings: distance from the axis
+def eye(name, at, side=1, seg=24, rings=(0, .0011, .0022, .0034, .0047, .0058, .0068, .0082, .0098, .0113, .01225)):  # rings: distance from the axis
     V, F, U = [], [], []; hx = lambda r: math.sqrt(R * R - r * r)
     def depth(r):  # the ball, and the cornea standing on it, joined softly at the limbus
         b = hx(r); c0 = hx(IRIS) - math.sqrt(CORNEA ** 2 - IRIS ** 2); c = c0 + math.sqrt(max(0, CORNEA ** 2 - r * r)); s = .0002; return b + s * math.log1p(math.exp((c - b) / s)) - s * math.log(2) if r < .0085 else b
     for r in rings:
-        for i in range(1 if r == 0 else seg): a = 2 * math.pi * i / seg; p = (r * math.cos(a), -depth(r), r * math.sin(a)); V.append(p); U.append((p[0] / .024 + .5, p[2] / .024 + .5))
+        for i in range(1 if r == 0 else seg): a = 2 * math.pi * i / seg; p = (r * math.cos(a), -depth(r), r * math.sin(a)); U.append((p[0] / .024 + .5, p[2] / .024 + .5)); out = p[0] * side; V.append((p[0] * (1 + .17 * float(smooth(.0076, .0123, out))), p[1], p[2]))  # drawn out a little to the temple, so that the white runs into the corner without a step
     for i in range(seg): F.append((0, 1 + i, 1 + (i + 1) % seg))
     for k in range(1, len(rings) - 1):
         for i in range(seg): a, b = 1 + (k - 1) * seg, 1 + k * seg; j = (i + 1) % seg; F.append((a + i, b + i, b + j, a + j))
