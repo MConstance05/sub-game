@@ -15,9 +15,9 @@ From open source bodies and recorded movement to the files in `src/assets/people
 | `uniform shirt`, `uniform jersey`, `uniform trousers` | clothes grown from the body and draped | body |
 | `gear`, `headgear` | vest, belt, radio, boots, gloves, tool; helmet, headset, goggles | uniform |
 | `paint cloth`, `paint gear` | one picture for each group | uniform, gear, headgear |
-| `bash all.sh` | export (with `mouth`: teeth, gums, tongue), pictures, movements (`moves.mjs`), GLB with four levels (`pack.mjs`) | all of them |
+| `bash all.sh` | export (with `refine`: shape of head, face, neck, laid over everything at once; `mouth`: teeth, gums, tongue), pictures, movements (`moves.mjs`), GLB with four levels (`pack.mjs`) | all of them |
 
-After a change run that step, those that need it, and `all.sh`: vest changed: `gear`, `paint gear`, `all.sh`. Movement changed: `node moves.mjs && node pack.mjs`, five seconds. `skin` changed: also `hair`, then `all.sh`. `bash run.sh t_pv <name> "gear:vest,belt" x,y,z,radius,az,el` takes a quick clay picture without the game. `vestlines.py` holds the seams of the vest, which `gear` shapes and `paint` stitches.
+After a change run that step, those that need it, and `all.sh`: vest changed: `gear`, `paint gear`, `all.sh`. Movement changed: `node moves.mjs && node pack.mjs`, five seconds. `skin` changed: also `hair`, then `all.sh`. `headgear` changed: also `paint gear`, or only the lens changes. Shape of the face: `FACES` and `UNEVEN` in `refine.py`, then `all.sh`; `run.sh t_measure` compares the head with the averages of real heads. `bash run.sh t_pv <name> "gear:vest,belt" x,y,z,radius,az,el` takes a quick clay picture without the game. `vestlines.py` holds the seams of the vest, which `gear` shapes and `paint` stitches.
 
 ## Looking at them
 - Model: `look.mjs --model crewman` (viewer.md of the visual skill). `state=<movement>`, `set=set_:<n>` clothing, `set=helmet:0` or any other piece off, `set=test:<n>,much:0.8` bends one joint, `lod=0..3`, `at=x,y,z,radius`. Always ask for the finest level for close-ups.
@@ -48,3 +48,8 @@ Build it in `gear.py` or `headgear.py` from the parts in `solid.py`, give it a p
 - Kneeling: the ball of the foot rests on the deck with bent toes, the knee joint is 6 cm above it. The tests check it.
 - Bend every joint and look from behind, too: the waistband gaped only there.
 - The bench replaces `performance.now`; take the real clock before it starts, or every frame lasts 16.67 ms.
+- Elbows that seem to bend backwards: the recorded people stood with straighter arms than the body was modelled with, and copying their angles pressed the elbow past its rest. `moves.mjs` keeps the bend about the hinge (`HANG`, `carry`). Look at bare arms with `joints=1` after every change.
+- A clear lens that is invisible from the front: its faces were wound inwards and culled. Draw it opaque once to tell this from a faint material. It mirrors every bend of its mesh, so its normals come from a smooth sheet, not from its triangles.
+- Shells made with `dome` need their normals outwards, or the rims turn out like a crown.
+- Foam against the face: where the face falls away, reach deeper too early rather than too late; a little inside the skin cannot be seen.
+- Several `deck.mjs` at once: build once, then `--built 1`, or they write into each other's folder.
