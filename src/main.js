@@ -58,7 +58,7 @@ let creating = null; // the screen for a match of your own is open: 'menu', or '
 const save = () => store.set('settings', settings);
 
 const screen = $('#screen'), hudEl = $('#hud'), view = $('#view'), flashEl = $('#flash');
-faults.tell = () => { if (round) hud?.note('Something went wrong in the game. If it acts strangely, reload the page. The details are in the menu (Esc)', 'feed', 12_000); };
+faults.tell = () => { if (round) hud?.note('Something went wrong<small>Reload the page if the game acts strangely. Details are in the menu, Esc</small>', 'feed', 12_000); };
 const sound = new Sound(settings.volume);
 await loading.step(0.12, 'Shaping the sea floor');
 const terrain = buildTerrain(), floors = createFloors(terrain);
@@ -264,7 +264,7 @@ function startAlone() {
   for (const m of [{ t: 'watch', on: watch }, { t: 'rules', rules: custom }, { t: 'wins', n: wins }, { t: 'map', map }, { t: 'layout', layout }, ...packing(settings), { t: 'start' }]) session.send(m);
 }
 function resultHtml() {
-  if (!result) return ''; if (result.broken) return `<p class="error" role="alert">${BROKEN}</p>`; const w = result.winner, title = w === 'bots' ? `The ${result.watched ? 'computer’s' : 'enemy'} submarines win the match` : w === 'players' ? (result.watched ? 'The players win the match' : result.players.filter((p) => !p.bot).length > 1 ? 'Your side wins the match' : 'You win the match') : w ? `${esc(result.name)} wins the match` : 'The match is a draw';
+  if (!result) return ''; if (result.broken) return `<p class="error" role="alert">${BROKEN}</p>${faults.seen ? COPY : ''}`; const w = result.winner, title = w === 'bots' ? `The ${result.watched ? 'computer’s' : 'enemy'} submarines win the match` : w === 'players' ? (result.watched ? 'The players win the match' : result.players.filter((p) => !p.bot).length > 1 ? 'Your side wins the match' : 'You win the match') : w ? `${esc(result.name)} wins the match` : 'The match is a draw';
   return `<div class="result"><h2>${title}</h2>
       <table><tr><th>Captain</th><th>Rounds won</th><th>Sunk</th></tr>${result.players.map((p) => `<tr><td><i style="background:${p.color}"></i>${esc(p.name)}</td><td>${p.score}</td><td>${p.kills ?? ''}</td></tr>`).join('')}</table></div>`;
 }

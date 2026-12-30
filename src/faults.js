@@ -28,7 +28,7 @@ export const faults = new Faults();
 export const missing = (what) => (err) => { faults.report('Missing file', Object.assign(new Error(`${what}: ${err?.message ?? err}`), { name: err?.name ?? 'Error', stack: err?.stack }), { quiet: true }); faults.incomplete = true; };
 
 // ---- what the player reads ---------------------------------------------------
-export const COPY = '<button type="button" class="quiet" data-details>Copy error details</button>';
+export const COPY = '<button type="button" class="quiet details-copy" data-details>Copy error details</button>';
 export const STOPPED = 'The game stopped because of an error. Reload the page to go on.';
 export const BROKEN = 'The match was stopped because of an error in the game, so nobody wins it. You can start another one.';
 const FILES = 'Part of the game could not be downloaded. Check your internet connection, then reload the page.', GRAPHICS = 'This game needs WebGL 2, and your browser could not start it. Turn on hardware acceleration in your browser settings, or try Chrome, Edge or Firefox.';
