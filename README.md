@@ -123,6 +123,7 @@ npm run smoke    # plays the built game once in a browser (Chrome, a few minutes
 npm run perf     # what the game costs, and whether it got slower (tools/perf/README.md)
 npm run build    # static site in dist/
 npm run inspect  # model viewer for development (or double-click inspect.cmd on Windows)
+npm run walk     # walk through a grey prototype of a proposed submarine, for development
 ```
 
 Every push to `main` runs the tests and publishes to GitHub Pages. Pull requests also get a check of what they cost, and a browser test that only reports for now.
