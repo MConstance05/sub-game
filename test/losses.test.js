@@ -108,3 +108,13 @@ test('a new boat is whole, others see what is destroyed, and it arrives smoothly
 });
 
 test('the news names what is destroyed', () => { assert.equal(lostNames(['s2', 's3']), 'Surface-to-air hatches 3 and 4'); assert.equal(lostNames(['b0', 'd0']), 'Radio buoy hatch, decoy tube 1'); });
+
+test('with unlimited weapons a destroyed place stays shut for the rest of the round, and the others keep firing', () => {
+  const none = Object.fromEntries(Object.keys(LOTS).map((k) => [k, -1])), wrecked = ['c0', 'c1', 'c5', 'n0', 'n1', 'n7', 's0', 's3', 'a1', 'a4', 't1', 't2', 'd0', 'd3', 'm1'];
+  for (const practice of [false, true]) {
+    const { g, a, b } = boat({ practice, loadout: none }), AT = { x: 1500, z: -500, depth: 30 }; lose(g, a, wrecked); const opened = new Set(), ev = [], look = receiver(g, 'a'); b.y = b.orderY = -200; g.input('a', { thr: 1, rud: 0, auto: true, autoSam: true });
+    for (let i = 0; i < 240 * 30; i++) { a.y = a.orderY = -1; a.hull = b.hull = 1000; if (i % 15 === 0) { const s = Math.floor(i / 15) % 8; g.action('a', [{ a: 'missile', ...AT }, { a: 'icbm', ...AT }, { a: 'torpedo', hdg: 0, depth: 20 }, { a: 'decoy' }, { a: 'mine' }, { a: 'hyper', ...AT }, { a: 'icbm', ...AT, deep: true }, { a: 'load' }][s]); } g.tick(1 / 30); ev.push(...g.takeEvents().map((e) => e.ev)); a.silos.forEach((q, n) => { if (q.v > 0) opened.add('n' + n); }); if (i % 3 === 0) for (const p of look().me.pt ?? []) opened.add(p); }
+    for (const p of wrecked) { assert.ok(a.razed.has(p), p); assert.ok(!opened.has(p), `${p} opened`); } for (const k of 'cntm') assert.ok([...opened].some((p) => p[0] === k), `nothing left ${k}: ${[...opened]}`);
+    for (const i of [1, 2]) assert.equal(a.tubes[i], -1); assert.ok(fires(ev, ['missile']) > 8 && fires(ev, ['icbm', 'icbmUp']) > 2, `${fires(ev, ['missile'])} ${fires(ev, ['icbm', 'icbmUp'])}`);
+  }
+});
