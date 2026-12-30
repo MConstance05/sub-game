@@ -1716,7 +1716,7 @@ export class Game {
     const inbound = (m) => { const t = me ? this.threat(me, m) : null; return t === null ? {} : { in: r1(t) }; }; // seconds, for a missile coming down on you
     const torpRange = me?.sys.sonar > 0 ? 700 : 1500, air = airSeen(this, id, all);
     return {
-      t: 's', now: r3(this.time), mn: this.number,
+      t: 's', now: r3(this.time), who: this.number,
       me: me && {
         x: r2(me.x), y: r2(me.y), z: r2(me.z), h: r3(me.hdg), p: r3(me.pitch), r: r3(me.roll), v: r2(me.v), vy: r2(me.vy), ...leapOf(me),
         thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), cr: Math.round(crushDepthOf(me.hull)), alive: me.alive, sc: [...me.scars], ...dentsOf(me), ...bayOf(me), ...portState(me), ...podOf(me), ...podWaits(me), ...portsOf(me), rs: some(me.salvos), pdc: r1(me.podCd), ...podStateOf(me), ib: some(me.icbms), ud: some(me.deeps), dn: some(me.decoys), ...(me.bay && !me.bay.gone ? { ip: [r1(ICBM.prepare - me.bay.t), Math.round(me.bay.x), Math.round(me.bay.z), me.bay.deep ? 1 : 0, me.bay.ship ? 1 : 0, me.bay.n, me.bay.all, ...this.setTo(me.bay)] } : {}), ...(me.bays.some((b) => !b.gone) ? { iq: me.bays.filter((b) => !b.gone).map((b) => [r1(ICBM.prepare - b.t), Math.round(b.x), Math.round(b.z), b.deep ? 1 : 0, b.ship ? 1 : 0, b.n, b.all, ...this.setTo(b)]) } : {}), ...planOf(me),  fl: r2(me.flood),

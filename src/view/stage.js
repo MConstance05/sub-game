@@ -854,7 +854,7 @@ export class Stage {
     shared.uTime.value = this.time;
     const seen = new Set(), fx = this.effects;
     if (state) {
-      figures.match = state.mn ?? 0; if (state.me) this.drawSub('me', state.me, seen, dt);
+      figures.match = state.who ?? 0; if (state.me) this.drawSub('me', state.me, seen, dt);
       for (const c of state.c) if (c.l === 2 && c.alive) this.drawSub('s' + c.k, c, seen, dt); this.closing.done(); this.subsea.done(dt);
       this.aloft = state.ac; for (const q of state.tr ?? []) this.drawTraffic(q, seen, dt);
       this.wakes.update(this.time, this.camera.position);

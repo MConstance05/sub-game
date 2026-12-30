@@ -1,6 +1,39 @@
 # Character diversity
 
-How the detailed crew becomes many different people. **The owner approved this architecture on 30 December 2026 and commissioned phase 1, the trial. The trial is made and waits for the owner's review; nothing after it has begun.** It lives in the model viewer only.
+How the detailed crew becomes many different people. **The owner approved this architecture on 30 December 2026, reviewed the trial, refused its third face and commissioned the full first set in one pass. That set is made and waits for the owner's review.** It lives in the model viewer and behind `?newcrew` in a developers' build. The public crews are unchanged.
+
+## Result of the full set
+
+Ten faces (six men, four women), any two of one sex mixed for more, slim to heavy with the face to match, six skin tones, three ages, eleven ways to wear the hair (thinning and shaved among them), beards on merchant ships and moustaches in the Navy, 1.55 to 1.92 m, a posture and a walk of their own. One in five is a woman on naval ships, one in ten on cargo ships.
+
+- **The third face** had too long and thin a chin because its shape was authored that way (a long head and a higher chin on top of each other, and cheeks pinched in), not because of the mixing. Chin 62 mm before, 51 now; face 139 before, 129 now. Five of its sizes lay outside the range of real heads, now none does. The standard that came out of it: "Faces that differ, and are still faces" in `references/organic.md` of the visual skill.
+- **Who is who** follows from the number of the match (`who` in the snapshots, sent once), the ship and the place on it (`crewcast.js`). The rules of the game know nothing of it. A test takes the number the whole way from the rules through the line to the picture, for two players, a late one and a spectator. It is there because the number once never arrived: another list had the same short name.
+
+Measured on the owner's computer (RTX 5070 Ti, 3440 x 1440, high), taken in turns, frames a second and in brackets the slowest 1%:
+
+| Scene | Today's crews | Detailed, all the same man | Detailed, all different |
+|---|---|---|---|
+| On the flight deck, eye level (4 runs) | 229 (167) | 206 (142) | 207 (160) |
+| Carrier and its group from the air (4) | 166 (129) | 161 (115) | 159 (124) |
+| Largest fleet of the lobby (10) | 102 (85) | 99 (74) | 98 (74) |
+| Twice that fleet (4) | 63 (53) | 59 (50) | 59 (47) |
+
+| | Today's crews | All the same man | All different |
+|---|---|---|---|
+| Graphics memory after loading | 1,438 MB | 1,670 MB | 1,688 MB |
+| Graphics memory in those scenes | about 1,444 MB | about 1,677 MB | about 1,700 MB |
+| First visit until the menu (middle of 3) | 15.6 s | 16.5 s | 16.6 s |
+| Later visits | 8.7 s | 9.0 to 11.4 s | 9.1 to 11.3 s |
+| Shader programs, before and after play | 204 | 209 | 209 |
+
+- **Memory for diversity:** 28 MB after loading, against 1,660 MB for the crews before this pass, and about 33 in play. The owner's target is 60 and the limit for a review 90. The projection was 52.
+- **Files:** 47.9 MB for everything in the repository, 35.9 without the detailed crew. The crew itself: 4.0 MB for the finest level, 2.7 for the others, 2.6 for all shapes. The public game does not fetch them.
+- **Uneven frames in the largest fleet:** in five of the first eight runs with the detailed crews about half a second ran at 20 ms a picture. Eighteen further runs did not show it again in that form, and today's crews had uneven runs as well (2 of 10). The cause is **not known**. Look at it again before the crews go live.
+- **Not measured:** weaker computers.
+
+**Before it goes live:** the owner's review; a decision on the allowances marked "Not yet confirmed" in `tools/perf/exceptions.json`; memory after loading is above the budget of 1,600 MB; the credit for the recorded movement (CC BY, see CREDITS.md) where players can read it; a weaker computer measured.
+
+**Small and known:** hands sit a little below the rim of the destroyer's valve wheel; beards and short curls look slightly speckled from very close; freckles and pores are one picture shared by all; a tiny notch in one trouser hem at the heel.
 
 ## Result of the trial
 
@@ -336,4 +369,4 @@ Each phase ends with pictures, numbers and the owner's decision.
 | What share of women? | About one in five on the naval ships, one in ten on the cargo ship |
 | Go live before or after diversity? | After phase 2 |
 | Up to how much graphics memory for diversity? | 90 MB, reviewed when a weaker computer has been measured |
-| What next? | Phase 1 only, then decide again |
+| What next? | Phase 1 only, then decide again (decided since: phases 1 to 3 made, review before phase 4) |

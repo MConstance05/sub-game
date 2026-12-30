@@ -98,8 +98,16 @@ test('as many women as there should be, neighbours who differ, and sizes and mix
     assert.equal(women / all, 1 / SHARE[kind]); assert.equal(twins, 0, kind); }
 });
 test('where a wheel or a seat waits, somebody of middling height works', () => { for (let i = 0; i < 200; i++) { const p = personAt(5, 3, 'navy', i, true); assert.ok(p.height >= 1.65 && p.height <= 1.86, p.height); } });
-test('the number of the match goes out once, and nothing of the rules depends on it', async () => {
-  const { Slimmer } = await import('../src/net/slim.js'), s = new Slimmer(), one = s.pack({ t: 's', now: 0, mn: 9, tr: [] }), two = s.pack({ t: 's', now: 1, mn: 9, tr: [] }); assert.equal(one.mn, 9); assert.ok(!('mn' in two));
+// The whole way from the rules to the stage, as a match takes it: a made-up snapshot once hid that the number never arrived
+test('the number of the match reaches everybody, also with mines about and for whoever comes late, and goes out once', async () => {
+  const { Game } = await import('../src/sim/game.js'), { Slimmer, Filler } = await import('../src/net/slim.js'), { Interpolator } = await import('../src/net/interp.js');
+  const terrain = { heightAt: () => -400, lineBlocked: () => false }, match = () => new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain });
+  const far = () => { const s = new Slimmer(), f = new Filler(), i = new Interpolator(); let sent = 0; return { hear: (snap, at) => { const m = JSON.parse(JSON.stringify(s.pack(snap))); if ('who' in m) sent++; i.push(f.fill(m), at); return i.sample(at).who; }, sent: () => sent }; };
+  const one = match(), two = match(), a = far(), b = far(), late = far(), watcher = far(); assert.notEqual(one.number, two.number);
+  for (let t = 0; t < 20; t++) { one.tick(1 / 20); const mines = one.mines; if (t > 5) one.mines = [{ id: 900, owner: 'a', x: 0, y: -40, z: 0, known: new Map(), rough: new Map() }]; const at = t / 20;
+    assert.equal(a.hear(one.snapshotFor('a'), at), one.number); assert.equal(b.hear(one.snapshotFor('b'), at), one.number); if (t > 12) { assert.equal(late.hear(one.snapshotFor('b'), at), one.number); assert.equal(watcher.hear(one.snapshotFor(null), at), one.number); } if (t < 19) one.mines = mines; }
+  for (const p of [a, b, late]) assert.equal(p.sent(), 1); assert.equal(one.snapshotFor('a').mn.length, 1, 'the mines are still there');
+  assert.notDeepEqual(crewOf(one.number, 12, 'carrier'), crewOf(two.number, 12, 'carrier'));
   const rules = fs.readFileSync(new URL('../src/sim/game.js', import.meta.url), 'utf8'); assert.equal(rules.match(/this\.number\b/g).length, 2);
 });
 test('whoever has a walk of their own still does not slide, and keeps the feet where they stand', () => {

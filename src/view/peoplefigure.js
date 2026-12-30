@@ -26,7 +26,7 @@ export function outfit(o, n = 0) {
 // ---- everybody's turns and colours
 const own = places(1, ROWS), book = crewBook.value;
 // Other figures can stand in for these: make(count) gives what createPeople gives, warm() what belongs into the warm-up (crewjobs.js)
-export const figures = { make: null, warm: null, match: 0 }; // match: its number (`mn` in the snapshots)
+export const figures = { make: null, warm: null, match: 0 }; // match: its number (`who` in the snapshots)
 export const BEND_HEAD = `attribute vec4 aBone, aWeight; attribute vec4 aPart; attribute vec2 iWho; uniform sampler2D uCrew;
   vec4 crewAt(float x) { int i = int(x + 0.5); return texelFetch(uCrew, ivec2(i % ${WIDE}, int(iWho.x + 0.5) + i / ${WIDE}), 0); }
   mat4 crewBone(float b) { return transpose(mat4(crewAt(b * 3.0), crewAt(b * 3.0 + 1.0), crewAt(b * 3.0 + 2.0), vec4(0.0, 0.0, 0.0, 1.0))); }

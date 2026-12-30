@@ -45,7 +45,7 @@
     "reason": "The detailed crew is loaded beside today's crew: shapes, pictures, and the ten faces, builds, ages, hair and beards that make them different people. The public game does not fetch them. 48 MB accepted by the owner on 2026-12-30 for the time being",
     "benefit": "Crews of different people who hold up seen from close by",
     "feature": "detailed crew",
-    "cost": "BYTES",
+    "cost": "Measured: 47.94 MB; the game without the detailed crew has 35.9. Allowed before: 43.6",
     "review": "When it takes the place of today's crews (about 27 MB on the card go then, once what they hold has a small picture of its own), or in the optimisation phase, where compressed pictures would save about three quarters",
     "until": "2027-06-30"
   },
@@ -55,7 +55,7 @@
     "reason": "One file holds the clothes, equipment and hair of everybody. One person wears about a third of it, and only within 3 metres. 382,000 accepted by the owner on 2026-12-30 for the time being; the rest is hair, of which each person wears one cut. **Not yet confirmed by the owner**: proposed on 2026-12-30 with the full crew diversity",
     "benefit": "Every job on three ships has its own clothes and equipment, which hold up from close by",
     "feature": "detailed crew",
-    "cost": "Measured: 443,189. Allowed before: 382000. TIMES",
+    "cost": "Measured: 442,363. Allowed before: 382000. On the owner's computer (RTX 5070 Ti, 3440 x 1440, high; today's crews, then these): on the flight deck 229 and 207 frames a second, carrier from the air 166 and 159, largest fleet 102 and 98, twice that 63 and 59. In the largest fleet the slowest 1% fell from 85 to 74 (ten runs each, uneven). A weaker graphics card has not been measured",
     "review": "If the owner does not confirm it: leave out some haircuts and beards. Otherwise when a weaker graphics card has been measured, or in the optimisation phase, whichever is first",
     "until": "2027-06-30"
   },
@@ -65,7 +65,7 @@
     "reason": "As above, at the three lighter levels. 167,500 accepted by the owner on 2026-12-30 for the time being; the rest is hair, of which each person wears one cut. **Not yet confirmed by the owner**: proposed on 2026-12-30 with the full crew diversity",
     "benefit": "Every job on three ships has its own clothes and equipment, which hold up from close by",
     "feature": "detailed crew",
-    "cost": "Measured: FAR. Allowed before: 167500. TIMES",
+    "cost": "Measured: 198,021. Allowed before: 167500. On the owner's computer (RTX 5070 Ti, 3440 x 1440, high; today's crews, then these): on the flight deck 229 and 207 frames a second, carrier from the air 166 and 159, largest fleet 102 and 98, twice that 63 and 59. In the largest fleet the slowest 1% fell from 85 to 74 (ten runs each, uneven). A weaker graphics card has not been measured",
     "review": "If the owner does not confirm it: leave out some haircuts and beards. Otherwise when a weaker graphics card has been measured, or in the optimisation phase, whichever is first",
     "until": "2027-06-30"
   },

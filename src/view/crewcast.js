@@ -1,5 +1,5 @@
 // Who works on which ship: for every place in a crew one person, the same for all players and for the whole match, also for somebody who joins late or sees the ship for the first time at the
-// end. Nothing about people is sent: everybody works it out from the number of the match (the host picks it, `mn` in the snapshots, sent once), the ship and the place. What somebody does, wears or
+// end. Nothing about people is sent: everybody works it out from the number of the match (the host picks it, `who` in the snapshots, sent once), the ship and the place. What somebody does, wears or
 // looks at, and how finely they are drawn, never enters into it. Only for looks: the rules know nothing of it. Turned into a figure by crewpeople.js, drawn by crewjobs.js
 // The ten faces: whose they are, and how much weight in the face each can carry before it stops looking like a face (looked at one by one; tools/people/t_faces.py)
 export const FACES = { first: { full: 0.9 }, broad: { full: 0.7 }, long: { full: 0.9 }, level: { full: 0.7 }, round: { full: 0.5 }, square: { full: 0.6 }, oval: { woman: 1, full: 0.8 }, wide: { woman: 1, full: 0.6 }, heart: { woman: 1, full: 0.8 }, lean: { woman: 1, full: 0.9 } };
