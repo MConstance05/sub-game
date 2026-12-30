@@ -663,7 +663,7 @@ The project direction says no permanent limits without representative measuremen
 
 ## 15. Results of stage 1
 
-31 December 2026, branch `feature/performance-stage-1`. Before: `main` at `7e1897d`. After: `72cdbf3`, which is the same `main` plus stage 1. Ryzen 7 9800X3D, RTX 5070 Ti (driver 621.47), 32 GB, Windows 11, hidden Chrome 159 without a frame limit, 3440 × 1440, High. Both versions ran in turns in one session. The detailed crew (pull request 130) is in neither.
+31 December 2026, branch `feature/performance-stage-1`, pull request 153. Before: `main` at `7e1897d`. After: `72cdbf3`, which is the same `main` plus stage 1. Ryzen 7 9800X3D, RTX 5070 Ti (driver 621.47), 32 GB, Windows 11, hidden Chrome 159 without a frame limit, 3440 × 1440, High. Both versions ran in turns in one session. The detailed crew (pull request 130) is in neither.
 
 ### The fullest match, six runs each
 
