@@ -154,7 +154,7 @@ export function drawDecks(stage, state, dt) {
       if (m.visible) for (const c of m.children) c.visible = c === u.far ? far >= FAR : far < 700 || (far < FAR && (c === m.children[0] || !!u.wings?.includes(c)));
     }); D.fresh = false;
     const speed = [Math.sin(q.h) * q.v, -Math.cos(q.h) * q.v]; catapults(stage, o, D, q, on, dt, far, speed); arrest(o, D, on, dt); tractors(stage, o, D, on, dt, far); carts(D, q, on, state, dt, far, stage.camera); if (D.people?.visible && u.fore?.userData.crew) u.fore.userData.crew.visible = false;
-    if (far < 1500) for (const a of on) if (a.ak === 2) blast(stage, o, a, dt, speed, q);
+    if (far < 1500) for (const a of on) if (a.ak === 2) { blast(stage, o, a, dt, speed, q); const up = a.ct ? u.part?.[`jbd${a.ct}`] : null; a.shield = up?.visible && up.userData.a > 0.3 ? up : null; } /* its flames end there (jets.js) */
   }
 }
 
