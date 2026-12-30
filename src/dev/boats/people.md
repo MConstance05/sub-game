@@ -1,0 +1,1 @@
+`people.bin` holds the outlines of people for judging sizes, made by `tools/boat/bake-people.mjs` from the crew of pull request 130. Bodies: MakeHuman base mesh, CC0. Poses: 100STYLE by Ian Mason, Sebastian Starke and Taku Komura, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), single poses taken out and changed in proportion.

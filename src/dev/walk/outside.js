@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import * as S from '../boats/shapes.js';
 
-const N = 72, CELL = 14;
+const N = 96, CELL = 14, away = (i) => { const n = i - N / 2; return n * CELL + Math.sign(n) * Math.max(0, Math.abs(n) - 18) ** 2 * 2.4; }; // fine near the boat, coarse far away
 export function createOutside(boat, terrain) {
   const scene = new THREE.Scene(), fog = new THREE.FogExp2(0x0b3a4c, 0.012), hull = new THREE.Group(), cut = S.cutters(), grey = S.greyMaterial(cut); scene.fog = fog; scene.background = new THREE.Color(0x0b3a4c); let body = null;
   const sun = new THREE.DirectionalLight(0xfff4e0, 2.2), sky = new THREE.HemisphereLight(0xbfe4ee, 0x18343c, 1.3); sun.position.set(0.4, 1, 0.3); scene.add(sun, sky, hull);
@@ -13,10 +13,10 @@ export function createOutside(boat, terrain) {
   return {
     scene, hull, cut,
     update(b, eyeY) { // everything is written into lists that are there already
-      const gx = Math.round(b.x / CELL), gz = Math.round(b.z / CELL); if (gx !== cx || gz !== cz) { cx = gx; cz = gz; for (let j = 0, o = 0; j <= N; j++) for (let i = 0; i <= N; i++, o += 3) { pos[o] = (i - N / 2) * CELL; pos[o + 2] = (j - N / 2) * CELL; pos[o + 1] = terrain.heightAt(cx * CELL + pos[o], cz * CELL + pos[o + 2]); } land.attributes.position.needsUpdate = true; }
+      const gx = Math.round(b.x / CELL), gz = Math.round(b.z / CELL); if (gx !== cx || gz !== cz) { cx = gx; cz = gz; for (let j = 0, o = 0; j <= N; j++) for (let i = 0; i <= N; i++, o += 3) { pos[o] = away(i); pos[o + 2] = away(j); pos[o + 1] = terrain.heightAt(cx * CELL + pos[o], cz * CELL + pos[o + 2]); } land.attributes.position.needsUpdate = true; }
       floor.position.set(cx * CELL - b.x, -b.show.y, cz * CELL - b.z); sea.position.y = -b.show.y; hull.rotation.set(b.show.p, -b.h, -b.show.r, 'YXZ');
       for (let i = 0; i < dots.length; i += 3) { dots[i] = mod(home[i] - b.x, 80) - 40; dots[i + 1] = mod(home[i + 1] - b.show.y, 80) - 40; dots[i + 2] = mod(home[i + 2] - b.z, 80) - 40; } cloud.attributes.position.needsUpdate = true;
-      const dry = eyeY > 0, deep = Math.min(1, Math.max(0, -eyeY / 220)); snow.visible = !dry; fog.density = dry ? 0.0012 : 0.014; fog.color.set(dry ? 0xa9c4d2 : 0x0f4a5e).lerp(DARK, dry ? 0 : deep); scene.background.copy(fog.color); sun.intensity = dry ? 2.4 : 2.2 * (1 - deep * 0.85); sky.intensity = dry ? 1.6 : 1.3 * (1 - deep * 0.8);
+      const dry = eyeY > 0, deep = Math.min(1, Math.max(0, -eyeY / 220)); snow.visible = !dry; fog.density = dry ? 0.0012 : 0.014; fog.color.set(dry ? 0xa9c4d2 : 0x0f4a5e).lerp(DARK, dry ? 0 : deep); scene.background.copy(fog.color); sea.material.emissive.setHex(dry ? 0 : 0x2f7f92); sea.material.emissiveIntensity = 1 - deep; sun.intensity = dry ? 2.4 : 2.2 * (1 - deep * 0.85); sky.intensity = dry ? 1.6 : 1.3 * (1 - deep * 0.8);
     },
     // The grey hull is only there while it can be seen
     showHull(on) { if (on && !body) { body = new THREE.Group(); for (const g of [S.outerHull(boat), S.openings(boat)]) body.add(new THREE.Mesh(g, grey)); hull.add(body); } if (!on && body) { for (const m of body.children) m.geometry.dispose(); body.removeFromParent(); body = null; } },
