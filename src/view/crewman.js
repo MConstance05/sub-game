@@ -42,6 +42,8 @@ const loader = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const files = new Map(), fileOf = (name) => { if (!files.has(name)) files.set(name, fetch(url(name)).then((r) => r.blob())); return files.get(name); }; // half: for whoever is not looked at from close by, half as large, from the same file
 async function picture(name, color, half) { const im = await createImageBitmap(await fileOf(name), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', ...(half ? { resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high' } : {}) }), t = new THREE.Texture(im); t.flipY = false; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; if (color) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }
 function shapesOf(gltf, into) { gltf.scene.traverse((m) => { if (!m.isMesh) return; let o = m; while (!/^crewman_lod/.test(o.name)) o = o.parent; const g = new THREE.BufferGeometry(), a = m.geometry.attributes; g.setIndex(m.geometry.index); for (const [to, from] of [['position', 'position'], ['normal', 'normal'], ['uv', 'uv'], ['aBone', 'skinIndex'], ['aWeight', 'skinWeight'], ['aPart', '_part']]) g.setAttribute(to, a[from]); (into[+o.name.match(/lod(\d)/)[1]] ??= {})[m.material.name] = g; }); }
+// If a card says it can and then can't, the crew comes with the pictures as they are
+const packedOr = (raw) => { try { return packAll(raw); } catch (e) { missing('Small pictures of the crew')(e); card = null; return raw; } };
 // Which kind of cloth something is, and what is metal, stands in the blue of the slopes. Packed slopes have no blue: there it goes into the see-through part of the colours
 function packAll(maps) {
   if (!card) return maps; const o = {}, small = (t, what, more) => { const p = pack(card, t, what, more); if (!p) throw new Error('The pictures of the crew could not be packed'); return p; };
@@ -58,7 +60,7 @@ async function repack() { const maps = packAll(await pictures(kit.fine || !!fine
 // fine: the large pictures at once, without the small ones first: for whoever wants the finest shape right away too
 export function loadCrewman(fine = false) {
   return (coming ??= (async () => {
-    const [gltf, raw] = await Promise.all([loader().loadAsync(farShape), pictures(fine)]), maps = packAll(raw), extras = gltf.parser.json.extras, levels = []; shapesOf(gltf, levels); const { rig, hang } = await rigFrom(gltf);
+    const [gltf, raw] = await Promise.all([loader().loadAsync(farShape), pictures(fine)]), maps = packedOr(raw), extras = gltf.parser.json.extras, levels = []; shapesOf(gltf, levels); const { rig, hang } = await rigFrom(gltf);
     kit = { fine, parts: extras.parts, letters: extras.letters, rig, hang, levels, maps, mats: materials(maps, rig, extras.letters), lines: places(LINES), sets: new Set() };
   })().catch((e) => { coming = null; throw e; }));
 }

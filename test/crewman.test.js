@@ -116,3 +116,8 @@ test('whoever has a walk of their own still does not slide, and keeps the feet w
     assert.ok(m > 150); assert.ok(slid / (m / 60) < 0.055, `${i} slides ${((slid / m) * 6000).toFixed(1)} cm/s`); assert.ok(Math.abs(-went / 5 - p.v) < 0.03, `${-went / 5} ${p.v}`);
     const s = createBody(rig, { seed: n, form, manner }); let low = 9, far = 0, was = null; for (let t = 0; t < 4; t += 0.1) { s.step(0.1).pose(true); for (const k of ['l', 'r']) low = Math.min(low, bone(s, 'ball_' + k)[1]); const b = bone(s, 'ball_l'); if (was) far = Math.max(far, Math.hypot(b[0] - was[0], b[2] - was[2])); was = b; } assert.ok(low > 0.034 && far < 0.02, `${low} ${far}`); }
 });
+
+test('the pictures of the crew have sizes that can be packed on the graphics card', () => {
+  const at = new URL('../src/assets/people/', import.meta.url), size = (b) => { const kind = b.toString('ascii', 12, 16); if (kind === 'VP8 ') return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff]; if (kind === 'VP8X') return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1]; const v = b.readUInt32LE(21); return [(v & 0x3fff) + 1, ((v >> 14) & 0x3fff) + 1]; };
+  const all = fs.readdirSync(at).filter((n) => n.endsWith('.webp')); assert.ok(all.length > 10); for (const n of all) for (const v of size(fs.readFileSync(new URL(n, at)))) assert.ok(v >= 4 && (v & (v - 1)) === 0, `${n}: ${v} points is no power of two`);
+});
