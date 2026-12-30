@@ -31,3 +31,10 @@ for (const fps of [30, 60, 144]) test(`a helicopter keeps its wheels on the pad 
   const list = watched(fps), still = list.filter((e) => e.heli?.still); assert.ok(still.length > 5 * fps, `it stood for ${still.length} pictures`);
   for (const { t, heli: l } of still) { assert.ok(Math.abs(l.y - PAD[1]) < 0.1, `${(l.y - PAD[1]).toFixed(2)} m off the deck at ${t.toFixed(1)} s`); assert.ok(Math.hypot(l.x, l.z - PAD[0]) < 0.6, `${Math.hypot(l.x, l.z - PAD[0]).toFixed(2)} m from the middle of the pad at ${t.toFixed(1)} s`); assert.ok(l.up < 0.03, `it stands ${l.up.toFixed(3)} askew at ${t.toFixed(1)} s`); }
 });
+
+// The largest sudden change of speed from one picture to the next, in metres a second
+const kick = (list, at, fps) => { let most = 0; for (let i = 3; i < list.length; i++) { const v = [0, 1, 2, 3].map((k) => at(list[i - k])); if (v.some((e) => e === undefined) || list[i].t - list[i - 3].t > 3.5 / fps) continue; most = Math.max(most, Math.abs(v[0] - 2 * v[1] + v[2]) * fps); } return most; };
+for (const fps of [60, 144]) test(`a ship runs and turns without shaking, and what comes down on it does so smoothly, at ${fps} pictures a second`, () => {
+  const list = watched(fps).filter((e) => e.t > 4), over = list.filter((e) => e.heli && Math.hypot(e.heli.x, e.heli.z - PAD[0]) < 9); assert.ok(over.length > 5 * fps);
+  for (const [name, from, at, most] of [['the ship to the east', list, (e) => e.x, 0.8], ['the ship to the south', list, (e) => e.z, 0.8], ['the bow', list, (e) => 80 * Math.sin(e.h), 0.7], ...['x', 'y', 'z'].map((k) => [`the helicopter over the deck, ${k}`, over, (e) => e.heli?.[k], 2])]) { const k = kick(from, at, fps); assert.ok(k < most, `${name}: its speed jumps by ${k.toFixed(2)} m/s from one picture to the next`); }
+});
