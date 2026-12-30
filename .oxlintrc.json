@@ -71,6 +71,7 @@
       "files": [
         "tools/assess/*.js",
         "tools/perf/page/*.js",
+        "tools/people/*.mjs",
         ".claude/skills/**/scripts/*.mjs"
       ],
       "rules": {
