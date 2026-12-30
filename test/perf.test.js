@@ -12,7 +12,7 @@ import { auditAssets, pictureSize } from '../tools/perf/lib/assets.mjs';
 import { growing } from '../tools/perf/lib/leak.mjs';
 import { markdown, html } from '../tools/perf/lib/report.mjs';
 import { choose, SCENARIOS, WORK } from '../tools/perf/scenarios.mjs';
-import { digestLive, merge, metric } from '../tools/perf/lib/render.mjs';
+import { digestLive, merge, metric, spreadOf } from '../tools/perf/lib/render.mjs';
 
 const budgets = JSON.parse(fs.readFileSync('tools/perf/budgets.json', 'utf8')), exceptions = JSON.parse(fs.readFileSync('tools/perf/exceptions.json', 'utf8'));
 const machine = { cpu: 'Some processor', platform: 'linux', node: 'v22.1.0', os: 'x' }, page = { renderer: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti Direct3D11)', drawn: [3440, 1440], screen: [3440, 1440], quality: 'high', browser: 'Chrome/1' };
@@ -22,7 +22,7 @@ const counted = (v, unit = 'calls') => metric(v, unit, 'counted'), timed = (runs
 test('numbers about frames mean what they say', () => {
   const even = frameStats(Array(1000).fill(10)); assert.equal(even.fps, 100); assert.equal(even.low1, 100); assert.equal(even.pacing, 0); assert.equal(even.stutters, 0);
   const l = Array(1000).fill(10); for (let i = 100; i < 1000; i += 100) l[i] = 60; const s = frameStats(l); assert.equal(s.stutters, 9); assert.ok(Math.abs(s.low1 - 1000 / 55) < 0.01); assert.equal(s.worst, 60); assert.equal(s.over['50'], 9); assert.equal(s.median, 10); assert.equal(s.low01, undefined); // too few frames for one in a thousand
-  assert.equal(quantile([1, 2, 3, 4], 0.5), 2); assert.equal(median([4, 1, 3, 2]), 2.5); assert.equal(spread([5, 5, 5]), 0); assert.equal(slope([0, 1, 2], [1, 3, 5]), 2); assert.equal(frameStats([]), null);
+  assert.equal(quantile([1, 2, 3, 4], 0.5), 2); assert.equal(median([4, 1, 3, 2]), 2.5); assert.equal(spread([5, 5, 5]), 0); assert.equal(slope([0, 1, 2], [1, 3, 5]), 2); assert.equal(frameStats([]), null); assert.deepEqual(spreadOf([2.1, 2.9, 17, 400]), { 2: 2, 17: 1, 100: 1 });
   assert.equal(boundBy({ work: 9, gpu: 3, frame: 10 }), 'processor'); assert.equal(boundBy({ work: 3, gpu: 9, frame: 10 }), 'graphics card'); assert.equal(boundBy({ work: 2, gpu: 2, frame: 10 }), 'neither'); assert.equal(boundBy({ work: 2, gpu: null, frame: 10 }), 'unknown');
 });
 
@@ -105,6 +105,9 @@ test('every scene has a name of its own, and every number a budget', () => {
   assert.equal(new Set(SCENARIOS.map((s) => s.id)).size, SCENARIOS.length); for (const s of SCENARIOS) { assert.ok(s.title && ['usual', 'heavy', 'stress'].includes(s.kind) && s.when.length, s.id); assert.ok(s.when.every((w) => WORK.includes(w)), s.id); } for (const w of WORK) assert.ok(choose({ work: w }).length, w);
   assert.throws(() => choose({ only: 'nothing' })); assert.ok(choose({ quick: true }).every((s) => !s.dev && s.kind !== 'stress'));
   for (const k of ['sea/draws.mean', 'sea/fps.low1', 'loaded/programs', 'sim/usual-1/tick', 'net/usual/kbit.host', 'asset/x/y.glb/card', 'copy/jets/each.draws', 'look/jet/0/triangles', 'leak/match/heap', 'asset/x.glb/draws', 'startup/cold.menu', 'build/first.sent']) assert.ok(ruleFor(budgets, k) && !ruleFor(budgets, k).skip, k);
+});
+test('the plans name only scenes that exist, and give each step a limit', () => {
+  for (const f of fs.readdirSync('tools/perf/plans')) for (const s of JSON.parse(fs.readFileSync(`tools/perf/plans/${f}`, 'utf8'))) { assert.ok(s.name && s.minutes > 0 && s.args.length, f); const i = s.args.indexOf('--only'); if (i >= 0) { const l = s.args[i + 1]; assert.equal(choose({ only: l }).length, l.split(',').length, `${f}, ${s.name}`); } }
 });
 test('the reports can be written, and names in them do no harm', () => {
   const r = result({ 'sea/draws.mean': counted(1400), 'sea/fps.mean': timed([80, 81, 82], 'fps') }, { detail: { sea: { title: '<b>The sea</b>', kind: 'usual', bound: 'processor' } }, suite: 'test' }); r.version = { commit: 'abc', branch: '<script>', changed: false }; const v = compare(r, [{ name: 'main', kind: 'main', result: result({ 'sea/draws.mean': counted(1000) }) }], budgets), page = html(r, v, budgets); assert.ok(!page.includes('<script>') && !page.includes('<b>The sea')); assert.match(markdown(r, v), /Critical/);
