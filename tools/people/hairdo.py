@@ -31,7 +31,8 @@ grow('hair_curl', lambda p: .0075 + .0045 * smooth(1.68, 1.75, p[2]), w_curl, .0
 KNOT = np.array((0, .066, 1.633)); kn, kN = near(KNOT + (0, .05, 0)); kN = unit(kN); KNOT = kn
 w_back = lambda p, q, N, t: unit(KNOT + (0, .02, .0) - q) + np.array((0, .5, .25)) * smooth(-.02, -.10, q[1]) + np.array((0, .5, .9)) * (smooth(1.722, 1.698, q[2]) * smooth(.004, -.012, q[1]))  # over the ear, not across it
 def l_back(p): return min(.058, max(.010, np.linalg.norm(KNOT - p) * .9))
-grow('hair_back', l_back, w_back, lambda p: .0050, .0135, 4, lambda p, t: .0016 + .0030 * math.sin(t * 2.6), jitter=.05, edge=.85, low=.012, wider=.010).make('hair_back')
+inside = lambda p: smooth(0, .016, hairline.above(p[None])[0][0] + .012)  # 0 at the line, where single locks begin finely, 1 a finger's breadth further in
+grow('hair_back', l_back, w_back, lambda p: .0026 + .0028 * inside(p), lambda p: .0042 + .0098 * inside(p), 4, lambda p, t: .0016 + .0030 * math.sin(t * 2.6), jitter=.05, edge=.85, low=.012, wider=.010).make('hair_back')
 def solid_(M_, P, r, sides, uv, flat=.6, squash=None):  # a tube along the places P (closed if the ends meet), its hair running along it
     P = np.array(P); n = len(P); at = len(M_.v); T_ = np.gradient(P, axis=0); 
     for i in range(n):
@@ -40,10 +41,10 @@ def solid_(M_, P, r, sides, uv, flat=.6, squash=None):  # a tube along the place
     for i in range(n - 1):
         for j in range(sides): k = at + i * (sides + 1) + j; M_.f.append((k, k + sides + 1, k + sides + 2, k + 1))
 aX = unit(np.cross((0, 0, 1.), kN)); aY = np.cross(kN, aX); ring = lambda a, r, h: KNOT + aX * r * math.cos(a) + aY * r * math.sin(a) + kN * h
-BU = Mesh(); solid_(BU, [KNOT + aY * z_ + kN * .013 for z_ in np.linspace(-.021, .021, 9)], lambda t: .024 * math.sqrt(max(0, 1 - (2 * t - 1) ** 2)) + 1e-4, 10, lambda u, v: (.975, .5), flat=.72)  # the inside, which only shows between the tufts
+BU = Mesh(); solid_(BU, [KNOT + aY * z_ + kN * .009 for z_ in np.linspace(-.021, .021, 9)], lambda t: .024 * math.sqrt(max(0, 1 - (2 * t - 1) ** 2)) + 1e-4, 10, lambda u, v: (.975, .5), flat=.72)  # the inside, which only shows between the tufts
 for i in range(260):  # and tufts wound round it
     a0, r0 = rng.uniform(0, 2 * np.pi), .0275 * math.sqrt(rng.uniform(.02, 1)); P, NN, SS = [], [], []; dr = rng.normal(0, .10)
-    for t in np.linspace(0, 1, 6): a = a0 + 1.35 * t; r = np.clip(r0 * (1 + dr * (t - .5)), .001, .0275); h = .013 + .0195 * math.sqrt(max(0, 1 - (r / .0285) ** 2)) + rng.uniform(0, .0006); P.append(ring(a, r, h)); n_ = unit((aX * math.cos(a) + aY * math.sin(a)) * r / .0285 + kN * math.sqrt(max(.02, 1 - (r / .0285) ** 2))); NN.append(n_); SS.append(unit(np.cross(n_, -aX * math.sin(a) + aY * math.cos(a))))
+    for t in np.linspace(0, 1, 6): a = a0 + 1.35 * t; r = np.clip(r0 * (1 + dr * (t - .5)), .001, .0275); h = .001 + .0285 * math.sqrt(max(0, 1 - (r / .0285) ** 2)) + rng.uniform(0, .0006); P.append(ring(a, r, h)); n_ = unit((aX * math.cos(a) + aY * math.sin(a)) * r / .0285 + kN * math.sqrt(max(.02, 1 - (r / .0285) ** 2))); NN.append(n_); SS.append(unit(np.cross(n_, -aX * math.sin(a) + aY * math.cos(a))))
     c = rng.integers(0, 6); BU.strip(P, SS, [.0085] * 6, c / 12.4, (c + 1) / 12.4, .15, .85, {'head': 1}, NN)
 BU.make('bun')
 BR = Mesh(); solid_(BR, [KNOT + aY * z_ + kN * .010 for z_ in np.linspace(-.014, .014, 7)], lambda t: .015 * math.sqrt(max(0, 1 - (2 * t - 1) ** 2)) + 1e-4, 8, lambda u, v: (.975, .5), flat=.7)
