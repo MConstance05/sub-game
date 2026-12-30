@@ -36,8 +36,8 @@ const near = ({ center: c, radius }, p, range) => (c.x - p.x) ** 2 + (c.y - p.y)
 const beyond = ({ min, max }, p) => Math.hypot(Math.max(min.x - p.x, 0, p.x - max.x), Math.max(min.z - p.z, 0, p.z - max.z)) > REACH;
 function deepSheet() {
   const mat = new THREE.MeshBasicMaterial({ color: 0x000000, depthWrite: false }); mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uGlow: shared.uGlow, uSunAt: shared.uSunAt }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos;').replace('#include <project_vertex>', '#include <project_vertex>\nvSeaPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; uniform vec3 uGlow, uSunAt;').replace('#include <fog_fragment>', 'gl_FragColor.rgb = vec3(0.012, 0.10, 0.17);\n' + HAZE);
+    Object.assign(s.uniforms, { uUnder: shared.uUnder, uGlow: shared.uGlow, uSunAt: shared.uSunAt }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos;').replace('#include <project_vertex>', '#include <project_vertex>\nvSeaPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; uniform float uUnder; uniform vec3 uGlow, uSunAt;').replace('#include <fog_fragment>', 'gl_FragColor.rgb = vec3(0.012, 0.10, 0.17);\n' + HAZE);
   };
   const o = new THREE.Mesh(new THREE.CircleGeometry(REACH + 600, 24).rotateX(-Math.PI / 2).deleteAttribute('normal'), mat); o.frustumCulled = false; o.renderOrder = -1; o.position.y = -100; o.visible = false; return o; // drawn first and without depth, so that it hides nothing
 }
