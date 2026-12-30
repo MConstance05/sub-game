@@ -4,7 +4,7 @@ How the detailed crew becomes many different people. **The owner approved this a
 
 ## Result of the full set
 
-Ten faces (six men, four women), any two of one sex mixed for more, slim to heavy with the face to match, six skin tones, three ages, eleven ways to wear the hair (thinning and shaved among them), beards on merchant ships and moustaches in the Navy, 1.55 to 1.92 m, a posture and a walk of their own. One in five is a woman on naval ships, one in ten on cargo ships.
+Ten faces (six men, four women), any two of one sex mixed for more, slim to heavy with the face to match, six skin tones, three ages, ten ways to wear the hair (thinning and shaved among them), beards on merchant ships and moustaches in the Navy, 1.55 to 1.92 m, a posture and a walk of their own. One in five is a woman on naval ships, one in ten on cargo ships.
 
 - **The third face** had too long and thin a chin because its shape was authored that way (a long head and a higher chin on top of each other, and cheeks pinched in), not because of the mixing. Chin 62 mm before, 51 now; face 139 before, 129 now. Five of its sizes lay outside the range of real heads, now none does. The standard that came out of it: "Faces that differ, and are still faces" in `references/organic.md` of the visual skill.
 - **Who is who** follows from the number of the match (`who` in the snapshots, sent once), the ship and the place on it (`crewcast.js`). The rules of the game know nothing of it. A test takes the number the whole way from the rules through the line to the picture, for two players, a late one and a spectator. It is there because the number once never arrived: another list had the same short name.
