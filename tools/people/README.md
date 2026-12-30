@@ -71,20 +71,31 @@ After the refinement of the clothes (same day, two runs each in turns): flight d
 
 **Small things for later:** single lashes and brow hairs from a hand's breadth away; the vest is a little thick at the shoulder; hands on the valve wheel of the destroyer sit below its rim (the same with today's crew); knees slightly bent in some standing jobs; a dark nick of a few millimetres beside the zip at the bottom of the vest; hanging tensioners may touch the thigh when a plane captain kneels.
 
-## Different people (trial, only in the viewer)
-Plan and results: `docs/character-diversity.md`. One mesh for everybody; `shapes.py` says for each point how far it goes for a face or a build, `export.py` carries that along, `pack.mjs` writes it to `crewshapes.bin` (8 bytes a point), and `src/view/crewshape.js` reads it on the graphics card. `src/view/crewpeople.js` turns a few numbers (`personOf`) into form, size and colours. Height, shoulders, arms and head are lengths of bones (`formedRig` in `crewmotion.js`), so no shape is needed for them.
+## Different people
+Plan and results: `docs/character-diversity.md`. One mesh for everybody. `shapes.py` says for each point how far it goes for a face, a build or an age; `x_shape.py` works that out for every piece (several Blenders at once, called by `export.py`, kept as long as a piece stays the same); `pack.mjs` writes it to `crewshapes.bin` (8 bytes a point); `src/view/crewshape.js` reads it on the graphics card. Height, shoulders, arms and head are lengths of bones (`formedRig` in `crewmotion.js`), so they need no shape.
 
-- **Another face:** an entry in `FACES` of `shapes.py` (targets of MakeHuman and how much of each, place and tilt of the eyes, single corrections in `push`). `run.sh t_faces <name>` shows it in clay in a minute, before `all.sh`. `run.sh t_looks` lays expressions on every face.
+- `src/view/crewcast.js`: who is who. `personAt(match, ship, kind, place)` gives the same person to every player; shares of women, skin, hair and beards are tables there. No three.js, tested in Node.
+- `src/view/crewpeople.js`: turns such a description into form, size, colours and hair (`personOf`). Haircuts and what of them shows under a hat: `STYLES`.
+- `mannerOf` in `crewmotion.js`: bearing, stride, swing of the arms, timing, gaze, lids and mouth of one person.
+- **Another face:** an entry in `FACES` of `shapes.py` (targets of MakeHuman and how much of each, place and tilt of the eyes, single corrections in `push`) and in `FACES` of `crewcast.js`. First `run.sh t_sizes <name>` (nothing may be out of range), then `run.sh t_faces <name>` in clay from three sides, then `all.sh`. The standard: "Faces that differ" in `references/organic.md` of the visual skill.
+- **Another haircut, beard or bun:** `hairdo.py` (run by `hair`), a line in `STYLES` or `BEARDS`. Shaved, clipped and thinning heads need no piece; the shader shortens and thins the usual cut.
 - **Another build:** an entry in `BUILDS`; `run.sh t_build` shows it dressed. Weight runs from -0.6 (slim) to 1 (heavy).
-- **Look:** `look.mjs --model people --params "set=row:0,grey:1"`: `row` 0 three faces, 1 with their skin, 3 every face in every skin, 4 builds, 5 heights, 6 a crew; `set_` clothing, `bare`, `test`, `jaw`, `blink`, `state=busy` everybody at something else; `light=lamp` a deck lamp at night.
+- **Look:** `look.mjs --model people --params "set=row:0,bare:1"`: `row` 0 the six men, 1 the four women, 3 and 4 skins, 5 and 6 ages, 7 and 8 builds, 10 heights, 11 and 12 hair, 13 beards, 16 and 17 mixed faces, 18 to 21 heavy and older, 22 a crew, 23, 24 and 25 whoever is dealt for carrier, destroyer and container ship; `from` and `number` pick (at most 9 at a time), `face`, `build`, `height`, `style` hold one thing for everybody, `each:1` gives each another outfit; `grey`, `set_`, `test`, `jaw`, `blink`, `state=busy`; `light=lamp` a deck lamp at night.
+- `?newcrew=same` in the game: one identity for everybody, to compare times.
 - What sits on the head stays where it is: the shapes leave the skull alone, and only the chin strap moves with the chin.
 - Around the eyes everything moves as one piece, or lids no longer close on the ball.
 - Hard pieces move whole (`HARD`); a belt gives way like the cloth under it.
 - Each list of triangles starts at point 0 (`worn_` in `crewman.js`). Without it Direct3D counts points from the first one in use, and gloves and boots of everybody without a vest were torn.
+- The skull of a face may only change under the helmet by what the helmet has room for; hair for each cut is grown on the first head and follows the shapes.
+- Tool pouches hang on the hips, not on the thigh, or they float in a deep squat.
+- Trouser hems get their folds taken out below 18 cm: folds of a few millimetres there look torn in the light levels.
+- Movements lie in the file as compact blocks of our own (`extras.moves`), not as glTF animations: 1.4 MB less, read in `crewrig.js`.
+- Small versions of the pictures for far levels are made while loading. There are no `-far` files any more.
+- Hands before the eyes (binoculars) are placed from the eyes of that person, not from the clip: arms and heads differ (`raised` in `crewmotion.js`).
 - Smooth the way of the points over our own skin, not over MakeHuman's: his coarse mesh left creases in the cheeks.
 
 ## A new person
-Start from this one, not from a new body: a face in `FACES`, build, a line in `OUTFITS` (`src/view/crewwear.js`) with clothing and colours, and movements only where the role needs its own. Skeleton, weights, materials, detail levels, attachment points and tests stay shared.
+Start from this one, not from a new body: who they are comes from `crewcast.js`; a line in `OUTFITS` (`src/view/crewwear.js`) with clothing and colours, and movements only where the role needs its own. Skeleton, weights, materials, detail levels, attachment points and tests stay shared.
 
 ## Who wears what
 `src/view/crewwear.js` is the whole wardrobe: `OUTFITS` lists the pieces, colours and letters of each job, `CREWS` who is on which ship, `jobOf` which job somebody has whom a ship asks for. A job more is a line there and costs no picture, material or shader. `look.mjs --model crews --params "set=ship:0"` shows a crew in a row (0 carrier, 1 destroyer, 2 cargo; `from` and `number` pick some).
@@ -92,7 +103,7 @@ Start from this one, not from a new body: a face in `FACES`, build, a line in `O
 - Colours and letters of the flight deck follow the Navy's own table for flight decks and photographs of each job. Overalls, shirt, hard hat, cap and helmet for combat are shapes of their own, not colours of the jersey.
 - The letters are one alphabet in the shared picture, set by the shader. New words need nothing painted.
 - Small differences without a new shape: gloves have a colour of their own, `soil` puts grease (above 0) or paint (below 0) on overalls, `restOf` decides who wears goggles up: only those who work beside aircraft that stand still.
-- **Other bodies later** (the whole plan: `docs/character-diversity.md`): clothes are draped on the body and take its weights, so another build needs the `uniform` and `workwear` steps run on it, or a change of shape carried by both; pieces, colours, letters and jobs stay as they are. **Other faces and skins:** they are apart from the clothes already. **Seen from one's own eyes:** sleeves, gloves and bare arms are pieces of their own, so an outfit without head and hat is a list with fewer names.
+- **Other bodies:** clothes follow the shapes of `shapes.py`; pieces, colours, letters and jobs stay as they are. **Seen from one's own eyes:** sleeves, gloves and bare arms are pieces of their own, so an outfit without head and hat is a list with fewer names.
 
 ## A new piece of clothing or equipment
 Build it in `gear.py` or `headgear.py` from the parts in `solid.py`, give it a paint of `PAINT_ORDER`, hang it on a bone or let it take the weights of the cloth under it, add it to `SETS` in `paint.py` and to the parts in `export.py`, then to `WEAR` and `DRESSED`.

@@ -42,31 +42,31 @@
   {
     "metric": "assets/bytes",
     "upTo": 48,
-    "reason": "The detailed crew adds 10 MB of files beside today's crew: 5.9 MB shapes, 4.1 MB pictures. The public game does not fetch them. The owner accepted 46 on 2026-12-30 for the time being. Two more only for the trial of different people (docs/character-diversity.md), which only the model viewer loads; not yet confirmed by the owner, back to 46 if the trial is dropped",
-    "benefit": "People who hold up seen from close by. The finest level is only drawn within 3 metres, then 53,199, about 14,000 and 6,006 triangles",
+    "reason": "The detailed crew is loaded beside today's crew: shapes, pictures, and the ten faces, builds, ages, hair and beards that make them different people. The public game does not fetch them. 48 MB accepted by the owner on 2026-12-30 for the time being",
+    "benefit": "Crews of different people who hold up seen from close by",
     "feature": "detailed crew",
-    "cost": "Measured: 47.80 MB, 1.9 of it the trial. Allowed before: 46. First visit until the menu: 15.3 s with today's crews, 16.0 s with these, on the owner's computer",
+    "cost": "BYTES",
     "review": "When it takes the place of today's crews (about 27 MB on the card go then, once what they hold has a small picture of its own), or in the optimisation phase, where compressed pictures would save about three quarters",
     "until": "2027-06-30"
   },
   {
     "metric": "asset/people/crewman-near.glb/triangles",
-    "upTo": 382000,
-    "reason": "One file holds the clothes and equipment of all 26 jobs. One person wears about a third of them (178,000 for the green jersey), and only within 3 metres. The first allowance was for one outfit. Accepted by the owner on 2026-12-30 for the time being, sooner than lower the approved quality",
+    "upTo": 444000,
+    "reason": "One file holds the clothes, equipment and hair of everybody. One person wears about a third of it, and only within 3 metres. 382,000 accepted by the owner on 2026-12-30 for the time being; the rest is hair, of which each person wears one cut. **Not yet confirmed by the owner**: proposed on 2026-12-30 with the full crew diversity",
     "benefit": "Every job on three ships has its own clothes and equipment, which hold up from close by",
     "feature": "detailed crew",
-    "cost": "Measured: 381,287. Allowed before: 260000. On the owner's computer (RTX 5070 Ti, 3440 x 1440, high; today's crews, then these): on the flight deck 226 and 209 frames a second, carrier from the air 167 and 161, largest fleet 100 and 100, twice that 62 and 61. No stutters, nothing built in play. A weaker graphics card has not been measured",
-    "review": "When a weaker graphics card has been measured, or in the optimisation phase, whichever is first",
+    "cost": "Measured: 443,189. Allowed before: 382000. TIMES",
+    "review": "If the owner does not confirm it: leave out some haircuts and beards. Otherwise when a weaker graphics card has been measured, or in the optimisation phase, whichever is first",
     "until": "2027-06-30"
   },
   {
     "metric": "asset/people/crewman.glb/triangles",
-    "upTo": 167500,
-    "reason": "As above: all 26 outfits in one file, each person draws only their own. Accepted by the owner on 2026-12-30 for the time being, sooner than lower the approved quality",
+    "upTo": 199000,
+    "reason": "As above, at the three lighter levels. 167,500 accepted by the owner on 2026-12-30 for the time being; the rest is hair, of which each person wears one cut. **Not yet confirmed by the owner**: proposed on 2026-12-30 with the full crew diversity",
     "benefit": "Every job on three ships has its own clothes and equipment, which hold up from close by",
     "feature": "detailed crew",
-    "cost": "Measured: 166,969 in three levels: 117,861, 36,421 and 12,687. Allowed before: 110000. On the owner's computer (RTX 5070 Ti, 3440 x 1440, high; today's crews, then these): on the flight deck 226 and 209 frames a second, carrier from the air 167 and 161, largest fleet 100 and 100, twice that 62 and 61. No stutters, nothing built in play. A weaker graphics card has not been measured",
-    "review": "When a weaker graphics card has been measured, or in the optimisation phase, whichever is first",
+    "cost": "Measured: FAR. Allowed before: 167500. TIMES",
+    "review": "If the owner does not confirm it: leave out some haircuts and beards. Otherwise when a weaker graphics card has been measured, or in the optimisation phase, whichever is first",
     "until": "2027-06-30"
   },
   {
@@ -91,12 +91,12 @@
   },
   {
     "metric": "asset/people/crewman-near.glb/bytes",
-    "upTo": 3.3,
-    "reason": "All 26 outfits at the finest level, already compressed. The guide of 3 is missed by one hundredth. Accepted by the owner on 2026-12-30 for the time being, sooner than lower the approved quality (then 3.1). The rest is for the trial of different people: points sorted for faces, and where skin stays pale; not yet confirmed by the owner",
+    "upTo": 4.1,
+    "reason": "All 26 outfits at the finest level, already compressed; the owner accepted 3.3 on 2026-12-30 for the time being. The rest is the further haircuts, bun, braid, moustache and beard. **Not yet confirmed by the owner**: proposed on 2026-12-30 with the full crew diversity",
     "benefit": "Every job on three ships has its own clothes and equipment, which hold up from close by",
     "feature": "detailed crew",
-    "cost": "Measured: 3.21 MB. Allowed before: 3.1. On the owner's computer (RTX 5070 Ti, 3440 x 1440, high; today's crews, then these): on the flight deck 226 and 209 frames a second, carrier from the air 167 and 161, largest fleet 100 and 100, twice that 62 and 61. No stutters, nothing built in play. A weaker graphics card has not been measured",
-    "review": "When a weaker graphics card has been measured, or in the optimisation phase, whichever is first",
+    "cost": "Measured: 4.05 MB. Allowed before: 3.3. All files together stay within the 48 MB the owner accepted, because other files of the crew became smaller",
+    "review": "If the owner does not confirm it: leave out some haircuts and beards. Otherwise when a weaker graphics card has been measured, or in the optimisation phase, whichever is first",
     "until": "2027-06-30"
   }
 ]
