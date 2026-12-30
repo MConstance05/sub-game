@@ -1,6 +1,6 @@
 # Character diversity
 
-How the detailed crew becomes many different people. **The owner approved this architecture on 30 December 2026, reviewed the trial, refused its third face and commissioned the full first set in one pass. That set is made and waits for the owner's review.** It lives in the model viewer and behind `?newcrew` in a developers' build. The public crews are unchanged.
+How the detailed crew becomes many different people. **The owner approved this architecture on 30 December 2026, reviewed the trial, refused its third face and commissioned the full first set in one pass. That set is made, and the owner approved its look on the same day. Its release into the public game is still open.** It lives in the model viewer and behind `?newcrew` in a developers' build. The public crews are unchanged.
 
 ## Result of the full set
 
@@ -31,9 +31,9 @@ Measured on the owner's computer (RTX 5070 Ti, 3440 x 1440, high), taken in turn
 - **Uneven frames in the largest fleet:** in five of the first eight runs with the detailed crews about half a second ran at 20 ms a picture. Eighteen further runs did not show it again in that form, and today's crews had uneven runs as well (2 of 10). The cause is **not known**. Look at it again before the crews go live.
 - **Not measured:** weaker computers.
 
-**Before it goes live:** the owner's review; a decision on the allowances marked "Not yet confirmed" in `tools/perf/exceptions.json`; memory after loading is above the budget of 1,600 MB; the credit for the recorded movement (CC BY, see CREDITS.md) where players can read it; a weaker computer measured.
+**Before it goes live:** the owner's release; a decision on the allowances marked "Not yet confirmed" in `tools/perf/exceptions.json`; memory after loading is above the budget of 1,600 MB; the credit for the recorded movement (CC BY, see CREDITS.md) where players can read it; a weaker computer measured.
 
-**Small and known:** hands sit a little below the rim of the destroyer's valve wheel; beards and short curls look slightly speckled from very close; freckles and pores are one picture shared by all; a tiny notch in one trouser hem at the heel.
+**Small and known, left for later by the owner's decision** (most of all for first person inside submarines, where people are seen from close by for long): somewhat expressionless faces and eyes; mouths at rest that are alike; small places where equipment runs into clothes; hands sit a little below the rim of the destroyer's valve wheel; beards and short curls look slightly speckled from very close; freckles and pores are one picture shared by all; a tiny notch in one trouser hem at the heel.
 
 ## Result of the trial
 

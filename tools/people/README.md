@@ -57,7 +57,7 @@ With all 26 outfits at once (same day, a later run, four runs each in turns, one
 
 The two fleet scenes are seen from afar, where the people are small. No stutters in either. First visit until the menu 15.5 to 16.0 s, later visits 9.5 to 9.6 s. A weaker graphics card has not been measured.
 
-After the refinement of the clothes (same day, two runs each in turns): flight deck 226 and 209, carrier from the air 167 and 161, largest fleet 100 and 100, twice that 62 and 61. First visit 15.3 and 16.0 s, later visits 8.7 and 9.0 s (three starts each).
+After the refinement of the clothes (same day, two runs each in turns, **at 1920 x 1080**): flight deck 226 and 209, carrier from the air 167 and 161, largest fleet 100 and 100, twice that 62 and 61. First visit 15.3 and 16.0 s, later visits 8.7 and 9.0 s (three starts each).
 
 **Memory on the graphics card** after loading, whole game: 1,438 MB with today's crews, 1,660 MB with these (+222; before the savings +241). Where it goes, once for any number of people: skin 48 MB, cloth 48, equipment 48, clothes of the other jobs 48 (each two pictures of 2048 and one of 1024), hair and eyes 4, shapes and triangle lists 26.
 - Saved so far: equal triangle lists are made once and kept in 16 bits where that is enough; the skin's third picture stays at 1024 (no visible difference at a hand's breadth); large pictures are fetched at once instead of the small ones first when both would be needed.
@@ -143,3 +143,24 @@ Build it in `gear.py` or `headgear.py` from the parts in `solid.py`, give it a p
 - Shells made with `dome` need their normals outwards, or the rims turn out like a crown.
 - Foam against the face: where the face falls away, reach deeper too early rather than too late; a little inside the skin cannot be seen.
 - Several `deck.mjs` at once: build once, then `--built 1`, or they write into each other's folder.
+
+## Measuring on other computers
+
+For the i7-8700K with RTX 2080 Super and the Surface Laptop 5, before and after the new crews. It needs Node 22 or later, Git and Chrome. Plugged in, highest power mode, every other program closed, nobody at the mouse. About 45 minutes for each block.
+
+```powershell
+git clone --branch feature/crew-remodel https://github.com/MConstance05/sub-game.git
+cd sub-game
+npm ci
+```
+
+Then, for the desktop computer:
+
+```powershell
+$env:SIZE = '3440x1440'; $env:QUALITY = 'high'
+node tools/perf/sequence.mjs tools/perf/plans/crews-elsewhere.json 90
+```
+
+For the laptop the same with `1920x1080`, once with `high` and once with `low`, and once more after 15 minutes of play, because a thin laptop slows down when it is hot. **Copy the folder `.perf/sequence` away after each block**, the next one writes over it.
+
+What to look at, today's crews against the new ones, always the middle of the three runs: `fps.mean`, `fps.low1` and the frames above 16.67 ms in `fleet` and `most`; the longest first start in `start-…`; the graphics memory after loading (built-in graphics share it with everything else); and any warning about packed pictures in the log: a card that can't read them holds about 170 MB more. If a weak computer needs relief, `DETAIL` in `crewman.js` is there for it: `finest: 1` leaves out the closest level and the large pictures, `reach` and `pace` draw and move people with less effort further away.

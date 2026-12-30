@@ -42,7 +42,7 @@ Three kinds of statements are kept apart here:
 
 ### Crew people
 
-14. The new detailed crew member is approved as the foundation and quality standard for people in supporting roles (29 December 2026). Replacing the present crews and making variants hasn't been commissioned yet.
+14. The new detailed crew member is approved as the foundation and quality standard for people in supporting roles (29 December 2026). Its clothes for all jobs, and the different faces, builds, ages and hair, are approved too (30 December 2026). That closes the development of characters for now. Replacing the crews in the public game waits for the owner's release, after a final technical pass.
 15. Before it spreads to other vessels, it gets budgets for speed and files, based on measurements.
 
 ### How work is done
@@ -69,3 +69,4 @@ When the owner decides something that lasts, change it here in the same pull req
 | Date | Change |
 | --- | --- |
 | 29 December 2026 | First version |
+| 30 December 2026 | The look of the detailed crews is approved, all jobs and all people. Their release is still open |

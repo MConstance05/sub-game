@@ -9,6 +9,7 @@
     [G.RGB8, 4], [G.SRGB8, 4], [G.RGB565, 2], [G.R11F_G11F_B10F, 4], [G.RGB9_E5, 4], [G.RGB16F, 8], [G.RGB32F, 16], [G.RGBA8, 4], [G.SRGB8_ALPHA8, 4], [G.RGBA4, 2], [G.RGB5_A1, 2], [G.RGB10_A2, 4], [G.RGBA16F, 8],
     [G.RGBA32F, 16], [G.RGBA8I, 4], [G.RGBA8UI, 4], [G.RGBA32I, 16], [G.RGBA32UI, 16], [G.RGBA16I, 8], [G.RGBA16UI, 8],
     [G.DEPTH_COMPONENT16, 2], [G.DEPTH_COMPONENT24, 4], [G.DEPTH_COMPONENT32F, 4], [G.DEPTH24_STENCIL8, 4], [G.DEPTH32F_STENCIL8, 8], [G.STENCIL_INDEX8, 1],
+    [0x8e8c, 1], [0x8e8d, 1], [0x8dbd, 1], /* packed: BC7, BC7 for colours, BC5 */
     [G.RED, 1], [G.RG, 2], [G.RGB, 4], [G.RGBA, 4], [G.DEPTH_COMPONENT, 4], [G.DEPTH_STENCIL, 4], [G.LUMINANCE, 1], [G.ALPHA, 1],
   ]);
   const isDepth = (f) => [G.DEPTH_COMPONENT16, G.DEPTH_COMPONENT24, G.DEPTH_COMPONENT32F, G.DEPTH24_STENCIL8, G.DEPTH32F_STENCIL8, G.DEPTH_COMPONENT, G.DEPTH_STENCIL].includes(f);
@@ -33,7 +34,7 @@
   wrap('texImage2D', (a) => { const [t, level, f] = a, long = a.length > 6, s = a[a.length - 1], w = long ? a[3] : s?.videoWidth ?? s?.naturalWidth ?? s?.width ?? 0, h = long ? a[4] : s?.videoHeight ?? s?.naturalHeight ?? s?.height ?? 0; put(at(t), isDepth(f) ? 'depth' : 'tex', `${t}:${level}`, w * h * size(f, long ? a[7] : a[4]), level ? {} : { w, h, d: face(t) === G.TEXTURE_CUBE_MAP ? 6 : 1, f, levels: 1 }); });
   wrap('texImage3D', ([t, level, f, w, h, d]) => put(at(t), 'tex', `${t}:${level}`, w * h * d * size(f), level ? {} : { w, h, d, f, levels: 1 }));
   wrap('compressedTexImage2D', (a) => { const s = a[6]; put(at(a[0]), 'tex', `${a[0]}:${a[1]}`, typeof s === 'number' ? s : s?.byteLength ?? 0, a[1] ? {} : { w: a[3], h: a[4], d: 1, f: a[2], levels: 1, packed: true }); });
-  wrap('compressedTexSubImage2D', (a) => { const t = things.get(at(a[0])), n = a[7]?.byteLength ?? 0; if (t && !t.packed) { t.packed = true; put(at(a[0]), 'tex', 'all', 0); } if (t) put(at(a[0]), 'tex', `${a[0]}:${a[1]}`, n); });
+  wrap('compressedTexSubImage2D', (a) => { const t = things.get(at(a[0])), n = typeof a[7] === 'number' ? a[7] : a[7]?.byteLength ?? 0; if (t && !t.packed) { t.packed = true; put(at(a[0]), 'tex', 'all', 0); } if (t) put(at(a[0]), 'tex', `${a[0]}:${a[1]}`, n); });
   wrap('generateMipmap', ([t]) => { const o = at(t), q = things.get(o); if (q && !q.parts.has('all') && q.levels === 1) { const whole = q.bytes; put(o, q.k, 'mips', whole / 3, { levels: Math.floor(Math.log2(Math.max(q.w, q.h, 1))) + 1 }); } });
   for (const n of ['texSubImage2D', 'texSubImage3D']) wrap(n, (a) => { book.uploads++; const s = a[a.length - 1]; book.uploadBytes += s?.byteLength ?? (s?.width ?? 0) * (s?.height ?? 0) * 4; });
   wrap('deleteTexture', ([o]) => drop(o));

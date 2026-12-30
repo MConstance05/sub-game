@@ -10,7 +10,7 @@ import { drawOver } from './overlay.js';
 import { read, write, defaults, PARAMS } from './params.js';
 import { shotsFor } from './presets.js';
 import { matchCamera } from './lens.js';
-import { loadCrewman, loadCrewmanClose } from '../view/crewman.js';
+import { loadCrewman, loadCrewmanClose, crewCard } from '../view/crewman.js';
 import { loadShapes } from '../view/crewshape.js';
 import * as ground from '../view/ground.js';
 
@@ -18,6 +18,7 @@ let tell; export const ready = new Promise((ok) => { tell = ok; });
 export async function start(game) {
   game.pauseLoop(); document.body.classList.add('inspecting'); document.body.classList.remove('guiding'); const { stage } = game, first = read(location.hash); if (first.wrong.length) console.warn(first.wrong.join('. '));
   await ground.bakeGround?.(stage.renderer); // the sea floor is painted while the game loads, which is skipped here
+  if (!/[?&]unpacked\b/.test(location.search)) crewCard(stage.renderer);
   await Promise.all([loadCrewman().then(loadCrewmanClose), loadShapes()]).catch((e) => console.warn('No crew member', e)); // the game itself does not fetch them yet
   const rig = createRig(game), canvas = Object.assign(document.createElement('canvas'), { className: 'insp insp-over' }), side = Object.assign(document.createElement('div'), { className: 'insp insp-ref' }); document.body.append(canvas); let panel = null, dirty = true, auto = false;
   const now = { image: null, how: 'beside', alpha: 0.5, size: 1, x: 0, y: 0, turn: 0, flip: false }, url = () => `${location.origin}${location.pathname}#${write(rig.p)}`; let timer = 0;

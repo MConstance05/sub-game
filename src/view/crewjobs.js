@@ -2,13 +2,13 @@
 // hangar.js, shipcrew.js) stay as they are and still say who stands where and does what; only who is drawn is another. Nothing of it is used, or even loaded, until newCrews() has been
 // called: today only the developers do that (?newcrew in the address, main.js). What each of them wears is in crewwear.js
 import * as THREE from 'three';
-import { createCrewmen, crewmanRig, crewmanWarm, outfitOf, loadCrewman, loadCrewmanClose, DETAIL, freeLines, madeLines } from './crewman.js';
+import { createCrewmen, crewmanRig, crewmanWarm, outfitOf, loadCrewman, loadCrewmanClose, crewCard, DETAIL, freeLines, madeLines } from './crewman.js';
 import { createBody, mannerOf } from './crewmotion.js';
 import { CREWS, OUTFITS, jobOf, restOf } from './crewwear.js';
 import { personOf, STYLES } from './crewpeople.js';
 import { personAt } from './crewcast.js';
 import { loadShapes } from './crewshape.js';
-import { createHeld, figures, PART } from './peoplefigure.js';
+import { createHeld, figures, squeezePeople, PART } from './peoplefigure.js';
 import { PROP, JOINT, BONES } from './crewmoves.js';
 import { lampDark } from './lamps.js';
 
@@ -18,8 +18,9 @@ export const moveOf = (act, rig) => { const n = NAMES[act] ?? act; return rig.cl
 const NEAR = 160, up = new THREE.Vector3(), q = new THREE.Quaternion(), place = new THREE.Matrix4(), ONE = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(); // metres within which things in the hand are drawn
 
 // same: everybody with one face and body, to compare with
-export async function newCrews({ same = false } = {}) {
-  await Promise.all([loadCrewman(!DETAIL.finest), same ? null : loadShapes()]); if (!DETAIL.finest) await loadCrewmanClose(); figures.make = (count, crew) => crewOf(count, same ? null : crew ?? { ship: 0, kind: 'carrier' });
+export async function newCrews({ same = false, renderer = null } = {}) {
+  if (renderer) crewCard(renderer);
+  await Promise.all([loadCrewman(!DETAIL.finest), same ? null : loadShapes()]); if (!DETAIL.finest) await loadCrewmanClose(); if (renderer && DETAIL.pack) squeezePeople(renderer); figures.make = (count, crew) => crewOf(count, same ? null : crew ?? { ship: 0, kind: 'carrier' });
   figures.warm = () => { const held = createHeld(1), g = crewmanWarm(Object.keys(CREWS).flatMap((k) => (same ? [kinds(k)] : seen(k)))); held.count = 1; held.setMatrixAt(0, new THREE.Matrix4()); return [...g, held]; };
 }
 const kinds = (crew) => CREWS[crew].flatMap((n) => [outfitOf(n), outfitOf(n, 0, true)]); // what may be seen together on one ship

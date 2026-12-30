@@ -1,0 +1,10 @@
+[
+  {"name":"today-1","minutes":12,"args":["render","--only","carrier-deck,carrier,fleet,most","--repeat","1","--size","$SIZE","--quality","$QUALITY","--address","none"]},
+  {"name":"new-1","minutes":12,"args":["render","--only","carrier-deck,carrier,fleet,most","--repeat","1","--size","$SIZE","--quality","$QUALITY","--address","newcrew"]},
+  {"name":"new-2","minutes":12,"args":["render","--only","carrier-deck,carrier,fleet,most","--repeat","1","--size","$SIZE","--quality","$QUALITY","--address","newcrew"]},
+  {"name":"today-2","minutes":12,"args":["render","--only","carrier-deck,carrier,fleet,most","--repeat","1","--size","$SIZE","--quality","$QUALITY","--address","none"]},
+  {"name":"today-3","minutes":12,"args":["render","--only","carrier-deck,carrier,fleet,most","--repeat","1","--size","$SIZE","--quality","$QUALITY","--address","none"]},
+  {"name":"new-3","minutes":12,"args":["render","--only","carrier-deck,carrier,fleet,most","--repeat","1","--size","$SIZE","--quality","$QUALITY","--address","newcrew"]},
+  {"name":"start-today","minutes":8,"args":["startup","--address","none","--size","$SIZE"]},
+  {"name":"start-new","minutes":8,"args":["startup","--address","newcrew","--size","$SIZE"]}
+]

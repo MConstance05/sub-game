@@ -52,14 +52,15 @@ export function card() {
 }
 
 // uncapped: as many frames as the computer can draw, instead of the rate of a screen. profile: a folder to keep between two starts, for a second visit
+// PERF_JS in the environment: more switches for V8, such as --log-deopt --no-logfile-per-isolate --logfile=C:/x/v8.log, which tells when and why fast code was thrown away
 export async function openBrowser({ w = 1920, h = 1080, uncapped = false, profile = null, flags = [] } = {}) {
   const own = !profile, home = profile ?? fs.mkdtempSync(path.join(os.tmpdir(), 'subperf-')), soft = noCard();
   const angle = soft ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ozone-platform=headless'] : process.platform === 'win32' ? ['--use-angle=d3d11'] : [];
-  const child = spawn(findChrome(), [
+  const started = Date.now(), child = spawn(findChrome(), [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${home}`, '--no-first-run', '--mute-audio', '--ignore-gpu-blocklist', '--enable-gpu',
-    '--enable-precise-memory-info', '--js-flags=--expose-gc', `--window-size=${w},${h}`, '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
-    '--disable-backgrounding-occluded-windows', ...angle, ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []),
-    ...(uncapped ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : []), ...flags,
+    '--enable-precise-memory-info', `--js-flags=--expose-gc${process.env.PERF_JS ? ` ${process.env.PERF_JS}` : ''}`, `--window-size=${w},${h}`, '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
+    '--disable-backgrounding-occluded-windows', ...angle, ...(process.getuid?.() === 0 || process.env.PERF_JS ? ['--no-sandbox'] : []),
+    ...(uncapped ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : []), ...flags, ...(process.env.PERF_FLAGS?.split(' ') ?? []),
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   const address = await new Promise((ok, no) => {
     let said = ''; const late = setTimeout(() => no(new Error(`Chrome did not start:\n${said.slice(-800)}`)), 30_000);
@@ -120,5 +121,5 @@ export async function openBrowser({ w = 1920, h = 1080, uncapped = false, profil
       close: () => send('Target.closeTarget', { targetId }).catch(() => {}),
     };
   }
-  return { page, send, hear, close: stop, software: soft, version: (await send('Browser.getVersion')).product, home };
+  return { page, send, hear, close: stop, software: soft, started, version: (await send('Browser.getVersion')).product, home };
 }

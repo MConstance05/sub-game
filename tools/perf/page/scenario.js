@@ -78,7 +78,7 @@ function census() {
   for (const c of stage.scene.children) go(c, 'sea, land, sky and effects'); out.materials = mats.size; out.geometries = geos.size; out.trianglesSeen = Math.round(out.trianglesSeen); return out;
 }
 const now = () => ({ programs: R.info.programs.length, geometries: R.info.memory.geometries, textures: R.info.memory.textures, heap: performance.memory?.usedJSHeapSize ?? 0, card: P.memory() });
-const before = now(), took = real() - setup, frames = { t: [], ms: [], work: [], gpu: [], calls: [], tris: [], heap: [], people: [] }, counts = [], passes = {}, pictures = []; const long0 = P.longTasks.length, up0 = P.book.uploadBytes, pass0 = P.book.passes;
+const before = now(), took = real() - setup, frames = { clock: Date.now(), t: [], ms: [], work: [], gpu: [], calls: [], tris: [], heap: [], people: [] }, counts = [], passes = {}, pictures = []; const long0 = P.longTasks.length, up0 = P.book.uploadBytes, pass0 = P.book.passes;
 P.resetPeak(); let uploads = 0;
 
 if (opts.how === 'count') {
@@ -104,7 +104,7 @@ if (opts.how === 'count') {
   const mark = () => bound(() => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, point); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, shelf[handed++ % 2]); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, 0); }), wait = () => { if (handed >= 2) bound(() => { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, shelf[handed % 2]); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, into); }); };
   let last = 0, taking = false, i = 0, next = 0;
   await new Promise((done, no) => { const step = () => { try {
-    if (opts.pace !== 'free') wait(); const start = real(), ms = last ? start - last : 16; last = start; const count = b.time >= from; if (guide && b.time - from >= next) { next += S.each ?? 3; shown++; page(shown % guide.length); }
+    if (opts.pace !== 'free') wait(); const start = real(), ms = last ? start - last : 16; last = start; if (opts.marks && (taking || b.time >= from)) performance.mark('frame'); const count = b.time >= from; if (guide && b.time - from >= next) { next += S.each ?? 3; shown++; page(shown % guide.length); }
     if (count && !taking) { taking = true; uploads = P.book.uploadBytes; } else if (taking) { frames.ms.push(ms); } // from the start of a frame to the start of the next
     const q = taking && T && opts.gpu !== false ? gl.createQuery() : null; if (q) gl.beginQuery(T.TIME_ELAPSED_EXT, q); R.info.reset(); b.next(undefined, Math.min(100, ms)); if (q) { gl.endQuery(T.TIME_ELAPSED_EXT); asked.push([q, i]); } if (opts.pace !== 'free') mark(); gl.flush();
     if (taking) { frames.t.push(b.time); frames.work.push(real() - start); frames.gpu.push(null); frames.calls.push(R.info.render.calls); frames.tris.push(R.info.render.triangles); frames.heap.push(performance.memory?.usedJSHeapSize ?? 0); if (moving !== null) frames.people.push(moving); if (i++ % 60 === 0) check(); } if (T) hand();

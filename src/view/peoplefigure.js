@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { throughWater } from './seabed.js';
 import { lampDark } from './lamps.js';
 import { BONES, animate, matrices, moves, sample, PROP, STRIDE } from './crewmoves.js';
+import { pack, packed } from './squeeze.js';
 import { BOOKWIDE as WIDE, ROWS, bookData, clear, crewBook, places, letGo } from './crewbook.js';
 import shapeFile from '../assets/crew.bin?url';
 import colorFile from '../assets/crew-color.webp?url';
@@ -65,6 +66,8 @@ function material(map, normalMap) {
   };
   m.customProgramCacheKey = () => 'people'; return m;
 }
+// Where only what is held is still drawn from these pictures: packed (squeeze.js), a quarter as large
+export function squeezePeople(renderer) { if (!kit) return; const m = kit.mat, was = [m.map, m.normalMap], now = [pack(renderer, was[0], 'data'), pack(renderer, was[1], 'data')]; packed(renderer); if (!now[0] || !now[1]) return; [m.map, m.normalMap] = now; for (const t of was) t.dispose(); renderer.domElement.addEventListener('webglcontextrestored', () => { now.forEach((t, i) => { was[i].needsUpdate = true; t.sourceTexture = pack(renderer, was[i], 'data').sourceTexture; was[i].dispose(); }); packed(renderer); }); }
 let feet = null; export const footSpot = () => (feet ??= (() => { const { dark } = dots(); return { dark, spot: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2) }; })()); // for the detailed crew (crewman.js)
 function dots() {
   const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 1, 16, 16, 16); g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(0.45, 'rgba(0,0,0,0.28)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32);

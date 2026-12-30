@@ -55,7 +55,7 @@
     "reason": "One file holds the clothes, equipment and hair of everybody. One person wears about a third of it, and only within 3 metres. 382,000 accepted by the owner on 2026-12-30 for the time being; the rest is hair, of which each person wears one cut. **Not yet confirmed by the owner**: proposed on 2026-12-30 with the full crew diversity",
     "benefit": "Every job on three ships has its own clothes and equipment, which hold up from close by",
     "feature": "detailed crew",
-    "cost": "Measured: 442,363. Allowed before: 382000. On the owner's computer (RTX 5070 Ti, 3440 x 1440, high; today's crews, then these): on the flight deck 229 and 207 frames a second, carrier from the air 166 and 159, largest fleet 102 and 98, twice that 63 and 59. In the largest fleet the slowest 1% fell from 85 to 74 (ten runs each, uneven). A weaker graphics card has not been measured",
+    "cost": "Measured: 442,363. Allowed before: 382000. On the owner's computer (RTX 5070 Ti, 1920 x 1080, high; today's crews, then these): on the flight deck 229 and 207 frames a second, carrier from the air 166 and 159, largest fleet 102 and 98, twice that 63 and 59. In the largest fleet the slowest 1% fell from 85 to 74 (ten runs each, uneven). A weaker graphics card has not been measured",
     "review": "If the owner does not confirm it: leave out some haircuts and beards. Otherwise when a weaker graphics card has been measured, or in the optimisation phase, whichever is first",
     "until": "2027-06-30"
   },
@@ -65,7 +65,7 @@
     "reason": "As above, at the three lighter levels. 167,500 accepted by the owner on 2026-12-30 for the time being; the rest is hair, of which each person wears one cut. **Not yet confirmed by the owner**: proposed on 2026-12-30 with the full crew diversity",
     "benefit": "Every job on three ships has its own clothes and equipment, which hold up from close by",
     "feature": "detailed crew",
-    "cost": "Measured: 198,021. Allowed before: 167500. On the owner's computer (RTX 5070 Ti, 3440 x 1440, high; today's crews, then these): on the flight deck 229 and 207 frames a second, carrier from the air 166 and 159, largest fleet 102 and 98, twice that 63 and 59. In the largest fleet the slowest 1% fell from 85 to 74 (ten runs each, uneven). A weaker graphics card has not been measured",
+    "cost": "Measured: 198,021. Allowed before: 167500. On the owner's computer (RTX 5070 Ti, 1920 x 1080, high; today's crews, then these): on the flight deck 229 and 207 frames a second, carrier from the air 166 and 159, largest fleet 102 and 98, twice that 63 and 59. In the largest fleet the slowest 1% fell from 85 to 74 (ten runs each, uneven). A weaker graphics card has not been measured",
     "review": "If the owner does not confirm it: leave out some haircuts and beards. Otherwise when a weaker graphics card has been measured, or in the optimisation phase, whichever is first",
     "until": "2027-06-30"
   },
@@ -75,7 +75,7 @@
     "reason": "The clothes of the other jobs are one more material at each level. Shared by a whole crew, however many they are, so it does not grow with people. Accepted by the owner on 2026-12-30 for the time being, sooner than lower the approved quality",
     "benefit": "Every job on three ships has its own clothes and equipment, which hold up from close by",
     "feature": "detailed crew",
-    "cost": "Measured: 20: seven materials at three levels, one of them without the lens. Allowed before: 17. On the owner's computer (RTX 5070 Ti, 3440 x 1440, high; today's crews, then these): on the flight deck 226 and 209 frames a second, carrier from the air 167 and 161, largest fleet 100 and 100, twice that 62 and 61. No stutters, nothing built in play. A weaker graphics card has not been measured",
+    "cost": "Measured: 20: seven materials at three levels, one of them without the lens. Allowed before: 17. On the owner's computer (RTX 5070 Ti, 1920 x 1080, high; today's crews, then these): on the flight deck 226 and 209 frames a second, carrier from the air 167 and 161, largest fleet 100 and 100, twice that 62 and 61. No stutters, nothing built in play. A weaker graphics card has not been measured",
     "review": "When a weaker graphics card has been measured, or in the optimisation phase, whichever is first",
     "until": "2027-06-30"
   },
@@ -85,18 +85,18 @@
     "reason": "Skin, cloth, two sheets of equipment and work clothes, hair, eyes and the clear lens each need a material of their own. Accepted by the owner on 2026-12-30 for the time being, sooner than lower the approved quality",
     "benefit": "Every job on three ships has its own clothes and equipment, which hold up from close by",
     "feature": "detailed crew",
-    "cost": "Measured: 7. Allowed before: the guide. On the owner's computer (RTX 5070 Ti, 3440 x 1440, high; today's crews, then these): on the flight deck 226 and 209 frames a second, carrier from the air 167 and 161, largest fleet 100 and 100, twice that 62 and 61. No stutters, nothing built in play. A weaker graphics card has not been measured",
+    "cost": "Measured: 7. Allowed before: the guide. On the owner's computer (RTX 5070 Ti, 1920 x 1080, high; today's crews, then these): on the flight deck 226 and 209 frames a second, carrier from the air 167 and 161, largest fleet 100 and 100, twice that 62 and 61. No stutters, nothing built in play. A weaker graphics card has not been measured",
     "review": "When a weaker graphics card has been measured, or in the optimisation phase, whichever is first",
     "until": "2027-06-30"
   },
   {
     "metric": "asset/people/crewman-near.glb/bytes",
     "upTo": 4.1,
-    "reason": "All 26 outfits at the finest level, already compressed; the owner accepted 3.3 on 2026-12-30 for the time being. The rest is the further haircuts, bun, braid, moustache and beard. **Not yet confirmed by the owner**: proposed on 2026-12-30 with the full crew diversity",
+    "reason": "All 26 outfits at the finest level, already compressed, and the haircuts, bun, braid, moustache and beard. Accepted by the owner on 2026-12-30, on the condition that all files together stay within 48 MB",
     "benefit": "Every job on three ships has its own clothes and equipment, which hold up from close by",
     "feature": "detailed crew",
     "cost": "Measured: 4.05 MB. Allowed before: 3.3. All files together stay within the 48 MB the owner accepted, because other files of the crew became smaller",
-    "review": "If the owner does not confirm it: leave out some haircuts and beards. Otherwise when a weaker graphics card has been measured, or in the optimisation phase, whichever is first",
+    "review": "When all files together exceed 48 MB, or when a weaker graphics card has been measured, whichever is first",
     "until": "2027-06-30"
   }
 ]
