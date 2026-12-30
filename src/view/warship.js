@@ -16,6 +16,7 @@ import { createLauncher, LAUNCHERS } from './guards.js';
 import { ruin } from './mountwreck.js';
 import { skinOf, holeSheet, createHoles } from './shipholes.js';
 import { loadCiws, ciwsParts, partsOf, turnBarrels, TILT } from './ciws.js';
+import { within } from './small.js';
 import { WARSHIP } from '../sim/constants.js';
 import file from '../assets/destroyer.glb?url';
 import { missing } from '../faults.js';
@@ -200,7 +201,7 @@ export function createWarship() {
       const G = guns[n]; if (G) { turnBarrels(part[n], G.S, dt, far); const l = dt * 4; G.gun.rotation.z += Math.max(-l, Math.min(l, (o.dead ? TILT.low : o.up ?? 0) - G.gun.rotation.z)); } } // a dead one hangs its barrels
     hawk.visible = !!q.hd && far < 2000; if (hawk.visible) hawk.userData.animate(0, 0, 0, false, Math.floor((q.hd - 1) / 3), (q.hd - 1) % 3, far, 0); // with the weapons that are on it so far
     lit.visible = !q.lo && !lit.userData.gone;
-    const near = far < 900; for (const o of [u.fore, tail?.parent]) if (o) { o.userData.details.visible = near; o.userData.fine.visible = far < 260; o.userData.stumps.visible = !!q.tn; o.userData.marks.visible = near && !!(q.bh || q.ht); } lids.visible = near; if (tail) tail.visible = near;
+    const near = within(u, far, 900); for (const o of [u.fore, tail?.parent]) if (o) { o.userData.details.visible = near; o.userData.fine.visible = within(o.userData, far, 260); o.userData.stumps.visible = !!q.tn; o.userData.marks.visible = near && !!(q.bh || q.ht); } lids.visible = near; if (tail) tail.visible = near;
   };
   u.launch = (n) => open.set(n % 72, 0); // the hatch swings open and shuts again
   u.fire = () => { kick = 1; };

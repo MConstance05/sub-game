@@ -7,6 +7,7 @@ import { airModel } from './airmodels.js';
 import { createHellfire } from './hellfire.js';
 import { createTorpedo } from './submarine.js';
 import { createLamps, tipsOfModel, flyingLamps, HELI_TIPS } from './lamps.js';
+import { within } from './small.js';
 import { HELI } from '../sim/constants.js';
 
 const M4 = THREE.Matrix4, place = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new M4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
@@ -28,7 +29,7 @@ export function createPlane() {
   const lamps = createLamps((planeLamps ??= flyingLamps(tipsOfModel(g), [0, 3.2, -8], [0, -2.6, -4], -2.2))); g.add(lamps);
   g.userData.trails = [1, 2, 3, 4].map((n) => part['engine_' + n].position);
   g.userData.animate = (dt, out, height, dead = false, fish, darts, far = 0) => {
-    turn('rotodome', UP, (a = (a + dt * 1.05) % 6.28319)); b = (b + dt * (dead ? 5 : 19)) % 6.28319; for (let n = 1; n < 5; n++) turn('fan_' + n, UP, b + n); part.details.visible = far < 320; lamps.visible = !dead;
+    turn('rotodome', UP, (a = (a + dt * 1.05) % 6.28319)); b = (b + dt * (dead ? 5 : 19)) % 6.28319; for (let n = 1; n < 5; n++) turn('fan_' + n, UP, b + n); part.details.visible = within(g.userData, far, 320); lamps.visible = !dead;
   };
   return g;
 }
@@ -50,7 +51,7 @@ export function createHeli() {
   };
   g.userData.animate = (dt, out = 0, height = HELI.hover, dead = false, fish = 2, darts = 2, far = 0, power = 1) => {
     t += dt; turn('main_rotor', UP, (a = (a + dt * (dead ? 9 : 27 * power)) % 6.28319)); turn('tail_rotor', UP, (b = (b + dt * (dead ? 2 : 41 * power)) % 6.28319)); turn('camera', UP, Math.sin(t * 0.5) * 0.9 + Math.sin(t * 0.17) * 0.6);
-    part.torpedo_port.visible = fish > 1; part.torpedo_starboard.visible = fish > 0; darted[0].visible = darts > 1; darted[1].visible = darts > 0; for (const o of darted) o.children[1].visible = o.children[2].visible = far < 420; part.details.visible = far < 260;
+    part.torpedo_port.visible = fish > 1; part.torpedo_starboard.visible = fish > 0; darted[0].visible = darts > 1; darted[1].visible = darts > 0; for (const o of darted) o.children[1].visible = o.children[2].visible = within(o.userData, far, 420); part.details.visible = within(g.userData, far, 260);
     blurs[0].visible = blurs[1].visible = power > 0.5; lamps.visible = power > 0 && !dead; hang.visible = out > 0.005; if (!hang.visible) return;
     const long = 0.4 + out * (height + HELI.dip - 1.5); line.scale.y = long; part.sonar.position.y = -long; hang.rotation.set(-g.rotation.x, 0, -g.rotation.z); // it hangs straight down however the helicopter leans
   };
