@@ -89,7 +89,7 @@ export function createPeople(count) {
     }
     for (const m of men) { m.visible = m.count > 0; m.userData.w.needsUpdate = m.instanceMatrix.needsUpdate = true; } spots.visible = spots.count > 0; spots.instanceMatrix.needsUpdate = true; book.needsUpdate = true; clear(rows, list, own.give);
   };
-  g.userData.dispose = () => { for (const r of rows.values()) own.give(r); rows.clear(); own.room(-count); for (const m of men) { m.dispose(); } spots.dispose(); };
+  g.userData.dispose = () => { for (const r of rows.values()) own.give(r); rows.clear(); own.room(-count); for (const m of men) { m.dispose(); const e = m.geometry; e.index = null; for (const k of Object.keys(e.attributes)) if (k !== 'iWho') e.deleteAttribute(k); e.dispose(); } spots.dispose(); }; // the shapes themselves belong to everybody and stay
   return g;
 }
 // One in each size, for the warm-up: nothing to see, but the graphics card gets to know them

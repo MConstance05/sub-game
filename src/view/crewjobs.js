@@ -2,7 +2,7 @@
 // hangar.js, shipcrew.js) stay as they are and still say who stands where and does what; only who is drawn is another. Nothing of it is used, or even loaded, until newCrews() has been
 // called: today only the developers do that (?newcrew in the address, main.js). Everybody wears the one set of clothes there is so far
 import * as THREE from 'three';
-import { createCrewmen, crewmanRig, crewmanWarm, dressed, DRESSED, loadCrewman, loadCrewmanClose, DETAIL } from './crewman.js';
+import { createCrewmen, crewmanRig, crewmanWarm, dressed, DRESSED, loadCrewman, loadCrewmanClose, DETAIL, freeLines, madeLines } from './crewman.js';
 import { createBody } from './crewmotion.js';
 import { createHeld, figures, PART } from './peoplefigure.js';
 import { PROP, JOINT, BONES } from './crewmoves.js';
@@ -45,5 +45,5 @@ export function crewOf(count) {
       held.userData.put(k++, place.compose(at.set(p.x, p.y, p.z), q.setFromAxisAngle(UP, -p.h), ONE.setScalar(p.size ?? 1)), p.act, (b.time / (rig.clips[b.clip].n / rig.clips[b.clip].fps)) % 1, (thing ? 2 ** PART[(p.act === 'bag' && p.holds) || thing] : 0) + (wands ? 2 ** PART.wands : 0), hold(b));
     } held.userData.done(k);
   };
-  g.userData.dispose = () => { held.userData.dispose(); done(); who.clear(); }; g.userData.people = who; return g;
+  g.userData.dispose = () => { held.userData.dispose(); done(); who.clear(); }; g.userData.places = () => [madeLines(), freeLines()]; return g;
 }
