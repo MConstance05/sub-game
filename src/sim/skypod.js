@@ -2,7 +2,7 @@
 // long as the boat is on the surface, looks round, turns to whatever of its kind comes in, and fires by itself, at several targets one after the other.
 import { SKYPOD, PODS, ROCKETS, ANTI, HYPER, JET, clamp, wrapAngle, bearingTo } from './constants.js';
 import { AIRAT, CELLAT, MOUNTS } from './ports.js';
-import { UNLIMITED } from './rules.js';
+import { packed } from './stock.js';
 import { seesAir } from './air.js';
 import { hurt } from './jet.js';
 import { lowerPod } from './rockets.js';
@@ -24,8 +24,7 @@ export function loadPod(g, s, dt) {
 }
 export const cellOf = (s, k) => s.used[PODS[k]] % CELLS[PODS[k]]; // the next cell to fire
 function spend(g, s, p) { const k = p.kind; s.podLeft[k]--; s.used[PODS[k]]++; p.n = s.podLeft[k] > 0 ? cellOf(s, k) : CELLS[PODS[k]]; /* empty, it stays so until it is folded away */ if (g.practice && s.podLeft[k] <= 0) s.podBack[k] = SKYPOD.restock; }
-const some = (n) => (n === Infinity ? UNLIMITED : n);
-export const podStateOf = (s) => ({ lo: s.podLoad, la: s.podLeft.map(some), ...(s.pod?.kind && s.pod.on && { lt: s.pod.on }) }); // lt: how many targets it has
+export const podStateOf = (s) => ({ lo: s.podLoad, la: s.podLeft.map(packed), ...(s.pod?.kind && s.pod.on && { lt: s.pod.on }) }); // lt: how many targets it has
 
 // ---- what it goes for --------------------------------------------------------------------
 const friendly = (g, s, o) => !!o && (o === s || (o.id !== undefined && g.subs.get(o.id) === o ? g.sameSide(o.id, s.id) : !!o.cid && g.sameSide(o.cid, s.id)));

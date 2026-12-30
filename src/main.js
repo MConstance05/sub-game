@@ -15,6 +15,7 @@ import { planFlight, hitsLand, SINK } from './sim/flight.js';
 import { sheetsAt, awayFrom, nearPass, fallAt, lands } from './sim/orbital.js';
 import { FALL } from './view/orbitalfall.js';
 import { MOST, KINDS as FIGHTERS, WATCHKINDS, WEAPONS, START, cleanRules, describe, tubesUsed, LOADOUT, UNLIMITED, SILOCOUNT, emptyOf, limitOf } from './sim/rules.js';
+import { unpackStock } from './sim/stock.js';
 import { createFlight, WHY } from './fly.js';
 import { PODS, SKYPOD, CARRIER, WARSHIP, THROTTLES, KNOT, SCAN, QUIET, ARRAY, BUOY, AWACS, HELI, SAM, LOADS, RACKS, fitRacks, torpedoOf, TOMAHAWK, NEEDLE, NUKETORP, needleTime, WIRE, MINE, COVER, SATELLITE, SIGHT, SUB, PLUNGE, TORPEDO, DECOY, MISSILE, HYPER, PLAN, ICBM, crushDepthOf, DEEPNUKE, burstAt, deepShelter, DEEPWAVE, ROCKETS, ANTI, ROUND, sweepsOf, DAY, ORBITAL, WORLD, JET, clamp, wrapAngle, bearingTo, missileFlightTime } from './sim/constants.js';
 import { buildTerrain } from './sim/terrain.js';
@@ -391,12 +392,6 @@ function leavePlay() {
   if (document.pointerLockElement) document.exitPointerLock();
 }
 
-// What never runs out arrives as UNLIMITED, a number below zero
-function boundless(me) {
-  for (const k of ['ms', 'ib', 'ud', 'an', 'mn', 'rs', 'sm', 'dn']) if (me[k] === UNLIMITED) me[k] = Infinity;
-  for (const k of ['rk', 'la']) if (me[k]) me[k] = me[k].map((n) => (n === UNLIMITED ? Infinity : n));
-}
-
 // ---- messages from the host --------------------------------------------------
 function onMessage(m) {
   switch (m.t) {
@@ -420,7 +415,7 @@ function onMessage(m) {
     case 's':
       if (!round) break;
       if (turning) { const to = turning.id; turning = null; seeAs(to, m); }
-      if (m.me) boundless(m.me); interp.push(m, performance.now() / 1000);
+      if (m.me) unpackStock(m.me); interp.push(m, performance.now() / 1000);
       if (play.fresh && m.me) { play.fresh = false; stage.view.side = 0; stage.view.yaw = m.me.h; play.thr = m.me.thr; }
       if (!round.watched || eyes.id) noteContacts(m); if (!round.watched && !eyes.id) planFollow(m.now);
       break;

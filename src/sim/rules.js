@@ -1,6 +1,9 @@
 // What the host can choose for a match of their own: enemy submarines and how each fights, warships, and which weapons are allowed.
 import { LOADS, RACKS, ROUND } from './constants.js';
 import { WING } from './carrierplan.js';
+import { UNLIMITED } from './stock.js';
+
+export { UNLIMITED };
 
 export const MOST = { bots: 6, warships: 3, cargo: 4 };
 // Aircraft carriers. side: whom it fights, 'all', or on the side of the enemy submarines ('bots') or the 'players'. rearm: seconds until a jet that has landed can go up again. nukes: may its jets carry nuclear bombs
@@ -20,7 +23,7 @@ export const WEAPONS = [
 ];
 // The full custom loadout: how many of each a submarine carries, chosen by the host for everyone. UNLIMITED never runs out.
 // [name, which of WEAPONS it belongs to, what it is called, the most there can be (as many as there are hatches, if it has its own), what a submarine normally has]
-export const UNLIMITED = -1, SILOCOUNT = 16;
+export const SILOCOUNT = 16;
 export const LOADOUT = [
   ['icbm', 'icbm', 'SLBMs', SILOCOUNT, 1], ['deep', 'icbm', 'Deep SLBMs', SILOCOUNT, 1], ['missile', 'missile', 'Cruise missiles', 12, 8], ['hyper', 'hyper', 'Hypersonic missiles', 12, 4],
   ['torpedo', 'torpedo', 'Torpedoes', 24, UNLIMITED], ['tomahawk', 'tomahawk', 'Tomahawks', 24, 4], ['needle', 'needle', 'Needles', 24, UNLIMITED], ['nuketorp', 'nuketorp', 'Nuclear torpedoes', 12, 2],
