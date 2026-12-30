@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import * as crewman from '../view/crewman.js';
 import { createBody, createActor } from '../view/crewmotion.js';
+import { OUTFITS } from '../view/crewwear.js';
 import { workpiece } from './workpiece.js';
 import { DECK } from '../sim/carrierplan.js';
 
@@ -17,7 +18,7 @@ export async function start(stage, count = ROSTER.length) {
   await crewman.loadCrewman(); await crewman.loadCrewmanClose(); const rig = crewman.crewmanRig(), up = new THREE.Vector3(), q = new THREE.Quaternion();
   // One of each shape in the scene while the graphics card gets everything ready
   const first = crewman.createCrewmen(1); first.traverse((m) => { if (m.isInstancedMesh) { m.count = 1; m.visible = true; m.setMatrixAt(0, new THREE.Matrix4()); m.userData.w?.setXY(0, 0, 1); } }); stage.scene.add(first); const cart = workpiece(); first.add(cart);
-  const wear = crewman.dressed(crewman.DRESSED[GREEN]), tool = crewman.dressed({ ...crewman.DRESSED[GREEN], wear: [...crewman.DRESSED[GREEN].wear, 'tool'] });
+  const wear = crewman.dressed(OUTFITS[GREEN]), tool = crewman.dressed({ ...OUTFITS[GREEN], wear: [...OUTFITS[GREEN].wear, 'tool'] });
   const member = ([x, z, h, does], i) => {
     const place = { x, y: DECK, z, h, size: 0.97 + ((i * 37) % 7) / 100, wear: does === 'work' || does === 'kneel' ? tool : wear }, seed = (i * 0.618) % 1;
     if (Array.isArray(does)) return Object.assign(createActor(rig, place, [['walk', 10.5], ['idle', 1.5 + seed], ['turn_right', null], ['turn_right', null], ['idle', 1]], { seed }), { ends: does });

@@ -1,6 +1,6 @@
 // The detailed people: one body with a real face and hands, dressed in pieces that can be put on and left off, in four levels of detail. crewmotion.js moves them.
 // The shapes, the bones and the movements are in assets/people/crewman.glb and the finest shape in crewman-near.glb; tools/people in this repository makes both, and the pictures.
-// Everybody is drawn together: six materials for each level, whatever anybody wears. Bones and colours lie in the picture of the crew (peoplefigure.js), so the shadows work for them too
+// Everybody is drawn together: seven materials for each level, whatever anybody wears. Bones and colours lie in the picture of the crew (peoplefigure.js), so the shadows work for them too
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -8,26 +8,24 @@ import { throughWater } from './seabed.js';
 import { BEND_HEAD, footSpot } from './peoplefigure.js';
 import { crewBook, places, clear, bookData, BOOKWIDE, letGo } from './crewbook.js';
 import { rigFrom } from './crewrig.js';
+import { OUTFITS } from './crewwear.js';
 import farShape from '../assets/people/crewman.glb?url';
 import nearShape from '../assets/people/crewman-near.glb?url';
 const PICTURES = import.meta.glob('../assets/people/*.webp', { query: '?url', import: 'default', eager: true }), url = (name) => PICTURES[`../assets/people/${name}.webp`];
 
-const LEVELS = [3, 10, 35], DYES = 5, FIRST = 64 * 3, LINES = Math.ceil((FIRST + DYES) / BOOKWIDE); // metres through a lens of 50 degrees; lines of the picture for each person
+const LEVELS = [3, 10, 35], DYES = 6, FIRST = 64 * 3, LINES = Math.ceil((FIRST + DYES) / BOOKWIDE); // metres through a lens of 50 degrees; lines of the picture for each person
 // For slower computers, should they need it one day: the finest level that is drawn (1 also leaves the large pictures away), how far each level reaches, and how often the bones move at a distance
 export const DETAIL = { finest: 0, reach: 1, pace: 1 };
 // What can be worn. face is always there
-export const WEAR = ['hands', 'arms', 'hair', 'hair_low', 'jersey', 'trousers', 'shirt', 'vest', 'helmet', 'goggles_up', 'goggles_down', 'belt', 'radio', 'boots', 'gloves', 'tool'];
-export const DRESSED = { // who wears what. More of these make more people
-  'flight deck, green': { wear: ['hair_low', 'jersey', 'trousers', 'vest', 'helmet', 'goggles_up', 'belt', 'radio', 'boots', 'gloves'], jersey: 0x2b5f3c, vest: 0x2a5238, helmet: 0x1f6a38 },
-  'uniform only': { wear: ['hands', 'hair', 'hair_low', 'jersey', 'trousers', 'belt', 'boots'], jersey: 0x2b5f3c },
-  'shirt and trousers': { wear: ['hands', 'arms', 'hair', 'hair_low', 'shirt', 'trousers', 'boots'] },
-};
+export const WEAR = ['hands', 'arms', 'hair', 'hair_low', 'jersey', 'trousers', 'shirt', 'vest', 'helmet', 'goggles_up', 'goggles_down', 'belt', 'radio', 'boots', 'gloves', 'tool', 'overall', 'slacks', 'white', 'kapok', 'armour', 'hardhat', 'cap', 'combat', 'tape', 'pouches', 'chains', 'marks', 'shades', 'names'];
 const dye = (hex, k = 2) => { const c = new THREE.Color(hex); return [c.r * k, c.g * k, c.b * k]; }; // cloth is painted in middle grey, so a colour counts twice
-// o: { wear: [names], jersey, vest, helmet, skin, hair } -> what the drawing needs
+// o: { wear: [names], jersey (or overall, or shirt), vest, helmet (or whatever is on the head), legs, letters (on the vest), skin, hair } -> what the drawing needs
 export function dressed(o) {
   const has = kit.parts; let mask = 1; for (const w of o.wear) { const i = has.indexOf(w); if (i < 0) throw new Error(`Nothing called ${w} to wear`); mask += 2 ** i; }
-  return { mask, dyes: [dye(o.jersey ?? 0x2f7f45), dye(o.vest ?? 0x2c6b3e), dye(o.helmet ?? 0x1f7a3c), o.skin ?? [1, 1, 1], dye(o.hair ?? 0x5b4632, 1)] };
+  const letters = Math.max(0, kit.letters.names.indexOf(o.letters ?? 'MAINT')), dyes = [dye(o.jersey ?? 0x2f7f45), dye(o.vest ?? 0x2c6b3e), dye(o.helmet ?? 0x1f7a3c), o.skin ?? [1, 1, 1], dye(o.hair ?? 0x5b4632, 1), dye(o.legs ?? 0x1c2330)]; if (o.letters && kit.letters.names[letters] !== o.letters) throw new Error(`No letters ${o.letters}`);
+  return { mask, low: mask % 2 ** 24, dyes: dyes.map((c, i) => [...c, i === 0 ? Math.floor(mask / 2 ** 24) : i === 1 ? letters : 0]) };
 }
+const made = new Map(); export function outfitOf(name, worn = 0) { const id = `${name} ${worn}`; if (!made.has(id)) { const o = dressed(OUTFITS[name]), k = 1 - 0.07 * worn; o.dyes = o.dyes.map((c, i) => ([0, 1, 5].includes(i) ? [c[0] * k, c[1] * k, c[2] * k, c[3]] : c)); made.set(id, o); } return made.get(id); } // the same for everybody who wears it; worn: 0 to 2, washed less or more often
 
 let kit = null, coming = null, finer = null, again = 0; export const crewmanReady = () => !!kit, crewmanRig = () => kit?.rig, hangers = () => kit?.hang ?? [], crewmanInfo = () => kit && { levels: kit.levels.map((l) => l && Object.fromEntries(Object.entries(l).map(([k, g]) => [k, g.index.count / 3]))), parts: kit.parts, close: !!finer?.done };
 const loader = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -35,14 +33,14 @@ async function picture(name, color) { const im = await createImageBitmap(await (
 function shapesOf(gltf, into) { gltf.scene.traverse((m) => { if (!m.isMesh) return; let o = m; while (!/^crewman_lod/.test(o.name)) o = o.parent; const g = new THREE.BufferGeometry(), a = m.geometry.attributes; g.setIndex(m.geometry.index); for (const [to, from] of [['position', 'position'], ['normal', 'normal'], ['uv', 'uv'], ['aBone', 'skinIndex'], ['aWeight', 'skinWeight'], ['aPart', '_part']]) g.setAttribute(to, a[from]); (into[+o.name.match(/lod(\d)/)[1]] ??= {})[m.material.name] = g; }); }
 export function loadCrewman() {
   return (coming ??= (async () => {
-    const maps = {}, wait = []; for (const g of ['skin', 'cloth', 'gear']) for (const k of ['color', 'normal', 'arm']) wait.push(picture(`${g}-${k}-far`, k === 'color').then((t) => { (maps[g] ??= {})[k] = t; })); wait.push(picture('hair', true).then((t) => { maps.hair = { color: t }; }), picture('eye', true).then((t) => { maps.eye = { color: t }; }));
+    const maps = {}, wait = []; for (const g of ['skin', 'cloth', 'gear', 'work']) for (const k of ['color', 'normal', 'arm']) wait.push(picture(`${g}-${k}-far`, k === 'color').then((t) => { (maps[g] ??= {})[k] = t; })); wait.push(picture('hair', true).then((t) => { maps.hair = { color: t }; }), picture('eye', true).then((t) => { maps.eye = { color: t }; }));
     const [gltf] = await Promise.all([loader().loadAsync(farShape), ...wait]), extras = gltf.parser.json.extras, levels = []; shapesOf(gltf, levels); const { rig, hang } = rigFrom(gltf);
-    kit = { parts: extras.parts, rig, hang, levels, maps, mats: materials(maps, rig), lines: places(LINES) };
+    kit = { parts: extras.parts, letters: extras.letters, rig, hang, levels, maps, mats: materials(maps, rig, extras.letters), lines: places(LINES) };
   })().catch((e) => { coming = null; throw e; }));
 }
 // The finest shape and pictures, for whoever is looked at from close by. Until they are there the next level does
 export function loadCrewmanClose() {
-  return (finer ??= (async () => { await loadCrewman(); const got = {}, wait = []; for (const g of ['skin', 'cloth', 'gear']) for (const k of ['color', 'normal', 'arm']) if (k !== 'arm' || g === 'skin') wait.push(picture(`${g}-${k}`, k === 'color').then((t) => { (got[g] ??= {})[k] = t; })); const [gltf] = await Promise.all([loader().loadAsync(nearShape), ...wait]); shapesOf(gltf, kit.levels); for (const g in got) for (const k in got[g]) { kit.maps[g][k].dispose(); kit.maps[g][k] = got[g][k]; } for (const g of ['skin', 'cloth', 'gear']) { const m = kit.mats[g], { color, normal, arm } = kit.maps[g]; m.map = color; m.normalMap = normal; m.aoMap = m.roughnessMap = arm; } finer.done = true; for (const g of alive) g.userData.finer(); })().catch((e) => { finer = null; again = performance.now() + 30000; throw e; })); // a missing file is asked for again after half a minute, not in every picture
+  return (finer ??= (async () => { await loadCrewman(); const got = {}, wait = []; for (const g of ['skin', 'cloth', 'gear', 'work']) for (const k of ['color', 'normal', 'arm']) if (k !== 'arm' || g === 'skin') wait.push(picture(`${g}-${k}`, k === 'color').then((t) => { (got[g] ??= {})[k] = t; })); const [gltf] = await Promise.all([loader().loadAsync(nearShape), ...wait]); shapesOf(gltf, kit.levels); for (const g in got) for (const k in got[g]) { kit.maps[g][k].dispose(); kit.maps[g][k] = got[g][k]; } for (const g of ['skin', 'cloth', 'gear', 'work']) { const m = kit.mats[g], { color, normal, arm } = kit.maps[g]; m.map = color; m.normalMap = normal; m.aoMap = m.roughnessMap = arm; } finer.done = true; for (const g of alive) g.userData.finer(); })().catch((e) => { finer = null; again = performance.now() + 30000; throw e; })); // a missing file is asked for again after half a minute, not in every picture
 }
 // Only what somebody here wears is drawn: for every set of clothes that is seen together, its own list of triangles, made once (while loading, for the sets crewmanWarm is told)
 function worn_(shape, mask) {
@@ -51,10 +49,12 @@ function worn_(shape, mask) {
 
 // ---- how skin, cloth, hair and eyes take the light
 const DYED = `varying vec3 vDye; varying float vKind;`, MOVED = /* glsl */ `#include <begin_vertex>
-  transformed = crewHas(aPart.x) < 0.5 ? vec3(0.0) : (crewM * vec4(transformed, 1.0)).xyz; vDye = aPart.y < 0.5 ? vec3(1.0) : crewAt(${FIRST}.0 + aPart.y - 1.0).rgb; vKind = aPart.z;`;
+  transformed = crewHas(aPart.x) < 0.5 ? vec3(0.0) : (crewM * vec4(aPart.x == 14.0 ? vec3(mix(transformed.xz, vec2(sign(transformed.x) * 0.178, 0.062), aPart.w * crewHas(18.0) / 255.0), transformed.y).xzy : transformed - normal * (aPart.w * crewHas(aPart.x == 15.0 ? 17.0 : 8.0) * 0.000225), 1.0)).xyz; vDye = aPart.y < 0.5 ? vec3(1.0) : crewAt(${FIRST}.0 + aPart.y - 1.0).rgb; vKind = aPart.z;`; // w: how far cloth that also goes without a vest is pressed in under one, the end of a glove under a buttoned cuff, and the shaft of a boot under straight trousers
+// Sewn-on bands lie on the cloth, however it folds: they are judged a finger's breadth nearer than they are
+const ONTOP = `#include <project_vertex>\n if (aPart.x == 25.0) gl_Position = projectionMatrix * vec4(mvPosition.xyz * (1.0 - 0.016 / max(1.0, length(mvPosition.xyz))), 1.0);`;
 const swap = (text, from, to) => { if (!text.includes(from)) throw new Error(`crewman: the shader has no ${from.slice(0, 40)}`); return text.replace(from, () => to); };
 function moving(m, key, fragment, extra) {
-  throughWater(m); const was = m.onBeforeCompile; m.name = `crewman ${key}`; m.onBeforeCompile = (s) => { was(s); s.uniforms.uCrew = crewBook; s.vertexShader = swap(swap(swap(s.vertexShader, '#include <common>', `#include <common>\n${BEND_HEAD}${DYED}`), '#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n mat4 crewM = crewTurn(); objectNormal = mat3(crewM) * objectNormal;'), '#include <begin_vertex>', MOVED); s.fragmentShader = fragment(swap(s.fragmentShader, '#include <common>', `#include <common>\n${DYED}${extra ?? ''}`)); };
+  throughWater(m); const was = m.onBeforeCompile; m.name = `crewman ${key}`; m.onBeforeCompile = (s) => { was(s); s.uniforms.uCrew = crewBook; s.vertexShader = swap(swap(swap(swap(s.vertexShader, '#include <project_vertex>', ONTOP), '#include <common>', `#include <common>\n${BEND_HEAD}${DYED}`), '#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n mat4 crewM = crewTurn(); objectNormal = mat3(crewM) * objectNormal;'), '#include <begin_vertex>', MOVED); s.fragmentShader = fragment(swap(s.fragmentShader, '#include <common>', `#include <common>\n${DYED}${extra ?? ''}`)); };
   m.customProgramCacheKey = () => `crewman ${key}`; return m;
 }
 // The green runs the other way in these pictures than three.js expects, and blue does not hold the third part of the slope: it says which weave or skin of the material repeats there
@@ -69,19 +69,23 @@ const MIRROR = /* glsl */ `
     #endif
   }`;
 const WEAVE = /* glsl */ `
+  uniform float uSheet; // millimetres of cloth across the whole picture
   // The threads themselves, too fine for the pictures: knitted, twilled, webbed or grained. They fade out before they would flicker
-  vec3 weave(float kind, vec2 uv) { vec2 p = uv * 1750.0; float w = max(length(dFdx(p)), length(dFdy(p))); vec3 o = vec3(0.0); // x y: slope, z: light and shade; p in millimetres
+  vec3 weave(float kind, vec2 uv) { vec2 p = uv * uSheet; float w = max(length(dFdx(p)), length(dFdy(p))); vec3 o = vec3(0.0); // x y: slope, z: light and shade; p in millimetres
     if (kind > 0.1 && kind < 0.3) { p *= 0.72; float f = smoothstep(0.38, 0.13, w * 0.72), a = p.x * 6.2832, b = p.y * 6.2832 + abs(fract(p.x) - 0.5) * 7.0; o = vec3(cos(a) * 0.34 + 0.12 * cos(b), 0.24 * cos(b), 0.10 * (sin(b) * 0.5 + cos(a))) * f; }
     else if (kind < 0.5 && kind >= 0.3) { p *= 1.1; float f = smoothstep(0.22, 0.09, w * 1.1), a = (p.x + p.y * 1.7) * 6.2832; o = vec3(0.20 * cos(a), 0.32 * cos(a), 0.10 * sin(a)) * f; }
     else if (kind < 0.7 && kind >= 0.5) { p *= 0.55; float f = smoothstep(0.38, 0.14, w * 0.55), a = p.x * 6.2832, b = p.y * 6.2832; o = vec3(0.35 * cos(a) * step(0.0, sin(b)), 0.35 * cos(b) * step(sin(b), 0.0), 0.10 * sin(a) * sin(b)) * f; }
     return o; }`;
-function materials(maps, rig) {
+function materials(maps, rig, letters) {
   const std = (g, o = {}) => { const { color, normal, arm } = maps[g]; return new THREE.MeshStandardMaterial({ map: color, normalMap: normal, roughnessMap: arm, aoMap: arm, roughness: 1, ...o }); };
   // The shade under the arms was painted with the arms down. When one is lifted, light comes in there
   const armpit = ['l', 'r'].map((k) => { const at = (n) => [0, 1, 2].map((c) => rig.rest[rig.B[`${n}_${k}`] * 3 + c]), a = at('upperarm'), b = at('lowerarm'), v = (p) => `vec3(${p.map((e) => e.toFixed(4)).join(', ')})`; return `vOpen = max(vOpen, smoothstep(0.30, 0.13, distance(position, ${v([a[0] * 0.92, a[1] - 0.085, a[2]])})) * smoothstep(-0.65, 0.1, normalize(mat3(crewBone(${rig.B[`upperarm_${k}`]}.0)) * ${v(b.map((e, i) => e - a[i]))}).y));`; }).join('\n');
-  const open = (m) => { const was = m.onBeforeCompile; m.onBeforeCompile = (s) => { was(s); s.vertexShader = swap(swap(s.vertexShader, DYED, `${DYED} varying float vOpen;`), 'vKind = aPart.z;', `vKind = aPart.z; vOpen = 0.0;\n${armpit}`); s.fragmentShader = swap(swap(s.fragmentShader, DYED, `${DYED} varying float vOpen;`), '#include <aomap_fragment>', THREE.ShaderChunk.aomap_fragment.replace(/float ambientOcclusion = [^;]*;/, (t) => `${t} ambientOcclusion = mix(ambientOcclusion, max(ambientOcclusion, 0.8), vOpen);`)); }; return m; };
-  const worn = (g) => open(moving(std(g, { side: THREE.DoubleSide }), 'worn', (f) => { f = swap(f, '#include <map_fragment>', 'diffuseColor.rgb = texture2D( map, vMapUv ).rgb; float dyed = texture2D( aoMap, vAoMapUv ).b; if (vKind > 3.5) { diffuseColor.rgb = max(diffuseColor.rgb, vec3(0.30)); dyed = max(dyed, 0.85); } else if (vKind > 2.5) diffuseColor.rgb = min(diffuseColor.rgb, vec3(0.070, 0.064, 0.070)); /* pale and dark cloth lie side by side in one picture: from afar neither may run into the other */ diffuseColor.rgb *= mix(vec3(1.0), vDye, dyed);'); f = swap(f, '#include <metalnessmap_fragment>', 'float metalnessFactor = smoothstep(0.92, 0.98, texture2D( normalMap, vNormalMapUv ).b);');
-    return swap(f, '#include <normal_fragment_maps>', `${RELIEF} vec3 thread = weave(relief.z, vNormalMapUv); mapN.xy += thread.xy; mapN.z = sqrt(max(0.04, 1.0 - dot(mapN.xy, mapN.xy))); normal = normalize( tbn * mapN ); diffuseColor.rgb *= 1.0 + thread.z;`); }, WEAVE));
+  // Which letters are on the vest: the shapes show the first of them, the others lie beside it in the picture, four by four. The number stands beside the second colour
+  const v2 = ([x, y]) => `vec2(${x.toFixed(7)}, ${(-y).toFixed(7)})`, text = `if (aPart.z > 4.5) { float which = floor(crewAt(${FIRST + 1}.0).a + 0.5); vec2 aside = mod(which, 4.0) * ${v2(letters.across)} + floor(which / 4.0) * ${v2(letters.up)}; vMapUv += aside; vNormalMapUv += aside; vAoMapUv += aside; vRoughnessMapUv += aside; }`;
+  const told = (m, across) => { const was = m.onBeforeCompile; m.onBeforeCompile = (s) => { was(s); s.uniforms.uSheet = { value: across }; }; return m; };
+  const open = (m) => { const was = m.onBeforeCompile; m.onBeforeCompile = (s) => { was(s); s.vertexShader = swap(swap(s.vertexShader, DYED, `${DYED} varying float vOpen;`), 'vKind = aPart.z;', `vKind = aPart.z; vOpen = 0.0;\n${armpit}\n${text}`); s.fragmentShader = swap(swap(s.fragmentShader, DYED, `${DYED} varying float vOpen;`), '#include <aomap_fragment>', THREE.ShaderChunk.aomap_fragment.replace(/float ambientOcclusion = [^;]*;/, (t) => `${t} ambientOcclusion = mix(ambientOcclusion, max(ambientOcclusion, 0.8), vOpen);`)); }; return m; };
+  const worn = (g, across) => told(open(moving(std(g, { side: THREE.DoubleSide }), 'worn', (f) => { f = swap(f, '#include <map_fragment>', 'diffuseColor.rgb = texture2D( map, vMapUv ).rgb; float dyed = texture2D( aoMap, vAoMapUv ).b; if (vKind > 3.5 && vKind < 4.5) { diffuseColor.rgb = max(diffuseColor.rgb, vec3(0.30)); dyed = max(dyed, 0.85); } else if (vKind > 2.5 && vKind < 3.5) diffuseColor.rgb = min(diffuseColor.rgb, vec3(0.070, 0.064, 0.070)); /* pale and dark cloth lie side by side in one picture: from afar neither may run into the other */ diffuseColor.rgb *= mix(vec3(1.0), vDye, dyed);'); f = swap(f, '#include <metalnessmap_fragment>', 'float metalnessFactor = smoothstep(0.92, 0.98, texture2D( normalMap, vNormalMapUv ).b);');
+    return swap(f, '#include <normal_fragment_maps>', `${RELIEF} vec3 thread = weave(relief.z, vNormalMapUv); mapN.xy += thread.xy; mapN.z = sqrt(max(0.04, 1.0 - dot(mapN.xy, mapN.xy))); normal = normalize( tbn * mapN ); diffuseColor.rgb *= 1.0 + thread.z;`); }, WEAVE)), across);
   // Light goes into skin a little way and comes out red: the border of the shade is soft and warm, and thin parts such as ears glow when the sun is behind them
   const FLESH = THREE.ShaderChunk.lights_physical_pars_fragment, DIRECT = /reflectedLight\.directDiffuse \+= ([^;]*);/, body = FLESH.slice(FLESH.indexOf('void RE_Direct_Physical')), line = body.match(DIRECT)?.[0]; if (!line) throw new Error('crewman: no direct light in the shader');
   const soft = FLESH.replace(body, () => body.replace(line, () => `{ float bare = dot( geometryNormal, directLight.direction ); vec3 wide = vec3(0.22, 0.10, 0.07), into = clamp((vec3(bare) + wide) / (1.0 + wide), 0.0, 1.0); into = into * mix(vec3(1.0), into, wide * 1.6); float through = pow(saturate(dot(geometryViewDir, -directLight.direction)), 3.0) * 0.45 + saturate(-bare) * 0.22; irradiance = (into + vec3(1.0, 0.22, 0.10) * through * fleshThin) * directLight.color; }\n\t${line}`));
@@ -104,7 +108,7 @@ function materials(maps, rig) {
     vec3 shine = mirrored(normal, toEye, 0.0) * both + reflectedLight.directSpecular * 1.6 + totalDiffuse * (0.05 * grime + 0.30 * edge); float tint = 0.15 + 0.16 * slant * slant + 0.30 * edge + 0.04 * grime;
     diffuseColor.a = clamp(tint + dot(shine, vec3(0.333)) * 0.8, 0.0, 0.94); outgoingLight = (shine + vec3(0.030, 0.038, 0.044) * totalDiffuse * tint) / diffuseColor.a;\n#include <opaque_fragment>`); }, 'varying vec2 vMapUv2;\n float lensDust(vec2 u) { vec2 p = vec2(cos(u.y * 6.2832), sin(u.y * 6.2832)) * u.x; float a = sin(p.x * 41.0 + 3.0 * sin(p.y * 23.0)) * sin(p.y * 37.0 + 2.0 * sin(p.x * 31.0)), b = smoothstep(0.985, 1.0, sin(p.x * 60.0 + p.y * 210.0 + 5.0 * sin(p.x * 7.0))); return smoothstep(0.1, 1.0, a) * smoothstep(0.3, 1.0, u.x) + 0.8 * b * smoothstep(0.2, 0.9, a + 0.5); }');
   const seen = lens.onBeforeCompile; lens.onBeforeCompile = (s) => { seen(s); s.vertexShader = swap(swap(s.vertexShader, '#include <common>', '#include <common>\nvarying vec2 vMapUv2;'), '#include <begin_vertex>', '#include <begin_vertex>\n vMapUv2 = uv;'); };
-  return { skin, cloth: worn('cloth'), gear: worn('gear'), hair, eye, lens };
+  return { skin, cloth: worn('cloth', 1750), gear: worn('gear', 1750), work: worn('work', 3000), hair, eye, lens };
 }
 
 // ---- drawing
@@ -125,10 +129,10 @@ export function createCrewmen(count, wears = []) {
   g.userData.show = (list, dt, camera) => {
     if (list.length > count) fit(Math.ceil(list.length * 1.25)); g.updateWorldMatrix(true, false); eyeAt.copy(camera.position).applyMatrix4(inv.copy(g.matrixWorld).invert()); const lens = Math.tan(((camera.fov ?? 50) * Math.PI) / 360) / 0.466; let data = bookData(); for (const m of men) m.count = 0; spots.count = 0; let any = false; view.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix ?? m4.identity(), camera.matrixWorldInverse ?? inv).multiply(g.matrixWorld));
     for (const [i, p] of list.entries()) {
-      if (p.off) continue; const row = line(p); if (row < 0) continue; data = bookData(); const at = row * BOOKWIDE * 4; if (p.worn !== p.wear) { p.worn = p.wear; p.wear.dyes.forEach((c, k) => { for (let j = 0; j < 3; j++) data[at + (FIRST + k) * 4 + j] = c[j]; }); any = true; }
+      if (p.off) continue; const row = line(p); if (row < 0) continue; data = bookData(); const at = row * BOOKWIDE * 4; if (p.worn !== p.wear) { p.worn = p.wear; p.wear.dyes.forEach((c, k) => { for (let j = 0; j < 4; j++) data[at + (FIRST + k) * 4 + j] = c[j]; }); any = true; }
       const d = Math.hypot(p.x - eyeAt.x, p.y + 1 - eyeAt.y, p.z - eyeAt.z) * lens; const beyond = (i) => i < DETAIL.finest || d >= LEVELS[i] * DETAIL.reach * (p.lod === undefined ? 1 : p.lod <= i ? 1.05 : 0.95); let lod = g.userData.level ?? (beyond(2) ? 3 : beyond(1) ? 2 : beyond(0) ? 1 : 0); p.lod = lod; if (g.userData.level === null && lod < 2 && camera.projectionMatrix && !view.intersectsSphere(ball.set(v3.set(p.x, p.y + 0.9, p.z), 1.6))) lod = 2; /* behind the camera only the shadow is left of them */ if (lod === 0 && !finer?.done) { if ((g.userData.level === null || g.userData.level === 0) && performance.now() >= again) loadCrewmanClose().catch(() => {}); lod = 1; }
       if (p.wear.mask !== last) { last = p.wear.mask; mask = both(mask, last); } const every = (d < 25 ? 0 : d < 70 ? 1 / 45 : d < 160 ? 1 / 30 : 1 / 15) * DETAIL.pace; p.owe = (p.owe ?? (i % 4) / 60) + dt; if (p.shown < 0 || p.owe >= every) { p.body.pose(d < 30).write(data, at); p.owe = every ? p.owe % every : 0; p.shown = 1; any = true; } if (d < 60) shade(p);
-      m4.compose(v3.set(p.x, p.y, p.z), q4.setFromAxisAngle(UP, -p.h), one.setScalar(p.size ?? 1)); for (const m of men) if (m.userData.lod === lod) { const k = m.count++; m.setMatrixAt(k, m4); m.userData.w.setXY(k, row, p.wear.mask); }
+      m4.compose(v3.set(p.x, p.y, p.z), q4.setFromAxisAngle(UP, -p.h), one.setScalar(p.size ?? 1)); for (const m of men) if (m.userData.lod === lod) { const k = m.count++; m.setMatrixAt(k, m4); m.userData.w.setXY(k, row, p.wear.low); }
     }
     clear(rows, list, kit.lines.give); spots.visible = spots.count > 0; if (spots.visible) spots.instanceMatrix.needsUpdate = true;
     for (const m of men) { m.visible = m.count > 0; if (m.visible) { const list = worn_(m.userData.shape, mask); if (m.geometry.index !== list) m.geometry.setIndex(list); } if (m.visible) m.userData.w.needsUpdate = m.instanceMatrix.needsUpdate = true; } if (any) crewBook.value.needsUpdate = true;

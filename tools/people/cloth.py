@@ -87,3 +87,20 @@ def weigh(o, src, n=4):  # weights from the nearest points of another mesh
     for g, l in G.items():
         q = o.vertex_groups.new(name=g); [q.add([i], w, 'REPLACE') for i, w in l]
     return o
+def settle(j):  # a sleeved garment: the flanks stay with the chest when an arm goes up, as they do under the vest
+    AG = {g.index: j.vertex_groups for g in j.vertex_groups if g.name.startswith(('upperarm', 'lowerarm'))}; tg = {n: j.vertex_groups.get(n) or j.vertex_groups.new(name=n) for n in ('spine_02', 'spine_03')}
+    for q in j.data.vertices:
+        x, z = abs(q.co.x), q.co.z; k = float(smooth(1.31, 1.17, z) * smooth(.24, .18, x)); a = [(g.group, g.weight) for g in q.groups if g.group in AG]
+        if k and a:
+            for g, w in a: j.vertex_groups[g].add([q.index], w * (1 - k), 'REPLACE')
+            lo_ = float(smooth(1.30, 1.20, z)); w = k * sum(b for _, b in a); tg['spine_02'].add([q.index], w * lo_, 'ADD'); tg['spine_03'].add([q.index], w * (1 - lo_), 'ADD')
+    # and the change from arm to chest is spread over a hand's width, or the cloth would tear open in the armpit
+    n_ = len(j.data.vertices); Wt = np.zeros((n_, len(j.vertex_groups))); [Wt.__setitem__((q.index, g.group), g.weight) for q in j.data.vertices for g in q.groups]; Pj = verts(j, False); near = np.exp(-((np.abs(Pj[:, 0]) - .215) / .075) ** 2 - ((Pj[:, 2] - 1.28) / .095) ** 2); Wt /= np.maximum(Wt.sum(1, keepdims=True), 1e-6); Wt = relax(Wt, edges(j), 80, .5, np.clip(near * 1.6, 0, 1))
+    for q in np.where(near > .02)[0]:
+        for g, w in enumerate(Wt[q]): j.vertex_groups[g].add([int(q)], float(w), 'REPLACE') if w > .004 else j.vertex_groups[g].remove([int(q)])
+def shins(t, front=0.):  # the leg of the trousers goes with the shin down to its hem, not with the foot
+    for q in t.data.vertices:
+        up = front * float(smooth(.03, -.02, q.co.y)); k = float(smooth(.10 + up, .15 + up, q.co.z)) * (q.co.z < .4)
+        for g, w in [(g.group, g.weight) for g in q.groups if k and t.vertex_groups[g.group].name.startswith(('foot', 'ball'))]: nm = 'calf' + t.vertex_groups[g].name[-2:]; t.vertex_groups[g].add([q.index], w * (1 - k), 'REPLACE'); t.vertex_groups[nm].add([q.index], w * k, 'ADD')
+        g_ = front * 18 * float(smooth(.175, .140, q.co.z) * smooth(.045, .005, q.co.y))  # what lies on the instep goes with the foot, or the boot would come through when the heel lifts
+        for g, w in [(g.group, g.weight) for g in q.groups if g_ and t.vertex_groups[g.group].name.startswith('calf')]: nm = 'foot' + t.vertex_groups[g].name[-2:]; k = min(g_, 1.); t.vertex_groups[g].add([q.index], w * (1 - k), 'REPLACE'); t.vertex_groups[nm].add([q.index], w * k, 'ADD')

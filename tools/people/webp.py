@@ -9,6 +9,6 @@ def out(src, name, size, q, alpha=False):
         if lin: a[..., :3] = a[..., :3] ** (1 / 2.2)
         if 'normal' in name: xy = a[..., :2] * 2 - 1; z = np.sqrt(np.clip(1 - (xy ** 2).sum(-1), 0, 1)); l = np.sqrt((xy ** 2).sum(-1) + z * z); a[..., :2] = xy / l[..., None] * .5 + .5
     o = bpy.data.images.new(name, a.shape[1], a.shape[0], alpha=alpha); o.colorspace_settings.name = 'Non-Color'; o.alpha_mode = 'CHANNEL_PACKED'; o.pixels.foreach_set(a.astype(np.float32).ravel()); p = os.path.join(OUT, name + '.webp'); o.filepath_raw = p; o.file_format = 'WEBP'; o.save(filepath=p, quality=q); print(name, a.shape[1], os.path.getsize(p) // 1024, 'KB')
-for g in ('skin', 'cloth', 'gear'):
+for g in ('skin', 'cloth', 'gear', 'work'):
     for kind, q in (('color', 88), ('normal', 92), ('arm', 84)): out(f'textures/{g}-{kind}.png', f'{g}-{kind}-far', 1024, q); kind == 'arm' and g != 'skin' or out(f'textures/{g}-{kind}.png', f'{g}-{kind}', 2048, q)
 out('textures/hair.png', 'hair', 1024, 88, True); out('eye.png', 'eye', 512, 92)

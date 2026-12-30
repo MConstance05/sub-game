@@ -1,22 +1,27 @@
 // The detailed crew member in the model viewer: what they wear, how they move, how their joints bend, and where things can be hung on them
 import * as crewman from '../view/crewman.js';
 import { createBody, createActor } from '../view/crewmotion.js';
+import { OUTFITS, CREWS } from '../view/crewwear.js';
 import { workpiece } from './workpiece.js';
 
 const flag = (k, name, d = 0) => ({ k, name, flag: true, d }), range = (k, name, min, max, d, step) => ({ k, name, min, max, step: step ?? (max - min) / 100, d }), pick = (k, name, names, d = 0) => ({ k, name, names, d });
 const COLOURS = { green: [0x2b5f3c, 0x2a5238, 0x1f6a38], yellow: [0xd9a91c, 0xc79a1a, 0xe0ac12], red: [0x9c2622, 0x8c1e1a, 0xb02622], purple: [0x573a86, 0x54307f, 0x5b3a8e], blue: [0x2a529a, 0x24477f, 0x2a5aa8], brown: [0x6a4a2c, 0x6a4a2c, 0x6b4526], white: [0xd4d5cf, 0xcfd0c9, 0xe8e9e4] };
-const SETS = Object.keys(crewman.DRESSED), TOUR = [['idle', 2.2], ['walk', 4], ['look', null], ['turn_right', null], ['walk', 3], ['kneel', null], ['work', 6.4], ['rise', null], ['thumbs_up', null], ['turn_right', null], ['turn_right', null]];
+const SETS = Object.keys(OUTFITS), TOUR = [['idle', 2.2], ['walk', 4], ['look', null], ['turn_right', null], ['walk', 3], ['kneel', null], ['work', 6.4], ['rise', null], ['thumbs_up', null], ['turn_right', null], ['turn_right', null]];
 // Bends one joint after another as far as it goes, so that the skin and the clothes over it can be judged. Degrees about the axes of the figure, on top of the movement
 const TESTS = { 'as it moves': [], 'arms raised to the side': [['clavicle_r', 'z', 26], ['clavicle_l', 'z', -26], ['upperarm_r', 'z', 76], ['upperarm_l', 'z', -76]], 'arms raised in front': [['clavicle_r', 'z', 22], ['clavicle_l', 'z', -22], ['upperarm_r', 'x', 118], ['upperarm_l', 'x', 118]], 'elbows bent': [['lowerarm_r', 'hinge', 118], ['lowerarm_l', 'hinge', 118]], 'head turned': [['neck_01', 'y', -25], ['head', 'y', -45]], 'head down': [['neck_01', 'x', -20], ['head', 'x', -25]], 'thigh raised': [['thigh_r', 'x', 85], ['calf_r', 'x', -95]], 'back bent': [['spine_01', 'x', -22], ['spine_02', 'x', -22], ['spine_03', 'x', -18]], 'as it was modelled': 'rest', 'back turned': [['spine_01', 'y', -15], ['spine_02', 'y', -15], ['spine_03', 'y', -15]] };
 export const TEST_NAMES = Object.keys(TESTS);
 
-function make(ctx) {
-  const g = crewman.createCrewmen(24); if (!g) return null; const rig = crewman.crewmanRig(), cart = workpiece(), low = ['kneel', 'work', 'rise']; g.add(cart); let who = null, key = '', state = '', at = 0;
-  const wearing = (o) => { const base = crewman.DRESSED[SETS[o.set_ ?? 0]], w = new Set(base.wear), give = (k, on, off = []) => { if (o[k] === undefined) return; if (o[k]) { w.add(on); for (const n of off) w.delete(n); } else w.delete(on); };
-    give('vest', 'vest'); give('radio', 'radio'); give('belt', 'belt'); give('jersey', 'jersey', ['shirt', 'arms']); if (o.jersey === 0) { w.add('shirt'); w.add('arms'); w.delete('jersey'); } if (o.helmet !== undefined) { give('helmet', 'helmet', ['hair']); if (o.helmet) w.add('hair_low'); else { w.delete('goggles_up'); w.delete('goggles_down'); w.delete('radio'); w.add('hair'); w.add('hair_low'); } } if (o.gloves !== undefined) { give('gloves', 'gloves', ['hands']); if (!o.gloves) w.add('hands'); } if (o.goggles !== undefined) { w.delete('goggles_up'); w.delete('goggles_down'); if (o.goggles === 1) w.add('goggles_up'); if (o.goggles === 2) w.add('goggles_down'); } if ((o.tool ?? low.includes(ctx.state))) w.add('tool'); if (o.nohair) { w.delete('hair'); w.delete('hair_low'); }
-    const c = COLOURS[Object.keys(COLOURS)[o.colour ?? 0]]; return crewman.dressed({ wear: [...w], jersey: c[0], vest: c[1], helmet: c[2] }); };
+function bender(rig) {
   const hinge = (b) => { const at = (n) => rig.rest.slice(rig.B[n] * 3, rig.B[n] * 3 + 3), s = b.slice(-2), [p, q, r] = [at(`upperarm${s}`), at(`lowerarm${s}`), at(`hand${s}`)], u = [0, 1, 2].map((c) => q[c] - p[c]), v = [0, 1, 2].map((c) => r[c] - q[c]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n); return n.map((k) => k / l); }; // the line about which the elbow turns: square to upper arm and forearm as they were modelled
   const turn = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }, bend = (test, k) => (q, hips) => { if (TESTS[TEST_NAMES[test]] === 'rest') { for (let i = 0; i < q.length; i++) q[i] = i % 4 === 3 ? 1 : 0; for (let c = 0; c < 3; c++) hips[c] = rig.rest[rig.B.pelvis * 3 + c]; return; } for (const [b, ax, deg] of TESTS[TEST_NAMES[test]]) { const i = rig.B[b] * 4, a = (deg * k * Math.PI) / 360, s = Math.sin(a), [x, y, z] = (turn[ax] ?? hinge(b)).map((v) => v * s), w = Math.cos(a), [A, B, C, D] = [q[i], q[i + 1], q[i + 2], q[i + 3]]; q[i] = w * A + x * D + y * C - z * B; q[i + 1] = w * B - x * C + y * D + z * A; q[i + 2] = w * C + x * B - y * A + z * D; q[i + 3] = w * D - x * A - y * B - z * C; } };
+  return bend;
+}
+function make(ctx) {
+  const g = crewman.createCrewmen(24); if (!g) return null; const rig = crewman.crewmanRig(), cart = workpiece(), low = ['kneel', 'work', 'rise']; g.add(cart); let who = null, key = '', state = '', at = 0;
+  const wearing = (o) => { const base = OUTFITS[SETS[o.set_ ?? 0]], w = new Set(base.wear), give = (k, on, off = []) => { if (o[k] === undefined) return; if (o[k]) { w.add(on); for (const n of off) w.delete(n); } else w.delete(on); };
+    give('vest', 'vest'); give('radio', 'radio'); give('belt', 'belt'); give('jersey', 'jersey', ['shirt', 'arms']); if (o.jersey === 0) { w.add('shirt'); w.add('arms'); w.delete('jersey'); } if (o.helmet !== undefined) { give('helmet', 'helmet', ['hair']); if (o.helmet) w.add('hair_low'); else { w.delete('goggles_up'); w.delete('goggles_down'); w.delete('radio'); w.add('hair'); w.add('hair_low'); } } if (o.gloves !== undefined) { give('gloves', 'gloves', ['hands']); if (!o.gloves) w.add('hands'); } if (o.goggles !== undefined) { w.delete('goggles_up'); w.delete('goggles_down'); if (o.goggles === 1) w.add('goggles_up'); if (o.goggles === 2) w.add('goggles_down'); } if ((o.tool ?? low.includes(ctx.state))) w.add('tool'); if (o.nohair) { w.delete('hair'); w.delete('hair_low'); }
+    const c = COLOURS[Object.keys(COLOURS)[o.colour]]; return crewman.dressed({ ...base, wear: [...w], ...(c ? { jersey: c[0], vest: c[1], helmet: c[2] } : {}) }); };
+  const bend = bender(rig);
   const eye = { position: null, fov: 50 };
   return { o: g, reach: [0.45, 0.95, 0.4], middle: [0, 0.92, 0], tick(dt, t, opt, far) {
     const s = ctx.state || 'idle'; cart.visible = low.includes(s) && !opt.test; const k = JSON.stringify(opt); if (!who || state !== s) { if (who) g.userData.leave(who); state = s; at = 0; key = ''; who = s === 'round' ? createActor(rig, { x: 0, y: 0, z: 0, h: 0, size: 1 }, TOUR) : { x: 0, y: 0, z: 0, h: 0, size: 1, body: createBody(rig, { name: s }) }; }
@@ -30,6 +35,18 @@ function make(ctx) {
 export function crewEntry() {
   if (!crewman.crewmanReady()) return null; const clips = Object.keys(crewman.crewmanRig().clips);
   return { id: 'crewman', name: 'Flight deck crew member (new)', cat: 'people', kind: 'human', make, states: ['idle', ...clips.filter((c) => c !== 'idle'), 'round'].map((c) => [c]), lods: [1.5, 6, 20, 60],
-    opts: [pick('set_', 'Dressed as', SETS), pick('colour', 'Colour of the work', Object.keys(COLOURS)), flag('helmet', 'Helmet and headset', 1), pick('goggles', 'Goggles', ['none', 'on the helmet', 'before the eyes'], 1), flag('vest', 'Float vest', 1), flag('radio', 'Radio', 1), flag('belt', 'Belt', 1), flag('gloves', 'Gloves', 1), flag('tool', 'Spanner'), flag('jersey', 'Jersey (off: shirt)', 1), flag('nohair', 'Without hair'),
+    opts: [pick('set_', 'Dressed as', SETS), pick('colour', 'Colour of the work', Object.keys(COLOURS), undefined), flag('helmet', 'Helmet and headset', 1), pick('goggles', 'Goggles', ['none', 'on the helmet', 'before the eyes'], 1), flag('vest', 'Float vest', 1), flag('radio', 'Radio', 1), flag('belt', 'Belt', 1), flag('gloves', 'Gloves', 1), flag('tool', 'Spanner'), flag('jersey', 'Jersey (off: shirt)', 1), flag('nohair', 'Without hair'),
       range('look', 'Looks to the side', -1.3, 1.3, 0), range('nod', 'Looks down', -0.6, 0.6, 0), range('blink', 'Eyes closed', 0, 1, 0), range('jaw', 'Mouth open', 0, 4, 0), range('fist', 'Hands closed', 0, 1, 0), range('breath', 'Breathing', 0, 3, 1), range('pace', 'Speed of the movement', 0, 2, 1), pick('test', 'Joint bent', TEST_NAMES), range('much', 'How far bent', 0, 1, 1), range('lean', 'Deck leans to the right', -0.2, 0.2, 0), range('pitch', 'Deck leans forward', -0.2, 0.2, 0)] };
+}
+// Everybody who works on one ship, side by side in what their work asks for: to compare them with each other and with photographs
+export function crewsEntry() {
+  if (!crewman.crewmanReady()) return null; const clips = Object.keys(crewman.crewmanRig().clips), names = Object.keys(CREWS);
+  const make = (ctx) => {
+    const g = crewman.createCrewmen(30); if (!g) return null; const rig = crewman.crewmanRig(), eye = { position: null, fov: 50 }; let list = [], key = '';
+    return { o: g, reach: [4.2, 0.95, 1.2], middle: [0, 0.92, 0], tick(dt, t, opt, far) {
+      const s = ctx.state || 'idle', k = `${s} ${JSON.stringify(opt)}`; if (k !== key) { key = k; for (const p of list) g.userData.leave(p); let l = CREWS[names[opt.ship ?? 0]]; if (opt.from !== undefined) l = l.slice(opt.from, opt.from + (opt.number ?? 7)); const wide = opt.wide ?? 0.95; list = l.map((n, i) => ({ x: (i - (l.length - 1) / 2) * wide, y: 0, z: 0, h: opt.turn ?? 0, size: 1, wear: crewman.outfitOf(n), body: createBody(rig, { seed: (i * 0.618) % 1, name: s }) })); }
+      g.userData.level = ctx.lod ?? (ctx.dist === null ? 0 : null); for (const p of list) { p.body.edit = opt.test ? bender(rig)(opt.test, opt.much ?? 1) : null; p.body.step(dt); } eye.position = g.position.clone(); eye.position.y += 1; eye.position.z -= far; g.userData.show(list, dt, eye);
+    } };
+  };
+  return { id: 'crews', name: 'All crew jobs, side by side (new)', cat: 'people', kind: 'human', make, states: ['idle', ...clips.filter((c) => c !== 'idle')].map((c) => [c]), lods: [1.5, 6, 20, 60], opts: [pick('ship', 'Ship', names), range('from', 'From number', 0, 13, 0, 1), range('number', 'How many', 1, 14, 7, 1), range('wide', 'Metres between them', 0.6, 2, 0.95), range('turn', 'Turned', -3.15, 3.15, 0), pick('test', 'Joint bent', TEST_NAMES), range('much', 'How far bent', 0, 1, 1)] };
 }

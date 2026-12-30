@@ -20,17 +20,17 @@ const SKINS = [0xc58a6b, 0xd19a7c, 0x9a6244, 0x6a4029, 0xb87c5c, 0x4e2e1e, 0xc99
 export function outfit(o, n = 0) {
   const c = (hex) => { const k = new THREE.Color(hex ?? 0x222222); return [k.r, k.g, k.b]; }, cloth = (hex) => { const k = c(hex), g = k[0] * 0.3 + k[1] * 0.55 + k[2] * 0.15; return k.map((v) => (v + (g - v) * 0.24) * 0.74); } /* cotton that has seen sun, salt and washing */, parts = [PART.base, PART.head, PART[o.on ?? 'helmet'], o.gloves === null ? PART.hands : PART.gloves]; if (o.vest !== undefined) parts.push(PART[o.kind ?? 'vest']); if (o.collar) parts.push(PART.collar); if (o.on === 'cap' || o.on === 'hard') parts.push(PART.hair);
   const worn = 0.9 + ((n * 7) % 5) * 0.035, dim = (a) => a.map((v) => v * worn); // washed more or less often
-  return { mask: parts.reduce((s, p) => s + 2 ** p, 0), dyes: [dim(cloth(o.shirt)), dim(cloth(o.legs ?? 0x1c2330)), c(SKINS[(n * 5 + 1) % SKINS.length]), dim(cloth(o.vest)), cloth(o.hat ?? o.shirt), c(HAIRS[(n * 3) % HAIRS.length]), [1, 1, 1], c(o.gloves ?? 0x1b1b1d)] };
+  return { mask: parts.reduce((s, p) => s + 2 ** p, 0), dyes: [dim(cloth(o.shirt)), dim(cloth(o.legs ?? 0x1c2330)), c(SKINS[(n * 5 + 1) % SKINS.length]), dim(cloth(o.vest)), cloth(o.hat ?? o.shirt), c(HAIRS[(n * 3) % HAIRS.length]), [1, 1, 1], c(o.gloves ?? 0x1b1b1d)], job: o.job }; // the work: the detailed people dress by it (crewwear.js)
 }
 
 // ---- everybody's turns and colours
 const own = places(1, ROWS), book = crewBook.value;
 // Other figures can stand in for these: make(count) gives what createPeople gives, warm() what belongs into the warm-up (crewjobs.js)
 export const figures = { make: null, warm: null };
-export const BEND_HEAD = `attribute vec4 aBone, aWeight; attribute vec3 aPart; attribute vec2 iWho; uniform sampler2D uCrew;
+export const BEND_HEAD = `attribute vec4 aBone, aWeight; attribute vec4 aPart; attribute vec2 iWho; uniform sampler2D uCrew;
   vec4 crewAt(float x) { int i = int(x + 0.5); return texelFetch(uCrew, ivec2(i % ${WIDE}, int(iWho.x + 0.5) + i / ${WIDE}), 0); }
   mat4 crewBone(float b) { return transpose(mat4(crewAt(b * 3.0), crewAt(b * 3.0 + 1.0), crewAt(b * 3.0 + 2.0), vec4(0.0, 0.0, 0.0, 1.0))); }
-  float crewHas(float part) { return mod(floor(iWho.y / exp2(part) + 0.0001), 2.0); }
+  float crewHas(float part) { int k = int(part + 0.5); return float(((k < 24 ? int(iWho.y) : int(crewAt(192.0).a)) >> (k % 24)) & 1); } // the detailed people have more than 24 pieces: the rest is told in their line of the picture
   mat4 crewTurn() { return crewBone(aBone.x) * aWeight.x + crewBone(aBone.y) * aWeight.y + crewBone(aBone.z) * aWeight.z + crewBone(aBone.w) * aWeight.w; }
   float crewTuck() { return aPart.z * (aPart.y < 1.5 || aPart.y > 3.5 ? max(crewHas(8.0), crewHas(9.0)) : aPart.y > 2.5 ? crewHas(5.0) : 1.0); }\n`;
 // Whatever has no such numbers (a ship, a jet) has zeros there and stays as it is: this goes for the picture of the shadows too (sunshade.js)

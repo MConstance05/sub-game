@@ -1,4 +1,4 @@
-# paint.py <cloth|gear> [size]: lays all pieces of one group into one picture and paints them. -> painted_<group>.blend, textures/<group>-color|normal|arm.png
+# paint.py <cloth|gear|work> [size]: lays all pieces of one group into one picture and paints them. -> painted_<group>.blend, textures/<group>-color|normal|arm.png
 # normal: r g = the normal, b = kind of fine weave (tiled in the game, see weave.py). arm: occlusion, roughness, share of the team's colour.
 from common import *
 import fields as f, solid as s, bmesh, vestlines as vl
@@ -33,18 +33,8 @@ def glue(name, objs):
 TILE = .45  # metres across one tile of the body's own layout
 if GROUP == 'cloth':
     j, jh, c1, c2, c3 = bring('uniform_jersey', ['jersey', 'jersey_hi', 'jersey_collar', 'jersey_cuff_l', 'jersey_cuff_r']); [scaleuv(q, TILE) for q in (j, jh)]
-    from cloth import weigh
-    AG = {g.index: j.vertex_groups for g in j.vertex_groups if g.name.startswith(('upperarm', 'lowerarm'))}; tg = {n: j.vertex_groups.get(n) or j.vertex_groups.new(name=n) for n in ('spine_02', 'spine_03')}
-    for q in j.data.vertices:  # the flanks stay with the chest when an arm goes up, as they do under the vest
-        x, z = abs(q.co.x), q.co.z; k = float(smooth(1.31, 1.17, z) * smooth(.24, .18, x)); a = [(g.group, g.weight) for g in q.groups if g.group in AG]
-        if k and a:
-            for g, w in a: j.vertex_groups[g].add([q.index], w * (1 - k), 'REPLACE')
-            lo_ = float(smooth(1.30, 1.20, z)); w = k * sum(b for _, b in a); tg['spine_02'].add([q.index], w * lo_, 'ADD'); tg['spine_03'].add([q.index], w * (1 - lo_), 'ADD')
-    # and the change from arm to chest is spread over a hand's width, or the cloth would tear open in the armpit
-    from cloth import relax
-    n_ = len(j.data.vertices); Wt = np.zeros((n_, len(j.vertex_groups))); [Wt.__setitem__((q.index, g.group), g.weight) for q in j.data.vertices for g in q.groups]; Pj = verts(j, False); near = np.exp(-((np.abs(Pj[:, 0]) - .215) / .075) ** 2 - ((Pj[:, 2] - 1.28) / .095) ** 2); Wt /= np.maximum(Wt.sum(1, keepdims=True), 1e-6); Wt = relax(Wt, edges(j), 80, .5, np.clip(near * 1.6, 0, 1))
-    for q in np.where(near > .02)[0]:
-        for g, w in enumerate(Wt[q]): j.vertex_groups[g].add([int(q)], float(w), 'REPLACE') if w > .004 else j.vertex_groups[g].remove([int(q)])
+    from cloth import weigh, settle, shins
+    settle(j)
     for q in (c1, c2, c3): weigh(q, j, 5)
     SETS.append((glue('jersey', [paintid(j, 'jersey')] + [paintid(q, 'rib') for q in (c1, c2, c3)]), jh, 1))
     t, th, tb = bring('uniform_trousers', ['trousers', 'trousers_hi', 'trousers_band']); top_ = np.percentile(verts(tb, False)[:, 2], 97); tp, = bring('gear', ['trousers_pockets']); [scaleuv(q, TILE) for q in (t, th)]; weigh(tb, t, 5); SETS.append((glue('trousers', [paintid(t, 'trousers'), paintid(tb, 'trousers'), tp]), th, .86))
@@ -52,6 +42,13 @@ if GROUP == 'cloth':
     for x in (q, qh):  # its hem goes in behind the waistband
         w = verts(x, False); m = (w[:, 2] < top_ + .02) & (np.abs(w[:, 0]) < .22); k = smooth(top_ + .010, top_ - .006, w[:, 2]) * m; c = np.array((0, w[m, 1].mean())); d = w[:, :2] - c; d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6); w[:, :2] -= d * (.016 * k)[:, None]; put(x, w)
     [scaleuv(x, TILE) for x in (q, qh)]; weigh(qc, q, 5); SETS.append((glue('shirt', [paintid(q, 'shirt'), paintid(qc, 'rib')]), qh, .55))
+elif GROUP == 'work':  # the clothes and the equipment of the other jobs (workwear.py)
+    NM = ['overall', 'overall_hi', 'overall_sewn', 'slacks', 'slacks_hi', 'slacks_sewn', 'white', 'white_hi', 'white_sewn', 'kapok', 'armour', 'hardhat', 'cap', 'combat', 'tape', 'pouches', 'chains', 'shades', 'names', 'marks', 'letters']; W_ = dict(zip(NM, bring('workwear', NM)))
+    for a_, k_ in (('overall', .80), ('slacks', .66), ('white', .50)): x, y, z = (W_[a_ + q] for q in ('', '_hi', '_sewn')); scaleuv(x, TILE); scaleuv(y, TILE); SETS.append((glue(a_, [paintid(x, dict(overall='overall', slacks='slack', white='white')[a_]), z]), y, k_))
+    for a_ in ('kapok', 'armour'):  # their first faces carry the body's layout
+        o = W_[a_]; a = np.empty(len(o.data.polygons), int); o.data.attributes['paint'].data.foreach_get('value', a); n_ = o.data.polygons[int(np.argmin(a == ID[a_]))].loop_start * 2; w = np.empty(len(o.data.loops) * 2); o.data.uv_layers[0].data.foreach_get('uv', w); w[:n_] *= TILE; o.data.uv_layers[0].data.foreach_set('uv', w)
+    for a_ in NM[9:-2]: q = bmesh.new(); q.from_mesh(W_[a_].data); bmesh.ops.recalc_face_normals(q, faces=q.faces) if a_ in ('pouches', 'chains') else None; q.to_mesh(W_[a_].data); q.free()
+    SETS += [(W_[a_], None, k_) for a_, k_ in (('kapok', .62), ('armour', .70), ('hardhat', .85), ('cap', .95), ('combat', .80), ('tape', .62), ('pouches', .70), ('chains', .42), ('shades', 1.3), ('names', .9), ('letters', 1.0))]; SETS[0][0]['first'] = 0
 else:
     v, vh, b, r, bo, g, gh = bring('gear', ['vest', 'vest_hi', 'belt', 'radio', 'boots', 'gloves', 'gloves_hi'])
     # the vest and the gloves carry the body's layout on their first faces, metres on the sewn-on pieces
@@ -60,25 +57,22 @@ else:
     tl, = bring('gear', ['tool']); he, gu, gd = bring('headgear', ['helmet', 'goggles_up', 'goggles_down'])
     for o in (he, gu, gd, b, r, bo, tl): q = bmesh.new(); q.from_mesh(o.data); bmesh.ops.recalc_face_normals(q, faces=q.faces); isles(q) if o is he else None; q.to_mesh(o.data); q.free()  # all faces look outwards
     SETS = [(v, vh, 1.), (he, None, 1.25), (gu, None, 1.25), (b, None, .9), (r, None, 1.1), (bo, None, 1.), (g, gh, 1.05), (tl, None, .8)]
-if GROUP == 'cloth':  # the leg of the trousers goes with the shin down to its hem, not with the foot
-    for q in t.data.vertices:
-        k = float(smooth(.10, .15, q.co.z)) * (q.co.z < .4)
-        for g, w in [(g.group, g.weight) for g in q.groups if k and t.vertex_groups[g.group].name.startswith(('foot', 'ball'))]: nm = 'calf' + t.vertex_groups[g].name[-2:]; t.vertex_groups[g].add([q.index], w * (1 - k), 'REPLACE'); t.vertex_groups[nm].add([q.index], w * k, 'ADD')
+if GROUP == 'cloth': shins(t)
 def still(o):  # what sits round the waist stays with the hips when a knee goes up, or the band would gape
     T_ = [g.index for g in o.vertex_groups if g.name.startswith('thigh')]; p_ = o.vertex_groups.get('pelvis') or o.vertex_groups.new(name='pelvis')
     for v in o.data.vertices:
         k = float(smooth(.90, 1.0, v.co.z)); a = [(g.group, g.weight) for g in v.groups if g.group in T_]
         if k and a: [o.vertex_groups[g].add([v.index], w * (1 - k), 'REPLACE') for g, w in a]; p_.add([v.index], k * sum(w for _, w in a), 'ADD')
 for q in [a for a, _, _ in SETS]:
-    if q.name.split('.')[0] in ('jersey', 'trousers', 'shirt', 'belt', 'vest'): still(q)
+    if q.name.split('.')[0] in ('jersey', 'trousers', 'shirt', 'belt', 'vest', 'overall', 'slacks', 'white'): still(q)
 # --- layout
 los = [a for a, _, _ in SETS]
 for a, _, k in SETS:
     a.data.uv_layers.new(name='A', do_init=True); u = a.data.uv_layers['A']; w = np.empty(len(a.data.loops) * 2); a.data.uv_layers[0].data.foreach_get('uv', w); u.data.foreach_set('uv', w * k); a.data.uv_layers.active = u
-    if a.name.startswith('vest'): t_ = np.empty(len(a.data.polygons), int); a.data.attributes['paint'].data.foreach_get('value', t_); t_ = np.repeat(t_, [q.loop_total for q in a.data.polygons]) == ID['label']; w = w.reshape(-1, 2) * k; w[t_] *= 3.4; u.data.foreach_set('uv', w.ravel())  # letters want finer paint
+    if a.name.startswith(('vest', 'names', 'cap', 'armour', 'tape', 'hardhat')): t_ = np.empty(len(a.data.polygons), int); a.data.attributes['paint'].data.foreach_get('value', t_); t_ = np.repeat(t_, [q.loop_total for q in a.data.polygons]) ; t_ = np.isin(t_, (ID['label'], ID['tapes'], ID['sticker'])); w = w.reshape(-1, 2) * k; w[t_] *= 3.4 if GROUP == 'gear' else dict(names=3.4, cap=2.0, armour=1.8, tape=2.2, hardhat=2.6)[a.name.split('.')[0]]; u.data.foreach_set('uv', w.ravel())  # letters want finer paint
 for q in bpy.context.selected_objects: q.select_set(False)
 for a in los: a.select_set(True)
-bpy.context.view_layer.objects.active = los[0]; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method='FRACTION', margin=.0022, shape_method='CONCAVE' if GROUP == 'cloth' else 'CONVEX'); bpy.ops.object.mode_set(mode='OBJECT')
+bpy.context.view_layer.objects.active = los[0]; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method='FRACTION', margin=.0022, shape_method='CONVEX' if GROUP == 'gear' else 'CONCAVE'); bpy.ops.object.mode_set(mode='OBJECT')
 def uvs(o, n): w = np.empty(len(o.data.loops) * 2); o.data.uv_layers[n].data.foreach_get('uv', w); return w.reshape(-1, 2)
 def move(lo, hi):  # the fine mesh follows its coarse faces: each face's own turn, scale and shift
     P = lo.data.polygons; M, A = uvs(lo, 'UVMap' if 'UVMap' in lo.data.uv_layers else 0), uvs(lo, 'A'); nh = len(hi.data.polygons); hu = uvs(hi, 0); kids = []; i = 0; tot = 0
@@ -191,7 +185,65 @@ else:
     k = is_('lace'); put_(k, (.022, .021, .020), .9, 0, 'none', .7 + .6 * np.abs(np.sin(m[:, 1] / .0012))); k = is_('leather'); put_(k, (.030, .026, .022), .6, 0, 'grain', var); seam(k, 2, .0004)
     k = is_('plastic'); put_(k, (.022, .022, .023), .48, 0, 'none', 1 + .15 * N2 + .9 * np.clip(cv, 0, 1)); hgt[k] += (.00005 * N3)[k]; grime(k, np.full(len(p), .10), (2.5, 2.3, 2.))
     k = is_('red'); put_(k, (.42, .018, .014), .38, 0, 'none', 1 + .08 * N2); k = is_('trousers'); put_(k, (.030, .034, .050), .84, 0, 'twill', var); seam(k, 1.6)
-if GROUP == 'gear': e_ = is_('liner', 'reflective', 'label', 'vest', 'webbing'); q_ = AO[M]; q_[e_] = np.maximum(q_[e_], .62); AO[M] = q_; k = is_('liner') & (d_mm < 3.2); col[k] = L(.150, .115, .068) * var[k][:, None]
+if GROUP != 'cloth': e_ = is_('liner', 'reflective', 'label', 'vest', 'webbing'); q_ = AO[M]; q_[e_] = np.maximum(q_[e_], .62); AO[M] = q_; k = is_('liner') & (d_mm < 3.2); col[k] = L(.150, .115, .068) * var[k][:, None]
+if GROUP == 'work':
+    OB = {a.name.split('.')[0]: i for i, (a, _, _) in enumerate(SETS)}; of = lambda n: ob == OB[n]; q_ = p * np.where(p[:, :1] < 0, (-1, 1, 1), 1); bl = {b.name: np.array(b.head_local) for b in rig.data.bones}
+    def line(g, k, deep=.0005, off=.0026, both=False):  # a seam where g = 0 (metres), with its row of stitches
+        global hgt, col; e = np.exp(-(g / .0007) ** 2) * k; dash = smooth(-.4, .2, np.sin((p @ np.array((.50, .38, .78))) / .0032 * 2 * np.pi)); st = np.exp(-((np.abs(g) if both else g) - off) ** 2 / .00055 ** 2) * k; hgt = hgt - deep * e + st * (.0004 * dash - .0003); col = col * (1 - .26 * e + .13 * st * dash)[:, None]
+    # ---- the overall: heavy cotton, paler where it rubs, sewn twice along every seam, a yoke over the back
+    k = is_('overall'); rub = np.clip(cv, -.6, 1); put_(k, (.5, .5, .5), .88, 1, 'twill', var * (1 + .20 * rub) * (1 + .07 * f.fbm(p, 24, 3, 33))); seam(k, 2.2, .00045); seam(k, 6.5, .00035, deep=0); hgt[k] += (.00018 * N2 + .00006 * N3)[k]
+    body_ = k & (ob == OB['overall']); line(p[:, 2] - 1.405 - .02 * np.cos(p[:, 0] * 14), body_ & (p[:, 1] > .02) & (ax < .20), both=True); arm0, arm1 = bl['upperarm_l'], bl['lowerarm_l']; al = (arm1 - arm0) / np.linalg.norm(arm1 - arm0); line((q_ - arm0) @ al - .012, body_ & (ax > .16) & (p[:, 2] > 1.24), both=True); line(p[:, 0] - .0165, body_ & (p[:, 1] < -.04) & (p[:, 2] < 1.45), .0003); line(-p[:, 0] - .0105, body_ & (p[:, 1] < -.04) & (p[:, 2] < 1.45), .0003)
+    el = np.exp(-(((q_ - arm1) / (.06, .08, .08)) ** 2).sum(1)); cuff_ = smooth(1.02, .97, p[:, 2]) * (ax > .25); grime(k, .10 + .16 * cuff_ + .06 * el + .14 * np.exp(-(((np.abs(p) - (.08, .14, 1.22)) / (.07, .10, .08)) ** 2).sum(1)) + .20 * smooth(.5, .1, ao), (.26, .24, .21))
+    # ---- straight trousers, dyed too
+    k = is_('slack'); put_(k, (.5, .5, .5), .87, 1, 'twill', var * (1 + .22 * rub) * (1 + .16 * np.exp(-(((np.abs(p) - (.145, -.08, .50)) / (.08, .10, .09)) ** 2).sum(1)))); q = k & (ob == OB['slacks']) & (d_mm < 1.2) & (p[:, 2] > .3) & (p[:, 2] < .8); h_, e_ = np.histogram(p[q, 2], 100, (.3, .8)); zk = e_[h_.argmax()] + .0025; print('the layout ends across the leg at', zk.round(3), h_.max(), np.median(h_)); ks = k & ~((np.abs(p[:, 2] - zk) < .013) & (ob == OB['slacks'])); seam(ks, 2.0, .00045); seam(ks, 7.0, .00035, deep=0); hgt[k] += (.00016 * N2 + .00006 * N3)[k]; low = smooth(.42, .05, p[:, 2]); grime(k, .06 + low * .30 + .22 * np.exp(-(((np.abs(p) - (.145, -.07, .50)) / (.07, .08, .08)) ** 2).sum(1)), (.25, .225, .19))
+    hem_ = k & (ob == OB['slacks']) & (d_mm < 24) & (p[:, 2] < .14); hgt[hem_] += .0004; fr = k & (p[:, 1] < 0) & (ax < .08); fx = np.interp(p[:, 2], [.885, .892, .902, .915, 1.03], [.000, .022, .031, .035, .036])
+    for o_ in (0, .0055): e = fr & (p[:, 2] > .884) & (np.abs(p[:, 0] - fx + o_) < .0007); hgt[e] -= .0004; col[e] *= (.80 + .5 * (np.sin(p[e, 2] / .0030 * 2 * np.pi) > 0))[:, None]
+    e = np.exp(-(p[:, 0] / .0011) ** 2) * fr * (p[:, 2] > .86); hgt -= .0010 * e; col *= (1 - .32 * e)[:, None]
+    # ---- the officer's shirt and its shoulder boards: black, three gold bars
+    k = is_('white'); put_(k, (.66, .665, .66), .80, 0, 'none', 1 + .02 * N1 + .025 * N2 + .02 * rub); seam(k, 2.0, .0003, deep=.0003); hgt[k] += (.00010 * N2 + .00003 * N3)[k]; grime(k, .04 + .10 * smooth(.45, .1, ao), (.50, .48, .43)); k = is_('gold'); far_ = np.abs(p[:, 0]); end = far_[k].max() if k.any() else 0; b_ = np.zeros(len(p)); 
+    for o_ in (.016, .030, .044): b_ = np.maximum(b_, smooth(.0046, .0038, np.abs(end - far_ - o_)))
+    put_(k, (.016, .017, .022), .85, 0, 'web', var); q = (b_ * k)[:, None]; th_ = np.abs(np.sin(m[:, 1] * np.pi / .0016)); col = col * (1 - q) + L(.62, .42, .10) * (.7 + .4 * th_)[:, None] * q; rough = rough - .40 * q[:, 0]; hgt += .0005 * q[:, 0] * (.6 + .4 * th_)
+    k = is_('button'); put_(k, (.055, .055, .058), .45, 0); w_ = k & of('white'); col[w_] = L(.62, .62, .60)
+    # ---- hard hat: worn plastic, scuffed on the ribs, a sticker over the brow
+    sc = np.zeros(len(p))
+    for i in range(6): v = f.noise(p * np.roll((1., .16, .4), i), 120 + 35 * i, 160 + i); sc = np.maximum(sc, np.exp(-(v / .010) ** 2) * (f.noise(p, 30, 170 + i) > .28))
+    k = is_('hardshell'); put_(k, (.5, .5, .5), .36, 1, 'none', 1 + .05 * N1 + .04 * N2); col[k] = (col * (1 + .25 * sc[:, None]))[k]; rough[k] += (.22 * sc + .10 * N2 + .10 * np.clip(cv, 0, 1))[k]; tint[k] = (1 - .22 * sc)[k]; hgt[k] -= (.00005 * sc)[k]; grime(k, .05 + .06 * N1 + .24 * smooth(.6, .15, ao), (.30, .28, .25))
+    k = is_('sticker'); x, y = m[:, 0], m[:, 1]
+    if k.any(): x = (x - x[k].min()) / (x[k].max() - x[k].min()) - .5; y = (y - y[k].min()) / (y[k].max() - y[k].min()) - .5; put_(k, (.66, .66, .64), .5, 0); col[k & (np.abs(y - .26) < .13) & (np.abs(x) < .40)] = L(.03, .07, .19); col[k] = (col * (1 - text('24', (x + .24) / .48, (y + .40) / .42)[:, None] * .92))[k]; grime(k, .18 + .25 * smooth(4, .5, d_mm), (.3, .28, .24))
+    # ---- cap: six panels, rows of stitches round the peak
+    k = is_('capcloth'); put_(k, (.5, .5, .5), .88, 1, 'twill', var * (1 + .30 * rub)); u_ = np.arctan2(p[:, 0], -(p[:, 1] + .022)); r_ = np.hypot(p[:, 0], p[:, 1] + .022); crown_ = k & (n[:, 2] > -.5) & (p[:, 2] > 1.69); pk = k & (p[:, 1] < -.135) & (np.abs(n[:, 2]) > .55) & (p[:, 2] < 1.735)
+    for a_ in range(6): a0 = (a_ + .5) * np.pi / 3 - np.pi; g_ = np.sin(u_ - a0) * r_; line(g_, crown_ & ~pk & (np.cos(u_ - a0) > 0) & (r_ > .008), both=True)
+    for i in range(7): e = np.exp(-((d_mm - 3 - 3.6 * i) / .5) ** 2) * pk; da = smooth(-.4, .2, np.sin(p[:, 0] / .0030 * 2 * np.pi)); hgt += e * (.0003 * da - .00025); col *= (1 + .18 * e * da)[:, None]
+    seam(k, 2.0, .0004); grime(k, .06 + .16 * smooth(1.72, 1.70, p[:, 2]), (.42, .39, .34)); hgt[k] += (.0002 * N2)[k]
+    # ---- combat helmet, painted rough
+    k = is_('combat'); put_(k, (.5, .5, .5), .86, 1, 'none', 1 + .08 * N1 + .07 * N2 + .10 * N3); chips = smooth(.80, .84, f.fbm(p, 520, 3, 77) * .5 + .85 * smooth(2.4, .2, d_mm) * (.75 + N2)); col[k] = (col * (1 - .35 * chips[:, None]))[k]; rough[k] -= (.15 * sc)[k]; hgt[k] += (.00012 * f.fbm(p, 900, 2, 121))[k]; grime(k, .10 + .10 * N1 + .3 * smooth(.6, .1, ao), (.30, .27, .22))
+    # ---- life jacket: orange nylon over foam, faded on the shoulders, quilted along its seams
+    k = is_('kapok'); fade = smooth(1.30, 1.50, p[:, 2]); put_(k, (.78, .135, .012), .72, 0, 'twill', var * (1 + .10 * rub)); col[k] = (col * (1 - .16 * fade[:, None]) + L(.80, .24, .07) * .16 * fade[:, None])[k]; hgt[k] += (.0005 * N2 + .00008 * N3)[k]; line(np.where(p[:, 2] < 1.33, ax - .128, 9.), k, both=True); line(p[:, 2] - np.where(p[:, 1] < 0, 1.246, 1.215), k & (ax < .128), both=True); seam(k, 3.0, .0005); grime(k, .14 + .10 * N1 + .30 * smooth(.45, .1, ao) + .14 * smooth(1.14, 1.08, p[:, 2]), (.20, .10, .045))
+    # ---- body armour and pouches: black nylon
+    k = is_('armour'); put_(k, (.030, .032, .036), .84, 0, 'web', var * (1 + .55 * np.clip(cv, -.5, 1))); seam(k, 2.6, .0005); hgt[k] += (.0002 * N2)[k]; grime(k, np.full(len(p), .16), (.16, .145, .12)); k = is_('pouch'); put_(k, (.028, .028, .029), .80, 0, 'web', var * (1 + .7 * np.clip(cv, -.5, 1))); seam(k, 3.0, .0005); grime(k, .22 + .12 * N1, (.15, .13, .105))
+    # ---- chains and their hook
+    k = is_('chain'); put_(k, (.33, .32, .30), .42, 0, 'metal', 1 + .16 * N2 + .3 * np.clip(cv, -.4, 1)); rust = smooth(.05, .5, f.fbm(p, 55, 4, 131) + .25 * smooth(.6, .2, ao)); col[k] = (col * (1 - .62 * rust[:, None]) + L(.17, .085, .040) * .62 * rust[:, None])[k]; rough[k] += (.30 * rust)[k]; kind[k & (rust > .55)] = 0
+    k = is_('hook'); put_(k, (.68, .40, .018), .50, 0, 'none', 1 + .08 * N2); ch = smooth(.62, .70, f.fbm(p, 260, 3, 141) * .6 + .55 * np.clip(cv, 0, 1) + .35 * N1 + .25); col[k] = (col * (1 - ch[:, None]) + L(.20, .17, .14) * ch[:, None])[k]; grime(k, .22 + .1 * N1, (.2, .16, .10))
+    # ---- letters. The sheet of texts for the vests: four by four, each .230 by .115 m; which one somebody wears is said in the game (crewwear.js)
+    def words(cell, lines, tone, sel, W=.230, H=.115, most=.070, soft_=.0):  # lines of letters in the middle of a field; cell: its lower left corner in metres
+        g = np.zeros(sel.sum()); n_ = len(lines); hs = [min(most / (1 if n_ == 1 else 1.55), W * .90 / (.70 * len(t))) for t in lines]; gap = H * .07; y = H / 2 + (sum(hs) + gap * (n_ - 1)) / 2; X, Y = m[sel, 0] - cell[0], m[sel, 1] - cell[1]
+        for t, h_ in zip(lines, hs): y -= h_; w_ = min(W * .94, .70 * h_ * len(t)); g = np.maximum(g, text(t, (X - (W - w_) / 2) / w_, (Y - y) / h_)); y -= gap
+        g = g * np.clip(1.12 + (.9 * N2[sel] + .35 * N3[sel]) * .55, .30 if tone[0] > .1 else .72, 1); col[sel] = col[sel] * (1 - g[:, None]) + L(*tone) * g[:, None]; tint[sel] = tint[sel] * (1 - .97 * g * (tone[0] > .1)); return g
+    k = is_('marks'); INK, PALE = (.018, .018, .018), (.60, .60, .57); LET = [('MAINT', PALE), ('SHOOTER', INK), ('ASST/FLY 1', INK), ('SAFETY', INK), ('LSO', INK), ('LSE', INK), ('C', PALE), ('A', PALE), ('FUEL', PALE), ('TRACTOR', PALE), ('E', PALE), ('37', PALE), ('ORD', INK), ('CRASH/SALVAGE', INK), ('VFA 27/PC', PALE), ('TROUBLE/SHOOTER', INK)]; put_(k, (.5, .5, .5), .82, 1, 'twill', var); grime(k, np.full(len(p), .13), (.30, .27, .24))
+    for i, (t, tone) in enumerate(LET):
+        c_ = ((i % 4) * .230, (i // 4) * .115); q = k & (np.floor(m[:, 0] / .230) == i % 4) & (np.floor(m[:, 1] / .115) == i // 4)
+        if t == 'ORD':  # three inches of black under the word
+            e = q & (m[:, 1] - c_[1] < .040) & (m[:, 1] - c_[1] > .006); col[e] = L(.018, .018, .018); words((c_[0], c_[1] + .042), ['ORD'], tone, q, H=.073, most=.052)
+        else: words(c_, t.split('/'), tone, q, most=.088 if len(t) < 3 else .062)
+    k = is_('tapes'); fr = p[:, 1] < 0; put_(k, (.44, .44, .44), .84, 1, 'twill', var)
+    for q, t, tone, dyed_ in ((k & of('names') & (p[:, 0] > 0), 'U.S. NAVY', (.55, .40, .10), 1), (k & of('names') & (p[:, 0] < 0), 'MILLER', (.55, .40, .10), 1), (k & of('armour') & fr, 'US NAVY', PALE, 0), (k & of('armour') & ~fr, 'US NAVY', PALE, 0), (k & of('cap'), 'NAVY', (.58, .42, .10), 1), (k & of('tape'), 'TERN LINE', (.62, .62, .60), 1)):
+        if not q.any(): print('no field for', t); continue
+        if not dyed_: col[q] = L(.024, .026, .030) * var[q][:, None]; tint[q] = 0
+        elif t in ('NAVY', 'TERN LINE'): col[q] = L(.5, .5, .5) * var[q][:, None]
+        a, b = m[q].min(0), m[q].max(0); g = words(a, [t], tone, q, b[0] - a[0], b[1] - a[1], (b[1] - a[1]) * (.72 if t != 'NAVY' else .80)); hgt[q] += .0004 * g; tint[q] *= 1 - g
+    seam(k & ~of('tape') & ~of('cap'), 1.6, .0003)
+    k = is_('webbing') & (of('kapok') | of('armour') | of('pouches') | of('hardhat') | of('combat')); put_(k, (.022, .022, .023), .80, 0, 'web', var * (1 + .5 * np.clip(cv, -.5, 1))); hgt[k] += (.0002 * np.abs(np.sin(m[:, 1] * np.pi / .0021)))[k]; seam(k, 2.4, .0004); grime(k, .16 + .08 * N1, (.13, .12, .10))
+    k = is_('reflective') & of('tape'); put_(k, (.53, .54, .54), .42, 0, 'none', 1 + .06 * N2 - .20 * np.clip(-cv, 0, 1)); seam(k, 2.4, .0004); grime(k, .16 + .14 * N1 + .12 * N2, (.22, .20, .17))
 rough = np.clip(rough, .06, .98); col = np.clip(col, 0.004, 1)
 pic = lambda v: (lambda a: (a.__setitem__(M, v), a)[1])(np.zeros(M.shape + v.shape[1:], np.float32))
 du = np.roll(Pp, -1, 1) - np.roll(Pp, 1, 1); dv = np.roll(Pp, -1, 0) - np.roll(Pp, 1, 0); hand = np.where((np.cross(du, dv) * Nn).sum(-1) < 0, -1, 1).astype(np.float32); inn = M.copy()
@@ -200,7 +252,12 @@ for a_ in (0, 1):
 hand = np.sign(f.blur(np.where(inn, hand, 0), 1) + 1e-6)
 T = f.slope(Pp, Nn, pic(hgt), M); ts = f.tangent(T, Ln, Lt, hand); ts[~M] = (0, 0, 1); ts[..., 2] = np.maximum(ts[..., 2], .05); ts /= np.linalg.norm(ts, axis=-1, keepdims=True); nm = ts * .5 + .5; nm[..., 2] = pic(kind)
 srgb = lambda c: np.where(c < .0031308, c * 12.92, 1.055 * np.clip(c, 1e-6, 1) ** (1 / 2.4) - .055)
+
+if GROUP == 'work':
+    for q_, w_ in (('collar', is_('overall') & (p[:, 2] > 1.462)), ('chest', is_('overall') & (np.abs(p[:, 2] - 1.35) < .03))): print('look', q_, w_.sum(), 'colour', col[w_].mean(0).round(3), 'tint', tint[w_].mean().round(2), 'ao', ao[w_].mean().round(2), 'curve', cv[w_].mean().round(2), 'objects', np.unique(ob[w_]), 'normal', n[w_].mean(0).round(2))
 f.write(f'{TEX}/{GROUP}-color.png', f.spread(srgb(pic(col)), M, 10)); f.write(f'{TEX}/{GROUP}-normal.png', f.spread(nm, M, 10)); f.write(f'{TEX}/{GROUP}-arm.png', f.spread(np.dstack([AO, pic(rough), pic(tint)]), M, 10))
+if GROUP == 'work':  # breast and back show the first text of the sheet; the others lie beside it
+    o = W_['letters']; a, m_ = uvs(o, 'A'), uvs(o, 'UVMap'); O_ = a[np.argmin(np.abs(m_).sum(1))]; du, dv = a[np.argmin(np.abs(m_ - (.92, 0)).sum(1))] - O_, a[np.argmin(np.abs(m_ - (0, .46)).sum(1))] - O_; o = W_['marks']; w = uvs(o, 'UVMap'); w = np.clip(w, (.0012, .0012), (.2288, .1138)); o.data.uv_layers.new(name='A'); o.data.uv_layers['A'].data.foreach_set('uv', (O_ + w[:, :1] / .92 * du + w[:, 1:] / .46 * dv).ravel()); los = [q for q in los if q is not W_['letters']] + [o]; json.dump(dict(names=[t.replace('/', ' ') for t, _ in LET], across=(du / 4).tolist(), up=(dv / 4).tolist()), open(WORK + '/letters.json', 'w'))
 if GROUP == 'gear':  # the lowered goggles are the same piece in another place
     gd.data.uv_layers.new(name='A'); gd.data.uv_layers['A'].data.foreach_set('uv', uvs(gu, 'A').ravel()); los.append(gd)
 for o in list(bpy.data.objects):

@@ -9,7 +9,8 @@ for o in K:
     for m in list(o.modifiers): o.modifiers.remove(m)
     o.parent = None; o.hide_render = False; o.data.materials.clear(); c = next((v for k, v in C.items() if o.name.startswith(k)), (.45, .45, .45)); o.data.materials.append(clay.mat(o.name, c)); o.data.polygons.foreach_set('material_index', [0] * len(o.data.polygons))
 W = 760; clay.setup((W, W), samples=16, bg=(.25, .27, .3)); P = []
-for i, v in enumerate(A[2:]): x, y, z, r, az, el = map(float, v.split(',')); p = f'{PICS}/pv_{i}.jpg'; clay.shot(p, (x, y, z), r, az, el); P.append(p)
+for i, v in enumerate(A[2:]): x, y, z, r, az, el = map(float, v.split(',')); p = f'{PICS}/{A[0]}_{i}.jpg'; clay.shot(p, (x, y, z), r, az, el); P.append(p)
 import fields as f; I = []
 for p in P: im = bpy.data.images.load(p); a = np.empty(W * W * 4, np.float32); im.pixels.foreach_get(a); I.append(a.reshape(W, W, 4))
 im = bpy.data.images.new('s', W * len(I), W); im.pixels.foreach_set(np.concatenate(I, 1).ravel()); im.filepath_raw = f'{PICS}/{A[0]}.png'; im.file_format = 'PNG'; im.save()
+for p in P: os.remove(p)

@@ -193,7 +193,7 @@ const palm = (s, k1, t1) => { const k = dirOf(`hand_${s}`, `middle_01_${s}`), t 
     } put(name === 'stop' ? 'halt' : name, list, { loop: true, fps });
   }
   { // running, and walking with something heavy in the right hand
-    const n = 20, [, , f] = OLD.run, list = []; for (let i = 0; i < n; i++) { const t = i / n, o = f(t), p = neutral(); p.hips = add(S[B.pelvis].at, o.root); body(p, o); legs(p, o); for (const s of ['l', 'r']) o.hand[s] = free(o.hand[s], s, { in: 32 }); arms(p, o); p.on = [t < 0.34, (t + 0.5) % 1 < 0.34]; list.push(p); } put('run', list, { loop: true, v: (3.1 / n) * FPS });
+    const n = 20, [, , f] = OLD.run, list = []; for (let i = 0; i < n; i++) { const t = i / n, o = f(t), p = neutral(); p.hips = add(S[B.pelvis].at, o.root); body(p, o); legs(p, o); for (const s of ['l', 'r']) { const h = o.hand[s]; o.hand[s] = free({ ...h, out: Math.max(h.out ?? 0, 0.24) }, s, { in: 32 * smooth(-0.35, 0.35, h.swing ?? 0) }); } /* the hand that swings back passes beside the hip */ arms(p, o); p.on = [t < 0.34, (t + 0.5) % 1 < 0.34]; list.push(p); } put('run', list, { loop: true, v: (3.1 / n) * FPS });
     const W = clips.find((c) => c.name === 'walk'), bag = W.q.map((q, i) => { const D = []; for (const [k, b] of S.entries()) D[k] = b.parent < 0 ? ID : qmul(D[b.parent], q[k]); const p = { D, hips: [...W.hips[i]], hands: true, on: [W.on[i] & 1, W.on[i] & 2] }; bend(p, [['spine_01', eul(0, 0, -2)], ['spine_02', eul(0, 0, -2)], ['neck_01', eul(0, 0, 2)]]); hangAgain(p, 'r', { out: 13, fwd: 3 + 3 * Math.cos((i / W.n) * 2 * Math.PI), flex: 9 }); hand(p, 'r', 'hold'); return p; }); put('bag', bag, { loop: true, v: W.v });
   }
 }

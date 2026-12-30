@@ -11,26 +11,26 @@ export const steelAt = (z) => { for (let i = 1; i < STEEL.length; i++) if (z <= 
 const deckhand = { shirt: NAVY, legs: NAVY, collar: true, on: 'cap', hat: NAVY, gloves: null }, atRopes = { ...deckhand, on: 'hard', vest: 0xc8400f, kind: 'kapok', gloves: 0x6e5a38 };
 // who: what they wear, the places they go round (x, z, heading, movement, seconds), and the way to cover while the ship fights. A place without a movement is only passed
 export const FOLK = [
-  { wear: { ...atRopes, hat: 0xe9e9e4 }, round: [[2.75, -61.45, 0, 'wheel', 16], [2.75, -61.4, 0, 'hips', 9], [2.75, -61.45, 0, 'wheel', 12], [3.0, -61.3, -0.7, 'talk', 9]], cover: [[4.7, -60.6], [5.0, -57], [5.6, -55.0], [5.6, -53.7], [6.3, -52.9], [7.0, -47.5], [8.4, -36], [8.6, -30.4]] },
-  { wear: { ...atRopes, hat: 0x1d4c9c }, round: [[2.65, -65.9, -PI / 2, 'hips', 10], [2.65, -65.6, -PI / 2, 'fix', 17], [2.65, -65.9, -PI / 2, 'point', 7], [2.9, -65.7, PI, 'talk', 8]], cover: [[2.95, -64], [4.0, -62.6], [4.9, -60.4], [5.0, -57], [5.6, -55.0], [5.6, -53.7], [6.3, -52.9], [7.0, -47.5], [8.4, -36], [8.6, -31.8]] },
-  { wear: { ...deckhand, on: 'hard', hat: 0x1d4c9c, gloves: 0x6e5a38 }, round: [[7.2, 14.75, 0, 'reach', 14], [7.2, 14.8, 0, 'fix', 16], [6.7, 15.2, 0.5, 'hips', 9]], cover: [[6.6, 15.6]] },
-  { wear: deckhand, round: [[-6.84, 1.2, PI / 2, 'paint', 26], [-6.84, 2.3, PI / 2, 'paint', 24], [-7.4, 1.8, PI / 2, 'hips', 7]], cover: [[-6.5, 1.6]] },
-  { wear: { ...deckhand, vest: 0x20304c, on: 'helmet', hat: 0x39404a }, round: [[8.02, -23.2, PI / 2, 'binos', 34], [8.0, -23.1, PI / 2 + 0.4, 'idle', 8]], stays: true },
-  { wear: { ...deckhand, vest: 0x20304c, on: 'helmet', hat: 0x39404a }, round: [[-8.0, -23.1, -PI / 2 - 0.3, 'idle', 9], [-8.02, -23.2, -PI / 2, 'binos', 38]], stays: true },
-  { wear: { shirt: 0xe0ac12, legs: NAVY, vest: 0xd9a514, hat: 0xe0ac12 }, round: [[-5.2, 57.3, PI, 'ease', 21], [-5.2, 57.3, PI, 'hips', 13], [-5.0, 57.2, PI / 2, 'talk', 11]], pad: true, cover: [[-7.1, 57]] },
-  { wear: { shirt: 0x1d4c9c, legs: NAVY, vest: 0x24477f, hat: 0x2a5aa8, gloves: 0x6e5a38 }, holds: 'chocks', round: [[5.4, 57.3, PI, 'idle', 15], [5.4, 57.3, PI, 'squat', 14], [3.4, 57.4, -PI / 2, 'idle', 9]], cover: [[7.1, 57]] },
-  { wear: deckhand, holds: 'toolbag', carries: true, round: [[-6.7, 16.2, 0, 'squat', 13], [-6.4, 25], [-6.4, 34.2], [-7.6, 35.5], [-8.85, 37], [-8.85, 48.6, -PI / 2, 'ease', 11], [-8.85, 37], [-7.6, 35.5], [-6.4, 34.2], [-6.4, 25]], cover: [[-6.5, 25]] },
-  { wear: deckhand, round: [[3.2, 71, -1.2, 'sweep', 15], [1.6, 71.6, -1.4, 'sweep', 14], [0, 71.4, -1.7, 'sweep', 15], [1.6, 70.4, 1.4, 'idle', 6], [3, 70.4, 0.6, 'hips', 8]], sweeps: true, cover: [[4.5, 57.2]] },
+  { wear: { job: 'anchor', ...atRopes, hat: 0xe9e9e4 }, round: [[2.75, -61.45, 0, 'wheel', 16], [2.75, -61.4, 0, 'hips', 9], [2.75, -61.45, 0, 'wheel', 12], [3.0, -61.3, -0.7, 'talk', 9]], cover: [[4.7, -60.6], [5.0, -57], [5.6, -55.0], [5.6, -53.7], [6.3, -52.9], [7.0, -47.5], [8.4, -36], [8.6, -30.4]] },
+  { wear: { job: 'anchor chief', ...atRopes, hat: 0x1d4c9c }, round: [[2.65, -65.9, -PI / 2, 'hips', 10], [2.65, -65.6, -PI / 2, 'fix', 17], [2.65, -65.9, -PI / 2, 'point', 7], [2.9, -65.7, PI, 'talk', 8]], cover: [[2.95, -64], [4.0, -62.6], [4.9, -60.4], [5.0, -57], [5.6, -55.0], [5.6, -53.7], [6.3, -52.9], [7.0, -47.5], [8.4, -36], [8.6, -31.8]] },
+  { wear: { job: 'boat', ...deckhand, on: 'hard', hat: 0x1d4c9c, gloves: 0x6e5a38 }, round: [[7.2, 14.75, 0, 'reach', 14], [7.2, 14.8, 0, 'fix', 16], [6.7, 15.2, 0.5, 'hips', 9]], cover: [[6.6, 15.6]] },
+  { wear: { ...deckhand, job: 'painter' }, round: [[-6.84, 1.2, PI / 2, 'paint', 26], [-6.84, 2.3, PI / 2, 'paint', 24], [-7.4, 1.8, PI / 2, 'hips', 7]], cover: [[-6.5, 1.6]] },
+  { wear: { job: 'lookout', ...deckhand, vest: 0x20304c, on: 'helmet', hat: 0x39404a }, round: [[8.02, -23.2, PI / 2, 'binos', 34], [8.0, -23.1, PI / 2 + 0.4, 'idle', 8]], stays: true },
+  { wear: { job: 'lookout', ...deckhand, vest: 0x20304c, on: 'helmet', hat: 0x39404a }, round: [[-8.0, -23.1, -PI / 2 - 0.3, 'idle', 9], [-8.02, -23.2, -PI / 2, 'binos', 38]], stays: true },
+  { wear: { job: 'landing signals', shirt: 0xe0ac12, legs: NAVY, vest: 0xd9a514, hat: 0xe0ac12 }, round: [[-5.2, 57.3, PI, 'ease', 21], [-5.2, 57.3, PI, 'hips', 13], [-5.0, 57.2, PI / 2, 'talk', 11]], pad: true, cover: [[-7.1, 57]] },
+  { wear: { job: 'deck handler', shirt: 0x1d4c9c, legs: NAVY, vest: 0x24477f, hat: 0x2a5aa8, gloves: 0x6e5a38 }, holds: 'chocks', round: [[5.4, 57.3, PI, 'idle', 15], [5.4, 57.3, PI, 'squat', 14], [3.4, 57.4, -PI / 2, 'idle', 9]], cover: [[7.1, 57]] },
+  { wear: { ...deckhand, job: 'messenger' }, holds: 'toolbag', carries: true, round: [[-6.7, 16.2, 0, 'squat', 13], [-6.4, 25], [-6.4, 34.2], [-7.6, 35.5], [-8.85, 37], [-8.85, 48.6, -PI / 2, 'ease', 11], [-8.85, 37], [-7.6, 35.5], [-6.4, 34.2], [-6.4, 25]], cover: [[-6.5, 25]] },
+  { wear: { ...deckhand, job: 'sweeper' }, round: [[3.2, 71, -1.2, 'sweep', 15], [1.6, 71.6, -1.4, 'sweep', 14], [0, 71.4, -1.7, 'sweep', 15], [1.6, 70.4, 1.4, 'idle', 6], [3, 70.4, 0.6, 'hips', 8]], sweeps: true, cover: [[4.5, 57.2]] },
 ];
 // On the container ship, in overalls: at the windlass, talking at the bow, at the paint, sweeping the stern, on the way along the house, and a mate on lookout beside the bridge. `up`: how high somebody stands who is not on the main deck
 const overall = { shirt: 0xc8480f, legs: 0xb8420e, on: 'hard', hat: 0xe9e9e4, gloves: 0x6e5a38 };
 export const CARGOFOLK = [
-  { wear: overall, round: [[-2.45, -83.2, 0, 'wheel', 15], [-2.45, -83.1, 0, 'hips', 9], [-1.6, -83.0, 0.8, 'talk', 8]], cover: [[-1.6, -83.0]] },
-  { wear: { ...overall, hat: 0x1d4c9c }, round: [[0.6, -86.8, -PI / 2, 'point', 7], [0.6, -86.8, -PI / 2, 'talk', 11], [0.8, -88.6, 0.3, 'fix', 14], [0.6, -86.8, PI, 'idle', 8]], cover: [[0.4, -83.2]] },
-  { wear: overall, round: [[-13.12, 52.6, PI / 2, 'paint', 26], [-13.12, 53.8, PI / 2, 'paint', 24], [-13.2, 53.2, -PI / 2, 'hips', 7]], cover: [[-13.1, 56.8]] },
-  { wear: { ...overall, hat: 0xd9b01c }, holds: 'toolbag', carries: true, round: [[13.1, 50.2, 0, 'ease', 12], [13.1, 60.6, PI, 'hips', 9]], cover: [[13.1, 57.2]] },
-  { wear: { ...overall, hat: 0xd9b01c }, round: [[-1.9, 90.9, 1.2, 'sweep', 15], [0, 91.0, 1.4, 'sweep', 14], [1.8, 90.8, 1.7, 'sweep', 15], [0.4, 90.7, PI, 'idle', 7]], cover: [[0, 90.6]] },
-  { wear: { shirt: 0xd6d6d0, legs: NAVY, on: 'cap', hat: 0xd6d6d0, gloves: null }, round: [[11.1, 60.7, PI / 2, 'binos', 30], [11.0, 60.6, PI / 2 + 0.5, 'idle', 9]], stays: true, up: 30.41 },
+  { wear: { ...overall, job: 'seaman' }, round: [[-2.45, -83.2, 0, 'wheel', 15], [-2.45, -83.1, 0, 'hips', 9], [-1.6, -83.0, 0.8, 'talk', 8]], cover: [[-1.6, -83.0]] },
+  { wear: { job: 'bosun', ...overall, hat: 0x1d4c9c }, round: [[0.6, -86.8, -PI / 2, 'point', 7], [0.6, -86.8, -PI / 2, 'talk', 11], [0.8, -88.6, 0.3, 'fix', 14], [0.6, -86.8, PI, 'idle', 8]], cover: [[0.4, -83.2]] },
+  { wear: { ...overall, job: 'ship painter' }, round: [[-13.12, 52.6, PI / 2, 'paint', 26], [-13.12, 53.8, PI / 2, 'paint', 24], [-13.2, 53.2, -PI / 2, 'hips', 7]], cover: [[-13.1, 56.8]] },
+  { wear: { job: 'fitter', ...overall, hat: 0xd9b01c }, holds: 'toolbag', carries: true, round: [[13.1, 50.2, 0, 'ease', 12], [13.1, 60.6, PI, 'hips', 9]], cover: [[13.1, 57.2]] },
+  { wear: { job: 'ordinary seaman', ...overall, hat: 0xd9b01c }, round: [[-1.9, 90.9, 1.2, 'sweep', 15], [0, 91.0, 1.4, 'sweep', 14], [1.8, 90.8, 1.7, 'sweep', 15], [0.4, 90.7, PI, 'idle', 7]], cover: [[0, 90.6]] },
+  { wear: { job: 'mate', shirt: 0xd6d6d0, legs: NAVY, on: 'cap', hat: 0xd6d6d0, gloves: null }, round: [[11.1, 60.7, PI / 2, 'binos', 30], [11.0, 60.6, PI / 2 + 0.5, 'idle', 9]], stays: true, up: 30.41 },
 ];
 const PLANS = { navy: { folk: FOLK, deck: steelAt }, cargo: { folk: CARGOFOLK, deck: FORM.deck } };
 export function newFolk(random = Math.random, folk = FOLK) {
