@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { throughWater } from './seabed.js';
 import { BEND_HEAD, footSpot } from './peoplefigure.js';
-import { crewBook, places, clear, bookData, BOOKWIDE } from './crewbook.js';
+import { crewBook, places, clear, bookData, BOOKWIDE, letGo } from './crewbook.js';
 import { rigFrom } from './crewrig.js';
 import farShape from '../assets/people/crewman.glb?url';
 import nearShape from '../assets/people/crewman-near.glb?url';
@@ -119,7 +119,7 @@ export function createCrewmen(count, wears = []) {
   // Under each foot, and under a knee that rests on the deck, the light is less: without it they seem to float
   const { spot, dark } = footSpot(); let spots = new THREE.InstancedMesh(spot, dark, count * 4); spots.name = 'crewman shade'; spots.frustumCulled = false; spots.renderOrder = 0.5; spots.count = 0; g.add(spots); const at4 = (p, x, z, turned, wide, long) => { const c = Math.cos(p.h), s = Math.sin(p.h), k = p.size ?? 1; m4.compose(v3.set(p.x + (x * c - z * s) * k, p.y + 0.006, p.z + (x * s + z * c) * k), q4.setFromAxisAngle(UP, -p.h + turned), one.set(wide * k, 1, long * k)); spots.setMatrixAt(spots.count++, m4); };
   const shade = (p) => { const { P, rig: { B } } = p.body; for (const s of ['l', 'r']) { const f = B[`foot_${s}`] * 3, b = B[`ball_${s}`] * 3, n = B[`calf_${s}`] * 3, up = Math.max(0, Math.min(P[f + 1] - 0.115, P[b + 1] - 0.045)), k = 1 - Math.min(1, up / 0.10); if (k > 0.02) { const dx = P[b] - P[f], dz = P[b + 2] - P[f + 2]; at4(p, P[f] + dx * 0.55, P[f + 2] + dz * 0.55, Math.atan2(-dx, -dz), 0.21 * (0.6 + 0.4 * k) * k, 0.44 * k); } const low = 1 - Math.min(1, Math.max(0, P[n + 1] - 0.10) / 0.10); if (low > 0.02) at4(p, P[n], P[n + 2], 0, 0.26 * low, 0.26 * low); } };
-  const drop = () => { for (const m of men.splice(0)) { m.removeFromParent(); m.dispose(); const e = m.geometry; e.index = null; for (const k of Object.keys(e.attributes)) if (k !== 'iWho') e.deleteAttribute(k); e.dispose(); } spots.removeFromParent(); spots.dispose(); }; // the shapes themselves belong to everybody and stay
+  const drop = () => { for (const m of men.splice(0)) { m.removeFromParent(); m.dispose(); letGo(m.geometry); } spots.removeFromParent(); spots.dispose(); }; // the shapes themselves belong to everybody and stay
   const fit = (n) => { drop(); kit.lines.room(n - count); count = n; [0, 1, 2, 3].forEach(add); spots = new THREE.InstancedMesh(spot, dark, count * 4); Object.assign(spots, { name: 'crewman shade', frustumCulled: false, renderOrder: 0.5, count: 0 }); g.add(spots); }; // more of them than was said
   const line = (p) => { let row = rows.get(p); if (row === undefined) { row = kit.lines.take(); if (row < 0) return -1; rows.set(p, row); p.shown = -1; p.worn = null; } return row; };
   g.userData.show = (list, dt, camera) => {

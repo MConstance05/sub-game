@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { throughWater } from './seabed.js';
 import { lampDark } from './lamps.js';
 import { BONES, animate, matrices, moves, sample, PROP, STRIDE } from './crewmoves.js';
-import { BOOKWIDE as WIDE, ROWS, bookData, clear, crewBook, places } from './crewbook.js';
+import { BOOKWIDE as WIDE, ROWS, bookData, clear, crewBook, places, letGo } from './crewbook.js';
 import shapeFile from '../assets/crew.bin?url';
 import colorFile from '../assets/crew-color.webp?url';
 import foldFile from '../assets/crew-folds.webp?url';
@@ -89,7 +89,7 @@ export function createPeople(count) {
     }
     for (const m of men) { m.visible = m.count > 0; m.userData.w.needsUpdate = m.instanceMatrix.needsUpdate = true; } spots.visible = spots.count > 0; spots.instanceMatrix.needsUpdate = true; book.needsUpdate = true; clear(rows, list, own.give);
   };
-  g.userData.dispose = () => { for (const r of rows.values()) own.give(r); rows.clear(); own.room(-count); for (const m of men) { m.dispose(); const e = m.geometry; e.index = null; for (const k of Object.keys(e.attributes)) if (k !== 'iWho') e.deleteAttribute(k); e.dispose(); } spots.dispose(); }; // the shapes themselves belong to everybody and stay
+  g.userData.dispose = () => { for (const r of rows.values()) own.give(r); rows.clear(); own.room(-count); for (const m of men) { m.dispose(); letGo(m.geometry); } spots.dispose(); }; // the shapes themselves belong to everybody and stay
   return g;
 }
 // One in each size, for the warm-up: nothing to see, but the graphics card gets to know them
@@ -106,5 +106,5 @@ export function createHeld(count) {
     const row = (rows[k] ??= own.take()), data = bookData(); if (row < 0) return; sample(moves()[act], t, was); matrices(who, data, row * WIDE * 4); for (const n in bones) { const e = bones[n].elements, at = (row * WIDE + BONES.indexOf(n) * 3) * 4; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) data[at + r * 4 + c] = e[c * 4 + r]; } const at = (row * WIDE + N * 3) * 4; data.fill(1, at, at + 32); data[at + 24] = data[at + 25] = data[at + 26] = 1; m.setMatrixAt(k, place); w.setXY(k, row, parts);
   };
   m.userData.done = (k) => { m.count = k; m.visible = k > 0; if (k) { w.needsUpdate = m.instanceMatrix.needsUpdate = book.needsUpdate = true; } while (rows.length > k) { const r = rows.pop(); if (r >= 0) own.give(r); } };
-  m.userData.dispose = () => { m.userData.done(0); own.room(-count); m.dispose(); geo.index = null; for (const k of Object.keys(geo.attributes)) if (k !== 'iWho') geo.deleteAttribute(k); geo.dispose(); }; return m;
+  m.userData.dispose = () => { m.userData.done(0); own.room(-count); m.dispose(); letGo(geo); }; return m;
 }

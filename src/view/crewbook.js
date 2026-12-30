@@ -18,3 +18,5 @@ export function places(lines, made = 0) {
 }
 // Whoever is not on the list any more gives their place back
 export function clear(rows, list, give) { if (rows.size <= list.length) return; const here = new Set(list); for (const [p, row] of rows) if (!here.has(p)) { rows.delete(p); give(row); } }
+// Gives back what one crew's geometry holds, but not the shapes, which it shares with all other crews. It stays whole, so whoever still looks at it finds it as it was
+export function letGo(geo) { const index = geo.index, all = { ...geo.attributes }; geo.index = null; for (const k in all) if (k !== 'iWho') geo.deleteAttribute(k); geo.dispose(); geo.index = index; for (const k in all) geo.setAttribute(k, all[k]); }
