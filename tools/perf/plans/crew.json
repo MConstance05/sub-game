@@ -1,0 +1,8 @@
+[
+  {"name": "people", "minutes": 22, "args": ["render", "--of", "$CREW", "--only", "crew-0,crew-1,crew-8,crew-40,crew-40-walk,crew-40-far,crew-1-close,crew-8-ride,crewman-1,crewman-1-close,crewman-8,crewman-40,crewman-40-walk,crewman-40-far,crewman-8-ride,deck-crewman-0,deck-crewman-8,deck-crewman-40", "--size", "3440x1440"]},
+  {"name": "people-80", "minutes": 5, "args": ["render", "--of", "$CREW80", "--only", "crew-80,crewman-80", "--size", "3440x1440"]},
+  {"name": "crew-branch", "minutes": 8, "args": ["render", "--of", "$CREW", "--with", ".", "--only", "typical,carrier-deck,crew-40", "--size", "3440x1440"]},
+  {"name": "load-without", "minutes": 5, "args": ["startup", "--of", "$CREW", "--address", "none", "--size", "3440x1440"]},
+  {"name": "load-with", "minutes": 6, "args": ["startup", "--of", "$CREW", "--address", "crewman", "--size", "3440x1440"]},
+  {"name": "game", "minutes": 45, "args": ["render", "--size", "3440x1440"]}
+]

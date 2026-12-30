@@ -18,6 +18,8 @@
 const S = (id, group, kind, title, o) => ({ id, group, kind, title, when: [], ...o });
 const NIGHT = 220, SUNSET = 50, SUNRISE = 610;
 
+const RIDE = { from: [0, 41.7, 2], fromEnd: [0, 42.5, 70], to: [0, 41, -3] }; // through all levels of detail
+const CLOSE = { from: [0, 41.6, 1.7], to: [0, 41.3, 0] };
 const people = (n, kind, how, title, o = {}, view = {}, word = '') => S(`${kind}-${n}${word && `-${word}`}`, 'people', how, title, { still: { depth: 4 }, people: { kind, n, ...o }, camera: { from: [0, 41.7, 4], to: [0, 41, -8], ...view }, to: 8, dev: true, ...(kind !== 'crew' && { optional: true }), when: ['people'] });
 
 export const SCENARIOS = [
@@ -77,10 +79,15 @@ export const SCENARIOS = [
   S('night-below', 'light', 'usual', 'Under water at night', { still: { depth: 30 }, view: { spin: 0.1 }, clock: NIGHT, when: ['light', 'water'] }),
 
   // People by themselves: how the cost grows with their number. They need a build for developers, which is made when they are asked for
+  people(0, 'crew', 'usual', 'The same place without anybody'),
   ...[1, 8, 20, 40, 80].map((n) => people(n, 'crew', n > 40 ? 'stress' : 'usual', `${n} of the crew, close by`)),
+  people(40, 'crew', 'heavy', '40 of the crew, all walking', { act: 'walk' }, {}, 'walk'), people(1, 'crew', 'usual', 'One of the crew, face to face', { wide: 1 }, CLOSE, 'close'), { ...people(8, 'crew', 'usual', '8 of the crew, from 2 to 70 metres', {}, RIDE, 'ride'), from: 1, to: 11 },
   people(40, 'crew', 'heavy', '40 of the crew, all running', { act: 'run' }, {}, 'run'), people(40, 'crew', 'usual', '40 of the crew, 60 metres away', {}, { from: [0, 44, 60], to: [0, 41, -5] }, 'far'), people(40, 'crew', 'usual', '40 of the crew behind the camera', {}, { from: [0, 41.7, 4], to: [0, 41, 30] }, 'behind'),
   ...[1, 8, 20, 40, 80].map((n) => people(n, 'crewman', n > 40 ? 'stress' : 'heavy', `${n} of the detailed crew, close by`)),
+  people(1, 'crewman', 'usual', 'One of the detailed crew, face to face', { wide: 1 }, CLOSE, 'close'), { ...people(8, 'crewman', 'usual', '8 of the detailed crew, from 2 to 70 metres', {}, RIDE, 'ride'), from: 1, to: 11 },
   people(40, 'crewman', 'heavy', '40 of the detailed crew, all walking', { act: 'walk' }, {}, 'walk'), people(40, 'crewman', 'usual', '40 of the detailed crew, 60 metres away', {}, { from: [0, 44, 60], to: [0, 41, -5] }, 'far'), people(40, 'crewman', 'usual', '40 of the detailed crew behind the camera', {}, { from: [0, 41.7, 4], to: [0, 41, 30] }, 'behind'),
+  // On the deck of a real carrier, beside today's crew: what they add to a match as it is
+  ...[0, 8, 40].map((n) => S(`deck-crewman-${n}`, 'people', n ? 'heavy' : 'usual', n ? `${n} of the detailed crew on the flight deck, beside today's crew` : "The same view of the flight deck with today's crew only", { fight: 'carrier3', from: 13, to: 23, camera: { from: [8, 21, 44], fromEnd: [10, 21, 38], to: [11, 20.2, 22] }, crewtest: n, dev: true, optional: true, when: ['people', 'crew'] })),
 ];
 export const GROUPS = [...new Set(SCENARIOS.map((s) => s.group))], WORK = ['model', 'ship', 'people', 'crew', 'animal', 'effect', 'light', 'water', 'map', 'gameplay', 'menu'];
 // Which ones: ids, groups or kinds of work, with commas between
