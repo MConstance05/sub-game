@@ -15,7 +15,7 @@ function build() {
   const box = new THREE.BoxGeometry(1, 1, 1), tube = (r, l, r2 = r, n = 18) => new THREE.CylinderGeometry(r2, r, l, n).rotateX(-Math.PI / 2);
   const metal = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.52, metalness: 0.25, side: THREE.DoubleSide }));
 
-  const blur = new THREE.MeshBasicMaterial({ color: 0x20262a, vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  const blur = new THREE.MeshBasicMaterial({ color: 0x20262a, vertexColors: true, transparent: true, side: THREE.DoubleSide, forceSinglePass: true /* flat: only one side is ever seen */, depthWrite: false });
   // Turning blades: thickest halfway out, and gone at the tips, so that there is no edge
   const sweep = (from, to, n, most) => { const g = new THREE.RingGeometry(from, to, n, 6).rotateX(-Math.PI / 2), P = g.attributes.position, c = []; for (let i = 0; i < P.count; i++) { const k = (Math.hypot(P.getX(i), P.getZ(i)) - from) / (to - from); c.push(1, 1, 1, most * Math.sin(Math.PI * Math.min(1, Math.max(0, k)) ** 0.8)); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 4)); return g; };
   kit = { metal, blur, disc: sweep(0.6, 8.3, 56, 0.17), disk: sweep(0.1, 1.7, 28, 0.2), cable: new THREE.CylinderGeometry(0.045, 0.045, 1, 6).translate(0, -0.5, 0), wire: throughWater(new THREE.MeshStandardMaterial({ color: 0x0d0f10, roughness: 0.8 })) };
