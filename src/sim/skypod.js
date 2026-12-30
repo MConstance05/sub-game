@@ -2,6 +2,7 @@
 // long as the boat is on the surface, looks round, turns to whatever of its kind comes in, and fires by itself, at several targets one after the other.
 import { SKYPOD, PODS, ROCKETS, ANTI, HYPER, JET, clamp, wrapAngle, bearingTo } from './constants.js';
 import { AIRAT, CELLAT, MOUNTS } from './ports.js';
+import { room } from './losses.js';
 import { packed } from './stock.js';
 import { seesAir } from './air.js';
 import { hurt } from './jet.js';
@@ -20,7 +21,7 @@ export const podLeft = (s, k) => (k ? s.podLeft[k] : s.salvos);
 export const canPod = (g, s, k) => s.podLoad === k && g.allowed(PODS[k]) && podLeft(s, k) > 0;
 // Every tick: in practice an empty load comes back
 export function loadPod(g, s, dt) {
-  for (let k = 1; k < PODS.length; k++) if (s.podBack[k] > 0 && (s.podBack[k] -= dt) <= 0) { s.podLeft[k] = g.full(PODS[k]); s.used[PODS[k]] = 0; }
+  for (let k = 1; k < PODS.length; k++) if (s.podBack[k] > 0 && (s.podBack[k] -= dt) <= 0) { s.podLeft[k] = room(s, 'r', g.full(PODS[k])); s.used[PODS[k]] = 0; }
 }
 export const cellOf = (s, k) => s.used[PODS[k]] % CELLS[PODS[k]]; // the next cell to fire
 function spend(g, s, p) { const k = p.kind; s.podLeft[k]--; s.used[PODS[k]]++; p.n = s.podLeft[k] > 0 ? cellOf(s, k) : CELLS[PODS[k]]; /* empty, it stays so until it is folded away */ if (g.practice && s.podLeft[k] <= 0) s.podBack[k] = SKYPOD.restock; }

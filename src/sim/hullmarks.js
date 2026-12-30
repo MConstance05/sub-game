@@ -1,7 +1,9 @@
 // Where weapons have marked a submarine's hull: holes, and dents where the blast was too weak or too far off to break it open
 import { DENT, SUB, clamp } from './constants.js';
+import { lose, placesUnder } from './losses.js';
 
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
+const HOLES = 6; // MAX_SCARS in hull.js
 const NUKES = ['icbm', 'jetnuke', 'deep', 'nuketorp'];
 // The place on the hull that faces a blast: distance along it (bow negative), angle from the top (growing to starboard)
 export function facing(s, at) {
@@ -13,7 +15,10 @@ const apart = ([z, a], [y, b]) => Math.hypot(z - y, SUB.radius * Math.atan2(Math
 
 export function hole(g, s, at, cause) {
   const [z, b] = facing(s, at), a = offSail(g, b, 0.75, 0.35), size = (NUKES.includes(cause) ? 6 : cause === 'missile' ? 5.4 : 4.6) + g.random() * 0.9;
-  s.scars.push([r1(z), r2(a), r1(size)]); if (s.scars.length > 6) s.scars.shift(); s.dents = s.dents.filter((d) => apart(d, [z, a]) > size * 0.45); return z;
+  // Weapon places inside it are gone for good. There can be six holes: the oldest that shows no lost place makes room, and if all of them do the seventh blast only leaves a dent
+  const mark = [r1(z), r2(a), r1(size)], full = s.scars.length >= HOLES, old = full ? s.scars.findIndex((q) => !placesUnder(q).length) : -1;
+  if (full && old < 0) return dent(g, s, at, 1);
+  if (full) s.scars.splice(old, 1); s.scars.push(mark); lose(g, s, placesUnder(mark)); s.dents = s.dents.filter((d) => apart(d, [z, a]) > size * 0.45); return z;
 }
 // much: 0 to 1, how hard it was pressed in. Struck in the same place again, a dent gets deeper and wider instead of there being two
 export function dent(g, s, at, much, wide = 0) {
