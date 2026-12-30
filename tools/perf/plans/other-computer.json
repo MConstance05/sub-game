@@ -1,0 +1,10 @@
+[
+  {"name": "high-1080", "minutes": 12, "args": ["render", "--only", "typical,ships-near,carrier,fleet,most,strike", "--size", "1920x1080"]},
+  {"name": "medium-1080", "minutes": 8, "args": ["render", "--only", "typical,carrier,fleet,most", "--size", "1920x1080", "--quality", "medium"]},
+  {"name": "low-1080", "minutes": 8, "args": ["render", "--only", "typical,carrier,fleet,most", "--size", "1920x1080", "--quality", "low"]},
+  {"name": "high-1440", "minutes": 10, "args": ["render", "--only", "typical,carrier,fleet,most", "--size", "2560x1440"]},
+  {"name": "where-the-processor-goes", "minutes": 6, "tool": "tools/assess/whatif.mjs", "args": ["--split", "--only", "typical,carrier,fleet,most", "--size", "1920x1080"]},
+  {"name": "loading", "minutes": 10, "args": ["startup", "--size", "1920x1080"]},
+  {"name": "slow-frames", "minutes": 6, "tool": "tools/assess/slow.mjs", "args": ["--only", "most", "--runs", "2", "--size", "1920x1080", "--over", "33"]},
+  {"name": "warm-high-1080", "minutes": 6, "args": ["render", "--only", "typical,most", "--size", "1920x1080"]}
+]

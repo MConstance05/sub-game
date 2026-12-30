@@ -1,0 +1,15 @@
+// Makes a folder with the game and its speed test for another Windows computer: node tools/perf/portable.mjs [folder, default .perf/speed-test]
+// Nothing has to be installed there. It brings Node and the finished game along, and uses the Chrome or Edge that is there. Copy the folder, double-click start.cmd, bring back "results".
+import fs from 'node:fs';
+import path from 'node:path';
+import { buildOf, versionOf } from './lib/build.mjs';
+import { ROOT, version } from './lib/env.mjs';
+
+const to = path.resolve(process.argv[2] ?? path.join(ROOT, '.perf/speed-test')); if (process.platform !== 'win32') throw new Error('Make it on Windows: it takes the Node of this computer along');
+if (fs.existsSync(to) && fs.readdirSync(to).length && !fs.existsSync(path.join(to, 'ready/version.json'))) throw new Error(`${to} holds something else`); if (fs.existsSync(path.join(to, 'results'))) throw new Error(`There are results in ${to}. Take them away first`);
+fs.rmSync(to, { recursive: true, force: true }); fs.mkdirSync(path.join(to, 'ready'), { recursive: true });
+fs.cpSync(buildOf(versionOf()), path.join(to, 'ready/public'), { recursive: true }); fs.writeFileSync(path.join(to, 'ready/version.json'), JSON.stringify(version(ROOT)));
+for (const d of ['src', 'tools/perf', 'tools/assess']) fs.cpSync(path.join(ROOT, d), path.join(to, d), { recursive: true, filter: (f) => !/\.(glb|webp|png|jpg|woff2?|mp3|ogg|wav)$/i.test(f) }); fs.copyFileSync(path.join(ROOT, 'package.json'), path.join(to, 'package.json')); fs.copyFileSync(path.join(ROOT, 'package-lock.json'), path.join(to, 'package-lock.json')); fs.copyFileSync(process.execPath, path.join(to, 'node.exe'));
+fs.writeFileSync(path.join(to, 'start.cmd'), ['@echo off', 'cd /d "%~dp0"', 'echo Speed test of Sub Game. It takes about 45 minutes. Please leave the computer alone until it says that it is finished.', 'echo Plugged in? Highest power mode? Everything else closed? Then', 'pause', 'node.exe tools\\perf\\sequence.mjs tools\\perf\\plans\\other-computer.json 70', 'node.exe tools\\perf\\portable-end.mjs', 'pause', ''].join('\r\n'));
+fs.writeFileSync(path.join(to, 'READ ME.txt'), ['Speed test of Sub Game', '', '1. Copy this whole folder to the computer (USB stick or network). Copy it to its own disk, don\'t run it from the stick.', '2. Plug the computer in. Windows settings, System, Power: best performance. Close everything else, also other browser windows.', '3. Double-click start.cmd and press a key. If Windows warns about an unknown file: More info, Run anyway.', '4. Leave the computer alone for about 45 minutes. No window of the game appears: it is drawn out of sight. The mouse stays free.', '5. When it says FINISHED, copy the folder "results" back.', '', 'It needs Chrome or Edge, and nothing else. It installs nothing, and sends nothing anywhere. To remove it, delete the folder.', ''].join('\r\n'));
+let bytes = 0; const walk = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else bytes += fs.statSync(p).size; } }; walk(to); console.log(`${to}\n${Math.round(bytes / 1048576)} MB`);
