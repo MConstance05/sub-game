@@ -15,9 +15,9 @@ test('the crewman file is whole: bones, places to hang things on, levels of deta
   assert.equal(hang.length, 14); assert.ok(hang.every((h) => h.bone >= 0 && h.at.every(Number.isFinite)));
   for (const n of ['idle', 'look', 'walk', 'start', 'stop', 'turn_left', 'turn_right', 'thumbs_up', 'kneel', 'work', 'rise']) assert.ok(rig.clips[n], `no movement ${n}`);
   const count = {}; for (const m of [...meshes(far), ...meshes(near)]) { let o = m; while (!/lod\d/.test(o.name)) o = o.parent; const l = o.name.match(/lod(\d)/)[1]; count[l] = (count[l] ?? 0) + m.geometry.index.count / 3; }
-  assert.ok(count[0] < 365000 && count[1] < 113000 && count[2] < 34000 && count[3] < 12000, JSON.stringify(count)); assert.ok(count[0] > count[1] && count[1] > count[2] && count[2] > count[3]);
+  assert.ok(count[0] < 390000 && count[1] < 121000 && count[2] < 37500 && count[3] < 13000, JSON.stringify(count)); assert.ok(count[0] > count[1] && count[1] > count[2] && count[2] > count[3]);
   for (const m of [...meshes(far), ...meshes(near)]) { const { position: p, uv, skinIndex: b, skinWeight: w, _part } = m.geometry.attributes; assert.ok(p && uv && b && w && _part, m.name); for (let i = 0; i < p.count; i += 7) { assert.ok(b.getX(i) < rig.N && Math.abs(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) - 1) < 0.02, `${m.name}: weights`); } }
-  for (const g of ['skin', 'cloth', 'gear', 'work']) for (const k of ['color', 'normal', 'arm']) for (const e of k === 'arm' && g !== 'skin' ? ['-far'] : ['', '-far']) assert.ok(fs.existsSync(new URL(`${g}-${k}${e}.webp`, DIR)), `${g}-${k}${e}`);
+  for (const g of ['skin', 'cloth', 'gear', 'work']) for (const k of ['color', 'normal', 'arm']) for (const e of k === 'arm' ? ['-far'] : ['', '-far']) assert.ok(fs.existsSync(new URL(`${g}-${k}${e}.webp`, DIR)), `${g}-${k}${e}`);
   let size = 0; for (const f of fs.readdirSync(DIR)) size += fs.statSync(new URL(f, DIR)).size; assert.ok(size < 10.8e6, `${size} bytes`);
   const b = createBody(rig).pose(true); assert.ok(bone(b, 'head')[1] > 1.45 && bone(b, 'head')[1] < 1.75, 'not as tall as a person');
 });

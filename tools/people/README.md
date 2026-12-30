@@ -14,8 +14,8 @@ From open source bodies and recorded movement to the files in `src/assets/people
 | `hair` (with `hairline`), `eyes` | hair, brows, lashes, eyes | body, skin |
 | `uniform shirt`, `uniform jersey`, `uniform trousers` | clothes grown from the body and draped | body |
 | `gear`, `headgear` | vest, belt, radio, boots, gloves, tool; helmet, headset, goggles | uniform |
-| `uniform overall`, `uniform slacks`, `uniform white` | overalls, straight trousers, the officer's shirt | body |
-| `workwear` | what the other jobs wear: hard hat, cap, combat helmet, body armour, orange life jacket, reflective bands, chains, pouches, sunglasses, letters | uniform, gear |
+| `uniform overall`, `uniform slacks`, `uniform white`, `uniform silver` | overalls, straight trousers, the officer's shirt, firefighting trousers | body |
+| `workwear` | what the other jobs wear: hard hat, cap, combat helmet, body armour, orange life jacket, reflective bands, chains, pouches, sunglasses, letters, rolled sleeves, the bosun's belt | uniform, gear |
 | `paint cloth`, `paint gear`, `paint work 2048` | one picture for each group; all clothes of the other jobs share the third | uniform, gear, headgear, workwear |
 | `bash all.sh` | export (with `refine`: shape of head, face, neck, laid over everything at once; `mouth`: teeth, gums, tongue), pictures, movements (`moves.mjs`), GLB with four levels (`pack.mjs`) | all of them |
 
@@ -57,11 +57,19 @@ With all 26 outfits at once (same day, a later run, four runs each in turns, one
 
 The two fleet scenes are seen from afar, where the people are small. No stutters in either. First visit until the menu 15.5 to 16.0 s, later visits 9.5 to 9.6 s. A weaker graphics card has not been measured.
 
-**Accepted costs:** beyond the guide for people in draw calls, triangles, memory and size, allowed until 2027-06-30 in `tools/perf/exceptions.json` with the measured times. When they go live, `loaded/memory.textures` (+212 MB), `loaded/memory.total` (1,679 MB, the budget is 1,600) and `carrier-deck/draws.mean` (+81) need an allowance too. Why it is worth it: see there.
+After the refinement of the clothes (same day, two runs each in turns): flight deck 226 and 209, carrier from the air 167 and 161, largest fleet 100 and 100, twice that 62 and 61. First visit 15.3 and 16.0 s, later visits 8.7 and 9.0 s (three starts each).
+
+**Memory on the graphics card** after loading, whole game: 1,438 MB with today's crews, 1,660 MB with these (+222; before the savings +241). Where it goes, once for any number of people: skin 48 MB, cloth 48, equipment 48, clothes of the other jobs 48 (each two pictures of 2048 and one of 1024), hair and eyes 4, shapes and triangle lists 26.
+- Saved so far: equal triangle lists are made once and kept in 16 bits where that is enough; the skin's third picture stays at 1024 (no visible difference at a hand's breadth); large pictures are fetched at once instead of the small ones first when both would be needed.
+- Looked at and left alone: the colour and relief of cloth and equipment at 1024 (they lose clearly more than the skin does, by the numbers about 37 dB against 42; not judged by eye).
+- Goes when today's crews are replaced: about 27 MB of their pictures, once the things they hold (binoculars, crank, roller, bag) have a small picture of their own. They share those of today's crew.
+- For the optimisation phase: compressed pictures (KTX2) would take about a quarter of the memory, for the whole game.
+
+**Accepted costs:** beyond the guide for people in draw calls, triangles, memory and size. Each has an allowance of its own in `tools/perf/exceptions.json`, just above what was counted, with the allowance before, the reason and an end on 2027-06-30. When the crews go live, `loaded/memory.textures` (+196 MB), `loaded/memory.total` (1,660 MB, the budget is 1,600) and `carrier-deck/draws.mean` (+82) need one too.
 
 **Still to do before they replace anybody:** the owner's word; the credit for the recorded movement (CC BY, see CREDITS.md) where players can read it.
 
-**Small things for later:** single lashes and brow hairs from a hand's breadth away; the vest is a little thick at the shoulder; hands on the valve wheel of the destroyer sit below its rim (the same with today's crew); knees slightly bent in some standing jobs.
+**Small things for later:** single lashes and brow hairs from a hand's breadth away; the vest is a little thick at the shoulder; hands on the valve wheel of the destroyer sit below its rim (the same with today's crew); knees slightly bent in some standing jobs; a dark nick of a few millimetres beside the zip at the bottom of the vest; hanging tensioners may touch the thigh when a plane captain kneels.
 
 ## A new person
 Start from this one, not from a new body: a face in `FACES`, build, a line in `OUTFITS` (`src/view/crewwear.js`) with clothing and colours, and movements only where the role needs its own. Skeleton, weights, materials, detail levels, attachment points and tests stay shared.
@@ -71,12 +79,20 @@ Start from this one, not from a new body: a face in `FACES`, build, a line in `O
 
 - Colours and letters of the flight deck follow the Navy's own table for flight decks and photographs of each job. Overalls, shirt, hard hat, cap and helmet for combat are shapes of their own, not colours of the jersey.
 - The letters are one alphabet in the shared picture, set by the shader. New words need nothing painted.
-- **Other bodies later:** clothes are draped on the body and take its weights, so another build needs the `uniform` and `workwear` steps run on it, or a change of shape carried by both; pieces, colours, letters and jobs stay as they are. **Other faces and skins:** they are apart from the clothes already. **Seen from one's own eyes:** sleeves, gloves and bare arms are pieces of their own, so an outfit without head and hat is a list with fewer names.
+- Small differences without a new shape: gloves have a colour of their own, `soil` puts grease (above 0) or paint (below 0) on overalls, `restOf` decides who wears goggles up: only those who work beside aircraft that stand still.
+- **Other bodies later** (the whole plan: `docs/character-diversity.md`): clothes are draped on the body and take its weights, so another build needs the `uniform` and `workwear` steps run on it, or a change of shape carried by both; pieces, colours, letters and jobs stay as they are. **Other faces and skins:** they are apart from the clothes already. **Seen from one's own eyes:** sleeves, gloves and bare arms are pieces of their own, so an outfit without head and hat is a list with fewer names.
 
 ## A new piece of clothing or equipment
 Build it in `gear.py` or `headgear.py` from the parts in `solid.py`, give it a paint of `PAINT_ORDER`, hang it on a bone or let it take the weights of the cloth under it, add it to `SETS` in `paint.py` and to the parts in `export.py`, then to `WEAR` and `DRESSED`.
 
 ## Mistakes already made
+- Dirt painted on dyed cloth: a stain that takes the dye away shows bare grey cloth through it, which looked like worn grey patches on dark elbows. Dirt darkens the dye, it never replaces it.
+- A sharp corner at the bent elbow comes from weights that change within a finger's breadth: even them out along the arm (`ease`), then round the tip (`blunt`).
+- Cloth under a vest comes through when the arms go up, because the two don't bend alike. Well inside the vest it is pressed in deep, near the edges only a little, and the collar not at all.
+- Hard things (radio, tensioners, buckles) get one weight for the whole piece (`stiff`), or they bend like rubber.
+- Crumpled silver: a bright metal with fine wrinkles looks like glass or ice. Dull metal, few large dents, wrinkles faint.
+- Reflective bands: cut them out of the garment itself, so that they fold with it. Laid on as rings of their own they float or sink.
+- `all.sh` used to go on after a failed export and packed the old one. It stops now; read its last lines.
 - Never cut only the fine or only the coarse mesh of a garment: the paint step pairs them. Set the length in `uniform.py`, before draping.
 - A tucked garment is pressed in along its normals, so only faces that look outwards may move, and a collar stays out of it.
 - Reflective bands sink into the cloth in motion: they take the weights of the body only, and `ONTOP` in `crewman.js` judges them 16 mm nearer.

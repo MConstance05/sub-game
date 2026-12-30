@@ -1,0 +1,315 @@
+# Character diversity: proposal
+
+How the detailed crew could become many different people. **A proposal of 30 December 2026. Nothing here is built, and nothing starts before the owner approves a phase.**
+
+Numbers carry one of three marks:
+
+- **Measured:** timed or counted in this game, on the owner's computer (RTX 5070 Ti, 3440 x 1440, high) where it is about time.
+- **Estimate:** worked out from measured sizes. The sum is given, so that it can be checked.
+- **Unknown:** needs a trial.
+
+## In short
+
+**Recommended: one body plan, many shapes laid over it.** All people keep the same mesh, skeleton, movements, clothes and materials. What makes somebody a person is a short list of numbers, worked out from a seed: which face, which build, skin, age, hair, bearing. The graphics card bends the shared mesh accordingly while drawing. The shapes themselves are made and approved in Blender beforehand, not invented while the game runs.
+
+- **First set:** 10 faces (6 men, 4 women), 2 builds each way from today's body for men and women, 10 hairstyles, 3 ages, 6 skin tones, 5 hair colours.
+- **Cost:** about 60 MB of graphics memory and 5 MB of download once, for any number of people. No new draw calls apart from hair, no new materials. (Estimates.)
+- **Network:** nothing for each person. One number for the whole match.
+- **First step:** a small trial of 3 faces and 2 builds in the model viewer, to prove the look and the fit of the clothes before the rest is paid for.
+
+## What it should look like
+
+1. Eight people standing together at eye level read as eight individuals, also in the same uniform and helmet.
+2. The difference is in the bones of the face, the build and the bearing. Colour alone doesn't count.
+3. Everybody is as good as the approved man, from the same distance.
+4. Everybody is believable for the job: adults of about 19 to 55, fit enough for work on deck. No caricatures, no beauty contest.
+5. The same person stays the same person: near and far, in every task, for every player.
+6. No real person is copied, neither from photographs nor scans.
+
+What the eye uses at each distance decides where the work goes:
+
+| Distance | What tells people apart | What doesn't |
+|---|---|---|
+| Under 3 m | face, ears, skin, age, brows, hair, hands | |
+| 3 to 10 m | shape of head and jaw, skin tone, hair, build, facial hair | pores, freckles |
+| 10 to 35 m | height, shoulders, belly, stance, gait, skin tone | features of the face |
+| Beyond 35 m | height, colour of the uniform, being out of step | everything else |
+
+On a flight deck helmet, ear protection and goggles hide forehead, hair and ears. What remains is the **middle and lower face, the neck, the build and the way of moving**. That is why builds and movement are worth as much here as faces, and hairstyles less than one would think.
+
+## What is there today
+
+All **counted or measured**:
+
+- One man. Everybody shares his shape; their size differs by up to 4%.
+- Points at the four levels of detail: 268,195, 95,362, 35,701 and 14,239, together 413,497. Of the finest level 36,671 are skin (head, neck, hands, forearms).
+- 34 pieces of clothing and equipment, switched on and off for each person by one number. Clothing colours are numbers too.
+- Everybody's joints and colours lie in one shared picture: 240 places for each person, of which 199 are used. **41 places (164 numbers) are free**, which is more than a whole identity needs.
+- People of one crew are drawn together: one draw call for each material and level, however many they are.
+- Forty people cost about 1.4 ms in all.
+
+This is a good starting position. The shader already reads a line of numbers for each person, so further numbers cost no new system.
+
+## The ways to do it
+
+| Way | For | Against | Speed and memory |
+|---|---|---|---|
+| **A separate model for each person** | full freedom | clothing, fit and faults multiplied by the number of people | about 8 MB of shape for each body and up to 21 MB for each large picture; draw calls multiply. Not for a crowd |
+| **Several heads as separate meshes** on one body | simple, heads may differ freely | a seam at the neck; each head needs its own levels, lids, lips and helmet fit; one more draw call for each head, level and crew | 10 heads: up to 10 times the skin draw calls |
+| **Shapes over one shared mesh** (morph targets, blendshapes) | one skin layout, one set of lids, lips and expressions; can be mixed; survives all levels | the mesh must suit all faces; mixing at will makes average or strange faces | 0.5 to 0.7 MB for each face; some reading for each point |
+| **Sliders at random** (parameters for nose, jaw and so on) | endless combinations | most random faces look wrong; can't be approved one by one | as above |
+| **Pictures and colours only** | cheap | clones with different paint; the owner has ruled it out as the main way | 5 to 21 MB for each picture |
+| **Baked people** (finished combinations saved as files) | nothing to work out in play | download and memory grow with each person | as with separate models |
+| **Putting people together while loading** | small download | builds meshes and pictures during loading, one copy for each person | seconds of loading, much memory |
+| **Shape of the skeleton** (longer or shorter bones) | height and limbs almost for free | feet and hands must find their contacts again | a few microseconds for each person |
+
+Three building blocks of three.js were looked at. `InstancedMesh` can give each copy its own [morph weights](https://threejs.org/docs/pages/InstancedMesh.html), but it knows nothing of our joint picture and would keep a second one for each crew. `BatchedMesh` saves draw calls between different meshes, but nothing in its documentation covers skinned people. Our own shader reads per-person numbers already. So: **our own, small addition to the existing shader**, the same technique without the detour.
+
+### Recommended: a mix
+
+| Part | How | Why this one |
+|---|---|---|
+| Faces | whole faces shaped and approved in Blender, stored as displacements of the shared mesh | every face has been looked at |
+| More faces from these | a second face mixed in at up to 35%, and separately for three regions: nose, mouth and jaw, brow and eyes. Only between faces of the same sex; only pairs that passed a check sheet | many more people without strange ones |
+| Uneven sides | a small amount for each face, part of the shape | a perfectly even face looks artificial |
+| Height, legs, arms, shoulders, neck, hands | lengths of the bones | clothes and equipment follow by themselves |
+| Weight and muscle | two body shapes for **all** pieces: skin, clothes and equipment | clothes keep their layers, because everything moves together |
+| Women | a body shape of their own for skin and all clothes, with their own faces, on the same mesh and skeleton | see below |
+| Skin | tone and undertone as numbers; age, freckles and stubble as masks | hands, neck, ears and face always match |
+| Hair | separate pieces, as the clothes are | fits what is there |
+| Movement | numbers for pace, stance and gaze over the shared movements | no new recordings |
+
+It suits this game because the crew is a crowd in uniform: many people, few outfits, shared movements. That is exactly where shared meshes with numbers win. Separate heads would be the better choice for a story with a dozen speaking characters. If that ever comes, such a person can still get a head of their own on the same skeleton.
+
+## Each part
+
+### Faces
+
+- The faces differ in: width and length of the skull below the helmet line, forehead, cheekbones, jaw, chin, nose (bridge, length, width, tip), eyes (size, spacing, tilt, lid), brows, lips, ears, fullness.
+- **The helmet zone stays fixed.** Above the line of the helmet and under the ear cups all faces share one shape, apart from the size of the whole head (±3%, and headgear grows with it). Otherwise every helmet would need fitting to every face.
+- Lids, lips, teeth and eyes follow each face. The eye is a hard ball: its centre and size are stored for each face and moved as a joint.
+- Source: shapes of our own, starting with the face steps in `tools/people/refine.py`. The shapes of [MakeHuman and MPFB](https://static.makehumancommunity.org/about/license.html) can help as raw material; its project places them under CC0. Before the first use the current licence text gets checked and entered in `CREDITS.md`.
+
+### Skin and age
+
+- **Tone:** two numbers, depth and undertone, spread over the range found on real crews. Palms, lips and the rims of the eyes darken less than the rest, through a mask. Today's picture is of light skin with shading in it. It first has to be split into evenly lit colour and detail. **Whether one picture then carries the darkest tones well is unknown.** If not, a second base picture is added (21 MB, or 5 MB at half the size).
+- **Three ages:** about 20, 35 and 50. A picture of wrinkles and pores for the older two, faded in by a number, together with a slightly fuller or leaner shape and grey in the hair.
+- **Small things:** freckles, moles, reddened nose and ears, sunburn, from one shared mask that is shifted for each person.
+- Everything applies to face, neck, ears, arms and hands at once, because all of them share one material.
+
+### Hair and facial hair
+
+First set, ten styles: shaved, buzz cut, short crop (today's), side parting, receding, tight curls; and for women short, low bun, braided bun, gathered at the nape.
+
+- Each style has a version for wearing under headgear: only what shows below the rim. Today's crew has this already (`hair` and `hair_low`).
+- Far away three simple shells replace all styles.
+- Facial hair: clean, stubble, moustache. Beards for the cargo crew only.
+- The US Navy [generally requires clean-shaven faces and allows moustaches](https://news.usni.org/2026/07/09/new-navy-policy-limits-medical-shaving-waivers-to-one-year), and [buns must sit so that headgear fits](https://www.mynavyhr.navy.mil/References/US-Navy-Uniforms/Uniform-Regulations/Chapter-2/2201-Personal-Appearance/). The exact rules get looked up when this is built.
+- **The catch:** hair is the most expensive piece today, 51,019 triangles at the finest level with brows and lashes. All pieces that one crew uses are in one list, and pieces that somebody doesn't wear still pass through the graphics card. Ten full styles in that list would cost more than everything else in this proposal. So each hairstyle is a drawing of its own, at the two nearest levels only, and under 15,000 triangles.
+
+### Bodies
+
+| | Men | Women |
+|---|---|---|
+| Height in the game | 1.65 to 1.92 m | 1.55 to 1.80 m |
+| Bones | shoulders ±6%, legs ±4%, arms ±4%, neck ±8%, hands ±6% | the same |
+| Shapes | leaner to heavier, lighter to stronger | the same |
+
+The ranges are a first guess. They get checked against the measurements of the [ANSUR II survey](https://www.openlab.psu.edu/ansur2/), a public set of 4,082 men and 1,986 women in the US Army.
+
+How the rest keeps fitting:
+
+- **Clothing.** Each point of the clothes takes the shape change of the skin beneath it, worked out once in Blender. Layers keep their distance, so a vest stays above the jersey. Corners of the range (heaviest, leanest, strongest, tallest, smallest) are checked with all 26 outfits.
+- **Hard things** (radio, buckles, helmet, magazines) move and turn as a whole, never bend. The rule exists already (`stiff` in `workwear.py`).
+- **Ground contact.** Feet are planted by the leg solver that exists already. Stride and walking speed follow the length of the legs, or feet slide.
+- **Hands on things.** Free gestures need nothing. Hands on the ship (valve wheel, rail, tool on a surface) need the arm to reach a point: a small solver for two bones, as the legs have. Until it exists, those few jobs get people of medium height.
+- **Things in the hand** follow the hand joint and need no change.
+- **Seats and vehicles.** The seat height is a contact as well; the tractor driver gets medium height at first.
+
+### Women
+
+Three ways were compared: a separate woman model (doubles clothing, repairs and memory), today's body with other proportions only (looks like a man with a different head), and a woman's shape over the same mesh.
+
+**The last is recommended.** The woman's body is modelled properly: pelvis, rib cage, shoulders, waist, bust, neck, jaw, hands. It is then transferred to the shared mesh, and the main garments (jersey, overall, trousers, vest) are draped on it afresh, with the same number of points. The result is saved as one more shape. The skeleton keeps its names, so all movements work. Women get their own lengths of bones, a slightly narrower stance and a little less shoulder swing.
+
+**Risk:** if the draped garments differ too much for one mesh, single garments get a second mesh of their own. That costs about 1 MB for a garment, not a new system.
+
+In work clothes the difference should be believable, not stressed. One in five of a crew is a starting figure for the owner to decide.
+
+### Behaviour
+
+Cheap, and very effective against clones. Today start times and tempo differ a little already. Added for each person:
+
+- pace ±6%, with the stride that fits it
+- stance: weight on one leg, feet wider or closer, shoulders forward or back, head carried higher or lower (small turns of joints, on top of every movement)
+- which resting movement is preferred, how often weight shifts
+- how often they blink and look around, and who looks towards a passing jet, a helicopter or a neighbour
+- a short delay of 0 to 0.4 s before following a signal
+
+Coordinated work (the launch signal, a rope team) can switch the delay off.
+
+## Who is who: identity and multiplayer
+
+**One rule: a person is worked out, not sent.**
+
+```
+person = hash(number of the match, id of the ship, place in the crew list)
+```
+
+- The **ship id** is the same for all players and already part of every snapshot.
+- The **place in the crew list** is fixed for each ship.
+- The **number of the match** is new: one random number, sent once with the first whole snapshot. Without it every match would have the same crews. It must be drawn for this purpose only, so that it tells nothing about hidden things in the match. A single number, under 20 bytes for each player who joins, then nothing.
+
+From this follows what was asked for:
+
+| Demand | How it is met |
+|---|---|
+| Same person for all players | same three numbers, same calculation, whole numbers only for the hash |
+| Joining later | the number comes with the first snapshot |
+| Same at every distance | the identity lies in the person's line of numbers, which all levels read |
+| Same in every task | the task never enters the calculation, the outfit only decides what is worn over it |
+| Ship out of sight and back | worked out again, with the same result |
+
+**An honest limit.** Today each player's computer moves the crews by itself, with its own chance. All players would see the same people on a ship, but not at the same spot at the same moment. For background crews nobody notices. **Before players walk among them, the crew's movements have to come from the host or from a shared seed as well.** That is a separate piece of work.
+
+**No twins side by side.** Pure chance puts the same face next to itself quite often: with 10 faces and 8 people, in 98 of 100 cases at least two share one. So faces are dealt like cards: each crew shuffles the faces with its seed and hands them out in turn, and the next round is mixed differently (second face, age, skin, hair). Those who work as a team have neighbouring numbers in the list, so they always differ.
+
+A **version number** belongs to the table of faces. Adding a face changes who everybody is, which is fine between matches, and all players of a match have the same version of the game anyway.
+
+## How many different people
+
+First set: 10 faces.
+
+- Faces alone, with the second one mixed in: men 6 × 5 pairs, women 4 × 3 pairs, together 42 mixtures, plus the 10 pure ones: **52 faces**, if all pairs pass.
+- With 3 ages, 6 skin tones and 5 builds: **4,680 combinations** before hair and height.
+
+On paper it is thousands. **What counts is how many a person tells apart at a glance: I expect 30 to 40 at conversation distance** (estimate; checked in phase 2 by looking at 40 at once). That is enough for one flight deck. In a large fleet of 180, repeats exist but stand on other ships.
+
+More faces are the best investment later: each one adds a real person for about 0.6 MB.
+
+## What it costs
+
+### Memory and download, once for any number of people
+
+| Item | Sum | Graphics memory | Download |
+|---|---|---|---|
+| 10 faces | about 60,000 points of the head at all levels × 12 bytes × 10 | 7 MB | 1.5 MB |
+| 4 body shapes (heavier, stronger, woman, woman heavier) | 413,497 points × 12 bytes × 4 | 20 MB | 1.5 MB |
+| Skin: two ages for the face, 1024 each | 2 × 5.3 MB | 11 MB | 0.4 MB |
+| Skin: masks for tone, freckles, stubble, 1024 | 5.3 MB | 5 MB | 0.2 MB |
+| 9 more hairstyles | about 20,000 points × 9 × 40 bytes, one shared picture | 10 MB | 1.2 MB |
+| Reserve: second base picture for skin, 1024 | 5.3 MB | 5 MB | 0.2 MB |
+| **Together** | | **about 60 MB** | **about 5 MB** |
+
+All estimates; the true figure may lie between 45 and 90 MB. For comparison, the detailed crew itself takes about 200 MB. Compressed pictures (KTX2) would save more than diversity costs. They belong to the later optimisation phase.
+
+### In each picture
+
+Measured so far, for the crew without diversity, **compared with today's crews**:
+
+| People | Close (3 to 10 m) | Middle, on a deck | Far, whole fleets |
+|---|---|---|---|
+| 40 | +0.60 ms graphics card, +0.18 ms processor | | +0.07 ms at 60 m |
+| 74 to 88 (usual match, on the flight deck) | | +0.35 ms | +0.18 ms |
+| 170 to 184 (largest fleet) | | | +0.12 ms |
+| 340 to 368 (twice that) | | | +0.34 ms |
+
+What diversity adds on top, **all estimates**, on the same computer:
+
+| People | Close | Middle | Far | Draw calls | Triangles |
+|---|---|---|---|---|---|
+| 1 | under 0.02 ms | under 0.01 ms | nothing | +1 | about the same |
+| 8 | 0.05 ms | 0.02 ms | under 0.01 ms | +2 to 4 | about the same |
+| 40 | 0.15 to 0.25 ms | 0.08 ms | 0.02 ms | +3 to 8 | ±5% |
+| 80 | 0.3 to 0.5 ms, rarely all close | 0.15 ms | 0.04 ms | +3 to 8 for each crew nearby | ±5% |
+| about 180 | can't happen on one deck | 0.2 ms | 0.08 ms | +5 to 15 | ±3% |
+| about 360 | can't happen on one deck | | 0.15 ms | +5 to 15 | ±3% |
+
+Where this comes from: each point of the skin reads up to four further values (two faces, build, sex), a point of the clothes up to two. Forty people cost about 1.4 ms today, much of it in the points, and the reading adds 10 to 20% of that. **At the two far levels faces are left out**: only build and height remain.
+
+| Further | |
+|---|---|
+| New materials | none; hair, skin and clothes stay |
+| New shader programs | none planned: today's get longer. At most 2 |
+| Loading | 0.2 to 0.4 s more on a first visit, mostly download (estimate) |
+| Making a person | working out the numbers takes a few microseconds, once, when the ship appears. No meshes or pictures are built in play |
+
+**Unknown:** everything on a weaker graphics card. Graphics cards built into processors read such data more slowly, and there the share may be higher. It has to be measured before the first set is fixed.
+
+### Larger numbers later
+
+- **More people:** the far level (12,687 triangles) becomes the limit first. A fifth level of 1,500 triangles would carry crowds beyond 500. Not needed now.
+- **More detail:** a person for conversations in first person can load a finer head and larger pictures when needed, with the same skeleton and identity.
+- **Lower settings:** the switches exist (`DETAIL`). Diversity adds two: leave out the second face, leave out age.
+
+## Room for later
+
+What the plans for later need from today's decisions:
+
+| Later | What it needs from this system |
+|---|---|
+| Interiors in first person | finest level near; one identity everywhere |
+| Walking on moving vessels | people live in the ship's own directions already |
+| Several players in one submarine, stations | the crew's movements shared between players (see above) |
+| Playable people | the same skeleton and movements; a chosen identity instead of a calculated one |
+| Officers, enlisted, pilots, helicopter crews, special operations, boarding teams | new clothes, not new bodies |
+| Physical controls | hands that reach a point; contact points on the objects |
+| Expressions and speech | face shapes that can be added to any face |
+| Better hand and foot placement | bone lengths for each person, known to the code |
+
+**To decide early, because changing it later means rebuilding:**
+
+1. **The mesh of the head is final before the first face is made.** Every face, expression and age hangs on the order of its points. It should get enough points around eyes and mouth for speech *now*. A check with six expressions belongs to phase 1.
+2. **One skeleton with fixed names for everybody.** New joints may be added at the end, none removed.
+3. **The identity is a number that the look is calculated from**, with fields for face, build, skin, hair and bearing. No code asks for "crew member 3".
+4. **The body and the clothes take the same shapes.** A new garment is only finished when it has them.
+5. **Contact points** (hand on wheel, foot on pedal) belong to the object, not to the movement.
+
+**Needed today:** points 1 to 4. **Can wait:** expressions, reaching hands beyond the few jobs above, eyes that follow a player, single heroes with a head of their own, clothing with its own physics, shared movements of crews, compressed pictures, a fifth level.
+
+## How a new person is made
+
+1. **Reference:** measurements and several photographs for the type, never one person's likeness.
+2. **Shape** in Blender: a script per face, like today's `FACES`, so that everything can be built again.
+3. **Automatic checks:** lids close, lips meet, teeth stay inside, helmet, ear cups, goggles and straps sit, nothing flips; proportions within the range of real heads.
+4. **Look once** on one sheet: front, side, three-quarter; bare, with cap, with helmet; smooth light and sun; beside the approved man.
+5. **Correct once**, then into the table of faces.
+6. **Check the mixtures** on one sheet with small pictures; bad pairs are struck off a list.
+
+A new garment gets its shapes by the same script as the others and is checked at the corners of the range. After the first faces, I expect a further face to take a fraction of the work of the first. The first woman and her clothes are the largest single item.
+
+## Risks
+
+| Risk | How likely | What helps |
+|---|---|---|
+| Clothes cut into each other on heavy or lean bodies | high, in places | shape changes taken from the skin; corners checked with all outfits; narrower range where needed |
+| Faces look like relatives of one man | medium | whole faces shaped by hand, large differences first, a check with 10 side by side in grey without colour |
+| Women look like altered men | medium | own body and faces, judged by themselves before any clothing |
+| Dark skin looks grey or flat | medium | evenly lit colour first, shine and lips checked by day, at sunset and under lamps |
+| Hair costs too much | medium | limit of 15,000 triangles, a drawing of its own, three shells far away |
+| Weaker graphics cards suffer | unknown | measure in phase 1, with the switches for lower settings |
+| The work grows without end | medium | fixed first set, stop after each phase |
+
+## Phases
+
+Each phase ends with pictures, numbers and the owner's decision.
+
+| Phase | What | Looks right when | Works when |
+|---|---|---|---|
+| **1. Trial** (viewer only) | head mesh made final; 3 clearly different men's faces, 2 builds, 3 skin tones, height by bone length; the numbers for each person; dressed in 4 outfits | 3 people beside each other in grey, without colour, are clearly 3 people; none below the approved man | clothes fit in all movements; cost of 40 people measured, also at lower settings; six expressions tried |
+| **2. Men and behaviour** | 6 faces, mixtures, 3 ages, hair and facial hair, identity from seeds, dealing without twins, stance and pace | 40 on a flight deck by day and at night, no twins within 10 m, nobody in step | two browsers and a late joiner show the same people; same at all levels; memory comes back after a match |
+| **3. Women** | body, 4 faces, hair, all outfits | judged alone first, then in the crew | all outfits and movements at the corners of the range |
+| **4. Into the game** | the detailed crew replaces the old ones, with diversity | in play, at normal distances | full speed test, a weaker computer, long match, size of the download |
+
+**The order is a choice.** The crew could also go live first, as clones, and become diverse afterwards. I recommend phases 1 and 2 before it goes live: the present crews are clones too, but in low detail, where it shows less. With faces this clear, equal ones would be the first thing players notice.
+
+## Decisions for the owner
+
+| Question | Recommendation |
+|---|---|
+| Is the mix (shared mesh, shapes, numbers) approved? | Yes |
+| How large is the first set? | 10 faces, 10 hairstyles, 3 ages |
+| What share of women? | About one in five on the naval ships, one in ten on the cargo ship |
+| Go live before or after diversity? | After phase 2 |
+| Up to how much graphics memory for diversity? | 90 MB, reviewed when a weaker computer has been measured |
+| What next? | Phase 1 only, then decide again |

@@ -1,9 +1,9 @@
 # export.py: all painted pieces as plain lists for pack.mjs, in the game's axes (right +x, up +y, forward -z). -> parts.json, parts.bin
 from common import *
 import eyes, mouth, refine
-PARTS = ['face', 'hands', 'arms', 'hair', 'hair_low', 'jersey', 'trousers', 'shirt', 'vest', 'helmet', 'goggles_up', 'goggles_down', 'belt', 'radio', 'boots', 'gloves', 'tool', 'overall', 'slacks', 'white', 'kapok', 'armour', 'hardhat', 'cap', 'combat', 'tape', 'pouches', 'chains', 'marks', 'shades', 'names']
+PARTS = ['face', 'hands', 'arms', 'hair', 'hair_low', 'jersey', 'trousers', 'shirt', 'vest', 'helmet', 'goggles_up', 'goggles_down', 'belt', 'radio', 'boots', 'gloves', 'tool', 'overall', 'slacks', 'white', 'kapok', 'armour', 'hardhat', 'cap', 'combat', 'tape', 'pouches', 'chains', 'marks', 'shades', 'names', 'silver', 'rolled', 'bosun']
 WORK_ = PARTS[17:]  # the clothes and the equipment of the other jobs, on a sheet of their own
-TINT = dict(jersey=1, vest=2, helmet=3, hair=5, hair_low=5, brows=5, lashes=5, overall=1, white=1, names=1, tape=1, slacks=6, kapok=2, armour=2, marks=2, hardhat=3, cap=3, combat=3); LIFT = .0225  # the soles, under the bare foot
+TINT = dict(gloves=7, rolled=1, jersey=1, vest=2, helmet=3, hair=5, hair_low=5, brows=5, lashes=5, overall=1, white=1, names=1, tape=1, slacks=6, kapok=2, armour=2, marks=2, hardhat=3, cap=3, combat=3); LIFT = .0225  # the soles, under the bare foot
 empty(); D = {}
 for f in ('hair', 'painted_cloth', 'painted_gear', 'painted_work'):
     for n, o in take(f).items(): D.setdefault(n.split('.')[0], o)
@@ -16,10 +16,18 @@ def tuck(o, over, gap=.0035):  # how far the cloth of the overall goes in when a
     for i, (p, m) in enumerate(zip(v, n)):
         if not 1.0 < p[2] < 1.56: continue
         c = np.array((np.clip(p[0], -.10, .10), np.clip(p[1], -.03, .05), min(p[2], 1.42))); d = p - c; l = np.linalg.norm(d); d /= l; h = t.ray_cast(Vector(c), Vector(d), .4)
-        if h[0] is not None and l - h[3] < .045 and abs(p[0]) < .215: a[i] = np.clip(l - h[3] + gap, 0, .05) / max(.35, abs(m @ d))
+        if h[0] is not None and l - h[3] < .045 and abs(p[0]) < .215: deep = .016 * float(smooth(.195, .168, abs(p[0])) * smooth(1.41, 1.37, p[2]) * smooth(1.09, 1.13, p[2])) + .010 * float(smooth(.095, .075, abs(p[0])) * smooth(1.18, 1.12, p[2]) * (p[1] < 0)); a[i] = np.clip(l - h[3] + gap + max(deep, .0045 * float(smooth(1.18, 1.12, p[2])), .003 * float(smooth(.13, .16, abs(p[0])))), 0, .05) / max(.35, abs(m @ d))  # well inside the vest it goes deeper: the vest and the cloth do not bend alike when the arms go up
+    a = np.maximum(a, .020 * smooth(.185, .165, np.abs(v[:, 0])) * smooth(1.42, 1.38, v[:, 2]) * smooth(1.075, 1.095, v[:, 2]))  # also where a slit of the vest let the ray through
     e = edges(o); wide = a.copy()
-    for _ in range(3): wide = np.maximum(wide, np.maximum.reduceat(np.r_[wide[e[:, 1]], wide[e[:, 0]]][(k := np.argsort(np.r_[e[:, 0], e[:, 1]], kind='stable'))], np.searchsorted(np.r_[e[:, 0], e[:, 1]][k], np.arange(len(v)))) * .72)
-    print(o.name, 'goes in by at most', wide.max().round(4), 'at', (wide > 0).sum(), 'points'); wide *= smooth(1.462, 1.440, v[:, 2])  # the collar lies on top of the vest
+    for _ in range(4): wide = np.maximum(wide, np.maximum.reduceat(np.r_[wide[e[:, 1]], wide[e[:, 0]]][(k := np.argsort(np.r_[e[:, 0], e[:, 1]], kind='stable'))], np.searchsorted(np.r_[e[:, 0], e[:, 1]][k], np.arange(len(v)))) * .76)
+    print(o.name, 'goes in by at most', wide.max().round(4), 'at', (wide > 0).sum(), 'points'); wide *= smooth(1.462, 1.440, v[:, 2]); root = np.arange(len(v))  # and the collar, a piece of its own, lies on top of the vest with its points
+    while True:
+        r = np.minimum(root[e[:, 0]], root[e[:, 1]]); new = root.copy(); np.minimum.at(new, e[:, 0], r); np.minimum.at(new, e[:, 1], r)
+        if (new == root).all(): break
+        root = new
+    for c in np.unique(root):
+        k = root == c
+        if v[k, 2].min() > 1.36 and v[k, 2].max() > 1.49: wide[k] = 0; print('collar', k.sum(), 'points stay outside')
     return np.clip(wide, 0, .045)
 TUCK['overall'] = tuck(D['overall'], D['vest']); v_ = verts(D['boots']); TUCK['boots'] = .000225 * 200 * smooth(.090, .116, v_[:, 2])  # the shaft gives way under straight trousers
 a_, b_ = (np.array(rig.data.bones[n].head_local) for n in ('lowerarm_l', 'hand_l')); v_, n_ = (q * np.where(verts(D['gloves'])[:, :1] < 0, (-1, 1, 1), 1) for q in (verts(D['gloves']), normals(D['gloves']))); u_ = (b_ - a_) / np.linalg.norm(b_ - a_); w_ = v_ - b_; w_ = w_ - (w_ @ u_)[:, None] * u_; TUCK['gloves'] = .007 * ((w_ * n_).sum(1) > 0) * smooth(-.005, -.022, (v_ - b_) @ (b_ - a_) / np.linalg.norm(b_ - a_))  # and the end of the glove under the cuff
@@ -72,22 +80,32 @@ def cling(o, on, low, high, near=.0075):  # a knitted collar moves with the skin
     for n, l in W.items():
         q = o.vertex_groups.get(n) or o.vertex_groups.new(name=n)
         for i, w in l: q.add([i], w, 'REPLACE')
-def blunt(o, most, rounds=12):  # no fold ends in a spike: a point stands out from its neighbours by no more than this
+def blunt(o, most, rounds=12, where=lambda v: v[:, 2] < .46):  # no fold ends in a spike: a point stands out from its neighbours by no more than this
     v = verts(o); e = edges(o); n = np.bincount(e.ravel(), minlength=len(v)); start = v.copy(); inside = np.bincount(np.array([p.edge_keys for p in o.data.polygons if len(p.vertices) == 4]).reshape(-1, 4, 2)[:, :, 0].ravel(), minlength=len(v)) > 0
     for _ in range(rounds):
-        m = np.stack([np.bincount(e[:, 0], v[e[:, 1], c], len(v)) + np.bincount(e[:, 1], v[e[:, 0], c], len(v)) for c in range(3)], 1) / np.maximum(n, 1)[:, None]; d = m - v; l = np.linalg.norm(d, axis=1); k = np.where((n == 4) & inside & (start[:, 2] < .46), np.clip(1 - most / np.maximum(l, 1e-9), 0, 1), 0); v = v + d * (k * .7)[:, None]
+        m = np.stack([np.bincount(e[:, 0], v[e[:, 1], c], len(v)) + np.bincount(e[:, 1], v[e[:, 0], c], len(v)) for c in range(3)], 1) / np.maximum(n, 1)[:, None]; d = m - v; l = np.linalg.norm(d, axis=1); k = np.where((n == 4) & inside & where(start), np.clip(1 - most / np.maximum(l, 1e-9), 0, 1), 0); v = v + d * (k * .7)[:, None]
     print('blunt', o.name, 'moved', (np.linalg.norm(v - start, axis=1) > 1e-4).sum(), 'of', len(v), 'by at most', np.linalg.norm(v - start, axis=1).max().round(4)); M = np.linalg.inv(np.array(o.matrix_world)); put(o, v @ M[:3, :3].T + M[:3, 3])
-blunt(D['trousers'], .0016)
+def ease(o, joints, r, rounds=14):  # the bend is shared out over more of the sleeve, or its outer side ends in a point when the arm is bent far
+    v = verts(o); e = edges(o); G = [g.name for g in o.vertex_groups]; W = np.zeros((len(v), len(G)))
+    for q in o.data.vertices:
+        for g in q.groups: W[q.index, g.group] = g.weight
+    W /= np.maximum(W.sum(1, keepdims=True), 1e-9); d = np.min([np.linalg.norm(v - np.array(rig.data.bones[j].head_local), axis=1) for j in joints], 0); k = smooth(r, r * .5, d)[:, None]; n = np.maximum(np.bincount(e.ravel(), minlength=len(v)), 1)[:, None]; at = np.where(k[:, 0] > 0)[0]
+    for _ in range(rounds): s = np.zeros_like(W); np.add.at(s, e[:, 0], W[e[:, 1]]); np.add.at(s, e[:, 1], W[e[:, 0]]); W = W * (1 - .6 * k) + s / n * .6 * k
+    for j, name in enumerate(G):
+        for i in at: o.vertex_groups[j].add([int(i)], float(W[i, j]), 'REPLACE')
+ease(D['overall'], ('lowerarm_l', 'lowerarm_r'), .11)
+blunt(D['trousers'], .0016); blunt(D['overall'], .0019, where=lambda v: np.linalg.norm(np.abs(v) * (1, 0, 1) + v * (0, 1, 0) - np.array(rig.data.bones['lowerarm_l'].head_local), axis=1) < .095)
 steady(D['jersey'], 1.425, 1.462, .0042, .16, .4, .4); cling(D['jersey'], D['skin'], 1.435, 1.470); steady(D['shirt'], 1.425, 1.462, .0030, .16, .4, .4); cling(D['shirt'], D['skin'], 1.435, 1.470)
 import cloth as cl
 for n in ('overall', 'white'): steady(D[n], 1.425, 1.462, .0, .16, .3, .3)
 sk_ = D['skin']; vs = verts(D['shirt']); up_ = (vs[:, 2] > 1.42) & (np.hypot(vs[:, 0], vs[:, 1] + .02) < .095); vs[up_] = cl.outside(vs[up_], BVHTree.FromPolygons(verts(sk_).tolist(), [list(p.vertices) for p in sk_.data.polygons]), np.full(up_.sum(), .0030)); M_ = np.linalg.inv(np.array(D['shirt'].matrix_world)); put(D['shirt'], vs @ M_[:3, :3].T + M_[:3, 3])
 OUT = []
 a, b = (np.array(rig.data.bones[n].head_local) for n in ('lowerarm_l', 'hand_l'))
-sk = piece('skin', D['skin'], 'skin', 0, 4); q = game(sk['P'][sk['I'].reshape(-1, 3)].mean(1) - (0, LIFT, 0)); q = np.stack([-sk['P'][:, 0], sk['P'][:, 2], sk['P'][:, 1] - LIFT], 1)[sk['I'].reshape(-1, 3)].mean(1); f = q * np.where(q[:, :1] < 0, (-1, 1, 1), 1); t = ((f - a) @ (b - a)) / ((b - a) @ (b - a)); which = np.where(f[:, 0] < .16, 0, np.where(t > .72, 1, 2))
+sk = piece('skin', D['skin'], 'skin', 0, 4); q = game(sk['P'][sk['I'].reshape(-1, 3)].mean(1) - (0, LIFT, 0)); q = np.stack([-sk['P'][:, 0], sk['P'][:, 2], sk['P'][:, 1] - LIFT], 1)[sk['I'].reshape(-1, 3)].mean(1); f = q * np.where(q[:, :1] < 0, (-1, 1, 1), 1); t = ((f - a) @ (b - a)) / ((b - a) @ (b - a)); which = np.where(f[:, 0] < .16, 0, np.where(t > .72, 1, 2)); wrist = (which == 1) & (t < .97)
 up0, up1 = (np.array(rig.data.bones[n].head_local) for n in ('upperarm_l', 'lowerarm_l')); v_ = np.stack([-sk['P'][:, 0], sk['P'][:, 2], sk['P'][:, 1] - LIFT], 1); v_ = v_ * np.where(v_[:, :1] < 0, (-1, 1, 1), 1); t_ = ((v_ - up0) @ (up1 - up0)) / ((up1 - up0) @ (up1 - up0)); inside = (v_[:, 0] > .165) * np.clip((.74 - t_) / .09, 0, 1); sk['P'] = sk['P'] - sk['N'] * (.016 * inside)[:, None]  # under the short sleeve the arm is a little thinner, so that it never comes through
 for p, n in enumerate(('face', 'hands', 'arms')):
-    I = sk['I'].reshape(-1, 3)[which == p]; u, inv = np.unique(I, return_inverse=True); OUT.append(dict(sk, name=n, part=p, I=inv.ravel(), **{k: sk[k][u] for k in 'PNUBWK'}))
+    I = sk['I'].reshape(-1, 3)[(which == p) | (wrist if p == 2 else False)];  # bare arms reach into the gloves
+    u, inv = np.unique(I, return_inverse=True); OUT.append(dict(sk, name=n, part=p, I=inv.ravel(), **{k: sk[k][u] for k in 'PNUBWK'}))
 for n, mat, part in (('brows', 'hair', 0), ('lashes', 'hair', 0), ('tears', 'eye', 0), ('mouth', 'eye', 0), ('lens_up', 'lens', PARTS.index('goggles_up')), ('lens_down', 'lens', PARTS.index('goggles_down')), ('hair', 'hair', 3), ('hair_low', 'hair', 4), ('eye_l', 'eye', 0), ('eye_r', 'eye', 0), ('socket_l', 'eye', 0), ('socket_r', 'eye', 0), *((k, 'cloth', PARTS.index(k)) for k in ('jersey', 'trousers', 'shirt')), *((k, 'gear', PARTS.index(k)) for k in ('vest', 'helmet', 'goggles_up', 'goggles_down', 'belt', 'radio', 'boots', 'gloves', 'tool')), *((k, 'work', PARTS.index(k)) for k in WORK_)):
     q = piece(n, D[n], mat, part, TINT.get(n, 0)); 
     OUT.append(q)

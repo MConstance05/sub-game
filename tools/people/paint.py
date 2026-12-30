@@ -3,7 +3,7 @@
 from common import *
 import fields as f, solid as s, bmesh, vestlines as vl
 GROUP = args()[0]; S = int(args()[1]) if len(args()) > 1 else 2048; TEX = WORK + '/textures'; ID = {n: i for i, n in enumerate(s.PAINT_ORDER)}
-KIND = dict(none=0, knit=.2, twill=.4, web=.6, grain=.8, metal=1.)
+KIND = dict(none=0, knit=.2, twill=.4, web=.6, grain=.8, foil=.965, metal=1.)
 empty(); rig = None; SETS = []  # light mesh, fine mesh, density
 def bring(file, names):
     global rig; d = take(file); r = next(q for q in d.values() if q.type == 'ARMATURE')
@@ -43,12 +43,12 @@ if GROUP == 'cloth':
         w = verts(x, False); m = (w[:, 2] < top_ + .02) & (np.abs(w[:, 0]) < .22); k = smooth(top_ + .010, top_ - .006, w[:, 2]) * m; c = np.array((0, w[m, 1].mean())); d = w[:, :2] - c; d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6); w[:, :2] -= d * (.016 * k)[:, None]; put(x, w)
     [scaleuv(x, TILE) for x in (q, qh)]; weigh(qc, q, 5); SETS.append((glue('shirt', [paintid(q, 'shirt'), paintid(qc, 'rib')]), qh, .55))
 elif GROUP == 'work':  # the clothes and the equipment of the other jobs (workwear.py)
-    NM = ['overall', 'overall_hi', 'overall_sewn', 'slacks', 'slacks_hi', 'slacks_sewn', 'white', 'white_hi', 'white_sewn', 'kapok', 'armour', 'hardhat', 'cap', 'combat', 'tape', 'pouches', 'chains', 'shades', 'names', 'marks', 'letters']; W_ = dict(zip(NM, bring('workwear', NM)))
-    for a_, k_ in (('overall', .80), ('slacks', .66), ('white', .50)): x, y, z = (W_[a_ + q] for q in ('', '_hi', '_sewn')); scaleuv(x, TILE); scaleuv(y, TILE); SETS.append((glue(a_, [paintid(x, dict(overall='overall', slacks='slack', white='white')[a_]), z]), y, k_))
+    NM = ['overall', 'overall_hi', 'overall_sewn', 'slacks', 'slacks_hi', 'slacks_sewn', 'white', 'white_hi', 'white_sewn', 'silver', 'silver_hi', 'silver_sewn', 'kapok', 'armour', 'hardhat', 'cap', 'combat', 'tape', 'pouches', 'bosun', 'rolled', 'chains', 'shades', 'names', 'marks', 'letters']; W_ = dict(zip(NM, bring('workwear', NM)))
+    for a_, k_ in (('overall', .80), ('slacks', .66), ('white', .50), ('silver', .52)): x, y, z = (W_[a_ + q] for q in ('', '_hi', '_sewn')); scaleuv(x, TILE); scaleuv(y, TILE); SETS.append((glue(a_, [paintid(x, dict(overall='overall', slacks='slack', white='white', silver='silver')[a_]), z]), y, k_))
     for a_ in ('kapok', 'armour'):  # their first faces carry the body's layout
         o = W_[a_]; a = np.empty(len(o.data.polygons), int); o.data.attributes['paint'].data.foreach_get('value', a); n_ = o.data.polygons[int(np.argmin(a == ID[a_]))].loop_start * 2; w = np.empty(len(o.data.loops) * 2); o.data.uv_layers[0].data.foreach_get('uv', w); w[:n_] *= TILE; o.data.uv_layers[0].data.foreach_set('uv', w)
-    for a_ in NM[9:-2]: q = bmesh.new(); q.from_mesh(W_[a_].data); bmesh.ops.recalc_face_normals(q, faces=q.faces) if a_ in ('pouches', 'chains') else None; q.to_mesh(W_[a_].data); q.free()
-    SETS += [(W_[a_], None, k_) for a_, k_ in (('kapok', .62), ('armour', .70), ('hardhat', .85), ('cap', .95), ('combat', .80), ('tape', .62), ('pouches', .70), ('chains', .42), ('shades', 1.3), ('names', .9), ('letters', 1.0))]; SETS[0][0]['first'] = 0
+    for a_ in NM[12:-2]: q = bmesh.new(); q.from_mesh(W_[a_].data); bmesh.ops.recalc_face_normals(q, faces=q.faces) if a_ in ('pouches', 'chains', 'bosun') else None; q.to_mesh(W_[a_].data); q.free()
+    SETS += [(W_[a_], None, k_) for a_, k_ in (('kapok', .57), ('armour', .58), ('hardhat', .85), ('cap', .95), ('combat', .80), ('tape', .62), ('pouches', .70), ('bosun', .70), ('rolled', .70), ('chains', .42), ('shades', 1.3), ('names', .9), ('letters', 1.25))]; SETS[0][0]['first'] = 0
 else:
     v, vh, b, r, bo, g, gh = bring('gear', ['vest', 'vest_hi', 'belt', 'radio', 'boots', 'gloves', 'gloves_hi'])
     # the vest and the gloves carry the body's layout on their first faces, metres on the sewn-on pieces
@@ -64,7 +64,7 @@ def still(o):  # what sits round the waist stays with the hips when a knee goes 
         k = float(smooth(.90, 1.0, v.co.z)); a = [(g.group, g.weight) for g in v.groups if g.group in T_]
         if k and a: [o.vertex_groups[g].add([v.index], w * (1 - k), 'REPLACE') for g, w in a]; p_.add([v.index], k * sum(w for _, w in a), 'ADD')
 for q in [a for a, _, _ in SETS]:
-    if q.name.split('.')[0] in ('jersey', 'trousers', 'shirt', 'belt', 'vest', 'overall', 'slacks', 'white'): still(q)
+    if q.name.split('.')[0] in ('jersey', 'trousers', 'shirt', 'belt', 'vest', 'overall', 'slacks', 'white', 'silver'): still(q)
 # --- layout
 los = [a for a, _, _ in SETS]
 for a, _, k in SETS:
@@ -111,7 +111,8 @@ wear = np.clip(.5 + cv * .8, 0, 1)
 def seam(k, off=2.2, amp=.0004, pitch=.0032, deep=.0005):  # a sewn edge: a groove, then a row of stitches beside it
     q = k & (d_mm < 9); hgt[q] -= deep * np.exp(-(d_mm[q] / 1.1) ** 2); st = np.exp(-((d_mm[q] - off) / .55) ** 2); along = (p[q] @ np.array((.36, .48, .80))) / pitch; dash = smooth(-.5, .1, np.sin(along * 2 * np.pi)); hgt[q] += st * (dash * amp - amp * .8); hgt[q] += -.00025 * np.exp(-((d_mm[q] - off) / 1.6) ** 2); col[q] *= (1 + .10 * st * dash - .16 * np.exp(-(d_mm[q] / 1.0) ** 2))[:, None]
 def grime(k, amount, tone=(.35, .33, .30)):  # hands, oil and deck dirt, where it gathers
-    a = np.clip(amount * (.62 + .28 * N2 + .40 * N1 + .45 * N4), 0, .85)[k]; col[k] = col[k] * (1 - a[:, None]) + col[k] * L(*tone) * a[:, None]; tint[k] *= 1 - .25 * a; rough[k] = rough[k] * (1 - .25 * a)
+    a = np.clip(amount * (.62 + .28 * N2 + .40 * N1 + .45 * N4), 0, .85)[k]; dyed = tint[k] > .5; col[k] = col[k] * (1 - a[:, None]) + col[k] * L(*tone) * a[:, None]; tint[k] *= np.where(dyed, 1 - .04 * a, 1 - .25 * a)  # dirt only ever darkens dyed cloth: were the dye taken away there, the bare grey would shine through as pale patches on navy blue
+    rough[k] = rough[k] * (1 - .25 * a)
 if GROUP == 'cloth':
     k = is_('jersey'); put_(k, (.5, .5, .5), .86, 1, 'knit', var * (1 + .16 * (wear - .5)) * (1 + .05 * f.noise(p * (1, 1, .1), 900, 3))); seamy = k & ~((ax < .02) & (ax < .2)); seam(seamy, 2.4); k2 = k & (ax > .25); el = np.exp(-(((np.abs(p) * (1, 1, 1) - (.33, 0, 1.13)) / (.09, .2, .09)) ** 2).sum(1)); grime(k, .10 + .22 * smooth(1.10, 1.0, p[:, 2]) * (ax > .25) + .12 * el); hgt[k] += (.00022 * N2 + .00008 * N3)[k]
     k = is_('rib'); r_ = np.abs(np.sin(m[:, 0] * np.pi / .0030)); put_(k, (.47, .47, .47), .88, 1, 'knit', var * (.72 + .36 * r_)); hgt[k] += (.0007 * r_)[k]; grime(k & (p[:, 2] < 1.2), np.full(len(p), .30)); e = k & (d_mm < 1.2); 
@@ -220,16 +221,19 @@ if GROUP == 'work':
     # ---- life jacket: orange nylon over foam, faded on the shoulders, quilted along its seams
     k = is_('kapok'); fade = smooth(1.30, 1.50, p[:, 2]); put_(k, (.78, .135, .012), .72, 0, 'twill', var * (1 + .10 * rub)); col[k] = (col * (1 - .16 * fade[:, None]) + L(.80, .24, .07) * .16 * fade[:, None])[k]; hgt[k] += (.0005 * N2 + .00008 * N3)[k]; line(np.where(p[:, 2] < 1.33, ax - .128, 9.), k, both=True); line(p[:, 2] - np.where(p[:, 1] < 0, 1.246, 1.215), k & (ax < .128), both=True); seam(k, 3.0, .0005); grime(k, .14 + .10 * N1 + .30 * smooth(.45, .1, ao) + .14 * smooth(1.14, 1.08, p[:, 2]), (.20, .10, .045))
     # ---- body armour and pouches: black nylon
-    k = is_('armour'); put_(k, (.030, .032, .036), .84, 0, 'web', var * (1 + .55 * np.clip(cv, -.5, 1))); seam(k, 2.6, .0005); hgt[k] += (.0002 * N2)[k]; grime(k, np.full(len(p), .16), (.16, .145, .12)); k = is_('pouch'); put_(k, (.028, .028, .029), .80, 0, 'web', var * (1 + .7 * np.clip(cv, -.5, 1))); seam(k, 3.0, .0005); grime(k, .22 + .12 * N1, (.15, .13, .105))
+    k = is_('armour'); put_(k, (.030, .032, .036), .84, 0, 'web', var * (1 + .55 * np.clip(cv, -.5, 1))); seam(k, 2.6, .0005); hgt[k] += (.0002 * N2)[k]; grime(k, np.full(len(p), .07), (.13, .12, .10)); k = is_('pouch'); put_(k, (.028, .028, .029), .80, 0, 'web', var * (1 + .7 * np.clip(cv, -.5, 1))); seam(k, 3.0, .0005); grime(k, .22 + .12 * N1, (.15, .13, .105))
+    # ---- the crash crew's trousers: cloth under a skin of aluminium, crumpled all over, dull with soot where it is touched and knelt on
+    k = is_('silver'); fo_ = lambda fr, s_: 1 - np.abs(f.noise(p + .010 * np.stack([f.noise(p, 18, s_ + i) for i in (1, 2, 3)], 1), fr, s_)); crease = np.maximum(fo_(30, 151), fo_(58, 156) * .97); cr_ = smooth(.86, .995, crease); put_(k, (.35, .355, .365), .40, 0, 'foil', 1 + .08 * N2 + .22 * np.clip(cv, -.8, .8)); hgt[k] += (.0012 * cr_ + .0014 * f.noise(p, 62, 161) + .00005 * N3)[k]; col[k] = (col * (1 - .06 * cr_)[:, None])[k]; rough[k] += (.10 * N2 + .12 * cr_)[k]; seam(k, 2.4, .0005); seam(k, 7.5, .0004, deep=0)
+    kn_ = np.exp(-(((np.abs(p) - (.145, -.09, .50)) / (.08, .09, .11)) ** 2).sum(1)); grime(k, .10 + .34 * smooth(.40, .06, p[:, 2]) + .34 * kn_ + .10 * N1 + .25 * smooth(.45, .1, ao), (.32, .29, .25)); rough[k] += (.16 * smooth(.40, .06, p[:, 2]) + .14 * kn_)[k]
     # ---- chains and their hook
-    k = is_('chain'); put_(k, (.33, .32, .30), .42, 0, 'metal', 1 + .16 * N2 + .3 * np.clip(cv, -.4, 1)); rust = smooth(.05, .5, f.fbm(p, 55, 4, 131) + .25 * smooth(.6, .2, ao)); col[k] = (col * (1 - .62 * rust[:, None]) + L(.17, .085, .040) * .62 * rust[:, None])[k]; rough[k] += (.30 * rust)[k]; kind[k & (rust > .55)] = 0
-    k = is_('hook'); put_(k, (.68, .40, .018), .50, 0, 'none', 1 + .08 * N2); ch = smooth(.62, .70, f.fbm(p, 260, 3, 141) * .6 + .55 * np.clip(cv, 0, 1) + .35 * N1 + .25); col[k] = (col * (1 - ch[:, None]) + L(.20, .17, .14) * ch[:, None])[k]; grime(k, .22 + .1 * N1, (.2, .16, .10))
+    k = is_('chain'); put_(k, (.130, .120, .108), .46, 0, 'metal', 1 + .22 * N2 + .5 * np.clip(cv, -.4, 1)); rust = smooth(-.20, .40, f.fbm(p, 55, 4, 131) + .25 * smooth(.6, .2, ao)); col[k] = (col * (1 - .62 * rust[:, None]) + L(.105, .055, .030) * .62 * rust[:, None])[k]; rough[k] += (.30 * rust)[k]; kind[k & (rust > .55)] = 0
+    k = is_('hook'); put_(k, (.68, .40, .018), .50, 0, 'none', 1 + .08 * N2); ch = smooth(.62, .76, f.fbm(p, 330, 3, 141) * .5 + .62 * np.clip(cv, 0, 1) + .15 * N1 + .12); col[k] = (col * (1 - ch[:, None]) + L(.20, .17, .14) * ch[:, None])[k]; grime(k, .22 + .1 * N1, (.2, .16, .10))
     # ---- letters. The sheet of texts for the vests: four by four, each .230 by .115 m; which one somebody wears is said in the game (crewwear.js)
     def words(cell, lines, tone, sel, W=.230, H=.115, most=.070, soft_=.0):  # lines of letters in the middle of a field; cell: its lower left corner in metres
         g = np.zeros(sel.sum()); n_ = len(lines); hs = [min(most / (1 if n_ == 1 else 1.55), W * .90 / (.70 * len(t))) for t in lines]; gap = H * .07; y = H / 2 + (sum(hs) + gap * (n_ - 1)) / 2; X, Y = m[sel, 0] - cell[0], m[sel, 1] - cell[1]
         for t, h_ in zip(lines, hs): y -= h_; w_ = min(W * .94, .70 * h_ * len(t)); g = np.maximum(g, text(t, (X - (W - w_) / 2) / w_, (Y - y) / h_)); y -= gap
         g = g * np.clip(1.12 + (.9 * N2[sel] + .35 * N3[sel]) * .55, .30 if tone[0] > .1 else .72, 1); col[sel] = col[sel] * (1 - g[:, None]) + L(*tone) * g[:, None]; tint[sel] = tint[sel] * (1 - .97 * g * (tone[0] > .1)); return g
-    k = is_('marks'); INK, PALE = (.018, .018, .018), (.60, .60, .57); LET = [('MAINT', PALE), ('SHOOTER', INK), ('ASST/FLY 1', INK), ('SAFETY', INK), ('LSO', INK), ('LSE', INK), ('C', PALE), ('A', PALE), ('FUEL', PALE), ('TRACTOR', PALE), ('E', PALE), ('37', PALE), ('ORD', INK), ('CRASH/SALVAGE', INK), ('VFA 27/PC', PALE), ('TROUBLE/SHOOTER', INK)]; put_(k, (.5, .5, .5), .82, 1, 'twill', var); grime(k, np.full(len(p), .13), (.30, .27, .24))
+    k = is_('marks'); INK, PALE = (.018, .018, .018), (.60, .60, .57); LET = [('MAINT', PALE), ('SHOOTER', INK), ('ASST/FLY 1', INK), ('SAFETY', INK), ('LSO', INK), ('LSE', INK), ('C', PALE), ('A', PALE), ('FUEL', PALE), ('TRACTOR', PALE), ('E', PALE), ('37', PALE), ('ORD', INK), ('CRASH/SALVAGE', INK), ('VFA 27/PC', PALE), ('DDG 74', INK)]; put_(k, (.5, .5, .5), .82, 1, 'twill', var); grime(k, np.full(len(p), .13), (.30, .27, .24))
     for i, (t, tone) in enumerate(LET):
         c_ = ((i % 4) * .230, (i // 4) * .115); q = k & (np.floor(m[:, 0] / .230) == i % 4) & (np.floor(m[:, 1] / .115) == i // 4)
         if t == 'ORD':  # three inches of black under the word
@@ -242,7 +246,7 @@ if GROUP == 'work':
         elif t in ('NAVY', 'TERN LINE'): col[q] = L(.5, .5, .5) * var[q][:, None]
         a, b = m[q].min(0), m[q].max(0); g = words(a, [t], tone, q, b[0] - a[0], b[1] - a[1], (b[1] - a[1]) * (.72 if t != 'NAVY' else .80)); hgt[q] += .0004 * g; tint[q] *= 1 - g
     seam(k & ~of('tape') & ~of('cap'), 1.6, .0003)
-    k = is_('webbing') & (of('kapok') | of('armour') | of('pouches') | of('hardhat') | of('combat')); put_(k, (.022, .022, .023), .80, 0, 'web', var * (1 + .5 * np.clip(cv, -.5, 1))); hgt[k] += (.0002 * np.abs(np.sin(m[:, 1] * np.pi / .0021)))[k]; seam(k, 2.4, .0004); grime(k, .16 + .08 * N1, (.13, .12, .10))
+    k = is_('webbing') & (of('kapok') | of('armour') | of('pouches') | of('bosun') | of('hardhat') | of('combat')); put_(k, (.022, .022, .023), .80, 0, 'web', var * (1 + .5 * np.clip(cv, -.5, 1))); hgt[k] += (.0002 * np.abs(np.sin(m[:, 1] * np.pi / .0021)))[k]; seam(k, 2.4, .0004); grime(k, .16 + .08 * N1, (.13, .12, .10))
     k = is_('reflective') & of('tape'); put_(k, (.53, .54, .54), .42, 0, 'none', 1 + .06 * N2 - .20 * np.clip(-cv, 0, 1)); seam(k, 2.4, .0004); grime(k, .16 + .14 * N1 + .12 * N2, (.22, .20, .17))
 rough = np.clip(rough, .06, .98); col = np.clip(col, 0.004, 1)
 pic = lambda v: (lambda a: (a.__setitem__(M, v), a)[1])(np.zeros(M.shape + v.shape[1:], np.float32))

@@ -30,53 +30,73 @@
     "until": "2027-06-30"
   },
   {
-    "metric": "asset/people/crewman-near.glb/triangles",
-    "upTo": 260000,
-    "reason": "The owner approved the looks of the detailed crew member and accepted on 2026-12-30, for the time being, that it goes beyond the guide for people, sooner than lower its quality",
-    "benefit": "People who hold up seen from close by. The finest level is only drawn within 3 metres, then 53,199, about 14,000 and 6,006 triangles",
-    "feature": "detailed crew",
-    "cost": "On the owner's computer (RTX 5070 Ti, 3440 x 1440, high) 40 of them close by cost 0.60 ms of the graphics card and 0.18 ms of the processor more than the same number of today's crew: 360 to 296 frames a second in an empty scene, 212 to 193 on a full flight deck. 168 MB on the card once, for any number of people. A weaker graphics card has not been measured",
-    "review": "When it takes the place of today's crews, when further clothes are made, or when a weaker graphics card has been measured",
-    "until": "2027-06-30"
-  },
-  {
-    "metric": "asset/people/crewman.glb/triangles",
-    "upTo": 110000,
-    "reason": "The owner approved the looks of the detailed crew member and accepted on 2026-12-30, for the time being, that it goes beyond the guide for people, sooner than lower its quality",
-    "benefit": "People who hold up seen from close by. The finest level is only drawn within 3 metres, then 53,199, about 14,000 and 6,006 triangles",
-    "feature": "detailed crew",
-    "cost": "On the owner's computer (RTX 5070 Ti, 3440 x 1440, high) 40 of them close by cost 0.60 ms of the graphics card and 0.18 ms of the processor more than the same number of today's crew: 360 to 296 frames a second in an empty scene, 212 to 193 on a full flight deck. 168 MB on the card once, for any number of people. A weaker graphics card has not been measured",
-    "review": "When it takes the place of today's crews, when further clothes are made, or when a weaker graphics card has been measured",
-    "until": "2027-06-30"
-  },
-  {
-    "metric": "asset/people/crewman.glb/draws",
-    "upTo": 17,
-    "reason": "The owner approved the looks of the detailed crew member and accepted on 2026-12-30, for the time being, that it goes beyond the guide for people, sooner than lower its quality",
-    "benefit": "People who hold up seen from close by. The finest level is only drawn within 3 metres, then 53,199, about 14,000 and 6,006 triangles",
-    "feature": "detailed crew",
-    "cost": "On the owner's computer (RTX 5070 Ti, 3440 x 1440, high) 40 of them close by cost 0.60 ms of the graphics card and 0.18 ms of the processor more than the same number of today's crew: 360 to 296 frames a second in an empty scene, 212 to 193 on a full flight deck. 168 MB on the card once, for any number of people. A weaker graphics card has not been measured",
-    "review": "When it takes the place of today's crews, when further clothes are made, or when a weaker graphics card has been measured",
-    "until": "2027-06-30"
-  },
-  {
     "metric": "assets/card",
-    "upTo": 1085,
-    "reason": "The owner approved the looks of the detailed crew member and accepted on 2026-12-30, for the time being, that it goes beyond the guide for people, sooner than lower its quality",
+    "upTo": 1125,
+    "reason": "The detailed crew is loaded beside today's crew until it takes its place: 196 MB of pictures and 18 MB of shapes in its files, for any number of people. 48 MB of it are the clothes of the 26 jobs. Accepted by the owner on 2026-12-30 for the time being",
     "benefit": "People who hold up seen from close by. The finest level is only drawn within 3 metres, then 53,199, about 14,000 and 6,006 triangles",
     "feature": "detailed crew",
-    "cost": "On the owner's computer (RTX 5070 Ti, 3440 x 1440, high) 40 of them close by cost 0.60 ms of the graphics card and 0.18 ms of the processor more than the same number of today's crew: 360 to 296 frames a second in an empty scene, 212 to 193 on a full flight deck. 168 MB on the card once, for any number of people. A weaker graphics card has not been measured",
-    "review": "When it takes the place of today's crews, when further clothes are made, or when a weaker graphics card has been measured",
+    "cost": "Measured: 1,123 MB. Allowed before: 1085. Without the savings of 2026-12-30 it would be 1,143: the skin's large second picture was dropped (no difference seen in close-ups), equal triangle lists are shared. After loading the game holds 1,660 MB with these crews and 1,438 with today's",
+    "review": "When it takes the place of today's crews (about 27 MB on the card go then, once what they hold has a small picture of its own), or in the optimisation phase, where compressed pictures would save about three quarters",
     "until": "2027-06-30"
   },
   {
     "metric": "assets/bytes",
-    "upTo": 43.6,
-    "reason": "The owner approved the looks of the detailed crew member and accepted on 2026-12-30, for the time being, that it goes beyond the guide for people, sooner than lower its quality",
+    "upTo": 46,
+    "reason": "The detailed crew adds 10 MB of files beside today's crew: 5.9 MB shapes, 4.1 MB pictures. The public game does not fetch them. Accepted by the owner on 2026-12-30 for the time being",
     "benefit": "People who hold up seen from close by. The finest level is only drawn within 3 metres, then 53,199, about 14,000 and 6,006 triangles",
     "feature": "detailed crew",
-    "cost": "On the owner's computer (RTX 5070 Ti, 3440 x 1440, high) 40 of them close by cost 0.60 ms of the graphics card and 0.18 ms of the processor more than the same number of today's crew: 360 to 296 frames a second in an empty scene, 212 to 193 on a full flight deck. 168 MB on the card once, for any number of people. A weaker graphics card has not been measured",
-    "review": "When it takes the place of today's crews, when further clothes are made, or when a weaker graphics card has been measured",
+    "cost": "Measured: 45.88 MB. Allowed before: 43.6. First visit until the menu: 15.3 s with today's crews, 16.0 s with these, on the owner's computer",
+    "review": "When it takes the place of today's crews (about 27 MB on the card go then, once what they hold has a small picture of its own), or in the optimisation phase, where compressed pictures would save about three quarters",
+    "until": "2027-06-30"
+  },
+  {
+    "metric": "asset/people/crewman-near.glb/triangles",
+    "upTo": 382000,
+    "reason": "One file holds the clothes and equipment of all 26 jobs. One person wears about a third of them (178,000 for the green jersey), and only within 3 metres. The first allowance was for one outfit. Accepted by the owner on 2026-12-30 for the time being, sooner than lower the approved quality",
+    "benefit": "Every job on three ships has its own clothes and equipment, which hold up from close by",
+    "feature": "detailed crew",
+    "cost": "Measured: 381,287. Allowed before: 260000. On the owner's computer (RTX 5070 Ti, 3440 x 1440, high; today's crews, then these): on the flight deck 226 and 209 frames a second, carrier from the air 167 and 161, largest fleet 100 and 100, twice that 62 and 61. No stutters, nothing built in play. A weaker graphics card has not been measured",
+    "review": "When a weaker graphics card has been measured, or in the optimisation phase, whichever is first",
+    "until": "2027-06-30"
+  },
+  {
+    "metric": "asset/people/crewman.glb/triangles",
+    "upTo": 167500,
+    "reason": "As above: all 26 outfits in one file, each person draws only their own. Accepted by the owner on 2026-12-30 for the time being, sooner than lower the approved quality",
+    "benefit": "Every job on three ships has its own clothes and equipment, which hold up from close by",
+    "feature": "detailed crew",
+    "cost": "Measured: 166,969 in three levels: 117,861, 36,421 and 12,687. Allowed before: 110000. On the owner's computer (RTX 5070 Ti, 3440 x 1440, high; today's crews, then these): on the flight deck 226 and 209 frames a second, carrier from the air 167 and 161, largest fleet 100 and 100, twice that 62 and 61. No stutters, nothing built in play. A weaker graphics card has not been measured",
+    "review": "When a weaker graphics card has been measured, or in the optimisation phase, whichever is first",
+    "until": "2027-06-30"
+  },
+  {
+    "metric": "asset/people/crewman.glb/draws",
+    "upTo": 20,
+    "reason": "The clothes of the other jobs are one more material at each level. Shared by a whole crew, however many they are, so it does not grow with people. Accepted by the owner on 2026-12-30 for the time being, sooner than lower the approved quality",
+    "benefit": "Every job on three ships has its own clothes and equipment, which hold up from close by",
+    "feature": "detailed crew",
+    "cost": "Measured: 20: seven materials at three levels, one of them without the lens. Allowed before: 17. On the owner's computer (RTX 5070 Ti, 3440 x 1440, high; today's crews, then these): on the flight deck 226 and 209 frames a second, carrier from the air 167 and 161, largest fleet 100 and 100, twice that 62 and 61. No stutters, nothing built in play. A weaker graphics card has not been measured",
+    "review": "When a weaker graphics card has been measured, or in the optimisation phase, whichever is first",
+    "until": "2027-06-30"
+  },
+  {
+    "metric": "asset/people/crewman-near.glb/draws",
+    "upTo": 7,
+    "reason": "Skin, cloth, two sheets of equipment and work clothes, hair, eyes and the clear lens each need a material of their own. Accepted by the owner on 2026-12-30 for the time being, sooner than lower the approved quality",
+    "benefit": "Every job on three ships has its own clothes and equipment, which hold up from close by",
+    "feature": "detailed crew",
+    "cost": "Measured: 7. Allowed before: the guide. On the owner's computer (RTX 5070 Ti, 3440 x 1440, high; today's crews, then these): on the flight deck 226 and 209 frames a second, carrier from the air 167 and 161, largest fleet 100 and 100, twice that 62 and 61. No stutters, nothing built in play. A weaker graphics card has not been measured",
+    "review": "When a weaker graphics card has been measured, or in the optimisation phase, whichever is first",
+    "until": "2027-06-30"
+  },
+  {
+    "metric": "asset/people/crewman-near.glb/bytes",
+    "upTo": 3.1,
+    "reason": "All 26 outfits at the finest level, already compressed. The guide of 3 is missed by one hundredth. Accepted by the owner on 2026-12-30 for the time being, sooner than lower the approved quality",
+    "benefit": "Every job on three ships has its own clothes and equipment, which hold up from close by",
+    "feature": "detailed crew",
+    "cost": "Measured: 3.03 MB. Allowed before: the guide. On the owner's computer (RTX 5070 Ti, 3440 x 1440, high; today's crews, then these): on the flight deck 226 and 209 frames a second, carrier from the air 167 and 161, largest fleet 100 and 100, twice that 62 and 61. No stutters, nothing built in play. A weaker graphics card has not been measured",
+    "review": "When a weaker graphics card has been measured, or in the optimisation phase, whichever is first",
     "until": "2027-06-30"
   }
 ]

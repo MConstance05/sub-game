@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { createCrewmen, crewmanRig, crewmanWarm, outfitOf, loadCrewman, loadCrewmanClose, DETAIL, freeLines, madeLines } from './crewman.js';
 import { createBody } from './crewmotion.js';
-import { CREWS, jobOf } from './crewwear.js';
+import { CREWS, jobOf, restOf } from './crewwear.js';
 import { createHeld, figures, PART } from './peoplefigure.js';
 import { PROP, JOINT, BONES } from './crewmoves.js';
 import { lampDark } from './lamps.js';
@@ -14,8 +14,8 @@ const NAMES = { kneel: 'crank', stop: 'halt' }, GOES = new Set(['walk', 'run', '
 export const moveOf = (act, rig) => { const n = NAMES[act] ?? act; return rig.clips[n] ? n : 'idle'; };
 const NEAR = 160, up = new THREE.Vector3(), q = new THREE.Quaternion(), place = new THREE.Matrix4(), ONE = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(); // metres within which things in the hand are drawn
 
-export async function newCrews() { await loadCrewman(); if (!DETAIL.finest) await loadCrewmanClose(); figures.make = crewOf; figures.warm = () => { const held = createHeld(1), g = crewmanWarm(Object.keys(CREWS).map(kinds)); held.count = 1; held.setMatrixAt(0, new THREE.Matrix4()); return [...g, held]; }; }
-const kinds = (crew) => CREWS[crew].map((n) => outfitOf(n)); // what may be seen together on one ship
+export async function newCrews() { await loadCrewman(!DETAIL.finest); if (!DETAIL.finest) await loadCrewmanClose(); figures.make = crewOf; figures.warm = () => { const held = createHeld(1), g = crewmanWarm(Object.keys(CREWS).map(kinds)); held.count = 1; held.setMatrixAt(0, new THREE.Matrix4()); return [...g, held]; }; }
+const kinds = (crew) => CREWS[crew].flatMap((n) => [outfitOf(n), outfitOf(n, 0, true)]); // what may be seen together on one ship
 
 // How the hand and the head of the figure of today lie in ours: what is held is made for that one
 const S = Math.SQRT1_2, V = (a) => new THREE.Vector3(...a), basis = (d, n) => { const x = d.clone().normalize(), y = n.clone().addScaledVector(x, -n.dot(x)).normalize(); return new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)); };
@@ -30,7 +30,7 @@ const bones = {}, hold = (body) => { for (const [n, b, fit] of fitting(body.rig)
 // What createPeople of peoplefigure.js gives, with these people: show() takes the same list
 export function crewOf(count) {
   const rig = crewmanRig(), g = createCrewmen(count), draw = g.userData.show, done = g.userData.dispose, who = new Map(), list = [], held = createHeld(count); g.add(held); let turn = 0;
-  const join = (p, i) => { const seed = ((p.n ?? i) * 0.618034 + count * 0.13) % 1, name = moveOf(p.act, rig), m = { wear: outfitOf(jobOf(p, i), (p.n ?? i) % 3), body: createBody(rig, { seed, name }), act: p.act, turn: 0 }; m.body.seek(seed * m.body.length); who.set(p, m); return m; };
+  const join = (p, i) => { const seed = ((p.n ?? i) * 0.618034 + count * 0.13) % 1, name = moveOf(p.act, rig), m = { wear: outfitOf(jobOf(p, i), (p.n ?? i) % 3, restOf(p)), body: createBody(rig, { seed, name }), act: p.act, turn: 0 }; m.body.seek(seed * m.body.length); who.set(p, m); return m; };
   g.userData.show = (people, dt, camera) => {
     turn++; list.length = 0; g.updateWorldMatrix(true, false); up.set(0, 1, 0).applyQuaternion(g.getWorldQuaternion(q).invert());
     for (const [i, p] of people.entries()) {
