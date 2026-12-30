@@ -9,6 +9,7 @@
 // goes off so near the surface that the hollow would reach it blows straight out through it.
 // The deeper it was, the less of it breaks the surface: everything seen from above is drawn `share` times as big, see surfaceShare in constants.js.
 import * as THREE from 'three';
+import { seenPast } from './insight.js';
 import { SUN, shared, daylight, DEEPS, HIGH_AIR, GREAT, GREAT_GLSL, greatAt, startGreat, startTide, waveHeight, SWELL_GLSL, AFLOAT_GLSL, seaUniforms } from './water.js';
 import { billows, soft, farFirst } from './nuclear.js';
 import { coarse, coarseness, crowded } from './coarse.js';
@@ -515,7 +516,7 @@ function createDeepNuke(scene, effects, terrain, common) {
         u.uLow.value = Math.max(low, -size_ * 5); u.uSky.value.set(swell - mid, -mid); u.uThin.value = 0.35 * done + 0.65 * gone; u.uFray.value = gone; u.uGlow.value = 0.65 * Math.exp(-since / 0.8) + 0.18 * Math.exp(-since / 2.4) + 0.10 * surge; u.uBound.value = Math.max(size_ * (3.2 + 2.6 * slam) + 20, -u.uLow.value + 10) / K; }
       if (fizz.visible) { u = fizz.material.uniforms; u.uAt.value.set(at.x, start * size, at.z); u.uNow.value.set(since, -start); u.uSilt.value = hug > 0.3 ? 20 * (1 - Math.exp(-since / 4)) : -999; u.uHeat.value = Math.exp(-since / 1.8); u.uGone.value = Math.max(soft(climb + 4, climb + 9, since), spent * soft(climb, climb + 6, since)); }
       // the light
-      const near = s > 0 ? Math.min(-4, open ? at.y : mid * size) : at.y + 30 * kOf.value * hug * Math.min(1, R / 60), dim = kind === 'clear' ? 0.62 : 1; for (const g of [glare, veil]) { g.visible = under && L > 0.004; g.material.uniforms.uAt.value.set(at.x, near, at.z); g.material.uniforms.uL.value = L * dim; g.material.uniforms.uR.value = Math.max(s > 0 ? f * 0.8 : R, 42 * soft(0.5, 1, out)); } // never so narrow that it gathers into a spark
+      const near = s > 0 ? Math.min(-4, open ? at.y : mid * size) : at.y + 30 * kOf.value * hug * Math.min(1, R / 60), dim = kind === 'clear' ? 0.62 : 1; for (const g of [glare, veil]) { g.visible = under && L > 0.004; g.material.uniforms.uAt.value.set(at.x, near, at.z); g.material.uniforms.uL.value = L * dim * (g === veil && g.visible ? 0.25 + 0.75 * seenPast(terrain, camera.position, veil.material.uniforms.uAt.value, 30) : 1); /* the water before a hill still shines, but not as if the hill were not there */ g.material.uniforms.uR.value = Math.max(s > 0 ? f * 0.8 : R, 42 * soft(0.5, 1, out)); } // never so narrow that it gathers into a spark
       sea.lamp.set(at.x, near + 45 * size * hug, at.z, under ? size * (t < C ? 80000 : 80000 - 54000 * soft(0, 1, s)) * 1.6 * Math.min(L, 3) : 0); sea.flare.set(at.x, near, at.z, under ? Math.min(1.15, L * 1.1) : 0);
       // the water that goes with it, and streaks as long as the shutter is open
       const push = pushAt(t), was = pushAt(Math.max(0, t - 0.045)); specks.visible = under && away < DEEP.faint; u = specks.material.uniforms; u.uAt.value.copy(at); u.uNow.value = push; u.uWas.value = was; u.uL.value = Math.max(L, 0.6) * (kind === 'clear' ? 1 : 2.2); u.uAge.value = t; u.uSpin.value = s > 0 ? 1 - Math.exp(-s / 3) : 0; u.uFade.value = 1 - soft(8, 16, s);

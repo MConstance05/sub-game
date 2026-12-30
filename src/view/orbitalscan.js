@@ -12,6 +12,7 @@ const u = {
   uBeamB: { value: Array.from({ length: BEAMS }, () => new THREE.Vector4(1, 0, 0, 0)) }, // half its length, brightness, seed, how far it has dropped into place (0 to 1)
   uCount: { value: 0 }, uShip: { value: new THREE.Vector3() }, uArm: { value: new THREE.Vector2(16, 0) }, // the point between the two lamps under the ship, and from there to one of them: x, z
   uBang: { value: new THREE.Vector2(0, 0) }, // the shock front in the water: how far it has come, how bright
+  uFireSeen: { value: 1 }, // how much of it the hills leave free: none of what they hide is mirrored in the sea before them
   uFire: { value: new THREE.Vector4(0, 0, 0, 1) }, uFireCol: { value: new THREE.Vector4(1, 0.7, 0.3, 0) }, // the fireball: where, its radius; its colour and how much light it gives
 };
 export const lightUniforms = u;
@@ -69,7 +70,7 @@ function wallMesh() {
 
 // What the walls and the fireball do to anything they shine on. P: the place, N: its normal, wet: 1 on the sea
 const SHINE = /* glsl */ `
-  uniform vec4 uFire, uFireCol; uniform float uDuskUp; uniform vec2 uBang;
+  uniform vec4 uFire, uFireCol; uniform float uDuskUp, uFireSeen; uniform vec2 uBang;
   vec3 pulse(vec3 P) { return uBang.y < 0.004 ? vec3(0.0) : vec3(0.62, 0.82, 0.80) * uBang.y * gauss(length(vec3(P.x - uFire.x, P.y, P.z - uFire.z)) - uBang.x, 14.0 + uBang.x * 0.035); }
   vec3 shine(vec3 P, vec3 N, vec3 v, float dist, float m, float wet, float grain) {
     vec3 sum = vec3(0.0); m = min(m, 9.0);
@@ -79,7 +80,7 @@ const SHINE = /* glsl */ `
       if (wet > 0.5) { vec3 n2 = vec3(-a.w, 0.0, a.z), r = reflect(-v, N); r.y = abs(r.y) + 0.015; float c = dot(r, n2), t = -d / (abs(c) < 0.001 ? 0.001 : c); // the wall mirrored in every wave
         if (t > 0.0) { vec3 h = P + r * t; float x2 = dot(h.xz - a.xy, a.zw), f = 0.06 + 0.94 * pow(1.0 - max(dot(N, v), 0.0), 4.0); vec2 q = wall(x2, b, m * 2.5 + t * 0.012, uTime); sum += glow(vec2(q.x * 1.2, q.y * 0.55)) * f * 1.05 * exp(-h.y / 900.0) * exp(-t / 1600.0) * b.y * land; } } }
     if (uFireCol.w > 0.001) { vec3 L = uFire.xyz - P; float D = length(L); L /= D; float near = uFire.w / D, fall = min(near * near * 2.6, 1.4) + 0.20 * exp(-D / 2600.0);
-      if (wet > 0.5) { vec3 r = reflect(-v, N); r.y = abs(r.y) + 0.01; float c = dot(r, L), miss = sqrt(max(1.0 - c * c, 0.0)) * D / uFire.w, hit = c > 0.0 ? 1.0 - smoothstep(0.55, 1.45, miss) : 0.0, f = 0.10 + 0.90 * pow(1.0 - max(dot(N, v), 0.0), 3.0); sum += uFireCol.rgb * uFireCol.w * (hit * f * 1.05 + fall * 0.10 * (0.6 + 0.8 * grain)) * exp(-dist / 5200.0); }
+      if (wet > 0.5) { vec3 r = reflect(-v, N); r.y = abs(r.y) + 0.01; float c = dot(r, L), miss = sqrt(max(1.0 - c * c, 0.0)) * D / uFire.w, hit = c > 0.0 ? 1.0 - smoothstep(0.55, 1.45, miss) : 0.0, f = 0.10 + 0.90 * pow(1.0 - max(dot(N, v), 0.0), 3.0); sum += uFireCol.rgb * uFireCol.w * (hit * f * 1.05 * uFireSeen + fall * 0.10 * (0.6 + 0.8 * grain)) * exp(-dist / 5200.0); }
       else if (P.y < 5.0 && N.y < 0.0) { // the sea's ceiling, seen from below: the fire burns through it, brightest right under the ball
         float Q = length(P.xz - uFire.xz) / uFire.w, big = texture2D(uNoise, (P.xz - uFire.xz) / uFire.w * 0.42 + 0.3).r; sum += uFireCol.rgb * vec3(1.15, 0.78, 0.42) * uFireCol.w * ((exp(-pow(abs(Q), 2.0) * 0.75) * smoothstep(0.18, 0.75, big + 0.35 * exp(-pow(abs(Q), 2.0) * 3.0)) * 1.5 + min(fall, 0.8) * 0.20) * (0.60 + 0.7 * grain)); }
       else sum += uFireCol.rgb * uFireCol.w * fall * (0.06 + 0.60 * max(dot(N, L), 0.0)) * (0.6 + 0.7 * grain); }
