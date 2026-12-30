@@ -2,30 +2,30 @@
 
 What to improve in the code of Sub Game, in small steps, and what to leave alone. The evidence behind it is in [codebase health](codebase-health.md), measured on 30 December 2026 at commit `016cf6e`. F1 to F6 are the faults listed there.
 
-**Nothing here is commissioned.** As agreed in the [project direction](project-direction.md), the owner chooses. Each item is a pull request or a short series of them, can be stopped after any step, and leaves the game playing the same unless it says otherwise.
+**The first round is done** (30 December 2026, pull request 142): see [what was done](#the-first-round-what-was-done). **Everything else here is not commissioned.** As agreed in the [project direction](project-direction.md), the owner chooses. Each item is a pull request or a short series of them, can be stopped after any step, and leaves the game playing the same unless it says otherwise.
 
 ## The plan at a glance
 
 | | Item | Priority | Size | When |
 | --- | --- | --- | --- | --- |
 | **A. Repair** | | | | |
-| R1 | Unlimited hypersonic missiles can be fired | High | Very small | Now |
-| R2 | One error doesn't end the match | High | Small | Now |
-| R3 | Errors on the page are caught and named correctly | Medium | Small | Now |
-| R4 | Recover from a lost graphics card | Medium | Small | Before Steam |
+| R1 | Unlimited hypersonic missiles can be fired | High | Very small | **Done** |
+| R2 | One error doesn't end the match | High | Small | **Done** |
+| R3 | Errors on the page are caught and named correctly | Medium | Small | **Done** |
+| R4 | Recover from a lost graphics card | Medium | Small | **Message done**, recovery before Steam |
 | **B. Safety net** | | | | |
-| R5 | Open the built game in a browser before publishing | High | Small | Now |
-| R6 | Shared test helpers, malformed messages, repeatable matches | Medium | Small | Soon |
-| R7 | Tests that find forgotten places | High | Small | Before the next weapon |
-| R8 | Bring the documents up to date, add a map of the code | Medium | Small | Soon |
-| R9 | Housekeeping on GitHub and unused exports | Medium | Very small | Soon |
+| R5 | Open the built game in a browser before publishing | High | Small | **Done, reporting only** |
+| R6 | Shared test helpers, malformed messages, repeatable matches | Medium | Small | **Helpers, nonsense and repeatable matches done** |
+| R7 | Tests that find forgotten places | High | Small | **Done** |
+| R8 | Bring the documents up to date, add a map of the code | Medium | Small | **Done** |
+| R9 | Housekeeping on GitHub and unused exports | Medium | Very small | **Exports and Node done, GitHub settings open** |
 | **C. Structure** | | | | |
 | R10 | One answer to "may I fire?" | High | Medium | Before submarine classes and shared boats |
 | R11 | Divide `main.js` and `hud.js` by subject | High | Medium, in steps | After pull request 130, then along the way |
 | R12 | One table of keys and actions | Medium | Medium | Before controllers and Steam |
 | R13 | One table of facts about weapons | Medium | Small to medium | Before several new weapons |
 | R14 | Write down and test what messages contain | Medium | Small | Before teams and shared boats |
-| R15 | A linter now, a formatter at a quiet moment | Medium | Small, then small but disruptive | Linter soon |
+| R15 | A linter now, a formatter at a quiet moment | Medium | Small, then small but disruptive | **Linter done**, formatter at a quiet moment |
 | R16 | Effects register themselves in `Stage` | Low | Small | With the next new effect |
 | R17 | Loosen the circle in the rules | Low | Small to medium | When next working on carriers |
 | R18 | Divide `game.js` and `stage.js` by subject | Medium | Medium, in steps | After R11 has proved itself |
@@ -37,7 +37,22 @@ What to improve in the code of Sub Game, in small steps, and what to leave alone
 | R23 | A version in stored settings | Low | Very small | Before anything stored is renamed |
 | R24 | Checked data files for content | Low | Medium | With modding |
 
-**If only one round is commissioned:** R1, R2, R3, R5, R7, R8 and R9. They are small, hardly touch the files that others work on, and make everything after them safer.
+## The first round: what was done
+
+| | Done | Still open |
+| --- | --- | --- |
+| R1 | `sim/stock.js` turns stocks into messages and back in one place. Tests for all 16 stocks: unlimited, three, one, none, switched off, as counted, fired and shown | |
+| R2 | `net/check.js` turns malformed messages away. An order that fails is dropped, written down, and the match checked. Five faults and the guest is disconnected. An error in a step ends the match with a reason, and the room stays | A guest can come back and send five more |
+| R3 | `faults.js`: plain words, once each, a list to copy with build and protocol. Reasons for a failed start. One picture that fails no longer freezes the game. Names are made safe once | |
+| R4 | The player is told when the graphics don't come back within six seconds | Trying it on a real driver crash, and coming back into the seat |
+| R5 | `npm run smoke`, and a check on pull requests that only reports | Making it a condition for publishing, after about ten reliable runs |
+| R6 | `test/helpers.js`, seeded nonsense, the same match twice, ten matches in one room | Moving old tests to the helpers, dividing `game.test.js` |
+| R7 | `test/complete.test.js` | Single fields of a snapshot (R14) |
+| R8 | [Map of the code](architecture.md), README, note in the technical assessment | |
+| R9 | Unused exports removed, Node versions corrected, time limits in the workflows | Protecting `main`, closing pull requests 111 and 113, old branches, retiring parts of `tools/assess`: settings and deletions are the owner's |
+| R15 | `npm run lint` with oxlint, for real mistakes only | About 80 unused names (`npx oxlint` lists them): remove them when working on those files. The formatter |
+
+**A neighbour of this plan:** the design for submarine damage (pull request 140) wants a description of rooms and parts of a hull, and moves the damage rules out of `game.js`. If it is commissioned, build its hull description together with R20, let its "can this still be used?" be part of R10, and leave damage out of R18.
 
 ## Which cleanup comes before which feature
 
@@ -371,11 +386,12 @@ These are preparations for features that aren't commissioned. Doing them earlier
 
 ## Suggested order
 
-1. **One small round now:** R1, R2, R3, R7, R8, R9 and the linter from R15. R5 alongside, first only reporting.
-2. **After pull request 130:** steps 1 and 2 of R11, then R10 with step 4.
-3. **Along with normal work:** the rest of R11, R6, R13, R14. One step for each feature that passes that way.
-4. **On a quiet day:** the formatter.
-5. **When a feature is chosen:** its line in the table above.
+1. **Done:** the first round, above.
+2. **Next, as soon as pull request 130 is merged:** steps 1 and 2 of R11 (help texts and match settings out of `main.js`), then R10 with step 4. The browser test now guards the menus while that happens.
+3. **After about ten reliable runs of the browser test:** make it a condition for publishing (R5), and protect `main` (R9).
+4. **Along with normal work:** the rest of R11, R13 and R14. One step for each feature that passes that way. R14 before teams or shared boats.
+5. **On a day without open pull requests:** the formatter (R15).
+6. **When a feature is chosen:** its line in the table above. R4 before the desktop trial is shown to anybody.
 
 ## Keeping this up to date
 

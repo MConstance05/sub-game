@@ -42,7 +42,7 @@ globalThis.Worker = class {
 const { Session } = modules.registerHooks ? await import('../src/net/session.js') : {};
 
 const quiet = (t) => { const said = []; t.mock.method(console, 'error', (...a) => said.push(a.join(' '))); return said; };
-function player(join) { const p = { got: [], states: [] }; p.s = new Session({ message: (m) => p.got.push(m), status: (x) => p.states.push(x), failed: (x) => (p.failed = x) }); join(p.s); p.of = (t) => p.got.filter((m) => m.t === t); p.snaps = () => p.of('s'); return p; }
+function player(join) { const p = { got: [], states: [], faults: [] }; p.s = new Session({ message: (m) => p.got.push(m), status: (x) => p.states.push(x), failed: (x) => (p.failed = x), fault: (f) => p.faults.push(f) }); join(p.s); p.of = (t) => p.got.filter((m) => m.t === t); p.snaps = () => p.of('s'); return p; }
 async function room(t, { guests = 1, pad = 0, watch = [], start = true } = {}) {
   net.bend = null; net.sent.length = 0; const all = [], host = player((s) => s.host('Host')); all.push(host); t.after(async () => { net.bend = null; for (const p of all) p.s.close(); await wait(200); });
   await until(() => host.of('lobby').length, 'the lobby'); const code = host.of('lobby')[0].code; assert.equal(code.length, 4);
@@ -100,6 +100,15 @@ test('nonsense from a guest does not stop the match, and the host hangs up when 
   quiet(t); const r = await room(t, { guests: 2 }), [bad, good] = r.guests, link = bad.s.link, P = (o) => link.send({ t: 'part', id: 1, n: 0, of: 2, len: 9, s: 'x', ...o });
   for (const o of [{ of: 5, id: 1 }, { n: 7, id: 2 }, { s: 5, id: 3 }, { len: -1, id: 4 }]) P(o); link.send(null); link.send([1]); link.send({ t: 'zzz' }); await wait(80); assert.equal(link.open, true, 'four are forgiven');
   P({ id: 9, of: 1e9 }); await until(() => !link.open, 'the host to hang up'); await until(() => bad.of('joined').length === 2, 'to be let in again'); assert.equal(good.of('joined').length, 1); await steady({ guests: [good] });
+});
+test('orders that would have ended the match for everybody are dropped and written down, and the one who goes on with it loses the connection', async (t) => {
+  quiet(t); const r = await room(t, { guests: 2 }), [bad, good] = r.guests, link = bad.s.link, evil = { toString: 1, valueOf: 1 };
+  link.send({ t: 'join', v: 95, name: evil }); link.send({ t: 'view', id: null, by: evil }); link.send({ t: 'in', fish: 1, frud: evil }); link.send({ t: 'act', a: evil }); await until(() => r.host.faults.length === 4, 'four reports'); assert.equal(link.open, true, 'four are forgiven');
+  assert.ok(r.host.faults.every((f) => f.kind === 'input' && /a value called/.test(f.what))); assert.match(r.host.faults[1].what, /^view/); await steady(r); link.send({ t: 'in', dive: evil }); await until(() => !link.open, 'the host to hang up');
+  await steady({ guests: [good] }); assert.equal(r.host.failed, undefined); assert.equal(good.of('joined').length, 1); assert.equal(r.host.of('matchEnd').length, 0);
+});
+test('a stranger who sends nonsense instead of a name changes nothing for the others', async (t) => {
+  quiet(t); const r = await room(t), peer = new net.Peer(), l = peer.connect(`sub-game-v1-${r.code}`); l.on('open', () => { for (let i = 0; i < 9; i++) l.send({ t: 'join', v: 95, name: { toString: 1, valueOf: 1 } }); }); await until(() => r.host.faults.length >= 5 && !l.open, 'the host to hang up'); await steady(r); assert.equal(r.host.of('lobby').at(-1).players.length, 2); peer.destroy();
 });
 test('somebody with another version is told so, and is not let in', async (t) => {
   const r = await room(t, { start: false }), peer = new net.Peer(), l = peer.connect(`sub-game-v1-${r.code}`), got = []; l.on('open', () => l.send({ t: 'join', v: 93, name: 'Old' })); l.on('data', (m) => got.push(m)); await until(() => got.length, 'an answer');

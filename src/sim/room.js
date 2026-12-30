@@ -16,12 +16,14 @@ const terrain = buildTerrain();
 const RECONNECT_GRACE = 45_000;
 
 const randomId = (bytes) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, '0')).join('');
-export const cleanName = (n) => String(n ?? '').replace(/[\p{C}]/gu, '').trim().slice(0, 16) || 'Captain';
+export const cleanName = (n) => (typeof n === 'string' ? n : Number.isFinite(n) ? `${n}` : '').replace(/[\p{C}]/gu, '').trim().slice(0, 16) || 'Captain';
 
 export class Room {
-  constructor(code, onEmpty) {
+  // onFault(error, where): told when a step of the match fails. Without it the error goes on to whoever moves the match, as in the tests
+  constructor(code, onEmpty, onFault = null) {
     this.code = code;
     this.onEmpty = onEmpty;
+    this.onFault = onFault;
     this.players = []; // everyone in the room. Those with `watch` have no submarine
     this.hostId = null;
     this.wins = 2;
@@ -120,7 +122,7 @@ export class Room {
       case 'in': if (!p.watch) this.game?.input(p.id, m); break;
       case 'act': if (!p.watch) this.game?.action(p.id, m); break;
       case 'look': if (!p.watch) { const to = this.seenBy(p.id); if (to.length) { p.look = cleanLook(m); for (const q of to) if (!q.conn?.busy) this.send(q, { t: 'look', id: p.id, ...p.look }); } } break;
-      case 'view': this.see(p, typeof m.id === 'string' ? m.id : null, Math.sign(m.by) || 0); break;
+      case 'view': this.see(p, typeof m.id === 'string' ? m.id : null, Number.isFinite(m.by) ? Math.sign(m.by) : 0); break;
       case 'watch': // take a submarine, or only watch. Never during a match: nobody may see everything and then play on
         if (this.phase !== 'lobby' || !!m.on === !!p.watch || (m.on ? this.watchers.length >= MAX_WATCHERS : this.seats.length >= MAX_PLAYERS)) break;
         p.color = m.on ? null : this.freeColor(); p.watch = !!m.on; p.ready = false; this.sendLobby(); break;
@@ -182,7 +184,7 @@ export class Room {
     this.nextRound();
     const step = 1000 / TICK_RATE;
     let last = performance.now(), owed = 0, sinceSnap = 0;
-    this.timer = setInterval(() => {
+    this.timer = setInterval(() => { try {
       const now = performance.now();
       owed = Math.min(owed + now - last, 250); // after a stall, slow down rather than jump
       last = now;
@@ -192,7 +194,16 @@ export class Room {
         sinceSnap += step;
       }
       if (this.timer && sinceSnap >= 1000 / SNAPSHOT_RATE) { sinceSnap %= 1000 / SNAPSHOT_RATE; this.sendSnapshots(); }
-    }, step / 2);
+    } catch (e) { this.broke(e, 'step'); } }, step / 2);
+  }
+
+  // After an error in an order: what of the match is not in order any more, or null
+  hurt() { return this.phase !== 'playing' ? null : this.game && this.timer ? this.game.damaged() : 'start'; }
+  // Something in the rules themselves went wrong. Nobody knows what state the match is in then, so it isn't played on: it ends for everybody, without a winner, and
+  // all of them are in the lobby again, from where another one can start
+  broke(e, where) {
+    if (!this.onFault) throw e; this.onFault(e, where, this.game && { map: this.map, layout: this.ground, round: this.round, time: Math.round(this.game.time), custom: this.custom });
+    if (this.phase === 'playing') this.endMatch(null, true);
   }
 
   nextRound() {
@@ -248,10 +259,11 @@ export class Room {
     }
   }
 
-  endMatch(winner) {
+  // broken: it was not played to an end, but stopped by an error of the game
+  endMatch(winner, broken = false) {
     for (const p of this.players) this.lookThrough(p, null);
     this.stop();
-    this.broadcast({ t: 'matchEnd', winner, practice: this.practice, custom: this.custom, players: this.roster(), targets: this.bots.map(({ id, name, color }) => ({ id, name, color, score: this.botScore.get(id) ?? 0 })) });
+    this.broadcast({ t: 'matchEnd', ...(broken && { broken }), winner, practice: this.practice, custom: this.custom, players: this.roster(), targets: this.bots.map(({ id, name, color }) => ({ id, name, color, score: this.botScore.get(id) ?? 0 })) });
     this.phase = 'lobby';
     for (const p of [...this.players]) if (!p.conn) this.remove(p);
     this.sendLobby();

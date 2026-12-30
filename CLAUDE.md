@@ -1,12 +1,14 @@
 # Sub Game
 
-Browser submarine game: three.js and Vite, no framework. `README.md` explains the game, the folders and the commands (`npm ci`, `npm test`, `npm run build`). Every push to `main` publishes the game, so work on a branch and open a pull request.
+Browser submarine game: three.js and Vite, no framework. `README.md` explains the game, the folders and the commands (`npm ci`, `npm test`, `npm run lint`, `npm run build`, `npm run smoke`). Every push to `main` publishes the game, so work on a branch and open a pull request.
 
 **What the owner has decided about the future of the game is in `docs/project-direction.md`** (technology, Steam, multiplayer, budgets, trials). Follow it, and don't start roadmap items that have not been commissioned.
 
 The state of the technology, measured limits, and the recommended path are in `docs/technical-assessment.md`. Read it before a large technical change. Tools to measure again: `tools/perf/README.md`.
 
 What is fragile in the code, and which cleanup belongs before which feature: `docs/codebase-health.md` and `docs/cleanup-roadmap.md`. Look there before starting a new submarine class, teams, shared boats, servers or a division of `main.js`. Its items aren't commissioned by themselves either.
+
+**Where things are, who owns what and which files a common job touches: `docs/architecture.md`.** Read it before searching the code.
 
 ## Visual work
 
@@ -28,5 +30,6 @@ What is fragile in the code, and which cleanup belongs before which feature: `do
 
 - This repository is public: no reference pictures from the owner, no personal details, no keys, and only models and sounds that may be redistributed.
 - New materials are built and drawn once in `src/view/warm.js`; the number of shader programs must not rise in play.
+- Errors aren't swallowed: `faults.report` or `missing('what')` (`src/faults.js`). Whatever comes from another player is checked before it is used.
 - Values that move in a match are blended in `src/net/interp.js`. Lists in snapshots are fresh copies.
 - Browser tests must block pointer lock before the page loads, or they take the mouse of whoever uses the computer.

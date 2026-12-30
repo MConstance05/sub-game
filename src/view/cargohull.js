@@ -30,4 +30,3 @@ export function stow() {
   });
   return { bays, crates, rnd };
 }
-export const BAYS = stow().bays;

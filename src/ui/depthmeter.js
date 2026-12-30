@@ -3,7 +3,7 @@
 import { ANTI, SUB, WORLD, clamp } from '../sim/constants.js';
 
 const FONT = '"Barlow Condensed", "Arial Narrow", sans-serif', AMBER = '#ffc452', RED = '#ff5a45', WHITE = '#e9f1f3', SAND = '#cbb58c', LAYER = '#8fc7dd', DIM = 'rgba(214,228,233,0.62)', FAINT = 'rgba(214,228,233,0.4)';
-export const DEPTH_MAX = 440, WIDTH = 185, HEIGHT = 340; // what it measures on a 1080p screen. Larger screens show it larger
+export const DEPTH_MAX = 440, HEIGHT = 340; // what it measures on a 1080p screen. Larger screens show it larger
 const X = 90, TOP = 16, GAP = 15, LEAST = 0.85; // the line, the surface, how far apart names stay, and the smallest that its letters get: a lower window only shortens the line
 // What you can do while you are shallow enough. Both kinds of missiles against what flies reach equally deep
 const ZONES = [['Satellite', SUB.periscopeDepth, WHITE], ['Missiles', SUB.missileDepth, '#7fe3c4'], ['Air defence', ANTI.depth, '#9fd8ff']];

@@ -1,0 +1,52 @@
+# Plays the built game once in a real browser: load, menu, a match, steer, dive, fire, map, end, a second match (test/browser/smoke.mjs). It says whether the game still
+# works, and nothing about its speed.
+#
+# REPORTING ONLY for now: a failure shows as a warning and in the summary, and blocks nothing. Once it has been reliable for a while: take out `continue-on-error`,
+# and run it in pages.yml before the site is published.
+name: Browser test
+
+on:
+  pull_request:
+    paths-ignore: ['docs/**', '**/*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Play the built game
+        id: play
+        continue-on-error: true
+        timeout-minutes: 40
+        run: npm run smoke -- --dist dist --out smoke
+      - name: Show the result
+        if: always()
+        run: |
+          if [ -f smoke/summary.md ]; then cat smoke/summary.md >> "$GITHUB_STEP_SUMMARY"; else echo "The browser test stopped before it had a result. See the log." >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ "$PLAYED" != "success" ]; then echo "::warning title=Browser test::The built game did not pass its browser test. It only reports for now. See the summary and the pictures."; fi
+        env:
+          PLAYED: ${{ steps.play.outcome }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: browser-test
+          path: smoke
+          retention-days: 14
+          if-no-files-found: ignore

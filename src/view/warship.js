@@ -18,6 +18,7 @@ import { skinOf, holeSheet, createHoles } from './shipholes.js';
 import { loadCiws, ciwsParts, partsOf, turnBarrels, TILT } from './ciws.js';
 import { WARSHIP } from '../sim/constants.js';
 import file from '../assets/destroyer.glb?url';
+import { missing } from '../faults.js';
 
 const BOW = -76.5, DZ = 3, NZ = 52, LOW = -6.3, DY = 1.55, NY = 25; // where the width of the hull and the houses on it is measured
 const MOVING = /^(gun_1|ciws_|director_|radar_|torpedo_tubes_|propeller_|rudder_)/;
@@ -114,7 +115,7 @@ function worn(mat) {
 // Fetched while the loading screen is up
 export async function loadWarship() {
   if (kit) return;
-  const [{ scene }] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(file), loadCiws().catch(() => {})]); scene.traverse((o) => { if (o.isMesh) unpack(o.geometry); }); scene.updateMatrixWorld(true);
+  const [{ scene }] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(file), loadCiws().catch(missing('Close-in guns'))]); scene.traverse((o) => { if (o.isMesh) unpack(o.geometry); }); scene.updateMatrixWorld(true);
   const found = {}, fixed = {}, movers = [], hatches = []; let map = null, hatch = null;
   scene.traverse((o) => {
     if (/_hatch_/.test(o.name)) { hatches.push(o.matrixWorld.clone()); hatch ??= o.geometry; return; }
