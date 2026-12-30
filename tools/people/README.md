@@ -42,9 +42,20 @@ Not in the public game: the owner decides when. In a build for developers `?newc
 
 **Checked on 2026-12-30:** usual (7 crews, 74 to 88 people), largest (16, 170 to 184) and double fleet (32, 340 to 368): everybody drawn, 209 programs from start to end, JavaScript memory back to 53 to 55 MB after each round.
 
+Times on the owner's computer (Ryzen 7 9800X3D, RTX 5070 Ti, 3440 x 1440, high), four runs each in turns, frames a second and the slowest 1%:
+
+| Scene | Today's crews | New crews | Per picture |
+|---|---|---|---|
+| On the flight deck, eye level | 219 (154) | 203 (158) | +0.35 ms |
+| Carrier and its group from the air | 161 (116) | 156 (110) | +0.18 ms |
+| Largest fleet of the lobby | 99 (83) | 98 (82) | +0.12 ms |
+| Twice that fleet | 60 (47) | 59 (47) | +0.34 ms |
+
+The two fleet scenes are seen from afar, where the people are small. No stutters in either. First visit until the menu 15.5 to 16.0 s, later visits 9.5 to 9.6 s. A weaker graphics card has not been measured.
+
 **Accepted costs:** beyond the guide for people in draw calls, triangles, memory and size, allowed until 2027-06-30 in `tools/perf/exceptions.json` with the measured times. When they go live, `loaded/memory.textures` (+164 MB), `loaded/memory.total` (1,613 MB, the budget is 1,600) and `carrier-deck/draws.mean` (+65) need an allowance too. Why it is worth it: see there.
 
-**Still to do before they replace anybody:** clothes and colours of the other jobs, for now everybody wears the green jersey, sailors and cargo crews too; approval of the times with whole fleets.
+**Still to do before they replace anybody:** clothes and colours of the other jobs, for now everybody wears the green jersey, sailors and cargo crews too; the credit for the recorded movement (CC BY, see CREDITS.md) where players can read it.
 
 **Small things for later:** single lashes and brow hairs from a hand's breadth away; the vest is a little thick at the shoulder; hands on the valve wheel of the destroyer sit below its rim (the same with today's crew); knees slightly bent in some standing jobs.
 
