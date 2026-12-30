@@ -5,6 +5,7 @@ import {
   noiseLevel, clamp, wrapAngle, bearingTo,
   QUIET, ROCKETS, SKYPOD, WIRE, TRAFFIC, NEEDLE, NUKETORP, nukeTorpDamage, ARRAY, LISTEN, LOADS, RACKS, fitRacks, SWAP, TOMAHAWK, heardFrom, hushed, hearingOf,
 } from './constants.js';
+import { boatOf, USUAL } from '../boats/index.js';
 import { waveField, wayTo, merged, echoStep } from './waves.js';
 import { startTraffic, moveTraffic, identify, shipAt, shipSeen, afloat, trafficHeard } from './traffic.js';
 import { pilotInput, flownBy, spotted, mindBoat } from './pilot.js';
@@ -152,7 +153,7 @@ export class Game {
       ...this.arm(hyper), missileCd: 0, icbms: this.full('icbm'), deeps: this.full('deep'), bay: null, bays: [], silos: layOut(this.allowed('icbm') ? this.full('icbm') : 0, this.allowed('icbm') ? this.full('deep') : 0), antis: this.full('anti'), decoys: this.full('decoy'), antiCd: 0, auto: false, flare: 0, decoyCd: 0, decoyUp: DECOY.ready, decoyLoad: 0,
       pingCd: 0, sat: 0, dcCd: 0, dcT: 0, blowCd: 0, blowT: 0, plungeCd: 0, plunging: false,
       noise: 0.1, transient: 0, quietOn: false, quiet: 0, strain: 0, steer: null, arrayOn: false, array: 0, arrayCd: 0, racks: null, racksRestock: 0, cav: false, exposed: 0, sky: 0, // sky: seconds that the satellites go on showing where it fired a nuclear missile
-      bumpCd: 0, lastHitBy: null, limit: SUB.crushDepth, scars: [], dents: [], razed: new Set(), prints: new Map(), scanCd: 0, mines: this.full('mine'), mineCd: 0, used: { missile: 0, anti: 0, mine: 0, sam: 0, rockets: 0, podair: 0, podshield: 0, podgun: 0 }, ...airKit(), sams: this.full('sam'), // used: so many have left, which says whose turn it is among the hatches
+      bumpCd: 0, lastHitBy: null, limit: SUB.crushDepth, scars: [], dents: [], razed: new Set(), boat: USUAL.id, prints: new Map(), scanCd: 0, mines: this.full('mine'), mineCd: 0, used: { missile: 0, anti: 0, mine: 0, sam: 0, rockets: 0, podair: 0, podshield: 0, podgun: 0 }, ...airKit(), sams: this.full('sam'), // used: so many have left, which says whose turn it is among the hatches
     });
     // Nobody still knows where a boat is that has only just arrived in place of one that was sunk
     this.contacts.set(id, new Map());
@@ -408,7 +409,7 @@ export class Game {
     const o = this.wayOf(w, s), r = o.r, X = o.x, Z = o.z, k = this.sway(s, w, o) * (this.eased.get(s.id) ?? 1);
     if (k < 0.01) return;
     const away = Math.atan2(X, -Z) - s.hdg, x = s.x + X * k * TIDE.push * dt, z = s.z + Z * k * TIDE.push * dt;
-    if (!this.touches(x, s.y, z, s.hdg, s.pitch) && Math.hypot(x, z) < WORLD.hardRadius) { s.x = x; s.z = z; }
+    if (!this.touches(x, s.y, z, s.hdg, s.pitch, s) && Math.hypot(x, z) < WORLD.hardRadius) { s.x = x; s.z = z; }
     if (!w.thrown && r <= TIDE.near * Math.min(1, w.size ?? 1) && TIDE.from + TIDE.speed * w.age >= r && !w.hit.has(s.id)) { // the crest breaks over it once
       w.hit.add(s.id);
       const damage = s.id !== w.by && this.sameSide(s.id, w.by) ? 0 : tideDamage(r, -s.y) * Math.min(1, w.size ?? 1) * (w.much ?? 1);
@@ -438,7 +439,7 @@ export class Game {
     }
     const k = deepWaveAt(r, w.age) * o.k * clamp(1 + s.y / W.deep, 0, 1) * (this.eased.get(s.id) ?? 1); if (k < 0.01) return;
     const away = Math.atan2(X, -Z) - s.hdg, x = s.x + X * k * W.push * dt, z = s.z + Z * k * W.push * dt;
-    if (!this.touches(x, s.y, z, s.hdg, s.pitch) && Math.hypot(x, z) < WORLD.hardRadius) { s.x = x; s.z = z; }
+    if (!this.touches(x, s.y, z, s.hdg, s.pitch, s) && Math.hypot(x, z) < WORLD.hardRadius) { s.x = x; s.z = z; }
     s.roll += Math.sin(away) * k * W.roll * dt * 2.4; s.pitch += Math.cos(away) * k * 0.14 * dt;
   }
   moveGreat(w, dt) {
@@ -653,7 +654,7 @@ export class Game {
     const step = (d.lure ? d.vy : clamp((level - d.y) * 1.6, -SCAN.climb, SCAN.climb)) * dt;
     d.y = Math.max(d.y + step, Math.min(-1.5, this.terrain.heightAt(d.x, d.z) + 7));
     d.pitch += (clamp(Math.atan2(step / (dt || 1), Math.max(d.v, 15)), -0.6, 0.6) - d.pitch) * Math.min(1, dt * 3);
-    for (const o of this.subs.values()) if (o.alive && d.age > SCAN.launch + 1.5 && this.hullPoint(o, d.x, d.y, d.z).d < SUB.radius + 1) { this.endDrone(d, 'wrecked'); return; }
+    for (const o of this.subs.values()) if (o.alive && d.age > SCAN.launch + 1.5 && this.hullPoint(o, d.x, d.y, d.z).d < boatOf(o).hull.radius + 1) { this.endDrone(d, 'wrecked'); return; }
     if (!d.lure) this.droneLooks(d);
     if (d.left <= 0) this.endDrone(d, 'flat');
   }
@@ -736,7 +737,7 @@ export class Game {
     for (const s of this.subs.values()) {
       if (!s.alive || this.sameSide(s.id, m.owner)) continue;
       const d = Math.hypot(s.x - m.x, s.y - m.y, s.z - m.z);
-      if (d > MINE.far + SUB.halfLength || this.terrain.lineBlocked(m.x, m.y, m.z, s.x, s.y, s.z)) continue;
+      if (d > MINE.far + boatOf(s).hull.half || this.terrain.lineBlocked(m.x, m.y, m.z, s.x, s.y, s.z)) continue;
       if (this.hullPoint(s, m.x, m.y, m.z).d < MINE.fuse) {
         this.endMine(m);
         this.boom(m, 'mine'); nearBlast(this, m, s);
@@ -861,8 +862,8 @@ export class Game {
 
   // How deep an emergency dive may take it from where it is, in metres
   plungeTo(s) {
-    let floor = -Infinity; const run = Math.max(0, s.v) * PLUNGE.ahead, sin = Math.sin(s.hdg), cos = Math.cos(s.hdg);
-    for (let d = -SUB.halfLength; d <= SUB.halfLength + run; d += 22) for (const side of [-12, 12]) floor = Math.max(floor, this.terrain.heightAt(s.x + sin * d + cos * side, s.z - cos * d + sin * side));
+    let floor = -Infinity; const { half } = boatOf(s).hull, run = Math.max(0, s.v) * PLUNGE.ahead, sin = Math.sin(s.hdg), cos = Math.cos(s.hdg);
+    for (let d = -half; d <= half + run; d += 22) for (const side of [-12, 12]) floor = Math.max(floor, this.terrain.heightAt(s.x + sin * d + cos * side, s.z - cos * d + sin * side));
     return Math.max(SUB.surfaceDepth, Math.min(PLUNGE.depth, crushDepthOf(s.hull) - PLUNGE.spare, -floor - PLUNGE.clear));
   }
   // Floods the ballast tanks. Pressed again, or steered upwards, it pumps them out and levels off where it is
@@ -1054,7 +1055,7 @@ export class Game {
     const rad = Math.hypot(x, z);
     if (rad > WORLD.hardRadius) { x *= WORLD.hardRadius / rad; z *= WORLD.hardRadius / rad; }
 
-    if (!this.touches(x, y, z, hdg, s.pitch)) Object.assign(s, { x, y, z, hdg });
+    if (!this.touches(x, y, z, hdg, s.pitch, s)) Object.assign(s, { x, y, z, hdg });
     else this.ground(s, x, y, z, hdg);
 
     const n = noiseLevel(s.v, -s.y);
@@ -1081,10 +1082,10 @@ export class Game {
   inTouch(own) { return [...this.subs.values()].filter((s) => s.id === own || !s.alive || this.mastUp(s)).map((s) => s.id); }
   mastUp(s) { return s.alive && -s.y <= SUB.periscopeDepth; }
 
-  touches(x, y, z, hdg, pitch) {
-    const sin = Math.sin(hdg), cos = Math.cos(hdg), rise = Math.sin(pitch);
-    for (const f of [-52, -26, 0, 26, 52]) {
-      if (this.terrain.heightAt(x + sin * f, z - cos * f) > y + rise * f - SUB.radius) return true;
+  touches(x, y, z, hdg, pitch, s) {
+    const { hull, probes } = boatOf(s), sin = Math.sin(hdg), cos = Math.cos(hdg), rise = Math.sin(pitch);
+    for (const f of probes.floor) {
+      if (this.terrain.heightAt(x + sin * f, z - cos * f) > y + rise * f - hull.radius) return true;
     }
     return false;
   }
@@ -1098,7 +1099,7 @@ export class Game {
     // Settling onto the bottom, or sliding up a gentle slope
     for (const lift of [s.y, s.y + 0.4, s.y + 1]) {
       const ny = Math.min(lift, -SUB.surfaceDepth);
-      if (!this.touches(x, ny, z, hdg, s.pitch)) {
+      if (!this.touches(x, ny, z, hdg, s.pitch, s)) {
         hit(Math.max(0, -s.vy - 4) * 0.8 + Math.max(0, Math.abs(s.v) - 12) * 0.15);
         Object.assign(s, { x, y: ny, z, hdg });
         s.vy = Math.max(0, s.vy);
@@ -1113,27 +1114,27 @@ export class Game {
     s.vy = 0;
     s.pitch *= 0.8;
     const up = Math.min(s.y + 0.15, -SUB.surfaceDepth);
-    if (!this.touches(s.x, up, s.z, s.hdg, s.pitch)) s.y = up;
+    if (!this.touches(s.x, up, s.z, s.hdg, s.pitch, s)) s.y = up;
   }
 
   ramming() {
     const subs = [...this.subs.values()].filter((s) => s.alive);
     for (let i = 0; i < subs.length; i++) {
       for (let j = i + 1; j < subs.length; j++) {
-        const a = subs[i], b = subs[j];
-        if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > SUB.halfLength * 2) continue;
+        const a = subs[i], b = subs[j], A = boatOf(a), B = boatOf(b), wide = A.hull.radius + B.hull.radius;
+        if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > A.hull.half + B.hull.half) continue;
         let close = Infinity, px = 0, pz = 0;
-        for (const f of [-50, -30, -10, 10, 30, 50]) {
+        for (const f of A.probes.ram) {
           const x = a.x + Math.sin(a.hdg) * f, y = a.y + Math.sin(a.pitch) * f, z = a.z - Math.cos(a.hdg) * f;
           const q = this.hullPoint(b, x, y, z);
           if (q.d < close) { close = q.d; px = x - q.x; pz = z - q.z; }
         }
-        if (close > SUB.radius * 2) continue;
+        if (close > wide) continue;
         const len = Math.hypot(px, pz) || 1;
-        const push = (SUB.radius * 2 - close) / 2 + 0.1;
+        const push = (wide - close) / 2 + 0.1;
         for (const [s, k] of [[a, 1], [b, -1]]) {
           const x = s.x + (px / len) * push * k, z = s.z + (pz / len) * push * k;
-          if (!this.touches(x, s.y, z, s.hdg, s.pitch)) { s.x = x; s.z = z; }
+          if (!this.touches(x, s.y, z, s.hdg, s.pitch, s)) { s.x = x; s.z = z; }
         }
         const speed = Math.hypot(
           Math.sin(a.hdg) * a.v - Math.sin(b.hdg) * b.v, a.vy - b.vy, Math.cos(a.hdg) * a.v - Math.cos(b.hdg) * b.v,
@@ -1152,7 +1153,7 @@ export class Game {
   hullPoint(s, x, y, z) {
     const cp = Math.cos(s.pitch);
     const dx = Math.sin(s.hdg) * cp, dy = Math.sin(s.pitch), dz = -Math.cos(s.hdg) * cp;
-    const t = clamp((x - s.x) * dx + (y - s.y) * dy + (z - s.z) * dz, -SUB.halfLength, SUB.halfLength);
+    const { half } = boatOf(s).hull, t = clamp((x - s.x) * dx + (y - s.y) * dy + (z - s.z) * dz, -half, half);
     const px = s.x + dx * t, py = s.y + dy * t, pz = s.z + dz * t;
     return { d: Math.hypot(x - px, y - py, z - pz), x: px, y: py, z: pz };
   }
@@ -1225,7 +1226,7 @@ export class Game {
 
     for (const s of this.subs.values()) {
       if (!s.alive || this.sameSide(s.id, t.owner)) continue;
-      if (this.hullPoint(s, t.x, t.y, t.z).d < SUB.radius + 3) {
+      if (this.hullPoint(s, t.x, t.y, t.z).d < boatOf(s).hull.radius + 3) {
         this.burst(t, s); if (t.nuke && t.run > N.enableRun) return;
         this.strike(s, (t.harm ?? (t.nuke ? N.dud : N.damage)) + (this.random() * 2 - 1) * KILL_CAM.spread, t.owner, 'torpedo', 1, t);
         return;
@@ -1263,7 +1264,7 @@ export class Game {
     for (const s of this.subs.values()) {
       if (!s.alive || this.sameSide(s.id, t.owner)) continue;
       const u = [v[0] - Math.sin(s.hdg) * s.v, v[1] - s.vy, v[2] + Math.cos(s.hdg) * s.v], d = [s.x - t.x, s.y - t.y, s.z - t.z], when = (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / Math.max(1, u[0] ** 2 + u[1] ** 2 + u[2] ** 2);
-      if (when > 0 && when < soon && this.hullPoint(s, t.x + u[0] * when, t.y + u[1] * when, t.z + u[2] * when).d < (kill ? SUB.radius : NEEDLE.warn)) { best = s.id; soon = when; }
+      if (when > 0 && when < soon && this.hullPoint(s, t.x + u[0] * when, t.y + u[1] * when, t.z + u[2] * when).d < (kill ? boatOf(s).hull.radius : NEEDLE.warn)) { best = s.id; soon = when; }
     }
     if (kill) return best;
     if (best && best !== t.target) this.emit({ e: 'homing' }, [best]);
@@ -1523,7 +1524,7 @@ export class Game {
     const z = !at ? null : flood && damage >= DENT.hole ? hole(this, s, at, cause) : dentOf(this, s, at, damage, cause); // flooding without a hole comes in through seams that have opened
     if (flood) {
       s.flood = Math.min(3, s.flood + flood);
-      const here = at ? systemsAt(z) : SYSTEMS, sound = here.filter((k) => s.sys[k] <= 0);
+      const here = at ? systemsAt(z, boatOf(s).systems) : SYSTEMS, sound = here.filter((k) => s.sys[k] <= 0);
       const working = sound.length ? sound : [...here]; // hit there again, and the repairs start over
       const n = this.random() < 0.45 ? 2 : 1;
       for (let i = 0; i < n && working.length; i++) {
@@ -1568,7 +1569,7 @@ export class Game {
   floorCover(s) {
     if (Math.abs(s.v) > SUB.vmax * COVER.speed || -s.y < SUB.periscopeDepth) return 0;
     let floor = -1e9;
-    for (const f of [-52, -26, 0, 26, 52]) floor = Math.max(floor, this.terrain.heightAt(s.x + Math.sin(s.hdg) * f, s.z - Math.cos(s.hdg) * f) - Math.sin(s.pitch) * f);
+    for (const f of boatOf(s).probes.floor) floor = Math.max(floor, this.terrain.heightAt(s.x + Math.sin(s.hdg) * f, s.z - Math.cos(s.hdg) * f) - Math.sin(s.pitch) * f);
     return clamp((COVER.floor + COVER.fade - (s.y - floor)) / COVER.fade, 0, 1);
   }
 
