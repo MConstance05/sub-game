@@ -2,7 +2,7 @@
 
 What to improve in the code of Sub Game, in small steps, and what to leave alone. The evidence behind it is in [codebase health](codebase-health.md), measured on 30 December 2026 at commit `016cf6e`. F1 to F6 are the faults listed there.
 
-**The first round is done** (30 December 2026, the pull request "First reliability round"): see [what was done](#the-first-round-what-was-done). **Everything else here is not commissioned.** As agreed in the [project direction](project-direction.md), the owner chooses. Each item is a pull request or a short series of them, can be stopped after any step, and leaves the game playing the same unless it says otherwise.
+**The first round is done** (30 December 2026, pull request 142): see [what was done](#the-first-round-what-was-done). **Everything else here is not commissioned.** As agreed in the [project direction](project-direction.md), the owner chooses. Each item is a pull request or a short series of them, can be stopped after any step, and leaves the game playing the same unless it says otherwise.
 
 ## The plan at a glance
 
