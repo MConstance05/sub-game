@@ -1,0 +1,106 @@
+// The sea chart that all three directions draw in their own colours. The ground is painted once for each theme and the contour lines are traced once, so a new frame
+// only copies a picture, strokes some paths and puts the contacts on top. It is drawn when something changed, about five times a second, never sixty.
+import { heights, N, R } from './terrain.js';
+import { S, contacts, mines, port, missions, teamRoute, route, shots, along, spot, strikeKind, schedule, get, clamp, heightAt, TEAMS, pad, bearing, deg } from './core.js';
+const cell = (2 * R) / N, at = (i, j) => heights[clamp(j, 0, N - 1) * N + clamp(i, 0, N - 1)] / 4;
+const lines = new Map();
+// Marching squares over every second cell. A path for each depth, in metres on the map
+export function contour(level) {
+  if (lines.has(level)) return lines.get(level); const p = new Path2D(), s = 2, w = (i) => -R + (i + 0.5) * cell, seg = [];
+  for (let j = 0; j < N - s; j += s) for (let i = 0; i < N - s; i += s) {
+    const a = at(i, j) - level, b = at(i + s, j) - level, c = at(i + s, j + s) - level, d = at(i, j + s) - level, k = (a > 0) | ((b > 0) << 1) | ((c > 0) << 2) | ((d > 0) << 3); if (k === 0 || k === 15) continue;
+    const top = [w(i) + (cell * s * a) / (a - b), w(j)], right = [w(i + s), w(j) + (cell * s * b) / (b - c)], low = [w(i) + (cell * s * d) / (d - c), w(j + s)], left = [w(i), w(j) + (cell * s * a) / (a - d)];
+    const add = (q, r) => seg.push([q, r]); if (k === 1 || k === 14) add(left, top); else if (k === 2 || k === 13) add(top, right); else if (k === 4 || k === 11) add(right, low); else if (k === 8 || k === 7) add(low, left); else if (k === 3 || k === 12) add(left, right); else if (k === 6 || k === 9) add(top, low); else { add(left, top); add(right, low); }
+  }
+  // joined end to end, so that dashes run through and the corners are soft
+  const key = (q) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`, ends = new Map(); seg.forEach((q, i) => q.forEach((e) => { const k = key(e); ends.has(k) ? ends.get(k).push(i) : ends.set(k, [i]); })); const used = new Set();
+  const labels = []; seg.forEach((q, i) => { if (used.has(i)) return; used.add(i); const chain = [q[0], q[1]]; for (const front of [false, true]) for (;;) { const e = front ? chain[0] : chain.at(-1), n = ends.get(key(e)).find((m) => !used.has(m)); if (n === undefined) break; used.add(n); const o = key(seg[n][0]) === key(e) ? seg[n][1] : seg[n][0]; front ? chain.unshift(o) : chain.push(o); } if (chain.length < 5) return; p.moveTo(...chain[0]); for (let m = 1; m < chain.length - 1; m++) { const a = chain[m], b = chain[m + 1]; p.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } p.lineTo(...chain.at(-1)); if (chain.length > 34) { const m = chain.length >> 1, a = chain[m - 2], b = chain[m + 2]; labels.push([chain[m][0], chain[m][1], Math.atan2(b[1] - a[1], b[0] - a[0])]); } });
+  const out = { p, labels }; lines.set(level, out); return out;
+}
+const grounds = new Map();
+export function ground(name, colour) {
+  if (grounds.has(name)) return grounds.get(name); const W = 1024, c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d'), im = g.createImageData(W, W), q = im.data, e = (2 * R) / W, row = new Float32Array(W * W);
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) row[j * W + i] = heightAt(-R + (i + 0.5) * e, -R + (j + 0.5) * e);
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const k = j * W + i, h = row[k], dx = (row[j * W + Math.min(W - 1, i + 2)] - row[j * W + Math.max(0, i - 2)]) / (4 * e), dz = (row[Math.min(W - 1, j + 2) * W + i] - row[Math.max(0, j - 2) * W + i]) / (4 * e), l = Math.hypot(dx, dz, 1), shade = clamp((-dx * -0.55 - dz * -0.6 + 0.58) / l / 0.58, 0, 2), [r, gg, b] = colour(h, shade, dx, dz); q[k * 4] = r; q[k * 4 + 1] = gg; q[k * 4 + 2] = b; q[k * 4 + 3] = 255; }
+  g.putImageData(im, 0, 0); grounds.set(name, c); return c;
+}
+export const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * clamp(t, 0, 1)), hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+export const ramp = (stops) => { const s = stops.map(([d, c]) => [d, hex(c)]); return (h) => { for (let i = 1; i < s.length; i++) if (h <= s[i][0]) return mix(s[i - 1][1], s[i][1], (h - s[i - 1][0]) / (s[i][0] - s[i - 1][0])); return s.at(-1)[1]; }; };
+
+export class Chart {
+  constructor(canvas, theme, { live = true, span = 5200, x = 0, z = 0, pick, inset = [0, 0, 0, 0], small = false } = {}) {
+    Object.assign(this, { c: canvas, g: canvas.getContext('2d'), t: theme, x, z, span, pick, inset, small, hover: null, pins: [] }); this.home = [x, z, span]; this.size(); if (live) this.listen();
+  }
+  size() { const b = this.c.getBoundingClientRect(), z = this.c.offsetWidth ? b.width / this.c.offsetWidth : 1, r = Math.min(2, devicePixelRatio || 1); this.w = this.c.offsetWidth || 300; this.h = this.c.offsetHeight || 200; this.zoomed = z || 1; this.dpr = r; this.c.width = Math.round(this.w * r); this.c.height = Math.round(this.h * r); }
+  get k() { const [t, r, b, l] = this.inset; return Math.min(this.w - l - r, this.h - t - b) / this.span; } // pixels a metre
+  px(x, z) { const [t, r, b, l] = this.inset; return [l + (this.w - l - r) / 2 + (x - this.x) * this.k, t + (this.h - t - b) / 2 + (z - this.z) * this.k]; }
+  world(u, v) { const [t, r, b, l] = this.inset; return [this.x + (u - l - (this.w - l - r) / 2) / this.k, this.z + (v - t - (this.h - t - b) / 2) / this.k]; }
+  dir(x, z, h) { return h; } // a heading as an angle on the screen
+  bound() { this.span = clamp(this.span, 700, 6200); const m = Math.max(0, 2750 - this.span * 0.25); this.x = clamp(this.x, -m, m); this.z = clamp(this.z, -m, m); }
+  zoom(f, u = this.w / 2, v = this.h / 2) { const [a, b] = this.world(u, v); this.span *= f; this.bound(); const [c, d] = this.world(u, v); this.x += a - c; this.z += b - d; this.bound(); this.draw(); }
+  see(x, z, span = this.span) { this.x = x; this.z = z; this.span = span; this.bound(); this.draw(); }
+  listen() {
+    const c = this.c, fingers = new Map(); let from = null, moved = 0, wide = 0; const place = (e) => { const b = c.getBoundingClientRect(); return [((e.clientX - b.x) / b.width) * this.w, ((e.clientY - b.y) / b.height) * this.h]; }; c.style.touchAction = 'none';
+    c.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(Math.exp(clamp(e.deltaY, -120, 120) * 0.0016), ...place(e)); }, { passive: false });
+    c.addEventListener('pointerdown', (e) => { try { c.setPointerCapture(e.pointerId); } catch {} fingers.set(e.pointerId, place(e)); from = place(e); moved = 0; });
+    c.addEventListener('pointermove', (e) => { const p = place(e); if (fingers.has(e.pointerId)) { const o = fingers.get(e.pointerId); fingers.set(e.pointerId, p); if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (wide) this.zoom(wide / d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); wide = d; moved = 99; return; } moved += Math.hypot(p[0] - o[0], p[1] - o[1]); if (moved > 5) { this.x -= (p[0] - o[0]) / this.k; this.z -= (p[1] - o[1]) / this.k; this.bound(); this.draw(); } } this.cursor = p; const h = this.near(...p)?.id ?? null; if (h !== this.hover) { this.hover = h; this.draw(); } c.style.cursor = fingers.size && moved > 5 ? 'grabbing' : h ? 'pointer' : this.t.cursor ?? 'crosshair'; this.move?.(...this.world(...p)); });
+    const up = (e) => { const had = fingers.delete(e.pointerId); wide = 0; if (had && moved <= 5 && e.type === 'pointerup' && this.pick) { const p = place(e); this.pick(...this.world(...p), this.near(...p), e); } }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('pointerleave', () => { this.cursor = null; this.move?.(null); });
+  }
+  near(u, v) { let best = null, far = 20; for (const c of this.seen()) { if (c.x === undefined) continue; const [a, b] = this.px(c.x, c.z), d = Math.hypot(a - u, b - v); if (d < far) { far = d; best = c; } } return best; }
+  seen() { const L = S.layers; return contacts.filter((c) => (c.air ? L.air : c.lost ? L.lost : L.contacts)); }
+  label(text, x, y, colour, { size = 1, align = 'left', weight = 500, halo = true, mono } = {}) {
+    const g = this.g, t = this.t; g.font = `${weight} ${size * this.rem}px ${mono && t.mono ? t.mono : t.font}`; g.textAlign = align; g.textBaseline = 'middle'; if (halo) { g.strokeStyle = t.halo; g.lineWidth = 3.2; g.lineJoin = 'round'; g.strokeText(text, x, y); } g.fillStyle = colour; g.fillText(text, x, y);
+  }
+  // A place beside a mark where a label does not run over one that is there already
+  room(x, y, w, h, gap = 14) { for (const [dx, dy] of [[gap, 0], [-gap - w, 0], [gap, -h], [gap, h], [-gap - w, h], [-gap - w, -h], [-w / 2, h + 4], [-w / 2, -h - 4], [gap, 1.9 * h]]) { const b = [x + dx, y + dy - h / 2, w, h]; if (!this.taken.some((q) => b[0] < q[0] + q[2] && q[0] < b[0] + b[2] && b[1] < q[1] + q[3] && q[1] < b[1] + b[3])) { this.taken.push(b); return [b[0], y + dy]; } } return null; }
+  draw() {
+    if (this.waiting) return; this.waiting = true; requestAnimationFrame(() => { this.waiting = false; if (this.c.isConnected) this.paint(); });
+  }
+  paint() {
+    const g = this.g, t = this.t, L = S.layers, k = this.k, { w, h, dpr } = this, rem = (this.rem = parseFloat(getComputedStyle(document.documentElement).fontSize) * (this.small ? 0.8 : 0.88)); this.taken = [];
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = t.beyond; g.fillRect(0, 0, w, h); const [x0, y0] = this.px(-R, -R), size = 2 * R * k;
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(ground(L.relief || !t.flat ? t.name : `${t.name}-flat`, L.relief || !t.flat ? t.ground : t.flat), x0, y0, size, size);
+    if (L.depth) { g.save(); g.setTransform(dpr * k, 0, 0, dpr * k, dpr * this.px(0, 0)[0], dpr * this.px(0, 0)[1]); const fine = this.span < 3400; for (const [d, col, wide, only] of t.contours) { if (only && !fine) continue; g.strokeStyle = col; g.lineWidth = wide / k; g.stroke(contour(d).p); } g.restore();
+      if (!this.small) for (const [d, col] of t.contours) { if (d === 0 || d % 100) continue; for (const [x, z, a] of contour(d).labels.slice(0, 5)) { const [u, v] = this.px(x, z); if (u < 0 || v < 0 || u > w || v > h) continue; g.save(); g.translate(u, v); g.rotate(Math.abs(a) > Math.PI / 2 ? a + Math.PI : a); this.label(String(Math.abs(d)), 0, 0, t.depthText ?? col, { size: 0.68, align: 'center' }); g.restore(); } } }
+    if (L.grid) this.drawGrid();
+    // the edge of the battle area
+    const [cx, cy] = this.px(0, 0); g.strokeStyle = t.edge; g.lineWidth = 1.5; g.setLineDash([2, 6]); g.beginPath(); g.arc(cx, cy, 2600 * k, 0, 7); g.stroke(); g.setLineDash([]);
+    if (L.sensors) this.sensors(); if (L.routes) this.path(route, t.route, S.now); if (S.set.future && L.missions) this.mission(); if (S.set.future && L.ports) this.harbour();
+    if (L.contacts) for (const c of contacts) if (c.kind === 'bearing') this.bearing(c);
+    if (L.strike) this.strike(); this.shots(); for (const c of this.seen()) if (c.x !== undefined) this.contact(c); this.me(); this.extra?.(g, this);
+  }
+  drawGrid() { const g = this.g, t = this.t, k = this.k; g.strokeStyle = t.grid; g.lineWidth = 1; g.beginPath(); for (let i = 0; i <= 5; i++) { const q = -2600 + i * 1000; let [a, b] = this.px(q, -2600), [c, d] = this.px(q, 2600); g.moveTo(Math.round(a) + 0.5, b); g.lineTo(Math.round(a) + 0.5, d); [a, b] = this.px(-2600, q); [c, d] = this.px(2600, q); g.moveTo(a, Math.round(b) + 0.5); g.lineTo(c, Math.round(b) + 0.5); } g.stroke(); const [T, , , LL] = this.inset; for (let i = 0; i < 6; i++) { const q = -2600 + i * 1000 + 60, [a, b] = this.px(q, q), edge = this.px(-2600, -2600); if (a > LL && a < this.w) this.label(String(i + 1), a, Math.max(T + rem1(this), edge[1] + rem1(this)), t.gridText, { size: 0.76 }); if (b > T && b < this.h) this.label(String.fromCharCode(65 + i), Math.max(LL + 8, edge[0] + 8), b, t.gridText, { size: 0.76 }); } }
+  ring(x, z, r, col, dash = [], fill) { const g = this.g, [a, b] = this.px(x, z); g.beginPath(); g.arc(a, b, r * this.k, 0, 7); if (fill) { g.fillStyle = fill; g.fill(); } g.strokeStyle = col; g.lineWidth = 1.2; g.setLineDash(dash); g.stroke(); g.setLineDash([]); }
+  sensors() { const t = this.t, o = S.own; this.ring(o.x, o.z, 1400 * (o.hearing / 82), t.hear, [], t.hearFill); this.ring(o.x, o.z, o.heard * 1000, t.heard, [5, 5]); for (const m of mines) this.ring(m.x, m.z, 600, t.hear, [1, 5]); const h = get('H1'); this.ring(h.x, h.z, h.dip, t.hear, [1, 5]); if (S.pinged !== undefined && S.now - S.pinged < 4) this.ring(o.x, o.z, 420 * (S.now - S.pinged), t.warn); }
+  path(p, col, flow, dash = [7, 5]) { const g = this.g; g.strokeStyle = col; g.lineWidth = 1.8; g.setLineDash(dash); g.beginPath(); p.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](...this.px(x, z))); g.stroke(); g.setLineDash([]); for (const [x, z] of p.slice(1)) { const [a, b] = this.px(x, z); g.beginPath(); g.arc(a, b, 3.4, 0, 7); g.fillStyle = this.t.beyond; g.fill(); g.stroke(); } }
+  mission() { const g = this.g, t = this.t; this.path(teamRoute, t.mission, 0, [2, 4]); for (const m of missions) { const [x, y] = this.px(m.x, m.z), s = 7; g.fillStyle = m.kind === 'obj' ? t.mission : t.beyond; g.strokeStyle = t.mission; g.lineWidth = 1.8; g.beginPath(); if (m.kind === 'obj') { g.rect(x - 6, y - 6, 12, 12); } else { const u = m.kind === 'in' ? 1 : -1; g.moveTo(x - s, y - s * 0.7 * u); g.lineTo(x + s, y - s * 0.7 * u); g.lineTo(x, y + s * 0.9 * u); g.closePath(); } g.fill(); g.stroke(); if (!this.small) this.tag(m.name, x, y, t.mission); } }
+  harbour() { const g = this.g, t = this.t, [x, y] = this.px(port.x, port.z); g.fillStyle = t.beyond; g.strokeStyle = t.port; g.lineWidth = 1.7; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x, y + 5); g.moveTo(x - 3, y - 2.6); g.lineTo(x + 3, y - 2.6); g.moveTo(x - 4.6, y + 1.6); g.quadraticCurveTo(x - 3.500, y + 5, x, y + 5); g.quadraticCurveTo(x + 3.500, y + 5, x + 4.6, y + 1.6); g.stroke(); if (!this.small) this.tag(port.name, x, y, t.port); }
+  tag(text, x, y, col, o) { const g = this.g; g.font = `600 ${0.82 * this.rem}px ${this.t.font}`; const at = this.room(x, y, g.measureText(text).width, this.rem, 14); if (at) this.label(text, at[0], at[1], col, { size: 0.82, weight: 600, ...o }); }
+  bearing(c) { const g = this.g, o = S.own, t = this.t, [x, y] = this.px(o.x, o.z), r = c.r * this.k, a = c.b - Math.PI / 2, f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, t.bear(0.34 * (0.5 + c.conf))); f.addColorStop(0.75, t.bear(0.16)); f.addColorStop(1, t.bear(0)); g.fillStyle = f; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, a - c.w, a + c.w); g.closePath(); g.fill(); g.strokeStyle = t.bear(0.75); g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * r * 0.9, y + Math.sin(a) * r * 0.9); g.stroke(); if (!this.small) { const u = x + Math.cos(a) * r * 0.62, v = y + Math.sin(a) * r * 0.62; this.tag(`${c.id} ${pad(deg(c.b))}°`, u, v, t.unknown); } }
+  strike() {
+    const g = this.g, t = this.t, o = S.own, p = S.plan, { list } = schedule(p), seen = new Map();
+    for (const q of list) { const s = spot(q), k = strikeKind(q.kind), [x, y] = this.px(s.x, s.z), [a, b] = this.px(o.x, o.z), key = `${s.x.toFixed()}${s.z.toFixed()}`, n = seen.get(key) ?? 0; seen.set(key, n + 1); if (!p.on) continue; const bend = (n + 1) * 22 * (n % 2 ? -1 : 1), dx = x - a, dy = y - b, l = Math.hypot(dx, dy) || 1, mx = (a + x) / 2 - (dy / l) * bend, my = (b + y) / 2 + (dx / l) * bend, big = q.kind === 'icbm' || q.kind === 'deep';
+      g.strokeStyle = t.strike; g.lineWidth = big ? 1 : 1.5; g.setLineDash(big ? [2, 6] : q.kind === 'hyper' ? [14, 4] : [8, 5]); g.beginPath(); g.moveTo(a, b); g.quadraticCurveTo(mx, my, x, y); g.stroke(); g.setLineDash([]); if (!n || big) this.ring(s.x, s.z, k.r, t.strike, big ? [6, 4] : [], t.strikeFill); g.strokeStyle = t.strike; g.lineWidth = 1.6; if (!q.at) { g.beginPath(); g.moveTo(x - 9, y); g.lineTo(x - 3, y); g.moveTo(x + 3, y); g.lineTo(x + 9, y); g.moveTo(x, y - 9); g.lineTo(x, y - 3); g.moveTo(x, y + 3); g.lineTo(x, y + 9); g.stroke(); this.taken.push([x - 10, y - 10, 20, 20]); if (!this.small) this.tag(k.name, x, y, t.strike); }
+      if (p.state === 'run' && p.t > q.go && p.t < q.hit) { const u = (p.t - q.go) / q.fly, i = 1 - u, X = i * i * a + 2 * i * u * mx + u * u * x, Y = i * i * b + 2 * i * u * my + u * u * y, dir = Math.atan2(2 * i * (my - b) + 2 * u * (y - my), 2 * i * (mx - a) + 2 * u * (x - mx)); g.save(); g.translate(X, Y); g.rotate(dir); g.fillStyle = t.strike; g.beginPath(); g.moveTo(9, 0); g.lineTo(-6, 5); g.lineTo(-3, 0); g.lineTo(-6, -5); g.fill(); g.restore(); } }
+  }
+  shots() { const g = this.g, t = this.t; for (const s of shots) { const col = s.side === 'friend' ? t.friend : t.hostile, here = along(s.path, s.p), [x, y] = this.px(here.x, here.z); g.strokeStyle = col; g.lineWidth = 1.4; g.globalAlpha = 0.8; g.setLineDash([3, 4]); g.beginPath(); s.path.forEach(([a, b], i) => g[i ? 'lineTo' : 'moveTo'](...this.px(a, b))); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; g.save(); g.translate(x, y); g.rotate(this.dir(here.x, here.z, here.h) - Math.PI / 2); g.fillStyle = col; g.strokeStyle = t.halo; g.lineWidth = 2; g.beginPath(); g.moveTo(10, 0); g.lineTo(-5, 4.5); g.lineTo(-5, -4.5); g.closePath(); g.stroke(); g.fill(); g.restore(); } }
+  me() { const g = this.g, t = this.t, o = S.own, [x, y] = this.px(o.x, o.z), dir = this.dir(o.x, o.z, o.h), ahead = Math.max(26, o.v * 0.51 * 60 * this.k); g.strokeStyle = t.friend; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(dir) * ahead, y - Math.cos(dir) * ahead); g.stroke(); g.save(); g.translate(x, y); g.rotate(dir); g.fillStyle = t.me; g.strokeStyle = t.halo; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, -12); g.lineTo(8, 10); g.lineTo(0, 5.5); g.lineTo(-8, 10); g.closePath(); g.stroke(); g.fill(); g.restore(); }
+  contact(c) {
+    const g = this.g, t = this.t, [x, y] = this.px(c.x, c.z); if (x < -40 || y < -40 || x > this.w + 40 || y > this.h + 40) return; const col = t.side(c), sel = S.target === c.id || S.sel === c.id, over = this.hover === c.id;
+    if (c.err > 45) { g.save(); g.translate(x, y); g.rotate((c.h ?? 0) + 0.4); g.beginPath(); g.ellipse(0, 0, c.err * this.k, c.err * this.k * 0.66, 0, 0, 7); g.fillStyle = col; g.globalAlpha = c.lost ? 0.1 : 0.14; g.fill(); g.globalAlpha = c.lost ? 0.75 : 0.6; g.strokeStyle = col; g.lineWidth = 1; g.setLineDash([4, 4]); g.stroke(); g.setLineDash([]); g.restore(); g.globalAlpha = 1; }
+    if (c.v > 0 && !c.lost && !c.orbit) { const l = clamp(c.v * 1.6, 12, 34), dir = this.dir(c.x, c.z, c.h); g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(dir) * l, y - Math.cos(dir) * l); g.stroke(); }
+    g.globalAlpha = c.lost ? 0.75 : 1; t.symbol(g, c, x, y, col, this); g.globalAlpha = 1; this.taken.push([x - 9, y - 9, 18, 18]);
+    if (sel || over) { const q = 15; g.strokeStyle = sel ? t.select : t.friend; g.lineWidth = 1.8; g.beginPath(); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(x + i * q, y + j * (q - 6)); g.lineTo(x + i * q, y + j * q); g.lineTo(x + i * (q - 6), y + j * q); } g.stroke(); }
+    if (this.small && !sel) return; const text = t.words(c); g.font = `600 ${0.82 * this.rem}px ${t.font}`; const lines = [].concat(text), wide = Math.max(...lines.map((q) => g.measureText(q).width)), room = this.room(x, y, wide, this.rem * 1.05 * lines.length, sel ? 21 : 14); if (room) lines.forEach((q, i) => this.label(q, room[0], room[1] + (i - (lines.length - 1) / 2) * this.rem * 1.02, i ? t.soft ?? col : col, { size: i ? 0.76 : 0.82, weight: i ? 500 : 600 }));
+  }
+}
+const rem1 = (c) => c.rem * 0.8;
+// Frames of the common tactical symbols: shape and colour both say whose it is, so either one is enough
+export function milSymbol(g, c, x, y, col, { fill = 0.28, ink = '#101418', r = 9, dark = false } = {}) {
+  const p = new Path2D(), sub = c.kind === 'sub', air = c.air, s = r; g.lineWidth = 1.9;
+  if (c.side === 'friend') { if (sub) { p.moveTo(x - s, y - s * 0.75); p.lineTo(x - s, y); p.arc(x, y, s, Math.PI, 0, true); p.lineTo(x + s, y - s * 0.75); } else if (air) { p.moveTo(x - s, y + s * 0.75); p.lineTo(x - s, y); p.arc(x, y, s, Math.PI, 0); p.lineTo(x + s, y + s * 0.75); } else p.arc(x, y, s, 0, 7); }
+  else if (c.side === 'hostile') { const q = s * 1.18; if (sub) { p.moveTo(x - q, y - q * 0.2); p.lineTo(x, y + q); p.lineTo(x + q, y - q * 0.2); p.moveTo(x - q, y - q * 0.2); p.lineTo(x - q, y - q * 0.2); } else if (air) { p.moveTo(x - q, y + q * 0.2); p.lineTo(x, y - q); p.lineTo(x + q, y + q * 0.2); } else { p.moveTo(x, y - q); p.lineTo(x + q, y); p.lineTo(x, y + q); p.lineTo(x - q, y); p.closePath(); } }
+  else p.rect(x - s * 0.9, y - s * 0.9, s * 1.8, s * 1.8);
+  g.fillStyle = col; const a = g.globalAlpha; g.globalAlpha = a * fill; g.fill(p); g.globalAlpha = a; g.strokeStyle = dark ? 'rgba(0,0,0,.55)' : 'rgba(255,255,255,.65)'; g.lineWidth = 3.8; g.stroke(p); g.strokeStyle = col; g.lineWidth = 1.9; if (c.lost) g.setLineDash([3, 2.5]); g.stroke(p); g.setLineDash([]); g.fillStyle = ink; g.beginPath(); g.arc(x, y, 1.7, 0, 7); g.fill();
+}
+export { TEAMS };
