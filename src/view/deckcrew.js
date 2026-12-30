@@ -35,7 +35,7 @@ export function crewStep(T, { movers, landing, sp = '', carts = [], parked = [] 
   if (hooked && T.jet !== hooked.i) { T.jet = hooked.i; T.since = 0; T.cat = hooked.ct - 1; } T.since = (T.since ?? 99) + dt; if (going) T.shot = 2.6; T.shot = Math.max(0, (T.shot ?? 0) - dt);
   const wants = JETS.filter((s) => /[0-8]/.test(sp[s.i] ?? '-'));
   for (const p of T.list) {
-    p.wait -= dt; let goal = p.goal, pace = WALK, face = null, act = null, job = false; const there = (q, d = 0.6) => Math.hypot(q[0] - p.x, q[1] - p.z) < d;
+    p.wait -= dt; let goal = p.goal, pace = WALK * (p.pace ?? 1), face = null, act = null, job = false; const there = (q, d = 0.6) => Math.hypot(q[0] - p.x, q[1] - p.z) < d;
     if (p.role === 'hook' || p.role === 'shooter' || p.role === 'director') { // the team at the bow
       const k = p.n % 2, c = CATS[T.cat ?? 0], inner = c.name === 'cat1' ? -1 : 1, at = { x: c.from[0], z: c.from[1], h: c.hdg };
       if (p.role === 'hook') { goal = from(at, inner * (8.8 + k * 1.2), -5 + k * 5); if (hooked && T.since < 2.1) { goal = from(at, inner * (1.5 + k * 0.3), -5.4 + k * 9); pace = RUN; job = true; } else if (hooked) pace = RUN; if (there(goal) && (hooked || T.shot > 0)) act = job ? 'fix' : k ? 'squat' : 'ready'; }

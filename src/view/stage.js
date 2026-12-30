@@ -37,6 +37,7 @@ import { createFish, loadFish } from './fish.js';
 import { loadAirModels } from './airmodels.js';
 import { loadJets, drawJet, drawJetShot, drawJetBomb, jetHit, jetMach, jetClash } from './jets.js';
 import { createCarrier, loadCarrier } from './carrier.js';
+import { figures } from './peoplefigure.js';
 import { deckStart, drawDecks, onShip } from './deckops.js';
 import { watchSkies } from './gunwatch.js';
 import { loadCarrierFiles } from './carriermodel.js';
@@ -853,7 +854,7 @@ export class Stage {
     shared.uTime.value = this.time;
     const seen = new Set(), fx = this.effects;
     if (state) {
-      if (state.me) this.drawSub('me', state.me, seen, dt);
+      figures.match = state.mn ?? 0; if (state.me) this.drawSub('me', state.me, seen, dt);
       for (const c of state.c) if (c.l === 2 && c.alive) this.drawSub('s' + c.k, c, seen, dt); this.closing.done(); this.subsea.done(dt);
       this.aloft = state.ac; for (const q of state.tr ?? []) this.drawTraffic(q, seen, dt);
       this.wakes.update(this.time, this.camera.position);

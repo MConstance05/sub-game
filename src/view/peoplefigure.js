@@ -26,7 +26,7 @@ export function outfit(o, n = 0) {
 // ---- everybody's turns and colours
 const own = places(1, ROWS), book = crewBook.value;
 // Other figures can stand in for these: make(count) gives what createPeople gives, warm() what belongs into the warm-up (crewjobs.js)
-export const figures = { make: null, warm: null };
+export const figures = { make: null, warm: null, match: 0 }; // match: its number (`mn` in the snapshots)
 export const BEND_HEAD = `attribute vec4 aBone, aWeight; attribute vec4 aPart; attribute vec2 iWho; uniform sampler2D uCrew;
   vec4 crewAt(float x) { int i = int(x + 0.5); return texelFetch(uCrew, ivec2(i % ${WIDE}, int(iWho.x + 0.5) + i / ${WIDE}), 0); }
   mat4 crewBone(float b) { return transpose(mat4(crewAt(b * 3.0), crewAt(b * 3.0 + 1.0), crewAt(b * 3.0 + 2.0), vec4(0.0, 0.0, 0.0, 1.0))); }
@@ -73,8 +73,8 @@ function dots() {
 
 const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), one = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), eye = new THREE.Vector3(), inv = new THREE.Matrix4();
 // Room for `count` people, to hang on a ship. show(list, dt, camera): each of the list is { x, y, z, h, v, act, look, size, wear (from outfit), off }, in the ship's own directions
-export function createPeople(count) {
-  if (!kit) return null; if (figures.make) return figures.make(count); own.room(count); const g = new THREE.Group(), men = kit.shapes.map((s, n) => {
+export function createPeople(count, crew) { // crew: { ship: its number, kind: carrier, navy or cargo }, for those figures who are somebody (crewcast.js)
+  if (!kit) return null; if (figures.make) return figures.make(count, crew); own.room(count); const g = new THREE.Group(), men = kit.shapes.map((s, n) => {
     const geo = new THREE.InstancedBufferGeometry(); geo.index = s.index; for (const [k, a] of Object.entries(s.attributes)) geo.setAttribute(k, a); const w = new THREE.InstancedBufferAttribute(new Float32Array(count * 2), 2); w.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('iWho', w);
     const m = new THREE.InstancedMesh(geo, kit.mat, count); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.userData = { w, lod: n }; g.add(m); return m; });
   const spots = new THREE.InstancedMesh(kit.spot, kit.dark, count); spots.frustumCulled = false; spots.renderOrder = 0.5; spots.count = 0; g.add(spots); const rows = new Map(); let turn = 0;
