@@ -14,7 +14,7 @@ The state of the technology, measured limits, and the recommended path are in `d
 
 - Models are inspected in the model viewer (`src/dev`): `node .claude/skills/visual-design-and-quality/scripts/look.mjs --model <id>` for pictures, sheets, before and after and reference photographs; `npm run inspect` to look by hand. Manual: `references/viewer.md` in the skill. It must stay out of the public build (`test/inspect.test.js`).
 - Its camera tool is `node .claude/skills/visual-design-and-quality/scripts/look.mjs --help`. Use it instead of writing another one.
-- People are built by `tools/people` (Blender and Node, `README.md` there: steps, viewing, traps) into `src/assets/people` (`CREDITS.md`: sources and licences). The detailed crew member is the approved foundation for people in supporting roles: every new person starts from it. It stays in the developers' viewer and behind `?crewman` until the owner commissions its use in the game.
+- People are built by `tools/people` (Blender and Node, `README.md` there: steps, viewing, traps) into `src/assets/people` (`CREDITS.md`: sources and licences). The detailed crew member is the approved foundation for people in supporting roles: every new person starts from it. It stays in the developers' viewer and behind `?crewman` and `?newcrew` (all ships) until the owner commissions its use in the game.
 - When you hand visual work to another agent or session, name the skill in the brief, pass on the reference paths, and ask for its section 5. Fresh agents know nothing of it otherwise.
 - The `visual-reviewer` agent is for foundations, hero assets, high risk and unsolved faults, not for every job.
 - When the owner comments on a look, follow the skill's section 7, so that the lesson is kept.

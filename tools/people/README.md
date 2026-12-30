@@ -28,8 +28,28 @@ After a change run that step, those that need it, and `all.sh`: vest changed: `g
 - `src/view/crewman.js`: draws everybody with one drawing for each material and level. `DRESSED` lists who wears what; a new role is a line there. Clothing pieces and the three dye colours cost no new material.
 - `src/view/crewrig.js`: reads skeleton, attachment points (`at_*`) and movements from the GLB.
 
+- `src/view/crewbook.js`: the shared picture that holds everybody's joints. A ship reserves room for its crew (`places().room`) when it is made and gives it back when it is gone. There is no limit on the number of people besides the largest picture the graphics card takes (thousands).
+- `src/view/crewjobs.js`: lets the detailed people stand in for the crews of all ships, with the interface of `createPeople`, so ships need no change.
+- `DETAIL` in `crewman.js` is where a lower graphics setting would act: finest level, how far each level reaches, how often distant people move.
+
+## In place of today's crews
+Not in the public game: the owner decides when. In a build for developers `?newcrew` in the address puts them on every ship. They are made and drawn once during loading, before the warm-up, so nothing is built in play.
+
+- `node crews.mjs --out <dir> --fleet usual|most|double --crews new|old` looks at whole fleets; `--acts ease,paint --frames 6 --side 1.1` films single movements; `--check 1` lets fleets come and go four times and reports people asked for and drawn, shader programs, shapes and memory. Nothing is timed.
+- Times: `npm run perf -- render --only carrier-deck,fleet --address newcrew`, then `--address none`; the same with `startup`.
+- Movements of today's crews (`crewmoves.js`) are carried over to the new skeleton at the end of `moves.mjs`. A new movement there comes along by its name in that list; a test fails if one is missing.
+- A new ship calls `createPeople(count)` and `dispose()`, nothing else.
+
+**Checked on 2026-12-30:** usual (7 crews, 74 to 88 people), largest (16, 170 to 184) and double fleet (32, 340 to 368): everybody drawn, 209 programs from start to end, JavaScript memory back to 53 to 55 MB after each round.
+
+**Accepted costs:** beyond the guide for people in draw calls, triangles, memory and size, allowed until 2027-06-30 in `tools/perf/exceptions.json` with the measured times. When they go live, `loaded/memory.textures` (+164 MB), `loaded/memory.total` (1,613 MB, the budget is 1,600) and `carrier-deck/draws.mean` (+65) need an allowance too. Why it is worth it: see there.
+
+**Still to do before they replace anybody:** clothes and colours of the other jobs, for now everybody wears the green jersey, sailors and cargo crews too; approval of the times with whole fleets.
+
+**Small things for later:** single lashes and brow hairs from a hand's breadth away; the vest is a little thick at the shoulder; hands on the valve wheel of the destroyer sit below its rim (the same with today's crew); knees slightly bent in some standing jobs.
+
 ## A new person
-Start from this one, not from a new body: a face in `FACES`, build, a line in `DRESSED` with clothing and colours, and movements only where the role needs its own. Skeleton, weights, materials, detail levels, attachment points and tests stay shared.
+Start from this one, not from a new body: a face in `FACES`, build, a line in `DRESSED` with clothing and colours (and who wears it in `crewjobs.js`), and movements only where the role needs its own. Skeleton, weights, materials, detail levels, attachment points and tests stay shared.
 
 ## A new piece of clothing or equipment
 Build it in `gear.py` or `headgear.py` from the parts in `solid.py`, give it a paint of `PAINT_ORDER`, hang it on a bone or let it take the weights of the cloth under it, add it to `SETS` in `paint.py` and to the parts in `export.py`, then to `WEAR` and `DRESSED`.

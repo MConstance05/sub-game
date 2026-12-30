@@ -28,5 +28,55 @@
     "cost": "197 MB on the graphics card, where 110 is the budget for an aircraft; 6.1 MB to fetch",
     "review": "When the jet is worked on again, or when small graphics cards run out of memory",
     "until": "2027-06-30"
+  },
+  {
+    "metric": "asset/people/crewman-near.glb/triangles",
+    "upTo": 260000,
+    "reason": "The owner approved the looks of the detailed crew member and accepted on 2026-12-30, for the time being, that it goes beyond the guide for people, sooner than lower its quality",
+    "benefit": "People who hold up seen from close by. The finest level is only drawn within 3 metres, then 53,199, about 14,000 and 6,006 triangles",
+    "feature": "detailed crew",
+    "cost": "On the owner's computer (RTX 5070 Ti, 3440 x 1440, high) 40 of them close by cost 0.60 ms of the graphics card and 0.18 ms of the processor more than the same number of today's crew: 360 to 296 frames a second in an empty scene, 212 to 193 on a full flight deck. 168 MB on the card once, for any number of people. A weaker graphics card has not been measured",
+    "review": "When it takes the place of today's crews, when further clothes are made, or when a weaker graphics card has been measured",
+    "until": "2027-06-30"
+  },
+  {
+    "metric": "asset/people/crewman.glb/triangles",
+    "upTo": 110000,
+    "reason": "The owner approved the looks of the detailed crew member and accepted on 2026-12-30, for the time being, that it goes beyond the guide for people, sooner than lower its quality",
+    "benefit": "People who hold up seen from close by. The finest level is only drawn within 3 metres, then 53,199, about 14,000 and 6,006 triangles",
+    "feature": "detailed crew",
+    "cost": "On the owner's computer (RTX 5070 Ti, 3440 x 1440, high) 40 of them close by cost 0.60 ms of the graphics card and 0.18 ms of the processor more than the same number of today's crew: 360 to 296 frames a second in an empty scene, 212 to 193 on a full flight deck. 168 MB on the card once, for any number of people. A weaker graphics card has not been measured",
+    "review": "When it takes the place of today's crews, when further clothes are made, or when a weaker graphics card has been measured",
+    "until": "2027-06-30"
+  },
+  {
+    "metric": "asset/people/crewman.glb/draws",
+    "upTo": 17,
+    "reason": "The owner approved the looks of the detailed crew member and accepted on 2026-12-30, for the time being, that it goes beyond the guide for people, sooner than lower its quality",
+    "benefit": "People who hold up seen from close by. The finest level is only drawn within 3 metres, then 53,199, about 14,000 and 6,006 triangles",
+    "feature": "detailed crew",
+    "cost": "On the owner's computer (RTX 5070 Ti, 3440 x 1440, high) 40 of them close by cost 0.60 ms of the graphics card and 0.18 ms of the processor more than the same number of today's crew: 360 to 296 frames a second in an empty scene, 212 to 193 on a full flight deck. 168 MB on the card once, for any number of people. A weaker graphics card has not been measured",
+    "review": "When it takes the place of today's crews, when further clothes are made, or when a weaker graphics card has been measured",
+    "until": "2027-06-30"
+  },
+  {
+    "metric": "assets/card",
+    "upTo": 1085,
+    "reason": "The owner approved the looks of the detailed crew member and accepted on 2026-12-30, for the time being, that it goes beyond the guide for people, sooner than lower its quality",
+    "benefit": "People who hold up seen from close by. The finest level is only drawn within 3 metres, then 53,199, about 14,000 and 6,006 triangles",
+    "feature": "detailed crew",
+    "cost": "On the owner's computer (RTX 5070 Ti, 3440 x 1440, high) 40 of them close by cost 0.60 ms of the graphics card and 0.18 ms of the processor more than the same number of today's crew: 360 to 296 frames a second in an empty scene, 212 to 193 on a full flight deck. 168 MB on the card once, for any number of people. A weaker graphics card has not been measured",
+    "review": "When it takes the place of today's crews, when further clothes are made, or when a weaker graphics card has been measured",
+    "until": "2027-06-30"
+  },
+  {
+    "metric": "assets/bytes",
+    "upTo": 43.6,
+    "reason": "The owner approved the looks of the detailed crew member and accepted on 2026-12-30, for the time being, that it goes beyond the guide for people, sooner than lower its quality",
+    "benefit": "People who hold up seen from close by. The finest level is only drawn within 3 metres, then 53,199, about 14,000 and 6,006 triangles",
+    "feature": "detailed crew",
+    "cost": "On the owner's computer (RTX 5070 Ti, 3440 x 1440, high) 40 of them close by cost 0.60 ms of the graphics card and 0.18 ms of the processor more than the same number of today's crew: 360 to 296 frames a second in an empty scene, 212 to 193 on a full flight deck. 168 MB on the card once, for any number of people. A weaker graphics card has not been measured",
+    "review": "When it takes the place of today's crews, when further clothes are made, or when a weaker graphics card has been measured",
+    "until": "2027-06-30"
   }
 ]

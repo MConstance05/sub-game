@@ -87,7 +87,7 @@
     "part": { "triangles": 60000, "card": 50, "draws": 12, "bytes": 2.5, "for": "a part of something larger" },
     "scenery": { "triangles": 250000, "card": 100, "draws": 20, "bytes": 5, "for": "sea floor, land, sky" }
   },
-  "which": {"carrier.glb": "hero ship", "destroyer.glb": "ship", "jet.glb": "aircraft", "helicopter.glb": "aircraft", "awacs.glb": "aircraft", "fish.glb": "sea life", "whale.glb": "crowd", "torpedo.glb": "weapon", "decoy.glb": "weapon", "buoy.glb": "weapon", "noisemaker.glb": "weapon", "ciws.glb": "part", "deckair.glb": "part", "jetgear.glb": "part", "hangar.glb": "scenery"},
+  "which": {"carrier.glb": "hero ship", "destroyer.glb": "ship", "jet.glb": "aircraft", "helicopter.glb": "aircraft", "awacs.glb": "aircraft", "fish.glb": "sea life", "whale.glb": "crowd", "people/crewman.glb": "crowd", "people/crewman-near.glb": "crowd", "torpedo.glb": "weapon", "decoy.glb": "weapon", "buoy.glb": "weapon", "noisemaker.glb": "weapon", "ciws.glb": "part", "deckair.glb": "part", "jetgear.glb": "part", "hangar.glb": "scenery"},
 
   "targets": {
     "about": "Frames a second that the game should reach. Provisional, agreed as a starting point on 2026-12-29, not promises. 'usual' scenes stand for most of a match, 'heavy' ones for the worst that a real match can bring; 'stress' scenes have no target. Only measurements on a real graphics card are held against them.",

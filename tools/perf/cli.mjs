@@ -51,7 +51,7 @@ Options
   --with <ref>       also compare with this version (main, a branch, a commit, a folder)
   --of <ref>         measure that version instead of the files as they are here
   --size 2560x1440   --dpr 1   --quality low|medium|high   --repeat 3   --stress (also scenes beyond the game's limits)   --long (also whole fights)
-  --address <word>   with startup: a build for developers, opened with this word in its address (or none), e.g. --address crewman
+  --address <word>   with startup and render: a build for developers, opened with this word in its address (or none), e.g. --address crewman, or newcrew for the detailed crew in place of all others
   --counts           only what needs no graphics card      --profile  also: which files the time goes to
   --open             opens the page when it is done        --json <file>  --md <file>  --html <file>  also writes them there`;
 
@@ -66,6 +66,7 @@ const each = async (V, f) => { const out = []; for (const v of V) out.push(await
 const side = (V, f) => (V.length > 1 && os.totalmem() > 12e9 ? Promise.all(V.map(f)) : each(V, f));
 const turns = async (V, n, f) => { const out = V.map(() => []); for (let i = 0; i < n; i++) for (const k of i % 2 ? [...V.keys()].reverse() : V.keys()) out[k].push(await f(V[k])); return out.map(merge); }; // in turns, so that a warm card or a slow minute touches all alike
 const tell = (s, r, e) => say(`  ${s.title}: ${e ? `failed, ${e.message.split('\n')[0]}` : r.metrics[`${s.id}/fps.mean`] ? `${num(r.metrics[`${s.id}/fps.mean`].v)} frames a second` : r.metrics[`${s.id}/draws.mean`] ? `${num(r.metrics[`${s.id}/draws.mean`].v)} draw calls` : 'done'}`);
+const worded = (v) => (O.address === undefined ? {} : { dist: buildOf(v, 'dev'), dev: buildOf(v, 'dev'), word: O.address === 'none' ? '' : O.address }); // a build for developers with a word in its address
 const PARTS = {
   assets: (V) => each(V, (v) => {
     const a = auditAssets(v.root), b = auditBuild(buildOf(v)), M = {}; for (const f of a.files) { if (!f.card && !f.triangles) continue; const p = `asset/${f.file}`; M[`${p}/bytes`] = metric(f.bytes / MB, 'MB', 'counted'); M[`${p}/card`] = metric(f.card / MB, 'MB', 'estimated'); if (f.triangles) { M[`${p}/triangles`] = metric(f.triangles, 'triangles', 'counted'); M[`${p}/draws`] = metric(f.draws, 'calls', 'counted'); } }
@@ -76,8 +77,8 @@ const PARTS = {
   }),
   sim: async (V, { full = O.full, counted = O.counts, set = full ? 'full' : 'quick' } = {}) => (await runSim(V.map((v) => v.root), { set, repeat: counted ? 0 : full ? 3 : Math.max(3, repeat), onRun: (i, k) => say(`  round ${i + 1}, ${V[k].name}`) })).map((r) => { const { metrics, faults } = simMetrics(r, metric); return { metrics, failed: faults.map((why) => ({ id: 'sim', why })), ...(set === 'full' && !counted && { growth: growth(r.runs) }) }; }),
   net: (V, { counted = O.counts } = {}) => each(V, async (v) => { const metrics = netMetrics(await netRun(v.root), metric); if (counted) for (const [k, m] of Object.entries(metrics)) if (m.how === 'measured') delete metrics[k]; return { metrics }; }),
-  counts: (V, { list }) => side(V, async (v) => ({ counted: [1920, 1080], ...(await render(list, { dist: buildOf(v), dev: list.some((s) => s.dev) ? buildOf(v, 'dev') : null, root: v.root, how: 'count', w: 1920, h: 1080, onDone: tell })) })), // always the same size, or the memory would differ
-  times: async (V, { list, n = repeat }) => { const one = (v, k) => render(list, { dist: buildOf(v), dev: list.some((s) => s.dev) ? buildOf(v, 'dev') : null, root: v.root, how: 'live', w, h, dpr, quality: O.quality, repeat: k, onDone: tell }); for (const v of V) buildOf(v); return V.length > 1 ? turns(V, n, (v) => one(v, 1)) : [await one(V[0], n)]; },
+  counts: (V, { list }) => side(V, async (v) => ({ counted: [1920, 1080], ...(await render(list, { dist: buildOf(v), dev: list.some((s) => s.dev) ? buildOf(v, 'dev') : null, root: v.root, how: 'count', w: 1920, h: 1080, onDone: tell, ...worded(v) })) })), // always the same size, or the memory would differ
+  times: async (V, { list, n = repeat }) => { const one = (v, k) => render(list, { dist: buildOf(v), dev: list.some((s) => s.dev) ? buildOf(v, 'dev') : null, root: v.root, how: 'live', w, h, dpr, quality: O.quality, repeat: k, onDone: tell, ...worded(v) }); for (const v of V) if (O.address === undefined) buildOf(v); return V.length > 1 ? turns(V, n, (v) => one(v, 1)) : [await one(V[0], n)]; },
   passes: (V, { list }) => each(V, (v) => render(list, { dist: buildOf(v), root: v.root, how: 'passes', w, h, dpr, quality: O.quality, onDone: tell })),
   look: (V, o = {}) => (o.time ? each : side)(V, async (v) => { const r = await look(v, o); return { metrics: r.metrics, models: r.models, env: r.env, failed: r.faults.map((why) => ({ id: 'model', why })) }; }),
   copies: (V, o = {}) => side(V, async (v) => { const r = await copies(v, o); return { metrics: r.metrics, copies: r.list, failed: r.faults.map((why) => ({ id: 'copies', why })) }; }),
