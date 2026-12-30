@@ -1,0 +1,18 @@
+Draw calls and memory
+  80 of the crew, close by: 209 draw calls
+  80 of the detailed crew, close by: 220 draw calls
+  22.14 s
+Frame rates
+  80 of the crew, close by: 99.77 frames a second
+  80 of the detailed crew, close by: 91.77 frames a second
+  76.26 s
+
+1 thing must be fixed, or allowed with a reason, before this goes in
+
+✖ New graphics programs in play: crewman-80/programs.new and 1 more
+    1 programs, beyond the limit of 0
+    Something is drawn for the first time in the middle of a match, which freezes the picture for a moment. Build and draw it once in src/view/warm.js.
+
+Page: ~\Documents\Claude\Sub-Game\worktrees\performance-benchmark\.perf\report.html
+Numbers: ~\Documents\Claude\Sub-Game\worktrees\performance-benchmark\.perf\results\2026-12-30-00-47-48-render-abb7f7-6db8e9978dcc.json
+1.68 minutes on AMD Ryzen 7 9800X3D 8-Core Processor

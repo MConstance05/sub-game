@@ -1,0 +1,32 @@
+Files
+  0.69 s
+Loading
+  cold 1: menu 15.81 s
+  cold 1: match 1 1 s
+  cold 1: match 2 0.33 s
+  warm 1: menu 8.68 s
+  warm 1: match 1 0.69 s
+  cold 1: menu 15.84 s
+  cold 1: match 1 1.04 s
+  cold 1: match 2 0.32 s
+  warm 1: menu 8.52 s
+  warm 1: match 1 0.73 s
+  cold 1: menu 15.81 s
+  cold 1: match 1 1.02 s
+  cold 1: match 2 0.33 s
+  warm 1: menu 8.76 s
+  warm 1: match 1 0.5 s
+  85.21 s
+
+1 thing must be fixed, or allowed with a reason, before this goes in
+
+✖ All files together: assets/card
+    +214 MB (24.7% worse) than the approved state (2026-12-29, c9cc0c97a35d)
+▲ All files together: assets/bytes
+    +6.89 MB (19.2% worse) than the approved state (2026-12-29, c9cc0c97a35d)
+▲ A file on the graphics card: asset/people/crewman-near.glb/card and 1 more
+    its kind is not known yet: add it under "which" in tools/perf/budgets.json
+
+Page: ~\Documents\Claude\Sub-Game\worktrees\performance-benchmark\.perf\report.html
+Numbers: ~\Documents\Claude\Sub-Game\worktrees\performance-benchmark\.perf\results\2026-12-30-00-58-58-startup-6db8e9978dcc.json
+1.46 minutes on AMD Ryzen 7 9800X3D 8-Core Processor

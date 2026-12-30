@@ -1,0 +1,35 @@
+Draw calls and memory
+  A standard match, part of it: 224 draw calls
+  A standard match, part of it: 224 draw calls
+  On the flight deck at eye level, among crew and aircraft: 456 draw calls
+  On the flight deck at eye level, among crew and aircraft: 456 draw calls
+  40 of the crew, close by: 208 draw calls
+  40 of the crew, close by: 208 draw calls
+  51.95 s
+Frame rates
+  A standard match, part of it: 403 frames a second
+  On the flight deck at eye level, among crew and aircraft: 224 frames a second
+  40 of the crew, close by: 371 frames a second
+  A standard match, part of it: 400 frames a second
+  On the flight deck at eye level, among crew and aircraft: 222 frames a second
+  40 of the crew, close by: 376 frames a second
+  A standard match, part of it: 401 frames a second
+  On the flight deck at eye level, among crew and aircraft: 221 frames a second
+  40 of the crew, close by: 373 frames a second
+  A standard match, part of it: 399 frames a second
+  On the flight deck at eye level, among crew and aircraft: 224 frames a second
+  40 of the crew, close by: 374 frames a second
+  A standard match, part of it: 401 frames a second
+  On the flight deck at eye level, among crew and aircraft: 221 frames a second
+  40 of the crew, close by: 373 frames a second
+  A standard match, part of it: 399 frames a second
+  On the flight deck at eye level, among crew and aircraft: 223 frames a second
+  40 of the crew, close by: 377 frames a second
+  501 s
+
+All within budget
+
+
+Page: ~\Documents\Claude\Sub-Game\worktrees\performance-benchmark\.perf\report.html
+Numbers: ~\Documents\Claude\Sub-Game\worktrees\performance-benchmark\.perf\results\2026-12-30-01-20-25-render-e186df-6db8e9978dcc.json
+9.24 minutes on AMD Ryzen 7 9800X3D 8-Core Processor

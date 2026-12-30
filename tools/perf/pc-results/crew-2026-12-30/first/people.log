@@ -1,0 +1,54 @@
+The computer is busy (processor 21%, graphics card 0%). Times will be worse than they should be: close what you can.
+Draw calls and memory
+  The same place without anybody: 206 draw calls
+  1 of the crew, close by: 209 draw calls
+  8 of the crew, close by: 209 draw calls
+  40 of the crew, close by: 208 draw calls
+  40 of the crew, all walking: 208 draw calls
+  One of the crew, face to face: 212 draw calls
+  8 of the crew, from 2 to 70 metres: 219 draw calls
+  40 of the crew, 60 metres away: 237 draw calls
+  1 of the detailed crew, close by: 213 draw calls
+  8 of the detailed crew, close by: 214 draw calls
+  40 of the detailed crew, close by: 219 draw calls
+  One of the detailed crew, face to face: 217 draw calls
+  8 of the detailed crew, from 2 to 70 metres: 223 draw calls
+  40 of the detailed crew, all walking: 220 draw calls
+  40 of the detailed crew, 60 metres away: 240 draw calls
+  The same view of the flight deck with today's crew only: 508 draw calls
+  8 of the detailed crew on the flight deck, beside today's crew: 548 draw calls
+  40 of the detailed crew on the flight deck, beside today's crew: 548 draw calls
+  54.3 s
+Frame rates
+  The same place without anybody: 100 frames a second
+  1 of the crew, close by: 100 frames a second
+  8 of the crew, close by: 102 frames a second
+  40 of the crew, close by: 102 frames a second
+  40 of the crew, all walking: 102 frames a second
+  One of the crew, face to face: 97.92 frames a second
+  8 of the crew, from 2 to 70 metres: 101 frames a second
+  40 of the crew, 60 metres away: 96.75 frames a second
+  1 of the detailed crew, close by: 103 frames a second
+  8 of the detailed crew, close by: 98.14 frames a second
+  40 of the detailed crew, close by: 96.09 frames a second
+  One of the detailed crew, face to face: 97.82 frames a second
+  8 of the detailed crew, from 2 to 70 metres: 101 frames a second
+  40 of the detailed crew, all walking: 95.34 frames a second
+  40 of the detailed crew, 60 metres away: 96.53 frames a second
+  The same view of the flight deck with today's crew only: 226 frames a second
+  8 of the detailed crew on the flight deck, beside today's crew: 217 frames a second
+  40 of the detailed crew on the flight deck, beside today's crew: 209 frames a second
+  583 s
+
+1 thing must be fixed, or allowed with a reason, before this goes in
+
+✖ New graphics programs in play: crewman-1/programs.new and 1 more
+    1 programs, beyond the limit of 0
+    Something is drawn for the first time in the middle of a match, which freezes the picture for a moment. Build and draw it once in src/view/warm.js.
+▲ Frame rate: deck-crewman-0/fps.low1 and 19 more
+    57.03 fps, below the target of 60 for 3440 x 1440, high, the owner's computer
+    See what it is bound by in the report. Bound by the processor: draw calls and work for each thing. Bound by the graphics card: resolution, see-through layers, shaders.
+
+Page: ~\Documents\Claude\Sub-Game\worktrees\performance-benchmark\.perf\report.html
+Numbers: ~\Documents\Claude\Sub-Game\worktrees\performance-benchmark\.perf\results\2026-12-30-00-37-06-render-10064f-6db8e9978dcc.json
+10.66 minutes on AMD Ryzen 7 9800X3D 8-Core Processor

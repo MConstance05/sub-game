@@ -1,0 +1,18 @@
+Draw calls and memory
+  The same place without anybody: 206 draw calls
+  40 of the crew, close by: 209 draw calls
+  19.56 s
+Frame rates
+  The same place without anybody: 142 frames a second
+  40 of the crew, close by: 140 frames a second
+  38.66 s
+
+1 thing to look at. Nothing stands in the way
+
+▲ Frame rate: crew-0/fps.low1 and 1 more
+    24.15 fps, below the target of 60 for 3440 x 1440, high, the owner's computer
+    See what it is bound by in the report. Bound by the processor: draw calls and work for each thing. Bound by the graphics card: resolution, see-through layers, shaders.
+
+Page: ~\Documents\Claude\Sub-Game\worktrees\performance-benchmark\.perf\report.html
+Numbers: ~\Documents\Claude\Sub-Game\worktrees\performance-benchmark\.perf\results\2026-12-30-01-00-39-render-2071c7-6db8e9978dcc.json
+1 minutes on AMD Ryzen 7 9800X3D 8-Core Processor

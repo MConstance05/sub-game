@@ -1,0 +1,15 @@
+Draw calls and memory
+  The same place without anybody: 206 draw calls
+  40 of the crew, close by: 209 draw calls
+  19.21 s
+Frame rates
+  The same place without anybody: 384 frames a second
+  40 of the crew, close by: 373 frames a second
+  38.16 s
+
+All within budget
+
+
+Page: ~\Documents\Claude\Sub-Game\worktrees\performance-benchmark\.perf\report.html
+Numbers: ~\Documents\Claude\Sub-Game\worktrees\performance-benchmark\.perf\results\2026-12-30-01-05-44-render-2071c7-6db8e9978dcc.json
+0.98 minutes on AMD Ryzen 7 9800X3D 8-Core Processor

@@ -1,0 +1,94 @@
+Draw calls and memory
+  Main menu, waiting: 218 draw calls
+  Guide, going from one large model to the next: 128 draw calls
+  A standard match, part of it: 224 draw calls
+  On the surface with missiles overhead: 368 draw calls
+  Open sea to the horizon, from close to the water: 211 draw calls
+  Large islands on the largest map: 312 draw calls
+  Three destroyers and four cargo ships close by: 734 draw calls
+  Towards a destroyer and away again, through its levels of detail: 397 draw calls
+  The same ships from two kilometres: 452 draw calls
+  Just under the surface, looking up at it: 178 draw calls
+  Shallow water with light patterns and shafts: 180 draw calls
+  120 metres down: 173 draw calls
+  250 metres down: 151 draw calls
+  Close over the sea floor: 115 draw calls
+  Among whales and fish: 201 draw calls
+  Forty torpedoes and their trails: 1,001 draw calls
+  Nuclear torpedoes going off under water: 292 draw calls
+  The whole aircraft carrier with its group, from the air: 1,017 draw calls
+  Close to its superstructure: 789 draw calls
+  On the flight deck at eye level, among crew and aircraft: 456 draw calls
+  Aircraft leave a full deck: 1,125 draw calls
+  Seen from the approach, with aircraft on their way home: 685 draw calls
+  The largest fleet the lobby allows: two carriers, nine destroyers, four cargo ships: 1,979 draw calls
+  Flying a jet with its burner lit among six others: 168 draw calls
+  Sixteen cruise missiles leave the water together: 393 draw calls
+  Ships shooting down what comes at them, with decoys and guns: 668 draw calls
+  A hypersonic missile leaves and another comes down: 274 draw calls
+  Six burning destroyers: smoke, fire and sparks: 825 draw calls
+  Sixteen nuclear blasts, one behind the other: 419 draw calls
+  A deep nuclear blast breaks the surface: 430 draw calls
+  The orbital ship falls and strikes the sea: 565 draw calls
+  One destroyer breaks and sinks: 376 draw calls
+  Seven ships sink at once: 655 draw calls
+  The fullest match the lobby allows, on the largest map: 1,098 draw calls
+  Ships at sunset: 562 draw calls
+  Ships at night with their lamps: 563 draw calls
+  The carrier group at night: 1,011 draw calls
+  89.72 s
+Frame rates
+  Main menu, waiting: 344 frames a second
+  Guide, going from one large model to the next: 487 frames a second
+  A standard match, part of it: 383 frames a second
+  On the surface with missiles overhead: 259 frames a second
+  Open sea to the horizon, from close to the water: 320 frames a second
+  Large islands on the largest map: 305 frames a second
+  Three destroyers and four cargo ships close by: 223 frames a second
+  Towards a destroyer and away again, through its levels of detail: 312 frames a second
+  The same ships from two kilometres: 292 frames a second
+  Just under the surface, looking up at it: 497 frames a second
+  Shallow water with light patterns and shafts: 481 frames a second
+  120 metres down: 444 frames a second
+  250 metres down: 623 frames a second
+  Close over the sea floor: 564 frames a second
+  Among whales and fish: 483 frames a second
+  Forty torpedoes and their trails: 367 frames a second
+  Nuclear torpedoes going off under water: 178 frames a second
+  The whole aircraft carrier with its group, from the air: 159 frames a second
+  Close to its superstructure: 173 frames a second
+  On the flight deck at eye level, among crew and aircraft: 219 frames a second
+  Aircraft leave a full deck: 175 frames a second
+  Seen from the approach, with aircraft on their way home: 177 frames a second
+  The largest fleet the lobby allows: two carriers, nine destroyers, four cargo ships: 102 frames a second
+  Flying a jet with its burner lit among six others: 419 frames a second
+  Sixteen cruise missiles leave the water together: 288 frames a second
+  Ships shooting down what comes at them, with decoys and guns: 131 frames a second
+  A hypersonic missile leaves and another comes down: 321 frames a second
+  Six burning destroyers: smoke, fire and sparks: 199 frames a second
+  Sixteen nuclear blasts, one behind the other: 162 frames a second
+  A deep nuclear blast breaks the surface: 168 frames a second
+  The orbital ship falls and strikes the sea: 165 frames a second
+  One destroyer breaks and sinks: 266 frames a second
+  Seven ships sink at once: 196 frames a second
+  The fullest match the lobby allows, on the largest map: 146 frames a second
+  Ships at sunset: 264 frames a second
+  Ships at night with their lamps: 258 frames a second
+  The carrier group at night: 159 frames a second
+  1,980 s
+
+3 things to look at. Nothing stands in the way
+
+▲ Time of a frame: menu/frame.mean
+    +0.51 ms (21.0% worse) than the approved state (2026-12-29, c9cc0c97a35d)
+    Compare the passes: npm run perf -- render --only <scenario> --passes.
+▲ Draw calls in a scene: orbital/draws.most
+    +135 calls (20.3% worse) than the approved state (2026-12-29, c9cc0c97a35d)
+    Merge parts that never move by themselves, or draw equal ones in one go (InstancedMesh, BatchedMesh). Draw calls are what holds this game back first.
+▲ Frame rate: menu/fps.mean and 5 more
+    -72.27 fps (17.4% worse) than the approved state (2026-12-29, c9cc0c97a35d)
+    See what it is bound by in the report. Bound by the processor: draw calls and work for each thing. Bound by the graphics card: resolution, see-through layers, shaders.
+
+Page: ~\Documents\Claude\Sub-Game\worktrees\performance-benchmark\.perf\report.html
+Numbers: ~\Documents\Claude\Sub-Game\worktrees\performance-benchmark\.perf\results\2026-12-30-01-29-42-render-542295-b1baf5beea25.json
+34.52 minutes on AMD Ryzen 7 9800X3D 8-Core Processor
