@@ -1,3 +1,4 @@
+import { faults, whyNot, hasWebGL, COPY, STOPPED, BROKEN } from './faults.js'; // first, so that it hears of everything
 import { createSubmarine } from './view/boat.js';
 import { createTorpedo } from './view/submarine.js';
 import { mixHtml, onMix, mixMap } from './ui/mix.js';
@@ -57,6 +58,7 @@ let creating = null; // the screen for a match of your own is open: 'menu', or '
 const save = () => store.set('settings', settings);
 
 const screen = $('#screen'), hudEl = $('#hud'), view = $('#view'), flashEl = $('#flash');
+faults.tell = () => { if (round) hud?.note('Something went wrong in the game. If it acts strangely, reload the page. The details are in the menu (Esc)', 'feed', 12_000); };
 const sound = new Sound(settings.volume);
 await loading.step(0.12, 'Shaping the sea floor');
 const terrain = buildTerrain(), floors = createFloors(terrain);
@@ -119,6 +121,8 @@ const TIPS = `<ul class="tips">
 let shows, guide; // the models in the guide, and its pages
 const GUIDE_BUTTON = '<button type="button" class="wide" data-guide>Guide to the ships and weapons</button>';
 screen.addEventListener('click', (e) => { if (e.target.closest('[data-guide]')) guide?.open(); });
+// Only there when something went wrong
+function troubleHtml() { return `${faults.incomplete ? '<p class="fine">Some of the game’s files could not be downloaded, so things may be missing. Reload the page to try again.</p>' : ''}${faults.seen || faults.incomplete ? COPY : ''}`; }
 function show(html, cls = '') { screen.className = cls; screen.innerHTML = html; screen.hidden = !html; }
 
 function menu(error) {
@@ -135,7 +139,7 @@ function menu(error) {
       <button class="wide" type="button" id="alone">Play alone</button>
       <div class="join"><label>Room code<input id="code" maxlength="4" autocomplete="off" spellcheck="false"></label><button name="join">Join</button></div>`}
     </form>
-    <button class="quiet" data-guide>Guide to the ships and weapons</button>
+    <button class="quiet" data-guide>Guide to the ships and weapons</button>${troubleHtml()}
   </main>`);
   const name = () => { settings.name = $('#name').value.trim(); save(); sound.start(); return settings.name; };
   $('#go').onsubmit = (e) => { e.preventDefault(); const c = code || $('#code').value.trim(); if (c.length === 4) join(c, name()); else $('#code').focus(); };
@@ -242,6 +246,8 @@ function newSession() {
     message: onMessage,
     status: (s) => { status = s; },
     failed: (text) => { session = null; status = null; sessionStorage.removeItem('seat'); menu(text); },
+    // A message of a guest that was no good is no concern of the player. An error of the game is, and the match has ended then anyway
+    fault: ({ kind, what, about, ...err }) => faults.report(`${{ input: 'Message from a player', inside: 'Match', link: 'Connection' }[kind]}: ${what}`, err, { quiet: kind !== 'inside', about }),
   });
   return session;
 }
@@ -258,7 +264,7 @@ function startAlone() {
   for (const m of [{ t: 'watch', on: watch }, { t: 'rules', rules: custom }, { t: 'wins', n: wins }, { t: 'map', map }, { t: 'layout', layout }, ...packing(settings), { t: 'start' }]) session.send(m);
 }
 function resultHtml() {
-  if (!result) return ''; const w = result.winner, title = w === 'bots' ? `The ${result.watched ? 'computer’s' : 'enemy'} submarines win the match` : w === 'players' ? (result.watched ? 'The players win the match' : result.players.filter((p) => !p.bot).length > 1 ? 'Your side wins the match' : 'You win the match') : w ? `${esc(result.name)} wins the match` : 'The match is a draw';
+  if (!result) return ''; if (result.broken) return `<p class="error" role="alert">${BROKEN}</p>`; const w = result.winner, title = w === 'bots' ? `The ${result.watched ? 'computer’s' : 'enemy'} submarines win the match` : w === 'players' ? (result.watched ? 'The players win the match' : result.players.filter((p) => !p.bot).length > 1 ? 'Your side wins the match' : 'You win the match') : w ? `${esc(result.name)} wins the match` : 'The match is a draw';
   return `<div class="result"><h2>${title}</h2>
       <table><tr><th>Captain</th><th>Rounds won</th><th>Sunk</th></tr>${result.players.map((p) => `<tr><td><i style="background:${p.color}"></i>${esc(p.name)}</td><td>${p.score}</td><td>${p.kills ?? ''}</td></tr>`).join('')}</table></div>`;
 }
@@ -367,7 +373,7 @@ function pauseScreen() {
     </div>
     ${GUIDE_BUTTON}${watch.on || eyes.id ? controlsHtml(WATCHKEYS) : ''}${round?.watched ? '' : controlsHtml() + TIPS}
     ${session?.isHost && !session.alone && round?.practice ? '<button class="wide" id="end">End the match and go back to the room</button>' : ''}
-    <button class="quiet" id="leave">${session?.isHost && !session.alone && !round?.practice ? 'Leave and end the match for everyone' : 'Leave'}</button>
+    ${troubleHtml()}<button class="quiet" id="leave">${session?.isHost && !session.alone && !round?.practice ? 'Leave and end the match for everyone' : 'Leave'}</button>
   </main>`, 'over');
   $('#resume').onclick = resume;
   if ($('#end')) $('#end').onclick = () => session.send({ t: 'end' });
@@ -431,7 +437,7 @@ function onMessage(m) {
     }
     case 'matchEnd':
       const bots = (m.targets ?? []).map((t) => ({ ...t, bot: true })), all = [...seated(m.players), ...(round?.ffa ? bots : [])];
-      result = m.practice ? null : { watched: round?.watched, winner: m.winner, name: all.find((p) => p.id === m.winner)?.name, players: all.sort((a, b) => b.score - a.score || (b.kills ?? 0) - (a.kills ?? 0)) };
+      result = m.broken ? { broken: true, watched: round?.watched } : m.practice ? null : { watched: round?.watched, winner: m.winner, name: all.find((p) => p.id === m.winner)?.name, players: all.sort((a, b) => b.score - a.score || (b.kills ?? 0) - (a.kills ?? 0)) };
       leavePlay();
       break;
     case 'err': { const text = m.m; session?.close(); session = null; sessionStorage.removeItem('seat'); menu(text); break; }
@@ -813,7 +819,7 @@ function happen(e) {
       } else { stage.wreck(key, wreck); sound.breakup(sound.at(e.x, e.y, e.z)); }
       hud.note(e.by ? `${who(e.by)} sank ${e.id === selfId ? '<b>you</b>' : who(e.id)}` : `${who(e.id)} ${e.id === selfId ? 'were' : 'was'} lost to ${CAUSES[e.k] ?? 'the sea'}`, 'feed', 10000);
       if (e.by === meId) hud.note('Submarine sunk', 'ribbons', 6000, 'good big');
-      if (e.id === meId) { rideDrone(false); play.chase = null; play.dead = performance.now(); play.banner = eyes.id ? { title: `${esc(round.players.find((p) => p.id === eyes.id)?.name)} was sunk`, text: 'Back to the free camera in a moment.', until: performance.now() + 5000 } : { title: e.crushed ? 'The sea crushed your hull' : 'You were sunk', text: round.practice ? 'You get a new submarine in a moment.' : round.roam ? 'You can fly around freely until the round ends.' : 'Watching the rest of the round. Left and right arrows change player.', until: performance.now() + 6000 }; }
+      if (e.id === meId) { rideDrone(false); play.chase = null; play.dead = performance.now(); play.banner = eyes.id ? { title: `${round.players.find((p) => p.id === eyes.id)?.name} was sunk`, text: 'Back to the free camera in a moment.', until: performance.now() + 5000 } : { title: e.crushed ? 'The sea crushed your hull' : 'You were sunk', text: round.practice ? 'You get a new submarine in a moment.' : round.roam ? 'You can fly around freely until the round ends.' : 'Watching the rest of the round. Left and right arrows change player.', until: performance.now() + 6000 }; }
       refreshRoster();
       break;
     }
@@ -1507,6 +1513,17 @@ function frame(t = performance.now()) {
   if (round) gameFrame(dt, t); else idleFrame(dt);
   stage.render();
 }
+// One picture that fails is left out. When none succeeds any more, that is said, instead of leaving a picture that stands still
+let failed = 0;
+function draw(t) { try { frame(t); failed = 0; } catch (e) { faults.report(round ? 'Picture in a match' : 'Picture', e); if (++failed >= 90) stopped(); } }
+function stopped() {
+  stage.renderer.setAnimationLoop(null); if (document.pointerLockElement) document.exitPointerLock(); sound.setVolume(0); hudEl.hidden = true;
+  show(`<main class="menu"><h2>Something went wrong</h2><p class="error" role="alert">${STOPPED}</p><button class="primary" id="reload">Reload</button>${COPY}</main>`, 'over'); $('#reload').onclick = () => location.reload();
+}
+// The driver takes the graphics away after a crash or a long sleep. three.js puts everything back if it comes again
+function watchGraphics() {
+  let gone = 0; view.addEventListener('webglcontextlost', () => { faults.report('Graphics', new Error('The graphics card was taken away')); gone = setTimeout(stopped, 6000); }); view.addEventListener('webglcontextrestored', () => clearTimeout(gone));
+}
 function idleFrame(dt) {
   if (shows?.on) { shows.frame(dt); hear({ on: false }); return; }
   // Behind the menus: a submarine lying still on the surface near an island
@@ -1730,7 +1747,7 @@ function keepUp(dt) {
 }
 
 try {
-  stage = await new Stage(view, terrain).build((part, text) => loading.step(0.2 + part * 0.35, text));
+  faults.starting = true; stage = await new Stage(view, terrain).build((part, text) => loading.step(0.2 + part * 0.35, text));
   stage.onBlast = (p, k) => sound.boom(sound.at(p.x, p.y, p.z, 900), k);
   stage.onSplash = (p, k) => sound.splash(sound.at(p.x, 0, p.z, 900), Math.min(1, k));
   stage.onPod = (p) => sound.canister(sound.at(p.x, p.y, p.z, 420));
@@ -1763,13 +1780,11 @@ try {
   // The menu, and a few whole pictures of the sea behind it, still under the loading screen: the first ones take longest
   menu();
   for (let i = 0; i < 3; i++) { idleFrame(0.016); stage.render(); await stage.warm.settled(); }
-  last = performance.now(); stage.renderer.setAnimationLoop(frame);
-  loading.done(); floors.ready(settings.solo.map, settings.solo.layout);
+  last = performance.now(); stage.renderer.setAnimationLoop(draw);
+  watchGraphics(); loading.done(); floors.ready(settings.solo.map, settings.solo.layout);
   if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG) && /[?&]perf\b/.test(location.search)) await (await import('./dev/perf.js')).start(window.game); // what each frame costs, for the developers only
   if (bench) import('./bench.js').then((b) => { window.bench = b; if (location.hash === '#bench') b.run(window.game); });
   }
 } catch (err) {
-  console.error(err);
-  loading.done();
-  show('<main class="menu"><h1>Sub Game</h1><p class="error">This game needs WebGL, and your browser could not start it. Turn on hardware acceleration in your browser settings, or try Chrome, Edge or Firefox.</p></main>');
+  const [where, text] = whyNot(err, hasWebGL); faults.report(where, err, { quiet: true }); window.cannotStart(text, COPY);
 }
