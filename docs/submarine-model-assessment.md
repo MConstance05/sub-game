@@ -37,7 +37,7 @@ An assessment of the present model for a later submarine with rooms to walk thro
 | | Measured | Why it matters |
 | --- | --- | --- |
 | Torpedo tubes | Their inner ends lie 4.5 m inside the next room, **behind** the racks | Nobody could load a torpedo. A bulkhead with two tubes through it isn't watertight in a believable way |
-| Torpedo tubes and anti-air tubes | Overlap by 0.45 m, both sides | Two things in one place |
+| Torpedo tubes and anti-air tubes | Only just touch, both sides (corrected: a later check of the description found no real overlap, not the 0.45 m given here first) | No room for anything between them |
 | Stored torpedoes | 0.58 m thick and 5 m long. The game's torpedo is 1.0 m and 9.2 m | The racks hold another weapon than the one that is fired |
 | SeaScan tube | Crosses the bulkhead and ends in the crew space | As above. The bunks already leave a gap for it |
 | Silos | 9.5 m high, the missile is 10.2 m. The feet stick 0.3 m out of the pressure hull | The missile doesn't fit into its silo |

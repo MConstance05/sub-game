@@ -163,7 +163,7 @@ The [performance audit](https://github.com/MConstance05/sub-game/pull/141) is a 
 
 ## 8. Decisions I need from you
 
-**First, because they decide what starts:**
+**First, because they decide what starts. All four APPROVED as recommended by the owner on 31 December 2026. Stages 0 and 1 are in pull requests 143 and 144, the prototypes of stages 2 to 4 in the one stacked on them:**
 
 | | Question | Recommended | Otherwise |
 | --- | --- | --- | --- |

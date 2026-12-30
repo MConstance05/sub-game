@@ -165,7 +165,7 @@ export default {
 | **Who writes it** | By hand, like `ports.js`. Blender reads it as JSON through a small export. Not the other way round: rules must run without Blender, and changes must be readable in a review |
 | **Bends** | A hull isn't a box. The file holds the outline as a few points. One function gives the radius anywhere, for shader, rules and scripts |
 
-**Tests that keep it true:** no two solids overlap (the script behind section 3 of the [assessment](submarine-model-assessment.md) already found five faults in today's boat). Every room can be reached on foot. Every hatch in the model stands where the file says. Every weapon fits its tube.
+**Tests that keep it true:** no two solids overlap (the script behind section 3 of the [assessment](submarine-model-assessment.md) already found faults in today's boat). Every room can be reached on foot. Every hatch in the model stands where the file says. Every weapon fits its tube.
 
 ### 4.3 What it is not
 
