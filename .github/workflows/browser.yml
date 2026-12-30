@@ -20,7 +20,7 @@ concurrency:
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7
         with:
@@ -34,7 +34,7 @@ jobs:
       - name: Play the built game
         id: play
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 40
         run: npm run smoke -- --dist dist --out smoke
       - name: Show the result
         if: always()

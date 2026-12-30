@@ -63,7 +63,7 @@ Where things are and which lines not to cross, for whoever starts working here. 
 | --- | --- |
 | While working | `node --test test/<file>.test.js`, `npm run lint` (real mistakes only; plain `npx oxlint` also lists unused names) |
 | Before a pull request | `npm test`, `npm run build`, and what `npm run perf -- plan` names |
-| Menus, start, messages, or `main.js` | also `npm run smoke`: it plays the built game in a browser, about eight minutes without a graphics card. Pictures in `.perf/smoke` |
+| Menus, start, messages, or `main.js` | also `npm run smoke`: it plays the built game in a browser, six minutes without a graphics card, and nearly twenty on GitHub. Pictures in `.perf/smoke` |
 | Anything seen | the visual skill: look at pictures of it |
 
 On GitHub each pull request that changes code runs lint, tests, the cost check and the browser test. The browser test only reports so far. A repaired fault gets a test that failed before. New tests take `duel`, `run`, `receiver` and `room` from `test/helpers.js`, and chance from `seeded`, never `Math.random`. `npm test` needs Node 22.15 for all of it: `session.test.js` skips itself on older ones.
