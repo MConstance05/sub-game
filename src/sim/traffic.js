@@ -1,12 +1,13 @@
 // Whales and cargo ships. On passive sonar they are sounds like any other, so a captain has to work out which ones are
 // submarines: a whale calls for a while and falls silent, and a ship keeps up a steady noise on a straight course. Once a
 // captain has seen one or found it with a ping, it is marked for what it is. Practice captains take no notice of them.
+import { boatOf } from '../boats/index.js';
 import { tendShip } from './shipparts.js';
 import { whole, afloat, flood, build, shipSeen, shipAt } from './shipwreck.js';
 import { addWarship, sailWarship } from './warship.js';
 import { addCarrier, sailCarrier, moreCarriers } from './carrier.js';
 import { flownBy, seesFrom } from './pilot.js';
-import { TRAFFIC, WARSHIP, WORLD, SUB, clamp, wrapAngle, bearingTo, seaRoom } from './constants.js';
+import { TRAFFIC, WARSHIP, WORLD, clamp, wrapAngle, bearingTo, seaRoom } from './constants.js';
 
 const between = (g, [a, b]) => a + (b - a) * g.random();
 
@@ -60,9 +61,9 @@ function sail(g, q, dt) {
   q.x += Math.sin(q.hdg) * q.v * dt; q.z -= Math.cos(q.hdg) * q.v * dt; if (!q.war) q.left -= q.v * dt;
   // A submarine that comes up under a ship is struck and pressed down
   for (const s of g.subs.values()) {
-    if (!s.alive || s.y < q.y - build(q).draught - SUB.radius || s.y > q.y + 20) continue;
-    if (![-50, -25, 0, 25, 50].some((f) => inHull(q, s.x + Math.sin(s.hdg) * f, s.z - Math.cos(s.hdg) * f, SUB.radius))) continue;
-    s.vy = Math.min(s.vy, -4); s.orderY = Math.min(s.orderY, -build(q).draught - SUB.radius - 6); s.blowT = 0; s.y -= 3 * dt;
+    const { hull, probes } = boatOf(s); if (!s.alive || s.y < q.y - build(q).draught - hull.radius || s.y > q.y + 20) continue;
+    if (!probes.ship.some((f) => inHull(q, s.x + Math.sin(s.hdg) * f, s.z - Math.cos(s.hdg) * f, hull.radius))) continue;
+    s.vy = Math.min(s.vy, -4); s.orderY = Math.min(s.orderY, -build(q).draught - hull.radius - 6); s.blowT = 0; s.y -= 3 * dt;
     if (s.bumpCd > 0) continue;
     s.bumpCd = 2.5; g.hurt(s, build(q).bump, null, 'collision'); g.emit({ e: 'bump', d: build(q).bump }, [s.id]);
   }

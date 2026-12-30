@@ -1,6 +1,7 @@
 // The door guns of a helicopter with a player behind one of them. The helicopter then keeps its heading, and the gun on the side they look out
 // of goes where they aim, as far as its mount lets it. Its rounds are real ones: they hit what is in their way. The other gun, and both of them
 // when nobody aims, go on firing by themselves (air.js, jet.js)
+import { boatOf } from '../boats/index.js';
 import { HELI, MINE, SUB, clamp, wrapAngle } from './constants.js';
 import { SIZE, hurt } from './jet.js';
 import { shipAt, build } from './shipwreck.js';
@@ -69,7 +70,7 @@ export function moveRound(g, b, dt) {
     for (let t = low, step = ships.length || boats.length ? 1.2 : 6; t <= Math.min(L, end?.t ?? L); t += step) {
       const p = at(t); if (p.y < g.terrain.heightAt(p.x, p.z)) { nearer(t, () => false); break; }
       const ship = ships.length ? shipAt(g, p) : null; if (ship && ships.includes(ship)) { nearer(t, () => onShip(ship)); break; }
-      const s = boats.find((s) => g.hullPoint(s, p.x, p.y, p.z).d < SUB.radius); if (s) { nearer(t, () => pelt(g, b, s)); break; }
+      const s = boats.find((s) => g.hullPoint(s, p.x, p.y, p.z).d < boatOf(s).hull.radius); if (s) { nearer(t, () => pelt(g, b, s)); break; }
     }
   }
   if (!end) { Object.assign(b, at(L)); b.gone += L; return; }
