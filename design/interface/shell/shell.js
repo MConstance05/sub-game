@@ -15,7 +15,7 @@ function bar() {
 let frame = null, now = null;
 const tell = (k) => frame?.contentWindow?.postMessage({ proto: 'set', k, v: T[k] }, '*'), all = () => ['back', 'situation', 'scale', 'safe', 'future'].forEach(tell);
 function fit() {
-  if (!frame || $('#v-try').hidden) return; const [w, h] = T.size.split('x').map(Number), hold = $('#hold'), full = document.fullscreenElement === hold, W = full ? innerWidth : hold.clientWidth, H = full ? innerHeight : Math.max(320, innerHeight - hold.getBoundingClientRect().top - scrollY - (small ? 90 : 46));
+  if (!frame || $('#v-try').hidden) return; const [w, h] = T.size.split('x').map(Number), hold = $('#hold'), full = document.fullscreenElement === hold, W = full ? innerWidth : hold.clientWidth, H = full ? innerHeight : Math.max(small ? 320 : 580, innerHeight - hold.getBoundingClientRect().top - scrollY - (small ? 90 : 46));
   const z = small && !full ? Math.max(W / w, Math.min(1, H / h)) : Math.min(1, W / w, H / h); frame.style.cssText = `width:${w}px;height:${h}px;transform:scale(${z});filter:${T.see === 'none' ? 'none' : T.see === 'grey' ? 'grayscale(1)' : `url(#${T.see})`}`; $('#stage').style.cssText = `width:${w * z}px;height:${h * z}px`;
   $('#say').textContent = `${small ? 'Swipe sideways to see the whole screen. ' : ''}Shown at ${Math.round(z * 100)}% of a ${w} × ${h} window. ${{ a: 'Click and use the keys printed on the soft keys.', b: 'Click through it. Esc goes back.', c: 'Click through it. Esc goes back, M opens the map, and settings let you really change the keys.' }[T.d]} Nothing here is connected to the game.`;
 }
