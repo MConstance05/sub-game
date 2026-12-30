@@ -2,6 +2,8 @@
 // place for a while, and a helicopter that hunts with a sonar on a cable, drops torpedoes and fires missiles. Whoever they are looking for can
 // destroy the buoy, which cuts the link, or shoot the aircraft down with surface-to-air missiles.
 import { WINGCRAFT, BUOY, AWACS, HELI, JET, SAM, WARSHIP, WORLD, ICBM, PRACTICE, SUB, ANTI, QUIET, clamp, wrapAngle, bearingTo } from './constants.js';
+import { factsOf, noBuoy, noSam } from './orders.js';
+import { inTurn, room } from './losses.js';
 import { outAt, HOLD, openPort, waits, rises, AIRDEFENCE, LEAN, BUOYHATCH } from './ports.js';
 import { identify } from './traffic.js';
 import { drop, padOf, padHit } from './warship.js';
@@ -28,8 +30,7 @@ export function airAction(g, s, m) {
 
 // ---- the radio buoy ---------------------------------------------------------
 export function dropBuoy(g, s) {
-  if (!g.allowed('plane') && !g.allowed('heli')) return;
-  if (s.buoys <= 0 || s.buoyCd > 0 || -s.y > BUOY.deepest || Math.abs(s.v) > BUOY.fastest) return false;
+  if (noBuoy(factsOf(g, s))) return false;
   if (g.buoys.some((b) => b.owner === s.id && !b.dead)) return false; // one at a time
   s.buoys--; s.buoyCd = BUOY.cooldown;
   const at = [0, BUOYHATCH[1] - 1.6, BUOYHATCH[2]], { x, y, z } = outAt(s, at); openPort(s, 'b0', HOLD.buoy);
@@ -278,13 +279,12 @@ export const fromAir = (g, id, q, range) => { const h = flownBy(g, id); return !
 export const seesAir = (g, s, q) => q.owner === s.id || fromAir(g, s.id, q, q.kind === 'jet' ? 1600 : 2500) || (g.mastUp(s) && (q.kind !== 'jet' || Math.hypot(q.x - s.x, q.z - s.z) < 3000)) || (-s.y <= HELI.heardTo && Math.hypot(q.x - s.x, q.z - s.z) < HELI.heard) || radarSees(g, s.id, q);
 // `auto`: by itself, at what the captain could shoot at, and never two of your own after the same aircraft
 export function fireSam(g, s, m = {}, auto = false) {
-  if (!g.allowed('sam')) return;
-  const M = SAM; if (s.sams <= 0 || s.samCd > 0 || -s.y > M.depth) return false;
+  const M = SAM; if (noSam(factsOf(g, s))) return false;
   const list = g.aircraft.filter((q) => q.state !== 'fall' && !g.sameSide(q.owner, s.id) && seesAir(g, s, q) && Math.hypot(q.x - s.x, q.y - s.y, q.z - s.z) < M.range && !(auto && g.sams.some((o) => o.owner === s.id && !o.dead && o.target === q)));
   const q = list.find((o) => `a${o.id}` === m.lock) ?? list.sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0];
   if (!q) { if (!auto) g.emit({ e: 'samNo' }, [s.id]); return false; }
-  const port = s.used.sam++ % AIRDEFENCE.length, at = AIRDEFENCE[port].map((v, i) => v - [Math.sign(v) * Math.sin(LEAN), Math.cos(LEAN), 0][i] * 2.15), { x, y, z } = outAt(s, at), turned = (port % 2 ? 1 : -1) * Math.PI / 2, hdg = s.hdg + turned; // it leans out over the side as it leaves
-  openPort(s, 's' + port, HOLD.sam); s.sams--; s.samCd = M.cooldown; s.transient = Math.max(s.transient, 0.4); s.flare = Math.max(s.flare, ANTI.exposed);
+  const port = inTurn(s, 's', 'sam'), at = AIRDEFENCE[port].map((v, i) => v - [Math.sign(v) * Math.sin(LEAN), Math.cos(LEAN), 0][i] * 2.15), { x, y, z } = outAt(s, at), turned = (port % 2 ? 1 : -1) * Math.PI / 2, hdg = s.hdg + turned; // it leans out over the side as it leaves
+  openPort(s, 's' + port, HOLD.sam); s.sams--; s.used.sam++; s.samCd = M.cooldown; s.transient = Math.max(s.transient, 0.4); s.flare = Math.max(s.flare, ANTI.exposed);
   if (g.practice && s.sams === 0) s.samRestock = M.restock;
   g.sams.push({ id: g.nextId++, owner: s.id, target: q, at, hold: HOLD.sam, turned, x, y, z, hdg, pitch: Math.PI / 2 - LEAN, v: M.rise, t: 0, air: false });
   g.emit({ e: 'sam', own: s.id, x: r1(x), y: r1(s.y), z: r1(z) }, [...new Set([...g.hearing(s, ANTI.heard, true), q.owner])]);
@@ -344,7 +344,7 @@ export function moveAir(g, dt) {
     if (!g.practice) continue;
     for (const [n, k, most, wait] of [['buoyRestock', 'buoys', BUOY.count, BUOY.restock], ['awacsRestock', 'awacs', AWACS.count, AWACS.restock], ['samRestock', 'sams', g.full('sam'), SAM.restock]]) {
       if (s[k] > 0 || (k === 'awacs' && g.aircraft.some((q) => q.owner === s.id && q.kind === 'plane'))) { s[n] = 0; continue; }
-      if ((s[n] += dt) > wait) { s[n] = 0; s[k] = most; if (k === 'sams') s.used.sam = 0; }
+      if ((s[n] += dt) > wait) { s[n] = 0; s[k] = k === 'sams' ? room(s, 's', most) : k === 'buoys' ? room(s, 'b', most) : most; if (k === 'sams') s.used.sam = 0; }
     }
   }
   for (const b of g.buoys) {

@@ -49,6 +49,7 @@ Where things are and which lines not to cross, for whoever starts working here. 
 | Job | Files | What reminds you |
 | --- | --- | --- |
 | A weapon | `constants.js` (numbers), a file of its own in `sim` such as `hyper.js`, `game.js` (`action`, `tick`, `snapshotFor`), `rules.js` (`WEAPONS`, `LOADOUT`), `stock.js`, `ui/icons.js`, `ui/hud.js` (`SLOTS`), `ui/guide.js`, `view/showcase.js`, `main.js` (`KEYS`, `NEEDS`, `CONTROLS`), `README.md`. Against ships: `WARSHIP.wound` | `complete`, `stock`, `guide` tests |
+| Whether something may be fired | `orders.js`: one question for each weapon, asked by the host, the page, plans and captains. Weapon places that are destroyed: `losses.js`, `s.razed` |
 | News of something that happened | `this.emit({ e: 'name', … }, who may hear it)` in `sim`; a `case` in `onEvent`, `jetnews.js`, `carriernews.js` or `decknews.js`; for spectators `watch.js` | `complete` test |
 | A value that moves | `snapshotFor`, then `net/interp.js`. A stage number must never be blended | `complete` test for whole lists, your eyes for single fields |
 | A setting of the match | `cleanRules` or `Room.handle`, `ui/remember.js` (`PLAIN`), the menu in `main.js` (`creator`) or `ui/lobby.js`, `describe` | `remember`, `rules`, `complete` tests |

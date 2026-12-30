@@ -215,7 +215,7 @@ export function createSubmarine() {
 
   // Hatches. `list` names the ones standing open, like 'c3'; `bays`: up to two of [which silo, how far open, whether its missile has gone]
   const open = new Map(), stand = (kind, n, v) => pose(doors[kind][n], plan.parts[doors[kind][n].name].moves, v);
-  const showing = {}, silos = new Map(); // the silos in use now, and whether their missile has gone
+  const showing = {}, gone = new Set(), silos = new Map(); // the silos in use now, and whether their missile has gone
   // What is seen down an open tube, made the first time it opens: its walls or the cover over its missile, and the lid that keeps the sea out
   const wells = new Map(); let dry = null;
   const well = (p, loaded) => {
@@ -225,15 +225,20 @@ export function createSubmarine() {
     w.lid.visible = true; if (w.cover) w.cover.visible = loaded; if (w.tube) w.tube.visible = !loaded;
   };
   const unwell = (p) => { const w = wells.get(p); if (w) for (const o of Object.values(w)) o.visible = false; };
+  // Places that are destroyed (sim/losses.js): no lid any more, and an empty tube open to the sea, whatever becomes of the hole beside it
+  u.lost = (names = []) => {
+    if (names.length === gone.size) return; for (const p of gone) if (!names.includes(p)) { gone.delete(p); const o = doors[p[0]]?.[+p.slice(1)]; if (o) o.visible = true; } // a new boat in a new round
+    for (const p of names) if (doors[p[0]]) gone.add(p); u.ports([], undefined, 0);
+  };
   u.ports = (names = [], bays, dt = 1) => {
-    if (!names.length && !bays?.length && !open.size) return;
-    for (const p of names) if (!open.has(p)) open.set(p, 0);
+    if (!names.length && !bays?.length && !open.size && !gone.size) return;
+    for (const p of gone) open.set(p, 1); for (const p of names) if (!open.has(p)) open.set(p, 0);
     for (const p of silos.keys()) if (!bays?.some((b) => `n${b[0]}` === p)) silos.delete(p);
     for (const b of bays ?? []) { silos.set(`n${b[0]}`, b[2]); open.set(`n${b[0]}`, b[1]); }
     for (const [p, was] of open) {
-      const kind = p[0], v = silos.has(p) ? was : clamp(was + (names.includes(p) ? OPENS : -SHUTS) * dt, 0, 1);
+      const kind = p[0], v = gone.has(p) ? 1 : silos.has(p) ? was : clamp(was + (names.includes(p) ? OPENS : -SHUTS) * dt, 0, 1);
       if (v === 0 && !silos.has(p)) open.delete(p); else open.set(p, v);
-      if (hasTube(kind)) { if (v > 0) well(p, kind === 'n' && silos.has(p) && !silos.get(p)); else unwell(p); }
+      if (hasTube(kind)) { if (v > 0) well(p, kind === 'n' && !gone.has(p) && silos.has(p) && !silos.get(p)); else unwell(p); }
       stand(kind, +p.slice(1), v);
     }
     for (const kind in KINDS) {
@@ -242,6 +247,7 @@ export function createSubmarine() {
       showing[kind] = any; part[`shut_${KINDS[kind][0]}`].visible = !any;
       doors[kind].forEach((o, n) => { o.visible = any; if (any && !open.has(kind + n)) stand(kind, n, 0); });
     }
+    for (const p of gone) doors[p[0]][+p.slice(1)].visible = false;
     part.wells.visible = open.size > 0;
   };
   // The canister launcher, posed as the host reports it. `tubeAt` is where a tube's mouth is now
