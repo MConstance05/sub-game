@@ -91,6 +91,7 @@ The same version can be 6 to 12% faster or slower at another time of the day on 
 - Timings are not switched on in ways that slow the frame: the graphics card is asked for its time without waiting. `--passes` and `--profile` do slow it, and are never compared.
 - Two pictures in a row are counted and halved, because the light in the water is drawn in two halves that take turns (half a million triangles each).
 - The work of a simulation step is counted by V8 (how often each piece of code ran), so a slowdown of a few percent shows even on a busy computer.
+- A timed scene never gets more than two pictures ahead of the graphics card, as in a browser window. `spread` in the result counts the frames for each millisecond: two heaps far apart are either a fault of the test or a real hitch. `PERF_PACE=free` switches the waiting off, to compare.
 - Old tools in `tools/assess` are still there for questions of the technical assessment. Use these ones for anything that is compared.
 
 What it cannot say: how the game runs on computers nobody measured, how fast the internet of a player is, and how long the first start takes with an empty store of the graphics driver (`--salted` comes close).
