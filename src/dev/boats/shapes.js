@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { radiusAt, pressureAt, widthAt } from '../../boats/shape.js';
 
-export const INK = { weapon: 0xb9695a, stores: 0xc79a7a, sensor: 0x7f9fc4, control: 0x7fb5a5, seat: 0x5e7f78, crew: 0xc2b48c, power: 0xc9a44a, drive: 0xb58a55, machine: 0x9c9c7a, shield: 0x8c8c94, safety: 0xd2703c, free: 0x8fc27f, hull: 0x9aa3a8, pressure: 0xaeb6ba, frame: 0x8b9498, head: 0xc8cdd0, deck: 0xa9afb2, door: 0xd9a441, ladder: 0xe0b85a, trunk: 0xd9a441, tank: 0x5f9cc4, casing: 0x8d979c, opening: 0x59636a };
+export const INK = { weapon: 0xb9695a, stores: 0xc79a7a, sensor: 0x7f9fc4, control: 0x7fb5a5, seat: 0x5e7f78, crew: 0xc2b48c, power: 0xc9a44a, drive: 0xb58a55, machine: 0x9c9c7a, shield: 0x8c8c94, safety: 0xd2703c, free: 0x8fc27f, wall: 0xc8cdd0, pipe: 0xa7adb0, duct: 0xb9bfc1, cable: 0x4e565b, fitting: 0x7f8a90, hull: 0x9aa3a8, pressure: 0xaeb6ba, frame: 0x8b9498, head: 0xc8cdd0, deck: 0xa9afb2, door: 0xd9a441, ladder: 0xe0b85a, trunk: 0xd9a441, tank: 0x5f9cc4, casing: 0x8d979c, opening: 0x59636a };
 const C = new THREE.Color(), steps = (a, b, d) => { const n = Math.max(1, Math.ceil((b - a) / d)); return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n); };
 // Gives a geometry its colour and room and leaves out what the grey shapes don't need
 export function paint(g, colour, room = 0) { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const n = g.attributes.position.count, c = new Float32Array(n * 3), r = new Float32Array(n).fill(room); C.set(colour); for (let i = 0; i < n; i++) C.toArray(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('room', new THREE.BufferAttribute(r, 1)); return g; }
@@ -89,13 +89,14 @@ export function tanks(boat) { const out = []; for (const t of boat.tanks ?? []) 
 
 // ---- things: what a part looks like, always inside the solid that the description gives it
 export function looks(p) {
-  if (p.ball) return [new THREE.SphereGeometry(p.ball[1], 40, 24).translate(...p.ball[0])]; if (p.tube) return [tubeOf(...p.tube)]; const [x, y0, z, w, h0, l] = p.box, y = y0 + 0.003, h = h0 - 0.006, lo = y - h / 2, /* a little off the floor, so that the two don't flicker */ B = (...a) => boxOf(a);
+  if (p.ball) return [new THREE.SphereGeometry(p.ball[1], 40, 24).translate(...p.ball[0])]; if (p.tube) return [tubeOf(...p.tube, p.look === 'pipe' ? { round: 8 } : {})]; const [x, y0, z, w, h0, l] = p.box, y = y0 + 0.003, h = h0 - 0.006, lo = y - h / 2, /* a little off the floor, so that the two don't flicker */ B = (...a) => boxOf(a);
   if (p.look === 'seat') { const s = Math.sin(p.facing ?? 0), c = Math.cos(p.facing ?? 0), a = [B(x, lo + h - 0.04, z, w, 0.08, l), tubeOf([x, lo, z], [x, lo + h - 0.08, z], 0.05), B(x, lo + 0.02, z, w * 0.8, 0.04, l * 0.8)], b = new THREE.BoxGeometry(0.42, 0.5, 0.06).translate(0, lo + h + 0.28, 0.21).rotateY(-Math.atan2(s, c)).translate(x, 0, z); return [...a, b]; }
+  if (p.look === 'valve') return [new THREE.TorusGeometry(0.09, 0.014, 5, 14).rotateX(Math.PI / 2).translate(x, y0 - 0.17, z), tubeOf([x, y0 - 0.18, z], [x, y0, z], 0.018, { round: 6 }), B(x, y0, z, 0.12, 0.12, 0.14), new THREE.BoxGeometry(0.17, 0.012, 0.02).translate(x, y0 - 0.17, z)];
   if (p.look === 'bunk') return [0, 1, 2].flatMap((i) => [B(x, lo + 0.3 + i * 0.66, z, w, 0.06, l), B(x, lo + 0.38 + i * 0.66, z, w * 0.9, 0.1, l * 0.96)]).concat([[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => B(x + a * (w / 2 - 0.03), y, z + b * (l / 2 - 0.03), 0.05, h, 0.05)));
   if (p.look === 'mess') return [B(x, lo + h - 0.03, z, w, 0.05, l * 0.42), ...[-1, 1].flatMap((s) => [B(x, lo + 0.43, z + s * l * 0.38, w, 0.05, l * 0.2), B(x - w * 0.3, lo + 0.2, z + s * l * 0.38, 0.06, 0.4, l * 0.16), B(x + w * 0.3, lo + 0.2, z + s * l * 0.38, 0.06, 0.4, l * 0.16)]), B(x, lo + h / 2, z, 0.12, h, 0.12)];
   if (p.look === 'table') return [B(x, lo + h - 0.07, z, w, 0.14, l), B(x, lo + (h - 0.14) / 2, z, w * 0.7, h - 0.14, l * 0.8), B(x, lo + 0.05, z, w * 0.8, 0.1, l * 0.9)];
   if (p.look === 'desk') { const s = Math.sign(x); return [B(x, lo + h - 0.03, z, w, 0.06, l), B(x + s * 0.1, y - 0.03, z, w - 0.2, h - 0.06, l)]; }
-  if (p.look === 'screen') { const s = Math.sign(x); return [0, 1].map((i) => new THREE.BoxGeometry(0.05, h * 0.94, l * 0.48).rotateZ(s * 0.2).translate(x, y, z + (i - 0.5) * l * 0.5)); }
+  if (p.look === 'screen') { const s = Math.sign(x); return [0, 1].map((i) => new THREE.BoxGeometry(0.05, h * 0.94, l * 0.48).rotateZ(s * (p.lean ?? 0.2)).translate(x, y, z + (i - 0.5) * l * 0.5)); }
   if (p.look === 'helm') return [B(x, lo + 0.78, z + l * 0.1, w, 0.06, l * 0.8), B(x, lo + 0.35, z - l * 0.25, w, 0.7, l * 0.3), ...[-1, 1].map((s) => new THREE.BoxGeometry(w * 0.47, 0.34, 0.05).rotateX(0.35).translate(x + s * w * 0.25, lo + h - 0.17, z - l * 0.2))];
   return [B(x, y, z, w, h, l)];
 }

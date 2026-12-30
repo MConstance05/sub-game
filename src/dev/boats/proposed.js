@@ -11,7 +11,7 @@ export const along = (from, step, n) => Array.from({ length: n }, (_, i) => from
 export const DECK = [2.9, 0.35, -2.2]; // deck 1, 2 and 3
 const [D1, D2, D3] = DECK, TOP = 6.9; // the flat top of the casing
 const CRUISE = along(-35.7, 1.95, 6), SAMS = along(-34.8, 2.4, 4), SILOS = along(-4.3, 3, 8), ANTI = along(31.3, 1, 3), LEAN = 0.349;
-const box = (x0, x1, y0, y1, z0, z1) => [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0], mirror = (s, x0, x1, ...q) => (s > 0 ? box(x0, x1, ...q) : box(-x1, -x0, ...q));
+export const box = (x0, x1, y0, y1, z0, z1) => [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0], mirror = (s, x0, x1, ...q) => (s > 0 ? box(x0, x1, ...q) : box(-x1, -x0, ...q));
 const TUBES = [[-4.2, -0.55], [4.2, -0.55], [-4.1, -1.78], [4.1, -1.78]];
 
 // A desk against the hull: a table top with room for the knees, a body behind it, a screen that leans, and a seat on rails
@@ -19,8 +19,8 @@ const desk = (id, name, s, z, screen) => [
   { id: `desk.${id}`, name, kind: 'control', box: mirror(s, 2.72, 3.86, D1 + 0.72, D1 + 0.98, z - 1.1, z + 1.1), look: 'desk' }, { id: `desk.${id}.body`, name, kind: 'control', box: mirror(s, 3.3, 3.86, D1, D1 + 0.72, z - 1.1, z + 1.1) },
   { id: `screen.${id}`, name: `${name}, screens`, kind: 'control', box: mirror(s, 2.98, 3.2, D1 + 1.02, D1 + 1.58, z - 1.02, z + 1.02), look: 'screen', screen }, { id: `seat.${id}`, name: `${name}, seat`, kind: 'seat', box: mirror(s, 2.02, 2.5, D1, D1 + 0.45, z - 0.24, z + 0.24), look: 'seat', facing: (s * Math.PI) / 2 },
 ];
-const bunks = (id, s, y, x, z, n) => along(z, 2.05, n).map((q, i) => ({ id: `bunk.${id}.${side(s)}.${i}`, name: 'Bunks, three high', kind: 'crew', box: mirror(s, x, x + 0.75, y, y + 1.95, q, q + 2), look: 'bunk' }));
-const WATCH = [['sonar', 'Bow sonar'], ['flank', 'Flank and towed sonar'], ['tracks', 'Contacts'], ['log', 'Echo log']], ARMS = [['torpedoes', 'Torpedoes'], ['missiles', 'Missiles'], ['defence', 'Defence'], ['drones', 'SeaScan and decoys']], DESKS = along(-21.1, 2.6, 4);
+export const bunks = (id, s, y, x, z, n) => along(z, 2.05, n).map((q, i) => ({ id: `bunk.${id}.${side(s)}.${i}`, name: 'Bunks, three high', kind: 'crew', box: mirror(s, x, x + 0.75, y, y + 1.95, q, q + 2), look: 'bunk' }));
+export const WATCH = [['sonar', 'Bow sonar'], ['flank', 'Flank and towed sonar'], ['tracks', 'Contacts'], ['log', 'Echo log']], ARMS = [['torpedoes', 'Torpedoes'], ['missiles', 'Missiles'], ['defence', 'Defence'], ['drones', 'SeaScan and decoys']], DESKS = along(-21.1, 2.6, 4);
 
 export default {
   id: 'proposed', name: 'Proposed multipurpose submarine (not approved)',

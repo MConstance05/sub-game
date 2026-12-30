@@ -2,18 +2,19 @@
 // Layers can be hidden or made see-through, one deck or room picked out, and the boat cut open along any of its three directions. Only the viewer has it.
 import * as THREE from 'three';
 import proposed, { DECK } from './proposed.js';
+import closer from './closer.js';
 import today from './today.js';
 import * as S from './shapes.js';
 import { bodyOf, overlaps, reach, space } from './fit.js';
 import peopleFile from './people.bin?url';
 await S.loadPeople(peopleFile);
 
-export const BOATS = [proposed, today], SYSTEMS = { 'weapons and stores': ['weapon', 'stores'], 'sonar and sensors': ['sensor'], 'control stations': ['control', 'seat'], 'crew and safety': ['crew', 'safety'], 'power and machinery': ['power', 'drive', 'machine', 'shield'], 'free for later': ['free'] };
+export const BOATS = [proposed, closer, today], SYSTEMS = { 'weapons and stores': ['weapon', 'stores'], 'sonar and sensors': ['sensor'], 'control stations': ['control', 'seat'], 'crew and safety': ['crew', 'safety'], 'power and machinery': ['power', 'drive', 'machine', 'shield'], 'light walls': ['wall'], 'free for later': ['free'] };
 // People where they work, and some on the way between
 const WAYS = [[0, 0, -31.4 + 6, 1], [0, 0, -9.4, 2], [0, 0, 2, 2], [0, 0, 12.4, 1], [0, 0, 23, 2], [0, 0, 29.9, 0], [0, 1, -46, 2], [0, 1, -39.2, 0], [2.1, 1, -33, 2], [-2.2, 1, -29, 0], [0, 1, -18.6, 1], [0, 1, 6, 0], [4, 1, 1, 2], [-4, 1, 11, 1], [0, 1, 32, 1], [0, 1, 42.5, 2], [0, 2, -46, 2], [0, 2, -43, 0], [0, 2, -16, 1], [0, 2, 8, 2], [0, 2, 33, 1], [0, 2, 43, 0]];
 export function crewOf(boat) {
-  if (boat !== proposed) return [{ at: [0, 1.75, -9.5], height: 1.79 }, { at: [0, 1.75, -21], height: 1.92 }, { at: [3.5, 1.75, 5], height: 1.79 }, { at: [3.5, -1.7, 9], height: 1.92 }, { at: [0, -1.7, -38], height: 1.79 }];
-  return [...boat.posts.map((p, i) => ({ at: p.pose === 'sit' ? p.at : [p.at[0], p.at[1], p.at[2]], pose: p.pose === 'sit' ? 'sit' : 'talk', facing: p.facing, height: S.HEIGHTS[i % 3], post: p.name })), ...WAYS.map(([x, d, z, h], i) => ({ at: [x, DECK[d], z], height: S.HEIGHTS[h], pose: i % 3 === 1 ? 'walk' : 'stand', facing: i % 2 ? Math.PI : 0 }))];
+  if (!boat.posts) return [{ at: [0, 1.75, -9.5], height: 1.79 }, { at: [0, 1.75, -21], height: 1.92 }, { at: [3.5, 1.75, 5], height: 1.79 }, { at: [3.5, -1.7, 9], height: 1.92 }, { at: [0, -1.7, -38], height: 1.79 }];
+  const free = space(boat); return [...boat.posts.map((p, i) => ({ at: p.pose === 'sit' ? p.at : [p.at[0], p.at[1], p.at[2]], pose: p.pose === 'sit' ? 'sit' : 'talk', facing: p.facing, height: S.HEIGHTS[i % 3], post: p.name })), ...WAYS.map(([x, d, z, h], i) => ({ at: [x, DECK[d], z], height: S.HEIGHTS[h], pose: i % 3 === 1 ? 'walk' : 'stand', facing: i % 2 ? Math.PI : 0 })).filter((p) => !free.stops(...p.at, bodyOf(p.height)))];
 }
 // Room heights and ways that matter, measured in the model itself: { name, a, b }
 export function measures(boat) {
