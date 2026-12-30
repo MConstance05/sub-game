@@ -25,6 +25,7 @@ npm run build
 | Do large messages reach everybody, over real connections? | `node tools/assess/padded.mjs . <folder>`, then `node tools/assess/large.mjs <folder>` (`--only-full --build 150 --full 60` for the fullest custom match) | 1 to 4 min |
 | What does sending in pieces cost? | `node tools/assess/pieces-cost.mjs` | 5 s |
 | What do the model files hold? | `node tools/assess/assets.mjs` | 1 s |
+| What would leaving something out save, would it show, and what costs the processor its time? | `node tools/assess/whatif.mjs` (the ways to ask are at the top of the file) | 1 to 2 min |
 | How large and how tangled is the code? | `node tools/assess/code-size.mjs` | 2 s |
 
 `drive.mjs` takes the script first and its options after it: `--w 1920 --h 1080` for another resolution, `--trace` and `--prof` for a processor profile, `--json <file>` for the raw numbers. Set `CHROME` if Chrome is not in its usual place.
