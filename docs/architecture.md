@@ -17,6 +17,7 @@ Where things are and which lines not to cross, for whoever starts working here. 
 | --- | --- | --- |
 | `src` | Start, keys, orders, news and what the camera follows | `main.js`: `KEYS`, `onMessage`, `onEvent`, `gameFrame`. Flying: `fly.js`, `jetfly.js`, `doorfly.js`. Watching: `watch.js`, `eyes.js`. Errors: `faults.js` |
 | `src/sim` | All rules. Plain JavaScript that also runs in Node | `game.js`: `tick`, `action`, `input`, `snapshotFor`. Numbers for balance: `constants.js`, and tables beside what they describe |
+| `src/boats` | What a submarine is: size, rooms, hatches. Data without code, read by rules, picture and tools | `multipurpose.js`, `shape.js` |
 | `src/net` | Connections and messages | `session.js`, `host-worker.js`. Checks of what arrives: `check.js`. Large messages: `pieces.js`. Only what changed: `slim.js` |
 | `src/view` | Everything drawn in 3D | `stage.js` holds all of it. Shaders are built before play in `warm.js` |
 | `src/ui` | Instruments, menus, guide, sound, stored settings | `hud.js`, `lobby.js`, `guide.js`, `remember.js` |
@@ -49,7 +50,8 @@ Where things are and which lines not to cross, for whoever starts working here. 
 | Job | Files | What reminds you |
 | --- | --- | --- |
 | A weapon | `constants.js` (numbers), a file of its own in `sim` such as `hyper.js`, `game.js` (`action`, `tick`, `snapshotFor`), `rules.js` (`WEAPONS`, `LOADOUT`), `stock.js`, `ui/icons.js`, `ui/hud.js` (`SLOTS`), `ui/guide.js`, `view/showcase.js`, `main.js` (`KEYS`, `NEEDS`, `CONTROLS`), `README.md`. Against ships: `WARSHIP.wound` | `complete`, `stock`, `guide` tests |
-| Whether something may be fired | `orders.js`: one question for each weapon, asked by the host, the page, plans and captains. Weapon places that are destroyed: `losses.js`, `s.razed` |
+| The size of the submarine, its rooms, hatches and what is inside | `src/boats/multipurpose.js`, `multipurpose-inside.js`. `sim/ports.js`, the rules, `view/hull.js` and `view/interior.js` read it | `boats` test |
+| Whether something may be fired | `orders.js`: one question for each weapon, asked by the host, the page, plans and captains. Weapon places that are destroyed: `losses.js`, `s.razed` | `losses` test |
 | News of something that happened | `this.emit({ e: 'name', … }, who may hear it)` in `sim`; a `case` in `onEvent`, `jetnews.js`, `carriernews.js` or `decknews.js`; for spectators `watch.js` | `complete` test |
 | A value that moves | `snapshotFor`, then `net/interp.js`. A stage number must never be blended | `complete` test for whole lists, your eyes for single fields |
 | A setting of the match | `cleanRules` or `Room.handle`, `ui/remember.js` (`PLAIN`), the menu in `main.js` (`creator`) or `ui/lobby.js`, `describe` | `remember`, `rules`, `complete` tests |

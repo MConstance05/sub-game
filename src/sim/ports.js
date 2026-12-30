@@ -1,29 +1,23 @@
 // Where every weapon leaves the submarine, shared by the rules and the model. Measured from the middle of the boat:
 // x to starboard, y up, z towards the stern. Each list is in the order the weapons leave.
-const pairs = (zs, x, y) => zs.flatMap((z) => [[-x, y, z], [x, y, z]]);
-const along = (from, step, n) => Array.from({ length: n }, (_, i) => from + step * i);
+// The places come from the boat's description (src/boats/multipurpose.js). A second kind of submarine would need them asked for by boat; until there is one they are plain lists
+import { USUAL } from '../boats/index.js';
 
-export const CRUISE = pairs(along(-35.3, 1.62, 6), 0.982, 5.51); // square hatches on the bow
-export const AIRDEFENCE = pairs(along(-31.9, 1.8, 4), 3.965, 3.965); // on the shoulders below them, leaning outwards by LEAN
-export const LEAN = 0.349;
-export const SILOS = pairs(along(-3.6, 2.75, 8), 1.5, 5.95); // two rows of eight behind the sail: port for the surface nuke, starboard for the deep one
-export const COUNTERS = pairs([19.55, 20.75, 21.95], 0.74, 5.95); // anti-missile missiles
-export const TUBES = [[-5.28, 0.37, -45], [5.28, 0.37, -45], [-5.1, -1.405, -45], [5.1, -1.405, -45]]; // torpedo tubes, two a side
-export const SPLAY = 0.2; // how far the torpedo tubes point outwards
-export const BUOYHATCH = [0, 5.95, -7.75];
-export const DECOYS = along(33, 0.62, 5).flatMap((z, i) => [[4.05 - 0.064 * i, 2.15 - 0.034 * i, z], [-4.05 + 0.064 * i, 2.15 - 0.034 * i, z]]);
-export const MINEPORTS = [[4.71, 0.66, 31.4], [-4.71, 0.66, 31.4]];
+const along = (from, step, n) => Array.from({ length: n }, (_, i) => from + step * i), P = USUAL.places;
+export const PLACES = P; // by the letter that names them
+export const CRUISE = P.c, AIRDEFENCE = P.s, SILOS = P.n, COUNTERS = P.a, TUBES = P.t, DECOYS = P.d, MINEPORTS = P.m, BUOYHATCH = P.b[0];
+export const LEAN = USUAL.lean, SPLAY = USUAL.splay;
 
 // The canister launcher: 24 tubes in three rows, on a lift behind the silos. Two volleys of twelve share them,
 // taking every other tube. LAUNCHER measures from the middle of the boat; the tubes from the pin the box tilts on
-export const LAUNCHER = { z: 26.2, back: 0.35, down: 3.83, up: 7.43, reach: 2.15 };
+export const LAUNCHER = { z: P.r[0][2], back: 0.35, down: 3.83, up: 7.43, reach: 2.15 };
 export const TUBEAT = (() => {
   const across = (c) => 1.173 - 0.335 * c, rows = [0.46, 0.8, 1.14], volley = (odd) => along(0, 1, 8).flatMap((c) => (c % 2 === odd ? [1] : [2, 0]).map((r) => [across(c), rows[r]]));
   return [...volley(0), ...volley(1)];
 })();
 
 // The missile defence launcher has 21 cells in six rows, and the close-in gun one muzzle. Measured like the tubes above, from the pin they tilt on; `up` is how high that is when it is raised
-export const CELLAT = [3, 4, 3, 4, 3, 4].flatMap((n, r) => along(0, 1, n).map((c) => [(c - (n - 1) / 2) * 0.285, 0.525 - r * 0.212])), DECK = 5.93; // from the top row down
+export const CELLAT = [3, 4, 3, 4, 3, 4].flatMap((n, r) => along(0, 1, n).map((c) => [(c - (n - 1) / 2) * 0.285, 0.525 - r * 0.212])), DECK = P.r[0][1]; // from the top row down
 export const DECKGUN = { size: 0.88 }; // of the gun that ships carry, or it would not go under the doors
 export const DEFENCE = { pin: 1.85 }; // how high its pin is above the platform
 // The anti-air launcher: two boxes of six cells, their outer columns first and from the top row down, one side after the other
