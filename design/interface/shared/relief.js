@@ -37,7 +37,7 @@ export class Relief extends Chart {
   // how deep a submarine is: a thin line from the surface down to it
   stem(x, z, y, col) { const g = this.g, a = this.at(x, 0, z), b = this.at(x, y, z); g.strokeStyle = col; g.lineWidth = 1.2; g.globalAlpha = 0.8; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.beginPath(); g.ellipse(b[0], b[1], 5, 3, 0, 0, 7); g.fillStyle = col; g.fill(); g.globalAlpha = 1; }
   paint() {
-    const g = this.g, L = S.layers, { w, h, dpr } = this; this.rem = parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.92; this.taken = []; this.matrix();
+    const g = this.g, L = S.layers, { w, h, dpr } = this; this.rem = parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.02; this.taken = []; this.matrix();
     if (this.gl && !this.gl.isContextLost()) { const q = this.gl, t = this.t; if (this.back.width !== this.c.width || this.back.height !== this.c.height) { this.back.width = this.c.width; this.back.height = this.c.height; } q.viewport(0, 0, this.back.width, this.back.height); q.clearColor(0, 0, 0, 0); q.clear(q.COLOR_BUFFER_BIT | q.DEPTH_BUFFER_BIT); q.uniformMatrix4fv(this.u('m'), false, this.m); for (const n of ['deep', 'mid', 'high', 'land', 'line']) q.uniform3fv(this.u(n), t[`c_${n}`]); q.uniform1f(this.u('grid'), L.grid ? 1 : 0); q.drawElements(q.TRIANGLES, this.count, q.UNSIGNED_INT, 0); }
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     if (L.sensors) this.sensors(); if (L.routes) this.path(this.t.routeOf(), this.t.route, 0); if (S.set.future && L.missions) this.mission(); if (S.set.future && L.ports) this.harbour(); if (L.contacts) for (const c of contacts) if (c.kind === 'bearing') this.bearing(c);

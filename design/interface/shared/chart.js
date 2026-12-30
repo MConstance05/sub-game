@@ -31,7 +31,7 @@ export class Chart {
   constructor(canvas, theme, { live = true, span = 5200, x = 0, z = 0, pick, inset = [0, 0, 0, 0], small = false } = {}) {
     Object.assign(this, { c: canvas, g: canvas.getContext('2d'), t: theme, x, z, span, pick, inset, small, hover: null, pins: [] }); this.home = [x, z, span]; this.size(); if (live) this.listen();
   }
-  size() { const b = this.c.getBoundingClientRect(), z = this.c.offsetWidth ? b.width / this.c.offsetWidth : 1, r = Math.min(2, devicePixelRatio || 1); this.w = this.c.offsetWidth || 300; this.h = this.c.offsetHeight || 200; this.zoomed = z || 1; this.dpr = r; this.c.width = Math.round(this.w * r); this.c.height = Math.round(this.h * r); }
+  size() { const b = this.c.getBoundingClientRect(), z = this.c.offsetWidth ? b.width / this.c.offsetWidth : 1, r = Math.min(2, devicePixelRatio || 1); const u = this.small ? 1 : Math.max(1, parseFloat(getComputedStyle(document.documentElement).fontSize) / 15); /* symbols grow with the text */ this.w = (this.c.offsetWidth || 300) / u; this.h = (this.c.offsetHeight || 200) / u; this.zoomed = (z || 1) * u; this.dpr = r * u; this.unit = u; this.c.width = Math.round(this.w * this.dpr); this.c.height = Math.round(this.h * this.dpr); }
   get k() { const [t, r, b, l] = this.inset; return Math.min(this.w - l - r, this.h - t - b) / this.span; } // pixels a metre
   px(x, z) { const [t, r, b, l] = this.inset; return [l + (this.w - l - r) / 2 + (x - this.x) * this.k, t + (this.h - t - b) / 2 + (z - this.z) * this.k]; }
   world(u, v) { const [t, r, b, l] = this.inset; return [this.x + (u - l - (this.w - l - r) / 2) / this.k, this.z + (v - t - (this.h - t - b) / 2) / this.k]; }
@@ -57,7 +57,7 @@ export class Chart {
     if (this.waiting) return; this.waiting = true; requestAnimationFrame(() => { this.waiting = false; if (this.c.isConnected) this.paint(); });
   }
   paint() {
-    const g = this.g, t = this.t, L = S.layers, k = this.k, { w, h, dpr } = this, rem = (this.rem = parseFloat(getComputedStyle(document.documentElement).fontSize) * (this.small ? 0.8 : 0.88)); this.taken = [];
+    const g = this.g, t = this.t, L = S.layers, k = this.k, { w, h, dpr } = this, rem = (this.rem = parseFloat(getComputedStyle(document.documentElement).fontSize) / (this.unit ?? 1) * (this.small ? 0.8 : 0.98)); this.taken = [];
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = t.beyond; g.fillRect(0, 0, w, h); const [x0, y0] = this.px(-R, -R), size = 2 * R * k;
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(ground(L.relief || !t.flat ? t.name : `${t.name}-flat`, L.relief || !t.flat ? t.ground : t.flat), x0, y0, size, size);
     if (L.depth) { g.save(); g.setTransform(dpr * k, 0, 0, dpr * k, dpr * this.px(0, 0)[0], dpr * this.px(0, 0)[1]); const fine = this.span < 3400; for (const [d, col, wide, only] of t.contours) { if (only && !fine) continue; g.strokeStyle = col; g.lineWidth = wide / k; g.stroke(contour(d).p); } g.restore();
