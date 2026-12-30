@@ -99,13 +99,14 @@ if (opts.how === 'count') {
   const asked = [], hand = () => { while (asked.length && gl.getQueryParameter(asked[0][0], gl.QUERY_RESULT_AVAILABLE)) { const [q, i] = asked.shift(); frames.gpu[i] = gl.getParameter(T.GPU_DISJOINT_EXT) ? null : gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(q); } };
   // Never more than two pictures ahead of the card, as when a browser shows a page. Without that the page hands them in faster than the card can draw them, until the driver holds it up for 40 ms, which would look like a stutter of the game
   const flying = [], ahead = () => { while (flying.length && gl.getSyncParameter(flying[0], gl.SYNC_STATUS) === gl.SIGNALED) gl.deleteSync(flying.shift()); return flying.length >= 2; };
+  const soon = new MessageChannel(); // looks again at once. Waiting for the next requestAnimationFrame would take 16 ms and more, because the browser is in no hurry when nothing new was drawn
   let last = 0, taking = false, i = 0, next = 0;
   await new Promise((done, no) => { const step = () => { try {
-    if (ahead()) { requestAnimationFrame(step); return; } const start = real(), ms = last ? start - last : 16; last = start; const count = b.time >= from; if (guide && b.time - from >= next) { next += S.each ?? 3; shown++; page(shown % guide.length); }
+    if (ahead()) { soon.port2.postMessage(0); return; } const start = real(), ms = last ? start - last : 16; last = start; const count = b.time >= from; if (guide && b.time - from >= next) { next += S.each ?? 3; shown++; page(shown % guide.length); }
     if (count && !taking) { taking = true; uploads = P.book.uploadBytes; } else if (taking) { frames.ms.push(ms); } // from the start of a frame to the start of the next
     const q = taking && T && opts.gpu !== false ? gl.createQuery() : null; if (q) gl.beginQuery(T.TIME_ELAPSED_EXT, q); R.info.reset(); b.next(undefined, Math.min(100, ms)); if (q) { gl.endQuery(T.TIME_ELAPSED_EXT); asked.push([q, i]); } flying.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); gl.flush();
     if (taking) { frames.t.push(b.time); frames.work.push(real() - start); frames.gpu.push(null); frames.calls.push(R.info.render.calls); frames.tris.push(R.info.render.triangles); frames.heap.push(performance.memory?.usedJSHeapSize ?? 0); if (moving !== null) frames.people.push(moving); if (i++ % 60 === 0) check(); } if (T) hand();
-    if (b.time < to) requestAnimationFrame(step); else done(); } catch (e) { no(e); } }; requestAnimationFrame(step); });
+    if (b.time < to) requestAnimationFrame(step); else done(); } catch (e) { no(e); } }; soon.port1.onmessage = step; requestAnimationFrame(step); }); soon.port1.close();
   for (let n = 0; asked.length && n < 400; n++) { hand(); await new Promise((r) => setTimeout(r, 5)); } for (const k of ['t', 'work', 'gpu', 'calls', 'tris', 'heap']) frames[k].length = frames.ms.length; // the last frame has no end
   counts.push({ t: b.time, calls: frames.calls.at(-1), tris: frames.tris.at(-1), ...census() });
 }
