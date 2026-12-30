@@ -1,6 +1,7 @@
 // The submarine from above, over the map: every missile hatch and what is in it. Blue-green is loaded, amber getting ready with a ring
 // that closes at launch, red has gone. While the cursor is free the silos can be clicked. All places are in the drawing's own units
 import { symbol } from './icons.js';
+import { loadedIn } from '../sim/losses.js';
 import { CRUISE, AIRDEFENCE, SILOS, COUNTERS } from '../sim/ports.js';
 
 const W = 158, H = 530, C = 79;
@@ -23,8 +24,9 @@ export class Deck {
     root.addEventListener('mouseleave', () => { this.hover = null; });
   }
 
-  // What is known of one port: loaded, prep, fired or none
+  // What is known of one port: loaded, prep, fired, lost (destroyed) or none
   state(p, me, bays, open) {
+    if (me.xp?.includes(p.k === 'r' ? 'r0' : p.k + p.i)) return { st: 'lost' };
     if (p.k === 'n') {
       const c = me.si?.[p.i] ?? '.', b = bays.get(p.i), deep = c === 'd' || c === 'D';
       return { st: b ? 'prep' : c === '.' ? 'none' : c === 'n' || c === 'd' ? 'loaded' : 'fired', deep, open: open.has(p.i), ordered: !!(me.so & (1 << p.i)), left: b?.[0], done: b ? Math.max(0, Math.min(1, 1 - b[0] / b[6])) : 0 };
@@ -32,8 +34,8 @@ export class Deck {
     if (p.k === 'r') { this.loads = Math.max(this.loads ?? 0, me.rs); return { st: me.rs > p.i ? 'loaded' : p.i < this.loads ? 'fired' : 'none' }; }
     if (p.k === 'c' && me.ct) { const c = me.ct[p.i], kind = c.toLowerCase(), any = kind === 'h' ? me.hy : me.ms; return { st: c === '.' ? 'none' : c === kind && any > 0 ? 'loaded' : 'fired', fast: kind === 'h', open: me.pt?.includes(p.k + p.i) }; }
     // The hatches of a kind are used in turn: the next so many are loaded, those already used are not
-    const [used, left, n] = { c: [me.hu?.[0], me.ms, CRUISE.length], s: [me.hu?.[1], me.sm, AIRDEFENCE.length], a: [me.hu?.[2], me.an, COUNTERS.length] }[p.k], turn = (((p.i - used) % n) + n) % n;
-    return { st: turn < left ? 'loaded' : p.i < used ? 'fired' : 'none', open: me.pt?.includes(p.k + p.i) };
+    const [used, left, n] = { c: [me.hu?.[0], me.ms, CRUISE.length], s: [me.hu?.[1], me.sm, AIRDEFENCE.length], a: [me.hu?.[2], me.an, COUNTERS.length] }[p.k], lost = new Set(me.xp);
+    return { st: loadedIn(p.k, used ?? 0, Math.min(left, n), lost).has(p.i) ? 'loaded' : p.i < used ? 'fired' : 'none', open: me.pt?.includes(p.k + p.i) };
   }
 
   update(me, off = []) {
@@ -46,16 +48,17 @@ export class Deck {
       const e = this.at[i]; e.setAttribute('class', `p ${q.st}${q.open ? ' open' : ''}${p.k === 'n' ? ' silo' : ''}`); e.innerHTML = this.draw(p, q);
     });
     const q = over ?? next, name = !q ? 'All ready' : !over ? (q.deep ? 'Deep SLBM' : 'SLBM') : over.p.k === 'n' ? (q.st === 'none' ? 'Empty silo' : `${q.deep ? 'Deep SLBM' : 'SLBM'} silo ${(over.p.i >> 1) + 1}`) : `${q.fast ? 'Hypersonic' : NAMES[over.p.k]} ${over.p.i + 1}`;
-    const say = !q ? '' : q.st === 'prep' ? `${Math.max(0, Math.ceil(q.left))} s` : q.open || q.ordered ? (q.open === q.ordered || q.ordered === undefined ? 'open' : q.ordered ? 'opening' : 'closing') : q.st === 'none' ? (over.p.k === 'n' ? '' : 'none') : q.st;
-    this.write(0, q || this.any() ? name : 'None left'); this.write(1, say, q?.st === 'prep' ? 'am' : q?.st === 'fired' ? 'rd' : '');
+    const say = !q ? '' : q.st === 'lost' ? 'destroyed' : q.st === 'prep' ? `${Math.max(0, Math.ceil(q.left))} s` : q.open || q.ordered ? (q.open === q.ordered || q.ordered === undefined ? 'open' : q.ordered ? 'opening' : 'closing') : q.st === 'none' ? (over.p.k === 'n' ? '' : 'none') : q.st;
+    this.write(0, q || this.any() ? name : 'None left'); this.write(1, say, q?.st === 'prep' ? 'am' : q?.st === 'fired' || q?.st === 'lost' ? 'rd' : '');
   }
   clear() { this.loads = 0; } // a new round
   any() { return PORTS.some((p) => (this.last.get(p.k + p.i) ?? '').startsWith('loaded')); }
   write(i, text, cls = '') { const e = this.words[i], key = text + cls; if (this.last.get(e) === key) return; this.last.set(e, key); e.textContent = text; e.setAttribute('class', cls); }
   draw({ k, x, y, r }, { st, deep, open, done, fast }) {
     let s = k === 'c' ? `<rect class="b" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" rx="1"/>${fast ? `<path class="h" d="M${x - 2.1} ${y - 3}V${y + 3}M${x + 2.1} ${y - 3}V${y + 3}M${x - 2.1} ${y}H${x + 2.1}"/>` : ''}` : `<circle class="b" cx="${x}" cy="${y}" r="${r}"/>`;
+    if (st === 'lost') { const c = r * 1.05; s += `<path class="cross" d="M${x - c} ${y - c}L${x + c} ${y + c}M${x + c} ${y - c}L${x - c} ${y + c}"/>`; }
     if (k !== 'n') return s;
-    if (st !== 'none') s += symbol(x, y, r, deep);
+    if (st !== 'none' && st !== 'lost') s += symbol(x, y, r, deep);
     if (st === 'prep') { const a = Math.min(0.9999, done) * 2 * Math.PI; s += `<path class="ring" d="M${x} ${y - r}A${r} ${r} 0 ${done > 0.5 ? 1 : 0} 1 ${x + r * Math.sin(a)} ${y - r * Math.cos(a)}"/>`; }
     if (open) { const at = x + (x < C ? -1 : 1) * (r + 3.4); s += `<path class="lid" d="M${at} ${y - r * 0.75}V${y + r * 0.75}"/>`; }
     return `<rect x="${x - 11.4}" y="${y - 11.4}" width="22.8" height="22.8" fill="transparent"/>${s}`;

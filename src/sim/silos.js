@@ -1,6 +1,7 @@
 // The sixteen silos on the back: which kind of nuclear missile each one holds, whether it is still there, and how far its hatch is open.
 // The captain can open them by hand at launch depth, which nobody else is told of and which makes its launch a little quicker, also while that is already being prepared.
 import { SILOS } from './ports.js';
+import { isLost } from './losses.js';
 import { ICBM, PLAN, SUB, clamp } from './constants.js';
 
 const N = SILOS.length, HALF = N / 2, r3 = (v) => Math.round(v * 1000) / 1000;
@@ -22,19 +23,21 @@ export function refill(s) {
   const busy = new Set(baysOf(s).map((b) => b.n));
   for (const [k, has] of [['n', s.icbms], ['d', s.deeps]]) {
     let left = has - s.silos.filter((q) => q.k === k && q.full).length;
-    for (const n of rowOf(k === 'd')) { const q = s.silos[n]; if (left > 0 && q.k === k && !q.full && !busy.has(n)) { q.full = true; left--; } }
+    for (const n of rowOf(k === 'd')) { const q = s.silos[n]; if (left > 0 && q.k === k && !q.full && !busy.has(n) && !isLost(s, 'n', n)) { q.full = true; left--; } }
   }
 }
-// The next one of its kind to be used: one that stands open first
+// How many of a kind there are silos left for
+export const roomFor = (s, k, most) => { const n = s.silos.filter((q, i) => q.k === k && !isLost(s, 'n', i)).length; return n ? (most === Infinity ? most : Math.min(most, n)) : 0; };
+// The next one of its kind to be used: one that stands open first. -1: there is none
 export function siloFor(s, deep) {
-  const busy = new Set(baysOf(s).map((b) => b.n)), row = rowOf(deep).filter((n) => !busy.has(n)), k = deep ? 'd' : 'n', ready = row.filter((n) => s.silos[n].k === k && s.silos[n].full);
-  return ready.find((n) => isOpen(s, n)) ?? ready.sort((a, b) => s.silos[b].v - s.silos[a].v)[0] ?? row.find((n) => s.silos[n].k === k) ?? row[0];
+  const busy = new Set(baysOf(s).map((b) => b.n)), row = rowOf(deep).filter((n) => !busy.has(n) && !isLost(s, 'n', n)), k = deep ? 'd' : 'n', ready = row.filter((n) => s.silos[n].k === k && s.silos[n].full);
+  return ready.find((n) => isOpen(s, n)) ?? ready.sort((a, b) => s.silos[b].v - s.silos[a].v)[0] ?? row.find((n) => s.silos[n].k === k) ?? row[0] ?? -1;
 }
 export const isOpen = (s, n) => s.silos[n].open && s.silos[n].v === 1;
 // The captain opens or shuts one, or all sixteen
 export function orderHatch(s, m) {
   if (!Number.isInteger(m.n) || !s.silos[m.n] || (m.on && -s.y > SUB.missileDepth)) return;
-  for (const q of m.all === true ? s.silos : [s.silos[m.n]]) q.open = m.on === true;
+  s.silos.forEach((q, n) => { if ((m.all === true || n === m.n) && !isLost(s, 'n', n)) q.open = m.on === true; });
 }
 // Settles how far each nuclear missile being prepared has got, `t`. One whose silo stands open, or is ordered open by hand before its own last
 // seconds have begun, is further along, once, but never leaves before its hatch is fully open. Shutting it again before it stood open undoes that.

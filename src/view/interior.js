@@ -3,11 +3,12 @@
 // reactor, engine room, shaft. The tubes stand where the hatches of the new hull are.
 // It is one mesh, drawn only for a damaged boat, and the same holes and breaks are cut through it.
 import * as THREE from 'three';
+import { USUAL } from '../boats/index.js';
 import { radiusAt } from './hull.js';
 import { collector, random, box, tube, ring, HALF } from './fittings.js';
 
-export const inner = (z) => radiusAt(z) - 0.62; // the pressure hull, inside the outer skin
-const ROOMS = [-43.5, -36.9, -23.5, -6, 17.6, 28.2, 45]; // bulkheads
+export const inner = (z) => radiusAt(z) - USUAL.hull.gap; // the pressure hull, inside the outer skin
+const ROOMS = [...USUAL.rooms.map((r) => r.from), USUAL.rooms.at(-1).to]; // bulkheads
 const LOW = -1.7, HIGH = 1.75; // the two decks
 
 export function buildInterior() {

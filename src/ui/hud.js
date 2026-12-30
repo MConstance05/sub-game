@@ -1,6 +1,7 @@
 // The in-game display: panels are HTML, and anything tied to the 3D view is drawn on a canvas.
 import { Deck } from './deck.js';
 import { drawGrid } from './mapgrid.js';
+import { factsFrom, noTorpedo, noMissile, noBallistic, noPod, noSam, noAnti, noMine, noBuoy, noDecoy, noScan } from '../sim/orders.js';
 import { PODS, THROTTLES, sweepsOf, SUB, WORLD, KNOT, TORPEDO, MISSILE, HYPER, PLAN, ICBM, DEEPNUKE, burstAt, ROCKETS, ANTI, BUOY, AWACS, HELI, SAM, DECOY, PING, SCAN, QUIET, ARRAY, LISTEN, LOADS, NUKETORP, TOMAHAWK, heardFrom, hearingOf, MINE, DAMAGE_CONTROL, BLOW, PLUNGE, PILOT, SYSTEMS, SYSTEM_REPAIR, ROUND, ORBITAL, JET, clamp, wrapAngle, bearingTo } from '../sim/constants.js';
 import { KINDS } from '../sim/jetaim.js';
 import { LOADS as JETLOAD } from '../jetfly.js';
@@ -171,32 +172,32 @@ export class Hud {
     this.set(r.cover, 'class', me.cv ? (me.cv & 4 ? 'cover on low' : 'cover on') : 'cover'); const low = !!(me.cv & 4); if (this.last.low !== low) { this.last.low = low; r.cover.title = low ? 'Hidden by terrain, and torpedoes will pass you by' : 'Hidden by terrain'; }
     this.mark(this.sys.flood, me.fl > 0 ? 'bad flash' : '');
 
-    const ready = me.tubes.filter((q) => q === 0).length;
-    const dive = -me.y > SUB.missileDepth, { buoy, plane, heli, jet, enemyAir } = air;
+    const ready = me.tubes.filter((q) => q === 0).length, facts = factsFrom(me, this.offs), can = { anti: !noAnti(facts), sam: !noSam(facts), pod: !noPod(facts) }; // the same rules as on the host (sim/orders.js)
+    const { buoy, plane, heli, jet, enemyAir } = air;
     this.slot('jet', '', jet ? 0 : me.jcd / JET.again, jet || (me.jc > 0 && me.lk)); this.slots.jet.el.classList.toggle('out', !!jet); this.tag('jet', jet ? (jet.left > 0 ? clock(jet.left) : 'Leaving') : me.jcd > 0 ? clock(me.jcd) : '');
     const load = LOADS[me.ld] ?? 'torpedo', sub = load === 'tomahawk';
     if (this.last.load !== load) { this.last.load = load; const e = this.slots.torpedo.el; e.querySelector('svg').outerHTML = icons[load]; e.title = { torpedo: 'Torpedo', tomahawk: 'Tomahawk, fired from a torpedo tube', needle: 'Needle: very fast, runs dead straight, no homing', nuketorp: 'Nuclear torpedo: slow, homes a little, goes off near its target' }[load] + '. Tab changes what is loaded'; }
     const stock = me.rk ? me.rk[me.ld] : sub ? me.tk : load === 'nuketorp' ? me.nt : Infinity; this.racks(me);
-    this.slot('torpedo', stock, ready ? 0 : 1, ready > 0 && stock > 0 && (!sub || -me.y <= TOMAHAWK.deepest));
+    this.slot('torpedo', stock, ready ? 0 : 1, !noTorpedo(facts));
     this.tubes.forEach((e, i) => { const q = me.tubes[i]; this.mark(e, q === 0 ? 'ready' : q < 0 ? 'none' : '', 1 - q / TORPEDO.reload); }); // no mark for a tube there is nothing left for
-    this.slot('missile', me.ms, me.mcd / MISSILE.cooldown, me.ms > 0 && me.mcd === 0 && !dive && !(this.lockAt && -this.lockAt.y >= MISSILE.deepest));
-    const at = this.lockAt; this.slot('hyper', me.hy, me.mcd / HYPER.cooldown, me.hy > 0 && me.mcd === 0 && !dive && !(at && Math.hypot(at.x - me.x, at.z - me.z) < HYPER.minRange) && !(at && -at.y >= HYPER.deepest));
-    this.slot('decoy', me.dn, me.dcd / (me.dq[0] > 0 ? DECOY.gap : DECOY.reload), me.dcd === 0 && me.dn > 0);
+    this.slot('missile', me.ms, me.mcd / MISSILE.cooldown, !noMissile(facts, false) && !(this.lockAt && -this.lockAt.y >= MISSILE.deepest));
+    const at = this.lockAt; this.slot('hyper', me.hy, me.mcd / HYPER.cooldown, !noMissile(facts, true) && !(at && Math.hypot(at.x - me.x, at.z - me.z) < HYPER.minRange) && !(at && -at.y >= HYPER.deepest));
+    this.slot('decoy', me.dn, me.dcd / (me.dq[0] > 0 ? DECOY.gap : DECOY.reload), !noDecoy(facts));
     this.pair.forEach((e, i) => { const up = i < Math.min(me.dq[0], me.dn); this.mark(e, up ? 'ready' : i < me.dn ? '' : 'none', i < me.dn ? 1 - me.dq[1] / DECOY.reload : 0); });
-    this.slot('scan', drone ? drone.bat : '', drone ? 1 - drone.bat / SCAN.life : me.xcd / SCAN.reload, !!drone || me.xcd === 0);
+    this.slot('scan', drone ? drone.bat : '', drone ? 1 - drone.bat / SCAN.life : me.xcd / SCAN.reload, !!drone || !noScan(facts));
     this.slots.scan.el.classList.toggle('out', !!drone); this.slots.scan.el.classList.toggle('auto', !!drone);
     const doing = !drone ? '' : drone.q ? 'Noise' : drone.idle ? 'Watch' : 'Moving'; if (this.last.doing !== doing) { this.last.doing = doing; this.slots.scan.el.querySelector('b').textContent = doing; }
-    this.slot('mine', me.mn, me.ncd / MINE.cooldown, me.mn > 0 && me.ncd === 0);
-    this.slot('anti', me.an, me.acd / ANTI.cooldown, me.an > 0 && me.acd === 0 && -me.y <= ANTI.depth);
-    this.slots.anti.el.classList.toggle('auto', !!auto); this.slots.anti.el.classList.toggle('urge', !!incoming && !auto && me.an > 0 && me.acd === 0 && -me.y <= ANTI.depth && Math.hypot(incoming.x - me.x, incoming.y - me.y, incoming.z - me.z) < ANTI.range);
-    for (const [id, n, deep] of [['icbm', me.ib, 0], ['deep', me.ud, 1]]) { const on = [me.ip, ...(me.iq ?? [])].find((q) => q && q[3] === deep); this.slot(id, n, on ? Math.min(1, on[0] / on[6]) : 0, n > 0 && !dive); this.slots[id].el.classList.toggle('urge', !!on); }
+    this.slot('mine', me.mn, me.ncd / MINE.cooldown, !noMine(facts));
+    this.slot('anti', me.an, me.acd / ANTI.cooldown, can.anti);
+    this.slots.anti.el.classList.toggle('auto', !!auto); this.slots.anti.el.classList.toggle('urge', !!incoming && !auto && can.anti && Math.hypot(incoming.x - me.x, incoming.y - me.y, incoming.z - me.z) < ANTI.range);
+    for (const [id, n, deep] of [['icbm', me.ib, 0], ['deep', me.ud, 1]]) { const on = [me.ip, ...(me.iq ?? [])].find((q) => q && q[3] === deep); this.slot(id, n, on ? Math.min(1, on[0] / on[6]) : 0, !noBallistic(facts, deep === 1)); this.slots[id].el.classList.toggle('urge', !!on); }
     const lo = me.lo ?? 0, held = lo ? me.la[lo] : me.rs, box = this.slots.rockets.el, went = me.pd && this.last.lift > me.pd[1]; this.last.lift = me.pd?.[1] ?? 0;
     if (this.last.pod !== lo) { this.last.pod = lo; box.querySelector('svg').outerHTML = icons[PODS[lo]]; box.title = `${['Canister launcher: twelve explosive canisters. Hold 7 to raise it without firing', 'Launcher with anti-air missiles: goes up, looks round and fires by itself', 'Launcher with missile defence: goes up, looks round and fires by itself', 'Launcher with a close-in gun: goes up, looks round and fires by itself'][lo]}. Only on the surface`; }
-    this.slot('rockets', held, lo ? 0 : me.pdc / ROCKETS.reload, held > 0 && (lo > 0 || me.pdc === 0) && -me.y <= ROCKETS.awash && !this.offs?.includes(PODS[lo])); box.classList.toggle('out', !!me.pd); this.tag('rockets', me.pd && lo ? (went ? 'Folding' : me.pd[1] < 1 ? 'Rising' : me.lt ? 'Firing' : 'Watch') : lo ? '' : me.ph ? (me.ph === 4 ? 'Folding' : me.pd[1] < 1 ? 'Rising' : me.ph === 1 ? (me.pdc > 0 ? 'Loading' : 'Ready') : 'Firing') : held > 0 && -me.y <= ROCKETS.awash && !this.offs?.includes('rockets') ? 'Hold: up' : '');
-    this.slot('buoy', me.bn, me.bw ? 0 : me.bcl / BUOY.cooldown, me.bw || (me.bn > 0 && me.bcl === 0 && -me.y <= BUOY.deepest)); this.slots.buoy.el.classList.toggle('out', !!me.bw); this.tag('buoy', me.bw === 2 ? (buoy?.left < 60 ? clock(buoy.left) : buoy?.ta ? 'Dragged' : `${buoy?.cl ?? 0} m`) : me.bw ? 'Rising' : '');
+    this.slot('rockets', held, lo ? 0 : me.pdc / ROCKETS.reload, can.pod); box.classList.toggle('out', !!me.pd); this.tag('rockets', me.pd && lo ? (went ? 'Folding' : me.pd[1] < 1 ? 'Rising' : me.lt ? 'Firing' : 'Watch') : lo ? '' : me.ph ? (me.ph === 4 ? 'Folding' : me.pd[1] < 1 ? 'Rising' : me.ph === 1 ? (me.pdc > 0 ? 'Loading' : 'Ready') : 'Firing') : held > 0 && -me.y <= ROCKETS.awash && !this.offs?.includes('rockets') ? 'Hold: up' : '');
+    this.slot('buoy', me.bn, me.bw ? 0 : me.bcl / BUOY.cooldown, me.bw || (noBuoy(facts) ?? 'fast') === 'fast'); this.slots.buoy.el.classList.toggle('out', !!me.bw); this.tag('buoy', me.bw === 2 ? (buoy?.left < 60 ? clock(buoy.left) : buoy?.ta ? 'Dragged' : `${buoy?.cl ?? 0} m`) : me.bw ? 'Rising' : '');
     this.slot('plane', me.aw, 0, plane || (me.aw > 0 && me.lk)); this.slots.plane.el.classList.toggle('out', !!plane); this.tag('plane', plane ? (plane.on ? clock(plane.left) : plane.left > 0 ? 'Coming' : 'Leaving') : '');
     this.slot('heli', '', heli ? 0 : me.hcd / HELI.again, heli || (me.hc > 0 && me.lk)); this.slots.heli.el.classList.toggle('out', !!heli); this.tag('heli', heli ? (heli.left > 0 ? clock(heli.left) : 'Leaving') : me.hcd > 0 ? clock(me.hcd) : '');
-    this.slot('sam', me.sm, me.smc / SAM.cooldown, me.sm > 0 && me.smc === 0 && -me.y <= SAM.depth); this.tag('sam', this.autoSam ? 'Auto' : ''); this.slots.sam.el.classList.toggle('urge', !this.autoSam && enemyAir && me.sm > 0 && me.smc === 0 && -me.y <= SAM.depth);
+    this.slot('sam', me.sm, me.smc / SAM.cooldown, can.sam); this.tag('sam', this.autoSam ? 'Auto' : ''); this.slots.sam.el.classList.toggle('urge', !this.autoSam && enemyAir && can.sam);
     this.slot('ping', '', me.pcd / PING.cooldown, me.pcd === 0 && me.sys[1] <= 0);
     const hush = me.qo ? (me.qp < 1 ? `${Math.ceil((1 - me.qp) * QUIET.shift)} s` : 'On') : me.qp > 0 ? `${Math.ceil(me.qp * QUIET.shift)} s` : '';
     this.slot('quiet', '', me.qp > 0 && me.qp < 1 ? (me.qo ? 1 - me.qp : me.qp) : 0, true);

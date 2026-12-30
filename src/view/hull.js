@@ -2,20 +2,17 @@
 // hit, crumpling when the sea crushes it, and the clean break when it comes apart.
 import * as THREE from 'three';
 import { clamp } from '../sim/constants.js';
+import { USUAL } from '../boats/index.js';
+import { radiusAt as thick } from '../boats/shape.js';
 import { throughWater } from './seabed.js';
 import { wetUniforms, WET_GLSL } from './wetshader.js';
 import { LAP_GLSL, LAPPED } from './lapshader.js';
 import { SKY } from './water.js';
 
-export const HULL_RADIUS = 5.6, MAX_SCARS = 6, MAX_DENTS = 8;
+export const HULL_RADIUS = USUAL.hull.radius, MAX_SCARS = 6, MAX_DENTS = 8;
 
-// Cross-section radius along the hull; z from -55 (bow) to 55 (stern)
-export function radiusAt(z) {
-  if (z < -39) { const t = (z + 39) / 16; return HULL_RADIUS * Math.sqrt(Math.max(0, 1 - Math.abs(t) ** 2.3)); }
-  if (z < 17) return HULL_RADIUS;
-  const t = (z - 17) / 38;
-  return HULL_RADIUS * (1 - 0.82 * t ** 1.75);
-}
+// How thick the hull is at a place along it, from its description
+export const radiusAt = (z) => thick(USUAL.hull, z);
 // A point on the hull (angle 0 is the top, growing to starboard), lifted by `h`
 export function hullPoint(z, a, h = 0, out = new THREE.Vector3()) {
   const r = radiusAt(z) + h;

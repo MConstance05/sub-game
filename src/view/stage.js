@@ -12,7 +12,7 @@ import { createSnow, createDrift } from './drift.js';
 import { hullPoint } from './hull.js';
 import { PODS, podAt, muzzle } from '../sim/pods.js';
 import { createSubmarine, createCanister, loadSubmarine, ARRAY_PORT } from './boat.js';
-import { SILOS, BUOYHATCH } from '../sim/ports.js';
+import { SILOS, BUOYHATCH, DECOYS } from '../sim/ports.js';
 import { createTorpedo, createScrap, createScrapHeap } from './submarine.js';
 import { STAGE_AT, createIcbm, createStage, cutFree } from './ballistic.js';
 import { createPlumes } from './plumes.js';
@@ -208,7 +208,7 @@ export class Stage {
     const o = this.place(key, createSubmarine, e, seen);
     if (o.userData.hits !== undefined && e.sc?.length > o.userData.hits) this.scrapsFrom(o, e.sc.at(-1));
     o.userData.hits = e.sc?.length ?? 0;
-    o.userData.scars(e.sc); o.userData.dents(e.dt); const bays = [e.bay, ...(e.bays ?? []), ...(e.hs ?? [])].filter(Boolean); o.userData.ports(e.pt, bays, dt); o.userData.pod(e.pd, dt, e.pd ? this.camera.position.distanceTo(o.position) : 0);
+    o.userData.scars(e.sc); o.userData.dents(e.dt); o.userData.lost(e.xp); const bays = [e.bay, ...(e.bays ?? []), ...(e.hs ?? [])].filter(Boolean); o.userData.ports(e.pt, bays, dt); o.userData.pod(e.pd, dt, e.pd ? this.camera.position.distanceTo(o.position) : 0);
     for (const bay of bays) if (!bay[2] && bay[1] < 1 && e.y < -4) { // air trapped under the door streams out as it lifts
       const [x, , z] = SILOS[bay[0]], p = (this.tmp7 ??= new THREE.Vector3());
       for (let i = dt * 130 * (1.1 - bay[1]); Math.random() < i; i--) { p.set(x + (Math.random() - 0.5) * 2.2, 6 + bay[1] * 0.6, z + (Math.random() - 0.5) * 2.2).applyMatrix4(o.matrixWorld); this.effects.emit('bubble', p.x, p.y, p.z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.25 + Math.random() * 0.5, 3.5, 0.5, 0.75); }
@@ -545,7 +545,7 @@ export class Stage {
     const e = w.e, fx = this.effects, before = w.t;
     const BUCKLE = 0.55, FOLD = 0.32, at = (t) => before < t && w.t + dt >= t;
     w.t += dt;
-    if (!w.o) { w.o = createSubmarine(); w.o.userData.scars(e.sc); w.o.userData.dents(e.dt); this.scene.add(w.o); }
+    if (!w.o) { w.o = createSubmarine(); w.o.userData.scars(e.sc); w.o.userData.dents(e.dt); w.o.userData.lost(e.xp); this.scene.add(w.o); }
     const k = Math.min(1, Math.max(0, (w.t - BUCKLE) / FOLD));
     w.o.position.set(e.x + (k ? 0 : (Math.random() - 0.5) * 0.35), e.y + (k ? 0 : (Math.random() - 0.5) * 0.35), e.z);
     w.o.rotation.set(e.p, -e.h, -e.r);
@@ -560,7 +560,7 @@ export class Stage {
       this.shakeFrom(e, 3.2);
       this.scatter(e, 34, 3.4, null, 46);
       const stern = createSubmarine();
-      stern.userData.scars(e.sc); stern.userData.dents(e.dt);
+      stern.userData.scars(e.sc); stern.userData.dents(e.dt); stern.userData.lost(e.xp);
       for (const [o, from, to] of [[w.o, -99, -5], [stern, -5, 99]]) { o.userData.crush(1); o.userData.slice(from, to); }
       this.scene.add(stern);
       this.wrecks.push({ o: stern, e: { ...e, sink: 9, spin: 0.16, drift: -9 }, t: 0.01 });
@@ -763,7 +763,7 @@ export class Stage {
     }
     const steps = Math.min(100, Math.ceil(Math.max(0, d.age - u.age) / 0.05)), p = {};
     const next = {}, out = (this.tmp8 ??= new THREE.Vector3()), dir = (this.tmp9 ??= new THREE.Vector3());
-    for (let k = 0; k < PODS; k++) {
+    for (let k = 0; k < PODS; k++) if (!d.x0?.includes(k % DECOYS.length)) { // nothing comes from a tube that is destroyed
       const q = u.last[k];
       for (let n = 1; n <= steps; n++) {
         podAt(d, k, u.age + ((d.age - u.age) * n) / steps, this.terrain, p);

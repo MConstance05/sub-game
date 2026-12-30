@@ -3,6 +3,7 @@
 import { LAUNCHER, TUBEAT } from './ports.js';
 import { flyTorpedo } from './warship.js';
 import { shipAt, hitShip } from './shipwreck.js';
+import { factsOf, noPod } from './orders.js';
 import { workSky, podLeft, cellOf } from './skypod.js';
 import { ROCKETS, PODS, SKYPOD, clamp, wrapAngle, bearingTo, rocketTime } from './constants.js';
 
@@ -14,13 +15,10 @@ const SPLASH = { v: 62, slow: 2.2, nose: 1.5, down: -1.45 }; // speed as it ente
 export function raisePod(g, s, m) {
   const R = ROCKETS, kind = s.podLoad;
   if (kind) { raiseSky(g, s, kind); return; }
-  if (!g.allowed('rockets')) return;
   if (m.hold) { holdPod(g, s); return; }
   const p = s.pod?.stage === 'up' ? s.pod : null;
   if (p?.aimed) { if (!p.n) { if (p.keep) p.aimed = false; else lowerPod(g, s); } return; } // a second press before it fires calls it off again
-  if (s.salvos <= 0 || s.podCd > 0 || -s.y > R.awash || s.pod?.spent >= 2 * R.count || ![m.x, m.z].every(Number.isFinite)) return;
-  const d = Math.hypot(m.x - s.x, m.z - s.z);
-  if (d < R.minRange || d > R.maxRange) return;
+  if (s.pod?.spent >= 2 * R.count || noPod(factsOf(g, s), m)) return;
   s.pod = { ...(s.pod ?? DOWN), stage: 'up', aimed: true, n: 0, spent: null, seen: null, wait: 0, x: m.x, z: m.z, lock: g.whoIs(s, m.lock), ship: g.shipNamed(s, m.lock), depth: Number.isFinite(m.depth) ? clamp(m.depth, 8, R.deepest) : null, turned: g.random() * 6.28 };
   if (!p) g.emit({ e: 'pod' }, [s.id]);
 }
@@ -28,7 +26,7 @@ const DOWN = { open: 0, lift: 0, yaw: 0, el: 0 };
 // Raised without an aim: it waits, tilted up and facing forward, until there is one, and stays up afterwards. The same again folds it away
 function holdPod(g, s) {
   const p = s.pod; if (p?.stage === 'up') { if (!p.n) lowerPod(g, s); return; }
-  if (p?.spent >= 2 * ROCKETS.count || s.salvos <= 0 || -s.y > ROCKETS.awash) return;
+  if (p?.spent >= 2 * ROCKETS.count || noPod(factsOf(g, s), undefined, false)) return;
   s.pod = { ...(p ?? DOWN), stage: 'up', aimed: false, keep: true, n: 0, spent: null, wait: 0 }; g.emit({ e: 'pod', w: 1 }, [s.id]);
 }
 // A volley has flown. Twelve more are still in the box after the first, so one that is kept up stays. Empty, it goes down to be filled
@@ -39,7 +37,7 @@ function flown(g, s, p) {
 // With one of its other loads it needs no aim: it comes up and stays up until it is called back, runs dry or the boat dives
 function raiseSky(g, s, kind) {
   if (s.pod?.stage === 'up') { lowerPod(g, s); return; }
-  if (!g.allowed(PODS[kind]) || podLeft(s, kind) <= 0 || -s.y > ROCKETS.awash) return;
+  if (noPod(factsOf(g, s))) return;
   s.pod = { ...(s.pod ?? { open: 0, lift: 0, yaw: 0, el: 0, n: cellOf(s, kind) }), stage: 'up', kind, wait: SKYPOD[PODS[kind]].ready ?? 0, scan: 0, look: 0, marks: [] }; g.emit({ e: 'pod', k: kind }, [s.id]);
 }
 export function lowerPod(g, s) {

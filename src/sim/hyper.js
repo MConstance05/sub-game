@@ -2,6 +2,7 @@
 // it, and dives steeply on a spot settled before it left: nothing can turn it on the way. This file has its flight, and which hatch holds what.
 import { HYPER, MISSILE, clamp } from './constants.js';
 import { CRUISE } from './ports.js';
+import { isLost } from './losses.js';
 
 // ---- the flight ----------------------------------------------------------
 const N = 240, CLEAR = 0.45, OUT = 24; // pieces the way is cut into, the seconds before its booster lights, and its speed as it leaves the water
@@ -42,11 +43,12 @@ export function fillHatches(cruise, hyper) {
 }
 // The next hatch of a kind to be used. Without a limit each one is loaded again behind the missile that left it
 export function useHatch(s, k) {
-  const own = s.hatches.map((q, i) => i).filter((i) => s.hatches[i].k === k), free = own.filter((i) => s.hatches[i].full), left = k === 'h' ? s.hypers : s.missiles;
+  const own = s.hatches.map((q, i) => i).filter((i) => s.hatches[i].k === k && !isLost(s, 'c', i)), free = own.filter((i) => s.hatches[i].full), left = k === 'h' ? s.hypers : s.missiles;
   if (left === Infinity || !free.length) { const n = (s.turn[k] = (s.turn[k] ?? -1) + 1); return own[n % own.length] ?? 0; }
   s.hatches[free[0]].full = false; return free[0];
 }
-export const reloadHatches = (s, k) => { for (const q of s.hatches) if (q.k === k) q.full = true; };
+export const reloadHatches = (s, k) => s.hatches.forEach((q, i) => { if (q.k === k && !isLost(s, 'c', i)) q.full = true; });
+export const roomIn = (s, k, most) => { const n = s.hatches.filter((q, i) => q.k === k && !isLost(s, 'c', i)).length; return n ? (most === Infinity ? most : Math.min(most, n)) : 0; }; // how many of a kind there are hatches left for
 // For the captain: a letter for each hatch, m or h with a missile in it, M or H once that has gone, and a dot where there never was one
 export const hatchState = (s) => ({ ct: s.hatches.map((q) => (q.k ? (q.full ? q.k : q.k.toUpperCase()) : '.')).join('') });
 // How much of a hypersonic's punch is left at a depth

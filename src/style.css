@@ -160,7 +160,7 @@ canvas.fall, .look { position: absolute; right: 18px; bottom: calc(26px + min(27
 .p .b { fill: rgba(127, 227, 196, 0.3); stroke: currentColor; stroke-width: 1.2; } .p.prep { color: var(--amber); } .p.fired { color: var(--red); } .p .h { fill: none; stroke: var(--ink); stroke-width: 1.35; } .p.fired .h { stroke: currentColor; }
 .p.fired .b { fill: rgba(255, 90, 69, 0.1); } .p.none .b { fill: none; stroke: rgba(190, 220, 230, 0.25); } .p.prep .b { fill: rgba(255, 196, 82, 0.14); stroke: rgba(255, 196, 82, 0.3); }
 .p .ring { fill: none; stroke: var(--amber); stroke-width: 2.3; } .p .lid { stroke: #fff; stroke-width: 2.2; stroke-linecap: round; }
-.p.open .b { fill: #041017; stroke: #fff; } .p.open.fired .b, .p.fired .lid { stroke: var(--red); } .p.open.prep .b { stroke: rgba(255, 196, 82, 0.45); } .p.prep .lid { stroke: var(--amber); }
+.p.lost .b { fill: #12080a; stroke: rgba(255, 90, 69, 0.45); } .p .cross { fill: none; stroke: var(--red); stroke-width: 1.6; stroke-linecap: round; } .p.open .b { fill: #041017; stroke: #fff; } .p.open.fired .b, .p.fired .lid { stroke: var(--red); } .p.open.prep .b { stroke: rgba(255, 196, 82, 0.45); } .p.prep .lid { stroke: var(--amber); }
 .free .deck .p, .free .deck [data-hide] { pointer-events: auto; } .free .deck .silo, .free .deck [data-hide] { cursor: pointer; } .free .deck .silo:hover .b { stroke: #fff; stroke-width: 1.8; } .free .deck .x:hover path { stroke-width: 2.4; }
 .decked .feed { right: calc(34px + var(--deck)); }
 .look { border-color: transparent; pointer-events: none; will-change: transform; } .look::before { content: ''; position: absolute; top: 17px; left: 50%; margin-left: -4px; border: 4px solid transparent; border-top: 6px solid #fff; border-bottom: 0; }
