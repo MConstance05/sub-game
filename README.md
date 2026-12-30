@@ -112,25 +112,32 @@ Hold at 20 m or shallower for 60 seconds to download a satellite report, which s
 
 ## Working on it
 
-Needs Node 20.19 or newer.
+Needs Node 20.19 or newer, and 22.15 or newer to run all the tests. Where to find what in the code: [docs/architecture.md](docs/architecture.md).
 
 ```
-npm install
+npm ci
 npm run dev      # local server
-npm test         # match rules
+npm test         # rules, messages and models
+npm run lint     # misspelt names and other plain mistakes
+npm run smoke    # plays the built game once in a browser (Chrome, a few minutes)
 npm run perf     # what the game costs, and whether it got slower (tools/perf/README.md)
 npm run build    # static site in dist/
 npm run inspect  # model viewer for development (or double-click inspect.cmd on Windows)
 ```
 
-Every push to `main` runs the tests and publishes to GitHub Pages.
+Every push to `main` runs the tests and publishes to GitHub Pages. Pull requests also get a check of what they cost, and a browser test that only reports for now.
 
 | Folder | What is there |
 | --- | --- |
-| `src/sim` | The match rules, map and room. No browser code, so it could also run on a server. `constants.js` holds every balance number. |
+| `src` | Start, keys, what is told to the player, flying and watching (`main.js` and its neighbours) |
+| `src/sim` | The match rules, map and room. No browser code, so it could also run on a server. `constants.js` holds most numbers for balance; larger tables stand beside what they describe. |
 | `src/net` | Connections between players, and the worker that runs the match for the host |
 | `src/view` | The 3D ocean, seabed, submarine and effects |
 | `src/ui` | The in-game display and sound, and the guide to the ships and weapons (`guide.js`). Something new in the game needs an entry there and a model in `src/view/showcase.js` |
+| `src/dev` | The model viewer for development, never in the public game |
+| `test` | Tests in Node, and in `test/browser` one that plays the built game |
+| `tools` | Measuring speed and cost |
+| `docs` | Decisions, the map of the code, and reports |
 
 ### How players connect
 

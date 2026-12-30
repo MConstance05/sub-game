@@ -1,5 +1,7 @@
 # Codebase health
 
+> **Since then:** faults F1, F2, F3, F4 and F6 are repaired, and F5 is told to the player. A report of 30 December 2026 before the first round; what was done is in the [cleanup roadmap](cleanup-roadmap.md#the-first-round-what-was-done).
+
 An assessment of how the code of Sub Game is built, how safely it can be changed, and how ready it is for what is planned. Taken on 30 December 2026 at commit `016cf6e` (main after pull request 138).
 
 What to do about it, in which order, is in the [cleanup roadmap](cleanup-roadmap.md). Numbers such as **R4** below point to its items.

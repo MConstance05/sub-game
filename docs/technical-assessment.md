@@ -2,6 +2,8 @@
 
 Done on 29 December 2026 against commit `cc3f229`. An investigation only: nothing in the game was changed. It covers the present technology, measured performance, the limits, graphics, multiplayer, hosting, a desktop and Steam release, other engines, and a recommended path.
 
+> **Since then** (30 December 2026). This is a report of its day and isn't rewritten; for the code as it is now see the [map of the code](architecture.md) and [codebase health](codebase-health.md). Done since: large messages travel in pieces, a performance check on every pull request ([tools/perf](../tools/perf/README.md)), malformed messages can't end a match, errors are shown and can be copied, and a browser test of the built game.
+
 **How to read the numbers.** Every claim that matters carries one of these words.
 
 - **Measured:** timed or counted for this report, on the computer in [How it was measured](#how-it-was-measured).
