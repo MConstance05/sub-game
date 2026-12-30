@@ -8,15 +8,18 @@ Development only. Nothing here is in the public game, and today's submarine is u
 
 | What | How |
 | --- | --- |
-| Walk through it | `npm run walk`, then click. Keys are on the first page |
-| Grey model, cutaways, measurements | `npm run inspect`, model `blockout`. Settings: proposed, today's or both; outer hull and pressure hull shown, see-through or hidden; decks one by one; cuts from the side, above, bow and stern; one room or one system; people, measurements, reachable floor, clashes, names |
+| Walk through it | double click `walk.cmd`, or `npm run walk`, then click. [Instructions and all keys](submarine-walkthrough.md) |
+| The two layouts | N in the walk, or `Boat` in the viewer. What they are for: [layout review](submarine-layout-review.md) |
+| Grey model, cutaways, measurements | `npm run inspect`, model `blockout`. Settings: proposed, today's, the closer layout, or two side by side; outer hull and pressure hull shown, see-through or hidden; decks one by one; cuts from the side, above, bow and stern; one room or one system; people, measurements, reachable floor, clashes, names |
 | The same from a program | `node .claude/skills/visual-design-and-quality/scripts/look.mjs --model blockout --shots right --params "ortho=1&set=x:0"` |
-| Clips and pictures of the walk | `node tools/boat/film.mjs <folder> [walk moving station trials] [--stills]` |
+| Clips and pictures of the walk | `node tools/boat/film.mjs <folder> [walk closer moving station trials] [--stills]` |
+| Speed on a real graphics card | `node tools/boat/bench.mjs --layout 2` (3440 × 1440; it stops if the picture is drawn in another size) |
 | Checks | `node --test test/submarine-prototype.test.js` |
 
 ## The parts
 
 - `src/dev/boats/proposed.js` describes the boat in the same form as the game's own `src/boats/multipurpose.js`: 200 parts, 3 decks, 7 rooms, 9 doors, 7 ladders, 14 places to work. Model, walk and tests all read it. Move a desk there and it moves everywhere.
+- `src/dev/boats/closer.js` is the second layout: the same boat, other furniture. `dressing.js` adds pipes, ducts, cables and cabinets by rule, only where nobody can bump into them.
 - `src/dev/boats/fit.js` checks it: what overlaps, what sticks out, where somebody of a given height can stand and get to. No graphics.
 - `src/dev/boats/shapes.js` draws it. `people.bin` has 15 grey people of 1.66, 1.79 and 1.92 m, baked from the crew of pull request 130.
 - `src/dev/walk`: `mover.js` is the person (no graphics, tested in Node), `motion.js` the boat, `inside.js` the rooms, `outside.js` the sea, `screens.js` the consoles.
@@ -80,13 +83,24 @@ The rules were run with the proposed description in place of today's (a copy, no
 | Room above the sea floor, all 12 maps at 30, 80 and 150 m | at most 1.3 of 100 places less. Worst: small Trenches at 150 m, 75.7 against 74.4 |
 | Full turn at full speed without touching | at most 0.9 of 100 places less. The turning circle itself does not depend on length |
 | Homing torpedo at a dodging boat, 950 to 1,700 m, no decoys | 299 against 297 hits of 300. No difference |
-| Needle torpedo aimed up to 80 m wrong, 700 m | 60 % against 54 % hits, over 500 shots each. The tubes sit 14.5 m further forward; the size of the target alone changes nothing that can be seen |
+| Needle torpedo aimed up to 80 m wrong, 700 m | **Corrected.** 49.3 against 57.6 % hits of 1,200 shots each: the longer boat is hit *more* often. An earlier version of this table had the two numbers the wrong way round. See below |
+
+**The Needle, looked into.** The same 1,200 shots, with the same mistakes in aiming, were fired at both boats, and with only one thing changed at a time (rules only, a copy outside the game):
+
+| Changed | Hits | Shots that hit now and missed before |
+| --- | --- | --- |
+| nothing, today's boat | 49.3 % | |
+| only the hull of the target | 56.7 % | 88, and none the other way |
+| only the places of the tubes | 49.8 % | 7, and 1 the other way |
+| both, the proposed boat | 57.6 % | 99, and none the other way |
+
+At 400 m it is 57.0 against 63.2 %, at 1,200 m 43.5 against 49.3 % (600 shots each). So it is repeatable, it comes from the hull, and it is as large as the hull is longer (130 / 110 = 1.18, and 57.6 / 49.3 = 1.17). Well aimed shots hit both boats every time up to 700 m. **One sum depends on the old size:** `needleTime` in `src/sim/constants.js` takes for granted that the tubes sit 45 m in front of the middle. With the new boat the needle arrives 0.1 s early, which is 1 to 2 m of a moving target and nothing one can see in the hits. It belongs in the description when the boat changes, not before. No weapon was changed, and none should be for this.
 
 From the numbers, without a test: the boat is 18 % longer and has 35 % more side, so guns, rockets and near blasts find it a little more easily, and a mine reaches it from 10 m further. Damage is worked out from distance to the hull and does not know its size. Two boats begin at least 1,500 m apart on the usual map, far more than either length.
 
 **Written for 110 m, to change with the boat and not before:** the outer camera stands 135 m off (about 160 m frames the new boat the same way); the sonar shadow (`HULL` in `view/sonar.js`) and the reflection on the sea (`stage.js`) have their own lengths; the missile panel (`ui/deck.js`) is a drawing of today's boat; the skin shader, the breaking up and the Blender scripts know today's shape. The naval port has to be planned for 130 m plus room to turn.
 
-**Recommended:** keep speed, turning and hull health as they are, move the camera back, correct the needle's aim for where it leaves the boat, and play a few matches before touching any balance. Nothing of this has been changed.
+**Recommended:** keep speed, turning and hull health as they are, move the camera back, let the needle's aim read where the tubes are, and play a few matches before touching any balance. Nothing of this has been changed.
 
 ## The foundations under it
 
@@ -103,8 +117,10 @@ From the numbers, without a test: the boat is 18 % longer and has 35 % more side
 
 ## Before proper modelling
 
-1. The owner looks at size, layout and first person, and decides.
-2. One afternoon with a mouse on a real computer: height of view, walking speed (1.35 m/s, 2.7 hurrying), leaning camera, and speed.
+The owner is provisionally happy with 130 × 12.8 m, three decks and seven rooms (31 December 2026), and wants to walk through before anything is final. **No detailed modelling before that.**
+
+1. The owner walks through both layouts ([how](submarine-walkthrough.md)) and answers the six questions of the [layout review](submarine-layout-review.md).
+2. Meanwhile height of view, walking speed (1.35 m/s, 2.7 hurrying), leaning camera, and speed are judged on the real computer.
 3. Then one finished room, the control room, as the measure for looks and cost, before the other six.
 
 Known and left alone: chairs are plain blocks, the women's bodies of the crew are not in the grey people, 0.7 m² behind the switchboards in the engine room cannot be reached.
