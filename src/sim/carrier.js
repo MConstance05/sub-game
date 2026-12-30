@@ -1,7 +1,7 @@
 // The aircraft carrier and the group that sails with it. Commanding it and carrying the commands out are kept apart: whoever is in command only writes
 // `order` (a course and a speed) and gives each aircraft its job, and what is here does the rest. Today that is always the computer (carriercaptain.js).
 // A player could write the same orders.
-import { CARRIER, WORLD, clamp, wrapAngle, bearingTo } from './constants.js';
+import { CARRIER, WORLD, clamp, wrapAngle } from './constants.js';
 import { whole } from './shipwreck.js';
 import { newParts, works } from './shipparts.js';
 import { newWing, newParked, newDeck } from './airwing.js';
@@ -55,4 +55,3 @@ export function sailCarrier(g, q, dt) {
 export function moreCarriers(g, dt) {
   if (!g.fleet?.count || !g.practice || carriers(g).length >= g.fleet.count) return; if ((g.fleetIn = (g.fleetIn ?? C.again) - dt) > 0) return; g.fleetIn = null; addCarrier(g);
 }
-export const headFor = (q, p) => bearingTo(q.x, q.z, p.x, p.z);

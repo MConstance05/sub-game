@@ -19,7 +19,6 @@ function set({ seed = 5, y = -12, terrain = flat, load = 'air', at = { x: 300, z
     fly() { o.hold = true; g.action('a', { a: 'jetFly', on: true }); return o.jet(); }, has: (e, f = () => true) => o.seen.some((q) => q.e === e && f(q)), n: (e) => o.seen.filter((q) => q.e === e).length };
   return o;
 }
-const ship = (o, x, z) => { const w = addWarship(o.g); Object.assign(w, { x, z, hdg: 0, course: 0 }); return w; };
 
 
 // Two jets, the second one put at `at` from the first, each with its own speed and heading, and left to fly straight

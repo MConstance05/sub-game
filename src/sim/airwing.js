@@ -2,7 +2,6 @@
 // flightdeck.js moves them about, and whoever commands the ship gives each one its job.
 import { SPOTS, PARKED, CATS } from './carrierplan.js';
 
-export const JOBS = ['guard', 'patrol', 'recon', 'hunt', 'strike', 'support', 'home'];
 // One entry for each aircraft. at: hangar, deck, air or lost. ready: 1 is armed, repaired and refuelled. job: { kind, x, z, r, target } where it flies.
 // craft: what flies in g.aircraft while it is away. An aircraft keeps its spot while it is up, so that no two come back to the same one
 export function newWing({ jets, helis }) {
