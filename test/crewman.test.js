@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { rigFrom } from '../src/view/crewrig.js';
 import * as modules from 'node:module';
 import { personAt, SHARE, FACES } from '../src/view/crewcast.js';
-import { createBody, createActor, formedRig } from '../src/view/crewmotion.js';
+import { mannerOf, createBody, createActor, formedRig } from '../src/view/crewmotion.js';
 
 const DIR = new URL('../src/assets/people/', import.meta.url), read = (n) => { const b = fs.readFileSync(new URL(n, DIR)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 const open = (n) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(read(n), ''), far = await open('crewman.glb'), near = await open('crewman-near.glb'), { rig, hang } = await rigFrom(far);
@@ -101,4 +101,10 @@ test('where a wheel or a seat waits, somebody of middling height works', () => {
 test('the number of the match goes out once, and nothing of the rules depends on it', async () => {
   const { Slimmer } = await import('../src/net/slim.js'), s = new Slimmer(), one = s.pack({ t: 's', now: 0, mn: 9, tr: [] }), two = s.pack({ t: 's', now: 1, mn: 9, tr: [] }); assert.equal(one.mn, 9); assert.ok(!('mn' in two));
   const rules = fs.readFileSync(new URL('../src/sim/game.js', import.meta.url), 'utf8'); assert.equal(rules.match(/this\.number\b/g).length, 2);
+});
+test('whoever has a walk of their own still does not slide, and keeps the feet where they stand', () => {
+  for (let i = 0; i < 24; i++) { const n = (i * 0.618) % 1, manner = mannerOf(n, { woman: i % 2, age: (i % 5) / 4 }), form = i % 3 ? TALL : SMALL, p = createBody(rig, { name: 'walk', seed: n, form, manner }), held = { l: null, r: null }; let z = 0, slid = 0, m = 0, went = 0;
+    for (let t = 0; t < 5; t += 1 / 60) { p.step(1 / 60); z += p.travel[1]; went += p.travel[1]; p.pose(true); for (const k of ['l', 'r']) { const b = bone(p, 'ball_' + k), at = [b[0], z + b[2]]; if (b[1] < 0.053) { if (held[k]) slid += Math.hypot(at[0] - held[k][0], at[1] - held[k][1]); held[k] = at; m++; } else held[k] = null; } }
+    assert.ok(m > 150); assert.ok(slid / (m / 60) < 0.055, `${i} slides ${((slid / m) * 6000).toFixed(1)} cm/s`); assert.ok(Math.abs(-went / 5 - p.v) < 0.03, `${-went / 5} ${p.v}`);
+    const s = createBody(rig, { seed: n, form, manner }); let low = 9, far = 0, was = null; for (let t = 0; t < 4; t += 0.1) { s.step(0.1).pose(true); for (const k of ['l', 'r']) low = Math.min(low, bone(s, 'ball_' + k)[1]); const b = bone(s, 'ball_l'); if (was) far = Math.max(far, Math.hypot(b[0] - was[0], b[2] - was[2])); was = b; } assert.ok(low > 0.034 && far < 0.02, `${low} ${far}`); }
 });
