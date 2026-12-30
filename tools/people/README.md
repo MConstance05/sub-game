@@ -14,7 +14,9 @@ From open source bodies and recorded movement to the files in `src/assets/people
 | `hair` (with `hairline`), `eyes` | hair, brows, lashes, eyes | body, skin |
 | `uniform shirt`, `uniform jersey`, `uniform trousers` | clothes grown from the body and draped | body |
 | `gear`, `headgear` | vest, belt, radio, boots, gloves, tool; helmet, headset, goggles | uniform |
-| `paint cloth`, `paint gear` | one picture for each group | uniform, gear, headgear |
+| `uniform overall`, `uniform slacks`, `uniform white` | overalls, straight trousers, the officer's shirt | body |
+| `workwear` | what the other jobs wear: hard hat, cap, combat helmet, body armour, orange life jacket, reflective bands, chains, pouches, sunglasses, letters | uniform, gear |
+| `paint cloth`, `paint gear`, `paint work 2048` | one picture for each group; all clothes of the other jobs share the third | uniform, gear, headgear, workwear |
 | `bash all.sh` | export (with `refine`: shape of head, face, neck, laid over everything at once; `mouth`: teeth, gums, tongue), pictures, movements (`moves.mjs`), GLB with four levels (`pack.mjs`) | all of them |
 
 After a change run that step, those that need it, and `all.sh`: vest changed: `gear`, `paint gear`, `all.sh`. Movement changed: `node moves.mjs && node pack.mjs`, five seconds. `skin` changed: also `hair`, then `all.sh`. `headgear` changed: also `paint gear`, or only the lens changes. Shape of the face: `FACES` and `UNEVEN` in `refine.py`, then `all.sh`; `run.sh t_measure` compares the head with the averages of real heads. `bash run.sh t_pv <name> "gear:vest,belt" x,y,z,radius,az,el` takes a quick clay picture without the game. `vestlines.py` holds the seams of the vest, which `gear` shapes and `paint` stitches.
@@ -51,21 +53,35 @@ Times on the owner's computer (Ryzen 7 9800X3D, RTX 5070 Ti, 3440 x 1440, high),
 | Largest fleet of the lobby | 99 (83) | 98 (82) | +0.12 ms |
 | Twice that fleet | 60 (47) | 59 (47) | +0.34 ms |
 
+With all 26 outfits at once (same day, a later run, four runs each in turns, one browser at a time): flight deck 220 and 201, carrier from the air 162 and 156, largest fleet 100 and 97, twice that 61 and 60; 209 programs, none built in play, no stutters. The clothes of the other jobs cost 48 MB on the card (one shared set of pictures) and about 16 draw calls on the flight deck. First visit until the menu 15.4 s with today's crews and 16.2 s with these (one run each), later visits 8.9 and 9.3 s.
+
 The two fleet scenes are seen from afar, where the people are small. No stutters in either. First visit until the menu 15.5 to 16.0 s, later visits 9.5 to 9.6 s. A weaker graphics card has not been measured.
 
-**Accepted costs:** beyond the guide for people in draw calls, triangles, memory and size, allowed until 2027-06-30 in `tools/perf/exceptions.json` with the measured times. When they go live, `loaded/memory.textures` (+164 MB), `loaded/memory.total` (1,613 MB, the budget is 1,600) and `carrier-deck/draws.mean` (+65) need an allowance too. Why it is worth it: see there.
+**Accepted costs:** beyond the guide for people in draw calls, triangles, memory and size, allowed until 2027-06-30 in `tools/perf/exceptions.json` with the measured times. When they go live, `loaded/memory.textures` (+212 MB), `loaded/memory.total` (1,679 MB, the budget is 1,600) and `carrier-deck/draws.mean` (+81) need an allowance too. Why it is worth it: see there.
 
-**Still to do before they replace anybody:** clothes and colours of the other jobs, for now everybody wears the green jersey, sailors and cargo crews too; the credit for the recorded movement (CC BY, see CREDITS.md) where players can read it.
+**Still to do before they replace anybody:** the owner's word; the credit for the recorded movement (CC BY, see CREDITS.md) where players can read it.
 
 **Small things for later:** single lashes and brow hairs from a hand's breadth away; the vest is a little thick at the shoulder; hands on the valve wheel of the destroyer sit below its rim (the same with today's crew); knees slightly bent in some standing jobs.
 
 ## A new person
-Start from this one, not from a new body: a face in `FACES`, build, a line in `DRESSED` with clothing and colours (and who wears it in `crewjobs.js`), and movements only where the role needs its own. Skeleton, weights, materials, detail levels, attachment points and tests stay shared.
+Start from this one, not from a new body: a face in `FACES`, build, a line in `OUTFITS` (`src/view/crewwear.js`) with clothing and colours, and movements only where the role needs its own. Skeleton, weights, materials, detail levels, attachment points and tests stay shared.
+
+## Who wears what
+`src/view/crewwear.js` is the whole wardrobe: `OUTFITS` lists the pieces, colours and letters of each job, `CREWS` who is on which ship, `jobOf` which job somebody has whom a ship asks for. A job more is a line there and costs no picture, material or shader. `look.mjs --model crews --params "set=ship:0"` shows a crew in a row (0 carrier, 1 destroyer, 2 cargo; `from` and `number` pick some).
+
+- Colours and letters of the flight deck follow the Navy's own table for flight decks and photographs of each job. Overalls, shirt, hard hat, cap and helmet for combat are shapes of their own, not colours of the jersey.
+- The letters are one alphabet in the shared picture, set by the shader. New words need nothing painted.
+- **Other bodies later:** clothes are draped on the body and take its weights, so another build needs the `uniform` and `workwear` steps run on it, or a change of shape carried by both; pieces, colours, letters and jobs stay as they are. **Other faces and skins:** they are apart from the clothes already. **Seen from one's own eyes:** sleeves, gloves and bare arms are pieces of their own, so an outfit without head and hat is a list with fewer names.
 
 ## A new piece of clothing or equipment
 Build it in `gear.py` or `headgear.py` from the parts in `solid.py`, give it a paint of `PAINT_ORDER`, hang it on a bone or let it take the weights of the cloth under it, add it to `SETS` in `paint.py` and to the parts in `export.py`, then to `WEAR` and `DRESSED`.
 
 ## Mistakes already made
+- Never cut only the fine or only the coarse mesh of a garment: the paint step pairs them. Set the length in `uniform.py`, before draping.
+- A tucked garment is pressed in along its normals, so only faces that look outwards may move, and a collar stays out of it.
+- Reflective bands sink into the cloth in motion: they take the weights of the body only, and `ONTOP` in `crewman.js` judges them 16 mm nearer.
+- Straight trousers lift off the boot with the heel unless the cloth on the instep goes with the foot (`shins`).
+- Far levels: `remade` suits plain cloth, and breaks straps into zigzags (life jacket) and pockets into dark patches (white shirt, middle distance).
 - A face with its inside out shows black: `--shots tech` finds it.
 - A stiff thing (zip, belt, waistband, lead) takes the pull of arms and thighs through copied weights: take those bones out (`still`, `keep`).
 - Weights in the armpit need a hand's width of transition, or the cloth tears open when the arm goes forward.

@@ -21,7 +21,7 @@ export const OUTFITS = {
   'safety officer': deck(WHITE, 'SAFETY'),
   'landing signal officer': { ...WHITE, jersey: 0x4b4d3d, legs: 0x4b4d3d, letters: 'LSO', wear: ['hands', 'hair', 'hair_low', 'overall', 'slacks', 'vest', 'marks', 'shades', 'boots'] }, // pilots: flight suit, sunglasses, no helmet
   // ---- destroyer: dark blue overalls
-  'line handler': sailor(['hardhat'], ['kapok', 'gloves'], { helmet: HATWHITE }), 'anchor chief': sailor(['hardhat'], ['kapok', 'gloves'], { helmet: 0x2a56a0 }), 'boat crew': sailor(['hardhat'], ['gloves'], { helmet: 0x2a56a0 }),
+  'line handler': sailor(['hardhat'], ['kapok', 'gloves'], { helmet: 0x2a56a0 }), 'anchor chief': sailor(['hardhat'], ['kapok', 'gloves'], { helmet: HATWHITE }), 'boat crew': sailor(['hardhat'], ['gloves'], { helmet: 0x2a56a0 }),
   'sailor': sailor(['cap'], ['hands']), 'armed lookout': sailor(['combat'], ['armour', 'hands'], { helmet: 0x4a5056 }),
   'landing signalman': swap(sailor([], ['vest', 'marks', 'helmet', 'goggles_up', 'gloves'], { vest: YELLOW.vest, helmet: YELLOW.helmet, letters: 'LSE' }), ['names'], []),
   'helicopter chock crew': swap(sailor([], ['vest', 'marks', 'helmet', 'goggles_up', 'gloves'], { vest: BLUE.vest, helmet: BLUE.helmet, letters: '37' }), ['names'], []),

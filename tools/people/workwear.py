@@ -214,7 +214,7 @@ need = max(0, max(fx(x) - (lambda h: h[0].y if h[0] else 9)(face_tree.ray_cast(V
 def lens(sd, k, o): t = np.arange(32) / 32 * 2 * np.pi; f = (np.abs(np.cos(t)) ** 2.7 + np.abs(np.sin(t)) ** 2.7) ** (-1 / 2.7); x = sd * (.0355 + np.cos(t) * f * .0275 * k + 0); z = fz - .001 + np.sin(t) * f * (.0182 - .0032 * np.cos(t)) * k; return np.stack([x, [fy(q) + o for q in x], z], 1)
 for sd in (1, -1):
     K.append(s.grid([lens(sd, .90, .0014), lens(sd, .93, -.0018), lens(sd, 1.06, -.0024), lens(sd, 1.10, 0), lens(sd, 1.06, .0022), lens(sd, .93, .0022)], True, name='frame', paint='plastic', bone='head')); L = s.grid([lens(sd, .95, 0), lens(sd, .6, -.0008), lens(sd, .25, -.0012)], True, (2,), name='glass', paint='lens', bone='head'); K.append(L)
-    x0 = sd * .0672; K.append(s.tube('arm', s.curve([(x0, fy(x0) + .001, fz + .006), (sd * .0745, fy(x0) + .012, fz + .007), (sd * .0800, -.060, fz + .008), (sd * .0800, -.022, fz + .005), (sd * .0780, .000, fz - .012)], 18), .0021, 6, 'plastic', 'head'))
+    x0 = sd * .0625; K.append(s.tube('arm', s.curve([(x0, fy(x0) + .0004, fz + .005), (sd * .0705, fy(.0705) + .0015, fz + .0065), (sd * .0765, fy(.0765) + .006, fz + .007), (sd * .0800, -.060, fz + .008), (sd * .0800, -.022, fz + .005), (sd * .0780, .000, fz - .012)], 18), .0021, 6, 'plastic', 'head'))
 K.append(s.tube('bridge', s.curve([(.0085, fy(0) - .0005, fz + .004), (0, fy(0) - .002, fz + .007), (-.0085, fy(0) - .0005, fz + .004)], 7), .0024, 7, 'plastic', 'head')); done('shades', K)
 KEEP = {o.name for o in OUT.values()} | {'skeleton', 'overall', 'overall_hi', 'overall_0', 'slacks', 'slacks_hi', 'white', 'white_hi'}
 for q in list(bpy.data.objects):
