@@ -68,7 +68,7 @@ Speckles, torn lips and jagged colour edges are often overlapping or stretched t
 - Clothing hangs from shoulders, waist and elbows, folds where it is squeezed and pulls where it is stretched, and has thickness at its edges. It does not follow the skin like paint, and nothing of the body comes through in any pose.
 - Equipment is carried by something: rigid things follow one bone and do not stretch with the cloth, straps follow the body closely and run to a real fixing, pads touch. Check it with head and arms at their limits, not only standing.
 - Bending: shoulder raised, elbow, wrist, hip and knee at 90 degrees or more. Volume stays; no candy-wrapper twist, no pinched elbow. Fingers curl round what they hold.
-- Several people differ in height, build, face, posture and timing, not only in colour. The plan for that: `docs/character-diversity.md` (a proposal until the owner approves it).
+- Several people differ in height, build, face, posture and timing, not only in colour. The plan for that: `docs/character-diversity.md` (trial made, waiting for the owner). Judge faces **in grey, bald and side by side first**: what is told apart only by skin and hair is one man in different paint.
 - **Jobs in the same uniform** are told apart by what the work does to them: gloves, rolled sleeves, a tool belt, a radio, grease or paint, goggles up or down. Two such signs each are enough, and they cost no new picture.
 - Joints are checked bent, and **from behind as well**: armpit, waistband, hem and cuffs open where nobody looks. Knees, toes and hands on the floor: measure their height, a picture hides 5 cm. Feet that stand must not glide when one movement flows into the next.
 - How our people are built and changed: `tools/people/README.md`.

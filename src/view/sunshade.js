@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { shared, SUN } from './water.js';
 import { PIECES as COUNT } from './shipdamage.js';
 import { BEND_HEAD, BEND_BODY } from './peoplefigure.js';
-import { crewBook } from './crewbook.js';
+import { crewBook, crewShade } from './crewbook.js';
 
 const BOX = [new THREE.Vector3(-46, -3, -172), new THREE.Vector3(46, 64, 172)], LAYER = 5, FAR = 2600, SIZE = { low: [2048, 512], medium: [4096, 1024], high: [4096, 1024] };
 const none = { value: new Array(COUNT).fill(0) }, gone = { value: none.value };
@@ -14,7 +14,7 @@ let target = null, caster = null, asked = null, last = null, age = 99;
 
 function material() {
   const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4 });
-  m.onBeforeCompile = (s) => { s.uniforms.uGone = gone; s.uniforms.uCrew = crewBook; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float _piece; uniform float uGone[${COUNT}];\n${BEND_HEAD}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nif (uGone[int(_piece + 0.5)] > 0.5) transformed = vec3(0.0);\n${BEND_BODY}`); };
+  m.onBeforeCompile = (s) => { s.uniforms.uGone = gone; s.uniforms.uCrew = crewBook; Object.assign(s.uniforms, crewShade.uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float _piece; uniform float uGone[${COUNT}];\n${BEND_HEAD}${crewShade.head}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nif (uGone[int(_piece + 0.5)] > 0.5) transformed = vec3(0.0);\n${crewShade.body}${BEND_BODY}`); };
   return m;
 }
 function screen(w, h) {

@@ -35,7 +35,12 @@ BN = [b.name for b in rig.data.bones]; names = [b.name for b in rig.data.bones]
 for s in ('_l', '_r'):
     at = rig.data.bones['eye' + s].head_local
     for n, o, b in (('eye' + s, eyes.eye('eye' + s, at, 1 if s == '_l' else -1), 'eye' + s), ('socket' + s, eyes.socket('socket' + s, at, 1 if s == '_l' else -1), 'head')): g = o.vertex_groups.new(name=b); g.add(range(len(o.data.vertices)), 1., 'REPLACE'); D[n] = o
-D['mouth'] = mouth.make(); bpy.context.view_layer.update(); refine.lay(D.values(), rig); bpy.context.view_layer.update(); game = lambda a: np.stack([-a[:, 0], a[:, 2], a[:, 1]], 1)
+D['mouth'] = mouth.make(); bpy.context.view_layer.update()
+def pale(o):  # where skin stays light on everybody: the palms and the inner side of the fingers, and half as much the lips. 0 to 255
+    v, n = verts(o), normals(o); s = np.c_[np.where(v[:, 0] < 0, -1., 1.), np.ones((len(v), 2))]; v, n = v * s, n * s; J = {k: np.array(rig.data.bones[k + '_l'].head_local) for k in ('hand', 'index_01', 'pinky_01', 'middle_01')}; out = np.cross(J['middle_01'] - J['hand'], J['pinky_01'] - J['index_01']); out /= np.linalg.norm(out); th = np.array(rig.data.bones['thumb_02_l'].head_local); out = out * np.sign((th - J['hand']) @ out)
+    k = smooth(-.15, .45, n @ out) * smooth(-.015, .03, (v - J['hand']) @ (J['middle_01'] - J['hand']) / np.linalg.norm(J['middle_01'] - J['hand'])) * (v[:, 0] > .30) * (v[:, 2] < 1.1); lips = .5 * np.exp(-((v[:, 2] - 1.5975) / .0080) ** 4) * np.exp(-(v[:, 0] / .0265) ** 4) * (v[:, 1] < -.128)
+    return np.maximum(k, lips) * .045 / 200 * 255
+TUCK['skin'] = pale(D['skin']); refine.lay(D.values(), rig); bpy.context.view_layer.update(); game = lambda a: np.stack([-a[:, 0], a[:, 2], a[:, 1]], 1)
 def piece(name, o, mat, part, tint):
     m = o.data; m.calc_loop_triangles(); n = len(m.loops); tri = np.empty(len(m.loop_triangles) * 3, int); m.loop_triangles.foreach_get('loops', tri); vi = np.empty(n, int); m.loops.foreach_get('vertex_index', vi); co = verts(o); co = game(co) + (0, LIFT, 0); nn = np.empty(n * 3); m.corner_normals.foreach_get('vector', nn); nn = game(nn.reshape(-1, 3)); uv = np.zeros(n * 2)
     if m.uv_layers: m.uv_layers[0].data.foreach_get('uv', uv)
@@ -109,12 +114,30 @@ for p, n in enumerate(('face', 'hands', 'arms')):
 for n, mat, part in (('brows', 'hair', 0), ('lashes', 'hair', 0), ('tears', 'eye', 0), ('mouth', 'eye', 0), ('lens_up', 'lens', PARTS.index('goggles_up')), ('lens_down', 'lens', PARTS.index('goggles_down')), ('hair', 'hair', 3), ('hair_low', 'hair', 4), ('eye_l', 'eye', 0), ('eye_r', 'eye', 0), ('socket_l', 'eye', 0), ('socket_r', 'eye', 0), *((k, 'cloth', PARTS.index(k)) for k in ('jersey', 'trousers', 'shirt')), *((k, 'gear', PARTS.index(k)) for k in ('vest', 'helmet', 'goggles_up', 'goggles_down', 'belt', 'radio', 'boots', 'gloves', 'tool')), *((k, 'work', PARTS.index(k)) for k in WORK_)):
     q = piece(n, D[n], mat, part, TINT.get(n, 0)); 
     OUT.append(q)
+# ---- the shapes of other people (shapes.py): how far every point goes for each, and how its direction turns
+import shapes; REST = {b.name: np.array(b.head_local) for b in rig.data.bones}; FIELDS = [('face', n, shapes.face(n)) for n in shapes.FACES] + [('build', n, shapes.build(n, REST)) for n in shapes.BUILDS]; HARD = {'radio', 'pouches', 'chains', 'bosun'}  # things of a hard stuff keep their form and only move along
+def moved(q, kind, fld):
+    p = np.stack([-q['P'][:, 0], q['P'][:, 2], q['P'][:, 1] - LIFT], 1).astype(float); n = np.stack([-q['N'][:, 0], q['N'][:, 2], q['N'][:, 1]], 1).astype(float); W = q['W'] / 255.; still = q['name'] in ('tool',) or (kind == 'face' and p[:, 2].max() < 1.44)
+    if still: return np.zeros_like(p), np.zeros_like(p)
+    f = fld if kind == 'face' else (lambda x, w=shapes.shares(BN, q['B'], W): fld(x, w)); d = f(p); a = np.where(np.abs(n[:, :1]) < .8, (1., 0, 0), (0, 1., 0)); t = np.cross(n, a); t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-9; b = np.cross(n, t); h = 8e-4; T = [t * h + (f(p + t * h) - f(p - t * h)) / 2, b * h + (f(p + b * h) - f(p - b * h)) / 2]; m = np.cross(T[0], T[1]); m /= np.linalg.norm(m, axis=1, keepdims=True) + 1e-12; dn = m - n
+    if q['name'] in HARD:
+        _, w = np.unique(np.round(p * 2e4).astype(int), axis=0, return_inverse=True); w = w.ravel(); root = np.arange(w.max() + 1); I = w[q['I'].reshape(-1, 3)]; e = np.r_[I[:, :2], I[:, 1:]]
+        while True:
+            r = np.minimum(root[e[:, 0]], root[e[:, 1]]); new = root.copy(); np.minimum.at(new, e[:, 0], r); np.minimum.at(new, e[:, 1], r)
+            if (new == root).all(): break
+            root = new
+        c = root[w]; k = np.maximum(np.bincount(c), 1); lo, hi = np.full(len(root), 9.), np.full(len(root), -9.); np.minimum.at(lo, c, p[:, 0]); np.maximum.at(hi, c, p[:, 0]); hard = ((hi - lo)[c] < .2)[:, None]  # what goes round the waist gives way like the cloth under it
+        d = np.where(hard, np.stack([np.bincount(c, d[:, i])[c] / k[c] for i in range(3)], 1), d); dn = np.where(hard, 0, dn)
+    return game(d), game(dn)
+for q in OUT: q['S'] = np.stack([np.concatenate(moved(q, k, f), 1) for k, _, f in FIELDS], 1)  # point, shape, six numbers
+SHAPES = []
+for k, n, f in FIELDS: SHAPES.append(dict(name=n, kind=k, most=round(float(max(np.abs(q['S'][:, len(SHAPES), :3]).max() for q in OUT)), 5), eyes=[game((f.eye[1] * (s, 1, 1))[None])[0].tolist() for s in (1, -1)] if k == 'face' else [])); print('shape', SHAPES[-1])
 blob, L = bytearray(), []
 for q in OUT:
     e = {k: q[k] for k in ('name', 'mat', 'part', 'tint')}; e['n'] = len(q['P']); e['i'] = len(q['I'])
-    for k, t in (('P', np.float32), ('N', np.float32), ('U', np.float32), ('B', np.uint8), ('W', np.uint8), ('K', np.uint8), ('I', np.uint32)): e['at' + k] = len(blob); blob += np.ascontiguousarray(q[k].astype(t)).tobytes(); blob += b'\0' * (-len(blob) % 4)
+    for k, t in (('P', np.float32), ('N', np.float32), ('U', np.float32), ('B', np.uint8), ('W', np.uint8), ('K', np.uint8), ('I', np.uint32), ('S', np.float32)): e['at' + k] = len(blob); blob += np.ascontiguousarray(q[k].astype(t)).tobytes(); blob += b'\0' * (-len(blob) % 4)
     L.append(e); print(q['name'], e['n'], 'points', e['i'] // 3, 'triangles')
 M3 = np.array(((-1, 0, 0), (0, 0, 1), (0, 1, 0)), float); bones = []
 for b in rig.data.bones:
     h = np.array(b.head_local); t = np.array(b.tail_local); R = M3 @ np.array(b.matrix_local.to_3x3()); q = Matrix(R.tolist()).to_quaternion(); up = (0, LIFT if b.name != 'root' else 0, 0); bones.append(dict(name=b.name, parent=BN.index(b.parent.name) if b.parent else -1, at=(M3 @ h + up).tolist(), end=(M3 @ t + up).tolist(), axes=[q.x, q.y, q.z, q.w]))
-open(WORK + '/parts.bin', 'wb').write(blob); json.dump(dict(parts=PARTS, letters=json.load(open(WORK + '/letters.json')), pieces=L, bones=bones), open(WORK + '/parts.json', 'w'))
+open(WORK + '/parts.bin', 'wb').write(blob); json.dump(dict(parts=PARTS, shapes=SHAPES, letters=json.load(open(WORK + '/letters.json')), pieces=L, bones=bones), open(WORK + '/parts.json', 'w'))

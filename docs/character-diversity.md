@@ -1,6 +1,30 @@
-# Character diversity: proposal
+# Character diversity
 
-How the detailed crew could become many different people. **A proposal of 30 December 2026. Nothing here is built, and nothing starts before the owner approves a phase.**
+How the detailed crew becomes many different people. **The owner approved this architecture on 30 December 2026 and commissioned phase 1, the trial. The trial is made and waits for the owner's review; nothing after it has begun.** It lives in the model viewer only.
+
+## Result of the trial
+
+Three faces, a slim and a heavy build, three skin tones, heights from 1.66 to 1.92 m, all on the one approved mesh, skeleton, wardrobe and set of materials. How to look and how to add one: `tools/people/README.md`, "Different people".
+
+| | Expected | Measured (RTX 5070 Ti, 3440 x 1440, high) |
+|---|---|---|
+| Graphics memory, 2 more faces and 1 more build | 6 MB | 5 MB |
+| Each further face / build | 0.7 / 5 MB | 0.9 / 3.3 MB |
+| Download, the same shapes | 0.7 MB | 2.0 MB |
+| 40 different people close by, against 40 equal ones | +0.15 to 0.25 ms | +0.04 ms graphics card, +0.02 ms processor (close to what one run differs from the next) |
+| 40 people 60 m away | +0.02 ms | nothing measurable |
+| Draw calls, materials, shader programs | +3 to 8 / 0 / at most 2 | 0 / 0 / 0 |
+
+- **Works:** the faces are told apart in grey and bald, and under helmet and goggles. Clothes, belts, pouches, chin straps, goggles and headsets follow every face and build in all movements; lids close, the mouth opens, feet stay on the deck.
+- **Expressions later:** smile, sadness, surprise and strain were laid on all three faces in clay (`t_looks.py`). The mesh carries them. The corners of the mouth and the lids would need shapes of their own.
+- **One skin picture for everybody:** the three men share freckles, pores and stubble. It does not show at the distances of the game, but in a portrait.
+- **The heavy build has the same face:** a fuller face belongs to the heavy build in the full set.
+- **Sunset and night were judged in the open.** Under the lamps of a real deck it was one lamp in the viewer.
+- **Not measured:** weaker computers.
+
+**Projected for the whole first set** (projection, not measurement): nine more faces 8 MB, four builds 13 MB, ages 11, masks 5, hair 10, reserve 5: **about 52 MB**, inside the 60 MB the owner provisionally approved (90 MB needs a review). Download about 9 MB instead of the 5 MB estimated below, because shapes pack less well than assumed.
+
+The rest of this page is the plan as it was approved, with its estimates of that time.
 
 Numbers carry one of three marks:
 

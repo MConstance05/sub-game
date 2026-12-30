@@ -3,6 +3,9 @@ import * as crewman from '../view/crewman.js';
 import { createBody, createActor } from '../view/crewmotion.js';
 import { OUTFITS, CREWS } from '../view/crewwear.js';
 import { workpiece } from './workpiece.js';
+import { personOf, TONES } from '../view/crewpeople.js';
+import { shapeNames } from '../view/crewshape.js';
+import * as THREE from 'three';
 
 const flag = (k, name, d = 0) => ({ k, name, flag: true, d }), range = (k, name, min, max, d, step) => ({ k, name, min, max, step: step ?? (max - min) / 100, d }), pick = (k, name, names, d = 0) => ({ k, name, names, d });
 const COLOURS = { green: [0x2b5f3c, 0x2a5238, 0x1f6a38], yellow: [0xd9a91c, 0xc79a1a, 0xe0ac12], red: [0x9c2622, 0x8c1e1a, 0xb02622], purple: [0x573a86, 0x54307f, 0x5b3a8e], blue: [0x2a529a, 0x24477f, 0x2a5aa8], brown: [0x6a4a2c, 0x6a4a2c, 0x6b4526], white: [0xd4d5cf, 0xcfd0c9, 0xe8e9e4] };
@@ -49,4 +52,27 @@ export function crewsEntry() {
     } };
   };
   return { id: 'crews', name: 'All crew jobs, side by side (new)', cat: 'people', kind: 'human', make, states: ['idle', ...clips.filter((c) => c !== 'idle')].map((c) => [c]), lods: [1.5, 6, 20, 60], opts: [pick('ship', 'Ship', names), range('from', 'From number', 0, 13, 0, 1), range('number', 'How many', 1, 14, 7, 1), range('wide', 'Metres between them', 0.6, 2, 0.95), range('turn', 'Turned', -3.15, 3.15, 0), pick('test', 'Joint bent', TEST_NAMES), range('much', 'How far bent', 0, 1, 1)] };
+}
+
+// The trial of different people (docs/character-diversity.md): faces, builds, skin and height beside each other, or a group of people in one uniform
+const ROWS = {
+  'three faces': [{}, { face: 'broad' }, { face: 'long' }], 'faces with their skin': [{}, { face: 'broad', tone: 'dark' }, { face: 'long', tone: 'brown' }], 'three skins': [{ tone: 'light' }, { tone: 'brown' }, { tone: 'dark' }],
+  'every face in every skin': ['light', 'brown', 'dark'].flatMap((tone) => [null, 'broad', 'long'].map((face) => ({ face, tone }))), 'builds': [{ build: -0.6 }, { build: 0 }, { build: 1 }], 'heights': [{ height: 1.66 }, { height: 1.79 }, { height: 1.92 }],
+  'a crew': [{ face: 'long', build: -0.5, height: 1.86, tone: 'light', hair: 'fair' }, { face: 'broad', build: 0.9, height: 1.76, tone: 'dark' }, { build: 0, height: 1.79, tone: 'light' }, { face: 'long', build: 0.5, height: 1.72, tone: 'brown' }, { face: 'broad', build: -0.5, height: 1.69, tone: 'brown' }, { build: 0.8, height: 1.85, tone: 'dark' }, { face: 'broad', mix: ['long', 0.35], build: 0.2, height: 1.9, tone: 'light', eyes: 'brown', hair: 'black' }, { face: 'long', mix: ['broad', 0.35], build: -0.2, height: 1.74, tone: 'dark' }],
+};
+const PAIRS = ['talk', 'hips', 'talk', 'look', 'ease', 'talk', 'talk', 'ease'];
+const BUSY = ['talk', 'hips', 'ease', 'fix', 'come', 'point', 'reach', 'squat'];
+export function peopleEntry() {
+  if (!crewman.crewmanReady() || !shapeNames('face').length) return null; const clips = Object.keys(crewman.crewmanRig().clips), rows = Object.keys(ROWS), names = Object.keys(OUTFITS), faces = ['as listed', 'approved', ...shapeNames('face')], tones = ['as listed', ...Object.keys(TONES)];
+  const make = (ctx) => {
+    const g = crewman.createCrewmen(16); if (!g) return null; const eye = { position: null, fov: 50 }; let list = [], key = '';
+    return { o: g, reach: [4, 0.95, 1.2], middle: [0, 0.92, 0], tick(dt, t, opt, far) {
+      const s = ctx.state || 'idle', k = `${s} ${JSON.stringify(opt)}`; if (k !== key) { key = k; for (const p of list) g.userData.leave(p); let l = ROWS[rows[opt.row ?? 0]]; if (opt.from !== undefined) l = l.slice(opt.from); if (opt.number) l = l.slice(0, opt.number); const wide = opt.wide ?? 0.95;
+        list = l.map((q, i) => { const w = { ...q }; if (opt.face) w.face = opt.face === 1 ? null : faces[opt.face]; if (opt.tone) w.tone = tones[opt.tone]; if (opt.build !== undefined) w.build = opt.build; if (opt.height !== undefined) w.height = opt.height; const p = personOf(w), base = OUTFITS[names[(opt.set_ ?? 0) + (opt.each ? i : 0)]], seed = (i * 0.618 + 0.11) % 1;
+          let wear = base.wear; if (opt.goggles !== undefined) { wear = wear.filter((n) => !n.startsWith('goggles')); if (opt.goggles) wear.push(opt.goggles === 1 ? 'goggles_up' : 'goggles_down'); } if (opt.bare) { wear = wear.filter((n) => !['helmet', 'hardhat', 'cap', 'combat', 'goggles_up', 'goggles_down', 'radio', 'shades'].includes(n)); if (!wear.includes('hair')) wear.push('hair'); }
+          return { x: (i - (l.length - 1) / 2) * wide + (opt.pairs ? (i % 2 ? -0.1 : 0.1) * wide : 0), y: 0, z: 0, h: (opt.turn ?? 0) + (opt.pairs ? (i % 2 ? -1.15 : 1.15) : 0), size: p.size, form: p.form, wear: crewman.dressed({ ...base, wear, ...p.wear }), body: createBody(crewman.crewmanRig(), { seed, name: s === 'busy' ? (opt.pairs ? PAIRS : BUSY)[i % BUSY.length] : s, form: p.form }) }; }); }
+      crewman.greyFaces(!!opt.grey); g.userData.level = ctx.lod ?? (ctx.dist === null ? 0 : null); for (const p of list) { p.body.edit = opt.test ? bender(crewman.crewmanRig())(opt.test, opt.much ?? 1) : null; p.body.blink = opt.blink ?? null; p.body.jaw = opt.jaw ?? 0; p.body.step(dt); } eye.position = g.position.clone(); eye.position.y += 1; eye.position.z -= far; g.userData.show(list, dt, eye);
+    } };
+  };
+  return { id: 'people', name: 'Different people (trial)', cat: 'people', kind: 'human', make, states: ['idle', 'busy', ...clips.filter((c) => c !== 'idle')].map((c) => [c]), lods: [1.5, 6, 20, 60], opts: [pick('row', 'Shown', rows), flag('grey', 'Grey, without hair'), flag('bare', 'Nothing on the head'), pick('goggles', 'Goggles', ['none', 'on the helmet', 'before the eyes'], undefined), pick('set_', 'Dressed as', names), flag('each', 'Everybody in other clothes'), flag('pairs', 'Two and two, facing each other'), pick('face', 'Face', faces), pick('tone', 'Skin', tones), range('build', 'Build (slim to heavy)', -0.6, 1, undefined, 0.1), range('height', 'Height', 1.6, 1.98, undefined, 0.01), range('from', 'From number', 0, 8, 0, 1), range('number', 'How many', 1, 9, 9, 1), range('wide', 'Metres between them', 0.2, 2, 0.95), range('turn', 'Turned', -3.15, 3.15, 0), range('blink', 'Eyes closed', 0, 1, undefined), range('jaw', 'Mouth open', 0, 4, 0), pick('test', 'Joint bent', TEST_NAMES), range('much', 'How far bent', 0, 1, 1)] };
 }

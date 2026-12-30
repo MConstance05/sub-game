@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { rigFrom } from '../src/view/crewrig.js';
-import { createBody, createActor } from '../src/view/crewmotion.js';
+import { createBody, createActor, formedRig } from '../src/view/crewmotion.js';
 
 const DIR = new URL('../src/assets/people/', import.meta.url), read = (n) => { const b = fs.readFileSync(new URL(n, DIR)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 const open = (n) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(read(n), ''), far = await open('crewman.glb'), near = await open('crewman-near.glb'), { rig, hang } = rigFrom(far);
@@ -18,7 +18,7 @@ test('the crewman file is whole: bones, places to hang things on, levels of deta
   assert.ok(count[0] < 390000 && count[1] < 121000 && count[2] < 37500 && count[3] < 13000, JSON.stringify(count)); assert.ok(count[0] > count[1] && count[1] > count[2] && count[2] > count[3]);
   for (const m of [...meshes(far), ...meshes(near)]) { const { position: p, uv, skinIndex: b, skinWeight: w, _part } = m.geometry.attributes; assert.ok(p && uv && b && w && _part, m.name); for (let i = 0; i < p.count; i += 7) { assert.ok(b.getX(i) < rig.N && Math.abs(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) - 1) < 0.02, `${m.name}: weights`); } }
   for (const g of ['skin', 'cloth', 'gear', 'work']) for (const k of ['color', 'normal', 'arm']) for (const e of k === 'arm' ? ['-far'] : ['', '-far']) assert.ok(fs.existsSync(new URL(`${g}-${k}${e}.webp`, DIR)), `${g}-${k}${e}`);
-  let size = 0; for (const f of fs.readdirSync(DIR)) size += fs.statSync(new URL(f, DIR)).size; assert.ok(size < 10.8e6, `${size} bytes`);
+  let size = 0; for (const f of fs.readdirSync(DIR)) if (f !== 'crewshapes.bin') size += fs.statSync(new URL(f, DIR)).size; assert.ok(size < 10.8e6, `${size} bytes`);
   const b = createBody(rig).pose(true); assert.ok(bone(b, 'head')[1] > 1.45 && bone(b, 'head')[1] < 1.75, 'not as tall as a person');
 });
 
@@ -48,7 +48,24 @@ test('he looks at what he is told to and stays upright on a deck that leans', ()
 });
 
 test('nothing of him is in the public game yet: only the developers\' viewer and test ask for him', () => {
-  const src = new URL('../src/', import.meta.url), all = fs.readdirSync(src, { recursive: true }).map(String).filter((f) => f.endsWith('.js') && !/^dev[\\/]/.test(f)); for (const f of all) if (!/crew(man|rig|motion|jobs)\.js$/.test(f)) assert.ok(!/(from |import\()'[^']*crew(man|motion|rig|jobs)\.js'/.test(fs.readFileSync(new URL(f.replaceAll('\\', '/'), src), 'utf8').replace(/^.*import\.meta\.env\.DEV.*$/gm, '')), f); // a line that is only there for developers may
+  const src = new URL('../src/', import.meta.url), all = fs.readdirSync(src, { recursive: true }).map(String).filter((f) => f.endsWith('.js') && !/^dev[\\/]/.test(f)); for (const f of all) if (!/crew(man|rig|motion|jobs|shape|people)\.js$/.test(f)) assert.ok(!/(from |import\()'[^']*crew(man|motion|rig|jobs|shape|people)\.js'/.test(fs.readFileSync(new URL(f.replaceAll('\\', '/'), src), 'utf8').replace(/^.*import\.meta\.env\.DEV.*$/gm, '')), f); // a line that is only there for developers may
+});
+
+// ---- different people (docs/character-diversity.md): a trial, only for the model viewer
+const TALL = { legs: 1.033, arms: 1.033, trunk: 0.989, shoulders: 1.035, head: 0.954 }, SMALL = { legs: 0.967, arms: 0.967, trunk: 1.011, shoulders: 0.979, head: 1.046 };
+test('the shapes of other people fit the points of every level, and only the viewer fetches them', () => {
+  const raw = read('crewshapes.bin'), n = new DataView(raw).getUint32(0, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, n))); assert.ok(raw.byteLength < 2.1e6, `${raw.byteLength} bytes`); assert.ok(J.reach > 0.01 && J.reach < 0.08, 'nobody is that much wider');
+  const points = {}; for (const m of [...meshes(far), ...meshes(near)]) { let o = m; while (!/lod\d/.test(o.name)) o = o.parent; points[`${o.name.match(/lod(\d)/)[1]} ${m.material.name}`] = m.geometry.attributes.position.count; }
+  let got = 0; for (const part of [J.near, J.far]) { let faces = 0, builds = 0; for (const [k, [f, nf, b, un]] of Object.entries(part.geos)) { assert.equal(un, points[k], k); assert.equal(f, faces, k); assert.equal(b, builds, k); assert.ok(nf <= un, k); faces += nf; builds += un; got++; } assert.equal(faces, part.faces); assert.equal(builds, part.builds); } assert.equal(got, Object.keys(points).length);
+  for (const b of J.blocks) { const kind = J.shapes[b.shape].kind, out = new Uint8Array(b.count * 8); assert.equal(b.count, J[b.part][kind === 'face' ? 'faces' : 'builds']); MeshoptDecoder.decodeVertexBuffer(out, b.count, 8, new Uint8Array(raw, 4 + n + b.at, b.size)); assert.ok(out.some((v) => v), 'an empty shape'); }
+  const src = new URL('../src/view/', import.meta.url); for (const f of fs.readdirSync(src)) if (f.endsWith('.js') && f !== 'crewshape.js') assert.ok(!/loadShapes/.test(fs.readFileSync(new URL(f, src), 'utf8')), f);
+});
+
+test('tall and small people move as soundly as the modelled man', () => {
+  for (const form of [TALL, SMALL]) for (const name of Object.keys(rig.clips)) { const b = createBody(rig, { name, seed: 0.2, form }), dt = 1 / 30;
+    for (let t = 0; t < Math.min(8, b.length * 1.1); t += dt) { b.step(dt).pose(true); assert.ok(b.P.every(Number.isFinite), name); for (const s of ['l', 'r']) assert.ok(bone(b, 'foot_' + s)[1] > 0.09 && bone(b, 'ball_' + s)[1] > 0.034 && bone(b, 'calf_' + s)[1] > 0.05 && bone(b, 'hand_' + s)[1] > 0.18, `${name}: in the deck`); } }
+  const top = (form) => bone(createBody(rig, { form }).pose(true), 'head')[1]; assert.ok(top(TALL) - top(SMALL) > 0.04); assert.ok(formedRig(rig).off.every((v, i) => Math.abs(v - rig.off[i]) < 1e-6), 'nobody in particular is not the modelled man');
+  const p = createBody(rig, { name: 'walk', seed: 0.1, form: TALL }), held = { l: null, r: null }; let z = 0, x = 0, slid = 0, n = 0; for (let t = 0; t < 6; t += 1 / 60) { p.step(1 / 60); x += p.travel[0]; z += p.travel[1]; p.pose(true); for (const k of ['l', 'r']) { const b = bone(p, 'ball_' + k), at = [x + b[0], z + b[2]]; if (b[1] < 0.053) { if (held[k]) slid += Math.hypot(at[0] - held[k][0], at[1] - held[k][1]); held[k] = at; n++; } else held[k] = null; } } assert.ok(n > 200); assert.ok(slid / (n / 60) < 0.04, `slides ${((slid / n) * 6000).toFixed(1)} cm/s`);
 });
 
 test('the new people know every movement of every crew there is on a ship', async () => {

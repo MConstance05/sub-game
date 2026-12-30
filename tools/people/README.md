@@ -71,6 +71,18 @@ After the refinement of the clothes (same day, two runs each in turns): flight d
 
 **Small things for later:** single lashes and brow hairs from a hand's breadth away; the vest is a little thick at the shoulder; hands on the valve wheel of the destroyer sit below its rim (the same with today's crew); knees slightly bent in some standing jobs; a dark nick of a few millimetres beside the zip at the bottom of the vest; hanging tensioners may touch the thigh when a plane captain kneels.
 
+## Different people (trial, only in the viewer)
+Plan and results: `docs/character-diversity.md`. One mesh for everybody; `shapes.py` says for each point how far it goes for a face or a build, `export.py` carries that along, `pack.mjs` writes it to `crewshapes.bin` (8 bytes a point), and `src/view/crewshape.js` reads it on the graphics card. `src/view/crewpeople.js` turns a few numbers (`personOf`) into form, size and colours. Height, shoulders, arms and head are lengths of bones (`formedRig` in `crewmotion.js`), so no shape is needed for them.
+
+- **Another face:** an entry in `FACES` of `shapes.py` (targets of MakeHuman and how much of each, place and tilt of the eyes, single corrections in `push`). `run.sh t_faces <name>` shows it in clay in a minute, before `all.sh`. `run.sh t_looks` lays expressions on every face.
+- **Another build:** an entry in `BUILDS`; `run.sh t_build` shows it dressed. Weight runs from -0.6 (slim) to 1 (heavy).
+- **Look:** `look.mjs --model people --params "set=row:0,grey:1"`: `row` 0 three faces, 1 with their skin, 3 every face in every skin, 4 builds, 5 heights, 6 a crew; `set_` clothing, `bare`, `test`, `jaw`, `blink`, `state=busy` everybody at something else; `light=lamp` a deck lamp at night.
+- What sits on the head stays where it is: the shapes leave the skull alone, and only the chin strap moves with the chin.
+- Around the eyes everything moves as one piece, or lids no longer close on the ball.
+- Hard pieces move whole (`HARD`); a belt gives way like the cloth under it.
+- Each list of triangles starts at point 0 (`worn_` in `crewman.js`). Without it Direct3D counts points from the first one in use, and gloves and boots of everybody without a vest were torn.
+- Smooth the way of the points over our own skin, not over MakeHuman's: his coarse mesh left creases in the cheeks.
+
 ## A new person
 Start from this one, not from a new body: a face in `FACES`, build, a line in `OUTFITS` (`src/view/crewwear.js`) with clothing and colours, and movements only where the role needs its own. Skeleton, weights, materials, detail levels, attachment points and tests stay shared.
 
