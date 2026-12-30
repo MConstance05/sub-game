@@ -24,7 +24,7 @@ export function createInside(boat, screens) {
   // now: all of it at once, because it is about to be seen. Otherwise as much as fits into `SLICE` milliseconds
   const SLICE = 3;
   function makeRoom(r, now) {
-    if (!coming.has(r.id)) coming.set(r.id, steps(r)); const it = coming.get(r.id), began = performance.now(); let n; do n = it.next(); while (!n.done && (now || performance.now() - began < SLICE)); const ms = performance.now() - began; made.ms += ms; made.worst = Math.max(made.worst, ms); if (!n.done) return null;
+    if (!coming.has(r.id)) coming.set(r.id, steps(r)); const it = coming.get(r.id), began = performance.now(); let n; do n = it.next(); while (!n.done && (now || performance.now() - began < SLICE)); const ms = performance.now() - began; if (now) made.sudden = (made.sudden ?? 0) + 1; made.ms += ms; made.worst = Math.max(made.worst, ms); if (!n.done) return null;
     coming.delete(r.id); made.count++; scene.add(n.value); rooms.set(r.id, n.value); return n.value;
   }
   // Lamps hang in the middle of every way, under the beams of the deck above
@@ -53,5 +53,5 @@ export function createInside(boat, screens) {
 // Which rooms can be seen from one, and which to have ready: through doors that are open, two rooms deep; ready is also whatever lies behind a shut door
 export function roomsFrom(boat, at, open) {
   const i = boat.rooms.findIndex((r) => at[2] >= r.from && at[2] < r.to), see = new Set(), keep = new Set(); if (i < 0) return { see, keep }; see.add(boat.rooms[i].id); keep.add(boat.rooms[i].id);
-  for (const s of [-1, 1]) for (let j = i, n = 0; n < 2; n++) { const a = boat.rooms[j], b = boat.rooms[j + s]; if (!b) break; if (n === 0) keep.add(b.id); if (!boat.doors.some((d) => d.at[2] === Math.max(a.from, b.from) && open(d) > 0.02)) break; see.add(b.id); keep.add(b.id); j += s; } return { see, keep };
+  for (const s of [-1, 1]) for (let j = i, n = 0; n < 2; n++) { const a = boat.rooms[j], b = boat.rooms[j + s]; if (!b) break; if (n === 0) keep.add(b.id); if (!boat.doors.some((d) => d.at[2] === Math.max(a.from, b.from) && open(d) > 0.02)) break; see.add(b.id); keep.add(b.id); j += s; if (boat.rooms[j + s]) keep.add(boat.rooms[j + s].id); /* the one behind it too: a few steps on it can be seen */ } return { see, keep };
 }

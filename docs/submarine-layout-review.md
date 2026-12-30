@@ -104,7 +104,7 @@ How the prototype does it, and what the finished rooms should do:
 | --- | --- | --- |
 | Outside, or aboard another boat | nothing of it exists: 0 MB, 0 draws. Other boats never have rooms | the same. Through a large hole one sees a simple dark inside that belongs to the damage |
 | Which rooms are drawn | the one you are in, and what open doors show, at most two rooms on | the same, and also only what lies within the door frame as seen from the eye |
-| Which are ready | yours and its neighbours, made when you come near | the same, made in slices of at most 3 ms a frame. Shapes from files are unpacked beside the game (worker) |
+| Which are ready | yours, its neighbours, and one room beyond what open doors show; made when you come near | the same, made in slices of at most 3 ms a frame. Shapes from files are unpacked beside the game (worker) |
 | Distance | none | people beyond 8 m and small parts beyond 6 m simpler or left out |
 | Repetition | none | pipes, valves, bunks, chairs, cabinets as instances from one kit; one set of materials for all rooms |
 | Light | 3 lamps that move along, glowing panels | the same number everywhere, shading of corners baked. Red and emergency light only change numbers, so nothing is built in play |
@@ -142,7 +142,9 @@ What this says and what it does not:
 - **The stand-ins carry the budget.** The middle one, with about the budget's 150 draws and more than its 1.2 million triangles, averages about 450 frames a second. Finished materials, shadows and lamps will cost more than the stand-in's, so the budget above stays as it is.
 - **Going in and out is a visible hitch**: about 50 ms out and 76 to 128 ms in, much the same with grey rooms and with stand-ins. The finished submarine has to make its rooms ahead of time and in small pieces, as planned above, and keep the control room ready while the player is outside.
 - **A hitch of 37 to 40 ms came about four times a second** wherever the control room's screens were in view, in both layouts. The likely cause is the prototype's own: it sent the whole picture of all desk screens (2048 × 2046) to the card every quarter of a second, and the hitches came at the same interval. Entering a new room also cost one frame of 29 to 67 ms. Neither depends on the size or the layout of the submarine.
-- **Both are changed since** (`9e6e5c5`): one screen after the other is sent, and rooms kept ready are made in steps of about 3 ms. **The gain is not measured yet.** Some layout 2 runs also had irregular slow frames, up to 213 ms, that the other runs of the same scene did not have. Their cause is not known.
+- **The regular hitch is gone** since the screens are sent one after the other (`ed65a54`, layout 2, measured the same way). In the control room, with doors open, in a hard turn and in the flooded room the undisturbed runs have no slow frame but one at the very start; the slowest others take 7 to 14 ms. Averages: control room 1204, doors open 1163, walking 1379, hard turn 1131, flooded 1073, middle stand-in 492. Coming in now takes 54 to 72 ms, going out still 50 (191 the first time).
+- **One hitch was left:** one frame of 37 to 56 ms on the walk with every door open, when a further room came into view before it was made. Rooms are now begun one door earlier. In a check without a graphics card no room had to be made in a hurry on that walk any more; its frame time has not been measured again.
+- **Not explained:** three runs in a row had 6 to 33 irregular slow frames of up to 42 ms that the other runs of the same scenes did not have. Probably something else on the PC.
 - **For the finished interior:** screens that change are sent in small parts, never as one large picture.
 
 ## Decisions needed before detailed modelling
