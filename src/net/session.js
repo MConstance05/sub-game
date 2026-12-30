@@ -33,7 +33,7 @@ const PROBLEMS = {
 const problemText = (err) => PROBLEMS[err?.type] ?? 'Could not connect to the other player. Try again.';
 
 export class Session {
-  // handlers: { message(m), status(text | null), failed(text) }
+  // handlers: { message(m), status(text | null), failed(text), fault({ kind, what, name, message, stack, about }) }. The last is for whoever looks into it, and may be left out
   constructor(handlers) {
     this.on = handlers;
     this.closed = false;
@@ -57,6 +57,7 @@ export class Session {
     this.guests = new Map();
     this.worker = new Worker(new URL('./host-worker.js', import.meta.url), { type: 'module' });
     this.worker.onmessage = ({ data: d }) => {
+      if (d.fault) { this.fault(d.fault); return; }
       if (d.close) { this.guests.get(d.close)?.close(); this.guests.delete(d.close); return; }
       if (d.to === 'local') { this.receive(d.m); return; }
       const c = this.guests.get(d.to);
@@ -64,7 +65,7 @@ export class Session {
       c.send(d.m);
       if ((c.dataChannel?.bufferedAmount ?? 0) > FULL) this.setBusy(d.to, c, true);
     };
-    this.worker.onerror = () => this.fail('The match stopped because of an error. Start a new one.');
+    this.worker.onerror = (e) => { this.fault({ kind: 'inside', what: 'worker', message: e?.message, stack: e?.filename && `${e.filename}:${e.lineno}` }); this.fail('The match stopped because of an error. Start a new one.'); };
     this.deliver = (m) => this.worker.postMessage({ from: 'local', m });
     const begin = (code) => {
       if (this.begun) return;
@@ -90,6 +91,7 @@ export class Session {
     });
     peer.on('error', (err) => {
       if (this.begun) return;
+      this.fault({ kind: 'link', what: err?.type, message: err?.message });
       peer.destroy();
       if (err.type === 'unavailable-id' && attempt < 5) this.openRoom(begin, attempt + 1);
       else this.fail(problemText(err));
@@ -151,6 +153,7 @@ export class Session {
     peer.on('error', (err) => {
       if (this.link?.open && peer === this.peer) return; // the broker went away but the match is fine
       clearTimeout(giveUp);
+      this.fault({ kind: 'link', what: err?.type, message: err?.message });
       this.attemptFailed(peer, problemText(err));
     });
   }
@@ -184,6 +187,7 @@ export class Session {
   // ------------------------------------------------------------------------
   send(m) { if (!this.closed) this.deliver?.(m); }
 
+  fault(f) { this.on.fault?.(f); }
   fail(text) { if (!this.closed) { this.close(); this.on.failed(text); } }
 
   close() {

@@ -1688,6 +1688,14 @@ export class Game {
   }
 
   // ---- what one player is allowed to know --------------------------------
+  // After an error: is what the match goes by still in order? The name of the first thing that isn't, or null
+  damaged() {
+    const nums = (o, keys) => keys.every((k) => Number.isFinite(o[k])), stock = (n) => typeof n === 'number' && n >= 0; if (!Number.isFinite(this.time)) return 'time';
+    for (const s of this.subs.values()) if (!nums(s, ['x', 'y', 'z', 'hdg', 'pitch', 'roll', 'v', 'hull', 'orderY', 'thr', 'rudCmd', 'dive', 'load']) || ![s.missiles, s.hypers, s.icbms, s.deeps, s.antis, s.sams, s.mines, s.decoys, s.salvos, ...s.podLeft, ...(s.racks ?? [])].every(stock) || !s.tubes.every(Number.isFinite)) return `submarine ${s.captain ?? ''}`;
+    for (const k of ['torpedoes', 'missiles', 'rockets', 'antis', 'sams', 'mines', 'decoys', 'drones', 'buoys', 'aircraft', 'traffic']) if (this[k].some((o) => !nums(o, ['x', 'y', 'z']))) return k;
+    return null;
+  }
+
   snapshotFor(id) {
     const me = this.subs.get(id);
     const all = !me || !me.alive; // sunk players watch the rest of the round, and spectators (id null) all of it. room.js sees to it that nobody who still plays gets that
