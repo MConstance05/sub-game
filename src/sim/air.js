@@ -184,7 +184,7 @@ function moveHeli(g, q, dt) {
   q.v += clamp(pace * Math.max(0, Math.cos(wrapAngle(b - q.hdg))) - q.v, -H.brake * dt, H.accel * dt);
   const vx = Math.sin(q.hdg) * q.v, vz = -Math.cos(q.hdg) * q.v; q.x += vx * dt; q.z += vz * dt;
   const y = Math.max(high, clear(g, q.x, q.z, [Math.sin(q.hdg), -Math.cos(q.hdg)], high * 0.8));
-  if (q.home && !q.wing && Math.hypot(q.home.x - q.x, q.home.z - q.z) < 200) { q.uy = (q.uy ?? 0) + clamp(clamp((y - q.y) * 1.1, -9, 12) - (q.uy ?? 0), -HEAVE * dt, HEAVE * dt); q.y += q.uy * dt; } else { q.uy = 0; q.y += clamp(y - q.y, -9 * dt, 12 * dt); } // by its ship it goes up and down without jerks
+  if (q.home && !q.wing && Math.hypot(q.home.x - q.x, q.home.z - q.z) < 200) { q.uy = (q.uy ?? 0) + clamp(Math.sign(y - q.y) * Math.min(9, Math.abs(y - q.y) * 1.1, Math.sqrt(1.6 * HEAVE * Math.abs(y - q.y))) - (q.uy ?? 0), -HEAVE * dt, HEAVE * dt); q.y += q.uy * dt; } else { q.uy = 0; q.y += clamp(y - q.y, -9 * dt, 12 * dt); } // by its ship it goes up and down without jerks, never faster than it can stop in time
   q.pitch += (clamp(((was - q.v) / dt) * 0.028 - q.v * 0.0016, -0.3, 0.28) - q.pitch) * Math.min(1, dt * 2.5); q.roll += (clamp(wrapAngle(b - q.hdg), -1, 1) * (far > 12 ? clamp(q.v / 60, 0, 1) * 0.6 : 0) - q.roll) * Math.min(1, dt * 2);
   rotorHeard(g, q);
 }
