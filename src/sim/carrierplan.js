@@ -23,22 +23,25 @@ export const CATS = [
   { name: 'cat4', from: [-30.9, 55], to: [-30, -52], jbd: [-30.9, 73.8], strip: true },
 ].map((c) => ({ ...c, hdg: Math.atan2(c.to[0] - c.from[0], c.from[1] - c.to[1]) }));
 export const ELEVATORS = [{ name: 'elev1', x: 26.5, z: -12.7, w: 15.8, l: 25 }, { name: 'elev2', x: 26.5, z: 62.7, w: 15.8, l: 25 }, { name: 'elev3', x: -24.2, z: 151, w: 14.4, l: 23 }]; // the middle of each, across and along
+// Where the middle of an aircraft is that rides on each. A jet is 19 m long and the platforms at the side are 15.8 m across, so its nose stays just clear of the edge of the deck, all its wheels
+// are on the platform, and its tail stands out over the sea, as on the real ones
+export const RIDE = [{ x: 28.7, z: -12.5, h: -Math.PI / 2 }, { x: 28.7, z: 63, h: -Math.PI / 2 }, { x: -22.9, z: 150, h: Math.PI / 2 }];
 
-// Places where aircraft of the air wing stand. An aircraft holds its spot while it is away, so two never come back to the same one
+// Places where aircraft of the air wing stand. The jets stand with their tails out over the sea, so that a tug at their nose is clear of the wings of those that roll by. An aircraft holds its spot while it is away, so two never come back to the same one
 export const SPOTS = [
-  ['j1', 'jet', 25, 43.5, -1.571], ['j2', 'jet', 25, 29.5, -1.571], ['j3', 'jet', 25, 15.5, -1.571], ['j4', 'jet', 25, 1.5, -1.571], ['j5', 'jet', 25, -12.5, -1.571],
-  ['j6', 'jet', 25, 112, -1.571], ['j7', 'jet', 25, 126, -1.571], ['j8', 'jet', 25, 140, -1.571],
-  ['h1', 'heli', -30.5, 68, 0], ['h2', 'heli', -30, 86, 0], ['h3', 'heli', -29.5, 104, 0], ['h4', 'heli', 25, 63, 0],
+  ['j1', 'jet', 27, 43.5, -1.571], ['j2', 'jet', 27, 29.5, -1.571], ['j3', 'jet', 27, 15.5, -1.571], ['j4', 'jet', 27, 1.5, -1.571], ['j5', 'jet', 27, -12.5, -1.571],
+  ['j6', 'jet', 27, 112, -1.571], ['j7', 'jet', 27, 126, -1.571], ['j8', 'jet', 27, 140, -1.571],
+  ['h1', 'heli', -30.5, 63.6, 0], ['h2', 'heli', -30, 85.7, 0], ['h3', 'heli', -29.5, 107.4, 0], ['h4', 'heli', 24.4, 63, -1.571],
 ].map(([name, kind, x, z, h]) => ({ name, kind, x, z, h }));
 // Aircraft that only stand there, with wings or rotor folded: a jet is then 8.6 m wide. They can be wrecked, but they never fly. `not`: gone while the air wing needs that place, as the second catapult or a spot does
 export const PARKED = [
   ...[[-6.47, -64.91, 2.52], [-8.48, -81.12, 2.35], [-10.44, -96, 2.2], [-11, -111.55, 2.41], [-11.49, -126.98, 2.21], [-10.41, -142.5, 2.39]].map(([x, z, h]) => ({ kind: 'jet', x, z, h, not: 'cat2' })), // pushed there by hand, so no two stand quite alike
-  { kind: 'jet', x: 25.6, z: 111.6, h: -1.5, not: 'j6' }, { kind: 'jet', x: 24.5, z: 126.3, h: -1.64, not: 'j7' }, { kind: 'jet', x: 25.8, z: 139.6, h: -1.46, not: 'j8' },
-  { kind: 'heli', x: -30.3, z: 121.8, h: 1.51 }, { kind: 'heli', x: -30.7, z: 128.7, h: 1.63 },
+  { kind: 'jet', x: 26.6, z: 111.6, h: -1.5, not: 'j6' }, { kind: 'jet', x: 25.8, z: 126.3, h: -1.64, not: 'j7' }, { kind: 'jet', x: 26.7, z: 139.6, h: -1.46, not: 'j8' },
+  { kind: 'heli', x: -32.2, z: 124.3, h: 1.51 }, { kind: 'heli', x: -32.2, z: 130, h: 1.63 },
 ];
 // Taxiways: crossings and the ways between them. `strip`: only while nobody is landing
 export const LANES = {
-  at: { aft: [7.4, 118], isle: [6, 90], a: [8.4, 50], b: [8, 31], c: [7.5, 12], d: [8, -8], e: [8.6, -21], q1: [17.6, -40], q2: [-3, -38], off: [-15.8, 15] }, // off: where a jet that has landed turns off the strip; q1, q2: behind the catapults
+  at: { aft: [7.4, 118], isle: [6, 90], a: [8.4, 50], b: [6, 31], c: [5.4, 12], d: [5.4, -8], e: [5.4, -22], q1: [17.6, -40], q2: [-3, -38], off: [-15.8, 15] }, // off: where a jet that has landed turns off the strip; q1, q2: behind the catapults
   ways: [['aft', 'isle', 'strip'], ['isle', 'a', 'strip'], ['a', 'b'], ['b', 'c'], ['c', 'd'], ['d', 'e'], ['e', 'q1'], ['d', 'q2'], ['off', 'c'], ['off', 'd']],
   spots: { j1: 'a', j2: 'b', j3: 'c', j4: 'c', j5: 'd', j6: 'aft', j7: 'aft', j8: 'aft' },
 };
@@ -89,5 +92,5 @@ export function wayOver(from, to, strip = true) {
 // Where aircraft stand below: x, z, heading. The model leaves these places free (JETS and HELIS in hangar.py). The first are the ones that the doors show
 export const BAYS = {
   jet: [62.7, -12.7, 52.6, -2.8, 72.8, -22.6, 82.7, 42.4, 32.2, 92.8, 103, 7.4].map((z) => [-7.2, z, Math.PI / 2]),
-  heli: [[-8.5, 133.5, -Math.PI / 2], ...[38.5, 27, 95, 106.5, 118, -38].map((z) => [9.5, z, 0])],
+  heli: [[-8.5, 133.5, Math.PI / 2], ...[118, 106.5, 95, 38.5, 27, -38].map((z) => [9.5, z, 0])], // the first two are the ones a full air wing needs, and they leave the aisle between the two elevators at the side free
 };

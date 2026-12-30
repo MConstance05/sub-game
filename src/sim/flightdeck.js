@@ -6,8 +6,10 @@
 // `q.movers` as well, with its place in the ship's own directions, so that it stays on the ship whatever the ship does. In the air it is one of
 // `g.aircraft`, like everybody else's, with `home` for its ship and `wing` for its entry.
 import { JET, HELI, CARRIER, WORLD, clamp, wrapAngle, bearingTo } from './constants.js';
-import { DECK, HANGAR, STAND, STRIP, CATS, ELEVATORS, LANES, SPOTS, stripAt, wayOver } from './carrierplan.js';
-import { spotOf, freeSpot, lose } from './airwing.js';
+import { DECK, HANGAR, STAND, STRIP, CATS, ELEVATORS, RIDE, BAYS, LANES, stripAt, wayOver } from './carrierplan.js';
+import { newTugs, tugsStep, tugReady } from './decktugs.js';
+import { wheelway, along, tugAt, PACE } from './deckway.js';
+import { spotOf, freeSpot, lose, liftAt, spotsSeen, parkedSeen } from './airwing.js';
 import { hang, poseOf } from './hang.js';
 import { steer } from './jet.js';
 import { clearFor } from './carriercaptain.js';
@@ -15,7 +17,8 @@ import { inShip } from './shipwreck.js';
 import { canLaunch, canLand, canLift, canHover, rearmPace } from './carrierdamage.js';
 
 export const OPS = {
-  start: 6, taxi: 6, slow: 3.2, pull: 1.4, tow: 2.6, // seconds to start the engines; metres a second along the lanes, in tight bends and behind a tug
+  start: 6, taxi: 7, tow: 3.2, aisle: 2.2, // seconds to start the engines; metres a second along the lanes, behind a tug, and behind one in the hangar
+  jerk: 1.6, stand: 3, // metres a second squared that its push may change in a second, and the hardest it brakes for somebody
   hook: 4.5, shot: 92, // seconds from hooked on to fired; metres a second at the end of the catapult, beside what the ship makes
   gate: 1900, turnIn: 1500, land: 71, // metres astern where the way down begins, and where gear and hook come out; metres a second over the wires
   wide: 3.6, miss: 0.05, // metres off the middle at which it still lands; how often the hook of a sound jet misses the wires
@@ -31,54 +34,47 @@ export const newOps = () => ({ movers: [], final: null, next: null, steady: 0, l
 const LENGTH = Math.hypot(STRIP.to[0] - STRIP.from[0], STRIP.to[1] - STRIP.from[1]);
 
 // ---- ways over the deck ----------------------------------------------------------
-// A line of corners [x, z] made into a way with a place for every metre: [x, z, heading]. Corners are rounded; `back`: it is pushed tail first
-function way(list, back = false, end = null) {
-  const pts = [], put = (x, z) => { const l = pts.at(-1); if (!l || Math.hypot(x - l[0], z - l[1]) > 1e-3) pts.push([x, z]); }, line = (a, b) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2)); for (let i = 1; i <= n; i++) put(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n); };
-  let at = list[0]; put(...at);
-  for (let i = 1; i < list.length; i++) {
-    const c = list[i], n = list[i + 1]; if (!n) { line(at, c); break; }
-    const a = Math.hypot(c[0] - at[0], c[1] - at[1]), b = Math.hypot(n[0] - c[0], n[1] - c[1]), u = [(c[0] - at[0]) / a, (c[1] - at[1]) / a], v = [(n[0] - c[0]) / b, (n[1] - c[1]) / b], t = Math.min(9, a * 0.95, b * 0.5), p = [c[0] - u[0] * t, c[1] - u[1] * t], q = [c[0] + v[0] * t, c[1] + v[1] * t];
-    line(at, p); for (let k = 1; k <= 24; k++) { const s = k / 24, m = 1 - s; put(p[0] * m * m + 2 * c[0] * m * s + q[0] * s * s, p[1] * m * m + 2 * c[1] * m * s + q[1] * s * s); } at = q;
-  }
-  const S = [0]; for (let i = 1; i < pts.length; i++) S.push(S[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  const len = S.at(-1), out = []; let j = 0;
-  for (let k = 0, n = Math.ceil(len); k <= n; k++) { const s = (k / n) * len; while (j < S.length - 2 && S[j + 1] < s) j++; const t = (s - S[j]) / (S[j + 1] - S[j] || 1); out.push([pts[j][0] + (pts[j + 1][0] - pts[j][0]) * t, pts[j][1] + (pts[j + 1][1] - pts[j][1]) * t]); }
-  out.forEach((p, i) => { const a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i + 1)]; p[2] = wrapAngle(Math.atan2(b[0] - a[0], a[1] - b[1]) + (back ? Math.PI : 0)); });
-  if (end !== null) for (let i = Math.max(0, out.length - 7); i < out.length; i++) { const k = (i - out.length + 7) / 6; out[i][2] = wrapAngle(out[i][2] + wrapAngle(end - out[i][2]) * k); }
-  return { pts: out, len, back };
-}
-function along(w, s) { const k = clamp(s / w.len, 0, 1) * (w.pts.length - 1), i = Math.min(w.pts.length - 2, Math.floor(k)), t = k - i, a = w.pts[i], b = w.pts[i + 1]; return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, h: wrapAngle(a[2] + wrapAngle(b[2] - a[2]) * t) }; }
-const bend = (w, s) => Math.abs(wrapAngle(along(w, s + 3).h - along(w, s).h)) / 3;
-
 // Places beside the lanes: spots, and elevators, which work like one
 const LIFTLANE = { elev1: 'd', elev2: 'a', elev3: null };
-const placeOf = (name) => { const e = ELEVATORS.find((o) => o.name === name); return e ? { name, x: e.x, z: e.z, h: name === 'elev3' ? 0 : -Math.PI / 2, lane: LIFTLANE[name] } : { ...spotOf(name), lane: LANES.spots[name] }; };
+const placeOf = (name) => { const n = ELEVATORS.findIndex((o) => o.name === name); return n >= 0 ? { name, ...RIDE[n], lane: LIFTLANE[name] } : { ...spotOf(name), lane: LANES.spots[name] }; };
 const laneX = (z) => { const L = Object.values(LANES.at).filter(([x]) => x > 5 && x < 12).sort((a, b) => a[1] - b[1]); let i = 0; while (i < L.length - 2 && L[i + 1][1] < z) i++; const [a, b] = [L[i], L[i + 1]], t = clamp((z - a[1]) / (b[1] - a[1]), 0, 1); return a[0] + (b[0] - a[0]) * t; };
 // From one crossing to another, by name
 function names(from, to) { const pts = wayOver(from, to); return pts?.map((p) => Object.keys(LANES.at).find((k) => LANES.at[k] === p)); }
 const crosses = (list) => list.includes('aft') || list.includes('isle'); // these two lie in the strip
 // Its spot, the lane, and on to a catapult. `stop`: where it waits while the deflector in front of it is up. 3 and 4 are for when those at the bow are out of action
-const Q3 = [[-11, 57], [-18.4, 53]];
+const Q3 = [-14, 56], LINE = 16; // LINE: metres before a catapult from which it rolls straight along it
+// Leaves out corners that are of no use: so close to the one before or after that there is no room to steer, or hardly beside the straight line between them
+const plain = (list) => { const l = list.slice(); for (let i = 1; i < l.length - 1; ) { const [a, b, c] = l.slice(i - 1, i + 2), d = Math.hypot(c[0] - a[0], c[1] - a[1]), off = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / d; if (off < 1.1 || (i > 1 && Math.hypot(b[0] - a[0], b[1] - a[1]) < 14) || (i < l.length - 2 && Math.hypot(c[0] - b[0], c[1] - b[1]) < 14 && i > 1)) l.splice(i, 1); else i++; } return l; };
 function toCat(spot, n) {
-  const p = placeOf(spot), c = CATS[n], own = LANES.at[p.lane], q = n === 0 ? 'q1' : n === 1 ? 'q2' : 'a', list = names(p.lane, q), mid = list.map((k) => LANES.at[k]).filter(([, z], i) => (n < 2 ? z < p.z - 6 : Math.abs(z - p.z) > 6 || i > 0));
-  const w = way([[p.x, p.z], [laneX(p.z), p.z], ...mid, ...(n < 2 ? [] : Q3), c.from], false, c.hdg); w.nodes = list; w.own = own; w.stop = n < 2 ? w.len - 33 : w.len - 40; return w;
+  const p = placeOf(spot), c = CATS[n], own = LANES.at[p.lane], q = n === 0 ? 'q1' : n === 1 ? 'q2' : 'a', list = names(p.lane, q), mid = list.map((k) => LANES.at[k]).filter(([, z], i) => (n < 2 ? z < p.z - 10 : Math.abs(z - p.z) > 10 && i > 0)); if (n < 2) mid.pop();
+  const line = [c.from[0] - Math.sin(c.hdg) * LINE, c.from[1] + Math.cos(c.hdg) * LINE], w = wheelway(plain([[p.x, p.z], [n === 0 && p.z < -10 ? 11 : laneX(p.z), p.z], ...mid, ...(n < 2 ? [] : [Q3]), line, c.from])); w.nodes = list; w.own = own; w.stop = n < 2 ? w.len - 33 : w.len - 40; return w;
 }
-// To a place beside the lanes: a little past it, and then pushed back into it. `from`: where it is, and the first corners of its way
-function into(from, name, list) {
-  const p = placeOf(name), x = laneX(p.z), aft = p.z > from.at(-1)[1] + 8, past = [laneX(p.z + (aft ? 10 : -10)), p.z + (aft ? 10 : -10)], mid = list.map((k) => LANES.at[k]).filter(([, z]) => (aft ? z > from.at(-1)[1] + 9 && z < p.z - 4 : z < from.at(-1)[1] - 9 && z > p.z + 4));
-  const a = way([...from, ...mid, [x + 0.01, p.z + (aft ? -7 : 7)], past]), b = way([past, [x, p.z], [p.x, p.z]], true, p.h); a.nodes = b.nodes = list; return [a, b];
+// To a place beside the lanes: past it, and then pushed back into it by a tug. `from`: the first corners of its way, the last of them in the lane
+const PAST = 14;
+function into(from, name, list, tug = null) {
+  const p = placeOf(name), z0 = from.at(-1)[1], aft = p.z > z0 + 0.1, s = aft ? 1 : -1, zp = Math.min(151, p.z + s * PAST), past = [laneX(zp), zp], mid = list.map((k) => LANES.at[k]).filter(([, z]) => (z - z0) * s > 12 && (p.z - z) * s > 8), way = plain([...from, ...mid, past]);
+  const [cx, cz] = way.at(-2), t = (p.z - cz) / (past[1] - cz), a = wheelway(way, { tug }), b = wheelway([past, [cx + (past[0] - cx) * t, p.z], [p.x, p.z]], { back: true, tug: 0 }); a.nodes = b.nodes = [...list, ...Object.keys(LANES.at).filter((n) => !list.includes(n) && n !== 'off' && Math.abs(LANES.at[n][1] - past[1]) < 13 && Math.abs(LANES.at[n][0] - past[0]) < 8)]; return [a, b]; // also the crossing that it only touches while it backs up
 }
 const OFF = LANES.at.off, START = stripAt(STRIP.stop);
-export function fromStrip(name) { const p = placeOf(name), z = p.z > 25 ? 12 : 2, list = names('off', p.lane); return into([START, stripAt(STRIP.stop + 9), [laneX(z) - 6, z]], name, list.slice(1)); }
-function between(a, b) { const p = placeOf(a), q = placeOf(b), list = names(p.lane, q.lane); return into([[p.x, p.z], [laneX(p.z), p.z]], b, list); }
-// A helicopter with its rotor folded, from the elevator at the stern to its spot on the port side: nose first between its neighbours, and there the tug turns it on the spot
-function heliWay(name) { const p = placeOf(name), e = placeOf('elev3'); return [way([[e.x, e.z], [-18.6, 138], [-18.6, p.z], [p.x, p.z]])]; }
-export const ways = { toCat, fromStrip, between, heliWay, along };
+export function fromStrip(name) { const p = placeOf(name), z = p.z > 10 ? 1 : 6, list = names('off', p.lane); return into([START, [stripAt(STRIP.stop + 15 - z)[0], z], [laneX(z), z]], name, list.slice(1)); }
+function between(a, b) { const p = placeOf(a), q = placeOf(b), list = names(p.lane, q.lane); return into([[p.x, p.z], [laneX(p.z), p.z]], b, list, 0); }
+// A helicopter with its rotor folded, from the elevator at the stern to its spot on the port side: along the open side, and forwards into the gap between its neighbours
+function heliWay(name) { const p = placeOf(name), e = RIDE[2], x = -17.5; return wheelway([[e.x, e.z], [-6.5, e.z], [-6.5, e.z - 18], ...(p.z < 95 ? [[x, 118]] : []), [x, p.z + (p.z < 95 ? 23 : 12)], [p.x, p.z + 4], [p.x, p.z]], { kind: 'heli', tug: 0, room: 17 }); }
+// Between a bay in the hangar and an elevator: out along the open lane and past it, and then pushed in tail first, just as on deck
+const AISLE = 9.5, BY = 13, rides = (n, kind) => (n === 1 && kind === 'heli' ? spotOf('h4') : RIDE[n]);
+function below(kind, bay, n, down) {
+  const [bx, bz, bh] = BAYS[kind][bay], e = rides(n, kind), a = down ? [e.x, e.z] : [bx, bz], b = down ? [bx, bz] : [e.x, e.z], o = { kind, tug: 0, room: 10 }; let x = n === 2 ? 4 : AISLE, s = kind === 'heli' || b[1] < a[1] - 0.1 || Math.abs(b[1] - a[1]) < 0.1 ? -1 : 1;
+  if (kind === 'heli' && bh === 0) { x = bx; if (n === 2 || bz < e.z) return [wheelway([a, [x, e.z], b], { ...o, back: true })]; } // that one looks along the aisle already
+  const z = b[1] + s * BY; return [wheelway(plain([a, [x, a[1]], [x, z]]), o), wheelway([[x, z], [x, b[1]], b], { ...o, back: true })];
+}
+// Up on the elevator that a spot lies on: only a few metres forwards
+const forward = (n, name) => { const p = spotOf(name), e = RIDE[n]; return p.kind === 'heli' ? null : wheelway([[e.x, e.z], [p.x, p.z]], { kind: p.kind, tug: 0 }); };
+export const ways = { toCat, fromStrip, between, heliWay, forward, below, along };
 
 // ---- who may go where ----------------------------------------------------------------
 // The lanes are held one direction at a time. Whoever sets off holds every crossing on the way until it is past it, so that no two meet nose to nose
 const claimed = (q, nodes, dir, me) => q.movers.some((m) => m !== me && m.nodes?.length && m.dir !== dir && m.nodes.some((n) => nodes.includes(n)));
-const letGo = (m) => { if (!m.way?.nodes || !m.nodes?.length) return; const here = m.way.pts[Math.min(m.way.pts.length - 1, Math.floor((m.s / m.way.len) * (m.way.pts.length - 1)))]; m.nodes = m.nodes.filter((n) => { const [x, z] = LANES.at[n]; if (Math.hypot(x - here[0], z - here[1]) < 17) { (m.met ??= new Set()).add(n); return true; } return !m.met?.has(n); }); };
+const letGo = (m) => { if (!m.way?.nodes || !m.nodes?.length) return; const here = m.way.pts[Math.min(m.way.pts.length - 1, Math.floor((m.s / m.way.len) * (m.way.pts.length - 1)))]; m.nodes = m.nodes.filter((n) => { const [x, z] = LANES.at[n], back = m.then?.pts.at(-1); if (back && Math.hypot(x - back[0], z - back[1]) < 34) return true; /* it is pushed back through there */ if (Math.hypot(x - here[0], z - here[1]) < (m.tug ? 24 : 17)) { (m.met ??= new Set()).add(n); return true; } return !m.met?.has(n); }); };
 // Is the strip empty? Also while somebody crosses it on the way to a spot behind the island, or off the catapults that lie across it
 const inStrip = (m) => { const [dx, dz] = [m.x - STRIP.from[0], m.z - STRIP.from[1]], side = dx * Math.cos(STRIP.hdg) + dz * Math.sin(STRIP.hdg), s = dx * Math.sin(STRIP.hdg) - dz * Math.cos(STRIP.hdg); return m.y > DECK - 2 && Math.abs(side) < STRIP.wide / 2 + 6.5 && s > -10 && s < LENGTH; };
 export const stripFree = (q, but = null) => !q.movers.some((m) => m !== but && !m.dead && (m.onStrip || (m.act !== 'start' && inStrip(m) && !(m.kind === 'heli' && m.x < -27))));
@@ -96,10 +92,11 @@ const wanted = (w) => !!w.job && w.job.kind !== 'home';
 
 // ---- every step ------------------------------------------------------------------------
 export function runDeck(g, q, dt) {
-  if (q.lost) return; const comes = (c) => (c && !c.dead && ['home', 'final'].includes(c.state) ? c : null); q.final = comes(q.final); q.next = comes(q.next); if (!q.final) { q.final = q.next; q.next = null; }
+  if (q.lost) return; q.tugs ??= newTugs(); const comes = (c) => (c && !c.dead && ['home', 'final'].includes(c.state) ? c : null); q.final = comes(q.final); q.next = comes(q.next); if (!q.final) { q.final = q.next; q.next = null; }
   if ((q.recIn -= dt) <= 0) { q.recIn = 1; recovers(g, q); }
   const pace = rearmPace(q); for (const w of q.wing) { if (w.at === 'lost') continue; readiness(q, w, dt, pace); if (w.at === 'deck' && !w.craft) leaves(g, q, w); else if (w.at === 'hangar' && !w.craft) comesUp(g, q, w); }
   for (const m of q.movers) if (!m.dead) moves(g, q, m, dt); q.movers = q.movers.filter((m) => !m.dead);
+  tugsStep(q.tugs, q.movers.map((m) => ({ i: m.id, ak: m.kind === 'jet' ? 2 : 1, tg: m.tug, tw: m.wants, fw: m.folded, v: m.v, ct: m.act === 'hook' || m.act === 'shot', th: m.th, on: m, nw: m.b, ta: m.ta, next: ahead(m), to: (m.then ?? (m.act === 'push' ? m.way : null))?.pts.at(-1) })), { sp: spotsSeen(q), pk: parkedSeen(q) }, dt);
   CATS.forEach((c, n) => { q.jbd[n] = q.movers.some((m) => m.cat === n && (m.act === 'hook' || m.act === 'shot')) ? 1 : 0; });
   for (let n = 0; n < 3; n++) { const m = q.movers.find((o) => o.lift === n && ['down', 'below', 'rise'].includes(o.act)); if (m || !canLift(q, n)) continue; const want = q.movers.some((o) => o.lift === n && o.act === 'wait') ? 1 : 0; q.el[n] += clamp(want - q.el[n], -dt / O.lift, dt / O.lift); } // back up when nobody needs it below
   const jets = [0, 1, 2].some((n) => canLaunch(q, n)), helis = canHover(q); q.noLaunch = !jets && !helis ? true : !jets ? 'jet' : !helis ? 'heli' : false;
@@ -110,7 +107,7 @@ function readiness(q, w, dt, pace) {
   if (w.hp < 100) w.hp = Math.min(100, w.hp + ((dt * 100) / (q.rearm * O.mend)) * pace * in_); w.ready = w.arm >= 1 && w.hp >= 90 ? 1 : Math.min(0.99, w.arm, w.hp / 90);
 }
 const mover = (g, q, w, at, more) => { const m = { id: g.nextId++, w, kind: w.kind, x: at.x, y: DECK + STAND[w.kind], z: at.z, h: at.h, p: 0, v: 0, s: 0, t: 0, order: q.turnNo++, act: 'start', ...more }; w.craft = m; q.movers.push(m); return m; };
-const place = (m, w, s) => { const p = along(w, s); m.x = p.x; m.z = p.z; m.h = p.h; };
+const place = (m, w, s) => { const p = along(w, s); m.x = p.x; m.z = p.z; m.h = p.h; m.b = p.b; m.ta = p.g; };
 
 function leaves(g, q, w) {
   if (q.blocked.includes(w.spot)) return; const at = spotOf(w.spot);
@@ -126,43 +123,58 @@ const freeLift = (q, list) => list.find((n) => canLift(q, n) && !q.movers.some((
 const liftBusy = (q, spot, me) => q.movers.some((m) => m !== me && !m.dead && LIFTSPOT[m.lift] === spot && m.w.spot !== spot);
 // Those behind a tug may come from either end, so nobody else is let into their part of the lane
 function goesBelow(g, q, w, n) {
-  const [a, b] = between(w.spot, ELEVATORS[n].name); const crossing = crosses(a.nodes); if (claimed(q, a.nodes, `tow${w.n}`) || near(q) || (crossing && (q.final || !stripFree(q)))) return; mover(g, q, w, spotOf(w.spot), { crossing, act: 'tow', lift: n, way: a, then: b, nodes: [...a.nodes], dir: `tow${w.n}`, tug: 1, goes: 'below' });
+  const [a, b] = between(w.spot, ELEVATORS[n].name); const crossing = crosses(a.nodes); if (claimed(q, a.nodes, `tow${w.n}`) || near(q) || (crossing && (q.final || !stripFree(q)))) return; mover(g, q, w, spotOf(w.spot), { crossing, lift: n, way: a, then: b, nodes: [...a.nodes], dir: `tow${w.n}`, act: 'hitch', folded: 1, goes: 'below' });
 }
 function comesUp(g, q, w) {
   if (!(w.ready >= 1)) return; if (!w.spot) { const s = freeSpot(q, w.kind); if (!s || q.movers.some((m) => m.act === 'wait')) return; w.spot = s.name; }
   const port = w.kind === 'heli' && w.spot !== 'h4', onto = w.spot === 'h4' ? 1 : w.spot === 'j5' ? 0 : null, n = freeLift(q, port ? [2] : onto !== null ? [onto] : [1, 0]); if (n === null) { if (!w.craft && w.hold === undefined) w.hold = g.time; if (g.time - w.hold > 60) { w.spot = null; w.hold = undefined; } return; }
-  w.hold = undefined; const e = placeOf(ELEVATORS[n].name), m = mover(g, q, w, { x: e.x + (n === 2 ? 14 : -14), z: e.z, h: e.h }, { act: 'wait', lift: n, tug: 1, straight: onto !== null }); m.y = HANGAR + STAND[w.kind];
+  if (q.movers.some((m) => m.act === 'wait' || m.act === 'below' || (m.act === 'down' && m.goes === 'below'))) return; // one at a time in the aisle of the hangar
+  w.hold = undefined; const bay = w.bay ?? 0, [x, z, h] = BAYS[w.kind][bay], [out, in_] = below(w.kind, bay, n, false), m = mover(g, q, w, { x, z, h }, { act: 'wait', lift: n, folded: 1, bay, way: out, then: in_ ?? null, straight: onto !== null }); m.y = HANGAR + STAND[w.kind];
 }
+// Which place in the hangar one that comes down gets
+const bayFor = (q, m) => { let n = 0; while (q.wing.some((o) => o !== m.w && o.kind === m.kind && (o.bay === n || o.craft?.bay === n)) && n < BAYS[m.kind].length - 1) n++; return n; };
 
 // The room an aircraft takes up on deck: its body and its wings, as boxes [ahead, half across, half along], and whether two of them meet
 const BODY = { jet: [[0, 1.8, 8.8], [3.2, 7, 2.2], [7.2, 4.4, 1.6]], heli: [[2.5, 1.6, 9]] };
-const room = (m, p, more) => BODY[m.kind].map(([b, w, l]) => ({ x: p.x - b * Math.sin(p.h), z: p.z + b * Math.cos(p.h), h: p.h, w: w + more * 0.6, l: l + more * 1.6 }));
+const car = (t) => ({ x: t.x, z: t.z, h: t.h, w: 1.2, l: 2.3 }); // a tug
+const room = (m, p, more) => { const l = BODY[m.kind].map(([b, w, l]) => ({ x: p.x - b * Math.sin(p.h), z: p.z + b * Math.cos(p.h), h: p.h, w: w + more * 0.6, l: l + more * 1.6 })); if (m.tug) l.push(car(tugAt(p, m.kind))); return l; };
 const apart = (a, b, h) => { const ux = Math.cos(h), uz = Math.sin(h), r = (k) => k.w * Math.abs(Math.cos(k.h - h)) + k.l * Math.abs(Math.sin(k.h - h)); return Math.abs((a.x - b.x) * ux + (a.z - b.z) * uz) > r(a) + r(b); };
 const meet = (p, q) => p.some((a) => q.some((b) => ![a.h, a.h + Math.PI / 2, b.h, b.h + Math.PI / 2].some((h) => apart(a, b, h))));
 
 // ---- one that moves on deck -----------------------------------------------------------
-// How fast it may go: as the bends allow, and never closer to another one than it should be. Of two that see each other, the one that set off first goes first
-const sees = (m, o, look) => { if (!m.way) return false; const them = room(o, o, 0); for (let d = 1.5; d < look; d += 2.5) { if (m.s + d > m.way.len + 1) return false; if (meet(room(m, along(m.way, m.s + d), 1), them)) return true; } return false; };
+// How fast it may go: as the bends allow, and never closer to another one than it should be. Of two that see each other, the one that set off first goes first.
+// How far it can go before it would touch `o`, up to `look` metres
+const ahead = (m) => (m.act === 'hook' || m.act === 'shot' ? [15, 30, 45, 60, 80, 100].map((k) => ({ x: CATS[m.cat].from[0] + Math.sin(CATS[m.cat].hdg) * k, z: CATS[m.cat].from[1] - Math.cos(CATS[m.cat].hdg) * k, h: CATS[m.cat].hdg })) : m.v > 0.15 && m.way && m.kind === 'jet' && ['in', 'taxi', 'push', 'tow'].includes(m.act) ? [8, 16, 24].filter((k) => m.s + k < m.way.len + 6).map((k) => along(m.way, m.s + k)) : []);
+const sweep = (o) => { const w = o.then ?? (o.act === 'push' ? o.way : null); if (!w) return []; if (!w.sweep) { w.sweep = []; for (let s = 0; s < w.len; s += 4) w.sweep.push([s, room({ kind: o.kind, tug: 1 }, along(w, s), 0)]); } return w.sweep.filter(([s]) => o.then || s > o.s - 4).flatMap(([, l]) => l); };
+const sees = (m, o, look) => { if (!m.way) return look; const them = o.home ? [car(o)] : room(o, { ...o, g: o.ta }, 0); if (!o.home && o.way && first(o, m)) them.push(...sweep(o)); /* also the room that one needs while a tug pushes it */ for (let d = 1.5; d < look; d += 2.5) { if (m.s + d > m.way.len + 1) return look; if (meet(room(m, along(m.way, m.s + d), 1), them)) return d; } return look; };
 // Before it pulls out: does anybody who comes along the lane need the room soon?
 const pullsOut = (q, m) => !q.movers.some((o) => { if (o === m || o.dead || !o.way || ['start', 'hook', 'shot'].includes(o.act)) return false; const mine = [4, 8, 12, 16, 20, 24].map((d) => room(m, along(m.way, d), 1)); for (let d = 0; d < 46 && o.s + d <= o.way.len; d += 4) { const r = room(o, along(o.way, o.s + d), 0.5); if (mine.some((p) => meet(p, r))) return true; } return false; });
+const heavy = (m) => (m.act === 'push' || m.act === 'tug' ? 0 : 1), first = (m, o) => (heavy(m) - heavy(o) || m.order - o.order) < 0; // one that is being pushed can't get out of the way
 function hurry(q, m, most, stopAt) {
-  const look = 4 + m.v * 0.6 + (m.v * m.v) / 6; let v = Math.min(most, bend(m.way, m.s) + bend(m.way, m.s + 4) > 0.12 ? Math.min(most, O.slow) : most);
-  if (q.movers.some((o) => o !== m && !o.dead && o.act !== 'shot' && o.act !== 'start' && Math.abs(o.y - m.y) < 6 && far(o, m) < 48 && sees(m, o, look) && !(m.order < o.order && o.way && sees(o, m, look)))) v = 0;
-  return Math.min(v, Math.sqrt(2 * O.pull * Math.max(0, stopAt - m.s)));
+  const look = 6 + m.v * 0.8 + (m.v * m.v) / (2 * PACE.brake); let free = look; for (const o of q.movers) if (o !== m && !o.dead && o.act !== 'shot' && o.act !== 'start' && Math.abs(o.y - m.y) < 6 && far(o, m) < 30 + look) { const d = sees(m, o, look); if (d < free && !(first(m, o) && o.way && sees(o, m, look) < look)) free = d; }
+  if (m.y > DECK - 1 && !(m.pushy > 0)) for (const t of q.tugs) if (!t.low && !t.on && !t.parked && !(t.x > 14.5 && t.x < 18 && !(m.then && far(t, { x: m.then.pts.at(-1)[0], z: m.then.pts.at(-1)[1] }) < 15) && Math.abs(t.v) < 0.05) && t.busy !== m.id && far(t, m) < 14 + look) free = Math.min(free, sees(m, t, look)); // a tug that has not got out of the way yet. After a while its driver has to look out
+  const by = (d) => Math.sqrt(2 * PACE.brake * 0.8 * Math.max(0, d)), left = stopAt - m.s - m.v * 0.3; return Math.min(most, along(m.way, m.s + m.v * 0.4).v, free < look ? by(free - 3) : most, stopAt - m.s > 0.002 ? Math.min(Math.max(0, left) * 0.7 + 0.04, by(left) + 0.05) : 0);
 }
-function rolls(q, m, dt, most, stopAt) { const want = hurry(q, m, most, stopAt); m.v += clamp(want - m.v, -O.pull * 2.4 * dt, O.pull * dt); m.s = Math.min(stopAt, m.s + m.v * dt); if (stopAt - m.s < 0.08 && m.v < 0.6) { m.s = stopAt; m.v = 0; } place(m, m.way, m.s); letGo(m); }
-const goes = (m, act) => { m.act = act; m.t = 0; };
+// It weighs twenty tons: its push and its brakes come on bit by bit, and its nose dips a little when it brakes
+function rolls(q, m, dt, most, stopAt) {
+  const want = hurry(q, m, most, stopAt), hard = want < m.v - 1.2 ? O.stand : PACE.brake * 1.5, push = clamp((want - m.v) * 2.2, -hard, PACE.gain); m.a = (m.a ?? 0) + clamp(push - (m.a ?? 0), -O.jerk * (hard > 2 ? 4 : 1.6) * dt, O.jerk * dt);
+  m.held = want < 0.1 && m.v < 0.1 ? (m.held ?? 0) + dt : 0; if (m.held > 25) m.pushy = 6; else m.pushy = (m.pushy ?? 0) - dt; m.v = Math.max(0, m.v + m.a * dt); if (m.v === 0 && m.a < 0) m.a = 0; m.s = m.s > stopAt ? m.s + m.v * dt : Math.min(stopAt, m.s + m.v * dt); if (Math.abs(stopAt - m.s) < 0.002) { m.s = stopAt; m.v = m.a = 0; } m.dip = (m.dip ?? 0) + ((m.kind === 'jet' ? 0.007 : 0.004) * m.a * (m.way.back ? -1 : 1) - (m.dip ?? 0)) * Math.min(1, dt * 3); m.p = m.dip; place(m, m.way, m.s); letGo(m);
+}
+const tugAtNose = (q, m) => tugReady(q.tugs, m.id) || m.t > 45; // nobody waits for ever
+const rest = (m, dt) => { m.dip = (m.dip ?? 0) * (1 - Math.min(1, dt * 2)); m.p = m.dip; };
+const goes = (m, act) => { m.act = act; m.t = 0; }, turns = (m) => { m.way = m.then; m.then = null; m.s = m.v = m.a = 0; }; // on to the second part of its way
+const awaits = (m, w = m.way, s = 0) => { const p = along(w, s); m.wants = [p.x, p.z, p.h, p.b, p.g]; }; // where a tug has to come: where the aircraft will be, and how the bar and the tug stand to it then (and 1 for in the hangar)
 function moves(g, q, m, dt) { m.t += dt; ACTS[m.act](g, q, m, dt); }
 const settled = (q, m) => { m.dead = true; m.w.craft = null; m.w.at = 'deck'; };
 
 const ACTS = {
   // ---- a jet on its way out
   start(g, q, m, dt) { // called off: the engines stop again
-    if (!wanted(m.w)) { settled(q, m); return; } m.th = up1(m.t / O.start) * 0.35; if (m.t > O.start && !near(q) && pullsOut(q, m) && !(m.crossing && (q.final || !stripFree(q, m))) && !q.movers.some((o) => o.act === 'trap' || o.act === 'free') && !claimed(q, m.way.nodes, 'out', m)) { m.nodes = [...m.way.nodes]; goes(m, 'taxi'); }
+    if (!wanted(m.w)) { settled(q, m); return; } m.th = up1(m.t / O.start) * 0.35; if (m.t > O.start && !near(q) && (m.t > 60 || !q.tugs.some((t) => !t.low && !t.parked && far(t, m) < 15)) && pullsOut(q, m) && !(m.crossing && (q.final || !stripFree(q, m))) && !q.movers.some((o) => o.act === 'trap' || o.act === 'free' || (m.t < 80 && ['tug', 'push', 'tow'].includes(o.act) && o.y > DECK - 1 && o.x > -10 && o.z < m.z + 16)) && !claimed(q, m.way.nodes, 'out', m)) { m.nodes = [...m.way.nodes]; goes(m, 'taxi'); }
   },
   taxi(g, q, m, dt) {
     m.th = 0.3 + 0.12 * up1(m.v / O.taxi); const taken = q.movers.some((o) => o !== m && o.cat === m.cat && ['hook', 'shot'].includes(o.act)) || q.movers.some((o) => o !== m && !o.dead && o.cat === m.cat && o.order < m.order && o.act === 'taxi' && o.s > o.way.stop - 1);
-    const open = !taken && canLaunch(q, m.cat) && !(CATS[m.cat].strip && (q.final || !stripFree(q, m))), wait = m.way.stop; rolls(q, m, dt, O.taxi, m.s > wait + 0.5 || open ? m.way.len : wait);
+    const open = !taken && canLaunch(q, m.cat) && !(CATS[m.cat].strip && (q.final || !stripFree(q, m))), wait = m.way.stop; rolls(q, m, dt, O.taxi, open || m.s + (m.v * m.v) / (2 * PACE.brake) > wait + 0.5 ? m.way.len : wait);
     if (m.s >= m.way.len) { goes(m, 'hook'); m.nodes = []; } else if (!open && m.s >= wait && !canLaunch(q, m.cat) && !(m.stuck > g.time)) { m.stuck = g.time + 5; reroute(q, m); }
   },
   hook(g, q, m) { // the deflector comes up behind it, the engines run up, and the catapult pulls it tight
@@ -176,41 +188,45 @@ const ACTS = {
   // ---- and on its way in
   trap(g, q, m, dt) { // the hook has a wire
     const left = STRIP.stop - m.s, a = left > 0.05 ? (m.v * m.v) / (2 * left) : 99; m.v = Math.max(0, m.v - a * dt); m.s = Math.min(STRIP.stop, m.s + Math.max(m.v, 0.4) * dt); const [x, z] = stripAt(m.s), k = clamp((m.s - m.from) / 60, 0, 1); m.x = x + m.off * Math.cos(STRIP.hdg) * (1 - k); m.z = z + m.off * Math.sin(STRIP.hdg) * (1 - k); m.h = wrapAngle(STRIP.hdg + wrapAngle(m.h - STRIP.hdg) * (1 - Math.min(1, dt * 3)));
-    m.p = 0.09 * Math.max(0, 1 - m.t / 0.35) - 0.03 * up1((m.t - 0.2) / 0.3) * up1(m.v / 25); m.y = DECK + STAND.jet; if (m.s >= m.wireAt && !m.wire) { m.wire = m.wireNo; } m.th = m.s >= m.wireAt && m.v < 40 ? Math.max(0.3, (m.th ?? 1) - dt * 0.9) : 1; if (m.s >= STRIP.stop - 0.05) { m.v = 0; goes(m, 'free'); }
+    m.p = 0.09 * Math.max(0, 1 - m.t / 0.35) - 0.03 * up1((m.t - 0.2) / 0.3) * up1(m.v / 25); m.y = DECK + STAND.jet; if (m.s >= m.wireAt && !m.wire) { m.wire = m.wireNo; } m.th = m.s >= m.wireAt && m.v < 40 ? Math.max(0.3, (m.th ?? 1) - dt * 0.9) : 1; if (m.s >= STRIP.stop - 0.001) { m.v = 0; goes(m, 'free'); }
   },
   free(g, q, m) { // the wire lets go, the hook comes up, and the crew waits for a way through
     m.th = 0.3; m.p = 0; if (m.t > 1.2) m.wire = 0; m.hook = m.t > 1.2 ? 0 : 1; if (m.t < 2.4) return;
     const w = m.w; if (!w.spot || q.blocked.includes(w.spot)) { const s = freeSpot(q, 'jet'); w.spot = s?.name ?? null; } if (w.spot && liftBusy(q, w.spot, m)) return;
     let route, lift; if (w.spot) route = fromStrip(w.spot); else { lift = freeLift(q, [1, 0]); if (lift === null) return; route = fromStrip(ELEVATORS[lift].name); } // nowhere to stand: straight down to the hangar
-    if (claimed(q, route[0].nodes, 'in', m)) return; if (lift !== undefined) { m.lift = lift; m.goes = 'below'; } m.way = route[0]; m.then = route[1]; m.nodes = [...route[0].nodes]; m.dir = 'in'; m.met = null; m.s = 0; m.crossing = crosses(m.nodes); goes(m, 'in');
+    if (claimed(q, route[0].nodes, 'in', m)) return; if (lift !== undefined) { m.lift = lift; m.goes = 'below'; } m.way = route[0]; m.then = route[1]; m.nodes = [...route[0].nodes]; m.dir = 'in'; m.met = null; m.s = 0; m.crossing = crosses(m.nodes); m.a = 0; awaits(m, m.then); goes(m, 'in');
   },
-  in(g, q, m, dt) { m.th = 0.3; if (m.onStrip && !inStrip(m)) m.onStrip = false; rolls(q, m, dt, O.taxi, m.way.len); if (m.s >= m.way.len) { goes(m, 'tug'); m.tug = 1; } },
-  tug(g, q, m) { m.th = 0.3 * Math.max(0, 1 - m.t / 2); if (m.t < 4) return; m.th = 0; m.way = m.then; m.then = null; m.s = 0; m.v = 0; goes(m, 'push'); },
+  in(g, q, m, dt) { m.th = 0.3; if (m.onStrip && !inStrip(m)) m.onStrip = false; rolls(q, m, dt, O.taxi, m.way.len); if (m.s >= m.way.len) goes(m, 'tug'); },
+  tug(g, q, m, dt) { rest(m, dt); m.th = 0.3 * Math.max(0, 1 - m.t / 2); if (!m.tug) { if (m.t < 3 || !tugAtNose(q, m)) return; m.wants = null; m.tug = 1; m.t = 3; } if (m.t < 4.5) return; m.th = 0; turns(m); goes(m, 'push'); },
   push(g, q, m, dt) {
-    m.th = 0; rolls(q, m, dt, O.tow, m.way.len); if (m.s < m.way.len) return; m.nodes = [];
-    if (m.goes === 'below') { if (m.t > 0 && q.el[m.lift] < 0.02) goes(m, 'down'); return; } settled(q, m);
+    m.th = 0; if (m.s < m.way.len) { rolls(q, m, dt, O.tow, m.way.len); m.t = 0; return; } rest(m, dt); if (m.t < 1.2) return; m.nodes = [];
+    if (m.goes === 'below') { m.tug = 0; if (m.t > 3 && q.el[m.lift] < 0.02) { m.bay = bayFor(q, m); { const e = rides(m.lift, m.kind); m.wants = [e.x, e.z, e.h, 0, 0, 1]; } goes(m, 'down'); } return; } settled(q, m);
   },
-  tow(g, q, m, dt) { if (m.s < m.way.len) { rolls(q, m, dt, O.tow * 1.3, m.way.len); return; } if (!m.then) { const left = wrapAngle(spotOf(m.w.spot).h - m.h); m.h = wrapAngle(m.h + clamp(left, -0.3 * dt, 0.3 * dt)); if (Math.abs(left) < 0.005) { settled(q, m); m.nodes = []; } return; } m.way = m.then; m.then = null; m.s = m.v = 0; goes(m, 'push'); },
+  hitch(g, q, m) { if (!m.wants) awaits(m); if (!m.tug) { if (!tugAtNose(q, m)) return; m.wants = null; m.tug = 1; m.t = 0; } if (m.t < 1.5) return; goes(m, 'tow'); }, // until a tug has come to its nose
+  tow(g, q, m, dt) { if (m.goes !== 'below' && m.s > 16) m.lift = null; if (m.s < m.way.len) { rolls(q, m, dt, O.tow * 1.3, m.way.len); m.t = 0; return; } rest(m, dt); if (m.t < 1) return; if (!m.then) { settled(q, m); m.nodes = []; return; } turns(m); goes(m, 'push'); },
   // ---- on an elevator
-  down(g, q, m, dt) { if (!canLift(q, m.lift)) return; q.el[m.lift] = up1(q.el[m.lift] + dt / O.lift); m.y = DECK + (HANGAR - DECK) * q.el[m.lift] + STAND[m.kind]; if (q.el[m.lift] >= 1) goes(m, 'below'); },
-  below(g, q, m, dt) { m.x += (m.lift === 2 ? 2.2 : -2.2) * dt; // towards the middle of the ship
-    if (m.t < 6.4) return; m.dead = true; m.w.craft = null; m.w.at = 'hangar'; },
-  wait(g, q, m, dt) { // in the hangar, until the platform is down, and on to it
-    if (q.el[m.lift] < 1) return; const e = placeOf(ELEVATORS[m.lift].name), d = Math.hypot(e.x - m.x, e.z - m.z), k = Math.min(1, (2.2 * dt) / Math.max(d, 1e-6)); m.x += (e.x - m.x) * k; m.z += (e.z - m.z) * k; if (d < 0.05) goes(m, 'rise');
+  down(g, q, m, dt) { if (!canLift(q, m.lift)) return; q.el[m.lift] = up1(q.el[m.lift] + dt / O.lift); m.y = DECK + (HANGAR - DECK) * liftAt(q.el[m.lift]) + STAND[m.kind]; if (q.el[m.lift] < 1) { m.t = 0; return; } if (!tugAtNose(q, m)) return; m.wants = null; m.tug = 1; [m.way, m.then] = below(m.kind, m.bay, m.lift, true); m.s = m.v = m.a = 0; goes(m, 'below'); },
+  below(g, q, m, dt) { // to its place in the hangar
+    if (m.s < m.way.len) { rolls(q, m, dt, O.aisle, m.way.len); m.t = 0; return; } rest(m, dt); if (m.t < 1) return; if (m.then) { turns(m); m.t = 0; return; } m.dead = true; m.w.craft = null; m.w.at = 'hangar'; m.w.bay = m.bay;
+  },
+  wait(g, q, m, dt) { // from its place in the hangar to the elevator, and on to it when the platform is down
+    if (!m.tug && m.s === 0 && m.wants !== null) { m.wants ??= [m.x, m.z, m.h, 0, 0, 1]; if (!tugAtNose(q, m)) return; m.wants = null; m.tug = 1; m.t = 0; }
+        const last = !m.then, edge = last && q.el[m.lift] < 1 ? Math.max(0, m.way.len - 14) : m.way.len; if (m.s < m.way.len) { rolls(q, m, dt, O.aisle, edge); m.t = 0; return; } rest(m, dt); if (m.t < 1) return; if (!last) { turns(m); m.t = 0; return; }
+    m.tug = 0; if (m.t < 3) return; m.bay = null; const p = m.straight ? forward(m.lift, m.w.spot) : m.kind === 'heli' ? heliWay(m.w.spot) : between(ELEVATORS[m.lift].name, m.w.spot)[0]; if (p) awaits(m, p); goes(m, 'rise');
   },
   rise(g, q, m, dt) {
-    if (canLift(q, m.lift)) q.el[m.lift] = up1(q.el[m.lift] - dt / O.lift); m.y = DECK + (HANGAR - DECK) * q.el[m.lift] + STAND[m.kind]; if (q.el[m.lift] > 0) return; m.w.at = 'deck'; if (m.straight) { settled(q, m); return; }
-    if (m.lift === 2) { if (near(q) || !stripFree(q, m)) return; m.way = heliWay(m.w.spot)[0]; m.dir = 'in'; m.nodes = []; } else { const [a, b] = between(ELEVATORS[m.lift].name, m.w.spot); m.crossing = crosses(a.nodes); if (claimed(q, a.nodes, `tow${m.w.n}`, m) || near(q) || (m.crossing && (q.final || !stripFree(q, m)))) return; m.way = a; m.then = b; m.nodes = [...a.nodes]; m.dir = `tow${m.w.n}`; m.met = null; } m.s = 0; m.lift = null; goes(m, 'tow');
+    if (canLift(q, m.lift)) q.el[m.lift] = up1(q.el[m.lift] - dt / O.lift); m.y = DECK + (HANGAR - DECK) * liftAt(q.el[m.lift]) + STAND[m.kind]; if (q.el[m.lift] > 0) { m.t = 0; return; }
+    m.w.at = 'deck'; if (m.wants) { if (m.t < 2 || !tugAtNose(q, m)) return; m.wants = null; m.tug = 1; m.t = 0; } if (m.straight) { const w = forward(m.lift, m.w.spot); if (!w) { settled(q, m); return; } if (m.t < 1.5) return; m.way = w; m.then = null; m.nodes = []; m.s = m.v = m.a = 0; goes(m, 'tow'); return; }
+    if (m.lift === 2) { if (near(q) || !stripFree(q, m)) return; m.way = heliWay(m.w.spot); m.then = null; m.dir = 'in'; m.nodes = []; } else { const [a, b] = between(ELEVATORS[m.lift].name, m.w.spot); m.crossing = crosses(a.nodes); if (claimed(q, a.nodes, `tow${m.w.n}`, m) || near(q) || (m.crossing && (q.final || !stripFree(q, m)))) return; m.way = a; m.then = b; m.nodes = [...a.nodes]; m.dir = `tow${m.w.n}`; m.met = null; } if (m.t < 1.5) return; m.s = m.v = m.a = 0; goes(m, 'tow');
   },
-  // ---- helicopters
   spin(g, q, m) { if (!wanted(m.w) && m.t < 1) { settled(q, m); return; } m.rp = up1(m.t / O.spin); if (m.rp >= 1 && canHover(q)) airborne(g, q, m, 'lift'); },
   stop(g, q, m, dt) { // the crew draws it on to its mark
     const s = spotOf(m.w.spot), k = Math.min(1, dt * 0.9); if (s) { m.x += (s.x - m.x) * k; m.z += (s.z - m.z) * k; m.h = wrapAngle(m.h + wrapAngle(s.h - m.h) * k); } m.rp = 1 - up1(m.t / O.stop); if (m.rp <= 0) settled(q, m); },
 };
 // Its catapult has been hit while it waited: to another one, if there is a way from where it is
 function reroute(q, m) {
-  const bow = q.parked.slice(0, 6).every((v) => v === -1), n = [0, 1].find((k) => k !== m.cat && canLaunch(q, k) && (k !== 1 || bow)); if (n === undefined) return; const c = CATS[n], k = LANES.at[n ? 'q2' : 'q1'];
-  m.cat = n; m.way = way([[m.x, m.z], [m.x + Math.sin(m.h) * 4, m.z - Math.cos(m.h) * 4], k, c.from], false, c.hdg); m.way.nodes = [n ? 'q2' : 'q1']; m.way.stop = Math.max(0, m.way.len - 33); m.s = m.v = 0;
+  const bow = q.parked.slice(0, 6).every((v) => v === -1), n = [0, 1].find((k) => k !== m.cat && canLaunch(q, k) && (k !== 1 || bow)); if (n === undefined) return; const c = CATS[n];
+  m.cat = n; m.way = wheelway([[m.x, m.z], [m.x + Math.sin(m.h) * 10, m.z - Math.cos(m.h) * 10], [c.from[0] - Math.sin(c.hdg) * LINE, c.from[1] + Math.cos(c.hdg) * LINE], c.from]); m.way.nodes = [n ? 'q2' : 'q1']; m.way.stop = Math.max(0, m.way.len - 33); m.s = m.v = m.a = 0;
 }
 // Off the deck, and into the world
 function airborne(g, q, m, state) {
@@ -373,6 +389,6 @@ export const overCarrier = (g, q) => { for (const o of g.traffic) if (o.cls === 
 
 // ---- what players are told ------------------------------------------------------------------
 export function deckSeen(g, seen) {
-  return g.traffic.filter((q) => q.movers?.length && !q.down && seen(q)).flatMap((q) => q.movers.map((m) => ({ i: m.id, dk: q.id, ak: m.kind === 'jet' ? 2 : 1, o: 0, x: r2(m.x), y: r2(m.y), z: r2(m.z), h: r3(m.h), p: r3(m.p), r: 0, v: r1(m.v), g: 1, ...(m.tug && { tg: 1 }),
+  return g.traffic.filter((q) => q.movers?.length && !q.down && seen(q)).flatMap((q) => q.movers.map((m) => ({ i: m.id, dk: q.id, ak: m.kind === 'jet' ? 2 : 1, o: 0, x: r2(m.x), y: r2(m.y), z: r2(m.z), h: r3(m.h), p: r3(m.p), r: 0, v: r1(m.v), g: 1, ...(m.tug && { tg: 1, ta: r2(m.ta ?? 0) }), ...(m.b && { nw: r2(m.b) }), ...(m.folded && { fw: 1 }), ...(m.wants && { tw: m.wants.map(r2) }),
     ...(m.kind === 'jet' ? { th: r2(m.th ?? 0), bu: r1(m.bu ?? 0), pl: 0, ...(m.hook && { hk: 1 }), ...(m.lb && { lb: 1 }), ...(m.wire && { aw: m.wire }), ...(m.act === 'hook' || m.act === 'shot' ? { ct: m.cat + 1 } : {}) } : { rp: r2(m.rp ?? 0), tl: m.fish ?? HELI.torpedo.count, hl: m.darts ?? HELI.hellfire.count }) })));
 }
