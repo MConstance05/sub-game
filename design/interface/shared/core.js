@@ -51,7 +51,7 @@ export const mostOf = (w) => Math.min(w.most, S.rules.limits[w.id] ?? 99);
 
 // ---- state --------------------------------------------------------------------
 export const S = {
-  screen: 'menu', set: { scale: 1, safe: false, back: 'under', situation: 'hunting', future: true, contrast: false, still: false }, name: 'Captain', code: 'BNWF', picked: null, tab: null, now: 0,
+  screen: 'menu', set: { scale: 1, wide: false, safe: false, back: 'under', situation: 'hunting', future: true, contrast: false, still: false }, name: 'Captain', code: 'BNWF', picked: null, tab: null, now: 0,
   teams: [
     { bots: [['Kestrel', 'hunter', 1]], people: [['You', true, true], ['Thornback', true]], carrier: 1, jets: 6, helis: 3, destroyers: 2 },
     { bots: [['Viper', 'ghost', 2], ['Marlin', 'gunner', 1]], people: [['Halyard', true]], carrier: 1, jets: 4, helis: 2, destroyers: 1 },
@@ -142,7 +142,7 @@ function step(dt) {
 function apply() {
   const q = S.set, d = document.documentElement, k = q.situation; d.dataset.safe = q.safe ? 1 : 0; d.dataset.contrast = q.contrast ? 1 : 0; d.dataset.back = q.back; d.dataset.situation = k; d.dataset.future = q.future ? 1 : 0;
   // text follows the height of the window, but less than in proportion: a laptop keeps readable letters, a large screen gains room
-  const h = Math.min(innerHeight, innerWidth * 0.62); d.style.fontSize = `${(16 * clamp((h / 1080) ** 0.75, 0.84, 1.5) * q.scale).toFixed(2)}px`;
+  const h = Math.min(innerHeight, innerWidth * 0.62); d.style.fontSize = `${Math.min(16 * clamp((h / 1080) ** 0.75, 0.84, 1.5) * q.scale, Math.max(12, innerHeight / 49), Math.max(12, innerWidth / 86)).toFixed(2)}px`; d.dataset.wide = q.wide ? 1 : 0; // never larger than what still fits
   const hit = k === 'damaged', o = S.own; o.hull = hit ? 41 : 86; o.crush = hit ? 232 : 330; Object.assign(S.systems, { bow: 'ok', torp: hit ? 'hurt' : 'ok', com: 'ok', miss: hit ? 'lost' : 'ok', reac: 'ok', eng: 'ok', stern: hit ? 'hurt' : 'ok' }); Object.assign(S.water, { torp: hit ? 0.38 : 0, miss: hit ? 0.62 : 0, stern: hit ? 0.12 : 0 });
   const top = q.back !== 'under'; if (S.wasTop !== top) { S.wasTop = top; o.depth = o.want = top ? 3 : 58; }
   const danger = shots.find((s) => s.side === 'hostile'); if ((k === 'attack' || hit) && !danger) shots.push({ id: 'X1', kind: 'torpedo', side: 'hostile', path: [[-200, -1000], [-60, -420], [-10, 180], [-90, 640]], p: 0.45, sp: 9 }); else if (!(k === 'attack' || hit) && danger) shots.splice(shots.indexOf(danger), 1);

@@ -84,3 +84,5 @@ h1{font-size:2.9rem;font-weight:600;line-height:1}h2{font-size:1.45rem;font-weig
 .team .afloat{gap:.5rem}.team .afloat .cv{width:52%}.team .afloat .dd{width:21%}
 .fleets .berth{flex:0 1 5.4rem}.room .berth{grid-template-columns:6.2rem minmax(0,1fr) auto}
 @media (max-width:1500px){.room .berth{grid-template-columns:4rem minmax(0,1fr) auto}}
+.hud{position:absolute;inset:0}
+@media (min-aspect-ratio:2/1){[data-wide="0"] .hud{inset:0 calc((100vw - 190vh)/2)}.hud::before,.hud::after{left:-60vw;right:-60vw}}
