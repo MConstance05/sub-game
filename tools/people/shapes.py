@@ -4,14 +4,36 @@ from common import *
 from mathutils.kdtree import KDTree
 import mh, refine, register as reg
 OLD, YOUNG = 'macrodetails/caucasian-male-young', 'macrodetails/universal-male-young-averagemuscle-averageweight'
+M = 'macrodetails/'; SOFT = [((.056, -.052, 1.575), (-2.0, 0, .5), 24), ((.046, -.116, 1.612), (.4, -2.2, 0), 17), ((.028, -.139, 1.696), (0, 2.6, .8), 14), ((0, -.146, 1.697), (0, 1.6, 0), 14), ((0, -.133, 1.724), (0, -3.2, 0), 17), ((.036, -.126, 1.724), (0, -3.2, 0), 17), ((.040, -.132, 1.634), (.8, -2.4, .6), 15), ((.022, -.138, 1.560), (-3.0, .6, 1.2), 13), ((.014, -.146, 1.688), (0, -.8, 1.6), 9)]  # SOFT, for women: a finer corner of the jaw, hardly a ridge over the eyes, fuller below them, a rounder and narrower chin
+WOMAN = {'mouth/mouth-scale-horiz-decr': .5, 'nose/nose-width1-decr': .4, 'nose/nose-width3-decr': .5, 'nose/nose-flaring-decr': .4, 'chin/chin-width-decr': .6, 'chin/chin-bones-decr': .4}
 two = lambda n, k: {f'{p}-{n}': k for p in ('cheek/l', 'cheek/r')}
 # ---- faces. targets: MakeHuman's shapes and how much of each. The rest is ours: eye = how far each eye moves (out, back, up; millimetres), its size and how far its outer corner lies higher (degrees);
 # push = places on the approved face (left half, metres), how far they go (millimetres) and how wide that reaches
 FACES = {
- 'broad': dict(  # wide cheekbones and jaw, a short broad nose, full lips, a strong brow
+ 'broad': dict(follow=0, # wide cheekbones and jaw, a short broad nose, full lips, a strong brow
   targets={'macrodetails/african-male-young': .75, OLD: -.75, 'head/head-square': .55, 'chin/chin-width-incr': .5, 'nose/nose-scale-vert-decr': .25, **two('cheek-bones-incr', .5)}, eye=(1.6, .4, -.4), size=1.0, tilt=1.5, push=[]),
- 'long': dict(  # long and narrow, a high bridge with a hump, deep eyes, thin lips, a long chin
-  targets={'head/head-rectangular': .5, 'nose/nose-hump-incr': .65, 'nose/nose-scale-vert-incr': .55, 'nose/nose-scale-depth-incr': .45, 'nose/nose-width2-decr': .4, 'chin/chin-height-incr': .75, 'chin/chin-width-decr': .55, 'head/head-scale-horiz-decr': .5, 'head/head-invertedtriangular': .4, 'mouth/mouth-upperlip-height-decr': .5, 'mouth/mouth-lowerlip-height-decr': .5, 'mouth/mouth-trans-down': .3, **two('cheek-volume-decr', .8), **two('cheek-bones-incr', .3)}, eye=(-1.2, 1.4, 0), size=.98, tilt=-3.5, push=[((.064, -.070, 1.585), (-4.5, 0, 0), 30), ((.045, -.110, 1.570), (-3.0, 0, 0), 24)]),
+ 'long': dict(follow=0, # long, lean and fairly narrow: the length lies in the whole face, not in the chin. A straight high nose with a hump, deep eyes, flat cheeks, a jaw as wide as it has to be for him
+  targets={'head/head-scale-vert-incr': .34, 'head/head-scale-horiz-decr': .26, 'nose/nose-hump-incr': .5, 'nose/nose-scale-depth-incr': .4, 'nose/nose-width2-decr': .2, 'nose/nose-scale-vert-incr': .35, 'mouth/mouth-scale-horiz-incr': .25, 'mouth/mouth-upperlip-height-decr': .3, 'mouth/mouth-lowerlip-height-decr': .2, 'chin/chin-prominent-incr': .25, **two('cheek-volume-decr', .35), **two('cheek-bones-incr', .3)}, eye=(-.8, 1.2, 0), size=.98, tilt=-2.5, push=[((.064, -.060, 1.580), (-1.6, 0, 0), 30)]),
+ 'level': dict(  # a rather flat face with wide, high cheekbones, a low bridge, eyes with a low fold, a small jaw
+  targets={M+'asian-male-young': .85, OLD: -.85, 'head/head-oval': .10, 'chin/chin-jaw-drop-decr': .3, 'nose/nose-scale-horiz-incr': .3, **two('cheek-bones-incr', .3)}, eye=(.3, -.4, 0), size=1.0, tilt=5.0, open=.90, hood=1.3, push=[]),
+ 'round': dict(  # short, round and soft: full cheeks, a short nose with a round tip, small chin
+  targets={'head/head-round': .22, 'head/head-fat-incr': .55, 'head/head-scale-vert-decr': .22, 'chin/chin-height-decr': .22, 'chin/chin-bones-decr': .8, 'nose/nose-scale-vert-decr': .45, 'nose/nose-point-up': .35, 'nose/nose-point-width-incr': .5, 'nose/nose-scale-depth-decr': .25, 'mouth/mouth-lowerlip-height-incr': .25, 'eyebrows/eyebrows-trans-up': .5, 'forehead/forehead-nubian-incr': .2, **two('cheek-volume-incr', .7)}, eye=(.2, -.2, 0), size=1.03, tilt=-1.0, push=[((.064, -.060, 1.580), (-2.6, 0, 1.5), 30)]),
+ 'square': dict(  # a heavy brow over deep eyes, a big straight nose, a wide mouth and a broad, square chin
+  targets={'head/head-square': .55, 'head/head-rectangular': .35, 'chin/chin-width-incr': .7, 'chin/chin-prominent-incr': .45, 'chin/chin-cleft-incr': .4, 'chin/chin-bones-incr': .5, 'nose/nose-scale-horiz-incr': .35, 'nose/nose-scale-depth-incr': .45, 'nose/nose-scale-vert-incr': .3, 'nose/nose-width1-incr': .5, 'mouth/mouth-scale-horiz-incr': .3, 'mouth/mouth-upperlip-height-decr': .5, 'eyebrows/eyebrows-trans-down': .4, 'eyebrows/eyebrows-trans-forward': .2, 'forehead/forehead-trans-backward': .3, **two('cheek-volume-decr', .2)}, eye=(.2, .9, 0), size=.97, tilt=-3.0, open=.94, hood=.8, push=[]),
+ # women. Their sizes are those before the whole figure is made smaller (crewpeople.js), so a twentieth more than one measures on them in the end
+ 'oval': dict(sex='f',  # an even oval, straight nose, medium lips
+  targets={M+'caucasian-female-young': 1, OLD: -1, **WOMAN, **two('cheek-volume-incr', .5), 'head/head-scale-horiz-decr': .16, 'chin/chin-height-decr': .22, 'nose/nose-scale-horiz-decr': .3}, eye=(-.2, -.3, 0), size=1.10, tilt=2.0, push=SOFT),
+ 'wide': dict(sex='f',  # wide cheekbones, a short broad nose, full lips, a round forehead
+  targets={M+'african-female-young': .85, OLD: -.85, **WOMAN, **two('cheek-volume-incr', .5), 'chin/chin-height-decr': .35, 'nose/nose-scale-horiz-decr': .35, 'forehead/forehead-nubian-incr': .25, **two('cheek-bones-incr', .4)}, eye=(.6, -.3, 0), size=1.10, tilt=3.0, push=SOFT),
+ 'heart': dict(sex='f',  # wide above and narrow below, a low bridge, eyes with a low fold
+  targets={M+'asian-female-young': .55, M+'caucasian-female-young': .35, OLD: -.90, **WOMAN, **two('cheek-volume-incr', .5), 'head/head-scale-horiz-decr': .20, 'chin/chin-height-decr': .1, 'nose/nose-scale-horiz-decr': .15, 'nose/nose-scale-vert-decr': .2}, eye=(.2, -.5, 0), size=1.06, tilt=2.5, open=.95, hood=.5, push=[p for p in SOFT if p[0][2] < 1.69] + [((.024, -.140, 1.696), (0, 1.5, 1.6), 20), ((.022, -.134, 1.713), (0, -2.6, 0), 12), ((0, -.140, 1.712), (0, -2.0, 0), 12)]),
+ 'lean': dict(sex='f',  # longer and lean, with a high narrow nose, clear cheekbones and a firm chin
+  targets={M+'caucasian-female-young': 1, OLD: -1, **WOMAN, **two('cheek-volume-incr', .5), 'head/head-scale-vert-incr': .16, 'head/head-scale-horiz-decr': .12, 'nose/nose-hump-incr': .25, 'nose/nose-scale-depth-incr': .35, 'nose/nose-scale-vert-incr': .2, 'chin/chin-prominent-incr': .3, 'chin/chin-height-decr': .15, 'mouth/mouth-upperlip-height-decr': .3, **two('cheek-bones-incr', .5)}, eye=(-.6, .3, .1), size=1.06, tilt=.5, push=SOFT),
+}
+# laid over any of them: a face that has put on weight with the body, or lost some (crewpeople.js says how much), and one of about 55 years
+OVER = {
+ 'full': dict(targets={'head/head-fat-incr': .62, 'neck/neck-double-incr': .40, 'neck/neck-scale-horiz-incr': .25, 'chin/chin-bones-decr': .5, **two('cheek-volume-incr', .40)}, eye=(0, 0, 0), size=1, tilt=0, push=[((.058, -.085, 1.592), (1.2, -.6, -.5), 26), ((0, -.100, 1.535), (0, -2.5, -4.0), 24)]),
+ 'aged': dict(targets={M+'caucasian-male-old': .75, OLD: -.75, 'head/head-age-incr': .8, 'chin/chin-height-incr': .16, **two('cheek-volume-decr', .4)}, eye=(0, .8, 0), size=1, tilt=-1.5, open=.93, hood=1.4, push=[((.044, -.110, 1.572), (2.4, -.6, -2.6), 15), ((.034, -.128, 1.634), (0, 1.6, -.6), 13), ((0, -.115, 1.535), (0, -1.0, -2.4), 18)]),
 }
 _mh = {}
 def carrier():  # MakeHuman's man, which of his points are seen from outside, and the way from our head to his
@@ -22,10 +44,10 @@ def carrier():  # MakeHuman's man, which of his points are seen from outside, an
 def same(a, b, w):  # the turn, size and place that bring b onto a
     w = w[:, None] / w.sum(); ca, cb = (a * w).sum(0), (b * w).sum(0); U, S, V = np.linalg.svd(((b - cb) * w).T @ (a - ca)); d = np.sign(np.linalg.det(U @ V)); D = np.diag((1, 1, d)); R = (U @ D @ V); k = (S * np.diag(D)).sum() / ((b - cb) ** 2 * w).sum(); return lambda p: (p - cb) @ R * k + ca
 def face(name):  # -> a function: places on the finished figure -> how far they go
-    c = carrier(); F = FACES[name]; v = c['v']; d = np.zeros_like(v)
+    c = carrier(); F = FACES.get(name) or OVER[name]; open_, hood = F.get('open', 1), F.get('hood', 0); v = c['v']; d = np.zeros_like(v)
     for n, k in F['targets'].items(): mh.target(d, n, k)
     d = np.stack([d[:, 0], -d[:, 2], d[:, 1]], 1) * .1; used = np.unique(c['skin'].tri); used = used[v[used, 2] > v[used, 2].max() - .36]; u = v[used]; e = c['skin'].warp(c['skin'].eye[None])[0]
-    crown = smooth(.030, .055, u[:, 2] - e[2]) + smooth(.05, .09, u[:, 1] - e[1]) * (u[:, 2] > e[2] - .03); moved = u + d[used]; d_ = same(u, moved, np.clip(crown, 0, 1) + 1e-6)(moved) - u; mir = np.array((-1, 1, 1)); d_ = np.r_[d_, d_ * mir]; u = np.r_[u, u * mir]  # what the helmet sits on stays: only the difference to it counts. And both sides are one shape
+    crown = smooth(.030, .055, u[:, 2] - e[2]) + smooth(.05, .09, u[:, 1] - e[1]) * (u[:, 2] > e[2] - .03); moved = u + d[used]; d_ = same(u, moved, np.clip(crown, 0, 1) + (.20 * (u[:, 2] > e[2] - .11) if F.get('sex') == 'f' else 0) + 1e-6)(moved) - u; mir = np.array((-1, 1, 1)); d_ = np.r_[d_, d_ * mir]; u = np.r_[u, u * mir]  # what the helmet sits on stays: only the difference to it counts. And both sides are one shape
     kd = KDTree(len(u)); [kd.insert(Vector(p), i) for i, p in enumerate(u)]; kd.balance(); ours = KDTree(len(c['ours'])); [ours.insert(Vector(p), i) for i, p in enumerate(c['ours'])]; ours.balance()
     E = refine.warp(c['skin'].eye[None])[0]; go = np.array(F['eye']) * (1e-3, 1e-3, 1e-3); a, s_ = math.radians(F['tilt']), F['size']
     def raw(p):  # as MakeHuman's points say it
@@ -35,15 +57,21 @@ def face(name):  # -> a function: places on the finished figure -> how far they 
             g = kd.find_n(Vector(t), 120); r = np.array([x[2] for x in g]); near = max(.0056 + .0060 * float(smooth(.022, .042, abs(q[0]))), r[0] * 1.2); w = np.exp(-((r - r[0]) / near) ** 2); k = [x[1] for x in g]; o[i] = (d_[k] * w[:, None]).sum(0) / w.sum()
         return o
     some = c['ours'][c['ours'][:, 1] < .03]; some = np.r_[some, some * (-1, 1, 1)]; known = raw(some); near_ = KDTree(len(some)); [near_.insert(Vector(q), i) for i, q in enumerate(some)]; near_.balance()
+    if F.get('follow', 1):  # the eye goes where the shapes take the bone around it, or it stands in a trench; what the face asks for comes on top
+        r = np.linalg.norm(some - E, axis=1); ring = known[(r > .019) & (r < .027) & (some[:, 1] < E[1]) & (np.abs(some[:, 2] - E[2]) > .010)].mean(0); go = go + ring; print(name, 'eye', (go * 1e3).round(1), 'of it the bone', (ring * 1e3).round(1))
     def field(p):  # and evened out over our own skin: fine about nose and mouth, broad over cheeks, temples and jaw
         o = np.zeros_like(p)
         for i in np.where(p[:, 2] > 1.44)[0]:
             wide = .0028 + .0072 * float(smooth(.024, .046, abs(p[i, 0])) + smooth(1.690, 1.715, p[i, 2]) * smooth(.046, .024, abs(p[i, 0]))); near = near_.find_n(Vector(p[i]), 1)[0][2]; g = near_.find_range(Vector(p[i]), near + wide * 2.2); r = np.array([x[2] for x in g]); w = np.exp(-((r - near) / wide) ** 2) - math.exp(-2.2 ** 2) + 1e-9; o[i] = (known[[x[1] for x in g]] * w[:, None]).sum(0) / w.sum()
-        for at, by, wide in F['push']:
+        for at, by, wide in F['push'] + ([((E[0] + .004, -.1425, E[2] + .0165), (.2 * hood, -.35 * hood, -hood), 9)] if hood else []):
             for s in ((1, -1) if at[0] else (1,)): o += np.exp(-(((p - np.array(at) * (s, 1, 1)) / (wide * 1e-3)) ** 2).sum(1))[:, None] * np.array(by) * (s * 1e-3, 1e-3, 1e-3)
-        still = smooth(1.735, 1.690, p[:, 2] - .30 * np.clip(-p[:, 1] - .10, 0, .05)) * smooth(-.005, -.045, p[:, 1]) * smooth(1.490, 1.535, p[:, 2] - .3 * np.clip(p[:, 1] + .10, -.05, .1)); o *= still[:, None]
+        still = smooth((1.758 if F.get('sex') == 'f' else 1.735) - F.get('brow', 0), 1.690 - F.get('brow', 0), p[:, 2] - .30 * np.clip(-p[:, 1] - .10, 0, .05)) * smooth(-.005, -.045, p[:, 1]) * smooth(1.490, 1.535, p[:, 2] - .3 * np.clip(p[:, 1] + .10, -.05, .1)); o *= still[:, None]
         for s in (1, -1):  # around each eye everything turns and grows as one piece, so that lids still close on the ball
-            at = E * (s, 1, 1); q = p - at; m = go * (s, 1, 1); R = np.array(((math.cos(a), 0, -s * math.sin(a)), (0, 1, 0), (s * math.sin(a), 0, math.cos(a)))); r = np.linalg.norm(q * (.85, 1, 1.1), axis=1); w = smooth(.0275, .0135, r)[:, None]; o = o * (1 - w) + (q @ R.T * s_ - q + m) * w
+            at = E * (s, 1, 1); q = p - at; m = go * (s, 1, 1); R = np.array(((math.cos(a), 0, -s * math.sin(a)), (0, 1, 0), (s * math.sin(a), 0, math.cos(a)))); r = np.linalg.norm(q * (.85, 1, 1.1), axis=1);
+            if open_ != 1:  # the lids lie lower and higher on the ball: along its round, never through it
+                h = np.hypot(q[:, 1], q[:, 2]); b = np.arctan2(q[:, 2], -q[:, 1]); b2 = b * (1 + (open_ - 1) * smooth(1.35, .75, np.abs(b))); q2 = np.stack([q[:, 0], np.where(q[:, 1] < .004, -h * np.cos(b2), q[:, 1]), np.where(q[:, 1] < .004, h * np.sin(b2), q[:, 2])], 1)
+            else: q2 = q
+            w = smooth(.0275, .0135, r)[:, None]; o = o * (1 - w) + (q2 @ R.T * s_ - q + m) * w
         return o
     field.eye = E, go; return field
 # ---- builds. How far the surface of MakeHuman's man moves away from the middle of each limb and of the trunk when he grows heavier and stronger, by height and direction; the same is added to ours
