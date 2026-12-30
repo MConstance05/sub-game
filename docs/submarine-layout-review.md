@@ -114,7 +114,32 @@ How the prototype does it, and what the finished rooms should do:
 
 ### Measured on the PC
 
-*Waiting for a quiet hour on the PC. `node tools/boat/bench.mjs` is ready. It reads back the size of the picture first and stops if it is not 3440 × 1440.*
+31 December 2026, commit `8262962`, `tools/boat/bench.mjs`, 6 seconds a scene, middle of three runs. Read back before the runs: window 3440 × 1440, really drawn 3440 × 1440, pixel ratio 1, internal scaling 1, smoothing 4 samples. GeForce RTX 5070 Ti (driver 621.47), Ryzen 7 9800X3D, Chrome 159. No other measuring job was running.
+
+| Scene | Layout 1, average frames a second | Layout 2 | Draws (layout 2) | Triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Control room | 1617 | 1647 | 14 | 166,000 |
+| Control room, all doors open | 1505 | 1509 | 32 | 298,000 |
+| Through several open doors | 2447 | 2455 | 28 | 164,000 |
+| Walking through four rooms | 1759 | 1822 | 43 | 351,000 |
+| Full speed, hard turn, diving | 1534 | 1587 | 14 | 166,000 |
+| Flooded room | 1723 | 1469 | 15 | 166,000 |
+| Hole in the hull, from inside | 1675 | 1603 | 14 | 182,000 |
+| Hole in the hull, from outside | 3952 | 4020 | 6 | 57,000 |
+| Proposed boat from outside | 3976 | 4026 | 6 | 57,000 |
+| Eight boats from outside | 3898 | 3921 | 15 | 244,000 |
+| Stand-in for finished rooms, small | 937 | 932 | 76 | 878,000 |
+| Stand-in, middle | 571 | 593 | 142 | 1,748,000 |
+| Stand-in, heavy | 324 | 336 | 274 | 3,488,000 |
+
+Today's submarine in the real game, same size, quality High (`npm run perf -- render --only open-sea,typical`): open sea 324 frames a second (slowest 1% 244, 211 draws), part of a standard match 389 (247, 224 draws), no stutters.
+
+What this says and what it does not:
+
+- **These rooms are plain grey shapes** with simple light and no sea, enemies or crew around them. The numbers show that size, layout and the way of drawing are no obstacle. They are not the speed of the finished submarine. The prototype outside (6 draws) cannot be compared with today's submarine in the real game.
+- **The stand-ins carry the budget.** The middle one, with about the budget's 150 draws and more than its 1.2 million triangles, averages about 580 frames a second. Finished materials, shadows and lamps will cost more than the stand-in's, so the budget above stays as it is.
+- **Going in and out is a visible hitch**: about 50 ms out and 110 to 130 ms in, with the heavy stand-ins loaded. One room took up to 41 ms to make, more than the 25 ms allowed at a door. The finished submarine therefore has to make its rooms ahead of time and in small pieces, as planned above, and keep the control room ready while the player is outside.
+- **Pauses inside are not measured yet.** The first version of the tool did not wait for the card between pictures, as `tools/perf` does. Its inside scenes show pauses of 0.3 to 0.7 seconds, 8 to 27 a run, that may come from the tool or from the walk. The tool now waits and lists every slow frame; until it has run again, slowest frames inside are open, and the averages may move.
 
 ## Decisions needed before detailed modelling
 
