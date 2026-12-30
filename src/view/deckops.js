@@ -154,7 +154,7 @@ export function drawDecks(stage, state, dt) {
       if (m.visible) for (const c of m.children) c.visible = c === u.far ? far >= FAR : far < 700 || (far < FAR && (c === m.children[0] || !!u.wings?.includes(c)));
     }); D.fresh = false;
     const speed = [Math.sin(q.h) * q.v, -Math.cos(q.h) * q.v]; catapults(stage, o, D, q, on, dt, far, speed); arrest(o, D, on, dt); tractors(stage, o, D, on, dt, far); carts(D, q, on, state, dt, far, stage.camera); if (D.people?.visible && u.fore?.userData.crew) u.fore.userData.crew.visible = false;
-    if (far < 1500) for (const a of on) if (a.ak === 2) { blast(stage, o, a, dt, speed, q); const up = a.ct ? u.part?.[`jbd${a.ct}`] : null; a.shield = up?.visible && up.userData.a > 0.3 ? up : null; } /* its flames end there (jets.js) */
+    if (far < 1500) for (const a of on) if (a.ak === 2) blast(stage, o, a, dt, speed, q);
   }
 }
 
@@ -182,6 +182,7 @@ function catapults(stage, o, D, q, on, dt, far, [vx, vz]) {
 }
 // The jet of the engines hits the deflector and goes up. Where a jet has come down its tyres smoke, and the hook throws sparks
 function blast(stage, o, a, dt, [vx, vz], q) {
+  const up = a.ct ? o.userData.part?.[`jbd${a.ct}`] : null; a.shield = up?.visible && up.userData.a > 0.3 ? up : null; // its flames end there (jets.js)
   const fx = stage.effects, s = Math.sin(a.on.h), c = Math.cos(a.on.h), at = (x, y, z, to) => world(o, a.on.x + x * c - z * s, a.on.y + y, a.on.z + x * s + z * c, to), k = ((stage.landed ??= new Map()).get(a.i) ?? { v: a.v, was: a.v });
   if (a.ct && a.th > 0.6) { const p0 = at(0, 0, 15.5, v2).clone(), p1 = at(0, 1, 17, v3).clone().sub(p0); for (let n = dt * 70 * (a.th - 0.5) * (a.v < 4 ? 1 : 0); Math.random() < n; n--) fx.emit(Math.random() < 0.25 ? 'smoke' : 'mist', p0.x + j(5), p0.y + rand(-1, 1.6), p0.z + j(5), p1.x * 3 + vx + j(4), rand(8, 17), p1.z * 3 + vz + j(4), rand(0.8, 1.8), rand(0.7, 1.6), 2.4, 0.09); }
   if (a.hk && a.v > 6) { // it is on the strip: once, when it comes down, and then for as long as the hook drags
