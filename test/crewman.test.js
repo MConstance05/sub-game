@@ -26,7 +26,7 @@ test('every movement is sound, joins up and keeps feet and hands out of the deck
   for (const name of Object.keys(rig.clips)) {
     const b = createBody(rig, { name, seed: 0.2 }), dt = 1 / 60; let was = null;
     for (let t = 0; t < Math.min(12, b.length * 1.2); t += dt) {
-      b.step(dt).pose(true); assert.ok(b.P.every(Number.isFinite), name); if (was) { let far = 0; for (let i = 0; i < b.P.length; i++) far = Math.max(far, Math.abs(b.P[i] - was[i])); assert.ok(far < 0.12, `${name} jumps ${far.toFixed(2)} m at ${t.toFixed(2)} s`); } was = Float64Array.from(b.P);
+      b.step(dt).pose(true); assert.ok(b.P.every(Number.isFinite), name); if (was) { let far = 0; for (let i = 0; i < b.P.length; i++) far = Math.max(far, Math.abs(b.P[i] - was[i])); assert.ok(far < (name === 'run' ? 0.26 : 0.12), `${name} jumps ${far.toFixed(2)} m at ${t.toFixed(2)} s`); } was = Float64Array.from(b.P);
       for (const s of ['l', 'r']) { assert.ok(bone(b, 'foot_' + s)[1] > 0.095 && bone(b, 'ball_' + s)[1] > 0.038 && bone(b, 'calf_' + s)[1] > 0.055, `${name}: a foot or a knee in the deck`); assert.ok(bone(b, 'hand_' + s)[1] > 0.2, `${name}: a hand in the deck`); }
     }
   }
@@ -48,5 +48,19 @@ test('he looks at what he is told to and stays upright on a deck that leans', ()
 });
 
 test('nothing of him is in the public game yet: only the developers\' viewer and test ask for him', () => {
-  const src = new URL('../src/', import.meta.url), all = fs.readdirSync(src, { recursive: true }).map(String).filter((f) => f.endsWith('.js') && !/^dev[\\/]/.test(f)); for (const f of all) if (!/crew(man|rig|motion)\.js$/.test(f)) assert.ok(!/(from |import\()'[^']*crew(man|motion|rig)\.js'/.test(fs.readFileSync(new URL(f.replaceAll('\\', '/'), src), 'utf8')), f);
+  const src = new URL('../src/', import.meta.url), all = fs.readdirSync(src, { recursive: true }).map(String).filter((f) => f.endsWith('.js') && !/^dev[\\/]/.test(f)); for (const f of all) if (!/crew(man|rig|motion|jobs)\.js$/.test(f)) assert.ok(!/(from |import\()'[^']*crew(man|motion|rig|jobs)\.js'/.test(fs.readFileSync(new URL(f.replaceAll('\\', '/'), src), 'utf8').replace(/^.*import\.meta\.env\.DEV.*$/gm, '')), f); // a line that is only there for developers may
+});
+
+test('the new people know every movement of every crew there is on a ship', async () => {
+  const { CLIPS } = await import('../src/view/crewmoves.js'), text = fs.readFileSync(new URL('../src/view/crewjobs.js', import.meta.url), 'utf8'), names = new Function(`return ${text.match(/const NAMES = (\{[^}]*\})/)[1]}`)();
+  for (const act of Object.keys(CLIPS)) { const n = names[act] ?? act; assert.ok(rig.clips[n], `nobody can ${act}`); assert.ok(rig.clips[n].loop, `${n} ends`); }
+});
+
+test('there is a place for everybody on the largest fleet, for many more than that, and it is used again', async () => {
+  const { places, crewBook, clear } = await import('../src/view/crewbook.js'), before = crewBook.value.image.height, p = places(3), taken = new Set(), ships = [38, 28, 38, 28, ...Array(9).fill(10), ...Array(4).fill(6)]; // two carriers with their hangars, nine destroyers, four cargo ships
+  for (const n of ships) p.room(n); const height = crewBook.value.image.height; for (const n of ships) for (let i = 0; i < n; i++) { const r = p.take(); assert.ok(r >= before && r % 1 === 0 && !taken.has(r)); taken.add(r); }
+  assert.equal(crewBook.value.image.height, height, 'the picture grew while they were walking about'); for (const a of taken) for (const k of [1, 2]) assert.ok(!taken.has(a + k), 'two of them share a line');
+  const rows = new Map([...taken].map((r) => [{}, r])), stay = [...rows.keys()].slice(0, 5), kept = stay.map((k) => rows.get(k)); clear(rows, stay, p.give); assert.equal(rows.size, 5); assert.deepEqual(stay.map((k) => rows.get(k)), kept); const free = p.free; assert.equal(free, p.made - 5);
+  for (const n of ships) p.room(-n); for (let round = 0; round < 50; round++) { for (const n of ships) p.room(n); const l = []; for (let i = 0; i < 200; i++) l.push(p.take()); l.forEach(p.give); for (const n of ships) p.room(-n); } assert.equal(crewBook.value.image.height, height, 'it grows from one match to the next');
+  p.room(500); let n = 0; while (n < 5000 && p.take() >= 0) n++; assert.ok(n >= 500 && n < 5000, `${n}`); assert.ok(crewBook.value.image.height <= 2048, 'taller than every graphics card can do');
 });

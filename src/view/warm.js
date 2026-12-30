@@ -24,6 +24,7 @@ import { createMine } from './mine.js';
 import { createDecoy } from './decoy.js';
 import { jetsWarm } from './jets.js';
 import { decksWarm } from './deckops.js';
+import { bookLimit } from './crewbook.js';
 import { warmWaves } from './water.js';
 import { warmSeaLight } from './sealight.js';
 import { warmShade } from './sunshade.js';
@@ -56,6 +57,7 @@ export function createWarmUp({ renderer, scene, camera, ocean, effects, echoes, 
   }
 
   async function prepare(tell) {
+    bookLimit(renderer.capabilities.maxTextureSize);
     scene.traverse((o) => { if (o.isLight) o.layers.enable(APART); });
     // A few at a time, so that the bar keeps moving
     for (const make of [

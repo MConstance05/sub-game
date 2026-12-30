@@ -5,12 +5,14 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { throughWater } from './seabed.js';
 import { lampDark } from './lamps.js';
-import { BONES, animate, matrices, PROP } from './crewmoves.js';
+import { BONES, animate, matrices, moves, sample, PROP, STRIDE } from './crewmoves.js';
+import { BOOKWIDE as WIDE, ROWS, bookData, clear, crewBook, places } from './crewbook.js';
 import shapeFile from '../assets/crew.bin?url';
 import colorFile from '../assets/crew-color.webp?url';
 import foldFile from '../assets/crew-folds.webp?url';
 
-const N = BONES.length, WIDE = N * 3 + 8, ROWS = 192, NEAR = 16, MID = 60; // metres, through a lens of 50 degrees
+if (WIDE !== BONES.length * 3 + 8) throw new Error('The lines of the crew are not as wide as its bones and colours');
+const N = BONES.length, NEAR = 16, MID = 60; // metres, through a lens of 50 degrees
 export const PART = { base: 0, head: 3, hair: 4, helmet: 5, cap: 6, hard: 7, vest: 8, kapok: 9, gloves: 10, hands: 11, binos: 12, crank: 13, roller: 14, broom: 15, chocks: 16, toolbag: 17, line: 18, collar: 19, wands: 20 };
 const SKINS = [0xc58a6b, 0xd19a7c, 0x9a6244, 0x6a4029, 0xb87c5c, 0x4e2e1e, 0xc99274, 0x845238], HAIRS = [0x2a1c12, 0x15100c, 0x4a3320, 0x100c0a, 0x6b4c2c];
 
@@ -22,11 +24,9 @@ export function outfit(o, n = 0) {
 }
 
 // ---- everybody's turns and colours
-let data = new Float32Array(WIDE * ROWS * 4); const book = new THREE.DataTexture(data, WIDE, ROWS, THREE.RGBAFormat, THREE.FloatType), free = Array.from({ length: ROWS }, (_, i) => ROWS - 1 - i); book.needsUpdate = true;
-export const crewBook = { value: book };
-// More lines at the end of the same picture, for figures with more bones (crewman.js): such a one takes several lines one after the other. The shadows read them all from here
-export function moreLines(n) { const from = book.image.height, d = new Float32Array(WIDE * (from + n) * 4); d.set(data); data = d; book.dispose(); book.image = { data: d, width: WIDE, height: from + n }; book.needsUpdate = true; return from; }
-export const bookData = () => data, BOOKWIDE = WIDE;
+const own = places(1, ROWS), book = crewBook.value;
+// Other figures can stand in for these: make(count) gives what createPeople gives, warm() what belongs into the warm-up (crewjobs.js)
+export const figures = { make: null, warm: null };
 export const BEND_HEAD = `attribute vec4 aBone, aWeight; attribute vec3 aPart; attribute vec2 iWho; uniform sampler2D uCrew;
   vec4 crewAt(float x) { int i = int(x + 0.5); return texelFetch(uCrew, ivec2(i % ${WIDE}, int(iWho.x + 0.5) + i / ${WIDE}), 0); }
   mat4 crewBone(float b) { return transpose(mat4(crewAt(b * 3.0), crewAt(b * 3.0 + 1.0), crewAt(b * 3.0 + 2.0), vec4(0.0, 0.0, 0.0, 1.0))); }
@@ -74,24 +74,37 @@ function dots() {
 const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), one = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), eye = new THREE.Vector3(), inv = new THREE.Matrix4();
 // Room for `count` people, to hang on a ship. show(list, dt, camera): each of the list is { x, y, z, h, v, act, look, size, wear (from outfit), off }, in the ship's own directions
 export function createPeople(count) {
-  if (!kit) return null; const g = new THREE.Group(), who = new Float32Array(count * 2), men = kit.shapes.map((s, n) => {
+  if (!kit) return null; if (figures.make) return figures.make(count); own.room(count); const g = new THREE.Group(), men = kit.shapes.map((s, n) => {
     const geo = new THREE.InstancedBufferGeometry(); geo.index = s.index; for (const [k, a] of Object.entries(s.attributes)) geo.setAttribute(k, a); const w = new THREE.InstancedBufferAttribute(new Float32Array(count * 2), 2); w.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('iWho', w);
     const m = new THREE.InstancedMesh(geo, kit.mat, count); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.userData = { w, lod: n }; g.add(m); return m; });
   const spots = new THREE.InstancedMesh(kit.spot, kit.dark, count); spots.frustumCulled = false; spots.renderOrder = 0.5; spots.count = 0; g.add(spots); const rows = new Map(); let turn = 0;
   g.userData.show = (list, dt, camera) => {
+    let data = bookData();
     g.updateWorldMatrix(true, false); eye.copy(camera.position).applyMatrix4(inv.copy(g.matrixWorld).invert()); const lens = Math.tan(((camera.fov ?? 50) * Math.PI) / 360) / 0.466; for (const m of men) m.count = 0; spots.count = 0; turn++;
     for (const [i, p] of list.entries()) {
-      if (p.off) continue; let row = rows.get(p); if (row === undefined) { row = free.pop(); if (row === undefined) continue; rows.set(p, row); const at = (row * WIDE + N * 3) * 4; p.wear.dyes.forEach((c, k) => { data[at + k * 4] = c[0]; data[at + k * 4 + 1] = c[1]; data[at + k * 4 + 2] = c[2]; }); p.owe = 9; }
+      if (p.off) continue; let row = rows.get(p); if (row === undefined) { row = own.take(); if (row < 0) continue; data = bookData(); rows.set(p, row); const at = (row * WIDE + N * 3) * 4; p.wear.dyes.forEach((c, k) => { data[at + k * 4] = c[0]; data[at + k * 4 + 1] = c[1]; data[at + k * 4 + 2] = c[2]; }); p.owe = 9; }
       const d = Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) * lens, lod = d < NEAR ? 0 : d < MID ? 1 : 2; p.owe = (p.owe ?? 0) + dt; if (d < 120 || p.owe > 1 || (i + turn) % 3 === 0) { matrices(animate(p, Math.min(p.owe, 0.2)), data, row * WIDE * 4); p.owe = 0; } // far away every third picture will do
       const m = men[lod], k = m.count++; m4.compose(v3.set(p.x, p.y, p.z), q4.setFromAxisAngle(UP, -p.h), one.setScalar(p.size ?? 1)); m.setMatrixAt(k, m4); m.userData.w.setXY(k, row, p.wear.mask + (PROP[p.act] ? 2 ** PART[(p.act === 'bag' && p.holds) || PROP[p.act]] : 0) + (p.wands && lampDark.value > 0.05 && p.act !== 'walk' ? 2 ** PART.wands : 0));
       if (p.act !== 'sit') { m4.compose(v3.set(p.x, p.y + 0.025, p.z), q4, one.setScalar(1)); spots.setMatrixAt(spots.count++, m4); }
     }
-    for (const m of men) { m.visible = m.count > 0; m.userData.w.needsUpdate = m.instanceMatrix.needsUpdate = true; } spots.visible = spots.count > 0; spots.instanceMatrix.needsUpdate = true; book.needsUpdate = true;
+    for (const m of men) { m.visible = m.count > 0; m.userData.w.needsUpdate = m.instanceMatrix.needsUpdate = true; } spots.visible = spots.count > 0; spots.instanceMatrix.needsUpdate = true; book.needsUpdate = true; clear(rows, list, own.give);
   };
-  g.userData.dispose = () => { for (const r of rows.values()) free.push(r); rows.clear(); for (const m of men) { m.dispose(); } spots.dispose(); };
+  g.userData.dispose = () => { for (const r of rows.values()) own.give(r); rows.clear(); own.room(-count); for (const m of men) { m.dispose(); } spots.dispose(); };
   return g;
 }
 // One in each size, for the warm-up: nothing to see, but the graphics card gets to know them
 export function peopleWarm() {
-  const g = createPeople(1); if (!g) return []; g.traverse((m) => { if (!m.isInstancedMesh) return; m.count = 1; m.setMatrixAt(0, m4.identity()); m.userData.w?.setXY(0, ROWS - 1, 1); }); return [g];
+  if (kit && figures.warm) return figures.warm(); const g = createPeople(1); if (!g) return []; g.traverse((m) => { if (!m.isInstancedMesh) return; m.count = 1; m.setMatrixAt(0, m4.identity()); m.userData.w?.setXY(0, ROWS - 1, 1); }); return [g];
+}
+// Only what is held in the hand, for figures of another kind: the crank, the roller, the broom, bags, binoculars and wands. put(k, place, act, t, more): the k-th of them is at such a
+// place (a matrix) and does that movement, t from 0 to 1. bones: where its own hands and head are, as { hand_r, hand_l, head }, each a matrix from this figure at rest
+export function createHeld(count) {
+  const from = kit.shapes[0], part = from.attributes.aPart, I = from.index.array, to = []; for (let i = 0; i < I.length; i += 3) if (part.getX(I[i]) >= PART.binos && part.getX(I[i]) !== PART.collar) to.push(I[i], I[i + 1], I[i + 2]);
+  const geo = new THREE.InstancedBufferGeometry(); geo.setIndex(to); for (const [k, a] of Object.entries(from.attributes)) geo.setAttribute(k, a); const w = new THREE.InstancedBufferAttribute(new Float32Array(count * 2), 2); w.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('iWho', w);
+  const m = new THREE.InstancedMesh(geo, kit.mat, count), rows = [], was = new Float32Array(STRIDE), who = { a: was, look: [0, 0] }; m.name = 'held'; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.userData = { w, lod: 0 }; own.room(count);
+  m.userData.put = (k, place, act, t, parts, bones) => {
+    const row = (rows[k] ??= own.take()), data = bookData(); if (row < 0) return; sample(moves()[act], t, was); matrices(who, data, row * WIDE * 4); for (const n in bones) { const e = bones[n].elements, at = (row * WIDE + BONES.indexOf(n) * 3) * 4; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) data[at + r * 4 + c] = e[c * 4 + r]; } const at = (row * WIDE + N * 3) * 4; data.fill(1, at, at + 32); data[at + 24] = data[at + 25] = data[at + 26] = 1; m.setMatrixAt(k, place); w.setXY(k, row, parts);
+  };
+  m.userData.done = (k) => { m.count = k; m.visible = k > 0; if (k) { w.needsUpdate = m.instanceMatrix.needsUpdate = book.needsUpdate = true; } while (rows.length > k) { const r = rows.pop(); if (r >= 0) own.give(r); } };
+  m.userData.dispose = () => { m.userData.done(0); own.room(-count); m.dispose(); geo.index = null; for (const k of Object.keys(geo.attributes)) if (k !== 'iWho') geo.deleteAttribute(k); geo.dispose(); }; return m;
 }
