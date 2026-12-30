@@ -1,7 +1,7 @@
 // The sixteen silos on the back: which kind of nuclear missile each one holds, whether it is still there, and how far its hatch is open.
-// The captain can open them by hand at launch depth, which nobody else is told of and which makes the next launch a little quicker.
+// The captain can open them by hand at launch depth, which nobody else is told of and which makes its launch a little quicker, also while that is already being prepared.
 import { SILOS } from './ports.js';
-import { ICBM, SUB, clamp } from './constants.js';
+import { ICBM, PLAN, SUB, clamp } from './constants.js';
 
 const N = SILOS.length, HALF = N / 2, r3 = (v) => Math.round(v * 1000) / 1000;
 // Each kind has a row of its own, and once that is full it goes on along the other row from the far end
@@ -35,6 +35,18 @@ export const isOpen = (s, n) => s.silos[n].open && s.silos[n].v === 1;
 export function orderHatch(s, m) {
   if (!Number.isInteger(m.n) || !s.silos[m.n] || (m.on && -s.y > SUB.missileDepth)) return;
   for (const q of m.all === true ? s.silos : [s.silos[m.n]]) q.open = m.on === true;
+}
+// Settles how far each nuclear missile being prepared has got, `t`. One whose silo stands open, or is ordered open by hand before its own last
+// seconds have begun, is further along, once, but never leaves before its hatch is fully open. Shutting it again before it stood open undoes that.
+// They leave a few seconds apart, the one that is ready soonest first
+export function lineUp(s, fresh = false) {
+  const all = baysOf(s), wait = all.filter((b) => !b.gone && !b.open); let changed = fresh;
+  for (const b of wait) { b.stood ||= isOpen(s, b.n); const early = b.stood || s.silos[b.n].open; if (early !== b.early) { b.early = early; changed = true; } }
+  if (!changed || !wait.length) return;
+  const own = (b) => b.base + (b.early ? ICBM.saves : 0), rest = all.filter((b) => !wait.includes(b)); wait.sort((p, q) => own(q) - own(p) || q.t - p.t);
+  let last = Math.min(Infinity, ...rest.filter((b) => !b.kept).map((b) => b.t));
+  for (const b of wait) { last = b.t = Math.min(own(b), last - PLAN.apart, b.early ? ICBM.prepare - ICBM.open * (1 - s.silos[b.n].v) : Infinity); b.all = fresh ? ICBM.prepare - b.t : Math.max(b.all, ICBM.prepare - b.t); }
+  const list = [...rest, ...wait]; if (s.bay) s.bay = list.shift(); s.bays = list;
 }
 export function workSilos(s, dt) {
   const deep = -s.y > ICBM.abort, bays = baysOf(s);

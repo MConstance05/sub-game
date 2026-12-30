@@ -3,7 +3,7 @@
 The main target is 3440x1440 on High with a fast card, at up to 144 frames a second; others have less. High must look its best. Save elsewhere: distance, Medium and Low, and what nobody sees.
 
 ## Means already here
-- **Detail levels** by distance: fine fittings within about 260 to 380 m, details within 900 m, a plain shape beyond. The change must not be visible: check just before and after it.
+- **Detail levels** by distance: fine fittings within about 260 to 380 m, details within 900 m, a plain shape beyond. The change must not be visible: check just before and after it. Open **every** level by itself (`--params "lod=N"`), moving and at its own distance: outline, proportions and equipment stay, eyes stay round, no torn patches or stray corners. Thin parts (rails, straps, brows) grow a little wider with distance, or fade out, instead of breaking into specks.
 - **One draw for many**: instancing, merged geometry, one shader with parameters. Torn plates, fires and particles are single draws.
 - **Repeated parts stored once** in the `.glb` and laid out at load. Pack with meshopt.
 - `coarse.js` draws big soft things in fewer pixels when much is going on. `stage.quality` is low, medium or high; `sealight.js` has sizes per level in `LEVELS`.

@@ -16,7 +16,8 @@ Detail at three sizes: large areas that differ, middle marks with a cause, and a
 ## Rules
 - The submarine is always a dark, realistic colour. Only player icons differ in colour.
 - Military greys are not all one grey, and never pure white. Blank white parts have been sent back several times.
-- Glass: slightly see-through, reflecting, with something behind it. Lamps: a housing and a coloured lens, dull by day, glowing at night, not a bright flat disc.
+- Clear things (glass, visors, canopies) must be **noticeable from every side**, and still let one see through: a faint tint, reflections of the surroundings that are weak from ahead and strong at a shallow angle, a visible edge or thickness, smooth normals. Look from ahead, at 45 degrees and almost edge-on, in sun, overcast and lamplight. If one cannot be seen, first find out whether it is drawn at all: `--params "mode=faces"` shows it solid, and red where it faces inwards.
+- Lamps: a housing and a coloured lens, dull by day, glowing at night, not a bright flat disc.
 - Lettering and markings must be sharp close up: geometry or a distance-field texture, not a stretched bitmap. Blurry draught marks were sent back.
 - Dark things stay dark under caustics, flashes and lamps. Light must not replace the material.
 - Fine grain fades out with distance, or it shimmers.

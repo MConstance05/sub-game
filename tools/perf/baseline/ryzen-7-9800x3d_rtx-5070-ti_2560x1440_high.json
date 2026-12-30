@@ -1,0 +1,61 @@
+{
+ "about": "Changed only by npm run perf -- baseline. Not by hand.",
+ "approved": {
+  "at": "2026-12-29T13:41:50.288Z",
+  "commit": "c9cc0c97a35d",
+  "reason": "First times on the owner's computer, 2026-12-29. Only averages of the frame rate: how even the frames are has to be measured again with the corrected test"
+ },
+ "history": [],
+ "env": {
+  "class": "hardware",
+  "machine": {
+   "os": "Windows_NT 10.0.26300",
+   "platform": "win32",
+   "cpu": "AMD Ryzen 7 9800X3D 8-Core Processor",
+   "cores": 16,
+   "memoryGB": 31,
+   "node": "v26.14.0",
+   "card": {
+    "name": "NVIDIA GeForce RTX 5070 Ti",
+    "driver": "621.47"
+   } },
+  "page": {
+   "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "api": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+   "browser": "Chrome/159.0.0.0",
+   "screen": [ 2560, 1440],
+   "dpr": 1,
+   "drawn": [ 2560, 1440],
+   "quality": "high",
+   "timer": true }
+ },
+ "conditions": [
+  {
+   "set": "fde85f45749b8c5a",
+   "node": "v26",
+   "drawn": "1920x1080" }
+ ],
+ "metrics": {
+  "carrier-deck/fps.mean": { "v": 217.5131, "unit": "fps", "how": "measured", "runs": [ 216.6105, 218.4158], "c": 0 },
+  "carrier-deck/frame.mean": { "v": 4.5975, "unit": "ms", "how": "measured", "runs": [ 4.6166, 4.5784], "c": 0 },
+  "carrier-deck/gpu.mean": { "v": 4.1721, "unit": "ms", "how": "measured", "runs": [ 4.1804, 4.1638], "c": 0 },
+  "carrier-deck/gpu.p99": { "v": 5.4058, "unit": "ms", "how": "measured", "runs": [ 5.4259, 5.3857], "c": 0 },
+  "carrier/fps.mean": { "v": 154.2673, "unit": "fps", "how": "measured", "runs": [ 153.3042, 155.2304], "c": 0 },
+  "carrier/frame.mean": { "v": 6.4825, "unit": "ms", "how": "measured", "runs": [ 6.523, 6.442], "c": 0 },
+  "carrier/gpu.mean": { "v": 5.6293, "unit": "ms", "how": "measured", "runs": [ 5.6404, 5.6182], "c": 0 },
+  "carrier/gpu.p99": { "v": 7.2544, "unit": "ms", "how": "measured", "runs": [ 7.2162, 7.2927], "c": 0 },
+  "missiles/fps.mean": { "v": 248.1071, "unit": "fps", "how": "measured", "runs": [ 249.1117, 247.1025], "c": 0 },
+  "missiles/frame.mean": { "v": 4.0306, "unit": "ms", "how": "measured", "runs": [ 4.0143, 4.0469], "c": 0 },
+  "missiles/gpu.mean": { "v": 3.3927, "unit": "ms", "how": "measured", "runs": [ 3.3605, 3.4249], "c": 0 },
+  "missiles/gpu.p99": { "v": 8.65, "unit": "ms", "how": "measured", "runs": [ 8.5938, 8.7062], "c": 0 },
+  "ships-near/fps.mean": { "v": 222.2426, "unit": "fps", "how": "measured", "runs": [ 219.9066, 224.5786], "c": 0 },
+  "ships-near/frame.mean": { "v": 4.5001, "unit": "ms", "how": "measured", "runs": [ 4.5474, 4.4528], "c": 0 },
+  "ships-near/gpu.mean": { "v": 4.1662, "unit": "ms", "how": "measured", "runs": [ 4.2068, 4.1256], "c": 0 },
+  "ships-near/gpu.p99": { "v": 5.1188, "unit": "ms", "how": "measured", "runs": [ 5.1664, 5.0713], "c": 0 },
+  "typical/fps.mean": { "v": 408.5402, "unit": "fps", "how": "measured", "runs": [ 419.8046, 397.2758], "c": 0 },
+  "typical/frame.mean": { "v": 2.4496, "unit": "ms", "how": "measured", "runs": [ 2.3821, 2.5171], "c": 0 },
+  "typical/gpu.mean": { "v": 2.1222, "unit": "ms", "how": "measured", "runs": [ 2.0733, 2.1711], "c": 0 },
+  "typical/gpu.p99": { "v": 7.7354, "unit": "ms", "how": "measured", "runs": [ 7.4153, 8.0554], "c": 0 }
+ },
+ "seal": "83eab4346a88a7c3"
+}

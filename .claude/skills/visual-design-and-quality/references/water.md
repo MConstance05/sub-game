@@ -13,7 +13,7 @@
 ## Under water
 - One light system: `sealight.js` and `sealightshader.js` work out caustics, shafts and shadows from the real waves and sun. Every material under water calls `seaSun`. Never add a scrolling caustics texture beside it.
 - Caustics are light on a surface: fine, branching, uneven in size and sharpness, soft with a few sharp spots, nearly white rather than cyan, strongest on top, gone with depth. Not a uniform swimming-pool net.
-- Keep the **blue** water the owner chose over the earlier teal. Red goes first, then green, on the way down and on the way to the eye, but never counted twice.
+- Keep the **blue** water the owner chose over the earlier teal. Red goes first, then green, on the way down and on the way to the eye, but never counted twice. Sunlight **and** all-round light take on the colour of the water with distance; otherwise animals and hulls look pasted in.
 - Shafts are wide, soft, uneven, slanted like the refracted sun, and blocked by hulls.
 - How far one sees at each depth is **gameplay**: dim at 200 m, practically black at 300 m. Do not change it for looks.
 - From below, the surface has Snell's window straight up and is a mirror outside it.

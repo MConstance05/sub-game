@@ -22,7 +22,7 @@ import { planIntercept, curveAt, flown } from './intercept.js';
 import { outAt, HOLD, openPort, waits, rises, portsOf, CRUISE, SILOS, COUNTERS, TUBES, SPLAY, DECOYS, MINEPORTS } from './ports.js';
 import { UNLIMITED } from './rules.js';
 import { planHyper, speedAt, cleanMix, fillHatches, useHatch, reloadHatches, hatchState, harm } from './hyper.js';
-import { layOut, refill, siloFor, isOpen, orderHatch, workSilos, bayOf, portState } from './silos.js';
+import { layOut, refill, siloFor, lineUp, orderHatch, workSilos, bayOf, portState } from './silos.js';
 import { startPlan, workPlan, endPlan, planOf } from './strikeplan.js';
 import { startOrbital, moveOrbital, orbitalSeen, doorsSeen, climb, eyeOf, aimUp, dash } from './orbital.js';
 import { breach, bowOut, settled } from './breach.js';
@@ -365,7 +365,7 @@ export class Game {
   // ---- ballistic missiles ----------------------------------------------------
   // The order starts the count, and the bay opens for the last seconds of it. A second order, or diving, calls it off and keeps the missile.
   // `late`: a strike plan gets several ready at once, and this is how many are ahead. Each leaves a few seconds behind the one before. The others are in s.bays
-  // A silo that already stands open saves some of the time
+  // A silo opened by hand saves some of the time, before the order or after it (lineUp)
   fireIcbm(s, m, late = null) {
     if (!this.allowed('icbm')) return;
     if (late === null && s.bay && !s.bay.gone) { if (m.off) { this.shutBay(s); if (s.plan) endPlan(this, s, 'off'); } return; }
@@ -373,9 +373,9 @@ export class Game {
     const ready = [s.bay, ...s.bays].filter((b) => b && !b.gone && !b.deep === !m.deep).length; // these are spoken for
     if (m.off || (!late && (s.bay || s.bays.length)) || (m.deep ? s.deeps : s.icbms) <= ready || -s.y > SUB.missileDepth || ![m.x, m.z].every(Number.isFinite)) return;
     if (!ship && !this.canStrike(s, m.x, m.z, m.deep)) return;
-    const n = siloFor(s, !!m.deep), ahead = late ? [s.bay, ...s.bays].at(-1) : null, from = Math.min(isOpen(s, n) ? ICBM.saves : 0, ahead ? ahead.t - PLAN.apart : Infinity);
-    const b = { n, all: ICBM.prepare - from, planned: late !== null, i: m.i ?? null, ...(m.deep && { deep: true, burst: Number.isFinite(m.burst) ? m.burst : null }), ...(ship && { ship }), t: from, gone: false, x: m.x, z: m.z, end: 1e9, told: new Set() };
+    const b = { n: siloFor(s, !!m.deep), base: 0, t: 0, planned: late !== null, i: m.i ?? null, ...(m.deep && { deep: true, burst: Number.isFinite(m.burst) ? m.burst : null }), ...(ship && { ship }), gone: false, x: m.x, z: m.z, end: 1e9, told: new Set() };
     if (!late) { s.bay = b; this.emit({ e: 'count' }, [s.id]); } else { b.told = s.bay?.told ?? b.told; s.bays.push(b); }
+    lineUp(s, true);
     return true;
   }
   canStrike(s, x, z, deep) { return Math.hypot(x - s.x, z - s.z) >= (deep ? DEEPNUKE.minRange : ICBM.minRange) && Math.hypot(x, z) <= WORLD.hardRadius && (!deep || this.terrain.heightAt(x, z) <= -DEEPNUKE.shallowest); }
@@ -383,7 +383,7 @@ export class Game {
   shutBay(s, b = s.bay) { b.gone = true; b.kept = true; b.end = b.open ? b.t : -ICBM.shut; this.emit({ e: 'bayOff' }, [s.id]); }
 
   workBay(s, dt, b = s.bay) {
-    b.t += dt;
+    b.t += dt; b.base += dt;
     if (!b.gone) {
       if (-s.y > ICBM.abort || (b.ship && this.orbital.wreck)) { this.shutBay(s, b); return; }
       if (b.ship) { b.x = this.orbital.x; b.z = this.orbital.z; }
@@ -985,6 +985,7 @@ export class Game {
       this.fitTubes(s); s.tubes = s.tubes.map((t) => (t > 0 ? Math.max(0, t - work * rate) : t));
       for (const k of SYSTEMS) s.sys[k] = Math.max(0, s.sys[k] - work);
       this.satellite(s, dt);
+      if (s.bay || s.bays.length) lineUp(s);
       if (s.bay) this.workBay(s, dt);
       for (const b of [...s.bays]) this.workBay(s, dt, b);
       if (s.silos) workSilos(s, dt);

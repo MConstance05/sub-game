@@ -41,7 +41,7 @@ All in `src/view`; the first lines of each file say what it does.
 Detail follows the reference. Large plates may stay clean: give them seams, slight unevenness and drains, not clutter. Do not add things nobody can explain.
 
 ## Moving and damaged states
-Check every moving part closed, half way and open, for clipping and for what shows behind it. A weapon must fit its own port, and leave through it. Keep names and pivots of existing parts; code and damage rely on them.
+Check every moving part closed, at several places on the way and open, from below and behind as well, for clipping and for what shows behind it. A weapon must fit its own port, and leave through it. Keep names and pivots of existing parts; code and damage rely on them.
 
 ## Technical
 - Models are made with code or with Blender scripts, exported to `src/assets` (`.glb`, meshopt-packed for the large ones). Say in the pull request how the file was made; without the source nobody can repeat it.

@@ -1,5 +1,7 @@
 # Performance checks
 
+The first results on a real graphics card, and what costs the most: [docs/performance-first-results.md](../../docs/performance-first-results.md).
+
 What the game costs, what a change does to it, and whether that is all right. One command:
 
 ```
@@ -57,6 +59,10 @@ A change also has to be larger than a smallest amount (`least`), so that 4 draw 
 Times are only compared on the same processor, card, resolution and quality. Otherwise the report says why not.
 
 How frame numbers are worked out: `lib/stats.mjs`. In short: frames a second is frames divided by time; "slowest 1%" is the mean time of the slowest hundredth, as a rate; a stutter is a frame over 25 ms that took more than twice the median of the 30 before it.
+
+The page is never more than two pictures ahead of the card, as in a browser that shows them. Before 2026-12-30 it was not held back, so the driver stopped it for up to 40 ms now and then where the card is the limit: the slowest 1% and the stutters in results from before that day are too bad and are not in the approved state. Averages were right.
+
+The same version can be 6 to 12% faster or slower at another time of the day on the owner's computer. `compare` measures both versions in turns, which is why it is the one to trust for a small difference. `quick --counts` changes approved counts; a run for times only adds what is missing.
 
 ## Budgets, allowances, and the approved state
 

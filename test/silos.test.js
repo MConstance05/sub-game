@@ -36,6 +36,30 @@ test('in a strike plan open silos go first, and the missiles still leave one aft
   t.act({ a: 'plan', shots: [...Array.from({ length: 3 }, () => ({ k: 'n', x: 1200, z: -800 }))] }); assert.deepEqual([t.a.bay, ...t.a.bays].map((b) => b.n), [8, 0, 2]); const from = t.g.time; t.run(ICBM.prepare + 3 * PLAN.apart);
   const at = t.log.filter((q) => q.e === 'icbm' && q.own).map((q) => q.at - from); assert.equal(at.length, 3); assert.ok(Math.abs(at[0] - 35) < 0.1); assert.ok(Math.abs(at[1] - 40) < 0.1); assert.ok(at[2] - at[1] > PLAN.apart - 0.1);
 });
+// Seconds from the order to each launch, with [when, what] done meanwhile
+function leaves(t, order, ...todo) {
+  t.act(order); const from = t.g.time; for (const [at, m] of todo) { t.run(from + at - t.g.time); t.act(m); } t.run(from + 60 - t.g.time);
+  return t.log.filter((q) => q.e === 'icbm' && q.own).map((q) => q.at - from);
+}
+const near = (list, want) => { assert.equal(list.length, want.length); list.forEach((v, i) => assert.ok(Math.abs(v - want[i]) < 0.15, `${list.map((q) => q.toFixed(2))}, not ${want}`)); };
+const hatch = (n, on = true) => ({ a: 'hatch', n, on }), kinds = (...k) => ({ a: 'plan', shots: k.map((q) => ({ k: q, x: 1200, z: -800 })) }), eight = { loadout: { icbm: 8, deep: 8 } };
+
+test('opening the silo while its missile is being prepared saves the same five seconds, once', () => {
+  near(leaves(begin(), kinds('n')), [40]); near(leaves(begin(), kinds('n'), [10, hatch(0)]), [35]); near(leaves(begin(), { a: 'icbm', x: 1200, z: -800 }, [10, hatch(0)]), [35]);
+  near(leaves(begin(), kinds('n'), [2, hatch(0)], [12, hatch(0, false)], [20, hatch(0)]), [35]); near(leaves(begin(), kinds('n'), [10, hatch(5)]), [40]);
+  near(leaves(begin(), kinds('n'), [10, hatch(0)], [12, hatch(0, false)]), [40]); // shut again before it stood open
+  const t = begin(); t.act(kinds('n')); t.run(10); const was = t.me().ip[0]; t.act(hatch(0)); t.run(0.1); assert.ok(Math.abs(was - t.me().ip[0] - 5) < 0.3, 'the count shows it at once');
+});
+test('it counts until the last seconds begin, and no missile leaves through a hatch that is not fully open', () => {
+  near(leaves(begin(), kinds('n'), [27, hatch(0)]), [35]); near(leaves(begin(), kinds('n'), [31, hatch(0)]), [31 + ICBM.open]); near(leaves(begin(), kinds('n'), [33, hatch(0)]), [40]);
+  for (const at of [1, 20, 28, 31.5, 34]) { const t = begin(); let v = null; const emit = t.g.emit; t.g.emit = (e, to) => { if (e.e === 'icbm' && v === null) v = t.a.silos[0].v; emit(e, to); }; leaves(t, kinds('n'), [at, hatch(0)]); assert.ok(v > 0.99, `${at}: ${v}`); }
+});
+test('with several nuclear missiles the opened one goes first, and they still leave one after another', () => {
+  let t = begin(eight); near(leaves(t, kinds('n', 'n', 'n'), [10, hatch(4)]), [35, 40, 43]); assert.equal(t.log.find((q) => q.e === 'planEnd').n, 3);
+  near(leaves(begin(eight), kinds('n', 'n', 'n'), [10, { ...hatch(0), all: true }]), [35, 38, 41]);
+  t = begin(eight); near(leaves(t, kinds('n', 'n', 'n'), [30, hatch(4)], [34, hatch(2)]), [37.5, 40.5, 43.5]);
+  t = begin(eight); t.act(hatch(1)); t.run(ICBM.open + 0.2); t.act({ ...kinds('n'), shots: [{ k: 'n', x: 1200, z: -800 }, { k: 'd', x: 0, z: -1500 }] }); if (t.a.bays.length) assert.equal(t.a.bay.n, 1);
+});
 test('missiles without a limit come back to the silo they left', () => {
   const t = begin({ loadout: { icbm: -1, deep: 0 } }); t.act({ a: 'icbm', x: 1200, z: -800 }); t.run(ICBM.prepare + 1); assert.equal(t.me().si[0], 'N'); t.run(12); assert.equal(t.me().si[0], 'n');
 });
