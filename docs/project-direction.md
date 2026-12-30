@@ -70,3 +70,4 @@ When the owner decides something that lasts, change it here in the same pull req
 | --- | --- |
 | 29 December 2026 | First version |
 | 30 December 2026 | The look of the detailed crews is approved, all jobs and all people. Their release is still open |
+| 31 December 2026 | Final technical pass on the crews done: memory inside its budget, times measured again. The owner decides about the release |

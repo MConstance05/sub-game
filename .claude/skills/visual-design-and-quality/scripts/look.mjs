@@ -20,6 +20,7 @@ look.mjs --models                 what the viewer has: ids, states, settings and
   --plain             the bare model on grey, without sea, effects or fog: for shape, gaps and undersides
   --angles <list>     names from: ${'front rear left right top under bow34 stern34 port34 low high'}
                       or az:el in degrees (az 0 = ahead of the bow, 90 = starboard side). Default: bow34 stern34 left top
+  --address <word>    a word in the address of the game that developers use, such as unpacked
   --at <x,y,z,m;...>  close-ups: look at these places on the model, in its own metres (x starboard, y up, z aft),
                       each with the m metres round it (default 6). Several places cost little more than one
   --zoom <k>          0.3 is close, 1 is all of it, 2 is far

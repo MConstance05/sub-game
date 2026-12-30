@@ -9,29 +9,30 @@ Ten faces (six men, four women), any two of one sex mixed for more, slim to heav
 - **The third face** had too long and thin a chin because its shape was authored that way (a long head and a higher chin on top of each other, and cheeks pinched in), not because of the mixing. Chin 62 mm before, 51 now; face 139 before, 129 now. Five of its sizes lay outside the range of real heads, now none does. The standard that came out of it: "Faces that differ, and are still faces" in `references/organic.md` of the visual skill.
 - **Who is who** follows from the number of the match (`who` in the snapshots, sent once), the ship and the place on it (`crewcast.js`). The rules of the game know nothing of it. A test takes the number the whole way from the rules through the line to the picture, for two players, a late one and a spectator. It is there because the number once never arrived: another list had the same short name.
 
-Measured on the owner's computer (RTX 5070 Ti, 3440 x 1440, high), taken in turns, frames a second and in brackets the slowest 1%:
+Measured on the owner's computer (RTX 5070 Ti, 3440 x 1440, high) on 31 December 2026, five runs each in turns. Frames a second, in brackets the slowest 1% and the slowest 0.1%:
 
-| Scene | Today's crews | Detailed, all the same man | Detailed, all different |
+| Scene | Today's crews | New crews | Processor and graphics card, a frame |
 |---|---|---|---|
-| On the flight deck, eye level (4 runs) | 229 (167) | 206 (142) | 207 (160) |
-| Carrier and its group from the air (4) | 166 (129) | 161 (115) | 159 (124) |
-| Largest fleet of the lobby (10) | 102 (85) | 99 (74) | 98 (74) |
-| Twice that fleet (4) | 63 (53) | 59 (50) | 59 (47) |
+| On the flight deck, eye level | 221 (173, 103) | 200 (160, 102) | +0.44 ms, +0.50 ms |
+| Carrier and its group from the air | 161 (123, 99) | 155 (119, 99) | +0.21 ms, +0.19 ms |
+| Largest fleet of the lobby | 101 (87, 79) | 98 (86, 80) | +0.33 ms, +0.36 ms |
 
-| | Today's crews | All the same man | All different |
+No frame of these 30 runs took longer than 16.67 ms; the longest took 13.4 (today's crews) and 13.0 (new). Earlier figures in this file and in pull request 130 (229, 166, 102 and 63 frames a second) were taken at 1920 x 1080 by mistake.
+
+| | Today's crews | New crews | New crews without packing |
 |---|---|---|---|
-| Graphics memory after loading | 1,438 MB | 1,670 MB | 1,688 MB |
-| Graphics memory in those scenes | about 1,444 MB | about 1,677 MB | about 1,700 MB |
-| First visit until the menu (middle of 3) | 15.6 s | 16.5 s | 16.6 s |
-| Later visits | 8.7 s | 9.0 to 11.4 s | 9.1 to 11.3 s |
+| Graphics memory after loading (budget 1,600 MB) | 1,438 MB | 1,517 MB | 1,688 MB |
+| Most in the largest fleet | 1,497 MB | 1,582 MB | not measured again |
+| First visit until the menu (middle of 3) | 15.5 s | 17.5 s | 16.6 s |
+| Later visits (middle of 3) | 8.3 s | 9.2 s | 9.1 to 11.3 s |
 | Shader programs, before and after play | 204 | 209 | 209 |
 
-- **Memory for diversity:** 28 MB after loading, against 1,660 MB for the crews before this pass, and about 33 in play. The owner's target is 60 and the limit for a review 90. The projection was 52.
-- **Files:** 47.9 MB for everything in the repository, 35.9 without the detailed crew. The crew itself: 4.0 MB for the finest level, 2.7 for the others, 2.6 for all shapes. The public game does not fetch them.
-- **Uneven frames in the largest fleet:** in five of the first eight runs with the detailed crews about half a second ran at 20 ms a picture. Eighteen further runs did not show it again in that form, and today's crews had uneven runs as well (2 of 10). The cause is **not known**. Look at it again before the crews go live.
-- **Not measured:** weaker computers.
+- **Pictures packed on the card** (`src/view/squeeze.js`): the files stay the same, and while the game loads the graphics card turns them into BC7 and BC5, a quarter of the size. Day, night, face, hair, cloth, metal and women were compared side by side with the originals: no difference to be seen (PSNR 49 to 59 dB in portraits). Where a card can't read these formats, the pictures stay as they are and hold about 170 MB more. `?unpacked` in a developers' build switches it off, to compare.
+- **Files:** 47.9 MB for everything in the repository (limit 48), 35.9 without the detailed crew. The crew itself: 4.1 MB for the finest level, 2.7 for the others, 2.6 for all shapes. The public game does not fetch them.
+- **The slow patch in the largest fleet:** a third of a second at 14 to 21 ms a frame, some ten seconds into the scene. It came in 4 of 12 runs with the new crews in one series at 3440 x 1440 and in 2 of 2 runs with a log of the compiler, only when two other scenes had run before in the same browser; in none of 6 with today's crews. After main was taken in and people out of sight were given less work it came in none of 5, and in none of 5 with today's. **The cause is not known**, and five even runs are too few to call it repaired: at the earlier rate, five even runs in a row happen by chance about one time in eight. Ruled out: large memory clean-ups, shader programs, more draw calls, code the browser throws away and compiles again. In 17 runs with a trace it never came. It is not one of the slow frames of the performance audit: those belong to the fullest match, are single frames, and have known causes (a dented submarine that worked out its skin again with every message, an icon that blinks for the first time, a ship that is wrecked).
+- **Not measured:** weaker computers. How to: `tools/people/README.md`, "Measuring on other computers".
 
-**Before it goes live:** the owner's release; a decision on the allowances marked "Not yet confirmed" in `tools/perf/exceptions.json`; memory after loading is above the budget of 1,600 MB; the credit for the recorded movement (CC BY, see CREDITS.md) where players can read it; a weaker computer measured.
+**Before it goes live:** the owner's release; a decision on the allowances marked "Not yet confirmed" in `tools/perf/exceptions.json`; the largest fleet looked at again for the slow patch; the credit for the recorded movement (CC BY, see CREDITS.md) where players can read it; a weaker computer measured.
 
 **Small and known, left for later by the owner's decision** (most of all for first person inside submarines, where people are seen from close by for long): somewhat expressionless faces and eyes; mouths at rest that are alike; small places where equipment runs into clothes; hands sit a little below the rim of the destroyer's valve wheel; beards and short curls look slightly speckled from very close; freckles and pores are one picture shared by all; a tiny notch in one trouser hem at the heel.
 
@@ -39,7 +40,7 @@ Measured on the owner's computer (RTX 5070 Ti, 3440 x 1440, high), taken in turn
 
 Three faces, a slim and a heavy build, three skin tones, heights from 1.66 to 1.92 m, all on the one approved mesh, skeleton, wardrobe and set of materials. How to look and how to add one: `tools/people/README.md`, "Different people".
 
-| | Expected | Measured (RTX 5070 Ti, 3440 x 1440, high) |
+| | Expected | Measured (RTX 5070 Ti, 1920 x 1080, high) |
 |---|---|---|
 | Graphics memory, 2 more faces and 1 more build | 6 MB | 5 MB |
 | Each further face / build | 0.7 / 5 MB | 0.9 / 3.3 MB |

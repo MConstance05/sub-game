@@ -39,7 +39,7 @@ const CLIENT = `const all = new Map(); export const createHotContext = () => ({ 
 const slash = (f) => f.replace(/\\/g, '/'), WORK = path.join(os.tmpdir(), 'visual-build');
 
 // The game of `from`, with the viewer of this folder. Another version may not have the viewer, or an older one, so its own is never used
-export async function open(browser, from, problems, size) {
+export async function open(browser, from, problems, size, address = "") {
   let vite; try { vite = await import(pathToFileURL(need.resolve('vite')).href); } catch { throw new Error('Run npm ci in the repository first'); }
   const own = slash(path.join(ROOT, 'src/dev')), src = slash(path.join(from, 'src')), other = path.resolve(from) !== path.resolve(ROOT);
   const graft = { name: 'viewer', enforce: 'pre',
@@ -48,7 +48,7 @@ export async function open(browser, from, problems, size) {
     transform(code, id) { const f = slash(id.split('?')[0]); if (f === `${src}/view/showcase.js`) return { code: `${code}\n;globalThis.__shown = SHOWN;`, map: null }; if (!other || f !== `${src}/main.js`) return null;
       const at = `/@fs/${own.replace(/^\//, '')}/inspect.js`; if (code.includes("import('./dev/inspect.js')")) return { code: code.replace("import('./dev/inspect.js')", `import('${at}')`), map: null }; return { code: `${code}\n;if (location.hash.startsWith('#inspect')) import('${at}').then((m) => m.start(window.game));`, map: null }; } };
   const server = await vite.createServer({ root: from, configFile: false, logLevel: 'error', plugins: [graft], cacheDir: path.join(WORK, `vite-${crypto.createHash('sha1').update(path.resolve(from)).digest('hex').slice(0, 10)}`), resolve: { dedupe: ['three'] }, optimizeDeps: { noDiscovery: true, include: ['three', 'peerjs'] }, worker: { format: 'es' }, server: { host: '127.0.0.1', port: 0, hmr: false, watch: null, fs: { strict: false } } }); await server.listen();
-  const page = await quietPage(browser, problems, { viewport: size }); await page.route('**/@vite/client*', (r) => r.fulfill({ contentType: 'text/javascript', body: CLIENT })); await page.goto(`${server.resolvedUrls.local[0]}#inspect?ui=0`); await page.waitForFunction(() => window.inspect, null, { timeout: 300000, polling: 200 });
+  const page = await quietPage(browser, problems, { viewport: size }); await page.route('**/@vite/client*', (r) => r.fulfill({ contentType: 'text/javascript', body: CLIENT })); await page.goto(`${server.resolvedUrls.local[0]}${address && `?${address}`}#inspect?ui=0`); await page.waitForFunction(() => window.inspect, null, { timeout: 300000, polling: 200 });
   return { page, close: async () => { await page.close().catch(() => {}); await server.close(); } };
 }
 
@@ -58,7 +58,7 @@ export async function inspect(opt) {
   if (opt.model === 'help' || opt.model === true) { console.log(HELP); return; } const began = Date.now(), params = await import(pathToFileURL(path.join(ROOT, 'src/dev/params.js')).href);
   if (opt.params === 'help') { for (const [k, p] of Object.entries(params.PARAMS)) console.log(`${k.padEnd(10)}${p.about}${p.of ? `: ${p.of.join(' ')}` : ''}`); return; }
   const [width, height] = (opt.size ?? '1600x900').split('x').map(Number), problems = []; if (!(width > 0 && height > 0)) throw new Error('--size wants something like 1600x900'); const given = params.read(opt.params ?? ''); if (given.wrong.length) throw new Error(given.wrong.join('\n'));
-  fs.mkdirSync(WORK, { recursive: true }); const browser = await launch(), doors = []; const door = async (from) => { const d = await open(browser, from, problems, { width, height }); doors.push(d); return d; };
+  fs.mkdirSync(WORK, { recursive: true }); const browser = await launch(), doors = []; const door = async (from) => { const d = await open(browser, from, problems, { width, height }, opt.address); doors.push(d); return d; };
   try {
     const now = await door(opt.from ? path.resolve(opt.from) : ROOT); const list = await now.page.evaluate(() => inspect.list());
     if (opt.models) { if (opt.json) console.log(JSON.stringify(list, null, 1)); else for (const e of list) console.log(`${e.id.padEnd(22)}${e.name} (${e.kind})${e.states.length > 1 ? `\n${' '.repeat(24)}states: ${e.states.join(', ')}` : ''}${e.set.length ? `\n${' '.repeat(24)}set: ${e.set.map((c) => `${c.k}${c.names ? ` 0-${c.names.length - 1} (${c.names.join(', ')})` : c.flag ? ' 0-1' : ` ${c.min} to ${c.max}`}`).join('; ')}` : ''}\n${' '.repeat(24)}views: ${e.views.join(', ')}`); return; }

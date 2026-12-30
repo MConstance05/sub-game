@@ -35,8 +35,8 @@
     "reason": "The detailed crew is loaded beside today's crew until it takes its place: 196 MB of pictures and 18 MB of shapes in its files, for any number of people. 48 MB of it are the clothes of the 26 jobs. Accepted by the owner on 2026-12-30 for the time being",
     "benefit": "People who hold up seen from close by. The finest level is only drawn within 3 metres, then 53,199, about 14,000 and 6,006 triangles",
     "feature": "detailed crew",
-    "cost": "Measured: 1,123 MB. Allowed before: 1085. Without the savings of 2026-12-30 it would be 1,143: the skin's large second picture was dropped (no difference seen in close-ups), equal triangle lists are shared. After loading the game holds 1,660 MB with these crews and 1,438 with today's",
-    "review": "When it takes the place of today's crews (about 27 MB on the card go then, once what they hold has a small picture of its own), or in the optimisation phase, where compressed pictures would save about three quarters",
+    "cost": "Measured: 1,123 MB. Allowed before: 1085. This counts the files as they are. In the game the pictures are packed on the graphics card (src/view/squeeze.js): after loading it holds 1,517 MB with these crews and 1,438 with today's, inside the budget of 1,600. A card that cannot read packed pictures holds 1,688",
+    "review": "When it takes the place of today's crews",
     "until": "2027-06-30"
   },
   {

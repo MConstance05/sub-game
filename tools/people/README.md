@@ -59,13 +59,13 @@ The two fleet scenes are seen from afar, where the people are small. No stutters
 
 After the refinement of the clothes (same day, two runs each in turns, **at 1920 x 1080**): flight deck 226 and 209, carrier from the air 167 and 161, largest fleet 100 and 100, twice that 62 and 61. First visit 15.3 and 16.0 s, later visits 8.7 and 9.0 s (three starts each).
 
-**Memory on the graphics card** after loading, whole game: 1,438 MB with today's crews, 1,660 MB with these (+222; before the savings +241). Where it goes, once for any number of people: skin 48 MB, cloth 48, equipment 48, clothes of the other jobs 48 (each two pictures of 2048 and one of 1024), hair and eyes 4, shapes and triangle lists 26.
+**Memory on the graphics card** after loading, whole game: 1,438 MB with today's crews, 1,660 MB with these (+222; before the savings +241), 1,688 MB with all faces and builds. **Since 31 December the pictures are packed on the card while the game loads (`src/view/squeeze.js`): 1,517 MB (+79).** Newest times and memory: `docs/character-diversity.md`. Where it went before packing, once for any number of people: skin 48 MB, cloth 48, equipment 48, clothes of the other jobs 48 (each two pictures of 2048 and one of 1024), hair and eyes 4, shapes and triangle lists 26.
 - Saved so far: equal triangle lists are made once and kept in 16 bits where that is enough; the skin's third picture stays at 1024 (no visible difference at a hand's breadth); large pictures are fetched at once instead of the small ones first when both would be needed.
 - Looked at and left alone: the colour and relief of cloth and equipment at 1024 (they lose clearly more than the skin does, by the numbers about 37 dB against 42; not judged by eye).
 - Goes when today's crews are replaced: about 27 MB of their pictures, once the things they hold (binoculars, crank, roller, bag) have a small picture of their own. They share those of today's crew.
-- For the optimisation phase: compressed pictures (KTX2) would take about a quarter of the memory, for the whole game.
+- `squeeze.js` can pack other pictures of the game as well. It costs loading time (about a second more on the first visit) and no download. KTX2 files would save the loading time and cost download.
 
-**Accepted costs:** beyond the guide for people in draw calls, triangles, memory and size. Each has an allowance of its own in `tools/perf/exceptions.json`, just above what was counted, with the allowance before, the reason and an end on 2027-06-30. When the crews go live, `loaded/memory.textures` (+196 MB), `loaded/memory.total` (1,660 MB, the budget is 1,600) and `carrier-deck/draws.mean` (+82) need one too.
+**Accepted costs:** beyond the guide for people in draw calls, triangles, memory and size. Each has an allowance of its own in `tools/perf/exceptions.json`, just above what was counted, with the allowance before, the reason and an end on 2027-06-30. When the crews go live, `npm run perf -- quick` compares them with today's for the first time: expect `carrier-deck/draws.mean` (about +100) to ask for a decision. Memory after loading stays inside its budget of 1,600 MB.
 
 **Still to do before they replace anybody:** the owner's word; the credit for the recorded movement (CC BY, see CREDITS.md) where players can read it.
 
