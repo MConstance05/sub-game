@@ -163,7 +163,7 @@ The [performance audit](https://github.com/MConstance05/sub-game/pull/141) is a 
 
 ## 8. Decisions I need from you
 
-**First, because they decide what starts. All four APPROVED as recommended by the owner on 31 December 2026. Stages 0 and 1 are in pull requests 143 and 144, the prototypes of stages 2 to 4 in the one stacked on them:**
+**First, because they decide what starts. All four APPROVED as recommended by the owner on 31 December 2026. Stage 0 is live since 31 December (pull request 143), stage 1 follows (144). The prototypes of stages 2 to 4 are in 145, kept separate. The owner is provisionally happy with 130 × 12.8 m, three decks and seven rooms, and walks through before the layout is final. Until then no detailed modelling:**
 
 | | Question | Recommended | Otherwise |
 | --- | --- | --- | --- |
@@ -189,6 +189,19 @@ The [performance audit](https://github.com/MConstance05/sub-game/pull/141) is a 
 | **10** | Who may use the port, and is it safe? | **Everybody, exposed,** with a warning and a small defence | Safe harbour, or belonging to a side |
 | **11** | Are destroyed weapons or a lost repair team ever replaced there? | **No.** For weapons you have decided that a hull repair doesn't include it | A separate, long job, later |
 | **12** | Rounds on maps with a port? | **25 minutes** | 15, with the port near the middle |
+
+**After the walk, before the new boat is modelled in detail** (reasons and plans in `docs/submarine-layout-review.md` of pull request 145):
+
+| | Question | Recommended |
+| --- | --- | --- |
+| **A** | Layout 1, layout 2, or a mix? | **Layout 2** |
+| **B** | How wide is the way beside the command table? | **0.8 m**, if it is comfortable on foot |
+| **C** | A hatch for loading torpedoes and stores? | **Yes.** It is the only hole in the hull that was forgotten |
+| **D** | Which rooms can be entered? | Mess, bunks, radio room, captain's cabin. **Only doors** for the rest |
+| **E** | A second helm place aft? | **Yes**, as the emergency reserve for a lost control room |
+| **F** | Do the folding drone and the deck launcher share one bay? | **Yes** |
+
+Two things later stages depend on, found by the same review: finished rooms are made in pieces of at most one frame spacing (1.5 m), or the hull can't fold with them (stage 12), and the deck between the last silo and the anti-missile hatches stays free for a divers' shelter.
 
 **Later, no hurry:** the key for the large board, and the order of the classes. My proposal for the order: attack boat after the multipurpose boat, because it is smaller and uses most of the same parts.
 
