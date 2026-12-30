@@ -85,13 +85,19 @@ export function sendHawk(g, ship, m) {
   const h = ship.hawk; if (h.lost || h.wait > 0) return; const p = padOf(ship);
   helicopter(g, ship.cid, m, { ...p, hdg: ship.hdg, v: ship.v, state: 'lift', home: ship }); g.emit({ e: 'hawkUp', x: r0(ship.x), z: r0(ship.z) }, g.hearing({ ...ship, y: -5, id: null }, 2600, false));
 }
-// On its way up from the pad or down onto it, it moves with the ship
+// On its way up from the pad or down onto it, it moves with the ship: as the pad itself moves, also when she turns, so that its wheels don't slide over the deck.
+// It comes in with the speed it has, against the pad, and loses that bit by bit: taking the ship's speed in one go was a jerk
+const PULL = 1.15, HEAVE = 2.4; // how firmly it is steered to the middle of the pad, and how fast it can begin or end a climb, m/s²
 function onPad(g, q, dt) {
-  const K = WARSHIP.hawk, p = padOf(q.home), up = q.state === 'lift', k = up ? 1 : Math.min(1, dt * 1.6), s = q.home; q.t += dt; q.v = s.v; q.pitch *= 1 - Math.min(1, dt * 2); q.roll *= 1 - Math.min(1, dt * 2);
-  q.x += Math.sin(s.hdg) * s.v * dt; q.z -= Math.cos(s.hdg) * s.v * dt; q.x += (p.x - q.x) * k; q.z += (p.z - q.z) * k; q.hdg = wrapAngle(q.hdg + wrapAngle(s.hdg - q.hdg) * k);
-  if (up) { if (q.t > K.spin) q.y += K.climb * dt; else q.y = p.y; q.power = clamp(q.t / K.spin, 0, 1); if (q.y > p.y + 13) { q.state = 'move'; q.power = 1; } return; }
-  if (Math.hypot(p.x - q.x, p.z - q.z) < 2.5 || q.y < p.y + 5) q.y = Math.max(p.y, q.y - 2.6 * dt);
-  if (q.y <= p.y && (q.power = Math.max(0, (q.power ?? 1) - dt / 5)) === 0) { q.dead = true; Object.assign(s.hawk, { wait: K.rearm, fish: q.fish, darts: q.darts }); }
+  const K = WARSHIP.hawk, p = padOf(q.home), up = q.state === 'lift', s = q.home, w = q.stood && g.time - q.stood.t < 0.1 ? q.stood : null, gone = w ? { x: p.x - w.x, z: p.z - w.z, h: wrapAngle(s.hdg - w.h) } : { x: Math.sin(s.hdg) * s.v * dt, z: -Math.cos(s.hdg) * s.v * dt, h: 0 }; q.stood = { x: p.x, z: p.z, h: s.hdg, t: g.time };
+  if (!w || q.t === 0) Object.assign(q, { ux: up ? 0 : Math.sin(q.hdg) * q.v - gone.x / dt, uz: up ? 0 : -Math.cos(q.hdg) * q.v - gone.z / dt, uh: 0, uy: up ? 0 : q.uy ?? 0 }); // its speed over the pad
+  q.t += dt; q.v = s.v; q.pitch *= 1 - Math.min(1, dt * 2); q.roll *= 1 - Math.min(1, dt * 2); q.x += gone.x; q.z += gone.z; q.hdg = wrapAngle(q.hdg + gone.h);
+  const soft = (left, v) => v - (PULL * PULL * left + 2 * PULL * v) * dt;
+  if (up) { q.x = p.x; q.z = p.z; q.hdg = s.hdg; } else { q.ux = soft(q.x - p.x, q.ux); q.uz = soft(q.z - p.z, q.uz); q.uh = soft(wrapAngle(q.hdg - s.hdg), q.uh); q.x += q.ux * dt; q.z += q.uz * dt; q.hdg = wrapAngle(q.hdg + q.uh * dt); }
+  const climb = (want) => { q.uy += clamp(want - q.uy, -HEAVE * dt, HEAVE * dt); q.y += q.uy * dt; };
+  if (up) { if (q.t > K.spin) climb(K.climb); else q.y = p.y; q.power = clamp(q.t / K.spin, 0, 1); if (q.y > p.y + 13) { q.state = 'move'; q.power = 1; } return; }
+  if (Math.hypot(p.x - q.x, p.z - q.z) < 2.5 || q.y < p.y + 5) climb(-Math.min(2.6, 0.45 + (q.y - p.y) * 0.9)); else climb(0); if (q.y < p.y) { q.y = p.y; q.uy = 0; }
+  if (q.y <= p.y + 1e-3 && (q.power = Math.max(0, (q.power ?? 1) - dt / 5)) === 0) { q.dead = true; Object.assign(s.hawk, { wait: K.rearm, fish: q.fish, darts: q.darts }); }
 }
 function callHeli(g, s, m) {
   if (!g.allowed('heli')) return;
@@ -166,7 +172,7 @@ function moveHeli(g, q, dt) {
   if (q.state === 'move' && (q.left <= 0 || (q.fish + q.darts <= 0 && !(q.home && scansOn(g, q))))) headHome(g, q);
   if (q.state === 'go') { const a = Math.atan2(q.x, -q.z); q.tx = q.x + Math.sin(a) * 900; q.tz = q.z - Math.cos(a) * 900; to = { x: q.tx, z: q.tz }; high = H.cruise; if (Math.hypot(q.x, q.z) > WORLD.half) { q.dead = true; return; } }
   if (q.state === 'home' && q.wing) { const p = padWay(g, q); if (!p) { if (q.state === 'home') q.left = -999; return; } to = p; high = p.high; } else if (q.state === 'home') { // back to the ship, aiming ahead of the pad by as much as it lags behind
-    const p = padOf(q.home), s = q.home, lead = s.v / 0.42, near = Math.hypot(p.x - q.x, p.z - q.z); to = { x: p.x + Math.sin(s.hdg) * lead, z: p.z - Math.cos(s.hdg) * lead }; high = near > 260 ? H.cruise : p.y + 13;
+    const p = padOf(q.home), s = q.home; q.stood = { x: p.x, z: p.z, h: s.hdg, t: g.time }; const lead = s.v / 0.42, near = Math.hypot(p.x - q.x, p.z - q.z); to = { x: p.x + Math.sin(s.hdg) * lead, z: p.z - Math.cos(s.hdg) * lead }; high = near > 260 ? H.cruise : p.y + 13;
     if (near < 9 && q.y < p.y + 20) { q.state = 'land'; q.t = 0; return; }
   }
   if (q.state === 'come' && d > 260) high = H.cruise; if (threat && q.state !== 'home') high = Math.min(high, JET.hover.skims); // under its radar
@@ -177,7 +183,8 @@ function moveHeli(g, q, dt) {
   if (far > 12) q.hdg = wrapAngle(q.hdg + clamp(wrapAngle(b - q.hdg), -H.turn * dt, H.turn * dt));
   q.v += clamp(pace * Math.max(0, Math.cos(wrapAngle(b - q.hdg))) - q.v, -H.brake * dt, H.accel * dt);
   const vx = Math.sin(q.hdg) * q.v, vz = -Math.cos(q.hdg) * q.v; q.x += vx * dt; q.z += vz * dt;
-  const y = Math.max(high, clear(g, q.x, q.z, [Math.sin(q.hdg), -Math.cos(q.hdg)], high * 0.8)); q.y += clamp(y - q.y, -9 * dt, 12 * dt);
+  const y = Math.max(high, clear(g, q.x, q.z, [Math.sin(q.hdg), -Math.cos(q.hdg)], high * 0.8));
+  if (q.home && !q.wing && Math.hypot(q.home.x - q.x, q.home.z - q.z) < 200) { q.uy = (q.uy ?? 0) + clamp(clamp((y - q.y) * 1.1, -9, 12) - (q.uy ?? 0), -HEAVE * dt, HEAVE * dt); q.y += q.uy * dt; } else { q.uy = 0; q.y += clamp(y - q.y, -9 * dt, 12 * dt); } // by its ship it goes up and down without jerks
   q.pitch += (clamp(((was - q.v) / dt) * 0.028 - q.v * 0.0016, -0.3, 0.28) - q.pitch) * Math.min(1, dt * 2.5); q.roll += (clamp(wrapAngle(b - q.hdg), -1, 1) * (far > 12 ? clamp(q.v / 60, 0, 1) * 0.6 : 0) - q.roll) * Math.min(1, dt * 2);
   rotorHeard(g, q);
 }
