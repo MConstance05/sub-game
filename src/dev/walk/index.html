@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Walk through the grey submarine</title>
+<style>
+html,body{margin:0;height:100%;background:#0a1518;color:#e9f1f3;font:500 16px/1.45 "Barlow Condensed",system-ui,sans-serif;overflow:hidden}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+#aim{position:fixed;left:50%;top:50%;width:5px;height:5px;margin:-3px;border-radius:50%;background:#fffc;box-shadow:0 0 3px #000}
+#say{position:fixed;left:50%;top:62%;transform:translateX(-50%);background:#06141ad9;padding:6px 14px;border-radius:4px;font-size:19px}#say:empty{display:none}#say b{color:#ffc452;margin-right:8px}
+#where{position:fixed;left:18px;top:14px;text-shadow:0 1px 3px #000;font-size:19px}#where small{display:block;font-size:15px;color:#a9c3c8;white-space:pre}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:#0a1518e8;cursor:pointer}#start div{max-width:600px;padding:20px}#start h1{font-size:30px;margin:0 0 6px}#start table{border-spacing:0 3px}#start td:first-child{color:#ffc452;padding-right:20px;white-space:nowrap}
+.film #start,.film #aim{display:none}
+</style></head>
+<body><canvas id="view"></canvas><div id="aim"></div><div id="where"></div><div id="say"></div>
+<div id="start"><div><h1>Grey submarine, on foot</h1><p>A prototype for judging size and movement. Nothing here is final, and none of it is in the game. Click to begin.</p>
+<table><tr><td>W A S D, mouse</td><td>walk and look, Shift to hurry</td></tr><tr><td>E</td><td>doors, ladders, seats, command table</td></tr><tr><td>H</td><td>your height: 1.66, 1.79 or 1.92 m</td></tr><tr><td>1 to 8</td><td>stop, steady, full speed, hard turn, dive, surface, 25° bow down, near blast</td></tr><tr><td>[ and ]</td><td>less or more water in the room you are in</td></tr><tr><td>L</td><td>lights: white, red for the night, reserve</td></tr><tr><td>B</td><td>open a hole in the hull beside the control room</td></tr><tr><td>V</td><td>see the boat from outside, and back</td></tr><tr><td>T</td><td>top of the sail, when the boat is on the surface</td></tr><tr><td>K</td><td>camera fixed to the deck, or leaning as a body does</td></tr><tr><td>P</td><td>what it costs to draw</td></tr></table></div></div>
+<script type="module" src="./walk.js"></script></body></html>
