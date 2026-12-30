@@ -88,6 +88,12 @@ From the numbers, without a test: the boat is 18 % longer and has 35 % more side
 
 **Recommended:** keep speed, turning and hull health as they are, move the camera back, correct the needle's aim for where it leaves the boat, and play a few matches before touching any balance. Nothing of this has been changed.
 
+## The foundations under it
+
+- **One answer to "may I fire?"** (#143). `src/sim/orders.js` answers for keys, map, Strike Plan, automatic fire, computer captains, rearming and the network, with a reason. A destroyed hatch, silo or tube stays destroyed for the match, for players and computer boats alike: `src/sim/losses.js`. 48 recorded fights with nothing destroyed come out number for number as before.
+- **One description of today's submarine** (#144). `src/boats/multipurpose.js` says how big it is and where everything sits. The rules, the picture and the tools read it. Fights come out the same number for number, and pictures of the boat are the same to the pixel.
+- **Still with numbers of their own:** the Blender scripts, the skin shader, the furniture of today's interior, and the drawing in the missile panel. They only matter when the new boat is modelled.
+
 ## Will it hold later
 
 - **Damage and flooding:** pressure hull, outer hull, tanks, rooms, doors and every machine are separate things with a place, which is what the damage design needs. Holes are cut with a sphere in the shader, the same way for a wall seen from inside and from outside.
