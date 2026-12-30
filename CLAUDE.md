@@ -6,6 +6,8 @@ Browser submarine game: three.js and Vite, no framework. `README.md` explains th
 
 The state of the technology, measured limits, and the recommended path are in `docs/technical-assessment.md`. Read it before a large technical change. Tools to measure again: `tools/perf/README.md`.
 
+What is fragile in the code, and which cleanup belongs before which feature: `docs/codebase-health.md` and `docs/cleanup-roadmap.md`. Look there before starting a new submarine class, teams, shared boats, servers or a division of `main.js`. Its items aren't commissioned by themselves either.
+
 ## Visual work
 
 **For anything that changes what the player sees, use the `visual-design-and-quality` skill first**, whether or not the request mentions it: models, materials, light, water, effects, animation, damage, terrain, icons, HUD, visual bugs, and planning or reviewing any of these. The result has to be looked at in rendered pictures and corrected before it is shown to the owner; a first version that merely works is not finished.
