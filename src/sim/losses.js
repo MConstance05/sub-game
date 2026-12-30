@@ -1,10 +1,12 @@
 // Which of a submarine's weapon places are still there. A place is one hatch, silo, tube, door or launcher, named as in the lists of open hatches: 'c3' is
 // the fourth cruise hatch, 'n0' the first silo. One that is blown away stays so until the round is over, whatever becomes of the hole that shows it:
 // `s.razed` holds the names (not `lost`: on ships that means the whole ship), and nothing in the game takes one out again. Everything that fires asks here which place is next, and what is lost goes with it.
-import { CRUISE, AIRDEFENCE, SILOS, COUNTERS, TUBES, DECOYS, MINEPORTS, BUOYHATCH, LAUNCHER, DECK } from './ports.js';
-import { ANTI, HYPER, ICBM, MISSILE, SCAN, SUB, PODS } from './constants.js';
+import { PLACES } from './ports.js';
+import { boatOf } from '../boats/index.js';
+import { radiusAt } from '../boats/shape.js';
+import { ANTI, HYPER, ICBM, MISSILE, PODS } from './constants.js';
 
-export const PLACES = { c: CRUISE, s: AIRDEFENCE, n: SILOS, a: COUNTERS, t: TUBES, d: DECOYS, m: MINEPORTS, b: [BUOYHATCH], p: [[SCAN.tube.x + 2.3, SCAN.tube.y, SCAN.tube.z]], r: [[0, DECK, LAUNCHER.z]] };
+export { PLACES };
 const HELD = { c: null, n: null, s: 'sams', a: 'antis' }; // the stock that lies in the places themselves. Silos and cruise hatches know what each one holds
 export const isLost = (s, kind, n) => s.razed.has(kind + n);
 export const soundOf = (s, kind) => PLACES[kind].map((_, n) => n).filter((n) => !isLost(s, kind, n));
@@ -25,9 +27,8 @@ export const room = (s, kind, most) => { const n = soundOf(s, kind).length; retu
 
 // The places whose middle lies inside a hole [distance along the hull, angle, size]. The edge of a hole is ragged, between 0.34 and 0.68 of its size from the middle (hull.js): half way counts
 export const REACH = 0.51;
-const bow = (z) => Math.sqrt(Math.max(0, 1 - Math.min(1, (-39 - z) / 16) ** 2.3)), radius = (z) => SUB.radius * (z < -39 ? bow(z) : z < 17 ? 1 : 1 - 0.82 * ((z - 17) / 38) ** 1.75);
-export function placesUnder([z, a, size]) {
-  const x = Math.sin(a) * radius(z), y = Math.cos(a) * radius(z), out = [];
+export function placesUnder([z, a, size], boat) {
+  const r = radiusAt(boatOf(boat).hull, z), x = Math.sin(a) * r, y = Math.cos(a) * r, out = [];
   for (const kind in PLACES) PLACES[kind].forEach(([u, v, w], n) => { if (Math.hypot(u - x, v - y, w - z) < REACH * size) out.push(kind + n); });
   return out;
 }
