@@ -12,7 +12,7 @@ import { auditAssets, pictureSize } from '../tools/perf/lib/assets.mjs';
 import { growing } from '../tools/perf/lib/leak.mjs';
 import { markdown, html } from '../tools/perf/lib/report.mjs';
 import { choose, SCENARIOS, WORK } from '../tools/perf/scenarios.mjs';
-import { digestLive, merge, metric } from '../tools/perf/lib/render.mjs';
+import { digestLive, merge, metric, spreadOf } from '../tools/perf/lib/render.mjs';
 
 const budgets = JSON.parse(fs.readFileSync('tools/perf/budgets.json', 'utf8')), exceptions = JSON.parse(fs.readFileSync('tools/perf/exceptions.json', 'utf8'));
 const machine = { cpu: 'Some processor', platform: 'linux', node: 'v22.1.0', os: 'x' }, page = { renderer: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti Direct3D11)', drawn: [3440, 1440], screen: [3440, 1440], quality: 'high', browser: 'Chrome/1' };
@@ -22,7 +22,7 @@ const counted = (v, unit = 'calls') => metric(v, unit, 'counted'), timed = (runs
 test('numbers about frames mean what they say', () => {
   const even = frameStats(Array(1000).fill(10)); assert.equal(even.fps, 100); assert.equal(even.low1, 100); assert.equal(even.pacing, 0); assert.equal(even.stutters, 0);
   const l = Array(1000).fill(10); for (let i = 100; i < 1000; i += 100) l[i] = 60; const s = frameStats(l); assert.equal(s.stutters, 9); assert.ok(Math.abs(s.low1 - 1000 / 55) < 0.01); assert.equal(s.worst, 60); assert.equal(s.over['50'], 9); assert.equal(s.median, 10); assert.equal(s.low01, undefined); // too few frames for one in a thousand
-  assert.equal(quantile([1, 2, 3, 4], 0.5), 2); assert.equal(median([4, 1, 3, 2]), 2.5); assert.equal(spread([5, 5, 5]), 0); assert.equal(slope([0, 1, 2], [1, 3, 5]), 2); assert.equal(frameStats([]), null);
+  assert.equal(quantile([1, 2, 3, 4], 0.5), 2); assert.equal(median([4, 1, 3, 2]), 2.5); assert.equal(spread([5, 5, 5]), 0); assert.equal(slope([0, 1, 2], [1, 3, 5]), 2); assert.equal(frameStats([]), null); assert.deepEqual(spreadOf([2.1, 2.9, 17, 400]), { 2: 2, 17: 1, 100: 1 });
   assert.equal(boundBy({ work: 9, gpu: 3, frame: 10 }), 'processor'); assert.equal(boundBy({ work: 3, gpu: 9, frame: 10 }), 'graphics card'); assert.equal(boundBy({ work: 2, gpu: 2, frame: 10 }), 'neither'); assert.equal(boundBy({ work: 2, gpu: null, frame: 10 }), 'unknown');
 });
 
