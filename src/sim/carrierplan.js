@@ -37,7 +37,7 @@ export const SPOTS = [
 export const PARKED = [
   ...[[-6.47, -64.91, 2.52], [-8.48, -81.12, 2.35], [-10.44, -96, 2.2], [-11, -111.55, 2.41], [-11.49, -126.98, 2.21], [-10.41, -142.5, 2.39]].map(([x, z, h]) => ({ kind: 'jet', x, z, h, not: 'cat2' })), // pushed there by hand, so no two stand quite alike
   { kind: 'jet', x: 26.6, z: 111.6, h: -1.5, not: 'j6' }, { kind: 'jet', x: 25.8, z: 126.3, h: -1.64, not: 'j7' }, { kind: 'jet', x: 26.7, z: 139.6, h: -1.46, not: 'j8' },
-  { kind: 'heli', x: -32.2, z: 124.3, h: 1.51 }, { kind: 'heli', x: -32.2, z: 130, h: 1.63 },
+  { kind: 'heli', x: -32.2, z: 123.9, h: 1.51 }, { kind: 'heli', x: -32.2, z: 130.8, h: 1.63 },
 ];
 // Taxiways: crossings and the ways between them. `strip`: only while nobody is landing
 export const LANES = {
