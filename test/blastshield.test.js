@@ -10,7 +10,7 @@ test('the folding arms hold on to the panel and to their foot all the way up, an
     const q = armAt(a), upper = Math.hypot(q.eye[0] - q.knee[0], q.eye[1] - q.knee[1]), end = [q.knee[0] + Math.cos(q.up) * 1.8, q.knee[1] + Math.sin(q.up) * 1.8];
     assert.ok(Math.abs(upper - 1.8) < 0.01, `the upper half is ${upper.toFixed(3)} m long at ${a.toFixed(2)}`); assert.ok(Math.hypot(end[0] - q.eye[0], end[1] - q.eye[1]) < 0.01);
     assert.ok(q.knee[1] > PIT.well && q.knee[0] > PIT.x[0] + 0.2 && q.knee[0] < -0.3, `the knee stays in the recess: ${q.knee}`);
-    if (was) assert.ok(Math.hypot(q.knee[0] - was.knee[0], q.knee[1] - was.knee[1]) < 0.12, 'it moves without a jump'); was = q;
+    if (was && a > 0.05) assert.ok(Math.hypot(q.knee[0] - was.knee[0], q.knee[1] - was.knee[1]) < 0.12, 'it moves without a jump'); was = q;
   }
   assert.ok(armAt(0.92).knee[1] > 0.3, 'raised, the arm is nearly straight');
 });

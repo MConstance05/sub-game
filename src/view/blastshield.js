@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-export const PIT = { x: [-4.4, 0.02], z: 5.53, floor: -0.55, well: -1.75 };
+export const PIT = { x: [-4.4, 0.02], z: 5.53, floor: -0.55, well: -1.95 };
 export const SHIELD = { long: 4.38, half: 5.5, face: 0.09 }; // the plate the flames meet: from the hinge up, to each side, and how far its face is from the hinge
 const EYE = [-2.99, -0.2], FOOT = [-2.95, -0.72], UPPER = 1.8, LOWER = 1.35, ARMS = [4.09, 5.08, 2.25, 3.24, 0.42, 1.41, -1.41, -0.42, -3.24, -2.25, -5.08, -4.09]; // the eye on the panel and the foot in the well, and how long the two halves of an arm are
 const CREAM = 0xa5957a, PALE = 0xb4ad9c, STEEL = 0x6d6c67, DARK = 0x17150f, OIL = 0x3a352b, YELLOW = 0xb08a1c;
