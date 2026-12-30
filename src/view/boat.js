@@ -168,7 +168,7 @@ export function createSubmarine() {
   part.wells.visible = false; part.masts.position.y = LOWERED;
 
   let soft = false; // it has been hit, and is drawn with the shapes that can bend
-  let rooms = null, inside; // the rooms inside are only there once something has opened the hull
+  let rooms = null, furnished = '', inside; // the rooms inside are only there once something has opened the hull
   const holed = () => { if (inside) return; k.interior ??= refined(buildInterior(), () => 1.3); inside = new THREE.Mesh(k.interior, hullMaterial(k.rooms, damage, 'inside')); g.add(inside); fit(); };
   const add = (geo, mat) => { const o = new THREE.Mesh(soft && geo.attributes._paint ? bendable(geo) : geo, mat); g.add(o); return o; };
 
@@ -180,7 +180,8 @@ export function createSubmarine() {
   const fit = () => {
     if (!soft && !inside) return; const marks = []; for (const v of damage.uScars.value) if (v.w > 0) marks.push([v.x, v.y, v.z, v.w * 2.5, 1]); for (let i = 0; i < damage.uDented.value; i++) { const v = damage.uDents.value[i]; marks.push([v.x, v.y, v.z, v.w * 1.6]); }
     const was = own, whole = damage.uCrush.value > 0 || damage.uBend.value.y !== 0; if (soft) { own = whole ? null : refinedNear(fine, marks); part.skin.geometry = own ?? fine; if (was) letGo(was); }
-    if (inside) { const old = rooms; inside.geometry = rooms = refinedNear(k.interior, marks.filter((m) => m[4]).map(([x, y, z, r]) => [x, y, z, r * 0.6])); if (old) letGo(old); }
+    const holes = marks.filter((m) => m[4]), now = holes.join('|'); // the rooms only change with the holes
+    if (inside && (!rooms || now !== furnished)) { const old = rooms; furnished = now; inside.geometry = rooms = refinedNear(k.interior, holes.map(([x, y, z, r]) => [x, y, z, r * 0.6])); if (old) letGo(old); }
   };
   // Hits: [distance along the hull, angle, size]. The hull shader cuts the holes, plates go round them
   let known = 0, plates = [];
@@ -196,9 +197,9 @@ export function createSubmarine() {
     if (plates.length) g.add(...plates); if (plates.length && !inside) holed(); else fit();
   };
   // Dents: [distance along the hull, angle, size, how deep, 0 to 1]. The hull shader presses them in
-  let dented = null;
+  let dented = '', lately = null; // every message brings a list of its own, so what is in it has to be compared: working out the skin again takes milliseconds
   u.dents = (list = []) => {
-    if (list === dented || (!list.length && !damage.uDented.value)) return; dented = list; if (list.length) soften(); damage.uDented.value = Math.min(MAX_DENTS, list.length);
+    if (list === lately) return; lately = list; const now = list.join('|'); if (now === dented) return; dented = now; if (list.length) soften(); damage.uDented.value = Math.min(MAX_DENTS, list.length);
     list.slice(0, MAX_DENTS).forEach(([z, a, r, deep], i) => { const p = hullPoint(z, a); damage.uDents.value[i].set(p.x, p.y, p.z, r); damage.uDeep.value[i] = deep; }); for (const q of Object.values(pods)) q.settle(); fit();
   };
   // 0 is whole, 1 is crushed flat
