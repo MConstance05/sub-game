@@ -11,4 +11,4 @@ def out(src, name, size, q, alpha=False):
     o = bpy.data.images.new(name, a.shape[1], a.shape[0], alpha=alpha); o.colorspace_settings.name = 'Non-Color'; o.alpha_mode = 'CHANNEL_PACKED'; o.pixels.foreach_set(a.astype(np.float32).ravel()); p = os.path.join(OUT, name + '.webp'); o.filepath_raw = p; o.file_format = 'WEBP'; o.save(filepath=p, quality=q); print(name, a.shape[1], os.path.getsize(p) // 1024, 'KB')
 for g in ('skin', 'cloth', 'gear', 'work'):
     for kind, q in (('color', 88), ('normal', 92), ('arm', 84)): out(f'textures/{g}-{kind}.png', f'{g}-{kind}-far', 1024, q); kind == 'arm' or out(f'textures/{g}-{kind}.png', f'{g}-{kind}', 2048, q)
-out('textures/hair.png', 'hair', 1024, 88, True); out('eye.png', 'eye', 512, 92)
+out('textures/skin-own.png', 'skin-own', 1024, 84); out('textures/hair.png', 'hair', 1024, 88, True); out('eye.png', 'eye', 512, 92)

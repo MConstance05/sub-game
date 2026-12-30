@@ -1,9 +1,9 @@
 # export.py: all painted pieces as plain lists for pack.mjs, in the game's axes (right +x, up +y, forward -z). -> parts.json, parts.bin
 from common import *
 import eyes, mouth, refine
-PARTS = ['face', 'hands', 'arms', 'hair', 'hair_low', 'jersey', 'trousers', 'shirt', 'vest', 'helmet', 'goggles_up', 'goggles_down', 'belt', 'radio', 'boots', 'gloves', 'tool', 'overall', 'slacks', 'white', 'kapok', 'armour', 'hardhat', 'cap', 'combat', 'tape', 'pouches', 'chains', 'marks', 'shades', 'names', 'silver', 'rolled', 'bosun']
-WORK_ = PARTS[17:]  # the clothes and the equipment of the other jobs, on a sheet of their own
-TINT = dict(gloves=7, rolled=1, jersey=1, vest=2, helmet=3, hair=5, hair_low=5, brows=5, lashes=5, overall=1, white=1, names=1, tape=1, slacks=6, kapok=2, armour=2, marks=2, hardhat=3, cap=3, combat=3); LIFT = .0225  # the soles, under the bare foot
+PARTS = ['face', 'hands', 'arms', 'hair', 'hair_low', 'jersey', 'trousers', 'shirt', 'vest', 'helmet', 'goggles_up', 'goggles_down', 'belt', 'radio', 'boots', 'gloves', 'tool', 'overall', 'slacks', 'white', 'kapok', 'armour', 'hardhat', 'cap', 'combat', 'tape', 'pouches', 'chains', 'marks', 'shades', 'names', 'silver', 'rolled', 'bosun', 'hair_part', 'hair_curl', 'hair_back', 'bun', 'braid', 'moustache', 'beard']; HAIRS = PARTS[34:]
+WORK_ = PARTS[17:34]  # the clothes and the equipment of the other jobs, on a sheet of their own
+TINT = dict(gloves=7, rolled=1, jersey=1, vest=2, helmet=3, hair=5, hair_low=5, **{n: 5 for n in HAIRS}, brows=5, lashes=5, overall=1, white=1, names=1, tape=1, slacks=6, kapok=2, armour=2, marks=2, hardhat=3, cap=3, combat=3); LIFT = .0225  # the soles, under the bare foot
 empty(); D = {}
 for f in ('hair', 'painted_cloth', 'painted_gear', 'painted_work'):
     for n, o in take(f).items(): D.setdefault(n.split('.')[0], o)
@@ -104,34 +104,45 @@ steady(D['jersey'], 1.425, 1.462, .0042, .16, .4, .4); cling(D['jersey'], D['ski
 import cloth as cl
 for n in ('overall', 'white'): steady(D[n], 1.425, 1.462, .0, .16, .3, .3)
 sk_ = D['skin']; vs = verts(D['shirt']); up_ = (vs[:, 2] > 1.42) & (np.hypot(vs[:, 0], vs[:, 1] + .02) < .095); vs[up_] = cl.outside(vs[up_], BVHTree.FromPolygons(verts(sk_).tolist(), [list(p.vertices) for p in sk_.data.polygons]), np.full(up_.sum(), .0030)); M_ = np.linalg.inv(np.array(D['shirt'].matrix_world)); put(D['shirt'], vs @ M_[:3, :3].T + M_[:3, 3])
+def hem(o, boots, low=.185, high=.250, gap=.0045):  # the end of a straight trouser leg falls smoothly over the boot: what the simulation crumpled into itself there is drawn even and laid on the outside of the boot
+    v = verts(o); e = edges(o); n = np.bincount(e.ravel(), minlength=len(v)); use = {}
+    for p in o.data.polygons:
+        for k in p.edge_keys: use[k] = use.get(k, 0) + 1
+    rim = np.zeros(len(v), bool); rim[[i for k, c in use.items() if c == 1 for i in k]] = True; re_ = np.array([k for k, c in use.items() if c == 1 and max(v[k[0], 2], v[k[1], 2]) < high]).reshape(-1, 2); rn = np.bincount(re_.ravel(), minlength=len(v)); k = smooth(high, low, v[:, 2]); body = BVHTree.FromPolygons(verts(boots).tolist(), [list(p.vertices) for p in boots.data.polygons]); near = np.where(v[:, 2] < .135)[0]
+    for j in range(160):
+        m = np.stack([np.bincount(e[:, 0], v[e[:, 1], c], len(v)) + np.bincount(e[:, 1], v[e[:, 0], c], len(v)) for c in range(3)], 1) / np.maximum(n, 1)[:, None]; mr = np.stack([np.bincount(re_[:, 0], v[re_[:, 1], c], len(v)) + np.bincount(re_[:, 1], v[re_[:, 0], c], len(v)) for c in range(3)], 1) / np.maximum(rn, 1)[:, None]
+        t = np.where((rim & (rn > 0))[:, None], mr, m); t[rim, 2] = v[rim, 2] * .7 + t[rim, 2] * .3; v = v + (t - v) * (k * (.6 if j % 2 == 0 else -.615))[:, None]
+        if j % 8 == 7: v[near] = cl.outside(v[near], body, np.full(len(near), gap) * k[near])
+    M_ = np.linalg.inv(np.array(o.matrix_world)); put(o, v @ M_[:3, :3].T + M_[:3, 3])
+hem(D['slacks'], D['boots'])
+for v_ in D['pouches'].data.vertices:  # the pouches hang on the belt (workwear.py says the same for the next time they are made)
+    g_ = {D['pouches'].vertex_groups[q.group].name: q.weight for q in v_.groups}; t_ = next((n for n in g_ if n.startswith('thigh')), None)
+    if t_ and g_[t_] > .1: w_ = .10 if v_.co[1] < .02 else 0; D['pouches'].vertex_groups[t_].add([v_.index], w_, 'REPLACE'); D['pouches'].vertex_groups['pelvis'].add([v_.index], 1 - w_, 'REPLACE')
 OUT = []
 a, b = (np.array(rig.data.bones[n].head_local) for n in ('lowerarm_l', 'hand_l'))
 sk = piece('skin', D['skin'], 'skin', 0, 4); q = game(sk['P'][sk['I'].reshape(-1, 3)].mean(1) - (0, LIFT, 0)); q = np.stack([-sk['P'][:, 0], sk['P'][:, 2], sk['P'][:, 1] - LIFT], 1)[sk['I'].reshape(-1, 3)].mean(1); f = q * np.where(q[:, :1] < 0, (-1, 1, 1), 1); t = ((f - a) @ (b - a)) / ((b - a) @ (b - a)); which = np.where(f[:, 0] < .16, 0, np.where(t > .72, 1, 2)); wrist = (which == 1) & (t < .97)
-up0, up1 = (np.array(rig.data.bones[n].head_local) for n in ('upperarm_l', 'lowerarm_l')); v_ = np.stack([-sk['P'][:, 0], sk['P'][:, 2], sk['P'][:, 1] - LIFT], 1); v_ = v_ * np.where(v_[:, :1] < 0, (-1, 1, 1), 1); t_ = ((v_ - up0) @ (up1 - up0)) / ((up1 - up0) @ (up1 - up0)); inside = (v_[:, 0] > .165) * np.clip((.74 - t_) / .09, 0, 1); sk['P'] = sk['P'] - sk['N'] * (.016 * inside)[:, None]  # under the short sleeve the arm is a little thinner, so that it never comes through
+up0, up1 = (np.array(rig.data.bones[n].head_local) for n in ('upperarm_l', 'lowerarm_l')); v_ = np.stack([-sk['P'][:, 0], sk['P'][:, 2], sk['P'][:, 1] - LIFT], 1); v_ = v_ * np.where(v_[:, :1] < 0, (-1, 1, 1), 1); t_ = ((v_ - up0) @ (up1 - up0)) / ((up1 - up0) @ (up1 - up0)); inside = (v_[:, 0] > .165) * np.clip((.74 - t_) / .09, 0, 1); sk['P'] = sk['P'] - sk['N'] * (.025 * inside)[:, None]  # under the short sleeve the arm is a little thinner, so that it never comes through
 for p, n in enumerate(('face', 'hands', 'arms')):
     I = sk['I'].reshape(-1, 3)[(which == p) | (wrist if p == 2 else False)];  # bare arms reach into the gloves
     u, inv = np.unique(I, return_inverse=True); OUT.append(dict(sk, name=n, part=p, I=inv.ravel(), **{k: sk[k][u] for k in 'PNUBWK'}))
-for n, mat, part in (('brows', 'hair', 0), ('lashes', 'hair', 0), ('tears', 'eye', 0), ('mouth', 'eye', 0), ('lens_up', 'lens', PARTS.index('goggles_up')), ('lens_down', 'lens', PARTS.index('goggles_down')), ('hair', 'hair', 3), ('hair_low', 'hair', 4), ('eye_l', 'eye', 0), ('eye_r', 'eye', 0), ('socket_l', 'eye', 0), ('socket_r', 'eye', 0), *((k, 'cloth', PARTS.index(k)) for k in ('jersey', 'trousers', 'shirt')), *((k, 'gear', PARTS.index(k)) for k in ('vest', 'helmet', 'goggles_up', 'goggles_down', 'belt', 'radio', 'boots', 'gloves', 'tool')), *((k, 'work', PARTS.index(k)) for k in WORK_)):
+for n, mat, part in (('brows', 'hair', 0), ('lashes', 'hair', 0), ('tears', 'eye', 0), ('mouth', 'eye', 0), ('lens_up', 'lens', PARTS.index('goggles_up')), ('lens_down', 'lens', PARTS.index('goggles_down')), ('hair', 'hair', 3), ('hair_low', 'hair', 4), *((k, 'hair', PARTS.index(k)) for k in HAIRS), ('eye_l', 'eye', 0), ('eye_r', 'eye', 0), ('socket_l', 'eye', 0), ('socket_r', 'eye', 0), *((k, 'cloth', PARTS.index(k)) for k in ('jersey', 'trousers', 'shirt')), *((k, 'gear', PARTS.index(k)) for k in ('vest', 'helmet', 'goggles_up', 'goggles_down', 'belt', 'radio', 'boots', 'gloves', 'tool')), *((k, 'work', PARTS.index(k)) for k in WORK_)):
     q = piece(n, D[n], mat, part, TINT.get(n, 0)); 
     OUT.append(q)
 # ---- the shapes of other people (shapes.py): how far every point goes for each, and how its direction turns
-import shapes; REST = {b.name: np.array(b.head_local) for b in rig.data.bones}; FIELDS = [('face', n, shapes.face(n)) for n in shapes.FACES] + [('build', n, shapes.build(n, REST)) for n in shapes.BUILDS]; HARD = {'radio', 'pouches', 'chains', 'bosun'}  # things of a hard stuff keep their form and only move along
-def moved(q, kind, fld):
-    p = np.stack([-q['P'][:, 0], q['P'][:, 2], q['P'][:, 1] - LIFT], 1).astype(float); n = np.stack([-q['N'][:, 0], q['N'][:, 2], q['N'][:, 1]], 1).astype(float); W = q['W'] / 255.; still = q['name'] in ('tool',) or (kind == 'face' and p[:, 2].max() < 1.44)
-    if still: return np.zeros_like(p), np.zeros_like(p)
-    f = fld if kind == 'face' else (lambda x, w=shapes.shares(BN, q['B'], W): fld(x, w)); d = f(p); a = np.where(np.abs(n[:, :1]) < .8, (1., 0, 0), (0, 1., 0)); t = np.cross(n, a); t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-9; b = np.cross(n, t); h = 8e-4; T = [t * h + (f(p + t * h) - f(p - t * h)) / 2, b * h + (f(p + b * h) - f(p - b * h)) / 2]; m = np.cross(T[0], T[1]); m /= np.linalg.norm(m, axis=1, keepdims=True) + 1e-12; dn = m - n
-    if q['name'] in HARD:
-        _, w = np.unique(np.round(p * 2e4).astype(int), axis=0, return_inverse=True); w = w.ravel(); root = np.arange(w.max() + 1); I = w[q['I'].reshape(-1, 3)]; e = np.r_[I[:, :2], I[:, 1:]]
-        while True:
-            r = np.minimum(root[e[:, 0]], root[e[:, 1]]); new = root.copy(); np.minimum.at(new, e[:, 0], r); np.minimum.at(new, e[:, 1], r)
-            if (new == root).all(): break
-            root = new
-        c = root[w]; k = np.maximum(np.bincount(c), 1); lo, hi = np.full(len(root), 9.), np.full(len(root), -9.); np.minimum.at(lo, c, p[:, 0]); np.maximum.at(hi, c, p[:, 0]); hard = ((hi - lo)[c] < .2)[:, None]  # what goes round the waist gives way like the cloth under it
-        d = np.where(hard, np.stack([np.bincount(c, d[:, i])[c] / k[c] for i in range(3)], 1), d); dn = np.where(hard, 0, dn)
-    return game(d), game(dn)
-for q in OUT: q['S'] = np.stack([np.concatenate(moved(q, k, f), 1) for k, _, f in FIELDS], 1)  # point, shape, six numbers
+import shapes, subprocess, hashlib, inspect; REST = {b.name: np.array(b.head_local) for b in rig.data.bones}; FIELDS = [('face', n) for n in (*shapes.FACES, *shapes.OVER)] + [('build', n) for n in shapes.BUILDS]; CACHE = WORK + '/shapes'; os.makedirs(CACHE, exist_ok=True)
+MARK = [q['name'] + hashlib.sha1(b''.join(np.ascontiguousarray(q[k]).tobytes() for k in 'PNBW')).hexdigest()[:12] for q in OUT]
+np.savez(CACHE + '/pieces.npz', mark=np.array(MARK), names=np.array([q['name'] for q in OUT]), bones=np.array(BN), rest=np.array([REST[n] for n in BN]), **{f'{k}{i}': q[k] for i, q in enumerate(OUT) for k in 'PNBWI'}); code = open(os.path.join(HERE, 'shapes.py')).read(); shared = code[:code.index('FACES = {')] + code[code.index('_mh = {}'):] + open(os.path.join(HERE, 'x_shape.py')).read()
+def id_(k, n): return hashlib.sha1((shared + repr(shapes.FACES.get(n) or shapes.OVER.get(n) or shapes.BUILDS.get(n))).encode()).hexdigest()[:16]
+def has(p): return os.path.exists(p) and set(MARK) <= set(np.load(p).files)
+todo = [(k, n) for k, n in FIELDS if not has(f'{CACHE}/{n}-{id_(k, n)}.npz')]; print('shapes to work out:', [n for _, n in todo], flush=True); run = []
+while todo or run:
+    while todo and len(run) < 7: k, n = todo.pop(0); [os.remove(f'{CACHE}/{q}') for q in os.listdir(CACHE) if q.startswith(n + '-') and id_(k, n) not in q]; run.append((n, subprocess.Popen([bpy.app.binary_path, '-b', '--python-use-system-env', '--factory-startup', '--python-exit-code', '1', '-P', os.path.join(HERE, 'x_shape.py'), '--', k, n, f'{CACHE}/{n}-{id_(k, n)}.npz'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)))
+    n, p = run.pop(0)
+    if p.wait(): raise SystemExit(f'the shape {n} failed: run.sh x_shape by hand')
+GOT = {n: np.load(f'{CACHE}/{n}-{id_(k, n)}.npz') for k, n in FIELDS}
+for i, q in enumerate(OUT): q['S'] = np.stack([GOT[n][MARK[i]] for _, n in FIELDS], 1)  # point, shape, six numbers
 SHAPES = []
-for k, n, f in FIELDS: SHAPES.append(dict(name=n, kind=k, most=round(float(max(np.abs(q['S'][:, len(SHAPES), :3]).max() for q in OUT)), 5), eyes=[game((f.eye[1] * (s, 1, 1))[None])[0].tolist() for s in (1, -1)] if k == 'face' else [])); print('shape', SHAPES[-1])
+for k, n in FIELDS: SHAPES.append(dict(name=n, kind=k, most=round(float(max(np.abs(q['S'][:, len(SHAPES), :3]).max() for q in OUT)), 5), eyes=[game((GOT[n]['eye'] * (s, 1, 1))[None])[0].tolist() for s in (1, -1)] if k == 'face' else [])); print('shape', SHAPES[-1])
 blob, L = bytearray(), []
 for q in OUT:
     e = {k: q[k] for k in ('name', 'mat', 'part', 'tint')}; e['n'] = len(q['P']); e['i'] = len(q['I'])

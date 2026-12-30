@@ -106,7 +106,7 @@ hgt = np.zeros(len(p), np.float32); a, b, c_ = f.cells(p, 1150, 3); pore = np.ex
 a2, b2, _ = f.cells(p + .0004 * np.stack([f.noise(p, 700, 60 + i) for i in range(3)], 1), 900, 11); net = np.exp(-((b2 - a2) / .10) ** 2); hgt -= net * np.where(head, .000014, .000034); hgt += .00001 * n3 + .00004 * n2 * np.where(head, .5, 1)
 lipm = np.exp(-((z - (1.5975)) / .0085) ** 4) * np.exp(-(ax / .0275) ** 4) * (y < -.128) * head; rg = col[:, 0] / np.maximum(col[:, 1], 1e-3); lipm = lipm * smooth(1.9, 2.35, rg + .25 * lipm); lw = np.stack([p[:, 0] * 1, p[:, 2] * .22, p[:, 1] * .22], 1); hgt -= lipm * .00010 * np.abs(f.noise(lw, 900, 21)) ** .5
 fore = np.exp(-((z - 1.722) / .022) ** 2) * smooth(.06, .02, ax) * (y < -.09); wz = z + .0016 * np.sin(ax * 70) + .0012 * f.noise(p * (1, 1, .4), 60, 31); 
-for zz, k in ((1.709, .7), (1.722, 1), (1.737, .6)): hgt -= .00010 * k * np.exp(-((wz - zz) / .0011) ** 2) * fore * (.6 + .4 * f.noise(p, 45, 33))
+for zz, k in ((1.709, .7), (1.722, 1), (1.737, .6)): hgt -= .00004 * k * np.exp(-((wz - zz) / .0011) ** 2) * fore * (.6 + .4 * f.noise(p, 45, 33))
 for s_ in (1, -1):  # crow's feet
     q = p * (s_, 1, 1) - (.052, -.112, 1.672); r = np.hypot(q[:, 1], q[:, 2]); an = np.arctan2(q[:, 2], q[:, 1]); fan = np.exp(-((r - .010) / .006) ** 2) * (np.abs(an) < .9) * (q[:, 0] > -.006); hgt -= .00007 * fan * (.5 + .5 * np.cos(an * 14 + f.noise(p, 90, 35))) ** 4
 nk = head * (z < 1.56) * (z > 1.44); hgt -= .00009 * nk * np.exp(-(f.noise(p * (.25, .25, 1), 95, 37) / .08) ** 2)
@@ -132,12 +132,13 @@ for s_ in (1, -1):
 col *= 1 + (hand * (.55 * np.clip(knuck, 0, 1) + .5 * tip + .35 * ruddy))[:, None] * np.array((.03, -.17, -.17))  # hands that work: red knuckles and fingertips, uneven between
 # colour of the fine relief, spots, beard, nails, lips
 col *= (1 + .065 * n1 + .055 * n2 + .05 * n3)[:, None]; blot = f.fbm(p, 120, 3, 23); col *= 1 + (blot * head)[:, None] * np.array((.015, -.075, -.08)); col *= (1 - (.10 * pore * (.4 + nose) * head + .07 * net * np.where(head, .5, 1)))[:, None]
-fa, fb, fn = f.cells(p, 170, 14); fr = (fn > .80) * smooth(.23, .12, fa + .05 * n3) * np.where(head, both((.03, -.14, 1.64), .05), .35); col *= (1 - .13 * fr[:, None] * np.array((.7, 1, 1.2)))
-ma, _, mn = f.cells(p, 38, 15); mole = (mn > .90) * smooth(.045, .028, ma) * head * (1 - sc); col *= (1 - .55 * mole[:, None]); hgt += mole * .0002
-beard = hairline.beard(p) * head; ba, _, bn = f.cells(p, 1250, 51); dots = np.exp(-(ba / .27) ** 2) * (bn > .25); bd = beard * (.75 + .25 * n2); col = col * (1 - bd[:, None] * np.array((.19, .15, .10))) * (1 - .52 * (beard * dots)[:, None]); hgt += beard * dots * .00004
+fa, fb, fn = f.cells(p, 170, 14); fr = .35 * (fn > .80) * smooth(.23, .12, fa + .05 * n3) * np.where(head, both((.03, -.14, 1.64), .05), .35); col *= (1 - .13 * fr[:, None] * np.array((.7, 1, 1.2)))
+ma, _, mn = f.cells(p, 38, 15); mole = (mn > .90) * smooth(.045, .028, ma) * head * (1 - sc) * 0;  # moles: each person has their own (crewman.js)
+col *= (1 - .55 * mole[:, None]); hgt += mole * .0002
+beard = hairline.beard(p) * head; ba, _, bn = f.cells(p, 1250, 51); dots = np.exp(-(ba / .27) ** 2) * (bn > .25); bd = beard * (.75 + .25 * n2); own_beard = 1 - (1 - .19 * bd) * (1 - .52 * beard * dots); hgt += beard * dots * .00004
 col = col * (1 - nail[:, None]) + nail[:, None] * np.clip(mean * np.array((1.24, 1.02, .97)), 0, 1)
 lipc = np.array((.335, .165, .128)); lk = lipm * (.62 + .2 * n1); col = col * (1 - lk[:, None]) + lipc * (1 + .15 * n2 - .10 * np.abs(f.noise(lw, 900, 21)))[:, None] * lk[:, None]
-brow = hairline.brow(p) * head; bk_ = np.clip(brow * (.70 + .25 * f.noise(p * (.5, 1, 1), 900, 97)), 0, .82)[:, None]; col = col * (1 - bk_) + np.array((.110, .062, .040)) * bk_
+brow = hairline.brow(p) * head; bk_ = np.clip(brow * (.70 + .25 * f.noise(p * (.5, 1, 1), 900, 97)), 0, .82)[:, None]; own_brow = bk_[:, 0]
 # the lid itself and its fold, which only a blink shows: plain thin skin, without the streaks and the dark that the fold gives the photograph
 q_ = p * np.where(p[:, :1] < 0, (-1, 1, 1), 1) - E3; r_ = np.linalg.norm(q_, axis=1); a_ = np.degrees(np.arctan2(q_[:, 2], -q_[:, 1])); plate = head * smooth(.0172, .0158, r_) * smooth(9, 17, a_) * smooth(.0125, .0130, r_) * smooth(.019, .016, np.abs(q_[:, 0])); plate = np.maximum(plate, head * smooth(-.25, -.60, N[M][:, 2]) * smooth(.0205, .0190, r_) * smooth(.0125, .0130, r_) * smooth(16, 21, a_) * smooth(.019, .016, np.abs(q_[:, 0]))); pk = (.88 * plate)[:, None]; near_ = head & (np.abs(q_[:, 0]) < .014) & (r_ > .0200) & (r_ < .0250) & (a_ > 20) & (a_ < 60); col = col * (1 - pk) + (col[near_].mean(0) * np.array((.95, .87, .85)) * (1 + .05 * n1 + .04 * n2)[:, None]) * pk; hgt *= 1 - .75 * plate; plate_ = np.zeros(M.shape, np.float32); plate_[M] = plate; AO = 1 - (1 - AO) * (1 - .9 * f.blur(plate_, 3))
 # all round the fold the photograph is lilac from its shadow: the hue of the skin above it, and half of its brightness
@@ -146,8 +147,16 @@ dn_ = np.zeros(M.shape, np.float32); dn_[M] = head * smooth(-.50, -.80, N[M][:, 
 lid = both((.0348, -.141, 1.6727), .0145); col = col * (1 - .10 * lid[:, None] * np.array((.9, .95, .85)))
 ear = (np.where(M)[1] / S * 2 % 1 > .79) & (np.where(M)[0] > S / 2)
 # the hair's shadowed ground: dark at the root, thinner to the edge and down the sides
-fd = hairline.fade(p); hs = hairline.scalp(p, .0065 + .009 * (1 - fd), -.001 - .004 * (1 - fd)) * head * ~hairline.on_ear(p, ear); strand = .5 + .5 * f.noise(np.stack([p[:, 0], p[:, 1] * .35, p[:, 2] * .35], 1), 1500, 81); thick = .92 + .04 * smooth(1.66, 1.75, z); sa, sb, _s = f.cells(p * (1, 1, .55), 1250, 83); dots = np.exp(-(sa / .34) ** 2); hk = np.clip(hs * ((thick * (.82 + .3 * strand)) * fd + (1 - fd) * ((.58 + .32 * fd ** .6) + (.62 - .4 * fd) * (dots - .3))), 0, .95)[:, None]; col = col * (1 - hk) + np.array((.030, .021, .015)) * hk
-rough = .50 + .05 * n2 + .05 * n3 - .10 * nose - .05 * fore + .06 * net - .13 * lipm - .27 * nail + .05 * hand + .06 * sc; rough = np.clip(rough, .25, .8); rough = rough * (1 - hole) + .95 * hole; rough = rough * (1 - inside_) + (.42 + .5 * deep_) * inside_
+fd = hairline.fade(p); hs = hairline.scalp(p, .0065 + .009 * (1 - fd), -.001 - .004 * (1 - fd)) * head * ~hairline.on_ear(p, ear); strand = .5 + .5 * f.noise(np.stack([p[:, 0], p[:, 1] * .35, p[:, 2] * .35], 1), 1500, 81); thick = .92 + .04 * smooth(1.66, 1.75, z); sa, sb, _s = f.cells(p * (1, 1, .55), 1250, 83); dots = np.exp(-(sa / .34) ** 2); hk = np.clip(hs * ((thick * (.82 + .3 * strand)) * fd + (1 - fd) * ((.58 + .32 * fd ** .6) + (.62 - .4 * fd) * (dots - .3))), 0, .95)[:, None]; own_scalp = hk[:, 0]; lower = smooth(-.026, .0, hairline.above(p)[0]) * smooth(1.690, 1.715, z) * head * ~hairline.on_ear(p, ear); own_scalp = np.where(brow > .05, 0, np.maximum(.30 * lower * (.85 + .3 * strand), .30 + .70 * own_scalp * (own_scalp > .01) - .30 * (own_scalp <= .01)))  # up to 0.3: skin just below the line, which women's hair covers too
+cheek_ = both((.050, -.126, 1.640), .030); rough = .60 + .05 * n2 + .06 * n3 - .12 * nose - .07 * g3((0, -.145, 1.725), .035) + .05 * cheek_ + .05 * neck * head + .06 * net - .15 * lipm - .27 * nail + .05 * hand + .06 * sc; rough = np.clip(rough, .25, .8); rough = rough * (1 - hole) + .95 * hole; rough = rough * (1 - inside_) + (.42 + .5 * deep_) * inside_
+# --- creases of about 55 years: brow, between the brows, round the eyes, from nose to mouth, beside the mouth, neck. 0 to 1, how deep
+old = np.zeros(len(p)); add = lambda d, w, k: np.maximum(old, k * np.exp(-(d / w) ** 2))
+for zz, k in ((1.706, .8), (1.7165, 1), (1.7275, .95), (1.739, .7)): old = add(wz - zz, .0012, k * fore * (.55 + .45 * f.noise(p, 40, 35)))
+old = add(ax - .0085 - .15 * (z - 1.690), .0010, front_ * np.exp(-((z - 1.694) / .010) ** 2))
+for s_ in (1, -1): q = p * (s_, 1, 1) - (.049, -.116, 1.671); r = np.hypot(q[:, 1], q[:, 2]); an = np.arctan2(q[:, 2], q[:, 1]); old = np.maximum(old, .9 * np.exp(-((r - .013) / .008) ** 2) * (np.abs(an) < 1.0) * (q[:, 0] > -.006) * (.5 + .5 * np.cos(an * 15 + f.noise(p, 90, 35))) ** 5)
+old = add(way(ax, z, [(.0195, 1.646), (.0235, 1.635), (.0295, 1.621), (.0350, 1.606), (.0365, 1.594)]), .0014, 1. * front_)
+old = add(way(ax, z, [(.0335, 1.594), (.0345, 1.584), (.0330, 1.574)]), .0012, .7 * front_); old = add(way(ax, z, [(.0215, 1.6590), (.0280, 1.6530), (.0370, 1.6505), (.0450, 1.6540)]), .0013, .8 * front_); old = add(way(ax, z, [(.0225, 1.6620), (.0290, 1.6575), (.0370, 1.6555)]), .0010, .5 * front_)
+old = np.maximum(old, .8 * nk * np.exp(-(f.noise(p * (.25, .25, 1), 60, 38) / .06) ** 2)); old = np.clip(old * (.8 + .4 * n1), 0, 1) * (1 - inside_)
 # --- pictures
 def pic(v): a = np.zeros(M.shape + v.shape[1:], np.float32); a[M] = v; return a
 T = f.slope(P, N, pic(hgt), M); w_ = f.blur(plate_, 3)[..., None]; T = T * (1 - w_) + LN * w_; T /= np.maximum(np.linalg.norm(T, axis=-1, keepdims=True), 1e-9); du = np.roll(P, -1, 1) - np.roll(P, 1, 1); dv = np.roll(P, -1, 0) - np.roll(P, 1, 0); hand_ = np.where((np.cross(du, dv) * N).sum(-1) < 0, -1, 1).astype(np.float32); inn = M.copy()
@@ -156,5 +165,5 @@ for a_ in (0, 1):
 hand_ = f.spread(hand_[..., None], inn, 3)[..., 0]; ts = f.tangent(T, LN, LT, hand_); ts[~M] = (0, 0, 1)
 srgb = lambda c: np.where(c < .0031308, c * 12.92, 1.055 * np.clip(c, 1e-6, 1) ** (1 / 2.4) - .055)
 thin = (1 - hole) * (1 - inside_) * np.clip(both((.103, -.012, 1.66), .026) * 1.3 + .2 * g3((0, -.17, 1.63), .013) + .55 * (hand * (z < .80)), 0, 1)  # where light shines through: ears, wings of the nose, fingers
-f.write(TEX + '/skin-color.png', f.spread(srgb(pic(np.clip(col, 0, 1))), M)); f.write(TEX + '/skin-normal.png', f.spread(ts * .5 + .5, M)); f.write(TEX + '/skin-arm.png', f.spread(np.dstack([np.where(M, AO, 1), pic(rough), pic(thin)]), M))
+f.write(TEX + '/skin-color.png', f.spread(srgb(pic(np.clip(col, 0, 1))), M)); f.write(TEX + '/skin-own.png', f.spread(np.dstack([pic(np.maximum(own_scalp, own_brow).astype(np.float32)), pic(own_beard.astype(np.float32)), pic(old.astype(np.float32))]), M)); f.write(TEX + '/skin-normal.png', f.spread(ts * .5 + .5, M)); f.write(TEX + '/skin-arm.png', f.spread(np.dstack([np.where(M, AO, 1), pic(rough), pic(thin)]), M))
 bpy.data.objects.remove(hi); lo.vertex_groups.remove(lo.vertex_groups['bag']); import lids; lids.weigh(lo, rig); x = lo.modifiers.new('skeleton', 'ARMATURE'); x.object = rig; lo.parent = rig; save('skin'); print('skin', len(lo.data.polygons), 'quads')

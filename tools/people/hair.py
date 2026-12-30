@@ -100,6 +100,7 @@ for i in rng.choice(len(A_), 16000, p=line_ / line_.sum()):
     wd = rng.uniform(.00011, .00018); low = p[2] < np.interp(p[1], [-.125, -.095, -.076, -.064, -.050, .030, .060, .10], [1.722, 1.702, 1.664, 1.618, 1.610, 1.610, 1.614, 1.618]); (U if low else T).strip(P, [X] * 3, [wd, wd * .9, 0], *FLAT, .02, .98, {'head': 1}, [unit(N + D * .15)] * 3)
 if not U.v: p = co[int(np.argmin(np.abs(co - (0, .07, 1.62)).sum(1)))]; U.strip([p, p + (0, .001, -.002)], [np.array((1., 0, 0))] * 2, [.0001, 0], *FLAT, .02, .98, {'head': 1}, [np.array((0, 1., 0))] * 2)  # nothing but stubble shows under the cap: one hair, so that the piece exists
 T.make('hair'); U.make('hair_low')
+exec(open(os.path.join(HERE, 'hairdo.py')).read())
 # --- the picture of the tufts: 12 cards side by side, root at the bottom; r tone, g height, a cover. The last strip is plain, for single hairs
 W, Hh = 1024, 512; tone = np.zeros((Hh, W), np.float32); cov = np.zeros((Hh, W), np.float32); hh = np.zeros((Hh, W), np.float32); cw = W / 12.4; yy = np.arange(Hh)
 for c in range(12):
