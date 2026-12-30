@@ -1,6 +1,6 @@
 # Performance audit of the whole game
 
-30 December 2026, version `016cf6e` of `main`. An investigation and a plan: **nothing in the game was changed.** It builds on the [technical assessment](technical-assessment.md) and the [first results of the performance tests](performance-first-results.md), and follows the [project direction](project-direction.md). Nothing in the roadmap starts until the owner commissions it.
+30 December 2026, version `016cf6e` of `main`. An investigation and a plan: **nothing in the game was changed by it.** The owner approved it and commissioned stage 1 the same day; what that brought is in [section 15](#15-results-of-stage-1). It builds on the [technical assessment](technical-assessment.md) and the [first results of the performance tests](performance-first-results.md), and follows the [project direction](project-direction.md). Nothing in the roadmap starts until the owner commissions it.
 
 ## How to read the numbers
 
@@ -129,7 +129,7 @@ The rules are not a bottleneck: 0.09 ms for a usual step, 0.41 in the largest ba
 | 8 | Shader programs built before the menu | most of 15 s | Loading | R14 |
 | 9 | Large see-through effects over the whole screen | 16 nuclear blasts: 162 FPS, 110 in the slowest 1%† | Card | R15, R18 |
 
-**About number 5.** The link to snapshots is likely but not proven: they arrive 20 times a second, and the bump is there at every resolution and setting. The one long frame at second 15 to 15.1 of the fullest match appeared in three of four runs (33.9, 25.0 and 33.5 ms; the fourth had 20.2 at the most). It is probably something made at its first appearance. Finding out is the first task of R6.
+**About number 5.** The link to snapshots is likely but not proven: they arrive 20 times a second, and the bump is there at every resolution and setting. The one long frame at second 15 to 15.1 of the fullest match appeared in three of four runs (33.9, 25.0 and 33.5 ms; the fourth had 20.2 at the most). It is probably something made at its first appearance. Finding out is the first task of R6. *(Found since: section 15.)*
 
 ## 4. Most expensive assets and systems
 
@@ -333,7 +333,7 @@ Every one keeps today's look at High. "Validation" always includes the usual `np
 | --- | --- |
 | Files | `src/net/session.js` (`Filler`), `slim.js`, `main.js` (`onMessage`), `stage.js` (`place`), creation of models |
 | Now | About 13 frames a second above 8.3 ms, at an average of 6.9. One long frame near second 15 in three of four runs |
-| Proposal | First record what those frames do. Then, depending on the result: unpack snapshots in a worker, make things at most one or two a frame, or keep ready-made ones |
+| Proposal | Recorded, and the largest cause repaired, in stage 1 (section 15). Left: make the pieces of a wrecked ship over several frames or keep them ready (17 to 19 ms, 84 shapes and 252 buffers at once); landfalls of a new wave (`stage.surf()`, 8.5 ms) and fitting scars to a hull (about 4 ms) in portions |
 | Expected benefit | Aims at the slowest 1%: 68 FPS today, the weakest number on the main computer. No forecast |
 | Visual risk | None to very low |
 | Complexity | Small to find out, medium to repair |
@@ -360,9 +360,9 @@ Every one keeps today's look at High. "Validation" always includes the usual `np
 | Limit the menu to 60 FPS, and to 30 when the window isn't in front | `main.js` (`idleFrame`) | 344 FPS† for a calm picture: heat, noise, battery | None at 60. Compare motion |
 | Draw the compass and labels ahead of time and copy them, no `shadowBlur` in each frame | `ui/hud.js` | 0.05 to 0.14 ms here, estimated much more on laptops | Letters must stay equally sharp |
 | Compare before writing `slot()`, telegraph and `cover.title` | `ui/hud.js` | Needless changes to the page | None |
-| Draw shadows in the water every second frame while the camera is slow | `sunshade.js`, `stage.js:1260` | Up to 0.13 ms card, 0.17 processor† under water | Low; look at swimming shadows |
-| Compress geometry of the eight remaining models | Build tools for models | Smaller download | None: compare pictures |
-| Radar plane: picture of 2048² | `awacs.glb` | 64 MB less on the card (calculated: 85 to 21) | Low. It is always far off, except in the guide |
+| *Not done:* draw shadows in the water every second frame while the camera is slow | `sunshade.js`, `stage.js:1260` | Up to 0.13 ms card, 0.17 processor† under water | Low; look at swimming shadows |
+| *Not done, goes with R11:* compress geometry of the eight remaining models | Build tools for models | Smaller download | None: compare pictures |
+| *Not done, needs the owner's eye:* radar plane: picture of 2048² | `awacs.glb` | 64 MB less on the card (calculated: 85 to 21) | Low. It is always far off, except in the guide |
 
 ## 7. Medium-term improvements
 
@@ -600,22 +600,15 @@ Two things to check against this now: sonar and survey pictures have fewer point
 
 ### The test, ready to run
 
-On each computer, plugged in, highest power mode, nothing else open. It needs Node 22 or later, Git and Chrome.
+Nothing has to be installed. On the main computer, in the version to be tested (the tool comes with stage 1):
 
 ```
-git clone https://github.com/MConstance05/sub-game.git
-cd sub-game
-npm ci
-npm run perf -- render --only typical,ships-near,carrier,fleet,most,strike
-npm run perf -- render --only typical,carrier,fleet,most --quality low
-npm run perf -- render --only typical,carrier,fleet,most --size 1920x1080
-npm run perf -- startup
-npm run build
-node tools/assess/whatif.mjs --only carrier,fleet --size 1920x1080
-node tools/assess/whatif.mjs --split --only typical,carrier,fleet,most
+node tools/perf/portable.mjs
 ```
 
-Take the 3440 × 1440 lines away on the laptop and add `--size 1920x1080` to each. Then run once more after 15 minutes of play, because a thin laptop slows down when hot. Keep the files in `.perf/results`. **These results come before the final values of section 9.**
+It makes the folder `.perf/speed-test` (143 MB) with the game, the tests and Node. Copy it to the other computer's own disk, plug the computer in, choose the highest power mode, close everything else, double-click `start.cmd` and leave it alone for about 45 minutes. Then bring the folder `results` back. It needs only Chrome or Edge, installs nothing and sends nothing. The same steps are in its `READ ME.txt`. It was tried on the main computer with a shortened list, not yet on another one.
+
+**These results come before the final values of section 9.**
 
 ## 12. Roadmap
 
@@ -623,9 +616,9 @@ Each stage ends with a measurement on the main computer, and is worth having by 
 
 | Stage | Contents | Why here | Size | Look |
 | --- | --- | --- | --- | --- |
-| **0. Know** | Test on the two other computers (section 11); long frames of the fullest match (R6, first half); counts of look-ups, KB sent and garbage in `npm run perf` | Every later choice depends on it | Small | – |
-| **1. Quick repairs** | R2, R1, R4, R8 | Best ratio of gain to risk, all measured | Small to medium | Unchanged |
-| **2. Steady frames** | R5, R7, R6 second half, R3 | Slowest 1% and laptops | Medium | Unchanged |
+| **0. Know** | *Left:* test on the two other computers (section 11). Done: long frames of the fullest match, look-ups and garbage in `npm run perf` | Every later choice depends on it | Small | – |
+| **1. Quick repairs** | R2, R1, R4, R8. **Done, waits for the owner's approval** (section 15) | Best ratio of gain to risk, all measured | Small to medium | Unchanged |
+| **2. Steady frames** (recommended next) | R6 second half, R5, R3, R7, in this order | The last frame over 16.67 ms, then the slowest 1% and laptops | Medium | Unchanged |
 | **3. Memory** | R11: trial with one model, then all | Makes room for the crew and rooms | Medium | Compare each |
 | **4. Distance** | R10, then R9: jet, helicopter, destroyer, carrier, submarine | The largest lasting gain for the processor | Large, one model at a time | Compare each |
 | **5. Settings** | R12 with Low to Ultra and Custom | Now there is something to set | Medium | High unchanged |
@@ -667,3 +660,78 @@ The project direction says no permanent limits without representative measuremen
 | Which materials look up their program again? | `--again` |
 | What makes garbage? | `--garbage` |
 | What does smoothing of edges cost? | `--plain` |
+
+## 15. Results of stage 1
+
+31 December 2026, branch `feature/performance-stage-1`. Before: `main` at `7e1897d`. After: `72cdbf3`, which is the same `main` plus stage 1. Ryzen 7 9800X3D, RTX 5070 Ti (driver 621.47), 32 GB, Windows 11, hidden Chrome 159 without a frame limit, 3440 × 1440, High. Both versions ran in turns in one session. The detailed crew (pull request 130) is in neither.
+
+### The fullest match, six runs each
+
+| Measured, middle of the runs | Before | After |
+| --- | --- | --- |
+| Average FPS | 146 | **183** |
+| Slowest 1%, FPS | 68 | **113** |
+| Frame, middle / slowest 1% begins at | 6.5 / 11.9 ms | 5.4 / 7.0 ms |
+| Longest frame (all runs) | 32.2 ms (17.8 to 40.5) | 18.5 ms (17.4 to 25.4) |
+| Frames over 16.67 ms in each run | 9, 12, 4, 4, 5, 8 | 1, 1, 1, 1, 1, 2 |
+| Frames over 33.33 ms in each run | 1, 1, 1, 0, 0, 0 | none |
+| Longest time below 60 FPS | 41 ms (up to 90) | 18.5 ms (up to 25) |
+| Processor / card, average | 5.85 / 5.51 ms | 4.48 / 4.16 ms |
+| Garbage | 319 MB/s | 207 MB/s |
+| Script memory in use | 871 MB | 659 MB |
+| Draw calls (counted) | 1,105 | 715 |
+| Triangles (counted) | 9.3 million | 8.6 million |
+| Program look-ups in a frame (counted) | 50 | 0 |
+| New programs in play (counted) | 0 | 0 |
+| Graphics memory (estimated) | 1,503 MB | 1,503 MB |
+
+**The goal of 60 FPS is not proven yet:** one frame of 17 to 19 ms remains in every run, and one run had a frame of 25 ms. The slowest 0.1% is not given for this scene: a run is too short to say it reliably.
+
+### Other views, three runs each
+
+| Average FPS (slowest 1%) | Before | After | Draw calls |
+| --- | --- | --- | --- |
+| Usual match | 405 (239) | 439 (266) | 224 → 217 |
+| Largest fleet | 101 (84) | 116 (98) | 1,983 → 1,439 |
+| Carrier group from the air | 159 (122) | 174 (127) | 1,018 → 866 |
+| Carrier, superstructure | 172 (121) | 184 (121) | 793 → 672 |
+| Carrier, on deck | 216 (150) | 220 (156) | 456 → 440 |
+| Seven ships close by | 227 (160) | 245 (188) | 734 → 611 |
+| Towards a ship and away | 316 (220) | 431 (273) | 397 → 266 |
+| The same ships at 2 km | 291 (209) | 413 (274) | 452 → 261 |
+| Open sea | 321 (255) | 451 (304) | 211 → 155 |
+| Flying a jet | 422 (231) | 446 (270) | 168 → 133 |
+| Six burning destroyers | 196 (168) | 224 (178) | 830 → 663 |
+| Seven ships sink | 192 (127) | 216 (147) | 658 → 535 |
+| Just under the surface | 501 (329) | 502 (326) | 178 → 178 |
+| Over the sea floor | 577 (360) | 583 (377) | 115 → 115 |
+
+None of these views had a frame over 16.67 ms in the middle run, before or after. The largest fleet had single ones of 17 to 19 ms in later runs, with and without the last change. Loading is unchanged (eight runs: menu 15.1 and 15.0 s from an empty browser, first match 0.73 and 0.74 s). What stays behind after matches and guide pages is the same as in `main`.
+
+### What each change brought
+
+Each compared with the version just before it, three runs each. Differences below about 2% mean nothing.
+
+| Change | Fullest match, FPS | Largest fleet, FPS | Carrier group, FPS | What it saves in the fullest match |
+| --- | --- | --- | --- | --- |
+| R2: programs looked up once | 145 → 154 | 103 → 112 | 162 → 173 | 0.49 ms processor |
+| R1: small parts left out | 154 → 165 | 110 → 118 | 171 → 176 | 0.44 ms processor, 0.32 ms card |
+| R4 and R8: sea floor, display | 166 → 170 | 116 → 118 | 173 → 177 | 0.12 ms processor, 0.91 ms card |
+| Dented hulls (from R6) | 169 → 179 | 118 → 119 | 176 → 175 | 0.28 ms processor; a third of the garbage; slowest 1% from 72 to 103 FPS |
+
+### The slow frames of the fullest match
+
+| When | What | From | State |
+| --- | --- | --- | --- |
+| All through the match | A dented submarine worked out its whole skin and its rooms again with every message, 20 times a second, 6.4 MB each time | Game | **Repaired.** Frames over 8.33 ms: from about 390 a run to about 20 |
+| Second 15 | The warning light for flooding blinks for the first time, and Chrome puts together a program of its own for drawing it. It took 22 ms, now 11 | Browser. The test makes it look worse: it starts with an empty browser every time and waits for the card. With a kept browser profile it came in the first of four runs only | Mostly gone. Can still happen once on a new computer |
+| Second 9.6 | A missile wrecks a ship: 84 shapes and 252 buffers are made in one frame | Game | **Open.** 17 to 19 ms. Stage 2 |
+| Second 9.9 | A new wave works out where it meets land (8.5 ms); scars are fitted to a hull (4 ms) | Game | Below 16.67 ms here. Stage 2, for slower computers |
+
+Building programs, sending textures and unpacking messages were not the cause. Memory clean-ups lengthen frames by less than 1 ms on average; single large ones of 3 to 14 ms were seen in the largest fleet, once with a frame of 16.9 ms.
+
+### Does it look the same?
+
+- One version with and without everything that is left out, at the very same moment: 189 moments, among them approaching and leaving a destroyer, zoomed in and out, jets, and a spectator 900 m up. At most 0.006% of the points differ visibly.
+- Against `main`: the differences are as large as between two runs of `main` (smoke, spray and the places of the crew are random).
+- Not checked: other graphics cards and browsers.
