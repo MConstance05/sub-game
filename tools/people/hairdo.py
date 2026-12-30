@@ -56,5 +56,5 @@ BR.make('braid')
 # --- on the face
 brd = hairline.beard(cen); lipz = np.interp(np.abs(cen[:, 0]), [0, .012, .026, .034], [1.6105, 1.6115, 1.6050, 1.5985]); mou = (np.abs(cen[:, 2] - lipz) < .0058) * (np.abs(cen[:, 0]) < .033) * (np.abs(cen[:, 0]) > .0012) * (cen[:, 1] < -.12) * 1.
 grow('moustache', lambda p: .0088, lambda p, q, N, t: np.array((np.sign(p[0]) * (.55 + 12 * abs(p[0])), 0, -1.)), .0013, .0030, 1, lambda p, t: .0007 + .0022 * t, tries=16000, dens_=mou, cards=(6, 12), jitter=.18).make('moustache')
-full_ = brd * (brd > .35) * (1 - mou)
+full_ = brd * (brd > .35) * (1 - mou) * (np.abs(cen[:, 0]) < .0765) * (cen[:, 1] < -.046)  # none on the lobe of the ear
 grow('beard', lambda p: .0060 + .004 * smooth(1.60, 1.565, p[2]), lambda p, q, N, t: np.array((.12 * np.sign(p[0]), -.12, -1.)), .0025, .0040, 1, lambda p, t: .0006 + .0026 * t, tries=40000, dens_=full_, cards=(6, 12), jitter=.2).make('beard')
