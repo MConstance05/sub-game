@@ -1,0 +1,59 @@
+// What do the longest frames of a scene contain? node tools/assess/slow.mjs [--only most] [--runs 3] [--over 14] [--size 3440x1440] [--quality high] [--json file]
+// For each frame longer than --over ms: where its time went (messages, blending, view, display, drawing), what the game was told in it, what was made or sent to the card, and what
+// the browser did meanwhile (memory clean-ups, from its own trace). At the end: what frames with a new snapshot cost more than those without. Needs a real graphics card and a quiet computer.
+import fs from 'node:fs';
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+import { openGame, pageScript } from '../perf/lib/render.mjs';
+import { buildOf, versionOf } from '../perf/lib/build.mjs';
+import { play } from '../perf/lib/matches.mjs';
+import { ROOT } from '../perf/lib/env.mjs';
+import * as scenes from '../perf/scenarios.mjs';
+
+const { values: O } = parseArgs({ options: { only: { type: 'string', default: 'most' }, runs: { type: 'string', default: '3' }, over: { type: 'string', default: '14' }, size: { type: 'string', default: '3440x1440' }, quality: { type: 'string', default: 'high' }, trace: { type: 'boolean', default: true }, json: { type: 'string' } } });
+const all = Object.values(scenes).filter(Array.isArray).flat().filter((s) => s?.id), [w, h] = O.size.split('x').map(Number), out = [];
+const dist = buildOf(versionOf(), 'public'), script = pageScript('scenario.js');
+
+// In the page. `clock` is the real one: a scene stops the page's own
+const watch = (game, clock) => {
+  const st = game.stage, R = st.renderer, gl = R.getContext(), frames = []; let f = null, depth = 0;
+  const timed = (o, k, name, note) => { const own = o[k]; if (typeof own !== 'function') throw new Error(`Nothing called ${k}`); o[k] = function (...a) { const s = clock(); try { return own.apply(this, a); } finally { if (f) { f.t[name] = (f.t[name] ?? 0) + clock() - s; note?.(a, clock() - s); } } }; };
+  const proto = Object.getPrototypeOf;
+  timed(game, 'onMessage', 'messages', ([m], ms) => { f.told.push(m.t === 's' ? 'snapshot' : m.t === 'ev' ? `${m.ev.e}${typeof m.ev.k === 'string' ? `:${m.ev.k}` : ''}${ms > 0.5 ? ` (${ms.toFixed(1)} ms)` : ''}` : m.t); });
+  timed(proto(game.interp), 'sample', 'blending'); timed(proto(st), 'update', 'view'); timed(proto(st), 'render', 'drawing'); timed(proto(game.hud), 'update', 'display'); timed(proto(game.hud), 'drawOverlay', 'overlay'); timed(proto(game.hud), 'drawMap', 'map');
+  timed(st.effects, 'update', ' view: effects'); timed(st.wakes, 'update', ' view: wakes'); timed(st.seabed.userData, 'show', ' view: sea floor');
+  { const own = R.render; R.render = function (s, c) { const a = clock(), n = R.info.render.calls; depth++; try { return own.call(this, s, c); } finally { depth--; if (f && !depth) { const t = R.getRenderTarget(), k = ` drawing: ${s === st.scene ? 'the scene' : s.name || 'another'} to ${t ? t.texture?.name || `${t.width}x${t.height}` : 'the screen'}`; f.t[k] = (f.t[k] ?? 0) + clock() - a; f.calls = (f.calls ?? 0) + R.info.render.calls - n; } } }; }
+  for (const k of ['bufferData', 'bufferSubData', 'texImage2D', 'texSubImage2D', 'texStorage2D', 'generateMipmap', 'compileShader', 'linkProgram', 'getProgramParameter', 'getProgramInfoLog', 'readPixels', 'getBufferSubData', 'clientWaitSync', 'createTexture', 'createBuffer', 'texSubImage3D']) { const own = gl[k]; if (own) gl[k] = function (...a) { const s = clock(); const r = own.apply(this, a); if (f) { const q = (f.gl[k] ??= [0, 0, 0]); q[0]++; q[1] += clock() - s; for (const v of a) if (ArrayBuffer.isView(v)) q[2] += v.byteLength; } return r; }; }
+  let last = null; const own = game.frame;
+  return { frames, begin(now) { const s = clock(); if (f) { f.whole = s - f.s; frames.push(f); } f = { s, at: now, t: {}, gl: {}, told: [], calls: 0, heap: performance.memory.usedJSHeapSize, geo: R.info.memory.geometries, tex: R.info.memory.textures, prog: R.info.programs.length, objects: st.objects.size, keys: new Set(st.objects.keys()) }; if (last) { f.fresh = [...f.keys].filter((k) => !last.keys.has(k)); f.gone = [...last.keys].filter((k) => !f.keys.has(k)); delete last.keys; } last = f; }, end() { if (f) { delete f.keys; } f = null; } };
+};
+// The scene calls b.next() for each frame, and that is where a frame begins
+const hooked = script.replace('const start = real(), ms = last', 'if (taking) __slow.begin(b.time); const start = real(), ms = last');
+if (hooked === script) throw new Error('tools/perf/page/scenario.js has changed: slow.mjs has to follow');
+
+for (let run = 0; run < +O.runs; run++) for (const id of O.only.split(',')) {
+  const g = await openGame({ dist, w, h }); try {
+    const s = all.find((q) => q.id === id); if (!s) throw new Error(`No scene called ${id}`); let told = null; if (s.match) { told = `slow-${s.match}.json`; fs.writeFileSync(path.join(dist, told), JSON.stringify(await play(ROOT, s.match))); }
+    await g.page.ev(`window.__realNow ??= performance.now.bind(performance); window.__slow = (${watch})(game, window.__realNow); 1`);
+    const events = [], done = O.trace ? new Promise((yes) => { g.page.hear((m, p) => { if (m === 'Tracing.dataCollected') events.push(...p.value); if (m === 'Tracing.tracingComplete') yes(); }); }) : null, tracing = O.trace;
+    if (tracing) await g.page.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['v8', 'devtools.timeline', 'disabled-by-default-v8.gc', 'blink.user_timing'], excludedCategories: ['*'] } });
+    await g.page.ev('performance.mark("slow-zero", { startTime: 0 }); 1');
+    const r = await g.page.run(hooked, { scenario: s, quality: O.quality, told, how: 'live' }); await g.page.ev('__slow.end(); 1');
+    if (tracing) { await g.page.send('Tracing.end'); await done; }
+    const frames = await g.page.ev('__slow.frames'), zero = events.find((e) => e.name === 'slow-zero')?.ts ?? null;
+    const gc = zero === null ? [] : events.filter((e) => /GC|Scavenge|V8\.GC/i.test(e.name) && e.dur).map((e) => ({ name: e.name, at: (e.ts - zero) / 1000, ms: e.dur / 1000, tid: e.tid })), tasks = zero === null ? [] : events.filter((e) => e.dur > 1500 && !/GC/.test(e.name)).map((e) => ({ name: e.name, at: (e.ts - zero) / 1000, ms: e.dur / 1000 }));
+    const during = (l, f) => l.filter((e) => e.at < f.s + f.whole && e.at + e.ms > f.s);
+    const heaps = frames.map((f, i) => (frames[i + 1] ? frames[i + 1].heap - f.heap : 0) / 1048576), gpu = r.frames.gpu, slow = frames.map((f, i) => ({ ...f, i })).filter((f) => f.whole > +O.over);
+    console.log(`\n${id}, run ${run + 1}: ${frames.length} frames, ${slow.length} over ${O.over} ms, longest ${Math.max(...frames.map((f) => f.whole)).toFixed(1)} ms${tracing ? '' : ' (no trace of the browser)'}`);
+    for (const f of slow.sort((a, b) => b.whole - a.whole).slice(0, 14)) {
+      const parts = Object.entries(f.t).filter(([, v]) => v > 0.4).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k.trim()} ${v.toFixed(1)}`).join(', '), known = ['messages', 'blending', 'view', 'drawing', 'display', 'overlay', 'map'].reduce((a, k) => a + (f.t[k] ?? 0), 0);
+      console.log(` ${f.at.toFixed(2)} s: ${f.whole.toFixed(1)} ms (card ${gpu[f.i]?.toFixed(1) ?? '?'}, not in any part ${(f.whole - known).toFixed(1)}) | ${parts}\n    told: ${f.told.join(' ') || 'nothing'} | new: ${f.fresh?.join(' ') || '-'} gone: ${f.gone?.join(' ') || '-'} | shapes ${frames[f.i + 1] ? frames[f.i + 1].geo - f.geo : 0}, pictures ${frames[f.i + 1] ? frames[f.i + 1].tex - f.tex : 0}, programs ${frames[f.i + 1] ? frames[f.i + 1].prog - f.prog : 0} | script memory ${heaps[f.i].toFixed(1)} MB\n    card calls: ${Object.entries(f.gl).filter(([, q]) => q[1] > 0.2 || q[2] > 3e5).map(([k, q]) => `${k} ${q[0]}x ${q[1].toFixed(1)} ms ${(q[2] / 1048576).toFixed(1)} MB`).join(', ') || '-'}\n    browser: ${[...during(gc, f), ...during(tasks, f)].filter((e) => e.ms > 0.3).sort((a, b) => b.ms - a.ms).slice(0, 8).map((e) => `${e.name} ${e.ms.toFixed(1)}`).join(', ') || '-'}`);
+    }
+    const avg = (l, k) => l.reduce((a, f) => a + (k ? f.t[k] ?? 0 : f.whole), 0) / (l.length || 1), withS = frames.filter((f) => f.told.includes('snapshot')), without = frames.filter((f) => !f.told.length);
+    console.log(` frames with a snapshot: ${withS.length}, ${avg(withS).toFixed(2)} ms; without any message: ${without.length}, ${avg(without).toFixed(2)} ms. By part (with / without): ${['messages', 'blending', 'view', ' view: effects', ' view: wakes', 'display', 'overlay', 'map', 'drawing'].map((k) => `${k.trim()} ${avg(withS, k).toFixed(2)}/${avg(without, k).toFixed(2)}`).join(', ')}`);
+    const long = (l) => `${l.filter((f) => f.whole > 8.33).length} of ${l.length}`; const drop = frames.filter((f, i) => heaps[i] < -1); console.log(` over 8.33 ms: with a snapshot ${long(withS)}, without ${long(without)}, with a memory clean-up ${long(drop)}, mean of those with a clean-up ${avg(drop).toFixed(2)} ms`);
+    out.push({ id, run, frames: frames.length, slow, gc: gc.filter((e) => e.ms > 1).slice(0, 400), garbage: { cleared: drop.length, mean: avg(drop) }, snapshot: [avg(withS), avg(without)] });
+    if (told) fs.rmSync(path.join(dist, told), { force: true }); if (g.page.problems.length) console.log('Problems:', g.page.problems.join('\n'));
+  } finally { await g.close(); }
+}
+if (O.json) fs.writeFileSync(O.json, JSON.stringify(out, null, 1));
