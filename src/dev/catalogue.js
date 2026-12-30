@@ -47,6 +47,7 @@ const boatOpts = [
   pick('hatch', 'Hatches open', HATCHES.map(([n]) => n), (q, v) => { q.pt = HATCHES[v]?.[1]?.() ?? []; }),
   range('silo', 'Silo doors', 0, 1, 0, 0.01, (q, v, { opt }) => { if (v > 0) q.bays = [[2, v, opt.gone ?? 0], [3, v, opt.gone ?? 0]]; }), flag('gone', 'Silos empty', () => {}),
   pick('deck', 'Deck launcher', ['stowed', 'canisters', 'anti-air', 'missile defence', 'close-in gun'], (q, v, { opt }) => { q.pd = v ? [Math.min(1, (opt.rise ?? 1) * 2), clamp((opt.rise ?? 1) * 2 - 1, 0, 1), opt.yaw ?? 0.5, opt.tilt ?? 0.4, 0, v - 1] : null; }),
+  pick('lost', 'Destroyed places', ['none', 'one of each', 'half'], (q, v) => { q.xp = v ? HATCHES.slice(1, 8).flatMap(([, f]) => f()).concat(many(ports.SILOS, 'n')).filter((p) => (v === 1 ? p.slice(1) === '2' || p === 'b0' || p === 'm1' : +p.slice(1) % 2)) : undefined; }),
   range('rise', 'Launcher raised', 0, 1, 1, 0.01, () => {}), range('yaw', 'Launcher turned', -3, 3, 0.5, 0.01, () => {}), range('tilt', 'Launcher tilted', 0, 1.2, 0.4, 0.01, () => {}),
   pick('damage', 'Damage', ['none', 'dents', 'one hole', 'heavy'], (q, v) => { q.dt = [[], [[-18, 0.9, 6, 0.7], [12, 2.2, 7, 1]], [[-18, 0.9, 6, 0.7]], [[-30, 0.4, 7, 1], [22, 2.0, 6, 0.8]]][v]; q.sc = [[], [], [[-4, 0.6, 5]], [[-4, 0.6, 5], [18, 0.9, 4], [-24, 2.4, 4.5]]][v]; if (v) q.hull = [100, 80, 60, 25][v]; }),
 ];

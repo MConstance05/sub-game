@@ -30,6 +30,8 @@ import { worthWatching, MAX_WATCHERS } from './sim/spectate.js';
 import { createWatch, WATCHKEYS } from './watch.js';
 import { createEyes, createTeller, lookOf } from './eyes.js';
 import { drawWatch } from './ui/watchmarks.js';
+import { lostNames } from './sim/losses.js';
+import { factsFrom, noTorpedo, noMissile, noBallistic, noPod, noSam, noAnti, noMine, noBuoy, noDecoy, noScan } from './sim/orders.js';
 import { remembered, hosting, forget, isUsual, orders, SETUPS, setupOf, WATCHED, packing } from './ui/remember.js';
 import { Interpolator, DELAY } from './net/interp.js';
 import { Stage } from './view/stage.js';
@@ -802,6 +804,7 @@ function happen(e) {
     case 'ignored': hud.note(IGNORED[e.why] ?? IGNORED.luck, 'ribbons', 6000, 'bad'); break;
     case 'fooled': hud.note('Decoy worked', 'ribbons', 4000, 'good'); sound.good(); break;
     case 'repaired': hud.note('Repairs complete', 'ribbons', 3500, 'good'); sound.repaired(); break;
+    case 'lost': hud.note(`Destroyed for the rest of the round<small>${lostNames(e.p)}</small>`, 'ribbons', 7000, 'bad'); break;
     case 'bump': stage.shake = 0.9; sound.crunch(Math.min(1, 0.3 + e.d / 25)); sound.creak(0.3, 0.9); hud.note(`Hull struck: ${Math.round(e.d)}% damage`, 'ribbons', 4000, 'bad'); break;
     case 'hit':
       if (e.to === meId) {
@@ -812,7 +815,7 @@ function happen(e) {
       break;
     case 'sunk': {
       play.sunk.add(e.id); stage.echoes.drop(e.id); play.contacts.delete(e.id); planSunk(e.id);
-      const mineSunk = e.id === meId, wreck = { x: e.x, y: e.y, z: e.z, h: e.h, p: e.p, r: e.r, v: e.v, sc: e.sc, dt: e.dt, k: e.k }, key = mineSunk ? 'me' : `s${e.id}`;
+      const mineSunk = e.id === meId, wreck = { x: e.x, y: e.y, z: e.z, h: e.h, p: e.p, r: e.r, v: e.v, sc: e.sc, dt: e.dt, xp: e.xp, k: e.k }, key = mineSunk ? 'me' : `s${e.id}`;
       if (e.crushed) {
         stage.implode(key, wreck);
         sound.implode(sound.at(e.x, e.y, e.z));
@@ -839,7 +842,7 @@ function rideDrone(on) {
 function droneKey() {
   const me = interp.latest?.me;
   if (!me?.alive || interp.latest.now < 0) return;
-  if (ownDrone()) { rideDrone(!play.scan); sound.click(); } else if (me.xcd > 0) refuse(`Next SeaScan ready in ${Math.ceil(me.xcd)} s`); else act('scan');
+  if (ownDrone()) { rideDrone(!play.scan); sound.click(); } else if (!stops(noScan(facts(me)), { gone: 'The door of your SeaScan is destroyed', wait: `Next SeaScan ready in ${Math.ceil(me.xcd)} s` })) act('scan');
 }
 
 // ---- a player's view, for spectators (eyes.js) ----
@@ -899,6 +902,8 @@ function barred(code) {
 const HOLDS = ['canisters', 'anti-air missiles', 'missile defence', 'close-in gun'], POD = ['Canister launcher', 'Anti-air launcher', 'Missile defence', 'Close-in gun']; // what the launcher holds, and what it is called then, in the order of PODS
 const act = (a, extra) => eyes.id ? undefined : session?.send({ t: 'act', a, ...extra });
 const refuse = (text) => { sound.denied(); hud.note(text, 'ribbons', 2500, 'bad'); };
+// Whether something may be fired is asked of the same rules as the host uses (sim/orders.js). Here are only the words for each reason
+const facts = (me) => factsFrom(me, round.off), stops = (no, words) => { if (no) refuse(words[no] ?? 'Switched off in this match'); return !!no; };
 
 // With no target locked: where to point so that a torpedo fired by hand meets the best detected enemy
 function handAim(me) {
@@ -928,9 +933,8 @@ function fireTorpedo() {
   const me = interp.latest?.me;
   if (!me?.alive || interp.latest.now < 0) return;
   if (play.scan) { refuse('Press 4 to go back to your submarine first'); return; }
-  if (me.rk && me.rk[me.ld] <= 0) { refuse(round.practice ? 'Torpedoes are being restocked' : 'No torpedoes left'); return; }
-  const nuke = LOADS[me.ld] === 'nuketorp'; if (nuke && !me.rk && me.nt <= 0) { refuse('No nuclear torpedoes left'); return; }
-  if (!me.tubes.includes(0)) { refuse(me.qo ? 'Tubes do not reload in silent running. Q ends it' : 'Tubes are reloading'); return; }
+  const nuke = LOADS[me.ld] === 'nuketorp', none = me.rk ? (round.practice ? 'Torpedoes are being restocked' : 'No torpedoes left') : nuke ? 'No nuclear torpedoes left' : 'No Tomahawks left';
+  if (stops(noTorpedo(facts(me)), { gone: 'Your torpedo tubes are destroyed', empty: none, wait: me.qo ? 'Tubes do not reload in silent running. Q ends it' : 'Tubes are reloading', deep: `Rise to ${TOMAHAWK.deepest} m to fire a Tomahawk` })) return;
   if (LOADS[me.ld] === 'tomahawk') {
     if (!stage.view.aim) { fireTomahawk(me); return; }
     const p = seaTarget(me); if (p.bad) refuse(p.land ? 'Land is in the way' : `Too close for a Tomahawk. It needs ${TOMAHAWK.minRange} m`); else fireTomahawk(me, p); return;
@@ -960,7 +964,6 @@ function seaTarget(me) {
 }
 // Flies to the locked target or to where your lines of bearing cross. With no target locked, you pick a spot on the map
 function fireTomahawk(me, spot) {
-  if (-me.y > TOMAHAWK.deepest) { refuse(`Rise to ${TOMAHAWK.deepest} m to fire a Tomahawk`); return; }
   const c = spot ? null : play.contacts.get(play.lock), p = spot ?? (c?.b !== undefined ? c.fix : c);
   if (!p) { if (!hud.bigMap) hud.toggleMap(me); hud.strike = 'tomahawk'; sound.click(); return; }
   let { x, z } = p;
@@ -968,7 +971,7 @@ function fireTomahawk(me, spot) {
     const t = -me.y / 14 + 3 + Math.hypot(x - me.x, z - me.z) / TOMAHAWK.speed + Math.min(TOMAHAWK.dives, -c.y) / SINK;
     x = c.x + Math.sin(c.h) * c.v * t; z = c.z - Math.cos(c.h) * c.v * t;
   }
-  if (Math.hypot(x - me.x, z - me.z) < TOMAHAWK.minRange) { refuse(`Too close for a Tomahawk. It needs ${TOMAHAWK.minRange} m`); return; }
+  if (stops(noTorpedo(facts(me), { x, z }), { near: `Too close for a Tomahawk. It needs ${TOMAHAWK.minRange} m`, gone: 'Your torpedo tubes are destroyed', wait: 'Tubes are reloading', empty: 'No Tomahawks left', deep: `Rise to ${TOMAHAWK.deepest} m to fire a Tomahawk` })) return;
   if (c && !c.fix && c.l === 2 && -c.y > TOMAHAWK.dives + 3 && performance.now() - (play.tooDeep ?? -1e4) > 4000) { play.tooDeep = performance.now(); refuse(`Target is at ${Math.round(-c.y)} m. A Tomahawk only dives to ${TOMAHAWK.dives} m. Fire again to launch anyway`); return; }
   act('torpedo', { x, z, depth: c && !c.fix ? Math.max(2, -c.y) : 40, lock: c?.k });
   if (spot && hud.bigMap) hud.toggleMap();
@@ -989,13 +992,12 @@ function fireMissile(spot, hyper = false) { // hyper: a hypersonic, which has it
   const s = interp.latest, me = s?.me;
   if (!me?.alive || s.now < 0) return;
   if (play.scan) { refuse('Press 4 to go back to your submarine first'); return; }
-  if ((hyper ? me.hy : me.ms) <= 0) { refuse(!(me.ct ?? '').toLowerCase().includes(hyper ? 'h' : 'm') ? `You took no ${name} missiles along` : round.practice ? 'The hatches are empty. Reloading' : `No ${name} missiles left`); return; }
-  if (me.mcd > 0) { refuse('Missile not ready'); return; }
-  if (-me.y > SUB.missileDepth) { refuse(`Rise to ${SUB.missileDepth} m to launch missiles`); return; }
+  const none = !(me.ct ?? '').toLowerCase().includes(hyper ? 'h' : 'm') ? `You took no ${name} missiles along` : round.practice ? 'The hatches are empty. Reloading' : `No ${name} missiles left`;
+  if (stops(noMissile(facts(me), hyper), { gone: `The hatches of your ${name} missiles are destroyed`, empty: none, wait: 'Missile not ready', deep: `Rise to ${SUB.missileDepth} m to launch missiles` })) return;
   if (hyper && hud.bigMap && hud.overShip()) { act('hyper', { ship: true }); hud.toggleMap(); if (!play.watched) hud.note('Press V to watch your missile', 'feed', 6000); return; } // at the orbital ship, which needs no distance: it is three kilometres up
   const c = aimed ? knownOnMap() : play.contacts.get(play.lock), p = c?.fix ?? (c && c.b === undefined ? c : spot), deep = Number.isFinite(c?.y) ? Math.max(2, -c.y) : PLAN.depth;
   if (!Number.isFinite(p?.x)) { if (!hud.bigMap) hud.toggleMap(me); hud.scanOn = false; hud.strike = hyper ? 'hyper' : 'cruise'; sound.click(); return; }
-  if (deep >= W.deepest) { refuse(tooDeep(hyper)); return; }
+  if (deep >= W.deepest) { refuse(tooDeep(hyper)); return; } // the page is stricter for hypersonics, which do nothing there either
   let { x, z } = p;
   if (c && !c.fix) for (let i = 0; i < 3; i++) { // aim where the target will be when the warhead gets there
     const t = arrives(hyper, Math.hypot(x - me.x, z - me.z), me.y, deep), v = c.lost ? 0 : c.v ?? 0;
@@ -1019,13 +1021,13 @@ const arrives = (hyper, d, y, deep) => 0.7 - y / 24 + (hyper ? hyperTime(d, deep
 function aimIcbm(deep) {
   const me = helm();
   if (!me) return;
-  const kind = deep ? 'deep' : 'icbm', left = deep ? me.ud : me.ib;
-  if (hud.strike === kind || (hud.strike && left <= 0)) { hud.toggleMap(); return; }
+  const kind = deep ? 'deep' : 'icbm', it = `${deep ? 'deep ' : ''}SLBM`, no = noBallistic(facts(me), deep);
+  if (hud.strike === kind || (hud.strike && (no === 'empty' || no === 'gone'))) { hud.toggleMap(); return; }
   if (me.ip) { act('icbm', { off: true }); return; }
-  if (left <= 0) { const it = `${deep ? 'deep ' : ''}SLBM`; refuse(round.practice ? `Your ${it}s are reloading` : `No ${it}s left`); return; }
+  if (no && no !== 'deep') { stops(no, { gone: `The silos of your ${it}s are destroyed`, empty: round.practice ? `Your ${it}s are reloading` : `No ${it}s left` }); return; }
   if (me.iq) { refuse('SLBMs are already being prepared'); return; }
   if (me.bay || me.bays) { refuse('The bay door is still closing'); return; }
-  if (-me.y > SUB.missileDepth) { refuse(`Rise to ${SUB.missileDepth} m to launch the SLBM`); return; }
+  if (stops(no, { deep: `Rise to ${SUB.missileDepth} m to launch the SLBM` })) return;
   rideDrone(false); play.chase = null;
   const c = play.contacts.get(play.lock);
   if (!hud.bigMap) hud.toggleMap((c?.b !== undefined ? c.fix : c) ?? me);
@@ -1041,7 +1043,7 @@ function podUp(fire) { if (!holding) return; clearTimeout(holding); holding = 0;
 function raiseRockets() {
   const me = helm(); if (!me || !playing() || barred('Digit7')) return;
   if (me.ph === 3) { refuse('The canisters are on their way out'); return; }
-  if (!me.ph || me.ph === 4) { if (-me.y > ROCKETS.awash) { refuse('Surface to raise the launcher'); return; } if (me.rs <= 0) { refuse(round.practice ? 'Canisters are being restocked' : 'No canisters left'); return; } }
+  if (!me.ph || me.ph === 4) { if (stops(noPod(facts(me), undefined, false), { gone: 'Your launcher is destroyed', deep: 'Surface to raise the launcher', empty: round.practice ? 'Canisters are being restocked' : 'No canisters left' })) return; }
   if (me.ph === 4 && me.pd?.[4] >= 2 * ROCKETS.count) { refuse('Going down to be filled again'); return; }
   act('rockets', { hold: true });
 }
@@ -1051,17 +1053,12 @@ function fireRockets(spot) {
   if (!me) return;
   if (hud.strike && !aimed) { hud.toggleMap(); return; }
   const load = me.lo ?? 0; if (me.pd && load) { act('rockets', {}); return; } if (me.ph === 2 && !aimed) { act('rockets', {}); return; } if (me.ph === 2 || me.ph === 3) return;
-  if (round.off?.includes(PODS[load])) { refuse(`${POD[load]} is switched off in this match`); return; }
-  if (load && me.la[load] <= 0) { refuse(`${round.practice ? 'Being restocked' : 'Nothing left'}: ${HOLDS[load]}`); return; }
-  if (!load && me.rs <= 0) { refuse(round.practice ? 'Canisters are being restocked' : 'No canisters left'); return; }
-  if (!load && me.pdc > 0) { refuse(`Canister launcher reloading, ${Math.ceil(me.pdc)} s`); return; }
-  if (-me.y > ROCKETS.awash) { refuse(load ? 'Surface to raise the launcher' : 'Surface to use the canister launcher'); return; }
+  const none = load ? `${round.practice ? 'Being restocked' : 'Nothing left'}: ${HOLDS[load]}` : round.practice ? 'Canisters are being restocked' : 'No canisters left', words = { near: `Too close for canisters. They need ${ROCKETS.minRange} m`, far: `Too far for canisters. They reach ${ROCKETS.maxRange} m` };
+  if (stops(noPod(facts(me)), { off: `${POD[load]} is switched off in this match`, gone: 'Your launcher is destroyed', empty: none, wait: `Canister launcher reloading, ${Math.ceil(me.pdc)} s`, deep: load ? 'Surface to raise the launcher' : 'Surface to use the canister launcher' })) return;
   if (load) { act('rockets', {}); return; }
   const c = aimed ? null : play.contacts.get(play.lock), p = aimed ? spot : c?.b !== undefined ? c.fix : c;
   if (!p) { rideDrone(false); play.chase = null; if (!hud.bigMap) hud.toggleMap(me); hud.strike = 'rockets'; sound.click(); return; }
-  const d = Math.hypot(p.x - me.x, p.z - me.z);
-  if (d < ROCKETS.minRange) { refuse(`Too close for canisters. They need ${ROCKETS.minRange} m`); return; }
-  if (d > ROCKETS.maxRange) { refuse(`Too far for canisters. They reach ${ROCKETS.maxRange} m`); return; }
+  if (stops(noPod(facts(me), p), words)) return;
   act('rockets', { x: p.x, z: p.z, depth: c && !c.fix && c.l === 2 ? -c.y : undefined, lock: c?.k });
   if (aimed) hud.toggleMap();
 }
@@ -1070,10 +1067,7 @@ const ownAir = (kind) => interp.latest?.ac.find((q) => q.o && q.ak === kind);
 function dropBuoy() {
   const me = helm(); if (!me) return;
   if (me.bw) { refuse(me.bw === 2 ? 'Your radio buoy is already working' : 'Your radio buoy is on its way up'); return; }
-  if (me.bn <= 0) { refuse(round.practice ? 'Radio buoys are being restocked' : 'No radio buoys left'); return; }
-  if (me.bcl > 0) { refuse('Radio buoy not ready'); return; }
-  if (-me.y > BUOY.deepest) { refuse(`Rise to ${BUOY.deepest} m to release a radio buoy`); return; }
-  if (Math.abs(me.v) > BUOY.fastest) { refuse(`Slow down to ${Math.round(BUOY.fastest / KNOT)} knots to release a radio buoy`); return; }
+  if (stops(noBuoy(facts(me)), { gone: 'The hatch of your radio buoys is destroyed', empty: round.practice ? 'Radio buoys are being restocked' : 'No radio buoys left', wait: 'Radio buoy not ready', deep: `Rise to ${BUOY.deepest} m to release a radio buoy`, fast: `Slow down to ${Math.round(BUOY.fastest / KNOT)} knots to release a radio buoy` })) return;
   act('buoy');
 }
 // Aircraft only hear you while your own mast is up, or through a buoy that works
@@ -1113,12 +1107,11 @@ function pickLoad(id) { if (id === 'nuke' && round.off?.includes('jetnuke')) { r
 function fireSam() {
   if (play.keys.has('ShiftLeft') || play.keys.has('ShiftRight')) { toggleSam(); return; }
   const me = helm(); if (!me) return;
-  if (me.sm <= 0) { refuse(round.practice ? 'Surface-to-air missiles are being restocked' : 'No surface-to-air missiles left'); return; }
-  if (me.smc > 0) { refuse('Surface-to-air missile not ready'); return; }
+  const no = noSam(facts(me)); if (no !== 'deep' && stops(no, { gone: 'All your surface-to-air hatches are destroyed', empty: round.practice ? 'Surface-to-air missiles are being restocked' : 'No surface-to-air missiles left', wait: 'Surface-to-air missile not ready' })) return;
   const off = (q) => Math.abs(wrapAngle(bearingTo(me.x, me.z, q.x, q.z) - stage.view.yaw)), far = (q) => Math.hypot(q.x - me.x, q.y - me.y, q.z - me.z);
   const seen = interp.latest.ac.filter((q) => !q.o && !q.fa);
   if (!seen.length) { refuse('No enemy aircraft in sight'); return; }
-  if (-me.y > SAM.depth) { refuse(`Rise to ${SAM.depth} m to fire a surface-to-air missile`); return; }
+  if (stops(no, { deep: `Rise to ${SAM.depth} m to fire a surface-to-air missile` })) return;
   const near = seen.filter((q) => far(q) < SAM.range).sort((a, b) => off(a) - off(b))[0];
   if (!near) { refuse(`Too far. Surface-to-air missiles reach ${SAM.range / 1000} km`); return; }
   act('sam', { lock: `a${near.i}` });
@@ -1127,12 +1120,9 @@ function fireSam() {
 function launchIcbm() {
   const me = helm(), { x, z } = hud.mapAt;
   if (!me) return;
-  if (-me.y > SUB.missileDepth) { refuse(`Rise to ${SUB.missileDepth} m to launch the SLBM`); return; }
-  if (hud.strike === 'icbm' && hud.overShip()) { act('icbm', { ship: true }); hud.toggleMap(); return; }
-  const least = hud.strike === 'deep' ? DEEPNUKE.minRange : ICBM.minRange;
-  if (Math.hypot(x - me.x, z - me.z) < least) { refuse(`Pick a spot at least ${least} m away`); return; }
-  if (Math.hypot(x, z) > WORLD.hardRadius) { refuse('Pick a spot on the battle map'); return; }
-  const deep = hud.strike === 'deep'; if (deep && terrain.heightAt(x, z) > -DEEPNUKE.shallowest) { refuse('The sea is too shallow there'); return; }
+  const deep = hud.strike === 'deep', it = `${deep ? 'deep ' : ''}SLBM`, ship = !deep && hud.overShip();
+  if (stops(noBallistic(facts(me), deep, ship ? { ship } : { x, z }, terrain), { gone: `The silos of your ${it}s are destroyed`, empty: `No ${it}s left`, deep: `Rise to ${SUB.missileDepth} m to launch the SLBM`, near: `Pick a spot at least ${(deep ? DEEPNUKE : ICBM).minRange} m away`, outside: 'Pick a spot on the battle map', shallow: 'The sea is too shallow there' })) return;
+  if (ship) { act('icbm', { ship: true }); hud.toggleMap(); return; }
   act('icbm', { x, z, ...(deep && { deep, burst: hud.burst }) }); hud.toggleMap();
 }
 
@@ -1157,6 +1147,7 @@ function wheelDepth(turn) {
 // Why a missile of this kind can't be sent there, if it can't
 function planNo(k, x, z, ship) {
   const me = helm(); if (!me) return null;
+  if ((big(k) ? noBallistic(facts(me), k === 'd') : noMissile(facts(me), k === 'h')) === 'gone') return `The ${big(k) ? 'silos' : 'hatches'} of those missiles are destroyed`;
   const left = { m: me.ms, h: me.hy, n: me.ib, d: me.ud }[k]; if (left <= 0) return k === 'm' ? 'No cruise missiles left' : k === 'h' ? 'No hypersonic missiles left' : 'None of those SLBMs left';
   const most = hud.planMost(k, me); if (planned(k) >= most && !(big(k) && left === 1 && most === 1)) return most < left ? `A plan takes up to ${big(k) ? PLAN.nukes : PLAN.cruise} ${big(k) ? 'SLBMs' : 'missiles from the small hatches'}` : `All ${left} ${{ m: 'cruise missiles', h: 'hypersonic missiles', n: 'SLBMs', d: 'deep SLBMs' }[k]} have a target. Right-click takes one off`;
   return ship ? null : planFar(k, x, z, me);
@@ -1256,9 +1247,7 @@ function planOver(e) {
 function fireAnti() {
   const s = interp.latest, me = s?.me;
   if (!me?.alive || s.now < 0) return;
-  if (me.an <= 0) { refuse(round.practice ? 'Anti-missile missiles are reloading' : 'No anti-missile missiles left'); return; }
-  if (me.acd > 0) { refuse(`Next anti-missile ready in ${Math.ceil(me.acd)} s`); return; }
-  if (-me.y > ANTI.depth) { refuse(`Rise to ${ANTI.depth} m to launch anti-missile missiles`); return; }
+  if (stops(noAnti(facts(me)), { gone: 'All your anti-missile hatches are destroyed', empty: round.practice ? 'Anti-missile missiles are reloading' : 'No anti-missile missiles left', wait: `Next anti-missile ready in ${Math.ceil(me.acd)} s`, deep: `Rise to ${ANTI.depth} m to launch anti-missile missiles` })) return;
   act('anti');
 }
 function toggleSam() { settings.autoSam = !settings.autoSam; save(); sound.click(); hud.note(`Surface-to-air auto fire ${settings.autoSam ? `on<small>At enemy aircraft you know of, from ${SAM.depth} m or shallower. Each launch shows where you are</small>` : 'off'}`, 'ribbons', 3500, settings.autoSam ? 'good' : ''); }
@@ -1298,8 +1287,8 @@ const KEYS = {
     if (interp.latest?.me?.qo && play.thr >= QUIET.throttle) return refuse(`Silent running keeps you at ${THROTTLES[QUIET.throttle].name}. Q ends it`); if (towing(interp.latest?.me) && play.thr >= ARRAY.throttle) return refuse(`The towed array holds you at ${THROTTLES[ARRAY.throttle].name}. H reels it in`); play.thr = Math.min(THROTTLES.length - 1, play.thr + 1); play.moved = true; sound.click(); },
   KeyS: () => { if (play.scan) return droneSpeed(-1); if (wired()) return; play.thr = Math.max(0, play.thr - 1); sound.click(); },
   Digit1: fireTorpedo, Digit2: () => fireMissile(), ShiftDigit2: () => fireMissile(undefined, true),
-  Digit3: () => { const m = helm(); if (!m) return; if (m.dn <= 0) refuse(round.practice ? 'Decoys are being restocked' : 'No decoys left'); else if (m.dcd > 0) refuse(m.dq[0] > 0 ? 'The next decoy is not ready yet' : `Decoys are reloading. Ready in ${Math.ceil(m.dcd)} s`); else act('decoy'); },
-  Digit5: () => { const m = helm(); if (!m) return; if (m.mn <= 0) refuse(round.practice ? 'All your mines are out' : 'No mines left'); else if (m.ncd > 0) refuse('Mine not ready'); else act('mine'); },
+  Digit3: () => { const m = helm(); if (!m) return; if (!stops(noDecoy(facts(m)), { gone: 'All your decoy tubes are destroyed', empty: round.practice ? 'Decoys are being restocked' : 'No decoys left', wait: m.dq[0] > 0 ? 'The next decoy is not ready yet' : `Decoys are reloading. Ready in ${Math.ceil(m.dcd)} s` })) act('decoy'); },
+  Digit5: () => { const m = helm(); if (!m) return; if (!stops(noMine(facts(m)), { gone: 'Both your mine hatches are destroyed', empty: round.practice ? 'All your mines are out' : 'No mines left', wait: 'Mine not ready' })) act('mine'); },
   KeyR: dropBuoy, Digit0: callPlane, KeyJ: () => callHeli(), KeyU: () => callJet(), KeyB: takeHeli, KeyK: fireSam, KeyI: planMap, KeyO: toggleDeck,
   Digit7: podKey, Digit8: () => aimIcbm(), Digit9: () => aimIcbm(true), Digit6: fireAnti, KeyZ: toggleAuto,
   KeyF: () => { const m = helm(); if (!m) return; if (m.sys[1] > 0) refuse('Sonar is damaged'); else if (m.pcd > 0) refuse('Ping is recharging'); else act('ping'); },
