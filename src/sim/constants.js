@@ -2,6 +2,8 @@
 // Units are metres, seconds and radians. Bearings run clockwise from north:
 // north is -Z, east is +X. Y is height, so the surface is 0 and depth is -y.
 
+import { USUAL } from '../boats/index.js';
+
 import { SIZE as BIG, PARTS, PIECES, SETS, ON } from './carrierplan.js';
 
 // Raise this when messages change shape, so a stale tab is told to refresh.
@@ -37,8 +39,8 @@ export const WORLD = {
 };
 
 export const SUB = {
-  halfLength: 55,
-  radius: 5.6,
+  halfLength: USUAL.hull.half, // of the usual boat. For one that is there, ask boatOf(s).hull
+  radius: USUAL.hull.radius,
   hull: 100,
   surfaceDepth: 2.4,
   periscopeDepth: 20,
@@ -464,7 +466,7 @@ export const SYSTEM_REPAIR = 35;
 export const SYSTEMS = ['engine', 'sonar', 'tubes', 'rudder'];
 // What a hit can break, by where it lands along the hull (metres from the middle, bow negative)
 // Sonar, torpedo room and missile tubes forward; reactor and engine room behind the silos
-export const systemsAt = (z) => (z < -22 ? ['sonar', 'tubes'] : z > 16 ? ['engine', 'rudder'] : SYSTEMS);
+export const systemsAt = (z, { fore, aft } = USUAL.systems) => (z < fore[0] ? fore[1] : z > aft[0] ? aft[1] : SYSTEMS);
 
 // Sweeps show everyone: the first `sweepLast` seconds before the time is up, but not in the first `sweepNever` of the round, then every
 // `sweepEvery` seconds, and every `sweepSoon` seconds in the last `sweepLate`. limit: how long a round is unless the host picks another
