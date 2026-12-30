@@ -31,10 +31,14 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | Shift with 2 | Launch a hypersonic missile the same way. It is several times faster and leaves the target almost no time, but it flies straight to where the target is heading and never corrects. At least 2 km away, however far. It hits hardest down to 50 m, half as hard at 80 m, and does nothing below 120 m. To dodge one, turn hard and dive |
 | 3 | Drop a decoy (a burst of glowing pods that draws torpedoes away). Two are ready at a time, 3 seconds apart, and both are back 14 seconds after the last one. While you fly a jet or helicopter, your crew drops them for you when a torpedo homes on your submarine |
 | 4 | Launch the SeaScan drone, then switch between it and your submarine. It maps the sea floor |
+| N | Make the SeaScan sound like a submarine, to lure enemies |
 | 5 | Drop a sonar mine. It pings when an enemy comes in range and explodes when they come within 70 m |
+| 6 | Fire an anti-missile missile at one that is coming for you (60 m or shallower). |
+| Z | Automatic anti-missile missiles on or off |
 | 7 | Canister launcher, on the surface only: twelve explosive canisters at the locked target, or at a spot picked on the map, 150 to 1400 m away. Hold 7 to raise the launcher without firing, and hold it again to fold it away |
 | 8 | Aim the round's one SLBM (a nuclear missile) on the map, then click to launch it (30 m or shallower). It leaves 40 seconds later. It sinks ships within 300 m, harms everything within 400 m that is less than 150 m deep, and its shockwave does a little damage near the surface out to 800 m. Press 8 again to call it off |
 | 9 | The same with the round's one deep SLBM. While you pick its spot the mouse wheel sets how deep it goes off, from 50 m down to just above the sea floor, and Shift with the wheel zooms the map. It is deadly to submarines in the deep and, unless it goes off shallow and close by, does little near the surface, but its wave damages ships and shallow submarines close by |
+| I | Strike Plan: give cruise missiles and SLBMs their targets on the map, then launch them all with Enter |
 | R | Release a radio buoy (150 m deep or shallower, 15 knots or slower). A cable joins you to it, which breaks if you stay above 15 knots. With all 800 m of it out you drag the buoy along, at 10 knots or slower. It links you with your aircraft while you are deeper than 20 m. Shallower than that your own mast does |
 | 0 | Call the radar plane. It circles your buoy for five minutes and shows ships, missiles, aircraft and submarines down to 50 m |
 | O | Show or hide your submarine from above, with the state of every missile hatch (those with an H are hypersonic). Hold Ctrl and click an SLBM silo to open or shut it, or Shift and click for all sixteen |
@@ -42,6 +46,7 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | U | Call the fighter jet to a spot on the map, after picking one of five loads with 1 to 5: radar missiles, anti-ship missiles, heavy bombs, small bombs or nuclear bombs. It always has two heat seekers and a gun. It stays five minutes, and the next one takes five more. While it flies, U puts you at its stick, through a radio buoy or at 20 m or shallower, and Shift with U moves it. The nose follows the mouse, W speeds up, Shift with W lights the afterburners, which use fuel three times as fast and take it past the speed of sound, S slows down for tighter turns, A and D turn, Space and C go up and down. It climbs to 1.5 km: over the last 400 m the engines lose their power, and that is what stops it. Hold the mouse button or 1 for the gun, 2 fires what it carries, Q a heat seeker, flares and the jammer work by themselves, F or E sets them off sooner, and U gives it back. Gunfire takes engine power, flaps, the gun, the jammer, the weapon bays or fuel first, and destroys it only after a great many hits. Flying into another aircraft destroys both; if only the wings clip, both are damaged and one may lose a wing and spin down. An engine that goes out starts again once, after 12 seconds, and until then you can glide. The jet is lost when it is blown apart, when it is too damaged to steer, or when it comes down |
 | B | Fly the helicopter yourself, through a radio buoy or at 20 m or shallower. W, S, A and D move it, the nose follows the mouse, Space and C go up and down. Click or 1 drops a torpedo where you look, 2 fires a Hellfire at a target on the surface, F lowers and raises its sonar while it hovers. Q puts you behind a door gun: the helicopter keeps its heading, A and D turn it, and you hold the left button to fire out of the side you look towards. The gun gets too hot after five seconds. Q again goes back. B again, or losing the link, gives it back to its crew. The crew throws out flares by itself. Destroyers shoot at it: stay below 25 m and more than 750 m away |
 | K | Fire a surface-to-air missile at an enemy aircraft you can see (60 m or shallower) |
+| Shift with K | Automatic surface-to-air missiles on or off |
 | T | Lock the suggested target, or unlock to aim by hand |
 | X | Lock the target you look at, or step on through everything you know of (Shift and X steps back). A click on the large map also picks a target |
 | V | Ride along with your torpedoes, missiles and aircraft, look at your mines, or skip the kill cam |
@@ -54,6 +59,8 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | Shift with Space | Emergency surface |
 | Shift with C | Emergency dive to 150 m |
 | M | Large map, the mouse wheel zooms. Amber lines show the direction of what you hear; where lines from different places cross is the enemy. Hold the wheel button to move it. Press 4 or the button on the map to switch the SeaScan on, then click where to send it, or hold Shift and click several places to give it a route |
+| P | Switch between the view above and below the water, at 20 m or shallower |
+| G | Full screen |
 | Hold Ctrl | Free the cursor to click the buttons, the speeds and the map |
 | Esc | Close the map, the Strike Plan, a target view or the camera you are watching. With none open, the menu. In full screen (G) it stays in full screen; hold it to leave |
 
@@ -105,25 +112,32 @@ Hold at 20 m or shallower for 60 seconds to download a satellite report, which s
 
 ## Working on it
 
-Needs Node 20.19 or newer.
+Needs Node 20.19 or newer, and 22.15 or newer to run all the tests. Where to find what in the code: [docs/architecture.md](docs/architecture.md).
 
 ```
-npm install
+npm ci
 npm run dev      # local server
-npm test         # match rules
+npm test         # rules, messages and models
+npm run lint     # misspelt names and other plain mistakes
+npm run smoke    # plays the built game once in a browser (Chrome, a few minutes)
 npm run perf     # what the game costs, and whether it got slower (tools/perf/README.md)
 npm run build    # static site in dist/
 npm run inspect  # model viewer for development (or double-click inspect.cmd on Windows)
 ```
 
-Every push to `main` runs the tests and publishes to GitHub Pages.
+Every push to `main` runs the tests and publishes to GitHub Pages. Pull requests also get a check of what they cost, and a browser test that only reports for now.
 
 | Folder | What is there |
 | --- | --- |
-| `src/sim` | The match rules, map and room. No browser code, so it could also run on a server. `constants.js` holds every balance number. |
+| `src` | Start, keys, what is told to the player, flying and watching (`main.js` and its neighbours) |
+| `src/sim` | The match rules, map and room. No browser code, so it could also run on a server. `constants.js` holds most numbers for balance; larger tables stand beside what they describe. |
 | `src/net` | Connections between players, and the worker that runs the match for the host |
 | `src/view` | The 3D ocean, seabed, submarine and effects |
 | `src/ui` | The in-game display and sound, and the guide to the ships and weapons (`guide.js`). Something new in the game needs an entry there and a model in `src/view/showcase.js` |
+| `src/dev` | The model viewer for development, never in the public game |
+| `test` | Tests in Node, and in `test/browser` one that plays the built game |
+| `tools` | Measuring speed and cost |
+| `docs` | Decisions, the map of the code, and reports |
 
 ### How players connect
 

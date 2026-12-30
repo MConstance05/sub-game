@@ -20,7 +20,7 @@ import { farPlace, turnBetween } from './starts.js';
 import { PODS, podAt, STERN, turned } from './pods.js';
 import { planIntercept, curveAt, flown } from './intercept.js';
 import { outAt, HOLD, openPort, waits, rises, portsOf, CRUISE, SILOS, COUNTERS, TUBES, SPLAY, DECOYS, MINEPORTS } from './ports.js';
-import { UNLIMITED } from './rules.js';
+import { UNLIMITED, packed } from './stock.js';
 import { planHyper, speedAt, cleanMix, fillHatches, useHatch, reloadHatches, hatchState, harm } from './hyper.js';
 import { layOut, refill, siloFor, lineUp, orderHatch, workSilos, bayOf, portState } from './silos.js';
 import { startPlan, workPlan, endPlan, planOf } from './strikeplan.js';
@@ -48,7 +48,6 @@ const readyTube = (s, hdg) => { const side = wrapAngle(hdg - s.hdg) < 0 ? 0 : 1,
 // How many of each there are unless the host says otherwise. Without limits on them torpedoes, Needles and decoys never run out
 const FULL = { icbm: ICBM.count, deep: DEEPNUKE.count, missile: MISSILE.count, hyper: HYPER.count, tomahawk: TOMAHAWK.count, torpedo: Infinity, needle: Infinity, nuketorp: NUKETORP.count, rockets: ROCKETS.salvos, podair: SKYPOD.podair.count, podshield: SKYPOD.podshield.count, podgun: SKYPOD.podgun.count, mine: MINE.count, decoy: Infinity, anti: ANTI.count, sam: SAM.count };
 const kindOf = (t) => (t.nuke ? NUKETORP : t.fast ? NEEDLE : TORPEDO); // the numbers a torpedo in the water goes by
-const some = (n) => (n === Infinity ? UNLIMITED : n); // a message can't hold Infinity
 
 export class Game {
   constructor({ players, terrain, random = Math.random, practice = false, captains = null, ffa = false, traffic = false, war = false, targets = practice ? PRACTICE.targets : [], off = [], limited = false, loadout = null, limit = ROUND.limit, sweeps = true, orbital = false, cargo = TRAFFIC.ship.count, fleet = null }) {
@@ -1690,6 +1689,14 @@ export class Game {
   }
 
   // ---- what one player is allowed to know --------------------------------
+  // After an error: is what the match goes by still in order? The name of the first thing that isn't, or null
+  damaged() {
+    const nums = (o, keys) => keys.every((k) => Number.isFinite(o[k])), stock = (n) => typeof n === 'number' && n >= 0; if (!Number.isFinite(this.time)) return 'time';
+    for (const s of this.subs.values()) if (!nums(s, ['x', 'y', 'z', 'hdg', 'pitch', 'roll', 'v', 'hull', 'orderY', 'thr', 'rudCmd', 'dive', 'load']) || ![s.missiles, s.hypers, s.icbms, s.deeps, s.antis, s.sams, s.mines, s.decoys, s.salvos, ...s.podLeft, ...(s.racks ?? [])].every(stock) || !s.tubes.every(Number.isFinite)) return `submarine ${s.captain ?? ''}`;
+    for (const k of ['torpedoes', 'missiles', 'rockets', 'antis', 'sams', 'mines', 'decoys', 'drones', 'buoys', 'aircraft', 'traffic']) if (this[k].some((o) => !nums(o, ['x', 'y', 'z']))) return k;
+    return null;
+  }
+
   snapshotFor(id) {
     const me = this.subs.get(id);
     const all = !me || !me.alive; // sunk players watch the rest of the round, and spectators (id null) all of it. room.js sees to it that nobody who still plays gets that
@@ -1719,10 +1726,10 @@ export class Game {
       t: 's', now: r3(this.time), who: this.number,
       me: me && {
         x: r2(me.x), y: r2(me.y), z: r2(me.z), h: r3(me.hdg), p: r3(me.pitch), r: r3(me.roll), v: r2(me.v), vy: r2(me.vy), ...leapOf(me),
-        thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), cr: Math.round(crushDepthOf(me.hull)), alive: me.alive, sc: [...me.scars], ...dentsOf(me), ...bayOf(me), ...portState(me), ...podOf(me), ...podWaits(me), ...portsOf(me), rs: some(me.salvos), pdc: r1(me.podCd), ...podStateOf(me), ib: some(me.icbms), ud: some(me.deeps), dn: some(me.decoys), ...(me.bay && !me.bay.gone ? { ip: [r1(ICBM.prepare - me.bay.t), Math.round(me.bay.x), Math.round(me.bay.z), me.bay.deep ? 1 : 0, me.bay.ship ? 1 : 0, me.bay.n, me.bay.all, ...this.setTo(me.bay)] } : {}), ...(me.bays.some((b) => !b.gone) ? { iq: me.bays.filter((b) => !b.gone).map((b) => [r1(ICBM.prepare - b.t), Math.round(b.x), Math.round(b.z), b.deep ? 1 : 0, b.ship ? 1 : 0, b.n, b.all, ...this.setTo(b)]) } : {}), ...planOf(me),  fl: r2(me.flood),
+        thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), cr: Math.round(crushDepthOf(me.hull)), alive: me.alive, sc: [...me.scars], ...dentsOf(me), ...bayOf(me), ...portState(me), ...podOf(me), ...podWaits(me), ...portsOf(me), rs: packed(me.salvos), pdc: r1(me.podCd), ...podStateOf(me), ib: packed(me.icbms), ud: packed(me.deeps), dn: packed(me.decoys), ...(me.bay && !me.bay.gone ? { ip: [r1(ICBM.prepare - me.bay.t), Math.round(me.bay.x), Math.round(me.bay.z), me.bay.deep ? 1 : 0, me.bay.ship ? 1 : 0, me.bay.n, me.bay.all, ...this.setTo(me.bay)] } : {}), ...(me.bays.some((b) => !b.gone) ? { iq: me.bays.filter((b) => !b.gone).map((b) => [r1(ICBM.prepare - b.t), Math.round(b.x), Math.round(b.z), b.deep ? 1 : 0, b.ship ? 1 : 0, b.n, b.all, ...this.setTo(b)]) } : {}), ...planOf(me),  fl: r2(me.flood),
         sys: SYSTEMS.map((k) => r1(me.sys[k])), tubes: me.tubes.map(r1),
-        an: some(me.antis), acd: r1(me.antiCd), flr: r1(me.flare), ms: some(me.missiles), hy: some(me.hypers), ...hatchState(me), mcd: r1(me.missileCd), dcd: r1(me.decoyCd), dq: [me.decoyUp, r1(Math.max(0, me.decoyLoad))], pcd: r1(me.pingCd), sat: r1(me.sat), xcd: r1(me.scanCd), mn: some(me.mines), ncd: r1(me.mineCd), mast: this.mastUp(me),
-        rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), dvt: me.plunging ? Math.round(this.plungeTo(me)) : 0, dvc: r1(me.plungeCd), ld: me.load, tk: me.tomahawks, nt: me.nukes, ...(me.racks && { rk: me.racks.map(some) }), qo: me.quietOn ? 1 : 0, qp: r2(me.quiet), ws: r1(me.strain), ao: me.arrayOn ? 1 : 0, ar: r2(me.array), acr: r1(me.arrayCd), n: r2(me.noise), cav: me.cav, exp: r1(Math.max(me.exposed, me.sky)), cv: me.cover ?? 0, ...air.me,
+        an: packed(me.antis), acd: r1(me.antiCd), flr: r1(me.flare), ms: packed(me.missiles), hy: packed(me.hypers), ...hatchState(me), mcd: r1(me.missileCd), dcd: r1(me.decoyCd), dq: [me.decoyUp, r1(Math.max(0, me.decoyLoad))], pcd: r1(me.pingCd), sat: r1(me.sat), xcd: r1(me.scanCd), mn: packed(me.mines), ncd: r1(me.mineCd), mast: this.mastUp(me),
+        rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), dvt: me.plunging ? Math.round(this.plungeTo(me)) : 0, dvc: r1(me.plungeCd), ld: me.load, tk: me.tomahawks, nt: me.nukes, ...(me.racks && { rk: me.racks.map(packed) }), qo: me.quietOn ? 1 : 0, qp: r2(me.quiet), ws: r1(me.strain), ao: me.arrayOn ? 1 : 0, ar: r2(me.array), acr: r1(me.arrayCd), n: r2(me.noise), cav: me.cav, exp: r1(Math.max(me.exposed, me.sky)), cv: me.cover ?? 0, ...air.me,
       },
       nb: this.blasts.filter((q) => this.time - q.at < ICBM.cloud),
       ...(this.orbital && { ob: orbitalSeen(this, all || !!me && radarUp(this, id)) }), by: air.by, ac: air.ac, sa: air.sa, ch: air.ch, hf: air.hf, jm: air.jm, jb: air.jb,

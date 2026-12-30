@@ -1,0 +1,82 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "off"
+  },
+  "plugins": [
+    "import"
+  ],
+  "env": {
+    "browser": true,
+    "node": true,
+    "es2024": true,
+    "worker": true
+  },
+  "rules": {
+    "no-undef": "error",
+    "no-unused-vars": [
+      "warn",
+      {
+        "args": "none",
+        "caughtErrors": "none",
+        "ignoreRestSiblings": true,
+        "varsIgnorePattern": "^_",
+        "destructuredArrayIgnorePattern": "."
+      }
+    ],
+    "no-dupe-keys": "error",
+    "no-dupe-else-if": "error",
+    "no-duplicate-case": "error",
+    "no-dupe-class-members": "error",
+    "no-redeclare": "error",
+    "no-const-assign": "error",
+    "no-import-assign": "error",
+    "no-func-assign": "error",
+    "no-class-assign": "error",
+    "no-ex-assign": "error",
+    "no-self-assign": "error",
+    "no-unreachable": "error",
+    "no-unsafe-negation": "error",
+    "no-unsafe-finally": "error",
+    "no-unsafe-optional-chaining": "error",
+    "no-sparse-arrays": "error",
+    "no-obj-calls": "error",
+    "no-setter-return": "error",
+    "no-this-before-super": "error",
+    "constructor-super": "error",
+    "getter-return": "error",
+    "valid-typeof": "error",
+    "use-isnan": "error",
+    "no-compare-neg-zero": "error",
+    "no-cond-assign": [
+      "error",
+      "except-parens"
+    ],
+    "no-invalid-regexp": "error",
+    "no-empty-pattern": "error",
+    "for-direction": "error",
+    "no-unused-private-class-members": "error",
+    "no-debugger": "error",
+    "import/named": "error",
+    "import/default": "error",
+    "import/namespace": "error"
+  },
+  "ignorePatterns": [
+    "dist",
+    ".perf",
+    "node_modules"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "tools/assess/*.js",
+        "tools/perf/page/*.js",
+        "tools/people/*.mjs",
+        ".claude/skills/**/scripts/*.mjs"
+      ],
+      "rules": {
+        "no-undef": "off"
+      }
+    }
+  ]
+}

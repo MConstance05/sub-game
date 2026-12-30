@@ -37,7 +37,6 @@ export const HULL = { stem: 156.5, long: 317, draught: 11.9, flare: 0.62, half: 
 const ALOFT = /^(radar_|flag)/; // what goes with the mast
 const UP = new THREE.Vector3(0, 1, 0), ON = new THREE.Vector3(1, 0, 0), OVER = new THREE.Vector3(0, 0, 1), q4 = new THREE.Quaternion(), m4 = new THREE.Matrix4(), NONE = new THREE.Matrix4().makeScale(1e-4, 1e-4, 1e-4);
 let kit = null;
-export const carrierReady = () => !!kit;
 
 // Half the width of the ship to each side, at every place along it and every height, from the skin of the model itself. The two sides are not alike
 function measure(geo) {
@@ -134,7 +133,7 @@ export async function loadCarrier() {
   for (const g of Object.values(got)) { const A = g.attributes._piece, P = g.attributes.position; for (let i = 0; A && i < A.count; i++) if (Math.round(A.getX(i)) === 2) A.setX(i, domeAt(P.getX(i))); }
   map.anisotropy = 8; const plain = (color = 0xffffff) => { const m = worn(throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })), 'part'); m.color.set(color); return m; }, wide = measure(got.body), dark = plain(0x544c47), list = carrierLamps(wide.wide, got.lamps); panes(got.glass);
   const k = { ...got, map, deckMap: f.deck, plain: plain(), sooty: plain(0x8f8983), black: dark, bronze: throughWater(new THREE.MeshStandardMaterial({ color: 0x9c7f50, roughness: 0.35, metalness: 0.9 })), board: paintDeck(throughWater(new THREE.MeshStandardMaterial({ roughness: 0.9 })), f.deck, 'lift'), parts, wide: wide.wide, inner: rooms(wide.at), sheet: holeSheet(), lamps: got.lamps, points: list.filter((l) => l[2] !== 0), light: bake([...sourcesOf(got, list), ...hangarLamps().map((at) => ({ at, c: [1, 0.78, 0.5], reach: 13, k: 0.8, aim: [0, -1, 0], tight: 1, inside: true }))]) };
-  for (const o of Object.values(parts)) o.traverse((m) => { if (m.isMesh) m.material = (m.userData.top = /^deck/.test(m.material.name)) ? k.board : /^screw/.test(o.name) ? k.bronze : k.plain; });
+  for (const o of Object.values(parts)) o.traverse((m) => { if (m.isMesh) m.material = ((m.userData.top = /^deck/.test(m.material.name))) ? k.board : /^screw/.test(o.name) ? k.bronze : k.plain; });
   const bare = (g) => { const n = new THREE.BufferGeometry(); n.setAttribute('position', g.attributes.position); n.setAttribute('_piece', g.attributes._piece ?? new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); n.setIndex(g.index); return n; }; k.skin = skinOf(mergeGeometries([bare(got.body), bare(got.deck)]));
   k.pieces = Object.fromEntries(STILL.map((id) => [id, ['fittings', 'details', 'fine', 'glass', 'lamps'].map((n) => cutOut(got[n], id)).filter(Boolean)]));
   k.rope = new THREE.CylinderGeometry(0.024, 0.024, 1, 6, 1, true).translate(0, 0.5, 0); k.wire = throughWater(new THREE.MeshStandardMaterial({ color: 0x2b2a28, roughness: 0.5, metalness: 0.4 }));

@@ -71,6 +71,7 @@ import { meets } from './shipholes.js';
 import { footing, step, stand } from './footing.js';
 import { settleCarried } from './shiplight.js';
 import { settleShade, shadeBelow } from './sunshade.js';
+import { missing } from '../faults.js';
 
 const ABOVE = { fog: [0.75, 0.82, 0.87], up: [0.4, 0.6, 0.8] };
 const SHALLOW = { fog: [0.03, 0.29, 0.44], up: [0.17, 0.57, 0.72] };
@@ -97,7 +98,7 @@ export class Stage {
 
   // Builds the world. `step` is called before each part with how far along it is, from 0 to 1.
   async build(step) {
-    loadBlaze().catch(() => {}); const { terrain } = this, boat = loadSubmarine(), model = Promise.all([loadWarship().catch((e) => console.warn('No destroyer model', e)), loadCarrierFiles().catch(() => {}), loadPeople().catch((e) => console.warn('No crew', e)), Promise.all([loadAirModels().catch((e) => console.warn('No aircraft models', e)), loadJets().catch((e) => console.warn('No jet model', e))]).then(loadCarrier).catch((e) => console.warn('No carrier model', e))]), fish = loadFish().catch((e) => console.warn('No fish models', e)), whales = loadWhales().catch((e) => console.warn('No whale model', e)); // fetched while the rest is made
+    loadBlaze().catch(missing('Fire')); const { terrain } = this, boat = loadSubmarine(), model = Promise.all([loadWarship().catch(missing('Destroyer model')), loadCarrierFiles().catch(missing('Carrier')), loadPeople().catch(missing('Crew')), Promise.all([loadAirModels().catch(missing('Aircraft models')), loadJets().catch(missing('Jet model'))]).then(loadCarrier).catch(missing('Carrier model'))]), fish = loadFish().catch(missing('Fish models')), whales = loadWhales().catch(missing('Whale model')); // fetched while the rest is made
     boat.catch(() => {}); // waited for below
     await step(0, 'Filling the ocean');
     this.sun = new THREE.DirectionalLight(0xfff0d8, 3);
