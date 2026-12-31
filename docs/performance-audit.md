@@ -617,8 +617,8 @@ Each stage ends with a measurement on the main computer, and is worth having by 
 | Stage | Contents | Why here | Size | Look |
 | --- | --- | --- | --- | --- |
 | **0. Know** | *Left:* test on the two other computers (section 11). Done: long frames of the fullest match, look-ups and garbage in `npm run perf` | Every later choice depends on it | Small | – |
-| **1. Quick repairs** | R2, R1, R4, R8. **Done, waits for the owner's approval** (section 15) | Best ratio of gain to risk, all measured | Small to medium | Unchanged |
-| **2. Steady frames** (recommended next) | R6 second half, R5, R3, R7, in this order | The last frame over 16.67 ms, then the slowest 1% and laptops | Medium | Unchanged |
+| **1. Quick repairs** | R2, R1, R4, R8. **Done, live since 31 December** (section 15) | Best ratio of gain to risk, all measured | Small to medium | Unchanged |
+| **2. Steady frames** (recommended next) | R6 second half: **done, waits for the owner's approval** (section 16). Left: R3, R5, R7 | The last frame over 16.67 ms, then the slowest 1% and laptops | Medium | Unchanged |
 | **3. Memory** | R11: trial with one model, then all | Makes room for the crew and rooms | Medium | Compare each |
 | **4. Distance** | R10, then R9: jet, helicopter, destroyer, carrier, submarine | The largest lasting gain for the processor | Large, one model at a time | Compare each |
 | **5. Settings** | R12 with Low to Ultra and Custom | Now there is something to set | Medium | High unchanged |
@@ -725,7 +725,7 @@ Each compared with the version just before it, three runs each. Differences belo
 | --- | --- | --- | --- |
 | All through the match | A dented submarine worked out its whole skin and its rooms again with every message, 20 times a second, 6.4 MB each time | Game | **Repaired.** Frames over 8.33 ms: from about 390 a run to about 20 |
 | Second 15 | The warning light for flooding blinks for the first time, and Chrome puts together a program of its own for drawing it. It took 22 ms, now 11 | Browser. The test makes it look worse: it starts with an empty browser every time and waits for the card. With a kept browser profile it came in the first of four runs only | Mostly gone. Can still happen once on a new computer |
-| Second 9.6 | A missile wrecks a ship: 84 shapes and 252 buffers are made in one frame | Game | **Open.** 17 to 19 ms. Stage 2 |
+| Second 9.6 | A missile wrecks a ship: 84 shapes and 252 buffers are made in one frame | Game | Below 16.67 ms with stage 2 (section 16) |
 | Second 9.9 | A new wave works out where it meets land (8.5 ms); scars are fitted to a hull (4 ms) | Game | Below 16.67 ms here. Stage 2, for slower computers |
 
 Building programs, sending textures and unpacking messages were not the cause. Memory clean-ups lengthen frames by less than 1 ms on average; single large ones of 3 to 14 ms were seen in the largest fleet, once with a frame of 16.9 ms.
@@ -735,3 +735,33 @@ Building programs, sending textures and unpacking messages were not the cause. M
 - One version with and without everything that is left out, at the very same moment: 189 moments, among them approaching and leaving a destroyer, zoomed in and out, jets, and a spectator 900 m up. At most 0.006% of the points differ visibly.
 - Against `main`: the differences are as large as between two runs of `main` (smoke, spray and the places of the crew are random).
 - Not checked: other graphics cards and browsers.
+
+## 16. Results of stage 2, first part: long single frames
+
+31 December 2026, pull request 156, compared with `main` at `d0851b6` (after the carrier work of pull request 150). Measured, four runs of each version in turns.
+
+| Scene | Longest frame in each run on main, ms | With stage 2, ms | Slowest 0.1%, FPS |
+| --- | --- | --- | --- |
+| Fullest match | 18.0, 21.0, 19.0, 21.3 | 13.4, 13.0, 12.7, 13.4 | 66 → 88 |
+| Missile strike | 54.4, 57.0, 54.7, 54.9 | 12.2, 12.9, 11.8, 12.2 | 51 → 94 |
+| Blasts under water | 16.0, 16.2, 11.9, 13.8 | 8.3, 8.5, 8.6, 9.5 | 89 → 116 |
+| Landings on two carriers | 10.3, 8.8, 6.9, 10.3 | 6.2, 7.0, 11.6, 6.9 | 134 → 150 |
+| Large fleet | 10.6, 11.0, 11.9, 11.9 | 10.7, 11.2, 21.9, 10.9 | 87 → 66 |
+| Carrier from the air | 11.2, 11.7, 12.1, 11.7 | 21.2, 21.3, 11.4, 11.1 | 86 → 66 |
+
+Average speed, processor time and card time are the same in all six within the spread. The three single frames of 21 to 22 ms in the last two rows came at a different moment each time. Eight more runs of the carrier with each version had none above 14.6 ms, and `main` had shown such frames in earlier sessions. **Their cause is open.**
+
+What it was:
+
+| Where | Cause | Repair |
+| --- | --- | --- |
+| Missile strike | The skin of a damaged submarine worked out again for its wreck and every piece | Equal damage shares one skin |
+| Fullest match, second 15.7 | The first open hatch of a dented submarine: the inside of its tube is cut into finer pieces, 13 ms | Once for each kind of tube, under the loading screen |
+| Every hit on a submarine | Skin and rooms rebuilt in the same frame | The rooms follow one frame later |
+| First wave at a coast | The shores of the map looked for in that frame, about 15 ms | Looked for when the map is loaded |
+
+### Open after this
+
+- The carrier work of pull request 150 keeps more aircraft on deck. Measured, three runs: deck view 212 → 171 FPS, processor time 3.8 → 4.8 ms a frame. Most of the extra draw calls were removed (813 → 568, before 530).
+- For the polish pass: the insides of open weapon bays do not get their darker shading, because `jetview.js` (`sheltered`) looks for a material called `bay` and the model has `bay.001`. Switching it on changes the look.
+- The landing test with two real computers, and the test on the two other computers (section 11).
