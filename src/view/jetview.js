@@ -3,6 +3,7 @@
 // Nose at -z, up +y, true size. Every jet shares its shapes, textures and programs with the others.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { throughWater } from './seabed.js';
 import { glows } from './glow.js';
 import { WOUNDS, measure, wounds, woundData, tatters, worst, spread, worn, fromHoles } from './jetwounds.js';
@@ -21,6 +22,10 @@ export async function loadJet(url = file) {
   return model;
 }
 export const jetReady = () => !!model;
+// The doors of the weapon bays while all of them are shut, which is nearly always: one shape in place of eight
+const isDoor = (o) => { for (let p = o; p; p = p.parent) if (/^(door|side)[LR][io]$/.test(p.name)) return o.isMesh && o.material.name === 'skin'; return false; };
+let shut = null;
+function shutDoors() { if (shut) return shut; model.updateMatrixWorld(true); const back = model.matrixWorld.clone().invert(), l = []; model.traverse((o) => { if (isDoor(o)) l.push(o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(back, o.matrixWorld))); }); return (shut = mergeGeometries(l)); }
 export const inBay = (o) => /^bay\b/.test(o.material.name); // the insides of the weapon bays and of their doors. Blender has called their material bay.001
 export const jetPaint = () => { let map = null; model?.traverse((o) => { if (o.isMesh && o.material.name === 'skin') map ??= o.material.map; }); return map; }; // the picture on its skin, for those that stand on a deck
 
@@ -220,7 +225,7 @@ const CARGO = { air: 'radar', ship: 'ship', bomb: 'bomb', sdb: 'sdb', nuke: 'nuk
 export function jetView(arm = null) {
   if (!model) return null;
   noise ??= clouds(); boxes ??= { flame: box(...FL), spread: box(...SP), torch: box(...TO), cone: box(...CO), right: box(...VA), left: box([-VA[1][0], VA[0][1], VA[0][2]], [-VA[0][0], VA[1][1], VA[1][2]]) };
-  const g = new THREE.Group(), o = model.clone(), part = {}, point = {}, details = [], within = [], own = []; g.rotation.order = 'YXZ'; g.add(o);
+  const g = new THREE.Group(), o = model.clone(), part = {}, point = {}, details = [], within = [], doors = [], own = []; g.rotation.order = 'YXZ'; g.add(o);
   const u = { uJet: { value: new THREE.Matrix4() }, uBurn: { value: new THREE.Vector2() }, uHeat: { value: new THREE.Vector2() }, uFire: { value: new THREE.Vector2() }, uTime: { value: 0 }, uWounds: { value: null }, uRims: { value: null }, uWoundN: { value: 0 }, uWorn: { value: 0 }, uCrack: { value: 0 }, uWing: { value: new THREE.Vector3() }, uSoot: { value: new THREE.Vector2() }, uSunBelow: { value: 0.1 }, uSunAbove: { value: 1 } }, mats = new Map();
   const panes = []; // the canopy, seen from within and from outside
   const dress = (m) => {
@@ -229,8 +234,9 @@ export function jetView(arm = null) {
   };
   o.traverse((c) => {
     if (c.name.startsWith('p_')) point[c.name.slice(2)] = c; else if (c.name && c !== o) { part[c.name] = c; c.userData = { base: c.quaternion.clone() }; }
-    if (c.isMesh) { c.material = dress(c.material); if (inBay(c)) within.push(c); if (c.material.transparent) c.renderOrder = 5.5; /* after the sea (5), which would cover it */ if (c.material.name === 'gold') panes.push(c); if (c.name !== 'lids' && !inBay(c) && !['skin', 'gold', 'burnt', 'glow', 'throat', 'cabin'].includes(c.material.name)) details.push(c); }
+    if (c.isMesh) { if (isDoor(c)) doors.push(c); c.material = dress(c.material); if (inBay(c)) within.push(c); if (c.material.transparent) c.renderOrder = 5.5; /* after the sea (5), which would cover it */ if (c.material.name === 'gold') panes.push(c); if (c.name !== 'lids' && !inBay(c) && !['skin', 'gold', 'burnt', 'glow', 'throat', 'cabin'].includes(c.material.name)) details.push(c); }
   });
+  const closed = new THREE.Mesh(shutDoors(), doors[0].material); o.add(closed);
   // Glass seen from both sides: the far side first, then the near one, each with a material of its own. three.js would do the same with one, but look up its program again both times
   if (panes.length && panes[0].material.side === THREE.DoubleSide) {
     const far = panes[0].material, near = far.clone(); near.onBeforeCompile = far.onBeforeCompile; near.customProgramCacheKey = far.customProgramCacheKey; near.name = far.name; far.side = THREE.BackSide; near.side = THREE.FrontSide; own.push(near);
@@ -268,7 +274,7 @@ export function jetView(arm = null) {
       U.uDry.value = dry ? 1 : 0; U.uLip.value = 1.46 - far; U.uOpen.value = 0.88 + open; U.uB.value.z = dry ? 1.7 + 0.5 * tongue : FL[1][2]; U.uK.value = out ? 0.42 * (0.72 + 0.28 * Math.sin(t * 17 + 3 * Math.sin(t * 5.3))) : dry ? 0.30 * tongue * live : fire * flick; U.uTime.value = time; if (out) U.uB.value.z = 4.4; U.uDim.value = out ? 0.13 + 0.10 * now.night : dry ? 0.11 + 0.09 * now.night : (0.19 + 0.29 * now.night) * (0.12 + 0.88 * fire * fire);
     }
     for (const [n, k] of [['door', bays], ['side', side]]) for (const q of ['L', 'R']) for (const w of ['i', 'o']) turn(n + q + w, 1.62 * k * ((q === 'L') === (w === 'i') ? 1 : -1));
-    const open = bays > 0.01 || side > 0.01; for (const c of within) c.visible = open; if (part.lids) part.lids.visible = !open; // nothing of the bays shows past the shut doors: a black sheet lies behind them
+    const open = bays > 0.01 || side > 0.01; for (const c of within) c.visible = open; for (const c of doors) c.visible = open; closed.visible = !open; if (part.lids) part.lids.visible = !open; // nothing of the bays shows past the shut doors: a black sheet lies behind them
     cone.visible = now.cone > 0.02; cone.material.uniforms.uK.value = now.cone; cone.material.uniforms.uTime.value = time;
     if (s.lost !== undefined || s.holes || s.scars || dead) damage(s.lost ?? 0, s.scars ?? (s.holes && fromHoles(s.holes)), dead, s.id); if (s.torn) rip(s.torn);
     torches.forEach((f, i) => { const at = i === 2 ? TAIL : sores[i], falls = !!s.falls, k = falls ? 1 : i === 2 ? 0 : clamp((hurt_ - 0.70 - 0.1 * i) / 0.14, 0, 1); f.visible = !!at && k > 0.02; if (!f.visible) return; const U = f.material.uniforms; f.position.set(at[0], at[1], at[2]); f.rotation.z = at[4]; f.scale.setScalar(i === 2 ? 1.9 : falls ? 1.4 : 1); U.uWide.value = clamp(at[3], 0.3, 0.85); U.uK.value = k; U.uTime.value = time + i * 11; U.uDim.value = (1.5 + 1.1 * now.night) * (i === 2 ? 0.4 : falls ? 0.7 : 1); });

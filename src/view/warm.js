@@ -23,7 +23,7 @@ import { createArray } from './array.js';
 import { createMine } from './mine.js';
 import { createDecoy } from './decoy.js';
 import { jetsWarm } from './jets.js';
-import { decksWarm } from './deckops.js';
+import { decksWarm, decksOutlines } from './deckops.js';
 import { warmWaves } from './water.js';
 import { warmSeaLight } from './sealight.js';
 import { warmShade } from './sunshade.js';
@@ -73,7 +73,7 @@ export function createWarmUp({ renderer, scene, camera, ocean, effects, echoes, 
     // The programs, all at once: the browser builds several side by side where it can
     const materials = [...new Set(things.flatMap((o) => o.material))], jobs = [];
     const built = () => materials.filter((m) => renderer.properties.get(m).currentProgram?.isReady()).length / materials.length;
-    for (const start of [() => renderer.compileAsync(scene, camera), () => renderer.compileAsync(spare, camera, scene), () => waterline.warm(), () => effects.warm(renderer, camera), () => warmWaves(renderer), () => warmShade(renderer), () => bakeGround(renderer), () => warmSeaLight(renderer, camera), () => deepNuke.warm(renderer, camera), () => orbital.warm(renderer, camera)]) { jobs.push(start()); await pause(); }
+    for (const start of [() => renderer.compileAsync(scene, camera), () => renderer.compileAsync(spare, camera, scene), () => waterline.warm(), () => effects.warm(renderer, camera), () => warmWaves(renderer), () => warmShade(renderer, decksOutlines()), () => bakeGround(renderer), () => warmSeaLight(renderer, camera), () => deepNuke.warm(renderer, camera), () => orbital.warm(renderer, camera)]) { jobs.push(start()); await pause(); }
     // Should a graphics card never say that it has finished, the drawing below starts anyway and waits for each program itself. A long freeze counts as one short turn
     let watch, part = -1, stuck = 0, last = performance.now();
     const patience = new Promise((giveUp) => { watch = setInterval(() => { const now = performance.now(), p = built(); stuck = p === part ? stuck + Math.min(now - last, 250) : 0; part = p; last = now; tell(0.65 * p); if (stuck > PATIENCE) { console.warn('Shaders are taking too long'); giveUp(); } }, 60); });

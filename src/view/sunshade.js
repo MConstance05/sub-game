@@ -32,9 +32,10 @@ export function outline(list) {
   const l = list.filter(([, mat]) => solid({ isMesh: true, material: mat })).map(([geo]) => geo.attributes.position.array), p = new Float32Array(l.reduce((n, a) => n + a.length, 0)); let i = 0; for (const a of l) { p.set(a, i); i += a.length; }
   return new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(p, 3));
 }
-export function castsFor(o, geometry) { const m = new THREE.Mesh(geometry, never); m.userData.casts = true; m.layers.set(LAYER); o.add(m); return (o.userData.caster = m); }
+export function castsFor(o, geometry) { const m = new THREE.Mesh(geometry, never); m.userData.apart = true; m.layers.set(LAYER); o.add(m); return (o.userData.caster = m); }
+// userData.apart: whoever made it says where it is drawn
 function mark(o, stood = false) {
-  if (!o.visible) return; stood ||= !!o.userData.caster?.visible; if (o.isMesh && !o.userData.casts) { if (!stood && solid(o)) o.layers.enable(LAYER); else o.layers.disable(LAYER); } for (const c of o.children) mark(c, stood);
+  if (!o.visible) return; stood ||= !!o.userData.caster?.visible; if (o.isMesh && !o.userData.apart) { if (!stood && solid(o)) o.layers.enable(LAYER); else o.layers.disable(LAYER); } for (const c of o.children) mark(c, stood);
 }
 
 // Everyone who is drawn in this frame says so: the ship, which of its pieces are torn off, and how far away the camera is
@@ -78,7 +79,8 @@ export function shadeBelow(renderer, bent, objects, ground, strong) {
   shared.uShadeMap.value = below.depthTexture; shared.uShadeStep.value.set(1.6 / n, 1.6 / n); shared.uShade.value.copy(fitBelow); shared.uShadeOn.value = Math.min(1, strong * 6);
 }
 // While loading: its programs, for things that stand alone and for rows of the same thing
-export function warmShade(renderer) {
-  const g = new THREE.Group(), box = new THREE.BoxGeometry(), m = new THREE.MeshBasicMaterial(), a = new THREE.InstancedMesh(box, m, 1), b = new THREE.InstancedMesh(box, m, 1); b.setColorAt(0, new THREE.Color(1, 1, 1)); g.add(new THREE.Mesh(box, m), a, b); g.updateMatrixWorld(true);
+// shapes: of those that are only ever drawn here
+export function warmShade(renderer, shapes = []) {
+  const g = new THREE.Group(), box = new THREE.BoxGeometry(), m = new THREE.MeshBasicMaterial(), a = new THREE.InstancedMesh(box, m, 1), b = new THREE.InstancedMesh(box, m, 1); b.setColorAt(0, new THREE.Color(1, 1, 1)); g.add(new THREE.Mesh(box, m), a, b, ...shapes.map((s) => new THREE.Mesh(s, m))); g.updateMatrixWorld(true);
   draw(renderer, { o: g, torn: null }, []); box.dispose(); m.dispose(); a.dispose(); b.dispose();
 }
