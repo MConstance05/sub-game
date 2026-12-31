@@ -25,6 +25,19 @@ const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(), view = ne
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), at = new THREE.Vector3(), box = new THREE.Box3(); scene.matrixWorldAutoUpdate = cam.matrixWorldAutoUpdate = false; cam.layers.set(LAYER);
 const solid = (m) => m.isMesh && !Array.isArray(m.material) && !m.material.transparent && m.material.depthWrite;
 
+// An aircraft is dozens of parts in a dozen paints, and here none of that shows. So one can bring its whole outline as a single thing, which is only drawn here,
+// in place of all that hangs on `o`. With `visible` off its parts throw their own shadows again. outline: of a list of [shape without index, material]
+const never = new THREE.MeshBasicMaterial();
+export function outline(list) {
+  const l = list.filter(([, mat]) => solid({ isMesh: true, material: mat })).map(([geo]) => geo.attributes.position.array), p = new Float32Array(l.reduce((n, a) => n + a.length, 0)); let i = 0; for (const a of l) { p.set(a, i); i += a.length; }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(p, 3));
+}
+export function castsFor(o, geometry) { const m = new THREE.Mesh(geometry, never); m.userData.apart = true; m.layers.set(LAYER); o.add(m); return (o.userData.caster = m); }
+// userData.apart: whoever made it says where it is drawn
+function mark(o, stood = false) {
+  if (!o.visible) return; stood ||= !!o.userData.caster?.visible; if (o.isMesh && !o.userData.apart) { if (!stood && solid(o)) o.layers.enable(LAYER); else o.layers.disable(LAYER); } for (const c of o.children) mark(c, stood);
+}
+
 // Everyone who is drawn in this frame says so: the ship, which of its pieces are torn off, and how far away the camera is
 export function wantShade(o, torn, far) { if (far < FAR && (!asked || far < asked.far)) asked = { o, torn, far }; }
 
@@ -34,7 +47,7 @@ function draw(renderer, { o, torn }, guests) {
   for (let i = 0; i < 8; i++) { at.set(BOX[i & 1].x, BOX[(i >> 1) & 1].y, BOX[i >> 2].z); if (i & 2) at.x *= 0.45; box.expandByPoint(at.set(at.dot(X), at.dot(Y), at.dot(Z))); } // aloft there is only the island
   Object.assign(cam, { left: box.min.x, right: box.max.x, bottom: box.min.y, top: box.max.y, near: -box.max.z - 1, far: -box.min.z + 1 }); cam.updateProjectionMatrix();
   cam.matrixWorld.multiplyMatrices(o.matrixWorld, view); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); fit.multiplyMatrices(HALF, cam.projectionMatrix).multiply(back.copy(view).invert());
-  scene.children = [o, ...guests]; for (const g of scene.children) g.traverseVisible((m) => { if (solid(m)) m.layers.enable(LAYER); });
+  scene.children = [o, ...guests]; for (const g of scene.children) mark(g);
   gone.value = torn?.value ?? none.value; const was = renderer.getRenderTarget(), clear = renderer.autoClear; renderer.autoClear = true; scene.overrideMaterial = caster ??= material();
   renderer.setRenderTarget(screen(...(SIZE[quality] ?? SIZE.high))); renderer.render(scene, cam); renderer.setRenderTarget(was); renderer.autoClear = clear; scene.children = [];
 }
@@ -61,12 +74,13 @@ export function shadeBelow(renderer, bent, objects, ground, strong) {
   at.set(Math.round(e.dot(X) / dot) * dot, Math.round(e.dot(Y) / dot) * dot, e.dot(Z)); Object.assign(cam, { left: -AROUND, right: AROUND, bottom: -AROUND, top: AROUND, near: 1, far: 460 }); cam.updateProjectionMatrix();
   cam.matrixWorld.copy(view).setPosition(at.x * X.x + at.y * Y.x + (at.z + 130) * Z.x, at.x * X.y + at.y * Y.y + (at.z + 130) * Z.y, at.x * X.z + at.y * Y.z + (at.z + 130) * Z.z); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); fitBelow.multiplyMatrices(HALF, cam.projectionMatrix).multiply(cam.matrixWorldInverse);
   const list = [ground]; ground.userData.sink(9); /* a little low: close by it is drawn more finely than it is here, and would lie in its own shadow */ for (const o of objects) if (o.visible && whole(o) && o.position.distanceToSquared(e) < 40000) { o.updateMatrixWorld(); list.push(o); }
-  scene.children = list; for (const g of list) g.traverseVisible((m) => { if (solid(m)) m.layers.enable(LAYER); });
+  scene.children = list; for (const g of list) mark(g);
   gone.value = none.value; const was = renderer.getRenderTarget(), clear = renderer.autoClear; renderer.autoClear = true; scene.overrideMaterial = caster ??= material(); renderer.setRenderTarget(below); renderer.render(scene, cam); ground.userData.sink(0); renderer.setRenderTarget(was); renderer.autoClear = clear; scene.children = [];
   shared.uShadeMap.value = below.depthTexture; shared.uShadeStep.value.set(1.6 / n, 1.6 / n); shared.uShade.value.copy(fitBelow); shared.uShadeOn.value = Math.min(1, strong * 6);
 }
 // While loading: its programs, for things that stand alone and for rows of the same thing
-export function warmShade(renderer) {
-  const g = new THREE.Group(), box = new THREE.BoxGeometry(), m = new THREE.MeshBasicMaterial(), a = new THREE.InstancedMesh(box, m, 1), b = new THREE.InstancedMesh(box, m, 1); b.setColorAt(0, new THREE.Color(1, 1, 1)); g.add(new THREE.Mesh(box, m), a, b); g.updateMatrixWorld(true);
+// shapes: of those that are only ever drawn here
+export function warmShade(renderer, shapes = []) {
+  const g = new THREE.Group(), box = new THREE.BoxGeometry(), m = new THREE.MeshBasicMaterial(), a = new THREE.InstancedMesh(box, m, 1), b = new THREE.InstancedMesh(box, m, 1); b.setColorAt(0, new THREE.Color(1, 1, 1)); g.add(new THREE.Mesh(box, m), a, b, ...shapes.map((s) => new THREE.Mesh(s, m))); g.updateMatrixWorld(true);
   draw(renderer, { o: g, torn: null }, []); box.dispose(); m.dispose(); a.dispose(); b.dispose();
 }
