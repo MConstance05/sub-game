@@ -61,9 +61,10 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 | A typical battle | 429 | 418 |
 | Control room, 13 people, match running | does not exist | 439 to 601, 1% low 174 to 203, slowest picture 12 ms |
 
-- **Repaired since:** the warm-up behind the loading screen stopped halfway with the new submarine (18 programs ready instead of 206), because the canisters used materials that only today's boat made. The first battle had one picture of 311 ms and the open sea one of 151 ms. Now 201 programs are ready. Times not repeated yet.
-- **Open:** going inside the very first time takes 116 ms once, later times at most 5 ms. No program is built and nothing new is sent to the card at that moment. `--rehearse words` and `--rehearse rooms` of `tools/boat/speed.mjs` tell which part waits.
-- **Draw calls at sea, repaired since:** as soon as one door opened, every door was drawn by itself. Now only the open ones are. Counted: battle 242 before, 181 now (today's submarine 217); just under the surface 195 before, 156 now (178).
+- **Repaired and measured again (`de8787b`):** the warm-up behind the loading screen stopped halfway with the new submarine (18 programs ready instead of 206), because the canisters used materials that only today's boat made. The first battle had one picture of 311 ms and the open sea one of 151 ms. Now 201 programs are ready, none is built in play, and the slowest picture at sea is 6.6 ms.
+- **Draw calls at sea, repaired:** as soon as one door opened, every door was drawn by itself. Now only the open ones are: 180 in the battle and 136 in the open sea, against 241 and 173 before and 210 and 156 with today's submarine.
+- **Going inside the first time:** 116 ms before the first repair, 21 ms after it. The rest is what is written over the picture, shown for the first time (`--rehearse words` makes it go away). It is now shown almost invisibly at the start of a match; not measured again on the graphics card.
+- Open sea ran at 433 to 437 fps in that second round, 456 to 467 in the first. Today's submarine was not measured beside it, so nothing can be concluded from that yet.
 
 - Hull: 208,640 triangles, 9 meshes, 2 materials.
 - Inside, with 13 people: 22 to 32 draws, 1.4 to 1.9 million triangles. Most of it is people at the closest detail; the first proposal was 1.2 million.
