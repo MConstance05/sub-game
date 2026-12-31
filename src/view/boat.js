@@ -160,7 +160,7 @@ export const looseKey = (z, s) => `${z}/${s}`, looseEnds = (z, s) => buildLooseE
 
 // Everything drawn is shared between boats; only the damage on the skin belongs to each one
 export function createSubmarine() {
-  if (other) return other();
+  shared(); if (other) return other(); // what is common to all is made for another one too: the canisters use it
   const k = shared(), g = new THREE.Group();
   const skin = hullMaterial({ vertexColors: true }), damage = skin.userData.damage; damage.uHull.value = g.matrixWorld; const fixed = hullMaterial({ vertexColors: true }, damage, 'fixed'), moving = hullMaterial({ vertexColors: true }, damage, 'moving');
   const { part, list } = parts('boat', fixed, moving); part.skin.material = skin; takeOutline(part.skin.geometry); g.add(...list);

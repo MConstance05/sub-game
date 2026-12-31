@@ -52,7 +52,18 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 
 ## Measured so far
 
-Counts only; times need the graphics card and have not been taken.
+31 December 2026, commit `a1e448b`, 3440 × 1440 really drawn, High, GeForce RTX 5070 Ti, Ryzen 7 9800X3D, nothing else running. Middle or mean of the runs:
+
+| Scene | Today's submarine | New submarine |
+|---|---|---|
+| Open sea | 452 fps | 462 fps |
+| Just under the surface | 502 | 503 |
+| A typical battle | 429 | 418 |
+| Control room, 13 people, match running | does not exist | 439 to 601, 1% low 174 to 203, slowest picture 12 ms |
+
+- **Repaired since:** the warm-up behind the loading screen stopped halfway with the new submarine (18 programs ready instead of 206), because the canisters used materials that only today's boat made. The first battle had one picture of 311 ms and the open sea one of 151 ms. Now 201 programs are ready. Times not repeated yet.
+- **Open:** going inside the very first time takes 116 ms once, later times at most 5 ms. No program is built and nothing new is sent to the card at that moment. `--rehearse words` and `--rehearse rooms` of `tools/boat/speed.mjs` tell which part waits.
+- Draw calls at sea: 10 to 32 more on average than with today's boat, and up to 114 more at the most, because every moving part of the hull is a mesh of its own.
 
 - Hull: 208,640 triangles, 9 meshes, 2 materials.
 - Inside, with 13 people: 22 to 32 draws, 1.4 to 1.9 million triangles. Most of it is people at the closest detail; the first proposal was 1.2 million.
