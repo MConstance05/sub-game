@@ -13,6 +13,9 @@ export const STATIONS = {
   damage: { name: 'Damage control', posts: ['damage'], orders: ['repair'], keys: key(), help: [] },
 };
 const HOLDS = Object.fromEntries(Object.entries(STATIONS).flatMap(([id, s]) => s.posts.map((p) => [p, id]))); export const stationOf = (post) => HOLDS[post] ?? null;
+// What a key asks for. STEADY keys work as long as they are held down
+const ASKS = { KeyW: 'speed', KeyS: 'speed', KeyA: 'rudder', KeyD: 'rudder', ArrowLeft: 'rudder', ArrowRight: 'rudder', Space: 'depth', KeyC: 'depth', ArrowUp: 'depth', ArrowDown: 'depth', ShiftSpace: 'ballast', ShiftC: 'ballast', KeyQ: 'quiet', KeyT: 'pick', KeyX: 'pick', Digit1: 'torpedo', Tab: 'load', Digit3: 'decoy', Digit5: 'mine', Digit2: 'missile', ShiftDigit2: 'hyper', KeyK: 'sam', Digit6: 'anti', KeyZ: 'scan', KeyF: 'ping', KeyH: 'array', KeyR: 'buoy' };
+export const orderOf = (code) => ASKS[code] ?? null, STEADY = new Set(['KeyA', 'KeyD', 'Space', 'KeyC', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 // Two suggestions for who takes what when nobody has said anything, by how many are aboard. Every seat stays free to change
 export const SPLITS = { 1: [['helm', 'table', 'torpedoes', 'missiles', 'defence', 'sonar', 'damage']], 2: [['helm', 'sonar', 'damage'], ['table', 'torpedoes', 'missiles', 'defence']], 3: [['helm', 'damage'], ['table', 'sonar'], ['torpedoes', 'missiles', 'defence']], 4: [['helm'], ['table'], ['torpedoes', 'missiles', 'defence'], ['sonar', 'damage']] };
 
@@ -32,6 +35,8 @@ export function createWatchbill() {
       if (!aboard.has(id)) return 'not aboard'; if (aboard.size === 1) return null; const seat = me.seatOf(id); if (!seat) return 'no station'; const s = STATIONS[HOLDS[seat]]; if (!s.orders.includes(order)) return 'other station';
       if (HOLDS[seat] === 'helm') { const [a, b] = STATIONS.helm.posts.map((p) => seats.get(p)); if (a && b) { const dives = order === 'depth' || order === 'ballast'; if (dives !== (seat === 'depth')) return 'other pilot'; } } return null;
     },
+    // Somebody else who sits at a station with this work. The captain, outside or on foot, has everything that nobody else has taken. A target may be chosen by all
+    taken(id, order) { if (order === 'pick') return null; for (const [p, q] of seats) if (q !== id && STATIONS[HOLDS[p]].orders.includes(order)) return aboard.get(q) ?? null; return null; },
     // An order that must not happen twice (a shot, a decoy, a mine): the same from somebody else a moment later is taken as the same wish
     once(id, order, what = '') { const k = `${order} ${what}`, was = last.get(k); if (was && was.id !== id && now - was.t < TWICE) return false; last.set(k, { id, t: now }); return true; },
     step(dt) { now += dt; for (const p of [...aboard.values()]) if (now - p.seen > AWAY) me.leave(p.id); },
