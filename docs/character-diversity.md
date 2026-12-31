@@ -2,6 +2,31 @@
 
 How the detailed crew becomes many different people. **The owner approved this architecture on 30 December 2026, reviewed the trial, refused its third face and commissioned the full first set in one pass. That set is made, and the owner approved its look on the same day. On 31 December the owner approved preparing it for release.** In the branch of pull request 130 these are the only crews; nothing of those before is fetched any more. It goes live with the final word of the owner.
 
+## Getting ready for release: against the main of 31 December
+
+Measured again after the performance work in main (f614c7b), same computer and settings. The crews before are main itself. Five runs each in turns; frames a second, in brackets the slowest 1%:
+
+| Scene | Main | With these crews | Draw calls, main and now |
+|---|---|---|---|
+| On the flight deck, eye level | 211 (173) | 197 (156) | 531 and 575 |
+| Carrier and its group from the air | 171 (126) | 166 (126) | 879 and 917 |
+| Largest fleet of the lobby | 111 (92) | 109 (76) | 1,528 and 1,583 |
+
+| | Main | With these crews |
+|---|---|---|
+| Graphics memory after loading (budget 1,600 MB) | 1,440 MB | 1,511 MB |
+| Most in play | 1,505 MB | 1,582 MB |
+| First visit until the menu (middle of 3) | 15.4 s | 17.1 s |
+| Later visits (middle of 3) | 9.9 s | 10.0 s |
+| Shader programs, before and after play | 201 | 206 |
+| Fetched before the menu | 37.0 MB | 48.5 MB |
+
+- **Fewer draw calls:** a crew throws its shadow from the lightest shape only, and people outside the picture are no longer drawn, only their shadows. Before that the flight deck had 98 calls more than main, now 44. The pictures look the same. Still, the check of draw calls stops: it compares with a state approved before main itself had grown.
+- **What a visitor fetches:** all of it comes while the game loads, the finest level too (4.0 MB). An earlier note here and in the pull request said that part is only fetched within 3 metres; that was wrong. It is only drawn there.
+- **Twenty minutes of battle after battle:** 241 frames a second in the first quarter, 253 in the last; memory level. Eight rounds each of matches, carriers, weapons, blasts, maps and the guide: nothing of the crews stays behind. One small shape a round stays when weapons are fired, in main as well.
+- **The slow patch in the largest fleet is still there:** 4 of 20 runs, about 0.4 seconds at 12 to 16 ms a frame, always some 63 seconds after the browser was started, with the carrier scenes before it. Main has shorter ones in 3 of 20 runs. That is why the slowest 1% is worse in the largest fleet. The game asks for nothing more in that moment (same draw calls, no memory clean-up, no new programs), yet the processor and the graphics card both take longer. **The cause is not known.**
+- **Repaired on the way:** unpainted black spots on the tool bag; open hands round the light wands.
+
 ## Result of the full set
 
 Ten faces (six men, four women), any two of one sex mixed for more, slim to heavy with the face to match, six skin tones, three ages, ten ways to wear the hair (thinning and shaved among them), beards on merchant ships and moustaches in the Navy, 1.55 to 1.92 m, a posture and a walk of their own. One in five is a woman on naval ships, one in ten on cargo ships.
@@ -9,7 +34,7 @@ Ten faces (six men, four women), any two of one sex mixed for more, slim to heav
 - **The third face** had too long and thin a chin because its shape was authored that way (a long head and a higher chin on top of each other, and cheeks pinched in), not because of the mixing. Chin 62 mm before, 51 now; face 139 before, 129 now. Five of its sizes lay outside the range of real heads, now none does. The standard that came out of it: "Faces that differ, and are still faces" in `references/organic.md` of the visual skill.
 - **Who is who** follows from the number of the match (`who` in the snapshots, sent once), the ship and the place on it (`crewcast.js`). The rules of the game know nothing of it. A test takes the number the whole way from the rules through the line to the picture, for two players, a late one and a spectator. It is there because the number once never arrived: another list had the same short name.
 
-Measured on the owner's computer (RTX 5070 Ti, 3440 x 1440, high) on 31 December 2026, five runs each in turns. Frames a second, in brackets the slowest 1% and the slowest 0.1%:
+Measured earlier on 31 December 2026 (main 7e1897d) on the owner's computer (RTX 5070 Ti, 3440 x 1440, high), five runs each in turns. Frames a second, in brackets the slowest 1% and the slowest 0.1%:
 
 | Scene | Today's crews | New crews | Processor and graphics card, a frame |
 |---|---|---|---|
@@ -28,7 +53,7 @@ No frame of these 30 runs took longer than 16.67 ms; the longest took 13.4 (toda
 | Shader programs, before and after play | 204 | 209 | 209 |
 
 - **Pictures packed on the card** (`src/view/squeeze.js`): the files stay the same, and while the game loads the graphics card turns them into BC7 and BC5, a quarter of the size. Day, night, face, hair, cloth, metal and women were compared side by side with the originals: no difference to be seen (PSNR 49 to 59 dB in portraits). Where a card can't read these formats, the pictures stay as they are and hold about 170 MB more. `?unpacked` in a developers' build switches it off, to compare.
-- **Files:** 47.9 MB for everything in the repository (limit 48), 35.9 without the detailed crew. The crew itself: 4.1 MB for the finest level, 2.7 for the others, 2.6 for all shapes. The public game does not fetch them.
+- **Files:** 47.9 MB for everything in the repository (limit 48), 35.9 without the detailed crew. The crew itself: 4.1 MB for the finest level, 2.7 for the others, 2.6 for all shapes.
 - **The slow patch in the largest fleet:** a third of a second at 14 to 21 ms a frame, some ten seconds into the scene. It came in 4 of 12 runs with the new crews in one series at 3440 x 1440 and in 2 of 2 runs with a log of the compiler, only when two other scenes had run before in the same browser; in none of 6 with today's crews. After main was taken in and people out of sight were given less work it came in none of 5, and in none of 5 with today's. **The cause is not known**, and five even runs are too few to call it repaired: at the earlier rate, five even runs in a row happen by chance about one time in eight. Ruled out: large memory clean-ups, shader programs, more draw calls, code the browser throws away and compiles again. In 17 runs with a trace it never came. It is not one of the slow frames of the performance audit: those belong to the fullest match, are single frames, and have known causes (a dented submarine that worked out its skin again with every message, an icon that blinks for the first time, a ship that is wrecked).
 - **Checked on 31 December 2026:** all 26 roles looked at; 66, 162 and 324 people on 6, 15 and 30 ships come and go four times: everybody drawn, 209 programs from start to end, no growth; eight matches in a row leave nothing behind; a hosted match with a guest and a latecomer (all three got the same match number, which decides who is who); all steps of the browser test with the new crews; the graphics card taken away and given back (the crews come back; the whole game stays too dark afterwards, with today's crews as well: the surrounding light is not made again).
 - **Not measured:** weaker computers. How to: `tools/people/README.md`, "Measuring on other computers".
