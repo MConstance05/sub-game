@@ -21,6 +21,7 @@ import { createCarrier as standIn } from './carrierstand.js';
 import { loadCarrierFiles } from './carriermodel.js';
 import { paintDeck } from './carrierdeck.js';
 import { loadHangar, createHangar, hangarLamps } from './hangar.js';
+import { cutPits, withoutStruts, createRecess } from './blastshield.js';
 import { jetPaint } from './jetview.js';
 import { airPaint } from './airmodels.js';
 import { DECK, HANGAR, STAND, PARKED, PARTS, PIECES, ELEVATORS, ISLAND } from '../sim/carrierplan.js';
@@ -136,6 +137,7 @@ export async function loadCarrier() {
   const k = { ...got, map, deckMap: f.deck, plain: plain(), many: plain() /* for those drawn many at a time, which needs another program */, sooty: plain(0x8f8983), black: dark, bronze: throughWater(new THREE.MeshStandardMaterial({ color: 0x9c7f50, roughness: 0.35, metalness: 0.9 })), board: paintDeck(throughWater(new THREE.MeshStandardMaterial({ roughness: 0.9 })), f.deck, 'lift'), parts, wide: wide.wide, inner: rooms(wide.at), sheet: holeSheet(), lamps: got.lamps, points: list.filter((l) => l[2] !== 0), light: bake([...sourcesOf(got, list), ...hangarLamps().map((at) => ({ at, c: [1, 0.78, 0.5], reach: 13, k: 0.8, aim: [0, -1, 0], tight: 1, inside: true }))]) };
   for (const o of Object.values(parts)) o.traverse((m) => { if (m.isMesh) m.material = ((m.userData.top = /^deck/.test(m.material.name))) ? k.board : /^screw/.test(o.name) ? k.bronze : k.plain; });
   const bare = (g) => { const n = new THREE.BufferGeometry(); n.setAttribute('position', g.attributes.position); n.setAttribute('_piece', g.attributes._piece ?? new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); n.setIndex(g.index); return n; }; k.skin = skinOf(mergeGeometries([bare(got.body), bare(got.deck)]));
+  const shields = [1, 2, 3, 4].map((n) => parts['jbd' + n]).filter(Boolean); if (shields.length) for (const n of ['deck', 'fittings']) k[n] = cutPits(got[n], shields.map((o) => o.matrixWorld.clone().invert())); for (const o of shields) o.traverse((m) => { if (m.isMesh) m.geometry = withoutStruts(m.geometry); }); // a real recess lies under each
   k.pieces = Object.fromEntries(STILL.map((id) => [id, ['fittings', 'details', 'fine', 'glass', 'lamps'].map((n) => cutOut(got[n], id)).filter(Boolean)]));
   k.rope = new THREE.CylinderGeometry(0.024, 0.024, 1, 6, 1, true).translate(0, 0.5, 0); k.wire = throughWater(new THREE.MeshStandardMaterial({ color: 0x2b2a28, roughness: 0.5, metalness: 0.4 }));
   k.burnt = throughWater(new THREE.MeshStandardMaterial({ color: 0x1d1b19, roughness: 0.95 })); // aircraft that have burnt out
@@ -165,6 +167,7 @@ export function createCarrier() {
   // Moving parts keep the way they stand in the model, and turn from there
   const part = {}, set = (name, axis, a) => { const o = part[name]; o.quaternion.copy(o.userData.base).multiply(q4.setFromAxisAngle(axis, a)); };
   for (const [name, o] of Object.entries(k.parts)) { const c = o.clone(); c.userData = { base: o.quaternion.clone(), home: o.position.clone(), a: 0 }; part[name] = c; g.add(c); }
+  const recess = [1, 2, 3, 4].map((n) => { const o = part['jbd' + n], r = o && createRecess(k.plain); if (!r) return null; r.position.copy(o.position); r.quaternion.copy(o.quaternion); g.add(r); return r; }).filter(Boolean);
   const loose = Object.keys(part).filter((n) => /^(cart_|fire_|forklift|crane|flag)/.test(n)); // vehicles and flags: parts that can move by themselves
   g.add(lights);
   // The aircraft that never fly, each kind near and far in one go
@@ -184,7 +187,7 @@ export function createCarrier() {
   breakable(g, hits, {
     half, wide: k.wide, sinks: SINKS.carrier, skin: k.skin,
     holed(list) { for (const n of [...WEAPONS, 'jbd1', 'jbd2', 'jbd3', 'jbd4', ...loose]) { const o = part[n], p = o.userData.home; if (list.some((h) => Math.hypot((p.x - h.x) * 0.55, p.y - h.y, (p.z - h.z) * 0.85) < h.w * 0.6)) { o.visible = false; o.userData.gone = true; } } }, // whatever stood where the hole is now has gone
-    moved(aft, cut) { cutAt = cut; u.aft = aft; lain = '-'; for (const W of still) if (W.z > cut) aft.add(W.mesh); for (const o of Object.values(part)) (o.userData.home.z > cut ? aft : u.fore).add(o); tail = herd.map((m) => { const c = new THREE.InstancedMesh(m.geometry, m.material, m.count); c.frustumCulled = false; c.userData = { ...m.userData, aft: true }; c.renderOrder = m.renderOrder; c.setColorAt(0, SOUND); aft.add(c); u.fore.add(m); return c; }); dress(); },
+    moved(aft, cut) { cutAt = cut; u.aft = aft; lain = '-'; for (const W of still) if (W.z > cut) aft.add(W.mesh); for (const o of Object.values(part)) (o.userData.home.z > cut ? aft : u.fore).add(o); for (const r of recess) (r.position.z > cut ? aft : u.fore).add(r); tail = herd.map((m) => { const c = new THREE.InstancedMesh(m.geometry, m.material, m.count); c.frustumCulled = false; c.userData = { ...m.userData, aft: true }; c.renderOrder = m.renderOrder; c.setColorAt(0, SOUND); aft.add(c); u.fore.add(m); return c; }); dress(); },
   });
   // Those that never fly, handed over to deckslide.js when the ship goes down: from then on they are not drawn here
   u.hand = () => { u.taken = new Set(); const out = []; PARKED.forEach((p, i) => { const s = state?.[i] ?? '-'; if (s === '-') return; u.taken.add(i); const o = new THREE.Group(); if (s === '0') o.add(new THREE.Mesh(wreckGeo(p.kind, i % WAYS, k.air[p.kind].near.map(([g]) => g), STAND[p.kind]), wreckMat())); else for (const [geo, mat] of k.air[p.kind].near) o.add(new THREE.Mesh(geo, mat === k.many ? k.plain : mat)); out.push([p, o]); }); dress(); return out; };
@@ -227,6 +230,7 @@ export function createCarrier() {
     if (c) {
       u.ropes(c.el); ELEVATORS.forEach((e, i) => { part[e.name].position.y = DECK + (HANGAR - DECK) * c.el[i]; });
       c.jb.forEach((on, i) => { const o = part[`jbd${i + 1}`]; if (o.userData.dead) return; const was = o.userData.a; o.userData.a = reach(was, on ? 0.92 : 0, dt, 2); if (Math.abs(was - o.userData.a) > 1e-5 || !o.userData.laid) { o.userData.laid = true; set(o.name, OVER, -o.userData.a); } });
+      recess.forEach((r, i) => { const o = part[`jbd${i + 1}`]; r.userData.show(o.userData.a, !o.userData.gone); });
       if (c.pk !== state) { state = c.pk; dress(); }
     }
     u.rope.visible = far < 500 && !tail; for (const n of ['wire1', 'wire2', 'wire3', 'shuttle1', 'shuttle2', 'shuttle3', 'shuttle4', ...loose]) if (!part[n].userData.gone) part[n].visible = near;

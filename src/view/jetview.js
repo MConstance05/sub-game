@@ -117,14 +117,23 @@ const BOX = `precision highp sampler3D; varying vec3 vP; varying vec3 vC; unifor
   float hash(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
   vec2 span(vec3 o, vec3 d) { vec3 a = (uA - o) / d, b = (uB - o) / d, l = min(a, b), h = max(a, b); return vec2(max(max(l.x, l.y), max(l.z, 0.0)), min(h.x, min(h.y, h.z))); }`;
 // uDry: a short soft tongue inside the flaps at full power without the burner, with none of the bright knots
-const FLAME = BOX + `uniform float uDry, uOpen, uLip;
+// uShield: from the flame's own directions into those of a raised blast deflector, uPlate: how far up that reaches, how far to each side, where its face is, and
+// whether there is one (blastshield.js). Fire doesn't go through it, can't be seen through it, and spreads over it and up
+const FLAME = BOX + `uniform float uDry, uOpen, uLip; uniform mat4 uShield; uniform vec4 uPlate;
   void main() {
     vec3 d = normalize(vP - vC), sum = vec3(0.0); vec2 s = span(vC, d); if (s.y <= s.x) discard;
-    float L = uB.z * (0.45 + 0.55 * max(uK, uDry)), st = (s.y - s.x) / 26.0, t = s.x + st * hash(gl_FragCoord.xy);
+    float L = min(uB.z, 11.5) * (0.45 + 0.55 * max(uK, uDry)), st = (s.y - s.x) / 26.0, t = s.x + st * hash(gl_FragCoord.xy);
     float lt = (uLip - vC.z) / d.z; vec2 way = abs(vC.xy + d.xy * lt); bool shut = way.x > 0.52 || way.y > 0.175 + (uOpen - 0.88) * 1.46; // what is still between the flaps shows only through their opening
+    vec3 so = vec3(0.0, 1e3, 0.0), sd = vec3(0.0), hitAt = vec3(0.0); float behind = -1.0, left = 0.0; bool hid = false;
+    if (uPlate.w > 0.5) {
+      so = (uShield * vec4(vC, 1.0)).xyz; sd = (uShield * vec4(d, 0.0)).xyz; behind = (uPlate.z - so.y) / sd.y; vec3 w = so + sd * behind; hid = so.y < uPlate.z && behind > 0.0 && w.x < 0.0 && w.x > -uPlate.x && abs(w.z) < uPlate.y;
+      vec3 ao = (uShield * vec4(0.0, 0.0, 0.0, 1.0)).xyz, ad = (uShield * vec4(0.0, 0.0, 1.0, 0.0)).xyz; float h = (uPlate.z - ao.y) / ad.y; hitAt = ao + ad * h; left = h > 0.0 ? smoothstep(14.5, 6.5, h) : 0.0;
+    }
     float across = 1.0 - d.z * d.z; // from the side it swells up out of the nozzle, and doesn't start at a line
     for (int i = 0; i < 26; i++, t += st) {
-      vec3 p = vC + d * t; float z = p.z / L; if (z > 1.0 || z < 0.0) continue; if (p.z < uLip && (shut || lt > t)) continue;
+      if (hid && t > behind) break; vec3 p = vC + d * t; if (p.z < uLip && (shut || lt > t)) continue;
+      if (uPlate.w > 0.5 && so.y + sd.y * t < uPlate.z) continue;
+      float z = p.z / L; if (z > 1.0 || z < 0.0) continue;
       float n = textureLod(uNoise, vec3(p.x * 0.55 + uSeed, p.y * 0.55, p.z * 0.16 - uTime * 3.1), 0.0).r - 0.5, n2 = textureLod(uNoise, vec3(p.x * 1.7, p.y * 1.7 + uSeed, p.z * 0.5 - uTime * 7.0), 0.0).r - 0.5;
       vec2 q = p.xy + vec2(n, n2) * mix(0.34, 0.22, uDry) * z; float w = mix(0.47, 0.34, smoothstep(0.0, 0.5, z)) + 0.10 * z, h = mix(0.25, 0.33, smoothstep(0.0, 0.3, z)) + 0.08 * z; h *= uOpen;
       float r = length(vec2(q.x / w, q.y / h)), cell = p.z / 1.32 - 0.12, k = mix(0.5 + 0.5 * cos(6.2832 * cell), 0.35, uDry), pinch = mix(1.0, 0.74, k * (1.0 - z));
@@ -132,6 +141,10 @@ const FLAME = BOX + `uniform float uDry, uOpen, uLip;
       vec3 rim = mix(vec3(1.0, 0.36, 0.10), vec3(0.42, 0.20, 0.50), smoothstep(0.05, 0.62, z)), hot = mix(mix(vec3(1.0, 0.36, 0.05), vec3(1.0, 0.80, 0.42), smoothstep(0.15, 0.8, uK)), vec3(1.0, 0.52, 0.56), smoothstep(0.08, 0.6, z));
       sum += st * fade * (rim * body * (0.85 + n2) * 0.95 + hot * core * (1.0 + n * 0.8) * 7.5 * exp(-z * 1.6));
     }
+    if (uPlate.w > 0.5 && so.y > uPlate.z && behind > 0.0 && left > 0.0) { // what is left of it when it gets there lies thinly on the plates, and is driven up them
+      vec3 w = so + sd * behind; float up = hitAt.x - w.x, side = w.z - hitAt.z, m = textureLod(uNoise, vec3(side * 0.42 + uSeed, up * 0.30 - uTime * 2.6, 0.3), 0.0).r - 0.5, m2 = textureLod(uNoise, vec3(side * 1.3, up * 0.8 - uTime * 5.0, uSeed), 0.0).r - 0.5;
+      float a = pow(abs(side) / (0.75 + 0.42 * max(up, 0.0)), 2.0) + pow(up > 0.0 ? up / 2.3 : -up / 0.8, 2.0), sheet = smoothstep(1.5, 0.0, a + m * 1.5 + m2 * 0.9) * step(w.x, 0.0) * smoothstep(-uPlate.x, -uPlate.x + 0.6, w.x) * min(0.3 / max(abs(sd.y), 0.2), 1.0);
+      sum += sheet * left * mix(vec3(0.95, 0.42, 0.20), vec3(1.0, 0.66, 0.42), exp(-a * 3.0)) * (0.9 + 1.2 * exp(-a * 2.5)); }
     gl_FragColor = vec4(sum * uK * uDim, 0.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -194,7 +207,7 @@ const CONE = BOX + `uniform vec3 uSun, uLit, uShade; const float W = 7.6;
 let boxes = null;
 const box = (a, b) => { const g = new THREE.BoxGeometry(b[0] - a[0], b[1] - a[1], b[2] - a[2]); g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); return g; };
 const TAIL = [0, 0.1, 6.2, 0.8, 0]; // a jet that falls burns from its engines too
-const TO = [[-1.1, -0.25, -0.9], [1.1, 1.35, 5.6]], FL = [[-1.0, -0.9, 0], [1.0, 0.9, 11.5]], VA = [[1.15, 0.10, -3.9], [6.5, 1.75, 8.2]], CO = [[-8.8, -6.6, -3.0], [8.8, 7.0, 6.6]];
+const TO = [[-1.1, -0.25, -0.9], [1.1, 1.35, 5.6]], FL = [[-1.0, -0.9, 0], [1.0, 0.9, 11.5]], SP = [[-2.6, -1.3, 0], [2.6, 3.2, 13.5]] /* where it spreads over a deflector */, VA = [[1.15, 0.10, -3.9], [6.5, 1.75, 8.2]], CO = [[-8.8, -6.6, -3.0], [8.8, 7.0, 6.6]];
 
 export const jetLight = { sun: new THREE.Vector3(0.3, 0.8, 0.4), lit: new THREE.Color(0.60, 0.63, 0.69), shade: new THREE.Color(0.20, 0.25, 0.33) }; // the day's light on the vapour
 
@@ -205,7 +218,7 @@ const CARGO = { air: 'radar', ship: 'ship', bomb: 'bomb', sdb: 'sdb', nuke: 'nuk
 // arm(kind): a new copy of a weapon at its true size, or nothing. Without it the bays are empty
 export function jetView(arm = null) {
   if (!model) return null;
-  noise ??= clouds(); boxes ??= { flame: box(...FL), torch: box(...TO), cone: box(...CO), right: box(...VA), left: box([-VA[1][0], VA[0][1], VA[0][2]], [-VA[0][0], VA[1][1], VA[1][2]]) };
+  noise ??= clouds(); boxes ??= { flame: box(...FL), spread: box(...SP), torch: box(...TO), cone: box(...CO), right: box(...VA), left: box([-VA[1][0], VA[0][1], VA[0][2]], [-VA[0][0], VA[1][1], VA[1][2]]) };
   const g = new THREE.Group(), o = model.clone(), part = {}, point = {}, details = [], within = [], own = []; g.rotation.order = 'YXZ'; g.add(o);
   const u = { uJet: { value: new THREE.Matrix4() }, uBurn: { value: new THREE.Vector2() }, uHeat: { value: new THREE.Vector2() }, uFire: { value: new THREE.Vector2() }, uTime: { value: 0 }, uWounds: { value: null }, uRims: { value: null }, uWoundN: { value: 0 }, uWorn: { value: 0 }, uCrack: { value: 0 }, uWing: { value: new THREE.Vector3() }, uSoot: { value: new THREE.Vector2() }, uSunBelow: { value: 0.1 }, uSunAbove: { value: 1 } }, mats = new Map();
   const panes = []; // the canopy, seen from within and from outside
@@ -227,7 +240,7 @@ export function jetView(arm = null) {
     m.renderOrder = order; m.visible = false; own.push(m.material); g.add(m); return m;
   };
   const add = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }, over = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
-  const flames = ['L', 'R'].map((s) => { const f = volume(boxes.flame, FL, FLAME, { uDry: { value: 0 }, uOpen: { value: 1 }, uLip: { value: 0 } }, add, 6.2); f.position.copy(point['nozzle' + s].position); glows(f.material); return f; });
+  const flames = ['L', 'R'].map((s) => { const f = volume(boxes.flame, FL, FLAME, { uDry: { value: 0 }, uOpen: { value: 1 }, uLip: { value: 0 }, uShield: { value: new THREE.Matrix4() }, uPlate: { value: new THREE.Vector4() } }, add, 6.2); f.position.copy(point['nozzle' + s].position); glows(f.material); return f; });
   const torches = [0, 1, 2].map(() => { const f = volume(boxes.torch, TO, TORCH, { uWide: { value: 0.5 } }, add, 6.21); glows(f.material); return f; });
   const sun = { value: new THREE.Vector3() }, sky = { uSun: sun, uLit: { value: jetLight.lit }, uShade: { value: jetLight.shade } };
   const mist = [volume(boxes.right, VA, VAPOUR, sky, over, 6.15), volume(boxes.left, [[-VA[1][0], VA[0][1], VA[0][2]], [-VA[0][0], VA[1][1], VA[1][2]]], VAPOUR, sky, over, 6.15)];
@@ -262,6 +275,10 @@ export function jetView(arm = null) {
     if (s.stores !== undefined) carry(s.stores, bays > 0.02, side > 0.02);
     g.updateMatrixWorld(); u.uJet.value.copy(g.matrixWorld).invert(); sun.value.copy(jetLight.sun).transformDirection(u.uJet.value);
     u.uSunBelow.value = clamp(0.12 - 1.5 * sun.value.y, 0.12, 1); u.uSunAbove.value = clamp(0.35 + 1.6 * sun.value.y, 0.12, 1); // is the sun below it, and above it?
+  }
+  // A raised blast deflector behind it: panel, its part, and plate, how large it is and how far it is up, 0..1. Or nothing
+  function shield(panel = null, { long, half, face } = {}) {
+    for (const f of flames) { const U = f.material.uniforms, on = !!panel && f.visible && U.uDry.value < 0.5; f.geometry = on ? boxes.spread : boxes.flame; U.uA.value.set(...(on ? SP : FL)[0]); U.uB.value.x = (on ? SP : FL)[1][0]; U.uB.value.y = (on ? SP : FL)[1][1]; if (on) U.uB.value.z = SP[1][2]; U.uPlate.value.set(long ?? 0, half ?? 0, face ?? 0, on ? 1 : 0); if (on) U.uShield.value.copy(panel.matrixWorld).invert().multiply(f.matrixWorld); }
   }
   // From the first hit on, its skin is drawn with a costlier program that knows holes, soot and torn edges
   let data = null, rags = null, ragged = null, marks = '', list = [], sores = []; const harm = [0, 0, 0, 0]; own.push({ dispose() { data?.dispose(); rags?.geometry.dispose(); } });
@@ -303,5 +320,5 @@ export function jetView(arm = null) {
     if (stores && (side || racks.heat)) rack('heat')?.forEach((w, i, l) => { w.visible = side && i >= l.length - stores.heat; });
   }
   set({}, 0);
-  return { g, part, point, set, shed, wing, get sores() { return sores; }, details: { get visible() { return details[0].visible; }, set visible(v) { for (const d of details) d.visible = v && !gone.has(d); } }, dispose() { g.removeFromParent(); for (const m of own) m.dispose(); } };
+  return { g, part, point, set, shield, shed, wing, get sores() { return sores; }, details: { get visible() { return details[0].visible; }, set visible(v) { for (const d of details) d.visible = v && !gone.has(d); } }, dispose() { g.removeFromParent(); for (const m of own) m.dispose(); } };
 }
