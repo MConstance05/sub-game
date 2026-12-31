@@ -60,15 +60,17 @@ export async function start(game) {
     const o = man.steer(m, s.route, dt); if (o.done) { s.steering = false; say('End of the course', 'good'); note('End of the plotted course'); return; } if (o.rud) play.keys.add(mine = RUDDER[o.rud > 0 ? 1 : 0]);
   }
 
+  // The rooms are made, and drawn once behind the game's own picture, as soon as the boat is there: so nothing has to be built at the moment somebody goes inside
+  function board() { if (ship) return; ship = createAboard(kit, { terrain: game.terrain, order }); feed(interp.latest); for (const z of [-13.6, -26, -9, -13.6]) for (let i = 0; i < 4; i++) { ship.who.at[2] = z; ship.step(0.02); ship.render(stage.renderer); } }
   function enter(on) {
-    if (on === inside || joins) return; if (on && !me()) return; if (on && !ship) ship = createAboard(kit, { terrain: game.terrain, order }); inside = on; box.classList.toggle('out', !on); box.hidden = false; if (!on && ship.post) { ship.use(); } bill.stand('me'); document.body.classList.toggle('aboard', on); ship.keys.clear(); for (const k of [...play.keys]) if (k !== mine) play.keys.delete(k); if (on && hud.bigMap) hud.toggleMap();
+    if (on === inside || joins) return; if (on && !me()) return; if (on) board(); inside = on; box.classList.toggle('out', !on); box.hidden = false; if (!on && ship.post) { ship.use(); } bill.stand('me'); document.body.classList.toggle('aboard', on); ship.keys.clear(); for (const k of [...play.keys]) if (k !== mine) play.keys.delete(k); if (on && hud.bigMap) hud.toggleMap();
     if (on && play.chase) play.chase = null; words();
   }
   function words() { const h = ship?.hints(), o = !h && ship?.near(), text = h ? h.name : o ? `<kbd>E</kbd> ${o.name}` : ''; if (line.dataset.t !== text) { line.dataset.t = text; line.innerHTML = text; list.innerHTML = h ? h.keys.map(([k, t]) => `<div><dt>${k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('')}</dt><dd>${t}</dd></div>`).join('') : ''; } dot.hidden = !!h; }
   stage.render = () => {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (joins) { mate.step(dt, ship?.who); if (!ship) { draw(); return; } others().forEach((p, i) => ship.watch.other(i, p.at && p)); ship.step(dt); words(); muster(); if (now > hush) words_.textContent = mate.lost ? 'No word from the captain' : ''; ship.render(stage.renderer); return; } if (game.round !== round) { round = game.round; known.clear(); if (ship) { Object.assign(ship.state, { route: [], strike: [], marks: [], log: [], names: {}, steering: false, trail: [] }); } if (inside && !round) enter(false); }
-    if (ship && round) { steer(dt); feed(interp.latest); bill.step(dt); bill.heard('me'); } if (round) { if (!ship && captain.mates.size && me()) { ship = createAboard(kit, { terrain: game.terrain, order }); feed(interp.latest); } captain.step(dt); if (ship) { const o = others(); for (let i = 0; i < 3; i++) ship.watch.other(i, o[i]?.at ? o[i] : null); } } muster(); if (inside && !me()) enter(false); if (!inside) { draw(); return; }
+    if (ship && round) { steer(dt); feed(interp.latest); bill.step(dt); bill.heard('me'); } if (round) { if (me()) board(); captain.step(dt); if (ship) { const o = others(); for (let i = 0; i < 3; i++) ship.watch.other(i, o[i]?.at ? o[i] : null); } } muster(); if (inside && !me()) enter(false); if (!inside) { draw(); return; }
     ship.step(dt); words(); const began = performance.now(); ship.render(stage.renderer); cost += (performance.now() - began - cost) * 0.05;
   };
 

@@ -12,7 +12,7 @@ import { SKY } from './water.js';
 export const HULL_RADIUS = USUAL.hull.radius, MAX_SCARS = 6, MAX_DENTS = 8;
 
 // How thick the hull is at a place along it, from its description
-let lines = USUAL.hull; export const radiusAt = (z) => thick(lines, z), takeLines = (hull) => { lines = hull; }; // takeLines: another hull, for the model of the next submarine (src/dev/aboard/outer.js)
+let lines = USUAL.hull; export const radiusAt = (z) => thick(lines, z), takeLines = (hull) => { lines = hull; }; // takeLines: another hull, for the model of the next submarine (docs/new-submarine.md)
 // A point on the hull (angle 0 is the top, growing to starboard), lifted by `h`
 export function hullPoint(z, a, h = 0, out = new THREE.Vector3()) {
   const r = radiusAt(z) + h;

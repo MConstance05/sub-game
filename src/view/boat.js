@@ -40,9 +40,8 @@ function emptyDecoyTubes(o) {
   }
   p.needsUpdate = true;
 }
-let other = null; // developers can let the next submarine sail in place of today's: the word nextboat in the address. Not in the public game
+let other = null; export const takeModel = (make) => { other = make; }; // another submarine in place of this one, for the developers who build the next (docs/new-submarine.md)
 export async function loadSubmarine() {
-  if ((import.meta.env?.DEV || import.meta.env?.VITE_DEBUG) && /\bnextboat\b/.test(location.href)) { const m = await import('../dev/aboard/outer.js'); await m.loadOuter(); m.takeSeaway(); other = m.createOuter; }
   const loader = new GLTFLoader();
   await Promise.all([loadCiws(), ...Object.entries({ boat, launcher, canister }).map(async ([name, url]) => {
     const data = await fetchModel(url).catch(() => fetchModel(url)); // once more if the line dropped

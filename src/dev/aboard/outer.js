@@ -2,6 +2,7 @@
 // game's own coat (hullMaterial), so water, wetness, light under water, dents and holes work on it as on today's boat.
 import * as THREE from 'three';
 import { hullMaterial, takeLines } from '../../view/hull.js';
+import { takeModel } from '../../view/boat.js';
 import { takeWet } from '../../view/wetshader.js';
 import { layOut } from '../../view/wetness.js';
 import { takeSea } from '../../view/subsea.js';
@@ -63,3 +64,5 @@ export const outer = {
   opts: [pick('doors', 'Doors', KINDS.map(([n]) => n)), range('open', 'How far open', 0, 1, 1), range('masts', 'Masts', 0, 1, 0), range('rud', 'Rudder', -1, 1, 0), range('dive', 'Planes', -1, 1, 0), range('fold', 'Bow planes folded in', 0, 1, 0), range('v', 'Speed', 0, 20, 5)],
   make() { const g = createOuter(), u = g.userData; return { o: g, tick(dt, t, opt) { const f = KINDS[opt.doors ?? 0][1], l = {}; if (f) for (const n of u.names) if (f(n)) l[n] = opt.open ?? 1; u.doors(l); u.masts(Object.fromEntries(['scope.0', 'scope.1', 'radar', 'radio', 'snorkel'].map((k) => [k, opt.masts ?? 0]))); u.steer({ rudder: opt.rud ?? 0, dive: opt.dive ?? 0, folded: opt.fold ?? 0 }); u.turn(dt, opt.v ?? 5); } }; },
 };
+// From now on the game sails this one (main.js, before anything is built)
+export async function sail() { await loadOuter(); takeSeaway(); takeModel(createOuter); }
