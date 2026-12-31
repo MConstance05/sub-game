@@ -406,7 +406,7 @@ export class Stage {
   // The decoy it tows, and the noisemakers it has thrown into the sea
   drawBait(b, dt, seen) {
     const fx = this.effects, r = (k) => (Math.random() - 0.5) * k; if (b.tw) {
-      const o = this.place('n' + b.i, createTowed, b, seen), ship = this.objects.get('q' + b.q); if (ship) { ship.updateMatrixWorld(); o.userData.haul((this.tmp14 ??= new THREE.Vector3()).set(0, 4.72, 79.5).applyMatrix4(ship.matrixWorld)); }
+      const o = this.place('n' + b.i, createTowed, b, seen), ship = this.objects.get('q' + b.q); if (ship) { ship.updateWorldMatrix(true, false); o.userData.haul((this.tmp14 ??= new THREE.Vector3()).set(0, 4.72, 79.5).applyMatrix4(ship.matrixWorld)); }
       for (let n = dt * 16; Math.random() < n; n--) fx.emit('bubble', b.x - Math.sin(b.h) * 2 + r(0.5), b.y + r(0.5), b.z + Math.cos(b.h) * 2 + r(0.5), r(0.6), 0.5, r(0.6), 0.06 + Math.random() * 0.16, 1.6, 0.4, 0.55); return;
     }
     const o = this.place('n' + b.i, createBait, b, seen); o.userData.fill(dt, b.fl); if (b.fl) { o.userData.can.rotation.set(this.time * 7 + b.i, 0, 0); return; }

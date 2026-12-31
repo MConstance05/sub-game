@@ -199,7 +199,7 @@ export function createWakes(scene) {
       }
       foam = w.falls.length ? more(w, D) : 0; const wide = half + 9 + (screws >= 0 ? 0 : 26 * smooth(0, 14, astern + LONG) * smooth(90, 0, astern)) + (astern < 0 ? 0.13 * (astern + LONG) : 20 + 1.1 * Math.sqrt(astern) + 0.075 * astern);
       for (let c = 0; c < COLS; c++, i++) {
-        const L = SPREAD[c] * wide; put3(P, i, x + nx * L * S, 0, z + nz * L * S); put4(A, i, L, astern, age, k); put4(M, i, foam, left, half, D / S); put4(B, i, screws, wet, S, bend);
+        const L = SPREAD[c] * wide, e = i * 3, f = i * 4; P[e] = x + nx * L * S; P[e + 1] = 0; P[e + 2] = z + nz * L * S; A[f] = L; A[f + 1] = astern; A[f + 2] = age; A[f + 3] = k; M[f] = foam; M[f + 1] = left; M[f + 2] = half; M[f + 3] = D / S; B[f] = screws; B[f + 1] = wet; B[f + 2] = S; B[f + 3] = bend;
       }
     }
     sent(w.t, ['position', 'aWake', 'aMore', 'aShip'], rowsTo < ROWS ? rowsTo * COLS : 0);
@@ -215,7 +215,7 @@ export function createWakes(scene) {
         const ring = a === b ? 1e9 : l / Math.max(1e-4, Math.abs(Math.atan2(a.sin * b.cos - a.cos * b.sin, a.sin * b.sin + a.cos * b.cos))), inner = (a.sin * b.cos - a.cos * b.sin) * side > 0 ? smooth(0.95, 0.5, ((out + band) * S) / ring) : 1;
         const left = clamp((life - age) / (life * 0.6), 0, 1) * clamp((n - 1 - j) / 8, 0, 1) * inner, jump = Math.abs(Math.max(0.095 * a.v * a.v * S ** 0.6, least) - Math.max(0.095 * b.v * b.v * S ** 0.6, least)) * d * S / long ** 2, high = left * (1 - smooth(0.12, 0.4, jump)) * q.k * smooth(6, 34, d) * Math.min(1.1, 2.6 / (1 + d / 55) ** 0.62) * (hull.arms ?? 1), white = left * q.k * q.k * 1.25 * smooth(4, 24, d) * Math.exp(-d / (60 + 130 * q.k));
         for (let c = 0; c < BAND; c++, i++) {
-          const u = (c / (BAND - 1)) * 2 - 1, L = (out + band * 1.75 * u) * S; put3(P, i, q.x + nx * L, 0, q.z + nz * L); put4(A, i, u * 1.75, d, hull.arms ? -long : long, high); put4(W, i, wx, wz, white, (L * 0.57 - d * S * 0.82) / long + m * 0.37);
+          const u = (c / (BAND - 1)) * 2 - 1, L = (out + band * 1.75 * u) * S, e = i * 3, f = i * 4; P[e] = q.x + nx * L; P[e + 1] = 0; P[e + 2] = q.z + nz * L; A[f] = u * 1.75; A[f + 1] = d; A[f + 2] = hull.arms ? -long : long; A[f + 3] = high; W[f] = wx; W[f + 1] = wz; W[f + 2] = white; W[f + 3] = (L * 0.57 - d * S * 0.82) / long + m * 0.37;
         }
       }
     }

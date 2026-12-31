@@ -280,7 +280,7 @@ export function jetView(arm = null) {
     torches.forEach((f, i) => { const at = i === 2 ? TAIL : sores[i], falls = !!s.falls, k = falls ? 1 : i === 2 ? 0 : clamp((hurt_ - 0.70 - 0.1 * i) / 0.14, 0, 1); f.visible = !!at && k > 0.02; if (!f.visible) return; const U = f.material.uniforms; f.position.set(at[0], at[1], at[2]); f.rotation.z = at[4]; f.scale.setScalar(i === 2 ? 1.9 : falls ? 1.4 : 1); U.uWide.value = clamp(at[3], 0.3, 0.85); U.uK.value = k; U.uTime.value = time + i * 11; U.uDim.value = (1.5 + 1.1 * now.night) * (i === 2 ? 0.4 : falls ? 0.7 : 1); });
     const wet = Math.max(now.loadL, now.loadR); mist.forEach((m, i) => { const k = torn & (i ? 1 : 2) ? 0 : i ? now.loadL : now.loadR; m.visible = k > 0.04; m.material.uniforms.uK.value = k; m.material.uniforms.uTime.value = time; });
     if (s.stores !== undefined) carry(s.stores, bays > 0.02, side > 0.02);
-    g.updateMatrixWorld(); u.uJet.value.copy(g.matrixWorld).invert(); sun.value.copy(jetLight.sun).transformDirection(u.uJet.value);
+    g.updateWorldMatrix(true, false); u.uJet.value.copy(g.matrixWorld).invert(); sun.value.copy(jetLight.sun).transformDirection(u.uJet.value);
     u.uSunBelow.value = clamp(0.12 - 1.5 * sun.value.y, 0.12, 1); u.uSunAbove.value = clamp(0.35 + 1.6 * sun.value.y, 0.12, 1); // is the sun below it, and above it?
   }
   // A raised blast deflector behind it: panel, its part, and plate, how large it is and how far it is up, 0..1. Or nothing
