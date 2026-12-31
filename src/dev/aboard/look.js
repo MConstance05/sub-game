@@ -1,0 +1,17 @@
+// A room by itself, for pictures while it is being made: window.look({ at, to, fov, light }). tools/boat/model/look.mjs takes them
+import * as THREE from 'three';
+import { readRoom, readSurfaces, createRoom } from './room.js';
+import { createDisplays } from './displays.js';
+import { createTacmap, reliefOf } from './tacmap.js';
+import { buildTerrain } from '../../sim/terrain.js';
+import next from '../boats/next.js';
+import roomFile from '../../assets/aboard/control.bin?url';
+import surfaceFile from '../../assets/aboard/surfaces.webp?url';
+import wordFile from '../../assets/aboard/control-words.webp?url';
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('view'), antialias: true, preserveDrawingBuffer: true }); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.8;
+const [data, surfaces, words] = await Promise.all([readRoom(roomFile), readSurfaces(surfaceFile), new THREE.TextureLoader().loadAsync(wordFile)]); words.generateMipmaps = true; words.minFilter = THREE.LinearMipmapLinearFilter; words.flipY = true; words.anisotropy = 8;
+const room = createRoom(data, surfaces, words), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, 0.03, 60); scene.add(room.group);
+const d = createDisplays({ boat: next }); await d.demo(); room.show(d.where, d.texture); window.displays = d;
+const terrain = buildTerrain(); d.state.terrain = terrain; d.state.relief = reliefOf(terrain); const map = createTacmap(d.state, { name: d.name }); d.state.route.push({ x: 420, z: -160 }, { x: 900, z: -90 }); map.update(0); d.redo(); d.update(0); room.show((id) => (id === 'table' ? [0, 0, 1, 1] : null), map.texture); window.map = map;
+window.look = ({ at, to, fov = 60, light = 'white', w = 1600, h = 900 }) => { renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = fov; cam.updateProjectionMatrix(); cam.position.set(...at); cam.lookAt(...to); room.light(light); room.mirror(renderer); renderer.render(scene, cam); return renderer.info.render; };
+window.room = room; window.ready = true;

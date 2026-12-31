@@ -1,0 +1,283 @@
+# The control room of the new submarine, deck 1 from the bulkhead at z -24 to the light wall at -12.9. Where desks, seats, helm and table stand comes from the boat's description
+# (src/dev/boats/next.js, written out by build.mjs as work/boat.json); this file says what they look like. Metres of the boat.
+import json, sys, numpy as np
+from kit import *
+from parts import *
+
+D, R, SKIN = 2.9, 5.55, 5.9            # deck, inner edge of the frames, pressure hull
+Z0, Z1 = -23.94, -12.94                # inner faces of the two walls
+W0 = np.sqrt((R + .3) ** 2 - D ** 2)
+hx = lambda y, r=R: np.sqrt(max(0, r * r - y * y)) # half the width at a height
+roof = lambda x, r=R: np.sqrt(max(0, r * r - x * x))
+
+def shell(m, boat):
+    p = boat['pressure']; first = p['from'] + p['cap']; frames = [z for z in np.arange(first, p['to'], p['step']) if Z0 - .2 < z < Z1 + .2]; a0 = np.arcsin((D - .25) / SKIN); aa = np.linspace(a0, np.pi - a0, 61)
+    arc = lambda r, z, q=aa: np.stack([np.cos(q) * r, np.sin(q) * r, np.full(len(q), z)], -1); axis = lambda z, q=aa: np.stack([0 * q, 0 * q, np.full(len(q), z)], -1)
+    # Quilted lagging between the frames, thick pads with seams, held by rows of pins
+    edges = [Z0 - .02] + frames + [Z1 + .02]
+    for za, zb in zip(edges[:-1], edges[1:]):
+        n = max(2, int(np.ceil((zb - za) / .15))); v = np.linspace(0, 1, n + 1); A, V = np.meshgrid(aa, v); pad = 1 - np.minimum(1, np.abs(((A - aa[0]) / (aa[-1] - aa[0]) * 15) % 1 - .5) * 2) ** 8 * 1.0; pad *= 1 - np.abs(V * 2 - 1) ** 10; r = SKIN - .10 - .035 * pad; Z = za + (zb - za) * V
+        P = np.stack([np.cos(A) * r, np.sin(A) * r, Z], -1); du, dv = np.gradient(P, axis=1), np.gradient(P, axis=0); N = unit(np.cross(du, dv)); N *= np.sign((N * -np.stack([np.cos(A), np.sin(A), 0 * A], -1)).sum(-1, keepdims=True)); i = np.arange(A.size).reshape(A.shape); q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); f = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
+        c = np.cross(P.reshape(-1, 3)[f[0, 1]] - P.reshape(-1, 3)[f[0, 0]], P.reshape(-1, 3)[f[0, 2]] - P.reshape(-1, 3)[f[0, 0]]); f = f if np.dot(c, N.reshape(-1, 3)[f[0, 0]]) > 0 else f[:, ::-1]; m.add(P, N, np.stack([A * SKIN, Z], -1), f, 0xc6cdbf, 'lagging')
+    for z in frames: # T frames: web, flange, lightening holes, clips
+        m.sweep([[-.012, 0], [.012, 0], [.012, .2], [-.012, .2]], arc(SKIN - .06, z), K['pale'], radial=axis(z)); m.sweep([[-.075, .20], [.075, .20], [.075, .222], [-.075, .222]], arc(SKIN - .06, z), K['pale'], radial=axis(z)); m.sweep([[-.05, .223], [.05, .223], [.05, .235], [-.05, .235]], arc(SKIN - .06, z), 0x9aa39a, 'lagging', radial=axis(z))
+        for a in np.linspace(a0 + .15, np.pi - a0 - .15, 14):
+            for s in (-1, 1):
+                with m.push((np.cos(a) * (SKIN - .285), np.sin(a) * (SKIN - .285), z + s * .058), ('z', a + np.pi / 2)): m.rod(.009, .012, K['steel'], n=6)
+    return frames
+
+def deck(m):
+    # Tiles, with the metal strip along both ways and the edge where the deck ends at the lagging
+    y = D; m.cell = .1; x1 = 4.35; m.grid((-x1, y, Z1), (2 * x1, 0, 0), (0, 0, Z0 - Z1), 0x4c565c, 'floor'); m.cell = .14
+    for s in (-1, 1): m.box(.05, .006, Z1 - Z0, K['steel'], 'steel', r=.002, at=(s * 1.35, y + .003, (Z0 + Z1) / 2), skip='y'); m.box(.09, .1, Z1 - Z0, K['graphite'], at=(s * 4.32, y + .05, (Z0 + Z1) / 2), skip='y')
+    for z in (-23.35, -13.35): m.box(1.1, .012, .7, K['dark'], 'rubber', r=.006, at=(0, y + .006, z), skip='y'); [m.box(1.02, .004, .02, 0x1e2123, 'rubber', r=.002, at=(0, y + .013, z - .3 + k * .05), skip='y') for k in range(13)]
+    for z in (-20.9, -15.0): # lift-out plates with their screws
+        for s in (-1, 1): 
+            with m.push((s * 1.05, y + .0015, z), UP): m.plate(rounded(.44, .6, .03, 3), .0035, 0x59636a, 'floor'); screws(m, [(x, q) for x in (-.18, .18) for q in (-.26, 0, .26)], .008, z=.0035)
+
+def bulkhead(m, z, front, door, col):
+    """The watertight bulkhead at the bow end: plate, stiffeners, coaming of the hatch and what hangs on it. front: +1 it looks at +z"""
+    ox, oy0, oy1 = door['wide'] / 2, D + door['sill'], D + door['top']; m.cell = .1; inside = lambda p: np.hypot(p[0], p[1]) > SKIN - .02 or (abs(p[0]) < ox - .02 and oy0 + .02 < p[1] < oy1 - .02)
+    m.grid((-5, D - .1, z), (10, 0, 0), (0, 3.2, 0), col, hole=inside, nu=100, nv=32); m.cell = .14
+    for x in (-3.6, -3.0, -2.4, -1.8, -1.2, 1.2, 1.8, 2.4, 3.0, 3.6): h = roof(x, R) - D; m.box(.014, h, .1, col, r=.003, at=(x, D + h / 2, z + .05), skip='zyY'); m.box(.09, h, .012, col, r=.003, at=(x, D + h / 2, z + .106), skip='yY')
+    m.box(2.36, .09, .012, col, r=.003, at=(0, D + 2.28, z + .106)); m.box(2.36, .014, .1, col, r=.003, at=(0, D + 2.28, z + .05))
+    with m.push((0, (oy0 + oy1) / 2, z)):
+        o = rounded(door['wide'], oy1 - oy0, .2, 8); path = np.concatenate([o, o[:1]]); path = np.stack([path[:, 0], path[:, 1], 0 * path[:, 0]], -1); m.sweep([[-.02, -.09], [.0, -.09], [.0, .07], [.035, .07], [.035, .10], [-.09, .10], [-.09, .0], [-.02, .0]], np.repeat(path, 1, 0), 0x8b938c, up=(0, 0, 1)); m.sweep([[-.052, .1], [-.03, .1], [-.03, .108], [-.052, .108]], path, K['dark'], 'rubber', up=(0, 0, 1))
+    m.box(.95, .012, .16, K['steel'], 'tread', at=(0, oy0 + .006, z)); m.word('FRAME 21   CONTROL', .05, at=(0, oy1 + .17, z + .003), ink=0x1c1f20)
+    for x, t in ((-.74, 'WATERTIGHT DOOR'), ): m.box(.3, .11, .004, K['yellow'], 'plastic', r=.001, at=(x, D + 1.75, z + .002)); m.word(t, .026, at=(x, D + 1.77, z + .0046), ink=0x111111); m.word('KEEP CLEAR', .02, at=(x, D + 1.735, z + .0046), ink=0x111111)
+
+def desk(m, id, name, clutter=0):
+    """One watch station: 1.66 m wide, front edge at z 0, going to z -1.2, four displays. Its floor is y 0, somebody sits at z +.43 and looks at -z"""
+    W, C = 1.66, K['cheek']; g = K['graphite']
+    side_ = [(.0, .70), (.02, .73), (.0, .765), (-.36, .80), (-.44, .98), (-.50, 1.0), (-.44, 1.5), (-.18, 1.555), (-.10, 1.60), (-.24, 2.0), (-.62, 2.02), (-1.2, 1.55), (-1.2, .0), (-.34, .0), (-.34, .52), (-.16, .69)]
+    for s in (-1, 1): m.plate([(a, b) for a, b in side_], .026, C, plane='zy', at=(s * (W / 2 - .013) - .013, 0, 0))
+    # below the top: two cabinets with doors, between them room for the knees and a plate with slots
+    for s in (-1, 1): 
+        m.box(.40, .56, .80, g, r=.008, at=(s * .60, .39, -.76), skip='xX'); m.box(.41, .1, .74, K['dark'], at=(s * .60, .05, -.79))
+        with m.push((s * .60, .40, -.36)):
+            m.box(.36, .5, .014, 0x33393d, r=.004); [m.box(.25, .008, .004, K['dark'], 'plastic', r=.001, at=(0, -.2 + k * .018, .008)) for k in range(7)]; m.box(.09, .018, .02, K['steel'], 'steel', r=.004, at=(0, .17, .014)); m.word(f'{name.split(" ")[0].upper()} {"A" if s < 0 else "B"}', .014, at=(0, .215, .0076), ink=0xa8b0b2); screws(m, [(x, y) for x in (-.165, .165) for y in (-.235, .235)], z=.007)
+    m.box(.80, .70, .02, 0x24282b, r=.003, at=(0, .35, -1.0)); [m.box(.5, .01, .006, K['dark'], 'plastic', r=.001, at=(0, .42 + k * .022, -.988)) for k in range(8)]; m.pipe([[-.38, .13, -.62], [.38, .13, -.62]], .016, K['steel'], 'steel', 8) # foot rail
+    for k, x in enumerate((-.3, -.24, .2, .27)): m.pipe([[x, .7, -.93], [x + .02, .45, -.96], [x * .8, .2, -.95], [x * .9, .02, -.97]], .008 + .003 * (k % 2), K['cable'], 'rubber', 6, bend=.1)
+    # the top: a padded front edge, a flat part, and a sloping strip with keys below the displays
+    m.cell = .05; m.sweep([[0, .7], [.02, .7], [.03, .715], [.03, .735], [.0, .757], [-.05, .764], [-.05, .70]], [[-W / 2 + .026, 0, 0], [W / 2 - .026, 0, 0]] if False else np.stack([np.linspace(-W / 2 + .027, W / 2 - .027, 33), np.zeros(33), np.zeros(33)], -1), K['pad'], 'vinyl')
+    m.grid((-W / 2 + .026, .764, -.05), (W - .052, 0, 0), (0, .033, -.35), K['top'], 'plastic'); m.grid((-W / 2 + .026, .797, -.40), (W - .052, 0, 0), (0, .165, -.09), 0x32373b); m.box(W - .052, .06, .5, g, at=(0, .735, -.31), skip='Y'); m.cell = .14
+    tilt = ('x', -np.arctan2(.033, .35))
+    with m.push((-.02 if clutter % 3 else -.10, .7725, -.155), ('x', np.arctan2(.033, .35))): keyboard(m)
+    slope = np.arctan2(.165, .09); ax = ('x', np.pi / 2 - (np.pi / 2 - slope) - 0) # lies in the strip: its y looks out of it
+    with m.push((0, .797 + .0825, -.445), ('x', slope)):
+        for s in (-1, 1): # a small touch panel and a row of controls on either side
+            with m.push((s * .27, .001, 0), UP): m.box(.27, .125, .012, K['bezel'], 'plastic', r=.004, at=(0, 0, .004)); m.screen(f'{id}.touch{0 if s < 0 else 1}', .245, .10, at=(0, 0, .0112))
+            for k in range(6):
+                with m.push((s * (.45 + (k % 3) * .034), .002, -.03 + (k // 3) * .034)): push(m, lit=[0x59e08a, 0xffb340, 0x7fd8ff, 0x59e08a, 0xff5a45, 0x59e08a][(k + clutter) % 6] if (k * 7 + clutter) % 4 else None)
+            for k in range(3):
+                with m.push((s * (.575 + k * .05), .001, -.032)): toggle(m, guard=(k + clutter) % 4 == 0, up=(k + clutter) % 2 == 0)
+            for k in range(3):
+                with m.push((s * (.575 + k * .05), .001, .035)): knob(m, .013, turn=k * 1.1 + clutter)
+            for q, t in ((.42, 'LAMPS'), (.6, 'AUDIO')):
+                with m.push((s * (.485 if q < .5 else .625), .0012, .0)): 
+                    with m.push((0, 0, 0), UP): m.word(t, .0085, ink=0xc9ced0)
+        for k in range(5):
+            with m.push((-.08 + k * .04, .001, 0)): push(m, 0x2c3033, .024, [0x59e08a, None, 0xffb340, None, 0x7fd8ff][k])
+    # displays: two beside each other, two above them that lean over
+    with m.push((0, 1.255, -.475), ('x', .06)): [None for s in (-1, 1) if m.push((s * .403, 0, 0)) and (monitor(m, f'{id}.low{0 if s < 0 else 1}', .80, .50) or m.pop())]
+    with m.push((0, 1.762, -.205), ('x', .36)): [None for s in (-1, 1) if m.push((s * .403, 0, 0)) and (monitor(m, f'{id}.high{0 if s < 0 else 1}', .80, .42) or m.pop())]
+    m.box(W - .052, .5, .05, 0x24282b, at=(0, 1.25, -.60)); m.box(W - .052, .42, .05, 0x24282b, at=(0, 1.78, -.335), ) if False else None; m.box(W - .052, .012, .36, g, at=(0, 1.99, -.43)); m.box(W - .052, .012, .3, 0x24282b, at=(0, 1.535, -.36))
+    for k in range(12): m.box(.05, .004, .2, K['dark'], 'plastic', r=.001, at=(-.6 + k * .11, 1.998, -.45))
+    with m.push((0, 2.0, -.3)): m.box(.26, .085, .12, K['graphite'], r=.01, at=(0, .045, .0)); m.box(.2, .055, .004, K['dark'], 'grille', r=.001, at=(-.0, .045, .062)); m.word(name.upper(), .026, at=(0, -.035, .115), ink=0xd8dcd8) if False else None
+    with m.push((0, 1.545, -.118), ('x', .15)): m.box(.42, .032, .006, 0x101214, 'plastic', r=.002); m.word(name.upper(), .02, at=(0, 0, .0036), ink=0xd8dcd8)
+    for k in range(7): x = -.6 + k * .2; m.pipe([[x, 1.95, -.52], [x + .02, 2.07, -.6], [x * .9, 2.14, -.75], [x * .9, 2.0, -1.02]], .009 + .004 * (k % 3), [K['cable'], 0x2c3a44, 0x3c3f3f][k % 3], 'rubber', 6, bend=.12)
+    # headset on its hook, and what people leave lying about
+    with m.push((.80 if clutter % 2 else -.80, 1.50, -.10)): headset(m)
+    c = clutter
+    if c % 3 == 0: m.merge(_one(mug, [K['white'], 0x2c4a6a, 0x7a2420, 0x2b2d2e][c % 4]), (-.66, .772, -.09), ('y', 1.0 + c))
+    if c % 3 == 1: m.merge(_one(clipboard), (.56, .776, -.2), ('y', -.25), ('x', np.arctan2(.033, .35)))
+    if c % 3 == 2: m.merge(_one(bottle), (.70, .772, -.09)); m.merge(_one(clipboard), (-.55, .776, -.2), ('y', .3), ('x', np.arctan2(.033, .35)))
+    if c % 4 == 1: # a note stuck to the frame
+        with m.push((-.02, 1.0, -.455), ('x', .1)): m.box(.075, .075, .0006, 0xd9c65a, 'plastic', r=0); m.word('CHECK 0400', .010, at=(0, .01, .0006), ink=0x2a2a2a)
+def _one(f, *a, **k): m = Room(); f(m, *a, **k); return m
+
+def helm(m):
+    """Two pilots side by side at the bow end, each with two touch displays, a stick and pedals; between them the throttle and the emergency blow. Front edge at z 0, looks at -z, floor y 0"""
+    W, g = 1.9, K['graphite']
+    side_ = [(0, .66), (.0, .70), (-.18, .74), (-.42, 1.02), (-.46, 1.05), (-.70, 1.05), (-.70, 0), (-.40, 0), (-.40, .50), (-.10, .64)]
+    for x in (-W / 2, -.115, .09, W / 2 - .025): m.plate(side_, .025, K['cheek'], plane='zy', at=(x, 0, 0))
+    m.box(W, .02, .26, g, at=(0, 1.05, -.58)); m.box(W, 1.0, .03, 0x24282b, at=(0, .52, -.70)); m.cell = .05
+    for s in (-1, 1):
+        x = s * .52; w = .79; m.grid((x - w / 2, .70, 0), (w, 0, 0), (0, .04, -.18), K['top'], 'plastic'); m.grid((x - w / 2, .74, -.18), (w, 0, 0), (0, .28, -.24), 0x2c3135); m.box(w, .07, .3, g, at=(x, .655, -.16), skip='Y')
+        with m.push((x, .88, -.298), ('x', -np.pi / 2 + np.arctan2(.28, .24) - 0)): pass
+        with m.push((x, .886, -.302), ('x', -(np.pi / 2 - np.arctan2(.28, .24)))): [None for q in (-1, 1) if m.push((q * .196, 0, .02)) and (monitor(m, f'helm.{"p" if s < 0 else "s"}{0 if q < 0 else 1}', .385, .30, .03, buttons=False, handles=False) or m.pop())]
+        with m.push((x, .717, -.085), ('x', np.arctan2(.04, .18))):
+            for k in range(9): 
+                with m.push((-.3 + k * .045, .0, -.03)): push(m, 0x2c3033, .022, [0x59e08a, 0x7fd8ff, 0xffb340][k % 3] if k % 2 else None)
+            with m.push((.27, .0, 0)): trackball(m, .024)
+        with m.push((x - s * .30, .715, -.02)): # the stick: gaiter, column, grip with buttons
+            m.box(.12, .03, .13, K['dark'], 'plastic', r=.008, at=(0, .012, 0)); m.turned([[.046, .026], [.04, .04], [.043, .046], [.032, .058], [.034, .064], [.02, .08], [.014, .085]], K['dark'], 'rubber', 16); m.rod(.012, .06, K['steel'], n=10, at=(0, .08, 0)); m.soft(.045, .13, .05, K['dark'], 'plastic', 3, 7, at=(0, .185, .004)); m.soft(.05, .04, .055, K['dark'], 'plastic', 3, 6, at=(0, .245, -.006)); m.rod(.007, .008, K['red'], 'plastic', 8, at=(0, .262, -.01)); m.box(.012, .02, .012, K['grey'], 'plastic', at=(0, .235, -.032))
+        for q in (-.1, .1): # pedals
+            with m.push((x + q, .12, -.42), ('x', .6)): m.box(.11, .015, .24, K['steel'], 'tread', r=.004); m.box(.02, .02, .12, K['graphite'], at=(0, -.02, -.06))
+        m.pipe([[x - .33, 1.075, -.47], [x - .33, 1.11, -.47], [x + .33, 1.11, -.47], [x + .33, 1.075, -.47]], .011, K['trim'], 'steel', 8, bend=.03)
+    m.cell = .14; m.box(.18, .68, .52, g, at=(0, .34, .1)); m.box(.2, .02, .58, K['top'], 'plastic', at=(0, .69, .1)) # between the seats: throttle, blow levers
+    with m.push((-.035, .70, .02)): m.box(.055, .012, .2, K['dark'], 'plastic', at=(0, .006, 0)); m.pipe([[0, .0, -.02], [0, .1, -.05]], .008, K['steel'], 'steel', 8); m.soft(.05, .045, .035, K['dark'], 'plastic', 4, 6, at=(0, .115, -.055)); [m.box(.012, .001, .002, K['white'], 'plastic', r=0, at=(.037, .001, -.09 + k * .02)) for k in range(10)]
+    for s in (-1, 1):
+        with m.push((s * .045, .70, .24)): m.box(.07, .012, .1, K['yellow'], 'plastic', at=(0, .006, 0)); m.pipe([[0, .01, .0], [0, .09, .03]], .007, K['steel'], 'steel', 8); m.soft(.045, .035, .035, K['red'], 'plastic', 3, 6, at=(0, .1, .034))
+    with m.push((.05, .70, -.02)): [m.merge(_one(knob, .013, turn=k), (0, 0, -.05 + k * .045)) for k in range(3)]
+    with m.push((0, .702, .305), UP): m.word('EMERGENCY BLOW', .014, ink=0x151515, back=0xd2a01c)
+    m.cell = .05; m.grid((-.115, .74, -.18), (.23, 0, 0), (0, .28, -.24), 0x2c3135); m.grid((-.115, .70, 0), (.23, 0, 0), (0, .04, -.18), K['top'], 'plastic'); m.cell = .14
+    with m.push((0, .88, -.30), ('x', -(np.pi / 2 - np.arctan2(.28, .24)))): [m.merge(_one(gauge, .042, turn=t, name=n), (0, y, .012)) for y, t, n in ((.09, .35, 'DEPTH'), (-.01, .7, 'HP AIR'), (-.11, .5, 'TRIM'))]
+
+def table(m):
+    """The tactical table: 1.15 x 2.2 m, 0.95 m high, a display as large as its top, a rail all round. Round its middle on the floor"""
+    L, W, H = 2.2, 1.15, .95; g = K['graphite']
+    m.box(.66, .09, 1.5, K['dark'], at=(0, .045, 0)); m.box(.72, .60, 1.56, g, r=.02, at=(0, .39, 0))
+    for s in (-1, 1): # doors, slots, cable gland, a step for the foot
+        for k in range(3):
+            with m.push((s * .36, .40, -.5 + k * .5), ('y', s * np.pi / 2)): m.box(.44, .5, .012, K['cheek'], r=.005); [m.box(.3, .008, .004, K['dark'], 'plastic', r=.001, at=(0, -.19 + j * .018, .007)) for j in range(6)]; m.box(.08, .018, .018, K['steel'], 'steel', r=.004, at=(0, .19, .012)); screws(m, [(x, y) for x in (-.2, .2) for y in (-.23, .23)], .0045, z=.006)
+        m.pipe([[s * .40, .15, -.7], [s * .40, .15, .7]], .015, K['steel'], 'steel', 8); [m.box(.05, .02, .02, K['steel'], 'steel', at=(s * .38, .15, z)) for z in (-.6, 0, .6)]
+    o = lambda w, l, r: np.array([[a, b] for a, b in rounded(w, l, r, 6)]); ring = lambda w, l, r, y: np.concatenate([np.stack([o(w, l, r)[:, 0], np.full(28, y), -o(w, l, r)[:, 1]], -1), [[o(w, l, r)[0, 0], y, -o(w, l, r)[0, 1]]]])
+    # the housing flares out from the cabinet to the top
+    a, b = ring(.72, 1.56, .04, .69), ring(1.05, 2.10, .07, .80); n = len(a); P = np.stack([a, b], 1); t = unit(np.gradient(a, axis=0)); N = unit(np.cross(unit(b - a), t)); N *= np.sign((N * (a * [1, 0, 1])).sum(-1, keepdims=True)); i = np.arange(2 * n).reshape(n, 2); q = np.stack([i[:-1, 0], i[1:, 0], i[1:, 1], i[:-1, 1]], -1); m.add(P, np.repeat(N[:, None], 2, 1), P[..., [2, 1]], np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]), 0x23272a, 'paint')
+    m.cell = .06
+    prof = [[.0, .80], [.0, .915], [-.012, .93], [-.062, .93], [-.066, .926], [-.066, .912]]
+    path = ring(1.05, 2.10, .07, 0); m.sweep([[-x, y] for x, y in prof[::-1]], path, K['cheek'], closed=False)
+    m.sweep([[.001, .84], [.004, .84], [.004, .846], [.001, .846]], path, 0x6fd6e8, 'gloss') if False else None
+    m.cell = .14; ry, rw = .905, ring(1.115, 2.165, .10, .905); m.pipe(rw, .017, 0x9aa1a0, 'paint', 10, closed=True, step=.12) # the rail one holds on to when the boat leans
+    for x, z in [(s * .54, q) for s in (-1, 1) for q in (-.85, -.28, .28, .85)] + [(q, s * 1.065) for s in (-1, 1) for q in (-.3, .3)]: m.box(.045 if abs(x) > .5 else .02, .02, .02 if abs(x) > .5 else .045, K['trim'], 'steel', r=.003, at=(x, .905, z))
+    with m.push((0, .9135, 0), UP): m.screen('table', .918, 1.968); 
+    for s in (-1, 1): # small panels in the flank, below the rail
+        for z in (-.6, .1, .75):
+            with m.push((s * .526, .865, z), ('y', s * np.pi / 2)): m.box(.26, .06, .008, K['dark'], 'plastic', r=.003); [m.box(.02, .02, .006, [K['key'], K['key'], K['grey'], K['amber']][k % 4], 'plastic', r=.002, at=(-.1 + k * .028, 0, .006)) for k in range(8)]; m.dot(0x59e08a, .003, at=(.12, .012, .0045))
+def instruments(m, w, h, name, kind):
+    """The panels beside the helm, front at +z, zero at the floor: 'port' instruments, 'star' ballast and air"""
+    d = .6; m.box(w, h, d, K['cheek'], r=.012, at=(0, h / 2, -d / 2)); m.box(w - .04, .08, .02, K['dark'], at=(0, .06, .004)); m.box(w - .06, h * .36, .014, 0x33393d, r=.005, at=(0, h * .27, .006)); [m.box(.6, .009, .005, K['dark'], 'plastic', r=.001, at=(-.5 + (k // 8) * 1.0, h * .16 + (k % 8) * .022, .014)) for k in range(16)]; m.box(w - .06, h * .47, .014, 0x2b3034, r=.005, at=(0, h * .73, .006)); m.word(name, .035, at=(0, h * .945, .0135), ink=0xd8dcd8)
+    if kind == 'port':
+        for k, t in enumerate(('port.0', 'port.1')):
+            with m.push((-.58 + k * .72, 1.32, .02)): monitor(m, t, .68, .44, .03, handles=False)
+        for k in range(6):
+            with m.push((.66 + (k % 2) * .22, 1.47 - (k // 2) * .2, .014)): gauge(m, .075, turn=[.4, .7, .3, .55, .62, .2][k], name=['DEPTH', 'SPEED', 'KEEL', 'TEMP', 'SALT', 'ICE'][k])
+        with m.push((.0, .9, .014)): [m.merge(_one(push, 0x2c3033, .024, [0x59e08a, None, 0xffb340][k % 3]), (-.8 + k * .06, 0, 0), ('x', np.pi / 2)) for k in range(18)]
+    else:
+        for r in range(2): # the board of the hull openings: a green bar for shut, a red ring for open
+            for k in range(14):
+                with m.push((-.80 + k * .075, 1.50 - r * .1, .013)): m.box(.055, .06, .008, K['dark'], 'plastic', r=.003); m.dot(0x59e08a, .011, at=(0, .006, .0045)); m.word(['HATCH', 'VENT', 'FLOOD', 'INDUCT', 'TUBE'][(k + r) % 5], .0075, at=(0, -.02, .0045), ink=0xb9c0c0)
+        for k in range(8):
+            with m.push((-.78 + k * .13, 1.18, .014), ('x', np.pi / 2)): wheel(m, .045, [K['red'], K['blue'], K['green'], K['grey']][k % 4]); m.rod(.012, .04, K['steel'], n=8, at=(0, -.045, 0))
+        for k in range(8):
+            with m.push((-.78 + k * .13, 1.30, .0135)): m.word(f'MBT {k // 2 + 1}{"PS"[k % 2]}', .013, ink=0xd0d4d4)
+        for k in range(6):
+            with m.push((.46 + (k % 3) * .2, 1.48 - (k // 3) * .2, .014)): gauge(m, .08, turn=[.8, .78, .82, .4, .5, .3][k], name=['BANK 1', 'BANK 2', 'BANK 3', 'TRIM F', 'TRIM A', 'HYD'][k])
+        with m.push((.0, .93, .014)): [m.merge(_one(toggle, guard=k % 3 == 0), (-.8 + k * .09, 0, 0), ('x', np.pi / 2)) for k in range(19)]
+    m.pipe([[-w / 2 + .08, .82, .02], [-w / 2 + .08, .82, .07], [w / 2 - .08, .82, .07], [w / 2 - .08, .82, .02]], .013, K['trim'], 'steel', 8, bend=.03)
+
+def overhead(m, frames, lights):
+    y = lambda h: D + h; za, zb = Z0 + .02, Z1 - .02; mid = lambda k: (frames[k] + frames[k + 1]) / 2
+    # Air: one large square duct to port with outlets, a round one to starboard
+    duct = 0xc2c9bf; m.box(.44, .24, zb - za, duct, r=.012, at=(-.62, y(2.36), (za + zb) / 2)); 
+    for z in np.arange(za + .6, zb, 1.22): m.box(.49, .29, .012, duct, r=.002, at=(-.62, y(2.36), z - .008)); m.box(.49, .29, .012, duct, r=.002, at=(-.62, y(2.36), z + .008)); m.pipe([[-.87, y(2.62), z + .3], [-.87, y(2.225), z + .3], [-.37, y(2.225), z + .3], [-.37, y(2.62), z + .3]], .007, K['steel'], 'steel', 5, bend=.02)
+    for z in np.arange(za + 1.2, zb - .5, 2.44):
+        with m.push((-.62, y(2.24), z), ('x', np.pi)): m.box(.30, .035, .30, K['white'], r=.004, at=(0, .015, 0)); [m.box(.26, .006, .022, K['trim'], 'steel', r=.002, at=(0, .036, -.11 + k * .037)) for k in range(7)]; m.box(.26, .003, .26, K['dark'], at=(0, .0325, 0))
+    m.pipe([[1.02, y(2.40), za], [1.02, y(2.40), zb]], .10, 0xb9c2b8, 'lagging', 18); [m.pipe([[1.02, y(2.40), z - .02], [1.02, y(2.40), z + .02]], .106, K['steel'], 'steel', 18) for z in np.arange(za + .5, zb, 1.1)]
+    # Pipes: [x, height, radius, colour, name, valves at]
+    PIPES = [(-.18, 2.50, .035, K['pale'], 'TRIM', (-19.0,)), (-.06, 2.51, .022, K['blue'], 'LP AIR', (-20.9, -14.8)), (.06, 2.50, .045, K['green'], 'AUX SEA WATER', (-22.6, -16.1)), (.22, 2.51, .026, K['pale'], 'CHILL WTR', ()), (.31, 2.51, .026, K['pale'], 'CHILL WTR', ()), (.46, 2.49, .03, K['red'], 'FIRE MAIN', (-18.7,)), (.62, 2.48, .02, K['blue'], 'HP AIR', ()), (.70, 2.48, .02, K['blue'], 'HP AIR', ()), (1.24, 2.33, .03, K['pale'], 'HYD SUPPLY', (-20.2,)), (1.33, 2.31, .02, K['pale'], 'HYD RETURN', ()), (-1.03, 2.36, .032, K['pale'], 'DRAIN', (-15.4,)), (-1.14, 2.33, .02, K['brass'], 'OXYGEN', ()), (-1.24, 2.31, .026, K['pale'], 'POTABLE', (-21.9,)), (2.12, 1.98, .028, 0x717c76, 'REFRIG', ()), (-2.12, 1.98, .028, 0x717c76, 'REFRIG', ())]
+    for x, h, r, c, name, vs in PIPES:
+        m.pipe([[x, y(h), za], [x, y(h), zb]], r, c, 'paint', 12 if r > .03 else 9, step=.18)
+        for k, z in enumerate(np.arange(za + 1.0 + (abs(x) * 3.1) % 1, zb - .4, 2.9)): 
+            if r > .028: 
+                with m.push((x, y(h), z)): flange(m, r, c)
+        for z in vs:
+            with m.push((x, y(h), z)): valve(m, r, c, K['red'] if name != 'LP AIR' else K['blue'])
+        for z in np.arange(za + 1.7 + (abs(x) * 5.3) % 1.2, zb, 3.4):
+            with m.push((x, y(h) - r - .0012, z), ('x', np.pi / 2), ('z', np.pi / 2)): m.word(name + '  >', min(.026, r * .9), ink=0x15181a if c not in (K['red'], K['blue'], K['green']) else 0xe6e6dc)
+    for z in frames: # hangers across, on every frame
+        for a, b, h in ((-1.34, -.30, 2.20), (-.26, 1.42, 2.255)): m.box(b - a, .022, .035, K['trim'], 'steel', r=.003, at=((a + b) / 2, y(h), z + .11)); [m.box(.02, max(.02, roof(x) - .02 - y(h)), .02, K['trim'], 'steel', r=.002, at=(x, (roof(x) - .02 + y(h)) / 2, z + .11)) for x in (a + .02, b - .02)]
+    # Cable trays over the ways, full of cables that sag a little between the rungs
+    rnd = np.random.default_rng(8)
+    for s in (-1, 1):
+        for x0, h, w, n in ((1.66, 2.27, .34, 11), (2.02, 2.10, .16, 5)):
+            for q in (-1, 1): m.box(.012, .06, zb - za, K['trim'], 'steel', r=.002, at=(s * x0 + q * w / 2, y(h), (za + zb) / 2))
+            for z in np.arange(za + .2, zb, .3): m.box(w, .008, .025, K['trim'], 'steel', r=.002, at=(s * x0, y(h) - .024, z))
+            for layer in range(2):
+                for k in range(n - layer * 3):
+                    r = rnd.uniform(.008, .0145); x = s * x0 + (k - (n - layer * 3 - 1) / 2) * w / n * .95; zz = np.arange(za, zb + .01, .6); px = x + np.cumsum(rnd.normal(0, .003, len(zz))) * .6; px = np.clip(px, x - .012, x + .012); py = y(h) - .012 + r + layer * .022 - .004 * (np.arange(len(zz)) % 2); m.pipe(np.stack([px, py, zz], -1), r, [0x3a3e41, 0x2c2f32, 0x4a5053, 0x5d6568, 0x7b8385, 0x6b2f27, 0x35506a][int(rnd.integers(7))], 'rubber', 6, step=1)
+            for z in np.arange(za + .8, zb, 1.5): m.box(w * .95, .03, .012, K['dark'], 'plastic', r=.003, at=(s * x0, y(h) + .015, z))
+    # Drops from the trays to the desks
+    for s in (-1, 1):
+        for k in range(14): z = za + 1.0 + k * .68; m.pipe([[s * 1.98, y(2.12), z], [s * 2.16, y(2.17), z + .05], [s * 2.36, y(2.10), z + .06], [s * 2.52, y(1.99), z + .08]], .010, K['cable'], 'rubber', 6, bend=.08)
+    for x, z, red in lights:
+        with m.push((x, y(2.075), z), ('z', np.sign(x) * .16 if x else 0)): light(m, 1.12, .28)
+    # The hatch to the sail, dogged shut, and its ladder folded up beside it
+    with m.push((0, y(2.555), -18.9), ('x', np.pi)): m.turned([[.56, 0], [.56, .07], [.50, .075], [.50, .035], [.2, .03], [0, .03]], K['white'], 'paint', 40); [m.box(.06, .03, .12, K['steel'], 'steel', at=(np.cos(a) * .5, .085, np.sin(a) * .5)) for a in np.arange(8) * np.pi / 4]; wheel_ = m.push((0, .1, 0)); wheel(m, .16, K['steel']); m.pop(); m.rod(.03, .1, K['steel'], n=12)
+    # Speakers, loose air manifolds with their quick couplings, sprinklers, junction boxes
+    for k, z in enumerate((-22.4, -19.5, -16.6, -13.9)):
+        for s in (-1, 1):
+            with m.push((s * 1.36, y(2.14), z + s * .35), ('x', np.pi / 2)): m.box(.17, .17, .07, K['graphite'], r=.01); m.box(.13, .13, .004, K['dark'], 'grille', at=(0, 0, .036)) if (k + (s > 0)) % 2 else [m.rod(.018, .035, K['brass'], n=10, at=(-.05 + j * .05, 0, .0)) for j in range(0)]
+    for z in (-21.35, -18.0, -14.4):
+        for s in (-1, 1):
+            with m.push((s * .36, y(2.17), z)): m.box(.07, .06, .30, K['red'], r=.008); [m.turned([[.014, -.05], [.017, -.03], [.012, -.028], [.012, .0]], K['brass'], 'steel', 10, at=(0, -.03, -.11 + j * .073)) for j in range(4)]; m.word('EMERGENCY AIR', .02, at=(0, 0, .151), ink=0xffffff)
+    for z in np.arange(-22.8, -13.3, 2.3): m.turned([[0, -.09], [.02, -.088], [.02, -.084], [.006, -.08], [.006, -.05], [.012, -.045], [.012, 0]], K['brass'], 'steel', 10, at=(.46, y(2.46), z))
+
+def walls(m, boat, frames):
+    z = Z0
+    # On the bulkhead: boxes, a clock, gauges, phone, extinguisher, breathing masks
+    for x, h, w, hh, d, c, n in ((-1.5, 1.72, .42, .5, .16, K['pale'], 'DISTRIBUTION 1'), (1.5, 1.72, .42, .5, .16, K['pale'], 'DISTRIBUTION 2'), (-1.5, 1.12, .42, .52, .2, K['cream'], 'BATTLE LANTERNS'), (1.5, 1.12, .42, .52, .2, K['cream'], 'BREATHING MASKS'), (-3.3, 1.45, .5, .6, .2, K['pale'], 'GYRO 1'), (3.3, 1.45, .5, .6, .2, K['pale'], 'DAMAGE LOCKER')):
+        with m.push((x, D + h, z + .112)): cabinet(m, w, hh, d, c, n)
+    with m.push((-.36, D + 2.36, z + .11)): m.turned([[0, 0]] and [[.1, 0], [.1, .04], [.09, .045], [.088, .03], [0, .03]], K['dark'], 'plastic', 24, at=(0, 0, 0)) if False else m.merge(_one(gauge, .1, turn=.45, name='24 H'))
+    with m.push((.72, D + 1.42, z + .003)): phone(m)
+    with m.push((.74, D + .1, z + .1)): extinguisher(m)
+    for x in (-1.9, 1.9): 
+        with m.push((x, D + 2.08, z + .16)): lantern(m)
+    # The light wall behind the room: cream panels with strips over the joints, the opening with a black rubber frame
+    z = Z1; w0 = boat['doors']['control-lobby']['wide'] / 2; m.cell = .1; hole = lambda p: np.hypot(p[0], p[1]) > SKIN - .05 or (abs(p[0]) < w0 and p[1] < D + 2.05); m.grid((5, D, z), (-10, 0, 0), (0, 3.0, 0), K['cream'], hole=hole, nu=100, nv=30); m.cell = .14
+    for x in (-3.1, -2.1, -1.1, 1.1, 2.1, 3.1): h = min(roof(x, 5.6) - D, 2.6); m.box(.045, h, .008, K['trim'], 'steel', r=.002, at=(x, D + h / 2, z - .004), skip='Z')
+    for s in (-1, 1): m.box(.06, 2.05, .13, K['graphite'], r=.01, at=(s * (w0 + .01), D + 1.025, z + .02))
+    m.box(2 * w0 + .08, .07, .13, K['graphite'], r=.01, at=(0, D + 2.07, z + .02)); m.box(9, .12, .012, K['graphite'], at=(0, D + .06, z - .006)) if False else [m.box(3.4, .12, .012, K['graphite'], at=(s * 2.3, D + .06, z - .006)) for s in (-1, 1)]
+    with m.push((0, 0, z), ('y', np.pi)): # seen from inside the room x runs the other way
+        with m.push((.0, D + 2.2, .004)): m.word('CONTROL ROOM', .05, ink=0x20262a)
+        with m.push((-1.05, D + 1.52, .05)): monitor(m, 'wall.0', .86, .54, .05, handles=False)
+        with m.push((1.12, D + 1.52, .05)): monitor(m, 'wall.1', .86, .54, .05, handles=False)
+        for x, h, w, hh, d, n in ((-1.05, .92, .62, .42, .2, 'CHARTS'), (1.12, .92, .62, .42, .2, 'PUBLICATIONS'), (-2.0, 1.55, .5, .75, .24, 'FIRST AID'), (2.05, 1.55, .5, .75, .24, 'EMERGENCY SUITS')):
+            with m.push((x, D + h, .008)): cabinet(m, w, hh, d, K['pale'], n)
+        with m.push((-.72, D + 1.08, .0)): phone(m)
+        with m.push((.74, D + .1, .1)): extinguisher(m)
+        for k, col in enumerate((K['blue'], 0x7a2420, K['green'], 0x3a3c3e, K['blue'], 0xb0a890)):
+            with m.push((-1.25 + k * .062, D + 1.135, .13)): binder(m, col)
+        with m.push((1.9, D + 2.08, .06)): lantern(m)
+        with m.push((-1.9, D + 2.08, .06)): lantern(m)
+        m.box(.3, .4, .003, K['paper'], 'plastic', r=.0005, at=(.68, D + 1.62, .002)); m.word('STATION BILL', .026, at=(.68, D + 1.77, .0037), ink=0x9a221a); [m.box(.24, .003, .0005, 0x5a5f62, 'plastic', r=0, at=(.68, D + 1.72 - k * .022, .0037)) for k in range(12)]
+    # Behind the desks: electronics against the lagging, their fronts in shadow, with a few lamps
+    for s in (-1, 1):
+        for p in boat['parts']:
+            if p['id'].startswith('racks.') and np.sign(p['box'][0]) == s and p['box'][2] < Z1:
+                x, y_, z_, w, h, l = p['box']; m.box(w, h, l, 0x24282b, at=(x, y_, z_)); 
+        for k, f in enumerate(np.arange(Z0 + .5, Z1 - .3, .74)): # boxes on the lagging above the desks
+            if k % 3 == 2: continue
+            yy = D + 1.62 + .12 * (k % 2); x = s * (hx(yy + .17) - .13)
+            with m.push((x, yy, f), ('y', -s * np.pi / 2)): cabinet(m, .42, .3, .12, [K['pale'], 0x9aa39c, 0x767e80][k % 3], None, door=k % 2 == 0)
+
+def build(boat):
+    m = Room(); boat['doors'] = {d['id']: d for d in boat['doors']}; at = {p['id']: p for p in boat['parts']}
+    frames = shell(m, boat); deck(m); bulkhead(m, Z0, 1, boat['doors']['cruise-command.upper'], 0xa2aaa0)
+    lights = [(s * .98, z, 1) for s in (-1, 1) for z in (-22.6, -20.6, -18.6, -16.6, -14.6)]; lights = [(x * 1.0, z, r) for x, z, r in lights]
+    overhead(m, frames, lights); walls(m, boat, frames); n = 0
+    names = {}
+    for id, p in at.items():
+        if id.startswith('desk.') and not id.endswith('.body') and p['box'][2] < Z1:
+            s = np.sign(p['box'][0]); front = abs(p['box'][0]) - p['box'][3] / 2; key = id[5:]; names[key] = p['name']
+            with m.push((s * front, D, p['box'][2]), ('y', -s * np.pi / 2)): desk(m, key, p['name'], n)
+            n += 1
+        if id.startswith('seat.') and not id.startswith('seat.helm') and p['box'][2] < Z1: 
+            with m.push((p['box'][0], D, p['box'][2]), ('y', -np.sign(p['box'][0]) * np.pi / 2)): m.merge(_one(seat))
+        if id.startswith('seat.helm'):
+            with m.push((p['box'][0], D, p['box'][2])): m.merge(_one(seat, head=True))
+    b = at['captain']['box']
+    with m.push((b[0], D, b[2])): m.merge(_one(seat, col=0x3a2420, head=True))
+    b = at['helm']['box']
+    with m.push((0, D, b[2] + b[5] / 2)): helm(m)
+    # two displays above the helm: what the periscope sees, and the boat
+    for s in (-1, 1):
+        with m.push((s * .47, D + 1.62, -22.62), ('y', -s * .12), ('x', .12)): monitor(m, f'pilot.{0 if s < 0 else 1}', .9, .56, .06)
+        m.pipe([[s * .47, D + 1.88, -22.68], [s * .47, D + 2.5, -22.68]], .02, K['trim'], 'steel', 10); m.box(.16, .12, .03, K['graphite'], at=(s * .47, D + 1.72, -22.70))
+    b = at['table']['box']
+    with m.push((0, D, b[2])): table(m); m.merge(_one(mug, 0x2b2d2e), (-.40, .915, .92)) ; m.merge(_one(clipboard), (.28, .916, .80), ('y', -.4))
+    for id, k, name in (('plot.port', 'port', 'SHIP INSTRUMENTS'), ('plot.star', 'star', 'BALLAST CONTROL')):
+        b = at[id]['box']; s = np.sign(b[0])
+        with m.push((s * (abs(b[0]) - b[3] / 2), D, b[2]), ('y', -s * np.pi / 2)): instruments(m, b[5], b[4], name, k)
+    return m
