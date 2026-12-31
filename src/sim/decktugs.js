@@ -144,3 +144,5 @@ export const tugReady = (tugs, id) => tugs.some((t) => t.busy === id && (t.ready
 // What players are told: 0 for one that waits in its place, or the number of another's place in which it waits; the aircraft that it holds; or where it is
 const homeNo = (t, i) => { const k = YARD.indexOf(t.home); return k < 0 || k === i ? 0 : k + 1; };
 export const tugsSeen = (tugs) => (tugs?.some((t) => !t.parked) ? tugs.map((t, i) => (t.parked ? homeNo(t, i) : t.on ? [t.busy] : [Math.round(t.x * 100) / 100, Math.round(t.z * 100) / 100, Math.round(t.h * 1000) / 1000, Math.round(t.bar * 100) / 100])) : undefined);
+// And where to draw it by that: [x, z, heading, how the bar stands]. While it holds an aircraft it is drawn by that one
+export const tugShown = (e, home) => (Array.isArray(e) && e.length > 1 ? e : [...(typeof e === 'number' && YARD[e - 1] || home).slice(0, 3), 0]);

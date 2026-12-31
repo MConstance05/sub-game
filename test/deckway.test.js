@@ -5,7 +5,7 @@ import { Game } from '../src/sim/game.js';
 import { FLEET } from '../src/sim/rules.js';
 import { carriers } from '../src/sim/carrier.js';
 import { ways } from '../src/sim/flightdeck.js';
-import { route, newTugs, tugsSeen } from '../src/sim/decktugs.js';
+import { tugShown, YARD, route, newTugs, tugsSeen } from '../src/sim/decktugs.js';
 import { liftAt } from '../src/sim/airwing.js';
 import { wheelway, along, tugAt, WHEELS, TUG } from '../src/sim/deckway.js';
 import { SPOTS, CATS, ELEVATORS, PARKED, ISLAND, DECK, HANGAR, STAND, RIDE, onDeck } from '../src/sim/carrierplan.js';
@@ -105,4 +105,9 @@ test('played: a tug that breaks down in the middle of the lane, and jets that ha
     pause = Math.max(pause, g.time - last);
   }
   assert.ok(pause < 300, `nothing took off or landed for ${Math.round(pause)} s`);
+});
+
+test('where a tug is drawn: in its place, in the place of another, on its way, or while it holds an aircraft', () => {
+  const home = YARD[0], to = (e) => tugShown(e, home); for (const e of [undefined, 0, [14], [1234]]) assert.deepEqual(to(e), [...home.slice(0, 3), 0]); // the number of an aircraft isn't the number of a place
+  assert.deepEqual(to(4), [...YARD[3].slice(0, 3), 0]); assert.deepEqual(to([1, 2, 3, 0.4]), [1, 2, 3, 0.4]);
 });
