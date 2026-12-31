@@ -9,7 +9,7 @@ export function drawWatch(hud, { stage, watch, W, H }) {
   const map = Math.min(270, H * 0.3) + 26, news = hud.r.feed.childElementCount; taken.push([W / 2 - 290, 0, W / 2 + 290, 128], [W / 2 - 170, H - 112, W / 2 + 170, H], [W - map, H - map, W, H]);
   if (news) taken.push([W - 330, 88, W, 94 + news * 33]); if (watch.keys) taken.push([0, H - 344, 302, H]);
   for (const q of watch.list) {
-    if (q.key === watch.key) continue; const far = Math.hypot(q.x - c.x, q.y - c.y, q.z - c.z); if (far > REACH[q.kind]) continue;
+    if (q.key === watch.key || (q.lost && q !== watch.aim)) continue; const far = Math.hypot(q.x - c.x, q.y - c.y, q.z - c.z); if (far > REACH[q.kind]) continue;
     stage.project(q.x, q.y + q.up, q.z, p); if (p.behind || p.x < 8 || p.x > W - 8 || p.y < 100 || p.y > H - 8) continue;
     shown.push({ q, far, x: Math.round(p.x) + 0.5, y: Math.round(p.y) + 0.5, rank: (q === watch.aim ? 1 : q.kind === 'sub' ? 2 : q.kind === 'ship' ? 3 : q.main ? 4 : 5) * 1e5 + far });
   }

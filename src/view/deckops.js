@@ -17,7 +17,7 @@ import { newCrew, crewStep, wearOf } from './deckcrew.js';
 import { cutWings, hingeTop, HINGE, UPRIGHT } from './wingfold.js';
 import { createPeople, outfit, peopleWarm } from './crewjobs.js';
 import { createLamps, tipsOf, tipLamps, HELI_TIPS } from './lamps.js';
-import { clamp, wrapAngle } from '../sim/constants.js';
+import { clamp, wrapAngle, WARSHIP } from '../sim/constants.js';
 
 const j = (k) => (Math.random() - 0.5) * k, rand = (a, b) => a + Math.random() * (b - a), ease = (t) => t * t * (3 - 2 * t), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), e1 = new THREE.Euler(0, 0, 0, 'YXZ'), m1 = new THREE.Matrix4(), Z = new THREE.Vector3(0, 0, 1);
 const HOOK = [0, -1.95, 6.7], NOSE = -5.4; // where the hook of a jet touches the deck, and its nose wheel
@@ -57,9 +57,10 @@ export function onShip(stage, o, q) {
   if (q.dk !== undefined) {
     const ship = stage.objects.get('q' + q.dk); if (!ship || !q.on) return; const a = q.on; ship.updateMatrixWorld(); o.position.set(a.x, a.y, a.z).applyMatrix4(ship.matrixWorld); o.quaternion.copy(ship.quaternion).multiply(q1.setFromEuler(e1.set(a.p ?? 0, -a.h, -(a.r ?? 0)))); shadeUnder(o, q, true); if (q.stays) o.visible = false; return;
   }
-  for (const s of stage.carriers ?? []) {
-    const d = Math.hypot(q.x - s.q.x, q.z - s.q.z); if (d > 520 || q.y > 150) continue; const near = ease(clamp((520 - d) / 300, 0, 1)) * ease(clamp((150 - q.y) / 90, 0, 1)); if (near <= 0) continue;
-    v1.set(q.x, q.y, q.z).applyMatrix4(s.back).applyMatrix4(s.o.matrixWorld); o.position.lerp(v1, near); o.userData.over = d < 190 ? s : null; return;
+  for (const s of [...(stage.carriers ?? []), ...(stage.pads ?? [])]) {
+    const [far, full, high, low] = s.pad ? [260, 160, 70, 40] : [520, 300, 150, 90], d = Math.hypot(q.x - s.q.x, q.z - s.q.z); if (d > far || q.y > high) continue; const near = ease(clamp((far - d) / full, 0, 1)) * ease(clamp((high - q.y) / low, 0, 1)); if (near <= 0) continue;
+    v1.set(q.x, q.y, q.z).applyMatrix4(s.back); const above = s.pad ? Math.abs(v1.x) < 14 && Math.abs(v1.z) < 82 : d < 190; if (s.pad) { const down = ease(clamp(1 - (v1.y - s.pad[1]) / 3, 0, 1)) * (Math.hypot(v1.x, v1.z - s.pad[0]) < 6 ? 1 : 0); if (down > 0) o.quaternion.slerp(q1.setFromEuler(e1.set(q.p ?? 0, wrapAngle(s.q.h - q.h), -(q.r ?? 0))).premultiply(s.o.quaternion), down); } // with its wheels on the pad it leans with the ship
+    v1.applyMatrix4(s.o.matrixWorld); o.position.lerp(v1, near); o.userData.over = above ? s : null; return;
   }
   o.userData.over = null;
 }
@@ -139,7 +140,8 @@ const world = (o, x, y, z, to = v2) => to.set(x, y, z).applyMatrix4(o.matrixWorl
 
 // Before any aircraft is drawn: which ships there are, and how to get from the place of one in the rules to the one where it is drawn
 export function deckStart(stage, state) {
-  stage.carriers = []; for (const q of state.tr ?? []) if (q.cvn) { const o = stage.objects.get('q' + q.i); if (!o) continue; o.updateMatrixWorld(); const back = new THREE.Matrix4().compose(new THREE.Vector3(q.x, q.y, q.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(q.p ?? 0, -q.h, -(q.r ?? 0), 'YXZ')), new THREE.Vector3(1, 1, 1)).invert(); stage.carriers.push({ q, o, back }); }
+  stage.carriers = []; stage.pads = []; // pads: the destroyers, which have a helicopter on their stern
+  for (const q of state.tr ?? []) if (q.cvn || q.w) { const o = stage.objects.get('q' + q.i); if (!o) continue; o.updateMatrixWorld(); const back = new THREE.Matrix4().compose(new THREE.Vector3(q.x, q.y, q.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(q.p ?? 0, -q.h, -(q.r ?? 0), 'YXZ')), new THREE.Vector3(1, 1, 1)).invert(); if (q.cvn) stage.carriers.push({ q, o, back }); else stage.pads.push({ q, o, back, pad: WARSHIP.hawk.pad }); }
 }
 export function drawDecks(stage, state, dt) {
   for (const { q, o } of stage.carriers) {
@@ -182,6 +184,7 @@ function catapults(stage, o, D, q, on, dt, far, [vx, vz]) {
 }
 // The jet of the engines hits the deflector and goes up. Where a jet has come down its tyres smoke, and the hook throws sparks
 function blast(stage, o, a, dt, [vx, vz], q) {
+  const up = a.ct ? o.userData.part?.[`jbd${a.ct}`] : null; a.shield = up?.visible && up.userData.a > 0.3 ? up : null; // its flames end there (jets.js)
   const fx = stage.effects, s = Math.sin(a.on.h), c = Math.cos(a.on.h), at = (x, y, z, to) => world(o, a.on.x + x * c - z * s, a.on.y + y, a.on.z + x * s + z * c, to), k = ((stage.landed ??= new Map()).get(a.i) ?? { v: a.v, was: a.v });
   if (a.ct && a.th > 0.6) { const p0 = at(0, 0, 15.5, v2).clone(), p1 = at(0, 1, 17, v3).clone().sub(p0); for (let n = dt * 70 * (a.th - 0.5) * (a.v < 4 ? 1 : 0); Math.random() < n; n--) fx.emit(Math.random() < 0.25 ? 'smoke' : 'mist', p0.x + j(5), p0.y + rand(-1, 1.6), p0.z + j(5), p1.x * 3 + vx + j(4), rand(8, 17), p1.z * 3 + vz + j(4), rand(0.8, 1.8), rand(0.7, 1.6), 2.4, 0.09); }
   if (a.hk && a.v > 6) { // it is on the strip: once, when it comes down, and then for as long as the hook drags

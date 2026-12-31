@@ -1,6 +1,6 @@
 // Watching a match: a camera that flies anywhere, over and under the water, or goes along with anything there is. For spectators, and for players who
 // are out for the rest of the round if the host allows it. It only looks. All that is ever asked of the host is to be shown what one player sees (eyes.js).
-import { WORLD, KNOT, ORBITAL, clamp, wrapAngle } from './sim/constants.js';
+import { WORLD, KNOT, ORBITAL, CARRIER, WARSHIP, TRAFFIC, clamp, wrapAngle } from './sim/constants.js';
 import { waveHeight } from './view/water.js';
 import { partName } from './carriernews.js';
 
@@ -13,13 +13,16 @@ export const WATCHKEYS = [
 ];
 const LEGEND = [['W A S D', 'Fly'], ['Space C', 'Up, down'], ['⇧', 'Faster'], ['← →', 'Follow subs, ships, aircraft'], ['V', 'Follow weapons'], ['Tab', 'Through a player’s eyes'], ['F', 'Follow what you look at'], ['M', 'Map'], ['L', 'Clear water or real light'], ['N', 'Names'], ['H', 'Hide all'], ['O', 'Hide this']];
 
-// Everything there is to see in a snapshot, as one list. `main`: the arrow keys stop at it. `arm`: V does. far: how near the camera goes to it at first
+// Half the size of a ship as the crosshair finds it: across, up from the sea to the top of its deckhouse, along
+const bulk = ({ length, beam, wide = beam }, high) => [wide / 2, high / 2, length / 2], BULK = { carrier: bulk(CARRIER, 45), warship: bulk(WARSHIP, 30), cargo: bulk(TRAFFIC.ship, 28) };
+// Everything there is to see in a snapshot, as one list. `main`: the arrow keys stop at it. `arm`: V does. far: how near the camera goes to it at first.
+// A ship that is going down is still there (`lost`), for whoever follows it or points at it, but the arrow keys pass it by
 export function things(s, players) {
   const list = [], hue = (id) => players.find((p) => p.id === id)?.color ?? NAVY, by = (id) => players.find((p) => p.id === id)?.name ?? (String(id).startsWith('carrier') ? 'Aircraft carrier' : id ? 'Destroyer' : '');
   const add = (kind, q, name, far, o) => list.push({ key: kind + (q.i ?? q.k), kind, name, far, x: q.x, y: q.y, z: q.z, h: q.h ?? 0, v: q.v, of: q.ow === undefined ? '' : by(q.ow), color: hue(q.ow), up: 0, i: Number(q.i) || 0, ...o });
   if (!s) return list;
   for (const p of players) { const c = s.c.find((q) => q.k === p.id && q.l === 2); if (c?.alive) add('sub', c, p.name, 160, { color: p.color, hull: c.hull, main: true, up: 14 }); }
-  for (const q of s.tr ?? []) if (q.k) { if (!q.lo && q.hl > 0) add('ship', q, q.cl ? 'Aircraft carrier' : q.w ? 'Destroyer' : 'Cargo ship', q.cl ? 430 : 260, { color: q.w ? NAVY : CALM, hull: q.hl, main: true, up: q.cl ? 70 : 42, q }); } else add('whale', q, q.c ? 'Whales' : 'Whale', 60, { color: CALM });
+  for (const q of s.tr ?? []) if (q.k) { if (q.lo || q.hl > 0) add('ship', q, q.cl ? 'Aircraft carrier' : q.w ? 'Destroyer' : 'Cargo ship', q.cl ? 430 : 260, { color: q.w ? NAVY : CALM, hull: q.lo ? 0 : q.hl, main: !q.lo, lost: !!q.lo, up: q.cl ? 70 : 42, size: BULK[q.cl ? 'carrier' : q.w ? 'warship' : 'cargo'], q }); } else add('whale', q, q.c ? 'Whales' : 'Whale', 60, { color: CALM });
   for (const q of s.ac ?? []) if (q.dk === undefined) add('air', q, q.ak === 2 ? 'Jet' : q.ak ? 'Helicopter' : 'Radar plane', q.ak === 0 ? 110 : 46, { main: !q.fa, up: q.ak ? 6 : 12, q });
   if (s.ob && !s.ob.w) add('orbit', { i: 0, x: s.ob.x, y: ORBITAL.high, z: s.ob.z, h: s.ob.h }, 'Orbital ship', 620, { main: true, up: 40 });
   const arm = (kind, l, name, far, o) => { for (const q of l ?? []) if (!q.done) add(kind, q, typeof name === 'function' ? name(q) : name, typeof far === 'function' ? far(q) : far, { arm: true, ...o, q }); };
@@ -31,6 +34,15 @@ export function things(s, players) {
   return list;
 }
 
+// How far along the line of sight (from `eye`, in the direction yaw and pitch) a ship begins, `room` radians round it included, or null if it is beside it.
+// A ship is 150 to 330 m long, so nearness to its middle says nothing about whether somebody looks at it
+export function hitsShip(q, eye, yaw, pitch, room = 0) {
+  const dx = eye.x - q.x, dy = eye.y - q.y, dz = eye.z - q.z, s = Math.sin(q.h), c = Math.cos(q.h), cp = Math.cos(pitch), wx = Math.sin(yaw) * cp, wz = -Math.cos(yaw) * cp, [w, h, l] = q.size, more = Math.min(room * Math.hypot(dx, dy, dz), 60);
+  let near = 0, far = Infinity; for (const [o, d, k] of [[dx * c + dz * s, wx * c + wz * s, w + more], [dy - h, Math.sin(pitch), h + more], [dz * c - dx * s, wz * c - wx * s, l + more]]) {
+    if (Math.abs(d) < 1e-9) { if (Math.abs(o) > k) return null; continue; } const a = (-k - o) / d, b = (k - o) / d; near = Math.max(near, Math.min(a, b)); far = Math.min(far, Math.max(a, b));
+  }
+  return near <= far ? near : null;
+}
 // What a spectator reads about an event, or null. who: the name of somebody, in their colour
 const HITS = { torpedo: 'a torpedo', missile: 'a missile', icbm: 'an SLBM', deep: 'a deep SLBM', nuketorp: 'a nuclear torpedo', hellfire: 'a Hellfire', rocket: 'a canister', podgun: 'a close-in gun', gun: 'a naval gun', tide: 'a tidal wave', orbital: 'the orbital ship', mine: 'a mine', jetmissile: 'an anti-ship missile', bomb: 'a bomb', sdb: 'a small bomb', cannon: 'a jet’s gun', jetnuke: 'a nuclear bomb', doorgun: 'a helicopter’s door gun', shock: 'the shockwave of a nuclear blast' };
 const CRAFT = { jet: 'jet', heli: 'helicopter', plane: 'radar plane' }, ship = (e) => (e.cl ? 'the aircraft carrier' : e.w ? 'a destroyer' : 'a cargo ship');
@@ -127,14 +139,17 @@ export function createWatch({ stage, hud, sound, play, settings, save, getRound,
     }
     aim = key ? null : inSight();
   }
-  // What the middle of the screen is on
+  // What the middle of the screen is on: the thing itself, or the mark over it. Something small beside a ship or in front of it comes first if it is really meant
   function inSight() {
-    const p = {}, W = innerWidth / 2, H = innerHeight / 2; let best = null, low = 46;
-    for (const q of list) { stage.project(q.x, q.y + (q.kind === 'ship' ? 12 : 0), q.z, p); if (!p.on) continue; const d = Math.hypot(p.x - W, p.y - H) + (q.main ? 0 : 8); if (d < low) { low = d; best = q; } }
-    return best;
+    const p = {}, W = innerWidth / 2, H = innerHeight / 2, room = (12 / H) * Math.tan((stage.camera.fov * Math.PI) / 360); let best = null, low = 46, ship = null, first = Infinity;
+    for (const q of list) {
+      let d = Infinity; for (const up of [q.kind === 'ship' ? 12 : 0, q.lost ? 0 : q.up - 8]) { stage.project(q.x, q.y + up, q.z, p); if (p.on) d = Math.min(d, Math.hypot(p.x - W, p.y - H)); } d += q.main ? 0 : 8; if (d < low) { low = d; best = q; }
+      if (q.size) { const t = hitsShip(q, stage.camera.position, v.yaw, v.pitch, room); if (t !== null && t < first) { first = t; ship = q; } }
+    }
+    return ship && (low > 24 || best.kind === 'ship') ? ship : best;
   }
   function step(by) {
-    const l = list.filter((q) => q.main); if (!l.length) return; const k = l.findIndex((q) => q.key === (key ?? last?.key)); sound.click(); follow(l[k < 0 ? 0 : key ? (k + by + l.length) % l.length : k]);
+    const l = list.filter((q) => q.main || q.key === key), n = l.length; if (!l.some((q) => q.main)) return; const k = l.findIndex((q) => q.key === (key ?? last?.key)); let i = k < 0 ? 0 : key ? (k + by + n) % n : k; if (!l[i].main) i = (i + by + n) % n; sound.click(); follow(l[i]);
   }
   function weapon() {
     const l = list.filter((q) => q.arm).sort((a, b) => b.i - a.i), k = l.findIndex((q) => q.key === key);
@@ -152,7 +167,7 @@ export function createWatch({ stage, hud, sound, play, settings, save, getRound,
   function pick() { if (key) let_go(); else if (aim) { sound.click(); follow(aim); } }
   function clickMap(e) {
     if (e.button !== 0) return; const { x, z } = hud.mapAt; let best = null, near = hud.metres(18);
-    for (const q of list) { const d = Math.hypot(q.x - x, q.z - z) + (q.main ? 0 : hud.metres(5)); if (d < near) { near = d; best = q; } }
+    for (const q of list) { if (q.lost) continue; const d = Math.hypot(q.x - x, q.z - z) + (q.main ? 0 : hud.metres(5)); if (d < near) { near = d; best = q; } }
     sound.click(); if (best) follow(best); else { let_go(true); last = null; const wet = pos.y < 0, y = wet ? clamp(pos.y, stage.terrain.heightAt(x, z) + 25, -12) : Math.max(60, pos.y, stage.terrain.heightAt(x, z) + 40); Object.assign(pos, { x, y, z }); Object.assign(vel, { x: 0, y: 0, z: 0 }); v.pitch = clamp(v.pitch, -0.5, 0.1); flown = true; }
     hud.toggleMap();
   }
@@ -163,8 +178,8 @@ export function createWatch({ stage, hud, sound, play, settings, save, getRound,
 
   // The words at the bottom: what you follow, and how it is doing
   function words(t) {
-    const q = key && find(key), depth = q && (q.y < -3 ? `${Math.round(-q.y)} m deep` : q.y > 20 || q.kind === 'air' ? `${q.y > 95 ? Math.round(q.y / 10) * 10 : Math.round(q.y)} m up` : 'on the surface');
-    const html = q ? `<b style="color:${q.color}">${esc(q.name)}</b><span>${[q.of && !q.main ? esc(q.of) : q.kind === 'air' ? esc(q.of) : '', q.v === undefined ? '' : `${Math.round(Math.abs(q.v) / KNOT)} knots`, q.kind === 'orbit' ? '' : depth, q.hull === undefined ? '' : `hull ${Math.round(q.hull)}%`].filter(Boolean).join(' · ')}</span>` : t - told < 1600 ? `<span>${Math.round(pace)} metres a second</span>` : aim && marks ? `<span><kbd>F</kbd> Follow ${esc(aim.name)}</span>` : '';
+    const q = key && find(key), depth = q && (q.y < -3 - (q.lost ? 20 : 0) ? `${Math.round(-q.y)} m deep` : q.y > 20 || q.kind === 'air' ? `${q.y > 95 ? Math.round(q.y / 10) * 10 : Math.round(q.y)} m up` : 'on the surface');
+    const html = q ? `<b style="color:${q.color}">${esc(q.name)}</b><span>${[q.of && !q.main ? esc(q.of) : q.kind === 'air' ? esc(q.of) : '', q.v === undefined ? '' : `${Math.round(Math.abs(q.v) / KNOT)} knots`, q.kind === 'orbit' ? '' : depth, q.hull === undefined ? '' : q.lost ? 'sinking' : `hull ${Math.round(q.hull)}%`].filter(Boolean).join(' · ')}</span>` : t - told < 1600 ? `<span>${Math.round(pace)} metres a second</span>` : aim && marks ? `<span><kbd>F</kbd> Follow ${esc(aim.name)}</span>` : '';
     if (line.dataset.html !== html) { line.dataset.html = html; line.innerHTML = html; }
     const shown = !!legend; if (keys.hidden === shown) keys.hidden = !shown;
   }

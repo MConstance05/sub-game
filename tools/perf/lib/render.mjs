@@ -33,6 +33,9 @@ export function digestLive(id, runs) {
   const S = runs.map((r) => frameStats(r.frames.ms)), gpu = runs.map((r) => r.frames.gpu.filter((v) => v !== null && v !== undefined));
   put('frame.mean', 'ms', 'measured', (r) => S[runs.indexOf(r)].mean); for (const k of ['median', 'p95', 'p99', 'p999', 'worst', 'pacing', 'deviation']) put(`frame.${k}`, 'ms', 'measured', (r) => S[runs.indexOf(r)][k]);
   for (const k of ['fps', 'medianFps', 'low1', 'low01']) put(`fps.${{ fps: 'mean', medianFps: 'median' }[k] ?? k}`, 'fps', 'measured', (r) => S[runs.indexOf(r)][k]);
+  put('frames.below60', 'frames', 'measured', (r) => S[runs.indexOf(r)].over[16.67]); put('frames.below30', 'frames', 'measured', (r) => S[runs.indexOf(r)].over[33.33]); put('frame.below60.longest', 'ms', 'measured', (r) => S[runs.indexOf(r)].longestBelow60);
+  const grown = (r) => r.frames.heap.reduce((a, v, i, q) => a + (i ? Math.max(0, v - q[i - 1]) : 0), 0) / MB, cleared = (r) => r.frames.heap.filter((v, i, q) => i && q[i - 1] - v > MB).length; // what the scripts ask for in memory, and how often it is cleared away
+  put('garbage', 'MB/s', 'measured', (r) => grown(r) / S[runs.indexOf(r)].seconds); put('garbage.clearings', 'a minute', 'measured', (r) => (cleared(r) * 60) / S[runs.indexOf(r)].seconds);
   put('stutters', 'a minute', 'measured', (r) => S[runs.indexOf(r)].stuttersPerMinute); put('cpu.mean', 'ms', 'measured', (r) => mean(r.frames.work)); put('cpu.p99', 'ms', 'measured', (r) => quantile(r.frames.work, 0.99));
   put('gpu.mean', 'ms', 'measured', (r) => (gpu[runs.indexOf(r)].length ? mean(gpu[runs.indexOf(r)]) : null)); put('gpu.p99', 'ms', 'measured', (r) => (gpu[runs.indexOf(r)].length ? quantile(gpu[runs.indexOf(r)], 0.99) : null));
   put('live.draws.mean', 'calls', 'counted', (r) => mean(r.frames.calls)); put('live.draws.most', 'calls', 'counted', (r) => Math.max(...r.frames.calls)); put('live.triangles.mean', 'triangles', 'counted', (r) => mean(r.frames.tris)); put('live.upload', 'MB/s', 'counted', (r) => r.uploadBytes / MB / S[runs.indexOf(r)].seconds);
@@ -50,7 +53,7 @@ function series(f, n = 240) { const step = Math.max(1, Math.ceil(f.ms.length / n
 
 export function digestCount(id, r) {
   const M = {}, put = (k, unit, v, how = 'counted') => { M[`${id}/${k}`] = metric(v, unit, how); }, of = (k) => r.counts.map((c) => c[k]);
-  put('draws.mean', 'calls', mean(of('calls'))); put('draws.most', 'calls', Math.max(...of('calls'))); put('triangles.mean', 'triangles', mean(of('tris'))); put('meshes', 'meshes', mean(of('meshes'))); put('materials', 'materials', mean(of('materials'))); put('lights', 'lights', Math.max(...of('lights'))); put('programs.new', 'programs', r.after.programs - r.before.programs); put('memory.card', 'MB', r.after.card.peak / MB, 'estimated'); put('memory.now', 'MB', r.after.card.total / MB, 'estimated');
+  if (r.counts[0]?.lookups !== undefined) put('lookups', 'a frame', mean(of('lookups'))); put('draws.mean', 'calls', mean(of('calls'))); put('draws.most', 'calls', Math.max(...of('calls'))); put('triangles.mean', 'triangles', mean(of('tris'))); put('meshes', 'meshes', mean(of('meshes'))); put('materials', 'materials', mean(of('materials'))); put('lights', 'lights', Math.max(...of('lights'))); put('programs.new', 'programs', r.after.programs - r.before.programs); put('memory.card', 'MB', r.after.card.peak / MB, 'estimated'); put('memory.now', 'MB', r.after.card.total / MB, 'estimated');
   return { metrics: M, detail: { ...(r.who && { who: { ...r.who, after: r.after.card.total } }), census: r.counts.at(-1), counts: r.counts.map(({ t, calls, tris, points, binds, meshes }) => ({ t, calls, tris, points, binds, meshes })) } };
 }
 

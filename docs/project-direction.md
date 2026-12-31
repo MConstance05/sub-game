@@ -39,6 +39,7 @@ Three kinds of statements are kept apart here:
     - network traffic and the cost of the rules
     - long sessions, and the most demanding fights
 13. No permanent limits are set without representative measurements. Weaker computers haven't been measured yet.
+    - **Standing goal (30 December 2026):** the most demanding fights the game supports keep at least 60 frames a second on the owner's main computer, at its native 3440 x 1440 and High, with clear headroom for what comes later. It doesn't count as reached because the average and the slowest 1% are above 60: single frames over 16.7 ms that keep coming back are open faults until they are solved. It is not to be reached by lowering High, the resolution, or how much happens in a fight.
 
 ### Crew people
 

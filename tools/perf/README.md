@@ -37,6 +37,8 @@ Each check prints what needs attention and writes `.perf/report.html` (a page fo
 | Two results, branches or computers side by side | `report a.json b.json`, `compare <branch>` | | |
 | What does each frame cost while I play? | `live` (F9; "Record" saves every frame) | yes | |
 
+**On another Windows computer, without installing anything:** `node tools/perf/portable.mjs` makes the folder `.perf/speed-test` with the finished game, the checks and Node. Copy it there, double-click `start.cmd`, wait about 45 minutes, and bring back its folder `results`. What it runs: `plans/other-computer.json`. `READ ME.txt` in it says the same for whoever does it.
+
 Options: `--size 2560x1440`, `--quality medium`, `--repeat 5`, `--stress`, `--open`. For a model or a rule of the game, `DEBUG=1` shows where a tool failed.
 
 **Times need a real graphics card and a computer that does nothing else.** The tool looks first and says if it is busy. Without a card (as on GitHub, and in cloud sessions) the picture is worked out by the processor; then only counts are compared, and frame rates are left out.

@@ -2,9 +2,11 @@
 // It does not see a part whose faces and shading both look inwards; mode=faces in the model viewer does
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import fs from 'node:fs';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { threeColours } from '../src/view/colours.js';
 
 const DIR = new URL('../src/assets/', import.meta.url), files = fs.readdirSync(DIR, { recursive: true }).map((f) => String(f).replaceAll('\\', '/')).filter((f) => f.endsWith('.glb'));
 // Only shapes are looked at. Without the pictures in it the file opens in Node without complaints
@@ -28,4 +30,16 @@ test('no model file has parts that are inside out, broken numbers or loose skin 
 });
 test('it notices a part that is inside out', () => {
   const list = (a) => ({ count: a.length / 3, getX: (i) => a[i * 3], getY: (i) => a[i * 3 + 1], getZ: (i) => a[i * 3 + 2] }), position = list([0, 0, 0, 1, 0, 0, 0, 1, 0]); assert.equal(turned({ attributes: { position, normal: list([0, 0, 1, 0, 0, 1, 0, 0, 1]) } }), 0); assert.equal(turned({ attributes: { position, normal: list([0, 0, -1, 0, 0, -1, 0, 0, -1]) } }), 1);
+});
+
+// One paint on parts whose colours are held in three numbers and in four makes three.js look up its program again at each change, dozens of times in every frame
+const alike = fs.readFileSync(new URL('../src/view/airmodels.js', import.meta.url), 'utf8'); // its loader makes them alike
+export const colourKinds = (json) => new Set(json.meshes.flatMap((m) => m.primitives).map((p) => p.attributes.COLOR_0).filter((i) => i !== undefined).map((i) => json.accessors[i].type));
+test('no model file mixes colours of three and four numbers, unless its loader makes them alike', () => {
+  for (const file of files) { const b = fs.readFileSync(new URL(file, DIR)), kinds = colourKinds(JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)))); assert.ok(kinds.size < 2 || alike.includes(`/${file}?url`), `${file}: vertex colours as ${[...kinds].join(' and ')}. Export them alike, or load the file with threeColours() of colours.js`); }
+});
+test('colours of four numbers become three, the same ones', () => {
+  const geo = threeColours(new THREE.BufferGeometry().setAttribute('color', new THREE.BufferAttribute(new Uint8Array([255, 0, 51, 255, 0, 255, 102, 9]), 4, true))), c = geo.attributes.color;
+  assert.equal(c.itemSize, 3); assert.deepEqual([...c.array].map((v) => +v.toFixed(3)), [1, 0, 0.2, 0, 1, 0.4]); assert.equal(threeColours(geo).attributes.color, c);
+  assert.equal(colourKinds({ accessors: [{ type: 'VEC3' }, { type: 'VEC4' }], meshes: [{ primitives: [{ attributes: { COLOR_0: 0 } }, { attributes: { COLOR_0: 1 } }, { attributes: {} }] }] }).size, 2);
 });
