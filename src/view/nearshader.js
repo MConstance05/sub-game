@@ -1,16 +1,23 @@
 // The shader side of nearlight.js. A file of its own, because the sea and the ships both need it before anything else is there
 import { Vector2, Vector4, Matrix4, Data3DTexture } from 'three';
 
-export const NEAR_MOST = 14;
-const fours = () => Array.from({ length: NEAR_MOST }, () => new Vector4());
-export const nearUniforms = () => ({ uNear: { value: 0 }, uNearAt: { value: fours() }, uNearCol: { value: fours() } }); // place and reach; colour, and 1 when it lights more than the sea
+export const SHIELD = { long: 4.38, half: 5.5, face: 0.09 }; // a blast deflector, the plate the flames meet: from the hinge up, to each side, and how far its face is from the hinge
+
+export const NEAR_MOST = 14, WALLS = 4;
+const fours = (n = NEAR_MOST) => Array.from({ length: n }, () => new Vector4());
+export const nearUniforms = () => ({ uNear: { value: 0 }, uNearAt: { value: fours() }, uNearCol: { value: fours() }, uWallN: { value: fours(WALLS) }, uWallU: { value: fours(WALLS) } }); // place and reach; colour, and 0 when it lights the sea alone, 1 for everything, 2 and up when wall 0 and up stands in its way. A wall: the way it faces and how far the light is in front of it; the way up it and how high above its foot the light is
 export const NEAR_GLSL = /* glsl */ `
-  uniform int uNear; uniform vec4 uNearAt[${NEAR_MOST}], uNearCol[${NEAR_MOST}];
+  uniform int uNear; uniform vec4 uNearAt[${NEAR_MOST}], uNearCol[${NEAR_MOST}], uWallN[${WALLS}], uWallU[${WALLS}];
+  float pastWall(int k, vec3 o) { // how much of a light gets to a place, when a raised blast deflector (blastshield.js) is between them. o: from the place to the light
+    vec4 n = uWallN[k], u = uWallU[k]; float away = dot(o, n.xyz); if (away <= n.w) return 1.0;
+    vec3 q = -o * (n.w / away); float side = abs(dot(q, cross(n.xyz, u.xyz))), up = dot(q, u.xyz) + u.w, edge = 0.05 + 0.25 * (1.0 - n.w / away); // the further behind it, the softer its edge
+    return max(smoothstep(${SHIELD.half.toFixed(2)} - edge, ${SHIELD.half.toFixed(2)} + edge, side), smoothstep(${SHIELD.long.toFixed(2)} - edge, ${SHIELD.long.toFixed(2)} + edge, up));
+  }
   vec3 nearLight(vec3 w, vec3 n) { // on a surface at w that looks towards n
     vec3 sum = vec3(0.0);
     for (int i = 0; i < ${NEAR_MOST}; i++) {
       if (i >= uNear) break; vec4 a = uNearAt[i]; vec3 o = a.xyz - w; float d2 = dot(o, o), r2 = a.w * a.w; if (d2 > r2 || uNearCol[i].w < 0.5) continue;
-      float k = 1.0 - d2 / r2, face = dot(n, o) / sqrt(d2 + 0.01); sum += uNearCol[i].rgb * k * k / (1.0 + 9.0 * d2 / r2) * max(face * 0.8 + 0.2, 0.0);
+      float k = 1.0 - d2 / r2, face = dot(n, o) / sqrt(d2 + 0.01); if (uNearCol[i].w > 1.5) k *= sqrt(pastWall(int(uNearCol[i].w) - 2, o)); sum += uNearCol[i].rgb * k * k / (1.0 + 9.0 * d2 / r2) * max(face * 0.8 + 0.2, 0.0);
     }
     return sum;
   }
