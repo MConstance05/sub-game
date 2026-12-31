@@ -58,7 +58,12 @@ const COMMON = /* glsl */ `
 // The pattern is drawn from the place on the hull. 0 fittings, 1 hull tiles with red below the waterline, 2 sail tiles, 3 fin
 // tiles, 4 deck coating, 5 nuclear missile, 6 the inside of a weapon tube, where the fourth number is the light of its lamps.
 // Otherwise RIDES as the fourth number is for what stands on the deck: it goes down with the deck as one piece (sunkAt) and is not bent or torn itself
+// How much the tiles of the coat stand out from one another, 1 as on today's boat. Another one may ask for a smoother skin before anything is built
+let tiled = '1.0'; export const takeCoat = (much) => { tiled = much.toFixed(2); };
 export const PAINT = /* glsl */ `
+#ifndef TILED
+#define TILED 1.0
+#endif
   varying vec4 vPaint; float plate = 0.0, lip = 0.0; // how high this spot of the coat stands, in metres, and how much smoother or rougher it is
   float tile3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
   float soft3(vec3 x) {
@@ -78,9 +83,9 @@ export const PAINT = /* glsl */ `
     else if(tiles){
       vec2 id=floor(q),f=abs(fract(q)-.5);
       float ln=max(smoothstep(.5-.022-aw.x,.5-.012,f.x)*min(1.,.05/max(aw.x,.05)),smoothstep(.5-.03-aw.y,.5-.016,f.y)*min(1.,.07/max(aw.y,.07)));grain=tile3(vec3(id,3.));
-      c*=mix(.84,1.2,grain);c=mix(c,vec3(.075,.078,.076),smoothstep(.46,.72,g1)*.42);c=mix(c,o*1.6,.45*smoothstep(.4,.7,g2));c=mix(c,o*.32,ln*.6);
-      vec2 way=fract(q)-.5;float near_=1.-smoothstep(.12,.5,max(aw.x,aw.y));plate=(-.007*ln+.004*(grain-.5)+.0045*dot(way,vec2(fract(grain*7.3),fract(grain*3.1))-.5)+.003*(g1-.5))*near_; // each tile lies a little askew, with a groove round it
-      float film_=smoothstep(.40,.66,g2*.6+g1*.4);lip=(fract(grain*5.7)-.5)*.16+film_*.10-.05*ln;c=mix(c,c*.72+vec3(.012,.016,.011),film_*.35); // a thin film of growth, duller than the rubber
+      c*=mix(1.,mix(.84,1.2,grain),TILED);c=mix(c,vec3(.075,.078,.076),smoothstep(.46,.72,g1)*.42);c=mix(c,o*1.6,.45*smoothstep(.4,.7,g2));c=mix(c,o*.32,ln*.6*mix(.35,1.,TILED));
+      vec2 way=fract(q)-.5;float near_=1.-smoothstep(.12,.5,max(aw.x,aw.y));plate=(-.007*ln+.004*(grain-.5)+.0045*dot(way,vec2(fract(grain*7.3),fract(grain*3.1))-.5)+.003*(g1-.5))*near_*TILED; // each tile lies a little askew, with a groove round it
+      float film_=smoothstep(.40,.66,g2*.6+g1*.4);lip=(fract(grain*5.7)-.5)*.16*TILED+film_*.10-.05*ln;c=mix(c,c*.72+vec3(.012,.016,.011),film_*.35); // a thin film of growth, duller than the rubber
       if(kind<1.5&&p.z<-1.7)c=mix(c,mix(vec3(.105,.027,.021),vec3(.055,.024,.020),smoothstep(.35,.7,grit(p*.6))),1.-smoothstep(-1.76,-1.70,p.z));}
     else if(kind<4.5){grain=soft3(p*30.);c*=.8+.45*grain;c=mix(c,vec3(.05,.052,.052),.6*smoothstep(.42,.7,g1));}
     else{grain=g1;c=mix(c,c*.45+vec3(.03,.027,.022),smoothstep(.44,.74,g2)*.5);c*=1.-.25*smoothstep(.45,.7,grain);}
@@ -189,7 +194,7 @@ export function hullMaterial(options, share, parts = false) {
     } else s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vPaint.x / 255.0 + (grain - 0.5) * 0.16 + scorch * 0.3 + lip * uUnder, 0.05, 1.0); roughnessFactor = mix(roughnessFactor, 0.17 + 0.18 * wetGrain, damp * 0.88); roughnessFactor = mix(roughnessFactor, 0.5, film * (1.0 - rill)); roughnessFactor = mix(roughnessFactor, 0.10, rill * 0.8);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPaint.y / 255.0 * (1.0 - scorch) * (1.0 - film);');
     if (!old) s.fragmentShader = s.fragmentShader.replace('void main() {', SKY.replace('uGlow, uHalo, uSunAt, uMoonAt', 'uHalo, uMoonAt') + '\nvoid main() {').replace('if (uUnder < 0.5 && vSeaPos.y < 0.0)', LAPPED + '\nif (uUnder < 0.5 && vSeaPos.y < 0.0)');
-    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (uUnder > 0.5) reflectedLight.indirectDiffuse *= 1.0 + 0.45 * uLight * uLight; // near the surface light comes from all sides').replace('#include <common>', `#include <common>\nuniform float uLight; varying vec3 vPushed;\n${COMMON}\nuniform sampler2D uNoise; uniform vec3 uSun; uniform float uTime, uSail;\n${old ? '' : PAINT + WET_GLSL + LAP_GLSL + TRICKLES + 'float lapOn = 0.0, lapHigh = 9.0, lapMark = 0.0; vec2 lapStir = vec2(0.0);'}\n float inside = 0.0, torn = 0.0, scorch = 0.0, scraped = 0.0, dentOn = 0.0; vec2 dentSlope = vec2(0.0);`)
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (uUnder > 0.5) reflectedLight.indirectDiffuse *= 1.0 + 0.45 * uLight * uLight; // near the surface light comes from all sides').replace('#include <common>', `#include <common>\nuniform float uLight; varying vec3 vPushed;\n${COMMON}\nuniform sampler2D uNoise; uniform vec3 uSun; uniform float uTime, uSail;\n${old ? '' : `\n#define TILED ${tiled}\n` + PAINT + WET_GLSL + LAP_GLSL + TRICKLES + 'float lapOn = 0.0, lapHigh = 9.0, lapMark = 0.0; vec2 lapStir = vec2(0.0);'}\n float inside = 0.0, torn = 0.0, scorch = 0.0, scraped = 0.0, dentOn = 0.0; vec2 dentSlope = vec2(0.0);`)
       .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
         ${old ? '' : `${SAIL}\n        diffuseColor.rgb *= vColor.rgb; float grain = paintHull(diffuseColor.rgb, vHull, floor(vPaint.z + 0.5));`}
         pushed = vPushed; float damp = 0.0, film = 0.0, rill = 0.0, wetGrain = 0.5;${old ? '' : ' seaTop = uSeaAt;' + WETTED}

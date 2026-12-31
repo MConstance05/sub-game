@@ -20,14 +20,14 @@ const FINGERS = ['index', 'middle', 'ring', 'pinky'];
 // What the hands do. Wrists in metres from the middle of the seat on the deck, x to the right, z back; tip: fingers down, turn: fingers inwards, roll: thumb up, all in degrees; curl of the fingers 0 to 1
 const at = (x, y, z, o = {}) => ({ x, y, z, tip: 8, turn: 6, roll: 0, curl: 0.22, ...o }), REST = { l: at(-0.15, 0.70, -0.20, { tip: 14, curl: 0.16 }), r: at(0.15, 0.70, -0.20, { tip: 14, curl: 0.16 }) }, ARM = { l: at(-0.268, 0.715, -0.10, { turn: 2, curl: 0.3 }), r: at(0.268, 0.715, -0.10, { turn: 2, curl: 0.3 }) };
 export const DO = {
-  type: ({ k = 0 }) => ({ l: at(-0.135 + k, 0.838, -0.435, { taps: 1 }), r: at(0.055 + k, 0.838, -0.435, { taps: 1 }), lean: 4, look: [0, 0.10], for: [4, 11] }),
-  ball: ({ k = 0 }) => ({ l: at(-0.15 + k, 0.834, -0.42), r: at(0.17 + k, 0.840, -0.425, { turn: 2, rolls: 1 }), lean: 6, look: [0, 0.02], for: [5, 14] }),
-  watch: () => ({ l: ARM.l, r: ARM.r, lean: -5, look: [0, -0.05], for: [5, 12] }), hands: () => ({ ...REST, lean: -3, look: [0, -0.04], for: [4, 10] }),
-  half: ({ k = 0 }) => ({ l: ARM.l, r: at(0.17 + k, 0.840, -0.425, { turn: 2, rolls: 1 }), lean: -1, look: [0, -0.05], for: [5, 12] }),
+  type: ({ k = 0 }) => ({ l: at(-0.135 + k, 0.838, -0.435, { taps: 1, curl: 0.40, tip: 4 }), r: at(0.055 + k, 0.838, -0.435, { taps: 1, curl: 0.42, tip: 4 }), lean: 4, look: [0, 0.10], for: [4, 11] }),
+  ball: ({ k = 0 }) => ({ l: at(-0.15 + k, 0.828, -0.42, { curl: 0.42, turn: 12 }), r: at(0.17 + k, 0.840, -0.425, { turn: 2, rolls: 1, curl: 0.36 }), lean: 6, look: [0, 0.02], for: [5, 14] }),
+  watch: () => ({ l: ARM.l, r: ARM.r, lean: -4, look: [0, 0.03], for: [3, 7] }), hands: () => ({ ...REST, lean: -2, look: [0, 0.04], for: [3, 6] }),
+  half: ({ k = 0 }) => ({ l: ARM.l, r: at(0.17 + k, 0.840, -0.425, { turn: 2, rolls: 1 }), lean: 1, look: [0, 0.03], for: [5, 12] }),
   listen: ({ k = 0 }) => ({ l: at(-0.165, 1.165, -0.125, { tip: -66, turn: -22, roll: 78, curl: 0.24, ear: 1 }), r: at(0.17 + k, 0.840, -0.425, { turn: 2 }), lean: 3, look: [0.05, 0.02], for: [4, 9] }),
   touch: () => ({ l: at(-0.15, 0.834, -0.42), r: at(0.20, 0.985, -0.60, { tip: -22, turn: 4, curl: 0.34, points: 1 }), lean: 9, look: [0.08, 0.10], for: [2, 4] }),
 };
-const HELM = { p: () => ({ l: at(-0.17, 0.70, -0.20, { tip: 14 }), r: at(0.262, 0.905, -0.365, { tip: 12, turn: 4, roll: 72, curl: 0.72, steers: 1 }), lean: -2, look: [0, 0.05], for: [9, 20] }), s: () => ({ l: at(-0.262, 0.905, -0.365, { tip: 12, turn: 4, roll: 72, curl: 0.72, steers: 1 }), r: REST.r, lean: -2, look: [0, 0.05], for: [9, 20] }) };
+const HELM = { p: () => ({ l: at(-0.17, 0.70, -0.20, { tip: 14 }), r: at(0.338, 0.905, -0.345, { tip: 10, turn: 9, roll: 78, curl: 1.0, steers: 1 }), lean: -2, look: [0, 0.05], for: [9, 20] }), s: () => ({ l: at(-0.338, 0.905, -0.345, { tip: 10, turn: 9, roll: 78, curl: 1.0, steers: 1 }), r: REST.r, lean: -2, look: [0, 0.05], for: [9, 20] }) };
 
 // Lays a sitting (or leaning) posture over a body of crewmotion.js
 let EAR = null; // the middle of a headset's cup, from the head bone, right side
@@ -81,7 +81,7 @@ function headset() {
 }
 
 // ---- the watch: who sits where. ways: what somebody at this desk does, one after the other in no fixed order
-const DESK = ['type', 'ball', 'ball', 'watch', 'half', 'touch', 'hands'], EARS = ['listen', 'ball', 'half', 'type', 'watch', 'listen'];
+const DESK = ['type', 'ball', 'type', 'watch', 'half', 'touch', 'ball', 'half', 'hands'], EARS = ['listen', 'ball', 'half', 'type', 'watch', 'listen'];
 export const WATCH = [
   { id: 'helm', wears: 'watch', helm: 'p', ears: 1, at: 3 }, { id: 'depth', wears: 'watch', helm: 's', ears: 1, at: 9 },
   { id: 'sonar', wears: 'watch', ways: EARS, ears: 1, at: 1 }, { id: 'flank', wears: 'rolled', ways: EARS, ears: 1, at: 14 }, { id: 'tracks', wears: 'watch', ways: DESK, ears: 1, at: 5 }, { id: 'chart', wears: 'watch', ways: DESK, at: 12 },
@@ -89,7 +89,7 @@ export const WATCH = [
   { id: 'officer', wears: 'watch', stand: [0.87, -16.55, -Math.PI / 2], plan: 'table', at: 11 }, { id: 'captain', wears: 'watch', stand: [-0.87, -17.25, Math.PI / 2], plan: 'talk', at: 27 }, { id: 'chief', wears: 'cap', stand: [0.62, -19.75, 0.12], plan: 'round', at: 33 },
 ];
 const PLAN = { table: [['idle', 6], ['lean', 14], ['point', 5], ['lean', 9], ['look', null]], talk: [['talk', 9], ['lean', 11], ['hips', 8], ['idle', 5]], round: [['hips', 9], ['look', null], ['ease', 10], ['idle', 7], ['look', null]] };
-const LEAN = { l: at(-0.27, 1.005, -0.265, { tip: 4, turn: 14, curl: 0.12 }), r: at(0.27, 1.005, -0.265, { tip: 4, turn: 14, curl: 0.12 }), lean: 24, look: [0, 0.5] };
+const LEAN = { l: at(-0.27, 0.968, -0.235, { tip: 9, turn: 14, curl: 0.24 }), r: at(0.25, 0.968, -0.225, { tip: 9, turn: 20, curl: 0.34 }), lean: 24, look: [0, 0.5] };
 
 // Up to three others who walk about by themselves, because a person moves them. Sitting down, they are the one at that station
 export const OTHERS = [0, 1, 2].map((i) => ({ id: `other${i}`, at: 40 + i * 7, stand: [0, 0, 0], wears: ['rolled', 'cap', 'watch'][i], other: true }));

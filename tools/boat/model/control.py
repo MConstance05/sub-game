@@ -178,14 +178,16 @@ def overhead(m, frames, lights):
     # Pipes: [x, height, radius, colour, name, valves at]
     PIPES = [(-.18, 2.50, .035, K['pale'], 'TRIM', (-19.0,)), (-.06, 2.51, .022, K['blue'], 'LP AIR', (-20.9, -14.8)), (.06, 2.50, .045, K['green'], 'AUX SEA WATER', (-22.6, -16.1)), (.22, 2.51, .026, K['pale'], 'CHILL WTR', ()), (.31, 2.51, .026, K['pale'], 'CHILL WTR', ()), (.46, 2.49, .03, K['red'], 'FIRE MAIN', (-18.7,)), (.62, 2.48, .02, K['blue'], 'HP AIR', ()), (.70, 2.48, .02, K['blue'], 'HP AIR', ()), (1.24, 2.33, .03, K['pale'], 'HYD SUPPLY', (-20.2,)), (1.33, 2.31, .02, K['pale'], 'HYD RETURN', ()), (-1.03, 2.36, .032, K['pale'], 'DRAIN', (-15.4,)), (-1.14, 2.33, .02, K['brass'], 'OXYGEN', ()), (-1.24, 2.31, .026, K['pale'], 'POTABLE', (-21.9,)), (2.12, 1.98, .028, 0x717c76, 'REFRIG', ()), (-2.12, 1.98, .028, 0x717c76, 'REFRIG', ())]
     for x, h, r, c, name, vs in PIPES:
-        m.pipe([[x, y(h), za], [x, y(h), zb]], r, c, 'paint', 12 if r > .03 else 9, step=.18)
+        band = c; tone = K['pale'] if name not in ('HP AIR', 'OXYGEN', 'LP AIR') else K['steel']; ink_ = c in (K['red'], K['blue'], K['green']); kink = (.045, .09)[int(r > .025)] * (1 if x > 0 else -1) * (abs(x) < .8) # pipes are plain, what is in them is told by bands; each steps aside once
+        zk = za + 3.0 + (abs(x) * 7.7) % 4.5; m.pipe([[x, y(h), za], [x, y(h), zk], [x + kink * .4, y(h) + .02, zk + .16], [x + kink * .4, y(h) + .02, zk + 1.05], [x, y(h), zk + 1.21], [x, y(h), zb]] if kink else [[x, y(h), za], [x, y(h), zb]], r, tone, 'steel' if tone == K['steel'] else 'paint', 12 if r > .03 else 9, bend=.06, step=.18)
+        if ink_ or name == 'OXYGEN': [m.pipe([[x, y(h), q], [x, y(h), q + w_]], r + .0012, band, 'paint', 12 if r > .03 else 9) for q0 in np.arange(za + .55, zb - .5, 1.7) for q, w_ in ((q0, .16), (q0 + .20, .04)) if not zk - .3 < q < zk + 1.4]
         for k, z in enumerate(np.arange(za + 1.0 + (abs(x) * 3.1) % 1, zb - .4, 2.9)): 
             if r > .028: 
-                with m.push((x, y(h), z)): flange(m, r, c)
+                with m.push((x, y(h), z)): flange(m, r, tone)
         for z in vs:
-            with m.push((x, y(h), z)): valve(m, r, c, K['red'] if name != 'LP AIR' else K['blue'])
+            with m.push((x, y(h), z)): valve(m, r, tone, K['red'] if name != 'LP AIR' else K['blue'])
         for z in np.arange(za + 1.7 + (abs(x) * 5.3) % 1.2, zb, 3.4):
-            with m.push((x, y(h) - r - .0012, z), ('x', np.pi / 2), ('z', np.pi / 2)): m.word(name + '  >', min(.026, r * .9), ink=0x15181a if c not in (K['red'], K['blue'], K['green']) else 0xe6e6dc)
+            with m.push((x, y(h) - r - .0012, z), ('x', np.pi / 2), ('z', np.pi / 2)): m.word(name + '  >', min(.026, r * .9), ink=0x15181a)
     for z in frames: # hangers across, on every frame
         for a, b, h in ((-1.34, -.30, 2.20), (-.26, 1.42, 2.255)): m.box(b - a, .022, .035, K['trim'], 'steel', r=.003, at=((a + b) / 2, y(h), z + .11)); [m.box(.02, max(.02, roof(x) - .02 - y(h)), .02, K['trim'], 'steel', r=.002, at=(x, (roof(x) - .02 + y(h)) / 2, z + .11)) for x in (a + .02, b - .02)]
     # Cable trays over the ways, full of cables that sag a little between the rungs

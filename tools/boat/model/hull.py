@@ -10,8 +10,8 @@ from skin import Surface, Boat, polys, unit
 from kit import Mesh
 import pack
 
-COAT, SAILCOAT, FINCOAT = [(.0260, .0290, .0320, .55, 0, k, 0) for k in (1, 2, 3)]; DECK = (.0205, .0230, .0262, .68, 0, 4, 0); EDGE = (.012, .013, .014, .7, 0, 0, 0); BLACK = (.006, .0065, .007, .85, 0, 0, 0); METAL = (.17, .18, .175, .5, .35, 0, 0); STEEL = (.055, .06, .063, .55, .2, 0, 0)
-WHITE = (.55, .56, .54, .6, 0, 0, 0); INNER = (.30, .33, .31, .5, 0, 6, 150); BRONZE = (.125, .082, .042, .40, .75, 0, 0); GLASS = (.01, .016, .02, .06, 0, 0, 0); PLANE = (.0275, .0300, .0330, .55, 0, 3, 0); RED = (.45, .02, .01, .4, 0, 0, 0); GREEN = (.01, .3, .07, .15, 0, 0, 0)
+COAT, SAILCOAT, FINCOAT = [(.0165, .0188, .0212, .47, 0, k, 0) for k in (1, 2, 3)]; DECK = (.0150, .0168, .0190, .60, 0, 4, 0); EDGE = (.012, .013, .014, .7, 0, 0, 0); BLACK = (.006, .0065, .007, .85, 0, 0, 0); METAL = (.17, .18, .175, .5, .35, 0, 0); STEEL = (.055, .06, .063, .55, .2, 0, 0)
+WHITE = (.55, .56, .54, .6, 0, 0, 0); INNER = (.30, .33, .31, .5, 0, 6, 150); BRONZE = (.125, .082, .042, .40, .75, 0, 0); GLASS = (.01, .016, .02, .06, 0, 0, 0); PLANE = (.0180, .0202, .0226, .47, 0, 3, 0); RED = (.45, .02, .01, .4, 0, 0, 0); GREEN = (.01, .3, .07, .15, 0, 0, 0)
 ease = lambda k: (lambda t: t * t * t * (t * (6 * t - 15) + 10))(np.clip(k, 0, 1))
 smax = lambda a, b, k: np.maximum(a, b) + np.maximum(k - np.abs(a - b), 0) ** 2 / (4 * k)
 smin = lambda a, b, k: -smax(-a, -b, k)
@@ -199,8 +199,8 @@ def sail(b, d):
     front = .30; f = np.where(xi < front, np.maximum(0, 1 - np.abs(1 - xi / front) ** 2.3) ** .5, 1 - .93 * np.clip((xi - front) / (1 - front), 0, 1) ** 3.4); loop_x = np.concatenate([f, -f[::-1]]); loop_z = np.concatenate([xi, xi[::-1]]); keep = np.concatenate([[True], np.hypot(np.diff(loop_x), np.diff(loop_z)) > 1e-6]); loop_x, loop_z = np.append(loop_x[keep], loop_x[0]), np.append(loop_z[keep], loop_z[0])
     V = np.concatenate([[0], np.cumsum(np.hypot(np.diff(loop_x) * W, np.diff(loop_z) * (z1 - z0)))]); yt = top - edge
     def place(u, v, grow=0.0): # u: height, going on over the rounded edge; v: along the outline, from the front round
-        u, v = np.broadcast_arrays(np.asarray(u, float), np.asarray(v, float)); a = np.clip((u - yt) / edge, 0, 1.5708); y = np.where(u > yt, yt + np.sin(a) * edge, u); k = np.clip((y - 6.9) / (top - 6.9), 0, 1); fil = .36 * np.clip(1 - (y - 6.85) / .75, 0, 1.4) ** 2 - (1 - np.cos(a)) * edge * 1.0; x, z = np.interp(v % V[-1], V, loop_x), np.interp(v % V[-1], V, loop_z)
-        lz0 = z0 + .45 * k ** 1.5 + .0 * k; w = W * (1 - .10 * k); mid = .42; px, pz = x * w, lz0 + z * (z1 - lz0); dx, dz = x * w, (z - mid) * (z1 - lz0); l = np.hypot(dx / w, dz / (z1 - lz0) * 2) + 1e-6; nx, nz = dx / w / l, dz / (z1 - lz0) * 2 / l; m = np.hypot(nx, nz) + 1e-9; return np.stack([px + nx / m * fil, y, pz + nz / m * fil], -1)
+        u, v = np.broadcast_arrays(np.asarray(u, float), np.asarray(v, float)); a = np.clip((u - yt) / edge, 0, 1.5708); y = np.where(u > yt, yt + np.sin(a) * edge, u); k = np.clip((y - 6.9) / (top - 6.9), 0, 1); fil = .46 * np.clip(1 - (y - 6.85) / .95, 0, 1.4) ** 2 - (1 - np.cos(a)) * edge * 1.0; x, z = np.interp(v % V[-1], V, loop_x), np.interp(v % V[-1], V, loop_z)
+        lz0 = z0 + .55 * k ** 1.5 - 1.55 * np.clip(1 - (y - 6.7) / 2.1, 0, 1) ** 2.4; w = W * (1 - .10 * k); mid = .42; px, pz = x * w, lz0 + z * (z1 - .75 * k ** 1.3 - lz0); dx, dz = x * w, (z - mid) * (z1 - lz0); l = np.hypot(dx / w, dz / (z1 - lz0) * 2) + 1e-6; nx, nz = dx / w / l, dz / (z1 - lz0) * 2 / l; m = np.hypot(nx, nz) + 1e-9; return np.stack([px + nx / m * fil, y, pz + nz / m * fil], -1)
     us = np.concatenate([[base, 6.75, 6.9, 7.0, 7.12, 7.28, 7.45, 7.6], np.arange(8.1, yt, .5), yt + edge * np.linspace(0, 1.5708, 6)]); vs = np.unique(np.concatenate([V, np.linspace(0, V[-1], 90)])); S = Surface(place, us, vs, 1, 3e-3)
     if S.normal(np.array([10.]), np.array([V[-1] * .25]))[0, 0] < 0: S.side = -1
     b.part('skin'); holes = []; quarter = lambda x, z: np.interp(z, loop_z[:len(loop_z) // 2] * (z1 - z0 - .3) + z0 + .3, V[:len(loop_z) // 2]); side = lambda sg, z, y, q: affinity.translate(affinity.scale(affinity.rotate(q, 90, origin=(0, 0)), 1, sg, origin=(0, 0)), y, quarter(1, z) if sg > 0 else V[-1] - quarter(1, z))
@@ -233,6 +233,7 @@ def masts(b, d, top):
         foot = -h - .6; prof = foil(14, 1)
         def tube(rr, a, c, ink=shaft): b.lathe([[0, y + c], [rr, y + c], [rr, y + a], [0, y + a]][::-1], ink, (x, 0, z), 'y', 28)
         if id.startswith('scope'):
+            if id == 'scope.0': r = r * 1.45 # the large camera mast
             tube(r * .8, foot, -.62); tube(r * .62, -.62, -.28); m.box(r * 1.5, .34, r * 1.8, 0x3b4246, r=.03, at=(0, -.17, 0)); m.box(r * .9, .16, .012, 0x05080a, 'gloss', r=.003, at=(0, -.14, -r * .905)); m.box(r * .8, .06, .012, 0x101a14, 'gloss', r=.003, at=(0, -.27, -r * .905))
             for a in (-1, 1): m.box(.012, .1, .16, 0x05080a, 'gloss', r=.003, at=(a * r * .76, -.13, 0))
             if id == 'scope.1': m.turned([[0, 0], [.13, .0], [.135, .06], [.11, .15], [.05, .19], [0, .2]], 0xb4b8b0, 'paint', 20, at=(0, .0, 0))

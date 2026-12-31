@@ -1,7 +1,7 @@
 // The outside of the new submarine, from the file tools/boat/model/hull.py writes: one skin, and each door, fin, mast and the rotor as a part that moves about its own axis. It wears the
 // game's own coat (hullMaterial), so water, wetness, light under water, dents and holes work on it as on today's boat.
 import * as THREE from 'three';
-import { hullMaterial, takeLines } from '../../view/hull.js';
+import { hullMaterial, takeCoat, takeLines } from '../../view/hull.js';
 import { takeModel } from '../../view/boat.js';
 import { takeWet } from '../../view/wetshader.js';
 import { layOut } from '../../view/wetness.js';
@@ -15,7 +15,7 @@ let shape = null;
 export const loadOuter = async () => (shape ??= slices(await readRoom(file)));
 export const FLOATS = 4.7; // metres under the sea its middle lies while it is at the surface: 1.7 m of the round hull and all of the deck stand out, as on the real boats of this kind
 // The sea, the wet hull and the bow wave are made for today's hull. Where the next submarine takes its place they have to be told its lines, before the first boat is made
-export function takeSeaway() { const h = next.hull, { from, to, top, wide } = next.sail; takeLines(h); takeWet({ long: h.half * 2 + 2, over: 7.15, from: from - 1, to: to + 0.6 }, { fore: from, aft: to, foot: 7, top, half: (z) => wide * Math.sqrt(Math.max(0, Math.min(1, (z - from + 0.6) / 3))) * Math.min(1, Math.max(0, (to + 0.2 - z) / 8)) ** 0.75 }); layOut((z) => (z > -52 && z < 46 ? 7 : 0)); takeSea(h.half - 1.6, 114, FLOATS); }
+export function takeSeaway() { const h = next.hull, { from, to, top, wide } = next.sail; takeLines(h); takeCoat(0.30); takeWet({ long: h.half * 2 + 2, over: 7.15, from: from - 1, to: to + 0.6 }, { fore: from, aft: to, foot: 7, top, half: (z) => wide * Math.sqrt(Math.max(0, Math.min(1, (z - from + 0.6) / 3))) * Math.min(1, Math.max(0, (to + 0.2 - z) / 8)) ** 0.75 }); layOut((z) => (z > -52 && z < 46 ? 7 : 0)); takeSea(h.half - 1.6, 114, FLOATS); }
 const ease = (k) => k * k * (3 - 2 * k), V = new THREE.Vector3(), DOORS = new Set(['n', 'c', 'a', 's', 'd', 'm', 'p', 'r', 't', 'b', 'hatch', 'saildoor', 'bridge', 'mastdoor', 'uav']);
 
 function slices({ a, parts }) { // the parts as geometries: the skin, all doors shut as one, and each door by itself for when it moves

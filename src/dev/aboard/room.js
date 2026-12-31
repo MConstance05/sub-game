@@ -25,7 +25,7 @@ export async function readSurfaces(url) { // two pictures side by side become th
 // The three ways the room is lit, and what a power cut leaves. Colours of the four groups, already with their strength; `shine`: how bright the lamps themselves look
 export const LIGHTS = {
   white: { white: [104, 106, 100], screen: [0.10, 0.16, 0.18], red: [0, 0, 0], lantern: [0, 0, 0], shine: [5.5, 5.6, 5.2], night: [0.05, 0.03, 0.03] },
-  night: { white: [8, 11, 15], screen: [0.45, 0.8, 0.95], red: [62, 9, 5], lantern: [0, 0, 0], shine: [0.22, 0.30, 0.40], night: [3.4, 0.34, 0.16] },
+  night: { white: [8, 11, 15], screen: [0.45, 0.8, 0.95], red: [62, 9, 5], lantern: [0, 0, 0], shine: [0.045, 0.055, 0.07], night: [3.4, 0.34, 0.16] },
   reserve: { white: [0, 0, 0], screen: [0.22, 0.36, 0.42], red: [205, 15, 7], lantern: [2100, 1650, 1000], shine: [0.03, 0.03, 0.03], night: [7.5, 0.55, 0.22] },
 };
 const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';

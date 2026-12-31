@@ -11,7 +11,7 @@ import './aboard.css';
 
 const RUDDER = ['KeyA', 'KeyD'], WHY = { off: 'not in this match', gone: 'its doors are destroyed', empty: 'none left', wait: 'not ready', deep: 'too deep', near: 'too near', outside: 'outside the map', shallow: 'sea too shallow', below: 'target too deep', spot: 'no place' };
 export async function start(game) {
-  const { stage, play, interp, hud } = game, kit = await loadAboard(), bill = createWatchbill().board('me', 'You'), man = createHelmsman(), joins = /\bmate\b/.test(location.search), draw = stage.render.bind(stage); let ship = null, inside = false, round = null, last = performance.now(), mine = null, cost = 0;
+  const { stage, play, interp, hud } = game, kit = await loadAboard(), bill = createWatchbill().board('me', 'You'), man = createHelmsman(), joins = /\bmate\b/.test(location.href), draw = stage.render.bind(stage); let ship = null, inside = false, round = null, last = performance.now(), mine = null, cost = 0;
   const box = Object.assign(document.createElement('div'), { id: 'aboard', hidden: true }); box.innerHTML = '<i></i><p></p><dl></dl><ul></ul><b></b>'; document.body.append(box); const [dot, line, list, roll, words_] = box.children; let hush = 0; const say = (t, how = '') => { if (!joins) return hud.note(t, 'ribbons', 2500, how); words_.textContent = t; hush = performance.now() + 2500; }, note = (t, c) => { const l = ship?.state.log; if (l) { l.push([interp.latest?.now ?? 0, t.toUpperCase(), c]); if (l.length > 40) l.shift(); } };
   const act = (a, x) => game.act(a, x), me = () => (interp.latest?.me?.alive ? interp.latest.me : null);
 
