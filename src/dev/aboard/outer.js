@@ -1,12 +1,20 @@
 // The outside of the new submarine, from the file tools/boat/model/hull.py writes: one skin, and each door, fin, mast and the rotor as a part that moves about its own axis. It wears the
 // game's own coat (hullMaterial), so water, wetness, light under water, dents and holes work on it as on today's boat.
 import * as THREE from 'three';
-import { hullMaterial } from '../../view/hull.js';
+import { hullMaterial, takeLines } from '../../view/hull.js';
+import { takeWet } from '../../view/wetshader.js';
+import { layOut } from '../../view/wetness.js';
+import { takeSea } from '../../view/subsea.js';
+import { radiusAt as thick } from '../../boats/shape.js';
+import next from '../boats/next.js';
 import { readRoom } from './room.js';
 import file from '../../assets/aboard/hull.bin?url';
 
 let shape = null;
 export const loadOuter = async () => (shape ??= slices(await readRoom(file)));
+export const FLOATS = 4.7; // metres under the sea its middle lies while it is at the surface: 1.7 m of the round hull and all of the deck stand out, as on the real boats of this kind
+// The sea, the wet hull and the bow wave are made for today's hull. Where the next submarine takes its place they have to be told its lines, before the first boat is made
+export function takeSeaway() { const h = next.hull, { from, to, top, wide } = next.sail; takeLines(h); takeWet({ long: h.half * 2 + 2, over: 7.15, from: from - 1, to: to + 0.6 }, { fore: from, aft: to, foot: 7, top, half: (z) => wide * Math.sqrt(Math.max(0, Math.min(1, (z - from + 0.6) / 3))) * Math.min(1, Math.max(0, (to + 0.2 - z) / 8)) ** 0.75 }); layOut((z) => (z > -52 && z < 46 ? 7 : 0)); takeSea(h.half - 1.6, 114, FLOATS); }
 const ease = (k) => k * k * (3 - 2 * k), V = new THREE.Vector3(), DOORS = new Set(['n', 'c', 'a', 's', 'd', 'm', 'p', 'r', 't', 'b', 'hatch', 'saildoor', 'bridge', 'mastdoor', 'uav']);
 
 function slices({ a, parts }) { // the parts as geometries: the skin, all doors shut as one, and each door by itself for when it moves
@@ -32,7 +40,17 @@ export function createOuter() {
   u.masts = (list) => { for (const [n, o] of made) if (o.userData.kind === 'mast') { const v = list[n.slice(5)] ?? 0; pose(o, v); o.visible = v > 0.001; } };
   u.steer = ({ rudder = 0, dive = 0, folded = 0 }) => { for (const o of made.values()) { const p = o.userData, s = p.name.endsWith('port') || p.name.endsWith('down') ? -1 : 1; if (p.kind === 'rudder') o.quaternion.setFromAxisAngle(V.fromArray(p.axis), rudder * p.angle * s); else if (p.kind === 'stern') o.quaternion.setFromAxisAngle(V.fromArray(p.axis), -dive * p.angle * s); else if (p.kind === 'bow') { o.quaternion.setFromAxisAngle(V.fromArray(p.axis), dive * p.angle * s * (1 - folded)); o.position.fromArray(p.pivot).addScaledVector(V.fromArray(p.slide[0]), folded); o.visible = folded < 0.99; } } };
   u.turn = (dt, speed) => { spin -= dt * speed * 0.7; part('rotor').rotation.z = spin; };
-  u.dents = (l) => { damage.uDented.value = l.length; l.forEach(([x, y, z, r, deep], i) => { damage.uDents.value[i].set(x, y, z, r); damage.uDeep.value[i] = deep; }); };
+  // ---- what the game asks of a boat (src/view/boat.js), so that it can sail in the real sea: address of the game with the word nextboat, only for developers
+  const spot = (z, a) => { const r = thick(next.hull, z); return [Math.sin(a) * r, Math.cos(a) * r, z]; };
+  u.scars = (l = []) => { for (let i = 0; i < damage.uScars.value.length; i++) { const q = l[i]; if (q) damage.uScars.value[i].set(...spot(q[0], q[1]), q[2]); else damage.uScars.value[i].set(0, 0, 0, 0); } };
+  u.dents = (l = []) => { damage.uDented.value = Math.min(l.length, damage.uDents.value.length); l.slice(0, damage.uDents.value.length).forEach(([z, a, r, deep], i) => { damage.uDents.value[i].set(...spot(z, a), r); damage.uDeep.value[i] = deep; }); };
+  u.crush = (c) => { damage.uCrush.value = c; }; u.bend = (z, much) => { damage.uBend.value.set(z, much); }; u.burn = (v) => { damage.uBurn.value = v; }; u.slice = (a, b, sail = true) => { damage.uCut.value.set(a, b); if (!sail) damage.uSail.value = 1; };
+  const OF = { c: 'cruise', s: 'sam', a: 'anti', n: 'silo', t: 'torpedo', b: 'buoy', d: 'decoy', m: 'mine' }, named = (p) => (p[0] === 'p' ? 'seascan' : `${OF[p[0]]}.${p.slice(1)}`), open = new Map(), gone = new Set(); let raised = 0, lift = 0, helm = 0, dive = 0;
+  const showDoors = () => { const l = Object.fromEntries([...open].map(([p, v]) => [named(p), v])); if (raised > 0) l.launcher = raised; u.doors(l); for (const p of gone) for (const n of leaves(named(p))) part(n).visible = false; };
+  u.lost = (l = []) => { if (l.length === gone.size) return; gone.clear(); for (const p of l) if (OF[p[0]] || p[0] === 'p') { gone.add(p); open.set(p, 1); } showDoors(); };
+  u.ports = (l = [], bays, dt = 1) => { if (!l.length && !bays?.length && !open.size && !raised) return; for (const p of l) if (!open.has(p)) open.set(p, 0); for (const b of bays ?? []) open.set(`n${b[0]}`, b[1]); for (const [p, v] of open) { if (gone.has(p) || bays?.some((b) => `n${b[0]}` === p)) continue; const w = Math.min(1, Math.max(0, v + (l.includes(p) ? 1.7 : -0.8) * dt)); if (w === 0) open.delete(p); else open.set(p, w); } showDoors(); };
+  u.pod = (p) => { const v = p ? p[0] : 0; if (v !== raised) { raised = v; showDoors(); } }; u.tubeAt = () => false; u.turret = () => null; u.mastsUp = 0;
+  u.animate = (dt, { speed = 0, rudder = 0, climb = 0, depth = 100 }) => { const e = 1 - Math.exp(-dt * 5); helm += (rudder - helm) * e; dive += (climb - dive) * e; lift += ((depth < 17 ? 1 : 0) - lift) * Math.min(1, dt * 0.9); u.mastsUp = lift; u.turn(dt, speed); u.steer({ rudder: helm, dive, folded: 0 }); u.masts(lift > 0.01 ? { 'scope.0': lift, 'scope.1': lift * 0.6, radar: lift } : {}); };
   u.masts({}); u.dispose = () => { skin.dispose(); moving.dispose(); }; return g;
 }
 

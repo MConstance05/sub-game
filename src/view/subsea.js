@@ -12,8 +12,9 @@ import { createWetness, SAIL } from './wetness.js';
 import { RISINGS, RINGS, lowWave, lowWaves } from './risingsea.js';
 import { createLapping } from './lapping.js';
 
-const G = 9.81, REST = 2.4, STEM = 53.6, LONG = 101.6, N = 27, R = Math.random, j = (k) => (R() - 0.5) * k, soft = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
-const ALONG = Array.from({ length: N }, (_, i) => STEM - (i / (N - 1)) * LONG), WIDE = ALONG.map((s) => radiusAt(-s)); // metres forward of the middle, and how thick the hull is there
+let STEM = 53.6, LONG = 101.6, REST = 2.4; const G = 9.81, N = 27, R = Math.random, j = (k) => (R() - 0.5) * k, soft = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+const ALONG = Array(N), WIDE = Array(N), measure = () => { for (let i = 0; i < N; i++) { ALONG[i] = STEM - (i / (N - 1)) * LONG; WIDE[i] = radiusAt(-ALONG[i]); } }; measure(); // metres forward of the middle, and how thick the hull is there
+export const takeSea = (stem, long, rest) => { STEM = stem; LONG = long; REST = rest; measure(); }; // for the model of the next submarine
 const PARTS = [46, 34, 20, 4, -14, -34]; // each part of the hull that can come out and fall back by itself
 const PITCH = 2.1, PITCH_CALM = 0.3, HEAVE = 1.25, HEAVE_CALM = 0.24; // how fast it rocks and bobs, and how soon that dies away
 
@@ -222,7 +223,7 @@ export function createSubSea(stage) {
   function hang(m, { b, p, sp, sin, cos, v, place }) {
     const P = m.geometry.attributes.position, A = m.geometry.attributes.aFall; let i = 0;
     const drop = (x, z, lip, outX, outZ, along, much, floor = 0) => { const h = Math.max(0, lip - floor), T = (-1 + Math.sqrt(1 + 2 * G * h)) / G; for (let k = 0; k < FALL; k++, i++) { const t = (T * k) / (FALL - 1), y = lip - t - (G / 2) * t * t; P.setXYZ(i, x + outX * t, y, z + outZ * t); A.setXYZW(i, along, lip - y, k / (FALL - 1), much * soft(0.25, 1.4, h)); } };
-    for (const layer of [0, 1]) for (const side of [-1, 1]) for (let n = 0; n < POSTS; n++) { const s = 53 - (n / (POSTS - 1)) * 100, r = radiusAt(-s), [x, z] = place(s, side * r * 0.985), sea = at(b.d, s) + p.y + sp * s, much = clamp(b.wet.pourAt(-s) * 1.25, 0, 1) * soft(54, 41, s), uneven = clamp(0.66 + 0.22 * Math.sin(s * 0.37 + side + stage.time * 0.9) + 0.18 * Math.sin(s * 0.91 - stage.time * 1.3 + side * 2) + 0.16 * Math.sin(s * 1.87 + stage.time * 2.1), 0, 1.1), out = (0.4 + 2.4 * much * uneven) * (layer ? 1.75 : 0.8) + 1.5 * soft(38, 53, s), on = v * (0.45 + 0.2 * uneven); drop(x, z, p.y + sp * s - r * 0.12, cos * side * out + sin * on, sin * side * out - cos * on, s + side * 200 + layer * 71, much * (0.6 + 0.5 * uneven) * (layer ? 0.72 : 0.95), sea); }
+    for (const layer of [0, 1]) for (const side of [-1, 1]) for (let n = 0; n < POSTS; n++) { const s = STEM - 0.6 - (n / (POSTS - 1)) * (LONG - 1.6), r = radiusAt(-s), [x, z] = place(s, side * r * 0.985), sea = at(b.d, s) + p.y + sp * s, much = clamp(b.wet.pourAt(-s) * 1.25, 0, 1) * soft(STEM + 0.4, STEM - 12.6, s), uneven = clamp(0.66 + 0.22 * Math.sin(s * 0.37 + side + stage.time * 0.9) + 0.18 * Math.sin(s * 0.91 - stage.time * 1.3 + side * 2) + 0.16 * Math.sin(s * 1.87 + stage.time * 2.1), 0, 1.1), out = (0.4 + 2.4 * much * uneven) * (layer ? 1.75 : 0.8) + 1.5 * soft(38, 53, s), on = v * (0.45 + 0.2 * uneven); drop(x, z, p.y + sp * s - r * 0.12, cos * side * out + sin * on, sin * side * out - cos * on, s + side * 200 + layer * 71, much * (0.6 + 0.5 * uneven) * (layer ? 0.72 : 0.95), sea); }
     for (const side of [-1, 1]) for (let n = 0; n < PLANE; n++) { const L = 1.9 + (n / (PLANE - 1)) * 4.7, s = 16.4, [x, z] = place(s, side * L), base = p.y + sp * s, sea = at(b.d, s) + base; drop(x, z, base + 9.45, sin * v * 0.8, -cos * v * 0.8, L + side * 90, b.plane * 0.85, Math.max(sea, L < 5 ? base + Math.sqrt(Math.max(0, 5.95 ** 2 - L * L)) : sea)); }
     P.needsUpdate = A.needsUpdate = true;
   }

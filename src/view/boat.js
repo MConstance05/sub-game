@@ -40,7 +40,9 @@ function emptyDecoyTubes(o) {
   }
   p.needsUpdate = true;
 }
+let other = null; // developers can let the next submarine sail in place of today's: the word nextboat in the address. Not in the public game
 export async function loadSubmarine() {
+  if ((import.meta.env?.DEV || import.meta.env?.VITE_DEBUG) && /\bnextboat\b/.test(location.href)) { const m = await import('../dev/aboard/outer.js'); await m.loadOuter(); m.takeSeaway(); other = m.createOuter; }
   const loader = new GLTFLoader();
   await Promise.all([loadCiws(), ...Object.entries({ boat, launcher, canister }).map(async ([name, url]) => {
     const data = await fetchModel(url).catch(() => fetchModel(url)); // once more if the line dropped
@@ -159,6 +161,7 @@ export const looseKey = (z, s) => `${z}/${s}`, looseEnds = (z, s) => buildLooseE
 
 // Everything drawn is shared between boats; only the damage on the skin belongs to each one
 export function createSubmarine() {
+  if (other) return other();
   const k = shared(), g = new THREE.Group();
   const skin = hullMaterial({ vertexColors: true }), damage = skin.userData.damage; damage.uHull.value = g.matrixWorld; const fixed = hullMaterial({ vertexColors: true }, damage, 'fixed'), moving = hullMaterial({ vertexColors: true }, damage, 'moving');
   const { part, list } = parts('boat', fixed, moving); part.skin.material = skin; takeOutline(part.skin.geometry); g.add(...list);

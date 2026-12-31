@@ -1766,7 +1766,7 @@ try {
   flight = eitherFlight(createFlight(stick), createJetFlight(stick));
   stage.setQuality(settings.quality);
   const bench = /^#bench/.test(location.hash);
-  if (import.meta.env.DEV || import.meta.env.VITE_DEBUG || bench) window.game = { onMessage, playAs(s) { session = s; }, stage, hud, interp, play, frame, sendHelm, THREE, sound, sub: createSubmarine, dart: createDart, tails: { createTorpedo, createMissile, createBooster, createDrone, createMine }, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent, shows, guide, watch, get eyes() { return eyes; } };
+  if (import.meta.env.DEV || import.meta.env.VITE_DEBUG || bench) window.game = { act, terrain, playing, press, onMessage, playAs(s) { session = s; }, stage, hud, interp, play, frame, sendHelm, THREE, sound, sub: createSubmarine, dart: createDart, tails: { createTorpedo, createMissile, createBooster, createDrone, createMine }, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent, shows, guide, watch, get eyes() { return eyes; } };
   // The model viewer of the developers (src/dev), in builds made for that only: in the public one this is never true, and nothing of it is in there
   if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG) && location.hash.startsWith('#inspect')) { loading.done(); await (await import('./dev/inspect.js')).start(window.game); } else {
   // Have the graphics card get everything ready before the menu opens, so that nothing stutters there or in play
@@ -1780,6 +1780,7 @@ try {
   last = performance.now(); stage.renderer.setAnimationLoop(tick);
   watchGraphics(); loading.done(); floors.ready(settings.solo.map, settings.solo.layout);
   if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG) && /[?&]perf\b/.test(location.search)) await (await import('./dev/perf.js')).start(window.game); // what each frame costs, for the developers only
+  if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG) && /\bnextboat\b/.test(location.href) && !bench) await (await import('./dev/aboard/game.js')).start(window.game); // into the next submarine with Y, for the developers only
   if (bench) import('./bench.js').then((b) => { window.bench = b; if (location.hash === '#bench') b.run(window.game); });
   }
 } catch (err) {

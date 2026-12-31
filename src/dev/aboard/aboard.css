@@ -1,0 +1,12 @@
+/* What is written over the picture while somebody is inside the submarine: a point to aim with, what E does, the keys of the station. The game's own instruments are away: they stand in the room */
+body.aboard #overlay { visibility: hidden; }
+body.aboard #hud > * { visibility: hidden; }
+body.aboard #hud .ribbons, body.aboard #hud .feed, body.aboard #hud .alerts { visibility: visible; }
+#aboard { position: fixed; inset: 0; pointer-events: none; z-index: 5; color: #eaf3f4; font: 500 18px "Barlow Condensed", system-ui, sans-serif; text-shadow: 0 1px 3px #000c; }
+#aboard[hidden], #aboard i[hidden] { display: none; }
+#aboard i { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #ffffffb8; box-shadow: 0 0 2px #000; }
+#aboard p { position: absolute; left: 0; right: 0; bottom: 74px; margin: 0; text-align: center; font-size: 21px; }
+#aboard p::first-letter { text-transform: uppercase; }
+#aboard dl { position: absolute; left: 0; right: 0; bottom: 34px; margin: 0; display: flex; gap: 20px; justify-content: center; }
+#aboard dl div { display: flex; gap: 7px; align-items: baseline; } #aboard dd { margin: 0; color: #c7d6d8; }
+#aboard kbd { font: inherit; font-weight: 600; padding: 0 7px; margin-right: 3px; border: 1px solid #ffffff55; border-radius: 4px; background: #0a1a20b0; }

@@ -1,0 +1,106 @@
+// The crew of the new submarine at their stations: the ships' people (src/view/crewman.js) in submarine clothes, sitting at desks and at the helm or standing at the table. Their bodies come from the
+// recorded movements; what a desk asks for (seat, feet, hands on the keys, the ball, the stick or the armrest) is laid over them here, for every height and build. Nobody does the same at the same time
+import * as THREE from 'three';
+import { createCrewmen, crewmanRig, loadCrewman, loadCrewmanClose } from '../../view/crewman.js';
+import { loadShapes } from '../../view/crewshape.js';
+import { createBody, mannerOf } from '../../view/crewmotion.js';
+import { personOf } from '../../view/crewpeople.js';
+import { personAt } from '../../view/crewcast.js';
+
+export const loadCrew = async () => { await Promise.all([loadCrewman(), loadShapes()]); await loadCrewmanClose(); };
+// ---- clothes. At sea submarine crews wear one-piece overalls of dark blue poplin with a belt, name tapes and soft black shoes; no hats at the desks, no gloves, no vests
+const NAVY = 0x222c41, plain = { jersey: NAVY, legs: NAVY, helmet: 0x141a28, belt: 0x101010, wear: ['hair_low', 'overall', 'names', 'slacks', 'belt', 'boots', 'hands'] };
+export const CLOTHES = { watch: plain, rolled: { ...plain, wear: [...plain.wear, 'rolled', 'arms'] }, cap: { ...plain, wear: [...plain.wear, 'cap'] }, engineer: { ...plain, soil: 0.35, wear: [...plain.wear, 'rolled', 'arms'] } };
+
+const V = () => new THREE.Vector3(), Qn = () => new THREE.Quaternion(), M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4(), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), R = Math.PI / 180;
+const basis = (m, a, n) => { const x = a.clone().normalize(), z = n.clone().addScaledVector(x, -n.dot(x)).normalize(), y = z.clone().cross(x); return m.makeBasis(x, y, z); };
+const turnOf = (a, n, a2, n2) => { basis(M1, a, n); basis(M2, a2, n2); return Qn().setFromRotationMatrix(M2.multiply(M1.transpose())); }; // the turn that takes one pair of directions into another
+const FINGERS = ['index', 'middle', 'ring', 'pinky'];
+
+// What the hands do. Wrists in metres from the middle of the seat on the deck, x to the right, z back; tip: fingers down, turn: fingers inwards, roll: thumb up, all in degrees; curl of the fingers 0 to 1
+const at = (x, y, z, o = {}) => ({ x, y, z, tip: 8, turn: 6, roll: 0, curl: 0.22, ...o }), REST = { l: at(-0.15, 0.70, -0.20, { tip: 14, curl: 0.16 }), r: at(0.15, 0.70, -0.20, { tip: 14, curl: 0.16 }) }, ARM = { l: at(-0.268, 0.715, -0.10, { turn: 2, curl: 0.3 }), r: at(0.268, 0.715, -0.10, { turn: 2, curl: 0.3 }) };
+export const DO = {
+  type: ({ k = 0 }) => ({ l: at(-0.135 + k, 0.838, -0.435, { taps: 1 }), r: at(0.055 + k, 0.838, -0.435, { taps: 1 }), lean: 4, look: [0, 0.10], for: [4, 11] }),
+  ball: ({ k = 0 }) => ({ l: at(-0.15 + k, 0.834, -0.42), r: at(0.17 + k, 0.840, -0.425, { turn: 2, rolls: 1 }), lean: 6, look: [0, 0.02], for: [5, 14] }),
+  watch: () => ({ l: ARM.l, r: ARM.r, lean: -5, look: [0, -0.05], for: [5, 12] }), hands: () => ({ ...REST, lean: -3, look: [0, -0.04], for: [4, 10] }),
+  half: ({ k = 0 }) => ({ l: ARM.l, r: at(0.17 + k, 0.840, -0.425, { turn: 2, rolls: 1 }), lean: -1, look: [0, -0.05], for: [5, 12] }),
+  listen: ({ k = 0 }) => ({ l: at(-0.165, 1.165, -0.125, { tip: -66, turn: -22, roll: 78, curl: 0.3 }), r: at(0.17 + k, 0.840, -0.425, { turn: 2 }), lean: 3, look: [0.05, 0.02], for: [4, 9] }),
+  touch: () => ({ l: at(-0.15, 0.834, -0.42), r: at(0.20, 0.985, -0.60, { tip: -22, turn: 4, curl: 0.34, points: 1 }), lean: 9, look: [0.08, 0.10], for: [2, 4] }),
+};
+const HELM = { p: () => ({ l: at(-0.17, 0.70, -0.20, { tip: 14 }), r: at(0.262, 0.905, -0.365, { tip: 12, turn: 4, roll: 72, curl: 0.72, steers: 1 }), lean: -2, look: [0, 0.05], for: [9, 20] }), s: () => ({ l: at(-0.262, 0.905, -0.365, { tip: 12, turn: 4, roll: 72, curl: 0.72, steers: 1 }), r: REST.r, lean: -2, look: [0, 0.05], for: [9, 20] }) };
+
+// Lays a sitting (or leaning) posture over a body of crewmotion.js
+export function sitting(body, { hip = 0.60, back = 0.055, size = 1, stands = false, seed = 0 } = {}) {
+  const { rig, q, D, P } = body, B = rig.B, N = rig.N, { parent, off, rest } = rig, now = {}, k = 1 / size, own = body.pose, tapping = { l: 0, r: 0 }; let t = seed * 50;
+  const pos = (i) => V().fromArray(P, i * 3), rot = (i) => Qn().fromArray(D, i * 4), offset = (i) => V().fromArray(off, i * 3), at0 = (n) => V().fromArray(rest, B[n] * 3), below = (top) => { const l = [], has = new Set([top]); for (let i = top + 1; i < N; i++) if (has.has(parent[i])) { has.add(i); l.push(i); } return l; };
+  const about = (n, a) => { const [x, y, z, w] = rig.bones[B[n]].axes, s = Math.sin(a / 2); return Qn().set((1 - 2 * (y * y + z * z)) * s, 2 * (x * y + z * w) * s, 2 * (x * z - y * w) * s, Math.cos(a / 2)); };
+  const limb = (names, twist, s) => { const [a, b, c, tip] = names.map((n) => B[`${n}_${s}`]), l = below(a); return { a, b, c, tip, tw: twist ? B[`${twist}_${s}`] : -1, list: l }; }, arms = { l: limb(['upperarm', 'lowerarm', 'hand', 'middle_01'], 'lowerarm_twist', 'l'), r: limb(['upperarm', 'lowerarm', 'hand', 'middle_01'], 'lowerarm_twist', 'r') }, legs = { l: limb(['thigh', 'calf', 'foot', 'ball'], null, 'l'), r: limb(['thigh', 'calf', 'foot', 'ball'], null, 'r') };
+  const palm = Object.fromEntries(['l', 'r'].map((s) => [s, [at0(`middle_01_${s}`).sub(at0(`hand_${s}`)), at0(`index_01_${s}`).sub(at0(`pinky_01_${s}`))]]));
+  const local = (i) => { const p = rot(parent[i]).invert().multiply(rot(i)); p.toArray(q, i * 4); };
+  const reach = ({ a, b, c, tw, list }, goal, end, pole) => { // shoulder, elbow and wrist (hip, knee, ankle) so that the last lies at the goal; pole: which way the middle joint points
+    const A = pos(a), Bp = pos(b), C = pos(c), u = Bp.clone().sub(A), l = C.clone().sub(Bp), n0 = u.clone().cross(l), L1 = u.length(), L2 = l.length(), way = goal.clone().sub(A); let L = way.length(); const most = (L1 + L2) * 0.997; if (L > most) { way.multiplyScalar(most / L); L = most; } way.divideScalar(L);
+    const side = pole.clone().addScaledVector(way, -pole.dot(way)).normalize(), e = (L1 * L1 - L2 * L2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, L1 * L1 - e * e)), u2 = way.clone().multiplyScalar(e).addScaledVector(side, h), l2 = way.clone().multiplyScalar(L).sub(u2), n2 = u2.clone().cross(l2);
+    turnOf(u, n0, u2, n2).multiply(rot(a)).toArray(D, a * 4); turnOf(l, n0, l2, n2).multiply(rot(b)).toArray(D, b * 4); (end ?? rot(c)).toArray(D, c * 4); local(a); local(b); local(c);
+    if (tw >= 0) { const r = Qn().fromArray(q, c * 4), ax = offset(c).normalize(), d = r.x * ax.x + r.y * ax.y + r.z * ax.z, roll = Qn().set(ax.x * d, ax.y * d, ax.z * d, r.w).normalize(); Qn().slerp(roll, 0.62).toArray(q, tw * 4); }
+    for (const i of list) { const p = parent[i]; rot(p).multiply(Qn().fromArray(q, i * 4)).normalize().toArray(D, i * 4); pos(p).add(offset(i).applyQuaternion(rot(p))).toArray(P, i * 3); }
+  };
+  const X = new THREE.Vector3(1, 0, 0), pitch = (n, deg) => Qn().setFromAxisAngle(X, deg * R).multiply(Qn().fromArray(q, B[n] * 4)).toArray(q, B[n] * 4);
+  const want = {}, take = (o) => { for (const s of ['l', 'r']) want[s] = o[s]; want.lean = o.lean ?? 0; want.look = o.look ?? null; };
+  body.edit = (q_, hips) => {
+    if (!stands) { hips[0] *= 0.15; hips[1] = hip * k; hips[2] = back * k; Qn().slerp(Qn().fromArray(q, B.pelvis * 4), 0.35).premultiply(Qn().setFromAxisAngle(X, (15 - (now.lean ?? 0) * 0.6) * R)).toArray(q, B.pelvis * 4); }
+    const l = now.lean ?? 0; if (stands) pitch('pelvis', -l * 0.35); pitch('spine_01', -(stands ? l * 0.3 : 3 + l * 0.45)); pitch('spine_02', -(stands ? l * 0.2 : 4 + l * 0.35)); pitch('spine_03', -(stands ? l * 0.1 : 4 + l * 0.2)); pitch('neck_01', stands ? l * 0.4 : 1 + l * 0.35);
+    for (const s of ['l', 'r']) { const h = now[s]; if (!h) continue; FINGERS.forEach((f, i) => { const tap = h.taps * Math.max(0, Math.sin(t * (7.3 + i * 1.7) + i * 2.1 + (s === 'l' ? 0 : 1.3)) - 0.55) * 26 * Math.max(0, Math.sin(t * 0.9 + (s === 'l' ? 0.4 : 0))), straight = h.points && i === 0 ? 0.1 : 1; for (let j = 1; j < 4; j++) Qn().slerp(Qn().fromArray(q, B[`${f}_0${j}_${s}`] * 4), 0.35).multiply(about(`${f}_0${j}_${s}`, ([58, 66, 40][j - 1] * h.curl * straight + (j === 1 ? tap : 0)) * R)).toArray(q, B[`${f}_0${j}_${s}`] * 4); }); }
+  };
+  body.pose = (fine, bare) => {
+    own(fine, bare);
+    if (!stands) for (const s of ['l', 'r']) { const g = s === 'l' ? -1 : 1; reach(legs[s], V().set(g * (0.115 + 0.02 * Math.sin(seed * 9 + g)), 0.128, -0.40 * k + 0.05 * Math.sin(seed * 31 + g * 2)), Qn().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -g * 7 * R), V().set(g * 0.12, 0.5, -1)); }
+    for (const s of ['l', 'r']) { const h = now[s]; if (!h) continue; const g = s === 'l' ? -1 : 1, e = new THREE.Euler(-h.tip * R, g * h.turn * R, 0, 'YXZ'), f = new THREE.Vector3(0, 0, -1).applyEuler(e), side = new THREE.Vector3(-g, 0, 0).applyEuler(e); side.applyAxisAngle(f, g * h.roll * R);
+      const roll = h.rolls * 0.008, st = h.steers * 0.012; reach(arms[s], V().set(h.x + roll * Math.sin(t * 1.9) + st * Math.sin(t * 0.7), h.y, h.z + roll * Math.cos(t * 1.3) + st * Math.sin(t * 0.43 + 1)).multiplyScalar(k), turnOf(palm[s][0], palm[s][1], f, side), V().set(g * 0.42, -1, 0.25)); }
+    return body;
+  };
+  const KEYS = ['x', 'y', 'z', 'tip', 'turn', 'roll', 'curl', 'taps', 'rolls', 'steers', 'points'];
+  return { take, step(dt) { t += dt; const e = now.set ? 1 - Math.exp(-dt * 3.4) : 1; now.set = true; for (const s of ['l', 'r']) { const w = want[s]; if (!w) { now[s] = null; continue; } now[s] ??= { ...Object.fromEntries(KEYS.map((n) => [n, w[n] ?? 0])) }; for (const n of KEYS) now[s][n] += ((w[n] ?? 0) - now[s][n]) * e; } now.lean = (now.lean ?? 0) + ((want.lean ?? 0) - (now.lean ?? 0)) * e; } };
+}
+
+// ---- headsets: a padded band over the hair, two ear cushions and a small microphone before the mouth, hung on the head
+function headset() {
+  const parts = [], add = (g, c) => { g = g.index ? g.toNonIndexed() : g; const col = new THREE.Color(c), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) col.toArray(a, i); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); parts.push(g); };
+  const W = 0.083, Y = 0.030, arc = new THREE.CatmullRomCurve3(Array.from({ length: 13 }, (_, i) => { const a = (i / 12) * Math.PI; return new THREE.Vector3(-Math.cos(a) * (W + 0.006), Y + Math.sin(a) * 0.125, 0.004); })), band = new THREE.TubeGeometry(arc, 32, 0.0045, 8); { const p = band.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, 0.004 + (p.getZ(i) - 0.004) * 2.6); band.computeVertexNormals(); } add(band, 0x16181a);
+  for (const s of [-1, 1]) { const cup = new THREE.CylinderGeometry(0.030, 0.034, 0.022, 24), pad = new THREE.TorusGeometry(0.026, 0.0105, 10, 26); cup.rotateZ(s * Math.PI / 2 * -1); cup.scale(1, 1.18, 0.95); cup.translate(s * (W + 0.018), Y - 0.012, 0.004); add(cup, 0x1f2326); pad.rotateY(Math.PI / 2); pad.scale(1, 1.18, 0.95); pad.translate(s * (W + 0.002), Y - 0.012, 0.004); add(pad, 0x0c0d0e); }
+  const boom = new THREE.CatmullRomCurve3([[-W - 0.022, Y - 0.03, -0.004], [-W - 0.018, Y - 0.062, -0.05], [-W + 0.012, Y - 0.082, -0.095], [-0.030, Y - 0.086, -0.128]].map((p) => new THREE.Vector3(...p))); add(new THREE.TubeGeometry(boom, 20, 0.0022, 6), 0x26292c); const mic = new THREE.SphereGeometry(0.0085, 12, 8); mic.scale(1.5, 1, 1); mic.translate(-0.028, Y - 0.086, -0.130); add(mic, 0x0a0a0a);
+  const g = new THREE.BufferGeometry(), n = parts.reduce((a, p) => a + p.attributes.position.count, 0); for (const k of ['position', 'normal', 'color']) { const a = new Float32Array(n * 3); let o = 0; for (const p of parts) { a.set(p.attributes[k].array, o); o += p.attributes[k].array.length; } g.setAttribute(k, new THREE.BufferAttribute(a, 3)); } return g;
+}
+
+// ---- the watch: who sits where. ways: what somebody at this desk does, one after the other in no fixed order
+const DESK = ['type', 'ball', 'ball', 'watch', 'half', 'touch', 'hands'], EARS = ['listen', 'ball', 'half', 'type', 'watch', 'listen'];
+export const WATCH = [
+  { id: 'helm', wears: 'watch', helm: 'p', ears: 1, at: 3 }, { id: 'depth', wears: 'watch', helm: 's', ears: 1, at: 9 },
+  { id: 'sonar', wears: 'watch', ways: EARS, ears: 1, at: 1 }, { id: 'flank', wears: 'rolled', ways: EARS, ears: 1, at: 14 }, { id: 'tracks', wears: 'watch', ways: DESK, ears: 1, at: 5 }, { id: 'chart', wears: 'watch', ways: DESK, at: 12 },
+  { id: 'torpedoes', wears: 'rolled', ways: DESK, ears: 1, at: 7 }, { id: 'missiles', wears: 'watch', ways: DESK, ears: 1, at: 16 }, { id: 'drones', wears: 'watch', ways: DESK, at: 22 }, { id: 'damage', wears: 'engineer', ways: DESK, ears: 1, at: 18 },
+  { id: 'officer', wears: 'watch', stand: [0.87, -16.55, -Math.PI / 2], plan: 'table', at: 11 }, { id: 'captain', wears: 'watch', stand: [-0.87, -17.25, Math.PI / 2], plan: 'talk', at: 27 }, { id: 'chief', wears: 'cap', stand: [0.62, -19.75, 0.12], plan: 'round', at: 33 },
+];
+const PLAN = { table: [['idle', 6], ['lean', 14], ['point', 5], ['lean', 9], ['look', null]], talk: [['talk', 9], ['lean', 11], ['hips', 8], ['idle', 5]], round: [['hips', 9], ['look', null], ['ease', 10], ['idle', 7], ['look', null]] };
+const LEAN = { l: at(-0.27, 1.005, -0.265, { tip: 4, turn: 14, curl: 0.12 }), r: at(0.27, 1.005, -0.265, { tip: 4, turn: 14, curl: 0.12 }), lean: 24, look: [0, 0.5] };
+
+export function createWatch({ deck = 2.9, posts, match = 5, people = WATCH, lights = null } = {}) {
+  const rig = crewmanRig(), men = createCrewmen(people.length), g = new THREE.Group(), list = [], sets = new THREE.InstancedMesh(headset(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 }), people.length); sets.frustumCulled = false; g.add(men, sets); void lights;
+  const dice = (s) => { let v = s * 7919 + 13; return () => { v = (v * 16807) % 2147483647; return v / 2147483647; }; };
+  for (const w of people) {
+    const told = personAt(match, 4, 'navy', w.at), who = personOf(told), post = posts.find((p) => p.id === w.id), seat = !w.stand, p = { ...w, x: seat ? post.at[0] : w.stand[0], y: deck, z: seat ? post.at[2] : w.stand[1], h: seat ? post.facing : w.stand[2], size: who.size, wear: who.wear(CLOTHES[w.wears]), form: who.form, body: createBody(rig, { seed: told.n, form: who.form, manner: seat ? null : mannerOf(told.n, { woman: who.woman, age: told.age }) }), r: dice(w.at + 3), left: 0, n: 0 };
+    p.lay = sitting(p.body, { size: who.size, stands: !seat, seed: told.n }); list.push(p); choose(p); p.lay.step(1); p.left *= p.r();
+  }
+  function choose(p) {
+    if (p.helm) { const o = HELM[p.helm](); p.lay.take(o); p.look = o.look; p.left = 9 + 9 * p.r(); return; }
+    if (p.plan) { const l = PLAN[p.plan], [act, time] = l[p.n++ % l.length]; if (act === 'lean') { p.body.play('idle', { over: 0.5 }); p.lay.take(LEAN); p.look = LEAN.look; } else { p.lay.take({}); p.body.play(act, { over: 0.5 }); p.look = null; } p.left = time ? time * (0.8 + 0.5 * p.r()) : p.body.length; return; }
+    let w; do w = p.ways[Math.floor(p.r() * p.ways.length)]; while (w === p.was && p.ways.length > 1); p.was = w; const o = DO[w]({ k: 0 }); p.lay.take(o); p.look = o.look; p.left = o.for[0] + (o.for[1] - o.for[0]) * p.r();
+  }
+  const H = rig.B.head, C = V().fromArray(rig.rest, H * 3), eyes = V().fromArray(rig.rest, rig.B.eye_l * 3).add(V().fromArray(rig.rest, rig.B.eye_r * 3)).multiplyScalar(0.5), hang = new THREE.Vector3(0, eyes.y - 0.022, eyes.z + 0.088).sub(C), m = new THREE.Matrix4(), one = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  return { group: g, men, list, clothes: CLOTHES, away: new Set(), // away: ids of those who have left their station, to the player for one
+    step(dt, camera) {
+      const here = list.filter((p) => !this.away.has(p.id)); let n = 0;
+      for (const p of here) { if ((p.left -= dt) < 0) choose(p); p.lay.step(dt); if (p.look) { p.glance = (p.glance ?? 0) - dt; if (p.glance < 0) { p.glance = 1 + 3 * p.r(); p.aside = (p.r() - 0.5) * (p.ways ? 0.75 : 0.4); p.down = (p.r() - 0.5) * 0.16; } p.body.gaze = [p.look[0] + p.aside, p.look[1] + p.down]; } else p.body.gaze = null; p.body.near = 0.8; p.body.step(dt); }
+      men.userData.show(here, dt, camera);
+      for (const p of here) if (p.ears) { const { P, D } = p.body, a = Qn().setFromAxisAngle(UP, -p.h), d = Qn().fromArray(D, H * 4), v = V().fromArray(P, H * 3).add(hang.clone().applyQuaternion(d)).multiplyScalar(p.size).applyQuaternion(a).add(one.set(p.x, p.y, p.z)); m.compose(v, a.multiply(d), one.setScalar(p.size)); sets.setMatrixAt(n++, m); } sets.count = n; sets.instanceMatrix.needsUpdate = true;
+    },
+    dispose() { men.userData.dispose(); sets.geometry.dispose(); sets.material.dispose(); } };
+}
