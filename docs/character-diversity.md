@@ -1,6 +1,6 @@
 # Character diversity
 
-How the detailed crew becomes many different people. **The owner approved this architecture on 30 December 2026, reviewed the trial, refused its third face and commissioned the full first set in one pass. That set is made, and the owner approved its look on the same day. Its release into the public game is still open.** It lives in the model viewer and behind `?newcrew` in a developers' build. The public crews are unchanged.
+How the detailed crew becomes many different people. **The owner approved this architecture on 30 December 2026, reviewed the trial, refused its third face and commissioned the full first set in one pass. That set is made, and the owner approved its look on the same day. On 31 December the owner approved preparing it for release.** In the branch of pull request 130 these are the only crews; nothing of those before is fetched any more. It goes live with the final word of the owner.
 
 ## Result of the full set
 
@@ -33,7 +33,7 @@ No frame of these 30 runs took longer than 16.67 ms; the longest took 13.4 (toda
 - **Checked on 31 December 2026:** all 26 roles looked at; 66, 162 and 324 people on 6, 15 and 30 ships come and go four times: everybody drawn, 209 programs from start to end, no growth; eight matches in a row leave nothing behind; a hosted match with a guest and a latecomer (all three got the same match number, which decides who is who); all steps of the browser test with the new crews; the graphics card taken away and given back (the crews come back; the whole game stays too dark afterwards, with today's crews as well: the surrounding light is not made again).
 - **Not measured:** weaker computers. How to: `tools/people/README.md`, "Measuring on other computers".
 
-**Before it goes live:** the owner's release; a decision on the allowances marked "Not yet confirmed" in `tools/perf/exceptions.json`; the largest fleet looked at again for the slow patch; the credit for the recorded movement (CC BY, see CREDITS.md) where players can read it; a weaker computer measured.
+**Before it goes live:** the owner's release. Done on 31 December 2026: the allowances for triangles are confirmed by the owner (444,000 and 199,000 for the whole shared files), the credit for the recorded movement stands in the guide of the game, and the things in hand have small files of their own. A weaker computer has not been measured.
 
 **Small and known, left for later by the owner's decision** (most of all for first person inside submarines, where people are seen from close by for long): somewhat expressionless faces and eyes; mouths at rest that are alike; small places where equipment runs into clothes; hands sit a little below the rim of the destroyer's valve wheel; beards and short curls look slightly speckled from very close; freckles and pores are one picture shared by all; a tiny notch in one trouser hem at the heel.
 

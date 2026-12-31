@@ -5,8 +5,7 @@
 import * as THREE from 'three';
 import { shared, SUN } from './water.js';
 import { PIECES as COUNT } from './shipdamage.js';
-import { BEND_HEAD, BEND_BODY } from './peoplefigure.js';
-import { crewBook, crewShade } from './crewbook.js';
+import { crewBook, crewShade, BEND_HEAD, BEND_BODY } from './crewbook.js';
 
 const BOX = [new THREE.Vector3(-46, -3, -172), new THREE.Vector3(46, 64, 172)], LAYER = 5, FAR = 2600, SIZE = { low: [2048, 512], medium: [4096, 1024], high: [4096, 1024] };
 const none = { value: new Array(COUNT).fill(0) }, gone = { value: none.value };

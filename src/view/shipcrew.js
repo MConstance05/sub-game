@@ -1,6 +1,6 @@
 // The few people on the deck of the destroyer, only for looks: at the anchor gear, at a boat, with a paint roller, on lookout, by the helicopter pad and on the way from one end to the other.
-// While the ship fights they get under cover, and whoever is near a hole or a fire is gone. How they look: peoplefigure.js, how they move: crewmoves.js
-import { createPeople, outfit } from './peoplefigure.js';
+// While the ship fights they get under cover, and whoever is near a hole or a fire is gone. How they look and move: crewjobs.js
+import { createPeople, outfit } from './crewjobs.js';
 import { wrapAngle, clamp } from '../sim/constants.js';
 import { FORM } from './cargohull.js';
 import { Vector3 } from 'three';

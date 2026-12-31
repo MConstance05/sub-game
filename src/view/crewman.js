@@ -1,12 +1,11 @@
 // The detailed people: one body with a real face and hands, dressed in pieces that can be put on and left off, in four levels of detail. crewmotion.js moves them.
 // The shapes, the bones and the movements are in assets/people/crewman.glb and the finest shape in crewman-near.glb; tools/people in this repository makes both, and the pictures.
-// Everybody is drawn together: seven materials for each level, whatever anybody wears. Bones and colours lie in the picture of the crew (peoplefigure.js), so the shadows work for them too
+// Everybody is drawn together: seven materials for each level, whatever anybody wears. Bones and colours lie in the picture of the crew (crewbook.js), so the shadows work for them too
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { throughWater } from './seabed.js';
-import { BEND_HEAD, footSpot } from './peoplefigure.js';
-import { crewBook, places, clear, bookData, BOOKWIDE, letGo, crewShade } from './crewbook.js';
+import { crewBook, places, clear, bookData, BOOKWIDE, letGo, crewShade, BEND_HEAD } from './crewbook.js';
 import { rigFrom } from './crewrig.js';
 import { shapeBook, headBook, shapeReach, placeOf, writeForm, SHAPE_HEAD, IRIS } from './crewshape.js';
 import { OUTFITS } from './crewwear.js';
@@ -37,6 +36,10 @@ export function dressed(o) {
 export const washed = (o, worn) => { const k = 1 - 0.07 * worn; o.dyes = o.dyes.map((c, i) => ([0, 1, 5].includes(i) ? [c[0] * k, c[1] * k, c[2] * k, c[3]] : c)); return o; };
 const made = new Map(); export function outfitOf(name, worn = 0, rest = false) { const id = `${name} ${worn} ${rest}`; if (!made.has(id)) { const l = OUTFITS[name], o = washed(dressed(rest ? { ...l, wear: l.wear.map((w) => (w === 'goggles_down' ? 'goggles_up' : w)) } : l), worn); made.set(id, o); } return made.get(id); } // the same for everybody who wears it; worn: 0 to 2, washed less or more often; rest: goggles pushed up
 
+// The soft dark spot under everybody's feet
+let feet = null; const footSpot = () => { if (feet) return feet; const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 1, 16, 16, 16); g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(0.45, 'rgba(0,0,0,0.28)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32);
+  return (feet = { spot: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), dark: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }) });
+};
 let kit = null, coming = null, finer = null, again = 0; export const crewmanReady = () => !!kit, crewmanRig = () => kit?.rig, hangers = () => kit?.hang ?? [], crewmanInfo = () => kit && { levels: kit.levels.map((l) => l && Object.fromEntries(Object.entries(l).map(([k, g]) => [k, g.index.count / 3]))), parts: kit.parts, close: !!finer?.done };
 const loader = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const files = new Map(), fileOf = (name) => { if (!files.has(name)) files.set(name, fetch(url(name)).then((r) => r.blob())); return files.get(name); }; // half: for whoever is not looked at from close by, half as large, from the same file

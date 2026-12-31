@@ -1761,8 +1761,6 @@ try {
   if (import.meta.env.DEV || import.meta.env.VITE_DEBUG || bench) window.game = { onMessage, playAs(s) { session = s; }, stage, hud, interp, play, frame, sendHelm, THREE, sound, sub: createSubmarine, dart: createDart, tails: { createTorpedo, createMissile, createBooster, createDrone, createMine }, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent, shows, guide, watch, get eyes() { return eyes; } };
   // The model viewer of the developers (src/dev), in builds made for that only: in the public one this is never true, and nothing of it is in there
   if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG) && location.hash.startsWith('#inspect')) { loading.done(); await (await import('./dev/inspect.js')).start(window.game); } else {
-  if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG) && /[?&]crewman\b/.test(location.search)) await (await import('./dev/crewtest.js')).start(stage); // the new crew members on a carrier, for the developers only
-  if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG) && /[?&]newcrew\b/.test(location.search)) await (await import('./view/crewjobs.js')).newCrews({ same: /[?&]newcrew=same\b/.test(location.search), renderer: /[?&]unpacked\b/.test(location.search) ? null : stage.renderer }); // the detailed people in place of all crews, for the developers only
   // Have the graphics card get everything ready before the menu opens, so that nothing stutters there or in play
   await loading.step(0.55, 'Getting your graphics card ready');
   idleFrame(0.01);

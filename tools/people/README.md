@@ -23,7 +23,7 @@ After a change run that step, those that need it, and `all.sh`: vest changed: `g
 
 ## Looking at them
 - Model: `look.mjs --model crewman` (viewer.md of the visual skill). `state=<movement>`, `set=set_:<n>` clothing, `set=helmet:0` or any other piece off, `set=test:<n>,much:0.8` bends one joint, `lod=0..3`, `at=x,y,z,radius`. Always ask for the finest level for close-ups.
-- In the game: `node deck.mjs --out <dir> --shots near,work,walk --clock night --tilt 0.1`; `--speed game,group,face --size 3440x1440` measures 0, 8 and 40 people in turns. By hand: a developers' build with `?crewman` in the address.
+- In the game: `node crews.mjs` (below).
 
 ## In the game's code
 - `src/view/crewmotion.js`: bodies: `createBody` plays, blends and poses; breathing, blinking, gaze and a leaning deck are added on top; feet that stand stay where they are. `createActor` walks one through a plan. No three.js, so it is tested in Node (`test/crewman.test.js`).
@@ -31,15 +31,17 @@ After a change run that step, those that need it, and `all.sh`: vest changed: `g
 - `src/view/crewrig.js`: reads skeleton, attachment points (`at_*`) and movements from the GLB.
 
 - `src/view/crewbook.js`: the shared picture that holds everybody's joints. A ship reserves room for its crew (`places().room`) when it is made and gives it back when it is gone. There is no limit on the number of people besides the largest picture the graphics card takes (thousands).
-- `src/view/crewjobs.js`: lets the detailed people stand in for the crews of all ships, with the interface of `createPeople`, so ships need no change.
+- `src/view/crewjobs.js`: what ships use: `createPeople`, `outfit`, `loadPeople`, `peopleWarm`. It turns the places and tasks of a crew into people who are drawn.
 - `DETAIL` in `crewman.js` is where a lower graphics setting would act: finest level, how far each level reaches, how often distant people move.
 
-## In place of today's crews
-Not in the public game: the owner decides when. In a build for developers `?newcrew` in the address puts them on every ship. They are made and drawn once during loading, before the warm-up, so nothing is built in play.
+## The crews of the game
+Since 31 December 2026 these people are the only ones in this branch: nothing of the crews before them is fetched any more, and `crewjobs.js` draws whoever `deckcrew.js`, `deckops.js`, `hangar.js` and `shipcrew.js` place. They are loaded under the loading screen and drawn once before the warm-up, so nothing is built in play. `?unpacked` in the address of a developers' build leaves their pictures as they are in the files.
 
-- `node crews.mjs --out <dir> --fleet usual|most|double --crews new|old` looks at whole fleets; `--acts ease,paint --frames 6 --side 1.1` films single movements; `--check 1` lets fleets come and go four times and reports people asked for and drawn, shader programs, shapes and memory. Nothing is timed.
-- Times: `npm run perf -- render --only carrier-deck,fleet --address newcrew`, then `--address none`; the same with `startup`.
-- Movements of today's crews (`crewmoves.js`) are carried over to the new skeleton at the end of `moves.mjs`. A new movement there comes along by its name in that list; a test fails if one is missing.
+- **What they hold** (binoculars, crank, roller, broom, chocks, bag, line, light wands): `src/view/crewheld.js` with `held.bin`, `held-color.webp` and `held-folds.webp` (105 KB). `node held.mjs` makes them out of the files of the crews before, which only git still has. A new thing in hand better comes from Blender: a shape and a place for each step of the movement.
+
+- `node crews.mjs --out <dir> --fleet usual|most|double [--crews unpacked]` looks at whole fleets; `--acts ease,paint --frames 6 --side 1.1` films single movements; `--check 1` lets fleets come and go four times and reports people asked for and drawn, shader programs, shapes and memory. Nothing is timed.
+- Times: `npm run perf -- render --only carrier-deck,carrier,fleet --with <a version from git>`; the same with `startup`. Always with `--size 3440x1440` on the owner's computer.
+- The movements of the crews before (`firstmoves.js`, simple poses on a small skeleton) are carried over to this skeleton at the end of `moves.mjs`. A new movement there comes along by its name in that list; a test fails if one is missing.
 - A new ship calls `createPeople(count)` and `dispose()`, nothing else.
 
 **Checked on 2026-12-30:** usual (7 crews, 74 to 88 people), largest (16, 170 to 184) and double fleet (32, 340 to 368): everybody drawn, 209 programs from start to end, JavaScript memory back to 53 to 55 MB after each round.
@@ -62,7 +64,6 @@ After the refinement of the clothes (same day, two runs each in turns, **at 1920
 **Memory on the graphics card** after loading, whole game: 1,438 MB with today's crews, 1,660 MB with these (+222; before the savings +241), 1,688 MB with all faces and builds. **Since 31 December the pictures are packed on the card while the game loads (`src/view/squeeze.js`): 1,517 MB (+79).** Newest times and memory: `docs/character-diversity.md`. Where it went before packing, once for any number of people: skin 48 MB, cloth 48, equipment 48, clothes of the other jobs 48 (each two pictures of 2048 and one of 1024), hair and eyes 4, shapes and triangle lists 26.
 - Saved so far: equal triangle lists are made once and kept in 16 bits where that is enough; the skin's third picture stays at 1024 (no visible difference at a hand's breadth); large pictures are fetched at once instead of the small ones first when both would be needed.
 - Looked at and left alone: the colour and relief of cloth and equipment at 1024 (they lose clearly more than the skin does, by the numbers about 37 dB against 42; not judged by eye).
-- Goes when today's crews are replaced: about 27 MB of their pictures, once the things they hold (binoculars, crank, roller, bag) have a small picture of their own. They share those of today's crew.
 - `squeeze.js` can pack other pictures of the game as well. It costs loading time (about a second more on the first visit) and no download. KTX2 files would save the loading time and cost download.
 
 **Accepted costs:** beyond the guide for people in draw calls, triangles, memory and size. Each has an allowance of its own in `tools/perf/exceptions.json`, just above what was counted, with the allowance before, the reason and an end on 2027-06-30. When the crews go live, `npm run perf -- quick` compares them with today's for the first time: expect `carrier-deck/draws.mean` (about +100) to ask for a decision. Memory after loading stays inside its budget of 1,600 MB.
@@ -81,7 +82,6 @@ Plan and results: `docs/character-diversity.md`. One mesh for everybody. `shapes
 - **Another haircut, beard or bun:** `hairdo.py` (run by `hair`), a line in `STYLES` or `BEARDS`. Shaved, clipped and thinning heads need no piece; the shader shortens and thins the usual cut.
 - **Another build:** an entry in `BUILDS`; `run.sh t_build` shows it dressed. Weight runs from -0.6 (slim) to 1 (heavy).
 - **Look:** `look.mjs --model people --params "set=row:0,bare:1"`: `row` 0 the six men, 1 the four women, 3 and 4 skins, 5 and 6 ages, 7 and 8 builds, 10 heights, 11 and 12 hair, 13 beards, 16 and 17 mixed faces, 18 to 21 heavy and older, 22 a crew, 23, 24 and 25 whoever is dealt for carrier, destroyer and container ship; `from` and `number` pick (at most 9 at a time), `face`, `build`, `height`, `style` hold one thing for everybody, `each:1` gives each another outfit; `grey`, `set_`, `test`, `jaw`, `blink`, `state=busy`; `light=lamp` a deck lamp at night.
-- `?newcrew=same` in the game: one identity for everybody, to compare times.
 - What sits on the head stays where it is: the shapes leave the skull alone, and only the chin strap moves with the chin.
 - Around the eyes everything moves as one piece, or lids no longer close on the ball.
 - Hard pieces move whole (`HARD`); a belt gives way like the cloth under it.
@@ -142,7 +142,7 @@ Build it in `gear.py` or `headgear.py` from the parts in `solid.py`, give it a p
 - A clear lens that is invisible from the front: its faces were wound inwards and culled. Draw it opaque once to tell this from a faint material. It mirrors every bend of its mesh, so its normals come from a smooth sheet, not from its triangles.
 - Shells made with `dome` need their normals outwards, or the rims turn out like a crown.
 - Foam against the face: where the face falls away, reach deeper too early rather than too late; a little inside the skin cannot be seen.
-- Several `deck.mjs` at once: build once, then `--built 1`, or they write into each other's folder.
+- Several `crews.mjs` at once: build once, then `--built 1`, or they write into each other's folder.
 
 ## Measuring on other computers
 
@@ -157,10 +157,10 @@ npm ci
 Then, for the desktop computer:
 
 ```powershell
-$env:SIZE = '3440x1440'; $env:QUALITY = 'high'
+$env:SIZE = '3440x1440'; $env:QUALITY = 'high'; $env:OLD = 'origin/main'
 node tools/perf/sequence.mjs tools/perf/plans/crews-elsewhere.json 90
 ```
 
 For the laptop the same with `1920x1080`, once with `high` and once with `low`, and once more after 15 minutes of play, because a thin laptop slows down when it is hot. **Copy the folder `.perf/sequence` away after each block**, the next one writes over it.
 
-What to look at, today's crews against the new ones, always the middle of the three runs: `fps.mean`, `fps.low1` and the frames above 16.67 ms in `fleet` and `most`; the longest first start in `start-…`; the graphics memory after loading (built-in graphics share it with everything else); and any warning about packed pictures in the log: a card that can't read them holds about 170 MB more. If a weak computer needs relief, `DETAIL` in `crewman.js` is there for it: `finest: 1` leaves out the closest level and the large pictures, `reach` and `pace` draw and move people with less effort further away.
+`OLD` is a version without the new crews: main until they are merged, afterwards the last commit before that. What to look at, that version against this one, always the middle of the runs: `fps.mean`, `fps.low1` and the frames above 16.67 ms in `fleet` and `most`; the longest first start in `start`; the graphics memory after loading (built-in graphics share it with everything else); and any warning about packed pictures in the log: a card that can't read them holds about 170 MB more. If a weak computer needs relief, `DETAIL` in `crewman.js` is there for it: `finest: 1` leaves out the closest level and the large pictures, `reach` and `pace` draw and move people with less effort further away.

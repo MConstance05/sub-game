@@ -53,7 +53,7 @@ Options
   --size 2560x1440   --dpr 1   --quality low|medium|high   --repeat 3   --stress (also scenes beyond the game's limits)   --long (also whole fights)
   --trace <folder>   with render: what the browser did in every frame above 16.67 ms (cleaning up memory, uploads, programs), one file for each run. Only for finding causes
   --raw <folder>     with render: every single frame of every run, without recording anything else
-  --address <word>   with startup and render: a build for developers, opened with this word in its address (or none), e.g. --address crewman, or newcrew for the detailed crew in place of all others
+  --address <word>   with startup and render: a build for developers, opened with this word in its address (or none), e.g. --address unpacked for the crews with their pictures as they are in the files
   --counts           only what needs no graphics card      --profile  also: which files the time goes to
   --open             opens the page when it is done        --json <file>  --md <file>  --html <file>  also writes them there`;
 
@@ -74,7 +74,7 @@ const PARTS = {
     const a = auditAssets(v.root), b = auditBuild(buildOf(v)), M = {}; for (const f of a.files) { if (!f.card && !f.triangles) continue; const p = `asset/${f.file}`; M[`${p}/bytes`] = metric(f.bytes / MB, 'MB', 'counted'); M[`${p}/card`] = metric(f.card / MB, 'MB', 'estimated'); if (f.triangles) { M[`${p}/triangles`] = metric(f.triangles, 'triangles', 'counted'); M[`${p}/draws`] = metric(f.draws, 'calls', 'counted'); } }
     const once = new Map(); for (const f of a.files) { for (const p of f.pictures ?? []) once.set(p.hash, p.card); if (f.shapeBytes) once.set(f.hash, f.shapeBytes); } // a picture in two files counts once
     M['assets/card'] = metric([...once.values()].reduce((x, y) => x + y, 0) / MB, 'MB', 'estimated'); M['assets/bytes'] = metric(a.files.reduce((n, f) => n + f.bytes, 0) / MB, 'MB', 'counted'); M['assets/twice'] = metric(a.twice.length, 'files', 'counted');
-    M['build/first.sent'] = metric(b.first.sent / MB, 'MB', 'counted'); M['build/first.bytes'] = metric(b.first.bytes / MB, 'MB', 'counted'); M['build/first.files'] = metric(b.first.files, 'files', 'counted'); M['build/code.sent'] = metric(b.by.code.sent / 1024, 'KB', 'counted'); for (const k of ['models', 'pictures', 'fonts', 'other']) if (b.by[k]) M[`build/${k}.sent`] = metric(b.by[k].sent / MB, 'MB', 'counted');
+    M['build/first.sent'] = metric(b.first.sent / MB, 'MB', 'counted'); M['build/first.bytes'] = metric(b.first.bytes / MB, 'MB', 'counted'); M['build/later.sent'] = metric(b.later.sent / MB, 'MB', 'counted'); M['build/first.files'] = metric(b.first.files, 'files', 'counted'); M['build/code.sent'] = metric(b.by.code.sent / 1024, 'KB', 'counted'); for (const k of ['models', 'pictures', 'fonts', 'other']) if (b.by[k]) M[`build/${k}.sent`] = metric(b.by[k].sent / MB, 'MB', 'counted');
     return { metrics: M, files: a.files.map(({ file, bytes, card, triangles, draws, twice }) => ({ file, bytes, card, triangles, draws, twice })), twice: a.twice };
   }),
   sim: async (V, { full = O.full, counted = O.counts, set = full ? 'full' : 'quick' } = {}) => (await runSim(V.map((v) => v.root), { set, repeat: counted ? 0 : full ? 3 : Math.max(3, repeat), onRun: (i, k) => say(`  round ${i + 1}, ${V[k].name}`) })).map((r) => { const { metrics, faults } = simMetrics(r, metric); return { metrics, failed: faults.map((why) => ({ id: 'sim', why })), ...(set === 'full' && !counted && { growth: growth(r.runs) }) }; }),

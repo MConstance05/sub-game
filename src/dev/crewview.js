@@ -38,7 +38,7 @@ function make(ctx) {
 }
 export function crewEntry() {
   if (!crewman.crewmanReady()) return null; const clips = Object.keys(crewman.crewmanRig().clips);
-  return { id: 'crewman', name: 'Flight deck crew member (new)', cat: 'people', kind: 'human', make, states: ['idle', ...clips.filter((c) => c !== 'idle'), 'round'].map((c) => [c]), lods: [1.5, 6, 20, 60],
+  return { id: 'crewman', name: 'Flight deck crew member', cat: 'people', kind: 'human', make, states: ['idle', ...clips.filter((c) => c !== 'idle'), 'round'].map((c) => [c]), lods: [1.5, 6, 20, 60],
     opts: [pick('set_', 'Dressed as', SETS), pick('colour', 'Colour of the work', Object.keys(COLOURS), undefined), flag('helmet', 'Helmet and headset', 1), pick('goggles', 'Goggles', ['none', 'on the helmet', 'before the eyes'], 1), flag('vest', 'Float vest', 1), flag('radio', 'Radio', 1), flag('belt', 'Belt', 1), flag('gloves', 'Gloves', 1), flag('tool', 'Spanner'), flag('jersey', 'Jersey (off: shirt)', 1), flag('nohair', 'Without hair'),
       range('look', 'Looks to the side', -1.3, 1.3, 0), range('nod', 'Looks down', -0.6, 0.6, 0), range('blink', 'Eyes closed', 0, 1, 0), range('jaw', 'Mouth open', 0, 4, 0), range('fist', 'Hands closed', 0, 1, 0), range('breath', 'Breathing', 0, 3, 1), range('pace', 'Speed of the movement', 0, 2, 1), pick('test', 'Joint bent', TEST_NAMES), range('much', 'How far bent', 0, 1, 1), range('lean', 'Deck leans to the right', -0.2, 0.2, 0), range('pitch', 'Deck leans forward', -0.2, 0.2, 0)] };
 }
@@ -52,7 +52,7 @@ export function crewsEntry() {
       g.userData.level = ctx.lod ?? (ctx.dist === null ? 0 : null); for (const p of list) { p.body.edit = opt.test ? bender(rig)(opt.test, opt.much ?? 1) : null; p.body.step(dt); } eye.position = g.position.clone(); eye.position.y += 1; eye.position.z -= far; g.userData.show(list, dt, eye);
     } };
   };
-  return { id: 'crews', name: 'All crew jobs, side by side (new)', cat: 'people', kind: 'human', make, states: ['idle', ...clips.filter((c) => c !== 'idle')].map((c) => [c]), lods: [1.5, 6, 20, 60], opts: [pick('ship', 'Ship', names), range('from', 'From number', 0, 13, 0, 1), range('number', 'How many', 1, 14, 7, 1), range('wide', 'Metres between them', 0.6, 2, 0.95), range('turn', 'Turned', -3.15, 3.15, 0), pick('test', 'Joint bent', TEST_NAMES), range('much', 'How far bent', 0, 1, 1)] };
+  return { id: 'crews', name: 'All crew jobs, side by side', cat: 'people', kind: 'human', make, states: ['idle', ...clips.filter((c) => c !== 'idle')].map((c) => [c]), lods: [1.5, 6, 20, 60], opts: [pick('ship', 'Ship', names), range('from', 'From number', 0, 13, 0, 1), range('number', 'How many', 1, 14, 7, 1), range('wide', 'Metres between them', 0.6, 2, 0.95), range('turn', 'Turned', -3.15, 3.15, 0), pick('test', 'Joint bent', TEST_NAMES), range('much', 'How far bent', 0, 1, 1)] };
 }
 
 // The trial of different people (docs/character-diversity.md): faces, builds, skin and height beside each other, or a group of people in one uniform

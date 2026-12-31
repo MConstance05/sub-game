@@ -46,7 +46,8 @@ export function auditAssets(root) {
 // The built game. sent: as it goes over the wire (text packed; models and pictures as they are, which is what GitHub Pages does with them)
 export function auditBuild(dist) {
   const files = []; (function walk(d) { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) { walk(p); continue; } const b = fs.readFileSync(p), name = path.relative(dist, p).replaceAll('\\', '/'), text = /\.(js|css|html|json|svg)$/.test(name); if (/^perf-/.test(name)) continue; files.push({ file: name, plain: name.replace(/-[\w-]{8}(?=\.\w+$)/, ''), bytes: b.length, sent: text ? zlib.gzipSync(b, { level: 9 }).length : b.length, kind: /\.js$/.test(name) ? 'code' : /\.(glb|pack|bin)$/.test(name) ? 'models' : /\.(webp|png|jpg|ktx2|avif)$/.test(name) ? 'pictures' : /\.woff2?$/.test(name) ? 'fonts' : 'other' }); } })(dist);
-  // What a player fetches before the menu: all of it but the speed test and the older kind of font, which today's browsers leave alone
-  const first = files.filter((f) => !/^assets\/(bench|inspect)-/.test(f.file) && !f.file.endsWith('.woff')); const add = (l, k) => l.reduce((n, f) => n + f[k], 0), by = {}; for (const f of first) { const q = (by[f.kind] ??= { bytes: 0, sent: 0, files: 0 }); q.bytes += f.bytes; q.sent += f.sent; q.files++; }
-  return { files, first: { bytes: add(first, 'bytes'), sent: add(first, 'sent'), files: first.length }, by };
+  // What a player fetches before the menu: all of it but the speed test, the older kind of font, which today's browsers leave alone, and what is only fetched once it is needed: the finest shape of the crews, when somebody
+  // comes within 3 metres of the camera (loadCrewmanClose in src/view/crewman.js)
+  const toFetch = files.filter((f) => !/^assets\/(bench|inspect)-/.test(f.file) && !f.file.endsWith('.woff')), late = toFetch.filter((f) => /^assets\/crewman-near-/.test(f.file)), first = toFetch.filter((f) => !late.includes(f)); const add = (l, k) => l.reduce((n, f) => n + f[k], 0), by = {}; for (const f of first) { const q = (by[f.kind] ??= { bytes: 0, sent: 0, files: 0 }); q.bytes += f.bytes; q.sent += f.sent; q.files++; }
+  return { files, first: { bytes: add(first, 'bytes'), sent: add(first, 'sent'), files: first.length }, later: { sent: add(late, 'sent') }, by };
 }

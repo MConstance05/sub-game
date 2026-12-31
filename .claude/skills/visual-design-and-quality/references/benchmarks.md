@@ -17,7 +17,7 @@ Photograph the benchmark with the same camera as yours and put them side by side
 | People in supporting roles | green-jersey crew member | `--model crewman` | proportions, face, arms, equipment, movement | The owner approved it as foundation and standard, then the clothes of all jobs and the different people (`docs/character-diversity.md`); not for first person |
 | Warship fittings | destroyer | `destroyer` | gun, mast, boats, anchor | latest pass not yet judged |
 
-**Not benchmarks** (older or simpler; do not take them as the standard): the great white (outline and tail are good; face, teeth, eye and skin are not yet), the older deck crew still in the game (`peoplefigure.js`), the radio buoy, the SeaScan drone, the sonar mine, small terrain props.
+**Not benchmarks** (older or simpler; do not take them as the standard): the great white (outline and tail are good; face, teeth, eye and skin are not yet), the radio buoy, the SeaScan drone, the sonar mine, small terrain props.
 
 Update "Standing" when the owner gives an opinion, and move things out of the second list once they are reworked.
 

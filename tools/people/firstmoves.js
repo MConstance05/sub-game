@@ -1,6 +1,6 @@
-// How a person moves: a skeleton of 24 bones and what it does while walking, kneeling, signalling and so on. Each movement is worked out once, while loading, as a row of
-// poses; after that a person is a mix of two rows (peoplefigure.js draws them). Feet stay where they are put down and hands reach for what they work on (two bones and a
-// target). No drawing here. The figure looks along -z, its right is +x, and its feet stand at y = 0
+// How the crews before the present ones moved: a skeleton of 24 bones and what it does while walking, kneeling, signalling and so on, each movement a row of poses. The game no longer has it. It is
+// the source for moves.mjs, which carries these movements over to the people of today, and for held.mjs, which takes from it where the thing in hand is. Feet stay where they are put down
+// and hands reach for what they work on (two bones and a target). The figure looks along -z, its right is +x, and its feet stand at y = 0
 const S = Math.SQRT1_2, arm = (g, s, f = 0) => [g * (0.183 + S * s), 1.445 - S * s, -f]; // in the model the arms are held out and down at 45 degrees
 export const BONES = ['root', 'spine', 'chest', 'neck', 'head', ...['r', 'l'].flatMap((s) => ['clav', 'arm', 'fore', 'hand', 'fing', 'leg', 'shin', 'foot', 'toe'].map((b) => `${b}_${s}`)), 'prop'], B = Object.fromEntries(BONES.map((b, i) => [b, i])), N = BONES.length;
 export const JOINT = [[0, 0.97, 0], [0, 1.09, 0.01], [0, 1.24, 0.01], [0, 1.505, 0.012], [0, 1.585, 0], ...[1, -1].flatMap((g) => [[g * 0.03, 1.45, 0.01], arm(g, 0, -0.012), arm(g, 0.288, -0.012), arm(g, 0.545, -0.004), arm(g, 0.64), [g * 0.092, 0.93, 0], [g * 0.104, 0.505, -0.006], [g * 0.11, 0.095, 0.012], [g * 0.116, 0.03, -0.125]]), [0, 0, 0]];

@@ -49,20 +49,29 @@ test('he looks at what he is told to and stays upright on a deck that leans', ()
   const b = createBody(rig, { seed: 0.3 }); for (let i = 0; i < 60; i++) b.step(1 / 60); b.pose(true); const a = bone(b, 'head'); b.lean = [0.1, 0]; for (let i = 0; i < 60; i++) b.step(1 / 60); b.pose(true); assert.ok(Math.hypot(bone(b, 'head')[0] - a[0], bone(b, 'head')[2] - a[2]) > 0.05);
 });
 
-test('nothing of him is in the public game yet: only the developers\' viewer and test ask for him', () => {
-  const src = new URL('../src/', import.meta.url), all = fs.readdirSync(src, { recursive: true }).map(String).filter((f) => f.endsWith('.js') && !/^dev[\\/]/.test(f)); for (const f of all) if (!/crew(man|rig|motion|jobs|shape|people|cast)\.js$/.test(f)) assert.ok(!/(from |import\()'[^']*crew(man|motion|rig|jobs|shape|people|cast)\.js'/.test(fs.readFileSync(new URL(f.replaceAll('\\', '/'), src), 'utf8').replace(/^.*import\.meta\.env\.DEV.*$/gm, '')), f); // a line that is only there for developers may
+let hooked = false; const urls = () => { if (!hooked) modules.registerHooks({ resolve: (name, at, next) => (name.endsWith('?url') ? { url: 'data:text/javascript,export default ""', shortCircuit: true } : next(name, at)) }); hooked = true; }; // addresses of files, which only the build knows
+test('of the crews before them nothing is left to fetch, and nothing of the developers is in the game', () => {
+  const src = new URL('../src/', import.meta.url), all = fs.readdirSync(src, { recursive: true }).map(String); assert.deepEqual(all.filter((f) => /(^|[\\/])(crew(-color|-folds)?\.(bin|webp)|peoplefigure\.js|crewmoves\.js)$/.test(f)), []);
+  for (const f of all) if (f.endsWith('.js') && !/^dev[\\/]/.test(f)) assert.ok(!/(from |import\()'[^']*\/(dev|tools)\//.test(fs.readFileSync(new URL(f.replaceAll('\\', '/'), src), 'utf8').replace(/^.*import\.meta\.env\.DEV.*$/gm, '')), f); // a line that is only there for developers may
 });
 
-// ---- different people (docs/character-diversity.md): only for the model viewer and ?newcrew
+// ---- what they hold (crewheld.js)
+test('every thing in hand has its shape, and moves as it did in the hands it was made for', async () => {
+  if (!modules.registerHooks) return; urls(); const { readHeld, thingAt, PART, PROP, REST } = await import('../src/view/crewheld.js'), { moves, sample, matrices, STRIDE, BONES, JOINT, B } = await import('../tools/people/firstmoves.js');
+  const kit = readHeld(read('held.bin'), MeshoptDecoder), [part] = kit.points.aPart, [bones] = kit.points.aBone, [uv] = kit.points.uv, seen = new Set(); for (const i of kit.index) seen.add(part[i * 3]); assert.deepEqual([...seen].sort((a, b) => a - b), Object.values(PART).sort((a, b) => a - b)); assert.ok(Math.max(...bones) <= 3); assert.ok(kit.index.length / 3 < 2000); assert.ok(uv.some((v) => v > 0));
+  for (const n in REST) REST[n].forEach((v, i) => assert.ok(Math.abs(v - JOINT[B[n]][i]) < 1e-9, n));
+  const a = new Float32Array(STRIDE), was = new Float32Array(BONES.length * 12), now = new Float32Array(12); for (const act of Object.keys(PROP)) { if (act === 'binos') continue; for (let t = 0; t < 1; t += 0.037) { sample(moves()[act], t, a); matrices({ a, look: [0, 0] }, was, 0); thingAt(kit, act, t, now, 0); for (let i = 0; i < 12; i++) assert.ok(Math.abs(now[i] - was[B.prop * 12 + i]) < 1e-4, `${act} at ${t}: ${now[i]}, not ${was[B.prop * 12 + i]}`); } }
+});
+
+// ---- different people (docs/character-diversity.md)
 const TALL = { legs: 1.033, arms: 1.033, trunk: 0.989, shoulders: 1.035, head: 0.954 }, SMALL = { legs: 0.967, arms: 0.967, trunk: 1.011, shoulders: 0.979, head: 1.046 };
-test('the shapes of other people fit the points of every level, and nothing of the public game fetches them', async () => {
+test('the shapes of other people fit the points of every level', async () => {
   const raw = read('crewshapes.bin'), n = new DataView(raw).getUint32(0, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, n))); assert.ok(raw.byteLength < 2.8e6, `${raw.byteLength} bytes`); assert.ok(J.reach > 0.01 && J.reach < 0.08, 'nobody is that much wider');
   const points = {}; for (const m of [...meshes(far), ...meshes(near)]) { let o = m; while (!/lod\d/.test(o.name)) o = o.parent; points[`${o.name.match(/lod(\d)/)[1]} ${m.material.name}`] = m.geometry.attributes.position.count; }
   let got = 0; for (const part of [J.near, J.far]) { let faces = 0, builds = 0; for (const [k, [f, nf, b, un]] of Object.entries(part.geos)) { assert.equal(un, points[k], k); assert.equal(f, faces, k); assert.equal(b, builds, k); assert.ok(nf <= un, k); faces += nf; builds += un; got++; } assert.equal(faces, part.faces); assert.equal(builds, part.builds); } assert.equal(got, Object.keys(points).length);
   assert.deepEqual(J.shapes.filter((s) => s.kind === 'face').map((s) => s.name).sort(), [...Object.keys(FACES).filter((f) => f !== 'first'), 'aged', 'full'].sort());
-  if (!modules.registerHooks) return; modules.registerHooks({ resolve: (name, at, next) => (name.endsWith('?url') ? { url: 'data:text/javascript,export default ""', shortCircuit: true } : next(name, at)) }); const { readShapes } = await import('../src/view/crewshape.js'); // Node 22.15 or newer
+  if (!modules.registerHooks) return; urls(); const { readShapes } = await import('../src/view/crewshape.js'); // Node 22.15 or newer
   const K = readShapes(raw, MeshoptDecoder), F = J.far.faces + J.near.faces; for (let i = 0; i < F; i += 11) { const a = K.data[i * 2], b = K.data[i * 2 + 1]; for (const n of [a & 4095, (a >>> 12) & 4095, b & 4095]) assert.ok(n < J.nodes, 'follows a node that is not there'); } for (const s of K.shapes) if (s.kind === 'face') assert.ok(s.way.some((v) => Math.abs(v) > 1e-3), `${s.name}: an empty shape`);
-  const src = new URL('../src/view/', import.meta.url); for (const f of fs.readdirSync(src)) if (f.endsWith('.js') && !['crewshape.js', 'crewjobs.js'].includes(f)) assert.ok(!/loadShapes/.test(fs.readFileSync(new URL(f, src), 'utf8')), f);
 });
 
 test('tall and small people move as soundly as the modelled man', () => {
@@ -73,7 +82,7 @@ test('tall and small people move as soundly as the modelled man', () => {
 });
 
 test('the new people know every movement of every crew there is on a ship', async () => {
-  const { CLIPS } = await import('../src/view/crewmoves.js'), text = fs.readFileSync(new URL('../src/view/crewjobs.js', import.meta.url), 'utf8'), names = new Function(`return ${text.match(/const NAMES = (\{[^}]*\})/)[1]}`)();
+  const { CLIPS } = await import('../tools/people/firstmoves.js'), text = fs.readFileSync(new URL('../src/view/crewjobs.js', import.meta.url), 'utf8'), names = new Function(`return ${text.match(/const NAMES = (\{[^}]*\})/)[1]}`)();
   for (const act of Object.keys(CLIPS)) { const n = names[act] ?? act; assert.ok(rig.clips[n], `nobody can ${act}`); assert.ok(rig.clips[n].loop, `${n} ends`); }
 });
 

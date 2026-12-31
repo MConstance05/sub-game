@@ -1,4 +1,4 @@
-// Who somebody is, in a few numbers, turned into what the drawing needs (docs/character-diversity.md). So far only the model viewer and ?newcrew use it; the public crews are untouched.
+// Who somebody is, in a few numbers, turned into what the drawing needs (docs/character-diversity.md).
 // { face, mix: [second face of the same sex, share], build: -0.6 slim to 1 heavy, full: weight in the face beside that of the build, age: 0 (about 22) to 1 (about 55), tone, eyes, hair, style, beard,
 // freckles, height: metres, n: a number of their own } -> { form (crewshape.js, crewmotion.js), size, wear(clothes) (the outfit of crewwear.js, on this person) }
 import { FACES } from './crewcast.js';

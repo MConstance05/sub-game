@@ -3,7 +3,7 @@
 //
 // It also hands the measuring tools (tools/perf) what they cannot reach from outside: people by themselves, in any number.
 import * as THREE from 'three';
-import * as people from '../view/peoplefigure.js';
+import * as people from '../view/crewjobs.js';
 import * as deckcrew from '../view/deckcrew.js';
 
 const NEW = import.meta.glob(['../view/crewman.js', '../view/crewmotion.js', '../view/crewshape.js', '../view/crewpeople.js', '../view/crewwear.js']); // the detailed crew members, in versions of the game that have them
@@ -13,7 +13,7 @@ const KEEP = 600, STYLE = 'position:fixed;left:8px;top:8px;z-index:9999;font:12p
 const seen = (group, mine, files) => { const levels = {}, triangles = {}; group.traverse((m) => { const n = m.userData.lod; if (!m.isInstancedMesh || n === undefined || !m.visible || !m.count) return; levels[n] = Math.max(levels[n] ?? 0, m.count); triangles[n] = (triangles[n] ?? 0) + (m.geometry.index.count / 3) * m.count; }); return { ...mine, drawn: Object.values(levels).reduce((a, b) => a + b, 0), levels, triangles: Object.values(triangles).reduce((a, b) => a + b, 0), files: files ?? [] }; };
 const fetched = (from, word) => performance.getEntriesByType('resource').filter((r) => r.startTime >= from && word.test(r.name)).map((r) => ({ name: r.name.split('/').pop(), bytes: r.decodedBodySize }));
 let detailed = null;
-// People in a group of their own, standing in rows. kind: 'crew' (those of the game), 'crewman' (the detailed ones, all the same man) or 'different' (each with a face, build, skin and height of their own). act: the name of a movement. seen() says who was drawn
+// People in a group of their own, standing in rows. kind: 'crew' (as the crew of a carrier), 'crewman' (all the same man) or 'different' (each with a face, build, skin and height of their own). act: the name of a movement. seen() says who was drawn
 export async function crowd(kind, n, { act = 'idle', wide = 8, gap = 1.3 } = {}) {
   const spot = (i) => ({ x: ((i % wide) - (wide - 1) / 2) * gap, y: 0, z: -Math.floor(i / wide) * gap, h: Math.PI + ((i * 37) % 10) / 12 - 0.4, size: 0.96 + ((i * 7) % 9) / 100 });
   if (kind === 'crewman' || kind === 'different') {
@@ -25,7 +25,7 @@ export async function crowd(kind, n, { act = 'idle', wide = 8, gap = 1.3 } = {})
   }
   const group = people.createPeople(n), dyes = Object.keys(deckcrew.JERSEY); if (!group) return null;
   const list = Array.from({ length: n }, (_, i) => ({ ...spot(i), n: i, look: [0, 0], wear: people.outfit(deckcrew.wearOf(dyes[i % dyes.length], i), i), act, v: { walk: 1.4, run: 4.4 }[act] ?? 0, holds: 'toolbag' }));
-  return { group, show: (dt, camera) => group.userData.show(list, dt, camera), seen: () => seen(group, { kind, asked: n, act }, fetched(0, /crew(-color|-folds)?-[^/]*\.(bin|webp)/)) };
+  return { group, show: (dt, camera) => group.userData.show(list, dt, camera), seen: () => seen(group, { kind, asked: n, act }, fetched(0, /crewman|crewshapes|(skin|cloth|gear)-(color|normal|arm)|\/(hair|eye|held)-/)) };
 }
 
 export async function start(game) {

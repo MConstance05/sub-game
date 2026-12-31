@@ -7,7 +7,7 @@ import { unpack } from './carriermodel.js';
 import { shared } from './water.js';
 import { ZONE_GLSL } from './nearshader.js';
 import { shipMaterial } from './shipdamage.js';
-import { createPeople, outfit } from './peoplefigure.js';
+import { createPeople, outfit } from './crewjobs.js';
 import { wearOf } from './deckcrew.js';
 import { BAYS, HANGAR, STAND } from '../sim/carrierplan.js';
 import { clamp, wrapAngle } from '../sim/constants.js';

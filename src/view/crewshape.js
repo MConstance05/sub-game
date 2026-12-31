@@ -45,7 +45,7 @@ export function writeForm(form, data, at, slot = 0) {
 // How far the eyes sit from where they were modelled, for the bones they turn about: [left, right], each to the right, up, back
 export function eyesOf(form) { const o = [[0, 0, 0], [0, 0, 0]]; if (form && kit) for (const [s, k] of parts(form)) s.eyes.forEach((e, i) => e.forEach((v, c) => { o[i][c] += v * k * side(i ? 0.03 : -0.03, form.uneven ?? 0); })); return o; }
 
-// p and n: a point of the shared shape and its direction, before any bone turns them. Needs BEND_HEAD (peoplefigure.js) before it
+// p and n: a point of the shared shape and its direction, before any bone turns them. Needs BEND_HEAD (crewbook.js) before it
 export const SHAPE_HEAD = /* glsl */ `attribute vec3 iShape; uniform highp usampler2D uShape, uHeads; uniform float uReach;
   uvec2 crewShapeAt(int at) { return texelFetch(uShape, ivec2(at % ${WIDE}, at / ${WIDE}), 0).rg; }
   void crewGo(uvec2 t, float k, inout vec3 p, inout vec3 n) { p += (vec3(uvec3(t.x, t.x >> 12, t.y) & 4095u) - 2048.0) * uReach * k; n += (vec3(uvec3(t.x >> 24, t.y >> 12, t.y >> 20) & 255u) - 128.0) / 127.0 * k; }

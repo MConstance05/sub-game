@@ -1,6 +1,6 @@
 // The people on the flight deck of an aircraft carrier, only for looks: each player's own game moves them. They wear the colour of their work: green for the catapults and
 // the wires, yellow for those who direct, red for weapons, purple for fuel, blue for tugs, brown for the one who looks after a jet, white for safety. They walk about, crouch
-// beside a jet that is being armed, hook on the next one, and run aside for whatever moves. `act` names the movement (crewmoves.js). No drawing here (peoplefigure.js does that)
+// beside a jet that is being armed, hook on the next one, and run aside for whatever moves. `act` names the movement (tools/people/moves.mjs). No drawing here (crewjobs.js does that)
 import { SPOTS, CATS, STRIP, ISLAND, DECK, onDeck } from '../sim/carrierplan.js';
 import { wrapAngle, clamp } from '../sim/constants.js';
 

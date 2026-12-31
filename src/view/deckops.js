@@ -15,7 +15,7 @@ import { wave } from './flags.js';
 import { shared } from './water.js';
 import { newCrew, crewStep, wearOf } from './deckcrew.js';
 import { cutWings, hingeTop, HINGE, UPRIGHT } from './wingfold.js';
-import { createPeople, outfit, peopleWarm } from './peoplefigure.js';
+import { createPeople, outfit, peopleWarm } from './crewjobs.js';
 import { createLamps, tipsOf, tipLamps, HELI_TIPS } from './lamps.js';
 import { clamp, wrapAngle } from '../sim/constants.js';
 

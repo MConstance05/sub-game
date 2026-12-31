@@ -33,7 +33,7 @@ All in `src/view`; the first lines of each file say what it does.
 - **The stern, the rear and the underside** treated as leftovers. Do the worst angle second, not last.
 - **Parts that do not join**: engine nozzles like cubes with gaps, fins that look detached, lids lying level on a sloping deck, a ladder across a door.
 - **Smooth, inflated animals and people.** They follow other rules than machines: [organic.md](organic.md).
-- **People as pegs.** Use the crew figure (`peoplefigure.js`) or a properly shaped body; if you can't make a good one, use a base whose licence allows publishing it (CC0). The owner accepts an import over a poor own model.
+- **People as pegs.** Use the crew figure (`crewman.js`) or a properly shaped body; if you can't make a good one, use a base whose licence allows publishing it (CC0). The owner accepts an import over a poor own model.
 - **Identical copies in a row.** Vary angle, spacing, wear, load, wing fold.
 - **Decimated far versions with stray corners.** The far shape must stay inside the near one (there is a test for parked aircraft).
 

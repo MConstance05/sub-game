@@ -1,7 +1,7 @@
 // moves.mjs: the movements of all people. Walking, standing, starting and stopping come from recorded ones (100STYLE, CC BY 4.0), the rest is posed here on the same bones.
 // Feet that stand stay where they are. -> work/moves.json: for each clip the turn of every bone from its parent, the hips, and the way the whole figure goes
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
-import { CLIPS as OLD, JOINT as OJ, BONES as OB } from '../../src/view/crewmoves.js';
+import { CLIPS as OLD, JOINT as OJ, BONES as OB } from './firstmoves.js';
 import { readBvh, qmul, qinv, qrot, qax, qnorm, slerp, from2, add, sub, dot, len } from './bvh.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), STORE = process.env.PEOPLE_STORE ?? path.join(HERE, '../../../../people'), SRC = path.join(STORE, 'downloads/mocap/100STYLE/Neutral');
 export const S = JSON.parse(fs.readFileSync(path.join(STORE, 'work/parts.json'), 'utf8')).bones, N = S.length, B = Object.fromEntries(S.map((b, i) => [b.name, i])), FPS = 30, RAD = Math.PI / 180, ID = [0, 0, 0, 1];
@@ -166,7 +166,7 @@ const palm = (s, k1, t1) => { const k = dirOf(`hand_${s}`, `middle_01_${s}`), t 
   // up again: the hand goes to the knee, the trunk comes forward over the front foot, that leg pushes, and only then the other foot comes along
   const nr = 75, rise = []; for (let i = 0; i < nr; i++) { const t = i / FPS - 0.3, b = 1 - smooth(1.02, 1.74, t); rise.push(at({ h: 1 - smooth(0.35, 1.62, t), b, up: 0.05 * swing(t, 1.02, 1.74), lean: 20 * swing(t, 0.05, 1.7), over: 1.25 * swing(t, 0.25, 1.9), knee: smooth(1.60, 0.62, t), left: smooth(0.50, -0.15, t), tool: smooth(0.35, -0.3, t) }, W(0))); } put('rise', rise);
 }
-// ---- everything else the crews do on the ships of the game (src/view/crewmoves.js says what the parts of the body are to do), on these bones. So whoever stands on a ship today
+// ---- everything else the crews do on the ships of the game (firstmoves.js says what the parts of the body are to do), on these bones. So whoever stands on a ship today
 // can be one of these people. Two parts of a leg and an arm go to the same places in the room, the hands lie the same way, and standing, walking and the bend of the elbows are our own
 {
   const deg = (v) => v / RAD, lean = ([p = 0, y = 0, r = 0] = [], k = 1) => eul(deg(-y) * k, deg(p) * k, deg(-r) * k), old = (n) => OJ[OB.indexOf(n)], neutral = () => { const p = { D: [ID], hips: [...S[B.pelvis].at] }; for (const [i, b] of S.entries()) if (i) p.D[i] = MAP[b.name] ? A[b.name] : p.D[b.parent]; for (const s of ['l', 'r']) hang(p, s, { ...HANG[s], fwd: 4 }); follow(p, new Set(['l', 'r'].flatMap((s) => [B[`hand_${s}`]]))); return p; };
