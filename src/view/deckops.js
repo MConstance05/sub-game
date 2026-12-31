@@ -6,7 +6,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { throughWater } from './seabed.js';
 import { wreckGeo, wreckMat, WAYS } from './deckwreck.js';
 import { carrierFiles } from './carriermodel.js';
-import { jetView, jetReady } from './jetview.js';
+import { jetView, jetReady, inBay } from './jetview.js';
+import { castsFor, outline } from './sunshade.js';
 import { airModel } from './airmodels.js';
 import { DECK, HANGAR, STAND, STRIP, CATS, SPOTS, PARKED, stripAt } from '../sim/carrierplan.js';
 import { newTraffic, drive } from './decktraffic.js';
@@ -56,6 +57,11 @@ export function wheels(o, q, dt) {
   L.set(L.down, L.hook, !!q.lb); if (q.dk !== undefined && L.down > 0.98) L.part.gear_nose.rotation.y = -(q.nw ?? 0); else L.part.gear_nose.rotation.y = 0;
 }
 
+// A jet with running engines throws the shadow of one that stands ready, which is a single thing (sunshade.js), as long as it is on the deck and nothing is missing from it
+export function deckShade(o, q) {
+  const u = o.userData, as = q.dk !== undefined && !q.fa && !q.lo && !q.wo && !q.sc; if (as && !u.caster && standing('jet')) castsFor(o, outlineOf(standing('jet'))); if (u.caster) u.caster.visible = as;
+}
+
 // ---- where it stands ----------------------------------------------------------------------------
 // The ship is drawn riding the sea, a little beside its place in the rules. An aircraft on deck rides with it, and one that comes in or has just left does so more and
 // more the nearer it is, so that nothing jumps when wheels touch the deck
@@ -82,7 +88,7 @@ function melt(g, skip) {
 }
 function standing(kind) {
   if (still[kind]) return still[kind]; if (!(kit ?? build())) return null; let list;
-  if (kind === 'jet') { if (!jetReady()) return null; const { g, set } = jetView(); set({ thr: 0 }, 0); legs(g).set(1, 0, false); list = melt(g, (o) => o.material.name === 'bay' || o.material.isShaderMaterial); }
+  if (kind === 'jet') { if (!jetReady()) return null; const { g, set } = jetView(); set({ thr: 0 }, 0); legs(g).set(1, 0, false); list = melt(g, (o) => inBay(o) || o.material.isShaderMaterial); }
   else { const m = airModel('helicopter'); if (!m) return null; m.part.sonar.visible = false; list = melt(m.g, () => false); }
   list.sort((a, b) => b[0].attributes.position.count - a[0].attributes.position.count); return (still[kind] = list);
 }
@@ -99,8 +105,9 @@ function parts(kind) {
   if (parted[kind]) return parted[kind]; const l = standing(kind); if (!l) return { body: [], left: [], right: [], top: 0 }; if (kind !== 'jet') return (parted[kind] = { body: l, left: [], right: [], top: 0 });
   const top = hingeTop(l), p = { body: [], left: [], right: [], top }; for (const [geo, mat] of l) { const c = cutWings(geo, top); for (const k of ['body', 'left', 'right']) if (c[k]) p[k].push([c[k], mat]); } return (parted[kind] = p);
 }
+const outlines = new Map(), outlineOf = (l) => { if (!outlines.has(l)) outlines.set(l, outline(l)); return outlines.get(l); };
 const make = (kind) => {
-  const g = new THREE.Group(), p = parts(kind), put = (to, l) => { for (const [geo, mat] of l) { const m = new THREE.Mesh(geo, mat); if (mat.transparent) m.renderOrder = 5.5; to.add(m); } }; put(g, p.body);
+  const g = new THREE.Group(), p = parts(kind), put = (to, l) => { for (const [geo, mat] of l) { const m = new THREE.Mesh(geo, mat); if (mat.transparent) m.renderOrder = 5.5; to.add(m); } if (l.length) castsFor(to, outlineOf(l)); }; put(g, p.body);
   if (p.left.length) { const w = [-1, 1].map((s) => { const o = new THREE.Group(); o.position.set(s * HINGE, p.top, 0); put(o, s < 0 ? p.left : p.right); g.add(o); return o; }); g.userData.wings = w; g.userData.fold = (k) => { g.userData.folded = k; const a = ease(clamp(k, 0, 1)) * UPRIGHT; w[0].rotation.z = -a; w[1].rotation.z = a; if (g.userData.dark) g.userData.dark.scale.x = 1 - 0.34 * ease(clamp(k, 0, 1)); }; g.userData.fold(0); }
   return g;
 };
@@ -238,4 +245,4 @@ function carts(D, q, on, state, dt, far, camera) {
 }
 
 // One of each, for the warm-up
-export function decksWarm() { if (!(kit ?? build())) return []; const g = new THREE.Group(); legs(g).set(1, 1, true); return [...peopleWarm(),  tugShade(), make('jet'), make('heli'), ...[0, 1, 2].flatMap((w) => [wreckOf('jet', w), wreckOf('heli', w)]), shadow('jet'), shadow('heli'), copy(kit.tug), copy(kit.cart), new THREE.Mesh(kit.line, kit.rope), new THREE.Mesh(kit.bar, kit.plain), g]; }
+export function decksWarm() { if (!(kit ?? build())) return []; const g = new THREE.Group(); legs(g).set(1, 1, true); return [...peopleWarm(),  tugShade(), make('jet'), make('heli'), ...[0, 1, 2].flatMap((w) => [wreckOf('jet', w), wreckOf('heli', w)]), shadow('jet'), shadow('heli'), ...['jet', 'heli'].flatMap((k) => { const p = parts(k); return [standing(k), p.body, p.left, p.right].filter((l) => l?.length).map((l) => new THREE.Mesh(outlineOf(l), kit.plain)); }), copy(kit.tug), copy(kit.cart), new THREE.Mesh(kit.line, kit.rope), new THREE.Mesh(kit.bar, kit.plain), g]; }

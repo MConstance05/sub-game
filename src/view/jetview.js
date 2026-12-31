@@ -21,6 +21,7 @@ export async function loadJet(url = file) {
   return model;
 }
 export const jetReady = () => !!model;
+export const inBay = (o) => /^bay\b/.test(o.material.name); // the insides of the weapon bays and of their doors. Blender has called their material bay.001
 export const jetPaint = () => { let map = null; model?.traverse((o) => { if (o.isMesh && o.material.name === 'skin') map ??= o.material.map; }); return map; }; // the picture on its skin, for those that stand on a deck
 
 function clouds() { // a small block of soft noise that repeats, for the vapour and the flames
@@ -228,7 +229,7 @@ export function jetView(arm = null) {
   };
   o.traverse((c) => {
     if (c.name.startsWith('p_')) point[c.name.slice(2)] = c; else if (c.name && c !== o) { part[c.name] = c; c.userData = { base: c.quaternion.clone() }; }
-    if (c.isMesh) { c.material = dress(c.material); if (c.material.name === 'bay') within.push(c); if (c.material.transparent) c.renderOrder = 5.5; /* after the sea (5), which would cover it */ if (c.material.name === 'gold') panes.push(c); if (c.name !== 'lids' && !['skin', 'gold', 'burnt', 'glow', 'throat', 'cabin', 'bay'].includes(c.material.name)) details.push(c); }
+    if (c.isMesh) { c.material = dress(c.material); if (inBay(c)) within.push(c); if (c.material.transparent) c.renderOrder = 5.5; /* after the sea (5), which would cover it */ if (c.material.name === 'gold') panes.push(c); if (c.name !== 'lids' && !inBay(c) && !['skin', 'gold', 'burnt', 'glow', 'throat', 'cabin'].includes(c.material.name)) details.push(c); }
   });
   // Glass seen from both sides: the far side first, then the near one, each with a material of its own. three.js would do the same with one, but look up its program again both times
   if (panes.length && panes[0].material.side === THREE.DoubleSide) {
