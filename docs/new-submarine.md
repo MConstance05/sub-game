@@ -44,6 +44,7 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 |---|---|
 | The room, any view, light or posture | `node tools/boat/model/look.mjs <folder> [views] --crew --light night` |
 | The hull in the sea | `look.mjs sub --address nextboat` of the visual skill |
+| Speed of the control room, going inside and out (graphics card) | `node tools/boat/speed.mjs`; the hull at sea: `npm run perf -- render --scene open-sea --address nextboat`, today's with `--address none` |
 | A walk through the control room (78 s) | `node tools/boat/tour.mjs <file.mp4>` |
 | The boat cut open | `node tools/boat/cutaway.mjs <folder>` |
 | Decks and the place of every system | `node tools/boat/plans.mjs <folder>` |
