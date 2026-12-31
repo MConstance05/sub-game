@@ -38,6 +38,42 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 - **E**: the parts know their system already; add how each is hurt, flooded, isolated and mended.
 - **F**: `share.js` keeps the only true boat with one player. A link between computers takes the place of the two windows; the host of the match must check the station rules (`stations.js`) as well.
 
+## Pictures, film and drawings
+
+| What | Command |
+|---|---|
+| The room, any view, light or posture | `node tools/boat/model/look.mjs <folder> [views] --crew --light night` |
+| The hull in the sea | `look.mjs sub --address nextboat` of the visual skill |
+| A walk through the control room (78 s) | `node tools/boat/tour.mjs <file.mp4>` |
+| The boat cut open | `node tools/boat/cutaway.mjs <folder>` |
+| Decks and the place of every system | `node tools/boat/plans.mjs <folder>` |
+| A folder for a private trial page | `node tools/boat/site.mjs <folder>` |
+
+## Measured so far
+
+Counts only; times need the graphics card and have not been taken.
+
+- Hull: 208,640 triangles, 9 meshes, 2 materials.
+- Inside, with 13 people: 22 to 32 draws, 1.4 to 1.9 million triangles. Most of it is people at the closest detail; the first proposal was 1.2 million.
+- Files: 3.6 MB (room 1.7, surfaces 1.5, hull 0.4), none of them in the public build.
+- `perf sim` and `perf net` against main: within budget.
+
+## Known faults, left on purpose
+
+- The bow wave is the game's own and looks like a smooth hump close by. It belongs to the sea, not to this boat.
+- Name tapes and pockets of the crew tear when an arm is raised, and everybody has the same name: with the crew models.
+- Cloth and skin look smoother than in photographs. The side light is a flat dot.
+- Sitting at the helm, the player sees no hands of their own.
+
+## References
+
+Photographs of the US Navy on dvidshub.net, by number. They are not kept here. Everything else is invented: no real class is copied, and what cannot be known (sonar pages, weapon panels) is made from the game's own rules.
+
+- Control room, desks, screens, crew clothing: 8808070, 8808069, 8808064, 191940, 153754, 8867821, 9555716
+- Weapon training panels: 1536672
+- Hull, deck, coating, sea at the bow: 8808067, 8808068, 8808066, 591897, 4762324, 4765323, 8179529
+- Shape out of the water, stern, waterline: 9210407, 8728656, 9417704, 6392703, 8625282
+
 ## Decided on the way, easy to change
 
 - Seats of the helm moved 0.34 m closer to the sticks than in the grey layout: arms of 1.66 m people did not reach.

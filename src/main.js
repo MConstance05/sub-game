@@ -1448,7 +1448,7 @@ window.addEventListener('mousemove', (e) => {
   v.pitch = clamp(v.pitch - e.movementY * k, -1.35, 0.9);
 });
 window.addEventListener('wheel', (e) => { if (!playing()) return; if (hud.bigMap) { const turn = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 33 : 1); if (e.shiftKey || !wheelDepth(turn)) hud.zoomMap(turn); return; } if (watch.on) { watch.wheel(e.deltaY * (e.deltaMode === 1 ? 33 : 1)); return; } if (eyes.look) return; const l = (play.kill ?? play.chase)?.look; if (l) { l.dist = clamp(l.dist * Math.exp(e.deltaY * 0.0009), 0.6, 4); return; } stage.view.dist = clamp(stage.view.dist * Math.exp(e.deltaY * 0.0009), 75, 330); }, { passive: true });
-window.addEventListener('resize', () => { stage.resize(); hud.resize(); });
+window.addEventListener('resize', () => { stage?.resize(); hud?.resize(); });
 window.addEventListener('beforeunload', (e) => { if (cursorFree || (session?.isHost && !session.alone && lobby?.players.length > 1)) e.preventDefault(); }); // with Ctrl held, W would close the game
 window.addEventListener('pagehide', () => { if (session?.isHost) session.close(); });
 
@@ -1746,6 +1746,7 @@ function keepUp(dt) {
 try {
   if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG) && /\bnextboat\b/.test(location.href)) await (await import('./dev/aboard/outer.js')).sail(); // the next submarine in place of today's, for the developers only
   faults.starting = true; stage = await new Stage(view, terrain).build((part, text) => loading.step(0.2 + part * 0.35, text));
+  stage.resize(); // the window may have changed while the ship was still loading
   stage.onBlast = (p, k) => sound.boom(sound.at(p.x, p.y, p.z, 900), k);
   stage.onSplash = (p, k) => sound.splash(sound.at(p.x, 0, p.z, 900), Math.min(1, k));
   stage.onPod = (p) => sound.canister(sound.at(p.x, p.y, p.z, 420));
