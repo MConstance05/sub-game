@@ -242,14 +242,14 @@ function towed(D, on, dt) {
 }
 
 // Carts that go about their work while nothing flies (decktraffic.js)
-const SEAT = [0, 0.2]; // where one sits in a tug or cart: how much higher than standing, and how far behind its middle
+const SEAT = [0, 0.2, -0.38]; // where one sits in a tug or cart: how much higher than standing, how far behind its middle, and how far to the right: at the wheel, on the left
 function carts(D, q, on, state, dt, far, camera) {
   const show = far < 1200; for (const c of D.wheeled) c.o.visible = show; for (const c of D.traffic.carts) c.lamp.visible = !!c.way; if (!show) { if (D.people) D.people.visible = false; return; }
   const landing = (state.ac ?? []).some((a) => a.ak === 2 && a.g && a.dk === undefined && Math.hypot(a.x - q.x, a.z - q.z) < 1500), hurt = (q.ht?.length ?? 0) > 3 || !!q.ht?.some((h) => h[1] > 12) || Math.abs(q.r ?? 0) > 0.12; // holes far down leave the deck at work, one in the deck itself does not
  
   drive(D.traffic, { movers: on.map((a) => ({ ak: a.ak, ct: a.ct, z: a.on.z })), landing, sp: q.cvn.sp, shut: hurt || !!q.cvn.tu?.some((e, i) => e?.length > 1 && !D.tugs[i]?.low) }, Math.min(dt, 0.1)); for (const c of D.wheeled) { c.o.position.set(c.x, DECK, c.z); c.o.rotation.y = -c.h; }
   if (far < 800 && !hurt) crewStep(D.team, { movers: on.map((a) => ({ i: a.i, ak: a.ak, ct: a.ct, th: a.th, bu: a.bu, aw: a.aw, v: a.v, ...a.on })), landing, sp: q.cvn.sp, carts: D.wheeled, parked: PARKED.filter((_, i) => /\d/.test(q.cvn.pk?.[i] ?? '-')) }, Math.min(dt, 0.1)); if (!D.people) return; D.people.visible = far < 800 && !hurt; if (!D.people.visible) return; for (const c of D.traffic.carts) c.taken = !!c.way; for (const t of D.tugs) t.taken = !!t.busy;
-  D.drivers.forEach((p, i) => { const s = D.seats[i]; p.off = !s.taken; p.h = s.h; p.x = s.x - Math.sin(s.h) * SEAT[1]; p.y = (s.y ?? DECK) + SEAT[0]; p.z = s.z + Math.cos(s.h) * SEAT[1]; }); D.people.userData.show([...D.team.list, ...D.drivers], dt, camera);
+  D.drivers.forEach((p, i) => { const s = D.seats[i]; p.off = !s.taken; p.h = s.h; p.x = s.x - Math.sin(s.h) * SEAT[1] + Math.cos(s.h) * SEAT[2]; p.y = (s.y ?? DECK) + SEAT[0]; p.z = s.z + Math.cos(s.h) * SEAT[1] + Math.sin(s.h) * SEAT[2]; }); D.people.userData.show([...D.team.list, ...D.drivers], dt, camera);
 }
 
 // All the shapes that throw a shadow for something else

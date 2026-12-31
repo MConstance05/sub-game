@@ -21,6 +21,20 @@ Measured again after the performance work in main (f614c7b), same computer and s
 | Shader programs, before and after play | 201 | 206 |
 | Fetched before the menu | 37.0 MB | 48.5 MB |
 
+**With the revised carrier deck** (main d0851b6, taken in on 31 December), again five runs each in turns. The new deck work itself costs main frames as well, so only the two columns are to be compared:
+
+| Scene | Main | With these crews | Draw calls, main and now |
+|---|---|---|---|
+| On the flight deck, eye level | 173 (128) | 161 (121) | 569 and 612 |
+| Carrier and its group from the air | 151 (95) | 143 (97) | 831 and 873 |
+| Largest fleet of the lobby | 117 (93) | 112 (84) | 1,339 and 1,394 |
+
+Graphics memory after loading 1,440 and 1,511 MB, most in play 1,506 and 1,583. Programs 203 and 208, none new in play. The slow patch came in 1 of these 5 runs (none of 5 in main). Loading and the long run were not measured again after this merge.
+
+- **Repaired with the revised deck:** the shadow outlines of aircraft stopped the game together with these crews (now with a test); drivers of tugs and carts sat between the two seats, in main too, and now sit at the wheel.
+- **Name tapes and chest pockets** of overalls tore when an arm went up: the game keeps four bones for a point, and neighbours lost different ones (`few` in `tools/people/export.py`).
+- **Known:** everybody's name tape says MILLER. It is painted into the shared picture; different names need that picture laid out and painted again.
+- **The first download is over the guide of 45 MB** (48.5; the hard limit is 60).
 - **Fewer draw calls:** a crew throws its shadow from the lightest shape only, and people outside the picture are no longer drawn, only their shadows. Before that the flight deck had 98 calls more than main, now 44. The pictures look the same. Still, the check of draw calls stops: it compares with a state approved before main itself had grown.
 - **What a visitor fetches:** all of it comes while the game loads, the finest level too (4.0 MB). An earlier note here and in the pull request said that part is only fetched within 3 metres; that was wrong. It is only drawn there.
 - **Twenty minutes of battle after battle:** 241 frames a second in the first quarter, 253 in the last; memory level. Eight rounds each of matches, carriers, weapons, blasts, maps and the guide: nothing of the crews stays behind. One small shape a round stays when weapons are fired, in main as well.

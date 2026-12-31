@@ -73,3 +73,4 @@ When the owner decides something that lasts, change it here in the same pull req
 | 30 December 2026 | The look of the detailed crews is approved, all jobs and all people. Their release is still open |
 | 31 December 2026 | Final technical pass on the crews done: memory inside its budget, times measured again |
 | 31 December 2026 | The owner approves preparing the crews for release, and 444,000 and 199,000 triangles for their two shared files. Total of all files stays at 48 MB, graphics memory at 1,600 MB. The final word for the release is still to come |
+| 31 December 2026 | The crews work with the revised carrier deck and are ready for the owner's final word |
