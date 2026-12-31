@@ -94,3 +94,15 @@ test('a tug finds a way round to the last spot at the stern, and says in which p
   const p = along(ways.fromStrip('j8')[1], 0), t = tugAt(p, 'jet'), way = route([13.9, 92], [t.x, t.z + 1], [['jet', p]]); assert.ok(way, 'no way'); for (const [x, z] of way) assert.ok(plate(x, z), `${x}, ${z} is not on the deck`);
   const list = newTugs(); assert.equal(tugsSeen(list), undefined); list[0].parked = false; assert.deepEqual(tugsSeen(list).slice(1), [0, 0, 0, 0, 0]); [list[1].home, list[2].home] = [list[2].home, list[1].home]; assert.deepEqual(tugsSeen(list).slice(1, 4), [3, 2, 0]);
 });
+
+test('played: a tug that breaks down in the middle of the lane, and jets that have to go below, never bring the deck to a standstill', () => {
+  const chance = rng(5), g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: { heightAt: () => -400, lineBlocked: () => false }, random: rng(1), traffic: true, cargo: 0, fleet: { ...FLEET.usual, count: 1, escorts: 0, jets: 12, helis: 6, rearm: 60 } }), [q] = carriers(g), was = new Map(); let no = 1, last = 0, pause = 0, nail = null;
+  for (let i = 0; i < 1500 * 30; i++) {
+    g.over = null; g.time = Math.max(g.time, 1); for (const o of g.subs.values()) Object.assign(o, { thr: 0, v: 0, x: 9000, z: 9000, y: -300, orderY: -300, hull: 100, alive: true }); q.lookIn = 1e9; if (!(q.steady > g.time)) q.order = { hdg: Math.atan2(-q.x, q.z), v: Math.hypot(q.x, q.z) > 300 ? 7 : 5 };
+    if (q.tugs && (!nail || g.time > nail.end)) { const free = q.tugs.filter((t) => !t.low && !t.on); nail = free.length ? { t: free[Math.floor(chance() * free.length)], x: 5 + chance() * 9, z: -30 + chance() * 160, end: g.time + 400 } : null; if (nail) Object.assign(nail.t, { parked: false, still: false, stage: 0, way: null }); }
+    if (nail && !nail.t.on) Object.assign(nail.t, { x: nail.x, z: nail.z, v: 0 }); g.tick(1 / 30); g.takeEvents();
+    for (const w of q.wing) { if (w.at === 'deck' && !w.craft && !w.job && w.ready >= 1) w.job = { no: no++, kind: 'patrol', r: 600, load: 'air', target: null, x: q.x + 900, z: q.z - 900 }; if (w.at === 'air' && w.kind === 'jet' && w.craft.state === 'on') { if (w.craft.left < 200) w.job = null; if (chance() < 0.0002) w.craft.hp = 35; } const act = w.at === 'air' ? w.craft.state : w.craft?.act; if (w.kind === 'jet' && act !== was.get(w) && (act === 'lift' || act === 'trap')) last = g.time; was.set(w, act); }
+    pause = Math.max(pause, g.time - last);
+  }
+  assert.ok(pause < 300, `nothing took off or landed for ${Math.round(pause)} s`);
+});

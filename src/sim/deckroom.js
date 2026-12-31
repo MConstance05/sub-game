@@ -5,7 +5,7 @@ import { DECK, STRIP } from './carrierplan.js';
 import { along, tugAt, PACE } from './deckway.js';
 
 // The room an aircraft takes up on deck: its body and its wings, as boxes [ahead, half across, half along], and whether two of them meet
-const BODY = { jet: [[0, 1.8, 8.8], [3.2, 7, 2.2], [7.2, 4.4, 1.6]], heli: [[2.5, 1.6, 9]], body: [[0, 1.8, 8.8]] }; // body: without the wings, which pass over a tug
+const BODY = { jet: [[0, 1.8, 8.8], [3.2, 7, 2.2], [7.2, 4.4, 1.6]], heli: [[2.5, 1.6, 9]], body: [[0, 1.8, 8.8]], folded: [[0, 1.8, 8.8], [3.2, 4.5, 2.2], [7.2, 4.4, 1.6]] }; // body: without the wings, which pass over a tug. folded: as it comes up on an elevator
 const box = (x, z, h, w, l) => ({ x, z, s: Math.sin(h), c: Math.cos(h), w, l, r: Math.hypot(w, l) });
 export const car = (t, more = 0) => box(t.x, t.z, t.h, 1.2 + more, 2.3 + more); // a tug
 export const room = (m, p, more) => { const s = Math.sin(p.h), c = Math.cos(p.h), l = BODY[m.kind].map(([b, w, l]) => box(p.x - b * s, p.z + b * c, p.h, w + more * 0.6, l + more * 1.6)); if (m.tug) l.push(car(tugAt(p, m.kind === 'heli' ? 'heli' : 'jet'))); return l; };
