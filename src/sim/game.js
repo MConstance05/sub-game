@@ -40,6 +40,7 @@ const r2 = (v) => Math.round(v * 100) / 100;
 // While it bursts out of the sea: its angle more exactly, and how fast that changes
 const leapOf = (s) => (s.leap ? { p: Math.round(s.pitch * 1e5) / 1e5, y: Math.round(s.y * 1e4) / 1e4, tip: Math.round(s.tip * 1e4) / 1e4 } : null);
 const r3 = (v) => Math.round(v * 1000) / 1000;
+const r4 = (v) => Math.round(v * 1e4) / 1e4; // the way a long ship points: a thousandth would move its ends by a hand's breadth
 const LATE = new Set(['jetClash', 'jetHit', 'jetHurt', 'jetWinged', 'airDown', 'crash']);
 const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
 
@@ -1730,7 +1731,7 @@ export class Game {
         i: d.id, ...whose(d), x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.hdg), p: r3(d.pitch), f: d.age < SCAN.launch ? 0 : 1, age: r2(d.age),
         ...(d.owner === id ? { bat: Math.ceil(d.left), q: d.lure ? 1 : 0, ...(d.lure ? { thr: d.thr, v: r1(d.v), oy: r1(d.orderY) } : {}), idle: d.manual || d.goal || d.lure ? 0 : 1, ...(d.goal ? { to: [Math.round(d.goal.x), Math.round(d.goal.z)] } : {}), ...(d.route.length ? { way: d.route.map((p) => [Math.round(p.x), Math.round(p.z)]) } : {}) } : {}),
       })),
-      tr: this.traffic.filter((q) => all || under(q, q.kind === 'ship' ? 2800 : 1200) || Math.hypot(q.x - me.x, q.z - me.z) < (q.kind === 'ship' ? (q.y < deep(q) ? 900 : 2800) : q.shown.get(id) > this.time ? 2600 : q.y > -6 ? 1500 : 800)).map((q) => ({ i: q.id, k: q.kind === 'ship' ? 1 : 0, ...(q.kind === 'ship' ? { x: r1(q.x), y: r1(q.y), z: r1(q.z) } : { x: r2(q.x), y: r2(q.y), z: r2(q.z) }), h: r3(q.hdg), p: r3(q.pitch), v: r1(q.v), ...(q.kind === 'ship' ? shipSeen(q) : { s: q.calls ? 1 : 0, c: q.pod, ...(q.leap !== null ? { lp: r2(q.leap) } : {}), ...(q.shown.get(id) > this.time ? { pl: 1 } : {}) }), ...(me && q.known.has(id) ? { n: 1 } : {}) })),
+      tr: this.traffic.filter((q) => all || under(q, q.kind === 'ship' ? 2800 : 1200) || Math.hypot(q.x - me.x, q.z - me.z) < (q.kind === 'ship' ? (q.y < deep(q) ? 900 : 2800) : q.shown.get(id) > this.time ? 2600 : q.y > -6 ? 1500 : 800)).map((q) => ({ i: q.id, k: q.kind === 'ship' ? 1 : 0, x: r2(q.x), y: r2(q.y), z: r2(q.z), h: q.kind === 'ship' ? r4(q.hdg) : r3(q.hdg), p: r3(q.pitch), v: r1(q.v), ...(q.kind === 'ship' ? shipSeen(q) : { s: q.calls ? 1 : 0, c: q.pod, ...(q.leap !== null ? { lp: r2(q.leap) } : {}), ...(q.shown.get(id) > this.time ? { pl: 1 } : {}) }), ...(me && q.known.has(id) ? { n: 1 } : {}) })),
       ...(this.fleet?.count && { da: deckSeen(this, (q) => all || under(q, 2800) || Math.hypot(q.x - me.x, q.z - me.z) < (q.y < deep(q) ? 900 : 2800)) }), // what moves on the deck of a carrier in that list
       // Weapons still waiting in their tubes are left out of all of these
       mn: this.mines.flatMap((m) => {
