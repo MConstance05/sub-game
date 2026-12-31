@@ -52,7 +52,7 @@ export function createTacmap(state, { name, order = () => {} } = {}) {
     text(state.word ?? 'TOUCH THE CHART OR A BUTTON', 20, H - 22, { s: 30, w: 600, c: state.word ? INK.amber : INK.dim });
   }
   let last = -9, next = STRIP * 99, first = true;
-  return { texture, view: v, draw,
+  return { texture, view: v, size: [W, H], draw,
     update(t, renderer) { if (!state.me) return; if (first) { draw(); texture.needsUpdate = true; first = false; last = t; return; } if (next >= H) { if (t - last < 0.12) return; last = t; draw(); next = 0; } part.image.data = g.getImageData(0, next, W, STRIP).data; renderer.copyTextureToTexture(part, texture, null, place.set(0, next, 0)); next += STRIP; },
     point(u, w) { if (u === null) { v.finger = null; return null; } const x = u * W, y = w * H, on = x > MAP[0] && y > MAP[1] && x < MAP[0] + MAP[2] && y < MAP[1] + MAP[3]; v.finger = on ? [x, y] : null; return on ? 'map' : v.spots.find((s) => x > s.at[0] && y > s.at[1] && x < s.at[0] + s.at[2] && y < s.at[1] + s.at[3])?.id ?? null; },
     press(u, w) {

@@ -29,7 +29,7 @@ export function createAboard(kit, { terrain, order = () => {}, height = 1.79 } =
   let light = 0, t = 0, zoom = 0, wantZoom = 0, finger = [0.5, 0.4], bob = 0, stride = 0, close = 0; const lean = [0, 0, 0], keys = new Set(), E = new THREE.Euler(0, 0, 0, 'YXZ');
   const me = {
     scene, cam, room, displays, map, who, watch, state, rest, keys, get post() { return who.post; }, get station() { return who.post ? stationOf(who.post.id) : null; }, get light() { return LIGHTS[light]; },
-    lit(name) { light = name ? LIGHTS.indexOf(name) : (light + 1) % 3; room.light(LIGHTS[light]); rest.light(LIGHTS[light]); return LIGHTS[light]; },
+    lit(name) { light = name ? LIGHTS.indexOf(name) : (light + 1) % 3; room.light(LIGHTS[light]); rest.light(LIGHTS[light]); state.dark = light > 0; return LIGHTS[light]; },
     look(dx, dy) { if (who.post?.use === 'table') { finger = [clamp(finger[0] + dx * 0.0011, 0, 1), clamp(finger[1] + dy * 0.00055, 0, 1)]; map.point(...finger); return; } const k = 0.0021 * (1 - zoom * 0.6); who.yaw += dx * k; who.pitch = clamp(who.pitch - dy * k, -1.4, 1.35); },
     press() { return who.post?.use === 'table' ? map.press(...finger) : null; }, wheel(d) { if (who.post?.use === 'table') map.view.zoom = clamp(map.view.zoom * Math.exp(-d * 0.0012), 0.05, 1.6); }, near: () => who.near(), closer(on) { wantZoom = on ? 1 : 0; },
     // E: a door, a ladder, a seat. `may` can refuse a seat (somebody else sits there). The one of the crew who sat there gets up, and comes back afterwards
@@ -41,7 +41,7 @@ export function createAboard(kit, { terrain, order = () => {}, height = 1.79 } =
       if (!who.post && !who.climb) for (const p of watch.list) if (p.stand && !watch.away.has(p.id) && Math.abs(who.at[1] - p.y) < 0.5) { const x = who.at[0] - p.x, z = who.at[2] - p.z, d = Math.hypot(x, z), least = 0.44; if (d < least) { const q = [p.x + (x / (d || 1)) * least, who.at[1], p.z + (z / (d || 1)) * least]; if (!who.stops(...q)) who.at = q; } } // nobody walks through anybody
       zoom += (wantZoom - zoom) * (1 - Math.exp(-dt * 11)); if (who.speed > 0.15 && !who.climb) { bob += dt * (who.speed * 1.15 + 1.1) * Math.PI; stride += (Math.min(1, who.speed / 1.35) - stride) * Math.min(1, dt * 5); } else stride -= stride * Math.min(1, dt * 5);
       const want = who.post?.use === 'table' ? 1 : 0; close += (want - close) * (1 - Math.exp(-dt * 5)); state.posts = { helm: who.post?.use === 'helm' };
-      const h = who.height, y = who.at[1] + h * (who.post?.pose === 'sit' ? SEATED : EYE) + Math.sin(bob * 2) * 0.016 * stride; cam.position.set(who.at[0] + Math.cos(who.yaw) * Math.cos(bob) * 0.011 * stride, y + 0.24 * close, who.at[2] - 0.98 * close);
+      const h = who.height, y = who.at[1] + h * (who.post?.pose === 'sit' ? SEATED : EYE) + Math.sin(bob * 2) * 0.016 * stride; cam.position.set(who.at[0] + Math.cos(who.yaw) * Math.cos(bob) * 0.011 * stride, y + 0.36 * close, who.at[2] - 0.86 * close);
       cam.quaternion.setFromEuler(E.set(who.pitch * (1 - close) - 1.12 * close + lean[0] * 0.35, -who.yaw * (1 - close), -lean[1] * 0.35)); const fov = 68 - 34 * zoom + 5 * close; if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
       displays.update(t, me.renderer); map.update(t, me.renderer); watch.step(dt, cam);
     },
