@@ -25,7 +25,7 @@ function slices({ a, parts }) { // the parts as geometries: the skin, all doors 
     g.setAttribute('position', new THREE.BufferAttribute(take(a.position, Float32Array, 3, (v, c) => v - (pivot?.[c] ?? 0)), 3)); if (pivot) g.setAttribute('_rest', new THREE.BufferAttribute(take(a.position, Float32Array, 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(take(a.normal, Int8Array, 3), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(take(a.color, Float32Array, 3, (v) => (v / 65535) ** 2), 3)); g.setAttribute('_paint', new THREE.BufferAttribute(take(a.paint, Uint8Array, 4), 4)); g.setIndex(use.length > 65535 ? new THREE.BufferAttribute(new Uint32Array(idx), 1) : new THREE.BufferAttribute(new Uint16Array(idx), 1)); g.computeBoundingSphere(); return g;
   };
-  const doors = parts.filter((p) => DOORS.has(p.kind)); return { parts, skin: cut(parts.filter((p) => !p.kind)), shut: cut(doors), each: new Map(parts.filter((p) => p.kind).map((p) => [p.name, { ...p, geometry: cut([p], p.pivot) }])) };
+  const doors = parts.filter((p) => DOORS.has(p.kind)); let at = 0; const spans = new Map(doors.map((p) => [p.name, [at, (at += p.count)]])); return { spans, parts, skin: cut(parts.filter((p) => !p.kind)), shut: cut(doors), each: new Map(parts.filter((p) => p.kind).map((p) => [p.name, { ...p, geometry: cut([p], p.pivot) }])) };
 }
 
 export function createOuter() {
@@ -35,9 +35,11 @@ export function createOuter() {
   const pose = (o, v) => { const p = o.userData, k = ease(Math.min(1, Math.max(0, v))); o.position.fromArray(p.pivot); if (p.slide?.length) { const n = p.slide.length; p.slide.forEach((s, i) => o.position.addScaledVector(V.fromArray(s), ease(Math.min(1, Math.max(0, v * n - i))))); } if (p.angle) o.quaternion.setFromAxisAngle(V.fromArray(p.axis), p.angle * k); p.v = v; };
   for (const p of shape.parts) if (p.kind && !DOORS.has(p.kind)) part(p.name);
   const names = shape.parts.filter((p) => DOORS.has(p.kind)).map((p) => p.name), leaves = (id) => names.filter((n) => n === id || n.startsWith(`${id}.`));
-  let any = false, spin = 0; const u = g.userData; u.water = damage; u.names = names; u.parts = shape.parts;
-  // How far doors stand open: { 'silo.3': 0 to 1 }. As long as all are shut they are one mesh with the rest
-  u.doors = (list) => { const on = Object.values(list).some((v) => v > 0); if (!on && !any) return; if (on !== any) { any = on; shut.visible = !on; for (const n of names) part(n).visible = on; } for (const n of names) pose(part(n), 0); for (const [id, v] of Object.entries(list)) for (const n of leaves(id)) pose(part(n), v); };
+  let spin = 0; const u = g.userData; u.water = damage; u.names = names; u.parts = shape.parts;
+  // How far doors stand open: { 'silo.3': 0 to 1 }. Those that are shut are one mesh together; a door is drawn by itself only while it stands open, or has been torn off (`off`)
+  const loose = new Set(), whole = shape.shut.index.array; let key = '';
+  const settle = () => { const k = [...loose].sort().join(' '); if (k === key) return; key = k; const g = shut.geometry === shape.shut ? (shut.geometry = shape.shut.clone().setIndex(new THREE.BufferAttribute(whole.slice(), 1)), Object.assign(shut.geometry.attributes, shape.shut.attributes), shut.geometry) : shut.geometry, o = g.index.array; let n = 0; for (const [name, [a, b]] of shape.spans) if (!loose.has(name)) { o.set(whole.subarray(a, b), n); n += b - a; } g.index.needsUpdate = true; g.setDrawRange(0, n); };
+  u.doors = (list, off = []) => { const want = new Map(); for (const [id, v] of Object.entries(list)) if (v > 0) for (const n of leaves(id)) want.set(n, v); for (const id of off) for (const n of leaves(id)) want.set(n, -1); for (const n of loose) if (!want.has(n)) { loose.delete(n); part(n).visible = false; } for (const [n, v] of want) { loose.add(n); const o = part(n); o.visible = v > 0; if (v > 0) pose(o, v); } settle(); };
   u.masts = (list) => { for (const [n, o] of made) if (o.userData.kind === 'mast') { const v = list[n.slice(5)] ?? 0; pose(o, v); o.visible = v > 0.001; } };
   u.steer = ({ rudder = 0, dive = 0, folded = 0 }) => { for (const o of made.values()) { const p = o.userData, s = p.name.endsWith('port') || p.name.endsWith('down') ? -1 : 1; if (p.kind === 'rudder') o.quaternion.setFromAxisAngle(V.fromArray(p.axis), rudder * p.angle * s); else if (p.kind === 'stern') o.quaternion.setFromAxisAngle(V.fromArray(p.axis), -dive * p.angle * s); else if (p.kind === 'bow') { o.quaternion.setFromAxisAngle(V.fromArray(p.axis), dive * p.angle * s * (1 - folded)); o.position.fromArray(p.pivot).addScaledVector(V.fromArray(p.slide[0]), folded); o.visible = folded < 0.99; } } };
   u.turn = (dt, speed) => { spin -= dt * speed * 0.7; part('rotor').rotation.z = spin; };
@@ -47,12 +49,12 @@ export function createOuter() {
   u.dents = (l = []) => { damage.uDented.value = Math.min(l.length, damage.uDents.value.length); l.slice(0, damage.uDents.value.length).forEach(([z, a, r, deep], i) => { damage.uDents.value[i].set(...spot(z, a), r); damage.uDeep.value[i] = deep; }); };
   u.crush = (c) => { damage.uCrush.value = c; }; u.bend = (z, much) => { damage.uBend.value.set(z, much); }; u.burn = (v) => { damage.uBurn.value = v; }; u.slice = (a, b, sail = true) => { damage.uCut.value.set(a, b); if (!sail) damage.uSail.value = 1; };
   const OF = { c: 'cruise', s: 'sam', a: 'anti', n: 'silo', t: 'torpedo', b: 'buoy', d: 'decoy', m: 'mine' }, named = (p) => (p[0] === 'p' ? 'seascan' : `${OF[p[0]]}.${p.slice(1)}`), open = new Map(), gone = new Set(); let raised = 0, lift = 0, helm = 0, dive = 0;
-  const showDoors = () => { const l = Object.fromEntries([...open].map(([p, v]) => [named(p), v])); if (raised > 0) l.launcher = raised; u.doors(l); for (const p of gone) for (const n of leaves(named(p))) part(n).visible = false; };
+  const showDoors = () => { const l = Object.fromEntries([...open].map(([p, v]) => [named(p), v])); if (raised > 0) l.launcher = raised; u.doors(l, [...gone].map(named)); };
   u.lost = (l = []) => { if (l.length === gone.size) return; gone.clear(); for (const p of l) if (OF[p[0]] || p[0] === 'p') { gone.add(p); open.set(p, 1); } showDoors(); };
   u.ports = (l = [], bays, dt = 1) => { if (!l.length && !bays?.length && !open.size && !raised) return; for (const p of l) if (!open.has(p)) open.set(p, 0); for (const b of bays ?? []) open.set(`n${b[0]}`, b[1]); for (const [p, v] of open) { if (gone.has(p) || bays?.some((b) => `n${b[0]}` === p)) continue; const w = Math.min(1, Math.max(0, v + (l.includes(p) ? 1.7 : -0.8) * dt)); if (w === 0) open.delete(p); else open.set(p, w); } showDoors(); };
   u.pod = (p) => { const v = p ? p[0] : 0; if (v !== raised) { raised = v; showDoors(); } }; u.tubeAt = () => false; u.turret = () => null; u.mastsUp = 0;
   u.animate = (dt, { speed = 0, rudder = 0, climb = 0, depth = 100 }) => { const e = 1 - Math.exp(-dt * 5); helm += (rudder - helm) * e; dive += (climb - dive) * e; lift += ((depth < 17 ? 1 : 0) - lift) * Math.min(1, dt * 0.9); u.mastsUp = lift; u.turn(dt, speed); u.steer({ rudder: helm, dive, folded: 0 }); u.masts(lift > 0.01 ? { 'scope.0': lift, 'scope.1': lift * 0.6, radar: lift } : {}); };
-  u.masts({}); u.dispose = () => { skin.dispose(); moving.dispose(); }; return g;
+  u.masts({}); u.dispose = () => { skin.dispose(); moving.dispose(); const q = shut.geometry; if (q !== shape.shut) { for (const k of Object.keys(q.attributes)) q.deleteAttribute(k); q.dispose(); } }; /* the points belong to all boats and stay */ return g;
 }
 
 const range = (k, name, min, max, d) => ({ k, name, min, max, d, step: 0.01 }), pick = (k, name, names) => ({ k, name, names, d: 0 });

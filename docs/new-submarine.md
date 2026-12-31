@@ -63,7 +63,7 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 
 - **Repaired since:** the warm-up behind the loading screen stopped halfway with the new submarine (18 programs ready instead of 206), because the canisters used materials that only today's boat made. The first battle had one picture of 311 ms and the open sea one of 151 ms. Now 201 programs are ready. Times not repeated yet.
 - **Open:** going inside the very first time takes 116 ms once, later times at most 5 ms. No program is built and nothing new is sent to the card at that moment. `--rehearse words` and `--rehearse rooms` of `tools/boat/speed.mjs` tell which part waits.
-- Draw calls at sea: 10 to 32 more on average than with today's boat, and up to 114 more at the most, because every moving part of the hull is a mesh of its own.
+- **Draw calls at sea, repaired since:** as soon as one door opened, every door was drawn by itself. Now only the open ones are. Counted: battle 242 before, 181 now (today's submarine 217); just under the surface 195 before, 156 now (178).
 
 - Hull: 208,640 triangles, 9 meshes, 2 materials.
 - Inside, with 13 people: 22 to 32 draws, 1.4 to 1.9 million triangles. Most of it is people at the closest detail; the first proposal was 1.2 million.
