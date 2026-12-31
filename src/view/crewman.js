@@ -13,7 +13,7 @@ import { pack, packed, canPack } from './squeeze.js';
 import { missing } from '../faults.js';
 import farShape from '../assets/people/crewman.glb?url';
 import nearShape from '../assets/people/crewman-near.glb?url';
-const PICTURES = import.meta.glob('../assets/people/*.webp', { query: '?url', import: 'default', eager: true }), url = (name) => PICTURES[`../assets/people/${name}.webp`];
+const url = (name) => new URL(`../assets/people/${name}.webp`, import.meta.url).href;
 
 const LEVELS = [3, 10, 35], DYES = 7, FIRST = 64 * 3, LOOK = 202, LINES = Math.ceil((FIRST + DYES) / BOOKWIDE); // metres through a lens of 50 degrees; lines of the picture for each person
 // For slower computers, should they need it one day: the finest level that is drawn (1 also leaves the large pictures away), how far each level reaches, and how often the bones move at a distance
