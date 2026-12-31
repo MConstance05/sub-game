@@ -80,7 +80,7 @@ export function drawJet(stage, q, dt, seen) {
   u.view.set({ thr: q.fa ? 0 : q.th ?? 0.6, fire: q.fa ? 0 : q.bu * (0.35 + 0.65 * enginePower(q.y)), vecL: q.fa ? 0 : nl, vecR: q.fa ? 0 : nr, brake: q.ab ?? 0, falls: !!q.fa, dead: q.fa ? 3 : q.ed ?? 0, lost: q.lo ?? 0, torn: q.wo ?? 0, holes: q.ho, scars: q.sc, id: q.i, cone: q.fa ? 0 : ramp(0.915, 0.985, mach) * (1 - ramp(1.0, 1.045, mach)) * damp,
     bays: q.do === 1 ? 1 : 0, side: q.do === 2 ? 1 : 0, pitch: clamp(cp * 0.85 + nod * 0.3, -1, 1), roll: q.fa ? 0.6 : clamp(cr * 0.8 + roll * 0.3, -1, 1), yaw: q.fa ? 0.3 : cy, load: wet, loadL: wing(1), loadR: wing(-1), night: dark, ...(q.ld !== undefined && { stores: { kind: KINDS[q.ld], left: q.mw, heat: q.hm } }) }, dt);
   u.view.shield(q.shield, SHIELD); u.view.details.visible = far < 380; u.lamps.visible = !q.fa && !q.lo && !q.ed && !q.wo && !(q.sc && worn(q.sc) > 0.55); // hurt, it goes dark
-  if (!q.fa && q.bu > 0.25 && q.y < 160) shine(q.x - d[0] * 11, q.y - d[1] * 11, q.z - d[2] * 11, 0xff9a50, 34, 1.3 * q.bu * (0.85 + 0.3 * Math.random())); // its flames light the deck and the sea under it
+  if (!q.fa && q.bu > 0.25 && q.y < 160) shine(q.x - d[0] * 11, q.y - d[1] * 11, q.z - d[2] * 11, 0xff9a50, 34, 1.3 * q.bu * (0.85 + 0.3 * Math.random()), q.shield ?? false); // its flames light the deck and the sea under it, but not what a raised deflector covers
   if (q.fa) { // it tumbles down in flames, and leaves a rope of black smoke
     stage.plumes.lay(o, q.x - d[0] * 5, q.y - d[1] * 5, q.z - d[2] * 5, ...d, 'burnt'); o.rotation.z += (u.spin = (u.spin ?? 0) + dt * (q.wo === 2 ? -5.6 : q.wo ? 5.6 : 4.2)); // the side without a wing goes down first
     return;

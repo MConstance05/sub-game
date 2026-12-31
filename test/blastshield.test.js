@@ -3,6 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { armAt, cutPits, withoutStruts, shieldParts, createRecess, PIT, SHIELD } from '../src/view/blastshield.js';
+import { shine, settleNear, clearNear } from '../src/view/nearlight.js';
+import { lampNight } from '../src/view/lamps.js';
+import { shared } from '../src/view/water.js';
 
 test('the folding arms hold on to the panel and to their foot all the way up, and never come out of their wells sideways', () => {
   let was = null;
@@ -34,4 +37,16 @@ test('nothing of the recess stands higher than the panel that covers it, and it 
 test('the stiff struts of the model file are taken off the panels', () => {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, -4, 0, 0, -4, 0, 1, -2, -0.2, 0, -2, -2.9, 0, -2, -2.9, 0.1], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(18), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(18).fill(0.5), 3)); g.setIndex([0, 1, 2, 3, 4, 5]);
   const n = withoutStruts(g); n.computeBoundingBox(); assert.ok(n.boundingBox.min.y > -0.33);
+});
+
+test('a flame in front of a raised deflector lights what is before it, and leaves in the shade what is behind it', () => {
+  const panel = new THREE.Object3D(), camera = new THREE.PerspectiveCamera(), was = lampNight.value; panel.position.set(100, 19, 50); panel.rotation.set(0, Math.PI / 2, -0.9, 'YXZ'); panel.updateMatrixWorld(); lampNight.value = 1; clearNear();
+  const spot = (x, y, z) => new THREE.Vector3(x, y, z).applyEuler(new THREE.Euler(0, Math.PI / 2, 0)).add(panel.position), l = spot(6, 1.6, 0); camera.position.copy(l);
+  shine(l.x, l.y, l.z, 0xffffff, 34, 3, panel); shine(l.x, l.y, l.z + 1, 0xffffff, 34, 2, false); shine(l.x, l.y, l.z, 0xffffff, 34, 1, true); settleNear(0.02, camera); lampNight.value = was;
+  assert.deepEqual([0, 1, 2].map((i) => shared.uNearCol.value[i].w), [2, 1, 0], 'only the first of them has a wall');
+  const n = shared.uWallN.value[0], u = shared.uWallU.value[0], part = (p) => { // the same sum as pastWall in nearshader.js, without its soft edge
+    const o = l.clone().sub(p), away = o.dot(new THREE.Vector3(n.x, n.y, n.z)); if (away <= n.w) return 1; const q = o.multiplyScalar(-n.w / away), up = new THREE.Vector3(u.x, u.y, u.z); return Math.abs(q.dot(new THREE.Vector3(n.x, n.y, n.z).cross(up))) > SHIELD.half || q.dot(up) + u.w > SHIELD.long ? 1 : 0; };
+  for (const a of [-5, -2.2, 0.4, 5]) assert.equal(part(spot(-2.6, 1.2, a)), 0, 'an arm is in the shade'); assert.equal(part(spot(-2, -0.5, 0)), 0, 'and so is the recess'); assert.equal(part(spot(3, 0, 2)), 1, 'the deck before it is lit');
+  assert.equal(part(panel.localToWorld(new THREE.Vector3(-2, SHIELD.face, 1))), 1, 'and the face of the panel'); assert.equal(part(spot(-3, 0, 14)), 1, 'and what stands well to the side'); assert.equal(part(spot(-4, 9, 0)), 1, 'and what is above it');
+  clearNear();
 });
