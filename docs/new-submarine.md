@@ -74,7 +74,7 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 ## Known faults, left on purpose
 
 - The bow wave is the game's own and looks like a smooth hump close by. It belongs to the sea, not to this boat.
-- Name tapes and pockets of the crew tear when an arm is raised, and everybody has the same name: with the crew models.
+- Everybody of the crew has the same name on the chest: with the crew models. (Torn name tapes and pockets were repaired there.)
 - Cloth and skin look smoother than in photographs. The side light is a flat dot.
 - Sitting at the helm, the player sees no hands of their own.
 
