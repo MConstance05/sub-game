@@ -24,7 +24,7 @@ function screen(w, h) {
 }
 const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(), view = new THREE.Matrix4(), back = new THREE.Matrix4(), fit = new THREE.Matrix4(), HALF = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), at = new THREE.Vector3(), box = new THREE.Box3(); scene.matrixWorldAutoUpdate = cam.matrixWorldAutoUpdate = false; cam.layers.set(LAYER);
-const solid = (m) => m.isMesh && !m.userData.shadeless && !Array.isArray(m.material) && !m.material.transparent && m.material.depthWrite;
+const solid = (m) => m.isMesh && !m.userData?.shadeless && !Array.isArray(m.material) && !m.material.transparent && m.material.depthWrite;
 
 // An aircraft is dozens of parts in a dozen paints, and here none of that shows. So one can bring its whole outline as a single thing, which is only drawn here,
 // in place of all that hangs on `o`. With `visible` off its parts throw their own shadows again. outline: of a list of [shape without index, material]
