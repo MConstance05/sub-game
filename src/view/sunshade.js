@@ -7,8 +7,9 @@ import { shared, SUN } from './water.js';
 import { PIECES as COUNT } from './shipdamage.js';
 import { crewBook, crewShade, BEND_HEAD, BEND_BODY } from './crewbook.js';
 
-const BOX = [new THREE.Vector3(-46, -3, -172), new THREE.Vector3(46, 64, 172)], LAYER = 5, FAR = 2600, SIZE = { low: [2048, 512], medium: [4096, 1024], high: [4096, 1024] };
+const BOX = [new THREE.Vector3(-46, -3, -172), new THREE.Vector3(46, 64, 172)], FAR = 2600, SIZE = { low: [2048, 512], medium: [4096, 1024], high: [4096, 1024] };
 const none = { value: new Array(COUNT).fill(0) }, gone = { value: none.value };
+export const LAYER = 5; // what the sun sees is drawn on this layer; a thing that is on no other is only there for its shadow
 let target = null, caster = null, asked = null, last = null, age = 99;
 
 function material() {
@@ -23,7 +24,7 @@ function screen(w, h) {
 }
 const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(), view = new THREE.Matrix4(), back = new THREE.Matrix4(), fit = new THREE.Matrix4(), HALF = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), at = new THREE.Vector3(), box = new THREE.Box3(); scene.matrixWorldAutoUpdate = cam.matrixWorldAutoUpdate = false; cam.layers.set(LAYER);
-const solid = (m) => m.isMesh && !Array.isArray(m.material) && !m.material.transparent && m.material.depthWrite;
+const solid = (m) => m.isMesh && !m.userData.shadeless && !Array.isArray(m.material) && !m.material.transparent && m.material.depthWrite;
 
 // Everyone who is drawn in this frame says so: the ship, which of its pieces are torn off, and how far away the camera is
 export function wantShade(o, torn, far) { if (far < FAR && (!asked || far < asked.far)) asked = { o, torn, far }; }

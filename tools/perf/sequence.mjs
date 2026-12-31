@@ -1,4 +1,4 @@
-// Several checks one after the other without anybody watching: node tools/perf/sequence.mjs tools/perf/plans/crew.json [minutes for everything]
+// Several checks one after the other without anybody watching: node tools/perf/sequence.mjs tools/perf/plans/crews-elsewhere.json [minutes for everything]
 // Each has a time it may take. What takes longer is stopped with the browsers it started, and the next one begins. Nothing here starts after the minutes are over.
 // A step with "tool" runs that file instead of the checks, e.g. "tools/assess/whatif.mjs".
 //   plan: [{ name, minutes, args: [what you would write after npm run perf --] }]     In the args, $NAME stands for the environment variable of that name

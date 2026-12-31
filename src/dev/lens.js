@@ -25,7 +25,7 @@ export function fitPoints(points, mid, dir, fov, wide, flatOnly = false, margin 
 }
 // End on, something long would reach into the camera. Then a longer lens from farther back, as a photographer would do it; `fov` is the lens that was needed
 export function fitClear(points, mid, dir, fov, wide, flatOnly = false, margin = 1.07) {
-  const u = unit(dir), z = points.map((q) => dot(sub(q, mid), u)), front = max(...z), room = (front - Math.min(...z)) * 0.3; let f = fov, r = fitPoints(points, mid, dir, f, wide, flatOnly, margin);
+  const u = unit(dir), z = points.map((q) => dot(sub(q, mid), u)), front = z.reduce((a, b) => max(a, b), -Infinity), room = (front - z.reduce((a, b) => Math.min(a, b), Infinity)) * 0.3; /* a ship with its crew has more points than a call can take */ let f = fov, r = fitPoints(points, mid, dir, f, wide, flatOnly, margin);
   for (let i = 0; i < 60 && !flatOnly && r.d < front + room; i++) { f *= 0.92; r = fitPoints(points, mid, dir, f, wide, flatOnly, margin); } return { ...r, fov: f };
 }
 export const fitBall = (r, fov, wide, margin = 1.04) => { const t = tan((fov * RAD) / 2) * Math.min(1, wide); return { d: (r * margin) / t, flat: (r * margin) / Math.min(1, wide) }; };

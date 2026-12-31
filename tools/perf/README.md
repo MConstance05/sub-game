@@ -30,7 +30,7 @@ Each check prints what needs attention and writes `.perf/report.html` (a page fo
 | How does it play on a poor line? | `net --line` | yes | 3 min |
 | How long does loading take? | `startup` (`--salted`: nothing known to the graphics driver) | yes | 4 min |
 | What do people cost? | `render --only crew-0,crew-40` | yes | 25 s each |
-| Several checks with nobody watching | `node tools/perf/sequence.mjs tools/perf/plans/crew.json 90` | yes | the minutes at the end |
+| Several checks with nobody watching | `node tools/perf/sequence.mjs tools/perf/plans/crews-elsewhere.json 90` | yes | the minutes at the end |
 | Does anything stay behind? | `leak`, `leak --only match` | no | 8 min, 1 min |
 | Does it hold for an hour? | `soak --minutes 60` | yes | as long |
 | Everything | `full` | yes | 45 min |
