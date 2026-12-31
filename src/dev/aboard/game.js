@@ -3,7 +3,7 @@
 import { createAboard, loadAboard } from './aboard.js';
 import { STATIONS, createWatchbill, createHelmsman, stationOf } from './stations.js';
 import { INK, bearingTo } from './displays.js';
-import { LOADS, THROTTLES } from '../../sim/constants.js';
+import { THROTTLES } from '../../sim/constants.js';
 import { factsFrom, noBallistic, noMissile } from '../../sim/orders.js';
 import './aboard.css';
 
@@ -24,8 +24,8 @@ export async function start(game) {
   // ---- what the screens and the table show: the captain's own picture of the match, nothing more
   const known = new Map();
   function feed(s) {
-    const st = ship.state, m = s?.me; if (!m) return; st.now = Math.max(0, s.now); st.me = Object.assign(st.me ?? {}, m, { mast: m.y > -17 ? 1 : 0, cr: m.cr ?? 330, oy: m.oy }); st.tp = s.tp ?? []; st.ml = s.ml ?? []; st.picked = play.lock; st.lost = new Set(m.xp ?? []); st.loads = m.lk ? m.lk.map((k) => LOADS[k]?.toUpperCase()) : null;
-    st.c = [...play.contacts.values()].filter((q) => !q.friend).map((q) => { if (q.l === 2) return q; const f = q.fix, b = q.b ?? 0, far = 1500; return { ...q, x: f?.x ?? q.x ?? m.x + Math.sin(b) * far, z: f?.z ?? q.z ?? m.z - Math.cos(b) * far, y: q.y ?? -60, err: f?.err ?? 700 }; });
+    const st = ship.state, m = s?.me; if (!m) return; st.now = Math.max(0, s.now); st.me = Object.assign(st.me ?? {}, m); st.tp = s.tp ?? []; st.ml = s.ml ?? []; st.picked = play.lock; st.lost = new Set(m.xp ?? []); st.loads = null;
+    st.c = [...play.contacts.values()].filter((q) => !q.friend).map((q) => { if (q.l === 2) return q; const f = q.fix, b = q.b ?? 0, far = 1500; return { ...q, x: f?.x ?? q.x ?? m.x + Math.sin(b) * far, z: f?.z ?? q.z ?? m.z - Math.cos(b) * far, y: q.y ?? -60, err: f?.err ?? 700, vague: !f && q.x === undefined }; });
     for (const q of st.c) { const w = known.get(q.k); if (w === undefined) note(`New contact ${ship.displays.name(q)}, bearing ${Math.round((bearingTo(m, q) * 180) / Math.PI + 360) % 360}`, INK.amber); else if (w !== q.l && q.l === 2) note(`${ship.displays.name(q)} fixed`, INK.red); known.set(q.k, q.l); }
   }
   // While nobody sits at the helm the helmsman follows the course from the table. He uses the rudder keys, as the player would, and lets go of them again

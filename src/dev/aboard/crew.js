@@ -45,6 +45,8 @@ export function sitting(body, { hip = 0.60, back = 0.055, size = 1, stands = fal
     for (const i of list) { const p = parent[i]; rot(p).multiply(Qn().fromArray(q, i * 4)).normalize().toArray(D, i * 4); pos(p).add(offset(i).applyQuaternion(rot(p))).toArray(P, i * 3); }
   };
   const X = new THREE.Vector3(1, 0, 0), pitch = (n, deg) => Qn().setFromAxisAngle(X, deg * R).multiply(Qn().fromArray(q, B[n] * 4)).toArray(q, B[n] * 4);
+  // Hands and back start slowly, move and settle: a damped spring, the same at 30 and at 144 pictures a second
+  const speed = {}, spring = (o, v, n, aim, dt, now_) => { if (now_) { o[n] = aim; v[n] = 0; return; } const w = 6.2, x = o[n] - aim, c = (v[n] ?? 0) + w * x, d = Math.exp(-w * dt); o[n] = aim + (x + c * dt) * d; v[n] = ((v[n] ?? 0) - w * c * dt) * d; };
   const want = {}, take = (o) => { for (const s of ['l', 'r']) want[s] = o[s]; want.lean = o.lean ?? 0; want.look = o.look ?? null; };
   body.edit = (q_, hips) => {
     if (!stands) { hips[0] *= 0.15; hips[1] = hip * k; hips[2] = back * k; Qn().slerp(Qn().fromArray(q, B.pelvis * 4), 0.35).premultiply(Qn().setFromAxisAngle(X, (15 - (now.lean ?? 0) * 0.6) * R)).toArray(q, B.pelvis * 4); }
@@ -59,7 +61,7 @@ export function sitting(body, { hip = 0.60, back = 0.055, size = 1, stands = fal
     return body;
   };
   const KEYS = ['x', 'y', 'z', 'tip', 'turn', 'roll', 'curl', 'taps', 'rolls', 'steers', 'points'];
-  return { take, step(dt) { t += dt; const e = now.set ? 1 - Math.exp(-dt * 3.4) : 1; now.set = true; for (const s of ['l', 'r']) { const w = want[s]; if (!w) { now[s] = null; continue; } now[s] ??= { ...Object.fromEntries(KEYS.map((n) => [n, w[n] ?? 0])) }; for (const n of KEYS) now[s][n] += ((w[n] ?? 0) - now[s][n]) * e; } now.lean = (now.lean ?? 0) + ((want.lean ?? 0) - (now.lean ?? 0)) * e; } };
+  return { take, step(dt) { t += dt; const e = now.set ? 0 : 1; now.set = true; for (const s of ['l', 'r']) { const w = want[s]; if (!w) { now[s] = null; continue; } now[s] ??= { ...Object.fromEntries(KEYS.map((n) => [n, w[n] ?? 0])) }; const v = (speed[s] ??= {}); for (const n of KEYS) spring(now[s], v, n, w[n] ?? 0, dt, e === 1); } now.lean ??= 0; spring(now, speed, 'lean', want.lean ?? 0, dt, e === 1); } };
 }
 
 // ---- headsets: a padded band over the hair, two ear cushions and a small microphone before the mouth, hung on the head

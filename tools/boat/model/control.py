@@ -276,7 +276,7 @@ def build(boat):
         with m.push((s * .47, D + 1.62, -22.62), ('y', -s * .12), ('x', .12)): monitor(m, f'pilot.{0 if s < 0 else 1}', .9, .56, .06)
         m.pipe([[s * .47, D + 1.88, -22.68], [s * .47, D + 2.5, -22.68]], .02, K['trim'], 'steel', 10); m.box(.16, .12, .03, K['graphite'], at=(s * .47, D + 1.72, -22.70))
     b = at['table']['box']
-    with m.push((0, D, b[2])): table(m); m.merge(_one(mug, 0x2b2d2e), (-.40, .915, .92)) ; m.merge(_one(clipboard), (.28, .916, .80), ('y', -.4))
+    with m.push((0, D, b[2])): table(m) # nothing lies on the glass: every part of it is a button or the chart
     for id, k, name in (('plot.port', 'port', 'SHIP INSTRUMENTS'), ('plot.star', 'star', 'BALLAST CONTROL')):
         b = at[id]['box']; s = np.sign(b[0])
         with m.push((s * (abs(b[0]) - b[3] / 2), D, b[2]), ('y', -s * np.pi / 2)): instruments(m, b[5], b[4], name, k)
