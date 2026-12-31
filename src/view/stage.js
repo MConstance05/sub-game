@@ -1,5 +1,6 @@
 // The 3D view: owns the renderer and camera and draws whatever the latest game state contains.
 import * as THREE from 'three';
+import { onlyShown } from './places.js';
 import { coarseness } from './coarse.js';
 import { createTowed, createBait, createTether } from './guards.js';
 import { ORBITAL, SUB, ROCKETS, HELI, WARSHIP, TOMAHAWK, MISSILE, NUKETORP, clamp, wrapAngle, TIDE, tideAt } from '../sim/constants.js';
@@ -90,7 +91,7 @@ export class Stage {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.setTransparentSort(duskOrder);
-    this.scene = new THREE.Scene();
+    this.scene = onlyShown(new THREE.Scene());
     this.scene.fog = new THREE.FogExp2(0x88aacc, 0.0002);
     this.camera = new THREE.PerspectiveCamera(58, 1, 1, 12000);
     this.camera.rotation.order = 'YXZ';
