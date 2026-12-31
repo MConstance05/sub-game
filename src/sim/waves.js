@@ -86,6 +86,8 @@ function coastOf(terrain) {
   for (let i = 0; i < N; i++) if (slow[i] && AROUND.some((d) => ok(i, d) && !slow[i + d])) all.push([i, ...shoreAt(terrain, (i % n) * h - half, Math.floor(i / n) * h - half)]);
   coasts.set(key, all); return all;
 }
+// What all blasts on a map share, worked out before the first one, which would otherwise wait for it
+export function readyCoast(terrain) { if (!groundOf(terrain).open) coastOf(terrain); }
 // The wave that the shores throw back, once the field of the wave itself is done. It is the same kind of thing: how much longer the way over the shore
 // is than the straight line from the blast, and so on, so all that can be done with a wave can be done with this. Null where nothing much comes back
 export function echoField(terrain, from, x0, z0) {

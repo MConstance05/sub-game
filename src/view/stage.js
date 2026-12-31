@@ -170,7 +170,7 @@ export class Stage {
   }
 
   // The terrain is another map now: everything made from it is made again
-  newMap() { this.seabed.userData.remake(); this.silt.clear(); this.clear(); }
+  newMap() { useTerrain(this.terrain); this.seabed.userData.remake(); this.silt.clear(); this.clear(); }
   discard(o) { this.scene.remove(o); o.userData.dispose?.(); if (o.isPoints) o.geometry.dispose(); }
   clear() {
     this.blasts = new Set(); clearNear(); clearMirror(); this.deepNuke?.clear(); this.orbital?.clear(); this.torches?.clear(); this.tracers?.clear(); this.wakes?.clear();
