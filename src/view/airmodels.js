@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { throughWater } from './seabed.js';
+import { threeColours } from './colours.js';
 import awacs from '../assets/awacs.glb?url';
 import helicopter from '../assets/helicopter.glb?url';
 import torpedo from '../assets/torpedo.glb?url';
@@ -22,7 +23,7 @@ export async function loadAirModels() {
   const loader = new GLTFLoader();
   await Promise.all(Object.entries({ awacs, helicopter, torpedo, buoy, noisemaker, decoy }).map(async ([name, file]) => {
     if (models[name]) return;
-    const { scene } = await loader.loadAsync(file); scene.traverse((o) => { if (o.isMesh) o.material = paint(o.material); });
+    const { scene } = await loader.loadAsync(file); scene.traverse((o) => { if (o.isMesh) { threeColours(o.geometry); o.material = paint(o.material); } });
     models[name] = scene.children.length === 1 ? scene.children[0] : scene;
   }));
 }

@@ -26,6 +26,7 @@ export function frameStats(ms) {
   for (const [k, [share, least]] of Object.entries(LOW)) if (ms.length >= least) out[k] = 1000 / mean(slow.slice(0, Math.max(1, Math.round(ms.length * share))));
   out.pacing = ms.length > 1 ? mean(ms.slice(1).map((v, i) => Math.abs(v - ms[i]))) : 0;
   const jerks = ms.filter((v, i) => v > 25 && i >= 5 && v > 2 * median(ms.slice(Math.max(0, i - 30), i))); out.stutters = jerks.length; out.stuttersPerMinute = (jerks.length / all) * 60_000; out.stutterMs = sum(jerks);
+  let run = 0; out.longestBelow60 = 0; for (const v of ms) { run = v > 1000 / 60 ? run + v : 0; out.longestBelow60 = Math.max(out.longestBelow60, run); } // ms, frames that follow each other and are all too long for 60 a second
   out.over = Object.fromEntries(LIMITS.map((l) => [l, ms.filter((v) => v > l).length])); return out;
 }
 

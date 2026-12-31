@@ -16,6 +16,7 @@ import { createLauncher, LAUNCHERS } from './guards.js';
 import { ruin } from './mountwreck.js';
 import { skinOf, holeSheet, createHoles } from './shipholes.js';
 import { loadCiws, ciwsParts, partsOf, turnBarrels, TILT } from './ciws.js';
+import { within } from './small.js';
 import { WARSHIP } from '../sim/constants.js';
 import file from '../assets/destroyer.glb?url';
 import { missing } from '../faults.js';
@@ -132,7 +133,7 @@ export async function loadWarship() {
   const w = measure(fixed.body), pieces = {}; for (let id = 1; id <= 16; id++) pieces[id] = { body: cutOut(fixed.body, id), steel: ['fittings', 'details', 'fine'].map((n) => cutOut(fixed[n], id)).filter(Boolean) };
   for (const { attributes: { _piece: A } } of Object.values(fixed)) for (let i = 0; A && i < A.count; i++) if (Math.round(A.getX(i)) === 17) A.setX(i, 1); // the flag lines: gone with the mast, but nothing that falls
   const tone = (color) => { const m = worn(throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }))); m.color.set(color); return m; };
-  kit = { ...fixed, map, plain, pieces, skin: skinOf(fixed.body), sheet: holeSheet(), sooty: tone(0x8f8983), black: tone(0x544c47), hatch, hatches, movers: movers.map(dress), inner: rooms(w, roof(fixed.body)), wide: between(w), };
+  kit = { ...fixed, map, plain, many: tone(0xffffff) /* for the hatches, which are drawn all at once: that needs another program */, pieces, skin: skinOf(fixed.body), sheet: holeSheet(), sooty: tone(0x8f8983), black: tone(0x544c47), hatch, hatches, movers: movers.map(dress), inner: rooms(w, roof(fixed.body)), wide: between(w), };
 }
 
 export function createWarship() {
@@ -142,13 +143,13 @@ export function createWarship() {
     const mats = {
       hull: shipMaterial({ map: k.map, roughness: 0.6, ...both }, 'hull', own), steel: worn(shipMaterial({ vertexColors: true, roughness: 0.6, ...both }, 'steel', own)),
       glass: shipMaterial({ color: 0x1c2529, roughness: 0.08, ...both }, 'steel', own), inner: shipMaterial({ vertexColors: true, roughness: 0.85, ...both }, 'inner', own),
-      stump: shipMaterial({ vertexColors: true, roughness: 0.6, ...both }, 'steel', { ...own, uStump: { value: 1 } }), hole: shipMaterial({ map: k.sheet, vertexColors: true, roughness: 0.7, ...both, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 'steel', own),
+      stump: shipMaterial({ vertexColors: true, roughness: 0.6, ...both }, 'steel', { ...own, uStump: { value: 1 } }), hole: shipMaterial({ map: k.sheet, vertexColors: true, roughness: 0.7, ...both, transparent: true, forceSinglePass: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 'steel', own),
     };
     const inner = new THREE.Mesh(k.inner, mats.inner), details = new THREE.Mesh(k.details, mats.steel), fine = new THREE.Mesh(k.fine, mats.steel), stumps = new THREE.Mesh(k.stumps, mats.stump), marks = new THREE.Mesh(holes.geo, mats.hole); inner.visible = stumps.visible = marks.visible = false;
     o.add(new THREE.Mesh(k.body, mats.hull), new THREE.Mesh(k.fittings, mats.steel), new THREE.Mesh(k.glass, mats.glass), details, fine, inner, stumps, marks); o.userData = { own, inner, details, fine, stumps, marks }; made.push(...Object.values(mats)); return o;
   };
   // Moving parts keep the way they stand in the model, and turn from there
-  const part = {}, lids = new THREE.InstancedMesh(k.hatch, k.plain, k.hatches.length), open = new Map(), m4 = new THREE.Matrix4(), turn = new THREE.Matrix4(), q4 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), ON = new THREE.Vector3(1, 0, 0);
+  const part = {}, lids = new THREE.InstancedMesh(k.hatch, k.many, k.hatches.length), open = new Map(), m4 = new THREE.Matrix4(), turn = new THREE.Matrix4(), q4 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), ON = new THREE.Vector3(1, 0, 0);
   const lidAt = k.hatches.map((m) => new THREE.Vector3().setFromMatrixPosition(m)), lost = new Set(); let halves = null, tail = null;
   const guns = {}; for (const o of k.movers) { const guard = /^ciws/.test(o.name) && ciwsParts(), c = guard || o.clone(); if (guard) { c.name = o.name; c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.traverse((m) => { if (m.isMesh) m.material = k.plain; }); guns[o.name] = { ...partsOf(c), S: { up: 0 } }; } c.userData = { base: o.quaternion.clone(), a: 0 }; part[o.name] = c; g.add(c); }
   const hawk = (part.hawk = createHeli()); hawk.position.set(0, WARSHIP.hawk.pad[1], WARSHIP.hawk.pad[0]); g.add(hawk); // its helicopter, while it stands on deck
@@ -200,7 +201,7 @@ export function createWarship() {
       const G = guns[n]; if (G) { turnBarrels(part[n], G.S, dt, far); const l = dt * 4; G.gun.rotation.z += Math.max(-l, Math.min(l, (o.dead ? TILT.low : o.up ?? 0) - G.gun.rotation.z)); } } // a dead one hangs its barrels
     hawk.visible = !!q.hd && far < 2000; if (hawk.visible) hawk.userData.animate(0, 0, 0, false, Math.floor((q.hd - 1) / 3), (q.hd - 1) % 3, far, 0); // with the weapons that are on it so far
     lit.visible = !q.lo && !lit.userData.gone;
-    const near = far < 900; for (const o of [u.fore, tail?.parent]) if (o) { o.userData.details.visible = near; o.userData.fine.visible = far < 260; o.userData.stumps.visible = !!q.tn; o.userData.marks.visible = near && !!(q.bh || q.ht); } lids.visible = near; if (tail) tail.visible = near;
+    const near = within(u, far, 900); for (const o of [u.fore, tail?.parent]) if (o) { o.userData.details.visible = near; o.userData.fine.visible = within(o.userData, far, 260); o.userData.stumps.visible = !!q.tn; o.userData.marks.visible = near && !!(q.bh || q.ht); } lids.visible = near; if (tail) tail.visible = near;
   };
   u.launch = (n) => open.set(n % 72, 0); // the hatch swings open and shuts again
   u.fire = () => { kick = 1; };

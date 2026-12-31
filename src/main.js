@@ -1513,6 +1513,14 @@ function stopped() {
 function watchGraphics() {
   let gone = 0; view.addEventListener('webglcontextlost', () => { faults.report('Graphics', new Error('The graphics card was taken away')); gone = setTimeout(stopped, 6000); }); view.addEventListener('webglcontextrestored', () => clearTimeout(gone));
 }
+// The browser asks for a picture as often as the screen can show one. In a round it always gets one. Behind the menus 60 a second are plenty, and 15 while another
+// window is in use. Only the drawing waits: the host of a match counts its own time (net/host-worker.js)
+const MENU = 1000 / 60, AWAY = 1000 / 15;
+let due = 0;
+function tick(t) {
+  if (!round) { const every = document.hasFocus() ? MENU : AWAY; if (t < Math.min(due, last + every) - 1) return; due = Math.max(due + every, t); }
+  draw(t);
+}
 function idleFrame(dt) {
   if (shows?.on) { shows.frame(dt); hear({ on: false }); return; }
   // Behind the menus: a submarine lying still on the surface near an island
@@ -1769,7 +1777,7 @@ try {
   // The menu, and a few whole pictures of the sea behind it, still under the loading screen: the first ones take longest
   menu();
   for (let i = 0; i < 3; i++) { idleFrame(0.016); stage.render(); await stage.warm.settled(); }
-  last = performance.now(); stage.renderer.setAnimationLoop(draw);
+  last = performance.now(); stage.renderer.setAnimationLoop(tick);
   watchGraphics(); loading.done(); floors.ready(settings.solo.map, settings.solo.layout);
   if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG) && /[?&]perf\b/.test(location.search)) await (await import('./dev/perf.js')).start(window.game); // what each frame costs, for the developers only
   if (bench) import('./bench.js').then((b) => { window.bench = b; if (location.hash === '#bench') b.run(window.game); });

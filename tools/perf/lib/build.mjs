@@ -30,6 +30,7 @@ function stateOf(version) {
   for (const d of ['src', 'public']) if (fs.existsSync(path.join(version.root, d))) walk(path.join(version.root, d)); for (const f of ['index.html', 'vite.config.js', 'package-lock.json']) if (fs.existsSync(path.join(version.root, f))) l.push(`${f} ${fs.statSync(path.join(version.root, f)).mtimeMs}`); return `${version.here ? 'here' : version.name}-${digest(l)}`;
 }
 export function buildOf(version, kind = 'public') {
+  const ready = path.join(version.root, 'ready', kind); if (fs.existsSync(ready)) return ready; // in a copy for another computer the game is built already (portable.mjs)
   const out = path.join(HOME, 'builds', `${stateOf(version)}-${kind}`), done = path.join(out, '.built'); if (fs.existsSync(done)) { fs.utimesSync(done, new Date(), new Date()); return out; } const { env = {}, more = [] } = KINDS[kind];
   const own = path.join(version.root, 'node_modules/vite/bin/vite.js'), vite = fs.existsSync(own) ? own : path.join(ROOT, 'node_modules/vite/bin/vite.js'); if (!fs.existsSync(vite)) throw new Error('Nothing is installed yet. Run npm ci first');
   const clean = { ...process.env }; for (const k of Object.keys(clean)) if (k.startsWith('VITE_')) delete clean[k]; let r = null;

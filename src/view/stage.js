@@ -71,6 +71,7 @@ import { footing, step, stand } from './footing.js';
 import { settleCarried } from './shiplight.js';
 import { settleShade, shadeBelow } from './sunshade.js';
 import { missing } from '../faults.js';
+import { look, trim } from './small.js';
 
 const ABOVE = { fog: [0.75, 0.82, 0.87], up: [0.4, 0.6, 0.8] };
 const SHALLOW = { fog: [0.03, 0.29, 0.44], up: [0.17, 0.57, 0.72] };
@@ -80,6 +81,7 @@ const lerp3 = (out, a, b, t) => out.setRGB(a[0] + (b[0] - a[0]) * t, a[1] + (b[1
 
 const SALVO = WARSHIP.salvo;
 const STILL = { h: 0, x: 0, y: 0, z: 0 };
+const TRIMMED = /^[qA]/; // ships and aircraft, whose smallest parts are left out when they cannot be seen (small.js)
 export class Stage {
   constructor(canvas, terrain) {
     this.terrain = terrain; useTerrain(terrain);
@@ -948,6 +950,7 @@ export class Stage {
     this.tracers.update(dt, this.camera);
     fx.update(dt, this.renderer.domElement.height, this.camera.fov, this.under, { low: 22, medium: 32, high: 44 }[this.quality] ?? 32, this.camera.position, { low: 0, medium: 0.6, high: 1 }[this.quality] ?? 0.6);
     this.silt.update(dt, this.under, this.quality); this.surf(dt); this.blaze.update(dt, this.camera, this.few); this.heat.update(dt, this.camera, this.under, this.few); settleNear(dt, this.camera); settleCarried(); settleShade(this.renderer, this.objects.values(), this.under, this.quality);
+    look(this.camera, this.renderer.domElement.height); for (const [k, o] of this.objects) if (TRIMMED.test(k)) trim(o, this.camera.position, this.time);
   }
 
   // Somebody goes on to look through other eyes. The boat that was `was` for the host is 'me' here no longer, and that of `now` is (either may be null). The models stay as they are
