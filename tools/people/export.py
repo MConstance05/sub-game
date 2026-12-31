@@ -41,13 +41,24 @@ def pale(o):  # where skin stays light on everybody: the palms and the inner sid
     k = smooth(-.15, .45, n @ out) * smooth(-.015, .03, (v - J['hand']) @ (J['middle_01'] - J['hand']) / np.linalg.norm(J['middle_01'] - J['hand'])) * (v[:, 0] > .30) * (v[:, 2] < 1.1); lips = .5 * np.exp(-((v[:, 2] - 1.5975) / .0080) ** 4) * np.exp(-(v[:, 0] / .0265) ** 4) * (v[:, 1] < -.128)
     return np.maximum(k, lips) * .045 / 200 * 255
 TUCK['skin'] = pale(D['skin']); refine.lay(D.values(), rig); bpy.context.view_layer.update(); game = lambda a: np.stack([-a[:, 0], a[:, 2], a[:, 1]], 1)
+def few(g):  # the game keeps four bones for a point. On the breast five or six pull a little; if the smallest were simply left out, two neighbouring points would lose different ones, and a pocket or a name tape tore there when an arm went up. So the small ones are handed on evenly
+    g = dict(g); m = min(g.get('clavicle_l', 0), g.get('clavicle_r', 0))
+    if m: g['clavicle_l'] -= m; g['clavicle_r'] -= m; g['spine_03'] = g.get('spine_03', 0) + 2 * m
+    for s_ in ('_l', '_r'):
+        for u in ('upperarm', 'upperarm_twist'):
+            m = min(g.get('spine_01', 0), g.get(u + s_, 0))
+            if m: g['spine_01'] -= m; g['spine_02'] = g.get('spine_02', 0) + m; g[u + s_] -= m; g['clavicle' + s_] = g.get('clavicle' + s_, 0) + m
+    return g
 def piece(name, o, mat, part, tint):
     m = o.data; m.calc_loop_triangles(); n = len(m.loops); tri = np.empty(len(m.loop_triangles) * 3, int); m.loop_triangles.foreach_get('loops', tri); vi = np.empty(n, int); m.loops.foreach_get('vertex_index', vi); co = verts(o); co = game(co) + (0, LIFT, 0); nn = np.empty(n * 3); m.corner_normals.foreach_get('vector', nn); nn = game(nn.reshape(-1, 3)); uv = np.zeros(n * 2)
     if m.uv_layers: m.uv_layers[0].data.foreach_get('uv', uv)
-    uv = uv.reshape(-1, 2); gi = [BN.index(g.name) if g.name in BN else -1 for g in o.vertex_groups]; B = np.zeros((len(co), 4), np.uint8); W = np.zeros((len(co), 4))
+    uv = uv.reshape(-1, 2); gi = [BN.index(g.name) if g.name in BN else -1 for g in o.vertex_groups]; B = np.zeros((len(co), 4), np.uint8); W = np.zeros((len(co), 4)); lost = 0
     for i, v in enumerate(m.vertices):
-        l = sorted(((g.weight, gi[g.group]) for g in v.groups if gi[g.group] >= 0 and g.weight > .003), reverse=True)[:4]; s = sum(w for w, _ in l) or 1
+        g_ = {BN[gi[g.group]]: g.weight for g in v.groups if gi[g.group] >= 0}
+        if name in WORK_: g_ = few(g_)
+        l = sorted(((w, BN.index(n_)) for n_, w in g_.items() if w > .003), reverse=True); lost = max(lost, l[4][0] / sum(w for w, _ in l) if len(l) > 4 else 0); l = l[:4]; s = sum(w for w, _ in l) or 1
         for k, (w, b) in enumerate(l): B[i, k] = b; W[i, k] = w / s
+    if name in WORK_ and lost > .03: print('a fifth bone is left out of', name, 'with up to', round(lost, 3))
     key = np.c_[vi, np.round(nn * 400).astype(int), np.round(uv * 16384).astype(int)]; _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); w8 = np.rint(W * 255).astype(int); w8[:, 0] += 255 - w8.sum(1); K = np.rint(TUCK[name][vi[first]] / .045 * 200).astype(np.uint8) if name in TUCK else np.zeros(len(first), np.uint8); return dict(name=name, K=K, mat=mat, part=part, tint=tint, P=co[vi[first]], N=nn[first], U=uv[first], B=B[vi[first]], W=w8[vi[first]].astype(np.uint8), I=inv[tri])
 def steady(o, low, high, out, inner=.16, most=.35, share=.45):  # the collar goes with the chest and a little with the neck, never with the head or an arm; and it stands off the neck a little
     v = verts(o); r = np.hypot(v[:, 0], v[:, 1] + .02); k = smooth(low, high, v[:, 2] + .35 * np.clip(v[:, 1], -.10, .06)) * (1 - smooth(inner - .05, inner, r)); g = {q.index: q.name for q in o.vertex_groups}; W = {}
@@ -118,6 +129,7 @@ hem(D['slacks'], D['boots'])
 for v_ in D['pouches'].data.vertices:  # the pouches hang on the belt (workwear.py says the same for the next time they are made)
     g_ = {D['pouches'].vertex_groups[q.group].name: q.weight for q in v_.groups}; t_ = next((n for n in g_ if n.startswith('thigh')), None)
     if t_ and g_[t_] > .1: w_ = .10 if v_.co[1] < .02 else 0; D['pouches'].vertex_groups[t_].add([v_.index], w_, 'REPLACE'); D['pouches'].vertex_groups['pelvis'].add([v_.index], 1 - w_, 'REPLACE')
+for v_ in D['names'].data.vertices: v_.co += Vector((0, .0018, .006))  # the name tapes stand clear of the pocket flaps, up along the slope of the breast
 OUT = []
 a, b = (np.array(rig.data.bones[n].head_local) for n in ('lowerarm_l', 'hand_l'))
 sk = piece('skin', D['skin'], 'skin', 0, 4); q = game(sk['P'][sk['I'].reshape(-1, 3)].mean(1) - (0, LIFT, 0)); q = np.stack([-sk['P'][:, 0], sk['P'][:, 2], sk['P'][:, 1] - LIFT], 1)[sk['I'].reshape(-1, 3)].mean(1); f = q * np.where(q[:, :1] < 0, (-1, 1, 1), 1); t = ((f - a) @ (b - a)) / ((b - a) @ (b - a)); which = np.where(f[:, 0] < .16, 0, np.where(t > .72, 1, 2)); wrist = (which == 1) & (t < .97)
