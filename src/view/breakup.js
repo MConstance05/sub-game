@@ -83,7 +83,7 @@ export function createBreakup(stage) {
     },
     missile(w) {
       const z = Math.min(26, Math.max(-28, w.z)), a = z - 9, b = z + 9;
-      w.bend = [z, -0.2, 0.34]; prepare(w, [a, b]);
+      w.bend = [z, -0.2, 0.34]; prepare(w, [a, b]); w.ahead.push(() => { w.sail = createSail(); });
       return [[0.34, () => {
         burstAt(w, a, 0.9); burstAt(w, b, 0.9); stage.shakeFrom(w.at, 2.2);
         split(w, [a, b], [
@@ -91,7 +91,7 @@ export function createBreakup(stage) {
           { v: new THREE.Vector3(rand(-3, 3), -7, 0), w: new THREE.Vector3(0.45, 0.3, 0.7), sink: 15, crush: 0.42, burn: 1.6 },
           { v: new THREE.Vector3(0, 1, 5), w: new THREE.Vector3(0.32, -0.05, -0.16), sink: 10 },
         ], false);
-        const sail = createSail(), side = Math.random() < 0.5 ? -1 : 1, at = local(w, 0, 9, -14.5);
+        const sail = w.sail ?? createSail(), side = Math.random() < 0.5 ? -1 : 1, at = local(w, 0, 9, -14.5);
         scene.add(sail); sail.position.copy(at); sail.quaternion.copy(w.turn);
         w.pieces.push({ g: sail, o: null, v: new THREE.Vector3(side * 11, 9, -2).applyQuaternion(w.turn), w: new THREE.Vector3(0.5, 0.2, -side * 1.3), sink: 11, burn: 0, ends: [], size: 5 });
       }], [1.3, () => thump(w.pieces[2], 1)], [2.4, () => thump(w.pieces[0], 0.7)]];

@@ -3,6 +3,7 @@
 // drawn before the sea and leaves nothing but its depth, so the sea is not drawn where one looks down into a tube.
 // Everything is in the hull's own coordinates and wears its paint, so it needs no material of its own.
 import * as THREE from 'three';
+import { refined } from './refine.js';
 import { CRUISE, AIRDEFENCE, SILOS, COUNTERS, BUOYHATCH, LEAN } from '../sim/ports.js';
 
 const TAU = Math.PI * 2, INSIDE = 6; // the paint's number for the inside of a tube: grime, its own lamps, and no tint of sea water
@@ -128,9 +129,13 @@ function geometry(b) {
 // The same shape in tube `n`. Only the places are its own, the rest is shared
 function placed(name, kind, n, make) {
   return once(`${name}${n}`, () => {
-    const from = once(name, () => geometry(make())), g = new THREE.BufferGeometry(), { at, lean = 0 } = KIND[kind], [x, y, z] = at[n], tilt = new THREE.Matrix4().makeRotationZ(-Math.sign(x) * lean).setPosition(x, y, z);
-    g.setIndex(from.index); for (const k of ['color', '_paint']) g.setAttribute(k, from.attributes[k]);
-    g.setAttribute('position', from.attributes.position.clone().applyMatrix4(tilt)); g.setAttribute('normal', lean ? from.attributes.normal.clone().transformDirection(tilt) : from.attributes.normal); return g;
+    const from = once(name, () => geometry(make())), { at, lean = 0 } = KIND[kind], [x, y, z] = at[n], side = -Math.sign(x) * lean, turn = new THREE.Matrix4().makeRotationZ(side), tilt = turn.clone().setPosition(x, y, z);
+    const put = (all) => {
+      const g = new THREE.BufferGeometry(); g.setIndex(all.index); for (const k of ['color', '_paint']) g.setAttribute(k, all.attributes[k]);
+      g.setAttribute('position', all.attributes.position.clone().applyMatrix4(tilt)); g.setAttribute('normal', lean ? all.attributes.normal.clone().applyMatrix4(turn) : all.attributes.normal); return g;
+    };
+    // The same with enough corners to bend. Tubes of a kind that stand equally high are cut up alike, so that is worked out once for all of them: it takes milliseconds, and moving the result to its place hardly any
+    const g = put(from), v = new THREE.Vector3(); g.userData.supple = (most) => put(once(`${name}${y} ${side} supple`, () => refined(from, (a, b, c) => { v.set(a, b, c).applyMatrix4(tilt); return most(v.x, v.y, v.z); }))); return g;
   });
 }
 const buildLid = (kind) => () => { const [r, h] = KIND[kind].lid, b = builder(); b.lathe([[0.001, h], [r, h]], 32, DARK, SOFT); return b; };

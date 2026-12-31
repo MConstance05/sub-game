@@ -75,7 +75,7 @@ function shared() {
 }
 // The same shapes with enough corners to bend, for a boat that has been hit. Made the first time, under the loading screen (warm.js), and shared
 const supple = new Map(), most = (x, y) => (y > 7 ? 4 : y > 2.5 ? 0.75 : 1.5);
-const bendable = (geo) => { let g = supple.get(geo); if (!g) { supple.set(geo, (g = refined(geo, most))); supple.set(g, g); } return g; };
+const bendable = (geo) => { let g = supple.get(geo); if (!g) { supple.set(geo, (g = geo.userData.supple?.(most) ?? refined(geo, most))); supple.set(g, g); } return g; };
 export const rippedMetal = () => shared().ripped;
 
 function parts(model, fixed, moving) { // copies of the model's parts by name
@@ -177,12 +177,13 @@ export function createSubmarine() {
   const soften = () => {
     if (!soft) { soft = true; for (const o of g.children) supplen(o); fine = part.skin.geometry; measureSkin(fine); }
   };
+  let behind = null; // the rooms behind another hole follow in the next frame: until then they only bend a little more coarsely, and both at once would hold up the frame of the hit
   let hold = false, late = false; // while several kinds of damage are told together, so that the skin is worked out once
   const fit = () => {
     if (hold) { late = true; return; } if (!soft && !inside) return; const marks = []; for (const v of damage.uScars.value) if (v.w > 0) marks.push([v.x, v.y, v.z, v.w * 2.5, 1]); for (let i = 0; i < damage.uDented.value; i++) { const v = damage.uDents.value[i]; marks.push([v.x, v.y, v.z, v.w * 1.6]); }
     const was = own, whole = damage.uCrush.value > 0 || damage.uBend.value.y !== 0; if (soft) { own = whole ? null : refinedNear(fine, marks); part.skin.geometry = own ?? fine; if (was) letGo(was); }
     const holes = marks.filter((m) => m[4]), now = holes.join('|'); // the rooms only change with the holes
-    if (inside && (!rooms || now !== furnished)) { const old = rooms; furnished = now; inside.geometry = rooms = refinedNear(k.interior, holes.map(([x, y, z, r]) => [x, y, z, r * 0.6])); if (old) letGo(old); }
+    if (inside && (!rooms || now !== furnished)) { behind = () => { behind = null; const old = rooms; furnished = now; inside.geometry = rooms = refinedNear(k.interior, holes.map(([x, y, z, r]) => [x, y, z, r * 0.6])); if (old) letGo(old); }; if (!rooms) behind(); }
   };
   // Hits: [distance along the hull, angle, size]. The hull shader cuts the holes, plates go round them
   let known = 0, plates = [];
@@ -204,14 +205,14 @@ export function createSubmarine() {
     list.slice(0, MAX_DENTS).forEach(([z, a, r, deep], i) => { const p = hullPoint(z, a); damage.uDents.value[i].set(p.x, p.y, p.z, r); damage.uDeep.value[i] = deep; }); for (const q of Object.values(pods)) q.settle(); fit();
   };
   // All of its damage: hits, dents and destroyed places
-  u.hurt = (sc, dt, xp) => { hold = true; u.scars(sc); u.dents(dt); hold = false; if (late) { late = false; fit(); } u.lost(xp); };
+  u.hurt = (sc, dt, xp) => { behind?.(); hold = true; u.scars(sc); u.dents(dt); hold = false; if (late) { late = false; fit(); } u.lost(xp); };
   // 0 is whole, 1 is crushed flat
   u.crush = (c) => { damage.uCrush.value = c; if (c > 0 && own) fit(); if (c > 0.3) part.masts.visible = false; };
   // A back that is about to break: up in the middle when `amount` is above zero, sagging below it
   u.bend = (z0, amount) => { damage.uBend.value.set(z0, amount); if (amount && own) fit(); for (const o of plates) o.position.y = bendAt(o.userData.z, z0, amount); };
   // Keep only the part of the hull between two places, with its insides showing at the broken ends
   u.slice = (from, to, sailToo = true, ends = null) => { // `ends`: loose ends made earlier, by looseKey
-    damage.uCut.value.set(from, to); holed();
+    damage.uCut.value.set(from, to); holed(); behind?.();
     for (const o of plates) o.visible = o.userData.z > from && o.userData.z < to;
     if (!sailToo) { damage.uSail.value = 1; part.masts.visible = part.sailplane1.visible = part['sailplane-1'].visible = false; }
     for (const [z, s] of [[from, -1], [to, 1]]) if (Math.abs(z) < 50) add(ends?.get(looseKey(z, s)) ?? looseEnds(z, s), k.loose).userData.own = true;
@@ -264,7 +265,7 @@ export function createSubmarine() {
   };
   u.tubeAt = (n, p, way) => (pod ? pod.mouth(n, p, way) : false); u.turret = () => (out ? pod : null);
   u.burn = (v) => { damage.uBurn.value = v; };
-  u.dispose = () => { if (own) letGo(own); if (rooms) letGo(rooms); own = rooms = null; for (const m of [skin, fixed, moving, dry, inside?.material, ...Object.values(pods).map((q) => q.mat)]) m?.dispose(); for (const q of Object.values(pods)) q.dispose?.(); for (const o of g.children) if (o.userData.own) o.geometry.dispose(); for (const p of plates) p.geometry.dispose(); };
+  u.dispose = () => { if (own) letGo(own); if (rooms) letGo(rooms); own = rooms = behind = null; for (const m of [skin, fixed, moving, dry, inside?.material, ...Object.values(pods).map((q) => q.mat)]) m?.dispose(); for (const q of Object.values(pods)) q.dispose?.(); for (const o of g.children) if (o.userData.own) o.geometry.dispose(); for (const p of plates) p.geometry.dispose(); };
 
   g.rotation.order = 'YXZ';
   const turn = (name, a) => part[name].quaternion.setFromAxisAngle(A.fromArray(plan.parts[name].axis), a);
