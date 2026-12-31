@@ -208,14 +208,20 @@ export function jetView(arm = null) {
   noise ??= clouds(); boxes ??= { flame: box(...FL), torch: box(...TO), cone: box(...CO), right: box(...VA), left: box([-VA[1][0], VA[0][1], VA[0][2]], [-VA[0][0], VA[1][1], VA[1][2]]) };
   const g = new THREE.Group(), o = model.clone(), part = {}, point = {}, details = [], within = [], own = []; g.rotation.order = 'YXZ'; g.add(o);
   const u = { uJet: { value: new THREE.Matrix4() }, uBurn: { value: new THREE.Vector2() }, uHeat: { value: new THREE.Vector2() }, uFire: { value: new THREE.Vector2() }, uTime: { value: 0 }, uWounds: { value: null }, uRims: { value: null }, uWoundN: { value: 0 }, uWorn: { value: 0 }, uCrack: { value: 0 }, uWing: { value: new THREE.Vector3() }, uSoot: { value: new THREE.Vector2() }, uSunBelow: { value: 0.1 }, uSunAbove: { value: 1 } }, mats = new Map();
+  const panes = []; // the canopy, seen from within and from outside
   const dress = (m) => {
-    if (!mats.has(m)) { let n; if (m.name === 'skin') n = skinned(m, u); else { n = m.clone(); throughWater(n); if (m.name === 'glow' || m.name === 'throat') { n.color.setScalar(0.02); n.emissive.setRGB(0, 0, 0); n.roughness = 0.95; n.envMapIntensity = 0.3; n.name = m.name; burning(n, u); glows(n); } if (m.name === 'burnt' || m.name === 'tile') scorched(n, u); if (m.name === 'gold') glass(n, u); if (m.name === 'hudglass') { n.transparent = true; n.opacity = 0.16; n.depthWrite = false; } if (m.name === 'cabin' || m.name === 'bay') sheltered(n, m.name === 'bay' ? u.uSunBelow : u.uSunAbove); } n.name = m.name; mats.set(m, n); own.push(n); }
+    if (!mats.has(m)) { let n; if (m.name === 'skin') n = skinned(m, u); else { n = m.clone(); throughWater(n); if (m.name === 'glow' || m.name === 'throat') { n.color.setScalar(0.02); n.emissive.setRGB(0, 0, 0); n.roughness = 0.95; n.envMapIntensity = 0.3; n.name = m.name; burning(n, u); glows(n); } if (m.name === 'burnt' || m.name === 'tile') scorched(n, u); if (m.name === 'gold') glass(n, u); if (m.name === 'hudglass') { n.transparent = true; n.opacity = 0.16; n.depthWrite = false; n.forceSinglePass = true; } if (m.name === 'cabin' || m.name === 'bay') sheltered(n, m.name === 'bay' ? u.uSunBelow : u.uSunAbove); } n.name = m.name; mats.set(m, n); own.push(n); }
     return mats.get(m);
   };
   o.traverse((c) => {
     if (c.name.startsWith('p_')) point[c.name.slice(2)] = c; else if (c.name && c !== o) { part[c.name] = c; c.userData = { base: c.quaternion.clone() }; }
-    if (c.isMesh) { c.material = dress(c.material); if (c.material.name === 'bay') within.push(c); if (c.material.transparent) c.renderOrder = 5.5; /* after the sea (5), which would cover it */ if (c.name !== 'lids' && !['skin', 'gold', 'burnt', 'glow', 'throat', 'cabin', 'bay'].includes(c.material.name)) details.push(c); }
+    if (c.isMesh) { c.material = dress(c.material); if (c.material.name === 'bay') within.push(c); if (c.material.transparent) c.renderOrder = 5.5; /* after the sea (5), which would cover it */ if (c.material.name === 'gold') panes.push(c); if (c.name !== 'lids' && !['skin', 'gold', 'burnt', 'glow', 'throat', 'cabin', 'bay'].includes(c.material.name)) details.push(c); }
   });
+  // Glass seen from both sides: the far side first, then the near one, each with a material of its own. three.js would do the same with one, but look up its program again both times
+  if (panes.length && panes[0].material.side === THREE.DoubleSide) {
+    const far = panes[0].material, near = far.clone(); near.onBeforeCompile = far.onBeforeCompile; near.customProgramCacheKey = far.customProgramCacheKey; near.name = far.name; far.side = THREE.BackSide; near.side = THREE.FrontSide; own.push(near);
+    for (const c of panes) { const n = new THREE.Mesh(c.geometry, near); n.renderOrder = c.renderOrder; c.add(n); } // made later, so drawn later
+  }
   const volume = (geo, [a, b], frag, more, blend, order) => {
     const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: MARCH, fragmentShader: frag, uniforms: { uA: { value: new THREE.Vector3(...a) }, uB: { value: new THREE.Vector3(...b) }, uNoise: { value: noise }, uTime: { value: 0 }, uK: { value: 0 }, uDim: { value: 0.12 }, uSeed: { value: Math.random() }, ...more }, transparent: true, depthWrite: false, side: THREE.FrontSide, ...blend }));
     m.renderOrder = order; m.visible = false; own.push(m.material); g.add(m); return m;

@@ -2,6 +2,7 @@
 // loose, tumbles, bounces off whatever is in its way, throws up water and sinks out of sight. Only for show: the host says what is gone.
 import * as THREE from 'three';
 import { waveHeight } from './water.js';
+import { whole } from './small.js';
 
 // How the big ones go: over on a hinge at the foot first. Where that is, and how far over it goes before it lets go
 const HINGE = { 1: { at: [1.5, 24.3, -12.4], over: 1.75, slow: 0.55 }, 2: { at: [3.4, 15.9, 7.9], over: 1.25, slow: 0.8 }, 3: { at: [3.4, 15.6, 28.8], over: 1.25, slow: 0.8 }, 16: { at: [1.2, 13.4, 53], over: 0.9, slow: 1.2 } };
@@ -12,7 +13,7 @@ export function createShipDebris(scene, effects, splash) {
   // `o`: the ship. `body`: the piece in the ship's own space, with its middle at `mid`
   function tear(o, id, body, mid, q) {
     const near = (q.ht ?? []).filter((h) => h[4] > 0).sort((a, b) => Math.hypot(a[0] - mid.x, a[2] - mid.z) - Math.hypot(b[0] - mid.x, b[2] - mid.z))[0], side = Math.abs(mid.x) > 1.5 ? Math.sign(mid.x) : near && Math.abs(near[0]) > 0.5 ? -Math.sign(near[0]) : id % 2 ? 1 : -1;
-    const g = new THREE.Group(), h = (o.userData.hinge ?? HINGE)[id], big = new THREE.Box3().setFromObject(body).getSize(v).length(); body.position.sub(mid); g.add(body); const b = { o, id, g, mid: mid.clone(), side, big, t: 0, a: 0.04, spin: h ? 0.1 : 0, h, v: new THREE.Vector3(), turn: new THREE.Vector3(r(1), r(1), r(1)).normalize(), rate: (h ? 0.7 : 2.6) * (0.6 + Math.random() * 0.8) / Math.max(1, big / 6), wet: 0 };
+    whole(body); const g = new THREE.Group(), h = (o.userData.hinge ?? HINGE)[id], big = new THREE.Box3().setFromObject(body).getSize(v).length(); body.position.sub(mid); g.add(body); const b = { o, id, g, mid: mid.clone(), side, big, t: 0, a: 0.04, spin: h ? 0.1 : 0, h, v: new THREE.Vector3(), turn: new THREE.Vector3(r(1), r(1), r(1)).normalize(), rate: (h ? 0.7 : 2.6) * (0.6 + Math.random() * 0.8) / Math.max(1, big / 6), wet: 0 };
     if (h) { o.add(g); place(b); } else { g.position.copy(mid).applyMatrix4(o.matrixWorld); o.getWorldQuaternion(g.quaternion); scene.add(g); b.v.set(side * (3 + Math.random() * 5) , 6 + Math.random() * 6, r(5)).applyQuaternion(g.quaternion); b.v.x += Math.sin(q.h) * (q.v ?? 0); b.v.z -= Math.cos(q.h) * (q.v ?? 0); }
     list.push(b); while (list.length > 56) drop(list.shift());
     if (id === 98) return; g.getWorldPosition(w); for (let i = 0; i < 14; i++) { effects.emit('spray', w.x + r(3), w.y + r(3), w.z + r(3), r(16), 4 + Math.random() * 10, r(16), 0.12 + Math.random() * 0.2, 0.8, 0.3, 0.9); effects.emit('soot', w.x + r(4), w.y + r(3), w.z + r(4), r(5), 3 + Math.random() * 3, r(5), 1.5 + Math.random() * 2, 2.5 + Math.random() * 2, 2, 0.5); }

@@ -23,6 +23,9 @@ npm run build
 | How does a real hosted match with guests behave? | see the top of `hosted.mjs` | 2 min |
 | Is anything left behind after many fights? | `node tools/assess/drive.mjs tools/assess/soak.js --rounds 5 --fight carrierfight` | 4 min |
 | Do large messages reach everybody, over real connections? | `node tools/assess/padded.mjs . <folder>`, then `node tools/assess/large.mjs <folder>` (`--only-full --build 150 --full 60` for the fullest custom match) | 1 to 4 min |
+| What would leaving a part of the picture out save? What is sent to the card, which programs are looked up again, where does the time go? | `node tools/assess/whatif.mjs` (its options are at the top of the file) | 1 to 3 min |
+| What do the longest frames contain? | `node tools/assess/slow.mjs --only most` | 2 min |
+| Do two versions look the same? | `node tools/assess/same.mjs origin/main` | 4 min |
 | What does sending in pieces cost? | `node tools/assess/pieces-cost.mjs` | 5 s |
 | What do the model files hold? | `node tools/assess/assets.mjs` | 1 s |
 | How large and how tangled is the code? | `node tools/assess/code-size.mjs` | 2 s |

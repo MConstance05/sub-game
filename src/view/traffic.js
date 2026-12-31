@@ -13,6 +13,7 @@ import { bakeCargo, cargoMaterial, createPower } from './cargolight.js';
 import { createLamps, lampDark } from './lamps.js';
 import { kit } from './shipkit.js';
 import { slid, blown, ownOf } from './cargoslide.js';
+import { within } from './small.js';
 
 function paint(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), rng(91)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; }
 
@@ -125,7 +126,7 @@ export function createShip() {
   const screw = new THREE.Mesh(k.screw, k.plain), radars = SCANNERS.map(([x, y, z, wide]) => { const r = new THREE.Mesh(k.radar, k.plain); r.position.set(x, y, z); r.scale.x = wide; r.scale.y = r.scale.z = 1 + wide / 9; g.add(r); return r; }); screw.position.set(0, -6, HALF_LONG - 6.4); g.add(screw, lamps);
   // `q`: the state of the ship, `far`: how far off she is
   u.animate = (dt, speed = 1, q = {}, far = 0) => {
-    screw.rotation.z += dt * 8 * speed; wires.update(g, q, dt, far); for (const m of small) m.visible = far < 900; for (const m of fine) m.visible = far < 260;
+    screw.rotation.z += dt * 8 * speed; wires.update(g, q, dt, far); for (const m of small) m.visible = within(m.userData, far, 900); for (const m of fine) m.visible = within(m.userData, far, 260);
     radars.forEach((r, i) => { const [x, y, z, , turn] = SCANNERS[i]; r.rotation.y += dt * turn * wires.power.value.w; r.visible = far < 1500 && !(q.ht ?? []).some((h) => Math.hypot(h[0] - x, h[1] - y, h[2] - z) < h[3] * 1.3); });
   };
   const fix = ([x, y, z, r, kind]) => [x, kind === 0 || z > 46 ? y : Math.min(y, DECK + 1.5), z, r, kind];

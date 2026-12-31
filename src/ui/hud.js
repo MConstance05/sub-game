@@ -73,7 +73,7 @@ export class Hud {
     this.bigMap = false; this.mapAt = { x: 0, z: 0 }; this.mapZoom = 1; this.mapMid = { x: 0, z: 0 };
     this.terrain = terrain; this.chart = this.drawChart(terrain);
     this.last = {};
-    document.fonts?.addEventListener?.('loadingdone', () => { this.gaugeKey = null; });
+    document.fonts?.addEventListener?.('loadingdone', () => { this.gaugeKey = null; this.scale = null; });
     this.resize();
   }
 
@@ -81,7 +81,7 @@ export class Hud {
     const d = Math.min(window.devicePixelRatio || 1, 2);
     this.dpr = d;
     this.overlay.width = window.innerWidth * d; this.overlay.height = window.innerHeight * d;
-    this.gaugeKey = null; this.mapDrawn = 0;
+    this.gaugeKey = null; this.scale = null; this.mapDrawn = 0;
     for (const k of ['map', 'gauge']) { const c = this.r[k], b = c.getBoundingClientRect(); if (b.width) { c.width = b.width * d; c.height = b.height * d; } }
   }
 
@@ -90,6 +90,8 @@ export class Hud {
 
   // Only touch the page when a value really changed
   set(el, key, v) { const id = el.dataset.r + key; if (this.last[id] === v) return; this.last[id] = v; if (key === 'text') el.textContent = v; else if (key === 'width') el.style.width = v; else if (key === 'left') el.style.left = v; else el.className = v; }
+  // The same for things without a name of their own. Writing to the page costs time even when nothing changes
+  mark(el, cls, p) { if (el.wasClass !== cls) el.className = el.wasClass = cls; if (p !== undefined && el.wasShare !== p) { el.wasShare = p; el.style.setProperty('--p', p); } }
 
   newMap() { this.chart = this.drawChart(this.terrain); this.mapZoom = 1; this.mapMid = { x: 0, z: 0 }; this.mapAt = { x: 0, z: 0 }; this.mapDrawn = 0; }
   drawChart(terrain) {
@@ -165,10 +167,10 @@ export class Hud {
     this.set(r.noise, 'class', me.n > 0.75 ? 'low' : me.n > 0.4 ? 'mid' : '');
     this.set(r.heard, 'text', `heard to ${km(heardFrom(me.n))}`);
     const most = me.qo ? QUIET.throttle : me.ao || me.ar > 0 ? ARRAY.throttle : 9;
-    this.tele.forEach((e, i) => { e.classList.toggle('on', i === Math.min(me.thr, most)); e.classList.toggle('off', i > most); });
-    SYSTEMS.forEach((k, i) => { const v = me.sys[i]; this.sys[k].className = v > 0 ? 'bad' : ''; this.sys[k].style.setProperty('--p', v > 0 ? 1 - v / SYSTEM_REPAIR : 1); });
-    this.set(r.cover, 'class', me.cv ? (me.cv & 4 ? 'cover on low' : 'cover on') : 'cover'); r.cover.title = me.cv & 4 ? 'Hidden by terrain, and torpedoes will pass you by' : 'Hidden by terrain';
-    this.sys.flood.className = me.fl > 0 ? 'bad flash' : '';
+    const lever = Math.min(me.thr, most); if (this.last.lever !== lever || this.last.most !== most) { this.last.lever = lever; this.last.most = most; this.tele.forEach((e, i) => { e.classList.toggle('on', i === lever); e.classList.toggle('off', i > most); }); }
+    SYSTEMS.forEach((k, i) => { const v = me.sys[i]; this.mark(this.sys[k], v > 0 ? 'bad' : '', v > 0 ? 1 - v / SYSTEM_REPAIR : 1); });
+    this.set(r.cover, 'class', me.cv ? (me.cv & 4 ? 'cover on low' : 'cover on') : 'cover'); const low = !!(me.cv & 4); if (this.last.low !== low) { this.last.low = low; r.cover.title = low ? 'Hidden by terrain, and torpedoes will pass you by' : 'Hidden by terrain'; }
+    this.mark(this.sys.flood, me.fl > 0 ? 'bad flash' : '');
 
     const ready = me.tubes.filter((q) => q === 0).length, facts = factsFrom(me, this.offs), can = { anti: !noAnti(facts), sam: !noSam(facts), pod: !noPod(facts) }; // the same rules as on the host (sim/orders.js)
     const { buoy, plane, heli, jet, enemyAir } = air;
@@ -177,11 +179,11 @@ export class Hud {
     if (this.last.load !== load) { this.last.load = load; const e = this.slots.torpedo.el; e.querySelector('svg').outerHTML = icons[load]; e.title = { torpedo: 'Torpedo', tomahawk: 'Tomahawk, fired from a torpedo tube', needle: 'Needle: very fast, runs dead straight, no homing', nuketorp: 'Nuclear torpedo: slow, homes a little, goes off near its target' }[load] + '. Tab changes what is loaded'; }
     const stock = me.rk ? me.rk[me.ld] : sub ? me.tk : load === 'nuketorp' ? me.nt : Infinity; this.racks(me);
     this.slot('torpedo', stock, ready ? 0 : 1, !noTorpedo(facts));
-    this.tubes.forEach((e, i) => { const q = me.tubes[i]; e.style.setProperty('--p', 1 - q / TORPEDO.reload); e.className = q === 0 ? 'ready' : q < 0 ? 'none' : ''; }); // no mark for a tube there is nothing left for
+    this.tubes.forEach((e, i) => { const q = me.tubes[i]; this.mark(e, q === 0 ? 'ready' : q < 0 ? 'none' : '', 1 - q / TORPEDO.reload); }); // no mark for a tube there is nothing left for
     this.slot('missile', me.ms, me.mcd / MISSILE.cooldown, !noMissile(facts, false) && !(this.lockAt && -this.lockAt.y >= MISSILE.deepest));
     const at = this.lockAt; this.slot('hyper', me.hy, me.mcd / HYPER.cooldown, !noMissile(facts, true) && !(at && Math.hypot(at.x - me.x, at.z - me.z) < HYPER.minRange) && !(at && -at.y >= HYPER.deepest));
     this.slot('decoy', me.dn, me.dcd / (me.dq[0] > 0 ? DECOY.gap : DECOY.reload), !noDecoy(facts));
-    this.pair.forEach((e, i) => { const up = i < Math.min(me.dq[0], me.dn); e.style.setProperty('--p', i < me.dn ? 1 - me.dq[1] / DECOY.reload : 0); e.className = up ? 'ready' : i < me.dn ? '' : 'none'; });
+    this.pair.forEach((e, i) => { const up = i < Math.min(me.dq[0], me.dn); this.mark(e, up ? 'ready' : i < me.dn ? '' : 'none', i < me.dn ? 1 - me.dq[1] / DECOY.reload : 0); });
     this.slot('scan', drone ? drone.bat : '', drone ? 1 - drone.bat / SCAN.life : me.xcd / SCAN.reload, !!drone || !noScan(facts));
     this.slots.scan.el.classList.toggle('out', !!drone); this.slots.scan.el.classList.toggle('auto', !!drone);
     const doing = !drone ? '' : drone.q ? 'Noise' : drone.idle ? 'Watch' : 'Moving'; if (this.last.doing !== doing) { this.last.doing = doing; this.slots.scan.el.querySelector('b').textContent = doing; }
@@ -238,8 +240,8 @@ export class Hud {
   slot(id, n, cool, ok) {
     const s = this.slots[id];
     if (s.v !== n) { s.v = n; s.n.textContent = many(n); }
-    s.cool.style.height = clamp(cool, 0, 1) * 100 + '%';
-    s.el.classList.toggle('ok', !!ok);
+    const h = clamp(cool, 0, 1); if (s.h !== h) { s.h = h; s.cool.style.height = h * 100 + '%'; }
+    if (s.ok !== !!ok) { s.ok = !!ok; s.el.classList.toggle('ok', s.ok); }
   }
 
   pressing(on) { this.slots.rockets.el.classList.toggle('pressing', on); } // 7 is held down: its button fills up until the launcher rises
@@ -737,18 +739,25 @@ export class Hud {
     g.save(); g.translate(W / 2 + dx * k, H / 2 + dy * k); g.rotate(Math.atan2(dy, dx)); g.scale(s, s);
     g.beginPath(); g.moveTo(12, 0); g.lineTo(-6, -9); g.lineTo(-2, 0); g.lineTo(-6, 9); g.closePath(); g.strokeStyle = 'rgba(4,14,20,0.8)'; g.lineWidth = 3; g.stroke(); g.fillStyle = col; g.fill(); g.restore();
   }
+  // The marks and letters of the compass with their soft shadows, each drawn once: a blurred shadow is slow, and there were up to thirty in every frame
+  marks() {
+    const d = this.dpr, S = 48, one = (draw) => { const c = document.createElement('canvas'); c.width = c.height = S * d; const g = c.getContext('2d'); g.scale(d, d); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = WHITE; g.shadowColor = 'rgba(0,0,0,0.7)'; g.shadowBlur = 4; draw(g, S / 2); return c; }, all = { S };
+    for (const long of [5, 9]) all['t' + long] = one((g, m) => g.fillRect(m - 0.5, m, 1, long));
+    for (let q = 0; q < 360; q += 15) { const n = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' }[q]; all[q] = one((g, m) => { g.font = `${n ? 700 : 500} ${n ? 16 : 13}px ${FONT}`; g.fillText(n ?? q, m, m); }); }
+    return all;
+  }
   compass(g, W, yaw, me, contacts, players) {
     const half = Math.min(260, W * 0.25), y = 82, span = 1.05, cx = W / 2;
     const at = (a) => { const q = wrapAngle(a - yaw); return Math.abs(q) < span ? cx + (q / span) * half : null; };
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(0,0,0,0.7)'; g.shadowBlur = 4;
+    const d = this.dpr, all = (this.scale ??= this.marks()); g.textAlign = 'center'; g.textBaseline = 'middle';
     for (let q = 0; q < 360; q += 5) {
       const x = at((q * Math.PI) / 180);
       if (x === null) continue;
       g.globalAlpha = 1 - (Math.abs(x - cx) / half) ** 2;
-      g.fillStyle = WHITE; g.fillRect(x - 0.5, y, 1, q % 15 ? 5 : 9);
-      if (q % 15 === 0) { const n = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' }[q]; g.font = `${n ? 700 : 500} ${n ? 16 : 13}px ${FONT}`; g.fillText(n ?? q, x, y + 20); }
+      const left = Math.round((x - all.S / 2) * d) / d; g.drawImage(all[q % 15 ? 't5' : 't9'], left, y - all.S / 2, all.S, all.S); // on whole points of the screen, so that they stay sharp
+      if (q % 15 === 0) g.drawImage(all[q], left, y + 20 - all.S / 2, all.S, all.S);
     }
-    g.globalAlpha = 1;
+    g.globalAlpha = 1; g.shadowColor = 'rgba(0,0,0,0.7)'; g.shadowBlur = 4;
     if (me) {
       const x = at(me.h); if (x !== null) { g.fillStyle = OWN; g.beginPath(); g.moveTo(x, y + 1); g.lineTo(x - 5, y - 7); g.lineTo(x + 5, y - 7); g.fill(); }
       for (const q of contacts) { const b = at(bearingTo(me.x, me.z, q.x, q.z)); if (b !== null) { g.fillStyle = q.mine || q.war ? RED : q.ship ? CALM : q.l === 1 ? AMBER : players.find((o) => o.id === q.k)?.color ?? WHITE; g.beginPath(); g.arc(b, y - 4, 3.5, 0, 7); g.fill(); } }

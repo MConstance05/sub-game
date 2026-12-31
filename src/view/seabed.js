@@ -17,17 +17,30 @@ const BLAST = 'getPointLightInfo( pointLight, geometryPosition, directLight );',
 const SUNLIT = 'getDirectionalLightInfo( directionalLight, directLight );', SHADED = THREE.ShaderChunk.lights_fragment_begin.replace(BLAST, BLAST + FEW).replace(SUNLIT, SUNLIT + '\n\t\tseaSun( directLight, vSeaPos, transformDirectionByInverseViewMatrix( normal, viewMatrix ) );');
 
 // Tints anything below the waterline when it is seen from above, as if through water
-export const SEEN_THROUGH_WATER = /* glsl */ `
-  if (uUnder < 0.5 && vSeaPos.y < 0.0) gl_FragColor.rgb = mix(vec3(0.012, 0.10, 0.17), gl_FragColor.rgb, exp(vSeaPos.y * 0.055));
-  #include <fog_fragment>
+const HAZE = /* glsl */ `  #include <fog_fragment>
   #ifdef USE_FOG
   if (uUnder < 0.5) { vec2 away = vSeaPos.xz - cameraPosition.xz; float a = dot(away, uSunAt.xz) / max(length(away) * length(uSunAt.xz), 0.001) * 0.5 + 0.5; gl_FragColor.rgb = max(gl_FragColor.rgb + uGlow * a * a * a * fogFactor, 0.0); } // distant hills fade into the colours of the evening
   #endif
-  #ifndef OWN_LIGHT
+`;
+export const SEEN_THROUGH_WATER = /* glsl */ `
+  if (uUnder < 0.5 && vSeaPos.y < 0.0) gl_FragColor.rgb = mix(vec3(0.012, 0.10, 0.17), gl_FragColor.rgb, exp(vSeaPos.y * 0.055));
+${HAZE}  #ifndef OWN_LIGHT
   #define OWN_LIGHT 0.05
   #endif
   // How bright things stay with no daylight left: rock almost nothing, a hull just enough to steer by
   if (uUnder > 0.5) gl_FragColor.rgb = murk(dimmed(gl_FragColor.rgb, distance(vSeaPos, cameraPosition)) * mix(OWN_LIGHT, 1.0, max(pow(daylight(uEye.y), 0.6), lamp(vSeaPos))) * (1.0 + lamp(vSeaPos) * vec3(4.4, 1.9, 1.3)), vSeaPos, uFog);`;
+
+// What the deep floor looks like through the surface, where its own colour is lost: this one, whatever lies there. A plain sheet shows it in place of the floor
+const DEEP = 70, REACH = 700, SHALLOW = -25; // metres: at `DEEP` 2% of the colour of a thing gets up to the surface, and at most an eighth of that through it. Further off than `REACH` the sea hides all that lies in it, but what comes up to `SHALLOW` is always drawn, for the trough of a great wave
+const near = ({ center: c, radius }, p, range) => (c.x - p.x) ** 2 + (c.y - p.y) ** 2 + (c.z - p.z) ** 2 < (range + radius) ** 2;
+const beyond = ({ min, max }, p) => Math.hypot(Math.max(min.x - p.x, 0, p.x - max.x), Math.max(min.z - p.z, 0, p.z - max.z)) > REACH;
+function deepSheet() {
+  const mat = new THREE.MeshBasicMaterial({ color: 0x000000, depthWrite: false }); mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { uUnder: shared.uUnder, uGlow: shared.uGlow, uSunAt: shared.uSunAt }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos;').replace('#include <project_vertex>', '#include <project_vertex>\nvSeaPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; uniform float uUnder; uniform vec3 uGlow, uSunAt;').replace('#include <fog_fragment>', 'gl_FragColor.rgb = vec3(0.012, 0.10, 0.17);\n' + HAZE);
+  };
+  const o = new THREE.Mesh(new THREE.CircleGeometry(REACH + 600, 24).rotateX(-Math.PI / 2).deleteAttribute('normal'), mat); o.frustumCulled = false; o.renderOrder = -1; o.position.y = -100; o.visible = false; return o; // drawn first and without depth, so that it hides nothing
+}
 
 // Stone and gravel (ground.js) laid on whatever faces any way: from above and from two sides, each as much as it faces there. G: the slopes, as a direction in the world
 const STONE_GLSL = /* glsl */ `uniform sampler2D uRock, uGrit;
@@ -125,7 +138,7 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
       .replace('#include <lights_fragment_begin>', SHADED).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>` + LIT_NEAR)
       .replace('#include <fog_fragment>', SEEN_THROUGH_WATER);
   }; return mat; };
-  const mat = floorMaterial(false), patch = createPatch(floorMaterial(true));
+  const sheet = deepSheet(), mat = floorMaterial(false), patch = createPatch(floorMaterial(true));
 
   // Blocks of 15 cells. Those with land in them are three times finer, so that islands get crags
   const chunk = 15, normalAt = (x, z, d, f) => { const dx = f(x - d, z) - f(x + d, z), dz = f(x, z - d) - f(x, z + d), l = Math.hypot(dx, 2 * d, dz); return [dx / l, (2 * d) / l, dz / l]; };
@@ -138,7 +151,7 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
       if (i < m && j < m) { const a = j * w + i; idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); }
     }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(idx);
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(idx); g.computeBoundingBox(); g.computeBoundingSphere();
     ground.add(new THREE.Mesh(g, mat));
   };
   const dry = (ci, cj, cells) => { for (let j = cj; j <= cj + cells; j++) for (let i = ci; i <= ci + cells; i++) if (at(i, j) > 0) return true; return false; };
@@ -148,7 +161,7 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
   } };
   const rocks = scatterRocks(terrain), trees = scatterTrees(terrain);
   group.userData.rocks = rocks.userData.list;
-  group.add(ground, patch, rocks, trees);
+  group.add(ground, sheet, patch, rocks, trees);
   // Makes it all again for the map the terrain has now, out of the same materials, so nothing has to be built for the graphics card. `changed` is told afterwards
   group.userData.changed = [];
   group.userData.remake = () => {
@@ -161,11 +174,14 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
   // Leave out what cannot be seen: trees from below the surface, and boulders lost in the dark. See Stage.light
   group.userData.show = (under, camera, quality) => {
     if (camera) patch.userData.follow(under, camera, quality);
-    const { uEye, uSee, uFlare, uLamp } = shared, near = ({ center: c, radius }, p, range) => Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) < range + radius;
-    trees.visible = !under;
-    for (const tile of rocks.children) {
-      const s = tile.boundingSphere; // lit by daylight, by a blast or by a SeaScan's lamp
-      tile.visible = !under ? !tile.userData.small && s.center.y + s.radius > -70 : ( near(s, uEye.value, tile.userData.small ? Math.min(uSee.value * 1.8, 260) : uSee.value * 1.8) || (uFlare.value.w > 0 && near(s, uFlare.value, 460)) || (uLamp.value.w > 0 && near(s, uLamp.value, 320)));
+    const { uEye, uSee, uFlare, uLamp } = shared; trees.visible = !under;
+    // From above, what lies deep has the one colour of the deep, and what is far off is behind the sea. Only the picture leaves it out: the shadows under water go by the whole floor
+    sheet.visible = !under && !!camera; if (camera) sheet.position.set(camera.x, -100, camera.z);
+    for (const o of ground.children) { const b = o.geometry.boundingBox; if (!under && camera && (b.max.y < -DEEP || (b.max.y < SHALLOW && beyond(b, camera)))) o.layers.disable(0); else o.layers.enable(0); }
+    for (const tile of rocks.children) { // lit by daylight, by a blast or by a SeaScan's lamp
+      const s = tile.boundingSphere, small = tile.userData.small, top = s.center.y + s.radius;
+      if (!under) tile.visible = !small && top > -DEEP && (top > SHALLOW || !camera || Math.hypot(s.center.x - camera.x, s.center.z - camera.z) < REACH + s.radius);
+      else tile.visible = near(s, uEye.value, small ? Math.min(uSee.value * 1.8, 260) : uSee.value * 1.8) || (uFlare.value.w > 0 && near(s, uFlare.value, 460)) || (uLamp.value.w > 0 && near(s, uLamp.value, 320));
     }
   };
   return group;
