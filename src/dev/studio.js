@@ -4,7 +4,7 @@ import * as water from '../view/water.js';
 import * as sea from '../view/sealight.js';
 import { towards } from './lens.js';
 
-export const CLOCK = { studio: null, rake: null, day: null, overcast: null, sunset: 50, dusk: 95, night: 220, sunrise: 610 }; // seconds of the day of the game
+export const CLOCK = { studio: null, rake: null, day: null, overcast: null, sunset: 50, dusk: 95, night: 220, lamp: 220, sunrise: 610 }; // seconds of the day of the game
 const { shared, SUN } = water, dir = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
 // now: () => the settings, and `heading`: which way the model points
@@ -31,6 +31,9 @@ export function plainLight(stage, p, camera) {
   }
   if (p.light === 'rake') { // across the picture from the upper left and a little from the front, with just enough from all round to see into the shade
     scene.environmentIntensity = 0.2 * p.fill; stage.sky.intensity *= 0.3; stage.sun.intensity *= 1.25; if (!p.sun) stage.sun.position.copy(dir.set(-0.9, 0.42, 0.22).applyQuaternion(camera.quaternion)).normalize();
+  }
+  if (p.light === 'lamp') { // one warm lamp on a mast at night, and hardly anything from all round
+    const c = stage.sun.color.clone(); was.push([stage.sun, 'color', stage.sun.color]); stage.sun.color = c.set(0xffd2a0); scene.environmentIntensity = 0.5 * p.fill; stage.sky.intensity *= 0.6; stage.sun.intensity = 2.6 * p.key; if (!p.sun) stage.sun.position.copy(dir.set(-0.5, 0.8, 0.5).applyQuaternion(camera.quaternion)).normalize();
   }
   return () => { for (const [o, k, v] of was.reverse()) o[k] = v; stage.light(); };
 }

@@ -86,8 +86,8 @@ export const SCENARIOS = [
   ...[1, 8, 20, 40, 80].map((n) => people(n, 'crewman', n > 40 ? 'stress' : 'heavy', `${n} of the detailed crew, close by`)),
   people(1, 'crewman', 'usual', 'One of the detailed crew, face to face', { wide: 1 }, CLOSE, 'close'), { ...people(8, 'crewman', 'usual', '8 of the detailed crew, from 2 to 70 metres', {}, RIDE, 'ride'), from: 1, to: 11 },
   people(40, 'crewman', 'heavy', '40 of the detailed crew, all walking', { act: 'walk' }, {}, 'walk'), people(40, 'crewman', 'usual', '40 of the detailed crew, 60 metres away', {}, { from: [0, 44, 60], to: [0, 41, -5] }, 'far'), people(40, 'crewman', 'usual', '40 of the detailed crew behind the camera', {}, { from: [0, 41.7, 4], to: [0, 41, 30] }, 'behind'),
-  // On the deck of a real carrier, beside today's crew: what they add to a match as it is
-  ...[0, 8, 40].map((n) => S(`deck-crewman-${n}`, 'people', n ? 'heavy' : 'usual', n ? `${n} of the detailed crew on the flight deck, beside today's crew` : "The same view of the flight deck with today's crew only", { fight: 'carrier3', from: 13, to: 23, camera: { from: [8, 21, 44], fromEnd: [10, 21, 38], to: [11, 20.2, 22] }, crewtest: n, dev: true, optional: true, when: ['people', 'crew'] })),
+  // The trial of different people (docs/character-diversity.md): the same scenes with a face, a build, a skin and a height for each
+  people(1, 'different', 'usual', 'One of the different people, face to face', { wide: 1 }, CLOSE, 'close'), people(8, 'different', 'usual', '8 different people, close by'), people(40, 'different', 'heavy', '40 different people, close by'), people(40, 'different', 'heavy', '40 different people, all walking', { act: 'walk' }, {}, 'walk'), people(40, 'different', 'usual', '40 different people, 60 metres away', {}, { from: [0, 44, 60], to: [0, 41, -5] }, 'far'),
 ];
 export const GROUPS = [...new Set(SCENARIOS.map((s) => s.group))], WORK = ['model', 'ship', 'people', 'crew', 'animal', 'effect', 'light', 'water', 'map', 'gameplay', 'menu'];
 // Which ones: ids, groups or kinds of work, with commas between

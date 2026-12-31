@@ -43,7 +43,7 @@ Three kinds of statements are kept apart here:
 
 ### Crew people
 
-14. The new detailed crew member is approved as the foundation and quality standard for people in supporting roles (29 December 2026). Replacing the present crews and making variants hasn't been commissioned yet.
+14. The new detailed crew member is approved as the foundation and quality standard for people in supporting roles (29 December 2026). Its clothes for all jobs, and the different faces, builds, ages and hair, are approved too (30 December 2026). That closes the development of characters for now. They take the place of the crews before them; the owner approved preparing that on 31 December 2026 and gives the final word for the release.
 15. Before it spreads to other vessels, it gets budgets for speed and files, based on measurements.
 
 ### How work is done
@@ -70,3 +70,6 @@ When the owner decides something that lasts, change it here in the same pull req
 | Date | Change |
 | --- | --- |
 | 29 December 2026 | First version |
+| 30 December 2026 | The look of the detailed crews is approved, all jobs and all people. Their release is still open |
+| 31 December 2026 | Final technical pass on the crews done: memory inside its budget, times measured again |
+| 31 December 2026 | The owner approves preparing the crews for release, and 444,000 and 199,000 triangles for their two shared files. Total of all files stays at 48 MB, graphics memory at 1,600 MB. The final word for the release is still to come |

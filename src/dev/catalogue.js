@@ -11,6 +11,7 @@
 //   points, joints  (o, ctx) => [{ name, p: [x, y, z], from? }] in metres of the model
 // Everything is imported as a whole, so that an older version of the game without some of it can still be shown.
 import * as THREE from 'three';
+import { crewEntry, crewsEntry, peopleEntry } from './crewview.js';
 import * as showcase from '../view/showcase.js';
 import * as boat from '../view/boat.js';
 import * as weapons from '../view/missiles.js';
@@ -23,10 +24,6 @@ import * as traffic from '../view/traffic.js';
 import * as sub from '../view/submarine.js';
 import * as whales from '../view/whales.js';
 import * as air from '../view/aircraft.js';
-import * as people from '../view/peoplefigure.js';
-import * as moves from '../view/crewmoves.js';
-import * as deckcrew from '../view/deckcrew.js';
-import * as shipcrew from '../view/shipcrew.js';
 import * as carrierFile from '../view/carriermodel.js';
 import * as seabed from '../view/seabed.js';
 import * as ports from '../sim/ports.js';
@@ -109,19 +106,6 @@ for (const [file, name, id, called, kind] of [['air', 'tug', 'tug', 'Aircraft tu
   add(id, called, 'equipment', kind, still(() => { const o = carrierFile.carrierFiles()?.[file]?.getObjectByName(name)?.clone(); if (!o) return null; const mat = (add.steel ??= seabed.throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }))); o.traverse((m) => { if (m.isMesh && !m.userData.patch) m.material = mat; }); o.position.set(0, 0, 0); const g = new THREE.Group(); g.add(o); return g; }));
 }
 
-// ---- people. Every movement is a state. What they wear is the game's own
-const DRESS = [...Object.keys(deckcrew.JERSEY ?? {}).map((c, i) => [`flight deck, ${c}`, () => deckcrew.wearOf(c, i)]), ...(shipcrew.FOLK ?? []).map((f, i) => [`destroyer ${i + 1}`, () => f.wear]), ['bare head', () => ({ shirt: 0x3a4654, on: 'hair', gloves: null })]]; // the last one hides nothing of the face and the hands
-if (people.createPeople && moves.CLIPS) {
-  const BONE = moves.BONES, clips = Object.keys(moves.CLIPS), F = new Float32Array(BONE.length * 12), at = (who, i, out = []) => { const j = moves.JOINT[i], o = i * 12; for (let r = 0; r < 3; r++) out[r] = F[o + r * 4] * j[0] + F[o + r * 4 + 1] * j[1] + F[o + r * 4 + 2] * j[2] + F[o + r * 4 + 3]; return out; };
-  add('person', 'Person on deck', 'people', 'character', (ctx) => {
-    const g = people.createPeople(1); if (!g) return null; let who = null, dress = -1; const eye = new THREE.PerspectiveCamera(50);
-    return { o: g, reach: [0.45, 0.95, 0.45], middle: [0, 0.93, 0], tick(dt, t, opt, far) {
-      const n = opt.dress ?? 0, act = ctx.state || 'idle'; if (!who || dress !== n) { g.userData.dispose(); dress = n; who = { x: 0, y: 0, z: 0, h: 0, n: 0, size: 1, look: [0, 0], wear: people.outfit(DRESS[n][1](), opt.who ?? 1), act }; }
-      who.act = act; who.v = opt.v ?? { walk: 1.4, run: 4.4, bag: 1.3 }[act] ?? 0; who.wands = !!opt.wands; who.holds = 'toolbag'; who.look = [opt.look ?? 0, opt.nod ?? 0]; eye.position.set(0, 1, -far).add(g.position); eye.fov = 50; g.userData.show([who], dt, eye);
-    }, joints: () => { if (!who?.body) return []; moves.matrices(who.body, F, 0); return BONE.map((name, i) => ({ name, p: [...at(who, i)], from: moves.PARENT[i] })); } };
-  }, { states: clips.map((c) => [c]), lods: [4, 30, 100], opts: [pick('dress', 'Clothes', DRESS.map(([n]) => n)), range('who', 'Face and hair', 0, 9, 1, 1), range('look', 'Head turned', -1.2, 1.2, 0), range('nod', 'Head nodding', -0.6, 0.6, 0), range('v', 'Speed on foot', 0, 6, 1.4), flag('wands', 'Lamps in hand')] });
-}
-
 // ---- sea life: by itself on the spot, so that every beat can be looked at, or on its way through the sea as in the game
 const fishKinds = (stage) => Object.keys(stage.fish?.sets ?? {});
 function fishes(stage) {
@@ -153,5 +137,5 @@ export function catalogue(stage) {
     const [name, cat, kind, more = {}] = NAMED[id] ?? [id, 'other', 'equipment']; if (more.skip) continue;
     list.push({ id, name, cat, kind, opts: [], lods: [60, 600, 2000], ...more, spots: more.spots?.() ?? [], states: views.map(([n, d], i) => [(n || (views.length > 1 ? `view ${i}` : '')).toLowerCase(), d]) });
   }
-  return [...list, ...MADE.map((a) => ({ spots: [], ...a })), ...fishes(stage).map((a) => ({ spots: [], ...a }))].sort((a, b) => CATS.findIndex(([c]) => c === a.cat) - CATS.findIndex(([c]) => c === b.cat));
+  const crew = crewEntry(); return [...list, ...(crew ? [crew, crewsEntry(), peopleEntry()].map((e) => ({ spots: [], ...e })) : []), ...MADE.map((a) => ({ spots: [], ...a })), ...fishes(stage).map((a) => ({ spots: [], ...a }))].sort((a, b) => CATS.findIndex(([c]) => c === a.cat) - CATS.findIndex(([c]) => c === b.cat));
 }

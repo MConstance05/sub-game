@@ -28,5 +28,75 @@
     "cost": "197 MB on the graphics card, where 110 is the budget for an aircraft; 6.1 MB to fetch",
     "review": "When the jet is worked on again, or when small graphics cards run out of memory",
     "until": "2027-06-30"
+  },
+  {
+    "metric": "assets/card",
+    "upTo": 1085,
+    "reason": "The crews: 196 MB of pictures and 18 MB of shapes in their files, for any number of people. 48 MB of it are the clothes of the 26 jobs. Accepted by the owner on 2026-12-30",
+    "benefit": "People who hold up seen from close by. The finest level is only drawn within 3 metres, then 53,199, about 14,000 and 6,006 triangles",
+    "feature": "detailed crew",
+    "cost": "Measured: 1,071 MB. Allowed while the crews before them were still there: 1125. This counts the files as they are. In the game the pictures are packed on the graphics card (src/view/squeeze.js); a card that cannot read packed pictures holds about 170 MB more",
+    "review": "When files are added, or in the optimisation phase",
+    "until": "2027-06-30"
+  },
+  {
+    "metric": "assets/bytes",
+    "upTo": 48,
+    "reason": "Crews of different people: shapes, pictures, and the ten faces, builds, ages, hair and beards. 48 MB for all files together accepted by the owner on 2026-12-30 and again on 2026-12-31",
+    "benefit": "Crews of different people who hold up seen from close by",
+    "feature": "detailed crew",
+    "cost": "Measured: 47.33 MB; the game with the crews before them had 35.9. 4.0 MB of it, the finest shape, are only fetched when somebody of a crew comes within 3 metres. Allowed before: 43.6",
+    "review": "In the optimisation phase, where compressed pictures would save memory, or when more files are added",
+    "until": "2027-06-30"
+  },
+  {
+    "metric": "asset/people/crewman-near.glb/triangles",
+    "upTo": 444000,
+    "reason": "One file holds the clothes, equipment and hair of everybody. One person wears about a third of it, and only within 3 metres. Accepted by the owner: 382,000 on 2026-12-30, then 444,000 with all the hair of the different people, confirmed on 2026-12-31 for the whole file, because each person only draws what they wear and carry",
+    "benefit": "Every job on three ships has its own clothes and equipment, which hold up from close by",
+    "feature": "detailed crew",
+    "cost": "Measured: 442,363. Allowed before: 382000. On the owner's computer (RTX 5070 Ti, 1920 x 1080, high; today's crews, then these): on the flight deck 229 and 207 frames a second, carrier from the air 166 and 159, largest fleet 102 and 98, twice that 63 and 59. In the largest fleet the slowest 1% fell from 85 to 74 (ten runs each, uneven). A weaker graphics card has not been measured",
+    "review": "When a weaker graphics card has been measured, or when the file grows",
+    "until": "2027-06-30"
+  },
+  {
+    "metric": "asset/people/crewman.glb/triangles",
+    "upTo": 199000,
+    "reason": "As above, at the three lighter levels. Accepted by the owner: 167,500 on 2026-12-30, then 199,000, confirmed on 2026-12-31 for the whole file, because each person only draws what they wear and carry",
+    "benefit": "Every job on three ships has its own clothes and equipment, which hold up from close by",
+    "feature": "detailed crew",
+    "cost": "Measured: 198,021. Allowed before: 167500. On the owner's computer (RTX 5070 Ti, 1920 x 1080, high; today's crews, then these): on the flight deck 229 and 207 frames a second, carrier from the air 166 and 159, largest fleet 102 and 98, twice that 63 and 59. In the largest fleet the slowest 1% fell from 85 to 74 (ten runs each, uneven). A weaker graphics card has not been measured",
+    "review": "When a weaker graphics card has been measured, or when the file grows",
+    "until": "2027-06-30"
+  },
+  {
+    "metric": "asset/people/crewman.glb/draws",
+    "upTo": 20,
+    "reason": "The clothes of the other jobs are one more material at each level. Shared by a whole crew, however many they are, so it does not grow with people. Accepted by the owner on 2026-12-30 for the time being, sooner than lower the approved quality",
+    "benefit": "Every job on three ships has its own clothes and equipment, which hold up from close by",
+    "feature": "detailed crew",
+    "cost": "Measured: 20: seven materials at three levels, one of them without the lens. Allowed before: 17. On the owner's computer (RTX 5070 Ti, 1920 x 1080, high; today's crews, then these): on the flight deck 226 and 209 frames a second, carrier from the air 167 and 161, largest fleet 100 and 100, twice that 62 and 61. No stutters, nothing built in play. A weaker graphics card has not been measured",
+    "review": "When a weaker graphics card has been measured, or in the optimisation phase, whichever is first",
+    "until": "2027-06-30"
+  },
+  {
+    "metric": "asset/people/crewman-near.glb/draws",
+    "upTo": 7,
+    "reason": "Skin, cloth, two sheets of equipment and work clothes, hair, eyes and the clear lens each need a material of their own. Accepted by the owner on 2026-12-30 for the time being, sooner than lower the approved quality",
+    "benefit": "Every job on three ships has its own clothes and equipment, which hold up from close by",
+    "feature": "detailed crew",
+    "cost": "Measured: 7. Allowed before: the guide. On the owner's computer (RTX 5070 Ti, 1920 x 1080, high; today's crews, then these): on the flight deck 226 and 209 frames a second, carrier from the air 167 and 161, largest fleet 100 and 100, twice that 62 and 61. No stutters, nothing built in play. A weaker graphics card has not been measured",
+    "review": "When a weaker graphics card has been measured, or in the optimisation phase, whichever is first",
+    "until": "2027-06-30"
+  },
+  {
+    "metric": "asset/people/crewman-near.glb/bytes",
+    "upTo": 4.1,
+    "reason": "All 26 outfits at the finest level, already compressed, and the haircuts, bun, braid, moustache and beard. Accepted by the owner on 2026-12-30, on the condition that all files together stay within 48 MB",
+    "benefit": "Every job on three ships has its own clothes and equipment, which hold up from close by",
+    "feature": "detailed crew",
+    "cost": "Measured: 4.05 MB. Allowed before: 3.3. All files together stay within the 48 MB the owner accepted, because other files of the crew became smaller",
+    "review": "When all files together exceed 48 MB, or when a weaker graphics card has been measured, whichever is first",
+    "until": "2027-06-30"
   }
 ]

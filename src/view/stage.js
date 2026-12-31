@@ -40,7 +40,7 @@ import { createCarrier, loadCarrier } from './carrier.js';
 import { deckStart, drawDecks, onShip } from './deckops.js';
 import { watchSkies } from './gunwatch.js';
 import { loadCarrierFiles } from './carriermodel.js';
-import { loadPeople } from './peoplefigure.js';
+import { loadPeople, crews } from './crewjobs.js';
 import { shipCrew } from './shipcrew.js';
 import { PARTS as CARRIERPARTS, DECK, onDeck } from '../sim/carrierplan.js';
 import { createWarship, loadWarship, warshipReady } from './warship.js';
@@ -99,7 +99,7 @@ export class Stage {
 
   // Builds the world. `step` is called before each part with how far along it is, from 0 to 1.
   async build(step) {
-    loadBlaze().catch(missing('Fire')); const { terrain } = this, boat = loadSubmarine(), model = Promise.all([loadWarship().catch(missing('Destroyer model')), loadCarrierFiles().catch(missing('Carrier')), loadPeople().catch(missing('Crew')), Promise.all([loadAirModels().catch(missing('Aircraft models')), loadJets().catch(missing('Jet model'))]).then(loadCarrier).catch(missing('Carrier model'))]), fish = loadFish().catch(missing('Fish models')), whales = loadWhales().catch(missing('Whale model')); // fetched while the rest is made
+    loadBlaze().catch(missing('Fire')); const { terrain } = this, boat = loadSubmarine(), model = Promise.all([loadWarship().catch(missing('Destroyer model')), loadCarrierFiles().catch(missing('Carrier')), loadPeople((import.meta.env.DEV || import.meta.env.VITE_DEBUG) && /[?&]unpacked\b/.test(location.search) ? null : this.renderer).catch(missing('Crew')), Promise.all([loadAirModels().catch(missing('Aircraft models')), loadJets().catch(missing('Jet model'))]).then(loadCarrier).catch(missing('Carrier model'))]), fish = loadFish().catch(missing('Fish models')), whales = loadWhales().catch(missing('Whale model')); // fetched while the rest is made
     boat.catch(() => {}); // waited for below
     await step(0, 'Filling the ocean');
     this.sun = new THREE.DirectionalLight(0xfff0d8, 3);
@@ -856,7 +856,7 @@ export class Stage {
     shared.uTime.value = this.time;
     const seen = new Set(), fx = this.effects;
     if (state) {
-      if (state.me) this.drawSub('me', state.me, seen, dt);
+      crews.match = state.who ?? 0; if (state.me) this.drawSub('me', state.me, seen, dt);
       for (const c of state.c) if (c.l === 2 && c.alive) this.drawSub('s' + c.k, c, seen, dt); this.closing.done(); this.subsea.done(dt);
       this.aloft = state.ac; for (const q of state.tr ?? []) this.drawTraffic(q, seen, dt);
       this.wakes.update(this.time, this.camera.position);

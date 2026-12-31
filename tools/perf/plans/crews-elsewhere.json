@@ -1,0 +1,4 @@
+[
+  {"name":"crews","minutes":24,"args":["render","--only","carrier-deck,carrier,fleet,most","--repeat","6","--with","$OLD","--size","$SIZE","--quality","$QUALITY"]},
+  {"name":"start","minutes":16,"args":["startup","--with","$OLD","--size","$SIZE"]}
+]

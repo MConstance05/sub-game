@@ -19,7 +19,7 @@ export function createRig(game) {
   for (const k of HOOKS) stage[k] = () => {}; // nothing of this is heard
   const p = defaults(), view = { heading: 0 }; let entry = null, def = null, state = 0, thing = null, t = 0, random = null, box = null, warnings = [], main = null, eyeNow = null, lastDist = 50;
   const unTune = tune(stage, () => ({ ...p, heading: p.scene === 'plain' ? 0 : view.heading }));
-  const opt = () => ({ ...p.set, ...(p.depth !== null ? { depth_: p.depth } : {}) }), ctx = { stage, S, THREE, camera: cam, get opt() { return opt(); }, get state() { return entry?.states[state]?.[0]; } };
+  const opt = () => ({ ...p.set, ...(p.depth !== null ? { depth_: p.depth } : {}) }), ctx = { stage, S, THREE, camera: cam, get opt() { return opt(); }, get state() { return entry?.states[state]?.[0]; }, get lod() { return p.lod; }, get dist() { return p.dist; } };
 
   function root() {
     if (!entry || entry.place) return null; if (entry.fish) return stage.fish.view; if (thing) return thing.o;

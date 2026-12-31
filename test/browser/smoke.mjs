@@ -42,7 +42,7 @@ const text = (p) => p.ev('document.getElementById("screen").innerText'), playing
 let p;
 try {
   p = await open(); const loaded = '(document.querySelector("#load.done") && document.querySelector("#alone")) || document.querySelector("#load.failed")';
-  await step('The game loads and shows its menu', async () => { await p.go(site.url, loaded, { timeout: 480_000 }); is(!(await p.ev('!!document.querySelector("#load.failed")')), `it says: ${await p.ev('document.getElementById("load").innerText')}`); is(/Host a match/.test(await text(p)), 'the menu has no button to host'); clean(p); await p.picture('1-menu'); });
+  await step('The game loads and shows its menu', async () => { await p.go(`${site.url}${arg('address') ? `?${arg('address')}` : ''}`, loaded, { timeout: 480_000 }); is(!(await p.ev('!!document.querySelector("#load.failed")')), `it says: ${await p.ev('document.getElementById("load").innerText')}`); is(/Host a match/.test(await text(p)), 'the menu has no button to host'); clean(p); await p.picture('1-menu'); });
   const start = async () => { await p.ev('window.heard.splice(0), 0'); p.forget(); await p.click('#alone'); await p.click('#solo'); await p.when(playing, 'the match to begin'); await p.until('!document.getElementById("hud").hidden && document.getElementById("screen").hidden'); };
   await step('A match alone starts', start);
   await step('The submarine speeds up and turns', async () => {
