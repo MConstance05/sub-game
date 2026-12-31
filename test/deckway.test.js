@@ -5,6 +5,7 @@ import { Game } from '../src/sim/game.js';
 import { FLEET } from '../src/sim/rules.js';
 import { carriers } from '../src/sim/carrier.js';
 import { ways } from '../src/sim/flightdeck.js';
+import { route, newTugs, tugsSeen } from '../src/sim/decktugs.js';
 import { liftAt } from '../src/sim/airwing.js';
 import { wheelway, along, tugAt, WHEELS, TUG } from '../src/sim/deckway.js';
 import { SPOTS, CATS, ELEVATORS, PARKED, ISLAND, DECK, HANGAR, STAND, RIDE, onDeck } from '../src/sim/carrierplan.js';
@@ -73,7 +74,23 @@ test('played: the tugs find their way, never jump, never leave the deck and neve
     for (const w of q.wing) { if (w.at === 'deck' && !w.craft && !w.job && w.ready >= 1) w.job = { no: no++, kind: 'patrol', r: 600, load: 'air', target: null, x: q.x + 900, z: q.z - 900 }; if (w.at === 'air' && w.kind === 'jet' && w.craft.state === 'on') w.job = null; }
     T().forEach((t, k) => { const l = last[k] ?? t; last[k] = { ...t }; const what = `tug ${k} at ${t.x.toFixed(1)}, ${t.z.toFixed(1)} after ${Math.round(g.time)} s (${t.busy}, ${t.stage})`, d = Math.hypot(t.x - l.x, t.z - l.z);
       if (t.on && !l.on) { holds++; if (d > 0.5) late++; } else assert.ok(d < 0.3, `${what} jumps ${d.toFixed(2)} m`); if (t.low) return; for (const [x, z] of corners(parts('tug', t)[0])) assert.ok(plate(x, z), `${what} hangs over the edge`); assert.ok(!touch(parts('tug', t), wall), `${what} at the island`);
-      for (const m of q.movers) if (m.y > DECK - 1 && !(t.on && t.busy === m.id)) assert.ok(!touch(parts('tug', t), parts(m.kind, m, 8.2)), `${what} touches one that does ${m.act}`); for (const s of SPOTS) if (q.wing.some((w) => w.spot === s.name && w.at === 'deck' && !w.craft)) assert.ok(!touch(parts('tug', t), parts(s.kind, s, 8.2)), `${what} touches ${s.name}`); if (t.on) held.add(t.busy); });
+      for (const m of q.movers) if (m.y > DECK - 1 && !(t.on && t.busy === m.id)) assert.ok(!touch(parts('tug', t), parts(m.kind, m, 8.2).slice(0, t.v === 0 ? 1 : 3)) /* a wing passes over one that stands there */, `${what} touches one that does ${m.act}`); for (const s of SPOTS) if (q.wing.some((w) => w.spot === s.name && w.at === 'deck' && !w.craft)) assert.ok(!touch(parts('tug', t), parts(s.kind, s, 8.2)), `${what} touches ${s.name}`); if (t.on) held.add(t.busy); });
   }
   assert.ok(holds >= 6, `${holds} times`); assert.ok(late / holds < 0.1, `${late} of ${holds} came too late`);
+});
+
+test('played: a full wing keeps its pace, and no tug comes to stand in anybody\'s way for long', () => { // 15 minutes with twelve jets. Before tugs and aircraft moved like heavy things it was 12 to 13 round trips
+  const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: { heightAt: () => -400, lineBlocked: () => false }, random: rng(3), traffic: true, cargo: 0, fleet: { ...FLEET.usual, count: 1, escorts: 0, jets: 12, helis: 6, rearm: 60 } }), [q] = carriers(g), was = new Map(); let no = 1, trips = 0, bumps = 0, under = 0, off = 0;
+  for (let i = 0; i < 900 * 30; i++) {
+    g.over = null; g.time = Math.max(g.time, 1); for (const o of g.subs.values()) Object.assign(o, { thr: 0, v: 0, x: 9000, z: 9000, y: -300, orderY: -300, hull: 100, alive: true }); q.lookIn = 1e9; if (!(q.steady > g.time)) q.order = { hdg: Math.atan2(-q.x, q.z), v: Math.hypot(q.x, q.z) > 300 ? 7 : 5 }; g.tick(1 / 30); g.takeEvents();
+    for (const w of q.wing) { if (w.at === 'deck' && !w.craft && !w.job && w.ready >= 1) w.job = { no: no++, kind: 'patrol', r: 600, load: 'air', target: null, x: q.x + 900, z: q.z - 900 }; if (w.at === 'air' && w.kind === 'jet' && w.craft.state === 'on' && w.craft.left < 200) w.job = null; const act = w.craft?.act ?? w.at; if (was.get(w) === 'push' && act === 'deck') trips++; was.set(w, act); }
+    if (i % 6) continue; const T = q.tugs.filter((t) => !t.low); for (const [k, t] of T.entries()) {
+      const me = parts('tug', t); for (const e of T.slice(k + 1)) if (touch(me, parts('tug', e))) bumps += 0.2; for (const m of q.movers) if (m.y > DECK - 1 && !(t.on && t.busy === m.id) && touch(me, parts(m.kind, m, 8.2).slice(0, 1))) under += 0.2; if (!plate(t.x, t.z)) off++; }
+  }
+  assert.ok(trips >= 10, `only ${trips} round trips`); assert.ok(under < 3, `tugs under the bodies of aircraft for ${under.toFixed(1)} s`); assert.ok(bumps < 12, `tugs in each other for ${bumps.toFixed(1)} s`); assert.equal(off, 0, 'over the edge');
+});
+
+test('a tug finds a way round to the last spot at the stern, and says in which place it waits', () => {
+  const p = along(ways.fromStrip('j8')[1], 0), t = tugAt(p, 'jet'), way = route([13.9, 92], [t.x, t.z + 1], [['jet', p]]); assert.ok(way, 'no way'); for (const [x, z] of way) assert.ok(plate(x, z), `${x}, ${z} is not on the deck`);
+  const list = newTugs(); assert.equal(tugsSeen(list), undefined); list[0].parked = false; assert.deepEqual(tugsSeen(list).slice(1), [0, 0, 0, 0, 0]); [list[1].home, list[2].home] = [list[2].home, list[1].home]; assert.deepEqual(tugsSeen(list).slice(1, 4), [3, 2, 0]);
 });

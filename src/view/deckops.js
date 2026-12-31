@@ -10,7 +10,7 @@ import { jetView, jetReady } from './jetview.js';
 import { airModel } from './airmodels.js';
 import { DECK, HANGAR, STAND, STRIP, CATS, SPOTS, PARKED, stripAt } from '../sim/carrierplan.js';
 import { newTraffic, drive } from './decktraffic.js';
-import { newTugs } from '../sim/decktugs.js';
+import { newTugs, YARD } from '../sim/decktugs.js';
 import { TUG, tugAt } from '../sim/deckway.js';
 import { loose, slideOn } from './deckslide.js';
 import { wave } from './flags.js';
@@ -206,7 +206,7 @@ function arrest(o, D, on, dt) {
 // Tugs (sim/decktugs.js), each with its towbar. One that holds an aircraft is drawn where that one has it, so that the two never come apart
 function tractors(D, cvn, on, dt, far) {
   D.tugs.forEach((t, i) => {
-    const e = cvn.tu?.[i], a = e?.length === 1 ? on.find((o) => o.i === e[0]) : null, was = t.held; t.busy = !!e; t.held = !!a; t.long = 3.4; let to = e?.length > 1 ? e : [...t.home, 0];
+    const e = cvn.tu?.[i], a = e?.length === 1 ? on.find((o) => o.i === e[0]) : null, was = t.held; t.busy = !!e?.length; t.held = !!a; t.long = 3.4; let to = e?.length > 1 ? e : [...(e > 0 ? YARD[e - 1] : t.home).slice(0, 3), 0];
     if (a) { const g = tugAt({ ...a.on, b: a.nw, g: a.ta }, a.ak === 2 ? 'jet' : 'heli'); to = [g.x, g.z, g.h, wrapAngle(Math.atan2(g.hook[0] - g.from[0], g.from[1] - g.hook[1]) - g.h)]; t.long = Math.hypot(g.hook[0] - g.from[0], g.hook[1] - g.from[1]); }
     if (a && !was) { const d = Math.hypot(t.x - to[0], t.z - to[1]); t.gap = d < 3 ? [t.x - to[0], t.z - to[1], wrapAngle(t.h - to[2]), wrapAngle(t.bar - to[3])] : [0, 0, 0, 0]; } const k = a ? Math.exp(-1.6 * dt) : 0; t.gap = (t.gap ?? [0, 0, 0, 0]).map((v) => v * k); // what is left between the two when it takes hold goes away bit by bit
     [t.x, t.z, t.h, t.bar] = to.map((v, n) => v + t.gap[n]);
