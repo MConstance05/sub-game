@@ -8,6 +8,8 @@ For the owner, on the PC with the graphics card. Development only: nothing of th
 2. Double click **`walk.cmd`**. The first time it fetches what it needs, which takes a minute. Your browser opens by itself.
 3. Click on the page. The mouse now looks around. **Escape** gives it back, a click on the picture takes it again. **G** is full screen.
 
+**On another computer, without the project:** `node tools/boat/page.mjs` makes the whole walk into one web page that loads nothing else (`.perf/walk-page/index.html`). It is published as a private page of the owner and shared from there.
+
 Close the black window to stop. If the page says "SwiftShader" at the top right, the browser is not using the graphics card: turn on hardware acceleration in its settings.
 
 ## Keys
@@ -15,6 +17,7 @@ Close the black window to stop. If the page says "SwiftShader" at the top right,
 | Moving about | |
 | --- | --- |
 | W A S D, mouse | walk and look. Shift: hurry |
+| Arrow keys, or drag with the button held | look, where the browser does not give the mouse away |
 | E | open and close doors, climb ladders, sit down and get up, use the helm and the command table. On a ladder, look up or down to choose the way |
 | O | all watertight doors open, or all shut |
 | H | your height: 1.66, 1.79 or 1.92 m |
@@ -22,7 +25,7 @@ Close the black window to stop. If the page says "SwiftShader" at the top right,
 
 | Comparing | |
 | --- | --- |
-| N | the other layout, at the same place. Click once to go on |
+| N | the other layout, at the same place, at once |
 | M | pipes, ducts and cabinets on or off |
 | V | the boat from outside, and back. Mouse turns, wheel comes nearer |
 | T | top of the sail, when the boat is on the surface (6) |
@@ -43,7 +46,9 @@ Close the black window to stop. If the page says "SwiftShader" at the top right,
 | --- | --- |
 | **R** | **reset: dry, whole, doors shut, boat still, back in the control room** |
 | F | frames a second, time of each frame, the size really drawn, and the graphics card |
+| X | resolution 100, 75 or 50 %, for a slower computer |
 | P | what is being drawn |
+| C | the list of keys |
 
 **Sitting at the helm:** A D rudder, W S speed, Q Z rise or sink. **At the command table:** the mouse moves the pointer, a click sets a course that the boat follows, the wheel zooms. E leaves both.
 
