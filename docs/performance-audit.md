@@ -618,7 +618,7 @@ Each stage ends with a measurement on the main computer, and is worth having by 
 | --- | --- | --- | --- | --- |
 | **0. Know** | *Left:* test on the two other computers (section 11). Done: long frames of the fullest match, look-ups and garbage in `npm run perf` | Every later choice depends on it | Small | – |
 | **1. Quick repairs** | R2, R1, R4, R8. **Done, live since 31 December** (section 15) | Best ratio of gain to risk, all measured | Small to medium | Unchanged |
-| **2. Steady frames** (recommended next) | R6 second half: **done, waits for the owner's approval** (section 16). Left: R3, R5, R7 | The last frame over 16.67 ms, then the slowest 1% and laptops | Medium | Unchanged |
+| **2. Steady frames** (recommended next) | R6 second half, R3, R7 and the largest part of R5: **done, wait for the owner's approval** (sections 16 and 17). Left: the rare single frames of 17 to 21 ms | The last frame over 16.67 ms, then the slowest 1% and laptops | Medium | Unchanged |
 | **3. Memory** | R11: trial with one model, then all | Makes room for the crew and rooms | Medium | Compare each |
 | **4. Distance** | R10, then R9: jet, helicopter, destroyer, carrier, submarine | The largest lasting gain for the processor | Large, one model at a time | Compare each |
 | **5. Settings** | R12 with Low to Ultra and Custom | Now there is something to set | Medium | High unchanged |
@@ -765,3 +765,24 @@ What it was:
 - The carrier work of pull request 150 keeps more aircraft on deck. Measured, three runs: deck view 212 → 171 FPS, processor time 3.8 → 4.8 ms a frame. Most of the extra draw calls were removed (813 → 568, before 530).
 - For the polish pass: the insides of open weapon bays do not get their darker shading, because `jetview.js` (`sheltered`) looks for a material called `bay` and the model has `bay.001`. Switching it on changes the look.
 - The landing test with two real computers, and the test on the two other computers (section 11).
+
+## 17. Results of stage 2, second part: every frame
+
+31 December 2026, pull request 157, compared with pull request 156 (`c51c3f5`) on which it builds. Measured, four runs of each version in turns.
+
+| Scene | Average FPS | Processor, ms a frame | Slowest 1%, FPS | Slowest 0.1%, FPS |
+| --- | --- | --- | --- | --- |
+| Large fleet | 116 → 141 | 7.48 → 6.00 | 99 → 106 | 90 → 71 |
+| Flight deck | 166 → 199 | 4.99 → 4.06 | 126 → 139 | 91 → 84 |
+| Carrier from the air | 149 → 169 | 5.67 → 4.92 | 109 → 115 | 79 → 81 |
+| Fullest match | 199 → 231 | 4.07 → 3.40 | 134 → 149 | 87 → 90 |
+| Many ships sinking | 212 → 232 | 3.79 → 3.37 | 143 → 154 | 103 → 106 |
+| Missile strike | 210 → 216 | 3.25 → 2.72 | 126 → 134 | 88 → 90 |
+
+Frames over 16.67 ms, in 24 runs each: five before (16.9 to 18.9 ms), four after (17.3 to 19.4 ms). Each is a single frame at another moment. **Their cause is open.**
+
+- R7: places are worked out only for parts that are shown and have moved (0.61 → 0.23 ms in the fleet).
+- R3: wakes are laid out only where they can be seen, bow waves far off less often (1.9 → 0.6 ms in the fleet, one profile each).
+- R5: about 1,230 → 890 KB of garbage a frame in the fullest match (one profile each). Snapshots and the look-ups of three.js make most of what is left.
+
+Correction to section 16's leak check: about 3 shapes a round stay on the card in the carrier test and 4 in the guide, on `main` too. They are figures of the present crews that are not cleared away. Pull request 130 replaces these crews and should be checked for it.
