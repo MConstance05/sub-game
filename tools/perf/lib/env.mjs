@@ -9,7 +9,9 @@ import { card } from './chrome.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 export const git = (root, ...a) => { const r = spawnSync('git', a, { cwd: root, encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : null; };
-export function version(root) { const commit = git(root, 'rev-parse', '--short=12', 'HEAD'), state = git(root, 'status', '--porcelain', '--', 'src', 'index.html', 'package-lock.json', 'vite.config.js'); return { commit: commit ?? 'unknown', branch: git(root, 'rev-parse', '--abbrev-ref', 'HEAD'), subject: git(root, 'log', '-1', '--format=%s'), changed: state !== '' }; } // git cannot say: then it counts as changed
+// A copy for another computer (portable.mjs) has no git with it, but a note of what it was made from
+export const noted = (root) => { try { return JSON.parse(fs.readFileSync(path.join(root, 'ready/version.json'), 'utf8')); } catch { return null; } };
+export function version(root) { const note = noted(root); if (note) return note; const commit = git(root, 'rev-parse', '--short=12', 'HEAD'), state = git(root, 'status', '--porcelain', '--', 'src', 'index.html', 'package-lock.json', 'vite.config.js'); return { commit: commit ?? 'unknown', branch: git(root, 'rev-parse', '--abbrev-ref', 'HEAD'), subject: git(root, 'log', '-1', '--format=%s'), changed: state !== '' }; } // git cannot say: then it counts as changed
 
 // hardware: a real graphics card. software: drawn by the processor, times mean nothing. virtual: a card shared with other computers, times mean little
 export function classOf(renderer) {

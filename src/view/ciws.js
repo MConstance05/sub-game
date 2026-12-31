@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { unpack } from './carriermodel.js';
 import { throughWater } from './seabed.js';
+import { within } from './small.js';
 import { DECKGUN } from '../sim/ports.js';
 import file from '../assets/ciws.glb?url';
 
@@ -20,7 +21,7 @@ export const partsOf = (o) => { const own = {}; o.traverse((m) => { const k = /_
 
 // Barrels that run up while it fires and run down after. S: what is remembered of one gun; S.hot is set to a moment's time by whoever makes it fire
 export function turnBarrels(o, S, dt, far) {
-  const p = (S.own ??= partsOf(o)); for (const m of p.near ?? []) m.visible = far < FINE; if (!p.barrels) return;
+  const p = (S.own ??= partsOf(o)); if (p.near) { const on = within(S, far, FINE); for (const m of p.near) m.visible = on; } if (!p.barrels) return;
   S.hot = Math.max(0, (S.hot ?? 0) - dt); S.rate = (S.rate ?? 0) + ((S.hot > 0 ? FAST : 0) - (S.rate ?? 0)) * Math.min(1, dt * (S.hot > 0 ? 12 : 1.6)); if (S.rate > 0.05) p.barrels.rotation.x += S.rate * dt;
 }
 

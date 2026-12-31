@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { SUN, shared, HIGH_AIR, SWELL_GLSL, AFLOAT_GLSL, seaUniforms } from './water.js';
 import { coarse, coarseness, crowded } from './coarse.js';
+import { seenPast } from './insight.js';
 import { ICBM } from '../sim/constants.js';
 
 const W = ICBM.shock, LAST = ICBM.cloud, WIND = [5.2, 2.0]; // seconds until the last of it has blown away; metres a second that it drifts, the way the waves run
@@ -102,14 +103,22 @@ const domeMaterial = () => new THREE.ShaderMaterial({
   fragmentShader: 'varying vec3 vN, vV, vP; uniform float uA; uniform sampler2D uNoise; void main() { float edge = 1.0 - abs(dot(normalize(vN), normalize(vV))), n = texture2D(uNoise, vP.xz * 0.35 + vP.y * 0.2).r; gl_FragColor = vec4(vec3(0.93, 0.96, 1.0), uA * (0.12 + 0.88 * pow(edge, 2.4)) * smoothstep(0.0, 0.12, vP.y) * (0.15 + 1.5 * n * n)); }',
 });
 
-// The first light: a ball too bright to look at, whose glare washes over everything around it
+// The first light: a ball too bright to look at, whose glare washes over everything around it. Whatever stands between the ball and the eye is dark
+// before it, hills above all, so it has a depth: that of the ball's near side, and over the sea in front of the ball that of the water, which it shines on
 const glareMaterial = () => new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { uA: { value: new THREE.Vector2(0, 1) } },
-  vertexShader: 'varying vec2 vP; void main() { vP = position.xy; vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); float s = length(modelMatrix[0].xyz); gl_Position = projectionMatrix * vec4(c.xy + position.xy * s, c.z, 1.0); }',
-  fragmentShader: 'varying vec2 vP; uniform vec2 uA; void main() { float r = length(vP), rim = 1.0 - smoothstep(0.55, 1.0, r), core = 1.0 - smoothstep(0.055, 0.1, r), halo = 0.03 / (r * r + 0.022); vec3 c = mix(vec3(1.0, 0.62, 0.3), vec3(1.0, 0.97, 0.9), clamp(uA.y, 0.0, 1.0)); gl_FragColor = vec4((c * halo + vec3(1.0, 0.98, 0.94) * core * 2.0) * rim * uA.x, 1.0); }',
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uA: { value: new THREE.Vector2(0, 1) }, uFree: { value: 1 } },
+  vertexShader: 'varying vec2 vP; varying vec3 vRay; void main() { vP = position.xy; vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); float s = length(modelMatrix[0].xyz); vec3 v = vec3(c.xy + position.xy * s, c.z); vRay = transpose(mat3(viewMatrix)) * v; gl_Position = projectionMatrix * vec4(v, 1.0); }',
+  fragmentShader: `varying vec2 vP; varying vec3 vRay; uniform vec2 uA; uniform float uFree; uniform mat4 projectionMatrix;
+    void main() {
+      float r = length(vP), rim = 1.0 - smoothstep(0.55, 1.0, r), core = 1.0 - smoothstep(0.055, 0.1, r), halo = 0.03 / (r * r + 0.022); vec3 c = mix(vec3(1.0, 0.62, 0.3), vec3(1.0, 0.97, 0.9), clamp(uA.y, 0.0, 1.0));
+      gl_FragColor = vec4((c * halo + vec3(1.0, 0.98, 0.94) * core * 2.0) * rim * uA.x, 1.0);
+      float k = max(0.2, 1.0 - 45.0 / length(vRay)), sea = vRay.y < 0.0 ? max(cameraPosition.y - 3.5, cameraPosition.y * 0.4) / -vRay.y : 1.0; if (sea < k) { k = sea; gl_FragColor.rgb *= uFree; } // over most waves. No glare on the water, nor on the shore, before a hill that hides the ball
+      vec4 at = projectionMatrix * vec4(mat3(viewMatrix) * vRay * k, 1.0); gl_FragDepth = clamp(at.z / at.w * 0.5 + 0.5, 0.0, 1.0);
+    }`,
 });
 
 export function createCloud(scene, terrain) {
+  const ball = new THREE.Vector3();
   const square = new THREE.PlaneGeometry(2, 2), bowl = new THREE.SphereGeometry(1, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2), live = [];
   const lamp = { at: new THREE.Vector3(), r: 1, k: 0, col: new THREE.Color() }, WHITE = new THREE.Color(1, 1, 1); let sample = null;
   const end = (c) => { scene.remove(c.o, c.dome, c.glare); c.glare.material.dispose(); c.o.userData.dispose(); c.dome.material.dispose(); };
@@ -133,7 +142,7 @@ export function createCloud(scene, terrain) {
       o.frustumCulled = false; o.material.uniforms.uAt.value.set(x, y, z); dome.position.set(x, y, z); dome.renderOrder = 5.4; glare.position.set(x, y, z); glare.frustumCulled = false; glare.renderOrder = 9;
       const c = { o, dome, glare, x, y, z, t: age }; shape(c); scene.add(o, dome, glare);
       // Behind an island only its glow reaches round the rock
-      glare.onBeforeRender = (r, sc, cam) => { const p = cam.position, q = glare.position; glare.material.uniforms.uA.value.x = c.bright * (terrain?.lineBlocked(p.x, p.y, p.z, q.x, q.y + 30, q.z) ? 0.22 : 1); };
+      glare.onBeforeRender = (r, sc, cam) => { ball.copy(glare.position).y += 30; const u = glare.material.uniforms, free = (u.uFree.value = seenPast(terrain, cam.position, ball, 60)); u.uA.value.x = c.bright * (0.3 + 0.7 * free); };
       live.push(c);
     },
     update(dt, under, steps, eye) {
