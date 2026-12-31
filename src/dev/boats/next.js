@@ -8,7 +8,7 @@ const inControl = (p) => p.box && p.box[2] < -12.9 && p.box[2] > -21.6 && /^(des
 const TABLE = { id: 'table', name: 'Tactical table', kind: 'control', box: box(-0.575, 0.575, D1, D1 + 0.95, -18.1, -15.9), look: 'table', screen: 'map' };
 
 export default {
-  ...closer, id: 'next', name: 'New multipurpose submarine (in development)',
+  ...closer, id: 'next', sail: { from: -22, to: -9.2, wide: 1.6, top: 13.6 }, name: 'New multipurpose submarine (in development)',
   parts: [
     ...closer.parts.filter((p) => !/^(table|clothes|shaft)/.test(p.id)).map((p) => (inControl(p) ? { ...p, box: out(p.box) } : /^racks\.(?!radio)/.test(p.id) ? { ...p, box: [Math.sign(p.box[0]) * 3.645, D1 + 0.46, p.box[2], 0.59, 0.92, p.box[5]] } : p)), TABLE, ...closer.parts.filter((p) => p.id.startsWith('clothes')), ...closer.parts.filter((p) => p.id === 'shaft'),
     // What the grey layouts did not have a place for yet
