@@ -121,6 +121,17 @@ def harness(m, d, x0, x1, z, n=4, seed=3, y=-.135):
     rnd = np.random.default_rng(seed + int(abs(z) * 10)); y = d.top + y
     for k in range(n): r = rnd.uniform(.008, .014); yy = y - (k - (n - 1) / 2) * .027; xs = np.linspace(x0, x1, max(4, int((x1 - x0) / .5))); p = np.stack([xs, yy + rnd.normal(0, .003, len(xs)), 0 * xs + z], -1); e0, e1 = x0 - .05 - .02 * k, x1 + .05 + .02 * k; m.pipe(np.concatenate([[[e0, d.top + .01, z], [e0, yy + .02, z]], p, [[e1, yy + .02, z], [e1, d.top + .01, z]]]), r, [0x2c2f32, 0x1c1e20, 0x3a3e41, 0x5d6568][int(rnd.integers(4))], 'rubber', 6, step=.6, caps=False)
     for x in np.arange(x0 + .2, x1 - .05, .42): m.box(.022, n * .027 + .03, .006, K['steel'], 'steel', r=.001, at=(x, y, z + .016)); m.box(.022, .016, .05, K['steel'], 'steel', r=.001, at=(x, y + n * .0135 + .012, z - .006))
+def rows(m, d, lanes, z0=None, z1=None, drop=.135, seed=3):
+    """What runs along the boat under a deck beside the large pipes: lanes: [x, kind, (from, to)]. 'cables': a flat bundle on bars, 'conduit': three painted tubes, 'lines': small pipes with their colour bands"""
+    r = np.random.default_rng(seed)
+    for x, kind, *ends in lanes:
+        a, b = ends[0] if ends else (z0 or d.z0, z1 or d.z1); y = d.top - drop; n = {'cables': 7, 'conduit': 3, 'lines': 2}[kind]; gap = {'cables': .021, 'conduit': .034, 'lines': .05}[kind]
+        for k in range(n):
+            q = x + (k - (n - 1) / 2) * gap; R = float(r.uniform(.007, .0098)) if kind == 'cables' else .0115 if kind == 'conduit' else (.015, .011)[k]; col = int(r.choice([0x3a3e41, 0x2c2f32, 0x4a5053, 0x7b8385, 0x6b2f27, 0x35506a])) if kind == 'cables' else 0xaab0a8 if kind == 'conduit' else 0xa9b0a4
+            m.pipe([[q, y - R, a], [q, y - R, b]], R, col, 'rubber' if kind == 'cables' else 'paint', 6 if kind == 'cables' else 8, step=.9)
+            if kind == 'lines':
+                for z in np.arange(a + .7 + k * .2, b, 2.3): m.pipe([[q, y - R, z], [q, y - R, z + .09]], R + .0012, [K['blue'], K['green'], K['red']][int(r.integers(3))], 'paint', 8)
+        for z in np.arange(a + .35, b - .1, .9): m.box(n * gap + .05, .004, .03, K['steel'], 'steel', r=.001, at=(x, y - .030 if kind == 'lines' else y - .025, z)); m.box(n * gap + .05, .006, .03, K['steel'], 'steel', r=.001, at=(x, y + .004, z)); [m.box(.006, .135, .006, K['steel'], 'steel', r=.001, at=(x + s * (n * gap / 2 + .016), y + .045, z)) for s in (-1, 1)]
 def overhead(m, d, things):
     """[kind, x, z, more] under the deck above, or under the hull on deck 1"""
     for k, x, z, *a in things:
@@ -136,7 +147,8 @@ def slides(m, col=0x1f2a3a):
     for s in (-1, 1):
         with m.push((s * .065, 0, 0), ('y', s * .12)): m.soft(.095, .028, .27, 0x1b1d1f, 'rubber', 3, 5, at=(0, .014, 0)); m.soft(.10, .055, .085, col, 'vinyl', 2.6, 6, at=(0, .035, -.045))
 def bag(m, col=None, h=.42, w=.24): # a laundry bag on a cord, heavy at the bottom
-    col = col or int(m.rnd.choice(CLOTH)); m.turned([[0, -h], [w * .30, -h * .985], [w * .47, -h * .88], [w * .50, -h * .70], [w * .42, -h * .45], [w * .22, -h * .24], [w * .09, -h * .17], [w * .16, -h * .10]], col, 'cloth', 14, sharp=80); m.pipe([[0, -h * .17, 0], [0, 0, 0]], .004, K['paper'], 'cloth', 5)
+    from quarters import sheetlike # which itself begins with this file
+    col = col or int(m.rnd.choice(CLOTH)); a = np.linspace(0, 2 * np.pi, 31); p = m.rnd.uniform(0, 6, 3); rows = [np.stack([w * r * np.cos(a) * (f := 1 + k * (np.sin(7 * a + p[0]) + .6 * np.sin(11 * a + p[1] + t * 2)) + .07 * np.sin(2 * a + p[2] + t * 3) * (t < .9)), np.full(31, -h * t) + (.012 * np.sin(3 * a + p[1]) if .3 < t < .97 else 0), w * r * np.sin(a) * f * .84], -1) for r, t, k in ((.17, .08, .16), (.13, .12, .20), (.07, .17, .10), (.15, .22, .16), (.25, .31, .12), (.34, .42, .085), (.41, .54, .06), (.45, .67, .045), (.455, .79, .05), (.41, .89, .05), (.30, .965, .05), (.14, .995, .04), (.01, 1.0, 0))]; sheetlike(m, np.array(rows)[::-1], col, 'cloth', both=False, wrap=True, flip=True); m.pipe([[0, -h * .17, 0], [0, 0, 0]], .004, K['paper'], 'cloth', 5)
 def cap(m, col=0x1a2436): m.soft(.17, .17, .20, col, 'cloth', 2.1, 5, at=(0, .0, .05)); m.soft(.15, .012, .11, col, 'cloth', 2.4, 3, at=(0, -.045, .165))
 def headphones(m): a = np.linspace(0, np.pi, 12); m.pipe(np.stack([.075 * np.cos(a), .09 * np.sin(a), 0 * a], -1), .007, LEAD, 'plastic', 7, step=1); [(m.push((s * .075, -.01, 0), ('z', np.pi / 2)), m.turned([[0, -.018], [.033, -.016], [.037, 0], [.033, .016], [0, .018]], 0x33383c, 'vinyl', 14), m.pop()) for s in (-1, 1)]
 def tablet(m, w=.20, h=.14): m.box(w, h, .008, 0x15171a, 'plastic', r=.003, at=(0, h / 2, 0)); field(m, w - .018, h - .018, (0, h / 2, .0052), *[(0x3a6a8a, 0x1a2a3a), (0x8a5a3a, 0x2a1a22), (0x2a3a4a, 0x10161c)][int(m.rnd.integers(3))])

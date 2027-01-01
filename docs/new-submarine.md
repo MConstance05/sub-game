@@ -69,7 +69,7 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 - **Going inside the first time:** 116 ms before the first repair, 21 ms after it. The rest is what is written over the picture, shown for the first time (`--rehearse words` makes it go away). It is now shown almost invisibly at the start of a match; not measured again on the graphics card.
 - Open sea ran at 433 to 437 fps in that second round, 456 to 467 in the first. Today's submarine was not measured beside it, so nothing can be concluded from that yet.
 
-- Hull: 208,640 triangles, 9 meshes, 2 materials.
+- Hull: 318,856 triangles, 9 meshes, 2 materials (208,640 in the first version; the masts, the bridge and the hinges of the hatches brought most of it, the membranes under the missile hatches the last 28,000).
 - Inside, with 13 people: 22 to 32 draws, 1.4 to 1.9 million triangles. Most of it is people at the closest detail; the first proposal was 1.2 million.
 - Files: 3.6 MB (room 1.7, surfaces 1.5, hull 0.4), none of them in the public build.
 - `perf sim` and `perf net` against main: within budget.
@@ -97,7 +97,7 @@ Left for later: doors inside the quarters stand open and do not move; the kettle
 
 ## Life aboard
 
-`src/dev/aboard/crew.js` makes and moves the people, `life.js` says what they do. An entry is `{ zone, at: [x, floor, z], yaw, does, seat, high, table }`; `does` is one of the keys of `ACTS`: eat (with a tray and a fork), sit, talk, read, work, cook, serve, wash, panel, mend, sweep, train, stand, watch, sleep (on the back or a side, under a blanket laid over that very body), or `round` with a way. Places: `life-aft.js` (by hand), `life-living.js` (written by `life.py`), `MINE` in `life.js`.
+`src/dev/aboard/crew.js` makes and moves the people, `life.js` says what they do. An entry is `{ zone, at: [x, floor, z], yaw, does, seat, high, table }`; `does` is one of the keys of `ACTS`: eat (with a tray and a fork), sit, talk, read, work, type (`keys`: how far away the keyboard lies), count (with a clipboard), cook, serve, wash, panel, mend, sweep, train, stand, watch, sleep (on the back or a side, under a blanket laid over that very body), or `round` with a way. Places: `life-aft.js` (by hand), `life-living.js` (written by `life.py`), `MINE` in `life.js`.
 
 **In an emergency** (water in any room, or `me.emergency(true)` for trying it out) those off duty get up and leave by the nearest ladder or door, each at their own moment; the damage parties in `DUTY` come in by it and stand ready; the watch stays. When it is over everybody goes back. Ways are searched on a grid, one person in one picture. Where nobody looks it is done at once. `test/life.test.js` checks that every place is free and has a way out.
 
@@ -105,13 +105,21 @@ Left for later: doors inside the quarters stand open and do not move; the kettle
 
 1. `python3 tools/boat/model/faults.py <folder>/boat.json [rooms] [--only ...]` calculates with the shapes alone.
 2. `node tools/boat/search.mjs <folder> [--only zone,zone] [--open 0|1]` walks through the rooms in the game, looks up, down and through every doorway from both sides, standing and crouching, and compares each picture with a second one that should be equal: what differs flickers. It lists the places and takes pictures. `--view` looks at one of them closely.
-3. By eye, in motion: `node tools/boat/rounds.mjs`.
+3. `node tools/boat/ways.mjs` lists what stands in the shaft of a ladder, in the swing of a watertight door or under the way into the sail. `test/new-submarine.test.js` runs it on the finished rooms, so a pipe or a bin in the wrong place fails the tests. A door that cannot open fully has a `swing` in the description.
+4. By eye, in motion: `node tools/boat/rounds.mjs`.
+
+After a change of the berths run `life.py` again: which curtains stand open, and so who can sleep where, is drawn by lot and moves with every new random number in `quarters.py`.
+
+**What the second independent review found (1 January 2027)**, all corrected at the source: trays and pipes across two ladders (`tray_end` in `structure.py` now ends a tray in a box), doors that opened through a bin, a fire extinguisher and a hand rail, ribs of the doors that had no light and shade, cables that ended in the air (they now run down the plate to the floor), the way into the sail full of pipes, pumps without feet, hands beside their keyboards, bare ceilings (`rows` in `lived.py`) and bare passages behind the berths (`behind` in `quarters.py`), signs behind pipes, a sink with no bowl, and bare discs under the missile hatches (`cover` in `hull.py`).
 
 ## Known faults, left on purpose
 
 - The churned track behind the stern is still the game's own.
 - Rolled sleeves: skin shows through the cloth of the upper arm in some postures (with the crew models).
 - Cloth and skin look smoother than in photographs.
+- The edge of the hair is hard and toothed at arm's length (with the crew models).
+- People walk through each other where their rounds cross.
+- Mirrors show the room, not the people in it, and only roughly.
 - Sitting at the helm, the player sees no hands of their own.
 
 ## References

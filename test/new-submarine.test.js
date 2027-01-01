@@ -50,3 +50,7 @@ test('the new boat comes to rest where it floats, after an emergency blow and af
     }
   } finally { SUB.surfaceDepth = today; lieAt(today); }
 });
+
+test('nothing stands in a ladder, in the swing of a watertight door or under the way into the sail', async () => {
+  const { ways } = await import('../tools/boat/ways.mjs'); for (const [what, found] of await ways()) assert.deepEqual(found, [], what);
+});

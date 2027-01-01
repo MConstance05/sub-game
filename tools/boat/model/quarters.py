@@ -123,13 +123,29 @@ def pillow(m, x, y, z, turn=0., col=SHEET, w=.34, l=.52):
 def ticking(m, w, l, y): # the striped cover of a bare mattress
     for k in range(int(l / .026)): m.grid((-w / 2 + .02, y, l / 2 - .016 - k * .026), (w - .04, 0, 0), (0, 0, -.007), 0x2b3550, 'cloth', 8, 1)
 TIERS = (.10, .78, 1.46)
-def bunks(m, w=2.0, l=.75, h=1.95, head=1, state=None, names=True, things=True, pans=WOOD, plain=False, cloth=CURTAIN, closed=.55):
+def behind(m, w, h, f):
+    """The back of a row of berths, where the crew walks along the hull: lockers let into it, a cover over the wiring, a rail to hold on to"""
+    r = m.rnd; k = int(r.integers(4)); u = w / 3
+    with m.push((0, 0, -f + .0005), ('y', np.pi)):
+        for j, q in enumerate((-u, 0, u)):
+            t = (j + k) % 4; W = u - .075
+            if t < 3: # locker doors: one below, one above
+                for y, H in ((.42, .56), (1.47, .44)):
+                    m.box(W, H, .016, 0x9aa19a, r=.005, at=(q, y, .006)); m.box(.020, .07, .012, K['steel'], 'steel', r=.003, at=(q + W / 2 - .05, y, .019)); m.box(.012, .05, .012, K['steel'], 'steel', r=.002, at=(q - W / 2 + .004, y + H * .3, .013)); m.box(.012, .05, .012, K['steel'], 'steel', r=.002, at=(q - W / 2 + .004, y - H * .3, .013))
+                    for e in range(4): m.box(W * .5, .006, .003, LEAD, 'plastic', r=.001, at=(q - .03, y - H * .32 + e * .016, .0152))
+                    m.push((q - .03, y + H * .32, .0144)); m.box(.20, .042, .0015, 0xb7b6a8, 'plastic', r=.0004); m.word(['LIFE JACKETS', 'BEDDING', 'AIR MASKS', 'PILLOWS', 'FIRST AID', 'SPARE CURTAINS'][int(r.integers(6))], .019, at=(0, 0, .0016), ink=0x1b2022); m.pop()
+            else: # the wiring of the lamps and fans: a cover with its screws, a box, pipes up to the deck above
+                m.box(W, .72, .006, 0xa4aaa2, r=.002, at=(q, .56, .003)); screws(m, [(q + a * (W / 2 - .025), .56 + b) for a in (-1, 1) for b in (-.33, 0, .33)], .006, z=.006); m.box(.26, .30, .09, 0x8d9690, r=.008, at=(q, 1.50, .045)); m.word('BERTH LIGHTS', .018, at=(q, 1.60, .0912), ink=0x1b2022); [m.pipe([[q + e, 1.65, .03], [q + e, h + .12, .03]], .009, 0xa3aaa4, 'paint', 7) for e in (-.06, 0, .06)]; m.dot(0x59e08a, .006, at=(q + .07, 1.54, .0915))
+        m.pipe([[-w / 2 + .10, 1.10, 0], [-w / 2 + .10, 1.10, .055], [w / 2 - .10, 1.10, .055], [w / 2 - .10, 1.10, 0]], .013, 0xa9adae, 'steel', 9, bend=.035); [m.turned([[.030, 0], [.030, .005], [.016, .009]], 0xa9adae, 'steel', 12) for _ in ()]
+        for q in (-.02, ): m.pipe([[q, 1.10, 0], [q, 1.10, .055]], .009, 0xa9adae, 'steel', 7)
+def bunks(m, w=2.0, l=.75, h=1.95, head=1, state=None, names=True, things=True, pans=WOOD, plain=False, cloth=CURTAIN, closed=.55, backs=False):
     """Three berths above one another, w long, front at +z. head: at which end (x) the pillows are. Under each mattress is a locker; its lid is the berth itself, as aboard real boats"""
     f = l / 2; r = m.rnd; was = m.cell; m.cell = .30
     for s in (-1, 1):
         m.box(.030, h, l - .01, CREAM, r=.004, at=(s * (w / 2 - .016), h / 2, -.004)); m.box(.038, h, .018, K['trim'], 'steel', r=.004, at=(s * (w / 2 - .018), h / 2, f - .010))
     m.box(w - .03, h - .1, .012, PALEW, r=.002, at=(0, h / 2, -f + .012)); m.box(w - .06, .09, .03, KICK, 'rubber', r=.003, at=(0, .05, f - .06))
     for q in (-w / 6, w / 6): m.box(.05, h - .12, .010, K['trim'], 'steel', r=.002, at=(q, h / 2, -f + .006), skip='Z') # battens behind, where one can walk past
+    backs and behind(m, w, h, f)
     first = len(m.P)
     for y in (.52, 1.18): # grips and steps to climb by, at the foot end
         m.pipe([[-head * (w / 2 - .018), y, f], [-head * (w / 2 - .018), y, f + .045], [-head * (w / 2 - .018), y + .17, f + .045], [-head * (w / 2 - .018), y + .17, f]], .008, K['steel'], 'steel', 7, bend=.02)
@@ -199,10 +215,10 @@ def belongings(m, w, f, my, up, head):
 def coat(m, col, l=.6):
     """A jacket or a working shirt on a hook by its loop: gathered at the neck, folds falling from it, sleeves hanging, collar, a zip"""
     n = 25; a = np.linspace(0, 2 * np.pi, n); ph = m.rnd.uniform(0, 6); col = tone(m, col, .08); rows = []
-    for t in np.linspace(0, 1, 9): w = .030 + .095 * min(1, (t * 3.2) ** .7); dd = .020 + .024 * min(1, t * 3); fold = 1 + .16 * min(1, t * 3) * np.sin(6 * a + ph + t * .8) + .06 * np.sin(11 * a + 2 * ph); rows.append(np.stack([w * np.cos(a) * fold + .012 * np.sin(t * 3 + ph), np.full(n, -.02 - t * l) + .012 * t * np.sin(3 * a + ph), .050 + dd * np.sin(a) * fold], -1))
+    for t in np.linspace(0, 1, 9): w = .030 + .095 * min(1, (t * 3.2) ** .7); dd = .016 + .015 * min(1, t * 3); fold = 1 + .26 * min(1, t * 3) * np.sin(6 * a + ph + t * .8) + .06 * np.sin(11 * a + 2 * ph); rows.append(np.stack([w * np.cos(a) * fold + .012 * np.sin(t * 3 + ph), np.full(n, -.02 - t * l) + .012 * t * np.sin(3 * a + ph), .050 + dd * np.sin(a) * fold], -1))
     sheetlike(m, np.array(rows)[::-1], col, 'cloth', both=False, wrap=True, flip=True)
-    for s in (-1, 1): k = m.rnd.uniform(.85, 1.1); m.pipe([[s * .045, -.045, .055], [s * .098, -.12, .070], [s * .120, -.26, .078], [s * .105, -.42 * k, .088], [s * .112, -.52 * k, .080]], np.array([.030, .040, .037, .034, .036]), col, 'cloth', 10, step=9)
-    m.soft(.11, .045, .075, col, 'cloth', 2.6, 7, at=(0, -.025, .055)); m.pipe([[.004, -.05, .083], [.006, -.20, .104], [-.002, -.40, .100], [.0, -.02 - l, .094]], .0025, K['steel'], 'steel', 5)
+    for s in (-1, 1): k = m.rnd.uniform(.85, 1.1); m.pipe([[s * .045, -.045, .055], [s * .098, -.12, .070], [s * .120, -.26, .078], [s * .105, -.42 * k, .088], [s * .112, -.52 * k, .080]], np.array([.026, .030, .026, .024, .027]), col, 'cloth', 10, step=9)
+    m.soft(.10, .035, .060, col, 'cloth', 2.6, 7, at=(0, -.025, .055)); m.pipe([[.004, -.05, .083], [.006, -.20, .104], [-.002, -.40, .100], [.0, -.02 - l, .094]], .0025, K['steel'], 'steel', 5)
 def towel(m, x, y, z, w=.3, h=.55, col=0xb8b4a4, over=0.):
     """A towel over a rail or a hook: both halves, folds that open downwards, a woven band near the hem. Its back half lies near z"""
     p = m.rnd.uniform(0, 6); col = tone(m, col, .06); u = np.linspace(-w / 2, w / 2, 13); H = h * (1 + .05 * np.sin(u * 9 + p)); k = len(m.C)
@@ -237,6 +253,7 @@ def chair(m, col=0x1f4a63):
     m.soft(.43, .06, .42, col, 'vinyl', 6, 7, at=(0, .475, -.01)); m.soft(.40, .15, .035, col, 'vinyl', 5, 6, at=(0, .80, .232)); [m.box(.022, .26, .008, INOX, 'steel', r=.003, at=(q, .60, .203)) for q in (-.12, -.04, .04, .12)]; m.pipe([[-.2, .22, -.2], [.2, .22, -.2]], .007, INOX, 'steel', 6)
 def plate(m, r=.125, col=0xa3a59f, food=None, rim=None):
     m.turned([[0, .004], [r * .6, .004], [r * .66, .006], [r, .020], [r * .985, .023], [r * .68, .011], [r * .6, .009], [0, .009]], col, 'gloss', 24, sharp=40)
+    m.turned([[r * .58, 0], [r * .60, .0005], [r * .60, .0045]], 0x8a8a84, 'gloss', 20)
     if rim: m.turned([[r * .97, .0236], [r * .90, .0212]], rim, 'gloss', 24)
     if food: meal(m, r, food)
 def meal(m, r, food):

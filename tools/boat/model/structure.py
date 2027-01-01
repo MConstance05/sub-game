@@ -115,11 +115,11 @@ def ladder(m, d):
         ends = ([(d.y, LEVELS[d.no - 2] - .34)] if l in d.up else []) + ([(d.y - .34, d.y + .0)] if l in d.down else []) # s: the side away from where one steps off
         for a, b in ends:
             for q in (-w, w): m.box(.055, b - a, .016, K['trim'], 'steel', r=.003, at=(x + s * .17, (a + b) / 2, z + q)); 
-            for y in np.arange(np.ceil((a - d.y) / .28) * .28 + d.y + (.28 if a == d.y else 0), b - .02, .28): m.box(.045, .022, 2 * w, K['steel'], 'tread', r=.004, at=(x + s * .17, y, z))
+            for y in np.arange(np.ceil((a - d.y) / .28) * .28 + d.y + (.28 if a == d.y else 0), b - .02, .28): m.box(.045, .022, 2 * w, K['steel'], 'tread', r=.004, at=(x + s * .17, y, z)); m.box(.0464, .0232, .19 + .03 * np.sin(y * 9), 0xb4b8b6, 'polished', r=.004, at=(x + s * .17, y, z + .012 * np.sin(y * 23))) # where boots step it is bare
             for y in (a + .25, b - .3): 
                 if b - a > 1: [m.box(.16, .03, .03, K['trim'], 'steel', r=.003, at=(x + s * .26, y, z + q)) for q in (-w, w)]
         if l in d.down: # grips to hold on to, above the opening
-            for q in (-w - .06, w + .06): m.pipe([[x + s * .4, d.y, z + q], [x + s * .4, d.y + 1.02, z + q], [x + s * .17, d.y + 1.02, z + q], [x + s * .17, d.y - .12, z + q]], .016, K['yellow'], 'steel', 9, bend=.08); m.box(.04, .03, .07, K['trim'], 'steel', r=.003, at=(x + s * .17, d.y - .07, z + np.sign(q) * (w + .03))); m.turned([[.04, 0], [.04, .008], [.018, .016]], K['yellow'], 'steel', 10, at=(x + s * .4, d.y, z + q))
+            for q in (-w - .06, w + .06): m.pipe([[x + s * .4, d.y, z + q], [x + s * .4, d.y + 1.02, z + q], [x + s * .17, d.y + 1.02, z + q], [x + s * .17, d.y - .12, z + q]], .016, K['yellow'], 'steel', 14, bend=.08); m.pipe([[x + s * .4, d.y + .62, z + q], [x + s * .4, d.y + .80, z + q]], .0164, 0x9a8d5a, 'polished', 14); m.box(.04, .03, .07, K['trim'], 'steel', r=.003, at=(x + s * .17, d.y - .07, z + np.sign(q) * (w + .03))); m.turned([[.04, 0], [.04, .008], [.018, .016]], K['yellow'], 'steel', 10, at=(x + s * .4, d.y, z + q))
 
 def cutout(m, x, y0, y1, w, O, r=.2, c=.1, margin=-.01, col=0xa2aaa0):
     """A door's opening in a wall that was laid in squares of c metres from O: answers which squares to leave out, and fills what is left between them and the frame with plates that follow its round corners. Draws in the plane of the wall, front towards +z"""
@@ -212,6 +212,12 @@ def tray(m, d, x, y, w, n=8, layers=2, z0=None, z1=None, seed=8, hang=True):
         for z in d.frames:
             t = d.roof(x, z, .1)
             if za < z - .1 < zb and .03 < t - y < .9: [m.box(.016, t - y, .016, K['trim'], 'steel', r=.002, at=(x + q * (w / 2 + .01), (t + y) / 2, z - .1)) for q in (-1, 1)]
+def tray_end(m, d, x, y, w, z, to=1, name='CABLE END'):
+    """Where a tray stops before a ladder: its cables go into a box with glands, and the box hangs on two flats. to: the side the box lies on"""
+    q = z + to * .075; m.box(w + .10, .2, .14, K['cream'], r=.008, at=(x, y + .03, q)); m.box(w + .06, .16, .008, 0x9da398, r=.003, at=(x, y + .03, q + to * .072)); t = d.roof(x, q, .1)
+    with m.push((x, y + .06, q + to * .078), ('y', 0 if to > 0 else np.pi)): m.word(name, .03, ink=0x15181a); screws(m, [(a, b) for a in (-w / 2, w / 2) for b in (-.09, .03)], .006, z=.0)
+    m.box(w * .96, .075, .03, K['dark'], 'rubber', r=.006, at=(x, y + .012, z)) # the glands
+    for e in (-1, 1): m.box(.035, max(.03, t - y - .1), .006, K['trim'], 'steel', r=.001, at=(x + e * (w / 2 - .02), (t + y + .11) / 2, q)); m.box(.05, .006, .06, K['trim'], 'steel', r=.001, at=(x + e * (w / 2 - .02), t - .004, q)); [m.box(.018, .03, .018, K['dark'], 'rubber', r=.004, at=(x + e * .05, y - .085, q))]
 def duct(m, d, x, y, w=.44, h=.24, outlets=(), z0=None, z1=None, col=0xc2c9bf):
     """An air duct with flanged joints; outlets at z blow downwards"""
     za, zb = z0 if z0 is not None else d.z0, z1 if z1 is not None else d.z1; m.box(w, h, zb - za, col, r=.012, at=(x, y, (za + zb) / 2))
@@ -235,14 +241,18 @@ def hull_boxes(m, d, zs, s, h=1.5, seed=4, names=(), skip=()):
     for k, z in enumerate(zs):
         if k in skip: continue
         w, hh, dd = rnd.uniform(.34, .6), rnd.uniform(.3, .55), rnd.uniform(.12, .2); p, t = side(d, h + rnd.uniform(-.1, .1), z, s, .0)
-        with m.push(p, t): cabinet(m, w, hh, dd, [PALE, 0x9aa39c, 0x767e80, K['cream']][int(rnd.integers(4))], names[k % len(names)] if names else None, door=rnd.random() > .3); [m.pipe([[q, -hh / 2, dd / 2], [q, -hh / 2 - .12, dd / 2], [q + .03, -hh / 2 - .3, .0], [q + .03, -hh / 2 - .7, -.05], [q + .03, -hh / 2 - .76, -.24]], .011, K['cable'], 'rubber', 6, bend=.06) for q in (-w * .25, 0, w * .2)]
+        with m.push(p, t): cabinet(m, w, hh, dd, [PALE, 0x9aa39c, 0x767e80, K['cream']][int(rnd.integers(4))], names[k % len(names)] if names else None, door=rnd.random() > .3); [m.box(.03, .03, .22, K['trim'], 'steel', r=.002, at=(a * (w / 2 - .05), b * (hh / 2 - .06), -.108)) for a in (-1, 1) for b in (-1, 1)] # it stands off the plate on four feet
+        y0 = p[1] - hh / 2; yy = np.append(np.arange(y0 - .42, d.y + .1, -.35), d.y + .04)
+        for q in (-w * .25, 0, w * .2): # its cables run down on the plate, behind what runs along the frames, until the skirting hides them
+            r = .011; zq = z + s * q; G = lambda y, o: s * (float(d.half(y, zq, .137 + o + r))); inn = p[0] - s * dd / 2; m.pipe([[inn, y0, zq], [inn, y0 - .10, zq], *[[G(y, .004), y, zq] for y in yy]], r, K['cable'], 'rubber', 6, bend=.07); m.turned([[.019, -.022], [.019, .0]], K['dark'], 'plastic', 8, at=(inn, y0, zq))
+            for y in yy[:-1:2]: m.box(.05, .018, .03, K['trim'], 'steel', r=.002, at=(G(y - .03, .004), y - .03, zq))
 def cluster(m, n=3, seed=1):
     """Small valves on a header with a dial: what hangs between the frames nearly everywhere aboard. Zero on the frames' inner face, +z looks into the room"""
     rnd = np.random.default_rng(seed); L = .17 * n + .12; col = [PALE, K['brass'], K['steel']][int(rnd.integers(3))]; surf = 'paint' if col == PALE else 'steel'; r = .019
     m.box(L + .06, .035, .012, K['trim'], 'steel', r=.002, at=(0, -.15, .0)); m.box(L + .06, .035, .012, K['trim'], 'steel', r=.002, at=(0, .15, .0)); [m.box(.03, .03, .24, K['trim'], 'steel', r=.002, at=(x, y, -.122)) for x in (-L / 2 + .02, L / 2 - .02) for y in (-.15, .15)]
-    m.pipe([[-L / 2 - .05, .10, -.24], [-L / 2 - .05, .10, .055], [L / 2, .10, .055]], r, col, surf, 10, bend=.05); m.turned([[0, 0], [r * 1.5, 0], [r * 1.5, .03], [0, .03]], col, surf, 10, at=(L / 2, .085, .055))
+    m.pipe([[-L / 2 - .05, .10, -.38], [-L / 2 - .05, .10, .055], [L / 2, .10, .055]], r, col, surf, 10, bend=.05); m.turned([[0, 0], [r * 1.5, 0], [r * 1.5, .03], [0, .03]], col, surf, 10, at=(L / 2, .085, .055))
     for k in range(n):
-        x = -L / 2 + .09 + k * .17; m.pipe([[x, .10, .055], [x, -.15, .055], [x, -.32, .055], [x, -.36, -.22]], r * .8, col, surf, 9, bend=.05); m.soft(r * 2.6, r * 3.2, r * 2.6, col, surf, 2.6, 6, at=(x, -.03, .055))
+        x = -L / 2 + .09 + k * .17; m.pipe([[x, .10, .055], [x, -.15, .055], [x, -.32, .055], [x, -.36, -.38]], r * .8, col, surf, 9, bend=.05); m.soft(r * 2.6, r * 3.2, r * 2.6, col, surf, 2.6, 6, at=(x, -.03, .055))
         with m.push((x, -.03, .125), ('x', np.pi / 2)): wheel(m, .042, [K['red'], K['green'], K['blue'], K['red']][int(rnd.integers(4))]); m.rod(.006, .06, K['steel'], n=6, at=(0, -.055, 0))
         for y in (-.15,): m.box(.05, .03, .02, K['trim'], 'steel', r=.002, at=(x, y, .045))
         m.box(.075, .035, .002, [K['paper'], K['yellow'], 0xb8b2a4][int(rnd.integers(3))], 'plastic', r=.0006, at=(x, -.235, .055 + r + .0015)); m.word(f'{"ABHW"[int(rnd.integers(4))]}V-{int(rnd.integers(10, 99))}', .016, at=(x, -.235, .055 + r + .0028), ink=0x15181a)
@@ -252,9 +262,9 @@ def flank(m, d, s, runs, z0=None, z1=None, clusters=(), at=2.0, seed=5):
     clusters: z where valves hang between two frames, at the height `at`"""
     za, zb = (z0 if z0 is not None else d.z0 + .5), (z1 if z1 is not None else d.z1 - .5); rnd = np.random.default_rng(seed + (s > 0)); zz = [za] + [z for z in d.frames if za + .3 < z < zb - .3] + [zb]
     def line(h, r, col, surf, n, slack=0.): # from frame to frame, a little slack between them
-        X = lambda z, more=0.: s * (float(d.half(d.y + h, z, .2835 + r + .014)) + more); pts = [[X(za, .22), d.y + h, za]]
+        X = lambda z, more=0.: s * (float(d.half(d.y + h, z, .2835 + r + .014)) + more); pts = [[X(za, .40), d.y + h, za]]
         for i, z in enumerate(zz): pts.append([X(z), d.y + h + float(rnd.normal(0, slack)), z]); slack and i < len(zz) - 1 and pts.append([X((z + zz[i + 1]) / 2), d.y + h - slack * 3, (z + zz[i + 1]) / 2])
-        pts.append([X(zb, .22), d.y + h, zb]); m.pipe(pts, r, col, surf, n, bend=.05, step=.9 if slack else .4)
+        pts.append([X(zb, .40), d.y + h, zb]); m.pipe(pts, r, col, surf, n, bend=.05, step=.9 if slack else .4)
     for h, w in runs:
         if isinstance(w, tuple): line(h, w[0], w[1], 'steel' if w[1] in (K['steel'], K['brass']) else 'paint', 12 if w[0] > .025 else 8); lo = hi = w[0] + .006; out = w[0] * 2 + .016
         else:

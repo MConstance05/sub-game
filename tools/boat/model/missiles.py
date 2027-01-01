@@ -81,7 +81,7 @@ def silo(m, d, i, x, z, r=1.15):
             for side_, turn in (('mid', -s * np.pi / 2), ('out', s * np.pi / 2)): # what one sees from the ways
                 with m.push((0, 0, 0), ('y', turn)):
                     R = r + .002
-                    with m.push((0, d.no == 1 and 1.50 or 1.62, 0), ('y', .22 if side_ == 'out' and d.no > 1 else 0)): # the number on a pale field
+                    with m.push((0, d.no == 1 and 1.74 or 1.62, 0), ('y', .22 if side_ == 'out' and d.no > 1 else 0)): # the number on a pale field
                         for q in (-.14, .14): pass
                         label(m, R, .27, .27, 0xb9b29c); m.push((0, 0, R + .006)); m.word(no, .18, ink=0x1a1a1a); m.pop()
                     if side_ == 'mid' and d.no == 2: # the door to the missile: bolted, with a handle on both sides
@@ -309,8 +309,8 @@ def cruise(no):
                 z = -34.72 + k * 1.95 + .0
                 for s in (-1, 1): m.box(.34, 1.1, .3, [0x8b958d, CREAM][k % 2], r=.01, at=(s * .95, y + .75, z)); m.push((s * 1.125, y + .75, z), ('y', s * np.pi / 2)); m.box(.26, .9, .012, [0x8b958d, CREAM][k % 2], r=.004); m.word(['VENT', 'EQUAL', 'GAS', 'DRAIN', 'POWER'][k], .03, at=(0, .32, .0067), ink=0x15181a); [m.dot(c, .006, at=(-.05 + q * .05, .2, .0065)) for q, c in enumerate((0x59e08a, 0x59e08a, 0xffb340))]; (m.push((0, -.05, .05), ('x', np.pi / 2)), wheel(m, .07, [K['red'], K['green'], K['blue'], K['red'], K['green']][k]), m.rod(.012, .05, K['steel'], n=8, at=(0, -.045, 0)), m.pop()); m.pop(); m.pipe([[s * .95, y + 1.3, z], [s * .95, top, z]], .03, IVORY, 'paint', 10)
             yp = top - .31; zz = dict(z1=-26.3, rise=(0, .28)); pipes(m, d, [(-1.85, yp, .04, 'FIRE MAIN', (-33.2,)), (-2.0, yp, .022, 'HP AIR', ()), (-2.1, yp, .022, 'HP AIR', ())], **zz); pipes(m, d, [(1.85, yp, .04, 'SEA WATER', (-29.3,)), (2.0, yp, .03, 'HYDRAULIC', (-35.1,)), (2.12, yp, .026, 'CHILL WATER', ())])
-            for s in (-1, 1): (tray(m, d, s * 2.62, top - .30, .34, 10, z1=-25.5 if s < 0 else None), s < 0 and (m.box(.44, .2, .14, CREAM, r=.008, at=(-2.62, top - .27, -25.47)), m.box(.40, .16, .008, 0x9da398, r=.003, at=(-2.62, top - .27, -25.397)), m.word('CABLE END 2', .03, at=(-2.62, top - .24, -25.392), ink=0x15181a), [m.hold((-2.62 + q, top - .17, -25.47), (0, 1, 0), .6, .012, K['trim']) for q in (-.15, .15)])) # it ends before the ladder
-            lights(m, d, [(s * (1.55 if False else 2.3), z, h - .40) for s in (-1, 1) for z in np.arange(-37.0, -24.4, 2.1)], w=.24); lights(m, d, [(0, z) for z in (-37.2, -24.7)])
+            for s in (-1, 1): (tray(m, d, s * 2.62, top - .30, .34, 10, z1=-25.5 if s < 0 else None), s < 0 and tray_end(m, d, -2.62, top - .30, .34, -25.5, name='CABLE END 2')) # it ends before the ladder
+            lights(m, d, [(s * (1.55 if False else 2.3), z, h - .40) for s in (-1, 1) for z in np.arange(-37.0, -24.4, 2.1)], w=.24); lights(m, d, [(0, z) for z in (-37.2, -25.75)])
             for z in (-36, -31, -26.9): air(m, 1.68, y + 2.10, z)
             lanterns(m, d, [(-1.1, 1.95, d.z0 + .17, 0), (1.1, 1.95, d.z0 + .17, 0), (1.1, 1.95, d.z1 - .17, np.pi)])
             with on(m, d.z1, -1, .76, 1.42, y): phone(m)
@@ -336,6 +336,11 @@ def cruise(no):
                     with m.push((-2.35, y, b[2] - 3.1 + k * 3.1)):
                         m.box(1.25, .12, 2.1, K['graphite'], r=.01, at=(0, .06, 0)); [m.rod(.05, .05, K['dark'], 'rubber', 12, at=(q, .11, w)) for q in (-.5, .5) for w in (-.85, .85)]
                         with m.push((0, .52, -.45), ('x', np.pi / 2)): m.turned([[0, -.5], [.2, -.5], [.26, -.44], [.26, .38], [.2, .44], [0, .44]], K['blue'], 'paint', 26); [m.box(.02, .8, .05, 0x28405a, r=.004, at=(np.cos(a) * .27, -.03, np.sin(a) * .27)) for a in np.arange(14) * np.pi / 7]
+                        for zf in (-.72, -.20): m.box(.46, .20, .09, K['blue'], r=.008, at=(0, .22, zf)); [(m.box(.15, .03, .15, K['blue'], r=.006, at=(e * .27, .135, zf)), m.turned([[0, .17], [.019, .17], [.019, .188], [.011, .188], [.011, .202], [0, .202]], K['steel'], 'steel', 6, at=(e * .285, -.02, zf))) for e in (-1, 1)] # feet of the motor on its bed
+                        for e in (-1, 1): m.box(.05, .26, .30, IVORY, r=.008, at=(e * .20, .24, .5)); m.box(.14, .03, .32, IVORY, r=.006, at=(e * .24, .135, .5)); [m.turned([[0, .17], [.019, .17], [.019, .188], [.011, .188], [.011, .202], [0, .202]], K['steel'], 'steel', 6, at=(e * .275, -.02, .5 + q)) for q in (-.11, .11)]
+                        a_ = np.linspace(-.15, np.pi + .15, 12)
+                        for q in a_[:-1]: c_ = q + (a_[1] - a_[0]) / 2; m.push((.125 * np.cos(c_), .52 + .125 * np.sin(c_), .10), ('z', c_ - np.pi / 2)); m.box(.036, .005, .21, K['yellow'], 'paint', r=.002); m.pop()
+                        for e in (-1, 1): m.box(.012, .40, .20, K['yellow'], 'paint', r=.003, at=(e * .127, .32, .10)) # the guard over the coupling
                         m.box(.24, .14, .2, K['blue'], r=.01, at=(0, .82, -.45)); m.pipe([[0, .52, -.05], [0, .52, .25]], .05, K['steel'], 'steel', 14); m.soft(.6, .62, .5, IVORY, 'paint', 2.8, 9, at=(0, .52, .5))
                         with m.push((0, .52, .74), ('x', np.pi / 2)): m.turned([[0, 0], [.2, 0], [.2, .05], [.13, .06], [.13, .3], [0, .3]], IVORY, 'paint', 22)
                         m.pipe([[0, .52, .78], [0, .52, 1.12], [0, 1.3, 1.12], [-.62, 1.3, 1.12], [-.62, h + .01, 1.12]], .09, IVORY, 'paint', 16, bend=.14); m.pipe([[0, .7, .5], [0, 1.5, .5], [-.5, 1.5, .5], [-.5, h + .01, .5]], .08, IVORY, 'paint', 16, bend=.14); m.push((0, 1.2, .5), ('x', -np.pi / 2)); valve(m, .08, IVORY, K['green']); m.pop()

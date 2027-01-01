@@ -16,9 +16,9 @@ add('mess', 3.96, D2, -21.35, STAR, 'cook', table=.92); add('mess', 2.46, D2, -2
 for x, s, does in ((-3.72, 1, 'read'), (-2.95, -1, 'talk'), (-2.18, 1, 'talk')): add('cabins', x, D2, -13.25 + s * .70, BOW if s > 0 else AFT, does, .50, table=.76)
 add('cabins', 2.2, D2, -14.25, BOW, 'work'); add('cabins', 4.25, D2, -10.41, BOW, 'work', .50); add('cabins', -4.05, D2, -10.72, PORT, 'wash'); add('bunks', 1.52, D3, -12.13, STAR, 'wash'); add('bunks', .28, D3, -11.1, AFT, 'talk'); add('bunks', .22, D3, -10.1, BOW, 'talk')
 # deck 1: captain, radio, office, laundry, stores
-add('lobby', 1.62, D1, -12.28, PORT + .35, 'read', .50); add('lobby', -1.60, D1, -11.95, PORT, 'work', .47)
-for k in range(2): add('torpedo.1', -1.78 + .05 * k, D1, (-48.35, -47.05)[k], PORT - .3 * k, 'work', .47)
-add('torpedo.1', -1.66, D1, -44.72, PORT, 'work'); add('torpedo.1', 1.74, D1, -47.1, STAR, 'work')
+add('lobby', 1.62, D1, -12.28, PORT + .35, 'read', .50); add('lobby', -1.60, D1, -11.95, PORT, 'type', .47, keys=.57)
+for k in range(2): add('torpedo.1', -1.80, D1, (-48.42, -47.12)[k], PORT, 'type', .47, keys=.44)
+add('torpedo.1', -1.66, D1, -44.72, PORT, 'count'); add('torpedo.1', 1.74, D1, -47.1, STAR, 'count')
 # forward, deck 2: study and exercise
 for t, s, k, does in ((0, 1, 1, 'read'), (1, -1, 1, 'read'), (1, 1, 1, 'sit')): x, y, z, w, h, l = box(f'study.{t}'); add('torpedo.2', x - w / 2 + (k + .5) * w / 3, D2, z + s * (l / 2 - .27), AFT if s < 0 else BOW, does, .47, table=.76)
 add('torpedo.2', -.82, D2, -42.0, PORT, 'stand')   # before the dumbbells; nobody can ride the bicycle yet

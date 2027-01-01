@@ -259,26 +259,29 @@ def instruments(m, w, h, name, kind):
 def overhead(m, frames, lights):
     y = lambda h: D + h; za, zb = Z0 + .02, Z1 - .02; mid = lambda k: (frames[k] + frames[k + 1]) / 2
     # Air: one large square duct to port with outlets, a round one to starboard
-    duct = 0xc2c9bf; m.box(.44, .24, zb - za, duct, r=.012, at=(-.62, y(2.36), (za + zb) / 2)); 
-    for z in np.arange(za + .6, zb, 1.22): m.box(.49, .29, .012, duct, r=.002, at=(-.62, y(2.36), z - .008)); m.box(.49, .29, .012, duct, r=.002, at=(-.62, y(2.36), z + .008)); m.pipe([[-.87, y(2.5), z + .3], [-.87, y(2.225), z + .3], [-.37, y(2.225), z + .3], [-.37, y(2.5), z + .3]], .007, K['steel'], 'steel', 5, bend=.02); [m.hold((x, y(2.502), z + .3), (0, 1, 0), .9, .007) for x in (-.87, -.37)]
+    duct = 0xc2c9bf; m.box(.36, .24, zb - za, duct, r=.012, at=(-.80, y(2.36), (za + zb) / 2)); 
+    for z in np.arange(za + .6, zb, 1.22): m.box(.41, .29, .012, duct, r=.002, at=(-.80, y(2.36), z - .008)); m.box(.41, .29, .012, duct, r=.002, at=(-.80, y(2.36), z + .008)); m.pipe([[-1.005, y(2.5), z + .3], [-1.005, y(2.225), z + .3], [-.595, y(2.225), z + .3], [-.595, y(2.5), z + .3]], .007, K['steel'], 'steel', 5, bend=.02); [m.hold((x, y(2.502), z + .3), (0, 1, 0), .9, .007) for x in (-1.005, -.595)]
     for z in np.arange(za + 1.2, zb - .5, 2.44):
-        with m.push((-.62, y(2.24), z), ('x', np.pi)): m.box(.30, .035, .30, K['white'], r=.004, at=(0, .015, 0)); [m.box(.26, .006, .022, K['trim'], 'steel', r=.002, at=(0, .036, -.11 + k * .037)) for k in range(7)]; m.box(.26, .003, .26, K['dark'], at=(0, .0325, 0))
+        with m.push((-.80, y(2.24), z), ('x', np.pi)): m.box(.30, .035, .30, K['white'], r=.004, at=(0, .015, 0)); [m.box(.26, .006, .022, K['trim'], 'steel', r=.002, at=(0, .036, -.11 + k * .037)) for k in range(7)]; m.box(.26, .003, .26, K['dark'], at=(0, .0325, 0))
     m.pipe([[1.02, y(2.40), za], [1.02, y(2.40), zb]], .10, 0xb9c2b8, 'lagging', 18); [m.pipe([[1.02, y(2.40), z - .02], [1.02, y(2.40), z + .02]], .106, K['steel'], 'steel', 18) for z in np.arange(za + .5, zb, 1.1)]
     # Pipes: [x, height, radius, colour, name, valves at]
-    PIPES = [(-.18, 2.50, .035, K['pale'], 'TRIM', (-19.0,)), (-.06, 2.51, .022, K['blue'], 'LP AIR', (-20.9, -14.8)), (.06, 2.50, .045, K['green'], 'AUX SEA WATER', (-22.6, -16.1)), (.22, 2.51, .026, K['pale'], 'CHILL WTR', ()), (.31, 2.51, .026, K['pale'], 'CHILL WTR', ()), (.46, 2.49, .03, K['red'], 'FIRE MAIN', (-18.7,)), (.62, 2.48, .02, K['blue'], 'HP AIR', ()), (.70, 2.48, .02, K['blue'], 'HP AIR', ()), (1.24, 2.33, .03, K['pale'], 'HYD SUPPLY', (-20.2,)), (1.33, 2.31, .02, K['pale'], 'HYD RETURN', ()), (-1.03, 2.36, .032, K['pale'], 'DRAIN', (-15.4,)), (-1.14, 2.33, .02, K['brass'], 'OXYGEN', ()), (-1.24, 2.31, .026, K['pale'], 'POTABLE', (-21.9,)), (2.12, 1.98, .028, 0x717c76, 'REFRIG', ()), (-2.12, 1.98, .028, 0x717c76, 'REFRIG', ())]
+    PIPES = [(-.18, 2.50, .035, K['pale'], 'TRIM', (-21.2,)), (-.06, 2.51, .022, K['blue'], 'LP AIR', (-20.9, -14.8)), (.06, 2.50, .045, K['green'], 'AUX SEA WATER', (-22.6, -16.1)), (.22, 2.51, .026, K['pale'], 'CHILL WTR', ()), (.31, 2.51, .026, K['pale'], 'CHILL WTR', ()), (.46, 2.49, .03, K['red'], 'FIRE MAIN', (-17.3,)), (.62, 2.48, .02, K['blue'], 'HP AIR', ()), (.70, 2.48, .02, K['blue'], 'HP AIR', ()), (1.24, 2.33, .03, K['pale'], 'HYD SUPPLY', (-20.2,)), (1.33, 2.31, .02, K['pale'], 'HYD RETURN', ()), (-1.03, 2.36, .032, K['pale'], 'DRAIN', (-15.4,)), (-1.14, 2.33, .02, K['brass'], 'OXYGEN', ()), (-1.24, 2.31, .026, K['pale'], 'POTABLE', (-21.9,)), (2.12, 1.98, .028, 0x717c76, 'REFRIG', ()), (-2.12, 1.98, .028, 0x717c76, 'REFRIG', ())]
+    # those that would cross the hatch to the sail go round it, each in its turn so that they keep their distance: {x: [where to, height there, turn]}
+    ROUND = {-.18: (.60, 2.315, 5), -.06: (.67, 2.315, 4), .46: (.785, 2.41, 0), .31: (.715, 2.41, 1), .22: (.655, 2.41, 2), .06: (.575, 2.41, 3)}; clear_ = lambda q, x: x not in ROUND or not -20.35 < q < -17.3
     for x, h, r, c, name, vs in PIPES:
-        band = c; tone = K['pale'] if name not in ('HP AIR', 'OXYGEN', 'LP AIR') else K['steel']; ink_ = c in (K['red'], K['blue'], K['green']); kink = (.045, .09)[int(r > .025)] * (1 if x > 0 else -1) * (abs(x) < .8) # pipes are plain, what is in them is told by bands; each steps aside once
-        zk = za + 3.0 + (abs(x) * 7.7) % 4.5; m.pipe([[x, y(h), za], [x, y(h), zk], [x + kink * .4, y(h) + .02, zk + .16], [x + kink * .4, y(h) + .02, zk + 1.05], [x, y(h), zk + 1.21], [x, y(h), zb]] if kink else [[x, y(h), za], [x, y(h), zb]], r, tone, 'steel' if tone == K['steel'] else 'paint', 12 if r > .03 else 9, bend=.06, step=.18)
-        if ink_ or name == 'OXYGEN': [m.pipe([[x, y(h), q], [x, y(h), q + w_]], r + .0012, band, 'paint', 12 if r > .03 else 9) for q0 in np.arange(za + .55, zb - .5, 1.7) for q, w_ in ((q0, .16), (q0 + .20, .04)) if not zk - .3 < q < zk + 1.4]
+        band = c; tone = K['pale'] if name not in ('HP AIR', 'OXYGEN', 'LP AIR') else K['steel']; ink_ = c in (K['red'], K['blue'], K['green']); kink = (.045, .09)[int(r > .025)] * (1 if x > 0 else -1) * (abs(x) < .8) * (x not in ROUND) # pipes are plain, what is in them is told by bands; each steps aside once
+        zk = za + 3.0 + (abs(x) * 7.7) % 4.5; m.pipe([[x, y(h), za], [x, y(h), zk], [x + kink * .4, y(h) + .02, zk + .16], [x + kink * .4, y(h) + .02, zk + 1.05], [x, y(h), zk + 1.21], [x, y(h), zb]] if kink else [[x, y(h), za], [x, y(h), -20.25 + .08 * ROUND[x][2]], [x + .05, y(ROUND[x][1]), -20.10 + .08 * ROUND[x][2]], [ROUND[x][0], y(ROUND[x][1]), -19.76 + .08 * ROUND[x][2]], [ROUND[x][0], y(ROUND[x][1]), -18.06 - .08 * ROUND[x][2]], [x + .05, y(ROUND[x][1]), -17.72 - .08 * ROUND[x][2]], [x, y(h), -17.57 - .08 * ROUND[x][2]], [x, y(h), zb]] if x in ROUND else [[x, y(h), za], [x, y(h), zb]], r, tone, 'steel' if tone == K['steel'] else 'paint', 12 if r > .03 else 9, bend=.06, step=.18)
+        if ink_ or name == 'OXYGEN': [m.pipe([[x, y(h), q], [x, y(h), q + w_]], r + .0012, band, 'paint', 12 if r > .03 else 9) for q0 in np.arange(za + .55, zb - .5, 1.7) for q, w_ in ((q0, .16), (q0 + .20, .04)) if clear_(q, x) and (x in ROUND or not zk - .3 < q < zk + 1.4)]
         for k, z in enumerate(np.arange(za + 1.0 + (abs(x) * 3.1) % 1, zb - .4, 2.9)): 
-            if r > .028: 
+            if r > .028 and clear_(z, x):
                 with m.push((x, y(h), z)): flange(m, r, tone)
         for z in vs:
             with m.push((x, y(h), z)): valve(m, r, tone, K['red'] if name != 'LP AIR' else K['blue'])
         for z in np.arange(za + 1.7 + (abs(x) * 5.3) % 1.2, zb, 3.4):
+            if not clear_(z - .2, x) or not clear_(z + .2, x): continue
             with m.push((x, y(h) - r - .0012, z), ('x', np.pi / 2), ('z', np.pi / 2)): m.word(name + '  >', min(.026, r * .9), ink=0x15181a)
     for z in [q for q in frames if q + .15 < Z1]: # hangers across, on every frame
-        for a, b, h in ((-1.34, -.30, 2.20), (-.26, 1.42, 2.255)): m.box(b - a, .022, .035, K['trim'], 'steel', r=.003, at=((a + b) / 2, y(h), z + .11)); [m.box(.02, max(.02, roof(x) - .02 - y(h)), .02, K['trim'], 'steel', r=.002, at=(x, (roof(x) - .02 + y(h)) / 2, z + .11)) for x in (a + .02, b - .02)]
+        for a, b, h in (((-1.34, -.62, 2.20), (.62, 1.42, 2.255)) if -19.65 < z + .11 < -18.15 else ((-1.34, -.30, 2.20), (-.26, 1.42, 2.255))): m.box(b - a, .022, .035, K['trim'], 'steel', r=.003, at=((a + b) / 2, y(h), z + .11)); [m.box(.02, max(.02, roof(x) - .02 - y(h)), .02, K['trim'], 'steel', r=.002, at=(x, (roof(x) - .02 + y(h)) / 2, z + .11)) for x in (a + .02, b - .02)]
     # Cable trays over the ways, full of cables that sag a little between the rungs
     rnd = np.random.default_rng(8)
     for s in (-1, 1):
@@ -295,15 +298,18 @@ def overhead(m, frames, lights):
     for x, z, red in lights:
         with m.push((x, y(2.075), z), ('z', np.sign(x) * .16 if x else 0)): light(m, 1.12, .28)
     # The hatch to the sail, dogged shut, and its ladder folded up beside it
-    with m.push((0, y(2.555), -18.9), ('x', np.pi)): m.turned([[.56, 0], [.56, .07], [.50, .075], [.50, .035], [.2, .03], [0, .03]], K['white'], 'paint', 40); [m.box(.06, .03, .12, K['steel'], 'steel', at=(np.cos(a) * .5, .085, np.sin(a) * .5)) for a in np.arange(8) * np.pi / 4]; wheel_ = m.push((0, .1, 0)); wheel(m, .16, K['steel']); m.pop(); m.rod(.03, .1, K['steel'], n=12)
+    with m.push((0, y(2.555), -18.9), ('x', np.pi)): m.turned([[.56, 0], [.56, .07], [.50, .075], [.50, .035], [.44, .034], [.37, .033], [.30, .032], [.24, .031], [.20, .0305], [.16, .030], [.12, .030], [.07, .030], [0, .030]], K['white'], 'paint', 40); [m.box(.06, .03, .12, K['steel'], 'steel', at=(np.cos(a) * .5, .085, np.sin(a) * .5)) for a in np.arange(8) * np.pi / 4]; wheel_ = m.push((0, .1, 0)); wheel(m, .16, K['steel']); m.pop(); m.rod(.03, .1, K['steel'], n=12)
+    for s in (-1, 1): m.box(.05, .11, .07, K['steel'], 'steel', r=.004, at=(s * .17, y(2.50), -18.36)); m.box(.07, .018, .05, K['steel'], 'steel', r=.004, at=(s * .17, y(2.452), -18.385)) # hooks that take the ladder
+    X0 = .52; zl = (-17.0, -14.65); [m.box(.028, .065, zl[1] - zl[0], K['yellow'], 'paint', r=.005, at=(X0 + s * .17, y(2.205), sum(zl) / 2)) for s in (-1, 1)]; [m.pipe([[X0 - .17, y(2.205), q], [X0 + .17, y(2.205), q]], .012, K['steel'], 'steel', 8) for q in np.arange(zl[0] + .14, zl[1], .28)]; [m.box(.40, .010, .03, K['dark'], 'rubber', r=.003, at=(X0, y(2.167), q)) for q in (-16.7, -15.1)]; [m.hold((X0 + s * .205, y(2.18), q), (0, 1, 0), .6, .008, K['trim']) for q in (-16.7, -15.1) for s in (-1, 1)]
+    m.box(.30, .05, .004, K['yellow'], 'plastic', r=.001, at=(X0, y(2.205), zl[1] + .004)); m.push((X0, y(2.205), zl[1] + .0068)); m.word('LADDER TO SAIL', .024, ink=0x15181a); m.pop()
     # Speakers, loose air manifolds with their quick couplings, sprinklers, junction boxes
     for k, z in enumerate((-22.4, -19.5, -16.6, -13.9)):
         for s in (-1, 1):
             with m.push((s * 1.36, y(2.14), z + s * .35), ('x', np.pi / 2)): m.box(.17, .17, .07, K['graphite'], r=.01); m.box(.13, .13, .004, K['dark'], 'grille', at=(0, 0, .036)) if (k + (s > 0)) % 2 else [m.rod(.018, .035, K['brass'], n=10, at=(-.05 + j * .05, 0, .0)) for j in range(0)]
-    for z in (-21.35, -18.0, -14.4):
+    for z in (-21.35, -17.25, -14.4):
         for s in (-1, 1):
             air(m, s * .36, y(2.17), z)
-    for z in np.arange(-22.8, -13.3, 2.3): m.turned([[0, -.09], [.02, -.088], [.02, -.084], [.006, -.08], [.006, -.05], [.012, -.045], [.012, 0]], K['brass'], 'steel', 10, at=(.46, y(2.46), z))
+    for z in (-22.8, -20.5, -17.0, -13.6): m.turned([[0, -.09], [.02, -.088], [.02, -.084], [.006, -.08], [.006, -.05], [.012, -.045], [.012, 0]], K['brass'], 'steel', 10, at=(.46, y(2.46), z))
 
 def walls(m, boat, frames):
     z = Z0
@@ -328,8 +334,6 @@ def walls(m, boat, frames):
             with m.push((x, D + h, .008)): cabinet(m, w, hh, d, K['pale'], n)
         with m.push((-.72, D + 1.08, .0)): phone(m)
         with m.push((.74, D + .1, .1)): extinguisher(m)
-        for k, col in enumerate((K['blue'], 0x7a2420, K['green'], 0x3a3c3e, K['blue'], 0xb0a890)):
-            with m.push((-1.25 + k * .062, D + 1.135, .13)): binder(m, col)
         with m.push((1.9, D + 2.08, .06)): lantern(m)
         with m.push((-1.9, D + 2.08, .06)): lantern(m)
         m.box(.3, .4, .003, K['paper'], 'plastic', r=.0005, at=(.68, D + 1.62, .002)); m.word('STATION BILL', .026, at=(.68, D + 1.77, .0045), ink=0x9a221a); [m.box(.24, .003, .0005, 0x5a5f62, 'plastic', r=0, at=(.68, D + 1.72 - k * .022, .0043)) for k in range(12)]
@@ -346,7 +350,7 @@ def walls(m, boat, frames):
 def build(boat):
     m = Room(); boat['doors'] = {d['id']: d for d in boat['doors']}; at = {p['id']: p for p in boat['parts']}
     frames = shell(m, boat); deck(m); bulkhead(m, Z0, 1, boat['doors']['cruise-command.upper'], 0xa2aaa0)
-    lights = [(s * .98, z, 1) for s in (-1, 1) for z in (-22.6, -20.6, -18.6, -16.6, -14.6)]; lights = [(x * 1.0, z, r) for x, z, r in lights]
+    lights = [(s * .98, z, 1) for s in (-1, 1) for z in (-22.1, -20.35, -18.5, -16.6, -14.6)]; lights = [(x * 1.0, z, r) for x, z, r in lights]
     overhead(m, frames, lights); walls(m, boat, frames); n = 0
     names = {}
     for id, p in at.items():

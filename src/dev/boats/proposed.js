@@ -4,7 +4,7 @@
 // Metres from the middle of the boat: x to starboard, y up, z towards the stern; the bow is at -65. Fields beyond those of the game's description:
 //   pressure   the pressure hull: from, to, round cap at the bow, thickest radius, frames (how deep and how far apart)
 //   floors     height of the surface one stands on; x: from and to on each side; thick: plate, beams: how far they reach below it
-//   doors      at: middle of the sill; wide, sill, top (both above the floor). kind 'hatch' is watertight, 'opening' is only a way through a light wall
+//   doors      at: middle of the sill; wide, sill, top (both above the floor); swing: how far it opens in radians, where that is less than usual (a stop on the wall). kind 'hatch' is watertight, 'opening' is only a way through a light wall
 //   walls      light walls: z, from what x to what x, with the doors in them; ladders: at [x, z], the floors it joins, `off` where one steps on and off
 //   parts      as before, and look: how the grey model and the walk draw it; solid: false for things nobody bumps into
 export const along = (from, step, n) => Array.from({ length: n }, (_, i) => from + step * i), pairs = (zs, x, y) => zs.flatMap((z) => [[-x, y, z], [x, y, z]]), both = (f) => [-1, 1].flatMap(f), side = (s) => (s < 0 ? 'port' : 'star');
@@ -52,7 +52,7 @@ export default {
   // Everywhere the same watertight door, except the wider way through the light wall behind the control room
   doors: [
     ['torpedo-cruise', D2, -38], ['cruise-command.upper', D1, -24], ['cruise-command', D2, -24], ['command-silos.upper', D1, -7.6], ['command-silos', D2, -7.6], ['silos-reactor', D1, 18.5], ['reactor-auxiliary', D1, 28], ['auxiliary-engine', D2, 39],
-  ].map(([id, y, z]) => ({ id, kind: 'hatch', at: [0, y, z], wide: 0.95, sill: 0.12, top: 2.02 })).concat([{ id: 'control-lobby', kind: 'opening', at: [0, D1, -11.9], wide: 1.2, sill: 0, top: 2.05 }]),
+  ].map(([id, y, z]) => ({ id, kind: 'hatch', at: [0, y, z], wide: 0.95, sill: 0.12, top: 2.02, ...(id === 'silos-reactor' ? { swing: 1.2 } : {}) })).concat([{ id: 'control-lobby', kind: 'opening', at: [0, D1, -11.9], wide: 1.2, sill: 0, top: 2.05 }]),
   walls: [{ id: 'control-lobby', name: 'Wall behind the control room', y: D1, z: -11.9 }],
   ladders: [
     { id: 'torpedo', at: [-0.6, -39.6], joins: [D1, D2, D3], off: [0.75, 0] }, { id: 'cruise', at: [-2.5, -24.85], joins: [D1, D2, D3], off: [0.8, 0] }, { id: 'command', at: [-1.3, -9.1], joins: [D1, D2, D3], off: [0.8, 0] }, { id: 'silos', at: [-2.6, -7.05], joins: [D1, D2, D3], off: [0.8, 0] },

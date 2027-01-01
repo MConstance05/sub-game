@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 const EMPTY = new Uint8Array(0);
 export const SURFACES = ['paint', 'steel', 'plastic', 'vinyl', 'floor', 'lagging', 'rubber', 'gloss', 'grille', 'cloth', 'wood', 'tread', 'polished'];
-const PER_METRE = [2, 3.3, 4, 5, 1.64, 1.6, 5, 2, 20, 8, 1.25, 5, 2]; // how often each tile fits into a metre
+const PER_METRE = [2, 6.5, 4, 5, 1.64, 1.6, 5, 2, 20, 8, 1.25, 5, 2]; // how often each tile fits into a metre
 export { unpack as readRoom } from './read.js';
 export async function readSurfaces(url) { // two pictures side by side become the four channels of each layer
   const bits = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none' }), S = bits.width / 2, n = bits.height / S, c = Object.assign(document.createElement('canvas'), { width: bits.width, height: bits.height }), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bits, 0, 0);
@@ -16,8 +16,8 @@ export async function readSurfaces(url) { // two pictures side by side become th
 // The three ways the room is lit, and what a power cut leaves. Colours of the four groups, already with their strength; `shine`: how bright the lamps themselves look
 export const LIGHTS = {
   white: { white: [104, 106, 100], screen: [0.10, 0.16, 0.18], red: [0, 0, 0], lantern: [0, 0, 0], shine: [5.5, 5.6, 5.2], night: [0.05, 0.03, 0.03] },
-  night: { white: [8, 11, 15], screen: [0.45, 0.8, 0.95], red: [62, 9, 5], lantern: [0, 0, 0], shine: [0.045, 0.055, 0.07], night: [3.4, 0.34, 0.16] },
-  reserve: { white: [0, 0, 0], screen: [0.22, 0.36, 0.42], red: [205, 15, 7], lantern: [2100, 1650, 1000], shine: [0.03, 0.03, 0.03], night: [7.5, 0.55, 0.22] },
+  night: { white: [8, 11, 15], screen: [0.45, 0.8, 0.95], red: [62, 9, 5], lantern: [0, 0, 0], shine: [0.045, 0.055, 0.07], night: [2.0, 0.07, 0.03] },
+  reserve: { white: [0, 0, 0], screen: [0.22, 0.36, 0.42], red: [205, 15, 7], lantern: [2100, 1650, 1000], shine: [0.09, -0.011, -0.014], night: [2.6, 0.06, 0.025] },
 };
 // One broken point (a sliver of a triangle has no direction) would spread through the whole picture of the room that everything else mirrors and that lights the people: a door and a man turned white
 const OUT = '\nif (!(dot(gl_FragColor, gl_FragColor) < 1e5)) gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
@@ -38,7 +38,8 @@ export function createRoom(data, surfaces, words, { screens = null, keep = true 
     fragmentShader: /* glsl */ `precision highp sampler2DArray; varying vec3 vP, vN, vC; varying vec2 vU; varying vec4 vL; flat varying int vS; uniform sampler2DArray uLayers; ${LIT}
       void main() {
         vec4 s = texture(uLayers, vec3(vU, float(vS))); vec3 n = dot(vN, vN) > 1e-5 ? normalize(vN) : vec3(0.0, 1.0, 0.0), v = normalize(cameraPosition - vP), px = dFdx(vP), py = dFdy(vP); vec2 ux = dFdx(vU), uy = dFdy(vU);
-        vec3 a = cross(py, n), b = cross(n, px), t = a * ux.x + b * uy.x, w = a * ux.y + b * uy.y; float k = inversesqrt(max(max(dot(t, t), dot(w, w)), 1e-20)); float far = 262144.0 * max(dot(ux, ux), dot(uy, uy)), calm = 1.0 / (1.0 + 0.3 * far); vec2 e = s.xy * 2.0 - 1.0; float lost = dot(e, e) * (1.0 - calm * calm); e *= calm; /* bumps finer than the picture's points become roughness instead of sparkle */ vec3 m = normalize(n + (t * e.x + w * e.y) * k);
+        vec3 a = cross(py, n), b = cross(n, px), t = a * ux.x + b * uy.x, w = a * ux.y + b * uy.y; float k = inversesqrt(max(max(dot(t, t), dot(w, w)), 1e-20)); float far = 262144.0 * max(dot(ux, ux), dot(uy, uy)), calm = 1.0 / (1.0 + 0.3 * far); vec2 e = (s.xy * 2.0 - 1.0) * (vS == 1 ? 0.5 : 1.0); /* sheet steel is flatter than its picture */ float lost = dot(e, e) * (1.0 - calm * calm); e *= calm; /* bumps finer than the picture's points become roughness instead of sparkle */ vec3 m = normalize(n + (t * e.x + w * e.y) * k);
+        if (vS == 10) { vec2 g = vec2(vU.x * 3.7, vU.y * 5.3); vec4 d = textureGrad(uLayers, vec3(g, 10.0), ux * vec2(3.7, 5.3), uy * vec2(3.7, 5.3)); s.w *= mix(1.0, d.w * 2.0, 0.7 * calm); s.z = mix(s.z, d.z, 0.4 * calm); } /* at arm's length the grain of wood needs its own finer grain */
         vec3 dx = dFdx(m), dy = dFdy(m); float metal = vS == 12 ? 1.0 : vS == 1 || vS == 11 ? 0.6 : 0.0, rough = sqrt(min(1.0, s.z * s.z + 0.5 * lost + min(0.5, 0.6 * (dot(dx, dx) + dot(dy, dy))))), nv = clamp(abs(dot(m, v)), 0.02, 1.0); vec3 own = vC * s.w * 2.0, light = falls(vL), way = normalize(vec3(-clamp(vP.x, -1.0, 1.0) * 0.5, 0.85, 0.0));
         light *= clamp(1.0 + 1.1 * dot(m - n, way), 0.35, 1.7); vec3 f0 = mix(vec3(0.04), own, metal); vec3 r = reflect(-v, normalize(mix(m, n, clamp(rough * 1.7, 0.0, 0.85)))); /* what is rough already blurs: its bumps would only break a far lamp up into glitter */ r = normalize(r + n * max(0.0, 0.04 - dot(r, n)) * 1.6); /* a bump seen flat never mirrors what lies behind its own wall */ vec2 q = sheen(rough, nv); float seen = clamp(dot(light, vec3(0.33)) * 4.0 / (dot(uWhite, vec3(0.33)) * 0.006 + dot(uRed, vec3(0.33)) * 0.002 + 0.05), 0.0, 1.0);
         /* what is rough shows the light around it, not single lamps */ vec3 c = own * light * (1.0 - metal) + mix(mirrored(vP, r, rough), light * 0.6, (vS == 0 || vS == 5 || vS == 6 || vS == 9 ? 0.85 : 0.0) * smoothstep(0.2, 0.34, rough)) * (f0 * q.x + q.y) * seen; gl_FragColor = vec4(c, 1.0); ${OUT}

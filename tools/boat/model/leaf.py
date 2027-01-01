@@ -23,14 +23,16 @@ def pressed(m, w, h, r, prof, col=0x9ba399, surf='paint', fill=True, g=1):
         for a, b in zip(np.linspace(0, 1, k + 1)[:-1], np.linspace(0, 1, k + 1)[1:]): A, B = (rows[-1][0] + (c - rows[-1][0]) * t for t in (a, b)); strip(A, z, B, z)
 def wheel(m, z, g): # its plane at z, looking along g
     a = np.linspace(0, 2 * np.pi, 41); m.pipe(np.stack([.165 * np.cos(a), .165 * np.sin(a), np.full(41, z)], -1), .0125, K['red'], 'gloss', 10, caps=False)
+    for t, e in ((.9, .5), (2.5, .34), (4.0, .62), (5.5, .3)): b = np.linspace(t, t + e, 6); m.pipe(np.stack([.165 * np.cos(b), .165 * np.sin(b), np.full(6, z)], -1), .0128, 0x8d6a62, 'steel', 10, caps=False) # hands have worn the paint off here
     with m.push((0, 0, z), ('x', np.pi / 2 * g)): m.turned([[.036, -.018], [.036, .012], [.030, .018], [0, .018]], K['red'], 'gloss', 20); m.turned([[.014, .018], [.014, .027], [.008, .030], [0, .030]], K['steel'], 'steel', 6)
     for k in range(4): t = k * np.pi / 2 + .4; c, s = np.cos(t), np.sin(t); m.pipe([[.03 * c, .03 * s, z], [.10 * c, .10 * s, z - .004 * g], [.16 * c, .16 * s, z]], .0095, K['red'], 'gloss', 8)
 def back(m, w, h, PAINT): # the side towards the bow: z 0 is the plate, it looks at -z
     pressed(m, w, h, .22, [(-.0, -.012), (.0, -.001), (.006, .0)], PAINT, g=-1); o = outline(w - .05, h - .05, .195); m.sweep([[-.013, .0], [-.013, .011], [-.006, .015], [.006, .015], [.013, .011], [.013, .0]][::-1], np.column_stack([o, np.zeros(len(o))])[list(range(len(o))) + [0]] * [1, 1, -1], K['dark'], 'rubber', up=(0, 0, -1)) # the seal
-    for y in (-.6, 0, .6): m.box(w - .36, .06, .032, PAINT, r=.006, at=(0, y, -.016), skip='Z')
-    for x in (-.27, .27): [m.box(.06, .54, .032, PAINT, r=.006, at=(x, y, -.016), skip='ZyY') for y in (-.3, .3)]
-    for s in (-1, 1): [m.box(.06, h / 2 - .78, .032, PAINT, r=.006, at=(x, s * (.63 + (h / 2 - .78) / 2), -.016), skip='Z') for x in (-.27, .27)]
-    with m.push((0, 0, -.03), ('x', -np.pi / 2)): m.turned([[.088, 0], [.088, .016], [.080, .022], [.040, .024], [.040, .03], [.018, .03], [.018, .05]], PAINT, 'paint', 26)
+    B = .046; WELD = 0x6d756d
+    for y in (-.6, 0, .6): m.box(w - .36, .06, B, PAINT, r=.006, at=(0, y, -B / 2), skip='Z'); m.box(w - .34, .078, .007, WELD, r=.003, at=(0, y, -.0025), skip='Z')
+    for x in (-.27, .27): [(m.box(.06, .54, B, PAINT, r=.006, at=(x, y, -B / 2), skip='ZyY'), m.box(.078, .53, .007, WELD, r=.003, at=(x, y, -.0025), skip='ZyY')) for y in (-.3, .3)]
+    for s in (-1, 1): [(m.box(.06, h / 2 - .78, B, PAINT, r=.006, at=(x, s * (.63 + (h / 2 - .78) / 2), -B / 2), skip='Z'), m.box(.078, h / 2 - .77, .007, WELD, r=.003, at=(x, s * (.635 + (h / 2 - .78) / 2), -.0025), skip='Z')) for x in (-.27, .27)]
+    with m.push((0, 0, -.034), ('x', -np.pi / 2)): m.turned([[.100, 0], [.100, .008], [.088, .010], [.088, .016], [.080, .022], [.040, .024], [.040, .03], [.018, .03], [.018, .05]], PAINT, 'paint', 26)
 def front(m, w, h, name, PAINT):
     F = .05; Z = F + .016; pressed(m, w, h, .22, [(-.0, .012), (.0, .044), (.006, F), (.088, F), (.104, Z)], PAINT); m.cell = .1
     for y in (-.55, .55): m.box(w - .30, .05, .02, PAINT, r=.007, at=(0, y, Z + .008), skip='z')

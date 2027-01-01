@@ -50,7 +50,7 @@ def main(boat, out, name, rays):
     B[:len(P)] = light.uncover(P, N, F, B[:len(P)])
     for n in [n for n in m.names if n.startswith('door.') and n.count('.') < 9]: # the side of a leaf that looks into the next room is seen when it stands open: then it has about the light of the front
         q = pt == m.names.index(n); hz = m.movers[n.removesuffix('.far').removesuffix('.wheel')]['pivot'][2] + .07; fr = (pt == m.names.index(n.removesuffix('.far').removesuffix('.wheel'))) & (N[:, 2] > .9) & (P[:, 2] > hz + .04); dark = q & (P[:, 2] < hz + .012)
-        if dark.any() and fr.any(): B[:len(P)][dark] = np.median(B[:len(P)][fr], 0) * (.72 + .22 * np.abs(N[dark][:, 2:3]))
+        if dark.any() and fr.any(): flat = -N[dark][:, 2:3]; near = np.clip((hz + .0005 - P[dark][:, 2:3]) / .05, 0, 1); B[:len(P)][dark] = np.median(B[:len(P)][fr], 0) * np.where(flat > .7, .74 + .24 * near, .50 + .30 * N[dark][:, 1:2] + .10 * near) # the ribs stand out: what looks up is lighter, the plate between them a little darker than they are
     for x, y0, y1, w, z, g in m.throats: # light comes through an open door from the other side too, which is not there when this room is worked out alone
         u, v, s = np.abs(P[:, 0] - x), np.maximum(y0 - P[:, 1], P[:, 1] - y1), (P[:, 2] - z) * g; away = np.maximum(u - w / 2, v); leaf_ = np.array([n.startswith(('door.', 'back.')) for n in m.names])[pt]
         wall = (away > .11) & (away < .4) & (np.abs(s) < .07) & (N[:, 2] * g > .9) & ~leaf_; frame = (away < .105) & (s > -.3) & (s < .112) & ~leaf_
