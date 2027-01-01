@@ -5,8 +5,8 @@ import { tugAt, TUG } from './deckway.js';
 import { meet, car, room } from './deckroom.js';
 import { clamp, wrapAngle } from './constants.js';
 
-const from = (x, z) => [x, z, 0, [[x - 4.7, z + 9], [x - 2.4, z + 4.5]]]; // how one drives in there: from behind and from the side of the lane
-export const YARD = [[17.2, 57.5, 0, [[11.8, 66.5], [13.2, 62.3], [15.4, 59.8]]], from(17.2, 73.5), from(13.9, 88), [27.5, -32, Math.PI / 2, [[15, -32], [21, -32]]]], CELLAR = [[13.6, 28, Math.PI], [13.6, 18, 0]]; // where they wait: between the lane and the second elevator, where no wing passes, by the wall of the island, and in the hangar
+const from = (x, z) => [x, z, 0, [[x - 4.7, z + 9], [x - 2.4, z + 4.5]], [[x - 4.7, z - 9], [x - 2.4, z - 4.5]]]; // how one drives in there from the lane: from behind, or from ahead, and then it stands the other way round
+export const YARD = [[16.6, 59, 0, [[11.6, 68], [13, 63.8], [15, 61.2]], [[11.6, 50], [13, 54.2], [15, 56.8]]], from(16.4, 73.5), from(13.9, 88), [27.5, -32, Math.PI / 2, [[15, -32], [21, -32]]]], CELLAR = [[13.6, 28, Math.PI], [13.6, 18, 0]]; // where they wait: between the lane and the second elevator, where no wing passes, by the wall of the island, and in the hangar
 const FAST = 5.5, REAR = 1.7, GAIN = 1.6, BRAKE = 2.2, TIGHT = 3.4, ROUND = 3.9, BACK = 5; // metres a second forwards and in reverse; metres a second squared; its smallest turning circle, half; and how far ahead of an aircraft it stops before it backs up to it
 export const newTugs = () => [...YARD.map((home) => ({ home, low: false })), ...CELLAR.map((home) => ({ home, low: true }))].map((t) => ({ ...t, x: t.home[0], z: t.home[1], h: t.home[2], v: 0, bar: 0, busy: null, on: false, way: null, rest: 0, parked: true }));
 
@@ -57,6 +57,7 @@ function swing(g, p, from, solid) {
 }
 
 // ---- driving ----------------------------------------------------------------------------------------
+const entry = (t) => (t.home[4] && t.z < t.home[1] - 7 ? t.home[4] : t.home[3]); // whichever it comes to first: nobody turns round in the lane
 const gap = (t, [x, z]) => Math.hypot(x - t.x, z - t.z);
 const WALL = 13.95; // the island: it never drives into it
 const ahead = (t, d) => [t.x + Math.sin(t.h) * d, t.z - Math.cos(t.h) * d];
@@ -79,19 +80,19 @@ function backs(t, g, dt) {
   rolls(t, dt, -Math.min(REAR, 0.12 + along * 0.8), clamp(1.1 * off - 0.55 * side, -1 / TIGHT, 1 / TIGHT)); return false;
 }
 // In its place: it comes to stand there just so
-function settles(t, dt) { const [x, z, h] = t.home, k = Math.min(1, dt); t.parked = t.still = true; t.v = 0; t.x += (x - t.x) * k; t.z += (z - t.z) * k; t.h = wrapAngle(t.h + clamp(wrapAngle(h - t.h), -0.8 * dt, 0.8 * dt)); t.way = null; }
+function settles(t, dt) { const [x, z, h0] = t.home; t.turned ??= !!t.home[4] && Math.abs(wrapAngle(t.h - h0)) > 1.57; const h = h0 + (t.turned ? Math.PI : 0), k = Math.min(1, dt); t.parked = t.still = true; t.v = 0; t.x += (x - t.x) * k; t.z += (z - t.z) * k; t.h = wrapAngle(t.h + clamp(wrapAngle(h - t.h), -0.8 * dt, 0.8 * dt)); t.way = null; }
 // on: those that move on board (next: the places where they will be in a moment). sp and pk: who stands on the spots, and those that never fly, as the snapshot has them
 export function tugsStep(tugs, on, { sp = '', pk = '', soon = [], lands = false, taken = () => [] }, dt) {
   dt = Math.min(dt, 0.1); const need = [...on.filter((a) => a.tg || a.tw), ...soon], low = (a) => (a.tg ? a.on.y < DECK - 0.5 : !!a.tw[5]);
   for (const t of tugs) if (t.busy !== null && !need.some((a) => a.i === t.busy && low(a) === t.low)) { t.stays = t.on && !t.low; t.busy = null; t.on = false; t.jams = 0; t.way = null; t.rest = 0.8; t.v = 0; t.still ||= t.stays; } // it stays where it is, at the nose of the one it has brought there, until it is wanted, or that one wants to leave
   const wants = (o, t) => (Math.hypot(o.on.x - t.x, o.on.z - t.z) < 13 && (o.th > 0 || o.tw)) || (o.i !== t.busy && o.to && Math.hypot(o.to[0] - t.x, o.to[1] - t.z) < 13); // it stands before the nose of one that leaves, or where one comes to stand
   const quiet = !need.length && !on.some((a) => a.ak === 2 && a.on.y > DECK && !a.ct); tugs.idle = quiet ? (tugs.idle ?? 0) + dt : 0;
-  let stands = null; const solid = () => (stands ??= [...SPOTS.flatMap((s, i) => (/[\dx]/.test(sp[i] ?? '-') ? [[s.kind === 'jet' ? 'folded' : 'heli', s]] : [])), ...PARKED.flatMap((p, i) => ((pk[i] ?? '-') !== '-' ? [[p.kind === 'jet' ? 'folded' : 'heli', p]] : [])), ...on.flatMap((o) => (o.ak === 1 && o.on.y > DECK && o.on.y < DECK + 6 ? [['heli', o.on]] : []))]);
+  let stands = null; const solid = () => (stands ??= [...SPOTS.flatMap((s, i) => (/[\dx]/.test(sp[i] ?? '-') ? [[s.kind === 'jet' ? 'folded' : 'heli', s]] : [])), ...PARKED.flatMap((p, i) => ((pk[i] ?? '-') !== '-' ? [[p.kind === 'jet' ? 'folded' : 'heli', p]] : [])), ...on.flatMap((o) => (o.ak === 1 && o.on.y > DECK && o.on.y < DECK + 6 ? [['heli', o.on]] : o.sets ? [['folded', o.on]] : []))]);
   // Those that roll, with the room they need next. Whoever drives near one looks for a new way every second
   const moving = on.filter((o) => o.ak === 2 && o.on.y > DECK && (o.v > 0.15 || o.ct || o.th > 0)), rolling = (own) => moving.flatMap((o) => [o.on, ...(o.next ?? [])].map((p) => ['jet', p]));
   const strip = lands ? [['strip', { x: (STRIP.from[0] + STRIP.to[0]) / 2, z: (STRIP.from[1] + STRIP.to[1]) / 2, h: STRIP.hdg }]] : []; // somebody is about to land: nobody drives over there
   const others = (t) => [...strip, ...tugs.filter((e) => e !== t && !e.low && !e.on && Math.abs(e.v) < 0.3).map((e) => ['tug', e])];
-  /* no way through to where it should be: out of the way of those that roll, and back towards its own place */ const flees = (t, dt) => { const roll = rolling(t.busy), w = aside([t.x, t.z], solid(), roll) ?? (Math.hypot(t.home[0] - t.x, t.home[1] - t.z) > 6 ? route([t.x, t.z], t.home[3][0], [...solid(), ...roll]) : null); if (w) { t.way = w; t.look = 1; follows(t, dt, false, true); } else { t.shut = 1; stay(t, dt); } };
+  /* no way through to where it should be: out of the way of those that roll, and back towards its own place */ const flees = (t, dt) => { const roll = rolling(t.busy), w = aside([t.x, t.z], solid(), roll) ?? (Math.hypot(t.home[0] - t.x, t.home[1] - t.z) > 6 ? route([t.x, t.z], entry(t)[0], [...solid(), ...roll]) : null); if (w) { t.way = w; t.look = 1; follows(t, dt, false, true); } else { t.shut = 1; stay(t, dt); } };
   for (const t of tugs) if (!t.low && t.way && !(t.stage > 0 && t.busy !== null) && Math.abs(t.v) < 0.1 && (t.look = (t.look ?? 0) - dt) < 0 && moving.some((o) => Math.hypot(o.on.x - t.x, o.on.z - t.z) < 55)) { t.look = 1; t.way = null; }
   const post = (a) => (a.tg ? a.on : { x: a.tw[0] + Math.sin(a.tw[2]) * 11.5, z: a.tw[1] - Math.cos(a.tw[2]) * 11.5 }); // where the tug has to be: before the nose
   for (const a of need) if (!tugs.some((t) => t.busy === a.i)) { const g = post(a), t = tugs.filter((e) => e.busy === null && e.low === low(a) && (e.low || e.still || e.parked)).sort((p, r) => Math.hypot(p.x - g.x, p.z - g.z) - Math.hypot(r.x - g.x, r.z - g.z))[0]; if (!t) continue; if (t.parked) t.still = true; Object.assign(t, { busy: a.i, jams: 0, on: false, way: null, stage: 0, ready: false, parked: false, went: 0, dir: -1, stays: false }); }
@@ -104,7 +105,7 @@ export function tugsStep(tugs, on, { sp = '', pk = '', soon = [], lands = false,
       const g = tugAt({ x: a.on.x, z: a.on.z, h: a.on.h, b: a.nw, g: a.ta }, kind); if (!t.on) { t.on = true; const d = Math.hypot(t.x - g.x, t.z - g.z), w = wrapAngle(t.h - g.h); t.gap = d < 3 ? [t.x - g.x, t.z - g.z, w] : [0, 0, 0]; } const k = Math.exp(-1.6 * dt); t.gap = t.gap.map((v) => v * k);
       t.x = g.x + t.gap[0]; t.z = g.z + t.gap[1]; t.h = wrapAngle(g.h + t.gap[2]); t.v = 0; t.bar = wrapAngle(Math.atan2(g.hook[0] - g.from[0], g.from[1] - g.hook[1]) - t.h); t.way = null; t.long = Math.hypot(g.hook[0] - g.from[0], g.hook[1] - g.from[1]); continue;
     }
-    t.bar *= 1 - Math.min(1, dt * 1.5); if (t.rest > 0 && !a) { t.rest -= dt; t.v = 0; continue; }
+    if (!t.parked) t.turned = undefined; t.bar *= 1 - Math.min(1, dt * 1.5); if (t.rest > 0 && !a) { t.rest -= dt; t.v = 0; continue; }
     if (!a && t.parked) { settles(t, dt); continue; } if (!t.low && t.still && t.ask > 0 && !t.shoo && t.gives === undefined) { t.ask -= dt; t.v = 0; continue; }
     // Somebody rolls by there, or stands there: it doesn't drive under a wing, and one that is under a wing already doesn't drive into the body
     const by = (list) => on.some((o) => (o.i !== t.busy || t.stage === 0) && Math.abs(o.on.y - (t.low ? 10.6 : DECK + 2)) < 4 && Math.hypot(o.on.x - t.x, o.on.z - t.z) < (o.v > 1 ? 34 : 22) && (o.ak === 1 ? ['heli'] : t.jams > 3 && !(o.v > 0.05) ? ['body'] : ['jet', 'body']).some((k) => !covers(k, o.on, t.x, t.z, 0.3) && list.some((d) => covers(k, o.on, ...d, o.v > 0.2 ? 1.8 : t.jams > 3 ? 0.4 : o.i === t.gives ? 0.7 : 1.1)))); // after a while without a way out it goes under the wing of one that stands
@@ -135,15 +136,15 @@ export function tugsStep(tugs, on, { sp = '', pk = '', soon = [], lands = false,
     if (t.stays && tugs.idle < 25 && !on.some((o) => o.ak === 2 && o.on.y > DECK && wants(o, t))) { t.v = 0; continue; } t.stays = false;
     if (!t.low && !t.way && !t.parked) for (const e of tugs) if (e !== t && !e.low && !e.parked && e.busy === null && gap(t, e.home) + gap(e, t.home) < gap(t, t.home) + gap(e, e.home) - 1 && (t.jams > 0 || (gap(t, t.home) > 14 && gap(e, e.home) > 14))) { [t.home, e.home] = [e.home, t.home]; if (!e.still) e.way = null; } // two on their way home don't cross each other's way
     const [x, z] = t.home, d = Math.hypot(x - t.x, z - t.z); if (d < 0.6) { settles(t, dt); continue; }
-    if (!t.way) { t.way = t.low ? [[x, z]] : route([t.x, t.z], t.home[3][0], [...solid(), ...rolling(null), ...others(t)]); if (!t.way) { if (nook) { t.ask = 0.5; t.v = 0; } else flees(t, dt); continue; } if (!t.low) t.way.push(...t.home[3].slice(1), [x, z]); if (nook && !(clearOf(t) && open(t, t.way, taken(null, t)))) { t.way = null; t.ask = 0.5; t.v = 0; continue; } t.still = false; } if (follows(t, dt, other || meets, blind, tight)) { if (Math.hypot(x - t.x, z - t.z) < 1.5) t.parked = true; else { t.way = null; t.shut = 0.5; } }
+    if (!t.way) { t.way = t.low ? [[x, z]] : route([t.x, t.z], entry(t)[0], [...solid(), ...rolling(null), ...others(t)]); if (!t.way) { if (nook) { t.ask = 0.5; t.v = 0; } else flees(t, dt); continue; } if (!t.low) t.way.push(...entry(t).slice(1), [x, z]); if (nook && !(clearOf(t) && open(t, t.way, taken(null, t)))) { t.way = null; t.ask = 0.5; t.v = 0; continue; } t.still = false; } if (follows(t, dt, other || meets, blind, tight)) { if (Math.hypot(x - t.x, z - t.z) < 1.5) t.parked = true; else { t.way = null; t.shut = 0.5; } }
   }
 }
 // Does one that is on its way drive through these places in a moment? `list`: as deckroom.js gives them
 export const comesBy = (t, list) => !t.low && !t.on && !t.still && !!t.way && onward(t, [4, 8, 12, 16, 20, 24, 28, 32, 36]).some(([x, z]) => { const me = [car({ x, z, h: 0 }, 1)]; return list.some((o) => meet(me, o[3])); });
 // Is there one at its nose, ready to take hold?
 export const tugReady = (tugs, id) => tugs.some((t) => t.busy === id && (t.ready || t.on));
-// What players are told: 0 for one that waits in its place, or the number of another's place in which it waits; the aircraft that it holds; or where it is
-const homeNo = (t, i) => { const k = YARD.indexOf(t.home); return k < 0 || k === i ? 0 : k + 1; };
-export const tugsSeen = (tugs) => (tugs?.some((t) => !t.parked) ? tugs.map((t, i) => (t.parked ? homeNo(t, i) : t.on ? [t.busy] : [Math.round(t.x * 100) / 100, Math.round(t.z * 100) / 100, Math.round(t.h * 1000) / 1000, Math.round(t.bar * 100) / 100])) : undefined);
+// What players are told: 0 for one that waits in its place, or the number of another's place in which it waits, less than 0 when it stands there the other way round; the aircraft that it holds; or where it is
+const homeNo = (t, i) => { const k = YARD.indexOf(t.home); return t.turned ? -k - 1 : k < 0 || k === i ? 0 : k + 1; };
+export const tugsSeen = (tugs) => (tugs?.some((t, i) => !t.parked || homeNo(t, i)) ? tugs.map((t, i) => (t.parked ? homeNo(t, i) : t.on ? [t.busy] : [Math.round(t.x * 100) / 100, Math.round(t.z * 100) / 100, Math.round(t.h * 1000) / 1000, Math.round(t.bar * 100) / 100])) : undefined);
 // And where to draw it by that: [x, z, heading, how the bar stands]. While it holds an aircraft it is drawn by that one
-export const tugShown = (e, home) => (Array.isArray(e) && e.length > 1 ? e : [...(typeof e === 'number' && YARD[e - 1] || home).slice(0, 3), 0]);
+export const tugShown = (e, home) => { if (Array.isArray(e) && e.length > 1) return e; const [x, z, h] = (typeof e === 'number' && YARD[Math.abs(e) - 1]) || home; return [x, z, e < 0 ? h + Math.PI : h, 0]; };
