@@ -23,7 +23,7 @@ def washroom(m, d, s, wet):
         for j, x in enumerate((1.14, 1.86)):
             lamps(m, d, [(X(x), z + o * .1)], .36, .16, .6, red=False)
             with m.push((X(x), d.y, z), ('y', 0 if o > 0 else np.pi)): # front to the middle
-                if wet: shower(m, .68, 2, 1.0, shut=(k, j) == (0, 1), side_=1 if j else -1)
+                if wet: shower(m, .68, 2, 1.0, shut=(k, j) == (0, 1), side_=1 if j else -1, name=f'curtain.shower.{k * 2 + j}')
                 else:
                     with m.part(f'wc.port.{k * 2 + j}'), m.push((0, 0, -.20)): toilet(m)
                     [m.box(.008, 1.1, 1.0, INOX, 'steel', r=.002, at=(q * .335, .55, 0)) for q in (-1, 1)]
@@ -31,11 +31,12 @@ def washroom(m, d, s, wet):
                     with m.push((-.325, .85, .10), ('y', np.pi / 2)): pull(m, 0, 0, 0, .35)
                     with m.push((0, 1.5, -.50)): plaque(m, 'OPEN SEA VALVE. FLUSH. SHUT BOTH', .014, .26, 0xb9b4a0, INK_)
             # its door stands open into the cell, or is shut
-            zd = z + o * .49; shut = (k, j) in ((1, 0),); w = .58; hx = X(x) - .29
-            if not wet: leaf(m, hx, d.y + .12, zd, w, 0 if shut else (1 if o > 0 else -1) * 1.48, '', (CREAM, 'paint'), 1.7, louvre=False)
+            zd = z + o * .49; w = .58; hx = X(x) - .29
+            if not wet: 
+                with m.part(f'leaf.stall.{k * 2 + j}'): leaf(m, hx, d.y + .12, zd, w, (1 if o > 0 else -1) * 1.53, '', (CREAM, 'paint'), 1.7, louvre=False) # named, because one pushes past it
             with m.push((X(x), d.y + 2.06, z + o * (.515 if k == 0 else .555)), ('y', 0 if o > 0 else np.pi)): plaque(m, f'{"SHOWER" if wet else "TOILET"} {k * 2 + j + 1}', .024)
     with m.push((X(2.19), d.y + 1.62, -12.66), ('y', TURN['x' if s > 0 else 'X'])): hooks(m, .36, 3); towel(m, .0, -.02, .03, .28, .62, 0x8fa0a8); towel(m, -.12, -.02, .045, .2, .5)
-    with m.push((X(1.98), d.y, -11.03)): bin_(m, .26, .48)
+    with m.push((X(2.0), d.y, -11.88)): bin_(m, .26, .48)
     sign(m, d, X(.752), 1.72, -12.62, 'x' if s > 0 else 'X', 'SHOWERS' if wet else 'TOILETS', h=.04)
 
 def bicycle(m, l=1.05):
@@ -117,8 +118,8 @@ def radio(m, d):
         with m.part(n), m.push((-2.05, d.y, -11.95), ('y', np.pi / 2)): control.desk(m, 'radio', 'Radio and satellite', 3)
     with m.part('seat.radio'), m.push((-1.60, d.y, -11.95), ('y', np.pi / 2)): seat(m)
     # racks with the sets, on the wall towards the lobby and beside the desk
-    with m.push((-1.95, d.y, -10.62), ('y', np.pi)):
-        for k in range(3):
+    with m.part('racks.sets'), m.push((-1.95, d.y, -10.62), ('y', np.pi)):
+        for k in (1, 2):
             with m.push((-.66 + k * .58, 0, 0)):
                 h = (1.85, 1.75, 1.45)[2 - k]; m.box(.54, h, .46, K['cheek'], r=.008, at=(0, h / 2, 0)); m.box(.50, .07, .02, KICK, at=(0, .04, .23)); y = .12
                 while y < h - .18:
@@ -243,7 +244,7 @@ def cabin(m, d, i, z):
         with m.push((-.30, h, .10), ('y', .4)): book(m, .15, .21, .03, [0x5a1f22, 0x234a36, 0x1f3350][i]); m.push((.01, .03, 0), ('y', .2)); book(m, .14, .2, .022, 0x6b5a3a); m.pop()
         m.box(w, .025, .2, TEAK, 'wood', r=.004, at=(0, h + .55, -l / 2 + .1)); m.pipe([[-w / 2, h + .61, -l / 2 + .19], [w / 2, h + .61, -l / 2 + .19]], .005, K['trim'], 'steel', 6); [m.box(.034, .17 + .02 * (k % 3), .13, [0x1f3350, 0x5a1f22, 0x234a36, 0x6b5a3a, 0x202326][int(m.rnd.integers(5))], 'plastic', r=.003, at=(-.5 + k * .041, h + .65 + .01 * (k % 3), -l / 2 + .09)) for k in range(14)]
         with m.push((.32, h + .565, -l / 2 + .1), ('y', -.2)): frame(m, .11, .15, 'port')
-    with m.push((4.25, d.y, z + .86), ('y', .5)): chair(m, [0x4a2a20, 0x1f4a63, 0x2b3a30][i])
+    with m.push((4.25, d.y, z + .66), ('y', .12)): chair(m, [0x4a2a20, 0x1f4a63, 0x2b3a30][i])
     with m.part(f'cabins.{i}.basin'), face(m, d, f'cabins.{i}.basin', 'x'): basins(m, m.w, m.h, m.l, 1, deep=.12); washlight(m, .3, 1.86, -m.l / 2 + .06, .5)
     with m.push((2.9, d.y + 1.62, z + 1.568), ('y', np.pi)): hooks(m, .8, 5); m.push((-.28, .0, 0)); coverall(m, NAVY, 1.0); m.pop(); m.push((.13, 0, 0)); coverall(m, [0x6a5a3c, NAVY, 0x202a22][i], .9); m.pop(); towel(m, .33, -.02, .05, .2, .6, 0x8fa0a8)
     with m.push((3.75, d.y + 1.5, z + 1.568), ('y', np.pi)): frame(m, .40, .30, ['chart', 'boat', 'port'][i])

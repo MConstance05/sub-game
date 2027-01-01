@@ -133,7 +133,7 @@ def bulkhead(m, d, end, doors=(), col=0xa2aaa0, label=None, stiff=None, holes=No
                 if g > 0: m.sweep([[-.02, -.09], [.0, -.09], [.0, .07], [.035, .07], [.035, .10], [-.09, .10], [-.09, .0], [-.02, .0]], path, 0x8b938c, up=(0, 0, 1)); m.sweep([[-.052, .1], [-.03, .1], [-.03, .108], [-.052, .108]], path, K['dark'], 'rubber', up=(0, 0, 1)) # the side the leaf closes on
                 else: m.sweep([[-.02, -.09], [.0, -.09], [.0, .05], [-.07, .05], [-.07, .0], [-.02, .0]], path, 0x8b938c, up=(0, 0, 1)); m.sweep([[-.0, -.05], [.004, -.05], [.004, .048], [-.0, .048]], path, K['dark'], 'rubber', up=(0, 0, 1)) if False else None
             m.box(w, .012, .16, K['steel'], 'tread', at=(q['at'][0], oy0 + .006, 0))
-            if label: m.word(label, .05, at=(q['at'][0], oy1 + .17 if oy1 + .25 < top else oy1 + .1, .003), ink=0x1c1f20)
+            if label: m.word(label, .05, at=(q['at'][0], oy1 + .1, .003), ink=0x1c1f20)
             if marks:
                 with m.push((q['at'][0] - w / 2 - .32, d.y + 1.75, .002)): m.box(.3, .11, .004, K['yellow'], 'plastic', r=.001); m.word('WATERTIGHT DOOR', .026, at=(0, .02, .0026), ink=0x111111); m.word('KEEP CLEAR', .02, at=(0, -.018, .0026), ink=0x111111)
     return z, g

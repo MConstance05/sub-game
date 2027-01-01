@@ -308,7 +308,7 @@ def basins(m, w, h, l, n=2, mirror=True, deep=.15, col=INOX):
 def washlight(m, w, y, z, power=.9): # a short lamp over mirrors, shining out and down
     with m.push((0, y, z), ('x', -.9)): m.box(w + .03, .09, .05, K['trim'], 'steel', r=.01, at=(0, 0, -.027)); 
     with m.push((0, y, z), ('x', .9)): m.lamp('white', w, .07, power, at=(0, 0, .002))
-def shower(m, w, h, l, top=2.05, curtain_=True, shut=False, side_=1):
+def shower(m, w, h, l, top=2.05, curtain_=True, shut=False, side_=1, name='curtain.shower'):
     """A steel shower: tray with its drain, walls, mixer, hose and head on the wall at -z; the curtain in front"""
     for s in (-1, 1): m.box(.008, top, l, INOX, 'steel', r=.002, at=(s * (w / 2 - .005), top / 2, 0))
     m.box(w, top, .008, INOX, 'steel', r=.002, at=(0, top / 2, -l / 2 + .005)); m.box(w, .035, l, 0x8a9092, 'steel', r=.006, at=(0, .018, 0)); m.box(w, .10, .035, INOX, 'steel', r=.008, at=(0, .05, l / 2 - .018)); m.box(.11, .004, .11, K['steel'], 'grille', r=.001, at=(0, .0375, 0)); [m.box(w - .10, .006, .03, 0x26292c, 'rubber', r=.002, at=(0, .0385, -l / 2 + .10 + k * .05)) for k in range(int((l - .2) / .05)) if abs(-l / 2 + .10 + k * .05) > .08]
@@ -318,7 +318,7 @@ def shower(m, w, h, l, top=2.05, curtain_=True, shut=False, side_=1):
     for k, c in enumerate((0x2f7a6a, 0xc98a2a)): m.turned([[0, 0], [.025, 0], [.025, .12], [.010, .135], [.010, .16], [0, .16]], c, 'plastic', 12, at=(-side_ * (w / 2 - .09 - k * .07), 1.256, z + .03))
     if curtain_:
         m.pipe([[-w / 2, top - .03, l / 2 - .02], [w / 2, top - .03, l / 2 - .02]], .010, K['steel'], 'steel', 8)
-        with m.push((0, 0, l / 2 - .02)): curtain(m, *((-w / 2 + .02, w / 2 - .02) if shut else (side_ * (w / 2 - .11) - .09, side_ * (w / 2 - .11) + .09)), .12, top - .045, 0xaeb4b0, pitch=.10, full=w * 1.3)
+        with m.part(name), m.push((0, 0, l / 2 - .02)): curtain(m, *((-w / 2 + .02, w / 2 - .02) if shut else (side_ * (w / 2 - .11) - .09, side_ * (w / 2 - .11) + .09)), .12, top - .045, 0xaeb4b0, pitch=.10, full=w * 1.3)
 def washer(m, w=.68, h=.85, l=.72, name='WASHER', glow=0x59e08a):
     m.box(w, h, l - .02, 0xb4b8b6, r=.014, at=(0, h / 2, -.01)); z = l / 2 - .02; m.box(w - .03, .12, .012, 0x2b3033, 'plastic', r=.004, at=(0, h - .08, z)); m.word(name, .020, at=(-w * .27, h - .065, z + .0065), ink=0xd8dcd8)
     with m.push((.05, h - .08, z + .006), ('x', np.pi / 2)): knob(m, .026)
