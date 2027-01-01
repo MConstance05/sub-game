@@ -68,18 +68,18 @@ Devices: torpedoes, cruise missiles, hypersonics, SLBMs, defensive missiles, min
 
 | | Requirement | State |
 | --- | --- | --- |
-| 4.1 | Another pass over every compartment, from references and at a player's eye | – |
+| 4.1 | Another pass over every compartment, from references and at a player's eye | ◐ living quarters (`living.py`) done, others follow |
 | 4.2 | The hatch in the missile room that leads into black: a real place behind it, or plainly an equipment hatch | – |
 | 4.3 | E does what is looked at; clear prompts with several things near | ◐ `targets.js` |
 | 4.4 | Every hatch and ladder: real destination, safe on and off | – |
 | 4.5 | Yellow ladder grips: clipping really gone | ◐ corrected in `108e6d8`, to be checked again |
-| 4.6 | Toilets with plumbing | – |
-| 4.7 | Mirrors reflect | – |
-| 4.8 | Floors by compartment: sheet, nonslip, rubber, access panels, grating, instead of small tiles | – |
-| 4.9 | Diagrams of the boat with YOU ARE HERE, right for each place | – |
-| 4.10 | Flicker, gaps, floating, clipping, unfinished surfaces | – |
+| 4.6 | Toilets with plumbing | ● all toilets, basins, showers, laundry (`toilet`, `basins`, `shower`, `washery`) |
+| 4.7 | Mirrors reflect | ✓ every mirror of the living quarters (`mirrors.js`, `test/aboard-mirrors.test.js`); the player's own figure is not in them yet: it has to be drawn on layer `ONLY` |
+| 4.8 | Floors by compartment: sheet, nonslip, rubber, access panels, grating, instead of small tiles | ◐ living quarters (`living.py`) done: sheet, epoxy, grit, studs, quarry, checker plate |
+| 4.9 | Diagrams of the boat with YOU ARE HERE, right for each place | ◐ living quarters (`living.py`): lobby, mess, cabins, berths, forward decks 1 and 2 |
+| 4.10 | Flicker, gaps, floating, clipping, unfinished surfaces | ◐ living quarters (`living.py`): search finds no gap, flicker only of single pixels from far away |
 | 4.11 | Film at 0:23.5 of the machinery walk: camera through a yellow fitting? | – |
-| 4.12 | Night and emergency light: nothing black, mood kept; strips, signs, lamps on equipment, soft reflection. Every room, corridor, ladder, door in all three | – |
+| 4.12 | Night and emergency light: nothing black, mood kept; strips, signs, lamps on equipment, soft reflection. Every room, corridor, ladder, door in all three | ◐ living quarters (`living.py`): 5 to 12 % of the places dark at night, 0 to 3 % in emergency (`dark.mjs`) |
 
 ## 5. Going outside
 

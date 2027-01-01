@@ -27,6 +27,7 @@ After building a room run `node tools/boat/clear.mjs --write`: it finds where th
 4. **Every piece of the description** is drawn inside `with m.part('its id'):`. Damage will find, tint, bend or remove just those triangles. What moves (a door, a wheel, a tray) goes into `with m.mover('name', pivot, axis):`; the page turns it with `room.move('name', angle, along, [x, y, z], gone)` (`src/dev/aboard/moves.js`). Its lettering goes with it. At rest all of them together cost one draw; give `loose=True` to pieces that leave their place and uncover others (torpedoes), or those stay as dark as they were behind them.
    `m.glass(w, h, at, tint)` is clear thick glass, `m.screen(id, w, h, at)` a display (its picture: `src/dev/aboard/pages/*.js`).
 5. **Displays**: `monitor(m, 'name', w, h)` in the model, and a page with the same name in a file of `src/dev/aboard/pages/`.
+   A display whose name begins with `mirror.` is a mirror (`mirror_` in `quarters.py`): `src/dev/aboard/mirrors.js` draws the room into it, one plane of glass at a time and only while it is in view. Every room may have them.
 6. **Measures**: people are 1.66 to 1.92 m. Nothing hangs lower than 1.97 m over a way. Large things people bump into must be parts in `next.js`, because that is what walking knows; `node --test test/new-submarine.test.js` says whether everybody still gets everywhere.
    Keep the shaft of a ladder, the swing of a door and the space under a hatch free: `node tools/boat/ways.mjs` says what stands in them.
    **Everything has two ends**: a tray that stops before a ladder gets `tray_end`, a cable goes into a box or down to the floor, a pump stands on feet. **What is seen from behind has a behind**: `behind` (backs of berths and lockers), `cover` (under the missile hatches). `rows` fills a bare ceiling with pipes and cables, and goes round what hangs there.
@@ -36,6 +37,8 @@ After building a room run `node tools/boat/clear.mjs --write`: it finds where th
 About 550,000 triangles are right for a large room such as the torpedo room. Pieces smaller than 7.5 cm are left out from more than 9 m away by themselves, and only stretches of 3 m that are in view are drawn.
 
 Traps met so far: A point of one sheet on the middle of its neighbour's edge flashes as single bright pixels; `build_room.py` closes these seams by itself. Thin paint relief breaks far lamps up into glitter; rough surfaces therefore mirror only the light around them. Two walls or plates drawn in one place flicker: join them, a hair of distance between them only hides it nearby. `turned` wants its profile from below to above, or the part is inside out. Lettering needs half a millimetre of distance to what it is on. Large plain plates show the light only at their points: `m.cell` sets how finely they are cut. A pipe must not cross the opening of a ladder (`z1` and `rise` of `pipes`).
+
+In the living quarters whatever can be held, sat on or worked at leaves a mark with `pt()` where it is drawn (`handrail`, `overrail`, `grip`, berths, benches, chairs). `python3 tools/boat/model/life.py <folder>/boat.json` adds the places to stand and writes `src/dev/aboard/points/<zone>.json` and `life-living.js`; run it after every change there, then `node tools/boat/points.mjs <zone> --ways`. `nightlights` hangs small lamps where `dark.mjs` says it is too dark.
 
 ## The after end
 

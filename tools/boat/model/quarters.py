@@ -523,7 +523,7 @@ def laptop(m, id, lean=.35):
     pt(m, 'keys', (-.01, .020, -.045), (0, 1, 0), size=.30)
     m.box(.34, .018, .24, 0x2a2d30, 'plastic', r=.006, at=(0, .009, 0)); [[m.box(.0165, .002, .0155, 0x17191b, 'plastic', r=.0006, at=(-.14 + k * .0187, .019, -.085 + j * .019)) for k in range(16)] for j in range(5)]; m.box(.09, .001, .055, 0x1d2022, 'plastic', r=.0004, at=(0, .0185, .065))
     with m.push((0, .018, -.118), ('x', -lean)): m.box(.34, .22, .008, 0x2a2d30, 'plastic', r=.004, at=(0, .11, -.004)); m.screen(id, .315, .195, at=(0, .113, .0008))
-def telly(m, id, w=1.0, h=.58): m.box(w, h, .035, 0x0e0f11, 'plastic', r=.008, at=(0, 0, .0)); m.screen(id, w - .03, h - .04, at=(0, .004, .0182)); m.box(.2, .2, .07, K['dark'], r=.006, at=(0, 0, -.05)); m.dot(0xff5a45, .002, at=(w / 2 - .03, -h / 2 + .008, .0178))
+def telly(m, id, w=1.0, h=.58): m.box(w, h, .035, 0x0e0f11, 'plastic', r=.008, at=(0, 0, .0)); m.screen(id, w - .03, h - .04, at=(0, .004, .0198)); m.box(.2, .2, .07, K['dark'], r=.006, at=(0, 0, -.05)); m.dot(0xff5a45, .002, at=(w / 2 - .03, -h / 2 + .008, .0178))
 def mask(m, name='BREATHING MASK'):
     """A breathing mask in its bag on a hook"""
     pt(m, 'store', (0, -.10, .14), (0, 0, 1), holds=['mask'])

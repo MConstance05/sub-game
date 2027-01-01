@@ -554,7 +554,7 @@ def washery(m, d):
         if k < 2:
             for q, h, c in ((-.05, 1.62, 0x8a3a30), (.05, 1.70, 0x3a5a7a)):
                 m.pipe([hull(d.y + h, .135, z + q), *[hull(y, .05, z + q) for y in yy(h - .05, 1.20, 5)]], .0085, 0xb9bbb0, 'paint', 8); p = hull(d.y + 1.20, .05, z + q); m.push(p, ('y', np.pi / 2)); m.box(.026, .05, .026, K['brass'], 'steel', r=.004, at=(0, -.01, 0)); m.pipe([[0, -.005, .012], [0, -.005, .034]], .004, K['steel'], 'steel', 6); m.box(.045, .010, .006, c, 'plastic', r=.002, at=(0, -.005, .036)); m.pop()
-                m.pipe([[p[0], p[1] - .03, z + q], [p[0] + .01, p[1] - .12, z + q], [p[0] + .05, d.y + .96, z + q * .8], [p[0] + .05, d.y + .80, z + q * .8]], .012, 0x1b1d1f, 'rubber', 9, bend=.06)
+                m.pipe([[p[0], p[1] - .03, z + q], [p[0] + .03, p[1] - .15, z + q], [(p[0] - 2.84) / 2 - .06, d.y + .86, z + q * .9], [-2.84, d.y + .80, z + q * .8], [-2.79, d.y + .72, z + q * .8]], .012, 0x1b1d1f, 'rubber', 9, bend=.06)
         else: m.pipe([hull(y, .07, z) for y in yy(.80, 1.86, 9)], .05, 0xa3a9ab, 'steel', 16); e = hull(d.y + 1.86, .07, z); m.box(.15, .10, .15, 0xa3a9ab, 'steel', r=.01, at=(e[0], e[1] + .03, e[2])); m.turned([[.053, -.012], [.056, -.012], [.056, .012], [.053, .012]], K['trim'], 'steel', 16, at=hull(d.y + 1.3, .07, z))
     with athull(m, d, -1, -46.1, 1.15, .335): socket(m, .5)
     with m.push((-.885, d.y + 1.2, -44.21), ('y', -np.pi / 2)): switch(m, .9)
@@ -594,7 +594,7 @@ def room_fore1(boat):
         with m.push((0, y, z)): m.turned([[r, .45], [r, 0], [r + .08, 0], [r + .08, .45]], 0xa2aaa0, 'paint', 40); m.turned([[0, .14], [r * .5, .15], [r - .05, .19], [r - .02, .19], [r - .02, .22]][::1], 0xb4b8b0, 'paint', 36); m.push((0, .15, 0), ('x', np.pi)); wheel(m, .17, K['red'], 5); m.pop(); [m.rod(.016, .03, K['steel'], n=6, at=((r + .05) * np.cos(a), -.02, (r + .05) * np.sin(a))) for a in np.arange(12) * np.pi / 6]
         with m.push((.0, 5.27, z - r - .13), ('x', np.pi / 2)): m.word('LOADING HATCH', .05, ink=0x8a1f18)
     pipes(m, d, [(-.72, d.y + 2.2, .026, 'CHILL WATER', ()), (.72, d.y + 2.2, .034, 'FIRE MAIN', (-44.9,)), (.64, d.y + 2.2, .018, 'HP AIR', ())])
-    lamps(m, d, [(0, -49.2), (0, -45.68), (0, -44.4), (0, -41.0), (0, -38.9)], 1.0, .26, 1.0, 2.22); lamps(m, d, [(-1.45, -47.75), (-1.45, -44.7), (-1.45, -42.05), (1.75, -47.9), (1.75, -45.4), (1.75, -42.8), (1.75, -40.0)], 1.0, .26, 1.1, 2.10); lamps(m, d, [(s * 2.25, -38.95) for s in (-1, 1)], .5, .14, .7, 1.95) # the corners before the bulkhead
+    lamps(m, d, [(0, -49.2), (0, -45.68), (0, -44.4), (0, -40.2), (0, -38.9)], 1.0, .26, 1.0, 2.22); lamps(m, d, [(-1.45, -47.75), (-1.45, -44.7), (-1.45, -42.05), (1.75, -47.9), (1.75, -45.4), (1.75, -42.8), (1.75, -40.0)], 1.0, .26, 1.1, 2.10); lamps(m, d, [(s * 2.25, -38.95) for s in (-1, 1)], .5, .14, .7, 1.95) # the corners before the bulkhead
     for z, t, s in ((-46.95, "SHIP'S OFFICE", -1), (-44.1, 'LAUNDRY', -1), (-42.62, 'LINEN', -1), (-45.45, 'PROVISIONS', 1), (-41.62, 'SPARE PARTS', 1)): sign(m, d, s * .815, 1.62, z, 'X' if s < 0 else 'x', t, h=.036)
     with m.push((.82, d.y + .95, -47.9), ('y', -np.pi / 2)): hose(m)
     with m.push((.78, d.y + .06, -43.5), ('y', -np.pi / 2)): fireext(m)
