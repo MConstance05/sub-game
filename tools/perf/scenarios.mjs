@@ -69,6 +69,11 @@ export const SCENARIOS = [
   S('sink-many', 'sinking', 'heavy', 'Seven ships sink at once', { match: 'sinkmany', from: 1, to: 25, view: { yaw: 0, side: 1, pitch: -0.08, dist: 150 }, when: ['ship', 'effect'] }),
   S('carrier-group', 'sinking', 'heavy', 'A carrier group is destroyed, all of it', { fight: 'carrierfight', to: 60, when: ['ship', 'effect', 'gameplay'], long: true }),
 
+  S('launch-night', 'most', 'heavy', 'Jets leave a full deck at night, close behind the deflectors', { fight: 'carrierdeck', from: 14, to: 36, clock: NIGHT, camera: { from: [-14, 27, 4], to: [6, 20, -40] }, when: ['ship'] }),
+  S('decks', 'most', 'heavy', 'Two full carriers with their decks at work', { match: 'decks', from: 2, to: 70, map: 'large', camera: { from: [-180, 110, 330], fromEnd: [-150, 90, 280], to: [230, 10, 120] }, when: ['ship'] }),
+  S('decks-land', 'most', 'heavy', 'A jet lands on the second of two full carriers, seen from behind it', { match: 'decks', from: 2, to: 22, map: 'large', camera: { from: [450, 32, 555], to: [484, 20, 355] }, when: ['ship'] }),
+  S('decks-close', 'most', 'heavy', 'On the deck of one of two full carriers, among tugs, crew and aircraft', { match: 'decks', from: 24, to: 50, map: 'large', camera: { from: [8, 21, 62], fromEnd: [12, 21, 50], to: [23, 21, 18] }, when: ['ship'] }),
+  S('decks-down', 'most', 'heavy', 'Two full carriers, from behind the first one, where jets land', { match: 'decks', from: 2, to: 70, map: 'large', camera: { from: [-30, 34, 300], to: [4, 20, 100] }, when: ['ship'] }),
   S('most', 'most', 'heavy', 'The fullest match the lobby allows, on the largest map', { match: 'most', from: 2, to: 28, map: 'large', view: { yaw: -1.2, side: 1, pitch: -0.1, dist: 180, spin: 0.08 }, when: ['gameplay', 'effect', 'ship'] }),
   S('all', 'most', 'stress', 'Everything at once on the largest map, all of it', { fight: 'all', map: 'large', to: 100, when: ['gameplay', 'effect'], long: true }),
 
