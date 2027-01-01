@@ -144,7 +144,7 @@ export function createCaptain(line, bill, does) {
 // A mate's side. on: { match(m), plan({ bill, plan, people }), word(text, how) }
 export function createMate(line, on, store = globalThis.sessionStorage) {
   const run = Math.random().toString(36).slice(2, 9); let me = null; try { me = store?.getItem('subgame.mate'); } catch { /* not allowed here */ } const named = (id) => { me = id; try { store?.setItem('subgame.mate', id); } catch { /* not allowed here */ } }; if (!me) named(`p${Math.random().toString(36).slice(2, 11)}`);
-  const filler = new Filler(); let wait = 0, silent = 9, no = 0, seen = 0;
+  const filler = new Filler(); let wait = 0, silent = 9, no = 0, seen = 0, gone = false;
   const send = (t, x) => line.send({ t, id: me, run, ...x });
   line.take((q) => {
     if (!q || (q.to && q.to !== me)) return; if (q.t === 'taken') { if (q.run === run) { named(`p${Math.random().toString(36).slice(2, 11)}`); wait = 0; } return; }
@@ -152,8 +152,8 @@ export function createMate(line, on, store = globalThis.sessionStorage) {
   });
   globalThis.addEventListener?.('pagehide', () => send('bye'));
   return {
-    get id() { return me; }, send, order(kind, data) { send('order', { kind, data, no: ++no }); }, leave() { send('bye', { leave: true }); },
-    step(dt, who) { silent += dt; if ((wait -= dt) > 0) return; wait = silent > SHUT ? 1 : 0.1; if (silent > SHUT) send('hello'); else if (who) send('at', who); }, get lost() { return silent > SHUT; },
+    get id() { return me; }, send, order(kind, data) { send('order', { kind, data, no: ++no }); }, leave() { gone = true; send('bye', { leave: true }); }, // for good: this page does not ask to come aboard again
+    step(dt, who) { if (gone) return; silent += dt; if ((wait -= dt) > 0) return; wait = silent > SHUT ? 1 : 0.1; if (silent > SHUT) send('hello'); else if (who) send('at', who); }, get lost() { return silent > SHUT; },
   };
 }
 const SHUT = 3;
