@@ -12,7 +12,7 @@ export const D = {
   flow: 0.6, pumps: 4, reserve: 1 / 3, trimTanks: 200, planes: 35, planesMost: 700, sink: 200, sinkMost: 3.5, lift: 900, deepBlow: 250, // pumps: m3 a second, more than in the first design because the boat holds half as much again
   trim: 12, moment: 24000, level: 1200, list: 3, lostTrim: 25, // degrees, tonne metres; `level`: what the trim tanks balance
   linger: 12, // seconds without work before a team walks back
-  doorKept: 12, // seconds a door stays open behind a repair team while it is dry there: its people come one after the other, and some seconds after the team of the rules
+  doorKept: 16, // seconds a door stays open behind a repair team while it is dry there: its people come one after the other, and some seconds after the team of the rules
   doors: 2, held: 0.6, doorJam: 0.25, doorNear: 5, // seconds until doors shut after a breach; metres of water on one side that hold a door; chance and distance for one to jam
   dry: 10, // seconds after the water is gone until wet equipment runs again
   plug: 60, twice: 1.8, pause: 5, patch: 6, // seconds for a square metre, one team; two teams at one job; after a hit beside them; a patch this near to a new hit opens again by half

@@ -7,7 +7,7 @@ import { ZONES, zoneAt } from '../aboard/zones.js';
 import { floorOf } from './rooms.js';
 
 // Times for two people with their gear as the crew is seen to do it (crew/ways.js, measured with tools/boat/crewaudit.mjs): they wait for each other at doors and ladders, so a team is there when its first one is
-export const PACE = { run: 1.65, ladder: 6, door: 6, wade: 0.5, deepest: 1.4, start: 1 };
+export const PACE = { run: 1.65, ladder: 8, door: 6, wade: 0.5, deepest: 1.4, start: 1 };
 const floorAt = (x, y, z) => { let best = null; for (const f of next.floors) if (f.y <= y + 0.25 && z >= f.from - 0.1 && z <= f.to + 0.1 && (!f.x || (Math.abs(x) >= f.x[0] - 0.4 && Math.abs(x) <= f.x[1] + 0.4)) && (best === null || f.y > best)) best = f.y; return best; };
 const LINKS = openings(next).filter((o) => o.kind === 'door' || o.kind === 'way' || o.kind === 'deck').map((o) => { const [x, y, z] = o.at; if (o.kind !== 'deck') { const f = floorAt(x, y, z) ?? y; return { id: o.id, door: o.kind === 'door' ? o.id : null, a: o.a, b: o.b, pa: [x, f, z], pb: [x, f, z], cost: 0 }; } return { id: o.id, door: null, a: o.a, b: o.b, pa: [x, y, z], pb: [x, floorAt(x, y - 0.5, z) ?? floorOf(o.b), z], cost: PACE.ladder }; });
 export const zoneOf = ([x, y, z]) => zoneAt(x, y + 0.6, z)?.id ?? null;

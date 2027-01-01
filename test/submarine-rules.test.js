@@ -25,7 +25,7 @@ test('one compartment: hit, flooding, shut off, sealed, pumped out', () => {
 });
 test('a door stays open behind a repair team while it is dry, and shuts when water comes to it', () => {
   const at = (flood) => { const { g, a } = start(); hit(g, a, -31); hole(a, 0.35); let from = null, to = null; for (let i = 0; i < 1800 && to === null; i++) { run(g, 1 / 30); const q = a.dmg.doors.get('door.cruise-command'); if (q.st === 'open') { from ??= i / 30; if (flood && i / 30 > from + 7) a.dmg.water.cruise = 0.7 * vessels().get('cruise').holds; } else if (from !== null) to = i / 30; } return to - from; };
-  const dry = at(false), wet_ = at(true); assert.ok(dry > 15 && dry < 20, `dry ${dry}`); assert.ok(wet_ < 10, `wet ${wet_}`);
+  const dry = at(false), wet_ = at(true); assert.ok(dry > 18 && dry < 26, `dry ${dry}`); assert.ok(wet_ < 10, `wet ${wet_}`);
 });
 test('deeper is faster, and nobody at work means the room fills', () => {
   const at = (depth, secs) => { const { g, a } = start({ depth }); hit(g, a, -31); hole(a, 0.35); a.dmg.teams.forEach((t) => { t.lost = true; }); run(g, secs); return a; }; assert.ok(at(200, 20).dmg.water.cruise > 1.6 * at(60, 20).dmg.water.cruise); const a = at(60, 320); assert.ok(a.alive, `${a.y} ${a.limit} ${JSON.stringify(a.dmg.water)}`); assert.ok(a.dmg.water.cruise > 0.95 * vessels().get('cruise').holds, `${a.dmg.water.cruise}`); assert.ok(a.pitch < -0.06, 'bow down'); assert.ok(a.alive);
