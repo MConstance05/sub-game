@@ -281,7 +281,7 @@ def panels(m, y, xs, zs, skip=()):
 def tone(m, n0=0, floors=(), seed=0):
     """Takes the evenness out of everything built since piece n0: large soft patches in the paint, dust and scuffs where walls and feet of machines meet the floor, and floors worn
     pale where people walk. floors: [height, [[x, z], ...] the way people take]"""
-    rnd = np.random.default_rng(seed + 900); K_ = rnd.normal(0, 1, (7, 3)); K_ = K_ / np.linalg.norm(K_, axis=1)[:, None] * rnd.uniform(2.2, 11, 7)[:, None]; ph = rnd.uniform(0, 6.3, 7); noise = lambda P: np.sin(P @ K_.T + ph).sum(1) / 3.2; paint = [SURFACES.index(q) for q in ('paint', 'lagging', 'tread', 'floor')]
+    rnd = np.random.default_rng(seed + 900); K_ = rnd.normal(0, 1, (7, 3)); K_ = K_ / np.linalg.norm(K_, axis=1)[:, None] * rnd.uniform(2.2, 11, 7)[:, None]; ph = rnd.uniform(0, 6.3, 7); noise = lambda P: np.sin(P @ K_.T + ph).sum(1) / 3.2; paint = [SURFACES.index(q) for q in ('paint', 'lagging', 'tread', 'floor', 'plate') if q in SURFACES]
     for i in range(n0, len(m.P)):
         P, C, N = m.P[i], m.C[i], m.N[i]; v = np.clip(noise(P), -1, 1)[:, None]; on = np.isin(m.L[i], paint)[:, None]; C = C * np.where(on, 1 + .055 * v, 1)
         for y, way in floors:
@@ -293,6 +293,93 @@ def tone(m, n0=0, floors=(), seed=0):
                 for a, b in zip(W[:-1], W[1:]): t = np.clip(((q - a) @ (b - a)) / max(1e-9, ((b - a) ** 2).sum()), 0, 1); far = np.minimum(far, np.linalg.norm(q - a - t[:, None] * (b - a), axis=1))
                 k = np.exp(-(far / .42) ** 2) * (.7 + .3 * v[flat, 0]); C[flat] = C[flat] * (1 - .16 * np.clip((far - .5) / .6, 0, 1))[:, None] * (1 - .30 * k[:, None]) + .30 * k[:, None] * SRGB(0x7d8883)
         m.C[i] = np.clip(C, 0, 1)
+# ---- floors, and what hands hold on to
+def grating(m, x0, x1, z0, z1, y, along='z', lift=True):
+    """Open steel grating let into the floor: bars on edge, thin rods across, a flat frame. The floor (and what closes it from below) has to be open there: same numbers in `holes`. About 300 triangles a square metre"""
+    w, l = x1 - x0, z1 - z0; cx, cz = (x0 + x1) / 2, (z0 + z1) / 2; col, cell = 0x77807d, m.cell; m.cell = .45
+    for s in (-1, 1): m.box(.045, .006, l + .09, BARE, 'steel', r=.0015, at=(cx + s * (w / 2 + .0225), y + .0025, cz)); m.box(w, .006, .045, BARE, 'steel', r=.0015, at=(cx, y + .0025, cz + s * (l / 2 + .0225))); m.box(.006, .055, l, IRON, r=0, at=(cx + s * (w / 2 - .003), y - .028, cz)); m.box(w - .012, .055, .006, IRON, r=0, at=(cx, y - .028, cz + s * (l / 2 - .003)))
+    a, b = (w, l) if along == 'z' else (l, w); n = int((a - .03) / .034); pitch = (a - .03) / n
+    for k in range(n + 1):
+        q = -a / 2 + .015 + k * pitch
+        if along == 'z': m.box(.006, .034, l - .012, col, 'steel', r=0, at=(cx + q, y - .018, cz), skip='yzZ')
+        else: m.box(w - .012, .034, .006, col, 'steel', r=0, at=(cx, y - .018, cz + q), skip='yxX')
+    for q in np.arange(-b / 2 + .06, b / 2 - .03, .105):
+        if along == 'z': m.box(w - .012, .006, .007, col, 'steel', r=0, at=(cx, y - .0068, cz + q), skip='yxX')
+        else: m.box(.007, .006, l - .012, col, 'steel', r=0, at=(cx + q, y - .0068, cz), skip='yzZ')
+    if lift: [m.box(.05, .004, .03, K['steel'], 'steel', r=.001, at=(cx + i * (w / 2 - .06), y + .001, cz + j * (l / 2 - .05)), skip='y') for i in (-1, 1) for j in (-1, 1)] # the clamps that hold it down
+    m.cell = cell
+def sump(m, x0, x1, z0, z1, y, deep=.55, seed=0):
+    """What lies under a grating where there is no deck below: a well with pipes, the strum box of the bilge pump, a float switch and a little oily water"""
+    w, l = x1 - x0, z1 - z0; cx, cz = (x0 + x1) / 2, (z0 + z1) / 2; t = .02; b = y - deep; rnd = np.random.default_rng(seed + 60); col = 0x8b9a8c
+    for s in (-1, 1): m.box(t, deep, l + 2 * t, col, r=0, at=(cx + s * (w / 2 + t / 2), y - deep / 2 - .003, cz), skip='y' + ('X' if s > 0 else 'x')); m.box(w, deep, t, col, r=0, at=(cx, y - deep / 2 - .003, cz + s * (l / 2 + t / 2)), skip='yxX' + ('Z' if s > 0 else 'z')); m.box(w, .09, .012, IRON, r=.002, at=(cx, y - .20, cz + s * l * .22), skip='xX')
+    m.box(w, .01, l, 0x3a4440, r=0, at=(cx, b + .002, cz), skip='yxXzZ'); m.box(w, .004, l, 0x10191a, 'polished', r=0, at=(cx, b + .05, cz), skip='yxXzZ')
+    for k, (q, r, c) in enumerate(((-.30, .035, SEA), (-.12, .022, K['yellow']), (.02, .028, SEA))): m.pipe([[cx + q * w, b + .22 + .03 * k, z0 - .005], [cx + q * w, b + .22 + .03 * k, z1 + .005]], r, c, 'paint', 12)
+    with m.push((cx + w * .27, b + .01, cz - l * .18)): m.box(.20, .16, .26, 0x6d7672, 'grille', r=.006, at=(0, .08, 0)); m.pipe([[0, .15, 0], [0, .30, 0], [0, .30, l * .18 + l / 2 + .0]], .032, SEA, 'paint', 12, bend=.06)
+    with m.push((cx + w * .30, b + .02, cz + l * .28)): m.rod(.010, .34, BARE, 'steel', 8); m.turned([[0, .05], [.04, .07], [.045, .10], [.04, .13], [0, .15]], K['orange'], 'plastic', 14); m.box(.07, .05, .07, BOXES, r=.006, at=(0, .36, 0)); m.pipe([[0, .38, 0], [0, .42, 0], [0, .42, l * .23]], .008, K['cable'], 'rubber', 6, bend=.03)
+def nonslip(m, x, z, w, l, y, edge=False):
+    """A sheet of nonslip coat on the plates, where feet need it: before doors, at ladders, before lockers. edge: a yellow line round it"""
+    m.box(w, .004, l, 0x2b3032, 'grit', r=0, at=(x, y + .002, z), skip='y')
+    if edge: [m.box(.035, .0052, l, K['yellow'], 'paint', r=0, at=(x + s * (w / 2 + .0175), y + .0026, z), skip='y') for s in (-1, 1)]
+def slots(m, y, xs, zs, skip=()):
+    """The holes by which floor plates are lifted: a slot near two sides of each plate"""
+    for i, (a, b) in enumerate(zip(xs[:-1], xs[1:])):
+        for j, (c, e) in enumerate(zip(zs[:-1], zs[1:])):
+            if (i, j) in skip or b - a < .3: continue
+            for z in (c + .14, e - .14):
+                with m.push(((a + b) / 2, y, z), ('x', -np.pi / 2)): m.plate(rounded(.118, .038, .0185, 4), .0016, BARE, 'steel'); m.plate(rounded(.100, .022, .0105, 4), .0024, 0x0b0d0e, 'rubber')
+def held(m, kind, a, b, face, r):
+    """Remembers what hands can hold, for src/dev/aboard/points (section 5 of docs/submarine-shared.md): a straight piece from a to b"""
+    a, b = (np.asarray(q, float) @ m.M.T + m.T for q in (a, b)); f = np.asarray(face, float) @ m.M.T; t = unit(b - a); f = unit(f - t * (f @ t)); m.hands = getattr(m, 'hands', []); m.hands.append((kind, (a + b) / 2, f, t, 2 * r, float(np.linalg.norm(b - a))))
+def rail(m, pts, y, h=1.0, col=0x869089):
+    """A handrail on posts: the upper bar bends down into the floor at both ends, a second bar half way, a foot plate under each post. With the points where people hold it"""
+    p = np.array([[x, y, z] for x, z in pts], float); up = np.array([0, h, 0]); m.pipe(np.concatenate([[p[0]], p + up, [p[-1]]]), .019, col, 'paint', 10, bend=.085); m.pipe(p + up * .52, .011, col, 'paint', 8, bend=.06)
+    for i, (a, b) in enumerate(zip(p[:-1], p[1:])):
+        l = np.linalg.norm(b - a); k = max(1, int(round(l / .95)))
+        for t in np.arange(0, k + (i == len(p) - 2)) / k: q = a + (b - a) * t; end = (i == 0 and t == 0) or (i == len(p) - 2 and t == 1); m.rod(.015, h, col, 'paint', 8, at=q) if not end else None; m.turned([[.045, 0], [.045, .008], [.022, .016]], col, 'paint', 12, at=q)
+        if l > .35 and h > .55: held(m, 'rail', a + up, b + up, (0, 1, 0), .019)
+def bar(m, pts, face, out=.075, r=.016, col=BARE, every=.9, kind='rail'):
+    """A handrail fixed to a wall, a frame or a machine: points of its middle line; face: away from what it is fixed to, `out` in front of it"""
+    p = np.asarray(pts, float); f = unit(np.asarray(face, float)); m.pipe(np.concatenate([[p[0] - f * out], p, [p[-1] - f * out]]), r, col, 'steel', 10, bend=.045)
+    for a, b in zip(p[:-1], p[1:]):
+        l = np.linalg.norm(b - a); n = max(1, int(np.ceil(l / every))); [m.pipe([a + (b - a) * k / n, a + (b - a) * k / n - f * out], r * .7, col, 'steel', 8) for k in range(1, n)]; held(m, kind, a, b, f, r)
+    for q in (p[0], p[-1]):
+        with aim(m, q - f * out, f): m.turned([[.036, 0], [.036, .006], [.018, .010]], col, 'steel', 12)
+def grab(m, at, face, l=.42, along=(0, 1, 0), out=.065, r=.015, col=K['yellow']):
+    """A short grip"""
+    c, t = np.asarray(at, float), unit(np.asarray(along, float)) * l / 2; bar(m, [c - t, c + t], face, out, r, col, 9, 'grip')
+def over(m, a, b, every=.95, r=.0155, col=0x869089):
+    """A bar overhead to hold on to in a sea or a list, over a way where nothing stands within reach: hung from whatever is above it. a, b: its ends"""
+    a, b = np.asarray(a, float), np.asarray(b, float); up = np.array([0, .07, 0]); m.pipe([a + up, a, b, b + up], r, col, 'paint', 10, bend=.045); n = max(1, int(np.ceil(np.linalg.norm(b - a) / every))); held(m, 'rail', a, b, (0, -1, 0), r)
+    for k in range(n + 1):
+        q = a + (b - a) * (k / n); m.hold(q + (up if k in (0, n) else [0, r * .6, 0]), (0, 1, 0), 1.3, r=.009, col=col)
+def redlamps(m, at, y, power=2.0):
+    """Small red lamps of the night lighting overhead, where the strips of the usual ones don't suffice: [(x, z)]"""
+    for x, z in at:
+        with m.push((x, y, z)): m.box(.13, .045, .24, K['trim'], 'paint', r=.008, at=(0, .0235, 0)); [m.hold((0, .045, q), (0, 1, 0), 1.2) for q in (-.07, .07)]; m.push((0, 0, 0), ('x', np.pi / 2)); m.lamp('red', .10, .20, power); m.pop()
+def write_holds(m, zone, root):
+    """What was remembered by `held`, as the file the crew reads"""
+    import json, os
+    out = [dict(id=f'{zone}.{k}.{i}', kind=k, at=[round(float(v), 3) for v in c], face=[round(float(v), 4) for v in f], along=[round(float(v), 4) for v in t], size=round(s, 3), long=round(l, 2)) for i, (k, c, f, t, s, l) in enumerate(getattr(m, 'hands', []))]
+    p = os.path.join(root, zone + '.json'); old = json.load(open(p)) if os.path.exists(p) else {}; open(p, 'w').write('{ "points": [\n' + ',\n'.join(json.dumps(q) for q in out) + '\n], "places": ' + json.dumps(old.get('places', [])) + ' }\n'); return len(out)
+# ---- insulation
+def pins(m, d, zs, a0, a1, col=0x9fae9c, rows=(.30, .70)):
+    """The washers that hold the insulation to the hull: two rows round the hull in each quilted piece, four along the boat"""
+    for z in zs:
+        for s in (0, 1):
+            for k in range(int(np.ceil(a0 * SKIN / .62)), int(a1 * SKIN / .62)):
+                for q in rows:
+                    for e in (-.45, -.15, .15, .45):
+                        a = (k + q) * .62 / SKIN if not s else np.pi - (k + q) * .62 / SKIN; R = float(d.R(z + e)) - .131
+                        with m.push((np.cos(a) * R, np.sin(a) * R, z + e), ('z', a + np.pi / 2)): h = np.arange(6) * np.pi / 3; P = np.concatenate([[[0, .0065, 0]], np.stack([np.cos(h) * .019, 0 * h + .0035, np.sin(h) * .019], -1)]); m.add(P, unit(P * [18, 0, 18] + [0, 1, 0]), P[:, [0, 2]], [[0, 1 + (i + 1) % 6, 1 + i] for i in range(6)], col, 'steel')
+def pads(m, R, y0, y1, n, a0, a1, col=0xa3aa9d, puff=.032):
+    """Mattresses laced round a hot casing, about y: n of them side by side from angle a0 to a1, with the hooks of their lacing"""
+    for k in range(n):
+        g = .006 / R; aa = np.linspace(a0 + (a1 - a0) * k / n + g, a0 + (a1 - a0) * (k + 1) / n - g, 8); vv = np.linspace(y0, y1, 7); A, V = np.meshgrid(aa, vv); u, v = (A - aa[0]) / (aa[-1] - aa[0]) * 2 - 1, (V - y0) / (y1 - y0) * 2 - 1; r = R + .004 + puff * (1 - np.abs(u) ** 6) * (1 - np.abs(v) ** 6) * (1 + .12 * np.sin(u * 7 + k) * np.cos(v * 5 + k * 2)); P = np.stack([np.cos(A) * r, V, np.sin(A) * r], -1)
+        N = unit(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))); N *= np.sign((N * np.stack([np.cos(A), 0 * A, np.sin(A)], -1)).sum(-1, keepdims=True)); i = np.arange(A.size).reshape(A.shape); q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); f = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); X = P.reshape(-1, 3); c = np.cross(X[f[20, 1]] - X[f[20, 0]], X[f[20, 2]] - X[f[20, 0]]); m.add(P, N, np.stack([A * R, V], -1), f if np.dot(c, N.reshape(-1, 3)[f[20, 0]]) > 0 else f[:, ::-1], col, 'lagging')
+        for v in np.linspace(y0 + .07, y1 - .07, max(2, int((y1 - y0) / .16))):
+            for e in (aa[0] + .035 / R, aa[-1] - .035 / R):
+                with m.push((np.cos(e) * (R + .020), v, np.sin(e) * (R + .020)), ('y', -e + np.pi / 2), ('x', np.pi / 2)): m.turned([[.010, 0], [.010, .012], [0, .014]], BARE, 'steel', 6)
+            if k: e = a0 + (a1 - a0) * k / n; c = lambda o, h: [np.cos(e + o / R) * (R + h), v, np.sin(e + o / R) * (R + h)]; m.pipe([c(-.041, .032), c(0, .038), c(.041, .032)], .0028, 0x8d8a78, 'cloth', 4)
 # ---- things people leave and need: y up, standing on zero or hanging at zero
 def dangertag(m, x=0, y=0, z=0, col=0xb3261e, text='DANGER'):
     """A tag tied to a valve or a switch that must not be touched"""
