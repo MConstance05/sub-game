@@ -282,8 +282,9 @@ def build(d):
                 zc = (g[0][0] + g[-1][0]) / 2 - .25; b.lathe([[.19, -s * .9], [.19, s * .04]], STEEL, (s * out, y, zc), 'x', 32)
                 b.part('skin'); q = cut(b.beside(s * x0, y, (g[0][0] + g[-1][0]) / 2, slab(3.2, .62, .28))); b.wall(H, q, 0, -.5, EDGE, inward=True); b.sheet(H, q, BLACK, -.5)
                 b.part('plug', kind='plug', pivot=[0, 0, 0], axis=[0, 1, 0], angle=0); hole = b.beside(s * x0, y, zc, disc(.27)); ring = b.beside(s * x0, y, zc, disc(.30).difference(disc(.215))); fill = smaller(q, .012).difference(b.beside(s * x0, y, (g[0][0] + g[-1][0]) / 2, slab(3.4, .012, .003))).difference(hole) # shutters close the slot round the stock, with a collar
-                for l in polys(fill): b.sheet(H, l, COAT, -.006); b.wall(H, l, -.006, -.05, METAL)
+                for l in polys(fill): b.sheet(H, l, COAT, -.006); b.wall(H, l, -.006, -.05, BLACK)
                 b.sheet(H, ring, STEEL, .022); b.wall(H, ring, .022, -.10, STEEL)
+    b.part('skin') # (the plug ends here: what follows belongs to the hull that lies still)
     p = d_part(d, 'array.tube')['tube'][1]; b.lathe([[.0, -1.5], [.12, -1.3], [.20, -.8], [.24, 0], [.24, .9], [.21, 1.5], [.135, 1.55], [.13, 1.0], [0, 1.0]][::-1], PLANE, (7.98, 0, 58.7), 'z', 24)
     for s in (-1, 1): b.lathe([[.0, -.8], [.07, -.62], [.10, -.2], [.10, .9], [.05, 1.3], [0, 1.35]][::-1], PLANE, (-7.98, 0, 58.7) if s < 0 else (0, 8.62, 58.4), 'z', 16)
     # ---- what somebody sees who stands on the deck: sockets for the stanchions of a safety line along its edges, small plates with screws over valves and couplings, vents, and the number of every missile beside its door

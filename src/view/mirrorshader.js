@@ -21,7 +21,7 @@ export const MIRROR_GLSL = /* glsl */ `
     if (reach > 9e4) return vec4(0.0);
     // Where a flat sea would show the ship, and how far the waves throw that up, down and aside. The further the water is from the hull the more, up to a point: past that a real sea shows only streaks of it
     vec3 to = w + vec3(-v.x, max(v.y, 0.0), -v.z) * min(reach, 600.0) / max(length(v.xz), 0.2); float arm = 2.0 * min(reach + 3.0, 46.0), up = dot(slope, way) * arm, tall = fine * arm; to.xz += vec2(-way.y, way.x) * dot(slope, vec2(-way.y, way.x)) * arm * 0.5; to.y += up; // aside less than up and down
-    float blur = clamp(log2(1.0 + tall * 0.35), 0.0, 3.5); vec3 y = vec3(0.0, tall, 0.0);
+    vec4 q = uMirrorFit * vec4(to, 1.0); float dots = abs(uMirrorFit[1].y) * float(textureSize(uMirror, 0).y) / max(q.w, 1.0), blur = max(clamp(log2(1.0 + tall * 0.35), 0.0, 3.5), clamp(log2(1e-3 + tall * 0.6 * dots), 0.0, 5.5)); /* as soft as the five looks are far apart, or each shows an edge of its own, like steps */ vec3 y = vec3(0.0, tall, 0.0);
     vec4 sum = mirrorTap(to, blur) * 0.30 + (mirrorTap(to + y * 0.6, blur) + mirrorTap(to - y * 0.6, blur)) * 0.22 + (mirrorTap(to + y * 1.4, blur + 0.5) + mirrorTap(to - y * 1.4, blur + 0.5)) * 0.13; // ripples too small to be drawn one by one
     return sum * k;
   }`;

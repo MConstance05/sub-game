@@ -34,8 +34,9 @@ export function drawMirror(renderer, scene, camera, time, quality) {
   renderer.getDrawingBufferSize(size); const w = Math.max(2, Math.round(size.x * share)), h = Math.max(2, Math.round(size.y * share)), dots = renderer.getPixelRatio(), alpha = renderer.getClearAlpha();
   if (!copy || copy.image.width !== w || copy.image.height !== h) { copy?.dispose(); copy = new THREE.FramebufferTexture(w, h); copy.minFilter = THREE.LinearMipmapLinearFilter; copy.magFilter = THREE.LinearFilter; shared.uMirror.value = copy; }
   const mine = new Set(seen.map((s) => s.o)); for (const o of scene.children) if (o.visible && !o.isLight && !mine.has(o)) { o.visible = false; hidden.push(o); }
+  for (const o of mine) o.userData.mirrored?.(true); // a boat may leave out what never stands out of the sea
   renderer.setClearAlpha(0); renderer.setViewport(0, 0, w / dots, h / dots);
-  try { renderer.render(scene, cam); renderer.copyFramebufferToTexture(copy); smaller(renderer); } finally { renderer.getSize(size); renderer.setViewport(0, 0, size.x, size.y); renderer.setClearAlpha(alpha); for (const o of hidden) o.visible = true; hidden.length = 0; }
+  try { renderer.render(scene, cam); renderer.copyFramebufferToTexture(copy); smaller(renderer); } finally { for (const o of mine) o.userData.mirrored?.(false); renderer.getSize(size); renderer.setViewport(0, 0, size.x, size.y); renderer.setClearAlpha(alpha); for (const o of hidden) o.visible = true; hidden.length = 0; }
 
   shared.uMirrorFit.value.multiplyMatrices(HALF, cam.projectionMatrix).multiply(cam.matrixWorldInverse); shared.uMirrors.value = seen.length;
   seen.forEach((s, i) => { const p = s.o.position, a = s.o.rotation.y; shared.uMirrorAt.value[i].set(p.x, p.z, -Math.sin(a), Math.cos(a)); shared.uMirrorSize.value[i].set(s.long, s.wide, s.high, Math.min(1, (s.worth / SMALL - 1) * 1.5)); });

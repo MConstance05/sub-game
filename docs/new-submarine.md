@@ -109,6 +109,7 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 - **Going inside the first time:** 116 ms before the first repair, 21 ms after it. The rest is what is written over the picture, shown for the first time (`--rehearse words` makes it go away). It is now shown almost invisibly at the start of a match; not measured again on the graphics card.
 - Open sea ran at 433 to 437 fps in that second round, 456 to 467 in the first. Today's submarine was not measured beside it, so nothing can be concluded from that yet.
 
+- Third pass of the outside: triangles nobody can see while the doors are shut are left out (about 210,000 of 314,000 are drawn), the mirror picture of the sea needs about 131,000, and the net of the bow wave is four times coarser from 78 m on. Counted, NOT timed yet.
 - Hull: 318,856 triangles, 9 meshes, 2 materials (208,640 in the first version; the masts, the bridge and the hinges of the hatches brought most of it, the membranes under the missile hatches the last 28,000).
 - Inside, with 13 people: 22 to 32 draws, 1.4 to 1.9 million triangles. Most of it is people at the closest detail; the first proposal was 1.2 million.
 - Files: 3.6 MB (room 1.7, surfaces 1.5, hull 0.4), none of them in the public build.
