@@ -1,4 +1,5 @@
 // The new submarine in development: everything in it has one place, one record, something to work it with, and people can get about
+import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import next from '../src/dev/boats/next.js';
@@ -29,3 +30,9 @@ test('what a loss takes with it', () => {
 const LIVED = { office: [-1.25, 2.9, -47.5], laundry: [-1.5, 2.9, -44.7], linen: [-1.5, 2.9, -42], provisions: [1.75, 2.9, -46], spares: [1.75, 2.9, -41], radio: [-1.1, 2.9, -10.7], captain: [1.8, 2.9, -11.5], 'toilet of the watch': [1.85, 2.9, -9.3], lounge: [-1.6, 0.35, -43.2], 'forward bunks': [-3.2, 0.35, -46], 'behind the mess tables': [-3.2, 0.35, -18], galley: [2.5, 0.35, -21], cooks: [3.97, 0.35, -21], scullery: [3, 0.35, -17.35], wardroom: [-3, 0.35, -14.7], 'sick bay': [3, 0.35, -14], 'first cabin': [4.2, 0.35, -11.5], 'second cabin': [4.2, 0.35, -9.9], 'third cabin': [4.2, 0.35, -8.3], washroom: [-3.6, 0.35, -10.4], 'officers toilet': [-3.6, 0.35, -9.45], 'officers shower': [-3.6, 0.35, -8.4], 'port bunks': [-2.7, -2.2, -19], 'starboard bunks': [2.7, -2.2, -12], ...Object.fromEntries([-1, 1].flatMap((s) => [1.14, 1.86].flatMap((x) => [-13.1, -10.6].map((z) => [`stall ${s * x} ${z}`, [s * x, -2.2, z]])))) };
 test('people of every height can go into every room of the living quarters', () => { for (const h of [1.66, 1.79, 1.92]) { const r = reach(next, bodyOf(h)); assert.deepEqual(Object.entries(LIVED).filter(([, p]) => !r.near(...p, 0.3)).map(([k]) => k), [], `${h} m`); } });
 test('a berth for everybody', () => { assert.equal(next.parts.filter((p) => p.id.startsWith('bunk.')).length * 3, 129); });
+
+test('the new boat answers everything the game asks of a boat', () => {
+  const read = (f) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), made = (f) => new Set([...read(f).matchAll(/\bu\.(\w+) = /g)].map((m) => m[1]));
+  const today = made('view/boat.js'), coming = made('dev/aboard/outer.js'), asked = new Set([...(read('view/stage.js') + read('view/breakup.js')).matchAll(/\b(?:o|stern|bow|boat)\.userData\.(\w+)/g)].map((m) => m[1]));
+  assert.deepEqual([...asked].filter((k) => today.has(k) && !coming.has(k)), []); assert.ok(coming.has('hurt'));
+});

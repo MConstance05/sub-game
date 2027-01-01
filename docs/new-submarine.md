@@ -25,7 +25,7 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 | A | Physical foundation: description, places of all systems, walkability | Done |
 | B | Finished exterior with 60 moving doors and hatches; finished control room, light, crew at their stations | Approved for continued development on 1 January 2027; one more independent review before it is final |
 | C | Helm, table, weapons and sonar stations in a real match; inside and outside; first shared control | First version done, to be tried by the owner |
-| D | The other rooms finished: torpedo room, missile rooms, mess, cabins, machinery, reactor, engines | Torpedo room, forward missile compartment (3 decks) and missile room (3 decks) finished. Living quarters, reactor passage, machinery and engine room in work |
+| D | The other rooms finished: torpedo room, missile rooms, mess, cabins, machinery, reactor, engines | Torpedo room, forward missile compartment (3 decks) and missile room (3 decks) finished. Living quarters finished (below). Reactor passage, machinery and engine room in work |
 | E | Damage, flooding, pressure, repair teams | Not begun. Needs D's rooms, the damage design (docs of its pull request) and the shared firing rules |
 | F | Several players over the network, crews in the lobby | Not begun. Needs C tried and roles decided |
 | Release | Replaces today's submarine | Only after the owner's approval. Needs hit shapes, map icons and port panel, guide, balance, budgets |
@@ -46,6 +46,7 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 | The hull in the sea | `look.mjs sub --address nextboat` of the visual skill |
 | Speed of the control room, going inside and out (graphics card) | `node tools/boat/speed.mjs`; the hull at sea: `npm run perf -- render --scene open-sea --address nextboat`, today's with `--address none` |
 | A walk through the control room (78 s) | `node tools/boat/tour.mjs <file.mp4>` |
+| A film through all finished rooms (rooms not there yet are left out) | `node tools/boat/rounds.mjs <file.mp4>`, `--stills` for one picture of each shot |
 | A finished room while it is made | `node tools/boat/model/look.mjs <folder> --room torpedo.3` |
 | Any place aboard, with what it costs; a tube being loaded | `node tools/boat/inside.mjs <folder> name=x,y,z,yaw,pitch --open all --tube 0:12` |
 | The boat cut open | `node tools/boat/cutaway.mjs <folder>` |
@@ -77,6 +78,21 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 
 Every deck of a compartment is a zone with a model of its own (`src/assets/aboard/<zone>.bin`), fetched when somebody is next to it and thrown away when it has been out of sight for long. Pieces keep their name from `next.js`, so that damage can find them later; pieces that move are `movers` (`tools/boat/model/README.md`). `src/dev/aboard/moves.js` shows what the match says: a tube that reloads is opened, the next torpedo moves from its rack into it, the door is shut when the reload ends. The game has no end of torpedoes, so a rack is full again after its third.
 
+## Living quarters
+
+Layout in `src/dev/boats/living.js` (light walls with doorways, everything one can bump into), models in `tools/boat/model/living.py` with its fittings in `quarters.py`, displays in `src/dev/aboard/pages/living.js`. A test checks that people of 1.66, 1.79 and 1.92 m can go into every room, and that there are 129 berths: 84 on deck 3, 36 forward on deck 2 (6 of them for guests), 9 for officers; the captain has a cabin.
+
+| Zone | Rooms | Triangles |
+| --- | --- | --- |
+| `torpedo.1` | Ship's office, laundry, linen, provisions, spare parts, escape suits, lower ends of the loading hatch and the escape lock | 529,000 |
+| `torpedo.2` | Forward berths, study tables, exercise, cases of a special team, electronics of the bow sonar | 373,000 |
+| `lobby` | Radio room, captain's cabin, toilet of the watch, computers | 197,000 |
+| `mess` | Mess for 48, drinks, serving line, galley, scullery, cold store and freezer | 499,000 |
+| `cabins` | Officers' mess, sick bay, three cabins for three officers, their washroom | 387,000 |
+| `bunks` | Berths, lockers, four toilets, four showers | 630,000 (the guide was 550,000; the berths are the cost) |
+
+Left for later: doors inside the quarters stand open and do not move; the taps and kettle reflect one picture of the room, so they look a little brown; nobody lives here yet.
+
 ## Known faults, left on purpose
 
 - The bow wave is the game's own and looks like a smooth hump close by. It belongs to the sea, not to this boat.
@@ -93,6 +109,7 @@ Photographs of the US Navy on dvidshub.net, by number. They are not kept here. E
 - Hull, deck, coating, sea at the bow: 8808067, 8808068, 8808066, 591897, 4762324, 4765323, 8179529
 - Torpedo room: 6277633, 8867829, 9655072, 9655075, 9655076, 6676091, 8894143
 - Missile rooms, hatches, emergency lockers, pipes: 6515179, 6515181, 6515183, 6515184, 8712468, 8712469
+- Living quarters: 3840279, 8871100, 8871096, 8890944, 4762308, 8854811, 8867827, 9555693, 9555694, 9555695, 212770, 1710512, 6426771, 363038
 - Shape out of the water, stern, waterline: 9210407, 8728656, 9417704, 6392703, 8625282
 
 ## Decided on the way, easy to change
