@@ -67,7 +67,7 @@ def stands(boat, m, sc, V, step=.7): # where eyes can be: free air of the room, 
     lo, hi = m.air; E = []
     for y in (1.62, 1.0, 1.95):
         xs, zs = np.arange(lo[0] + .2, hi[0] - .1, step), np.arange(lo[2] + .25, hi[2] - .2, step); E.append(np.stack(np.meshgrid(xs, zs), -1).reshape(-1, 2) @ np.array([[1, 0, 0], [0, 0, 1]]) + [0, LEVEL(m, y), 0])
-    E = np.concatenate(E); N = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); S = sphere(60); ok = np.zeros(len(E), bool)
+    E = np.concatenate(E); E = E[E[:, 1] < hi[1] - .1]; N = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); S = sphere(60); ok = np.zeros(len(E), bool)
     for i, e in enumerate(E): f, t = sc.first(np.repeat(e[None], 60, 0), S); h = f >= 0; ok[i] = (t.min() > .16) and ((N[f[h]] * S[h]).sum(1) > 0).sum() < 6 # not inside a thing
     return E[ok]
 LEVEL = lambda m, y: m.air[0][1] + y
