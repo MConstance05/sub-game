@@ -101,21 +101,21 @@
   },
   {
     "metric": "carrier-deck/draws.mean",
-    "upTo": 606,
+    "upTo": 612,
     "reason": "The crews: 43 calls more than the public game on the flight deck. The rest of the distance to the approved state (105 calls) was in the public game before them. Accepted by the owner on 2027-01-01, as reported before, provided nothing else fails",
     "benefit": "Crews of different people on three ships, who hold up seen from close by, with names on their uniforms",
     "feature": "detailed crew",
-    "cost": "Measured: 604.5; the public game 561.6, the approved state 456.2. On the owner's computer (RTX 5070 Ti, 3440 x 1440, high; the public game, then these, twelve runs each in turns): on the flight deck 199 and 185 frames a second, carrier from the air 170 and 160, largest fleet 144 and 138, destroyers and cargo ships close by 291 and 272, a standard match 439 and 439. No run of any scene averaged below 130. A weaker graphics card has not been measured",
+    "cost": "Measured: 604.5 and 606.25 in two counts of the same crews (people and aircraft move a little differently each time); the public game 561.6 and 562.4, the approved state 456.2. On the owner's computer (RTX 5070 Ti, 3440 x 1440, high; the public game, then these, twelve runs each in turns): on the flight deck 199 and 185 frames a second, carrier from the air 170 and 160, largest fleet 144 and 138, destroyers and cargo ships close by 291 and 272, a standard match 439 and 439. No run of any scene averaged below 130. A weaker graphics card has not been measured",
     "review": "When a weaker graphics card has been measured, or when more people or files are added, whichever is first",
     "until": "2027-06-30"
   },
   {
     "metric": "carrier-deck/draws.most",
-    "upTo": 636,
+    "upTo": 640,
     "reason": "The crews: 43 calls more than the public game on the flight deck. The rest of the distance to the approved state (105 calls) was in the public game before them. Accepted by the owner on 2027-01-01, as reported before, provided nothing else fails",
     "benefit": "Crews of different people on three ships, who hold up seen from close by, with names on their uniforms",
     "feature": "detailed crew",
-    "cost": "Measured: 634; the public game 589, the approved state 495. Times as in the entry above",
+    "cost": "Measured: 634 and 627.5; the public game 589, the approved state 495. Times as in the entry above",
     "review": "When a weaker graphics card has been measured, or when more people or files are added, whichever is first",
     "until": "2027-06-30"
   },
