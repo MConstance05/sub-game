@@ -46,5 +46,5 @@ export function keepFeet(p, sway, holds, dt, { travels = false } = {}) {
 // What somebody has in hand they keep: a book or a list against the chest with the left, anything else in the right. The other hand is free to take hold
 const keeps = (p) => (!p.prop || p.prop === 'broom' ? null : p.prop === 'book' || p.prop === 'board' ? 'l' : 'r'), CHEST = { l: { x: -0.06, y: 1.13, z: -0.25, tip: 14, turn: 62, roll: 78, curl: 0.3, in: 'body', id: 'chest' }, r: { x: 0.14, y: 1.10, z: -0.27, tip: 6, turn: 30, roll: 40, curl: 0.7, in: 'body', id: 'chest' } };
 const CLUTCH = { ...CHEST, low: { l: { ...CHEST.l, y: 0.74, z: -0.22 }, r: { ...CHEST.r, y: 0.72 } } };
-const ONKNEE = { x: -0.13, y: 0.58, z: -0.33, tip: 6, turn: 8, roll: 8, curl: 0.45 };
+const ONKNEE = { in: 'body', x: -0.13, y: 0.58, z: -0.33, tip: 6, turn: 8, roll: 8, curl: 0.45 };
 const SEAT = { l: { x: -0.30, y: 0.715, z: -0.16, tip: 2, turn: -6, roll: 12, curl: 0.55, in: 'body', id: 'arm' }, r: { x: 0.30, y: 0.715, z: -0.16, tip: 2, turn: -6, roll: 12, curl: 0.55, in: 'body', id: 'arm' } };

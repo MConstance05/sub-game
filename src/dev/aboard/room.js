@@ -96,7 +96,7 @@ export function createRoom(data, surfaces, words, { screens = null, keep = true 
     // Hands the room to the graphics card piece by piece, one for each call: some fifty megabytes in one picture took 29 to 36 ms (timed 2027-01-02). `also`: more pictures it needs. Answers true when all is there
     hand(renderer, also = []) {
       if (!this.left) this.left = [...[words, ...also].filter(Boolean).map((t) => () => renderer.initTexture(t)), ...[...points, ['', index]].map(([n, a]) => () => {
-        const q = new THREE.BufferGeometry(), m = new THREE.Mesh(q, solid.material), s = new THREE.Scene(), to = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), room = u.uRoom.value; if (n) q.setAttribute(n, a); else { q.setAttribute(...points[0]); q.setIndex(a); }
+        const q = new THREE.BufferGeometry(); for (const [o, b] of points) if (o !== n) q.setAttribute(o, new THREE.BufferAttribute(new b.array.constructor(b.itemSize), b.itemSize, b.normalized)); /* one empty point of every other list: with fewer lists the card would want a program of its own, built at the moment somebody goes inside */ const m = new THREE.Mesh(q, solid.material), s = new THREE.Scene(), to = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), room = u.uRoom.value; if (n) q.setAttribute(n, a); else q.setIndex(a);
         q.setDrawRange(0, 0); q.boundingSphere = ball; m.frustumCulled = false; s.add(m); handed.push(q); u.uRoom.value = null; renderer.setRenderTarget(target, 0); renderer.render(s, STILL); renderer.setRenderTarget(to, face); u.uRoom.value = room; })];
       this.left.shift()?.(); return !this.left.length;
     },

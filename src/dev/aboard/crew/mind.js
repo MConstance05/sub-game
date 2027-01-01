@@ -73,9 +73,17 @@ export function createMinds({ boat, ways, list, hold = null }) {
     p.vx = (p.x - was[0]) / dt; p.vz = (p.z - was[1]) / dt; gait(p, dt); const s = p.narrow && p.v > 0.1 ? 1 : 0; f.squeeze += ((s ? (p.at % 2 ? 1 : -1) * 0.95 : 0) - f.squeeze) * (1 - Math.exp(-dt * 6)); if (p.stuck > 3.2 && !p.asks && t - (p.askedAt ?? -9) > 4) { p.askedAt = t; p.way = null; ask(p); } return false; }
   // The movement of the legs belongs to the speed, and the standing between two walks is standing
   function gait(p, dt) { const f = p.f, b = f.body, go = p.v > (p.going ? 0.13 : 0.2); if (go !== !!p.going) { p.going = go; f.play(go ? 'walk' : 'idle', { over: go ? 0.28 : 0.34, at: go ? f.firstStep(p.ux ?? 0, p.uz ?? 0) : 0 }); } if (go) { f.rate = clamp(p.v / (b.v * f.size || 1), 0.45, 1.75); b.speed(f.rate); } else b.speed(1); void dt; place(p); f.vx = p.vx ?? 0; f.vz = p.vz ?? 0; }
-  function stop(p, dt) { p.v *= Math.exp(-dt * 9); if (p.v < 0.03) p.v = 0; p.vx = p.vz = 0; p.f.squeeze *= Math.exp(-dt * 6); gait(p, dt); }
+  function stop(p, dt) { p.v *= Math.exp(-dt * 9); if (p.v < 0.03) p.v = 0; p.vx = p.vz = 0; p.f.squeeze *= Math.exp(-dt * 6); gait(p, dt); if (p.phase === 'go') shift(p, dt); }
   // Too close to somebody: a small step away, if there is room
   function apart(p, dt, want = 0.42) { for (const q of crowd(p)) { const ux = p.x - q.x, uz = p.z - q.z, d = Math.hypot(ux, uz); if (d >= want || d < 1e-3) continue; const l = Math.min(want - d, 0.65 * dt), x = p.x + (ux / d) * l, z = p.z + (uz / d) * l; if (ways.fits(x, p.y, z, true) && !sill(p, x, z)) { p.x = x; p.z = z; place(p); } } }
+  // Somebody walks by close beside one who stands there with empty hands: that shoulder goes back, and hands come off the hips
+  function giveRoom(p, dt) {
+    const f = p.f, c = Math.cos(p.h), n = Math.sin(p.h); let want = 0, near2 = 0.95; for (const q of crowd(p)) { const v = q.v ?? 0; if (!(v > 0.3)) continue; const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz), side = dx * c + dz * n, past = (dx * (q.vx ?? 0) + dz * (q.vz ?? 0)) / v; if (d < near2 && past < 0.35 && Math.abs(side) > 0.18) { near2 = d; want = Math.sign(side) * 0.75 * clamp((0.95 - d) / 0.35, 0, 1); } }
+    f.squeeze += (want - f.squeeze) * (1 - Math.exp(-dt * (want ? 6 : 2.5))); if (want && (f.body.clip === 'hips' || f.body.clip === 'ease')) { f.play('idle', { over: 0.4 }); p.left = Math.max(p.left, 1.2); }
+  }
+  // Those who wait for a door, a ladder or somebody before them do not all stand alike: after a moment each shifts into a way of standing of their own
+  const STANDS = ['ease', 'look', 'hips', 'idle', 'look'];
+  function shift(p, dt) { const f = p.f; if (p.v > 0 || f.low || f.seat || f.hands.l || f.hands.r || p.bag === true) { p.idleFor = 0; return; } p.idleFor = (p.idleFor ?? 0) + dt; if (p.idleFor < (p.shiftAt ??= 0.9 + 1.6 * p.r())) return; p.idleFor = 0; p.shiftAt = 3.5 + 4 * p.r(); const next = p.narrow || crowd(p).some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 0.6) ? 'look' : STANDS[(p.at + (p.shifts = (p.shifts ?? 0) + 1)) % STANDS.length]; if (f.UPRIGHT.has(f.body.clip) && f.body.clip !== next) f.play(next, { over: 0.6 }); }
   // Whoever waits before a door or a ladder somebody comes out of steps back or aside, still looking at it
   function makeWay(p, e, dt) { const a = Math.atan2(p.x - e[0], -(p.z - e[1])), all = crowd(p), l = 0.55 * dt; for (const b of [0, 35, -35, 70, -70, 100, -100]) { const u = Math.sin(a + b * R), v = -Math.cos(a + b * R), x = p.x + u * l, z = p.z + v * l; if (!ways.fits(p.x + u * 0.12, p.y, p.z + v * 0.12, true) || sill(p, p.x + u * 0.12, p.z + v * 0.12) || all.some((q) => Math.hypot(q.x - x, q.z - z) < 0.38 && Math.hypot(q.x - x, q.z - z) < Math.hypot(q.x - p.x, q.z - p.z))) continue; p.x = x; p.z = z; p.slid = [u * 0.55, v * 0.55]; return; } p.slid = null; }
   // Somebody is already on it: back to the end of the walk, where one waits
@@ -119,9 +127,9 @@ export function createMinds({ boat, ways, list, hold = null }) {
     const f = p.f; if (!p.aim) return false; if (f.seat) p.seatWas = f.seat;
     if (p.phase === 'climb') { const leg = p.legNow; if (climb(p, dt, leg)) { p.leg++; p.node = 0; if (!p.way) { p.phase = 'leave'; } } return false; } if (p.phase === 'door') { if (door(p, dt, p.legNow)) { p.leg++; p.node = 0; if (!p.way) p.phase = 'leave'; } return false; }
     // Whoever stands where somebody can't get past steps aside, lets them by and goes back
-    if (p.there && !f.seat && !f.low && (p.looks = (p.looks ?? 0) - dt) < 0) { p.looks = 0.4; const q = crowd(p).find((o) => o.waitsFor === p && o.stuck > 1.1 && !o.there); if (q) { p.there = false; p.phase = 'yield'; p.k = 0; p.lets = q; p.left = 0; idle(p); } }
+    if (p.there && !f.seat && !f.low && (p.looks = (p.looks ?? 0) - dt) < 0) { p.looks = 0.4; const q = crowd(p).find((o) => o.stuck > 1.1 && !o.there && o.phase === 'go' && (o.waitsFor === p || /* two who want by at once wait for each other, while this one stands there */ (o.waitsFor && o.stuck > 1.6 && Math.hypot(o.x - p.x, o.z - p.z) < 0.75 && (p.x - o.x) * Math.sin(o.h) - (p.z - o.z) * Math.cos(o.h) > 0.1))); if (q) { p.there = false; p.phase = 'yield'; p.k = 0; p.lets = q; p.left = 0; idle(p); } }
     if (p.phase === 'yield') { const q = p.lets, far = Math.hypot(q.x - p.x, q.z - p.z); p.k += dt; if (((far > 1.1 || q.there || q.gone) && p.k > 0.8) || p.k > 7) { p.phase = 'leave'; p.way = null; p.slid = null; return false; } if (far < 0.95) makeWay(p, [q.x, q.z], dt); else p.slid = null; place(p); if (p.slid) { f.vx = p.slid[0]; f.vz = p.slid[1]; } return false; }
-    if (p.there) return true;
+    if (p.there) { if (!f.seat && !f.low && !f.hands.l && !f.hands.r) giveRoom(p, dt); return true; }
     if (p.phase === 'leave') { if (!leave(p, dt)) return false; p.phase = 'go'; }
     if (p.phase === 'go' || (p.phase === 'arrive' && !p.in && !p.aim.seat)) apart(p, dt);
     if (p.phase === 'go') {

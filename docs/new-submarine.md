@@ -58,6 +58,21 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 
 ## Measured so far
 
+**2 January 2027, commit `6ae1ede`** (everything joined: flooding, walking crew, deck, cameras). Same computer and setting. Frames a second:
+
+| Scene | Everything on | Without the crew | Without the displays |
+|---|---|---|---|
+| Control room, towards the helm | 360 to 384 | 701 | 562 |
+| Control room, looking aft | 184 to 193 | 493 | 322 |
+| Forward missile room | 442 to 563 | 862 | 774 |
+| Mess | 340 to 384 | 845 | 538 |
+| Engine room | 449 to 541 | 874 | 780 |
+
+- The same matches from outside 487; reactor 589, berths 335, torpedo room 532. Camera pictures 489 with both on, 536 off. Hurt: 341 at the hit, 278 close to the hole, 514 beside the jet, 366 on the flooded deck.
+- The walking crew costs about half in the control room. Cheaper drawing of them is being worked on.
+- Up to five pictures of a run took 17 to 36 ms, each time a room arrived: it went to the card in one piece. Since `afcbd7d` it goes in pieces, and the chart on the table is drawn in strips. To be timed again.
+- The computer changed its session and got a driver at 06:27 Sydney; single freezes of 0.2 to 1.4 s since then are not counted here.
+
 **2 January 2027, commit `108e6d8`** (every room finished, people aboard; before flooding, the walking crew, the deck and the cameras were joined). The same computer, 3440 × 1440, High, nothing else running:
 
 | Scene | New submarine | Today's submarine |
@@ -124,6 +139,13 @@ Left for later: doors inside the quarters stand open and do not move; the kettle
 
 **In an emergency** (water in any room, or `me.emergency(true)` for trying it out) those off duty get up and leave by the nearest ladder or door, each at their own moment; the damage parties in `DUTY` come in by it and stand ready; `POSTS` are further places for those who were asleep and whoever else is free; whoever nobody calls stops eating or working and holds on (`WAITS`); the watch stays. At a ladder whoever has waited longest goes first. When it is over everybody goes back. Ways are searched on a grid, one person in one picture. Where nobody looks it is done at once. `test/life.test.js` checks that every place is free and has a way out.
 
+**How they move** is in `src/dev/aboard/crew/`: `mind.js` (goals, ways, passing, doors, ladders, sitting down and getting up), `ways.js` (the grid and the search), `figure.js` (one body: feet that stay, hands that hold, seats, ladders, balance), `limbs.js` (arms and legs within what joints can do), `brace.js` (the boat leans or is hit), `teams.js` (repair teams), `chairs.js`. Measure it without drawing: `node tools/boat/crewaudit.mjs [--alarm s] [--battle s] [--jolt s] [--roll deg] [--scene breach|match]`; film it: `node tools/boat/crewfilm.mjs <folder>`.
+
+- Loose chairs (`CHAIRS`) are taken out of the room's shape when it is made. They go back with whoever gets up, stay there, and are drawn in again. A chair that is moved in the room has to be moved in `chairs.js` too; `test/chairs.test.js` finds out.
+- Whoever goes down on a knee after a hit steps back from a table, reaches for its edge, and keeps what is in the hand. The knee is kept on the deck.
+- Between decks (`userData.indoors` of the drawing in `src/view/crewman.js`) only those in the picture are posed and drawn, or those near a mirror that is on; from a few metres on 60 to 90 times a second, or 40 if they stay where they are, and until then they keep the very place they had. Only the lines of those who were posed are sent to the card.
+- People nobody can see go on twenty times a second and are not posed. The search for ways looks at 600 places of the grid in one picture. Water and doors are asked about five times a second.
+
 ## Looking for faults
 
 1. `python3 tools/boat/model/faults.py <folder>/boat.json [rooms] [--only ...]` calculates with the shapes alone.
@@ -141,7 +163,6 @@ After a change of the berths run `life.py` again: which curtains stand open, and
 - Rolled sleeves: skin shows through the cloth of the upper arm in some postures (with the crew models).
 - Cloth and skin look smoother than in photographs.
 - The edge of the hair is hard and toothed at arm's length (with the crew models).
-- People walk through each other where their rounds cross.
 - Mirrors show the room and the crew in it, but not the player: the own figure has to be drawn on layer `ONLY` of `mirrors.js`.
 - Sitting at the helm, the player sees no hands of their own.
 
