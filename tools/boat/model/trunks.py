@@ -45,23 +45,34 @@ def chamber(boat, k):
     w = WAYS[k]; r, n, y0, y1, z, c = w['r'], w['neck'], w['low'], w['top'], w['z'], CLEAR[k]; roof = y1 - .25 if k != 'sail' else y1 - .30; m = Room(cell=.09, seed=11); m.boat = boat; m.air = [[-r, y0 + .05, z - r], [r, roof, z + r]]; m.eye = [0, (y0 + roof) / 2, z]; H = roof - y0
     with m.part(f'trunk.{k}'), m.push((0, 0, z)):
         # floor round the lower hatch, wall, roof and neck, all seen from inside
-        m.turned([[r, y0 + .03], [c + .07, y0 + .03], [c + .06, y0 + .055], [c, y0 + .055], [c, y0 + .004]], 0x59625f, 'paint', 56); m.turned([[r - .05, roof], [r, roof - .05], [r, y0 + .03]], WALL, 'paint', 64); m.turned([[n, y1 - .02], [n, roof - .02], [n + .012, roof], [r - .05, roof]], WALL, 'paint', 56); m.turned([[n + .05, y1 - .012], [n, y1 - .02]], STEEL, 'steel', 56)
-        for y in (y0 + .42, y0 + .92, *([y0 + 1.42] if k == 'sail' else [])): m.turned([[r, y + .035], [r - .045, y + .03], [r - .045, y - .03], [r, y - .035]], 0xa9b1a5, 'paint', 64) # stiffening hoops
+        m.turned([[r - .07, y0 + .03], [c + .07, y0 + .03], [c + .06, y0 + .055], [c, y0 + .055], [c, y0 + .004]], 0x59625f, 'paint', 64); m.turned([[r - .05, roof], [r, roof - .05], [r, y0 + .42]], WALL, 'paint', 64); m.turned([[r, y0 + .42], [r, y0 + .10], [r - .012, y0 + .062], [r - .036, y0 + .038], [r - .07, y0 + .03]], 0x87948a, 'paint', 64) # darker below the first hoop, and hollow at the foot: floor and wall have the same corners, or a black ring runs between them
+        m.turned([[n, y1 - .02], [n, roof - .02], [n + .012, roof], [r - .05, roof]], WALL, 'paint', 56); m.turned([[n + .05, y1 - .012], [n, y1 - .02]], STEEL, 'steel', 56)
+        for y in (y0 + .42, y0 + .92, *([y0 + 1.42] if k == 'sail' else [])): m.turned([[r, y + .035], [r - .045, y + .03], [r - .045, y - .03], [r, y - .035]], 0xa9b1a5, 'paint', 64); [m.turned([[r, y + q + .008], [r - .006, y + q + .004], [r - .006, y + q - .004], [r, y + q - .008]], 0xa9b1a5, 'paint', 64) for q in (-.043, .043)] # stiffening hoops and their welds
         for a in np.arange(5) * .9 + .6: m.rod(.022, .012, DARK, 'grille', 14, at=(np.cos(a) * (r - .14), y0 + .031, np.sin(a) * (r - .14))) # drains
         m.turned([[c + .10, y0 + .0305], [c + .10, y0 + .032], [r - .09, y0 + .032], [r - .09, y0 + .0305]][::-1], DARK, 'tread', 56, arc=(np.pi * 1.15, np.pi * 1.85)) # a rough strip to stand on, before the ladder
+        m.turned([[n + .018, roof + .001], [n + .018, roof - .014], [n + .112, roof - .014], [n + .116, roof + .001]], 0xa9b1a5, 'paint', 64); [m.rod(.011, .014, STEEL, 'steel', 6, at=(np.cos(a) * (n + .066), roof - .027, np.sin(a) * (n + .066))) for a in np.arange(24) * np.pi / 12 + .13]
         ladder(m, y0 + .10, y1 - .06, -n + .09); [m.box(.02, .03, r - n + .05, STEEL, 'steel', r=.004, at=(s * .17, y, -(r + n - .1) / 2)) for s in (-1, 1) for y in (y0 + .35, roof - .22)]
         for s in (-1, 1): m.pipe([[s * .30, roof - .55, -r + .01], [s * .30, roof - .55, -r + .09], [s * .30, roof - .12, -r + .09], [s * .30, roof - .12, -r + .01]], .014, K['yellow'], 'steel', 8, bend=.04)
         # Flooding, draining and blowing it: three pipes with their valves to starboard, a gauge, the phone, and the lamps
         def at(a, y, out=.0): return m.push(((r - out) * np.sin(a), y, -(r - out) * np.cos(a)), ('y', -a)) # a: round from the bow over starboard; its +z looks into the chamber
+        def on_wall(pts, rr, col, surf='rubber', out=.02): m.pipe([[(r - out) * np.sin(a), y, -(r - out) * np.cos(a)] for a, y in pts], rr, col, surf, 7, bend=.03) # a cable along the wall: (angle, height)
+        for a in (2.72, -2.80): m.sweep([[.007, 0], [0, .005], [-.007, 0]], [[(r - .0005) * np.sin(a + .004 * np.sin(y * 31)), y, -(r - .0005) * np.cos(a + .004 * np.sin(y * 31))] for y in np.linspace(y0 + .47, roof - .06, 22)], WALL, closed=False, up=(-np.sin(a), 0, np.cos(a))) # the welds that close its plates
         for j, (a, name, col) in enumerate(((1.15, 'FLOOD', 0x2f5c45), (1.50, 'DRAIN', 0x7c8486), (1.85, 'BLOW', 0x2f4d68))):
-            with at(a, y0 + .68): m.pipe([[0, -.62, .07], [0, H - .675, .07]], .020, col, 'paint', 12, caps=False); m.turned([[.021, H - .71], [.045, H - .705], [.045, H - .679]], STEEL, 'steel', 14, at=(0, 0, .07)); [m.box(.06, .02, .08, STEEL, 'steel', r=.003, at=(0, q, .035)) for q in (-.45, .12)]; m.push((0, -.12, .07), ('x', np.pi / 2)); valve(m, .020, col, K['red'] if j else 0x2f5c45); m.pop(); m.box(.10, .036, .003, K['white'], 'plastic', r=.001, at=(0, .18, .095)); m.word(name, .022, at=(0, .18, .0972), ink=0x15181a)
-        with at(2.30, y0 + .86, .012): m.box(.17, .17, .03, 0x6d7672, 'paint', r=.01, at=(0, 0, .0)); m.push((0, 0, .018)); gauge(m, .060, turn=.15, name='BAR'); m.pop()
-        with at(-1.25, y0 + .74, .012): m.box(.20, .30, .03, 0x6d7672, 'paint', r=.01); m.push((0, 0, .018)); phone(m, cord=False); m.pop()
-        with at(-1.75, y0 + .70, .012): m.box(.30, .22, .005, K['white'], 'plastic', r=.001); m.word(w['word'], .020, at=(0, .075, .004), ink=0x8a1f18); [m.word(t, .0135, at=(0, .035 - i * .028, .004), ink=0x15181a) for i, t in enumerate(('1 SHUT LOWER HATCH', '2 LEVEL WITH THE SEA', '3 OPEN UPPER HATCH', '4 SHUT IT BEHIND YOU'))]
+            with at(a, y0 + .68): m.pipe([[0, -.62, .07], [0, H - .675, .07]], .020, col, 'paint', 12, caps=False); m.turned([[.021, H - .71], [.045, H - .705], [.045, H - .679]], STEEL, 'steel', 14, at=(0, 0, .07)); [m.box(.06, .02, .08, STEEL, 'steel', r=.003, at=(0, q, .035)) for q in (-.45, .12)]; m.push((0, -.12, .07), ('x', -np.pi / 2)); valve(m, .020, col, K['red'] if j else 0x2f5c45); m.pop()
+            with at(a + .125, y0 + .68, .008): m.box(.10, .036, .003, K['white'], 'plastic', r=.001); [m.rod(.003, .002, STEEL, 'steel', 6, at=(q, 0, .0015)) for q in (-.044, .044)]; m.word(name, .020, at=(0, 0, .0022), ink=0x15181a)
+        with at(2.36, y0 + .67, .012): m.box(.17, .17, .03, 0x6d7672, 'paint', r=.01, at=(0, 0, .0)); m.push((0, 0, .018)); gauge(m, .060, turn=.15, name='BAR'); m.pop()
+        with at(-1.25, y0 + .67, .012): m.box(.20, .30, .03, 0x6d7672, 'paint', r=.01); m.push((0, 0, .018)); phone(m, cord=False); m.pop()
+        with at(-1.75, y0 + .67, .012): m.box(.30, .22, .005, K['white'], 'plastic', r=.001); m.word(w['word'], .020, at=(0, .075, .004), ink=0x8a1f18); [m.word(t, .0135, at=(0, .035 - i * .028, .004), ink=0x15181a) for i, t in enumerate(('1 SHUT LOWER HATCH', '2 LEVEL WITH THE SEA', '3 OPEN UPPER HATCH', '4 SHUT IT BEHIND YOU'))]
         for a in (.72, -.78, *((2.9,) if k == 'sail' else ())):
             with at(a, roof - .20, .05), m.push((0, 0, 0), ('x', -np.pi / 2)): light(m, .34, .11, power=1.1)
-        m.pipe([[-(r - .03) * np.sin(.78), roof - .07, -(r - .03) * np.cos(.78)], [0, roof - .03, -r + .07], [(r - .03) * np.sin(.72), roof - .07, -(r - .03) * np.cos(.72)]], .009, K['cable'], 'rubber', 6, bend=.1)
-        with at(3.05, y0 + .78, .03): lantern(m)
+        # Cables: between the lamps behind the ladder, and from a box on the wall to what needs current. They end at the side of a thing, never in its face
+        edge = .068 / r; arc = lambda a, b, y: [(q, y) for q in np.linspace(a, b, 9)]; on_wall(arc(-.78 + edge, .72 - edge, roof - .08), .008, K['cable']); [m.push(((r - .012) * np.sin(a), roof - .08, -(r - .012) * np.cos(a)), ('y', -a)) and (m.box(.018, .03, .024, STEEL, 'steel', r=.003), m.pop()) for a in (-.45, 0., .42)]
+        with at(2.66, roof - .17, .03): m.box(.13, .15, .06, 0x6d7672, 'paint', r=.008); m.box(.115, .135, .006, 0x7c8681, 'paint', r=.002, at=(0, 0, .032)); [m.rod(.005, .004, STEEL, 'steel', 6, at=(a, b, .035)) for a in (-.046, .046) for b in (-.056, .056)]; [m.rod(.012, .022, K['brass'], 'steel', 8, at=(q, -.097, 0)) for q in (-.035, .035)]; m.box(.06, .016, .001, K['white'], 'plastic', r=.0004, at=(0, .02, .0358)); m.word('24 V', .010, at=(0, .02, .0365), ink=0x15181a)
+        for q, a, y in ((-.035, 2.36, y0 + .765), (.035, 3.02, y0 + .735)): b = 2.66 + q / r; on_wall([(b, roof - .25), (b, y + .09), (a, y + .09), (a, y)], .006, K['cable'], out=.056) # over the hoop
+        on_wall(arc(.72 + edge, 2.66 - .07 / r, roof - .08), .008, K['cable'])
+        deep = .13 if k != 'sail' else .085 # bag with the escape suits, strapped to the wall
+        with at(-2.34, y0 + .67, deep / 2 + .012): m.soft(.30, .36, deep, 0xb5501c, 'cloth', 4, 9); [m.box(.028, .375, deep + .006, K['dark'], 'cloth', r=.006, at=(q, 0, 0)) for q in (-.085, .085)]; [m.box(.036, .03, .006, STEEL, 'steel', r=.002, at=(q, .03, deep / 2 + .005)) for q in (-.085, .085)]; m.box(.11, .045, .002, K['white'], 'plastic', r=.0006, at=(0, .09, deep / 2 + .002)); m.word('ESCAPE SUITS', .012, at=(0, .09, deep / 2 + .0035), ink=0x8a1f18)
+        with at(3.02, y0 + .64, .06): lantern(m)
         # Lower hatch from above, standing up towards the stern when it is open
         with m.mover(f'hatch.{k}.low', (0, y0, c + HINGE), (1, 0, 0), turn=1.62): lid(m, c - .006, y0 + .008, 1); hinge(m, c, y0 + .012, 1); m.pipe([[-.13, y0 + .05, -c + .16], [-.13, y0 + .12, -c + .16], [.13, y0 + .12, -c + .16], [.13, y0 + .05, -c + .16]], .011, K['yellow'], 'steel', 8, bend=.03)
         with m.mover(f'wheel.{k}.low', (0, y0, 0), (0, 1, 0), with_=f'hatch.{k}.low'), m.push((0, y0 + .125, 0)): wheel(m, .15, K['red'], 5)
@@ -108,13 +119,13 @@ def sail(boat):
         m.push((0, 0, -18.9)); ladder(m, FLOOR + .16, CEIL + .0, -.42); [m.box(.02, .03, Z0 * -1 - 18.9 - .42, STEEL, 'steel', r=.004, at=(s * .17, y, (Z0 + 18.9 - .42) / 2)) for s in (-1, 1) for y in (8.5, 9.7, 10.9, 12.0)]
         m.turned([[CLEAR['sail'] + .04 + .05, FLOOR - .29], [.66, FLOOR - .29], [.66, FLOOR + .004], [.53, FLOOR + .006], [.52, FLOOR + .05], [.48, FLOOR + .05], [.48, FLOOR + .02]], 0xb9a23a, 'paint', 48); m.pop()
         with m.push((1.04, 9.35, Z0 + .01)): m.box(.30, .12, .005, K['white'], 'plastic', r=.001); m.word('TO THE BRIDGE', .030, at=(0, .02, .004), ink=0x15181a); m.word('MASTS MOVE WITHOUT WARNING', .013, at=(0, -.03, .004), ink=0x8a1f18)
-        for x, y, z, a in ((1.0, 11.0, -18.9, np.pi / 2), (.98, 10.2, -16.6, np.pi / 2), (.93, 10.2, -14.6, np.pi / 2), (-.95, 10.4, -17.4, -np.pi / 2)): # watertight lamps on the walls
-            w = float(half(boat, y, z)) - skin - .05
-            with m.push((np.sign(x) * w, y, z), ('y', -a), ('x', -np.pi / 2)): light(m, .42, .13, power=1.0)
+        for x, y, z in (*((1, 10.45, q) for q in (-19.25, -17.8, -16.35, -14.9, -13.3)), *((-1, 10.6, q) for q in (-18.7, -16.45, -14.3, -13.15))): # watertight lamps, before the frames so that those hide nothing: along the passage, one of them over the door, and along port between the masts
+            with m.push((x * (float(half(boat, y, z)) - skin - .17), y, z), ('y', -x * np.pi / 2), ('x', -.97), ('y', np.pi / 2)): light(m, .62, .16, power=1.5)
+        with m.push((.58, 11.55, Z0 + .17), ('x', -.97), ('y', np.pi / 2)): light(m, .62, .16, power=1.5) # beside the ladder
         for x, y, z in ((1, 8.35, -18.6), (1, 8.35, -16.2), (1, 8.45, -14.5), (-1, 8.35, -17.5)): # low red lamps, so that the way from the hatch to the door is found at night
-            with m.push((x * (float(half(boat, y, z)) - skin - .03), y, z), ('y', -x * np.pi / 2)): m.box(.26, .09, .04, STEEL, 'paint', r=.008); m.lamp('red', .20, .045, 1.3, at=(0, 0, .0215))
+            with m.push((x * (float(half(boat, y, z)) - skin - .10), y, z), ('y', -x * np.pi / 2)): m.box(.26, .09, .04, STEEL, 'paint', r=.008); [m.hold((q, 0, -.02), (0, 0, -1), .3) for q in (-.09, .09)]; m.lamp('red', .20, .045, 1.3, at=(0, 0, .0215))
         for x, y, z in ((1, 10.6, -15.3), (-1, 9.6, -18.9)): # battery lamps: by the door, and opposite the ladder
-            with m.push((x * (float(half(boat, y, z)) - skin - .05), y, z), ('y', -x * np.pi / 2), ('x', .35)): lantern(m)
+            with m.push((x * (float(half(boat, y, z)) - skin - .15), y, z), ('y', -x * np.pi / 2), ('x', .35)): lantern(m)
         with m.push((float(half(boat, 9.3, -15.6)) - skin - .01, 9.3, -15.6), ('y', -np.pi / 2)): phone(m, cord=True)
         # The door: its frame through the thickness of the skin, and the leaf from inside. The outer side belongs to the hull
         x0 = float(half(boat, FLOOR + .9, DOOR)) - skin; o = rounded(.72, 1.70, .16, 5); big = rounded(.90, 1.88, .22, 5); cy = 8.82
