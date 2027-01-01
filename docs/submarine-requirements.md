@@ -78,7 +78,7 @@ Devices: torpedoes, cruise missiles, hypersonics, SLBMs, defensive missiles, min
 | 4.7 | Mirrors reflect | ✓ every mirror of the living quarters (`mirrors.js`, `test/aboard-mirrors.test.js`); the player's own figure is not in them yet: it has to be drawn on layer `ONLY` |
 | 4.8 | Floors by compartment: sheet, nonslip, rubber, access panels, grating, instead of small tiles | ● every room: sheet, epoxy, nonslip coat, studded rubber, quarry tiles, checker plate, gratings; no small tiles are left in the walked ways of weapon rooms, control room and living quarters |
 | 4.9 | Diagrams of the boat with YOU ARE HERE, right for each place | ● one in every area: living quarters, control room, torpedo and missile rooms, after end |
-| 4.10 | Flicker, gaps, floating, clipping, unfinished surfaces | ◐ every room searched with doors open and shut and corrected; rooms built since then are not searched again. Left: specks of a few pixels at a distance |
+| 4.10 | Flicker, gaps, floating, clipping, unfinished surfaces | ● every room searched again in its final state with doors open and shut (`tools/boat/search.mjs`, 2,756 views): one gap in a corner of the lowest torpedo deck, closed. Left: specks of a few pixels at a distance |
 | 4.11 | Film at 0:23.5 of the machinery walk: camera through a yellow fitting? | ✓ yes: a battery lantern hung 1.7 m high over the walkway beside the gearbox; it is on the hull's side now, and three cables over the stern walkway lie above 2.2 m |
 | 4.12 | Night and emergency light: nothing black, mood kept; strips, signs, lamps on equipment, soft reflection. Every room, corridor, ladder, door in all three | ◐ every room seen in all three lights. Share of places too dark to read by (`dark.mjs`), at night: torpedo rooms 7 to 9 %, living quarters 4 to 12, missile rooms 13 to 29, reactor passage 16, machinery 3 to 6; in emergency light 0 to 4 %. The control room is kept dark on purpose, lit by its displays |
 
@@ -106,15 +106,15 @@ At 3440 x 1440, High, on the owner's PC: average, slowest 1% and 0.1%, worst fra
 
 | Scene | State |
 | --- | --- |
-| Walking inside, about 80 crew | ✓ 184 (control room looking aft) to 605 frames a second; not timed separately in night and emergency light |
-| Crew moving, emergency | ◐ with the repair teams at work 278 beside the hole; the whole crew running to their places not timed by itself |
+| Walking inside, about 80 crew | ✓ 303 (control room looking aft) to 792 frames a second; not timed separately in night and emergency light |
+| Crew moving, emergency | ◐ with the repair teams at work 301 beside the hole; the whole crew running to their places not timed by itself |
 | Camera screens | ✓ 536 off, 489 with both on, no slow single picture |
-| Flooding and repair; several breaches | ◐ one breach: 341 at the hit, 278 beside the hole, 514 beside the jet, 366 on the flooded deck; one freeze of 1.4 s on a disturbed computer, to be timed again. Several breaches not timed |
+| Flooding and repair; several breaches | ◐ one breach: 443 at the hit, 301 beside the hole, 749 beside the jet, 741 on the flooded deck, no slow picture over 23 ms. Several breaches not timed |
 | Battle and weapon launches | ◐ |
-| Walking outside | – |
+| Walking outside | ◐ 346 before the sail, slowest picture 10.5 ms; abaft the sail not timed |
 | Destruction, implosion | – |
 | Several boats in a multiplayer battle | – |
-| Going in and out, changing stations | ✓ the first time inside costs one picture of 32 to 78 ms; rooms arriving cost up to 36 ms, handed over in pieces since `afcbd7d` |
+| Going in and out, changing stations | ✓ the first time inside costs one picture of 30 to 43 ms; rooms arriving at most 29 ms |
 | Crews of the public game: 1,639 MB of graphics memory, goal 1,600, without loss of looks | – |
 
 No detailed insides of distant boats.

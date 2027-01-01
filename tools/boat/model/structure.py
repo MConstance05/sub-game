@@ -21,8 +21,8 @@ class Deck:
     def roof(self, x, z=0, off=.34): return self.top if self.top is not None else float(np.sqrt(max(0, (self.R(z) - off) ** 2 - x * x)))
     def box(self, id): return self.parts[id]['box']
 
-def _arcs(d, z, lo=-.02, hi=.10): # the two sides, or one arc over the roof
-    r = float(d.R(z)); f = lambda y: np.arcsin(np.clip(y / r, -1, 1)); a = f(d.y + lo)
+def _arcs(d, z, lo=-.02, hi=.10, least=None): # the two sides, or one arc over the roof. least: the smallest radius of a bay in the round end of the hull, so that it reaches the floor there too
+    r = float(d.R(z)); f = lambda y, r=r: np.arcsin(np.clip(y / r, -1, 1)); a = f(d.y + lo, r if least is None or d.y > 0 else min(r, least))
     if d.top is None: return [(a, np.pi - a)]
     b = f(d.top + hi); return [(a, b), (np.pi - b, np.pi - a)]
 
@@ -32,7 +32,7 @@ def lining(m, d, col=0xc6cdbf, pad=.35, z0=None, z1=None):
     for za, zb in zip(edges[:-1], edges[1:]):
         if zb - za < .03: continue
         n = max(2, int(np.ceil((zb - za) / .15))); v = np.linspace(0, 1, n + 1)
-        for a0, a1 in _arcs(d, (za + zb) / 2):
+        for a0, a1 in _arcs(d, (za + zb) / 2, least=float(min(d.R(za), d.R(zb))) - (.10 if abs(d.R(za) - d.R(zb)) > .01 else 0)):
             aa = np.linspace(a0, a1, max(5, int(abs(a1 - a0) * SKIN / .16))); A, V = np.meshgrid(aa, v); quilt = 1 - np.minimum(1, np.abs((A * SKIN / .62) % 1 - .5) * 2) ** 8; quilt *= 1 - np.abs(V * 2 - 1) ** 10; Z = za + (zb - za) * V; r = d.R(Z) - .10 - .035 * quilt
             P = np.stack([np.cos(A) * r, np.sin(A) * r, Z], -1); N = unit(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))); N *= np.sign((N * -np.stack([np.cos(A), np.sin(A), 0 * A], -1)).sum(-1, keepdims=True)); i = np.arange(A.size).reshape(A.shape); q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); f = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
             X = P.reshape(-1, 3); c = np.cross(X[f[0, 1]] - X[f[0, 0]], X[f[0, 2]] - X[f[0, 0]]); m.add(P, N, np.stack([A * SKIN, Z], -1), f if np.dot(c, N.reshape(-1, 3)[f[0, 0]]) > 0 else f[:, ::-1], col, 'lagging')
