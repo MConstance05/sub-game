@@ -126,7 +126,7 @@ export function runDeck(g, q, dt) {
   if ((q.recIn -= dt) <= 0) { q.recIn = 1; recovers(g, q); }
   const pace = rearmPace(q); for (const w of q.wing) { if (w.at === 'lost') continue; readiness(q, w, dt, pace); if (w.at === 'deck' && !w.craft) leaves(g, q, w); else if (w.at === 'hangar' && !w.craft) comesUp(g, q, w); }
   for (const m of q.movers) if (!m.dead) moves(g, q, m, dt); q.movers = q.movers.filter((m) => !m.dead);
-  tugsStep(q.tugs, q.movers.map((m) => ({ i: m.id, ak: m.kind === 'jet' ? 2 : 1, tg: m.tug, tw: m.wants, fw: m.folded, v: m.v, ct: m.act === 'hook' || m.act === 'shot', th: m.th, on: m, nw: m.b, ta: m.ta, next: ahead(m), to: (m.then ?? (m.act === 'push' ? m.way : null))?.pts.at(-1) })), { sp: spotsSeen(q), pk: parkedSeen(q), soon: soon(q), lands: (!!q.final && lands(q, q.final) < 25) || q.movers.some((m) => m.act === 'trap'), taken: (me, t) => takenBut(q, me, t) }, dt);
+  tugsStep(q.tugs, q.movers.map((m) => ({ i: m.id, ak: m.kind === 'jet' ? 2 : 1, tg: m.tug, tw: m.wants, fw: m.folded, sets: m.act === 'start', v: m.v, ct: m.act === 'hook' || m.act === 'shot', th: m.th, on: m, nw: m.b, ta: m.ta, next: ahead(m), to: (m.then ?? (m.act === 'push' ? m.way : null))?.pts.at(-1) })), { sp: spotsSeen(q), pk: parkedSeen(q), soon: soon(q), lands: (!!q.final && lands(q, q.final) < 25) || q.movers.some((m) => m.act === 'trap'), taken: (me, t) => takenBut(q, me, t) }, dt);
   CATS.forEach((c, n) => { q.jbd[n] = q.movers.some((m) => m.cat === n && (m.act === 'hook' || m.act === 'shot')) ? 1 : 0; });
   for (let n = 0; n < 3; n++) { const m = q.movers.find((o) => o.lift === n && ['down', 'below', 'rise'].includes(o.act)); if (m || !canLift(q, n)) continue; const want = q.movers.some((o) => o.lift === n && o.act === 'wait') ? 1 : 0; q.el[n] += clamp(want - q.el[n], -dt / O.lift, dt / O.lift); } // back up when nobody needs it below
   const jets = [0, 1, 2].some((n) => canLaunch(q, n)), helis = canHover(q); q.noLaunch = !jets && !helis ? true : !jets ? 'jet' : !helis ? 'heli' : false;
@@ -151,8 +151,8 @@ function leaves(g, q, w) {
   if (w.kind === 'jet' && w.hp < O.below) { const n = freeLift(q, [1, 0]); if (n !== null) goesBelow(g, q, w, n); return; }
   if (!(w.ready >= 1) || !wanted(w)) return;
   if (w.kind === 'heli') { if (canHover(q)) mover(g, q, w, at, { act: 'spin', rp: 0 }); return; }
-  if (w.look > g.time) return; const n = catFor(q, w.spot); if (n === null) return; const route = toCat(w.spot, n), crossing = crosses(route.nodes); if (!mayGo(q, { kind: 'jet', dir: 'out', crossing }, route, O.start)) { w.due ??= g.time; w.look = g.time + 0.25; return; } w.due = undefined;
-  mover(g, q, w, at, { act: 'start', cat: n, way: route, dir: 'out', load: loadFor(g, q, w), th: 0, crossing });
+  if (w.look > g.time) return; const n = catFor(q, w.spot); if (n === null) return; const route = toCat(w.spot, n), crossing = crosses(route.nodes), dir = n === 2 && at.z < 46 ? 'aft' : 'out'; /* to the slanted deck the lane is used the other way from here */ if (!mayGo(q, { kind: 'jet', dir, crossing }, route, O.start)) { w.due ??= g.time; w.look = g.time + 0.25; return; } w.due = undefined;
+  mover(g, q, w, at, { act: 'start', cat: n, way: route, dir, load: loadFor(g, q, w), th: 0, crossing });
 }
 // ---- elevators: jets go below to be mended, and come up again when they are whole
 const LIFTSPOT = { 0: 'j5', 1: 'h4' }; // an elevator can't be used while somebody stands on it
@@ -206,11 +206,11 @@ const ACTS = {
   },
   taxi(g, q, m, dt) { 
     m.th = 0.3 + 0.12 * up1(m.v / O.taxi); const taken = q.movers.some((o) => o !== m && o.cat === m.cat && ['hook', 'shot'].includes(o.act)) || q.movers.some((o) => o !== m && !o.dead && o.cat === m.cat && o.order < m.order && o.act === 'taxi' && o.s > o.way.stop - 1);
-    const open = !taken && canLaunch(q, m.cat) && !(CATS[m.cat].strip && (q.final || !stripFree(q, m))), wait = m.way.stop; rolls(q, m, dt, O.taxi, open || m.s + (m.v * m.v) / (2 * PACE.brake) > wait + 0.5 ? m.way.len : wait);
+    const open = !taken && canLaunch(q, m.cat) && !(CATS[m.cat].strip && (q.final || !(stripFree(q, m) || (m.held > 20 && byWaiting(q, m, m.way))))) /* one that has landed may be waiting for the very place in the lane where this one stands */, wait = m.way.stop; rolls(q, m, dt, O.taxi, open || m.s + (m.v * m.v) / (2 * PACE.brake) > wait + 0.5 ? m.way.len : wait);
     if (m.s >= m.way.len) { goes(m, 'hook'); } else if (!open && m.s >= wait && !canLaunch(q, m.cat) && !(m.stuck > g.time)) { m.stuck = g.time + 5; reroute(q, m); }
   },
   hook(g, q, m) { // the deflector comes up behind it, the engines run up, and the catapult pulls it tight
-    const strip = CATS[m.cat].strip; if (!canLaunch(q, m.cat)) m.t = Math.min(m.t, 1); if (strip && q.final) m.t = Math.min(m.t, 1.5);
+    const strip = CATS[m.cat].strip; if (!canLaunch(q, m.cat)) m.t = Math.min(m.t, 1); if (strip && (q.final || !stripFree(q, m))) m.t = Math.min(m.t, 1.5);
     m.lb = 1; m.th = 0.35 + 0.65 * up1((m.t - 1.4) / 1.6); m.bu = up1((m.t - 2.8) / 0.6); m.p = -0.012 * up1((m.t - 1.4) / 0.6); if (m.t >= O.hook) { goes(m, 'shot'); g.emit({ e: 'catapult', i: q.id, n: m.cat, x: r0(q.x), z: r0(q.z) }, g.hearing({ ...q, y: -5, id: null }, 2200, false)); }
   },
   shot(g, q, m, dt) {
@@ -247,6 +247,9 @@ const ACTS = {
     m.tug = 0; if (m.t < 3) return; m.bay = null; const p = m.straight ? forward(m.lift, m.w.spot) : m.kind === 'heli' ? heliWay(m.w.spot) : between(ELEVATORS[m.lift].name, m.w.spot)[0]; if (p) awaits(m, p); goes(m, 'rise');
   },
   rise(g, q, m, dt) {
+    // One that rolls past can't get by its nose, and it can't leave the elevator because of that one: it goes down again until the other has passed
+    const stuck = q.movers.some((o) => o !== m && !o.dead && o.kind === 'jet' && (o.act === 'taxi' || o.act === 'in') && far(o, m) < 32 && (m.duck > 0 || (o.held ?? 0) > 30)); if (m.kind === 'jet' && !(m.duck > 0) && q.el[m.lift] === 0 && m.t > 30 && stuck && canLift(q, m.lift)) { m.duck = 1; m.tug = 0; m.wants = null; }
+    if (m.duck > 0) { if (!stuck) m.duck -= dt / 4; if (canLift(q, m.lift)) q.el[m.lift] = up1(q.el[m.lift] + dt / O.lift); m.y = DECK + (HANGAR - DECK) * liftAt(q.el[m.lift]) + STAND[m.kind]; m.t = 0; if (!(m.duck > 0) && !m.straight) awaits(m, between(ELEVATORS[m.lift].name, m.w.spot)[0]); return; }
     if (canLift(q, m.lift)) q.el[m.lift] = up1(q.el[m.lift] - dt / O.lift); m.y = DECK + (HANGAR - DECK) * liftAt(q.el[m.lift]) + STAND[m.kind]; if (q.el[m.lift] > 0) { m.t = 0; return; }
     m.w.at = 'deck'; if (m.wants) { if (m.t < 2 || !tugAtNose(q, m)) return; m.wants = null; m.tug = 1; m.t = 0; } if (m.straight) { const w = forward(m.lift, m.w.spot); if (!w) { settled(q, m); return; } if (m.t < 1.5) return; m.way = w; m.then = null; m.s = m.v = m.a = 0; goes(m, 'tow'); return; }
     if (m.lift === 2) { if (near(q) || !stripFree(q, m)) return; m.way = heliWay(m.w.spot); m.then = null; m.dir = 'in'; } else { const [a, b] = between(ELEVATORS[m.lift].name, m.w.spot); m.crossing = crosses(a.nodes); m.dir = `tow${m.w.n}`; if (until(q, m, a, 0, 1) < a.len || until(q, m, b, 0, 1) < b.len || near(q) || (m.crossing && (q.final || !(stripFree(q, m) || byWaiting(q, m, a, b))))) return; m.way = a; m.then = b; } if (m.t < 1.5) return; m.s = m.v = m.a = 0; if (m.lift !== 2) sets(q, m); goes(m, 'tow');
@@ -258,7 +261,7 @@ const ACTS = {
 // Its catapult has been hit while it waited: to another one, if there is a way from where it is
 function reroute(q, m) {
   const bow = q.parked.slice(0, 6).every((v) => v === -1), n = [0, 1].find((k) => k !== m.cat && canLaunch(q, k) && (k !== 1 || bow)); if (n === undefined) return; const c = CATS[n];
-  m.cat = n; m.way = wheelway([[m.x, m.z], [m.x + Math.sin(m.h) * 10, m.z - Math.cos(m.h) * 10], [c.from[0] - Math.sin(c.hdg) * LINE, c.from[1] + Math.cos(c.hdg) * LINE], c.from]); m.way.stop = Math.max(0, m.way.len - 33); m.s = m.v = m.a = 0;
+  m.cat = n; m.dir = 'out'; m.way = wheelway([[m.x, m.z], [m.x + Math.sin(m.h) * 10, m.z - Math.cos(m.h) * 10], [c.from[0] - Math.sin(c.hdg) * LINE, c.from[1] + Math.cos(c.hdg) * LINE], c.from]); m.way.stop = Math.max(0, m.way.len - 33); m.s = m.v = m.a = 0;
 }
 // Off the deck, and into the world
 function airborne(g, q, m, state) {

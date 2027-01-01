@@ -69,11 +69,12 @@ test('a jet goes up from the catapult, does its job, lands with a wire, is pushe
 });
 test('the ship may turn meanwhile', () => { const S = ship({ jets: 1, helis: 0 }, 9), { q } = S, [w] = q.wing; order(q, w); let down = false; run(S, 420, () => { if (w.at === 'air' && w.craft.state === 'on') w.job = null; down ||= w.craft?.act === 'trap'; return !down; }, 0.6); assert.ok(down); });
 for (const [name, fleet, seconds] of [['usual', {}, 900], ['large', { jets: 12, helis: 6, rearm: 60 }, 1500]]) test(`a ${name} air wing works for ${seconds / 60} minutes without two aircraft ever touching on deck`, () => {
-  const S = ship(fleet, 3), { g, q } = S, trips = new Map(), was = new Map(); let bad = null, stuck = null, n = 0;
+  const S = ship(fleet, 3), { g, q } = S, trips = new Map(), was = new Map(), ran = new Set(); let bad = null, stuck = null, n = 0, left = 0;
   run(S, seconds, (t) => {
     if (n++ % 6 === 0) bad ??= clash(q) && `${clash(q)} at ${Math.round(t)} s`;
     for (const w of q.wing) { if (w.at === 'deck' && !w.craft && !w.job && w.ready >= 1) order(q, w, 'patrol', { x: q.x + 1200 * Math.sin(w.n), z: q.z + 1200 * Math.cos(w.n) }); if (w.at === 'air' && w.kind === 'jet' && w.craft.state === 'on' && w.craft.left < 200) w.job = null; if (was.get(w.n) === 'air' && w.at === 'deck') trips.set(w.n, (trips.get(w.n) ?? 0) + 1); was.set(w.n, w.at); }
-    for (const m of q.movers) if (m.t > 150) stuck ??= `${m.w.spot} ${m.act} ${Math.round(t)}`;
+    for (const m of q.movers) { if (m.act !== 'start' && ran.has(m.id)) left = t; if (m.act === 'start') ran.add(m.id); else ran.delete(m.id); }
+    for (const m of q.movers) if ((m.act === 'start' ? Math.min(m.t, t - left) /* second in the queue: from when the one before it left */ : m.t) > 150) stuck ??= `${m.w.spot} ${m.act} ${Math.round(t)}`;
   }, 0.25);
   assert.equal(bad, null); assert.equal(stuck, null); const flown = q.wing.filter((w) => trips.get(w.n)); assert.equal(q.wing.filter((w) => w.at === 'lost').length, 0, 'lost some'); assert.ok(flown.length >= Math.min(q.wing.length, SPOTS.length), `only ${flown.length} came back: ${JSON.stringify(q.wing.map((w) => [w.spot, w.at, w.craft?.act ?? w.craft?.state, trips.get(w.n)]))}`);
 });
