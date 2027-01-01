@@ -21,3 +21,7 @@ test('against torpedoes the crew does better than a boat that sails on, and wors
   const hits = (guard) => { let n = 0; for (let k = 0; k < 16; k++) { const d = duel({ far: 1100, seed: k + 1 }); Object.assign(d.a, { y: -90, orderY: -90, thr: 3, v: 8, hdg: (k % 4) * 1.57 }); Object.assign(d.b, { y: -90, orderY: -90, hdg: Math.PI }); d.g.fireTorpedo(d.b, { hdg: Math.PI, depth: 90, lock: 'a' }); const was = d.a.hull; sail(d, { seconds: 60, guard, seed: k + 7, each: () => { d.b.y = d.b.orderY = -90; } }); if (d.a.hull < was) n++; } return n; };
   const still = hits(false), crew = hits(true); assert.ok(still >= 10, `${still}`); assert.ok(crew >= 2 && crew <= still * 0.7, `${crew} of ${still}`);
 });
+test('an ordered dive waits on the surface while the hatches to the deck are open', () => {
+  const d = duel({ far: 5000 }), crew = createCrew({ random: seeded(1) }), o = (y, rigging, tp = []) => crew.step({ now: 9, me: { ...d.a, x: 0, z: 0, h: 0, v: 0, y, alive: true }, tp, c: [] }, { conn: { ...freshConn(), depth: 60 }, route: [], target: null, off: [], terrain: null, rigging, does: { helm: true, weapons: false }, guard: { helm: true, weapons: false } }, 0.1).stick.dive;
+  assert.equal(o(-4.7, true), 0); assert.equal(o(-4.7, false), -1); assert.equal(o(-30, true), -1);
+});
