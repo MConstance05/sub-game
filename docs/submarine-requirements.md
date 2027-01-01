@@ -106,15 +106,15 @@ At 3440 x 1440, High, on the owner's PC: average, slowest 1% and 0.1%, worst fra
 
 | Scene | State |
 | --- | --- |
-| Walking inside, about 80 crew | ✓ 184 (control room looking aft) to 605 frames a second; not timed separately in night and emergency light |
-| Crew moving, emergency | ◐ with the repair teams at work 278 beside the hole; the whole crew running to their places not timed by itself |
+| Walking inside, about 80 crew | ✓ 303 (control room looking aft) to 792 frames a second; not timed separately in night and emergency light |
+| Crew moving, emergency | ◐ with the repair teams at work 301 beside the hole; the whole crew running to their places not timed by itself |
 | Camera screens | ✓ 536 off, 489 with both on, no slow single picture |
-| Flooding and repair; several breaches | ◐ one breach: 341 at the hit, 278 beside the hole, 514 beside the jet, 366 on the flooded deck; one freeze of 1.4 s on a disturbed computer, to be timed again. Several breaches not timed |
+| Flooding and repair; several breaches | ◐ one breach: 443 at the hit, 301 beside the hole, 749 beside the jet, 741 on the flooded deck, no slow picture over 23 ms. Several breaches not timed |
 | Battle and weapon launches | ◐ |
-| Walking outside | – |
+| Walking outside | ◐ 346 before the sail, slowest picture 10.5 ms; abaft the sail not timed |
 | Destruction, implosion | – |
 | Several boats in a multiplayer battle | – |
-| Going in and out, changing stations | ✓ the first time inside costs one picture of 32 to 78 ms; rooms arriving cost up to 36 ms, handed over in pieces since `afcbd7d` |
+| Going in and out, changing stations | ✓ the first time inside costs one picture of 30 to 43 ms; rooms arriving at most 29 ms |
 | Crews of the public game: 1,639 MB of graphics memory, goal 1,600, without loss of looks | – |
 
 No detailed insides of distant boats.
