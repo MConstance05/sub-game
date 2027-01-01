@@ -3,7 +3,7 @@
 import json, sys, numpy as np
 from kit import *
 from parts import *
-from structure import cutout
+from structure import cutout, air, round_off
 
 D, R, SKIN = 2.9, 5.55, 5.9            # deck, inner edge of the frames, pressure hull
 Z0, Z1 = -23.94, -12.94                # inner faces of the two walls
@@ -29,7 +29,7 @@ def shell(m, boat):
 
 def deck(m):
     # Tiles, with the metal strip along both ways and the edge where the deck ends at the lagging
-    y = D; m.cell = .1; x1 = 4.35; m.grid((-x1, y, Z1), (2 * x1, 0, 0), (0, 0, Z0 - Z1), 0x4c565c, 'floor'); m.cell = .14
+    y = D; m.cell = .1; x1 = 5.0; m.grid((-x1, y, Z1), (2 * x1, 0, 0), (0, 0, Z0 - Z1), 0x4c565c, 'floor'); m.cell = .14
     for s in (-1, 1): m.box(.05, .006, Z1 - Z0, K['steel'], 'steel', r=.002, at=(s * 1.35, y + .003, (Z0 + Z1) / 2), skip='y'); m.box(.09, .1, Z1 - Z0, K['graphite'], at=(s * 4.32, y + .05, (Z0 + Z1) / 2), skip='y')
     for z in (-23.35, -13.35): m.box(1.1, .012, .7, K['dark'], 'rubber', r=.006, at=(0, y + .006, z), skip='y'); [m.box(1.02, .004, .02, 0x1e2123, 'rubber', r=.002, at=(0, y + .013, z - .3 + k * .05), skip='y') for k in range(13)]
     for z in (-20.9, -15.0): # lift-out plates with their screws
@@ -40,13 +40,13 @@ def bulkhead(m, z, front, door, col):
     """The watertight bulkhead at the bow end: plate, stiffeners, coaming of the hatch and what hangs on it. front: +1 it looks at +z"""
     ox, oy0, oy1 = door['wide'] / 2, D + door['sill'], D + door['top']; m.cell = .1; 
     with m.push((0, 0, z)): cut = cutout(m, 0, oy0, oy1, door['wide'], (-5, D - .1), col=col)
-    inside = lambda p: np.hypot(p[0], p[1]) > SKIN - .02 or cut(p)
-    m.grid((-5, D - .1, z), (10, 0, 0), (0, 3.2, 0), col, hole=inside, nu=100, nv=32); m.cell = .14
+    inside = lambda p: np.hypot(p[0], p[1]) > SKIN + .1 or cut(p)
+    m.grid((-5, D - .1, z), (10, 0, 0), (0, 3.2, 0), col, hole=inside, nu=100, nv=32); round_off(m, SKIN - .096); m.cell = .14
     for x in (-3.6, -3.0, -2.4, -1.8, -1.2, 1.2, 1.8, 2.4, 3.0, 3.6): h = roof(x, R) - D; m.box(.014, h, .1, col, r=.003, at=(x, D + h / 2, z + .05), skip='zyY'); m.box(.09, h, .012, col, r=.003, at=(x, D + h / 2, z + .106), skip='yY')
-    m.box(2.36, .09, .012, col, r=.003, at=(0, D + 2.28, z + .106)); m.box(2.36, .014, .1, col, r=.003, at=(0, D + 2.28, z + .05))
+    m.box(2.36, .09, .0124, col, r=.003, at=(0, D + 2.28, z + .1066)); m.box(2.36, .014, .098, col, r=.003, at=(0, D + 2.28, z + .05))
     with m.push((0, (oy0 + oy1) / 2, z)):
         o = rounded(door['wide'], oy1 - oy0, .2, 8); path = np.concatenate([o, o[:1]]); path = np.stack([path[:, 0], path[:, 1], 0 * path[:, 0]], -1); m.sweep([[-.02, -.09], [.0, -.09], [.0, .07], [.035, .07], [.035, .10], [-.09, .10], [-.09, .0], [-.02, .0]], np.repeat(path, 1, 0), 0x8b938c, up=(0, 0, 1)); m.sweep([[-.052, .1], [-.03, .1], [-.03, .108], [-.052, .108]], path, K['dark'], 'rubber', up=(0, 0, 1))
-    m.box(.95, .012, .16, K['steel'], 'tread', at=(0, oy0 + .006, z)); m.word('FRAME 21   CONTROL', .05, at=(0, oy1 + .17, z + .003), ink=0x1c1f20)
+    m.throats.append([0, oy0, oy1, door['wide'], z, 1]); m.box(door['wide'] - .42, .008, .1, K['steel'], 'tread', r=.002, at=(0, oy0 + .0205, z)); m.word('FRAME 21   CONTROL', .046, at=(0, D + 2.28, z + .1132), ink=0x1c1f20)
     for x, t in ((-.74, 'WATERTIGHT DOOR'), ): m.box(.3, .11, .004, K['yellow'], 'plastic', r=.001, at=(x, D + 1.75, z + .002)); m.word(t, .026, at=(x, D + 1.77, z + .0046), ink=0x111111); m.word('KEEP CLEAR', .02, at=(x, D + 1.735, z + .0046), ink=0x111111)
 
 # What differs from desk to desk: the right end of the sloping strip (x -.14 to .14, z -.075 up to .075 down, y out of it), and what stands on the top beside the keyboard
@@ -56,7 +56,7 @@ def bearing(m, name='BEARING'):
     m.turned([[.050, .005], [.050, .008], [.047, .010], [.036, .010]], K['trim'], 'steel', 36); m.turned([[.034, .005], [.034, .024], [.031, .027], [0, .027]], K['dark'], 'plastic', 30); m.rod(.008, .012, K['grey'], n=14, at=(.018, .027, -.010))
     for k in range(24):
         a = k * np.pi / 12
-        with m.push((np.sin(a) * .0425, .0103, -np.cos(a) * .0425), ('y', -a)): m.box(.0012, .0005, .007 if k % 6 else .010, K['dark'], 'plastic', r=.0001)
+        with m.push((np.sin(a) * .0425, .0108, -np.cos(a) * .0425), ('y', -a)): m.box(.0012, .0005, .007 if k % 6 else .010, K['dark'], 'plastic', r=.0001)
 def strip_sonar(m):
     with m.push((-.072, 0, .010)): bearing(m)
     legend(m, 'LISTEN ON', -.072, -.062)
@@ -106,14 +106,14 @@ def strip_damage(m):
 def top_printer(m):
     m.box(.26, .075, .19, K['grey'], 'plastic', r=.012, at=(.54, .042, -.10)); m.box(.20, .006, .03, K['dark'], 'plastic', r=.002, at=(.54, .0805, -.07)); a = np.linspace(0, 1.9, 9); q = np.stack([.0 * a, .081 + .055 * np.sin(a), -.07 - .055 * (1 - np.cos(a))], -1)
     for i in range(8):
-        u, v = q[i], q[i + 1]; n = unit(np.cross([1., 0, 0], v - u)); m.add(np.array([[.455, *u[1:]], [.625, *u[1:]], [.625, *v[1:]], [.455, *v[1:]]]), np.repeat([n], 4, 0), np.zeros((4, 2)), np.array([[0, 1, 2], [0, 2, 3], [2, 1, 0], [3, 2, 0]]), K['paper'], 'cloth')
+        u, v = q[i], q[i + 1]; n = unit(np.cross([1., 0, 0], v - u)); [m.add(np.array([[.455, *u[1:]], [.625, *u[1:]], [.625, *v[1:]], [.455, *v[1:]]]), np.repeat([g * n], 4, 0), [[0, i * .013], [.17, i * .013], [.17, i * .013 + .013], [0, i * .013 + .013]], np.array([[0, 1, 2], [0, 2, 3]])[:, ::g], K['paper'], 'cloth') for g in (1, -1)]
     m.dot(0x59e08a, .003, at=(.44, .055, -.0045))
 def top_chart(m):
     with m.push((.47, .0015, -.075), ('y', .10)):
         m.box(.50, .0015, .25, 0xd9d4c0, 'cloth', r=0); 
-        for k in range(1, 8): m.box(.0008, .0004, .25, 0x8fa9b5, 'cloth', r=0, at=(-.25 + k * .0625, .0009, 0))
-        for k in range(1, 4): m.box(.50, .0004, .0008, 0x8fa9b5, 'cloth', r=0, at=(0, .0009, -.125 + k * .0625))
-        t = np.linspace(0, 2 * np.pi, 26); m.pipe(np.stack([.10 + .055 * np.cos(t) * (1 + .25 * np.sin(3 * t)), 0 * t + .001, .01 + .05 * np.sin(t) * (1 + .2 * np.cos(2 * t))], -1), .0009, 0x6a5a3a, 'cloth', 4, step=1); m.pipe([[-.22, .0012, .09], [-.05, .0012, .02], [.02, .0012, -.06], [.18, .0012, -.1]], .0009, 0x1d3f8a, 'cloth', 4, step=1)
+        for k in range(1, 8): m.box(.0008, .0004, .25, 0x8fa9b5, 'cloth', r=0, at=(-.25 + k * .0625, .0013, 0))
+        for k in range(1, 4): m.box(.50, .0004, .0008, 0x8fa9b5, 'cloth', r=0, at=(0, .0014, -.125 + k * .0625))
+        t = np.linspace(0, 2 * np.pi, 26); m.pipe(np.stack([.10 + .055 * np.cos(t) * (1 + .25 * np.sin(3 * t)), 0 * t + .0016, .01 + .05 * np.sin(t) * (1 + .2 * np.cos(2 * t))], -1), .0009, 0x6a5a3a, 'cloth', 4, step=1); m.pipe([[-.22, .0012, .09], [-.05, .0012, .02], [.02, .0012, -.06], [.18, .0012, -.1]], .0009, 0x1d3f8a, 'cloth', 4, step=1)
         for z in (0, .038): m.box(.30, .004, .026, 0x2f3437, 'plastic', r=.001, at=(-.07, .003, .045 + z))
         for x in (-.15, .0): m.box(.012, .002, .055, K['brass'], 'steel', r=.0005, at=(x, .006, .064))
         for g in (-1, 1): m.pipe([[.16, .006, -.03], [.16 + g * .022, .003, .075]], .0022, K['brass'], 'steel', 6)
@@ -135,14 +135,14 @@ def desk(m, id, name, clutter=0):
     for s in (-1, 1): m.plate([(a, b) for a, b in side_], .026, C, plane='zy', at=(s * (W / 2 - .013) - .013, 0, 0))
     # below the top: two cabinets with doors, between them room for the knees and a plate with slots
     for s in (-1, 1): 
-        m.box(.40, .56, .80, g, r=.008, at=(s * .60, .39, -.76), skip='xX'); m.box(.41, .1, .74, K['dark'], at=(s * .60, .05, -.79))
+        m.box(.40, .56, .80, g, r=.008, at=(s * .60, .39, -.76), skip='X' if s > 0 else 'x'); m.box(.41, .1, .74, K['dark'], at=(s * .60, .05, -.79))
         with m.push((s * .60, .40, -.36)):
             m.box(.36, .5, .014, 0x33393d, r=.004); [m.box(.25, .008, .004, K['dark'], 'plastic', r=.001, at=(0, -.2 + k * .018, .008)) for k in range(7)]; m.box(.09, .018, .02, K['steel'], 'steel', r=.004, at=(0, .17, .014)); m.word(f'{name.split(" ")[0].upper()} {"A" if s < 0 else "B"}', .014, at=(0, .215, .0076), ink=0xa8b0b2); screws(m, [(x, y) for x in (-.165, .165) for y in (-.235, .235)], z=.007)
     m.box(.80, .70, .02, 0x24282b, r=.003, at=(0, .35, -1.0)); [m.box(.5, .01, .006, K['dark'], 'plastic', r=.001, at=(0, .42 + k * .022, -.988)) for k in range(8)]; m.pipe([[-.38, .13, -.62], [.38, .13, -.62]], .016, K['steel'], 'steel', 8) # foot rail
     for k, x in enumerate((-.3, -.24, .2, .27)): m.pipe([[x, .7, -.93], [x + .02, .45, -.96], [x * .8, .2, -.95], [x * .9, .02, -.97]], .008 + .003 * (k % 2), K['cable'], 'rubber', 6, bend=.1)
     # the top: a padded front edge, a flat part, and a sloping strip with keys below the displays
     m.cell = .05; m.sweep([[0, .7], [.02, .7], [.03, .715], [.03, .735], [.0, .757], [-.05, .764], [-.05, .70]], [[-W / 2 + .026, 0, 0], [W / 2 - .026, 0, 0]] if False else np.stack([np.linspace(-W / 2 + .027, W / 2 - .027, 33), np.zeros(33), np.zeros(33)], -1), K['pad'], 'vinyl')
-    m.grid((-W / 2 + .026, .764, -.05), (W - .052, 0, 0), (0, .033, -.35), K['top'], 'plastic'); m.grid((-W / 2 + .026, .797, -.40), (W - .052, 0, 0), (0, .165, -.09), 0x32373b); m.box(W - .052, .06, .5, g, at=(0, .735, -.31), skip='Y'); m.cell = .14
+    m.grid((-W / 2 + .026, .764, -.05), (W - .052, 0, 0), (0, .033, -.35), K['top'], 'plastic'); m.grid((-W / 2 + .026, .797, -.40), (W - .052, 0, 0), (0, .165, -.09), 0x32373b); m.box(W - .052, .2, .012, g, r=.002, at=(0, .864, -.5));  m.box(W - .052, .06, .444, g, at=(0, .735, -.282), skip='Y'); m.cell = .14
     tilt = ('x', -np.arctan2(.033, .35))
     with m.push((-.02 if clutter % 3 else -.10, .7725, -.155), ('x', np.arctan2(.033, .35))): keyboard(m)
     slope = np.arctan2(.165, .09); ax = ('x', np.pi / 2 - (np.pi / 2 - slope) - 0) # lies in the strip: its y looks out of it
@@ -176,9 +176,9 @@ def desk(m, id, name, clutter=0):
     # headset on its hook, and what people leave lying about
     with m.push((.80 if clutter % 2 else -.80, 1.50, -.10)): headset(m)
     c = clutter
-    if c % 3 == 0: m.merge(_one(mug, [K['white'], 0x2c4a6a, 0x7a2420, 0x2b2d2e][c % 4]), (-.66, .772, -.09), ('y', 1.0 + c))
-    if c % 3 == 1 and id not in TOP: m.merge(_one(clipboard), (.56, .776, -.2), ('y', -.25), ('x', np.arctan2(.033, .35)))
-    if c % 3 == 2: m.merge(_one(bottle), (.76, .772, -.05)); m.merge(_one(clipboard), (-.55, .776, -.2), ('y', .3), ('x', np.arctan2(.033, .35)))
+    if c % 3 == 0: m.merge(_one(mug, [K['white'], 0x2c4a6a, 0x7a2420, 0x2b2d2e][c % 4]), (-.66, .7655, -.09), ('y', 1.0 + c))
+    if c % 3 == 1 and id not in TOP: m.merge(_one(clipboard), (.56, .7786, -.2), ('y', -.25), ('x', np.arctan2(.033, .35)))
+    if c % 3 == 2: m.merge(_one(bottle), (.76, .7655, -.07)); m.merge(_one(clipboard), (-.55, .7786, -.2), ('y', .3), ('x', np.arctan2(.033, .35)))
     if c % 4 == 1: # a note stuck to the frame
         with m.push((-.02, 1.0, -.455), ('x', .1)): m.box(.075, .075, .0006, 0xd9c65a, 'plastic', r=0); m.word('CHECK 0400', .010, at=(0, .01, .0006), ink=0x2a2a2a)
 def _one(f, *a, **k): m = Room(); f(m, *a, **k); return m
@@ -188,9 +188,9 @@ def helm(m):
     W, g = 1.9, K['graphite']
     side_ = [(0, .66), (.0, .70), (-.18, .74), (-.42, 1.02), (-.46, 1.05), (-.70, 1.05), (-.70, 0), (-.40, 0), (-.40, .50), (-.10, .64)]
     for x in (-W / 2, -.115, .09, W / 2 - .025): m.plate(side_, .025, K['cheek'], plane='zy', at=(x, 0, 0))
-    m.box(W, .02, .26, g, at=(0, 1.05, -.58)); m.box(W, 1.0, .03, 0x24282b, at=(0, .52, -.70)); m.cell = .05
+    m.box(W - .006, .02, .254, g, at=(0, 1.05, -.58)); m.box(W - .006, 1.0, .026, 0x24282b, at=(0, .52, -.70)); m.cell = .05
     for s in (-1, 1):
-        x = s * .52; w = .79; m.grid((x - w / 2, .70, 0), (w, 0, 0), (0, .04, -.18), K['top'], 'plastic'); m.grid((x - w / 2, .74, -.18), (w, 0, 0), (0, .28, -.24), 0x2c3135); m.box(w, .07, .3, g, at=(x, .655, -.16), skip='Y')
+        x = s * .52; w = .79; m.grid((x - w / 2, .70, 0), (w, 0, 0), (0, .04, -.18), K['top'], 'plastic'); m.grid((x - w / 2, .74, -.18), (w, 0, 0), (0, .28, -.24), 0x2c3135); m.box(w, .08, .3, g, at=(x, .66, -.16), skip='Y')
         with m.push((x, .88, -.298), ('x', -np.pi / 2 + np.arctan2(.28, .24) - 0)): pass
         with m.push((x, .886, -.302), ('x', -(np.pi / 2 - np.arctan2(.28, .24)))): [None for q in (-1, 1) if m.push((q * .196, 0, .02)) and (monitor(m, f'helm.{"p" if s < 0 else "s"}{0 if q < 0 else 1}', .385, .30, .03, buttons=False, handles=False) or m.pop())]
         with m.push((x, .717, -.085), ('x', np.arctan2(.04, .18))):
@@ -218,10 +218,10 @@ def table(m):
     for s in (-1, 1): # doors, slots, cable gland, a step for the foot
         for k in range(3):
             with m.push((s * .36, .40, -.5 + k * .5), ('y', s * np.pi / 2)): m.box(.44, .5, .012, K['cheek'], r=.005); [m.box(.3, .008, .004, K['dark'], 'plastic', r=.001, at=(0, -.19 + j * .018, .007)) for j in range(6)]; m.box(.08, .018, .018, K['steel'], 'steel', r=.004, at=(0, .19, .012)); screws(m, [(x, y) for x in (-.2, .2) for y in (-.23, .23)], .0045, z=.006)
-        m.pipe([[s * .40, .15, -.7], [s * .40, .15, .7]], .015, K['steel'], 'steel', 8); [m.box(.05, .02, .02, K['steel'], 'steel', at=(s * .38, .15, z)) for z in (-.6, 0, .6)]
+        m.pipe([[s * .35, .15, -.7], [s * .40, .15, -.7], [s * .40, .15, .7], [s * .35, .15, .7]], .015, K['steel'], 'steel', 8, bend=.03); [m.box(.05, .02, .02, K['steel'], 'steel', at=(s * .38, .15, z)) for z in (-.6, 0, .6)]
     o = lambda w, l, r: np.array([[a, b] for a, b in rounded(w, l, r, 6)]); ring = lambda w, l, r, y: np.concatenate([np.stack([o(w, l, r)[:, 0], np.full(28, y), -o(w, l, r)[:, 1]], -1), [[o(w, l, r)[0, 0], y, -o(w, l, r)[0, 1]]]])
     # the housing flares out from the cabinet to the top
-    a, b = ring(.72, 1.56, .04, .69), ring(1.05, 2.10, .07, .80); n = len(a); P = np.stack([a, b], 1); t = unit(np.gradient(a, axis=0)); N = unit(np.cross(unit(b - a), t)); N *= np.sign((N * (a * [1, 0, 1])).sum(-1, keepdims=True)); i = np.arange(2 * n).reshape(n, 2); q = np.stack([i[:-1, 0], i[1:, 0], i[1:, 1], i[:-1, 1]], -1); m.add(P, np.repeat(N[:, None], 2, 1), P[..., [2, 1]], np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]), 0x23272a, 'paint')
+    a, b = ring(.72, 1.56, .04, .69), ring(1.05, 2.10, .07, .80); n = len(a); P = np.stack([a, b], 1); t = unit(np.gradient(a, axis=0)); N = unit(np.cross(unit(b - a), t)); N *= np.sign((N * (a * [1, 0, 1])).sum(-1, keepdims=True)); i = np.arange(2 * n).reshape(n, 2); q = np.stack([i[:-1, 0], i[1:, 0], i[1:, 1], i[:-1, 1]], -1); f = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); X = P.reshape(-1, 3); f = f if np.dot(np.cross(X[f[0, 1]] - X[f[0, 0]], X[f[0, 2]] - X[f[0, 0]]), N[0]) > 0 else f[:, ::-1]; ln = np.append(0, np.cumsum(np.linalg.norm(np.diff(b, axis=0), axis=1))); m.add(P, np.repeat(N[:, None], 2, 1), np.stack([np.repeat(ln[:, None], 2, 1), P[..., 1] * 2.5], -1), f, 0x23272a, 'paint')
     m.cell = .06
     prof = [[.0, .80], [.0, .915], [-.012, .93], [-.062, .93], [-.066, .926], [-.066, .912]]
     path = ring(1.05, 2.10, .07, 0); m.sweep([[-x, y] for x, y in prof[::-1]], path, K['cheek'], closed=False)
@@ -258,7 +258,7 @@ def overhead(m, frames, lights):
     y = lambda h: D + h; za, zb = Z0 + .02, Z1 - .02; mid = lambda k: (frames[k] + frames[k + 1]) / 2
     # Air: one large square duct to port with outlets, a round one to starboard
     duct = 0xc2c9bf; m.box(.44, .24, zb - za, duct, r=.012, at=(-.62, y(2.36), (za + zb) / 2)); 
-    for z in np.arange(za + .6, zb, 1.22): m.box(.49, .29, .012, duct, r=.002, at=(-.62, y(2.36), z - .008)); m.box(.49, .29, .012, duct, r=.002, at=(-.62, y(2.36), z + .008)); m.pipe([[-.87, y(2.62), z + .3], [-.87, y(2.225), z + .3], [-.37, y(2.225), z + .3], [-.37, y(2.62), z + .3]], .007, K['steel'], 'steel', 5, bend=.02)
+    for z in np.arange(za + .6, zb, 1.22): m.box(.49, .29, .012, duct, r=.002, at=(-.62, y(2.36), z - .008)); m.box(.49, .29, .012, duct, r=.002, at=(-.62, y(2.36), z + .008)); m.pipe([[-.87, y(2.5), z + .3], [-.87, y(2.225), z + .3], [-.37, y(2.225), z + .3], [-.37, y(2.5), z + .3]], .007, K['steel'], 'steel', 5, bend=.02); [m.hold((x, y(2.502), z + .3), (0, 1, 0), .9, .007) for x in (-.87, -.37)]
     for z in np.arange(za + 1.2, zb - .5, 2.44):
         with m.push((-.62, y(2.24), z), ('x', np.pi)): m.box(.30, .035, .30, K['white'], r=.004, at=(0, .015, 0)); [m.box(.26, .006, .022, K['trim'], 'steel', r=.002, at=(0, .036, -.11 + k * .037)) for k in range(7)]; m.box(.26, .003, .26, K['dark'], at=(0, .0325, 0))
     m.pipe([[1.02, y(2.40), za], [1.02, y(2.40), zb]], .10, 0xb9c2b8, 'lagging', 18); [m.pipe([[1.02, y(2.40), z - .02], [1.02, y(2.40), z + .02]], .106, K['steel'], 'steel', 18) for z in np.arange(za + .5, zb, 1.1)]
@@ -275,7 +275,7 @@ def overhead(m, frames, lights):
             with m.push((x, y(h), z)): valve(m, r, tone, K['red'] if name != 'LP AIR' else K['blue'])
         for z in np.arange(za + 1.7 + (abs(x) * 5.3) % 1.2, zb, 3.4):
             with m.push((x, y(h) - r - .0012, z), ('x', np.pi / 2), ('z', np.pi / 2)): m.word(name + '  >', min(.026, r * .9), ink=0x15181a)
-    for z in frames: # hangers across, on every frame
+    for z in [q for q in frames if q + .15 < Z1]: # hangers across, on every frame
         for a, b, h in ((-1.34, -.30, 2.20), (-.26, 1.42, 2.255)): m.box(b - a, .022, .035, K['trim'], 'steel', r=.003, at=((a + b) / 2, y(h), z + .11)); [m.box(.02, max(.02, roof(x) - .02 - y(h)), .02, K['trim'], 'steel', r=.002, at=(x, (roof(x) - .02 + y(h)) / 2, z + .11)) for x in (a + .02, b - .02)]
     # Cable trays over the ways, full of cables that sag a little between the rungs
     rnd = np.random.default_rng(8)
@@ -285,11 +285,11 @@ def overhead(m, frames, lights):
             for z in np.arange(za + .2, zb, .3): m.box(w, .008, .025, K['trim'], 'steel', r=.002, at=(s * x0, y(h) - .024, z))
             for layer in range(2):
                 for k in range(n - layer * 3):
-                    r = rnd.uniform(.008, .0145); x = s * x0 + (k - (n - layer * 3 - 1) / 2) * w / n * .95; zz = np.arange(za, zb + .01, .6); px = x + np.cumsum(rnd.normal(0, .003, len(zz))) * .6; px = np.clip(px, x - .012, x + .012); py = y(h) - .012 + r + layer * .022 - .004 * (np.arange(len(zz)) % 2); m.pipe(np.stack([px, py, zz], -1), r, [0x3a3e41, 0x2c2f32, 0x4a5053, 0x5d6568, 0x7b8385, 0x6b2f27, 0x35506a][int(rnd.integers(7))], 'rubber', 6, step=1)
+                    r = rnd.uniform(.008, .0145); x = s * x0 + (k - (n - layer * 3 - 1) / 2) * w / n * .95; zz = np.append(np.arange(za, zb - .05, .6), zb); px = x + np.cumsum(rnd.normal(0, .003, len(zz))) * .6; px = np.clip(px, x - .012, x + .012); py = y(h) - .012 + r + layer * .022 - .004 * (np.arange(len(zz)) % 2); m.pipe(np.stack([px, py, zz], -1), r, [0x3a3e41, 0x2c2f32, 0x4a5053, 0x5d6568, 0x7b8385, 0x6b2f27, 0x35506a][int(rnd.integers(7))], 'rubber', 6, step=1)
             for z in np.arange(za + .8, zb, 1.5): m.box(w * .95, .03, .012, K['dark'], 'plastic', r=.003, at=(s * x0, y(h) + .015, z))
     # Drops from the trays to the desks
     for s in (-1, 1):
-        for k in range(14): z = za + 1.0 + k * .68; m.pipe([[s * 1.98, y(2.12), z], [s * 2.16, y(2.17), z + .05], [s * 2.36, y(2.10), z + .06], [s * 2.52, y(1.99), z + .08]], .010, K['cable'], 'rubber', 6, bend=.08)
+        for k in range(14): z = za + 1.0 + k * .68; m.pipe([[s * 1.98, y(2.12), z], [s * 2.16, y(2.17), z + .05], [s * 2.36, y(2.10), z + .06], [s * 2.52, y(1.99), z + .08]], .010, K['cable'], 'rubber', 6, bend=.08); m.hold((s * 2.52, y(1.978), z + .08), (0, -1, 0), .9, .010, K['cable'], 'rubber')
     for x, z, red in lights:
         with m.push((x, y(2.075), z), ('z', np.sign(x) * .16 if x else 0)): light(m, 1.12, .28)
     # The hatch to the sail, dogged shut, and its ladder folded up beside it
@@ -300,7 +300,7 @@ def overhead(m, frames, lights):
             with m.push((s * 1.36, y(2.14), z + s * .35), ('x', np.pi / 2)): m.box(.17, .17, .07, K['graphite'], r=.01); m.box(.13, .13, .004, K['dark'], 'grille', at=(0, 0, .036)) if (k + (s > 0)) % 2 else [m.rod(.018, .035, K['brass'], n=10, at=(-.05 + j * .05, 0, .0)) for j in range(0)]
     for z in (-21.35, -18.0, -14.4):
         for s in (-1, 1):
-            with m.push((s * .36, y(2.17), z)): m.box(.07, .06, .30, K['red'], r=.008); [m.turned([[.014, -.05], [.017, -.03], [.012, -.028], [.012, .0]], K['brass'], 'steel', 10, at=(0, -.03, -.11 + j * .073)) for j in range(4)]; m.word('EMERGENCY AIR', .02, at=(0, 0, .151), ink=0xffffff)
+            air(m, s * .36, y(2.17), z)
     for z in np.arange(-22.8, -13.3, 2.3): m.turned([[0, -.09], [.02, -.088], [.02, -.084], [.006, -.08], [.006, -.05], [.012, -.045], [.012, 0]], K['brass'], 'steel', 10, at=(.46, y(2.46), z))
 
 def walls(m, boat, frames):
@@ -308,16 +308,16 @@ def walls(m, boat, frames):
     # On the bulkhead: boxes, a clock, gauges, phone, extinguisher, breathing masks
     for x, h, w, hh, d, c, n in ((-1.5, 1.72, .42, .5, .16, K['pale'], 'DISTRIBUTION 1'), (1.5, 1.72, .42, .5, .16, K['pale'], 'DISTRIBUTION 2'), (-1.5, 1.12, .42, .52, .2, K['cream'], 'BATTLE LANTERNS'), (1.5, 1.12, .42, .52, .2, K['cream'], 'BREATHING MASKS'), (-3.3, 1.45, .5, .6, .2, K['pale'], 'GYRO 1'), (3.3, 1.45, .5, .6, .2, K['pale'], 'DAMAGE LOCKER')):
         with m.push((x, D + h, z + .112)): cabinet(m, w, hh, d, c, n)
-    with m.push((-.36, D + 2.36, z + .11)): m.turned([[0, 0]] and [[.1, 0], [.1, .04], [.09, .045], [.088, .03], [0, .03]], K['dark'], 'plastic', 24, at=(0, 0, 0)) if False else m.merge(_one(gauge, .1, turn=.45, name='24 H'))
+    with m.push((-.36, D + 2.36, z + .128)): m.turned([[0, 0]] and [[.1, 0], [.1, .04], [.09, .045], [.088, .03], [0, .03]], K['dark'], 'plastic', 24, at=(0, 0, 0)) if False else m.merge(_one(gauge, .1, turn=.45, name='24 H'))
     with m.push((.72, D + 1.42, z + .003)): phone(m)
     with m.push((.74, D + .1, z + .1)): extinguisher(m)
     for x in (-1.9, 1.9): 
         with m.push((x, D + 2.08, z + .16)): lantern(m)
     # The light wall behind the room: cream panels with strips over the joints, the opening with a black rubber frame
-    z = Z1; w0 = boat['doors']['control-lobby']['wide'] / 2; m.cell = .1; hole = lambda p: np.hypot(p[0], p[1]) > SKIN - .05 or (abs(p[0]) < w0 and p[1] < D + 2.05); m.grid((5, D, z), (-10, 0, 0), (0, 3.0, 0), K['cream'], hole=hole, nu=100, nv=30); m.cell = .14
+    z = Z1; w0 = boat['doors']['control-lobby']['wide'] / 2; m.cell = .1; hole = lambda p: np.hypot(p[0], p[1]) > SKIN + .1 or (abs(p[0]) < w0 and p[1] < D + 2.05); m.grid((5, D, z), (-10, 0, 0), (0, 3.0, 0), K['cream'], hole=hole, nu=100, nv=30); round_off(m, SKIN - .096); m.cell = .14
     for x in (-3.1, -2.1, -1.1, 1.1, 2.1, 3.1): h = min(roof(x, 5.6) - D, 2.6); m.box(.045, h, .008, K['trim'], 'steel', r=.002, at=(x, D + h / 2, z - .004), skip='Z')
     for s in (-1, 1): m.box(.06, 2.05, .13, K['graphite'], r=.01, at=(s * (w0 + .01), D + 1.025, z + .02))
-    m.box(2 * w0 + .08, .07, .13, K['graphite'], r=.01, at=(0, D + 2.07, z + .02)); m.box(9, .12, .012, K['graphite'], at=(0, D + .06, z - .006)) if False else [m.box(3.4, .12, .012, K['graphite'], at=(s * 2.3, D + .06, z - .006)) for s in (-1, 1)]
+    m.box(2 * w0 - .03, .008, .24, K['steel'], 'tread', r=.002, at=(0, D + .003, z + .07)); m.box(2 * w0 + .08, .07, .13, K['graphite'], r=.01, at=(0, D + 2.07, z + .02)); m.box(9, .12, .012, K['graphite'], at=(0, D + .06, z - .006)) if False else [m.box(3.4, .12, .012, K['graphite'], at=(s * 2.3, D + .06, z - .006)) for s in (-1, 1)]
     with m.push((0, 0, z), ('y', np.pi)): # seen from inside the room x runs the other way
         with m.push((.0, D + 2.2, .004)): m.word('CONTROL ROOM', .05, ink=0x20262a)
         with m.push((-1.05, D + 1.52, .05)): monitor(m, 'wall.0', .86, .54, .05, handles=False)
@@ -330,7 +330,7 @@ def walls(m, boat, frames):
             with m.push((-1.25 + k * .062, D + 1.135, .13)): binder(m, col)
         with m.push((1.9, D + 2.08, .06)): lantern(m)
         with m.push((-1.9, D + 2.08, .06)): lantern(m)
-        m.box(.3, .4, .003, K['paper'], 'plastic', r=.0005, at=(.68, D + 1.62, .002)); m.word('STATION BILL', .026, at=(.68, D + 1.77, .0037), ink=0x9a221a); [m.box(.24, .003, .0005, 0x5a5f62, 'plastic', r=0, at=(.68, D + 1.72 - k * .022, .0037)) for k in range(12)]
+        m.box(.3, .4, .003, K['paper'], 'plastic', r=.0005, at=(.68, D + 1.62, .002)); m.word('STATION BILL', .026, at=(.68, D + 1.77, .0045), ink=0x9a221a); [m.box(.24, .003, .0005, 0x5a5f62, 'plastic', r=0, at=(.68, D + 1.72 - k * .022, .0043)) for k in range(12)]
     # Behind the desks: electronics against the lagging, their fronts in shadow, with a few lamps
     for s in (-1, 1):
         for p in boat['parts']:
