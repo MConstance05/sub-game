@@ -17,7 +17,7 @@ One owner for each file. Others send a small pull request or ask. Everybody work
 | **Crew** | Bodies, movement, behaviour | `crew.js`, `life.js`, the crew models in `src/view/crew*.js`, a new `src/dev/aboard/crew/` if it splits them |
 | **Damage** | Damage, water, repairs, wrecks, blueprint | New `src/dev/damage/` (rules, water, looks, blueprint), `src/sim/hullmarks.js`, `losses.js` |
 | **On the hull** | Ways out, walking outside | New `src/dev/aboard/topside.js`, and what belongs to it |
-| **Command room** | Cameras, launch keys, stations, crews over the network | `stations.js`, `share.js`, `crewwork.js`, `crewline.js`, `keep.js`, `hosting.js`, `displays.js`, `tacmap.js`, `game.js` in `aboard/` |
+| **Command room** | Cameras, launch keys, stations, crews over the network | `stations.js`, `share.js`, `crewwork.js`, `crewline.js`, `keep.js`, `hosting.js`, `displays.js`, `tacmap.js`, `game.js` in `aboard/`; new `cameras.js`, `launchkeys.js`, `keybox.js`; `tools/boat/model/control.py` and `control.bin` until its pull request is in |
 
 - **`src/sim/game.js`, `src/main.js`, `src/view/stage.js`, `src/net/`** belong to the public game. Only small hooks that do nothing without the new boat, each in its own line, and main's tests have to stay green.
 - **Rooms (`src/assets/aboard/*.bin`)** are committed only by the owner of the zone. Changes of the shared model files (`structure.py`, `kit.py`, `lived.py`, `build_room.py`) are made by the submarine thread, which then rebuilds every room once. So commit the Python source always, and the `.bin` when your zone is finished, not for every try.
