@@ -6,7 +6,7 @@ import { loadShapes } from '../../view/crewshape.js';
 import { createBody, mannerOf } from '../../view/crewmotion.js';
 import { personOf } from '../../view/crewpeople.js';
 import { personAt } from '../../view/crewcast.js';
-import { ACTS, LIFE, DUTY, ERRANDS, createProps } from './life.js';
+import { ACTS, LIFE, DUTY, ERRANDS, POSTS, WAITS, createProps } from './life.js';
 import { ZONES } from './zones.js';
 import { createFigure, holdOf } from './crew/figure.js';
 import { createMinds, seatOf } from './crew/mind.js';
@@ -75,6 +75,7 @@ export function createWatch({ deck = 2.9, posts, match = 5, people = [...WATCH, 
   // The lamps are overhead: a soft dark spot round the feet of whoever stands or walks
   const spots = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, vertexShader: 'varying vec2 vU; void main() { vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 vU; void main() { float d = length(vU); gl_FragColor = vec4(0.0, 0.0, 0.0, 0.62 * exp(-d * d * 4.5) * smoothstep(1.0, 0.7, d)); }' }), people.length); spots.frustumCulled = false; g.add(spots); const props = createProps(people.length); g.add(props.group);
   const full = { ...boat, parts: [...(boat.parts ?? []), ...Object.values(solids ?? {}).flat().map((box, i) => ({ id: `solid.${i}`, box }))] }, ways = createWays(full), crews = createTeams(ways), holds = createHolds(full, [...points, ...boat.ladders.flatMap(ofLadder)]), minds = createMinds({ boat, ways, list, hold: (pt, s, p) => holdOf(pt, s, p.size, new THREE.Vector3(p.x, p.y + 1.43 * p.size, p.z)) });
+  const idles = (p) => p.leaves && !p.berth && !p.duty2 && !p.errand && !p.flees && p.aim === p.aimHome; // off duty, and nobody called them
   let mode = 0; // 0 an ordinary day, 1 weapons in the water, 2 the boat is hurt
   const dice = (s) => { let v = s * 7919 + 13; return () => { v = (v * 16807) % 2147483647; return v / 2147483647; }; };
   const chairs = people.filter((w) => w.seat).map((w) => [w.stand[0], w.y, w.stand[1]]);
@@ -91,14 +92,15 @@ export function createWatch({ deck = 2.9, posts, match = 5, people = [...WATCH, 
     if (p.aim && !p.other) p.f.home = { x: p.aim.x, y: p.aim.y, z: p.aim.z, h: p.aim.h }; // what the hands do is measured from where one works now
     if (p.other) { p.left = 1e9; return; } const time = (o) => { p.left = o.for[0] + (o.for[1] - o.for[0]) * p.r(); };
     if (p.round) { take(p, { act: p.round[p.i ?? 0][3] }); p.left = p.round[p.i ?? 0][4] * (0.8 + 0.4 * p.r()); p.onward = true; return; }
+    if (mode > 0 && idles(p)) { const l = !p.f.seat ? WAITS.feet : ['eat', 'talk', 'work'].includes(p.does) ? WAITS.table : WAITS.chair, o = l[p.n++ % l.length](p); take(p, o); time(o); return; }
     const does = p.aim?.does2 ?? p.does; if (p.aim?.acts || (does && ACTS[does])) { const l = p.aim?.acts ?? ACTS[does], o = l[p.n++ % l.length](p); take(p, o); time(o); return; }
     if (p.helm) { const o = HELM[p.helm](); take(p, o); p.left = 9 + 9 * p.r(); return; }
     if (p.plan) { const l = PLAN[p.plan], [act, for_] = l[p.n++ % l.length]; take(p, act === 'touch' ? TOUCH : act === 'lean' ? LEAN : { act }); p.left = for_ ? for_ * (0.8 + 0.5 * p.r()) : p.body.length; return; }
     const fights = mode > 0, ways2 = !fights ? p.ways : p.ways === EARS ? HEARS : FIGHT; let w; do w = ways2[Math.floor(p.r() * ways2.length)]; while (w === p.was && ways2.length > 1); p.was = w; const o = DO[w]({ k: LEFT.has(p.id) ? -0.08 : 0 }); take(p, o); time(o); if (fights) p.left *= 0.6;
   }
   // ---- an emergency: the places of the damage parties are filled by those off duty who are nearest, and everybody else off duty gets up too, but for those who sit at a table: they stay out of the way and hold on
-  const duties = people.filter((w) => w.duty).map((w, i) => ({ arms: ARMED.test(w.zone) ? ARMS[i % ARMS.length] : null, key: w.id, x: w.stand[0], y: w.y, z: w.stand[1], h: w.stand[2], does2: w.does }));
-  const call = () => { const free = list.filter((p) => p.leaves && !p.gone), far = (p, d) => Math.hypot(p.x - d.x, p.z - d.z) + Math.abs(p.y - d.y) * 2.5 + (p.does === 'eat' ? 7 : 0) + (p.berth ? 2 : 0); for (const p of free) p.duty2 = null; const pairs = duties.flatMap((d) => free.map((p) => [far(p, d), p, d])).sort((a, b) => a[0] - b[0]), has = new Set(); for (const [, p, d] of pairs) if (!p.duty2 && !has.has(d)) { p.duty2 = d; has.add(d); } };
+  const duties = [...people.filter((w) => w.duty), ...POSTS].map((w, i) => ({ arms: ARMED.test(w.zone) ? ARMS[i % ARMS.length] : null, key: w.id, x: w.stand[0], y: w.y, z: w.stand[1], h: w.stand[2], does2: w.does }));
+  const call = () => { const free = list.filter((p) => p.leaves && !p.gone), far = (p, d) => Math.hypot(p.x - d.x, p.z - d.z) + Math.abs(p.y - d.y) * 2.5 + (p.zone === 'mess' && p.home && p.aimHome.seat ? 9 : 0) + (p.berth ? 2 : 0); for (const p of free) p.duty2 = null; const pairs = duties.flatMap((d) => free.map((p) => [far(p, d), p, d])).sort((a, b) => a[0] - b[0]), has = new Set(); for (const [, p, d] of pairs) if (!p.duty2 && !has.has(d)) { p.duty2 = d; has.add(d); } };
   const aimOf = (p, hurt) => { if (p.flees) return p.flees; if (p.errand) return p.errand; if (hurt && p.duty2) return mode === 1 && p.duty2.arms ? { ...p.duty2, key: `${p.duty2.key}.arms`, does2: p.duty2.arms, fast: true } : { ...p.duty2, fast: true }; if (p.round) { const q = p.round[p.i ??= 0]; return { key: `round.${p.i}`, x: q[0], y: p.home[1], z: q[1], h: q[2], fast: hurt }; } return { ...p.aimHome, fast: false }; };
   const H = rig.B.head, C = V().fromArray(rig.rest, H * 3), eyes = V().fromArray(rig.rest, rig.B.eye_l * 3).add(V().fromArray(rig.rest, rig.B.eye_r * 3)).multiplyScalar(0.5), hang = new THREE.Vector3(0, eyes.y - 0.022, eyes.z + 0.088).sub(C), m = new THREE.Matrix4(), one = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), keys = new Map();
   ways.survey(); // the whole floor once, while the loading screen is still up and not when the first one sets off
@@ -114,7 +116,7 @@ export function createWatch({ deck = 2.9, posts, match = 5, people = [...WATCH, 
       if (this.boat) { this.level = crews.water(this.boat); { const l = crews.stuck(this.boat); this.shut = l?.length ? () => l : null; } orders(this.boat, dt); } day(dt);
       dt = Math.min(dt, 0.1); const before = mode; mode = this.alarm ? 2 : this.battle ? 1 : 0; const hurt = mode > 0, sees = (p) => !this.sees || this.sees.has(p.zone); if (mode !== before) { if (hurt && !before) call(); for (const p of list) if (!p.other && !p.duty) p.told = 0.15 + (p.berth ? 1.6 : 1.1) * p.r(); }
       Object.assign(minds, { sway: this.sway, player: this.player, doors: this.doors?.state ?? null, open: this.doors?.open ?? null, level: this.level ?? null, shut: this.shut ?? null, seen: sees, others: this.player ? [{ x: this.player[0], y: this.player[1], z: this.player[2], vx: this.playerV?.[0] ?? 0, vz: this.playerV?.[1] ?? 0, v: this.playerV ? Math.hypot(...this.playerV) : 0, me: true }] : [] }); minds.begin(dt);
-      for (const p of list) { if (p.gone || p.other || this.away.has(p.id)) continue; if (p.told !== undefined && (p.told -= dt) < 0) { p.told = undefined; const a = aimOf(p, hurt); if (a.key !== p.aim.key) { minds.send(p, a); p.left = 0; } } if (p.round && !p.there && p.stuck > 5 && p.phase === 'go' && !p.flees) { p.stuck = 0; if (hurt) { p.errand = { key: 'here', x: p.x, y: p.y, z: p.z, h: p.h, does2: 'watch' }; minds.send(p, p.errand); } else next(p, hurt); } // somebody stands in the way of the round: on to the next place, or in an emergency stay and keep watch
+      for (const p of list) { if (p.gone || p.other || this.away.has(p.id)) continue; if (p.told !== undefined && (p.told -= dt) < 0) { p.told = undefined; const a = aimOf(p, hurt); if (a.key !== p.aim.key) { minds.send(p, a); p.left = 0; } else if (p.leaves && !p.berth) p.left = 0; } if (p.round && !p.there && p.stuck > 5 && p.phase === 'go' && !p.flees) { p.stuck = 0; if (hurt) { p.errand = { key: 'here', x: p.x, y: p.y, z: p.z, h: p.h, does2: 'watch' }; minds.send(p, p.errand); } else next(p, hurt); } // somebody stands in the way of the round: on to the next place, or in an emergency stay and keep watch
         if (!hurt && p.errand?.key === 'here') p.errand = null;
         if (p.there && !sees(p)) { if (p.round && (p.left -= dt) < 0) next(p, hurt); continue; } this.live(p, dt, hurt); }
       const shown = list.filter((p) => !p.gone && !this.away.has(p.id) && (p.other || sees(p))); for (const p of shown) if (p.other && p.goal) follow(p, dt); this.draw(shown, dt, camera); },
