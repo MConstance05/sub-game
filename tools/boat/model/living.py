@@ -282,7 +282,7 @@ def cabin(m, d, i, z):
     with m.push((2.35, d.y, z + 1.44), ('y', .1)): shoes(m)
     leaf(m, .765, d.y, z + 1.53, .66, 0., '', T_); sign(m, d, .688, 1.62, z + .55, 'x', f'OFFICERS {i + 1}', h=.03)
     for x in (1.5, 3.9):
-        with m.push((x, d.y + 2.13, z + 1.16), ('y', np.pi / 2)): light(m, .7, .2, power=1.35); hangers(m, d, x, z + 1.16, 2.13, .7, .2, True)
+        with m.push((x, d.y + 2.13, z + 1.16), ('y', np.pi / 2)): light(m, .7, .2, power=1.35)
 def officers_wash(m, d):
     tiles(m, d, -5.4, -2.42, -11.03, -7.85, 0x6f7f80); walls(m, d, 'wash', P_, P_, sides=dict(a=(P_, W_)))
     with m.part('wc.officers.basins'), face(m, d, 'wc.officers.basins', 'X'): basins(m, m.w, m.h, m.l, 2)
@@ -415,7 +415,7 @@ def galley(m, d):
     with on(m, d.z0, 1, 1.72, 1.45, d.y, .112): sheet_(m, .30, .42, 0xbdb672, 'CLEAN AS YOU GO')
     with m.part('galley.cold'), face(m, d, 'galley.cold', 'z'): fridge(m, m.w, m.h, m.l)
     with m.part('scullery'), face(m, d, 'scullery', 'Z'):
-        w, h, l = m.w, m.h, m.l; topsinkat(m, -.45, w - .9, l, h, [(-w / 2 + .38, .03, .52, .44, .28), (-w / 2 + 1.0, .03, .52, .44, .28)]); m.push((-.45, 0, 0)); steelbody(m, w - .9, h - .30, l, 3); m.pop(); [tap(m, q, h, -l / 2 + .07, .28, .2) for q in (-w / 2 + .38, -w / 2 + 1.0)]
+        w, h, l = m.w, m.h, m.l; topsinkat(m, -.45, w - .9, l, h, [(-w / 2 + .38, .03, .52, .44, .28), (-w / 2 + 1.0, .03, .52, .44, .28)]); m.push((-.45, 0, 0)); steelbody(m, w - .9, h - .30, l, 3); m.box(w - .91, .262, .012, INOX, 'steel', r=.003, at=(0, h - .172, l / 2 - .020)); [m.box(.012, .262, l - .04, INOX, 'steel', r=.003, at=(q * ((w - .9) / 2 - .011), h - .172, -.01)) for q in (-1, 1)]; m.pop(); [tap(m, q, h, -l / 2 + .07, .28, .2) for q in (-w / 2 + .38, -w / 2 + 1.0)]
         with m.push((w / 2 - .45, 0, 0)): m.box(.66, 1.44, l + .01, INOX, 'steel', r=.01, at=(0, .74, -.025)); m.box(.86, .03, l - .06, INOX, 'steel', r=.004, at=(0, h - .02, 0)); m.box(.5, .10, .4, KICK, 'rubber', r=.004, at=(0, .05, 0)); m.pipe([[.1, 1.46, -.1], [.1, 1.70, -.1], [.1, 1.70, -l / 2 - .06]], .03, 0xa3a9ab, 'steel', 12, bend=.08); m.box(.60, .46, .02, INOX, 'steel', r=.006, at=(0, 1.12, l / 2 - .016)); m.pipe([[-.28, 1.0, l / 2 - .01], [-.28, 1.0, l / 2 + .05], [.28, 1.0, l / 2 + .05], [.28, 1.0, l / 2 - .01]], .011, K['steel'], 'polished', 8, bend=.03); m.box(.5, .10, .006, 0x2b3033, 'plastic', r=.002, at=(0, .80, l / 2 - .018)); m.dot(0x59e08a, .006, at=(.18, .80, l / 2 - .0145)); m.dot(0xffb340, .006, at=(.14, .80, l / 2 - .0145)); m.word('DISH WASHER', .02, at=(-.08, .80, l / 2 - .0145), ink=0xd8dcd8)
         with m.push((.05, h, .0)): m.box(.5, .10, .5, 0x3f5a6a, 'plastic', r=.008, at=(0, .05, 0)); [(m.push((-.18 + k * .045, .15, 0), ('z', np.pi / 2 - .12)), plate(m, .115, 0xb6b8b2), m.pop()) for k in range(8)]
         m.box(1.6, .02, .30, INOX, 'steel', r=.004, at=(-.4, h + .62, -l / 2 + .12)); [m.pipe([[q, h + .60, -l / 2 + .24], [q, h + .44, -l / 2 - .02]], .007, K['steel'], 'steel', 6) for q in (-1.12, -.4, .32)]; [(m.push((-1.05 + k * .33, h + .632, -l / 2 + .14)), pot(m, .12, .11 + .03 * (k % 3), k % 2 == 0), m.pop()) for k in range(5)]
@@ -454,11 +454,11 @@ def room_mess(boat):
     with m.push((-3.1, d.y + 1.55, -15.285), ('y', np.pi)): telly(m, 'mess2', 1.20, .68)
     with m.push((-1.55, d.y + 1.5, -15.285), ('y', np.pi)): notice(m, .9, .85, 'PLAN OF THE DAY', 6)
     with m.push((-4.45, d.y + 1.5, -15.285), ('y', np.pi)): frame(m, .56, .40, 'boat')
-    with m.push((-2.3, d.y + 1.99, -15.2455), ('y', np.pi)): clock(m)
+    with m.push((-2.3, d.y + 1.99, -15.2705), ('y', np.pi)): clock(m)
     overhead(m, d, [('manifold', x, z) for x in (-1.9, -4.0) for z in (-21.1, -18.1)] + [('manifold', -.75, -16.6), ('manifold', 3.3, -20.9), ('speaker', -2.45, -19.6), ('speaker', 2.9, -18.85), ('detector', -1.6, -22.9), ('detector', -2.5, -16.9), ('detector', 2.9, -17.9), ('junction', -2.0, -18.95, ((-.85, 0), (.9, 0), (0, .6))), ('junction', -4.0, -20.35, ((.7, 0), (0, -.6))), ('junction', 2.9, -21.4, ((.7, 0), (-.6, 0))), ('junction', -.78, -22.3, ((-.8, 0), (0, .7)))] + [('sprinkler', x, z) for x in (-1.3, -3.8) for z in (-22.3, -19.7, -16.3)])
     for z in (-22.68, -19.68, -16.68): harness(m, d, -4.4, -.85, z, 5); harness(m, d, 1.7, 4.3, z + .003, 3) if z < -18 else None
-    with m.push((1.3545, d.y + 1.42, -19.02), ('y', -np.pi / 2)): papers(m, 1, ('GALLEY HOURS',))
-    with on(m, d.z0, 1, -.86, 1.12, d.y, .11): socket(m, 1.2, 1)
+    with m.push((1.3545, d.y + 1.40, -18.47), ('y', -np.pi / 2)): papers(m, 1, ('GALLEY HOURS',))
+    with on(m, d.z0, 1, -1.01, 1.12, d.y, .11): socket(m, 1.2, 1)
     y = d.top - .28; pipes(m, d, [(-.52, y + .05, .034, 'CHILL WATER', (-17.2,)), (-.42, y + .05, .020, 'HP AIR', ()), (.52, y + .05, .034, 'FIRE MAIN', (-16.3,)), (.42, y + .05, .02, 'FRESH WATER', ())]); tray(m, d, .0, d.top - .17, .36, 8); duct(m, d, -3.15, d.top - .16, .36, .22, outlets=(-21.8, -19.6, -17.4)); duct(m, d, 1.95, d.top - .15, .30, .20, outlets=(-21.3, -18.0))
     lamps(m, d, [(0, -22.7), (0, -20.3), (0, -17.9), (0, -15.9)], 1.0, .26, .7, 2.16); lamps(m, d, [(x, z) for x in (-2.05, -4.2) for z in (-21.55, -19.8, -18.05, -16.3)], .95, .26, .62, 2.16)
     lanterns(m, d, [(-1.32, 1.85, d.z0 + .16, 0), (.9, 1.85, -15.33, np.pi)])

@@ -33,6 +33,7 @@ def red_locker(m, w, h, d, name, glass=True, col=FIRE):
             else: m.push((0, h * .28, .018)); sign(m, int(m.rnd.integers(9)), .17); m.pop()
 def reel(m, r=.24):
     """A fire hose on its reel, front at +z"""
+    m.hold((0, 0, .019), (0, 0, -1), .6, col=K['trim'], wide=(.1, .1))
     with m.push((0, 0, .02), ('x', np.pi / 2)): m.turned([[0, 0], [r, 0], [r, .012], [.05, .012], [.05, .15], [r, .15], [r, .162], [0, .162]], FIRE, 'paint', 30)
     a = np.linspace(0, 2 * np.pi * 7, 150); q = r * .55 + .02 * a / 6.28; m.pipe(np.stack([np.cos(a) * np.minimum(q, r * .9), np.sin(a) * np.minimum(q, r * .9), .10 + .035 * np.sin(a / 2)], -1), .019, 0x9d5b3b, 'cloth', 7, step=1); m.pipe([[r * .85, 0, .10], [r * 1.05, -.2, .1], [r * .9, -.5, .09], [r * .6, -.42, .1]], .019, 0x9d5b3b, 'cloth', 7, bend=.1); m.turned([[.03, 0], [.022, .03], [.016, .16], [.022, .17], [0, .17]], K['brass'], 'steel', 12, at=(r * .6, -.42, .1)); wheel_ = m.push((0, 0, .2), ('x', np.pi / 2)); wheel(m, .06); m.pop()
 
@@ -40,12 +41,12 @@ SIGNS = [('CAUTION', 'HIGH PRESSURE GAS', 0xd9b01c), ('DANGER', 'TUBE PRESSURISE
 def sign(m, k, w=.2):
     """A small plate with a warning on it, its back at zero"""
     a, b, c = SIGNS[k % len(SIGNS)]; m.box(w, w * .62, .003, 0xd6d3c6, 'plastic', r=.001, at=(0, 0, .002)); m.box(w - .012, w * .2, .001, c, 'plastic', r=0, at=(0, w * .18, .004)); m.word(a, w * .13, at=(0, w * .18, .0052), ink=0x17150f if c == 0xd9b01c else 0xf2efe6); m.word(b, w * .085, at=(0, -w * .06, .0042), ink=0x1c1c1c); m.word(f'TM 4410-{20 + k}', w * .05, at=(0, -w * .2, .0042), ink=0x555555); [m.rod(.004, .003, K['steel'], n=6, at=(x * (w / 2 - .01), y * (w * .31 - .01), .004)) for x in (-1, 1) for y in (-1, 1)] if False else None
-def notes(m, n=3, seed=0):
+def notes(m, n=3, seed=0, board=True):
     """Paper: a list on a clipboard, sheets held with tape"""
-    rnd = np.random.default_rng(seed)
+    rnd = np.random.default_rng(seed); board and m.box(n * .2 + .32, .36, .01, 0x5b4630, 'cloth', r=.002, at=((n - 1) * .1175, 0, -.005))
     for k in range(n):
         with m.push((k * .235 + rnd.uniform(-.01, .01), rnd.uniform(-.03, .03), .002), ('z', rnd.uniform(-.03, .03))):
-            m.box(.19, .26, .002, 0xcfccbf if k % 2 else 0xd8d6cc, 'cloth', r=0); m.word(['WATCH BILL', 'CHECK LIST', 'ROUTE OF LOADS', 'VALVE LINE-UP'][int(rnd.integers(4))], .016, at=(0, .105, .0018), ink=0x1c1c1c); [m.box(rnd.uniform(.09, .15), .003, .0006, 0x55585a, 'cloth', r=0, at=(-.01, .08 - q * .016, .0012)) for q in range(11)]; m.box(.05, .018, .0008, 0xa9a68c, 'plastic', r=0, at=(0, .128, .0016))
+            m.box(.19, .26, .002, 0xcfccbf if k % 2 else 0xd8d6cc, 'cloth', r=0); m.word(['WATCH BILL', 'CHECK LIST', 'ROUTE OF LOADS', 'VALVE LINE-UP'][int(rnd.integers(4))], .016, at=(0, .105, .0026), ink=0x1c1c1c); [m.box(rnd.uniform(.09, .15), .003, .0006, 0x55585a, 'cloth', r=0, at=(-.01, .08 - q * .016, .0019)) for q in range(11)]; m.box(.05, .018, .0008, 0xa9a68c, 'plastic', r=0, at=(0, .128, .0023))
 def dress(m, R, h, seed, seams=(), skip=(), dark=RIM, pipe=IVORY):
     """What a big tube carries all round: weld seams, conduits with junction boxes, warnings, stencils. skip: angles kept free, each (from, to)"""
     rnd = np.random.default_rng(seed)
@@ -93,12 +94,12 @@ def silo(m, d, i, x, z, r=1.15):
                     if d.no == 1 and side_ == 'mid': # the drive of the lid: cylinder, rod, lock
                         with m.push((.0, 2.32 if False else .62, r + .09)): m.rod(.05, .55, IVORY, 'paint', 16, at=(0, -.2, 0)); m.rod(.022, .5, 0x8f9496, 'steel', 12, at=(0, .35, 0)); m.box(.2, .07, .12, RIM, r=.008, at=(0, -.22, -.03)); m.box(.2, .07, .12, RIM, r=.008, at=(0, .38, -.03)); m.pipe([[.05, -.1, 0], [.14, -.1, 0], [.14, -.6, -.06]], .012, K['steel'], 'steel', 7, bend=.03)
 def label(m, R, w, h, col):
-    a = np.linspace(-w / 2 / R, w / 2 / R, 9); P = np.stack([np.stack([np.sin(a) * (R + .002), 0 * a + y, np.cos(a) * (R + .002)], -1) for y in (-h / 2, h / 2)]); N = np.stack([np.sin(a), 0 * a, np.cos(a)], -1); i = np.arange(8); f = np.concatenate([np.stack([i, i + 1, i + 10], -1), np.stack([i, i + 10, i + 9], -1)]); m.add(P, np.stack([N, N]), np.zeros((18, 2)), f, col, 'paint')
+    a = np.linspace(-w / 2 / R, w / 2 / R, 9); P = np.stack([np.stack([np.sin(a) * (R + .002), 0 * a + y, np.cos(a) * (R + .002)], -1) for y in (-h / 2, h / 2)]); N = np.stack([np.sin(a), 0 * a, np.cos(a)], -1); i = np.arange(8); f = np.concatenate([np.stack([i, i + 1, i + 10], -1), np.stack([i, i + 10, i + 9], -1)]); m.add(P, np.stack([N, N]), np.stack([np.stack([a * R, 0 * a + y], -1) for y in (0, h)]), f, col, 'paint')
 def hatch(m, R, w, h):
     """A curved cover on a tube of radius R, with its bolts and two grips; round 0, looking to +z"""
     for t, k, col in ((.03, 1.0, RIM), (.05, .8, RUST)):
-        a = np.linspace(-w * k / 2 / R, w * k / 2 / R, 9); H = h / 2 - (1 - k) * w / 2; o = np.concatenate([np.stack([a, np.full(9, -H)], -1), np.stack([a[::-1], np.full(9, H)], -1)]); P = np.stack([np.sin(o[:, 0]) * (R + t), o[:, 1], np.cos(o[:, 0]) * (R + t)], -1); N = np.stack([np.sin(o[:, 0]), 0 * o[:, 0], np.cos(o[:, 0])], -1); i = np.arange(8); m.add(P, N, o, np.concatenate([np.stack([i, i + 1, 16 - i], -1), np.stack([i, 16 - i, 17 - i], -1)]), col, 'paint')
-        Q = P - N * (t + .004); q = np.concatenate([P, P[:1]]); b = np.concatenate([Q, Q[:1]]); S = np.stack([b, q], 1); d_ = np.gradient(q, axis=0); n = unit(np.cross(d_, np.concatenate([N, N[:1]]))); g = np.arange(38).reshape(-1, 2); w_ = np.stack([g[:-1, 0], g[1:, 0], g[1:, 1], g[:-1, 1]], -1); m.add(S, np.repeat(n[:, None], 2, 1), np.zeros((38, 2)), np.concatenate([w_[:, [0, 1, 2]], w_[:, [0, 2, 3]]]), col, 'paint')
+        a = np.linspace(-w * k / 2 / R, w * k / 2 / R, 9); H = h / 2 - (1 - k) * w / 2; o = np.concatenate([np.stack([a, np.full(9, -H)], -1), np.stack([a[::-1], np.full(9, H)], -1)]); P = np.stack([np.sin(o[:, 0]) * (R + t), o[:, 1], np.cos(o[:, 0]) * (R + t)], -1); N = np.stack([np.sin(o[:, 0]), 0 * o[:, 0], np.cos(o[:, 0])], -1); i = np.arange(8); m.add(P, N, o * [R, 1], np.concatenate([np.stack([i, i + 1, 16 - i], -1), np.stack([i, 16 - i, 17 - i], -1)]), col, 'paint')
+        Q = P - N * (t + .004); q = np.concatenate([P, P[:1]]); b = np.concatenate([Q, Q[:1]]); S = np.stack([b, q], 1); d_ = np.gradient(q, axis=0); n = unit(np.cross(d_, np.concatenate([N, N[:1]]))); g = np.arange(38).reshape(-1, 2); w_ = np.stack([g[:-1, 0], g[1:, 0], g[1:, 1], g[:-1, 1]], -1); ln = np.append(0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))); m.add(S, np.repeat(n[:, None], 2, 1), np.stack([np.repeat(ln[:, None], 2, 1), np.repeat([[0, t]], 19, 0)], -1), np.concatenate([w_[:, [0, 1, 2]], w_[:, [0, 2, 3]]]), col, 'paint')
     bolts = [(x, y) for x in np.linspace(-.45, .45, 5) for y in (-.455, .455)] + [(x, y) for x in (-.45, .45) for y in np.linspace(-.3, .3, 4)]
     for x, y in bolts:
         a = x * w / R
@@ -108,6 +109,7 @@ def hatch(m, R, w, h):
     m.push((0, h * .3, R + .0535)); m.word('ACCESS  2 PERSON RULE', .022, ink=0xe8e4d8); m.pop()
 
 def between(m, d, z, s, k, h):
+    full = lambda x: h if d.top is not None else float(np.sqrt((SKIN - .12) ** 2 - x * x)) - d.y # under the hull itself everything goes on up to the lagging
     """What fills the gap between two tubes, 0.7 m wide: valves, starters, a cable shaft. It looks both ways"""
     x0, x1 = .84, 2.98; mid = (x0 + x1) / 2
     for face, x in ((-1, x0), (1, x1)): # towards the middle, towards the side
@@ -116,20 +118,20 @@ def between(m, d, z, s, k, h):
             m.box(w, .1, .3, K['graphite'], at=(0, .05, -.16))
             if kind == 0: m.box(w, 1.25, .34, CREAM, r=.01, at=(0, .72, -.18)); m.push((0, .72, -.01)); cabinet(m, w - .06, 1.15, .012, CREAM, 'GAS PRESSURE'); m.pop(); [m.push((-.14 + q * .14, 1.0, .03)) and (gauge(m, .05, turn=.5 + .1 * q, name=['N2', 'GEN', 'TUBE'][q]) or m.pop()) for q in range(3)]
             elif kind == 1:
-                for q in range(3): m.pipe([[-.2 + q * .2, .0, -.1], [-.2 + q * .2, h, -.1]], .04, IVORY, 'paint', 12); m.push((-.2 + q * .2, .7 + .28 * q, -.1), ('x', -np.pi / 2)); valve(m, .04, IVORY, [K['red'], K['green'], K['blue']][q]); m.pop(); m.pipe([[-.2 + q * .2, .35, -.1], [-.2 + q * .2, .5, -.1]], .0412, [K['red'], K['green'], K['blue']][q], 'paint', 12)
+                for q in range(3): m.pipe([[-.2 + q * .2, .0, -.1], [-.2 + q * .2, full(x), -.1]], .04, IVORY, 'paint', 12); m.push((-.2 + q * .2, .7 + .28 * q, -.1), ('x', -np.pi / 2)); valve(m, .04, IVORY, [K['red'], K['green'], K['blue']][q]); m.pop(); m.pipe([[-.2 + q * .2, .35, -.1], [-.2 + q * .2, .5, -.1]], .0412, [K['red'], K['green'], K['blue']][q], 'paint', 12)
                 m.box(w, .04, .05, K['trim'], 'steel', at=(0, 1.75, -.1))
             elif kind == 2:
                 m.box(w, 1.5, .3, 0x6c757a, r=.01, at=(0, .85, -.16))
                 for q in range(3): m.push((0, .38 + q * .46, -.005)); m.box(w - .06, .42, .014, 0x7d878c, r=.004); m.box(.05, .08, .03, [K['red'], K['dark'], K['dark']][q], 'plastic', r=.004, at=(w * .32, 0, .02)); m.word(['LID', 'DRAIN PUMP', 'HEATER'][q], .024, at=(-.06, .14, .0076), ink=0x15181a, back=0xb9bbb4); [m.dot(c, .006, at=(w * .32, .1 + j * .03, .0075)) for j, c in enumerate((0x59e08a, 0xffb340))]; m.pop()
             else:
                 red = m.push((0, 1.12, -.2)); red_locker(m, w - .08, .72, .2, ['FIRE HOSE', 'SCBA', 'EAB MASKS', 'FOAM'][(k + d.no) % 4]); m.pop(); m.push((-.14, .1, -.08)); extinguisher(m); m.pop(); m.push((.14, .1, -.08)); extinguisher(m); m.pop()
-    m.box(x1 - x0 - .5, h, .3, 0x8d8875, at=(s * mid, d.y + h * .5, z)) # a cable shaft up through the decks; no view through
+    m.box(x1 - x0 - .5, h, .3, 0x8d8875, at=(s * mid, d.y + h * .5, z)); d.top is None and m.box(1.1, .3, .28, 0x8d8875, at=(s * (x0 + .8), d.y + h + .1, z)) # a cable shaft up through the decks; no view through
     for face, x in ((-1, x0 + .25), (1, x1 - .25)):
         with m.push((s * x, d.y, z), ('y', s * face * np.pi / 2)):
             rnd = np.random.default_rng(k * 5 + int(s) + d.no)
-            for q in range(7): m.pipe([[-.24 + q * .035, 0, .025], [-.24 + q * .035, h, .025]], rnd.uniform(.009, .015), K['cable'] if q % 3 else 0x5b2a20, 'rubber', 6)
+            for q in range(7): m.pipe([[-.24 + q * .035, 0, .025], [-.24 + q * .035, full(x), .025]], rnd.uniform(.009, .015), K['cable'] if q % 3 else 0x5b2a20, 'rubber', 6)
             for y in np.arange(.3, h, .5): m.box(.28, .025, .012, K['trim'], 'steel', r=.002, at=(-.135, y, .046))
-            m.pipe([[.07, 0, .05], [.07, h, .05]], .045, IVORY, 'paint', 12); m.pipe([[.2, 0, .04], [.2, h, .04]], .028, 0x8f9790, 'paint', 10); [m.box(.34, .03, .02, K['trim'], 'steel', r=.002, at=(.13, y, .006)) for y in np.arange(.4, h, .9)]
+            m.pipe([[.07, 0, .05], [.07, full(x), .05]], .045, IVORY, 'paint', 12); m.pipe([[.2, 0, .04], [.2, full(x), .04]], .028, 0x8f9790, 'paint', 10); [m.box(.34, .03, .02, K['trim'], 'steel', r=.002, at=(.13, y, .006)) for y in np.arange(.4, h, .9)]
 
 def shelves(m, l, h, dp, kind, seed=2):
     """Stowage against the side: uprights, shelves, what is on them, straps or a net in front. Front at +z, zero in the middle of the floor edge in front"""
@@ -144,25 +146,26 @@ def shelves(m, l, h, dp, kind, seed=2):
                 if what == 'tins':
                     for a in range(3):
                         for b in range(2):
-                            if H > .26 or b == 0: m.turned([[.048, 0], [.05, .004], [.05, .112], [.048, .116], [0, .114]], K['steel'] if a else 0xb8b2a4, 'steel', 12, at=(x + .055, y + .01 + b * .118, -.07 - a * .105)); m.turned([[.0506, .015], [.0506, .1]], [0x9c2b20, 0x2e5c34, 0xb98a2c, 0x35506a][int(rnd.integers(4))], 'plastic', 12, at=(x + .055, y + .01 + b * .118, -.07 - a * .105))
+                            if H > .26 or b == 0: m.turned([[.048, 0], [.05, .004], [.05, .112], [.048, .116], [0, .114]], K['steel'] if a else 0xb8b2a4, 'steel', 12, at=(x + .055, y + .01 + b * .118, -.07 - a * .105)); m.turned([[.0515, .015], [.0515, .1]], [0x9c2b20, 0x2e5c34, 0xb98a2c, 0x35506a][int(rnd.integers(4))], 'plastic', 12, at=(x + .055, y + .01 + b * .118, -.07 - a * .105))
                     x += .115
                 elif what == 'sack': bw = min(room, .34); m.soft(bw, min(H, .17), dp * .8, 0xb9ab8c, 'cloth', 3.5, 6, at=(x + bw / 2, y + .01 + min(H, .17) / 2, -dp / 2)); x += bw + .02
                 elif what == 'case': bw = min(room, rnd.uniform(.4, .58)); bh = H * rnd.uniform(.7, .95); c = [0x3b4a3f, 0x45505a, 0x2c2f31][int(rnd.integers(3))]; m.box(bw, bh, dp * .86, c, 'plastic', r=.02, at=(x + bw / 2, y + .012 + bh / 2, -dp / 2)); [m.box(.05, .04, .02, K['steel'], 'steel', r=.003, at=(x + bw * q, y + bh * .72, -dp * .06)) for q in (.25, .75)]; m.pipe([[x + bw * .4, y + bh * .4, -dp * .06], [x + bw * .4, y + bh * .4, -.0], [x + bw * .6, y + bh * .4, -.0], [x + bw * .6, y + bh * .4, -dp * .06]], .008, K['dark'], 'plastic', 6, bend=.01); m.push((x + bw / 2, y + bh * .18, -dp * .06 + .002)); m.word(['SPARE PUMP', 'VALVE SET', 'TEST SET 4', 'FILTERS', 'SEALS', 'CABLES'][int(rnd.integers(6))], .022, ink=0xd8d8d0); m.pop(); x += bw + .03
-                else: bw = min(room, rnd.uniform(.24, .4)); bh = H * rnd.uniform(.65, .97); m.box(bw, bh, dp * .8, [0x9a7b52, 0xa38560, 0x8c6f4a][int(rnd.integers(3))], 'cloth', r=.004, at=(x + bw / 2, y + .01 + bh / 2, -dp / 2 - .02)); m.box(.05, bh, .001, 0xc2ad84, 'plastic', r=0, at=(x + bw / 2, y + .01 + bh / 2, -dp * .1 - .019)); m.push((x + bw * .3, y + bh * .3, -dp * .1 - .0185)); m.word(['FLOUR', 'RICE', 'COFFEE', 'BEANS', 'PASTA', 'MILK PWD'][int(rnd.integers(6))], .026, ink=0x2b2620); m.pop(); x += bw + .015
-        if kind == 'food' or j: m.pipe([[-l / 2, y + H * .5, .02], [l / 2, y + H * .5, .02]], .006, K['steel'], 'steel', 6) # the bar that keeps it in when the boat leans
+                else: bw = min(room, rnd.uniform(.24, .4)); bh = H * rnd.uniform(.65, .97); m.box(bw, bh, dp * .8, [0x9a7b52, 0xa38560, 0x8c6f4a][int(rnd.integers(3))], 'cloth', r=.004, at=(x + bw / 2, y + .01 + bh / 2, -dp / 2 - .02)); m.box(.05, bh, .0016, 0xc2ad84, 'plastic', r=0, at=(x + bw / 2, y + .01 + bh / 2, -dp * .1 - .0186)); m.push((x + bw * .3, y + bh * .3, -dp * .1 - .017)); m.word(['FLOUR', 'RICE', 'COFFEE', 'BEANS', 'PASTA', 'MILK PWD'][int(rnd.integers(6))], .026, ink=0x2b2620); m.pop(); x += bw + .015
+        if kind == 'food' or j: m.pipe([[-l / 2 + .02, y + H * .5, -.01], [-l / 2 + .02, y + H * .5, .02], [l / 2 - .02, y + H * .5, .02], [l / 2 - .02, y + H * .5, -.01]], .006, K['steel'], 'steel', 6, bend=.012) # the bar that keeps it in when the boat leans
 def gear(m, l, h, dp):
     """Damage control: shoring beams, plugs, pumps, hoses, in an open red frame"""
     m.box(l, .05, dp, FIRE, r=.005, at=(0, .05, -dp / 2)); m.box(l, .05, dp, FIRE, r=.005, at=(0, h - .03, -dp / 2)); [m.box(.05, h, .05, FIRE, r=.005, at=(x, h / 2, z)) for x in np.linspace(-l / 2 + .03, l / 2 - .03, 6) for z in (-.03, -dp + .03)]
     u = l / 5; x0 = -l / 2
     for k in range(9): m.box(1.72, .085, .085, 0xb08a58, 'wood', r=.004, at=(x0 + u * .5, .125 + (k // 3) * .095, -.1 - (k % 3) * .1)) # timber
     for k in range(7): m.turned([[.0, 0], [.03 + k * .006, 0], [.012 + k * .003, .2], [0, .2]], 0xb08a58, 'wood', 14, at=(x0 + .12 + k * .24, h * .5, -.14)); 
-    m.box(u - .1, .02, dp - .1, K['trim'], 'steel', at=(x0 + u * .5, h * .5 - .01, -dp / 2)); m.push((x0 + u * .5, h * .74, .0)); m.box(.7, .09, .01, K['white'], r=.002); m.word('SHORING AND PLUGS', .05, at=(0, 0, .0055), ink=FIRE); m.pop()
+    m.box(u - .1, .02, dp - .1, K['trim'], 'steel', at=(x0 + u * .5, h * .5 - .01, -dp / 2)); m.push((x0 + u * .5, h - .07, .003)); m.box(.7, .09, .01, K['white'], r=.002); m.word('SHORING AND PLUGS', .05, at=(0, 0, .0055), ink=FIRE); m.pop()
     for q in (0, 1): # two portable pumps
-        with m.push((x0 + u * (1.28 + q * .46), .08, -dp / 2 + .05)): m.box(.42, .04, .36, K['dark'], at=(0, .03, 0)); m.soft(.24, .26, .24, K['blue'], 'paint', 3, 7, at=(-.05, .2, 0)); m.turned([[.11, 0], [.11, .18], [.07, .22], [0, .22]], K['graphite'], 'paint', 18, at=(-.05, .3, 0)); m.pipe([[.07, .2, 0], [.16, .2, 0], [.16, .36, 0]], .035, K['brass'], 'steel', 12, bend=.04); m.pipe([[-.2, .05, .17], [-.2, .56, .17], [.2, .56, .17], [.2, .05, .17]], .013, K['steel'], 'steel', 8, bend=.05)
+        with m.push((x0 + u * (1.28 + q * .46), .064, -dp / 2 + .05)): m.box(.42, .04, .36, K['dark'], at=(0, .03, 0)); m.soft(.24, .3, .24, K['blue'], 'paint', 3, 7, at=(-.05, .19, 0)); m.turned([[.11, 0], [.11, .18], [.07, .22], [0, .22]], K['graphite'], 'paint', 18, at=(-.05, .3, 0)); m.pipe([[.07, .2, 0], [.16, .2, 0], [.16, .36, 0]], .035, K['brass'], 'steel', 12, bend=.04); m.pipe([[-.2, .05, .17], [-.2, .56, .17], [.2, .56, .17], [.2, .05, .17]], .013, K['steel'], 'steel', 8, bend=.05)
+    m.box(l - .06, .04, .03, FIRE, r=.004, at=(0, h * .76, -dp + .03))
     for q in range(3): m.push((x0 + u * (1.25 + q * .28), h * .76, -.16)); reel(m, .17); m.pop()
-    for q in range(4): m.push((x0 + u * (2.2 + q * .2), h * .5, -.22)); m.box(.3, h * .82, .3, 0x84211a, r=.01); m.box(.26, h * .74, .01, FIRE, r=.004, at=(0, 0, .152)); m.word(['PIPE KITS', 'PATCHES', 'DRY SUITS', 'LAMPS'][q], .034, at=(0, h * .28, .158), ink=0xf0ece0); m.box(.016, .09, .016, K['steel'], 'steel', at=(.1, 0, .162)); m.pop()
-    for q in range(4): m.push((x0 + u * (3.3 + q * .36), .09, -.18)); m.turned([[0, 0], [.085, 0], [.09, .02], [.09, .5], [.06, .56], [.02, .58], [.02, .64], [0, .64]], K['yellow'] if q % 2 else K['trim'], 'paint', 18); m.pop() # air bottles
-    for q in range(5): m.push((x0 + u * (3.25 + q * .33), h * .74, -.1)); m.soft(.2, .24, .16, [0x1c1e20, 0x2b2d2f][q % 2], 'rubber', 3, 6); m.soft(.15, .09, .03, 0x3b5560, 'gloss', 3, 5, at=(0, .03, .075)); m.turned([[.04, 0], [.045, .05], [0, .055]], K['dark'], 'plastic', 12, at=(0, -.13, .05)); m.pop()
+    for q in range(4): m.push((x0 + u * (2.2 + q * .2), h * .41 + .074, -.22)); m.box(.3, h * .82, .3, 0x84211a, r=.01); m.box(.26, h * .74, .01, FIRE, r=.004, at=(0, 0, .152)); m.word(['PIPE KITS', 'PATCHES', 'DRY SUITS', 'LAMPS'][q], .034, at=(0, h * .28, .158), ink=0xf0ece0); m.box(.016, .09, .016, K['steel'], 'steel', at=(.1, 0, .162)); m.pop()
+    for q in range(4): m.push((x0 + u * (3.3 + q * .36), .074, -.18)); m.turned([[0, 0], [.085, 0], [.09, .02], [.09, .5], [.06, .56], [.02, .58], [.02, .64], [0, .64]], K['yellow'] if q % 2 else K['trim'], 'paint', 18); m.pop() # air bottles
+    for q in range(5): m.push((x0 + u * (3.25 + q * .33), h * .56 + .138, -.1)); m.soft(.2, .24, .16, [0x1c1e20, 0x2b2d2f][q % 2], 'rubber', 3, 6); m.soft(.15, .09, .03, 0x3b5560, 'gloss', 3, 5, at=(0, .03, .075)); m.turned([[.04, 0], [.045, .05], [0, .055]], K['dark'], 'plastic', 12, at=(0, -.13, .05)); m.pop()
     m.box(u * 1.7, .02, dp - .1, K['trim'], 'steel', at=(x0 + u * 4.1, h * .56, -dp / 2))
 def airplant(m, l, h, dp):
     """Scrubbers, burners and oxygen makers behind one another, each with its pipes"""
@@ -192,7 +195,7 @@ def silos(no):
         for k, z in enumerate(zs): [between(m, d, z, s, k + (s > 0), h) for s in (-1, 1)]
         roof(m, d, col=CREAM, girders=(-.78, .78)) if no > 1 else None
         ya = y + (2.38 if no == 1 else h - .30)
-        pipes(m, d, [(-.52, ya, .04, 'FIRE MAIN', (1.2, 12.1)), (-.38, ya + .02, .022, 'HP AIR', ()), (.40, ya, .034, 'HYDRAULIC', (7.1,)), (.53, ya + .01, .03, 'CHILL WATER', ())], z0=-5.9 if no > 1 else None, rise=(.26, 0) if no > 1 else (0, 0)); tray(m, d, -.13 if False else .18, ya + .05, .24, 7)
+        pipes(m, d, [(-.52, ya, .04, 'FIRE MAIN', (1.2, 12.1)), (-.38, ya + .02, .022, 'HP AIR', ()), (.40, ya, .034, 'HYDRAULIC', (7.1,)), (.53, ya + .01, .03, 'CHILL WATER', ())], z0=-5.9 if no > 1 else None, rise=(.26, 0) if no > 1 else (0, 0)); tray(m, d, .18, ya + (.05 if no == 1 else .01), .24, 7)
         lights(m, d, [(-.12, z) for z in np.arange(-6.6, 18, 2.0)] if no > 1 else [(-.12, z, 2.22) for z in np.arange(-6.6, 18, 2.0)], w=.24, l=.95)
         if no == 1: lights(m, d, [(s * 2.2, -6.5, 2.2) for s in (-1, 1)])
         else:
@@ -224,8 +227,8 @@ def silos(no):
         with on(m, z, g, -1.1, 1.3, y, .11): reel(m)
         if no < 3:
             with on(m, z, g, 1.5, 1.45, y, .17): monitor(m, f'silos.{no}', .8, .5, .05, handles=False)
-        with on(m, z, g, 2.5, 1.35, y, .112): notes(m, 2, no)
-        with on(m, d.z1, -1, -1.5, 1.35, y, .112): m.box(1.1, .7, .012, 0x5b4630, 'cloth', r=.004, at=(.1, 0, 0)); m.push((-.28, .05, .008)); notes(m, 3, no + 7); m.pop()
+        with on(m, z, g, 2.5, 1.35, y, .121): notes(m, 2, no)
+        with on(m, d.z1, -1, -1.5, 1.35, y, .117): m.box(1.1, .7, .012, 0x5b4630, 'cloth', r=.004, at=(.1, 0, 0)); m.push((-.28, .05, .008)); notes(m, 3, no + 7, board=False); m.pop()
         with on(m, d.z1, -1, 1.5, 1.35, y, .112): red_locker(m, .5, .7, .2, 'EAB MASKS')
         ladder(m, d); return m
     return room
@@ -238,8 +241,9 @@ def tube(m, d, i, x, z, r, y0=None, y1=None):
             m.turned([[r, 0], [r, h]], 0xa3aaa0, 'paint', 44)
             if y0 is None: m.turned([[r + .06, 0], [r + .06, .016], [r + .012, .02], [r, .06]], 0x8b958d, 'paint', 44); [m.rod(.011, .014, 0x8b958d, 'paint', n=6, at=(np.cos(a) * (r + .038), .016, np.sin(a) * (r + .038))) for a in np.arange(18) * np.pi / 9]
             else: # its lower end, over the deck
-                m.turned([[0, -.22], [r * .35, -.20], [r * .8, -.10], [r, 0]], 0x8b958d, 'paint', 44); m.turned([[r, .02], [r + .05, .025], [r + .05, .09], [r, .095]], 0x8b958d, 'paint', 44); [m.rod(.013, .1, 0x6e7678, 'steel', n=6, at=(np.cos(a) * (r + .028), .008, np.sin(a) * (r + .028))) for a in np.arange(20) * np.pi / 10]; m.rod(.13, .18, K['graphite'], 'paint', 20, at=(0, -.36, 0)); m.pipe([[0, -.3, 0], [s * .3, -.34, 0], [s * .5, -.34, .1]], .035, K['steel'], 'steel', 10, bend=.06)
-            dress(m, r, h, 90 + i * 3 + d.no, seams=(h * .3, h * (.52 if d.no < 3 else .64)), skip=[(s * np.pi / 2 - .55, s * np.pi / 2 + .55), (-s * np.pi / 2 - .9, -s * np.pi / 2 + .9)] + ([(-.6, .6)] if i < 10 else []) + ([(-9, -np.pi + .6), (np.pi - .6, 9)] if i > 1 else []), dark=0x8b958d, pipe=0x8f9790)
+                lo_ = d.y - lo
+                m.turned([[0, -.22], [r * .35, -.20], [r * .8, -.10], [r, 0]], 0x8b958d, 'paint', 44); m.turned([[r, .02], [r + .05, .025], [r + .05, .09], [r, .095]], 0x8b958d, 'paint', 44); [m.rod(.013, .1, 0x6e7678, 'steel', n=6, at=(np.cos(a) * (r + .028), .008, np.sin(a) * (r + .028))) for a in np.arange(20) * np.pi / 10]; m.rod(.13, .18, K['graphite'], 'paint', 20, at=(0, -.36, 0)); m.pipe([[0, -.3, 0], [s * .3, -.34, 0], [s * .5, -.34, .1], [s * .5, lo_ - .01, .1]], .035, K['steel'], 'steel', 10, bend=.06)
+            dress(m, r, h, 90 + i * 3 + d.no, seams=(h * .3, h * (.52 if d.no < 3 else .46)), skip=[(s * np.pi / 2 - .55, s * np.pi / 2 + .55), (-s * np.pi / 2 - .9, -s * np.pi / 2 + .9)] + ([(-.6, .6)] if i < 10 else []) + ([(-9, -np.pi + .6), (np.pi - .6, 9)] if i > 1 else []), dark=0x8b958d, pipe=0x8f9790)
             y = h * .74; m.turned([[r, y - .045], [r + .042, y - .04], [r + .042, y + .04], [r, y + .045]], 0x8b958d, 'paint', 44); [m.rod(.010, .11, 0x6e7678, 'steel', n=6, at=(np.cos(a) * (r + .024), y - .055, np.sin(a) * (r + .024))) for a in np.arange(24) * np.pi / 12]
             m.turned([[r + .0012, 1.0 * min(1, h / 2)], [r + .0012, 1.0 * min(1, h / 2) + .05]], K['blue'], 'paint', 44)
             with m.push((0, 0, 0), ('y', s * np.pi / 2)):
@@ -252,7 +256,7 @@ def tube(m, d, i, x, z, r, y0=None, y1=None):
 def hatch_small(m, r):
     with m.push((0, 0, r - .02)):
         with m.push((0, 0, 0), ('x', np.pi / 2)): m.turned([[.20, 0], [.20, .05], [.17, .06], [.16, .075], [0, .08]], 0x8b958d, 'paint', 28); [m.rod(.011, .07, K['steel'], n=6, at=(np.cos(a) * .183, 0, np.sin(a) * .183)) for a in np.arange(10) * np.pi / 5]
-        with m.push((0, 0, .11), ('x', np.pi / 2)): wheel(m, .08, K['graphite'])
+        with m.push((0, 0, .11), ('x', np.pi / 2)): wheel(m, .08, K['graphite']); m.rod(.014, .05, K['steel'], n=10, at=(0, -.04, 0))
 
 def sam(m, d, i, t):
     """A surface-to-air tube: it stands slanted along the side and leaves through the roof of the deck"""
@@ -267,8 +271,8 @@ def sam(m, d, i, t):
             m.plate([(-.36, 0), (.36, 0), (.30, .1), (s * .10 + .22, hh + .32), (s * .10 - .22, hh + .32), (-.30, .1)], .022, BED, at=(a[0], d.y + .03, a[2] + w * .345)) if hasattr(m, 'plate') else (m.box(.5, hh + .2, .022, BED, r=.004, at=(a[0] + s * .05, d.y + .03 + (hh + .2) / 2, a[2] + w * .345)), m.box(.62, .05, .06, BED, r=.005, at=(a[0] + s * .05, d.y + hh + .2, a[2] + w * .345)))
             m.box(.05, hh + .16, .07, BED, r=.004, at=(a[0] - .17 + s * .05, d.y + .03 + hh / 2 + .08, a[2] + w * .375)); m.box(.05, hh + .16, .07, BED, r=.004, at=(a[0] + .17 + s * .05, d.y + .03 + hh / 2 + .08, a[2] + w * .375))
             m.push((a[0] + s * .05, d.y + hh + .27, a[2] + w * .345)); m.turned([[0, 0], [.05, 0], [.06, .02], [.045, .035], [.06, .05], [.05, .07], [0, .07]], K['dark'], 'rubber', 14); m.pop()
-        m.box(.5, .035, .68, BED, r=.005, at=(a[0] + s * .0, d.y + hh - .02, a[2])); m.push((a[0] - s * .32, d.y + .18, a[2] - .12), ('y', -s * np.pi / 2)); m.box(.34, .2, .1, 0x6c757a, r=.006); m.word('IGNITER', .024, at=(0, .05, .0505), ink=0xe4e0d4); m.dot(0xffb340, .005, at=(.1, -.04, .0505)); m.pop()
-        with m.push(a, ('z', -ang)): m.turned([[r, .28], [r + .05, .285], [r + .05, .36], [r, .365]], BED, 'paint', 32); [m.box(.09, .07, .05, BED, r=.005, at=(0, .32, w * (r + .05))) for w in (-1, 1)]; m.pipe([[s * .3, .9, -.12], [s * .42, .9, -.12], [s * .42, .2, -.12], [s * .3, -.2, -.12]], .018, K['cable'], 'rubber', 7, bend=.08)
+        m.box(.5, .035, .68, BED, r=.005, at=(a[0] + s * .0, d.y + hh - .02, a[2])); m.push((a[0] - s * .32, d.y + .18, a[2] - .12), ('y', -s * np.pi / 2)); m.box(.34, .2, .1, 0x6c757a, r=.006); [m.box(.03, .16, .03, BED, r=.003, at=(q, -.11, -.02)) for q in (-.13, .13)]; m.word('IGNITER', .024, at=(0, .05, .0505), ink=0xe4e0d4); m.dot(0xffb340, .005, at=(.1, -.04, .0505)); m.pop()
+        with m.push(a, ('z', -ang)): m.turned([[r, .28], [r + .05, .285], [r + .05, .36], [r, .365]], BED, 'paint', 32); [m.box(.09, .07, .05, BED, r=.005, at=(0, .32, w * (r + .05))) for w in (-1, 1)]; m.pipe([[s * .3, .9, -.12], [s * .42, .9, -.12], [s * .42, .2, -.12], [s * .24, .1, -.12]], .018, K['cable'], 'rubber', 7, bend=.08)
 
 def cruise(no):
     def room(boat):
@@ -276,7 +280,7 @@ def cruise(no):
         m.air, m.eye = ([[-4.2, y, d.z0], [4.2, y + 2.4, d.z1]], [.0, y + 1.6, -24.7]) if no == 1 else ([[-4.4, y, d.z0], [4.4, top - .25, d.z1]], [2.1, y + 1.5, -31.0])
         lining(m, d); ribs(m, d); at = [d.parts[f'cruise.{i}']['tube'][0] for i in range(12)]
         if no == 1:
-            deck(m, d, mats=[(0, -24.5, 1.1, .7)]); bulkhead(m, d, 1, ['cruise-command.upper'], label='FRAME 21   CONTROL'); m.cell = .1; m.grid((-5.6, y, d.z0), (11.2, 0, 0), (0, 3.0, 0), K['cream'], hole=lambda p: np.hypot(p[0], p[1]) > SKIN - .05, nu=112, nv=30); m.cell = .14 # a light wall: beyond it there are only tubes
+            deck(m, d, mats=[(0, -24.5, 1.1, .7)]); bulkhead(m, d, 1, ['cruise-command.upper'], label='FRAME 21   CONTROL'); m.cell = .1; m.grid((-5.6, y, d.z0), (11.2, 0, 0), (0, 3.0, 0), K['cream'], hole=lambda p: np.hypot(p[0], p[1]) > SKIN + .1, nu=112, nv=30); round_off(m, SKIN - .096); m.cell = .14 # a light wall: beyond it there are only tubes
             for x in (-3.1, -2.1, 0, 2.1, 3.1): hh = min(float(d.roof(x, -26, .3)) - y, 2.6); m.box(.045, hh, .008, K['trim'], 'steel', r=.002, at=(x, y + hh / 2, d.z0 + .004), skip='z')
             for i in (10, 11): tube(m, d, i, at[i][0], at[i][2], .62)
             b = d.box('fans'); s = 1
@@ -285,7 +289,7 @@ def cruise(no):
                     m.box(b[3], .1, b[5], K['graphite'], at=(0, .05, 0)); m.box(b[3], 1.62, b[5], 0x9aa39c, r=.012, at=(0, .92, 0)); m.push((-b[3] / 2 - .004, .95, 0), ('y', -np.pi / 2)); m.box(1.4, 1.2, .016, 0x8b958d, r=.006); m.box(1.1, .5, .01, K['dark'], 'grille', r=.002, at=(0, -.3, .01)); m.word('FAN ROOM 1   FILTERS', .05, at=(0, .46, .009), ink=0x15181a); [(m.push((-.3 + q * .3, .2, .02)), gauge(m, .07, turn=.4 + q * .1, name=['DP', 'FLOW', 'TEMP'][q]), m.pop()) for q in range(3)]; m.pop()
                     m.pipe([[0, 1.7, 0], [0, 2.1, 0]], .2, 0xb9c2b8, 'lagging', 20)
             with m.push((3.5, y, -25.4)): m.box(.9, 1.5, 1.6, 0x8b958d, r=.01, at=(.1, .8, 0)) if False else None
-            lights(m, d, [(0, -24.75, 2.2), (-2.6, -25.9, 2.0), (2.1, -24.7, 2.1), (3.4, -25.6, 1.9)][:3]); lanterns(m, d, [(-1.1, 2.0, d.z1 - .17, np.pi)]); pipes(m, d, [(-.35, y + 2.42, .035, 'TRIM', ()), (-.2, y + 2.42, .022, 'LP AIR', ()), (.3, y + 2.42, .03, 'FIRE MAIN', ()), (.45, y + 2.42, .02, 'HP AIR', ())]); [tray(m, d, s * 1.75, y + 2.25, .34, 11) for s in (-1, 1)]; duct(m, d, 2.19, y + 2.1, .4, .22)
+            lights(m, d, [(0, -25.35, 2.2), (-2.6, -25.9, 2.0), (2.1, -24.7, 2.1), (3.4, -25.6, 1.9)][:3]); lanterns(m, d, [(-1.1, 2.0, d.z1 - .17, np.pi)]); pipes(m, d, [(-.35, y + 2.42, .035, 'TRIM', ()), (-.2, y + 2.42, .022, 'LP AIR', ()), (.3, y + 2.42, .03, 'FIRE MAIN', ()), (.45, y + 2.42, .02, 'HP AIR', ())]); [tray(m, d, s * 1.75, y + 2.25, .34, 11) for s in (-1, 1)]; duct(m, d, 2.19, y + 2.1, .4, .22)
             z = d.z1
             with on(m, z, -1, .72, 1.42, y): phone(m)
             with on(m, z, -1, 1.5, 1.35, y, .11): red_locker(m, .5, .75, .18, 'SCBA')
@@ -298,7 +302,7 @@ def cruise(no):
             for i in range(12): tube(m, d, i, at[i][0], at[i][2], .62, y0=None if no == 2 else -1.38)
             for k in range(5): # between the tubes of a row, and between the rows
                 z = -34.72 + k * 1.95 + .0
-                for s in (-1, 1): m.box(.34, 1.1, .3, [0x8b958d, CREAM][k % 2], r=.01, at=(s * .95, y + .75, z)); m.push((s * 1.125, y + .75, z), ('y', s * np.pi / 2)); m.box(.26, .9, .012, [0x8b958d, CREAM][k % 2], r=.004); m.word(['VENT', 'EQUAL', 'GAS', 'DRAIN', 'POWER'][k], .03, at=(0, .32, .0067), ink=0x15181a); [m.dot(c, .006, at=(-.05 + q * .05, .2, .0065)) for q, c in enumerate((0x59e08a, 0x59e08a, 0xffb340))]; (m.push((0, -.05, .05), ('x', np.pi / 2)), wheel(m, .07, [K['red'], K['green'], K['blue'], K['red'], K['green']][k]), m.pop()); m.pop(); m.pipe([[s * .95, y + 1.3, z], [s * .95, top, z]], .03, IVORY, 'paint', 10)
+                for s in (-1, 1): m.box(.34, 1.1, .3, [0x8b958d, CREAM][k % 2], r=.01, at=(s * .95, y + .75, z)); m.push((s * 1.125, y + .75, z), ('y', s * np.pi / 2)); m.box(.26, .9, .012, [0x8b958d, CREAM][k % 2], r=.004); m.word(['VENT', 'EQUAL', 'GAS', 'DRAIN', 'POWER'][k], .03, at=(0, .32, .0067), ink=0x15181a); [m.dot(c, .006, at=(-.05 + q * .05, .2, .0065)) for q, c in enumerate((0x59e08a, 0x59e08a, 0xffb340))]; (m.push((0, -.05, .05), ('x', np.pi / 2)), wheel(m, .07, [K['red'], K['green'], K['blue'], K['red'], K['green']][k]), m.rod(.012, .05, K['steel'], n=8, at=(0, -.045, 0)), m.pop()); m.pop(); m.pipe([[s * .95, y + 1.3, z], [s * .95, top, z]], .03, IVORY, 'paint', 10)
             yp = top - .31; zz = dict(z1=-26.3, rise=(0, .28)); pipes(m, d, [(-1.85, yp, .04, 'FIRE MAIN', (-33.2,)), (-2.0, yp, .022, 'HP AIR', ()), (-2.1, yp, .022, 'HP AIR', ())], **zz); pipes(m, d, [(1.85, yp, .04, 'SEA WATER', (-29.3,)), (2.0, yp, .03, 'HYDRAULIC', (-35.1,)), (2.12, yp, .026, 'CHILL WATER', ())])
             for s in (-1, 1): tray(m, d, s * 2.62, top - .30, .34, 10) if no == 3 or True else None
             lights(m, d, [(s * (1.55 if False else 2.3), z, h - .40) for s in (-1, 1) for z in np.arange(-37.0, -24.4, 2.1)], w=.24); lights(m, d, [(0, z) for z in (-37.2, -24.7)])
@@ -309,7 +313,7 @@ def cruise(no):
             with on(m, d.z0, 1, -1.5, 1.35, y, .11): red_locker(m, .55, .75, .18, 'EAB MASKS')
             with on(m, d.z1, -1, 1.6, .1, y, .1): extinguisher(m)
             with on(m, d.z1, -1, 2.3, 1.35, y, .11): cabinet(m, .6, .8, .22, CREAM, 'DEWATERING')
-            with on(m, d.z0, 1, 2.3, 1.4, y, .112): notes(m, 3, no)
+            with on(m, d.z0, 1, 2.3, 1.4, y, .121): notes(m, 3, no)
         if no == 2:
             for i in range(8): sam(m, d, i, d.parts[f'sam.{i}']['tube'])
             for id, names in (('cabinets.port', ['FIRE CONTROL 1', 'FIRE CONTROL 2', 'NAV DATA', 'TUBE LOGIC A', 'TUBE LOGIC B', 'POWER', 'ALIGNMENT', 'RECORDER']), ('cabinets.star', ['FIRE CONTROL 3', 'FIRE CONTROL 4', 'SAM GUIDANCE', 'DRONE LINK', 'TUBE LOGIC C', 'POWER', 'TEST', 'SPARES'])):
@@ -325,12 +329,12 @@ def cruise(no):
                         m.box(1.25, .12, 2.1, K['graphite'], r=.01, at=(0, .06, 0)); [m.rod(.05, .05, K['dark'], 'rubber', 12, at=(q, .11, w)) for q in (-.5, .5) for w in (-.85, .85)]
                         with m.push((0, .52, -.45), ('x', np.pi / 2)): m.turned([[0, -.5], [.2, -.5], [.26, -.44], [.26, .38], [.2, .44], [0, .44]], K['blue'], 'paint', 26); [m.box(.02, .8, .05, 0x28405a, r=.004, at=(np.cos(a) * .27, -.03, np.sin(a) * .27)) for a in np.arange(14) * np.pi / 7]
                         m.box(.24, .14, .2, K['blue'], r=.01, at=(0, .82, -.45)); m.pipe([[0, .52, -.05], [0, .52, .25]], .05, K['steel'], 'steel', 14); m.soft(.6, .62, .5, IVORY, 'paint', 2.8, 9, at=(0, .52, .5))
-                        with m.push((0, .52, .74), ('x', np.pi / 2)): m.turned([[.2, 0], [.2, .05], [.13, .06], [.13, .3]], IVORY, 'paint', 22)
-                        m.pipe([[0, .52, 1.0], [0, .52, 1.12], [0, 1.15, 1.12], [-.6, 1.3, 1.12]], .09, IVORY, 'paint', 16, bend=.14); m.pipe([[0, .8, .5], [0, 1.5, .5], [-.5, 1.5, .5], [-.5, 2.2, .5]], .08, IVORY, 'paint', 16, bend=.14); m.push((0, 1.2, .5), ('x', -np.pi / 2)); valve(m, .08, IVORY, K['green']); m.pop()
+                        with m.push((0, .52, .74), ('x', np.pi / 2)): m.turned([[0, 0], [.2, 0], [.2, .05], [.13, .06], [.13, .3], [0, .3]], IVORY, 'paint', 22)
+                        m.pipe([[0, .52, .78], [0, .52, 1.12], [0, 1.3, 1.12], [-.62, 1.3, 1.12], [-.62, h + .01, 1.12]], .09, IVORY, 'paint', 16, bend=.14); m.pipe([[0, .7, .5], [0, 1.5, .5], [-.5, 1.5, .5], [-.5, h + .01, .5]], .08, IVORY, 'paint', 16, bend=.14); m.push((0, 1.2, .5), ('x', -np.pi / 2)); valve(m, .08, IVORY, K['green']); m.pop()
                         with m.push((.52, .95, -.5), ('y', np.pi / 2)): m.box(.4, .5, .12, CREAM, r=.01); m.word(f'TRIM PUMP {k + 1}', .035, at=(0, .18, .0605), ink=0x15181a); [(m.push((-.1 + q * .2, .02, .065)), gauge(m, .065, turn=.5 + .2 * q, name=['IN', 'OUT'][q]), m.pop()) for q in range(2)]; m.box(.05, .05, .02, K['green'], 'plastic', r=.01, at=(-.08, -.16, .065)); m.box(.05, .05, .02, K['red'], 'plastic', r=.01, at=(.08, -.16, .065))
-                        m.box(.04, .7, .04, K['trim'], 'steel', at=(.48, .45, -.5))
+                        m.box(.04, .7, .04, K['trim'], 'steel', at=(.505, .45, -.5))
                 for k in range(15): m.turned([[0, .05], [.16, .05], [.19, .1], [.19, 1.22], [.18, 1.28], [.15, 1.34], [.1, 1.385], [.04, 1.405], [.04, 1.48], [0, 1.48]], 0x7b8587, 'paint', 22, at=(-3.75, y, b[2] - 4.35 + k * .62)); m.turned([[.192, 1.05], [.192, 1.15]], K['blue'], 'paint', 22, at=(-3.75, y, b[2] - 4.35 + k * .62)); m.pipe([[-3.75, y + 1.45, b[2] - 4.35 + k * .62], [-3.75, y + 1.58, b[2] - 4.35 + k * .62], [-3.6, y + 1.64, b[2] - 4.35 + k * .62]], .012, K['steel'], 'steel', 6, bend=.03)
-                m.pipe([[-3.6, y + 1.64, b[2] - 4.6], [-3.6, y + 1.64, b[2] + 4.5]], .03, K['steel'], 'steel', 10); [m.box(.04, .05, 9.2, K['graphite'], r=.003, at=(-3.54, y + e, b[2])) for e in (.45, 1.1)]
+                m.pipe([[-3.6, y + 1.64, b[2] - 4.6], [-3.6, y + 1.64, b[2] + 4.5]], .03, K['steel'], 'steel', 10); [m.hold((-3.6, y + 1.64, b[2] + e), (0, 0, np.sign(e)), 1.6, .03, K['steel']) for e in (-4.602, 4.502)]; [m.box(.04, .05, 9.2, K['graphite'], r=.003, at=(-3.54, y + e, b[2])) for e in (.45, 1.1)]
             t = d.parts['seascan']['tube']; a, c = np.array(t[0]), np.array(t[1]); u = unit(c - a); yaw = np.arctan2(u[0], u[2]); L = np.linalg.norm(c - a)
             with m.part('seascan'): # the drone's tube: its door is at the after end
                 with m.push(c, ('y', yaw), ('x', np.pi / 2)):

@@ -101,10 +101,7 @@ def leaf(m, x, y, z, w, turn, sign='', col=(WOOD, 'wood'), h=1.96, s=1, louvre=T
 def plaque(m, text, h=.026, w=None, col=0x1d2224, ink=0xe8e4d8): m.word('  ' + text + '  ', h, at=(0, 0, .0022), ink=ink, back=col) # no plate: one would throw its shadow on the nearest points of the wall, which are far apart
 def lamps(m, d, at, l=.9, w=.26, power=1., h=2.13, red=True):
     for x, z in at:
-        with m.push((x, d.y + h, z)): light(m, l, w, power=power, red=red); hangers(m, d, x, z, h, l, w)
-def hangers(m, d, x, z, h, l, w, turned=False): # the rods of a lamp go on to what is above it, with a foot there
-    for q in (-l * .3, l * .3):
-        for s in (-1, 1): a, b = (q, s * w * .32) if turned else (s * w * .32, q); up = d.roof(x + a, z + b, .12) - d.y - h; up > .29 and (m.pipe([[s * w * .32, .29, q], [s * w * .32, up, q]], .006, K['steel'], 'steel', 6), m.box(.05, .006, .05, K['steel'], 'steel', r=.001, at=(s * w * .32, up - .003, q)))
+        with m.push((x, d.y + h, z)): light(m, l, w, power=power, red=red)
 def plain(m, w, h, at, col, surf='polished'): # a surface without any grain: a mirror, the glass of a picture
     x, y, z = at; P = [[x - w / 2, y - h / 2, z], [x + w / 2, y - h / 2, z], [x + w / 2, y + h / 2, z], [x - w / 2, y + h / 2, z]]; m.add(P, [[0, 0, 1.]] * 4, np.zeros((4, 2)), [[0, 1, 2], [0, 2, 3]], col, surf)
 def sign(m, d, x, up, z, to, text, **k):
@@ -441,7 +438,7 @@ def telly(m, id, w=1.0, h=.58): m.box(w, h, .035, 0x0e0f11, 'plastic', r=.008, a
 def mask(m, name='BREATHING MASK'):
     """A breathing mask in its bag on a hook"""
     m.soft(.24, .30, .13, 0x2b4a30, 'cloth', 4, 7, at=(0, -.17, .07)); m.soft(.23, .13, .135, 0x2b4a30, 'cloth', 4, 6, at=(0, -.07, .072)); m.pipe([[-.09, -.03, .05], [-.06, .03, .012], [.06, .03, .012], [.09, -.03, .05]], .008, 0x23392a, 'cloth', 6, bend=.03); m.word(name, .018, at=(0, -.2, .1365), ink=0xd9d6c4)
-def bin_(m, w=.3, h=.55, col=INOX): loft(m, [(0, 0, w / 2 - .02, w / 2 - .02, 0, 5), (0, 0, w / 2, w / 2, h, 5)], col, 'steel', 24, cap=False); loft(m, [(0, 0, w / 2 - .01, w / 2 - .01, h * .4, 5), (0, 0, w / 2 - .003, w / 2 - .003, h, 5)], 0x1c1f21, 'plastic', 24, cap=False, inside=True); m.grid((-w / 2 + .004, h * .45, w / 2 - .004), (w - .008, 0, 0), (0, 0, -w + .008), 0x1c1f21, 'plastic', 2, 2)
+def bin_(m, w=.3, h=.55, col=INOX): loft(m, [(0, 0, w / 2 - .02, w / 2 - .02, 0, 5), (0, 0, w / 2, w / 2, h, 5)], col, 'steel', 24, cap=False); loft(m, [(0, 0, w / 2 - .01, w / 2 - .01, h * .4, 5), (0, 0, w / 2 - .003, w / 2 - .003, h, 5)], 0x1c1f21, 'plastic', 24, cap=False, inside=True); m.grid((-w / 2 + .022, h * .45, w / 2 - .022), (w - .044, 0, 0), (0, 0, -w + .044), 0x1c1f21, 'plastic', 2, 2)
 def hooks(m, w, n, y=0.): m.box(w, .06, .014, WOOD, 'wood', r=.004, at=(0, y, .007)); [m.pipe([[-w / 2 + (k + .5) * w / n, y + .015, .012], [-w / 2 + (k + .5) * w / n, y + .01, .05], [-w / 2 + (k + .5) * w / n, y + .035, .06]], .005, K['brass'], 'steel', 7, bend=.015) for k in range(n)]
 def paper(m, x, z, turn=0., col=K['paper'], lines=True):
     with m.push((x, .001, z), ('y', turn)): m.box(.21, .0012, .297, col, 'plastic', r=.0003); lines and [m.box(.15, .0002, .0025, 0x555a5e, 'plastic', r=0, at=(0, .0008, -.10 + k * .018)) for k in range(11)]
