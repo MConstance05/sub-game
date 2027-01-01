@@ -12,27 +12,27 @@ First a complete playable demonstration of one compartment hit, flooded, isolate
 
 | | Requirement | State |
 | --- | --- | --- |
-| 1.1 | Damage where the boat was really hit; compartments and systems damaged, disabled, destroyed | – |
-| 1.2 | Outside and inside damage agree; through a breach the inside is seen from outside and the sea from inside | – |
-| 1.3 | Torn and bent metal, bare ribs, broken pipes, cables, machines | – |
-| 1.4 | Stays for the match. One good hit may destroy a vital system; weaker reserves start after a delay | – |
+| 1.1 | Damage where the boat was really hit; compartments and systems damaged, disabled, destroyed | ◐ rules for the whole boat; seen in the forward missile room only |
+| 1.2 | Outside and inside damage agree; through a breach the inside is seen from outside and the sea from inside | ◐ seen in the forward missile room only: the hole is one and the same on both sides, and the real room is seen through it |
+| 1.3 | Torn and bent metal, bare ribs, broken pipes, cables, machines | ◐ hull metal, frames, pipes, cables at the hole; machines do not look broken yet |
+| 1.4 | Stays for the match. One good hit may destroy a vital system; weaker reserves start after a delay | ◐ rules |
 | 1.5 | Destroyed silos, tubes, launchers stay destroyed, whatever ammunition is left | ◐ in the rules |
-| 1.6 | Water comes in through breaches by place, size and depth; small leak, large leak, catastrophe look and behave differently | – |
-| 1.7 | Spreads through open doors and hatches, held by watertight doors; rises visibly: spray, flow, bubbles, floating things | – |
-| 1.8 | Changes buoyancy, weight, trim, list, depth control; bow and stern differ | – |
-| 1.9 | Damaged ballast, pumps, control surfaces matter; electrics and lamps answer to water and damage | – |
-| 1.10 | Players feel a flooded compartment | – |
-| 1.11 | Repair crews fetch gear, walk there, work believably; blocked ways, water, shut doors, casualties count | – |
-| 1.12 | Priorities by the player, otherwise automatic; about a minute for a typical hit | – |
-| 1.13 | Computer boats: the same damage, speeds, limits, reserves | – |
-| 1.14 | **Hull never restored at sea.** Temporary repair stops water and mends equipment; dents and lost strength stay | – |
+| 1.6 | Water comes in through breaches by place, size and depth; small leak, large leak, catastrophe look and behave differently | ◐ rules tested; three sizes played in a match; seen in the forward missile room only |
+| 1.7 | Spreads through open doors and hatches, held by watertight doors; rises visibly: spray, flow, bubbles, floating things | ◐ rules tested; rising water, jet, spray, floating things, pumping out seen in one room; water through an open door has no look yet |
+| 1.8 | Changes buoyancy, weight, trim, list, depth control; bow and stern differ | ◐ rules tested; weight, trim and list shown in the blueprint |
+| 1.9 | Damaged ballast, pumps, control surfaces matter; electrics and lamps answer to water and damage | ◐ rules; lamps flicker and fall back to lanterns in the flooded room |
+| 1.10 | Players feel a flooded compartment | ◐ water, lamps and sound where you stand; wading and swimming not yet |
+| 1.11 | Repair crews fetch gear, walk there, work believably; blocked ways, water, shut doors, casualties count | ◐ rules tested; teams are numbers on the blueprint, no people yet |
+| 1.12 | Priorities by the player, otherwise automatic; about a minute for a typical hit | ◐ rules |
+| 1.13 | Computer boats: the same damage, speeds, limits, reserves | ◐ rules |
+| 1.14 | **Hull never restored at sea.** Temporary repair stops water and mends equipment; dents and lost strength stay | ◐ rules |
 | 1.15 | Port afloat for weapons and SLBMs; dry dock with lock, draining, welding crews (plan kept) | – |
-| 1.16 | Command room lost with its crew ends the boat even with hull left | – |
+| 1.16 | Command room lost with its crew ends the boat even with hull left | ◐ rules |
 | 1.17 | Eliminated, sinking, breaking apart, imploding are four different things | – |
-| 1.18 | Pressure below safe depth: plates pressed between ribs, growing dents, local collapse; full implosion at zero hull | – |
+| 1.18 | Pressure below safe depth: plates pressed between ribs, growing dents, local collapse; full implosion at zero hull | ◐ rules |
 | 1.19 | Broken boats show their real inside: decks, machines, pipes, silos, furniture. No hollow shells, no flat caps | – |
 | 1.20 | Casualties not graphic, debris, things escaping through breaches; wrecks go on by damage, water and surroundings | – |
-| 1.21 | Blueprint A (small, always) and C (large) of the new boat: water, breaches, systems, repairs, destroyed things, teams, ballast, reserves | – |
+| 1.21 | Blueprint A (small, always) and C (large) of the new boat: water, breaches, systems, repairs, destroyed things, teams, ballast, reserves | ◐ both built and used in a match, for the host; mates can order doors, not tried with two players |
 
 ## 2. Crew
 

@@ -28,7 +28,7 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 | B | Finished exterior with 60 moving doors and hatches; finished control room, light, crew at their stations | Approved for continued development on 1 January 2027; one more independent review before it is final |
 | C | Helm, table, weapons and sonar stations in a real match; inside and outside; first shared control | Stations for crews of one to four, orders and an AI crew done (`docs/crew-stations.md`), to be tried by people |
 | D | The other rooms finished: torpedo room, missile rooms, mess, cabins, machinery, reactor, engines | All rooms finished in a first version; seen together and corrected |
-| E | Damage, flooding, pressure, repair teams | Ordered on 2 January 2027. First one compartment as a playable demonstration |
+| E | Damage, flooding, pressure, repair teams | Ordered on 2 January 2027. One compartment (forward missile room) is playable: Shift + ` hits it in a match alone, ` opens the blueprint. Next: repair teams as people, the whole boat, pressure, wrecks |
 | F | Several players over the network, crews in the lobby | Crews of one to four work (`docs/crew-stations.md`), also handing over command; to be tried by people |
 | Release | Replaces today's submarine | Only after the owner's approval. Needs hit shapes, map icons and port panel, guide, balance, budgets |
 
@@ -173,6 +173,6 @@ At the surface somebody on foot leaves the boat by the forward escape trunk, the
 | `src/dev/aboard/outside.js` | Joins it to the match: orders, the crew before a dive, other people |
 | `tools/boat/model/trunks.py` | The trunks, the inside of the sail, and `way_out`, the hatch as the room below sees it |
 
-Rules: the sea over a hatch keeps it shut, and a stream too strong keeps it open. Water over the deck drags by its depth and the square of its speed; from about 6 m/s the bow throws water over the fore deck. Space or C holds on, which carries several times as much but allows no walking. Who is swept off swims, and can climb back at the side while the boat makes less than 4 m/s; after 75 seconds or 260 m they are lost, and the player goes on as another of the crew. Before a dive the crew shuts the hatches after 4 seconds, and waits up to 16 with the one nearest to somebody who is still on deck.
+Rules: the sea over a hatch keeps it shut, and a stream too strong keeps it open. Water over the deck drags by its depth and the square of its speed; from about 6 m/s the bow throws water over the fore deck. Space or C holds on, which carries several times as much but allows no walking. Who is swept off swims, and can climb back by the steps in either side (z -25.45 and 25.85) while the boat makes less than 4 m/s; after 75 seconds or 260 m they are lost, and the player goes on as another of the crew. Before a dive the crew shuts the hatches after 4 seconds, and waits up to 16 with the one nearest to somebody who is still on deck.
 
 Tests: `test/topside.test.js`.

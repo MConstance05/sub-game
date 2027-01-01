@@ -27,6 +27,11 @@ const SCENES = {
   'switchboards towards the engine room, doors open': [there(0.6, 0.35, 28.9, 3) + open],
   'generator deck': [there(0.45, -2.2, 29.5, 3.1), 'w.yaw = 3.1 + 0.5 * Math.sin(t);'],
   'engine room': [there(0.15, 0.35, 41, 3.1), 'w.yaw = 3.1 + 0.5 * Math.sin(t);'],
+  // Damage, one after the other: a hit in the forward missile room, which floods and is sealed about 50 s later. Use --only hurt --repeat 1
+  'hurt: outside, the moment of a hit': ['aboard.enter(false);', "if (t > 1 && !window.struck) { window.struck = 1; game.session.worker.postMessage({ hit: { z: -31, a: 1.25 } }); }"],
+  'hurt: outside, close to the hole': ["aboard.enter(false); const { stage } = game, draw = stage.render, V = game.THREE.Vector3; window.near = true; stage.render = function () { const o = stage.objects.get('me'); if (window.near && o) { o.updateMatrixWorld(); stage.camera.position.copy(o.localToWorld(new V(9.5, 3.2, -31.5))); stage.camera.lookAt(o.localToWorld(new V(5, 1.5, -31))); stage.camera.updateMatrixWorld(); } return draw.call(stage); };"],
+  'hurt: the jet in the forward missile room': ['window.near = false; ' + there(1.9, 0.35, -34.6, 2.45), 'w.yaw = 2.45 + 0.3 * Math.sin(t);'],
+  'hurt: the flooded deck below': [there(2.2, -2.2, -35, 2.7), 'w.yaw = 2.7 + 0.3 * Math.sin(t);'],
   'walking from the control room to the machinery, doors open': [at(0.9, -14, 3.1) + open, `${open} const k = Math.min(1, t / 6); w.at = [0.9 * Math.max(0, 1 - k * 12), 2.9, -14 + 46 * k];`],
 };
 const names = Object.keys(SCENES).filter((n) => !only.length || only.some((o) => n.includes(o))), site = await serve(buildOf(versionOf(ROOT), 'dev')), browser = await openBrowser({ w: W, h: H, uncapped: true }), p = await browser.page({ width: W, height: H, dpr: 1 }), out = { when: new Date().toISOString(), card: card(), chrome: browser.version, scenes: {}, switches: [] }; let bad = 0;

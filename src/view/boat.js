@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clamp, wrapAngle } from '../sim/constants.js';
-import { TUBES, DECOYS, DECK, LAUNCHER } from '../sim/ports.js';
+import { TUBES, DECOYS, DECK, LAUNCHER, ARRAYPORT } from '../sim/ports.js';
 import { AWAY } from '../sim/pods.js';
 import { throughWater } from './seabed.js';
 import { takeOutline } from './lapping.js';
@@ -154,7 +154,7 @@ function createTurret(moving, make) {
 }
 
 // Where the towed array leaves the boat: the open tube on the outer edge of the starboard tail fin, part of the boat model
-export const ARRAY_PORT = [7.8, 0, 49.5];
+export const ARRAY_PORT = ARRAYPORT;
 
 export const looseKey = (z, s) => `${z}/${s}`, looseEnds = (z, s) => buildLooseEnds(z, s, Math.abs(Math.round(z)) + 1);
 
