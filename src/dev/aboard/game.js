@@ -88,8 +88,8 @@ export async function start(game) {
   const html = (el, t) => { if (el.dataset.t !== t) { el.dataset.t = t; el.innerHTML = t; } };
   const keysHtml = (l) => l.map(([k, t]) => `<div><dt>${k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('')}</dt><dd>${t}</dd></div>`).join('');
   function words() {
-    if (!game.round && !waiting) { box.hidden = true; return; } box.hidden = false; const crewed = bill.size > 1, sits = mine()[0], post = ship?.post, o = ship && !post && inside ? ship.near() : null;
-    html(big, game.round && !(joins && mate.lost) ? '' : esc(joins && mate.lost && game.round ? 'No word from the captain' : waiting)); dot.hidden = !inside || !!post;
+    if (!game.round && !waiting) { box.hidden = true; return; } box.hidden = false; const crewed = bill.size > 1 || joins, sits = mine()[0], post = ship?.post, o = ship && !post && inside ? ship.near() : null;
+    html(big, game.round && !(joins && mate.lost) ? '' : esc(joins && mate.lost && game.round ? 'No word from the captain' : waiting)); dot.hidden = !inside || !!post; box.classList.toggle('table', inside && post?.use === 'table');
     html(line, !game.round || !inside ? '' : post ? post.name : o ? `<kbd>E</kbd> ${o.name}` : '');
     const extra = post?.use === 'table' ? [['Mouse', 'point'], ['Click', 'touch'], ['Wheel', 'zoom']] : [], fights = sits === 'command' && (bill.size === 1 || bill.charge('weapons').ids.includes(my())) ? [['1', 'torpedo'], ['2', 'missile'], ['3', 'decoy']] : [];
     html(list, !game.round || !ship ? '' : post && inside ? keysHtml([...extra, ...(sits ? STATIONS[sits].help : []), ...fights, [', .', 'other station'], ['Y', 'outside'], ['E', 'get up']]) : inside ? keysHtml([[', .', 'go to a station'], ['Y', 'outside']]) : '');

@@ -12,7 +12,7 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 | Helm | The game's own keys: W S speed, A D rudder, Space and C depth |
 | Map table | Point and click: choose a contact, plot a course the helmsman follows, set marks and strikes, wheel zooms |
 | Torpedoes, missiles, defence, sonar | T and X choose a target, then the game's own key of that weapon |
-| Two people | Open `/?nextboat&mate` in a second window of the same browser, side by side. G hands a station over |
+| A crew of two to four | `docs/crew-stations.md`: who does what, keys, and how to come aboard from another window or computer |
 
 ## One description
 
@@ -24,7 +24,7 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 |---|---|---|
 | A | Physical foundation: description, places of all systems, walkability | Done |
 | B | Finished exterior with 60 moving doors and hatches; finished control room, light, crew at their stations | Approved for continued development on 1 January 2027; one more independent review before it is final |
-| C | Helm, table, weapons and sonar stations in a real match; inside and outside; first shared control | First version done, to be tried by the owner |
+| C | Helm, table, weapons and sonar stations in a real match; inside and outside; first shared control | Stations for crews of one to four, orders and an AI crew done (`docs/crew-stations.md`), to be tried by people |
 | D | The other rooms finished: torpedo room, missile rooms, mess, cabins, machinery, reactor, engines | Torpedo room, forward missile compartment (3 decks) and missile room (3 decks) finished. Living quarters, reactor passage, machinery and engine room in work |
 | E | Damage, flooding, pressure, repair teams | Not begun. Needs D's rooms, the damage design (docs of its pull request) and the shared firing rules |
 | F | Several players over the network, crews in the lobby | Not begun. Needs C tried and roles decided |
@@ -33,10 +33,10 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 ### What each stage still needs
 
 - **B**: a finished lobby behind the control room; reflection of people in the glass is not drawn.
-- **C**: the periscope picture on its screen; engineering and damage stations (they show, but order nothing); a gamepad.
+- **C**: the periscope picture on its screen; more for engineering to do (needs stage E); a gamepad.
 - **D**: for every room the same way of working as for the control room (`tools/boat/model/README.md`), only what is seen through open doors and ladder openings is drawn (`src/dev/aboard/zones.js`, `rooms.js`).
 - **E**: the parts know their system already; add how each is hurt, flooded, isolated and mended.
-- **F**: `share.js` keeps the only true boat with one player. A link between computers takes the place of the two windows; the host of the match must check the station rules (`stations.js`) as well.
+- **F**: the captain's page carries the crew (`share.js`), also between computers, which has not been tried yet. The host of the match should take that over, with the station rules (`stations.js`), so that a boat outlives its captain's page.
 
 ## Pictures, film and drawings
 
@@ -99,16 +99,16 @@ Photographs of the US Navy on dvidshub.net, by number. They are not kept here. E
 
 - Seats of the helm moved 0.34 m closer to the sticks than in the grey layout: arms of 1.66 m people did not reach.
 - Desks of the control room stand 9 cm further out: 0.9 m free on both sides of the table.
-- One target for the whole boat, chosen by anybody. Everything else belongs to the station somebody sits at.
-- A captain who is alone has everything everywhere. With others aboard, what nobody has taken stays with the captain, and the crew mans the rest.
+- One target for the whole boat, chosen by command, weapons or sonar. Everything else belongs to the station somebody sits at.
+- A captain who is alone has everything everywhere. With others aboard, what nobody has taken goes to somebody by a fixed list, and the crew mans the rest.
 - The same shot ordered by two people within 1.2 seconds is fired once.
-- A person who goes silent for 12 seconds leaves their station to the crew; keys they held are let go.
+- A person who goes silent for 3 seconds leaves their station to the crew; keys they held are let go.
 - Contacts known only by bearing show no range on the screens.
 
 ## Open, for the owner
 
 1. Answered: the look of hull and control room is approved for continued development.
-2. Shared control: does one station per person feel right, or should two people be able to split the boat freely? Not to be settled before it has been tried.
+2. Shared control: the split is as directed on 1 January 2027, with every seat free to change. Not to be settled before people have tried it.
 3. The budget for interiors: up to about 2 million triangles in the occupied control room, provisionally approved on 1 January 2027; to be tried in battles and on weaker computers.
 
 ## Not in the public game
