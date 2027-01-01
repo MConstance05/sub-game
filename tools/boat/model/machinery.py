@@ -172,7 +172,9 @@ def cock(m, r=.016, col=SEA, w=K['red']):
     with lie(m, (0, 0, 0)): m.turned([[r * 1.1, r], [r * 1.1, r * 2.2], [r * .35, r * 2.4], [r * .35, r * 4.6], [0, r * 4.6]], col, 'paint', 6)
     with lie(m, (0, 0, r * 4.5)): th = np.linspace(0, 2 * np.pi, 11); Mesh.pipe(m, np.stack([np.cos(th), 0 * th, np.sin(th)], -1) * r * 2.5, r * .38, w, 'paint', 4, closed=True, step=1); m.box(r * 4.8, r * .4, r * .6, w, r=0, skip='xX'); m.box(r * .6, r * .34, r * 4.8, w, r=0, skip='zZ')
 def transit(m, x, y, w):
-    """Where pipes or cables go into a wall or into the insulation: a welded frame with black packing, zero on the wall"""
+    """Where pipes or cables go into a wall or into the insulation: a welded frame with black packing, zero on the wall. On the curved hull the wall comes nearer the further one goes from the middle"""
+    b = getattr(m, 'bow', 0)
+    if b: m.push((0, y, y * y / 2 / b), ('x', -y / b)); m.bow = 0; transit(m, x, 0, w); m.bow = b; m.pop(); return
     m.box(w + .05, .10, .07, SEA, r=.003, at=(x, y, -.014), skip='z'); m.box(w + .015, .065, .072, 0x2f3335, 'rubber', r=.002, at=(x, y, -.012), skip='z'); [hexhead_(m, .007, .008, (x + a * (w / 2 + .016), y + b * .038, .021)) for a in (-1, 1) for b in (-1, 1)]
 def hexhead_(m, r, h, at): m.push(at, *TURN['z']); hexhead(m, r, h, K['steel'], (0, 0, 0)); m.pop()
 KINDS = ['STARTER', 'DRAIN', 'LEVEL', 'SPACE HEATER', 'FAN', 'ALARM', 'VIBRATION', 'LIGHTING', 'SOUND', 'FLOOD', 'SMOKE', 'PRESSURE']
@@ -215,7 +217,7 @@ def dressed(m, d, zs, rows, seed=0, skip=()):
         for s in (1, -1):
             for j, a in enumerate(rows):
                 if rnd.random() < .12 or (i, s, j) in skip: continue
-                with at_hull(m, d, z + rnd.uniform(-.28, .28), a + rnd.uniform(-.03, .03) if s > 0 else np.pi - a + rnd.uniform(-.03, .03)): item(m, rnd, [0, 1, 2, 3, 4, 1, 0][int(rnd.integers(7))], .28, .3)
+                with at_hull(m, d, z + rnd.uniform(-.28, .28), a + rnd.uniform(-.03, .03) if s > 0 else np.pi - a + rnd.uniform(-.03, .03)): m.bow = float(d.R(z)); item(m, rnd, [0, 1, 2, 3, 4, 1, 0][int(rnd.integers(7))], .28, .3); m.bow = 0
 def wall(m, z, g, y, l, seed=0):
     """Things on a bulkhead: [x, height, kind, how far its pipes go up, and down]"""
     rnd = np.random.default_rng(seed + 300)

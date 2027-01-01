@@ -513,7 +513,7 @@ def aux1(boat):
     """Deck 1: where one comes out of the passage. Escape trunk, launch tubes, the well of the launcher, both main steam pipes along the sides"""
     m, d, ((z0, g0), (z1, g1)) = room_of(boat, 1, ['reactor-auxiliary'], ()); m.air = [[-2.9, D1, 28.1], [2.9, 5.5, 38.9]]; m.eye = [0, D1 + 1.5, 30.6]
     with m.part('escape.trunk'), m.push((0, 0, 29.2)):
-        m.turned([[.50, 5.10], [.64, 5.11], [.66, 5.14], [.66, 5.22], [.60, 5.24], [.60, 5.9]], 0xb9a23a, 'paint', 44); m.turned([[0, 5.02], [.3, 5.04], [.46, 5.09], [.50, 5.12], [.50, 5.16]], 0xc3c8bd, 'paint', 40, sharp=60); bolts(m, .60, 18, 5.115, .014, -.02)
+        m.turned([[.50, 5.10], [.64, 5.11], [.66, 5.14], [.66, 5.22], [.60, 5.24], [.60, 5.9]], 0xb9a23a, 'paint', 44); m.turned([[0, 5.02], [.3, 5.04], [.46, 5.09], [.50, 5.112], [.56, 5.125]], 0xc3c8bd, 'paint', 40, sharp=60); bolts(m, .60, 18, 5.115, .014, -.02)
         with m.push((0, 5.0, 0), ('x', np.pi)): wheel(m, .17, 0xc8c8bc, 5)
         m.box(.16, .07, .10, IRON, at=(-.56, 5.06, 0)); [m.pipe([[q, 5.08, .42], [q, 4.93, .42], [q * .4, 4.93, .42]], .012, K['yellow'], 'steel', 7, bend=.03) for q in (-.16, .16)]
         with m.push((0, 5.17, .665)): m.box(.56, .09, .004, K['white'], 'plastic', r=.001); m.word('ESCAPE TRUNK', .05, at=(0, 0, .003), ink=0x15181a)
