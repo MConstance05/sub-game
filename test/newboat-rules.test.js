@@ -46,3 +46,13 @@ test('it comes to rest where it floats, after an emergency blow and after a slow
     let top = -999; for (let i = 0; i < 60 / DT; i++) { g.tick(DT); top = Math.max(top, a.y); } assert.ok(Math.abs(a.y + 4.7) < 0.5 && Math.abs(a.pitch) < 0.06, `settled at ${a.y}, ${a.pitch}`); assert.ok(blow ? top > -2 && top < 12 : top < -4.4, `highest ${top}`);
   }
 });
+// Radius of every weapon and how far it reaches behind and ahead of its middle, folded as it is in its tube, in the measures of its model (tools/boat/deploy.mjs shows them leaving)
+const FOLDED = { torpedo: ['t', 0.57, 4.4, 4.75], needle: ['t', 0.54, 4.57, 4.62], nuketorp: ['t', 0.7, 5.21, 5.52], tomahawk: ['t', 0.67, 4.35, 5.62], cruise: ['c', 0.66, 5, 5.38], hyper: ['c', 0.75, 5.2, 4.59], drone: ['p', 0.5, 3.27, 3.62], buoy: ['b', 0.39, 0.91, 0.91] };
+test('every weapon has one size, and that size fits its own tube', () => {
+  for (const [name, [tube, r, back, front]] of Object.entries(FOLDED)) { const x = next.sizes[name], t = next.tubes[tube]; assert.ok(r * x < t.r, `${name} is ${(r * x).toFixed(2)} wide, its tube ${t.r}`); assert.ok((back + front) * x < t.deep + 0.05, `${name} is ${((back + front) * x).toFixed(1)} long, its tube ${t.deep}`); }
+});
+test('a torpedo stays on the line of its tube until its tail is out, also while the boat turns and runs', () => {
+  const { g, a } = duel({ far: 1500, seed: 5 }); Object.assign(a, { v: 12, thr: 5, y: -40, orderY: -40 }); g.input('a', { rudder: 1 }); a.tubes.fill(0); g.action('a', { a: 'torpedo', hdg: a.hdg + 0.3 }); const o = g.torpedoes.at(-1), k = [...a.ports.keys()][0]; let out = 0, n = 0;
+  for (let i = 0; i < 60; i++) { g.tick(DT); const p = inBoat(a, o), [m, e] = tubeOf(k).tube, d = e.map((v, j) => v - m[j]), l = Math.hypot(...d), w = p.map((v, j) => v - m[j]), at = (w[0] * d[0] + w[1] * d[1] + w[2] * d[2]) / l, off = Math.hypot(...w.map((v, j) => v - (d[j] * at) / l)); if (Math.hypot(...p.map((v, j) => v - next.places.t[+k.slice(1)][j])) < 4.5 || o.hold > 0) { n++; assert.ok(off < 0.12, `${off} beside the tube, step ${i}`); } else { out = i; break; } }
+  assert.ok(n > 15 && out > 0, `${n} steps in the tube`);
+});
