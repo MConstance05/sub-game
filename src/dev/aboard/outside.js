@@ -2,6 +2,8 @@
 // The list of hatches belongs to the captain's page; the others ask there and get it back with the common plan (share.js: `way`, `plan.ways`)
 import { createDeck } from './deck.js';
 import { LEVELS, TRUNKS, WHY } from './hatches.js';
+import { openings } from '../boats/openings.js';
+import next from '../boats/next.js';
 
 const SINKS = -0.25, LOW = 0.35; // metres a second down that count as diving; how near the sea may come to an open hatch before the crew shuts it
 
@@ -24,5 +26,6 @@ export function outside(ship, g) {
   deck.step(0.001, null); deck.rehearse(g.stage.renderer, ship.cam);
   return { deck, order, state: () => hatches.state(), step: tick, idle(dt) { deck.step(dt, null); tick(dt); }, home: () => deck.home(), inlets: () => hatches.inlets() };
 }
-// Lids of weapons that stand open are in the way: none yet, until the hull says where each one stands
-const lids = () => [];
+// Weapon hatches in the deck that stand open now: nobody walks over those, [x0, x1, z0, z1]
+const PORTS = new Map(openings(next).filter((o) => o.kind === 'port' && o.at[1] > 5.5).map((o) => { const r = Math.sqrt(o.area / Math.PI) + 0.2, [x, , z] = o.at; return [o.place, [x - r, x + r, z - r, z + r]]; }));
+export const lids = (b) => [...(b?.pt ?? []), ...[b?.bay, ...(b?.bays ?? []), ...(b?.hs ?? [])].filter(Boolean).map((q) => `n${q[0]}`)].map((k) => PORTS.get(k)).filter(Boolean);

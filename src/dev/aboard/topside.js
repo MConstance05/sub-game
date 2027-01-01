@@ -43,7 +43,7 @@ export function createTopside(boat, { height = 1.79, hatches = createHatches() }
     hold(on) { held.on = !!on; },
     // want: { ahead, side: -1 to 1, run }. push: metres a second squared that throw people about, in the boat (sway.js). boatSpeed: through the water. blocks: lids of weapons that stand open now
     step(dt, want = {}, now = {}) {
-      if (!me.where || !(dt > 0)) return me; pose = now.pose ?? pose; sea = now.sea ?? sea; flow = Math.abs(now.speed ?? 0); me.blocks = [...lids(), ...(now.blocks ?? [])]; me.said = null; held.much += ((held.on ? 1 : 0) - held.much) * Math.min(1, dt * 7); if (!pose) return me;
+      pose = now.pose ?? pose; sea = now.sea ?? sea; flow = Math.abs(now.speed ?? 0); if (!me.where || !(dt > 0)) return me; /* the hatches ask how high the sea stands also while nobody is out */ me.blocks = [...lids(), ...(now.blocks ?? [])]; me.said = null; held.much += ((held.on ? 1 : 0) - held.much) * Math.min(1, dt * 7); if (!pose) return me;
       if (me.going) { const s = me.going; s.t = Math.min(1, s.t + dt / s.long); const k = ease(s.t), up = s.to[1] > s.from[1] ? Math.min(1, k * 1.35) : Math.max(0, (k - 0.26) / 0.74); me.at = [s.from[0] + (s.to[0] - s.from[0]) * k, s.from[1] + (s.to[1] - s.from[1]) * up, s.from[2] + (s.to[2] - s.from[2]) * k]; me.speed = 0.4; if (s.t >= 1) me.going = null; under(); return me; }
       if (me.where === 'ladder') climb(dt, want); else if (me.where === 'swim') swim(dt, want); else foot(dt, want, now.push ?? [0, 0, 0]); under(); return me;
     },

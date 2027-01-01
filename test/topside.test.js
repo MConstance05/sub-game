@@ -54,6 +54,7 @@ test('hatches: not against the sea, not onto somebody, and an open one under wat
   for (let i = 0; i < 10; i++) h.step(DT, deep); const [a] = h.inlets(); assert.equal(a.id, id); assert.equal(a.room, 'trunk.aft'); assert.ok(Math.abs(a.area - Math.PI * 0.52 ** 2) < 1e-6); assert.equal(a.head, 3); assert.equal(h.refuses(id, false), 'pours');
   h.tell({ water: { aft: 1.2 }, stuck: { 'hatch.fore.top': 'jammed' } }); assert.equal(h.refuses('hatch.aft.low', true), 'water'); assert.equal(h.refuses('hatch.fore.top', true), 'jammed');
 });
+test('the sea keeps a hatch shut also while nobody is outside', () => { const q = scene({ pose: { x: 0, y: -40, z: 0, h: 0, p: 0, r: 0 } }); q.run(0.1); assert.equal(q.h.refuses('hatch.fore.top', true), 'sea'); assert.equal(q.h.refuses('hatch.fore.low', true), null); });
 test('the crew shuts what stands open before the boat dives, later if somebody is still out there', () => {
   const late = (keep) => { const h = createHatches(); h.order('hatch.fore.top', true); h.order('hatch.fore.low', true); for (let i = 0; i < 200; i++) h.step(DT); let t = 0; while (!h.shut && t < 60) { h.crew(DT, { diving: true, keep: () => keep }); h.step(DT); t += DT; } return t; };
   assert.ok(late(false) > CREW.react && late(false) < 8); assert.ok(late(true) > CREW.wait && late(true) < 20);
