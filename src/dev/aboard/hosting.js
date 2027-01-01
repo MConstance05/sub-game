@@ -7,7 +7,7 @@ import { Peer } from 'peerjs';
 import { Session } from '../../net/session.js';
 import { PROTOCOL } from '../../sim/constants.js';
 import { BROKER } from './crewline.js';
-import Keeper from './keep-worker.js?worker';
+import Keeper from './keep-worker.js?worker'; // oxlint-disable-line import/default -- made by Vite
 export const PREFIX = 'sub-game-v1-'; // as in session.js, held against it by test/aboard-heir.test.js
 const CLAIM = 90_000; // for so long the old host's code is asked for: the service keeps it for up to a minute when a computer simply goes dark
 

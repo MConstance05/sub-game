@@ -66,7 +66,7 @@ The copy holds everything in the match, hidden enemies too. It goes only to the 
 
 The differences in boats sunk and lost are within chance. What can be read from it: nothing is left undone with any crew, two share the work unevenly (command has most of it), and **the fourth is better at sonar than at engineering**, because repairs run by themselves today. Engineering becomes a station of its own with damage, flooding and repair priorities (stage E). Stand-ins say nothing about whether it is fun; that needs people.
 
-- `node tools/boat/aboard.mjs tools/boat/heir.mjs <folder> --size 320x180`: the captain's window is closed in the middle of a match, and the match goes on in the other (1 January 2027).
+- `node tools/boat/aboard.mjs tools/boat/heir.mjs <folder> --size 320x180`: the captain's window is closed in the middle of a match, and the match goes on in the other (1 January 2027). The same with a captain who loads the page again: they come back as one of the crew.
 - Over the real connecting service, with three separate browsers on one computer and without pictures: host closed or left, next in command plays on after less than a second, the other boat is back in its seat after 11.
 
 ## Not done, and known limits

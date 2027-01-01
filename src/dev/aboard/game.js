@@ -23,7 +23,7 @@ const SLOTS = { torpedo: 'torpedo', missile: 'missile', hyper: 'hyper', decoy: '
 const codeOf = (e) => (e.shiftKey && ['Space', 'KeyC', 'Digit2', 'KeyU'].includes(e.code) ? `Shift${e.code.replace('Key', '')}` : e.code), esc = (t) => String(t).replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // Was this page in command a moment ago, before it was loaded again? Then the boat has somebody else by now, and this page comes back to it
-const wasAboard = () => { try { const q = JSON.parse(sessionStorage.getItem('subgame.aboard')); sessionStorage.removeItem('subgame.aboard'); return q && Date.now() - q.at < 60_000 ? q : null; } catch { return null; } };
+const wasAboard = () => { try { const q = JSON.parse(sessionStorage.getItem('subgame.aboard')); sessionStorage.removeItem('subgame.aboard'); return q && Date.now() - q.at < 300_000 ? q : null; } catch { return null; } };
 
 export async function start(game) {
   const { stage, play, interp, hud, sound } = game, query = new URLSearchParams(location.search || (/nextboat-mate/.test(location.hash) ? '?mate' : '')), back = wasAboard(); if (back && !query.has('mate')) query.set('mate', back.next); let joins = query.has('mate'), self = 'me'; const draw = stage.render.bind(stage), rawSend = Session.prototype.send, rawReceive = Session.prototype.receive, kit = await loadAboard();
@@ -60,7 +60,7 @@ export async function start(game) {
   const go = (mate = null) => { const q = new URLSearchParams(location.search); if (!q.has('nextboat')) { location.hash = mate === null ? 'nextboat' : 'nextboat-mate'; location.reload(); return; } q.delete('mate'); if (mate !== null) q.set('mate', mate); location.assign(`${location.pathname}?${q.toString().replace(/=(?=&|$)/g, '')}`); };
   // Somebody else has command now, so this page comes aboard again as one of the crew
   function stepDown() { if (stepping) return; stepping = true; go(captain.next ?? ''); }
-  let stepping = false, codeHere = '', probe = null, lastNext = null;
+  let stepping = false, sought = 0, codeHere = '', probe = null, lastNext = null;
   prepare({
     async kept(s, text) { s.copy = text ? await squeeze(text) : null; },
     leaves(s) { if (joins || s !== game.session || !game.round || !captain?.heir || !kept()) return false; captain.gone(); setTimeout(() => { if (!stepping) go(); }, 400); return true; },
@@ -135,7 +135,7 @@ export async function start(game) {
     const now = performance.now(), real = Math.min(1, (now - last) / 1000), dt = Math.min(0.1, real); last = now; if (joins) mate.step(real, where()); // who is still there goes by the clock, also where pictures come slowly
     if (game.round !== round) { round = game.round; known.clear(); lock = null; if (ship) Object.assign(ship.state, { log: [], names: {}, trail: [], c: [] }); if (!round && inside) { inside = false; document.body.classList.remove('aboard'); } }
     if (round && !round.watched) { if (me()) board(); if (!joins) { captain.step(real); if (captain.heir) lastNext = { code: captain.next }; } share(); if (ship) { feed(interp.latest); settle(); const o = others(); for (let i = 0; i < 3; i++) ship.watch.other(i, o[i]?.at ? o[i] : null); } }
-    if (inside && !me()) enter(false); if (back && joins && mate.lost && !game.round && now > 25_000) go(); words(); if (rehearse && --rehearse === 0) rehearsed(); if (!inside) { draw(); return; }
+    if (inside && !me()) enter(false); if (back && joins && mate.lost && !game.round && (sought += real) > 20) go(); words(); if (rehearse && --rehearse === 0) rehearsed(); if (!inside) { draw(); return; }
     ship.step(dt); const began = performance.now(); ship.render(stage.renderer); cost += (performance.now() - began - cost) * 0.05;
   };
 
