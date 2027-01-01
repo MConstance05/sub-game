@@ -115,7 +115,7 @@ def search(args):
             for k in np.unique(key):
                 s = i[key == k]; x, y = int(k // (len(m.F) + 1)), int(k % (len(m.F) + 1)); same = np.abs(C[F[tri[s], 0]] - C[F[bad[s], 0]]).sum(1).mean() < .02 and (L[F[tri[s], 0]] == L[F[bad[s], 0]]).all(); say('flicker' + (', same colour' if same else ''), w[s].sum() * 1e4 / 2, np.median(p[s], 0), x, f'with {m.names[tags[y]]} {m.who[y]}')
     if 'loose' in only:
-        lo, hi = np.array([p.min(0) for p in m.P]), np.array([p.max(0) for p in m.P]); par = np.arange(len(lo)); find = lambda a: a if par[a] == a else find_(par, a); order = np.argsort(lo[:, 2]); act = []; sys.setrecursionlimit(100000); verts = [q for q in m.P]; big = np.flatnonzero((hi - lo).max(1) > 3.5); root = big[0]
+        lo, hi = np.array([p.min(0) for p in m.P]), np.array([p.max(0) for p in m.P]); par = np.arange(len(lo)); find = lambda a: a if par[a] == a else find_(par, a); order = np.argsort(lo[:, 2]); act = []; sys.setrecursionlimit(100000); verts = [q for q in m.P]; big = np.flatnonzero((hi - lo).max(1) > min(3.5, (hi - lo).max() * .9)); root = big[0]
         for k in big: par[find(k)] = find(root)
         for k in order:
             act = [q for q in act if hi[q, 2] > lo[k, 2] - NEAR]
