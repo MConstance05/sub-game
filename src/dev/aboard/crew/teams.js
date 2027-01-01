@@ -9,6 +9,8 @@ export const LEAVES = 0.03; // the share of a compartment under water from which
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), parts = new Map(next.parts.map((p) => [p.id, p])), doors = new Map(next.doors.map((d) => [d.id, d]));
 // The point of a piece that somebody at `from` works at: the nearest of its box, at a height hands reach if it has one there
 function touches(id, [x, y, z]) { const p = parts.get(id), d = doors.get(id) ?? doors.get(id?.replace?.(/^door\./, '')); if (d) return [d.at[0], d.at[1] + 1.05, d.at[2]]; if (p?.box) { const [a, b, c, w, h, l] = p.box; return [clamp(x, a - w / 2, a + w / 2), clamp(y + 1.05, b - h / 2, b + h / 2), clamp(z, c - l / 2, c + l / 2)]; } const q = p?.ball?.[0]; return q ? [...q] : null; }
+// Before a door or at a ladder nobody waits: others have to get past there
+const inTheWay = (x, y, z) => next.doors.some((d) => Math.abs(d.at[1] - y) < 0.5 && Math.abs(d.at[2] - z) < 1.5 && Math.abs(d.at[0] - x) < 1.0) || next.ladders.some((l) => Math.hypot(l.at[0] - x, l.at[1] - z) < 1.0);
 const yaw = (from, to) => Math.atan2(to[0] - from[0], -(to[2] - from[2]));
 // Two places to stand at a spot, the second beside the first
 export function createTeams(ways) {
@@ -27,7 +29,7 @@ export function createTeams(ways) {
     // Doors nobody gets through: those that are jammed, and for everybody but the repair teams those with water behind them. The host lets its teams through such a door, and their people come after them
     stuck: (me) => { if (!me?.dm) return null; const jammed = [], all = []; for (const d of next.doors) { const id = d.id.startsWith('door.') ? d.id : `door.${d.id}`; if (openState(me, id) === 'jammed shut') { jammed.push(d.id); all.push(d.id); } else if (me.dm.w && !isOpen(me, id) && behind(me, id) > DRIPS) all.push(d.id); } return all.length ? { jammed, all } : null; },
     // Places to wait, up to a dozen round each of the given spots, worked out when water first drives somebody out
-    refuges(spots) { return (this.havens ??= spots.flatMap((s) => ways.places(s.x, s.y, s.z, 12, 0.66, 14).map(([x, z], i) => ({ x, y: s.y, z, h: s.h + (i % 5) * 0.9 - 1.8, far: Math.hypot(x - s.x, z - s.z), key: `dry.${s.key}.${i}`, does2: 'stand' })))); },
+    refuges(spots) { return (this.havens ??= spots.flatMap((s) => ways.places(s.x, s.y, s.z, 12, 0.66, 14).filter(([x, z]) => !inTheWay(x, s.y, z)).map(([x, z], i) => ({ x, y: s.y, z, h: s.h + (i % 5) * 0.9 - 1.8, far: Math.hypot(x - s.x, z - s.z), key: `dry.${s.key}.${i}`, does2: 'stand' })))); },
     // Metres of water over a place, as waterOver() in read.js has it. It is asked for thousands of places while a way is looked for, so the level of a compartment is worked out once for each picture
     water(me) { if (!me?.dm?.w) return null; const up = upOf(me), seen = new Map(); return (x, y, z) => { const r = next.rooms.find((q) => z >= q.from && z < q.to); if (!r) return 0; let l = seen.get(r.id); if (l === undefined) { const share = shareOf(me, r.id); seen.set(r.id, l = share ? { d: levelOf(r.id, share, up) * up[1], mid: vessel(r.id).mid } : null); } return l ? Math.max(0, l.d - (x * up[0] + y * up[1] + (z - l.mid) * up[2])) : 0; }; } };
 }
