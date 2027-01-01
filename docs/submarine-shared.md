@@ -61,7 +61,7 @@ The rules keep `s.dmg` (form in the design, section 14.3). In the snapshot all o
 | `w: { command: 0.18 }` | Share of each compartment under water, 0 to 1, only those that are wet. `levelOf(room, share)` gives the height |
 | `f: { command: 120 }` | Water coming in now, litres a second, before the pumps |
 | `h: [[n, room, z, a, area, left, kind, wall]]` | Breaches: number, compartment, distance along the hull, angle as in `sc`, square metres, share still open, `s` seep, `l` leak, `b` breach, and the bulkhead where it is one |
-| `p: { 'pumps': 2 }` | Parts that aren't whole: 1 damaged, 2 disabled, 3 destroyed, 4 being mended |
+| `p: { 'pumps': 2 }` | Parts that aren't whole: 1 damaged, 2 disabled, 3 destroyed, 4 being mended and not working meanwhile, 5 being mended and still working |
 | `r: { 'motor': 1 }` | Reserves: 1 starting, 2 running, 3 used up |
 | `d: { 'door.…': 2 }` | Openings that aren't as usual. **Shut: 0, open: 1, jammed open: 2, jammed shut: 3, torn: 4, moving: 5.** Usual for doors: shut. Hatches: shut |
 | `t: [[n, x, y, z, job, todo]]` | Repair teams: where they are, number of the job, seconds left |
@@ -74,7 +74,7 @@ The rules keep `s.dmg` (form in the design, section 14.3). In the snapshot all o
 
 Rules for it:
 
-1. `me.dm` and `dv` are missing while there is nothing to say. Everybody reads them through one file, `src/dev/damage/read.js`: `wet(me, zone)`, `levelOf(room, share)`, `stateOf(me, part)`, `isOpen(me, opening)`, `works(me, part)`. No other file looks into the letters.
+1. `me.dm` and `dv` are missing while there is nothing to say. Everybody reads them through one file, `src/dev/damage/read.js`: `wet(me, zone)`, `waterOver(me, at)`, `levelOf(room, share, up)`, `stateOf(me, part)`, `isOpen(me, opening)`, `works(me, part)`, `lampsOf(me, zone)`, `holesOf`, `teamsOf`, `jobsOf`, `boatState`; for other boats `outsideOf(c)`. No other file looks into the letters.
 2. **Doors and hatches are the boat's, not one page's.** Today every page opens its own doors. From now on E sends `{ t: 'act', a: 'way', id, open }` through the captain; the host refuses what can't be (held by water, jammed, somebody in it, below the surface) with a reason in words. Until the damage rules answer, `mover.js` opens by itself as before, and the captain's page keeps the hatches.
 3. **Water from outside** is one list for hatches, breaches and torn ports alike, made on the host in each step: `inlets = [{ id, room, at: [x, z], y, area, head }]`, `area` in square metres times how far open, `head` metres of sea over its lowest edge as the boat lies now (0: dry), flow `0.6 * area * sqrt(2 * 9.81 * head)`. Through an open top hatch it fills the lock first, and the compartment only if the lower one is open too.
 4. `fit` (speed, turn, climb, ping, power …) and `canUse(s, place)` are the only things the rest of the rules reads.

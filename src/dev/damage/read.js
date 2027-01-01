@@ -4,13 +4,13 @@ import next from '../boats/next.js';
 import { register, works as chain } from '../boats/register.js';
 import { opening } from '../boats/openings.js';
 import { ZONES } from '../aboard/zones.js';
-import { levelOf, roomOfZone, upOf, vessel } from './rooms.js';
+import { floorOf, levelOf, roomOfZone, upOf, vessel } from './rooms.js';
 
-export { levelOf, upOf } from './rooms.js';
+export { floorOf, levelOf, upOf } from './rooms.js';
 // Numbers of the message, in words. mending: a team is at it and it does not work yet; tended: a team is at it and it goes on working meanwhile
 export const PART = ['whole', 'damaged', 'disabled', 'destroyed', 'mending', 'tended'], DOOR = ['shut', 'open', 'jammed open', 'jammed shut', 'torn', 'moving'], RESERVE = ['ready', 'starting', 'running', 'used up'];
 export const STATE = ['sailing', 'command room being lost', 'lost', 'broken up', 'imploded', 'at rest'], JOBS = ['plug', 'shore', 'mend', 'free', 'pump', 'carry'];
-const BAD = new Set(['disabled', 'destroyed', 'mending']), none = Object.freeze([]), list = register(next), rows = new Map(list.map((r) => [r.id, r])), FLOOR = { 0: -4.85, 1: 2.9, 2: 0.35, 3: -2.2 };
+const BAD = new Set(['disabled', 'destroyed', 'mending']), none = Object.freeze([]), list = register(next), rows = new Map(list.map((r) => [r.id, r]));
 export const partOf = (id) => rows.get(id) ?? null;
 
 export const hurt = (me) => !!me?.dm; // anything at all to tell
@@ -18,8 +18,8 @@ export const hurt = (me) => !!me?.dm; // anything at all to tell
 export const shareOf = (me, room) => me?.dm?.w?.[room] ?? 0;
 // The water in a zone, or null while it is dry there: { share, level: its height in the middle of the compartment, deep: metres over the floor of this zone (below 0: still under it), in: litres a second, up }
 export function wet(me, zone) {
-  const room = roomOfZone(zone) ?? zone, share = shareOf(me, room); if (!share) return null; const up = upOf(me), level = levelOf(room, share, up), z = ZONES.find((q) => q.id === zone);
-  return { room, share, level, deep: level - FLOOR[z?.deck ?? 0], in: me.dm.f?.[room] ?? 0, up };
+  const room = roomOfZone(zone) ?? zone, share = shareOf(me, room); if (!share) return null; const up = upOf(me), level = levelOf(room, share, up);
+  return { room, share, level, deep: level - floorOf(zone), in: me.dm.f?.[room] ?? 0, up };
 }
 // Metres of water over one place in the boat, 0 if it is dry. For whoever walks there, for lamps, for what floats
 export function waterOver(me, [x, y, z]) {

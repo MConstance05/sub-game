@@ -8,7 +8,7 @@ import { SCENES, tried } from '../src/dev/damage/try.js';
 import { toBoat } from '../src/dev/aboard/sway.js';
 
 test('water stands higher the more there is, and level with the sea however the boat leans', () => {
-  for (const v of vessels().values()) { assert.ok(v.holds > 300 && v.holds < 2000, v.id); let was = -9; for (let s = 0.02; s <= 1; s += 0.02) { const y = levelOf(v.id, s); assert.ok(y >= was - 1e-6 && y < 6.3, `${v.id} ${s}`); was = y; } }
+  for (const v of vessels().values()) { assert.ok(v.holds > 300 && v.holds < 2000, v.id); let was = -9; for (let s = 0.02; s <= 1; s += 0.005) { const y = levelOf(v.id, s); assert.ok(y >= was - 1e-6 && y < 6.3, `${v.id} ${s}`); if (s > 0.15 && s < 0.9) assert.ok(y - was < 0.16, `${v.id} jumps at ${s}: ${y - was}`); was = y; } }
   const b = { p: -0.2, r: 0.1 }, up = upOf(b), same = toBoat({ x: 0, y: 0, z: 0, h: 0.7, ...b }, [0, 1, 0]); up.forEach((v, i) => assert.ok(Math.abs(v - same[i]) < 1e-9));
   const me = { ...b, dm: { w: { cruise: 0.3 } } }; assert.ok(R.waterOver(me, [0, -4, -37.5]) > R.waterOver(me, [0, -4, -24.5]) + 2, 'bow down: deeper in front'); assert.ok(R.waterOver(me, [3, -3, -31]) > R.waterOver(me, [-3, -3, -31]), 'leaning to starboard: deeper there'); assert.equal(R.waterOver(me, [0, -4, -20]), 0);
 });
