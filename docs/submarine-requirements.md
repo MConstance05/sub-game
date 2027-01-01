@@ -112,9 +112,9 @@ At 3440 x 1440, High, on the owner's PC: average, slowest 1% and 0.1%, worst fra
 | Flooding and repair; several breaches | ◐ one breach: 443 at the hit, 301 beside the hole, 749 beside the jet, 741 on the flooded deck, no slow picture over 23 ms. Several breaches not timed |
 | Battle and weapon launches | ◐ |
 | Walking outside | ◐ 346 before the sail, slowest picture 10.5 ms; abaft the sail not timed |
-| Destruction, implosion | – |
+| Destruction, implosion | ◐ one lost boat: a torn end close by 153 to 157 frames a second, the break 252 to 358, an implosion 216 to 232; the first look at a torn end has one picture of 19 to 44 ms |
 | Several boats in a multiplayer battle | – |
-| Going in and out, changing stations | ✓ the first time inside costs one picture of 30 to 43 ms; rooms arriving at most 29 ms |
+| Going in and out, changing stations | ✓ the first time inside costs one picture of 27 to 43 ms, once 96; rooms arriving at most 29 ms |
 | Crews of the public game: 1,639 MB of graphics memory, goal 1,600, without loss of looks | – |
 
 No detailed insides of distant boats.
