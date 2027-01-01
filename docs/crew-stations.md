@@ -56,7 +56,7 @@ The differences in boats sunk and lost are within chance. What can be read from 
 
 ## Not done, and known limits
 
-- The line between computers (`crewline.js`) has never been tried: the computer it was written on cannot reach the service that connects players.
+- The line between computers (`crewline.js`) was tried once, with two separate browsers on one computer over the real connecting service: code, joining and a large message work (1 January 2027). A whole match between two computers in two homes has not been played. A page that vanishes is noticed by its silence, after 3 seconds.
 - If the captain's page closes, the boat is lost for the mates too. In stage F the host of the match should hold the crew and the rules.
 - Mates at the seats for defence, echo log, radio and in the captain's chair are not seen by others.
 - Two captains in one browser would mix up their crews.
