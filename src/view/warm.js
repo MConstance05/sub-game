@@ -60,7 +60,7 @@ export function createWarmUp({ renderer, scene, camera, ocean, effects, echoes, 
     // A few at a time, so that the bar keeps moving
     for (const make of [
       () => [new THREE.Mesh(ocean.userData.fine(), ocean.userData.stormy)], // the sea while a blast runs through it
-      () => { const boat = createSubmarine(), u = boat.userData; u.scars([[-4, 0.6, 5]]); u.ports(['c0', 's0', 'a0', 't0', 'b0', 'p0', 'd0', 'm0'], [[0, 1, 0]]); u.pod([1, 1, 0, 0.5, 0]); return [boat]; }, // the scar opens the hull, which builds the rooms inside and the torn plates
+      () => { const boat = createSubmarine(), u = boat.userData; u.scars([[-4, 0.6, 5]]); u.ports(['c0', 's0', 'a0', 't0', 'b0', 'p0', 'd0', 'm0'], [[0, 1, 0], [1, 1, 1]]); u.pod([1, 1, 0, 0.5, 0]); return [boat]; }, // the scar opens the hull, which builds the rooms inside and the torn plates
       () => [1, 2, 3].map((k) => { const boat = createSubmarine(); boat.userData.pod([1, 1, 0, 0.3, k === 1 ? 1 : 0, k]); return boat; }), // what else the launcher in the deck can be
       () => { const half = createSubmarine(); half.userData.slice(-99, 0); return [half]; }, // with the torn ends of a boat that has broken in two
       () => [createSeaRocket(), createCanister(), createIcbm('regular'), createIcbm('deep'), createSail(), createScrap(), createTorpedo(), createNeedle(), createNukeTorp(), createBooster(), createMissile('cruise'), createMissile('tomahawk'), createHyper(), createCapsule(), createCapsule('cap'), createCapsule('tube'), createSalvoRocket(), createDart('anti'), createDart('sam'), createDart('shield'), createDart('slim'), createRound(), createDecoy(), createArray()],

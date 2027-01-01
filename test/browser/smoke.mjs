@@ -1,5 +1,5 @@
 // Plays the built game once in a real browser, the way a player does, with keys and clicks only: load, menu, a match alone, steer, dive, a torpedo, a hypersonic missile, the map,
-// back to the menu, a second match, a match that ends with an error, and a start without files. Fails if a step doesn't work, a file is missing, or anything is written as an error.
+// back to the menu, a second match, a match that ends with an error, a window that changes its size while loading, and a start without files. Fails if a step doesn't work, a file is missing, or anything is written as an error.
 //   npm run smoke                  builds the game first
 //   npm run smoke -- --dist dist   a built game that is there already
 //   --out <folder>                 where the pictures and summary.md go (.perf/smoke). CHROME=<path> for another browser
@@ -65,6 +65,13 @@ try {
   await p.close();
   const failing = async (name, init, url, words) => { const q = await open([init]); if (url) { await q.send('Network.setBlockedURLs', { urls: url }); await q.send('Network.setCacheDisabled', { cacheDisabled: true }); } await q.go(site.url, 'document.querySelector("#load.failed")', { timeout: SLOW }); const says = await q.ev('document.getElementById("load").innerText'); is(words.test(says), `it says: ${says}`); is(await q.ev('!!document.querySelector("#load button")'), 'no button to reload'); await q.picture(name); await q.close(); };
   await step('Without WebGL it says what to do', () => failing('8-no-webgl', 'const was = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : was.call(this, k, ...a); };', null, /WebGL/));
+  // The size changes as soon as the game listens for it, long before the ship is there, and then once more for real
+  await step('The window may change its size while the game loads', async () => {
+    const q = await open(["const was = window.addEventListener; window.addEventListener = function (k, ...a) { was.call(this, k, ...a); if (k === 'resize') setTimeout(() => { window.early = !document.querySelector('#load.done'); dispatchEvent(new Event('resize')); }); };"]);
+    await q.go(site.url, 'window.early !== undefined', { timeout: SLOW }); is(await q.ev('window.early'), 'the game had loaded already'); await q.send('Emulation.setDeviceMetricsOverride', { width: 640, height: 480, deviceScaleFactor: 1, mobile: false });
+    await q.until(loaded, { timeout: 480_000 }); is(!(await q.ev('!!document.querySelector("#load.failed")')), `it says: ${await q.ev('document.getElementById("load").innerText')}`);
+    const k = await q.ev('(() => { const c = document.getElementById("view"); return c.width / c.height; })()'); is(Math.abs(k - 640 / 480) < 0.02, `the picture has the proportions ${k.toFixed(3)}`); clean(q); await q.close();
+  });
   await step('Without its script it says so', () => failing('9-no-script', '', ['*index-*.js'], /could not be downloaded/));
 } catch (e) { failed = e; await p?.picture('failed').catch(() => {}); }
 const lines = ['### Browser test of the built game', '', failed ? '**It failed.** The pictures are in the artifact.' : 'All steps passed.', '', '| Step | Result | Seconds |', '| --- | --- | ---: |', ...steps.map(([n, ok, ms, why]) => `| ${n} | ${ok ? 'passed' : `**failed**: ${why.replace(/\|/g, '/').replace(/\n/g, '<br>').slice(0, 700)}`} | ${(ms / 1000).toFixed(1)} |`), ''];
