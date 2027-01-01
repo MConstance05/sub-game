@@ -618,7 +618,7 @@ Each stage ends with a measurement on the main computer, and is worth having by 
 | --- | --- | --- | --- | --- |
 | **0. Know** | *Left:* test on the two other computers (section 11). Done: long frames of the fullest match, look-ups and garbage in `npm run perf` | Every later choice depends on it | Small | – |
 | **1. Quick repairs** | R2, R1, R4, R8. **Done, live since 31 December** (section 15) | Best ratio of gain to risk, all measured | Small to medium | Unchanged |
-| **2. Steady frames** (recommended next) | R6 second half, R3, R7 and the largest part of R5: **done, wait for the owner's approval** (sections 16 and 17). Left: the rare single frames of 17 to 21 ms | The last frame over 16.67 ms, then the slowest 1% and laptops | Medium | Unchanged |
+| **2. Steady frames** (recommended next) | R6 second half, R3, R7 and the largest part of R5: **done, live since 1 January 2027** (sections 16 to 18). Left: the rare single frames of 17 to 25 ms, and the first second of a battle | The last frame over 16.67 ms, then the slowest 1% and laptops | Medium | Unchanged |
 | **3. Memory** | R11: trial with one model, then all | Makes room for the crew and rooms | Medium | Compare each |
 | **4. Distance** | R10, then R9: jet, helicopter, destroyer, carrier, submarine | The largest lasting gain for the processor | Large, one model at a time | Compare each |
 | **5. Settings** | R12 with Low to Ultra and Custom | Now there is something to set | Medium | High unchanged |
@@ -786,3 +786,18 @@ Frames over 16.67 ms, in 24 runs each: five before (16.9 to 18.9 ms), four after
 - R5: about 1,230 → 890 KB of garbage a frame in the fullest match (one profile each). Snapshots and the look-ups of three.js make most of what is left.
 
 Correction to section 16's leak check: about 3 shapes a round stay on the card in the carrier test and 4 in the guide, on `main` too. They are figures of the present crews that are not cleared away. Pull request 130 replaces these crews and should be checked for it.
+
+## 18. The 0.1% lows measured again
+
+1 January 2027. Main with pull request 156 (`74c32d7`) and pull request 157 in turns, twelve runs each. Both are live (main `67697cf`).
+
+| Scene | Average FPS | Slowest 1%, FPS | Slowest 0.1%, FPS (median of the runs) |
+| --- | --- | --- | --- |
+| Large fleet, second scene | 116 → 142 | 93 → 115 | 84 → 112 |
+| Flight deck, first scene | 170 → 201 | 134 → 151 | 121 → 132 |
+| Carrier from the air, third scene | 151 → 171 | 108 → 118 | 79 → 80 |
+| Large fleet, first scene | 115 → 143 | 91 → 97 | 80 → 82 |
+
+The worse values of section 17 did not come back. When the fleet was the first scene, slower frames gathered just after the measuring began, in 6 of 12 runs with pull request 157 and in none without. Recorded from the first frame on (ten runs each), **every version has about 0.2 s of slower frames within the first second or so of a battle.** In the first 1.5 s, all ten runs together, 42 frames were over 16.67 ms before and 13 after. The likely cause is that the browser translates the code while it runs for the first time; this isn't proven.
+
+For later comparisons: four runs are too few for the slowest 0.1%, take twelve, and play another scene first.
