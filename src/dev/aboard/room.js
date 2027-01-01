@@ -2,7 +2,7 @@
 // signal lamps. The light was worked out beforehand and lies in the points, four numbers for four groups of lamps (white, displays, red, battery lanterns): `light` mixes them, so
 // lamps can dim, flicker and fail for nothing. What shines back comes from a picture of the room taken in the room itself whenever the light changes.
 import * as THREE from 'three';
-import { SCORCH, SOAK, TEAR, soakUniforms } from '../damage/soaked.js'; // holes and water
+import { takeOut } from './crew/chairs.js'; import { SCORCH, SOAK, TEAR, soakUniforms } from '../damage/soaked.js'; // holes and water
 
 const EMPTY = new Uint8Array(0);
 export const SURFACES = ['paint', 'steel', 'plastic', 'vinyl', 'floor', 'lagging', 'rubber', 'gloss', 'grille', 'cloth', 'wood', 'tread', 'polished', 'sheet', 'epoxy', 'grit', 'studs', 'quarry', 'plate'];
@@ -34,6 +34,7 @@ export function createRoom(data, surfaces, words, { screens = null, keep = true 
   const at = (k, name, norm) => { const { array, each } = data.a[k]; return [name, new THREE.BufferAttribute(array, each, norm)]; }, geo = (l, index) => { const q = new THREE.BufferGeometry(); for (const [n, a] of l) q.setAttribute(n, a); if (index) q.setIndex(new THREE.BufferAttribute(index, 1)); return q; }, mesh = (q, o) => { const m = new THREE.Mesh(q, new THREE.ShaderMaterial({ uniforms: u, ...o })); m.frustumCulled = false; m.matrixAutoUpdate = false; g.add(m); return m; };
   const points = [at('position', 'position'), at('normal', 'normal', true), at('uv', 'uv'), at('color', 'aColor', false), at('light', 'aLight', true)], index = new THREE.BufferAttribute(data.a.index.array, 1), share = () => { const q = new THREE.BufferGeometry(); for (const [n, a] of points) q.setAttribute(n, a); q.setIndex(index); q.boundingSphere = ball; return q; }, ball = new THREE.Sphere(low.clone().add(high).multiplyScalar(0.5), low.distanceTo(high) / 2);
   if (!keep) for (const a of [...points.map((q) => q[1]), index]) a.onUpload(function () { this.array = EMPTY; }); // ten megabytes a room that only the graphics card needs from then on. If it loses them, the rooms are fetched again (rooms.js)
+  const loose = (data.loose ?? []).map((c) => ({ c, list: takeOut(c, data.a.position.array, data.a.color.array, data.a.index.array) })); // chairs somebody pushes back
   const solid = mesh(share(), {
     vertexShader: `attribute vec4 aColor, aLight; varying vec3 vP, vN, vC; varying vec2 vU; varying vec4 vL; flat varying int vS; uniform float uPer[${SURFACES.length}]; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; vC = pow(aColor.rgb / 255.0, vec3(2.2)); vS = int(aColor.a + 0.5); vU = uv * uPer[vS]; vL = aLight; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `precision highp sampler2DArray; varying vec3 vP, vN, vC; varying vec2 vU; varying vec4 vL; flat varying int vS; uniform sampler2DArray uLayers; ${LIT} ${SOAK}
@@ -67,7 +68,10 @@ export function createRoom(data, surfaces, words, { screens = null, keep = true 
   const panes = data.panes?.length ? data.panes : keep ? [{ p: Array(4).fill(data.eye), c: 0 }] : null; // the first room has one of no size, so that its program is there before the reactor is
   if (panes) mesh(flat(panes, (o) => { const c = new THREE.Color(o.c); return { aC: [c.r, c.g, c.b] }; }), { transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'attribute vec3 aC; varying vec3 vC, vP; void main() { vC = aC; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `varying vec3 vC, vP; ${LIT} void main() { vec3 n = normalize(cross(dFdx(vP), dFdy(vP))), v = normalize(cameraPosition - vP); if (dot(n, v) < 0.0) n = -n; float nv = clamp(dot(n, v), 0.02, 1.0), f = 0.04 + 0.96 * pow(1.0 - nv, 5.0), a = mix(0.10, 0.9, f); gl_FragColor = vec4(mirrored(vP, reflect(-v, n), 0.05) * f / a + vC * 0.02 * uShine, a); ${OUT} }` });
-  const me = { group: g, solid, fine, dots, data, uniforms: u, target, movers,
+  for (const o of loose) { const q = share(); q.setIndex(new THREE.BufferAttribute(o.list, 1)); o.m = new THREE.Mesh(q, solid.material); o.m.frustumCulled = false; o.m.matrixAutoUpdate = false; g.add(o.m); }
+  const me = { group: g, solid,
+    // A loose chair, pushed back from its table by so many metres
+    slide(id, by) { const o = loose.find((q) => q.c.id === id); if (!o || o.by === by) return; o.by = by; o.m.matrix.makeTranslation(-Math.sin(o.c.h) * by, 0, Math.cos(o.c.h) * by); o.m.matrixWorldNeedsUpdate = true; }, fine, dots, data, uniforms: u, target, movers,
     // Draws only the stretches in view, and the small things only within `near` metres
     cull(frustum, eye, near = 9) { put(solid, runs[0].filter((r) => frustum.intersectsBox(r.box))); put(fine, runs[1].filter((r) => r.box.distanceToPoint(eye) < near && frustum.intersectsBox(r.box))); }, whole() { put(solid, runs[0]); put(fine, runs[1]); },
     // A door, a ring, a torpedo: turned by an angle about its axis, moved along it, or anywhere (at); gone: not there
