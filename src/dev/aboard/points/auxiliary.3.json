@@ -1,0 +1,13 @@
+{ "points": [
+{"id": "auxiliary.3.rail.0", "kind": "rail", "at": [0.45, -0.15, 34.05], "face": [0.0, -1.0, 0.0], "along": [0.0, 0.0, 1.0], "size": 0.031, "long": 8.9},
+{"id": "auxiliary.3.rail.1", "kind": "rail", "at": [-0.4, -0.15, 28.85], "face": [0.0, -1.0, 0.0], "along": [1.0, 0.0, 0.0], "size": 0.031, "long": 8.0},
+{"id": "auxiliary.3.rail.2", "kind": "rail", "at": [-2.95, -0.15, 37.8], "face": [0.0, -1.0, 0.0], "along": [1.0, 0.0, 0.0], "size": 0.031, "long": 2.7},
+{"id": "auxiliary.3.rail.3", "kind": "rail", "at": [1.35, -0.15, 36.4], "face": [0.0, -1.0, 0.0], "along": [0.0, 0.0, 1.0], "size": 0.031, "long": 4.2},
+{"id": "auxiliary.3.rail.4", "kind": "rail", "at": [-4.5, -0.2, 31.65], "face": [0.0, -1.0, 0.0], "along": [0.0, 0.0, 1.0], "size": 0.031, "long": 3.7},
+{"id": "auxiliary.3.rail.5", "kind": "rail", "at": [-4.5, -0.2, 35.7], "face": [0.0, -1.0, 0.0], "along": [0.0, 0.0, 1.0], "size": 0.031, "long": 2.2},
+{"id": "auxiliary.3.rail.6", "kind": "rail", "at": [1.27, -1.2, 31.525], "face": [0.0, 1.0, 0.0], "along": [0.0, 0.0, 1.0], "size": 0.038, "long": 3.65},
+{"id": "auxiliary.3.rail.7", "kind": "rail", "at": [1.27, -1.2, 35.95], "face": [0.0, 1.0, 0.0], "along": [0.0, 0.0, 1.0], "size": 0.038, "long": 1.7},
+{"id": "auxiliary.3.rail.8", "kind": "rail", "at": [-1.56, -1.2, 35.275], "face": [0.0, 1.0, 0.0], "along": [0.0, 0.0, 1.0], "size": 0.038, "long": 3.05},
+{"id": "auxiliary.3.rail.9", "kind": "rail", "at": [-0.52, -1.2, 30.725], "face": [0.0, 1.0, 0.0], "along": [0.0, 0.0, 1.0], "size": 0.038, "long": 1.05},
+{"id": "auxiliary.3.rail.10", "kind": "rail", "at": [-0.52, -1.2, 32.875], "face": [0.0, 1.0, 0.0], "along": [0.0, 0.0, 1.0], "size": 0.038, "long": 1.05}
+], "places": [] }

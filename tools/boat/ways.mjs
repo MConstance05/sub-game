@@ -9,6 +9,8 @@ import { hinge } from '../../src/dev/boats/shapes.js';
 import { swing } from '../../src/dev/aboard/door.js';
 const AT = 0.19, STEP = 0.04;
 
+// (the ladders of the escape trunks, parts named ladder.fore and so on, come down only while somebody uses them)
+
 /** Counts the triangles of a room that reach into `inside`, by the place of the first point found there */
 export function within(room, box, inside, skip) {
   const P = room.a.position.array, I = room.a.index.array, spans = Object.entries(room.parts ?? {}).flatMap(([n, q]) => q.map(([s, c]) => [s / 3, (s + c) / 3, n])), name = new Map(), hit = new Map();
@@ -33,7 +35,7 @@ export async function ways(folder = fileURLToPath(new URL('../../src/assets/aboa
     // the leaf, turned back to where it stands shut: a plate with its ribs and rods, and a wheel on each side
     const turned = ([px, py, pz]) => { const r = Math.hypot(px - hx, pz - hz); if (r < 0.14 || r > w + 0.2 || py < y0 || py > y1) return false; const a0 = Math.atan2(pz - hz, px - hx);
       for (let a = 0.35; a <= far + 0.001; a += 0.03) { const b = a0 - a, u = r * Math.cos(b), v = r * Math.sin(b) - (AT - 0.12); if (u > 0.04 && u < w - 0.01 && v > -0.035 && v < 0.072) return true; if (Math.hypot(u - w / 2, py - ym) < 0.18 && v > -0.1 && v < 0.165) return true; } return false; };
-    out.push([`door ${d.id}, ${id}`, within(await room(id), [hx - w - 0.2, y0, hz + 0.05, hx + w + 0.2, y1, hz + w + 0.2], turned, (n) => /^(door|back)\./.test(n))]);
+    out.push([`door ${d.id}, ${id}`, within(await room(id), [hx - w - 0.2, y0, hz + 0.05, hx + w + 0.2, y1, hz + w + 0.2], turned, (n) => /^(door|back|ladder)\./.test(n))]);
   }
   for (const t of boat.trunks.filter((t) => t.id === 'sail')) { const [x, z] = t.at, id = zoneAt(x, 4, z).id, b = [x - 0.42, 4.9, z - 0.42, x + 0.42, 5.2, z + 0.42]; out.push([`trunk ${t.id}, ${id}`, within(await room(id), b, ([a, h, c]) => h > b[1] && h < b[4] && Math.hypot(a - x, c - z) < 0.42, (n) => /ladder/.test(n))]); }
   return out;

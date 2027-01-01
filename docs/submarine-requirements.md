@@ -76,11 +76,11 @@ Devices: torpedoes, cruise missiles, hypersonics, SLBMs, defensive missiles, min
 | 4.5 | Yellow ladder grips: clipping really gone | ◐ corrected in `108e6d8`, to be checked again |
 | 4.6 | Toilets with plumbing | – |
 | 4.7 | Mirrors reflect | – |
-| 4.8 | Floors by compartment: sheet, nonslip, rubber, access panels, grating, instead of small tiles | – |
-| 4.9 | Diagrams of the boat with YOU ARE HERE, right for each place | – |
-| 4.10 | Flicker, gaps, floating, clipping, unfinished surfaces | – |
-| 4.11 | Film at 0:23.5 of the machinery walk: camera through a yellow fitting? | – |
-| 4.12 | Night and emergency light: nothing black, mood kept; strips, signs, lamps on equipment, soft reflection. Every room, corridor, ladder, door in all three | – |
+| 4.8 | Floors by compartment: sheet, nonslip, rubber, access panels, grating, instead of small tiles | ◐ after end done: checker plates with lifting slots, open gratings with the bilge below, nonslip coat at doors, ladders and lockers |
+| 4.9 | Diagrams of the boat with YOU ARE HERE, right for each place | ◐ after end done: one in each of its five areas |
+| 4.10 | Flicker, gaps, floating, clipping, unfinished surfaces | ◐ after end done: 454 views searched with doors open and shut, no gaps; specks of a few pixels at a distance left |
+| 4.11 | Film at 0:23.5 of the machinery walk: camera through a yellow fitting? | ✓ yes: a battery lantern hung 1.7 m high over the walkway beside the gearbox; it is on the hull's side now, and three cables over the stern walkway lie above 2.2 m |
+| 4.12 | Night and emergency light: nothing black, mood kept; strips, signs, lamps on equipment, soft reflection. Every room, corridor, ladder, door in all three | ◐ after end: 0 to 7 % of the places dark in night light (`dark.mjs`) |
 
 ## 5. Going outside
 
