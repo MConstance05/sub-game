@@ -103,6 +103,12 @@ Left for later: doors inside the quarters stand open and do not move; the kettle
 
 **In an emergency** (water in any room, or `me.emergency(true)` for trying it out) those off duty get up and leave by the nearest ladder or door, each at their own moment; the damage parties in `DUTY` come in by it and stand ready; `POSTS` are further places for those who were asleep and whoever else is free; whoever nobody calls stops eating or working and holds on (`WAITS`); the watch stays. At a ladder whoever has waited longest goes first. When it is over everybody goes back. Ways are searched on a grid, one person in one picture. Where nobody looks it is done at once. `test/life.test.js` checks that every place is free and has a way out.
 
+**How they move** is in `src/dev/aboard/crew/`: `mind.js` (goals, ways, passing, doors, ladders, sitting down and getting up), `ways.js` (the grid and the search), `figure.js` (one body: feet that stay, hands that hold, seats, ladders, balance), `limbs.js` (arms and legs within what joints can do), `brace.js` (the boat leans or is hit), `teams.js` (repair teams), `chairs.js`. Measure it without drawing: `node tools/boat/crewaudit.mjs [--alarm s] [--battle s] [--jolt s] [--roll deg] [--scene breach|match]`; film it: `node tools/boat/crewfilm.mjs <folder>`.
+
+- Loose chairs (`CHAIRS`) are taken out of the room's shape when it is made. They go back with whoever gets up, stay there, and are drawn in again. A chair that is moved in the room has to be moved in `chairs.js` too; `test/chairs.test.js` finds out.
+- Whoever goes down on a knee after a hit steps back from a table, reaches for its edge, and keeps what is in the hand. The knee is kept on the deck.
+- People nobody can see go on twenty times a second and are not posed. The search for ways looks at 600 places of the grid in one picture. Water and doors are asked about five times a second.
+
 ## Looking for faults
 
 1. `python3 tools/boat/model/faults.py <folder>/boat.json [rooms] [--only ...]` calculates with the shapes alone.
@@ -120,7 +126,6 @@ After a change of the berths run `life.py` again: which curtains stand open, and
 - Rolled sleeves: skin shows through the cloth of the upper arm in some postures (with the crew models).
 - Cloth and skin look smoother than in photographs.
 - The edge of the hair is hard and toothed at arm's length (with the crew models).
-- People walk through each other where their rounds cross.
 - Mirrors show the room, not the people in it, and only roughly.
 - Sitting at the helm, the player sees no hands of their own.
 

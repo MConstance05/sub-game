@@ -96,7 +96,7 @@ export function createFigure(body, { size = 1, seed = 0.3 } = {}) {
   // A broom: its brush goes over the floor from right to left and back through the air, and the hands follow the stick. In the figure's room
   const BROOM = { top: V(), tip: V(), hands: [30, -60], slant: [-30, 45] }, broomAt = (rests) => { const w = me.t * 2.3, u = Math.sin(w + 0.35 * Math.sin(w)), back = Math.max(0, -Math.cos(w)), { top, tip } = BROOM; if (rests) tip.set(0.20, 0.02, -0.34); else tip.set(0.14 + 0.36 * u, 0.02 + 0.05 * back, -0.70 - 0.05 * u); top.set(rests ? 0.02 : -0.07 + 0.07 * u, 0, rests ? -0.30 : -0.31); const dx = top.x - tip.x, dz = top.z - tip.z; top.y = tip.y + Math.sqrt(1.27 * 1.27 - dx * dx - dz * dz); return BROOM; }; me.broom = broomAt; me.BROOM = BROOM;
   const EDGE_HAND = { in: 'edge', curl: 0.35, id: 'edge' }, RUNG_HAND = { curl: 0.9, thumb: 0.9 };
-  const THIGH = { in: 'thigh', x: 0.005, y: 0.085, z: 0.62, tip: 0, turn: 0, roll: 0, curl: 0.22, id: 'thigh' };
+  const THIGH = { in: 'thigh', x: 0.005, y: 0.112, z: 0.62, tip: 0, turn: 0, roll: 0, curl: 0.22, id: 'thigh' };
   // The edge of the table before a loose chair: one pushes off from it, and holds it while drawing the chair in
   const onTable = (s) => { const q = me.seat, l = (q.grips ??= {}), g = s === 'l' ? -1 : 1, c = Math.cos(q.h), n = Math.sin(q.h); return (l[s] ??= holdOf({ id: 'table', at: [q.x + c * g * 0.27 + n * 0.27, q.y + 0.765, q.z + n * g * 0.27 - c * 0.27], face: [0, 1, 0] }, s, size, V(q.x + c * g * 0.22 - n * 0.4, 0, q.z + n * g * 0.22 + c * 0.4))); };
   // No wrist goes through the trunk on its way from one thing to another
