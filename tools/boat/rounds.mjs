@@ -1,4 +1,4 @@
-// A film through all finished rooms, as somebody walking there sees them: node tools/boat/rounds.mjs <file.mp4> [--size 1280x720] [--fps 24] [--only name,name] [--stills] (one picture from the middle of each shot, into the folder instead)
+// A film through all finished rooms, as somebody walking there sees them: node tools/boat/rounds.mjs <file.mp4> [--size 1280x720] [--fps 24] [--only name,name] [--stills] (one picture from the middle of each shot, into the folder instead) [--shots file.json]
 import { createServer } from 'vite'; import { spawn, spawnSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { launch, quietPage } from '../../.claude/skills/visual-design-and-quality/scripts/browser.mjs';
 const args = process.argv.slice(2), opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d), out = args[0], [w, h] = opt('--size', '1280x720').split('x').map(Number), fps = +opt('--fps', 24), stills = args.includes('--stills'), only = opt('--only', '').split(',').filter(Boolean), A = 2.9, B = 0.35, C = -2.2;
 // name, seconds, points [x, floor, z, yaw (0 to the bow, 3.14 to the stern), pitch]; tube: seconds left of the reload of tube 1 when the shot begins; light; open: doors
@@ -34,7 +34,8 @@ const SHOTS = [
   { name: 'engine-control', s: 5, way: [[0.3, B, 41.1, 0.7, -0.1], [0.45, B, 40.6, 1, -0.14]] },
   { name: 'reserve', s: 6, light: 'reserve', way: [[0, A, 15.8, 0, -0.06], [0, A, 11.6, 0, -0.06]] },
 ];
-const shots = SHOTS.filter((q) => !only.length || only.includes(q.name)), problems = [], tmp = stills ? out : `${out}.parts`; fs.mkdirSync(tmp, { recursive: true }); let bad = false, next = 0; const done = [];
+// --shots file.json: other views instead of these, [{ name, s, way, light, open, zone }]
+const given = opt('--shots', null), shots = (given ? JSON.parse(fs.readFileSync(given)) : SHOTS).filter((q) => !only.length || only.includes(q.name)), problems = [], tmp = stills ? out : `${out}.parts`; fs.mkdirSync(tmp, { recursive: true }); let bad = false, next = 0; const done = [];
 const server = await createServer({ server: { port: 5900 + Math.floor(Math.random() * 90), hmr: false, watch: null, host: '127.0.0.1' }, logLevel: 'error', optimizeDeps: { entries: ['src/dev/aboard/tour.html'] } }); await server.listen(); const url = `http://127.0.0.1:${server.httpServer.address().port}/src/dev/aboard/tour.html`;
 await Promise.all([...Array(+opt('--parts', 3)).keys()].map(async () => {
   const browser = await launch(); try {

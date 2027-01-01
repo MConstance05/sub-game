@@ -44,7 +44,7 @@ export function createAboard(kit, { terrain, order = () => {}, height = 1.79 } =
       const want = who.post?.use === 'table' ? 1 : 0; close += (want - close) * (1 - Math.exp(-dt * 5)); state.posts = { helm: who.post?.use === 'helm' };
       const h = who.height, y = who.at[1] + h * (who.post?.pose === 'sit' ? SEATED : EYE) + Math.sin(bob * 2) * 0.016 * stride; cam.position.set(who.at[0] + Math.cos(who.yaw) * Math.cos(bob) * 0.011 * stride, y + 0.36 * close, who.at[2] - 0.86 * close);
       cam.quaternion.setFromEuler(E.set(who.pitch * (1 - close) - 1.12 * close + lean[0] * 0.35 * (1 - close), -who.yaw * (1 - close), -lean[1] * 0.35 * (1 - close))); const fov = 68 - 34 * zoom + 5 * close; if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
-      displays.update(t, me.renderer); map.update(t, me.renderer); watch.sees = rooms.see.size ? rooms.see : null; watch.player = who.at; watch.step(dt, cam); moves.step(dt);
+      displays.update(t, me.renderer); map.update(t, me.renderer); watch.sees = rooms.see.size ? rooms.see : null; watch.player = who.at; watch.blocked ??= (...q) => who.stops(...q); watch.step(dt, cam); moves.step(dt);
     },
     // Draws the rooms with the renderer of the game, and leaves that as it was
     render(renderer) { // no sea in here: what the game has just told every material about the water round the camera is taken back for the moment
