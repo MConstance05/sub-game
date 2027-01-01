@@ -152,7 +152,7 @@ def bulkhead(m, d, end, doors=(), col=0xa2aaa0, label=None, stiff=None, holes=No
         if holes is not None and holes(p): return True
         return any(c(p) for c in cuts)
     with m.push((0, 0, z), ('y', 0 if g > 0 else np.pi)):
-        h = top - d.y; nv = int((h + .05) / .1); cuts = [cutout(m, g * q['at'][0], d.y + q['sill'], d.y + q['top'], q['wide'], (-5.9, d.y - .02), col=col) for q in DD]; m.grid((-5.9, d.y - .02, 0), (11.8, 0, 0), (0, nv * .1, 0), col, hole=inside, nu=118, nv=nv); round_off(m, R - .096); rest = h + .05 - nv * .1; rest > .002 and (m.grid((-5.9, d.y - .02 + nv * .1, 0), (11.8, 0, 0), (0, rest, 0), col, hole=inside, nu=118, nv=1), round_off(m, R - .096)); m.cell = .14; busy = lambda x, w=.12: any(abs(x - g * q['at'][0]) < q['wide'] / 2 + w for q in DD)
+        h = top - d.y; nv = int((h + .05) / .1); cuts = [cutout(m, g * q['at'][0], d.y + q['sill'], d.y + q['top'], q['wide'], (-5.9, d.y - .02), col=col) for q in DD]; m.grid((-5.9, d.y - .02, 0), (11.8, 0, 0), (0, nv * .1, 0), col, hole=inside, nu=118, nv=nv); round_off(m, R - .1012); rest = h + .05 - nv * .1; rest > .002 and (m.grid((-5.9, d.y - .02 + nv * .1, 0), (11.8, 0, 0), (0, rest, 0), col, hole=inside, nu=118, nv=1), round_off(m, R - .1012)); m.cell = .14; busy = lambda x, w=.12: any(abs(x - g * q['at'][0]) < q['wide'] / 2 + w for q in DD)
         for x in (stiff if stiff is not None else np.arange(-5.4, 5.41, .6)):
             r = R - .25; hh = min(h - .02, np.sqrt(max(0, r * r - x * x)) - d.y) if d.top is None or True else h; lo = 0
             if d.y < 0: lo = max(0, -np.sqrt(max(0, r * r - x * x)) - d.y)

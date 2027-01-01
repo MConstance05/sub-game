@@ -42,7 +42,7 @@ def bulkhead(m, z, front, door, col):
     ox, oy0, oy1 = door['wide'] / 2, D + door['sill'], D + door['top']; m.cell = .1; 
     with m.push((0, 0, z)): cut = cutout(m, 0, oy0, oy1, door['wide'], (-5, D - .1), col=col)
     inside = lambda p: np.hypot(p[0], p[1]) > SKIN + .1 or cut(p)
-    m.grid((-5, D - .1, z), (10, 0, 0), (0, 3.2, 0), col, hole=inside, nu=100, nv=32); round_off(m, SKIN - .096); m.cell = .14
+    m.grid((-5, D - .1, z), (10, 0, 0), (0, 3.2, 0), col, hole=inside, nu=100, nv=32); round_off(m, SKIN - .1012); m.cell = .14
     for x in (-3.6, -3.0, -2.4, -1.8, -1.2, 1.2, 1.8, 2.4, 3.0, 3.6): h = roof(x, R) - D; m.box(.014, h, .1, col, r=.003, at=(x, D + h / 2, z + .05), skip='zyY'); m.box(.09, h, .012, col, r=.003, at=(x, D + h / 2, z + .106), skip='yY')
     m.box(2.36, .09, .0124, col, r=.003, at=(0, D + 2.28, z + .1066)); m.box(2.36, .014, .098, col, r=.003, at=(0, D + 2.28, z + .05))
     with m.push((0, (oy0 + oy1) / 2, z)):
@@ -316,7 +316,7 @@ def walls(m, boat, frames):
     for x in (-1.9, 1.9): 
         with m.push((x, D + 2.08, z + .16)): lantern(m)
     # The light wall behind the room: cream panels with strips over the joints, the opening with a black rubber frame
-    z = Z1; w0 = boat['doors']['control-lobby']['wide'] / 2; m.cell = .1; hole = lambda p: np.hypot(p[0], p[1]) > SKIN + .1 or (abs(p[0]) < w0 and p[1] < D + 2.05); m.grid((5, D, z), (-10, 0, 0), (0, 3.0, 0), K['cream'], hole=hole, nu=100, nv=30); round_off(m, SKIN - .096); m.cell = .14
+    z = Z1; w0 = boat['doors']['control-lobby']['wide'] / 2; m.cell = .1; hole = lambda p: np.hypot(p[0], p[1]) > SKIN + .1 or (abs(p[0]) < w0 and p[1] < D + 2.05); m.grid((5, D, z), (-10, 0, 0), (0, 3.0, 0), K['cream'], hole=hole, nu=100, nv=30); round_off(m, SKIN - .1012); m.cell = .14
     for x in (-3.1, -2.1, -1.1, 1.1, 2.1, 3.1): h = min(roof(x, 5.6) - D, 2.6); m.box(.045, h, .008, K['trim'], 'steel', r=.002, at=(x, D + h / 2, z - .004), skip='Z')
     for s in (-1, 1): m.box(.06, 2.05, .13, K['graphite'], r=.01, at=(s * (w0 + .01), D + 1.025, z + .02))
     m.box(2 * w0 - .03, .008, .24, K['steel'], 'tread', r=.002, at=(0, D + .003, z + .07)); m.box(2 * w0 + .08, .07, .13, K['graphite'], r=.01, at=(0, D + 2.07, z + .02)); m.box(9, .12, .012, K['graphite'], at=(0, D + .06, z - .006)) if False else [m.box(3.4, .12, .012, K['graphite'], at=(s * 2.3, D + .06, z - .006)) for s in (-1, 1)]

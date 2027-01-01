@@ -285,7 +285,7 @@ def cruise(no):
         m.air, m.eye = ([[-4.2, y, d.z0], [4.2, y + 2.4, d.z1]], [.0, y + 1.6, -24.7]) if no == 1 else ([[-4.4, y, d.z0], [4.4, top - .25, d.z1]], [2.1, y + 1.5, -31.0])
         lining(m, d); ribs(m, d); at = [d.parts[f'cruise.{i}']['tube'][0] for i in range(12)]
         if no == 1:
-            deck(m, d, mats=[(0, -24.5, 1.1, .7)]); bulkhead(m, d, 1, ['cruise-command.upper'], label='FRAME 21   CONTROL'); m.cell = .1; m.grid((-5.6, y, d.z0), (11.2, 0, 0), (0, 3.0, 0), K['cream'], hole=lambda p: np.hypot(p[0], p[1]) > SKIN + .1, nu=112, nv=30); round_off(m, SKIN - .096); m.cell = .14 # a light wall: beyond it there are only tubes
+            deck(m, d, mats=[(0, -24.5, 1.1, .7)]); bulkhead(m, d, 1, ['cruise-command.upper'], label='FRAME 21   CONTROL'); m.cell = .1; m.grid((-5.6, y, d.z0), (11.2, 0, 0), (0, 3.0, 0), K['cream'], hole=lambda p: np.hypot(p[0], p[1]) > SKIN + .1, nu=112, nv=30); round_off(m, SKIN - .1012); m.cell = .14 # a light wall: beyond it there are only tubes
             for x in (-3.1, -2.1, 0, 2.1, 3.1): hh = min(float(d.roof(x, -26, .3)) - y, 2.6); m.box(.045, hh, .008, K['trim'], 'steel', r=.002, at=(x, y + hh / 2, d.z0 + .004), skip='z')
             for i in (10, 11): tube(m, d, i, at[i][0], at[i][2], .62)
             b = d.box('fans'); s = 1
