@@ -3,7 +3,7 @@
 // console, one at the helm, one over the table
 import * as THREE from 'three';
 const GLOW = [...[-19.85, -16.45, -13.9].flatMap((z) => [[-2.28, 4.3, z, 0x86e8b4], [2.28, 4.3, z, 0xa6d2ff]]), [0, 4.05, -22.45, 0x9fd8ff], [0, 3.95, -17.2, 0x62c4f2]], POWER = { white: 0.55, night: 1.5, reserve: 0.9 }; // x, y, z, colour
-const TONE = { white: { up: 0xf4f7ff, down: 0x6f7680, sky: 0.85, lamp: 1.9, env: 2.0 }, night: { up: 0xff4a30, down: 0x101820, sky: 0.36, lamp: 0.22, env: 2.6, side: 0x9fd8c4 }, reserve: { up: 0xff5a40, down: 0x240806, sky: 0.45, lamp: 0.75, env: 1.6, side: 0xff8c74 } };
+const TONE = { white: { up: 0xf4f7ff, down: 0x6f7680, sky: 0.85, lamp: 1.9, env: 2.0 }, night: { up: 0xff4a30, down: 0x101820, sky: 0.75, lamp: 0.45, env: 3.0, side: 0x9fd8c4 }, reserve: { up: 0xff5a40, down: 0x240806, sky: 1.1, lamp: 1.1, env: 2.2, side: 0xff8c74 } };
 export function lampsFor(scene) {
   const sky = new THREE.HemisphereLight(0xffffff, 0x555555, 1), a = new THREE.DirectionalLight(0xffffff, 1), b = new THREE.DirectionalLight(0xffffff, 1); const glow = GLOW.map(([x, y, z, c]) => { const l = new THREE.PointLight(c, 1, 2.6, 2); l.position.set(x, y, z); return l; }); scene.add(sky, a, b, ...glow); const kept = new Map();
   // With the lamps down, faces are lit by the screens on both sides. Each room has a picture of its own, kept until its light changes
