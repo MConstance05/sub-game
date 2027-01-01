@@ -19,7 +19,7 @@ export const seen = (far) => far / grain;
 export const within = (o, far, limit) => (o.nearby = seen(far) < limit * (o.nearby ? 1.05 : 1));
 
 // Glass, lamps, flames and shadows are left alone, and whatever is drawn many at a time
-const fit = (m) => m.isMesh && !m.isInstancedMesh && !m.isSkinnedMesh && m.frustumCulled && !m.material.transparent && !m.material.isShaderMaterial;
+const fit = (m) => m.isMesh && !m.userData.apart && !m.isInstancedMesh && !m.isSkinnedMesh && m.frustumCulled && !m.material.transparent && !m.material.isShaderMaterial;
 
 // Goes over one ship or aircraft, whenever the view of it has changed by more than a few hundredths, and twice a second for what has been put on it since
 export function trim(o, eye, time) {
@@ -35,4 +35,4 @@ export function trim(o, eye, time) {
   });
 }
 // Everything back, for a copy of a part that goes its own way
-export function whole(o) { o.traverse((m) => { if (m.isMesh) m.layers.enable(0); }); return o; }
+export function whole(o) { o.traverse((m) => { if (m.isMesh && !m.userData.apart) m.layers.enable(0); }); return o; }

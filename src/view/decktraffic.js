@@ -6,18 +6,17 @@ import { wrapAngle, clamp } from '../sim/constants.js';
 
 const ROAD = 11.7, PACE = 5.5, HURRY = 10, NOSE = 12; // metres to starboard of the middle where the road runs; metres a second; and where it stands at the nose of a jet
 // Where they wait: beside the island, and forward by the crane. [x, z, heading]
-// The second one tows bombs to the jets and has no place
-// at the front, where there is no room to turn with something behind
-export const CARTS = [{ a: [15.2, 98.8, 0], b: [24, -27.8, Math.PI / 2] }, { a: [15.6, 75, Math.PI], tow: true }];
+// Only places that no tug waits in (YARD in decktugs.js). One with `tow: true` pulls a trailer with bombs and can't have a place at the front, where there is no room to turn with something behind
+export const CARTS = [{ a: [15.2, 98.8, 0], b: [24, -27.8, Math.PI / 2] }];
 export const HITCH = 2.5, BAR = 2.35; // metres from the middle of the cart back to its hook, and from there to the middle of what it tows
 const BACK = -22; // forward of here an aircraft on its way to a catapult is in nobody's way, unless a cart wants to go forward too
 
 export const newTraffic = () => ({ carts: CARTS.map((c) => ({ c, end: 'a', x: c.a[0], z: c.a[1], h: c.a[2], v: 0, way: null, wait: 0, ...(c.tow && { tow: { x: c.a[0] - Math.sin(c.a[2]) * (HITCH + BAR), z: c.a[1] + Math.cos(c.a[2]) * (HITCH + BAR), h: c.a[2] } }) })), next: 6 });
 // The last bit of the way to an end. With time to spare it goes past its place beside the island, turns round and comes in facing forward
-const into = (o, end, quick) => { const [x, z] = o.c[end]; return end === 'b' ? [[ROAD + 1.4, -24], [17.5, -27.8], [x, z]] : quick || o.tow ? o.tow ? [[ROAD + 0.9, z - 15], [x - 0.6, z - 9], [x, z]] : [[ROAD - 0.4, z - 11], [ROAD + 0.4, z - 6], [x, z]] : [[ROAD - 1, z + 1], [ROAD - 4.5, z + 9], [ROAD - 1.5, z + 11.5], [x - 0.9, z + 6.5], [x, z]]; };
+const into = (o, end, quick) => { const [x, z] = o.c[end]; return end === 'b' ? [[ROAD + 1.4, -24], [17.5, -27.8], [x, z]] : quick || o.tow ? o.tow ? [[ROAD + 0.9, z - 15], [x - 0.6, z - 9], [x, z]] : [[ROAD - 0.4, z - 11], [ROAD, z - 6], [x, z]] : [[ROAD - 1, z + 1], [ROAD - 4.5, z + 9], [ROAD - 1.5, z + 11.5], [x - 0.9, z + 6.5], [x, z]]; };
 const out = (o) => {
   if (o.end === 'b') return [[13, -26.5], [ROAD - 1, -17], [ROAD, -8]];
-  const z = o.c.a[1], w = o.tow ? [[ROAD + 1.5, z - 8], [ROAD, z - 15]] : [[ROAD + 0.5, z - 5], [ROAD - 0.4, z - 12]]; if (Math.abs(wrapAngle(o.h)) > 1.6) w.push([ROAD - 6, w[1][1] - 6]); return w; // backed out, it turns round on the open side
+  const z = o.c.a[1], w = o.tow ? [[ROAD + 1.5, z - 8], [ROAD, z - 15]] : [[ROAD + 0.2, z - 4.5], [ROAD - 0.4, z - 12]]; if (Math.abs(wrapAngle(o.h)) > 1.6) w.push([ROAD - 6, w[1][1] - 6]); return w; // backed out, it turns round on the open side
 };
 const length = (o, way) => { let d = 0, x = o.x, z = o.z; for (const [a, b] of way) { d += Math.hypot(a - x, b - z); x = a; z = b; } return d; };
 

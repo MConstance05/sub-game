@@ -9,7 +9,7 @@ import { jetView, jetReady, jetLight, loadJet } from './jetview.js';
 import { waveHeight } from './water.js';
 import { createLamps, tipsOfModel, flyingLamps } from './lamps.js';
 import { shine } from './nearlight.js';
-import { onShip, wheels } from './deckops.js';
+import { onShip, wheels, deckShade } from './deckops.js';
 import { worn } from './jetwounds.js';
 import { within, whole } from './small.js';
 import { createJetArm, hangJetArm, jetArmsWarm, ARM } from './jetarms.js';
@@ -71,7 +71,7 @@ function suffers(stage, o, q, d, dt, far, dark) {
 }
 
 export function drawJet(stage, q, dt, seen) {
-  const o = stage.place('A' + q.i, create, q, seen), u = o.userData, fx = stage.effects, cam = stage.camera.position, d = heading(q); o.visible = cam.y > -20 || q.y < 60; onShip(stage, o, q); if (u.view) wheels(o, q, dt);
+  const o = stage.place('A' + q.i, create, q, seen), u = o.userData, fx = stage.effects, cam = stage.camera.position, d = heading(q); o.visible = cam.y > -20 || q.y < 60; onShip(stage, o, q); if (u.view) { wheels(o, q, dt); deckShade(o, q); }
   if (!u.view) return; const was = (u.was ??= { r: q.r, p: q.p }), far = cam.distanceTo(o.position), rate = dt > 0 ? 1 / dt : 0;
   const roll = clamp((wrapAngle(q.r - was.r) * rate) / JET.rolls, -1, 1), nod = clamp((q.p - was.p) * rate * 1.6, -1, 1); was.r = q.r; was.p = q.p;
   const wet = q.fa ? 0 : vapour(q), wing = (side) => (wet > 0 ? clamp(wet + 0.2 * roll * side, 0, 1) : 0), dark = clamp(stage.night ?? 0, 0, 1); jetLight.sun.copy(stage.sun.position).normalize(); jetLight.lit.copy(LIT).multiplyScalar(1 - 0.85 * dark); jetLight.shade.copy(SHADE).multiplyScalar(1 - 0.85 * dark);
