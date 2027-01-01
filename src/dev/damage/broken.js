@@ -30,7 +30,7 @@ export function createBroken(stage) {
     if (busy || camera !== stage.camera || !ship) return; busy = true; const { rooms } = ship, was = [renderer.autoClear, renderer.toneMappingExposure, ship.watch.group.visible], held = [];
     try {
       renderer.autoClear = false; renderer.toneMappingExposure = 0.8; ship.watch.group.visible = false; for (const o of rooms.made.values()) { held.push([o.room.group, o.room.group.visible]); o.room.group.visible = false; }
-      const fog = stage.scene.fog; sea.value.set(fog.color.r, fog.color.g, fog.color.b, fog.density); for (const c of ship.scene.children) if (c !== rooms.group) { held.push([c, c.visible]); c.visible = false; }
+      const fog = stage.scene.fog; sea.value.set(fog.color.r, fog.color.g, fog.color.b, fog.density); for (const c of ship.scene.children) if (c !== rooms.group && !c.isLight /* without them three.js builds the rooms' programs once more */) { held.push([c, c.visible]); c.visible = false; }
       for (const p of list) {
         cut.value.set(p.cut[0], p.cut[1], 0, 0); daylight(day.value, p.y, p.hulk ? 0.35 : 1);
         INV.copy(p.o.matrixWorld); if (p.squash) INV.multiply(SIZE.makeScale(p.squash, p.squash * 0.92, 1)); INV.invert(); cam.near = camera.near; cam.far = camera.far; cam.projectionMatrix.copy(camera.projectionMatrix); cam.projectionMatrixInverse.copy(camera.projectionMatrixInverse); cam.projectionMatrix.elements[14] *= p.hulk ? p.near / (p.near + 1.3) /* the blast has dented the skin inwards round a hole, and it has to win (through.js) */ : 1 - B.push / Math.max(4, p.far); 
