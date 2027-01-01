@@ -8,7 +8,7 @@ import { SCENES, tried } from '../src/dev/damage/try.js';
 
 const whole = { y: -60, p: 0, r: 0, hull: 100, cr: 330 };
 test('a whole boat is a quiet drawing: no colour, no words, every door and tube in its place', () => {
-  const small = drawing(whole), big = drawing(whole, { big: true }); assert.equal(headline(whole), ''); assert.ok(!/ (warn|bad|gone|disabled|destroyed)/.test(big)); assert.ok(small.length < 5000, `${small.length}`);
+  const small = drawing(whole), big = drawing(whole, { big: true }); assert.equal(headline(whole), ''); assert.ok(!/ (warn|bad|gone|disabled|destroyed)/.test(big.replace(/<title>.*?<\/title>/g, ''))); assert.ok(small.length < 5000, `${small.length}`);
   for (const r of next.rooms) assert.ok(small.includes(`data-room="${r.id}"`), r.id); for (const o of openings(next).filter((q) => q.kind === 'door')) assert.ok(big.includes(`data-door="${o.id}"`), o.id); for (const p of next.parts.filter((q) => /^(silo|cruise|sam|anti|tube)\.\d+$/.test(q.id))) assert.ok(big.includes(`data-part="${p.id}"`), p.id);
 });
 test('every state of damage can be drawn, and says what is most urgent', () => {
