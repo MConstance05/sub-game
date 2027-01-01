@@ -1,0 +1,19 @@
+// The zones of the new submarine: every place belongs to one, they hang together, and only what is seen through open doors is drawn
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { PerspectiveCamera, Matrix4 } from 'three';
+import next from '../src/dev/boats/next.js';
+import { ZONES, zoneAt, portalsOf, seen } from '../src/dev/aboard/zones.js';
+const portals = portalsOf(next), look = (at, yaw) => { const c = new PerspectiveCamera(68, 16 / 9, 0.035, 120); c.position.set(...at); c.rotation.set(0, -yaw, 0, 'YXZ'); c.updateMatrixWorld(); return new Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse).elements; };
+
+test('every finished room is a zone, and every post and ladder stands in one', () => {
+  for (const f of fs.readdirSync('src/assets/aboard').filter((n) => n.endsWith('.bin') && n !== 'hull.bin')) assert.ok(ZONES.some((z) => `${z.id}.bin` === f), f);
+  for (const p of next.posts) assert.ok(zoneAt(p.at[0], p.at[1] + 1.5, p.at[2]), p.id);
+});
+test('from the control room every zone with a floor can be reached through doors and ladders', () => {
+  const been = new Set(['control']); for (let n = 0; n < been.size; n++) for (const q of portals) { const id = [...been][n]; if (q.a === id) been.add(q.b); if (q.b === id) been.add(q.a); } assert.deepEqual(ZONES.map((z) => z.id).filter((id) => !been.has(id)), []);
+});
+test('a shut door hides what is behind it, an open one shows it only when somebody looks that way', () => {
+  const at = [0, 4.56, -22], to = (yaw, open) => [...seen(portals, at, look(at, yaw), () => open).keys()]; assert.deepEqual(to(0, false), ['control']); assert.ok(to(0, true).includes('cruise.1')); assert.ok(!to(Math.PI, true).includes('cruise.1')); assert.ok(to(Math.PI, true).includes('lobby'));
+});

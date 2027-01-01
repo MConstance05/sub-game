@@ -24,9 +24,9 @@ export const loadPeople = (renderer = null) => (coming ??= (async () => {
 export const outfit = (o) => ({ job: o.job }); // the work, by which they dress (crewwear.js)
 // One of each kind for the warm-up: nothing to see, but the graphics card gets to know them
 export function peopleWarm() { if (!ready) return []; const held = createHeld(1), g = crewmanWarm(Object.keys(CREWS).flatMap(seen)); held.count = 1; held.setMatrixAt(0, new THREE.Matrix4()); return [...g, held]; }
-// What may be seen together on one ship, with everybody's hair: those with something on their head, and those without. They are drawn as two groups, so that nobody under a helmet pays for the hair of the few who show it
+// What may be seen together on one ship, with everybody's hair: those with something on their head, and those without. They are drawn as two groups, so that nobody under a helmet pays for the hair of the few who show it. The few on a destroyer or a cargo ship are one group: a second would double their draw calls, and hair costs them next to nothing
 const isBare = (name) => !OUTFITS[name].wear.some((w) => ['helmet', 'hardhat', 'cap', 'combat'].includes(w));
-const seen = (crew) => { const beards = crew === 'cargo' ? ['beard'] : ['moustache'], some = [...Object.keys(STYLES).flatMap((style) => beards.map((beard) => ({ face: 'first', style, beard }))), ...['bun', 'braid'].map((style) => ({ face: 'oval', style }))].map(personOf); return [false, true].map((bare) => CREWS[crew].filter((n) => isBare(n) === bare).flatMap((n) => some.flatMap((p) => [p.wear(n), p.wear(n, 0, true)]))).filter((l) => l.length); };
+const seen = (crew) => { const beards = crew === 'cargo' ? ['beard'] : ['moustache'], some = [...Object.keys(STYLES).flatMap((style) => beards.map((beard) => ({ face: 'first', style, beard }))), ...['bun', 'braid'].map((style) => ({ face: 'oval', style }))].map(personOf); return (crew === 'carrier' ? [false, true] : [null]).map((bare) => CREWS[crew].filter((n) => bare === null || isBare(n) === bare).flatMap((n) => some.flatMap((p) => [p.wear(n), p.wear(n, 0, true)]))).filter((l) => l.length); };
 
 // How the hands and the head of the figure that the things in hand were made for lie in ours
 const S = Math.SQRT1_2, V = (a) => new THREE.Vector3(...a), basis = (d, n) => { const x = d.clone().normalize(), y = n.clone().addScaledVector(x, -n.dot(x)).normalize(); return new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)); };
@@ -45,7 +45,7 @@ export function createPeople(count, crew = { ship: 0, kind: 'carrier' }) {
   if (!ready) return null; const rig = crewmanRig(), g = createCrewmen(count), draw = g.userData.show, done = g.userData.dispose, who = new Map(), list = [], held = createHeld(count), heads = [], bald = []; let bare = null; g.add(held); let turn = 0; const FITS = new Set(['wheel', 'sit', 'reach', 'paint']);
   const join = (p, i) => {
     const name = moveOf(p.act, rig), place = p.place ?? i, job = jobOf(p, i), told = personAt(crews.match, crew.ship, crew.kind, place, !!p.round?.some((s) => FITS.has(s[3])) || p.act === 'sit' || crew.kind === 'carrier' && place >= 100), who_ = personOf(told), manner = mannerOf(told.n, who_), seed = (told.n * 7.31) % 1;
-    const m = { size: who_.size, form: who_.form, wear: who_.wear(job, (p.n ?? i) % 3, restOf(p)), body: createBody(rig, { seed, name, form: who_.form, manner }), manner, act: p.act, turn: 0, bare: isBare(job), person: told }; p.pace = manner.pace; m.body.seek(seed * m.body.length); who.set(p, m); return m;
+    const m = { size: who_.size, form: who_.form, wear: who_.wear(job, (p.n ?? i) % 3, restOf(p)), body: createBody(rig, { seed, name, form: who_.form, manner }), manner, act: p.act, turn: 0, bare: crew.kind === 'carrier' && isBare(job), person: told }; p.pace = manner.pace; m.body.seek(seed * m.body.length); who.set(p, m); return m;
   };
   g.userData.show = (people, dt, camera) => {
     turn++; list.length = 0; g.updateWorldMatrix(true, false); up.set(0, 1, 0).applyQuaternion(g.getWorldQuaternion(q).invert());

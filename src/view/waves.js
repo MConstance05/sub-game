@@ -4,7 +4,7 @@
 // costs the same however many waves there are.
 import * as THREE from 'three';
 import { TIDE, WORLD, tideAt } from '../sim/constants.js';
-import { CELLS, CHOP, ECHO, ECHOES, MERGE, echoStep, merged, shoreAt, waveField, wayTo } from '../sim/waves.js';
+import { CELLS, CHOP, ECHO, ECHOES, MERGE, echoStep, merged, readyCoast, shoreAt, waveField, wayTo } from '../sim/waves.js';
 import { shared, closeNet } from './water.js';
 
 const BLASTS = 16, WAVES = BLASTS + ECHOES, BEYOND = 1300; // how many at once, with places kept for what the shores throw back, and how far past the edge of the terrain the map goes
@@ -54,7 +54,8 @@ export const waveUniforms = {
   uSeaSpan: { value: new THREE.Vector4(9800, 7200, 6.4, 0) }, // width of the map and of the terrain, metres to a pixel
 };
 let terrain = null, greats = 0, order = 0;
-export const useTerrain = (t) => { terrain = t; };
+// Also when the map in it has changed. The shores are looked for now, under the loading screen: it takes about 15 ms, and would otherwise hold up the frame in which the first wave comes in
+export const useTerrain = (t) => { terrain = t; readyCoast(t); shoreOf(t); };
 export const waves = () => list;
 export const rolling = () => greats > 0; // whether a great wave is under way
 export const crestOf = (w, t) => (w.size ? TIDE.from + TIDE.speed * (t - w.t0) : GREAT.from + GREAT.speed * (t - w.t0));

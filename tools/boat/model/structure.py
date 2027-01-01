@@ -1,0 +1,204 @@
+# What every room of the boat has in common, made from the boat's description for any deck between any two bulkheads: lagging, frames, floors, the deck above with its beams, bulkheads
+# with their doors, ladders, pipes, cable trays, ducts, lamps, light walls. A room is a `Deck`: where its floor is, how high it goes, from where to where it runs. See README.md
+import numpy as np
+from kit import *
+from parts import *
+LEVELS = [2.9, .35, -2.2]; SKIN = 5.9; PALE = K['pale']
+
+def one(f, *a, **k): m = Room(); f(m, *a, **k); return m
+
+class Deck:
+    """One finished zone: deck 1 to 3, between z0 and z1 of the description (the faces of the walls lie a little inside)"""
+    def __init__(self, boat, no, z0, z1, wall0=.075, wall1=.075):
+        self.boat, self.no, self.y = boat, no, LEVELS[no - 1]; self.z0, self.z1 = z0 + wall0, z1 - wall1; self.raw = (z0, z1); self.top = None if no == 1 else LEVELS[no - 2] - .06 # underside of the plate above; none: the hull is the roof
+        self.parts = {p['id']: p for p in boat['parts']}; self.doors = {d['id']: d for d in boat['doors']}; p = boat['pressure']; first = p['from'] + p['cap']; self.frames = [z for z in np.arange(first, p['to'], p['step']) if z0 + .12 < z < z1 - .12]
+        self.ladders = [l for l in boat['ladders'] if self.y in l['joins'] and z0 < l['at'][1] < z1]; self.up = [l for l in self.ladders if self.y != l['joins'][0]]; self.down = [l for l in self.ladders if self.y != l['joins'][-1]] # those that go on above, and those that come up through this floor
+    def R(self, z): # inner radius of the pressure hull
+        p = self.boat['pressure']; k = np.clip((np.asarray(z, float) - p['from']) / p['cap'], 0, 1); return p['radius'] * np.sqrt(np.maximum(0, 1 - (1 - k) ** 2))
+    def half(self, y, z, off=.34): r = self.R(z) - off; return np.sqrt(np.maximum(0, r * r - y * y)) # how far to the side there is room at a height
+    def roof(self, x, z=0, off=.34): return self.top if self.top is not None else float(np.sqrt(max(0, (self.R(z) - off) ** 2 - x * x)))
+    def box(self, id): return self.parts[id]['box']
+
+def _arcs(d, z, lo=-.02, hi=.10): # the two sides, or one arc over the roof
+    r = float(d.R(z)); f = lambda y: np.arcsin(np.clip(y / r, -1, 1)); a = f(d.y + lo)
+    if d.top is None: return [(a, np.pi - a)]
+    b = f(d.top + hi); return [(a, b), (np.pi - b, np.pi - a)]
+
+def lining(m, d, col=0xc6cdbf, pad=.35, z0=None, z1=None):
+    """Quilted insulation between the frames"""
+    z0, z1 = z0 or d.z0, z1 or d.z1; edges = [z0 - .02] + [z for z in d.frames if z0 < z < z1] + [z1 + .02]
+    for za, zb in zip(edges[:-1], edges[1:]):
+        if zb - za < .03: continue
+        n = max(2, int(np.ceil((zb - za) / .15))); v = np.linspace(0, 1, n + 1)
+        for a0, a1 in _arcs(d, (za + zb) / 2):
+            aa = np.linspace(a0, a1, max(5, int(abs(a1 - a0) * SKIN / .16))); A, V = np.meshgrid(aa, v); quilt = 1 - np.minimum(1, np.abs((A * SKIN / .62) % 1 - .5) * 2) ** 8; quilt *= 1 - np.abs(V * 2 - 1) ** 10; Z = za + (zb - za) * V; r = d.R(Z) - .10 - .035 * quilt
+            P = np.stack([np.cos(A) * r, np.sin(A) * r, Z], -1); N = unit(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))); N *= np.sign((N * -np.stack([np.cos(A), np.sin(A), 0 * A], -1)).sum(-1, keepdims=True)); i = np.arange(A.size).reshape(A.shape); q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); f = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
+            X = P.reshape(-1, 3); c = np.cross(X[f[0, 1]] - X[f[0, 0]], X[f[0, 2]] - X[f[0, 0]]); m.add(P, N, np.stack([A * SKIN, Z], -1), f if np.dot(c, N.reshape(-1, 3)[f[0, 0]]) > 0 else f[:, ::-1], col, 'lagging')
+
+def ribs(m, d, col=PALE, bolts=True):
+    """The T frames of the hull"""
+    for z in d.frames:
+        r = float(d.R(z))
+        for a0, a1 in _arcs(d, z):
+            q = np.linspace(a0, a1, max(6, int(abs(a1 - a0) * r / .17))); arc = np.stack([np.cos(q) * (r - .06), np.sin(q) * (r - .06), np.full(len(q), z)], -1); ax = np.stack([0 * q, 0 * q, np.full(len(q), z)], -1)
+            m.sweep([[-.012, 0], [.012, 0], [.012, .2], [-.012, .2]], arc, col, radial=ax); m.sweep([[-.075, .20], [.075, .20], [.075, .222], [-.075, .222]], arc, col, radial=ax)
+            if bolts:
+                for a in np.arange(a0 + .08, a1 - .05, .16):
+                    for s in (-1, 1):
+                        with m.push((np.cos(a) * (r - .285), np.sin(a) * (r - .285), z + s * .058), ('z', a + np.pi / 2)): m.rod(.009, .012, K['steel'], n=6)
+
+def _cells(d, wide, holes, z0, z1, step): # a flat shape between two x for each z, without holes, as strips
+    zs = [z0, z1] + [z for h in holes for z in (h[1], h[3]) if z0 < z < z1]; zs += list(np.arange(z0, z1, step)); zs = np.unique(np.round(zs, 4)); out = []
+    for a, b in zip(zs[:-1], zs[1:]):
+        for lo, hi in wide:
+            la, lb, ha, hb = lo(a), lo(b), hi(a), hi(b); gaps = sorted((h[0], h[2]) for h in holes if h[1] < (a + b) / 2 < h[3]); x0a, x0b = la, lb
+            for g0, g1 in gaps + [(None, None)]:
+                e = (ha, hb) if g0 is None else (min(g0, ha), min(g0, hb))
+                if e[0] - x0a > .005 or e[1] - x0b > .005: out.append((x0a, x0b, max(e[0], x0a), max(e[1], x0b), a, b))
+                if g0 is not None: x0a, x0b = max(g1, x0a), max(g1, x0b)
+    return out
+def sheet(m, d, y, face, col, surf, wide=None, holes=(), z0=None, z1=None, step=.14):
+    """A level plate: face +1 is seen from above, -1 from below. wide: [(from, to)] as functions of z or numbers; holes: [x0, z0, x1, z1]"""
+    z0, z1 = z0 if z0 is not None else d.z0, z1 if z1 is not None else d.z1; side = lambda z: float(d.half(y, z, .09)); num = lambda v: v if callable(v) else (lambda z, v=v: v); wide = [(num(a), num(b)) for a, b in (wide or [(lambda z: -side(z), side)])]; P, F, n = [], [], 0
+    for xa, xb, ya, yb, a, b in _cells(d, wide, holes, z0, z1, step):
+        k = max(1, int(np.ceil(max(ya - xa, yb - xb) / step))); t = np.linspace(0, 1, k + 1); P += [np.stack([xa + (ya - xa) * t, 0 * t + y, 0 * t + a], -1), np.stack([xb + (yb - xb) * t, 0 * t + y, 0 * t + b], -1)]; i = np.arange(k); f = np.concatenate([np.stack([i, i + k + 1, i + k + 2], -1), np.stack([i, i + k + 2, i + 1], -1)]) + n; F.append(f if face > 0 else f[:, ::-1]); n += 2 * k + 2
+    if P: P = np.concatenate(P); m.add(P, np.broadcast_to([0., face, 0.], P.shape), P[:, [0, 2]], np.concatenate(F), col, surf)
+hatch_of = lambda l, e=.4: [l['at'][0] - e, l['at'][1] - e, l['at'][0] + e, l['at'][1] + e]
+
+def deck(m, d, col=0x4c565c, surf='floor', mats=(), plates=(), wide=None, holes=(), edge=True, z0=None, z1=None):
+    """The floor, with a coaming round each ladder's opening. mats: [x, z, w, l] rubber; plates: [x, z, w, l] to be lifted out"""
+    sheet(m, d, d.y, 1, col, surf, wide, [hatch_of(l) for l in d.down] + list(holes), z0, z1)
+    if edge:
+        for s in (-1, 1): zz = np.arange(z0 or d.z0, (z1 or d.z1) + .01, .3); x = d.half(d.y, zz, .16); m.sweep([[-.05, 0], [.05, 0], [.05, .1], [-.05, .1]], np.stack([s * x, 0 * zz + d.y, zz], -1), K['graphite'])
+    for l in d.down: coaming(m, l['at'][0], d.y, l['at'][1])
+    for x, z, w, l in mats: m.box(w, .012, l, K['dark'], 'rubber', r=.006, at=(x, d.y + .006, z), skip='y'); [m.box(w - .08, .004, .02, 0x1e2123, 'rubber', r=.002, at=(x, d.y + .013, z - l / 2 + .05 + k * .05), skip='y') for k in range(int((l - .06) / .05))]
+    for x, z, w, l in plates:
+        with m.push((x, d.y + .0015, z), UP): m.plate(rounded(w, l, .03, 3), .0035, 0x59636a, 'floor'); screws(m, [(a, b) for a in (-w / 2 + .04, w / 2 - .04) for b in (-l / 2 + .04, 0, l / 2 - .04)], .008, z=.0035)
+def coaming(m, x, y, z, e=.4):
+    """Round the opening of a ladder in the floor: a low sill and the thickness of the plate. The rail round it is `rail`"""
+    for s in (-1, 1): m.box(.03, .17, 2 * e + .03, PALE, r=.004, at=(x + s * e, y - .045, z)); m.box(2 * e + .03, .17, .03, PALE, r=.004, at=(x, y - .045, z + s * e)); m.box(.05, .006, 2 * e, K['yellow'], 'plastic', r=.001, at=(x + s * (e + .04), y + .003, z))
+def rail(m, pts, y, h=1.0, col=K['trim']):
+    """A handrail along points [x, z], with posts and a lower bar"""
+    p = np.array([[x, 0, z] for x, z in pts], float); m.pipe(p + [0, y + h, 0], .017, col, 'steel', 10, bend=.06); m.pipe(p + [0, y + h * .52, 0], .011, col, 'steel', 8, bend=.06); ln = np.linalg.norm(np.diff(p, axis=0), axis=1)
+    for (a, b), l in zip(zip(p[:-1], p[1:]), ln):
+        k = max(1, int(round(l / .9)))
+        for t in np.arange(0, k + (b == p[-1]).all()) / k: q = a + (b - a) * t; m.rod(.015, h, col, n=8, at=(q[0], y, q[2])); m.turned([[.04, 0], [.04, .008], [.018, .014]], col, 'steel', 10, at=(q[0], y, q[2]))
+
+def roof(m, d, col=0xbcc4b8, holes=(), wide=None, beams=True, z0=None, z1=None, girders=(-1.45, 1.45)):
+    """The deck above as it is seen from below: plate, beams with their flanges, two girders"""
+    if d.top is None: return
+    open_ = [hatch_of(l) for l in d.up] + list(holes); sheet(m, d, d.top, -1, col, 'paint', wide, open_, z0, z1, .2); z0, z1 = z0 or d.z0, z1 or d.z1; h = .24
+    for z in np.arange(np.ceil(z0 / 1.5) * 1.5 + .4 - 1.5, z1 - .1, 1.5):
+        if z < z0 + .1 or any(abs(l['at'][1] - z) < .5 for l in d.up): continue
+        x = float(d.half(d.top, z, .12)); cuts = sorted([(o[0], o[2]) for o in holes if o[1] - .05 < z < o[3] + .05]); a = -x
+        for c0, c1 in cuts + [(x, x)]:
+            if c0 - a > .1: m.box(c0 - a, h - .02, .014, col, r=.002, at=((a + c0) / 2, d.top - h / 2 + .01, z), skip='Y'); m.box(c0 - a, .016, .12, col, r=.003, at=((a + c0) / 2, d.top - h + .008, z))
+            a = max(a, c1)
+    for x in girders:
+        a = z0
+        for c0, c1 in sorted((o[1], o[3]) for o in open_ if o[0] - .06 < x < o[2] + .06) + [(z1, z1)]:
+            if c0 - a > .2: m.box(.012, h - .05, c0 - a, col, r=.002, at=(x, d.top - (h - .05) / 2, (a + c0) / 2), skip='Y'); m.box(.09, .012, c0 - a, col, r=.002, at=(x, d.top - h + .05, (a + c0) / 2))
+            a = max(a, c1)
+def ladder(m, d):
+    """The ladders of this room: up to the deck above, and the top of those that come from below"""
+    for l in d.ladders:
+        x, z = l['at']; s = -np.sign(l['off'][0]) or 1.; lo = d.y if l in d.up else None; w = .2
+        ends = ([(d.y, LEVELS[d.no - 2] + .0)] if l in d.up else []) + ([(d.y - .34, d.y + .0)] if l in d.down else []) # s: the side away from where one steps off
+        for a, b in ends:
+            for q in (-w, w): m.box(.055, b - a, .016, K['trim'], 'steel', r=.003, at=(x + s * .17, (a + b) / 2, z + q)); 
+            for y in np.arange(np.ceil((a - d.y) / .28) * .28 + d.y + (.28 if a == d.y else 0), b - .02, .28): m.box(.045, .022, 2 * w, K['steel'], 'tread', r=.004, at=(x + s * .17, y, z))
+            for y in (a + .25, b - .3): 
+                if b - a > 1: [m.box(.16, .03, .03, K['trim'], 'steel', r=.003, at=(x + s * .26, y, z + q)) for q in (-w, w)]
+        if l in d.down: # grips to hold on to, above the opening
+            for q in (-w - .06, w + .06): m.pipe([[x + s * .4, d.y, z + q], [x + s * .4, d.y + 1.02, z + q], [x + s * .17, d.y + 1.02, z + q], [x + s * .17, d.y + .1, z + q]], .016, K['yellow'], 'steel', 9, bend=.08)
+
+def bulkhead(m, d, end, doors=(), col=0xa2aaa0, label=None, stiff=None, holes=None, seals=None, marks=True):
+    """The watertight wall at an end of the room, 0 towards the bow, 1 towards the stern, seen from inside. doors: names in the description. Returns z of its face and the direction to the room"""
+    z = (d.z0, d.z1)[end]; g = 1 if end == 0 else -1; top = d.top if d.top is not None else SKIN; R = float(d.R(z)); DD = [d.doors[q] for q in doors]; m.cell = .1
+    def inside(p):
+        if np.hypot(p[0], p[1]) > R - .02: return True
+        if holes is not None and holes(p): return True
+        return any(abs(p[0] - q['at'][0]) < q['wide'] / 2 - .02 and q['sill'] + .02 < p[1] - d.y < q['top'] - .02 for q in DD)
+    with m.push((0, 0, z), ('y', 0 if g > 0 else np.pi)):
+        h = top - d.y; m.grid((-5.9, d.y - .02, 0), (11.8, 0, 0), (0, h + .05, 0), col, hole=lambda p: inside(p * [1, 1, 1]), nu=118, nv=int((h + .05) / .1)); m.cell = .14; busy = lambda x, w=.12: any(abs(x - q['at'][0]) < q['wide'] / 2 + w for q in DD)
+        for x in (stiff if stiff is not None else np.arange(-5.4, 5.41, .6)):
+            r = R - .25; hh = min(h - .02, np.sqrt(max(0, r * r - x * x)) - d.y) if d.top is None or True else h; lo = 0
+            if d.y < 0: lo = max(0, -np.sqrt(max(0, r * r - x * x)) - d.y)
+            if busy(x) or hh - lo < .3: continue
+            m.box(.014, hh - lo, .1, col, r=.003, at=(x, d.y + (hh + lo) / 2, .05), skip='zyY'); m.box(.09, hh - lo, .012, col, r=.003, at=(x, d.y + (hh + lo) / 2, .106), skip='yY')
+        for q in DD:
+            oy0, oy1, w = d.y + q['sill'], d.y + q['top'], q['wide']; m.box(w + 1.4, .09, .012, col, r=.003, at=(0, oy1 + .2, .106)); m.box(w + 1.4, .014, .1, col, r=.003, at=(0, oy1 + .2, .05)) if oy1 + .3 < top else None
+            with m.push((q['at'][0], (oy0 + oy1) / 2, 0)):
+                o = rounded(w, oy1 - oy0, .2, 8); path = np.concatenate([o, o[:1]]); path = np.stack([path[:, 0], path[:, 1], 0 * path[:, 0]], -1)
+                if g > 0: m.sweep([[-.02, -.09], [.0, -.09], [.0, .07], [.035, .07], [.035, .10], [-.09, .10], [-.09, .0], [-.02, .0]], path, 0x8b938c, up=(0, 0, 1)); m.sweep([[-.052, .1], [-.03, .1], [-.03, .108], [-.052, .108]], path, K['dark'], 'rubber', up=(0, 0, 1)) # the side the leaf closes on
+                else: m.sweep([[-.02, -.09], [.0, -.09], [.0, .05], [-.07, .05], [-.07, .0], [-.02, .0]], path, 0x8b938c, up=(0, 0, 1)); m.sweep([[-.0, -.05], [.004, -.05], [.004, .048], [-.0, .048]], path, K['dark'], 'rubber', up=(0, 0, 1)) if False else None
+            m.box(w, .012, .16, K['steel'], 'tread', at=(q['at'][0], oy0 + .006, 0))
+            if label: m.word(label, .05, at=(q['at'][0], oy1 + .17 if oy1 + .25 < top else oy1 + .1, .003), ink=0x1c1f20)
+            if marks:
+                with m.push((q['at'][0] - w / 2 - .32, d.y + 1.75, .002)): m.box(.3, .11, .004, K['yellow'], 'plastic', r=.001); m.word('WATERTIGHT DOOR', .026, at=(0, .02, .0026), ink=0x111111); m.word('KEEP CLEAR', .02, at=(0, -.018, .0026), ink=0x111111)
+    return z, g
+def on(m, z, g, x, h, y, out=.0):
+    """Where something hangs on a bulkhead: x as one sees it in the boat, h above the floor y. Use with `with`; its +z looks into the room"""
+    return m.push((x, y + h, z + g * out), ('y', 0 if g > 0 else np.pi))
+
+def side(d, h, z, s, deep=.0): # a place on the hull's side at height h: where the frames end, looking inwards
+    x = float(min(d.half(d.y + h, z, .30), 9)) - deep; return (s * x, d.y + h, z), ('y', -s * np.pi / 2)
+
+BAND = {'TRIM': 'green', 'DRAIN': None, 'SEA WATER': 'green', 'FIRE MAIN': 'red', 'HP AIR': 'blue', 'LP AIR': 'blue', 'OXYGEN': 'brass', 'HYDRAULIC': 'orange', 'CHILL WATER': None, 'FRESH WATER': None, 'STEAM': 'grey', 'LUBE OIL': 'yellow', 'FUEL': 'brown', 'FEED WATER': 'green'}
+def pipes(m, d, runs, z0=None, z1=None, hang=True, rise=(0, 0)):
+    """Pipes that run along the boat. runs: [x, y, radius, what is in it (BAND), valves at z]. They step aside once, as real ones do, and carry bands, names, flanges and hangers.
+    rise: how far the first and the last end turn up (or down), where pipes don't go on to the wall"""
+    za, zb = z0 if z0 is not None else d.z0, z1 if z1 is not None else d.z1
+    for n, (x, y, r, name, vs) in enumerate(runs):
+        band = BAND.get(name); tone = K['steel'] if name in ('HP AIR', 'OXYGEN', 'LP AIR') else 0xa8aaa0 if name == 'STEAM' else PALE; surf = 'lagging' if name == 'STEAM' else 'steel' if tone == K['steel'] else 'paint'; L = zb - za; k = (.05 if r < .03 else .09) * (1 if n % 2 else -1); sides = 14 if r > .05 else 12 if r > .03 else 8; zk = za + L * (.3 + .37 * ((n * .618) % 1))
+        bent = L > 5 and not any(zk - .4 < v < zk + 1.6 for v in vs); path = [[x, y, za], [x, y, zk], [x + k * .4, y + .02, zk + .16], [x + k * .4, y + .02, zk + 1.05], [x, y, zk + 1.21], [x, y, zb]] if bent else [[x, y, za], [x, y, zb]]; path = ([[x, y + rise[0], za]] if rise[0] else []) + path + ([[x, y + rise[1], zb]] if rise[1] else []); m.pipe(path, r, tone, surf, sides, bend=max(.06, r * 2), step=.2); off = lambda q: bent and zk - .3 < q < zk + 1.5
+        if band: [m.pipe([[x, y, q], [x, y, q + w]], r + .0012, K[band], 'paint', sides) for q0 in np.arange(za + .55 + n * .07, zb - .5, 2.4) for q, w in ((q0, .16), (q0 + .2, .04)) if not off(q)]
+        if r > .028: 
+            for z in np.arange(za + 1 + (n * .73) % 1, zb - .4, 3.1):
+                if not off(z) and not any(abs(z - v) < r * 5 for v in vs):
+                    with m.push((x, y, z)): flange(m, r, tone)
+        for z in vs:
+            with m.push((x, y, z)): valve(m, r, tone, K['red'] if band != 'blue' else K['blue'])
+        for z in np.arange(za + 1.5 + (n * .53) % 1.2, zb, 3.6):
+            if not off(z):
+                with m.push((x, y - r - .0014, z), ('x', np.pi / 2), ('z', np.pi / 2)): m.word(name + '  >', min(.026, r * .9), ink=0x15181a)
+        if hang:
+            for z in d.frames:
+                if za < z + .11 < zb: yy = y - r - .008; m.box(r * 2 + .05, .012, .03, K['trim'], 'steel', r=.002, at=(x, yy, z + .11)); t = d.roof(x, z, .1); [m.pipe([[x + q * (r + .016), yy, z + .11], [x + q * (r + .016), t, z + .11]], .005, K['trim'], 'steel', 5, step=1, caps=False) for q in ((-1, 1) if r > .025 else (1,))] if 0 < t - yy < .9 else None
+def tray(m, d, x, y, w, n=8, layers=2, z0=None, z1=None, seed=8, hang=True):
+    """A cable tray along the boat with its cables"""
+    za, zb = z0 if z0 is not None else d.z0, z1 if z1 is not None else d.z1; rnd = np.random.default_rng(seed + int(abs(x) * 100))
+    for q in (-1, 1): m.box(.012, .06, zb - za, K['trim'], 'steel', r=.002, at=(x + q * w / 2, y, (za + zb) / 2))
+    for z in np.arange(za + .2, zb, .3): m.box(w, .008, .025, K['trim'], 'steel', r=.002, at=(x, y - .024, z))
+    for layer in range(layers):
+        k_ = max(1, n - layer * 3)
+        for k in range(k_): r = rnd.uniform(.008, .0145); u = x + (k - (k_ - 1) / 2) * w / n * .95; zz = np.append(np.arange(za, zb - .05, .6), zb); px = np.clip(u + np.cumsum(rnd.normal(0, .003, len(zz))) * .6, u - .012, u + .012); m.pipe(np.stack([px, y - .012 + r + layer * .022 - .004 * (np.arange(len(zz)) % 2), zz], -1), r, [0x3a3e41, 0x2c2f32, 0x4a5053, 0x5d6568, 0x7b8385, 0x6b2f27, 0x35506a][int(rnd.integers(7))], 'rubber', 6, step=1)
+    for z in np.arange(za + .8, zb, 1.5): m.box(w * .95, .03, .012, K['dark'], 'plastic', r=.003, at=(x, y + .015, z))
+    if hang:
+        for z in d.frames:
+            t = d.roof(x, z, .1)
+            if za < z - .1 < zb and .03 < t - y < .9: [m.box(.016, t - y, .016, K['trim'], 'steel', r=.002, at=(x + q * (w / 2 + .01), (t + y) / 2, z - .1)) for q in (-1, 1)]
+def duct(m, d, x, y, w=.44, h=.24, outlets=(), z0=None, z1=None, col=0xc2c9bf):
+    """An air duct with flanged joints; outlets at z blow downwards"""
+    za, zb = z0 if z0 is not None else d.z0, z1 if z1 is not None else d.z1; m.box(w, h, zb - za, col, r=.012, at=(x, y, (za + zb) / 2))
+    for z in np.arange(za + .6, zb, 1.22): m.box(w + .05, h + .05, .022, col, r=.002, at=(x, y, z)); [m.box(.014, d.roof(x, z, .1) - y, .014, K['trim'], 'steel', r=.002, at=(x + q * (w / 2 + .03), (d.roof(x, z, .1) + y) / 2, z + .06)) for q in (-1, 1) if d.roof(x, z, .1) - y > .03]
+    for z in outlets:
+        with m.push((x, y - h / 2, z), ('x', np.pi)): a = min(.3, w - .06); m.box(a, .035, .30, K['white'], r=.004, at=(0, .015, 0)); [m.box(a - .04, .006, .022, K['trim'], 'steel', r=.002, at=(0, .036, -.11 + k * .037)) for k in range(7)]; m.box(a - .04, .003, .26, K['dark'], at=(0, .0325, 0))
+def lights(m, d, at, l=1.12, w=.28, red=True):
+    """at: [x, z] or [x, z, height of the glass above the floor]; without it they hang under the beams"""
+    for q in at:
+        x, z = q[:2]; h = q[2] if len(q) > 2 else (d.top - d.y - .33 if d.top is not None else 2.075)
+        with m.push((x, d.y + h, z)): light(m, l, w, red=red)
+def lanterns(m, d, at):
+    for x, h, z, turn in at:
+        with m.push((x, d.y + h, z), ('y', turn)): lantern(m)
+def air(m, x, y, z):
+    """A manifold of the emergency breathing air, with its quick couplings below"""
+    m.box(.07, .06, .30, K['red'], r=.008, at=(x, y, z)); [m.turned([[.014, -.05], [.017, -.03], [.012, -.028], [.012, .0]], K['brass'], 'steel', 10, at=(x, y - .03, z - .11 + j * .073)) for j in range(4)]; m.word('EMERGENCY AIR', .02, at=(x, y, z + .151), ink=0xffffff)
+def hull_boxes(m, d, zs, s, h=1.5, seed=4, names=(), skip=()):
+    """Junction boxes, starters and gauges on the hull's side between the frames"""
+    rnd = np.random.default_rng(seed)
+    for k, z in enumerate(zs):
+        if k in skip: continue
+        w, hh, dd = rnd.uniform(.34, .6), rnd.uniform(.3, .55), rnd.uniform(.12, .2); p, t = side(d, h + rnd.uniform(-.1, .1), z, s, .0)
+        with m.push(p, t): cabinet(m, w, hh, dd, [PALE, 0x9aa39c, 0x767e80, K['cream']][int(rnd.integers(4))], names[k % len(names)] if names else None, door=rnd.random() > .3); [m.pipe([[q, -hh / 2, dd / 2], [q, -hh / 2 - .12, dd / 2], [q + .03, -hh / 2 - .3, .0], [q + .03, -hh / 2 - .7, -.05]], .011, K['cable'], 'rubber', 6, bend=.06) for q in (-w * .25, 0, w * .2)]

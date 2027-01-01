@@ -17,6 +17,7 @@ const rule = (test, o) => ({ test, ...o });
 // The first rule that fits an id counts
 const RULES = [
   rule(/^tube\.\d/, { outside: 'shutter', states: TUBE, needs: ['hydraulics', 'blow', 'computers', POWER], control: ['torpedoes'], moves: ['bow shutter', 'breech door', 'rammer'], repair: 'sea' }),
+  rule(/^tubes\.panel$/, { states: ['on', 'off'], needs: ['computers', POWER], control: ['torpedoes'], moves: ['switches'], repair: 'sea', backup: ['desk.torpedoes'] }), rule(/^gear\.torpedo/, { states: ['stocked', 'used'] }),
   rule(/^torpedo\./, { states: ['stowed', 'moving', 'gone'], needs: ['hydraulics'], control: ['torpedoes'], moves: ['cradle', 'along the rack'], repair: 'port', note: 'can burn or go off' }),
   rule(/^cruise\./, { outside: 'hatch', states: [...HATCH, 'firing', 'empty'], needs: ['hydraulics', 'computers', POWER], control: ['missiles', 'table'], moves: ['hatch', 'missile rises'], repair: 'port' }),
   rule(/^silo\./, { outside: 'large hatch', states: [...HATCH, 'firing', 'empty'], needs: ['hydraulics', 'computers', POWER], control: ['missiles', 'table'], moves: ['hatch', 'missile rises'], repair: 'port' }),

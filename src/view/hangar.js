@@ -81,13 +81,6 @@ function below(mat, hurt, power) {
   m.customProgramCacheKey = () => `below-${hurt ? 'hurt' : 'whole'}-${mat.customProgramCacheKey?.() ?? ''}`; return m;
 }
 
-const SMOOTH = (k) => k * k * (3 - 2 * k);
-// The way between the elevator and a bay: along the open lane, then nose first or tail first into its place. k: 0 at the elevator, 1 in the bay
-function way(from, bay, k, out) {
-  const lane = Math.min(from.x, Math.max(9, bay[0])), a = Math.abs(from.z - bay[1]), b = Math.abs(lane - bay[0]) + 1, s = SMOOTH(k) * (a + b), turn = wrapAngle(bay[2] - from.h);
-  if (s < a) { out.z = from.z + (bay[1] - from.z) * (s / a); out.x = from.x + (lane - from.x) * Math.min(1, s / 6); } else { out.z = bay[1]; out.x = lane + (bay[0] - lane) * Math.min(1, (s - a) / b); }
-  out.h = from.h + turn * SMOOTH(clamp(s / Math.max(6, a + b), 0, 1)); return out;
-}
 // Men at work: mechanics at each aircraft that is being mended (places from its own middle: x to its right, z behind), and a few who are always there
 const ROUND = { jet: [[2.5, 1.6, -1.3, 'reach'], [-2.3, 4.6, 1.2, 'fix'], [2.0, 6.4, -1.9, 'talk'], [1.6, -5.6, -0.8, 'reach']], heli: [[1.9, -1.2, -1.5, 'reach'], [-1.9, 0.8, 1.5, 'fix'], [2.2, 2.2, -1.9, 'hips']] };
 const ALWAYS = [['green', 12.6, 53.2, -1.2, 'talk'], ['blue', 11.9, 52.6, 1.9, 'hips'], ['green', 16.4, 44.5, 0, 'sweep'], ['yellow', 14.6, 74.6, -0.6, 'ease'], ['green', 13.2, -24.3, -1.4, 'idle'], ['purple', 12.4, -1.2, 2.2, 'squat'], ['brown', 11.6, -1.0, -2.0, 'talk'], ['blue', 4.6, -46, 0.4, 'point']];
@@ -95,27 +88,21 @@ const ALWAYS = [['green', 12.6, 53.2, -1.2, 'talk'], ['blue', 11.9, 52.6, 1.9, '
 export function createHangar(air, own, power) {
   if (!kit) return null; const g = new THREE.Group(), made = [walls('room', own, power), walls('things', own, power)]; ['room', 'things'].forEach((n, i) => { const m = new THREE.Mesh(kit[n], made[i]); m.name = 'hangar_' + n; g.add(m); });
   const herd = []; for (const kind of KINDS) for (const how of ['near', 'far']) for (const hurt of [false, true]) for (const [geo, mat] of air[kind][how]) { const own_ = below(mat, hurt, power), m = new THREE.InstancedMesh(geo, own_, BAYS[kind].length + 2); made.push(own_); m.frustumCulled = false; m.count = 0; m.userData = { kind, how, hurt }; herd.push(m); g.add(m); }
-  const stock = new Map(), seen = {}; let mark = null, fresh = true, people, men = [];
+  const stock = new Map(); let mark = null, people, men = [];
   const crew = () => {
     men = ALWAYS.map(([c, x, z, h, act], n) => ({ place: 100 + n, wear: outfit(wearOf(c, n), n + 70), x, z, h, act, y: HANGAR, v: 0, look: [0, 0], size: 0.96 + (n % 5) * 0.02 }));
-    let n = 0; for (const s of stock.values()) if (s.hurt && !s.leaves) for (const [k, [x, z, h, act]] of ROUND[s.kind].entries()) { if (men.length >= 28) break; const [X, Z, a] = s.bay; men.push({ place: 110 + (KINDS.indexOf(s.kind) * 20 + BAYS[s.kind].indexOf(s.bay)) * 4 + k, s, wear: outfit(wearOf(['green', 'green', 'brown', 'white'][n % 4], n), n + 90), x: X + x * Math.cos(a) - z * Math.sin(a), z: Z + x * Math.sin(a) + z * Math.cos(a), h: h + a, act, y: HANGAR, v: 0, look: [0, 0], size: 0.95 + (n % 6) * 0.018 }); n++; }
+    let n = 0; for (const s of stock.values()) if (s.hurt) for (const [k, [x, z, h, act]] of ROUND[s.kind].entries()) { if (men.length >= 28) break; const [X, Z, a] = s.bay; men.push({ place: 110 + (KINDS.indexOf(s.kind) * 20 + BAYS[s.kind].indexOf(s.bay)) * 4 + k, s, wear: outfit(wearOf(['green', 'green', 'brown', 'white'][n % 4], n), n + 90), x: X + x * Math.cos(a) - z * Math.sin(a), z: Z + x * Math.sin(a) + z * Math.cos(a), h: h + a, act, y: HANGAR, v: 0, look: [0, 0], size: 0.95 + (n % 6) * 0.018 }); n++; }
   };
-  const at = { x: 0, z: 0, h: 0 };
   // list: [bay, kind, how whole from 0 to 9] for each aircraft below. on: those that move on board, as deckops.js has them
-  g.userData.show = (list, on, dt, far, camera, ship) => {
+  g.userData.show = (list, dt, far, camera, ship) => {
     g.visible = far < 4200; if (!g.visible) return; herd.forEach((m) => { m.visible = far < SEEN && (m.userData.how === 'near') === far < CLOSE; }); g.children[1].visible = far < 900;
     const key = JSON.stringify(list ?? []); if (key !== mark) {
       mark = key; const now = new Map((list ?? []).map(([bay, k, hp]) => [k * 100 + bay, { bay: BAYS[KINDS[k]][bay], kind: KINDS[k], hurt: hp < 9 }]));
-      for (const [id, s] of stock) if (!now.has(id) && !s.leaves) { const a = on.find((e) => KINDS[e.ak === 2 ? 0 : 1] === s.kind && e.on.y < HANGAR + 4); if (a && !fresh) { s.leaves = a.i; s.from = { x: a.on.x, z: a.on.z, h: a.on.h }; s.k = 1; s.hurt = false; } else stock.delete(id); }
-      for (const [id, s] of now) { const o = stock.get(id); if (o && !o.leaves) o.hurt = s.hurt; else { const from = !fresh && seen[s.kind]?.age < 1.5 ? { ...seen[s.kind] } : null; stock.set(id, { ...s, from, k: from ? 0 : 1 }); } } fresh = false; crew();
+      for (const id of stock.keys()) if (!now.has(id)) stock.delete(id); for (const [id, s] of now) stock.set(id, { ...stock.get(id), ...s }); /* one that comes or goes is one of those that move until it stands in its bay (flightdeck.js) */ crew();
     }
-    for (const n of KINDS) if (seen[n]) seen[n].age += dt; for (const a of on) if (a.on.y < HANGAR + 4) seen[a.ak === 2 ? 'jet' : 'heli'] = { x: a.on.x, z: a.on.z, h: a.on.h, age: 0 };
-    for (const [id, s] of stock) {
-      if (s.leaves) { const a = on.find((e) => e.i === s.leaves); s.k -= dt / 9; if (!a || s.k <= 0 || Math.hypot(a.on.x - s.from.x, a.on.z - s.from.z) > 0.3) { stock.delete(id); continue; } a.stays = true; } else if (s.k < 1) s.k = Math.min(1, s.k + dt / 16);
-      if (s.k < 1) way(s.from, s.bay, s.k, at); else [at.x, at.z, at.h] = s.bay; s.m = (s.m ?? new THREE.Matrix4()).makeRotationY(-at.h).setPosition(at.x, HANGAR + STAND[s.kind], at.z);
-    }
+    for (const s of stock.values()) s.m ??= new THREE.Matrix4().makeRotationY(-s.bay[2]).setPosition(s.bay[0], HANGAR + STAND[s.kind], s.bay[1]);
     for (const m of herd) { if (!m.visible) continue; let n = 0; for (const s of stock.values()) if (s.kind === m.userData.kind && s.hurt === m.userData.hurt && n < m.instanceMatrix.count) m.setMatrixAt(n++, s.m); if (m.count !== n || n) { m.count = n; m.instanceMatrix.needsUpdate = true; } }
-    if (far < FOLK && people === undefined && (people = createPeople(28, { ship, kind: 'carrier' }))) g.add(people); if (people) { people.visible = far < FOLK ; if (people.visible) { for (const p of men) p.off = !!p.s && p.s.k < 1; people.userData.show(men, dt, camera); } }
+    if (far < FOLK && people === undefined && (people = createPeople(28, { ship, kind: 'carrier' }))) g.add(people); if (people) { people.visible = far < FOLK ; if (people.visible) { people.userData.show(men, dt, camera); } }
   };
   g.userData.leave = () => { if (people) people.visible = false; }; // the ship is lost: nobody works on
   g.userData.dispose = () => { people?.userData.dispose(); for (const m of made) m.dispose(); for (const m of herd) m.dispose(); };

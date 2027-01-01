@@ -1,17 +1,36 @@
 # Building the finished rooms and hull of the new submarine
 
-`bash tools/boat/model/build.sh [folder] [rays]` builds the control room (48 rays for a look, 256 for the real one, about 80 s). `python3 tools/boat/model/hull.py <folder>/boat.json src/assets/aboard/hull.bin` builds the hull (5 s). Both start from `src/dev/boats/next.js`: change measures there, never here.
+`bash tools/boat/model/build.sh <room> [<room> ...] [--rays 48]` builds finished rooms (48 rays for a look, 256, the default, for the real one; 40 to 80 s a room). `python3 tools/boat/model/hull.py <folder>/boat.json src/assets/aboard/hull.bin` builds the hull (5 s). Both start from `src/dev/boats/next.js`: change measures there, never here. Python needs `pip install numpy scipy pillow fonttools brotli embreex`.
 
 | File | What |
 |---|---|
-| `kit.py` | Meshes: boxes with rounded edges, pipes, swept profiles, plates, lettering |
-| `parts.py`, `control.py` | Switches, screens, handles; the control room itself |
+| `kit.py` | Meshes: boxes with rounded edges, pipes, swept profiles, plates, turned parts, lettering |
+| `parts.py` | Things that stand and hang in rooms: seats, displays, switches, gauges, valves, lamps, cabinets, phones, mugs |
+| `structure.py` | What every room has in common, for any deck between any two bulkheads: lagging, frames, floor, deck above with beams, bulkheads with doors, ladders, pipes, cable trays, ducts, lights |
+| `control.py`, `torpedo.py`, ... | The rooms themselves, one or several in a file. `ROOMS = {'torpedo.3': function}` says which |
 | `light.py` | Light of each lamp group for every point, in four layers: white, night, emergency, screens |
-| `words.py`, `surfaces.py` | The sheet of all lettering; the shared surfaces (paint, metal, rubber, floor, cloth) |
+| `words.py`, `surfaces.py` | The sheet of lettering of a room; the shared surfaces (paint, metal, rubber, floor, cloth, polished), rebuilt with `--surfaces` |
 | `skin.py`, `hull.py` | The hull as one smooth skin, with openings cut into it and their doors as parts of their own |
 | `pack.py`, `build_room.py` | Packs into one file: 16 bit places, 8 bit normals and light |
+| `views.mjs` | From where each room is looked at |
 
-Pictures while working: `node tools/boat/model/look.mjs <folder> [views] [--light white,night,reserve] [--crew] [--run seconds]`, `--strip 8 --step 0.35` for movement, `--act sonar:listen` to keep somebody at one thing. In a real match: `node tools/boat/aboard.mjs <script.mjs> <folder>`. The hull in the sea: `look.mjs sub --address nextboat` of the visual skill, in the viewer `--model newsub`.
+## A new room, step by step
+
+1. **Its zone.** `src/dev/aboard/zones.js` lists the zones of the boat: a deck of a compartment, or a part behind a light wall. Use the name from there. As soon as `src/assets/aboard/<zone>.bin` exists the game draws it instead of the grey room, loads it when somebody comes near, and draws it only when it is seen through open doors and ladder openings. Nothing has to be registered.
+2. **A function** `def room(boat)` in a file of your own, named in `ROOMS`, and the file in `FILES` of `build_room.py`. Start with `m = Room(); m.boat = boat; d = Deck(boat, deck, z0, z1)`, then `lining`, `ribs`, `deck`, `roof` (not on deck 1, where the hull is the roof), `bulkhead(m, d, 0 or 1, doors=[...])`, `ladder`, `pipes`, `tray`, `duct`, `lights`. Then its own things, each at its place from `d.box('name')`.
+3. **`m.air` and `m.eye`**: the box of free air that reflections are mirrored in, and the point they are seen from (in the open, not inside a thing).
+4. **Every piece of the description** is drawn inside `with m.part('its id'):`. Damage will find, tint, bend or remove just those triangles. What moves (a door, a wheel, a tray) goes into `with m.mover('name', pivot, axis):`; the page turns it with `room.move('name', angle, along)`.
+5. **Displays**: `monitor(m, 'name', w, h)` in the model, and a page with the same name in a file of `src/dev/aboard/pages/`.
+6. **Measures**: people are 1.66 to 1.92 m. Nothing hangs lower than 1.97 m over a way. Large things people bump into must be parts in `next.js`, because that is what walking knows; `node --test test/new-submarine.test.js` says whether everybody still gets everywhere.
+7. **Look**: `node tools/boat/model/look.mjs <folder> --room <zone> [views] [--light night,reserve]` with lines in `views.mjs`, then aboard with everything round it: `node tools/boat/inside.mjs <folder> name=x,y,z,yaw,pitch --open all`.
+
+About 550,000 triangles are right for a large room such as the torpedo room. Pieces smaller than 7.5 cm are left out from more than 9 m away by themselves, and only stretches of 3 m that are in view are drawn.
+
+Traps met so far: `turned` wants its profile from below to above, or the part is inside out. Lettering needs half a millimetre of distance to what it is on. Large plain plates show the light only at their points: `m.cell` sets how finely they are cut. A pipe must not cross the opening of a ladder (`z1` and `rise` of `pipes`).
+
+## Pictures of the control room and the hull
+
+`node tools/boat/model/look.mjs <folder> [views] [--light white,night,reserve] [--crew] [--run seconds]`, `--strip 8 --step 0.35` for movement, `--act sonar:listen` to keep somebody at one thing. In a real match: `node tools/boat/aboard.mjs <script.mjs> <folder>`. The hull in the sea: `look.mjs sub --address nextboat` of the visual skill, in the viewer `--model newsub`.
 
 Known, left for later: nothing lies on the glass of the map table, because every part of it is used; the deck of the hull is flat between two edges, as on some European and Russian boats, not round as on American ones.
 
