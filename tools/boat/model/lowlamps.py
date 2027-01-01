@@ -6,12 +6,13 @@ from embreex import rtcore_scene as rtcs
 from embreex.mesh_construction import TriangleMesh
 from kit import SURFACES
 from parts import K
-H, REACH, SEES, APART = .30, 1.7, 2.3, 1.2; FIRM = [SURFACES.index(s) for s in ('paint', 'steel', 'plastic', 'gloss', 'wood') if s in SURFACES]
+H, REACH, SEES, APART = .30, 1.7, 2.1, 1.2; FIRM = [SURFACES.index(s) for s in ('paint', 'steel', 'plastic', 'gloss', 'wood') if s in SURFACES]
 def low(m):
     """The lamp itself, its back at zero, shining at +z and down"""
     m.box(.21, .088, .008, K['graphite'], 'paint', r=.006, at=(0, 0, .002)); m.box(.19, .014, .05, K['white'], 'paint', r=.005, at=(0, .031, .028)); m.box(.012, .062, .046, K['white'], 'paint', r=.004, at=(-.089, -.004, .027)); m.box(.012, .062, .046, K['white'], 'paint', r=.004, at=(.089, -.004, .027))
+    m.box(.19, .022, .006, K['white'], 'paint', r=.002, at=(0, .027, .0505)) # its lip: nobody looks into the lamp, and no beam goes up
     for s in (-1, 1): m.rod(.004, .004, K['steel'], 'steel', n=6, at=(s * .098, .034, .007))
-    with m.push((0, -.002, .020), ('x', .55)): m.box(.166, .046, .010, K['trim'], 'steel', r=.002, at=(0, 0, -.0062)); m.lamp('low', .156, .036, 1.0)
+    with m.push((0, -.006, .024), ('x', .98)): m.box(.166, .046, .010, K['trim'], 'steel', r=.002, at=(0, 0, -.0062)); m.lamp('low', .156, .036, 1.0)
 def place(m, boat, name, folder):
     f = os.path.join(folder, 'cells.json')
     if not os.path.exists(f): print('no cells.json: no low lamps'); return []

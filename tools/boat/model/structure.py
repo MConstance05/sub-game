@@ -94,6 +94,19 @@ def panel(m, x, y, z, w, l, col=0x565f63, lift=True):
 def walkway(m, d, x, z0, z1, w=.9, l=1.2, col=0x565f63, holes=()):
     """A way of such plates, one behind the other. holes: [x0, z0, x1, z1] kept free"""
     n = max(1, int(round((z1 - z0) / l))); q = (z1 - z0) / n; [panel(m, x, d.y, z0 + (k + .5) * q, w, q - .006, col, lift=k % 2 == 0) for k in range(n) if not any(h[0] < x + w / 2 and h[2] > x - w / 2 and h[1] < z0 + (k + 1) * q and h[3] > z0 + k * q for h in holes)]
+# ---- what people hold on to, and where they fetch things: drawn and written down for the crew in one go (src/dev/aboard/crew/points.js says what the fields mean). build_room.py writes the list beside the room
+def note(m, zone, kind, at, face, **more):
+    l = m.__dict__.setdefault('points', []); r = lambda v: [round(float(q), 3) for q in v]; k = more.pop('name', kind); w = {q: (r(v) if np.ndim(v) else v if isinstance(v, str) else round(float(v), 3)) for q, v in more.items()}
+    l.append({'id': f'{zone}.{k}.{sum(p["id"].startswith(f"{zone}.{k}.") for p in l)}', 'kind': kind, 'at': r(np.asarray(at, float) @ m.M.T + m.T), 'face': r(unit(np.asarray(face, float) @ m.M.T)), **w})
+def rail_on(m, zone, l, r=.015, off=.062, col=0xb9bdb6, at=(0, 0, 0), up=False):
+    """A straight hand rail on a wall, l long, along x (up: along y), standing `off` from it; +z looks into the room"""
+    x, y, z = at; n = max(1, int(round(l / .9))); P = (lambda t, q: [x, y + t, z + q]) if up else (lambda t, q: [x + t, y, z + q]); e = l / 2 - .01
+    m.pipe([P(-e, -.004), P(-e, off), P(e, off), P(e, -.004)], r, col, 'steel', 12, bend=.03); [m.rod(.011, off, col, 'steel', n=8, at=P(-e + 2 * e * k / n, 0)) if False else m.pipe([P(-e + 2 * e * k / n, -.004), P(-e + 2 * e * k / n, off)], .010, col, 'steel', 8) for k in range(1, n)]
+    note(m, zone, 'rail', P(0, off + r), (0, 0, 1), along=unit(np.array([0, 1, 0] if up else [1, 0, 0], float) @ m.M.T), size=2 * r, long=l - .08)
+def rail_round(m, zone, R, y, half=.33, r=.016, off=.062, col=0xb9bdb6):
+    """The same round a tube of radius R (its axis is the axis y here), `half` metres to either side of +z"""
+    a = np.linspace(-half / R, half / R, 9); q = [[np.sin(t) * (R + off), y, np.cos(t) * (R + off)] for t in a]; ends = [[[np.sin(t) * (R - .004), y, np.cos(t) * (R - .004)]] for t in (a[0], a[-1])]; m.pipe(ends[0] + q + ends[1], r, col, 'steel', 12, bend=.025)
+    note(m, zone, 'rail', (0, y, R + off + r), (0, 0, 1), along=unit(np.array([1., 0, 0]) @ m.M.T), size=2 * r, long=2 * half - .12)
 def coaming(m, x, y, z, e=.4):
     """Round the opening of a ladder in the floor: a low sill and the thickness of the plate. The rail round it is `rail`"""
     for s in (-1, 1): m.box(.03, .17, 2 * e + .03, PALE, r=.004, at=(x + s * e, y - .045, z)); m.box(2 * e - .026, .17, .03, PALE, r=.004, at=(x, y - .045, z + s * e)); m.box(.05, .006, 2 * e, K['yellow'], 'plastic', r=.001, at=(x + s * (e + .04), y + .003, z))

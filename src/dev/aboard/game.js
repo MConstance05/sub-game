@@ -16,6 +16,7 @@ import { both, hostLine, joinLine } from './crewline.js';
 import { carryOn, prepare } from './hosting.js';
 import { squeeze, unsqueeze } from './keep.js';
 import next from '../boats/next.js';
+import { outside } from './outside.js';
 import './aboard.css';
 
 const LOCKED = new Set(['Digit1', 'Digit2', 'ShiftDigit2', 'Digit7']), OUTSIDE = new Set(['Digit4', 'Digit8', 'Digit9', 'KeyI', 'KeyJ', 'KeyU', 'ShiftU', 'KeyB']); // inside: keys that need a target first, and those whose picture or chart is only outside
@@ -30,10 +31,11 @@ export async function start(game) {
   let bill = joins ? createWatchbill() : createWatchbill().board('me', 'Captain'); const me = () => (interp.latest?.me?.alive ? interp.latest.me : null), off = () => game.round?.settings?.off ?? game.round?.off ?? [];
   let ship = null, inside = false, round = null, last = performance.now(), cost = 0, plan = { route: [], marks: [], strike: [], lock: null, conn: freshConn(), tasks: [], names: {} }, people = [], lock = null, waiting = joins ? 'Looking for the captain' : '', left = false, rehearse = 0;
   const box = Object.assign(document.createElement('div'), { id: 'aboard', hidden: true }); box.innerHTML = '<i></i><p></p><dl></dl><ul></ul><ol></ol><b></b><s hidden></s>'; document.body.append(box); const [dot, line, list, roll, todo, big, mark] = box.children;
+  let ways = null; // the hatches out of the boat, and whoever is on deck (outside.js)
   const say = (t, how = '') => { const s = ({ good: 'good', bad: 'bad' })[how] ?? ''; if (game.round) hud.note(esc(t), 'ribbons', 3000, s); if (how === 'bad' && game.round) sound.denied(); }, note = (t, c) => { const l = ship?.state.log; if (l) { l.push([interp.latest?.now ?? 0, t.toUpperCase(), c]); if (l.length > 40) l.shift(); } };
 
   // ---- the boat's common plan: on the captain's page it is made, on the others it is a copy
-  const where = () => ({ at: ship ? [...ship.who.at] : [0, 2.9, -13.6], yaw: ship?.who.yaw ?? 0, v: ship?.who.speed ?? 0, out: !inside });
+  const where = () => ({ at: ship ? [...ship.who.at] : [0, 2.9, -13.6], yaw: ship?.who.yaw ?? 0, v: ship?.who.speed ?? 0, out: !inside, ...(ship?.deck?.top.outside && { top: true }) });
   let captain = null, mate = null, line0 = null, spare = null; const my = () => (joins ? mate.id : self);
   if (joins) {
     const code = query.get('mate'); line0 = code ? joinLine(code, (t) => { waiting = t ?? 'Looking for the captain'; }) : windows(); mate = createMate(line0, {
@@ -46,7 +48,7 @@ export async function start(game) {
     captain = createCaptain(l, bill, does());
   }
   // ---- when a page with command goes. Whoever is next in command takes the boat's seat in the match, or the whole match if it ran in that page (share.js, hosting.js)
-  function does() { return { raw: (m) => { if (game.session) rawSend.call(game.session, m); }, off, terrain: game.terrain, say, active: () => inside, at: where, match: () => ids && { id: ids, round: game.round && roundAs() }, kept, usurped: stepDown }; }
+  function does() { return { raw: (m) => { if (game.session) rawSend.call(game.session, m); }, off, terrain: game.terrain, say, active: () => inside, at: where, match: () => ids && { id: ids, round: game.round && roundAs() }, kept, usurped: stepDown, way: (id, open) => ways?.order(id, open) ?? null, ways: () => ways?.state() ?? {} }; }
   function kept() {
     const s = game.session, r = game.round; if (!s || !r || r.watched || !ids) return null; const k = { code: s.isHost ? codeHere : s.code, token: s.token, name: r.players.find((p) => p.id === ids)?.name ?? 'Captain' }; if (!s.isHost) return { kind: 'seat', ...k };
     if (!s.asked) { s.asked = true; s.worker.postMessage({ keep: true }); } return s.copy ? { kind: 'match', ...k, alone: !!s.alone, match: s.copy } : null;
@@ -108,7 +110,7 @@ export async function start(game) {
   }
 
   // The rooms are made, and drawn once behind the game's own picture, as soon as the boat is there: so nothing has to be built at the moment somebody goes inside
-  function board() { if (ship) return; ship = createAboard(kit, { terrain: game.terrain, order }); feed(interp.latest); for (const z of [-13.6, -26, -9, -13.6]) for (let i = 0; i < 4; i++) { ship.who.at[2] = z; ship.step(0.02); ship.render(stage.renderer); } if (!inside) { rehearse = 4; box.hidden = false; box.style.opacity = 0.01; document.body.classList.add('aboard'); words(); } if (joins) { enter(true); say('You are aboard. Point and full stop take you from station to station', 'good'); } }
+  function board() { if (ship) return; ship = createAboard(kit, { terrain: game.terrain, order }); ways = outside(ship, { stage, me, say, captain: () => (joins ? null : captain), people: others, ask: (id, open) => mate.send('act', { m: { t: 'act', a: 'way', id, open } }), plan: () => plan, inside: () => inside }); feed(interp.latest); for (const z of [-13.6, -26, -9, -13.6]) for (let i = 0; i < 4; i++) { ship.who.at[2] = z; ship.step(0.02); ship.render(stage.renderer); } if (!inside) { rehearse = 4; box.hidden = false; box.style.opacity = 0.01; document.body.classList.add('aboard'); words(); } if (joins) { enter(true); say('You are aboard. Point and full stop take you from station to station', 'good'); } }
   const rehearsed = () => { rehearse = 0; box.style.opacity = ''; if (!inside) document.body.classList.remove('aboard'); };
   // Inside and outside. Whoever sits at a station stays there: from outside the boat is steered, or fought, with just the keys of that station
   function enter(on) {
@@ -136,10 +138,10 @@ export async function start(game) {
   }
   stage.render = () => {
     const now = performance.now(), real = Math.min(1, (now - last) / 1000), dt = Math.min(0.1, real); last = now; if (joins) mate.step(real, where()); // who is still there goes by the clock, also where pictures come slowly
-    if (game.round !== round) { round = game.round; known.clear(); lock = null; if (ship) Object.assign(ship.state, { log: [], names: {}, trail: [], c: [] }); if (!round && inside) { inside = false; document.body.classList.remove('aboard'); } }
+    if (game.round !== round) { round = game.round; known.clear(); lock = null; if (ship) Object.assign(ship.state, { log: [], names: {}, trail: [], c: [] }); ways?.home(); if (!round && inside) { inside = false; document.body.classList.remove('aboard'); } }
     if (round && !round.watched) { if (me()) board(); if (!joins) { captain.step(real); if (captain.heir) lastNext = { code: captain.next }; } share(); if (ship) { feed(interp.latest); settle(); const o = others(); for (let i = 0; i < 3; i++) ship.watch.other(i, o[i]?.at ? o[i] : null); } }
-    if (inside && !me()) enter(false); if (back && joins && mate.lost && !game.round && (sought += real) > 20) go(); words(); if (rehearse && --rehearse === 0) rehearsed(); if (!inside) { draw(); return; }
-    ship.step(dt); const began = performance.now(); ship.render(stage.renderer); cost += (performance.now() - began - cost) * 0.05;
+    if (inside && !me()) { ways.home(); enter(false); } if (back && joins && mate.lost && !game.round && (sought += real) > 20) go(); words(); if (rehearse && --rehearse === 0) rehearsed(); if (!inside) { ways?.idle(dt); draw(); return; }
+    ship.step(dt); ways.step(dt); const began = performance.now(); ship.deck.render(draw, () => ship.render(stage.renderer), ship.cam); cost += (performance.now() - began - cost) * 0.05;
   };
 
   // ---- keys and mouse. These listeners come before those of the game and keep from it what is not for it: what moves somebody on foot, and what another station does
@@ -148,7 +150,7 @@ export async function start(game) {
     if (!game.round || !ship || !me() || /INPUT|SELECT/.test(e.target.tagName) || !game.playing()) return; const once = !e.repeat;
     if (e.code === 'KeyG' && asked()) { stop(e); if (once) { if (joins) mate.send('give'); else { captain.give(my()); settle(); } } return; } if (free(e)) return;
     if (e.code === 'KeyY') { stop(e); if (once) enter(!inside); return; }
-    if ((e.code === 'Comma' || e.code === 'Period') && (inside || bill.size > 1)) { stop(e); if (once) sit(bill.next(my(), e.code === 'Period' ? 1 : -1)); return; }
+    if ((e.code === 'Comma' || e.code === 'Period') && (inside || bill.size > 1)) { stop(e); if (once && ship.deck.active) say('Climb down into the boat first', 'bad'); else if (once) sit(bill.next(my(), e.code === 'Period' ? 1 : -1)); return; }
     if (e.code === 'Enter') { stop(e); if (once) { if (plan.strike.length && !bill.may(my(), 'missile') && plan.tasks.some((t) => t.kind === 'strike')) order('launch'); else if (plan.route.length && !bill.may(my(), 'rudder')) order('steer', { on: !plan.conn.steering }); } return; }
     const code = codeOf(e), what = orderOf(code), flying = play.fly || play.scan || play.chase || hud.bigMap; // whoever flies, or rides along with something, uses the keys for that
     if (!inside) { if (what && !(flying && WALKING.has(e.code)) && !play.fly) { const no = may(what); if (no) { stop(e); if (once) say(no, 'bad'); } } return; }

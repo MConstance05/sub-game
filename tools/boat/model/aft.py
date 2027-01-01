@@ -526,11 +526,7 @@ def at_z(m, p, f):
 def aux1(boat):
     """Deck 1: where one comes out of the passage. Escape trunk, launch tubes, the well of the launcher, both main steam pipes along the sides"""
     m, d, ((z0, g0), (z1, g1)) = room_of(boat, 1, ['reactor-auxiliary'], ()); m.air = [[-2.9, D1, 28.1], [2.9, 5.5, 38.9]]; m.eye = [0, D1 + 1.5, 30.6]
-    with m.part('escape.trunk'), m.push((0, 0, 29.2)):
-        m.turned([[.50, 5.10], [.64, 5.11], [.66, 5.14], [.66, 5.22], [.60, 5.24], [.60, 5.9]], 0xb9a23a, 'paint', 44); m.turned([[0, 5.02], [.3, 5.04], [.46, 5.09], [.50, 5.112], [.56, 5.125]], 0xc3c8bd, 'paint', 40, sharp=60); bolts(m, .60, 18, 5.115, .014, -.02)
-        with m.push((0, 5.0, 0), ('x', np.pi)): wheel(m, .17, 0xc8c8bc, 5)
-        m.box(.16, .07, .10, IRON, at=(-.56, 5.06, 0)); [m.pipe([[q, 5.08, .42], [q, 4.93, .42], [q * .4, 4.93, .42]], .012, K['yellow'], 'steel', 7, bend=.03) for q in (-.16, .16)]
-        with m.push((0, 5.17, .665)): m.box(.50, .075, .004, K['white'], 'plastic', r=.001); m.word('ESCAPE TRUNK', .05, at=(0, 0, .003), ink=0x15181a)
+    way_out(m, 'aft') # the escape trunk (trunks.py)
     with m.part('escape.aft'), turned_to(m, 1.9, D1, 28.2, 0): # suits in their bags behind glass doors, drawers below
         m.box(1.59, 1.49, .03, 0x9a3b1f, r=.005, at=(0, .745, .017)); [m.box(.03, 1.5, .48, 0x9a3b1f, r=.004, at=(q, .75, .24)) for q in (-.785, -.26, .26, .785)]; [m.box(1.57, .03, .474, 0x9a3b1f, r=.004, at=(0, q, .24)) for q in (.018, .45, .96, 1.481)]
         for k in range(3):
@@ -840,3 +836,4 @@ def finished(name, f):
         m = f(boat); left = [q for q in run_on(m) if q[1] > .012]; tone(m, 0, WAYS[name], len(name)); print(name, 'ends that lead nowhere:', left) if left else None; return m
     return build
 RAW = {'engine': engine, 'reactor': reactor, 'auxiliary.1': aux1, 'auxiliary.2': aux2, 'auxiliary.3': aux3}; ROOMS = {k: finished(k, f) for k, f in RAW.items()}
+from trunks import way_out
