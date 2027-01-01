@@ -1,0 +1,25 @@
+{ "points": [
+  {"id": "torpedo.1.rail.0", "kind": "rail", "at": [-0.595, 3.917, -40.12], "face": [0.0, 1.0, 0.0], "size": 0.034, "long": 0.79, "along": [-1.0, 0.0, 0.0]},
+  {"id": "torpedo.1.rail.1", "kind": "rail", "at": [-1.04, 3.917, -39.6], "face": [0.0, 1.0, 0.0], "size": 0.034, "long": 0.94, "along": [0.0, 0.0, 1.0]},
+  {"id": "torpedo.1.rail.2", "kind": "rail", "at": [-0.595, 3.917, -39.08], "face": [0.0, 1.0, 0.0], "size": 0.034, "long": 0.79, "along": [1.0, 0.0, 0.0]},
+  {"id": "torpedo.1.store.0", "kind": "store", "at": [0.72, 3.65, -47.9], "face": [-1.0, 0.0, 0.0], "holds": ["hose"], "stand": [0.3, 2.9, -47.9, 1.57]},
+  {"id": "torpedo.1.store.1", "kind": "store", "at": [0.76, 3.46, -43.5], "face": [-1.0, 0.0, 0.0], "holds": ["extinguisher"], "stand": [0.3, 2.9, -43.5, 1.57]},
+  {"id": "torpedo.1.store.2", "kind": "store", "at": [-1.15, 4.4, -38.325], "face": [0.0, 0.0, -1.0], "holds": ["mask"], "stand": [-1.1, 2.9, -38.7, -3.01]},
+  {"id": "torpedo.1.rail.3", "kind": "rail", "at": [-0.747, 3.88, -46.15], "face": [1.0, 0.0, 0.0], "size": 0.031, "long": 1.71, "along": [0.0, 0.0, 1.0]},
+  {"id": "torpedo.1.rail.4", "kind": "rail", "at": [-0.747, 3.88, -43.95], "face": [1.0, 0.0, 0.0], "size": 0.031, "long": 0.37, "along": [0.0, 0.0, 1.0]},
+  {"id": "torpedo.1.rail.5", "kind": "rail", "at": [-0.747, 3.88, -41.33], "face": [1.0, 0.0, 0.0], "size": 0.031, "long": 0.37, "along": [0.0, 0.0, 1.0]},
+  {"id": "torpedo.1.rail.6", "kind": "rail", "at": [0.747, 3.88, -48.66], "face": [-1.0, 0.0, 0.0], "size": 0.031, "long": 0.79, "along": [0.0, 0.0, 1.0]},
+  {"id": "torpedo.1.rail.7", "kind": "rail", "at": [0.747, 3.88, -47.0], "face": [-1.0, 0.0, 0.0], "size": 0.031, "long": 0.81, "along": [0.0, 0.0, 1.0]},
+  {"id": "torpedo.1.rail.8", "kind": "rail", "at": [0.747, 3.88, -44.65], "face": [-1.0, 0.0, 0.0], "size": 0.031, "long": 1.71, "along": [0.0, 0.0, 1.0]},
+  {"id": "torpedo.1.rail.9", "kind": "rail", "at": [0.747, 3.88, -42.415], "face": [-1.0, 0.0, 0.0], "size": 0.031, "long": 1.58, "along": [0.0, 0.0, 1.0]},
+  {"id": "torpedo.1.rail.10", "kind": "rail", "at": [0.747, 3.88, -39.775], "face": [-1.0, 0.0, 0.0], "size": 0.031, "long": 1.46, "along": [0.0, 0.0, 1.0]},
+  {"id": "torpedo.1.seat.0", "kind": "seat", "at": [-1.8, 3.37, -48.42], "face": [-1.0, 0.0, -0.001], "size": 0.42, "stand": [-1.3, 2.9, -48.4, -1.57]},
+  {"id": "torpedo.1.seat.1", "kind": "seat", "at": [-1.8, 3.37, -47.12], "face": [-1.0, 0.0, -0.001], "size": 0.42, "stand": [-1.8, 2.9, -47.6, -1.57]},
+  {"id": "torpedo.1.work.0", "kind": "work", "at": [-2.08, 4.0, -44.72], "face": [1.0, -0.0, 0.001], "size": 0.4, "stand": [-1.66, 2.9, -44.72, -1.57], "of": "torpedo.1.count.0"},
+  {"id": "torpedo.1.work.1", "kind": "work", "at": [2.16, 4.0, -47.1], "face": [-1.0, -0.0, 0.001], "size": 0.4, "stand": [1.74, 2.9, -47.1, 1.57], "of": "torpedo.1.count.1"}
+], "places": [
+  {"id": "torpedo.1.type.0", "does": "type", "use": ["torpedo.1.seat.0"]},
+  {"id": "torpedo.1.type.1", "does": "type", "use": ["torpedo.1.seat.1"]},
+  {"id": "torpedo.1.count.0", "does": "count", "use": ["torpedo.1.work.0"]},
+  {"id": "torpedo.1.count.1", "does": "count", "use": ["torpedo.1.work.1"]}
+] }

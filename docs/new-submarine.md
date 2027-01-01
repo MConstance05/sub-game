@@ -121,7 +121,7 @@ After a change of the berths run `life.py` again: which curtains stand open, and
 - Cloth and skin look smoother than in photographs.
 - The edge of the hair is hard and toothed at arm's length (with the crew models).
 - People walk through each other where their rounds cross.
-- Mirrors show the room, not the people in it, and only roughly.
+- Mirrors show the room and the crew in it, but not the player: the own figure has to be drawn on layer `ONLY` of `mirrors.js`.
 - Sitting at the helm, the player sees no hands of their own.
 
 ## References

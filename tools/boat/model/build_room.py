@@ -46,7 +46,7 @@ def main(boat, out, name, rays):
     print(name, len(P), 'points', len(F), 'triangles', (group == 1).sum(), 'of them small', flush=True)
     im, W = words.sheet(m.words); im.save(f'{out}/{name}-words.png')
     wp = np.concatenate([w[0] for w in W]); wuv = np.concatenate([w[1] for w in W]); ink = np.repeat([[(w[2] >> 16) & 255, (w[2] >> 8) & 255, w[2] & 255, 255] for w in W], 4, 0).astype(np.uint8); back = np.repeat([[0, 0, 0, 0] if w[3] is None else [(w[3] >> 16) & 255, (w[3] >> 8) & 255, w[3] & 255, 255] for w in W], 4, 0).astype(np.uint8)
-    lamps = [q for l in m.lamps for q in lit(l)] + [dict(group='screen', p=s['p'], power=1.0) for s in m.screens]; lin = (C ** 2.2).mean(1)
+    lamps = [q for l in m.lamps for q in lit(l)] + [dict(group='screen', p=s['p'], power=1.0) for s in m.screens if not s['id'].startswith('mirror.')]; lin = (C ** 2.2).mean(1)
     wn = np.concatenate([np.repeat(unit(np.cross(w[0][1] - w[0][0], w[0][3] - w[0][0]))[None], 4, 0) for w in W]); PP = np.concatenate([P, wp * .8 + np.repeat(wp.reshape(-1, 4, 3).mean(1), 4, 0) * .2 + wn * .002]); NN = np.concatenate([N, wn]) # lettering is lit for itself: the nearest point of what it is written on can be a hidden one
     shade = np.append(np.minimum(.8, lin * 1.15), np.zeros(len(wp))); B = light.bake(PP, NN, shade, F, lamps, rays=rays)
     # Pieces that leave their place (loose: torpedoes) uncover what stood in the dark behind them: those of them are lit half as they lie together and half as if each lay alone
