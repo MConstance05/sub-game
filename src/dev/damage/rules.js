@@ -13,6 +13,7 @@ import { LIST, ROWS, stopped } from './chain.js';
 import { floorOf, levelOf, roomOfZone, upOf, vessels } from './rooms.js';
 import { TRUNKS } from '../aboard/hatches.js';
 import { along, way, zoneOf } from './ways.js';
+import { H, driftHulk, hulksSeen, makeHulk } from './hulk.js';
 
 const r1 = (v) => Math.round(v * 10) / 10 + 0, r2 = (v) => Math.round(v * 100) / 100 + 0, r3 = (v) => Math.round(v * 1000) / 1000 + 0;
 const ROOMS = next.rooms, ids = ROOMS.map((r) => r.id), V = vessels(next), DOORS = openings(next).filter((o) => o.kind === 'door'), byPlace = new Map(next.parts.filter((p) => p.for).map((p) => [p.for, p.id])), placeOf = new Map([...byPlace].map(([a, b]) => [b, a]));
@@ -178,10 +179,42 @@ function press(g, s, dt) {
   const d = s.dmg, past = -s.y - s.limit; if (past <= 0) { d.crush = 0; return; } const l = ids.filter((r) => !d.folded.has(r) && d.water[r] < V.get(r).holds * 0.95); if (!l.length) return; const r = l.reduce((a, b) => (d.strength[b] < d.strength[a] ? b : a)), q = ROOMS.find((o) => o.id === r);
   d.strength[r] = Math.max(0, d.strength[r] - clamp(D.crush.slow + past * 0.08, D.crush.slow, D.crush.fast) * dt); d.crush += dt; d.touched = true;
   if (d.crush > D.crush.every) { d.crush = 0; const b = (g.random() * 2 - 1) * 2.8, z = q.from + 0.6 + g.random() * (q.to - q.from - 1.2); if (g.random() < 0.5) open(g, s, r, [Math.sin(b) * 5.9, Math.cos(b) * 5.9, z], 0.02 + g.random() * 0.06); else { const o = PARTS.filter((p) => p.room === r); if (o.length) harm(g, s, o[Math.floor(g.random() * o.length)].id, 15 + g.random() * 15); } }
-  if (d.strength[r] <= 0) { d.folded.add(r); say(g, s, { e: 'folded', room: r }); open(g, s, r, [0, -5.9, q.from + (q.to - q.from) / 2], V.get(r).holds / D.crush.room / 40); if (r === 'command' || d.folded.size > 1) end(g, s, 'crush depth', 4); else g.hurt(s, D.crush.fold, null, 'crush depth'); }
+  if (d.strength[r] <= 0) { d.folded.add(r); say(g, s, { e: 'folded', room: r }); open(g, s, r, [0, -5.9, q.from + (q.to - q.from) / 2], V.get(r).holds / D.crush.room / 40); if (r === 'command' || d.folded.size > 1) end(g, s, s.fit.heavy > D.planesMost / 2 ? 'flooding' : 'crush depth', s.fit.heavy > D.planesMost / 2 ? 3 : 4); else g.hurt(s, D.crush.fold, null, 'crush depth'); }
 }
 function end(g, s, why, state) { if (!s.alive) return; s.dmg.state = state; say(g, s, { e: 'boat', st: state, why }); g.hurt(s, 0, null, why, true); }
 function command(g, s) { const d = s.dmg, v = V.get('command'), share = d.water.command / v.holds, wide = d.holes.some((h) => h.room === 'command' && h.left > 0 && h.area > D.close); d.state = wide && share > 0.02 && d.inflow.command > s.fit.pumps * D.pumps ? 1 : 0; if ((wide && share >= D.command) || share > 0.93) end(g, s, 'command room', 2); }
+
+/** The boat is lost (game.js, hurt). What the others are told of how: `st` 2 its people, 3 the weight of the water, 4 the sea, 5 broken by weapons. `wh`: it is still whole and goes on by itself (hulk.js); `fz`: where along it the sea folds it first; `wa`: how full the rooms are, for the pieces */
+const WHOLE = new Set(['command room', 'abandoned', 'grounding', 'collision']);
+export function lost(g, s, cause) {
+  const d = s.dmg, deep = -s.y > s.limit, whole = WHOLE.has(cause) && !deep, st = d.state > 1 ? d.state : deep || cause === 'crush depth' ? 4 : 5; d.state = st; d.touched = true;
+  const weak = ids.filter((r) => d.folded.has(r) || d.water[r] < V.get(r).holds * 0.95).reduce((a, b) => (d.folded.has(a) || (!d.folded.has(b) && d.strength[a] <= d.strength[b]) ? a : b), ids[0]), q = ROOMS.find((o) => o.id === weak);
+  if (whole) { if (cause !== 'command room') { const r = cause === 'abandoned' ? ['cruise', 'auxiliary'] : ['torpedo']; for (const id of r) { const o = ROOMS.find((p) => p.id === id); open(g, s, id, [0, -5.9, (o.from + o.to) / 2], 1.2); } } makeHulk(g, s, cause); }
+  return { st, ...(whole && { wh: 1 }), fz: r1((q.from + q.to) / 2), wa: Object.fromEntries(ids.filter((r) => d.water[r] > 1).map((r) => [r, r2(d.water[r] / V.get(r).holds)])) };
+}
+/** All of those left over, one step */
+export function adrift(g, dt) {
+  for (const h of g.hulks) {
+    if (h.done) continue; const d = h.dmg; h.age += dt; h.slow = (h.slow ?? 0) + dt; if (h.age > H.dark) d.dark = 9; flow(g, h, dt);
+    if (h.slow >= 0.2) { soak(h, h.slow); h.fit = { ...fitOf(g, h), pumps: 0, speed: 0 }; h.slow = 0; } h.fit.pumps = 0;
+    const was = d.folded.size, want = h.fit.limit; h.limit = want > h.limit ? h.limit : Math.max(want, h.limit - SUB.weak.give * dt); press(g, h, dt);
+    if (d.folded.size > was) { const o = ROOMS.find((q) => q.id === [...d.folded].at(-1)); h.done = h.gone = true; g.emit({ e: 'hulk', i: h.i, k: 'implode', x: r1(h.x), y: r1(h.y), z: r1(h.z), h: r3(h.hdg), p: r3(h.pitch), r: r3(h.roll), sc: [...h.scars], fz: r1((o.from + o.to) / 2) }); }
+    else { driftHulk(g, h, dt, { water: ids.reduce((m, r) => m + d.water[r], 0), lift: D.lift * h.fit.lift, trim: h.fit.trim, list: h.fit.list }); if (h.age > H.lasts || h.still > 20) h.done = true; }
+    if (h.of.dmg === d) Object.assign(h.of, { x: h.x, y: h.y, z: h.z, hdg: h.hdg, pitch: h.pitch, roll: h.roll, v: h.v, vy: h.vy }); // who was in it stays with it
+  }
+}
+export const wrecks = (g, near) => hulksSeen(g, near, (h) => ({ ...shown(h), st: h.dmg.state, wa: Object.fromEntries(ids.filter((r) => h.dmg.water[r] > 1).map((r) => [r, r2(h.dmg.water[r] / V.get(r).holds)])) }));
+
+/** A captain of the computer looks after the boat as a player can: it may do nothing that a player can't. Once a second */
+export function captain(g, s, dt) {
+  const d = s.dmg; if (d.touched) {
+    d.look = (d.look ?? 0) - dt; const F = s.fit, full = ids.reduce((m, r) => m + (d.inflow[r] ?? 0), 0), danger = d.state === 1 || (F.heavy > 250 && full > 1) || -s.y > s.limit;
+    if (d.look <= 0) { d.look = 1; const first = ids.filter((r) => d.inflow[r] > 0.05 && !d.gone.has(r)).sort((a, b) => (b === 'command') - (a === 'command') || d.inflow[b] - d.inflow[a])[0] ?? null, want = first ? 'flooding' : F.power < 0.5 ? 'power' : F.speed < 0.5 ? 'propulsion' : F.hear < 0.5 ? 'sensors' : 'balanced'; if (first !== d.first || want !== d.want) order(g, s, { a: 'dc', first, want }); }
+    if (danger) { s.orderY = Math.max(s.orderY, -12); if ((d.state === 1 || -s.y > s.limit + 5 || F.sink > 2) && -s.y > 30) g.blow(s); } else if (full > 0.3) s.orderY = Math.max(s.orderY, Math.min(-25, s.y + 20)); // less depth, less water
+    if (F.power < 0.45 && d.battery < 0.5) s.orderY = Math.max(s.orderY, -SUB.periscopeDepth); // the diesel needs air
+  }
+  s.orderY = Math.max(s.orderY, 25 - s.limit);
+}
 
 /** One step of a boat, before the game moves it. Costs next to nothing for one that is whole */
 export function step(g, s, dt) {
@@ -217,5 +250,5 @@ export function seen(s) {
 export function shown(s) {
   const d = s.dmg; if (!d.touched) return null; const dv = put({ h: d.holes.length ? d.holes.map((h) => [r1(h.z), r2(h.a), r2(h.area), d.water[h.room] < V.get(h.room).holds * 0.97 ? r1(h.left) : 0, ...(h.left === 0 ? [1] : [])]) : undefined, s: some(Object.fromEntries(ids.filter((r) => d.strength[r] < 60).map((r) => [r, Math.round(d.strength[r] / 10) * 10]))), st: d.state || undefined }); return Object.keys(dv).length ? { dv } : null;
 }
-export const RULES = { begin, struck, step, order, seen, shown, canUse };
+export const RULES = { begin, struck, step, order, seen, shown, canUse, lost, adrift, wrecks, captain };
 setRules(RULES);

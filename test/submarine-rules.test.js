@@ -61,3 +61,18 @@ test('a way out left open floods the room below when the sea is over it, and onl
   assert.equal(water(-20, { 'hatch.fore.top': NaN, 'hatch.fore.low': 1, x: 1 })[0], 0); assert.equal(water(-20, null)[0], 0); assert.equal(water(-3, both)[0], 0, 'the deck is dry');
   const { g, a } = start({ depth: 20 }); g.action('a', { a: 'lids', open: both }); run(g, 2); g.action('a', { a: 'lids', open: {} }); run(g, 0.1); assert.equal(g.snapshotFor('a').me.dm?.i, undefined);
 });
+test('a boat that lost its command room goes on by itself: it fills, leans, sinks, and the sea folds it or the ground stops it; the next boat is another one', () => {
+  const { g, a } = start({ depth: 60, far: 3000 }); hit(g, a, -17, 1.6); hole(a, 1.2); const ev = run(g, 60), sunk = ev.find((e) => e.e === 'sunk'); assert.equal(sunk.wh, 1); assert.equal(sunk.st, 2); const h = g.hulks[0], y = h.y; assert.ok(h.dmg.water.command > 500);
+  const s1 = g.snapshotFor('a'); assert.equal(s1.hk.length, 1); assert.equal(s1.hk[0].k, 'a'); assert.ok(s1.hk[0].wa.command > 0.7); assert.equal(s1.me.y, s1.hk[0].y, 'its people stay with it');
+  const more = run(g, 170); assert.ok(h.y < y - 20, `it sinks: ${y} ${h.y}`); assert.ok(h.done); assert.ok(h.gone ? more.some((e) => e.e === 'hulk' && e.k === 'implode') : h.y > -2000); assert.ok(!more.some((e) => e.e === 'sunk'), 'lost once');
+});
+test('one that reached the surface floats there first, and goes down when the air has left its tanks', () => {
+  const { g, a } = start({ depth: 9, far: 3000 }); a.dmg.touched = true; a.dmg.water.command = 600; a.dmg.state = 1; RULES.lost(g, a, 'command room'); a.alive = false; const h = g.hulks[0]; h.air = 1; run(g, 15); assert.ok(h.y > -13, `${h.y}`); run(g, 90); assert.ok(h.y < -30, `${h.y}`);
+});
+test('weapons break it, the sea crushes it: neither leaves a whole boat, and both say where', () => {
+  const end = (f) => { const { g, a } = start(); f(g, a); return [run(g, 1).find((e) => e.e === 'sunk'), g]; }, [w, g] = end((g, a) => { a.hull = 5; hit(g, a, 20); }); assert.equal(w.st, 5); assert.equal(w.wh, undefined); assert.equal(g.hulks, undefined); assert.equal(g.snapshotFor('a').hk, undefined);
+  const [c] = end((g, a) => { a.y = -600; a.dmg.touched = true; a.dmg.strength.reactor = 0.1; a.dmg.folded.add('engine'); }); assert.ok(c.crushed && c.st >= 3, JSON.stringify(c)); assert.ok(Number.isFinite(c.fz));
+});
+test('a captain of the computer comes up when its command room floods, and looks after what is broken', () => {
+  const { g, a } = start({ depth: 90, far: 3000 }); hit(g, a, -17, 0.4); hole(a, 0.7); const ev = run(g, 20, () => RULES.captain(g, a, 1 / 30)); assert.ok(a.y > -60, `${a.y}`); assert.ok(ev.some((e) => e.e === 'blow')); assert.equal(a.dmg.first, 'command'); assert.equal(a.dmg.want, 'flooding');
+});
