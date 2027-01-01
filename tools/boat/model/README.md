@@ -7,7 +7,8 @@
 | `kit.py` | Meshes: boxes with rounded edges, pipes, swept profiles, plates, turned parts, lettering |
 | `parts.py` | Things that stand and hang in rooms: seats, displays, switches, gauges, valves, lamps, cabinets, phones, mugs |
 | `structure.py` | What every room has in common, for any deck between any two bulkheads: lagging, frames, floor, deck above with beams, bulkheads with doors, ladders, pipes, cable trays, ducts, lights |
-| `control.py`, `torpedo.py`, ... | The rooms themselves, one or several in a file. `ROOMS = {'torpedo.3': function}` says which |
+| `machinery.py` | Pumps, motors, valves, steam pipes, switchboards and everything that fills the walls of machinery rooms |
+| `control.py`, `torpedo.py`, `aft.py`, ... | The rooms themselves, one or several in a file. `ROOMS = {'torpedo.3': function}` says which |
 | `light.py` | Light of each lamp group for every point, in four layers: white, night, emergency, screens |
 | `words.py`, `surfaces.py` | The sheet of lettering of a room; the shared surfaces (paint, metal, rubber, floor, cloth, polished), rebuilt with `--surfaces` |
 | `skin.py`, `hull.py` | The hull as one smooth skin, with openings cut into it and their doors as parts of their own |
@@ -28,6 +29,20 @@
 About 550,000 triangles are right for a large room such as the torpedo room. Pieces smaller than 7.5 cm are left out from more than 9 m away by themselves, and only stretches of 3 m that are in view are drawn.
 
 Traps met so far: `turned` wants its profile from below to above, or the part is inside out. Lettering needs half a millimetre of distance to what it is on. Large plain plates show the light only at their points: `m.cell` sets how finely they are cut. A pipe must not cross the opening of a ladder (`z1` and `rise` of `pipes`).
+
+## The after end
+
+`aft.py` holds the rooms `reactor`, `auxiliary.1` to `.3` and `engine`; `machinery.py` the shapes they share.
+
+- **Hull grows thinner** aft of frame 31: start with `Hull(boat, deck, z0, z1)` instead of `Deck`. `y=` gives a room that is open over several decks its own floor.
+- **`Works` instead of `Room`**: thin pipes get fewer sides, small blocks no rounded edges. A third fewer triangles, nothing to be seen of it.
+- **Machines**: `pump`, `motor_`, `stopvalve`, `lagged` (pipes in their insulation), `joint` (flanges with bolts), `block` (hydraulic valves), `unit_board` (a section of a switchboard), `mounts`, `hoist`.
+- **Walls are never bare**: `dressed` (the bays between the frames), `wall` (a bulkhead) and `sides` (pipes and cables round the hull) hang things that each have a pipe or cable, and that pipe ends in the wall, not in the air.
+- **Colours**: nearly everything is the same pale green, pipes and cables too. Bare are polished rods, bronze valve blocks, black hoses and grey castings; red is only the diesel and what fights fire.
+- **Lamps**: a narrow passage needs weaker ones (`glow`), or its walls turn white.
+- **Steam** goes one way through all rooms: boiler, along both sides of deck 1, stop valve, turbine, condenser, feed pumps. The exhaust of the diesel likewise: engine, up through decks 2 and 1, valve in the hull. Whoever moves one of them moves it in the next room too.
+
+Left for later: nobody can go down into the reactor compartment (it is seen through four windows and in the cutaway); the throttles at the engine control are pieces that can move but don't yet.
 
 ## Pictures of the control room and the hull
 

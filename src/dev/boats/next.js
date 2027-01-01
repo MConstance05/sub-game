@@ -11,8 +11,10 @@ const TABLE = { id: 'table', name: 'Tactical table', kind: 'control', box: box(-
 const AFT = [
   { id: 'pressurizer', name: 'Pressurizer of the reactor', kind: 'power', tube: [[-3.5, -2.4, 20.0], [-3.5, 1.9, 20.0], 0.62] }, ...both((s) => ({ id: `coolant.${side(s)}`, name: 'Main coolant pump', kind: 'power', tube: [[s * 3.55, -3.5, 23.2], [s * 3.55, -0.9, 23.2], 0.5] })),
   { id: 'distiller', name: 'Fresh water plant', kind: 'machine', box: box(-4.9, -2.35, D2, D2 + 1.7, 28.45, 30.6) }, { id: 'repair.aft', name: 'Damage control lockers, after end', kind: 'safety', box: box(1.3, 3.3, D2, D2 + 1.9, 38.3, 38.9) },
-  { id: 'escape.aft', name: 'Escape suits and breathing air', kind: 'safety', box: box(1.5, 3.3, D1, D1 + 1.5, 28.2, 28.7) }, { id: 'lube', name: 'Lubricating oil: tank, pumps, coolers', kind: 'machine', box: box(-4.5, -3.1, D2, D2 + 1.7, 39.2, 40.3) },
+  { id: 'workshop', name: 'Workshop', kind: 'machine', box: box(-5.0, -3.2, D2, D2 + 1.5, 31, 33.9) }, { id: 'escape.aft', name: 'Escape suits and breathing air', kind: 'safety', box: box(1.1, 2.7, D1, D1 + 1.5, 28.2, 28.7) }, { id: 'lube', name: 'Lubricating oil: tank, pumps, coolers', kind: 'machine', box: box(-4.5, -3.1, D2, D2 + 1.7, 39.2, 40.3) },
   ...both((s) => ({ id: `feed.${side(s)}`, name: 'Feed and condensate pumps', kind: 'machine', box: mirror(s, 2.55, 3.75, DECK[2], DECK[2] + 1.3, 39.2, 40.2) })), { id: 'compressors', name: 'High-pressure air compressors', kind: 'machine', box: box(-1.6, -0.6, DECK[2], DECK[2] + 1.3, 30.1, 33.5) },
+  ...both((s) => ({ id: `flasks.${side(s)}`, name: 'High-pressure air flasks', kind: 'machine', box: mirror(s, 2.75, 3.55, D1, D1 + 0.98, 30.5, 34.0) })), { id: 'coldwater', name: 'Chilled water plants, after end', kind: 'machine', box: box(-1.75, -0.45, D2, D2 + 1.5, 31.2, 36.6) },
+  { id: 'spares.aft', name: 'Spare parts', kind: 'stores', box: box(-4.2, -1.9, DECK[2], DECK[2] + 1.75, 38.3, 38.9) },
   { id: 'exhaust', name: 'Exhaust and air pipes of the diesel', kind: 'machine', tube: [[4.45, -0.6, 28.62], [4.45, 2.2, 28.62], 0.24] },
   { id: 'switches', name: 'Engine control and switchboards', kind: 'power', box: box(1.6, 3.6, D2, D2 + 1.95, 39.12, 40.3) },
 ];
@@ -23,7 +25,7 @@ export default {
   ...closer, id: 'next', sail: { from: -22, to: -9.2, wide: 1.6, top: 13.6 }, name: 'New multipurpose submarine (in development)',
   floors: FLOORS,
   parts: [
-    ...closer.parts.filter((p) => !/^(table|clothes|shaft|switches$)/.test(p.id)).map((p) => (/^seat\.helm/.test(p.id) ? { ...p, box: toHelm(p.box) } : inControl(p) ? { ...p, box: out(p.box) } : /^racks\.(?!radio)/.test(p.id) ? { ...p, box: [Math.sign(p.box[0]) * 3.645, D1 + 0.46, p.box[2], 0.59, 0.92, p.box[5]] } : p)), TABLE, ...closer.parts.filter((p) => p.id.startsWith('clothes')), ...closer.parts.filter((p) => p.id === 'shaft'),
+    ...closer.parts.filter((p) => !/^(table|clothes|shaft|switches$|workshop$)/.test(p.id)).map((p) => (/^seat\.helm/.test(p.id) ? { ...p, box: toHelm(p.box) } : inControl(p) ? { ...p, box: out(p.box) } : /^racks\.(?!radio)/.test(p.id) ? { ...p, box: [Math.sign(p.box[0]) * 3.645, D1 + 0.46, p.box[2], 0.59, 0.92, p.box[5]] } : p)), TABLE, ...closer.parts.filter((p) => p.id.startsWith('clothes')), ...closer.parts.filter((p) => p.id === 'shaft'),
     // What the grey layouts did not have a place for yet
     { id: 'winch', name: 'Winch of the towed sonar', kind: 'sensor', box: box(0.5, 2.0, 2.3, 3.9, 50.2, 51.9) }, { id: 'array.tube', name: 'Tube of the towed sonar', kind: 'sensor', tube: [[2.0, 3.1, 51.9], [7.75, 0, 58.6], 0.16] },
     ...both((s) => ({ id: `rams.${side(s)}`, name: s < 0 ? 'Hydraulic rams of the rudders' : 'Hydraulic rams of the stern planes', kind: 'drive', box: mirror(s, 0.55, 1.6, -0.6, 0.5, 51.9, 53.7) })),

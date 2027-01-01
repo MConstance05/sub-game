@@ -25,7 +25,7 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 | A | Physical foundation: description, places of all systems, walkability | Done |
 | B | Finished exterior with 60 moving doors and hatches; finished control room, light, crew at their stations | Approved for continued development on 1 January 2027; one more independent review before it is final |
 | C | Helm, table, weapons and sonar stations in a real match; inside and outside; first shared control | First version done, to be tried by the owner |
-| D | The other rooms finished: torpedo room, missile rooms, mess, cabins, machinery, reactor, engines | Torpedo room, forward missile compartment (3 decks) and missile room (3 decks) finished. Living quarters, reactor passage, machinery and engine room in work |
+| D | The other rooms finished: torpedo room, missile rooms, mess, cabins, machinery, reactor, engines | Torpedo room, forward missile compartment (3 decks) and missile room (3 decks) finished. Reactor passage and compartment, auxiliary machinery (3 decks) and engine room finished. Living quarters in work |
 | E | Damage, flooding, pressure, repair teams | Not begun. Needs D's rooms, the damage design (docs of its pull request) and the shared firing rules |
 | F | Several players over the network, crews in the lobby | Not begun. Needs C tried and roles decided |
 | Release | Replaces today's submarine | Only after the owner's approval. Needs hit shapes, map icons and port panel, guide, balance, budgets |
@@ -92,6 +92,7 @@ Photographs of the US Navy on dvidshub.net, by number. They are not kept here. E
 - Weapon training panels: 1536672
 - Hull, deck, coating, sea at the bow: 8808067, 8808068, 8808066, 591897, 4762324, 4765323, 8179529
 - Torpedo room: 6277633, 8867829, 9655072, 9655075, 9655076, 6676091, 8894143
+- Engine rooms, diesel, machinery: 4079890, 9409003, 9409004, 9409006, 9555743; the after machinery room of the French museum boat Le Redoutable (its press pictures)
 - Missile rooms, hatches, emergency lockers, pipes: 6515179, 6515181, 6515183, 6515184, 8712468, 8712469
 - Shape out of the water, stern, waterline: 9210407, 8728656, 9417704, 6392703, 8625282
 
@@ -103,6 +104,8 @@ Photographs of the US Navy on dvidshub.net, by number. They are not kept here. E
 - A captain who is alone has everything everywhere. With others aboard, what nobody has taken stays with the captain, and the crew mans the rest.
 - The same shot ordered by two people within 1.2 seconds is fired once.
 - A person who goes silent for 12 seconds leaves their station to the crew; keys they held are let go.
+- After end: a walkway leads outside both turbines and round behind the gearbox, so the engine room has two ways. The switchboard of the engine control became smaller for it, and the engine post moved a quarter of a metre.
+- After end, added: pressurizer and coolant pumps, fresh water plant, chilled water plants, air flasks and compressors, feed pumps, lubricating oil, exhaust of the diesel, damage control and escape lockers, spare parts. Each is a piece of its own for the damage model.
 - Contacts known only by bearing show no range on the screens.
 
 ## Open, for the owner

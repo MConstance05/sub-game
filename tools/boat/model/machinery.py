@@ -3,7 +3,7 @@
 # polished rods, bronze valve blocks with yellow plates, black hoses and grey castings
 from structure import *
 
-SEA, LAG, CAST, IRON, BRONZE, RED, DECKS, BOXES, BARE, GUARD = 0xa3bda3, 0xc3c8bd, 0x8f9692, 0x59625f, 0x6a5336, 0x8c1f19, 0x566661, 0x8c969c, 0xa3a8a9, 0xc8961a
+SEA, LAG, CAST, IRON, BRONZE, RED, DECKS, BOXES, BARE, GUARD = 0xa3bda3, 0xb7bcb1, 0x7b8580, 0x59625f, 0x6a5336, 0x74201a, 0x566661, 0x8c969c, 0xa3a8a9, 0xc8961a
 TURN = {'x': (('z', -np.pi / 2),), 'y': (), 'z': (('x', np.pi / 2),)}
 def lie(m, at, ax='z'): return m.push(at, *TURN[ax]) # its own y then runs along this axis of the boat
 def aim(m, at, t): t = unit(np.asarray(t, float)); return m.push(at, ('y', np.arctan2(t[0], t[2])), ('x', np.arccos(np.clip(t[1], -1, 1)))) # its own y then looks along t
@@ -150,7 +150,7 @@ def sides(m, d, zs, a0, a1, seed=0, n=(5, 11)):
     rnd = np.random.default_rng(40 + seed)
     for z in zs:
         for s in (0, 1): k = int(rnd.integers(*n)); big = rnd.random() < .3; lo, hi = a0 + rnd.uniform(0, .15), a1 - rnd.uniform(0, .4 * (a1 - a0)); fan(m, d, z + rnd.uniform(-.12, .12), *((lo, hi) if not s else (np.pi - lo, np.pi - hi)), k if not big else 4, .0105 if not big else .024, SEA, seed=seed, step=.03 if not big else .075, mixed=.12)
-def shellplate(m, d, a0, a1, col=0x8b9a8c, z0=None, z1=None, off=.05):
+def shellplate(m, d, a0, a1, col=0x8b9a8c, z0=None, z1=None, off=.10):
     """The bare painted plating of the hull between two angles, where there is no insulation (the bilge)"""
     z0, z1 = z0 or d.z0, z1 or d.z1; A, Z = np.meshgrid(np.linspace(a0, a1, max(6, int((a1 - a0) * 5 / .2))), np.linspace(z0 - .02, z1 + .02, int((z1 - z0) / .2))); R = d.R(Z) - off; P = np.stack([np.cos(A) * R, np.sin(A) * R, Z], -1); i = np.arange(A.size).reshape(A.shape); q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); f = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); X = P.reshape(-1, 3); N = -np.stack([np.cos(A), np.sin(A), 0 * A], -1)
     m.add(P, N, np.stack([A * 5, Z], -1), f if np.dot(np.cross(X[f[0, 1]] - X[f[0, 0]], X[f[0, 2]] - X[f[0, 0]]), N.reshape(-1, 3)[f[0, 0]]) > 0 else f[:, ::-1], col, 'paint')
@@ -210,3 +210,16 @@ def crown(m, d, zs, seed=0, a=(.95, 1.35), n=(6, 12)):
     """Bundles of painted cables that go across under the crown"""
     rnd = np.random.default_rng(seed + 7)
     for z in zs: fan(m, d, z + rnd.uniform(-.25, .25), rnd.uniform(*a), np.pi - rnd.uniform(*a), int(rnd.integers(*n)), .011, SEA, seed=seed, mixed=.1)
+
+# ---- the reactor: thick walls of panels, heavy windows
+def holed(m, x, n, z0, z1, y0, y1, holes, col, surf='paint'):
+    """An upright sheet at x that looks to n (1 or -1), with openings [z0, z1, y0, y1] cut exactly"""
+    zz = sorted({z0, z1, *[q for h in holes for q in h[:2]]}); yy = sorted({y0, y1, *[q for h in holes for q in h[2:]]})
+    for a, b in zip(zz[:-1], zz[1:]):
+        for c, e in zip(yy[:-1], yy[1:]):
+            if not any(h[0] - 1e-6 < a and b < h[1] + 1e-6 and h[2] - 1e-6 < c and e < h[3] + 1e-6 for h in holes): m.grid((x, c, b if n > 0 else a), (0, 0, a - b if n > 0 else b - a), (0, e - c, 0), col, surf, off=(a, c))
+def leadpanel(m, w, h, col, deep=.03, step=.19, r=.011):
+    """A shielding panel with countersunk edges and its bolts, front at +z, zero in the middle of its back"""
+    m.box(w, h, deep, col, r=.007, at=(0, 0, deep / 2), skip='z'); nx, ny = max(2, int(w / step) + 1), max(2, int(h / step) + 1); P = [(x, s * (h / 2 - .035)) for x in np.linspace(-w / 2 + .035, w / 2 - .035, nx) for s in (-1, 1)] + [(s * (w / 2 - .035), y) for y in np.linspace(-h / 2 + .035, h / 2 - .035, ny)[1:-1] for s in (-1, 1)]
+    for x, y in P:
+        with lie(m, (x, y, deep)): m.turned([[r * 1.5, 0], [r * 1.5, .003], [0, .003]], BARE, 'steel', 8); hexhead(m, r, .011, K['steel'], (0, .003, 0))
