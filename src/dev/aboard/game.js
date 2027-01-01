@@ -21,7 +21,7 @@ import '../damage/blueprint.css';
 import { outside } from './outside.js';
 import './aboard.css';
 
-const INNER = new Set(next.doors.filter((d) => d.kind === 'hatch').map((d) => d.id));
+const INNER = new Set(next.doors.filter((d) => d.kind === 'hatch').map((d) => `door.${d.id}`));
 const LOCKED = new Set(['Digit1', 'Digit2', 'ShiftDigit2', 'Digit7']), OUTSIDE = new Set(['Digit4', 'Digit8', 'Digit9', 'KeyI', 'KeyJ', 'KeyU', 'ShiftU', 'KeyB']); // inside: keys that need a target first, and those whose picture or chart is only outside
 const SLOTS = { torpedo: 'torpedo', missile: 'missile', hyper: 'hyper', decoy: 'decoy', scan: 'scan', mine: 'mine', anti: 'anti', rockets: 'pod', icbm: 'icbm', deep: 'icbm', ping: 'ping', array: 'array', quiet: 'quiet', blow: 'ballast', plunge: 'ballast', buoy: 'buoy', plane: 'air', heli: 'air', sam: 'sam', jet: 'air' };
 const codeOf = (e) => (e.shiftKey && ['Space', 'KeyC', 'Digit2', 'KeyU'].includes(e.code) ? `Shift${e.code.replace('Key', '')}` : e.code), esc = (t) => String(t).replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`);
