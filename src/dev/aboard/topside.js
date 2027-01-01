@@ -10,6 +10,8 @@ const G = 9.81, WALK = 1.3, RUN = 2.4, CLIMB = 0.85, SWIM = 0.95, clamp = (v, a,
 const GRIP = 0.62, HELD = 4.2; // what wet boots hold, and hands on the rail and a clipped safety line, as a share of the weight
 export const STEPS = [-25.45, 25.85]; // where steps are let into both sides of the hull, from under the water to the deck (z, as tools/boat/model/hull.py has them)
 const DEEP = 1.15, COLD = 75, FAR = 260, REACH = 2.1, SLOW = 4; // afloat from this depth; seconds and metres until somebody in the sea is lost; how near the side one can take hold, at what speed of the boat
+const WHEEL = 0.38; // how far the hand wheel hangs under a shut lid, and a little more
+const LOOKOUT = 0.34; // at the front of the bridge one stands on the step there, so that one looks over the windscreen
 const BEHIND = 0.1; // how far behind the middle one hangs on the ladder
 // Inside the foot of the sail: a landing round the trunk and a way along the starboard side to the door, beside the masts. [x0, x1, z0, z1]
 const GRATES = [[-0.5, 1.3, -19.7, -18.1], [0.42, 1.24, -18.1, -12.85]], BRIDGE = [-0.52, 0.52, -19.42, -18.08], DOORWAY = [1.3, 1.72, SAILDOOR.at[2] - SAILDOOR.wide / 2, SAILDOOR.at[2] + SAILDOOR.wide / 2];
@@ -22,7 +24,7 @@ export function createTopside(boat, { height = 1.79, hatches = createHatches() }
     /** On deck, in the sail, on the bridge, on a ladder above the upper hatch or in the sea: the boat waits for them before it dives */
     get outside() { return !!me.where && me.where !== 'below' && me.where !== 'lost' && (me.where !== 'ladder' || me.at[1] > TRUNKS[me.trunk].top - 0.4); }, get holding() { return held.on; },
     /** How high the eyes are over the feet. On a ladder in a trunk one is bent a little, with the head under the lid */
-    get eye() { if (me.where === 'swim') return 0.28; const full = height * 0.936; if (me.going?.hull) return 0.28 + (full - 0.28) * ease(me.going.t); if (me.where !== 'ladder') return full * (1 - 0.3 * held.much); return Math.max(1.1, Math.min(full, roomAbove() - 0.1)); },
+    get eye() { if (me.where === 'swim') return 0.28; const full = height * 0.936; if (me.going?.hull) return 0.28 + (full - 0.28) * ease(me.going.t); if (me.where !== 'ladder') return full * (1 - 0.3 * held.much) + (me.where === 'bridge' ? LOOKOUT * ease(clamp((-18.55 - me.at[2]) / 0.45, 0, 1)) : 0); const [room, open] = roomAbove(), low = Math.max(0.95, Math.min(full, room - WHEEL)); return low + (full - low) * ease(clamp((open - 0.5) / 0.4, 0, 1)); },
     // From the room below onto the ladder
     enter(k, from, yaw = 0) { const t = TRUNKS[k]; if (!t || me.where) return false; me.where = 'ladder'; me.trunk = k; me.cold = 0; me.at = [...from]; me.yaw = yaw; move([t.at[0], t.foot + 0.15, t.at[1] + BEHIND], 0.5); return true; },
     /** Everything within reach out here, in the form targets.js wants. act(id, open) asks the boat to move a hatch */
@@ -69,7 +71,7 @@ export function createTopside(boat, { height = 1.79, hatches = createHatches() }
   const wash = (z) => { const k = clamp((flow - WASH.from) / (WASH.full - WASH.from), 0, 1); return k <= 0 ? -0.5 : k * (z < boat.sail.from ? WASH.bow * clamp((boat.sail.from - z) / 26, 0.25, 1) : WASH.aft); };
   // Nothing but the lids that stand open bars the deck: they stand on their hinge, towards the stern
   const lids = () => ['fore', 'aft'].filter((k) => hatches.open(`hatch.${k}.top`) > 0.05).map((k) => { const t = TRUNKS[k], r = t.r + 0.06; return [t.at[0] - r, t.at[0] + r, t.at[1] - r, t.at[1] + r + 0.35]; });
-  const roomAbove = () => { const t = TRUNKS[me.trunk], y = me.at[1]; for (const [id, h] of [[`hatch.${me.trunk}.low`, t.low], [`hatch.${me.trunk}.top`, t.top]]) if (h > y + 0.3 && !hatches.passable(id)) return h - y; return 9; };
+  const roomAbove = () => { const t = TRUNKS[me.trunk], y = me.at[1]; for (const [id, h] of [[`hatch.${me.trunk}.low`, t.low], [`hatch.${me.trunk}.top`, t.top]]) if (h > y + 0.3 && !hatches.passable(id)) return [h - y, hatches.get(id).v]; return [9, 1]; };
 
   function climb(dt, want) {
     const t = TRUNKS[me.trunk], y = me.at[1], way = Math.sign(want.ahead ?? 0), lids_ = [[`hatch.${me.trunk}.low`, t.low], [`hatch.${me.trunk}.top`, t.top]], bent = Math.min(1.45, height * 0.8); let to = y + way * CLIMB * (want.run && way < 0 ? 1.7 : 1) * dt * (me.wet > 0.4 ? 0.5 : 1);

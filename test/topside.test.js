@@ -77,3 +77,8 @@ test('a trunk under an open hatch fills, keeps its lower hatch shut, and is drai
   const h = createHatches(), low = 'hatch.fore.low', go = (s, over) => { for (let t = 0; t < s; t += DT) h.step(DT, () => over); }; h.order('hatch.fore.top', true); go(4, -2); assert.equal(h.refuses(low, true), null); go(1, 30); assert.equal(h.refuses(low, true), 'water'); assert.ok(h.water.fore > 1.5);
   go(3, -2); assert.equal(h.refuses(low, true), 'water'); go(20, -2); assert.equal(h.water.fore, 0); assert.equal(h.refuses(low, true), null);
 });
+
+test('under a shut lid the eyes stay below its hand wheel, and rise without a jump as it opens', () => {
+  const q = scene(), { s: top, h } = q; h.order('hatch.fore.low', true); q.run(3); top.enter('fore', [0, 2.9, -42]); q.run(8, { ahead: 1 }); assert.equal(top.where, 'ladder'); const at = () => top.at[1] + top.eye; assert.ok(at() < LEVELS.deck - 0.3, `${at()}`);
+  h.order('hatch.fore.top', true); let was = at(), most = 0; for (let i = 0; i < 170; i++) { q.run(DT / 2); most = Math.max(most, Math.abs(at() - was)); was = at(); } assert.ok(h.passable('hatch.fore.top')); assert.ok(most < 0.06, `${most}`);
+});
