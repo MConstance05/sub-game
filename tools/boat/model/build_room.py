@@ -12,6 +12,23 @@ def find(name):
             if r: return lambda boat: r(boat).settle()
     raise SystemExit('no room ' + name)
 SMALL, LONG = .075, 3.0 # a piece smaller than this is left out from far away; the index is in stretches of this length along the boat, so that only those in view are drawn
+def seams(P, N, U, C, L, F, more):
+    """Where surfaces that lie in one plane meet, a point of one often lies on the middle of its neighbour's edge. Rounded to the steps of the file the two no longer meet exactly, and single pixels of what lies behind
+    flash along the line as one walks. Here such an edge gets the point too. more: lists with a value for each triangle"""
+    from scipy.spatial import cKDTree
+    lo = P.min(0); st = np.maximum(1e-12, (P.max(0) - lo) / 65535); X, inv = np.unique(np.round((P - lo) / st).astype(np.int64), axis=0, return_inverse=True); X = lo + X * st; inv = inv.reshape(-1); n0 = len(F)
+    for _ in range(12):
+        T = inv[F]; G = unit(np.cross(X[T[:, 1]] - X[T[:, 0]], X[T[:, 2]] - X[T[:, 0]])); t, k = np.tile(np.arange(len(F)), 3), np.repeat([0, 1, 2], len(F)); e = np.stack([T[t, k], T[t, (k + 1) % 3]], 1); s = np.sort(e, 1)
+        _, i, c = np.unique(s[:, 0] * len(X) + s[:, 1], return_inverse=True, return_counts=True); q = (c[i.reshape(-1)] == 1) & (e[:, 0] != e[:, 1]); e, t, k = e[q], t[q], k[q]; a, b = X[e[:, 0]], X[e[:, 1]]; l = np.linalg.norm(b - a, axis=1); v, vt = np.concatenate([e[:, 0], e[:, 1]]), np.concatenate([t, t]); done, new = {}, []
+        q = np.flatnonzero(l > .004)
+        for j, near in zip(q, cKDTree(X[v]).query_ball_point((a[q] + b[q]) / 2, l[q] / 2 - .0008)):
+            if not near or t[j] in done: continue
+            near = np.array(near); d = (b[j] - a[j]) / l[j]; w = X[v[near]] - a[j]; h = w @ d; g = (np.linalg.norm(w - h[:, None] * d, axis=1) < .0006) & (h > .0008) & (h < l[j] - .0008) & (G[vt[near]] @ G[t[j]] > .97) & (vt[near] != t[j])
+            if g.any(): o = near[g][np.argmin(np.abs(h[g] - l[j] / 2))]; done[t[j]] = (k[j], v[o], float(h[near == o][0] / l[j]))
+        if not done: break
+        tr = np.array(list(done)); k, pt, h = (np.array(z) for z in zip(*done.values())); i, j, o = F[tr, k], F[tr, (k + 1) % 3], F[tr, (k + 2) % 3]; h = h[:, None]; m = len(P) + np.arange(len(tr)); mix = lambda A: np.concatenate([A, A[i] * (1 - h) + A[j] * h])
+        P, N, U, C, L, inv = np.concatenate([P, X[pt]]), mix(N), mix(U), mix(C), np.append(L, L[i]), np.append(inv, pt); N[-len(tr):] = unit(N[-len(tr):]); F = F.copy(); F[tr] = np.stack([i, m, o], 1); F = np.concatenate([F, np.stack([m, j, o], 1)]); more = [np.append(q, q[tr]) for q in more]
+    print('seams closed with', len(F) - n0, 'triangles'); return P, N, U, C, L, F, more
 def main(boat, out, name, rays):
     t0 = time.time(); os.makedirs(out, exist_ok=True); m = find(name)(boat); P, N, U, C, L, F = m.arrays()
     size = np.concatenate([np.full(len(f), np.linalg.norm(np.ptp(p, axis=0))) for p, f in zip(m.P, m.F)]); tag = np.concatenate([np.full(len(f), t) for t, f in zip(m.tags, m.F)]); move = np.array([n in m.movers for n in m.names])
@@ -19,6 +36,7 @@ def main(boat, out, name, rays):
     a, b, c = P[F[:, 0]], P[F[:, 1]], P[F[:, 2]]; drop(np.linalg.norm(np.cross(b - a, c - a), axis=1) > 1e-10)
     own = np.zeros(len(P), int); own[F[:, 0]] = own[F[:, 1]] = own[F[:, 2]] = tag * move[tag] # a point of something that moves is never shared with what stands
     key = np.concatenate([np.round(P * 20000), np.round(N * 60), np.round(U * 2000), np.round(C * 255), L[:, None], own[:, None]], 1).astype(np.int64); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.reshape(-1); P, N, U, C, L = P[first], N[first], U[first], C[first], L[first]; F = inv[F]; drop((F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2]))
+    P, N, U, C, L, F, (size, tag) = seams(P, N, U, C, L, F, [size, tag])
     z = P[F].mean(1)[:, 2]; low = P[:, 2].min(); cell = np.floor((z - low) / LONG).astype(int); group = np.where(move[tag], 2, np.where(size < SMALL, 1, 0)); order = np.lexsort((tag, np.where(group == 2, 0, cell), group)); F, tag, cell, group = F[order], tag[order], cell[order], group[order]
     print(name, len(P), 'points', len(F), 'triangles', (group == 1).sum(), 'of them small', flush=True)
     im, W = words.sheet(m.words); im.save(f'{out}/{name}-words.png')
@@ -30,9 +48,13 @@ def main(boat, out, name, rays):
     loose = np.array([bool(m.movers.get(n, {}).get('loose')) for n in m.names]); aw = np.repeat([w[4] for w in W], 4); pt = np.zeros(len(P), int); pt[F.reshape(-1)] = np.repeat(tag, 3); on = np.append(loose[pt], loose[aw])
     if on.any(): Q2 = light.bake(PP, NN, shade, F[~loose[tag]], lamps, rays=rays, beam={3: 3}); B = [np.where(on, .45 * a + .55 * b, a) for a, b in zip(B, Q2)] if isinstance(B, (list, tuple)) else np.where(on[:, None], .45 * B + .55 * Q2, B)
     B[:len(P)] = light.uncover(P, N, F, B[:len(P)])
+    for n in [n for n in m.names if n.startswith('door.') and n.count('.') < 9]: # the side of a leaf that looks into the next room is seen when it stands open: then it has about the light of the front
+        q = pt == m.names.index(n); hz = m.movers[n.removesuffix('.far').removesuffix('.wheel')]['pivot'][2] + .07; fr = (pt == m.names.index(n.removesuffix('.far').removesuffix('.wheel'))) & (N[:, 2] > .9) & (P[:, 2] > hz + .04); dark = q & (P[:, 2] < hz + .012)
+        if dark.any() and fr.any(): B[:len(P)][dark] = np.median(B[:len(P)][fr], 0) * (.72 + .22 * np.abs(N[dark][:, 2:3]))
     for x, y0, y1, w, z, g in m.throats: # light comes through an open door from the other side too, which is not there when this room is worked out alone
-        a = (np.abs(P[:, 0] - x) < w / 2 + .06) & (P[:, 1] > y0 - .06) & (P[:, 1] < y1 + .06); face = a & ((P[:, 2] - z) * g > .04) & ((P[:, 2] - z) * g < .11) & (N[:, 2] * g > .9)
-        if face.any(): inner = a & ((P[:, 2] - z) * g < .099); B[:len(P)][inner] = np.maximum(B[:len(P)][inner], np.median(B[:len(P)][face], 0) * .55)
+        u, v, s = np.abs(P[:, 0] - x), np.maximum(y0 - P[:, 1], P[:, 1] - y1), (P[:, 2] - z) * g; away = np.maximum(u - w / 2, v); leaf_ = np.array([n.startswith(('door.', 'back.')) for n in m.names])[pt]
+        wall = (away > .11) & (away < .4) & (np.abs(s) < .03) & (N[:, 2] * g > .9) & ~leaf_; frame = (away < .105) & (s > -.3) & (s < .112) & ~leaf_
+        if wall.any(): ref = np.percentile(B[:len(P)][wall], 60, axis=0); B[:len(P)][frame] = np.maximum(B[:len(P)][frame], ref * np.where(s[frame] > .06, .85, .6)[:, None] * (.8 + .2 * np.abs(N[frame][:, 2:3]))) # the leaf that stands shut before the frame while the light is worked out doesn't keep it dark
     E = light.even(PP, NN, B); top = np.array([max(1e-4, np.percentile(E[:, i], 99.7)) for i in range(4)]); Q = np.round(np.sqrt(np.clip(E / top, 0, 1)) * 255).astype(np.uint8); wl = Q[len(P):]; Q = Q[:len(P)]; print('light', top, E.mean(0))
     cuts = np.flatnonzero(np.diff(group * 100000 + cell * (group < 2))) + 1; runs = []
     for s, e in zip(np.append(0, cuts), np.append(cuts, len(F))):

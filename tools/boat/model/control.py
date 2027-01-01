@@ -3,6 +3,7 @@
 import json, sys, numpy as np
 from kit import *
 from parts import *
+from leaf import leaf
 from structure import cutout, air, round_off
 
 D, R, SKIN = 2.9, 5.55, 5.9            # deck, inner edge of the frames, pressure hull
@@ -48,6 +49,7 @@ def bulkhead(m, z, front, door, col):
         o = rounded(door['wide'], oy1 - oy0, .2, 8); path = np.concatenate([o, o[:1]]); path = np.stack([path[:, 0], path[:, 1], 0 * path[:, 0]], -1); m.sweep([[-.02, -.09], [.0, -.09], [.0, .07], [.035, .07], [.035, .10], [-.09, .10], [-.09, .0], [-.02, .0]], np.repeat(path, 1, 0), 0x8b938c, up=(0, 0, 1)); m.sweep([[-.052, .1], [-.03, .1], [-.03, .108], [-.052, .108]], path, K['dark'], 'rubber', up=(0, 0, 1))
     m.throats.append([0, oy0, oy1, door['wide'], z, 1]); m.box(door['wide'] - .42, .008, .1, K['steel'], 'tread', r=.002, at=(0, oy0 + .0205, z)); m.word('FRAME 21   CONTROL', .046, at=(0, D + 2.28, z + .1132), ink=0x1c1f20)
     for x, t in ((-.74, 'WATERTIGHT DOOR'), ): m.box(.3, .11, .004, K['yellow'], 'plastic', r=.001, at=(x, D + 1.75, z + .002)); m.word(t, .026, at=(x, D + 1.77, z + .0046), ink=0x111111); m.word('KEEP CLEAR', .02, at=(x, D + 1.735, z + .0046), ink=0x111111)
+    leaf(m, door, 1, D, col, 'DOOR 1-21')
 
 # What differs from desk to desk: the right end of the sloping strip (x -.14 to .14, z -.075 up to .075 down, y out of it), and what stands on the top beside the keyboard
 def legend(m, t, x, z, h=.0085, ink=0xc9ced0):
@@ -142,7 +144,7 @@ def desk(m, id, name, clutter=0):
     for k, x in enumerate((-.3, -.24, .2, .27)): m.pipe([[x, .7, -.93], [x + .02, .45, -.96], [x * .8, .2, -.95], [x * .9, .02, -.97]], .008 + .003 * (k % 2), K['cable'], 'rubber', 6, bend=.1)
     # the top: a padded front edge, a flat part, and a sloping strip with keys below the displays
     m.cell = .05; m.sweep([[0, .7], [.02, .7], [.03, .715], [.03, .735], [.0, .757], [-.05, .764], [-.05, .70]], [[-W / 2 + .026, 0, 0], [W / 2 - .026, 0, 0]] if False else np.stack([np.linspace(-W / 2 + .027, W / 2 - .027, 33), np.zeros(33), np.zeros(33)], -1), K['pad'], 'vinyl')
-    m.grid((-W / 2 + .026, .764, -.05), (W - .052, 0, 0), (0, .033, -.35), K['top'], 'plastic'); m.grid((-W / 2 + .026, .797, -.40), (W - .052, 0, 0), (0, .165, -.09), 0x32373b); m.box(W - .052, .2, .012, g, r=.002, at=(0, .864, -.5));  m.box(W - .052, .06, .444, g, at=(0, .735, -.282), skip='Y'); m.cell = .14
+    m.grid((-W / 2 + .026, .7637, -.0465), (W - .052, 0, 0), (0, .0333, -.3535), K['top'], 'plastic'); m.grid((-W / 2 + .026, .797, -.40), (W - .052, 0, 0), (0, .165, -.09), 0x32373b); m.box(W - .052, .2, .012, g, r=.002, at=(0, .864, -.5));  m.box(W - .052, .06, .444, g, at=(0, .735, -.282), skip='Y'); m.cell = .14
     tilt = ('x', -np.arctan2(.033, .35))
     with m.push((-.02 if clutter % 3 else -.10, .7725, -.155), ('x', np.arctan2(.033, .35))): keyboard(m)
     slope = np.arctan2(.165, .09); ax = ('x', np.pi / 2 - (np.pi / 2 - slope) - 0) # lies in the strip: its y looks out of it

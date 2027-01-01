@@ -1,32 +1,14 @@
-// The finished watertight door between the control room and the rooms ahead of it: pressed plate with a raised field, a hand wheel that draws eight dogs through their rods, hinges and a grab handle.
-// It hangs at the same hinge as the grey one (shapes.js), closes against the seal of the coaming in the room's own model (tools/boat/model/control.py, bulkhead) and turns its wheel before it swings
-import * as THREE from 'three'; import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+// The watertight doors in motion. Their leaves are pieces of the rooms themselves (tools/boat/model/leaf.py), so that they have the paint, the shadows and the lamps of the walls round them: the whole leaf
+// belongs to the room it swings into, towards the stern, and the other room has a copy of the side it sees, used while only that room is drawn. Here the wheel turns before the leaf swings
+import * as THREE from 'three';
 import { hinge } from '../boats/shapes.js';
-const PAINT = 0xaab1a8, STEEL = 0x8d9292, DARK = 0x33393b, BRASS = 0xa08044, RED = 0x9c2019, V = (...a) => new THREE.Vector3(...a);
-const ink = (q, c) => { const p = q.index ? q.toNonIndexed() : q, col = new THREE.Color(c), n = p.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.toArray(a, i * 3); p.setAttribute('color', new THREE.BufferAttribute(a, 3)); p.deleteAttribute('uv'); return p; };
-const shape = (w, h, r) => { const s = new THREE.Shape(), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, Math.PI / 2); s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI); s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5); return s; };
-const slab = (w, h, r, d, b, z) => toCreasedNormals(new THREE.ExtrudeGeometry(shape(w - 2 * b, h - 2 * b, r), { depth: d - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 3, curveSegments: 8 }).translate(0, 0, z + b), 0.6);
-const rod = (a, b, r, seg = 10) => { const d = b.clone().sub(a), q = new THREE.CylinderGeometry(r, r, d.length(), seg); return q.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); };
-// The throat of the opening between the two frames that belong to the rooms: with the door shut only one of the rooms is drawn, and this is what then leads up to the leaf. It lies a few millimetres behind both
-// frames, so it is hidden where they are. Profile: [outwards from the clear opening, along the boat from the middle of the wall]
-const THROAT = [[-0.014, -0.045], [-0.014, 0.079], [-0.086, 0.079], [-0.086, 0.187]];
-const throat = (w, h) => {
-  const ring = (a) => { const s = shape(w + 2 * a, h + 2 * a, 0.2 + a).getPoints(8).slice(0, -1); return s; }, p = [], rows = THROAT.map(([a, z]) => ring(a).map((q) => [q.x, q.y, z]));
-  for (let j = 0; j < rows.length - 1; j++) for (let i = 0, n = rows[j].length; i < n; i++) { const [a, b, c, e] = [rows[j][i], rows[j][(i + 1) % n], rows[j + 1][(i + 1) % n], rows[j + 1][i]]; p.push(...a, ...e, ...b, ...b, ...e, ...c); }
-  const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); q.computeVertexNormals(); return toCreasedNormals(q, 0.6);
-};
-export function createDoor(d) {
-  const w = d.wide + 0.10, h = d.top - d.sill + 0.10, mid = (d.top + d.sill) / 2, x0 = d.wide / 2 + 0.05, at = 0.07, front = at + 0.052, parts = [slab(w, h, 0.22, 0.05, 0.007, at), slab(w - 0.2, h - 0.2, 0.15, 0.022, 0.009, front - 0.008), slab(w - 0.36, h - 0.36, 0.1, 0.022, 0.009, at - 0.012)].map((q) => ink(q, PAINT));
-  for (const y of [-0.55, 0.55]) parts.push(ink(slab(w - 0.3, 0.05, 0.02, 0.022, 0.005, front + 0.01).translate(0, y, 0), PAINT)); // two stiffeners across the field
-  for (const y of [-0.6, 0.6]) parts.push(ink(slab(w - 0.4, 0.06, 0.02, 0.03, 0.006, at - 0.036).translate(0, y, 0), PAINT)); for (const x of [-0.26, 0.26]) parts.push(ink(slab(0.06, h - 0.4, 0.02, 0.026, 0.006, at - 0.032).translate(x, 0, 0), PAINT)); // the side to the sea is ribbed
-  const dogs = []; for (const s of [-1, 1]) for (const y of [-0.72, -0.24, 0.24, 0.72]) dogs.push([s * (w / 2 - 0.05), y, s]);
-  for (const [x, y, s] of dogs) { const z = front + 0.012; parts.push(ink(slab(0.07, 0.06, 0.012, 0.03, 0.004, z - 0.012).translate(x - s * 0.02, y, 0), STEEL), ink(rod(V(x - s * 0.02, y, z + 0.012), V(x - s * 0.02, y, z + 0.026), 0.013, 6), DARK), ink(rod(V(x - s * 0.05, y, z + 0.006), V(s * 0.075, y * 0.17, z + 0.022), 0.0085, 8), STEEL)); }
-  parts.push(ink(new THREE.CylinderGeometry(0.105, 0.115, 0.032, 28).rotateX(Math.PI / 2).translate(0, 0, front + 0.02), PAINT), ink(new THREE.CylinderGeometry(0.03, 0.036, 0.05, 18).rotateX(Math.PI / 2).translate(0, 0, front + 0.05), BRASS));
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; parts.push(ink(rod(V(Math.cos(a) * 0.09, Math.sin(a) * 0.09, front + 0.03), V(Math.cos(a) * 0.09, Math.sin(a) * 0.09, front + 0.043), 0.008, 6), DARK)); }
-  for (const y of [-0.62, 0.62]) parts.push(ink(slab(0.16, 0.075, 0.012, 0.022, 0.004, front).translate(-w / 2 + 0.06, y - 0.06, 0), STEEL), ink(rod(V(-w / 2 - 0.018, y - 0.12, front), V(-w / 2 - 0.018, y, front), 0.017, 14), STEEL)); // hinges
-  { const x = w / 2 - 0.16, z = front + 0.07, a = [V(x, 0.36, front), V(x, 0.36, z - 0.012), V(x, 0.348, z), V(x, 0.112, z), V(x, 0.10, z - 0.012), V(x, 0.10, front)], c = new THREE.CatmullRomCurve3(a, false, 'catmullrom', 0.1); parts.push(ink(new THREE.TubeGeometry(c, 24, 0.009, 8), STEEL)); }
-  const spokes = [ink(new THREE.TorusGeometry(0.165, 0.0125, 12, 44), RED), ink(new THREE.CylinderGeometry(0.032, 0.032, 0.03, 18).rotateX(Math.PI / 2), RED)]; for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2 + 0.4; spokes.push(ink(rod(V(0, 0, 0), V(Math.cos(a) * 0.162, Math.sin(a) * 0.162, 0), 0.0085, 8), RED)); }
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0.12 }), all = new THREE.Group(), g = new THREE.Group(), frame = new THREE.Mesh(ink(throat(d.wide, d.top - d.sill), 0x8b938c), material), leaf = new THREE.Mesh(mergeGeometries(parts), material), back = mergeGeometries(spokes), wheel = new THREE.Mesh(back, material), far = new THREE.Mesh(back, material); all.name = d.id; g.position.set(...hinge(d)); frame.position.set(d.at[0], d.at[1] + mid, d.at[2]); all.add(g, frame); for (const m of [leaf, wheel, far]) { m.position.set(x0, mid, 0); g.add(m); } wheel.position.z = front + 0.082; far.position.z = at - 0.075;
+const AT = 0.19, M = new THREE.Matrix4(), A = new THREE.Matrix4(), W = new THREE.Matrix4(); // where the plate stands when shut, from the middle of the wall
+const about = (to, axis, [x, y, z], by) => (axis === 'y' ? to.makeRotationY(by) : to.makeRotationZ(by)).premultiply(M.makeTranslation(x, y, z)).multiply(M.makeTranslation(-x, -y, -z));
+// d: the door of the description; `into`, `from`: the zones towards the stern and towards the bow
+export function createDoor(d, into, from) {
+  const at = hinge(d), mid = [d.at[0], d.at[1] + (d.top + d.sill) / 2, d.at[2] + AT], put = (room, o, which, gone) => { const now = `${o.toFixed(4)} ${gone}`; if (!room || !room.movers.has(`${which}.${d.id}`) || (room.stand ??= new Map()).get(d.id) === now) return; room.stand.set(d.id, now);
+    const a = Math.min(1, o / 0.2), b = Math.max(0, (o - 0.2) / 0.8), swing = about(W, 'y', at, -1.8 * b * b * (3 - 2 * b)).clone(), still = o <= 0; room.pose(`${which}.${d.id}`, still ? null : swing, gone);
+    for (const [name, way] of [['wheel', -1], ['far', 1]]) room.pose(`${which}.${d.id}.${name}`, still ? null : about(A, 'z', mid, way * a * 4.4).premultiply(swing), gone); };
   // o: 0 shut to 1 open. The first fifth turns the wheel, the rest swings the leaf
-  return { group: all, set(o) { const a = Math.min(1, o / 0.2), b = Math.max(0, (o - 0.2) / 0.8); wheel.rotation.z = -a * 4.4; far.rotation.z = a * 4.4; g.rotation.y = -1.8 * b * b * (3 - 2 * b); }, dispose() { leaf.geometry.dispose(); frame.geometry.dispose(); back.dispose(); material.dispose(); } };
+  return { id: d.id, at, set(o, rooms) { const near = rooms.room(into), seen = !!near && rooms.see.has(into); put(near, o, 'door', false); put(rooms.room(from), o, 'back', seen); } };
 }

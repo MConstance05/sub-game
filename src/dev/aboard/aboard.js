@@ -7,7 +7,7 @@ import { createMover } from '../walk/mover.js';
 import solids from './solids.json';
 import { createDoor } from './door.js'; import { createInside } from '../walk/inside.js';
 import { createMoves } from './moves.js';
-import { createRooms, isFinished, loadZone } from './rooms.js'; import { ZONES, zoneAt } from './zones.js';
+import { createRooms, isFinished, loadZone } from './rooms.js'; import { ZONES, portalsOf, zoneAt } from './zones.js';
 import { readSurfaces, createRoom } from './room.js';
 import { createDisplays } from './displays.js';
 import { createTacmap, reliefOf } from './tacmap.js';
@@ -17,19 +17,20 @@ import { STATIONS, stationOf } from './stations.js';
 import surfaceFile from '../../assets/aboard/surfaces.webp?url';
 
 const BOX = [-4.35, 4.35, 2.86, 9, -24.01, -12.93], within = (x, y, z) => x > BOX[0] && x < BOX[1] && y > BOX[2] - 0.1 && y < BOX[3] && z > BOX[4] && z < BOX[5], clamp = (v, a, b) => Math.min(b, Math.max(a, v)), LIGHTS = ['white', 'night', 'reserve'], DRY = { uUnder: 0, uFogDensity: 0, uLight: 1 };
+const middle = (id) => { const { box } = ZONES.find((z) => z.id === id); return (box[4] + box[5]) / 2; };
 const EYE = 0.936, SEATED = 1.235 / 1.79; // the height of the eyes, for one who stands and one who sits, as a part of their height (measured on the crew)
 export const loadAboard = async () => { const [{ data, words }, surfaces] = await Promise.all([loadZone('control', false), readSurfaces(surfaceFile), loadCrew(), ...[500, 600, 700].map((w) => document.fonts.load(`${w} 24px "Barlow Condensed"`))]); return { data, surfaces, words }; };
 
 export function createAboard(kit, { terrain, order = () => {}, height = 1.79 } = {}) {
-  const hatches = next.doors.filter((d) => d.kind === 'hatch'), doors = hatches.map(createDoor), finished = ZONES.filter((z) => z.id !== 'control' && isFinished(z.id)), ready = (p) => { const [x, y, z] = p.box ?? p.ball?.[0] ?? p.tube[0].map((v, i) => (v + p.tube[1][i]) / 2), q = zoneAt(x, y, z); return !!q && isFinished(q.id); };
+  const hatches = next.doors.filter((d) => d.kind === 'hatch'), doors = hatches.map((d) => { const q = portalsOf(next).find((p) => p.door === d.id), [into, from] = [q.a, q.b].sort((a, b) => middle(b) - middle(a)); return createDoor(d, into, from); }), finished = ZONES.filter((z) => z.id !== 'control' && isFinished(z.id)), ready = (p) => { const [x, y, z] = p.box ?? p.ball?.[0] ?? p.tube[0].map((v, i) => (v + p.tube[1][i]) / 2), q = zoneAt(x, y, z); return !!q && isFinished(q.id); };
   const boat = { ...next, parts: next.parts.filter((p) => !ready(p)), crew: [] }, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(68, 1, 0.035, 120), room = createRoom(kit.data, kit.surfaces, kit.words), lamps = lampsFor(scene), displays = createDisplays({ boat: next }), state = displays.state;
-  state.terrain = terrain; state.relief = reliefOf(terrain); state.me = null; const map = createTacmap(state, { name: displays.name, order }), who = createMover({ ...next, parts: [...next.parts, ...Object.values(solids).flat().map((box, i) => ({ id: `solid.${i}`, box }))] }, { height, at: [0.95, 2.9, -13.6] }), watch = createWatch({ posts: next.posts }), rest = createInside(boat, null, { without: finished.map((z) => z.box) }), plain = rest.scene.children.filter((o) => doors.some((d) => o.position.distanceTo(d.group.position) < 1e-3)), rooms = createRooms(next, kit.surfaces, state, { first: { control: room } }), moves = createMoves(rooms, state); who.yaw = -0.12; who.pitch = -0.05;
-  room.show(displays.where, displays.texture).show((id) => (id === 'table' ? [0, 0, 1, 1] : null), map.texture); scene.add(rooms.group, watch.group, ...doors.map((d) => d.group));
+  state.terrain = terrain; state.relief = reliefOf(terrain); state.me = null; const map = createTacmap(state, { name: displays.name, order }), who = createMover({ ...next, parts: [...next.parts, ...Object.values(solids).flat().map((box, i) => ({ id: `solid.${i}`, box }))] }, { height, at: [0.95, 2.9, -13.6] }), watch = createWatch({ posts: next.posts, boat: next }), rest = createInside(boat, null, { without: finished.map((z) => z.box) }), plain = rest.scene.children.filter((o) => doors.some((d) => o.position.distanceTo(new THREE.Vector3(...d.at)) < 1e-3)), rooms = createRooms(next, kit.surfaces, state, { first: { control: room } }), moves = createMoves(rooms, state); who.yaw = -0.12; who.pitch = -0.05;
+  room.show(displays.where, displays.texture).show((id) => (id === 'table' ? [0, 0, 1, 1] : null), map.texture); scene.add(rooms.group, watch.group);
   // The grey rooms leave out the box where the finished one stands: a point is dropped only where all four planes drop it
   const planes = [[0, 0, -1, BOX[4]], [0, 0, 1, -BOX[5]], [0, -1, 0, BOX[2]], [0, 1, 0, -BOX[3]]].map(([x, y, z, d]) => new THREE.Plane(new THREE.Vector3(x, y, z), d)), holes = new WeakSet(), hollow = () => rest.scene.traverse((o) => { if (o.isMesh && !holes.has(o.material)) { holes.add(o.material); o.material.clippingPlanes = planes; o.material.clipIntersection = true; o.material.needsUpdate = true; } });
-  let light = 0, t = 0, zoom = 0, wantZoom = 0, finger = [0.5, 0.4], bob = 0, stride = 0, close = 0; const lean = [0, 0, 0], keys = new Set(), E = new THREE.Euler(0, 0, 0, 'YXZ');
+  let alarm = null, light = 0, t = 0, zoom = 0, wantZoom = 0, finger = [0.5, 0.4], bob = 0, stride = 0, close = 0; const lean = [0, 0, 0], keys = new Set(), E = new THREE.Euler(0, 0, 0, 'YXZ');
   const me = {
-    scene, cam, room, rooms, displays, map, who, watch, state, rest, keys, get post() { return who.post; }, get station() { return who.post ? stationOf(who.post.id) : null; }, get light() { return LIGHTS[light]; },
+    scene, cam, room, rooms, displays, map, who, watch, state, rest, keys, get post() { return who.post; }, get station() { return who.post ? stationOf(who.post.id) : null; }, get light() { return LIGHTS[light]; }, emergency(v = null) { alarm = v; }, // null: as the boat is; true or false: for trying it out
     lit(name) { light = name ? LIGHTS.indexOf(name) : (light + 1) % 3; rooms.light(LIGHTS[light]); rest.light(LIGHTS[light]); state.dark = light > 0; return LIGHTS[light]; },
     look(dx, dy) { if (who.post?.use === 'table') { finger = [clamp(finger[0] + dx * 0.0011, 0, 1), clamp(finger[1] + dy * 0.00055, 0, 1)]; map.point(...finger); return; } const k = 0.0021 * (1 - zoom * 0.6); who.yaw += dx * k; who.pitch = clamp(who.pitch - dy * k, -1.4, 1.35); },
     press() { return who.post?.use === 'table' ? map.press(...finger) : null; }, wheel(d) { if (who.post?.use === 'table') map.view.zoom = clamp(map.view.zoom * Math.exp(-d * 0.0012), 0.05, 1.6); }, near: () => who.near(), closer(on) { wantZoom = on ? 1 : 0; },
@@ -39,12 +40,12 @@ export function createAboard(kit, { terrain, order = () => {}, height = 1.79 } =
     step(dt) {
       t += dt; const on = (k) => keys.has(k), b = state.me; if (b) { const k = 1 - Math.exp(-dt * 3); lean[0] += ((b.p ?? 0) - lean[0]) * k; lean[1] += ((b.r ?? 0) - lean[1]) * k; }
       who.step(dt, { ahead: (on('KeyW') || on('ArrowUp') ? 1 : 0) - (on('KeyS') || on('ArrowDown') ? 1 : 0), side: (on('KeyD') || on('ArrowRight') ? 1 : 0) - (on('KeyA') || on('ArrowLeft') ? 1 : 0), run: on('ShiftLeft') || on('ShiftRight') }, { slope: [0, -Math.tan(lean[0])] });
-      if (!who.post && !who.climb) for (const p of watch.list) if (p.stand && !watch.away.has(p.id) && (!watch.sees || p.other || watch.sees.has(p.zone ?? 'control')) && Math.abs(who.at[1] - p.y) < 0.5) { const x = who.at[0] - p.x, z = who.at[2] - p.z, d = Math.hypot(x, z), least = 0.44; if (d < least) { const q = [p.x + (x / (d || 1)) * least, who.at[1], p.z + (z / (d || 1)) * least]; if (!who.stops(...q)) who.at = q; } } // nobody walks through anybody
+      if (!who.post && !who.climb) for (const p of watch.list) if (p.stand && !p.gone && p.does !== 'sleep' && !watch.away.has(p.id) && (!watch.sees || p.other || watch.sees.has(p.zone ?? 'control')) && Math.abs(who.at[1] - p.y) < 0.5) { const x = who.at[0] - p.x, z = who.at[2] - p.z, d = Math.hypot(x, z), least = 0.44; if (d < least) { const q = [p.x + (x / (d || 1)) * least, who.at[1], p.z + (z / (d || 1)) * least]; if (!who.stops(...q)) who.at = q; } } // nobody walks through anybody
       zoom += (wantZoom - zoom) * (1 - Math.exp(-dt * 11)); if (who.speed > 0.15 && !who.climb) { bob += dt * (who.speed * 1.15 + 1.1) * Math.PI; stride += (Math.min(1, who.speed / 1.35) - stride) * Math.min(1, dt * 5); } else stride -= stride * Math.min(1, dt * 5);
       const want = who.post?.use === 'table' ? 1 : 0; close += (want - close) * (1 - Math.exp(-dt * 5)); state.posts = { helm: who.post?.use === 'helm' };
       const h = who.height, y = who.at[1] + h * (who.post?.pose === 'sit' ? SEATED : EYE) + Math.sin(bob * 2) * 0.016 * stride; cam.position.set(who.at[0] + Math.cos(who.yaw) * Math.cos(bob) * 0.011 * stride, y + 0.36 * close, who.at[2] - 0.86 * close);
       cam.quaternion.setFromEuler(E.set(who.pitch * (1 - close) - 1.12 * close + lean[0] * 0.35 * (1 - close), -who.yaw * (1 - close), -lean[1] * 0.35 * (1 - close))); const fov = 68 - 34 * zoom + 5 * close; if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
-      displays.update(t, me.renderer); map.update(t, me.renderer); watch.sees = rooms.see.size ? rooms.see : null; watch.player = who.at; watch.blocked ??= (...q) => who.stops(...q); watch.step(dt, cam); moves.step(dt);
+      displays.update(t, me.renderer); map.update(t, me.renderer); watch.sees = rooms.see.size ? rooms.see : null; watch.player = who.at; watch.alarm = alarm ?? !!(b && (b.fl > 0 || Object.values(state.rooms ?? {}).some((v) => v > 0))); watch.blocked ??= (...q) => who.stops(...q); watch.step(dt, cam); moves.step(dt);
     },
     // Draws the rooms with the renderer of the game, and leaves that as it was
     render(renderer) { // no sea in here: what the game has just told every material about the water round the camera is taken back for the moment
@@ -52,13 +53,13 @@ export function createAboard(kit, { terrain, order = () => {}, height = 1.79 } =
     },
     paint(renderer) {
       me.renderer = renderer; const size = renderer.getSize(new THREE.Vector2()), a = size.x / size.y; if (cam.aspect !== a) { cam.aspect = a; cam.updateProjectionMatrix(); } cam.updateMatrixWorld(); const was = [renderer.toneMappingExposure, renderer.autoClear, renderer.localClippingEnabled, renderer.getRenderTarget()]; renderer.setRenderTarget(null); renderer.toneMappingExposure = 0.8; renderer.localClippingEnabled = true;
-      cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); const opened = (id) => who.doors.get(id).open, eye = cam.position, see = rooms.update(renderer, cam, [eye.x, eye.y, eye.z], opened, t), grey = new Set(), keep = new Set(); room.mirror(renderer); lamps.take(LIGHTS[light], rooms.room(rooms.here) ?? room, renderer); renderer.autoClear = false; renderer.clear();
+      cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); const opened = (id) => who.doors.get(id).open, eye = cam.position, see = rooms.update(renderer, cam, [eye.x, eye.y, eye.z], opened, t), grey = new Set(), keep = new Set(); for (const d of doors) d.set(opened(d.id), rooms); room.mirror(renderer); lamps.take(LIGHTS[light], rooms.room(rooms.here) ?? room, renderer); renderer.autoClear = false; renderer.clear();
       // Rooms that are not finished yet are still seen in grey
       for (const z of ZONES) if (!isFinished(z.id)) { if (see.has(z.id)) grey.add(z.room); if (see.has(z.id) || rooms.near.has(z.id)) keep.add(z.room); } rest.update(keep, grey, who.at, (d) => opened(d.id), t); hollow(); for (const p of plain) p.visible = false; if (!me.alone && grey.size) renderer.render(rest.scene, cam);
-      watch.group.visible = true; doors.forEach((d, i) => { const q = rooms.portals.find((p) => p.door === hatches[i].id), on = see.has(q.a) || see.has(q.b); d.group.visible = on; if (on) d.set(opened(hatches[i].id)); }); renderer.render(scene, cam); [renderer.toneMappingExposure, renderer.autoClear, renderer.localClippingEnabled] = was; renderer.setRenderTarget(was[3]);
+      watch.group.visible = true; renderer.render(scene, cam); [renderer.toneMappingExposure, renderer.autoClear, renderer.localClippingEnabled] = was; renderer.setRenderTarget(was[3]);
     },
     hints() { const s = me.station && STATIONS[me.station]; return s ? { name: who.post.name, keys: [...s.help, ['E', 'get up']] } : null; },
-    dispose() { watch.dispose(); for (const d of doors) d.dispose(); rooms.dispose(); rest.dispose(); displays.dispose(); map.texture.dispose(); },
+    dispose() { watch.dispose(); rooms.dispose(); rest.dispose(); displays.dispose(); map.texture.dispose(); },
   };
   me.lit('white'); return me;
 }

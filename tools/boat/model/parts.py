@@ -77,7 +77,7 @@ def handle(m, h, out=0.045, r=0.009, col=K['dark']): m.pipe([[0, -h / 2, 0], [0,
 def monitor(m, id, w=0.80, h=0.485, deep=0.075, buttons=True, handles=True):
     """A bolted display: frame, bezel, glass set back, handles on both sides; its glass looks at +z, zero in the middle of the glass"""
     b = 0.028; m.box(w, h, deep, K['bezel'], 'plastic', r=.012, at=(0, 0, -deep / 2 - .004), skip='Z'); o = rounded(w - .004, h - .004, .014, 3); W, H = w - 2 * b, h - 2 * b - .012
-    for s in (-1, 1): m.box(b, h - .02, .012, K['bezel'], 'plastic', r=.004, at=(s * (w / 2 - b / 2 - .002), 0, .002)); m.box(w - 2 * b + .002, b, .012, K['bezel'], 'plastic', r=.002, at=(0, s * (h / 2 - b / 2 - .002), .0015))
+    for s in (-1, 1): m.box(b, h - .02, .012, K['bezel'], 'plastic', r=.004, at=(s * (w / 2 - b / 2 - .002), 0, .003)); m.box(w - 2 * b + .012, b, .012, K['bezel'], 'plastic', r=.002, at=(0, s * (h / 2 - b / 2 - .002), .0015))
     m.box(w - 2 * b, .016, .009, K['bezel'], 'plastic', r=.003, at=(0, -h / 2 + b + .0055, .0005)); m.screen(id, W, H, at=(0, .006, -.002))
     if buttons:
         for k in range(8): m.box(.016, .006, .004, K['key'], 'plastic', r=.0015, at=(-.11 + k * .0315, -h / 2 + b / 2, .0095))

@@ -3,6 +3,7 @@
 import numpy as np
 from kit import *
 from parts import *
+from leaf import leaf
 LEVELS = [2.9, .35, -2.2]; SKIN = 5.9; PALE = K['pale']
 
 def one(f, *a, **k): m = Room(); f(m, *a, **k); return m
@@ -60,8 +61,16 @@ def _cells(d, wide, holes, z0, z1, step): # a flat shape between two x for each 
 def sheet(m, d, y, face, col, surf, wide=None, holes=(), z0=None, z1=None, step=.14):
     """A level plate: face +1 is seen from above, -1 from below. wide: [(from, to)] as functions of z or numbers; holes: [x0, z0, x1, z1]"""
     z0, z1 = z0 if z0 is not None else d.z0, z1 if z1 is not None else d.z1; side = lambda z: float(d.half(y, z, .09)); num = lambda v: v if callable(v) else (lambda z, v=v: v); wide = [(num(a), num(b)) for a, b in (wide or [(lambda z: -side(z), side)])]; P, F, n = [], [], 0
-    for xa, xb, ya, yb, a, b in _cells(d, wide, holes, z0, z1, step):
-        k = max(1, int(np.ceil(max(ya - xa, yb - xb) / step))); t = np.linspace(0, 1, k + 1); P += [np.stack([xa + (ya - xa) * t, 0 * t + y, 0 * t + a], -1), np.stack([xb + (yb - xb) * t, 0 * t + y, 0 * t + b], -1)]; i = np.arange(k); f = np.concatenate([np.stack([i, i + k + 1, i + k + 2], -1), np.stack([i, i + k + 2, i + 1], -1)]) + n; F.append(f if face > 0 else f[:, ::-1]); n += 2 * k + 2
+    cells = _cells(d, wide, holes, z0, z1, step); rows = {} # the points of a line between two strips belong to both, or single pixels of what lies behind shine through the seam
+    for xa, xb, ya, yb, a, b in cells:
+        k = max(1, int(np.ceil(max(ya - xa, yb - xb) / step))); t = np.linspace(0, 1, k + 1); rows.setdefault(a, []).append(xa + (ya - xa) * t); rows.setdefault(b, []).append(xb + (yb - xb) * t)
+    rows = {z: np.unique(np.round(np.concatenate(l), 5)) for z, l in rows.items()}
+    for xa, xb, ya, yb, a, b in cells:
+        A, B = (r[(r > lo - 2e-5) & (r < hi + 2e-5)] for r, lo, hi in ((rows[a], xa, ya), (rows[b], xb, yb))); f, i, j, u, v = [], 0, 0, len(A) - 1, len(B) - 1
+        while i < u or j < v: # the next point along either side, whichever lies less far ahead
+            if j == v or (i < u and A[i + 1] - A[0] <= B[j + 1] - B[0]): f.append([i, u + 1 + j, i + 1]); i += 1
+            else: f.append([i, u + 1 + j, u + 2 + j]); j += 1
+        P += [np.stack([A, 0 * A + y, 0 * A + a], -1), np.stack([B, 0 * B + y, 0 * B + b], -1)]; f = np.array(f, int).reshape(-1, 3) + n; F.append(f if face > 0 else f[:, ::-1]); n += u + v + 2
     if P: P = np.concatenate(P); m.add(P, np.broadcast_to([0., face, 0.], P.shape), P[:, [0, 2]], np.concatenate(F), col, surf)
 hatch_of = lambda l, e=.4: [l['at'][0] - e, l['at'][1] - e, l['at'][0] + e, l['at'][1] + e]
 
@@ -122,13 +131,14 @@ def cutout(m, x, y0, y1, w, O, r=.2, c=.1, margin=-.01, col=0xa2aaa0):
         M = [(a + b) / 2 for a, b in zip(A, B)]
         for U, V in ((A, M), (M, B)): 
             for i in range(len(U) - 1): tri(U[i], V[i], V[i + 1]); tri(U[i], V[i + 1], U[i + 1])
+    arcs = [o[q * k:(q + 1) * k] for q in range(4)]; ends = [(np.array([e[q][0], arcs[q][0][1]]), np.array([arcs[q][-1][0], e[q][1]])) if q % 2 == 0 else (np.array([arcs[q][0][0], e[q][1]]), np.array([e[q][0], arcs[q][-1][1]])) for q in range(4)]
     for q in range(4):
-        arc = o[q * k:(q + 1) * k]; corner = np.array(e[q]); a, b = arc[0], o[((q + 1) * k) % (4 * k)]; nxt = np.array(e[(q + 1) % 4])
-        mid = [(p_ + corner) / 2 for p_ in arc]
-        for i in range(k - 1): tri(arc[i], mid[i], mid[i + 1]); tri(arc[i], mid[i + 1], arc[i + 1]); tri(mid[i], corner, mid[i + 1])
-        side = arc[-1]; n = max(1, int(round(np.linalg.norm(nxt - corner) / c))) # the straight strip to the next corner, in steps as long as the squares
-        I = [side + (b - side) * t for t in np.linspace(0, 1, n + 1)]; W = [corner + (nxt - corner) * t for t in np.linspace(0, 1, n + 1)]
-        strip(I, W)
+        arc, corner, (first, last) = arcs[q], np.array(e[q]), ends[q]; rim = [first + (corner - first) * 2 * s if s <= .5 else corner + (last - corner) * (2 * s - 1) for s in np.linspace(0, 1, k)]; row = arc
+        for s in (1 / 3, 2 / 3, 1): # rows from the arc out to the corner of the squares, so that the light lies evenly
+            far = [a_ + (b_ - a_) * s for a_, b_ in zip(arc, rim)]
+            for i in range(k - 1): tri(row[i], far[i], far[i + 1]); tri(row[i], far[i + 1], row[i + 1])
+            row = far
+        a, b, nxt = arc[-1], arcs[(q + 1) % 4][0], ends[(q + 1) % 4][0]; n = max(1, int(round(np.linalg.norm(b - a) / c))); strip([a + (b - a) * t for t in np.linspace(0, 1, n + 1)], [last + (nxt - last) * t for t in np.linspace(0, 1, n + 1)]) # the straight strip to the next corner
     P = np.array(P); P = np.concatenate([P, np.zeros((len(P), 1))], 1); F = np.array(F); flip = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])[:, 2] < 0; F[flip] = F[flip][:, ::-1]
     m.add(P, np.broadcast_to([0., 0, 1], P.shape), P[:, :2] - O, F, col, 'paint'); return lambda p: X0 < p[0] < X1 and Y0 < p[1] < Y1
 def round_off(m, r):
@@ -159,6 +169,7 @@ def bulkhead(m, d, end, doors=(), col=0xa2aaa0, label=None, stiff=None, holes=No
             if label: m.word(label, .046, at=(gx, oy1 + .2, .1132), ink=0x1c1f20) # on the stiffener over the door, where the open leaf does not hide it
             if marks:
                 with m.push((gx - w / 2 - .44, d.y + 1.75, .002)): m.box(.3, .11, .004, K['yellow'], 'plastic', r=.001); m.word('WATERTIGHT DOOR', .026, at=(0, .02, .0026), ink=0x111111); m.word('KEEP CLEAR', .02, at=(0, -.018, .0026), ink=0x111111)
+    for q in DD: q.get('kind') == 'hatch' and leaf(m, q, g, d.y, col, f"DOOR {1 + int(np.argmin(np.abs(np.array(LEVELS) - q['at'][1])))}-{next((w for w in (label or '').split() if w.isdigit()), '')}".rstrip('-'))
     return z, g
 def on(m, z, g, x, h, y, out=.0):
     """Where something hangs on a bulkhead: x as one sees it in the boat, h above the floor y. Use with `with`; its +z looks into the room"""

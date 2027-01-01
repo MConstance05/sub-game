@@ -14,7 +14,7 @@ def spots(n, r, seed, soft=.4): # round marks at random places
     for _ in range(n): a, b, s = q.random(), q.random(), r * q.uniform(.4, 1.3); d = np.hypot((x - a + .5) % 1 - .5, (y - b + .5) % 1 - .5); o = np.maximum(o, np.clip((s - d) / (s * soft), 0, 1) * q.uniform(.4, 1))
     return o
 wear = np.clip(fbm(5, 40) * .5, -1, 1); scratch = np.clip(noise(120, 7, (1, .02)) - 2.4, 0, 1) + np.clip(noise(110, 8, (.03, 1)) - 2.6, 0, 1); T = {}
-T['paint'] = tile(fbm(60, 1, 3) * .5 - spots(26, .006, 3) * .8, .44 + .07 * wear + .05 * noise(80, 2) * .3, .5 + .028 * wear - .10 * spots(26, .005, 3), .22)
+T['paint'] = tile(fbm(95, 1, 2) * .17 + fbm(7, 4, 2) * .6 - spots(26, .006, 3) * .8, .43 + .08 * wear + .05 * noise(80, 2) * .3 + .03 * fbm(3, 6, 3), .5 + .022 * wear + .006 * fbm(3, 9, 3) - .10 * spots(26, .005, 3), .22) # a sprayed coat on steel that is not quite even: a fine grain and long, soft waves
 T['steel'] = tile(noise(180, 11, (1, .04)) * .6 + scratch, .34 + .07 * noise(170, 11, (1, .04)) + .06 * wear, .5 + .02 * noise(170, 11, (1, .04)) + .03 * wear, .35)
 T['plastic'] = tile(fbm(150, 21, 2), .52 + .05 * wear + .05 * noise(60, 22) * .4, .5 + .02 * wear + .10 * scratch, .3)
 v = noise(46, 31); cells = np.clip(np.abs(v) * 1.6, 0, 1) ** .5; T['vinyl'] = tile(cells * 1.3 + noise(150, 32) * .1, .46 + .10 * (1 - cells) + .05 * wear, .5 - .10 * (1 - cells) + .02 * wear, 1.1)

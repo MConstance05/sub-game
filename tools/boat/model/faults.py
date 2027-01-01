@@ -1,10 +1,11 @@
 # Looks for faults in the shape of finished rooms before anybody sees them: built in memory (no light, a few seconds a room), then searched with rays from where people can stand.
-#   python3 tools/boat/model/faults.py <boat.json> [zone ...] [--only gaps,flicker,loose,ends,turned,stretched] [--top 15] [--json file]        no zone: all of them
+#   python3 tools/boat/model/faults.py <boat.json> [zone ...] [--only gaps,flicker,loose,ends,turned,stretched,seams] [--top 15] [--json file]        no zone: all of them
 # gaps       sight lines that leave the room beside its doors and ladder openings, or look through the back of a surface (the game doesn't draw backs)
 # flicker    two surfaces that look the same way within 0.6 mm of each other, both seen: which one is in front changes as one walks (places are kept in steps of up to 0.3 mm)
 # loose      pieces more than 12 mm from anything that reaches the walls or the floor
 # ends       pipes and cables that stop in the air
 # turned     normals that point into the thing       stretched: pictures of a surface drawn out more than three times one way
+# seams      a point of one surface lies on the middle of its neighbour's edge: rounded differently, single bright or dark pixels flash along the line
 # Each line: how bad (share of what is seen, or cm2), where (x y z in metres of the boat), the piece of the description, and who drew it (function:line, from the room inwards).
 import sys, os, json, time, traceback, multiprocessing as mp, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -13,7 +14,7 @@ from kit import Mesh, SURFACES, unit
 from embreex import rtcore_scene as rtcs
 from embreex.mesh_construction import TriangleMesh
 HERE = os.path.dirname(os.path.abspath(__file__)); BAND, NEAR = .0006, .012; PLAIN = {'gloss', 'polished', 'plastic'}
-CHECKS = ['gaps', 'flicker', 'loose', 'ends', 'turned', 'stretched']
+CHECKS = ['gaps', 'flicker', 'loose', 'ends', 'turned', 'stretched', 'seams']
 
 # ---- every piece remembers who drew it
 def watch():
@@ -143,6 +144,13 @@ def search(args):
         for k in np.unique(piece[bad]):
             g = bad & (piece == k)
             if A[g].sum() > .002: say('stretched', A[g].sum() * 1e4, V[g].mean((0, 1)), k, f'{SURFACES[L[F[g][0, 0]]]}, {np.median(s[g], 0).round(2).tolist()} of 1')
+    if 'seams' in only:
+        from scipy.spatial import cKDTree
+        lo = P.min(0); st = np.maximum(1e-12, (P.max(0) - lo) / 65535); u, inv = np.unique(np.round((P - lo) / st).astype(np.int64), axis=0, return_inverse=True); X = lo + u * st; T = inv.reshape(-1)[F]; e = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); t = np.tile(np.arange(len(T)), 3); s = np.sort(e, 1)
+        _, i, c = np.unique(s[:, 0] * len(X) + s[:, 1], return_inverse=True, return_counts=True); a, b = X[e[:, 0]], X[e[:, 1]]; l = np.linalg.norm(b - a, axis=1); q = (c[i.reshape(-1)] == 1) & (l > 1e-9); e, t, a, b, l = e[q], t[q], a[q], b[q], l[q]; v, vt = np.concatenate([e[:, 0], e[:, 1]]), np.concatenate([t, t]); q = np.flatnonzero(l > .02) # edges that belong to one triangle only
+        for k, near in zip(q, cKDTree(X[v]).query_ball_point((a[q] + b[q]) / 2, l[q] / 2 - .0008)):
+            near = np.array(near, int); d = (b[k] - a[k]) / l[k]; w = X[v[near]] - a[k]; h = w @ d; g = (np.linalg.norm(w - h[:, None] * d, axis=1) < .0006) & (h > .0008) & (h < l[k] - .0008) & (G[vt[near]] @ G[t[k]] > .97) & (vt[near] != t[k])
+            if g.any(): say('seam', l[k] * 100, (a[k] + b[k]) / 2, piece[t[k]], f'with {m.who[piece[vt[near[g][0]]]]}')
     print(f'{name}: {len(F)} triangles, {len(E)} places to stand, {len(out)} findings, {time.time() - t0:.0f} s', file=sys.stderr, flush=True); return out
 def find_(par, a):
     while par[a] != a: par[a] = par[par[a]]; a = par[a]
