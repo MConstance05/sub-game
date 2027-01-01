@@ -43,6 +43,7 @@ export function createWays(boat) {
   const length = (w) => w.pts.reduce((m, p, i) => (i ? m + Math.hypot(p[0] - w.pts[i - 1][0], p[1] - w.pts[i - 1][1]) : 0), 0);
   return { door, decks, find, seek, at, fits, free, cellOf, deckOf, line: (ax, az, bx, bz, y) => line(ax, az, bx, bz, deckOf(y)), length,
     // The same as points with times, for whoever only needs to know where somebody is: { points: [{ at, t, door }], seconds }. The form of the repair teams (src/dev/damage)
+    survey: () => { whole(); },
     timed(a, b, { shut = null, level = null, pace = PACE.hurry } = {}) { const l = find(a, b, { shut, level }); if (!l) return null; const points = [{ at: [...a], t: 0 }]; let t = 0; const put = (p, dt, door) => { t += dt; points.push({ at: p, t, ...(door ? { door } : {}) }); };
       for (const k of l) { if (k.kind === 'walk') for (const [x, z] of k.pts) { const q = points.at(-1).at, d = Math.hypot(x - q[0], z - q[2]); if (d > 1e-3) put([x, k.y, z], d / (pace * (level && level(x, k.y, z) > 0.4 ? PACE.wade : 1))); } else if (k.kind === 'door') put([...points.at(-1).at], PACE.door, k.door.id); else put([k.ladder.at[0] + k.ladder.off[0], k.y1, k.ladder.at[1] + k.ladder.off[1]], PACE.ladder); } return { points, seconds: t }; } };
 }

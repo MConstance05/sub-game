@@ -38,16 +38,18 @@ First a complete playable demonstration of one compartment hit, flooded, isolate
 
 | | Requirement | State |
 | --- | --- | --- |
-| 2.1 | Full audit: skeleton, limits, blending, reach, targets, transitions | – |
-| 2.2 | Shoulders, elbows, wrists, hands natural; hands really touch keys, controls, handles, tools | – |
-| 2.3 | Feet stay planted; people stand up before they walk; no sliding while seated | – |
-| 2.4 | Interrupted in every activity, above all by damage, and tested so | – |
-| 2.5 | Nobody walks through anybody; passing and waiting in narrow ways | – |
-| 2.6 | Doors, ladders, and changes between standing, sitting, walking, crouching, working | – |
+| 2.1 | Full audit: skeleton, limits, blending, reach, targets, transitions | ● |
+| 2.2 | Shoulders, elbows, wrists, hands natural; hands really touch keys, controls, handles, tools | ◐ |
+| 2.3 | Feet stay planted; people stand up before they walk; no sliding while seated | ● |
+| 2.4 | Interrupted in every activity, above all by damage, and tested so | ● |
+| 2.5 | Nobody walks through anybody; passing and waiting in narrow ways | ● |
+| 2.6 | Doors, ladders, and changes between standing, sitting, walking, crouching, working | ◐ |
 | 2.7 | Hair edges, skin, cloth close up where still needed | – |
-| 2.8 | Balance as the boat moves: lean, step, brace, hold on; seated people in their seats; not everybody by the same angle | – |
-| 2.9 | Hits cause reactions, interruption, emergency work | – |
+| 2.8 | Balance as the boat moves: lean, step, brace, hold on; seated people in their seats; not everybody by the same angle | ◐ |
+| 2.9 | Hits cause reactions, interruption, emergency work | ◐ |
 | 2.10 | More variety on and off duty; real roles; different in battle, damage, flooding | – |
+
+The crew walks by `src/dev/aboard/crew/` (limbs, figure, ways, mind, brace). `node tools/boat/crewaudit.mjs` measures it without drawing: joints, hands, feet, jumps, meetings, with `--alarm`, `--roll` and `--jolt`; `test/crew-moves.test.js` keeps what must never come back. Built so far is measured only, not yet looked at in pictures or played. Still open: arms that reach too far back for a moment when somebody lets go in heavy rolling (28 degrees), elbows pressed to the trunk at door wheels, no points for holding on written by any room, duties in battle and flooding, repair teams on foot.
 
 ## 3. Outside and weapons
 
