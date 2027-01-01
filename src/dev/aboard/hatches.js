@@ -9,13 +9,16 @@ export const LEVELS = { deck: TOP, grate: GRATE, bridge: COCKPIT };
 // The ways out: names, places and rooms from the description (openings.js). at: [x, z] middle; r: clear radius; foot: the deck its ladder stands on; low, top: how high the two hatches lie;
 // end: how high the ladder goes; into: the room below; own: the trunk between the hatches; lands: where one comes out
 const way = (k, low, top, end, lands, name) => { const a = opening(next, `hatch.${k}.low`), t = next.trunks.find((q) => q.id === k); return { name, at: [...t.at], r: t.r - 0.05, area: a.area, foot: 2.9, low, top, end, into: a.a, own: a.b, lands }; };
-export const TRUNKS = { fore: way('fore', 5.28, TOP, TOP, 'deck', 'forward escape trunk'), sail: way('sail', 5.45, GRATE + 0.05, COCKPIT, 'bridge', 'way up into the sail'), aft: way('aft', 5.15, TOP, TOP, 'deck', 'after escape trunk') };
+export const TRUNKS = { fore: way('fore', 5.28, TOP, TOP, 'deck', 'forward escape trunk'), sail: way('sail', 5.45, GRATE + 0.05, COCKPIT, 'bridge', 'way up into the sail'), aft: { ...way('aft', 5.15, TOP, TOP, 'deck', 'after escape trunk'), door: 'reactor-auxiliary' } }; // door: it swings where the ladder comes down
 export const SAILDOOR = { id: 'door.sail', name: 'door of the sail', at: [1.42, GRATE + 0.07, -13.3], wide: 0.66, tall: 1.66 };
 const WHEEL = 0.3, TIME = 2.6, PASS = 0.9, clamp = (v, a, b) => Math.min(b, Math.max(a, v)); // the first part of the way turns the wheel, the rest swings the lid
 /** How far the lid itself stands open, 0 to 1 */
 export const swung = (v) => clamp((v - WHEEL) / (1 - WHEEL), 0, 1);
 // Why not, in the words the player reads
-export const WHY = { sea: 'The sea is over it', gone: 'It is destroyed', jammed: 'It is jammed', water: 'There is water on the other side', somebody: 'Somebody is in the way', pours: 'The water pours in too hard. Shut the lower hatch' };
+export const WHY = { sea: 'The sea is over it', gone: 'It is destroyed', jammed: 'It is jammed', water: 'There is water on the other side', somebody: 'Somebody is in the way', pours: 'The water pours in too hard. Shut the lower hatch', door: 'The ladder is up. Shut the door beside it first' };
+
+/** How far the ladder into the room is down, 0 to 1: it comes once the lid is out of its way, and is pushed up again for a door that swings there, unless somebody is on it */
+export const ladderDown = (lid, door = 0, used = false) => Math.min(clamp((lid - 0.72) / 0.28, 0, 1), used ? 1 : 1 - clamp(door / 0.2, 0, 1));
 
 export function createHatches() {
   const list = new Map(), add = (id, o) => list.set(id, { id, v: 0, want: 0, stuck: null, head: 0, ...o });

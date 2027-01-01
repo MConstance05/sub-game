@@ -897,7 +897,7 @@ export class Stage {
       }
     }
     this.shocks.update(this, dt);
-    for (const [k, o] of this.objects) if (!seen.has(k)) { this.objects.delete(k); if (o.userData.out > 0.15) this.adrift.push({ o, left: 14 }); else this.discard(o); }
+    for (const [k, o] of this.objects) if (!seen.has(k)) { this.objects.delete(k); if (o.userData.follow && o.userData.out > 0.15) this.adrift.push({ o, left: 14 }); else this.discard(o); }
     this.adrift = this.adrift.filter((a) => { if ((a.left -= dt) <= 0) this.discard(a.o); else a.o.userData.follow(null, null, a.o.userData.out, 0, dt, this.floorAt); return a.left > 0; });
 
     this.drift(dt); this.float(dt); watchSkies(this, state, state ? [...state.ml, ...(state.hf ?? []), ...(state.jm ?? []), ...(state.jb ?? [])] : [], dt); this.drawFire(dt, state && [...state.ml, ...(state.hf ?? []), ...(state.ac ?? []).filter((q) => q.ak === 2), ...(state.jm ?? []), ...(state.jb ?? [])]);
