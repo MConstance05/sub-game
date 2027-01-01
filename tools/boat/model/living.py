@@ -37,8 +37,9 @@ def washroom(m, d, s, wet):
             zd = z + o * .49; w = .58; hx = X(x) - .29
             if not wet: 
                 with m.part(f'leaf.stall.{k * 2 + j}'): leaf(m, hx, d.y + .12, zd, w, (1 if o > 0 else -1) * 1.53, '', (CREAM, 'paint'), 1.7, louvre=False) # named, because one pushes past it
-            with m.push((X(x), d.y + 2.06, z + o * (.515 if k == 0 else .555)), ('y', 0 if o > 0 else np.pi)): plaque(m, f'{"SHOWER" if wet else "TOILET"} {k * 2 + j + 1}', .024)
+            with m.push((X(x), d.y + (2.10 if wet else 1.90), z + o * .512), ('y', 0 if o > 0 else np.pi)): plaque(m, f'{"SHOWER" if wet else "TOILET"} {k * 2 + j + 1}', .024)
     with m.push((X(2.2045), d.y + 1.62, -12.66), ('y', TURN['x' if s > 0 else 'X'])): hooks(m, .36, 3); towel(m, .09, -.005, .034, .24, .60, 0x8fa0a8); towel(m, -.15, -.005, .034, .22, .5)
+    [m.box(1.41, .11, .03, CREAM, 'paint', r=.006, at=(X(1.5), d.y + (2.10 if wet else 1.90), z)) for z in (-13.44 + .49, -10.28 - .49)] # the beam over the doors, which carries their numbers
     with m.push((X(2.0), d.y, -11.88)): bin_(m, .26, .48)
     sign(m, d, X(.752), 1.72, -12.62, 'x' if s > 0 else 'X', 'SHOWERS' if wet else 'TOILETS', h=.04)
 

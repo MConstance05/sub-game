@@ -15,7 +15,16 @@ def bake(P, N, C, F, lamps, rays=256, bounces=3, parts=None):
     n = parts or os.cpu_count(); cuts = np.linspace(0, len(P), n + 1).astype(int); q = mp.Queue(); same = np.frombuffer(mp.RawArray('f', len(P) * 4), np.float32).reshape(-1, 4); direct = np.frombuffer(mp.RawArray('f', len(P) * 4), np.float32).reshape(-1, 4); wait = mp.Barrier(n)
     l = [mp.get_context('fork').Process(target=share, args=(P, N, C, F, lamps, rays, bounces, cuts[i], cuts[i + 1], same, direct, wait, i, n)) for i in range(n)]; [p.start() for p in l]; [p.join() for p in l]
     if any(p.exitcode for p in l): raise SystemExit('light: a part failed')
-    return same.copy()
+    return calm(P, N, same, direct)
+def calm(P, N, E, D):
+    """Small lamps light a small place very brightly, and only some of the rays of a point happen to find it: pale flecks on the walls, like light through water. So what comes off the walls is taken together over
+    a hand's breadth, and what red lamps and lanterns send over two or three. Where the white light is weaker in a corner, they stay so too"""
+    from scipy.spatial import cKDTree
+    way = np.argmax(np.concatenate([N, -N], 1), 1)
+    def over(X, cell, wide, ways):
+        k = np.concatenate([np.floor(P / cell).astype(np.int64), way[:, None]], 1); _, inv = np.unique(k, axis=0, return_inverse=True); inv = inv.reshape(-1); n = np.bincount(inv); m = lambda A: np.stack([np.bincount(inv, A[:, i]) / n for i in range(A.shape[1])], -1)
+        C, W, L = m(P), m(N), m(X); W /= np.maximum(1e-6, np.linalg.norm(W, axis=1))[:, None]; d, j = cKDTree(C).query(P, min(ways, len(C)), workers=-1); w = np.exp(-(d / wide) ** 2 * 2) * np.maximum(0, (W[j] * N[:, None]).sum(-1)) ** 4 + 1e-9; return (L[j] * w[..., None]).sum(1) / w.sum(1)[:, None]
+    X = over(np.maximum(0, E - D), .09, .18, 20); S = over(X, .14, .24, 24); out = D + X; out[:, 2:] = D[:, 2:] + S[:, 2:] * np.clip(X[:, :1] / np.maximum(1e-6, S[:, :1]), .35, 1.5); return out
 def share(P0, N0, C, F, lamps, rays, bounces, a0, a1, same, all_direct, wait, me, parts, shadow=20, chunk=6000):
     """P, N: points and directions; C: how much each reflects (linear, one number); lamps: [dict(group, p, power, beam: how narrow)]. Returns (points, 4)"""
     t0 = time.time(); scene = rtcs.EmbreeScene(); keep = TriangleMesh(scene, P0[F].astype(np.float32)); P, N = P0[a0:a1], N0[a0:a1]; G = np.array([GROUPS.index(l['group']) for l in lamps]); power = np.array([l['power'] for l in lamps]); _, a, b, nl, area = quads(lamps); o = np.array([l['p'][0] for l in lamps]); m = len(P); E = np.zeros((m, 4), np.float32); rng = np.random.default_rng(1 + me)
@@ -30,7 +39,7 @@ def share(P0, N0, C, F, lamps, rays, bounces, a0, a1, same, all_direct, wait, me
             fl = f.reshape(-1); g = np.nonzero(fl > 0)[0]; vis = np.zeros(len(fl), bool)
             if len(g): O = np.repeat(p[w], ns, 0)[g]; V = v.reshape(-1, 3)[g]; hit = scene.run(O.astype(np.float32), V.astype(np.float32), dists=np.full(len(g), 1e3, np.float32), query='DISTANCE'); vis[g] = hit >= r.reshape(-1)[g] - .006
             E[i + w, G[k]] += (fl * vis).reshape(len(w), ns).mean(1) * area[k] * power[k] / np.pi
-    direct = E.copy(); same[a0:a1] = E; wait.wait()
+    direct = E.copy(); same[a0:a1] = E; all_direct[a0:a1] = E; wait.wait()
     if me == 0: print('  direct', round(time.time() - t0), 's', flush=True)
     phi = np.arange(rays) * 2.399963; h = (np.arange(rays) + .5) / rays; L = np.stack([np.sqrt(h) * np.cos(phi), np.sqrt(h) * np.sin(phi), np.sqrt(1 - h)], -1); up = np.where(np.abs(N[:, 1:2]) < .9, [[0, 1, 0]], [[1, 0, 0]]); T = np.cross(up, N); T /= np.linalg.norm(T, axis=1, keepdims=True); B = np.cross(N, T); turn = rng.random(m) * 6.283; open_ = np.zeros(m, np.float32); hits = []
     for i in range(0, m, chunk): # what each point sees round it, once; the bounces only read it

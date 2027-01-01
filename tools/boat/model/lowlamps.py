@@ -6,11 +6,11 @@ from embreex import rtcore_scene as rtcs
 from embreex.mesh_construction import TriangleMesh
 from kit import SURFACES
 from parts import K
-H, REACH, SEES, APART = .30, 1.7, 2.1, 1.2; FIRM = [SURFACES.index(s) for s in ('paint', 'steel', 'plastic', 'gloss', 'wood') if s in SURFACES]
+H, REACH, SEES, APART = .30, 1.7, 2.1, 1.2; HOOD = 0x8f9690; FIRM = [SURFACES.index(s) for s in ('paint', 'steel', 'plastic', 'gloss', 'wood') if s in SURFACES]
 def low(m):
     """The lamp itself, its back at zero, shining at +z and down"""
-    m.box(.21, .088, .008, K['graphite'], 'paint', r=.006, at=(0, 0, .002)); m.box(.19, .014, .05, K['white'], 'paint', r=.005, at=(0, .031, .028)); m.box(.012, .062, .046, K['white'], 'paint', r=.004, at=(-.089, -.004, .027)); m.box(.012, .062, .046, K['white'], 'paint', r=.004, at=(.089, -.004, .027))
-    m.box(.19, .022, .006, K['white'], 'paint', r=.002, at=(0, .027, .0505)) # its lip: nobody looks into the lamp, and no beam goes up
+    m.box(.21, .088, .008, K['graphite'], 'paint', r=.006, at=(0, 0, .002)); m.box(.19, .014, .05, HOOD, 'paint', r=.005, at=(0, .031, .028)); m.box(.012, .062, .046, HOOD, 'paint', r=.004, at=(-.089, -.004, .027)); m.box(.012, .062, .046, HOOD, 'paint', r=.004, at=(.089, -.004, .027))
+    m.box(.19, .022, .006, HOOD, 'paint', r=.002, at=(0, .027, .0505)) # its lip: nobody looks into the lamp, and no beam goes up
     for s in (-1, 1): m.rod(.004, .004, K['steel'], 'steel', n=6, at=(s * .098, .034, .007))
     with m.push((0, -.006, .024), ('x', .98)): m.box(.166, .046, .010, K['trim'], 'steel', r=.002, at=(0, 0, -.0062)); m.lamp('low', .156, .036, 1.0)
 def place(m, boat, name, folder):
@@ -29,7 +29,9 @@ def place(m, boat, name, folder):
     side = np.stack([n[:, 2], 0 * n[:, 0], -n[:, 0]], -1); flat = np.ones(len(at), bool) # the ground under the whole plate: even, firm, nothing in front of it
     for a, h in [(a, h) for a in (-.125, -.06, 0, .06, .125) for h in (-.055, 0, .055)]:
         o = at + n * .2 + side * a + [0, h, 0]; r = run(o, -n); j = r['primID'].astype(int); flat &= (j >= 0) & (np.abs(r['tfar'] - .2) < .005) & firm[np.maximum(j, 0)]
-    at, n = at[flat], n[flat]
+    for h in np.arange(-.15, .16, .05): # and only on what stands on the floor and goes on above: bulkheads, cabinets, plinths. Not on a bicycle, a rail, a table's edge or a case that is carried away
+        for a in (-.11, .11): o = at + n * .2 + side * a + [0, h, 0]; r = run(o, -n); flat &= (r['primID'] >= 0) & (np.abs(r['tfar'] - .2) < .035)
+    flat &= ~np.isin(tag[np.maximum(run(at + n * .2, -n)['primID'].astype(int), 0)], [i for i, q in enumerate(m.names) if q.split('.')[0] in ('gym', 'kit', 'table', 'plot', 'freezer', 'cold', 'leaf', 'shoring')]); at, n = at[flat], n[flat]
     if not len(at): return []
     # as few as it takes to see every place of the way: each time the one that shows most that is still in the dark
     near = lambda a, v: (lambda w: (np.linalg.norm(w, axis=1) < SEES) & ((w * v).sum(1) > .12 * np.linalg.norm(w, axis=1)) & (np.abs(cells[:, 1] - a[1] + H) < .1))(cells - a * [1, 0, 1] - [0, 1, 0] * cells[:1] * 0 - np.stack([0 * cells[:, 0], cells[:, 1], 0 * cells[:, 0]], -1)); S = []

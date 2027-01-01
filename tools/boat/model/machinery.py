@@ -349,7 +349,7 @@ def grab(m, at, face, l=.42, along=(0, 1, 0), out=.065, r=.015, col=K['yellow'])
     c, t = np.asarray(at, float), unit(np.asarray(along, float)) * l / 2; bar(m, [c - t, c + t], face, out, r, col, 9, 'grip')
 def over(m, a, b, every=.95, r=.0155, col=0x869089):
     """A bar overhead to hold on to in a sea or a list, over a way where nothing stands within reach: hung from whatever is above it. a, b: its ends"""
-    a, b = np.asarray(a, float), np.asarray(b, float); up = np.array([0, .07, 0]); m.pipe([a + up, a, b, b + up], r, col, 'paint', 10, bend=.045); n = max(1, int(np.ceil(np.linalg.norm(b - a) / every))); held(m, 'rail', a, b, (0, -1, 0), r)
+    a, b = np.asarray(a, float), np.asarray(b, float); up = np.array([0, .15, 0]); m.pipe([a + up, a, b, b + up], r, col, 'paint', 10, bend=.045); n = max(1, int(np.ceil(np.linalg.norm(b - a) / every))); held(m, 'rail', a, b, (0, -1, 0), r)
     for k in range(n + 1):
         q = a + (b - a) * (k / n); m.hold(q + (up if k in (0, n) else [0, r * .6, 0]), (0, 1, 0), 1.3, r=.009, col=col)
 def redlamps(m, at, y, power=2.0):

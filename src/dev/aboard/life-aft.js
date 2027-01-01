@@ -9,7 +9,7 @@ export const LIFE = [
   { zone: 'auxiliary.2', job: 'electrician', at: [1.55, B, 31.4], yaw: STAR, does: 'panel', holds: 'clipboard' },
   { zone: 'auxiliary.2', job: 'water plant', at: [-1.75, B, 30.25], yaw: PORT, does: 'panel' },
   { zone: 'auxiliary.3', job: 'diesel', at: [0.95, C, 34.25], yaw: STAR, does: 'panel' },
-  { zone: 'auxiliary.3', job: 'compressor', at: [0.1, C, 31.8], yaw: PORT, does: 'mend', height: 0.6 },
+  { zone: 'auxiliary.3', job: 'compressor', at: [-0.2, C, 31.8], yaw: PORT, does: 'mend', height: 0.6 },
   { zone: 'auxiliary.1', job: 'lift and trunk', y: A, does: 'round', round: [[2.3, 31.2, PORT, 'look', 7], [2.3, 35.8, PORT, 'hips', 8]] },
   { zone: 'reactor', job: 'passage', y: A, does: 'round', round: [[0.05, 20.0, STAR, 'look', 7], [0.05, 22.6, PORT, 'look', 9], [0.05, 26.6, STAR, 'look', 6]] },
 ];
