@@ -17,6 +17,7 @@ body.aboard #hud .ribbons, body.aboard #hud .feed, body.aboard #hud .alerts { vi
 #aboard.table dl { left: auto; right: 24px; top: 20px; bottom: auto; transform: none; flex-direction: column; flex-wrap: nowrap; gap: 5px; } #aboard.table p { display: none; } /* the table fills the picture down to its edge, and its last line says what it waits for */
 #aboard small { font-size: 0.8em; color: #c7d6d8; }
 #aboard.out > i { display: none; }
+#aboard.table.keys p { display: block; } /* but not the two launch keys */
 /* Who has which station: five lines, the own ones clear, what the crew does by itself fainter */
 #aboard ul { position: absolute; left: 24px; top: 20px; margin: 0; padding: 7px 14px; list-style: none; font-size: 17px; line-height: 1.5; color: #dbe7e8; }
 #aboard.out ul { left: 180px; top: 132px; }

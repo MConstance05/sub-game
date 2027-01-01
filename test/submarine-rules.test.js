@@ -49,7 +49,7 @@ test('no power: the battery carries the boat for a while, the motor starts after
   const { g, a } = start(); a.dmg.touched = true; for (const k of ['generator.port', 'generator.star']) a.dmg.health.set(k, 0); a.dmg.health.set('gear', 0); run(g, 2); assert.ok(a.fit.power > 0.2 && a.fit.power < 0.5); assert.equal(a.fit.speed, 0); run(g, 10); assert.ok(a.fit.speed > 0.1 && a.fit.speed < 0.3, `${a.fit.speed}`); assert.equal(R.reserveOf(g.snapshotFor('a').me, 'motor'), 'running'); run(g, 200); assert.equal(a.fit.power, 0);
 });
 test('the way of a team is walked at the speed of people, through doors and down ladders', () => {
-  const w = way([2.3, 2.9, -8.6], [2, 0.35, -31]); assert.ok(w.seconds > 12 && w.seconds < 28); assert.ok(w.points.some((p) => p.door?.startsWith('door.cruise-command'))); assert.deepEqual(along(w, 999).at, [2, 0.35, -31]); assert.equal(way([2.3, 2.9, -8.6], [2, 0.35, -31], { shut: () => true }), null);
+  const w = way([2.3, 2.9, -8.6], [2, 0.35, -31]); assert.ok(w.seconds > 20 && w.seconds < 34); assert.ok(w.points.some((p) => p.door?.startsWith('door.cruise-command'))); assert.deepEqual(along(w, 999).at, [2, 0.35, -31]); assert.equal(way([2.3, 2.9, -8.6], [2, 0.35, -31], { shut: () => true }), null);
   for (const a of next.posts) for (const b of [[0, 0.35, -40], [2, 0.35, 35]]) assert.ok(way([a.at[0], a.at[1], a.at[2]], b), `${a.id}`);
 });
 test('wanting one thing first changes the order of work', () => {

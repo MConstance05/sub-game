@@ -34,6 +34,28 @@ Nobody is held to it: every seat can be taken, asked for and exchanged at any ti
 
 Somebody silent for 3 seconds loses the work and not the seat: keys they held are let go, orders they had not carried out go to the crew. Back within 45 seconds they have both again.
 
+## Cameras on the outside
+
+Two displays over the helm and the one on the after wall show what five cameras on the hull see: **forward** and **aft** from the sail, **stern** from the top of the rudder along the whole boat, **keel** ahead and down, **periscope** while the mast is up. It is the game's own sea drawn once more from there, with its light, weather, dark water and damage; nothing is marked in it, and sonar pictures aren't in it. Look at a display and press E (on foot) or click (from a seat) for the next camera; after the last comes what the display showed before. At the periscope's picture the mouse wheel turns it, otherwise it points at the chosen target. Everybody aboard sees the same choice. A hit beside a camera or a boat without power leaves no picture.
+
+Cost: `src/dev/aboard/cameras.js` draws at most one small picture (up to 640 x 360) for each picture of the game, 15 times a second for a display that is large in view, 7 times for a small one, never for one that is out of view, seen from behind, or while nobody can see into the control room. Two displays with the same camera share one. Cameras and where they sit: `camlist.js`.
+
+## The two launch keys
+
+An invention of this game. Every order for SLBM missiles (strike page of the table, or 8 and 9 outside) starts the 40 seconds a silo needs, as before. Meanwhile **command** turns the key beside the table and **weapons** the one at the missile desk.
+
+| | |
+|---|---|
+| **Enter**, or E or a click on the key | Puts it in and turns it, 1.1 s. At the table and at the missile desk the eye goes down to it. From another station, or too far away, an officer does it on your word |
+| The other key | Whoever has that station. If that is nobody, or the same person, an officer turns it 0.7 s later. So alone it is one press for the whole strike |
+| Only one turned | It waits 6 s, then springs back and can be turned again |
+| Both turned | Released, for every missile of that order |
+| Not both by 8.6 s before the launch | Called off before the silo opens; the missiles stay aboard, cruise missiles of the plan go on |
+| **Backspace**, or CALL OFF at the table | Calls it off at any time until the launch |
+| Nobody inside | The crew does it all by itself, and nothing changes for play from outside |
+
+Rules: `launchkeys.js` (`test/launchkeys.test.js`), on the page of whoever is captain. Drawing: `keybox.js`; the pieces come with the room (`launch_key` in `tools/boat/model/control.py`). The hand of the officer: `watch.turnKey(id, { at, face, turn })` of the crew, if it is there.
+
 ## When the captain goes
 
 | What happens | What the boat does |

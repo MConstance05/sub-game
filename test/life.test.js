@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import next from '../src/dev/boats/next.js';
 import { bodyOf, reach } from '../src/dev/boats/fit.js';
-import { LIFE, DUTY, ACTS, routes } from '../src/dev/aboard/life.js';
+import { LIFE, DUTY as PARTIES, POSTS, ACTS, routes } from '../src/dev/aboard/life.js';
+const DUTY = [...PARTIES, ...POSTS];
 import { createMover } from '../src/dev/walk/mover.js';
 import { ZONES } from '../src/dev/aboard/zones.js';
 

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import next from '../src/dev/boats/next.js';
 import { createTopside, STEPS } from '../src/dev/aboard/topside.js';
-import { createHatches, CREW, LEVELS, SAILDOOR, TRUNKS } from '../src/dev/aboard/hatches.js';
+import { createHatches, CREW, LEVELS, SAILDOOR, TRUNKS, ladderDown } from '../src/dev/aboard/hatches.js';
 import { toWorld } from '../src/dev/aboard/sway.js';
 import { OUTWAYS, zoneAt } from '../src/dev/aboard/zones.js';
 import { canTriangles, deckShape } from '../src/dev/aboard/deckshape.js';
@@ -64,3 +64,16 @@ test('the hatches as another page tells them are checked', () => { const a = cre
 test('the deck one walks on is flat in the middle and falls off at the sides', () => { const d = deckShape(next); for (const z of [-44, -30, -5, 20, 30]) { assert.ok(Math.abs(d.heightAt(0, z) - LEVELS.deck) < 0.06, `${z}: ${d.heightAt(0, z)}`); assert.ok(d.heightAt(2.3, z) < d.heightAt(0, z)); assert.ok(Math.hypot(...d.slope(1.5, z)) < 0.25); } assert.ok(d.sailHalf(-17) > 1.5 && d.sailHalf(-30) === 0); });
 test('rooms, rules and description agree about where the trunks are', () => { for (const [k, [z, , low, top]] of Object.entries(OUTWAYS)) { const t = TRUNKS[k]; assert.equal(t.at[1], z); assert.ok(Math.abs(t.low - low) < 0.05 && Math.abs(t.top - top) < 0.01, k); assert.equal(zoneAt(0, (low + top) / 2, z).id, `trunk.${k}`); assert.equal(zoneAt(0, t.foot + 1, z).id, t.into); } assert.equal(zoneAt(0.9, LEVELS.grate + 1.6, -15).id, 'sail'); });
 test('the can round a trunk faces outwards and leaves both hatches free', () => { for (const [k, [z, , low, top]] of Object.entries(OUTWAYS)) { const P = canTriangles(k, z, low, top), mid = (low + top) / 2; let least = 9; for (let i = 0; i < P.length; i += 9) { const [a, b, c] = [0, 3, 6].map((j) => P.slice(i + j, i + j + 3)), u = b.map((v, j) => v - a[j]), v = c.map((q, j) => q - a[j]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], m = a.map((q, j) => (q + b[j] + c[j]) / 3); assert.ok(n[0] * m[0] + n[1] * (m[1] - mid) + n[2] * (m[2] - z) > 0, `${k} ${m}`); least = Math.min(least, ...[a, b, c].map((q) => Math.hypot(q[0], q[2] - z))); } assert.ok(least > TRUNKS[k].r - 0.02, `${k} ${least}`); } });
+
+test('the ladder of the after trunk gives way to the door beside it, but not with somebody on it', () => {
+  assert.ok(next.doors.some((d) => d.id === TRUNKS.aft.door)); assert.equal(ladderDown(0.7), 0); assert.equal(ladderDown(1), 1); assert.equal(ladderDown(1, 1), 0); assert.ok(ladderDown(1, 0.1) < 1); assert.equal(ladderDown(1, 1, true), 1); assert.equal(ladderDown(0, 0, true), 0);
+});
+
+test('a new boat has all its hatches shut', () => {
+  const h = createHatches(); h.order('hatch.fore.low', true); h.step(1, () => -2); h.tell({ water: { fore: 2 }, stuck: { 'hatch.aft.top': 'gone' } }); assert.ok(!h.shut); h.renew(); assert.ok(h.shut); assert.deepEqual(h.state(), {}); assert.equal(h.refuses('hatch.fore.low', true), null); assert.equal(h.refuses('hatch.aft.top', true), null);
+});
+
+test('a trunk under an open hatch fills, keeps its lower hatch shut, and is drained at the surface', () => {
+  const h = createHatches(), low = 'hatch.fore.low', go = (s, over) => { for (let t = 0; t < s; t += DT) h.step(DT, () => over); }; h.order('hatch.fore.top', true); go(4, -2); assert.equal(h.refuses(low, true), null); go(1, 30); assert.equal(h.refuses(low, true), 'water'); assert.ok(h.water.fore > 1.5);
+  go(3, -2); assert.equal(h.refuses(low, true), 'water'); go(20, -2); assert.equal(h.water.fore, 0); assert.equal(h.refuses(low, true), null);
+});
