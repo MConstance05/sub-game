@@ -130,7 +130,7 @@ export function shipLights(base, points) {
       if (q.br === undefined) apart = 0; else apart = apart || dt <= 0 ? apart + dt : (q.fo ?? 0) > 0.1 ? 9 : dt; const left = clamp(1.15 - apart / 2, 0, 1), whole = left > 0, shown = far < 3500 && whole; // the picture of the light only fits a ship in one piece. When she breaks in two it goes out within two seconds, and the windows alone flicker on for a while
       const now = left < 1 ? dim.copy(zones).multiplyScalar(left) : zones;
       for (const p of points) { p.visible = shown; p.userData.power(now, ZONES); }
-      if (whole && far < 3000 && dark() > 0.02 && q.y > -10) { o.updateMatrixWorld(); const from = eye.copy(camera).applyMatrix4(back.copy(o.matrixWorld).invert()); aboard.push({ far, o, zones: now, tex: own?.tex ?? base.tex });
+      if (whole && far < 3000 && dark() > 0.02 && q.y > -10) { o.updateWorldMatrix(true, false); const from = eye.copy(camera).applyMatrix4(back.copy(o.matrixWorld).invert()); aboard.push({ far, o, zones: now, tex: own?.tex ?? base.tex });
         const sea = (x, y, z, hex, reach, k, side) => { if (side) { const a = from.x - x, b = from.z - z, turn = Math.cos((56 * Math.PI) / 180), see = clamp((((a * side) * 0.829 - b * 0.559) / Math.hypot(a, b) - turn) * 12 + 0.5, 0, 1); k *= see; if (!see) return; } const p = now.getComponent(zoneOf(z)); if (p < 0.02) return; v.set(x, y, z).applyMatrix4(o.matrixWorld); if (v.y > 0.5) shine(v.x, v.y, v.z, hex, reach, k * p, true); }; // and the water, which has no such picture
         if (far < 1400) { sea(-17, 17, -158, 0xff2a1c, 30, 2.8, -1); sea(17, 17, -158, 0x1fff5e, 30, 2, 1); sea(2, 14, 170, 0xffe0b0, 36, 4); if (out.size < 60) for (const e of ELEVATORS.slice(0, 2)) sea(37, 13, e.z, 0xffb868, 44, 5); sea(-41, 14, 90, 0xffc27a, 36, 2.1); sea(-41, 14, -20, 0xffc27a, 36, 1.9); sea(38, 24, 90, 0xffc27a, 42, 3); } }
     },
@@ -140,6 +140,6 @@ export function shipLights(base, points) {
 // Once a frame, when every ship has been drawn: the nearest are the ones whose lamps light what is on them
 export function settleCarried() {
   const u = shared, night = dark(), lift = night / Math.max(0.25, shared.uDusk.value.g); aboard.sort((a, b) => a.far - b.far); const n = Math.min(CARRIED, aboard.length); u.uCarried.value = n;
-  for (let i = 0; i < n; i++) { const s = aboard[i]; s.o.updateMatrixWorld(); u.uAboard.value[i].copy(s.o.matrixWorld).invert(); u.uZones.value[i].copy(s.zones).multiplyScalar(lift * clamp((3000 - s.far) / 500, 0, 1)); u[`uLamps${i}`].value = s.tex; }
+  for (let i = 0; i < n; i++) { const s = aboard[i]; s.o.updateWorldMatrix(true, false); u.uAboard.value[i].copy(s.o.matrixWorld).invert(); u.uZones.value[i].copy(s.zones).multiplyScalar(lift * clamp((3000 - s.far) / 500, 0, 1)); u[`uLamps${i}`].value = s.tex; }
   aboard.length = 0;
 }
