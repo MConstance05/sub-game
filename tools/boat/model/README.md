@@ -61,4 +61,8 @@ Known, left for later: nothing lies on the glass of the map table, because every
 - Patterns in the water go by the metres the boat has gone, which are thousands. Never divide those by something that differs from place to place: it draws the foam out into stripes. In shaders `pow` of a negative number is nothing at all, not its square.
 - `masts()` and `bridge()` in `hull.py`: heads, sleeves and what the watch sets up on the sail. A new mast is a part of the kind `mast`; how far it goes up is in `UP` in `outer.js`, and its lid opens first. At periscope depth (20 m) the heads stand 1 to 1.5 m out of a calm sea; at the surface they stay lower.
 - Judge the water from the bridge and from low over the sea, at 0, 4, 8, 11, 16 and 30 m/s, with the deck dry, just under, and the sail alone out of the water.
+- `audit.py` searches the finished outside for faces that lie within 6 mm of each other, faces turned the wrong way and parts that touch nothing (`python3 audit.py <boat.json>`, 12 seconds). Run it after every change to `hull.py`. Shafts inside their collars and the foot of the sail always show up; paint, skin and lids must not.
+- Anything painted on the hull goes through `mark(outline, ink)`, which lets it into the skin. Laid on top, even 2 mm up, it breaks up into flickering pieces when seen from 200 m through a periscope.
+- A lid turns on the edge of its own outline (`hinged`), outwards whatever the sign of the axis, and gets arms and brackets by itself. `trunk` is what one sees down a crew hatch.
+- Grains in `coat.js` end through `still(px, grains per metre)` before they get as small as a point of the screen.
 - Left for later: wear on the mast tubes, water running off the heads, flags.

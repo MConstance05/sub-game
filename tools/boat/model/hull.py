@@ -42,17 +42,39 @@ def disc(r, at=(0, 0), n=16): return Point(*at).buffer(r, quad_segs=n)
 def smaller(p, d): return p.buffer(-d, join_style='mitre')
 
 GAP = .018
-def opening(b, s, name, outline, ink, hinge, axis, angle, deep=.45, thick=.10, tube=None, kind=None, leaf=None, base='skin', floor=True, during=(0, 1)):
+RUBBER = (.010, .0105, .011, .8, 0, 0, 0)
+def hinged(s, l, near, ax):
+    """Where a lid really turns: on the edge of its own outline, on the side of `near`, half way along. Comes with the way into the lid, the way out of the hull, and how deep and wide the lid is from there"""
+    c = np.array(l.exterior.segmentize(.03).coords); P = s.at(*c.T); q = l.representative_point() if not l.contains(l.centroid) else l.centroid; u, v = np.array([q.x]), np.array([q.y]); mid, up = s.at(u, v)[0], s.normal(u, v)[0]; ax = unit(ax); d = unit(np.cross(ax, up)); d = d * np.sign((near - mid) @ d or 1); k = (P - mid) @ d; edge = P[k > k.max() - .05]; t = (edge - mid) @ ax; h = edge[np.argmin(abs(t))]; h = h - ax * ((h - mid) @ ax) + d * (k.max() - (h - mid) @ d + .012); up = unit(np.cross(d, ax)); up *= np.sign(up @ s.normal(u, v)[0])
+    return h, (-d, up, ax, k.max() - k.min(), np.ptp((P - mid) @ ax))
+def arms(b, h, pin, thick, name, base, gap): # two arms under the lid that reach to a pin in the edge of the hole, each between the cheeks of a bracket on the wall of the hole
+    into, up, ax, deep, wide = pin; k = min(1, deep / 1.1); w = .035 * k + .012; low = thick + .03 * k; now = b.now
+    def bar(a, c, r0, r1, t0, t1, ink): # a block: along the axis a to c, into the lid r0 to r1, below the skin t0 to t1
+        P = np.array([h + ax * x + into * y - up * z for x in (a, c) for y in (r0, r1) for z in (t0, t1)]); m = P.mean(0)
+        for f in ((0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5)): q = P[list(f)]; n = unit(np.cross(q[1] - q[0], q[2] - q[0])); n *= np.sign((q.mean(0) - m) @ n); b.add(q, np.repeat(n[None], 4, 0), [[0, 1, 2], [0, 2, 3]], ink)
+    for x in (-.24 * wide, .24 * wide):
+        b.part(name); bar(x - w, x + w, .015, .46 * deep, thick - .004, low + .012 * k, METAL); bar(x - w, x + w, .003, .05 * k + .02, min(thick, .045), low + .012 * k, METAL)
+        b.part(base); [bar(x + e * (w + .006), x + e * (w + .006 + .022 * k), .004, .09 * k, thick + .008, low + .11 * k, STEEL) for e in (-1, 1)]; bar(x - w * 1.9, x + w * 1.9, .004, .016, low + .03 * k, low + .11 * k, STEEL)
+    b.part(now)
+def opening(b, s, name, outline, ink, hinge, axis, angle, deep=.45, thick=.10, tube=None, kind=None, leaf=None, base='skin', floor=True, during=(0, 1), marks=()):
     """A hole in a surface, its rim and well, and the lid as a part of its own. hinge: a place on the edge; tube: (radius, end) of what lies under it"""
     now = b.now; b.part(base); b.wall(s, outline, 0, -deep, EDGE, inward=True)
     if floor:
         b.sheet(s, outline if tube is None else outline.difference(tube[2]), STEEL if tube is None else METAL, -deep)
-    if tube: b.wall(s, tube[2], -deep, -deep - 1.2, INNER, inward=True); b.sheet(s, tube[2], (.20, .21, .20, .6, 0, 0, 0), -deep - (.16 if kind in ('n', 'c') else 1.2)); rim = tube[2].difference(smaller(tube[2], .07)); b.sheet(s, rim, METAL, -deep + .03) if not rim.is_empty else None
+    if tube: b.wall(s, tube[2], -deep, -deep - 1.2, INNER, inward=True); b.sheet(s, tube[2], (.20, .21, .20, .6, 0, 0, 0), -deep - (.16 if kind in ('n', 'c', 'uav') else 1.2)); rim = tube[2].difference(smaller(tube[2], .07)); (b.sheet(s, rim, METAL, -deep + .03), b.wall(s, rim, -deep + .03, -deep - .02, METAL)) if not rim.is_empty else None
     for i, l in enumerate(leaf or [outline]):
-        n = name if len(leaf or [0]) == 1 else f'{name}.{"ab"[i]}'; h = hinge[i] if leaf else hinge; ax = axis[i] if leaf else axis; b.part(n, kind=kind or name.split('.')[0], pivot=h, axis=ax, angle=angle, during=during); q = smaller(l, GAP); b.lid(s, q, ink, thick, under=STEEL, edge=METAL if thick > .15 else STEEL)
+        n = name if len(leaf or [0]) == 1 else f'{name}.{"ab"[i]}'; h = hinge[i] if leaf else hinge; ax = axis[i] if leaf else axis; h, pin = (h, None) if kind == 't' else hinged(s, l, np.asarray(h, float), np.asarray(ax, float)); flip = pin is not None and np.cross(np.asarray(ax, float), pin[0]) @ pin[1] * angle < 0; ax = tuple(-q for q in ax) if flip else ax; b.part(n, kind=kind or name.split('.')[0], pivot=h, axis=ax, angle=angle, during=during); q = smaller(l, GAP); b.lid(s, q, ink, thick, under=STEEL, seal=(smaller(l, GAP + .03).difference(smaller(l, GAP + .03 + min(.05, thick * .5))), RUBBER) if thick > .045 and l.area > .1 else None, edge=METAL if thick > .15 else STEEL, marks=marks)
         rib = smaller(l, .16)
+        if pin: arms(b, h, pin, thick, n, base, GAP)
         if thick > .08 and rib.area > .1: b.sheet(s, rib, METAL, -thick - .035, back=True); b.wall(s, rib, -thick, -thick - .035, METAL)
     b.part(now)
+
+def trunk(b, p, r, top): # what one sees down an open hatch: rungs, a lamp, and the lower hatch with its wheel, shut
+    b.part('skin'); m = Mesh(.4); m.push(tuple(p)); floor = -top - 1.2
+    for k in range(4): y = -top - .14 - k * .29; m.pipe([[-.17, y, -r + .01], [-.17, y, -r + .11], [.17, y, -r + .11], [.17, y, -r + .01]], .012, 0x9aa2a4, 'steel', 8, bend=.03)
+    m.turned([[0, floor - .01], [r * .84, floor - .01], [r * .84, floor + .05], [r * .76, floor + .075], [r * .35, floor + .10], [0, floor + .10]], 0xb9beb8, 'paint', 32); m.turned([[0, floor + .09], [.03, floor + .09], [.03, floor + .17], [0, floor + .17]], 0x7c8588, 'steel', 12)
+    a = np.linspace(0, 2 * np.pi, 25); m.pipe([[np.cos(t) * .15, floor + .16, np.sin(t) * .15] for t in a], .012, 0xa03018, 'paint', 8); [m.pipe([[0, floor + .16, 0], [np.cos(t) * .15, floor + .16, np.sin(t) * .15]], .008, 0xa03018, 'paint', 6) for t in (0, 2.094, 4.189)]
+    [m.box(.05, .035, .10, 0x7c8588, 'steel', r=.006, at=(np.cos(t) * r * .88, floor + .04, np.sin(t) * r * .88)) for t in np.arange(6) * np.pi / 3 + .3]; m.box(.16, .09, .06, 0xdfe3da, 'gloss', r=.012, at=(0, -top - .22, r - .03)); m.pop(); b.mesh(m)
 
 def foil(n=22, t=1.0): # half of a slender section: chord 0 to 1, half its thickness
     x = (1 - np.cos(np.linspace(0, np.pi, n))) / 2; y = 5 * (.2969 * np.sqrt(x) - .126 * x - .3516 * x ** 2 + .2843 * x ** 3 - .1036 * x ** 4) * t; return x, np.maximum(y, .006)
@@ -77,7 +99,7 @@ def wing(b, name, root, tip, thick, place, hinge=None, turnname=None, ink=PLANE,
     now = b.now
     if hinge is None: shell(0, 1, False)
     else:
-        b.part(base); shell(0, hinge - .012, False); at = lambda t: np.array(place(root[0] + (tip[0] - root[0]) * t + ((root[1] - root[0]) + ((tip[1] - tip[0]) - (root[1] - root[0])) * t) * (hinge + .035), 0, root[2] + (tip[2] - root[2]) * t)); b.part(turnname, kind=kind, pivot=at(0), axis=unit(at(1) - at(0)), angle=angle); shell(hinge + .004, 1, True)
+        b.part(base); shell(0, hinge - .012, False); at = lambda t: np.array(place(root[0] + (tip[0] - root[0]) * t + ((root[1] - root[0]) + ((tip[1] - tip[0]) - (root[1] - root[0])) * t) * (hinge + .035), 0, root[2] + (tip[2] - root[2]) * t)); b.part(turnname, kind=kind, pivot=at(0), axis=unit(at(1) - at(0)), angle=angle); shell(hinge - .034, 1, True) # its round nose reaches into the fixed part, so that no light comes through between them
     b.part(now)
 
 def text(t, h): # outlines of letters, from the lettering of the game's own typeface
@@ -100,10 +122,11 @@ def text(t, h): # outlines of letters, from the lettering of the game's own type
     m = unary_union(out); k = h / (f['OS/2'].sCapHeight or u * .7); return affinity.translate(affinity.scale(m, k, k, origin=(0, 0)), -x * k / 2, -h / 2)
 
 def build(d):
-    b = Hull(d); H = b.hull; b.part('skin'); P = P0 = d['places']; whole = H.full(); holes = []; tubes = {p['for']: p for p in d['parts'] if p.get('for')}
-    cut = lambda q: (holes.append(q), q)[1]; top = lambda x, z: b.at(*b.over(np.array([x]), np.array([z])).T)[0]
+    b = Hull(d); H = b.hull; b.part('skin'); P = P0 = d['places']; whole = H.full(); holes, marks = [], []; tubes = {p['for']: p for p in d['parts'] if p.get('for')}
+    mark = lambda q, ink: marks.append((q, ink)); cut = lambda q: (holes.append(q), q)[1]; # a mark is let into the skin when that is made: laid on top, a millimetre up, it would flicker from a hundred metres off
+    top = lambda x, z: b.at(*b.over(np.array([x]), np.array([z])).T)[0]
     # ---- openings in the deck. Lids turn about a hinge on their outer edge
-    for i, (x, y, z) in enumerate(P['n']): o = cut(b.plan(disc(1.22, (x, z), 20))); s = np.sign(x); opening(b, H, f'silo.{i}', o, DECK, top(x + s * 1.24, z), (0, 0, -s), 1.75, .5, .22, (1.05, None, b.plan(disc(1.05, (x, z), 16))), 'n')
+    for i, (x, y, z) in enumerate(P['n']): o = cut(b.plan(disc(1.22, (x, z), 20))); s = np.sign(x); on = [(b.plan(disc(.055, (x + np.cos(a * np.pi / 2 + .785) * .86, z + np.sin(a * np.pi / 2 + .785) * .86), 6)), BLACK) for a in range(4)] + [(b.plan(disc(1.06, (x, z), 24).difference(disc(1.035, (x, z), 24)).difference(rect(x - .002, z, x + .002, z + 2))), EDGE)]; opening(b, H, f'silo.{i}', o, DECK, top(x + s * 1.24, z), (0, 0, -s), 1.75, .5, .22, (1.05, None, b.plan(disc(1.05, (x, z), 16))), 'n', marks=on) # on every lid four sockets for the lifting gear and the edge of its pad
     for i, (x, y, z) in enumerate(P['c']): o = cut(b.plan(slab(1.18, 1.34, .16, (x, z)))); s = np.sign(x); opening(b, H, f'cruise.{i}', o, DECK, top(x + s * .60, z), (0, 0, -s), 1.85, .40, .12, (.5, None, b.plan(disc(.5, (x, z), 12))), 'c')
     for i, (x, y, z) in enumerate(P['a']): o = cut(b.plan(slab(.92, .84, .12, (x, z)))); s = np.sign(x); opening(b, H, f'anti.{i}', o, DECK, top(x + s * .47, z), (0, 0, -s), 1.85, .3, .08, (.34, None, b.plan(disc(.34, (x, z), 10))), 'a')
     for i, (x, y, z) in enumerate(P['s']): o = cut(b.beside(x, y, z, slab(1.05, .95, .14))); s = np.sign(x); n = np.array([x, y, 0]) / np.hypot(x, y); up = np.array([-y * s, x * s, 0]) / np.hypot(x, y); opening(b, H, f'sam.{i}', o, COAT, np.array([x, y, z]) / 1 - up * .5 * 1, (0, 0, -s), 1.7, .35, .09, (.36, None, b.beside(x, y, z, disc(.36))), 's')
@@ -117,10 +140,11 @@ def build(d):
     # ---- hatches for people, with the white marks a rescue boat looks for
     for t in d['trunks']:
         if t['id'] == 'sail': continue
-        x, z = t['at']; r = t['r'] + (.06 if t['id'] != 'loading' else .0); shape = disc(r + .02, (x, z), 14) if t['id'] != 'loading' else slab(1.25, 2.3, .3, (x, z)); o = cut(b.plan(shape)); opening(b, H, f'hatch.{t["id"]}', o, DECK, top(x, z + r + .03) if t['id'] != 'loading' else top(x - .66, z), (-1, 0, 0) if t['id'] != 'loading' else (0, 0, 1), 1.75, .45, .12, None, 'hatch')
+        x, z = t['at']; r = t['r'] + (.06 if t['id'] != 'loading' else .0); shape = disc(r + .02, (x, z), 14) if t['id'] != 'loading' else slab(1.25, 2.3, .3, (x, z)); o = cut(b.plan(shape)); opening(b, H, f'hatch.{t["id"]}', o, DECK, top(x, z + r + .03) if t['id'] != 'loading' else top(x - .66, z), (-1, 0, 0) if t['id'] != 'loading' else (0, 0, 1), 1.75, .30, .12, None if t['id'] == 'loading' else (r, None, b.plan(disc(r - .05, (x, z), 14))), 'hatch')
+        if t['id'] != 'loading': trunk(b, top(x, z), r - .05, .30)
         if t['id'] != 'loading':
-            ringed = disc(1.02, (x, z), 24).difference(disc(.95, (x, z), 24)); b.sheet(H, b.plan(ringed.difference(rect(-.03, -99, .03, 99)).geoms[0]), WHITE, .002); b.sheet(H, b.plan(ringed.difference(rect(-.03, -99, .03, 99)).geoms[1]), WHITE, .002)
-            for a in range(4): q = affinity.rotate(rect(x + 1.10, z - .035, x + 1.45, z + .035), a * 90 + 45, origin=(x, z)); b.sheet(H, b.plan(q), WHITE, .002)
+            ringed = disc(1.02, (x, z), 24).difference(disc(.95, (x, z), 24)); mark(b.plan(ringed.difference(rect(-.03, -99, .03, 99)).geoms[0]), WHITE); mark(b.plan(ringed.difference(rect(-.03, -99, .03, 99)).geoms[1]), WHITE)
+            for a in range(4): q = affinity.rotate(rect(x + 1.10, z - .035, x + 1.45, z + .035), a * 90 + 45, origin=(x, z)); mark(b.plan(q), WHITE)
     # ---- slots along the casing where water runs in and out, the grilles of the ballast tanks
     for s in (-1, 1):
         for z in np.arange(-43.5, 40, 1.9):
@@ -138,8 +162,8 @@ def build(d):
     for id in ('array.port', 'array.star'):
         q = next(p for p in d['parts'] if p['id'] == id)['box']; s = np.sign(q[0])
         for k in range(6): z = q[2] - q[5] / 2 + (k + .5) * q[5] / 6; o = b.beside(s * 6.39, q[1], z, slab(q[5] / 6 - .05, 1.55, .12)); b.sheet(H, smaller(o, .06), (.021, .0235, .0265, .42, 0, 0, 0), .085); inner = smaller(o, .06); ramp(b, H, o, inner, .085, (.021, .0235, .0265, .45, 0, 0, 0))
-    for z, w in ((-54.2, .05), (-53.95, .02)): u = b.S(z); b.sheet(H, rect(u - w / 2, H.vs[0], u + w / 2, H.vs[-1]).difference(unary_union(holes)), EDGE, .0015)
-    for z in (-46, -30.5, -8.2, 24.2, 43.5, 52): u = b.S(z); b.sheet(H, rect(u - .012, -14, u + .012, 14).difference(unary_union(holes)), EDGE, .0012)
+    for z, w in ((-54.2, .05), (-53.95, .02)): u = b.S(z); mark(rect(u - w / 2, H.vs[0], u + w / 2, H.vs[-1]), EDGE)
+    for z in (-46, -30.5, -8.2, 24.2, 43.5, 52): u = b.S(z); mark(rect(u - .012, -14, u + .012, 14), EDGE)
     # ---- fairings: the tube of the towed sonar along the starboard side, the rail for safety lines, cleats folded away, anodes
     a = np.arctan2(6.1, 1.9); us = np.linspace(b.S(6), b.S(53.5), 70); th = np.linspace(-.06, np.pi + .06, 9); k = .19 * np.minimum(1, np.minimum(us - us[0], us[-1] - us) / 1.6) ** .5 + .004; c = b.at(us, np.full(70, a * b.R)); n = H.normal(us, np.full(70, a * b.R)); t = unit(np.gradient(c, axis=0)); e = np.cross(t, n); b.grid(c[:, None] + e[:, None] * (np.cos(th)[None, :, None] * k[:, None, None] * 1.25) + n[:, None] * (np.sin(th)[None, :, None] * k[:, None, None]), COAT)
     for z in np.arange(8, 53, 3.0): i = np.argmin(abs(c[:, 2] - z)); L = np.linspace(-.05, .05, 2); b.grid(c[i] + t[i] * L[:, None, None] + (e[i] * (np.cos(th)[:, None] * k[i] * 1.33) + n[i] * (np.sin(th)[:, None] * k[i] * 1.07))[None], EDGE)
@@ -148,7 +172,7 @@ def build(d):
         zs = np.arange(z0, z1, .8); keep = [z for z in zs if not any(abs(z - q) < e for q, e in ((-42.5, 1.6), (-47, 1.8), (29.2, 1.6), (36.05, 2.4)))]; runs = np.split(np.array(keep), np.where(np.diff(keep) > 1.2)[0] + 1)
         for r in runs:
             if len(r) < 3: continue
-            p = np.array([top(0.0001, z) for z in r]); m.sweep([[-.055, -.01], [-.055, .03], [.055, .03], [.055, -.01]], p, 0x3d4245, 'steel', closed=False); m.sweep([[-.02, .031], [.02, .031]][::-1], p, 0x101214, 'rubber', closed=False)
+            p = np.array([top(0.0001, z) for z in r]); [m.sweep(q, p, 0x3d4245, 'steel', closed=False) for q in ([[.055, -.01], [.055, .03], [.02, .03], [.02, .012]], [[-.02, .012], [-.02, .03], [-.055, .03], [-.055, -.01]])]; m.sweep([[.02, .014], [-.02, .014]], p, 0x101214, 'rubber', closed=False)
     b.mesh(m)
     for z in (-50.5, -39.6, -24.3, 23.5, 41.5, 46.5):
         for s in (-1, 1): x = s * (1.25 if z in(-24.3, 23.5) else .95); q = cut(b.plan(slab(.24, .62, .12, (x, z)))); b.wall(H, q, 0, -.12, EDGE, inward=True); b.sheet(H, q, BLACK, -.12); mm = Mesh(.4); p = top(x, z); mm.pipe([p + [0, -.13, -.27], p + [0, -.03, -.2], p + [0, -.03, .2], p + [0, -.13, .27]], .038, 0x5a6063, 'steel', 8, bend=.06); b.mesh(mm)
@@ -160,14 +184,10 @@ def build(d):
         t = np.linspace(0, 1, 15); w = np.sin(np.pi * t ** .62) ** .72; P = []
         for k, e in zip(t, w): a = np.linspace(-np.pi / 2, np.pi / 2, 13); zz = z0 + (k - .5) * long; base = top(0.0001, zz); P.append([[np.sin(q) * wide * max(e, .01), base[1] - .03 + np.cos(q) * tall * max(e, .01), zz] for q in a])
         b.grid(np.array(P), (.014, .0155, .017, .40, 0, 0, 0))
-    # ---- on every lid of the ballistic missiles four sockets for the lifting gear and a pad; capstans that lie flush with the deck when they are not used
-    for i, (x, y, z) in enumerate(P0['n']):
-        b.part(f'silo.{i}')
-        for a in range(4): q = disc(.055, (x + np.cos(a * np.pi / 2 + .785) * .86, z + np.sin(a * np.pi / 2 + .785) * .86), 6); b.sheet(H, b.plan(q), BLACK, .0025)
-        b.sheet(H, b.plan(disc(1.06, (x, z), 24).difference(disc(1.035, (x, z), 24)).difference(rect(x - .002, z, x + .002, z + 2))), EDGE, .002); b.part('skin')
+    # ---- capstans that lie flush with the deck when they are not used
     for z in (42.9,):
-        b.sheet(H, b.plan(disc(.36, (0, z), 20).difference(disc(.335, (0, z), 20)).difference(rect(-.002, z, .002, z + 2))), EDGE, .0022)
-        for a in range(6): b.sheet(H, b.plan(disc(.028, (np.cos(a * np.pi / 3) * .27, z + np.sin(a * np.pi / 3) * .27), 5)), BLACK, .0024)
+        mark(b.plan(disc(.36, (0, z), 20).difference(disc(.335, (0, z), 20)).difference(rect(-.002, z, .002, z + 2))), EDGE)
+        for a in range(6): mark(b.plan(disc(.028, (np.cos(a * np.pi / 3) * .27, z + np.sin(a * np.pi / 3) * .27), 5)), BLACK)
     # ---- draught marks at bow and stern, in feet of ten centimetres as on real hulls: numerals and lines
     for z0, l in ((-52.5, range(-5, 2)), (48.3, range(-4, 2))):
         for s in (-1, 1):
@@ -175,8 +195,8 @@ def build(d):
                 y = k * .9 - .3; r = float(b.body(z0)); 
                 if abs(y) >= r * .97: continue
                 x = np.sqrt(r * r - y * y); g = text(str(9 + k), .24); g = affinity.scale(g, -s, 1, origin=(0, 0)) if False else g
-                for q in polys(g): q = affinity.scale(q, s, 1, origin=(0, 0)) ; b.sheet(H, b.beside(s * x, y, z0, affinity.scale(affinity.rotate(q, 0), -1, -1, origin=(0, 0))), WHITE, .0016)
-                b.sheet(H, b.beside(s * x, y, z0 + .42, rect(-.12, -.012, .12, .012)), WHITE, .0016)
+                for q in polys(g): q = affinity.scale(q, s, 1, origin=(0, 0)) ; mark(b.beside(s * x, y, z0, affinity.scale(affinity.rotate(q, 0), -1, -1, origin=(0, 0))), WHITE)
+                mark(b.beside(s * x, y, z0 + .42, rect(-.12, -.012, .12, .012)), WHITE)
     # ---- fins at the stern, with the parts that turn; bow planes that fold into slots
     for f in d['fins']:
         g = f['shape']; r0, r1 = [g[0][0], g[-1][0], g[0][1]], [g[1][0], g[2][0], g[1][1]]
@@ -188,7 +208,7 @@ def build(d):
     p = d_part(d, 'array.tube')['tube'][1]; b.lathe([[.0, -1.5], [.12, -1.3], [.20, -.8], [.24, 0], [.24, .9], [.21, 1.5], [.135, 1.55], [.13, 1.0], [0, 1.0]][::-1], PLANE, (7.98, 0, 58.7), 'z', 24)
     for s in (-1, 1): b.lathe([[.0, -.8], [.07, -.62], [.10, -.2], [.10, .9], [.05, 1.3], [0, 1.35]][::-1], PLANE, (-7.98, 0, 58.7) if s < 0 else (0, 8.62, 58.4), 'z', 16)
     # ---- the skin itself, last, when all holes are known
-    zs = np.concatenate([np.linspace(-51.5, -50.6, 6), np.arange(-50.5, 45.6, .5), np.linspace(45.7, 46.5, 6)]); wide = (b.section(zs)[1] - .22) * np.sqrt(np.clip(np.minimum(zs + 51.6, 46.6 - zs) / 1.1, .02, 1)); d1, d2 = b.over(wide, zs), b.over(-wide, zs); deck = Polygon(np.concatenate([d1, d2[::-1]])); rest = whole.difference(unary_union(holes)); b.sheet(H, rest.difference(deck), COAT); b.sheet(H, rest.intersection(deck), DECK)
+    zs = np.concatenate([np.linspace(-51.5, -50.6, 6), np.arange(-50.5, 45.6, .5), np.linspace(45.7, 46.5, 6)]); wide = (b.section(zs)[1] - .22) * np.sqrt(np.clip(np.minimum(zs + 51.6, 46.6 - zs) / 1.1, .02, 1)); d1, d2 = b.over(wide, zs), b.over(-wide, zs); deck = Polygon(np.concatenate([d1, d2[::-1]])); rest = b.inlay(H, whole.difference(unary_union(holes)), marks, deck); b.sheet(H, rest.difference(deck), COAT); b.sheet(H, rest.intersection(deck), DECK)
     propulsor(b, d); sail(b, d); return b
 def d_part(d, id): return next(p for p in d['parts'] if p['id'] == id)
 def ramp(b, s, outer, inner, h, ink): # sloping edge between two outlines of the same kind
@@ -218,7 +238,7 @@ def sail(b, d):
     if S.normal(np.array([10.]), np.array([V[-1] * .25]))[0, 0] < 0: S.side = -1
     b.part('skin'); holes = []; quarter = lambda x, z: np.interp(z, loop_z[:len(loop_z) // 2] * (z1 - z0 - .3) + z0 + .3, V[:len(loop_z) // 2]); side = lambda sg, z, y, q: affinity.translate(affinity.scale(affinity.rotate(q, 90, origin=(0, 0)), 1, sg, origin=(0, 0)), y, quarter(1, z) if sg > 0 else V[-1] - quarter(1, z))
     # The door at the foot of the sail, to starboard, and steps let into the side below the bridge
-    o = side(1, -13.3, 8.35, slab(.72, 1.7, .16)); holes.append(o); h = place(8.35, quarter(1, -13.3) - .38)[0:3]; opening(b, S, 'saildoor', o, SAILCOAT, h, (0, 1, 0), -1.9, .3, .07, None, 'saildoor')
+    o = side(1, -13.3, 8.82, slab(.72, 1.7, .16)); holes.append(o); h = place(8.82, quarter(1, -13.3) - .38)[0:3]; opening(b, S, 'saildoor', o, SAILCOAT, h, (0, 1, 0), -1.9, .9, .07, None, 'saildoor')
     for sg in (-1, 1):
         for k in range(12): y = 7.9 + k * .42; q = side(sg, -18.75, y, slab(.36, .15, .05)); holes.append(q); b.wall(S, q, 0, -.13, EDGE, inward=True); b.sheet(S, q, BLACK, -.13)
         for z in (-20.2, -11.6): q = side(sg, z, 7.75, slab(.9, .16, .06)); holes.append(q); b.wall(S, q, 0, -.16, EDGE, inward=True); b.sheet(S, q, BLACK, -.16)
@@ -231,12 +251,12 @@ def sail(b, d):
     zb = -18.75; o = slab(1.15, 1.45, .3, (0, zb)); holes.append(o); hv = [o.intersection(rect(0, -99, 9, 9)), o.intersection(rect(-9, -99, 0, 9))]; opening(b, T, 'bridge', o, SAILCOAT, [P(.59, zb), P(-.59, zb)], [(0, 0, -1), (0, 0, 1)], 1.75, 1.32, .06, None, 'bridge', leaf=hv, floor=True)
     for m in d['masts']:
         x, z = m['at']; r = m['r'] + .1; o = slab(2 * r + .1, 2 * r + .22, .12, (x, z)); holes.append(o); hv = [o.intersection(rect(0, -99, 9, 9)), o.intersection(rect(-9, -99, 0, 9))]; opening(b, T, f'mastdoor.{m["id"]}', o, SAILCOAT, [P(r + .05, z), P(-r - .05, z)], [(0, 0, -1), (0, 0, 1)], 1.9, .9, .05, None, 'mastdoor', leaf=hv)
-    x, y, z = d['places']['b'][0]; o = disc(.58, (x, z), 14); holes.append(o); opening(b, T, 'buoy.0', o, SAILCOAT, P(0, z + .6), (-1, 0, 0), 1.8, .4, .08, (.46, None, disc(.46, (x, z))), 'b')
-    for i, x in enumerate((-.32, .32)): o = disc(.25, (x, -20.7), 10); holes.append(o); opening(b, T, f'uav.{i}', o, SAILCOAT, P(x, -20.45), (-1, 0, 0), 1.8, .3, .05, None, 'uav')
-    b.sheet(T, roof.difference(unary_union(holes)), DECK)
+    x, y, z = d['places']['b'][0]; o = disc(.42, (x, z), 14); holes.append(o); opening(b, T, 'buoy.0', o, SAILCOAT, P(0, z + .44), (-1, 0, 0), 1.8, .4, .08, (.34, None, disc(.34, (x, z))), 'b')
+    for i, x in enumerate((-.32, .32)): o = disc(.25, (x, -20.2), 10); holes.append(o); opening(b, T, f'uav.{i}', o, SAILCOAT, P(x, -19.95), (-1, 0, 0), 1.8, .3, .05, (.18, None, disc(.18, (x, -20.2), 10)), 'uav')
+    assert roof.buffer(-.03).contains(unary_union(holes)), 'a door of the sail reaches over its rounded edge'; b.sheet(T, roof.difference(unary_union(holes)), DECK)
     m = Mesh(.4) # bridge: windscreen frame rail, compass repeater, footrails; sockets for the flag and the steaming light
     m.box(.5, .12, .16, 0x23272a, 'plastic', r=.02, at=(0, top - .22, zb - .56)); m.box(.16, .1, .012, 0x0c1a20, 'gloss', r=.003, at=(-.12, top - .15, zb - .482)); m.pipe([[-.54, top - .15, zb + .5], [-.54, top - .15, zb - .5]], .018, 0x8f979a, 'steel', 8); m.pipe([[.54, top - .15, zb + .5], [.54, top - .15, zb - .5]], .018, 0x8f979a, 'steel', 8)
-    for k in range(9): m.box(1.05, .02, .035, 0x44494c, 'steel', r=.004, at=(0, top - 1.28, zb - .6 + k * .15))
+    for k in range(9): m.box(1.155 if 0 < k < 8 else 1.05, .02, .035, 0x44494c, 'steel', r=.004, at=(0, top - 1.28, zb - .6 + k * .15))
     b.mesh(m); masts(b, d, top)
 
 GREY, PALE, DARK, LENS = 0x3c4448, 0x9da39f, 0x23282b, 0x04070a
@@ -284,10 +304,10 @@ def bridge(b, d, top):
     """What the watch sets up on the sail when the boat is at the surface, and takes down before it dives: screen, rail, lights, whips. Drawn stowed in the bridge"""
     zb = -18.75; up = 1.22; b.part('mast.bridge', kind='mast', pivot=[0, top, zb], axis=[0, 1, 0], angle=0, slide=[[0, up, 0]]); m = Mesh(.4); m.push((0, top - up, zb))
     for s in (-1, 1): # the screen stands in two posts with screwed edges
-        m.box(.055, .46, .035, DARK, 'paint', r=.006, at=(s * .36, .21, -.50)); [m.box(.014, .014, .010, 0x8a9194, 'steel', r=.003, at=(s * .36, .03 + k * .075, -.478)) for k in range(6)]
+        m.box(.055, .46, .035, DARK, 'paint', r=.006, at=(s * .36, .21, -.50)); [m.box(.014, .014, .010, 0x8a9194, 'steel', r=.003, at=(s * .36, .03 + k * .075, -.464)) for k in range(6)]
         m.pipe([[s * .50, -.10, -.42], [s * .50, .42, -.42], [s * .50, .42, .50], [s * .50, -.10, .50]], .016, 0x8f979a, 'steel', 10, bend=.07); m.pipe([[s * .50, .19, -.42], [s * .50, .19, .50]], .010, 0x8f979a, 'steel', 8); m.turned([[0, -.2], [.022, -.2], [.022, .18], [.012, .22], [.006, 1.35], [0, 1.36]], DARK, 'rubber', 10, at=(s * .40, 0, .58))
     m.sweep([[0, .0], [0, .34]], np.array([[t, .07, -.53 + .30 * (t / .48) ** 2 * .35] for t in np.linspace(-.48, .48, 13)]), 0x1b2a30, 'gloss', closed=False); m.sweep([[-.010, .335], [-.010, .352], [.010, .352], [.010, .335]], np.array([[t, .07, -.53 + .30 * (t / .48) ** 2 * .35] for t in np.linspace(-.48, .48, 13)]), DARK, 'rubber')
-    m.pipe([[0, -.1, .52], [0, 1.02, .52]], .022, PALE, 'paint', 12); m.turned([[0, 0], [.045, 0], [.048, .012], [.048, .022], [.040, .026], [.040, .085], [.048, .090], [.048, .108], [.020, .125], [0, .125]], DARK, 'paint', 18, at=(0, 1.0, .52)); m.turned([[.0395, .027], [.0415, .03], [.0415, .083], [.0395, .085]], 0xd6dcd6, 'gloss', 18, at=(0, 1.0, .52)) # the white light every vessel under way shows
+    m.pipe([[0, -.1, .52], [0, 1.02, .52]], .022, PALE, 'paint', 12); m.turned([[0, 0], [.045, 0], [.048, .012], [.048, .022], [.030, .026], [.030, .085], [.048, .090], [.048, .108], [.020, .125], [0, .125]], DARK, 'paint', 18, at=(0, 1.0, .52)); m.turned([[.0395, .027], [.0415, .03], [.0415, .083], [.0395, .085]], 0xd6dcd6, 'gloss', 18, at=(0, 1.0, .52)) # the white light every vessel under way shows
     m.box(.15, .10, .07, 0x2a3033, 'paint', r=.012, at=(.12, .30, -.40)); m.box(.11, .06, .006, 0x0d2a30, 'gloss', r=.002, at=(.12, .305, -.363)); m.box(.05, .13, .035, 0x191c1e, 'plastic', r=.008, at=(-.14, .29, -.42)); m.turned([[0, 0], [.006, 0], [.004, .13], [0, .13]], 0x191c1e, 'plastic', 6, at=(-.125, .35, -.42)); m.box(.55, .03, .05, DARK, 'paint', r=.006, at=(0, .225, -.43))
     m.pop(); b.mesh(m)
 
