@@ -31,7 +31,7 @@ export function outside(ship, g) {
   };
   const nearest = (q) => (q[1] > LEVELS.grate - 0.1 ? 'sail' : Object.keys(TRUNKS).reduce((m, k) => (Math.abs(TRUNKS[k].at[1] - q[2]) < Math.abs(TRUNKS[m].at[1] - q[2]) ? k : m), 'fore'));
   deck.step(0.001, null); deck.rehearse(g.stage.renderer, ship.cam);
-  return { deck, order, state: () => hatches.state(), step(dt) { tick(dt); show(dt); }, idle(dt) { deck.step(dt, null); tick(dt); show(dt); }, home: () => deck.home(), inlets: () => hatches.inlets() };
+  return { deck, order, state: () => hatches.state(), step(dt) { tick(dt); show(dt); }, idle(dt) { deck.step(dt, null); tick(dt); show(dt); }, home: () => deck.home(), inlets: () => hatches.inlets(), openness: (id) => hatches.open(id) };
 }
 // Weapon hatches in the deck that stand open now: nobody walks over those, [x0, x1, z0, z1]
 const PORTS = new Map(openings(next).filter((o) => o.kind === 'port' && o.at[1] > 5.5).map((o) => { const r = Math.sqrt(o.area / Math.PI) + 0.2, [x, , z] = o.at; return [o.place, [x - r, x + r, z - r, z + r]]; }));

@@ -10,7 +10,8 @@ import { isLost, lose } from '../../sim/losses.js';
 import { facing } from '../../sim/hullmarks.js';
 import { D, GROUP, SEALED, SHELL, VITAL, WANT, WEAPON } from './numbers.js';
 import { LIST, ROWS, stopped } from './chain.js';
-import { floorOf, levelOf, upOf, vessels } from './rooms.js';
+import { floorOf, levelOf, roomOfZone, upOf, vessels } from './rooms.js';
+import { TRUNKS } from '../aboard/hatches.js';
 import { along, way, zoneOf } from './ways.js';
 
 const r1 = (v) => Math.round(v * 10) / 10 + 0, r2 = (v) => Math.round(v * 100) / 100 + 0, r3 = (v) => Math.round(v * 1000) / 1000 + 0;
@@ -73,6 +74,9 @@ export function struck(g, s, { damage, cause, flood = 0, at = null, mark = null,
 }
 
 // ---- water -------------------------------------------------------------
+// The ways out to the deck. The captain's page moves the hatches and says how far they stand open (order `lids`); how much sea comes in is counted here. It gets into a room when both stand open
+const SHAFTS = Object.entries(TRUNKS).map(([k, t]) => ({ k, room: roomOfZone(t.into), area: t.area, at: [t.at[0], t.top, t.at[1]] })), LIDS = new Set(SHAFTS.flatMap(({ k }) => [`hatch.${k}.top`, `hatch.${k}.low`]));
+const gapOf = (s, k) => { const l = s.dmg.lids; return l ? Math.min(l[`hatch.${k}.top`] ?? 0, l[`hatch.${k}.low`] ?? 0) : 0; }, seaIn = (s) => !!s.dmg.lids && SHAFTS.some((q) => gapOf(s, q.k) > 0 && worldY(s, q.at, upOf({ p: s.pitch, r: s.roll })) < 0);
 const worldY = (s, [x, y, z], up) => s.y + x * up[0] + y * up[1] + z * up[2];
 // The height of the water over a place inside, metres, 0 if it is dry there
 function over(s, levels, room, [x, y, z], up) { const l = levels.get(room); return l === undefined ? 0 : Math.max(0, l - (x * up[0] + y * up[1] + (z - V.get(room).mid) * up[2])); }
@@ -81,7 +85,7 @@ function flow(g, s, dt) {
   for (const r of ids) if (d.water[r] > 0.01) { wet = true; levels.set(r, levelOf(r, d.water[r] / full(r), up, next) * up[1]); }
   const pour = (room, area, at, give = 1) => { const head = -worldY(s, at, up) - over(s, levels, room, at, up); if (head <= 0.05) return 0; const m = Math.min(D.flow * area * Math.sqrt(19.62 * head) * give, (full(room) - d.water[room]) / dt); if (m > 0) { d.water[room] += m * dt; d.inflow[room] = (d.inflow[room] ?? 0) + m; } return m; };
   for (const h of d.holes) if (h.left > 0) pour(h.room, h.area * h.left, h.at);
-  for (const q of s.inlets ?? []) if (q.area > 0 && q.head > 0 && d.water[q.room] !== undefined) pour(q.room, q.area, [q.at[0], q.y, q.at[1]]); // open hatches (topside.js)
+  d.down = {}; for (const q of SHAFTS) { const gap = gapOf(s, q.k); if (gap > 0) { const m = pour(q.room, q.area * gap, q.at); if (m > 0) d.down[q.k] = m; } }
   for (const o of DOORS) { // from the higher water to the lower, over the sill
     const q = d.doors.get(o.id), [a, b] = o.rooms, leak = !lets(q) && (q.st === 'jammed shut' ? 0.002 : 0) + (-s.y > 200 && (d.water[a] > full(a) * 0.95) !== (d.water[b] > full(b) * 0.95) ? 0.02 : 0); if (!lets(q) && !leak) continue;
     const sill = [o.at[0], o.sill, o.at[2]], ha = over(s, levels, a, sill, up), hb = over(s, levels, b, sill, up), diff = ha - hb; if (Math.abs(diff) < 0.01) continue; const from = diff > 0 ? a : b, to = diff > 0 ? b : a, area = leak || o.area * Math.min(1, Math.max(ha, hb) / 1.5), room = Math.abs(diff) * 0.3 * 30;
@@ -181,7 +185,7 @@ function command(g, s) { const d = s.dmg, v = V.get('command'), share = d.water.
 
 /** One step of a boat, before the game moves it. Costs next to nothing for one that is whole */
 export function step(g, s, dt) {
-  const d = s.dmg; if (d.touched) { const wet = flow(g, s, dt); if (!s.alive) return; d.slow = (d.slow ?? 0) + dt; if (d.slow >= 0.2) { soak(s, d.slow); reserves(g, s, d.slow); s.fit = fitOf(g, s); d.slow = 0; void wet; } command(g, s); teams(g, s, dt); }
+  const d = s.dmg; if (d.touched || (d.touched = seaIn(s))) { const wet = flow(g, s, dt); if (!s.alive) return; d.slow = (d.slow ?? 0) + dt; if (d.slow >= 0.2) { soak(s, d.slow); reserves(g, s, d.slow); s.fit = fitOf(g, s); d.slow = 0; void wet; } command(g, s); teams(g, s, dt); }
   for (const [id, o] of d.doors) if (o.t > 0 && (o.t -= dt) <= 0) { o.t = 0; if (o.st === 'moving') { o.st = o.to ? 'open' : 'shut'; say(g, s, { e: 'door', id, state: o.to ? 1 : 0 }); } else if (o.st === 'open' && o.by != null) Object.assign(o, { st: 'moving', to: 0, t: 1, by: null }); }
   const want = s.fit.limit; s.limit = want > s.limit ? s.limit : Math.max(want, s.limit - SUB.weak.give * dt); if (s.alive) press(g, s, dt);
   // What the rest of the game still reads of the old systems: 0, or something over it while it doesn't work
@@ -189,7 +193,7 @@ export function step(g, s, dt) {
 }
 /** An order of the captain or of one of the crew. Returns null, or why not, in words */
 export function order(g, s, m) {
-  const d = s.dmg; if (m.a === 'way') return door(g, s, m); if (m.want !== undefined) { if (!(m.want in WANT)) return 'no such priority'; d.want = m.want; }
+  const d = s.dmg; if (m.a === 'way') return door(g, s, m); if (m.a === 'lids') { if (!m.open || typeof m.open !== 'object') return 'no such hatch'; d.lids = Object.fromEntries(Object.entries(m.open).slice(0, 12).filter(([k, v]) => LIDS.has(k) && Number.isFinite(v)).map(([k, v]) => [k, clamp(v, 0, 1)])); return null; } if (m.want !== undefined) { if (!(m.want in WANT)) return 'no such priority'; d.want = m.want; }
   if (m.first !== undefined) { const known = m.first === null || ids.includes(m.first) || ROWS.has(m.first) || DOORS.some((o) => o.id === m.first) || d.holes.some((h) => h.n === m.first); if (!known) return 'no such place'; d.first = m.first; } if (m.diesel !== undefined) d.dieselOn = !!m.diesel;
   if (m.give !== undefined) { if (!ids.includes(m.give) || m.give === 'command') return 'that room can\'t be given up'; if (!d.gone.has(m.give)) { d.gone.add(m.give); for (const o of DOORS) if (o.rooms.includes(m.give)) { const q = d.doors.get(o.id); if (!stuck(q)) Object.assign(q, { st: 'shut', t: 0, by: null }); } } } d.touched = true; d.think = 0; for (const t of d.teams) t.anew = true; return null;
 }
@@ -204,7 +208,7 @@ const KIND = { shut: 0, open: 1, 'jammed open': 2, 'jammed shut': 3, torn: 4, mo
 export function seen(s) {
   const d = s.dmg; if (!d.touched) return null; const F = s.fit; if (!d.parts) { const p = {}; for (const [id, h] of d.health) p[id] = h <= 0 ? 3 : h < D.disabled ? 2 : 1; for (const id of d.wet.keys()) if (!(p[id] >= 2)) p[id] = 2; d.parts = p; } const p = { ...d.parts }; for (const j of d.jobs.values()) if (j.by > 0 && j.kind === 'mend' && p[j.target]) p[j.target] = p[j.target] === 1 ? 5 : 4;
   const RES = { motor: D.motor, hand: D.hand, helm: D.helm, pump: D.emergencyPump, diesel: D.diesel };
-  const dm = put({ w: some(Object.fromEntries(ids.filter((r) => d.water[r] > 0.5).map((r) => [r, r3(d.water[r] / V.get(r).holds)]))), f: some(Object.fromEntries(Object.entries(d.inflow).filter(([, v]) => v > 0.005).map(([r, v]) => [r, Math.round(v * 100) * 10]))), h: d.holes.length ? d.holes.map((h) => [h.n, h.room, r1(h.z), r2(h.a), r2(h.area), r2(h.left), h.kind, ...(h.wall ? [h.wall] : [])]) : undefined, p: some(p), r: some(Object.fromEntries(Object.entries(d.res).map(([k, t]) => [k, t < RES[k] ? 1 : 2]))),
+  const dm = put({ w: some(Object.fromEntries(ids.filter((r) => d.water[r] > 0.5).map((r) => [r, r3(d.water[r] / V.get(r).holds)]))), f: some(Object.fromEntries(Object.entries(d.inflow).filter(([, v]) => v > 0.005).map(([r, v]) => [r, Math.round(v * 100) * 10]))), i: some(Object.fromEntries(Object.entries(d.down ?? {}).map(([k, v]) => [k, Math.round(v * 100) * 10]))), h: d.holes.length ? d.holes.map((h) => [h.n, h.room, r1(h.z), r2(h.a), r2(h.area), r2(h.left), h.kind, ...(h.wall ? [h.wall] : [])]) : undefined, p: some(p), r: some(Object.fromEntries(Object.entries(d.res).map(([k, t]) => [k, t < RES[k] ? 1 : 2]))),
     d: some(Object.fromEntries([...d.doors].filter(([, o]) => o.st !== 'shut').map(([id, o]) => [id, o.st === 'moving' && !o.to ? 6 : KIND[o.st]]))), t: d.teams.some((t) => t.stage || t.lost) ? d.teams.filter((t) => !t.lost).map((t) => [t.n, ...t.at.map(r2), t.job?.n ?? 0, t.stage === 3 ? Math.round(t.job?.todo ?? 0) : 0, t.stage, t.locker ?? '']) : undefined, j: d.jobs.size ? [...d.jobs.values()].map((j) => [j.n, j.kind, j.target, ...j.at]) : undefined,
     tr: r3(F.trim) || undefined, li: r3(F.list) || undefined, wt: F.heavy ? Math.round(F.heavy) : undefined, bt: d.battery < 1 ? r2(d.battery) : undefined, pw: F.power < 1 ? r2(F.power) : undefined, s: some(Object.fromEntries(ids.filter((r) => d.strength[r] < 100).map((r) => [r, Math.round(d.strength[r])]))), g: d.gone.size ? [...d.gone] : undefined, q: d.want !== 'balanced' ? d.want : undefined, st: d.state || undefined });
   return Object.keys(dm).length ? { dm } : null;
