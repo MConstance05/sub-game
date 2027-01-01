@@ -46,6 +46,85 @@ def bulkhead(m, z, front, door, col):
     m.box(.95, .012, .16, K['steel'], 'tread', at=(0, oy0 + .006, z)); m.word('FRAME 21   CONTROL', .05, at=(0, oy1 + .17, z + .003), ink=0x1c1f20)
     for x, t in ((-.74, 'WATERTIGHT DOOR'), ): m.box(.3, .11, .004, K['yellow'], 'plastic', r=.001, at=(x, D + 1.75, z + .002)); m.word(t, .026, at=(x, D + 1.77, z + .0046), ink=0x111111); m.word('KEEP CLEAR', .02, at=(x, D + 1.735, z + .0046), ink=0x111111)
 
+# What differs from desk to desk: the right end of the sloping strip (x -.14 to .14, z -.075 up to .075 down, y out of it), and what stands on the top beside the keyboard
+def legend(m, t, x, z, h=.0085, ink=0xc9ced0):
+    with m.push((x, .0056, z), UP): m.word(t, h, ink=ink)
+def bearing(m, name='BEARING'):
+    m.turned([[.050, .005], [.050, .008], [.047, .010], [.036, .010]], K['trim'], 'steel', 36); m.turned([[.034, .005], [.034, .024], [.031, .027], [0, .027]], K['dark'], 'plastic', 30); m.rod(.008, .012, K['grey'], n=14, at=(.018, .027, -.010))
+    for k in range(24):
+        a = k * np.pi / 12
+        with m.push((np.sin(a) * .0425, .0103, -np.cos(a) * .0425), ('y', -a)): m.box(.0012, .0005, .007 if k % 6 else .010, K['dark'], 'plastic', r=.0001)
+def strip_sonar(m):
+    with m.push((-.072, 0, .010)): bearing(m)
+    legend(m, 'LISTEN ON', -.072, -.062)
+    for k, t in enumerate(('LEFT', 'RIGHT')):
+        with m.push((.028 + k * .062, .005, .020)): knob(m, .019, turn=.8 - k); 
+        legend(m, t, .028 + k * .062, .056)
+    for k, t in enumerate(('LOW', 'MID', 'HIGH', 'ALL')):
+        with m.push((.012 + k * .032, .005, -.040)): push(m, lit=0x7fd8ff if k == 2 else None, w=.02)
+        legend(m, t, .012 + k * .032, -.062, .0075)
+def strip_keys(m):
+    for k in range(12):
+        with m.push((-.105 + (k % 3) * .031, .005, -.046 + (k // 3) * .031)): push(m, 0xa9ada4, .025); m.push((0, .0093, 0), UP); m.word('789456123CLR'[k] if k < 9 else ['0', 'CLR', 'ENT'][k - 9], .010 if k < 10 else .0065, ink=0x1a1a1a); m.pop()
+    for k, t in enumerate(('HOLD', 'DROP', 'MERGE', 'NEXT')):
+        with m.push((.035, .005, -.046 + k * .031)): push(m, lit=[0x59e08a, None, 0xffb340, None][k], w=.022)
+        with m.push((.085, .0056, -.046 + k * .031), UP): m.word(t, .0095, ink=0xc9ced0)
+def strip_torpedo(m):
+    for k in range(4):
+        with m.push((-.108 + k * .038, .005, -.026)): toggle(m, guard=True, up=k != 1)
+        legend(m, str(k + 1), -.108 + k * .038, .006, .013); m.push((-.108 + k * .038, .0056, .020), UP); m.dot(0x59e08a if k != 1 else 0xffb340, .005); m.pop()
+    legend(m, 'TUBE READY', -.05, .046)
+    with m.push((.088, 0, .004)): m.turned([[.036, .005], [.036, .012], [.029, .012]], K['yellow'], 'plastic', 28); m.turned([[.022, .005], [.022, .022], [.019, .026], [0, .027]], K['red'], 'plastic', 26)
+    legend(m, 'FIRE', .088, .060, .013, 0xffd9d0)
+def strip_missile(m):
+    for k, t in enumerate(('CAPTAIN', 'WEAPONS')):
+        with m.push((-.085 + k * .075, 0, .002)): 
+            m.turned([[.021, .005], [.021, .012], [.017, .014], [0, .014]], K['steel'], 'steel', 24)
+            if k: m.box(.004, .03, .016, K['brass'], 'steel', r=.001, at=(0, .026, 0)); m.turned([[.013, 0], [.013, .004], [.006, .004], [.006, 0]], K['brass'], 'steel', 16, at=(0, .044, 0)); m.box(.018, .0015, .04, K['red'], 'cloth', r=.0005, at=(.004, .014, .034))
+            else: m.box(.0025, .001, .012, K['dark'], 'plastic', r=0, at=(0, .0145, 0))
+        legend(m, t, -.085 + k * .075, -.040)
+    for k in range(2):
+        with m.push((.072 + k * .042, .005, -.022)): toggle(m, guard=True)
+        with m.push((.072 + k * .042, .005, .036)): push(m, lit=[0xff5a45, 0x59e08a][k], w=.026)
+        legend(m, ['ARM', 'SAFE'][k], .072 + k * .042, .058)
+def strip_defence(m):
+    with m.push((-.085, 0, .006)): m.turned([[.040, .005], [.040, .008], [.034, .009]], K['yellow'], 'plastic', 30); m.turned([[.012, .005], [.012, .022], [.030, .024], [.031, .034], [.024, .041], [0, .044]], K['red'], 'plastic', 30)
+    legend(m, 'DECOYS NOW', -.085, .058, .0095, 0xffe7c0)
+    with m.push((.0, 0, .002)): m.turned([[.026, .005], [.026, .010], [0, .010]], K['trim'], 'steel', 26); m.box(.012, .018, .044, K['dark'], 'plastic', r=.004, at=(0, .018, 0))
+    for t, a in (('OFF', -.9), ('HAND', 0), ('AUTO', .9)): legend(m, t, np.sin(a) * .047, .002 - np.cos(a) * .042, .008)
+    for k in range(6):
+        with m.push((.073 + (k % 2) * .036, .005, -.036 + (k // 2) * .036)): push(m, lit=[0x59e08a, 0x59e08a, 0xffb340, 0x59e08a, None, 0x7fd8ff][k], w=.024)
+def strip_damage(m):
+    for k, (t, c) in enumerate((('FIRE', 0x5a1a14), ('FLOOD', 0x5a1a14), ('LEAK', 0x4a3a12), ('SMOKE', 0x4a3a12), ('AIR', 0x184030), ('POWER', 0x184030), ('PUMPS', 0x184030), ('DOORS', 0x4a3a12))):
+        x, z = -.102 + (k % 4) * .068, -.040 + (k // 4) * .038; m.box(.062, .006, .032, c, 'plastic', r=.002, at=(x, .006, z)); m.push((x, .0094, z), UP); m.word(t, .011, ink=0xffffff if k > 3 else 0xd8b0a8); m.pop()
+    for k in range(5):
+        with m.push((-.105 + k * .034, .005, .050)): toggle(m, up=k % 2 == 0)
+    with m.push((.095, .005, .047)): push(m, K['red'], .026)
+def top_printer(m):
+    m.box(.26, .075, .19, K['grey'], 'plastic', r=.012, at=(.54, .042, -.10)); m.box(.20, .006, .03, K['dark'], 'plastic', r=.002, at=(.54, .0805, -.07)); a = np.linspace(0, 1.9, 9); q = np.stack([.0 * a, .081 + .055 * np.sin(a), -.07 - .055 * (1 - np.cos(a))], -1)
+    for i in range(8):
+        u, v = q[i], q[i + 1]; n = unit(np.cross([1., 0, 0], v - u)); m.add(np.array([[.455, *u[1:]], [.625, *u[1:]], [.625, *v[1:]], [.455, *v[1:]]]), np.repeat([n], 4, 0), np.zeros((4, 2)), np.array([[0, 1, 2], [0, 2, 3], [2, 1, 0], [3, 2, 0]]), K['paper'], 'cloth')
+    m.dot(0x59e08a, .003, at=(.44, .055, -.0045))
+def top_chart(m):
+    with m.push((.47, .0015, -.075), ('y', .10)):
+        m.box(.50, .0015, .25, 0xd9d4c0, 'cloth', r=0); 
+        for k in range(1, 8): m.box(.0008, .0004, .25, 0x8fa9b5, 'cloth', r=0, at=(-.25 + k * .0625, .0009, 0))
+        for k in range(1, 4): m.box(.50, .0004, .0008, 0x8fa9b5, 'cloth', r=0, at=(0, .0009, -.125 + k * .0625))
+        t = np.linspace(0, 2 * np.pi, 26); m.pipe(np.stack([.10 + .055 * np.cos(t) * (1 + .25 * np.sin(3 * t)), 0 * t + .001, .01 + .05 * np.sin(t) * (1 + .2 * np.cos(2 * t))], -1), .0009, 0x6a5a3a, 'cloth', 4, step=1); m.pipe([[-.22, .0012, .09], [-.05, .0012, .02], [.02, .0012, -.06], [.18, .0012, -.1]], .0009, 0x1d3f8a, 'cloth', 4, step=1)
+        for z in (0, .038): m.box(.30, .004, .026, 0x2f3437, 'plastic', r=.001, at=(-.07, .003, .045 + z))
+        for x in (-.15, .0): m.box(.012, .002, .055, K['brass'], 'steel', r=.0005, at=(x, .006, .064))
+        for g in (-1, 1): m.pipe([[.16, .006, -.03], [.16 + g * .022, .003, .075]], .0022, K['brass'], 'steel', 6)
+        m.pipe([[-.2, .005, -.07], [-.05, .005, -.045]], .0035, K['yellow'], 'gloss', 6)
+def top_sticks(m):
+    with m.push((.50, 0, -.10)):
+        m.box(.22, .03, .17, K['graphite'], r=.010, at=(0, .015, 0)); m.turned([[.034, .03], [.030, .036], [.033, .042], [.024, .048], [.026, .054], [.014, .062], [0, .062]], K['dark'], 'rubber', 22, at=(-.045, 0, 0))
+        with m.push((-.045, .055, 0), ('x', -.10)): m.turned([[.006, 0], [.006, .05], [.016, .06], [.018, .10], [.016, .135], [.010, .145], [0, .147]], K['dark'], 'plastic', 16); m.rod(.005, .006, K['red'], 'plastic', 12, at=(.004, .144, -.004)); m.box(.008, .016, .01, K['red'], 'plastic', r=.003, at=(0, .11, -.018))
+        m.box(.018, .004, .11, K['dark'], 'plastic', r=.001, at=(.06, .031, 0)); m.box(.006, .045, .008, K['steel'], 'steel', r=.001, at=(.06, .05, .015)); m.box(.034, .018, .018, K['yellow'], 'plastic', r=.005, at=(.06, .078, .015))
+        with m.push((.0, .0306, .068), UP): m.word('SEASCAN', .011, ink=0xd8dcd8)
+def top_phone(m):
+    with m.push((.56, .004, -.10), ('x', -np.pi / 2)): phone(m, cord=False)
+STRIP = dict(sonar=strip_sonar, flank=strip_sonar, tracks=strip_keys, torpedoes=strip_torpedo, missiles=strip_missile, defence=strip_defence, damage=strip_damage)
+TOP = dict(log=top_printer, chart=top_chart, drones=top_sticks, radio=top_phone)
 def desk(m, id, name, clutter=0):
     """One watch station: 1.66 m wide, front edge at z 0, going to z -1.2, four displays. Its floor is y 0, somebody sits at z +.43 and looks at -z"""
     W, C = 1.66, K['cheek']; g = K['graphite']
@@ -67,6 +146,7 @@ def desk(m, id, name, clutter=0):
     with m.push((0, .797 + .0825, -.445), ('x', slope)):
         for s in (-1, 1): # a small touch panel and a row of controls on either side
             with m.push((s * .27, .001, 0), UP): m.box(.27, .125, .012, K['bezel'], 'plastic', r=.004, at=(0, 0, .004)); m.screen(f'{id}.touch{0 if s < 0 else 1}', .245, .10, at=(0, 0, .0112))
+            if s > 0 and id in STRIP: continue # this side belongs to the work of the desk
             for k in range(6):
                 with m.push((s * (.45 + (k % 3) * .034), .002, -.03 + (k // 3) * .034)): push(m, lit=[0x59e08a, 0xffb340, 0x7fd8ff, 0x59e08a, 0xff5a45, 0x59e08a][(k + clutter) % 6] if (k * 7 + clutter) % 4 else None)
             for k in range(3):
@@ -76,6 +156,8 @@ def desk(m, id, name, clutter=0):
             for q, t in ((.42, 'LAMPS'), (.6, 'AUDIO')):
                 with m.push((s * (.485 if q < .5 else .625), .0012, .0)): 
                     with m.push((0, 0, 0), UP): m.word(t, .0085, ink=0xc9ced0)
+        if id in STRIP:
+            with m.push((.565, 0, 0)): m.box(.285, .006, .158, 0x3b4144, r=.003, at=(0, .002, 0)); STRIP[id](m)
         for k in range(5):
             with m.push((-.08 + k * .04, .001, 0)): push(m, 0x2c3033, .024, [0x59e08a, None, 0xffb340, None, 0x7fd8ff][k])
     # displays: two beside each other, two above them that lean over
@@ -86,12 +168,14 @@ def desk(m, id, name, clutter=0):
     with m.push((0, 2.0, -.3)): m.box(.26, .085, .12, K['graphite'], r=.01, at=(0, .045, .0)); m.box(.2, .055, .004, K['dark'], 'grille', r=.001, at=(-.0, .045, .062)); m.word(name.upper(), .026, at=(0, -.035, .115), ink=0xd8dcd8) if False else None
     with m.push((0, 1.545, -.118), ('x', .15)): m.box(.42, .032, .006, 0x101214, 'plastic', r=.002); m.word(name.upper(), .02, at=(0, 0, .0036), ink=0xd8dcd8)
     for k in range(7): x = -.6 + k * .2; m.pipe([[x, 1.95, -.52], [x + .02, 2.07, -.6], [x * .9, 2.14, -.75], [x * .9, 2.0, -1.02]], .009 + .004 * (k % 3), [K['cable'], 0x2c3a44, 0x3c3f3f][k % 3], 'rubber', 6, bend=.12)
+    if id in TOP:
+        with m.push((0, .7725, -.155), ('x', np.arctan2(.033, .35))): TOP[id](m)
     # headset on its hook, and what people leave lying about
     with m.push((.80 if clutter % 2 else -.80, 1.50, -.10)): headset(m)
     c = clutter
     if c % 3 == 0: m.merge(_one(mug, [K['white'], 0x2c4a6a, 0x7a2420, 0x2b2d2e][c % 4]), (-.66, .772, -.09), ('y', 1.0 + c))
-    if c % 3 == 1: m.merge(_one(clipboard), (.56, .776, -.2), ('y', -.25), ('x', np.arctan2(.033, .35)))
-    if c % 3 == 2: m.merge(_one(bottle), (.70, .772, -.09)); m.merge(_one(clipboard), (-.55, .776, -.2), ('y', .3), ('x', np.arctan2(.033, .35)))
+    if c % 3 == 1 and id not in TOP: m.merge(_one(clipboard), (.56, .776, -.2), ('y', -.25), ('x', np.arctan2(.033, .35)))
+    if c % 3 == 2: m.merge(_one(bottle), (.76, .772, -.05)); m.merge(_one(clipboard), (-.55, .776, -.2), ('y', .3), ('x', np.arctan2(.033, .35)))
     if c % 4 == 1: # a note stuck to the frame
         with m.push((-.02, 1.0, -.455), ('x', .1)): m.box(.075, .075, .0006, 0xd9c65a, 'plastic', r=0); m.word('CHECK 0400', .010, at=(0, .01, .0006), ink=0x2a2a2a)
 def _one(f, *a, **k): m = Room(); f(m, *a, **k); return m
