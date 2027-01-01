@@ -58,6 +58,21 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 
 ## Measured so far
 
+**2 January 2027, commit `6ae1ede`** (everything joined: flooding, walking crew, deck, cameras). Same computer and setting. Frames a second:
+
+| Scene | Everything on | Without the crew | Without the displays |
+|---|---|---|---|
+| Control room, towards the helm | 360 to 384 | 701 | 562 |
+| Control room, looking aft | 184 to 193 | 493 | 322 |
+| Forward missile room | 442 to 563 | 862 | 774 |
+| Mess | 340 to 384 | 845 | 538 |
+| Engine room | 449 to 541 | 874 | 780 |
+
+- The same matches from outside 487; reactor 589, berths 335, torpedo room 532. Camera pictures 489 with both on, 536 off. Hurt: 341 at the hit, 278 close to the hole, 514 beside the jet, 366 on the flooded deck.
+- The walking crew costs about half in the control room. Cheaper drawing of them is being worked on.
+- Up to five pictures of a run took 17 to 36 ms, each time a room arrived: it went to the card in one piece. Since `afcbd7d` it goes in pieces, and the chart on the table is drawn in strips. To be timed again.
+- The computer changed its session and got a driver at 06:27 Sydney; single freezes of 0.2 to 1.4 s since then are not counted here.
+
 **2 January 2027, commit `108e6d8`** (every room finished, people aboard; before flooding, the walking crew, the deck and the cameras were joined). The same computer, 3440 × 1440, High, nothing else running:
 
 | Scene | New submarine | Today's submarine |

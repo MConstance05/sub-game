@@ -205,7 +205,7 @@ def bunks(m, w=2.0, l=.75, h=1.95, head=1, state=None, names=True, things=True, 
             with m.push((-head * (w / 2 - .30), up - .078, f - .040)):
                 if st != 'shut': m.box(.44, .135, .05, CREAM, r=.008, at=(0, 0, 0)); m.box(.38, .09, .006, 0xc2b899, r=.004, at=(0, 0, .026)); latch(m, -.05, 0, .028); knobround(m, .05, .0, .028, .009)
         if things and r.random() < .30: # a towel or a shirt over the rail, drying
-            with m.part('curtain.hung'), m.push((r.uniform(-.6, .6) * w / 2, up - .022, f + .018)): towel(m, 0, 0, 0, r.uniform(.24, .36), r.uniform(.28, .48), int(r.choice([0xb8b4a4, 0x8fa0a8, 0x5a2a2c, 0x3a4a5e, 0x6a7a66, 0x4a4d50])), over=.04)
+            with m.part('curtain.hung'), m.push((r.uniform(-.6, .6) * w / 2, up - .022, f + .072)): towel(m, 0, 0, 0, r.uniform(.24, .36), r.uniform(.28, .48), int(r.choice([0xb8b4a4, 0x8fa0a8, 0x5a2a2c, 0x3a4a5e, 0x6a7a66, 0x4a4d50])), over=.096)
     if things: # on the post at the foot of the berths: what its owners wear next, and the bag for the laundry
         x = -head * (w / 2 - .07)
         for y, q in ((h - .10, .5), (1.13, .28)):

@@ -69,7 +69,7 @@ Devices: torpedoes, cruise missiles, hypersonics, SLBMs, defensive missiles, min
 
 | | Requirement | State |
 | --- | --- | --- |
-| 4.1 | Another pass over every compartment, from references and at a player's eye | ● every compartment gone over and built again in its final light; the second look at all of them together by an independent reviewer is still to come |
+| 4.1 | Another pass over every compartment, from references and at a player's eye | ● every compartment gone over and built again in its final light; an independent reviewer looked at all of them together: 4 blocking faults (a sleeper's hands through the blanket, a torn towel, signs in mid-air, foot lamps on loose things) and the worthwhile ones but three are corrected. Left: moustaches close by, the torpedoes' paint, a richer diesel |
 | 4.2 | The hatch in the missile room that leads into black: a real place behind it, or plainly an equipment hatch | ✓ it is the ladder opening to the deck below, black while that room was still being fetched; now veiled in the light of the room, and the rooms ahead are fetched earlier |
 | 4.3 | E does what is looked at; clear prompts with several things near | ✓ `targets.js`: name, ring, and "or look at …" for what stands beside it; played in the browser |
 | 4.4 | Every hatch and ladder: real destination, safe on and off | ✓ all 7 ladders looked at from above and below; rooms still being fetched are veiled, which was the black hole |
@@ -95,8 +95,8 @@ Devices: torpedoes, cruise missiles, hypersonics, SLBMs, defensive missiles, min
 
 | | Requirement | State |
 | --- | --- | --- |
-| 6.1 | Screens with live pictures from cameras on the boat (bow, stern, sail, others), real light, weather, water, damage; nothing seen through terrain | ◐ built and seen in pictures, not timed on the PC |
-| 6.2 | Choice of camera; cost held down when far, hidden or unused | ◐ built, not timed on the PC |
+| 6.1 | Screens with live pictures from cameras on the boat (bow, stern, sail, others), real light, weather, water, damage; nothing seen through terrain | ● built, seen in pictures and in the played page, timed: 489 frames a second with two pictures live. Seen under water; damage and weather in the pictures not looked at by themselves |
+| 6.2 | Choice of camera; cost held down when far, hidden or unused | ● built: E changes the camera; nothing is drawn when nobody looks; timed |
 | 6.3 | Two-key launch of nuclear missiles, invented: real keys, movement, lamps, cancelling, sound, joined with the strike map | ◐ built; the officer's walk to the key comes from the crew work |
 | 6.4 | Two people in a crew; alone an officer of the crew helps. Nothing that can be done today is lost, no tedious repeats | ◐ built; a whole launch tried alone with an officer and by two people in two windows; not yet tried by the owner or between two homes |
 
@@ -106,15 +106,15 @@ At 3440 x 1440, High, on the owner's PC: average, slowest 1% and 0.1%, worst fra
 
 | Scene | State |
 | --- | --- |
-| Walking inside, all three lights, about 80 crew | ◐ |
-| Crew moving, emergency | – |
-| Camera screens | – |
-| Flooding and repair; several breaches | – |
+| Walking inside, about 80 crew | ✓ 184 (control room looking aft) to 605 frames a second; not timed separately in night and emergency light |
+| Crew moving, emergency | ◐ with the repair teams at work 278 beside the hole; the whole crew running to their places not timed by itself |
+| Camera screens | ✓ 536 off, 489 with both on, no slow single picture |
+| Flooding and repair; several breaches | ◐ one breach: 341 at the hit, 278 beside the hole, 514 beside the jet, 366 on the flooded deck; one freeze of 1.4 s on a disturbed computer, to be timed again. Several breaches not timed |
 | Battle and weapon launches | ◐ |
 | Walking outside | – |
 | Destruction, implosion | – |
 | Several boats in a multiplayer battle | – |
-| Going in and out, changing stations | ◐ |
+| Going in and out, changing stations | ✓ the first time inside costs one picture of 32 to 78 ms; rooms arriving cost up to 36 ms, handed over in pieces since `afcbd7d` |
 | Crews of the public game: 1,639 MB of graphics memory, goal 1,600, without loss of looks | – |
 
 No detailed insides of distant boats.
