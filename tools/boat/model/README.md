@@ -35,7 +35,7 @@ Traps met so far: `turned` wants its profile from below to above, or the part is
 
 ## The after end
 
-`aft.py` holds the rooms `reactor`, `auxiliary.1` to `.3` and `engine`; `machinery.py` the shapes they share.
+`aft.py` holds the rooms `reactor`, `auxiliary.1` to `.3` and `engine`; `machinery.py` the shapes they share. Each room runs through `finished`: `run_on` carries short pipe ends on to the next surface and prints the ends that lead nowhere (bag handles and pieces nobody can see may stay), `tone` takes the evenness out of the paint and wears the floor along `WAYS`.
 
 - **Hull grows thinner** aft of frame 31: start with `Hull(boat, deck, z0, z1)` instead of `Deck`. `y=` gives a room that is open over several decks its own floor.
 - **`Works` instead of `Room`**: thin pipes get fewer sides, small blocks no rounded edges. A third fewer triangles, nothing to be seen of it.

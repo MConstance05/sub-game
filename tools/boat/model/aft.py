@@ -133,7 +133,7 @@ def shafting(m, d):
     """The shaft with its couplings, the thrust bearing, the emergency motor round it, and the gland where it leaves the boat. What turns is one moving piece"""
     with m.part('shaft'), m.mover('shaft', (0, 0, 52), (0, 0, 1)):
         with lie(m, (0, 0, 0)):
-            m.turned([[0, 49.5], [.20, 49.5], [.20, 50.15], [.22, 50.2], [.40, 50.21], [.41, 50.23], [.41, 50.30], [.41, 50.38], [.40, 50.40], [.22, 50.41], [.20, 50.46], [.20, 53.9]], BARE, 'polished', 40); bolts(m, .32, 12, 50.40, .026, .04, IRON); bolts(m, .32, 12, 50.21, .026, -.04, IRON)
+            m.turned([[0, 49.5], [.20, 49.5], [.20, 50.15], [.22, 50.2], [.28, 50.21], [.288, 50.23], [.288, 50.30], [.288, 50.38], [.28, 50.40], [.22, 50.41], [.20, 50.46], [.20, 53.9]], BARE, 'polished', 40); bolts(m, .25, 12, 50.40, .018, .03, IRON); bolts(m, .25, 12, 50.21, .018, -.03, IRON)
         for a in range(2): # two stripes of paint let one see that it turns
             with m.push((0, 0, 52.35), ('z', a * np.pi)): m.box(.07, .003, .5, K['yellow'] if a else 0xd8d8d0, 'plastic', r=.001, at=(0, .2005, 0))
         with lie(m, (0, 0, 0)): bolts(m, .215, 8, 52.05, .012, .05, K['brass'])

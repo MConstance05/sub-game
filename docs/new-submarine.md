@@ -123,6 +123,7 @@ Photographs of the US Navy on dvidshub.net, by number. They are not kept here. E
 - A person who goes silent for 3 seconds leaves their station to the crew; keys they held are let go.
 - After end: a walkway leads outside both turbines and round behind the gearbox, so the engine room has two ways. The switchboard of the engine control became smaller for it, and the engine post moved a quarter of a metre.
 - After end, added: pressurizer and coolant pumps, fresh water plant, chilled water plants, air flasks and compressors, feed pumps, lubricating oil, exhaust of the diesel, damage control and escape lockers, spare parts. Each is a piece of its own for the damage model.
+- After end, quality pass (2027-01-01): every pipe, cable and rod leads to something, which the build checks (`run_on` in `machinery.py` prints ends that lead nowhere); wall frames where pipes go through, cable bundles along the hull, floor panels, notices, a few tools, chipped paint only where boots and tools reach. Closed backs, no surfaces in one plane, nothing loose. Nine people with their work: `src/dev/aboard/life-aft.js`.
 - Contacts known only by bearing show no range on the screens.
 
 ## Open, for the owner
