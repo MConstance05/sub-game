@@ -36,7 +36,7 @@ export default {
     { id: 'chillers', name: 'Cooling for the electronics', kind: 'machine', box: box(0.3, 3.2, -4.2, -2.75, -31, -27) },
     ...AFT,
     ...both((s) => ({ id: `uav.${side(s)}`, name: 'Kept free: canister for a small flying drone', kind: 'free', tube: [[s * 0.32, 10.2, -20.7], [s * 0.32, 13.2, -20.7], 0.22] })),
-  ],
+  ].map((p) => (p.id === 'seascan' ? { ...p, tube: [p.tube[0], [2.9, -1.4, -26.5], p.tube[2]] } : p)), // the door of the drone's tube keeps clear of the last cruise missile tube, so that there is a way past it
   masts: [{ id: 'scope.0', name: 'Attack periscope mast (camera)', at: [0, -17], r: 0.16 }, { id: 'scope.1', name: 'Search periscope mast (camera, satellite)', at: [0, -15.9], r: 0.2 }, { id: 'radar', name: 'Radar and warning receiver mast', at: [0, -14.75], r: 0.17 }, { id: 'radio', name: 'Radio mast', at: [0, -13.7], r: 0.15 }, { id: 'snorkel', name: 'Air mast', at: [0, -12.55], r: 0.3 }],
   posts: [...closer.posts.map((p) => { const d = p.at[0] && !/helm|depth|radio/.test(p.id); return { ...p, at: p.id === 'table' ? [0, D1, -15.45] : /helm|depth/.test(p.id) ? toHelm(p.at) : d ? [p.at[0] + Math.sign(p.at[0]) * SHIFT, ...p.at.slice(1)] : p.at }; }),
     { id: 'engine', name: 'Engine control, with the second helm', at: [1.1, D2, 39.75], facing: Math.PI / 2, orders: ['steer', 'depth', 'engine'], pose: 'stand', use: 'switches' }],

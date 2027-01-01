@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { shared } from '../../view/water.js';
 import next from '../boats/next.js';
 import { createMover } from '../walk/mover.js';
+import solids from './solids.json';
 import { createDoor } from './door.js'; import { createInside } from '../walk/inside.js';
 import { createMoves } from './moves.js';
 import { createRooms, isFinished, loadZone } from './rooms.js'; import { ZONES, zoneAt } from './zones.js';
@@ -22,7 +23,7 @@ export const loadAboard = async () => { const [{ data, words }, surfaces] = awai
 export function createAboard(kit, { terrain, order = () => {}, height = 1.79 } = {}) {
   const hatches = next.doors.filter((d) => d.kind === 'hatch'), doors = hatches.map(createDoor), finished = ZONES.filter((z) => z.id !== 'control' && isFinished(z.id)), ready = (p) => { const [x, y, z] = p.box ?? p.ball?.[0] ?? p.tube[0].map((v, i) => (v + p.tube[1][i]) / 2), q = zoneAt(x, y, z); return !!q && isFinished(q.id); };
   const boat = { ...next, parts: next.parts.filter((p) => !ready(p)), crew: [] }, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(68, 1, 0.035, 120), room = createRoom(kit.data, kit.surfaces, kit.words), lamps = lampsFor(scene), displays = createDisplays({ boat: next }), state = displays.state;
-  state.terrain = terrain; state.relief = reliefOf(terrain); state.me = null; const map = createTacmap(state, { name: displays.name, order }), who = createMover({ ...next }, { height, at: [0.95, 2.9, -13.6] }), watch = createWatch({ posts: next.posts }), rest = createInside(boat, null, { without: finished.map((z) => z.box) }), plain = rest.scene.children.filter((o) => doors.some((d) => o.position.distanceTo(d.group.position) < 1e-3)), rooms = createRooms(next, kit.surfaces, state, { first: { control: room } }), moves = createMoves(rooms, state); who.yaw = -0.12; who.pitch = -0.05;
+  state.terrain = terrain; state.relief = reliefOf(terrain); state.me = null; const map = createTacmap(state, { name: displays.name, order }), who = createMover({ ...next, parts: [...next.parts, ...Object.values(solids).flat().map((box, i) => ({ id: `solid.${i}`, box }))] }, { height, at: [0.95, 2.9, -13.6] }), watch = createWatch({ posts: next.posts }), rest = createInside(boat, null, { without: finished.map((z) => z.box) }), plain = rest.scene.children.filter((o) => doors.some((d) => o.position.distanceTo(d.group.position) < 1e-3)), rooms = createRooms(next, kit.surfaces, state, { first: { control: room } }), moves = createMoves(rooms, state); who.yaw = -0.12; who.pitch = -0.05;
   room.show(displays.where, displays.texture).show((id) => (id === 'table' ? [0, 0, 1, 1] : null), map.texture); scene.add(rooms.group, watch.group, ...doors.map((d) => d.group));
   // The grey rooms leave out the box where the finished one stands: a point is dropped only where all four planes drop it
   const planes = [[0, 0, -1, BOX[4]], [0, 0, 1, -BOX[5]], [0, -1, 0, BOX[2]], [0, 1, 0, -BOX[3]]].map(([x, y, z, d]) => new THREE.Plane(new THREE.Vector3(x, y, z), d)), holes = new WeakSet(), hollow = () => rest.scene.traverse((o) => { if (o.isMesh && !holes.has(o.material)) { holes.add(o.material); o.material.clippingPlanes = planes; o.material.clipIntersection = true; o.material.needsUpdate = true; } });

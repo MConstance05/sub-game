@@ -221,7 +221,7 @@ def silos(no):
         if no > 1: hull_boxes(m, d, [z + .75 for z in d.frames[::3]], -1, 1.95 if no == 2 else 2.0, 3, skip=(0,)); 
         z, g = d.z0, 1
         with on(m, z, g, .78, 1.42, y): phone(m)
-        with on(m, z, g, -1.45, 1.3, y, .11): reel(m)
+        with on(m, z, g, -1.1, 1.3, y, .11): reel(m)
         if no < 3:
             with on(m, z, g, 1.5, 1.45, y, .17): monitor(m, f'silos.{no}', .8, .5, .05, handles=False)
         with on(m, z, g, 2.5, 1.35, y, .112): notes(m, 2, no)

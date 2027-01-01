@@ -80,9 +80,9 @@ Every deck of a compartment is a zone with a model of its own (`src/assets/aboar
 
 ## Known faults, left on purpose
 
-- The bow wave is the game's own and looks like a smooth hump close by. It belongs to the sea, not to this boat.
+- The water round the stern and the rudder is still the game's own, laid out for today's boat. While the deck is just under, the white bands beside the hull stay very straight. At the game's periscope depth of 20 m the raised masts end about 2 m under the surface, as on today's boat.
 - Rolled sleeves: skin shows through the cloth of the upper arm in some postures (with the crew models).
-- Cloth and skin look smoother than in photographs. The side light is a flat dot.
+- Cloth and skin look smoother than in photographs.
 - Sitting at the helm, the player sees no hands of their own.
 
 ## References
