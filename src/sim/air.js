@@ -4,7 +4,7 @@
 import { WINGCRAFT, BUOY, AWACS, HELI, JET, SAM, WARSHIP, WORLD, ICBM, PRACTICE, SUB, ANTI, QUIET, clamp, wrapAngle, bearingTo } from './constants.js';
 import { factsOf, noBuoy, noSam } from './orders.js';
 import { inTurn, room } from './losses.js';
-import { outAt, HOLD, openPort, waits, rises, AIRDEFENCE, LEAN, BUOYHATCH } from './ports.js';
+import { outAt, HOLD, openPort, waits, rises, AIRDEFENCE, LEAN, LIES, BUOYHATCH } from './ports.js';
 import { identify } from './traffic.js';
 import { drop, padOf, padHit } from './warship.js';
 import { hitShip } from './shipwreck.js';
@@ -33,7 +33,7 @@ export function dropBuoy(g, s) {
   if (noBuoy(factsOf(g, s))) return false;
   if (g.buoys.some((b) => b.owner === s.id && !b.dead)) return false; // one at a time
   s.buoys--; s.buoyCd = BUOY.cooldown;
-  const at = [0, BUOYHATCH[1] - 1.6, BUOYHATCH[2]], { x, y, z } = outAt(s, at); openPort(s, 'b0', HOLD.buoy);
+  const at = [0, BUOYHATCH[1] - LIES.buoy, BUOYHATCH[2]], { x, y, z } = outAt(s, at); openPort(s, 'b0', HOLD.buoy);
   g.buoys.push({ id: g.nextId++, owner: s.id, at, hold: HOLD.buoy, x, y, z, up: 0, strain: 0, left: BUOY.life, known: new Set(), dead: false });
   g.emit({ e: 'buoy' }, [s.id]);
   return true;
@@ -290,7 +290,7 @@ export function fireSam(g, s, m = {}, auto = false) {
   const list = g.aircraft.filter((q) => q.state !== 'fall' && !g.sameSide(q.owner, s.id) && seesAir(g, s, q) && Math.hypot(q.x - s.x, q.y - s.y, q.z - s.z) < M.range && !(auto && g.sams.some((o) => o.owner === s.id && !o.dead && o.target === q)));
   const q = list.find((o) => `a${o.id}` === m.lock) ?? list.sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0];
   if (!q) { if (!auto) g.emit({ e: 'samNo' }, [s.id]); return false; }
-  const port = inTurn(s, 's', 'sam'), at = AIRDEFENCE[port].map((v, i) => v - [Math.sign(v) * Math.sin(LEAN), Math.cos(LEAN), 0][i] * 2.15), { x, y, z } = outAt(s, at), turned = (port % 2 ? 1 : -1) * Math.PI / 2, hdg = s.hdg + turned; // it leans out over the side as it leaves
+  const port = inTurn(s, 's', 'sam'), at = AIRDEFENCE[port].map((v, i) => v - [Math.sign(v) * Math.sin(LEAN), Math.cos(LEAN), 0][i] * LIES.sam), { x, y, z } = outAt(s, at), turned = (port % 2 ? 1 : -1) * Math.PI / 2, hdg = s.hdg + turned; // it leans out over the side as it leaves
   openPort(s, 's' + port, HOLD.sam); s.sams--; s.used.sam++; s.samCd = M.cooldown; s.transient = Math.max(s.transient, 0.4); s.flare = Math.max(s.flare, ANTI.exposed);
   if (g.practice && s.sams === 0) s.samRestock = M.restock;
   g.sams.push({ id: g.nextId++, owner: s.id, target: q, at, hold: HOLD.sam, turned, x, y, z, hdg, pitch: Math.PI / 2 - LEAN, v: M.rise, t: 0, air: false });

@@ -8,8 +8,8 @@ import { floorOf, levelOf, roomOfZone, upOf, vessel } from './rooms.js';
 
 export { floorOf, levelOf, upOf } from './rooms.js';
 // Numbers of the message, in words. mending: a team is at it and it does not work yet; tended: a team is at it and it goes on working meanwhile
-export const PART = ['whole', 'damaged', 'disabled', 'destroyed', 'mending', 'tended'], DOOR = ['shut', 'open', 'jammed open', 'jammed shut', 'torn', 'moving'], RESERVE = ['ready', 'starting', 'running', 'used up'];
-export const STATE = ['sailing', 'command room being lost', 'lost', 'broken up', 'imploded', 'at rest'], JOBS = ['plug', 'shore', 'mend', 'free', 'pump', 'carry'];
+export const PART = ['whole', 'damaged', 'disabled', 'destroyed', 'mending', 'tended'], DOOR = ['shut', 'open', 'jammed open', 'jammed shut', 'torn', 'moving', 'shutting'], RESERVE = ['ready', 'starting', 'running', 'used up'];
+export const STATE = ['sailing', 'command room being lost', 'lost', 'broken up', 'imploded', 'at rest'], STAGE = ['ready', 'fetching', 'on the way', 'at work', 'going back'], JOBS = ['plug', 'shore', 'mend', 'free', 'pump', 'carry'];
 const BAD = new Set(['disabled', 'destroyed', 'mending']), none = Object.freeze([]), list = register(next), rows = new Map(list.map((r) => [r.id, r]));
 export const partOf = (id) => rows.get(id) ?? null;
 
@@ -38,7 +38,7 @@ export const openState = (me, id) => { const n = me?.dm?.d?.[id]; return n === u
 export const isOpen = (me, id) => { const k = opening(next, id)?.kind; return k === 'deck' || k === 'way' || ['open', 'jammed open', 'torn'].includes(openState(me, id)); };
 // Holes: { n, room, z, a, area, left, kind: 's' seep, 'l' leak, 'b' breach, wall, at: the place on the hull in the boat's metres }
 export const holesOf = (me) => (me?.dm?.h ?? none).map(([n, room, z, a, area, left, kind, wall]) => { const v = vessel(room), R = v ? v.high : 5.9; return { n, room, z, a, area, left, kind, wall: wall ?? null, at: [Math.sin(a) * R, Math.cos(a) * R, z] }; });
-export const teamsOf = (me) => (me?.dm?.t ?? none).map(([n, x, y, z, job, todo]) => ({ n, at: [x, y, z], job: job || null, todo }));
+export const teamsOf = (me) => (me?.dm?.t ?? none).map(([n, x, y, z, job, todo, stage, locker]) => ({ n, at: [x, y, z], job: job || null, todo, stage: STAGE[stage ?? 0], locker: locker || null }));
 export const jobsOf = (me) => (me?.dm?.j ?? none).map(([n, kind, target, x, y, z]) => ({ n, kind, target, at: [x, y, z] }));
 // The boat as a whole: { trim, list (radians, by water alone), heavy (tonnes), battery, power (0 to 1), state }
 export const boatState = (me) => { const d = me?.dm ?? {}; return { trim: d.tr ?? 0, list: d.li ?? 0, heavy: d.wt ?? 0, battery: d.bt ?? 1, power: d.pw ?? 1, state: STATE[d.st ?? 0] }; };
