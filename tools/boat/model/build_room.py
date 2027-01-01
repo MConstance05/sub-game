@@ -4,7 +4,7 @@ import sys, json, struct, time, os, importlib, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import light, lowlamps, pack, words
 from kit import unit
-FILES = ['control', 'torpedo', 'missiles', 'living', 'aft']
+FILES = ['control', 'torpedo', 'missiles', 'living', 'aft', 'trunks']
 def find(name):
     for f in FILES:
         if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), f + '.py')):
