@@ -240,7 +240,7 @@ if GROUP == 'work':
             e = q & (m[:, 1] - c_[1] < .040) & (m[:, 1] - c_[1] > .006); col[e] = L(.018, .018, .018); words((c_[0], c_[1] + .042), ['ORD'], tone, q, H=.073, most=.052)
         else: words(c_, t.split('/'), tone, q, most=.088 if len(t) < 3 else .062)
     k = is_('tapes'); fr = p[:, 1] < 0; put_(k, (.44, .44, .44), .84, 1, 'twill', var)
-    for q, t, tone, dyed_ in ((k & of('names') & (p[:, 0] > 0), 'U.S. NAVY', (.55, .40, .10), 1), (k & of('names') & (p[:, 0] < 0), 'MILLER', (.55, .40, .10), 1), (k & of('armour') & fr, 'US NAVY', PALE, 0), (k & of('armour') & ~fr, 'US NAVY', PALE, 0), (k & of('cap'), 'NAVY', (.58, .42, .10), 1), (k & of('tape'), 'TERN LINE', (.62, .62, .60), 1)):
+    for q, t, tone, dyed_ in ((k & of('armour') & fr, 'US NAVY', PALE, 0), (k & of('armour') & ~fr, 'US NAVY', PALE, 0), (k & of('cap'), 'NAVY', (.58, .42, .10), 1), (k & of('tape'), 'TERN LINE', (.62, .62, .60), 1)):
         if not q.any(): print('no field for', t); continue
         if not dyed_: col[q] = L(.024, .026, .030) * var[q][:, None]; tint[q] = 0
         elif t in ('NAVY', 'TERN LINE'): col[q] = L(.5, .5, .5) * var[q][:, None]
@@ -261,6 +261,10 @@ if GROUP == 'work':
     for q_, w_ in (('collar', is_('overall') & (p[:, 2] > 1.462)), ('chest', is_('overall') & (np.abs(p[:, 2] - 1.35) < .03))): print('look', q_, w_.sum(), 'colour', col[w_].mean(0).round(3), 'tint', tint[w_].mean().round(2), 'ao', ao[w_].mean().round(2), 'curve', cv[w_].mean().round(2), 'objects', np.unique(ob[w_]), 'normal', n[w_].mean(0).round(2))
 f.write(f'{TEX}/{GROUP}-color.png', f.spread(srgb(pic(col)), M, 10)); f.write(f'{TEX}/{GROUP}-normal.png', f.spread(nm, M, 10)); f.write(f'{TEX}/{GROUP}-arm.png', f.spread(np.dstack([AO, pic(rough), pic(tint)]), M, 10))
 if GROUP == 'work':  # breast and back show the first text of the sheet; the others lie beside it
+    # where the name and U.S. NAVY go, which the game sets itself (names.py), on the right breast and on the left: x and y along the tape, each 0 to 1, from a place in this picture
+    o = W_['names']; a, w = uvs(o, 'A'), uvs(o, 'UVMap'); v_ = np.empty(len(o.data.loops), int); o.data.loops.foreach_get('vertex_index', v_); tapes = []
+    for right in (1, 0): e = (verts(o)[v_, 0] < 0) == bool(right); c, w_ = a[e], w[e]; w_ = (w_ - w_.min(0)) / (w_.max(0) - w_.min(0)); X, off = np.linalg.lstsq(np.c_[c, np.ones(len(c))], w_, rcond=None)[:2]; print('name tape', off); tapes.append(dict(at=np.linalg.solve(X[:2].T, -X[2]).tolist(), x=X[:2, 0].tolist(), y=X[:2, 1].tolist()))
+    json.dump(tapes, open(WORK + '/tape.json', 'w'))
     o = W_['letters']; a, m_ = uvs(o, 'A'), uvs(o, 'UVMap'); O_ = a[np.argmin(np.abs(m_).sum(1))]; du, dv = a[np.argmin(np.abs(m_ - (.92, 0)).sum(1))] - O_, a[np.argmin(np.abs(m_ - (0, .46)).sum(1))] - O_; o = W_['marks']; w = uvs(o, 'UVMap'); w = np.clip(w, (.0012, .0012), (.2288, .1138)); o.data.uv_layers.new(name='A'); o.data.uv_layers['A'].data.foreach_set('uv', (O_ + w[:, :1] / .92 * du + w[:, 1:] / .46 * dv).ravel()); los = [q for q in los if q is not W_['letters']] + [o]; json.dump(dict(names=[t.replace('/', ' ') for t, _ in LET], across=(du / 4).tolist(), up=(dv / 4).tolist()), open(WORK + '/letters.json', 'w'))
 if GROUP == 'gear':  # the lowered goggles are the same piece in another place
     gd.data.uv_layers.new(name='A'); gd.data.uv_layers['A'].data.foreach_set('uv', uvs(gu, 'A').ravel()); los.append(gd)
