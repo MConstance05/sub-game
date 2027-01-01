@@ -601,7 +601,7 @@ const IGNORED = {
 };
 const bearingText = (e) => { const me = interp.latest?.me; return me ? String(Math.round((bearingTo(me.x, me.z, e.x, e.z) * 180) / Math.PI + 360) % 360).padStart(3, '0') : ''; };
 const NAMES = { engine: 'engine', sonar: 'sonar', tubes: 'torpedo tubes', rudder: 'steering' };
-const CAUSES = { torpedo: 'a torpedo', missile: 'a missile', icbm: 'an SLBM', deep: 'a deep SLBM', nuketorp: 'a nuclear torpedo', hellfire: 'a Hellfire missile', rocket: 'an explosive canister', podgun: 'a close-in gun', gun: 'a naval gun', tide: 'a tidal wave', shock: 'the shockwave of a nuclear blast', orbital: 'the orbital ship', mine: 'a mine', jetmissile: 'an anti-ship missile', bomb: 'a bomb', sdb: 'a small bomb', cannon: 'a jet\'s gun', doorgun: 'a helicopter\'s door gun', jetnuke: 'a nuclear bomb', flooding: 'flooding', collision: 'a collision', grounding: 'running aground', 'crush depth': 'diving too deep', abandoned: 'leaving the match' };
+const CAUSES = { 'command room': 'the flooding of the command room', torpedo: 'a torpedo', missile: 'a missile', icbm: 'an SLBM', deep: 'a deep SLBM', nuketorp: 'a nuclear torpedo', hellfire: 'a Hellfire missile', rocket: 'an explosive canister', podgun: 'a close-in gun', gun: 'a naval gun', tide: 'a tidal wave', shock: 'the shockwave of a nuclear blast', orbital: 'the orbital ship', mine: 'a mine', jetmissile: 'an anti-ship missile', bomb: 'a bomb', sdb: 'a small bomb', cannon: 'a jet\'s gun', doorgun: 'a helicopter\'s door gun', jetnuke: 'a nuclear bomb', flooding: 'flooding', collision: 'a collision', grounding: 'running aground', 'crush depth': 'diving too deep', abandoned: 'leaving the match' };
 // White all over for a moment. With several blasts at once a weaker flash never cuts a stronger one short
 let dazzled = null;
 function dazzle(k) {
@@ -805,6 +805,7 @@ function happen(e) {
     case 'fooled': hud.note('Decoy worked', 'ribbons', 4000, 'good'); sound.good(); break;
     case 'repaired': hud.note('Repairs complete', 'ribbons', 3500, 'good'); sound.repaired(); break;
     case 'lost': hud.note(`Destroyed for the rest of the round<small>${lostNames(e.p)}</small>`, 'ribbons', 7000, 'bad'); break;
+    case 'refused': hud.note(`Not possible: ${e.why}`, 'ribbons', 4000, 'warn'); break;
     case 'bump': stage.shake = 0.9; sound.crunch(Math.min(1, 0.3 + e.d / 25)); sound.creak(0.3, 0.9); hud.note(`Hull struck: ${Math.round(e.d)}% damage`, 'ribbons', 4000, 'bad'); break;
     case 'hit':
       if (e.to === meId) {

@@ -157,7 +157,7 @@ export const bendAt = (z, z0, amount) => -amount * (Math.sqrt((z - z0) ** 2 + 9)
 // `coat`: another pattern than PAINT, with what it adds on top (coat.js of the new boat, for the next submarine)
 export function hullMaterial(options, share, parts = false, coat = null) {
   const mat = throughWater(new THREE.MeshStandardMaterial({ ...options, side: THREE.DoubleSide }));
-  const u = share ?? { uScars: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uDents: { value: Array.from({ length: MAX_DENTS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uDeep: { value: new Array(MAX_DENTS).fill(0) }, uDented: { value: 0 }, uCrush: { value: 0 }, uBurn: { value: 0 }, uCut: { value: new THREE.Vector2(...WHOLE) }, uBend: { value: new THREE.Vector2() }, uHull: { value: new THREE.Matrix4() }, uSail: { value: 0 }, ...wetUniforms() };
+  const u = share ?? { uScars: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uDents: { value: Array.from({ length: MAX_DENTS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uDeep: { value: new Array(MAX_DENTS).fill(0) }, uDented: { value: 0 }, uCrush: { value: 0 }, uBurn: { value: 0 }, uCut: { value: new THREE.Vector2(...WHOLE) }, uBend: { value: new THREE.Vector2() }, uHull: { value: new THREE.Matrix4() }, uSail: { value: 0 }, uOpen: { value: 0 }, ...wetUniforms() };
   mat.defines.OWN_LIGHT = parts === 'inside' ? '0.55' : '0.3';
   if (parts === 'inside') mat.defines.INSIDE = 1;
   const old = parts === 'inside' || parts === 'loose', skin = !old, water = mat.onBeforeCompile;
@@ -195,7 +195,7 @@ export function hullMaterial(options, share, parts = false, coat = null) {
     } else s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '')
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(vPaint.x / 255.0 + (grain - 0.5) * 0.16 + scorch * 0.3 + lip${coat ? '' : ' * uUnder'}, 0.05, 1.0); roughnessFactor = mix(roughnessFactor, 0.17 + 0.18 * wetGrain, damp * 0.88); roughnessFactor = mix(roughnessFactor, 0.5, film * (1.0 - rill)); roughnessFactor = mix(roughnessFactor, 0.10, rill * 0.8);`).replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPaint.y / 255.0 * (1.0 - scorch) * (1.0 - film);');
     if (!old) s.fragmentShader = s.fragmentShader.replace('void main() {', SKY.replace('uGlow, uHalo, uSunAt, uMoonAt', 'uHalo, uMoonAt') + '\nvoid main() {').replace('if (uUnder < 0.5 && vSeaPos.y < 0.0)', (coat?.sheen ?? '') + sailed(LAPPED) + '\nif (uUnder < 0.5 && vSeaPos.y < 0.0)');
-    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (uUnder > 0.5) reflectedLight.indirectDiffuse *= 1.0 + 0.45 * uLight * uLight; // near the surface light comes from all sides').replace('#include <common>', `#include <common>\nuniform float uLight; varying vec3 vPushed;\n${COMMON}\nuniform sampler2D uNoise; uniform vec3 uSun; uniform float uTime, uSail;\n${old ? '' : `\n#define TILED ${tiled}\n` + (coat?.paint ?? PAINT) + WET_GLSL + LAP_GLSL + TRICKLES + 'float lapOn = 0.0, lapHigh = 9.0, lapMark = 0.0; vec2 lapStir = vec2(0.0);'}\n float inside = 0.0, torn = 0.0, scorch = 0.0, scraped = 0.0, dentOn = 0.0; vec2 dentSlope = vec2(0.0);`)
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (uUnder > 0.5) reflectedLight.indirectDiffuse *= 1.0 + 0.45 * uLight * uLight; // near the surface light comes from all sides').replace('#include <common>', `#include <common>\nuniform float uLight; varying vec3 vPushed;\n${COMMON}\nuniform sampler2D uNoise; uniform vec3 uSun; uniform float uTime, uSail, uOpen;\n${old ? '' : `\n#define TILED ${tiled}\n` + (coat?.paint ?? PAINT) + WET_GLSL + LAP_GLSL + TRICKLES + 'float lapOn = 0.0, lapHigh = 9.0, lapMark = 0.0; vec2 lapStir = vec2(0.0);'}\n float inside = 0.0, torn = 0.0, scorch = 0.0, scraped = 0.0, dentOn = 0.0; vec2 dentSlope = vec2(0.0);`)
       .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
         ${old ? '' : `${SAIL}\n        diffuseColor.rgb *= vColor.rgb; float grain = paintHull(diffuseColor.rgb, vHull, floor(vPaint.z + 0.5));`}
         pushed = vPushed; float damp = 0.0, film = 0.0, rill = 0.0, wetGrain = 0.5;${old ? '' : ' seaTop = uSeaAt;' + sailed(WETTED) + (coat?.wash ?? '')}
@@ -223,6 +223,7 @@ export function hullMaterial(options, share, parts = false, coat = null) {
         #endif
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.006, 0.0055, 0.005), scorch * (0.72 + 0.28 * rough));
         diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(0.115, 0.113, 0.108), scraped), vec3(0.06, 0.058, 0.054) * (0.35 + 1.1 * lumps(vHull * 9.0)), torn * 0.8);
+        if (uOpen > 0.5 && !gl_FrontFacing) discard; // whoever sets it draws the real room behind
         if (!gl_FrontFacing && ${parts ? 'false' : 'true'}) { // looking in through a hole: frames, stringers and whatever is burning
           inside = 1.0;
           float frame = smoothstep(0.80, 0.88, abs(sin(vHull.z * 1.9))), beam = smoothstep(0.90, 0.96, abs(sin(atan(vHull.x, vHull.y) * 8.0)));

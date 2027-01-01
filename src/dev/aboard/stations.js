@@ -38,7 +38,7 @@ export const WALKING = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'Arro
 // What a message to the match asks for (Game.action), so that the last gate is the same for keys, clicks on the chart, the strike plan and whatever fires by itself
 const ACTS = {
   torpedo: 'torpedo', load: 'load', guide: 'guide', missile: 'missile', hyper: 'hyper', icbm: 'icbm', plan: 'icbm', rockets: 'pod', hatch: 'hatch', anti: 'anti', decoy: 'decoy', mine: 'mine', sam: 'sam',
-  ping: 'ping', array: 'array', scan: 'scan', scanGo: 'scan', lure: 'scan', buoy: 'buoy', quiet: 'quiet', blow: 'ballast', plunge: 'ballast',
+  ping: 'ping', array: 'array', scan: 'scan', scanGo: 'scan', lure: 'scan', buoy: 'buoy', quiet: 'quiet', blow: 'ballast', plunge: 'ballast', dc: 'ballast', /* repairs */
 };
 export const orderOfAct = (a) => ACTS[a] ?? (/^(awacs|heli|fly|jet)/.test(a ?? '') ? 'air' : null);
 

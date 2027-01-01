@@ -38,11 +38,12 @@ export const WORLD = {
   layerDepth: 130, // the thermal layer weakens sonar across it
 };
 
+const LOWER = (USUAL.floats ?? 2.4) - 2.4; // how much lower than the first submarine this one floats: whatever counts as being at the surface lies that much deeper
 export const SUB = {
   halfLength: USUAL.hull.half, // of the usual boat. For one that is there, ask boatOf(s).hull
   radius: USUAL.hull.radius,
   hull: 100,
-  surfaceDepth: 2.4,
+  surfaceDepth: USUAL.floats ?? 2.4, // how deep its middle lies while it floats
   periscopeDepth: 20,
   missileDepth: 30,
   crushDepth: 330, // for a sound hull. See crushDepthOf for a damaged one
@@ -190,7 +191,7 @@ export const WINGCRAFT = { dodge: 0.7, tough: 0.85 };
 export const COMMAND = {
   torpedo: 1100, near: 1700, convoy: 13, limp: 10, zig: [38, 0.3], // it runs from a torpedo this near, and opens the distance to a submarine this near, no faster than its escorts can follow and with a bend this wide every so often. limp: its best speed while it is flooding
   forget: 150, solved: 0.6, radar: 3000, stealth: 1500, sees: { jet: 900, heli: 500, ship: 800 }, // how long it remembers where a submarine was; how far off its radar finds aircraft and jets; how much of the sea each of them looks over
-  shallow: 24, awash: 6, strike: 25, // jets go for what is no deeper than this, and that was seen no longer ago
+  shallow: 24, awash: 6 + LOWER, strike: 25, // jets go for what is no deeper than this, and that was seen no longer ago
   far: { heli: 2000 }, fuel: { jet: [35, 140], heli: [15, 45] }, hurt: 50, // how far out helicopters are sent; to come home in time: seconds to spare, and metres a second; and below this much of its strength an aircraft comes home
   stick: 14, least: 8, dwell: [70, 120], // how much an aircraft prefers what it is doing, for how long it does so at least, and how long it watches one area
   wary: [1300, 150, 40], // where an aircraft was lost: how wide, for how long and how much it keeps the others from there, unless that is right beside the ship
@@ -331,7 +332,7 @@ export const ORBITAL = { high: 3000, sees: 80, width: 34, first: 40, gap: 5, res
 // They come down spread out round the aim point, sink, and go off beside a hull, at their set depth or on the sea floor.
 export const ROCKETS = {
   count: 12, salvos: 3, reload: 45, restock: 20, minRange: 150, maxRange: 1400, // nearer than minRange its own boat would be hurt by them
-  awash: 4.5, fold: 8, // it can be raised this shallow, and folds away when the boat goes deeper than `fold`
+  awash: 4.5 + LOWER, fold: 8 + LOWER, // it can be raised this shallow, and folds away when the boat goes deeper than `fold`
   open: 0.8, rise: 1.1, turn: 3, tilt: 1.5, tilted: 0.559, every: 0.15, // seconds to open and to rise, radians a second to turn and tilt, how far it tilts up, seconds between canisters
   spread: 64, close: 0.85, blast: 38, damage: 21, near: 13, deepest: 100, sink: 24, // close: at the shortest range they come down this much nearer together; near: how near a hull one goes off, the deepest one can go, and how fast it sinks
   fall: 14, heard: 3000, // fall: how hard gravity pulls on the arc, a little more than in life so that it is not too slow a fight
@@ -387,8 +388,8 @@ export const SCAN = {
   lure: { speed: 10 * KNOT, accel: 1.1, turn: 0.16, throttle: 4, louder: 0.2 },
   pinged: 0.6, shown: 7, // an enemy ping finds it from this share of the usual distance, for this many seconds
   seen: 250, blast: 45, // how near others must be to find it, and how near a blast must be to wreck it
-  tube: { x: 3.07, y: -0.81, z: -25.93 }, // where it lies in the bow (bow negative), and the way out: outwards and a little down
-  out: 0.307, down: 0.073, bore: 0.82,
+  tube: { x: USUAL.drone.x, y: USUAL.drone.y, z: USUAL.drone.z }, // where it lies in the bow (bow negative), and the way out: outwards and a little down
+  out: USUAL.drone.out, down: USUAL.drone.down, bore: 0.82,
 };
 // Sonar mines hang where they were let go. While an enemy is in range one pings now and then, which shows its
 // owner where they are. A slow boat is only found from `near`, one at full speed from `far`. The enemy learns
@@ -409,7 +410,7 @@ export const HELI = {
   dip: 45, lower: 3, reel: 1.6, every: 1.8, pings: 3, reach: 420, finds: 0.75, shows: 6, // reach: how far off that sonar finds a boat; less for one that is hiding
   flares: 6, dodge: 0.5, // dodge: how often its flares draw a missile away
   torpedo: { count: 2, harm: 30, life: 45, short: 120, miss: 14, sink: 11 }, // short: how far from the boat it is let go; sink: metres a second under its parachute
-  hellfire: { count: 2, harm: 18, range: 950, near: 90, every: 7, speed: 240, boost: 200, turn: 1.6, awash: 5, life: 9, mark: 170 }, // awash: boats no deeper than this can be hit; mark: a ship this near the spot you pick becomes its target
+  hellfire: { count: 2, harm: 18, range: 950, near: 90, every: 7, speed: 240, boost: 200, turn: 1.6, awash: 5 + LOWER, life: 9, mark: 170 }, // awash: boats no deeper than this can be hit; mark: a ship this near the spot you pick becomes its target
   guns: { range: 150, every: 1.9, burst: 1.1, chance: 0.5, harm: [14, 26] }, // door guns, only against other helicopters: a hit takes this much of its 100
   // The same guns with a player behind one. rate: rounds a second; heat, cool: seconds of fire until it is too hot, and until it is cold again; again: how cool it has to be to go on. arc: how far from the nose it can point;
   // up, down: and how high and low. harm, ship, sub: what two rounds do to an aircraft and to a hull of 100, which they never bring below `spare`. What they do on a warship is in rake.js. mine, buoy: pairs that destroy one, `small` metres round it, a mine no deeper than `deep`
@@ -440,7 +441,7 @@ export const JET = {
   radar: { range: 2200, near: 260, cone: 1, speed: 540, boost: 360, turn: 1.9, life: 9, fuse: 9 },
   sky: { range: 2200, cone: 0.8, close: 400, shallow: 50 }, // a radar missile sent up at the orbital ship: from how far, and how near the nose has to point at it. close, shallow: the computer only does it for a boat this near to a scan, or no deeper than this
   heat: { count: 2, range: 950, near: 70, cone: 1.3, speed: 500, boost: 450, turn: 2.7, life: 5, fuse: 8 },
-  ship: { range: 3200, near: 350, cone: 1.2, speed: 205, boost: 90, turn: 0.9, life: 24, skim: 7, awash: 6, sub: 56 }, // skim: metres above the sea; sub: harm to a boat on the surface
+  ship: { range: 3200, near: 350, cone: 1.2, speed: 205, boost: 90, turn: 0.9, life: 24, skim: 7, awash: 6 + LOWER, sub: 56 }, // skim: metres above the sea; sub: harm to a boat on the surface
   bomb: { fall: 150, blast: 40, sub: 88, deep: 24, reach: 1.25 }, // fall: its fastest, downwards; blast: metres; deep: how far down it does harm; reach: how far it can steer, beside where it would fall by itself
   sdb: { fall: 48, blast: 16, sub: 20, deep: 10, reach: 1.3 },
   nuke: { fall: 42, deep: 60, safe: 820, reach: 0.9, wait: 12 }, // comes down on a parachute. As wide a blast as an SLBM, but it goes off on the surface and does not reach as deep. safe: the computer drops none nearer to its own side

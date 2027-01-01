@@ -90,13 +90,13 @@ def panel(m, x, y, z, w, l, col=0x565f63, lift=True):
     """A plate of checker steel over what runs under the floor, held by screws, with two holes to lift it out"""
     with m.push((x, y + .0015, z), UP):
         m.plate(rounded(w, l, .02, 3), .0045, col, 'plate'); screws(m, [(a, b) for a in (-w / 2 + .03, w / 2 - .03) for b in np.linspace(-l / 2 + .03, l / 2 - .03, max(2, int(round(l / .45)) + 1))], .008, z=.0045)
-        if lift: [m.plate(rounded(.07, .026, .012, 3), .0004, 0x0c0e0f, 'rubber', at=(0, s * (l / 2 - .09), .0045)) for s in (-1, 1)]
+        if lift: [m.plate(rounded(.07, .026, .012, 3), .0012, 0x0c0e0f, 'rubber', at=(0, s * (l / 2 - .09), .0045)) for s in (-1, 1)]
 def walkway(m, d, x, z0, z1, w=.9, l=1.2, col=0x565f63, holes=()):
     """A way of such plates, one behind the other. holes: [x0, z0, x1, z1] kept free"""
     n = max(1, int(round((z1 - z0) / l))); q = (z1 - z0) / n; [panel(m, x, d.y, z0 + (k + .5) * q, w, q - .006, col, lift=k % 2 == 0) for k in range(n) if not any(h[0] < x + w / 2 and h[2] > x - w / 2 and h[1] < z0 + (k + 1) * q and h[3] > z0 + k * q for h in holes)]
 # ---- what people hold on to, and where they fetch things: drawn and written down for the crew in one go (src/dev/aboard/crew/points.js says what the fields mean). build_room.py writes the list beside the room
 def note(m, zone, kind, at, face, **more):
-    l = m.__dict__.setdefault('points', []); r = lambda v: [round(float(q), 3) for q in v]; k = more.pop('name', kind); w = {q: (r(v) if np.ndim(v) else v if isinstance(v, str) else round(float(v), 3)) for q, v in more.items()}
+    l = m.__dict__.setdefault('points', []); r = lambda v: [round(float(q), 3) for q in v]; k = more.pop('name', kind); w = {q: (list(v) if isinstance(v, list) and isinstance(v[0], str) else r(v) if np.ndim(v) else v if isinstance(v, str) else round(float(v), 3)) for q, v in more.items()}
     l.append({'id': f'{zone}.{k}.{sum(p["id"].startswith(f"{zone}.{k}.") for p in l)}', 'kind': kind, 'at': r(np.asarray(at, float) @ m.M.T + m.T), 'face': r(unit(np.asarray(face, float) @ m.M.T)), **w})
 def rail_on(m, zone, l, r=.015, off=.062, col=0xb9bdb6, at=(0, 0, 0), up=False):
     """A straight hand rail on a wall, l long, along x (up: along y), standing `off` from it; +z looks into the room"""
@@ -139,11 +139,11 @@ def ladder(m, d):
         ends = ([(d.y, LEVELS[d.no - 2] - .34)] if l in d.up else []) + ([(d.y - .34, d.y + .0)] if l in d.down else []) # s: the side away from where one steps off
         for a, b in ends:
             for q in (-w, w): m.box(.055, b - a, .016, K['trim'], 'steel', r=.003, at=(x + s * .17, (a + b) / 2, z + q)); 
-            for y in np.arange(np.ceil((a - d.y) / .28) * .28 + d.y + (.28 if a == d.y else 0), b - .02, .28): m.box(.045, .022, 2 * w, K['steel'], 'tread', r=.004, at=(x + s * .17, y, z)); m.box(.0464, .0232, .19 + .03 * np.sin(y * 9), 0xb4b8b6, 'polished', r=.004, at=(x + s * .17, y, z + .012 * np.sin(y * 23))) # where boots step it is bare
+            for y in np.arange(np.ceil((a - d.y) / .28) * .28 + d.y + (.28 if a == d.y else 0), b - .02, .28): m.box(.045, .022, 2 * w, K['steel'], 'tread', r=.004, at=(x + s * .17, y, z)); m.box(.0484, .0254, .19 + .03 * np.sin(y * 9), 0xb4b8b6, 'polished', r=.004, at=(x + s * .17, y, z + .012 * np.sin(y * 23))) # where boots step it is bare
             for y in (a + .25, b - .3): 
                 if b - a > 1: [m.box(.16, .03, .03, K['trim'], 'steel', r=.003, at=(x + s * .26, y, z + q)) for q in (-w, w)]
         if l in d.down: # grips to hold on to, above the opening
-            for q in (-w - .06, w + .06): m.pipe([[x + s * .46, d.y, z + q], [x + s * .46, d.y + 1.02, z + q], [x + s * .17, d.y + 1.02, z + q], [x + s * .17, d.y - .12, z + q]], .016, K['yellow'], 'steel', 14, bend=.08); m.pipe([[x + s * .46, d.y + .62, z + q], [x + s * .46, d.y + .80, z + q]], .0164, 0x9a8d5a, 'polished', 14); m.box(.05, .085, .09, K['trim'], 'steel', r=.004, at=(x + s * .17, d.y - .09, z + np.sign(q) * (w + .035))); [m.box(.006, .014, .014, K['steel'], 'steel', r=.002, at=(x + s * .198, d.y - .09 + o, z + np.sign(q) * (w + .05))) for o in (-.022, .022)]; m.turned([[.04, 0], [.04, .008], [.018, .016]], K['yellow'], 'steel', 10, at=(x + s * .46, d.y, z + q)) # they stand on the deck beside the sill; the foot is clamped to the side of the ladder
+            for q in (-w - .06, w + .06): m.pipe([[x + s * .46, d.y, z + q], [x + s * .46, d.y + 1.02, z + q], [x + s * .17, d.y + 1.02, z + q], [x + s * .17, d.y - .12, z + q]], .016, K['yellow'], 'steel', 14, bend=.08); m.pipe([[x + s * .46, d.y + .62, z + q], [x + s * .46, d.y + .80, z + q]], .0174, 0x9a8d5a, 'polished', 14); m.box(.05, .085, .09, K['trim'], 'steel', r=.004, at=(x + s * .17, d.y - .09, z + np.sign(q) * (w + .035))); [m.box(.006, .014, .014, K['steel'], 'steel', r=.002, at=(x + s * .198, d.y - .09 + o, z + np.sign(q) * (w + .05))) for o in (-.022, .022)]; m.turned([[.04, 0], [.04, .008], [.018, .016]], K['yellow'], 'steel', 10, at=(x + s * .46, d.y, z + q)) # they stand on the deck beside the sill; the foot is clamped to the side of the ladder
 
 def cutout(m, x, y0, y1, w, O, r=.2, c=.1, margin=-.01, col=0xa2aaa0):
     """A door's opening in a wall that was laid in squares of c metres from O: answers which squares to leave out, and fills what is left between them and the frame with plates that follow its round corners. Draws in the plane of the wall, front towards +z"""

@@ -6,11 +6,11 @@ import { USUAL } from '../boats/index.js';
 const along = (from, step, n) => Array.from({ length: n }, (_, i) => from + step * i), P = USUAL.places;
 export const PLACES = P; // by the letter that names them
 export const CRUISE = P.c, AIRDEFENCE = P.s, SILOS = P.n, COUNTERS = P.a, TUBES = P.t, DECOYS = P.d, MINEPORTS = P.m, BUOYHATCH = P.b[0];
-export const LEAN = USUAL.lean, SPLAY = USUAL.splay;
+export const LEAN = USUAL.lean, SPLAY = USUAL.splay, LIES = USUAL.lies, ARRAYPORT = USUAL.array;
 
 // The canister launcher: 24 tubes in three rows, on a lift behind the silos. Two volleys of twelve share them,
 // taking every other tube. LAUNCHER measures from the middle of the boat; the tubes from the pin the box tilts on
-export const LAUNCHER = { z: P.r[0][2], back: 0.35, down: 3.83, up: 7.43, reach: 2.15 };
+export const LAUNCHER = { z: P.r[0][2], back: 0.35, down: P.r[0][1] - 2.1, up: P.r[0][1] + 1.5, reach: 2.15 };
 export const TUBEAT = (() => {
   const across = (c) => 1.173 - 0.335 * c, rows = [0.46, 0.8, 1.14], volley = (odd) => along(0, 1, 8).flatMap((c) => (c % 2 === odd ? [1] : [2, 0]).map((r) => [across(c), rows[r]]));
   return [...volley(0), ...volley(1)];
