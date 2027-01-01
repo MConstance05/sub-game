@@ -8,6 +8,7 @@ import { HOLD, LAUNCHER, DECK } from '../../sim/ports.js';
 import { takeWet } from '../../view/wetshader.js';
 import { layOut } from '../../view/wetness.js';
 import { takeSea } from '../../view/subsea.js';
+import { shared, SKY } from '../../view/water.js';
 import { SUB } from '../../sim/constants.js';
 import { radiusAt as thick } from '../../boats/shape.js';
 import { bowFlow } from './bowflow.js';
@@ -33,12 +34,22 @@ function slices({ a, parts }) { // the parts as geometries: the skin, all doors 
   const doors = parts.filter((p) => DOORS.has(p.kind)); let at = 0; const spans = new Map(doors.map((p) => [p.name, [at, (at += p.count)]])); return { spans, parts, skin: cut(parts.filter((p) => !p.kind)), shut: cut(doors), each: new Map(parts.filter((p) => p.kind).map((p) => [p.name, { ...p, geometry: cut([p], p.pivot) }])) };
 }
 
+// The pane of the bridge: clear, with the sky in it where one looks along it, and dried salt at its lower edge. It hangs on the screen's frame (bridge() in tools/boat/model/hull.py), which goes up and down with it
+let pane = null; const glass = () => {
+  if (!pane) { const P = [], U = [], I = [], y = 0.07 - 1.22; // the frame is drawn stowed, 1.22 m down
+     for (let i = 0; i <= 12; i++) { const t = -0.48 + 0.08 * i; for (const h of [0, 0.335]) { P.push(t, y + h, -0.53 + 0.105 * (t / 0.48) ** 2); U.push(t, h / 0.335); } if (i < 12) I.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3); }
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
+    pane = [g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: shared, vertexShader: 'varying vec3 vP, vN; varying vec2 vU; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; vU = uv; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `varying vec3 vP, vN; varying vec2 vU; uniform sampler2D uNoise; uniform float uTime, uFogDensity; uniform vec3 uSun, uFog; ${SKY} void main() { vec3 v = normalize(cameraPosition - vP), N = normalize(vN); if (dot(N, v) < 0.0) N = -N; float F = 0.05 + 0.95 * pow(1.0 - dot(N, v), 5.0), salt = 0.10 * smoothstep(0.35, 0.0, vU.y + 0.08 * sin(vU.x * 31.0) + 0.05 * sin(vU.x * 73.0)); vec3 r = reflect(-v, N); r.y = abs(r.y) + 0.03; gl_FragColor = vec4(mix(skyColor(normalize(r)), vec3(0.55) * uAir, salt / (salt + F)), min(F + salt + 0.03, 0.9)); }` })]; }
+  const o = new THREE.Mesh(...pane); o.renderOrder = 6; return o;
+};
+
 export function createOuter() {
   if (!shape) throw new Error('loadOuter first'); const g = new THREE.Group(), skin = hullMaterial({ vertexColors: true }, null, false, COAT), damage = skin.userData.damage, moving = hullMaterial({ vertexColors: true }, damage, 'moving', COAT); damage.uHull.value = g.matrixWorld;
   const body = new THREE.Mesh(shape.skin, skin), shut = new THREE.Mesh(shape.shut, skin), made = new Map(); g.add(body, shut); g.rotation.order = 'YXZ';
   const part = (n) => { let o = made.get(n); if (!o) { const p = shape.each.get(n); o = new THREE.Mesh(p.geometry, moving); o.position.fromArray(p.pivot); o.userData = { ...p, geometry: undefined, v: 0 }; made.set(n, o); g.add(o); } return o; };
   const pose = (o, v) => { const p = o.userData, k = ease(Math.min(1, Math.max(0, v))); o.position.fromArray(p.pivot); if (p.slide?.length) { const n = p.slide.length; p.slide.forEach((s, i) => o.position.addScaledVector(V.fromArray(s), ease(Math.min(1, Math.max(0, v * n - i))))); } if (p.angle) o.quaternion.setFromAxisAngle(V.fromArray(p.axis), p.angle * k); p.v = v; };
-  for (const p of shape.parts) if (p.kind && !DOORS.has(p.kind)) part(p.name);
+  for (const p of shape.parts) if (p.kind && !DOORS.has(p.kind)) part(p.name); part('mast.bridge').add(glass());
   const names = shape.parts.filter((p) => DOORS.has(p.kind)).map((p) => p.name), leaves = (id) => names.filter((n) => n === id || n.startsWith(`${id}.`));
   let spin = 0; const u = g.userData; u.water = damage; u.names = names; u.parts = shape.parts;
   // How far doors stand open: { 'silo.3': 0 to 1 }. Those that are shut are one mesh together; a door is drawn by itself only while it stands open, or has been torn off (`off`)

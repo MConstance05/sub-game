@@ -66,12 +66,12 @@ def arms(b, h, pin, thick, name, base, gap, angle=1.8): # two arms under the lid
         P = np.array([h + ax * x + into * y - up * z for x in (a, c) for y in (r0, r1) for z in (t0, t1)]); m = P.mean(0)
         for f in ((0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5)): q = P[list(f)]; n = unit(np.cross(q[1] - q[0], q[2] - q[0])); n *= np.sign((q.mean(0) - m) @ n); b.add(q, np.repeat(n[None], 4, 0), [[0, 1, 2], [0, 2, 3]], ink)
     def horn(x, r0, r1): # the arm goes on behind the pin as a quarter of a ring, which comes out between the cheeks of its bracket as the lid opens: so lid and hull are joined in every position
-        q = np.linspace(-.12, min(angle, 1.2), 9); d = -np.outer(np.cos(q), up) - np.outer(np.sin(q), into); n = d[:, None]
+        q = np.linspace(-.12, min(angle, .70 if deep > 1.3 or k < .6 else 1.2), 9); d = -np.outer(np.cos(q), up) - np.outer(np.sin(q), into); n = d[:, None]
         for e in (-1, 1): P = np.stack([h + ax * (x + e * w) + d * r0, h + ax * (x + e * w) + d * r1], 1); b.add(P, np.broadcast_to(ax * e, P.shape), [t for i in range(8) for t in ([2 * i, 2 * i + 1, 2 * i + 3], [2 * i, 2 * i + 3, 2 * i + 2])], METAL)
         for r, e in ((r0, -1), (r1, 1)): P = np.stack([h + ax * (x - w) + d * r, h + ax * (x + w) + d * r], 1); b.add(P, np.broadcast_to(n * e, P.shape), [t for i in range(8) for t in ([2 * i, 2 * i + 1, 2 * i + 3], [2 * i, 2 * i + 3, 2 * i + 2])], METAL)
     for x in ((-.24 * wide, .24 * wide) if wide < 3.2 else (-.40 * wide, -.14 * wide, .14 * wide, .40 * wide)):
         b.part(name); horn(x, max(.03, thick * .8), low + .012 * k); bar(x - w, x + w, .015, .46 * deep, thick - .004, low + .012 * k, METAL); bar(x - w, x + w, .003, .05 * k + .02, min(thick, .045), low + .012 * k, METAL)
-        b.part(base); [bar(x + e * (w + .006), x + e * (w + .006 + .022 * k), .004, .15 * k, thick + .008, low + .11 * k, STEEL) for e in (-1, 1)]; bar(x - w * 1.9, x + w * 1.9, .004, .016, low + .03 * k, low + .11 * k, STEEL)
+        b.part(base); [bar(x + e * (w + .006), x + e * (w + .006 + .022 * k), .004, (.24 if deep > 1.3 or k < .6 else .15) * k, thick + .008, low + .11 * k, STEEL) for e in (-1, 1)]; bar(x - w * 1.9, x + w * 1.9, .004, .016, low + .03 * k, low + .11 * k, STEEL)
     b.part(now)
 def ribs(b, s, l, rib, t, no): # the inside of a heavy lid: a frame round it, webs across, and its number, to be read from the middle of the deck while it stands open. The lid turns on its outer edge
     u0, v0, u1, v1 = l.bounds; side = np.sign(v0 + v1); h = lambda k: (v1 - k * (v1 - v0)) if side > 0 else (v0 + k * (v1 - v0)); mid = (u0 + u1) / 2; wide = u1 - u0; n = 2 if wide < 3 else 4; w = .022
@@ -277,7 +277,7 @@ def build(d):
             elif f['id'] == 'planes': wing(b, 'planes', [r0[0] - .2, r0[1], 1.2], r1, f['at'] * .62, lambda c, t, o, s=s: [o * s, -t * s, c], .46, f'stern.{"star" if s > 0 else "port"}', angle=.45, kind='stern'); rooted(b, [r0[0] - .2, r0[1], 1.2], r1, f['at'] * .62, lambda c, t, o, s=s: [o * s, -t * s, c], .44)
             else:
                 y = f['y']; x0 = np.sqrt(b.R ** 2 - y * y); b.part(f'bow.{"star" if s > 0 else "port"}', kind='bow', pivot=[s * x0, y, (g[0][0] + g[-1][0]) / 2 - .25], axis=[s, 0, 0], angle=.4, slide=[[-s * 2.6, 0, 0]]); at_ = lambda c, t, o, s=s: [o * s, y - t * s, c]; out = x0 + .20; wing(b, 'bow', [r0[0], r0[1], out], r1, .42, at_)
-                fx, fy = foil(20); fx, fy = np.concatenate([fx, fx[::-1]]), np.concatenate([fy, -fy[::-1]]); span = r0[1] - r0[0]; plate = np.stack([(fx - .5) * (span + .08) + .5 * (r0[0] + r0[1]), fy * .42 + np.sign(fy) * .022], -1); P = np.array([[at_(c, t, o) for c, t in plate] for o in (out - .03, out + .004)]); b.grid(P, PLANE, wrap=(False, True)) # the plate at its root, and the stock it turns on
+                fx, fy = foil(20); fx, fy = np.concatenate([fx, fx[::-1]]), np.concatenate([fy, -fy[::-1]]); span = r0[1] - r0[0]; plate = np.stack([(fx - .5) * (span + .08) + .5 * (r0[0] + r0[1]), fy * .42 + np.sign(fy) * .022], -1); P = np.array([[at_(c, t, o) for c, t in plate] for o in (out - .03, out + .004)]); b.grid(P, PLANE, wrap=(True, False)) # the plate at its root, and the stock it turns on
                 for i, o in ((0, -1), (1, 1)): m_ = len(plate) // 2; b.add(P[i], np.tile([o * s, 0, 0], (len(plate), 1)), [q for j in range(m_ - 1) for q in ([j, j + 1, 2 * m_ - 2 - j], [j, 2 * m_ - 2 - j, 2 * m_ - 1 - j])], PLANE)
                 zc = (g[0][0] + g[-1][0]) / 2 - .25; b.lathe([[.19, -s * .9], [.19, s * .04]], STEEL, (s * out, y, zc), 'x', 32)
                 b.part('skin'); q = cut(b.beside(s * x0, y, (g[0][0] + g[-1][0]) / 2, slab(3.2, .62, .28))); b.wall(H, q, 0, -.5, EDGE, inward=True); b.sheet(H, q, BLACK, -.5)
@@ -415,10 +415,11 @@ def bridge(b, d, top):
     for s in (-1, 1): # the screen stands in two posts with screwed edges
         m.box(.055, .46, .035, DARK, 'paint', r=.006, at=(s * .36, .21, -.50)); [m.box(.014, .014, .010, 0x8a9194, 'steel', r=.003, at=(s * .36, .03 + k * .075, -.464)) for k in range(6)]
         m.pipe([[s * .50, -.10, -.42], [s * .50, .42, -.42], [s * .50, .42, .50], [s * .50, -.10, .50]], .016, 0x8f979a, 'steel', 10, bend=.07); m.pipe([[s * .50, .19, -.42], [s * .50, .19, .50]], .010, 0x8f979a, 'steel', 8); m.turned([[0, -.2], [.022, -.2], [.022, .18], [.012, .22], [.006, 1.35], [0, 1.36]], DARK, 'rubber', 10, at=(s * .40, 0, .58))
-    m.sweep([[0, .0], [0, .34]], np.array([[t, .07, -.53 + .30 * (t / .48) ** 2 * .35] for t in np.linspace(-.48, .48, 13)]), 0x1b2a30, 'gloss', closed=False); m.sweep([[-.010, .335], [-.010, .352], [.010, .352], [.010, .335]], np.array([[t, .07, -.53 + .30 * (t / .48) ** 2 * .35] for t in np.linspace(-.48, .48, 13)]), DARK, 'rubber')
+    m.sweep([[-.010, .335], [-.010, .352], [.010, .352], [.010, .335]], np.array([[t, .07, -.53 + .30 * (t / .48) ** 2 * .35] for t in np.linspace(-.48, .48, 13)]), DARK, 'rubber')
     m.pipe([[0, -.1, .52], [0, 1.02, .52]], .022, PALE, 'paint', 12); m.turned([[0, 0], [.045, 0], [.048, .012], [.048, .022], [.030, .026], [.030, .085], [.048, .090], [.048, .108], [.020, .125], [0, .125]], DARK, 'paint', 18, at=(0, 1.0, .52)); m.turned([[.0395, .027], [.0415, .03], [.0415, .083], [.0395, .085]], 0xd6dcd6, 'gloss', 18, at=(0, 1.0, .52)) # the white light every vessel under way shows
     m.box(.15, .10, .07, 0x2a3033, 'paint', r=.012, at=(.12, .30, -.40)); m.box(.11, .06, .006, 0x0d2a30, 'gloss', r=.002, at=(.12, .305, -.363)); m.box(.05, .13, .035, 0x191c1e, 'plastic', r=.008, at=(-.14, .29, -.42)); m.turned([[0, 0], [.006, 0], [.004, .13], [0, .13]], 0x191c1e, 'plastic', 6, at=(-.125, .35, -.42)); m.box(.55, .03, .05, DARK, 'paint', r=.006, at=(0, .225, -.43))
-    m.pop(); b.mesh(m)
+    m.pop(); b.mesh(m) # the pane itself is glass: `glass` in src/dev/aboard/outer.js
+    b.part('skin'); m = Mesh(.4); m.push((0, 12.62, zb - .55)); [m.box(.84, .022, .026, 0x6f787b, 'steel', r=.003, at=(0, -.011, q)) for q in np.linspace(-.12, .12, 6)]; [(m.box(.03, .05, .28, 0x6f787b, 'steel', r=.004, at=(s * .42, -.02, 0)), m.pipe([[s * .42, -.04, .12], [s * .42, -.40, -.12]], .012, 0x6f787b, 'steel', 6)) for s in (-1, 1)]; m.pop(); b.mesh(m) # a step of bars to look over the screen from
 
 if __name__ == '__main__':
     b = build(json.load(open(sys.argv[1]))); pack.boat(b, sys.argv[2])

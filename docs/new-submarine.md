@@ -48,6 +48,7 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 | The hull in the sea | `look.mjs sub --address nextboat` of the visual skill |
 | Speed of the control room, going inside and out (graphics card) | `node tools/boat/speed.mjs`; the hull at sea: `npm run perf -- render --scene open-sea --address nextboat`, today's with `--address none` |
 | A walk through the control room (78 s) | `node tools/boat/tour.mjs <file.mp4>` |
+| Every weapon leaving the boat, at normal speed and slowly, out of a real recorded match; the boat in the sea from 14 places (`--list`) | `node tools/boat/deploy.mjs <folder> [names] [--stills 4] [--size 1920x1080]` (films need ffmpeg and a graphics card) |
 | A film through all finished rooms (rooms not there yet are left out) | `node tools/boat/rounds.mjs <file.mp4>`, `--stills` for one picture of each shot |
 | A finished room while it is made | `node tools/boat/model/look.mjs <folder> --room torpedo.3` |
 | Any place aboard, with what it costs; a tube being loaded | `node tools/boat/inside.mjs <folder> name=x,y,z,yaw,pitch --open all --tube 0:12` |
