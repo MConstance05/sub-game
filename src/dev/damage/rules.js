@@ -47,7 +47,7 @@ function harm(g, s, id, much) {
 }
 function open(g, s, room, at, area, wall = null) {
   const d = s.dmg, hole = { n: d.next++, room, at, z: at[2], a: Math.atan2(at[0], at[1]), area, left: 1, wall, kind: area < D.seep ? 's' : area > D.close ? 'b' : 'l' }; d.holes.push(hole); d.touched = true;
-  say(g, s, { e: 'breach', n: hole.n, room, at: at.map(r1), kind: hole.kind }); for (const o of d.doors.values()) if (o.st === 'open' || o.st === 'moving') Object.assign(o, { st: 'moving', to: 0, t: D.doors, by: null }); return hole;
+  say(g, s, { e: 'holed', n: hole.n, room, at: at.map(r1), kind: hole.kind }); for (const o of d.doors.values()) if (o.st === 'open' || o.st === 'moving') Object.assign(o, { st: 'moving', to: 0, t: D.doors, by: null }); return hole;
 }
 const room0 = (s, at) => (at ? roomAt(facing(s, at)[0]) : null);
 /** What a weapon does inside. at: where it went off, in the world, or nothing if it shakes the whole boat; mark: the hole it left in the plating [z, angle, size]; flood: whether it opens the hull. Returns the names of what broke */
@@ -131,8 +131,9 @@ function timeFor(j) { return j.kind === 'plug' ? j.hole.area * D.plug : j.kind =
 function findJobs(s) {
   const d = s.dmg, keep = new Map(), put = (key, make) => keep.set(key, d.jobs.get(key) ?? { n: d.next++, key, done: 0, by: 0, ...make() });
   for (const h of d.holes) if (h.left > 0 && h.area >= D.seep && h.area <= D.close && !d.gone.has(h.room)) put(`h${h.n}`, () => ({ kind: 'plug', target: h.n, hole: h, room: h.room, spots: standBy(`${h.room} ${h.at.map(r1)}`, h.at, h.room) }));
+  const hopeless = (r) => d.inflow[r] > 0 && d.holes.some((h) => h.room === r && h.left > 0 && h.area > D.close) && (V.get(r).holds - d.water[r]) / d.inflow[r] < 90; // too wide to close and soon full: nobody is sent in there
   if (!(s.quiet > 0 || s.quietOn)) {
-    for (const [id, h] of d.health) { const r = ROWS.get(id); if (h <= 0 || h > 97 || (r.repair !== 'sea' && !placeOf.has(id) && id !== 'reactor') || !r.room || d.gone.has(r.room)) continue; put(`p${id}`, () => ({ kind: 'mend', target: id, health: h, room: r.room, spots: partSpots(id) })); keep.get(`p${id}`).health = Math.min(keep.get(`p${id}`).health, h); }
+    for (const [id, h] of d.health) { const r = ROWS.get(id); if (h <= 0 || h > 97 || (r.repair !== 'sea' && !placeOf.has(id) && id !== 'reactor') || !r.room || d.gone.has(r.room) || hopeless(r.room)) continue; put(`p${id}`, () => ({ kind: 'mend', target: id, health: h, room: r.room, spots: partSpots(id) })); keep.get(`p${id}`).health = Math.min(keep.get(`p${id}`).health, h); }
     for (const o of DOORS) if (['jammed shut', 'jammed open'].includes(d.doors.get(o.id).st)) for (const k of [-0.7, 0.7]) put(`d${o.id}${k}`, () => ({ kind: 'free', target: o.id, room: roomAt(o.at[2] + k), spots: [[o.at[0], floorOf(k < 0 ? o.a : o.b), o.at[2] + k]] })); // from either side
   }
   for (const [k, j] of keep) { j.at = j.by > 0 && deepAt(s, j.at) < 1.3 ? j.at : j.spots.find((p) => deepAt(s, p) < 0.8) ?? j.spots.find((p) => deepAt(s, p) < 1.3) ?? j.spots[0]; if (!j.at) keep.delete(k); } d.jobs = keep; for (const t of d.teams) if (t.job && !keep.has(t.job.key)) { t.job = null; t.way = null; t.stage = 0; }
@@ -164,7 +165,8 @@ function choose(s, t) {
   const d = s.dmg, anew = t.anew; t.anew = false; if (!anew && (t.stage === 1 || (t.stage === 2 && t.way && t.job && deepAt(s, t.job.at) < 1.4))) { if (t.stage === 2 && t.way.points.some((p) => p.t > t.t && p.door && d.doors.get(p.door).st === 'jammed shut')) { t.way = null; t.job = null; t.stage = 0; } else return; }
   let job = null, most = t.job ? worth(s, t.job, anew ? timeFor(t.job) : 0) * 1.5 : 0, path = null; for (const j of d.jobs.values()) { if (j === t.job || j.room === null) continue; const taken = d.teams.some((q) => q !== t && q.job === j); if (taken && j.kind !== 'plug') continue; if (deepAt(s, j.at) >= 1.4 || worth(s, j, 0) * (taken ? 0.6 : 1) <= most) continue; const w = wayFor(s, t.at, j.at); if (!w) continue; const v = worth(s, j, w.seconds + timeFor(j)) * (taken ? 0.6 : 1); if (v > most) { most = v; job = j; path = w; } }
   if (job) { const gear = LOCKERS.reduce((b, id) => (Math.hypot(...partSpot(id).map((v, i) => v - t.at[i])) < Math.hypot(...partSpot(b).map((v, i) => v - t.at[i])) ? id : b)), here = Math.hypot(...partSpot(gear).map((v, i) => v - t.at[i])) < 1.5; t.job = job; t.t = 0; if (!t.locker || here) { t.locker = gear; t.stage = 1; t.way = null; } else { t.stage = 2; t.way = path; } return; }
-  if (!t.job && t.stage === 0) { const home = partSpot(t.home); if (Math.hypot(...home.map((v, i) => v - t.at[i])) > 1) { const w = wayFor(s, t.at, home); if (w) { t.stage = 4; t.way = w; t.t = 0; } } else t.locker = null; }
+  if (t.job || t.stage) t.idle = 0; else t.idle = (t.idle ?? 0) + 0.5; // new work often follows at once, so they stay where they are for a while
+  if (!t.job && t.stage === 0 && t.idle > D.linger) { const home = partSpot(t.home); if (Math.hypot(...home.map((v, i) => v - t.at[i])) > 1) { const w = wayFor(s, t.at, home); if (w) { t.stage = 4; t.way = w; t.t = 0; } } else t.locker = null; }
 }
 
 // ---- pressure, and the end ---------------------------------------------

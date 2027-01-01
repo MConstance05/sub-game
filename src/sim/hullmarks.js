@@ -11,7 +11,7 @@ export function facing(s, at) {
   const [fore, aft] = boatOf(s).probes.marks, cp = Math.cos(s.pitch), dx = at.x - s.x, dy = at.y - s.y, dz = at.z - s.z, ahead = dx * Math.sin(s.hdg) - dz * Math.cos(s.hdg);
   return [clamp(-(ahead * cp + dy * Math.sin(s.pitch)), fore, aft), Math.atan2(dx * Math.cos(s.hdg) + dz * Math.sin(s.hdg), dy * cp - ahead * Math.sin(s.pitch))];
 }
-// A boat with rooms of its own (src/dev/damage) may be opened on deck as well; only the sail is spared
+// A boat with rooms of its own (src/sim/boatrules.js) may be opened on deck as well; only the sail is spared
 const offSail = (g, a, least, more, s, z) => (s.dmg && (z < boatOf(s).sail.from - 2 || z > boatOf(s).sail.to + 2) ? a : Math.abs(a) < least ? (a < 0 ? -1 : 1) * (least + g.random() * more) : a); // clear of the sail and the hatches
 const apart = (s, [z, a], [y, b]) => Math.hypot(z - y, boatOf(s).hull.radius * Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 

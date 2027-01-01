@@ -13,7 +13,7 @@ export function createNews({ say, sound, ship, stage, inside }) {
   return {
     heard(ev) {
       switch (ev?.e) {
-        case 'breach': ship()?.sway.jolt(ev.at, LOUD[ev.kind] ?? 0.7); say(ev.kind === 's' ? `Water leaking in, ${ROOM[ev.room].toLowerCase()}` : `Hull breach, ${ROOM[ev.room].toLowerCase()}`, 'bad'); sound.alarm(); sound.creak(0.4, 1.2); break;
+        case 'holed': ship()?.sway.jolt(ev.at, LOUD[ev.kind] ?? 0.7); say(ev.kind === 's' ? `Water leaking in, ${ROOM[ev.room].toLowerCase()}` : `Hull breach, ${ROOM[ev.room].toLowerCase()}`, 'bad'); sound.alarm(); sound.creak(0.4, 1.2); break;
         case 'part': if (ev.state >= 2 && VITAL.test(ev.id)) { if (!soon.length) setTimeout(flush, 350); soon.push(ev); } else if (ev.state === 0 && VITAL.test(ev.id)) { say(`${NAME.get(ev.id)} works again`, 'good'); sound.repaired(); } break;
         case 'sealed': say(`Hole sealed, ${ROOM[ev.room]?.toLowerCase() ?? ''}`, 'good'); sound.repaired(); break;
         case 'flooded': say(`${ROOM[ev.room]} flooded`, 'bad'); sound.creak(0.5, 0.3); break;

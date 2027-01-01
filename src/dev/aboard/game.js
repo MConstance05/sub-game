@@ -140,7 +140,7 @@ export async function start(game) {
     const now = performance.now(), real = Math.min(1, (now - last) / 1000), dt = Math.min(0.1, real); last = now; if (joins) mate.step(real, where()); // who is still there goes by the clock, also where pictures come slowly
     if (game.round !== round) { round = game.round; known.clear(); lock = null; if (ship) Object.assign(ship.state, { log: [], names: {}, trail: [], c: [] }); if (!round && inside) { inside = false; document.body.classList.remove('aboard'); } }
     if (round && !round.watched) { if (me()) board(); if (!joins) { captain.step(real); if (captain.heir) lastNext = { code: captain.next }; } share(); if (ship) { feed(interp.latest); settle(); const o = others(); for (let i = 0; i < 3; i++) ship.watch.other(i, o[i]?.at ? o[i] : null); } }
-    print.update(round && !round.watched ? me() : null, now); if (inside && !me()) enter(false); if (back && joins && mate.lost && !game.round && (sought += real) > 20) go(); words(); if (rehearse && --rehearse === 0) rehearsed(); through.step(inside ? null : ship, me(), dt); news.step(dt, me()); if (!inside) { draw(); return; }
+    print.small.classList.toggle('out', !inside); print.update(round && !round.watched ? me() : null, now); if (inside && !me()) enter(false); if (back && joins && mate.lost && !game.round && (sought += real) > 20) go(); words(); if (rehearse && --rehearse === 0) rehearsed(); through.step(inside ? null : ship, me(), dt); news.step(dt, me()); if (!inside) { draw(); return; }
     ship.step(dt); const began = performance.now(); ship.render(stage.renderer); cost += (performance.now() - began - cost) * 0.05;
   };
 
@@ -149,7 +149,7 @@ export async function start(game) {
   addEventListener('keydown', (e) => {
     if (!game.round || !ship || !me() || /INPUT|SELECT/.test(e.target.tagName) || !game.playing()) return; const once = !e.repeat;
     if (e.code === 'KeyG' && asked()) { stop(e); if (once) { if (joins) mate.send('give'); else { captain.give(my()); settle(); } } return; } if (free(e)) return;
-    if (e.code === 'Backquote') { stop(e); if (once) showPrint(); return; } // the damage blueprint
+    if (e.code === 'Backquote') { stop(e); if (once && e.shiftKey && !joins && game.session?.alone) game.session.worker.postMessage({ hit: { z: -31, a: 1.25 } }); else if (once) showPrint(); return; } // the damage blueprint
     if (e.code === 'KeyY') { stop(e); if (once) enter(!inside); return; }
     if ((e.code === 'Comma' || e.code === 'Period') && (inside || bill.size > 1)) { stop(e); if (once) sit(bill.next(my(), e.code === 'Period' ? 1 : -1)); return; }
     if (e.code === 'Enter') { stop(e); if (once) { if (plan.strike.length && !bill.may(my(), 'missile') && plan.tasks.some((t) => t.kind === 'strike')) order('launch'); else if (plan.route.length && !bill.may(my(), 'rudder')) order('steer', { on: !plan.conn.steering }); } return; }

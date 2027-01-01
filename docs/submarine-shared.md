@@ -82,7 +82,7 @@ Rules for it:
 6. Others may order only what the design allows: `{ a: 'dc', first, want, give, diesel }` (what to mend first, the priority, a room to give up, the diesel). What can't be done is answered by the event `refused { a, id, why }`, with the reason in words.
 7. More letters of `me.dm`: `s` strength of each compartment that has lost some (0 to 100), `g` rooms given up, `q` the priority unless it is `balanced`.
 
-Events, for sound, shaking and reactions: `breach { to, n, room, at, kind }`, `part { to, id, state }`, `door { to, id, state }`, `flooded { to, room }`, `team { to, n, lost }`, `boat { to, st, why }`. `at` in the boat's metres.
+Events, for sound, shaking and reactions: `holed { to, n, room, at, kind }`, `part { to, id, state }`, `door { to, id, state }`, `flooded { to, room }`, `team { to, n, lost }`, `boat { to, st, why }`. `at` in the boat's metres.
 
 Until this exists everybody builds against `src/dev/damage/try.js`: the same field filled by hand, with scenes `leak`, `breach`, `two rooms`, `dark`, `command lost`. The damage thread delivers `read.js` and `try.js` **first**, before any rule.
 

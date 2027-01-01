@@ -223,7 +223,7 @@ export function hullMaterial(options, share, parts = false, coat = null) {
         #endif
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.006, 0.0055, 0.005), scorch * (0.72 + 0.28 * rough));
         diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(0.115, 0.113, 0.108), scraped), vec3(0.06, 0.058, 0.054) * (0.35 + 1.1 * lumps(vHull * 9.0)), torn * 0.8);
-        if (uOpen > 0.5 && !gl_FrontFacing && nearHole > 0.0) discard; // the real room is drawn behind (src/dev/damage/through.js)
+        if (uOpen > 0.5 && !gl_FrontFacing) discard; // whoever sets it draws the real room behind
         if (!gl_FrontFacing && ${parts ? 'false' : 'true'}) { // looking in through a hole: frames, stringers and whatever is burning
           inside = 1.0;
           float frame = smoothstep(0.80, 0.88, abs(sin(vHull.z * 1.9))), beam = smoothstep(0.90, 0.96, abs(sin(atan(vHull.x, vHull.y) * 8.0)));

@@ -8,11 +8,11 @@ export const soakUniforms = () => ({ uWater: { value: new THREE.Vector4(0, 1, 0,
 export const NOISE = /* glsl */ `
   float hash3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
   float noise3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`;
-// uWater: the surface as a plane, up and height. uSoak: time, how murky, how lively
+// uWater: the surface as a plane, up and height. uSoak: time, how murky, spare
 export const SOAK = /* glsl */ `
   uniform vec4 uWater, uTorn[${TORN}]; uniform vec3 uSoak; ${NOISE}
   // How far outside the nearest hole a point lies, in radii of it: below 0 it is torn away
-  float torn(vec3 p) { float d = 9.0; for (int i = 0; i < ${TORN}; i++) { vec4 h = uTorn[i]; if (h.w <= 0.0) break; vec3 q = p - h.xyz; float l = length(q); if (l > h.w * 3.0) continue; d = min(d, l / h.w - 1.0 - 0.42 * (noise3(q * 3.1 / h.w + h.z) - 0.5) - 0.16 * (noise3(q * 11.0 / h.w) - 0.5)); } return d; }
+  float torn(vec3 p) { float d = 9.0; for (int i = 0; i < ${TORN}; i++) { vec4 h = uTorn[i]; if (h.w <= 0.0) break; vec3 q = p - h.xyz, in_ = -vec3(h.xy, 0.0) / length(h.xy); float along = clamp(dot(q, in_), 0.0, h.w * 1.5); q -= in_ * along; /* what stood in the way of the blast is torn open too, less and less */ float l = length(q) * (1.0 + along / h.w * 0.22); if (l > h.w * 3.0) continue; d = min(d, l / h.w - 1.0 - 0.42 * (noise3(q * 3.1 / h.w + h.z) - 0.5) - 0.16 * (noise3(q * 11.0 / h.w) - 0.5)); } return d; }
   vec3 soaked(vec3 c, vec3 p, vec3 n, vec3 light) {
     float h = dot(p, uWater.xyz) - uWater.w, e = dot(cameraPosition, uWater.xyz) - uWater.w; if (h > 0.0) c *= mix(0.66, 1.0, smoothstep(0.02, 0.3 + 0.12 * noise3(p * vec3(5.0, 1.0, 5.0)), h)); if (h > 0.0 && e > 0.0) return c;
     float part = h < 0.0 ? (e < 0.0 ? 1.0 : h / (h - e)) : e / (e - h), way = part * distance(p, cameraPosition), deep = max(0.0, -h);
