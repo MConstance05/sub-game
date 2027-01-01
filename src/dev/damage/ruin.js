@@ -3,7 +3,6 @@
 // everybody and stays for the whole match
 import * as THREE from 'three';
 import next from '../boats/next.js';
-import { boundsOf } from '../../boats/shape.js';
 import { ZONES } from '../aboard/zones.js';
 import { seeded } from './chance.js';
 import { NOISE, BADS } from './soaked.js';

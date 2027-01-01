@@ -11,3 +11,7 @@ test('a half shows the rooms at its open end, from the side that looks into it, 
 test('a whole boat shows only what lies behind its holes', () => {
   assert.deepEqual(roomsOf([-99, 99], [], at(20, 0, 0)), []); const h = [{ z: -17, a: 1.2, area: 1 }]; assert.deepEqual(roomsOf([-99, 99], h, at(20, 2, -17)), ['control', 'mess'], 'between two decks'); assert.deepEqual(roomsOf([-99, 99], h, at(-20, 2, -17)), [], 'from the other side');
 });
+test('what floats out of a broken boat rises and stays at the surface for a while, the rest lies on the sea floor', async () => {
+  const { driftPiece, ESC } = await import('../src/dev/damage/escape.js'), go = (kind, s) => { const b = { kind, x: 0, y: -60, z: 0, vx: 1, vy: 0, vz: 0, k: 1, s: 1, a: 0, t: 0 }; let on = true; for (let i = 0; i < s * 30 && on; i++) on = driftPiece(b, 1 / 30, () => -100, () => 0.3); return { b, on }; };
+  const up = go(0, 90); assert.ok(up.on && Math.abs(up.b.y - 0.24) < 0.01); assert.equal(go(0, 75 + ESC.floats + 20).on, false); const down = go(5, 60); assert.ok(down.on && down.b.lies && down.b.y < -99.8);
+});

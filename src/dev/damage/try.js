@@ -20,5 +20,7 @@ export const SCENES = {
 };
 // Any compartment by its name, as far under as asked for, for looking at it: 'flooded:engine:0.3:door.auxiliary-engine' (room, share, door that stands open, the hole's place along the boat)
 function flooded(name) { const [k, room, share = 0.25, door, at] = name.split(':'), v = k === 'flooded' && vessel(room); if (!v) return null; const w = Number(share), z = at ? Number(at) : v.mid; return () => ({ h: [[1, room, z, 1.25, 0.35, 1, 'l']], w: { [room]: w }, f: { [room]: 7000 }, ...(door ? { d: { [door]: 2 } } : {}), tr: r3(0.0012 * v.mid * w * 4), li: r3(0.03 * Math.min(1, w * 4)), wt: Math.round(w * v.holds) }); }
+// Machines in any state: 'broken:cruise.3=3,table=1' (3 destroyed when nothing is said). They broke at 0 seconds
+function broken(name) { if (!name.startsWith('broken:')) return null; const p = Object.fromEntries(name.slice(7).split(',').map((q) => { const [id, s = 3] = q.split('='); return [id, Number(s)]; })); return () => ({ p }); }
 /** The boat of the snapshot with a scene laid over it. Trim and list are part of its angles, as the rules will send them */
-export function tried(me, name, t = 30) { const f = SCENES[name] ?? flooded(name); if (!f) throw new Error(`No such scene: ${name}. There are ${Object.keys(SCENES).join(', ')}`); const dm = f(Math.max(0, t)); return { ...me, dm, p: (me?.p ?? 0) + (dm.tr ?? 0), r: (me?.r ?? 0) + (dm.li ?? 0) }; }
+export function tried(me, name, t = 30) { const f = SCENES[name] ?? flooded(name) ?? broken(name); if (!f) throw new Error(`No such scene: ${name}. There are ${Object.keys(SCENES).join(', ')}`); const dm = f(Math.max(0, t)); return { ...me, dm, p: (me?.p ?? 0) + (dm.tr ?? 0), r: (me?.r ?? 0) + (dm.li ?? 0) }; }
