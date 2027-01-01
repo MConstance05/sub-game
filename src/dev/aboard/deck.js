@@ -102,7 +102,7 @@ export function createDeck(ship, env) {
       let near = NEAR; if (!out && was.n[1] > 0) { V.set(0, 0, -1).applyQuaternion(cam.quaternion); const c = Math.max(0.3, V.y), h = was.mid[1] - 0.12 - cam.position.y; near = Math.max(NEAR, h * c - 0.5 * Math.sqrt(1 - c * c)); } me.world(cam, near); env.stage.under = false; draw(); if (!was) return; ship.over = true; try { paint(); } finally { ship.over = false; }
     },
     // Both ways once, before anybody goes out, so that the graphics card knows all it takes
-    rehearse(renderer, cam) { for (const g of gaps) { g.mesh.visible = true; if (g.leaf) g.leaf.visible = true; } all.visible = true; const m = put(new THREE.Mesh(cans[0].q, shell), 3); renderer.render(mask, cam); mask.remove(m); },
+    rehearse(renderer, cam) { for (const g of gaps) { g.mesh.visible = true; if (g.leaf) g.leaf.visible = true; } all.visible = true; renderer.render(mask, cam); const m = new THREE.Mesh(cans[0].q, shell); m.frustumCulled = false; m.onAfterRender = () => { m.visible = false; }; ship.scene.add(m); }, // the shell is drawn once among the rooms, with their lamps: a program belongs to the number of lamps too
     dispose() { for (const g of gaps) { g.mesh.geometry.dispose(); g.leaf?.geometry.dispose(); } all.geometry.dispose(); all.material.dispose(); open.dispose(); plain.dispose(); shell.dispose(); for (const c of cans) c.q.dispose(); },
   };
   return me;
