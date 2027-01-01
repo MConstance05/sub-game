@@ -1,0 +1,12 @@
+{ "points": [
+{"id": "reactor.rail.0", "kind": "rail", "at": [-0.6, 3.86, 23.7], "face": [1.0, 0.0, 0.0], "along": [0.0, 0.0, 1.0], "size": 0.034, "long": 7.6},
+{"id": "reactor.rail.1", "kind": "rail", "at": [0.6, 3.86, 23.25], "face": [-1.0, 0.0, 0.0], "along": [0.0, 0.0, 1.0], "size": 0.034, "long": 8.5},
+{"id": "reactor.rail.2", "kind": "rail", "at": [2.06, 1.35, 19.66], "face": [0.0, 1.0, 0.0], "along": [0.0, 0.0, 1.0], "size": 0.038, "long": 1.98},
+{"id": "reactor.rail.3", "kind": "rail", "at": [-4.36, 1.35, 22.65], "face": [0.0, 1.0, 0.0], "along": [0.0, 0.0, 1.0], "size": 0.038, "long": 3.8},
+{"id": "reactor.rail.4", "kind": "rail", "at": [4.36, 1.35, 22.65], "face": [0.0, 1.0, 0.0], "along": [0.0, 0.0, 1.0], "size": 0.038, "long": 3.8},
+{"id": "reactor.rail.5", "kind": "rail", "at": [-4.16, 1.35, 26.25], "face": [0.0, 1.0, 0.0], "along": [0.0, 0.0, 1.0], "size": 0.038, "long": 3.2},
+{"id": "reactor.rail.6", "kind": "rail", "at": [4.16, 1.35, 26.25], "face": [0.0, 1.0, 0.0], "along": [0.0, 0.0, 1.0], "size": 0.038, "long": 3.2},
+{"id": "reactor.rail.7", "kind": "rail", "at": [0.0, 1.35, 19.45], "face": [0.0, 1.0, 0.0], "along": [1.0, 0.0, 0.0], "size": 0.038, "long": 3.9},
+{"id": "reactor.rail.8", "kind": "rail", "at": [1.555, 3.9, 22.84], "face": [0.0, 1.0, 0.0], "along": [1.0, 0.0, 0.0], "size": 0.038, "long": 1.01},
+{"id": "reactor.rail.9", "kind": "rail", "at": [1.555, 3.9, 23.86], "face": [0.0, 1.0, 0.0], "along": [-1.0, 0.0, 0.0], "size": 0.038, "long": 1.01}
+], "places": [] }

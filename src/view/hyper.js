@@ -11,8 +11,9 @@ import { tools } from './missiles.js';
 import { lights, streams, billows, wake } from './missileflight.js';
 import { glows } from './glow.js';
 import { shared, waveHeight } from './water.js';
+import { SIZES } from '../sim/ports.js';
 
-const { at, round, turned, body, nose, bell, sheet, std, kit, common, mesh, glare } = tools, HALF = Math.PI / 2, SIZE = 1.25, SOUND = HYPER.sound;
+const { at, round, turned, body, nose, bell, sheet, std, kit, common, mesh, glare } = tools, HALF = Math.PI / 2, SIZE = SIZES?.hyper ?? 1.25, /* a little over life size, or the one size it has from its tube to its target */ SOUND = HYPER.sound;
 const j = (k) => (Math.random() - 0.5) * k, rand = (a, b) => a + Math.random() * (b - a), ramp = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const heading = (m) => { const c = Math.cos(m.p); return [Math.sin(m.h) * c, Math.sin(m.p), -Math.cos(m.h) * c]; };
 
@@ -188,15 +189,15 @@ export function flyHyper(stage, m, dt, seen) {
   if (m.f !== u.stage) {
     if (m.f === 2 && u.stage < 2) { lights(stage, m.x - dx * 7, m.y - dy * 7, m.z - dz * 7, d, 1.6); stage.onIgnite?.(m); }
     if (m.f === 3 && u.stage === 2) { // the booster is spent and drops behind
-      stage.debris.push({ o: stage.scene.add(createHyperBooster()).children.at(-1), x: m.x - dx * 4, y: m.y - dy * 4, z: m.z - dz * 4, vx: dx * v * 0.55, vy: dy * v * 0.55, vz: dz * v * 0.55, h: m.h, p: m.p, t: 0, smokes: true }); fx.flash(m.x - dx * 4, m.y - dy * 4, m.z - dz * 4, 2600, 0.2, 0xffd9b0);
+      stage.debris.push({ o: stage.scene.add(createHyperBooster()).children.at(-1), x: m.x - dx * 4, y: m.y - dy * 4, z: m.z - dz * 4, vx: dx * v * 0.55, vy: dy * v * 0.55, vz: dz * v * 0.55, h: m.h, p: m.p, t: 0, smokes: true, size: SIZE }); fx.flash(m.x - dx * 4, m.y - dy * 4, m.z - dz * 4, 2600, 0.2, 0xffd9b0);
       for (let i = 0; i < 22; i++) { const a = Math.random() * 6.283, q = rand(10, 34); fx.emit('mist', m.x - dx * 3, m.y - dy * 3, m.z - dz * 3, dx * v * 0.6 + Math.cos(a) * q, dy * v * 0.6 + j(24), dz * v * 0.6 + Math.sin(a) * q, rand(0.8, 2), rand(0.6, 1.5), 2.2, 0.4); }
     }
     if (m.f === 4) { stage.plumes.stop(o); air.strike(m.x, 6, m.z, 1.6); slam(stage, m, d); } u.stage = m.f;
   }
-  u.size ??= m.f === 0 ? 0.8 : SIZE; if (m.f > 0 || u.size > 0.8 || m.y > u.last.y) u.size = Math.min(SIZE, u.size + dt * 0.4); o.scale.setScalar(u.size); // it fits its hatch, and grows a little over life size on the way up
+  u.size ??= m.f === 0 ? Math.min(0.8, SIZE) : SIZE; if (m.f > 0 || u.size > 0.8 || m.y > u.last.y) u.size = Math.min(SIZE, u.size + dt * 0.4); o.scale.setScalar(u.size); // it fits its hatch, and grows a little over life size on the way up
   u.animate(dt, m.f, stage.camera, v);
   if (m.f === 2 || m.f === 3) {
-    air.ride(m, d); const back = m.f === 2 ? 14 : 7;
+    air.ride(m, d); const back = ((m.f === 2 ? 14 : 7) * SIZE) / 1.25;
     if (m.y - dy * back > 0) stage.plumes.lay(o, m.x - dx * back, m.y - dy * back, m.z - dz * back, dx, dy, dz, m.f === 2 ? 'hyper' : 'scorch', m.f === 2 ? 1 : 0.35 + 0.65 * ramp(500, 1200, v));
     if (u.v < SOUND && v >= SOUND) { air.strike(m.x, m.y, m.z); if (cam.distanceTo(o.position) < 1500) bang(stage, u, m); }
     // Whoever it flies past or comes down on hears it once it has gone by

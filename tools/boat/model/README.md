@@ -42,7 +42,7 @@ In the living quarters whatever can be held, sat on or worked at leaves a mark w
 
 ## The after end
 
-`aft.py` holds the rooms `reactor`, `auxiliary.1` to `.3` and `engine`; `machinery.py` the shapes they share. Each room runs through `finished`: `run_on` carries short pipe ends on to the next surface and prints the ends that lead nowhere (bag handles and pieces nobody can see may stay), `tone` takes the evenness out of the paint and wears the floor along `WAYS`.
+`aft.py` holds the rooms `reactor`, `auxiliary.1` to `.3` and `engine`; `machinery.py` the shapes they share. Each room runs through `finished`: `run_on` carries short pipe ends on to the next surface and prints the ends that lead nowhere (bag handles and pieces nobody can see may stay), `tone` takes the evenness out of the paint and wears the floor along `WAYS`. Floors: `grating` needs the same numbers in the `holes` of the floor and of what closes it from below, and a `sump` or a lit bilge under it, or it looks into black. Rails: `rail` (on posts), `bar` (on a wall or machine), `over` (overhead, hangs itself), `grab` (short grip); each remembers its points and `write_holds` writes them. After new pipes along a walkway run `test/life-aft.test.js`: `clear.mjs` can say that nothing is lost although one of two ways round is shut.
 
 - **Hull grows thinner** aft of frame 31: start with `Hull(boat, deck, z0, z1)` instead of `Deck`. `y=` gives a room that is open over several decks its own floor.
 - **`Works` instead of `Room`**: thin pipes get fewer sides, small blocks no rounded edges. A third fewer triangles, nothing to be seen of it.

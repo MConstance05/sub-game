@@ -6,7 +6,7 @@ import { USUAL } from '../boats/index.js';
 const along = (from, step, n) => Array.from({ length: n }, (_, i) => from + step * i), P = USUAL.places;
 export const PLACES = P; // by the letter that names them
 export const CRUISE = P.c, AIRDEFENCE = P.s, SILOS = P.n, COUNTERS = P.a, TUBES = P.t, DECOYS = P.d, MINEPORTS = P.m, BUOYHATCH = P.b[0];
-export const LEAN = USUAL.lean, SPLAY = USUAL.splay, LIES = USUAL.lies, ARRAYPORT = USUAL.array;
+export const LEAN = USUAL.lean, SPLAY = USUAL.splay, LIES = USUAL.lies, SIZES = USUAL.sizes ?? null, ARRAYPORT = USUAL.array;
 
 // The canister launcher: 24 tubes in three rows, on a lift behind the silos. Two volleys of twelve share them,
 // taking every other tube. LAUNCHER measures from the middle of the boat; the tubes from the pin the box tilts on
@@ -45,6 +45,12 @@ export function rises(o, s, dt, rate, long, lean = 0) { // true while some of it
   o.y += rate * dt;
   if (o.push) { const p = o.push, k = Math.exp(-dt * 1.6); o.x += p.x * dt; o.z += p.z * dt; p.x *= k; p.z *= k; }
   return false;
+}
+// Out of a slanted tube with a lining of its own (a boat that says so with `tubes`): it keeps to the middle of the tube, whatever the boat does, until its tail is outside. True while some of it is inside
+export const LANE = USUAL.tubes ? { long: USUAL.lies.tube + 5.6 } : null;
+export function slides(o, s, dt, rate) {
+  if (!LANE || o.out >= LANE.long || !s?.alive) return false; const out = (o.out = Math.min(LANE.long, (o.out ?? 0) + rate * dt)), [x, y, z] = o.at, a = o.turned;
+  Object.assign(o, outAt(s, [x + Math.sin(a) * out, y, z - Math.cos(a) * out])); o.hdg = s.hdg + a; o.pitch = s.pitch; return true;
 }
 export const portsOf = (s) => (s.ports?.size ? { pt: [...s.ports.keys()] } : {}); // the ones standing open, for drawing
 

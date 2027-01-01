@@ -76,11 +76,11 @@ Devices: torpedoes, cruise missiles, hypersonics, SLBMs, defensive missiles, min
 | 4.5 | Yellow ladder grips: clipping really gone | ◐ corrected in `108e6d8`, to be checked again |
 | 4.6 | Toilets with plumbing | ● all toilets, basins, showers, laundry (`toilet`, `basins`, `shower`, `washery`) |
 | 4.7 | Mirrors reflect | ✓ every mirror of the living quarters (`mirrors.js`, `test/aboard-mirrors.test.js`); the player's own figure is not in them yet: it has to be drawn on layer `ONLY` |
-| 4.8 | Floors by compartment: sheet, nonslip, rubber, access panels, grating, instead of small tiles | ◐ living quarters (`living.py`) done: sheet, epoxy, grit, studs, quarry, checker plate |
-| 4.9 | Diagrams of the boat with YOU ARE HERE, right for each place | ◐ living quarters (`living.py`): lobby, mess, cabins, berths, forward decks 1 and 2 |
-| 4.10 | Flicker, gaps, floating, clipping, unfinished surfaces | ◐ living quarters (`living.py`): search finds no gap, flicker only of single pixels from far away |
-| 4.11 | Film at 0:23.5 of the machinery walk: camera through a yellow fitting? | – |
-| 4.12 | Night and emergency light: nothing black, mood kept; strips, signs, lamps on equipment, soft reflection. Every room, corridor, ladder, door in all three | ◐ living quarters (`living.py`): 5 to 12 % of the places dark at night, 0 to 3 % in emergency (`dark.mjs`) |
+| 4.8 | Floors by compartment: sheet, nonslip, rubber, access panels, grating, instead of small tiles | ◐ living quarters (`living.py`) done: sheet, epoxy, grit, studs, quarry, checker plate; after end done: checker plates with lifting slots, open gratings with the bilge below, nonslip coat at doors, ladders and lockers |
+| 4.9 | Diagrams of the boat with YOU ARE HERE, right for each place | ◐ living quarters (`living.py`): lobby, mess, cabins, berths, forward decks 1 and 2; after end done: one in each of its five areas |
+| 4.10 | Flicker, gaps, floating, clipping, unfinished surfaces | ◐ living quarters (`living.py`): search finds no gap, flicker only of single pixels from far away; after end done: 454 views searched with doors open and shut, no gaps; specks of a few pixels at a distance left |
+| 4.11 | Film at 0:23.5 of the machinery walk: camera through a yellow fitting? | ✓ yes: a battery lantern hung 1.7 m high over the walkway beside the gearbox; it is on the hull's side now, and three cables over the stern walkway lie above 2.2 m |
+| 4.12 | Night and emergency light: nothing black, mood kept; strips, signs, lamps on equipment, soft reflection. Every room, corridor, ladder, door in all three | ◐ living quarters (`living.py`): 5 to 12 % of the places dark at night, 0 to 3 % in emergency (`dark.mjs`); after end: 0 to 7 % of the places dark in night light (`dark.mjs`) |
 
 ## 5. Going outside
 
