@@ -21,3 +21,4 @@ test('a dive waits for who is on deck, but not for ever', () => {
   const x = boat(2); x.a.m.send('sit', { post: 'helm' }); x.captain.sit('me', 'table'); up(x); x.view.top = true; x.go(0.2); assert.equal(x.captain.onDeck(), 1); x.a.m.send('in', { m: { t: 'in', thr: 2, rud: 0, dive: -1, auto: true, autoSam: false } }); x.go(4); assert.equal(x.me().dive, 0);
   x.go(10); assert.equal(x.me().dive, -1); x.end();
 });
+test('the crew ordered to periscope depth gets there, so that the masts work', () => { const x = boat(1, { inside: true }); flat(x); x.captain.order('crew', { depth: 20 }); x.go(60); assert.ok(x.g().mastUp(x.me()), `${x.me().y}`); assert.ok(x.me().y < -17); x.end(); });
