@@ -1,0 +1,89 @@
+// The damage blueprint (docs/submarine-damage-design.md, section 12): a small side view that is always there, and the board for damage control. Drawn from the description of the boat, so that every room, door,
+// tube and machine stands where it really is. Reads `me.dm` through read.js and sends only orders the host allows. Nothing in here opens by itself, and nothing needs it
+import next from '../boats/next.js';
+import { openings } from '../boats/openings.js';
+import { register } from '../boats/register.js';
+import { pressureAt, radiusAt } from '../../boats/shape.js';
+import { boatState, holesOf, hurt, jobsOf, levelOf, openState, reserveOf, shareOf, stateOf, teamsOf, upOf } from './read.js';
+
+const r1 = (v) => Math.round(v * 10) / 10 + 0, esc = (t) => String(t).replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`), line = (p) => p.map(([z, y], i) => `${i ? 'L' : 'M'}${r1(z)} ${r1(-y)}`).join(''), half = next.hull.half;
+export const ROOM = { torpedo: 'Torpedo room', cruise: 'Forward missiles', command: 'Command', silos: 'Missile room', reactor: 'Reactor', auxiliary: 'Auxiliary', engine: 'Engine room' };
+export const PRIORITY = [['balanced', 'Balanced'], ['flooding', 'Flooding'], ['propulsion', 'Propulsion'], ['power', 'Power'], ['weapons', 'Weapons'], ['sensors', 'Sensors'], ['depth', 'Depth']];
+const LIST = register(next), PARTS = new Map(LIST.map((r) => [r.id, r])), DOORS = openings(next).filter((o) => o.kind === 'door');
+// What is always on the board; anything else appears when something is wrong with it
+const SHOWN = /^(cruise|silo|sam|anti|tube)\.\d+$|^(mine\.(port|star)|seascan|launcher|sonar|reactor|turbine\.(port|star)|generator\.(port|star)|gear|motor|battery|diesel|switches|switches\.aux|pumps|hydraulics|chillers|fans|air|blow|computers|helm|rams\.(port|star)|scope\.0|scope\.1|radar|radio|rudder|planes)$/, TUBES = /^(cruise|silo|sam|anti|tube)\.\d+$/;
+const RESERVES = [['motor', 'Emergency motor'], ['hand', 'Hand steering'], ['helm', 'Second helm'], ['pump', 'Emergency pump'], ['diesel', 'Diesel']];
+
+// ---- lines that never change
+const STEPS = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
+function outline() {
+  const zs = [...STEPS(-half, next.hull.nose.from, 14), ...STEPS(next.hull.tail.from, half - 3, 16)], k = next.casing, top = zs.map((z) => [z, radiusAt(next.hull, z)]), low = [...zs].reverse().map((z) => [z, -radiusAt(next.hull, z)]), s = next.sail, parts = [`${line([...top, ...low])}Z`];
+  parts.push(line([[k.from - 4, radiusAt(next.hull, k.from - 4)], [k.from + 3, k.y], [s.from, k.y]]), line([[s.to, k.y], [k.to - 4, k.y], [k.to + 6, radiusAt(next.hull, k.to + 6)]]), line([[s.from - 0.6, k.y], [s.from + 0.6, s.top - 0.5], [s.from + 1.6, s.top], [s.to - 1.2, s.top], [s.to, k.y]]));
+  const d = next.drive, [a, b] = d.duct; parts.push(`${line([[a, d.radius], [b, d.radius * 0.86], [b, -d.radius * 0.86], [a, -d.radius]])}Z`); return parts.join('');
+}
+const fins = () => LIST.filter((r) => r.kind === 'fin' && /^(rudder|planes)$/.test(r.id)).map((r) => { const f = next.fins.find((q) => q.id === r.id); if (!f.up) { const [, y0, z0, , y1, z1] = r.bounds; return [r.id, `M${r1(z0)} ${r1(-y1 - 0.25)}H${r1(z1)}V${r1(-y0 + 0.25)}H${r1(z0)}Z`]; } return [r.id, `${line(f.shape.map(([z, o]) => [z, o]))}Z${line(f.shape.map(([z, o]) => [z, -o]))}Z`]; });
+const inner = () => next.rooms.map((r) => { const zs = STEPS(r.from, r.to, 6); return [r.id, `${line([...zs.map((z) => [z, pressureAt(next, z)]), ...[...zs].reverse().map((z) => [z, -pressureAt(next, z)])])}Z`, r]; });
+let fixed = null; const lines = () => (fixed ??= { hull: outline(), fins: fins(), rooms: inner() });
+// Which colour a room has: red while it is being lost or is given up, amber while water or work is in it
+export function toneOf(me, room) { if (!hurt(me)) return ''; if ((me.dm.g ?? []).includes(room)) return 'gone'; const open = holesOf(me).some((h) => h.room === room && h.left > 0.01), w = shareOf(me, room); return open || w > 0.5 ? 'bad' : w > 0 || holesOf(me).some((h) => h.room === room) ? 'warn' : ''; }
+// The surface stands level, so in a boat that leans it lies slanted in the drawing
+function water(me, r) { const s = shareOf(me, r.id); if (!s) return ''; const up = upOf(me), y = levelOf(r.id, s, up), t = -up[2] / up[1], m = (r.from + r.to) / 2, at = (z) => r1(-(y + t * (z - m))); return `<path class="water" clip-path="url(#bp-%-${r.id})" d="M${r.from} ${at(r.from)}L${r.to} ${at(r.to)}V9H${r.from}Z"/><path class="level" clip-path="url(#bp-%-${r.id})" d="M${r.from} ${at(r.from)}L${r.to} ${at(r.to)}"/>`; }
+function star(h) { const z = h.z, y = -Math.cos(h.a) * 5.9, k = h.left > 0.01; if (!k) return `<rect class="patch" x="${r1(z - 0.9)}" y="${r1(y - 0.9)}" width="1.8" height="1.8"/>`; const p = []; for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283, r = i % 2 ? 0.7 : h.kind === 's' ? 1.2 : 1.9; p.push([z + Math.sin(a) * r, -(y - Math.cos(a) * r)]); } return `<path class="hole" d="${line(p)}Z"/>`; }
+
+/** The drawing as the inside of an <svg>. id: a word of its own, for two drawings on one page. big: with tubes, machines, doors, teams. pick: what is chosen */
+export function drawing(me, { id = 's', big = false, pick = null } = {}) {
+  const L = lines(), out = []; out.push(`<defs>${L.rooms.map(([n, d]) => `<clipPath id="bp-${id}-${n}"><path d="${d}"/></clipPath>`).join('')}</defs><path class="hull" d="${L.hull}"/>`);
+  for (const [n, d] of L.fins) out.push(`<path class="fin ${stateOf(me, n)}" data-part="${n}" d="${d}"/>`);
+  for (const [n, d, r] of L.rooms) { const t = toneOf(me, n); out.push(`${t === 'gone' ? `<path class="fill gone" d="${d}"/>` : ''}${hurt(me) ? water(me, r).replaceAll('%', id) : ''}<path class="room ${t}${pick === n ? ' pick' : ''}" data-room="${n}" d="${d}"><title>${esc(ROOM[n])}</title></path>`); }
+  if (big) {
+    for (const f of next.floors) if (!f.x) out.push(`<path class="deck" d="M${f.from} ${r1(-f.y)}H${f.to}"/>`);
+    const all = LIST.filter((p) => p.kind !== 'fin' && (SHOWN.test(p.id) || (stateOf(me, p.id) !== 'whole' && p.room))).map((p) => [p, stateOf(me, p.id)]).sort(([, a], [, b]) => RANK[a] - RANK[b]);
+    for (const [p, s] of all) { let [x0, y0, z0, , y1, z1] = p.bounds; if (/^(cruise|silo|sam|anti)\./.test(p.id)) { const m = (z0 + z1) / 2, w = (z1 - z0) * 0.44; [z0, z1] = x0 + p.bounds[3] < 0 ? [m - w, m - 0.06] : [m + 0.06, m + w]; } y1 = Math.min(y1, 13.4); const w = Math.max(0.5, z1 - z0), h = Math.max(0.5, y1 - y0), c = `${s}${pick === p.id ? ' pick' : ''}`, round = p.id === 'reactor' || p.id === 'sonar'; out.push(`<g class="part ${c}" data-part="${p.id}"><title>${esc(p.name)}${s === 'whole' ? '' : `: ${s}`}</title>${round ? `<circle cx="${r1((z0 + z1) / 2)}" cy="${r1(-(y0 + y1) / 2)}" r="${r1(Math.min(w, h) / 2)}"/>` : `<rect x="${r1(z0)}" y="${r1(-y1)}" width="${r1(w)}" height="${r1(h)}" rx="0.15"/>`}${s === 'destroyed' ? `<path d="M${r1(z0)} ${r1(-y1)}l${r1(w)} ${r1(h)}m0 ${r1(-h)}l${r1(-w)} ${r1(h)}"/>` : s === 'disabled' || s === 'mending' ? `<path d="M${r1(z0)} ${r1(-y0)}l${r1(w)} ${r1(-h)}"/>` : ''}</g>`); }
+    for (const o of DOORS) { const s = openState(me, o.id), [, y, z] = o.at, bad = /jammed|torn/.test(s), open = s === 'open' || s === 'jammed open' || s === 'torn'; out.push(`<g class="door ${bad ? 'bad' : open ? 'open' : ''}" data-door="${o.id}"><title>${esc(s === 'shut' ? 'Door, shut' : `Door, ${s}`)}</title><rect class="touch" x="${r1(z - 1)}" y="${r1(-y - 1.3)}" width="2" height="2.6"/><rect x="${r1(z - 0.22)}" y="${r1(-y - 1)}" width="0.44" height="2"/></g>`); }
+  }
+  for (const h of holesOf(me)) out.push(star(h));
+  for (const t of teamsOf(me)) { if (t.stage === 'ready' && !big) continue; const [, y, z] = t.at; out.push(`<g class="team ${t.stage === 'at work' ? 'work' : ''}"><circle cx="${r1(z)}" cy="${r1(-y - 0.9)}" r="${big ? 0.95 : 1.5}"/>${big ? `<text x="${r1(z)}" y="${r1(-y - 0.45)}">${t.n + 1}</text>` : ''}</g>`); }
+  return out.join('');
+}
+const RANK = { whole: 0, damaged: 1, tended: 2, mending: 3, disabled: 4, destroyed: 5 };
+export const BOX = `-67 -14.6 ${half + 69} 22.4`; // what of the drawing is in the picture
+// ---- words
+const deg = (v) => Math.round(Math.abs(v) * 57.3), pc = (v) => `${Math.round(v * 100)}%`;
+export function workOf(me) {
+  const teams = teamsOf(me), holes = holesOf(me); return jobsOf(me).map((j) => { const by = teams.filter((t) => t.job === j.n && t.stage !== 'ready'), h = j.kind === 'plug' ? holes.find((q) => q.n === j.target) : null, name = j.kind === 'plug' ? `Seal the hole, ${ROOM[h?.room]?.toLowerCase() ?? ''}` : j.kind === 'free' ? 'Free a jammed door' : PARTS.get(j.target)?.name ?? String(j.target); return { ...j, name, by: by.map((t) => t.n + 1), at: by.some((t) => t.stage === 'at work'), left: Math.max(0, ...by.map((t) => t.todo ?? 0)) }; }).sort((a, b) => b.by.length - a.by.length);
+}
+export function headline(me) { // one line over the small view
+  if (!hurt(me)) return ''; const s = boatState(me).state; if (s !== 'sailing') return { 'command room being lost': 'Command room flooding', lost: 'Boat lost' }[s] ?? s; const open = holesOf(me).filter((h) => h.left > 0.01).sort((a, b) => b.area * b.left - a.area * a.left)[0]; if (open) return `Hull breach, ${ROOM[open.room].toLowerCase()}`;
+  const wet = next.rooms.filter((r) => shareOf(me, r.id) > 0.004).sort((a, b) => shareOf(me, b.id) - shareOf(me, a.id))[0]; if (wet) return `Pumping, ${ROOM[wet.id].toLowerCase()}`; const w = workOf(me).find((q) => q.by.length); return w ? `Repairing ${w.name.toLowerCase()}` : '';
+}
+const row = (a, b, c = '') => `<div><span>${a}</span><b class="${c}">${b}</b></div>`;
+function columns(me, pick, was) {
+  const b = boatState(me), holes = holesOf(me), part = pick && PARTS.get(pick), room = part ? part.room : pick ?? 'cruise', share = shareOf(me, room), trend = was === undefined || Math.abs(share - was) < 1e-4 ? '' : share > was ? ', rising' : ', falling', mine = LIST.filter((p) => p.room === room && stateOf(me, p.id) !== 'whole').sort((p, q) => RANK[stateOf(me, q.id)] - RANK[stateOf(me, p.id)]), hs = holes.filter((h) => h.room === room), doors = DOORS.filter((o) => o.rooms.includes(room));
+  const tubes = LIST.filter((p) => TUBES.test(p.id) && p.room === room), one = part ? `<h3>${esc(part.name)}</h3>${row('State', { whole: 'works', damaged: 'works, damaged', disabled: 'out of action', destroyed: 'destroyed', mending: 'being repaired', tended: 'works, being repaired' }[stateOf(me, pick)], stateOf(me, pick) === 'destroyed' ? 'bad' : stateOf(me, pick) === 'whole' ? 'good' : 'warn')}` : '';
+  const first = `${one || `<h3>${ROOM[room]}</h3>`}${row('Water', share ? `${pc(share)}${trend}` : 'dry', share > 0.5 ? 'bad' : share ? 'warn' : '')}${hs.length ? row(hs.length > 1 ? `${hs.length} holes` : `Hole, ${Math.sin(hs[0].a) > 0.3 ? 'starboard' : Math.sin(hs[0].a) < -0.3 ? 'port' : 'on top'}`, hs.every((h) => h.left <= 0.01) ? 'patched' : `${pc(Math.max(...hs.map((h) => h.left)))} open`, hs.every((h) => h.left <= 0.01) ? 'warn' : 'bad') : ''}${row('Doors', doors.map((o) => openState(me, o.id)).every((s) => s === 'shut') ? 'all shut' : doors.filter((o) => openState(me, o.id) !== 'shut').map((o) => openState(me, o.id)).join(', '))}${tubes.length ? `<p class="tubes">${tubes.map((p) => `<i class="${stateOf(me, p.id)}" data-part="${p.id}" title="${esc(p.name)}"></i>`).join('')}</p>` : ''}${mine.filter((p) => !TUBES.test(p.id)).slice(0, 4).map((p) => row(esc(p.name), stateOf(me, p.id), stateOf(me, p.id) === 'destroyed' ? 'bad' : 'warn')).join('')}`;
+  const work = workOf(me), given = (me.dm?.g ?? []).map((r) => row(ROOM[r], 'given up', 'bad')).join(''), second = `<h4>Work, in order</h4>${work.slice(0, 6).map((w, i) => row(`<em>${i + 1}</em> ${esc(w.name)}${w.by.length ? ` <small>team ${w.by.join(', ')}</small>` : ''}`, w.at ? `${w.left} s` : w.by.length ? 'on the way' : 'waiting', w.at ? 'warn' : 'dim')).join('') || row('Nothing to repair', '')}${given}`;
+  const third = `<h4>Boat</h4>${row('Hull <small>port only</small>', `${me.hull ?? 100}%`, me.hull < 35 ? 'bad' : me.hull < 100 ? 'warn' : '')}${row('Deepest safe', `${me.cr ?? '?'} m`, -(me.y ?? 0) > (me.cr ?? 999) ? 'bad' : '')}${row('Weight', b.heavy ? `${b.heavy} t heavy` : 'balanced', b.heavy > 400 ? 'bad' : b.heavy ? 'warn' : '')}${row('Trim', deg(b.trim) ? `Bow ${b.trim < 0 ? 'down' : 'up'} ${deg(b.trim)}°` : 'level', deg(b.trim) ? 'warn' : '')}${row('List', deg(b.list) ? `${deg(b.list)}° to ${b.list > 0 ? 'starboard' : 'port'}` : 'level', deg(b.list) ? 'warn' : '')}${row('Power', pc(b.power), b.power < 0.3 ? 'bad' : b.power < 1 ? 'warn' : '')}`;
+  const fourth = `<h4>Reserves</h4>${row('Battery', b.battery < 1 ? `in use, ${Math.round(b.battery * 100)}%` : 'full', b.battery < 0.25 ? 'bad' : b.battery < 1 ? 'warn' : '')}${RESERVES.map(([k, n]) => { const s = reserveOf(me, k); return row(n, s, s === 'running' ? 'good' : s === 'starting' ? 'warn' : s === 'used up' ? 'bad' : 'dim'); }).join('')}`;
+  return `<section>${first}</section><section>${second}</section><section>${third}</section><section>${fourth}</section>`;
+}
+/** box: where it goes. order(m): sends an order to the host. Returns { small, board, toggle, update } */
+export function createBlueprint(box, { order = () => {}, sound = () => {} } = {}) {
+  const small = Object.assign(document.createElement('div'), { className: 'bp-small' }), board = Object.assign(document.createElement('div'), { className: 'bp-board', hidden: true }); small.innerHTML = `<p></p><svg viewBox="${BOX}"></svg>`;
+  board.innerHTML = `<h2>Damage control</h2><svg viewBox="${BOX}"></svg><nav class="names"></nav><div class="cols"></div><footer><div class="wants">${PRIORITY.map(([k, n]) => `<button data-want="${k}">${n}</button>`).join('')}</div><div class="does"><button data-do="first"></button><button data-do="shut">Shut every door</button><button data-do="give">Give this room up</button></div></footer>`; box.append(small, board); const tip = Object.assign(document.createElement('u'), { className: 'bp-tip', hidden: true }), at = [0, 0]; box.append(tip);
+  const [head, s1] = small.children, [, s2, names, cols, foot] = board.children, html = (el, t) => { if (el.t !== t) { el.t = t; el.innerHTML = t; } }; let me = null, pick = 'cruise', next_ = 0, sure = 0, hits = 0, pulse = 0, was = {}, trend = {};
+  const api = { small, board, get open() { return !board.hidden; }, get pick() { return pick; }, toggle(on = board.hidden) { board.hidden = !on; document.body.classList.toggle('bp-open', on); next_ = 0; tip.hidden = !on; if (on) { at[0] = innerWidth / 2; at[1] = innerHeight / 2; api.point(0, 0); const h = holesOf(me).find((q) => q.left > 0.01); if (h) pick = h.room; } },
+    // The mouse belongs to the game all the time, so the board has a pointer of its own
+    point(dx, dy) { at[0] = Math.min(innerWidth - 2, Math.max(0, at[0] + dx)); at[1] = Math.min(innerHeight - 2, Math.max(0, at[1] + dy)); tip.style.transform = `translate(${at[0]}px, ${at[1]}px)`; const q = api.under(); tip.dataset.says = q?.closest('.part,.door')?.querySelector('title')?.textContent ?? ''; },
+    under: () => { const q = document.elementFromPoint(...at); return q && board.contains(q) ? q : null; }, click() { api.under()?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); },
+    // m: the boat of the snapshot, or null. Four times a second is enough; a new hole at once
+    update(m, now = performance.now()) {
+      me = m; small.hidden = !m; if (!m) { if (!board.hidden) api.toggle(false); return; } const n = holesOf(m).length; if (n > hits) { pulse = now + 2400; next_ = 0; } hits = n; small.classList.toggle('pulse', now < pulse); if (now < next_) return; next_ = now + 250;
+      html(s1, drawing(m, { id: 's' })); html(head, esc(headline(m))); if (board.hidden) return; const cur = Object.fromEntries(next.rooms.map((r) => [r.id, shareOf(m, r.id)])); if (now - (was.at ?? 0) > 1200) { trend = was; was = { ...cur, at: now }; }
+      html(s2, drawing(m, { id: 'b', big: true, pick })); const from = -67, wide = half + 69; html(names, next.rooms.map((r) => { const t = toneOf(m, r.id), w = shareOf(m, r.id); return `<span class="${t}" data-room="${r.id}" style="left:${(((r.from + r.to) / 2 - from) / wide) * 100}%">${ROOM[r.id]}<b>${t === 'gone' ? 'Shut for good' : w ? pc(w) : ''}</b></span>`; }).join(''));
+      const room = PARTS.has(pick) ? PARTS.get(pick).room : pick; html(cols, columns(m, pick, trend[room])); const want = m.dm?.q ?? 'balanced'; for (const b of foot.querySelectorAll('[data-want]')) b.classList.toggle('on', b.dataset.want === want); const f = foot.querySelector('[data-do=first]'), g = foot.querySelector('[data-do=give]'); f.textContent = PARTS.has(pick) ? 'Repair this first' : 'Repair this room first'; g.disabled = room === 'command' || !room || (m.dm?.g ?? []).includes(room); g.textContent = now < sure ? 'Press again: shut for good' : 'Give this room up';
+    } };
+  board.addEventListener('click', (e) => { const q = e.target.closest('[data-part],[data-door],[data-room],[data-want],[data-do]'); if (!q || !me) return; const { part, door, room, want, do: does } = q.dataset; next_ = 0; sound();
+    if (part) { if (pick === part) order({ a: 'dc', first: part }); pick = part; } else if (door) order({ a: 'way', id: door, open: !/open|torn/.test(openState(me, door)) }); else if (room) pick = room; else if (want) order({ a: 'dc', want });
+    else if (does === 'first') order({ a: 'dc', first: pick }); else if (does === 'shut') { for (const o of DOORS) if (openState(me, o.id) === 'open') order({ a: 'way', id: o.id, open: false }); } else if (does === 'give') { const now = performance.now(), r = PARTS.has(pick) ? PARTS.get(pick).room : pick; if (now < sure) { sure = 0; order({ a: 'dc', give: r }); } else sure = now + 3000; } api.update(me); });
+  return api;
+}
