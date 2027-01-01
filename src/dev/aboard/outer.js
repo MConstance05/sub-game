@@ -8,6 +8,7 @@ import { HOLD, LAUNCHER, DECK } from '../../sim/ports.js';
 import { takeWet } from '../../view/wetshader.js';
 import { layOut } from '../../view/wetness.js';
 import { takeSea } from '../../view/subsea.js';
+import { shared, SKY } from '../../view/water.js';
 import { SUB } from '../../sim/constants.js';
 import { radiusAt as thick } from '../../boats/shape.js';
 import { bowFlow } from './bowflow.js';
@@ -33,12 +34,22 @@ function slices({ a, parts }) { // the parts as geometries: the skin, all doors 
   const doors = parts.filter((p) => DOORS.has(p.kind)); let at = 0; const spans = new Map(doors.map((p) => [p.name, [at, (at += p.count)]])); return { spans, parts, skin: cut(parts.filter((p) => !p.kind)), shut: cut(doors), each: new Map(parts.filter((p) => p.kind).map((p) => [p.name, { ...p, geometry: cut([p], p.pivot) }])) };
 }
 
+// The pane of the bridge: clear, with the sky in it where one looks along it, and dried salt at its lower edge. It hangs on the screen's frame (bridge() in tools/boat/model/hull.py), which goes up and down with it
+let pane = null; const glass = () => {
+  if (!pane) { const P = [], U = [], I = [], y = 0.07 - 1.22; // the frame is drawn stowed, 1.22 m down
+     for (let i = 0; i <= 12; i++) { const t = -0.48 + 0.08 * i; for (const h of [0, 0.335]) { P.push(t, y + h, -0.53 + 0.105 * (t / 0.48) ** 2); U.push(t, h / 0.335); } if (i < 12) I.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3); }
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
+    pane = [g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: shared, vertexShader: 'varying vec3 vP, vN; varying vec2 vU; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; vU = uv; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `varying vec3 vP, vN; varying vec2 vU; uniform sampler2D uNoise; uniform float uTime, uFogDensity; uniform vec3 uSun, uFog; ${SKY} void main() { vec3 v = normalize(cameraPosition - vP), N = normalize(vN); if (dot(N, v) < 0.0) N = -N; float F = 0.05 + 0.95 * pow(1.0 - dot(N, v), 5.0), salt = 0.10 * smoothstep(0.35, 0.0, vU.y + 0.08 * sin(vU.x * 31.0) + 0.05 * sin(vU.x * 73.0)); vec3 r = reflect(-v, N); r.y = abs(r.y) + 0.03; gl_FragColor = vec4(mix(skyColor(normalize(r)), vec3(0.55) * uAir, salt / (salt + F)), min(F + salt + 0.03, 0.9)); }` })]; }
+  const o = new THREE.Mesh(...pane); o.renderOrder = 6; return o;
+};
+
 export function createOuter() {
   if (!shape) throw new Error('loadOuter first'); const g = new THREE.Group(), skin = hullMaterial({ vertexColors: true }, null, false, COAT), damage = skin.userData.damage, moving = hullMaterial({ vertexColors: true }, damage, 'moving', COAT); damage.uHull.value = g.matrixWorld;
   const body = new THREE.Mesh(shape.skin, skin), shut = new THREE.Mesh(shape.shut, skin), made = new Map(); g.add(body, shut); g.rotation.order = 'YXZ';
   const part = (n) => { let o = made.get(n); if (!o) { const p = shape.each.get(n); o = new THREE.Mesh(p.geometry, moving); o.position.fromArray(p.pivot); o.userData = { ...p, geometry: undefined, v: 0 }; made.set(n, o); g.add(o); } return o; };
   const pose = (o, v) => { const p = o.userData, k = ease(Math.min(1, Math.max(0, v))); o.position.fromArray(p.pivot); if (p.slide?.length) { const n = p.slide.length; p.slide.forEach((s, i) => o.position.addScaledVector(V.fromArray(s), ease(Math.min(1, Math.max(0, v * n - i))))); } if (p.angle) o.quaternion.setFromAxisAngle(V.fromArray(p.axis), p.angle * k); p.v = v; };
-  for (const p of shape.parts) if (p.kind && !DOORS.has(p.kind)) part(p.name);
+  for (const p of shape.parts) if (p.kind && !DOORS.has(p.kind)) part(p.name); part('mast.bridge').add(glass());
   const names = shape.parts.filter((p) => DOORS.has(p.kind)).map((p) => p.name), leaves = (id) => names.filter((n) => n === id || n.startsWith(`${id}.`));
   let spin = 0; const u = g.userData; u.water = damage; u.names = names; u.parts = shape.parts;
   // How far doors stand open: { 'silo.3': 0 to 1 }. Those that are shut are one mesh together; a door is drawn by itself only while it stands open, or has been torn off (`off`)
@@ -49,15 +60,18 @@ export function createOuter() {
     let o = ruins.get(n); if (!o) {
       const p = shape.each.get(n), geo = p.geometry.clone(), P = geo.attributes.position, C = geo.attributes.color, s = [...n].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7), ax = new THREE.Vector3().fromArray(p.axis), slid = p.slide?.length > 1; geo.computeBoundingBox(); geo.computeBoundingSphere();
       const mid = geo.boundingBox.getCenter(new THREE.Vector3()), R = geo.boundingSphere.radius, x = p.pivot[0] + mid.x, y = p.pivot[1] + mid.y, out = new THREE.Vector3(x, Math.max(0, y), 0); if (y > 6) out.x *= 0.1; out.normalize(); const from = slid ? new THREE.Vector3(0, 0, geo.boundingBox.max.z) : V.set(0, 0, 0).clone(), q = new THREE.Vector3();
-      for (let i = 0; i < P.count; i++) { q.fromBufferAttribute(P, i).sub(from); const a = q.dot(ax), far = slid ? -q.z / (2 * R) : Math.sqrt(Math.max(0, q.lengthSq() - a * a)) / (1.7 * R), k = Math.min(1, far), b = a / R; // how far from the hinge, and where along it
-        const up = R * (0.42 * k * k * Math.sin(b * 2.1 + s) + 0.20 * k * Math.sin(b * 4.7 + s * 1.7 + k * 3) + (slid ? 0.30 * k * k : 0)) + R * 0.03 * Math.sin(q.x * 17 + s) * Math.sin(q.z * 15 + q.y * 13); P.setXYZ(i, P.getX(i) + out.x * up, P.getY(i) + out.y * up, P.getZ(i) - (slid ? 0 : k * k * R * 0.10 * Math.sin(s + b)));
-        const c = 0.16 + 0.34 * (0.5 + 0.5 * Math.sin(q.x * 6 + q.y * 5 + s) * Math.sin(q.z * 7 + s)) * (1 - 0.5 * k); C.setXYZ(i, C.getX(i) * c * 1.15, C.getY(i) * c, C.getZ(i) * c * 0.9); }
-      const N = geo.attributes.normal.clone(), M = geo.attributes.normal; geo.computeVertexNormals(); for (let i = 0; i < M.count; i++) if (M.getX(i) * N.getX(i) + M.getY(i) * N.getY(i) + M.getZ(i) * N.getZ(i) < 0) M.setXYZ(i, -M.getX(i), -M.getY(i), -M.getZ(i)); o = new THREE.Mesh(geo, moving); o.position.fromArray(p.pivot); if (slid) o.position.addScaledVector(V.fromArray(p.slide[0]), 1).addScaledVector(V.fromArray(p.slide[1]), 0.25 + (s % 5) * 0.08); else { o.quaternion.setFromAxisAngle(ax, p.angle * (0.35 + (s % 7) * 0.07)); o.rotateOnAxis(V.set(0, 1, 0), ((s % 5) - 2) * 0.05); } ruins.set(n, o); g.add(o);
+      const N = geo.attributes.normal, n_ = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), a_ = new THREE.Vector3(), b_ = new THREE.Vector3(); let far = 0, k = 0, b = 0;
+      // Where a point of the whole door lies now: one side bent up, the rest nearly flat, as thick steel is. far: how far from the hinge, b: where along it
+      const bend = (q, to) => { const a = q.dot(ax); far = slid ? -q.z / (2 * R) : Math.sqrt(Math.max(0, q.lengthSq() - a * a)) / (1.7 * R); k = Math.min(1, far); b = a / R;
+        const up = R * (0.30 * k * k * Math.max(0, Math.sin(b * 1.6 + s)) ** 2 + 0.05 * k * Math.sin(b * 4.7 + s * 1.7 + k * 3) + (slid ? 0.22 * k * k : 0)) + R * 0.012 * Math.sin(q.x * 17 + s) * Math.sin(q.z * 15 + q.y * 13); to.copy(q).addScaledVector(out, up); if (!slid) to.z -= k * k * R * 0.10 * Math.sin(s + b); return to; };
+      for (let i = 0; i < P.count; i++) { q.fromBufferAttribute(P, i).sub(from); n_.fromBufferAttribute(N, i); t1.set(Math.abs(n_.x) < 0.8 ? 1 : 0, Math.abs(n_.x) < 0.8 ? 0 : 1, 0).cross(n_).normalize(); t2.crossVectors(n_, t1); const e = 0.02; bend(a_.copy(q).addScaledVector(t1, e), t1); bend(b_.copy(q).addScaledVector(t2, e), t2); bend(q, a_); t1.sub(a_); t2.sub(a_); b_.crossVectors(t1, t2).normalize(); N.setXYZ(i, b_.x, b_.y, b_.z); P.setXYZ(i, a_.x + from.x, a_.y + from.y, a_.z + from.z);
+        const c = 0.16 + 0.34 * (0.5 + 0.5 * Math.sin(q.x * 6 + q.y * 5 + s) * Math.sin(q.z * 7 + s)) * (1 - 0.5 * k), torn = Math.max(0, Math.min(1, (far - 0.80 + 0.10 * Math.sin(b * 11 + s)) * 14)) * 0.7; C.setXYZ(i, C.getX(i) * c * 1.15 * (1 - torn) + 0.16 * torn, C.getY(i) * c * (1 - torn) + 0.125 * torn, C.getZ(i) * c * 0.9 * (1 - torn) + 0.10 * torn); }
+      o = new THREE.Mesh(geo, moving); o.position.fromArray(p.pivot); if (slid) o.position.addScaledVector(V.fromArray(p.slide[0]), 1).addScaledVector(V.fromArray(p.slide[1]), 0.25 + (s % 5) * 0.08); else { o.quaternion.setFromAxisAngle(ax, p.angle * (0.35 + (s % 7) * 0.07)); o.rotateOnAxis(V.set(0, 1, 0), ((s % 5) - 2) * 0.07); o.rotateOnAxis(V.set(0, 0, 1), ((s % 3) - 1) * 0.08); } ruins.set(n, o); g.add(o);
     } o.visible = true;
   };
   u.doors = (list, off = []) => { const want = new Map(); for (const [n, o] of ruins) o.visible = false; for (const [id, v] of Object.entries(list)) if (v > 0) for (const n of leaves(id)) want.set(n, v); for (const id of off) for (const n of leaves(id)) want.set(n, -1); for (const n of loose) if (!want.has(n)) { loose.delete(n); part(n).visible = false; } for (const [n, v] of want) { loose.add(n); const o = part(n); o.visible = v > 0; if (v > 0) pose(o, v); else ruin(n); } settle(); };
   u.masts = (list) => { for (const [n, o] of made) if (o.userData.kind === 'mast') { const v = list[n.slice(5)] ?? 0; pose(o, v); o.visible = v > 0.001; } };
-  u.steer = ({ rudder = 0, dive = 0, folded = 0 }) => { for (const o of made.values()) { const p = o.userData, s = p.name.endsWith('port') || p.name.endsWith('down') ? -1 : 1; if (p.kind === 'rudder') o.quaternion.setFromAxisAngle(V.fromArray(p.axis), rudder * p.angle * s); else if (p.kind === 'stern') o.quaternion.setFromAxisAngle(V.fromArray(p.axis), -dive * p.angle * s); else if (p.kind === 'bow') { o.quaternion.setFromAxisAngle(V.fromArray(p.axis), dive * p.angle * s * (1 - folded)); o.position.fromArray(p.pivot).addScaledVector(V.fromArray(p.slide[0]), folded); o.visible = folded < 0.99; } } };
+  u.steer = ({ rudder = 0, dive = 0, folded = 0 }) => { for (const o of made.values()) { const p = o.userData, s = p.name.endsWith('port') || p.name.endsWith('down') ? -1 : 1; if (p.kind === 'rudder') o.quaternion.setFromAxisAngle(V.fromArray(p.axis), rudder * p.angle * s); else if (p.kind === 'stern') o.quaternion.setFromAxisAngle(V.fromArray(p.axis), -dive * p.angle * s); else if (p.kind === 'plug') o.visible = folded < 0.01; else if (p.kind === 'bow') { o.quaternion.setFromAxisAngle(V.fromArray(p.axis), dive * p.angle * s * (1 - folded)); o.position.fromArray(p.pivot).addScaledVector(V.fromArray(p.slide[0]), folded); o.visible = folded < 0.99; } } };
   u.turn = (dt, speed) => { spin -= dt * speed * 0.7; part('rotor').rotation.z = spin; };
   // ---- what the game asks of a boat (src/view/boat.js), so that it can sail in the real sea: address of the game with the word nextboat, only for developers
   const spot = (z, a) => { const r = thick(next.hull, z); return [Math.sin(a) * r, Math.cos(a) * r, z]; };

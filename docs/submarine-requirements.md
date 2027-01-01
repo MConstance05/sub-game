@@ -54,14 +54,14 @@ The crew walks by `src/dev/aboard/crew/` (limbs, figure, ways, mind, brace). `no
 
 | | Requirement | State |
 | --- | --- | --- |
-| 3.1 | New references; looked at close, in play, over and under water, and standing on it | – |
-| 3.2 | Shape, tiles, seams, access, sail, bridge, masts, hatches with hinges, seals and insides, fins, propulsor, drains | – |
-| 3.3 | Wetness, weathering, runoff, bow wave, spray, foam, wake. Modern and maintained | – |
-| 3.4 | Every weapon and device leaves from its own opening and fits it; inside and outside agree | – |
-| 3.5 | Doors open first, real mechanics, no clipping, no change of size | – |
-| 3.6 | Effects at the right place, water disturbed, damaged gear behaves so, other players see the same | – |
-| 3.7 | Insides of the torpedo tube doors are missing: correct, and check every other hatch | – |
-| 3.8 | Film of each launch, slow and at normal speed | – |
+| 3.1 | New references; looked at close, in play, over and under water, and standing on it | ● five further photographs; seen in the viewer, in play from 12 places over and under water and from the deck; independent review, 8 faults corrected |
+| 3.2 | Shape, tiles, seams, access, sail, bridge, masts, hatches with hinges, seals and insides, fins, propulsor, drains | ● plates, screws, vents, sockets, numbers, steps; lids with frames, seals, goosenecks in brackets, wheels and dogs; fairings at the fins; shutters at the bow planes; blades, ring and cone of the propulsor; glass and a step on the bridge. Left: wear on the mast tubes |
+| 3.3 | Wetness, weathering, runoff, bow wave, spray, foam, wake. Modern and maintained | ● water streams from the slots after coming up, wet rubber shines evenly, foam lies on the hull as far as the stern. Left: water off the mast heads, flags |
+| 3.4 | Every weapon and device leaves from its own opening and fits it; inside and outside agree | ✓ `test/newboat-rules.test.js`; every kind watched in a recorded match (`tools/boat/deploy.mjs`) |
+| 3.5 | Doors open first, real mechanics, no clipping, no change of size | ✓ one constant size for each weapon (`sizes` in `next.js`), checked against its tube; doors open first; a missile passing close to its open lid was looked at, not measured |
+| 3.6 | Effects at the right place, water disturbed, damaged gear behaves so, other players see the same | ◐ no bubbles inside a tube any more; destroyed doors hang bent and burnt. Others get the same messages; not watched on a second computer. What shows through a hole belongs to part 1 |
+| 3.7 | Insides of the torpedo tube doors are missing: correct, and check every other hatch | ✓ lined tubes, sleeves and ledges; all other hatches looked into, insides made for the ones for people, sail door, bridge and mast doors |
+| 3.8 | Film of each launch, slow and at normal speed | ◐ the tool films all 18, slow and at normal speed; the films are made on a computer with a graphics card |
 
 Devices: torpedoes, cruise missiles, hypersonics, SLBMs, defensive missiles, mines, countermeasures, SeaScan, radio buoys, all others.
 
