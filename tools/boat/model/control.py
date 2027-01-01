@@ -5,6 +5,8 @@ from kit import *
 from parts import *
 from leaf import leaf
 from structure import cutout, air, round_off
+from board import youarehere
+from trunks import way_out
 
 D, R, SKIN = 2.9, 5.55, 5.9            # deck, inner edge of the frames, pressure hull
 Z0, Z1 = -23.94, -12.94                # inner faces of the two walls
@@ -81,17 +83,44 @@ def strip_torpedo(m):
     legend(m, 'TUBE READY', -.05, .046)
     with m.push((.088, 0, .004)): m.turned([[.036, .005], [.036, .012], [.029, .012]], K['yellow'], 'plastic', 28); m.turned([[.022, .005], [.022, .022], [.019, .026], [0, .027]], K['red'], 'plastic', 26)
     legend(m, 'FIRE', .088, .060, .013, 0xffd9d0)
+def launch_key(m, k, name):
+    """One of the two locks that release a nuclear missile, .24 x .13 m, its y looks out of the panel: a display that says what is wanted, a lamp, and under a striped cover the lock with its key in a clip beside it.
+    Key and cover move (src/dev/aboard/keybox.js); what the movement needs is written down with them in the boat's metres"""
+    far = lambda p: (m.M @ np.asarray(p, float) + m.T).tolist(); ways = {a: unit(m.M @ np.asarray(v, float)).tolist() for a, v in (('right', (1, 0, 0)), ('up', (0, 1, 0)), ('near', (0, 0, 1)))}
+    m.box(.244, .010, .134, 0x2b3033, 'paint', r=.004, at=(0, .002, 0)); screws(m, [], z=0) if False else None
+    for x in (-.114, .114):
+        for z in (-.059, .059): m.turned([[.0045, 0], [.0045, .002], [.0018, .0028], [0, .0028]], K['steel'], 'steel', 8, at=(x, .007, z))
+    with m.push((-.055, .007, -.012), UP): m.box(.112, .074, .010, K['bezel'], 'plastic', r=.003, at=(0, 0, .002)); m.screen(f'keys.{k}', .102, .064, at=(0, 0, .0073))
+    with m.push((-.055, .0072, .046), UP): m.word(name, .0105, ink=0xe8e8e0)
+    # the well of the lock: a red field with a raised steel collar, the two positions of the key, the clip the key lives in
+    m.box(.096, .003, .112, K['red'], 'paint', r=.002, at=(.062, .008, 0)); m.box(.082, .0016, .098, 0x1c2022, 'plastic', r=.001, at=(.062, .0098, 0))
+    lock, rest = (.041, .0106, .006), (.088, .0165, .018)
+    with m.push(lock): m.turned([[.0185, 0], [.0185, .005], [.0165, .0075], [.0125, .0075], [.0118, .006], [0, .006]], K['steel'], 'steel', 32); m.box(.0028, .0012, .0125, 0x050607, 'plastic', r=0, at=(0, .0064, 0)); m.box(.0022, .0004, .006, 0xf0f0e8, 'plastic', r=0, at=(0, .0078, -.0145))
+    for t, x, z in (('SAFE', .041, -.0225), ('RELEASE', .0735, -.0215)):
+        with m.push((x, .0108, z), UP): m.word(t, .0068, ink=0xf4f4ea)
+    with m.push((.047, .0108, .041), UP): m.word('TWO KEYS', .0075, ink=0xffd76a)
+    for z in (.006, .020): m.box(.013, .0055, .004, 0x5a6266, 'plastic', r=.0008, at=(rest[0], .0125, z))
+    with m.mover(f'key.{k}', rest, (0, 1, 0), lock=far(lock), **ways): # lies along z, its tip away from the hand
+        with m.push(rest):
+            brass = 0xd9b45c; m.box(.0022, .0068, .030, brass, 'steel', r=.0003, at=(0, 0, -.015)); [m.box(.0024, .0022, .0026, brass, 'steel', r=.0002, at=(0, -.0040, -.010 - j * .0052)) for j in range(4)]
+            with m.push((0, 0, .002), ('x', np.pi / 2)): m.turned([[0, 0], [.0052, 0], [.0052, .004], [0, .004]], brass, 'steel', 16)
+            with m.push((0, 0, .0145), ('z', np.pi / 2)): o = [(np.cos(a) * .0125, np.sin(a) * .0105) for a in np.linspace(0, 2 * np.pi, 25)[:-1]]; m.plate([(x, z) for x, z in o], .0032, [0xb3261e, 0x1f5f9e][k == 'b'], 'plastic', at=(0, -.0016, 0), plane='xz')
+    with m.mover(f'keycover.{k}', (.110, .0125, 0), (0, 0, 1), lid=-1.9, up=ways['up']): # hinged on the right, clear enough to see that the key is there
+        for z in (-.0535, .0535): m.box(.094, .030, .003, K['red'], 'plastic', r=.001, at=(.063, .026, z))
+        m.box(.003, .030, .110, K['red'], 'plastic', r=.001, at=(.0165, .026, 0)); m.box(.003, .030, .110, K['red'], 'plastic', r=.001, at=(.1095, .026, 0))
+        m.box(.094, .003, .110, 0x16181a, 'plastic', r=.0008, at=(.063, .0420, 0)); m.box(.090, .002, .106, K['red'], 'plastic', r=.0005, at=(.063, .0398, 0))
+        for j in range(-4, 5): # slanting stripes, cut off at both sides
+            q = [(.008 + j * .0270 + a, b) for a, b in ((0, .0542), (.0135, .0542), (.1219, -.0542), (.1084, -.0542))]
+            for side, lim in ((1, .0172), (-1, .1088)):
+                cut = []
+                for (x0, y0), (x1, y1) in zip(q, q[1:] + q[:1]):
+                    i0, i1 = side * (x0 - lim) >= 0, side * (x1 - lim) >= 0; cut += [(x0, y0)] if i0 else []
+                    if i0 != i1: k = (lim - x0) / (x1 - x0); cut.append((lim, y0 + k * (y1 - y0)))
+                q = cut
+            if len(q) > 2: m.plate(q, .0005, 0xb98a08, 'plastic', at=(0, .0434, 0), plane='xz')
+        m.box(.014, .005, .030, K['red'], 'plastic', r=.001, at=(.012, .040, 0))
 def strip_missile(m):
-    for k, t in enumerate(('CAPTAIN', 'WEAPONS')):
-        with m.push((-.085 + k * .075, 0, .002)): 
-            m.turned([[.021, .005], [.021, .012], [.017, .014], [0, .014]], K['steel'], 'steel', 24)
-            if k: m.box(.004, .03, .016, K['brass'], 'steel', r=.001, at=(0, .026, 0)); m.turned([[.013, 0], [.013, .004], [.006, .004], [.006, 0]], K['brass'], 'steel', 16, at=(0, .044, 0)); m.box(.018, .0015, .04, K['red'], 'cloth', r=.0005, at=(.004, .014, .034))
-            else: m.box(.0025, .001, .012, K['dark'], 'plastic', r=0, at=(0, .0145, 0))
-        legend(m, t, -.085 + k * .075, -.040)
-    for k in range(2):
-        with m.push((.072 + k * .042, .005, -.022)): toggle(m, guard=True)
-        with m.push((.072 + k * .042, .005, .036)): push(m, lit=[0xff5a45, 0x59e08a][k], w=.026)
-        legend(m, ['ARM', 'SAFE'][k], .072 + k * .042, .058)
+    with m.push((-.008, .003, .002)): launch_key(m, 'b', 'WEAPONS KEY')
 def strip_defence(m):
     with m.push((-.085, 0, .006)): m.turned([[.040, .005], [.040, .008], [.034, .009]], K['yellow'], 'plastic', 30); m.turned([[.012, .005], [.012, .022], [.030, .024], [.031, .034], [.024, .041], [0, .044]], K['red'], 'plastic', 30)
     legend(m, 'DECOYS NOW', -.085, .058, .0095, 0xffe7c0)
@@ -128,6 +157,7 @@ def top_sticks(m):
         with m.push((.0, .0306, .068), UP): m.word('SEASCAN', .011, ink=0xd8dcd8)
 def top_phone(m):
     with m.push((.56, .004, -.10), ('x', -np.pi / 2)): phone(m, cord=False)
+NEAR = .565 # where the strip lies; at the missile desk it has changed places with the touch panel, because a seated person's hand has to come to the launch key
 STRIP = dict(sonar=strip_sonar, flank=strip_sonar, tracks=strip_keys, torpedoes=strip_torpedo, missiles=strip_missile, defence=strip_defence, damage=strip_damage)
 TOP = dict(log=top_printer, chart=top_chart, drones=top_sticks, radio=top_phone)
 def desk(m, id, name, clutter=0):
@@ -150,7 +180,7 @@ def desk(m, id, name, clutter=0):
     slope = np.arctan2(.165, .09); ax = ('x', np.pi / 2 - (np.pi / 2 - slope) - 0) # lies in the strip: its y looks out of it
     with m.push((0, .797 + .0825, -.445), ('x', slope)):
         for s in (-1, 1): # a small touch panel and a row of controls on either side
-            with m.push((s * .27, .001, 0), UP): m.box(.27, .125, .012, K['bezel'], 'plastic', r=.004, at=(0, 0, .004)); m.screen(f'{id}.touch{0 if s < 0 else 1}', .245, .10, at=(0, 0, .0112))
+            with m.push((NEAR if s > 0 and id == 'missiles' else s * .27, .001, 0), UP): m.box(.27, .125, .012, K['bezel'], 'plastic', r=.004, at=(0, 0, .004)); m.screen(f'{id}.touch{0 if s < 0 else 1}', .245, .10, at=(0, 0, .0112))
             if s > 0 and id in STRIP: continue # this side belongs to the work of the desk
             for k in range(6):
                 with m.push((s * (.45 + (k % 3) * .034), .002, -.03 + (k // 3) * .034)): push(m, lit=[0x59e08a, 0xffb340, 0x7fd8ff, 0x59e08a, 0xff5a45, 0x59e08a][(k + clutter) % 6] if (k * 7 + clutter) % 4 else None)
@@ -162,7 +192,7 @@ def desk(m, id, name, clutter=0):
                 with m.push((s * (.485 if q < .5 else .625), .0012, .0)): 
                     with m.push((0, 0, 0), UP): m.word(t, .0085, ink=0xc9ced0)
         if id in STRIP:
-            with m.push((.565, 0, 0)): m.box(.285, .006, .158, 0x3b4144, r=.003, at=(0, .002, 0)); STRIP[id](m)
+            with m.push((.272 if id == 'missiles' else NEAR, 0, 0)): m.box(.285, .006, .158, 0x3b4144, r=.003, at=(0, .002, 0)); STRIP[id](m)
         for k in range(5):
             with m.push((-.08 + k * .04, .001, 0)): push(m, 0x2c3033, .024, [0x59e08a, None, 0xffb340, None, 0x7fd8ff][k])
     # displays: two beside each other, two above them that lean over
@@ -216,6 +246,7 @@ def helm(m):
 def table(m):
     """The tactical table: 1.15 x 2.2 m, 0.95 m high, a display as large as its top, a rail all round. Round its middle on the floor"""
     L, W, H = 2.2, 1.15, .95; g = K['graphite']
+    m.box(1.0, .006, 2.05, K['bezel'], r=.002, at=(0, .9075, 0)) # a frame round the glass, so that nobody looks past it to the floor
     m.box(.66, .09, 1.5, K['dark'], at=(0, .045, 0)); m.box(.72, .60, 1.56, g, r=.02, at=(0, .39, 0))
     for s in (-1, 1): # doors, slots, cable gland, a step for the foot
         for k in range(3):
@@ -234,6 +265,12 @@ def table(m):
     for s in (-1, 1): # small panels in the flank, below the rail
         for z in (-.6, .1, .75):
             with m.push((s * .526, .865, z), ('y', s * np.pi / 2)): m.box(.26, .06, .008, K['dark'], 'plastic', r=.003); [m.box(.02, .02, .006, [K['key'], K['key'], K['grey'], K['amber']][k % 4], 'plastic', r=.002, at=(-.1 + k * .028, 0, .006)) for k in range(8)]; m.dot(0x59e08a, .003, at=(.12, .012, .0045))
+def table_key(m):
+    """The command key, on a bracket at the after end of the table, to the right of whoever works there. Zero as the table's"""
+    m.box(.262, .050, .150, K['graphite'], 'paint', r=.006, at=(.37, .895, 1.176)); m.box(.262, .012, .156, K['cheek'], 'paint', r=.004, at=(.37, .918, 1.176))
+    for x in (.28, .46): m.box(.022, .05, .10, K['graphite'], r=.003, at=(x, .868, 1.10)); m.pipe([[x, .875, 1.13], [x, .80, 1.05]], .009, K['steel'], 'steel', 8)
+    m.pipe([[.37, .872, 1.18], [.37, .80, 1.17], [.37, .70, 1.02], [.34, .62, .80]], .009, K['cable'], 'rubber', 8, bend=.05)
+    with m.push((.37, .922, 1.176)): launch_key(m, 'a', 'COMMAND KEY')
 def instruments(m, w, h, name, kind):
     """The panels beside the helm, front at +z, zero at the floor: 'port' instruments, 'star' ballast and air"""
     d = .6; m.box(w, h, d, K['cheek'], r=.012, at=(0, h / 2, -d / 2)); m.box(w - .04, .08, .02, K['dark'], at=(0, .06, .004)); m.box(w - .06, h * .36, .014, 0x33393d, r=.005, at=(0, h * .27, .006)); [m.box(.6, .009, .005, K['dark'], 'plastic', r=.001, at=(-.5 + (k // 8) * 1.0, h * .16 + (k % 8) * .022, .014)) for k in range(16)]; m.box(w - .06, h * .47, .014, 0x2b3034, r=.005, at=(0, h * .73, .006)); m.word(name, .035, at=(0, h * .945, .0135), ink=0xd8dcd8)
@@ -297,9 +334,8 @@ def overhead(m, frames, lights):
         for k in range(14): z = za + 1.0 + k * .68; m.pipe([[s * 1.98, y(2.12), z], [s * 2.16, y(2.17), z + .05], [s * 2.36, y(2.10), z + .06], [s * 2.52, y(1.99), z + .08]], .010, K['cable'], 'rubber', 6, bend=.08); m.hold((s * 2.52, y(1.978), z + .08), (0, -1, 0), .9, .010, K['cable'], 'rubber')
     for x, z, red in lights:
         with m.push((x, y(2.075), z), ('z', np.sign(x) * .16 if x else 0)): light(m, 1.12, .28)
-    # The hatch to the sail, dogged shut, and its ladder folded up beside it
-    with m.push((0, y(2.555), -18.9), ('x', np.pi)): m.turned([[.56, 0], [.56, .07], [.50, .075], [.50, .035], [.44, .034], [.37, .033], [.30, .032], [.24, .031], [.20, .0305], [.16, .030], [.12, .030], [.07, .030], [0, .030]], K['white'], 'paint', 40); [m.box(.06, .03, .12, K['steel'], 'steel', at=(np.cos(a) * .5, .085, np.sin(a) * .5)) for a in np.arange(8) * np.pi / 4]; wheel_ = m.push((0, .1, 0)); wheel(m, .16, K['steel']); m.pop(); m.rod(.03, .1, K['steel'], n=12)
-    for s in (-1, 1): m.box(.05, .11, .07, K['steel'], 'steel', r=.004, at=(s * .17, y(2.50), -18.36)); m.box(.07, .018, .05, K['steel'], 'steel', r=.004, at=(s * .17, y(2.452), -18.385)) # hooks that take the ladder
+    # The hatch to the sail (trunks.py), and its ladder folded up beside it
+    way_out(m, 'sail')
     X0 = .52; zl = (-17.0, -14.65); [m.box(.028, .065, zl[1] - zl[0], K['yellow'], 'paint', r=.005, at=(X0 + s * .17, y(2.205), sum(zl) / 2)) for s in (-1, 1)]; [m.pipe([[X0 - .17, y(2.205), q], [X0 + .17, y(2.205), q]], .012, K['steel'], 'steel', 8) for q in np.arange(zl[0] + .14, zl[1], .28)]; [m.box(.40, .010, .03, K['dark'], 'rubber', r=.003, at=(X0, y(2.167), q)) for q in (-16.7, -15.1)]; [m.hold((X0 + s * .205, y(2.18), q), (0, 1, 0), .6, .008, K['trim']) for q in (-16.7, -15.1) for s in (-1, 1)]
     m.box(.30, .05, .004, K['yellow'], 'plastic', r=.001, at=(X0, y(2.205), zl[1] + .004)); m.push((X0, y(2.205), zl[1] + .0068)); m.word('LADDER TO SAIL', .024, ink=0x15181a); m.pop()
     # Speakers, loose air manifolds with their quick couplings, sprinklers, junction boxes
@@ -321,6 +357,7 @@ def walls(m, boat, frames):
     with m.push((.74, D + .1, z + .1)): extinguisher(m)
     for x in (-1.9, 1.9): 
         with m.push((x, D + 2.08, z + .16)): lantern(m)
+    youarehere(m, 'control', (-2.10, D + 1.55, Z1 - .0125), np.pi)
     # The light wall behind the room: cream panels with strips over the joints, the opening with a black rubber frame
     z = Z1; w0 = boat['doors']['control-lobby']['wide'] / 2; m.throats.append([0, D, D + 2.05, 2 * w0, Z1, -1]); m.cell = .1; hole = lambda p: np.hypot(p[0], p[1]) > SKIN + .1 or (abs(p[0]) < w0 and p[1] < D + 2.05); m.grid((5, D, z), (-10, 0, 0), (0, 3.0, 0), K['cream'], hole=hole, nu=100, nv=30); round_off(m, SKIN - .1012); m.cell = .14
     for x in (-3.1, -2.1, -1.1, 1.1, 2.1, 3.1): h = min(roof(x, 5.6) - D, 2.6); m.box(.045, h, .008, K['trim'], 'steel', r=.002, at=(x, D + h / 2, z - .004), skip='Z')
@@ -330,7 +367,7 @@ def walls(m, boat, frames):
         with m.push((.0, D + 2.2, .004)): m.word('CONTROL ROOM', .05, ink=0x20262a)
         with m.push((-1.05, D + 1.52, .05)): monitor(m, 'wall.0', .86, .54, .05, handles=False)
         with m.push((1.12, D + 1.52, .05)): monitor(m, 'wall.1', .86, .54, .05, handles=False)
-        for x, h, w, hh, d, n in ((-1.05, .92, .62, .42, .2, 'CHARTS'), (1.12, .92, .62, .42, .2, 'PUBLICATIONS'), (-2.0, 1.55, .5, .75, .24, 'FIRST AID'), (2.05, 1.55, .5, .75, .24, 'EMERGENCY SUITS')):
+        for x, h, w, hh, d, n in ((-1.05, .92, .62, .42, .2, 'CHARTS'), (1.12, .92, .62, .42, .2, 'PUBLICATIONS'), (-2.0, 1.55, .5, .75, .24, 'FIRST AID'), (2.05, .80, .5, .75, .24, 'EMERGENCY SUITS')):
             with m.push((x, D + h, .008)): cabinet(m, w, hh, d, K['pale'], n)
         with m.push((-.72, D + 1.08, .0)): phone(m)
         with m.push((.74, D + .1, .1)): extinguisher(m)
@@ -348,7 +385,7 @@ def walls(m, boat, frames):
             with m.push((x, yy, f), ('y', -s * np.pi / 2)): cabinet(m, .42, .3, .12, [K['pale'], 0x9aa39c, 0x767e80][k % 3], None, door=k % 2 == 0)
 
 def build(boat):
-    m = Room(); boat['doors'] = {d['id']: d for d in boat['doors']}; at = {p['id']: p for p in boat['parts']}
+    m = Room(); m.boat = boat; boat = dict(boat); boat['doors'] = {d['id']: d for d in boat['doors']}; at = {p['id']: p for p in boat['parts']}
     frames = shell(m, boat); deck(m); bulkhead(m, Z0, 1, boat['doors']['cruise-command.upper'], 0xa2aaa0)
     lights = [(s * .98, z, 1) for s in (-1, 1) for z in (-22.1, -20.35, -18.5, -16.6, -14.6)]; lights = [(x * 1.0, z, r) for x, z, r in lights]
     overhead(m, frames, lights); walls(m, boat, frames); n = 0
@@ -371,7 +408,7 @@ def build(boat):
         with m.push((s * .47, D + 1.62, -22.62), ('y', -s * .12), ('x', .12)): monitor(m, f'pilot.{0 if s < 0 else 1}', .9, .56, .06)
         m.pipe([[s * .47, D + 1.88, -22.68], [s * .47, D + 2.5, -22.68]], .02, K['trim'], 'steel', 10); m.box(.16, .12, .03, K['graphite'], at=(s * .47, D + 1.72, -22.70))
     b = at['table']['box']
-    with m.push((0, D, b[2])): table(m) # nothing lies on the glass: every part of it is a button or the chart
+    with m.push((0, D, b[2])): table(m); table_key(m) # nothing lies on the glass: every part of it is a button or the chart
     for id, k, name in (('plot.port', 'port', 'SHIP INSTRUMENTS'), ('plot.star', 'star', 'BALLAST CONTROL')):
         b = at[id]['box']; s = np.sign(b[0])
         with m.push((s * (abs(b[0]) - b[3] / 2), D, b[2]), ('y', -s * np.pi / 2)): instruments(m, b[5], b[4], name, k)

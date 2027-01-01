@@ -12,6 +12,8 @@ const open = 'for (const d of w.doors.values()) d.want = d.open = 1;';
 const SCENES = {
   'outside, behind the submarine': ['aboard.enter(false);'],
   'control room, from the back towards the helm': [at(0.95, -13.8, 0)],
+  'displays over the helm, cameras off': [at(0, -20.6, 0) + "aboard.order('view', { views: { 'pilot.0': 'page', 'pilot.1': 'page', 'wall.0': 'page' } });"],
+  'displays over the helm, two cameras': [at(0, -20.6, 0) + "aboard.order('view', { views: {} });"],
   'control room, from the helm towards the back': [at(0.95, -20.2, 3.1)],
   'control room, turning round in the middle': [at(0.95, -17.2, 0), 'w.yaw = t * 1.1;'],
   'control room, close to one of the crew': [at(0.95, -18.2, 1.3)],

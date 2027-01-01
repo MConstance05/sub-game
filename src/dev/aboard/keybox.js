@@ -1,0 +1,57 @@
+// The two locks for a nuclear launch as they are seen: covers that open, keys that are taken from their clip, put in and turned, and the small display beside each. Nothing is decided here
+// (launchkeys.js does that, on the captain's page); everybody aboard sees the same, from `state.keys`. The pieces and their places come with the room (launch_key in tools/boat/model/control.py)
+import * as THREE from 'three';
+import { KEYS, TURN } from './launchkeys.js';
+import { INK } from './displays.js';
+
+const W = 408, H = 256, clamp = (v) => Math.min(1, Math.max(0, v)), ease = (v) => { const k = clamp(v); return k * k * (3 - 2 * k); }, part = (v, a, b) => ease((v - a) / (b - a)), V = (a) => new THREE.Vector3(...a), FONT = '"Barlow Condensed", system-ui, sans-serif';
+// The way of a key, 0 in its clip to 1 turned: lifted and stood up, held over the lock, put in, turned
+export const wayOfKey = (v) => ({ lift: part(v, 0, 0.3), over: part(v, 0.18, 0.46), in: part(v, 0.46, 0.66), turn: part(v, 0.7, 1) });
+const IN = 0.66, HALF = Math.PI / 2, ANGLE = 0.95;
+
+export function createKeybox(room, watch) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H * 2 }), g = canvas.getContext('2d', { alpha: false }), texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.flipY = false; texture.minFilter = THREE.LinearMipmapLinearFilter; texture.anisotropy = 8;
+  const ids = ['a', 'b'], box = {}; room.show((id) => (id === 'keys.a' ? [0, 0, 1, 0.5] : id === 'keys.b' ? [0, 0.5, 1, 0.5] : null), texture);
+  for (const k of ids) { const o = room.movers.get(`key.${k}`); if (!o) return null; box[k] = { rest: V(o.pivot), lock: V(o.lock), right: V(o.right), up: V(o.up), near: V(o.near), v: 0, open: 0, said: '', hand: null }; const b = box[k]; b.mid = b.lock.clone().addScaledVector(b.right, -0.044).addScaledVector(b.near, 0.014); }
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), T = new THREE.Quaternion(), P = new THREE.Vector3(), N = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1); let t = 0, had = null, sounds = [];
+
+  function pose(k) {
+    const b = box[k]; room.move(`keycover.${k}`, -1.9 * ease(b.open)); if (b.v <= 0) { room.pose(`key.${k}`, null); return; } const w = wayOfKey(b.v);
+    P.copy(b.rest).addScaledVector(b.up, 0.045 * w.lift * (1 - w.over)); const over = M_(b.lock, b.up, 0.058 - 0.036 * w.in); P.lerp(over, w.over); Q.setFromAxisAngle(b.right, -HALF * w.lift); T.setFromAxisAngle(b.up, -ANGLE * w.turn); Q.premultiply(T);
+    room.pose(`key.${k}`, M.compose(P, Q, ONE).multiply(N.makeTranslation(-b.rest.x, -b.rest.y, -b.rest.z)));
+  }
+  const M_ = (p, d, by) => p.clone().addScaledVector(d, by);
+  function draw(k, q, name) {
+    const y = k === 'b' ? H : 0, mine = q?.[k], o = q?.[k === 'a' ? 'b' : 'a'], n = q ? Math.max(0, Math.ceil(q.left)) : 0, held = q?.wait ? Math.ceil(q.wait) : 0;
+    const [word, c] = !q ? ['LOCKED', INK.dim] : q.go ? ['RELEASED', INK.green] : mine.s === 2 ? [held ? `HELD  ${held}` : 'TURNED', INK.amber] : mine.s === 1 ? ['TURNING', INK.amber] : ['TURN KEY', INK.amber], said = [word, n, o?.s, mine?.s, q?.n, name].join('|'); if (said === box[k].said) return; box[k].said = said;
+    const text = (s, x, yy, size, col = INK.text, a = 'left', w = 600) => { g.font = `${w} ${size}px ${FONT}`; g.fillStyle = col; g.textAlign = a; g.fillText(s, x, y + yy); }; g.fillStyle = INK.back; g.fillRect(0, y, W, H); g.textBaseline = 'alphabetic';
+    text(q ? `${q.n} MISSILE${q.n === 1 ? '' : 'S'}` : 'STRATEGIC', 16, 42, 34, q ? INK.text : INK.dim); text(q ? `${n} s` : 'SAFE', W - 16, 42, 34, q ? INK.cyan : INK.green, 'right');
+    g.fillStyle = c; g.globalAlpha = q ? (q.go ? 0.9 : 0.2) : 0.08; g.fillRect(12, y + 58, W - 24, 92); g.globalAlpha = 1; g.strokeStyle = c; g.lineWidth = 3; g.strokeRect(13.5, y + 59.5, W - 27, 89); text(word, W / 2, 124, 66, q?.go ? INK.back : c, 'center', 700);
+    for (const [i, [d, v]] of [['COMMAND', q?.a], ['WEAPONS', q?.b]].entries()) { const x = 20 + i * (W / 2 - 4), on = v?.s === 2; g.fillStyle = on ? INK.green : v?.s === 1 ? INK.amber : '#122a31'; g.strokeStyle = on ? INK.green : INK.dim; g.lineWidth = 3; g.beginPath(); g.arc(x + 16, y + 200, 15, 0, Math.PI * 2); g.fill(); g.stroke(); text(d, x + 42, 211, 31, on ? INK.text : INK.dim); }
+    texture.needsUpdate = true;
+  }
+  // The officer's hand: the crew's own movement where there is one, and until then somebody who can reach it from their seat puts a hand there
+  function give(b) {
+    if (watch.turnKey) { watch.turnKey(b.hand, { at: b.lock.toArray(), face: b.up.toArray(), turn: ANGLE, lean: 40 }); return; } const p = watch.list.find((q) => q.id === b.hand); if (!p || p.gone || watch.away.has(p.id)) return;
+    const x = b.lock.x - p.x, z = b.lock.z - p.z, c = Math.cos(p.h), s = Math.sin(p.h); if (Math.hypot(x, z) > 0.95) return; p.lay.take({ r: { x: x * c + z * s - 0.02, y: b.lock.y - p.y + 0.075, z: -x * s + z * c + 0.07, tip: -8, turn: 0, roll: 0, curl: 0.5 }, l: { x: -0.15, y: 0.70, z: -0.20, tip: 14, turn: 6, roll: 0, curl: 0.16 }, lean: 15, look: [0.3, 0.45] }); p.left = 2.4;
+  }
+  const me = {
+    lock: (k) => box[k].lock, up: (k) => box[k].up,
+    texture, box, get sounds() { const l = sounds; sounds = []; return l; }, // what was heard since the last time: [what, where]
+    /** How the picture of somebody at this lock is: { at, look } */
+    eye: (k) => { const b = box[k]; return { at: b.mid.clone().addScaledVector(b.up, 0.34).addScaledVector(b.near, 0.17), look: b.mid }; }, far: (k, at) => Math.hypot(box[k].lock.x - at[0], box[k].lock.z - at[2]),
+    step(dt, q) {
+      t += dt; const on = !!q; if (on !== !!had) sounds.push([on ? 'open' : 'shut', null]);
+      for (const k of ids) {
+        const b = box[k], s = q?.[k].s ?? 0, was = had?.[k].s ?? 0, v0 = b.v, want = s ? 1 : on && (b.v > 0.5 || was === 2) ? IN : 0, go = dt / TURN; b.v = want > b.v ? Math.min(want, b.v + go) : Math.max(want, b.v - go * 1.4); b.open = clamp(b.open + (on || b.v > 0 ? dt : -dt) / 0.45);
+        if (v0 < 0.6 && b.v >= 0.6) sounds.push(['in', k]); if (v0 < 0.9 && b.v >= 0.9) sounds.push(['turn', k]); if (v0 > 0.9 && b.v <= 0.9) sounds.push(['back', k]);
+        const reach = (s === 1 && (q[k].by === 'crew' || q[k].far)) || (s === 0 && !!q?.[k === 'a' ? 'b' : 'a'].s) ? 1 : 0; // the officer's hand is on its way as soon as the other key is turned
+        if (reach && !b.hand) { b.hand = KEYS[k].officer; give(b); } else if (!reach && b.hand && b.v >= 1 - 1e-3) { watch.turnKey?.(b.hand, null); b.hand = null; }
+        pose(k); draw(k, q);
+      }
+      if (q?.go && !had?.go && had) sounds.push(['go', null]); had = q ? { a: { ...q.a }, b: { ...q.b }, go: q.go } : null;
+    },
+    dispose() { texture.dispose(); },
+  };
+  me.step(0, null); return me;
+}

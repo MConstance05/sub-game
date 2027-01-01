@@ -6,6 +6,7 @@
 // Who may do what stands in stations.js, what the crew does in crewwork.js, how the pages talk in share.js. This file joins them to the game: every key, click and order goes the way it always
 // goes, through the same gate for everybody, and the match, its host and the other players notice nothing of it
 import { createAboard, loadAboard } from './aboard.js';
+import { KEYS } from './launchkeys.js';
 import { DUTIES, STATIONS, WALKING, orderOf, createWatchbill, stationOf, succeed } from './stations.js';
 import { INK, bearingTo } from './displays.js';
 import { THROTTLES } from '../../sim/constants.js';
@@ -81,8 +82,14 @@ export async function start(game) {
     Session.prototype.send = function send(m) { if (joins || this !== game.session || !game.round) return rawSend.call(this, m); if (m.t === 'in') captain.input(m); else if (m.t === 'act') captain.gate(m); else rawSend.call(this, m); return undefined; };
     Session.prototype.receive = function receive(m) { if (!this.crewed) { this.crewed = true; const { message } = this.on; this.on = { ...this.on, message: (q) => { if (q.t === 'joined') { ids = q.id; codeHere = q.code; } const dt = captain.match(q); message(q); if (q.t === 'ev') news.heard(q.ev); plan = captain.plan(); if (q.t === 's' && !game.eyes?.id && !game.round?.watched) captain.pulse(dt); } }; } return rawReceive.call(this, m); };
   }
-  function order(kind, data = {}) { const l = ['route', 'marks', 'strike'].includes(kind); if (joins) { if (l) plan[kind] = data.list; else if (kind === 'pick') plan.lock = data.k; mate.order(kind, data); } else { captain.order(kind, data); plan = captain.plan(); } if (kind === 'pick') { play.lock = lock = plan.lock; } copy(); }
-  const copy = () => { const s = ship?.state; if (!s) return; Object.assign(s, { route: plan.route, marks: plan.marks, strike: plan.strike, conn: plan.conn, tasks: plan.tasks, steering: plan.conn.steering, staffed: staffed(), picked: play.lock }); if (joins) Object.assign(s.names, plan.names); else plan.names = s.names; };
+  function order(kind, data = {}) { const l = ['route', 'marks', 'strike'].includes(kind); if (joins) { if (l) plan[kind] = data.list; else if (kind === 'pick') plan.lock = data.k; else if (kind === 'view') plan.views = data.views; mate.order(kind, data); } else { captain.order(kind, data); plan = captain.plan(); } if (kind === 'pick') { play.lock = lock = plan.lock; } copy(); }
+  // The two launch keys: which of them is this person's, and the one Enter means. far: too far off to turn it oneself, so an officer does
+  const KEYAT = { table: 'a', missiles: 'b' }, mineKey = (k) => bill.charge(KEYS[k].duty).ids.includes(my()), mayKey = (k) => (mineKey(k) || bill.size === 1 ? null : `${STATIONS[KEYS[k].duty].name} has it`);
+  const myKey = () => { const q = plan.keys; if (!q || q.go || !inside) return null; const l = ['a', 'b'].filter((k) => (mineKey(k) || bill.size === 1) && q[k].s === 0), k = l.includes(KEYAT[ship?.post?.id]) ? KEYAT[ship.post.id] : l[0]; return k && !['a', 'b'].some((o) => o !== k && q[o].s && q[o].by === my()) ? { k, far: KEYAT[ship?.post?.id] !== k && (ship?.keybox?.far(k, ship.who.at) ?? 9) > 1.3 } : null; };
+  const turnKey = () => { const q = myKey(); if (q) order('key', q); return !!q; }, silos = () => !!(me()?.ip || me()?.iq), callable = () => silos() && !(bill.may(my(), 'strike') && bill.may(my(), 'icbm'));
+  const HEARD = { open: [['lever', 0.16, 0.72]], shut: [['lever', 0.14, 0.62]], in: [['lever', 0.2, 1.9]], turn: [['lever', 0.34, 1.35], ['lever', 0.26, 0.8, 0.09]], back: [['lever', 0.3, 1.6], ['denied', 0.18, 1.1, 0.06]], go: [['confirm', 0.3, 0.84], ['confirm', 0.3, 1.12, 0.2]] }; let pip = 0;
+  function hear(dt) { for (const [what, k] of ship.keybox?.sounds ?? []) { const d = k ? ship.keybox.far(k, ship.who.at) : 1.5; for (const [name, gain, rate, delay = 0] of HEARD[what]) sound.play(name, { gain: gain / (1 + 0.35 * d), rate, delay, inside: true }); } const q = plan.keys; if (q && !q.go && (pip -= dt) < 0) { pip = 3; sound.play('report', { gain: 0.03, rate: 1.5, inside: true }); } else if (!q) pip = 0; }
+  const copy = () => { const s = ship?.state; if (!s) return; Object.assign(s, { route: plan.route, marks: plan.marks, strike: plan.strike, conn: plan.conn, tasks: plan.tasks, views: plan.views, keys: plan.keys, mayKey, steering: plan.conn.steering, staffed: staffed(), picked: play.lock }); if (joins) Object.assign(s.names, plan.names); else plan.names = s.names; };
   // One target for the whole boat. Whoever may choose it does so as always, and the others see it
   function share() {
     if (play.lock !== lock) { const gone = play.lock === null && lock !== null && !play.contacts.has(lock); if (!bill.may(my(), 'pick') && !(gone && joins)) order('pick', { k: play.lock }); else lock = play.lock = plan.lock !== null && play.contacts.has(plan.lock) ? plan.lock : null; }
@@ -127,7 +134,8 @@ export async function start(game) {
   function words() {
     if (!game.round && !waiting) { box.hidden = true; return; } box.hidden = false; const crewed = bill.size > 1 || joins, sits = mine()[0], post = ship?.post, o = ship && !post && inside ? ship.near() : null;
     html(big, game.round && !(joins && mate.lost) ? '' : esc(joins && mate.lost && game.round ? 'No word from the captain' : waiting)); dot.hidden = !inside || !!post; box.classList.toggle('table', inside && post?.use === 'table');
-    html(line, !game.round || !inside ? '' : post ? post.name : o ? `<span class="${o.off ? 'off' : ''}"><kbd>E</kbd> ${o.name}${o.off ? ` <small>${o.off}</small>` : ''}</span>${also(o)}` : also(null)); aim(o);
+    const k = ship && inside && !(o?.kind === 'key') ? myKey() : null, off = ship && inside && callable() ? `<small class="also"><kbd>⌫</kbd> call the launch off</small>` : '';
+    box.classList.toggle('keys', !!(k || off)); html(line, !game.round || !inside ? '' : k ? `<kbd>Enter</kbd> ${k.far ? 'have the' : 'turn the'} ${KEYS[k.k].name.toLowerCase()}${k.far ? ' turned' : ''} <small>${Math.max(0, Math.ceil(plan.keys.left))} s to launch</small>${off}` : off && (post || !o) ? `SLBM in ${Math.max(0, Math.ceil(me().ip?.[0] ?? 0))} s${off}` : post ? (ship.screen() ? `<kbd>Click</kbd> ${ship.screenName(ship.screen())}` : post.name) : o ? `<span class="${o.off ? 'off' : ''}"><kbd>E</kbd> ${o.name}${o.off ? ` <small>${o.off}</small>` : ''}</span>${also(o)}` : also(null)); aim(o);
     const extra = post?.use === 'table' ? [['Mouse', 'point'], ['Click', 'touch'], ['Wheel', 'zoom']] : [], fights = sits === 'command' && (bill.size === 1 || bill.charge('weapons').ids.includes(my())) ? [['1', 'torpedo'], ['2', 'missile'], ['3', 'decoy']] : [];
     html(list, !game.round || !ship ? '' : post && inside ? keysHtml([...extra, ...(sits ? STATIONS[sits].help : []), ...fights, [', .', 'other station'], ['Y', 'outside'], ['E', 'get up']]) : inside ? keysHtml([[', .', 'go to a station'], ['`', 'damage control'], ['Y', 'outside']]) : '');
     // Who has what. Somebody alone outside needs none of it: that is the game as it always was
@@ -144,7 +152,7 @@ export async function start(game) {
     if (game.round !== round) { round = game.round; known.clear(); lock = null; if (ship) Object.assign(ship.state, { log: [], names: {}, trail: [], c: [] }); ways?.home(); if (!round && inside) { inside = false; document.body.classList.remove('aboard'); } }
     if (round && !round.watched) { if (me()) board(); if (!joins) { captain.step(real); if (captain.heir) lastNext = { code: captain.next }; } share(); if (ship) { feed(interp.latest); settle(); const o = others(); for (let i = 0; i < 3; i++) ship.watch.other(i, o[i]?.at ? o[i] : null); } }
     print.small.classList.toggle('out', !inside); print.update(round && !round.watched ? me() : null, now); if (inside && !me()) { ways.home(); enter(false); } if (back && joins && mate.lost && !game.round && (sought += real) > 20) go(); words(); if (rehearse && --rehearse === 0) rehearsed(); through.step(inside ? null : ship, me(), dt); news.step(dt, me()); if (!inside) { ways?.idle(dt); draw(); return; }
-    ship.step(dt); ways.step(dt); const began = performance.now(); ship.deck.render(draw, () => ship.render(stage.renderer), ship.cam); cost += (performance.now() - began - cost) * 0.05;
+    ship.step(dt); ways.step(dt); hear(dt); const began = performance.now(); if (!ship.deck.active) ship.watchOutside(dt, stage); ship.deck.render(draw, () => ship.render(stage.renderer), ship.cam); cost += (performance.now() - began - cost) * 0.05;
   };
 
   // ---- keys and mouse. These listeners come before those of the game and keep from it what is not for it: what moves somebody on foot, and what another station does
@@ -155,7 +163,7 @@ export async function start(game) {
     if (e.code === 'Backquote') { stop(e); if (once && e.shiftKey && !joins && game.session?.alone) game.session.worker.postMessage({ hit: { z: -31, a: 1.25 } }); else if (once) showPrint(); return; } // the damage blueprint
     if (e.code === 'KeyY') { stop(e); if (once) enter(!inside); return; }
     if ((e.code === 'Comma' || e.code === 'Period') && (inside || bill.size > 1)) { stop(e); if (once && ship.deck.active) say('Climb down into the boat first', 'bad'); else if (once) sit(bill.next(my(), e.code === 'Period' ? 1 : -1)); return; }
-    if (e.code === 'Enter') { stop(e); if (once) { if (plan.strike.length && !bill.may(my(), 'missile') && plan.tasks.some((t) => t.kind === 'strike')) order('launch'); else if (plan.route.length && !bill.may(my(), 'rudder')) order('steer', { on: !plan.conn.steering }); } return; }
+    if (e.code === 'Backspace' && inside && callable()) { stop(e); if (once) order('calloff'); return; } if (e.code === 'Enter') { stop(e); if (once) { if (turnKey()) return; if (plan.strike.length && !bill.may(my(), 'missile') && plan.tasks.some((t) => t.kind === 'strike')) order('launch'); else if (plan.route.length && !bill.may(my(), 'rudder')) order('steer', { on: !plan.conn.steering }); } return; }
     const code = codeOf(e), what = orderOf(code), flying = play.fly || play.scan || play.chase || hud.bigMap; // whoever flies, or rides along with something, uses the keys for that
     if (!inside) { if (what && !(flying && WALKING.has(e.code)) && !play.fly) { const no = may(what); if (no) { stop(e); if (once) say(no, 'bad'); } } return; }
     if (e.code === 'KeyE') { stop(e); if (once) use(); return; } if (e.code === 'KeyL') { stop(e); if (once) say({ white: 'White light', night: 'Night light', reserve: 'Emergency light' }[ship.lit()]); return; }
@@ -168,7 +176,7 @@ export async function start(game) {
   addEventListener('mousedown', (e) => {
     if (print.open && document.pointerLockElement) { stop(e); if (e.button === 0) print.click(); return; }
     if (!document.pointerLockElement || !game.playing()) return; if (!inside) { if (e.button === 0 && ship && me() && !hud.bigMap && !play.fly && !play.kill) { const no = may('torpedo'); if (no) { stop(e); say(no, 'bad'); } } return; }
-    stop(e); if (e.button === 2) ship.closer(true); else if (e.button === 0) { if (ship.press()) sound.click(); else if (!ship.post && ship.near()) use(); }
+    stop(e); if (e.button === 2) ship.closer(true); else if (e.button === 0) { if (ship.atKey && turnKey()) return; if (ship.press() || (ship.post && ship.camera())) sound.click(); else if (!ship.post && ship.near()) use(); }
   }, true);
   addEventListener('mouseup', (e) => { if (inside && e.button === 2) ship.closer(false); }, true); addEventListener('wheel', (e) => { if (!inside) return; e.stopImmediatePropagation(); ship.wheel(e.deltaY * (e.deltaMode === 1 ? 33 : 1)); }, { capture: true, passive: true });
   window.aboard = { enter, order, sit, rise, get bill() { return bill; }, get captain() { return captain; }, get mate() { return joins ? mate : null; }, stationOf, THROTTLES, get plan() { return plan; }, get ship() { return ship; }, get inside() { return inside; }, get cost() { return cost; } }; return window.aboard;
