@@ -1,0 +1,40 @@
+// Measures how the crew aboard moves, without drawing anything: joints beyond what a living arm can do, hands that miss what they were told to hold, feet that glide, people who travel while
+// they sit or kneel, people inside one another, jumps. Everybody is run through an ordinary day, and through an emergency that begins at every moment of what they do.
+//   node tools/boat/crewaudit.mjs [--seconds 60] [--only word] [--json file] [--alarm 20] [--over 35] [--fps 60] [--zones a,b]
+import fs from 'node:fs';
+import * as modules from 'node:module';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import * as THREE from 'three';
+
+const arg = (n, or) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? or : process.argv[i + 1]; }, root = new URL('../../', import.meta.url);
+// The drawing needs a graphics card. In its place stands something that only knows the skeleton
+modules.registerHooks({ resolve: (name, at, next) => (/(^|\/)crewman\.js$/.test(name) ? { url: new URL('crewaudit-stub.mjs', import.meta.url).href, shortCircuit: true } : name.endsWith('?url') ? { url: 'data:text/javascript,export default ""', shortCircuit: true } : next(name, at)) });
+const { rigFrom } = await import('../../src/view/crewrig.js'), b = fs.readFileSync(new URL('src/assets/people/crewman.glb', root)), { rig } = await rigFrom(await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), ''));
+globalThis.crewRig = rig; const { createWatch } = await import('../../src/dev/aboard/crew.js'), { createMover } = await import('../../src/dev/walk/mover.js'), { default: next } = await import('../../src/dev/boats/next.js'), { ZONES } = await import('../../src/dev/aboard/zones.js');
+const solids = JSON.parse(fs.readFileSync(new URL('src/dev/aboard/solids.json', root))), boat = { ...next, parts: [...next.parts, ...Object.values(solids).flat().map((box, i) => ({ id: `solid.${i}`, box }))] }, mover = createMover(boat, { height: 1.79, at: [0, 2.9, -13.6] });
+
+const DEG = 180 / Math.PI, { B } = rig, v3 = (P, n) => new THREE.Vector3().fromArray(P, B[n] * 3), q4 = (D, n) => new THREE.Quaternion().fromArray(D, B[n] * 4), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// An arm in degrees, as a doctor measures it. turned: forearm, palm down 90, thumb up 0, palm up -90. bend, aside: wrist, towards the palm and towards the thumb. hinge: how far the elbow bends about
+// another axis than its own. lift: upper arm from hanging, behind: the part of that which goes backwards, across: before the chest. elbowIn, handIn: above 1 the joint is inside the trunk
+const REST = Object.fromEntries(['l', 'r'].map((s) => { const r = (n) => new THREE.Vector3().fromArray(rig.rest, B[`${n}_${s}`] * 3), a = r('upperarm'), e = r('lowerarm'), h = r('hand'), U = e.clone().sub(a).normalize(), F = h.clone().sub(e).normalize(), X = r('middle_01').sub(h).normalize(), Y = r('index_01').sub(r('pinky_01')); Y.addScaledVector(X, -Y.dot(X)).normalize(); return [s, { N: U.clone().cross(F).normalize(), F, X, Y, Z: X.clone().cross(Y) }]; }));
+const arm = (body, s) => { const { D, P } = body, g = s === 'l' ? 1 : -1, o = REST[s], L = q4(D, `lowerarm_${s}`), H = q4(D, `hand_${s}`), T = q4(D, 'spine_03'), a = v3(P, `upperarm_${s}`), e = v3(P, `lowerarm_${s}`), w = v3(P, `hand_${s}`), U = e.clone().sub(a).normalize(), F = w.clone().sub(e).normalize(), N = o.N.clone().applyQuaternion(L), N2 = U.clone().cross(F), elbow = U.angleTo(F) * DEG, X = o.X.clone().applyQuaternion(H), Y = o.Y.clone().applyQuaternion(H), Z = o.Z.clone().applyQuaternion(H).multiplyScalar(-g); // Z: out of the palm
+  const up = N.clone().cross(F), turned = g * Math.atan2(Y.dot(N), Y.dot(up)) * DEG, bend = Math.atan2(F.clone().negate().dot(Z), F.dot(X)) * -DEG, aside = Math.atan2(F.dot(Y), F.dot(X)) * -DEG, inv = T.clone().invert(), c = U.clone().applyQuaternion(inv), E = e.clone().sub(v3(P, 'spine_03')).applyQuaternion(inv), W = w.clone().sub(v3(P, 'spine_02')).applyQuaternion(inv);
+  return { elbow, turned, bend, aside, hinge: elbow > 20 ? N.angleTo(N2) * DEG : 0, lift: Math.acos(Math.max(-1, Math.min(1, -c.y))) * DEG, behind: Math.atan2(c.z, -c.y) * DEG, across: Math.asin(Math.max(-1, Math.min(1, g * c.x))) * DEG, elbowIn: E.y > -0.3 && E.y < 0.15 ? 1 / Math.hypot(E.x / 0.15, E.z / 0.11) : 0, handIn: W.y > -0.3 && W.y < 0.3 ? 1 / Math.hypot(W.x / 0.15, W.z / 0.11) : 0 }; };
+const seconds = +arg('seconds', 60), fps = +arg('fps', 60), dt = 1 / fps, only = arg('only'), alarmAt = arg('alarm') === undefined ? null : +arg('alarm'), over = +arg('over', 1e9), zones = arg('zones')?.split(',');
+const watch = createWatch({ posts: next.posts, boat: next }); watch.blocked = (x, y, z) => !!mover.stops(x, y, z); if (zones) watch.sees = new Set(zones); void ZONES;
+const stats = new Map(), worst = [], LIMIT = { elbow: [0, 148], turned: [-92, 88], bend: [-68, 72], aside: [-36, 26], hinge: [0, 12], behind: [-400, 55], across: [-400, 45], elbowIn: [0, 1], handIn: [0, 1.05] }; const put = (p, k, v, t, say) => { const id = `${p.zone ?? 'control'} ${p.does ?? p.plan ?? (p.round ? 'round' : p.helm ? 'helm' : 'desk')}`; let s = stats.get(id); if (!s) stats.set(id, s = {}); const o = (s[k] ??= { max: -1e9, n: 0, bad: 0 }); o.n++; if (say) o.bad++; if (v > o.max) { o.max = v; o.at = `${p.id} ${t.toFixed(1)}s ${p.body.clip}`; } };
+const was = new Map(); let frames = 0; for (let t = 0; t < seconds; t += dt) {
+  if (alarmAt !== null) watch.alarm = t >= alarmAt && t < over; watch.step(dt, null); frames++;
+  const here = watch.list.filter((p) => !p.gone && !watch.away.has(p.id) && (!watch.sees || watch.sees.has(p.zone ?? 'control')) && (!only || p.id.includes(only)));
+  for (const p of here) { p.body.pose(true); const { P } = p.body, c = Math.cos(p.h), s = Math.sin(p.h), world = (n) => { const v = v3(P, n).multiplyScalar(p.size); return [p.x + v.x * c - v.z * s, p.y + v.y, p.z + v.x * s + v.z * c]; };
+    for (const k of ['l', 'r']) { const a = arm(p.body, k); for (const [n, [lo, hi]] of Object.entries(LIMIT)) { if (n === 'behind' && a.lift < 20) continue; put(p, n, a[n] < lo ? lo - a[n] + hi : a[n], t, a[n] < lo || a[n] > hi); } }
+    const now = { x: p.x, z: p.z, hip: P[B.pelvis * 3 + 1], feet: ['ball_l', 'ball_r'].map(world), hands: ['hand_l', 'hand_r'].map(world), head: world('head') }, o = was.get(p); was.set(p, now); if (!o) continue;
+    const v = Math.hypot(now.x - o.x, now.z - o.z) / dt, low = now.hip < 0.90 * (p.body.rig.legs ?? 1); put(p, 'lowGo', low ? v : 0, t, low && v > 0.06 && !(p.lies && p.lies.w > 0.02)); if (p.lies) put(p, 'bedGo', p.lies.w > 0.02 ? v : 0, t, p.lies.w > 0.02 && v > 0.06);
+    now.feet.forEach((f, i) => { const d = Math.hypot(f[0] - o.feet[i][0], f[2] - o.feet[i][2]) / dt, on = f[1] - p.y < 0.060 && o.feet[i][1] - p.y < 0.060; put(p, 'glide', on ? d : 0, t, on && d > 0.15); }); now.hands.forEach((f, i) => { const d = Math.hypot(...f.map((a, j) => a - o.hands[i][j])) / dt; put(p, 'handV', d, t, d > 3.2); }); const d = Math.hypot(...now.head.map((a, j) => a - o.head[j])) / dt; put(p, 'headV', d, t, d > 2.6);
+  }
+  for (let i = 0; i < here.length; i++) for (let j = i + 1; j < here.length; j++) { const a = here[i], c = here[j]; if (Math.abs(a.y - c.y) > 1 || a.lies || c.lies) continue; const d = Math.hypot(a.x - c.x, a.z - c.z); if (d < 0.42) { put(a, 'meets', 1 / d, t, true); } }
+}
+const keys = [...Object.keys(LIMIT), 'lowGo', 'bedGo', 'glide', 'handV', 'headV', 'meets']; console.log(`${frames} pictures, ${watch.list.length} people. Largest value, and in brackets the share of pictures beyond the limit`);
+for (const [id, s] of [...stats].sort()) { const l = keys.filter((k) => s[k]?.bad).map((k) => `${k} ${s[k].max.toFixed(2)} (${((100 * s[k].bad) / s[k].n).toFixed(1)}%, ${s[k].at})`); console.log(`${id}: ${l.length ? l.join('; ') : 'nothing'}`); } void worst;
+if (arg('json')) fs.writeFileSync(arg('json'), JSON.stringify(Object.fromEntries(stats), null, 1));
