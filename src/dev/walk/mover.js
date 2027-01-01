@@ -1,24 +1,37 @@
 // Somebody on foot in a described submarine. Their place is kept in the boat's own metres, so walking never notices how the boat moves, how deep it is or how far from
 // the middle of the map: that only comes in through the slope of the deck and the water. No page and no three.js here; test/submarine-prototype.test.js uses it too.
 import { space, bodyOf } from '../boats/fit.js';
+import { aimed, gaze, others } from '../aboard/targets.js'; import { hinge } from '../boats/hinge.js';
 
 const WALK = 1.35, RUN = 2.7, CLIMB = 1.1, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-export function createMover(boat, { height = 1.79, at, yaw = 0 } = {}) {
+export function createMover(boat, { height = 1.79, at, yaw = 0, zone = null } = {}) { // zone(x, y, z): { id, name } of a place, for the words on doors and ladders
   const s = space(boat), doors = new Map(boat.doors.map((d) => [d.id, { d, want: d.kind === 'opening' ? 1 : 0, open: d.kind === 'opening' ? 1 : 0 }])), v = [0, 0];
   const me = {
     space: s, doors, body: bodyOf(height), at: [...(at ?? boat.posts[0].at)], yaw, pitch: 0, climb: null, post: null, speed: 0, blocked: null, walked: 0,
     set height(h) { const was = me.body; me.body = bodyOf(h); if (!me.post && stops(...me.at)) me.body = was; }, get height() { return me.body.height; },
     isOpen: (d) => doors.get(d.id).open > 0.72, room: () => boat.rooms.find((r) => me.at[2] >= r.from && me.at[2] < r.to),
-    // What there is to do from here: a door, a ladder, a place to work at
-    near() {
-      if (me.climb) return null; if (me.post) return { kind: 'leave', name: `leave: ${me.post.name}` }; const [x, y, z] = me.at, ahead = (px, pz) => { const a = px - x, b = pz - z, l = Math.hypot(a, b) || 1; return (a * Math.sin(me.yaw) - b * Math.cos(me.yaw)) / l; }; let best = null, far = 9; const offer = (o, d, wide = 0.2) => { if (d < far && (d < 0.45 || o.ahead > wide)) { far = d; best = o; } };
-      for (const { d, want } of doors.values()) if (d.kind === 'hatch' && d.at[1] === y) { const q = Math.hypot(x - d.at[0], z - d.at[2]); if (q < 1.5) offer({ kind: 'door', door: d, ahead: ahead(d.at[0], d.at[2]), name: want ? 'close the door' : 'open the door' }, q); }
-      for (const l of boat.ladders) if (l.joins.includes(y)) { const q = Math.hypot(x - l.at[0] - l.off[0], z - l.at[1] - l.off[1]); if (q < 0.8) { const i = l.joins.indexOf(y), up = l.joins[i - 1], down = l.joins[i + 1], to = me.pitch > 0.08 || down === undefined ? up ?? down : down; offer({ kind: 'ladder', ladder: l, to, ahead: ahead(...l.at), name: `climb ${to > y ? 'up' : 'down'}${up !== undefined && down !== undefined ? ` (look ${to > y ? 'down' : 'up'} for the other way)` : ''}` }, q, -0.2); } }
-      for (const p of boat.posts) if (p.at[1] === y) { const q = Math.hypot(x - p.at[0], z - p.at[2]); if (q < 1.05) offer({ kind: 'post', post: p, ahead: q < 0.5 ? 1 : ahead(p.at[0], p.at[2]), name: `${p.pose === 'sit' ? 'sit down' : 'work'}: ${p.name}` }, q + 0.1, 0.3); }
-      return best;
+    // What there is to do from here, each as something the eye can rest on (aboard/targets.js). `more`: what others add, called with the place of the feet
+    more: null, targets() {
+      const [x, y, z] = me.at, out = [], flat = (q) => Math.hypot(x - q[0], z - q[2]);
+      for (const { d, want } of doors.values()) if (d.kind === 'hatch' && Math.abs(d.at[1] - y) < 0.01 && flat(d.at) < 1.7) {
+        const mid = (d.sill + d.top) / 2, o = { kind: 'door', door: d, reach: 2.1, name: `${want ? 'close' : 'open'} the door${to(d.at[0], y, d.at[2] + (z < d.at[2] ? 0.5 : -0.5))}` }, on = (id, at, box, rank = 0) => out.push({ ...o, id: `door.${d.id}${id}`, at, box, rank });
+        if (!want) on('', [d.at[0], y + mid, d.at[2]], [d.wide / 2, (d.top - d.sill) / 2, 0.1]);
+        else { const [hx, , hz] = hinge(d), a = d.swing ?? 1.8, l = d.wide / 2 + 0.05; on('', [hx + Math.cos(a) * l, y + mid, hz + Math.sin(a) * l], [Math.abs(Math.cos(a)) * l, (d.top - d.sill) / 2, Math.abs(Math.sin(a)) * l]); on('.way', [d.at[0], y + mid, d.at[2]], [d.wide / 2, (d.top - d.sill) / 2, 0.1], -9); } // the leaf where it hangs; the empty opening only if nothing else is meant
+      }
+      for (const l of boat.ladders) if (l.joins.includes(y) && flat([l.at[0] + l.off[0], y, l.at[1] + l.off[1]]) < 0.95) { const i = l.joins.indexOf(y), up = l.joins[i - 1], down = l.joins[i + 1], [lx, lz] = l.at, on = (way, t, low, high, wide) => out.push({ id: `deck.${l.id}.${way}`, kind: 'ladder', ladder: l, to: t, at: [lx, y + (low + high) / 2, lz], box: [wide, (high - low) / 2, wide], name: `climb ${way}${to(lx, t, lz)}` });
+        if (up !== undefined) on('up', up, down === undefined ? 0.1 : 1.3, 2.7, 0.24); if (down !== undefined) on('down', down, -0.5, up === undefined ? 1.75 : 1.2, 0.36); }
+      for (const p of boat.posts) if (p.at[1] === y && flat(p.at) < 1.25) out.push({ id: `post.${p.id}`, kind: 'post', post: p, at: [p.at[0] + Math.sin(p.facing) * 0.25, y + 1, p.at[2] - Math.cos(p.facing) * 0.25], box: [0.28, 0.5, 0.28], name: `${p.pose === 'sit' ? 'sit down' : 'work'}: ${p.name}` });
+      if (me.more) out.push(...me.more(me.at)); return out;
     },
+    // A wall, or a shut door, between the eye and something: it can't be reached through it
+    blocks(t, eye) {
+      for (const w of walls) { if (w.y !== undefined && Math.abs(w.y - me.at[1]) > 0.01) continue; const a = eye[2] - w.z, b = t.at[2] - w.z; if (a * b >= 0 || Math.abs(b) < 0.16) continue; const k = a / (a - b), x = eye[0] + (t.at[0] - eye[0]) * k, h = eye[1] + (t.at[1] - eye[1]) * k; if (!boat.doors.some((d) => d.at[2] === w.z && Math.abs(x - d.at[0]) < (d.wide ?? 1) / 2 && h > d.at[1] + (d.sill ?? 0) - 0.05 && h < d.at[1] + (d.top ?? 9) + 0.05 && doors.get(d.id).open > 0.3)) return true; } return false;
+    },
+    // The one thing that is looked at, and the rest within reach, for the words on the screen
+    near() { if (me.climb) return null; if (me.post) return { kind: 'leave', name: `leave: ${me.post.name}` }; const e = eyeAt(); return aimed(me.targets(), e, gaze(me.yaw, me.pitch), { blocked: (t) => me.blocks(t, e) }); },
+    beside(one = me.near()) { if (me.climb || me.post) return []; const e = eyeAt(); return others(me.targets().filter((t) => t.rank !== -9 && t.id !== one?.id && !me.blocks(t, e)), e, gaze(me.yaw, me.pitch), one, 100); },
     use(o = me.near()) {
-      if (!o) return null; if (o.kind === 'door') { const q = doors.get(o.door.id); if (q.want && Math.abs(me.at[2] - o.door.at[2]) < me.body.r + 0.15 && me.at[1] === o.door.at[1]) return null; q.want = q.want ? 0 : 1; }
+      if (!o || o.off) return o ?? null; if (o.use) { o.use(); return o; } if (o.kind === 'door') { const q = doors.get(o.door.id); if (q.want && Math.abs(me.at[2] - o.door.at[2]) < me.body.r + 0.15 && me.at[1] === o.door.at[1]) return null; q.want = q.want ? 0 : 1; }
       if (o.kind === 'ladder' && o.to !== undefined) { const l = o.ladder; me.climb = { l, k: 0, from: [...me.at], y1: o.to, long: Math.abs(o.to - me.at[1]) / CLIMB + 1.1 }; v[0] = v[1] = 0; }
       if (o.kind === 'post') { me.post = o.post; me.back = [...me.at]; me.at = [...o.post.at]; me.yaw = o.post.facing; me.pitch = o.post.use === 'table' ? -0.75 : -0.12; v[0] = v[1] = 0; }
       if (o.kind === 'leave') { const p = me.post; me.post = null; if (p.pose === 'sit' || stops(...me.at)) me.at = stops(...me.back) ? free(p.at) : me.back; } return o;
@@ -34,6 +47,7 @@ export function createMover(boat, { height = 1.79, at, yaw = 0 } = {}) {
     },
     eye: (stand, sit) => me.at[1] + (me.post?.pose === 'sit' ? sit : stand),
   };
+  const walls = [...boat.rooms.slice(1).map((r) => ({ z: r.from })), ...(boat.walls ?? [])], eyeAt = () => [me.at[0], me.at[1] + me.body.height * 0.936, me.at[2]], to = (x, y, z) => { const n = zone?.(x, y + 1, z)?.name; return n ? `: ${n}` : ''; };
   const stops = (x, y, z) => s.stops(x, y, z, me.body, me.isOpen); me.stops = stops;
   const free = ([x, y, z]) => { for (let r = 0.1; r < 2; r += 0.1) for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, q = [x + Math.sin(a) * r, y, z + Math.cos(a) * r]; if (!stops(...q)) return q; } return [x, y, z]; };
   if (stops(...me.at)) me.at = free(me.at); return me;

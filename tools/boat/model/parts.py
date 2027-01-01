@@ -37,6 +37,8 @@ class Room(Mesh):
     def glass(self, w, h, at=(0, 0, 0), tint=0xd9c56a): self.panes.append(dict(p=self._quad(w, h, at), c=tint)) # clear glass, faintly tinted, with the room in it; seen from +z
     def lamp(self, group, w, h, power=1.0, at=(0, 0, 0)): self.lamps.append(dict(group=group, p=self._quad(w, h, at), power=power))
     def word(self, text, h, at=(0, 0, 0), ink=0xe8e8e0, back=None, font='bold'): self.words.append(dict(text=text, h=h, o=self._quad(1, 1, at), ink=ink, back=back, font=font, tag=self.now))
+    def print(self, im, w, h, at=(0, 0, 0), ink=0x101010): # a picture in one ink (grey, 0 to 255) on a quad; several on one place lie over each other in the order given
+        x0, y0, x1, y1 = im.getbbox() or (0, 0, 1, 1); W, H = im.size; self.words.append(dict(text='', im=im.crop((x0, y0, x1, y1)), h=1, o=self._quad(w * (x1 - x0) / W, h * (y1 - y0) / H, np.asarray(at, float) + [w * ((x0 + x1) / 2 / W - .5), h * (.5 - (y0 + y1) / 2 / H), 0]), ink=ink, back=None, tag=self.now))
     def dot(self, colour, r=0.004, at=(0, 0, 0)): self.dots.append(dict(c=colour, p=self._quad(r * 2, r * 2, at)))
     def pick(self, l): return l[int(self.rnd.integers(len(l)))]
 
