@@ -16,7 +16,7 @@ import { both, hostLine, joinLine } from './crewline.js';
 import { carryOn, prepare } from './hosting.js';
 import { squeeze, unsqueeze } from './keep.js';
 import next from '../boats/next.js';
-import { createBlueprint } from '../damage/blueprint.js'; import { createThrough } from '../damage/through.js';
+import { createBlueprint } from '../damage/blueprint.js'; import { createThrough } from '../damage/through.js'; import { createNews } from '../damage/news.js';
 import '../damage/blueprint.css';
 import './aboard.css';
 
@@ -31,7 +31,7 @@ export async function start(game) {
   const { stage, play, interp, hud, sound } = game, query = new URLSearchParams(location.search || (/nextboat-mate/.test(location.hash) ? '?mate' : '')), back = wasAboard(); if (back && !query.has('mate')) query.set('mate', back.next); let joins = query.has('mate'), self = 'me'; const draw = stage.render.bind(stage), rawSend = Session.prototype.send, rawReceive = Session.prototype.receive, kit = await loadAboard();
   let bill = joins ? createWatchbill() : createWatchbill().board('me', 'Captain'); const me = () => (interp.latest?.me?.alive ? interp.latest.me : null), off = () => game.round?.settings?.off ?? game.round?.off ?? [];
   let ship = null, inside = false, round = null, last = performance.now(), cost = 0, plan = { route: [], marks: [], strike: [], lock: null, conn: freshConn(), tasks: [], names: {} }, people = [], lock = null, waiting = joins ? 'Looking for the captain' : '', left = false, rehearse = 0;
-  const box = Object.assign(document.createElement('div'), { id: 'aboard', hidden: true }); box.innerHTML = '<i></i><p></p><dl></dl><ul></ul><ol></ol><b></b><s hidden></s>'; document.body.append(box); const print = createBlueprint(box, { order: (m) => orders(m), sound: () => sound.click() }), orders = (m) => { if (joins) mate.send('act', { m: { t: 'act', ...m } }); else if (m.a === 'way') rawSend.call(game.session, { t: 'act', ...m }); else captain?.gate({ t: 'act', ...m }); }, through = createThrough(stage), showPrint = (on) => { print.toggle(on); release(); ship?.keys.clear(); }; const [dot, line, list, roll, todo, big, mark] = box.children;
+  const box = Object.assign(document.createElement('div'), { id: 'aboard', hidden: true }); box.innerHTML = '<i></i><p></p><dl></dl><ul></ul><ol></ol><b></b><s hidden></s>'; document.body.append(box); const print = createBlueprint(box, { order: (m) => orders(m), sound: () => sound.click() }), orders = (m) => { if (joins) mate.send('act', { m: { t: 'act', ...m } }); else if (m.a === 'way') rawSend.call(game.session, { t: 'act', ...m }); else captain?.gate({ t: 'act', ...m }); }, through = createThrough(stage), news = createNews({ say: (t, how) => say(t, how), sound, stage, ship: () => ship, inside: () => inside }), showPrint = (on) => { print.toggle(on); release(); ship?.keys.clear(); }; const [dot, line, list, roll, todo, big, mark] = box.children;
   const say = (t, how = '') => { const s = ({ good: 'good', bad: 'bad' })[how] ?? ''; if (game.round) hud.note(esc(t), 'ribbons', 3000, s); if (how === 'bad' && game.round) sound.denied(); }, note = (t, c) => { const l = ship?.state.log; if (l) { l.push([interp.latest?.now ?? 0, t.toUpperCase(), c]); if (l.length > 40) l.shift(); } };
 
   // ---- the boat's common plan: on the captain's page it is made, on the others it is a copy
@@ -39,7 +39,7 @@ export async function start(game) {
   let captain = null, mate = null, line0 = null, spare = null; const my = () => (joins ? mate.id : self);
   if (joins) {
     const code = query.get('mate'); line0 = code ? joinLine(code, (t) => { waiting = t ?? 'Looking for the captain'; }) : windows(); mate = createMate(line0, {
-      match(m) { if (left) return; if (game.session !== seat) game.playAs(seat); game.onMessage(m); if (m.t === 'matchEnd') waiting = 'The match is over. Waiting for the captain'; else if (m.t === 'round') waiting = ''; },
+      match(m) { if (left) return; if (game.session !== seat) game.playAs(seat); game.onMessage(m); if (m.t === 'ev') news.heard(m.ev); if (m.t === 'matchEnd') waiting = 'The match is over. Waiting for the captain'; else if (m.t === 'round') waiting = ''; },
       plan(q) { people = q.people; if (q.bill) bill.read(q.bill); if (q.plan && !q.old) plan = q.plan; }, word: say, standby() { spare = hostLine((c) => { if (c) { spare.code = c; mate.send('standby', { code: c }); } }); }, promote,
     });
     document.body.classList.add('mate');
@@ -76,7 +76,7 @@ export async function start(game) {
   let ids = null; const roundAs = () => { const { watched, ...r } = game.round; return watched ? null : { ...r, players: r.players.filter((p) => !r.targets.includes(p)) }; };
   { // every message of the match passes here on its way in and out
     Session.prototype.send = function send(m) { if (joins || this !== game.session || !game.round) return rawSend.call(this, m); if (m.t === 'in') captain.input(m); else if (m.t === 'act') captain.gate(m); else rawSend.call(this, m); return undefined; };
-    Session.prototype.receive = function receive(m) { if (!this.crewed) { this.crewed = true; const { message } = this.on; this.on = { ...this.on, message: (q) => { if (q.t === 'joined') { ids = q.id; codeHere = q.code; } const dt = captain.match(q); message(q); plan = captain.plan(); if (q.t === 's' && !game.eyes?.id && !game.round?.watched) captain.pulse(dt); } }; } return rawReceive.call(this, m); };
+    Session.prototype.receive = function receive(m) { if (!this.crewed) { this.crewed = true; const { message } = this.on; this.on = { ...this.on, message: (q) => { if (q.t === 'joined') { ids = q.id; codeHere = q.code; } const dt = captain.match(q); message(q); if (q.t === 'ev') news.heard(q.ev); plan = captain.plan(); if (q.t === 's' && !game.eyes?.id && !game.round?.watched) captain.pulse(dt); } }; } return rawReceive.call(this, m); };
   }
   function order(kind, data = {}) { const l = ['route', 'marks', 'strike'].includes(kind); if (joins) { if (l) plan[kind] = data.list; else if (kind === 'pick') plan.lock = data.k; mate.order(kind, data); } else { captain.order(kind, data); plan = captain.plan(); } if (kind === 'pick') { play.lock = lock = plan.lock; } copy(); }
   const copy = () => { const s = ship?.state; if (!s) return; Object.assign(s, { route: plan.route, marks: plan.marks, strike: plan.strike, conn: plan.conn, tasks: plan.tasks, steering: plan.conn.steering, staffed: staffed(), picked: play.lock }); if (joins) Object.assign(s.names, plan.names); else plan.names = s.names; };
@@ -140,7 +140,7 @@ export async function start(game) {
     const now = performance.now(), real = Math.min(1, (now - last) / 1000), dt = Math.min(0.1, real); last = now; if (joins) mate.step(real, where()); // who is still there goes by the clock, also where pictures come slowly
     if (game.round !== round) { round = game.round; known.clear(); lock = null; if (ship) Object.assign(ship.state, { log: [], names: {}, trail: [], c: [] }); if (!round && inside) { inside = false; document.body.classList.remove('aboard'); } }
     if (round && !round.watched) { if (me()) board(); if (!joins) { captain.step(real); if (captain.heir) lastNext = { code: captain.next }; } share(); if (ship) { feed(interp.latest); settle(); const o = others(); for (let i = 0; i < 3; i++) ship.watch.other(i, o[i]?.at ? o[i] : null); } }
-    print.update(round && !round.watched ? me() : null, now); if (inside && !me()) enter(false); if (back && joins && mate.lost && !game.round && (sought += real) > 20) go(); words(); if (rehearse && --rehearse === 0) rehearsed(); through.step(inside ? null : ship, me(), dt); if (!inside) { draw(); return; }
+    print.update(round && !round.watched ? me() : null, now); if (inside && !me()) enter(false); if (back && joins && mate.lost && !game.round && (sought += real) > 20) go(); words(); if (rehearse && --rehearse === 0) rehearsed(); through.step(inside ? null : ship, me(), dt); news.step(dt, me()); if (!inside) { draw(); return; }
     ship.step(dt); const began = performance.now(); ship.render(stage.renderer); cost += (performance.now() - began - cost) * 0.05;
   };
 
