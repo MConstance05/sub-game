@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import next from '../src/dev/boats/next.js';
-import { createTopside } from '../src/dev/aboard/topside.js';
+import { createTopside, STEPS } from '../src/dev/aboard/topside.js';
 import { createHatches, CREW, LEVELS, SAILDOOR, TRUNKS } from '../src/dev/aboard/hatches.js';
 import { toWorld } from '../src/dev/aboard/sway.js';
 import { OUTWAYS, zoneAt } from '../src/dev/aboard/zones.js';
@@ -46,7 +46,8 @@ test('at speed the sea takes people off the fore deck, and holding on helps for 
 });
 test('a diving boat floats people off; they come back by the side of a slow boat, or are lost', () => {
   const q = outBy('aft'); q.run(1.5); q.use('hatch.aft.top'); q.run(3); q.run(12, {}, (n) => { n.pose.y -= 0.3 * DT; }); assert.equal(q.s.where, 'swim'); assert.ok(Math.abs(q.s.inWorld()[1]) < 0.2, 'not at the surface');
-  q.run(12, {}, (n) => { n.pose.y += 0.3 * DT; }); let on = false; for (let i = 0; i < 40 && !on; i++) { const t = q.s.targets(() => {}).find((o) => o.id === 'side'); if (t && !t.off) { t.use(); on = true; } else { const w = q.s.inWorld(), g = toWorld(q.now.pose, [0, 0, q.s.at[2]]); q.s.yaw = Math.atan2(g[0] - w[0], w[2] - g[2]); q.run(0.5, { ahead: 1 }); } } assert.ok(on, 'no way back aboard'); q.run(5); assert.equal(q.s.where, 'deck');
+  q.run(12, {}, (n) => { n.pose.y += 0.3 * DT; }); let on = false, told = null; for (let i = 0; i < 80 && !on; i++) { const t = q.s.targets(() => {}).find((o) => o.id === 'side'); if (t && !t.off) { t.use(); on = true; } else { if (t) told = t.off; const w = q.s.inWorld(), g = toWorld(q.now.pose, [0, 0, STEPS[1]]); q.s.yaw = Math.atan2(g[0] - w[0], w[2] - g[2]); q.run(0.5, { ahead: 1 }); } } assert.ok(on, 'no way back aboard'); assert.match(told ?? 'The steps are 2 m towards the bow', /^The steps are \d+ m towards the (bow|stern)$/);
+  for (let i = 0; i < 50; i++) { q.run(0.1); const [x, y, z] = q.s.at; if (q.s.going) assert.ok(y > q.s.shape.heightAt(x, z) - 0.02, `inside the hull at ${x}, ${y}`); } q.run(0.5); assert.equal(q.s.where, 'deck'); assert.ok(Math.abs(q.s.at[2] - STEPS[1]) < 0.5);
   const gone = outBy('aft'); gone.run(1.5); gone.use('hatch.aft.top'); gone.run(40, {}, (n) => { n.pose.y -= 0.5 * DT; }); gone.run(50); assert.equal(gone.s.where, 'lost'); assert.equal(gone.s.outside, false);
 });
 test('hatches: not against the sea, not onto somebody, and an open one under water is an inlet', () => {
