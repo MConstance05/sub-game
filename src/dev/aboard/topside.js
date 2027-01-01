@@ -11,7 +11,7 @@ const GRIP = 0.62, HELD = 4.2; // what wet boots hold, and hands on the rail and
 export const STEPS = [-25.45, 25.85]; // where steps are let into both sides of the hull, from under the water to the deck (z, as tools/boat/model/hull.py has them)
 const DEEP = 1.15, COLD = 75, FAR = 260, REACH = 2.1, SLOW = 4; // afloat from this depth; seconds and metres until somebody in the sea is lost; how near the side one can take hold, at what speed of the boat
 const WHEEL = 0.38; // how far the hand wheel hangs under a shut lid, and a little more
-const LOOKOUT = 0.34; // at the front of the bridge one stands on the step there, so that one looks over the windscreen
+const STEP = 0.34, stepAt = (z) => STEP * ease(clamp((-18.9 - z) / 0.15, 0, 1)); // the step at the front of the bridge (bridge() in hull.py), from which one looks over the windscreen
 const BEHIND = 0.1; // how far behind the middle one hangs on the ladder
 // Inside the foot of the sail: a landing round the trunk and a way along the starboard side to the door, beside the masts. [x0, x1, z0, z1]
 const GRATES = [[-0.5, 1.3, -19.7, -18.1], [0.42, 1.24, -18.1, -12.85]], BRIDGE = [-0.52, 0.52, -19.42, -18.08], DOORWAY = [1.3, 1.72, SAILDOOR.at[2] - SAILDOOR.wide / 2, SAILDOOR.at[2] + SAILDOOR.wide / 2];
@@ -24,7 +24,7 @@ export function createTopside(boat, { height = 1.79, hatches = createHatches() }
     /** On deck, in the sail, on the bridge, on a ladder above the upper hatch or in the sea: the boat waits for them before it dives */
     get outside() { return !!me.where && me.where !== 'below' && me.where !== 'lost' && (me.where !== 'ladder' || me.at[1] > TRUNKS[me.trunk].top - 0.4); }, get holding() { return held.on; },
     /** How high the eyes are over the feet. On a ladder in a trunk one is bent a little, with the head under the lid */
-    get eye() { if (me.where === 'swim') return 0.28; const full = height * 0.936; if (me.going?.hull) return 0.28 + (full - 0.28) * ease(me.going.t); if (me.where !== 'ladder') return full * (1 - 0.3 * held.much) + (me.where === 'bridge' ? LOOKOUT * ease(clamp((-18.55 - me.at[2]) / 0.45, 0, 1)) : 0); const [room, open] = roomAbove(), low = Math.max(0.95, Math.min(full, room - WHEEL)); return low + (full - low) * ease(clamp((open - 0.5) / 0.4, 0, 1)); },
+    get eye() { if (me.where === 'swim') return 0.28; const full = height * 0.936; if (me.going?.hull) return 0.28 + (full - 0.28) * ease(me.going.t); if (me.where !== 'ladder') return full * (1 - 0.3 * held.much); const [room, open] = roomAbove(), low = Math.max(0.95, Math.min(full, room - WHEEL)); return low + (full - low) * ease(clamp((open - 0.5) / 0.4, 0, 1)); },
     // From the room below onto the ladder
     enter(k, from, yaw = 0) { const t = TRUNKS[k]; if (!t || me.where) return false; me.where = 'ladder'; me.trunk = k; me.cold = 0; me.at = [...from]; me.yaw = yaw; move([t.at[0], t.foot + 0.15, t.at[1] + BEHIND], 0.5); return true; },
     /** Everything within reach out here, in the form targets.js wants. act(id, open) asks the boat to move a hatch */
@@ -77,7 +77,7 @@ export function createTopside(boat, { height = 1.79, hatches = createHatches() }
     const t = TRUNKS[me.trunk], y = me.at[1], way = Math.sign(want.ahead ?? 0), lids_ = [[`hatch.${me.trunk}.low`, t.low], [`hatch.${me.trunk}.top`, t.top]], bent = Math.min(1.45, height * 0.8); let to = y + way * CLIMB * (want.run && way < 0 ? 1.7 : 1) * dt * (me.wet > 0.4 ? 0.5 : 1);
     for (const [id, h] of lids_) { if (hatches.passable(id)) continue; if (way > 0 && y < h && to + bent > h - 0.06) { to = Math.max(y, Math.min(to, h - 0.06 - bent)); me.said = id; } if (way < 0 && y >= h && to < h + 0.06) { to = Math.min(y, h + 0.06); me.said = id; } }
     me.at = [t.at[0], to, t.at[1] + BEHIND]; me.speed = Math.abs(to - y) / dt;
-    if (way > 0 && to >= t.end - 0.55) { if (t.lands === 'deck') { const z = t.at[1] - t.r - body.r - 0.18; land('deck', [0, shape.heightAt(0, z), z], 1.2); } else land('bridge', [0, LEVELS.bridge, BRIDGE[2] + body.r + 0.08], 1.1); }
+    if (way > 0 && to >= t.end - 0.55) { if (t.lands === 'deck') { const z = t.at[1] - t.r - body.r - 0.18; land('deck', [0, shape.heightAt(0, z), z], 1.2); } else { const z = BRIDGE[2] + body.r + 0.08; land('bridge', [0, LEVELS.bridge + stepAt(z), z], 1.1); } }
     if (way < 0 && to <= t.foot) { me.at[1] = t.foot; me.where = 'below'; }
   }
   const stops = (x, z) => { if (me.where === 'deck') return shape.stops(x, z, body.r, me.blocks); const r = body.r * 0.8, inside = ([a, b, c, d]) => x >= a + r && x <= b - r && z >= c + r && z <= d - r; if (me.where === 'bridge') return inside(BRIDGE) ? null : 'rail'; const open = hatches.passable('hatch.sail.top') && hypot(x - TRUNKS.sail.at[0], z - TRUNKS.sail.at[1]) < TRUNKS.sail.r + r; if (open || (hatches.open('hatch.sail.top') > 0.2 && Math.abs(x) < 0.48 + r && Math.abs(z + 18.32) < 0.12 + r)) return 'hatch'; const [g, w] = GRATES; return inside(g) || inside(w) || (x >= w[0] + r && x <= w[1] - r && z > g[3] - 2 * r && z < w[2] + 2 * r) ? null : 'wall'; };
@@ -89,7 +89,7 @@ export function createTopside(boat, { height = 1.79, hatches = createHatches() }
     if (me.slip > 0) { for (const i of [0, 1]) v[i] += (all[i] / much) * me.slip * G * 0.8 * dt; } else { v[0] += (x * top - v[0]) * k; v[1] += (z * top - v[1]) * k; }
     const was = [me.at[0], me.at[2]], n_ = Math.max(1, Math.ceil((hypot(...v) * dt) / 0.05));
     for (let i = 0; i < n_; i++) { const [px, , pz] = me.at, qx = px + (v[0] * dt) / n_, qz = pz + (v[1] * dt) / n_, hit = stops(qx, qz); if (!hit) { me.at[0] = qx; me.at[2] = qz; continue; } if (me.slip > 0 && (hit === 'edge' || hit === 'end')) { overboard(); return; } if (!stops(qx, pz)) { me.at[0] = qx; v[1] *= 0.5; if (me.slip > 0) v[0] = Math.sign(px || 1) * Math.min(2.5, me.slip * 2); } else if (!stops(px, qz)) { me.at[2] = qz; v[0] *= 0.5; } else { v[0] = v[1] = 0; break; } } // water that throws somebody against the sail or a lid carries them round it
-    me.at[1] = deck ? shape.heightAt(me.at[0], me.at[2]) : LEVELS[me.where]; me.speed = hypot(me.at[0] - was[0], me.at[2] - was[1]) / dt; const shoved = deck && stops(...[me.at[0], me.at[2]]); if (shoved === 'hatch' || shoved === 'sail') out(); // a lid opened where they stood
+    me.at[1] = deck ? shape.heightAt(me.at[0], me.at[2]) : LEVELS[me.where] + (me.where === 'bridge' ? stepAt(me.at[2]) : 0); me.speed = hypot(me.at[0] - was[0], me.at[2] - was[1]) / dt; const shoved = deck && stops(...[me.at[0], me.at[2]]); if (shoved === 'hatch' || shoved === 'sail') out(); // a lid opened where they stood
   }
   function out() { for (let r = 0.1; r < 2.6; r += 0.1) for (let i = 0; i < 16; i++) { const q = [me.at[0] + Math.sin(i * 0.3927) * r, me.at[2] + Math.cos(i * 0.3927) * r]; if (!stops(...q)) { me.at = [q[0], shape.heightAt(...q), q[1]]; return; } } }
   // ---- the sea
