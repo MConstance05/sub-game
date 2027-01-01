@@ -8,7 +8,7 @@ import { shared, waveHeight, SURFACE_GLSL, SEEN, SKY } from '../../view/water.js
 import { lowWave } from '../../view/risingsea.js';
 import { NEAR_GLSL, NEAR_MOST } from '../../view/nearshader.js';
 
-const ROWS = 104, COLS = 97, FROM = -24, TO = 66, WIDE = 44, K = 0.60, M = 6, AHEAD = 3.2, BOATS = 3; // rows along, from metres ahead of the stem to metres behind it; the crest: how fast it opens, how round its front is, how far ahead it stands
+const ROWS = 104, COLS = 97, FROM = -24, TO = 98, WIDE = 44, K = 0.60, M = 6, AHEAD = 3.2, BOATS = 3; // rows along, from metres ahead of the stem to metres behind it; the crest: how fast it opens, how round its front is, how far ahead it stands
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), soft = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, R = Math.random, j = (k) => (R() - 0.5) * k;
 const crestAt = (L) => Math.sqrt(M * M + (L / K) ** 2) - M - AHEAD; // metres behind the stem
 
@@ -39,7 +39,7 @@ const FOAM = /* glsl */ `
     float near1 = exp(-dist / 150.0), near2 = exp(-dist / 45.0), n1 = texture2D(uNoise, u / 21.0).g; vec2 w = u + (vec2(n1, texture2D(uNoise, u / 17.0 + 0.4).r) - 0.5) * 1.2;
     float n2 = texture2D(uNoise, turn_(w) / 7.3).b; w += (vec2(n2, n1) - 0.5) * 0.4; float n3 = mix(0.5, texture2D(uNoise, turn_(turn_(w)) / 2.7 + uTime * 0.012).r, near1), n4 = mix(0.5, texture2D(uNoise, turn_(u) / 1.3 - uTime * 0.015).g, near1), n5 = mix(0.5, texture2D(uNoise, turn_(turn_(u)) / 0.47 + 0.3).b, near2);
     float pat = n1 * 0.20 + n2 * 0.27 + n3 * 0.25 + n4 * 0.17 + n5 * 0.11, low = 0.78 - 0.60 * much, body = smoothstep(low, low + 0.20, pat), web = (1.0 - smoothstep(0.0, 0.06, abs(n3 * 0.55 + n4 * 0.45 - 0.5))) * smoothstep(low - 0.16, low, pat);
-    gHigh = n2 * 0.35 + n3 * 0.35 + n4 * 0.2 + n5 * 0.1; return max(body * (0.72 + 0.28 * smoothstep(0.35, 0.60, n4 * 0.6 + n5 * 0.4)), web * 0.22) * smoothstep(0.02, 0.22, much);
+    gHigh = n2 * 0.35 + n3 * 0.35 + n4 * 0.2 + n5 * 0.1; return max(body * (0.72 + 0.28 * smoothstep(0.35, 0.60, n4 * 0.6 + n5 * 0.4)), web * 0.10) * smoothstep(0.02, 0.22, much);
   }`;
 const WHITE = (relief) => `float lit = clamp(0.64 + 0.26 * dot(N, uSun) + (${relief}) * 1.25, 0.0, 1.0); vec3 white = mix(vec3(0.50, 0.64, 0.71), vec3(0.96, 0.985, 0.99), lit) * uAir; for (int i = 0; i < ${NEAR_MOST}; i++) { if (i >= uNear) break; vec4 l = uNearAt[i]; vec3 q = l.xyz - vW; float k = dot(q, q) / (l.w * l.w); if (k < 1.0) white += sqrt(uNearCol[i].rgb) * (1.0 - k) * (1.0 - k) / (1.0 + 14.0 * k) * 0.35; }`;
 
@@ -74,7 +74,7 @@ const material = () => new THREE.ShaderMaterial({
       // Foam. Round the nose the crest is clear; further out it breaks all along, more in gusts and when the bow digs in, and what it leaves stays where it is, so for the boat it streams aft behind it
       float push = uFlow.z, gust = smoothstep(0.30, 0.62, n0 * 0.5 + 0.5 * texture2D(uNoise, vec2(gone / 130.0, sign(vQ.y) * 0.25 + uTime * 0.013)).r + 0.25 * push - 0.12), flank = smoothstep(5.0 - 3.5 * uSurge, 11.5 - 3.5 * uSurge, L + (n1 - 0.5) * 4.0);
       float wide = 0.9 + 0.11 * L + 0.8 * uSurge, x_ = e + 0.75 * wide + (n2 - 0.5) * 1.3, crest = push * max(flank * (0.45 + 0.55 * gust), 0.42 * smoothstep(0.3, 0.9, push) * gust * smoothstep(0.30, 0.62, n2 * 0.5 + n3 * 0.5)) * exp(-pow(abs(x_) / (x_ > 0.0 ? wide * 2.0 : wide * 1.0), 2.0)) * smoothstep(0.05, 0.45, h), left_ = push * flank * (0.35 + 0.65 * gust) * smoothstep(0.0, 2.5, e) * exp(-max(e, 0.0) / 14.0) * 0.72;
-      float out_ = clamp(0.8 + 0.27 * (s - 6.0), 0.5, 8.5) * (0.5 + 1.0 * n0), rub = max(smoothstep(-2.2, -0.5, o), on * smoothstep(0.02, 0.25, deep) * smoothstep(8.0, 14.0, s)), heavy = uDry * push * smoothstep(4.0, 11.0, s + (n1 - 0.5) * 6.0) * (1.0 - smoothstep(0.1, 1.35, max(o, 0.0) / out_)) * rub, fringe = uDry * push * smoothstep(6.0, 14.0, s) * exp(-max(o, 0.0) / (out_ * 1.4)) * 0.55 * rub;
+      float out_ = clamp(0.8 + 0.27 * (s - 6.0), 0.5, 8.5) * (0.5 + 1.0 * n0), rub = max(smoothstep(-4.2, -1.8, o), on * smoothstep(0.02, 0.25, deep) * smoothstep(8.0, 14.0, s)), along = mix(1.0, 0.62, smoothstep(38.0, 74.0, s)), heavy = uDry * push * along * smoothstep(4.0, 11.0, s + (n1 - 0.5) * 6.0) * (1.0 - smoothstep(0.1, 1.35, max(o, 0.0) / out_)) * rub, fringe = uDry * push * along * smoothstep(6.0, 14.0, s) * exp(-max(o, 0.0) / (out_ * 1.4)) * 0.55 * rub;
       float over = (1.0 - uDry) * push * on * smoothstep(5.0, 16.0, s) * smoothstep(1.5, -2.5, o) * (0.30 + 0.45 * n0), much = clamp(max(max(crest * 1.05, heavy), max(max(left_, fringe), over)), 0.0, 1.0);
       // On a steep face the pattern goes along the face, or it is drawn out into stripes. The crest keeps its place, so nothing jumps there
       float a_ = L / ${(K * K).toFixed(3)} / sqrt(${(M * M).toFixed(1)} + L * L / ${(K * K).toFixed(3)}), x1 = e / (e > 0.0 ? mix(9.6, 2.9, smoothstep(1.0, 8.5, L)) : 5.0), rise = uFlow.x / (1.0 + pow(L / 17.0, 2.2)) * (1.0 - exp(-x1 * x1)); vec2 face = vec2(1.0, -a_ * sign(vQ.y)) / sqrt(1.0 + a_ * a_) * sign(e) * rise * 0.60;
