@@ -244,11 +244,12 @@ def masts(b, d, top):
     """Each mast as it is made: a tube that slides in a bearing, a head that does its work, and where the sea pulls hardest a fairing round the foot. Everything fits through its own doors"""
     shaft, bright = (.050, .058, .062, .34, .5, 0, 0), (.20, .21, .21, .24, .9, 0, 0)
     for q in d['masts']:
-        x, z = q['at']; r = q['r']; id = q['id']; h = {'scope.0': 4.1, 'scope.1': 4.4, 'radar': 3.6, 'radio': 5.0, 'snorkel': 3.0}[id]; y = top - .45 # drawn lowered: its head just under the door
+        x, z = q['at']; r = q['r']; id = q['id']; h = {'scope.0': 7.7, 'scope.1': 7.45, 'radar': 7.35, 'radio': 7.75, 'snorkel': 6.2}[id]; y = top - .45 # drawn lowered: its head just under the door
         b.part('skin') # the bearing it slides in, seen while the doors are open
-        o = r * 1.45 * .8 if id == 'scope.0' else r * .92; b.lathe([[o + .015, top - .34], [o + .015, top - .07], [o + .035, top - .05], [o + .085, top - .05], [o + .09, top - .08], [o + .09, top - .34]], STEEL, (x, 0, z), 'y', 24); mm = Mesh(.4); [mm.turned([[0, 0], [.011, 0], [.011, .010], [0, .012]], 0x8a9194, 'steel', 6, at=(x + np.cos(a) * (o + .062), top - .052, z + np.sin(a) * (o + .062))) for a in np.arange(10) * np.pi / 5]; b.mesh(mm)
+        wide = {'scope.0': r * 1.32, 'snorkel': r * .96}.get(id, r * 1.06); o = wide + .004; b.lathe([[o + .015, top - .34], [o + .015, top - .07], [o + .035, top - .05], [o + .085, top - .05], [o + .09, top - .08], [o + .09, top - .34]], STEEL, (x, 0, z), 'y', 24); mm = Mesh(.4); [mm.turned([[0, 0], [.011, 0], [.011, .010], [0, .012]], 0x8a9194, 'steel', 6, at=(x + np.cos(a) * (o + .062), top - .052, z + np.sin(a) * (o + .062))) for a in np.arange(10) * np.pi / 5]; b.mesh(mm)
         b.part(f'mast.{id}', kind='mast', pivot=[x, top, z], axis=[0, 1, 0], angle=0, slide=[[0, h + .55, 0]]); m = Mesh(.4); m.push((x, y, z)); foot = -h - .6
         def tube(rr, a, c, ink=shaft): b.lathe([[0, y + c], [rr - .012, y + c], [rr, y + c - .012], [rr, y + a], [0, y + a]][::-1], ink, (x, 0, z), 'y', 28)
+        tube(wide, foot, -h * .58); m.turned([[wide * .8, -h * .58], [wide, -h * .58], [wide + .016, -h * .58 + .012], [wide + .016, -h * .58 + .075], [wide * .8, -h * .58 + .10]], GREY, 'paint', 28) # the lower stage, out of which the upper one slides
         def ring(rr, at, tall=.05, out=.018, col=GREY): m.turned([[rr - .01, at], [rr + out, at + .006], [rr + out, at + tall - .006], [rr - .01, at + tall]], col, 'paint', 28)
         def bolts(rr, at, n, size=.009): # heads of screws, standing out from the tube
             for a in np.arange(n) * 2 * np.pi / n: m.box(size * 2, size * 2, size * 2, 0x8a9194, 'steel', r=size * .5, at=(np.cos(a) * rr, at, np.sin(a) * rr))

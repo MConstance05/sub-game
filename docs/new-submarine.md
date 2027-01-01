@@ -95,7 +95,7 @@ Left for later: doors inside the quarters stand open and do not move; the taps a
 
 ## Known faults, left on purpose
 
-- The water round the stern and the rudder is still the game's own, laid out for today's boat. While the deck is just under, the white bands beside the hull stay very straight. At the game's periscope depth of 20 m the raised masts end about 2 m under the surface, as on today's boat.
+- The churned track behind the stern is still the game's own.
 - Rolled sleeves: skin shows through the cloth of the upper arm in some postures (with the crew models).
 - Cloth and skin look smoother than in photographs.
 - Sitting at the helm, the player sees no hands of their own.

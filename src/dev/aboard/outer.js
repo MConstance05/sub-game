@@ -6,6 +6,8 @@ import { takeModel } from '../../view/boat.js';
 import { takeWet } from '../../view/wetshader.js';
 import { layOut } from '../../view/wetness.js';
 import { takeSea } from '../../view/subsea.js';
+import { SUB } from '../../sim/constants.js';
+import { lieAt } from '../../sim/breach.js';
 import { radiusAt as thick } from '../../boats/shape.js';
 import { bowFlow } from './bowflow.js';
 import { COAT } from './coat.js';
@@ -51,17 +53,18 @@ export function createOuter() {
   u.dents = (l = []) => { damage.uDented.value = Math.min(l.length, damage.uDents.value.length); l.slice(0, damage.uDents.value.length).forEach(([z, a, r, deep], i) => { damage.uDents.value[i].set(...spot(z, a), r); damage.uDeep.value[i] = deep; }); };
   u.crush = (c) => { damage.uCrush.value = c; }; u.bend = (z, much) => { damage.uBend.value.set(z, much); }; u.burn = (v) => { damage.uBurn.value = v; }; u.slice = (a, b, sail = true) => { damage.uCut.value.set(a, b); if (!sail) damage.uSail.value = 1; };
   const OF = { c: 'cruise', s: 'sam', a: 'anti', n: 'silo', t: 'torpedo', b: 'buoy', d: 'decoy', m: 'mine' }, named = (p) => (p[0] === 'p' ? 'seascan' : `${OF[p[0]]}.${p.slice(1)}`), open = new Map(), gone = new Set(); let raised = 0, lift = 0, watch = 0, lids = '', helm = 0, dive = 0;
-  const showDoors = () => { const l = Object.fromEntries([...open].map(([p, v]) => [named(p), v])); if (raised > 0) l.launcher = raised; const a = Math.min(1, lift * 4), w = Math.min(1, watch * 4); if (a > 0) for (const id of ABOVE) if (UP[id] > 0 && (id !== 'radio' || w > 0)) l[`mastdoor.${id}`] = id === 'radio' ? w : a; if (w > 0) l.bridge = w; u.doors(l, [...gone].map(named)); };
+  const showDoors = () => { const l = Object.fromEntries([...open].map(([p, v]) => [named(p), v])); if (raised > 0) l.launcher = raised; const a = Math.min(1, lift * 4), w = Math.min(1, watch * 4); if (a > 0) for (const id of ABOVE) if (UP[id] > 0) l[`mastdoor.${id}`] = a; if (w > 0) l.bridge = w; u.doors(l, [...gone].map(named)); };
   u.lost = (l = []) => { if (l.length === gone.size) return; gone.clear(); for (const p of l) if (OF[p[0]] || p[0] === 'p') { gone.add(p); open.set(p, 1); } showDoors(); };
   u.hurt = (sc, dt, xp) => { u.scars(sc); u.dents(dt); u.lost(xp); };
   u.ports = (l = [], bays, dt = 1) => { if (!l.length && !bays?.length && !open.size && !raised) return; for (const p of l) if (!open.has(p)) open.set(p, 0); for (const b of bays ?? []) open.set(`n${b[0]}`, b[1]); for (const [p, v] of open) { if (gone.has(p) || bays?.some((b) => `n${b[0]}` === p)) continue; const w = Math.min(1, Math.max(0, v + (l.includes(p) ? 1.7 : -0.8) * dt)); if (w === 0) open.delete(p); else open.set(p, w); } showDoors(); };
   u.pod = (p) => { const v = p ? p[0] : 0; if (v !== raised) { raised = v; showDoors(); } }; u.tubeAt = () => false; u.turret = () => null; u.mastsUp = 0;
-  u.animate = (dt, { speed = 0, rudder = 0, climb = 0, depth = 100 }) => { const e = 1 - Math.exp(-dt * 5); helm += (rudder - helm) * e; dive += (climb - dive) * e; lift += ((depth < 17 ? 1 : 0) - lift) * Math.min(1, dt * 0.9); watch += ((depth < AWASH ? 1 : 0) - watch) * Math.min(1, dt * 0.9); u.mastsUp = lift; u.turn(dt, speed); u.steer({ rudder: helm, dive, folded: 0 }); if (lift < 0.01) lift = depth < 17 ? lift : 0; if (watch < 0.01) watch = depth < AWASH ? watch : 0; const k = `${lift.toFixed(2)} ${watch.toFixed(2)}`; if (k !== lids) { lids = k; showDoors(); } /* the lids open first, then the mast comes through */ const up = (v) => Math.max(0, (v - 0.25) / 0.75), a = up(lift), w = up(watch); u.masts(a > 0 ? { 'scope.0': a * UP['scope.0'], 'scope.1': a * UP['scope.1'], radar: a * UP.radar, radio: w * UP.radio, bridge: w } : {}); };
+  u.animate = (dt, { speed = 0, rudder = 0, climb = 0, depth = 100 }) => { const e = 1 - Math.exp(-dt * 5); helm += (rudder - helm) * e; dive += (climb - dive) * e; lift += ((depth < UPTO ? 1 : 0) - lift) * Math.min(1, dt * 0.9); watch += ((depth < AWASH ? 1 : 0) - watch) * Math.min(1, dt * 0.9); u.mastsUp = lift; u.turn(dt, speed); u.steer({ rudder: helm, dive, folded: 0 }); if (lift < 0.01) lift = depth < UPTO ? lift : 0; if (watch < 0.01) watch = depth < AWASH ? watch : 0; const k = `${lift.toFixed(2)} ${watch.toFixed(2)}`; if (k !== lids) { lids = k; showDoors(); } /* the lids open first, then the mast comes through */ const up = (v) => Math.max(0, (v - 0.25) / 0.75), a = up(lift), w = up(watch), k_ = Math.min(1, Math.max(0, (depth - 7) / 6)), rise = (id) => UP[id] + (1 - UP[id]) * k_; u.masts(a > 0 ? { 'scope.0': a * rise('scope.0'), 'scope.1': a * rise('scope.1'), radar: a * rise('radar'), radio: a * rise('radio'), bridge: w } : {}); };
   u.masts({}); u.dispose = () => { skin.dispose(); moving.dispose(); const q = shut.geometry; if (q !== shape.shut) { for (const k of Object.keys(q.attributes)) q.deleteAttribute(k); q.dispose(); } }; /* the points belong to all boats and stay */ return g;
 }
 
-// How far each mast goes up near the surface. The radio mast and the screen of the bridge only while the boat is at the surface with a watch on top
-const UP = { 'scope.0': 1, 'scope.1': 0.6, radar: 1, radio: 0.85 }, ABOVE = Object.keys(UP), AWASH = 7;
+// How far each mast goes up while the boat is at the surface. As it goes down they rise to their full height, which at periscope depth (SUB.periscopeDepth) stands 1 to 1.5 m out of a calm sea. The
+// screen of the bridge is there only while the boat is at the surface with a watch on top
+const UP = { 'scope.0': 0.55, 'scope.1': 0.36, radar: 0.48, radio: 0.60 }, ABOVE = Object.keys(UP), AWASH = 7, UPTO = SUB.periscopeDepth + 2;
 
 const range = (k, name, min, max, d) => ({ k, name, min, max, d, step: 0.01 }), pick = (k, name, names) => ({ k, name, names, d: 0 });
 const KINDS = [['none'], ['all of them', () => true], ['ballistic', (n) => n.startsWith('silo')], ['cruise', (n) => n.startsWith('cruise')], ['torpedo', (n) => n.startsWith('torpedo')], ['deck launcher', (n) => n.startsWith('launcher')], ['for people', (n) => /^(hatch|bridge|saildoor)/.test(n)]];
@@ -73,4 +76,4 @@ export const outer = {
   make() { const g = createOuter(), u = g.userData; return { o: g, tick(dt, t, opt) { const f = KINDS[opt.doors ?? 0][1], l = {}; if (f) for (const n of u.names) if (f(n)) l[n] = opt.open ?? 1; u.doors(l); u.masts(Object.fromEntries(['scope.0', 'scope.1', 'radar', 'radio', 'snorkel', 'bridge'].map((k) => [k, opt.masts ?? 0]))); u.steer({ rudder: opt.rud ?? 0, dive: opt.dive ?? 0, folded: opt.fold ?? 0 }); u.turn(dt, opt.v ?? 5); } }; },
 };
 // From now on the game sails this one (main.js, before anything is built)
-export async function sail() { await loadOuter(); takeSeaway(); takeModel(createOuter); }
+export async function sail() { await loadOuter(); SUB.surfaceDepth = FLOATS; lieAt(FLOATS); takeSeaway(); takeModel(createOuter); }

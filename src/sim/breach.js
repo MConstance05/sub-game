@@ -5,13 +5,14 @@ import { SUB } from './constants.js';
 
 // LIGHT: with its tanks full of air it floats that much better, until it has come down again; a little less so at high speed, or it would fly too high. TAIL: how far behind its middle the propeller sits. The sea clings to the
 // stern and to the water inside its casing: the further it is drawn up, and the faster, the harder it is held back, so the propeller never comes clear of the water
-const G = 9.81, LIGHT = 1.1, TAIL = 50, CLING = 2.2, N = 27, HALF = 53, R = 5.6, REST = -SUB.surfaceDepth;
+const G = 9.81, LIGHT = 1.1, TAIL = 50, CLING = 2.2, N = 27, HALF = 53, R = 5.6;
 const round = (s) => R * (s > 38 ? Math.sqrt(Math.max(0.02, 1 - ((s - 38) / 15.5) ** 2)) : s < -20 ? Math.max(0.1, 1 - ((-20 - s) / 34) ** 2) : 1); // how thick the hull is, s metres ahead of its middle
 const SLICES = Array.from({ length: N }, (_, i) => { const s = HALF - (i / (N - 1)) * 2 * HALF, r = round(s); return { s, r, area: r * r }; });
 // The share of a round hull that is under water where its middle line is d metres deep
 const under = (d, r) => { const c = Math.max(-1, Math.min(1, d / r)); return 0.5 + (Math.asin(c) + c * Math.sqrt(1 - c * c)) / Math.PI; };
-const FLOATS = SLICES.reduce((n, q) => n + q.area * under(-REST, q.r), 0), MIDDLE = SLICES.reduce((n, q) => n + q.area * under(-REST, q.r) * q.s, 0) / FLOATS; // its weight, as the water it displaces at rest, and where that lies
-const TURNS = SLICES.reduce((n, q) => n + q.area * (q.s - MIDDLE) ** 2, 0) / SLICES.reduce((n, q) => n + q.area, 0); // how hard it is to turn, for its weight
+let REST, FLOATS, MIDDLE, TURNS; // how high it lies at rest; its weight, as the water it displaces there, and where that lies; how hard it is to turn, for its weight
+export function lieAt(depth) { REST = -depth; FLOATS = SLICES.reduce((n, q) => n + q.area * under(depth, q.r), 0); MIDDLE = SLICES.reduce((n, q) => n + q.area * under(depth, q.r) * q.s, 0) / FLOATS; TURNS = SLICES.reduce((n, q) => n + q.area * (q.s - MIDDLE) ** 2, 0) / SLICES.reduce((n, q) => n + q.area, 0); }
+lieAt(SUB.surfaceDepth);
 const DRAG = 0.075, HOLD = 0.5, WITH = 0.75, STEPS = 4, RIGHT = 0.5, CALM = 0.55; // RIGHT, CALM: its planes and its low weight bring it level again under water | drag for speed squared and for speed, and the water that has to move along with the hull, for its weight
 
 export const bowOut = (s) => s.y + Math.sin(s.pitch) * HALF > -1; // its bow has reached the surface
