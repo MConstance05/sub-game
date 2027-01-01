@@ -88,36 +88,52 @@ export const WATCH = [
   { id: 'torpedoes', wears: 'rolled', ways: DESK, ears: 1, at: 7 }, { id: 'missiles', wears: 'watch', ways: DESK, ears: 1, at: 16 }, { id: 'drones', wears: 'watch', ways: DESK, at: 22 }, { id: 'damage', wears: 'engineer', ways: DESK, ears: 1, at: 18 },
   { id: 'officer', wears: 'watch', stand: [0.87, -16.55, -Math.PI / 2], plan: 'table', at: 11 }, { id: 'captain', wears: 'watch', stand: [-0.87, -17.25, Math.PI / 2], plan: 'talk', at: 27 }, { id: 'chief', wears: 'cap', stand: [0.62, -19.75, 0.12], plan: 'round', at: 33 },
 ];
-const PLAN = { table: [['idle', 6], ['lean', 14], ['point', 5], ['lean', 9], ['look', null]], talk: [['talk', 9], ['lean', 11], ['hips', 8], ['idle', 5]], round: [['hips', 9], ['look', null], ['ease', 10], ['idle', 7], ['look', null]] };
-const LEAN = { l: at(-0.27, 0.968, -0.235, { tip: 9, turn: 14, curl: 0.24 }), r: at(0.25, 0.968, -0.225, { tip: 9, turn: 20, curl: 0.34 }), lean: 24, look: [0, 0.5] };
+const PLAN = { table: [['idle', 6], ['lean', 14], ['point', 5], ['lean', 9], ['look', null]], talk: [['talk', 9], ['lean', 11], ['hips', 8], ['idle', 5]], round: [['hips', 9], ['look', null], ['ease', 10], ['idle', 7], ['look', null]], panel: [['idle', 5], ['touch', 6], ['hips', 7], ['touch', 4], ['look', null]] };
+const TOUCH = { l: at(-0.22, 1.02, -0.34, { tip: -4, turn: 8, curl: 0.3 }), r: at(0.17, 1.10, -0.44, { tip: -14, turn: 6, curl: 0.34, points: 1 }), lean: 12, look: [0, 0.35] };
+const LEAN = { l: at(-0.27, 0.984, -0.235, { tip: 2, turn: 14, curl: 0.16 }), r: at(0.25, 0.984, -0.225, { tip: 2, turn: 20, curl: 0.2 }), lean: 24, look: [0, 0.5] };
 
+// The crew of the other rooms. zone: they are there only while somebody can see it. round: a way on one deck, [x, z, looking to the right of the bow, what they do there, seconds], over and over
+const below = (zone, y, at, wears, o) => ({ id: `${zone}.${at}`, zone, y, at, wears, stand: [...(o.round ? [o.round[0][0], o.round[0][1], o.round[0][2]] : o.stand)], ...o });
+export const ROOMS = [
+  below('torpedo.3', -2.2, 51, 'engineer', { stand: [-0.05, -50.18, 0], plan: 'panel' }), below('torpedo.3', -2.2, 58, 'rolled', { round: [[0.25, -42.5, -1.5, 'look', 5], [0.1, -46.2, 1.5, 'hips', 6], [-0.2, -48.6, -1.2, 'look', 5], [0.2, -45.0, 1.4, 'ease', 7]] }),
+  below('cruise.2', 0.35, 62, 'watch', { round: [[2.35, -36.2, 1.57, 'look', 6], [2.3, -31.4, 1.57, 'hips', 8], [2.3, -26.2, -1.57, 'look', 5]] }), below('cruise.3', -2.2, 66, 'engineer', { round: [[-1.55, -35.6, -1.57, 'look', 7], [-1.55, -32.4, -1.57, 'hips', 8], [-1.55, -29.3, -1.57, 'look', 6]] }),
+  below('silos.1', 2.9, 71, 'watch', { round: [[0.2, -5.6, 3.1, 'ease', 6], [0.25, 3.1, -1.57, 'look', 6], [-0.2, 9.2, 1.57, 'look', 6], [0.1, 16.6, 0, 'hips', 7]] }), below('silos.2', 0.35, 77, 'cap', { round: [[3.9, -5.2, 1.57, 'look', 6], [3.9, 2.2, -1.57, 'look', 7], [3.9, 11.5, 1.57, 'hips', 6]] }), below('silos.3', -2.2, 83, 'rolled', { round: [[3.75, 15.6, 1.57, 'look', 7], [3.75, 9.0, 1.57, 'hips', 6], [3.75, 1.5, 1.57, 'look', 8]] }),
+];
 // Up to three others who walk about by themselves, because a person moves them. Sitting down, they are the one at that station
 export const OTHERS = [0, 1, 2].map((i) => ({ id: `other${i}`, at: 40 + i * 7, stand: [0, 0, 0], wears: ['rolled', 'cap', 'watch'][i], other: true }));
 
-export function createWatch({ deck = 2.9, posts, match = 5, people = [...WATCH, ...OTHERS], lights = null } = {}) {
-  const rig = crewmanRig(), men = createCrewmen(people.length), g = new THREE.Group(), list = [], sets = new THREE.InstancedMesh(headset(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 }), people.length); sets.frustumCulled = false; g.add(men, sets); void lights;
+export function createWatch({ deck = 2.9, posts, match = 5, people = [...WATCH, ...ROOMS, ...OTHERS], lights = null } = {}) {
+  const rig = crewmanRig(), men = createCrewmen(people.length), g = new THREE.Group(), list = [], sets = new THREE.InstancedMesh(headset(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 }), people.length); sets.frustumCulled = false; g.add(men, sets);
+  // The lamps are overhead: a soft dark spot round the feet of whoever stands or walks
+  const spots = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, vertexShader: 'varying vec2 vU; void main() { vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 vU; void main() { float d = length(vU); gl_FragColor = vec4(0.0, 0.0, 0.0, 0.62 * exp(-d * d * 4.5) * smoothstep(1.0, 0.7, d)); }' }), people.length); spots.frustumCulled = false; g.add(spots); void lights;
   const dice = (s) => { let v = s * 7919 + 13; return () => { v = (v * 16807) % 2147483647; return v / 2147483647; }; };
   for (const w of people) {
-    const told = personAt(match, 4, 'navy', w.at), who = personOf(told), post = posts.find((p) => p.id === w.id), seat = !w.stand, p = { ...w, x: seat ? post.at[0] : w.stand[0], y: deck, z: seat ? post.at[2] : w.stand[1], h: seat ? post.facing : w.stand[2], size: who.size, wear: who.wear(CLOTHES[w.wears]), form: who.form, body: createBody(rig, { seed: told.n, form: who.form, manner: seat ? null : mannerOf(told.n, { woman: who.woman, age: told.age }) }), r: dice(w.at + 3), left: 0, n: 0 };
+    const told = personAt(match, 4, 'navy', w.at), who = personOf(told), post = posts.find((p) => p.id === w.id), seat = !w.stand, p = { ...w, x: seat ? post.at[0] : w.stand[0], y: w.y ?? deck, z: seat ? post.at[2] : w.stand[1], h: seat ? post.facing : w.stand[2], v: 0, size: who.size, wear: who.wear(CLOTHES[w.wears]), form: who.form, body: createBody(rig, { seed: told.n, form: who.form, manner: seat ? null : mannerOf(told.n, { woman: who.woman, age: told.age }) }), r: dice(w.at + 3), left: 0, n: 0 };
     p.lay = sitting(p.body, { size: who.size, stands: !seat, seed: told.n }); list.push(p); choose(p); p.lay.step(1); p.left *= p.r();
   }
   function choose(p) {
     if (p.other) { p.lay.take({}); p.look = null; p.left = 1e9; return; }
+    if (p.round) { p.lay.take({}); p.look = null; p.left = 1e9; return; }
     if (p.helm) { const o = HELM[p.helm](); p.lay.take(o); p.look = o.look; p.left = 9 + 9 * p.r(); return; }
-    if (p.plan) { const l = PLAN[p.plan], [act, time] = l[p.n++ % l.length]; if (act === 'lean') { p.body.play('idle', { over: 0.5 }); p.lay.take(LEAN); p.look = LEAN.look; } else { p.lay.take({}); p.body.play(act, { over: 0.5 }); p.look = null; } p.left = time ? time * (0.8 + 0.5 * p.r()) : p.body.length; return; }
+    if (p.plan) { const l = PLAN[p.plan], [act, time] = l[p.n++ % l.length]; if (act === 'touch') { p.body.play('idle', { over: 0.5 }); p.lay.take(TOUCH); p.look = TOUCH.look; } else if (act === 'lean') { p.body.play('idle', { over: 0.5 }); p.lay.take(LEAN); p.look = LEAN.look; } else { p.lay.take({}); p.body.play(act, { over: 0.5 }); p.look = null; } p.left = time ? time * (0.8 + 0.5 * p.r()) : p.body.length; return; }
     let w; do w = p.ways[Math.floor(p.r() * p.ways.length)]; while (w === p.was && p.ways.length > 1); p.was = w; const o = DO[w]({ k: 0 }); p.lay.take(o); p.look = o.look; p.left = o.for[0] + (o.for[1] - o.for[0]) * p.r();
   }
   const H = rig.B.head, C = V().fromArray(rig.rest, H * 3), eyes = V().fromArray(rig.rest, rig.B.eye_l * 3).add(V().fromArray(rig.rest, rig.B.eye_r * 3)).multiplyScalar(0.5), hang = new THREE.Vector3(0, eyes.y - 0.022, eyes.z + 0.088).sub(C), m = new THREE.Matrix4(), one = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-  return { group: g, men, list, clothes: CLOTHES, away: new Set(OTHERS.map((p) => p.id)),
+  // One who walks a round: goes to the next place, turns to what is there, looks at it for a while
+  const stroll = (p, dt, player) => { const o = p.round, q = o[p.i ??= 0], dx = q[0] - p.x, dz = q[1] - p.z, d = Math.hypot(dx, dz); p.goal ??= { at: [p.x, p.y, p.z], yaw: p.h, v: 0 }; const g2 = p.goal, turnTo = (a, k) => { g2.yaw += Math.atan2(Math.sin(a - g2.yaw), Math.cos(a - g2.yaw)) * (1 - Math.exp(-dt * k)); };
+    if (p.stay > 0) { p.stay -= dt; turnTo(q[2], 2.2); if (p.stay < p.acts && !p.acted) { p.acted = true; p.body.play(q[3], { over: 0.5 }); } if (p.stay <= 0) { p.i = (p.i + 1) % o.length; p.acted = false; p.body.play('idle', { over: 0.4 }); } return; }
+    const ahead = player && Math.hypot(player[0] - p.x, player[2] - p.z) < 1.1 && Math.abs(player[1] - p.y) < 0.6 && (player[0] - p.x) * dx + (player[2] - p.z) * dz > 0, way = Math.atan2(dx, -dz), off = Math.abs(Math.atan2(Math.sin(way - g2.yaw), Math.cos(way - g2.yaw))); turnTo(way, 4); const most = ahead ? 0 : off > 0.7 ? 0 : Math.min(1.15, 0.25 + d * 1.1); g2.v += (most - g2.v) * (1 - Math.exp(-dt * 4)); const l = Math.min(d, g2.v * dt); if (d > 1e-4) { g2.at[0] = p.x + (dx / d) * (l + 0.0); g2.at[2] = p.z + (dz / d) * l; } p.x = g2.at[0]; p.z = g2.at[2]; if (d < 0.06) { g2.v = 0; p.stay = q[4] * (0.8 + 0.4 * p.r()) + 0.9; p.acts = p.stay - 0.7; } };
+  return { group: g, men, list, sees: null, player: null, clothes: CLOTHES, away: new Set(OTHERS.map((p) => p.id)),
     // Where another person is: at (their feet), yaw as the camera has it, v metres a second. null: not to be seen
     other(i, q) { const p = list.find((o) => o.id === `other${i}`); if (!p) return; if (!q) { this.away.add(p.id); return; } this.away.delete(p.id); p.goal = q; if (p.v === undefined || Math.hypot(q.at[0] - p.x, q.at[2] - p.z) > 3) { [p.x, p.y, p.z] = q.at; p.h = q.yaw; p.v = 0; } },
     // away: ids of those who have left their station, to the player for one
     step(dt, camera) {
-      const here = list.filter((p) => !this.away.has(p.id)); let n = 0;
+      const here = list.filter((p) => !this.away.has(p.id) && (!this.sees || p.other || this.sees.has(p.zone ?? 'control'))); let n = 0; for (const p of here) if (p.round) stroll(p, dt, this.player);
       for (const p of here) if (p.goal) { const k = 1 - Math.exp(-dt * 9), q = p.goal; p.x += (q.at[0] - p.x) * k; p.y += (q.at[1] - p.y) * k; p.z += (q.at[2] - p.z) * k; p.h += Math.atan2(Math.sin(q.yaw - p.h), Math.cos(q.yaw - p.h)) * k; p.v += (q.v - p.v) * k; const go = p.v > (p.going ? 0.12 : 0.25); if (go !== p.going) { p.going = go; p.body.play(go ? 'walk' : 'idle', { over: 0.3 }); } p.body.speed(go ? Math.min(2, Math.max(0.5, p.v / (p.body.v * p.size || 1))) : 1); }
       for (const p of here) { if ((p.left -= dt) < 0) choose(p); p.lay.step(dt); if (p.look) { p.glance = (p.glance ?? 0) - dt; if (p.glance < 0) { p.glance = 1 + 3 * p.r(); p.aside = (p.r() - 0.5) * (p.ways ? 0.75 : 0.4); p.down = (p.r() - 0.5) * 0.16; } p.body.gaze = [p.look[0] + p.aside, p.look[1] + p.down]; } else p.body.gaze = null; p.body.near = 0.8; p.body.step(dt); }
+      let f = 0; for (const p of here) if (p.stand && !p.sat) { m.makeRotationY(-p.h).scale(one.set(0.72, 1, 0.62)).setPosition(p.x, p.y + 0.006, p.z); spots.setMatrixAt(f++, m); } spots.count = f; spots.instanceMatrix.needsUpdate = true;
       men.userData.show(here, dt, camera);
       for (const p of here) if (p.ears) { const { P, D } = p.body, a = Qn().setFromAxisAngle(UP, -p.h), d = Qn().fromArray(D, H * 4), v = V().fromArray(P, H * 3).add(hang.clone().applyQuaternion(d)).multiplyScalar(p.size).applyQuaternion(a).add(one.set(p.x, p.y, p.z)); m.compose(v, a.multiply(d), one.setScalar(p.size)); sets.setMatrixAt(n++, m); } sets.count = n; sets.instanceMatrix.needsUpdate = true;
     },
-    dispose() { men.userData.dispose(); sets.geometry.dispose(); sets.material.dispose(); } };
+    dispose() { men.userData.dispose(); spots.geometry.dispose(); spots.material.dispose(); sets.geometry.dispose(); sets.material.dispose(); } };
 }

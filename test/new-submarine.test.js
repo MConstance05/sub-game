@@ -1,4 +1,5 @@
 // The new submarine in development: everything in it has one place, one record, something to work it with, and people can get about
+import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import next from '../src/dev/boats/next.js';
@@ -24,4 +25,10 @@ test('people of every height reach every room, every post and the ways beside th
 });
 test('what a loss takes with it', () => {
   const now = (...lost) => (id) => (lost.includes(id) ? 'destroyed' : 'whole'); assert.ok(works(list, 'tube.0', now())); assert.ok(works(list, 'drive', now())); assert.ok(works(list, 'shaft', now('gear')), 'the emergency motor turns the shaft'); assert.ok(!works(list, 'drive', now('gear', 'motor'))); assert.ok(works(list, 'silo.3', now('switches'))); assert.ok(!works(list, 'silo.3', now('switches', 'switches.aux'))); assert.ok(!works(list, 'table', now('chillers'))); assert.ok(works(list, 'sonar', now('generator.port', 'generator.star', 'diesel')), 'the battery carries the sonar');
+});
+
+test('the new boat answers everything the game asks of a boat', () => {
+  const read = (f) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), made = (f) => new Set([...read(f).matchAll(/\bu\.(\w+) = /g)].map((m) => m[1]));
+  const today = made('view/boat.js'), coming = made('dev/aboard/outer.js'), asked = new Set([...(read('view/stage.js') + read('view/breakup.js')).matchAll(/\b(?:o|stern|bow|boat)\.userData\.(\w+)/g)].map((m) => m[1]));
+  assert.deepEqual([...asked].filter((k) => today.has(k) && !coming.has(k)), []); assert.ok(coming.has('hurt'));
 });
