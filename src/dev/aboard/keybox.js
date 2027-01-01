@@ -32,10 +32,11 @@ export function createKeybox(room, watch) {
   }
   // The officer's hand: the crew's own movement where there is one, and until then somebody who can reach it from their seat puts a hand there
   function give(b) {
-    if (watch.turnKey) { watch.turnKey(b.hand, { at: b.lock.toArray(), face: b.up.toArray(), turn: ANGLE }); return; } const p = watch.list.find((q) => q.id === b.hand); if (!p || p.gone || watch.away.has(p.id)) return;
+    if (watch.turnKey) { watch.turnKey(b.hand, { at: b.lock.toArray(), face: b.up.toArray(), turn: ANGLE, lean: 40 }); return; } const p = watch.list.find((q) => q.id === b.hand); if (!p || p.gone || watch.away.has(p.id)) return;
     const x = b.lock.x - p.x, z = b.lock.z - p.z, c = Math.cos(p.h), s = Math.sin(p.h); if (Math.hypot(x, z) > 0.95) return; p.lay.take({ r: { x: x * c + z * s - 0.02, y: b.lock.y - p.y + 0.075, z: -x * s + z * c + 0.07, tip: -8, turn: 0, roll: 0, curl: 0.5 }, l: { x: -0.15, y: 0.70, z: -0.20, tip: 14, turn: 6, roll: 0, curl: 0.16 }, lean: 15, look: [0.3, 0.45] }); p.left = 2.4;
   }
   const me = {
+    lock: (k) => box[k].lock, up: (k) => box[k].up,
     texture, box, get sounds() { const l = sounds; sounds = []; return l; }, // what was heard since the last time: [what, where]
     /** How the picture of somebody at this lock is: { at, look } */
     eye: (k) => { const b = box[k]; return { at: b.mid.clone().addScaledVector(b.up, 0.34).addScaledVector(b.near, 0.17), look: b.mid }; }, far: (k, at) => Math.hypot(box[k].lock.x - at[0], box[k].lock.z - at[2]),
@@ -44,7 +45,8 @@ export function createKeybox(room, watch) {
       for (const k of ids) {
         const b = box[k], s = q?.[k].s ?? 0, was = had?.[k].s ?? 0, v0 = b.v, want = s ? 1 : on && (b.v > 0.5 || was === 2) ? IN : 0, go = dt / TURN; b.v = want > b.v ? Math.min(want, b.v + go) : Math.max(want, b.v - go * 1.4); b.open = clamp(b.open + (on || b.v > 0 ? dt : -dt) / 0.45);
         if (v0 < 0.6 && b.v >= 0.6) sounds.push(['in', k]); if (v0 < 0.9 && b.v >= 0.9) sounds.push(['turn', k]); if (v0 > 0.9 && b.v <= 0.9) sounds.push(['back', k]);
-        const reach = s === 1 && (q[k].by === 'crew' || q[k].far) ? 1 : 0; if (reach && !b.hand) { b.hand = KEYS[k].officer; give(b); } else if (!reach && b.hand && b.v >= 1 - 1e-3) { watch.turnKey?.(b.hand, null); b.hand = null; }
+        const reach = (s === 1 && (q[k].by === 'crew' || q[k].far)) || (s === 0 && !!q?.[k === 'a' ? 'b' : 'a'].s) ? 1 : 0; // the officer's hand is on its way as soon as the other key is turned
+        if (reach && !b.hand) { b.hand = KEYS[k].officer; give(b); } else if (!reach && b.hand && b.v >= 1 - 1e-3) { watch.turnKey?.(b.hand, null); b.hand = null; }
         pose(k); draw(k, q);
       }
       if (q?.go && !had?.go && had) sounds.push(['go', null]); had = q ? { a: { ...q.a }, b: { ...q.b }, go: q.go } : null;

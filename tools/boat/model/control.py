@@ -157,6 +157,7 @@ def top_sticks(m):
         with m.push((.0, .0306, .068), UP): m.word('SEASCAN', .011, ink=0xd8dcd8)
 def top_phone(m):
     with m.push((.56, .004, -.10), ('x', -np.pi / 2)): phone(m, cord=False)
+NEAR = .565 # where the strip lies; at the missile desk it has changed places with the touch panel, because a seated person's hand has to come to the launch key
 STRIP = dict(sonar=strip_sonar, flank=strip_sonar, tracks=strip_keys, torpedoes=strip_torpedo, missiles=strip_missile, defence=strip_defence, damage=strip_damage)
 TOP = dict(log=top_printer, chart=top_chart, drones=top_sticks, radio=top_phone)
 def desk(m, id, name, clutter=0):
@@ -179,7 +180,7 @@ def desk(m, id, name, clutter=0):
     slope = np.arctan2(.165, .09); ax = ('x', np.pi / 2 - (np.pi / 2 - slope) - 0) # lies in the strip: its y looks out of it
     with m.push((0, .797 + .0825, -.445), ('x', slope)):
         for s in (-1, 1): # a small touch panel and a row of controls on either side
-            with m.push((s * .27, .001, 0), UP): m.box(.27, .125, .012, K['bezel'], 'plastic', r=.004, at=(0, 0, .004)); m.screen(f'{id}.touch{0 if s < 0 else 1}', .245, .10, at=(0, 0, .0112))
+            with m.push((NEAR if s > 0 and id == 'missiles' else s * .27, .001, 0), UP): m.box(.27, .125, .012, K['bezel'], 'plastic', r=.004, at=(0, 0, .004)); m.screen(f'{id}.touch{0 if s < 0 else 1}', .245, .10, at=(0, 0, .0112))
             if s > 0 and id in STRIP: continue # this side belongs to the work of the desk
             for k in range(6):
                 with m.push((s * (.45 + (k % 3) * .034), .002, -.03 + (k // 3) * .034)): push(m, lit=[0x59e08a, 0xffb340, 0x7fd8ff, 0x59e08a, 0xff5a45, 0x59e08a][(k + clutter) % 6] if (k * 7 + clutter) % 4 else None)
@@ -191,7 +192,7 @@ def desk(m, id, name, clutter=0):
                 with m.push((s * (.485 if q < .5 else .625), .0012, .0)): 
                     with m.push((0, 0, 0), UP): m.word(t, .0085, ink=0xc9ced0)
         if id in STRIP:
-            with m.push((.565, 0, 0)): m.box(.285, .006, .158, 0x3b4144, r=.003, at=(0, .002, 0)); STRIP[id](m)
+            with m.push((.272 if id == 'missiles' else NEAR, 0, 0)): m.box(.285, .006, .158, 0x3b4144, r=.003, at=(0, .002, 0)); STRIP[id](m)
         for k in range(5):
             with m.push((-.08 + k * .04, .001, 0)): push(m, 0x2c3033, .024, [0x59e08a, None, 0xffb340, None, 0x7fd8ff][k])
     # displays: two beside each other, two above them that lean over

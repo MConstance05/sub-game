@@ -1,23 +1,26 @@
-// The crew of the new submarine at their stations: the ships' people (src/view/crewman.js) in submarine clothes, sitting at desks and at the helm or standing at the table. Their bodies come from the
-// recorded movements; what a desk asks for (seat, feet, hands on the keys, the ball, the stick or the armrest) is laid over them here, for every height and build. Nobody does the same at the same time
+// The crew of the new submarine: who they are, what they wear, what they do at their places, and their drawing. How a body sits, stands, walks and holds on is in crew/figure.js, how they decide where to go
+// and get there in crew/mind.js, the ways through the boat in crew/ways.js, and what they do when it leans or is hit in crew/brace.js. Nobody does the same at the same time
 import * as THREE from 'three';
 import { createCrewmen, crewmanRig, loadCrewman, loadCrewmanClose } from '../../view/crewman.js';
 import { loadShapes } from '../../view/crewshape.js';
 import { createBody, mannerOf } from '../../view/crewmotion.js';
 import { personOf } from '../../view/crewpeople.js';
 import { personAt } from '../../view/crewcast.js';
-import { ACTS, LIFE, DUTY, createProps, lieDown, routes } from './life.js';
+import { ACTS, LIFE, DUTY, ERRANDS, createProps } from './life.js';
 import { ZONES } from './zones.js';
+import { createFigure, holdOf } from './crew/figure.js';
+import { createMinds, seatOf } from './crew/mind.js';
+import { createHolds, keepFeet } from './crew/brace.js';
+import { createWays } from './crew/ways.js';
+import { createTeams, work, fetch, HOMES, DEEP, WET, LEAVES } from './crew/teams.js';
+import { ofLadder } from './crew/points.js';
 
 export const loadCrew = async () => { await Promise.all([loadCrewman(), loadShapes()]); await loadCrewmanClose(); };
 // ---- clothes. At sea submarine crews wear one-piece overalls of dark blue poplin with a belt, name tapes and soft black shoes; no hats at the desks, no gloves, no vests
 const NAVY = 0x222c41, plain = { jersey: NAVY, legs: NAVY, helmet: 0x141a28, belt: 0x101010, wear: ['hair_low', 'overall', 'names', 'slacks', 'belt', 'boots', 'hands'] };
 export const CLOTHES = { watch: plain, rolled: { ...plain, wear: [...plain.wear, 'rolled', 'arms'] }, cap: { ...plain, wear: [...plain.wear, 'cap'] }, engineer: { ...plain, soil: 0.35, wear: [...plain.wear, 'rolled', 'arms'] } };
 
-const V = () => new THREE.Vector3(), Qn = () => new THREE.Quaternion(), M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4(), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), R = Math.PI / 180;
-const basis = (m, a, n) => { const x = a.clone().normalize(), z = n.clone().addScaledVector(x, -n.dot(x)).normalize(), y = z.clone().cross(x); return m.makeBasis(x, y, z); };
-const turnOf = (a, n, a2, n2) => { basis(M1, a, n); basis(M2, a2, n2); return Qn().setFromRotationMatrix(M2.multiply(M1.transpose())); }; // the turn that takes one pair of directions into another
-const FINGERS = ['index', 'middle', 'ring', 'pinky'];
+const V = () => new THREE.Vector3(), Qn = () => new THREE.Quaternion(), ear = { y: 0.055, z: -0.02 };
 
 // What the hands do. Wrists in metres from the middle of the seat on the deck, x to the right, z back; tip: fingers down, turn: fingers inwards, roll: thumb up, all in degrees; curl of the fingers 0 to 1
 const at = (x, y, z, o = {}) => ({ x, y, z, tip: 8, turn: 6, roll: 0, curl: 0.22, ...o }), REST = { l: at(-0.15, 0.70, -0.20, { tip: 14, curl: 0.16 }), r: at(0.15, 0.70, -0.20, { tip: 14, curl: 0.16 }) }, ARM = { l: at(-0.268, 0.715, -0.10, { turn: 2, curl: 0.3 }), r: at(0.268, 0.715, -0.10, { turn: 2, curl: 0.3 }) };
@@ -31,51 +34,6 @@ export const DO = {
 };
 const HELM = { p: () => ({ l: at(-0.17, 0.70, -0.20, { tip: 14 }), r: at(0.338, 0.905, -0.345, { tip: 10, turn: 9, roll: 78, curl: 1.0, steers: 1 }), lean: -2, look: [0, 0.05], for: [9, 20] }), s: () => ({ l: at(-0.338, 0.905, -0.345, { tip: 10, turn: 9, roll: 78, curl: 1.0, steers: 1 }), r: REST.r, lean: -2, look: [0, 0.05], for: [9, 20] }) };
 
-// Lays a sitting (or leaning) posture over a body of crewmotion.js
-let EAR = null; // the middle of a headset's cup, from the head bone, right side
-const hangs = (rig) => { const { rest, B } = rig, e = V().fromArray(rest, B.eye_l * 3).add(V().fromArray(rest, B.eye_r * 3)).multiplyScalar(0.5); return new THREE.Vector3(0, e.y - 0.022, e.z + 0.088).sub(V().fromArray(rest, B.head * 3)); };
-export function sitting(body, { hip = 0.60, back = 0.055, size = 1, stands = false, seed = 0 } = {}) { let sits = stands ? 0 : 1, sitting_ = sits, lies = null;
-  const { rig, q, D, P } = body, B = rig.B, N = rig.N, { parent, off, rest } = rig, now = {}, k = 1 / size, own = body.pose; let t = seed * 50; EAR ??= hangs(rig).add(new THREE.Vector3(0.112, 0.018, 0.004));
-  const pos = (i) => V().fromArray(P, i * 3), rot = (i) => Qn().fromArray(D, i * 4), offset = (i) => V().fromArray(off, i * 3), at0 = (n) => V().fromArray(rest, B[n] * 3), below = (top) => { const l = [], has = new Set([top]); for (let i = top + 1; i < N; i++) if (has.has(parent[i])) { has.add(i); l.push(i); } return l; };
-  const about = (n, a) => { const [x, y, z, w] = rig.bones[B[n]].axes, s = Math.sin(a / 2); return Qn().set((1 - 2 * (y * y + z * z)) * s, 2 * (x * y + z * w) * s, 2 * (x * z - y * w) * s, Math.cos(a / 2)); };
-  const limb = (names, twist, s) => { const [a, b, c, tip] = names.map((n) => B[`${n}_${s}`]), l = below(a); return { a, b, c, tip, tw: twist ? B[`${twist}_${s}`] : -1, list: l }; }, arms = { l: limb(['upperarm', 'lowerarm', 'hand', 'middle_01'], 'lowerarm_twist', 'l'), r: limb(['upperarm', 'lowerarm', 'hand', 'middle_01'], 'lowerarm_twist', 'r') }, legs = { l: limb(['thigh', 'calf', 'foot', 'ball'], null, 'l'), r: limb(['thigh', 'calf', 'foot', 'ball'], null, 'r') };
-  const palm = Object.fromEntries(['l', 'r'].map((s) => [s, [at0(`middle_01_${s}`).sub(at0(`hand_${s}`)), at0(`index_01_${s}`).sub(at0(`pinky_01_${s}`))]]));
-  const local = (i) => { const p = rot(parent[i]).invert().multiply(rot(i)); p.toArray(q, i * 4); };
-  const reach = ({ a, b, c, tw, list }, goal, end, pole) => { // shoulder, elbow and wrist (hip, knee, ankle) so that the last lies at the goal; pole: which way the middle joint points
-    const A = pos(a), Bp = pos(b), C = pos(c), u = Bp.clone().sub(A), l = C.clone().sub(Bp), n0 = u.clone().cross(l), L1 = u.length(), L2 = l.length(), way = goal.clone().sub(A); let L = way.length(); const most = (L1 + L2) * 0.997; if (L > most) { way.multiplyScalar(most / L); L = most; } way.divideScalar(L);
-    const side = pole.clone().addScaledVector(way, -pole.dot(way)).normalize(), e = (L1 * L1 - L2 * L2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, L1 * L1 - e * e)), u2 = way.clone().multiplyScalar(e).addScaledVector(side, h), l2 = way.clone().multiplyScalar(L).sub(u2), n2 = u2.clone().cross(l2);
-    turnOf(u, n0, u2, n2).multiply(rot(a)).toArray(D, a * 4); turnOf(l, n0, l2, n2).multiply(rot(b)).toArray(D, b * 4); (end ?? rot(c)).toArray(D, c * 4); local(a); local(b); local(c);
-    if (tw >= 0) { const r = Qn().fromArray(q, c * 4), ax = offset(c).normalize(), d = r.x * ax.x + r.y * ax.y + r.z * ax.z, roll = Qn().set(ax.x * d, ax.y * d, ax.z * d, r.w).normalize(); Qn().slerp(roll, 0.62).toArray(q, tw * 4); }
-    for (const i of list) { const p = parent[i]; rot(p).multiply(Qn().fromArray(q, i * 4)).normalize().toArray(D, i * 4); pos(p).add(offset(i).applyQuaternion(rot(p))).toArray(P, i * 3); }
-  };
-  const X = new THREE.Vector3(1, 0, 0), pitch = (n, deg) => Qn().setFromAxisAngle(X, deg * R).multiply(Qn().fromArray(q, B[n] * 4)).toArray(q, B[n] * 4);
-  // Hands and back start slowly, move and settle: a damped spring, the same at 30 and at 144 pictures a second
-  const speed = {}, spring = (o, v, n, aim, dt, now_) => { if (now_) { o[n] = aim; v[n] = 0; return; } const w = 6.2, x = o[n] - aim, c = (v[n] ?? 0) + w * x, d = Math.exp(-w * dt); o[n] = aim + (x + c * dt) * d; v[n] = ((v[n] ?? 0) - w * c * dt) * d; };
-  const want = {}, take = (o) => { for (const s of ['l', 'r']) want[s] = o[s]; want.lean = o.lean ?? 0; want.look = o.look ?? null; };
-  body.edit = (q_, hips) => {
-    const l = now.lean ?? 0, s0 = full(sits), up = 1 - s0, mix = (a, b) => a * up + b * s0; // s0: how far somebody has sat down
-    if (s0 > 0) { hips[0] = mix(hips[0], hips[0] * 0.15); hips[1] = mix(hips[1], hip * k); hips[2] = mix(hips[2], back * k); const was = Qn().fromArray(q, B.pelvis * 4); was.clone().slerp(Qn().slerp(was, 0.35).premultiply(Qn().setFromAxisAngle(X, (15 - l * 0.6) * R)), s0).toArray(q, B.pelvis * 4); }
-    if (up > 0) { const w = Math.min(1, Math.max(0, l) / 24) * up; hips[1] -= 0.035 * w * k; hips[2] += 0.10 * w * k; pitch('pelvis', -l * 0.5 * up); } // somebody who leans on something bends at the hips and pushes them back
-    pitch('spine_01', -mix(l * 0.35, 3 + l * 0.45)); pitch('spine_02', -mix(l * 0.2, 4 + l * 0.35)); pitch('spine_03', -mix(l * 0.1, 4 + l * 0.2)); pitch('neck_01', mix(l * 0.4, 1 + l * 0.35));
-    for (const s of ['l', 'r']) { const h = now[s]; if (!h) continue; FINGERS.forEach((f, i) => { const tap = h.taps * Math.max(0, Math.sin(t * (7.3 + i * 1.7) + i * 2.1 + (s === 'l' ? 0 : 1.3)) - 0.55) * 26 * Math.max(0, Math.sin(t * 0.9 + (s === 'l' ? 0.4 : 0))), straight = h.points && i === 0 ? 0.1 : 1; for (let j = 1; j < 4; j++) { const was = Qn().fromArray(q, B[`${f}_0${j}_${s}`] * 4); was.clone().slerp(Qn().slerp(was, 0.35).multiply(about(`${f}_0${j}_${s}`, ([58, 66, 40][j - 1] * h.curl * straight + (j === 1 ? tap : 0)) * R)), full(h.mix)).toArray(q, B[`${f}_0${j}_${s}`] * 4); } }); }
-  };
-  body.pose = (fine, bare) => {
-    own(fine, bare);
-    if (sits > 0) for (const s of ['l', 'r']) { const g = s === 'l' ? -1 : 1, w = full(sits); reach(legs[s], pos(legs[s].c).lerp(V().set(g * (0.115 + 0.02 * Math.sin(seed * 9 + g)), 0.128, -0.40 * k + 0.05 * Math.sin(seed * 31 + g * 2)), w), rot(legs[s].c).slerp(Qn().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -g * 7 * R), w), V().set(g * 0.12, 0.5, -1)); }
-    if (sits <= 0 && !lies && (now.lean ?? 0) > 0.05) { const w = Math.min(1, now.lean / 24), fore = seed * 7 % 1 > 0.5 ? 1 : -1; for (const s of ['l', 'r']) { const g = s === 'l' ? -1 : 1, near = g === fore; reach(legs[s], pos(legs[s].c).lerp(V().set(g * (near ? 0.11 : 0.15), near ? 0.1 : 0.115, near ? -0.03 : 0.30), w), rot(legs[s].c).slerp(Qn().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -g * (near ? 6 : 16) * R), w), V().set(g * 0.12, 0.2, -1)); } } // one foot goes forward, under the weight
-    for (const s of ['l', 'r']) { const h = now[s]; if (!h) continue; const g = s === 'l' ? -1 : 1, e = new THREE.Euler(-h.tip * R, g * h.turn * R, 0, 'YXZ'), f = new THREE.Vector3(0, 0, -1).applyEuler(e), side = new THREE.Vector3(-g, 0, 0).applyEuler(e); side.applyAxisAngle(f, g * h.roll * R);
-      const m = full(h.mix), { a, b, c } = arms[s], hand = pos(c), free = pos(b).sub(pos(a).add(hand).multiplyScalar(0.5)); // m: how far the hand has gone from what the body does by itself to what it was told
-      const goal = V().set(0, 0, 0), turned = turnOf(palm[s][0], palm[s][1], f, side), pole = V().set(g * 0.42, -1, 0.25).normalize(), ear = full(h.ear ?? 0);
-      const roll = h.rolls * 0.008, st = h.steers * 0.012; goal.set(h.x + roll * Math.sin(t * 1.9) + st * Math.sin(t * 0.7), h.y, h.z + roll * Math.cos(t * 1.3) + st * Math.sin(t * 0.43 + 1)).multiplyScalar(k);
-      if (ear > 0) { // the fingers lie on the cup of the headset, wherever the head is turned
-        const H = rot(B.head), up = V().set(-g * 0.10, 0.86, 0.50).normalize(), back = V().set(0, -0.5, 0.86); back.addScaledVector(up, -back.dot(up)).normalize(); const cup = EAR.clone(); cup.x *= g; cup.addScaledVector(up, -0.115); cup.x += g * 0.014; goal.lerp(cup.applyQuaternion(H).add(pos(B.head)), ear); turned.slerp(turnOf(palm[s][0], palm[s][1], up.applyQuaternion(H), back.applyQuaternion(H)), ear); pole.lerp(V().set(g * 0.55, -0.8, -0.3), ear); }
-      reach(arms[s], goal.lerp(hand, 1 - m), rot(c).slerp(turned, m), free.normalize().lerp(pole, m)); }
-    if (lies) lieDown(rig, D, P, lies, size, (s, goal, pole) => reach(legs[s], goal, null, pole)); return body;
-  };
-  const KEYS = ['x', 'y', 'z', 'tip', 'turn', 'roll', 'curl', 'taps', 'rolls', 'steers', 'points', 'ear'], full = (x) => { const v = Math.min(1, Math.max(0, x)); return v * v * (3 - 2 * v); };
-  return { take, sit(v, now_) { sitting_ = v ? 1 : 0; if (now_) sits = sitting_; }, lie(o) { lies = o; }, get up() { return 1 - sits; }, step(dt) { t += dt; if (sits !== sitting_) sits = sitting_ > sits ? Math.min(1, sits + dt / 1.1) : Math.max(0, sits - dt / 0.9); const e = now.set ? 0 : 1; now.set = true; for (const s of ['l', 'r']) { const w = want[s]; let v = (speed[s] ??= {}); if (!w) { if (now[s]) { spring(now[s], v, 'mix', 0, dt, false); if (now[s].mix < 0.004) now[s] = null; } continue; } if (!now[s]) { now[s] = { ...Object.fromEntries(KEYS.map((n) => [n, w[n] ?? 0])), mix: e }; v = speed[s] = {}; } spring(now[s], v, 'mix', 1, dt, false); for (const n of KEYS) spring(now[s], v, n, w[n] ?? 0, dt, e === 1); } now.lean ??= 0; spring(now, speed, 'lean', want.lean ?? 0, dt, e === 1); } };
-}
-
 // ---- headsets: a padded band over the hair, two ear cushions and a small microphone before the mouth, hung on the head
 function headset() {
   const parts = [], add = (g, c) => { g = g.index ? g.toNonIndexed() : g; const col = new THREE.Color(c), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) col.toArray(a, i); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); parts.push(g); };
@@ -88,6 +46,8 @@ function headset() {
 const LEFT = new Set(['sonar', 'log', 'missiles', 'damage']); // their keyboards lie 8 cm further left (desk() in tools/boat/model/control.py)
 // ---- the watch: who sits where. ways: what somebody at this desk does, one after the other in no fixed order
 const DESK = ['type', 'ball', 'type', 'watch', 'half', 'touch', 'ball', 'half', 'hands'], EARS = ['listen', 'ball', 'half', 'type', 'watch', 'listen'];
+// The same desks while weapons are in the water: hands on the controls all the time, and shorter at each thing. Off duty, everybody goes to the places of DUTY, and in the weapon rooms they see to the weapons
+const FIGHT = ['type', 'touch', 'ball', 'type', 'ball', 'touch'], HEARS = ['listen', 'ball', 'listen', 'type', 'touch'], ARMED = /^(torpedo|cruise|silos)/, ARMS = ['panel', 'count', 'panel', 'watch'];
 export const WATCH = [
   { id: 'helm', wears: 'watch', helm: 'p', ears: 1, at: 3 }, { id: 'depth', wears: 'watch', helm: 's', ears: 1, at: 9 },
   { id: 'sonar', wears: 'watch', ways: EARS, ears: 1, at: 1 }, { id: 'flank', wears: 'rolled', ways: EARS, ears: 1, at: 14 }, { id: 'tracks', wears: 'watch', ways: DESK, ears: 1, at: 5 }, { id: 'chart', wears: 'watch', ways: DESK, at: 12 },
@@ -96,7 +56,7 @@ export const WATCH = [
 ];
 const PLAN = { table: [['idle', 6], ['lean', 14], ['point', 5], ['lean', 9], ['look', null]], talk: [['talk', 9], ['lean', 11], ['hips', 8], ['idle', 5]], round: [['hips', 9], ['look', null], ['ease', 10], ['idle', 7], ['look', null]], panel: [['idle', 5], ['touch', 6], ['hips', 7], ['touch', 4], ['look', null]] };
 const TOUCH = { l: at(-0.22, 1.02, -0.34, { tip: -4, turn: 8, curl: 0.3 }), r: at(0.17, 1.10, -0.44, { tip: -14, turn: 6, curl: 0.34, points: 1 }), lean: 12, look: [0, 0.35] };
-const LEAN = { l: at(-0.27, 0.982, -0.235, { tip: 9, turn: 14, curl: 0.46 }), r: at(0.25, 0.982, -0.225, { tip: 9, turn: 20, curl: 0.5 }), lean: 24, look: [0, 0.5] };
+const LEAN = { l: at(-0.27, 0.982, -0.235, { tip: 9, turn: 14, curl: 0.46 }), r: at(0.25, 0.982, -0.225, { tip: 9, turn: 20, curl: 0.5 }), lean: 20, look: [0, 0.5] };
 
 // The crew of the other rooms. zone: they are there only while somebody can see it. round: a way on one deck, [x, z, looking to the right of the bow, what they do there, seconds], over and over
 const below = (zone, y, at, wears, o) => ({ id: `${zone}.${at}`, zone, y, at, wears, stand: [...(o.round ? [o.round[0][0], o.round[0][1], o.round[0][2]] : o.stand)], ...o });
@@ -108,60 +68,89 @@ export const ROOMS = [
 ];
 // Up to three others who walk about by themselves, because a person moves them. Sitting down, they are the one at that station
 export const OTHERS = [0, 1, 2].map((i) => ({ id: `other${i}`, at: 40 + i * 7, stand: [0, 0, 0], wears: ['rolled', 'cap', 'watch'][i], other: true }));
-
-export function createWatch({ deck = 2.9, posts, match = 5, people = [...WATCH, ...ROOMS, ...LIFE, ...DUTY, ...OTHERS], boat = null } = {}) {
+// Two on watch at each locker with gear against damage: the repair teams. Where they stand is asked of the ways, in front of the locker
+export const TEAMS = HOMES.flatMap((home, n) => ['lead', 'mate'].map((role, i) => ({ id: `repair.${n}.${role}`, team: n, role, home, at: 90 + n * 9 + i * 4, wears: role === 'lead' ? 'engineer' : 'rolled', does: role === 'lead' ? 'count' : 'stand' })));
+export function createWatch({ deck = 2.9, posts, match = 5, people = [...WATCH, ...ROOMS, ...LIFE, ...DUTY, ...TEAMS, ...OTHERS], boat = null, solids = null, points = [] } = {}) {
   const rig = crewmanRig(), men = createCrewmen(people.length), g = new THREE.Group(), list = [], sets = new THREE.InstancedMesh(headset(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 }), people.length); sets.frustumCulled = false; g.add(men, sets);
   // The lamps are overhead: a soft dark spot round the feet of whoever stands or walks
-  const spots = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, vertexShader: 'varying vec2 vU; void main() { vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 vU; void main() { float d = length(vU); gl_FragColor = vec4(0.0, 0.0, 0.0, 0.62 * exp(-d * d * 4.5) * smoothstep(1.0, 0.7, d)); }' }), people.length); spots.frustumCulled = false; g.add(spots); const props = createProps(people.length); g.add(props.group); const ways = boat ? routes(boat, ZONES) : null;
+  const spots = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, vertexShader: 'varying vec2 vU; void main() { vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 vU; void main() { float d = length(vU); gl_FragColor = vec4(0.0, 0.0, 0.0, 0.62 * exp(-d * d * 4.5) * smoothstep(1.0, 0.7, d)); }' }), people.length); spots.frustumCulled = false; g.add(spots); const props = createProps(people.length); g.add(props.group);
+  const full = { ...boat, parts: [...(boat.parts ?? []), ...Object.values(solids ?? {}).flat().map((box, i) => ({ id: `solid.${i}`, box }))] }, ways = createWays(full), crews = createTeams(ways), holds = createHolds(full, [...points, ...boat.ladders.flatMap(ofLadder)]), minds = createMinds({ boat, ways, list, hold: (pt, s, p) => holdOf(pt, s, p.size, new THREE.Vector3(p.x, p.y + 1.43 * p.size, p.z)) });
+  let mode = 0; // 0 an ordinary day, 1 weapons in the water, 2 the boat is hurt
   const dice = (s) => { let v = s * 7919 + 13; return () => { v = (v * 16807) % 2147483647; return v / 2147483647; }; };
-  for (const w of people) {
-    const told = personAt(match, 4, 'navy', w.at), who = personOf(told), post = posts.find((p) => p.id === w.id), seat = !w.stand, p = { ...w, x: seat ? post.at[0] : w.stand[0], y: w.y ?? deck, z: seat ? post.at[2] : w.stand[1], h: seat ? post.facing : w.stand[2], v: 0, size: who.size, wear: who.wear(CLOTHES[w.wears]), form: who.form, body: createBody(rig, { seed: told.n, form: who.form, manner: seat ? null : mannerOf(told.n, { woman: who.woman, age: told.age }) }), r: dice(w.at + 3), left: 0, n: 0 };
-    p.home = [p.x, p.y, p.z, p.h]; p.lay = sitting(p.body, { size: who.size, hip: p.seat ? p.seat + 0.13 : 0.60, stands: !seat && !p.seat, seed: told.n }); if (p.does === 'sleep') { p.lies = { side: p.side ?? 0, high: p.high ?? 0.5, w: 1 }; p.lay.lie(p.lies); p.body.blink = 1; } p.gone = !!p.duty; list.push(p); choose(p); p.lay.step(1); p.left *= p.r();
+  const chairs = people.filter((w) => w.seat).map((w) => [w.stand[0], w.y, w.stand[1]]);
+  for (let w of people) {
+    if (w.team !== undefined) { const o = crews.locker(w.home)?.[w.role === 'lead' ? 0 : 1]; if (!o) continue; w = { ...w, y: o.y, stand: [o.x, o.z, o.h], zone: null }; }
+    const told = personAt(match, 4, 'navy', w.at), who = personOf(told), post = posts.find((p) => p.id === w.id), sits = !w.stand, body = createBody(rig, { seed: told.n, form: who.form, manner: sits ? null : mannerOf(told.n, { woman: who.woman, age: told.age }) });
+    const p = { ...w, x: sits ? post.at[0] : w.stand[0], y: w.y ?? deck, z: sits ? post.at[2] : w.stand[1], h: sits ? post.facing : w.stand[2], v: 0, size: who.size, wear: who.wear(CLOTHES[w.wears]), form: who.form, body, f: createFigure(body, { size: who.size, seed: told.n }), r: dice(w.at + 3), left: 0, n: 0, zone: w.zone ?? 'control' }; if (w.team !== undefined) p.zone = minds.zone(p);
+    p.home = [p.x, p.y, p.z, p.h]; p.gait = 0.9 + 0.2 * p.r(); p.rank = w.ears || w.helm ? 2 : w.duty ? 3 : 1; p.berth = p.does === 'sleep' ? { side: p.side ?? 0, high: p.high ?? 0.5 } : null; p.f.home = { x: p.x, y: p.y, z: p.z, h: p.h };
+    const high = p.berth ? p.berth.high : sits ? 0.47 : p.seat ?? null; p.aimHome = { key: 'home', x: p.x, y: p.y, z: p.z, h: p.h }; if (!p.other && high !== null) { const q = seatOf(ways, p.home, { high, lies: !!p.berth, seats: chairs }); Object.assign(p.aimHome, { seat: q, lies: p.berth }); } p.gone = !!p.duty; list.push(p); minds.put(p, p.aimHome); choose(p); p.left *= p.r();
   }
+  function take(p, o) { const f = p.f; f.hands.l = o.l ? here(p, o.l) : null; f.hands.r = o.r ? here(p, o.r) : null; f.lean = o.lean ?? 0; p.look = o.look ?? null; p.prop = o.prop ?? null; if (o.act && o.act !== 'idle') f.play(o.act, { over: 0.5 }); else if (p.body.clip !== 'idle') f.play(p.body.clip === 'kneel' || p.body.clip === 'work' ? 'rise' : 'idle', { over: p.body.clip === 'work' ? 0.25 : 0.5 }); }
+  function here(p, o) { if (p.berth) return { ...o, in: 'body' }; if (!o.ear) return o; const g2 = o.x < 0 ? -1 : 1; return { ...o, in: 'head', x: g2 * (0.112 + 0.014) * 1, y: ear.y - 0.075, z: ear.z - 0.07, tip: -66, turn: -14, roll: 74 }; } // the fingers lie on the cup of the headset, wherever the head is turned
   function choose(p) {
-    if (p.other) { p.lay.take({}); p.look = null; p.left = 1e9; return; }
-    if (p.task) { p.lay.take({}); p.look = null; p.left = 1e9; return; }
-    if (p.does && ACTS[p.does]) { const l = ACTS[p.does], o = l[p.n++ % l.length](p); p.lay.take(o); p.look = o.look ?? null; p.prop = o.prop ?? null; if (o.act) p.body.play(o.act, { over: 0.5 }); p.left = o.for[0] + (o.for[1] - o.for[0]) * p.r(); return; }
-    if (p.round) { p.lay.take({}); p.look = null; p.left = 1e9; return; }
-    if (p.helm) { const o = HELM[p.helm](); p.lay.take(o); p.look = o.look; p.left = 9 + 9 * p.r(); return; }
-    if (p.plan) { const l = PLAN[p.plan], [act, time] = l[p.n++ % l.length]; if (act === 'touch') { p.body.play('idle', { over: 0.5 }); p.lay.take(TOUCH); p.look = TOUCH.look; } else if (act === 'lean') { p.body.play('idle', { over: 0.5 }); p.lay.take(LEAN); p.look = LEAN.look; } else { p.lay.take({}); p.body.play(act, { over: 0.5 }); p.look = null; } p.left = time ? time * (0.8 + 0.5 * p.r()) : p.body.length; return; }
-    let w; do w = p.ways[Math.floor(p.r() * p.ways.length)]; while (w === p.was && p.ways.length > 1); p.was = w; const o = DO[w]({ k: LEFT.has(p.id) ? -0.08 : 0 }); p.lay.take(o); p.look = o.look; p.left = o.for[0] + (o.for[1] - o.for[0]) * p.r();
+    if (p.aim && !p.other) p.f.home = { x: p.aim.x, y: p.aim.y, z: p.aim.z, h: p.aim.h }; // what the hands do is measured from where one works now
+    if (p.other) { p.left = 1e9; return; } const time = (o) => { p.left = o.for[0] + (o.for[1] - o.for[0]) * p.r(); };
+    if (p.round) { take(p, { act: p.round[p.i ?? 0][3] }); p.left = p.round[p.i ?? 0][4] * (0.8 + 0.4 * p.r()); p.onward = true; return; }
+    const does = p.aim?.does2 ?? p.does; if (p.aim?.acts || (does && ACTS[does])) { const l = p.aim?.acts ?? ACTS[does], o = l[p.n++ % l.length](p); take(p, o); time(o); return; }
+    if (p.helm) { const o = HELM[p.helm](); take(p, o); p.left = 9 + 9 * p.r(); return; }
+    if (p.plan) { const l = PLAN[p.plan], [act, for_] = l[p.n++ % l.length]; take(p, act === 'touch' ? TOUCH : act === 'lean' ? LEAN : { act }); p.left = for_ ? for_ * (0.8 + 0.5 * p.r()) : p.body.length; return; }
+    const fights = mode > 0, ways2 = !fights ? p.ways : p.ways === EARS ? HEARS : FIGHT; let w; do w = ways2[Math.floor(p.r() * ways2.length)]; while (w === p.was && ways2.length > 1); p.was = w; const o = DO[w]({ k: LEFT.has(p.id) ? -0.08 : 0 }); take(p, o); time(o); if (fights) p.left *= 0.6;
   }
-  // ---- an emergency. Those off duty get up and leave by the nearest ladder or door, the damage parties come in by it and stand ready; afterwards everybody goes back. Where nobody looks it is done at once
-  const settle = (p, hurt) => { const off = p.duty ? !hurt : p.leaves && hurt && p.exit !== null; p.task = null; p.gone = off; p.goal = null; p.v = 0; p.going = false; [p.x, p.y, p.z, p.h] = p.home; if (p.lies) { p.lies.w = 1; p.body.blink = 1; } p.lay.sit(p.seat ? 1 : 0, true); p.left = 0; p.body.speed(1); };
-  const exitOf = (p) => { if (p.exit !== undefined) return p.exit; p.exit = null; const from = [p.home[0], p.home[2]], all = (ways?.exits(p.zone, p.home[1]) ?? []).sort((a, b) => Math.hypot(a[0] - from[0], a[1] - from[1]) - Math.hypot(b[0] - from[0], b[1] - from[1])); for (const q of all) { const way = ways.find(from, q, p.home[1], (x, y, z) => api.blocked?.(x, y, z)); if (way) { p.exit = way; break; } } return p.exit; };
-  const order = (p, hurt) => { // somebody who can be seen is told that it has begun, or is over
-    const way = exitOf(p); if (!way) { settle(p, p.duty ? hurt : false); return; } const out = p.duty ? !hurt : hurt; if (out === p.gone && !p.task) return; const all = out ? way : [...way].reverse(); let i = 0;
-    if (p.task) { let best = 1e9; all.forEach((q, k) => { const d = Math.hypot(q[0] - p.x, q[1] - p.z); if (d <= best) { best = d; i = k; } }); } else if (!out) { [p.x, p.z] = all[0]; p.y = p.home[1]; p.gone = false; i = 1; }
-    p.task = { way: all, i, out, fast: hurt, wait: out && !p.task ? 0.3 + 2.6 * p.r() : 0 }; p.prop = null; p.goal = { at: [p.x, p.y, p.z], yaw: p.h, v: 0 }; if (out) { p.lay.sit(0); p.body.blink = null; } choose(p); };
-  const walkOut = (p, dt) => { const k = p.task, g2 = p.goal; if ((k.wait -= dt) > 0) return; if (p.lies && k.out && p.lies.w > 0) { p.lies.w = Math.max(0, p.lies.w - dt / 1.3); const q = k.way[0], f = Math.min(1, dt * 3.2); g2.at[0] = p.x += (q[0] - p.x) * f; g2.at[2] = p.z += (q[1] - p.z) * f; return; } if (p.seat && k.out && p.lay.up < 0.55) return;
-    const q = k.way[k.i]; if (!q) { if (k.out) { p.gone = true; p.task = null; } else { const a = Math.atan2(Math.sin(p.home[3] - g2.yaw), Math.cos(p.home[3] - g2.yaw)); g2.v = 0; g2.yaw += a * (1 - Math.exp(-dt * 6)); if (Math.abs(a) < 0.06) { p.task = null; p.goal = null; p.v = 0; p.going = false; [p.x, p.y, p.z, p.h] = p.home; p.body.speed(1); if (p.seat) p.lay.sit(1); p.left = 0; } } return; }
-    const dx = q[0] - p.x, dz = q[1] - p.z, d = Math.hypot(dx, dz), way = Math.atan2(dx, -dz), off = Math.atan2(Math.sin(way - g2.yaw), Math.cos(way - g2.yaw)), most = Math.abs(off) > 0.9 ? 0.25 : k.fast ? 2.1 : 1.15; if (d > 0.05) g2.yaw += off * (1 - Math.exp(-dt * 8)); g2.v += (most - g2.v) * (1 - Math.exp(-dt * 5)); const l = Math.min(d, g2.v * dt); if (d > 1e-4) { g2.at[0] = p.x += (dx / d) * l; g2.at[2] = p.z += (dz / d) * l; } if (d < 0.09) k.i++; };
-  const H = rig.B.head, C = V().fromArray(rig.rest, H * 3), eyes = V().fromArray(rig.rest, rig.B.eye_l * 3).add(V().fromArray(rig.rest, rig.B.eye_r * 3)).multiplyScalar(0.5), hang = new THREE.Vector3(0, eyes.y - 0.022, eyes.z + 0.088).sub(C), m = new THREE.Matrix4(), one = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-  // One who walks a round: goes to the next place, turns to what is there, looks at it for a while
-  const stroll = (p, dt, player) => { const o = p.round, q = o[p.i ??= 0], dx = q[0] - p.x, dz = q[1] - p.z, d = Math.hypot(dx, dz); p.goal ??= { at: [p.x, p.y, p.z], yaw: p.h, v: 0 }; const g2 = p.goal, turnTo = (a, k) => { g2.yaw += Math.atan2(Math.sin(a - g2.yaw), Math.cos(a - g2.yaw)) * (1 - Math.exp(-dt * k)); };
-    if (p.stay > 0) { p.stay -= dt; turnTo(q[2], 2.2); if (p.stay < p.acts && !p.acted) { p.acted = true; p.body.play(q[3], { over: 0.5 }); } if (p.stay <= 0) { p.i = (p.i + 1) % o.length; p.acted = false; p.body.play('idle', { over: 0.4 }); } return; }
-    const ahead = player && Math.hypot(player[0] - p.x, player[2] - p.z) < 1.1 && Math.abs(player[1] - p.y) < 0.6 && (player[0] - p.x) * dx + (player[2] - p.z) * dz > 0, way = Math.atan2(dx, -dz), off = Math.abs(Math.atan2(Math.sin(way - g2.yaw), Math.cos(way - g2.yaw))); turnTo(way, 4); const most = ahead ? 0 : off > 0.7 ? 0 : Math.min(1.15, 0.25 + d * 1.1); g2.v += (most - g2.v) * (1 - Math.exp(-dt * 4)); const l = Math.min(d, g2.v * dt); if (d > 1e-4) { g2.at[0] = p.x + (dx / d) * (l + 0.0); g2.at[2] = p.z + (dz / d) * l; } p.x = g2.at[0]; p.z = g2.at[2]; if (d < 0.06) { g2.v = 0; p.stay = q[4] * (0.8 + 0.4 * p.r()) + 0.9; p.acts = p.stay - 0.7; } };
-  const api = { group: g, men, list, props, sees: null, alarm: false, player: null, clothes: CLOTHES, away: new Set(OTHERS.map((p) => p.id)),
+  // ---- an emergency: the places of the damage parties are filled by those off duty who are nearest, and everybody else off duty gets up too, but for those who sit at a table: they stay out of the way and hold on
+  const duties = people.filter((w) => w.duty).map((w, i) => ({ arms: ARMED.test(w.zone) ? ARMS[i % ARMS.length] : null, key: w.id, x: w.stand[0], y: w.y, z: w.stand[1], h: w.stand[2], does2: w.does }));
+  const call = () => { const free = list.filter((p) => p.leaves && !p.gone), far = (p, d) => Math.hypot(p.x - d.x, p.z - d.z) + Math.abs(p.y - d.y) * 2.5 + (p.does === 'eat' ? 7 : 0) + (p.berth ? 2 : 0); for (const p of free) p.duty2 = null; const pairs = duties.flatMap((d) => free.map((p) => [far(p, d), p, d])).sort((a, b) => a[0] - b[0]), has = new Set(); for (const [, p, d] of pairs) if (!p.duty2 && !has.has(d)) { p.duty2 = d; has.add(d); } };
+  const aimOf = (p, hurt) => { if (p.flees) return p.flees; if (p.errand) return p.errand; if (hurt && p.duty2) return mode === 1 && p.duty2.arms ? { ...p.duty2, key: `${p.duty2.key}.arms`, does2: p.duty2.arms, fast: true } : { ...p.duty2, fast: true }; if (p.round) { const q = p.round[p.i ??= 0]; return { key: `round.${p.i}`, x: q[0], y: p.home[1], z: q[1], h: q[2], fast: hurt }; } return { ...p.aimHome, fast: false }; };
+  const H = rig.B.head, C = V().fromArray(rig.rest, H * 3), eyes = V().fromArray(rig.rest, rig.B.eye_l * 3).add(V().fromArray(rig.rest, rig.B.eye_r * 3)).multiplyScalar(0.5), hang = new THREE.Vector3(0, eyes.y - 0.022, eyes.z + 0.088).sub(C), m = new THREE.Matrix4(), one = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), keys = new Map();
+  ways.survey(); // the whole floor once, while the loading screen is still up and not when the first one sets off
+  const api = { group: g, men, list, props, ways, minds, sees: null, alarm: false, battle: false, player: null, people: null, sway: null, doors: null, clothes: CLOTHES, away: (minds.away = new Set(OTHERS.map((p) => p.id))),
     // Where another person is: at (their feet), yaw as the camera has it, v metres a second. null: not to be seen
-    other(i, q) { const p = list.find((o) => o.id === `other${i}`); if (!p) return; if (!q) { this.away.add(p.id); return; } this.away.delete(p.id); p.goal = q; if (p.v === undefined || Math.hypot(q.at[0] - p.x, q.at[2] - p.z) > 3) { [p.x, p.y, p.z] = q.at; p.h = q.yaw; p.v = 0; } },
-    // Somebody on a round steps aside for the player, as people do in a narrow passage: across the line between both, as far as there is room
-    aside(p, dt) {
-      const q = this.player, o = p.dodge, dx = q ? p.x - q[0] : 9, dz = q ? p.z - q[2] : 9, d = Math.hypot(dx, dz), near = q && Math.abs(q[1] - p.y) < 0.6 ? Math.max(0, Math.min(1, (1.5 - d) / 0.7)) : 0; if (near > 0 && !p.side) { const a = p.goal.yaw, c = [Math.cos(a), Math.sin(a)], l = dx * c[0] + dz * c[1] < 0 ? -1 : 1, room = (k) => !this.blocked?.(p.x + c[0] * 0.3 * k, p.y, p.z + c[1] * 0.3 * k); p.across = c; p.side = room(l) ? l : room(-l) ? -l : 0; }
-      if (near === 0) p.side = 0;
-      const far = 0.3 * near * (p.side || 0), k = 1 - Math.exp(-dt * 4), c = p.across ?? [0, 0]; for (let i = 0; i < 2; i++) o[i] += (far * c[i] - o[i]) * k; p.x += o[0]; p.z += o[1]; p.goal.at = [p.x, p.y, p.z];
-    },
+    other(i, q) { const p = list.find((o) => o.id === `other${i}`); if (!p) return; if (!q) { this.away.add(p.id); return; } const new_ = this.away.delete(p.id); p.goal = q; if (new_ || Math.hypot(q.at[0] - p.x, q.at[2] - p.z) > 3) { [p.x, p.y, p.z] = q.at; p.h = q.yaw; p.v = 0; p.f.plant(); } },
+    // A key on a panel: { at: [x, y, z], turn: 0 to 1, face: the way the panel looks } while somebody holds it, null when it is over
+    turnKey(id, q) { if (q) keys.set(id, q); else keys.delete(id); },
+    /** For trying out: somebody does one thing of DO or ACTS and stays at it */
+    does(id, what) { const p = list.find((o) => o.id === id); take(p, DO[what] ? DO[what]({ k: LEFT.has(id) ? -0.08 : 0 }) : ACTS[what][0](p)); p.left = 1e9; return p; },
     // away: ids of those who have left their station, to the player for one
     step(dt, camera) {
-      const hurt = !!this.alarm, can = (p) => !this.sees || this.sees.has(p.zone ?? 'control'); if (hurt !== this.was) { for (const p of list) if (p.duty || p.leaves) p.told = hurt; this.was = hurt; } let told = 0;
-      for (const p of list) if (p.duty || p.leaves) { if (!can(p)) { if (p.task || p.told !== undefined) { settle(p, hurt); p.told = undefined; } } else if (p.told !== undefined && told < 1) { told++; const h = p.told; p.told = undefined; order(p, h); } } // one way through a room is looked for in one picture, never all at once
-      const here = list.filter((p) => !p.gone && !this.away.has(p.id) && (!this.sees || p.other || this.sees.has(p.zone ?? 'control'))); let n = 0; for (const p of here) if (p.task) walkOut(p, dt); else if (p.lies && p.lies.w < 1) { p.lies.w = Math.min(1, p.lies.w + dt / 1.6); if (p.lies.w === 1) p.body.blink = 1; } else if (p.round) { const o = p.dodge ??= [0, 0]; p.x -= o[0]; p.z -= o[1]; stroll(p, dt, this.player); this.aside(p, dt); }
-      for (const p of here) if (p.goal) { const k = 1 - Math.exp(-dt * 9), q = p.goal; p.x += (q.at[0] - p.x) * k; p.y += (q.at[1] - p.y) * k; p.z += (q.at[2] - p.z) * k; p.h += Math.atan2(Math.sin(q.yaw - p.h), Math.cos(q.yaw - p.h)) * k; p.v += (q.v - p.v) * k; const go = p.v > (p.going ? 0.12 : 0.25); if (go !== p.going) { p.going = go; p.body.play(go ? 'walk' : 'idle', { over: 0.3 }); } p.body.speed(go ? Math.min(2, Math.max(0.5, p.v / (p.body.v * p.size || 1))) : 1); }
-      for (const p of here) { if ((p.left -= dt) < 0) choose(p); p.lay.step(dt); if (p.look) { p.glance = (p.glance ?? 0) - dt; if (p.glance < 0) { p.glance = 1 + 3 * p.r(); p.aside = (p.r() - 0.5) * (p.ways ? 0.75 : 0.4); p.down = (p.r() - 0.5) * 0.16; } p.body.gaze = [p.look[0] + p.aside, p.look[1] + p.down]; } else p.body.gaze = null; p.body.near = 0.8; p.body.step(dt); }
-      let f = 0; for (const p of here) if (p.stand && !p.sat && !(p.lies && p.lies.w > 0.5)) { m.makeRotationY(-p.h).scale(one.set(0.72, 1, 0.62)).setPosition(p.x, p.y + 0.006, p.z); spots.setMatrixAt(f++, m); } spots.count = f; spots.instanceMatrix.needsUpdate = true;
-      men.userData.show(here, dt, camera); props.begin(); for (const p of here) props.put(p); props.end();
-      for (const p of here) if (p.ears) { const { P, D } = p.body, a = Qn().setFromAxisAngle(UP, -p.h), d = Qn().fromArray(D, H * 4), v = V().fromArray(P, H * 3).add(hang.clone().applyQuaternion(d)).multiplyScalar(p.size).applyQuaternion(a).add(one.set(p.x, p.y, p.z)); m.compose(v, a.multiply(d), one.setScalar(p.size)); sets.setMatrixAt(n++, m); } sets.count = n; sets.instanceMatrix.needsUpdate = true;
-    },
+      if (this.boat) { this.level = crews.water(this.boat); { const l = crews.stuck(this.boat); this.shut = l?.length ? () => l : null; } orders(this.boat, dt); } day(dt);
+      dt = Math.min(dt, 0.1); const before = mode; mode = this.alarm ? 2 : this.battle ? 1 : 0; const hurt = mode > 0, sees = (p) => !this.sees || this.sees.has(p.zone); if (mode !== before) { if (hurt && !before) call(); for (const p of list) if (!p.other && !p.duty) p.told = 0.15 + (p.berth ? 1.6 : 1.1) * p.r(); }
+      Object.assign(minds, { sway: this.sway, player: this.player, doors: this.doors?.state ?? null, open: this.doors?.open ?? null, level: this.level ?? null, shut: this.shut ?? null, seen: sees, others: this.player ? [{ x: this.player[0], y: this.player[1], z: this.player[2], vx: this.playerV?.[0] ?? 0, vz: this.playerV?.[1] ?? 0, v: this.playerV ? Math.hypot(...this.playerV) : 0, me: true }] : [] }); minds.begin(dt);
+      for (const p of list) { if (p.gone || p.other || this.away.has(p.id)) continue; if (p.told !== undefined && (p.told -= dt) < 0) { p.told = undefined; const a = aimOf(p, hurt); if (a.key !== p.aim.key) { minds.send(p, a); p.left = 0; } } if (p.round && !p.there && p.stuck > 5 && p.phase === 'go' && !p.flees) { p.stuck = 0; if (hurt) { p.errand = { key: 'here', x: p.x, y: p.y, z: p.z, h: p.h, does2: 'watch' }; minds.send(p, p.errand); } else next(p, hurt); } // somebody stands in the way of the round: on to the next place, or in an emergency stay and keep watch
+        if (!hurt && p.errand?.key === 'here') p.errand = null;
+        if (p.there && !sees(p)) { if (p.round && (p.left -= dt) < 0) next(p, hurt); continue; } this.live(p, dt, hurt); }
+      const shown = list.filter((p) => !p.gone && !this.away.has(p.id) && (p.other || sees(p))); for (const p of shown) if (p.other && p.goal) follow(p, dt); this.draw(shown, dt, camera); },
+    live(p, dt, hurt) { const f = p.f, waits = !f.climbs && keepFeet(p, this.sway, holds, dt, { travels: !p.there && p.phase !== 'sit' && !f.seat }); if (p.falls) { p.v *= Math.exp(-dt * 8); } else if (minds.step(p, dt)) { const key = keys.get(p.id); if (key) { holdKey(p, key); p.left = 0.2; } else if (p.keyed) { p.keyed = false; p.f.lean = 0; p.left = 0; } if (!key && !waits && (p.left -= dt) < 0) { if (p.onward) next(p, hurt); else choose(p); } } else { p.onward = false; p.left = 0; } p.zone = minds.zone(p); f.step(dt, this.sway); if (f.seat) { p.x = f.x; p.z = f.z; p.h = f.h; } f.advance(dt); gaze(p, dt); },
+    draw(here2, dt, camera) { let n = 0, k = 0; for (const p of here2) if (!p.f.sits && !p.f.lies && !p.f.climbs) { m.makeRotationY(-p.h).scale(one.set(0.72, 1, 0.62)).setPosition(p.x, p.y + 0.006, p.z); spots.setMatrixAt(k++, m); } spots.count = k; spots.instanceMatrix.needsUpdate = true; men.userData.show(here2, dt, camera); props.begin(); for (const p of here2) props.put(p); props.end();
+      for (const p of here2) if (p.ears) { const { P, D } = p.body, a = Qn().setFromAxisAngle(UP, -p.h), d = Qn().fromArray(D, H * 4), v = V().fromArray(P, H * 3).add(hang.clone().applyQuaternion(d)).multiplyScalar(p.size).applyQuaternion(a).add(one.set(p.x, p.y, p.z)); m.compose(v, a.multiply(d), one.setScalar(p.size)); sets.setMatrixAt(n++, m); } sets.count = n; sets.instanceMatrix.needsUpdate = true; },
     dispose() { props.dispose(); men.userData.dispose(); spots.geometry.dispose(); spots.material.dispose(); sets.geometry.dispose(); sets.material.dispose(); } };
+  // What the damage asks of people, looked at four times a second. A team goes where the rules have it; whoever has no work in a room with water leaves it; whoever could not is no longer seen
+  // An ordinary day: every now and then somebody off duty gets up, goes to fetch something, and comes back. Three at a time at most
+  const aims = ERRANDS.map((id) => ({ id, at: crews.locker(id)?.[0] })).filter((o) => o.at); let roam = 6; const dayRoll = dice(match + 11);
+  function day(dt) {
+    for (const p of list) if (p.errand?.day) { if (mode) p.errand = null; else if (!p.there && p.f.seat && (p.errand.waits = (p.errand.waits ?? 0) + dt) > 6) { p.errand = null; minds.send(p, aimOf(p, false)); } /* others sit in the way: not now */ else if (p.there && p.aim === p.errand && (p.errand.stays -= dt) < 0) { p.errand = null; minds.send(p, aimOf(p, false)); p.left = 0; } }
+    if (mode || (roam -= dt) > 0) return; roam = 1; const out = list.filter((p) => p.errand?.day); if (out.length > 2 || !aims.length) return;
+    const free = list.filter((p) => p.leaves && !p.gone && !p.berth && !p.errand && !p.flees && p.there && p.does !== 'cook' && p.does !== 'serve'), p = free[Math.floor(dayRoll() * free.length)], o = p && [0, 1, 2].map(() => aims[Math.floor(dayRoll() * aims.length)]).sort((u, v) => Math.hypot(u.at.x - p.x, u.at.z - p.z) + 4 * Math.abs(u.at.y - p.y) - Math.hypot(v.at.x - p.x, v.at.z - p.z) - 4 * Math.abs(v.at.y - p.y))[0]; if (!p || out.some((q) => q.errand.key === `day.${o.id}`) || list.some((q) => q !== p && q.there && Math.hypot(q.x - o.at.x, q.z - o.at.z) < 0.6 && Math.abs(q.y - o.at.y) < 0.5)) return;
+    p.errand = { key: `day.${o.id}`, x: o.at.x, y: o.at.y, z: o.at.z, h: o.at.h, acts: fetch, stays: 5 + 8 * dayRoll(), day: true }; minds.send(p, p.errand); p.left = 0; roam = 9 + 16 * dayRoll();
+  }
+  let asks = 0; const anew = (p) => { const a = aimOf(p, mode > 0); if (a.key !== p.aim.key) { minds.send(p, a); p.left = 0; } };
+  function orders(boat, dt) {
+    if ((asks -= dt) > 0) return; asks = 0.25; const teams = crews.read(boat), level = api.level;
+    for (const p of list) { if (p.gone || p.other || api.away.has(p.id)) continue;
+      const deep = level ? level(p.x, p.y, p.z) : 0; if (deep > DEEP) { p.gone = true; p.bag = null; continue; }
+      if (p.team !== undefined) { const t = teams?.get(p.team), q = t?.places?.[p.role === 'lead' ? 0 : 1]; if (teams && !t) { if (!p.there || deep > 0.5) { p.gone = true; p.bag = null; } p.errand = null; continue; }
+        if (q) { const key = `${t.stage === 'fetch' ? 'fetch' : 'job'}.${t.job?.n ?? p.team}.${q.x}.${q.z}`; if (p.errand?.key !== key) p.errand = { key, x: q.x, y: q.y, z: q.z, h: q.h, fast: true, fetches: t.stage === 'fetch', acts: t.stage === 'fetch' ? fetch : work(t.job?.kind, q.on[1] - q.y, p.role === 'lead') }; } else p.errand = null;
+        if (p.role === 'lead') { if (p.errand && !p.errand.fetches) p.bag = p.there && p.aim === p.errand ? (Array.isArray(p.bag) ? p.bag : down(p)) : true; else if (!p.errand) p.bag = p.there ? null : p.bag && true; } }
+      else if (level) { const post = p.ways || p.helm || p.plan, wet = crews.share(boat, p.z); if (!p.flees ? deep > WET || (!post && wet > LEAVES) : crews.share(boat, p.flees.z) > LEAVES) { p.flees = dry(p, boat) ?? p.flees; if (p.flees && p.told > 0.6) p.told = 0.2 + 0.4 * p.r(); } else if (p.flees && crews.share(boat, p.home[2]) < 0.01) p.flees = null; } else p.flees = null;
+      if (p.told === undefined) anew(p); }
+  }
+  // The bag is put down at the side of the one who brought it, if there is floor
+  const down = (p) => { const c = Math.cos(p.h), s = Math.sin(p.h); for (const g of [1, -1]) { const x = p.x + c * g * 0.42 - s * 0.05, z = p.z + s * g * 0.42 + c * 0.05; if (ways.fits(x, p.y, z, true)) return [x, p.y, z, p.h]; } return [p.x - s * 0.4, p.y, p.z + c * 0.4, p.h]; };
+  // The nearest dry place to wait, away from the ways of the others
+  function dry(p, boat) { let best = null, least = 1e9; const taken = list.filter((q) => q !== p && !q.gone).map((q) => q.flees ?? q.errand ?? q.aim); for (const d of crews.refuges(duties)) { const far = Math.hypot(p.x - d.x, p.z - d.z) + Math.abs(p.y - d.y) * 2.5 + d.far * 0.4; if (far < least && crews.share(boat, d.z) < 0.005 && !taken.some((q) => Math.abs(q.z - d.z) < 0.5 && Math.hypot(q.x - d.x, q.z - d.z) < 0.5 && Math.abs(q.y - d.y) < 0.5)) { least = far; best = d; } } return best ? { ...best, fast: true } : null; }
+  function next(p, hurt) { if (!p.round) return; p.onward = false; p.i = ((p.i ?? 0) + 1) % p.round.length; minds.send(p, aimOf(p, hurt)); }
+  function gaze(p, dt) { if (!p.there && p.v > 0.1) { p.body.gaze = null; return; } if (p.look) { p.glance = (p.glance ?? 0) - dt; if (p.glance < 0) { p.glance = 1 + 3 * p.r(); p.aside = (p.r() - 0.5) * (p.ways ? 0.75 : 0.4); p.down = (p.r() - 0.5) * 0.16; } p.body.gaze = [p.look[0] + p.aside, p.look[1] + p.down]; } else p.body.gaze = null; p.body.near = 0.8; }
+  function follow(p, dt) { const q = p.goal, k = 1 - Math.exp(-dt * 9), f = p.f, x = p.x, z = p.z; p.x += (q.at[0] - p.x) * k; p.y += (q.at[1] - p.y) * k; p.z += (q.at[2] - p.z) * k; p.h += Math.atan2(Math.sin(q.yaw - p.h), Math.cos(q.yaw - p.h)) * k; p.v += (q.v - p.v) * k; const go = p.v > (p.going ? 0.12 : 0.25); if (go !== !!p.going) { p.going = go; f.play(go ? 'walk' : 'idle', { over: 0.3 }); } p.body.speed(go ? Math.min(2, Math.max(0.5, p.v / (p.body.v * p.size || 1))) : 1); f.rate = go ? p.v : 1; Object.assign(f, { x: p.x, y: p.y, z: p.z, h: p.h, vx: (p.x - x) / dt, vz: (p.z - z) / dt }); p.zone = minds.zone(p); f.step(dt, api.sway); f.advance(dt); }
+  // Thumb and forefinger on the bow of a key: upright at first, and turned with it
+  function holdKey(p, { at: [x, y, z], turn = 0, face = null, lean = 0 }) { const F = face ? new THREE.Vector3(...face).normalize() : new THREE.Vector3(p.x - x, 0, p.z - z).normalize(), up = new THREE.Vector3(0, 1, 0).applyAxisAngle(F, (0.62 - turn * Math.PI / 2)), w = new THREE.Vector3(x, y, z).addScaledVector(F, 0.135 * p.size); p.f.hands.r = { p: w.toArray(), x: F.clone().negate().toArray(), y: up.toArray(), curl: [0.42, 0.6, 0.78, 0.85], thumb: 0.9, id: 'key' }; if (p.f.seat) p.f.lean = lean; p.look = [0.1, Math.max(0.05, Math.min(0.5, (p.y + 1.5 - y) * 0.5))]; p.keyed = true; }
+  for (const p of list) if (p.berth && !p.other) { api.live(p, 0.01, false); p.body.pose(true); props.cover(p); } // the blankets too, about 2 ms each: not at the moment somebody first looks into the bunks
   return api;
 }

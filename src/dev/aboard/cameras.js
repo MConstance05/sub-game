@@ -46,16 +46,16 @@ export function createCameras(room, pages) {
   }
   // The sea and everything in it as the camera sees it. What the picture of the game needs next is made anew for it anyway
   function shoot(f, stage) {
-    const r = stage.renderer, c = stage.camera, was = [c.fov, c.near, c.aspect, c.position.clone(), c.quaternion.clone()], auto = r.autoClear; r.getDrawingBufferSize(size); const w = Math.min(size.x, WIDE[stage.quality] ?? 640), h = Math.min(size.y, Math.round((w * 9) / 16)), dots = r.getPixelRatio();
+    const r = stage.renderer, c = stage.camera, was = [c.fov, c.near, c.aspect, c.position.clone(), c.quaternion.clone()], auto = r.autoClear, rings = stage.scene.children.filter((o) => o.name === 'ping'); r.getDrawingBufferSize(size); const w = Math.min(size.x, WIDE[stage.quality] ?? 640), h = Math.min(size.y, Math.round((w * 9) / 16)), dots = r.getPixelRatio();
     if (!f.copy || f.copy.image.width !== w || f.copy.image.height !== h) { f.copy?.dispose(); f.copy = new THREE.FramebufferTexture(w, h); f.copy.minFilter = THREE.LinearMipmapLinearFilter; f.copy.magFilter = THREE.LinearFilter; }
     c.position.copy(cam.p); c.quaternion.copy(cam.q); c.fov = f.c.fov; c.near = 0.12; c.aspect = w / h; c.updateProjectionMatrix(); c.updateMatrixWorld();
     try {
       const under = c.position.y < waveHeight(c.position.x, c.position.z, stage.time); drawWaves(r, stage.time, stage.quality === 'low' ? 0.6 : 1); stage.ocean.userData.choose(); stage.light(under); clearMirror();
-      for (const o of [stage.sonar, stage.survey, stage.echoes]) o.show(false); // what the sonar paints into the water is no light
+      for (const o of [stage.sonar, stage.survey, stage.echoes]) o.show(false); for (const o of rings) o.visible = false; // what the sonar paints into the water is no light
       if (under) shadeBelow(r, shared.uBent.value, stage.objects.values(), stage.seabed, daylight(shared.uEye.value.y) * stage.sunny * stage.openSky); drawSeaLight(r, c, stage.quality, { clear: stage.openSky, sun: stage.sunny, under, hue: stage.sun.color, floor: stage.terrain.heightAt(shared.uEye.value.x, shared.uEye.value.z) });
       r.autoClear = true; r.setRenderTarget(null); r.setViewport(0, 0, w / dots, h / dots); r.render(stage.scene, c); r.copyFramebufferToTexture(f.copy);
       const gl = r.getContext(); r.state.bindTexture(gl.TEXTURE_2D, r.properties.get(f.copy).__webglTexture); gl.generateMipmap(gl.TEXTURE_2D); r.state.unbindTexture();
-    } finally { r.getSize(size); r.setViewport(0, 0, size.x, size.y); r.autoClear = auto; [c.fov, c.near, c.aspect] = was; c.position.copy(was[3]); c.quaternion.copy(was[4]); c.updateProjectionMatrix(); c.updateMatrixWorld(); stage.light(); }
+    } finally { for (const o of rings) o.visible = true; r.getSize(size); r.setViewport(0, 0, size.x, size.y); r.autoClear = auto; [c.fov, c.near, c.aspect] = was; c.position.copy(was[3]); c.quaternion.copy(was[4]); c.updateProjectionMatrix(); c.updateMatrixWorld(); stage.light(); }
   }
   const me = {
     screens, get shows() { return shows; }, set(v) { shows = views(v); }, get drawn() { return drawn; }, get cost() { return cost; }, get turned() { return turned; },
