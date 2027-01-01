@@ -7,11 +7,23 @@ const [D1, D2] = DECK, SHIFT = 0.09; // the desks of the control room stand this
 const inControl = (p) => p.box && p.box[2] < -12.9 && p.box[2] > -21.6 && /^(desk|screen|seat)\.(?!helm)/.test(p.id), out = (b) => [b[0] + Math.sign(b[0]) * SHIFT, ...b.slice(1)];
 const NEARER = 0.34, toHelm = (b) => [b[0], b[1], b[2] - NEARER, ...b.slice(3)]; // the two pilots sit closer to the helm than in the grey layout, where its sticks were out of reach
 const TABLE = { id: 'table', name: 'Tactical table', kind: 'control', box: box(-0.575, 0.575, D1, D1 + 0.95, -18.1, -15.9), look: 'table', screen: 'map' };
+// The after end (tools/boat/model/aft.py): what the grey layouts left out, and a smaller switchboard, so that one gets past it to the walkway outside the turbine
+const AFT = [
+  { id: 'pressurizer', name: 'Pressurizer of the reactor', kind: 'power', tube: [[-3.5, -2.4, 20.0], [-3.5, 1.9, 20.0], 0.62] }, ...both((s) => ({ id: `coolant.${side(s)}`, name: 'Main coolant pump', kind: 'power', tube: [[s * 3.55, -3.5, 23.2], [s * 3.55, -0.9, 23.2], 0.5] })),
+  { id: 'distiller', name: 'Fresh water plant', kind: 'machine', box: box(-4.9, -2.35, D2, D2 + 1.7, 28.45, 30.6) }, { id: 'repair.aft', name: 'Damage control lockers, after end', kind: 'safety', box: box(1.3, 3.3, D2, D2 + 1.9, 38.3, 38.9) },
+  { id: 'escape.aft', name: 'Escape suits and breathing air', kind: 'safety', box: box(1.5, 3.3, D1, D1 + 1.5, 28.2, 28.7) }, { id: 'lube', name: 'Lubricating oil: tank, pumps, coolers', kind: 'machine', box: box(-4.5, -3.1, D2, D2 + 1.7, 39.2, 40.3) },
+  ...both((s) => ({ id: `feed.${side(s)}`, name: 'Feed and condensate pumps', kind: 'machine', box: mirror(s, 2.55, 3.75, DECK[2], DECK[2] + 1.3, 39.2, 40.2) })), { id: 'compressors', name: 'High-pressure air compressors', kind: 'machine', box: box(-1.6, -0.6, DECK[2], DECK[2] + 1.3, 30.1, 33.5) },
+  { id: 'exhaust', name: 'Exhaust and air pipes of the diesel', kind: 'machine', tube: [[4.45, -0.6, 28.62], [4.45, 2.2, 28.62], 0.24] },
+  { id: 'switches', name: 'Engine control and switchboards', kind: 'power', box: box(1.6, 3.6, D2, D2 + 1.95, 39.12, 40.3) },
+];
+// Deck 1 goes on over the auxiliary machinery, and on deck 2 a walkway leads outside the turbines and round behind the gearbox
+const FLOORS = [...closer.floors.filter((f) => f.id !== 'd1.auxiliary'), ...[{ id: 'd1.auxiliary', y: D1, from: 28, to: 39 }, { id: 'd2.engine.side', y: D2, from: 40.9, to: 46.7, x: [3.1, 5.6] }, { id: 'd2.engine.beside', y: D2, from: 46.7, to: 49.9, x: [1.85, 5.6] }, { id: 'd2.engine.aft', y: D2, from: 49.9, to: 50.95 }, { id: 'd2.engine.stern', y: D2, from: 50.95, to: 51.85, x: [1.75, 5.6] }].map((f) => ({ thick: 0.06, beams: 0.3, ...f }))];
 
 export default {
   ...closer, id: 'next', sail: { from: -22, to: -9.2, wide: 1.6, top: 13.6 }, name: 'New multipurpose submarine (in development)',
+  floors: FLOORS,
   parts: [
-    ...closer.parts.filter((p) => !/^(table|clothes|shaft)/.test(p.id)).map((p) => (/^seat\.helm/.test(p.id) ? { ...p, box: toHelm(p.box) } : inControl(p) ? { ...p, box: out(p.box) } : /^racks\.(?!radio)/.test(p.id) ? { ...p, box: [Math.sign(p.box[0]) * 3.645, D1 + 0.46, p.box[2], 0.59, 0.92, p.box[5]] } : p)), TABLE, ...closer.parts.filter((p) => p.id.startsWith('clothes')), ...closer.parts.filter((p) => p.id === 'shaft'),
+    ...closer.parts.filter((p) => !/^(table|clothes|shaft|switches$)/.test(p.id)).map((p) => (/^seat\.helm/.test(p.id) ? { ...p, box: toHelm(p.box) } : inControl(p) ? { ...p, box: out(p.box) } : /^racks\.(?!radio)/.test(p.id) ? { ...p, box: [Math.sign(p.box[0]) * 3.645, D1 + 0.46, p.box[2], 0.59, 0.92, p.box[5]] } : p)), TABLE, ...closer.parts.filter((p) => p.id.startsWith('clothes')), ...closer.parts.filter((p) => p.id === 'shaft'),
     // What the grey layouts did not have a place for yet
     { id: 'winch', name: 'Winch of the towed sonar', kind: 'sensor', box: box(0.5, 2.0, 2.3, 3.9, 50.2, 51.9) }, { id: 'array.tube', name: 'Tube of the towed sonar', kind: 'sensor', tube: [[2.0, 3.1, 51.9], [7.75, 0, 58.6], 0.16] },
     ...both((s) => ({ id: `rams.${side(s)}`, name: s < 0 ? 'Hydraulic rams of the rudders' : 'Hydraulic rams of the stern planes', kind: 'drive', box: mirror(s, 0.55, 1.6, -0.6, 0.5, 51.9, 53.7) })),
@@ -20,10 +32,11 @@ export default {
     { id: 'tubes.panel', name: 'Panel of the torpedo tubes', kind: 'control', solid: true, box: box(-0.49, 0.49, -2.2, -0.7, -51.33, -50.78) },
     ...both((s) => ({ id: `gear.torpedo.${side(s)}`, name: s < 0 ? 'Bench and test set for the torpedoes' : 'Lockers with the gear to handle torpedoes', kind: 'stores', solid: true, box: mirror(s, 1.4, 4.4, -2.2, s < 0 ? -0.65 : -0.5, -38.62, -38.07) })),
     { id: 'chillers', name: 'Cooling for the electronics', kind: 'machine', box: box(0.3, 3.2, -4.2, -2.75, -31, -27) },
+    ...AFT,
     ...both((s) => ({ id: `uav.${side(s)}`, name: 'Kept free: canister for a small flying drone', kind: 'free', tube: [[s * 0.32, 10.2, -20.7], [s * 0.32, 13.2, -20.7], 0.22] })),
   ],
   masts: [{ id: 'scope.0', name: 'Attack periscope mast (camera)', at: [0, -17], r: 0.16 }, { id: 'scope.1', name: 'Search periscope mast (camera, satellite)', at: [0, -15.9], r: 0.2 }, { id: 'radar', name: 'Radar and warning receiver mast', at: [0, -14.75], r: 0.17 }, { id: 'radio', name: 'Radio mast', at: [0, -13.7], r: 0.15 }, { id: 'snorkel', name: 'Air mast', at: [0, -12.55], r: 0.3 }],
   posts: [...closer.posts.map((p) => { const d = p.at[0] && !/helm|depth|radio/.test(p.id); return { ...p, at: p.id === 'table' ? [0, D1, -15.45] : /helm|depth/.test(p.id) ? toHelm(p.at) : d ? [p.at[0] + Math.sign(p.at[0]) * SHIFT, ...p.at.slice(1)] : p.at }; }),
-    { id: 'engine', name: 'Engine control, with the second helm', at: [1.1, D2, 40], facing: Math.PI / 2, orders: ['steer', 'depth', 'engine'], pose: 'stand', use: 'switches' }],
+    { id: 'engine', name: 'Engine control, with the second helm', at: [1.1, D2, 39.75], facing: Math.PI / 2, orders: ['steer', 'depth', 'engine'], pose: 'stand', use: 'switches' }],
   along,
 };
