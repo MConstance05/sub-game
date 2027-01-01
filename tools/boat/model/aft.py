@@ -134,7 +134,7 @@ def shafting(m, d):
         for a in range(2): # two stripes of paint let one see that it turns
             with m.push((0, 0, 52.35), ('z', a * np.pi)): m.box(.07, .003, .5, K['yellow'] if a else 0xd8d8d0, 'plastic', r=.001, at=(0, .2005, 0))
         with lie(m, (0, 0, 0)): bolts(m, .215, 8, 52.05, .012, .05, K['brass'])
-    with m.part('shaft'):
+    with m.part('shaft.bearings'): # a name of its own, or they would turn with the shaft
         for z in (49.75, 52.95): m.box(.95, .62, .36, CAST, r=.03, at=(0, -.34, z)); [m.box(.95 - .0, .05, .36, CAST, r=.006, at=(0, -.02, z))]
         with lie(m, (0, 0, 52.78)): m.turned([[.22, 0], [.33, .01], [.34, .03], [.34, .32], [.33, .34], [.22, .35]], CAST, 'paint', 36); bolts(m, .285, 10, .0, .014, -.02)
         with lie(m, (0, 0, 53.45)): m.turned([[.21, 0], [.30, 0], [.30, .08], [.44, .09], [.46, .11], [.46, .2], [.60, .21], [.62, .24], [.62, .46]], BRONZE, 'paint', 40); bolts(m, .38, 12, .09, .018, -.05); bolts(m, .54, 16, .21, .018, -.03)
@@ -249,7 +249,7 @@ def pipework(m, d, d2, d3):
 def engine(boat):
     m = Works(); m.boat = boat; d = Hull(boat, 1, 39, 54, y=-5.3); d2, d3 = Hull(boat, 2, 39, 54), Hull(boat, 3, 39, 54); m.air = [[-4.4, D2, 39.2], [4.4, 4.2, 53.2]]; m.eye = [0, 2.0, 43.2]
     low = Hull(boat, 1, 39, 54, y=-1.9); lining(m, low, 0xa6b6a3); m.cell = .2; shellplate(m, d, np.radians(200), np.radians(340)); m.cell = .14; ribs(m, d, SEA, bolts=False)
-    dressed(m, d, [z + .75 for z in d.frames if 39 < z < 51], (.30, .52, .78), 2); dressed(m, d, [z + .75 for z in d.frames if 40 < z < 51], (-.18, -.45), 5); crown(m, d, [z + .75 for z in d.frames if z < 52], 1)
+    dressed(m, d, [z + .75 for z in d.frames if 39 < z < 51], (.34, .58, .84), 2); dressed(m, d, [z + .75 for z in d.frames if 40 < z < 51], (-.18, -.45), 5); crown(m, d, [z + .75 for z in d.frames if z < 52], 1)
     sides(m, d, [z + .75 for z in d.frames if z < 53], -.42, 1.25, 3)
     z, g = bulkhead(m, d, 0, doors=['auxiliary-engine'], col=0xaabca9, label='AUXILIARY MACHINERY', marks=False, stiff=[-4.5, -3.3, -2.0, -1.2, 1.2, 4.3]); bulkhead(m, d, 1, col=0xaabca9, stiff=[-2.4, -1.75, 1.75, 2.4])
     wall(m, z, g, D2, [(-4.2, 2.3, 0, .6, .3), (-3.6, 2.2, 1, .8, 1.0), (-3.0, 2.5, 2, .5, .6), (-2.3, 2.6, 3, .6, .6), (-1.6, 2.75, 0, .5, .2), (-.6, 3.0, 2, .5, .2), (.1, 3.3, 0, .6, .2), (.75, 2.9, 1, .7, .1), (1.5, 2.6, 0, .8, .4), (2.4, 2.7, 4, .7, .4), (3.1, 2.6, 0, .6, .5), (3.95, 2.0, 1, .8, 1.5), (-2.2, 1.35, 1, 1.0, 1.2)], 1)
@@ -273,7 +273,6 @@ def engine(boat):
     lights(m, d2, [(s * 3.55, q, 2.25) for s in (-1, 1) for q in (42.4,)] + [(s * 3.05, 45.9, 2.2) for s in (-1, 1)] + [(s * 2.75, 48.7, 2.08) for s in (-1, 1)], w=.17, l=.9); lights(m, d2, [(-.3, 52.7, 2.2)], w=.2, l=.9)
     lights(m, d3, [(0, q, 2.19) for q in (41.9, 44.0, 46.0)] + [(s * 1.0, 39.95, 2.19) for s in (-1, 1)] + [(s * 2.9, 40.45, 2.19) for s in (-1, 1)], w=.2); [lights(m, d3, [(s * 2.9, 48.5, 2.0)], w=.16, red=False) for s in (-1, 1)]
     lanterns(m, d, [(1.0, D2 + 1.95 - d.y + .25, 39.2, 0), (-1.0, D2 + 1.95 - d.y + .25, 39.2, 0), (-2.5, D2 + 1.7 - d.y, 50.1, 2.2), (1.3, D3 + 1.7 - d.y, 39.2, 0)])
-    for s in (-1, 1): hull_boxes(m, d2, [q + .75 for q in d.frames if 41.5 < q < 48.5], s, 1.35, seed=20 + s, names=('TURBINE DRAINS', 'VIBRATION', 'OIL PUMP 2', 'SPACE HEATER', 'FAN 4', 'LIGHTING'))
     with on(m, z, g, -.62, .12, D2, .1): extinguisher(m)
     with on(m, z, g, -1.62, 1.55, D2, .03): gauges(m, 3, 2, [('BAR', 'MAIN STEAM'), ('BAR', 'FEED WATER'), ('M', 'CONDENSER'), ('BAR', 'LUBE OIL'), ('C', 'SEA WATER'), ('BAR', 'AIR')])
     air(m, .4, 2.62, 42.2); air(m, -.5, 2.62, 50.0); [headset_at(m, z, g, x) for x in (.72,)]
