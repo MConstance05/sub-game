@@ -18,7 +18,7 @@ test('two people: each turns their own, and nobody does it for them', () => {
 test('a key that waits too long springs back and can be turned again', () => {
   const k = createKeys(), hands = { a: ['ann'], b: ['bo'] }; k.ask(1); k.turn('ann', hands); assert.ok(play(k, TOGETHER + 2, hands).some((q) => q.e === 'back' && q.k === 'a')); assert.equal(k.state().a.s, 0); assert.equal(k.turn('ann', hands), 'a');
 });
-test('one station empty: its officer helps', () => { const k = createKeys(), hands = { a: [], b: ['bo'] }; k.ask(1); k.turn('bo', hands); assert.ok(play(k, 4, hands).some((q) => q.e === 'go')); });
+test('one station empty: its officer helps', () => { const k = createKeys(), hands = { a: [], b: ['bo'] }; k.ask(1); k.turn('bo', hands); assert.ok(play(k, 6, hands).some((q) => q.e === 'go')); });
 test('everybody outside: the crew does both by itself, so that nothing changes there', () => { const k = createKeys(), hands = { a: [], b: [] }; k.ask(1); assert.ok(play(k, 6, hands).some((q) => q.e === 'go')); });
 test('without both keys it is called off before the silo opens', () => { const k = createKeys(), hands = { a: ['ann'], b: ['bo'] }; k.ask(1, [7]); const e = play(k, 36, hands), late = e.find((q) => q.e === 'late'); assert.ok(late.left > ICBM.doors && late.left < LATEST + 0.01); assert.deepEqual(late.ids, [7]); assert.ok(!k.on); });
 test('released keys hold for the whole strike and end with it', () => {
@@ -26,3 +26,8 @@ test('released keys hold for the whole strike and end with it', () => {
 });
 test('what starts a nuclear missile', () => { assert.ok(nuclear({ a: 'icbm', x: 1, z: 1 })); assert.ok(!nuclear({ a: 'icbm', off: true })); assert.ok(nuclear({ a: 'plan', shots: [{ k: 'm' }, { k: 'd' }] })); assert.ok(!nuclear({ a: 'plan', shots: [{ k: 'm' }] })); assert.ok(!nuclear({ a: 'plan', off: true })); });
 test('displays take only cameras there are', () => { assert.deepEqual(views({ 'pilot.0': 'x', 'wall.0': 'keel', turn: 'a', more: 1 }), { ...FEEDS, 'wall.0': 'keel', turn: null }); assert.deepEqual(views(null), { ...FEEDS, turn: null }); let v = 'fore'; const seen = new Set(); for (let i = 0; i < VIEWS.length; i++) { seen.add(v); v = nextView(v); } assert.equal(seen.size, VIEWS.length); });
+test('alone the officer waits until the first key is round, so that it can be watched, and not when time is short', () => {
+  const when = (which, from) => { const k = createKeys(), hands = { a: ['me'], b: ['me'] }; k.ask(1); play(k, 0.2, hands, from); assert.deepEqual(k.state().help, ['a', 'b']); k.turn('me', hands, which); const e = play(k, 6, hands, from), at = (f) => e.find(f).left; return at((q) => q.e === 'turned' && q.by === 'me') - at((q) => q.e === 'start' && q.by === 'crew'); };
+  assert.ok(when('a', 30) > 0.5 && when('a', 30) < 1); assert.ok(when('b', 30) > 1.5 && when('b', 30) < 2.1); assert.ok(when('a', 11) <= 0.11);
+  const k = createKeys(), two = { a: ['ann'], b: ['bo'] }; k.ask(1); play(k, 0.3, two); assert.deepEqual(k.state().help, []);
+});
