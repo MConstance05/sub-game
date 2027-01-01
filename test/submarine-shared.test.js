@@ -35,7 +35,7 @@ test('E means what the eye rests on: at the door beside the ladder it is the doo
   const m = createMover(next, { at: [-0.5, 2.9, -8.35], yaw: 0, zone: placeAt }), face = (x, y, z) => { const e = [m.at[0], m.at[1] + m.height * 0.936, m.at[2]], d = [x - e[0], y - e[1], z - e[2]]; m.yaw = Math.atan2(d[0], -d[2]); m.pitch = Math.atan2(d[1], Math.hypot(d[0], d[2])); return m.near(); };
   const door = next.doors.find((d) => d.id === 'command-silos.upper'), lad = next.ladders.find((l) => l.id === 'command');
   for (const h of [0.5, 1, 1.5, 1.9]) assert.equal(face(door.at[0], 2.9 + h, door.at[2])?.kind, 'door', `door, looked at ${h} m up`);
-  const down = face(lad.at[0], 2.9, lad.at[1]); assert.equal(down.kind, 'ladder'); assert.match(down.name, /climb down: cabins/); assert.deepEqual(m.beside(down).map((o) => o.kind), ['door']);
+  const down = face(lad.at[0], 2.9, lad.at[1]); assert.equal(down.kind, 'ladder'); assert.match(down.name, /climb down: cabins/); assert.deepEqual(m.beside(down), [], 'the door is behind'); m.at = [-1.2, 2.9, -6.7]; m.yaw = -0.1; m.pitch = 0; assert.equal(m.near(), null); assert.deepEqual(m.beside().map((o) => o.kind).sort(), ['door', 'ladder'], 'between the two both are named');
   m.at = [next.ladders[3].at[0] + 0.8, 2.9, -7.05]; assert.equal(face(lad.at[0], 2.9, lad.at[1]), null, 'not through the bulkhead'); m.at = [-0.5, 2.9, -8.35]; face(0, 6, -20); assert.equal(m.near(), null, 'looking at nothing does nothing');
   m.more = () => [{ id: 'k', kind: 'key', at: [-0.5, 4.5, -9], r: 0.1, name: 'turn the key', off: 'no order' }]; const k = face(-0.5, 4.5, -9); assert.equal(k.id, 'k'); assert.equal(m.use().off, 'no order'); assert.equal(m.climb, null);
 });
