@@ -146,6 +146,16 @@ def wing(b, name, root, tip, thick, place, hinge=None, turnname=None, ink=PLANE,
         b.part(base); shell(0, hinge - .012, False); at = lambda t: np.array(place(root[0] + (tip[0] - root[0]) * t + ((root[1] - root[0]) + ((tip[1] - tip[0]) - (root[1] - root[0])) * t) * (hinge + .035), 0, root[2] + (tip[2] - root[2]) * t)); b.part(turnname, kind=kind, pivot=at(0), axis=unit(at(1) - at(0)), angle=angle); shell(hinge - .034, 1, True) # its round nose reaches into the fixed part, so that no light comes through between them
     b.part(now)
 
+def rooted(b, root, tip, thick, place, share, w=.30): # where the fixed part of a fin grows out of the hull: a hollow fairing round its foot, which runs out towards the part that turns
+    x, y = foil(30); m = x < share; xs = np.append(x[m], share); ys = np.interp(xs, x, y); xs, ys = np.concatenate([xs[::-1], xs[1:]]), np.concatenate([ys[::-1], -ys[1:]]); rows = []
+    o = float(b.body(root[0] + .9))
+    chord = lambda o: [root[j] + (tip[j] - root[j]) * (o - root[2]) / (tip[2] - root[2]) for j in (0, 1)]; t = (o - root[2]) / (tip[2] - root[2]); f, e = chord(o); C = f + (e - f) * xs; T = thick * (1 - .45 * t) * ys * (e - f) / (root[1] - root[0]); d = np.stack([np.gradient(C), np.gradient(T)], -1); n = np.stack([d[:, 1], -d[:, 0]], -1); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9
+    if (n[:, 1] * T).sum() < 0: n = -n
+    k = w * np.clip((share - xs) / .16, .03, 1) ** .7
+    for a in np.linspace(-.05, np.pi / 2, 8):
+        oo = o + k * (1 - np.sin(a)); f, e = chord(oo); tt = (oo - root[2]) / (tip[2] - root[2]); c, q = f + (e - f) * xs + n[:, 0] * k * (1 - np.cos(a)), thick * (1 - .45 * tt) * ys * (e - f) / (root[1] - root[0]) + n[:, 1] * k * (1 - np.cos(a)); out = np.sqrt(np.maximum(.01, b.body(c) ** 2 - q ** 2)) + k * (1 - np.sin(a)) - .004; rows.append([place(u, v, r) for u, v, r in zip(c, q, out)])
+    P = np.array(rows); b.grid(P, PLANE); A, N, F, I = b.parts[b.now].pop() ; up = np.array(place(C.mean(), 0, 9.)) - np.array(place(C.mean(), 0, 2.)); b.add(A, N if (N @ up).sum() > 0 else -N, F, I)
+
 def text(t, h): # outlines of letters, from the lettering of the game's own typeface
     from fontTools.ttLib import TTFont; from fontTools.pens.recordingPen import DecomposingRecordingPen
     import words; f = getattr(text, 'f', None) or TTFont(words.FONT); text.f = f; g, cm, u = f.getGlyphSet(), f.getBestCmap(), f['head'].unitsPerEm; x, out = 0, []
@@ -244,8 +254,8 @@ def build(d):
     for f in d['fins']:
         g = f['shape']; r0, r1 = [g[0][0], g[-1][0], g[0][1]], [g[1][0], g[2][0], g[1][1]]
         for s in (-1, 1):
-            if f['id'] == 'rudder': wing(b, 'rudder', [r0[0] - .2, r0[1], 1.2], r1, f['at'] * .62, lambda c, t, o, s=s: [t * s, o * s, c], .46, f'rudder.{"up" if s > 0 else "down"}', angle=.55, kind='rudder')
-            elif f['id'] == 'planes': wing(b, 'planes', [r0[0] - .2, r0[1], 1.2], r1, f['at'] * .62, lambda c, t, o, s=s: [o * s, -t * s, c], .46, f'stern.{"star" if s > 0 else "port"}', angle=.45, kind='stern')
+            if f['id'] == 'rudder': wing(b, 'rudder', [r0[0] - .2, r0[1], 1.2], r1, f['at'] * .62, lambda c, t, o, s=s: [t * s, o * s, c], .46, f'rudder.{"up" if s > 0 else "down"}', angle=.55, kind='rudder'); rooted(b, [r0[0] - .2, r0[1], 1.2], r1, f['at'] * .62, lambda c, t, o, s=s: [t * s, o * s, c], .44, .19)
+            elif f['id'] == 'planes': wing(b, 'planes', [r0[0] - .2, r0[1], 1.2], r1, f['at'] * .62, lambda c, t, o, s=s: [o * s, -t * s, c], .46, f'stern.{"star" if s > 0 else "port"}', angle=.45, kind='stern'); rooted(b, [r0[0] - .2, r0[1], 1.2], r1, f['at'] * .62, lambda c, t, o, s=s: [o * s, -t * s, c], .44)
             else:
                 y = f['y']; x0 = np.sqrt(b.R ** 2 - y * y); b.part(f'bow.{"star" if s > 0 else "port"}', kind='bow', pivot=[s * x0, y, (g[0][0] + g[-1][0]) / 2 - .25], axis=[s, 0, 0], angle=.4, slide=[[-s * 2.6, 0, 0]]); wing(b, 'bow', [r0[0], r0[1], x0 - .5], r1, .42, lambda c, t, o, s=s: [o * s, y - t * s, c]); b.part('skin'); q = cut(b.beside(s * x0, y, (g[0][0] + g[-1][0]) / 2, slab(3.2, .62, .28))); b.wall(H, q, 0, -.5, EDGE, inward=True); b.sheet(H, q, BLACK, -.5)
     p = d_part(d, 'array.tube')['tube'][1]; b.lathe([[.0, -1.5], [.12, -1.3], [.20, -.8], [.24, 0], [.24, .9], [.21, 1.5], [.135, 1.55], [.13, 1.0], [0, 1.0]][::-1], PLANE, (7.98, 0, 58.7), 'z', 24)
