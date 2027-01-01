@@ -21,3 +21,7 @@ test('an emergency sends everybody to their place on foot, and home again', asyn
   each(r, 'hinge', 0.01, 'an elbow bends sideways'); for (const p of r.away) assert.ok(!p.none && p.stuck < 8, `${p.id} is stuck (${p.phase})`);
 });
 test('a boat that leans and is hit moves nobody over the floor in their seat, or into anybody', async () => { sound(await run('sea', '--seconds', '45', '--roll', '18', '--jolt', '7')); });
+test('a hole brings the repair team with its gear to the place, and sends away whoever has no work there', async () => {
+  const r = await run('breach', '--seconds', '70', '--scene', 'breach'); sound(r); each(r, 'behind', 0.01, 'an arm reaches behind the back'); assert.deepEqual(r.lost, []);
+  for (const who of ['repair.0.lead', 'repair.0.mate']) assert.ok(r.worked.includes(`${who} works`), `${who} never got to the hole`); assert.ok(r.fled.length >= 2, 'nobody left the compartment that took on water');
+});
