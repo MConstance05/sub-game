@@ -3,6 +3,7 @@
 //   node tools/boat/deploy.mjs <folder> [name ...] [--size 1280x720] [--slow 5] [--stills 6] [--site <address of a built page>] [--list]
 // --stills: a strip of that many pictures instead of films. Without a graphics card a picture takes a second or two: use --stills there.
 import '../../src/dev/aboard/sailnext.js';
+import { lose, placesUnder } from '../../src/sim/losses.js';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,7 +34,10 @@ export const SHOTS = {
 };
 // The boat under way at the surface, only when asked for by name
 const sea = (title, cam, v = 11, y = -4.7, to = 10) => ({ title, y, v, go: () => {}, from: 2, to, cam });
+// two hits on deck: what lies under a hole is destroyed with it, as in src/sim/hullmarks.js
+const torn = (g, me) => { for (const [x, y, z] of [PLACES.n[4], PLACES.c[3]]) { const mark = [z + 0.6, Math.atan2(x, y), 5.2]; me.scars.push(mark); lose(g, me, placesUnder(mark, me)); } };
 export const VIEWS = {
+  hurt: { ...sea('Destroyed missile doors', [[9, 12.5, 7], [0.5, 6.4, -2], 46], 4), go: torn }, 'hurt-fore': { ...sea('Destroyed cruise missile doors', [[6, 10.5, -28], [0.5, 6.4, -34], 46], 4), go: torn },
   'sea-bow': sea('Bow wave', [[22, 11, -84], [0, 2, -52], 46]), 'sea-side': sea('Side under way', [[62, 14, -50], [0, 3, -6], 48]), 'sea-deck': sea('From the deck forward', [[0.8, 8.6, -24.5], [0, 6.6, -48], 62]), 'sea-aft': sea('From the deck aft', [[1.0, 8.6, 18], [0, 6.4, 45], 62]), 'sea-wake': sea('Wake', [[14, 16, 46], [0, 1, 90], 55]),
   'sea-line': sea('Water at the side', [[15, 7.5, -14], [5.5, 4.4, -22], 46]), 'sea-sail': sea('From the bridge', [[0, 15.2, -18.7], [0, 8, -60], 62]), 'sea-rise': sea('Coming up', [[20, 10, -38], [0, 6, -14], 52], 6, -18, 16), 'sea-slow': sea('Slow at the surface', [[22, 11, -84], [0, 2, -52], 46], 3), 'sea-pour': sea('Water running off', [[17, 7.5, -6], [3.8, 5.0, -18], 46], 6, -18, 14), 'under-far': sea('Under water', [[38, 4, -70], [0, 0, -5], 50], 8, -30), 'under-tail': sea('Propulsor', [[11, 5, 80], [0, 0, 58], 46], 8, -30),
 };

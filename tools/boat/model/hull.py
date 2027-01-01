@@ -74,10 +74,19 @@ def ribs(b, s, l, rib, t, no): # the inside of a heavy lid: a frame round it, we
     bars = [rib.difference(smaller(rib, .045)), rect(u0, h(.53) - w, u1, h(.53) + w)] + [rect(q - w, min(h(.53), h(1)), q + w, max(h(.53), h(1))) for q in (mid + wide * .48 * (2 * (i + .5) / n - 1) for i in range(n))]; web = unary_union(bars).intersection(rib)
     for q in polys(web): b.sheet(s, q, METAL, -t - .06, back=True); b.wall(s, q, -t, -t - .06, METAL)
     if no: q = text(str(no), .24 if wide > 2 else .19 if wide > 1 else .15); cx, cy = (q.bounds[0] + q.bounds[2]) / 2, (q.bounds[1] + q.bounds[3]) / 2; q = affinity.affine_transform(affinity.translate(q, -cx, -cy), [side, 0, 0, -side, mid, h(.75 if wide > 2 else .70)]); [b.sheet(s, o, WHITE, -t - .010, back=True) for o in polys(q)]
+def handled(b, s, l, t, dogs, wheel=.13, webs=(), deep=.045): # the inside of a lid people open by hand: a frame, webs across it, the wheel and the dogs it drives, each on its rod
+    rib = smaller(l, .10); ring = rib.difference(smaller(rib, .035)); u0, v0, u1, v1 = l.bounds; c = l.centroid; web = unary_union([ring] + [rect(u0, q - .016, u1, q + .016).intersection(rib) for q in webs])
+    for q in polys(web): b.sheet(s, q, METAL, -t - deep, back=True); b.wall(s, q, -t, -t - deep, METAL)
+    at = lambda u, v, h: (s.at(np.array([u]), np.array([v]))[0] - s.normal(np.array([u]), np.array([v]))[0] * (t + h)).tolist(); m = Mesh(.4); k = lambda a, r, h: at(c.x + np.cos(a) * r, c.y + np.sin(a) * r, h)
+    if wheel: m.pipe([k(a, wheel, .10) for a in np.linspace(0, 2 * np.pi, 25)], .011, 0xa03018, 'paint', 8); [m.pipe([k(0, 0, .10), k(a, wheel, .10)], .008, 0xa03018, 'paint', 6) for a in (.3, 2.394, 4.489)]; m.pipe([k(0, 0, 0), k(0, 0, .115)], .022, 0x7c8588, 'steel', 12)
+    for u, v in dogs: m.pipe([at(c.x + (u - c.x) * .12, c.y + (v - c.y) * .12, .03), at(u, v, .03)], .009, 0x9aa2a4, 'steel', 6); m.pipe([at(u - .035, v, .03), at(u + .035, v, .03)], .020, 0x7c8588, 'steel', 8)
+    if wheel or dogs: b.mesh(m)
 def opening(b, s, name, outline, ink, hinge, axis, angle, deep=.45, thick=.10, tube=None, kind=None, leaf=None, base='skin', floor=True, during=(0, 1), marks=(), slid=False):
     """A hole in a surface, its rim and well, and the lid as a part of its own. hinge: a place on the edge; tube: (radius, end) of what lies under it"""
     now = b.now; b.part(base)
-    if floor: b.wall(s, outline, 0, -deep, EDGE, inward=True)
+    own = kind in ('saildoor', 'bridge') # what lies behind these is a part of its own, which steps aside for the rooms (src/dev/aboard/deck.js)
+    if own: b.wall(s, outline, 0, -.16, EDGE, inward=True); b.part(f'well.{name}', kind='well', pivot=[0, 0, 0], axis=[0, 1, 0], angle=0)
+    if floor: b.wall(s, outline, -.16 if own else 0, -deep, EDGE, inward=True)
     if floor:
         b.sheet(s, outline if tube is None else outline.difference(tube[2]), STEEL if tube is None else METAL, -deep)
     if tube: # under it the lining that the game draws (src/view/silo.js); a tube for something else ends in a lid of its own
@@ -89,6 +98,12 @@ def opening(b, s, name, outline, ink, hinge, axis, angle, deep=.45, thick=.10, t
         if pin: arms(b, h, pin, thick, n, base, GAP)
         if thick > .08 and rib.area > .1: b.sheet(s, rib, UNDER if kind in ('c', 'n', 'a', 'r') else METAL, -thick - .035, back=True); b.wall(s, rib, -thick, -thick - .035, METAL)
         if pin and (kind or '') in ('c', 'n', 'a', 'r'): ribs(b, s, l, rib, thick + .035, int(name.split('.')[1]) + 1 if '.' in name else None)
+        if kind in ('hatch', 'saildoor', 'bridge', 'mastdoor'):
+            u0, v0, u1, v1 = l.bounds; c = l.centroid; du, dv = (u1 - u0) / 2, (v1 - v0) / 2; b.part(n)
+            if kind == 'hatch' and 'loading' not in name: handled(b, s, l, thick + .035, [(c.x + np.cos(a) * du * .84, c.y + np.sin(a) * du * .84) for a in np.arange(6) * np.pi / 3 + .52], .15)
+            elif kind == 'hatch': handled(b, s, l, thick + .035, [], 0, (c.y - dv * .36, c.y + dv * .36)) # no wheel: the one on the lower lid needs the room
+            elif kind == 'saildoor': handled(b, s, l, thick, [(c.x + a * du * .84, c.y + e * dv * .80) for a in (-.62, .62) for e in (-1, 1)], .12)
+            else: handled(b, s, l, thick, [], 0, (c.y,), .03)
     b.part(now)
 
 def bored(b, H, k, i, name, r, grow, ledge, thick, ink, hinge, angle, slide=None, marks=()):
@@ -315,6 +330,11 @@ def sail(b, d):
     b.part('skin'); holes = []; quarter = lambda x, z: np.interp(z, loop_z[:len(loop_z) // 2] * (z1 - z0 - .3) + z0 + .3, V[:len(loop_z) // 2]); side = lambda sg, z, y, q: affinity.translate(affinity.scale(affinity.rotate(q, 90, origin=(0, 0)), 1, sg, origin=(0, 0)), y, quarter(1, z) if sg > 0 else V[-1] - quarter(1, z))
     # The door at the foot of the sail, to starboard, and steps let into the side below the bridge
     o = side(1, -13.3, 8.82, slab(.72, 1.7, .16)); holes.append(o); h = place(8.82, quarter(1, -13.3) - .38)[0:3]; opening(b, S, 'saildoor', o, SAILCOAT, h, (0, 1, 0), -1.9, .9, .07, None, 'saildoor')
+    b.part('well.saildoor', kind='well', pivot=[0, 0, 0], axis=[0, 1, 0], angle=0); m = Mesh(.4); v = quarter(1, -13.3); n = S.normal(np.array([8.82]), np.array([v]))[0]; e = lambda y, z, h: (place(y, v)[:3] - n * h + np.array([0, 0, z])).tolist() # the next frame of the sail, pipes, a grip and the lamp
+    for z in (-.20, .17): m.pipe([e(8.03, z, .80), e(9.61, z, .80)], .035, 0x59625f, 'paint', 4)
+    for z, r, c in ((-.07, .030, 0x6f7a76), (.00, .022, 0x8d8a5a), (.06, .016, 0x2c332f)): m.pipe([e(8.0, z, .78), e(9.64, z, .78)], r, c, 'paint', 10)
+    for y in (8.35, 8.95, 9.45): m.pipe([e(y, -.24, .735), e(y, .24, .735)], .014, 0x9aa2a4, 'steel', 6)
+    m.pipe([e(8.55, .25, .30), e(8.55, .19, .30), e(9.15, .19, .30), e(9.15, .25, .30)], .014, 0xc9a227, 'paint', 8, bend=.03); m.pipe([e(9.50, -.05, .42), e(9.50, .05, .42)], .045, 0xdfe3da, 'gloss', 12); b.mesh(m); b.part('skin')
     for sg in (-1, 1):
         for k in range(12): y = 7.9 + k * .42; q = side(sg, -18.75, y, slab(.36, .15, .05)); holes.append(q); b.wall(S, q, 0, -.13, EDGE, inward=True); b.sheet(S, q, BLACK, -.13)
         for z in (-20.2, -11.6): q = side(sg, z, 7.75, slab(.9, .16, .06)); holes.append(q); b.wall(S, q, 0, -.16, EDGE, inward=True); b.sheet(S, q, BLACK, -.16)
