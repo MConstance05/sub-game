@@ -84,14 +84,16 @@ Layout in `src/dev/boats/living.js` (light walls with doorways, everything one c
 
 | Zone | Rooms | Triangles |
 | --- | --- | --- |
-| `torpedo.1` | Ship's office, laundry, linen, provisions, spare parts, escape suits, lower ends of the loading hatch and the escape lock | 529,000 |
-| `torpedo.2` | Forward berths, study tables, exercise, cases of a special team, electronics of the bow sonar | 373,000 |
-| `lobby` | Radio room, captain's cabin, toilet of the watch, computers | 197,000 |
-| `mess` | Mess for 48, drinks, serving line, galley, scullery, cold store and freezer | 499,000 |
-| `cabins` | Officers' mess, sick bay, three cabins for three officers, their washroom | 387,000 |
-| `bunks` | Berths, lockers, four toilets, four showers | 630,000 (the guide was 550,000; the berths are the cost) |
+| `torpedo.1` | Ship's office, laundry, linen, provisions, spare parts, escape suits, lower ends of the loading hatch and the escape lock | 540,000 |
+| `torpedo.2` | Forward berths, study tables, exercise, cases of a special team, electronics of the bow sonar | 401,000 |
+| `lobby` | Radio room, captain's cabin, toilet of the watch, computers | 215,000 |
+| `mess` | Mess for 48, drinks, serving line, galley, scullery, cold store and freezer | 527,000 |
+| `cabins` | Officers' mess, sick bay, three cabins for three officers, their washroom | 446,000 |
+| `bunks` | Berths, lockers, four toilets, four showers | 725,000 (the guide was 550,000; the berths are the cost) |
 
-Left for later: doors inside the quarters stand open and do not move; the taps and kettle reflect one picture of the room, so they look a little brown; nobody lives here yet.
+Quality pass of 1 January 2027: light walls that touch are joined into one (two drawn in one place were what flickered in the washrooms), fittings and wear come from `tools/boat/model/lived.py`, and every berth draws its own blanket, curtain, towel, coat, shoes and small things. Where people can sit, sleep and work is written to `src/dev/aboard/life-living.js` by `tools/boat/model/life.py`; run that again after a change of the rooms, because the open berths are drawn by lot.
+
+Left for later: doors inside the quarters stand open and do not move; the kettle reflects one picture of the room, so it looks a little brown; the dumbbells and bicycle are not used by anybody.
 
 ## Known faults, left on purpose
 

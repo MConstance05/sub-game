@@ -172,7 +172,7 @@ def room_lobby(boat):
     with on(m, d.z1, -1, .78, 1.35, d.y, .11): phone(m)
     with on(m, d.z1, -1, -1.35, 1.6, d.y, .11): mask(m)
     air(m, .0, d.y + 2.3, -11.1); overhead(m, d, [('detector', .25, -9.6), ('speaker', -.3, -11.6), ('speaker', .0, -8.2)])
-    with m.push((1.43, d.y + 1.42, -9.42), ('y', -np.pi / 2)): breakers(m, .34, .44, 'LOBBY', .55)
+    with m.push((1.43, d.y + 1.42, -8.70), ('y', -np.pi / 2)): breakers(m, .34, .44, 'LOBBY', .55)
     aged(m, d, 7); return m
 
 def wardroom(m, d):
@@ -488,7 +488,7 @@ def office(m, d):
     for z, h in ((-48.75, 1.0), (-47.0, 1.0)):
         with athull(m, d, -1, z, h, .335): socket(m, .7)
     with m.push((-2.35, d.y + 1.42, -49.165)): papers(m, 2, ('LEAVE LIST', 'PAY'))
-    with m.push((-.885, d.y + 1.2, -47.35), ('y', -np.pi / 2)): switch(m, .9)
+    with m.push((-.885, d.y + 1.2, -47.06), ('y', -np.pi / 2)): switch(m, .9)
     leaf(m, -.925, d.y, -47.22, .64, -np.pi / 2, '', W_)
 def washery(m, d):
     """The laundry: two machines below two dryers would be too high under the hull, so they stand side by side with a table on them"""
@@ -510,7 +510,7 @@ def washery(m, d):
         z = -44.7 - .35 + (1.5 - k) * .70
         with athull(m, d, -1, z, 1.10, .335): [m.pipe([[q, -.55, .03], [q, .30, .03], [q, .36, .0], [q, .36, -.20]], .011, c, 'paint', 8, bend=.03) for q, c in ((-.05, 0x8a3a30), (.05, 0x3a5a7a))] if k < 2 else [m.pipe([[0, -.5, .06], [0, .22, .06], [0, .34, -.26]], .05, 0xa3a9ab, 'steel', 14, bend=.08)]
     with athull(m, d, -1, -46.1, 1.15, .335): socket(m, .5)
-    with m.push((-.885, d.y + 1.2, -44.5), ('y', -np.pi / 2)): switch(m, .9)
+    with m.push((-.885, d.y + 1.2, -44.21), ('y', -np.pi / 2)): switch(m, .9)
     leaf(m, -.925, d.y, -44.37, .64, -np.pi / 2, '', W_)
 def linen(m, d):
     tiles(m, d, -3.4, -.88, -43.05, -41.03, 0x6f7f80)
@@ -558,7 +558,7 @@ def room_fore1(boat):
     lanterns(m, d, [(-.5, 1.9, d.z1 - .16, np.pi), (.5, 1.75, d.z0 + .16, 0)])
     with m.push((-.82, d.y + 1.5, -43.45), ('y', np.pi / 2)): soundphone(m, 'FORWARD', .9)
     with m.push((.82, d.y + 1.62, -49.35), ('y', -np.pi / 2)): alarms(m, .7)
-    with m.push((.82, d.y + 1.42, -40.9), ('y', -np.pi / 2)): breakers(m, .34, .44, 'STORES', .8)
+    with m.push((.82, d.y + 1.42, -40.44), ('y', -np.pi / 2)): breakers(m, .34, .44, 'STORES', .8)
     with m.push((.82, d.y + 1.45, -48.75), ('y', -np.pi / 2)): papers(m, 2, ('STOWAGE', 'LIFTING'))
     with m.push((-.82, d.y + 1.42, -45.05 - .15), ('y', np.pi / 2)): papers(m, 1)
     overhead(m, d, [('detector', .25, -48.3), ('speaker', -.25, -45.9), ('detector', .25, -41.4)])
