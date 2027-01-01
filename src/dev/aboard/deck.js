@@ -5,7 +5,7 @@ import { waveHeight } from '../../view/water.js';
 import next from '../boats/next.js';
 import { aimed, gaze, others } from './targets.js';
 import { createTopside } from './topside.js';
-import { LEVELS, SAILDOOR, TRUNKS, swung } from './hatches.js';
+import { LEVELS, SAILDOOR, TRUNKS, ladderDown, swung } from './hatches.js';
 import { OUTWAYS, windowOf, zoneAt } from './zones.js';
 import { canTriangles } from './deckshape.js';
 
@@ -24,6 +24,7 @@ function holes(shape) {
 // env: { stage, pose: () => the drawn model of this boat or null, speed: () => m/s, act(id, open), say(text, how), push: () => what throws people about, blocks: () => lids that stand open }
 export function createDeck(ship, env) {
   const { who } = ship, top = createTopside(next, { height: who.height }), { hatches } = top, gaps = holes(top.shape), M = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), N = new THREE.Vector3(), pose = { x: 0, y: -99, z: 0, h: 0, p: 0, r: 0 }; let level = 0, flap = 0, model = null, was = null;
+  const doorBy = (t) => (t.door && who.doors.get(t.door)?.open) || 0; // a door that swings where the ladder comes down
   const sea = (x, z) => waveHeight(x, z, env.stage.time), shut = { ahead: 0, side: 0 };
   // ---- the mask: nothing of the rooms is drawn but through the hole, and not through its lid
   const mask = new THREE.Scene(), flat = { colorWrite: false, depthWrite: true, side: THREE.DoubleSide }, all = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), new THREE.ShaderMaterial({ ...flat, depthFunc: THREE.AlwaysDepth, vertexShader: 'void main() { gl_Position = vec4(position.xy, -1.0, 1.0); }', fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }' }));
@@ -42,10 +43,10 @@ export function createDeck(ship, env) {
   const me = {
     top, hatches, gaps, flying: false, get active() { return !!top.where; }, get outdoors() { return !!top.where && (top.where === 'swim' || !within(eyeAt())); }, get zone() { return top.where ? (me.outdoors ? 'deck' : zoneAt(...eyeAt())?.id ?? null) : null; },
     // E, out here
-    near() { return top.where ? aimed(top.targets(env.act), eyeAt(), sight(), { wide: 24 }) : null; }, beside(one) { return others(top.targets(env.act), eyeAt(), sight(), one, 100); },
+    near() { return top.where ? aimed(top.targets(env.act), eyeAt(), sight(), { wide: 24 }) : null; }, beside(one) { const l = top.targets(env.act); return others(l, eyeAt(), sight(), l.find((o) => o.id === one?.id), 100); },
     // What there is to touch from the room under a trunk
     below() {
-      const out = []; for (const [k, t] of Object.entries(TRUNKS)) { if (Math.abs(who.at[1] - t.foot) > 0.1 || Math.hypot(who.at[0] - t.at[0], who.at[2] - t.at[1]) > 1.3) continue; const id = `hatch.${k}.low`, h = hatches.get(id), no = hatches.refuses(id, !h.want, top.busy); out.push({ id, kind: 'hatch', at: [t.at[0], t.low - 0.06, t.at[1]], r: 0.42, reach: 2.2, name: `${h.want ? 'shut' : 'open'} the hatch: ${t.name}`, off: no ? me.why(no) : undefined, use: () => env.act(id, !h.want) }); if (hatches.passable(id)) out.push({ id: `out.${k}`, kind: 'ladder', at: [t.at[0], t.foot + 1.75, t.at[1] - 0.25], box: [0.24, 0.35, 0.12], rank: 2, name: `climb up: ${t.name}`, use: () => { top.enter(k, who.at, who.yaw); } }); } return out;
+      const out = []; for (const [k, t] of Object.entries(TRUNKS)) { if (Math.abs(who.at[1] - t.foot) > 0.1 || Math.hypot(who.at[0] - t.at[0], who.at[2] - t.at[1]) > 1.3) continue; const id = `hatch.${k}.low`, h = hatches.get(id), no = hatches.refuses(id, !h.want, top.busy); out.push({ id, kind: 'hatch', at: [t.at[0], t.low - 0.06, t.at[1]], r: 0.42, reach: 2.2, name: `${h.want ? 'shut' : 'open'} the hatch: ${t.name}`, off: no ? me.why(no) : undefined, use: () => env.act(id, !h.want) }); if (hatches.passable(id)) out.push({ id: `out.${k}`, kind: 'ladder', at: [t.at[0], t.foot + 1.75, t.at[1] - 0.25], box: [0.24, 0.35, 0.12], rank: 2, name: `climb up: ${t.name}`, off: doorBy(t) > 0 ? me.why('door') : undefined, use: () => { top.enter(k, who.at, who.yaw); } }); } return out;
     },
     why: null,
     /** The pose of the boat as it was drawn last */
@@ -54,7 +55,8 @@ export function createDeck(ship, env) {
     step(dt, keys) {
       const now = { pose: me.place(), sea, speed: env.speed(), push: env.push?.(), blocks: env.blocks?.() }; if (!now.pose) return; hatches.step(dt, top.over, (id) => top.busy(id) || env.busy?.(id)); const on = (...l) => l.some((k) => keys?.has(k)); top.hold(on('Space', 'KeyC'));
       if (!top.where) top.step(0, shut, now); else {
-        const swam = top.where === 'swim'; top.yaw = who.yaw; const at = top.where; top.step(dt, { ahead: (on('KeyW', 'ArrowUp') ? 1 : 0) - (on('KeyS', 'ArrowDown') ? 1 : 0), side: (on('KeyD', 'ArrowRight') ? 1 : 0) - (on('KeyA', 'ArrowLeft') ? 1 : 0), run: on('ShiftLeft', 'ShiftRight') }, now); who.yaw = top.yaw; if (top.where === 'ladder' && top.going && at === 'ladder') who.yaw += turn(-who.yaw) * (1 - Math.exp(-dt * 3.5)); // one turns to the rungs
+        const swam = top.where === 'swim'; who.yaw += top.turned; top.turned = 0; top.yaw = who.yaw; // (out of the water one looks by the boat again)
+        const at = top.where; top.step(dt, { ahead: (on('KeyW', 'ArrowUp') ? 1 : 0) - (on('KeyS', 'ArrowDown') ? 1 : 0), side: (on('KeyD', 'ArrowRight') ? 1 : 0) - (on('KeyA', 'ArrowLeft') ? 1 : 0), run: on('ShiftLeft', 'ShiftRight') }, now); who.yaw = top.yaw; if (top.where === 'ladder' && top.going && at === 'ladder') who.yaw += turn(-who.yaw) * (1 - Math.exp(-dt * 3.5)); // one turns to the rungs
         if (top.where === 'swim' && !swam) env.say('You are in the sea. Swim to the side of the boat and climb up', 'bad');
         if (top.where === 'below') { const q = top.leave(); who.at = q.at; who.yaw = q.yaw; } else if (top.where === 'lost') { me.home(); env.say('You were lost at sea. You go on as another of the crew', 'bad'); } else { who.at = [...top.at]; who.speed = top.speed; }
       }
@@ -71,7 +73,7 @@ export function createDeck(ship, env) {
       const spin = (zone, id, lid, v) => { const r = ship.rooms.room(zone), o = r?.movers.get(id), l = r?.movers.get(lid); if (!o || !l) return; const key = v; if (o.was === key) return; o.was = key; if (v === 0) { r.pose(id, null); return; } r.pose(id, about(l, swung(v) * l.turn).multiply(about(o, Math.min(1, v / 0.3) * 4.2))); };
       for (const [k, t] of Object.entries(TRUNKS)) {
         const low = hatches.get(`hatch.${k}.low`), up = hatches.get(`hatch.${k}.top`); for (const [zone, h] of [[t.into, low], [t.own, low], [t.own, up], ...(k === 'sail' ? [['sail', up]] : [])]) { turnIt(zone, h.id, swung(h.v)); spin(zone, h.id.replace('hatch', 'wheel'), h.id, h.v); }
-        const down = Math.min(1, Math.max(0, (low.v - 0.72) / 0.28)); ship.rooms.room(t.into)?.move(`ladder.${k}`, 0, (1 - down) * 1.5, null, down === 0); // the ladder comes down into the room once the lid is out of its way
+        const down = ladderDown(low.v, doorBy(t), (top.where === 'ladder' && top.trunk === k && top.at[1] < t.low) || env.busy?.(low.id)); ship.rooms.room(t.into)?.move(`ladder.${k}`, 0, (1 - down) * 1.5, null, down === 0); // the ladder comes down into the room once the lid is out of its way
       }
       turnIt('sail', SAILDOOR.id, hatches.open(SAILDOOR.id)); turnIt('sail', 'flap', flap);
     },
@@ -80,8 +82,9 @@ export function createDeck(ship, env) {
     look(cam) {
       if (!top.where) { level = 0; return; } const e = eyeAt(); cam.position.x += e[0] - who.at[0]; cam.position.z += e[2] - who.at[2]; cam.position.y += e[1] - (who.at[1] + who.height * 0.936); if (top.where === 'swim') cam.position.y += 0.05 * Math.sin(env.stage.time * 1.7);
       level += ((me.outdoors ? 0.85 : 0) - level) * 0.12; if (level < 0.001 || !model) return; // what the boat leans is taken out of the view
-      E.set(who.pitch, -who.yaw, 0); Q.setFromEuler(E); const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.p, 0, -pose.r, 'YXZ')).invert(), flatYaw = tilt.multiply(Q); cam.quaternion.slerp(flatYaw, level);
-      if (top.where === 'swim') { E.set(0, pose.h, 0); cam.quaternion.premultiply(new THREE.Quaternion().setFromEuler(E)); } // in the water the compass counts, not the boat
+      E.set(who.pitch, -who.yaw, 0); Q.setFromEuler(E); const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.p, 0, -pose.r, 'YXZ')).invert();
+      if (top.where === 'swim') { cam.quaternion.setFromEuler(E.set(0, pose.h, 0)).premultiply(tilt).multiply(Q); return; } // in the water the compass counts and the horizon is level, whatever the boat does
+      cam.quaternion.slerp(tilt.multiply(Q), level);
     },
     // Where the rooms are looked at from: through an open hatch one sees them as if from just inside it
     seenFrom() { if (!me.outdoors) return null; const g = was; return g ? new THREE.Vector3(...g.mid).addScaledVector(V.set(...g.n), -0.3) : null; },
@@ -99,7 +102,7 @@ export function createDeck(ship, env) {
       let near = NEAR; if (!out && was.n[1] > 0) { V.set(0, 0, -1).applyQuaternion(cam.quaternion); const c = Math.max(0.3, V.y), h = was.mid[1] - 0.12 - cam.position.y; near = Math.max(NEAR, h * c - 0.5 * Math.sqrt(1 - c * c)); } me.world(cam, near); env.stage.under = false; draw(); if (!was) return; ship.over = true; try { paint(); } finally { ship.over = false; }
     },
     // Both ways once, before anybody goes out, so that the graphics card knows all it takes
-    rehearse(renderer, cam) { for (const g of gaps) { g.mesh.visible = true; if (g.leaf) g.leaf.visible = true; } all.visible = true; const m = put(new THREE.Mesh(cans[0].q, shell), 3); renderer.render(mask, cam); mask.remove(m); },
+    rehearse(renderer, cam) { for (const g of gaps) { g.mesh.visible = true; if (g.leaf) g.leaf.visible = true; } all.visible = true; renderer.render(mask, cam); const m = new THREE.Mesh(cans[0].q, shell); m.frustumCulled = false; m.onAfterRender = () => { m.visible = false; }; ship.scene.add(m); }, // the shell is drawn once among the rooms, with their lamps: a program belongs to the number of lamps too
     dispose() { for (const g of gaps) { g.mesh.geometry.dispose(); g.leaf?.geometry.dispose(); } all.geometry.dispose(); all.material.dispose(); open.dispose(); plain.dispose(); shell.dispose(); for (const c of cans) c.q.dispose(); },
   };
   return me;

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import next from '../src/dev/boats/next.js';
 import { createTopside, STEPS } from '../src/dev/aboard/topside.js';
-import { createHatches, CREW, LEVELS, SAILDOOR, TRUNKS } from '../src/dev/aboard/hatches.js';
+import { createHatches, CREW, LEVELS, SAILDOOR, TRUNKS, ladderDown } from '../src/dev/aboard/hatches.js';
 import { toWorld } from '../src/dev/aboard/sway.js';
 import { OUTWAYS, zoneAt } from '../src/dev/aboard/zones.js';
 import { canTriangles, deckShape } from '../src/dev/aboard/deckshape.js';
@@ -26,7 +26,7 @@ test('both escape trunks lead onto the deck, and a shut hatch stops the climb', 
   }
 });
 test('the sail leads to the bridge, and through its door onto the deck and back', () => {
-  const q = scene(), { s, run, use } = q; s.enter('sail', [0, 2.9, -18.3]); run(1); use('hatch.sail.low'); run(3); run(6, { ahead: 1 }); use('hatch.sail.top'); run(3); for (let i = 0; i < 40 && s.where === 'ladder'; i++) run(0.5, { ahead: 1 }); run(1.5); assert.equal(s.where, 'bridge'); assert.equal(s.at[1], LEVELS.bridge);
+  const q = scene(), { s, run, use } = q; s.enter('sail', [0, 2.9, -18.3]); run(1); use('hatch.sail.low'); run(3); run(6, { ahead: 1 }); use('hatch.sail.top'); run(3); for (let i = 0; i < 40 && s.where === 'ladder'; i++) run(0.5, { ahead: 1 }); run(1.5); assert.equal(s.where, 'bridge'); assert.ok(s.at[1] >= LEVELS.bridge && s.at[1] <= 12.63, 'neither on the floor of the bridge nor on its step');
   run(3, { ahead: 1, side: 1 }); assert.ok(Math.abs(s.at[0]) < 0.55 && s.at[2] > -19.5, 'through the bulwark of the bridge');
   use('ladder.bridge'); run(1.5); for (let i = 0; i < 30 && s.at[1] > LEVELS.grate + 0.2; i++) run(0.1, { ahead: -1 }); use('step.grate'); run(1); assert.equal(s.where, 'grate'); use('hatch.sail.top'); run(3); assert.equal(q.h.open('hatch.sail.top'), 0);
   s.yaw = Math.PI; run(9, { ahead: 1 }); use(SAILDOOR.id); run(3); use('step.deck'); run(1.5); assert.equal(s.where, 'deck'); assert.ok(s.at[0] > 1.6); use('step.sail'); run(1.5); assert.equal(s.where, 'grate');
@@ -64,3 +64,26 @@ test('the hatches as another page tells them are checked', () => { const a = cre
 test('the deck one walks on is flat in the middle and falls off at the sides', () => { const d = deckShape(next); for (const z of [-44, -30, -5, 20, 30]) { assert.ok(Math.abs(d.heightAt(0, z) - LEVELS.deck) < 0.06, `${z}: ${d.heightAt(0, z)}`); assert.ok(d.heightAt(2.3, z) < d.heightAt(0, z)); assert.ok(Math.hypot(...d.slope(1.5, z)) < 0.25); } assert.ok(d.sailHalf(-17) > 1.5 && d.sailHalf(-30) === 0); });
 test('rooms, rules and description agree about where the trunks are', () => { for (const [k, [z, , low, top]] of Object.entries(OUTWAYS)) { const t = TRUNKS[k]; assert.equal(t.at[1], z); assert.ok(Math.abs(t.low - low) < 0.05 && Math.abs(t.top - top) < 0.01, k); assert.equal(zoneAt(0, (low + top) / 2, z).id, `trunk.${k}`); assert.equal(zoneAt(0, t.foot + 1, z).id, t.into); } assert.equal(zoneAt(0.9, LEVELS.grate + 1.6, -15).id, 'sail'); });
 test('the can round a trunk faces outwards and leaves both hatches free', () => { for (const [k, [z, , low, top]] of Object.entries(OUTWAYS)) { const P = canTriangles(k, z, low, top), mid = (low + top) / 2; let least = 9; for (let i = 0; i < P.length; i += 9) { const [a, b, c] = [0, 3, 6].map((j) => P.slice(i + j, i + j + 3)), u = b.map((v, j) => v - a[j]), v = c.map((q, j) => q - a[j]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], m = a.map((q, j) => (q + b[j] + c[j]) / 3); assert.ok(n[0] * m[0] + n[1] * (m[1] - mid) + n[2] * (m[2] - z) > 0, `${k} ${m}`); least = Math.min(least, ...[a, b, c].map((q) => Math.hypot(q[0], q[2] - z))); } assert.ok(least > TRUNKS[k].r - 0.02, `${k} ${least}`); } });
+
+test('the ladder of the after trunk gives way to the door beside it, but not with somebody on it', () => {
+  assert.ok(next.doors.some((d) => d.id === TRUNKS.aft.door)); assert.equal(ladderDown(0.7), 0); assert.equal(ladderDown(1), 1); assert.equal(ladderDown(1, 1), 0); assert.ok(ladderDown(1, 0.1) < 1); assert.equal(ladderDown(1, 1, true), 1); assert.equal(ladderDown(0, 0, true), 0);
+});
+
+test('a new boat has all its hatches shut', () => {
+  const h = createHatches(); h.order('hatch.fore.low', true); h.step(1, () => -2); h.tell({ water: { fore: 2 }, stuck: { 'hatch.aft.top': 'gone' } }); assert.ok(!h.shut); h.renew(); assert.ok(h.shut); assert.deepEqual(h.state(), {}); assert.equal(h.refuses('hatch.fore.low', true), null); assert.equal(h.refuses('hatch.aft.top', true), null);
+});
+
+test('a trunk under an open hatch fills, keeps its lower hatch shut, and is drained at the surface', () => {
+  const h = createHatches(), low = 'hatch.fore.low', go = (s, over) => { for (let t = 0; t < s; t += DT) h.step(DT, () => over); }; h.order('hatch.fore.top', true); go(4, -2); assert.equal(h.refuses(low, true), null); go(1, 30); assert.equal(h.refuses(low, true), 'water'); assert.ok(h.water.fore > 1.5);
+  go(3, -2); assert.equal(h.refuses(low, true), 'water'); go(20, -2); assert.equal(h.water.fore, 0); assert.equal(h.refuses(low, true), null);
+});
+
+test('under a shut lid the eyes stay below its hand wheel, and rise without a jump as it opens', () => {
+  const q = scene(), { s: top, h } = q; h.order('hatch.fore.low', true); q.run(3); top.enter('fore', [0, 2.9, -42]); q.run(8, { ahead: 1 }); assert.equal(top.where, 'ladder'); const at = () => top.at[1] + top.eye; assert.ok(at() < LEVELS.deck - 0.3, `${at()}`);
+  h.order('hatch.fore.top', true); let was = at(), most = 0; for (let i = 0; i < 170; i++) { q.run(DT / 2); most = Math.max(most, Math.abs(at() - was)); was = at(); } assert.ok(h.passable('hatch.fore.top')); assert.ok(most < 0.06, `${most}`);
+});
+
+test('at the front of the bridge one stands on the step there, and behind it on the floor', () => {
+  const q = scene(), { s, run, use } = q; s.enter('sail', [0, 2.9, -18.3]); run(1); use('hatch.sail.low'); run(3); run(6, { ahead: 1 }); use('hatch.sail.top'); run(3); for (let i = 0; i < 40 && s.where === 'ladder'; i++) run(0.5, { ahead: 1 }); run(1.5); assert.equal(s.where, 'bridge');
+  run(2, { ahead: 1 }); assert.ok(Math.abs(s.at[1] - 12.62) < 0.01, `${s.at}`); run(1.5, { ahead: -1 }); assert.equal(s.at[1], LEVELS.bridge);
+});

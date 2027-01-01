@@ -1,0 +1,17 @@
+{ "points": [
+  {"id": "lobby.keys.0", "kind": "keys", "at": [0.961, 3.67, -12.141], "face": [0.0, 1.0, 0.0], "size": 0.3, "of": "lobby.seat.0"},
+  {"id": "lobby.seat.0", "kind": "seat", "at": [1.611, 3.4, -12.283], "face": [-0.9394, 0.0, -0.3429], "size": 0.42, "stand": [1.6, 2.9, -11.7, -1.22]},
+  {"id": "lobby.grip.0", "kind": "grip", "at": [2.455, 3.74, -8.495], "face": [-0.0, 0.0, -1.0], "size": 0.025, "long": 0.29, "along": [-1.0, 0.0, 0.0]},
+  {"id": "lobby.rail.0", "kind": "rail", "at": [-1.295, 3.917, -9.62], "face": [0.0, 1.0, 0.0], "size": 0.034, "long": 0.79, "along": [-1.0, 0.0, 0.0]},
+  {"id": "lobby.rail.1", "kind": "rail", "at": [-1.74, 3.917, -9.1], "face": [0.0, 1.0, 0.0], "size": 0.034, "long": 0.94, "along": [0.0, 0.0, 1.0]},
+  {"id": "lobby.rail.2", "kind": "rail", "at": [-1.295, 3.917, -8.58], "face": [0.0, 1.0, 0.0], "size": 0.034, "long": 0.79, "along": [1.0, 0.0, 0.0]},
+  {"id": "lobby.store.0", "kind": "store", "at": [1.1, 3.45, -10.0], "face": [0.0, 0.0, 1.0], "holds": ["extinguisher"], "stand": [1.1, 2.9, -9.6, 0.0]},
+  {"id": "lobby.store.1", "kind": "store", "at": [-1.35, 4.4, -7.925], "face": [0.0, 0.0, -1.0], "holds": ["mask"], "stand": [-1.3, 2.9, -8.3, -3.01]},
+  {"id": "lobby.rail.3", "kind": "rail", "at": [-0.583, 3.88, -12.02], "face": [1.0, 0.0, 0.0], "size": 0.031, "long": 1.31, "along": [0.0, 0.0, 1.0]},
+  {"id": "lobby.rail.4", "kind": "rail", "at": [0.583, 3.88, -12.02], "face": [-1.0, 0.0, 0.0], "size": 0.031, "long": 1.31, "along": [0.0, 0.0, 1.0]},
+  {"id": "lobby.rail.5", "kind": "rail", "at": [0.62, 4.929, -9.0], "face": [0.0, -1.0, 0.0], "size": 0.033, "long": 2.0, "along": [0.0, 0.0, 1.0]},
+  {"id": "lobby.seat.1", "kind": "seat", "at": [-1.6, 3.37, -11.95], "face": [-1.0, 0.0, -0.001], "size": 0.42, "stand": [-1.6, 2.9, -11.4, -1.57]}
+], "places": [
+  {"id": "lobby.read.0", "does": "read", "use": ["lobby.seat.0", "lobby.keys.0"]},
+  {"id": "lobby.type.0", "does": "type", "use": ["lobby.seat.1"]}
+] }

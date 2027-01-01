@@ -21,8 +21,8 @@ First a complete playable demonstration of one compartment hit, flooded, isolate
 | 1.7 | Spreads through open doors and hatches, held by watertight doors; rises visibly: spray, flow, bubbles, floating things | ◐ rules tested; rising water, jet, spray, floating things, pumping out seen in one room; water through an open door has no look yet |
 | 1.8 | Changes buoyancy, weight, trim, list, depth control; bow and stern differ | ◐ rules tested; weight, trim and list shown in the blueprint |
 | 1.9 | Damaged ballast, pumps, control surfaces matter; electrics and lamps answer to water and damage | ◐ rules; lamps flicker and fall back to lanterns in the flooded room |
-| 1.10 | Players feel a flooded compartment | ◐ water, lamps and sound where you stand; wading and swimming not yet |
-| 1.11 | Repair crews fetch gear, walk there, work believably; blocked ways, water, shut doors, casualties count | ◐ rules tested; teams are numbers on the blueprint, no people yet |
+| 1.10 | Players feel a flooded compartment | ◐ water, lamps and sound where you stand; the water slows who wades in it; swimming not yet |
+| 1.11 | Repair crews fetch gear, walk there, work believably; blocked ways, water, shut doors, casualties count | ◐ two teams of two fetch their gear, walk to the place and work there, in the time the rules give them (`test/crew-moves.test.js`, real hits); blocked by water and shut doors; casualties only as numbers |
 | 1.12 | Priorities by the player, otherwise automatic; about a minute for a typical hit | ◐ rules |
 | 1.13 | Computer boats: the same damage, speeds, limits, reserves | ◐ rules |
 | 1.14 | **Hull never restored at sea.** Temporary repair stops water and mends equipment; dents and lost strength stay | ◐ rules |
@@ -38,7 +38,7 @@ First a complete playable demonstration of one compartment hit, flooded, isolate
 
 | | Requirement | State |
 | --- | --- | --- |
-| 2.1 | Full audit: skeleton, limits, blending, reach, targets, transitions | ● |
+| 2.1 | Full audit: skeleton, limits, blending, reach, targets, transitions | ✓ measured by `crewaudit.mjs` and by tests, looked at in pictures |
 | 2.2 | Shoulders, elbows, wrists, hands natural; hands really touch keys, controls, handles, tools | ◐ |
 | 2.3 | Feet stay planted; people stand up before they walk; no sliding while seated | ● |
 | 2.4 | Interrupted in every activity, above all by damage, and tested so | ● |
@@ -54,14 +54,14 @@ The crew walks by `src/dev/aboard/crew/` (limbs, figure, ways, mind, brace). `no
 
 | | Requirement | State |
 | --- | --- | --- |
-| 3.1 | New references; looked at close, in play, over and under water, and standing on it | – |
-| 3.2 | Shape, tiles, seams, access, sail, bridge, masts, hatches with hinges, seals and insides, fins, propulsor, drains | – |
-| 3.3 | Wetness, weathering, runoff, bow wave, spray, foam, wake. Modern and maintained | – |
-| 3.4 | Every weapon and device leaves from its own opening and fits it; inside and outside agree | – |
-| 3.5 | Doors open first, real mechanics, no clipping, no change of size | – |
-| 3.6 | Effects at the right place, water disturbed, damaged gear behaves so, other players see the same | – |
-| 3.7 | Insides of the torpedo tube doors are missing: correct, and check every other hatch | – |
-| 3.8 | Film of each launch, slow and at normal speed | – |
+| 3.1 | New references; looked at close, in play, over and under water, and standing on it | ● five further photographs; seen in the viewer, in play from 12 places over and under water and from the deck; independent review, 8 faults corrected |
+| 3.2 | Shape, tiles, seams, access, sail, bridge, masts, hatches with hinges, seals and insides, fins, propulsor, drains | ● plates, screws, vents, sockets, numbers, steps; lids with frames, seals, goosenecks in brackets, wheels and dogs; fairings at the fins; shutters at the bow planes; blades, ring and cone of the propulsor; glass and a step on the bridge. Left: wear on the mast tubes |
+| 3.3 | Wetness, weathering, runoff, bow wave, spray, foam, wake. Modern and maintained | ● water streams from the slots after coming up, wet rubber shines evenly, foam lies on the hull as far as the stern. Left: water off the mast heads, flags |
+| 3.4 | Every weapon and device leaves from its own opening and fits it; inside and outside agree | ✓ `test/newboat-rules.test.js`; every kind watched in a recorded match (`tools/boat/deploy.mjs`) |
+| 3.5 | Doors open first, real mechanics, no clipping, no change of size | ✓ one constant size for each weapon (`sizes` in `next.js`), checked against its tube; doors open first; a missile passing close to its open lid was looked at, not measured |
+| 3.6 | Effects at the right place, water disturbed, damaged gear behaves so, other players see the same | ◐ no bubbles inside a tube any more; destroyed doors hang bent and burnt. Others get the same messages; not watched on a second computer. What shows through a hole belongs to part 1 |
+| 3.7 | Insides of the torpedo tube doors are missing: correct, and check every other hatch | ✓ lined tubes, sleeves and ledges; all other hatches looked into, insides made for the ones for people, sail door, bridge and mast doors |
+| 3.8 | Film of each launch, slow and at normal speed | ◐ the tool films all 18, slow and at normal speed; the films are made on a computer with a graphics card |
 
 Devices: torpedoes, cruise missiles, hypersonics, SLBMs, defensive missiles, mines, countermeasures, SeaScan, radio buoys, all others.
 
@@ -69,36 +69,36 @@ Devices: torpedoes, cruise missiles, hypersonics, SLBMs, defensive missiles, min
 
 | | Requirement | State |
 | --- | --- | --- |
-| 4.1 | Another pass over every compartment, from references and at a player's eye | – |
-| 4.2 | The hatch in the missile room that leads into black: a real place behind it, or plainly an equipment hatch | – |
-| 4.3 | E does what is looked at; clear prompts with several things near | ◐ `targets.js` |
-| 4.4 | Every hatch and ladder: real destination, safe on and off | – |
-| 4.5 | Yellow ladder grips: clipping really gone | ◐ corrected in `108e6d8`, to be checked again |
-| 4.6 | Toilets with plumbing | – |
-| 4.7 | Mirrors reflect | – |
-| 4.8 | Floors by compartment: sheet, nonslip, rubber, access panels, grating, instead of small tiles | ◐ after end done: checker plates with lifting slots, open gratings with the bilge below, nonslip coat at doors, ladders and lockers |
-| 4.9 | Diagrams of the boat with YOU ARE HERE, right for each place | ◐ after end done: one in each of its five areas |
-| 4.10 | Flicker, gaps, floating, clipping, unfinished surfaces | ◐ after end done: 454 views searched with doors open and shut, no gaps; specks of a few pixels at a distance left |
+| 4.1 | Another pass over every compartment, from references and at a player's eye | ● every compartment gone over and built again in its final light; the second look at all of them together by an independent reviewer is still to come |
+| 4.2 | The hatch in the missile room that leads into black: a real place behind it, or plainly an equipment hatch | ✓ it is the ladder opening to the deck below, black while that room was still being fetched; now veiled in the light of the room, and the rooms ahead are fetched earlier |
+| 4.3 | E does what is looked at; clear prompts with several things near | ✓ `targets.js`: name, ring, and "or look at …" for what stands beside it; played in the browser |
+| 4.4 | Every hatch and ladder: real destination, safe on and off | ✓ all 7 ladders looked at from above and below; rooms still being fetched are veiled, which was the black hole |
+| 4.5 | Yellow ladder grips: clipping really gone | ✓ all 11 pairs looked at close by |
+| 4.6 | Toilets with plumbing | ● all toilets, basins, showers, laundry (`toilet`, `basins`, `shower`, `washery`) |
+| 4.7 | Mirrors reflect | ✓ every mirror of the living quarters (`mirrors.js`, `test/aboard-mirrors.test.js`); the player's own figure is not in them yet: it has to be drawn on layer `ONLY` |
+| 4.8 | Floors by compartment: sheet, nonslip, rubber, access panels, grating, instead of small tiles | ● every room: sheet, epoxy, nonslip coat, studded rubber, quarry tiles, checker plate, gratings; no small tiles are left in the walked ways of weapon rooms, control room and living quarters |
+| 4.9 | Diagrams of the boat with YOU ARE HERE, right for each place | ● one in every area: living quarters, control room, torpedo and missile rooms, after end |
+| 4.10 | Flicker, gaps, floating, clipping, unfinished surfaces | ◐ every room searched with doors open and shut and corrected; rooms built since then are not searched again. Left: specks of a few pixels at a distance |
 | 4.11 | Film at 0:23.5 of the machinery walk: camera through a yellow fitting? | ✓ yes: a battery lantern hung 1.7 m high over the walkway beside the gearbox; it is on the hull's side now, and three cables over the stern walkway lie above 2.2 m |
-| 4.12 | Night and emergency light: nothing black, mood kept; strips, signs, lamps on equipment, soft reflection. Every room, corridor, ladder, door in all three | ◐ after end: 0 to 7 % of the places dark in night light (`dark.mjs`) |
+| 4.12 | Night and emergency light: nothing black, mood kept; strips, signs, lamps on equipment, soft reflection. Every room, corridor, ladder, door in all three | ◐ every room seen in all three lights. Share of places too dark to read by (`dark.mjs`), at night: torpedo rooms 7 to 9 %, living quarters 4 to 12, missile rooms 13 to 29, reactor passage 16, machinery 3 to 6; in emergency light 0 to 4 %. The control room is kept dark on purpose, lit by its displays |
 
 ## 5. Going outside
 
 | | Requirement | State |
 | --- | --- | --- |
-| 5.1 | At the surface through every real personnel hatch; never through silos or weapon openings | ◐ |
-| 5.2 | Whole way modelled: open, climb out, walk on the hull, sail and bridge, back in | ◐ |
-| 5.3 | Moves with the boat, doesn't slide through it; waves, closing hatches, a dive that begins | ◐ |
-| 5.4 | Joined with flooding: an open hatch lets water in | ◐ |
+| 5.1 | At the surface through every real personnel hatch; never through silos or weapon openings | ✓ both escape trunks and the sail; weapon openings are marked as none (`test/topside.test.js`), tried in the running game |
+| 5.2 | Whole way modelled: open, climb out, walk on the hull, sail and bridge, back in | ● all three ways, deck, sail, bridge; tried in the running game |
+| 5.3 | Moves with the boat, doesn't slide through it; waves, closing hatches, a dive that begins | ● tried in the running game, alone; two players on deck not tried |
+| 5.4 | Joined with flooding: an open hatch lets water in | ● both hatches of a trunk open under water: the torpedo room filled to a quarter in about 15 s in the built page; the falling water itself not looked at yet |
 
 ## 6. Command room
 
 | | Requirement | State |
 | --- | --- | --- |
-| 6.1 | Screens with live pictures from cameras on the boat (bow, stern, sail, others), real light, weather, water, damage; nothing seen through terrain | – |
-| 6.2 | Choice of camera; cost held down when far, hidden or unused | – |
-| 6.3 | Two-key launch of nuclear missiles, invented: real keys, movement, lamps, cancelling, sound, joined with the strike map | – |
-| 6.4 | Two people in a crew; alone an officer of the crew helps. Nothing that can be done today is lost, no tedious repeats | – |
+| 6.1 | Screens with live pictures from cameras on the boat (bow, stern, sail, others), real light, weather, water, damage; nothing seen through terrain | ◐ built and seen in pictures, not timed on the PC |
+| 6.2 | Choice of camera; cost held down when far, hidden or unused | ◐ built, not timed on the PC |
+| 6.3 | Two-key launch of nuclear missiles, invented: real keys, movement, lamps, cancelling, sound, joined with the strike map | ◐ built; the officer's walk to the key comes from the crew work |
+| 6.4 | Two people in a crew; alone an officer of the crew helps. Nothing that can be done today is lost, no tedious repeats | ◐ built; a whole launch tried alone with an officer and by two people in two windows; not yet tried by the owner or between two homes |
 
 ## 7. Speed
 

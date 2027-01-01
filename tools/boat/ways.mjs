@@ -37,7 +37,7 @@ export async function ways(folder = fileURLToPath(new URL('../../src/assets/aboa
       for (let a = 0.35; a <= far + 0.001; a += 0.03) { const b = a0 - a, u = r * Math.cos(b), v = r * Math.sin(b) - (AT - 0.12); if (u > 0.04 && u < w - 0.01 && v > -0.035 && v < 0.072) return true; if (Math.hypot(u - w / 2, py - ym) < 0.18 && v > -0.1 && v < 0.165) return true; } return false; };
     out.push([`door ${d.id}, ${id}`, within(await room(id), [hx - w - 0.2, y0, hz + 0.05, hx + w + 0.2, y1, hz + w + 0.2], turned, (n) => /^(door|back|ladder)\./.test(n))]);
   }
-  for (const t of boat.trunks.filter((t) => t.id === 'sail')) { const [x, z] = t.at, id = zoneAt(x, 4, z).id, b = [x - 0.42, 4.9, z - 0.42, x + 0.42, 5.2, z + 0.42]; out.push([`trunk ${t.id}, ${id}`, within(await room(id), b, ([a, h, c]) => h > b[1] && h < b[4] && Math.hypot(a - x, c - z) < 0.42, () => false)]); }
+  for (const t of boat.trunks.filter((t) => t.id === 'sail')) { const [x, z] = t.at, id = zoneAt(x, 4, z).id, b = [x - 0.42, 4.9, z - 0.42, x + 0.42, 5.2, z + 0.42]; out.push([`trunk ${t.id}, ${id}`, within(await room(id), b, ([a, h, c]) => h > b[1] && h < b[4] && Math.hypot(a - x, c - z) < 0.42, (n) => /ladder/.test(n))]); }
   return out;
 }
 if (process.argv[1]?.endsWith('ways.mjs')) for (const [what, found] of await ways(process.argv[2])) console.log(what.padEnd(44), found.slice(0, 12).join('  '));

@@ -48,6 +48,7 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 | The hull in the sea | `look.mjs sub --address nextboat` of the visual skill |
 | Speed of the control room, going inside and out (graphics card) | `node tools/boat/speed.mjs`; the hull at sea: `npm run perf -- render --scene open-sea --address nextboat`, today's with `--address none` |
 | A walk through the control room (78 s) | `node tools/boat/tour.mjs <file.mp4>` |
+| Every weapon leaving the boat, at normal speed and slowly, out of a real recorded match; the boat in the sea from 14 places (`--list`) | `node tools/boat/deploy.mjs <folder> [names] [--stills 4] [--size 1920x1080]` (films need ffmpeg and a graphics card) |
 | A film through all finished rooms (rooms not there yet are left out) | `node tools/boat/rounds.mjs <file.mp4>`, `--stills` for one picture of each shot |
 | A finished room while it is made | `node tools/boat/model/look.mjs <folder> --room torpedo.3` |
 | Any place aboard, with what it costs; a tube being loaded | `node tools/boat/inside.mjs <folder> name=x,y,z,yaw,pitch --open all --tube 0:12` |
@@ -56,6 +57,26 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 | A folder for a private trial page | `node tools/boat/site.mjs <folder>` |
 
 ## Measured so far
+
+**2 January 2027, commit `108e6d8`** (every room finished, people aboard; before flooding, the walking crew, the deck and the cameras were joined). The same computer, 3440 × 1440, High, nothing else running:
+
+| Scene | New submarine | Today's submarine |
+|---|---|---|
+| Rooms, usual match, average of each room | 278 to 662 fps | does not exist |
+| Rooms, large battle outside | 269 to 470 | does not exist |
+| Slowest room: control room facing aft | 278, in the battle 269; 1% low 51 and 46, slowest picture 31 ms | does not exist |
+| Mess and galley | 292, in the battle 280 | does not exist |
+| The same matches seen from outside | 439, in the battle 371 | not measured |
+| Open sea | 385 | 454 |
+| Just under the surface | 458 | 509 |
+| A usual battle | 242 | 251 |
+| The fullest match | 239 | 227 |
+| The largest fleet | 140 | 137 |
+
+- Going inside for the first time 56 ms, later about 4 ms. Graphics card at most 4.8 GB in all programs together. No shader program built in play.
+- **Repaired after it, to be timed again:** one picture of about half a second when the displays of a large room were first sent to the card (now one by one, in pieces); a light picture of every room stayed in memory (seen gone in the browser: 73 textures after the first and the second round); the coat of the hull works out its grain only where it can be seen (the open sea is 15 % slower than with today's boat).
+- **Not measured yet:** night and emergency light, other qualities, several players, an hour of play, camera displays, the walking crew, the deck.
+- Files: the submarine 41 MB, none of it in the public build. All files of the repository's game together 88.1 MB; the limit of 48 MB waits for the owner.
 
 31 December 2026, commit `a1e448b`, 3440 × 1440 really drawn, High, GeForce RTX 5070 Ti, Ryzen 7 9800X3D, nothing else running. Middle or mean of the runs:
 
@@ -107,6 +128,7 @@ Left for later: doors inside the quarters stand open and do not move; the kettle
 
 - Loose chairs (`CHAIRS`) are taken out of the room's shape when it is made. They go back with whoever gets up, stay there, and are drawn in again. A chair that is moved in the room has to be moved in `chairs.js` too; `test/chairs.test.js` finds out.
 - Whoever goes down on a knee after a hit steps back from a table, reaches for its edge, and keeps what is in the hand. The knee is kept on the deck.
+- Between decks (`userData.indoors` of the drawing in `src/view/crewman.js`) only those in the picture are posed and drawn, or those near a mirror that is on; from a few metres on 60 to 90 times a second, or 40 if they stay where they are, and until then they keep the very place they had. Only the lines of those who were posed are sent to the card.
 - People nobody can see go on twenty times a second and are not posed. The search for ways looks at 600 places of the grid in one picture. Water and doors are asked about five times a second.
 
 ## Looking for faults
@@ -126,7 +148,7 @@ After a change of the berths run `life.py` again: which curtains stand open, and
 - Rolled sleeves: skin shows through the cloth of the upper arm in some postures (with the crew models).
 - Cloth and skin look smoother than in photographs.
 - The edge of the hair is hard and toothed at arm's length (with the crew models).
-- Mirrors show the room, not the people in it, and only roughly.
+- Mirrors show the room and the crew in it, but not the player: the own figure has to be drawn on layer `ONLY` of `mirrors.js`.
 - Sitting at the helm, the player sees no hands of their own.
 
 ## References
@@ -179,6 +201,10 @@ At the surface somebody on foot leaves the boat by the forward escape trunk, the
 | `src/dev/aboard/outside.js` | Joins it to the match: orders, the crew before a dive, other people |
 | `tools/boat/model/trunks.py` | The trunks, the inside of the sail, and `way_out`, the hatch as the room below sees it |
 
-Rules: the sea over a hatch keeps it shut, and a stream too strong keeps it open. Water over the deck drags by its depth and the square of its speed; from about 6 m/s the bow throws water over the fore deck. Space or C holds on, which carries several times as much but allows no walking. Who is swept off swims, and can climb back by the steps in either side (z -25.45 and 25.85) while the boat makes less than 4 m/s; after 75 seconds or 260 m they are lost, and the player goes on as another of the crew. Before a dive the crew shuts the hatches after 4 seconds, and waits up to 16 with the one nearest to somebody who is still on deck.
+Rules: the sea over a hatch keeps it shut, and a stream too strong keeps it open. Water over the deck drags by its depth and the square of its speed; from about 6 m/s the bow throws water over the fore deck. Space or C holds on, which carries several times as much but allows no walking. Who is swept off swims, and can climb back by the steps in either side (z -25.45 and 25.85) while the boat makes less than 4 m/s; after 75 seconds or 260 m they are lost, and the player goes on as another of the crew. Before a dive the crew shuts the hatches after 4 seconds, and waits up to 16 with the one nearest to somebody who is still on deck. A dive that is ordered from the crew begins only when they are shut, after 26 seconds at the latest (`HOLDS` in `outside.js`); a player who takes her down by hand waits for nothing.
+
+An open trunk fills when the sea reaches its upper hatch; its lower hatch then stays shut until the trunk is drained. The ladder of the after trunk slides up while the reactor door beside it is open. A new boat starts with every hatch shut. Under a shut lid the eyes stay below its hand wheel, and at the front of the bridge one stands on the step there, 0.34 m higher, and looks over the windscreen.
+
+State on 1 January 2027. **Tried in the running game:** all three ways out and back, sail and bridge, walking at speed and in turns, swept off, steps, lost at sea, an ordered dive with somebody on deck, a fast dive with the hatches open; no shader program is built on the way. **Covered by tests only:** the view under a shut lid, the water level in a trunk and its warning. **Not tried:** two players on deck, speed at 3440 x 1440. **Not finished:** water through both open hatches of a trunk has to flood the room below (`hatches.inlets()` gives it; see the damage rules for who reads it); no climbing down the steps by choice; no crossing to another boat.
 
 Tests: `test/topside.test.js`.

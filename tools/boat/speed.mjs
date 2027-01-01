@@ -1,4 +1,5 @@
 // How fast the finished control room draws in a real match, and what going inside and outside costs. Needs a graphics card and a computer that does nothing else; counts are right on any computer.
+//   --without crew,displays,flood,cameras: these stand still, to find out what a slow picture comes from.  The slow ones are in the file with the page's own work
 //   node tools/boat/speed.mjs [--size 3440x1440] [--seconds 6] [--repeat 3] [--only word,word] [--switches 8] [--rehearse words|rooms] [--battle] [--out .perf/aboard.json]
 // --battle: the same in the fullest match there is, six submarines that all fight each other, two carrier groups, destroyers and cargo ships. A scene in which the submarine is sunk is measured again
 // The hull outside is measured with the scenes of tools/perf instead: npm run perf -- render --scene open-sea --address nextboat, and the same with --address none for today's submarine.
@@ -9,9 +10,12 @@ const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(`--
 const at = (x, z, yaw) => `aboard.enter(true); if (w.post) s.use(); w.at = [${x}, 2.9, ${z}]; w.yaw = ${yaw}; w.pitch = -0.05;`;
 const there = (x, y, z, yaw) => at(x, z, yaw) + `w.at = [${x}, ${y}, ${z}]; for (let i = 0; i < 400 && (!s.rooms.room(s.rooms.here) || s.rooms.busy); i++) { s.step(0.016); s.render(game.stage.renderer); await new Promise(requestAnimationFrame); }`; // waits until the room is there
 const open = 'for (const d of w.doors.values()) d.want = d.open = 1;';
+const onDeck = (x, z, yaw) => `aboard.enter(true); if (w.post) s.use(); aboard.order('crew', { depth: 0, thr: 2 }); const d = s.deck.top; for (let i = 0; i < 9000 && -(game.interp.latest?.me?.y ?? -60) > 5.2; i++) await new Promise(requestAnimationFrame); d.where = 'deck'; d.going = null; d.at = [${x}, 6.35, ${z}]; d.yaw = ${yaw}; d.pitch = -0.05; await new Promise((r) => setTimeout(r, 1500)); if (d.where !== 'deck') console.error('not on deck but', d.where);`;
 const SCENES = {
   'outside, behind the submarine': ['aboard.enter(false);'],
   'control room, from the back towards the helm': [at(0.95, -13.8, 0)],
+  'displays over the helm, cameras off': [at(0, -20.6, 0) + "aboard.order('view', { views: { 'pilot.0': 'page', 'pilot.1': 'page', 'wall.0': 'page' } });"],
+  'displays over the helm, two cameras': [at(0, -20.6, 0) + "aboard.order('view', { views: {} });"],
   'control room, from the helm towards the back': [at(0.95, -20.2, 3.1)],
   'control room, turning round in the middle': [at(0.95, -17.2, 0), 'w.yaw = t * 1.1;'],
   'control room, close to one of the crew': [at(0.95, -18.2, 1.3)],
@@ -27,6 +31,9 @@ const SCENES = {
   'switchboards towards the engine room, doors open': [there(0.6, 0.35, 28.9, 3) + open],
   'generator deck': [there(0.45, -2.2, 29.5, 3.1), 'w.yaw = 3.1 + 0.5 * Math.sin(t);'],
   'engine room': [there(0.15, 0.35, 41, 3.1), 'w.yaw = 3.1 + 0.5 * Math.sin(t);'],
+  // Out on deck, at the surface: the boat comes up first. Use --only deck --repeat 1, they come after everything else
+  'deck: abaft the sail, looking forward': [onDeck(0.8, 14, 0), 's.deck.top.yaw = 0.5 * Math.sin(t);'],
+  'deck: before the sail, looking aft': [onDeck(0.8, -33, 3.1), 's.deck.top.yaw = 3.1 + 0.5 * Math.sin(t);'],
   // Damage, one after the other: a hit in the forward missile room, which floods and is sealed about 50 s later. Use --only hurt --repeat 1
   'hurt: outside, the moment of a hit': ['aboard.enter(false);', "if (t > 1 && !window.struck) { window.struck = 1; game.session.worker.postMessage({ hit: { z: -31, a: 1.25 } }); }"],
   'hurt: outside, close to the hole': ["aboard.enter(false); const { stage } = game, draw = stage.render, V = game.THREE.Vector3; window.near = true; stage.render = function () { const o = stage.objects.get('me'); if (window.near && o) { o.updateMatrixWorld(); stage.camera.position.copy(o.localToWorld(new V(9.5, 3.2, -31.5))); stage.camera.lookAt(o.localToWorld(new V(5, 1.5, -31))); stage.camera.updateMatrixWorld(); } return draw.call(stage); };"],
@@ -57,6 +64,8 @@ const go = () => p.go(`${site.url}?nextboat`, 'window.aboard && document.querySe
       async scene(before, each, seconds) { alive(); const s = aboard.ship, w = s.who, was = programs(), had = new Set(R.info.programs); await new (async () => {}).constructor('s', 'w', before)(s, w); const move = new Function('s', 'w', 't', each); await frames(12); const inside = aboard.inside, r = await listen(seconds, (t) => move(s, w, t)); alive(); game.play.keys.delete('KeyD'); const l = r.l, q = [...l].sort((a, b) => a - b), worst = q.slice(Math.floor(q.length * 0.99)), mean = (a) => a.reduce((x, y) => x + y, 0) / a.length; return { inside, fps: 1000 / mean(l), p99: q[Math.floor(q.length * 0.99)], low1: 1000 / mean(worst), slowest: q.at(-1), over17: l.filter((v) => v > 16.7).length, frames: l.length, work: mean(r.work), calls: r.calls, triangles: r.triangles, slow: l.map((ms, i) => [i, +ms.toFixed(1), +r.work[i].toFixed(1)]).filter((v) => v[1] > 16.7).slice(0, 12), programs: [was, programs()], fresh: R.info.programs.filter((x) => !had.has(x)).map((x) => \`\${x.name} \${x.cacheKey.slice(-200)} \${x.cacheKey.slice(0, 300)}\`) }; },
       async swap(on) { alive(); const was = programs(), had = new Set(R.info.programs); aboard.enter(on); const l = [], own = []; await new Promise((ok) => { heard = { after(ms, cost) { l.push(+ms.toFixed(1)); own.push(+cost.toFixed(1)); if (l.length >= 40) { heard = null; ok(); } } }; }); return { to: on ? 'in' : 'out', slowest: Math.max(...l), first: l.slice(0, 4), long: l.map((v, i) => [i, v, own[i - 1] ?? null]).filter((v) => v[1] > 12), programs: [was, programs()], fresh: R.info.programs.filter((x) => !had.has(x)).map((x) => \`\${x.name} \${x.cacheKey.length > 150 ? x.cacheKey.slice(-150) : x.cacheKey}\`) }; },
     }; })()`);
+  const STILL = { crew: 's.watch.step = () => {}; s.watch.group.visible = false; Object.defineProperty(s.watch.group, "visible", { get: () => false, set() {} });', displays: 's.displays.update = () => {}; s.map.update = () => {};', flood: 's.flood.step = () => {}; s.flood.warm = () => {};', cameras: 's.watchOutside = () => {};' };
+  for (const w of opt('without', '').split(',').filter(Boolean)) await p.ev(`(() => { const s = aboard.ship; ${STILL[w]} })()`);
   const scene = async (n) => { for (let go = 1; ; go++) try { await p.until('game.interp.latest?.me?.alive', { timeout: 60_000 }); return await p.ev(`speed.scene(${JSON.stringify(SCENES[n][0])}, ${JSON.stringify(SCENES[n][1] ?? '')}, ${SEC})`); } catch (e) { if (go > 5 || !/sunk/.test(e.message)) throw e; } };
   const heap = () => p.ev('Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1e6)'); await p.ev('new Promise((r) => setTimeout(r, 2500))'); out.heap = [await heap()];
   if (opt('rehearse', null)) await p.ev(`speed.rehearse('${opt('rehearse')}')`); for (let i = 0; i < SWITCH * 2; i++) { out.switches.push(await p.ev(`speed.swap(${i % 2 === 0})`)); } // before anything else, so that the very first time inside is among them
