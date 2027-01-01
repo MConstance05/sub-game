@@ -76,7 +76,7 @@ export function createDrift(scene, terrain) {
     // A boat that is drawn in this frame. It pushes the water aside and washes silt off the floor when it runs low over it, the more the faster
     boat(key, o, speed, dt) {
       const e = shared.uEye.value, p = o.position, away = Math.hypot(p.x - e.x, p.y - e.y, p.z - e.z), plain = Math.exp(-((away / shared.uSee.value) ** 3)); if (!o.visible || plain < 0.02) return;
-      const m = o.matrixWorld.elements; o.updateMatrixWorld(); const ax = -m[8], ay = -m[9], az = -m[10]; boats.push([away, p.x, p.y, p.z, plain, ax, ay, az, Math.abs(speed)]); if (!shared.uUnder.value || away > 260) return;
+      const m = o.matrixWorld.elements; o.updateWorldMatrix(true, false); const ax = -m[8], ay = -m[9], az = -m[10]; boats.push([away, p.x, p.y, p.z, plain, ax, ay, az, Math.abs(speed)]); if (!shared.uUnder.value || away > 260) return;
       const v = Math.min(1, Math.abs(speed) / 9), place = (d, side) => { const x = p.x + ax * d - az * side, z = p.z + az * d + ax * side; return [x, terrain.heightAt(x, z), z]; };
       const near = (d) => Math.max(0, 1 - (p.y + ay * d - 6 - place(d, 0)[1]) / 26), wash = near(-60) * v; if (wash > 0.03) every(key, 15 * wash, dt, () => { const d = -60 - R() * 26, [x, y, z] = place(d, j(3 + wash * 7)); puff(x, y + 0.6, z, -ax * 5 * v + j(1.6), 0.6 + R() * 3.2 * wash, -az * 5 * v + j(1.6), 2.6 + R() * 2.8, 13 + R() * 10, 0.62 * (0.35 + 0.65 * wash), 2.4); });
       const under = near(0) ** 2 * v; if (under > 0.12) every(key + 'k', 9 * under, dt, () => { const s = R() < 0.5 ? 1 : -1, [x, y, z] = place(40 - R() * 85, s * (4 + R() * 4)); puff(x, y + 0.4, z, -az * s * 2.2, 0.2 + R() * 0.7, ax * s * 2.2, 1.6 + R() * 2, 10 + R() * 8, 0.42 * under, 2.4); });

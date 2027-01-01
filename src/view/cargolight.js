@@ -67,6 +67,6 @@ export function createPower(lamps) {
         charge[i] += (want - charge[i]) * Math.min(1, dt * (want < charge[i] ? 30 : 14)); power.setComponent(i, charge[i] < 0.004 ? 0 : charge[i]);
       }
       for (const [l] of sets) { l.visible = far < 3500 && q.y > -20; l.userData.power(power, CUTS); }
-      if (far < 1100 && night > 0.02 && q.y > -8) { o.updateMatrixWorld(); const sea = (x, y, z, hex, reach, k, p) => { if (p < 0.02) return; v.set(x, y, z).applyMatrix4(o.matrixWorld); if (v.y > 0.5) shine(v.x, v.y, v.z, hex, reach, k * p, true); }; for (const s of [-1, 1]) { sea(s * 17, 22, 55, 0xffc98a, 40, 3.4, power.w); sea(s * 16, 11, -8, 0xffc98a, 30, 1.7, power.y); } sea(0, 13, 98, 0xffd9a8, 32, 2.6, power.w); }
+      if (far < 1100 && night > 0.02 && q.y > -8) { o.updateWorldMatrix(true, false); const sea = (x, y, z, hex, reach, k, p) => { if (p < 0.02) return; v.set(x, y, z).applyMatrix4(o.matrixWorld); if (v.y > 0.5) shine(v.x, v.y, v.z, hex, reach, k * p, true); }; for (const s of [-1, 1]) { sea(s * 17, 22, 55, 0xffc98a, 40, 3.4, power.w); sea(s * 16, 11, -8, 0xffc98a, 30, 1.7, power.y); } sea(0, 13, 98, 0xffd9a8, 32, 2.6, power.w); }
     } };
 }

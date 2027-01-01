@@ -44,6 +44,7 @@ Where things are and which lines not to cross, for whoever starts working here. 
 4. **Two kinds of error.** A bad message is dropped and written down, and the match goes on. An error of the rules ends the match with a reason, because nobody knows what state it is in (`Room.broke`). Don't catch and ignore: use `faults.report` or `missing('what')` on the page.
 5. **A snapshot is made afresh for each player**, holds only what that player may know, and never holds Infinity: stocks go through `packed` and back through `unpackStock` (`sim/stock.js`).
 6. **A changed message needs a higher `PROTOCOL`** in `constants.js`. An extra field that older pages can ignore doesn't.
+7. **The place of a hidden part is only right after it was asked for.** The scene works out places for what is shown and has moved (`src/view/places.js`). Whoever reads `matrixWorld` of a part that may be hidden calls `updateMatrixWorld()` on its model first, or `updateWorldMatrix(true, false)` on the part when that one is enough.
 
 ## Where to look for common jobs
 

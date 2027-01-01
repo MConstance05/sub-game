@@ -25,7 +25,7 @@ const fit = (m) => m.isMesh && !m.userData.apart && !m.isInstancedMesh && !m.isS
 export function trim(o, eye, time) {
   const t = (o.userData.trim ??= { x: 1e9, y: 0, z: 0, dots: 0, r: 0, at: -9 }), p = o.position, x = p.x - eye.x, y = p.y - eye.y, z = p.z - eye.z;
   if (Math.abs(time - t.at) < 0.5 && Math.abs(dots / t.dots - 1) < 0.03 && Math.hypot(x - t.x, y - t.y, z - t.z) < 0.03 * Math.max(8, Math.hypot(x, y, z) - t.r)) return;
-  if (t.at === -9) o.updateMatrixWorld(true); // new: nothing has been put in its place yet
+  o.updateMatrixWorld(t.at === -9); // hidden parts have no place until they are asked for (places.js), and in a new one nothing has
   t.x = x; t.y = y; t.z = z; t.dots = dots; t.at = time; t.r = 0; was.setFromMatrixPosition(o.matrixWorld);
   o.traverse((m) => {
     if (!fit(m)) return; const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const s = g.boundingSphere; if (!(s.radius > 0)) return;
