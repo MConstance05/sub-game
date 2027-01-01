@@ -6,7 +6,7 @@ import { loadShapes } from '../../view/crewshape.js';
 import { createBody, mannerOf } from '../../view/crewmotion.js';
 import { personOf } from '../../view/crewpeople.js';
 import { personAt } from '../../view/crewcast.js';
-import { ACTS, LIFE, DUTY, createProps } from './life.js';
+import { ACTS, LIFE, DUTY, ERRANDS, createProps } from './life.js';
 import { ZONES } from './zones.js';
 import { createFigure, holdOf } from './crew/figure.js';
 import { createMinds, seatOf } from './crew/mind.js';
@@ -111,7 +111,7 @@ export function createWatch({ deck = 2.9, posts, match = 5, people = [...WATCH, 
     does(id, what) { const p = list.find((o) => o.id === id); take(p, DO[what] ? DO[what]({ k: LEFT.has(id) ? -0.08 : 0 }) : ACTS[what][0](p)); p.left = 1e9; return p; },
     // away: ids of those who have left their station, to the player for one
     step(dt, camera) {
-      if (this.boat) { this.level = crews.water(this.boat); { const l = crews.stuck(this.boat); this.shut = l?.length ? () => l : null; } orders(this.boat, dt); }
+      if (this.boat) { this.level = crews.water(this.boat); { const l = crews.stuck(this.boat); this.shut = l?.length ? () => l : null; } orders(this.boat, dt); } day(dt);
       dt = Math.min(dt, 0.1); const before = mode; mode = this.alarm ? 2 : this.battle ? 1 : 0; const hurt = mode > 0, sees = (p) => !this.sees || this.sees.has(p.zone); if (mode !== before) { if (hurt && !before) call(); for (const p of list) if (!p.other && !p.duty) p.told = 0.15 + (p.berth ? 1.6 : 1.1) * p.r(); }
       Object.assign(minds, { sway: this.sway, player: this.player, doors: this.doors?.state ?? null, open: this.doors?.open ?? null, level: this.level ?? null, shut: this.shut ?? null, seen: sees, others: this.player ? [{ x: this.player[0], y: this.player[1], z: this.player[2], vx: this.playerV?.[0] ?? 0, vz: this.playerV?.[1] ?? 0, v: this.playerV ? Math.hypot(...this.playerV) : 0, me: true }] : [] }); minds.begin(dt);
       for (const p of list) { if (p.gone || p.other || this.away.has(p.id)) continue; if (p.told !== undefined && (p.told -= dt) < 0) { p.told = undefined; const a = aimOf(p, hurt); if (a.key !== p.aim.key) { minds.send(p, a); p.left = 0; } } if (p.round && !p.there && p.stuck > 5 && p.phase === 'go' && !p.flees) { p.stuck = 0; if (hurt) { p.errand = { key: 'here', x: p.x, y: p.y, z: p.z, h: p.h, does2: 'watch' }; minds.send(p, p.errand); } else next(p, hurt); } // somebody stands in the way of the round: on to the next place, or in an emergency stay and keep watch
@@ -123,6 +123,14 @@ export function createWatch({ deck = 2.9, posts, match = 5, people = [...WATCH, 
       for (const p of here2) if (p.ears) { const { P, D } = p.body, a = Qn().setFromAxisAngle(UP, -p.h), d = Qn().fromArray(D, H * 4), v = V().fromArray(P, H * 3).add(hang.clone().applyQuaternion(d)).multiplyScalar(p.size).applyQuaternion(a).add(one.set(p.x, p.y, p.z)); m.compose(v, a.multiply(d), one.setScalar(p.size)); sets.setMatrixAt(n++, m); } sets.count = n; sets.instanceMatrix.needsUpdate = true; },
     dispose() { props.dispose(); men.userData.dispose(); spots.geometry.dispose(); spots.material.dispose(); sets.geometry.dispose(); sets.material.dispose(); } };
   // What the damage asks of people, looked at four times a second. A team goes where the rules have it; whoever has no work in a room with water leaves it; whoever could not is no longer seen
+  // An ordinary day: every now and then somebody off duty gets up, goes to fetch something, and comes back. Three at a time at most
+  const aims = ERRANDS.map((id) => ({ id, at: crews.locker(id)?.[0] })).filter((o) => o.at); let roam = 6; const dayRoll = dice(match + 11);
+  function day(dt) {
+    for (const p of list) if (p.errand?.day) { if (mode) p.errand = null; else if (!p.there && p.f.seat && (p.errand.waits = (p.errand.waits ?? 0) + dt) > 6) { p.errand = null; minds.send(p, aimOf(p, false)); } /* others sit in the way: not now */ else if (p.there && p.aim === p.errand && (p.errand.stays -= dt) < 0) { p.errand = null; minds.send(p, aimOf(p, false)); p.left = 0; } }
+    if (mode || (roam -= dt) > 0) return; roam = 1; const out = list.filter((p) => p.errand?.day); if (out.length > 2 || !aims.length) return;
+    const free = list.filter((p) => p.leaves && !p.gone && !p.berth && !p.errand && !p.flees && p.there && p.does !== 'cook' && p.does !== 'serve'), p = free[Math.floor(dayRoll() * free.length)], o = p && [0, 1, 2].map(() => aims[Math.floor(dayRoll() * aims.length)]).sort((u, v) => Math.hypot(u.at.x - p.x, u.at.z - p.z) + 4 * Math.abs(u.at.y - p.y) - Math.hypot(v.at.x - p.x, v.at.z - p.z) - 4 * Math.abs(v.at.y - p.y))[0]; if (!p || out.some((q) => q.errand.key === `day.${o.id}`) || list.some((q) => q !== p && q.there && Math.hypot(q.x - o.at.x, q.z - o.at.z) < 0.6 && Math.abs(q.y - o.at.y) < 0.5)) return;
+    p.errand = { key: `day.${o.id}`, x: o.at.x, y: o.at.y, z: o.at.z, h: o.at.h, acts: fetch, stays: 5 + 8 * dayRoll(), day: true }; minds.send(p, p.errand); p.left = 0; roam = 9 + 16 * dayRoll();
+  }
   let asks = 0; const anew = (p) => { const a = aimOf(p, mode > 0); if (a.key !== p.aim.key) { minds.send(p, a); p.left = 0; } };
   function orders(boat, dt) {
     if ((asks -= dt) > 0) return; asks = 0.25; const teams = crews.read(boat), level = api.level;

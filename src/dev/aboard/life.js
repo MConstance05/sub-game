@@ -46,6 +46,8 @@ export const DUTY = [
   ready('reactor', 'damage party', 0.05, 2.9, 25.0, 0), ready('auxiliary.1', 'damage party', 2.3, 2.9, 33.4, P), ready('auxiliary.2', 'switchboard', 0.1, 0.35, 35.2, S), ready('engine', 'damage party', 0.1, 0.35, 44.6, P),
 ].map((o, i) => ({ ...person(o, i, 400), wears: i % 3 ? 'rolled' : 'engineer', duty: true, leaves: false }));
 
+// Where somebody off duty goes now and then, on foot, to get something, and comes back: pieces one stands before
+export const ERRANDS = ['mess.drinks', 'study.books', 'linen', 'laundry', 'stores.2', 'clothes.port', 'clothes.star', 'lockers.bunks', 'wardroom.side', 'office.files', 'scullery', 'workshop'];
 // ---- lying down: the finished posture, turned onto the back or a side as a whole, with its middle over the middle of the mattress. lies: { high: top of the mattress, side: -1, 0 or 1, w: 1 lying, 0 standing beside it }
 const Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), p0 = new THREE.Vector3(), c0 = new THREE.Vector3();
 export function lieDown(rig, D, P, lies, size, leg) {
