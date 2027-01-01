@@ -210,7 +210,7 @@ export class Stage {
     const o = this.place(key, createSubmarine, e, seen);
     if (o.userData.hits !== undefined && e.sc?.length > o.userData.hits) this.scrapsFrom(o, e.sc.at(-1));
     o.userData.hits = e.sc?.length ?? 0;
-    o.userData.hurt(e.sc, e.dt, e.xp); const bays = [e.bay, ...(e.bays ?? []), ...(e.hs ?? [])].filter(Boolean); o.userData.ports(e.pt, bays, dt); o.userData.pod(e.pd, dt, e.pd ? this.camera.position.distanceTo(o.position) : 0);
+    o.userData.hurt(e.sc, e.dt, e.xp); o.userData.pressed?.(e.dv ?? e.dm); const bays = [e.bay, ...(e.bays ?? []), ...(e.hs ?? [])].filter(Boolean); o.userData.ports(e.pt, bays, dt); o.userData.pod(e.pd, dt, e.pd ? this.camera.position.distanceTo(o.position) : 0);
     for (const bay of bays) if (!bay[2] && bay[1] < 1 && e.y < -4) { // air trapped under the door streams out as it lifts
       const [x, , z] = SILOS[bay[0]], p = (this.tmp7 ??= new THREE.Vector3());
       for (let i = dt * 130 * (1.1 - bay[1]); Math.random() < i; i--) { p.set(x + (Math.random() - 0.5) * 2.2, SILOS[bay[0]][1] + 0.05 + bay[1] * 0.6, z + (Math.random() - 0.5) * 2.2).applyMatrix4(o.matrixWorld); this.effects.emit('bubble', p.x, p.y, p.z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.25 + Math.random() * 0.5, 3.5, 0.5, 0.75); }
@@ -545,13 +545,14 @@ export class Stage {
   }
   crushStep(w, dt) {
     const e = w.e, fx = this.effects, before = w.t;
+    const at0 = e.fz ?? -4; if (!w.o && e.fz !== undefined) e.cut = Math.min(38, Math.max(-38, e.fz));
     const BUCKLE = 0.55, FOLD = 0.32, at = (t) => before < t && w.t + dt >= t;
     w.t += dt;
     if (!w.o) { w.o = createSubmarine(); w.o.userData.hurt(e.sc, e.dt, e.xp); this.scene.add(w.o); }
     const k = Math.min(1, Math.max(0, (w.t - BUCKLE) / FOLD));
     w.o.position.set(e.x + (k ? 0 : (Math.random() - 0.5) * 0.35), e.y + (k ? 0 : (Math.random() - 0.5) * 0.35), e.z);
     w.o.rotation.set(e.p, -e.h, -e.r);
-    w.o.userData.crush(0.1 * Math.min(1, w.t / BUCKLE) + 0.9 * k ** 2.2);
+    w.o.userData.fold?.(at0, 55); w.o.userData.crush(0.1 * Math.min(1, w.t / BUCKLE) + 0.9 * k ** 2.2);
     const dx = Math.sin(e.h) * Math.cos(e.p), dy = Math.sin(e.p), dz = -Math.cos(e.h) * Math.cos(e.p);
     const line = (n, fn) => { for (let i = 0; i < n; i++) { const s = (Math.random() - 0.5) * 96; fn(e.x + dx * s, e.y + dy * s, e.z + dz * s); } };
     const ball = () => { const a = Math.random() * 6.28, b = Math.acos(Math.random() * 2 - 1); return [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)]; };
@@ -563,7 +564,7 @@ export class Stage {
       this.scatter(e, 34, 3.4, null, 46);
       const stern = createSubmarine();
       stern.userData.hurt(e.sc, e.dt, e.xp);
-      for (const [o, from, to] of [[w.o, -99, -5], [stern, -5, 99]]) { o.userData.crush(1); o.userData.slice(from, to); }
+      for (const [o, from, to] of [[w.o, -99, e.cut ?? -5], [stern, e.cut ?? -5, 99]]) { o.userData.fold?.(at0, 55); o.userData.crush(1); o.userData.slice(from, to); }
       this.scene.add(stern);
       this.wrecks.push({ o: stern, e: { ...e, sink: 9, spin: 0.16, drift: -9 }, t: 0.01 });
       Object.assign(e, { sink: 11, spin: -0.2, drift: 7 });
@@ -860,7 +861,7 @@ export class Stage {
     const seen = new Set(), fx = this.effects;
     if (state) {
       crews.match = state.who ?? 0; if (state.me) this.drawSub('me', state.me, seen, dt);
-      for (const c of state.c) if (c.l === 2 && c.alive) this.drawSub('s' + c.k, c, seen, dt); this.closing.done(); this.subsea.done(dt);
+      for (const c of state.c) if (c.l === 2 && c.alive) this.drawSub('s' + c.k, c, seen, dt); for (const h of state.hk ?? []) this.drawSub('hk' + h.i, h, seen, dt); this.closing.done(); this.subsea.done(dt);
       this.aloft = state.ac; for (const q of state.tr ?? []) this.drawTraffic(q, seen, dt);
       this.wakes.update(this.time, this.camera.position);
       for (const t of state.tp) {
