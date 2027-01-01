@@ -20,6 +20,7 @@ One owner for each file. Others send a small pull request or ask. Everybody work
 | **Command room** | Cameras, launch keys, stations, crews over the network | `stations.js`, `share.js`, `crewwork.js`, `crewline.js`, `keep.js`, `hosting.js`, `displays.js`, `tacmap.js`, `game.js` in `aboard/`; new `cameras.js`, `launchkeys.js`, `keybox.js`; `tools/boat/model/control.py` and `control.bin` until its pull request is in |
 
 - **`src/sim/game.js`, `src/main.js`, `src/view/stage.js`, `src/net/`** belong to the public game. Only small hooks that do nothing without the new boat, each in its own line, and main's tests have to stay green.
+- **Small hooks in a file of somebody else** (two or three lines that call your own file) you write yourself, in your pull request, and name them in it. Its owner merges or answers. Zones `trunk.*` in `zones.js` are added that way by the topside thread, drawn before the big ones are asked.
 - **Rooms (`src/assets/aboard/*.bin`)** are committed only by the owner of the zone. Changes of the shared model files (`structure.py`, `kit.py`, `lived.py`, `build_room.py`) are made by the submarine thread, which then rebuilds every room once. So commit the Python source always, and the `.bin` when your zone is finished, not for every try.
 - **The owner's PC**: one graphics job at a time, the coordinator hands out the turns. Without a turn: read and write code only.
 - **Every visual job** uses `visual-design-and-quality` (class 1 for everything aboard) and meets its section 5. What costs anything uses `performance-budget-and-regression`.
@@ -40,11 +41,12 @@ Metres from the middle of the boat: x to starboard, y up, **z to the stern** (th
 | `door.<door>` | `door.cruise-command.upper` | Yes |
 | `way.<door>` in a light wall | `way.control-lobby` | No |
 | `deck.<ladder>.<n>` through a deck | `deck.silos.0` (deck 1 to 2) | No |
-| `hatch.<trunk>` out of the boat | `hatch.sail`, `hatch.fore`, `hatch.aft`, `hatch.loading` | Yes |
+| `hatch.<trunk>.low`, `.top` out of the boat | `hatch.fore.low` in the pressure hull, `hatch.fore.top` in the casing; also `aft`, `sail`, and `loading` for loads only. Between the two lies the lock `trunk.fore`, a small body of water of its own | Yes |
+| `door.sail`, `bridge` | In the sail, above the water: door to the deck, grating of the bridge. Not watertight, no water to count | No |
 | `port.<place>` mouth of a weapon | `port.c3`: place `c3` of the rules, part `cruise.3`, moving leaf `cruise.3` of the hull | Yes |
 | `breach.<n>` | made by damage, section 3 | By a patch |
 
-`openings(boat)` gives each one's two zones, compartments, middle, lowest edge, area. **Water between compartments passes only through `door` openings**, `passages(boat, open)`. All decks of a compartment share one water level, because the openings of the ladders and the light walls don't hold it back.
+`openings(boat)` gives each one's two zones, compartments, middle, lowest edge, area. **Water between compartments passes only through `door` openings, and comes in from the sea through a `hatch`, a `breach` or a torn `port`**, `passages(boat, open)`. All decks of a compartment share one water level, because the openings of the ladders and the light walls don't hold it back.
 
 People leave only by `hatch` openings, never by a `port`.
 
@@ -73,10 +75,11 @@ The rules keep `s.dmg` (form in the design, section 14.3). In the snapshot all o
 Rules for it:
 
 1. `me.dm` and `dv` are missing while there is nothing to say. Everybody reads them through one file, `src/dev/damage/read.js`: `wet(me, zone)`, `levelOf(room, share)`, `stateOf(me, part)`, `isOpen(me, opening)`, `works(me, part)`. No other file looks into the letters.
-2. **Doors and hatches are the boat's, not one page's.** Today every page opens its own doors. From now on E sends `{ t: 'act', a: 'way', id, open }` through the captain; the host refuses what can't be (held by water, jammed, somebody in it, below the surface) with a reason in words. Until the damage rules answer, `mover.js` opens by itself as before.
-3. `fit` (speed, turn, climb, ping, power …) and `canUse(s, place)` are the only things the rest of the rules reads.
-4. **Destroyed stays destroyed.** Hull never rises at sea. Computer boats run through the same code with the same numbers.
-5. Others may order only what the design allows: `{ a: 'dc', first, want }`.
+2. **Doors and hatches are the boat's, not one page's.** Today every page opens its own doors. From now on E sends `{ t: 'act', a: 'way', id, open }` through the captain; the host refuses what can't be (held by water, jammed, somebody in it, below the surface) with a reason in words. Until the damage rules answer, `mover.js` opens by itself as before, and the captain's page keeps the hatches.
+3. **Water from outside** is one list for hatches, breaches and torn ports alike, made on the host in each step: `inlets = [{ id, room, at: [x, z], y, area, head }]`, `area` in square metres times how far open, `head` metres of sea over its lowest edge as the boat lies now (0: dry), flow `0.6 * area * sqrt(2 * 9.81 * head)`. Through an open top hatch it fills the lock first, and the compartment only if the lower one is open too.
+4. `fit` (speed, turn, climb, ping, power …) and `canUse(s, place)` are the only things the rest of the rules reads.
+5. **Destroyed stays destroyed.** Hull never rises at sea. Computer boats run through the same code with the same numbers.
+6. Others may order only what the design allows: `{ a: 'dc', first, want }`.
 
 Events, for sound, shaking and reactions: `breach { to, n, room, at, kind }`, `part { to, id, state }`, `door { to, id, state }`, `flooded { to, room }`, `team { to, n, lost }`, `boat { to, st, why }`. `at` in the boat's metres.
 
@@ -105,7 +108,9 @@ Trim and list by water are part of `p` and `r` of the snapshot already; don't ad
 
 Each at their own moment and strength, by distance and by what they hold.
 
-**On the hull** the same: the place is kept in the boat's metres, the height is that of the deck there, and waves come from `waterline.js`. Whoever stands lower than the sea is swept off.
+**On the hull** the same: the place is kept in the boat's metres, the height is that of the deck there, and waves come from `waterline.js`. Whoever stands lower than the sea is swept off. Out there what counts is the boat **as it is drawn**, swell included: `stage.js` keeps it in `userData.drawn = { x, y, z, h, p, r }` of the boat's model (hook of the topside thread).
+
+An ordinary dive waits up to 12 s while somebody is on deck and says so; an emergency dive doesn't.
 
 ## 5. Crew: what they can be doing, and where they can hold on
 

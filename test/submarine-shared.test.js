@@ -9,14 +9,14 @@ import { createSway, toBoat, toWorld } from '../src/dev/aboard/sway.js';
 import { turned } from '../src/sim/pods.js';
 
 test('every opening has one name and joins two places that exist', () => {
-  const l = openings(next), ids = new Set(l.map((o) => o.id)), zones = new Set([...ZONES.map((z) => z.id), 'sea']); assert.equal(ids.size, l.length);
+  const l = openings(next), ids = new Set(l.map((o) => o.id)), zones = new Set([...ZONES.map((z) => z.id), 'sea', ...next.trunks.map((t) => `trunk.${t.id}`)]); assert.equal(ids.size, l.length);
   for (const o of l) { assert.ok(zones.has(o.a) && zones.has(o.b) && o.a !== o.b, o.id); assert.ok(o.area > 0.01 && o.at.every(Number.isFinite), o.id); if (o.kind === 'door') assert.notEqual(o.rooms[0], o.rooms[1], o.id); if (o.kind === 'deck' || o.kind === 'way') assert.equal(o.rooms[0], o.rooms[1], o.id); }
   for (const z of ZONES) assert.ok(openingsOf(next, z.id).some((o) => o.kind !== 'port'), `${z.id} has a way in`);
   for (const [k, q] of Object.entries(next.places)) q.forEach((_, n) => { const o = opening(next, `port.${k}${n}`); assert.ok(o.part, o.id); assert.notEqual(o.leaf, undefined); });
-  assert.equal(opening(next, 'port.c3').leaf, 'cruise.3'); assert.deepEqual(['sail', 'fore', 'aft', 'loading'].map((n) => opening(next, `hatch.${n}`)?.b), ['sea', 'sea', 'sea', 'sea']);
+  assert.equal(opening(next, 'port.c3').leaf, 'cruise.3'); for (const n of ['sail', 'fore', 'aft', 'loading']) { assert.equal(opening(next, `hatch.${n}.top`).b, 'sea'); assert.equal(opening(next, `hatch.${n}.low`).b, `trunk.${n}`); assert.ok(opening(next, `hatch.${n}.low`).sill < opening(next, `hatch.${n}.top`).sill); } assert.equal(opening(next, 'hatch.loading.top').people, false);
 });
 test('water passes only through open watertight doors', () => {
-  assert.equal(passages(next, () => false).length, 0); assert.equal(passages(next, () => true).length, next.doors.filter((d) => d.kind === 'hatch').length);
+  assert.equal(passages(next, () => false).length, 0); assert.equal(passages(next, () => true).length, next.doors.filter((d) => d.kind === 'hatch').length + next.trunks.length * 2);
   const [a, b, sill, area] = passages(next, (id) => id === 'door.cruise-command')[0]; assert.deepEqual([a, b], ['cruise', 'command']); assert.ok(sill > 0.35 && area > 1);
 });
 test('E means what is looked at, not what is nearest', () => {
