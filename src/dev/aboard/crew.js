@@ -89,7 +89,7 @@ export const WATCH = [
   { id: 'officer', wears: 'watch', stand: [0.87, -16.55, -Math.PI / 2], plan: 'table', at: 11 }, { id: 'captain', wears: 'watch', stand: [-0.87, -17.25, Math.PI / 2], plan: 'talk', at: 27 }, { id: 'chief', wears: 'cap', stand: [0.62, -19.75, 0.12], plan: 'round', at: 33 },
 ];
 const PLAN = { table: [['idle', 6], ['lean', 14], ['point', 5], ['lean', 9], ['look', null]], talk: [['talk', 9], ['lean', 11], ['hips', 8], ['idle', 5]], round: [['hips', 9], ['look', null], ['ease', 10], ['idle', 7], ['look', null]] };
-const LEAN = { l: at(-0.27, 0.968, -0.235, { tip: 9, turn: 14, curl: 0.24 }), r: at(0.25, 0.968, -0.225, { tip: 9, turn: 20, curl: 0.34 }), lean: 24, look: [0, 0.5] };
+const LEAN = { l: at(-0.27, 0.984, -0.235, { tip: 2, turn: 14, curl: 0.16 }), r: at(0.25, 0.984, -0.225, { tip: 2, turn: 20, curl: 0.2 }), lean: 24, look: [0, 0.5] };
 
 // Up to three others who walk about by themselves, because a person moves them. Sitting down, they are the one at that station
 export const OTHERS = [0, 1, 2].map((i) => ({ id: `other${i}`, at: 40 + i * 7, stand: [0, 0, 0], wears: ['rolled', 'cap', 'watch'][i], other: true }));

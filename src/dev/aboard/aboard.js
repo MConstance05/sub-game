@@ -5,6 +5,7 @@ import { shared } from '../../view/water.js';
 import next from '../boats/next.js';
 import { createMover } from '../walk/mover.js';
 import { createDoor } from './door.js'; import { createInside } from '../walk/inside.js';
+import { createMoves } from './moves.js';
 import { createRooms, isFinished, loadZone } from './rooms.js'; import { ZONES, zoneAt } from './zones.js';
 import { readSurfaces, createRoom } from './room.js';
 import { createDisplays } from './displays.js';
@@ -21,7 +22,7 @@ export const loadAboard = async () => { const [{ data, words }, surfaces] = awai
 export function createAboard(kit, { terrain, order = () => {}, height = 1.79 } = {}) {
   const hatches = next.doors.filter((d) => d.kind === 'hatch'), doors = hatches.map(createDoor), finished = ZONES.filter((z) => z.id !== 'control' && isFinished(z.id)), ready = (p) => { const [x, y, z] = p.box ?? p.ball?.[0] ?? p.tube[0].map((v, i) => (v + p.tube[1][i]) / 2), q = zoneAt(x, y, z); return !!q && isFinished(q.id); };
   const boat = { ...next, parts: next.parts.filter((p) => !ready(p)), crew: [] }, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(68, 1, 0.035, 120), room = createRoom(kit.data, kit.surfaces, kit.words), lamps = lampsFor(scene), displays = createDisplays({ boat: next }), state = displays.state;
-  state.terrain = terrain; state.relief = reliefOf(terrain); state.me = null; const map = createTacmap(state, { name: displays.name, order }), who = createMover({ ...next }, { height, at: [0.95, 2.9, -13.6] }), watch = createWatch({ posts: next.posts }), rest = createInside(boat, null, { without: finished.map((z) => z.box) }), plain = rest.scene.children.filter((o) => doors.some((d) => o.position.distanceTo(d.group.position) < 1e-3)), rooms = createRooms(next, kit.surfaces, state, { first: { control: room } }); who.yaw = -0.12; who.pitch = -0.05;
+  state.terrain = terrain; state.relief = reliefOf(terrain); state.me = null; const map = createTacmap(state, { name: displays.name, order }), who = createMover({ ...next }, { height, at: [0.95, 2.9, -13.6] }), watch = createWatch({ posts: next.posts }), rest = createInside(boat, null, { without: finished.map((z) => z.box) }), plain = rest.scene.children.filter((o) => doors.some((d) => o.position.distanceTo(d.group.position) < 1e-3)), rooms = createRooms(next, kit.surfaces, state, { first: { control: room } }), moves = createMoves(rooms, state); who.yaw = -0.12; who.pitch = -0.05;
   room.show(displays.where, displays.texture).show((id) => (id === 'table' ? [0, 0, 1, 1] : null), map.texture); scene.add(rooms.group, watch.group, ...doors.map((d) => d.group));
   // The grey rooms leave out the box where the finished one stands: a point is dropped only where all four planes drop it
   const planes = [[0, 0, -1, BOX[4]], [0, 0, 1, -BOX[5]], [0, -1, 0, BOX[2]], [0, 1, 0, -BOX[3]]].map(([x, y, z, d]) => new THREE.Plane(new THREE.Vector3(x, y, z), d)), holes = new WeakSet(), hollow = () => rest.scene.traverse((o) => { if (o.isMesh && !holes.has(o.material)) { holes.add(o.material); o.material.clippingPlanes = planes; o.material.clipIntersection = true; o.material.needsUpdate = true; } });
@@ -42,7 +43,7 @@ export function createAboard(kit, { terrain, order = () => {}, height = 1.79 } =
       const want = who.post?.use === 'table' ? 1 : 0; close += (want - close) * (1 - Math.exp(-dt * 5)); state.posts = { helm: who.post?.use === 'helm' };
       const h = who.height, y = who.at[1] + h * (who.post?.pose === 'sit' ? SEATED : EYE) + Math.sin(bob * 2) * 0.016 * stride; cam.position.set(who.at[0] + Math.cos(who.yaw) * Math.cos(bob) * 0.011 * stride, y + 0.36 * close, who.at[2] - 0.86 * close);
       cam.quaternion.setFromEuler(E.set(who.pitch * (1 - close) - 1.12 * close + lean[0] * 0.35, -who.yaw * (1 - close), -lean[1] * 0.35)); const fov = 68 - 34 * zoom + 5 * close; if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
-      displays.update(t, me.renderer); map.update(t, me.renderer); watch.step(dt, cam);
+      displays.update(t, me.renderer); map.update(t, me.renderer); watch.step(dt, cam); moves.step(dt);
     },
     // Draws the rooms with the renderer of the game, and leaves that as it was
     render(renderer) { // no sea in here: what the game has just told every material about the water round the camera is taken back for the moment

@@ -33,7 +33,8 @@ Graphics memory after loading 1,440 and 1,511 MB, most in play 1,506 and 1,583. 
 
 - **Repaired with the revised deck:** the shadow outlines of aircraft stopped the game together with these crews (now with a test); drivers of tugs and carts sat between the two seats, in main too, and now sit at the wheel.
 - **Name tapes and chest pockets** of overalls tore when an arm went up: the game keeps four bones for a point, and neighbours lost different ones (`few` in `tools/people/export.py`).
-- **Known:** everybody's name tape says MILLER. It is painted into the shared picture; different names need that picture laid out and painted again.
+- **Names** (1 January 2027): 127 surnames, dealt by the match and the ship, so they are the same for every player, stay for the match, and nobody on a ship shares one. They show on the blue overalls; flight deck crews and the cargo ship's crew wear none.
+- **Draw calls of small crews:** the crew of a cargo ship was drawn as two groups, covered and bare heads, each with all its materials. As one group, and without eyes and goggle glass beyond 75 m, a cargo ship takes 16 draw calls instead of 23 (11 with the crews before), each further one in the sea 24.7 instead of 36 (19.3).
 - **The first download is over the guide of 45 MB** (48.5; the hard limit is 60).
 - **Fewer draw calls:** a crew throws its shadow from the lightest shape only, and people outside the picture are no longer drawn, only their shadows. Before that the flight deck had 98 calls more than main, now 44. The pictures look the same. Still, the check of draw calls stops: it compares with a state approved before main itself had grown.
 - **What a visitor fetches:** all of it comes while the game loads, the finest level too (4.0 MB). An earlier note here and in the pull request said that part is only fetched within 3 metres; that was wrong. It is only drawn there.

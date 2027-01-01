@@ -18,5 +18,5 @@ def sheet(words, width=2048):
     for key, (x, y, wd, hg) in place.items():
         d.text((x + 4, y + hg / 2), key[1], font=fonts[key[0]], fill=255, anchor='lm')
         for w in groups[key]:
-            q = w['o']; mid = q.mean(0); a, b = q[1] - q[0], q[3] - q[0]; H = w['h'] * hg / (key[0] * .72); W = H * wd / hg; out.append((np.array([mid - a * W / 2 - b * H / 2, mid + a * W / 2 - b * H / 2, mid + a * W / 2 + b * H / 2, mid - a * W / 2 + b * H / 2]), np.array([[x, y + hg], [x + wd, y + hg], [x + wd, y], [x, y]]) / [width, height], w['ink'], w['back']))
+            q = w['o']; mid = q.mean(0); a, b = q[1] - q[0], q[3] - q[0]; H = w['h'] * hg / (key[0] * .72); W = H * wd / hg; out.append((np.array([mid - a * W / 2 - b * H / 2, mid + a * W / 2 - b * H / 2, mid + a * W / 2 + b * H / 2, mid - a * W / 2 + b * H / 2]), np.array([[x, y + hg], [x + wd, y + hg], [x + wd, y], [x, y]]) / [width, height], w['ink'], w['back'], w.get('tag', 0)))
     return im, out

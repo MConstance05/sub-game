@@ -163,4 +163,4 @@ for q in OUT:
 M3 = np.array(((-1, 0, 0), (0, 0, 1), (0, 1, 0)), float); bones = []
 for b in rig.data.bones:
     h = np.array(b.head_local); t = np.array(b.tail_local); R = M3 @ np.array(b.matrix_local.to_3x3()); q = Matrix(R.tolist()).to_quaternion(); up = (0, LIFT if b.name != 'root' else 0, 0); bones.append(dict(name=b.name, parent=BN.index(b.parent.name) if b.parent else -1, at=(M3 @ h + up).tolist(), end=(M3 @ t + up).tolist(), axes=[q.x, q.y, q.z, q.w]))
-open(WORK + '/parts.bin', 'wb').write(blob); json.dump(dict(parts=PARTS, shapes=SHAPES, letters=json.load(open(WORK + '/letters.json')), pieces=L, bones=bones), open(WORK + '/parts.json', 'w'))
+open(WORK + '/parts.bin', 'wb').write(blob); json.dump(dict(parts=PARTS, shapes=SHAPES, letters=json.load(open(WORK + '/letters.json')), tape=json.load(open(WORK + '/tape.json')), pieces=L, bones=bones), open(WORK + '/parts.json', 'w'))
