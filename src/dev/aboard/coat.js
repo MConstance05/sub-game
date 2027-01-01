@@ -2,6 +2,7 @@
 // src/view/hull.js (hullMaterial's `coat`), which stays as it is for today's boat. Judged against photographs (docs/new-submarine.md): nearly black and satin, the
 // seams only seen close by, no two sheets quite alike, salt and runs where water dries, scum at the waterline, and above all the sky that lies on it at a shallow angle.
 import { PAINT } from '../../view/hull.js';
+import next from '../boats/next.js';
 
 const HEAD = PAINT.slice(0, PAINT.indexOf('float paintHull(')), TODAY = PAINT.slice(HEAD.length).replace('float paintHull(', 'float paintToday(').replace(/#endif\s*$/, '');
 // Plates that are screwed on, [along from, along to, up from, up to] in metres of the boat, on both sides of the sail
@@ -49,10 +50,22 @@ const paint = /* glsl */ `
     vec2 s = vec2(0.0); if (kind > 1.5 && kind < 2.5 && abs(hull.x) > 0.25) { ${PLATES.map(([a, b, l, h]) => `s = max(s, screwed(uv, vec4(${[a, l, b, h].map((v) => v.toFixed(2)).join(', ')}), px));`).join(' ')}
       s.x = max(s.x, smoothstep(0.014 + px, 0.004, abs(hull.y - 7.95))); } // the foot of the sail is a fairing of its own
     c *= 1.0 - 0.48 * max(seam * near_, s.x); c = mix(c, vec3(0.060, 0.062, 0.062), s.y * 0.7);
-    plate = (-0.0022 * seam * clamp(0.006 / px, 0.25, 1.0) + smoothstep(0.0, 0.022 + 2.5 * px, gap) * (0.0030 * (g1 - 0.5) + 0.0045 * dot(way, vec2(fract(g1 * 7.3), fract(g1 * 3.1)) - 0.5))) * near_ - 0.005 * s.x - 0.002 * s.y - 0.008 * lost + upon_ + 0.014 * (mid_ - 0.5) * smoothstep(0.35, 0.05, px); // the steel under it is not quite even either
+    plate = (-0.0022 * seam * clamp(0.006 / px, 0.25, 1.0) + smoothstep(0.0, 0.022 + 2.5 * px, gap) * (0.0030 * (g1 - 0.5) + 0.0045 * dot(way, vec2(fract(g1 * 7.3), fract(g1 * 3.1)) - 0.5))) * near_ - 0.005 * s.x - 0.002 * s.y - 0.008 * lost + upon_ + 0.004 * (mid_ - 0.5) * smoothstep(0.35, 0.05, px); // the steel under it is not quite even either
     lip = (fract(g1 * 5.7) - 0.5) * 0.09 * near_ + 0.10 * film_ - 0.10 * renewed + 0.07 * smoothstep(0.52, 0.8, runs) - 0.08 * smoothstep(0.5, 0.75, scuff) + 0.25 * lost + dull_;
     if (skin && hull.y < -1.68) { float w = smoothstep(-1.70, -1.76, hull.y), slime = smoothstep(0.35, 0.70, broad * 0.45 + mid_ * 0.55); c = mix(c, mix(vec3(0.100, 0.026, 0.020), vec3(0.045, 0.030, 0.020), slime * 0.75) * (0.88 + 0.16 * g2) * (1.0 - 0.3 * seam * near_), w); }
     return 0.5 + (mid_ - 0.5) * 0.5; }`;
+
+// The slots along the casing and at the foot of the sail (tools/boat/model/hull.py): the casing and the sail are open to the sea, and for half a minute after the boat has come up they empty themselves through these, in white streams down the side
+const SLOTS = { from: -43.5, every: 1.9, n: 44 }, NONE = Array.from({ length: SLOTS.n }, (_, i) => i).filter((i) => [...next.places.s, ...next.places.d].some((q) => Math.abs(SLOTS.from + i * SLOTS.every - q[2]) < 1)), runs = NONE.filter((i) => !NONE.includes(i - 1)).map((i) => { let e = i; while (NONE.includes(e + 1)) e++; return [i, e]; });
+const pour = /* glsl */ `
+  if (uWetOn > 0.5 && uUnder < 0.5 && vPaint.z < 2.5 && vPaint.z > 0.5 && vHull.y > -1.0) {
+    bool sail_ = vPaint.z > 1.5; float lane = sail_ ? (vHull.z < -15.9 ? 0.0 : 1.0) : floor((vHull.z - ${SLOTS.from.toFixed(1)}) / ${SLOTS.every.toFixed(1)} + 0.5), at_ = sail_ ? -20.2 + 8.6 * lane : ${SLOTS.from.toFixed(1)} + lane * ${SLOTS.every.toFixed(1)}, mouth = sail_ ? 7.75 : 0.546 + 0.183 * smoothstep(-19.0, -6.0, at_) * (1.0 - smoothstep(25.0, 35.0, at_));
+    if (sail_ || (lane > -0.5 && lane < ${SLOTS.n}.0 - 0.5${runs.map(([a, b]) => ` && !(lane > ${a}.0 - 0.5 && lane < ${b}.0 + 0.5)`).join('')})) {
+      float fall = sail_ ? mouth - vHull.y : (atan(abs(vHull.x), vHull.y) - mouth) * 6.4, c = abs(vHull.z - at_); if (fall > -0.06 && c < 0.75) {
+        float there = smoothstep(0.05, 0.62, wetAt(vec3(vHull.x > 0.0 ? 3.6 : -3.6, sail_ ? 6.4 : 5.2, at_)).g); if (there > 0.0) {
+          float own = lane * 0.37 + step(0.0, vHull.x) * 0.5, lot = fract(sin(lane * 12.9898 + step(0.0, vHull.x) * 4.1) * 43758.5453), t = uTime * 0.30, force = there * (0.45 + 0.55 * lot), v1 = texture2D(uNoise, vec2(vHull.z / 1.3 + own, fall / 26.0 - t * 0.8)).r, v2 = texture2D(uNoise, vec2(vHull.z / 0.42 + own, fall / 11.0 - t * 2.0)).g, v3 = texture2D(uNoise, vec2(vHull.z / 0.9 + own, fall / 2.2 - t * 4.2)).b, wide = 0.22 + 0.16 * force + 0.05 * fall + (v1 - 0.5) * 0.22;
+          float thin_ = v1 * 0.35 + v2 * 0.45 + v3 * 0.20, jet = smoothstep(wide * 1.15, wide * 0.25, c) * smoothstep(-0.06, 0.03, fall) * (smoothstep(0.66 - 0.34 * force, 0.92 - 0.24 * force, thin_ + 0.10 * exp(-fall * 1.2)) * 0.80 + 0.14 * force) * smoothstep(0.0, 0.25, force) * mix(1.0, 0.72, smoothstep(0.3, 4.0, fall));
+          film = max(film, jet); damp = max(damp, 0.9 * smoothstep(wide * 1.5, wide * 0.6, c) * there); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56, 0.66, 0.71) * (0.70 + 0.6 * v2), jet); } } } }`;
 
 // Foam that runs aft over the bow and the deck behind it while the sea goes over them: threads and torn patches on a skin of water. uLap.y: how fast the boat goes, 0 to 1
 const wash = /* glsl */ `
@@ -67,4 +80,7 @@ const sheen = /* glsl */ `
     vec3 v = normalize(cameraPosition - vSeaPos), N = normalize(transformDirectionByInverseViewMatrix(normal, viewMatrix)), R = reflect(-v, N); float dull = clamp(roughnessFactor, 0.05, 1.0), f0 = 0.040, F = f0 + (max(1.0 - dull, f0) - f0) * pow(1.0 - clamp(dot(N, v), 0.0, 1.0), 5.0), open = smoothstep(-0.30 * dull - 0.04, 0.30 * dull + 0.04, R.y);
     vec3 above = skyColor(normalize(vec3(R.x, abs(R.y) + 0.04 + 0.45 * dull, R.z))), below = vec3(0.020, 0.075, 0.110) * uAir; gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(below, above, open), F * (1.0 - 0.35 * dull) * (1.0 - film) * (1.0 - scorch)); }`;
 
-export const COAT = { key: 'next', paint: HEAD + TODAY + paint, wash, sheen };
+// Rubber dries in wide soft patches, not in small specks as paint does
+const wetted = (s) => { const a = 'smoothstep(-0.06, 0.30, wet.r - (broad * 0.55 + close * 0.30 + wetGrain * 0.15) * 0.86 + 0.06)'; if (!s.includes(a)) throw new Error('the wet paint of hull.js has changed'); return s.replace(a, 'smoothstep(-0.22, 0.42, wet.r - (broad * 0.86 + close * 0.12 + wetGrain * 0.02) * 0.86 + 0.06)'); };
+
+export const COAT = { wetted, key: 'next', paint: HEAD + TODAY + paint, wash: pour + wash + '\n  wetGrain = 0.70 + (wetGrain - 0.5) * 0.14; // wet rubber shines evenly\n', sheen };
