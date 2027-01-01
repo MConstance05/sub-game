@@ -6,7 +6,9 @@ body.aboard #hud .ribbons, body.aboard #hud .feed, body.aboard #hud .alerts { vi
 #aboard[hidden], #aboard i[hidden] { display: none; }
 #aboard i { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #ffffffb8; box-shadow: 0 0 2px #000; }
 #aboard p { position: absolute; left: 0; right: 0; bottom: 74px; margin: 0; text-align: center; font-size: 21px; }
-#aboard p::first-letter { text-transform: uppercase; }
+#aboard p::first-letter { text-transform: uppercase; } #aboard p .off { color: #ffca70; } #aboard p .also { display: block; margin-top: 3px; font-size: 16px; }
+/* The thing that E means: a small ring on it */
+#aboard s { position: absolute; width: 26px; height: 26px; margin: -14px; border: 1.5px solid #ffffffc0; border-radius: 50%; box-shadow: 0 0 3px #000a, inset 0 0 3px #000a; } #aboard s.off { border-color: #ffb43c; border-style: dashed; } #aboard s[hidden], #aboard.out s { display: none; }
 #aboard dl { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); width: max-content; max-width: 96vw; margin: 0; padding: 7px 16px; display: flex; flex-wrap: wrap; gap: 4px 20px; justify-content: center; }
 #aboard dl, #aboard ul, #aboard ol { border-radius: 3px; background: rgba(8, 24, 33, 0.66); } /* the ground that the game's own messages have, so that it can be read over a bright floor and over the sea */
 #aboard dl:empty, #aboard ul:empty, #aboard ol:empty { display: none; }
