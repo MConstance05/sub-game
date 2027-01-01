@@ -801,3 +801,18 @@ Correction to section 16's leak check: about 3 shapes a round stay on the card i
 The worse values of section 17 did not come back. When the fleet was the first scene, slower frames gathered just after the measuring began, in 6 of 12 runs with pull request 157 and in none without. Recorded from the first frame on (ten runs each), **every version has about 0.2 s of slower frames within the first second or so of a battle.** In the first 1.5 s, all ten runs together, 42 frames were over 16.67 ms before and 13 after. The likely cause is that the browser translates the code while it runs for the first time; this isn't proven.
 
 For later comparisons: four runs are too few for the slowest 0.1%, take twelve, and play another scene first.
+
+## 19. The remaining single slow frames: what the recordings show
+
+1 January 2027. Evaluated from the 204 recorded scenes of sections 17 and 18 (main with pull request 156, and pull request 157 with one later trial of it, about 2,600 s of play). No new runs. Frames over 16.67 ms: 23.
+
+| Kind | Frames over 16.67 ms | What is known |
+| --- | --- | --- |
+| A full memory clean-up | 14 | The script memory falls by 50 to 190 MB in or next to that frame. All 48 such moments were looked at: the frame usually takes 14 to 16 ms, at most 25. It comes about once a minute |
+| The first second of a battle, and the moment just after it | 7 | Section 18 |
+| Short groups of slower frames in the fleet, later on | 2 | Cause open. On both versions, at another moment each time |
+
+Besides these, the carrier scene has one frame of about 14 ms at second 21.23 in many runs, always at the same place. It can be looked up.
+
+What follows from it: a full clean-up takes longer the more memory is in use, and about 550 MB stay in use. Ways to try, in this order: see with the browser's own trace that the clean-up itself takes the time, find out what the 550 MB are, then let go of copies of shapes that the card already has. How much that brings is not known yet.
+
