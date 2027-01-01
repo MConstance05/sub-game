@@ -8,3 +8,4 @@ dist
 /performance/
 /github-pages/
 __pycache__/
+*.whl
