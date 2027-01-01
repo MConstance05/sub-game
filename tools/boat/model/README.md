@@ -2,6 +2,8 @@
 
 `bash tools/boat/model/build.sh <room> [<room> ...] [--rays 48]` builds finished rooms (48 rays for a look, 256, the default, for the real one; 40 to 80 s a room). `python3 tools/boat/model/hull.py <folder>/boat.json src/assets/aboard/hull.bin` builds the hull (5 s). Both start from `src/dev/boats/next.js`: change measures there, never here. Python needs `pip install numpy scipy pillow fonttools brotli embreex`.
 
+After building a room run `node tools/boat/clear.mjs --write`: it finds where the model reaches into the way of people further than the plain blocks of `next.js`, writes small blocks that stop them there (`src/dev/aboard/solids.json`), and says whether every post, ladder and room can still be reached. If it says something is lost, move the thing in the model; do not delete the block.
+
 | File | What |
 |---|---|
 | `kit.py` | Meshes: boxes with rounded edges, pipes, swept profiles, plates, turned parts, lettering |
