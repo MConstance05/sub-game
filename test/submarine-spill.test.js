@@ -20,3 +20,7 @@ test('the crew opens a shut door for the eye only while no water stands over its
   assert.equal(doors.pass(q.d.id, true), true); doors.step(0.1); assert.equal(q.want, 1); state.me = boat({ w: { cruise: 0.6 } }); doors.step(0.1); assert.equal(q.want, 0, 'shuts when the water has risen'); assert.equal(doors.pass(q.d.id, true), false);
   state.me = boat({ w: { cruise: 0.6 }, d: { 'door.torpedo-cruise': 1 } }); doors.step(0.1); assert.equal(q.want, 1, 'open for everybody'); state.me = boat({ d: { 'door.torpedo-cruise': 3 } }); assert.equal(doors.pass(q.d.id, true), false);
 });
+test('the sea falls through an open way out onto the deck below it, or onto the water there', () => {
+  const [f] = fallsOf(boat({ w: { torpedo: 0.01 }, f: { torpedo: 5000 }, i: { fore: 5000, nonsense: 3 } })); assert.equal(f.id, 'hatch.fore.low'); assert.equal(f.room, 'torpedo'); assert.ok(Math.abs(f.drop - 2.38) < 0.01); assert.equal(f.wet, false);
+  assert.ok(ids(boat({ w: { torpedo: 0.01 }, f: { torpedo: 5000 }, i: { fore: 5000 } })).includes('deck.torpedo.0'), 'and on down the ladder'); assert.equal(fallsOf(boat({ w: { torpedo: 0.9 }, f: { torpedo: 5000 }, i: { fore: 5000 } }))[0].wet, true);
+});
