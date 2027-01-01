@@ -20,7 +20,7 @@ class Room(Mesh):
     def screen(self, id, w, h, at=(0, 0, 0)): self.screens.append(dict(id=id, p=self._quad(w, h, at), size=(w, h)))
     def glass(self, w, h, at=(0, 0, 0), tint=0xd9c56a): self.panes.append(dict(p=self._quad(w, h, at), c=tint)) # clear glass, faintly tinted, with the room in it; seen from +z
     def lamp(self, group, w, h, power=1.0, at=(0, 0, 0)): self.lamps.append(dict(group=group, p=self._quad(w, h, at), power=power))
-    def word(self, text, h, at=(0, 0, 0), ink=0xe8e8e0, back=None, font='bold'): self.words.append(dict(text=text, h=h, o=self._quad(1, 1, at), ink=ink, back=back, font=font))
+    def word(self, text, h, at=(0, 0, 0), ink=0xe8e8e0, back=None, font='bold'): self.words.append(dict(text=text, h=h, o=self._quad(1, 1, at), ink=ink, back=back, font=font, tag=self.now))
     def dot(self, colour, r=0.004, at=(0, 0, 0)): self.dots.append(dict(c=colour, p=self._quad(r * 2, r * 2, at)))
     def pick(self, l): return l[int(self.rnd.integers(len(l)))]
 
