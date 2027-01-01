@@ -5,16 +5,16 @@ import { vessel } from './rooms.js';
 const r2 = (v) => Math.round(v * 100) / 100 + 0, r3 = (v) => Math.round(v * 1000) / 1000 + 0, over = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
 const between = (p, q, k) => p.map((v, i) => r2(v + (q[i] - v) * k));
 const HOLE = [-31, 1.25], AT = [4.1, 0.35, -31], HOME = [0, 2.9, -50], DOORS = ['door.torpedo-cruise', 'door.cruise-command', 'door.cruise-command.upper'];
-// A hole in the forward missile compartment: water comes in, the doors shut, a team walks there, closes it, and the pumps empty the room
-function breach(t, { area = 0.35, most = 0.19, walk = 16, closed = 46, dry = 120, kind = 'b' } = {}) {
+// A hole in the forward missile compartment: water comes in, the doors shut, a team walks there (as long as the people who are seen need for it), closes it, and the pumps empty the room
+function breach(t, { area = 0.35, most = 0.19, walk = 33, closed = 63, dry = 137, kind = 'b' } = {}) {
   const left = r2(1 - over(t, walk, closed)), share = r3(most * (1 - (1 - over(t, 0, closed)) ** 1.6) * (1 - over(t, closed, dry))), go = over(t, 3, walk), v = vessel('cruise'), dm = { h: [[1, 'cruise', ...HOLE, area, left, kind]] };
   if (share > 0) dm.w = { cruise: share }; if (left > 0) dm.f = { cruise: Math.round(area * left * 20600) };
   dm.d = t < 2 ? Object.fromEntries(DOORS.map((d) => [d, 5])) : undefined; if (!dm.d) delete dm.d; if (t > 2) { dm.t = [[0, ...between(HOME, AT, go), t < closed ? 1 : 0, Math.max(0, Math.round(closed - t))], [1, 1.2, 2.9, 30, 0, 0]]; if (t < closed) dm.j = [[1, 'plug', 1, ...AT]]; }
   dm.p = { 'cruise.3': 3, 'cruise.5': t > closed && t < closed + 20 ? 4 : t < closed + 20 ? 2 : 1 }; dm.wt = Math.round(Math.max(0, share * v.holds - 200)); dm.tr = r3(-0.21 * Math.tanh((share * v.holds * 31) / 24000)); dm.li = r3(0.05 * Math.min(1, share * 5)); return dm;
 }
 export const SCENES = {
-  leak: (t) => breach(t, { area: 0.04, most: 0.02, walk: 14, closed: 24, dry: 45, kind: 's' }), breach,
-  'two rooms': (t) => { const d = breach(t, { area: 0.45, most: 0.55, walk: 20, closed: 90, dry: 300 }); const k = d.w?.cruise ?? 0; return { ...d, w: { ...d.w, torpedo: r3(k * 0.6) }, d: { 'door.torpedo-cruise': 2 }, j: [...(d.j ?? []), [2, 'free', 'door.torpedo-cruise', 0.9, 0.35, -37.6]], tr: r3((d.tr ?? 0) * 1.7), wt: Math.round(k * 1350) }; },
+  leak: (t) => breach(t, { area: 0.04, most: 0.02, walk: 33, closed: 43, dry: 64, kind: 's' }), breach,
+  'two rooms': (t) => { const d = breach(t, { area: 0.45, most: 0.55, walk: 33, closed: 103, dry: 300 }); const k = d.w?.cruise ?? 0; return { ...d, w: { ...d.w, torpedo: r3(k * 0.6) }, d: { 'door.torpedo-cruise': 2 }, j: [...(d.j ?? []), [2, 'free', 'door.torpedo-cruise', 0.9, 0.35, -37.6]], tr: r3((d.tr ?? 0) * 1.7), wt: Math.round(k * 1350) }; },
   dark: (t) => ({ p: { switches: 2, 'switches.aux': 2, 'generator.port': 3, 'generator.star': 2 }, r: { battery: 2, motor: t < 8 ? 1 : 2 }, bt: r2(1 - over(t, 0, 240)), pw: t < 1.5 ? 0 : 0.25, t: [[0, 0, 2.9, -50, 0, 0], [1, ...between([1.2, 2.9, 30], [1.6, 0.35, 43], over(t, 3, 14)), 1, Math.max(0, Math.round(40 - t))]], j: [[1, 'mend', 'switches', 1.6, 0.35, 43]] }),
   'command lost': (t) => { const k = r3(over(t, 0, 38) * 0.78); return { h: [[1, 'command', -17, -1.1, 0.9, 1, 'b']], w: { command: k }, f: { command: 18500 }, p: { battery: t > 12 ? 2 : 1, 'desk.sonar': 3, table: t > 25 ? 2 : 1 }, pw: t > 12 ? 0.3 : 1, tr: r3(-0.1 * k), wt: Math.round(k * 986), st: t > 37 ? 2 : 1 }; },
 };

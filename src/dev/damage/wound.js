@@ -42,11 +42,22 @@ export function createWound({ n, z, a, area }, R) {
   const up = wall(0, 0), into = [-up[0] / R, -up[1] / R, 0]; return { geometry: flat, collar, r, at: up, into };
 }
 // What a repair team sets over it: a curved steel plate on a rubber seal, bolts round its edge, and two strongbacks with screws that press it on. Drawn where the hole is, moved into place by flood.js
+/** How much of the closing the plates take, the rest is braces and nuts */
+export const PLATED = 0.6;
+/** What a repair team puts over a hole. aOn: when each piece comes, and how long it takes, in shares of the closing (0 to 1) */
 export function createPatch({ z, a }, R, r) {
-  const pos = [], col = [], idx = [], wall = (u, v, deep) => { const t = a + u / R, q = R - deep; return [Math.sin(t) * q, Math.cos(t) * q, z + v]; }, point = (p, c) => { pos.push(...p); col.push(...c); return pos.length / 3 - 1; }, W = r * 1.32 + 0.1, LINING = 0.25;
+  let on = [0, 0]; const pos = [], col = [], ons = [], idx = [], wall = (u, v, deep) => { const t = a + u / R, q = R - deep; return [Math.sin(t) * q, Math.cos(t) * q, z + v]; }, point = (p, c) => { pos.push(...p); col.push(...c); ons.push(...on); return pos.length / 3 - 1; }, W = r * 1.32 + 0.1, LINING = 0.25;
   const block = (u0, u1, v0, v1, d0, d1, c, n = 1, round = 0) => { const g = []; for (let i = 0; i <= n; i++) for (const [v, d] of [[v0, d0], [v1, d0], [v1, d1], [v0, d1]]) { const u = u0 + (u1 - u0) * (i / n), e = Math.max(0, Math.abs((i / n) * 2 - 1) - 1 + round) / (round || 1), k = round ? 1 - round * (1 - Math.sqrt(Math.max(0, 1 - e * e))) : 1, m = (v0 + v1) / 2; g.push(point(wall(u, m + (v - m) * k, d + LINING), c)); } for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) { const p = i * 4 + j, q = i * 4 + ((j + 1) % 4); idx.push(g[p], g[q], g[p + 4], g[q], g[q + 4], g[p + 4]); } for (const o of [0, n * 4]) idx.push(g[o], g[o + 1], g[o + 2], g[o], g[o + 2], g[o + 3]); };
-  block(-W - 0.02, W + 0.02, -W - 0.02, W + 0.02, 0.0, 0.10, RUBBER, 18, 0.16); block(-W, W, -W, W, 0.10, 0.125, [0.21, 0.2, 0.185], 18, 0.16);
-  const many = Math.max(4, Math.round(W * 7)); for (let i = 0; i < many; i++) { const k = ((i + 0.5) / many) * 2 - 1; for (const [u, v] of [[k * W * 0.84, W - 0.06], [k * W * 0.84, 0.06 - W], [W - 0.06, k * W * 0.84], [0.06 - W, k * W * 0.84]]) { block(u - 0.022, u + 0.022, v - 0.022, v + 0.022, 0.125, 0.15, [0.36, 0.35, 0.33]); } }
-  for (const v of [-W * 0.45, W * 0.45]) { block(-W - 0.16, W + 0.16, v - 0.05, v + 0.05, 0.19, 0.285, [0.40, 0.19, 0.025], 10); for (const u of [-W * 0.5, W * 0.5]) { block(u - 0.02, u + 0.02, v - 0.02, v + 0.02, 0.125, 0.33, [0.36, 0.35, 0.33]); block(u - 0.045, u + 0.045, v - 0.045, v + 0.045, 0.285, 0.305, [0.3, 0.29, 0.27]); } for (const u of [-W - 0.13, W + 0.13]) block(u - 0.03, u + 0.03, v - 0.05, v + 0.05, -0.1, 0.2, [0.2, 0.19, 0.18]); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); const flat = g.toNonIndexed(); flat.computeVertexNormals(); g.dispose(); return flat;
+  // Plates that one person can carry, from the top down, so that the water still gets out below them; each is bolted before the next one comes. Then the braces across all of them, and their nuts
+  const n = Math.max(1, Math.round((W * 2) / 0.42)), top = Math.sin(a) < 0 ? 1 : -1, wide = (W * 2) / n, sides = Math.max(3, Math.round(18 / n));
+  for (let i = 0; i < n; i++) {
+    const m = top * (W - wide * (i + 0.5)), u0 = m - wide / 2, u1 = m + wide / 2, grey = 0.19 + 0.035 * ((i * 7) % 3); on = [(PLATED * i) / n, (PLATED * 0.8) / n];
+    block(u0 - 0.01, u1 + 0.01, -W - 0.02, W + 0.02, 0.0, 0.10, RUBBER, sides); block(u0 + 0.006, u1 - 0.006, -W, W, 0.10, 0.125, [grey, grey * 0.96, grey * 0.88], sides);
+    on = [(PLATED * (i + 0.8)) / n, (PLATED * 0.2) / n]; const few = Math.max(1, Math.round(W * 3)); for (const u of [m - wide * 0.34, m + wide * 0.34]) for (let q = 0; q <= few; q++) { const v = (q / few) * 2 - 1; block(u - 0.022, u + 0.022, v * (W - 0.06) - 0.022, v * (W - 0.06) + 0.022, 0.125, 0.15, [0.36, 0.35, 0.33]); }
+  }
+  for (const [q, v] of [-W * 0.45, W * 0.45].entries()) {
+    on = [PLATED + 0.02 + q * 0.12, 0.11]; block(-W - 0.16, W + 0.16, v - 0.05, v + 0.05, 0.19, 0.285, [0.40, 0.19, 0.025], 10); for (const u of [-W - 0.13, W + 0.13]) block(u - 0.03, u + 0.03, v - 0.05, v + 0.05, -0.1, 0.2, [0.2, 0.19, 0.18]);
+    for (const [k, u] of [-W * 0.5, W * 0.5].entries()) { on = [0.85 + 0.03 * (q * 2 + k), 0.05]; block(u - 0.02, u + 0.02, v - 0.02, v + 0.02, 0.125, 0.33, [0.36, 0.35, 0.33]); block(u - 0.045, u + 0.045, v - 0.045, v + 0.045, 0.285, 0.305, [0.3, 0.29, 0.27]); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aOn', new THREE.Float32BufferAttribute(ons, 2)); g.setIndex(idx); const flat = g.toNonIndexed(); flat.computeVertexNormals(); g.dispose(); return flat;
 }
