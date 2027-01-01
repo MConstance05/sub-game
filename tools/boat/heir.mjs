@@ -1,0 +1,11 @@
+// The captain's window goes in the middle of a match, and the match goes on in another: node tools/boat/aboard.mjs tools/boat/heir.mjs <folder> --size 320x180
+export default async ({ page, join, since }) => {
+  let bad = 0; const see = async (p, what, f, a) => { const ok = await p.waitForFunction(f, a, { timeout: 90000, polling: 200 }).then(() => true, () => false); console.log(ok ? 'ok  ' : 'FAIL', what, since()); if (!ok) throw new Error(what); }, at = (p) => p.evaluate(() => { const { me, now } = window.game.interp.latest; return { x: me.x, z: me.z, hull: me.hull, now }; });
+  await page.evaluate(() => window.game.stage.setQuality('low')); await page.click('#alone'); await page.click('#solo'); await see(page, 'the match runs', () => window.game.interp.latest?.now > 1 && window.aboard.ship);
+  const m = await join(); await see(m, 'a mate is aboard', () => window.aboard.ship && window.aboard.bill.people.length === 2); await m.evaluate(() => window.aboard.sit('helm')); await see(m, 'and sits at the helm', () => window.aboard.ship.post?.id === 'helm');
+  await page.evaluate(() => window.aboard.order('crew', { depth: 90 })); await see(m, 'the mate is next in command and has been sent the match', () => window.aboard.mate?.heir); await page.waitForTimeout(5000);
+  const was = await at(m); await page.close({ runBeforeUnload: false }); await see(m, 'the captain\'s window is closed: the mate has command', () => window.aboard.captain && !window.aboard.mate); await see(m, 'and the match goes on', (t) => window.game.interp.latest?.me?.alive && window.game.interp.latest.now > t + 1, was.now);
+  const is = await at(m); console.log(`moved ${Math.hypot(is.x - was.x, is.z - was.z).toFixed(0)} m in ${(is.now - was.now).toFixed(1)} s, hull ${was.hull} then ${is.hull}`); if (Math.hypot(is.x - was.x, is.z - was.z) > 400) bad++;
+  await m.keyboard.down('KeyD'); await see(m, 'the boat answers the helm', () => window.game.interp.latest.me.rud > 0.3); await m.keyboard.up('KeyD');
+  const n = await join(); await see(n, 'somebody new comes aboard to the new captain', () => window.aboard.ship && window.aboard.bill.people.length === 2 && window.game.round); console.log(bad ? `${bad} FAILED` : 'all well', since());
+};

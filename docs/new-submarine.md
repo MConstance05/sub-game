@@ -36,7 +36,7 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 - **C**: the periscope picture on its screen; more for engineering to do (needs stage E); a gamepad.
 - **D**: for every room the same way of working as for the control room (`tools/boat/model/README.md`), only what is seen through open doors and ladder openings is drawn (`src/dev/aboard/zones.js`, `rooms.js`).
 - **E**: the parts know their system already; add how each is hurt, flooded, isolated and mended.
-- **F**: the captain's page carries the crew (`share.js`), also between computers (the line works, a whole match that way has not been played). The host of the match should take that over, with the station rules (`stations.js`), so that a boat outlives its captain's page.
+- **F**: the captain's page carries the crew (`share.js`), also between computers (the line works, a whole match that way has not been played). When that page goes, the next in command takes over, with the whole match if it ran there.
 
 ## Pictures, film and drawings
 

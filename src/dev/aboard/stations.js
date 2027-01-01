@@ -46,6 +46,9 @@ export const orderOfAct = (a) => ACTS[a] ?? (/^(awacs|heli|fly|jet)/.test(a ?? '
 export const SPLITS = { 1: [['helm', 'command', 'weapons', 'sonar', 'engineering']], 2: [['helm', 'engineering'], ['command', 'weapons', 'sonar']], 3: [['helm', 'engineering'], ['command', 'sonar'], ['weapons']], 4: [['helm', 'engineering'], ['command'], ['weapons'], ['sonar']] };
 const FIRST = { helm: 'helm', command: 'table', weapons: 'torpedoes', sonar: 'sonar', engineering: 'damage' };
 
+// The bill when somebody else takes command: everybody keeps their seat, and has to be heard from before they have its work again. Until then others or the crew do it
+export function succeed(bill, id) { const { people } = bill.state(), b = createWatchbill().board(id, 'Captain'), rest = people.filter((p) => p.id !== id && !p.captain); for (const p of rest) b.board(p.id, p.name); for (const p of people) if (p.seat && (p.id === id || !p.captain)) b.take(p.id, p.seat); for (const p of rest) b.lose(p.id); return b; }
+
 export const SILENT = 3, AWAY = 45, MOST = 4; // seconds: after the first their work goes to others while the seat is kept for them, after the second they have left
 const TWICE = 1.2; // the same shot from a second person within this time is taken as the same wish
 export function createWatchbill() {

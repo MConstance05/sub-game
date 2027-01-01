@@ -34,9 +34,21 @@ Nobody is held to it: every seat can be taken, asked for and exchanged at any ti
 
 Somebody silent for 3 seconds loses the work and not the seat: keys they held are let go, orders they had not carried out go to the crew. Back within 45 seconds they have both again.
 
+## When the captain goes
+
+| What happens | What the boat does |
+|---|---|
+| The captain leaves their station | The work goes to whoever stands in, or to the AI crew. The captain stays in command |
+| The captain's page goes, and the match runs on another computer | The next in command takes the boat's seat in that match. Everybody keeps their station, orders and plotted course. What nobody has is done by the AI crew |
+| The captain's page goes, and the match ran in it | The next in command also carries the match itself on, from a copy that is at most two seconds old. Other boats lose the line for about 11 seconds and find the new host under the same code |
+
+Next in command is whoever came aboard first. A page that is closed, left by the menu or loaded again says goodbye, and command passes in about 3 seconds at most; one that falls silent is given 4 seconds between windows and 12 between computers. An old captain who comes back is one of the crew. In between, a boat in a match elsewhere keeps its course at slow speed; a match whose host has gone stands still.
+
+The copy holds everything in the match, hidden enemies too. It goes only to the next in command of the host's own boat, never to other boats.
+
 ## How it works
 
-`stations.js` the rules. `crewwork.js` the crew. `share.js` the captain's side and a mate's. `crewline.js` the line between computers. `game.js` keys, pictures, what is written on the screen. Only the captain has a place in the match; their page passes the match on to the mates and holds every order of theirs against the rules. Host, match and other players notice nothing, and no public file was changed.
+`stations.js` the rules. `crewwork.js` the crew. `share.js` the captain's side and a mate's. `crewline.js` the line between computers. `keep.js` a match as a text and back, `keep-worker.js` the worker that writes it, `hosting.js` what happens to the line to the match when command passes. `game.js` keys, pictures, what is written on the screen. Only the captain has a place in the match; their page passes the match on to the mates and holds every order of theirs against the rules. Host, match and other players notice nothing, and no public file was changed.
 
 ## Played so far
 
@@ -54,10 +66,28 @@ Somebody silent for 3 seconds loses the work and not the seat: keys they held ar
 
 The differences in boats sunk and lost are within chance. What can be read from it: nothing is left undone with any crew, two share the work unevenly (command has most of it), and **the fourth is better at sonar than at engineering**, because repairs run by themselves today. Engineering becomes a station of its own with damage, flooding and repair priorities (stage E). Stand-ins say nothing about whether it is fun; that needs people.
 
+- `node tools/boat/aboard.mjs tools/boat/heir.mjs <folder> --size 320x180`: the captain's window is closed in the middle of a match, and the match goes on in the other (1 January 2027).
+- Over the real connecting service, with three separate browsers on one computer and without pictures: host closed or left, next in command plays on after less than a second, the other boat is back in its seat after 11.
+
 ## Not done, and known limits
 
 - The line between computers (`crewline.js`) was tried once, with two separate browsers on one computer over the real connecting service: code, joining and a large message work (1 January 2027). A whole match between two computers in two homes has not been played. A page that vanishes is noticed by its silence, after 3 seconds.
-- If the captain's page closes, the boat is lost for the mates too. In stage F the host of the match should hold the crew and the rules.
+- If the host of the match is another boat that has no crew, the match still ends for everybody when that page goes. A crew of theirs could carry it on; a server would be the full answer.
+- A match is handed on only while it is played, not in the lobby.
+- A computer that goes dark or loses its net is noticed only after about 12 seconds, and the service may keep its code for up to a minute. Other boats look for the host for 40 seconds, so they can be lost in that case. The crew of the boat itself is not affected by this.
 - Mates at the seats for defence, echo log, radio and in the captain's chair are not seen by others.
-- Two captains in one browser would mix up their crews.
 - Power, and flooding and repair by compartment, have no rules in the game yet.
+
+## A test build for friends: the options
+
+Looked up on 1 January 2027. The public game stays as it is with each of them. The source of the new submarine is in the public repository already, so this is about who can play it, not about keeping the files secret.
+
+| Way | Who gets in | Cost | For | Against |
+|---|---|---|---|---|
+| **Protected tunnel from the owner's computer** ([Cloudflare](https://blog.cloudflare.com/protected-quick-tunnels/)) | Only listed email addresses, with a code sent to them | Free, no account | Nothing is uploaded; gone when it is stopped; always the newest state | The computer has to be on, and the address changes each time |
+| **Separate site with a login** (Cloudflare [Pages](https://developers.cloudflare.com/pages/platform/limits) and [Access](https://www.cloudflare.com/en-gb/sase/products/access/)) | Only listed people | Free up to 50 people | Always there, one address | The owner has to open an account and set it up once |
+| itch.io, restricted page with a [password](https://www.itch.io/docs/creators/access-control) | Whoever has the password | Free | Known to players, easy to send round | The game runs inside a frame of theirs: mouse, full screen and crew links have to be tried first |
+| Second GitHub Pages site | Anybody with the address | Free | Nearly no work | Public. A [login](https://docs.github.com/en/enterprise-cloud@latest/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site) needs GitHub Enterprise |
+| A folder or program to download | Whoever has it | Free | Nothing online | Everybody installs something, and again for every new version |
+
+Recommended: the protected tunnel for the first evenings, the separate site once friends test regularly. Vercel's free protection asks every friend for an account with access, so it is left out.
