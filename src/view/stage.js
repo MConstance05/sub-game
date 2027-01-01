@@ -945,7 +945,7 @@ export class Stage {
     this.echoes.update(this.objects, state?.pr);
     const mine = state?.sd?.find((d) => d.o), lit = mine ?? state?.sd?.[0], L = shared.uLamp.value;
     this.survey.update(mine);
-    if (lit) { const a = lit.p - 0.42; L.set(lit.x + Math.sin(lit.h) * 5, lit.y, lit.z - Math.cos(lit.h) * 5, Math.min(1, lit.age * 0.6)); shared.uLampDir.value.set(Math.sin(lit.h) * Math.cos(a), Math.sin(a), -Math.cos(lit.h) * Math.cos(a)); } else L.w = 0;
+    if (lit) { const a = lit.p - 0.42; L.set(lit.x + Math.sin(lit.h) * 5, lit.y, lit.z - Math.cos(lit.h) * 5, LANE ? clamp((lit.age - 1.55) / 0.5, 0, 1) : Math.min(1, lit.age * 0.6)); /* in a tube of its own it lights the tube, not the hull around it */ shared.uLampDir.value.set(Math.sin(lit.h) * Math.cos(a), Math.sin(a), -Math.cos(lit.h) * Math.cos(a)); } else L.w = 0;
     this.under = this.camera.position.y < waveHeight(this.camera.position.x, this.camera.position.z, this.time);
     this.waterline.update(dt, this.camera, this.time, (up) => this.crossed(up));
     this.fish.update(dt); this.light(); this.deepNuke.update(dt, this.camera, this.under, this.onDeep); this.catchUp(state?.nb, state?.now);
