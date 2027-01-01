@@ -95,6 +95,18 @@ Quality pass of 1 January 2027: light walls that touch are joined into one (two 
 
 Left for later: doors inside the quarters stand open and do not move; the kettle reflects one picture of the room, so it looks a little brown; the dumbbells and bicycle are not used by anybody.
 
+## Life aboard
+
+`src/dev/aboard/crew.js` makes and moves the people, `life.js` says what they do. An entry is `{ zone, at: [x, floor, z], yaw, does, seat, high, table }`; `does` is one of the keys of `ACTS`: eat (with a tray and a fork), sit, talk, read, work, cook, serve, wash, panel, mend, sweep, train, stand, watch, sleep (on the back or a side, under a blanket laid over that very body), or `round` with a way. Places: `life-aft.js` (by hand), `life-living.js` (written by `life.py`), `MINE` in `life.js`.
+
+**In an emergency** (water in any room, or `me.emergency(true)` for trying it out) those off duty get up and leave by the nearest ladder or door, each at their own moment; the damage parties in `DUTY` come in by it and stand ready; the watch stays. When it is over everybody goes back. Ways are searched on a grid, one person in one picture. Where nobody looks it is done at once. `test/life.test.js` checks that every place is free and has a way out.
+
+## Looking for faults
+
+1. `python3 tools/boat/model/faults.py <folder>/boat.json [rooms] [--only ...]` calculates with the shapes alone.
+2. `node tools/boat/search.mjs <folder> [--only zone,zone] [--open 0|1]` walks through the rooms in the game, looks up, down and through every doorway from both sides, standing and crouching, and compares each picture with a second one that should be equal: what differs flickers. It lists the places and takes pictures. `--view` looks at one of them closely.
+3. By eye, in motion: `node tools/boat/rounds.mjs`.
+
 ## Known faults, left on purpose
 
 - The churned track behind the stern is still the game's own.

@@ -8,7 +8,8 @@ After building a room run `node tools/boat/clear.mjs --write`: it finds where th
 |---|---|
 | `kit.py` | Meshes: boxes with rounded edges, pipes, swept profiles, plates, turned parts, lettering |
 | `parts.py` | Things that stand and hang in rooms: seats, displays, switches, gauges, valves, lamps, cabinets, phones, mugs |
-| `structure.py` | What every room has in common, for any deck between any two bulkheads: lagging, frames, floor, deck above with beams, bulkheads with doors, ladders, pipes, cable trays, ducts, lights |
+| `structure.py` | `flank` (cables, pipes and valve groups along the hull's side) and what every room has in common, for any deck between any two bulkheads: lagging, frames, floor, deck above with beams, bulkheads with doors, ladders, pipes, cable trays, ducts, lights |
+| `leaf.py` | The leaf of a watertight door: `bulkhead` draws it into both rooms (front into the one towards the bow, back into the other), so that it gets their paint and light; `src/dev/aboard/door.js` only moves it |
 | `machinery.py` | Pumps, motors, valves, steam pipes, switchboards and everything that fills the walls of machinery rooms |
 | `control.py`, `torpedo.py`, `aft.py`, ... | The rooms themselves, one or several in a file. `ROOMS = {'torpedo.3': function}` says which |
 | `living.py`, `quarters.py`, `lived.py`, `life.py` | The living quarters; berths, tables and washrooms; what makes a room look used (wear, papers, sockets, pipe brackets, belongings; any room can use it); where the crew can be there |
@@ -32,7 +33,7 @@ After building a room run `node tools/boat/clear.mjs --write`: it finds where th
 
 About 550,000 triangles are right for a large room such as the torpedo room. Pieces smaller than 7.5 cm are left out from more than 9 m away by themselves, and only stretches of 3 m that are in view are drawn.
 
-Traps met so far: Two walls or plates drawn in one place flicker: join them, a hair of distance between them only hides it nearby. `turned` wants its profile from below to above, or the part is inside out. Lettering needs half a millimetre of distance to what it is on. Large plain plates show the light only at their points: `m.cell` sets how finely they are cut. A pipe must not cross the opening of a ladder (`z1` and `rise` of `pipes`).
+Traps met so far: A point of one sheet on the middle of its neighbour's edge flashes as single bright pixels; `build_room.py` closes these seams by itself. Thin paint relief breaks far lamps up into glitter; rough surfaces therefore mirror only the light around them. Two walls or plates drawn in one place flicker: join them, a hair of distance between them only hides it nearby. `turned` wants its profile from below to above, or the part is inside out. Lettering needs half a millimetre of distance to what it is on. Large plain plates show the light only at their points: `m.cell` sets how finely they are cut. A pipe must not cross the opening of a ladder (`z1` and `rise` of `pipes`).
 
 ## The after end
 
