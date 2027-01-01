@@ -2,7 +2,9 @@
 // game's own coat (hullMaterial), so water, wetness, light under water, dents and holes work on it as on today's boat.
 import * as THREE from 'three';
 import { hullMaterial, takeCoat, takeLines } from '../../view/hull.js';
-import { takeModel } from '../../view/boat.js';
+import { takeModel, createPod, podKind } from '../../view/boat.js';
+import { hasTube, hasLid, tubeShape, coverShape, lidShape } from '../../view/silo.js';
+import { HOLD, LAUNCHER, DECK } from '../../sim/ports.js';
 import { takeWet } from '../../view/wetshader.js';
 import { layOut } from '../../view/wetness.js';
 import { takeSea } from '../../view/subsea.js';
@@ -52,13 +54,26 @@ export function createOuter() {
   u.dents = (l = []) => { damage.uDented.value = Math.min(l.length, damage.uDents.value.length); l.slice(0, damage.uDents.value.length).forEach(([z, a, r, deep], i) => { damage.uDents.value[i].set(...spot(z, a), r); damage.uDeep.value[i] = deep; }); };
   u.crush = (c) => { damage.uCrush.value = c; }; u.bend = (z, much) => { damage.uBend.value.set(z, much); }; u.burn = (v) => { damage.uBurn.value = v; }; u.slice = (a, b, sail = true) => { damage.uCut.value.set(a, b); if (!sail) damage.uSail.value = 1; };
   const OF = { c: 'cruise', s: 'sam', a: 'anti', n: 'silo', t: 'torpedo', b: 'buoy', d: 'decoy', m: 'mine' }, named = (p) => (p[0] === 'p' ? 'seascan' : `${OF[p[0]]}.${p.slice(1)}`), open = new Map(), gone = new Set(); let raised = 0, lift = 0, watch = 0, lids = '', helm = 0, dive = 0;
+  // What is seen in an open tube (src/view/silo.js): its lining, and as long as the missile is in it the cover it breaks through. `dry`: a lid that only keeps the sea out of the hole where the tube is open above the water
+  const wells = new Map(), lining = hullMaterial({ vertexColors: true }, damage, 'fixed'), dry = hullMaterial({ vertexColors: true }, damage, 'fixed'); dry.colorWrite = false; let pool = null;
+  const keepsOut = (geo) => { const o = new THREE.Mesh(geo, dry); o.renderOrder = 4; g.add(o); return o; }, inside = (geo) => { const o = new THREE.Mesh(geo, lining); g.add(o); return o; };
+  const well = (p, loaded) => { const kind = p[0], n = +p.slice(1); let w = wells.get(p); if (!w) wells.set(p, (w = {})); if (hasLid(kind)) (w.lid ??= keepsOut(lidShape(kind, n))).visible = true; (w.tube ??= inside(tubeShape(kind, n))).visible = true; if (loaded) w.cover ??= inside(coverShape(n, kind)); if (w.cover) w.cover.visible = loaded; };
+  const unwell = (p) => { const w = wells.get(p); if (w) for (const o of Object.values(w)) o.visible = false; }, since = new Map();
+  const LETTER = Object.fromEntries(Object.entries({ ...OF, p: 'seascan' }).map(([k, v]) => [v, k])); u.peek = (list, loaded) => { const want = new Set(list.map((n) => { const [k, i = 0] = n.split('.'); return LETTER[k] && hasTube(LETTER[k]) ? LETTER[k] + i : ''; })); for (const p of wells.keys()) if (!want.has(p)) unwell(p); for (const p of want) if (p) well(p, loaded && (p[0] === 'n' || p[0] === 'c')); }; // for the model viewer
+  const pods = {}; let pod = null, out = false;
   const showDoors = () => { const l = Object.fromEntries([...open].map(([p, v]) => [named(p), v])); if (raised > 0) l.launcher = raised; const a = Math.min(1, lift * 4), w = Math.min(1, watch * 4); if (a > 0) for (const id of ABOVE) if (UP[id] > 0) l[`mastdoor.${id}`] = a; if (w > 0) l.bridge = w; u.doors(l, [...gone].map(named)); };
   u.lost = (l = []) => { if (l.length === gone.size) return; gone.clear(); for (const p of l) if (OF[p[0]] || p[0] === 'p') { gone.add(p); open.set(p, 1); } showDoors(); };
   u.hurt = (sc, dt, xp) => { u.scars(sc); u.dents(dt); u.lost(xp); };
-  u.ports = (l = [], bays, dt = 1) => { if (!l.length && !bays?.length && !open.size && !raised) return; for (const p of l) if (!open.has(p)) open.set(p, 0); for (const b of bays ?? []) open.set(`n${b[0]}`, b[1]); for (const [p, v] of open) { if (gone.has(p) || bays?.some((b) => `n${b[0]}` === p)) continue; const w = Math.min(1, Math.max(0, v + (l.includes(p) ? 1.7 : -0.8) * dt)); if (w === 0) open.delete(p); else open.set(p, w); } showDoors(); };
-  u.pod = (p) => { const v = p ? p[0] : 0; if (v !== raised) { raised = v; showDoors(); } }; u.tubeAt = () => false; u.turret = () => null; u.mastsUp = 0;
+  u.ports = (l = [], bays, dt = 1) => { if (!l.length && !bays?.length && !open.size && !raised) return; for (const p of l) if (!open.has(p)) open.set(p, 0); for (const b of bays ?? []) open.set(`n${b[0]}`, b[1]); for (const [p, v] of open) { if (gone.has(p) || bays?.some((b) => `n${b[0]}` === p)) continue; const w = Math.min(1, Math.max(0, v + (l.includes(p) ? 1.7 : -0.8) * dt)); if (w === 0) open.delete(p); else open.set(p, w); } for (const p of since.keys()) if (!open.has(p)) { since.delete(p); unwell(p); } for (const p of open.keys()) { const t = (since.get(p) ?? -dt) + dt; since.set(p, t); const bay = p[0] === 'n' && bays?.find((b) => `n${b[0]}` === p); if (hasTube(p[0])) well(p, !gone.has(p) && (bay ? !bay[2] : p[0] === 'c' && t < HOLD.cruise)); } showDoors(); };
+  u.mastsUp = 0;
+  // The launcher in the deck: the same lift, canisters and weapons as in today's boat, between this boat's own doors
+  u.pod = (p, dt = 1, far = 0) => {
+    if (!p && !out) return; const kind = p ? podKind(p) : null; if (kind && pod?.kind !== kind) { if (pod) for (const o of pod.list) o.visible = false; if (!pods[kind]) { pods[kind] = createPod(kind, moving); g.add(...pods[kind].list); } pod = pods[kind]; out = null; }
+    const now = pod.pose(p, dt, far), v = pod.open(); if (now !== out) { out = now; for (const o of pod.list) o.visible = now; (pool ??= keepsOut(new THREE.PlaneGeometry(3.06, 3.66).rotateX(-Math.PI / 2).translate(0, DECK - 0.3, LAUNCHER.z))).visible = now; } if (v !== raised) { raised = v; showDoors(); }
+  };
+  u.tubeAt = (n, p, way) => (pod ? pod.mouth(n, p, way) : false); u.turret = () => (out ? pod : null);
   u.animate = (dt, { speed = 0, rudder = 0, climb = 0, depth = 100 }) => { const e = 1 - Math.exp(-dt * 5); helm += (rudder - helm) * e; dive += (climb - dive) * e; lift += ((depth < UPTO ? 1 : 0) - lift) * Math.min(1, dt * 0.9); watch += ((depth < AWASH ? 1 : 0) - watch) * Math.min(1, dt * 0.9); u.mastsUp = lift; u.turn(dt, speed); u.steer({ rudder: helm, dive, folded: 0 }); if (lift < 0.01) lift = depth < UPTO ? lift : 0; if (watch < 0.01) watch = depth < AWASH ? watch : 0; const k = `${lift.toFixed(2)} ${watch.toFixed(2)}`; if (k !== lids) { lids = k; showDoors(); } /* the lids open first, then the mast comes through */ const up = (v) => Math.max(0, (v - 0.25) / 0.75), a = up(lift), w = up(watch), k_ = Math.min(1, Math.max(0, (depth - 7) / 6)), rise = (id) => UP[id] + (1 - UP[id]) * k_; u.masts(a > 0 ? { 'scope.0': a * rise('scope.0'), 'scope.1': a * rise('scope.1'), radar: a * rise('radar'), radio: a * rise('radio'), bridge: w } : {}); };
-  u.masts({}); u.dispose = () => { skin.dispose(); moving.dispose(); const q = shut.geometry; if (q !== shape.shut) { for (const k of Object.keys(q.attributes)) q.deleteAttribute(k); q.dispose(); } }; /* the points belong to all boats and stay */ return g;
+  u.masts({}); u.dispose = () => { for (const m of [skin, moving, lining, dry, ...Object.values(pods).map((q) => q.mat)]) m?.dispose(); for (const q of Object.values(pods)) q.dispose?.(); const q = shut.geometry; if (q !== shape.shut) { for (const k of Object.keys(q.attributes)) q.deleteAttribute(k); q.dispose(); } }; /* the points belong to all boats and stay */ return g;
 }
 
 // How far each mast goes up while the boat is at the surface. As it goes down they rise to their full height, which at periscope depth (SUB.periscopeDepth) stands 1 to 1.5 m out of a calm sea. The
@@ -71,8 +86,8 @@ const KINDS = [['none'], ['all of them', () => true], ['ballistic', (n) => n.sta
 export const outer = {
   id: 'newsub', name: 'New submarine, outside', cat: 'submarines', kind: 'submarine', states: [['']], spots: [
     { name: 'sail close', az: 40, el: 16, spot: [0, 10, -16], r: 6 }, { name: 'sail top', az: 60, el: 48, spot: [0, 13, -17], r: 4.5 }, { name: 'bow close', az: 28, el: 14, spot: [0, 0, -56], r: 8 }, { name: 'missile deck', az: 60, el: 38, spot: [0, 6.5, 5], r: 10 }, { name: 'stern close', az: 140, el: 18, spot: [0, 0, 59], r: 8 }, { name: 'propulsor', az: 168, el: 8, spot: [0, 0, 63.5], r: 4 }, { name: 'deck close', az: 70, el: 30, spot: [0, 6.8, -41], r: 5 }, { name: 'from the bridge', az: 180, el: 12, spot: [0, 7, -40], r: 16 }],
-  opts: [pick('doors', 'Doors', KINDS.map(([n]) => n)), range('open', 'How far open', 0, 1, 1), range('masts', 'Masts', 0, 1, 0), range('rud', 'Rudder', -1, 1, 0), range('dive', 'Planes', -1, 1, 0), range('fold', 'Bow planes folded in', 0, 1, 0), range('v', 'Speed', 0, 20, 5)],
-  make() { const g = createOuter(), u = g.userData; return { o: g, tick(dt, t, opt) { const f = KINDS[opt.doors ?? 0][1], l = {}; if (f) for (const n of u.names) if (f(n)) l[n] = opt.open ?? 1; u.doors(l); u.masts(Object.fromEntries(['scope.0', 'scope.1', 'radar', 'radio', 'snorkel', 'bridge'].map((k) => [k, opt.masts ?? 0]))); u.steer({ rudder: opt.rud ?? 0, dive: opt.dive ?? 0, folded: opt.fold ?? 0 }); u.turn(dt, opt.v ?? 5); } }; },
+  opts: [pick('doors', 'Doors', KINDS.map(([n]) => n)), range('open', 'How far open', 0, 1, 1), pick('gone', 'Missiles', ['in their tubes', 'fired']), pick('pod', 'Deck launcher', ['down', 'canisters', 'anti-air', 'missile defence', 'gun']), range('masts', 'Masts', 0, 1, 0), range('rud', 'Rudder', -1, 1, 0), range('dive', 'Planes', -1, 1, 0), range('fold', 'Bow planes folded in', 0, 1, 0), range('v', 'Speed', 0, 20, 5)],
+  make() { const g = createOuter(), u = g.userData; return { o: g, tick(dt, t, opt) { const f = KINDS[opt.doors ?? 0][1], l = {}; if (f) for (const n of u.names) if (f(n)) l[n] = opt.open ?? 1; u.doors(l); u.peek(opt.open > 0 || opt.open === undefined ? Object.keys(l) : [], !opt.gone); u.pod(opt.pod ? [1, 1, 0.5, 0.35, 0, opt.pod - 1] : null, dt); u.masts(Object.fromEntries(['scope.0', 'scope.1', 'radar', 'radio', 'snorkel', 'bridge'].map((k) => [k, opt.masts ?? 0]))); u.steer({ rudder: opt.rud ?? 0, dive: opt.dive ?? 0, folded: opt.fold ?? 0 }); u.turn(dt, opt.v ?? 5); } }; },
 };
 // From now on the game sails this one (main.js, before anything is built)
 export async function sail() { await loadOuter(); takeSeaway(); takeModel(createOuter); }

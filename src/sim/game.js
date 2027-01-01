@@ -20,7 +20,7 @@ import { command, pickCaptain } from './captains.js';
 import { farPlace, turnBetween } from './starts.js';
 import { PODS, podAt, STERN, turned } from './pods.js';
 import { planIntercept, curveAt, flown } from './intercept.js';
-import { outAt, HOLD, openPort, waits, rises, portsOf, CRUISE, SILOS, COUNTERS, TUBES, SPLAY, LIES, DECOYS, MINEPORTS } from './ports.js';
+import { outAt, HOLD, openPort, waits, rises, portsOf, slides, LANE, CRUISE, SILOS, COUNTERS, TUBES, SPLAY, LIES, DECOYS, MINEPORTS } from './ports.js';
 import { UNLIMITED, packed } from './stock.js';
 import { planHyper, speedAt, cleanMix, fillHatches, useHatch, reloadHatches, roomIn, hatchState, harm } from './hyper.js';
 import { factsOf, noTorpedo, noMissile, noBallistic, noStrike, noAnti, noDecoy, noMine, noScan } from './orders.js';
@@ -322,6 +322,7 @@ export class Game {
   // The capsule shoots out ahead, swings round towards the target in a wide curve and arcs upwards. Close to the
   // surface it falls open, and the booster lights and drives the missile out of the sea.
   liftCapsule(m, dt) {
+    if (slides(m, this.subs.get(m.owner), dt, 14)) { m.t -= dt; return; }
     const K = TOMAHAWK, way = wrapAngle(bearingTo(m.x, m.z, m.tx, m.tz) - m.hdg), lit = m.stage === 5;
     m.v = approach(m.v, lit ? K.fastest : K.climb, (lit ? K.kick : 5) * dt);
     if (m.t > K.ahead) {
@@ -1162,6 +1163,7 @@ export class Game {
 
   moveTorpedo(t, dt) {
     if (waits(t, this.subs.get(t.owner), dt)) { t.pitch = this.subs.get(t.owner)?.pitch ?? 0; return; }
+    if (slides(t, this.subs.get(t.owner), dt, 14)) { t.age += dt; t.clear = Math.min(t.clear, 0.25); return; }
     const N = kindOf(t), dark = t.fast && !t.lit; // dark: its rocket has yet to light
     t.age += dt;
     t.v = dark ? Math.max(15, t.v - 6 * dt) : t.nuke && t.v > N.speed ? Math.max(N.speed, t.v - 7 * dt) : Math.min(N.speed, t.v + (t.fast ? N.thrust : 22) * dt);
@@ -1743,13 +1745,13 @@ export class Game {
         if (n === 1) { const q = m.rough.get(id); out.push({ i: `r${m.id}`, o: 0, l: 1, x: r1(q.x), y: r1(m.y), z: r1(q.z), err: MINE.error }); }
         return out;
       }),
-      tp: this.torpedoes.filter((t) => !(t.hold > 0) && near(t, t.lit || t.nuke ? torpRange * 2 : torpRange)).map((t) => ({
+      tp: this.torpedoes.filter((t) => (LANE ? !(t.hold > 0) || near(t, 150) : !(t.hold > 0)) && near(t, t.lit || t.nuke ? torpRange * 2 : torpRange)).map((t) => ({
         i: t.id, ...whose(t), x: r1(t.x), y: r1(t.y), z: r1(t.z), h: r3(t.hdg), p: r3(t.pitch),
         ...(t.wire && t.owner === id ? { wr: Math.max(1, Math.ceil((WIRE.length - t.run) / 20) * 20) } : {}), ...(t.fast ? { nd: t.lit ? 2 : 1 } : {}), ...(t.nuke ? { nk: t.run > NUKETORP.enableRun ? 2 : 1 } : {}), ...(t.harm ? { lt: 1 } : {}),
         hm: t.target && (t.target === id || (t.owner === id && !t.fast)) ? 1 : 0,
         ...(t.kill && t.owner === id ? { ks: t.target } : {}), // only the shooter is told
       })),
-      ml: withEnded(this, 'missiles').filter((m) => !(m.hold > 0) && ((m.phase > 0 && (!m.big || m.sky || all || this.mastUp(me))) || near(m, 900))).map((m) => ({
+      ml: withEnded(this, 'missiles').filter((m) => (!(m.hold > 0) || (LANE && m.capsule && near(m, 150))) && ((m.phase > 0 && (!m.big || m.sky || all || this.mastUp(me))) || near(m, 900))).map((m) => ({
         i: m.id, ...ends(m), ...whose(m), f: m.stage, ...(m.big ? { b: 1 } : {}), ...(m.hyper ? { hy: 1, v: Math.round(m.phase === 1 ? speedAt(m.flight, m.t) : m.phase ? HYPER.sink : 24) } : {}), ...(m.sky ? { sk: 1 } : {}), ...(m.capsule ? { k: 1 } : {}), ...(m.capsule && m.owner === id && !m.lock && !m.ship ? { at: [Math.round(m.tx), Math.round(m.tz)] } : {}), x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch),
         ...(m.kill && m.owner === id ? { ks: m.kill } : {}), ...(m.owner === id ? {} : inbound(m)), ...(m.big && m.owner !== id ? (m.phase === 2 ? {} : { left: r1(m.phase ? m.flight.T - m.t : m.flight.T + 1) }) : m.big ? { left: r1(m.deep ? (m.phase === 2 ? (m.y - m.to) / DEEPNUKE.sink : (m.phase ? m.flight.T - m.t : m.flight.T + 1) + this.burstDepth(m.tx, m.tz, m.burst) / DEEPNUKE.sink) : m.phase ? m.flight.T - m.t : m.flight.T + 1), ...(m.deep && { dp: 1 }), ...(m.owner === id && !m.sky ? { to: [Math.round(m.tx), Math.round(m.tz), ...(m.deep ? [Math.round(this.burstDepth(m.tx, m.tz, m.burst))] : [])] } : {}) } : {}), // only its owner knows where it will come down
       })),

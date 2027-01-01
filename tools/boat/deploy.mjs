@@ -1,0 +1,77 @@
+// Every weapon and device of the new submarine as it leaves the boat, filmed from close by: each at normal speed and then in slow motion. The rules run beforehand (Node), so what is seen is
+// what every player of a real match sees, the one who fires and those who look on.
+//   node tools/boat/deploy.mjs <folder> [name ...] [--size 1280x720] [--slow 5] [--stills 6] [--site <address of a built page>] [--list]
+// --stills: a strip of that many pictures instead of films. Without a graphics card a picture takes a second or two: use --stills there.
+import '../../src/dev/aboard/sailnext.js';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { seeded } from '../perf/lib/matches.mjs';
+import { ROOT, launch, quietPage } from '../../.claude/skills/visual-design-and-quality/scripts/browser.mjs';
+import { createServer } from 'vite';
+
+// y: how deep the boat is. load: of the torpedo tubes, pod: of the launcher in the deck. go: what happens at second 1. from, to: what of it is shown, in seconds after that. cam: eye, what it looks at, field of view, in metres
+// of the boat (x starboard, y up, z aft), or with near: in metres from the opening of that kind it leaves by, x outwards
+const far = (g, me, d = 1500) => ({ x: me.x + Math.sin(me.hdg) * d, z: me.z - Math.cos(me.hdg) * d });
+const torpedo = (load, title, cam, more) => ({ title, y: -30, load, go: (g, me, act) => act(load === 1 || load === 'tomahawk' ? { a: 'torpedo', ...far(g, me), depth: 30 } : { a: 'torpedo', hdg: me.hdg + 0.3, depth: 30 }), from: -0.15, to: 1.9, cam: cam ?? [[13, 1.6, -69], [4.6, -0.9, -60.5], 38], ...more });
+const ballistic = (deep) => ({ title: deep ? 'Deep ballistic missile' : 'Ballistic missile', y: -25, go: (g, me, act) => { act({ a: 'icbm', ...far(g, me, 1500), ...(deep && { deep: true, burst: 60 }) }); me.bay.t = 31.8; /* the door opens 8 s before the launch, at 40 */ }, from: 0.1, to: 10.6, near: 'n', cam: [[6, 5.2, 7.2], [0, 2.4, 0], 62] });
+export const SHOTS = {
+  torpedo: torpedo('torpedo', 'Torpedo'), needle: torpedo('needle', 'Needle torpedo'), nuketorp: torpedo('nuketorp', 'Nuclear torpedo'), tomahawk: torpedo('tomahawk', 'Tomahawk in its capsule'),
+  cruise: { title: 'Cruise missile', y: -12, go: (g, me, act) => act({ a: 'missile', ...far(g, me), depth: 5 }), from: -0.1, to: 2.4, near: 'c', cam: [[3.6, 3.2, 4.2], [-0.2, 1, 0], 52] },
+  hyper: { title: 'Hypersonic missile', y: -12, go: (g, me, act) => Object.assign(me, g.arm(6)) && act({ a: 'hyper', ...far(g, me, 2600), depth: 5 }), from: -0.1, to: 2.4, near: 'c', cam: [[3.6, 3.2, 4.2], [-0.2, 1, 0], 52] },
+  slbm: ballistic(false), deep: ballistic(true),
+  sam: { title: 'Surface-to-air missile', y: -12, go: (g, me) => aircraft(g, me), from: -0.1, to: 1.8, near: 's', cam: [[5.5, 2.6, 4], [0.5, 0.6, 0], 48] },
+  anti: { title: 'Anti-missile missile', y: -12, go: (g, me) => missile(g, me), from: -0.1, to: 1.6, near: 'a', cam: [[3.2, 3.2, 3.8], [0, 0.9, 0], 50] },
+  mine: { title: 'Mine', y: -30, go: (g, me, act) => act({ a: 'mine' }), from: -0.1, to: 4, near: 'm', cam: [[7, 1.6, -4.8], [1.2, -0.2, 0], 42] },
+  decoy: { title: 'Decoys', y: -30, go: (g, me, act) => act({ a: 'decoy' }), from: -0.1, to: 2, near: 'd', cam: [[4.5, 2.2, -3.5], [0.5, 0.5, 0], 46] },
+  seascan: { title: 'SeaScan', y: -30, go: (g, me, act) => act({ a: 'scan' }), from: 0, to: 4.5, cam: [[19, 2, -45], [6.4, -1.3, -38], 40] },
+  buoy: { title: 'Radio buoy', y: -25, go: (g, me, act) => act({ a: 'buoy' }), from: -0.1, to: 2.6, near: 'b', cam: [[3.6, 2.8, 3.4], [0, 1, 0], 52] },
+  canisters: { title: 'Canister launcher', y: -4.7, pod: 0, go: (g, me, act) => act({ a: 'rockets', ...far(g, me, 900), depth: 30 }), from: -0.1, to: 9, cam: [[9, 11, 46], [0, 7.6, 35.5], 46] },
+  podair: { title: 'Anti-air launcher', y: -4.7, pod: 1, go: (g, me, act) => { act({ a: 'rockets' }); plane(g, me); }, from: -0.1, to: 7, cam: [[9, 11, 46], [0, 7.8, 35.5], 46] },
+  podshield: { title: 'Missile defence launcher', y: -4.7, pod: 2, go: (g, me, act) => { act({ a: 'rockets' }); missile(g, me, false); }, from: -0.1, to: 7, cam: [[9, 11, 46], [0, 7.8, 35.5], 46] },
+  podgun: { title: 'Close-in gun', y: -4.7, pod: 3, go: (g, me, act) => { act({ a: 'rockets' }); missile(g, me, false); }, from: -0.1, to: 7, cam: [[9, 11, 46], [0, 7.8, 35.5], 46] },
+};
+let air, R, PLACES;
+const other = (g, me) => [...g.subs.values()].find((s) => s !== me);
+const plane = (g, me) => { const p = far(g, me, 1100); g.mastUp = () => true; g.aircraft.push({ id: g.nextId++, kind: 'plane', owner: other(g, me).id, ...p, y: 300, hdg: me.hdg, pitch: 0, roll: 0, v: 90, cx: p.x, cz: p.z, state: 'come', left: 90, look: 0, flares: 0 }); };
+function aircraft(g, me) { plane(g, me); if (!air.fireSam(g, me)) throw new Error('no missile left the boat'); }
+function missile(g, me, answer = true) { const o = other(g, me), was = { ...o }, p = far(g, me, 1500); Object.assign(o, { x: p.x, z: p.z, y: -12, orderY: -12, missileCd: 0, hcd: 0 }); o.hatches?.forEach((q) => Object.assign(q, { full: true, k: 'm' })); o.missiles = 8; g.fireMissile(o, { a: 'missile', x: me.x, z: me.z, depth: 5, lock: me.id }); const m = g.missiles.at(-1); if (!m || m.owner !== o.id) throw new Error('nobody shoots back'); for (let i = 0; i < 400 && m.phase === 0; i++) g.moveMissile(m, 1 / 30); for (let i = 0; i < 60; i++) g.moveMissile(m, 1 / 30); Object.assign(o, { x: was.x, z: was.z, y: was.y, orderY: was.orderY }); if (answer && !g.fireAnti(me)) throw new Error('no anti-missile missile left'); }
+
+// The messages of a match in which this one thing happens: [seconds, message], what happens is at second 1
+export async function record(shot, C) {
+  const chance = Math.random; Math.random = seeded(11);
+  try {
+    const { Room, START, Filler } = R, list = [], filler = new Filler(); let now = -1; const room = new Room('FILM', () => {});
+    const conn = { open: true, close() {}, send(m) { m = structuredClone(m); const whole = m.t === 's' ? filler.fill(m) : m; if (now >= 0 || !['s', 'ev'].includes(m.t)) list.push([Math.max(now, 0), whole]); } };
+    room.add(conn, 'Film'); const p = room.players[0]; room.handle(p, { t: 'map', map: 'medium' }); room.handle(p, { t: 'rules', rules: { ...START, ends: false, bots: ['ghost'], warships: 0, cargo: 0 } }); room.handle(p, { t: 'start' }); clearInterval(room.timer);
+    const g = room.game, me = g.subs.get(p.id); g.time = 0; Object.assign(me, { y: shot.y, orderY: shot.y, v: 3, throttle: 1, podLoad: shot.pod ?? 0 }); if (shot.load) me.load = C.LOADS.indexOf(shot.load); Object.assign(other(g, me), { y: -60, orderY: -60 });
+    let fired = false, door = null; const act = (o) => g.action(p.id, o);
+    for (let i = -60; i < (shot.to + 1.6) * 30; i++) { now = i / 30; if (now < 1) me.y = me.orderY; if (now >= 1 && !fired) { fired = true; for (const k of ['missileCd', 'mcd', 'icbmCd']) if (me[k]) me[k] = 0; me.tubes?.fill(0); shot.go(g, me, act); } g.over = null; me.hull = 100; room.step(1 / 30); if (fired && !door && shot.near) { const n = shot.near === 'n' ? me.bay?.n : [...(me.ports?.keys() ?? [])].find((k) => k[0] === shot.near)?.slice(1); if (n !== undefined && n !== null) door = PLACES[shot.near][n]; } room.sendSnapshots(); }
+    room.game = null; if (shot.near && !door) throw new Error(`no opening of kind ${shot.near} was used`); const side = Math.sign(door?.[0] ?? 1) || 1, by = ([x, y, z]) => (door ? [door[0] + side * x, door[1] + y, door[2] + z] : [x, y, z]); return { list, cam: [by(shot.cam[0]), by(shot.cam[1]), shot.cam[2]] };
+  } finally { Math.random = chance; }
+}
+
+if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
+  const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args.splice(i, 2)[1]; }; if (args.includes('--list')) { for (const [k, s] of Object.entries(SHOTS)) console.log(k.padEnd(12), s.title); process.exit(0); }
+  const [W, H] = opt('size', '1280x720').split('x').map(Number), slow = +opt('slow', 5), stills = +opt('stills', 0), site = opt('site', ''), [out, ...names] = args; if (!out) { console.log('Say where to put the clips'); process.exit(1); } fs.mkdirSync(out, { recursive: true });
+  const [room, rules, slim, C] = await Promise.all(['../../src/sim/room.js', '../../src/sim/rules.js', '../../src/net/slim.js', '../../src/sim/constants.js'].map((f) => import(f))); air = await import('../../src/sim/air.js'); ({ PLACES } = await import('../../src/sim/ports.js')); R = { Room: room.Room, START: rules.START, Filler: slim.Filler };
+  const list = names.length ? names : Object.keys(SHOTS), told = {}; for (const n of list) { if (!SHOTS[n]) throw new Error(`No ${n}. There are: ${Object.keys(SHOTS).join(' ')}`); told[n] = await record(SHOTS[n], C); console.log(n, told[n].list.length, 'messages', [...new Set(told[n].list.filter(([, m]) => m.t === 'ev').map(([t, m]) => `${m.ev.e}@${(t - 1).toFixed(1)}`))].join(' ')); } if (args.includes('--dry') || out === '--dry') process.exit(0);
+  const server = site ? null : await createServer({ root: ROOT, logLevel: 'error', server: { port: 0, hmr: false, watch: null } }); await server?.listen(); const url = site || server.resolvedUrls.local[0], browser = await launch(), problems = [], page = await quietPage(browser, problems, { viewport: { width: W, height: H } });
+  await page.goto(`${url}?nextboat#bench-film`, { timeout: 200000 }); await page.waitForFunction(() => window.game && window.bench && document.querySelector('#alone') && document.getElementById('load-text')?.textContent === 'Ready', null, { timeout: 600000, polling: 500 });
+  await page.evaluate(([w, h]) => { const s = game.stage; game.shows.stop?.(); s.setQuality('high'); s.renderer.setSize(w, h, false); s.camera.aspect = w / h; s.camera.updateProjectionMatrix(); s.resize = () => {}; window.film = {}; }, [W, H]);
+  for (const n of list) {
+    const shot = SHOTS[n]; await page.evaluate(([told, cam]) => {
+      const s = game.stage, T = game.THREE.Vector3; film.b?.stop(); film.b = bench.takeOver(game, { told });
+      film.cam ??= Object.getPrototypeOf(s).moveCamera; s.moveCamera = () => { const o = s.objects.get('me'), m = s.camera; if (!o) return; o.updateMatrixWorld(); const e = new T(...cam[0]).applyMatrix4(o.matrixWorld), a = new T(...cam[1]).applyMatrix4(o.matrixWorld); m.position.copy(e); m.up.set(0, 1, 0); m.lookAt(a); m.fov = cam[2]; m.updateProjectionMatrix(); m.updateMatrixWorld(); };
+      const draw = s.render; s.render = () => {}; try { while (film.b.time < 0.9) film.b.next(); } finally { s.render = draw; }
+    }, [told[n].list, told[n].cam]);
+    const picture = (ms) => page.evaluate((ms) => { film.b.next(undefined, ms); return game.stage.renderer.domElement.toDataURL('image/jpeg', 0.92); }, ms).then((u) => Buffer.from(u.split(',')[1], 'base64')), skip = (to) => page.evaluate((to) => { const s = game.stage, draw = s.render; s.render = () => {}; try { while (film.b.time < to) film.b.next(); } finally { s.render = draw; } }, to);
+    await skip(1 + shot.from);
+    if (stills) { for (let i = 0; i < stills; i++) { const at = 1 + shot.from + ((shot.to - shot.from) * (i + 0.5)) / stills; await skip(at - 0.02); fs.writeFileSync(path.join(out, `${n}-${String(i).padStart(2, '0')}.jpg`), await picture(1000 / 60)); } console.log(n, 'done'); continue; }
+    // Every moment is drawn once, `slow` times as finely as the film needs; the film at normal speed takes every `slow`-th picture of it
+    const dir = path.join(out, `.${n}`); fs.mkdirSync(dir, { recursive: true }); const all = Math.round((shot.to - shot.from) * 30 * slow); for (let i = 0; i < all; i++) fs.writeFileSync(path.join(dir, `${String(i).padStart(5, '0')}.jpg`), await picture(1000 / 30 / slow));
+    const film = (file, filter) => new Promise((done) => spawn('ffmpeg', ['-v', 'error', '-y', '-framerate', '30', '-i', path.join(dir, '%05d.jpg'), '-vf', filter, '-r', '30', '-c:v', 'libx264', '-crf', '20', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.join(out, file)], { stdio: 'inherit' }).on('close', done));
+    await film(`${n}.mp4`, `select='not(mod(n\\,${slow}))',setpts=N/30/TB`); await film(`${n}-slow.mp4`, 'null'); fs.rmSync(dir, { recursive: true }); console.log(n, `${(shot.to - shot.from).toFixed(1)} s, ${all} pictures`);
+  }
+  for (const p of problems) console.log('page:', p); await browser.close(); await server?.close(); process.exit(0);
+}
