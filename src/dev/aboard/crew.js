@@ -56,7 +56,7 @@ export const WATCH = [
 ];
 const PLAN = { table: [['idle', 6], ['lean', 14], ['point', 5], ['lean', 9], ['look', null]], talk: [['talk', 9], ['lean', 11], ['hips', 8], ['idle', 5]], round: [['hips', 9], ['look', null], ['ease', 10], ['idle', 7], ['look', null]], panel: [['idle', 5], ['touch', 6], ['hips', 7], ['touch', 4], ['look', null]] };
 const TOUCH = { l: at(-0.22, 1.02, -0.34, { tip: -4, turn: 8, curl: 0.3 }), r: at(0.17, 1.10, -0.44, { tip: -14, turn: 6, curl: 0.34, points: 1 }), lean: 12, look: [0, 0.35] };
-const LEAN = { l: at(-0.27, 0.982, -0.235, { tip: 9, turn: 14, curl: 0.46 }), r: at(0.25, 0.982, -0.225, { tip: 9, turn: 20, curl: 0.5 }), lean: 24, look: [0, 0.5] };
+const LEAN = { l: at(-0.27, 0.982, -0.235, { tip: 9, turn: 14, curl: 0.46 }), r: at(0.25, 0.982, -0.225, { tip: 9, turn: 20, curl: 0.5 }), lean: 20, look: [0, 0.5] };
 
 // The crew of the other rooms. zone: they are there only while somebody can see it. round: a way on one deck, [x, z, looking to the right of the bow, what they do there, seconds], over and over
 const below = (zone, y, at, wears, o) => ({ id: `${zone}.${at}`, zone, y, at, wears, stand: [...(o.round ? [o.round[0][0], o.round[0][1], o.round[0][2]] : o.stand)], ...o });
