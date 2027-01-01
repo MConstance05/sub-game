@@ -101,7 +101,7 @@ Left for later: doors inside the quarters stand open and do not move; the kettle
 
 `src/dev/aboard/crew.js` makes and moves the people, `life.js` says what they do. An entry is `{ zone, at: [x, floor, z], yaw, does, seat, high, table }`; `does` is one of the keys of `ACTS`: eat (with a tray and a fork), sit, talk, read, work, type (`keys`: how far away the keyboard lies), count (with a clipboard), cook, serve, wash, panel, mend, sweep, train, stand, watch, sleep (on the back or a side, under a blanket laid over that very body), or `round` with a way. Places: `life-aft.js` (by hand), `life-living.js` (written by `life.py`), `MINE` in `life.js`.
 
-**In an emergency** (water in any room, or `me.emergency(true)` for trying it out) those off duty get up and leave by the nearest ladder or door, each at their own moment; the damage parties in `DUTY` come in by it and stand ready; the watch stays. When it is over everybody goes back. Ways are searched on a grid, one person in one picture. Where nobody looks it is done at once. `test/life.test.js` checks that every place is free and has a way out.
+**In an emergency** (water in any room, or `me.emergency(true)` for trying it out) those off duty get up and leave by the nearest ladder or door, each at their own moment; the damage parties in `DUTY` come in by it and stand ready; `POSTS` are further places for those who were asleep and whoever else is free; whoever nobody calls stops eating or working and holds on (`WAITS`); the watch stays. At a ladder whoever has waited longest goes first. When it is over everybody goes back. Ways are searched on a grid, one person in one picture. Where nobody looks it is done at once. `test/life.test.js` checks that every place is free and has a way out.
 
 ## Looking for faults
 
@@ -121,7 +121,7 @@ After a change of the berths run `life.py` again: which curtains stand open, and
 - Cloth and skin look smoother than in photographs.
 - The edge of the hair is hard and toothed at arm's length (with the crew models).
 - People walk through each other where their rounds cross.
-- Mirrors show the room, not the people in it, and only roughly.
+- Mirrors show the room and the crew in it, but not the player: the own figure has to be drawn on layer `ONLY` of `mirrors.js`.
 - Sitting at the helm, the player sees no hands of their own.
 
 ## References
@@ -148,6 +148,7 @@ Photographs of the US Navy on dvidshub.net, by number. They are not kept here. E
 - After end: a walkway leads outside both turbines and round behind the gearbox, so the engine room has two ways. The switchboard of the engine control became smaller for it, and the engine post moved a quarter of a metre.
 - After end, added: pressurizer and coolant pumps, fresh water plant, chilled water plants, air flasks and compressors, feed pumps, lubricating oil, exhaust of the diesel, damage control and escape lockers, spare parts. Each is a piece of its own for the damage model.
 - After end, quality pass (2027-01-01): every pipe, cable and rod leads to something, which the build checks (`run_on` in `machinery.py` prints ends that lead nowhere); wall frames where pipes go through, cable bundles along the hull, floor panels, notices, a few tools, chipped paint only where boots and tools reach. Closed backs, no surfaces in one plane, nothing loose. Nine people with their work: `src/dev/aboard/life-aft.js`.
+- After end, realism pass (2027-01-02): open gratings over the bilge with lit water, pipes and strum boxes under them, checker plates, nonslip coat, hand rails and grips within reach of most of the floor (written to `src/dev/aboard/points` by the build), lagged turbines, larger pipes along the hull, a plan of the boat in every area, red lamps of their own where the strips leave a place dark. Ladder rungs and door wheels (shared parts) still show surfaces less than a millimetre apart.
 - Contacts known only by bearing show no range on the screens.
 
 ## Open, for the owner

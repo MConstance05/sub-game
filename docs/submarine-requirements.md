@@ -69,18 +69,18 @@ Devices: torpedoes, cruise missiles, hypersonics, SLBMs, defensive missiles, min
 
 | | Requirement | State |
 | --- | --- | --- |
-| 4.1 | Another pass over every compartment, from references and at a player's eye | – |
-| 4.2 | The hatch in the missile room that leads into black: a real place behind it, or plainly an equipment hatch | – |
-| 4.3 | E does what is looked at; clear prompts with several things near | ◐ `targets.js` |
-| 4.4 | Every hatch and ladder: real destination, safe on and off | – |
-| 4.5 | Yellow ladder grips: clipping really gone | ◐ corrected in `108e6d8`, to be checked again |
-| 4.6 | Toilets with plumbing | – |
-| 4.7 | Mirrors reflect | – |
-| 4.8 | Floors by compartment: sheet, nonslip, rubber, access panels, grating, instead of small tiles | – |
-| 4.9 | Diagrams of the boat with YOU ARE HERE, right for each place | – |
-| 4.10 | Flicker, gaps, floating, clipping, unfinished surfaces | – |
-| 4.11 | Film at 0:23.5 of the machinery walk: camera through a yellow fitting? | – |
-| 4.12 | Night and emergency light: nothing black, mood kept; strips, signs, lamps on equipment, soft reflection. Every room, corridor, ladder, door in all three | – |
+| 4.1 | Another pass over every compartment, from references and at a player's eye | ◐ living quarters (`living.py`) done, others follow |
+| 4.2 | The hatch in the missile room that leads into black: a real place behind it, or plainly an equipment hatch | ✓ it is the ladder opening to the deck below, black while that room was still being fetched; now veiled in the light of the room, and the rooms ahead are fetched earlier |
+| 4.3 | E does what is looked at; clear prompts with several things near | ✓ `targets.js`: name, ring, and "or look at …" for what stands beside it; played in the browser |
+| 4.4 | Every hatch and ladder: real destination, safe on and off | ✓ all 7 ladders looked at from above and below; rooms still being fetched are veiled, which was the black hole |
+| 4.5 | Yellow ladder grips: clipping really gone | ✓ all 11 pairs looked at close by |
+| 4.6 | Toilets with plumbing | ● all toilets, basins, showers, laundry (`toilet`, `basins`, `shower`, `washery`) |
+| 4.7 | Mirrors reflect | ✓ every mirror of the living quarters (`mirrors.js`, `test/aboard-mirrors.test.js`); the player's own figure is not in them yet: it has to be drawn on layer `ONLY` |
+| 4.8 | Floors by compartment: sheet, nonslip, rubber, access panels, grating, instead of small tiles | ◐ after end done: checker plates with lifting slots, open gratings with the bilge below, nonslip coat at doors, ladders and lockers; living quarters (`living.py`) done: sheet, epoxy, grit, studs, quarry, checker plate |
+| 4.9 | Diagrams of the boat with YOU ARE HERE, right for each place | ◐ after end done: one in each of its five areas; living quarters (`living.py`): lobby, mess, cabins, berths, forward decks 1 and 2 |
+| 4.10 | Flicker, gaps, floating, clipping, unfinished surfaces | ◐ after end done: 454 views searched with doors open and shut, no gaps; specks of a few pixels at a distance left; living quarters (`living.py`): search finds no gap, flicker only of single pixels from far away |
+| 4.11 | Film at 0:23.5 of the machinery walk: camera through a yellow fitting? | ✓ yes: a battery lantern hung 1.7 m high over the walkway beside the gearbox; it is on the hull's side now, and three cables over the stern walkway lie above 2.2 m |
+| 4.12 | Night and emergency light: nothing black, mood kept; strips, signs, lamps on equipment, soft reflection. Every room, corridor, ladder, door in all three | ◐ after end: 0 to 7 % of the places dark in night light (`dark.mjs`); living quarters (`living.py`): 5 to 12 % of the places dark at night, 0 to 3 % in emergency (`dark.mjs`) |
 
 ## 5. Going outside
 
