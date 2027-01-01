@@ -350,11 +350,11 @@ def build(boat):
     overhead(m, frames, lights); walls(m, boat, frames); n = 0
     names = {}
     for id, p in at.items():
-        if id.startswith('desk.') and not id.endswith('.body') and p['box'][2] < Z1:
+        if id.startswith('desk.') and not id.endswith('.body') and Z0 < p['box'][2] < Z1:
             s = np.sign(p['box'][0]); front = abs(p['box'][0]) - p['box'][3] / 2; key = id[5:]; names[key] = p['name']
             with m.push((s * front, D, p['box'][2]), ('y', -s * np.pi / 2)): desk(m, key, p['name'], n)
             n += 1
-        if id.startswith('seat.') and not id.startswith('seat.helm') and p['box'][2] < Z1: 
+        if id.startswith('seat.') and not id.startswith('seat.helm') and Z0 < p['box'][2] < Z1: 
             with m.push((p['box'][0], D, p['box'][2]), ('y', -np.sign(p['box'][0]) * np.pi / 2)): m.merge(_one(seat))
         if id.startswith('seat.helm'):
             with m.push((p['box'][0], D, p['box'][2])): m.merge(_one(seat, head=True))
@@ -372,5 +372,5 @@ def build(boat):
         b = at[id]['box']; s = np.sign(b[0])
         with m.push((s * (abs(b[0]) - b[3] / 2), D, b[2]), ('y', -s * np.pi / 2)): instruments(m, b[5], b[4], name, k)
     return m
-def room(boat): m = build(boat); m.air = [[-4.2, 2.9, -23.9], [4.2, 5.35, -12.95]]; m.eye = [0, 4.75, -19.4]; return m
+def room(boat): import lived; from types import SimpleNamespace; m = build(boat); lived.aged(m, SimpleNamespace(y=D), 41, .08); m.air = [[-4.2, 2.9, -23.9], [4.2, 5.35, -12.95]]; m.eye = [0, 4.75, -19.4]; return m
 ROOMS = {'control': room}

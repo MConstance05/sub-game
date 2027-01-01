@@ -1,6 +1,7 @@
 # The missile rooms. Silos: three decks round sixteen tubes of 2.3 m, a way down the middle and one along each side. Cruise: twelve tubes of 1.24 m in two rows, the slanted
 # surface-to-air tubes along the sides, the drone's tube below. Seen on photographs of an Ohio class boat: rust-red tubes, cream walls, red emergency lockers, pipes wherever there is room
 from structure import *
+import lived
 
 RUST, RIM, CREAM, IVORY, FIRE = 0x6c3825, 0x552d1f, 0xb9b39d, 0xaab0a4, 0x7c1c16
 inward = lambda s: ('y', -s * np.pi / 2)
@@ -229,8 +230,12 @@ def silos(no):
             with on(m, z, g, 1.5, 1.45, y, .17): monitor(m, f'silos.{no}', .8, .5, .05, handles=False)
         with on(m, z, g, 2.5, 1.35, y, .121): notes(m, 2, no)
         with on(m, d.z1, -1, -1.5, 1.35, y, .117): m.box(1.1, .7, .012, 0x5b4630, 'cloth', r=.004, at=(.1, 0, 0)); m.push((-.28, .05, .008)); notes(m, 3, no + 7, board=False); m.pop()
+        up = h - 1.5 if no > 1 else .6
+        with on(m, d.z1, -1, 2.45, 1.5, y, .11): lived.breakers(m, name=f'PANEL {no}B', up=up)
+        with on(m, d.z1, -1, -2.55, 1.5, y, .11): lived.soundphone(m, 'MISSILE', up=up)
+        if no > 1: lived.overhead(m, d, [(['sprinkler', 'detector', 'sprinkler', 'speaker'][(k + (s > 0)) % 4], s * 3.98, z) for s in (-1, 1) for k, z in enumerate(np.arange(-5.2, 17, 2.6))])
         with on(m, d.z1, -1, 1.5, 1.35, y, .112): red_locker(m, .5, .7, .2, 'EAB MASKS')
-        ladder(m, d); return m
+        ladder(m, d); lived.aged(m, d, 20 + no); return m
     return room
 
 def tube(m, d, i, x, z, r, y0=None, y1=None):
@@ -314,6 +319,9 @@ def cruise(no):
             with on(m, d.z1, -1, 1.6, .1, y, .1): extinguisher(m)
             with on(m, d.z1, -1, 2.3, 1.35, y, .11): cabinet(m, .6, .8, .22, CREAM, 'DEWATERING')
             with on(m, d.z0, 1, 2.3, 1.4, y, .121): notes(m, 3, no)
+            with on(m, d.z0, 1, 3.25, 1.5, y, .11): lived.breakers(m, name=f'LAUNCH {no}', up=h - 1.5)
+            with on(m, d.z0, 1, -2.35, 1.5, y, .11): lived.soundphone(m, 'CRUISE', up=h - 1.5)
+            lived.overhead(m, d, [(['sprinkler', 'detector', 'sprinkler', 'speaker'][(k + (s > 0)) % 4], s * 2.98, z) for s in (-1, 1) for k, z in enumerate(np.arange(-35.9, -26, 2.1))])
         if no == 2:
             for i in range(8): sam(m, d, i, d.parts[f'sam.{i}']['tube'])
             for id, names in (('cabinets.port', ['FIRE CONTROL 1', 'FIRE CONTROL 2', 'NAV DATA', 'TUBE LOGIC A', 'TUBE LOGIC B', 'POWER', 'ALIGNMENT', 'RECORDER']), ('cabinets.star', ['FIRE CONTROL 3', 'FIRE CONTROL 4', 'SAM GUIDANCE', 'DRONE LINK', 'TUBE LOGIC C', 'POWER', 'TEST', 'SPARES'])):
@@ -348,6 +356,6 @@ def cruise(no):
         if no > 1: hull_boxes(m, d, [-37.2, -25.0] if no == 2 else [-37.2, -25.6], 1, 1.2, 11); 
         if no == 3: [flank(m, d, s, [(1.80, 6), (1.60 if s > 0 else 2.0, (.022, K['steel']))] + ([(1.5, (.03, PALE)), (1.2, 4)] if s > 0 else []), z0=-36.3, z1=-26.3, clusters=[z + .75 for z in d.frames if z < -27][2 - (s > 0)::3], at=2.02 if s < 0 else .85, seed=9) for s in (-1, 1)]
         if no == 2: hull_boxes(m, d, [-36.9 + 1.5 * q for q in range(8)], -1, 2.1, 12, skip=(0, 2, 4, 6)) if False else None
-        ladder(m, d); return m
+        ladder(m, d); lived.aged(m, d, 20 + no); return m
     return room
 ROOMS = {**{f'silos.{n}': silos(n) for n in (1, 2, 3)}, **{f'cruise.{n}': cruise(n) for n in (1, 2, 3)}}

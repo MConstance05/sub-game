@@ -1,6 +1,7 @@
 # The torpedo room, deck 3 from the wall with the breech doors at z -51.3 to the bulkhead at -38. Twelve torpedoes lie in two storeys on both sides of the way; each moves sideways on the
 # cross beams to the line of its tube (x 2.1), then forward on the tray. Seen on photographs (docs/new-submarine.md): dark green stowage, polished breech doors, pale gear, rubber mats
 from structure import *
+import lived
 
 GREEN, RACK, POLISHED, NOSE = 0x254f37, 0x3a4a3f, 0x9fa3a4, 0x15211b
 BODY = .3225; AT = [-49.15, -46.95, -44.9, -42.85, -41.3] # where the cross beams stand
@@ -211,5 +212,5 @@ def room3(boat):
     # what people leave: a coil of strap, gloves on the rack, a torch
     with m.push((-1.02, d.y + 1.245, -45.9)): [m.soft(.09, .025, .17, 0x8a5a2c, 'cloth', 3, 5, at=(0, .012 + .018 * q, .03 * q)) for q in (0, 1)]
     with m.push((1.03, d.y + 1.24, -43.9)): a = np.linspace(0, 2 * np.pi * 4, 60); m.pipe(np.stack([.045 * np.cos(a) * (1 - a / 60), .012 + .006 * np.sin(a * 3), .09 * np.sin(a) * (1 - a / 60)], -1), .008, K['orange'], 'cloth', 5, step=1)
-    return m
+    lived.overhead(m, d, [(['detector', 'speaker'][k % 2], s * 1.3, z) for s in (-1, 1) for k, z in enumerate((-49.4, -46.6, -43.1, -40.4))]); lived.aged(m, d, 31); return m
 ROOMS = {'torpedo.3': room3}
