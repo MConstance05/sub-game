@@ -205,8 +205,8 @@ def helm(m):
         with m.push((s * .045, .70, .24)): m.box(.07, .012, .1, K['yellow'], 'plastic', at=(0, .006, 0)); m.pipe([[0, .01, .0], [0, .09, .03]], .007, K['steel'], 'steel', 8); m.soft(.045, .035, .035, K['red'], 'plastic', 3, 6, at=(0, .1, .034))
     with m.push((.05, .70, -.02)): [m.merge(_one(knob, .013, turn=k), (0, 0, -.05 + k * .045)) for k in range(3)]
     with m.push((0, .702, .305), UP): m.word('EMERGENCY BLOW', .014, ink=0x151515, back=0xd2a01c)
-    m.cell = .05; m.grid((-.115, .74, -.18), (.23, 0, 0), (0, .28, -.24), 0x2c3135); m.grid((-.115, .70, 0), (.23, 0, 0), (0, .04, -.18), K['top'], 'plastic'); m.cell = .14
-    with m.push((0, .88, -.30), ('x', -(np.pi / 2 - np.arctan2(.28, .24)))): [m.merge(_one(gauge, .042, turn=t, name=n), (0, y, .012)) for y, t, n in ((.09, .35, 'DEPTH'), (-.01, .7, 'HP AIR'), (-.11, .5, 'TRIM'))]
+    m.cell = .05; m.grid((-.09, .732, -.18), (.18, 0, 0), (0, .28, -.24), 0x2c3135); m.grid((-.09, .692, 0), (.18, 0, 0), (0, .04, -.18), K['top'], 'plastic') # lies a little below the edges of the plates at both sides; m.cell = .14
+    with m.push((0, .88, -.30), ('x', -(np.pi / 2 - np.arctan2(.28, .24)))): [(m.push((0, y, .004)), gauge(m, .042, turn=t, name=n), m.pop()) for y, t, n in ((.09, .35, 'DEPTH'), (-.01, .7, 'HP AIR'), (-.11, .5, 'TRIM'))]
 
 def table(m):
     """The tactical table: 1.15 x 2.2 m, 0.95 m high, a display as large as its top, a rail all round. Round its middle on the floor"""

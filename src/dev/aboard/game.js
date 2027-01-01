@@ -1,6 +1,7 @@
 // The way into the submarine from a real match, for developers: open the game with the word nextboat in its address. Y goes inside and outside, and somebody at a station keeps it on the way.
 //   ?nextboat              the captain, alone or with others who come aboard
 //   ?nextboat&mate         one of the crew, in another window of the same browser
+//   #nextboat-mate        the same on the private trial page, where only a plain name after # gets through
 //   ?nextboat&crew         the captain, who gets a code for others on other computers;  ?nextboat&mate=CODE  one of those
 // Who may do what stands in stations.js, what the crew does in crewwork.js, how the pages talk in share.js. This file joins them to the game: every key, click and order goes the way it always
 // goes, through the same gate for everybody, and the match, its host and the other players notice nothing of it
@@ -20,7 +21,7 @@ const SLOTS = { torpedo: 'torpedo', missile: 'missile', hyper: 'hyper', decoy: '
 const codeOf = (e) => (e.shiftKey && ['Space', 'KeyC', 'Digit2', 'KeyU'].includes(e.code) ? `Shift${e.code.replace('Key', '')}` : e.code), esc = (t) => String(t).replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export async function start(game) {
-  const { stage, play, interp, hud, sound } = game, query = new URLSearchParams(location.search), joins = query.has('mate'), draw = stage.render.bind(stage), rawSend = Session.prototype.send, rawReceive = Session.prototype.receive, kit = await loadAboard();
+  const { stage, play, interp, hud, sound } = game, query = new URLSearchParams(location.search || (/nextboat-mate/.test(location.hash) ? '?mate' : '')), joins = query.has('mate'), draw = stage.render.bind(stage), rawSend = Session.prototype.send, rawReceive = Session.prototype.receive, kit = await loadAboard();
   const bill = joins ? createWatchbill() : createWatchbill().board('me', 'Captain'), me = () => (interp.latest?.me?.alive ? interp.latest.me : null), off = () => game.round?.settings?.off ?? game.round?.off ?? [];
   let ship = null, inside = false, round = null, last = performance.now(), cost = 0, plan = { route: [], marks: [], strike: [], lock: null, conn: freshConn(), tasks: [], names: {} }, people = [], lock = null, waiting = joins ? 'Looking for the captain' : '', left = false, rehearse = 0;
   const box = Object.assign(document.createElement('div'), { id: 'aboard', hidden: true }); box.innerHTML = '<i></i><p></p><dl></dl><ul></ul><ol></ol><b></b>'; document.body.append(box); const [dot, line, list, roll, todo, big] = box.children;

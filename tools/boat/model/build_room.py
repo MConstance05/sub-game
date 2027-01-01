@@ -29,7 +29,7 @@ def main(boat, out, name, rays):
     # Pieces that leave their place (loose: torpedoes) uncover what stood in the dark behind them: those of them are lit half as they lie together and half as if each lay alone
     loose = np.array([bool(m.movers.get(n, {}).get('loose')) for n in m.names]); aw = np.repeat([w[4] for w in W], 4); pt = np.zeros(len(P), int); pt[F.reshape(-1)] = np.repeat(tag, 3); on = np.append(loose[pt], loose[aw])
     if on.any(): Q2 = light.bake(PP, NN, shade, F[~loose[tag]], lamps, rays=rays, beam={3: 3}); B = [np.where(on, .45 * a + .55 * b, a) for a, b in zip(B, Q2)] if isinstance(B, (list, tuple)) else np.where(on[:, None], .45 * B + .55 * Q2, B)
-    E = light.even(PP, NN, B); top = np.array([max(1e-4, np.percentile(E[:, i], 99.7)) for i in range(4)]); Q = np.round(np.sqrt(np.clip(E / top, 0, 1)) * 255).astype(np.uint8); wl = Q[len(P):]; Q = Q[:len(P)]; print('light', top, E.mean(0))
+    B[:len(P)] = light.uncover(P, N, F, B[:len(P)]); E = light.even(PP, NN, B); top = np.array([max(1e-4, np.percentile(E[:, i], 99.7)) for i in range(4)]); Q = np.round(np.sqrt(np.clip(E / top, 0, 1)) * 255).astype(np.uint8); wl = Q[len(P):]; Q = Q[:len(P)]; print('light', top, E.mean(0))
     cuts = np.flatnonzero(np.diff(group * 100000 + cell * (group < 2))) + 1; runs = []
     for s, e in zip(np.append(0, cuts), np.append(cuts, len(F))):
         if group[s] < 2: q = P[F[s:e]].reshape(-1, 3); runs.append([int(group[s]), int(s * 3), int((e - s) * 3), *np.round(q.min(0), 3).tolist(), *np.round(q.max(0), 3).tolist()])

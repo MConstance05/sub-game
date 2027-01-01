@@ -194,7 +194,7 @@ def lanterns(m, d, at):
         with m.push((x, d.y + h, z), ('y', turn)): lantern(m)
 def air(m, x, y, z):
     """A manifold of the emergency breathing air, with its quick couplings below"""
-    m.box(.07, .06, .30, K['red'], r=.008, at=(x, y, z)); [m.turned([[.014, -.05], [.017, -.03], [.012, -.028], [.012, .0]], K['brass'], 'steel', 10, at=(x, y - .03, z - .11 + j * .073)) for j in range(4)]; m.word('EMERGENCY AIR', .02, at=(x, y, z + .151), ink=0xffffff)
+    m.box(.07, .06, .30, K['red'], r=.008, at=(x, y, z)); [m.turned([[.014, -.05], [.017, -.03], [.012, -.028], [.012, .0]], K['brass'], 'steel', 10, at=(x, y - .03, z - .11 + j * .073)) for j in range(4)]; m.word('AIR', .03, at=(x, y, z + .151), ink=0xffffff)
 def hull_boxes(m, d, zs, s, h=1.5, seed=4, names=(), skip=()):
     """Junction boxes, starters and gauges on the hull's side between the frames"""
     rnd = np.random.default_rng(seed)

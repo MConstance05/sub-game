@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { PerspectiveCamera, Matrix4 } from 'three';
 import next from '../src/dev/boats/next.js';
 import { ZONES, zoneAt, portalsOf, seen } from '../src/dev/aboard/zones.js';
-import { bodyOf, reach } from '../src/dev/boats/fit.js';
+import { bodyOf, reach, space } from '../src/dev/boats/fit.js';
 const portals = portalsOf(next), look = (at, yaw) => { const c = new PerspectiveCamera(68, 16 / 9, 0.035, 120); c.position.set(...at); c.rotation.set(0, -yaw, 0, 'YXZ'); c.updateMatrixWorld(); return new Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse).elements; };
 
 test('every finished room is a zone, and every post and ladder stands in one', () => {
@@ -22,4 +22,10 @@ test('a shut door hides what is behind it, an open one shows it only when somebo
 test('with what is modelled in the rooms in the way, everything can still be reached', () => {
   const solids = JSON.parse(fs.readFileSync(new URL('../src/dev/aboard/solids.json', import.meta.url))), boat = { ...next, parts: [...next.parts, ...Object.values(solids).flat().map((box, i) => ({ id: `solid.${i}`, box }))] }; // made by tools/boat/clear.mjs
   for (const h of [1.66, 1.92]) { const was = reach(next, bodyOf(h)), now = reach(boat, bodyOf(h)); assert.deepEqual(now.places, was.places); assert.equal(now.ladders.length, next.ladders.length); for (const p of next.posts) assert.ok(now.near(...p.at, 0.8), p.id); assert.ok(now.area > was.area * 0.85); }
+});
+
+test('the crew on rounds walks through nothing, in rooms that exist', () => {
+  const text = fs.readFileSync(new URL('../src/dev/aboard/crew.js', import.meta.url), 'utf8'), solids = JSON.parse(fs.readFileSync(new URL('../src/dev/aboard/solids.json', import.meta.url))), s = space({ ...next, parts: [...next.parts, ...Object.values(solids).flat().map((box, i) => ({ id: `solid.${i}`, box }))] }), who = bodyOf(1.8, 0.24); let n = 0;
+  for (const [, zone, y, round] of text.matchAll(/below\('([\w.]+)', ([-\d.]+), \d+, '\w+', \{ round: (\[\[.*?\]\]) \}/g)) { n++; assert.ok(ZONES.some((z) => z.id === zone), zone); const l = JSON.parse(round.replaceAll("'", '"')); l.forEach((a, i) => { const b = l[(i + 1) % l.length]; for (let k = 0; k <= 30; k++) { const x = a[0] + ((b[0] - a[0]) * k) / 30, z = a[1] + ((b[1] - a[1]) * k) / 30, hit = s.stops(x, +y, z, who); assert.equal(hit, null, `${zone} at ${x.toFixed(2)}, ${z.toFixed(2)}: ${hit?.what} ${hit?.part?.id}`); } }); }
+  assert.ok(n > 10);
 });
