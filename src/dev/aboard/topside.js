@@ -18,7 +18,7 @@ export const WASH = { from: 6, full: 20, bow: 1.15, aft: 0.3 }; // metres a seco
 export function createTopside(boat, { height = 1.79, hatches = createHatches() } = {}) {
   const shape = deckShape(boat), body = bodyOf(height), v = [0, 0], held = { on: false, much: 0 }; let pose = null, sea = () => -99, flow = 0;
   const me = {
-    hatches, shape, where: null, at: [0, 0, 0], yaw: 0, pitch: 0, speed: 0, wet: 0, slip: 0, trunk: null, going: null, world: null, cold: 0, said: null, blocks: [], get height() { return height; },
+    hatches, shape, where: null, at: [0, 0, 0], yaw: 0, pitch: 0, speed: 0, wet: 0, slip: 0, trunk: null, going: null, turned: 0, world: null, cold: 0, said: null, blocks: [], get height() { return height; },
     /** On deck, in the sail, on the bridge, on a ladder above the upper hatch or in the sea: the boat waits for them before it dives */
     get outside() { return !!me.where && me.where !== 'below' && me.where !== 'lost' && (me.where !== 'ladder' || me.at[1] > TRUNKS[me.trunk].top - 0.4); }, get holding() { return held.on; },
     /** How high the eyes are over the feet. On a ladder in a trunk one is bent a little, with the head under the lid */
@@ -40,7 +40,7 @@ export function createTopside(boat, { height = 1.79, hatches = createHatches() }
       if (me.where === 'swim') {
         const p = side(); if (p) {
           const z = STEPS.reduce((m, q) => (Math.abs(q - p[2]) < Math.abs(m - p[2]) ? q : m)), far = Math.abs(z - p[2]), x = Math.sign(p[0]) * (shape.section(z)[1] - 0.15), off = flow > SLOW ? 'The boat is too fast' : far > 1.2 ? `The steps are ${Math.round(far)} m towards the ${z < p[2] ? 'bow' : 'stern'}` : shape.stops(x, z, body.r, me.blocks) ? 'Something is in the way' : undefined;
-          put({ id: 'side', kind: 'side', at: [p[0], p[1] + 0.6, far > 1.2 ? p[2] : z], r: 1.2, reach: 4, name: 'climb back aboard', off, use: () => { if (off) return; me.at = [p[0], p[1], z]; me.world = null; me.yaw -= pose.h; me.where = 'deck'; move([x, shape.heightAt(x, z), z], 5); me.going.hull = true; } });
+          put({ id: 'side', kind: 'side', at: [p[0], p[1] + 0.6, far > 1.2 ? p[2] : z], r: 1.2, reach: 4, name: 'climb back aboard', off, use: () => { if (off) return; me.at = [p[0], p[1], z]; me.world = null; me.turned = -pose.h; me.where = 'deck'; move([x, shape.heightAt(x, z), z], 5); me.going.hull = true; } });
         }
       }
       return out;
@@ -91,11 +91,11 @@ export function createTopside(boat, { height = 1.79, hatches = createHatches() }
   }
   function out() { for (let r = 0.1; r < 2.6; r += 0.1) for (let i = 0; i < 16; i++) { const q = [me.at[0] + Math.sin(i * 0.3927) * r, me.at[2] + Math.cos(i * 0.3927) * r]; if (!stops(...q)) { me.at = [q[0], shape.heightAt(...q), q[1]]; return; } } }
   // ---- the sea
-  const under = () => { if (me.where === 'swim' || !me.where) return; me.wet = Math.max(0, over(me.at[1], me.at[0], me.at[2])); if (me.where === 'below' || (me.where === 'ladder' && me.at[1] + 0.5 < TRUNKS[me.trunk].top)) { me.wet = 0; return; } // inside the trunk the water is that of the damage rules
+  const under = () => { if (me.where === 'swim' || !me.where) return; if (me.where === 'ladder' && !me.going && (hatches.water[me.trunk] ?? 0) > 1.2 && hatches.passable(`hatch.${me.trunk}.top`)) { overboard(); return; } me.wet = Math.max(0, over(me.at[1], me.at[0], me.at[2])); if (me.where === 'below' || (me.where === 'ladder' && me.at[1] + 0.5 < TRUNKS[me.trunk].top)) { me.wet = 0; return; } // inside the trunk the water is that of the damage rules
     if (!me.going && me.wet > DEEP * (held.on ? 1.3 : 1) && !(me.where === 'grate' && me.wet < 2)) overboard(); };
   function overboard() { const p = toWorld(pose, [me.at[0], me.at[1], me.at[2]]), s = me.where === 'deck' ? Math.sign(me.at[0] || 1) : 1, o = toWorld(pose, [me.at[0] + s * 2, me.at[1], me.at[2]]); me.where = 'swim'; me.going = null; me.trunk = null; me.world = [p[0], Math.max(p[1], sea(p[0], p[2])), p[2]]; me.drift = [(o[0] - p[0]) * 0.9, (o[2] - p[2]) * 0.9]; me.cold = 0; me.fell = 0; held.on = false; me.yaw += pose.h; } // in the water one looks by the world's compass
   // The nearest place at the side of the boat where one can take hold, in the boat's metres, or null
-  function side() { const q = toBoat(pose, me.world), z = clamp(q[2], -44, 38), rest = Math.sqrt(Math.max(0, boat.hull.radius ** 2 - clamp(q[1], -6, 6) ** 2)), s = Math.sign(q[0] || 1); return Math.abs(Math.abs(q[0]) - rest) < REACH && Math.abs(q[2] - z) < 2.5 && q[1] > 1.5 ? [s * rest, q[1], z] : null; }
+  function side() { const q = toBoat(pose, me.world), z = clamp(q[2], -44, 38), rest = Math.sqrt(Math.max(0, boat.hull.radius ** 2 - clamp(q[1], -6, 6) ** 2)), s = Math.sign(q[0] || 1); return Math.abs(Math.abs(q[0]) - rest) < REACH && Math.abs(q[2] - z) < 2.5 && q[1] > 1.5 && q[1] < LEVELS.deck + 0.6 ? [s * rest, q[1], z] : null; }
   function swim(dt, want) {
     const c = Math.cos(me.yaw), n = Math.sin(me.yaw), a = want.ahead ?? 0, e = want.side ?? 0, l = Math.max(1, hypot(a, e)), k = Math.exp(-dt * 0.9), w = me.world; me.cold += dt; for (const i of [0, 1]) me.drift[i] *= k; w[0] += (((e * c + a * n) / l) * SWIM + me.drift[0]) * dt; w[2] += (((e * n - a * c) / l) * SWIM + me.drift[1]) * dt; const top = sea(w[0], w[2]) - 0.05; me.fell += G * dt; w[1] = Math.max(top, w[1] - me.fell * dt); if (w[1] <= top) me.fell = 0;
     const q = toBoat(pose, w), R = Math.abs(q[2]) < 62 ? Math.sqrt(Math.max(0, (boat.hull.radius + 0.35) ** 2 - clamp(q[1], -6.5, 6.5) ** 2)) : 0; if (q[1] < 6.6 && q[1] > -6 && Math.abs(q[0]) < R) { const p = toWorld(pose, [Math.sign(q[0] || 1) * R, q[1], q[2]]); w[0] = p[0]; w[2] = p[2]; } // the hull pushes them aside

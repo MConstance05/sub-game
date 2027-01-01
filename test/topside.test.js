@@ -68,3 +68,12 @@ test('the can round a trunk faces outwards and leaves both hatches free', () => 
 test('the ladder of the after trunk gives way to the door beside it, but not with somebody on it', () => {
   assert.ok(next.doors.some((d) => d.id === TRUNKS.aft.door)); assert.equal(ladderDown(0.7), 0); assert.equal(ladderDown(1), 1); assert.equal(ladderDown(1, 1), 0); assert.ok(ladderDown(1, 0.1) < 1); assert.equal(ladderDown(1, 1, true), 1); assert.equal(ladderDown(0, 0, true), 0);
 });
+
+test('a new boat has all its hatches shut', () => {
+  const h = createHatches(); h.order('hatch.fore.low', true); h.step(1, () => -2); h.tell({ water: { fore: 2 }, stuck: { 'hatch.aft.top': 'gone' } }); assert.ok(!h.shut); h.renew(); assert.ok(h.shut); assert.deepEqual(h.state(), {}); assert.equal(h.refuses('hatch.fore.low', true), null); assert.equal(h.refuses('hatch.aft.top', true), null);
+});
+
+test('a trunk under an open hatch fills, keeps its lower hatch shut, and is drained at the surface', () => {
+  const h = createHatches(), low = 'hatch.fore.low', go = (s, over) => { for (let t = 0; t < s; t += DT) h.step(DT, () => over); }; h.order('hatch.fore.top', true); go(4, -2); assert.equal(h.refuses(low, true), null); go(1, 30); assert.equal(h.refuses(low, true), 'water'); assert.ok(h.water.fore > 1.5);
+  go(3, -2); assert.equal(h.refuses(low, true), 'water'); go(20, -2); assert.equal(h.water.fore, 0); assert.equal(h.refuses(low, true), null);
+});

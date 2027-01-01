@@ -203,6 +203,7 @@ export function createEffects(scene, terrain) {
     m.frustumCulled = false;
     scene.add(m);
     live.push({ t: 0, time, step: (t) => { m.scale.setScalar(Math.max(0.01, start + (radius - start) * t ** ease)); m.material.uniforms.uA.value = strength * (1 - t) ** 1.4; }, end: () => { scene.remove(m); m.material.dispose(); } });
+    return m;
   }
   // A fixed set of lights, because adding lights later makes every material recompile
   const lamps = Array.from({ length: 2 }, () => { const l = new THREE.PointLight(0xffd9a0, 0, 500, 1.2); scene.add(l); return l; });
@@ -372,7 +373,7 @@ export function createEffects(scene, terrain) {
       flash(x, y, z, 14000, 0.12, 0xffd9a0); emit('glow', x + dx * 2, y, z + dz * 2, 0, 0, 0, 7, 0.07, 0.4, 1);
       for (let i = 0; i < 34; i++) { const k = Math.random(); emit('fire', x + dx * k * 7, y + k * 0.8, z + dz * k * 7, dx * 34 * k + rand(-3, 3), rand(-2, 4), dz * 34 * k + rand(-3, 3), rand(1.6, 3.4) * (1.1 - k * 0.6), rand(0.1, 0.26), 1.2, 1); }
     },
-    ping(x, y, z, own, reach = 1300) { shell(x, y, z, own === 'whale' ? 0x9fe8d8 : own ? 0x8fd0ff : 0xff6a4a, { radius: reach, time: reach / WAVE_SPEED, start: 8, power: 4, strength: own ? 0.24 : 0.42 }); },
+    ping(x, y, z, own, reach = 1300) { shell(x, y, z, own === 'whale' ? 0x9fe8d8 : own ? 0x8fd0ff : 0xff6a4a, { radius: reach, time: reach / WAVE_SPEED, start: 8, power: 4, strength: own ? 0.24 : 0.42 }).name = 'ping'; },
     update(dt, height, fov, under, steps, eye, few = 1) {
       cloud.update(dt, under, steps, eye); embers.visible = evening();
       shared.uScale.value = height / (2 * Math.tan((fov * Math.PI) / 360));
