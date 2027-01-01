@@ -131,9 +131,15 @@ export function createWatch({ deck = 2.9, posts, match = 5, people = [...WATCH, 
   return { group: g, men, list, sees: null, player: null, clothes: CLOTHES, away: new Set(OTHERS.map((p) => p.id)),
     // Where another person is: at (their feet), yaw as the camera has it, v metres a second. null: not to be seen
     other(i, q) { const p = list.find((o) => o.id === `other${i}`); if (!p) return; if (!q) { this.away.add(p.id); return; } this.away.delete(p.id); p.goal = q; if (p.v === undefined || Math.hypot(q.at[0] - p.x, q.at[2] - p.z) > 3) { [p.x, p.y, p.z] = q.at; p.h = q.yaw; p.v = 0; } },
+    // Somebody on a round steps aside for the player, as people do in a narrow passage: across the line between both, as far as there is room
+    aside(p, dt) {
+      const q = this.player, o = p.dodge, dx = q ? p.x - q[0] : 9, dz = q ? p.z - q[2] : 9, d = Math.hypot(dx, dz), near = q && Math.abs(q[1] - p.y) < 0.6 ? Math.max(0, Math.min(1, (1.5 - d) / 0.7)) : 0; if (near > 0 && !p.side) { const a = p.goal.yaw, c = [Math.cos(a), Math.sin(a)], l = dx * c[0] + dz * c[1] < 0 ? -1 : 1, room = (k) => !this.blocked?.(p.x + c[0] * 0.3 * k, p.y, p.z + c[1] * 0.3 * k); p.across = c; p.side = room(l) ? l : room(-l) ? -l : 0; }
+      if (near === 0) p.side = 0;
+      const far = 0.3 * near * (p.side || 0), k = 1 - Math.exp(-dt * 4), c = p.across ?? [0, 0]; for (let i = 0; i < 2; i++) o[i] += (far * c[i] - o[i]) * k; p.x += o[0]; p.z += o[1]; p.goal.at = [p.x, p.y, p.z];
+    },
     // away: ids of those who have left their station, to the player for one
     step(dt, camera) {
-      const here = list.filter((p) => !this.away.has(p.id) && (!this.sees || p.other || this.sees.has(p.zone ?? 'control'))); let n = 0; for (const p of here) if (p.round) stroll(p, dt, this.player);
+      const here = list.filter((p) => !this.away.has(p.id) && (!this.sees || p.other || this.sees.has(p.zone ?? 'control'))); let n = 0; for (const p of here) if (p.round) { const o = p.dodge ??= [0, 0]; p.x -= o[0]; p.z -= o[1]; stroll(p, dt, this.player); this.aside(p, dt); }
       for (const p of here) if (p.goal) { const k = 1 - Math.exp(-dt * 9), q = p.goal; p.x += (q.at[0] - p.x) * k; p.y += (q.at[1] - p.y) * k; p.z += (q.at[2] - p.z) * k; p.h += Math.atan2(Math.sin(q.yaw - p.h), Math.cos(q.yaw - p.h)) * k; p.v += (q.v - p.v) * k; const go = p.v > (p.going ? 0.12 : 0.25); if (go !== p.going) { p.going = go; p.body.play(go ? 'walk' : 'idle', { over: 0.3 }); } p.body.speed(go ? Math.min(2, Math.max(0.5, p.v / (p.body.v * p.size || 1))) : 1); }
       for (const p of here) { if ((p.left -= dt) < 0) choose(p); p.lay.step(dt); if (p.look) { p.glance = (p.glance ?? 0) - dt; if (p.glance < 0) { p.glance = 1 + 3 * p.r(); p.aside = (p.r() - 0.5) * (p.ways ? 0.75 : 0.4); p.down = (p.r() - 0.5) * 0.16; } p.body.gaze = [p.look[0] + p.aside, p.look[1] + p.down]; } else p.body.gaze = null; p.body.near = 0.8; p.body.step(dt); }
       let f = 0; for (const p of here) if (p.stand && !p.sat) { m.makeRotationY(-p.h).scale(one.set(0.72, 1, 0.62)).setPosition(p.x, p.y + 0.006, p.z); spots.setMatrixAt(f++, m); } spots.count = f; spots.instanceMatrix.needsUpdate = true;

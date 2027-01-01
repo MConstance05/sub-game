@@ -112,15 +112,29 @@ def ladder(m, d):
         if l in d.down: # grips to hold on to, above the opening
             for q in (-w - .06, w + .06): m.pipe([[x + s * .4, d.y, z + q], [x + s * .4, d.y + 1.02, z + q], [x + s * .17, d.y + 1.02, z + q], [x + s * .17, d.y + .1, z + q]], .016, K['yellow'], 'steel', 9, bend=.08)
 
+def cutout(m, x, y0, y1, w, O, r=.2, c=.1, margin=.02, col=0xa2aaa0):
+    """A door's opening in a wall that was laid in squares of c metres from O: answers which squares to leave out, and fills what is left between them and the frame with plates that follow its round corners. Draws in the plane of the wall, front towards +z"""
+    lo = lambda v, o: np.floor((v - .035 - o) / c) * c + o; hi = lambda v, o: np.ceil((v + .035 - o) / c) * c + o; X0, X1, Y0, Y1 = lo(x - w / 2, O[0]), hi(x + w / 2, O[0]), lo(y0, O[1]), hi(y1, O[1]); mx, my = x, (y0 + y1) / 2
+    o = rounded(w + 2 * margin, y1 - y0 + 2 * margin, r + margin, 8) + [mx, my]; e = [[X1, Y1], [X0, Y1], [X0, Y0], [X1, Y0]]; P, F = [], []
+    def tri(a, b, c_): n = len(P); P.extend([a, b, c_]); F.append([n, n + 1, n + 2])
+    k = 9 # points of each corner's arc
+    for q in range(4):
+        arc = o[q * k:(q + 1) * k]; corner = np.array(e[q]); a, b = arc[0], o[((q + 1) * k) % (4 * k)]; nxt = np.array(e[(q + 1) % 4])
+        for i in range(k - 1): tri(arc[i], corner, arc[i + 1])
+        side = arc[-1]; n = max(1, int(round(np.linalg.norm(nxt - corner) / c))) # the straight strip to the next corner, in steps as long as the squares
+        I = [side + (b - side) * t for t in np.linspace(0, 1, n + 1)]; W = [corner + (nxt - corner) * t for t in np.linspace(0, 1, n + 1)]
+        for i in range(n): tri(I[i], W[i], W[i + 1]); tri(I[i], W[i + 1], I[i + 1])
+    P = np.array(P); P = np.concatenate([P, np.zeros((len(P), 1))], 1); F = np.array(F); flip = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])[:, 2] < 0; F[flip] = F[flip][:, ::-1]
+    m.add(P, np.broadcast_to([0., 0, 1], P.shape), P[:, :2] - O, F, col, 'paint'); return lambda p: X0 < p[0] < X1 and Y0 < p[1] < Y1
 def bulkhead(m, d, end, doors=(), col=0xa2aaa0, label=None, stiff=None, holes=None, seals=None, marks=True):
     """The watertight wall at an end of the room, 0 towards the bow, 1 towards the stern, seen from inside. doors: names in the description. Returns z of its face and the direction to the room"""
     z = (d.z0, d.z1)[end]; g = 1 if end == 0 else -1; top = d.top if d.top is not None else SKIN; R = float(d.R(z)); DD = [d.doors[q] for q in doors]; m.cell = .1
     def inside(p):
         if np.hypot(p[0], p[1]) > R - .02: return True
         if holes is not None and holes(p): return True
-        return any(abs(p[0] - q['at'][0]) < q['wide'] / 2 - .02 and q['sill'] + .02 < p[1] - d.y < q['top'] - .02 for q in DD)
+        return any(c(p) for c in cuts)
     with m.push((0, 0, z), ('y', 0 if g > 0 else np.pi)):
-        h = top - d.y; m.grid((-5.9, d.y - .02, 0), (11.8, 0, 0), (0, h + .05, 0), col, hole=lambda p: inside(p * [1, 1, 1]), nu=118, nv=int((h + .05) / .1)); m.cell = .14; busy = lambda x, w=.12: any(abs(x - q['at'][0]) < q['wide'] / 2 + w for q in DD)
+        h = top - d.y; nv = int((h + .05) / .1); cuts = [cutout(m, g * q['at'][0], d.y + q['sill'], d.y + q['top'], q['wide'], (-5.9, d.y - .02), col=col) for q in DD]; m.grid((-5.9, d.y - .02, 0), (11.8, 0, 0), (0, nv * .1, 0), col, hole=inside, nu=118, nv=nv); rest = h + .05 - nv * .1; rest > .002 and m.grid((-5.9, d.y - .02 + nv * .1, 0), (11.8, 0, 0), (0, rest, 0), col, hole=inside, nu=118, nv=1); m.cell = .14; busy = lambda x, w=.12: any(abs(x - q['at'][0]) < q['wide'] / 2 + w for q in DD)
         for x in (stiff if stiff is not None else np.arange(-5.4, 5.41, .6)):
             r = R - .25; hh = min(h - .02, np.sqrt(max(0, r * r - x * x)) - d.y) if d.top is None or True else h; lo = 0
             if d.y < 0: lo = max(0, -np.sqrt(max(0, r * r - x * x)) - d.y)

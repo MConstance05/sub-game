@@ -3,6 +3,7 @@
 import json, sys, numpy as np
 from kit import *
 from parts import *
+from structure import cutout
 
 D, R, SKIN = 2.9, 5.55, 5.9            # deck, inner edge of the frames, pressure hull
 Z0, Z1 = -23.94, -12.94                # inner faces of the two walls
@@ -37,7 +38,9 @@ def deck(m):
 
 def bulkhead(m, z, front, door, col):
     """The watertight bulkhead at the bow end: plate, stiffeners, coaming of the hatch and what hangs on it. front: +1 it looks at +z"""
-    ox, oy0, oy1 = door['wide'] / 2, D + door['sill'], D + door['top']; m.cell = .1; inside = lambda p: np.hypot(p[0], p[1]) > SKIN - .02 or (abs(p[0]) < ox - .02 and oy0 + .02 < p[1] < oy1 - .02)
+    ox, oy0, oy1 = door['wide'] / 2, D + door['sill'], D + door['top']; m.cell = .1; 
+    with m.push((0, 0, z)): cut = cutout(m, 0, oy0, oy1, door['wide'], (-5, D - .1), col=col)
+    inside = lambda p: np.hypot(p[0], p[1]) > SKIN - .02 or cut(p)
     m.grid((-5, D - .1, z), (10, 0, 0), (0, 3.2, 0), col, hole=inside, nu=100, nv=32); m.cell = .14
     for x in (-3.6, -3.0, -2.4, -1.8, -1.2, 1.2, 1.8, 2.4, 3.0, 3.6): h = roof(x, R) - D; m.box(.014, h, .1, col, r=.003, at=(x, D + h / 2, z + .05), skip='zyY'); m.box(.09, h, .012, col, r=.003, at=(x, D + h / 2, z + .106), skip='yY')
     m.box(2.36, .09, .012, col, r=.003, at=(0, D + 2.28, z + .106)); m.box(2.36, .014, .1, col, r=.003, at=(0, D + 2.28, z + .05))
