@@ -804,6 +804,8 @@ For later comparisons: four runs are too few for the slowest 0.1%, take twelve, 
 
 ## 19. The remaining single slow frames: what the recordings show
 
+**Corrected by section 20:** memory clean-ups are only part of it, and the plan at the end of this section was not followed.
+
 1 January 2027. Evaluated from the 204 recorded scenes of sections 17 and 18 (main with pull request 156, and pull request 157 with one later trial of it, about 2,600 s of play). No new runs. Frames over 16.67 ms: 23.
 
 | Kind | Frames over 16.67 ms | What is known |
@@ -815,4 +817,25 @@ For later comparisons: four runs are too few for the slowest 0.1%, take twelve, 
 Besides these, the carrier scene has one frame of about 14 ms at second 21.23 in many runs, always at the same place. It can be looked up.
 
 What follows from it: a full clean-up takes longer the more memory is in use, and about 550 MB stay in use. Ways to try, in this order: see with the browser's own trace that the clean-up itself takes the time, find out what the 550 MB are, then let go of copies of shapes that the card already has. How much that brings is not known yet.
+
+## 20. The remaining single slow frames: causes found
+
+2 January 2027, 3440 × 1440, High, measured with the browser's own traces.
+
+**A full memory clean-up** takes 3 to 6 ms in most runs, and up to 11 ms after several battles. It adds to a slow frame but is rarely all of it. About 80 MB of the memory in use are objects the clean-up has to look through. The other 500 MB are plain blocks of numbers, which it doesn't look through. Letting go of them would therefore not help much, so the plan in section 19 is dropped.
+
+**Two parts of the HUD held up the picture.** The browser draws the HUD and the 3D picture in the same process, one after the other.
+
+| Cause | Before | After the repair |
+| --- | --- | --- |
+| The hull bar first drops below full. Its filled part was cut off by the rounded frame, and for that the browser builds a drawing program of its own | One frame of 50 to 407 ms, 5 of 5 runs | Longest frame 11 to 17 ms, 5 of 5 runs |
+| The flooding symbol begins to blink, and the browser gives it a layer of its own at that moment | One frame of about 14 ms with the carrier, 8 of 8 runs | Gone, 8 of 8 runs |
+
+The browser keeps such programs between visits, but not reliably: with the same profile the hull bar took 140 and 126 ms on the first visit, 0.2 ms on the second, and 118 and 39 ms on the third.
+
+**Groups of 13 to 17 ms frames about 11 seconds into the fleet scene are a fault of the measurement.** A newly started Chrome puts off jobs of its own (app icons, databases, its update service) and then does them all at once. In 7 traced runs the groups came in exactly the 4 runs in which those jobs fell into the scene. Every benchmark starts a new browser, so this can also worsen 0.1% lows in other scenes.
+
+**The crews of pull request 130**, 8 runs each in the same order of scenes: flight deck 201 to 186 FPS on average, carrier from the air 172 to 166, fleet 142 to 136. Frames over 16.67 ms in all three together: 2 before, 1 after.
+
+**At the start of a battle** the browser builds about 26 more drawing programs for the HUD, about 250 ms of work in all. That may be part of the slow first moment in section 18. It hasn't been tested.
 
