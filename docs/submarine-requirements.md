@@ -70,7 +70,7 @@ Devices: torpedoes, cruise missiles, hypersonics, SLBMs, defensive missiles, min
 | | Requirement | State |
 | --- | --- | --- |
 | 4.1 | Another pass over every compartment, from references and at a player's eye | ◐ living quarters (`living.py`) done, others follow |
-| 4.2 | The hatch in the missile room that leads into black: a real place behind it, or plainly an equipment hatch | – |
+| 4.2 | The hatch in the missile room that leads into black: a real place behind it, or plainly an equipment hatch | ✓ it is the ladder opening to the deck below, black while that room was still being fetched; now veiled in the light of the room, and the rooms ahead are fetched earlier |
 | 4.3 | E does what is looked at; clear prompts with several things near | ✓ `targets.js`: name, ring, and "or look at …" for what stands beside it; played in the browser |
 | 4.4 | Every hatch and ladder: real destination, safe on and off | ✓ all 7 ladders looked at from above and below; rooms still being fetched are veiled, which was the black hole |
 | 4.5 | Yellow ladder grips: clipping really gone | ✓ all 11 pairs looked at close by |
