@@ -1,0 +1,61 @@
+// Going out on deck from the new submarine: the hatches, the climb, the walk, the waves and what happens when the boat dives with somebody outside.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import next from '../src/dev/boats/next.js';
+import { createTopside } from '../src/dev/aboard/topside.js';
+import { createHatches, CREW, LEVELS, SAILDOOR, TRUNKS } from '../src/dev/aboard/hatches.js';
+import { toWorld } from '../src/dev/aboard/sway.js';
+import { deckShape } from '../src/dev/aboard/deckshape.js';
+
+const DT = 1 / 60, UP = -4.7; // the boat's middle when she lies at the surface
+function scene({ sea = () => 0, speed = 0, pose = { x: 300, y: UP, z: -200, h: 0.7, p: 0, r: 0 } } = {}) {
+  const s = createTopside(next), now = { pose: { ...pose }, sea, speed }, h = s.hatches;
+  const run = (sec, want = {}, each = () => {}) => { for (let t = 0; t < sec; t += DT) { each(now, t); h.step(DT, (y, x, z) => s.over(y, x, z), s.busy); s.step(DT, want, now); } return s; };
+  const use = (id) => { const t = s.targets((q, open) => h.order(q, open, s.busy)).find((q) => q.id === id); assert.ok(t, `${id} is not within reach from ${s.where}`); assert.equal(t.off, undefined, `${id}: ${t.off}`); t.use(); return t; };
+  s.step(DT, {}, now); s.enter; return { s, h, now, run, use };
+}
+const outBy = (k, o) => { const q = scene(o); q.s.enter(k, [0, 2.9, TRUNKS[k].at[1] + 0.6]); q.run(1); q.use(`hatch.${k}.low`); q.run(3, {}); q.run(8, { ahead: 1 }); q.use(`hatch.${k}.top`); q.run(3); for (let i = 0; i < 28 && q.s.where === 'ladder'; i++) q.run(0.5, { ahead: 1 }); return q; };
+
+test('both escape trunks lead onto the deck, and a shut hatch stops the climb', () => {
+  for (const k of ['fore', 'aft']) {
+    const q = scene(), t = TRUNKS[k]; q.s.enter(k, [0, 2.9, t.at[1] + 0.6]); q.run(6, { ahead: 1 }); assert.equal(q.s.where, 'ladder'); assert.ok(q.s.at[1] + q.s.eye < t.low, `${k}: head through the lower hatch`);
+    q.use(`hatch.${k}.low`); q.run(3); q.run(6, { ahead: 1 }); assert.ok(q.s.at[1] + q.s.eye < t.top && q.s.at[1] > t.low - 1.6, `${k}: head through the upper hatch`);
+    q.use(`hatch.${k}.top`); q.run(3); for (let i = 0; i < 20 && q.s.where === 'ladder'; i++) q.run(0.5, { ahead: 1 }); q.run(1.5); assert.equal(q.s.where, 'deck'); assert.ok(Math.abs(q.s.at[1] - LEVELS.deck) < 0.1); assert.ok(q.s.outside);
+    q.use(`ladder.${k}`); q.run(1.5); for (let i = 0; i < 20 && q.s.where === 'ladder'; i++) q.run(0.5, { ahead: -1 }); assert.equal(q.s.where, 'below'); assert.equal(q.s.leave().at[1], 2.9);
+  }
+});
+test('the sail leads to the bridge, and through its door onto the deck and back', () => {
+  const q = scene(), { s, run, use } = q; s.enter('sail', [0, 2.9, -18.3]); run(1); use('hatch.sail.low'); run(3); run(6, { ahead: 1 }); use('hatch.sail.top'); run(3); for (let i = 0; i < 40 && s.where === 'ladder'; i++) run(0.5, { ahead: 1 }); run(1.5); assert.equal(s.where, 'bridge'); assert.equal(s.at[1], LEVELS.bridge);
+  run(3, { ahead: 1, side: 1 }); assert.ok(Math.abs(s.at[0]) < 0.55 && s.at[2] > -19.5, 'through the bulwark of the bridge');
+  use('ladder.bridge'); run(1.5); for (let i = 0; i < 30 && s.at[1] > LEVELS.grate + 0.2; i++) run(0.1, { ahead: -1 }); use('step.grate'); run(1); assert.equal(s.where, 'grate'); use('hatch.sail.top'); run(3); assert.equal(q.h.open('hatch.sail.top'), 0);
+  s.yaw = Math.PI; run(9, { ahead: 1 }); use(SAILDOOR.id); run(3); use('step.deck'); run(1.5); assert.equal(s.where, 'deck'); assert.ok(s.at[0] > 1.6); use('step.sail'); run(1.5); assert.equal(s.where, 'grate');
+});
+test('nobody leaves by a weapon opening or the loading hatch', () => { const h = createHatches(); assert.deepEqual([...h.list.keys()].filter((id) => !/^hatch\.(fore|sail|aft)\.(low|top)$|^door\.sail$/.test(id)), []); });
+test('on deck one goes with the boat in swell and turns, and never through the sail or off the edge by walking', () => {
+  const q = outBy('fore'), { s, run, now } = q; run(1.5); assert.equal(s.where, 'deck'); const at = [...s.at];
+  run(20, {}, (n, t) => { n.pose.x += 0.05; n.pose.h += 0.001; n.pose.p = 0.03 * Math.sin(t); n.pose.r = 0.06 * Math.sin(t * 0.7); }); assert.ok(Math.hypot(s.at[0] - at[0], s.at[2] - at[2]) < 0.05, 'slid while standing'); now.pose.p = now.pose.r = 0;
+  for (let i = 0; i < 24; i++) { s.yaw = i * 1.3; run(6, { ahead: 1, run: true }); assert.equal(s.where, 'deck'); assert.equal(s.shape.stops(s.at[0], s.at[2], 0.25, s.blocks), null, `stands in something at ${s.at}`); assert.ok(Math.abs(s.at[1] - s.shape.heightAt(s.at[0], s.at[2])) < 1e-6); }
+});
+test('one can walk past the sail on both sides, from the fore hatch to the stern', () => {
+  for (const side of [1, -1]) { const q = outBy('fore'), { s, run } = q; run(1.5); s.yaw = side * Math.PI / 2; run(1.2, { ahead: 1 }); s.yaw = Math.PI; run(1, {}); for (let i = 0; i < 90 && s.at[2] < 20; i++) { s.yaw = Math.PI - side * Math.max(-0.5, Math.min(0.5, (2.1 - Math.abs(s.at[0])) * 1.5)); run(1, { ahead: 1 }); } assert.ok(s.at[2] > 19, `stuck at ${s.at}`); assert.equal(s.where, 'deck'); }
+});
+test('at speed the sea takes people off the fore deck, and holding on helps for a while', () => {
+  const q = outBy('fore'); q.run(1.5); q.now.speed = 5; q.run(5); assert.equal(q.s.where, 'deck', 'washed off at low speed'); q.now.speed = 16; q.run(8); assert.equal(q.s.where, 'swim');
+  const hold = outBy('fore'); hold.run(1.5); hold.now.speed = 11; hold.s.hold(true); hold.run(4); assert.equal(hold.s.where, 'deck'); hold.s.hold(false); hold.run(4); assert.equal(hold.s.where, 'swim');
+});
+test('a diving boat floats people off; they come back by the side of a slow boat, or are lost', () => {
+  const q = outBy('aft'); q.run(1.5); q.use('hatch.aft.top'); q.run(3); q.run(12, {}, (n) => { n.pose.y -= 0.3 * DT; }); assert.equal(q.s.where, 'swim'); assert.ok(Math.abs(q.s.inWorld()[1]) < 0.2, 'not at the surface');
+  q.run(12, {}, (n) => { n.pose.y += 0.3 * DT; }); let on = false; for (let i = 0; i < 40 && !on; i++) { const t = q.s.targets(() => {}).find((o) => o.id === 'side'); if (t && !t.off) { t.use(); on = true; } else { const w = q.s.inWorld(), g = toWorld(q.now.pose, [0, 0, q.s.at[2]]); q.s.yaw = Math.atan2(g[0] - w[0], w[2] - g[2]); q.run(0.5, { ahead: 1 }); } } assert.ok(on, 'no way back aboard'); q.run(5); assert.equal(q.s.where, 'deck');
+  const gone = outBy('aft'); gone.run(1.5); gone.use('hatch.aft.top'); gone.run(40, {}, (n) => { n.pose.y -= 0.5 * DT; }); gone.run(50); assert.equal(gone.s.where, 'lost'); assert.equal(gone.s.outside, false);
+});
+test('hatches: not against the sea, not onto somebody, and an open one under water is an inlet', () => {
+  const h = createHatches(), id = 'hatch.aft.top', deep = () => 3; h.step(DT, deep); assert.equal(h.refuses(id, true), 'sea'); h.step(DT, () => -2); assert.equal(h.order(id, true), null); for (let i = 0; i < 200; i++) h.step(DT, () => -2); assert.ok(h.passable(id)); assert.equal(h.refuses(id, false, () => true), 'somebody');
+  for (let i = 0; i < 10; i++) h.step(DT, deep); const [a] = h.inlets(); assert.equal(a.id, id); assert.equal(a.room, 'trunk.aft'); assert.ok(Math.abs(a.area - Math.PI * 0.52 ** 2) < 1e-6); assert.equal(a.head, 3); assert.equal(h.refuses(id, false), 'pours');
+  h.tell({ water: { aft: 1.2 }, stuck: { 'hatch.fore.top': 'jammed' } }); assert.equal(h.refuses('hatch.aft.low', true), 'water'); assert.equal(h.refuses('hatch.fore.top', true), 'jammed');
+});
+test('the crew shuts what stands open before the boat dives, later if somebody is still out there', () => {
+  const late = (keep) => { const h = createHatches(); h.order('hatch.fore.top', true); h.order('hatch.fore.low', true); for (let i = 0; i < 200; i++) h.step(DT); let t = 0; while (!h.shut && t < 60) { h.crew(DT, { diving: true, keep: () => keep }); h.step(DT); t += DT; } return t; };
+  assert.ok(late(false) > CREW.react && late(false) < 8); assert.ok(late(true) > CREW.wait && late(true) < 20);
+});
+test('the hatches as another page tells them are checked', () => { const a = createHatches(), b = createHatches(); a.order('hatch.sail.low', true); for (let i = 0; i < 200; i++) a.step(DT); b.read(a.state()); assert.ok(b.passable('hatch.sail.low')); for (const s of [null, 7, { 'hatch.sail.low': ['x', 1] }, { 'hatch.sail.low': [NaN, 1] }, { nobody: [1, 1] }]) b.read(s); assert.ok(b.list.size === 7); });
+test('the deck one walks on is flat in the middle and falls off at the sides', () => { const d = deckShape(next); for (const z of [-44, -30, -5, 20, 30]) { assert.ok(Math.abs(d.heightAt(0, z) - LEVELS.deck) < 0.06, `${z}: ${d.heightAt(0, z)}`); assert.ok(d.heightAt(2.3, z) < d.heightAt(0, z)); assert.ok(Math.hypot(...d.slope(1.5, z)) < 0.25); } assert.ok(d.sailHalf(-17) > 1.5 && d.sailHalf(-30) === 0); });
