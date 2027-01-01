@@ -53,7 +53,7 @@ def main(boat, out, name, rays):
         if dark.any() and fr.any(): B[:len(P)][dark] = np.median(B[:len(P)][fr], 0) * (.72 + .22 * np.abs(N[dark][:, 2:3]))
     for x, y0, y1, w, z, g in m.throats: # light comes through an open door from the other side too, which is not there when this room is worked out alone
         u, v, s = np.abs(P[:, 0] - x), np.maximum(y0 - P[:, 1], P[:, 1] - y1), (P[:, 2] - z) * g; away = np.maximum(u - w / 2, v); leaf_ = np.array([n.startswith(('door.', 'back.')) for n in m.names])[pt]
-        wall = (away > .11) & (away < .4) & (np.abs(s) < .03) & (N[:, 2] * g > .9) & ~leaf_; frame = (away < .105) & (s > -.3) & (s < .112) & ~leaf_
+        wall = (away > .11) & (away < .4) & (np.abs(s) < .07) & (N[:, 2] * g > .9) & ~leaf_; frame = (away < .105) & (s > -.3) & (s < .112) & ~leaf_
         if wall.any(): ref = np.percentile(B[:len(P)][wall], 60, axis=0); B[:len(P)][frame] = np.maximum(B[:len(P)][frame], ref * np.where(s[frame] > .06, .85, .6)[:, None] * (.8 + .2 * np.abs(N[frame][:, 2:3]))) # the leaf that stands shut before the frame while the light is worked out doesn't keep it dark
     E = light.even(PP, NN, B); top = np.array([max(1e-4, np.percentile(E[:, i], 99.7)) for i in range(4)]); Q = np.round(np.sqrt(np.clip(E / top, 0, 1)) * 255).astype(np.uint8); wl = Q[len(P):]; Q = Q[:len(P)]; print('light', top, E.mean(0))
     cuts = np.flatnonzero(np.diff(group * 100000 + cell * (group < 2))) + 1; runs = []

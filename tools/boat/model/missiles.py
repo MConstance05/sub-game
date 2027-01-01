@@ -59,7 +59,7 @@ def dress(m, R, h, seed, seams=(), skip=(), dark=RIM, pipe=IVORY):
         if k < 2: # a conduit with a box on it
             y = rnd.uniform(.9, min(1.5, h - .5)); rr = .011; P = lambda b, yy, o=.022: [np.sin(b) * (R + o), yy, np.cos(b) * (R + o)]
             m.pipe([P(a, h), P(a, y)], rr, pipe if k else K['cable'], 'paint' if k else 'rubber', 7); [m.box(.05, .016, .03, K['trim'], 'steel', r=.002, at=P(a, e, .014)) for e in np.arange(y + .3, h - .05, .55)]
-            with at(a, y): m.box(.15, .2, .09, [0x8d938b, IVORY][k], r=.008, at=(0, 0, .03)); m.box(.13, .18, .006, [0x7d837c, 0x9da398][k], r=.004, at=(0, 0, .077)); m.word(['JB ', 'TS '][k] + str(int(rnd.integers(10, 99))), .02, at=(0, .05, .0804), ink=0x15181a); m.dot(0x59e08a, .004, at=(.04, -.05, .0804)); m.pipe([[.03, -.1, .035], [.03, -.2, .03], [.06, -.27, .018], [.06, -.28, -.02]], .009, K['cable'], 'rubber', 6, bend=.05)
+            with at(a, y): m.box(.15, .2, .09, [0x8d938b, IVORY][k], r=.008, at=(0, 0, .03)); m.box(.13, .18, .006, [0x7d837c, 0x9da398][k], r=.004, at=(0, 0, .077)); m.word(['JB ', 'TS '][k] + str(int(rnd.integers(10, 99))), .02, at=(0, .05, .0804), ink=0x15181a); m.dot(0x59e08a, .004, at=(.04, -.05, .0804)); m.pipe([[.03, -.1, .035], [.03, -.2, .03], [.06, -.27, .018], [.06, -.285, -.035]], .009, K['cable'], 'rubber', 6, bend=.05); m.box(.05, .05, .024, K['trim'], 'steel', r=.006, at=(.06, -.282, .002))
         elif k == 2:
             with at(a, rnd.uniform(1.3, 1.55), .012): sign(m, int(rnd.integers(9)))
         elif k == 3: # a thin line of steel tube with a small valve
@@ -294,7 +294,7 @@ def cruise(no):
                     m.box(b[3], .1, b[5], K['graphite'], at=(0, .05, 0)); m.box(b[3], 1.62, b[5], 0x9aa39c, r=.012, at=(0, .92, 0)); m.push((-b[3] / 2 - .004, .95, 0), ('y', -np.pi / 2)); m.box(1.4, 1.2, .016, 0x8b958d, r=.006); m.box(1.1, .5, .01, K['dark'], 'grille', r=.002, at=(0, -.3, .01)); m.word('FAN ROOM 1   FILTERS', .05, at=(0, .46, .009), ink=0x15181a); [(m.push((-.3 + q * .3, .2, .02)), gauge(m, .07, turn=.4 + q * .1, name=['DP', 'FLOW', 'TEMP'][q]), m.pop()) for q in range(3)]; m.pop()
                     m.pipe([[0, 1.7, 0], [0, 2.1, 0]], .2, 0xb9c2b8, 'lagging', 20)
             with m.push((3.5, y, -25.4)): m.box(.9, 1.5, 1.6, 0x8b958d, r=.01, at=(.1, .8, 0)) if False else None
-            lights(m, d, [(0, -25.35, 2.2), (-2.6, -25.9, 2.0), (2.1, -24.7, 2.1), (3.4, -25.6, 1.9)][:3]); lanterns(m, d, [(-1.1, 2.0, d.z1 - .17, np.pi)]); pipes(m, d, [(-.35, y + 2.42, .035, 'TRIM', ()), (-.2, y + 2.42, .022, 'LP AIR', ()), (.3, y + 2.42, .03, 'FIRE MAIN', ()), (.45, y + 2.42, .02, 'HP AIR', ())]); [tray(m, d, s * 1.75, y + 2.25, .34, 11) for s in (-1, 1)]; duct(m, d, 2.19, y + 2.1, .4, .22)
+            lights(m, d, [(0, -25.35, 2.2), (-2.6, -25.9, 2.0), (2.1, -24.7, 2.1)]); lights(m, d, [(2.72, -25.25, 1.94)], w=.14); lanterns(m, d, [(-1.1, 2.0, d.z1 - .17, np.pi)]); pipes(m, d, [(-.35, y + 2.42, .035, 'TRIM', ()), (-.2, y + 2.42, .022, 'LP AIR', ()), (.3, y + 2.42, .03, 'FIRE MAIN', ()), (.45, y + 2.42, .02, 'HP AIR', ())]); [tray(m, d, s * 1.75, y + 2.25, .34, 11) for s in (-1, 1)]; duct(m, d, 2.19, y + 2.1, .4, .22)
             z = d.z1
             with on(m, z, -1, .72, 1.42, y): phone(m)
             with on(m, z, -1, 1.5, 1.35, y, .11): red_locker(m, .5, .75, .18, 'SCBA')
@@ -346,7 +346,7 @@ def cruise(no):
             t = d.parts['seascan']['tube']; a, c = np.array(t[0]), np.array(t[1]); u = unit(c - a); yaw = np.arctan2(u[0], u[2]); L = np.linalg.norm(c - a)
             with m.part('seascan'): # the drone's tube: its door is at the after end
                 with m.push(c, ('y', yaw), ('x', np.pi / 2)):
-                    m.turned([[.72, -L], [.72, -.1]], 0x59676f, 'paint', 48); [m.turned([[.72, e], [.77, e + .01], [.77, e + .09], [.72, e + .1]], 0x4b575e, 'paint', 48) for e in np.arange(-L + 1.5, -.3, 1.6)]; m.turned([[.72, -.14], [.79, -.13], [.79, .02], [.70, .03]], 0x6f777a, 'paint', 48); a_ = np.linspace(0, np.pi / 2, 9); m.turned([[.70 * np.cos(q), .02 + .16 * np.sin(q)] for q in a_][:-1] + [[0, .18]], 0x6f777a, 'paint', 48, sharp=25)
+                    m.turned([[.72, -L - 2.03], [.72, -L / 2], [.72, -.1]], 0x59676f, 'paint', 48); [m.turned([[.72, e], [.77, e + .01], [.77, e + .09], [.72, e + .1]], 0x4b575e, 'paint', 48) for e in np.arange(-L - .1, -.3, 1.6)]; m.turned([[.72, -.14], [.79, -.13], [.79, .02], [.70, .03]], 0x6f777a, 'paint', 48); a_ = np.linspace(0, np.pi / 2, 9); m.turned([[.70 * np.cos(q), .02 + .16 * np.sin(q)] for q in a_][:-1] + [[0, .18]], 0x6f777a, 'paint', 48, sharp=25)
                     for q in np.arange(10) * np.pi / 5: m.push((np.cos(q) * .76, .03, np.sin(q) * .76), ('y', -q)); m.box(.1, .05, .12, 0x8b9092, 'steel', r=.01); m.pop()
                     m.push((0, .24, 0)); wheel(m, .2, K['red']); m.pop()
             for w in (-35, -32.4, -29.8, -27.4): k = (w - a[2]) / (c[2] - a[2]); X = a[0] + (c[0] - a[0]) * k; m.box(1.3, .12, .14, K['trim'], r=.008, at=(X, y + .06, w)) 

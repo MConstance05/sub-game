@@ -14,7 +14,7 @@ export const zoneAt = (x, y, z, near = null) => ZONES.find((q) => q.box[4] <= z 
 export function portalsOf(boat) {
   const out = [], put = (id, p, u, v, door = null) => { const a = zoneAt(...u), b = zoneAt(...v); if (a && b && a !== b) out.push({ id, a: a.id, b: b.id, p, door }); };
   for (const d of boat.doors) { const [x, y, z] = d.at, w = d.wide / 2, l = y + (d.sill ?? 0), h = y + d.top; put(d.id, [[x - w, l, z], [x + w, l, z], [x + w, h, z], [x - w, h, z]], [x, y + 1, z - 0.1], [x, y + 1, z + 0.1], d.kind === 'hatch' ? d.id : null); }
-  for (const l of boat.ladders) for (let i = 0; i < l.joins.length - 1; i++) { const [x, z] = l.at, y = l.joins[i], e = 0.4; put(`${l.id}.${i}`, [[x - e, y, z - e], [x + e, y, z - e], [x + e, y, z + e], [x - e, y, z + e]], [x, y + 0.6, z], [x, l.joins[i + 1] + 0.6, z]); }
+  for (const l of boat.ladders) for (let i = 0; i < l.joins.length - 1; i++) { const [x, z] = l.at, y = l.joins[i], e = 0.47; /* a little wider than the opening */ put(`${l.id}.${i}`, [[x - e, y, z - e], [x + e, y, z - e], [x + e, y, z + e], [x - e, y, z + e]], [x, y + 0.6, z], [x, l.joins[i + 1] + 0.6, z]); }
   return out;
 }
 const mul = (m, [x, y, z]) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[3] * x + m[7] * y + m[11] * z + m[15]];

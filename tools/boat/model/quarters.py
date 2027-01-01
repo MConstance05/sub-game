@@ -86,6 +86,7 @@ def crosswall(m, d, z, doors, a, b, only=0, x=4.6, name=None, head=2.05):
     for q in DD + [None]:
         e = q['at'][0] - q['wide'] / 2 if q else x; d.parts[f'wall.{n}.a{k}'] = dict(box=[(at + e) / 2, d.y + 1, z, e - at, 2, .05]); at = q['at'][0] + q['wide'] / 2 if q else 0; k += 1
     walls(m, d, n, a, b, head=head, only=only)
+    if only: [m.throats.append([q['at'][0], d.y, d.y + head, q['wide'], z, only]) for q in DD] # the next room gives light too
 def leaf(m, x, y, z, w, turn, sign='', col=(WOOD, 'wood'), h=1.96, s=1, louvre=True, glass=False):
     """A light door, its hinge at x, z; the leaf reaches from there along its own +x. turn: direction of the leaf about y. s: the side the sign looks to"""
     with m.push((x, y, z), ('y', turn)):
@@ -128,6 +129,8 @@ def bunks(m, w=2.0, l=.75, h=1.95, head=1, state=None, names=True, things=True, 
     for s in (-1, 1):
         m.box(.030, h, l - .01, CREAM, r=.004, at=(s * (w / 2 - .016), h / 2, -.004)); m.box(.038, h, .018, K['trim'], 'steel', r=.004, at=(s * (w / 2 - .018), h / 2, f - .010))
     m.box(w - .03, h - .1, .012, PALEW, r=.002, at=(0, h / 2, -f + .012)); m.box(w - .06, .09, .03, KICK, 'rubber', r=.003, at=(0, .05, f - .06))
+    for q in (-w / 6, w / 6): m.box(.05, h - .12, .010, K['trim'], 'steel', r=.002, at=(q, h / 2, -f + .006), skip='Z') # battens behind, where one can walk past
+    first = len(m.P)
     for y in (.52, 1.18): # grips and steps to climb by, at the foot end
         m.pipe([[-head * (w / 2 - .018), y, f], [-head * (w / 2 - .018), y, f + .045], [-head * (w / 2 - .018), y + .17, f + .045], [-head * (w / 2 - .018), y + .17, f]], .008, K['steel'], 'steel', 7, bend=.02)
     for i, y in enumerate(TIERS):
@@ -169,6 +172,10 @@ def bunks(m, w=2.0, l=.75, h=1.95, head=1, state=None, names=True, things=True, 
                 with m.part('curtain.hung'), m.push((x + r.uniform(-.01, .01), y, f + .004)):
                     m.pipe([[0, 0, 0], [0, -.012, .030], [0, .008, .038]], .004, K['brass'], 'steel', 6, bend=.01)
                     with m.push((0, .0, .035)): bag(m, None, r.uniform(.28, .38), r.uniform(.12, .17)) if r.random() < .5 or y < 1.5 else coat(m, int(r.choice([0x1f2d48, 0x202a22, 0x3a3c3e, 0x5a4c34, 0x1a1c1f])), r.uniform(.50, .62))
+    inv = np.linalg.inv(m.M)
+    for k in range(first, len(m.P)): # pillows, bags and books lean on the panels; none of them comes out on the other side
+        q = (m.P[k] - m.T) @ inv.T; b = (q[:, 2] < -f + .0055); e = (np.abs(q[:, 0]) > w / 2) & (q[:, 2] < f - .03)
+        if b.any() or e.any(): q[b, 2] = -f + .009; q[e, 0] = np.sign(q[e, 0]) * (w / 2 - .012); m.P[k] = q @ m.M.T + m.T
     m.cell = was
 QUILTS = [(0x3b4c66, None), (0x5b6470, None), (0x2b3a58, None), (0x6b6250, None), (0x5a2a2c, 0x2a2c30), (0x2f4a3a, 0x8a8a78), (0x33475e, 0x9a968a), (0x4a4d50, 0x23262a), (0x6a4a30, 0x3a2a20), (0x27507a, 0xa9a695)]
 def belongings(m, w, f, my, up, head):

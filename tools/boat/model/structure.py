@@ -78,7 +78,7 @@ def deck(m, d, col=0x4c565c, surf='floor', mats=(), plates=(), wide=None, holes=
     """The floor, with a coaming round each ladder's opening. mats: [x, z, w, l] rubber; plates: [x, z, w, l] to be lifted out"""
     sheet(m, d, d.y, 1, col, surf, wide, [hatch_of(l) for l in d.down] + list(holes), z0, z1)
     if edge:
-        for s in (-1, 1): zz = np.arange(z0 or d.z0, (z1 or d.z1) + .01, .3); x = d.half(d.y, zz, .16); m.sweep([[-.05, 0], [.05, 0], [.05, .1], [-.05, .1]], np.stack([s * x, 0 * zz + d.y, zz], -1), K['graphite'])
+        for s in (-1, 1): e = z1 or d.z1; zz = np.append(np.arange(z0 or d.z0, e - .05, .3), e); x = d.half(d.y, zz, .16); m.sweep([[-.05, 0], [.05, 0], [.05, .1], [-.05, .1]], np.stack([s * x, 0 * zz + d.y, zz], -1), K['graphite'])
     for l in d.down: coaming(m, l['at'][0], d.y, l['at'][1])
     for x, z, w, l in mats: m.box(w, .012, l, K['dark'], 'rubber', r=.006, at=(x, d.y + .006, z), skip='y'); [m.box(w - .08, .004, .02, 0x1e2123, 'rubber', r=.002, at=(x, d.y + .013, z - l / 2 + .05 + k * .05), skip='y') for k in range(int((l - .06) / .05))]
     for x, z, w, l in plates:
@@ -165,7 +165,7 @@ def bulkhead(m, d, end, doors=(), col=0xa2aaa0, label=None, stiff=None, holes=No
                 m.throats.append([g * gx, oy0, oy1, w, z, g])
                 if g > 0: m.sweep([[-.02, -.09], [.0, -.09], [.0, .07], [.035, .07], [.035, .10], [-.09, .10], [-.09, .0], [-.02, .0]], path, 0x8b938c, up=(0, 0, 1)); m.sweep([[-.052, .1], [-.03, .1], [-.03, .108], [-.052, .108]], path, K['dark'], 'rubber', up=(0, 0, 1)) # the side the leaf closes on
                 else: m.sweep([[.0, -.06], [.0, .05], [-.07, .05], [-.07, .0], [-.018, .0], [-.018, -.06]], path, 0x8b938c, up=(0, 0, 1)) # meets the frame of the other side in the middle of the wall; what leads on to the leaf belongs to the door (src/dev/aboard/door.js)
-            m.box(w - .42, .008, .1, K['steel'], 'tread', r=.002, at=(gx, oy0 + .0205, 0))
+            m.box(w - .42, .008, .088, K['steel'], 'tread', r=.002, at=(gx, oy0 + .0205, 0)) # narrower than the frame, or its edge lies in the frame's
             if label: m.word(label, .046, at=(gx, oy1 + .2, .1132), ink=0x1c1f20) # on the stiffener over the door, where the open leaf does not hide it
             if marks:
                 with m.push((gx - w / 2 - .44, d.y + 1.75, .002)): m.box(.3, .11, .004, K['yellow'], 'plastic', r=.001); m.word('WATERTIGHT DOOR', .026, at=(0, .02, .0026), ink=0x111111); m.word('KEEP CLEAR', .02, at=(0, -.018, .0026), ink=0x111111)

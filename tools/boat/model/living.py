@@ -2,6 +2,7 @@
 # captain), mess (mess, galley, scullery), cabins (officers' mess, sick bay, cabins, washroom), bunks (deck 3). Seen on photographs (docs/new-submarine.md): blue curtains, wood laminate in
 # steel strips, beige lockers, black benches, stainless steel galley
 from quarters import *
+from structure import flank
 
 def start(boat, no, z0, z1, air, eye, seed, wall0=.075, wall1=.075): m = Room(seed=seed); m.boat = boat; d = Deck(boat, no, z0, z1, wall0, wall1); m.air = [[air[0], d.y, d.z0], [air[1], d.y + 2.3, d.z1]]; m.eye = [eye[0], d.y + 1.45, eye[1]]; return m, d
 def tiles(m, d, x0, x1, z0, z1, col, surf='floor', up=.003): sheet(m, d, d.y + up, 1, col, surf, [(x0, x1)], (), z0, z1)
@@ -53,6 +54,7 @@ def bicycle(m, l=1.05):
 
 def room_bunks(boat):
     m, d = start(boat, 3, -24, -7.6, (-2.2, 2.2), (0, -15), 21); lining(m, d); ribs(m, d, bolts=False); deck(m, d, 0x8d9084, mats=[], plates=[(0, -19.0, .7, .9), (0, -12.9, .7, .9)]); roof(m, d, girders=(-2.3, 2.3)); bulkhead(m, d, 0, label=None); bulkhead(m, d, 1); ladder(m, d)
+    lamps(m, d, [(s * 4.72, z) for s in (-1, 1) for z in (-22.6, -19.4, -16.2, -13.0, -9.8)], .8, .14, .8, 2.06); [flank(m, d, s, [(1.78, 5), (1.58, (.022, K['steel'])), (1.46, (.03, 0xb9bba9))], z0=-23.3, z1=-8.4, clusters=[z + .75 for z in d.frames if -22.5 < z < -9.5][1::3], at=1.05, seed=37) for s in (-1, 1)] # the ways along the hull, behind the berths
     for s, n in ((-1, 'port'), (1, 'star')):
         inward, outward = ('X', 'x') if s < 0 else ('x', 'X')
         for i in range(4): berth(m, d, f'bunk.d3.command.in.{n}.{i}', inward); berth(m, d, f'bunk.d3.command.mid.{n}.{i}', outward)
@@ -548,7 +550,7 @@ def room_fore1(boat):
     for s in (-.16, .16): m.pipe([[s, 5.26, -42.95], [s, 5.02, -42.96], [s, 5.02, -43.04], [s, 5.26, -43.05]], .014, K['yellow'], 'steel', 8)
     [m.pipe([[-.16, y_, -42.95 - .05 * (5.26 - y_) / .3 * .2], [.16, y_, -42.95 - .05 * (5.26 - y_) / .3 * .2]], .012, K['steel'], 'steel', 7) for y_ in (d.y + 2.14, d.y + 2.3)]
     pipes(m, d, [(-.72, d.y + 2.2, .026, 'CHILL WATER', ()), (.72, d.y + 2.2, .034, 'FIRE MAIN', (-44.9,)), (.64, d.y + 2.2, .018, 'HP AIR', ())])
-    lamps(m, d, [(0, -49.2), (0, -45.4), (0, -43.9), (0, -41.0), (0, -38.9)], 1.0, .26, 1.0, 2.22); lamps(m, d, [(-1.45, -47.75), (-1.45, -44.7), (-1.45, -42.05), (1.75, -47.9), (1.75, -45.4), (1.75, -42.8), (1.75, -40.0)], 1.0, .26, 1.1, 2.10)
+    lamps(m, d, [(0, -49.2), (0, -45.4), (0, -43.9), (0, -41.0), (0, -38.9)], 1.0, .26, 1.0, 2.22); lamps(m, d, [(-1.45, -47.75), (-1.45, -44.7), (-1.45, -42.05), (1.75, -47.9), (1.75, -45.4), (1.75, -42.8), (1.75, -40.0)], 1.0, .26, 1.1, 2.10); lamps(m, d, [(s * 2.25, -38.95) for s in (-1, 1)], .5, .14, .7, 1.95) # the corners before the bulkhead
     for z, t, s in ((-46.95, "SHIP'S OFFICE", -1), (-44.1, 'LAUNDRY', -1), (-42.62, 'LINEN', -1), (-45.45, 'PROVISIONS', 1), (-41.62, 'SPARE PARTS', 1)): sign(m, d, s * .815, 1.62, z, 'X' if s < 0 else 'x', t, h=.036)
     with m.push((.82, d.y + .95, -47.9), ('y', -np.pi / 2)): hose(m)
     with m.push((.78, d.y + .06, -43.5), ('y', -np.pi / 2)): extinguisher(m)
@@ -604,7 +606,7 @@ def room_fore2(boat):
                 if k % 3 == 2: m.box(W - .16, .9, .004, 0x15191c, 'grille', r=.001, at=(0, -.2, .016)); m.box(W - .16, .30, .004, 0x0b1216, 'gloss', r=.001, at=(0, .52, .016)); [m.dot([0x59e08a, 0x59e08a, 0x59e08a, 0xffb340][int(m.rnd.integers(4))], .004, at=(-.18 + (i % 9) * .045, .44 + .05 * (i // 9), .0185)) for i in range(36)]
                 else: m.box(W - .16, 1.3, .004, 0x15191c, 'grille', r=.001, at=(0, -.05, .016)); [m.dot([0x59e08a, 0xffb340][int(m.rnd.random() < .2)], .004, at=(-W * .3 + i * .03, h / 2 - .17, .0165)) for i in range(5)]
     for s in (-1, 1): # a plain panel beside them to the hull, so that nobody gets behind
-        R = d.R(-51.04) - .08; a, b = sorted((s * 3.5, s * float(np.sqrt(R * R - (d.y + 1) ** 2)))); m.grid((a, d.y, -51.04), (b - a, 0, 0), (0, d.top - d.y, 0), PALEW, 'paint')
+        R = d.R(-51.04) - .08; a, b = sorted((s * 3.46, s * float(np.sqrt(R * R - (d.y + 1) ** 2)))); m.grid((a, d.y, -51.04), (b - a, 0, 0), (0, d.top - d.y, 0), PALEW, 'paint')
     m.box(7.04, .07, .03, K['trim'], 'steel', r=.004, at=(0, d.y + 1.965, -51.045)); m.grid((-3.5, d.y + 1.98, -51.04), (7.0, 0, 0), (0, d.top - d.y - 1.98, 0), PALEW, 'paint')
     for i in range(5): berth(m, d, f'bunk.d2.torpedo.port.{i}', 'X'); berth(m, d, f'bunk.d2.torpedo.star.{i}', 'x')
     for i in range(2):
@@ -632,7 +634,7 @@ def room_fore2(boat):
     for s, n in ((-1, 'port'), (1, 'star')):
         with m.part(f'rams.bow.{n}'): x, y, z, w, h, l = d.box(f'rams.bow.{n}'); m.box(w, h * .5, l, K['cheek'], r=.02, at=(x, y, z)); m.pipe([[x, y + h * .25 + .07, z - l / 2 + .06], [x, y + h * .25 + .07, z + l / 2 - .06]], .07, K['steel'], 'polished', 14); m.pipe([[x - s * (w / 2 + .05), y - h * .12, z - l * .34], [x - s * (w / 2 + .05), y - h * .12, z + l * .34]], .05, 0x6a7276, 'paint', 12); [m.box(.13, .13, .04, K['cheek'], r=.006, at=(x - s * (w / 2 + .03), y - h * .12, z + q * l * .34)) for q in (-1, 1)]; [m.pipe([[x - s * (w / 2 + .05), y - h * .12 + .04, z + q * l * .25], [x - s * (w / 2 + .05), y + .0, z + q * l * .25], [x - s * (w / 2 - .02), y + .0, z + q * l * .25]], .012, K['brass'], 'steel', 7, bend=.02) for q in (-1, 1)]
     y = d.top - .28; pipes(m, d, [(-.52, y + .05, .030, 'FRESH WATER', ()), (.52, y + .05, .034, 'FIRE MAIN', (-45.1, -49.6)), (.42, y + .05, .02, 'HYDRAULIC', ())]); tray(m, d, -.85, d.top - .17, .36, 8); [duct(m, d, s * 3.15, d.top - .15, .30, .20, outlets=(-48.6, -45.0, -42.0)) for s in (-1, 1)]
-    lamps(m, d, [(0, z) for z in (-50.2, -48.4, -45.6, -43.2, -40.9, -38.8)], 1.0, .26, 1.0, 2.16); lamps(m, d, [(-1.9, -47.6), (-1.9, -45.9), (-1.9, -42.6), (1.75 - .35, -44.0)], .95, .26, .85, 2.16); lamps(m, d, [(s * 3.2, z) for s in (-1, 1) for z in (-49.5, -46.6, -43.7, -41.2)], .9, .18, .9, 2.14)
+    lamps(m, d, [(0, z) for z in (-50.2, -48.4, -45.6, -43.2, -40.9, -38.8)], 1.0, .26, 1.0, 2.16); lamps(m, d, [(-1.9, -47.6), (-1.9, -45.9), (-1.9, -42.6), (1.75 - .35, -44.0)], .95, .26, .85, 2.16); lamps(m, d, [(s * 3.2, z) for s in (-1, 1) for z in (-49.5, -46.6, -43.7, -41.2)], .9, .18, .9, 2.14); lamps(m, d, [(s * 4.75, z) for s in (-1, 1) for z in (-49.6, -46.4, -43.2, -40.0)], .8, .14, .8, 2.06); [flank(m, d, s, [(1.78, 5), (1.58, (.022, K['steel'])), (1.46, (.03, 0xb9bba9))], z0=-50.3, z1=-38.8, clusters=[z + .75 for z in d.frames if z < -40][1::3], at=1.05, seed=31) for s in (-1, 1)] # the ways along the hull, behind the furniture
     lanterns(m, d, [(-.86, 1.85, d.z1 - .16, np.pi), (2.7, 1.85, -51.0, 0)])
     with on(m, d.z1, -1, .80, .12, d.y, .18): extinguisher(m)
     with on(m, d.z1, -1, .82, 1.35, d.y, .11): phone(m)

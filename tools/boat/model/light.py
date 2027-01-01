@@ -3,7 +3,7 @@
 import numpy as np, time, multiprocessing as mp, os
 from embreex import rtcore_scene as rtcs
 from embreex.mesh_construction import TriangleMesh
-GROUPS = ['white', 'screen', 'red', 'lantern']; BACK = 0.004; AGAIN = 2.0 # light off the walls counts double: a camera's (and an eye's) picture of such a room is far flatter than the plain sum, and small parts eat too much of it
+GROUPS = ['white', 'screen', 'red', 'lantern']; BACK = 0.004; AGAIN = 2.0; REST = .12 # light off the walls counts double: a camera's (and an eye's) picture of such a room is far flatter than the plain sum, and small parts eat too much of it
 
 def quads(l): p = np.array([q['p'] for q in l]).reshape(-1, 4, 3); a, b = p[:, 1] - p[:, 0], p[:, 3] - p[:, 0]; c = np.cross(a, b); A = np.linalg.norm(c, axis=1); return p, a, b, c / A[:, None], A
 def halton(n, b): 
@@ -32,15 +32,16 @@ def share(P0, N0, C, F, lamps, rays, bounces, beam, a0, a1, same, all_direct, wa
             E[i + w, G[k]] += (fl * vis).reshape(len(w), ns).mean(1) * area[k] * power[k] / np.pi
     direct = E.copy(); same[a0:a1] = E; wait.wait()
     if me == 0: print('  direct', round(time.time() - t0), 's', flush=True)
-    phi = np.arange(rays) * 2.399963; h = (np.arange(rays) + .5) / rays; L = np.stack([np.sqrt(h) * np.cos(phi), np.sqrt(h) * np.sin(phi), np.sqrt(1 - h)], -1); up = np.where(np.abs(N[:, 1:2]) < .9, [[0, 1, 0]], [[1, 0, 0]]); T = np.cross(up, N); T /= np.linalg.norm(T, axis=1, keepdims=True); B = np.cross(N, T); turn = rng.random(m) * 6.283; Q = P.copy(); hits = []
+    phi = np.arange(rays) * 2.399963; h = (np.arange(rays) + .5) / rays; L = np.stack([np.sqrt(h) * np.cos(phi), np.sqrt(h) * np.sin(phi), np.sqrt(1 - h)], -1); up = np.where(np.abs(N[:, 1:2]) < .9, [[0, 1, 0]], [[1, 0, 0]]); T = np.cross(up, N); T /= np.linalg.norm(T, axis=1, keepdims=True); B = np.cross(N, T); turn = rng.random(m) * 6.283; open_ = np.zeros(m, np.float32); hits = []
     for i in range(0, m, chunk): # what each point sees round it, once; the bounces only read it
         c, sn = np.cos(turn[i:i + chunk]), np.sin(turn[i:i + chunk]); t = T[i:i + chunk]; bb = B[i:i + chunk]; t, bb = t * c[:, None] + bb * sn[:, None], bb * c[:, None] - t * sn[:, None]; d = L[None, :, 0, None] * t[:, None] + L[None, :, 1, None] * bb[:, None] + L[None, :, 2, None] * N[i:i + chunk, None]; O = np.repeat(P[i:i + chunk] + N[i:i + chunk] * BACK, rays, 0)
-        r = scene.run(O.astype(np.float32), d.reshape(-1, 3).astype(np.float32), output=1); f = r['primID'].astype(np.int32); hits.append((f, (r['u'] * 255).astype(np.uint8), (r['v'] * 255).astype(np.uint8), (r['Ng'] * d.reshape(-1, 3)).sum(1) < 0))
+        r = scene.run(O.astype(np.float32), d.reshape(-1, 3).astype(np.float32), output=1); f = r['primID'].astype(np.int32); hits.append((f, (r['u'] * 255).astype(np.uint8), (r['v'] * 255).astype(np.uint8), (r['Ng'] * d.reshape(-1, 3)).sum(1) < 0)); open_[i:i + chunk] = (1 - np.exp(-np.minimum(np.nan_to_num(r['tfar'], posinf=9), 9) / .5)).reshape(-1, rays).mean(1)
     if me == 0: print('  seen', round(time.time() - t0), 's', flush=True)
     for k in range(bounces):
         wait.wait(); S = (same * C[:, None]).astype(np.float32); wait.wait(); X = np.zeros_like(E); j = 0
         for i in range(0, m, chunk): f, u, v, front = hits[j]; j += 1; u = u[:, None] / 255.; v = v[:, None] / 255.; tr = F[np.maximum(f, 0)]; z = S[tr[:, 0]] * (1 - u - v) + S[tr[:, 1]] * u + S[tr[:, 2]] * v; z[f < 0] = 0; X[i:i + chunk] = z.reshape(-1, rays, 4).mean(1)
         same[a0:a1] = direct + X * (1 if k < bounces - 1 else AGAIN)
+    wait.wait(); mean = same.mean(0); wait.wait(); same[a0:a1] += REST * mean * open_[:, None] # what would still come after the last bounce: nobody can stand in a corner that is black in a room with the lamps on
     if me == 0: print('  done', round(time.time() - t0), 's', flush=True)
 def uncover(P, N, F, E, near=.03, turns=40):
     """A point of a sheet that lies under something standing on it is dark, and would draw that dark over the whole square round it, like soot. It gets the light of the points round it instead, a little less"""
