@@ -14,8 +14,8 @@ async function chromium() {
   for (const f of l) try { const p = await import(pathToFileURL(f).href); return p.chromium ?? p.default.chromium; } catch { /* the next place */ }
   throw new Error('No Playwright found. Install it outside the repository (npm i -g playwright-core) or set PLAYWRIGHT_DIR to the node_modules that has it. Do not add it to package.json.');
 }
-export async function launch() {
-  const cr = await chromium(), soft = process.platform === 'linux' && !fs.existsSync('/dev/dri'), base = { headless: true, args: ['--ignore-gpu-blocklist', '--enable-gpu', ...(soft ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])] }, errors = [];
+export async function launch({ software = false } = {}) { // software: without the graphics card, when somebody else has it
+  const cr = await chromium(), soft = software || (process.platform === 'linux' && !fs.existsSync('/dev/dri')), base = { headless: true, args: ['--ignore-gpu-blocklist', '--enable-gpu', ...(soft ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])] }, errors = [];
   for (const o of [{}, { executablePath: '/opt/pw-browsers/chromium' }, { channel: 'chrome' }, { channel: 'msedge' }]) { if (o.executablePath && !fs.existsSync(o.executablePath)) continue; try { return await cr.launch({ ...base, ...o }); } catch (e) { errors.push(e.message.split('\n')[0]); } }
   throw new Error(`No browser could be started:\n${errors.join('\n')}`);
 }

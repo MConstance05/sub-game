@@ -23,7 +23,7 @@ def pressed(m, w, h, r, prof, col=0x9ba399, surf='paint', fill=True, g=1):
         for a, b in zip(np.linspace(0, 1, k + 1)[:-1], np.linspace(0, 1, k + 1)[1:]): A, B = (rows[-1][0] + (c - rows[-1][0]) * t for t in (a, b)); strip(A, z, B, z)
 def wheel(m, z, g): # its plane at z, looking along g
     a = np.linspace(0, 2 * np.pi, 41); m.pipe(np.stack([.165 * np.cos(a), .165 * np.sin(a), np.full(41, z)], -1), .0125, K['red'], 'gloss', 10, caps=False)
-    for t, e in ((.9, .5), (2.5, .34), (4.0, .62), (5.5, .3)): b = np.linspace(t, t + e, 6); m.pipe(np.stack([.165 * np.cos(b), .165 * np.sin(b), np.full(6, z)], -1), .0128, 0x8d6a62, 'steel', 10, caps=False) # hands have worn the paint off here
+    for t, e in ((.9, .5), (2.5, .34), (4.0, .62), (5.5, .3)): b = np.linspace(t, t + e, 6); m.pipe(np.stack([.165 * np.cos(b), .165 * np.sin(b), np.full(6, z)], -1), .0137, 0x8d6a62, 'steel', 10, caps=False) # hands have worn the paint off here
     with m.push((0, 0, z), ('x', np.pi / 2 * g)): m.turned([[.036, -.018], [.036, .012], [.030, .018], [0, .018]], K['red'], 'gloss', 20); m.turned([[.014, .018], [.014, .027], [.008, .030], [0, .030]], K['steel'], 'steel', 6)
     for k in range(4): t = k * np.pi / 2 + .4; c, s = np.cos(t), np.sin(t); m.pipe([[.03 * c, .03 * s, z], [.10 * c, .10 * s, z - .004 * g], [.16 * c, .16 * s, z]], .0095, K['red'], 'gloss', 8)
 def back(m, w, h, PAINT): # the side towards the bow: z 0 is the plate, it looks at -z
