@@ -208,6 +208,8 @@ def room3(boat):
     for s in (-1, 1): # lines on the floor: nobody stands inside them while the racks move
         m.box(.05, .003, 11.6, K['yellow'], 'plastic', r=.0008, at=(s * .93, d.y + .0015, -45.4), skip='y'); m.box(.05, .003, 2.0, K['yellow'], 'plastic', r=.0008, at=(s * .74, d.y + .0016, -50.95 + 1.0), skip='y') if False else None
         with m.push((s * .80, d.y + .0032, -44.6), UP, ('z', -s * np.pi / 2)): m.word('KEEP CLEAR WHILE RACK MOVES', .045, ink=0xc8961a)
+    for s in (-1, 1): # the girder of the upper rack is what people hold on to along the way
+        note(m, 'torpedo.3', 'rail', (s * 1.032, -.96, -44.4), (-s, 0, 0), along=(0, 0, 1), size=.05, long=8.0)
     for s in (-1, 1): hull_boxes(m, d, [-49.65, -48.15, -45.15, -43.65, -40.65, -39.15], s, 1.0, seed=6 + s, names=('RAM PUMP', 'TUBE HEATERS', 'FLOOD ALARM', 'RACK DRIVE'))
     # what people leave: a coil of strap, gloves on the rack, a torch
     with m.push((-1.02, d.y + 1.245, -45.9)): [m.soft(.09, .025, .17, 0x8a5a2c, 'cloth', 3, 5, at=(0, .012 + .018 * q, .03 * q)) for q in (0, 1)]

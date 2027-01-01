@@ -6,6 +6,7 @@ from parts import *
 from leaf import leaf
 from structure import cutout, air, round_off
 from board import youarehere
+from trunks import way_out
 
 D, R, SKIN = 2.9, 5.55, 5.9            # deck, inner edge of the frames, pressure hull
 Z0, Z1 = -23.94, -12.94                # inner faces of the two walls
@@ -332,9 +333,8 @@ def overhead(m, frames, lights):
         for k in range(14): z = za + 1.0 + k * .68; m.pipe([[s * 1.98, y(2.12), z], [s * 2.16, y(2.17), z + .05], [s * 2.36, y(2.10), z + .06], [s * 2.52, y(1.99), z + .08]], .010, K['cable'], 'rubber', 6, bend=.08); m.hold((s * 2.52, y(1.978), z + .08), (0, -1, 0), .9, .010, K['cable'], 'rubber')
     for x, z, red in lights:
         with m.push((x, y(2.075), z), ('z', np.sign(x) * .16 if x else 0)): light(m, 1.12, .28)
-    # The hatch to the sail, dogged shut, and its ladder folded up beside it
-    with m.push((0, y(2.555), -18.9), ('x', np.pi)): m.turned([[.56, 0], [.56, .07], [.50, .075], [.50, .035], [.44, .034], [.37, .033], [.30, .032], [.24, .031], [.20, .0305], [.16, .030], [.12, .030], [.07, .030], [0, .030]], K['white'], 'paint', 40); [m.box(.06, .03, .12, K['steel'], 'steel', at=(np.cos(a) * .5, .085, np.sin(a) * .5)) for a in np.arange(8) * np.pi / 4]; wheel_ = m.push((0, .1, 0)); wheel(m, .16, K['steel']); m.pop(); m.rod(.03, .1, K['steel'], n=12)
-    for s in (-1, 1): m.box(.05, .11, .07, K['steel'], 'steel', r=.004, at=(s * .17, y(2.50), -18.36)); m.box(.07, .018, .05, K['steel'], 'steel', r=.004, at=(s * .17, y(2.452), -18.385)) # hooks that take the ladder
+    # The hatch to the sail (trunks.py), and its ladder folded up beside it
+    way_out(m, 'sail')
     X0 = .52; zl = (-17.0, -14.65); [m.box(.028, .065, zl[1] - zl[0], K['yellow'], 'paint', r=.005, at=(X0 + s * .17, y(2.205), sum(zl) / 2)) for s in (-1, 1)]; [m.pipe([[X0 - .17, y(2.205), q], [X0 + .17, y(2.205), q]], .012, K['steel'], 'steel', 8) for q in np.arange(zl[0] + .14, zl[1], .28)]; [m.box(.40, .010, .03, K['dark'], 'rubber', r=.003, at=(X0, y(2.167), q)) for q in (-16.7, -15.1)]; [m.hold((X0 + s * .205, y(2.18), q), (0, 1, 0), .6, .008, K['trim']) for q in (-16.7, -15.1) for s in (-1, 1)]
     m.box(.30, .05, .004, K['yellow'], 'plastic', r=.001, at=(X0, y(2.205), zl[1] + .004)); m.push((X0, y(2.205), zl[1] + .0068)); m.word('LADDER TO SAIL', .024, ink=0x15181a); m.pop()
     # Speakers, loose air manifolds with their quick couplings, sprinklers, junction boxes

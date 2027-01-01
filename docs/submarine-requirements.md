@@ -85,10 +85,10 @@ Devices: torpedoes, cruise missiles, hypersonics, SLBMs, defensive missiles, min
 
 | | Requirement | State |
 | --- | --- | --- |
-| 5.1 | At the surface through every real personnel hatch; never through silos or weapon openings | – |
-| 5.2 | Whole way modelled: open, climb out, walk on the hull, sail and bridge, back in | – |
-| 5.3 | Moves with the boat, doesn't slide through it; waves, closing hatches, a dive that begins | – |
-| 5.4 | Joined with flooding: an open hatch lets water in | – |
+| 5.1 | At the surface through every real personnel hatch; never through silos or weapon openings | ◐ |
+| 5.2 | Whole way modelled: open, climb out, walk on the hull, sail and bridge, back in | ◐ |
+| 5.3 | Moves with the boat, doesn't slide through it; waves, closing hatches, a dive that begins | ◐ |
+| 5.4 | Joined with flooding: an open hatch lets water in | ◐ |
 
 ## 6. Command room
 

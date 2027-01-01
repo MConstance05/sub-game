@@ -30,8 +30,8 @@ T['polished'] = tile(noise(150, 101, (1, .05)) * .22 + scratch * .3, .15 + .03 *
 # dark joints, for the galley; plate: checker plate, paint left between the bars, metal on them
 scuff = np.clip(np.abs(noise(7, 210, (1, .35))) - 1.9, 0, 1) * .5 + np.clip(noise(60, 211, (.5, .06)) * (noise(4, 212) > .3) - 2.0, 0, 1); fleck = spots(900, .0032, 213, .5) - spots(900, .0032, 214, .5)
 T['sheet'] = tile(fbm(160, 215, 2) * .10 + fbm(5, 216, 2) * .25, .40 + .06 * fbm(4, 217, 3) + .16 * scuff, .5 + .050 * fleck + .018 * fbm(3, 218, 3) - .05 * scuff, .28)
-T['epoxy'] = tile(fbm(26, 221, 3) * .22 - spots(40, .004, 222) * .6, .27 + .07 * fbm(4, 223, 3) + .22 * scuff, .5 + .026 * fbm(3, 224, 4) - .055 * scuff - .10 * spots(30, .006, 222, .6), .30)
-g1 = np.clip(fbm(52, 231, 3), -1, 2.2); T['grit'] = tile(g1 * .85 + noise(150, 232) * .35, .78 + .05 * g1 - .07 * np.clip(fbm(3, 233, 2), 0, 2), .5 + .055 * g1 + .035 * fbm(3, 234, 3) + .03 * np.clip(fbm(3, 233, 2), 0, 2), 1.0)
+T['epoxy'] = tile(fbm(26, 221, 3) * .22 - spots(40, .004, 222) * .6, .27 + .07 * fbm(4, 223, 3) + .22 * scuff, .5 + .014 * fbm(3, 224, 4) - .055 * scuff - .10 * spots(30, .006, 222, .6), .30)
+g1 = np.clip(fbm(52, 231, 3), -1, 2.2); T['grit'] = tile(g1 * .85 + noise(150, 232) * .35, .78 + .05 * g1 - .07 * np.clip(fbm(3, 233, 2), 0, 2), .5 + .055 * g1 + .016 * fbm(3, 234, 3) + .018 * np.clip(fbm(3, 233, 2), 0, 2), 1.0)
 u, w = (x * 8) % 1 - .5, (y * 8) % 1 - .5; rr = np.hypot(u, w); stud = np.clip((.36 - rr) / .05, 0, 1); T['studs'] = tile(stud * 2.6 + fbm(90, 241, 2) * .08, .62 - .14 * stud + .05 * wear, .5 - .10 * (1 - stud) * np.clip((.55 - rr) / .2, 0, 1) + .05 * stud + .03 * fbm(4, 242), .75)
 u, w = np.abs((x * 4) % 1 - .5), np.abs((y * 4) % 1 - .5); joint = np.clip((np.maximum(u, w) - .466) / .014, 0, 1); each = np.kron(np.random.default_rng(9).normal(size=(4, 4)), np.ones((S // 4, S // 4))); T['quarry'] = tile(-joint * 2.2 + fbm(40, 251, 3) * .16, .40 + .06 * fbm(8, 252, 3) + .35 * joint, .5 + .035 * each + .03 * fbm(20, 253, 3) - .20 * joint, .5)
 def bars(n): # lens-shaped bars, each across its neighbours

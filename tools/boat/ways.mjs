@@ -1,5 +1,6 @@
 // What stands in the shaft of a ladder, in the swing of a watertight door, or under the way up into the sail. Reads the finished models: node tools/boat/ways.mjs [folder with the .bin files]
 // Prints one line for each; nothing behind the name is good. test/new-submarine.test.js runs it too
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import boat from '../../src/dev/boats/next.js';
 import { zoneAt } from '../../src/dev/aboard/zones.js';
@@ -21,7 +22,7 @@ export function within(room, box, inside, skip) {
   return [...hit].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} x${n}`);
 }
 
-export async function ways(folder = new URL('../../src/assets/aboard/', import.meta.url).pathname) {
+export async function ways(folder = fileURLToPath(new URL('../../src/assets/aboard/', import.meta.url))) {
   const R = {}, room = async (id) => (R[id] ??= await unpack(`data:application/octet-stream;base64,${fs.readFileSync(`${folder}/${id}.bin`).toString('base64')}`)), out = [];
   for (const l of boat.ladders) for (let i = 0; i + 1 < l.joins.length; i++) {
     const hi = l.joins[i], lo = l.joins[i + 1], [x, z] = l.at, id = zoneAt(x, lo + 1, z).id, b = [x - 0.02, lo + 0.3, z - 0.3, x + 0.5, hi - 0.16, z + 0.28];
