@@ -839,3 +839,4 @@ The browser keeps such programs between visits, but not reliably: with the same 
 
 **At the start of a battle** the browser builds about 26 more drawing programs for the HUD, about 250 ms of work in all. That may be part of the slow first moment in section 18. It hasn't been tested.
 
+**Both HUD repairs against main `d78656b`**, eight runs each in turns, slowest 0.1% as the median of the runs: nuclear strike 32 to 92 FPS, carrier from the air 81 to 101, flight deck 114 to 120, fleet 67 to 68. Frames over 16.67 ms in the nuclear strike, all runs together: 8 to 1. Averages are unchanged.
