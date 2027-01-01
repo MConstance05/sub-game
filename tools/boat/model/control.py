@@ -93,21 +93,21 @@ def launch_key(m, k, name):
     with m.push((-.055, .0072, .046), UP): m.word(name, .0105, ink=0xe8e8e0)
     # the well of the lock: a red field with a raised steel collar, the two positions of the key, the clip the key lives in
     m.box(.096, .003, .112, K['red'], 'paint', r=.002, at=(.062, .008, 0)); m.box(.082, .0016, .098, 0x1c2022, 'plastic', r=.001, at=(.062, .0098, 0))
-    lock, rest = (.044, .0106, -.014), (.084, .0165, -.006)
+    lock, rest = (.041, .0106, .006), (.088, .0165, .018)
     with m.push(lock): m.turned([[.0185, 0], [.0185, .005], [.0165, .0075], [.0125, .0075], [.0118, .006], [0, .006]], K['steel'], 'steel', 32); m.box(.0028, .0012, .0125, 0x050607, 'plastic', r=0, at=(0, .0064, 0)); m.box(.0022, .0004, .006, 0xf0f0e8, 'plastic', r=0, at=(0, .0078, -.0145))
-    for t, x, z in (('SAFE', .044, -.0415), ('RELEASE', .0665, -.030)):
+    for t, x, z in (('SAFE', .041, -.0225), ('RELEASE', .0735, -.0215)):
         with m.push((x, .0108, z), UP): m.word(t, .0068, ink=0xf4f4ea)
-    with m.push((.062, .0108, .040), UP): m.word('TWO KEYS', .0075, ink=0xffd76a)
-    for z in (-.012, .006): m.box(.013, .0055, .004, K['dark'], 'plastic', r=.0008, at=(rest[0], .0125, z))
+    with m.push((.047, .0108, .041), UP): m.word('TWO KEYS', .0075, ink=0xffd76a)
+    for z in (.006, .020): m.box(.013, .0055, .004, 0x5a6266, 'plastic', r=.0008, at=(rest[0], .0125, z))
     with m.mover(f'key.{k}', rest, (0, 1, 0), lock=far(lock), **ways): # lies along z, its tip away from the hand
         with m.push(rest):
-            brass = 0xc9a24a; m.box(.0022, .0068, .030, brass, 'polished', r=.0003, at=(0, 0, -.015)); [m.box(.0024, .0022, .0026, brass, 'polished', r=.0002, at=(0, -.0040, -.010 - j * .0052)) for j in range(4)]
-            with m.push((0, 0, .002), ('x', np.pi / 2)): m.turned([[0, 0], [.0052, 0], [.0052, .004], [0, .004]], brass, 'polished', 16)
+            brass = 0xd9b45c; m.box(.0022, .0068, .030, brass, 'steel', r=.0003, at=(0, 0, -.015)); [m.box(.0024, .0022, .0026, brass, 'steel', r=.0002, at=(0, -.0040, -.010 - j * .0052)) for j in range(4)]
+            with m.push((0, 0, .002), ('x', np.pi / 2)): m.turned([[0, 0], [.0052, 0], [.0052, .004], [0, .004]], brass, 'steel', 16)
             with m.push((0, 0, .0145), ('z', np.pi / 2)): o = [(np.cos(a) * .0125, np.sin(a) * .0105) for a in np.linspace(0, 2 * np.pi, 25)[:-1]]; m.plate([(x, z) for x, z in o], .0032, [0xb3261e, 0x1f5f9e][k == 'b'], 'plastic', at=(0, -.0016, 0), plane='xz')
     with m.mover(f'keycover.{k}', (.110, .0125, 0), (0, 0, 1), lid=-1.9, up=ways['up']): # hinged on the right, clear enough to see that the key is there
         for z in (-.0535, .0535): m.box(.094, .030, .003, K['red'], 'plastic', r=.001, at=(.063, .026, z))
         m.box(.003, .030, .110, K['red'], 'plastic', r=.001, at=(.0165, .026, 0)); m.box(.003, .030, .110, K['red'], 'plastic', r=.001, at=(.1095, .026, 0))
-        m.box(.094, .003, .110, 0x16181a, 'plastic', r=.0008, at=(.063, .0420, 0)); 
+        m.box(.094, .003, .110, 0x16181a, 'plastic', r=.0008, at=(.063, .0420, 0)); m.box(.090, .002, .106, K['red'], 'plastic', r=.0005, at=(.063, .0398, 0))
         for j in range(-4, 5): # slanting stripes, cut off at both sides
             q = [(.008 + j * .0270 + a, b) for a, b in ((0, .0542), (.0135, .0542), (.1219, -.0542), (.1084, -.0542))]
             for side, lim in ((1, .0172), (-1, .1088)):
