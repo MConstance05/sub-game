@@ -27,6 +27,7 @@ After building a room run `node tools/boat/clear.mjs --write`: it finds where th
 5. **Displays**: `monitor(m, 'name', w, h)` in the model, and a page with the same name in a file of `src/dev/aboard/pages/`.
 6. **Measures**: people are 1.66 to 1.92 m. Nothing hangs lower than 1.97 m over a way. Large things people bump into must be parts in `next.js`, because that is what walking knows; `node --test test/new-submarine.test.js` says whether everybody still gets everywhere.
 7. **Look**: `node tools/boat/model/look.mjs <folder> --room <zone> [views] [--light night,reserve]` with lines in `views.mjs`, then aboard with everything round it: `node tools/boat/inside.mjs <folder> name=x,y,z,yaw,pitch --open all`.
+8. **Faults**: `python3 tools/boat/model/faults.py <folder>/boat.json <zone>` (10 to 20 s a room, no light needed) finds what flickers, gaps, backs of surfaces that are seen, pieces that float, pipes that stop in the air, normals that point inwards and stretched pictures, each with its place and the line of code that drew it. Put `--json <file>` before and after a repair to compare. Repair what comes from `kit.py`, `parts.py`, `structure.py` there, once. Not every line is a fault: judge by the place.
 
 About 550,000 triangles are right for a large room such as the torpedo room. Pieces smaller than 7.5 cm are left out from more than 9 m away by themselves, and only stretches of 3 m that are in view are drawn.
 
