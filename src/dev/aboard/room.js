@@ -2,7 +2,7 @@
 // signal lamps. The light was worked out beforehand and lies in the points, four numbers for four groups of lamps (white, displays, red, battery lanterns): `light` mixes them, so
 // lamps can dim, flicker and fail for nothing. What shines back comes from a picture of the room taken in the room itself whenever the light changes.
 import * as THREE from 'three';
-import { BENT, HURT, NOISE, SCORCH, SOAK, TEAR, soakUniforms } from '../damage/soaked.js'; // holes and water
+import { takeOut } from './crew/chairs.js'; import { BENT, HURT, NOISE, SCORCH, SOAK, TEAR, soakUniforms } from '../damage/soaked.js'; // holes and water
 
 const EMPTY = new Uint8Array(0);
 export const SURFACES = ['paint', 'steel', 'plastic', 'vinyl', 'floor', 'lagging', 'rubber', 'gloss', 'grille', 'cloth', 'wood', 'tread', 'polished', 'sheet', 'epoxy', 'grit', 'studs', 'quarry', 'plate'];
@@ -28,12 +28,14 @@ const LIT = /* glsl */ `
   vec3 mirrored(vec3 p, vec3 r, float rough) { p = clamp(p, uLow + 0.03, uHigh - 0.03); r += vec3(lessThan(abs(r), vec3(1e-4))) * 2e-4; vec3 a = (uHigh - p) / r, b = (uLow - p) / r, m = max(a, b); float t = min(min(m.x, m.y), m.z); return textureLod(uRoom, (p + r * t - uFrom) * vec3(1.0, 1.0, 1.0), rough * (12.6 - 5.6 * rough)).rgb * uShine; }
   vec2 sheen(float rough, float nv) { vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); float a = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y; return vec2(-1.04, 1.04) * a + r.zw; }`;
 
+const STILL = new THREE.PerspectiveCamera();
 export function createRoom(data, surfaces, words, { screens = null, keep = true } = {}) { // keep: false when the numbers may go as soon as the graphics card has them
   const g = new THREE.Group(), low = new THREE.Vector3(...data.air[0]), high = new THREE.Vector3(...data.air[1]), from = new THREE.Vector3(...data.eye), target = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const u = { uWhite: { value: new THREE.Vector3() }, uScreen: { value: new THREE.Vector3() }, uRed: { value: new THREE.Vector3() }, uLantern: { value: new THREE.Vector3() }, uTop: { value: new THREE.Vector4(...data.top) }, uRoom: { value: target.texture }, uFrom: { value: from }, uLow: { value: low }, uHigh: { value: high }, uShine: { value: 0 }, uLayers: { value: surfaces }, uPer: { value: PER_METRE }, uLamp: { value: new THREE.Vector3() }, uNight: { value: new THREE.Vector3() }, uGlow: { value: new THREE.Vector3() }, uSign: { value: new THREE.Vector3() }, uWords: { value: words }, uScreens: { value: screens }, uBright: { value: 1 }, ...soakUniforms() };
   const at = (k, name, norm) => { const { array, each } = data.a[k]; return [name, new THREE.BufferAttribute(array, each, norm)]; }, geo = (l, index) => { const q = new THREE.BufferGeometry(); for (const [n, a] of l) q.setAttribute(n, a); if (index) q.setIndex(new THREE.BufferAttribute(index, 1)); return q; }, mesh = (q, o) => { const m = new THREE.Mesh(q, new THREE.ShaderMaterial({ uniforms: u, ...o })); m.frustumCulled = false; m.matrixAutoUpdate = false; g.add(m); return m; };
   const points = [at('position', 'position'), at('normal', 'normal', true), at('uv', 'uv'), at('color', 'aColor', false), at('light', 'aLight', true)], index = new THREE.BufferAttribute(data.a.index.array, 1), share = () => { const q = new THREE.BufferGeometry(); for (const [n, a] of points) q.setAttribute(n, a); q.setIndex(index); q.boundingSphere = ball; return q; }, ball = new THREE.Sphere(low.clone().add(high).multiplyScalar(0.5), low.distanceTo(high) / 2);
   if (!keep) for (const a of [...points.map((q) => q[1]), index]) a.onUpload(function () { this.array = EMPTY; }); // ten megabytes a room that only the graphics card needs from then on. If it loses them, the rooms are fetched again (rooms.js)
+  const loose = (data.loose ?? []).map((c) => ({ c, list: takeOut(c, data.a.position.array, data.a.color.array, data.a.index.array) })); // chairs somebody pushes back
   const solid = mesh(share(), {
     vertexShader: `attribute vec4 aColor, aLight; varying vec3 vP, vN, vC; varying vec2 vU; varying vec4 vL; flat varying int vS; uniform float uPer[${SURFACES.length}]; ${NOISE} ${HURT} ${BENT} void main() { vec4 w = modelMatrix * vec4(position, 1.0); w.xyz = bent(w.xyz); vP = w.xyz; vN = mat3(modelMatrix) * normal; vC = pow(aColor.rgb / 255.0, vec3(2.2)); vS = int(aColor.a + 0.5); vU = uv * uPer[vS]; vL = aLight; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `precision highp sampler2DArray; varying vec3 vP, vN, vC; varying vec2 vU; varying vec4 vL; flat varying int vS; uniform sampler2DArray uLayers; ${LIT} ${SOAK}
@@ -67,7 +69,11 @@ export function createRoom(data, surfaces, words, { screens = null, keep = true 
   const panes = data.panes?.length ? data.panes : keep ? [{ p: Array(4).fill(data.eye), c: 0 }] : null; // the first room has one of no size, so that its program is there before the reactor is
   if (panes) mesh(flat(panes, (o) => { const c = new THREE.Color(o.c); return { aC: [c.r, c.g, c.b] }; }), { transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'attribute vec3 aC; varying vec3 vC, vP; void main() { vC = aC; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `varying vec3 vC, vP; ${LIT} void main() { vec3 n = normalize(cross(dFdx(vP), dFdy(vP))), v = normalize(cameraPosition - vP); if (dot(n, v) < 0.0) n = -n; float nv = clamp(dot(n, v), 0.02, 1.0), f = 0.04 + 0.96 * pow(1.0 - nv, 5.0), a = mix(0.10, 0.9, f); gl_FragColor = vec4(mirrored(vP, reflect(-v, n), 0.05) * f / a + vC * 0.02 * uShine, a); ${OUT} }` });
-  const me = { group: g, solid, fine, dots, data, uniforms: u, target, movers,
+  for (const o of loose) { const q = share(); q.setIndex(new THREE.BufferAttribute(o.list, 1)); o.m = new THREE.Mesh(q, solid.material); o.m.frustumCulled = false; o.m.matrixAutoUpdate = false; g.add(o.m); }
+  const handed = []; // shapes that only carried one list of numbers to the card
+  const me = { group: g, solid,
+    // A loose chair, pushed back from its table by so many metres
+    slide(id, by) { const o = loose.find((q) => q.c.id === id); if (!o || o.by === by) return; o.by = by; o.m.matrix.makeTranslation(-Math.sin(o.c.h) * by, 0, Math.cos(o.c.h) * by); o.m.matrixWorldNeedsUpdate = true; }, fine, dots, data, uniforms: u, target, movers,
     // Draws only the stretches in view, and the small things only within `near` metres
     cull(frustum, eye, near = 9) { put(solid, runs[0].filter((r) => frustum.intersectsBox(r.box))); put(fine, runs[1].filter((r) => r.box.distanceToPoint(eye) < near && frustum.intersectsBox(r.box))); }, whole() { put(solid, runs[0]); put(fine, runs[1]); },
     // For a picture from the sea of a broken boat (damage/broken.js): cut off, lit by the sea and by what is left of the lamps. Returns what puts it back
@@ -87,6 +93,13 @@ export function createRoom(data, surfaces, words, { screens = null, keep = true 
       vertexShader: 'attribute vec2 aAt; varying vec2 vA, vU; varying vec3 vP; void main() { vA = aAt; vU = uv; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `varying vec2 vA, vU; varying vec3 vP; uniform sampler2D uScreens; uniform float uBright; ${LIT} ${HURT} ${more} void main() { vec3 n = normalize(cross(dFdx(vP), dFdy(vP))), v = normalize(cameraPosition - vP); float nv = clamp(abs(dot(n, v)), 0.02, 1.0); if (dot(n, v) < 0.0) n = -n; vec3 c = (${see}) * uBright * (0.72 + 0.28 * nv); if (uBads > 0) { float h = hurtAt(vP).x; if (h > 0.5) { vec2 q = vU - vec2(0.37, 0.58); float a = atan(q.y, q.x), r = length(q), cracks = h > 0.8 ? smoothstep(0.985, 1.0, abs(cos(a * 5.5 + 1.7 * sin(r * 9.0)))) + smoothstep(0.02, 0.0, abs(fract(r * 4.3 + 0.2 * sin(a * 3.0)) - 0.5)) * 0.5 : 0.0; c = vec3(0.0025) + falls(vec4(0.35)) * cracks * 0.05; } } c += mirrored(vP, reflect(-v, n), 0.22) * (0.02 + 0.6 * pow(1.0 - nv, 5.0)); gl_FragColor = vec4(c, 1.0); ${OUT} }` }); return this; },
     light(name, k = 1) { const l = LIGHTS[name]; u.uWhite.value.set(...l.white).multiplyScalar(k); u.uScreen.value.set(...l.screen); u.uRed.value.set(...l.red); u.uLantern.value.set(...l.lantern); u.uLamp.value.set(...l.shine).multiplyScalar(k); u.uNight.value.set(...l.night); u.uGlow.value.set(...l.lantern).multiplyScalar(0.004); u.uSign.value.set(...l.sign); u.uBright.value = { white: 1.0, night: 0.62, reserve: 0.7 }[name]; this.stale = true; }, stale: true,
+    // Hands the room to the graphics card piece by piece, one for each call: some fifty megabytes in one picture took 29 to 36 ms (timed 2027-01-02). `also`: more pictures it needs. Answers true when all is there
+    hand(renderer, also = []) {
+      if (!this.left) this.left = [...[words, ...also].filter(Boolean).map((t) => () => renderer.initTexture(t)), ...[...points, ['', index]].map(([n, a]) => () => {
+        const q = new THREE.BufferGeometry(), m = new THREE.Mesh(q, solid.material), s = new THREE.Scene(), to = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), room = u.uRoom.value; if (n) q.setAttribute(n, a); else { q.setAttribute(...points[0]); q.setIndex(a); }
+        q.setDrawRange(0, 0); q.boundingSphere = ball; m.frustumCulled = false; s.add(m); handed.push(q); u.uRoom.value = null; renderer.setRenderTarget(target, 0); renderer.render(s, STILL); renderer.setRenderTarget(to, face); u.uRoom.value = room; })];
+      this.left.shift()?.(); return !this.left.length;
+    },
     // The room as its own shiny things show it, drawn once from its middle. `slow`: one of the six sides in each picture, for a room that nobody sees yet; answers true when it is done
     mirror(renderer, slow = false) {
       if (!this.stale) return true; if (!this.cube) { this.cube = new THREE.CubeCamera(0.05, 30, target); this.cube.position.copy(from); this.cube.coordinateSystem = renderer.coordinateSystem; this.cube.updateCoordinateSystem(); this.cube.updateMatrixWorld(true); this.side = 0; }
@@ -94,6 +107,6 @@ export function createRoom(data, surfaces, words, { screens = null, keep = true 
       do { target.texture.mipmapsAutoUpdate = this.side === 5 && auto; renderer.setRenderTarget(target, this.side); renderer.render(s, this.cube.children[this.side]); this.side++; } while (!slow && this.side < 6);
       target.texture.mipmapsAutoUpdate = auto; renderer.setRenderTarget(to, face); renderer.toneMapping = map; u.uRoom.value = target.texture; u.uShine.value = 1; was?.add(g); if (!was) s.remove(g); g.visible = shown; if (this.side < 6) return false; this.cube = null; this.stale = false; return true;
     },
-    dispose() { for (const m of g.children) { m.geometry.dispose(); m.material.dispose(); } words?.dispose?.(); target.dispose(); } };
+    dispose() { for (const q of handed) q.dispose(); for (const m of g.children) { m.geometry.dispose(); m.material.dispose(); } words?.dispose?.(); target.dispose(); } };
   me.light('white'); return me;
 }

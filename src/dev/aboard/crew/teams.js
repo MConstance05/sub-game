@@ -35,9 +35,9 @@ export function createTeams(ways) {
 const at = (x, y, z, o = {}) => ({ x, y, z, tip: 8, turn: 6, roll: 0, curl: 0.22, ...o });
 export function work(kind, high, lead) {
   if (high < 0.72) return lead ? [() => ({ act: 'kneel', prop: 'wrench', for: [14, 24] })] : [() => ({ act: 'squat', for: [7, 12] }), () => ({ act: 'kneel', for: [8, 14] })];
-  const h = clamp(high, 0.85, 1.62), flat = { tip: -42, turn: 0, curl: 0.12 }; // palms against what has to stay where it is
+  const h = clamp(high, 0.85, 1.42), flat = { tip: -42, turn: 0, curl: 0.12 }; // palms against what has to stay where it is
   if (!lead) return [() => ({ l: at(-0.20, h + 0.10, -0.44, flat), r: at(0.20, h + 0.10, -0.44, flat), lean: 13, look: [0, clamp((1.5 - h) * 0.8, -0.1, 0.5)], for: [6, 10] }), () => ({ l: at(-0.20, h - 0.04, -0.43, flat), r: at(0.16, h + 0.16, -0.44, flat), lean: 15, look: [0.1, clamp((1.5 - h) * 0.8, -0.1, 0.5)], for: [5, 9] })];
-  const turns = { tip: h < 1.2 ? 5 - (h - 0.85) * 128 : -40 - (h - 1.2) * 30, turn: 0, roll: 42, curl: 0.78, rolls: kind === 'plug' || kind === 'shore' ? 9 : 5 }; return [() => ({ l: at(-0.17, h + 0.02, -0.43, flat), r: at(0.13, h, -0.40, turns), lean: 10, look: [0, clamp((1.5 - h) * 0.8, -0.1, 0.5)], prop: 'wrench', for: [6, 11] }), () => ({ l: at(-0.12, h - 0.08, -0.40, { ...turns, rolls: 0 }), r: at(0.15, h + 0.08, -0.41, turns), lean: 12, look: [0, clamp((1.5 - h) * 0.8, -0.1, 0.5)], prop: 'wrench', for: [5, 9] })];
+  const turns = { tip: h < 1.2 ? 5 - (h - 0.85) * 128 : -40 - (h - 1.2) * 30, turn: 0, roll: 42, curl: 0.78, cranks: kind === 'plug' || kind === 'shore' ? 75 : 55 }; return [() => ({ l: at(-0.17, h + 0.02, -0.43, flat), r: at(0.13, h, -0.40, turns), lean: 10, look: [0, clamp((1.5 - h) * 0.8, -0.1, 0.5)], prop: 'wrench', for: [6, 11] }), () => ({ l: at(-0.12, h - 0.08, -0.40, { ...turns, cranks: 0 }), r: at(0.15, h + 0.08, -0.41, turns), lean: 12, look: [0, clamp((1.5 - h) * 0.8, -0.1, 0.5)], prop: 'wrench', for: [5, 9] })];
 }
 // At a locker: doors open, gear out
 export const fetch = [() => ({ l: at(-0.17, 1.12, -0.38, { tip: 4, curl: 0.5 }), r: at(0.16, 1.28, -0.42, { tip: -6, curl: 0.5 }), lean: 9, look: [0, 0.2], for: [1.2, 1.9] }), () => ({ l: at(-0.15, 0.98, -0.36, { tip: 10, curl: 0.6 }), r: at(0.15, 1.02, -0.40, { tip: 10, curl: 0.6 }), lean: 14, look: [0, 0.4], for: [1.2, 2] })];

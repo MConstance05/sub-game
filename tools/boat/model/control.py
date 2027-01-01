@@ -31,13 +31,14 @@ def shell(m, boat):
     return frames
 
 def deck(m):
-    # Tiles, with the metal strip along both ways and the edge where the deck ends at the lagging
-    y = D; m.cell = .1; x1 = 5.0; m.grid((-x1, y, Z1), (2 * x1, 0, 0), (0, 0, Z0 - Z1), 0x4c565c, 'floor'); m.cell = .14
+    # Sheet vinyl, with the metal strip along both ways and the edge where the deck ends at the lagging
+    y = D; m.cell = .1; x1 = 5.0; m.grid((-x1, y, Z1), (2 * x1, 0, 0), (0, 0, Z0 - Z1), 0x4c565c, 'sheet'); m.cell = .14
+    for z in np.arange(Z0 + 1.9, Z1 - .5, 3.0): m.grid((-x1, y + .0012, z + .003), (2 * x1, 0, 0), (0, 0, -.006), 0x343c41, 'sheet') # vinyl in lengths, the joints welded with a darker cord
     for s in (-1, 1): m.box(.05, .006, Z1 - Z0, K['steel'], 'steel', r=.002, at=(s * 1.35, y + .003, (Z0 + Z1) / 2), skip='y'); m.box(.09, .1, Z1 - Z0, K['graphite'], at=(s * 4.32, y + .05, (Z0 + Z1) / 2), skip='y')
     for z in (-23.35, -13.35): m.box(1.1, .012, .7, K['dark'], 'rubber', r=.006, at=(0, y + .006, z), skip='y'); [m.box(1.02, .004, .02, 0x1e2123, 'rubber', r=.002, at=(0, y + .013, z - .3 + k * .05), skip='y') for k in range(13)]
     for z in (-20.9, -15.0): # lift-out plates with their screws
         for s in (-1, 1): 
-            with m.push((s * 1.05, y + .0015, z), UP): m.plate(rounded(.44, .6, .03, 3), .0035, 0x59636a, 'floor'); screws(m, [(x, q) for x in (-.18, .18) for q in (-.26, 0, .26)], .008, z=.0035)
+            with m.push((s * 1.05, y + .0015, z), UP): m.plate(rounded(.44, .6, .03, 3), .0035, 0x59636a, 'sheet'); screws(m, [(x, q) for x in (-.18, .18) for q in (-.26, 0, .26)], .008, z=.0035)
 
 def bulkhead(m, z, front, door, col):
     """The watertight bulkhead at the bow end: plate, stiffeners, coaming of the hatch and what hangs on it. front: +1 it looks at +z"""

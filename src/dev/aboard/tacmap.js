@@ -11,7 +11,7 @@ const three = (a) => String(Math.round((((a * 180) / Math.PI) % 360 + 360) % 360
 
 /** The sea floor as a picture, once per match */
 export function reliefOf(terrain, n = 768) {
-  const size = WORLD.hardRadius * 2, c = Object.assign(document.createElement('canvas'), { width: n, height: n }), g = c.getContext('2d'), im = g.createImageData(n, n), h = new Float32Array(n * n), stops = [[-460, 5, 19, 27], [-300, 9, 34, 46], [-180, 17, 56, 70], [-90, 33, 84, 98], [-25, 44, 98, 108], [-0.1, 56, 112, 118], [0, 58, 62, 54], [120, 92, 96, 86]];
+  const size = WORLD.hardRadius * 2, c = Object.assign(document.createElement('canvas'), { width: n, height: n }), g = c.getContext('2d', { willReadFrequently: true }) /* drawn into pictures that the processor draws: kept by the card it would have to be fetched back each time */, im = g.createImageData(n, n), h = new Float32Array(n * n), stops = [[-460, 5, 19, 27], [-300, 9, 34, 46], [-180, 17, 56, 70], [-90, 33, 84, 98], [-25, 44, 98, 108], [-0.1, 56, 112, 118], [0, 58, 62, 54], [120, 92, 96, 86]];
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) h[j * n + i] = terrain.heightAt((i + 0.5) / n * size - size / 2, (j + 0.5) / n * size - size / 2);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const v = h[j * n + i], r = h[j * n + Math.min(n - 1, i + 1)], d = h[Math.min(n - 1, j + 1) * n + i]; let s = 1; while (s < stops.length - 1 && v > stops[s][0]) s++; const a = stops[s - 1], b = stops[s], t = Math.min(1, Math.max(0, (v - a[0]) / (b[0] - a[0]))), light = 1 + Math.min(0.35, Math.max(-0.35, (v - r + v - d) * 0.02)), cut = Math.floor(v / 50) !== Math.floor(r / 50) || Math.floor(v / 50) !== Math.floor(d / 50), shore = v > 0 !== r > 0 || v > 0 !== d > 0, k = light * (shore ? 1.8 : cut ? 1.45 : 1); for (let q = 0; q < 3; q++) im.data[(j * n + i) * 4 + q] = (a[q + 1] + (b[q + 1] - a[q + 1]) * t) * k; im.data[(j * n + i) * 4 + 3] = 255; }
   g.putImageData(im, 0, 0); return { canvas: c, size };
@@ -61,7 +61,7 @@ export function createTacmap(state, { name, order = () => {} } = {}) {
   }
   let last = -9, next = STRIP * 99, first = true;
   return { texture, view: v, size: [W, H], draw,
-    update(t, renderer) { if (!state.me) return; if (first) { draw(); texture.needsUpdate = true; first = false; last = t; return; } if (next >= H) { if (t - last < 0.12) return; last = t; draw(); next = 0; } part.image.data = g.getImageData(0, next, W, STRIP).data; renderer.copyTextureToTexture(part, texture, null, place.set(0, next, 0)); next += STRIP; },
+    update(t, renderer, each = 0.12) { if (!state.me) return; if (first) { draw(); texture.needsUpdate = true; first = false; last = t; return; } if (next >= H) { if (t - last < each) return; last = t; next = 0; } g.save(); g.beginPath(); g.rect(0, next, W, STRIP); g.clip(); draw(); g.restore(); /* only the piece that is sent: the whole table in one go took 5 to 11 ms */ part.image.data = g.getImageData(0, next, W, STRIP).data; renderer.copyTextureToTexture(part, texture, null, place.set(0, next, 0)); next += STRIP; },
     point(u, w) { if (u === null) { v.finger = null; return null; } const x = u * W, y = w * H, on = x > MAP[0] && y > MAP[1] && x < MAP[0] + MAP[2] && y < MAP[1] + MAP[3]; v.finger = on ? [x, y] : null; return on ? 'map' : v.spots.find((s) => x > s.at[0] && y > s.at[1] && x < s.at[0] + s.at[2] && y < s.at[1] + s.at[3])?.id ?? null; },
     press(u, w) {
       const id = this.point(u, w); if (!id) return null; const [k, q] = id.split(':'); state.word = null;

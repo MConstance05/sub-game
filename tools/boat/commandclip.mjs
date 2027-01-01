@@ -15,7 +15,7 @@ try {
   }
   await page.evaluate(() => { window.aboard.enter(true); window.aboard.order('crew', { thr: 3 }); }); await stand([0, 2.9, -20.6], 0, 0.06);
   await take('1-under-water', 6, async () => { await page.waitForTimeout(2500); await views({ 'pilot.0': 'keel', 'pilot.1': 'stern' }); });
-  await page.evaluate(() => window.aboard.order('crew', { depth: 20 })); await until(() => -window.game.interp.latest.me.y < 21 && window.game.stage.objects.get('me').userData.mastsUp > 0.9); await views({ 'pilot.0': 'fore', 'pilot.1': 'mast' });
+  await page.evaluate(() => window.aboard.order('crew', { depth: 20 })); await until((q) => -window.game.interp.latest.me.y < 21 && window.game.stage.objects.get('me').userData.mastsUp > (q ? 0.4 : 0.95), !!stills); await views({ 'pilot.0': 'fore', 'pilot.1': 'mast' });
   await take('2-surface', 7, async () => { await page.waitForTimeout(3000); await page.evaluate(() => window.aboard.order('view', { views: { 'pilot.0': 'fore', 'pilot.1': 'mast', turn: 1.1 } })); });
   await page.evaluate(() => { window.aboard.sit('table'); window.aboard.ship.map.view.mode = 'strike'; const m = window.game.interp.latest.me; for (let i = 0; i < 24; i++) { const a = i * 2.4, r = 900 + i * 60, x = m.x + Math.cos(a) * r, z = m.z + Math.sin(a) * r; if (window.game.terrain.heightAt(x, z) > -60 || Math.hypot(x, z) > 1700) continue; window.aboard.order('strike', { list: [{ x, z, w: 'icbm' }] }); if (!window.aboard.plan.strike[0]?.why) return; } throw new Error('no target'); }); await page.waitForTimeout(2500);
   await take('3-launch-key', 7, async () => { await page.waitForTimeout(1200); await page.evaluate(() => window.aboard.order('propose')); await page.waitForTimeout(1600); await page.keyboard.press('Enter'); });
