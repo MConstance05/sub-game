@@ -814,12 +814,16 @@ function happen(e) {
         hud.note(`Hit by ${CAUSES[e.k]}: ${e.d}% damage${parts.length ? `<small>${parts.join(', ')}</small>` : ''}`, 'ribbons', 5000, 'bad');
       } else { hud.note(`${{ missile: 'Missile', icbm: 'SLBM', deep: 'Deep SLBM', nuketorp: 'Nuclear torpedo', rocket: 'Canister', podgun: 'Gun', tide: 'Tidal wave', orbital: 'Orbital strike', mine: 'Mine', jetmissile: 'Anti-ship missile', bomb: 'Bomb', sdb: 'Small bomb', cannon: 'Jet gun', doorgun: 'Door gun', jetnuke: 'Nuclear bomb' }[e.k] ?? 'Torpedo'} hit: ${e.d}%${e.broken.length ? `<small>${e.broken.map((k) => NAMES[k]).join(', ')} damaged</small>` : ''}`, 'ribbons', 5000, 'good'); sound.good(); }
       break;
+    case 'hulk': // a lost boat that was still whole
+      if (e.k === 'implode') { const key = `hk${e.i}`; stage.implode(key, { x: e.x, y: e.y, z: e.z, h: e.h, p: e.p, r: e.r, v: 0, sc: e.sc, fz: e.fz }); sound.implode(sound.at(e.x, e.y, e.z)); } else sound.breakup(sound.at(e.x, e.y, e.z, 2200));
+      break;
     case 'sunk': {
       play.sunk.add(e.id); stage.echoes.drop(e.id); play.contacts.delete(e.id); planSunk(e.id);
       const mineSunk = e.id === meId, wreck = { x: e.x, y: e.y, z: e.z, h: e.h, p: e.p, r: e.r, v: e.v, sc: e.sc, dt: e.dt, xp: e.xp, k: e.k }, key = mineSunk ? 'me' : `s${e.id}`;
       if (e.crushed) {
-        stage.implode(key, wreck);
+        stage.implode(key, { ...wreck, fz: e.fz });
         sound.implode(sound.at(e.x, e.y, e.z));
+      } else if (e.wh) { stage.gone.add(key); sound.breakup(sound.at(e.x, e.y, e.z, 3600)); // it goes on by itself, as the host says
       } else { stage.wreck(key, wreck); sound.breakup(sound.at(e.x, e.y, e.z)); }
       hud.note(e.by ? `${who(e.by)} sank ${e.id === selfId ? '<b>you</b>' : who(e.id)}` : `${who(e.id)} ${e.id === selfId ? 'were' : 'was'} lost to ${CAUSES[e.k] ?? 'the sea'}`, 'feed', 10000);
       if (e.by === meId) hud.note('Submarine sunk', 'ribbons', 6000, 'good big');

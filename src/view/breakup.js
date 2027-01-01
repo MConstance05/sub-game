@@ -192,6 +192,7 @@ export function createBreakup(stage) {
       });
     },
     clear() { wrecks.forEach(remove); wrecks = []; },
+    pieces() { return wrecks.flatMap((w) => w.pieces.map((p) => ({ o: p.o, age: w.t, squash: p.squash ?? 0 }))); }, // for whoever shows what is inside of them
     middle(w, out) { // where a camera should look
       if (!w.pieces.length) return out.copy(w.at);
       out.set(0, 0, 0); let n = 0;

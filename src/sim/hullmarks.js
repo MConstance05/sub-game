@@ -23,8 +23,9 @@ export function hole(g, s, at, cause) {
   if (full) s.scars.splice(old, 1); s.scars.push(mark); lose(g, s, placesUnder(mark, s)); s.dents = s.dents.filter((d) => apart(s, d, [z, a]) > size * 0.45); return z;
 }
 // much: 0 to 1, how hard it was pressed in. Struck in the same place again, a dent gets deeper and wider instead of there being two
-export function dent(g, s, at, much, wide = 0) {
-  const [z, b] = facing(s, at), a = offSail(g, b, 0.7, 0.2, s, z), m = clamp(much, 0.12, 1), size = 2.7 + 2.6 * m + wide + g.random() * 0.8, old = s.dents.find((d) => apart(s, d, [z, a]) < Math.max(d[2], size) * 0.55);
+export const dent = (g, s, at, much, wide = 0) => dentAt(g, s, ...facing(s, at), much, wide);
+export function dentAt(g, s, z, b, much, wide = 0) { // by its place on the hull
+  const a = offSail(g, b, 0.7, 0.2, s, z), m = clamp(much, 0.12, 1), size = 2.7 + 2.6 * m + wide + g.random() * 0.8, old = s.dents.find((d) => apart(s, d, [z, a]) < Math.max(d[2], size) * 0.55);
   if (old) { s.dents = s.dents.map((d) => (d === old ? [d[0], d[1], r1(Math.min(8, Math.max(d[2], size) + 0.5)), r2(Math.min(1, Math.max(d[3], m) + Math.min(d[3], m) * 0.4))] : d)); return z; }
   s.dents = [...s.dents, [r1(z), r2(a), r1(size), r2(m)]].slice(-DENT.most); return z;
 }
