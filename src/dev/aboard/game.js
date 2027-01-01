@@ -29,7 +29,7 @@ export async function start(game) {
   const { stage, play, interp, hud, sound } = game, query = new URLSearchParams(location.search || (/nextboat-mate/.test(location.hash) ? '?mate' : '')), back = wasAboard(); if (back && !query.has('mate')) query.set('mate', back.next); let joins = query.has('mate'), self = 'me'; const draw = stage.render.bind(stage), rawSend = Session.prototype.send, rawReceive = Session.prototype.receive, kit = await loadAboard();
   let bill = joins ? createWatchbill() : createWatchbill().board('me', 'Captain'); const me = () => (interp.latest?.me?.alive ? interp.latest.me : null), off = () => game.round?.settings?.off ?? game.round?.off ?? [];
   let ship = null, inside = false, round = null, last = performance.now(), cost = 0, plan = { route: [], marks: [], strike: [], lock: null, conn: freshConn(), tasks: [], names: {} }, people = [], lock = null, waiting = joins ? 'Looking for the captain' : '', left = false, rehearse = 0;
-  const box = Object.assign(document.createElement('div'), { id: 'aboard', hidden: true }); box.innerHTML = '<i></i><p></p><dl></dl><ul></ul><ol></ol><b></b>'; document.body.append(box); const [dot, line, list, roll, todo, big] = box.children;
+  const box = Object.assign(document.createElement('div'), { id: 'aboard', hidden: true }); box.innerHTML = '<i></i><p></p><dl></dl><ul></ul><ol></ol><b></b><s hidden></s>'; document.body.append(box); const [dot, line, list, roll, todo, big, mark] = box.children;
   const say = (t, how = '') => { const s = ({ good: 'good', bad: 'bad' })[how] ?? ''; if (game.round) hud.note(esc(t), 'ribbons', 3000, s); if (how === 'bad' && game.round) sound.denied(); }, note = (t, c) => { const l = ship?.state.log; if (l) { l.push([interp.latest?.now ?? 0, t.toUpperCase(), c]); if (l.length > 40) l.shift(); } };
 
   // ---- the boat's common plan: on the captain's page it is made, on the others it is a copy
@@ -92,12 +92,12 @@ export async function start(game) {
   // The watch bill says who sits where, and here the body follows: at once, also from one end of the room to the other, so that nobody has to run
   function settle() {
     if (!ship) return; const want = bill.seatOf(my()), have = ship.post?.id ?? null; if (want === have || (!want && have && !stationOf(have))) return; if (have) ship.use(); ship.keys.clear(); release();
-    if (want) { const p = next.posts.find((q) => q.id === want); ship.who.climb = null; ship.who.at = [...p.at]; ship.who.yaw = p.facing; ship.use(); }
+    if (want) { const p = next.posts.find((q) => q.id === want); ship.who.climb = null; ship.who.at = [...p.at]; ship.who.yaw = p.facing; ship.use(undefined, { kind: 'post', post: p }); }
   }
   const release = () => { for (const k of [...play.keys]) play.keys.delete(k); };
   const mine = () => (ship?.post && stationOf(ship.post.id) ? [stationOf(ship.post.id)] : []), may = (o) => { const no = bill.may(my(), o); return no ? refusal(bill, no, o) : null; };
   const asked = () => { const s = bill.seatOf(my()), q = s && bill.wish(s); return q && q !== my() ? q : null; };
-  function use() { const o = ship.near(); if (ship.post) { if (stationOf(ship.post.id)) rise(); else ship.use(); } else if (o?.kind === 'post' && stationOf(o.post.id)) sit(o.post.id); else ship.use(); }
+  function use() { const o = ship.near(); if (ship.post) { if (stationOf(ship.post.id)) rise(); else ship.use(); } else if (o?.kind === 'post' && stationOf(o.post.id)) sit(o.post.id); else if (o?.off) { say(`${o.name}: ${o.off}`, 'bad'); } else ship.use(); }
 
   // ---- what the screens and the table show: the captain's own picture of the match, nothing more
   const known = new Map();
@@ -116,10 +116,13 @@ export async function start(game) {
   }
   const html = (el, t) => { if (el.dataset.t !== t) { el.dataset.t = t; el.innerHTML = t; } };
   const keysHtml = (l) => l.map(([k, t]) => `<div><dt>${k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('')}</dt><dd>${t}</dd></div>`).join('');
+  // Beside the one thing that E means: what else is within reach, so that it is plain that looking at it is all it takes. And the mark on the thing itself
+  function also(o) { const l = ship.beside(o).slice(0, 2); return l.length ? `<small class="also">${o ? 'or look at' : 'look at'} ${l.map((q) => ({ door: 'the door', ladder: q.name.includes('up') ? 'the ladder above you' : 'the hole in the deck', post: q.post?.name })[q.kind] ?? q.name).join(', ')}</small>` : ''; }
+  function aim(o) { const q = o?.at && inside ? ship.onScreen(o.at) : null; mark.hidden = !q; if (q) { mark.style.left = `${q[0] * 100}%`; mark.style.top = `${q[1] * 100}%`; mark.classList.toggle('off', !!o.off); } }
   function words() {
     if (!game.round && !waiting) { box.hidden = true; return; } box.hidden = false; const crewed = bill.size > 1 || joins, sits = mine()[0], post = ship?.post, o = ship && !post && inside ? ship.near() : null;
     html(big, game.round && !(joins && mate.lost) ? '' : esc(joins && mate.lost && game.round ? 'No word from the captain' : waiting)); dot.hidden = !inside || !!post; box.classList.toggle('table', inside && post?.use === 'table');
-    html(line, !game.round || !inside ? '' : post ? post.name : o ? `<kbd>E</kbd> ${o.name}` : '');
+    html(line, !game.round || !inside ? '' : post ? post.name : o ? `<span class="${o.off ? 'off' : ''}"><kbd>E</kbd> ${o.name}${o.off ? ` <small>${o.off}</small>` : ''}</span>${also(o)}` : also(null)); aim(o);
     const extra = post?.use === 'table' ? [['Mouse', 'point'], ['Click', 'touch'], ['Wheel', 'zoom']] : [], fights = sits === 'command' && (bill.size === 1 || bill.charge('weapons').ids.includes(my())) ? [['1', 'torpedo'], ['2', 'missile'], ['3', 'decoy']] : [];
     html(list, !game.round || !ship ? '' : post && inside ? keysHtml([...extra, ...(sits ? STATIONS[sits].help : []), ...fights, [', .', 'other station'], ['Y', 'outside'], ['E', 'get up']]) : inside ? keysHtml([[', .', 'go to a station'], ['Y', 'outside']]) : '');
     // Who has what. Somebody alone outside needs none of it: that is the game as it always was

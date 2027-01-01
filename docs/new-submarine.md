@@ -2,6 +2,8 @@
 
 The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and commissioned the new submarine on 31 December 2026. It is built on the branch `feature/new-submarine`. **Today's submarine stays in the public game until the owner says otherwise**: everything here is loaded only in development builds, and only with the word `nextboat` in the address. The earlier grey prototype (`npm run walk`, `src/dev/walk`) is kept for comparison.
 
+**What comes next:** [submarine-requirements.md](submarine-requirements.md), everything the owner asked for on 2 January 2027 with its state, and [submarine-shared.md](submarine-shared.md), what all workstreams share and which files belong to whom. Read both before working on it.
+
 ## Try it
 
 `npm run dev`, then open `/?nextboat`, start a match and press **Y**.
@@ -26,8 +28,8 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 | B | Finished exterior with 60 moving doors and hatches; finished control room, light, crew at their stations | Approved for continued development on 1 January 2027; one more independent review before it is final |
 | C | Helm, table, weapons and sonar stations in a real match; inside and outside; first shared control | Stations for crews of one to four, orders and an AI crew done (`docs/crew-stations.md`), to be tried by people |
 | D | The other rooms finished: torpedo room, missile rooms, mess, cabins, machinery, reactor, engines | All rooms finished in a first version; seen together and corrected |
-| E | Damage, flooding, pressure, repair teams | Not begun. Needs D's rooms, the damage design (docs of its pull request) and the shared firing rules |
-| F | Several players over the network, crews in the lobby | Not begun. Needs C tried and roles decided |
+| E | Damage, flooding, pressure, repair teams | Ordered on 2 January 2027. First one compartment as a playable demonstration |
+| F | Several players over the network, crews in the lobby | Crews of one to four work (`docs/crew-stations.md`), also handing over command; to be tried by people |
 | Release | Replaces today's submarine | Only after the owner's approval. Needs hit shapes, map icons and port panel, guide, balance, budgets |
 
 ### What each stage still needs

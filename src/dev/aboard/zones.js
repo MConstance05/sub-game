@@ -10,6 +10,9 @@ export const ZONES = [
   zone('reactor', 'reactor', 0, 18.5, 28), zone('auxiliary.1', 'auxiliary', 1, 28, 39), zone('auxiliary.2', 'auxiliary', 2, 28, 39), zone('auxiliary.3', 'auxiliary', 3, 28, 39), zone('engine', 'engine', 0, 39, 54),
 ];
 export const zoneAt = (x, y, z, near = null) => ZONES.find((q) => q.box[4] <= z && z < q.box[5] && q.box[2] <= y && y < q.box[3]) ?? near;
+// What people call them, for the words on doors and ladders
+export const NAMES = { 'torpedo.1': 'office and stores', 'torpedo.2': 'forward berths', 'torpedo.3': 'torpedo room', 'cruise.1': 'forward missile room', 'cruise.2': 'forward missile room, middle deck', 'cruise.3': 'forward missile room, lower deck', control: 'control room', lobby: 'lobby', mess: 'mess', cabins: 'cabins', bunks: 'berths', 'silos.1': 'missile room', 'silos.2': 'missile room, middle deck', 'silos.3': 'missile room, lower deck', reactor: 'reactor passage', 'auxiliary.1': 'machinery control', 'auxiliary.2': 'auxiliary machinery', 'auxiliary.3': 'pumps and tanks', engine: 'engine room' };
+export const placeAt = (x, y, z) => { const q = zoneAt(x, y, z); return q && { id: q.id, name: NAMES[q.id] ?? q.id }; };
 // Each: { id, a, b (names of zones), p: four corners, door: the door's name or null }
 export function portalsOf(boat) {
   const out = [], put = (id, p, u, v, door = null) => { const a = zoneAt(...u), b = zoneAt(...v); if (a && b && a !== b) out.push({ id, a: a.id, b: b.id, p, door }); };
