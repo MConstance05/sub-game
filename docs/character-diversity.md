@@ -1,6 +1,36 @@
 # Character diversity
 
-How the detailed crew becomes many different people. **The owner approved this architecture on 30 December 2026, reviewed the trial, refused its third face and commissioned the full first set in one pass. That set is made, and the owner approved its look on the same day. On 31 December the owner approved preparing it for release.** In the branch of pull request 130 these are the only crews; nothing of those before is fetched any more. It goes live with the final word of the owner.
+How the detailed crew becomes many different people. **The owner approved this architecture on 30 December 2026, reviewed the trial, refused its third face and commissioned the full first set in one pass. That set is made, and the owner approved its look on the same day. On 31 December the owner approved preparing it for release, and on 1 January 2027 publishing it once the comparison below was acceptable.** These are the only crews; nothing of those before is fetched any more.
+
+## The release: against main with both performance updates (1 January 2027)
+
+Main 67697cf (#156 and #157) and this, twelve runs each in turns, owner's computer (Ryzen 7 9800X3D, RTX 5070 Ti), 3440 x 1440, high. Frames a second: average (slowest 1% / slowest 0.1%), the middle run of each:
+
+| Scene | Main | With these crews |
+|---|---|---|
+| Standard match | 439 (266 / 221) | 440 (273 / 225) |
+| Three destroyers and four cargo ships close by | 292 (224 / 190) | 272 (209 / 178) |
+| Carrier and its group from the air | 170 (118 / 80) | 161 (93 / 75) |
+| On the flight deck, eye level | 199 (133 / 82) | 185 (144 / 127) |
+| Aircraft leave a full deck | 223 (173 / 128) | 213 (167 / 156) |
+| Largest fleet of the lobby | 144 (119 / 106) | 138 (104 / 80) |
+
+| | Main | With these crews |
+|---|---|---|
+| Recorded frames over 16.67 ms, all runs together | 5 | 5 |
+| Longest of them | 22 ms | 21 ms |
+| Graphics memory after loading (budget 1,600 MB) | 1,440 MB | 1,511 MB |
+| Most in play, after other matches (guide 1,700 MB) | 1,562 MB | 1,639 MB |
+| Script memory, largest fleet | 597 MB | 656 MB |
+| First visit until the menu (middle of 5) | 15.2 s | 17.2 s |
+| Later visits until the menu (middle of 5) | 8.1 s | 8.9 s |
+
+- **Correction:** 1,583 MB was given before as the most in play. That held for a session of carrier scenes only, and still does (1,584). With a standard match before them it is 1,639. Main grows by the same 55 MB; the crews add 77 in both.
+- **Cargo ships:** the doubled draw calls came from one crew drawn as two groups. What is left costs about 0.25 ms a frame with three destroyers and four cargo ships close by.
+- **Slow patch:** about a fifth of a second of frames of 10 to 14 ms, some 62 seconds after the browser was started, in 11 of 12 runs (main: 1 of 12). It falls into whatever is on the screen then, here the carrier from the air, and is why the slowest 1% is worse there. It did not come in six runs with the browser's own records switched on, so **the cause is still not known.**
+- **Thirty minutes of battle after battle:** 258 frames a second in the first quarter, 262 in the last, memory level, no program built in play. Rounds of matches, carriers, weapons, blasts, maps and the guide leave nothing of the crews behind.
+- **Exceptions:** draw calls on the flight deck (43 more than main) and the first download (48.6 MB), in `tools/perf/exceptions.json`, just above what was counted, until 2027-06-30. No budget and no check was changed.
+- **Not measured:** weaker graphics cards.
 
 ## Getting ready for release: against the main of 31 December
 
