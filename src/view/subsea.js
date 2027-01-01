@@ -14,7 +14,7 @@ import { createLapping } from './lapping.js';
 
 let STEM = 53.6, LONG = 101.6, REST = 2.4; const G = 9.81, N = 27, R = Math.random, j = (k) => (R() - 0.5) * k, soft = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const ALONG = Array(N), WIDE = Array(N), measure = () => { for (let i = 0; i < N; i++) { ALONG[i] = STEM - (i / (N - 1)) * LONG; WIDE[i] = radiusAt(-ALONG[i]); } }; measure(); // metres forward of the middle, and how thick the hull is there
-let front = null; export const takeSea = (stem, long, rest, bow = null) => { STEM = stem; LONG = long; REST = rest; front = bow; measure(); }; // for the model of the next submarine, which has a bow wave of its own too (src/dev/aboard/bowflow.js)
+let front = null; export const takeSea = (stem, long, rest, bow = null) => { STEM = stem; LONG = long; REST = rest; front = bow; measure(); }; // for the model of the next submarine, which has a bow wave of its own too (bowflow.js of the new boat)
 const PARTS = [46, 34, 20, 4, -14, -34]; // each part of the hull that can come out and fall back by itself
 const PITCH = 2.1, PITCH_CALM = 0.3, HEAVE = 1.25, HEAVE_CALM = 0.24; // how fast it rocks and bobs, and how soon that dies away
 

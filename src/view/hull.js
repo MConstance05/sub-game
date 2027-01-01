@@ -154,7 +154,7 @@ export const bendAt = (z, z0, amount) => -amount * (Math.sqrt((z - z0) ** 2 + 9)
 // `share` gives a second material the damage of the first. `parts`: false for the skin and 'fixed' for what is bolted onto it;
 // 'moving' for doors, planes and the launcher, which carry the place on the hull where they rest in _rest; 'loose' for
 // the torn ends of a broken boat; 'inside' for the interior, which is lit by its own lamps and by whatever is burning
-// `coat`: another pattern than PAINT, with what it adds on top (src/dev/aboard/coat.js, for the next submarine)
+// `coat`: another pattern than PAINT, with what it adds on top (coat.js of the new boat, for the next submarine)
 export function hullMaterial(options, share, parts = false, coat = null) {
   const mat = throughWater(new THREE.MeshStandardMaterial({ ...options, side: THREE.DoubleSide }));
   const u = share ?? { uScars: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uDents: { value: Array.from({ length: MAX_DENTS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uDeep: { value: new Array(MAX_DENTS).fill(0) }, uDented: { value: 0 }, uCrush: { value: 0 }, uBurn: { value: 0 }, uCut: { value: new THREE.Vector2(...WHOLE) }, uBend: { value: new THREE.Vector2() }, uHull: { value: new THREE.Matrix4() }, uSail: { value: 0 }, ...wetUniforms() };
