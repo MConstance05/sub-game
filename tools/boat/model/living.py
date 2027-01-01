@@ -26,11 +26,11 @@ def washroom(m, d, s, wet):
             with m.push((X(x), d.y, z), ('y', 0 if o > 0 else np.pi)): # front to the middle
                 if wet: shower(m, .622, 2, 1.0, shut=(k, j) == (0, 1), side_=1 if j else -1, name=f'curtain.shower.{k * 2 + j}')
                 else:
-                    with m.part(f'wc.port.{k * 2 + j}'), m.push((0, 0, -.20)): toilet(m)
+                    with m.part(f'wc.port.{k * 2 + j}'), m.push((0, 0, -.20)): toilet(m, lid=False)
                     [m.box(.008, 1.1, 1.0, INOX, 'steel', r=.002, at=(q * .306, .55, 0)) for q in (-1, 1)]
                     with m.push((.302, .72, .05), ('y', -np.pi / 2)): roll(m)
                     with m.push((-.302, .85, .10), ('y', np.pi / 2)): pull(m, 0, 0, 0, .35)
-                    with m.push((0, 1.5, -.50)): plaque(m, 'OPEN SEA VALVE. FLUSH. SHUT BOTH', .014, .26, 0xb9b4a0, INK_)
+                    with m.push((0, 1.36, -.50)): plaque(m, 'OPEN SEA VALVE. FLUSH. SHUT BOTH', .014, .26, 0xb9b4a0, INK_)
             # its door stands open into the cell, or is shut
             zd = z + o * .49; w = .58; hx = X(x) - .29
             if not wet: 
@@ -147,10 +147,11 @@ def radio(m, d):
     with m.push((-1.0, d.y + 1.5, -12.865)): m.push((0, .1, .0)); clock(m, .08); m.pop(); m.word('ZULU', .03, at=(0, -.03, .002), ink=INK_)
     leaf(m, -.725, d.y, -10.32, .68, np.pi, '', W_); sign(m, d, -.655, 1.62, -11.35, 'X', 'RADIO ROOM', h=.045); sign(m, d, -.655, 1.50, -11.35, 'X', 'RESTRICTED: RADIO WATCH ONLY', h=.022, col=0x8a1f18)
     with m.push((-.655, d.y + 1.18, -11.13), ('y', np.pi / 2)): m.box(.09, .14, .03, K['graphite'], 'plastic', r=.006, at=(0, 0, .015)); [m.box(.018, .016, .006, K['grey'], 'plastic', r=.002, at=(-.024 + i * .024, .02 - j * .022, .032)) for i in range(3) for j in range(4)]; m.dot(0xff5a45, .004, at=(.03, .055, .0305))
+WC1, WC2 = (-.78, .84), (-.44, .44) # how far the pipes behind the two single toilets run to both sides
 def watchroom(m, d):
     """The small toilet of the watch and what stands in the lobby"""
     walls(m, d, 'watch', P_, P_, sides=dict(a=(W_, P_), b=(P_, W_))); tiles(m, d, 1.5, 3.6, -10.15, -8.49, 0x6f7f80)
-    with m.part('wc.lobby'), face(m, d, 'wc.lobby', 'x'): toilet(m)
+    with m.part('wc.lobby'), face(m, d, 'wc.lobby', 'x'): chase(m, *WC1, -.43); toilet(m, back=.43, span=WC1)
     with m.part('wc.lobby.basin'), face(m, d, 'wc.lobby.basin', 'Z'): basins(m, m.w, m.h, m.l, 1, deep=.12)
     with m.push((1.86, d.y, -10.15)): washlight(m, .3, 1.88, .03, .5)
     with m.push((2.45, d.y + .75, -8.50), ('y', np.pi)): roll(m)
@@ -290,7 +291,7 @@ def officers_wash(m, d):
     tiles(m, d, -5.4, -2.42, -11.03, -7.85, 0x6f7f80); walls(m, d, 'wash', P_, P_, sides=dict(a=(P_, W_)))
     with m.part('wc.officers.basins'), face(m, d, 'wc.officers.basins', 'X'): basins(m, m.w, m.h, m.l, 2)
     with m.push((-5.02, d.y, -10.48), ('y', np.pi / 2)): washlight(m, .7, 1.94, .06, .5)
-    with m.part('wc.officers'), face(m, d, 'wc.officers', 'X'): toilet(m)
+    with m.part('wc.officers'), face(m, d, 'wc.officers', 'X'): chase(m, *WC2, -.42); toilet(m, back=.42, span=WC2)
     with m.push((-4.1, d.y + .75, -9.02), ('y', np.pi)): roll(m)
     with m.part('wc.officers.shower'), m.push((-4.50, d.y, -8.415), ('y', np.pi / 2)): shower(m, 1.05, 2, .80, side_=-1)
     for z, t in ((-9.90, .0), (-8.97, .0)): leaf(m, -3.17, d.y + .12, z, .74, -np.pi / 2 if z > -9 else np.pi + .1, '', (CREAM, 'paint'), 1.7, louvre=False) if z < -9 else None

@@ -9,6 +9,7 @@ import { createDoor } from './door.js'; import { createInside } from '../walk/in
 import { createMoves } from './moves.js';
 import { createRooms, isFinished, loadZone } from './rooms.js'; import { ZONES, portalsOf, zoneAt } from './zones.js';
 import { readSurfaces, createRoom } from './room.js';
+import { createMirrors } from './mirrors.js';
 import { createDisplays } from './displays.js';
 import { createTacmap, reliefOf } from './tacmap.js';
 import { loadCrew, createWatch } from './crew.js';
@@ -25,7 +26,7 @@ export function createAboard(kit, { terrain, order = () => {}, height = 1.79 } =
   const hatches = next.doors.filter((d) => d.kind === 'hatch'), doors = hatches.map((d) => { const q = portalsOf(next).find((p) => p.door === d.id), [into, from] = [q.a, q.b].sort((a, b) => middle(b) - middle(a)); return createDoor(d, into, from); }), finished = ZONES.filter((z) => z.id !== 'control' && isFinished(z.id)), ready = (p) => { const [x, y, z] = p.box ?? p.ball?.[0] ?? p.tube[0].map((v, i) => (v + p.tube[1][i]) / 2), q = zoneAt(x, y, z); return !!q && isFinished(q.id); };
   const boat = { ...next, parts: next.parts.filter((p) => !ready(p)), crew: [] }, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(68, 1, 0.035, 120), room = createRoom(kit.data, kit.surfaces, kit.words), lamps = lampsFor(scene), displays = createDisplays({ boat: next }), state = displays.state;
   state.terrain = terrain; state.relief = reliefOf(terrain); state.me = null; const map = createTacmap(state, { name: displays.name, order }), who = createMover({ ...next, parts: [...next.parts, ...Object.values(solids).flat().map((box, i) => ({ id: `solid.${i}`, box }))] }, { height, at: [0.95, 2.9, -13.6] }), watch = createWatch({ posts: next.posts, boat: next }), rest = createInside(boat, null, { without: finished.map((z) => z.box) }), plain = rest.scene.children.filter((o) => doors.some((d) => o.position.distanceTo(new THREE.Vector3(...d.at)) < 1e-3)), rooms = createRooms(next, kit.surfaces, state, { first: { control: room } }), moves = createMoves(rooms, state); who.yaw = -0.12; who.pitch = -0.05;
-  room.show(displays.where, displays.texture).show((id) => (id === 'table' ? [0, 0, 1, 1] : null), map.texture); scene.add(rooms.group, watch.group);
+  room.show(displays.where, displays.texture).show((id) => (id === 'table' ? [0, 0, 1, 1] : null), map.texture); const mirrors = createMirrors(rooms, { walls: next.parts.filter((p) => p.kind === 'wall' && p.box).map((p) => p.box) }); scene.add(rooms.group, watch.group, mirrors.mesh);
   // The grey rooms leave out the box where the finished one stands: a point is dropped only where all four planes drop it
   const planes = [[0, 0, -1, BOX[4]], [0, 0, 1, -BOX[5]], [0, -1, 0, BOX[2]], [0, 1, 0, -BOX[3]]].map(([x, y, z, d]) => new THREE.Plane(new THREE.Vector3(x, y, z), d)), holes = new WeakSet(), hollow = () => rest.scene.traverse((o) => { if (o.isMesh && !holes.has(o.material)) { holes.add(o.material); o.material.clippingPlanes = planes; o.material.clipIntersection = true; o.material.needsUpdate = true; } });
   let alarm = null, light = 0, t = 0, zoom = 0, wantZoom = 0, finger = [0.5, 0.4], bob = 0, stride = 0, close = 0; const lean = [0, 0, 0], keys = new Set(), E = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -53,13 +54,13 @@ export function createAboard(kit, { terrain, order = () => {}, height = 1.79 } =
     },
     paint(renderer) {
       me.renderer = renderer; const size = renderer.getSize(new THREE.Vector2()), a = size.x / size.y; if (cam.aspect !== a) { cam.aspect = a; cam.updateProjectionMatrix(); } cam.updateMatrixWorld(); const was = [renderer.toneMappingExposure, renderer.autoClear, renderer.localClippingEnabled, renderer.getRenderTarget()]; renderer.setRenderTarget(null); renderer.toneMappingExposure = 0.8; renderer.localClippingEnabled = true;
-      cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); const opened = (id) => who.doors.get(id).open, eye = cam.position, see = rooms.update(renderer, cam, [eye.x, eye.y, eye.z], opened, t), grey = new Set(), keep = new Set(); for (const d of doors) d.set(opened(d.id), rooms); room.mirror(renderer); lamps.take(LIGHTS[light], rooms.room(rooms.here) ?? room, renderer); renderer.autoClear = false; renderer.clear();
+      cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); mirrors.draw(renderer, scene, cam); const opened = (id) => who.doors.get(id).open, eye = cam.position, see = rooms.update(renderer, cam, [eye.x, eye.y, eye.z], opened, t), grey = new Set(), keep = new Set(); for (const d of doors) d.set(opened(d.id), rooms); room.mirror(renderer); lamps.take(LIGHTS[light], rooms.room(rooms.here) ?? room, renderer); renderer.autoClear = false; renderer.clear();
       // Rooms that are not finished yet are still seen in grey
       for (const z of ZONES) if (!isFinished(z.id)) { if (see.has(z.id)) grey.add(z.room); if (see.has(z.id) || rooms.near.has(z.id)) keep.add(z.room); } rest.update(keep, grey, who.at, (d) => opened(d.id), t); hollow(); for (const p of plain) p.visible = false; if (!me.alone && grey.size) renderer.render(rest.scene, cam);
       watch.group.visible = true; renderer.render(scene, cam); [renderer.toneMappingExposure, renderer.autoClear, renderer.localClippingEnabled] = was; renderer.setRenderTarget(was[3]);
     },
     hints() { const s = me.station && STATIONS[me.station]; return s ? { name: who.post.name, keys: [...s.help, ['E', 'get up']] } : null; },
-    dispose() { watch.dispose(); rooms.dispose(); rest.dispose(); displays.dispose(); map.texture.dispose(); },
+    dispose() { mirrors.dispose(); watch.dispose(); rooms.dispose(); rest.dispose(); displays.dispose(); map.texture.dispose(); },
   };
   me.lit('white'); return me;
 }

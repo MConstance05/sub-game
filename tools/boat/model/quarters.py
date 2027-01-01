@@ -375,25 +375,61 @@ def stock(m, w, l, high, kind):
             x += W + .008
 
 # ---- washing
-def toilet(m, lid=True):
-    """Stainless steel, without a cistern: flushed with sea water by a lever valve, emptied by a ball valve whose handle stands beside it. Back at z -l/2"""
-    loft(m, [(0, -.02, .10, .15, 0, 4), (0, -.02, .10, .15, .02, 4), (0, -.01, .085, .13, .12, 3), (0, .02, .12, .18, .24, 2.6), (0, .03, .17, .225, .36, 2.4), (0, .03, .178, .232, .395, 2.4)], INOX, 'steel', 28, cap=False)
-    loft(m, [(0, .05, .05, .06, .20, 2), (0, .04, .11, .15, .28, 2.2), (0, .035, .135, .185, .392, 2.3)], 0x8f9496, 'polished', 28, cap=False, inside=True); m.turned([[0, .205], [.055, .205]][::-1], 0x23282b, 'gloss', 14, at=(0, 0, .05))
-    a = np.linspace(0, 2 * np.pi, 33); m.pipe(np.stack([.155 * np.cos(a), np.full(33, .408), .035 + .208 * np.sin(a)], -1), .021, 0x1b1d1f, 'plastic', 8, closed=True, step=1)
+CREAMP, FLUSH, SOIL = 0xb9b39a, 0x2f5f7a, 0x6a5138 # painted pipe, and the bands that say what is in it
+def collar_(m, at, r, turn=('x', np.pi / 2), col=INOX): # the plate round a pipe where it goes through a wall; z 0 on the wall, or turned
+    with m.push(at, turn): m.turned([[r * .98, 0], [r * 2.1, 0], [r * 2.0, .004], [r * 1.25, .007], [r * 1.05, .016], [r * .98, .016]], col, 'steel', 16)
+def band_(m, at, r, col, turn): # a ring of paint
+    with m.push(at, turn): m.turned([[r + .0006, -.016], [r + .0006, .016]], col, 'paint', 14)
+def stop_(m, r=.030, col=0x17191b): # a small globe valve on a pipe along x, its wheel to the front (+z)
+    for s in (-1, 1):
+        with m.push((s * .030, 0, 0), ('z', np.pi / 2)): m.turned([[0, -.011], [.023, -.011], [.023, .011], [0, .011]], K['brass'], 'steel', 6)
+    m.soft(.050, .042, .042, K['brass'], 'steel', 2.6, 6)
+    with m.push((0, 0, .012), ('x', np.pi / 2)): m.turned([[.018, 0], [.018, .018], [.011, .024], [.011, .034], [.005, .036], [.005, .062]], K['brass'], 'steel', 12); m.push((0, .060, 0)); wheel(m, r, col); m.pop()
+def toilet(m, lid=True, back=.30, span=(-.305, .305), ends=(True, True)):
+    """Stainless steel, without a cistern: sea water comes along the wall in a painted pipe and is let in by the black wheel; a ball valve under the bowl, worked by the lever beside it, opens
+    the soil pipe. back: how far behind the middle the wall stands, span: how far the pipe along it runs to both sides; ends: does it go through something there"""
+    b = -back
+    with m.push((0, 0, 0)): m.turned([[0, 0], [.150, 0], [.150, .010], [.142, .013], [0, .013]], INOX, 'steel', 26, at=(0, 0, -.02)); [m.rod(.009, .012, K['steel'], n=6, at=(.130 * np.cos(a), .012, -.02 + .130 * np.sin(a))) for a in np.arange(6) * np.pi / 3 + .3]
+    loft(m, [(0, -.02, .098, .115, .01, 2.2), (0, -.02, .088, .105, .05, 2.2), (0, -.01, .088, .115, .15, 2.2), (0, .02, .12, .17, .25, 2.2), (0, .03, .168, .222, .362, 2.3), (0, .03, .178, .232, .372, 2.3), (0, .03, .178, .232, .394, 2.3)], INOX, 'steel', 30, cap=False)
+    loft(m, [(0, .05, .045, .050, .18, 2), (0, .045, .075, .10, .25, 2.1), (0, .035, .118, .165, .34, 2.2), (0, .032, .138, .190, .392, 2.3)], 0x7e8486, 'steel', 30, cap=False, inside=True); a = np.linspace(0, 2 * np.pi, 31); m.sweep([[-.022, 0], [.022, 0], [.022, .004], [-.022, .004]], np.stack([.158 * np.cos(a), np.full(31, .392), .031 + .211 * np.sin(a)], -1), INOX, 'steel')
+    with m.push((0, .182, .05)): m.turned([[.050, .004], [.036, .007], [.033, .0]], K['brass'], 'steel', 20); m.turned([[0, .0015], [.034, .0015]][::-1], 0x0d0f10, 'gloss', 16)
+    # the seat, open at the front, on its hinge
+    a = np.radians(np.linspace(118, 422, 34)); m.sweep([[-.026, 0], [.020, 0], [.027, .006], [.022, .019], [.004, .025], [-.018, .021], [-.028, .010]], np.stack([.151 * np.cos(a), np.full(34, .404), .038 + .203 * np.sin(a)], -1), 0x141517, 'plastic')
+    for q in (a[0], a[-1]): m.soft(.050, .025, .040, 0x141517, 'plastic', 2.4, 6, at=(.151 * np.cos(q), .4165, .038 + .203 * np.sin(q)))
+    m.box(.17, .030, .050, 0x141517, 'plastic', r=.007, at=(0, .411, -.188)); [m.rod(.008, .020, K['steel'], n=6, at=(s * .055, .424, -.196)) for s in (-1, 1)]
     if lid:
-        with m.push((0, .43, -.165), ('x', -.10)): m.soft(.34, .40, .020, 0x1b1d1f, 'plastic', 3.2, 7, at=(0, .20, 0))
-    m.pipe([[0, .34, -.17], [0, .34, -.25], [0, .95, -.25], [0, 1.02, -.25], [0, 1.02, -.36]], .016, 0xa9adae, 'steel', 9, bend=.03); m.turned([[.030, 0], [.030, .05], [.020, .06], [.020, .09], [0, .09]], K['brass'], 'steel', 14, at=(0, .70, -.25)); m.pipe([[0, .76, -.25], [.0, .78, -.19], [.03, .79, -.12]], .007, 0xa9adae, 'steel', 7)
-    m.pipe([[.17, .0, -.12], [.17, .30, -.12], [.17, .34, .03]], .010, K['steel'], 'steel', 8, bend=.03); m.soft(.03, .03, .11, K['red'], 'rubber', 3, 5, at=(.17, .345, .06)); m.pipe([[-.12, .03, -.18], [-.12, .22, -.25], [-.12, .9, -.25], [-.12, .9, -.36]], .012, K['brass'], 'steel', 8, bend=.03)
+        with m.push((0, .436, -.196), ('x', -.06)): m.soft(.35, .42, .020, 0x141517, 'plastic', 3.0, 8, at=(0, .205, 0)); [m.box(.05, .012, .012, 0x141517, 'plastic', r=.003, at=(s * .09, .02, .014)) for s in (-1, 1)]
+    # flushing water: along the wall, down through the valve, into the rim
+    y, z = .98, b + .055; m.pipe([[span[0], y, z], [span[1], y, z]], .0165, CREAMP, 'paint', 12, caps=True); [collar_(m, (span[k], y, z), .0165, ('z', s * np.pi / 2), CREAMP) for k, s in enumerate((-1, 1)) if ends[k]]
+    for x in (span[0] * .62, span[1] * .62): m.box(.030, .010, .050, K['steel'], 'steel', r=.002, at=(x, y - .021, b + .026)); m.pipe([[x, y - .020, z], [x, y, z + .020], [x, y + .020, z]], .0035, K['steel'], 'steel', 6, bend=.012); m.box(.045, .060, .005, K['steel'], 'steel', r=.001, at=(x, y - .010, b + .003))
+    band_(m, (span[1] * .36, y, z), .0165, FLUSH, ('z', np.pi / 2)); m.soft(.052, .050, .050, CREAMP, 'paint', 2.6, 6, at=(0, y, z)); v = .80
+    with m.push((0, v, z), ('z', np.pi / 2)): stop_(m, .034)
+    m.pipe([[0, y, z], [0, .56, z], [0, .385, -.20]], .0130, CREAMP, 'paint', 11, bend=.06)
+    with m.push((0, .60, z)): m.turned([[.013, -.016], [.021, -.014], [.021, .014], [.013, .016]], K['brass'], 'steel', 6)
+    with m.push((0, .378, -.206), ('x', -.35)): m.turned([[.030, -.012], [.030, .004], [.022, .016], [.014, .022]], K['brass'], 'steel', 14)
+    # what leaves: ball valve under the bowl, a flange, the pipe into the wall
+    s = .135; m.pipe([[0, s, -.08], [0, s, b]], .040, CREAMP, 'paint', 18); collar_(m, (0, s, b), .040, ('x', np.pi / 2), CREAMP); zf = min(-.155, (b - .10) / 2 - .02)
+    with m.push((0, s, zf), ('x', np.pi / 2)): [m.turned([[0, q], [.066, q], [.066, q + .010], [0, q + .010]], CREAMP, 'paint', 20) for q in (-.0115, .0015)]; [m.rod(.006, .040, K['steel'], n=6, at=(.055 * np.cos(t), -.020, .055 * np.sin(t))) for t in np.arange(6) * np.pi / 3]
+    band_(m, (0, s, b + .045), .040, SOIL, ('x', np.pi / 2)) if back > .28 else None
+    m.pipe([[.07, .12, -.06], [.195, .12, -.06], [.195, .17, -.055], [.195, .50, .01]], .0085, K['steel'], 'steel', 9, bend=.025); m.soft(.032, .11, .032, 0x8a1f18, 'rubber', 2.6, 6, at=(.195, .50, .01)); m.turned([[0, 0], [.018, 0], [.018, .012], [0, .012]], K['brass'], 'steel', 14, at=(.195, .112, -.06)); m.box(.030, .005, .075, K['steel'], 'steel', r=.001, at=(.172, .25, -.045)); m.box(.006, .25, .030, K['steel'], 'steel', r=.001, at=(.160, .125, -.045)) # the lever and its guide
+def chase(m, x0, x1, z, h=1.16, deep=.16):
+    """A low light wall behind a toilet where the hull leans away: the pipes come out of it, a hatch in it lets one reach them. Its front at z"""
+    w = x1 - x0; c = (x0 + x1) / 2; m.box(w, h, .018, PALEW, r=.003, at=(c, h / 2, z - .009)); m.box(w, .022, deep + .03, INOX, 'steel', r=.005, at=(c, h + .010, z - deep / 2 + .006)); m.box(w, .09, .012, KICK, 'rubber', r=.003, at=(c, .045, z + .005)); q = x0 + .03 + .11
+    m.box(.20, .26, .005, INOX, 'steel', r=.002, at=(q + .02, .58, z + .0025)); [m.turned([[.006, 0], [.005, .002], [0, .002]], K['steel'], 'steel', 6, at=(0, 0, 0)) or m.pop() for a in (-.085, .085) for b in (-.115, .115) if m.push((q + .02 + a, .58 + b, z + .005), ('x', np.pi / 2)) or True]
 def roll(m): 
     with m.push((0, 0, .06), ('z', np.pi / 2)): m.turned([[.018, -.05], [.052, -.05], [.052, .05], [.018, .05]], 0xc9c9c4, 'cloth', 18); m.turned([[.006, -.065], [.006, .065]], K['steel'], 'steel', 8)
     m.box(.14, .012, .05, K['steel'], 'steel', r=.003, at=(0, .0, .012)); m.grid((-.05, -.13, .1125), (.1, 0, 0), (0, .13, 0), 0xc9c9c4, 'cloth')
-def mirror_(m, w, h): m.box(w + .03, h + .03, .060, K['trim'], 'steel', r=.005, at=(0, 0, -.012)); plain(m, w, h, (0, 0, .0196), 0xc4cacb)
+def mirror_(m, w, h): m.box(w + .03, h + .03, .060, K['trim'], 'steel', r=.005, at=(0, 0, -.012)); plain(m, w, h, (0, 0, .0196), 0xc4cacb); m.screen(f'mirror.{m.now or "wall"}.{len(m.screens)}', w, h, at=(0, 0, .0199)) # src/dev/aboard/mirrors.js draws what it shows; what lies behind is for the picture from afar
 def basins(m, w, h, l, n=2, mirror=True, deep=.15, col=INOX):
     """Washbasins let into a steel top with mirrors, lamp, shelf and dispensers above"""
     topsink(m, w, l, h, [(-w / 2 + (k + .5) * w / n, .035, min(.36, w / n - .10), l * .60, deep) for k in range(n)], back=.08); m.box(w - .024, .19, .012, col, 'steel', r=.004, at=(0, h - .115, l / 2 - .016)); m.box(w - .01, .012, l - .02, col, 'steel', r=.003, at=(0, h - deep - .02, 0))
     for s in (-1, 1): m.box(.012, .19, l - .03, col, 'steel', r=.003, at=(s * (w / 2 - .011), h - .115, 0)); m.pipe([[s * (w / 2 - .04), h - .2, l / 2 - .05], [s * (w / 2 - .04), 0.25, -l / 2 - .05]], .010, K['steel'], 'steel', 7)
     for k in range(n):
         x = -w / 2 + (k + .5) * w / n; tap(m, x, h, -l / 2 + .055, .13, .13); m.pipe([[x, h - deep - .02, .035], [x, h - deep - .16, .035], [x, h - deep - .20, -.02], [x, h - deep - .16, -.07], [x, h - deep - .2, -l / 2 - .05]], .017, 0xa9adae, 'steel', 9, bend=.03)
+        collar_(m, (x, h - deep - .2, -l / 2), .017); [m.rod(.022, .018, K['brass'], 'steel', 8, at=(x, h - deep - q, .035)) for q in (.055,)]
+        for q, c in ((-.07, 0x8a221a), (.07, 0x2a4a80)): # hot and cold, each with its small valve
+            m.pipe([[x + q, h - .005, -l / 2 + .055], [x + q, h - .36, -l / 2 + .055], [x + q, h - .40, -l / 2]], .0065, 0xa9adae, 'steel', 8, bend=.03); collar_(m, (x + q, h - .40, -l / 2), .0065)
+            with m.push((x + q, h - .30, -l / 2 + .055)): m.soft(.022, .034, .022, K['brass'], 'steel', 2.6, 5); m.push((0, 0, .008), ('x', np.pi / 2)); m.turned([[.005, 0], [.005, .016], [.013, .017], [.013, .025], [0, .025]], c, 'plastic', 8); m.pop()
         if mirror:
             with m.push((x, h + .44, -l / 2)): mirror_(m, min(.40, w / n - .08), .50)
             m.box(min(.40, w / n - .08), .012, .10, 0xa9adae, 'steel', r=.003, at=(x, h + .145, -l / 2 + .05)); m.pipe([[x - .17, h + .175, -l / 2 + .095], [x + .17, h + .175, -l / 2 + .095]], .003, 0xa9adae, 'steel', 5)
@@ -409,6 +445,7 @@ def shower(m, w, h, l, top=2.05, curtain_=True, shut=False, side_=1, name='curta
     for s in (-1, 1): m.box(.008, top, l, INOX, 'steel', r=.002, at=(s * (w / 2 - .005), top / 2, 0))
     m.box(w - .018, top - .004, .008, INOX, 'steel', r=.002, at=(0, top / 2, -l / 2 + .005)); m.box(w - .02, .035, l - .01, 0x8a9092, 'steel', r=.006, at=(0, .018, 0)); m.box(w - .004, .10, .035, INOX, 'steel', r=.008, at=(0, .052, l / 2 - .016)); m.box(.11, .004, .11, K['steel'], 'grille', r=.001, at=(0, .0385, 0)); [m.box(w - .10, .006, .03, 0x26292c, 'rubber', r=.002, at=(0, .0385, -l / 2 + .10 + k * .05)) for k in range(int((l - .2) / .05)) if abs(-l / 2 + .10 + k * .05) > .08]
     z = -l / 2 + .03; m.pipe([[0, 1.05, z], [0, 1.95, z], [0, 1.95, z + .14]], .010, 0xa9adae, 'steel', 8, bend=.04)
+    for q, c in ((-.075, 0x8a221a), (.075, 0x2a4a80)): m.pipe([[q, 1.06, z - .004], [q, top + .12, z - .004], [q, top + .12, -l / 2 - .06]], .0075, 0xa9adae, 'steel', 8, bend=.03); band_(m, (q, 1.55, z - .004), .0075, c, ('x', 0)); [m.box(.030, .012, .016, K['steel'], 'steel', r=.002, at=(q, t, z - .012)) for t in (1.30, 1.78)]
     with m.push((0, 1.94, z + .15), ('x', .5)): m.turned([[.045, -.03], [.048, -.022], [.022, .012], [.012, .03], [0, .03]], 0xa9adae, 'steel', 18)
     m.box(.20, .05, .05, 0xa9adae, 'steel', r=.014, at=(0, 1.05, z + .01)); [m.turned([[.020, 0], [.020, .03], [0, .032]], c, 'plastic', 12, at=(s * .13, 1.04, z + .02)) for s, c in ((-1, 0x8a221a), (1, 0x2a4a80))]; m.box(.24, .012, .09, K['steel'], 'steel', r=.003, at=(-side_ * (w / 2 - .14), 1.25, z + .03)); 
     for k, c in enumerate((0x2f7a6a, 0xc98a2a)): m.turned([[0, 0], [.025, 0], [.025, .12], [.010, .135], [.010, .16], [0, .16]], c, 'plastic', 12, at=(-side_ * (w / 2 - .09 - k * .07), 1.256, z + .03))
