@@ -63,7 +63,7 @@ export function createLimbs(body) {
     // An arm as the recorded movement has it, mended only where it asks for what no arm can do
     mend(s, dt) {
       const A = arms[s]; q1.fromArray(D, A.b * 4); Nn.copy(A.N0).applyQuaternion(q1); S.fromArray(P, A.a * 3); E.fromArray(P, A.b * 3); W.fromArray(P, A.h * 3); F.copy(W).sub(E).normalize(); up.copy(Nn).cross(F); basis(F, up, fore); q1.copy(A.hand).conjugate(); want.fromArray(D, A.h * 4).multiply(q1); read(A, fore, want, part);
-      const bad = over(part.turned, LIMIT.turned) + over(part.bend, LIMIT.bend) + over(part.aside, LIMIT.aside); A.mends = clamp((A.mends ?? 0) + (bad > 0.5 ? dt : -dt) * 5, 0, 1); if (A.mends <= 0) { A.set = false; return 0; }
+      const bad = over(part.turned, LIMIT.turned) + over(part.bend, LIMIT.bend) + over(part.aside, LIMIT.aside); A.mends = clamp((A.mends ?? 0) + (bad > 0.5 ? dt * 9 : -dt * 4), 0, 1); if (A.mends <= 0) { A.set = false; return 0; }
       const w = A.mends * A.mends * (3 - 2 * A.mends), D0 = [A.a, A.b, A.h].map((i) => Q().fromArray(D, i * 4)); W.fromArray(P, A.h * 3); this.reach(s, mid2.copy(W), turn2.copy(want), dt, { own: true, shoulder: false }); if (w < 1) { [A.a, A.b, A.h].forEach((i, n) => { D0[n].slerp(q1.fromArray(D, i * 4), w).toArray(D, i * 4); }); local(A.a); q1.fromArray(D, A.a * 4).conjugate().multiply(q2.fromArray(D, A.b * 4)).toArray(q, A.b * 4); local(A.h); twists(A); follow(A.list); } return 0;
     },
     handTurn(s, out) { q1.copy(arms[s].hand).conjugate(); return out.fromArray(D, arms[s].h * 4).multiply(q1); },
