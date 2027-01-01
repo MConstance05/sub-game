@@ -42,6 +42,16 @@ def share(P0, N0, C, F, lamps, rays, bounces, beam, a0, a1, same, all_direct, wa
         for i in range(0, m, chunk): f, u, v, front = hits[j]; j += 1; u = u[:, None] / 255.; v = v[:, None] / 255.; tr = F[np.maximum(f, 0)]; z = S[tr[:, 0]] * (1 - u - v) + S[tr[:, 1]] * u + S[tr[:, 2]] * v; z[f < 0] = 0; X[i:i + chunk] = z.reshape(-1, rays, 4).mean(1)
         same[a0:a1] = direct + X * (1 if k < bounces - 1 else AGAIN)
     if me == 0: print('  done', round(time.time() - t0), 's', flush=True)
+def uncover(P, N, F, E, near=.03, turns=40):
+    """A point of a sheet that lies under something standing on it is dark, and would draw that dark over the whole square round it, like soot. It gets the light of the points round it instead, a little less"""
+    scene = rtcs.EmbreeScene(); keep = TriangleMesh(scene, P[F].astype(np.float32)); r = scene.run((P + N * .0008).astype(np.float32), N.astype(np.float32), output=1); d = r['tfar']; hid = (r['primID'] >= 0) & (d < near) & (((r['Ng'] * N).sum(1) > 0) | (d < .022)) # inside something, or hardly a finger behind it: pictures hang a little off the wall
+    k = np.round(np.concatenate([P * 2000, N * 8], 1)).astype(np.int64); _, inv = np.unique(k, axis=0, return_inverse=True); inv = inv.reshape(-1); m = inv.max() + 1; n = np.bincount(inv, minlength=m); light = np.stack([np.bincount(inv, E[:, i], m) / n for i in range(4)], -1); under = np.bincount(inv, hid, m) > 0
+    e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); e = e[(N[e[:, 0]] * N[e[:, 1]]).sum(1) > .95]; e = inv[e]; e = np.concatenate([e, e[:, ::-1]]); e = np.unique(e[under[e[:, 0]]], axis=0); known = ~under; first = light.copy()
+    for _ in range(turns):
+        q = e[known[e[:, 1]]]; w = np.bincount(q[:, 0], minlength=m); new = np.nonzero((w > 0) & under)[0]
+        if not len(new): break
+        s = np.stack([np.bincount(q[:, 0], light[q[:, 1], i], m) for i in range(4)], -1); light[new] = s[new] / w[new, None]; known[new] = True
+    light[under] = np.maximum(light[under] * .82, first[under]); print('  under something', int(under.sum()), 'of', m); E = E.copy(); E[hid | under[inv]] = light[inv][hid | under[inv]]; return E
 def even(P, N, E):
     """Points at the same place with the same direction get the same light"""
     k = np.round(np.concatenate([P * 2000, N * 8], 1)).astype(np.int64); _, inv = np.unique(k, axis=0, return_inverse=True); inv = inv.reshape(-1); n = np.bincount(inv); return np.stack([np.bincount(inv, E[:, i]) / n for i in range(E.shape[1])], -1)[inv]

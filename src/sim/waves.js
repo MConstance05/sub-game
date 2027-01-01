@@ -43,7 +43,7 @@ export function waveField(terrain, x0, z0) {
   const more = new Float32Array(N).fill(Infinity), known = new Uint8Array(N), wait = queue();
   const px = (i) => (i % n) * h - half - x0, pz = (i) => Math.floor(i / n) * h - half - z0, far = (i) => Math.hypot(px(i), pz(i));
   // The front moves on from the neighbours it has already passed. Only the difference from a perfect ring is solved for, so open water stays exact
-  const nearer = (i, d, way) => { let best = Infinity; for (const s of [-1, 1]) if (ok(i, s * d) && known[i + s * d]) best = Math.min(best, more[i + s * d] + s * way * h); return best; };
+  const nearer = (i, d, way) => { let best = Infinity; for (let s = -1; s < 2; s += 2) if (ok(i, s * d) && known[i + s * d]) best = Math.min(best, more[i + s * d] + s * way * h); return best; };
   const reach = (i) => {
     if (known[i] || !slow[i]) return; const r = far(i) || 1, A = nearer(i, 1, px(i) / r), B = nearer(i, n, pz(i) / r), S = slow[i] * h, e = Math.max(0, Math.abs(A - B) < S ? (A + B + Math.sqrt(2 * S * S - (A - B) ** 2)) / 2 : Math.min(A, B) + S);
     if (e < more[i] - 1e-3) { more[i] = e; wait.push(i, r + e); }
@@ -57,12 +57,12 @@ export function waveField(terrain, x0, z0) {
   } };
   // Then what follows from it, one piece at a time so that no frame has to wait for all of it
   let left = new Float32Array(N), wx = new Float32Array(N), wz = new Float32Array(N), edge;
+  const slope = (i, r, d, way) => { let best = 0, low = r + more[i]; for (let s = -1; s < 2; s += 2) if (ok(i, s * d) && known[i + s * d]) { const t = far(i + s * d) + more[i + s * d]; if (t < low) { low = t; best = way + (s * (more[i + s * d] - more[i])) / h; } } return best; };
   const turns = (from, to) => {
     for (let i = from; i < to; i++) {
       if (!known[i]) continue; const r = far(i) || 1, rx = px(i) / r, rz = pz(i) / r;
       // Which way it came: from the side it reached first
-      const slope = (d, way) => { let best = 0, low = r + more[i]; for (const s of [-1, 1]) if (ok(i, s * d) && known[i + s * d]) { const t = far(i + s * d) + more[i + s * d]; if (t < low) { low = t; best = way + (s * (more[i + s * d] - more[i])) / h; } } return best; };
-      let gx = slope(1, rx), gz = slope(n, rz); const l = Math.hypot(gx, gz); if (l < 0.1 || r < h * 2) { gx = rx; gz = rz; } else { gx /= l; gz /= l; }
+      let gx = slope(i, r, 1, rx), gz = slope(i, r, n, rz); const l = Math.hypot(gx, gz); if (l < 0.1 || r < h * 2) { gx = rx; gz = rz; } else { gx /= l; gz /= l; }
       wx[i] = gx; wz[i] = gz; left[i] = 0.16 + 0.84 * ease(0.1, 0.97, gx * rx + gz * rz); // the further it had to turn, the less of it gets there
     }
   };
@@ -99,7 +99,7 @@ export function echoField(terrain, from, x0, z0) {
     starts.push([born[i], (i % n) * h - half, Math.floor(i / n) * h - half, much, ox[i], oz[i]]);
   }
   if (!starts.length) return null;
-  const near = (i, d) => { let best = -1; for (const s of [-1, 1]) if (ok(i, s * d) && known[i + s * d] && (best < 0 || way[i + s * d] < way[best])) best = i + s * d; return best; };
+  const near = (i, d) => { let best = -1; for (let s = -1; s < 2; s += 2) if (ok(i, s * d) && known[i + s * d] && (best < 0 || way[i + s * d] < way[best])) best = i + s * d; return best; };
   const reach = (i) => {
     if (known[i] || !slow[i]) return; const a = near(i, 1), b = near(i, n), A = a < 0 ? Infinity : way[a], B = b < 0 ? Infinity : way[b], S = slow[i] * h, e = Math.abs(A - B) < S ? (A + B + Math.sqrt(2 * S * S - (A - B) ** 2)) / 2 : Math.min(A, B) + S;
     if (e >= way[i] - 1e-3) return; way[i] = e; const p = a < 0 ? 0 : Math.max(0, e - A), q = b < 0 ? 0 : Math.max(0, e - B), m = p + q || 1; for (const v of carried) v[i] = ((p && v[a] * p) + (q && v[b] * q)) / m; wait.push(i, e); // where it comes from, it brings along
@@ -110,10 +110,11 @@ export function echoField(terrain, from, x0, z0) {
     if (!wait.left) while (rest.length && places > 0) { rest.shift()(); if (!rest.length) field.done = true; if (places < Infinity) break; }
     return field.done;
   } };
+  const slope = (i, d) => { const j = near(i, d); return j >= 0 && way[j] < way[i] ? ((i - j) / d) * (way[i] - way[j]) / h : 0; };
   const turns = (a, b) => {
     for (let i = a; i < b; i++) {
-      if (!known[i]) continue; more[i] = way[i] - far(i); const l0 = Math.hypot(ox[i], oz[i]) || 1, X = ox[i] / l0, Z = oz[i] / l0, slope = (d) => { const j = near(i, d); return j >= 0 && way[j] < way[i] ? ((i - j) / d) * (way[i] - way[j]) / h : 0; };
-      let gx = slope(1), gz = slope(n); const l = Math.hypot(gx, gz); if (l < 0.1) { gx = X; gz = Z; } else { gx /= l; gz /= l; }
+      if (!known[i]) continue; more[i] = way[i] - far(i); const l0 = Math.hypot(ox[i], oz[i]) || 1, X = ox[i] / l0, Z = oz[i] / l0;
+      let gx = slope(i, 1), gz = slope(i, n); const l = Math.hypot(gx, gz); if (l < 0.1) { gx = X; gz = Z; } else { gx /= l; gz /= l; }
       wx[i] = gx; wz[i] = gz; left[i] = force[i] * Math.sqrt(900 / (900 + Math.max(0, way[i] - born[i]))) * (0.05 + 0.95 * ease(0, 0.9, gx * X + gz * Z)); // an island is round, so it spreads out on its way
     }
   };

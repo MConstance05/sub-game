@@ -66,7 +66,7 @@ export const WING = { jets: 3, helis: 2, most: { jets: 12, helis: 6 } }; // the 
 
 // ---- its shape -----------------------------------------------------------------
 export function onDeck(x, z) { // is there deck under this place?
-  let inside = false; for (let i = 0, j = EDGE.length - 1; i < EDGE.length; j = i++) { const [a, b] = EDGE[i], [c, d] = EDGE[j]; if ((b > z) !== (d > z) && x < ((c - a) * (z - b)) / (d - b) + a) inside = !inside; }
+  let inside = false; for (let i = 0, j = EDGE.length - 1; i < EDGE.length; j = i++) { const p = EDGE[i], q = EDGE[j], a = p[0], b = p[1], c = q[0], d = q[1]; if ((b > z) !== (d > z) && x < ((c - a) * (z - b)) / (d - b) + a) inside = !inside; }
   return inside;
 }
 // Half the width of the hull at a height, below the deck

@@ -21,10 +21,10 @@ const FINGERS = ['index', 'middle', 'ring', 'pinky'];
 const at = (x, y, z, o = {}) => ({ x, y, z, tip: 8, turn: 6, roll: 0, curl: 0.22, ...o }), REST = { l: at(-0.15, 0.70, -0.20, { tip: 14, curl: 0.16 }), r: at(0.15, 0.70, -0.20, { tip: 14, curl: 0.16 }) }, ARM = { l: at(-0.268, 0.715, -0.10, { turn: 2, curl: 0.3 }), r: at(0.268, 0.715, -0.10, { turn: 2, curl: 0.3 }) };
 export const DO = {
   type: ({ k = 0 }) => ({ l: at(-0.135 + k, 0.838, -0.435, { taps: 1, curl: 0.40, tip: 4 }), r: at(0.055 + k, 0.838, -0.435, { taps: 1, curl: 0.42, tip: 4 }), lean: 4, look: [0, 0.10], for: [4, 11] }),
-  ball: ({ k = 0 }) => ({ l: at(-0.15 + k, 0.828, -0.42, { curl: 0.42, turn: 12 }), r: at(0.17 + k, 0.840, -0.425, { turn: 2, rolls: 1, curl: 0.36 }), lean: 6, look: [0, 0.02], for: [5, 14] }),
+  ball: ({ k = 0 }) => ({ l: at(-0.15 + k, 0.828, -0.42, { curl: 0.42, turn: 12 }), r: at(0.165 + k, 0.838, -0.468, { turn: 2, rolls: 1, curl: 0.28 }), lean: 6, look: [0, 0.02], for: [5, 14] }),
   watch: () => ({ l: ARM.l, r: ARM.r, lean: -4, look: [0, 0.03], for: [3, 7] }), hands: () => ({ ...REST, lean: -2, look: [0, 0.04], for: [3, 6] }),
-  half: ({ k = 0 }) => ({ l: ARM.l, r: at(0.17 + k, 0.840, -0.425, { turn: 2, rolls: 1 }), lean: 1, look: [0, 0.03], for: [5, 12] }),
-  listen: ({ k = 0 }) => ({ l: at(-0.165, 1.165, -0.125, { tip: -66, turn: -22, roll: 78, curl: 0.24, ear: 1 }), r: at(0.17 + k, 0.840, -0.425, { turn: 2 }), lean: 3, look: [0.05, 0.02], for: [4, 9] }),
+  half: ({ k = 0 }) => ({ l: ARM.l, r: at(0.165 + k, 0.838, -0.468, { turn: 2, rolls: 1 }), lean: 1, look: [0, 0.03], for: [5, 12] }),
+  listen: ({ k = 0 }) => ({ l: at(-0.165, 1.165, -0.125, { tip: -66, turn: -22, roll: 78, curl: 0.24, ear: 1 }), r: at(0.165 + k, 0.838, -0.468, { turn: 2 }), lean: 9, look: [0.05, 0.02], for: [4, 9] }),
   touch: () => ({ l: at(-0.15, 0.834, -0.42), r: at(0.20, 0.985, -0.60, { tip: -22, turn: 4, curl: 0.34, points: 1 }), lean: 9, look: [0.08, 0.10], for: [2, 4] }),
 };
 const HELM = { p: () => ({ l: at(-0.17, 0.70, -0.20, { tip: 14 }), r: at(0.338, 0.905, -0.345, { tip: 10, turn: 9, roll: 78, curl: 1.0, steers: 1 }), lean: -2, look: [0, 0.05], for: [9, 20] }), s: () => ({ l: at(-0.338, 0.905, -0.345, { tip: 10, turn: 9, roll: 78, curl: 1.0, steers: 1 }), r: REST.r, lean: -2, look: [0, 0.05], for: [9, 20] }) };
@@ -52,12 +52,13 @@ export function sitting(body, { hip = 0.60, back = 0.055, size = 1, stands = fal
   const want = {}, take = (o) => { for (const s of ['l', 'r']) want[s] = o[s]; want.lean = o.lean ?? 0; want.look = o.look ?? null; };
   body.edit = (q_, hips) => {
     if (!stands) { hips[0] *= 0.15; hips[1] = hip * k; hips[2] = back * k; Qn().slerp(Qn().fromArray(q, B.pelvis * 4), 0.35).premultiply(Qn().setFromAxisAngle(X, (15 - (now.lean ?? 0) * 0.6) * R)).toArray(q, B.pelvis * 4); }
-    const l = now.lean ?? 0; if (stands) pitch('pelvis', -l * 0.35); pitch('spine_01', -(stands ? l * 0.3 : 3 + l * 0.45)); pitch('spine_02', -(stands ? l * 0.2 : 4 + l * 0.35)); pitch('spine_03', -(stands ? l * 0.1 : 4 + l * 0.2)); pitch('neck_01', stands ? l * 0.4 : 1 + l * 0.35);
+    const l = now.lean ?? 0; if (stands) { const w = Math.min(1, l / 24); hips[1] -= 0.035 * w * k; hips[2] += 0.10 * w * k; pitch('pelvis', -l * 0.5); } // somebody who leans on something bends at the hips and pushes them back pitch('spine_01', -(stands ? l * 0.35 : 3 + l * 0.45)); pitch('spine_02', -(stands ? l * 0.2 : 4 + l * 0.35)); pitch('spine_03', -(stands ? l * 0.1 : 4 + l * 0.2)); pitch('neck_01', stands ? l * 0.4 : 1 + l * 0.35);
     for (const s of ['l', 'r']) { const h = now[s]; if (!h) continue; FINGERS.forEach((f, i) => { const tap = h.taps * Math.max(0, Math.sin(t * (7.3 + i * 1.7) + i * 2.1 + (s === 'l' ? 0 : 1.3)) - 0.55) * 26 * Math.max(0, Math.sin(t * 0.9 + (s === 'l' ? 0.4 : 0))), straight = h.points && i === 0 ? 0.1 : 1; for (let j = 1; j < 4; j++) { const was = Qn().fromArray(q, B[`${f}_0${j}_${s}`] * 4); was.clone().slerp(Qn().slerp(was, 0.35).multiply(about(`${f}_0${j}_${s}`, ([58, 66, 40][j - 1] * h.curl * straight + (j === 1 ? tap : 0)) * R)), full(h.mix)).toArray(q, B[`${f}_0${j}_${s}`] * 4); } }); }
   };
   body.pose = (fine, bare) => {
     own(fine, bare);
     if (!stands) for (const s of ['l', 'r']) { const g = s === 'l' ? -1 : 1; reach(legs[s], V().set(g * (0.115 + 0.02 * Math.sin(seed * 9 + g)), 0.128, -0.40 * k + 0.05 * Math.sin(seed * 31 + g * 2)), Qn().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -g * 7 * R), V().set(g * 0.12, 0.5, -1)); }
+    if (stands && (now.lean ?? 0) > 0.05) { const w = Math.min(1, now.lean / 24), fore = seed * 7 % 1 > 0.5 ? 1 : -1; for (const s of ['l', 'r']) { const g = s === 'l' ? -1 : 1, near = g === fore; reach(legs[s], pos(legs[s].c).lerp(V().set(g * (near ? 0.11 : 0.15), near ? 0.1 : 0.115, near ? -0.03 : 0.30), w), rot(legs[s].c).slerp(Qn().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -g * (near ? 6 : 16) * R), w), V().set(g * 0.12, 0.2, -1)); } } // one foot goes forward, under the weight
     for (const s of ['l', 'r']) { const h = now[s]; if (!h) continue; const g = s === 'l' ? -1 : 1, e = new THREE.Euler(-h.tip * R, g * h.turn * R, 0, 'YXZ'), f = new THREE.Vector3(0, 0, -1).applyEuler(e), side = new THREE.Vector3(-g, 0, 0).applyEuler(e); side.applyAxisAngle(f, g * h.roll * R);
       const m = full(h.mix), { a, b, c } = arms[s], hand = pos(c), free = pos(b).sub(pos(a).add(hand).multiplyScalar(0.5)); // m: how far the hand has gone from what the body does by itself to what it was told
       const goal = V().set(0, 0, 0), turned = turnOf(palm[s][0], palm[s][1], f, side), pole = V().set(g * 0.42, -1, 0.25).normalize(), ear = full(h.ear ?? 0);
@@ -80,6 +81,7 @@ function headset() {
   const g = new THREE.BufferGeometry(), n = parts.reduce((a, p) => a + p.attributes.position.count, 0); for (const k of ['position', 'normal', 'color']) { const a = new Float32Array(n * 3); let o = 0; for (const p of parts) { a.set(p.attributes[k].array, o); o += p.attributes[k].array.length; } g.setAttribute(k, new THREE.BufferAttribute(a, 3)); } return g;
 }
 
+const LEFT = new Set(['sonar', 'log', 'missiles', 'damage']); // their keyboards lie 8 cm further left (desk() in tools/boat/model/control.py)
 // ---- the watch: who sits where. ways: what somebody at this desk does, one after the other in no fixed order
 const DESK = ['type', 'ball', 'type', 'watch', 'half', 'touch', 'ball', 'half', 'hands'], EARS = ['listen', 'ball', 'half', 'type', 'watch', 'listen'];
 export const WATCH = [
@@ -90,14 +92,17 @@ export const WATCH = [
 ];
 const PLAN = { table: [['idle', 6], ['lean', 14], ['point', 5], ['lean', 9], ['look', null]], talk: [['talk', 9], ['lean', 11], ['hips', 8], ['idle', 5]], round: [['hips', 9], ['look', null], ['ease', 10], ['idle', 7], ['look', null]], panel: [['idle', 5], ['touch', 6], ['hips', 7], ['touch', 4], ['look', null]] };
 const TOUCH = { l: at(-0.22, 1.02, -0.34, { tip: -4, turn: 8, curl: 0.3 }), r: at(0.17, 1.10, -0.44, { tip: -14, turn: 6, curl: 0.34, points: 1 }), lean: 12, look: [0, 0.35] };
-const LEAN = { l: at(-0.27, 0.984, -0.235, { tip: 2, turn: 14, curl: 0.16 }), r: at(0.25, 0.984, -0.225, { tip: 2, turn: 20, curl: 0.2 }), lean: 24, look: [0, 0.5] };
+const LEAN = { l: at(-0.27, 0.982, -0.235, { tip: 9, turn: 14, curl: 0.46 }), r: at(0.25, 0.982, -0.225, { tip: 9, turn: 20, curl: 0.5 }), lean: 24, look: [0, 0.5] };
 
 // The crew of the other rooms. zone: they are there only while somebody can see it. round: a way on one deck, [x, z, looking to the right of the bow, what they do there, seconds], over and over
 const below = (zone, y, at, wears, o) => ({ id: `${zone}.${at}`, zone, y, at, wears, stand: [...(o.round ? [o.round[0][0], o.round[0][1], o.round[0][2]] : o.stand)], ...o });
 export const ROOMS = [
   below('torpedo.3', -2.2, 51, 'engineer', { stand: [-0.05, -50.18, 0], plan: 'panel' }), below('torpedo.3', -2.2, 58, 'rolled', { round: [[0.25, -42.5, -1.5, 'look', 5], [0.1, -46.2, 1.5, 'hips', 6], [-0.2, -48.6, -1.2, 'look', 5], [0.2, -45.0, 1.4, 'ease', 7]] }),
-  below('cruise.2', 0.35, 62, 'watch', { round: [[2.35, -36.2, 1.57, 'look', 6], [2.3, -31.4, 1.57, 'hips', 8], [2.3, -26.2, -1.57, 'look', 5]] }), below('cruise.3', -2.2, 66, 'engineer', { round: [[-1.55, -35.6, -1.57, 'look', 7], [-1.55, -32.4, -1.57, 'hips', 8], [-1.55, -29.3, -1.57, 'look', 6]] }),
+  below('cruise.2', 0.35, 62, 'watch', { round: [[2.35, -36.2, 1.57, 'look', 6], [2.3, -31.4, 1.57, 'hips', 8], [2.3, -26.2, -1.57, 'look', 5]] }), below('cruise.3', -2.2, 66, 'engineer', { round: [[2.4, -36.2, 1.57, 'look', 7], [2.3, -33.2, -1.57, 'hips', 8], [1.9, -30.6, 1.57, 'look', 6]] }),
   below('silos.1', 2.9, 71, 'watch', { round: [[0.2, -5.6, 3.1, 'ease', 6], [0.25, 3.1, -1.57, 'look', 6], [-0.2, 9.2, 1.57, 'look', 6], [0.1, 16.6, 0, 'hips', 7]] }), below('silos.2', 0.35, 77, 'cap', { round: [[3.9, -5.2, 1.57, 'look', 6], [3.9, 2.2, -1.57, 'look', 7], [3.9, 11.5, 1.57, 'hips', 6]] }), below('silos.3', -2.2, 83, 'rolled', { round: [[3.75, 15.6, 1.57, 'look', 7], [3.75, 9.0, 1.57, 'hips', 6], [3.75, 1.5, 1.57, 'look', 8]] }),
+  below('engine', 0.35, 91, 'engineer', { stand: [1.0, 39.85, 1.57], plan: 'panel' }), below('engine', 0.35, 97, 'rolled', { round: [[0.15, 41.6, 1.57, 'look', 6], [0.15, 44.0, -1.57, 'hips', 7], [0.15, 46.1, 3.1, 'look', 6]] }),
+  below('auxiliary.1', 2.9, 102, 'watch', { round: [[2.3, 30.8, 1.57, 'look', 7], [2.3, 35.8, 1.57, 'ease', 8]] }), below('auxiliary.2', 0.35, 109, 'engineer', { round: [[0.1, 30.6, 1.57, 'look', 7], [0.1, 33.5, -1.57, 'hips', 6], [0.1, 36.5, 1.57, 'look', 6]] }), below('auxiliary.3', -2.2, 113, 'rolled', { round: [[0.45, 30.6, 1.57, 'look', 7], [0.45, 33.2, -1.57, 'look', 6], [0.45, 36.2, -1.57, 'hips', 7]] }),
+  below('mess', 0.35, 118, 'watch', { round: [[-0.4, -20.9, 1.57, 'look', 7], [-0.25, -14.4, -1.57, 'ease', 6], [-0.4, -22.5, 1.57, 'look', 6]] }), below('mess', 0.35, 121, 'rolled', { round: [[-0.3, -17.2, -1.3, 'hips', 11], [-0.5, -18.6, 1.57, 'ease', 9]] }), below('bunks', -2.2, 127, 'watch', { round: [[0, -12.2, 3.1, 'ease', 6], [0, -20.6, 1.57, 'look', 5]] }), below('torpedo.2', 0.35, 131, 'cap', { round: [[0, -41.0, 1.57, 'look', 6], [0, -46.6, -1.57, 'hips', 8]] }),
 ];
 // Up to three others who walk about by themselves, because a person moves them. Sitting down, they are the one at that station
 export const OTHERS = [0, 1, 2].map((i) => ({ id: `other${i}`, at: 40 + i * 7, stand: [0, 0, 0], wears: ['rolled', 'cap', 'watch'][i], other: true }));
@@ -116,7 +121,7 @@ export function createWatch({ deck = 2.9, posts, match = 5, people = [...WATCH, 
     if (p.round) { p.lay.take({}); p.look = null; p.left = 1e9; return; }
     if (p.helm) { const o = HELM[p.helm](); p.lay.take(o); p.look = o.look; p.left = 9 + 9 * p.r(); return; }
     if (p.plan) { const l = PLAN[p.plan], [act, time] = l[p.n++ % l.length]; if (act === 'touch') { p.body.play('idle', { over: 0.5 }); p.lay.take(TOUCH); p.look = TOUCH.look; } else if (act === 'lean') { p.body.play('idle', { over: 0.5 }); p.lay.take(LEAN); p.look = LEAN.look; } else { p.lay.take({}); p.body.play(act, { over: 0.5 }); p.look = null; } p.left = time ? time * (0.8 + 0.5 * p.r()) : p.body.length; return; }
-    let w; do w = p.ways[Math.floor(p.r() * p.ways.length)]; while (w === p.was && p.ways.length > 1); p.was = w; const o = DO[w]({ k: 0 }); p.lay.take(o); p.look = o.look; p.left = o.for[0] + (o.for[1] - o.for[0]) * p.r();
+    let w; do w = p.ways[Math.floor(p.r() * p.ways.length)]; while (w === p.was && p.ways.length > 1); p.was = w; const o = DO[w]({ k: LEFT.has(p.id) ? -0.08 : 0 }); p.lay.take(o); p.look = o.look; p.left = o.for[0] + (o.for[1] - o.for[0]) * p.r();
   }
   const H = rig.B.head, C = V().fromArray(rig.rest, H * 3), eyes = V().fromArray(rig.rest, rig.B.eye_l * 3).add(V().fromArray(rig.rest, rig.B.eye_r * 3)).multiplyScalar(0.5), hang = new THREE.Vector3(0, eyes.y - 0.022, eyes.z + 0.088).sub(C), m = new THREE.Matrix4(), one = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   // One who walks a round: goes to the next place, turns to what is there, looks at it for a while

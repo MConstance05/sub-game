@@ -1,5 +1,6 @@
 // The 3D view: owns the renderer and camera and draws whatever the latest game state contains.
 import * as THREE from 'three';
+import { onlyShown } from './places.js';
 import { coarseness } from './coarse.js';
 import { createTowed, createBait, createTether } from './guards.js';
 import { ORBITAL, SUB, ROCKETS, HELI, WARSHIP, TOMAHAWK, MISSILE, NUKETORP, clamp, wrapAngle, TIDE, tideAt } from '../sim/constants.js';
@@ -90,7 +91,7 @@ export class Stage {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.setTransparentSort(duskOrder);
-    this.scene = new THREE.Scene();
+    this.scene = onlyShown(new THREE.Scene());
     this.scene.fog = new THREE.FogExp2(0x88aacc, 0.0002);
     this.camera = new THREE.PerspectiveCamera(58, 1, 1, 12000);
     this.camera.rotation.order = 'YXZ';
@@ -405,7 +406,7 @@ export class Stage {
   // The decoy it tows, and the noisemakers it has thrown into the sea
   drawBait(b, dt, seen) {
     const fx = this.effects, r = (k) => (Math.random() - 0.5) * k; if (b.tw) {
-      const o = this.place('n' + b.i, createTowed, b, seen), ship = this.objects.get('q' + b.q); if (ship) { ship.updateMatrixWorld(); o.userData.haul((this.tmp14 ??= new THREE.Vector3()).set(0, 4.72, 79.5).applyMatrix4(ship.matrixWorld)); }
+      const o = this.place('n' + b.i, createTowed, b, seen), ship = this.objects.get('q' + b.q); if (ship) { ship.updateWorldMatrix(true, false); o.userData.haul((this.tmp14 ??= new THREE.Vector3()).set(0, 4.72, 79.5).applyMatrix4(ship.matrixWorld)); }
       for (let n = dt * 16; Math.random() < n; n--) fx.emit('bubble', b.x - Math.sin(b.h) * 2 + r(0.5), b.y + r(0.5), b.z + Math.cos(b.h) * 2 + r(0.5), r(0.6), 0.5, r(0.6), 0.06 + Math.random() * 0.16, 1.6, 0.4, 0.55); return;
     }
     const o = this.place('n' + b.i, createBait, b, seen); o.userData.fill(dt, b.fl); if (b.fl) { o.userData.can.rotation.set(this.time * 7 + b.i, 0, 0); return; }
@@ -1261,7 +1262,7 @@ export class Stage {
       this.effects.emit('bubble', c.x + Math.sin(a) * d, c.y - 3 + R() * 3.5, c.z - Math.cos(a) * d, (R() - 0.5) * 1.5, 0.5 + R(), (R() - 0.5) * 1.5, 0.04 + R() * 0.12, 0.8 + R() * 1.3, 0.1, 0.55);
     }
   }
-  render() { if (this.bare) { this.bare(); return; } drawWaves(this.renderer, this.time, this.quality === 'low' ? 0.6 : 1); this.ocean.userData.choose(); this.light(false); const c = this.camera.position, under = c.y < waveHeight(c.x, c.z, this.time) + 3; /* with the glass half under too */ if (this.under || (under && !shared.uShadeOn.value)) shadeBelow(this.renderer, shared.uBent.value, this.objects.values(), this.seabed, daylight(shared.uEye.value.y) * this.sunny * this.openSky); drawSeaLight(this.renderer, this.camera, this.quality, { clear: this.openSky, sun: this.sunny, under, hue: this.sun.color, floor: this.terrain.heightAt(shared.uEye.value.x, shared.uEye.value.z) }); drawMirror(this.renderer, this.scene, this.camera, this.time, this.quality); this.waterline.render(this.scene, this.camera, this.time, (under) => this.light(under)); this.deepNuke.post(this.renderer, this.camera, this.under, this.chase?.dp ? 0.25 : 1); }
+  render() { if (this.bare) { this.bare(); return; } this.wakes.lay(this.camera, this.renderer.domElement.height / (2 * Math.tan((this.camera.fov * Math.PI) / 360)), this.time); drawWaves(this.renderer, this.time, this.quality === 'low' ? 0.6 : 1); this.ocean.userData.choose(); this.light(false); const c = this.camera.position, under = c.y < waveHeight(c.x, c.z, this.time) + 3; /* with the glass half under too */ if (this.under || (under && !shared.uShadeOn.value)) shadeBelow(this.renderer, shared.uBent.value, this.objects.values(), this.seabed, daylight(shared.uEye.value.y) * this.sunny * this.openSky); drawSeaLight(this.renderer, this.camera, this.quality, { clear: this.openSky, sun: this.sunny, under, hue: this.sun.color, floor: this.terrain.heightAt(shared.uEye.value.x, shared.uEye.value.z) }); drawMirror(this.renderer, this.scene, this.camera, this.time, this.quality); this.waterline.render(this.scene, this.camera, this.time, (under) => this.light(under)); this.deepNuke.post(this.renderer, this.camera, this.under, this.chase?.dp ? 0.25 : 1); }
 
   // World position to screen pixels; `behind` is true when it is out of view
   project(x, y, z, out = {}) {

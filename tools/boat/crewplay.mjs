@@ -1,0 +1,39 @@
+// Whole matches with a crew of one to four, played by simple stand-ins for people:  node tools/boat/crewplay.mjs [matches, 12] [minutes, 5]
+// It answers two questions about a split of the work: is everything still done, and how busy is each person? A stand-in does one thing at a time: half a second for each, and 1.2 s more
+// whenever it turns from the work of one station to that of another. These numbers are assumptions, so compare crews with each other, never with real players. Two hunters of the game's own
+// attack the boat; sunk boats come back. 'alone' plays from outside as today, 'inside' sits at the table and lets the crew steer and fire
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'; import { availableParallelism } from 'node:os'; import { fileURLToPath } from 'node:url';
+import { boat } from '../../test/aboard-boat.js'; import { cleanRules } from '../../src/sim/rules.js'; import { factsFrom, noDecoy, noTorpedo } from '../../src/sim/orders.js'; import { bearingTo, torpedoOf, wrapAngle } from '../../src/sim/constants.js'; import { unpackStock } from '../../src/sim/stock.js'; import { meeting } from '../../src/dev/aboard/crewwork.js';
+const SEATS = { alone: [null], inside: ['table'], two: ['table', 'helm'], three: ['table', 'helm', 'torpedoes'], 'four, sonar': ['table', 'helm', 'torpedoes', 'sonar'], 'four, engineering': ['table', 'helm', 'torpedoes', 'damage'] }, DO = 0.5, TURN = 1.2;
+
+function play(kind, minutes) {
+  const seats = SEATS[kind], x = boat(seats.length, { inside: kind !== 'alone', away: 0, rules: cleanRules({ bots: ['hunter', 'hunter'], ends: false, warships: 0, cargo: 0 }) }), out = { sunk: 0, lost: 0, hits: 0, shots: 0, decoys: 0, pings: 0, refused: 0, busy: seats.map(() => 0), turns: seats.map(() => 0) };
+  const ids = ['me', ...x.mates.map((m) => m.m.id)], people = ids.map((id, i) => ({ id, i, until: 0, duty: null, stick: { thr: 2, rud: 0, dive: 0 } })); seats.forEach((s, i) => { if (s) x.captain.sit(ids[i], s); });
+  const input = (p) => { const m = { t: 'in', auto: true, autoSam: false, ...p.stick }; if (p.i) x.mates[p.i - 1].m.send('in', { m }); else x.captain.input(m); }, act = (p, a, d = {}) => { const m = { t: 'act', a, ...d }; if (p.i) x.mates[p.i - 1].m.send('act', { m }); else x.captain.gate(m); }, order = (p, kind, d) => (p.i ? x.mates[p.i - 1].m.order(kind, d) : x.captain.order(kind, d));
+  let now = 0, heard = 0, hull = 100, alive = true, loads = 0, ordered = -99; const foes = () => [...x.g().subs.values()].filter((s) => s.captain); let up = foes().map((s) => s.alive);
+  const look = () => { const s = x.r.r.game.snapshotFor(x.r.ids[0]), me = s.me; if (!me?.alive) return null; unpackStock(me); const c = s.c.filter((q) => q.l === 2 && q.alive !== false), far = (q) => Math.hypot(q.x - me.x, q.z - me.z), fish = (s.tp ?? []).filter((t) => !t.o && t.hm).map((t) => ({ t, d: Math.hypot(t.x - me.x, t.y - me.y, t.z - me.z) })).sort((a, b) => a.d - b.d)[0]; return { s, me, c, far, fish, f: factsFrom(me, []) }; };
+  // What is there to do at each station, most urgent first. null: nothing
+  const WORK = {
+    helm(p, v) {
+      const { me, fish, c, far } = v, lock = c.find((q) => q.k === x.captain.plan().lock), want = { thr: 2, rud: 0, dive: 0 }, task = x.captain.plan().tasks.find((t) => t.kind === 'course'), to = (h, slack = 0.15) => { const off = wrapAngle(h - me.h); want.rud = Math.abs(off) < slack ? 0 : Math.sign(off); };
+      if (fish && fish.d < 650) { want.thr = 4; if (fish.d > 190) to(fish.t.h + 0.6, 0.3); else { want.rud = Math.sin(fish.t.h - me.h) > 0 ? 1 : -1; want.dive = -me.y > 140 ? 1 : -1; } } else if (task) { to(task.done.course); want.thr = 3; } else if (lock && seats.length === 1) { to(bearingTo(me.x, me.z, lock.x, lock.z) + (far(lock) < 500 ? 1.3 : 0)); want.thr = 3; }
+      if (JSON.stringify(want) === JSON.stringify(p.stick)) return null; return [fish && fish.d < 650 ? 9 : 4, () => { p.stick = want; input(p); }];
+    },
+    command(p, v) { const pl = x.captain.plan(), best = [...v.c].sort((a, b) => v.far(a) - v.far(b))[0]; if (best && pl.lock !== best.k) return [6, () => order(p, 'pick', { k: best.k })]; if (kind === 'alone') return null; if (kind === 'inside' && pl.conn.fire !== 'free') return [5, () => order(p, 'crew', { fire: 'free' })]; if (best && now - ordered > 12) return [3, () => { ordered = now; order(p, 'crew', { course: bearingTo(v.me.x, v.me.z, best.x, best.z) + (v.far(best) < 500 ? 1.3 : 0) }); }]; return null; },
+    weapons(p, v) { if (v.fish && v.fish.d < 380 && !noDecoy(v.f)) return [10, () => act(p, 'decoy')]; const c = v.c.find((q) => q.k === x.captain.plan().lock); if (!c || v.far(c) > 1300 || v.far(c) < 260) return null; if (v.me.ld) return now - loads > 2 ? [6, () => { loads = now; act(p, 'load'); }] : null; if (noTorpedo(v.f) || v.s.tp.filter((t) => t.o).length > 1) return null; return [7, () => act(p, 'torpedo', { hdg: meeting(v.me, c, torpedoOf(0).speed).hdg, depth: -c.y, lock: c.k })]; },
+    sonar(p, v) { if (v.c.length) heard = now; return now - heard > 20 && !(v.me.pcd > 0) ? [5, () => { heard = now; act(p, 'ping'); }] : null; },
+    engineering: () => null,
+  };
+  for (const p of people) input(p);
+  x.go(minutes * 60, () => {
+    now += 0.1; const v = look(), me = x.me(); if (me.hull < hull - 4) out.hits++; hull = me.hull; if (alive && !me.alive) out.lost++; alive = me.alive; const live = foes().map((s) => s.alive); live.forEach((a, i) => { if (up[i] && !a) out.sunk++; }); up = live; if (!v) return;
+    for (const p of people) { if (now < p.until) continue; const mine = kind === 'alone' ? ['helm', 'command', 'weapons', 'sonar'] : x.bill.dutiesOf(p.id).filter((d) => seats.length > 1 || d !== 'helm' && d !== 'weapons'); let best = null; for (const d of mine) { const w = WORK[d](p, v); if (w && (!best || w[0] > best[0])) best = [...w, d]; } if (!best) continue; const cost = DO + (p.duty && p.duty !== best[2] ? TURN : 0); if (cost > DO) out.turns[p.i]++; p.duty = best[2]; p.until = now + cost; out.busy[p.i] += cost; best[1](); }
+  });
+  for (const m of x.sent) if (m.t === 'act') { if (m.a === 'torpedo') out.shots++; if (m.a === 'decoy') out.decoys++; if (m.a === 'ping') out.pings++; } out.refused = [...x.said, ...x.mates.flatMap((m) => m.words.map((w) => [w]))].filter(([w]) => /does that|Not from|Sit down/.test(w)).length; out.busy = out.busy.map((b) => b / (minutes * 60)); x.end(); return out;
+}
+if (!isMainThread) { for (const [kind, minutes] of workerData) parentPort.postMessage([kind, play(kind, minutes)]); process.exit(0); }
+const [matches = 12, minutes = 5] = process.argv.slice(2).map(Number), jobs = Array.from({ length: matches }, () => Object.keys(SEATS).map((k) => [k, minutes])).flat(), n = availableParallelism(), got = Object.fromEntries(Object.keys(SEATS).map((k) => [k, []]));
+await Promise.all(Array.from({ length: n }, (_, i) => new Promise((ok, no) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: jobs.filter((_, j) => j % n === i) }); w.on('message', ([k, o]) => got[k].push(o)); w.on('error', no); w.on('exit', ok); })));
+const mean = (l, f) => (l.reduce((a, o) => a + f(o), 0) / l.length).toFixed(1);
+console.log(`Mean of ${matches} matches of ${minutes} minutes against two hunters\n`); console.log('| crew | sunk | boats lost | hits taken | torpedoes | decoys | pings | refused orders | busy, % of the time | changes of station |\n|---|---|---|---|---|---|---|---|---|---|');
+for (const [k, l] of Object.entries(got)) console.log(`| ${k} | ${['sunk', 'lost', 'hits', 'shots', 'decoys', 'pings', 'refused'].map((q) => mean(l, (o) => o[q])).join(' | ')} | ${SEATS[k].map((s, i) => `${s ?? 'all'} ${Math.round(mean(l, (o) => o.busy[i] * 100))}`).join(', ')} | ${SEATS[k].map((_, i) => mean(l, (o) => o.turns[i])).join(', ')} |`);
