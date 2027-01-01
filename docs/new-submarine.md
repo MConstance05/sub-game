@@ -101,7 +101,7 @@ Left for later: doors inside the quarters stand open and do not move; the kettle
 
 `src/dev/aboard/crew.js` makes and moves the people, `life.js` says what they do. An entry is `{ zone, at: [x, floor, z], yaw, does, seat, high, table }`; `does` is one of the keys of `ACTS`: eat (with a tray and a fork), sit, talk, read, work, type (`keys`: how far away the keyboard lies), count (with a clipboard), cook, serve, wash, panel, mend, sweep, train, stand, watch, sleep (on the back or a side, under a blanket laid over that very body), or `round` with a way. Places: `life-aft.js` (by hand), `life-living.js` (written by `life.py`), `MINE` in `life.js`.
 
-**In an emergency** (water in any room, or `me.emergency(true)` for trying it out) those off duty get up and leave by the nearest ladder or door, each at their own moment; the damage parties in `DUTY` come in by it and stand ready; the watch stays. When it is over everybody goes back. Ways are searched on a grid, one person in one picture. Where nobody looks it is done at once. `test/life.test.js` checks that every place is free and has a way out.
+**In an emergency** (water in any room, or `me.emergency(true)` for trying it out) those off duty get up and leave by the nearest ladder or door, each at their own moment; the damage parties in `DUTY` come in by it and stand ready; `POSTS` are further places for those who were asleep and whoever else is free; whoever nobody calls stops eating or working and holds on (`WAITS`); the watch stays. At a ladder whoever has waited longest goes first. When it is over everybody goes back. Ways are searched on a grid, one person in one picture. Where nobody looks it is done at once. `test/life.test.js` checks that every place is free and has a way out.
 
 ## Looking for faults
 
@@ -121,7 +121,7 @@ After a change of the berths run `life.py` again: which curtains stand open, and
 - Cloth and skin look smoother than in photographs.
 - The edge of the hair is hard and toothed at arm's length (with the crew models).
 - People walk through each other where their rounds cross.
-- Mirrors show the room, not the people in it, and only roughly.
+- Mirrors show the room and the crew in it, but not the player: the own figure has to be drawn on layer `ONLY` of `mirrors.js`.
 - Sitting at the helm, the player sees no hands of their own.
 
 ## References
