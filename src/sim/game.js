@@ -31,6 +31,7 @@ import { startOrbital, moveOrbital, orbitalSeen, doorsSeen, climb, eyeOf, aimUp,
 import { breach, bowOut, settled } from './breach.js';
 import { raisePod, workPod, moveRocket, podOf, podWaits } from './rockets.js';
 import { hole, dentOf, nearBlast, dentsOf } from './hullmarks.js';
+import { begin, harmOf } from './boatrules.js';
 import { pickPod } from './podcaptain.js';
 import { podKit, loadPod, podStateOf } from './skypod.js';
 import { planFlight, planCruise, planHoming, planTurn, placeAt, planSwim, underAt, hitsLand } from './flight.js';
@@ -162,7 +163,7 @@ export class Game {
     for (const seen of this.contacts.values()) seen.delete(id);
     for (const o of this.subs.values()) o.prints.delete(id);
     this.delayed = this.delayed.filter((p) => p.viewer !== id && p.target !== id);
-    return this.subs.get(id);
+    return begin(this, this.subs.get(id));
   }
 
   // ---- practice ----------------------------------------------------------
@@ -253,6 +254,7 @@ export class Game {
     else if (m.a === 'guide') this.guide(s, m);
     else if (m.a === 'blow') this.blow(s);
     else if (m.a === 'plunge') this.plunge(s);
+    else if (s.dmg && (m.a === 'dc' || m.a === 'way')) { const no = harmOf(s).order(this, s, m); if (no) this.emit({ e: 'refused', a: m.a, id: m.id, why: no }, [id]); }
   }
 
   fireTorpedo(s, m) {
@@ -1003,7 +1005,7 @@ export class Game {
       if (!s.target && s.antis > 0 && s.antiCd === 0 && this.missiles.length) { // by itself if its captain wants that, and always while they fly, when the crew does it. Their own setting stays as it is
         const alone = !s.captain && !!flownBy(this, s.id); if ((alone || s.auto) && this.fireAnti(s, true) && alone) this.emit({ e: 'crewAnti', n: Number.isFinite(s.antis) ? s.antis : -1 }, [s.id]);
       }
-      if (!s.target) this.repair(s);
+      if (s.dmg) harmOf(s).step(this, s, dt); else if (!s.target) this.repair(s);
       if (s.dcT > 0) {
         s.dcT -= work;
         if (s.dcT <= 0) {
@@ -1012,31 +1014,31 @@ export class Game {
           this.emit({ e: 'repaired' }, [s.id]);
         }
       }
-      if (s.flood > 0) {
+      if (s.flood > 0 && !s.dmg) {
         this.hurt(s, s.flood * 0.42 * dt, null, 'flooding');
         s.flood = Math.max(0, s.flood - dt / 32);
       }
       // A hull that has just been damaged gives way slowly, and then no faster than a boat can still climb out of it
-      const weak = crushDepthOf(s.hull); s.limit = weak > s.limit ? weak : Math.max(weak, s.limit - SUB.weak.give * dt);
+      const weak = s.dmg ? s.limit : crushDepthOf(s.hull); s.limit = weak > s.limit ? weak : Math.max(weak, s.limit - SUB.weak.give * dt);
       const over = -s.y - SUB.crushDepth, past = -s.y - s.limit;
       if (over > 0) this.hurt(s, (0.8 + over * 0.07) * dt, null, 'crush depth'); else if (past > 0) this.hurt(s, Math.min(2, 0.6 + past * 0.02) * dt, null, 'crush depth');
     }
 
-    const towing = s.array > 0 || s.arrayOn, most = s.quietOn ? QUIET.throttle : towing ? ARRAY.throttle : THROTTLES.length - 1;
-    const target = s.alive ? THROTTLES[Math.min(s.thr, most)].f * SUB.vmax * (towing ? ARRAY.drag : 1) * (ok('engine') ? 1 : 0.5) * (1 - 0.18 * Math.abs(s.rud)) : 0;
+    const fit = s.alive && s.dmg ? s.fit : null, towing = s.array > 0 || s.arrayOn, most = s.quietOn ? QUIET.throttle : towing ? ARRAY.throttle : THROTTLES.length - 1;
+    const target = s.alive ? THROTTLES[Math.min(s.thr, most)].f * SUB.vmax * (towing ? ARRAY.drag : 1) * (fit ? fit.speed : ok('engine') ? 1 : 0.5) * (1 - 0.18 * Math.abs(s.rud)) : 0;
     const before = s.v; s.v = approach(s.v, target, SUB.accel * (Math.abs(target) < Math.abs(s.v) ? 1.3 : 1) * dt); s.gain = (s.v - before) / dt;
-    s.rud = approach(s.rud, s.alive ? s.rudCmd * (ok('rudder') ? 1 : 0.4) : 0, 0.8 * dt);
+    s.rud = approach(s.rud, s.alive ? s.rudCmd * (fit ? fit.turn : ok('rudder') ? 1 : 0.4) : 0, 0.8 * dt);
     const yawRate = s.rud * SUB.turnRate * clamp(s.v / (SUB.vmax * 0.35), -0.6, 1);
 
     let vyTarget;
     if (s.plunging) { const to = -this.plungeTo(s); if (!s.alive || s.dive > 0 || s.leap || s.y - to < 1.5) this.endPlunge(s, s.dive > 0 ? undefined : to); else s.orderY = to; }
     if (!s.alive) vyTarget = -9;
     else if (s.plunging) vyTarget = -Math.min(PLUNGE.rate, (s.y - s.orderY) * 0.32 + 0.4);
-    else if (s.blowT > 0) { vyTarget = 15; s.orderY = -SUB.surfaceDepth; } else {
+    else if (s.blowT > 0) { vyTarget = fit ? fit.blow : 15; s.orderY = -SUB.surfaceDepth; } else {
       s.orderY = clamp(s.orderY + s.dive * 13 * dt, -420, -SUB.surfaceDepth);
       s.orderY = clamp(s.orderY, s.y - 60, s.y + 60);
-      const cap = (2.6 + Math.abs(s.v) * 0.3) * (ok('rudder') ? 1 : 0.6);
-      vyTarget = clamp((s.orderY - s.y) * 0.3, -cap, cap) - s.flood * 0.7;
+      const cap = (2.6 + Math.abs(s.v) * 0.3) * (fit ? fit.climb : ok('rudder') ? 1 : 0.6);
+      vyTarget = clamp((s.orderY - s.y) * 0.3, -cap, cap) - (fit ? fit.sink : s.flood * 0.7);
     }
     const rest = -SUB.surfaceDepth;
     // Coming up fast, as after an emergency blow, it bursts out of the sea and slams back down (breach.js)
@@ -1045,9 +1047,9 @@ export class Game {
     if (s.leap && (!s.alive || (s.leap < 0 && s.y < rest && (settled(s) || s.orderY < rest - 1)))) s.leap = 0;
     const from = s.y; if (s.leap) breach(s, dt); else s.vy = approach(s.vy, vyTarget, (s.blowT > 0 || s.plunging ? 4 : 2.6) * dt);
     const wantPitch = s.alive ? clamp(Math.atan2(s.vy, Math.max(Math.abs(s.v), 11)), -0.45, 0.45) : -0.5;
-    if (!s.leap) s.pitch += (wantPitch - s.pitch) * Math.min(1, dt * 0.9);
+    if (!s.leap) s.pitch += (wantPitch + (fit?.trim ?? 0) - s.pitch) * Math.min(1, dt * 0.9);
     const wantRoll = s.alive ? s.rud * 0.13 * clamp(s.v / SUB.vmax, 0, 1) : 0.6;
-    s.roll += (wantRoll - s.roll) * Math.min(1, dt * 0.7);
+    s.roll += (wantRoll + (fit?.list ?? 0) - s.roll) * Math.min(1, dt * 0.7);
 
     s.yaw = yawRate; const hdg = wrapAngle(s.hdg + yawRate * dt);
     let x = s.x + Math.sin(hdg) * s.v * dt;
@@ -1526,7 +1528,8 @@ export class Game {
   strike(s, damage, by, cause, flood, at) {
     const broken = [];
     const z = !at ? null : flood && damage >= DENT.hole ? hole(this, s, at, cause) : dentOf(this, s, at, damage, cause); // flooding without a hole comes in through seams that have opened
-    if (flood) {
+    if (s.dmg) harmOf(s).struck(this, s, { damage, cause, flood, at, mark: at && flood && damage >= DENT.hole ? s.scars.at(-1) : null, fast: !!at?.fast, light: !!at?.harm });
+    else if (flood) {
       s.flood = Math.min(3, s.flood + flood);
       const here = at ? systemsAt(z, boatOf(s).systems) : SYSTEMS, sound = here.filter((k) => s.sys[k] <= 0);
       const working = sound.length ? sound : [...here]; // hit there again, and the repairs start over
@@ -1543,11 +1546,11 @@ export class Game {
     this.hurt(s, damage, by, cause);
   }
 
-  hurt(s, damage, by, cause) {
+  hurt(s, damage, by, cause, lost = false) { // lost: the boat is over although its hull still holds
     if (!s.alive || this.over) return;
     s.hull -= damage;
-    if (s.hull <= 0) {
-      s.hull = 0; s.alive = false; s.flood = 0;
+    if (s.hull <= 0 || lost) {
+      s.hull = Math.max(0, s.hull); s.alive = false; s.flood = 0;
       const killer = by && by !== s.id ? by : s.lastHitBy; // flooding counts for whoever caused it
       this.emit({ e: 'sunk', id: s.id, by: killer, k: cause, h: r3(s.hdg), p: r3(s.pitch), r: r3(s.roll), v: r1(s.v), sc: s.scars, ...dentsOf(s), ...lostOf(s), crushed: cause === 'crush depth' || -s.y > s.limit ? 1 : 0, x: r1(s.x), y: r1(s.y), z: r1(s.z) });
     }
@@ -1704,7 +1707,7 @@ export class Game {
       if (all || c?.level === 2) {
         contacts.push({
           k: s.id, l: 2, x: r2(s.x), y: r2(s.y), z: r2(s.z), h: r3(s.hdg), p: r3(s.pitch), r: r3(s.roll),
-          v: r2(s.v), vy: r2(s.vy), ...leapOf(s), hull: Math.ceil(s.hull), alive: s.alive, ...(me && s.id !== id && this.sameSide(id, s.id) ? { fr: 1 } : {}), cav: s.cav, ...(s.array > 0 ? { ar: r2(s.array) } : {}), fl: s.flood > 0, sc: [...s.scars], ...dentsOf(s), ...lostOf(s), ...bayOf(s), ...podOf(s), ...portsOf(s), ...(c && this.time - c.drone < 1 ? { dr: 1 } : {}),
+          v: r2(s.v), vy: r2(s.vy), ...leapOf(s), hull: Math.ceil(s.hull), alive: s.alive, ...(me && s.id !== id && this.sameSide(id, s.id) ? { fr: 1 } : {}), cav: s.cav, ...(s.array > 0 ? { ar: r2(s.array) } : {}), fl: s.flood > 0, ...harmOf(s)?.shown(s), sc: [...s.scars], ...dentsOf(s), ...lostOf(s), ...bayOf(s), ...podOf(s), ...portsOf(s), ...(c && this.time - c.drone < 1 ? { dr: 1 } : {}),
         });
       } else if (c?.level === 1 && !(c.sat?.radar && c.sat.until > this.time)) { // a radar fix says more than a bearing
         contacts.push(this.heardAs(c));
@@ -1722,7 +1725,7 @@ export class Game {
       t: 's', now: r3(this.time), who: this.number,
       me: me && {
         x: r2(me.x), y: r2(me.y), z: r2(me.z), h: r3(me.hdg), p: r3(me.pitch), r: r3(me.roll), v: r2(me.v), vy: r2(me.vy), ...leapOf(me),
-        thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), cr: Math.round(crushDepthOf(me.hull)), alive: me.alive, sc: [...me.scars], ...dentsOf(me), ...lostOf(me), ...bayOf(me), ...portState(me), ...podOf(me), ...podWaits(me), ...portsOf(me), rs: packed(me.salvos), pdc: r1(me.podCd), ...podStateOf(me), ib: packed(me.icbms), ud: packed(me.deeps), dn: packed(me.decoys), ...(me.bay && !me.bay.gone ? { ip: [r1(ICBM.prepare - me.bay.t), Math.round(me.bay.x), Math.round(me.bay.z), me.bay.deep ? 1 : 0, me.bay.ship ? 1 : 0, me.bay.n, me.bay.all, ...this.setTo(me.bay)] } : {}), ...(me.bays.some((b) => !b.gone) ? { iq: me.bays.filter((b) => !b.gone).map((b) => [r1(ICBM.prepare - b.t), Math.round(b.x), Math.round(b.z), b.deep ? 1 : 0, b.ship ? 1 : 0, b.n, b.all, ...this.setTo(b)]) } : {}), ...planOf(me),  fl: r2(me.flood),
+        thr: me.thr, rud: r2(me.rud), oy: r1(me.orderY), hull: Math.ceil(me.hull), cr: Math.round(me.dmg ? me.fit.limit : crushDepthOf(me.hull)), alive: me.alive, sc: [...me.scars], ...dentsOf(me), ...lostOf(me), ...bayOf(me), ...portState(me), ...podOf(me), ...podWaits(me), ...portsOf(me), rs: packed(me.salvos), pdc: r1(me.podCd), ...podStateOf(me), ib: packed(me.icbms), ud: packed(me.deeps), dn: packed(me.decoys), ...(me.bay && !me.bay.gone ? { ip: [r1(ICBM.prepare - me.bay.t), Math.round(me.bay.x), Math.round(me.bay.z), me.bay.deep ? 1 : 0, me.bay.ship ? 1 : 0, me.bay.n, me.bay.all, ...this.setTo(me.bay)] } : {}), ...(me.bays.some((b) => !b.gone) ? { iq: me.bays.filter((b) => !b.gone).map((b) => [r1(ICBM.prepare - b.t), Math.round(b.x), Math.round(b.z), b.deep ? 1 : 0, b.ship ? 1 : 0, b.n, b.all, ...this.setTo(b)]) } : {}), ...planOf(me), ...harmOf(me)?.seen(me), fl: r2(me.flood),
         sys: SYSTEMS.map((k) => r1(me.sys[k])), tubes: me.tubes.map(r1),
         an: packed(me.antis), acd: r1(me.antiCd), flr: r1(me.flare), ms: packed(me.missiles), hy: packed(me.hypers), ...hatchState(me), mcd: r1(me.missileCd), dcd: r1(me.decoyCd), dq: [me.decoyUp, r1(Math.max(0, me.decoyLoad))], pcd: r1(me.pingCd), sat: r1(me.sat), xcd: r1(me.scanCd), mn: packed(me.mines), ncd: r1(me.mineCd), mast: this.mastUp(me),
         rcd: r1(me.dcCd), rt: r1(me.dcT), bcd: r1(me.blowCd), bt: r1(me.blowT), dvt: me.plunging ? Math.round(this.plungeTo(me)) : 0, dvc: r1(me.plungeCd), ld: me.load, tk: me.tomahawks, nt: me.nukes, ...(me.racks && { rk: me.racks.map(packed) }), qo: me.quietOn ? 1 : 0, qp: r2(me.quiet), ws: r1(me.strain), ao: me.arrayOn ? 1 : 0, ar: r2(me.array), acr: r1(me.arrayCd), n: r2(me.noise), cav: me.cav, exp: r1(Math.max(me.exposed, me.sky)), cv: me.cover ?? 0, ...air.me,

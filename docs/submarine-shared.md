@@ -63,8 +63,8 @@ The rules keep `s.dmg` (form in the design, section 14.3). In the snapshot all o
 | `h: [[n, room, z, a, area, left, kind, wall]]` | Breaches: number, compartment, distance along the hull, angle as in `sc`, square metres, share still open, `s` seep, `l` leak, `b` breach, and the bulkhead where it is one |
 | `p: { 'pumps': 2 }` | Parts that aren't whole: 1 damaged, 2 disabled, 3 destroyed, 4 being mended and not working meanwhile, 5 being mended and still working |
 | `r: { 'motor': 1 }` | Reserves: 1 starting, 2 running, 3 used up |
-| `d: { 'door.…': 2 }` | Openings that aren't as usual. **Shut: 0, open: 1, jammed open: 2, jammed shut: 3, torn: 4, moving: 5.** Usual for doors: shut. Hatches: shut |
-| `t: [[n, x, y, z, job, todo]]` | Repair teams: where they are, number of the job, seconds left |
+| `d: { 'door.…': 2 }` | Openings that aren't as usual. **Shut: 0, open: 1, jammed open: 2, jammed shut: 3, torn: 4, opening: 5, shutting: 6.** Usual for doors: shut. Hatches: shut |
+| `t: [[n, x, y, z, job, todo, stage, locker]]` | Repair teams: where they are, number of the job, seconds left, 0 ready, 1 fetching gear, 2 on the way, 3 at work, 4 going back, and the locker their gear comes from |
 | `j: [[n, kind, target, x, y, z]]` | Jobs: `plug`, `shore`, `mend`, `free` (a door), `pump`, `carry`; the place to work at |
 | `tr`, `li`, `wt`, `bt`, `pw` | Trim and list by water (radians), tonnes too many, battery 0 to 1, power 0 to 1 |
 | `st` | The boat as a whole: 0 sailing, 1 command room being lost, 2 lost and drifting, 3 broken up, 4 imploded, 5 at rest |
@@ -79,9 +79,10 @@ Rules for it:
 3. **Water from outside** is one list for hatches, breaches and torn ports alike, made on the host in each step: `inlets = [{ id, room, at: [x, z], y, area, head }]`, `area` in square metres times how far open, `head` metres of sea over its lowest edge as the boat lies now (0: dry), flow `0.6 * area * sqrt(2 * 9.81 * head)`. Through an open top hatch it fills the lock first, and the compartment only if the lower one is open too.
 4. `fit` (speed, turn, climb, ping, power …) and `canUse(s, place)` are the only things the rest of the rules reads.
 5. **Destroyed stays destroyed.** Hull never rises at sea. Computer boats run through the same code with the same numbers.
-6. Others may order only what the design allows: `{ a: 'dc', first, want }`.
+6. Others may order only what the design allows: `{ a: 'dc', first, want, give, diesel }` (what to mend first, the priority, a room to give up, the diesel). What can't be done is answered by the event `refused { a, id, why }`, with the reason in words.
+7. More letters of `me.dm`: `s` strength of each compartment that has lost some (0 to 100), `g` rooms given up, `q` the priority unless it is `balanced`.
 
-Events, for sound, shaking and reactions: `breach { to, n, room, at, kind }`, `part { to, id, state }`, `door { to, id, state }`, `flooded { to, room }`, `team { to, n, lost }`, `boat { to, st, why }`. `at` in the boat's metres.
+Events, for sound, shaking and reactions: `holed { to, n, room, at, kind }`, `part { to, id, state }`, `door { to, id, state }`, `flooded { to, room }`, `team { to, n, lost }`, `boat { to, st, why }`. `at` in the boat's metres.
 
 Until this exists everybody builds against `src/dev/damage/try.js`: the same field filled by hand, with scenes `leak`, `breach`, `two rooms`, `dark`, `command lost`. The damage thread delivers `read.js` and `try.js` **first**, before any rule.
 
