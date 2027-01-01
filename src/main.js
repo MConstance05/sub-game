@@ -1448,7 +1448,7 @@ window.addEventListener('mousemove', (e) => {
   v.pitch = clamp(v.pitch - e.movementY * k, -1.35, 0.9);
 });
 window.addEventListener('wheel', (e) => { if (!playing()) return; if (hud.bigMap) { const turn = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 33 : 1); if (e.shiftKey || !wheelDepth(turn)) hud.zoomMap(turn); return; } if (watch.on) { watch.wheel(e.deltaY * (e.deltaMode === 1 ? 33 : 1)); return; } if (eyes.look) return; const l = (play.kill ?? play.chase)?.look; if (l) { l.dist = clamp(l.dist * Math.exp(e.deltaY * 0.0009), 0.6, 4); return; } stage.view.dist = clamp(stage.view.dist * Math.exp(e.deltaY * 0.0009), 75, 330); }, { passive: true });
-window.addEventListener('resize', () => { stage.resize(); hud.resize(); });
+window.addEventListener('resize', () => { stage?.resize(); hud?.resize(); }); // also comes while the game is still loading
 window.addEventListener('beforeunload', (e) => { if (cursorFree || (session?.isHost && !session.alone && lobby?.players.length > 1)) e.preventDefault(); }); // with Ctrl held, W would close the game
 window.addEventListener('pagehide', () => { if (session?.isHost) session.close(); });
 

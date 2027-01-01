@@ -22,6 +22,11 @@ export const MATCHES = {
     start(g, me) { const c = g.traffic.find((q) => q.cls === 'carrier'); if (c) Object.assign(me, { x: c.x + 330, z: c.z + 120, y: -10, orderY: -10 }); },
     act(g, me, t, { act, near }) { const w = t / 10; act({ a: 'missile', x: near(me.x + Math.sin(w) * 1500), z: near(me.z + Math.cos(w) * 1500), depth: 5 }); if (every(t, 1.5)) act({ a: 'torpedo', hdg: w, depth: 60 }); },
   },
+  decks: {
+    about: 'Two full carriers beside each other, their decks at work, the player between them', map: 'large', seed: 29, before: 195, seconds: 72, rules: { bots: ['gunner', 'gunner'], sides: 'team', warships: 0, cargo: 0, fleet: { count: 2, jets: 99, helis: 99, escorts: 0, side: 'players', rearm: 60, skill: 'fierce' } },
+    start(g, me) { const [a, b] = g.traffic.filter((q) => q.cls === 'carrier'); Object.assign(b, { x: a.x + Math.cos(a.hdg) * 480, z: a.z + Math.sin(a.hdg) * 480, hdg: a.hdg }); this.pair = [a, b]; },
+    act(g, me) { const [a, b] = this.pair, s = Math.sin(a.hdg), c = Math.cos(a.hdg); Object.assign(me, { x: (a.x + b.x) / 2 - s * 0, z: (a.z + b.z) / 2 - c * 0, hdg: a.hdg }); },
+  },
   sinkone: {
     about: 'One destroyer is hit by two torpedoes, breaks and goes down', map: 'medium', seed: 5, before: 6, seconds: 40, rules: { bots: ['ghost'], warships: 1, cargo: 0 },
     start(g, me) { me.y = me.orderY = -8; for (const q of g.traffic) if (q.war) Object.assign(q, { x: me.x, z: me.z - 220, v: 4 }); },
@@ -36,7 +41,7 @@ export const MATCHES = {
 
 // Plays it and returns the messages: [seconds, message]
 export async function play(root, name, { seconds } = {}) {
-  const M = MATCHES[name]; if (!M) throw new Error(`No match called ${name}. There are: ${Object.keys(MATCHES).join(' ')}`);
+  root = process.env.RULES_FROM || root; const M = MATCHES[name]; if (!M) throw new Error(`No match called ${name}. There are: ${Object.keys(MATCHES).join(' ')}`);
   const [{ Room }, R, { Filler }, { hitShip }] = await Promise.all(['src/sim/room.js', 'src/sim/rules.js', 'src/net/slim.js', 'src/sim/shipwreck.js'].map((f) => load(root, f)));
   const chance = Math.random; Math.random = seeded(M.seed);
   try {

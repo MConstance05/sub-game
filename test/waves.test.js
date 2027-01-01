@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { echoField, waveField, wayTo, merged } from '../src/sim/waves.js';
+import { echoField, readyCoast, waveField, wayTo, merged } from '../src/sim/waves.js';
 import { Game } from '../src/sim/game.js';
 import { TIDE, TICK_RATE } from '../src/sim/constants.js';
 
@@ -42,4 +42,8 @@ test('the wave that comes back rocks a boat but does no harm', () => {
     for (let i = 0; i < TICK_RATE * 16; i++) { g.meet(); w.age += 1 / TICK_RATE; g.ride(s, w, 1 / TICK_RATE); far = Math.max(far, s.x); if (w.back) g.ride(s, w.back, 1 / TICK_RATE); } return { hits, back: far - s.x, thrown: !!w.back };
   };
   const cliff = run(coast(3)); assert.ok(cliff.thrown); assert.equal(cliff.hits, 1, 'only the wave itself harms it'); assert.ok(cliff.back > 2, `${cliff.back}`);
+});
+test('what all blasts share is ready beforehand, so the first one does not hold up a frame', () => {
+  let asked = 0; const map = { data: {}, heightAt: (x, z) => { asked++; return island.heightAt(x, z); } }; readyCoast(map); assert.ok(asked > 0); asked = 0;
+  const f = waveField(map, -1000, 0); f.step(); echoField(map, f, -1000, 0); assert.equal(asked, 0);
 });
