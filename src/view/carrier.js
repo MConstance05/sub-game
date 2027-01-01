@@ -143,6 +143,7 @@ export async function loadCarrier() {
   k.burnt = throughWater(new THREE.MeshStandardMaterial({ color: 0x1d1b19, roughness: 0.95 })); // aircraft that have burnt out
   const skin = { jet: throughWater(new THREE.MeshStandardMaterial({ map: jetPaint(), vertexColors: true, roughness: 0.6 })), heli: throughWater(new THREE.MeshStandardMaterial({ map: airPaint('helicopter'), vertexColors: true, roughness: 0.6 })) };
   k.air = Object.fromEntries(['jet', 'heli'].map((n) => [n, Object.fromEntries(['near', 'far'].map((d) => { const l = []; f.air.getObjectByName(`${n}_${d}`).traverse((m) => m.isMesh && l.push([m.geometry, m.material.name === 'skin' ? skin[n] : k.many])); return [d, l]; }))]));
+  delete parts.cart_tug4; // a real tug waits there (YARD in decktugs.js)
   k.under = Object.fromEntries(['jet', 'heli'].map((n) => [n, patchOf(k.air[n].near.map(([geo]) => geo), 26, 0.05 - STAND[n])])); for (const [n, o] of Object.entries(parts)) if (/^(cart_|fire_|forklift|crane)/.test(n)) o.add(patchUnder(o));
   k.tips = Object.fromEntries(['jet', 'heli'].map((n) => [n, n === 'heli' ? HELI_TIPS : tipsOf(k.air[n].near.map(([geo]) => geo))])); // the lamps of those that stand there, on the ends of their folded wings
   k.airLamps = PARKED.flatMap((p) => tipLamps(k.tips[p.kind]).map(([[x, y, z], c, s]) => [[p.x + x * Math.cos(p.h) - z * Math.sin(p.h), DECK + STAND[p.kind] + y, p.z + x * Math.sin(p.h) + z * Math.cos(p.h)], c, s]));

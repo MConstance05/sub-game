@@ -35,20 +35,25 @@ export function refined(geo, most) {
   out.setIndex(new THREE.BufferAttribute(at.length / 3 > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1)); out.userData = { old: new Uint32Array(old), first: new Uint32Array(first) }; return out;
 }
 
-// The refined shape near the marks and the old one everywhere else, where nothing bends. It borrows the corners of `fine`, so only the list of triangles is its own.
-// marks: [x, y, z, how far it bends the plating]
-let scratch = null;
-export function refinedNear(fine, marks) {
-  const { old, first } = fine.userData, all = fine.index.array, p = (fine.attributes._rest ?? fine.attributes.position).array; let n = 0, idx = (scratch ??= new Uint32Array(all.length)); if (idx.length < all.length) idx = scratch = new Uint32Array(all.length);
-  const gap = (a, b, c, v) => { const low = a < b ? (a < c ? a : c) : b < c ? b : c, high = a > b ? (a > c ? a : c) : b > c ? b : c; return v < low ? low - v : v > high ? v - high : 0; };
-  for (let t = 0, i = 0; i < old.length; t++, i += 3) {
-    const a = old[i] * 3, b = old[i + 1] * 3, c = old[i + 2] * 3; let near = false;
-    if (first[t + 1] - first[t] > 3) for (const [x, y, z, r] of marks) {
-      const dz = gap(p[a + 2], p[b + 2], p[c + 2], z); if (dz > r) continue; const dx = gap(p[a], p[b], p[c], x), dy = gap(p[a + 1], p[b + 1], p[c + 1], y); if (dx * dx + dy * dy + dz * dz < r * r) { near = true; break; }
-    }
-    if (near) for (let k = first[t]; k < first[t + 1]; k++) idx[n++] = all[k]; else { idx[n++] = old[i]; idx[n++] = old[i + 1]; idx[n++] = old[i + 2]; }
-  }
-  const g = new THREE.BufferGeometry(); for (const k in fine.attributes) g.setAttribute(k, fine.attributes[k]); g.setIndex(new THREE.BufferAttribute(idx.slice(0, n), 1)); if (!fine.boundingSphere) fine.computeBoundingSphere(); g.boundingSphere = fine.boundingSphere; return g;
+// Which triangles of the old shape were cut up at all, and the box round each: only those have to be looked at when the boat is hit
+function cutsOf(fine) {
+  if (fine.userData.cuts) return fine.userData.cuts; const { old, first } = fine.userData, p = (fine.attributes._rest ?? fine.attributes.position).array, which = []; for (let t = 0; t < old.length / 3; t++) if (first[t + 1] - first[t] > 3) which.push(t);
+  const box = new Float32Array(which.length * 6); which.forEach((t, k) => { for (let e = 0; e < 3; e++) { const a = p[old[t * 3] * 3 + e], b = p[old[t * 3 + 1] * 3 + e], c = p[old[t * 3 + 2] * 3 + e]; box[k * 6 + e] = Math.min(a, b, c); box[k * 6 + 3 + e] = Math.max(a, b, c); } });
+  return (fine.userData.cuts = { which: new Uint32Array(which), box });
 }
-export function letGo(g) { for (const k in g.attributes) g.deleteAttribute(k); g.dispose(); } // the corners stay, for the others that use them
-
+// The refined shape near the marks and the old one everywhere else, where nothing bends. It borrows the corners of `fine`, so only the list of triangles is its own.
+// marks: [x, y, z, how far it bends the plating]. A boat, its wreck and the pieces of that have the same marks, so they get the same shape: whoever is done with it says so with letGo
+let scratch = null; const near = new Map();
+export function refinedNear(fine, marks) {
+  const key = `${fine.uuid}|${marks.map((m) => m.slice(0, 4).join()).join('|')}`, known = near.get(key); if (known) { known.userData.users++; return known; }
+  const { old, first } = fine.userData, { which, box } = cutsOf(fine), all = fine.index.array; let n = 0, from = 0, idx = (scratch ??= new Uint32Array(all.length)); if (idx.length < all.length) idx = scratch = new Uint32Array(all.length);
+  const copy = (a, i, j) => { if (j > i) { idx.set(a.subarray(i, j), n); n += j - i; } }, gap = (low, high, v) => (v < low ? low - v : v > high ? v - high : 0);
+  for (let k = 0, b = 0; k < which.length; k++, b += 6) for (const [x, y, z, r] of marks) {
+    const dz = gap(box[b + 2], box[b + 5], z); if (dz > r) continue; const dx = gap(box[b], box[b + 3], x), dy = gap(box[b + 1], box[b + 4], y); if (dx * dx + dy * dy + dz * dz >= r * r) continue;
+    const t = which[k]; copy(old, from, t * 3); copy(all, first[t], first[t + 1]); from = t * 3 + 3; break;
+  }
+  copy(old, from, old.length);
+  const g = new THREE.BufferGeometry(); for (const k in fine.attributes) g.setAttribute(k, fine.attributes[k]); g.setIndex(new THREE.BufferAttribute(idx.slice(0, n), 1)); if (!fine.boundingSphere) fine.computeBoundingSphere(); g.boundingSphere = fine.boundingSphere;
+  g.userData = { users: 1, key }; near.set(key, g); return g;
+}
+export function letGo(g) { if (--g.userData.users > 0) return; near.delete(g.userData.key); for (const k in g.attributes) g.deleteAttribute(k); g.dispose(); } // the corners stay, for the others that use them

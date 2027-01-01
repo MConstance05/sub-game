@@ -17,6 +17,8 @@ export default {
     ...both((s) => ({ id: `rams.${side(s)}`, name: s < 0 ? 'Hydraulic rams of the rudders' : 'Hydraulic rams of the stern planes', kind: 'drive', box: mirror(s, 0.55, 1.6, -0.6, 0.5, 51.9, 53.7) })),
     ...both((s) => ({ id: `rams.bow.${side(s)}`, name: 'Ram and folding gear of a bow plane', kind: 'drive', box: mirror(s, 5.0, 5.5, 1.95, 2.45, -44.2, -42.2) })),
     { id: 'blow', name: 'High-pressure air for the ballast tanks', kind: 'machine', solid: true, tube: [[-3.9, -2.95, -35.6], [-3.9, -2.95, -27.4], 0.4] }, { id: 'hydraulics', name: 'Hydraulic plant', kind: 'machine', box: box(0.3, 3.2, -4.2, -2.75, -36, -32) },
+    { id: 'tubes.panel', name: 'Panel of the torpedo tubes', kind: 'control', solid: true, box: box(-0.49, 0.49, -2.2, -0.7, -51.33, -50.78) },
+    ...both((s) => ({ id: `gear.torpedo.${side(s)}`, name: s < 0 ? 'Bench and test set for the torpedoes' : 'Lockers with the gear to handle torpedoes', kind: 'stores', solid: true, box: mirror(s, 1.4, 4.4, -2.2, s < 0 ? -0.65 : -0.5, -38.62, -38.07) })),
     { id: 'chillers', name: 'Cooling for the electronics', kind: 'machine', box: box(0.3, 3.2, -4.2, -2.75, -31, -27) },
     ...both((s) => ({ id: `uav.${side(s)}`, name: 'Kept free: canister for a small flying drone', kind: 'free', tube: [[s * 0.32, 10.2, -20.7], [s * 0.32, 13.2, -20.7], 0.22] })),
   ],

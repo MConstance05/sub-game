@@ -102,6 +102,8 @@ Start from this one, not from a new body: who they are comes from `crewcast.js`;
 
 - Colours and letters of the flight deck follow the Navy's own table for flight decks and photographs of each job. Overalls, shirt, hard hat, cap and helmet for combat are shapes of their own, not colours of the jersey.
 - The letters are one alphabet in the shared picture, set by the shader. New words need nothing painted.
+- **Names:** `SURNAMES` in `crewcast.js`; `bash run.sh names` paints them into `names.webp` (with U.S. NAVY in the last place), `personAt` deals them so that nobody on a ship shares one, `dressed({ name })` takes the number. The tapes themselves are bare in the picture of the clothes; where they lie in it comes from `paint.py` (`tape.json`, then the GLB).
+- A small crew is one group (`createPeople`), and eyes and glass are not drawn beyond 75 m: two groups of bare and covered heads had doubled the draw calls of a cargo ship.
 - Small differences without a new shape: gloves have a colour of their own, `soil` puts grease (above 0) or paint (below 0) on overalls, `restOf` decides who wears goggles up: only those who work beside aircraft that stand still.
 - **Other bodies:** clothes follow the shapes of `shapes.py`; pieces, colours, letters and jobs stay as they are. **Seen from one's own eyes:** sleeves, gloves and bare arms are pieces of their own, so an outfit without head and hat is a list with fewer names.
 
