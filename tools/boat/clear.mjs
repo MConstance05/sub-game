@@ -5,7 +5,8 @@
 import fs from 'node:fs'; import next from '../../src/dev/boats/next.js'; import { bodyOf, reach } from '../../src/dev/boats/fit.js'; import { unpack } from '../../src/dev/aboard/read.js';
 const args = process.argv.slice(2), write = args.includes('--write'), only = args.filter((a) => !a.startsWith('--')), dir = new URL('../../src/assets/aboard/', import.meta.url), to = new URL('../../src/dev/aboard/solids.json', import.meta.url);
 // STEP: over sills and plates lower than this one steps
-const TALL = 1.92, STEP = 0.26, FLOORS = [...new Set(next.floors.map((f) => f.y))], LOOSE = /^(torpedo|strap|cradle|shaft|curtain|leaf\.stall)/, key = (y, a, b) => `${y} ${a} ${b}`, had = fs.existsSync(to) ? JSON.parse(fs.readFileSync(to)) : {};
+// the leaves of the watertight doors move; who walks is stopped by the doors of next.js
+const TALL = 1.92, STEP = 0.26, FLOORS = [...new Set(next.floors.map((f) => f.y))], LOOSE = /^(torpedo|strap|cradle|shaft|curtain|leaf\.stall|door\.|back\.)/, key = (y, a, b) => `${y} ${a} ${b}`, had = fs.existsSync(to) ? JSON.parse(fs.readFileSync(to)) : {};
 const run = reach(next, bodyOf(1.66)), free = new Map(); for (const [x, y, z] of run.cells) free.set(key(y, Math.round(x * 10), Math.round(z * 10)), true);
 const inWay = (y, x, z, h) => { const R = h > 1.5 ? 0.06 : 0.12; // overhead only the head counts, and it is narrower
   const a = Math.round(x * 10), b = Math.round(z * 10); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (free.has(key(y, a + i, b + j)) && Math.hypot(x - (a + i) / 10, z - (b + j) / 10) < R) return true; return false; };
