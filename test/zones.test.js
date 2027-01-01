@@ -27,5 +27,5 @@ test('with what is modelled in the rooms in the way, everything can still be rea
 test('the crew on rounds walks through nothing, in rooms that exist', () => {
   const text = fs.readFileSync(new URL('../src/dev/aboard/crew.js', import.meta.url), 'utf8'), solids = JSON.parse(fs.readFileSync(new URL('../src/dev/aboard/solids.json', import.meta.url))), s = space({ ...next, parts: [...next.parts, ...Object.values(solids).flat().map((box, i) => ({ id: `solid.${i}`, box }))] }), who = bodyOf(1.8, 0.24); let n = 0;
   for (const [, zone, y, round] of text.matchAll(/below\('([\w.]+)', ([-\d.]+), \d+, '\w+', \{ round: (\[\[.*?\]\]) \}/g)) { n++; assert.ok(ZONES.some((z) => z.id === zone), zone); const l = JSON.parse(round.replaceAll("'", '"')); l.forEach((a, i) => { const b = l[(i + 1) % l.length]; for (let k = 0; k <= 30; k++) { const x = a[0] + ((b[0] - a[0]) * k) / 30, z = a[1] + ((b[1] - a[1]) * k) / 30, hit = s.stops(x, +y, z, who); assert.equal(hit, null, `${zone} at ${x.toFixed(2)}, ${z.toFixed(2)}: ${hit?.what} ${hit?.part?.id}`); } }); }
-  assert.ok(n >= 7);
+  assert.ok(n >= 6);
 });

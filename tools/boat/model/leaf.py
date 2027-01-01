@@ -37,7 +37,7 @@ def front(m, w, h, name, PAINT):
     for s in (-1, 1): # the dogs: a guide on the rim, a bolt that reaches over the frame, a rod to the gear case
         for y in (-.72, -.24, .24, .72):
             x = s * (w / 2 - .05); m.box(.075, .066, .034, PAINT, r=.006, at=(x - s * .012, y, F + .016), skip='z'); m.box(.10, .03, .018, K['steel'], 'polished', r=.004, at=(x - s * .018, y, F + .022)); screws(m, [(x - s * .012, y + q) for q in (-.026, .026)], .006, z=F + .033)
-            m.pipe([[x - s * .07, y, F + .024], [s * .30, y * .62, Z + .026], [s * .086, y * .17, Z + .026]], .0085, K['steel'], 'steel', 8, bend=.04)
+            m.pipe([[x - s * .07, y, F + .024], [s * .30, y * .62, Z + .026], [s * .070, y * .11, Z + .026]], .0085, K['steel'], 'steel', 8, bend=.04)
             with m.push((s * .27, y * .56, Z)): m.box(.022, .022, .034, PAINT, r=.004, at=(0, 0, .014), skip='z') # a guide for the rod
     with m.push((0, 0, Z), ('x', np.pi / 2)): m.turned([[.118, -.002], [.118, .020], [.110, .030], [.060, .034], [.046, .036], [.046, .046], [.022, .046], [.022, .066]], PAINT, 'paint', 30)
     screws(m, [(.094 * np.cos(a), .094 * np.sin(a)) for a in np.arange(6) * np.pi / 3 + .2], .007, z=Z + .031)

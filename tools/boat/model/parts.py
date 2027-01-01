@@ -121,7 +121,7 @@ def push(m, col=0x3a3f42, w=.018, lit=None):
         with m.push((0, .0092, 0), UP): m.dot(lit, w * .28)
 def gauge(m, r=.05, face=K['paper'], turn=.6, name='BAR'):
     """A dial with its glass towards +z"""
-    with m.push((0, 0, 0), ('x', np.pi / 2)): m.turned([[0, -.03], [r * .92, -.03], [r, -.02], [r * 1.02, .006], [r * .93, .012], [r * .9, .005]], K['graphite'], 'paint', 24); m.turned([[r * .91, .003], [0, .003]], face, 'plastic', 24)
+    with m.push((0, 0, 0), ('x', np.pi / 2)): m.turned([[0, -.03], [r * .92, -.03], [r, -.02], [r * 1.02, .006], [r * .93, .012], [r * .9, .005]], K['graphite'], 'paint', 24); m.turned([[r * .91, .003], [r * .78, .003], [r * .45, .003], [r * .16, .003], [0, .003]], face, 'plastic', 24)
     for k in range(11):
         a = np.radians(220 - 26 * k)
         with m.push((np.cos(a) * r * .74, np.sin(a) * r * .74, .0036), ('z', a)): m.box(r * (.16 if k % 5 == 0 else .1), .0016 if k % 5 == 0 else .001, .0004, K['dark'], 'plastic', r=.0001)
@@ -138,6 +138,7 @@ def valve(m, r, col, wheelcol=K['red']):
     m.soft(r * 2.7, r * 2.7, r * 4.4, col, 'paint', 2.6, 6)
     with m.push((0, 0, 0), ('x', np.pi)): m.turned([[r * 1.0, r * .9], [r * 1.0, r * 1.7], [r * 1.35, r * 1.7], [r * 1.35, r * 2.0], [r * .6, r * 2.0], [r * .5, r * 2.9], [0, r * 2.9]], col, 'paint', 14); m.rod(r * .18, r * 1.4, K['steel'], n=8, at=(0, r * 2.8, 0))
     with m.push((0, -r * 4.0, 0)): wheel(m, r * 1.7, wheelcol)
+    w = r * 1.7; m.pipe([[w, -r * 4.0, 0], [w + .004, -r * 4.0 - .03, .002]], .0012, K['steel'], 'steel', 4, step=1); m.push((w + .004, -r * 4.0 - .044, .002), ('x', np.pi / 2)); m.rod(.016, .0016, K['brass'], 'steel', 12, at=(0, -.0008, 0)); m.pop() # its number on a brass tag
 def flange(m, r, col):
     with m.push((0, 0, 0), ('x', np.pi / 2)): m.rod(r * 1.6, r * .32, col, 'paint', 16, at=(0, -r * .4, 0), bevel=r * .05); m.rod(r * 1.6, r * .32, col, 'paint', 16, at=(0, r * .08, 0), bevel=r * .05); [m.rod(r * .17, r * 1.3, K['steel'], n=6, at=(np.cos(a) * r * 1.3, -r * .65, np.sin(a) * r * 1.3)) for a in np.arange(8) * np.pi / 4]
 
