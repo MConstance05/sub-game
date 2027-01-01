@@ -2,14 +2,15 @@
 // one goes depends only on the decoy's number and age, and on how the boat was moving, so the host and every player work out
 // the same paths by themselves.
 import { DECOYS } from './ports.js';
+import { USUAL } from '../boats/index.js';
 
 export const PODS = 12;
 
 const hash = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
-export const AWAY = [0.88, 0.46, 0.115];
-const DEEP = 1.1, PUSH = 13, CLEAR = 3.2; // the way the tubes point (to starboard), how deep in them the pods wait, and how fast and how far they are thrown
-export const STERN = [0, 1.5, 34.2]; // the middle of the tubes, which is where the decoy counts as dropped
+export const AWAY = USUAL.thrown.way;
+const DEEP = USUAL.thrown.deep, PUSH = 13, CLEAR = 3.2; // the way the tubes point (to starboard), how deep in them the pods wait, and how fast and how far they are thrown
+export const STERN = USUAL.thrown.middle; // the middle of the tubes, which is where the decoy counts as dropped
 const OPEN = 0.45; // the hatches need this long
 // When pod `k` leaves, in seconds: in a ripple, not all at once. Two tubes throw a second one
 export const leaves = (seed, k) => OPEN + (k < DECOYS.length ? 0.4 * hash(seed + 171.9) : 0.75 + 0.1 * hash(seed + 171.9));

@@ -23,7 +23,9 @@ const AFT = [
 const FLOORS = [...closer.floors.filter((f) => f.id !== 'd1.auxiliary'), ...[{ id: 'd1.auxiliary', y: D1, from: 28, to: 39 }, { id: 'd2.engine.side', y: D2, from: 40.9, to: 46.7, x: [3.1, 5.6] }, { id: 'd2.engine.beside', y: D2, from: 46.7, to: 49.9, x: [1.85, 5.6] }, { id: 'd2.engine.aft', y: D2, from: 49.9, to: 50.95 }, { id: 'd2.engine.stern', y: D2, from: 50.95, to: 51.85, x: [1.75, 5.6] }].map((f) => ({ thick: 0.06, beams: 0.3, ...f }))];
 
 export default {
-  ...closer, id: 'next', sail: { from: -22, to: -9.2, wide: 1.6, top: 13.6 }, name: 'New multipurpose submarine (in development)',
+  ...closer, id: 'next', floats: 4.7, /* metres under the sea its middle lies while it is at the surface: 1.7 m of the round hull and all of the deck stand out, as on the real boats of this kind */ sail: { from: -22, to: -9.2, wide: 1.6, top: 13.6 }, name: 'New multipurpose submarine (in development)',
+  // as in src/boats/multipurpose.js. The torpedo tubes come out of the skin a metre ahead of their places, where the bow is thinner
+  lies: { tube: 3.5, cruise: 4.4, silo: 0.6, anti: 2.3, sam: 2.15, buoy: 1.6, mine: 0.72 }, drone: { x: 4.25, y: -1.4, z: -31.25, out: 0.277, down: 0 }, thrown: { way: [0.9986, 0.052, 0], deep: 0.6, middle: [0, 6.35, 20.74] }, array: [7.98, 0, 60.2], splay: 0.25,
   floors: FLOORS,
   parts: [
     ...closer.parts.filter((p) => !/^(table|clothes|shaft|switches$|workshop$)/.test(p.id) && !REPLACED.test(p.id)).map((p) => (/^seat\.helm/.test(p.id) ? { ...p, box: toHelm(p.box) } : inControl(p) ? { ...p, box: out(p.box) } : /^racks\.(?!radio)/.test(p.id) ? { ...p, box: [Math.sign(p.box[0]) * 3.645, D1 + 0.46, p.box[2], 0.59, 0.92, p.box[5]] } : p)), TABLE, ...closer.parts.filter((p) => p.id === 'shaft'),

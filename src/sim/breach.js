@@ -2,11 +2,13 @@
 // carried by the water it still displaces and held back by the water it moves through. So the bow climbs on out, hangs there while the stern still carries the
 // boat, tips over slowly because more and more of its weight has nothing under it, comes down along its whole length and bobs until it lies still.
 import { SUB } from './constants.js';
+import { USUAL } from '../boats/index.js';
+import { radiusAt } from '../boats/shape.js';
 
 // LIGHT: with its tanks full of air it floats that much better, until it has come down again; a little less so at high speed, or it would fly too high. TAIL: how far behind its middle the propeller sits. The sea clings to the
 // stern and to the water inside its casing: the further it is drawn up, and the faster, the harder it is held back, so the propeller never comes clear of the water
-const G = 9.81, LIGHT = 1.1, TAIL = 50, CLING = 2.2, N = 27, HALF = 53, R = 5.6;
-const round = (s) => R * (s > 38 ? Math.sqrt(Math.max(0.02, 1 - ((s - 38) / 15.5) ** 2)) : s < -20 ? Math.max(0.1, 1 - ((-20 - s) / 34) ** 2) : 1); // how thick the hull is, s metres ahead of its middle
+const G = 9.81, LIGHT = 1.1, TAIL = USUAL.hull.half - 5, CLING = 2.2, N = 27, HALF = USUAL.hull.half - 2, R = USUAL.hull.radius;
+const round = (s) => (USUAL.id !== 'multipurpose' ? Math.max(0.3, radiusAt(USUAL.hull, -s)) : R * (s > 38 ? Math.sqrt(Math.max(0.02, 1 - ((s - 38) / 15.5) ** 2)) : s < -20 ? Math.max(0.1, 1 - ((-20 - s) / 34) ** 2) : 1)); // how thick the hull is, s metres ahead of its middle
 const SLICES = Array.from({ length: N }, (_, i) => { const s = HALF - (i / (N - 1)) * 2 * HALF, r = round(s); return { s, r, area: r * r }; });
 // The share of a round hull that is under water where its middle line is d metres deep
 const under = (d, r) => { const c = Math.max(-1, Math.min(1, d / r)); return 0.5 + (Math.asin(c) + c * Math.sqrt(1 - c * c)) / Math.PI; };

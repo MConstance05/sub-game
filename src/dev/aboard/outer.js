@@ -7,7 +7,6 @@ import { takeWet } from '../../view/wetshader.js';
 import { layOut } from '../../view/wetness.js';
 import { takeSea } from '../../view/subsea.js';
 import { SUB } from '../../sim/constants.js';
-import { lieAt } from '../../sim/breach.js';
 import { radiusAt as thick } from '../../boats/shape.js';
 import { bowFlow } from './bowflow.js';
 import { COAT } from './coat.js';
@@ -17,7 +16,7 @@ import file from '../../assets/aboard/hull.bin?url';
 
 let shape = null;
 export const loadOuter = async () => (shape ??= slices(await readRoom(file)));
-export const FLOATS = 4.7; // metres under the sea its middle lies while it is at the surface: 1.7 m of the round hull and all of the deck stand out, as on the real boats of this kind
+export const FLOATS = next.floats;
 // The sea, the wet hull and the bow wave are made for today's hull. Where the next submarine takes its place they have to be told its lines, before the first boat is made
 export function takeSeaway() { const h = next.hull, { from, to, top, wide } = next.sail; takeLines(h); takeCoat(0.30); takeWet({ long: h.half * 2 + 2, over: 7.15, from: from - 1, to: to + 0.6 }, { fore: from, aft: to, foot: 7, top, half: (z) => wide * Math.sqrt(Math.max(0, Math.min(1, (z - from + 0.6) / 3))) * Math.min(1, Math.max(0, (to + 0.2 - z) / 8)) ** 0.75 }); layOut((z) => (z > -52 && z < 46 ? 7 : 0)); takeSea(h.half - 1.6, 114, FLOATS, bowFlow(shape.skin, h.half - 1.6, FLOATS)); }
 const ease = (k) => k * k * (3 - 2 * k), V = new THREE.Vector3(), DOORS = new Set(['n', 'c', 'a', 's', 'd', 'm', 'p', 'r', 't', 'b', 'hatch', 'saildoor', 'bridge', 'mastdoor', 'uav']);
@@ -76,4 +75,4 @@ export const outer = {
   make() { const g = createOuter(), u = g.userData; return { o: g, tick(dt, t, opt) { const f = KINDS[opt.doors ?? 0][1], l = {}; if (f) for (const n of u.names) if (f(n)) l[n] = opt.open ?? 1; u.doors(l); u.masts(Object.fromEntries(['scope.0', 'scope.1', 'radar', 'radio', 'snorkel', 'bridge'].map((k) => [k, opt.masts ?? 0]))); u.steer({ rudder: opt.rud ?? 0, dive: opt.dive ?? 0, folded: opt.fold ?? 0 }); u.turn(dt, opt.v ?? 5); } }; },
 };
 // From now on the game sails this one (main.js, before anything is built)
-export async function sail() { await loadOuter(); SUB.surfaceDepth = FLOATS; lieAt(FLOATS); takeSeaway(); takeModel(createOuter); }
+export async function sail() { await loadOuter(); takeSeaway(); takeModel(createOuter); }
