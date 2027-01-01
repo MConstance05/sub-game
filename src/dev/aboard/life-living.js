@@ -26,7 +26,7 @@ export const LIFE = [
   { zone: 'bunks', at: [0.28, -2.2, -11.1], yaw: 3.14, does: 'talk' },
   { zone: 'bunks', at: [0.22, -2.2, -10.1], yaw: 0.0, does: 'talk' },
   { zone: 'lobby', at: [1.62, 2.9, -12.28], yaw: -1.22, does: 'read', seat: 0.5 },
-  { zone: 'lobby', at: [-1.6, 2.9, -11.95], yaw: -1.57, does: 'type', seat: 0.47, keys: 0.47 },
+  { zone: 'lobby', at: [-1.6, 2.9, -11.95], yaw: -1.57, does: 'type', seat: 0.47, keys: 0.52, keysX: -0.09 },
   { zone: 'torpedo.1', at: [-1.8, 2.9, -48.42], yaw: -1.57, does: 'type', seat: 0.47, keys: 0.34 },
   { zone: 'torpedo.1', at: [-1.8, 2.9, -47.12], yaw: -1.57, does: 'type', seat: 0.47, keys: 0.34 },
   { zone: 'torpedo.1', at: [-1.66, 2.9, -44.72], yaw: -1.57, does: 'count' },
