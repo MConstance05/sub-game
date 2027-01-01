@@ -1,9 +1,10 @@
 // The repair teams on foot. The rules of the host say where a team is and what it does (me.dm, read only through damage/read.js); here two people belong to each team, and this file says where
 // each of them goes and how they work there: gear from the locker, to the place, work at the height where the damage is, back. And who else has to leave a room because of water.
 import next from '../../boats/next.js';
-import { teamsOf, jobsOf, holesOf, shareOf, openState, levelOf, upOf } from '../../damage/read.js';
+import { teamsOf, jobsOf, holesOf, shareOf, openState, isOpen, behind, levelOf, upOf } from '../../damage/read.js';
 import { vessel } from '../../damage/rooms.js';
 export const HOMES = ['lockers.lobby', 'repair.aft'], DEEP = 1.25, WET = 0.45; // metres of water: over the chest, and where even those at a station get up and leave
+const DRIPS = 0.02; // metres of water over the sill of a shut door: with more the crew does not open it (damage/doors.js)
 export const LEAVES = 0.03; // the share of a compartment under water from which whoever has no work there goes
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), parts = new Map(next.parts.map((p) => [p.id, p])), doors = new Map(next.doors.map((d) => [d.id, d]));
 // The point of a piece that somebody at `from` works at: the nearest of its box, at a height hands reach if it has one there
@@ -18,12 +19,13 @@ export function createTeams(ways) {
     // What each team asks of its people now: Map of number -> { stage, places: [two], job }, and null for a team that is lost. Undefined while nothing is hurt
     read(me) {
       if (!me?.dm?.t) return null; const out = new Map(HOMES.map((_, n) => [n, null])), jobs = new Map(jobsOf(me).map((j) => [j.n, j])), holes = new Map(holesOf(me).map((h) => [h.n, h]));
-      for (const t of teamsOf(me)) { const job = jobs.get(t.job) ?? null, stage = t.stage ?? (job ? (Math.hypot(...job.at.map((v, i) => v - t.at[i])) < 1 ? 'work' : 'go') : 'ready'); let places = null; if (stage === 'fetch') places = locker(t.locker ?? HOMES[t.n]); else if (job) { const on = (job.kind === 'plug' ? holes.get(job.target)?.at : touches(job.target, job.at)) ?? [job.at[0], job.at[1] + 1, job.at[2] - 1]; places = stand(`${job.kind}.${job.target}.${job.at}`, [job.at[0], floor(job.at[1]), job.at[2]], on); } out.set(t.n, { stage, job, places }); }
+      for (const t of teamsOf(me)) { const job = jobs.get(t.job) ?? null, stage = t.stage ?? (job ? (Math.hypot(...job.at.map((v, i) => v - t.at[i])) < 1 ? 'at work' : 'on the way') : 'ready'); let places = null; if (stage === 'fetching') places = locker(t.locker ?? HOMES[t.n]); else if (job) { const on = (job.kind === 'plug' ? holes.get(job.target)?.at : touches(job.target, job.at)) ?? [job.at[0], job.at[1] + 1, job.at[2] - 1]; places = stand(`${job.kind}.${job.target}.${job.at}`, [job.at[0], floor(job.at[1]), job.at[2]], on); } out.set(t.n, { stage, job, places }); }
       return out;
     },
     // The water in the whole compartment somebody is in, 0 to 1
     share: (me, z) => { const r = next.rooms.find((q) => z >= q.from && z < q.to); return r ? shareOf(me, r.id) : 0; },
-    stuck: (me) => (me?.dm?.d ? next.doors.filter((d) => openState(me, d.id.startsWith('door.') ? d.id : `door.${d.id}`) === 'jammed shut').map((d) => d.id) : null),
+    // Doors nobody gets through: those that are jammed, and for everybody but the repair teams those with water behind them. The host lets its teams through such a door, and their people come after them
+    stuck: (me) => { if (!me?.dm) return null; const jammed = [], all = []; for (const d of next.doors) { const id = d.id.startsWith('door.') ? d.id : `door.${d.id}`; if (openState(me, id) === 'jammed shut') { jammed.push(d.id); all.push(d.id); } else if (me.dm.w && !isOpen(me, id) && behind(me, id) > DRIPS) all.push(d.id); } return all.length ? { jammed, all } : null; },
     // Places to wait, up to a dozen round each of the given spots, worked out when water first drives somebody out
     refuges(spots) { return (this.havens ??= spots.flatMap((s) => ways.places(s.x, s.y, s.z, 12, 0.66, 14).map(([x, z], i) => ({ x, y: s.y, z, h: s.h + (i % 5) * 0.9 - 1.8, far: Math.hypot(x - s.x, z - s.z), key: `dry.${s.key}.${i}`, does2: 'stand' })))); },
     // Metres of water over a place, as waterOver() in read.js has it. It is asked for thousands of places while a way is looked for, so the level of a compartment is worked out once for each picture
