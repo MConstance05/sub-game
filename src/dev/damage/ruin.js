@@ -18,7 +18,7 @@ export function hurtIn(me, zone) {
 }
 // The side of a machine that people see: the one with the most free air before it
 function faceOf(b, solid) {
-  const c = [0, 1, 2].map((i) => (b[i] + b[i + 3]) / 2), h = [0, 1, 2].map((i) => (b[i + 3] - b[i]) / 2); let best = null; for (const [i, s] of [[0, -1], [0, 1], [2, -1], [2, 1]]) { const j = 2 - i; let free = 0; for (const far of [0.25, 0.5, 0.8]) for (const k of [-0.5, 0, 0.5]) { const p = [...c]; p[i] += s * (h[i] + far); p[j] += k * h[j]; if (!solid(...p) && Math.hypot(p[0], p[1]) < 5.5) free++; } free += h[j] * 0.5; if (!best || free > best.free) best = { free, i, j, s, wide: h[j], out: c[i] + s * h[i], mid: c[j], low: b[1], high: b[4] }; } return best;
+  const c = [0, 1, 2].map((i) => (b[i] + b[i + 3]) / 2), h = [0, 1, 2].map((i) => (b[i + 3] - b[i]) / 2); let best = null; for (const [i, s] of [[0, -1], [0, 1], [2, -1], [2, 1]]) { const j = 2 - i; let free = 0; for (const far of [0.25, 0.5, 0.8]) for (const k of [-0.5, 0, 0.5]) { const p = [...c]; p[i] += s * (h[i] + far); p[j] += k * h[j]; if (!solid(...p) && Math.hypot(p[0], p[1]) < 5.5) free++; } free += h[j] * 0.5; if (i === 0 && Math.abs(c[0]) > 1.2 && Math.sign(c[0]) === s) free -= 5; /* nobody gets between it and the hull */ if (!best || free > best.free) best = { free, i, j, s, wide: h[j], out: c[i] + s * h[i], mid: c[j], low: b[1], high: b[4] }; } return best;
 }
 /** Bent plates, cables and pieces on the deck for one destroyed machine. Returns a geometry in the boat's metres */
 export function createRuin(id, b, solid) {
