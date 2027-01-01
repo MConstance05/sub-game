@@ -10,14 +10,14 @@ def halton(n, b):
     i = np.arange(1, n + 1); f, r = 1.0, np.zeros(n)
     while i.max() > 0: f /= b; r += f * (i % b); i //= b
     return r
-def bake(P, N, C, F, lamps, rays=256, bounces=3, beam=None, parts=None):
+def bake(P, N, C, F, lamps, rays=256, bounces=3, parts=None):
     """All processors together, each for its share of the points. See `share`"""
     n = parts or os.cpu_count(); cuts = np.linspace(0, len(P), n + 1).astype(int); q = mp.Queue(); same = np.frombuffer(mp.RawArray('f', len(P) * 4), np.float32).reshape(-1, 4); direct = np.frombuffer(mp.RawArray('f', len(P) * 4), np.float32).reshape(-1, 4); wait = mp.Barrier(n)
-    l = [mp.get_context('fork').Process(target=share, args=(P, N, C, F, lamps, rays, bounces, beam, cuts[i], cuts[i + 1], same, direct, wait, i, n)) for i in range(n)]; [p.start() for p in l]; [p.join() for p in l]
+    l = [mp.get_context('fork').Process(target=share, args=(P, N, C, F, lamps, rays, bounces, cuts[i], cuts[i + 1], same, direct, wait, i, n)) for i in range(n)]; [p.start() for p in l]; [p.join() for p in l]
     if any(p.exitcode for p in l): raise SystemExit('light: a part failed')
     return same.copy()
-def share(P0, N0, C, F, lamps, rays, bounces, beam, a0, a1, same, all_direct, wait, me, parts, shadow=20, chunk=6000):
-    """P, N: points and directions; C: how much each reflects (linear, one number); lamps: [dict(group, p, power)]. Returns (points, 4)"""
+def share(P0, N0, C, F, lamps, rays, bounces, a0, a1, same, all_direct, wait, me, parts, shadow=20, chunk=6000):
+    """P, N: points and directions; C: how much each reflects (linear, one number); lamps: [dict(group, p, power, beam: how narrow)]. Returns (points, 4)"""
     t0 = time.time(); scene = rtcs.EmbreeScene(); keep = TriangleMesh(scene, P0[F].astype(np.float32)); P, N = P0[a0:a1], N0[a0:a1]; G = np.array([GROUPS.index(l['group']) for l in lamps]); power = np.array([l['power'] for l in lamps]); _, a, b, nl, area = quads(lamps); o = np.array([l['p'][0] for l in lamps]); m = len(P); E = np.zeros((m, 4), np.float32); rng = np.random.default_rng(1 + me)
     s = np.stack([halton(shadow, 2), halton(shadow, 3)], -1); centre = o + a / 2 + b / 2
     for i in range(0, m, chunk * 4): # straight from the lamps
@@ -26,7 +26,7 @@ def share(P0, N0, C, F, lamps, rays, bounces, beam, a0, a1, same, all_direct, wa
             d = centre[k] - p; r2 = (d ** 2).sum(1); size = max(np.linalg.norm(a[k]), np.linalg.norm(b[k])); on = ((d * nl[k]).sum(1) < size) & ((d * n).sum(1) > -size) & (r2 < 100) & (power[k] * area[k] / np.maximum(r2, .02) > 4e-5); w = np.nonzero(on)[0]
             if not len(w): continue
             ns = shadow if G[k] != 1 else max(4, shadow // 3); u = (s[None, :ns] + rng.random((len(w), 1, 2))) % 1; q = o[k] + u[..., :1] * a[k] + u[..., 1:] * b[k] + nl[k] * .003; v = q - p[w, None]; r2 = (v ** 2).sum(-1); r = np.sqrt(r2); v /= r[..., None]; cl = -(v * nl[k]).sum(-1); cp = (v * n[w, None]).sum(-1); f = np.maximum(0, cl) * np.maximum(0, cp) / np.maximum(r2, 1e-3)
-            if beam and G[k] in beam: f = f * np.maximum(0, cl) ** beam[G[k]]
+            if lamps[k].get('beam'): f = f * np.maximum(0, cl) ** lamps[k]['beam'] # a reflector behind it
             fl = f.reshape(-1); g = np.nonzero(fl > 0)[0]; vis = np.zeros(len(fl), bool)
             if len(g): O = np.repeat(p[w], ns, 0)[g]; V = v.reshape(-1, 3)[g]; hit = scene.run(O.astype(np.float32), V.astype(np.float32), dists=np.full(len(g), 1e3, np.float32), query='DISTANCE'); vis[g] = hit >= r.reshape(-1)[g] - .006
             E[i + w, G[k]] += (fl * vis).reshape(len(w), ns).mean(1) * area[k] * power[k] / np.pi
