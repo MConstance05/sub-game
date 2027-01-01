@@ -75,7 +75,7 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 
 - The water round the stern and the rudder is still the game's own, laid out for today's boat. While the deck is just under, the white bands beside the hull stay very straight. At the game's periscope depth of 20 m the raised masts end about 2 m under the surface, as on today's boat.
 - Everybody of the crew has the same name on the chest: with the crew models. (Torn name tapes and pockets were repaired there.)
-- Cloth and skin look smoother than in photographs. 
+- Cloth and skin look smoother than in photographs.
 - Sitting at the helm, the player sees no hands of their own.
 
 ## References
