@@ -36,3 +36,11 @@ Traps met so far: `turned` wants its profile from below to above, or the part is
 `node tools/boat/model/look.mjs <folder> [views] [--light white,night,reserve] [--crew] [--run seconds]`, `--strip 8 --step 0.35` for movement, `--act sonar:listen` to keep somebody at one thing. In a real match: `node tools/boat/aboard.mjs <script.mjs> <folder>`. The hull in the sea: `look.mjs sub --address nextboat` of the visual skill, in the viewer `--model newsub`.
 
 Known, left for later: nothing lies on the glass of the map table, because every part of it is used; the deck of the hull is flat between two edges, as on some European and Russian boats, not round as on American ones.
+
+## The outside in the sea
+
+- `src/dev/aboard/coat.js`: the rubber coat, given to `hullMaterial` as its `coat`. Seams fade out when a pixel grows larger than they are; a height that jumps from tile to tile has to run to nothing at the seam, or the edges glitter.
+- `src/dev/aboard/bowflow.js`: the wave before the bow, the sheet over the nose and the foam along the hull, one net that follows the shape of the hull. It is given to `takeSea`. Without it the sea is drawn as for today's boat.
+- `masts()` and `bridge()` in `hull.py`: heads, sleeves and what the watch sets up on the sail. A new mast is a part of the kind `mast`; how far it goes up is in `UP` in `outer.js`, and its lid opens first.
+- Judge the water from the bridge and from low over the sea, at 0, 4, 8, 11 and 16 m/s, with the deck dry, just under, and the sail alone out of the water.
+- Left for later: wear on the mast tubes, water running off the heads, flags.
