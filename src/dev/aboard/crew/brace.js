@@ -25,7 +25,7 @@ export function createHolds(boat, points = []) {
 }
 
 // Whoever has walked past what they hold, or turned away from it, lets go
-const behind = (p) => ['l', 'r'].some((s) => { const o = p.f.hands[s]; if (!o?.p) return false; const g = s === 'l' ? -1 : 1, c = Math.cos(p.h), n = Math.sin(p.h), [u, v] = chest(p), dx = o.p[0] - p.x, dz = o.p[2] - p.z, side = (dx * c + dz * n - u) * g, fore = dx * n - dz * c - v; return fore < 0.10 || side < -0.02 || (side < 0.16 && fore < 0.2) || Math.hypot(side - 0.19, fore) > 0.66; });
+const behind = (p, least = 0.10) => ['l', 'r'].some((s) => { const o = p.f.hands[s]; if (!o?.p) return false; const g = s === 'l' ? -1 : 1, c = Math.cos(p.h), n = Math.sin(p.h), [u, v] = chest(p), dx = o.p[0] - p.x, dz = o.p[2] - p.z, side = (dx * c + dz * n - u) * g, fore = dx * n - dz * c - v; return fore < least || side < -0.02 || (side < 0.16 && fore < 0.2) || Math.hypot(side - 0.19, fore) > 0.66; });
 // One picture of it for one person. what: { works } whether their hands are free to let go. Sets how wide they stand, what they hold, whether they stumble. Returns true while their work has to wait
 export function keepFeet(p, sway, holds, dt, { travels = false } = {}) {
   const f = p.f, own = (p.own ??= 0.75 + 0.5 * p.r()); if (!sway) { f.stance = f.hold = 0; return false; }
@@ -36,7 +36,7 @@ export function keepFeet(p, sway, holds, dt, { travels = false } = {}) {
   f.slump = f.knock > 0.15 ? f.knock * 0.8 : clamp(hard - 0.8, 0, 0.6) * 0.5; if (p.shaken > 0) p.shaken -= dt; void shake;
   if (p.falls) { p.falls -= dt; if (p.falls <= 0 && !p.up) { p.up = true; p.falls = 0.9; f.play('idle', { over: 0.85 }); } else if (p.falls <= 0) p.falls = 0; if (p.falls) return true; }
   const on = hard > (p.holds ? 0.45 : 0.8) || p.shaken > 0; if (sits || f.climbs || f.lies) { if (on && f.sits && !f.lies && f.rise < 0.02) { f.lean = clamp(f.lean, -2, 8); f.hands.l = SEAT.l; f.hands.r = SEAT.r; p.holds = 'seat'; return true; } if (p.holds) { p.holds = null; f.hands.l = f.hands.r = null; p.left = 0; } return false; }
-  p.rests = Math.max(0, (p.rests ?? 0) - dt); if ((on !== !!p.holds && !(on && p.rests > 0)) || (p.holds === 'near' && behind(p)) || (p.holds && travels && Math.hypot(p.x - p.heldAt[0], p.z - p.heldAt[1]) > 0.45)) { const let_ = !!p.holds; p.holds = null; f.hands.l = f.hands.r = null; f.hold = 0; if (let_ && on) p.rests = 0.55 + 0.4 * p.r(); else if (on) { let l = holds.near(p, 'l', f.size), r = holds.near(p, 'r', f.size); if (travels && l && r) { if (p.at % 2) l = null; else r = null; } f.hands.l = l; f.hands.r = r; f.hold = l || r ? 1 : 0; p.holds = 'near'; p.heldAt = [p.x, p.z]; } else p.left = Math.min(p.left, 0.4); }
+  p.rests = Math.max(0, (p.rests ?? 0) - dt); if ((on !== !!p.holds && !(on && p.rests > 0)) || (p.holds === 'near' && behind(p, travels ? 0.27 : 0.10)) || (p.holds && travels && Math.hypot(p.x - p.heldAt[0], p.z - p.heldAt[1]) > 0.45)) { const let_ = !!p.holds; p.holds = null; f.hands.l = f.hands.r = null; f.hold = 0; if (let_ && on) p.rests = 0.55 + 0.4 * p.r(); else if (on) { let l = holds.near(p, 'l', f.size), r = holds.near(p, 'r', f.size); if (travels && l && r) { if (p.at % 2) l = null; else r = null; } f.hands.l = l; f.hands.r = r; f.hold = l || r ? 1 : 0; p.holds = 'near'; p.heldAt = [p.x, p.z]; } else p.left = Math.min(p.left, 0.4); }
   if (on) f.lean = Math.min(f.lean, 7); return on && !travels;
 }
 // Seated: both hands on the edge of what is before them

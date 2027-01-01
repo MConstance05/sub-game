@@ -84,6 +84,7 @@ def silo(m, d, i, x, z, r=1.15):
                     with m.push((0, d.no == 1 and 1.74 or 1.62, 0), ('y', .22 if side_ == 'out' and d.no > 1 else 0)): # the number on a pale field
                         for q in (-.14, .14): pass
                         label(m, R, .27, .27, 0xb9b29c); m.push((0, 0, R + .006)); m.word(no, .18, ink=0x1a1a1a); m.pop()
+                    if side_ == 'mid' or d.no > 1: rail_round(m, f'silos.{d.no}', R, (1.42, 1.45, 1.30)[d.no - 1] if side_ == 'mid' else 1.375)
                     if side_ == 'mid' and d.no == 2: # the door to the missile: bolted, with a handle on both sides
                         with m.push((0, 1.02, 0)): hatch(m, R, .62, .78)
                     elif d.no == 3 and side_ == 'mid':
@@ -206,6 +207,7 @@ def silos(no):
         if no == 1:
             lights(m, d, [(s * 2.2, -6.5, 2.2) for s in (-1, 1)])
             with m.push((3.16, y, -6.5), inward(1)): shelves(m, 1.45, 1.15, .42, 'case', 4)
+            note(m, 'silos.1', 'store', (-3.28, y + .53, -6.02), (0, 1, 0), stand=(-2.5, y, -6.02, -np.pi / 2), holds=['plug'], name='kit')
             with m.push((-3.28, y, -6.02), inward(-1)): m.box(.9, .05, .42, K['graphite'], r=.006, at=(0, .025, 0)); m.box(.92, .42, .44, FIRE, r=.012, at=(0, .26, 0)); m.box(.95, .07, .47, FIRE, r=.014, at=(0, .495, 0)); [m.box(.05, .09, .02, K['steel'], 'steel', r=.004, at=(q, .46, .235)) for q in (-.28, .28)]; m.word('FLOODING KIT', .07, at=(0, .3, .2212), ink=0xece6d8); m.word('PLUGS  WEDGES  SHORES', .03, at=(0, .2, .2212), ink=0xece6d8); [m.pipe([[g * .46, .30, -.08], [g * .50, .30, -.08], [g * .50, .30, .08], [g * .46, .30, .08]], .009, K['steel'], 'steel', 8, bend=.02) for g in (-1, 1)]
         else:
             lights(m, d, [(s * 3.75, z) for s in (-1, 1) for z in np.arange(-6.5, 18, 2.6)], w=.22); hs = h - .30
@@ -263,6 +265,7 @@ def tube(m, d, i, x, z, r, y0=None, y1=None):
             with m.push((0, 0, 0), ('y', s * np.pi / 2)):
                 yy = 1.52 if h > 2 else h * .6
                 with m.push((0, yy, 0)): label(m, r + .002, .2, .2, 0xe2dfd2); m.push((0, 0, r + .008)); m.word(str(i + 1), .14, ink=0x1a1a1a); m.pop()
+                rail_round(m, f'cruise.{d.no}', r, 1.28, .25)
                 if d.no == 2:
                     with m.push((0, .72, 0)): hatch_small(m, r)
                 for q, rr, c, su in ((.33, .02, IVORY, 'paint'), (.42, .013, K['brass'], 'steel'), (-.36, .016, K['steel'], 'steel')):
@@ -364,6 +367,13 @@ def cruise(no):
                     m.turned([[.72, -L - 2.03], [.72, -L / 2], [.72, -.1]], 0x59676f, 'paint', 48); [m.turned([[.72, e], [.77, e + .01], [.77, e + .09], [.72, e + .1]], 0x4b575e, 'paint', 48) for e in np.arange(-L - .1, -.3, 1.6)]; m.turned([[.72, -.14], [.79, -.13], [.79, .02], [.70, .03]], 0x6f777a, 'paint', 48); a_ = np.linspace(0, np.pi / 2, 9); m.turned([[.70 * np.cos(q), .02 + .16 * np.sin(q)] for q in a_][:-1] + [[0, .18]], 0x6f777a, 'paint', 48, sharp=25)
                     for q in np.arange(10) * np.pi / 5: m.push((np.cos(q) * .76, .03, np.sin(q) * .76), ('y', -q)); m.box(.1, .05, .12, 0x8b9092, 'steel', r=.01); m.pop()
                     m.push((0, .24, 0)); wheel(m, .2, K['red']); m.pop()
+            with m.push(a, ('y', yaw), ('x', np.pi / 2)): # what it carries on the side of the way: cable pipes with boxes, covers, its name
+                R_ = .722; spot = lambda t, q, out=0.: m.push((np.sin(t) * (R_ + out), q, np.cos(t) * (R_ + out)), ('y', t), ('z', np.pi / 2)); P_ = lambda t, q, o: [np.sin(t) * (R_ + o), q, np.cos(t) * (R_ + o)]; A_ = -np.pi / 2
+                for t, rr, c_ in ((A_ - .95, .022, IVORY), (A_ - .84, .014, K['steel']), (A_ - .76, .014, K['brass'])): m.pipe([P_(t, .12, rr + .016), P_(t, L - .35, rr + .016)], rr, c_, 'paint' if rr > .02 else 'steel', 10); [m.hold(P_(t, q, .016), [-np.sin(t), 0, -np.cos(t)], .05, .012, K['trim']) for q in np.arange(.5, L - .5, 1.1)]
+                for n_, q in enumerate(np.arange(1.2, L - 1.0, 2.6)):
+                    with spot(A_ - .30, q + .75): m.box(.30, .22, .09, CREAM, r=.008, at=(0, 0, .04)); m.box(.27, .19, .006, 0x9aa39c, r=.004, at=(0, 0, .087)); m.word(['HEATER', 'HYDROPHONE TEST', 'DRAIN', 'AIR PURGE', 'LINK'][n_ % 5], .024, at=(0, .055, .0905), ink=0x15181a); m.dot(0x59e08a, .005, at=(-.09, -.05, .0905)); m.dot(0xffb340, .005, at=(-.06, -.05, .0905)); m.pipe([[0, .11, .04], [0, .33, .022]], .012, K['cable'], 'rubber', 7)
+                    with spot(A_ + .18, q - .15): m.turned([[0, .0], [.15, .0], [.15, .03], [.13, .04], [0, .04]], 0x6f7c83, 'paint', 26) if False else None; m.push((0, 0, 0), ('x', np.pi / 2)); m.turned([[.17, -.03], [.17, .026], [.15, .034], [.06, .034], [.05, .05], [0, .05]], 0x6f7c83, 'paint', 28); [m.rod(.010, .014, K['steel'], n=6, at=(np.cos(u_) * .145, .030, np.sin(u_) * .145)) for u_ in np.arange(8) * np.pi / 4]; m.pop()
+                with spot(A_ - .02, L * .5, .004): m.word('SEASCAN', .16, ink=0xdfe3df); m.word('UNMANNED VEHICLE   KEEP CLEAR OF DOOR', .034, at=(0, -.14, 0), ink=0xdfe3df)
             for w in (-35, -32.4, -29.8, -27.4): k = (w - a[2]) / (c[2] - a[2]); X = a[0] + (c[0] - a[0]) * k; m.box(1.3, .12, .14, K['trim'], r=.008, at=(X, y + .06, w)) 
             with m.push((c[0] - .35, y + 1.55, -25.75), ('y', np.pi)): m.word('SEASCAN', .07, ink=0x1c1f20) if False else None
             with on(m, d.z1, -1, 3.35, 1.4, y, .17): monitor(m, 'seascan.0', .7, .46, .05, handles=False)

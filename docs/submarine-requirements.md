@@ -48,7 +48,7 @@ First a complete playable demonstration of one compartment hit, flooded, isolate
 | 2.8 | Balance as the boat moves: lean, step, brace, hold on; seated people in their seats; not everybody by the same angle | ◐ |
 | 2.9 | Hits cause reactions, interruption, emergency work | ◐ |
 | 2.10 | More variety on and off duty; real roles; different in battle, damage, flooding | ◐ |
-The crew walks by `src/dev/aboard/crew/` (limbs, figure, ways, mind, brace). `node tools/boat/crewaudit.mjs` measures it without drawing: joints, hands, feet, jumps, meetings, with `--alarm`, `--roll` and `--jolt`; `test/crew-moves.test.js` keeps what must never come back. Built so far is measured only, not yet looked at in pictures or played. Still open: arms that reach too far back for a moment when somebody lets go in heavy rolling (28 degrees), elbows pressed to the trunk at door wheels, no points for holding on written by any room, duties in battle. Repair teams (`crew/teams.js`) go on foot where the rules have them, with gear from the locker, and compartments that take on water empty themselves.
+The crew walks by `src/dev/aboard/crew/` (limbs, figure, ways, mind, brace). `node tools/boat/crewaudit.mjs` measures it without drawing: joints, hands, feet, jumps, meetings, with `--alarm`, `--roll` and `--jolt`; `test/crew-moves.test.js` keeps what must never come back. Built so far is measured only, not yet looked at in pictures or played. Still open: elbows pressed to the trunk at door wheels, points for holding on only in the missile and torpedo rooms, duties in battle. Repair teams (`crew/teams.js`) go on foot where the rules have them, with gear from the locker, and compartments that take on water empty themselves.
 
 ## 3. Outside and weapons
 
@@ -86,10 +86,10 @@ Devices: torpedoes, cruise missiles, hypersonics, SLBMs, defensive missiles, min
 
 | | Requirement | State |
 | --- | --- | --- |
-| 5.1 | At the surface through every real personnel hatch; never through silos or weapon openings | – |
-| 5.2 | Whole way modelled: open, climb out, walk on the hull, sail and bridge, back in | – |
-| 5.3 | Moves with the boat, doesn't slide through it; waves, closing hatches, a dive that begins | – |
-| 5.4 | Joined with flooding: an open hatch lets water in | – |
+| 5.1 | At the surface through every real personnel hatch; never through silos or weapon openings | ◐ |
+| 5.2 | Whole way modelled: open, climb out, walk on the hull, sail and bridge, back in | ◐ |
+| 5.3 | Moves with the boat, doesn't slide through it; waves, closing hatches, a dive that begins | ◐ |
+| 5.4 | Joined with flooding: an open hatch lets water in | ◐ |
 
 ## 6. Command room
 

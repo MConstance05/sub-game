@@ -67,7 +67,7 @@ def stands(boat, m, sc, V, step=.7): # where eyes can be: free air of the room, 
     lo, hi = m.air; E = []
     for y in (1.62, 1.0, 1.95):
         xs, zs = np.arange(lo[0] + .2, hi[0] - .1, step), np.arange(lo[2] + .25, hi[2] - .2, step); E.append(np.stack(np.meshgrid(xs, zs), -1).reshape(-1, 2) @ np.array([[1, 0, 0], [0, 0, 1]]) + [0, LEVEL(m, y), 0])
-    E = np.concatenate(E); N = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); S = sphere(60); ok = np.zeros(len(E), bool)
+    E = np.concatenate(E); E = E[E[:, 1] < hi[1] - .1]; N = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); S = sphere(60); ok = np.zeros(len(E), bool)
     for i, e in enumerate(E): f, t = sc.first(np.repeat(e[None], 60, 0), S); h = f >= 0; ok[i] = (t.min() > .16) and ((N[f[h]] * S[h]).sum(1) > 0).sum() < 6 # not inside a thing
     return E[ok]
 LEVEL = lambda m, y: m.air[0][1] + y
@@ -115,7 +115,7 @@ def search(args):
             for k in np.unique(key):
                 s = i[key == k]; x, y = int(k // (len(m.F) + 1)), int(k % (len(m.F) + 1)); same = np.abs(C[F[tri[s], 0]] - C[F[bad[s], 0]]).sum(1).mean() < .02 and (L[F[tri[s], 0]] == L[F[bad[s], 0]]).all(); say('flicker' + (', same colour' if same else ''), w[s].sum() * 1e4 / 2, np.median(p[s], 0), x, f'with {m.names[tags[y]]} {m.who[y]}')
     if 'loose' in only:
-        lo, hi = np.array([p.min(0) for p in m.P]), np.array([p.max(0) for p in m.P]); par = np.arange(len(lo)); find = lambda a: a if par[a] == a else find_(par, a); order = np.argsort(lo[:, 2]); act = []; sys.setrecursionlimit(100000); verts = [q for q in m.P]; big = np.flatnonzero((hi - lo).max(1) > 3.5); root = big[0]
+        lo, hi = np.array([p.min(0) for p in m.P]), np.array([p.max(0) for p in m.P]); par = np.arange(len(lo)); find = lambda a: a if par[a] == a else find_(par, a); order = np.argsort(lo[:, 2]); act = []; sys.setrecursionlimit(100000); verts = [q for q in m.P]; big = np.flatnonzero((hi - lo).max(1) > min(3.5, (hi - lo).max() * .9)); root = big[0]
         for k in big: par[find(k)] = find(root)
         for k in order:
             act = [q for q in act if hi[q, 2] > lo[k, 2] - NEAR]

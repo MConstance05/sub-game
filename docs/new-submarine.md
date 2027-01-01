@@ -159,3 +159,20 @@ Photographs of the US Navy on dvidshub.net, by number. They are not kept here. E
 ## Not in the public game
 
 `test/inspect.test.js` and the build check that nothing of `src/dev` and `src/assets/aboard` is published. Small hooks in public files do nothing without the word in the address: `src/view/boat.js`, `src/main.js`, `takeLines` in `src/view/hull.js`, `takeWet` in `src/view/wetshader.js`, `layOut` in `src/view/wetness.js`, `takeSea` in `src/view/subsea.js`.
+
+## Going out on deck
+
+At the surface somebody on foot leaves the boat by the forward escape trunk, the after escape trunk, or the trunk into the sail, and from there to the bridge or by the door of the sail onto the deck. Nobody goes through the loading hatch or any weapon opening: `openings.js` marks it, and `hatches.js` lists only the three ways.
+
+| File | What |
+|---|---|
+| `src/dev/aboard/hatches.js` | The hatches: what may be opened or shut now and why not, how long it takes, what the crew shuts before a dive, where the sea comes in (`inlets`). Kept by the captain's page |
+| `src/dev/aboard/topside.js` | The person: ladders, deck, grating in the sail, bridge, sea. Their place is kept in the boat's metres, so a turning or pitching boat can't slide away under them. No page, no three.js |
+| `src/dev/aboard/deckshape.js` | The shape of the deck and of the sail, the same sums as `section`, `at` and `sail` in `hull.py`. Whoever changes those changes this too |
+| `src/dev/aboard/deck.js` | Camera and picture. Inside and outside are drawn one over the other only while somebody can look through an open hatch |
+| `src/dev/aboard/outside.js` | Joins it to the match: orders, the crew before a dive, other people |
+| `tools/boat/model/trunks.py` | The trunks, the inside of the sail, and `way_out`, the hatch as the room below sees it |
+
+Rules: the sea over a hatch keeps it shut, and a stream too strong keeps it open. Water over the deck drags by its depth and the square of its speed; from about 6 m/s the bow throws water over the fore deck. Space or C holds on, which carries several times as much but allows no walking. Who is swept off swims, and can climb back at the side while the boat makes less than 4 m/s; after 75 seconds or 260 m they are lost, and the player goes on as another of the crew. Before a dive the crew shuts the hatches after 4 seconds, and waits up to 16 with the one nearest to somebody who is still on deck.
+
+Tests: `test/topside.test.js`.
