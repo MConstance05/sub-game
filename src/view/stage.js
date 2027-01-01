@@ -650,7 +650,7 @@ export class Stage {
     const o = this.place('t' + t.i, createNukeTorp, t, seen), u = o.userData, fx = this.effects, cp = Math.cos(t.p), sin = Math.sin(t.h), cos = Math.cos(t.h), dx = sin * cp, dy = Math.sin(t.p), dz = -cos * cp;
     u.animate(dt, t.nk === 2); if (SIZES) o.scale.setScalar(SIZES.nuketorp);
     const q = (u.last ??= { x: t.x, y: t.y, z: t.z, turn: 0, far: 0 }), len = Math.min(40, Math.hypot(t.x - q.x, t.y - q.y, t.z - q.z)), j = (k) => (Math.random() - 0.5) * k, ux = -sin * dy, uy = cp, uz = cos * dy; // u: up across its body, (cos, 0, sin): to its right
-    u.out = (u.out ?? 0) + dt; if (LANE && u.out < CLEAR) { Object.assign(q, { x: t.x, y: t.y, z: t.z }); return; } // still in its tube: what it stirs up there stays there
+    u.since = (u.since ?? 0) + dt; if (LANE && u.since < CLEAR) { Object.assign(q, { x: t.x, y: t.y, z: t.z }); return; } // still in its tube: what it stirs up there stays there
     u.trail += len * 13; const n = Math.min(260, Math.floor(u.trail)); u.trail -= Math.floor(u.trail);
     for (let i = 0; i < n; i++) {
       const k = (i + Math.random()) / n, core = i % 3 === 0, a = q.turn + k * len * 1.5, arm = core ? Math.random() * 6.283 : (i & 1 ? 0 : Math.PI) + a + j(0.5), c = Math.cos(arm), s = Math.sin(arm), r = core ? 0.4 * Math.random() : 0.42, back = 5.6, x = q.x + (t.x - q.x) * k - dx * back, y = q.y + (t.y - q.y) * k - dy * back, z = q.z + (t.z - q.z) * k - dz * back; if (y > -0.6) continue;
@@ -868,7 +868,7 @@ export class Stage {
         if (t.nk) { this.drawNukeTorp(t, dt, seen); continue; }
         const o = this.place('t' + t.i, t.lt ? createLightTorpedo : createTorpedo, t, seen); if (t.lt) o.scale.setScalar(1.5); else if (SIZES) o.scale.setScalar(SIZES.torpedo);
         o.userData.animate(dt);
-        const u = o.userData; u.out = (u.out ?? 0) + dt; if (LANE && !t.lt && u.out < CLEAR) continue; u.trail += dt * 85;
+        const u = o.userData; u.since = (u.since ?? 0) + dt; if (LANE && !t.lt && u.since < CLEAR) continue; u.trail += dt * 85;
         while (o.userData.trail >= 1) {
           o.userData.trail -= 1;
           const b = 4 + Math.random() * 3;
