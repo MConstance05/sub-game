@@ -2,7 +2,7 @@
 # surface (a layer of the shared picture, surfaces.py) and a mapping in metres, so that a whole room is one mesh with one material. Metres of the boat: x starboard, y up, z aft.
 import numpy as np
 
-SURFACES = ['paint', 'steel', 'plastic', 'vinyl', 'floor', 'lagging', 'rubber', 'gloss', 'grille', 'cloth', 'wood', 'tread', 'polished']
+SURFACES = ['paint', 'steel', 'plastic', 'vinyl', 'floor', 'lagging', 'rubber', 'gloss', 'grille', 'cloth', 'wood', 'tread', 'polished', 'sheet', 'epoxy', 'grit', 'studs', 'quarry', 'plate']
 SRGB = lambda h: np.array([((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255])
 rot = lambda ax, a: {'x': np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]), 'y': np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]]), 'z': np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])}[ax]
 unit = lambda v: v / np.maximum(1e-12, np.linalg.norm(v, axis=-1, keepdims=True))

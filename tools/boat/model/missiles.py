@@ -186,10 +186,15 @@ def airplant(m, l, h, dp, to):
 def side_of(m, d, id):
     b = d.box(id); s = np.sign(b[0]); return s, b, m.push((s * (abs(b[0]) - b[3] / 2), b[1] - b[4] / 2, b[2]), inward(s))
 
+def floors(m, d, no):
+    """Under the crown: a poured grey coat, plates down the middle. In the middle: nonslip, rubber where people stand. Below: checker plate everywhere, over the bilge"""
+    if no == 1: deck(m, d, 0x66706f, 'epoxy', mats=[(0, -6.75, 1.0, .9)]); walkway(m, d, 0, -6.1, 18.1, .84, 1.5, 0x5b6567)
+    elif no == 2: deck(m, d, 0x4a5356, 'grit', mats=[(0, z, .96, 3.0) for z in (-2.8, 3.2, 9.2, 15.2)]); [walkway(m, d, s * 3.72, z, z + 2.4, .8, 1.2) for s in (-1, 1) for z in (-4.6, 1.4, 7.4, 13.4)]
+    else: deck(m, d, 0x4f585b, 'plate'); [m.box(.05, .004, l, K['yellow'], 'grit', r=.001, at=(s * .52, d.y + .002, z), skip='y') for s in (-1, 1) for z, l in ((6.2, 23.0),)]
 def silos(no):
     def room(boat):
         m = Room(); m.boat = boat; d = Deck(boat, no, -7.6, 18.5); y = d.y; h = (d.top if d.top is not None else 5.4) - y; m.air = [[-.74, y, d.z0], [.74, min(y + h, y + 2.5), d.z1]]; m.eye = [0, y + 1.5, 6.2]; side = lambda z: float(d.half(y, z, .09))
-        lining(m, d, col=CREAM); ribs(m, d, col=IVORY); deck(m, d, mats=[(0, z, 1.0, 3.6) for z in (-2.8, 3.2, 9.2, 15.2)], wide=None)
+        lining(m, d, col=CREAM); ribs(m, d, col=IVORY); floors(m, d, no)
         for end, doors, label_ in ((0, ['command-silos.upper'] if no == 1 else ['command-silos'] if no == 2 else [], 'FRAME 32   MISSILE ROOM'), (1, ['silos-reactor'] if no == 1 else [], 'FRAME 49   REACTOR PASSAGE')): bulkhead(m, d, end, doors, col=CREAM, label=label_)
         for i in range(16): t = d.parts[f'silo.{i}']['tube'][0]; silo(m, d, i, t[0], t[2])
         zs = [-4.3 + 1.5 + 3 * k for k in range(7)]
@@ -198,7 +203,10 @@ def silos(no):
         ya = y + (2.38 if no == 1 else h - .30)
         pipes(m, d, [(-.52, ya, .04, 'FIRE MAIN', (1.2, 12.1)), (-.38, ya + .02, .022, 'HP AIR', ()), (.40, ya, .034, 'HYDRAULIC', (7.1,)), (.53, ya + .01, .03, 'CHILL WATER', ())], z0=-5.9 if no > 1 else None, rise=(.26, 0) if no > 1 else (0, 0)); tray(m, d, .18, ya + (.05 if no == 1 else .01), .24, 7)
         lights(m, d, [(-.12, z) for z in np.arange(-6.6, 18, 2.0)] if no > 1 else [(-.12, z, 2.22) for z in np.arange(-6.6, 18, 2.0)], w=.24, l=.95)
-        if no == 1: lights(m, d, [(s * 2.2, -6.5, 2.2) for s in (-1, 1)])
+        if no == 1:
+            lights(m, d, [(s * 2.2, -6.5, 2.2) for s in (-1, 1)])
+            with m.push((3.16, y, -6.5), inward(1)): shelves(m, 1.45, 1.15, .42, 'case', 4)
+            with m.push((-3.28, y, -6.02), inward(-1)): m.box(.9, .05, .42, K['graphite'], r=.006, at=(0, .025, 0)); m.box(.92, .42, .44, FIRE, r=.012, at=(0, .26, 0)); m.box(.95, .07, .47, FIRE, r=.014, at=(0, .495, 0)); [m.box(.05, .09, .02, K['steel'], 'steel', r=.004, at=(q, .46, .235)) for q in (-.28, .28)]; m.word('FLOODING KIT', .07, at=(0, .3, .2212), ink=0xece6d8); m.word('PLUGS  WEDGES  SHORES', .03, at=(0, .2, .2212), ink=0xece6d8); [m.pipe([[g * .46, .30, -.08], [g * .50, .30, -.08], [g * .50, .30, .08], [g * .46, .30, .08]], .009, K['steel'], 'steel', 8, bend=.02) for g in (-1, 1)]
         else:
             lights(m, d, [(s * 3.75, z) for s in (-1, 1) for z in np.arange(-6.5, 18, 2.6)], w=.22); hs = h - .30
             for s in (-1, 1): duct(m, d, s * 4.3, y + h - .16, .36, .22); pipes(m, d, [(s * 3.35, y + h - .28, .04, 'SEA WATER' if no == 3 else 'FRESH WATER', (-1.7, 10.3)), (s * 3.48, y + h - .27, .022, 'LP AIR', ())], z0=-5.6, rise=(.25, 0))
@@ -226,6 +234,7 @@ def silos(no):
         z, g = d.z0, 1
         with on(m, z, g, .78, 1.42, y): phone(m)
         with on(m, z, g, -1.1, 1.3, y, .11): reel(m)
+        youarehere(m, f'silos.{no}', (-1.79, y + 1.55, z + .1125), 0)
         if no < 3:
             with on(m, z, g, 1.5, 1.45, y, .17): monitor(m, f'silos.{no}', .8, .5, .05, handles=False)
         with on(m, z, g, 2.5, 1.35, y, .121): notes(m, 2, no)
@@ -285,9 +294,10 @@ def cruise(no):
         m.air, m.eye = ([[-4.2, y, d.z0], [4.2, y + 2.4, d.z1]], [.0, y + 1.6, -24.7]) if no == 1 else ([[-4.4, y, d.z0], [4.4, top - .25, d.z1]], [2.1, y + 1.5, -31.0])
         lining(m, d); ribs(m, d); at = [d.parts[f'cruise.{i}']['tube'][0] for i in range(12)]
         if no == 1:
-            deck(m, d, mats=[(0, -24.5, 1.1, .7)]); bulkhead(m, d, 1, ['cruise-command.upper'], label='FRAME 21   CONTROL'); m.cell = .1; m.grid((-5.6, y, d.z0), (11.2, 0, 0), (0, 3.0, 0), K['cream'], hole=lambda p: np.hypot(p[0], p[1]) > SKIN + .1, nu=112, nv=30); round_off(m, SKIN - .1012); m.cell = .14 # a light wall: beyond it there are only tubes
+            deck(m, d, 0x666d66, 'sheet', mats=[(0, -24.5, 1.1, .7)]); youarehere(m, 'cruise.1', (-1.5, y + 1.55, d.z1 - .1125), np.pi); bulkhead(m, d, 1, ['cruise-command.upper'], label='FRAME 21   CONTROL'); m.cell = .1; m.grid((-5.6, y, d.z0), (11.2, 0, 0), (0, 3.0, 0), K['cream'], hole=lambda p: np.hypot(p[0], p[1]) > SKIN + .1, nu=112, nv=30); round_off(m, SKIN - .1012); m.cell = .14 # a light wall: beyond it there are only tubes
             for x in (-3.1, -2.1, 0, 2.1, 3.1): hh = min(float(d.roof(x, -26, .3)) - y, 2.6); m.box(.045, hh, .008, K['trim'], 'steel', r=.002, at=(x, y + hh / 2, d.z0 + .004), skip='z')
             for i in (10, 11): tube(m, d, i, at[i][0], at[i][2], .62)
+            with m.push((-3.12, y, -26.05), inward(-1)): shelves(m, 1.5, 1.15, .42, 'case', 8)
             b = d.box('fans'); s = 1
             with m.part('fans'):
                 with m.push((b[0], y, b[2])):
@@ -303,7 +313,7 @@ def cruise(no):
             with on(m, d.z0, 1, -1.7, .1, y, .1): extinguisher(m)
             with on(m, z, -1, 3.1, 1.45, y, .17): monitor(m, 'cruise.1', .7, .45, .05, handles=False)
         if no > 1:
-            deck(m, d, mats=[(s * 2.2, z, .9, 4.6) for s in ((-1, 1) if no == 2 else (1,)) for z in (-34.4, -28.6)]); roof(m, d, girders=(-1.62, 1.62)); bulkhead(m, d, 0, ['torpedo-cruise'] if no == 2 else [], label='FRAME 12   TORPEDO ROOM'); bulkhead(m, d, 1, ['cruise-command'] if no == 2 else [], label='FRAME 21   MESS')
+            deck(m, d, *((0x4b5553, 'grit') if no == 2 else (0x525a5a, 'plate')), mats=[(s * 2.2, z, .9, 4.6) for s in (-1, 1) for z in (-34.4, -28.6)] if no == 2 else []); youarehere(m, f'cruise.{no}', (-1.5, y + 1.55, d.z1 - .1125), np.pi); roof(m, d, girders=(-1.62, 1.62)); bulkhead(m, d, 0, ['torpedo-cruise'] if no == 2 else [], label='FRAME 12   TORPEDO ROOM'); bulkhead(m, d, 1, ['cruise-command'] if no == 2 else [], label='FRAME 21   MESS')
             for i in range(12): tube(m, d, i, at[i][0], at[i][2], .62, y0=None if no == 2 else -1.38)
             for k in range(5): # between the tubes of a row, and between the rows
                 z = -34.72 + k * 1.95 + .0
