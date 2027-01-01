@@ -53,6 +53,8 @@ def disc(r, at=(0, 0), n=16): return Point(*at).buffer(r, quad_segs=n)
 def smaller(p, d): return p.buffer(-d, join_style='mitre')
 
 GAP = .018
+STEPS = (-25.45, 25.85) # where the steps lie on both sides, metres aft of the middle
+UNDER = (.050, .056, .055, .62, .1, 6, 0)
 RUBBER = (.010, .0105, .011, .8, 0, 0, 0)
 def hinged(s, l, near, ax):
     """Where a lid really turns: on the edge of its own outline, on the side of `near`, half way along. Comes with the way into the lid, the way out of the hull, and how deep and wide the lid is from there"""
@@ -67,6 +69,11 @@ def arms(b, h, pin, thick, name, base, gap): # two arms under the lid that reach
         b.part(name); bar(x - w, x + w, .015, .46 * deep, thick - .004, low + .012 * k, METAL); bar(x - w, x + w, .003, .05 * k + .02, min(thick, .045), low + .012 * k, METAL)
         b.part(base); [bar(x + e * (w + .006), x + e * (w + .006 + .022 * k), .004, .09 * k, thick + .008, low + .11 * k, STEEL) for e in (-1, 1)]; bar(x - w * 1.9, x + w * 1.9, .004, .016, low + .03 * k, low + .11 * k, STEEL)
     b.part(now)
+def ribs(b, s, l, rib, t, no): # the inside of a heavy lid: a frame round it, webs across, and its number, to be read from the middle of the deck while it stands open. The lid turns on its outer edge
+    u0, v0, u1, v1 = l.bounds; side = np.sign(v0 + v1); h = lambda k: (v1 - k * (v1 - v0)) if side > 0 else (v0 + k * (v1 - v0)); mid = (u0 + u1) / 2; wide = u1 - u0; n = 2 if wide < 3 else 4; w = .022
+    bars = [rib.difference(smaller(rib, .045)), rect(u0, h(.53) - w, u1, h(.53) + w)] + [rect(q - w, min(h(.53), h(1)), q + w, max(h(.53), h(1))) for q in (mid + wide * .48 * (2 * (i + .5) / n - 1) for i in range(n))]; web = unary_union(bars).intersection(rib)
+    for q in polys(web): b.sheet(s, q, METAL, -t - .06, back=True); b.wall(s, q, -t, -t - .06, METAL)
+    if no: q = text(str(no), .24 if wide > 2 else .19 if wide > 1 else .15); cx, cy = (q.bounds[0] + q.bounds[2]) / 2, (q.bounds[1] + q.bounds[3]) / 2; q = affinity.affine_transform(affinity.translate(q, -cx, -cy), [side, 0, 0, -side, mid, h(.75 if wide > 2 else .70)]); [b.sheet(s, o, WHITE, -t - .010, back=True) for o in polys(q)]
 def opening(b, s, name, outline, ink, hinge, axis, angle, deep=.45, thick=.10, tube=None, kind=None, leaf=None, base='skin', floor=True, during=(0, 1), marks=(), slid=False):
     """A hole in a surface, its rim and well, and the lid as a part of its own. hinge: a place on the edge; tube: (radius, end) of what lies under it"""
     now = b.now; b.part(base)
@@ -80,7 +87,8 @@ def opening(b, s, name, outline, ink, hinge, axis, angle, deep=.45, thick=.10, t
         n = name if len(leaf or [0]) == 1 else f'{name}.{"ab"[i]}'; h = hinge[i] if leaf else hinge; ax = axis[i] if leaf else axis; h, pin = (h, None) if slid else hinged(s, l, np.asarray(h, float), np.asarray(ax, float)); flip = pin is not None and np.cross(np.asarray(ax, float), pin[0]) @ pin[1] * angle < 0; ax = tuple(-q for q in ax) if flip else ax; b.part(n, kind=kind or name.split('.')[0], pivot=h, axis=ax, angle=angle, during=during); q = smaller(l, GAP); b.lid(s, q, ink, thick, under=STEEL, seal=(smaller(l, GAP + .03).difference(smaller(l, GAP + .03 + min(.05, thick * .5))), RUBBER) if thick > .045 and l.area > .1 else None, edge=METAL if thick > .15 else STEEL, marks=marks)
         rib = smaller(l, .16)
         if pin: arms(b, h, pin, thick, n, base, GAP)
-        if thick > .08 and rib.area > .1: b.sheet(s, rib, METAL, -thick - .035, back=True); b.wall(s, rib, -thick, -thick - .035, METAL)
+        if thick > .08 and rib.area > .1: b.sheet(s, rib, UNDER if kind in ('c', 'n', 'a', 'r') else METAL, -thick - .035, back=True); b.wall(s, rib, -thick, -thick - .035, METAL)
+        if pin and (kind or '') in ('c', 'n', 'a', 'r'): ribs(b, s, l, rib, thick + .035, int(name.split('.')[1]) + 1 if '.' in name else None)
     b.part(now)
 
 def bored(b, H, k, i, name, r, grow, ledge, thick, ink, hinge, angle, slide=None, marks=()):
@@ -242,8 +250,31 @@ def build(d):
                 y = f['y']; x0 = np.sqrt(b.R ** 2 - y * y); b.part(f'bow.{"star" if s > 0 else "port"}', kind='bow', pivot=[s * x0, y, (g[0][0] + g[-1][0]) / 2 - .25], axis=[s, 0, 0], angle=.4, slide=[[-s * 2.6, 0, 0]]); wing(b, 'bow', [r0[0], r0[1], x0 - .5], r1, .42, lambda c, t, o, s=s: [o * s, y - t * s, c]); b.part('skin'); q = cut(b.beside(s * x0, y, (g[0][0] + g[-1][0]) / 2, slab(3.2, .62, .28))); b.wall(H, q, 0, -.5, EDGE, inward=True); b.sheet(H, q, BLACK, -.5)
     p = d_part(d, 'array.tube')['tube'][1]; b.lathe([[.0, -1.5], [.12, -1.3], [.20, -.8], [.24, 0], [.24, .9], [.21, 1.5], [.135, 1.55], [.13, 1.0], [0, 1.0]][::-1], PLANE, (7.98, 0, 58.7), 'z', 24)
     for s in (-1, 1): b.lathe([[.0, -.8], [.07, -.62], [.10, -.2], [.10, .9], [.05, 1.3], [0, 1.35]][::-1], PLANE, (-7.98, 0, 58.7) if s < 0 else (0, 8.62, 58.4), 'z', 16)
+    # ---- what somebody sees who stands on the deck: sockets for the stanchions of a safety line along its edges, small plates with screws over valves and couplings, vents, and the number of every missile beside its door
+    taken = unary_union(holes + [q for q, _ in marks]).buffer(.03); free = lambda q: not q.intersects(taken)
+    for z in np.arange(-46.2, 45, 2.1):
+        for s in (-1, 1):
+            x = s * (float(b.section(np.array([z]))[1][0]) - .30); q = b.plan(disc(.05, (x, z), 3))
+            if free(q) and not -22.5 < z < -9.3: mark(q, STEEL); mark(b.plan(disc(.028, (x, z), 2)), BLACK)
+    for i, z in enumerate(np.arange(-48.6, 46, 2.35)):
+        for s in (-1, 1):
+            x = s * (.62, 1.45, .50)[i % 3]; r = (.17, .24, .13)[i % 3]; q = b.plan(disc(r + .05, (x, z), 12))
+            if not free(q) or (i * 7 + (s > 0) * 3) % 5 > 2 or -22.5 < z < -9.3: continue
+            taken = taken.union(q)
+            if i % 6 == 4: grille(b.plan(slab(.40, .30, .05, (x, z))), 5, False); continue
+            mark(b.plan(disc(r, (x, z), 7).difference(disc(r - .014, (x, z), 7)).difference(rect(x - .001, z, x + .001, z + 2))), EDGE)
+            for a in range(6): mark(b.plan(disc(.016, (x + np.cos(a * np.pi / 3) * (r - .045), z + np.sin(a * np.pi / 3) * (r - .045)), 2)), STEEL)
+    for k, off, h in (('c', .67 + .15, .17), ('n', 1.22 + .14, .18), ('a', .42 + .05, 0)):
+        for i, (x, y, z) in enumerate(d['places'][k]):
+            if not h: continue
+            g = text(str(i + 1), h); g = affinity.translate(affinity.scale(g, 1, -1, origin=(0, 0)), x - (g.bounds[0] + g.bounds[2]) / 2, z + off + h / 2 + g.bounds[1]); [mark(b.plan(q), WHITE) for q in polys(g) if free(b.plan(q))]
+    # ---- steps let into the side, for somebody who climbs out of the water or down to a boat: from under the waterline up to the deck
+    for z in STEPS:
+        for s in (-1, 1):
+            a = np.linspace(.3, 1.3, 400); Y = b.at(np.full(400, b.S(z)), a * b.R)[:, 1]
+            for y in np.arange(3.1, 6.3, .36): t = float(np.interp(-y, -Y, a)); q = b.beside(s * np.sin(t) * 6, np.cos(t) * 6, z, slab(.38, .15, .05)); assert q.disjoint(unary_union(holes)), ('a step lies in an opening', z, y); cut(q); b.wall(H, q, 0, -.14, EDGE, inward=True); b.sheet(H, q, BLACK, -.14)
     # ---- the skin itself, last, when all holes are known
-    zs = np.concatenate([np.linspace(-51.5, -50.6, 6), np.arange(-50.5, 45.6, .5), np.linspace(45.7, 46.5, 6)]); wide = (b.section(zs)[1] - .22) * np.sqrt(np.clip(np.minimum(zs + 51.6, 46.6 - zs) / 1.1, .02, 1)); d1, d2 = b.over(wide, zs), b.over(-wide, zs); deck = Polygon(np.concatenate([d1, d2[::-1]])); rest = b.inlay(H, whole.difference(unary_union(holes)), marks, deck); b.sheet(H, rest.difference(deck), COAT); b.sheet(H, rest.intersection(deck), DECK)
+    zs = np.concatenate([np.linspace(-51.5, -50.6, 6), np.arange(-50.5, 45.6, .5), np.linspace(45.7, 46.5, 6)]); wide = (b.section(zs)[1] - .22) * np.sqrt(np.clip(np.minimum(zs + 51.6, 46.6 - zs) / 1.1, .02, 1)); d1, d2 = b.over(wide, zs), b.over(-wide, zs); deck = Polygon(np.concatenate([d1, d2[::-1]])); rest = b.inlay(H, whole.difference(unary_union(holes)), marks, deck); b.sheet(H, rest.difference(deck), COAT); b.sheet(H, rest.intersection(deck), DECK[:6] + (90,))
     propulsor(b, d); sail(b, d); return b
 def d_part(d, id): return next(p for p in d['parts'] if p['id'] == id)
 def ramp(b, s, outer, inner, h, ink): # sloping edge between two outlines of the same kind
@@ -278,6 +309,8 @@ def sail(b, d):
         for k in range(12): y = 7.9 + k * .42; q = side(sg, -18.75, y, slab(.36, .15, .05)); holes.append(q); b.wall(S, q, 0, -.13, EDGE, inward=True); b.sheet(S, q, BLACK, -.13)
         for z in (-20.2, -11.6): q = side(sg, z, 7.75, slab(.9, .16, .06)); holes.append(q); b.wall(S, q, 0, -.16, EDGE, inward=True); b.sheet(S, q, BLACK, -.16)
         c = GREEN if sg > 0 else RED; q = side(sg, -20.9, 12.5, disc(.12)); holes.append(q); b.wall(S, q, 0, -.05, METAL, inward=True); [b.sheet(S, side(sg, -20.9, 12.5, disc(k)), c, l) for k, l in ((.105, -.012), (.085, .006), (.060, .018), (.032, .024))]; rim = side(sg, -20.9, 12.5, disc(.165).difference(disc(.118))); b.sheet(S, rim, METAL, .016); b.wall(S, rim, .016, 0, METAL) # side light: a lens that bulges in a screwed ring
+    for y in (7.3, 7.64): q = side(1, -13.3, y, slab(.38, .15, .05)); holes.append(q); b.wall(S, q, 0, -.13, EDGE, inward=True); b.sheet(S, q, BLACK, -.13) # two steps up to the door, and a bar to hold
+    m = Mesh(.4); v = quarter(1, -12.74); e = lambda y, h: (place(y, v) + S.normal(np.array([y]), np.array([v]))[0] * h).tolist(); m.pipe([e(8.25, -.01), e(8.25, .075), e(9.45, .075), e(9.45, -.01)], .016, 0x2b3033, 'steel', 8, bend=.04); b.mesh(m)
     b.sheet(S, S.full().difference(unary_union(holes)), SAILCOAT)
     # ---- the top: flat, a little arched, with the bridge, the doors of the masts, the buoy and room for a small drone
     ring = place(np.full(len(V), yt + edge * 1.5708), V); T = Surface(lambda u, v: np.stack([u, np.full(np.shape(u), top) - .0 * u, v], -1), np.arange(-2, 2.01, .5), np.arange(z0, z1 + .01, .5), -1); T.side = 1 if T.normal(np.array([0.]), np.array([-15.]))[0, 1] > 0 else -1; T.side *= 1
