@@ -54,7 +54,7 @@ def bicycle(m, l=1.05):
     for s in (-1, 1): m.pipe([[s * .05, .30, -.02], [s * .07, .30, -.02], [s * .075, .30 + s * .15, -.02 - s * .07]], .009, K['steel'], 'steel', 8); m.box(.09, .022, .10, 0x15171a, 'rubber', r=.005, at=(s * .125, .30 + s * .15, -.02 - s * .07))
 
 def room_bunks(boat):
-    m, d = start(boat, 3, -24, -7.6, (-2.2, 2.2), (0, -15), 21); lining(m, d); ribs(m, d, bolts=False); deck(m, d, 0x7f8c94, 'sheet', mats=[(0, -23.25, 1.3, .9), (0, -8.35, 1.3, .9)], plates=[(0, -19.0, .7, .9), (0, -12.9, .7, .9)]); roof(m, d, girders=(-2.3, 2.3)); bulkhead(m, d, 0, label=None); bulkhead(m, d, 1); ladder(m, d)
+    m, d = start(boat, 3, -24, -7.6, (-2.2, 2.2), (0, -15), 21); lining(m, d); ribs(m, d, bolts=False); deck(m, d, 0x66747d, 'sheet', mats=[(0, -23.25, 1.3, .9), (0, -8.35, 1.3, .9)], plates=[(0, -19.0, .7, .9), (0, -12.9, .7, .9)]); roof(m, d, girders=(-2.3, 2.3)); bulkhead(m, d, 0, label=None); bulkhead(m, d, 1); ladder(m, d)
     lamps(m, d, [(s * 4.72, z) for s in (-1, 1) for z in (-22.6, -19.4, -16.2, -13.0, -9.8)], .8, .14, .8, 2.06); [flank(m, d, s, [(1.78, 5), (1.58, (.022, K['steel'])), (1.46, (.03, 0xb9bba9))], z0=-23.3, z1=-8.4, clusters=[z + .75 for z in d.frames if -22.5 < z < -9.5][1::3], at=1.05, seed=37) for s in (-1, 1)] # the ways along the hull, behind the berths
     for s, n in ((-1, 'port'), (1, 'star')):
         inward, outward = ('X', 'x') if s < 0 else ('x', 'X')
@@ -87,9 +87,18 @@ def room_bunks(boat):
     with on(m, d.z1, -1, .35, 1.3, d.y, .11): phone(m)
     over(m, d, *[((s * .62, -9.5), (s * .62, -8.35)) for s in (-1, 1)]); [handrail(m, [s * 3.862, d.y + 1.0, a], [s * 3.862, d.y + 1.0, b], (s, 0, 0), .050) for s in (-1, 1) for a, b in ((-23.1, -17.2), (-14.9, -8.9))] # behind the berths
     [along(m, d, s * .752, (-13.9, -12.28), (-10.9, -9.85)) for s in (-1, 1)]
+    nightlights(m, d, [(0, -21.1), (0, -18.5)] + [(s * 2.68, z) for s in (-1, 1) for z in (-22.3, -20.1, -17.2)]); seams_(m, d, -.78, .78, (-21.9, -20.1, -17.6, -15.6, -11.9, -10.0), 0x3f4b54); band(m, d, -.765, .765, -23.0, -8.9, 0x35495c)
     aged(m, d, 7); return m
 
 def fireext(m): extinguisher(m); pt(m, 'store', (0, .50, .02), (0, 0, 1), holds=['extinguisher'])
+def nightlights(m, d, at, h=2.09):
+    """Small lamps under the deck above, red at night and on their battery in emergency light, where the large ones leave it dark. at: [x, z]"""
+    for x, z in at:
+        with m.push((x, d.y + h, z), ('x', np.pi / 2)): m.box(.21, .12, .034, K['trim'], 'steel', r=.006, at=(0, 0, -.019)); m.box(.19, .10, .010, K['dark'], 'plastic', r=.004, at=(0, 0, .002)); m.lamp('red', .105, .075, 12., at=(-.030, 0, .0076)); m.lamp('low', .050, .075, .9, at=(.056, 0, .0076)); [m.rod(.0045, .003, K['steel'], 'steel', n=6, at=(q, .0, -.002)) for q in (-.098, .098)]; m.hold((0, 0, -.034), (0, 0, -1), .9, .010)
+def seams_(m, d, x0, x1, zs, col):
+    """Vinyl comes in lengths: the joints welded with a cord of a darker colour, and a band of it along both walls"""
+    for z in zs: m.grid((x0, d.y + .0012, z + .003), (x1 - x0, 0, 0), (0, 0, -.006), col, 'sheet')
+def band(m, d, x0, x1, z0, z1, col, w=.05): m.grid((x0, d.y + .0014, z1), (w, 0, 0), (0, 0, z0 - z1), col, 'sheet'); m.grid((x1 - w, d.y + .0014, z1), (w, 0, 0), (0, 0, z0 - z1), col, 'sheet')
 def drain(m, x, y, z, r=.065):
     """A drain in the floor: a steel ring and a grid in it"""
     m.turned([[r - .012, .0042], [r - .010, .0062], [r, .0062], [r + .004, .0032]], K['steel'], 'steel', 24, at=(x, y, z)); m.box(2 * r - .03, .0006, 2 * r - .03, 0x0c0e0f, 'rubber', r=.0002, at=(x, y + .0042, z)); [m.box(2 * np.sqrt(max(0, (r - .011) ** 2 - q * q)), .0016, .006, K['steel'], 'steel', r=.0005, at=(x, y + .0056, z + q)) for q in np.arange(-.045, .046, .015)]
@@ -195,6 +204,7 @@ def room_lobby(boat):
     air(m, .0, d.y + 2.3, -11.1); overhead(m, d, [('detector', .25, -9.6), ('speaker', -.3, -11.6), ('speaker', .0, -8.2)])
     with m.push((1.43, d.y + 1.42, -8.70), ('y', -np.pi / 2)): breakers(m, .34, .44, 'LOBBY', .55)
     [along(m, d, x, (-12.72, -11.32)) for x in (-.66, .66)]; over(m, d, ((.62, -10.0), (.62, -8.0)))
+    nightlights(m, d, [(-1.75, -11.1), (.45, -7.95)]); band(m, d, -.63, .63, -12.85, -10.9, 0x3d3a33); seams_(m, d, -.63, .63, (-11.9, -9.9), 0x54574c)
     aged(m, d, 7); return m
 
 def wardroom(m, d):
@@ -334,6 +344,7 @@ def room_cabins(boat):
     with m.part('plan.cabins'): youarehere(m, 'cabins', (-.69, d.y + 1.55, -14.1), np.pi / 2)
     with m.push((.69, d.y + .95, -12.95), ('y', -np.pi / 2)): hose(m)
     along(m, d, -.69, (-15.05, -12.12)); along(m, d, .70, (-15.05, -14.52), (-12.66, -12.02), (-11.02, -10.42), (-9.43, -8.84)); over(m, d, ((-1.05, -11.80), (-4.3, -11.80)), ((1.3, -14.0), (4.3, -14.0)))
+    nightlights(m, d, [(3.9, -9.7), (-4.3, -13.5), (1.7, -11.3), (-4.3, -8.4), (1.7, -8.1)]); band(m, d, -.66, .66, -15.2, -11.9, 0x3d3a33); seams_(m, d, -.66, .66, (-13.7, -12.0, -10.1, -9.2), 0x54574c)
     air(m, 0, d.top - .28, -13.2); air(m, 0, d.top - .28, -10.3); aged(m, d, 7); return m
 
 # ---- mess and galley
@@ -490,6 +501,7 @@ def room_mess(boat):
     with on(m, d.z0, 1, .82, 1.35, d.y, .11): phone(m)
     with m.push((-1.11, d.y, -23.62)): bin_(m, .34, .72)
     over(m, d, *[((x, -23.3), (x, -15.75)) for x in (-.95, .95)], ((2.72, -23.2), (2.72, -19.2)), ((1.75, -17.36), (4.3, -17.36))); along(m, d, 1.349, (-18.55, -17.90))
+    nightlights(m, d, [(-3.1, -22.4), (-3.1, -20.6), (-3.1, -18.9), (-3.1, -17.1), (.45, -23.8), (4.2, -17.3), (-.9, -20.9)]); seams_(m, d, -1.2, 1.3, (-22.9, -21.0, -19.0, -16.8), 0x5c5548)
     air(m, 0, d.top - .28, -19.1); aged(m, d, 7); return m
 
 # ---- forward, deck 1: office, laundry, linen, stores
@@ -538,7 +550,7 @@ def washery(m, d):
     with m.push((-.885, d.y + 1.2, -44.21), ('y', -np.pi / 2)): switch(m, .9)
     leaf(m, -.925, d.y, -44.37, .64, -np.pi / 2, '', W_)
 def linen(m, d):
-    tiles(m, d, -3.4, -.88, -43.05, -41.03, 0x7f8c94, 'sheet')
+    tiles(m, d, -3.4, -.88, -43.05, -41.03, 0x66747d, 'sheet')
     with m.part('linen'), face(m, d, 'linen', 'X'):
         w, h, l = m.w, m.h, m.l; L = (.12, .52, .92, 1.32); shelf(m, w, h, l, L, CREAM, 'paint')
         for j, y in enumerate(L):
@@ -561,7 +573,7 @@ def provisions(m, d):
             m.cell = .14
 def room_fore1(boat):
     m, d = start(boat, 1, -50.5, -38, (-2.8, 2.8), (0, -44), 25); m.air = [[-3.0, d.y, d.z0], [3.0, d.y + 2.5, d.z1]]; m.eye = [0, d.y + 1.5, -44]
-    lining(m, d); ribs(m, d, bolts=False); deck(m, d, 0x6c767a, 'sheet', mats=[(0, -49.55, 1.3, .7), (0, -38.45, 1.3, .6)], plates=[(0, -47, .9, .9), (0, -43.9, .9, .9)]); bulkhead(m, d, 0); bulkhead(m, d, 1); ladder(m, d); ladderrail(m, d, [(-.15, -40.12), (-1.04, -40.12), (-1.04, -39.08), (-.15, -39.08)])
+    lining(m, d); ribs(m, d, bolts=False); deck(m, d, 0x59646a, 'sheet', mats=[(0, -49.55, 1.3, .7), (0, -38.45, 1.3, .6)], plates=[(0, -47, .9, .9), (0, -43.9, .9, .9)]); bulkhead(m, d, 0); bulkhead(m, d, 1); ladder(m, d); ladderrail(m, d, [(-.15, -40.12), (-1.04, -40.12), (-1.04, -39.08), (-.15, -39.08)])
     walls(m, d, 'fore', P_, W_, sides=dict(p=(P_, W_), s=(W_, P_), pa=(P_, P_), pb=(P_, P_), pc=(P_, P_), pd=(P_, W_), sa=(P_, P_), sb=(P_, P_), sc=(P_, P_)))
     office(m, d); washery(m, d); linen(m, d); provisions(m, d)
     with m.part('lockers.fore'), face(m, d, 'lockers.fore', 'Z'): lockers(m, m.w, m.h, m.l, 10, 1, 0x8c2a22, names=False); [m.word(t, .032, at=(-m.w / 2 + (k + .5) * m.w / 10, 1.15, m.l / 2 - .008), ink=0xf0ece0) for k, t in enumerate(('AIR', 'AIR', 'AIR', 'HOSE', 'FOAM', 'FOAM', 'HOSE', 'AIR', 'SUITS', 'SUITS'))]
@@ -573,7 +585,7 @@ def room_fore1(boat):
     for s in (-.16, .16): m.pipe([[s, 5.26, -42.95], [s, 5.02, -42.96], [s, 5.02, -43.04], [s, 5.26, -43.05]], .014, K['yellow'], 'steel', 8)
     [m.pipe([[-.16, y_, -42.95 - .05 * (5.26 - y_) / .3 * .2], [.16, y_, -42.95 - .05 * (5.26 - y_) / .3 * .2]], .012, K['steel'], 'steel', 7) for y_ in (d.y + 2.14, d.y + 2.3)]
     pipes(m, d, [(-.72, d.y + 2.2, .026, 'CHILL WATER', ()), (.72, d.y + 2.2, .034, 'FIRE MAIN', (-44.9,)), (.64, d.y + 2.2, .018, 'HP AIR', ())])
-    lamps(m, d, [(0, -49.2), (0, -45.4), (0, -43.9), (0, -41.0), (0, -38.9)], 1.0, .26, 1.0, 2.22); lamps(m, d, [(-1.45, -47.75), (-1.45, -44.7), (-1.45, -42.05), (1.75, -47.9), (1.75, -45.4), (1.75, -42.8), (1.75, -40.0)], 1.0, .26, 1.1, 2.10); lamps(m, d, [(s * 2.25, -38.95) for s in (-1, 1)], .5, .14, .7, 1.95) # the corners before the bulkhead
+    lamps(m, d, [(0, -49.2), (0, -45.4), (0, -44.4), (0, -41.0), (0, -38.9)], 1.0, .26, 1.0, 2.22); lamps(m, d, [(-1.45, -47.75), (-1.45, -44.7), (-1.45, -42.05), (1.75, -47.9), (1.75, -45.4), (1.75, -42.8), (1.75, -40.0)], 1.0, .26, 1.1, 2.10); lamps(m, d, [(s * 2.25, -38.95) for s in (-1, 1)], .5, .14, .7, 1.95) # the corners before the bulkhead
     for z, t, s in ((-46.95, "SHIP'S OFFICE", -1), (-44.1, 'LAUNDRY', -1), (-42.62, 'LINEN', -1), (-45.45, 'PROVISIONS', 1), (-41.62, 'SPARE PARTS', 1)): sign(m, d, s * .815, 1.62, z, 'X' if s < 0 else 'x', t, h=.036)
     with m.push((.82, d.y + .95, -47.9), ('y', -np.pi / 2)): hose(m)
     with m.push((.78, d.y + .06, -43.5), ('y', -np.pi / 2)): fireext(m)
@@ -589,6 +601,7 @@ def room_fore1(boat):
     overhead(m, d, [('detector', .25, -48.3), ('speaker', -.25, -45.9), ('detector', .25, -41.4)])
     with on(m, d.z1, -1, -1.15, 1.6, d.y, .11): mask(m)
     along(m, d, -.824, (-47.05, -45.25), (-44.18, -43.72), (-41.56, -41.1)); along(m, d, .824, (-49.1, -48.22), (-47.45, -46.55), (-45.55, -43.75), (-43.25, -41.58), (-40.55, -39.0))
+    nightlights(m, d, [(2.5, -49.7), (-2.5, -49.7), (0, -50.0), (1.75, -46.9), (1.75, -44.3), (-1.3, -46.8), (-1.5, -43.3), (-1.5, -41.4)]); band(m, d, -.80, .80, -49.1, -38.9, 0x35495c); seams_(m, d, -.80, .80, (-48.1, -46.1, -44.7, -42.2), 0x3a4348)
     aged(m, d, 7); return m
 
 # ---- forward, deck 2: berths, study, exercise
@@ -620,7 +633,7 @@ def cases(m, w, h, l, k):
     for q in (-w * .28, w * .28): m.box(.045, y + .01, .003, 0x8a5a1a, 'cloth', r=.001, at=(q, y / 2, l / 2 + .008)); m.box(.045, .004, l, 0x8a5a1a, 'cloth', r=.001, at=(q, y + .006, 0)); m.box(.07, .06, .02, K['steel'], 'steel', r=.004, at=(q, y * .55, l / 2 + .014))
 def room_fore2(boat):
     m, d = start(boat, 2, -52, -38, (-4.0, 4.0), (0, -45), 26); m.eye = [0, d.y + 1.5, -44.5]; m.air = [[-4.4, d.y, -51], [4.4, d.y + 2.4, d.z1]]
-    lining(m, d); ribs(m, d, bolts=False); deck(m, d, 0x76847c, 'sheet', mats=[(0, -38.45, 1.5, .7)], plates=[(0, -47, .9, .9)]); roof(m, d, girders=(-2.8, 2.8)); bulkhead(m, d, 1, doors=['torpedo-cruise']); ladder(m, d); ladderrail(m, d, [(-.15, -40.12), (-1.04, -40.12), (-1.04, -39.08), (-.15, -39.08)])
+    lining(m, d); ribs(m, d, bolts=False); deck(m, d, 0x66746c, 'sheet', mats=[(0, -38.45, 1.5, .7)], plates=[(0, -47, .9, .9)]); roof(m, d, girders=(-2.8, 2.8)); bulkhead(m, d, 1, doors=['torpedo-cruise']); ladder(m, d); ladderrail(m, d, [(-.15, -40.12), (-1.04, -40.12), (-1.04, -39.08), (-.15, -39.08)])
     walls(m, d, 'inner', W_, W_)
     with m.part('racks.bow'), face(m, d, 'racks.bow', 'Z'):
         w, h, l = m.w, m.h, m.l; n = 10; m.box(w, h, l - .03, K['cheek'], r=.006, at=(0, h / 2, -.015)); m.box(w, .09, .02, KICK, r=.003, at=(0, .045, l / 2 - .02))
@@ -673,5 +686,6 @@ def room_fore2(boat):
     with on(m, d.z1, -1, -.86, 1.35, d.y, .112): switch(m, .9)
     for x, z in ((-3.5, -46.1), (3.5, -44.2), (3.5, -49.9), (-3.5, -41.6), (3.4, -47.3), (-3.45, -49.1)): things_at_foot(m, x * .96, d.y, z, np.sign(x) * 1.5)
     over(m, d, *[((x, -50.15), (x, -40.75)) for x in (-.72, .72)], ((-3.3, -50.45), (3.3, -50.45)), ((-4.2, -39.6), (-1.35, -39.6)), ((.55, -39.6), (4.2, -39.6))); [handrail(m, [s * 4.412, d.y + 1.0, -50.3], [s * 4.412, d.y + 1.0, -40.5], (s, 0, 0), .050) for s in (-1, 1)]
+    nightlights(m, d, [(1.3, -47.4), (-.5, -42.4), (1.5, -50.6), (-1.5, -50.6), (1.5, -44.9), (0, -38.5)] + [(s * 3.15, z) for s in (-1, 1) for z in (-48.1, -45.2, -42.5)]); seams_(m, d, -1.0, 2.7, (-49.3, -45.9, -43.8, -41.2), 0x46524b)
     air(m, 0, d.top - .28, -44.4); aged(m, d, 7); return m
 ROOMS = {'bunks': room_bunks, 'lobby': room_lobby, 'cabins': room_cabins, 'mess': room_mess, 'torpedo.1': room_fore1, 'torpedo.2': room_fore2}
