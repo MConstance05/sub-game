@@ -549,7 +549,7 @@ def aux1(boat):
     with on(m, z1, g1, .95, 1.55, D1, .004): notice(m, .21, .30, 'ESCAPE', ['1  SUIT ON, HOOD OPEN', '2  TWO AT A TIME IN THE TRUNK', '3  SHUT THE LOWER HATCH', '4  FLOOD, THEN BREATHE OUT', '5  UPPER HATCH OPENS BY ITSELF'], bar=0xd8641c)
     with m.push((-2.35, D1, 38.62), ('y', .2)): bucket(m)
     with m.push((-2.02, D1, 38.68)): spray(m)
-    with m.push((2.05, D1, 34.02), ('y', 1.5)): toolbag(m)
+    with m.push((1.80, D1, 33.90), ('y', 1.5)): toolbag(m)
     signs(m, z0, g0, D1, [(-.83, 1.42, 'WATERTIGHT DOOR', .30, K['yellow'], 0x111111)])
     with on(m, z0, g0, -1.15, .95, D1, .034): trefoil(m, .062)
     with on(m, z0, g0, .80, .12, D1, .1): extinguisher(m)
