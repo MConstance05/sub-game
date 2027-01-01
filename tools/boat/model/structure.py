@@ -4,6 +4,7 @@ import numpy as np
 from kit import *
 from parts import *
 from leaf import leaf
+from board import youarehere
 LEVELS = [2.9, .35, -2.2]; SKIN = 5.9; PALE = K['pale']
 
 def one(f, *a, **k): m = Room(); f(m, *a, **k); return m
@@ -80,9 +81,19 @@ def deck(m, d, col=0x4c565c, surf='floor', mats=(), plates=(), wide=None, holes=
     if edge:
         for s in (-1, 1): e = z1 or d.z1; zz = np.append(np.arange(z0 or d.z0, e - .05, .3), e); x = d.half(d.y, zz, .16); m.sweep([[-.05, 0], [.05, 0], [.05, .1], [-.05, .1]], np.stack([s * x, 0 * zz + d.y, zz], -1), K['graphite'])
     for l in d.down: coaming(m, l['at'][0], d.y, l['at'][1])
-    for x, z, w, l in mats: m.box(w, .012, l, K['dark'], 'rubber', r=.006, at=(x, d.y + .006, z), skip='y'); [m.box(w - .08, .004, .02, 0x1e2123, 'rubber', r=.002, at=(x, d.y + .013, z - l / 2 + .05 + k * .05), skip='y') for k in range(int((l - .06) / .05))]
-    for x, z, w, l in plates:
-        with m.push((x, d.y + .0015, z), UP): m.plate(rounded(w, l, .03, 3), .0035, 0x59636a, 'floor'); screws(m, [(a, b) for a in (-w / 2 + .04, w / 2 - .04) for b in (-l / 2 + .04, 0, l / 2 - .04)], .008, z=.0035)
+    for x, z, w, l in mats: mat(m, x, d.y, z, w, l)
+    for x, z, w, l in plates: panel(m, x, d.y, z, w, l)
+def mat(m, x, y, z, w, l, col=0x25292b):
+    """Rubber with studs, its edge bevelled so that nobody trips"""
+    m.box(w, .010, l, col, 'rubber', r=.004, at=(x, y + .005, z), skip='y'); m.grid((x - w / 2 + .03, y + .0108, z + l / 2 - .03), (w - .06, 0, 0), (0, 0, .06 - l), col, 'studs')
+def panel(m, x, y, z, w, l, col=0x565f63, lift=True):
+    """A plate of checker steel over what runs under the floor, held by screws, with two holes to lift it out"""
+    with m.push((x, y + .0015, z), UP):
+        m.plate(rounded(w, l, .02, 3), .0045, col, 'plate'); screws(m, [(a, b) for a in (-w / 2 + .03, w / 2 - .03) for b in np.linspace(-l / 2 + .03, l / 2 - .03, max(2, int(round(l / .45)) + 1))], .008, z=.0045)
+        if lift: [m.plate(rounded(.07, .026, .012, 3), .0004, 0x0c0e0f, 'rubber', at=(0, s * (l / 2 - .09), .0045)) for s in (-1, 1)]
+def walkway(m, d, x, z0, z1, w=.9, l=1.2, col=0x565f63, holes=()):
+    """A way of such plates, one behind the other. holes: [x0, z0, x1, z1] kept free"""
+    n = max(1, int(round((z1 - z0) / l))); q = (z1 - z0) / n; [panel(m, x, d.y, z0 + (k + .5) * q, w, q - .006, col, lift=k % 2 == 0) for k in range(n) if not any(h[0] < x + w / 2 and h[2] > x - w / 2 and h[1] < z0 + (k + 1) * q and h[3] > z0 + k * q for h in holes)]
 def coaming(m, x, y, z, e=.4):
     """Round the opening of a ladder in the floor: a low sill and the thickness of the plate. The rail round it is `rail`"""
     for s in (-1, 1): m.box(.03, .17, 2 * e + .03, PALE, r=.004, at=(x + s * e, y - .045, z)); m.box(2 * e - .026, .17, .03, PALE, r=.004, at=(x, y - .045, z + s * e)); m.box(.05, .006, 2 * e, K['yellow'], 'plastic', r=.001, at=(x + s * (e + .04), y + .003, z))
@@ -144,6 +155,9 @@ def cutout(m, x, y0, y1, w, O, r=.2, c=.1, margin=-.01, col=0xa2aaa0):
 def round_off(m, r):
     """Cuts the flat wall drawn last to the round of the hull: points outside the circle r move onto it, so that no steps show along the lining and no point stands in the dark behind it"""
     P, F, n = m.P[-1], m.F[-1], m.n - len(m.P[-1]); h = np.hypot(P[:, 0], P[:, 1]); out = h > r; m.F[-1] = F[~out[F - n].all(1)]; was = P[:, :2].copy(); P[out, :2] *= (r / h[out])[:, None]; m.U[-1] = m.U[-1] + (P[:, :2] - was) * [np.sign(m.M[0, 0]), 1]
+def glowing(m, text, h, at, w=None):
+    """A plate that glows from behind, with dark letters: where a door or a ladder leads to can be read in every light. Its back at `at`, looking at +z"""
+    w = w or len(text) * h * .5 + .09; x, y, z = at; m.box(w, h * 1.9, .014, K['trim'], 'steel', r=.004, at=(x, y, z + .006)); m.lamp('sign', w - .022, h * 1.9 - .022, 1.0, at=(x, y, z + .0138)); m.word(text, h, at=(x, y, z + .0148), ink=0x101412)
 def bulkhead(m, d, end, doors=(), col=0xa2aaa0, label=None, stiff=None, holes=None, seals=None, marks=True):
     """The watertight wall at an end of the room, 0 towards the bow, 1 towards the stern, seen from inside. doors: names in the description. Returns z of its face and the direction to the room"""
     z = (d.z0, d.z1)[end]; g = 1 if end == 0 else -1; top = d.top if d.top is not None else SKIN; R = float(d.R(z)); DD = [d.doors[q] for q in doors]; m.cell = .1
@@ -166,7 +180,7 @@ def bulkhead(m, d, end, doors=(), col=0xa2aaa0, label=None, stiff=None, holes=No
                 if g > 0: m.sweep([[-.02, -.09], [.0, -.09], [.0, .07], [.035, .07], [.035, .10], [-.09, .10], [-.09, .0], [-.02, .0]], path, 0x8b938c, up=(0, 0, 1)); m.sweep([[-.052, .1], [-.03, .1], [-.03, .108], [-.052, .108]], path, K['dark'], 'rubber', up=(0, 0, 1)) # the side the leaf closes on
                 else: m.sweep([[.0, -.06], [.0, .05], [-.07, .05], [-.07, .0], [-.018, .0], [-.018, -.06]], path, 0x8b938c, up=(0, 0, 1)) # meets the frame of the other side in the middle of the wall; what leads on to the leaf belongs to the door (src/dev/aboard/door.js)
             m.box(w - .42, .008, .088, K['steel'], 'tread', r=.002, at=(gx, oy0 + .0205, 0)) # narrower than the frame, or its edge lies in the frame's
-            if label: m.word(label, .046, at=(gx, oy1 + .2, .1132), ink=0x1c1f20) # on the stiffener over the door, where the open leaf does not hide it
+            if label: glowing(m, label, .046, (gx, oy1 + .2, .1128)) # on the stiffener over the door, where the open leaf does not hide it
             if marks:
                 with m.push((gx - w / 2 - .44, d.y + 1.75, .002)): m.box(.3, .11, .004, K['yellow'], 'plastic', r=.001); m.word('WATERTIGHT DOOR', .026, at=(0, .02, .0026), ink=0x111111); m.word('KEEP CLEAR', .02, at=(0, -.018, .0026), ink=0x111111)
     for q in DD: q.get('kind') == 'hatch' and leaf(m, q, g, d.y, col, f"DOOR {1 + int(np.argmin(np.abs(np.array(LEVELS) - q['at'][1])))}-{next((w for w in (label or '').split() if w.isdigit()), '')}".rstrip('-'))

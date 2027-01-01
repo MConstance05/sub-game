@@ -2,7 +2,7 @@
 #   python3 build_room.py <boat.json> <folder> <room> [rays]        rooms: every name in the ROOMS of the files below
 import sys, json, struct, time, os, importlib, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import light, pack, words
+import light, lowlamps, pack, words
 from kit import unit
 FILES = ['control', 'torpedo', 'missiles', 'living', 'aft']
 def find(name):
@@ -11,6 +11,10 @@ def find(name):
             r = importlib.import_module(f).ROOMS.get(name)
             if r: return lambda boat: r(boat).settle()
     raise SystemExit('no room ' + name)
+def lit(l): # which of the four lights of a room a lamp gives. 'low': red at night, and with its own battery in emergency light. 'sign': a lettered plate that always glows a little
+    if l['group'] == 'low': return [dict(l, group='red', power=6.0 * l['power']), dict(l, group='lantern', power=.5 * l['power'])]
+    if l['group'] == 'sign': return [dict(l, group='screen', power=.5 * l['power'])]
+    return [dict(l, beam=3)] if l['group'] == 'lantern' else [l]
 SMALL, LONG = .075, 3.0 # a piece smaller than this is left out from far away; the index is in stretches of this length along the boat, so that only those in view are drawn
 def seams(P, N, U, C, L, F, more):
     """Where surfaces that lie in one plane meet, a point of one often lies on the middle of its neighbour's edge. Rounded to the steps of the file the two no longer meet exactly, and single pixels of what lies behind
@@ -30,7 +34,7 @@ def seams(P, N, U, C, L, F, more):
         P, N, U, C, L, inv = np.concatenate([P, X[pt]]), mix(N), mix(U), mix(C), np.append(L, L[i]), np.append(inv, pt); N[-len(tr):] = unit(N[-len(tr):]); F = F.copy(); F[tr] = np.stack([i, m, o], 1); F = np.concatenate([F, np.stack([m, j, o], 1)]); more = [np.append(q, q[tr]) for q in more]
     print('seams closed with', len(F) - n0, 'triangles'); return P, N, U, C, L, F, more
 def main(boat, out, name, rays):
-    t0 = time.time(); os.makedirs(out, exist_ok=True); m = find(name)(boat); P, N, U, C, L, F = m.arrays()
+    t0 = time.time(); os.makedirs(out, exist_ok=True); m = find(name)(boat); lowlamps.place(m, boat, name, out); P, N, U, C, L, F = m.arrays()
     size = np.concatenate([np.full(len(f), np.linalg.norm(np.ptp(p, axis=0))) for p, f in zip(m.P, m.F)]); tag = np.concatenate([np.full(len(f), t) for t, f in zip(m.tags, m.F)]); move = np.array([n in m.movers for n in m.names])
     def drop(keep): nonlocal F, size, tag; F, size, tag = F[keep], size[keep], tag[keep]
     a, b, c = P[F[:, 0]], P[F[:, 1]], P[F[:, 2]]; drop(np.linalg.norm(np.cross(b - a, c - a), axis=1) > 1e-10)
@@ -41,13 +45,18 @@ def main(boat, out, name, rays):
     print(name, len(P), 'points', len(F), 'triangles', (group == 1).sum(), 'of them small', flush=True)
     im, W = words.sheet(m.words); im.save(f'{out}/{name}-words.png')
     wp = np.concatenate([w[0] for w in W]); wuv = np.concatenate([w[1] for w in W]); ink = np.repeat([[(w[2] >> 16) & 255, (w[2] >> 8) & 255, w[2] & 255, 255] for w in W], 4, 0).astype(np.uint8); back = np.repeat([[0, 0, 0, 0] if w[3] is None else [(w[3] >> 16) & 255, (w[3] >> 8) & 255, w[3] & 255, 255] for w in W], 4, 0).astype(np.uint8)
-    lamps = m.lamps + [dict(group='screen', p=s['p'], power=1.0) for s in m.screens]; lin = (C ** 2.2).mean(1)
+    lamps = [q for l in m.lamps for q in lit(l)] + [dict(group='screen', p=s['p'], power=1.0) for s in m.screens]; lin = (C ** 2.2).mean(1)
     wn = np.concatenate([np.repeat(unit(np.cross(w[0][1] - w[0][0], w[0][3] - w[0][0]))[None], 4, 0) for w in W]); PP = np.concatenate([P, wp * .8 + np.repeat(wp.reshape(-1, 4, 3).mean(1), 4, 0) * .2 + wn * .002]); NN = np.concatenate([N, wn]) # lettering is lit for itself: the nearest point of what it is written on can be a hidden one
-    shade = np.append(np.minimum(.8, lin * 1.15), np.zeros(len(wp))); B = light.bake(PP, NN, shade, F, lamps, rays=rays, beam={3: 3})
+    shade = np.append(np.minimum(.8, lin * 1.15), np.zeros(len(wp))); 
+    # A lid that is opened (lid: by how much, radians) throws no shadow on what lies under it, and its inner side is lit as it looks when it stands open
+    lid = np.array([float(m.movers.get(n, {}).get('lid', 0)) for n in m.names]); body = lid[tag] == 0
+    for t in np.nonzero(lid)[0]:
+        q = np.unique(F[tag == t]); o = m.movers[m.names[t]]; q = q[N[q] @ np.asarray(o['up']) < -.5]; c, k, v = np.asarray(o['pivot']), np.asarray(o['axis']), lid[t]; turn = lambda p: p * np.cos(v) + np.cross(k, p) * np.sin(v) + k * (p @ k)[:, None] * (1 - np.cos(v)); PP[q] = c + turn(PP[q] - c); NN[q] = turn(NN[q])
+    B = light.bake(PP, NN, shade, F[body], lamps, rays=rays)
     # Pieces that leave their place (loose: torpedoes) uncover what stood in the dark behind them: those of them are lit half as they lie together and half as if each lay alone
     loose = np.array([bool(m.movers.get(n, {}).get('loose')) for n in m.names]); aw = np.repeat([w[4] for w in W], 4); pt = np.zeros(len(P), int); pt[F.reshape(-1)] = np.repeat(tag, 3); on = np.append(loose[pt], loose[aw])
-    if on.any(): Q2 = light.bake(PP, NN, shade, F[~loose[tag]], lamps, rays=rays, beam={3: 3}); B = [np.where(on, .45 * a + .55 * b, a) for a, b in zip(B, Q2)] if isinstance(B, (list, tuple)) else np.where(on[:, None], .45 * B + .55 * Q2, B)
-    B[:len(P)] = light.uncover(P, N, F, B[:len(P)])
+    if on.any(): Q2 = light.bake(PP, NN, shade, F[~loose[tag]], lamps, rays=rays); B = [np.where(on, .45 * a + .55 * b, a) for a, b in zip(B, Q2)] if isinstance(B, (list, tuple)) else np.where(on[:, None], .45 * B + .55 * Q2, B)
+    B[:len(P)] = light.uncover(P, N, F[body], B[:len(P)])
     for x, y0, y1, w, z, g in m.throats: # a leaf stands nearer to the lamp before the door than the wall does, and its paint turned white: above the light of the wall beside it, it gains only a third
         leaf_ = np.array([n.startswith('door.') for n in m.names])[pt] & (np.abs(P[:, 2] - z) < .5) & (np.abs(P[:, 0] - x) < w / 2 + .3) & (P[:, 1] > y0 - .3) & (P[:, 1] < y1 + .3); u, v = np.abs(P[:, 0] - x), np.maximum(y0 - P[:, 1], P[:, 1] - y1); away = np.maximum(u - w / 2, v); wall = (away > .11) & (away < .4) & (np.abs(P[:, 2] - z) < .07) & (N[:, 2] * g > .9) & ~leaf_
         if wall.any() and leaf_.any(): ref = np.maximum(1e-6, np.percentile(B[:len(P)][wall], 60, axis=0)); r = B[:len(P)][leaf_] / ref; B[:len(P)][leaf_] = ref * np.where(r > 1, 1 + (r - 1) * .33, r)

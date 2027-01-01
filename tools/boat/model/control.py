@@ -5,6 +5,7 @@ from kit import *
 from parts import *
 from leaf import leaf
 from structure import cutout, air, round_off
+from board import youarehere
 
 D, R, SKIN = 2.9, 5.55, 5.9            # deck, inner edge of the frames, pressure hull
 Z0, Z1 = -23.94, -12.94                # inner faces of the two walls
@@ -103,7 +104,7 @@ def launch_key(m, k, name):
             brass = 0xc9a24a; m.box(.0022, .0068, .030, brass, 'polished', r=.0003, at=(0, 0, -.015)); [m.box(.0024, .0022, .0026, brass, 'polished', r=.0002, at=(0, -.0040, -.010 - j * .0052)) for j in range(4)]
             with m.push((0, 0, .002), ('x', np.pi / 2)): m.turned([[0, 0], [.0052, 0], [.0052, .004], [0, .004]], brass, 'polished', 16)
             with m.push((0, 0, .0145), ('z', np.pi / 2)): o = [(np.cos(a) * .0125, np.sin(a) * .0105) for a in np.linspace(0, 2 * np.pi, 25)[:-1]]; m.plate([(x, z) for x, z in o], .0032, [0xb3261e, 0x1f5f9e][k == 'b'], 'plastic', at=(0, -.0016, 0), plane='xz')
-    with m.mover(f'keycover.{k}', (.110, .0125, 0), (0, 0, 1)): # hinged on the right, clear enough to see that the key is there
+    with m.mover(f'keycover.{k}', (.110, .0125, 0), (0, 0, 1), lid=-1.9, up=ways['up']): # hinged on the right, clear enough to see that the key is there
         for z in (-.0535, .0535): m.box(.094, .030, .003, K['red'], 'plastic', r=.001, at=(.063, .026, z))
         m.box(.003, .030, .110, K['red'], 'plastic', r=.001, at=(.0165, .026, 0)); m.box(.003, .030, .110, K['red'], 'plastic', r=.001, at=(.1095, .026, 0))
         m.box(.094, .003, .110, 0x16181a, 'plastic', r=.0008, at=(.063, .0420, 0)); 
@@ -243,6 +244,7 @@ def helm(m):
 def table(m):
     """The tactical table: 1.15 x 2.2 m, 0.95 m high, a display as large as its top, a rail all round. Round its middle on the floor"""
     L, W, H = 2.2, 1.15, .95; g = K['graphite']
+    m.box(1.0, .006, 2.05, K['bezel'], r=.002, at=(0, .9075, 0)) # a frame round the glass, so that nobody looks past it to the floor
     m.box(.66, .09, 1.5, K['dark'], at=(0, .045, 0)); m.box(.72, .60, 1.56, g, r=.02, at=(0, .39, 0))
     for s in (-1, 1): # doors, slots, cable gland, a step for the foot
         for k in range(3):
@@ -354,6 +356,7 @@ def walls(m, boat, frames):
     with m.push((.74, D + .1, z + .1)): extinguisher(m)
     for x in (-1.9, 1.9): 
         with m.push((x, D + 2.08, z + .16)): lantern(m)
+    youarehere(m, 'control', (-2.10, D + 1.55, Z1 - .0125), np.pi)
     # The light wall behind the room: cream panels with strips over the joints, the opening with a black rubber frame
     z = Z1; w0 = boat['doors']['control-lobby']['wide'] / 2; m.throats.append([0, D, D + 2.05, 2 * w0, Z1, -1]); m.cell = .1; hole = lambda p: np.hypot(p[0], p[1]) > SKIN + .1 or (abs(p[0]) < w0 and p[1] < D + 2.05); m.grid((5, D, z), (-10, 0, 0), (0, 3.0, 0), K['cream'], hole=hole, nu=100, nv=30); round_off(m, SKIN - .1012); m.cell = .14
     for x in (-3.1, -2.1, -1.1, 1.1, 2.1, 3.1): h = min(roof(x, 5.6) - D, 2.6); m.box(.045, h, .008, K['trim'], 'steel', r=.002, at=(x, D + h / 2, z - .004), skip='Z')
@@ -363,7 +366,7 @@ def walls(m, boat, frames):
         with m.push((.0, D + 2.2, .004)): m.word('CONTROL ROOM', .05, ink=0x20262a)
         with m.push((-1.05, D + 1.52, .05)): monitor(m, 'wall.0', .86, .54, .05, handles=False)
         with m.push((1.12, D + 1.52, .05)): monitor(m, 'wall.1', .86, .54, .05, handles=False)
-        for x, h, w, hh, d, n in ((-1.05, .92, .62, .42, .2, 'CHARTS'), (1.12, .92, .62, .42, .2, 'PUBLICATIONS'), (-2.0, 1.55, .5, .75, .24, 'FIRST AID'), (2.05, 1.55, .5, .75, .24, 'EMERGENCY SUITS')):
+        for x, h, w, hh, d, n in ((-1.05, .92, .62, .42, .2, 'CHARTS'), (1.12, .92, .62, .42, .2, 'PUBLICATIONS'), (-2.0, 1.55, .5, .75, .24, 'FIRST AID'), (2.05, .80, .5, .75, .24, 'EMERGENCY SUITS')):
             with m.push((x, D + h, .008)): cabinet(m, w, hh, d, K['pale'], n)
         with m.push((-.72, D + 1.08, .0)): phone(m)
         with m.push((.74, D + .1, .1)): extinguisher(m)
@@ -381,7 +384,7 @@ def walls(m, boat, frames):
             with m.push((x, yy, f), ('y', -s * np.pi / 2)): cabinet(m, .42, .3, .12, [K['pale'], 0x9aa39c, 0x767e80][k % 3], None, door=k % 2 == 0)
 
 def build(boat):
-    m = Room(); boat['doors'] = {d['id']: d for d in boat['doors']}; at = {p['id']: p for p in boat['parts']}
+    m = Room(); m.boat = boat; boat = dict(boat); boat['doors'] = {d['id']: d for d in boat['doors']}; at = {p['id']: p for p in boat['parts']}
     frames = shell(m, boat); deck(m); bulkhead(m, Z0, 1, boat['doors']['cruise-command.upper'], 0xa2aaa0)
     lights = [(s * .98, z, 1) for s in (-1, 1) for z in (-22.1, -20.35, -18.5, -16.6, -14.6)]; lights = [(x * 1.0, z, r) for x, z, r in lights]
     overhead(m, frames, lights); walls(m, boat, frames); n = 0
