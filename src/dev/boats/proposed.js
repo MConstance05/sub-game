@@ -31,7 +31,7 @@ export default {
   probes: { floor: [-61, -31, 0, 31, 61], ram: [-59, -35, -12, 12, 35, 59], ship: [-59, -30, 0, 30, 59], marks: [-50, 43] },
   systems: { fore: [-24, ['sonar', 'tubes']], aft: [18.5, ['engine', 'rudder']] },
   places: {
-    c: pairs(CRUISE, 0.85, TOP), s: pairs(SAMS, 4.53, 4.53), n: pairs(SILOS, 1.9, TOP), a: pairs(ANTI, 0.8, TOP), t: TUBES.map(([x, y]) => [x, y, -59.5]), b: [[0, 13.3, -11.2]],
+    c: pairs(CRUISE, 0.85, TOP), s: pairs(SAMS, 4.53, 4.53), n: pairs(SILOS, 1.9, TOP), a: pairs(ANTI, 0.8, TOP), t: TUBES.map(([x, y]) => [x, y, -59.5]), b: [[0, 13.3, -11.6]],
     d: along(19.5, 0.62, 5).flatMap((z) => [[2.95, 6.35, z], [-2.95, 6.35, z]]), m: [[5.95, 0.9, 37.6], [-5.95, 0.9, 37.6]], p: [[5.95, -1.4, -37]], r: [[0, TOP, 36.05]],
   },
   lean: LEAN, splay: 0.21,
@@ -77,7 +77,7 @@ export default {
     ...pairs(SAMS, 1, 0).map(([s, , z], n) => ({ id: `sam.${n}`, name: `Surface-to-air tube ${n + 1}`, kind: 'weapon', for: `s${n}`, tube: [[s * (4.53 - Math.sin(LEAN) * 3.7), 4.53 - Math.cos(LEAN) * 3.7, z], [s * (4.53 - Math.sin(LEAN) * 0.2), 4.53 - Math.cos(LEAN) * 0.2, z], 0.3] })),
     { id: 'seascan', name: 'SeaScan tube', kind: 'weapon', for: 'p0', tube: [[5.6, -1.4, -36], [2.55, -1.4, -26.2], 0.72] },
     ...pairs(SILOS, 1.9, 0).map(([x, , z], n) => ({ id: `silo.${n}`, name: `Silo ${n + 1}, 11.7 m`, kind: 'weapon', for: `n${n}`, tube: [[x, -4.95, z], [x, 6.75, z], 1.15] })),
-    { id: 'buoy', name: 'Radio buoys, in the sail', kind: 'weapon', for: 'b0', tube: [[0, 7.6, -11.2], [0, 13.1, -11.2], 0.55] },
+    { id: 'buoy', name: 'Radio buoys, in the sail', kind: 'weapon', for: 'b0', tube: [[0, 7.6, -11.6], [0, 13.1, -11.6], 0.36] },
     ...pairs(ANTI, 0.8, 0).map(([x, , z], n) => ({ id: `anti.${n}`, name: `Anti-missile tube ${n + 1}`, kind: 'weapon', for: `a${n}`, tube: [[x, 3.3, z], [x, 6.75, z], 0.4] })),
     { id: 'launcher', name: 'Deck launcher and its lift', kind: 'weapon', for: 'r0', box: box(-1.7, 1.7, 3.35, 6.7, 34.2, 37.9) },
     ...along(19.5, 0.62, 5).flatMap((z, i) => both((s) => ({ id: `decoy.${s > 0 ? i * 2 : i * 2 + 1}`, name: 'Decoy thrower, in the casing', kind: 'weapon', for: `d${s > 0 ? i * 2 : i * 2 + 1}`, tube: [[s * 1.7, 6.32, z], [s * 2.85, 6.38, z], 0.2] }))),

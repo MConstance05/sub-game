@@ -41,6 +41,12 @@ class Boat:
         for p in polys(shape):
             v, t = cells(s, p)
             if len(t): n = s.normal(v[:, 0], v[:, 1]); self.add(s.at(v[:, 0], v[:, 1]) + n * lift, -n if back else n, t, ink)
+    def inlay(self, s, shape, marks, seam=None):
+        """Marks (outline, ink) let into a sheet, flush; where two meet the later one gives way. What comes back is what is left of the sheet. seam: an outline along which the sheet itself is divided"""
+        for q, ink in marks:
+            q = q.intersection(shape); shape = shape.difference(q)
+            for w in ([q] if seam is None else [q.intersection(seam), q.difference(seam)]): self.sheet(s, w, ink)
+        return shape
     def wall(self, s, shape, top, down, ink, inward=False, step=0.12, holes=True):
         """What stands on an outline, from height `top` to `down` along the normal. inward: it is the wall of a hole"""
         for p in polys(shape):
@@ -49,9 +55,10 @@ class Boat:
                 a, b = c[:-1][keep], c[1:][keep]; d = d[keep]; A, B = s.at(a[:, 0], a[:, 1]), s.at(b[:, 0], b[:, 1]); na, nb = s.normal(a[:, 0], a[:, 1]), s.normal(b[:, 0], b[:, 1]); prev = np.roll(np.arange(len(d)), 1); nxt = np.roll(np.arange(len(d)), -1)
                 out = unit(np.cross(B - A, na)); probe = (a + b) / 2; mid = s.at(*(probe + np.stack([d[:, 1], -d[:, 0]], -1) * ccw * 1e-3).T) - s.at(*probe.T); out *= np.sign((out * mid).sum(1, keepdims=True)) * (-1 if inward else 1)
                 sa, sb = (out * out[prev]).sum(1) > .85, (out * out[nxt]).sum(1) > .85; oa = np.where(sa[:, None], unit(out + out[prev]), out); ob = np.where(sb[:, None], unit(out + out[nxt]), out); m = len(a); P = np.concatenate([A + na * top, B + nb * top, B + nb * down, A + na * down]); i = np.arange(m); self.add(P, np.concatenate([oa, ob, ob, oa]), np.concatenate([np.stack([i, i + m, i + 2 * m], -1), np.stack([i, i + 2 * m, i + 3 * m], -1)]), ink)
-    def lid(self, s, shape, ink, thick=0.09, lift=0.0, under=None, edge=None):
+    def lid(self, s, shape, ink, thick=0.09, lift=0.0, under=None, edge=None, marks=(), seal=None):
         """A door that fills an outline: upper side, edge and lower side"""
-        self.sheet(s, shape, ink, lift); self.wall(s, shape, lift, lift - thick, edge if edge is not None else ink); self.sheet(s, shape, under if under is not None else ink, lift - thick, back=True)
+        self.sheet(s, self.inlay(s, shape, marks) if marks else shape, ink, lift); self.wall(s, shape, lift, lift - thick, edge if edge is not None else ink); low = under if under is not None else ink; self.sheet(s, shape.difference(seal[0]) if seal else shape, low, lift - thick, back=True)
+        if seal: self.sheet(s, seal[0], seal[1], lift - thick, back=True)
     # ---- shapes that stand by themselves
     def grid(self, P, ink, side=1, wrap=(False, False)): # rows of points; soft normals from the neighbours
         P = np.asarray(P, float); h, w = P.shape[:2]; du = np.roll(P, -1, 1) - np.roll(P, 1, 1); dv = np.roll(P, -1, 0) - np.roll(P, 1, 0)
