@@ -11,7 +11,7 @@ from kit import Mesh
 import pack
 
 COAT, SAILCOAT, FINCOAT = [(.0165, .0188, .0212, .47, 0, k, 0) for k in (1, 2, 3)]; DECK = (.0150, .0168, .0190, .60, 0, 4, 0); EDGE = (.012, .013, .014, .7, 0, 0, 0); BLACK = (.006, .0065, .007, .85, 0, 0, 0); METAL = (.17, .18, .175, .5, .35, 0, 0); STEEL = (.055, .06, .063, .55, .2, 0, 0)
-WHITE = (.55, .56, .54, .6, 0, 0, 0); INNER = (.30, .33, .31, .5, 0, 6, 150); BRONZE = (.125, .082, .042, .40, .75, 0, 0); GLASS = (.01, .016, .02, .06, 0, 0, 0); PLANE = (.0180, .0202, .0226, .47, 0, 3, 0); RED = (.45, .02, .01, .4, 0, 0, 0); GREEN = (.01, .3, .07, .15, 0, 0, 0)
+WHITE = (.55, .56, .54, .6, 0, 0, 0); INNER = (.30, .33, .31, .5, 0, 6, 150); BRONZE = (.125, .082, .042, .40, .75, 0, 0); GLASS = (.01, .016, .02, .06, 0, 0, 0); PLANE = (.0180, .0202, .0226, .47, 0, 3, 0); RED, GREEN = (.16, .008, .006, .10, 0, 0, 0), (.004, .085, .030, .10, 0, 0, 0)
 ease = lambda k: (lambda t: t * t * t * (t * (6 * t - 15) + 10))(np.clip(k, 0, 1))
 smax = lambda a, b, k: np.maximum(a, b) + np.maximum(k - np.abs(a - b), 0) ** 2 / (4 * k)
 smin = lambda a, b, k: -smax(-a, -b, k)
@@ -100,7 +100,7 @@ def text(t, h): # outlines of letters, from the lettering of the game's own type
     m = unary_union(out); k = h / (f['OS/2'].sCapHeight or u * .7); return affinity.translate(affinity.scale(m, k, k, origin=(0, 0)), -x * k / 2, -h / 2)
 
 def build(d):
-    b = Hull(d); H = b.hull; b.part('skin'); P = d['places']; whole = H.full(); holes = []; tubes = {p['for']: p for p in d['parts'] if p.get('for')}
+    b = Hull(d); H = b.hull; b.part('skin'); P = P0 = d['places']; whole = H.full(); holes = []; tubes = {p['for']: p for p in d['parts'] if p.get('for')}
     cut = lambda q: (holes.append(q), q)[1]; top = lambda x, z: b.at(*b.over(np.array([x]), np.array([z])).T)[0]
     # ---- openings in the deck. Lids turn about a hinge on their outer edge
     for i, (x, y, z) in enumerate(P['n']): o = cut(b.plan(disc(1.22, (x, z), 20))); s = np.sign(x); opening(b, H, f'silo.{i}', o, DECK, top(x + s * 1.24, z), (0, 0, -s), 1.75, .5, .22, (1.05, None, b.plan(disc(1.05, (x, z), 16))), 'n')
@@ -155,6 +155,19 @@ def build(d):
     for z in (49, 51.2, 53.2):
         for a in (.9, 1.35, 1.8, 2.25):
             for s in (-1, 1): r = float(b.body(z)); q = b.beside(s * np.sin(a) * r, np.cos(a) * r, z, slab(.55, .16, .05)); b.sheet(H, smaller(q, .02), (.15, .155, .155, .7, .4, 0, 0), .06); ramp(b, H, q, smaller(q, .02), .06, (.12, .125, .125, .7, .4, 0, 0))
+    # ---- domes of the sonar that listens for other sonars and of the underwater telephone: low drops of rubber on the middle line, one ahead of the forward hatch and one far aft
+    for z0, long, wide, tall in ((-50.1, 2.3, .46, .34), (44.0, 1.9, .40, .30)):
+        t = np.linspace(0, 1, 15); w = np.sin(np.pi * t ** .62) ** .72; P = []
+        for k, e in zip(t, w): a = np.linspace(-np.pi / 2, np.pi / 2, 13); zz = z0 + (k - .5) * long; base = top(0.0001, zz); P.append([[np.sin(q) * wide * max(e, .01), base[1] - .03 + np.cos(q) * tall * max(e, .01), zz] for q in a])
+        b.grid(np.array(P), (.014, .0155, .017, .40, 0, 0, 0))
+    # ---- on every lid of the ballistic missiles four sockets for the lifting gear and a pad; capstans that lie flush with the deck when they are not used
+    for i, (x, y, z) in enumerate(P0['n']):
+        b.part(f'silo.{i}')
+        for a in range(4): q = disc(.055, (x + np.cos(a * np.pi / 2 + .785) * .86, z + np.sin(a * np.pi / 2 + .785) * .86), 6); b.sheet(H, b.plan(q), BLACK, .0025)
+        b.sheet(H, b.plan(disc(1.06, (x, z), 24).difference(disc(1.035, (x, z), 24)).difference(rect(x - .002, z, x + .002, z + 2))), EDGE, .002); b.part('skin')
+    for z in (42.9,):
+        b.sheet(H, b.plan(disc(.36, (0, z), 20).difference(disc(.335, (0, z), 20)).difference(rect(-.002, z, .002, z + 2))), EDGE, .0022)
+        for a in range(6): b.sheet(H, b.plan(disc(.028, (np.cos(a * np.pi / 3) * .27, z + np.sin(a * np.pi / 3) * .27), 5)), BLACK, .0024)
     # ---- draught marks at bow and stern, in feet of ten centimetres as on real hulls: numerals and lines
     for z0, l in ((-52.5, range(-5, 2)), (48.3, range(-4, 2))):
         for s in (-1, 1):
@@ -209,7 +222,7 @@ def sail(b, d):
     for sg in (-1, 1):
         for k in range(12): y = 7.9 + k * .42; q = side(sg, -18.75, y, slab(.36, .15, .05)); holes.append(q); b.wall(S, q, 0, -.13, EDGE, inward=True); b.sheet(S, q, BLACK, -.13)
         for z in (-20.2, -11.6): q = side(sg, z, 7.75, slab(.9, .16, .06)); holes.append(q); b.wall(S, q, 0, -.16, EDGE, inward=True); b.sheet(S, q, BLACK, -.16)
-        c = GREEN if sg > 0 else RED; q = side(sg, -20.9, 12.5, disc(.12)); holes.append(q); b.wall(S, q, 0, -.05, METAL, inward=True); b.sheet(S, q, c, -.02) # side light behind glass
+        c = GREEN if sg > 0 else RED; q = side(sg, -20.9, 12.5, disc(.12)); holes.append(q); b.wall(S, q, 0, -.05, METAL, inward=True); [b.sheet(S, side(sg, -20.9, 12.5, disc(k)), c, l) for k, l in ((.105, -.012), (.085, .006), (.060, .018), (.032, .024))]; rim = side(sg, -20.9, 12.5, disc(.165).difference(disc(.118))); b.sheet(S, rim, METAL, .016); b.wall(S, rim, .016, 0, METAL) # side light: a lens that bulges in a screwed ring
     b.sheet(S, S.full().difference(unary_union(holes)), SAILCOAT)
     # ---- the top: flat, a little arched, with the bridge, the doors of the masts, the buoy and room for a small drone
     ring = place(np.full(len(V), yt + edge * 1.5708), V); T = Surface(lambda u, v: np.stack([u, np.full(np.shape(u), top) - .0 * u, v], -1), np.arange(-2, 2.01, .5), np.arange(z0, z1 + .01, .5), -1); T.side = 1 if T.normal(np.array([0.]), np.array([-15.]))[0, 1] > 0 else -1; T.side *= 1
@@ -226,24 +239,56 @@ def sail(b, d):
     for k in range(9): m.box(1.05, .02, .035, 0x44494c, 'steel', r=.004, at=(0, top - 1.28, zb - .6 + k * .15))
     b.mesh(m); masts(b, d, top)
 
+GREY, PALE, DARK, LENS = 0x3c4448, 0x9da39f, 0x23282b, 0x04070a
 def masts(b, d, top):
+    """Each mast as it is made: a tube that slides in a bearing, a head that does its work, and where the sea pulls hardest a fairing round the foot. Everything fits through its own doors"""
+    shaft, bright = (.050, .058, .062, .34, .5, 0, 0), (.20, .21, .21, .24, .9, 0, 0)
     for q in d['masts']:
-        x, z = q['at']; r = q['r']; id = q['id']; h = {'scope.0': 4.1, 'scope.1': 4.4, 'radar': 3.6, 'radio': 5.0, 'snorkel': 3.0}[id]; b.part(f'mast.{id}', kind='mast', pivot=[x, top, z], axis=[0, 1, 0], angle=0, slide=[[0, h + .55, 0]]); y = top - .45 # drawn lowered: its head just under the door
-        shaft = (.045, .052, .055, .35, .5, 0, 0); m = Mesh(.4); m.push((x, y, z))
-        foot = -h - .6; prof = foil(14, 1)
-        def tube(rr, a, c, ink=shaft): b.lathe([[0, y + c], [rr, y + c], [rr, y + a], [0, y + a]][::-1], ink, (x, 0, z), 'y', 28)
-        if id.startswith('scope'):
-            if id == 'scope.0': r = r * 1.45 # the large camera mast
-            tube(r * .8, foot, -.62); tube(r * .62, -.62, -.28); m.box(r * 1.5, .34, r * 1.8, 0x3b4246, r=.03, at=(0, -.17, 0)); m.box(r * .9, .16, .012, 0x05080a, 'gloss', r=.003, at=(0, -.14, -r * .905)); m.box(r * .8, .06, .012, 0x101a14, 'gloss', r=.003, at=(0, -.27, -r * .905))
-            for a in (-1, 1): m.box(.012, .1, .16, 0x05080a, 'gloss', r=.003, at=(a * r * .76, -.13, 0))
-            if id == 'scope.1': m.turned([[0, 0], [.13, .0], [.135, .06], [.11, .15], [.05, .19], [0, .2]], 0xb4b8b0, 'paint', 20, at=(0, .0, 0))
-        elif id == 'radar':
-            tube(r * .85, foot, -.55); m.turned([[0, -.55], [r * 1.0, -.55], [r * 1.05, -.42], [r * .7, -.36], [0, -.36]], 0x3b4246, 'paint', 24); m.box(.09, .16, 1.0 * .52, 0x596166, r=.03, at=(0, -.24, 0)); m.box(.02, .12, .46, 0xb4b8b0, r=.006, at=(-.05, -.24, 0)); m.turned([[0, -.16], [.09, -.15], [.1, -.08], [.05, -.01], [0, 0]], 0xb4b8b0, 'paint', 18)
-        elif id == 'radio':
-            tube(r * .8, foot, -1.5); tube(r * .55, -1.5, -.5, (.30, .31, .29, .55, 0, 0, 0)); m.turned([[0, -.5], [.09, -.48], [.1, -.3], [.06, -.12], [.02, -.08], [.012, 0], [0, 0]], 0xb4b8b0, 'paint', 18); [m.turned([[r * .56, 0], [r * .7, .02], [r * .7, .05], [r * .56, .07]], 0x23272a, 'rubber', 18, at=(0, -1.3 + k * .24, 0)) for k in range(4)]
-        else:
-            tube(r * .92, foot, -.75); m.turned([[r * .92, -.75], [r * 1.02, -.7], [r * 1.02, -.12], [r * .9, -.02], [r * .5, .03], [0, .04]], 0x343a3e, 'paint', 32); [m.box(.035, .42, .03, 0x0a0c0d, r=.006, at=(np.cos(a) * r * 1.02, -.42, np.sin(a) * r * 1.02)) for a in np.arange(16) * np.pi / 8]
+        x, z = q['at']; r = q['r']; id = q['id']; h = {'scope.0': 4.1, 'scope.1': 4.4, 'radar': 3.6, 'radio': 5.0, 'snorkel': 3.0}[id]; y = top - .45 # drawn lowered: its head just under the door
+        b.part('skin') # the bearing it slides in, seen while the doors are open
+        o = r * 1.45 * .8 if id == 'scope.0' else r * .92; b.lathe([[o + .015, top - .34], [o + .015, top - .07], [o + .035, top - .05], [o + .085, top - .05], [o + .09, top - .08], [o + .09, top - .34]], STEEL, (x, 0, z), 'y', 24); mm = Mesh(.4); [mm.turned([[0, 0], [.011, 0], [.011, .010], [0, .012]], 0x8a9194, 'steel', 6, at=(x + np.cos(a) * (o + .062), top - .052, z + np.sin(a) * (o + .062))) for a in np.arange(10) * np.pi / 5]; b.mesh(mm)
+        b.part(f'mast.{id}', kind='mast', pivot=[x, top, z], axis=[0, 1, 0], angle=0, slide=[[0, h + .55, 0]]); m = Mesh(.4); m.push((x, y, z)); foot = -h - .6
+        def tube(rr, a, c, ink=shaft): b.lathe([[0, y + c], [rr - .012, y + c], [rr, y + c - .012], [rr, y + a], [0, y + a]][::-1], ink, (x, 0, z), 'y', 28)
+        def ring(rr, at, tall=.05, out=.018, col=GREY): m.turned([[rr - .01, at], [rr + out, at + .006], [rr + out, at + tall - .006], [rr - .01, at + tall]], col, 'paint', 28)
+        def bolts(rr, at, n, size=.009): # heads of screws, standing out from the tube
+            for a in np.arange(n) * 2 * np.pi / n: m.box(size * 2, size * 2, size * 2, 0x8a9194, 'steel', r=size * .5, at=(np.cos(a) * rr, at, np.sin(a) * rr))
+        def window(wide, tall, at, out, face=0, col=LENS): # glass in a frame, set into the face that looks `face` radians round from ahead
+            m.push((0, 0, 0), ('y', face)); t = .018; m.box(wide + 2 * t, tall + 2 * t, .03, 0x15191b, 'paint', r=.008, at=(0, at, -out)); m.box(wide, tall, .012, col, 'gloss', r=.003, at=(0, at, -out - .0135)); m.pop()
+        if id == 'scope.0': # cameras behind flat glass in a head that turns: daylight, heat, a range finder; the aerials that warn of radar round its top
+            r *= 1.45; tube(r * .80, foot, -.98); tube(r * .64, -.98, -.50, bright); ring(r * .80, -1.06, .10, .020); bolts(r * .80 + .020, -1.01, 10)
+            m.turned([[0, -.52], [r * .74, -.52], [r * .95, -.475], [r, -.455], [r, -.135], [r * .94, -.10], [r * .60, -.088], [0, -.088]], GREY, 'paint', 32); m.box(r * 1.28, .345, r * 1.0, GREY, 'paint', r=.022, at=(0, -.295, -r * .52)); window(r * .78, .135, -.215, r * 1.015); window(r * .34, .085, -.375, r * 1.015, 0, 0x0c1612); m.push((r * .36, 0, 0)); window(.045, .045, -.375, r * 1.015); m.pop(); m.box(r * 1.14, .018, .05, DARK, 'paint', r=.005, at=(0, -.120, -r * 1.02)) # a small roof over the glass keeps the sun and the drops off
+            window(.10, .09, -.25, r * .985, np.pi); [m.box(.008, .15, .12, DARK, 'paint', r=.003, at=(sg * r * .985, -.29, .03)) for sg in (-1, 1)]; ring(r * .66, -.53, .03, .012, DARK)
+            m.turned([[0, -.09], [r * .52, -.09], [r * .52, -.050], [r * .44, -.022], [r * .2, -.004], [0, 0]], PALE, 'paint', 24); [m.box(.03, .028, .012, LENS, 'gloss', r=.003, at=(np.cos(a) * r * .525, -.07, np.sin(a) * r * .525)) for a in np.arange(8) * np.pi / 4]
+        elif id == 'scope.1': # a ball with one window that tips up to the sky, under the dome of the satellite aerial
+            tube(r * .86, foot, -1.22); tube(r * .66, -1.22, -.62, bright); ring(r * .86, -1.30, .10, .016); bolts(r * .86 + .016, -1.25, 10)
+            m.turned([[0, -.64], [r * .78, -.64], [r * .96, -.60], [r * .96, -.545], [r * .72, -.52], [0, -.52]], GREY, 'paint', 28); a = np.linspace(-1.25, 1.25, 15); R = r * 1.02; m.turned([[0, -.385 - np.sin(1.25) * R]] + [[np.cos(t) * R, -.385 + np.sin(t) * R] for t in a] + [[0, -.385 + np.sin(1.25) * R]], GREY, 'paint', 32)
+            m.turned([[R + .004, -.400], [R + .010, -.395], [R + .010, -.375], [R + .004, -.370]], DARK, 'paint', 32); m.push((0, -.385, 0), ('x', .10)); m.box(.19, .17, .05, 0x15191b, 'paint', r=.02, at=(0, .01, -R * .93)); m.box(.145, .125, .012, LENS, 'gloss', r=.012, at=(0, .01, -R * .93 - .024)); m.pop()
+            m.turned([[0, -.20], [.125, -.20], [.140, -.185], [.140, -.13], [.128, -.075], [.095, -.030], [.05, -.006], [0, 0]], PALE, 'paint', 28); m.turned([[.138, -.20], [.150, -.197], [.150, -.178], [.138, -.172]], DARK, 'rubber', 28)
+        elif id == 'radar': # the bar turns with its mast (outer.js)
+            tube(r * .86, foot, -.66); ring(r * .86, -.76, .10, .014); bolts(r * .86 + .014, -.71, 8); m.turned([[0, -.66], [r * .62, -.66], [r * .62, -.54], [r * .92, -.52], [r * .98, -.49], [r * .98, -.42], [r * .80, -.385], [r * .42, -.37], [0, -.37]], GREY, 'paint', 28)
+            path = np.array([[0, -.285, t] for t in np.linspace(-.325, .325, 9)]); m.sweep([[-.050, -.072], [-.058, 0], [-.050, .072], [.020, .080], [.046, .045], [.052, 0], [.046, -.045], [.020, -.080]], path, GREY, 'paint', caps=True); m.box(.010, .118, .600, PALE, 'paint', r=.004, at=(-.056, -.285, 0)); [m.box(.03, .165, .016, DARK, 'paint', r=.004, at=(0, -.285, t)) for t in (-.322, .322)]; m.box(.07, .07, .13, GREY, 'paint', r=.015, at=(.01, -.345, 0))
+            m.turned([[0, -.205], [.085, -.205], [.098, -.190], [.100, -.135], [.088, -.085], [.055, -.045], [.020, -.030], [.012, 0], [0, 0]], PALE, 'paint', 24)
+        elif id == 'radio': # bands of aerials one over another, each in its own sleeve
+            tube(r * .86, foot, -1.86); ring(r * .86, -1.96, .10, .016); bolts(r * .86 + .016, -1.91, 8); tube(r * .62, -1.86, -1.02, (.055, .060, .058, .6, 0, 0, 0))
+            for k in range(4): t = -1.80 + k * .20; m.turned([[r * .60, t], [r * .84, t + .035], [r * .88, t + .055], [r * .86, t + .085], [r * .60, t + .10]], 0x1b1f21, 'rubber', 24)
+            m.turned([[0, -1.02], [r * .80, -1.02], [r * .86, -1.00], [r * .86, -.56], [r * .78, -.53], [0, -.53]], PALE, 'paint', 28); ring(r * .86, -.80, .03, .006, DARK); m.turned([[0, -.53], [r * .50, -.53], [r * .50, -.37], [r * .40, -.33], [r * .15, -.31], [.012, -.30], [.008, 0], [0, 0]], DARK, 'rubber', 18)
+        else: # the mast that fetches air: mouths all round under a hood, a valve that shuts when a wave comes, and a plate that shows when it is wet
+            tube(r * .90, foot, -.86); ring(r * .90, -.98, .12, .020); bolts(r * .90 + .020, -.92, 14, .011); m.turned([[0, -.60], [r * .70, -.60], [r * .70, -.28], [0, -.28]], 0x0b0d0e, 'paint', 24); m.turned([[r * .70, -.86], [r * .90, -.86], [r * .97, -.82], [r * .97, -.64], [r * .90, -.60], [r * .70, -.60]], GREY, 'paint', 32)
+            for a in np.arange(18) * np.pi / 9: m.push((0, 0, 0), ('y', a)); m.box(.014, .33, .075, 0x2b3134, 'steel', r=.004, at=(0, -.44, -r * .82)); m.pop()
+            for t in (-.52, -.44, -.36): m.turned([[r * .88, t], [r * .955, t + .006], [r * .955, t + .018], [r * .88, t + .012]], 0x2b3134, 'steel', 32)
+            m.turned([[0, -.30], [r * .97, -.30], [r * 1.0, -.285], [r * 1.0, -.17], [r * .93, -.105], [r * .72, -.065], [r * .30, -.050], [0, -.050]], GREY, 'paint', 32); m.turned([[0, -.052], [.07, -.052], [.07, -.018], [.03, 0], [0, 0]], DARK, 'rubber', 16); [m.box(.05, .02, .05, 0x8a9194, 'steel', r=.005, at=(np.cos(a) * r * .8, -.082, np.sin(a) * r * .8)) for a in (0, np.pi)]
         m.pop(); b.mesh(m)
+    bridge(b, d, top)
+def bridge(b, d, top):
+    """What the watch sets up on the sail when the boat is at the surface, and takes down before it dives: screen, rail, lights, whips. Drawn stowed in the bridge"""
+    zb = -18.75; up = 1.22; b.part('mast.bridge', kind='mast', pivot=[0, top, zb], axis=[0, 1, 0], angle=0, slide=[[0, up, 0]]); m = Mesh(.4); m.push((0, top - up, zb))
+    for s in (-1, 1): # the screen stands in two posts with screwed edges
+        m.box(.055, .46, .035, DARK, 'paint', r=.006, at=(s * .36, .21, -.50)); [m.box(.014, .014, .010, 0x8a9194, 'steel', r=.003, at=(s * .36, .03 + k * .075, -.478)) for k in range(6)]
+        m.pipe([[s * .50, -.10, -.42], [s * .50, .42, -.42], [s * .50, .42, .50], [s * .50, -.10, .50]], .016, 0x8f979a, 'steel', 10, bend=.07); m.pipe([[s * .50, .19, -.42], [s * .50, .19, .50]], .010, 0x8f979a, 'steel', 8); m.turned([[0, -.2], [.022, -.2], [.022, .18], [.012, .22], [.006, 1.35], [0, 1.36]], DARK, 'rubber', 10, at=(s * .40, 0, .58))
+    m.sweep([[0, .0], [0, .34]], np.array([[t, .07, -.53 + .30 * (t / .48) ** 2 * .35] for t in np.linspace(-.48, .48, 13)]), 0x1b2a30, 'gloss', closed=False); m.sweep([[-.010, .335], [-.010, .352], [.010, .352], [.010, .335]], np.array([[t, .07, -.53 + .30 * (t / .48) ** 2 * .35] for t in np.linspace(-.48, .48, 13)]), DARK, 'rubber')
+    m.pipe([[0, -.1, .52], [0, 1.02, .52]], .022, PALE, 'paint', 12); m.turned([[0, 0], [.045, 0], [.048, .012], [.048, .022], [.040, .026], [.040, .085], [.048, .090], [.048, .108], [.020, .125], [0, .125]], DARK, 'paint', 18, at=(0, 1.0, .52)); m.turned([[.0395, .027], [.0415, .03], [.0415, .083], [.0395, .085]], 0xd6dcd6, 'gloss', 18, at=(0, 1.0, .52)) # the white light every vessel under way shows
+    m.box(.15, .10, .07, 0x2a3033, 'paint', r=.012, at=(.12, .30, -.40)); m.box(.11, .06, .006, 0x0d2a30, 'gloss', r=.002, at=(.12, .305, -.363)); m.box(.05, .13, .035, 0x191c1e, 'plastic', r=.008, at=(-.14, .29, -.42)); m.turned([[0, 0], [.006, 0], [.004, .13], [0, .13]], 0x191c1e, 'plastic', 6, at=(-.125, .35, -.42)); m.box(.55, .03, .05, DARK, 'paint', r=.006, at=(0, .225, -.43))
+    m.pop(); b.mesh(m)
 
 if __name__ == '__main__':
     b = build(json.load(open(sys.argv[1]))); pack.boat(b, sys.argv[2])

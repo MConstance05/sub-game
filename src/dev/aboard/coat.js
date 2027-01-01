@@ -37,7 +37,7 @@ const paint = /* glsl */ `
     vec2 s = vec2(0.0); if (kind > 1.5 && kind < 2.5 && abs(hull.x) > 0.25) { ${PLATES.map(([a, b, l, h]) => `s = max(s, screwed(uv, vec4(${[a, l, b, h].map((v) => v.toFixed(2)).join(', ')}), px));`).join(' ')}
       s.x = max(s.x, smoothstep(0.014 + px, 0.004, abs(hull.y - 7.95))); } // the foot of the sail is a fairing of its own
     c *= 1.0 - 0.48 * max(seam * near_, s.x); c = mix(c, vec3(0.060, 0.062, 0.062), s.y * 0.7);
-    plate = (-0.0022 * seam + 0.0030 * (g1 - 0.5) + 0.0045 * dot(way, vec2(fract(g1 * 7.3), fract(g1 * 3.1)) - 0.5)) * near_ - 0.005 * s.x - 0.002 * s.y - 0.008 * lost + 0.014 * (mid_ - 0.5) * smoothstep(0.35, 0.05, px); // the steel under it is not quite even either
+    plate = (-0.0022 * seam * clamp(0.006 / px, 0.25, 1.0) + smoothstep(0.0, 0.022 + 2.5 * px, gap) * (0.0030 * (g1 - 0.5) + 0.0045 * dot(way, vec2(fract(g1 * 7.3), fract(g1 * 3.1)) - 0.5))) * near_ - 0.005 * s.x - 0.002 * s.y - 0.008 * lost + 0.014 * (mid_ - 0.5) * smoothstep(0.35, 0.05, px); // the steel under it is not quite even either
     lip = (fract(g1 * 5.7) - 0.5) * 0.09 * near_ + 0.10 * film_ - 0.10 * renewed + 0.07 * smoothstep(0.52, 0.8, runs) - 0.08 * smoothstep(0.5, 0.75, scuff) + 0.25 * lost;
     if (skin && hull.y < -1.68) { float w = smoothstep(-1.70, -1.76, hull.y), slime = smoothstep(0.35, 0.70, broad * 0.45 + mid_ * 0.55); c = mix(c, mix(vec3(0.100, 0.026, 0.020), vec3(0.045, 0.030, 0.020), slime * 0.75) * (0.88 + 0.16 * g2) * (1.0 - 0.3 * seam * near_), w); }
     return 0.5 + (mid_ - 0.5) * 0.5; }`;
