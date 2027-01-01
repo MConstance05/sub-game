@@ -35,6 +35,7 @@ def seams(P, N, U, C, L, F, more):
     print('seams closed with', len(F) - n0, 'triangles'); return P, N, U, C, L, F, more
 def main(boat, out, name, rays):
     t0 = time.time(); os.makedirs(out, exist_ok=True); m = find(name)(boat); lowlamps.place(m, boat, name, out); P, N, U, C, L, F = m.arrays()
+    if getattr(m, 'points', None): f = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../src/dev/aboard/points', name + '.json'); open(f, 'w').write('{ "points": [\n' + ',\n'.join('  ' + json.dumps(p) for p in m.points) + '\n], "places": [\n' + ',\n'.join('  ' + json.dumps(p) for p in getattr(m, 'places', [])) + '\n] }\n')
     size = np.concatenate([np.full(len(f), np.linalg.norm(np.ptp(p, axis=0))) for p, f in zip(m.P, m.F)]); tag = np.concatenate([np.full(len(f), t) for t, f in zip(m.tags, m.F)]); move = np.array([n in m.movers for n in m.names])
     def drop(keep): nonlocal F, size, tag; F, size, tag = F[keep], size[keep], tag[keep]
     a, b, c = P[F[:, 0]], P[F[:, 1]], P[F[:, 2]]; drop(np.linalg.norm(np.cross(b - a, c - a), axis=1) > 1e-10)
