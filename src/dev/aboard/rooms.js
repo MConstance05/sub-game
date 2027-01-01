@@ -1,5 +1,6 @@
 // All finished rooms of the boat: which there are, what of them is seen through open doors and ladder openings (zones.js), fetched and made when somebody comes near, thrown away when
 // they have been out of sight for long. What is not seen is not drawn at all
+import { CHAIRS } from './crew/chairs.js';
 import * as THREE from 'three';
 import { ZONES, portalsOf, seen, beside, zoneAt } from './zones.js';
 import { createRoom, readRoom } from './room.js';
@@ -17,7 +18,7 @@ export function createRooms(boat, surfaces, state, { first = {}, onMade = () => 
   // A room that is still on its way is never a black hole: its doorway or deck opening is closed by a plain sheet in the light of the moment. One mesh for all of them, drawn from the beginning
   const spots = new Float32Array(portals.length * 12), veil = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false })); veil.geometry.setAttribute('position', new THREE.BufferAttribute(spots, 3)); veil.geometry.setIndex(portals.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k))); veil.frustumCulled = false; group.add(veil); let veiled = '';
   const cover = (now) => { const l = portals.map((q) => [q.a, q.b].some((id) => now.has(id) && isFinished(id) && !made.has(id))), key = l.map(Number).join(''); if (key === veiled) return; veiled = key; portals.forEach((q, i) => q.p.forEach((v, j) => spots.set(l[i] ? v : q.p[0], i * 12 + j * 3))); veil.geometry.attributes.position.needsUpdate = true; };
-  async function fetchIt(id) { if (coming.has(id) || made.has(id) || !isFinished(id)) return; coming.add(id); try { const k = await loadZone(id); if (gone) { k.words.dispose(); return; } const room = createRoom(k.data, surfaces, k.words, { keep: false }), panels = createPanels(k.data.screens, state); if (panels) { panels.update(clock + 1); room.show(panels.where, panels.texture); } k.data.a = null; room.light(light); room.group.visible = false; group.add(room.group); const o = { id, room, panels, age: clock, fresh: true }; made.set(id, o); onMade(o); } catch (e) { console.error('room', id, e); } coming.delete(id); }
+  async function fetchIt(id) { if (coming.has(id) || made.has(id) || !isFinished(id)) return; coming.add(id); try { const k = await loadZone(id); if (gone) { k.words.dispose(); return; } k.data.loose = CHAIRS.filter((c) => c.zone === id); const room = createRoom(k.data, surfaces, k.words, { keep: false }), panels = createPanels(k.data.screens, state); if (panels) { panels.update(clock + 1); room.show(panels.where, panels.texture); } k.data.a = null; room.light(light); room.group.visible = false; group.add(room.group); const o = { id, room, panels, age: clock, fresh: true }; made.set(id, o); onMade(o); } catch (e) { console.error('room', id, e); } coming.delete(id); }
   const me = {
     group, made, portals, get busy() { return coming.size; }, zoneAt, load: fetchIt, room: (id) => made.get(id)?.room ?? null, see: new Map(), near: new Set(), here: null,
     light(name) { light = name; veil.material.color.setRGB(...VEIL[name]); for (const o of made.values()) o.room.light(name); },
