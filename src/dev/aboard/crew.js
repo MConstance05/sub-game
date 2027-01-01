@@ -27,12 +27,12 @@ const V = () => new THREE.Vector3(), Qn = () => new THREE.Quaternion(), ear = { 
 // What the hands do. Wrists in metres from the middle of the seat on the deck, x to the right, z back; tip: fingers down, turn: fingers inwards, roll: thumb up, all in degrees; curl of the fingers 0 to 1
 const at = (x, y, z, o = {}) => ({ x, y, z, tip: 8, turn: 6, roll: 0, curl: 0.22, ...o }), REST = { l: at(-0.15, 0.70, -0.20, { tip: 14, curl: 0.16 }), r: at(0.15, 0.70, -0.20, { tip: 14, curl: 0.16 }) }, ARM = { l: at(-0.268, 0.715, -0.10, { turn: 2, curl: 0.3 }), r: at(0.268, 0.715, -0.10, { turn: 2, curl: 0.3 }) };
 export const DO = {
-  type: ({ k = 0 }) => ({ l: at(-0.135 + k, 0.838, -0.435, { taps: 1, curl: 0.40, tip: 4 }), r: at(0.055 + k, 0.838, -0.435, { taps: 1, curl: 0.42, tip: 4 }), lean: 4, look: [0, 0.10], for: [4, 11] }),
-  ball: ({ k = 0 }) => ({ l: at(-0.15 + k, 0.828, -0.42, { curl: 0.42, turn: 12 }), r: at(0.165 + k, 0.838, -0.468, { turn: 2, rolls: 1, curl: 0.28 }), lean: 6, look: [0, 0.02], for: [5, 14] }),
+  type: ({ k = 0 }) => ({ l: at(-0.135 + k, 0.838, -0.435, { on: 0.795, taps: 1, curl: 0.40, tip: 4 }), r: at(0.055 + k, 0.838, -0.435, { on: 0.795, taps: 1, curl: 0.42, tip: 4 }), lean: 4, look: [0, 0.10], for: [4, 11] }),
+  ball: ({ k = 0 }) => ({ l: at(-0.15 + k, 0.828, -0.42, { on: 0.795, curl: 0.42, turn: 12 }), r: at(0.165 + k, 0.838, -0.468, { on: 0.795, turn: 2, rolls: 1, curl: 0.28 }), lean: 6, look: [0, 0.02], for: [5, 14] }),
   watch: () => ({ l: ARM.l, r: ARM.r, lean: -4, look: [0, 0.03], for: [3, 7] }), hands: () => ({ ...REST, lean: -2, look: [0, 0.04], for: [3, 6] }),
-  half: ({ k = 0 }) => ({ l: ARM.l, r: at(0.165 + k, 0.838, -0.468, { turn: 2, rolls: 1 }), lean: 1, look: [0, 0.03], for: [5, 12] }),
-  listen: ({ k = 0 }) => ({ l: at(-0.165, 1.165, -0.125, { tip: -66, turn: -22, roll: 78, curl: 0.24, ear: 1 }), r: at(0.165 + k, 0.838, -0.468, { turn: 2 }), lean: 9, look: [0.05, 0.02], for: [4, 9] }),
-  touch: () => ({ l: at(-0.15, 0.834, -0.42), r: at(0.20, 0.985, -0.60, { tip: -22, turn: 4, curl: 0.34, points: 1 }), lean: 9, look: [0.08, 0.10], for: [2, 4] }),
+  half: ({ k = 0 }) => ({ l: ARM.l, r: at(0.165 + k, 0.838, -0.468, { on: 0.795, turn: 2, rolls: 1 }), lean: 1, look: [0, 0.03], for: [5, 12] }),
+  listen: ({ k = 0 }) => ({ l: at(-0.165, 1.165, -0.125, { tip: -66, turn: -22, roll: 78, curl: 0.24, ear: 1 }), r: at(0.165 + k, 0.838, -0.468, { on: 0.795, turn: 2 }), lean: 9, look: [0.05, 0.02], for: [4, 9] }),
+  touch: () => ({ l: at(-0.15, 0.834, -0.42, { on: 0.795 }), r: at(0.20, 0.985, -0.60, { tip: -22, turn: 4, curl: 0.34, points: 1 }), lean: 9, look: [0.08, 0.10], for: [2, 4] }),
 };
 const HELM = { p: () => ({ l: at(-0.17, 0.70, -0.20, { tip: 14 }), r: at(0.338, 0.905, -0.345, { tip: 10, turn: 9, roll: 78, curl: 1.0, steers: 1 }), lean: -2, look: [0, 0.05], for: [9, 20] }), s: () => ({ l: at(-0.338, 0.905, -0.345, { tip: 10, turn: 9, roll: 78, curl: 1.0, steers: 1 }), r: REST.r, lean: -2, look: [0, 0.05], for: [9, 20] }) };
 
@@ -58,7 +58,7 @@ export const WATCH = [
 ];
 const PLAN = { table: [['idle', 6], ['lean', 14], ['point', 5], ['lean', 9], ['look', null]], talk: [['talk', 9], ['lean', 11], ['hips', 8], ['idle', 5]], round: [['hips', 9], ['look', null], ['ease', 10], ['idle', 7], ['look', null]], panel: [['idle', 5], ['touch', 6], ['hips', 7], ['touch', 4], ['look', null]] };
 const TOUCH = { l: at(-0.22, 1.02, -0.34, { tip: -4, turn: 8, curl: 0.3 }), r: at(0.17, 1.10, -0.44, { tip: -14, turn: 6, curl: 0.34, points: 1 }), lean: 12, look: [0, 0.35] };
-const LEAN = { l: at(-0.27, 0.982, -0.235, { tip: 9, turn: 14, curl: 0.46 }), r: at(0.25, 0.982, -0.225, { tip: 9, turn: 20, curl: 0.5 }), lean: 20, look: [0, 0.5] };
+const LEAN = { l: at(-0.27, 0.982, -0.235, { on: 0.935, tip: 9, turn: 14, curl: 0.46 }), r: at(0.25, 0.982, -0.225, { on: 0.935, tip: 9, turn: 20, curl: 0.5 }), lean: 20, look: [0, 0.5] };
 
 // The crew of the other rooms. zone: they are there only while somebody can see it. round: a way on one deck, [x, z, looking to the right of the bow, what they do there, seconds], over and over
 const below = (zone, y, at, wears, o) => ({ id: `${zone}.${at}`, zone, y, at, wears, stand: [...(o.round ? [o.round[0][0], o.round[0][1], o.round[0][2]] : o.stand)], ...o });
@@ -82,7 +82,7 @@ export function createWatch({ deck = 2.9, posts, match = 5, people = [...WATCH, 
   const dice = (s) => { let v = s * 7919 + 13; return () => { v = (v * 16807) % 2147483647; return v / 2147483647; }; };
   const chairs = people.filter((w) => w.seat).map((w) => [w.stand[0], w.y, w.stand[1]]);
   for (let w of people) {
-    if (w.team !== undefined) { const o = crews.locker(w.home)?.[w.role === 'lead' ? 0 : 1]; if (!o) continue; w = { ...w, y: o.y, stand: [o.x, o.z, o.h], zone: null }; }
+    if (w.team !== undefined) { const o = crews.locker(w.home)?.[w.role === 'lead' ? 0 : 1]; if (!o) continue; const back = [0.3, 0.24, 0.18, 0.12, 0.06, 0].find((d) => !d || ways.fits(o.x - Math.sin(o.h) * d, o.y, o.z + Math.cos(o.h) * d)); /* room for the list they write on */ w = { ...w, y: o.y, stand: [o.x - Math.sin(o.h) * back, o.z + Math.cos(o.h) * back, o.h], zone: null }; }
     const told = personAt(match, 4, 'navy', w.at), who = personOf(told), post = posts.find((p) => p.id === w.id), sits = !w.stand, body = createBody(rig, { seed: told.n, form: who.form, manner: sits ? null : mannerOf(told.n, { woman: who.woman, age: told.age }) });
     const p = { ...w, x: sits ? post.at[0] : w.stand[0], y: w.y ?? deck, z: sits ? post.at[2] : w.stand[1], h: sits ? post.facing : w.stand[2], v: 0, size: who.size, wear: who.wear(CLOTHES[w.wears]), form: who.form, body, f: createFigure(body, { size: who.size, seed: told.n }), r: dice(w.at + 3), left: 0, n: 0, zone: w.zone ?? 'control' }; if (w.team !== undefined) p.zone = minds.zone(p);
     p.home = [p.x, p.y, p.z, p.h]; p.gait = 0.9 + 0.2 * p.r(); p.rank = w.ears || w.helm ? 2 : w.duty ? 3 : 1; p.berth = p.does === 'sleep' ? { side: p.side ?? 0, high: p.high ?? 0.5 } : null; p.f.home = { x: p.x, y: p.y, z: p.z, h: p.h };
