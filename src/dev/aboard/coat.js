@@ -1,0 +1,58 @@
+// What the new submarine wears: the coat of sound-absorbing tiles on its hull, sail and fins, and the rough coating of its deck. It takes the place of the pattern in
+// src/view/hull.js (hullMaterial's `coat`), which stays as it is for today's boat. Judged against photographs (docs/new-submarine.md): nearly black and satin, the
+// seams only seen close by, no two sheets quite alike, salt and runs where water dries, scum at the waterline, and above all the sky that lies on it at a shallow angle.
+import { PAINT } from '../../view/hull.js';
+
+const HEAD = PAINT.slice(0, PAINT.indexOf('float paintHull(')), TODAY = PAINT.slice(HEAD.length).replace('float paintHull(', 'float paintToday(').replace(/#endif\s*$/, '');
+// Plates that are screwed on, [along from, along to, up from, up to] in metres of the boat, on both sides of the sail
+const PLATES = [[-17.6, -15.9, 9.2, 11.3], [-12.3, -10.8, 9.9, 12.2], [-20.7, -19.7, 9.4, 10.6], [-15.3, -14.3, 11.5, 12.7]];
+
+const paint = /* glsl */ `
+  // A plate: x its seam, y the screws along its edge, each 0 to 1
+  vec2 screwed(vec2 at, vec4 r, float px) {
+    vec2 d = abs(at - 0.5 * (r.xy + r.zw)) - 0.5 * (r.zw - r.xy); float e = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); if (abs(e) > 0.2) return vec2(0.0);
+    float run = d.x > d.y ? at.y : at.x, k = abs(fract(run / 0.17) - 0.5) * 0.17, near_ = smoothstep(0.03, 0.008, px);
+    return vec2(smoothstep(0.012 + px, 0.004, abs(e)), smoothstep(0.019 + px, 0.012, length(vec2(k, e + 0.065))) * near_); }
+  float paintHull(inout vec3 c, vec3 hull, float kind) {
+    bool tiles = kind > 0.5 && kind < 3.5; if (!tiles && !(kind > 3.5 && kind < 4.5)) return paintToday(c, hull, kind);
+    vec3 p = vec3(hull.z, hull.y, hull.x), o = c; bool skin = kind < 1.5;
+    vec2 uv = skin ? vec2(hull.z, atan(hull.x, hull.y) * 6.4) : kind < 2.5 ? vec2(hull.z, hull.y) : vec2(hull.z, max(abs(hull.x), abs(hull.y)));
+    c *= vec3(0.84, 0.98, 1.16); o = c; float px = max(length(fwidth(hull)), 1e-4), broad = soft3(p * vec3(0.16, 0.22, 0.22) + 7.0), mid_ = grit(p * 0.9), fine = soft3(p * 38.0), close = smoothstep(0.03, 0.006, px);
+    if (!tiles) { // the deck: sand in paint, trodden along the middle, with salt where puddles have dried
+      float worn = smoothstep(1.5, 0.5, abs(abs(hull.x) - 0.75)) * smoothstep(0.35, 0.65, mid_), salt = smoothstep(0.50, 0.66, mid_ * 0.6 + broad * 0.4), ring = smoothstep(0.035, 0.0, abs(mid_ * 0.6 + broad * 0.4 - 0.50));
+      c *= 0.86 + 0.28 * mid_; c *= mix(1.0, 0.72 + 0.56 * fine, close); c = mix(c, vec3(0.040, 0.043, 0.045), 0.30 * worn + 0.20 * salt + 0.10 * ring); plate = (fine * 0.0016 * close + (mid_ - 0.5) * 0.004); lip = 0.10 * (fine - 0.5) * close - 0.10 * worn;
+      return mix(0.5, fine, close); }
+    // Rows of tiles, each half a tile further on than the last; six of them were laid as one sheet
+    float row = floor(uv.y / 0.62); vec2 q = vec2(uv.x / 0.92 + 0.5 * mod(row, 2.0), uv.y / 0.62), id = floor(q), f = abs(fract(q) - 0.5), way = fract(q) - 0.5; vec2 sheet = floor(vec2(uv.x / 5.52 + 0.37 * floor(uv.y / 1.86), uv.y / 1.86));
+    float g1 = tile3(vec3(id, 3.0)), g2 = tile3(vec3(sheet, 11.0)), gap = min((0.5 - f.x) * 0.92, (0.5 - f.y) * 0.62), seam = smoothstep(0.011 + px, 0.004, gap) * min(1.0, 0.010 / px), near_ = smoothstep(0.10, 0.02, px), renewed = step(0.93, g2);
+    c *= mix(1.0, 0.94 + 0.12 * g1, near_) * (0.90 + 0.18 * g2) * (0.88 + 0.24 * broad); c = mix(c, o * 0.62, renewed * 0.75);
+    // Runs: water that dries leaves pale salt in them, down the side on the hull and straight down on the sail. Scuffs lie the other way, along the boat
+    float runs = soft3(vec3(uv.x * 2.9, uv.y * 0.16, 3.0)) * 0.6 + soft3(vec3(uv.x * 9.0, uv.y * 0.42, 9.0)) * 0.4, scuff = soft3(vec3(uv.x * 0.34, uv.y * 7.0, 5.0)) * 0.55 + soft3(vec3(uv.x * 0.9, uv.y * 19.0, 2.0)) * 0.45, film_ = smoothstep(0.35, 0.75, broad * 0.5 + mid_ * 0.5), up = skin ? smoothstep(3.0, 5.6, hull.y) : 1.0;
+    c = mix(c, vec3(0.050, 0.055, 0.058), (0.34 * smoothstep(0.52, 0.80, runs) * (0.35 + 0.65 * film_) + 0.13 * film_) * (0.45 + 0.55 * up)); c *= 1.0 - 0.15 * smoothstep(0.50, 0.80, scuff) * (skin ? 1.0 : 0.3);
+    if (skin) { // where the sea stands when it lies at the surface there is a band of scum; tugs and fenders have rubbed just above it
+      float line = hull.y - 4.35 + (mid_ - 0.5) * 0.9; c = mix(c, vec3(0.030, 0.033, 0.026), 0.50 * exp(-line * line * 2.4) * smoothstep(0.25, 0.65, runs * 0.5 + mid_ * 0.5));
+      float rub = smoothstep(0.70, 0.80, scuff * 0.72 + 0.34 * soft3(vec3(uv.x * 0.22, 1.0, 4.0))) * exp(-pow((hull.y - 5.0) / 0.7, 2.0)); c = mix(c, vec3(0.085, 0.088, 0.088), 0.45 * rub * close); }
+    // A few tiles have come off in part: glue, primer and some rust show. The edge of what is left stands over the hole
+    float lost = 0.0; if (tile3(vec3(id, 23.0)) > 0.9982 && hull.y > -1.0) { float bare = 0.40 - length(way * vec2(0.9, 1.0)) + (mid_ - 0.5) * 0.35 + (soft3(p * 9.0) - 0.5) * 0.22; lost = smoothstep(0.0, 0.012 + px, bare); c *= 1.0 - 0.6 * smoothstep(-0.05, 0.0, bare); c = mix(c, mix(vec3(0.16, 0.055, 0.022), vec3(0.085, 0.080, 0.072), smoothstep(0.35, 0.62, soft3(p * 6.0))) * (0.7 + 0.5 * fine), lost); }
+    vec2 s = vec2(0.0); if (kind > 1.5 && kind < 2.5 && abs(hull.x) > 0.25) { ${PLATES.map(([a, b, l, h]) => `s = max(s, screwed(uv, vec4(${[a, l, b, h].map((v) => v.toFixed(2)).join(', ')}), px));`).join(' ')}
+      s.x = max(s.x, smoothstep(0.014 + px, 0.004, abs(hull.y - 7.95))); } // the foot of the sail is a fairing of its own
+    c *= 1.0 - 0.48 * max(seam * near_, s.x); c = mix(c, vec3(0.060, 0.062, 0.062), s.y * 0.7);
+    plate = (-0.0022 * seam + 0.0030 * (g1 - 0.5) + 0.0045 * dot(way, vec2(fract(g1 * 7.3), fract(g1 * 3.1)) - 0.5)) * near_ - 0.005 * s.x - 0.002 * s.y - 0.008 * lost + 0.014 * (mid_ - 0.5) * smoothstep(0.35, 0.05, px); // the steel under it is not quite even either
+    lip = (fract(g1 * 5.7) - 0.5) * 0.09 * near_ + 0.10 * film_ - 0.10 * renewed + 0.07 * smoothstep(0.52, 0.8, runs) - 0.08 * smoothstep(0.5, 0.75, scuff) + 0.25 * lost;
+    if (skin && hull.y < -1.68) { float w = smoothstep(-1.70, -1.76, hull.y), slime = smoothstep(0.35, 0.70, broad * 0.45 + mid_ * 0.55); c = mix(c, mix(vec3(0.100, 0.026, 0.020), vec3(0.045, 0.030, 0.020), slime * 0.75) * (0.88 + 0.16 * g2) * (1.0 - 0.3 * seam * near_), w); }
+    return 0.5 + (mid_ - 0.5) * 0.5; }`;
+
+// Foam that runs aft over the bow and the deck behind it while the sea goes over them: threads and torn patches on a skin of water. uLap.y: how fast the boat goes, 0 to 1
+const wash = /* glsl */ `
+  if (uWetOn > 0.5 && uUnder < 0.5 && uLap.y > 0.01 && vHull.z < -18.0 && vHull.y > 1.5 && vPaint.z < 4.5) {
+    float there = uLap.y * smoothstep(-20.0, -44.0, vHull.z) * smoothstep(0.25, 0.85, wetAt(vHull).g), side_ = atan(vHull.x, vHull.y) * 6.4, t = uTime * 5.2; if (there > 0.01) {
+      float n1 = texture2D(uNoise, vec2(side_ / 15.0, (vHull.z - t) / 46.0)).r, n2 = texture2D(uNoise, vec2(side_ / 4.3 + n1 * 0.5, (vHull.z - t) / 15.0)).g, n3 = texture2D(uNoise, vec2(side_ / 1.5 + n2 * 0.4, (vHull.z - t * 1.15) / 4.6)).b, px = fwidth(side_) + fwidth(vHull.z);
+      float much = there * smoothstep(0.36, 0.62, n1 * 0.65 + n2 * 0.35), thread = smoothstep(0.075 + px * 0.05, 0.0, abs(n2 * 0.6 + n3 * 0.4 - 0.5)), froth = smoothstep(0.66 - 0.16 * much, 0.80 - 0.10 * much, n2 * 0.5 + n3 * 0.5); float lace = clamp(thread * 0.34 + froth * 0.60, 0.0, 0.8) * much; film = max(film, lace); damp = max(damp, there * 0.9); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.60, 0.70, 0.74), lace); } }`;
+
+// The sky and the sea on it. Rubber is dull, but not seen along its surface, and not when it is wet
+const sheen = /* glsl */ `
+  if (uUnder < 0.5 && vPaint.z < 4.5) {
+    vec3 v = normalize(cameraPosition - vSeaPos), N = normalize(transformDirectionByInverseViewMatrix(normal, viewMatrix)), R = reflect(-v, N); float dull = clamp(roughnessFactor, 0.05, 1.0), f0 = 0.040, F = f0 + (max(1.0 - dull, f0) - f0) * pow(1.0 - clamp(dot(N, v), 0.0, 1.0), 5.0), open = smoothstep(-0.30 * dull - 0.04, 0.30 * dull + 0.04, R.y);
+    vec3 above = skyColor(normalize(vec3(R.x, abs(R.y) + 0.04 + 0.45 * dull, R.z))), below = vec3(0.020, 0.075, 0.110) * uAir; gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(below, above, open), F * (1.0 - 0.35 * dull) * (1.0 - film) * (1.0 - scorch)); }`;
+
+export const COAT = { key: 'next', paint: HEAD + TODAY + paint, wash, sheen };

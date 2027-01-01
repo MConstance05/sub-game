@@ -7,6 +7,8 @@ import { takeWet } from '../../view/wetshader.js';
 import { layOut } from '../../view/wetness.js';
 import { takeSea } from '../../view/subsea.js';
 import { radiusAt as thick } from '../../boats/shape.js';
+import { bowFlow } from './bowflow.js';
+import { COAT } from './coat.js';
 import next from '../boats/next.js';
 import { readRoom } from './room.js';
 import file from '../../assets/aboard/hull.bin?url';
@@ -15,7 +17,7 @@ let shape = null;
 export const loadOuter = async () => (shape ??= slices(await readRoom(file)));
 export const FLOATS = 4.7; // metres under the sea its middle lies while it is at the surface: 1.7 m of the round hull and all of the deck stand out, as on the real boats of this kind
 // The sea, the wet hull and the bow wave are made for today's hull. Where the next submarine takes its place they have to be told its lines, before the first boat is made
-export function takeSeaway() { const h = next.hull, { from, to, top, wide } = next.sail; takeLines(h); takeCoat(0.30); takeWet({ long: h.half * 2 + 2, over: 7.15, from: from - 1, to: to + 0.6 }, { fore: from, aft: to, foot: 7, top, half: (z) => wide * Math.sqrt(Math.max(0, Math.min(1, (z - from + 0.6) / 3))) * Math.min(1, Math.max(0, (to + 0.2 - z) / 8)) ** 0.75 }); layOut((z) => (z > -52 && z < 46 ? 7 : 0)); takeSea(h.half - 1.6, 114, FLOATS); }
+export function takeSeaway() { const h = next.hull, { from, to, top, wide } = next.sail; takeLines(h); takeCoat(0.30); takeWet({ long: h.half * 2 + 2, over: 7.15, from: from - 1, to: to + 0.6 }, { fore: from, aft: to, foot: 7, top, half: (z) => wide * Math.sqrt(Math.max(0, Math.min(1, (z - from + 0.6) / 3))) * Math.min(1, Math.max(0, (to + 0.2 - z) / 8)) ** 0.75 }); layOut((z) => (z > -52 && z < 46 ? 7 : 0)); takeSea(h.half - 1.6, 114, FLOATS, bowFlow(shape.skin, h.half - 1.6, FLOATS)); }
 const ease = (k) => k * k * (3 - 2 * k), V = new THREE.Vector3(), DOORS = new Set(['n', 'c', 'a', 's', 'd', 'm', 'p', 'r', 't', 'b', 'hatch', 'saildoor', 'bridge', 'mastdoor', 'uav']);
 
 function slices({ a, parts }) { // the parts as geometries: the skin, all doors shut as one, and each door by itself for when it moves
@@ -29,7 +31,7 @@ function slices({ a, parts }) { // the parts as geometries: the skin, all doors 
 }
 
 export function createOuter() {
-  if (!shape) throw new Error('loadOuter first'); const g = new THREE.Group(), skin = hullMaterial({ vertexColors: true }), damage = skin.userData.damage, moving = hullMaterial({ vertexColors: true }, damage, 'moving'); damage.uHull.value = g.matrixWorld;
+  if (!shape) throw new Error('loadOuter first'); const g = new THREE.Group(), skin = hullMaterial({ vertexColors: true }, null, false, COAT), damage = skin.userData.damage, moving = hullMaterial({ vertexColors: true }, damage, 'moving', COAT); damage.uHull.value = g.matrixWorld;
   const body = new THREE.Mesh(shape.skin, skin), shut = new THREE.Mesh(shape.shut, skin), made = new Map(); g.add(body, shut); g.rotation.order = 'YXZ';
   const part = (n) => { let o = made.get(n); if (!o) { const p = shape.each.get(n); o = new THREE.Mesh(p.geometry, moving); o.position.fromArray(p.pivot); o.userData = { ...p, geometry: undefined, v: 0 }; made.set(n, o); g.add(o); } return o; };
   const pose = (o, v) => { const p = o.userData, k = ease(Math.min(1, Math.max(0, v))); o.position.fromArray(p.pivot); if (p.slide?.length) { const n = p.slide.length; p.slide.forEach((s, i) => o.position.addScaledVector(V.fromArray(s), ease(Math.min(1, Math.max(0, v * n - i))))); } if (p.angle) o.quaternion.setFromAxisAngle(V.fromArray(p.axis), p.angle * k); p.v = v; };

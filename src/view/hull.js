@@ -5,7 +5,7 @@ import { clamp } from '../sim/constants.js';
 import { USUAL } from '../boats/index.js';
 import { radiusAt as thick } from '../boats/shape.js';
 import { throughWater } from './seabed.js';
-import { wetUniforms, WET_GLSL } from './wetshader.js';
+import { wetUniforms, WET_GLSL, GRID } from './wetshader.js';
 import { LAP_GLSL, LAPPED } from './lapshader.js';
 import { SKY } from './water.js';
 
@@ -154,14 +154,15 @@ export const bendAt = (z, z0, amount) => -amount * (Math.sqrt((z - z0) ** 2 + 9)
 // `share` gives a second material the damage of the first. `parts`: false for the skin and 'fixed' for what is bolted onto it;
 // 'moving' for doors, planes and the launcher, which carry the place on the hull where they rest in _rest; 'loose' for
 // the torn ends of a broken boat; 'inside' for the interior, which is lit by its own lamps and by whatever is burning
-export function hullMaterial(options, share, parts = false) {
+// `coat`: another pattern than PAINT, with what it adds on top (src/dev/aboard/coat.js, for the next submarine)
+export function hullMaterial(options, share, parts = false, coat = null) {
   const mat = throughWater(new THREE.MeshStandardMaterial({ ...options, side: THREE.DoubleSide }));
   const u = share ?? { uScars: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uDents: { value: Array.from({ length: MAX_DENTS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uDeep: { value: new Array(MAX_DENTS).fill(0) }, uDented: { value: 0 }, uCrush: { value: 0 }, uBurn: { value: 0 }, uCut: { value: new THREE.Vector2(...WHOLE) }, uBend: { value: new THREE.Vector2() }, uHull: { value: new THREE.Matrix4() }, uSail: { value: 0 }, ...wetUniforms() };
   mat.defines.OWN_LIGHT = parts === 'inside' ? '0.55' : '0.3';
   if (parts === 'inside') mat.defines.INSIDE = 1;
   const old = parts === 'inside' || parts === 'loose', skin = !old, water = mat.onBeforeCompile;
   mat.userData.damage = u;
-  mat.customProgramCacheKey = () => `hull ${parts}`;
+  mat.customProgramCacheKey = () => `hull ${parts}${coat ? ` ${coat.key}` : ''}`; const sailed = (text) => text.replaceAll('vHull.y > 6.04', `vHull.y > ${GRID.over.toFixed(2)}`), slope = coat ? SLOPE.replace('else if (uUnder > 0.5)', 'else') : SLOPE; // where the sail begins
   mat.onBeforeCompile = (s) => {
     water(s);
     Object.assign(s.uniforms, u);
@@ -192,12 +193,12 @@ export function hullMaterial(options, share, parts = false) {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShine;')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.34, min(1.0, vShine));').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(metalness, 0.8, vShine > 1.5 ? 0.0 : vShine);');
     } else s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vPaint.x / 255.0 + (grain - 0.5) * 0.16 + scorch * 0.3 + lip * uUnder, 0.05, 1.0); roughnessFactor = mix(roughnessFactor, 0.17 + 0.18 * wetGrain, damp * 0.88); roughnessFactor = mix(roughnessFactor, 0.5, film * (1.0 - rill)); roughnessFactor = mix(roughnessFactor, 0.10, rill * 0.8);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPaint.y / 255.0 * (1.0 - scorch) * (1.0 - film);');
-    if (!old) s.fragmentShader = s.fragmentShader.replace('void main() {', SKY.replace('uGlow, uHalo, uSunAt, uMoonAt', 'uHalo, uMoonAt') + '\nvoid main() {').replace('if (uUnder < 0.5 && vSeaPos.y < 0.0)', LAPPED + '\nif (uUnder < 0.5 && vSeaPos.y < 0.0)');
-    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (uUnder > 0.5) reflectedLight.indirectDiffuse *= 1.0 + 0.45 * uLight * uLight; // near the surface light comes from all sides').replace('#include <common>', `#include <common>\nuniform float uLight; varying vec3 vPushed;\n${COMMON}\nuniform sampler2D uNoise; uniform vec3 uSun; uniform float uTime, uSail;\n${old ? '' : `\n#define TILED ${tiled}\n` + PAINT + WET_GLSL + LAP_GLSL + TRICKLES + 'float lapOn = 0.0, lapHigh = 9.0, lapMark = 0.0; vec2 lapStir = vec2(0.0);'}\n float inside = 0.0, torn = 0.0, scorch = 0.0, scraped = 0.0, dentOn = 0.0; vec2 dentSlope = vec2(0.0);`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(vPaint.x / 255.0 + (grain - 0.5) * 0.16 + scorch * 0.3 + lip${coat ? '' : ' * uUnder'}, 0.05, 1.0); roughnessFactor = mix(roughnessFactor, 0.17 + 0.18 * wetGrain, damp * 0.88); roughnessFactor = mix(roughnessFactor, 0.5, film * (1.0 - rill)); roughnessFactor = mix(roughnessFactor, 0.10, rill * 0.8);`).replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPaint.y / 255.0 * (1.0 - scorch) * (1.0 - film);');
+    if (!old) s.fragmentShader = s.fragmentShader.replace('void main() {', SKY.replace('uGlow, uHalo, uSunAt, uMoonAt', 'uHalo, uMoonAt') + '\nvoid main() {').replace('if (uUnder < 0.5 && vSeaPos.y < 0.0)', (coat?.sheen ?? '') + sailed(LAPPED) + '\nif (uUnder < 0.5 && vSeaPos.y < 0.0)');
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (uUnder > 0.5) reflectedLight.indirectDiffuse *= 1.0 + 0.45 * uLight * uLight; // near the surface light comes from all sides').replace('#include <common>', `#include <common>\nuniform float uLight; varying vec3 vPushed;\n${COMMON}\nuniform sampler2D uNoise; uniform vec3 uSun; uniform float uTime, uSail;\n${old ? '' : `\n#define TILED ${tiled}\n` + (coat?.paint ?? PAINT) + WET_GLSL + LAP_GLSL + TRICKLES + 'float lapOn = 0.0, lapHigh = 9.0, lapMark = 0.0; vec2 lapStir = vec2(0.0);'}\n float inside = 0.0, torn = 0.0, scorch = 0.0, scraped = 0.0, dentOn = 0.0; vec2 dentSlope = vec2(0.0);`)
       .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
         ${old ? '' : `${SAIL}\n        diffuseColor.rgb *= vColor.rgb; float grain = paintHull(diffuseColor.rgb, vHull, floor(vPaint.z + 0.5));`}
-        pushed = vPushed; float damp = 0.0, film = 0.0, rill = 0.0, wetGrain = 0.5;${old ? '' : ' seaTop = uSeaAt;' + WETTED}
+        pushed = vPushed; float damp = 0.0, film = 0.0, rill = 0.0, wetGrain = 0.5;${old ? '' : ' seaTop = uSeaAt;' + sailed(WETTED) + (coat?.wash ?? '')}
         float broken = 0.0; if (uCut.x > -90.0 || uCut.y < 90.0) { float at = ragged(vHull), room = min(at - uCut.x, uCut.y - at); if (room < 0.0) discard; broken = 1.0 - smoothstep(0.0, 9.0, room); torn = 1.0 - smoothstep(0.1, 0.4, room); scorch = 0.9 * (1.0 - smoothstep(0.6, 4.5, room)); }
         float rough = lumps(vHull * 1.7) * 0.6 + lumps(vHull * 4.3) * 0.4, glow = 0.0, nearHole = 0.0;
         bool rides = ${old ? 'false' : RIDING};
@@ -227,7 +228,7 @@ export function hullMaterial(options, share, parts = false) {
           float frame = smoothstep(0.80, 0.88, abs(sin(vHull.z * 1.9))), beam = smoothstep(0.90, 0.96, abs(sin(atan(vHull.x, vHull.y) * 8.0)));
           diffuseColor.rgb = mix(vec3(0.018, 0.02, 0.021), vec3(0.11, 0.115, 0.11), max(frame, beam * 0.8));
         }`)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (old ? '' : SLOPE) + ' if (vBent > 0.02) normal = normalize(mix(normal, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), 0.85 * smoothstep(0.12, 0.75, vBent)));')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (old ? '' : slope) + ' if (vBent > 0.02) normal = normalize(mix(normal, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), 0.85 * smoothstep(0.12, 0.75, vBent)));')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (old ? '' : 'if (vPaint.z > 5.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.84, 0.62) * (vPaint.w / 255.0) * (1.0 - scorch);\n') + ' totalEmissiveRadiance += vec3(1.0, 0.36, 0.09) * (glow * inside * 0.42 * (1.0 - uCrush) + uBurn * broken * (0.25 + 1.6 * inside) * (0.5 + 0.5 * lumps(vHull * 0.8 + uTime * 2.0)));'
         + (parts === 'inside' ? '\n { float on = step(1.5, vShine) * step(0.45, hash3(floor(vHull * 0.7))) * (1.0 - scorch); totalEmissiveRadiance = min(totalEmissiveRadiance, vec3(0.42, 0.15, 0.04)) * 0.4 + diffuseColor.rgb * (0.05 + 1.1 * on * (0.75 + 0.25 * sin(uTime * 31.0 + floor(vHull.z)))); }' : ''));
   };
