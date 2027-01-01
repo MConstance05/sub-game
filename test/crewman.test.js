@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { rigFrom } from '../src/view/crewrig.js';
 import * as modules from 'node:module';
-import { personAt, SHARE, FACES } from '../src/view/crewcast.js';
+import { personAt, SHARE, FACES, SURNAMES } from '../src/view/crewcast.js';
 import { mannerOf, createBody, createActor, formedRig } from '../src/view/crewmotion.js';
 
 const DIR = new URL('../src/assets/people/', import.meta.url), read = (n) => { const b = fs.readFileSync(new URL(n, DIR)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
@@ -105,6 +105,10 @@ test('as many women as there should be, neighbours who differ, and sizes and mix
   for (const kind of ['carrier', 'navy', 'cargo']) {
     let women = 0, all = 0, twins = 0; for (let ship = 0; ship < 40; ship++) { const l = crewOf(77, ship, kind, 60); l.forEach((p, i) => { all++; const w = !!FACES[p.face].woman; women += w; if (p.mix) { assert.equal(!!FACES[p.mix[0]].woman, w); assert.notEqual(p.mix[0], p.face); assert.ok(p.mix[1] <= 0.45); } assert.ok(p.height >= (w ? 1.55 : 1.65) && p.height <= (w ? 1.8 : 1.92)); assert.ok(p.build >= -0.6 && p.build <= (w ? 0.6 : 1) && p.age >= 0 && p.age <= 1); if (kind !== 'cargo') assert.ok(!['beard', 'stubble'].includes(p.beard)); if (w) assert.equal(p.beard, 'shaven'); for (const q of l.slice(Math.max(0, i - 3), i)) if (q.face === p.face && q.tone === p.tone && q.hair === p.hair) twins++; }); }
     assert.equal(women / all, 1 / SHARE[kind]); assert.equal(twins, 0, kind); }
+});
+test('nobody on a ship has the surname of another, and the next ship and the next match have other names', () => {
+  assert.equal(SURNAMES.length, 127); assert.equal(new Set(SURNAMES).size, 127); for (const n of SURNAMES) assert.match(n, /^[A-Z]{3,10}$/);
+  const of = (match, ship) => crewOf(match, ship, 'navy', 110).map((p) => SURNAMES[p.name]), a = of(8123, 4); assert.ok(a.every(Boolean)); assert.equal(new Set(a).size, 110); assert.deepEqual(a, of(8123, 4)); assert.notDeepEqual(a.slice(0, 10), of(8123, 5).slice(0, 10)); assert.notDeepEqual(a.slice(0, 10), of(8124, 4).slice(0, 10));
 });
 test('where a wheel or a seat waits, somebody of middling height works', () => { for (let i = 0; i < 200; i++) { const p = personAt(5, 3, 'navy', i, true); assert.ok(p.height >= 1.65 && p.height <= 1.86, p.height); } });
 // The whole way from the rules to the stage, as a match takes it: a made-up snapshot once hid that the number never arrived

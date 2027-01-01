@@ -65,15 +65,17 @@ def stowage(m, d, s):
             if yy is not None: beam(m, [s * x, yy + .02, AT[0] - .45], [s * x, yy + .02, AT[-1] + .5], .09, .20)
         for x in (1.6, 2.75, 3.9):
             for z in AT:
-                with m.push((s * x, y, z)): saddle(m, strap=False)
+                row = [1.6, 2.75, 3.9].index(x) * 2 + (y == hi)
+                with m.mover(f'cradle.{"port" if s < 0 else "star"}.{row}', (s * x, y, 0), (1, 0, 0)), m.push((s * x, y, z)): saddle(m, strap=False)
     for s_ in (1,): beam(m, [s * x0, d.top - .31, AT[0] - .45], [s * x0, d.top - .31, AT[-1] + .5], .08, .12, holes=False)
     side_ = 'port' if s < 0 else 'star'
     for k in range(6): # 0 1 next to the way, 4 5 at the hull; even ones below
         p = m.boat['parts']; t = next(q for q in p if q['id'] == f'torpedo.{side_}.{k}')['tube']; c = (np.array(t[0]) + t[1]) / 2
-        with m.part(f'torpedo.{side_}.{k}'):
+        with m.mover(f'torpedo.{side_}.{k}', c.tolist(), (0, 0, 1), loose=True):
             with m.push(c): torpedo(m, kind=1 if (s, k) in ((-1, 3), (1, 2)) else 0)
+        with m.mover(f'strap.{side_}.{k}', c.tolist(), (0, 0, 1), loose=True): # taken off before it is loaded
             for z in AT:
-                with m.push((c[0], c[1], z)): # only the strap goes with it
+                with m.push((c[0], c[1], z)):
                     hoop(m, BODY + .010, -14, 194, .055, .007, K['steel'], 'steel'); m.box(.10, .03, .07, K['trim'], 'steel', r=.005, at=(0, BODY + .018, 0))
                     for q in (-1, 1): m.box(.03, .12, .075, K['trim'], 'steel', r=.004, at=(q * .352, -.02, 0)); m.pipe([[q * .372, .03, 0], [q * .395, -.03, 0], [q * .385, -.1, 0]], .008, K['red'] if q * s > 0 else K['steel'], 'steel', 6)
 
@@ -83,9 +85,9 @@ def breech(m, d, k, x, y, z):
     with m.part(f'tube.{k}'):
         with m.push((x, y, z), ('x', np.pi / 2)): # y runs into the room
             m.turned([[.56, -.02], [.56, .03], [.50, .04], [.47, .045], [.44, .10]], PALE, 'paint', 48) if first else m.turned([[.46, -.02], [.46, .03], [.44, .04], [.44, .10]], PALE, 'paint', 48)
-            m.turned([[.44, .10], [.44, .17], [.40, .175], [.365, .17], [.36, -.35]], POLISHED, 'polished', 48); 
+            m.turned([[.44, .10], [.44, .17], [.40, .175], [.365, .17], [.36, -1.6]], POLISHED, 'polished', 48); 
             for a in np.arange(12) * np.pi / 6 + .13: m.rod(.017, .03, K['steel'], n=6, at=(np.cos(a) * .505, .03, np.sin(a) * .505)) if first else None
-            m.turned([[.0, -.34], [.36, -.34]][::-1], 0x0d0f10, 'paint', 32) # dark inside
+            m.turned([[.0, -1.58], [.36, -1.58]][::-1], 0x0d0f10, 'paint', 32) # dark inside
         with m.mover(f'tube.{k}.ring', (x, y, z), (0, 0, 1)):
             with m.push((x, y, z + .145), ('x', np.pi / 2)):
                 m.turned([[.445, -.03], [.475, -.03], [.48, -.024], [.48, .034], [.47, .042], [.40, .042], [.395, .03]], 0x7c8183, 'polished', 48)
@@ -103,7 +105,7 @@ def breech(m, d, k, x, y, z):
         m.box(.34, .10, .05, K['graphite'], r=.006); m.word(f'TUBE {k + 1}', .042, at=(-.075, 0, .0256), ink=0xe8e4d8); [m.dot(c, .010, at=(.05 + j * .04, 0, .0256)) for j, c in enumerate((0x59e08a, 0xffb340, 0xff5a45))]
 
 def tubes(m, d):
-    z, g = bulkhead(m, d, 0, col=0xb3bab0, stiff=[-4.5, -3.7, -1.25, 1.25, 3.7, 4.5]); m.cell = .14
+    ends = [(p['tube'][1][0], p['tube'][1][1] if int(p['id'][5:]) < 2 else -1.765) for p in m.boat['parts'] if p['id'].startswith('tube.')]; z, g = bulkhead(m, d, 0, holes=lambda p: any(np.hypot(p[0] - a, p[1] - b) < .40 for a, b in ends), col=0xb3bab0, stiff=[-4.5, -3.7, -1.25, 1.25, 3.7, 4.5]); m.cell = .14
     for p in m.boat['parts']:
         if p['id'].startswith('tube.'):
             k = int(p['id'][5:]); x, y, _ = p['tube'][1]; y = y if k < 2 else -1.765; breech(m, d, k, x, y, z + .012)
