@@ -108,7 +108,7 @@ export async function start(game) {
   }
 
   // The rooms are made, and drawn once behind the game's own picture, as soon as the boat is there: so nothing has to be built at the moment somebody goes inside
-  function board() { if (ship) return; ship = createAboard(kit, { terrain: game.terrain, order }); feed(interp.latest); for (const z of [-13.6, -26, -9, -13.6]) for (let i = 0; i < 4; i++) { ship.who.at[2] = z; ship.step(0.02); ship.render(stage.renderer); } if (!inside) { rehearse = 4; box.hidden = false; box.style.opacity = 0.01; document.body.classList.add('aboard'); words(); } if (joins) { enter(true); say('You are aboard. Point and full stop take you from station to station', 'good'); } }
+  function board() { if (ship) return; ship = createAboard(kit, { terrain: game.terrain, order }); ship.ways.ask = (m) => { if (joins) mate.send('act', { m: { t: 'act', ...m } }); else captain.gate({ t: 'act', ...m }); }; feed(interp.latest); for (const z of [-13.6, -26, -9, -13.6]) for (let i = 0; i < 4; i++) { ship.who.at[2] = z; ship.step(0.02); ship.render(stage.renderer); } if (!inside) { rehearse = 4; box.hidden = false; box.style.opacity = 0.01; document.body.classList.add('aboard'); words(); } if (joins) { enter(true); say('You are aboard. Point and full stop take you from station to station', 'good'); } }
   const rehearsed = () => { rehearse = 0; box.style.opacity = ''; if (!inside) document.body.classList.remove('aboard'); };
   // Inside and outside. Whoever sits at a station stays there: from outside the boat is steered, or fought, with just the keys of that station
   function enter(on) {
