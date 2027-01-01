@@ -36,6 +36,11 @@ export function works(me, part) {
 export const openState = (me, id) => { const n = me?.dm?.d?.[id]; return n === undefined ? 'shut' : DOOR[n]; };
 // Whether water, people and light get through. Openings in decks and light walls always stand open
 export const isOpen = (me, id) => { const k = opening(next, id)?.kind; return k === 'deck' || k === 'way' || ['open', 'jammed open', 'torn'].includes(openState(me, id)); };
+// Metres of water that stand over the sill of a watertight door, on the side where it is higher; 0 if opening it would let nothing through
+export function behind(me, id) {
+  if (!me?.dm?.w) return 0; const o = opening(next, id); if (o?.kind !== 'door') return 0; const up = upOf(me), [x, z] = [o.at[0], o.at[2]];
+  return Math.max(0, ...o.rooms.map((r) => { const share = shareOf(me, r), v = vessel(r); return share > 0 ? levelOf(r, share, up) * up[1] - (x * up[0] + o.sill * up[1] + (z - v.mid) * up[2]) : 0; }));
+}
 // Holes: { n, room, z, a, area, left, kind: 's' seep, 'l' leak, 'b' breach, wall, at: the place on the hull in the boat's metres }
 export const holesOf = (me) => (me?.dm?.h ?? none).map(([n, room, z, a, area, left, kind, wall]) => { const v = vessel(room), R = v ? v.high : 5.9; return { n, room, z, a, area, left, kind, wall: wall ?? null, at: [Math.sin(a) * R, Math.cos(a) * R, z] }; });
 export const teamsOf = (me) => (me?.dm?.t ?? none).map(([n, x, y, z, job, todo, stage, locker]) => ({ n, at: [x, y, z], job: job || null, todo, stage: STAGE[stage ?? 0], locker: locker || null }));

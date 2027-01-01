@@ -15,3 +15,8 @@ test('a hole above a ladder pours down it until the water has risen there or the
   const h = (left) => [[1, 'cruise', -31, 1.25, 0.4, left, 'l']], m = (share, left = 1) => boat({ w: { cruise: share }, f: { cruise: 900 }, h: h(left) });
   const [f] = fallsOf(m(0.05)); assert.equal(f.id, 'deck.cruise.1'); assert.ok(lastOf(f) > 0.3 && lastOf(f) < 1.2); assert.deepEqual(ids(m(0.7)), []); assert.deepEqual(ids(m(0.05, 0)), []);
 });
+test('the crew opens a shut door for the eye only while no water stands over its sill', async () => {
+  const { createDoorsOf } = await import('../src/dev/damage/doors.js'), q = { d: { id: 'torpedo-cruise', kind: 'hatch' }, want: 0 }, state = { me: boat({ w: { cruise: 0.05 } }) }, doors = createDoorsOf({ doors: new Map([[q.d.id, q]]) }, state); doors.ask = () => {};
+  assert.equal(doors.pass(q.d.id, true), true); doors.step(0.1); assert.equal(q.want, 1); state.me = boat({ w: { cruise: 0.6 } }); doors.step(0.1); assert.equal(q.want, 0, 'shuts when the water has risen'); assert.equal(doors.pass(q.d.id, true), false);
+  state.me = boat({ w: { cruise: 0.6 }, d: { 'door.torpedo-cruise': 1 } }); doors.step(0.1); assert.equal(q.want, 1, 'open for everybody'); state.me = boat({ d: { 'door.torpedo-cruise': 3 } }); assert.equal(doors.pass(q.d.id, true), false);
+});
