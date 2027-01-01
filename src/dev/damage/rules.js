@@ -12,8 +12,8 @@ import { D, GROUP, SEALED, SHELL, VITAL, WANT, WEAPON } from './numbers.js';
 import { LIST, ROWS, stopped } from './chain.js';
 import { floorOf, levelOf, roomOfZone, upOf, vessels } from './rooms.js';
 import { TRUNKS } from '../aboard/hatches.js';
-import { along, way, zoneOf } from './ways.js';
-import { H, driftHulk, hulksSeen, makeHulk } from './hulk.js';
+import { along, way } from './ways.js';
+import { H, driftHulk, hulksSeen, inTheWay, makeHulk } from './hulk.js';
 
 const r1 = (v) => Math.round(v * 10) / 10 + 0, r2 = (v) => Math.round(v * 100) / 100 + 0, r3 = (v) => Math.round(v * 1000) / 1000 + 0;
 const ROOMS = next.rooms, ids = ROOMS.map((r) => r.id), V = vessels(next), DOORS = openings(next).filter((o) => o.kind === 'door'), byPlace = new Map(next.parts.filter((p) => p.for).map((p) => [p.for, p.id])), placeOf = new Map([...byPlace].map(([a, b]) => [b, a]));
@@ -182,7 +182,7 @@ function press(g, s, dt) {
   if (d.strength[r] <= 0) { d.folded.add(r); say(g, s, { e: 'folded', room: r }); open(g, s, r, [0, -5.9, q.from + (q.to - q.from) / 2], V.get(r).holds / D.crush.room / 40); if (r === 'command' || d.folded.size > 1) end(g, s, s.fit.heavy > D.planesMost / 2 ? 'flooding' : 'crush depth', 4); else g.hurt(s, D.crush.fold, null, 'crush depth'); }
 }
 function end(g, s, why, state) { if (!s.alive) return; s.dmg.state = state; say(g, s, { e: 'boat', st: state, why }); g.hurt(s, 0, null, why, true); }
-function command(g, s) { const d = s.dmg, v = V.get('command'), share = d.water.command / v.holds, wide = d.holes.some((h) => h.room === 'command' && h.left > 0 && h.area > D.close); d.state = wide && share > 0.02 && d.inflow.command > s.fit.pumps * D.pumps ? 1 : 0; if ((wide && share >= D.command) || share > 0.93) end(g, s, 'command room', 2); }
+function command(g, s) { const d = s.dmg, v = V.get('command'), share = d.water.command / v.holds, wide = d.holes.some((h) => h.room === 'command' && h.left > 0 && h.area > D.close); d.state = wide && share > 0.02 && d.inflow.command > s.fit.pumps * D.pumps ? 1 : 0; if (d.state) d.left = Math.min(99, Math.ceil((D.command * v.holds - d.water.command) / Math.max(0.1, d.inflow.command - s.fit.pumps * D.pumps))); if ((wide && share >= D.command) || share > 0.93) end(g, s, 'command room', 2); }
 
 /** The boat is lost (game.js, hurt). What the others are told of how: `st` as in read.js: 2 its people are lost, 3 broken by weapons, 4 crushed by the sea. `wh`: it is still whole and goes on by itself (hulk.js); `fz`: where along it the sea folds it first; `wa`: how full the rooms are, for the pieces */
 const WHOLE = new Set(['command room', 'abandoned', 'grounding', 'collision']);
@@ -194,8 +194,9 @@ export function lost(g, s, cause) {
 }
 /** All of those left over, one step */
 export function adrift(g, dt) {
+  const strike = (h, t) => { const [z, a] = facing(h, t), r = roomAt(clamp(z, ROOMS[0].from + 0.1, ROOMS.at(-1).to - 0.1)); if (r) open(g, h, r, [Math.sin(a) * 5.9, Math.cos(a) * 5.9, z], 0.35); h.scars = [...h.scars, [r1(z), r2(a), 4.8]].slice(-6); h.done = false; h.age = Math.min(h.age, H.lasts - 40); };
   for (const h of g.hulks) {
-    if (h.done) continue; const d = h.dmg; h.age += dt; h.slow = (h.slow ?? 0) + dt; if (h.age > H.dark) d.dark = 9; flow(g, h, dt);
+    if (!h.gone) inTheWay(g, h, strike); if (h.done) continue; const d = h.dmg; h.age += dt; h.slow = (h.slow ?? 0) + dt; if (h.age > H.dark) d.dark = 9; flow(g, h, dt);
     if (h.slow >= 0.2) { soak(h, h.slow); h.fit = { ...fitOf(g, h), pumps: 0, speed: 0 }; h.slow = 0; } h.fit.pumps = 0;
     const was = d.folded.size, want = h.fit.limit; h.limit = want > h.limit ? h.limit : Math.max(want, h.limit - SUB.weak.give * dt); press(g, h, dt);
     if (d.folded.size > was) { const o = ROOMS.find((q) => q.id === [...d.folded].at(-1)); h.done = h.gone = true; g.emit({ e: 'hulk', i: h.i, k: 'implode', x: r1(h.x), y: r1(h.y), z: r1(h.z), h: r3(h.hdg), p: r3(h.pitch), r: r3(h.roll), sc: [...h.scars], fz: r1((o.from + o.to) / 2) }); }
@@ -247,7 +248,7 @@ export function seen(s) {
   const RES = { motor: D.motor, hand: D.hand, helm: D.helm, pump: D.emergencyPump, diesel: D.diesel };
   const dm = put({ ...plating(d), w: some(Object.fromEntries(ids.filter((r) => d.water[r] > 0.5).map((r) => [r, r3(d.water[r] / V.get(r).holds)]))), f: some(Object.fromEntries(Object.entries(d.inflow).filter(([, v]) => v > 0.005).map(([r, v]) => [r, Math.round(v * 100) * 10]))), i: some(Object.fromEntries(Object.entries(d.down ?? {}).map(([k, v]) => [k, Math.round(v * 100) * 10]))), h: d.holes.length ? d.holes.map((h) => [h.n, h.room, r1(h.z), r2(h.a), r2(h.area), r2(h.left), h.kind, ...(h.wall ? [h.wall] : [])]) : undefined, p: some(p), wo: d.only?.length ? [...d.only] : undefined, r: some(Object.fromEntries(Object.entries(d.res).map(([k, t]) => [k, t < RES[k] ? 1 : 2]))),
     d: some(Object.fromEntries([...d.doors].filter(([, o]) => o.st !== 'shut').map(([id, o]) => [id, o.st === 'moving' && !o.to ? 6 : KIND[o.st]]))), t: d.teams.some((t) => t.stage || t.lost) ? d.teams.filter((t) => !t.lost).map((t) => [t.n, ...t.at.map(r2), t.job?.n ?? 0, t.stage === 3 ? Math.round(t.job?.todo ?? 0) : 0, t.stage, t.locker ?? '']) : undefined, j: d.jobs.size ? [...d.jobs.values()].map((j) => [j.n, j.kind, j.target, ...j.at]) : undefined,
-    tr: r3(F.trim) || undefined, li: r3(F.list) || undefined, wt: F.heavy ? Math.round(F.heavy) : undefined, bt: d.battery < 1 ? r2(d.battery) : undefined, pw: F.power < 1 ? r2(F.power) : undefined, s: some(Object.fromEntries(ids.filter((r) => d.strength[r] < 100).map((r) => [r, Math.round(d.strength[r])]))), g: d.gone.size ? [...d.gone] : undefined, q: d.want !== 'balanced' ? d.want : undefined, st: d.state || undefined });
+    lo: d.state === 1 ? d.left : undefined, /* seconds until the command room is lost at this rate */ tr: r3(F.trim) || undefined, li: r3(F.list) || undefined, wt: F.heavy ? Math.round(F.heavy) : undefined, bt: d.battery < 1 ? r2(d.battery) : undefined, pw: F.power < 1 ? r2(F.power) : undefined, s: some(Object.fromEntries(ids.filter((r) => d.strength[r] < 100).map((r) => [r, Math.round(d.strength[r])]))), g: d.gone.size ? [...d.gone] : undefined, q: d.want !== 'balanced' ? d.want : undefined, st: d.state || undefined });
   return Object.keys(dm).length ? { dm } : null;
 }
 /** `dv`: what anybody who sees the boat can see of it */

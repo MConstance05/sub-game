@@ -1034,7 +1034,7 @@ export class Game {
     let vyTarget;
     if (s.plunging) { const to = -this.plungeTo(s); if (!s.alive || s.dive > 0 || s.leap || s.y - to < 1.5) this.endPlunge(s, s.dive > 0 ? undefined : to); else s.orderY = to; }
     if (!s.alive) vyTarget = -9;
-    else if (s.plunging) vyTarget = -Math.min(PLUNGE.rate, (s.y - s.orderY) * 0.32 + 0.4);
+    else if (s.plunging) vyTarget = -Math.min(PLUNGE.rate, (s.y - s.orderY) * 0.32 + 0.4) * (fit ? Math.max(0.35, fit.climb) : 1);
     else if (s.blowT > 0) { vyTarget = fit ? fit.blow : 15; s.orderY = -SUB.surfaceDepth; } else {
       s.orderY = clamp(s.orderY + s.dive * 13 * dt, -420, -SUB.surfaceDepth);
       s.orderY = clamp(s.orderY, s.y - 60, s.y + 60);

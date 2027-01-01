@@ -42,7 +42,7 @@ test('about one torpedo in seven costs something vital, and few holes are too wi
   assert.ok(vital / N > 0.1 && vital / N < 0.21, `vital ${vital / N}`); assert.ok(big / all > 0.05 && big / all < 0.16, `too wide ${big / all}`);
 });
 test('the command room: too wide a hole ends the boat while its hull still holds; going up can save it', () => {
-  const { g, a } = start({ depth: 120 }); hit(g, a, -17, 1.6); hole(a, 0.9); const ev = run(g, 90); assert.equal(a.alive, false); assert.ok(a.hull > 50); assert.ok(ev.some((e) => e.e === 'sunk' && e.k === 'command room')); assert.equal(g.snapshotFor('a').me.dm.st, 2);
+  const { g, a } = start({ depth: 120 }); hit(g, a, -17, 1.6); hole(a, 0.9); run(g, 3); const left = g.snapshotFor('a').me.dm.lo; assert.ok(left > 8 && left < 90, `${left}`); const ev = run(g, 90); assert.equal(a.alive, false); assert.ok(a.hull > 50); assert.ok(ev.some((e) => e.e === 'sunk' && e.k === 'command room')); assert.equal(g.snapshotFor('a').me.dm.st, 2);
   const up = start({ depth: 30, far: 3000 }); hit(up.g, up.a, -17, 0.4); hole(up.a, 0.7); up.g.action('a', { a: 'blow' }); const news = run(up.g, 90); assert.ok(up.a.alive, `at the surface the hole is out of the water: ${JSON.stringify(news.filter((e) => e.e === 'sunk'))}`);
 });
 test('no power: the battery carries the boat for a while, the motor starts after a delay', () => {
@@ -79,4 +79,9 @@ test('a captain of the computer comes up when its command room floods, and looks
 test('near its limit the plating of the weakest room is pressed in, beyond it buckles that stay, and one room folding is not the end', () => {
   const { g, a } = start({ depth: 60, far: 3000 }); a.dmg.strength.auxiliary = 40; a.dmg.touched = true; run(g, 120); a.y = -a.limit * 0.97; a.orderY = a.y; run(g, 0.3); const pr = g.snapshotFor('a').me.dm.pr; assert.equal(pr[0], 33.5); assert.ok(pr[2] > 0.5); assert.equal(a.dents.length, 0);
   a.y = a.orderY = -a.limit - 12; run(g, 9); assert.ok(a.dents.length > 0 && a.dents.every((d) => d[0] > 28 && d[0] < 39), JSON.stringify(a.dents)); a.y = a.orderY = -a.limit - 12; for (let i = 0; i < 40 && !a.dmg.folded.size; i++) { a.y = a.orderY = -a.limit - 12; run(g, 0.5); } assert.ok(a.dmg.folded.has('auxiliary')); assert.ok(a.alive); assert.deepEqual(g.snapshotFor('a').me.dm.fo, [33.5, 5.5]); const n = a.dents.length; a.y = a.orderY = -40; run(g, 10); assert.ok(a.alive); assert.ok(a.dents.length >= n, 'what the sea has broken stays broken');
+});
+test('a lost boat is still in the way: a torpedo goes off at it and opens it, and who runs into it is hurt', () => {
+  const { g, a, b } = start({ depth: 60, far: 3000 }); a.dmg.touched = true; a.dmg.state = 2; g.hurt(a, 0, null, 'command room', true); const h = g.hulks[0]; h.v = 0; const n = h.dmg.holes.length;
+  g.action('b', { a: 'torpedo', hdg: 0, depth: 60 }); const t = g.torpedoes.at(-1); Object.assign(t, { hold: 0, run: 500, out: 99, x: h.x + 3, y: h.y, z: h.z + 10, age: 20 }); run(g, 0.1); assert.ok(t.dead || !g.torpedoes.includes(t)); assert.equal(h.dmg.holes.length, n + 1);
+  Object.assign(b, { x: h.x + 11, y: h.y, z: h.z, hdg: h.hdg, v: 12, bumpCd: 0 }); g.checkEnd = () => {}; g.over = null; const was = b.hull; run(g, 0.07); assert.ok(b.bumpCd > 0); if (!g.over) assert.ok(b.hull < was);
 });

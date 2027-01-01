@@ -46,7 +46,7 @@ export const holesOf = (me) => (me?.dm?.h ?? none).map(([n, room, z, a, area, le
 export const teamsOf = (me) => (me?.dm?.t ?? none).map(([n, x, y, z, job, todo, stage, locker]) => ({ n, at: [x, y, z], job: job || null, todo, stage: STAGE[stage ?? 0], locker: locker || null }));
 export const jobsOf = (me) => (me?.dm?.j ?? none).map(([n, kind, target, x, y, z]) => ({ n, kind, target, at: [x, y, z] }));
 // The boat as a whole: { trim, list (radians, by water alone), heavy (tonnes), battery, power (0 to 1), state }
-export const boatState = (me) => { const d = me?.dm ?? {}; return { trim: d.tr ?? 0, list: d.li ?? 0, heavy: d.wt ?? 0, battery: d.bt ?? 1, power: d.pw ?? 1, state: STATE[d.st ?? 0] }; };
+export const boatState = (me) => { const d = me?.dm ?? {}; return { trim: d.tr ?? 0, list: d.li ?? 0, heavy: d.wt ?? 0, battery: d.bt ?? 1, power: d.pw ?? 1, state: STATE[d.st ?? 0], left: d.lo ?? null }; };
 // How bright the lamps of a zone can be: the power of the boat, less where the lamps themselves are under water
 export function lampsOf(me, zone) { if (!me?.dm) return 1; const w = wet(me, zone), z = ZONES.find((q) => q.id === zone), high = z?.deck === 0 ? 6 : 2.1; return boatState(me).power * (w ? Math.min(1, Math.max(0, (high - w.deep) / 0.8)) : 1); }
 // What others see of a boat (`dv`): { lost: places, holes: [z, a, size, bubbles 0 to 1, patched], pressed: { room: strength }, state }
