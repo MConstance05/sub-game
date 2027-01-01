@@ -57,6 +57,26 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 
 ## Measured so far
 
+**2 January 2027, commit `108e6d8`** (every room finished, people aboard; before flooding, the walking crew, the deck and the cameras were joined). The same computer, 3440 × 1440, High, nothing else running:
+
+| Scene | New submarine | Today's submarine |
+|---|---|---|
+| Rooms, usual match, average of each room | 278 to 662 fps | does not exist |
+| Rooms, large battle outside | 269 to 470 | does not exist |
+| Slowest room: control room facing aft | 278, in the battle 269; 1% low 51 and 46, slowest picture 31 ms | does not exist |
+| Mess and galley | 292, in the battle 280 | does not exist |
+| The same matches seen from outside | 439, in the battle 371 | not measured |
+| Open sea | 385 | 454 |
+| Just under the surface | 458 | 509 |
+| A usual battle | 242 | 251 |
+| The fullest match | 239 | 227 |
+| The largest fleet | 140 | 137 |
+
+- Going inside for the first time 56 ms, later about 4 ms. Graphics card at most 4.8 GB in all programs together. No shader program built in play.
+- **Repaired after it, to be timed again:** one picture of about half a second when the displays of a large room were first sent to the card (now one by one, in pieces); a light picture of every room stayed in memory (seen gone in the browser: 73 textures after the first and the second round); the coat of the hull works out its grain only where it can be seen (the open sea is 15 % slower than with today's boat).
+- **Not measured yet:** night and emergency light, other qualities, several players, an hour of play, camera displays, the walking crew, the deck.
+- Files: the submarine 41 MB, none of it in the public build. All files of the repository's game together 88.1 MB; the limit of 48 MB waits for the owner.
+
 31 December 2026, commit `a1e448b`, 3440 × 1440 really drawn, High, GeForce RTX 5070 Ti, Ryzen 7 9800X3D, nothing else running. Middle or mean of the runs:
 
 | Scene | Today's submarine | New submarine |
