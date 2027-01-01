@@ -36,6 +36,7 @@ def way_out(m, k, floor=2.9):
         [m.pipe([[s * .17, y - .01, -r - .04], [s * .17, y - .17, -r - .03], [s * .07, y - .17, -r - .03]], .012, K['yellow'], 'steel', 7, bend=.03) for s in (-1, 1)]
         with m.push((0, y + .10, out + .016)): m.box(.46, .07, .004, K['white'], 'plastic', r=.001); m.word(w['room'], .045, at=(0, 0, .003), ink=0x15181a)
         with m.push((out - .05, y - .026, 0), ('x', np.pi / 2)): m.box(.09, .16, .006, K['white'], 'plastic', r=.001); m.word('SHUT', .018, at=(0, .05, .004), ink=0x1e5a33); m.word('BEFORE', .014, at=(0, .0, .004), ink=0x15181a); m.word('DIVING', .014, at=(0, -.04, .004), ink=0x15181a)
+        with m.push((-(out + .055), y + .03, 0)): m.box(.085, .05, .22, STEEL, 'paint', r=.008); m.push((0, -.0265, 0), ('x', np.pi / 2)); m.lamp('low', .05, .17, .8); m.pop() # a small lamp on the collar, red at night and from its own battery in an emergency: the way out is found from below
         with m.mover(f'hatch.{k}.low', (0, y, r + HINGE), (1, 0, 0), turn=1.62): lid(m, r - .006, y + .004, -1); dogs(m, r, y - .03, 8, -1); hinge(m, r, y - .01, -1)
         with m.mover(f'wheel.{k}.low', (0, y, 0), (0, 1, 0), with_=f'hatch.{k}.low'), m.push((0, y - .135, 0)): wheel(m, .17, K['red'], 5); m.rod(.022, .07, STEEL, 'steel', 12)
         with m.mover(f'ladder.{k}', (0, 0, 0), (0, 1, 0), hidden=True): ladder(m, floor + .01, y + .18, -r + .07, feet=True)
@@ -89,8 +90,8 @@ def half(boat, y, z): # half the width of the sail outside, as hull.py and decks
 def sail(boat):
     m = Room(cell=.13, seed=12); m.boat = boat; m.air = [[-1.2, FLOOR + .02, Z0 + .05], [1.2, CEIL - .05, Z1 - .05]]; m.eye = [.8, 9.6, -16.4]; skin = .085; W, IN = 0xa7aea6, 0x8d958f
     def wall(s): # the inner side of its plates, with the opening of the door to starboard
-        zs, ys = np.arange(Z0, Z1 + .001, .10), np.linspace(FLOOR - .02, CEIL + .02, 40); Z, Y = np.meshgrid(zs, ys); X = (half(boat, Y, Z) - skin) * s; P = np.stack([X, Y, Z], -1); N = unit(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))); N *= np.sign(-s * N[..., :1]); i = np.arange(Z.size).reshape(Z.shape); q = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4); c = P.reshape(-1, 3)[q].mean(1)
-        if s > 0: q = q[~((np.abs(c[:, 2] - DOOR) < .41) & (c[:, 1] > FLOOR - .01) & (c[:, 1] < FLOOR + 1.82))]
+        zs, ys = np.arange(Z0, Z1 + .001, .10), np.concatenate([[FLOOR - .31], np.linspace(FLOOR - .02, CEIL + .02, 40)]); zs = np.where(np.abs(np.abs(zs - DOOR) - .35) < .01, DOOR + np.sign(zs - DOOR) * .40, zs); Z, Y = np.meshgrid(zs, ys); X = (half(boat, Y, Z) - skin) * s; P = np.stack([X, Y, Z], -1); N = unit(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))); N *= np.sign(-s * N[..., :1]); i = np.arange(Z.size).reshape(Z.shape); q = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4); c = P.reshape(-1, 3)[q].mean(1)
+        if s > 0: q = q[~((np.abs(c[:, 2] - DOOR) < .38) & (c[:, 1] > FLOOR - .02) & (c[:, 1] < FLOOR + 1.775))]
         f = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); V = P.reshape(-1, 3); n = np.cross(V[f[0, 1]] - V[f[0, 0]], V[f[0, 2]] - V[f[0, 0]]); m.add(P, N, np.stack([Z, Y], -1), f if n @ N.reshape(-1, 3)[f[0, 0]] > 0 else f[:, ::-1], W, 'paint')
     with m.part('sail'):
         for s in (-1, 1):
@@ -99,7 +100,7 @@ def sail(boat):
                 if s > 0 and abs(z - DOOR) < .55: continue
                 y = np.linspace(FLOOR, CEIL, 14); path = np.stack([(half(boat, y, z) - skin) * s, y, np.full(14, z)], -1); m.sweep([[-.006, 0], [.006, 0], [.006, .07], [-.006, .07]], path, W, up=(-s, 0, 0)); m.sweep([[-.035, .07], [.035, .07], [.035, .080], [-.035, .080]], path, W, up=(-s, 0, 0))
             for y in (9.9, 11.0): z = np.linspace(Z0, Z1, 20); m.sweep([[-.005, 0], [.005, 0], [.005, .05], [-.005, .05]], np.stack([(half(boat, y, z) - skin) * s, np.full(20, y), z], -1), W, up=(-s, 0, 0))
-        for z, g in ((Z0, 1), (Z1, -1)): b = float(half(boat, 8.2, z)) + .05; m.grid((-b * g, FLOOR - .02, z), (2 * b * g, 0, 0), (0, CEIL - FLOOR + .04, 0), W, 'paint')
+        for z, g in ((Z0, 1), (Z1, -1)): b = float(half(boat, 8.2, z)) + .05; m.grid((-b * g, FLOOR - .31, z), (2 * b * g, 0, 0), (0, CEIL - FLOOR + .33, 0), W, 'paint') # down to the plate under the grating
         # Standing floor: a grating of flat bars over the dark of the casing, a plate round the hatch
         hatch = lambda p: np.hypot(p[0], p[2] + 18.9) < .55; m.grid((-1.5, FLOOR - .30, Z1), (3, 0, 0), (0, 0, Z0 - Z1), 0x23282a, 'paint', hole=hatch)
         for z in np.arange(Z0 + .03, Z1, .045):
@@ -120,20 +121,20 @@ def sail(boat):
         m.turned([[CLEAR['sail'] + .04 + .05, FLOOR - .29], [.66, FLOOR - .29], [.66, FLOOR + .004], [.53, FLOOR + .006], [.52, FLOOR + .05], [.48, FLOOR + .05], [.48, FLOOR + .02]], 0xb9a23a, 'paint', 48); m.pop()
         with m.push((1.04, 9.35, Z0 + .01)): m.box(.30, .12, .005, K['white'], 'plastic', r=.001); m.word('TO THE BRIDGE', .030, at=(0, .02, .004), ink=0x15181a); m.word('MASTS MOVE WITHOUT WARNING', .013, at=(0, -.03, .004), ink=0x8a1f18)
         for x, y, z in (*((1, 10.45, q) for q in (-19.25, -17.8, -16.35, -14.9, -13.3)), *((-1, 10.6, q) for q in (-18.7, -16.45, -14.3, -13.15))): # watertight lamps, before the frames so that those hide nothing: along the passage, one of them over the door, and along port between the masts
-            with m.push((x * (float(half(boat, y, z)) - skin - .17), y, z), ('y', -x * np.pi / 2), ('x', -.97), ('y', np.pi / 2)): light(m, .62, .16, power=1.5)
-        with m.push((.58, 11.55, Z0 + .17), ('x', -.97), ('y', np.pi / 2)): light(m, .62, .16, power=1.5) # beside the ladder
+            with m.push((x * (float(half(boat, y, z)) - skin - .17), y, z), ('y', -x * np.pi / 2), ('x', -.97), ('y', np.pi / 2)): light(m, .62, .16, power=1.25)
+        with m.push((.58, 11.55, Z0 + .17), ('x', -.97), ('y', np.pi / 2)): light(m, .62, .16, power=1.25) # beside the ladder
         for x, y, z in ((1, 8.35, -18.6), (1, 8.35, -16.2), (1, 8.45, -14.5), (-1, 8.35, -17.5)): # low red lamps, so that the way from the hatch to the door is found at night
             with m.push((x * (float(half(boat, y, z)) - skin - .10), y, z), ('y', -x * np.pi / 2)): m.box(.26, .09, .04, STEEL, 'paint', r=.008); [m.hold((q, 0, -.02), (0, 0, -1), .3) for q in (-.09, .09)]; m.lamp('red', .20, .045, 1.3, at=(0, 0, .0215))
         for x, y, z in ((1, 10.6, -15.3), (-1, 9.6, -18.9)): # battery lamps: by the door, and opposite the ladder
             with m.push((x * (float(half(boat, y, z)) - skin - .15), y, z), ('y', -x * np.pi / 2), ('x', .35)): lantern(m)
         with m.push((float(half(boat, 9.3, -15.6)) - skin - .01, 9.3, -15.6), ('y', -np.pi / 2)): phone(m, cord=True)
         # The door: its frame through the thickness of the skin, and the leaf from inside. The outer side belongs to the hull
-        x0 = float(half(boat, FLOOR + .9, DOOR)) - skin; o = rounded(.72, 1.70, .16, 5); big = rounded(.90, 1.88, .22, 5); cy = 8.82
+        x0 = float(half(boat, FLOOR + .9, DOOR)) - skin; o = rounded(.72, 1.70, .16, 8); seal = rounded(.65, 1.63, .13, 8); big = rounded(.90, 1.88, .22, 8); cy = 8.82; xf = float(half(boat, big[:, 1] + cy, big[:, 0] + DOOR).min()) - skin - .02 # the wall leans and bends: the face of the frame stands before its nearest point, so that no corner of the opening shows beside it
         def strip(a, b, ca, cb, face, col, kind): # between two outlines with the same number of points; face: -1 inboard, 0 towards the middle of the opening, 1 away from it
             a, b = np.concatenate([a, a[:1]]), np.concatenate([b, b[:1]]); k = len(a); run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(a, axis=0).T))]); wide = max(abs(cb - ca), np.hypot(*(a - b).T).max()); P = np.concatenate([np.stack([np.full(k, c), q[:, 1] + cy, q[:, 0] + DOOR], -1) for q, c in ((a, ca), (b, cb))]); i = np.arange(k - 1); F = np.concatenate([np.stack([i, i + 1, i + 1 + k], -1), np.stack([i, i + 1 + k, i + k], -1)])
             t = np.gradient(a, axis=0); out = np.stack([t[:, 1], -t[:, 0]], -1); out *= np.sign((out * a).sum(1, keepdims=True)); out = np.concatenate([out, out]); N = np.tile([-1., 0, 0], (2 * k, 1)) if face < 0 else unit(np.stack([np.zeros(2 * k), out[:, 1], out[:, 0]], -1)) * (1 if face else -1)
             c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); F = np.where(((c * N[F].mean(1)).sum(1) < 0)[:, None], F[:, ::-1], F); m.add(P, N, np.stack([np.concatenate([run, run]), np.repeat([0., wide], k)], -1), F, col, kind)
-        strip(big, big, x0 - .02, x0 + .06, 1, 0xa9b1a5, 'paint'); strip(big, o, x0 - .02, x0 - .02, -1, 0xa9b1a5, 'paint'); strip(o, o, x0 - .02, x0 + skin + .02, 0, STEEL, 'steel')
+        strip(big, big, xf, xf + .16, 1, 0xa9b1a5, 'paint'); strip(big, o, xf, xf, -1, 0xa9b1a5, 'paint'); strip(o, o, xf, x0 + skin + .02, 0, STEEL, 'steel'); strip(o, seal, x0 + skin - .008, x0 + skin - .008, -1, SEAT, 'rubber') # the seat the leaf closes on
     with m.mover('door.sail', (1.4291, cy, -13.86), (0, 1, 0), turn=1.9):
         lx = x0 + skin - .03; m.plate(np.stack([rounded(.70, 1.68, .15, 5)[:, 0] + DOOR, rounded(.70, 1.68, .15, 5)[:, 1] + cy], -1), .02, IN, 'paint', 'zy', at=(lx, 0, 0)); [m.box(.035, .05, .60, IN, r=.004, at=(lx - .016, y, DOOR)) for y in (8.3, 8.82, 9.34)]; [m.box(.035, 1.5, .05, IN, r=.004, at=(lx - .014, cy, DOOR + s * .2)) for s in (-1, 1)]
         with m.push((lx - .075, 8.95, DOOR), ('z', np.pi / 2)): wheel(m, .12, K['red'], 4); m.rod(.018, .06, STEEL, 'steel', 12, at=(0, -.06, 0))
