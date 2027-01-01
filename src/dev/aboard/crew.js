@@ -24,7 +24,7 @@ export const DO = {
   ball: ({ k = 0 }) => ({ l: at(-0.15 + k, 0.828, -0.42, { curl: 0.42, turn: 12 }), r: at(0.165 + k, 0.838, -0.468, { turn: 2, rolls: 1, curl: 0.28 }), lean: 6, look: [0, 0.02], for: [5, 14] }),
   watch: () => ({ l: ARM.l, r: ARM.r, lean: -4, look: [0, 0.03], for: [3, 7] }), hands: () => ({ ...REST, lean: -2, look: [0, 0.04], for: [3, 6] }),
   half: ({ k = 0 }) => ({ l: ARM.l, r: at(0.165 + k, 0.838, -0.468, { turn: 2, rolls: 1 }), lean: 1, look: [0, 0.03], for: [5, 12] }),
-  listen: ({ k = 0 }) => ({ l: at(-0.165, 1.165, -0.125, { tip: -66, turn: -22, roll: 78, curl: 0.24, ear: 1 }), r: at(0.165 + k, 0.838, -0.468, { turn: 2 }), lean: 3, look: [0.05, 0.02], for: [4, 9] }),
+  listen: ({ k = 0 }) => ({ l: at(-0.165, 1.165, -0.125, { tip: -66, turn: -22, roll: 78, curl: 0.24, ear: 1 }), r: at(0.165 + k, 0.838, -0.468, { turn: 2 }), lean: 9, look: [0.05, 0.02], for: [4, 9] }),
   touch: () => ({ l: at(-0.15, 0.834, -0.42), r: at(0.20, 0.985, -0.60, { tip: -22, turn: 4, curl: 0.34, points: 1 }), lean: 9, look: [0.08, 0.10], for: [2, 4] }),
 };
 const HELM = { p: () => ({ l: at(-0.17, 0.70, -0.20, { tip: 14 }), r: at(0.338, 0.905, -0.345, { tip: 10, turn: 9, roll: 78, curl: 1.0, steers: 1 }), lean: -2, look: [0, 0.05], for: [9, 20] }), s: () => ({ l: at(-0.338, 0.905, -0.345, { tip: 10, turn: 9, roll: 78, curl: 1.0, steers: 1 }), r: REST.r, lean: -2, look: [0, 0.05], for: [9, 20] }) };

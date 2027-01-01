@@ -68,7 +68,7 @@ export function deckShade(o, q) {
 export function onShip(stage, o, q) {
   if (q.dk === undefined) shadeUnder(o, q, false);
   if (q.dk !== undefined) {
-    const ship = stage.objects.get('q' + q.dk); if (!ship || !q.on) return; const a = q.on; ship.updateMatrixWorld(); o.position.set(a.x, a.y, a.z).applyMatrix4(ship.matrixWorld); o.quaternion.copy(ship.quaternion).multiply(q1.setFromEuler(e1.set(a.p ?? 0, -a.h, -(a.r ?? 0)))); shadeUnder(o, q, true); if (q.stays) o.visible = false; return;
+    const ship = stage.objects.get('q' + q.dk); if (!ship || !q.on) return; const a = q.on; ship.updateWorldMatrix(true, false); o.position.set(a.x, a.y, a.z).applyMatrix4(ship.matrixWorld); o.quaternion.copy(ship.quaternion).multiply(q1.setFromEuler(e1.set(a.p ?? 0, -a.h, -(a.r ?? 0)))); shadeUnder(o, q, true); if (q.stays) o.visible = false; return;
   }
   for (const s of [...(stage.carriers ?? []), ...(stage.pads ?? [])]) {
     const [far, full, high, low] = s.pad ? [260, 160, 70, 40] : [520, 300, 150, 90], d = Math.hypot(q.x - s.q.x, q.z - s.q.z); if (d > far || q.y > high) continue; const near = ease(clamp((far - d) / full, 0, 1)) * ease(clamp((high - q.y) / low, 0, 1)); if (near <= 0) continue;
