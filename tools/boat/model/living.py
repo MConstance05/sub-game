@@ -2,6 +2,7 @@
 # captain), mess (mess, galley, scullery), cabins (officers' mess, sick bay, cabins, washroom), bunks (deck 3). Seen on photographs (docs/new-submarine.md): blue curtains, wood laminate in
 # steel strips, beige lockers, black benches, stainless steel galley
 from quarters import *
+from trunks import way_out
 from structure import flank
 
 def start(boat, no, z0, z1, air, eye, seed, wall0=.075, wall1=.075): m = Room(seed=seed); m.boat = boat; d = Deck(boat, no, z0, z1, wall0, wall1); m.air = [[air[0], d.y, d.z0], [air[1], d.y + 2.3, d.z1]]; m.eye = [eye[0], d.y + 1.45, eye[1]]; return m, d
@@ -545,12 +546,11 @@ def room_fore1(boat):
     office(m, d); washery(m, d); linen(m, d); provisions(m, d)
     with m.part('lockers.fore'), face(m, d, 'lockers.fore', 'Z'): lockers(m, m.w, m.h, m.l, 10, 1, 0x8c2a22, names=False); [m.word(t, .032, at=(-m.w / 2 + (k + .5) * m.w / 10, 1.15, m.l / 2 - .008), ink=0xf0ece0) for k, t in enumerate(('AIR', 'AIR', 'AIR', 'HOSE', 'FOAM', 'FOAM', 'HOSE', 'AIR', 'SUITS', 'SUITS'))]
     with m.part('lockers.escape'), face(m, d, 'lockers.escape', 'X'): lockers(m, m.w, m.h, m.l, 5, 1, 0xb0701c, names=False); [m.word('ESCAPE SUITS', .028, at=(-m.w / 2 + (k + .5) * m.w / 5, 1.25, m.l / 2 - .008), ink=INK_) for k in range(5)]
-    for t, r in (('fore', .6), ('loading', .5)): # the two trunks in the crown: a ring, the hatch in it, and for the escape lock a ladder to pull down
-        z = -42.5 if t == 'fore' else -47.; y = 5.28
+    way_out(m, 'fore', d.y) # the escape trunk in the crown (trunks.py)
+    for t, r in (('loading', .5),): # and the hatch for loads: a ring with its lid
+        z = -47.; y = 5.28
         with m.push((0, y, z)): m.turned([[r, .45], [r, 0], [r + .08, 0], [r + .08, .45]], 0xa2aaa0, 'paint', 40); m.turned([[0, .14], [r * .5, .15], [r - .05, .19], [r - .02, .19], [r - .02, .22]][::1], 0xb4b8b0, 'paint', 36); m.push((0, .15, 0), ('x', np.pi)); wheel(m, .17, K['red'], 5); m.pop(); [m.rod(.016, .03, K['steel'], n=6, at=((r + .05) * np.cos(a), -.02, (r + .05) * np.sin(a))) for a in np.arange(12) * np.pi / 6]
-        with m.push((.0, 5.27, z + r + .13 if t == 'fore' else z - r - .13), ('x', np.pi / 2 - .35 if t == 'fore' else np.pi / 2 + .0)): m.word('ESCAPE LOCK' if t == 'fore' else 'LOADING HATCH', .05, ink=0x8a1f18)
-    for s in (-.16, .16): m.pipe([[s, 5.26, -42.95], [s, 5.02, -42.96], [s, 5.02, -43.04], [s, 5.26, -43.05]], .014, K['yellow'], 'steel', 8)
-    [m.pipe([[-.16, y_, -42.95 - .05 * (5.26 - y_) / .3 * .2], [.16, y_, -42.95 - .05 * (5.26 - y_) / .3 * .2]], .012, K['steel'], 'steel', 7) for y_ in (d.y + 2.14, d.y + 2.3)]
+        with m.push((.0, 5.27, z - r - .13), ('x', np.pi / 2)): m.word('LOADING HATCH', .05, ink=0x8a1f18)
     pipes(m, d, [(-.72, d.y + 2.2, .026, 'CHILL WATER', ()), (.72, d.y + 2.2, .034, 'FIRE MAIN', (-44.9,)), (.64, d.y + 2.2, .018, 'HP AIR', ())])
     lamps(m, d, [(0, -49.2), (0, -45.4), (0, -43.9), (0, -41.0), (0, -38.9)], 1.0, .26, 1.0, 2.22); lamps(m, d, [(-1.45, -47.75), (-1.45, -44.7), (-1.45, -42.05), (1.75, -47.9), (1.75, -45.4), (1.75, -42.8), (1.75, -40.0)], 1.0, .26, 1.1, 2.10); lamps(m, d, [(s * 2.25, -38.95) for s in (-1, 1)], .5, .14, .7, 1.95) # the corners before the bulkhead
     for z, t, s in ((-46.95, "SHIP'S OFFICE", -1), (-44.1, 'LAUNDRY', -1), (-42.62, 'LINEN', -1), (-45.45, 'PROVISIONS', 1), (-41.62, 'SPARE PARTS', 1)): sign(m, d, s * .815, 1.62, z, 'X' if s < 0 else 'x', t, h=.036)
