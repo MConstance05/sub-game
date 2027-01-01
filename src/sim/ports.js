@@ -49,7 +49,7 @@ export function rises(o, s, dt, rate, long, lean = 0) { // true while some of it
 // Out of a slanted tube with a lining of its own (a boat that says so with `tubes`): it keeps to the middle of the tube, whatever the boat does, until its tail is outside. True while some of it is inside
 export const LANE = USUAL.tubes ? { long: USUAL.lies.tube + 5.6 } : null;
 export function slides(o, s, dt, rate) {
-  if (!LANE || o.out >= LANE.long || !s?.alive) return false; const out = (o.out = Math.min(LANE.long, (o.out ?? 0) + rate * dt)), [x, y, z] = o.at, a = o.turned;
+  if (!LANE || !o.at || o.out >= LANE.long || !s?.alive) return false; const out = (o.out = Math.min(LANE.long, (o.out ?? 0) + rate * dt)), [x, y, z] = o.at, a = o.turned;
   Object.assign(o, outAt(s, [x + Math.sin(a) * out, y, z - Math.cos(a) * out])); o.hdg = s.hdg + a; o.pitch = s.pitch; return true;
 }
 export const portsOf = (s) => (s.ports?.size ? { pt: [...s.ports.keys()] } : {}); // the ones standing open, for drawing

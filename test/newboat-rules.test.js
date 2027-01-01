@@ -6,7 +6,7 @@ import next from '../src/dev/boats/next.js';
 import { USUAL, boatOf } from '../src/boats/index.js';
 import { boundsOf, radiusAt } from '../src/boats/shape.js';
 import { SUB, SCAN, ROCKETS } from '../src/sim/constants.js';
-import { LAUNCHER, MOUNTS, LEAN, SPLAY, PLACES, outAt } from '../src/sim/ports.js';
+import { LAUNCHER, MOUNTS, LEAN, SPLAY, PLACES, outAt, slides } from '../src/sim/ports.js';
 import { placesUnder } from '../src/sim/losses.js';
 import { podAt } from '../src/sim/pods.js';
 import { Game } from '../src/sim/game.js';
@@ -55,4 +55,8 @@ test('a torpedo stays on the line of its tube until its tail is out, also while 
   const { g, a } = duel({ far: 1500, seed: 5 }); Object.assign(a, { v: 12, thr: 5, y: -40, orderY: -40 }); g.input('a', { rudder: 1 }); a.tubes.fill(0); g.action('a', { a: 'torpedo', hdg: a.hdg + 0.3 }); const o = g.torpedoes.at(-1), k = [...a.ports.keys()][0]; let out = 0, n = 0;
   for (let i = 0; i < 60; i++) { g.tick(DT); const p = inBoat(a, o), [m, e] = tubeOf(k).tube, d = e.map((v, j) => v - m[j]), l = Math.hypot(...d), w = p.map((v, j) => v - m[j]), at = (w[0] * d[0] + w[1] * d[1] + w[2] * d[2]) / l, off = Math.hypot(...w.map((v, j) => v - (d[j] * at) / l)); if (Math.hypot(...p.map((v, j) => v - next.places.t[+k.slice(1)][j])) < 4.5 || o.hold > 0) { n++; assert.ok(off < 0.12, `${off} beside the tube, step ${i}`); } else { out = i; break; } }
   assert.ok(n > 15 && out > 0, `${n} steps in the tube`);
+});
+
+test('a torpedo that a helicopter or a warship let go has no tube, and the match goes on', () => {
+  assert.equal(slides({ x: 0, y: -5, z: 0, out: undefined }, { alive: true, x: 0, y: -40, z: 0, hdg: 0, pitch: 0 }, 0.05, 14), false);
 });

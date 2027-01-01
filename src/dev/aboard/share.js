@@ -116,7 +116,7 @@ export function createCaptain(out, bill, does, from = {}) {
   function pulse(dt) {
     turnKeys(dt); const s = latest, c = plan.conn, helmSeat = bill.charge('helm').by === 'seat', works = busyCrew(); const alone = bill.size === 1 && !works && !ordered(); if (!s?.me || (alone && !sentKey)) return; let stick = null; // alone again: one last message lets go of what others held, then the page steers by itself
     if (dt > 0 && s.me.alive && (works || ordered())) {
-      const o = crew.step(s, { conn: c, route: plan.route, target: plan.lock, off: does.off(), terrain: helmSeat || !works ? null : does.terrain, does: { helm: !helmSeat || c.steering, weapons: bill.charge('weapons').by !== 'seat' }, guard: { helm: works && c.guard && !helmSeat && clock - manual > 8, weapons: works && c.guard } }, dt);
+      const o = crew.step(s, { conn: c, route: plan.route, target: plan.lock, off: does.off(), terrain: helmSeat || !works ? null : does.terrain, rigging: !!does.rigging?.(), does: { helm: !helmSeat || c.steering, weapons: bill.charge('weapons').by !== 'seat' }, guard: { helm: works && c.guard && !helmSeat && clock - manual > 8, weapons: works && c.guard } }, dt);
       stick = o.stick; for (const [a, data] of o.acts) if (bill.once('crew', orderOfAct(a), a === 'torpedo' ? '' : a)) act(a, data); for (const [text, how] of o.said) both(/orpedo away|ecoy|fire/.test(text) ? 'weapons' : 'helm', text, how); last = stick; settle(s.me); if (o.acts.length || o.said.length) dirty();
     } else if (dt > 0) last = null;
     stick ??= last; const who = (k) => inputs.get(bill.lead(k)), pilot = who('rudder'), diver = who('depth'), guns = who('anti'), sky = who('sam'), eye = who('scan');

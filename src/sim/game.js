@@ -254,7 +254,7 @@ export class Game {
     else if (m.a === 'guide') this.guide(s, m);
     else if (m.a === 'blow') this.blow(s);
     else if (m.a === 'plunge') this.plunge(s);
-    else if (s.dmg && (m.a === 'dc' || m.a === 'way')) { const no = harmOf(s).order(this, s, m); if (no) this.emit({ e: 'refused', a: m.a, id: m.id, why: no }, [id]); }
+    else if (s.dmg && (m.a === 'dc' || m.a === 'way' || m.a === 'lids')) { const no = harmOf(s).order(this, s, m); if (no) this.emit({ e: 'refused', a: m.a, id: m.id, why: no }, [id]); }
   }
 
   fireTorpedo(s, m) {

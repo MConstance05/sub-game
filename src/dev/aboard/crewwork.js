@@ -33,7 +33,7 @@ export function createCrew({ random = Math.random } = {}) {
     let first = null; for (const t of s.tp ?? []) if (!t.o && t.hm) { const d = Math.hypot(t.x - s.me.x, t.y - s.me.y, t.z - s.me.z), left = d / Math.max(15, (t.nk ? NUKETORP.speed : TORPEDO.speed) - s.me.v * Math.cos(t.h - s.me.h)); if (!first || left < first.left) first = { t, d, left }; }
     return first;
   }
-  function helm(s, { conn, route, terrain, guard }, dt, threat, out) {
+  function helm(s, { conn, route, terrain, guard, rigging }, dt, threat, out) {
     const me = s.me, stick = { rud: 0, dive: 0 }; let depth = conn.depth;
     if (conn.thr !== null) stick.thr = conn.thr;
     if (threat && guard.helm && threat.d < RUN) { // runs from it at full speed; at the last moment the rudder goes hard over and the depth changes, which is what shakes a torpedo off
@@ -48,6 +48,7 @@ export function createCrew({ random = Math.random } = {}) {
     const least = Math.max(20, -(floor + CLEAR)), oy = -(me.oy ?? me.y); if ((depth ?? oy) > least + 1) { if (!shallow) out.said.push(['Shallow water, coming up', 'bad']); shallow = true; depth = least; } else if (shallow && (depth ?? oy) < least - 15) shallow = false;
     const most = (me.cr ?? 330) - 25; if ((depth ?? oy) > most) depth = most;
     if (depth !== null && depth <= DEPTHS[0]) depth = DEPTHS[0] - 1.3; // periscope depth has to be reached, not nearly: the masts see and send from 20 m and above
+    if (rigging && !(threat && guard.helm) && oy < 6.5 && depth > oy) depth = null; // an ordered dive waits on the surface until the hatches to the deck are shut
     if (depth !== null && Math.abs(depth - oy) > 1.2) stick.dive = depth > oy ? -1 : 1;
     return stick;
   }
