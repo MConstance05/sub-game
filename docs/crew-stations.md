@@ -91,3 +91,11 @@ Looked up on 1 January 2027. The public game stays as it is with each of them. T
 | A folder or program to download | Whoever has it | Free | Nothing online | Everybody installs something, and again for every new version |
 
 Recommended: the protected tunnel for the first evenings, the separate site once friends test regularly. Vercel's free protection asks every friend for an account with access, so it is left out.
+
+**Chosen by the owner on 1 January 2027: the protected tunnel from their computer.** `friends.cmd` (`tools/boat/friends.mjs`) does it:
+
+1. Once: `winget install Cloudflare.cloudflared` (2026.9.3 or later; older ones can't ask for the address, and are refused).
+2. Start `friends.cmd` and type the email addresses of everybody who may play. It builds the test version and prints the link.
+3. Friends open the link, enter their address and the code from the email, then captain a crew, join one with its code, or play alone. Closing the window ends it for everybody, and the next link is another one.
+
+It opens nothing without a list and takes no stars in addresses. The list stays on that computer, outside the repository. `node tools/boat/friends.mjs --local` shows the same without a tunnel. Only the pages go through the tunnel: the match itself runs between the players' computers, as in the public game. Not tried yet: the real tunnel, and computers in different homes.
