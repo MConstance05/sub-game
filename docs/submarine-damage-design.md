@@ -1,6 +1,6 @@
 # Submarine damage, flooding and systems blueprint: design
 
-The final design after the owner's review of 30 December 2026. **The direction is approved. Building isn't: most of it waits until the new submarine layout exists** (section 15). Nothing in it has been built.
+The final design after the owner's review of 30 December 2026. **Building was ordered by the owner on 2 January 2027**, for the new submarine with its seven compartments: [requirements](submarine-requirements.md), [names, state and messages](submarine-shared.md). Where this design speaks of six rooms and of today's model, the description of the new boat (`src/dev/boats/next.js`) takes their place; its rules and first numbers stay.
 
 How to read the marks:
 

@@ -1,6 +1,6 @@
 # Submarines: findings, order of work and open decisions
 
-**Start here.** This page leads to four longer documents. 30 December 2026. **A plan, not an order: no stage is approved for building, and nothing in the game was changed.**
+**Start here.** This page leads to four longer documents. 30 December 2026. **Since 2 January 2027 it is an order:** the owner chose layout 2, walked through the finished rooms and asked for stages 7 to 13 (damage, water, repairs, reserves, pressure, wrecks, blueprint), 16 and 17 to be built on `feature/new-submarine`. All requirements with their state: [submarine-requirements.md](submarine-requirements.md). What the workstreams share: [submarine-shared.md](submarine-shared.md). Ports (14, 15) stay planned as described. Nothing is published before the owner approves the finished boat.
 
 | Document | Holds |
 | --- | --- |

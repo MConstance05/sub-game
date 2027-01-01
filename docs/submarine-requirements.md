@@ -1,0 +1,123 @@
+# The new submarine: requirements of 2 January 2027
+
+What the owner asked for after walking through the boat, in the order of their message, so that nothing is lost. Who builds it and how the parts meet: [submarine-shared.md](submarine-shared.md). Earlier decisions stay valid: [damage design](submarine-damage-design.md), [roadmap](submarine-roadmap.md), [new submarine](new-submarine.md), [port](naval-port-design.md).
+
+**The public submarine is replaced only after the owner has personally tried and approved the finished version. The menu and the HUD redesign stay untouched.**
+
+State: **–** planned, **◐** partly, **●** built, **✓** built and tested. Each thread keeps its own rows true, in the pull request that changes them.
+
+## 1. Damage, flooding, pressure
+
+First a complete playable demonstration of one compartment hit, flooded, isolated and stabilised. Then the whole boat. No further design document first.
+
+| | Requirement | State |
+| --- | --- | --- |
+| 1.1 | Damage where the boat was really hit; compartments and systems damaged, disabled, destroyed | – |
+| 1.2 | Outside and inside damage agree; through a breach the inside is seen from outside and the sea from inside | – |
+| 1.3 | Torn and bent metal, bare ribs, broken pipes, cables, machines | – |
+| 1.4 | Stays for the match. One good hit may destroy a vital system; weaker reserves start after a delay | – |
+| 1.5 | Destroyed silos, tubes, launchers stay destroyed, whatever ammunition is left | ◐ in the rules |
+| 1.6 | Water comes in through breaches by place, size and depth; small leak, large leak, catastrophe look and behave differently | – |
+| 1.7 | Spreads through open doors and hatches, held by watertight doors; rises visibly: spray, flow, bubbles, floating things | – |
+| 1.8 | Changes buoyancy, weight, trim, list, depth control; bow and stern differ | – |
+| 1.9 | Damaged ballast, pumps, control surfaces matter; electrics and lamps answer to water and damage | – |
+| 1.10 | Players feel a flooded compartment | – |
+| 1.11 | Repair crews fetch gear, walk there, work believably; blocked ways, water, shut doors, casualties count | – |
+| 1.12 | Priorities by the player, otherwise automatic; about a minute for a typical hit | – |
+| 1.13 | Computer boats: the same damage, speeds, limits, reserves | – |
+| 1.14 | **Hull never restored at sea.** Temporary repair stops water and mends equipment; dents and lost strength stay | – |
+| 1.15 | Port afloat for weapons and SLBMs; dry dock with lock, draining, welding crews (plan kept) | – |
+| 1.16 | Command room lost with its crew ends the boat even with hull left | – |
+| 1.17 | Eliminated, sinking, breaking apart, imploding are four different things | – |
+| 1.18 | Pressure below safe depth: plates pressed between ribs, growing dents, local collapse; full implosion at zero hull | – |
+| 1.19 | Broken boats show their real inside: decks, machines, pipes, silos, furniture. No hollow shells, no flat caps | – |
+| 1.20 | Casualties not graphic, debris, things escaping through breaches; wrecks go on by damage, water and surroundings | – |
+| 1.21 | Blueprint A (small, always) and C (large) of the new boat: water, breaches, systems, repairs, destroyed things, teams, ballast, reserves | – |
+
+## 2. Crew
+
+| | Requirement | State |
+| --- | --- | --- |
+| 2.1 | Full audit: skeleton, limits, blending, reach, targets, transitions | – |
+| 2.2 | Shoulders, elbows, wrists, hands natural; hands really touch keys, controls, handles, tools | – |
+| 2.3 | Feet stay planted; people stand up before they walk; no sliding while seated | – |
+| 2.4 | Interrupted in every activity, above all by damage, and tested so | – |
+| 2.5 | Nobody walks through anybody; passing and waiting in narrow ways | – |
+| 2.6 | Doors, ladders, and changes between standing, sitting, walking, crouching, working | – |
+| 2.7 | Hair edges, skin, cloth close up where still needed | – |
+| 2.8 | Balance as the boat moves: lean, step, brace, hold on; seated people in their seats; not everybody by the same angle | – |
+| 2.9 | Hits cause reactions, interruption, emergency work | – |
+| 2.10 | More variety on and off duty; real roles; different in battle, damage, flooding | – |
+
+## 3. Outside and weapons
+
+| | Requirement | State |
+| --- | --- | --- |
+| 3.1 | New references; looked at close, in play, over and under water, and standing on it | – |
+| 3.2 | Shape, tiles, seams, access, sail, bridge, masts, hatches with hinges, seals and insides, fins, propulsor, drains | – |
+| 3.3 | Wetness, weathering, runoff, bow wave, spray, foam, wake. Modern and maintained | – |
+| 3.4 | Every weapon and device leaves from its own opening and fits it; inside and outside agree | – |
+| 3.5 | Doors open first, real mechanics, no clipping, no change of size | – |
+| 3.6 | Effects at the right place, water disturbed, damaged gear behaves so, other players see the same | – |
+| 3.7 | Insides of the torpedo tube doors are missing: correct, and check every other hatch | – |
+| 3.8 | Film of each launch, slow and at normal speed | – |
+
+Devices: torpedoes, cruise missiles, hypersonics, SLBMs, defensive missiles, mines, countermeasures, SeaScan, radio buoys, all others.
+
+## 4. Inside
+
+| | Requirement | State |
+| --- | --- | --- |
+| 4.1 | Another pass over every compartment, from references and at a player's eye | – |
+| 4.2 | The hatch in the missile room that leads into black: a real place behind it, or plainly an equipment hatch | – |
+| 4.3 | E does what is looked at; clear prompts with several things near | ◐ `targets.js` |
+| 4.4 | Every hatch and ladder: real destination, safe on and off | – |
+| 4.5 | Yellow ladder grips: clipping really gone | ◐ corrected in `108e6d8`, to be checked again |
+| 4.6 | Toilets with plumbing | – |
+| 4.7 | Mirrors reflect | – |
+| 4.8 | Floors by compartment: sheet, nonslip, rubber, access panels, grating, instead of small tiles | – |
+| 4.9 | Diagrams of the boat with YOU ARE HERE, right for each place | – |
+| 4.10 | Flicker, gaps, floating, clipping, unfinished surfaces | – |
+| 4.11 | Film at 0:23.5 of the machinery walk: camera through a yellow fitting? | – |
+| 4.12 | Night and emergency light: nothing black, mood kept; strips, signs, lamps on equipment, soft reflection. Every room, corridor, ladder, door in all three | – |
+
+## 5. Going outside
+
+| | Requirement | State |
+| --- | --- | --- |
+| 5.1 | At the surface through every real personnel hatch; never through silos or weapon openings | – |
+| 5.2 | Whole way modelled: open, climb out, walk on the hull, sail and bridge, back in | – |
+| 5.3 | Moves with the boat, doesn't slide through it; waves, closing hatches, a dive that begins | – |
+| 5.4 | Joined with flooding: an open hatch lets water in | – |
+
+## 6. Command room
+
+| | Requirement | State |
+| --- | --- | --- |
+| 6.1 | Screens with live pictures from cameras on the boat (bow, stern, sail, others), real light, weather, water, damage; nothing seen through terrain | – |
+| 6.2 | Choice of camera; cost held down when far, hidden or unused | – |
+| 6.3 | Two-key launch of nuclear missiles, invented: real keys, movement, lamps, cancelling, sound, joined with the strike map | – |
+| 6.4 | Two people in a crew; alone an officer of the crew helps. Nothing that can be done today is lost, no tedious repeats | – |
+
+## 7. Speed
+
+At 3440 x 1440, High, on the owner's PC: average, slowest 1% and 0.1%, worst frame, graphics memory, loading.
+
+| Scene | State |
+| --- | --- |
+| Walking inside, all three lights, about 80 crew | ◐ |
+| Crew moving, emergency | – |
+| Camera screens | – |
+| Flooding and repair; several breaches | – |
+| Battle and weapon launches | ◐ |
+| Walking outside | – |
+| Destruction, implosion | – |
+| Several boats in a multiplayer battle | – |
+| Going in and out, changing stations | ◐ |
+| Crews of the public game: 1,639 MB of graphics memory, goal 1,600, without loss of looks | – |
+
+No detailed insides of distant boats.
+
+## 8. Way of working
+
+Stages without asking at each. Shared requirements first. Milestones with before and after, films, play, independent review. Reports separate built, partly built, tested, planned. The first flooding demonstration is the next large milestone.
