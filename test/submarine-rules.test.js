@@ -70,8 +70,8 @@ test('one that reached the surface floats there first, and goes down when the ai
   const { g, a } = start({ depth: 9, far: 3000 }); a.dmg.touched = true; a.dmg.water.command = 600; a.dmg.state = 1; RULES.lost(g, a, 'command room'); a.alive = false; const h = g.hulks[0]; h.air = 1; run(g, 15); assert.ok(h.y > -13, `${h.y}`); run(g, 90); assert.ok(h.y < -30, `${h.y}`);
 });
 test('weapons break it, the sea crushes it: neither leaves a whole boat, and both say where', () => {
-  const end = (f) => { const { g, a } = start(); f(g, a); return [run(g, 1).find((e) => e.e === 'sunk'), g]; }, [w, g] = end((g, a) => { a.hull = 5; hit(g, a, 20); }); assert.equal(w.st, 5); assert.equal(w.wh, undefined); assert.equal(g.hulks, undefined); assert.equal(g.snapshotFor('a').hk, undefined);
-  const [c] = end((g, a) => { a.y = -600; a.dmg.touched = true; a.dmg.strength.reactor = 0.1; a.dmg.folded.add('engine'); }); assert.ok(c.crushed && c.st >= 3, JSON.stringify(c)); assert.ok(Number.isFinite(c.fz));
+  const end = (f) => { const { g, a } = start(); f(g, a); return [run(g, 1).find((e) => e.e === 'sunk'), g]; }, [w, g] = end((g, a) => { a.hull = 5; hit(g, a, 20); }); assert.equal(w.st, 3); assert.equal(w.wh, undefined); assert.equal(g.hulks, undefined); assert.equal(g.snapshotFor('a').hk, undefined);
+  const [c] = end((g, a) => { a.y = -600; a.dmg.touched = true; a.dmg.strength.reactor = 0.1; a.dmg.folded.add('engine'); }); assert.ok(c.crushed && c.st === 4, JSON.stringify(c)); assert.ok(Number.isFinite(c.fz));
 });
 test('a captain of the computer comes up when its command room floods, and looks after what is broken', () => {
   const { g, a } = start({ depth: 90, far: 3000 }); hit(g, a, -17, 0.4); hole(a, 0.7); const ev = run(g, 20, () => RULES.captain(g, a, 1 / 30)); assert.ok(a.y > -60, `${a.y}`); assert.ok(ev.some((e) => e.e === 'blow')); assert.equal(a.dmg.first, 'command'); assert.equal(a.dmg.want, 'flooding');
