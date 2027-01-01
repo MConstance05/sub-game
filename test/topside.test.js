@@ -6,7 +6,7 @@ import { createTopside } from '../src/dev/aboard/topside.js';
 import { createHatches, CREW, LEVELS, SAILDOOR, TRUNKS } from '../src/dev/aboard/hatches.js';
 import { toWorld } from '../src/dev/aboard/sway.js';
 import { OUTWAYS, zoneAt } from '../src/dev/aboard/zones.js';
-import { deckShape } from '../src/dev/aboard/deckshape.js';
+import { canTriangles, deckShape } from '../src/dev/aboard/deckshape.js';
 
 const DT = 1 / 60, UP = -4.7; // the boat's middle when she lies at the surface
 function scene({ sea = () => 0, speed = 0, pose = { x: 300, y: UP, z: -200, h: 0.7, p: 0, r: 0 } } = {}) {
@@ -62,3 +62,4 @@ test('the crew shuts what stands open before the boat dives, later if somebody i
 test('the hatches as another page tells them are checked', () => { const a = createHatches(), b = createHatches(); a.order('hatch.sail.low', true); for (let i = 0; i < 200; i++) a.step(DT); b.read(a.state()); assert.ok(b.passable('hatch.sail.low')); for (const s of [null, 7, { 'hatch.sail.low': ['x', 1] }, { 'hatch.sail.low': [NaN, 1] }, { nobody: [1, 1] }]) b.read(s); assert.ok(b.list.size === 7); });
 test('the deck one walks on is flat in the middle and falls off at the sides', () => { const d = deckShape(next); for (const z of [-44, -30, -5, 20, 30]) { assert.ok(Math.abs(d.heightAt(0, z) - LEVELS.deck) < 0.06, `${z}: ${d.heightAt(0, z)}`); assert.ok(d.heightAt(2.3, z) < d.heightAt(0, z)); assert.ok(Math.hypot(...d.slope(1.5, z)) < 0.25); } assert.ok(d.sailHalf(-17) > 1.5 && d.sailHalf(-30) === 0); });
 test('rooms, rules and description agree about where the trunks are', () => { for (const [k, [z, , low, top]] of Object.entries(OUTWAYS)) { const t = TRUNKS[k]; assert.equal(t.at[1], z); assert.ok(Math.abs(t.low - low) < 0.05 && Math.abs(t.top - top) < 0.01, k); assert.equal(zoneAt(0, (low + top) / 2, z).id, `trunk.${k}`); assert.equal(zoneAt(0, t.foot + 1, z).id, t.into); } assert.equal(zoneAt(0.9, LEVELS.grate + 1.6, -15).id, 'sail'); });
+test('the can round a trunk faces outwards and leaves both hatches free', () => { for (const [k, [z, , low, top]] of Object.entries(OUTWAYS)) { const P = canTriangles(k, z, low, top), mid = (low + top) / 2; let least = 9; for (let i = 0; i < P.length; i += 9) { const [a, b, c] = [0, 3, 6].map((j) => P.slice(i + j, i + j + 3)), u = b.map((v, j) => v - a[j]), v = c.map((q, j) => q - a[j]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], m = a.map((q, j) => (q + b[j] + c[j]) / 3); assert.ok(n[0] * m[0] + n[1] * (m[1] - mid) + n[2] * (m[2] - z) > 0, `${k} ${m}`); least = Math.min(least, ...[a, b, c].map((q) => Math.hypot(q[0], q[2] - z))); } assert.ok(least > TRUNKS[k].r - 0.02, `${k} ${least}`); } });
