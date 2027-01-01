@@ -2,11 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import next from '../src/dev/boats/next.js';
-import { createTopside } from '../src/dev/aboard/topside.js';
+import { createTopside, STEPS } from '../src/dev/aboard/topside.js';
 import { createHatches, CREW, LEVELS, SAILDOOR, TRUNKS } from '../src/dev/aboard/hatches.js';
 import { toWorld } from '../src/dev/aboard/sway.js';
 import { OUTWAYS, zoneAt } from '../src/dev/aboard/zones.js';
-import { deckShape } from '../src/dev/aboard/deckshape.js';
+import { canTriangles, deckShape } from '../src/dev/aboard/deckshape.js';
 
 const DT = 1 / 60, UP = -4.7; // the boat's middle when she lies at the surface
 function scene({ sea = () => 0, speed = 0, pose = { x: 300, y: UP, z: -200, h: 0.7, p: 0, r: 0 } } = {}) {
@@ -46,7 +46,8 @@ test('at speed the sea takes people off the fore deck, and holding on helps for 
 });
 test('a diving boat floats people off; they come back by the side of a slow boat, or are lost', () => {
   const q = outBy('aft'); q.run(1.5); q.use('hatch.aft.top'); q.run(3); q.run(12, {}, (n) => { n.pose.y -= 0.3 * DT; }); assert.equal(q.s.where, 'swim'); assert.ok(Math.abs(q.s.inWorld()[1]) < 0.2, 'not at the surface');
-  q.run(12, {}, (n) => { n.pose.y += 0.3 * DT; }); let on = false; for (let i = 0; i < 40 && !on; i++) { const t = q.s.targets(() => {}).find((o) => o.id === 'side'); if (t && !t.off) { t.use(); on = true; } else { const w = q.s.inWorld(), g = toWorld(q.now.pose, [0, 0, q.s.at[2]]); q.s.yaw = Math.atan2(g[0] - w[0], w[2] - g[2]); q.run(0.5, { ahead: 1 }); } } assert.ok(on, 'no way back aboard'); q.run(5); assert.equal(q.s.where, 'deck');
+  q.run(12, {}, (n) => { n.pose.y += 0.3 * DT; }); let on = false, told = null; for (let i = 0; i < 80 && !on; i++) { const t = q.s.targets(() => {}).find((o) => o.id === 'side'); if (t && !t.off) { t.use(); on = true; } else { if (t) told = t.off; const w = q.s.inWorld(), g = toWorld(q.now.pose, [0, 0, STEPS[1]]); q.s.yaw = Math.atan2(g[0] - w[0], w[2] - g[2]); q.run(0.5, { ahead: 1 }); } } assert.ok(on, 'no way back aboard'); assert.match(told ?? 'The steps are 2 m towards the bow', /^The steps are \d+ m towards the (bow|stern)$/);
+  for (let i = 0; i < 50; i++) { q.run(0.1); const [x, y, z] = q.s.at; if (q.s.going) assert.ok(y > q.s.shape.heightAt(x, z) - 0.02, `inside the hull at ${x}, ${y}`); } q.run(0.5); assert.equal(q.s.where, 'deck'); assert.ok(Math.abs(q.s.at[2] - STEPS[1]) < 0.5);
   const gone = outBy('aft'); gone.run(1.5); gone.use('hatch.aft.top'); gone.run(40, {}, (n) => { n.pose.y -= 0.5 * DT; }); gone.run(50); assert.equal(gone.s.where, 'lost'); assert.equal(gone.s.outside, false);
 });
 test('hatches: not against the sea, not onto somebody, and an open one under water is an inlet', () => {
@@ -62,3 +63,4 @@ test('the crew shuts what stands open before the boat dives, later if somebody i
 test('the hatches as another page tells them are checked', () => { const a = createHatches(), b = createHatches(); a.order('hatch.sail.low', true); for (let i = 0; i < 200; i++) a.step(DT); b.read(a.state()); assert.ok(b.passable('hatch.sail.low')); for (const s of [null, 7, { 'hatch.sail.low': ['x', 1] }, { 'hatch.sail.low': [NaN, 1] }, { nobody: [1, 1] }]) b.read(s); assert.ok(b.list.size === 7); });
 test('the deck one walks on is flat in the middle and falls off at the sides', () => { const d = deckShape(next); for (const z of [-44, -30, -5, 20, 30]) { assert.ok(Math.abs(d.heightAt(0, z) - LEVELS.deck) < 0.06, `${z}: ${d.heightAt(0, z)}`); assert.ok(d.heightAt(2.3, z) < d.heightAt(0, z)); assert.ok(Math.hypot(...d.slope(1.5, z)) < 0.25); } assert.ok(d.sailHalf(-17) > 1.5 && d.sailHalf(-30) === 0); });
 test('rooms, rules and description agree about where the trunks are', () => { for (const [k, [z, , low, top]] of Object.entries(OUTWAYS)) { const t = TRUNKS[k]; assert.equal(t.at[1], z); assert.ok(Math.abs(t.low - low) < 0.05 && Math.abs(t.top - top) < 0.01, k); assert.equal(zoneAt(0, (low + top) / 2, z).id, `trunk.${k}`); assert.equal(zoneAt(0, t.foot + 1, z).id, t.into); } assert.equal(zoneAt(0.9, LEVELS.grate + 1.6, -15).id, 'sail'); });
+test('the can round a trunk faces outwards and leaves both hatches free', () => { for (const [k, [z, , low, top]] of Object.entries(OUTWAYS)) { const P = canTriangles(k, z, low, top), mid = (low + top) / 2; let least = 9; for (let i = 0; i < P.length; i += 9) { const [a, b, c] = [0, 3, 6].map((j) => P.slice(i + j, i + j + 3)), u = b.map((v, j) => v - a[j]), v = c.map((q, j) => q - a[j]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], m = a.map((q, j) => (q + b[j] + c[j]) / 3); assert.ok(n[0] * m[0] + n[1] * (m[1] - mid) + n[2] * (m[2] - z) > 0, `${k} ${m}`); least = Math.min(least, ...[a, b, c].map((q) => Math.hypot(q[0], q[2] - z))); } assert.ok(least > TRUNKS[k].r - 0.02, `${k} ${least}`); } });

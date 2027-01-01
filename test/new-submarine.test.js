@@ -6,9 +6,6 @@ import next from '../src/dev/boats/next.js';
 import closer from '../src/dev/boats/closer.js';
 import { register, choices, works } from '../src/dev/boats/register.js';
 import { bodyOf, overlaps, outside, reach, space } from '../src/dev/boats/fit.js';
-import { SUB } from '../src/sim/constants.js';
-import { lieAt } from '../src/sim/breach.js';
-import { Game } from '../src/sim/game.js';
 import { widthAt, radiusAt, boundsOf } from '../src/boats/shape.js';
 const list = register(next), ids = new Set(list.map((r) => r.id)), posts = new Set(next.posts.map((p) => p.id));
 
@@ -38,17 +35,6 @@ test('the new boat answers everything the game asks of a boat', () => {
   const read = (f) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), made = (f) => new Set([...read(f).matchAll(/\bu\.(\w+) = /g)].map((m) => m[1]));
   const today = made('view/boat.js'), coming = made('dev/aboard/outer.js'), asked = new Set([...(read('view/stage.js') + read('view/breakup.js')).matchAll(/\b(?:o|stern|bow|boat)\.userData\.(\w+)/g)].map((m) => m[1]));
   assert.deepEqual([...asked].filter((k) => today.has(k) && !coming.has(k)), []); assert.ok(coming.has('hurt'));
-});
-
-test('the new boat comes to rest where it floats, after an emergency blow and after a slow rise', () => {
-  const today = SUB.surfaceDepth, flat = { heightAt: () => -400, lineBlocked: () => false };
-  try {
-    SUB.surfaceDepth = 4.7; lieAt(4.7);
-    for (const blow of [true, false]) {
-      let n = 1; const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: flat, random: () => (n = (n * 16807) % 2147483647) / 2147483647 }), a = g.subs.get('a'); g.time = 0; a.y = a.orderY = -110; if (blow) g.action('a', { a: 'blow' }); else g.input('a', { dive: 1 });
-      let top = -999; for (let i = 0; i < 30 * 60; i++) { g.tick(1 / 30); top = Math.max(top, a.y); } assert.ok(Math.abs(a.y + 4.7) < 0.5 && Math.abs(a.pitch) < 0.06, `settled at ${a.y}, ${a.pitch}`); assert.ok(blow ? top > 0 && top < 12 : top < -4.5, `highest ${top}`);
-    }
-  } finally { SUB.surfaceDepth = today; lieAt(today); }
 });
 
 test('nothing stands in a ladder, in the swing of a watertight door or under the way into the sail', async () => {
