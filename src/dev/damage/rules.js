@@ -150,6 +150,8 @@ function worth(s, j, seconds) {
 }
 const deepAt = (s, at) => { const r = roomAt(at[2]); return r ? over(s, s.dmg.levels ?? new Map(), r, at, s.dmg.up ?? [0, 1, 0]) : 0; };
 // A door that water holds can't be opened by hand
+const near = (at, id) => { const o = opening(next, id).at; return Math.hypot(at[0] - o[0], at[2] - o[2]) < 1 && Math.abs(at[1] - o[1]) < 2; };
+const atSill = (s, o) => o.rooms.some((r) => over(s, s.dmg.levels ?? new Map(), r, [o.at[0], o.sill, o.at[2]], s.dmg.up ?? [0, 1, 0]) > 0.02);
 function held(s, o) { const d = s.dmg, lv = d.levels ?? new Map(), up = d.up ?? [0, 1, 0], sill = [o.at[0], o.sill, o.at[2]]; return Math.abs(over(s, lv, o.rooms[0], sill, up) - over(s, lv, o.rooms[1], sill, up)) > D.held; }
 const wayFor = (s, a, b) => way(a, b, { shut: (id) => { const o = opening(next, id), q = s.dmg.doors.get(id); return q.st === 'jammed shut' || s.dmg.gone.has(o.rooms[0]) || s.dmg.gone.has(o.rooms[1]) || (!lets(q) && held(s, o)); }, level: (at) => deepAt(s, at) });
 function teams(g, s, dt) {
@@ -159,7 +161,7 @@ function teams(g, s, dt) {
     if (t.lost) continue; const room = roomAt(t.at[2]), fast = room && d.inflow[room] > 0 && (V.get(room).holds - d.water[room]) / d.inflow[room] < 8; if (room && ((fast && deepAt(s, t.at) > 1.2) || d.water[room] > V.get(room).holds * 0.97 || d.folded.has(room))) { t.lost = true; t.job = null; d.touched = true; say(g, s, { e: 'team', n: t.n, lost: 1 }); continue; }
     if (t.pause > 0) { t.pause -= dt; continue; } t.t += dt;
     if (t.stage === 1 && !t.way) { if (t.t >= D.fetch) { t.stage = 2; t.t = 0; t.way = t.job && wayFor(s, t.at, t.job.at); if (!t.way) { t.job = null; t.stage = 0; } } continue; }
-    if (t.way) { const q = along(t.way, t.t); t.at = q.at; if (q.door) { const o = d.doors.get(q.door); if (o.st === 'shut' || (o.st === 'moving' && o.by === t.n)) Object.assign(o, { st: 'open', by: t.n, t: 1.5 }); else if (o.by === t.n) o.t = 1.5; } if (!q.done) continue; t.way = null; t.t = 0; if (t.stage === 2) t.stage = 3; else if (t.stage === 4) t.stage = 0; continue; }
+    if (t.way) { const q = along(t.way, t.t); t.at = q.at; if (q.door) { const o = d.doors.get(q.door); if (o.st === 'shut' || (o.st === 'moving' && o.by === t.n)) Object.assign(o, { st: 'open', by: t.n, t: D.doorKept }); else if (o.st === 'open' && o.by != null) Object.assign(o, { by: t.n, t: D.doorKept }); } if (!q.done) continue; t.way = null; t.t = 0; if (t.stage === 2) t.stage = 3; else if (t.stage === 4) t.stage = 0; continue; }
     if (t.stage !== 3 || !t.job) continue; const j = t.job, deep = deepAt(s, j.at), reach = deep < 0.3 ? 1 : deep < 0.9 ? 0.6 : deep < 1.5 ? 0.3 : 0, rate = (j.by > 1 ? D.twice / j.by : 1) * reach * (s.fit.power > 0.45 ? 1 : s.fit.power > 0 ? 0.7 : 0.5) * (quiet ? (j.kind === 'plug' ? 0.5 : 0) : 1);
     if (!reach || Math.hypot(...j.at.map((v, i) => v - t.at[i])) > 1) { t.job = null; t.stage = 0; continue; } const all = Math.max(4, timeFor(j)); j.done = Math.min(1, j.done + (rate * dt) / all); j.todo = (1 - j.done) * all / Math.max(0.05, rate * j.by); if (j.kind === 'plug') { j.hole.left = Math.min(j.hole.left, 1 - j.done); if (j.done >= 1) j.hole.left = 0; }
     if (j.done < 1) continue; if (j.kind === 'mend') { d.health.set(j.target, 100); d.health.delete(j.target); d.parts = null; say(g, s, { e: 'part', id: j.target, state: 0 }); } else if (j.kind === 'free') { Object.assign(d.doors.get(j.target), { st: 'shut', t: 0 }); say(g, s, { e: 'door', id: j.target, state: 0 }); } else say(g, s, { e: 'sealed', n: j.target, room: j.room });
@@ -220,6 +222,7 @@ export function captain(g, s, dt) {
 /** One step of a boat, before the game moves it. Costs next to nothing for one that is whole */
 export function step(g, s, dt) {
   const d = s.dmg; if (d.touched || (d.touched = seaIn(s))) { const wet = flow(g, s, dt); if (!s.alive) return; d.slow = (d.slow ?? 0) + dt; if (d.slow >= 0.2) { soak(s, d.slow); reserves(g, s, d.slow); s.fit = fitOf(g, s); d.slow = 0; void wet; } command(g, s); teams(g, s, dt); }
+  for (const [id, o] of d.doors) if (o.t > 1.5 && o.st === 'open' && o.by != null && !d.teams.some((t) => t.way && !t.lost && near(t.at, id)) && atSill(s, opening(next, id))) o.t = 1.5; // water is there: shut it behind them
   for (const [id, o] of d.doors) if (o.t > 0 && (o.t -= dt) <= 0) { o.t = 0; if (o.st === 'moving') { o.st = o.to ? 'open' : 'shut'; say(g, s, { e: 'door', id, state: o.to ? 1 : 0 }); } else if (o.st === 'open' && o.by != null) Object.assign(o, { st: 'moving', to: 0, t: 1, by: null }); }
   const want = s.fit.limit; s.limit = want > s.limit ? s.limit : Math.max(want, s.limit - SUB.weak.give * dt); if (s.alive) press(g, s, dt);
   // What the rest of the game still reads of the old systems: 0, or something over it while it doesn't work
