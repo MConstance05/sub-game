@@ -36,7 +36,7 @@ def way_out(m, k, floor=2.9):
         [m.pipe([[s * .17, y - .01, -r - .04], [s * .17, y - .17, -r - .03], [s * .07, y - .17, -r - .03]], .012, K['yellow'], 'steel', 7, bend=.03) for s in (-1, 1)]
         with m.push((0, y + .10, out + .016)): m.box(.46, .07, .004, K['white'], 'plastic', r=.001); m.word(w['room'], .045, at=(0, 0, .003), ink=0x15181a)
         with m.push((out - .05, y - .026, 0), ('x', np.pi / 2)): m.box(.09, .16, .006, K['white'], 'plastic', r=.001); m.word('SHUT', .018, at=(0, .05, .004), ink=0x1e5a33); m.word('BEFORE', .014, at=(0, .0, .004), ink=0x15181a); m.word('DIVING', .014, at=(0, -.04, .004), ink=0x15181a)
-        with m.push((-(out + .055), y + .03, 0)): m.box(.085, .05, .22, STEEL, 'paint', r=.008); m.push((0, -.0265, 0), ('x', np.pi / 2)); m.lamp('red', .05, .17, 1.3); m.pop() # a small red lamp on the collar: at night the way out is found from below
+        with m.push((-(out + .055), y + .03, 0)): m.box(.085, .05, .22, STEEL, 'paint', r=.008); m.push((0, -.0265, 0), ('x', np.pi / 2)); m.lamp('low', .05, .17, .8); m.pop() # a small lamp on the collar, red at night and from its own battery in an emergency: the way out is found from below
         with m.mover(f'hatch.{k}.low', (0, y, r + HINGE), (1, 0, 0), turn=1.62): lid(m, r - .006, y + .004, -1); dogs(m, r, y - .03, 8, -1); hinge(m, r, y - .01, -1)
         with m.mover(f'wheel.{k}.low', (0, y, 0), (0, 1, 0), with_=f'hatch.{k}.low'), m.push((0, y - .135, 0)): wheel(m, .17, K['red'], 5); m.rod(.022, .07, STEEL, 'steel', 12)
         with m.mover(f'ladder.{k}', (0, 0, 0), (0, 1, 0), hidden=True): ladder(m, floor + .01, y + .18, -r + .07, feet=True)
