@@ -52,16 +52,19 @@ class Mesh:
                 a, b = [(1, 2), (2, 0), (0, 1)][ax]
                 for x in (-1, 1):
                     for y in (-1, 1):
-                        k = lambda f, e: corner[(f, *[e if j == ax else (x if j == a else y) for j in range(3)])]; T += [[k(a, -1), k(a, 1), k(b, 1)], [k(a, -1), k(b, 1), k(b, -1)]]
+                        k = lambda f, e: corner[(f, *[e if j == ax else (x if j == a else y) for j in range(3)])]; q = [k(b, -1), k(b, 1)]
+                        if r > .0035 and 2 * s[ax] > .12: # a long edge carries the pattern of the side it starts from on round the corner, instead of squeezing what lies between two sides into it
+                            u = np.concatenate(U)[[k(a, -1), k(a, 1)]]; first = (1, 2, 0)[a]; u[:, (0 if first == b else 1) ^ (a == 0)] += y * r * 1.41; P.append(C[q]); N.append(np.concatenate(N)[q]); U.append(u); q = [n, n + 1]; n += 2
+                        T += [[k(a, -1), k(a, 1), q[1]], [k(a, -1), q[1], q[0]]]
             for x in (-1, 1):
                 for y in (-1, 1):
                     for z in (-1, 1): T.append([corner[(f, x, y, z)] for f in range(3)])
-            T = np.array(T); nn = np.cross(C[T[:, 1]] - C[T[:, 0]], C[T[:, 2]] - C[T[:, 0]]); mid = np.concatenate(N)[T].sum(1); T[(nn * mid).sum(1) < 0] = T[(nn * mid).sum(1) < 0][:, ::-1]; F.append(T)
+            C = np.concatenate(P); T = np.array(T); nn = np.cross(C[T[:, 1]] - C[T[:, 0]], C[T[:, 2]] - C[T[:, 0]]); mid = np.concatenate(N)[T].sum(1); T[(nn * mid).sum(1) < 0] = T[(nn * mid).sum(1) < 0][:, ::-1]; F.append(T)
         self.add(np.concatenate(P) + at, np.concatenate(N), np.concatenate(U), np.concatenate(F), col, surf)
     def soft(self, w, h, l, col, surf='vinyl', power=5, n=7, at=(0, 0, 0), puff=0.0):
         """A cushion: between a box and an ellipsoid"""
         th, ph = np.meshgrid(np.linspace(0, 2 * np.pi, n * 4 + 1), np.linspace(-np.pi / 2, np.pi / 2, n * 2 + 1)); d = np.stack([np.cos(ph) * np.cos(th), np.sin(ph), np.cos(ph) * np.sin(th)], -1); k = (np.abs(d) ** power).sum(-1) ** (-1 / power); p = d * k[..., None] * np.array([w, h, l]) / 2; g = np.sign(d) * np.abs(d * k[..., None]) ** (power - 1) / np.array([w, h, l])
-        i = np.arange(th.size).reshape(th.shape); q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); self.add(p + np.asarray(at), unit(g), np.stack([p[..., 0] + p[..., 1] * 0.5, p[..., 2] + p[..., 1] * 0.5], -1), np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]), col, surf)
+        i = np.arange(th.size).reshape(th.shape); q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); e = unit(g) ** 2; low = h / 2 - p[..., 1]; self.add(p + np.asarray(at), unit(g), np.stack([p[..., 0] + np.sign(p[..., 0]) * low * e[..., 0], p[..., 2] + np.sign(p[..., 2]) * low * e[..., 2]], -1), np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]), col, surf)
     def turned(self, prof, col, surf='steel', n=20, at=(0, 0, 0), sharp=35, arc=(0, 2 * np.pi)):
         """A turned part: (radius, height) from below to above, about y. Edges sharper than `sharp` degrees stay edges"""
         pr = np.asarray(prof, float); d = np.diff(pr, axis=0); keep = np.linalg.norm(d, axis=1) > 1e-6; d = unit(d); nrm = np.stack([d[:, 1], -d[:, 0]], -1); rows = []
@@ -100,7 +103,7 @@ class Mesh:
             f = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); c = np.cross(P.reshape(-1, 3)[f[0, 1]] - P.reshape(-1, 3)[f[0, 0]], P.reshape(-1, 3)[f[0, 2]] - P.reshape(-1, 3)[f[0, 0]]); f = f if np.dot(c, N[0, 0]) > 0 else f[:, ::-1]; w = np.linalg.norm(b - a); self.add(P, N, np.stack([np.repeat(ln[:, None], 2, 1), np.repeat(np.array([[0, w]]), len(p), 0)], -1), f, col, surf)
     def plate(self, outline, thick, col, surf='paint', plane='xy', at=(0, 0, 0), sharp=30):
         """A flat piece with any outline (counterclockwise), thick towards the third axis"""
-        o = np.asarray(outline, float); ax = {'xy': (0, 1, 2), 'zy': (2, 1, 0), 'xz': (0, 2, 1)}[plane]; f = np.array(ears(o)); at = np.asarray(at, float)
+        o = np.asarray(outline, float); x_, y_ = o[:, 0], o[:, 1]; o = o[::-1] if (x_ * np.roll(y_, -1) - np.roll(x_, -1) * y_).sum() < 0 else o; ax = {'xy': (0, 1, 2), 'zy': (2, 1, 0), 'xz': (0, 2, 1)}[plane]; f = np.array(ears(o)); at = np.asarray(at, float)
         def put(q, h): p = np.zeros((len(q), 3)); p[:, ax[0]], p[:, ax[1]], p[:, ax[2]] = q[:, 0], q[:, 1], h; return p + at
         flip = plane != 'xy'
         for h, sg in ((0, -1), (thick, 1)): n = np.zeros(3); n[ax[2]] = sg; g = f if (sg > 0) != flip else f[:, ::-1]; self.add(put(o, h), np.repeat(n[None], len(o), 0), o, g, col, surf)
@@ -109,7 +112,7 @@ class Mesh:
             k = (j + 1) % m; a, b = nn[j], nn[j]
             if np.dot(nn[j - 1], nn[j]) > np.cos(np.radians(sharp)): a = unit(nn[j - 1] + nn[j])
             if np.dot(nn[k], nn[j]) > np.cos(np.radians(sharp)): b = unit(nn[k] + nn[j])
-            q = o[[j, k]]; P = np.concatenate([put(q, 0), put(q, thick)]); N = np.zeros((4, 3)); N[[0, 2]] = put(a[None], 0) - at; N[[1, 3]] = put(b[None], 0) - at; F = np.array([[0, 1, 3], [0, 3, 2]]); self.add(P, N, [[0, 0], [1, 0], [0, thick], [1, thick]], F if not flip else F[:, ::-1], col, surf)
+            q = o[[j, k]]; P = np.concatenate([put(q, 0), put(q, thick)]); N = np.zeros((4, 3)); N[[0, 2]] = put(a[None], 0) - at; N[[1, 3]] = put(b[None], 0) - at; F = np.array([[0, 1, 3], [0, 3, 2]]); self.add(P, N, o[[j, k, j, k]] + np.array([[0, 0], [0, 0], [1, 1], [1, 1]]) * nn[j] * thick, F if not flip else F[:, ::-1], col, surf)
 
 def ears(o):
     idx, out = list(range(len(o))), []; cross = lambda a, b, c: (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); area = sum(o[i - 1][0] * o[i][1] - o[i][0] * o[i - 1][1] for i in range(len(o)))

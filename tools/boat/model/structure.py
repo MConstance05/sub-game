@@ -76,7 +76,7 @@ def deck(m, d, col=0x4c565c, surf='floor', mats=(), plates=(), wide=None, holes=
         with m.push((x, d.y + .0015, z), UP): m.plate(rounded(w, l, .03, 3), .0035, 0x59636a, 'floor'); screws(m, [(a, b) for a in (-w / 2 + .04, w / 2 - .04) for b in (-l / 2 + .04, 0, l / 2 - .04)], .008, z=.0035)
 def coaming(m, x, y, z, e=.4):
     """Round the opening of a ladder in the floor: a low sill and the thickness of the plate. The rail round it is `rail`"""
-    for s in (-1, 1): m.box(.03, .17, 2 * e + .03, PALE, r=.004, at=(x + s * e, y - .045, z)); m.box(2 * e + .03, .17, .03, PALE, r=.004, at=(x, y - .045, z + s * e)); m.box(.05, .006, 2 * e, K['yellow'], 'plastic', r=.001, at=(x + s * (e + .04), y + .003, z))
+    for s in (-1, 1): m.box(.03, .17, 2 * e + .03, PALE, r=.004, at=(x + s * e, y - .045, z)); m.box(2 * e - .026, .17, .03, PALE, r=.004, at=(x, y - .045, z + s * e)); m.box(.05, .006, 2 * e, K['yellow'], 'plastic', r=.001, at=(x + s * (e + .04), y + .003, z))
 def rail(m, pts, y, h=1.0, col=K['trim']):
     """A handrail along points [x, z], with posts and a lower bar"""
     p = np.array([[x, 0, z] for x, z in pts], float); m.pipe(p + [0, y + h, 0], .017, col, 'steel', 10, bend=.06); m.pipe(p + [0, y + h * .52, 0], .011, col, 'steel', 8, bend=.06); ln = np.linalg.norm(np.diff(p, axis=0), axis=1)
@@ -103,39 +103,62 @@ def ladder(m, d):
     """The ladders of this room: up to the deck above, and the top of those that come from below"""
     for l in d.ladders:
         x, z = l['at']; s = -np.sign(l['off'][0]) or 1.; lo = d.y if l in d.up else None; w = .2
-        ends = ([(d.y, LEVELS[d.no - 2] + .0)] if l in d.up else []) + ([(d.y - .34, d.y + .0)] if l in d.down else []) # s: the side away from where one steps off
+        ends = ([(d.y, LEVELS[d.no - 2] - .34)] if l in d.up else []) + ([(d.y - .34, d.y + .0)] if l in d.down else []) # s: the side away from where one steps off
         for a, b in ends:
             for q in (-w, w): m.box(.055, b - a, .016, K['trim'], 'steel', r=.003, at=(x + s * .17, (a + b) / 2, z + q)); 
             for y in np.arange(np.ceil((a - d.y) / .28) * .28 + d.y + (.28 if a == d.y else 0), b - .02, .28): m.box(.045, .022, 2 * w, K['steel'], 'tread', r=.004, at=(x + s * .17, y, z))
             for y in (a + .25, b - .3): 
                 if b - a > 1: [m.box(.16, .03, .03, K['trim'], 'steel', r=.003, at=(x + s * .26, y, z + q)) for q in (-w, w)]
         if l in d.down: # grips to hold on to, above the opening
-            for q in (-w - .06, w + .06): m.pipe([[x + s * .4, d.y, z + q], [x + s * .4, d.y + 1.02, z + q], [x + s * .17, d.y + 1.02, z + q], [x + s * .17, d.y + .1, z + q]], .016, K['yellow'], 'steel', 9, bend=.08)
+            for q in (-w - .06, w + .06): m.pipe([[x + s * .4, d.y, z + q], [x + s * .4, d.y + 1.02, z + q], [x + s * .17, d.y + 1.02, z + q], [x + s * .17, d.y - .12, z + q]], .016, K['yellow'], 'steel', 9, bend=.08); m.box(.04, .03, .07, K['trim'], 'steel', r=.003, at=(x + s * .17, d.y - .07, z + np.sign(q) * (w + .03))); m.turned([[.04, 0], [.04, .008], [.018, .016]], K['yellow'], 'steel', 10, at=(x + s * .4, d.y, z + q))
 
+def cutout(m, x, y0, y1, w, O, r=.2, c=.1, margin=-.01, col=0xa2aaa0):
+    """A door's opening in a wall that was laid in squares of c metres from O: answers which squares to leave out, and fills what is left between them and the frame with plates that follow its round corners. Draws in the plane of the wall, front towards +z"""
+    lo = lambda v, o: np.floor((v - .035 - o) / c) * c + o; hi = lambda v, o: np.ceil((v + .035 - o) / c) * c + o; X0, X1, Y0, Y1 = lo(x - w / 2, O[0]), hi(x + w / 2, O[0]), lo(y0, O[1]), hi(y1, O[1]); mx, my = x, (y0 + y1) / 2
+    o = rounded(w + 2 * margin, y1 - y0 + 2 * margin, r + margin, 8) + [mx, my]; e = [[X1, Y1], [X0, Y1], [X0, Y0], [X1, Y0]]; P, F = [], []
+    def tri(a, b, c_): n = len(P); P.extend([a, b, c_]); F.append([n, n + 1, n + 2])
+    k = 9 # points of each corner's arc
+    def strip(A, B): # from one row of points to the next, with a row between them, so that the light does not run in long streaks
+        M = [(a + b) / 2 for a, b in zip(A, B)]
+        for U, V in ((A, M), (M, B)): 
+            for i in range(len(U) - 1): tri(U[i], V[i], V[i + 1]); tri(U[i], V[i + 1], U[i + 1])
+    for q in range(4):
+        arc = o[q * k:(q + 1) * k]; corner = np.array(e[q]); a, b = arc[0], o[((q + 1) * k) % (4 * k)]; nxt = np.array(e[(q + 1) % 4])
+        mid = [(p_ + corner) / 2 for p_ in arc]
+        for i in range(k - 1): tri(arc[i], mid[i], mid[i + 1]); tri(arc[i], mid[i + 1], arc[i + 1]); tri(mid[i], corner, mid[i + 1])
+        side = arc[-1]; n = max(1, int(round(np.linalg.norm(nxt - corner) / c))) # the straight strip to the next corner, in steps as long as the squares
+        I = [side + (b - side) * t for t in np.linspace(0, 1, n + 1)]; W = [corner + (nxt - corner) * t for t in np.linspace(0, 1, n + 1)]
+        strip(I, W)
+    P = np.array(P); P = np.concatenate([P, np.zeros((len(P), 1))], 1); F = np.array(F); flip = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])[:, 2] < 0; F[flip] = F[flip][:, ::-1]
+    m.add(P, np.broadcast_to([0., 0, 1], P.shape), P[:, :2] - O, F, col, 'paint'); return lambda p: X0 < p[0] < X1 and Y0 < p[1] < Y1
+def round_off(m, r):
+    """Cuts the flat wall drawn last to the round of the hull: points outside the circle r move onto it, so that no steps show along the lining and no point stands in the dark behind it"""
+    P, F, n = m.P[-1], m.F[-1], m.n - len(m.P[-1]); h = np.hypot(P[:, 0], P[:, 1]); out = h > r; m.F[-1] = F[~out[F - n].all(1)]; was = P[:, :2].copy(); P[out, :2] *= (r / h[out])[:, None]; m.U[-1] = m.U[-1] + (P[:, :2] - was) * [np.sign(m.M[0, 0]), 1]
 def bulkhead(m, d, end, doors=(), col=0xa2aaa0, label=None, stiff=None, holes=None, seals=None, marks=True):
     """The watertight wall at an end of the room, 0 towards the bow, 1 towards the stern, seen from inside. doors: names in the description. Returns z of its face and the direction to the room"""
     z = (d.z0, d.z1)[end]; g = 1 if end == 0 else -1; top = d.top if d.top is not None else SKIN; R = float(d.R(z)); DD = [d.doors[q] for q in doors]; m.cell = .1
     def inside(p):
-        if np.hypot(p[0], p[1]) > R - .02: return True
+        if np.hypot(p[0], p[1]) > R + .1: return True
         if holes is not None and holes(p): return True
-        return any(abs(p[0] - q['at'][0]) < q['wide'] / 2 - .02 and q['sill'] + .02 < p[1] - d.y < q['top'] - .02 for q in DD)
+        return any(c(p) for c in cuts)
     with m.push((0, 0, z), ('y', 0 if g > 0 else np.pi)):
-        h = top - d.y; m.grid((-5.9, d.y - .02, 0), (11.8, 0, 0), (0, h + .05, 0), col, hole=lambda p: inside(p * [1, 1, 1]), nu=118, nv=int((h + .05) / .1)); m.cell = .14; busy = lambda x, w=.12: any(abs(x - q['at'][0]) < q['wide'] / 2 + w for q in DD)
+        h = top - d.y; nv = int((h + .05) / .1); cuts = [cutout(m, g * q['at'][0], d.y + q['sill'], d.y + q['top'], q['wide'], (-5.9, d.y - .02), col=col) for q in DD]; m.grid((-5.9, d.y - .02, 0), (11.8, 0, 0), (0, nv * .1, 0), col, hole=inside, nu=118, nv=nv); round_off(m, R - .096); rest = h + .05 - nv * .1; rest > .002 and (m.grid((-5.9, d.y - .02 + nv * .1, 0), (11.8, 0, 0), (0, rest, 0), col, hole=inside, nu=118, nv=1), round_off(m, R - .096)); m.cell = .14; busy = lambda x, w=.12: any(abs(x - g * q['at'][0]) < q['wide'] / 2 + w for q in DD)
         for x in (stiff if stiff is not None else np.arange(-5.4, 5.41, .6)):
             r = R - .25; hh = min(h - .02, np.sqrt(max(0, r * r - x * x)) - d.y) if d.top is None or True else h; lo = 0
             if d.y < 0: lo = max(0, -np.sqrt(max(0, r * r - x * x)) - d.y)
             if busy(x) or hh - lo < .3: continue
             m.box(.014, hh - lo, .1, col, r=.003, at=(x, d.y + (hh + lo) / 2, .05), skip='zyY'); m.box(.09, hh - lo, .012, col, r=.003, at=(x, d.y + (hh + lo) / 2, .106), skip='yY')
         for q in DD:
-            oy0, oy1, w = d.y + q['sill'], d.y + q['top'], q['wide']; m.box(w + 1.4, .09, .012, col, r=.003, at=(0, oy1 + .2, .106)); m.box(w + 1.4, .014, .1, col, r=.003, at=(0, oy1 + .2, .05)) if oy1 + .3 < top else None
-            with m.push((q['at'][0], (oy0 + oy1) / 2, 0)):
+            oy0, oy1, w = d.y + q['sill'], d.y + q['top'], q['wide']; gx = g * q['at'][0]; m.box(w + 1.4, .09, .0124, col, r=.003, at=(gx, oy1 + .2, .1066)); m.box(w + 1.4, .014, .098, col, r=.003, at=(gx, oy1 + .2, .05)) if oy1 + .3 < top else None
+            with m.push((gx, (oy0 + oy1) / 2, 0)):
                 o = rounded(w, oy1 - oy0, .2, 8); path = np.concatenate([o, o[:1]]); path = np.stack([path[:, 0], path[:, 1], 0 * path[:, 0]], -1)
+                m.throats.append([g * gx, oy0, oy1, w, z, g])
                 if g > 0: m.sweep([[-.02, -.09], [.0, -.09], [.0, .07], [.035, .07], [.035, .10], [-.09, .10], [-.09, .0], [-.02, .0]], path, 0x8b938c, up=(0, 0, 1)); m.sweep([[-.052, .1], [-.03, .1], [-.03, .108], [-.052, .108]], path, K['dark'], 'rubber', up=(0, 0, 1)) # the side the leaf closes on
-                else: m.sweep([[-.02, -.09], [.0, -.09], [.0, .05], [-.07, .05], [-.07, .0], [-.02, .0]], path, 0x8b938c, up=(0, 0, 1)); m.sweep([[-.0, -.05], [.004, -.05], [.004, .048], [-.0, .048]], path, K['dark'], 'rubber', up=(0, 0, 1)) if False else None
-            m.box(w, .012, .16, K['steel'], 'tread', at=(q['at'][0], oy0 + .006, 0))
-            if label: m.word(label, .05, at=(q['at'][0], oy1 + .1, .003), ink=0x1c1f20)
+                else: m.sweep([[.0, -.06], [.0, .05], [-.07, .05], [-.07, .0], [-.018, .0], [-.018, -.06]], path, 0x8b938c, up=(0, 0, 1)) # meets the frame of the other side in the middle of the wall; what leads on to the leaf belongs to the door (src/dev/aboard/door.js)
+            m.box(w - .42, .008, .1, K['steel'], 'tread', r=.002, at=(gx, oy0 + .0205, 0))
+            if label: m.word(label, .046, at=(gx, oy1 + .2, .1132), ink=0x1c1f20) # on the stiffener over the door, where the open leaf does not hide it
             if marks:
-                with m.push((q['at'][0] - w / 2 - .32, d.y + 1.75, .002)): m.box(.3, .11, .004, K['yellow'], 'plastic', r=.001); m.word('WATERTIGHT DOOR', .026, at=(0, .02, .0026), ink=0x111111); m.word('KEEP CLEAR', .02, at=(0, -.018, .0026), ink=0x111111)
+                with m.push((gx - w / 2 - .44, d.y + 1.75, .002)): m.box(.3, .11, .004, K['yellow'], 'plastic', r=.001); m.word('WATERTIGHT DOOR', .026, at=(0, .02, .0026), ink=0x111111); m.word('KEEP CLEAR', .02, at=(0, -.018, .0026), ink=0x111111)
     return z, g
 def on(m, z, g, x, h, y, out=.0):
     """Where something hangs on a bulkhead: x as one sees it in the boat, h above the floor y. Use with `with`; its +z looks into the room"""
@@ -194,11 +217,11 @@ def lanterns(m, d, at):
         with m.push((x, d.y + h, z), ('y', turn)): lantern(m)
 def air(m, x, y, z):
     """A manifold of the emergency breathing air, with its quick couplings below"""
-    m.box(.07, .06, .30, K['red'], r=.008, at=(x, y, z)); [m.turned([[.014, -.05], [.017, -.03], [.012, -.028], [.012, .0]], K['brass'], 'steel', 10, at=(x, y - .03, z - .11 + j * .073)) for j in range(4)]; m.word('AIR', .03, at=(x, y, z + .151), ink=0xffffff)
+    m.box(.07, .06, .30, K['red'], r=.008, at=(x, y, z)); [m.turned([[0, -.05], [.014, -.05], [.017, -.03], [.012, -.028], [.012, .0]], K['brass'], 'steel', 10, at=(x, y - .03, z - .11 + j * .073)) for j in range(4)]; m.word('AIR', .03, at=(x, y, z + .1512), ink=0xffffff); [m.hold((x, y + .03, z + q), (0, 1, 0), .9, .007, K['trim']) for q in (-.1, .1)]
 def hull_boxes(m, d, zs, s, h=1.5, seed=4, names=(), skip=()):
     """Junction boxes, starters and gauges on the hull's side between the frames"""
     rnd = np.random.default_rng(seed)
     for k, z in enumerate(zs):
         if k in skip: continue
         w, hh, dd = rnd.uniform(.34, .6), rnd.uniform(.3, .55), rnd.uniform(.12, .2); p, t = side(d, h + rnd.uniform(-.1, .1), z, s, .0)
-        with m.push(p, t): cabinet(m, w, hh, dd, [PALE, 0x9aa39c, 0x767e80, K['cream']][int(rnd.integers(4))], names[k % len(names)] if names else None, door=rnd.random() > .3); [m.pipe([[q, -hh / 2, dd / 2], [q, -hh / 2 - .12, dd / 2], [q + .03, -hh / 2 - .3, .0], [q + .03, -hh / 2 - .7, -.05]], .011, K['cable'], 'rubber', 6, bend=.06) for q in (-w * .25, 0, w * .2)]
+        with m.push(p, t): cabinet(m, w, hh, dd, [PALE, 0x9aa39c, 0x767e80, K['cream']][int(rnd.integers(4))], names[k % len(names)] if names else None, door=rnd.random() > .3); [m.pipe([[q, -hh / 2, dd / 2], [q, -hh / 2 - .12, dd / 2], [q + .03, -hh / 2 - .3, .0], [q + .03, -hh / 2 - .7, -.05], [q + .03, -hh / 2 - .76, -.24]], .011, K['cable'], 'rubber', 6, bend=.06) for q in (-w * .25, 0, w * .2)]

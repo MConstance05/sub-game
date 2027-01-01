@@ -7,7 +7,7 @@ K = INK
 
 class Room(Mesh):
     """A mesh that also remembers its screens, lamps, lettering and small lights"""
-    def __init__(self, cell=0.14, seed=3): super().__init__(cell); self.screens, self.lamps, self.words, self.dots, self.panes = [], [], [], [], []; self.rnd = np.random.default_rng(seed); self.names, self.tags, self.now, self.movers = [''], [], 0, {}
+    def __init__(self, cell=0.14, seed=3): super().__init__(cell); self.screens, self.lamps, self.words, self.dots, self.panes = [], [], [], [], []; self.rnd = np.random.default_rng(seed); self.names, self.tags, self.now, self.movers, self.holds, self.throats = [''], [], 0, {}, [], []
     def add(self, *a, **k): super().add(*a, **k); self.tags.append(self.now)
     def part(self, name):
         """`with m.part('tube.0'):` what is drawn now belongs to this piece of the description: damage can later find, tint, bend or take away just these triangles"""
@@ -15,7 +15,23 @@ class Room(Mesh):
     def mover(self, name, pivot, axis, **k):
         """The same for a piece that moves by itself: a door, a wheel, a tray. pivot and axis are in the boat's metres, or in those of the place where one is now"""
         M = self.M; self.movers[name] = dict(pivot=(M @ np.asarray(pivot, float) + self.T).tolist(), axis=unit(M @ np.asarray(axis, float)).tolist(), **k); return _Part(self, name)
-    def merge(self, o, at=(0, 0, 0), *turns): n = len(o.P); super().merge(o, at, *turns); self.tags += [self.now] * n
+    def merge(self, o, at=(0, 0, 0), *turns):
+        n = len(o.P); super().merge(o, at, *turns); self.tags += [self.now] * n
+        with self.push(at, *turns): self.holds += [(self.M @ p + self.T, self.M @ v, self.now, *rest) for p, v, _, *rest in o.holds]
+    def hold(self, at, way, most=.9, r=.006, col=None, surf='steel', wide=None, foot=True):
+        """A hanger or bracket from `at` in the direction `way` to whatever stands there when the room is finished (settle); nothing is drawn if there is nothing within `most` metres. wide: (w, h) for a flat bracket instead of a round bar"""
+        self.holds.append((self.M @ np.asarray(at, float) + self.T, unit(self.M @ np.asarray(way, float)), self.now, most, r, K['steel'] if col is None else col, surf, wide, foot))
+    def settle(self):
+        """Draws the hangers and brackets, each exactly as long as it has to be. Once, when everything else is in its place (build_room.py)"""
+        if not self.holds: return self
+        from embreex import rtcore_scene as rtcs; from embreex.mesh_construction import TriangleMesh
+        P, F = np.concatenate(self.P), np.concatenate(self.F); scene = rtcs.EmbreeScene(); TriangleMesh(scene, P[F].astype(np.float32)); at = np.array([h[0] for h in self.holds]); way = np.array([h[1] for h in self.holds]); hit = scene.run((at + way * .003).astype(np.float32), way.astype(np.float32), output=True); far = np.where(hit['primID'] >= 0, hit['tfar'], 9.) + .003; was, mt = self.now, (self.M, self.T)
+        for (p, v, tag, most, r, col, surf, wide, foot), t in zip(self.holds, far):
+            if t > most or t < .006: continue
+            e = unit(np.cross(v, [0, 1., 0] if abs(v[1]) < .9 else [1., 0, 0])); self.now, self.M, self.T = tag, np.stack([e, v, np.cross(e, v)], 1), p # its own y points to where it goes
+            if wide: self.box(wide[0], t + .018, wide[1], col, surf, r=.003, at=(0, t / 2 - .005, 0), skip='yY')
+            else: self.turned([[r, -.004], [r, t + .004]], col, surf, 7); foot and t > .05 and self.turned([[r * .9, t - .005], [r * 3.2, t - .005], [r * 3.2, t + .003]], col, surf, 10)
+        self.now, (self.M, self.T), self.holds = was, mt, []; return self
     def _quad(self, w, h, at=(0, 0, 0)): p = np.array([[-w / 2, -h / 2, 0], [w / 2, -h / 2, 0], [w / 2, h / 2, 0], [-w / 2, h / 2, 0]]) + np.asarray(at); return p @ self.M.T + self.T
     def screen(self, id, w, h, at=(0, 0, 0)): self.screens.append(dict(id=id, p=self._quad(w, h, at), size=(w, h)))
     def glass(self, w, h, at=(0, 0, 0), tint=0xd9c56a): self.panes.append(dict(p=self._quad(w, h, at), c=tint)) # clear glass, faintly tinted, with the room in it; seen from +z
@@ -46,7 +62,7 @@ def seat(m, col=K['seat'], arms=True, head=False):
     m.turned([[0.085, .045], [0.06, .07], [0.042, .1], [0.042, .26], [0.052, .262], [0.052, .3], [0.03, .3], [0.03, .36]], K['trim'], 'steel', 18); m.box(0.3, 0.03, 0.28, K['graphite'], at=(0, 0.365, 0)); m.box(0.43, 0.022, 0.42, K['dark'], 'plastic', r=.01, at=(0, 0.386, 0.0))
     m.pipe([[.12, .37, -.02], [.27, .37, -.02], [.29, .372, -.02]], .007, K['steel'], 'steel', 6); m.rod(.013, .04, K['dark'], 'plastic', 8, at=(.29, .352, -.02)) # height lever
     m.soft(0.47, 0.105, 0.47, col, at=(0, 0.437, -0.005), power=5, n=9); m.soft(.36, .05, .34, col, at=(0, .474, -.01), power=4, n=6)
-    for s in (-1, 1): m.pipe([[s * .235, .44, -.22], [s * .235, .44, .21]], .006, K['dark'], 'vinyl', 6) # piping of the cushion
+    for s in (-1, 1): m.pipe([[s * .205, .44, -.225], [s * .235, .44, -.205], [s * .235, .44, .195], [s * .205, .44, .215]], .006, K['dark'], 'vinyl', 6) # piping of the cushion
     with m.push((0, 0.40, 0.235), ('x', 0.17)):
         m.box(0.10, 0.26, 0.022, K['trim'], 'steel', at=(0, 0.1, 0.045)); m.soft(0.44, 0.46, 0.085, col, at=(0, 0.36, 0.0), power=5, n=9); m.soft(.34, .3, .05, col, at=(0, .33, -.027), power=4, n=6); m.box(.36, .4, .014, K['dark'], 'plastic', r=.006, at=(0, .36, .046))
         for y in (.24, .48): m.pipe([[-.17, y, -.052], [.17, y, -.052]], .0035, K['dark'], 'vinyl', 5)
@@ -61,8 +77,8 @@ def handle(m, h, out=0.045, r=0.009, col=K['dark']): m.pipe([[0, -h / 2, 0], [0,
 def monitor(m, id, w=0.80, h=0.485, deep=0.075, buttons=True, handles=True):
     """A bolted display: frame, bezel, glass set back, handles on both sides; its glass looks at +z, zero in the middle of the glass"""
     b = 0.028; m.box(w, h, deep, K['bezel'], 'plastic', r=.012, at=(0, 0, -deep / 2 - .004), skip='Z'); o = rounded(w - .004, h - .004, .014, 3); W, H = w - 2 * b, h - 2 * b - .012
-    for s in (-1, 1): m.box(b, h - .02, .012, K['bezel'], 'plastic', r=.004, at=(s * (w / 2 - b / 2 - .002), 0, .002)); m.box(w - .02, b, .012, K['bezel'], 'plastic', r=.004, at=(0, s * (h / 2 - b / 2 - .002), .0021))
-    m.box(w - 2 * b, .013, .009, K['bezel'], 'plastic', r=.003, at=(0, -h / 2 + b + .0045, .0015)); m.screen(id, W, H, at=(0, .006, -.002))
+    for s in (-1, 1): m.box(b, h - .02, .012, K['bezel'], 'plastic', r=.004, at=(s * (w / 2 - b / 2 - .002), 0, .002)); m.box(w - 2 * b + .002, b, .012, K['bezel'], 'plastic', r=.002, at=(0, s * (h / 2 - b / 2 - .002), .0015))
+    m.box(w - 2 * b, .016, .009, K['bezel'], 'plastic', r=.003, at=(0, -h / 2 + b + .0055, .0005)); m.screen(id, W, H, at=(0, .006, -.002))
     if buttons:
         for k in range(8): m.box(.016, .006, .004, K['key'], 'plastic', r=.0015, at=(-.11 + k * .0315, -h / 2 + b / 2, .0095))
         m.dot(0x59e08a, .0022, at=(w / 2 - .05, -h / 2 + b / 2, .0095)); m.word('EAGLE  D-32' if w > .7 else 'D-22', .0085, at=(-w / 2 + .055, -h / 2 + b / 2, .0095), ink=0x8d9496)
@@ -98,14 +114,14 @@ def toggle(m, guard=False, up=True):
         with m.push((0, .001, -.014), ('x', -.12)): m.box(.022, .02, .003, K['red'], 'plastic', r=.001, at=(0, .012, -.002)); m.box(.022, .003, .034, K['red'], 'plastic', r=.001, at=(0, .023, .014)); [m.box(.002, .02, .03, K['red'], 'plastic', r=.0008, at=(x, .013, .013)) for x in (-.01, .01)]
 def knob(m, r=.012, col=K['dark'], turn=0.0):
     m.turned([[r * 1.25, 0], [r * 1.25, .002], [r, .002], [r * .94, .014], [r * .8, .016], [0, .016]], col, 'plastic', 14)
-    with m.push((0, .0162, 0), ('y', turn)): m.box(.0018, .0008, r * .8, K['white'], 'plastic', r=.0002, at=(0, 0, -r * .45))
+    with m.push((0, .0162, 0), ('y', turn)): m.box(.0018, .0014, r * .8, K['white'], 'plastic', r=.0002, at=(0, 0, -r * .45))
 def push(m, col=0x3a3f42, w=.018, lit=None):
     m.box(w + .005, .003, w + .005, K['dark'], 'plastic', r=.001, at=(0, .0015, 0)); m.box(w, .008, w, col, 'plastic', r=.002, at=(0, .005, 0))
     if lit is not None:
         with m.push((0, .0092, 0), UP): m.dot(lit, w * .28)
 def gauge(m, r=.05, face=K['paper'], turn=.6, name='BAR'):
     """A dial with its glass towards +z"""
-    with m.push((0, 0, 0), ('x', np.pi / 2)): m.turned([[r * .92, -.03], [r, -.02], [r * 1.02, .006], [r * .93, .012], [r * .9, .005]], K['graphite'], 'paint', 24); m.turned([[r * .91, .003], [0, .003]], face, 'plastic', 24)
+    with m.push((0, 0, 0), ('x', np.pi / 2)): m.turned([[0, -.03], [r * .92, -.03], [r, -.02], [r * 1.02, .006], [r * .93, .012], [r * .9, .005]], K['graphite'], 'paint', 24); m.turned([[r * .91, .003], [0, .003]], face, 'plastic', 24)
     for k in range(11):
         a = np.radians(220 - 26 * k)
         with m.push((np.cos(a) * r * .74, np.sin(a) * r * .74, .0036), ('z', a)): m.box(r * (.16 if k % 5 == 0 else .1), .0016 if k % 5 == 0 else .001, .0004, K['dark'], 'plastic', r=.0001)
@@ -128,20 +144,22 @@ def flange(m, r, col):
 def light(m, l=1.1, w=.30, group='white', power=1.0, red=True):
     """A lamp under the overhead that shines down (-y): sheet housing, clear cover with a rim, clips, and a short red part for the night"""
     h = .075; m.box(w, h, l, K['white'], 'paint', r=.012, at=(0, h / 2 + .006, 0), skip='y'); m.box(w * .5, .03, l * .5, K['white'], at=(0, h + .02, 0))
-    for s in (-1, 1): m.box(.022, .02, l, K['trim'], 'steel', r=.004, at=(s * (w / 2 - .008), .006, 0)); m.box(w, .02, .022, K['trim'], 'steel', r=.004, at=(0, .006, s * (l / 2 - .008)))
+    for s in (-1, 1): m.box(.022, .02, l, K['trim'], 'steel', r=.004, at=(s * (w / 2 - .008), .006, 0)); m.box(w - .006, .019, .022, K['trim'], 'steel', r=.004, at=(0, .0062, s * (l / 2 - .008)))
     k = .2 if red else 0; L = l - .03; m.box(w - .03, .012, .014, K['trim'], 'steel', at=(0, .006, L / 2 - L * k)) if red else None
-    with m.push((0, .004, -L * k / 2), ('x', np.pi / 2)): m.lamp(group, w - .036, L * (1 - k) - .012, power)
+    with m.push((0, .004, -L * k / 2), ('x', np.pi / 2)): m.lamp(group, w - .03, L * (1 - k) - .004, power)
     if red:
-        with m.push((0, .004, L / 2 - L * k / 2), ('x', np.pi / 2)): m.lamp('red', w - .036, L * k - .014, 1.0)
-    for z in (-l * .3, l * .3): m.box(w + .02, .012, .02, K['steel'], 'steel', r=.002, at=(0, .012, z)); [m.pipe([[s * w * .32, h, z], [s * w * .32, h + .22, z]], .006, K['steel'], 'steel', 6) for s in (-1, 1)]
+        with m.push((0, .004, L / 2 - L * k / 2), ('x', np.pi / 2)): m.lamp('red', w - .03, L * k - .004, 1.0)
+    for z in (-l * .3, l * .3): m.box(w + .02, .012, .02, K['steel'], 'steel', r=.002, at=(0, .012, z)); [m.hold((s * w * .32, h + .008, z), (0, 1, 0), .95) for s in (-1, 1)]
 
 def lantern(m):
     """The yellow battery lamp that comes on when the current fails; shines at +z"""
+    m.hold((0, .02, -.0425), (0, 0, -1), .4, col=K['trim'], wide=(.07, .09)); m.hold((0, -.05, -.0425), (0, 0, -1), .4, col=K['trim'], wide=(.1, .012))
     m.box(.13, .17, .085, K['yellow'], 'plastic', r=.012); m.pipe([[-.05, .085, 0], [-.05, .12, 0], [.05, .12, 0], [.05, .085, 0]], .008, K['dark'], 'plastic', 7, bend=.02)
     with m.push((0, .012, .042), ('x', np.pi / 2)): m.turned([[.056, 0], [.056, .03], [.05, .036], [.047, .02], [.02, .004], [0, .004]], K['dark'], 'plastic', 20)
     m.lamp('lantern', .066, .066, 1.0, at=(0, .012, .066)); m.word('EMERGENCY', .012, at=(0, -.062, .0435), ink=0x111111); m.box(.02, .012, .012, K['red'], 'plastic', r=.003, at=(.045, .09, .02))
 def phone(m, cord=True):
     """A handset in its cradle on a wall, front at +z"""
+    m.hold((0, 0, -.0005), (0, 0, -1), .3, col=K['trim'], wide=(.08, .15))
     m.box(.11, .2, .045, K['graphite'], 'plastic', r=.008, at=(0, 0, .022)); m.soft(.05, .055, .045, K['dark'], 'plastic', 3, 5, at=(0, .085, .066)); m.soft(.05, .055, .045, K['dark'], 'plastic', 3, 5, at=(0, -.085, .066)); m.pipe([[0, .085, .085], [0, .05, .1], [0, -.05, .1], [0, -.085, .085]], .014, K['dark'], 'plastic', 8, bend=.04)
     for r in range(3): m.box(.012, .012, .006, K['grey'], 'plastic', r=.002, at=(.04, .03 - r * .025, .047)); 
     m.dot(0xffb340, .003, at=(-.04, .08, .046))
@@ -153,11 +171,12 @@ def headset(m):
     m.pipe([[.09, -.14, .01], [.085, -.19, .05], [.05, -.21, .07]], .003, K['dark'], 'plastic', 5, bend=.03); m.soft(.014, .014, .022, K['dark'], 'rubber', 2.5, 4, at=(.045, -.212, .073)); m.pipe([[0, .02, -.03], [0, .003, -.03], [0, -.005, .0], [0, .01, .012]], .004, K['steel'], 'steel', 6, bend=.01)
     m.pipe([[-.09, -.16, 0], [-.085, -.26, -.01], [-.05, -.34, -.02], [-.04, -.42, -.03]], .003, K['cable'], 'rubber', 5, bend=.06)
 def mug(m, col=K['white']): m.turned([[.0, .003], [.036, .003], [.039, .008], [.04, .09], [.0385, .092], [.036, .09], [.035, .03], [0, .028]], col, 'gloss', 18); m.turned([[.0355, .072], [0, .072]], 0x1c0f08, 'gloss', 16); m.pipe([[.038, .078, 0], [.066, .075, 0], [.066, .028, 0], [.038, .024, 0]], .005, col, 'gloss', 6, bend=.02)
-def clipboard(m): m.box(.23, .004, .32, K['brown'], 'wood', r=.0015, at=(0, .002, 0)); m.box(.21, .003, .285, K['paper'], 'plastic', r=.0003, at=(.002, .0055, .008)); m.box(.1, .012, .03, K['steel'], 'steel', r=.004, at=(0, .011, -.145)); [m.box(.15 - .02 * (k % 3), .0002, .002, 0x4a4e52, 'plastic', r=0, at=(-.015, .0071, -.09 + k * .018), skip='xXzZy') for k in range(11)]
+def clipboard(m): m.box(.23, .004, .32, K['brown'], 'wood', r=.0015, at=(0, .002, 0)); m.box(.21, .003, .285, K['paper'], 'plastic', r=.0003, at=(.002, .0055, .008)); m.box(.1, .012, .03, K['steel'], 'steel', r=.004, at=(0, .011, -.145)); [m.box(.15 - .02 * (k % 3), .0004, .002, 0x4a4e52, 'plastic', r=0, at=(-.015, .0076, -.09 + k * .018), skip='y') for k in range(11)]
 def binder(m, col=K['blue'], w=.05): m.box(w, .3, .24, col, 'plastic', r=.005, at=(0, .15, 0)); m.box(w * .7, .09, .001, K['paper'], 'plastic', r=0, at=(0, .2, .1206))
 def bottle(m): m.turned([[0, 0], [.034, 0], [.036, .01], [.036, .15], [.02, .185], [.016, .19], [.018, .192], [.018, .212], [0, .214]], K['grey'], 'steel', 16)
 def extinguisher(m): 
-    m.turned([[0, 0], [.07, 0], [.075, .02], [.075, .38], [.05, .43], [.022, .45], [.022, .48], [0, .48]], K['red'], 'gloss', 20); m.box(.03, .035, .1, K['dark'], 'plastic', at=(0, .495, .02)); m.box(.02, .01, .13, K['dark'], 'plastic', at=(0, .53, .03)); m.pipe([[0, .48, -.02], [-.05, .5, -.02], [-.1, .4, 0], [-.095, .12, 0]], .009, K['cable'], 'rubber', 7, bend=.06)
+    m.turned([[0, 0], [.07, 0], [.075, .02], [.075, .38], [.05, .43], [.022, .45], [.022, .48], [0, .48]], K['red'], 'gloss', 20); m.box(.03, .05, .1, K['dark'], 'plastic', at=(0, .501, .02)); m.box(.02, .01, .13, K['dark'], 'plastic', at=(0, .53, .03)); m.pipe([[0, .48, -.02], [-.05, .5, -.02], [-.1, .4, 0], [-.096, .2, 0]], .009, K['cable'], 'rubber', 7, bend=.06); m.turned([[0, .03], [.026, .03], [.028, .034], [.013, .17], [.012, .215], [.009, .22]], K['dark'], 'plastic', 14, at=(-.096, 0, 0)); m.box(.05, .02, .03, K['steel'], 'steel', r=.002, at=(-.082, .19, 0)) # the horn, in its clip
+    for y in (.1125, .3425): m.hold((0, y, -.0775), (0, 0, -1), .35, col=K['trim'], wide=(.05, .035))
     for y in (.1, .33): m.turned([[.077, y], [.077, y + .025]], K['steel'], 'steel', 20)
     m.word('CO2', .035, at=(0, .24, .0765), ink=0xffffff)
 def cabinet(m, w, h, d, col=K['pale'], name=None, vents=True, door=True):

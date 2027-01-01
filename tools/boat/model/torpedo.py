@@ -48,7 +48,7 @@ def web(m, x, y, z, l, h, a, b, col, t=.012):
     """A plate across x with a long rounded opening, l x h and a x b"""
     c = np.arctan2(h / 2, l / 2); th = np.unique(np.concatenate([np.linspace(0, 2 * np.pi, 41)[:-1], [c, np.pi - c, np.pi + c, 2 * np.pi - c]])); u = np.stack([np.cos(th), np.sin(th)], -1); k = len(th); out = u * np.minimum(l / 2 / np.maximum(1e-9, abs(u[:, 0])), h / 2 / np.maximum(1e-9, abs(u[:, 1])))[:, None]; inn = u * ((abs(u[:, 0]) / (a / 2)) ** 5 + (abs(u[:, 1]) / (b / 2)) ** 5)[:, None] ** (-1 / 5); i = np.arange(k); j = (i + 1) % k; f = np.concatenate([np.stack([i, j, j + k], -1), np.stack([i, j + k, i + k], -1)])
     for e in (-1, 1): q = np.concatenate([out, inn]); P = np.stack([np.full(2 * k, x + e * t / 2), y + q[:, 1], z + q[:, 0]], -1); m.add(P, np.broadcast_to([float(e), 0, 0], P.shape), q, f if e < 0 else f[:, ::-1], col, 'paint')
-    q = np.concatenate([inn, inn[:1]]); P = np.stack([np.stack([np.full(k + 1, x + e * .012), y + q[:, 1], z + q[:, 0]], -1) for e in (-1, 1)], 1); N = -unit(np.stack([0 * q[:, 0], q[:, 1] * 3, q[:, 0]], -1)); g = np.arange(2 * k + 2).reshape(-1, 2); w = np.stack([g[:-1, 0], g[:-1, 1], g[1:, 1], g[1:, 0]], -1); m.add(P, np.repeat(N[:, None], 2, 1), np.stack([np.repeat(np.arange(k + 1)[:, None] * .03, 2, 1), np.repeat([[0, .024]], k + 1, 0)], -1), np.concatenate([w[:, [0, 1, 2]], w[:, [0, 2, 3]]]), col, 'paint')
+    q = np.concatenate([inn, inn[:1]]); P = np.stack([np.stack([np.full(k + 1, x + e * t / 2), y + q[:, 1], z + q[:, 0]], -1) for e in (-1, 1)], 1); N = -unit(np.stack([0 * q[:, 0], q[:, 1] * 3, q[:, 0]], -1)); g = np.arange(2 * k + 2).reshape(-1, 2); w = np.stack([g[:-1, 0], g[:-1, 1], g[1:, 1], g[1:, 0]], -1); m.add(P, np.repeat(N[:, None], 2, 1), np.stack([np.repeat(np.arange(k + 1)[:, None] * .03, 2, 1), np.repeat([[0, .024]], k + 1, 0)], -1), np.concatenate([w[:, [0, 2, 1]], w[:, [0, 3, 2]]]), col, 'paint')
 
 def stowage(m, d, s):
     """One side: posts, cross beams on which the cradles slide, girders, saddles, straps"""
@@ -62,7 +62,7 @@ def stowage(m, d, s):
         with m.push((s * (x0 - .047), d.y + 1.42, z), ('y', -s * np.pi / 2)): m.box(.075, .15, .012, K['yellow'], 'plastic', r=.002); m.word(f'{"P" if s < 0 else "S"}{AT.index(z) + 1}', .05, at=(0, 0, .0065), ink=0x111111)
     for y, yy in ((hi, hi - .455), (lo, None)):
         for x in (x0, 3.325, x1): 
-            if yy is not None: beam(m, [s * x, yy + .02, AT[0] - .45], [s * x, yy + .02, AT[-1] + .5], .09, .20)
+            if yy is not None: beam(m, [s * x, yy + .02, AT[0] - .45], [s * x, yy + .02, AT[-1] + .5], .084, .20)
         for x in (1.6, 2.75, 3.9):
             for z in AT:
                 row = [1.6, 2.75, 3.9].index(x) * 2 + (y == hi)
@@ -114,15 +114,16 @@ def tubes(m, d):
                 for q in (-1, 1): m.box(.035, .07, 1.25, RACK, r=.004, at=(x + q * .15, max(ty - .045, d.y + .04), z + .92)); m.box(.03, .10, 1.25, RACK, r=.004, at=(x + q * .215, max(ty + .02, d.y + .07), z + .92))
                 for j in range(7):
                     with m.push((x - .13, max(ty - .022, d.y + .05), z + .36 + j * .18), ('z', -np.pi / 2)): m.turned([[0, 0], [.022, 0], [.026, .03], [.016, .13], [.026, .23], [.022, .26], [0, .26]], K['steel'], 'steel', 12)
-                if k < 2: [m.box(.05, .44, .05, RACK, r=.005, at=(x + q * .17, y - BODY - .29, z + .55 + j * .7)) for q in (-1, 1) for j in (0, 1)] if False else [m.pipe([[x + q * .215, ty - .03, z + 1.3], [x + q * .30, ty - .16, z + 1.52]], .02, RACK, 'paint', 8) for q in (-1, 1)]
+                if k < 2: [m.box(.05, .44, .05, RACK, r=.005, at=(x + q * .17, y - BODY - .29, z + .55 + j * .7)) for q in (-1, 1) for j in (0, 1)] if False else [m.pipe([[x + q * .215, ty - .03, z + 1.3], [x + q * .215, ty - .16, z + 1.3]], .02, RACK, 'paint', 8) for q in (-1, 1)]; k < 2 and [m.hold((x + q * .215, ty - .162, z + 1.3), (0, -1, 0), 1.4, .02, RACK, 'paint') for q in (-1, 1)]
     # Between and around the tubes: flood and drain valves, air flasks, the pipes that join them
     for s in (-1, 1):
-        for j, (h, r, c) in enumerate(((.36, .03, PALE), (.28, .022, K['steel']))): m.pipe([[s * 1.16, d.y + .1, z + .12 + j * .05], [s * 1.16, d.y + 2.37 - j * .08, z + .12 + j * .05], [s * 2.9, d.y + 2.37 - j * .08, z + .12 + j * .05], [s * 3.1, d.y + 1.5, z + .12 + j * .05], [s * 3.1, d.y + .3, z + .12 + j * .05]], r, c, 'paint' if c == PALE else 'steel', 10, bend=.12)
+        for j, (h, r, c) in enumerate(((.36, .03, PALE), (.28, .022, K['steel']))): m.pipe([[s * 1.16, d.y + .1, z + .12 + j * .05], [s * 1.16, d.y + 2.37 - j * .08, z + .12 + j * .05], [s * 2.9, d.y + 2.37 - j * .08, z + .12 + j * .05], [s * 3.1, d.y + 1.5, z + .12 + j * .05], [s * 3.1, d.y - .01, z + .12 + j * .05]], r, c, 'paint' if c == PALE else 'steel', 10, bend=.12)
         for j, h in enumerate((.62, 1.18)):
             with m.push((s * 1.16, d.y + h, z + .12), ('x', np.pi / 2), ('y', s * np.pi / 2)): valve(m, .03, PALE, [K['green'], K['blue']][j])
         for j in range(3):
             with m.push((s * (3.25 + j * .26), d.y + .35, z + .2)): m.turned([[0, 0], [.07, 0], [.105, .05], [.105, 1.15], [.07, 1.24], [.03, 1.27], [.03, 1.34], [0, 1.34]], K['trim'], 'paint', 22); m.turned([[.1065, .98], [.1065, 1.08]], K['blue'], 'paint', 22); m.pipe([[0, 1.3, 0], [0, 1.45, 0], [-s * .1, 1.5, 0]], .009, K['steel'], 'steel', 6, bend=.03)
             with m.push((s * (3.25 + j * .26), d.y + .9, z + .31)): m.word('HP AIR', .035, ink=0x1c1f20)
+        m.pipe([[s * 3.1, d.y + 1.85, z + .12], [s * 3.1, d.y + 1.85, z + .2], [s * 3.69, d.y + 1.85, z + .2]], .014, K['steel'], 'steel', 8, bend=.03) # what the flasks feed
         for h in (.55, 1.3): m.box(.86, .05, .012, K['graphite'], r=.002, at=(s * 3.51, d.y + h, z + .315))
         # beside the panel: a board with gauges and the hand valves that flood, drain and blow the tubes of this side
         with m.push((s * .815, d.y + 1.32, z)):
@@ -132,7 +133,7 @@ def tubes(m, d):
             for j in range(6):
                 with m.push((-.13 + .13 * (j % 3), -.13 - .2 * (j // 3), .10), ('x', np.pi / 2)): wheel(m, .046, [K['red'], K['green'], K['blue']][j % 3]); m.rod(.011, .06, K['steel'], n=8, at=(0, -.055, 0))
                 m.word(['BLOW', 'FLOOD', 'VENT', 'DRAIN', 'EQUAL', 'HEAT'][j], .016, at=(-.13 + .13 * (j % 3), -.052 - .2 * (j // 3), .0515), ink=0xe8e4d8)
-        for j in range(4): m.pipe([[s * (.68 + j * .09), d.y + 1.78, z + .03], [s * (.68 + j * .09), d.y + 2.02 + j * .05, z + .05], [s * 1.1, d.y + 2.02 + j * .05, z + .05]], .010, [K['steel'], K['brass'], PALE, K['steel']][j], 'steel', 8, bend=.05); m.pipe([[s * (.68 + j * .09), d.y + .86, z + .03], [s * (.68 + j * .09), d.y + .2 + j * .06, z + .05], [s * 1.15, d.y + .2 + j * .06, z + .05]], .010, [K['steel'], PALE, K['brass'], K['steel']][j], 'steel', 8, bend=.05)
+        for j in range(4): m.pipe([[s * (.68 + j * .09), d.y + 1.78, z + .03], [s * (.68 + j * .09), d.y + 2.02 + j * .05, z + .05], [s * 1.1, d.y + 2.02 + j * .05, z + .05], [s * 1.16, d.y + 2.02 + j * .05, z + .12]], .010, [K['steel'], K['brass'], PALE, K['steel']][j], 'steel', 8, bend=.05); m.pipe([[s * (.68 + j * .09), d.y + .86, z + .03], [s * (.68 + j * .09), d.y + .2 + j * .06, z + .05], [s * 1.1, d.y + .2 + j * .06, z + .05], [s * 1.16, d.y + .2 + j * .06, z + .12]], .010, [K['steel'], PALE, K['brass'], K['steel']][j], 'steel', 8, bend=.05)
         with m.push((s * .74, d.y + .42, z + .02)): cabinet(m, .4, .34, .16, K['cream'], 'TOOLS' if s < 0 else 'SPARE SEALS')
     lanterns(m, d, [(-4.15, 1.7, z + .18, .3), (4.15, 1.7, z + .18, -.3)])
 
@@ -157,7 +158,7 @@ def panel(m, d):
                     with m.push((-.36 + k * .235, .003, .038), UP): m.word('FLOOD   DOOR   FIRE', .0085, ink=0xc9ced0)
             m.cell = .14
         with m.push((.0, d.y + 1.62, z0 + .03)): phone(m, cord=False)
-        m.pipe([[-.3, d.y + 1.5, z0 + .06], [-.3, d.top - .25, z0 + .06]], .03, K['cable'], 'rubber', 8); m.pipe([[-.22, d.y + 1.5, z0 + .06], [-.22, d.top - .25, z0 + .06]], .02, K['cable'], 'rubber', 8)
+        m.pipe([[-.3, d.y + 1.5, z0 + .06], [-.3, d.top - .25, z0 + .06]], .03, K['cable'], 'rubber', 8); m.pipe([[-.22, d.y + 1.5, z0 + .06], [-.22, d.top - .25, z0 + .06]], .02, K['cable'], 'rubber', 8); [m.hold((x_, d.top - .248, z0 + .06), (0, 1, 0), .9, r_, K['cable'], 'rubber') for x_, r_ in ((-.3, .03), (-.22, .02))]
 
 def after(m, d):
     """The after end: bench with its vice and test set to port, lockers to starboard, what hangs on the bulkhead"""
@@ -181,7 +182,7 @@ def after(m, d):
             with m.push((x - .6 + k * .36, d.y + h, zc), ('y', .5 * k)): m.turned([[.142, 0], [.15, .012], [.135, .02], [.13, .07], [.10, .13], [.05, .155], [0, .16]], c, 'gloss', 22); m.soft(.16, .012, .12, c, 'gloss', 3, 5, at=(0, .012, -.13))
     with on(m, z, g, .55, 1.45, d.y, .0): phone(m)
     with on(m, z, g, -.62, .1, d.y, .1): extinguisher(m)
-    with on(m, z, g, .0, 1.55, d.y, .002): m.box(.3, .4, .003, K['paper'], 'plastic', r=.0005); m.word('WEAPONS HANDLING', .022, at=(0, .165, .002), ink=0x9a221a); [m.box(.24, .003, .0005, 0x5a5f62, 'plastic', r=0, at=(0, .12 - k * .022, .0018)) for k in range(12)]
+    with on(m, z, g, .0, 1.55, d.y, .002): m.box(.3, .4, .003, K['paper'], 'plastic', r=.0005); m.word('WEAPONS HANDLING', .022, at=(0, .165, .0026), ink=0x9a221a); [m.box(.24, .003, .0005, 0x5a5f62, 'plastic', r=0, at=(0, .12 - k * .022, .0023)) for k in range(12)]
     with on(m, z, g, 0, 1.98, d.y, .002): m.word('TORPEDO ROOM', .06, ink=0x20262a)
     lanterns(m, d, [(-1.0, 1.95, z - .12, np.pi), (1.0, 1.95, z - .12, np.pi)])
 
