@@ -31,7 +31,7 @@ First a complete playable demonstration of one compartment hit, flooded, isolate
 | 1.17 | Eliminated, sinking, breaking apart, imploding are four different things | ◐ a lost boat stays whole and goes on by itself (fills, leans, sinks, rests, is crushed); broken by weapons and crushed by the sea are told apart. Rules tested, look not seen |
 | 1.18 | Pressure below safe depth: plates pressed between ribs, growing dents, local collapse; full implosion at zero hull | ◐ rules tested; plating pressed in between the ribs, buckles that stay, one length folding: written, not seen |
 | 1.19 | Broken boats show their real inside: decks, machines, pipes, silos, furniture. No hollow shells, no flat caps | ◐ the real rooms are drawn in both halves and in lost boats, from up to 130 m: written, not seen |
-| 1.20 | Casualties not graphic, debris, things escaping through breaches; wrecks go on by damage, water and surroundings | ◐ lost boats answer to water, ground, torpedoes and boats that run into them, rules tested; things float out through the holes: written, not seen; casualties not yet |
+| 1.20 | Casualties not graphic, debris, things escaping through breaches; wrecks go on by damage, water and surroundings | ◐ lost boats answer to water, ground, torpedoes and boats that run into them, rules tested; things float out through the holes: written, not seen; people at a destroyed machine slump over it or lie on the deck, eyes shut, no blood: seen |
 | 1.21 | Blueprint A (small, always) and C (large) of the new boat: water, breaches, systems, repairs, destroyed things, teams, ballast, reserves | ◐ both built and used in a match, for the host; mates can order doors, not tried with two players |
 
 ## 2. Crew
