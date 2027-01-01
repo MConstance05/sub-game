@@ -23,18 +23,18 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 | Stage | What | State |
 |---|---|---|
 | A | Physical foundation: description, places of all systems, walkability | Done |
-| B | Finished exterior with 60 moving doors and hatches; finished control room, light, crew at their stations | First version done, waits for the owner's review |
+| B | Finished exterior with 60 moving doors and hatches; finished control room, light, crew at their stations | Approved for continued development on 1 January 2027; one more independent review before it is final |
 | C | Helm, table, weapons and sonar stations in a real match; inside and outside; first shared control | First version done, to be tried by the owner |
-| D | The other rooms finished: torpedo room, missile rooms, mess, cabins, machinery, reactor, engines | Grey. Needs B approved |
+| D | The other rooms finished: torpedo room, missile rooms, mess, cabins, machinery, reactor, engines | Torpedo room, forward missile compartment (3 decks) and missile room (3 decks) finished. Living quarters, reactor passage, machinery and engine room in work |
 | E | Damage, flooding, pressure, repair teams | Not begun. Needs D's rooms, the damage design (docs of its pull request) and the shared firing rules |
 | F | Several players over the network, crews in the lobby | Not begun. Needs C tried and roles decided |
 | Release | Replaces today's submarine | Only after the owner's approval. Needs hit shapes, map icons and port panel, guide, balance, budgets |
 
 ### What each stage still needs
 
-- **B**: name tapes differ from person to person; a finished lobby behind the control room; reflection of people in the glass is not drawn.
+- **B**: a finished lobby behind the control room; reflection of people in the glass is not drawn.
 - **C**: the periscope picture on its screen; engineering and damage stations (they show, but order nothing); a gamepad.
-- **D**: for every room the same way of working as for the control room (`tools/boat/model/README.md`), at most three rooms drawn at once.
+- **D**: for every room the same way of working as for the control room (`tools/boat/model/README.md`), only what is seen through open doors and ladder openings is drawn (`src/dev/aboard/zones.js`, `rooms.js`).
 - **E**: the parts know their system already; add how each is hurt, flooded, isolated and mended.
 - **F**: `share.js` keeps the only true boat with one player. A link between computers takes the place of the two windows; the host of the match must check the station rules (`stations.js`) as well.
 
@@ -46,6 +46,8 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 | The hull in the sea | `look.mjs sub --address nextboat` of the visual skill |
 | Speed of the control room, going inside and out (graphics card) | `node tools/boat/speed.mjs`; the hull at sea: `npm run perf -- render --scene open-sea --address nextboat`, today's with `--address none` |
 | A walk through the control room (78 s) | `node tools/boat/tour.mjs <file.mp4>` |
+| A finished room while it is made | `node tools/boat/model/look.mjs <folder> --room torpedo.3` |
+| Any place aboard, with what it costs; a tube being loaded | `node tools/boat/inside.mjs <folder> name=x,y,z,yaw,pitch --open all --tube 0:12` |
 | The boat cut open | `node tools/boat/cutaway.mjs <folder>` |
 | Decks and the place of every system | `node tools/boat/plans.mjs <folder>` |
 | A folder for a private trial page | `node tools/boat/site.mjs <folder>` |
@@ -71,10 +73,14 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 - Files: 3.6 MB (room 1.7, surfaces 1.5, hull 0.4), none of them in the public build.
 - `perf sim` and `perf net` against main: within budget.
 
+## Rooms and what moves in them
+
+Every deck of a compartment is a zone with a model of its own (`src/assets/aboard/<zone>.bin`), fetched when somebody is next to it and thrown away when it has been out of sight for long. Pieces keep their name from `next.js`, so that damage can find them later; pieces that move are `movers` (`tools/boat/model/README.md`). `src/dev/aboard/moves.js` shows what the match says: a tube that reloads is opened, the next torpedo moves from its rack into it, the door is shut when the reload ends. The game has no end of torpedoes, so a rack is full again after its third.
+
 ## Known faults, left on purpose
 
 - The bow wave is the game's own and looks like a smooth hump close by. It belongs to the sea, not to this boat.
-- Everybody of the crew has the same name on the chest: with the crew models. (Torn name tapes and pockets were repaired there.)
+- Rolled sleeves: skin shows through the cloth of the upper arm in some postures (with the crew models).
 - Cloth and skin look smoother than in photographs. The side light is a flat dot.
 - Sitting at the helm, the player sees no hands of their own.
 
@@ -85,6 +91,8 @@ Photographs of the US Navy on dvidshub.net, by number. They are not kept here. E
 - Control room, desks, screens, crew clothing: 8808070, 8808069, 8808064, 191940, 153754, 8867821, 9555716
 - Weapon training panels: 1536672
 - Hull, deck, coating, sea at the bow: 8808067, 8808068, 8808066, 591897, 4762324, 4765323, 8179529
+- Torpedo room: 6277633, 8867829, 9655072, 9655075, 9655076, 6676091, 8894143
+- Missile rooms, hatches, emergency lockers, pipes: 6515179, 6515181, 6515183, 6515184, 8712468, 8712469
 - Shape out of the water, stern, waterline: 9210407, 8728656, 9417704, 6392703, 8625282
 
 ## Decided on the way, easy to change
@@ -99,9 +107,9 @@ Photographs of the US Navy on dvidshub.net, by number. They are not kept here. E
 
 ## Open, for the owner
 
-1. Is the look of the hull and the control room right?
+1. Answered: the look of hull and control room is approved for continued development.
 2. Shared control: does one station per person feel right, or should two people be able to split the boat freely? Not to be settled before it has been tried.
-3. The budget for interiors: about 32 draw calls and 1.4 to 1.8 million triangles with 13 people in view, against a proposed 1.2 million. The crew is most of it.
+3. The budget for interiors: up to about 2 million triangles in the occupied control room, provisionally approved on 1 January 2027; to be tried in battles and on weaker computers.
 
 ## Not in the public game
 
