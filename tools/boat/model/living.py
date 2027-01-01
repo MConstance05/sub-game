@@ -29,7 +29,7 @@ def washroom(m, d, s, wet):
                     with m.part(f'wc.port.{k * 2 + j}'), m.push((0, 0, -.20)): toilet(m, lid=False)
                     [m.box(.008, 1.1, 1.0, INOX, 'steel', r=.002, at=(q * .306, .55, 0)) for q in (-1, 1)]
                     with m.push((.302, .72, .05), ('y', -np.pi / 2)): roll(m)
-                    with m.push((-.302, .85, .10), ('y', np.pi / 2)): pull(m, 0, 0, 0, .35)
+                    with m.push((-.302, .85, .10), ('y', np.pi / 2)): pull(m, 0, 0, 0, .35); pt(m, 'grip', (0, 0, .038), (0, 0, 1), (1, 0, 0), size=.013, long=.3)
                     with m.push((0, 1.36, -.50)): plaque(m, 'OPEN SEA VALVE. FLUSH. SHUT BOTH', .014, .26, 0xb9b4a0, INK_)
             # its door stands open into the cell, or is shut
             zd = z + o * .49; w = .58; hx = X(x) - .29
@@ -77,13 +77,25 @@ def room_bunks(boat):
         with m.push((s * .752, d.y + 1.15, -11.38), ('y', -s * np.pi / 2)): switch(m, .9)
     z, g = d.z0, 1; lanterns(m, d, [(-.9, 1.9, z + .16, 0), (.9, 1.9, z + .16, 0), (-.9, 1.9, d.z1 - .16, np.pi), (.9, 1.95, d.z1 - .16, np.pi)])
     with on(m, z, g, 0, 1.45, d.y, .11): notice(m, .9, .8, 'BERTHING', 6)
-    with on(m, z, g, -.62, .12, d.y, .18): extinguisher(m)
+    with on(m, z, g, -.62, .12, d.y, .18): fireext(m)
     with on(m, z, g, .62, 1.0, d.y, .11): hose(m)
     with m.part('gym.bike2'), face(m, d, 'gym.bike2', 'Z'): bicycle(m)
     with m.part('lockers.bunks'), face(m, d, 'lockers.bunks', 'z'): lockers(m, m.w, m.h, m.l, 3, 2, 0x8c2a22, names=False); [m.word(t, .032, at=(-m.w / 2 + (k + .5) * m.w / 3, 1.28, m.l / 2 - .008), ink=0xf0ece0) for k, t in enumerate(('BREATHING GEAR', 'FIRE HOSES', 'SUITS'))]
     with m.push((-.7, d.y + 1.35, d.z1 - .12), ('y', np.pi)): hooks(m, .5, 4, .0); [(m.push((q, .01, .02)), mask(m), m.pop()) for q in (-.13, .13)]
     with on(m, d.z1, -1, .35, 1.3, d.y, .11): phone(m)
+    over(m, d, *[((s * .62, -9.5), (s * .62, -8.35)) for s in (-1, 1)]); [handrail(m, [s * 3.862, d.y + 1.0, a], [s * 3.862, d.y + 1.0, b], (s, 0, 0), .050) for s in (-1, 1) for a, b in ((-23.1, -17.2), (-14.9, -8.9))] # behind the berths
+    [along(m, d, s * .752, (-13.9, -12.28), (-10.9, -9.85)) for s in (-1, 1)]
     aged(m, d, 7); return m
+
+def fireext(m): extinguisher(m); pt(m, 'store', (0, .50, .02), (0, 0, 1), holds=['extinguisher'])
+def ladderrail(m, d, pts):
+    rail(m, pts, d.y)
+    for (a, b), (c, e) in zip(pts[:-1], pts[1:]): L = float(np.hypot(c - a, e - b)); pt(m, 'rail', ((a + c) / 2, d.y + 1.017, (b + e) / 2), (0, 1, 0), ((c - a) / L, 0, (e - b) / L), size=.034, long=round(L - .1, 3))
+def along(m, d, x, *runs, h=.98):
+    """Handrails on a wall along the boat whose surface is at x and looks to the middle way, from z to z"""
+    for a, b in runs: handrail(m, [x, d.y + h, a], [x, d.y + h, b], (-np.sign(x), 0, 0))
+def over(m, d, *runs, h=2.045):
+    for a, b in runs: overrail(m, [a[0], d.y + h, a[1]], [b[0], d.y + h, b[1]])
 
 P_, W_, T_, S_ = (PALEW, 'paint'), (WOOD, 'wood'), (TEAK, 'wood'), (INOX, 'steel')
 PASS = 0x7f8378 # floor of the ways
@@ -151,7 +163,7 @@ WC1, WC2 = (-.78, .84), (-.44, .44) # how far the pipes behind the two single to
 def watchroom(m, d):
     """The small toilet of the watch and what stands in the lobby"""
     walls(m, d, 'watch', P_, P_, sides=dict(a=(W_, P_), b=(P_, W_))); tiles(m, d, 1.5, 3.6, -10.15, -8.49, 0x6f7f80)
-    with m.part('wc.lobby'), face(m, d, 'wc.lobby', 'x'): chase(m, *WC1, -.43); toilet(m, back=.43, span=WC1)
+    with m.part('wc.lobby'), face(m, d, 'wc.lobby', 'x'): chase(m, *WC1, -.43); toilet(m, back=.43, span=WC1); handrail(m, [WC1[1], .84, -.02], [WC1[1], .84, .36], (-1, 0, 0), .048, .0125); m.pts[-1]['kind'] = 'grip'
     with m.part('wc.lobby.basin'), face(m, d, 'wc.lobby.basin', 'Z'): basins(m, m.w, m.h, m.l, 1, deep=.12)
     with m.push((1.86, d.y, -10.15)): washlight(m, .3, 1.88, .03, .5)
     with m.push((2.45, d.y + .75, -8.50), ('y', np.pi)): roll(m)
@@ -165,18 +177,19 @@ def watchroom(m, d):
 def room_lobby(boat):
     m, d = start(boat, 1, -12.9, -7.6, (-2.6, 2.6), (0, -10.7), 22, .0); m.air = [[-2.9, d.y, -12.85], [2.9, d.y + 2.5, d.z1]]; m.eye = [0, d.y + 1.5, -10.6]
     lining(m, d); ribs(m, d, bolts=False); deck(m, d, PASS, plates=[(0, -8.8, .6, .7)]); crosswall(m, d, -12.9, ['control-lobby'], W_, W_, 1, 3.6, 'fw'); crosswall(m, d, -10.2, ['rooms-lobby'], P_, P_, 0, 3.6, 'aw'); bulkhead(m, d, 1, doors=['command-silos.upper']); ladder(m, d)
-    walls(m, d, 'lobby', P_, W_, sides=dict(s=(W_, T_), p=(P_, W_))); captain(m, d); radio(m, d); watchroom(m, d); rail(m, [(-.85, -9.62), (-1.74, -9.62), (-1.74, -8.58), (-.85, -8.58)], d.y)
+    walls(m, d, 'lobby', P_, W_, sides=dict(s=(W_, T_), p=(P_, W_))); captain(m, d); radio(m, d); watchroom(m, d); ladderrail(m, d, [(-.85, -9.62), (-1.74, -9.62), (-1.74, -8.58), (-.85, -8.58)])
     y = d.y + 2.34; pipes(m, d, [(-.56, y, .034, 'CHILL WATER', (-8.3,)), (-.46, y, .020, 'HP AIR', ()), (.56, y, .034, 'FIRE MAIN', (-9.3,)), (.46, y, .02, 'HYDRAULIC', ())]); tray(m, d, 0, d.y + 2.42, .36, 9)
     lamps(m, d, [(0, -12.2), (0, -8.9)], 1.0, .26, 1.15, 2.14); lamps(m, d, [(1.65, -11.6), (-1.5, -11.5)], .9, .26, 1.3, 2.06); lamps(m, d, [(1.95, -9.3)], .5, .18, 1.5, 2.06)
     lanterns(m, d, [(-.85, 1.8, -7.84, np.pi), (.86, 1.8, -10.15, 0)])
     sign(m, d, .655, 1.62, -11.35, 'x', 'COMMANDING OFFICER', h=.034); 
     with m.push((.655, d.y + 1.3, -12.1), ('y', -np.pi / 2)): frame(m, .36, .36, 'port')
     with m.push((-.655, d.y + 1.35, -12.3), ('y', np.pi / 2)): notice(m, .6, .62, 'WATCH BILL', 4)
-    with m.push((1.1, d.y + .05, -10.02)): extinguisher(m)
+    with m.push((1.1, d.y + .05, -10.02)): fireext(m)
     with on(m, d.z1, -1, .78, 1.35, d.y, .11): phone(m)
     with on(m, d.z1, -1, -1.35, 1.6, d.y, .11): mask(m)
     air(m, .0, d.y + 2.3, -11.1); overhead(m, d, [('detector', .25, -9.6), ('speaker', -.3, -11.6), ('speaker', .0, -8.2)])
     with m.push((1.43, d.y + 1.42, -8.70), ('y', -np.pi / 2)): breakers(m, .34, .44, 'LOBBY', .55)
+    [along(m, d, x, (-12.72, -11.32)) for x in (-.66, .66)]; over(m, d, ((.62, -10.0), (.62, -8.0)))
     aged(m, d, 7); return m
 
 def wardroom(m, d):
@@ -291,7 +304,7 @@ def officers_wash(m, d):
     tiles(m, d, -5.4, -2.42, -11.03, -7.85, 0x6f7f80); walls(m, d, 'wash', P_, P_, sides=dict(a=(P_, W_)))
     with m.part('wc.officers.basins'), face(m, d, 'wc.officers.basins', 'X'): basins(m, m.w, m.h, m.l, 2)
     with m.push((-5.02, d.y, -10.48), ('y', np.pi / 2)): washlight(m, .7, 1.94, .06, .5)
-    with m.part('wc.officers'), face(m, d, 'wc.officers', 'X'): chase(m, *WC2, -.42); toilet(m, back=.42, span=WC2)
+    with m.part('wc.officers'), face(m, d, 'wc.officers', 'X'): chase(m, *WC2, -.42); toilet(m, back=.42, span=WC2); handrail(m, [WC2[1], .84, -.02], [WC2[1], .84, .36], (-1, 0, 0), .048, .0125); m.pts[-1]['kind'] = 'grip'
     with m.push((-4.1, d.y + .75, -9.02), ('y', np.pi)): roll(m)
     with m.part('wc.officers.shower'), m.push((-4.50, d.y, -8.415), ('y', np.pi / 2)): shower(m, 1.05, 2, .80, side_=-1)
     for z, t in ((-9.90, .0), (-8.97, .0)): leaf(m, -3.17, d.y + .12, z, .74, -np.pi / 2 if z > -9 else np.pi + .1, '', (CREAM, 'paint'), 1.7, louvre=False) if z < -9 else None
@@ -305,16 +318,17 @@ def room_cabins(boat):
     walls(m, d, 'wardroom', T_, W_, sides=dict(a=(T_, W_), b=(T_, W_))); walls(m, d, 'cabins', P_, P_, sides=dict(a=(W_, P_), b=(P_, T_), c=(T_, T_), d=(T_, T_), e=(T_, P_)))
     wardroom(m, d); sickbay(m, d); officers_wash(m, d)
     for i, z in enumerate((-12.66, -11.07, -9.48)): cabin(m, d, i, z)
-    rail(m, [(-.85, -9.62), (-1.74, -9.62), (-1.74, -8.58), (-.85, -8.58)], d.y)
+    ladderrail(m, d, [(-.85, -9.62), (-1.74, -9.62), (-1.74, -8.58), (-.85, -8.58)])
     y = d.top - .28; pipes(m, d, [(-.52, y + .05, .034, 'CHILL WATER', (-8.3,)), (-.42, y + .05, .020, 'HP AIR', ()), (.52, y + .05, .034, 'FIRE MAIN', (-12.3,)), (.42, y + .05, .02, 'FRESH WATER', ())]); duct(m, d, -3.1, d.top - .15, .34, .20, outlets=(-13.2, -10.4)); duct(m, d, 2.6, d.top - .15, .30, .20, outlets=(-13.9, -11.5, -9.9, -8.3))
     overhead(m, d, [('manifold', 0, -13.3), ('speaker', -.22, -10.9), ('detector', .2, -12.4), ('sprinkler', .2, -10.2)])
     with m.push((-.6945, d.y + 1.42, -12.35), ('y', np.pi / 2)): papers(m, 1)
     lamps(m, d, [(0, -14.4), (0, -11.9), (0, -9.0)], 1.0, .26, .8, 2.15); lamps(m, d, [(-2.2, -13.25), (-3.7, -13.25)], 1.12, .28, .9, 2.15); lamps(m, d, [(1.7, -13.9), (3.5, -14.05)], 1.0, .28, .65, 2.15)
     lanterns(m, d, [(1.32, 1.85, -7.84, np.pi), (-1.9, 1.9, -11.0, 0)])
-    with on(m, d.z1, -1, -.80, .1, d.y, .2): extinguisher(m)
+    with on(m, d.z1, -1, -.80, .1, d.y, .2): fireext(m)
     with on(m, d.z1, -1, -1.9, 1.6, d.y, .11): mask(m)
     with m.push((-.688, d.y + 1.35, -14.1), ('y', np.pi / 2)): frame(m, .70, .36, 'boat')
     with m.push((.69, d.y + .95, -12.95), ('y', -np.pi / 2)): hose(m)
+    along(m, d, -.69, (-15.05, -12.12)); along(m, d, .70, (-15.05, -14.52), (-12.66, -12.02), (-11.02, -10.42), (-9.43, -8.84)); over(m, d, ((-1.05, -11.80), (-4.3, -11.80)), ((1.3, -14.0), (4.3, -14.0)))
     air(m, 0, d.top - .28, -13.2); air(m, 0, d.top - .28, -10.3); aged(m, d, 7); return m
 
 # ---- mess and galley
@@ -431,7 +445,7 @@ def galley(m, d):
     leaf(m, 1.42, d.y, -18.63, .66, 0., '', S_, louvre=False); leaf(m, 1.42, d.y, -17.03, .66, 0., '', S_, louvre=False); sign(m, d, 1.338, 1.62, -18.10, 'x', 'SCULLERY', h=.03); sign(m, d, 1.338, 1.62, -19.48, 'x', 'GALLEY', h=.03)
     lamps(m, d, [(2.45, -22.2), (2.45, -20.4)], 1.1, .28, .85, 2.2); lamps(m, d, [(3.0, -17.35)], 1.0, .26, .9, 2.2)
     with m.push((2.2, d.y + 1.5, -18.495), ('y', np.pi)): notice(m, .5, .55, 'MENU', 3)
-    with m.push((1.45, d.y + .06, -23.78)): extinguisher(m)
+    with m.push((1.45, d.y + .06, -23.78)): fireext(m)
 def cold(m, d):
     """Cold store and freezer: an insulated steel box with two heavy doors"""
     with m.part('cold'), face(m, d, 'cold', 'x'):
@@ -467,9 +481,10 @@ def room_mess(boat):
     y = d.top - .28; pipes(m, d, [(-.52, y + .05, .034, 'CHILL WATER', (-17.2,)), (-.42, y + .05, .020, 'HP AIR', ()), (.52, y + .05, .034, 'FIRE MAIN', (-16.3,)), (.42, y + .05, .02, 'FRESH WATER', ())]); tray(m, d, .0, d.top - .17, .36, 8); duct(m, d, -3.15, d.top - .16, .36, .22, outlets=(-21.8, -19.6, -17.4)); duct(m, d, 1.95, d.top - .15, .30, .20, outlets=(-21.3, -18.0))
     lamps(m, d, [(0, -22.7), (0, -20.3), (0, -17.9), (0, -15.9)], 1.0, .26, .7, 2.16); lamps(m, d, [(x, z) for x in (-2.05, -4.2) for z in (-21.55, -19.8, -18.05, -16.3)], .95, .26, .62, 2.16)
     lanterns(m, d, [(-1.32, 1.85, d.z0 + .16, 0), (.9, 1.85, -15.33, np.pi)])
-    with on(m, d.z0, 1, .86, .12, d.y, .18): extinguisher(m)
+    with on(m, d.z0, 1, .86, .12, d.y, .18): fireext(m)
     with on(m, d.z0, 1, .82, 1.35, d.y, .11): phone(m)
     with m.push((-1.11, d.y, -23.62)): bin_(m, .34, .72)
+    over(m, d, *[((x, -23.3), (x, -15.75)) for x in (-.95, .95)], ((2.72, -23.2), (2.72, -19.2)), ((1.75, -17.36), (4.3, -17.36))); along(m, d, 1.349, (-18.55, -17.90))
     air(m, 0, d.top - .28, -19.1); aged(m, d, 7); return m
 
 # ---- forward, deck 1: office, laundry, linen, stores
@@ -541,7 +556,7 @@ def provisions(m, d):
             m.cell = .14
 def room_fore1(boat):
     m, d = start(boat, 1, -50.5, -38, (-2.8, 2.8), (0, -44), 25); m.air = [[-3.0, d.y, d.z0], [3.0, d.y + 2.5, d.z1]]; m.eye = [0, d.y + 1.5, -44]
-    lining(m, d); ribs(m, d, bolts=False); deck(m, d, PASS, plates=[(0, -47, .9, .9)]); bulkhead(m, d, 0); bulkhead(m, d, 1); ladder(m, d); rail(m, [(-.15, -40.12), (-1.04, -40.12), (-1.04, -39.08), (-.15, -39.08)], d.y)
+    lining(m, d); ribs(m, d, bolts=False); deck(m, d, PASS, plates=[(0, -47, .9, .9)]); bulkhead(m, d, 0); bulkhead(m, d, 1); ladder(m, d); ladderrail(m, d, [(-.15, -40.12), (-1.04, -40.12), (-1.04, -39.08), (-.15, -39.08)])
     walls(m, d, 'fore', P_, W_, sides=dict(p=(P_, W_), s=(W_, P_), pa=(P_, P_), pb=(P_, P_), pc=(P_, P_), pd=(P_, W_), sa=(P_, P_), sb=(P_, P_), sc=(P_, P_)))
     office(m, d); washery(m, d); linen(m, d); provisions(m, d)
     with m.part('lockers.fore'), face(m, d, 'lockers.fore', 'Z'): lockers(m, m.w, m.h, m.l, 10, 1, 0x8c2a22, names=False); [m.word(t, .032, at=(-m.w / 2 + (k + .5) * m.w / 10, 1.15, m.l / 2 - .008), ink=0xf0ece0) for k, t in enumerate(('AIR', 'AIR', 'AIR', 'HOSE', 'FOAM', 'FOAM', 'HOSE', 'AIR', 'SUITS', 'SUITS'))]
@@ -556,7 +571,7 @@ def room_fore1(boat):
     lamps(m, d, [(0, -49.2), (0, -45.4), (0, -43.9), (0, -41.0), (0, -38.9)], 1.0, .26, 1.0, 2.22); lamps(m, d, [(-1.45, -47.75), (-1.45, -44.7), (-1.45, -42.05), (1.75, -47.9), (1.75, -45.4), (1.75, -42.8), (1.75, -40.0)], 1.0, .26, 1.1, 2.10); lamps(m, d, [(s * 2.25, -38.95) for s in (-1, 1)], .5, .14, .7, 1.95) # the corners before the bulkhead
     for z, t, s in ((-46.95, "SHIP'S OFFICE", -1), (-44.1, 'LAUNDRY', -1), (-42.62, 'LINEN', -1), (-45.45, 'PROVISIONS', 1), (-41.62, 'SPARE PARTS', 1)): sign(m, d, s * .815, 1.62, z, 'X' if s < 0 else 'x', t, h=.036)
     with m.push((.82, d.y + .95, -47.9), ('y', -np.pi / 2)): hose(m)
-    with m.push((.78, d.y + .06, -43.5), ('y', -np.pi / 2)): extinguisher(m)
+    with m.push((.78, d.y + .06, -43.5), ('y', -np.pi / 2)): fireext(m)
     with m.push((-.82, d.y + 1.4, -48.55), ('y', np.pi / 2)): phone(m)
     with m.push((.82, d.y + 1.45, -42.6), ('y', -np.pi / 2)): notice(m, .8, .7, 'ESCAPE DRILL', 5)
     with m.push((-.82, d.y + 1.45, -45.9), ('y', np.pi / 2)): frame(m, .56, .38, 'boat')
@@ -568,6 +583,7 @@ def room_fore1(boat):
     with m.push((-.82, d.y + 1.42, -45.05 - .15), ('y', np.pi / 2)): papers(m, 1)
     overhead(m, d, [('detector', .25, -48.3), ('speaker', -.25, -45.9), ('detector', .25, -41.4)])
     with on(m, d.z1, -1, -1.15, 1.6, d.y, .11): mask(m)
+    along(m, d, -.824, (-47.05, -45.25), (-44.18, -43.72), (-41.56, -41.1)); along(m, d, .824, (-49.1, -48.22), (-47.45, -46.55), (-45.55, -43.75), (-43.25, -41.58), (-40.55, -39.0))
     aged(m, d, 7); return m
 
 # ---- forward, deck 2: berths, study, exercise
@@ -599,7 +615,7 @@ def cases(m, w, h, l, k):
     for q in (-w * .28, w * .28): m.box(.045, y + .01, .003, 0x8a5a1a, 'cloth', r=.001, at=(q, y / 2, l / 2 + .008)); m.box(.045, .004, l, 0x8a5a1a, 'cloth', r=.001, at=(q, y + .006, 0)); m.box(.07, .06, .02, K['steel'], 'steel', r=.004, at=(q, y * .55, l / 2 + .014))
 def room_fore2(boat):
     m, d = start(boat, 2, -52, -38, (-4.0, 4.0), (0, -45), 26); m.eye = [0, d.y + 1.5, -44.5]; m.air = [[-4.4, d.y, -51], [4.4, d.y + 2.4, d.z1]]
-    lining(m, d); ribs(m, d, bolts=False); deck(m, d, 0x848678, plates=[(0, -47, .9, .9)]); roof(m, d, girders=(-2.8, 2.8)); bulkhead(m, d, 1, doors=['torpedo-cruise']); ladder(m, d); rail(m, [(-.15, -40.12), (-1.04, -40.12), (-1.04, -39.08), (-.15, -39.08)], d.y)
+    lining(m, d); ribs(m, d, bolts=False); deck(m, d, 0x848678, plates=[(0, -47, .9, .9)]); roof(m, d, girders=(-2.8, 2.8)); bulkhead(m, d, 1, doors=['torpedo-cruise']); ladder(m, d); ladderrail(m, d, [(-.15, -40.12), (-1.04, -40.12), (-1.04, -39.08), (-.15, -39.08)])
     walls(m, d, 'inner', W_, W_)
     with m.part('racks.bow'), face(m, d, 'racks.bow', 'Z'):
         w, h, l = m.w, m.h, m.l; n = 10; m.box(w, h, l - .03, K['cheek'], r=.006, at=(0, h / 2, -.015)); m.box(w, .09, .02, KICK, r=.003, at=(0, .045, l / 2 - .02))
@@ -639,7 +655,7 @@ def room_fore2(boat):
     y = d.top - .28; pipes(m, d, [(.30, y + .05, .030, 'FRESH WATER', ()), (.52, y + .05, .034, 'FIRE MAIN', (-45.1, -49.6)), (.42, y + .05, .02, 'HYDRAULIC', ())]); tray(m, d, -.85, d.top - .17, .36, 8, z1=-40.35); tray_end(m, d, -.85, d.top - .17, .36, -40.35); [duct(m, d, s * 3.15, d.top - .15, .30, .20, outlets=(-48.6, -45.0, -42.0)) for s in (-1, 1)]
     lamps(m, d, [(0, z) for z in (-50.2, -48.4, -45.6, -43.2, -40.9, -38.8)], 1.0, .26, 1.0, 2.16); lamps(m, d, [(-1.9, -47.6), (-1.9, -45.9), (-1.9, -42.6), (1.75 - .35, -44.0)], .95, .26, .85, 2.16); lamps(m, d, [(s * 3.2, z) for s in (-1, 1) for z in (-49.5, -46.6, -43.7, -41.2)], .9, .18, .9, 2.14); lamps(m, d, [(s * 4.75, z) for s in (-1, 1) for z in (-49.6, -46.4, -43.2, -40.0)], .8, .14, .8, 2.06); [flank(m, d, s, [(1.78, 5), (1.58, (.022, K['steel'])), (1.46, (.03, 0xb9bba9))], z0=-50.3, z1=-38.8, clusters=[z + .75 for z in d.frames if z < -40][1::3], at=1.05, seed=31) for s in (-1, 1)] # the ways along the hull, behind the furniture
     lanterns(m, d, [(-.86, 1.85, d.z1 - .16, np.pi), (2.7, 1.85, -51.0, 0)])
-    with on(m, d.z1, -1, .80, .12, d.y, .18): extinguisher(m)
+    with on(m, d.z1, -1, .80, .12, d.y, .18): fireext(m)
     with on(m, d.z1, -1, .82, 1.35, d.y, .11): phone(m)
     with on(m, d.z1, -1, -1.5, 1.6, d.y, .0): mask(m)
     with on(m, d.z1, -1, 1.5, 1.0, d.y, .0): hose(m)
@@ -650,5 +666,6 @@ def room_fore2(boat):
     with m.push((-2.742, d.y + 1.28, -48.35), ('y', np.pi / 2)): socket(m, .95)
     with on(m, d.z1, -1, -.86, 1.35, d.y, .112): switch(m, .9)
     for x, z in ((-3.5, -46.1), (3.5, -44.2), (3.5, -49.9), (-3.5, -41.6), (3.4, -47.3), (-3.45, -49.1)): things_at_foot(m, x * .96, d.y, z, np.sign(x) * 1.5)
+    over(m, d, *[((x, -50.15), (x, -40.75)) for x in (-.72, .72)], ((-3.3, -50.45), (3.3, -50.45)), ((-4.2, -39.6), (-1.35, -39.6)), ((.55, -39.6), (4.2, -39.6))); [handrail(m, [s * 4.412, d.y + 1.0, -50.3], [s * 4.412, d.y + 1.0, -40.5], (s, 0, 0), .050) for s in (-1, 1)]
     air(m, 0, d.top - .28, -44.4); aged(m, d, 7); return m
 ROOMS = {'bunks': room_bunks, 'lobby': room_lobby, 'cabins': room_cabins, 'mess': room_mess, 'torpedo.1': room_fore1, 'torpedo.2': room_fore2}

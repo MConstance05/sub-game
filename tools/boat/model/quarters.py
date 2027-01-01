@@ -41,6 +41,30 @@ def lever(m, x, y, z, s=1):
     m.pipe([[x, y, z], [x, y, z + .045], [x + s * .10, y, z + .045]], .008, K['steel'], 'steel', 8, bend=.015)
 def pull(m, x, y, z, w=.12, up=False): a = (0, w / 2, 0) if up else (w / 2, 0, 0); c = np.array([x, y, z]); a = np.array(a); m.pipe([c - a, c - a + [0, 0, .032], c + a + [0, 0, .032], c + a], .006, K['steel'], 'steel', 7, bend=.012)
 
+# ---- to hold on to. Each also leaves the place for the hands in m.pts; life.py writes them to src/dev/aboard/points (form: src/dev/aboard/crew/points.js)
+def pt(m, kind, at, face, along=None, **k):
+    w = lambda v: [round(float(q), 4) for q in m.M @ np.asarray(v, float)]; o = dict(kind=kind, at=[round(float(q), 3) for q in m.M @ np.asarray(at, float) + m.T], face=w(face), **k)
+    if along is not None: o['along'] = w(along)
+    if m.now in PARTS: o['part'] = m.now
+    m.__dict__.setdefault('pts', []).append(o)
+PARTS = set() # the pieces of the description, filled by life.py
+def handrail(m, a, b, to, off=.062, r=.0155, col=0xa9adae):
+    """A round steel rail on a wall from a to b, [x, y, z] on the wall itself; to: the way the wall looks. It bends back into the wall at both ends and stands on feet between"""
+    a, b, to = np.array(a, float), np.array(b, float), np.array(to, float); u = unit(b - a); L = float(np.linalg.norm(b - a)); o = to * off; m.pipe([a, a + o, b + o, b], r, col, 'steel', 12, bend=.045, step=.3); pt(m, 'rail', (a + b) / 2 + o + to * r, to, u, size=round(2 * r, 3), long=round(L - .09, 3))
+    base = np.stack([u, np.cross(to, u), to], 1) # the plates at the wall
+    for q in [0, L] + [L * k / (n + 1) for n in [int(L / .95)] for k in range(1, n + 1)]:
+        c = a + u * q; M, T = m.M, m.T; m.M, m.T = M @ base, M @ c + T
+        with m.push((0, 0, 0), ('x', np.pi / 2)): m.turned([[0, 0], [.030, 0], [.029, .004], [.018, .006], [r, .007]], col, 'steel', 16); 0 < q < L and m.turned([[.007, .004], [.007, off - r * .6]], col, 'steel', 8)
+        [m.turned([[.0045, 0], [.0035, .0016], [0, .0016]], K['steel'], 'steel', 6) or m.pop() for x in (-.022, .022) if m.push((x, 0, .004), ('x', np.pi / 2)) or True]; m.M, m.T = M, T
+def overrail(m, a, b, r=.0165, col=0xa9adae):
+    """A rail under the deck above from a to b, [x, y, z], hung from it every 90 cm: what one walks along with a hand up when the boat leans"""
+    a, b = np.array(a, float), np.array(b, float); u = unit(b - a); L = float(np.linalg.norm(b - a)); m.pipe([a, b], r, col, 'steel', 12, step=.3); pt(m, 'rail', (a + b) / 2 - [0, r, 0], (0, -1, 0), u, size=round(2 * r, 3), long=round(L, 3)); n = max(2, int(round(L / .9)) + 1)
+    for k in range(n): c = a + u * (.06 + (L - .12) * k / (n - 1)); m.hold(c + [0, r * .8, 0], (0, 1, 0), .8, .0085, col)
+    for e, g in ((a, -u), (b, u)): m.soft(*(np.abs(g) * .012 + .040), col, 'steel', 2.4, 6, at=e)
+def grip(m, x, y, z, L=.32, up=True, off=.055, r=.0125, col=0xa9adae):
+    """A short bar to hold on to beside a door, on a wall that looks to +z"""
+    handrail(m, [x, y - L / 2, z] if up else [x - L / 2, y, z], [x, y + L / 2, z] if up else [x + L / 2, y, z], (0, 0, 1), off, r, col); m.pts[-1]['kind'] = 'grip'
+
 # ---- light walls
 def pane(m, along, s0, s1, lo, top, at, sg, col, surf, step=.15):
     """One side of a wall: along 'x' or 'z' from s0 to s1, at the other coordinate, looking to sg; top(s) its height there"""
@@ -147,8 +171,8 @@ def bunks(m, w=2.0, l=.75, h=1.95, head=1, state=None, names=True, things=True, 
     for q in (-w / 6, w / 6): m.box(.05, h - .12, .010, K['trim'], 'steel', r=.002, at=(q, h / 2, -f + .006), skip='Z') # battens behind, where one can walk past
     backs and behind(m, w, h, f)
     first = len(m.P)
-    for y in (.52, 1.18): # grips and steps to climb by, at the foot end
-        m.pipe([[-head * (w / 2 - .018), y, f], [-head * (w / 2 - .018), y, f + .045], [-head * (w / 2 - .018), y + .17, f + .045], [-head * (w / 2 - .018), y + .17, f]], .008, K['steel'], 'steel', 7, bend=.02)
+    for e, y in ((-head, .52), (-head, 1.18), (head, 1.18)): # grips and steps to climb by, at the foot end; one at the other end to hold on to
+        m.pipe([[e * (w / 2 - .018), y, f], [e * (w / 2 - .018), y, f + .045], [e * (w / 2 - .018), y + .17, f + .045], [e * (w / 2 - .018), y + .17, f]], .008, K['steel'], 'steel', 7, bend=.02); y > 1 and pt(m, 'grip', (e * (w / 2 - .018), y + .085, f + .053), (0, 0, 1), (0, 1, 0), size=.016, long=.12)
     for i, y in enumerate(TIERS):
         st = (state[i] if state else 'shut' if r.random() < closed else 'half' if r.random() < .6 else 'open'); up = (TIERS[i + 1] if i < 2 else h + .06) # where the next pan begins
         m.box(w - .062, .150, l - .05, CREAM, r=.006, at=(0, y + .075, -.012)); m.box(w - .066, .112, .012, pans, 'wood', r=.003, at=(0, y + .072, f - .030))
@@ -170,6 +194,7 @@ def bunks(m, w=2.0, l=.75, h=1.95, head=1, state=None, names=True, things=True, 
                 m.box(.20, .05, .09, K['white'], 'plastic', r=.008, at=(head * (w / 2 - .34), up - .026, -f + .055)); m.box(.18, .004, .045, 0xdedbd0, 'plastic', r=.001, at=(head * (w / 2 - .34), up - .0525, -f + .06))
                 m.box(.10, .10, .006, K['trim'], 'grille', r=.002, at=(head * (w / 2 - .62), my + .30, -f + .022)); m.box(.34, .012, .09, K['trim'], 'steel', r=.002, at=(-.15 * head, my + .30, -f + .065)); m.box(.34, .03, .005, K['trim'], 'steel', r=.001, at=(-.15 * head, my + .32, -f + .108))
                 belongings(m, w, f, my, up, head)
+                pt(m, 'berth', (0, my + .10, -.012), (-head, 0, 0), tier=st)
                 if free: a = m.M @ np.array([0, my + .10, -.012]) + m.T; h_ = m.M @ np.array([head, 0, 0]); BERTHS.append((st, i, *a, float(np.arctan2(h_[0], -h_[2]))))
         m.pipe([[-w / 2 + .03, up - .032, f - .012], [w / 2 - .03, up - .032, f - .012]], .006, K['steel'], 'steel', 7); drop = my + .012; a, b = -w / 2 + .035, w / 2 - .035
         with m.push((0, 0, f - .006)):
@@ -249,6 +274,7 @@ def lockers(m, w, h, l, n, rows=3, col=CREAM, names=True, surf='paint'):
 # ---- sitting and eating
 def chair(m, col=0x1f4a63):
     """A steel chair with padded seat and back; one sits looking at -z"""
+    pt(m, 'seat', (0, .50, -.01), (0, 0, -1), size=.42)
     for s in (-1, 1): m.pipe([[s * .20, .01, -.21], [s * .205, .44, -.20], [s * .205, .45, .17], [s * .19, .86, .245]], .011, INOX, 'steel', 8, bend=.03); m.pipe([[s * .205, .44, .15], [s * .20, .01, .23]], .011, INOX, 'steel', 8); [m.rod(.015, .012, K['dark'], 'rubber', 8, at=(s * .2, 0, q)) for q in (-.21, .23)]
     m.soft(.43, .06, .42, col, 'vinyl', 6, 7, at=(0, .475, -.01)); m.soft(.40, .15, .035, col, 'vinyl', 5, 6, at=(0, .80, .232)); [m.box(.022, .26, .008, INOX, 'steel', r=.003, at=(q, .60, .203)) for q in (-.12, -.04, .04, .12)]; m.pipe([[-.2, .22, -.2], [.2, .22, -.2]], .007, INOX, 'steel', 6)
 def plate(m, r=.125, col=0xa3a59f, food=None, rim=None):
@@ -282,7 +308,7 @@ def booth(m, w, l, top=OAK, seat=0x1a1d22, used=.5, seats=3, things=True):
     for s in (-1, 1):
         with m.push((0, 0, s * l / 2), ('y', 0 if s < 0 else np.pi)): # back at z 0, looking to +z
             m.box(w - .02, .335, .36, WOOD, 'wood', r=.005, at=(0, .213, .20)); m.box(w - .05, .05, .32, KICK, 'rubber', r=.003, at=(0, .025, .19)); m.box(w, 1.08, .032, K['trim'], 'steel', r=.005, at=(0, .55, .018))
-            n = seats; [(m.soft(w / n - .008, .09 - .006 * m.rnd.random(), .40, tone(m, seat, .22), 'vinyl', 7, 8, at=(-w / 2 + (k + .5) * w / n, .425, .245)), m.soft(w / n - .008, .46, .075, tone(m, seat, .22), 'vinyl', 7, 8, at=(-w / 2 + (k + .5) * w / n, .76, .070)), latch(m, -w / 2 + (k + .5) * w / n, .28, .38)) for k in range(n)]; m.pipe([[-w / 2, 1.09, .018], [w / 2, 1.09, .018]], .013, K['trim'], 'steel', 8)
+            [pt(m, 'seat', (-w / 2 + (k + .5) * w / seats, .47, .27), (0, 0, 1), size=round(w / seats, 3)) for k in range(seats)]; n = seats; [(m.soft(w / n - .008, .09 - .006 * m.rnd.random(), .40, tone(m, seat, .22), 'vinyl', 7, 8, at=(-w / 2 + (k + .5) * w / n, .425, .245)), m.soft(w / n - .008, .46, .075, tone(m, seat, .22), 'vinyl', 7, 8, at=(-w / 2 + (k + .5) * w / n, .76, .070)), latch(m, -w / 2 + (k + .5) * w / n, .28, .38)) for k in range(n)]; m.pipe([[-w / 2, 1.09, .018], [w / 2, 1.09, .018]], .013, K['trim'], 'steel', 8); pt(m, 'rail', (0, 1.103, .018), (0, 1, 0), (1, 0, 0), size=.026, long=round(w - .06, 3))
     with m.push((0, 0, 0)):
         m.box(w - .03, .030, .70, top, 'wood', r=.008, at=(0, .745, 0)); [m.box(w - .03, .022, .008, K['trim'], 'steel', r=.002, at=(0, .745, s * .352)) for s in (-1, 1)]; [m.box(.008, .022, .70, K['trim'], 'steel', r=.002, at=(s * (w / 2 - .013), .745, 0)) for s in (-1, 1)]
         for q in (-w * .28, w * .28): m.turned([[.11, 0], [.11, .012], [.045, .03], [.038, .05], [.038, .70], [.10, .725], [.10, .73]], K['trim'], 'steel', 18, at=(q, 0, 0)); [m.rod(.010, .01, K['steel'], n=6, at=(q + .085 * np.cos(a), .012, .085 * np.sin(a))) for a in np.arange(4) * np.pi / 2 + .4]
@@ -449,6 +475,7 @@ def shower(m, w, h, l, top=2.05, curtain_=True, shut=False, side_=1, name='curta
     with m.push((0, 1.94, z + .15), ('x', .5)): m.turned([[.045, -.03], [.048, -.022], [.022, .012], [.012, .03], [0, .03]], 0xa9adae, 'steel', 18)
     m.box(.20, .05, .05, 0xa9adae, 'steel', r=.014, at=(0, 1.05, z + .01)); [m.turned([[.020, 0], [.020, .03], [0, .032]], c, 'plastic', 12, at=(s * .13, 1.04, z + .02)) for s, c in ((-1, 0x8a221a), (1, 0x2a4a80))]; m.box(.24, .012, .09, K['steel'], 'steel', r=.003, at=(-side_ * (w / 2 - .14), 1.25, z + .03)); 
     for k, c in enumerate((0x2f7a6a, 0xc98a2a)): m.turned([[0, 0], [.025, 0], [.025, .12], [.010, .135], [.010, .16], [0, .16]], c, 'plastic', 12, at=(-side_ * (w / 2 - .09 - k * .07), 1.256, z + .03))
+    e = side_ * (w / 2 - .009); handrail(m, [e, 1.02, -.02], [e, 1.38, -.02], (-side_, 0, 0), .048, .0125); m.pts[-1]['kind'] = 'grip' # to hold on to when the boat leans
     if curtain_:
         m.pipe([[-w / 2, top - .03, l / 2 - .02], [w / 2, top - .03, l / 2 - .02]], .010, K['steel'], 'steel', 8)
         with m.part(name), m.push((0, 0, l / 2 - .02)): curtain(m, *((-w / 2 + .02, w / 2 - .02) if shut else (side_ * (w / 2 - .11) - .09, side_ * (w / 2 - .11) + .09)), .12, top - .045, 0xaeb4b0, pitch=.10, full=w * 1.3)
@@ -493,11 +520,13 @@ def clock(m, r=.11):
         with m.push((0, 0, .0258), ('z', a)): m.box(w, r * L, .0008, INK_, 'plastic', r=.0002, at=(0, r * L / 2, 0))
 def book(m, w=.15, l=.21, t=.025, col=0x274a66): m.box(w, t, l, col, 'plastic', r=.002, at=(0, t / 2, 0)); m.box(w - .006, t - .006, l - .004, K['paper'], 'plastic', r=.0005, at=(.005, t / 2, .0))
 def laptop(m, id, lean=.35):
+    pt(m, 'keys', (-.01, .020, -.045), (0, 1, 0), size=.30)
     m.box(.34, .018, .24, 0x2a2d30, 'plastic', r=.006, at=(0, .009, 0)); [[m.box(.0165, .002, .0155, 0x17191b, 'plastic', r=.0006, at=(-.14 + k * .0187, .019, -.085 + j * .019)) for k in range(16)] for j in range(5)]; m.box(.09, .001, .055, 0x1d2022, 'plastic', r=.0004, at=(0, .0185, .065))
     with m.push((0, .018, -.118), ('x', -lean)): m.box(.34, .22, .008, 0x2a2d30, 'plastic', r=.004, at=(0, .11, -.004)); m.screen(id, .315, .195, at=(0, .113, .0008))
 def telly(m, id, w=1.0, h=.58): m.box(w, h, .035, 0x0e0f11, 'plastic', r=.008, at=(0, 0, .0)); m.screen(id, w - .03, h - .04, at=(0, .004, .0182)); m.box(.2, .2, .07, K['dark'], r=.006, at=(0, 0, -.05)); m.dot(0xff5a45, .002, at=(w / 2 - .03, -h / 2 + .008, .0178))
 def mask(m, name='BREATHING MASK'):
     """A breathing mask in its bag on a hook"""
+    pt(m, 'store', (0, -.10, .14), (0, 0, 1), holds=['mask'])
     m.soft(.24, .30, .13, 0x2b4a30, 'cloth', 4, 7, at=(0, -.17, .07)); m.soft(.23, .13, .135, 0x2b4a30, 'cloth', 4, 6, at=(0, -.07, .072)); m.pipe([[-.09, -.03, .05], [-.06, .03, .012], [.06, .03, .012], [.09, -.03, .05]], .008, 0x23392a, 'cloth', 6, bend=.03); m.word(name, .018, at=(0, -.2, .1365), ink=0xd9d6c4)
 def bin_(m, w=.3, h=.55, col=INOX): loft(m, [(0, 0, w / 2 - .02, w / 2 - .02, 0, 5), (0, 0, w / 2, w / 2, h, 5)], col, 'steel', 24, cap=False); loft(m, [(0, 0, w / 2 - .01, w / 2 - .01, h * .4, 5), (0, 0, w / 2 - .003, w / 2 - .003, h, 5)], 0x1c1f21, 'plastic', 24, cap=False, inside=True); m.grid((-w / 2 + .022, h * .45, w / 2 - .022), (w - .044, 0, 0), (0, 0, -w + .044), 0x1c1f21, 'plastic', 2, 2)
 def hooks(m, w, n, y=0.): m.box(w, .06, .014, WOOD, 'wood', r=.004, at=(0, y, .007)); [m.pipe([[-w / 2 + (k + .5) * w / n, y + .015, .012], [-w / 2 + (k + .5) * w / n, y + .01, .05], [-w / 2 + (k + .5) * w / n, y + .035, .06]], .005, K['brass'], 'steel', 7, bend=.015) for k in range(n)]
@@ -509,4 +538,5 @@ def desklamp(m):
     with m.push((0, .34, .115), ('x', np.pi / 2 + .35)): m.lamp('white', .05, .05, 1.2)
 def hose(m, r=.20):
     """A fire hose folded on its rack, with nozzle and valve"""
+    pt(m, 'store', (0, -.2, .10), (0, 0, 1), holds=['hose'])
     m.box(.34, .05, .14, K['red'], r=.006, at=(0, .0, .07)); [m.pipe([[-.15 + k * .033, -.01, .05], [-.15 + k * .033, -.36 - .01 * (k % 3), .055], [-.135 + k * .033, -.385, .075], [-.12 + k * .033, -.36, .09], [-.12 + k * .033, -.01, .095]], .013, 0xb9ae90, 'cloth', 7, bend=.012) for k in range(9)]; m.turned([[.03, 0], [.03, .05], [.018, .07], [.018, .17], [.024, .18], [.024, .2], [0, .2]], K['brass'], 'steel', 14, at=(.22, -.16, .07)); m.box(.08, .03, .05, K['red'], 'paint', r=.004, at=(.19, -.005, .05)); m.word('FIRE', .03, at=(0, 0, .1405), ink=0xffffff)
