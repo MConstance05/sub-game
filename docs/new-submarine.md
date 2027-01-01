@@ -78,6 +78,21 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 
 Every deck of a compartment is a zone with a model of its own (`src/assets/aboard/<zone>.bin`), fetched when somebody is next to it and thrown away when it has been out of sight for long. Pieces keep their name from `next.js`, so that damage can find them later; pieces that move are `movers` (`tools/boat/model/README.md`). `src/dev/aboard/moves.js` shows what the match says: a tube that reloads is opened, the next torpedo moves from its rack into it, the door is shut when the reload ends. The game has no end of torpedoes, so a rack is full again after its third.
 
+## Living quarters
+
+Layout in `src/dev/boats/living.js` (light walls with doorways, everything one can bump into), models in `tools/boat/model/living.py` with its fittings in `quarters.py`, displays in `src/dev/aboard/pages/living.js`. A test checks that people of 1.66, 1.79 and 1.92 m can go into every room, and that there are 129 berths: 84 on deck 3, 36 forward on deck 2 (6 of them for guests), 9 for officers; the captain has a cabin.
+
+| Zone | Rooms | Triangles |
+| --- | --- | --- |
+| `torpedo.1` | Ship's office, laundry, linen, provisions, spare parts, escape suits, lower ends of the loading hatch and the escape lock | 529,000 |
+| `torpedo.2` | Forward berths, study tables, exercise, cases of a special team, electronics of the bow sonar | 373,000 |
+| `lobby` | Radio room, captain's cabin, toilet of the watch, computers | 197,000 |
+| `mess` | Mess for 48, drinks, serving line, galley, scullery, cold store and freezer | 499,000 |
+| `cabins` | Officers' mess, sick bay, three cabins for three officers, their washroom | 387,000 |
+| `bunks` | Berths, lockers, four toilets, four showers | 630,000 (the guide was 550,000; the berths are the cost) |
+
+Left for later: doors inside the quarters stand open and do not move; the taps and kettle reflect one picture of the room, so they look a little brown; nobody lives here yet.
+
 ## Known faults, left on purpose
 
 - The water round the stern and the rudder is still the game's own, laid out for today's boat. While the deck is just under, the white bands beside the hull stay very straight. At the game's periscope depth of 20 m the raised masts end about 2 m under the surface, as on today's boat.
@@ -95,6 +110,7 @@ Photographs of the US Navy on dvidshub.net, by number. They are not kept here. E
 - Torpedo room: 6277633, 8867829, 9655072, 9655075, 9655076, 6676091, 8894143
 - Engine rooms, diesel, machinery: 4079890, 9409003, 9409004, 9409006, 9555743; the after machinery room of the French museum boat Le Redoutable (its press pictures)
 - Missile rooms, hatches, emergency lockers, pipes: 6515179, 6515181, 6515183, 6515184, 8712468, 8712469
+- Living quarters: 3840279, 8871100, 8871096, 8890944, 4762308, 8854811, 8867827, 9555693, 9555694, 9555695, 212770, 1710512, 6426771, 363038
 - Shape out of the water, stern, waterline: 9210407, 8728656, 9417704, 6392703, 8625282
 
 ## Decided on the way, easy to change
