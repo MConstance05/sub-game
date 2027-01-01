@@ -94,9 +94,9 @@ Devices: torpedoes, cruise missiles, hypersonics, SLBMs, defensive missiles, min
 
 | | Requirement | State |
 | --- | --- | --- |
-| 6.1 | Screens with live pictures from cameras on the boat (bow, stern, sail, others), real light, weather, water, damage; nothing seen through terrain | – |
-| 6.2 | Choice of camera; cost held down when far, hidden or unused | – |
-| 6.3 | Two-key launch of nuclear missiles, invented: real keys, movement, lamps, cancelling, sound, joined with the strike map | – |
+| 6.1 | Screens with live pictures from cameras on the boat (bow, stern, sail, others), real light, weather, water, damage; nothing seen through terrain | ◐ built and seen in pictures, not timed on the PC |
+| 6.2 | Choice of camera; cost held down when far, hidden or unused | ◐ built, not timed on the PC |
+| 6.3 | Two-key launch of nuclear missiles, invented: real keys, movement, lamps, cancelling, sound, joined with the strike map | ◐ built; the officer's walk to the key comes from the crew work |
 | 6.4 | Two people in a crew; alone an officer of the crew helps. Nothing that can be done today is lost, no tedious repeats | – |
 
 ## 7. Speed
