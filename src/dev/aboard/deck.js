@@ -6,7 +6,8 @@ import next from '../boats/next.js';
 import { aimed, gaze, others } from './targets.js';
 import { createTopside } from './topside.js';
 import { LEVELS, SAILDOOR, TRUNKS, swung } from './hatches.js';
-import { windowOf, zoneAt } from './zones.js';
+import { OUTWAYS, windowOf, zoneAt } from './zones.js';
+import { canTriangles } from './deckshape.js';
 
 const LIDS = { fore: 'hatch.fore', aft: 'hatch.aft' }, FAR = 30, NEAR = 0.12, turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const about = (o, a) => { const [x, y, z] = o.pivot; return new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(...o.axis), a)).multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z)); };
@@ -27,6 +28,10 @@ export function createDeck(ship, env) {
   // ---- the mask: nothing of the rooms is drawn but through the hole, and not through its lid
   const mask = new THREE.Scene(), flat = { colorWrite: false, depthWrite: true, side: THREE.DoubleSide }, all = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), new THREE.ShaderMaterial({ ...flat, depthFunc: THREE.AlwaysDepth, vertexShader: 'void main() { gl_Position = vec4(position.xy, -1.0, 1.0); }', fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }' }));
   const open = new THREE.ShaderMaterial({ ...flat, depthFunc: THREE.AlwaysDepth, vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w * 0.999999; }', fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }' }), plain = new THREE.ShaderMaterial({ ...flat, vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }' });
+  // A trunk hangs lower than the ceiling round it. So that it is seen only through its hatches, a can that nobody sees stands round it: drawn after the other rooms and before the trunk, it keeps the place for what is there already
+  const shell = new THREE.ShaderMaterial({ colorWrite: false, depthWrite: true, side: THREE.FrontSide, vertexShader: plain.vertexShader, fragmentShader: plain.fragmentShader });
+  const cans = Object.entries(OUTWAYS).map(([k, [z, , low, top]]) => { const q = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(canTriangles(k, z, low, top), 3)); return { zone: `trunk.${k}`, q, on: null }; });
+  const wrap = () => { for (const c of cans) { const r = ship.rooms.room(c.zone); if (!r || c.on === r) continue; c.on = r; const g = new THREE.Group(), m = new THREE.Mesh(c.q, shell); m.frustumCulled = false; g.renderOrder = 1; g.add(m); r.group.renderOrder = 2; r.group.add(g); const end = r.dispose; r.dispose = () => { g.removeFromParent(); end.call(r); }; /* shape and program stay for the next time */ } };
   const put = (m, order) => { m.frustumCulled = false; m.renderOrder = order; mask.add(m); return m; }; put(all, 0);
   for (const g of gaps) { const q = new THREE.BufferGeometry(), n = g.p.length, mid = [0, 1, 2].map((i) => g.p.reduce((m, v) => m + v[i], 0) / n); g.mid = mid; q.setAttribute('position', new THREE.Float32BufferAttribute([...g.p.flat(), ...mid], 3)); q.setIndex(g.p.flatMap((_, i) => [i, (i + 1) % n, n])); g.mesh = put(new THREE.Mesh(q, open), 1); if (g.lid) { g.leaf = put(new THREE.Mesh(new THREE.BoxGeometry(...g.lid.size).translate(...g.lid.mid), plain), 2); g.leaf.position.set(...g.lid.at); } }
   const openOf = (g) => (g.hatch ? hatches.open(g.hatch) : flap), ahead = (g, e) => (e[0] - g.mid[0]) * g.n[0] + (e[1] - g.mid[1]) * g.n[1] + (e[2] - g.mid[2]) * g.n[2];
@@ -60,6 +65,7 @@ export function createDeck(ship, env) {
     home() { if (!top.where) return; top.leave(); who.at = [0.95, 2.9, -13.6]; who.climb = null; },
     // The lids in the rooms (tools/boat/model/trunks.py)
     move() {
+      wrap();
       const turnIt = (zone, id, v) => { const r = ship.rooms.room(zone), o = r?.movers.get(id); if (o) r.move(id, v * (o.turn ?? 0)); };
       // A wheel goes round on its lid, and with it
       const spin = (zone, id, lid, v) => { const r = ship.rooms.room(zone), o = r?.movers.get(id), l = r?.movers.get(lid); if (!o || !l) return; const key = v; if (o.was === key) return; o.was = key; if (v === 0) { r.pose(id, null); return; } r.pose(id, about(l, swung(v) * l.turn).multiply(about(o, Math.min(1, v / 0.3) * 4.2))); };
@@ -93,8 +99,8 @@ export function createDeck(ship, env) {
       let near = NEAR; if (!out && was.n[1] > 0) { V.set(0, 0, -1).applyQuaternion(cam.quaternion); const c = Math.max(0.3, V.y), h = was.mid[1] - 0.12 - cam.position.y; near = Math.max(NEAR, h * c - 0.5 * Math.sqrt(1 - c * c)); } me.world(cam, near); env.stage.under = false; draw(); if (!was) return; ship.over = true; try { paint(); } finally { ship.over = false; }
     },
     // Both ways once, before anybody goes out, so that the graphics card knows all it takes
-    rehearse(renderer, cam) { for (const g of gaps) { g.mesh.visible = true; if (g.leaf) g.leaf.visible = true; } all.visible = true; renderer.render(mask, cam); },
-    dispose() { for (const g of gaps) { g.mesh.geometry.dispose(); g.leaf?.geometry.dispose(); } all.geometry.dispose(); all.material.dispose(); open.dispose(); plain.dispose(); },
+    rehearse(renderer, cam) { for (const g of gaps) { g.mesh.visible = true; if (g.leaf) g.leaf.visible = true; } all.visible = true; const m = put(new THREE.Mesh(cans[0].q, shell), 3); renderer.render(mask, cam); mask.remove(m); },
+    dispose() { for (const g of gaps) { g.mesh.geometry.dispose(); g.leaf?.geometry.dispose(); } all.geometry.dispose(); all.material.dispose(); open.dispose(); plain.dispose(); shell.dispose(); for (const c of cans) c.q.dispose(); },
   };
   return me;
 }

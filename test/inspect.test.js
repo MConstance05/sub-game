@@ -32,7 +32,8 @@ test('the camera of a photograph is found again', () => {
   const cam = { eye: [60, 18, -120], to: [2, 6, -10], roll: 3, fov: 41 }, model = [[0, 0, -70], [8, 5, -30], [-8, 5, -30], [0, 30, 0], [9, 2, 40], [-9, 8, 60], [3, 12, 20]], pairs = model.map((p) => ({ model: p, photo: seenAt(p, { ...cam, wide: 1.6 }).slice(0, 2) })), c = matchCamera(pairs, 1.6);
   assert.ok(c.error < 1e-3); assert.ok(Math.abs(c.fov - 41) < 0.5); assert.ok(Math.hypot(...c.eye.map((v, i) => v - cam.eye[i])) < 1.5);
 });
-test('the game asks for the viewer in one place only, and never in the public build', () => {
-  const files = fs.readdirSync('src', { recursive: true }).map((f) => String(f).replace(/\\/g, '/')).filter((f) => f.endsWith('.js') && !f.startsWith('dev/')), asks = files.filter((f) => /['"`][^'"`]*\/dev\//.test(fs.readFileSync('src/' + f, 'utf8'))); assert.deepEqual(asks, ['main.js']);
+test('the game asks for what only developers have in two places, and never in the public build', () => { // the viewer and the next submarine in main.js, and the description of that one where the rules get theirs
+  const files = fs.readdirSync('src', { recursive: true }).map((f) => String(f).replace(/\\/g, '/')).filter((f) => f.endsWith('.js') && !f.startsWith('dev/')), asks = files.filter((f) => /['"`][^'"`]*\/dev\//.test(fs.readFileSync('src/' + f, 'utf8'))); assert.deepEqual(asks.sort(), ['boats/index.js', 'main.js']);
   const line = fs.readFileSync('src/main.js', 'utf8').split('\n').filter((l) => l.includes('/dev/')); assert.ok(line.every((l) => l.trim().startsWith('//') || /^\s*if \(\(import\.meta\.env\.DEV \|\| import\.meta\.env\.VITE_DEBUG\) && /.test(l)));
+  const asked = fs.readFileSync('src/boats/index.js', 'utf8').split('\n').filter((l) => /import.*\/dev\//.test(l)); assert.equal(asked.length, 1); assert.match(asked[0], /^if \(import\.meta\.env && \(import\.meta\.env\.DEV \|\| import\.meta\.env\.VITE_DEBUG\) && /);
 });
