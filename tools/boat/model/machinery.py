@@ -1,0 +1,225 @@
+# Machines and what belongs to them, for the after end of the boat (aft.py): flanges with their bolts, lagged steam pipes, stop valves, pumps, motors, switchboards, hydraulic valve blocks
+# with hoses, hull sides full of pipes and cables. Seen on photographs (docs/new-submarine.md): nearly everything is painted the same pale green, pipes and cables too; bare are only
+# polished rods, bronze valve blocks with yellow plates, black hoses and grey castings
+from structure import *
+
+SEA, LAG, CAST, IRON, BRONZE, RED, DECKS, BOXES, BARE, GUARD = 0xa3bda3, 0xb7bcb1, 0x7b8580, 0x59625f, 0x6a5336, 0x74201a, 0x566661, 0x8c969c, 0xa3a8a9, 0xc8961a
+TURN = {'x': (('z', -np.pi / 2),), 'y': (), 'z': (('x', np.pi / 2),)}
+def lie(m, at, ax='z'): return m.push(at, *TURN[ax]) # its own y then runs along this axis of the boat
+def aim(m, at, t): t = unit(np.asarray(t, float)); return m.push(at, ('y', np.arctan2(t[0], t[2])), ('x', np.arccos(np.clip(t[1], -1, 1)))) # its own y then looks along t
+
+class Hull(Deck):
+    """A deck in the after end, where the hull grows thinner (pressureAt in src/boats/shape.js). y: another floor than that of the deck, for a room that is open from the keel to the top"""
+    def __init__(self, boat, no, z0, z1, y=None, **k):
+        super().__init__(boat, no, z0, z1, **k)
+        if y is not None: self.y, self.top = y, None; self.doors = {q: dict(d, sill=d['at'][1] + d['sill'] - y, top=d['at'][1] + d['top'] - y) for q, d in self.doors.items()}
+    def R(self, z):
+        h, p = self.boat['hull'], self.boat['pressure']; t = h['tail']; z = np.asarray(z, float); return np.minimum(p['radius'], h['radius'] * (1 - t['taper'] * np.maximum(0, (z - t['from']) / t['long']) ** t['bend']) - h['gap'])
+
+class Works(Room):
+    """A room with very many small things: thin pipes get fewer sides and longer pieces, small blocks no rounded edges"""
+    def pipe(self, path, r, col, surf='paint', n=10, bend=None, step=None, closed=False, **k):
+        q = float(np.max(r))
+        if bend and q < .03: path, bend = fillet(np.asarray(path, float), bend, closed, 2), None
+        return super().pipe(path, r, col, surf, min(n, 5 if q < .009 else 6 if q < .0145 else 8 if q < .03 else n), bend, step or (.5 if q < .03 else .3 if q < .08 else .2), closed=closed, **k)
+    def box(self, w, h, l, col, surf='paint', r=.006, **k): a = sorted((w, h, l)); return super().box(w, h, l, col, surf, 0 if a[2] < .075 or a[1] < .03 else r, **k)
+    def turned(self, prof, col, surf='steel', n=20, *a, **k): q = max(x[0] for x in prof); return super().turned(prof, col, surf, min(n, 8 if q < .02 else 12 if q < .05 else 18 if q < .1 else 24 if q < .2 else 28 if q < .45 else min(n, 40)), *a, **k)
+# ---- small things
+def hexhead(m, r, h, col, at):
+    """The head of a bolt standing on a place, sixteen triangles: nobody sees its underside"""
+    a = np.arange(7) * np.pi / 3; c, s = np.cos(a), np.sin(a); b = (a[:-1] + a[1:]) / 2; P = [np.stack([c * r, 0 * a + y, s * r], -1) for y in (0, h)]; q = np.stack([np.stack([P[0][k], P[1][k], P[1][k + 1], P[0][k + 1]]) for k in range(6)]); N = np.repeat(np.stack([np.cos(b), 0 * b, np.sin(b)], -1), 4, 0); i = np.arange(6)[:, None] * 4; F = np.concatenate([i + [0, 1, 2], i + [0, 2, 3], 24 + np.array([[0, k + 1, k] for k in range(1, 5)])])
+    if h < 0: F = F[:, ::-1]
+    m.add(np.concatenate([q.reshape(-1, 3), P[1][:6]]) + at, np.concatenate([N, np.repeat([[0, np.sign(h), 0]], 6, 0)]), np.zeros((30, 2)) + .1, F, col, 'steel')
+def bolts(m, R, n, y=0.0, r=.014, h=.02, col=K['steel'], a0=0.0, a1=2 * np.pi, turn=.0):
+    """Hexagonal heads in a ring about y, standing on height y (h below 0: hanging from it)"""
+    for a in a0 + (a1 - a0) * (np.arange(n) + turn) / n: hexhead(m, r, h, col, (np.cos(a) * R, y, np.sin(a) * R))
+def row(m, a, b, n, r=.014, h=.02, col=K['steel'], ax='y'):
+    """A straight row of them from a to b"""
+    for p in np.linspace(a, b, n):
+        with lie(m, p, ax): hexhead(m, r, h, col, (0, 0, 0))
+def joint(m, r, y=0.0, col=SEA, over=1.35, t=.035, n=None, s=28):
+    """Two flanges on each other with their bolts, round a pipe along y"""
+    R = r * over + .02; m.turned([[r * .98, y - t], [R, y - t], [R, y - .003], [R * .985, y], [R, y + .003], [R, y + t], [r * .98, y + t]], col, 'paint', s, sharp=20); k = n or max(6, int(R * 2 * np.pi / .085)); b = min(.016, r * .16); bolts(m, (r + R) / 2 + .004, k, y + t, b, b * 1.5); bolts(m, (r + R) / 2 + .004, k, y - t, b, -b * 1.5)
+def tag(m, text, w=.11, h=.035, at=(0, 0, 0), col=K['yellow'], ink=0x111111, size=None): m.box(w, h, .003, col, 'plastic', r=.001, at=at); m.word(text, size or min(h * .5, w / max(1, len(text)) * 1.5), at=(at[0], at[1], at[2] + .0022), ink=ink)
+def trefoil(m, r=.05, at=(0, 0, 0), ink=0x7a1450):
+    """The sign for radiation on its yellow plate, flat at +z"""
+    with m.push(at):
+        m.box(r * 2.9, r * 3.6, .003, K['yellow'], 'plastic', r=.001, at=(0, -r * .35, 0))
+        for k in range(3): a = np.radians(np.linspace(-120 + k * 120 - 30 + 180, -120 + k * 120 + 30 + 180, 7)) + np.pi / 2; m.plate(np.concatenate([np.stack([np.cos(a), np.sin(a)], -1) * r, np.stack([np.cos(a[::-1]), np.sin(a[::-1])], -1) * r * .3]), .0012, ink, 'plastic', at=(0, 0, .0016))
+        with m.push((0, 0, .0016), ('x', np.pi / 2)): m.turned([[r * .2, 0], [r * .2, .0012], [0, .0012]], ink, 'plastic', 14)
+        m.word('CAUTION', r * .42, at=(0, -r * 1.35, .0022), ink=0x111111); m.word('RADIATION AREA', r * .28, at=(0, -r * 1.85, .0022), ink=0x111111)
+def hose(m, a, b, drop=.25, r=.02, start=None, end=None, col=0x191b1c):
+    """A black hydraulic hose that sags between two places, with pressed steel ends. start, end: which way it leaves them"""
+    a, b = np.asarray(a, float), np.asarray(b, float); s = np.asarray(start if start is not None else (0, -1, 0), float); e = np.asarray(end if end is not None else (0, -1, 0), float); k = drop * 1.35; t = np.linspace(0, 1, 15)[:, None]; p = (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * (a + s * k) + 3 * (1 - t) * t * t * (b + e * k) + t ** 3 * b; m.pipe(p, r, col, 'rubber', 9, step=9)
+    for q, d in ((a, s), (b, e)):
+        with aim(m, q, d): m.rod(r * 1.5, r * 1.3, K['steel'], n=6); m.turned([[r * 1.25, r * 1.3], [r * 1.25, r * 4], [r * 1.05, r * 4.2]], BARE, 'steel', 12)
+def path_at(path, bend, every, first=.3):
+    """Places and directions at equal steps along a path with rounded corners, straight pieces only"""
+    p = fillet(np.asarray(path, float), bend) if len(path) > 2 else np.asarray(path, float); d = np.diff(p, axis=0); l = np.linalg.norm(d, axis=1); s = np.concatenate([[0], np.cumsum(l)]); out = []
+    for q in np.arange(first, s[-1] - .08, every):
+        k = min(len(l) - 1, np.searchsorted(s, q) - 1)
+        if l[k] > .16: out.append((p[k] + d[k] / l[k] * (q - s[k]), d[k] / l[k]))
+    return out
+def lagged(m, path, r, col=LAG, every=.55, name=None, flanges=(), sides=20):
+    """A pipe for steam or hot water in its insulation: cloth painted over, thin steel bands, boxes of sheet metal round its flanges (which: steps of the path, 0 to 1)"""
+    b = r * 1.9; m.pipe(path, r, col, 'lagging', sides, bend=b, step=.16)
+    for p, t in path_at(path, b, every):
+        with aim(m, p, t): m.turned([[r + .003, -.011], [r + .005, -.009], [r + .005, .009], [r + .003, .011]], BARE, 'steel', sides)
+    q = path_at(path, b, .1, .05)
+    for f in flanges:
+        p, t = q[int(f * (len(q) - 1))]
+        with aim(m, p, t): m.turned([[r, -.14], [r * 1.34, -.13], [r * 1.38, -.11], [r * 1.38, .11], [r * 1.34, .13], [r, .14]], col, 'lagging', sides); [m.turned([[r * 1.385, y - .01], [r * 1.395, y], [r * 1.385, y + .01]], BARE, 'steel', sides) for y in (-.07, .07)]
+def stopvalve(m, r, col=SEA, wheelr=None, motor=False, wheelcol=K['red'], lift=None):
+    """A large valve: the pipe runs along z, the stem stands along y. motor: with an electric drive"""
+    with lie(m, (0, 0, 0)):
+        m.turned([[r, -r * 2.3], [r * 1.12, -r * 1.9], [r * 1.5, -r * .9], [r * 1.62, 0], [r * 1.5, r * .9], [r * 1.12, r * 1.9], [r, r * 2.3]], col, 'paint', 24, sharp=60)
+        for y in (-r * 2.3, r * 2.3): joint(m, r, y, col, t=r * .2, s=24)
+    h = lift or r * 3.6; m.turned([[r * 1.15, 0], [r * 1.15, r * 1.75], [r * 1.65, r * 1.8], [r * 1.65, r * 2.35], [r * .9, r * 2.45], [r * .55, r * 2.8], [r * .55, r * 3.1], [0, r * 3.1]], col, 'paint', 24); bolts(m, r * 1.43, 10, r * 2.35, r * .12, r * .2)
+    for s in (-1, 1): m.box(r * .3, h, r * .42, col, r=.005, at=(s * r * .72, r * 2.4 + h / 2, 0))
+    m.box(r * 1.75, r * .38, r * .6, col, r=.006, at=(0, r * 2.4 + h, 0)); m.rod(r * .17, h + r * 1.5, BARE, 'polished', 10, at=(0, r * 2.6, 0))
+    if motor:
+        y = r * 2.6 + h; m.box(r * 1.5, r * 1.3, r * 1.5, BOXES, r=.012, at=(0, y + r * .65, 0)); m.box(r * 1.15, r * .9, .02, BOXES, r=.004, at=(0, y + r * .65, r * .76))
+        with lie(m, (r * .7, y + r * .65, 0), 'x'): motor_(m, r * .5, r * 1.9, BOXES, 12)
+        with m.push((-r * .85, y + r * .6, 0), ('z', np.pi / 2)): wheel(m, r * .8, K['steel'])
+    else:
+        with m.push((0, r * 3.3 + h, 0)): wheel(m, wheelr or r * 2.0, wheelcol, 5)
+def motor_(m, r, l, col=BOXES, fins=24):
+    """An electric motor standing on y = 0 along y: finned barrel, end bells, the cowl of its fan at the far end, box for the cables"""
+    m.turned([[0, 0], [r * .8, 0], [r * .96, l * .05], [r, l * .07], [r, l * .1], [r * .88, l * .1], [r * .88, l * .8], [r, l * .8], [r, l * .97], [r * .93, l], [0, l]], col, 'paint', 28); m.turned([[r * .74, l + .001], [0, l + .001]], K['dark'], 'grille', 20)
+    for a in np.arange(fins) * 2 * np.pi / fins:
+        with m.push((0, l * .45, 0), ('y', a)): m.box(r * .12, l * .68, r * .035, col, r=.001, at=(r * .93, 0, 0), skip='xyY')
+    with m.push((0, l * .5, r * 1.05)): m.box(r * .8, l * .24, r * .5, col, r=.008); m.box(r * .8, l * .24, .006, col, r=.002, at=(0, 0, r * .255)); screws(m, [(x, y) for x in (-r * .33, r * .33) for y in (-l * .1, l * .1)], .006, z=r * .26); m.pipe([[0, -l * .1, 0], [0, -l * .2, 0], [0, -l * .28, -r * .05]], r * .09, K['cable'], 'rubber', 7)
+def mounts(m, pts, y, h=.09):
+    """What a machine stands on so that its noise stays inside: a rubber block between two steel plates"""
+    for x, z in pts: m.box(.15, .014, .15, K['steel'], 'steel', r=.003, at=(x, y + .007, z)); m.turned([[.06, .014], [.07, h * .5], [.06, h - .014]], 0x1a1c1d, 'rubber', 16, at=(x, y, z)); m.box(.15, .014, .15, IRON, r=.003, at=(x, y + h - .007, z)); m.rod(.012, .03, K['steel'], n=6, at=(x, y + h, z))
+def pump(m, r=.2, l=.75, col=SEA, tone=BOXES, name='PUMP'):
+    """A pump with its motor above it, standing on y = 0: volute with two flanged mouths along x, lantern with the coupling, motor"""
+    m.box(r * 2.5, .04, r * 2.5, IRON, r=.006, at=(0, .02, 0)); [m.rod(.016, .03, K['steel'], n=6, at=(a * r * 1.1, .04, b * r * 1.1)) for a in (-1, 1) for b in (-1, 1)]; m.turned([[r * .7, .04], [r * .8, .10], [r * 1.05, .16], [r * 1.12, .16 + r * .5], [r * 1.02, .16 + r], [r * .75, .2 + r * 1.1], [r * .7, .24 + r * 1.1]], col, 'paint', 30, sharp=50)
+    for s, h in ((-1, .16 + r * .5), (1, .16 + r * .5)):
+        with lie(m, (s * r * 1.0, h, 0), 'x'): m.turned([[r * .42, -.12], [r * .42, .12]], col, 'paint', 18); joint(m, r * .42, s * .13, col, s=20)
+    y = .24 + r * 1.1; m.turned([[r * .7, y], [r * .98, y], [r * .98, y + .025], [r * .7, y + .025]], col, 'paint', 26); bolts(m, r * .85, 8, y + .025, .012, .016)
+    for a in np.arange(4) * np.pi / 2 + .6: m.rod(r * .11, r * .8, col, 'paint', 8, at=(np.cos(a) * r * .68, y, np.sin(a) * r * .68))
+    m.rod(r * .17, r * .8, BARE, 'polished', 12, at=(0, y, 0)); m.turned([[r * .4, y + r * .25], [r * .4, y + r * .55], [r * .2, y + r * .55]], K['steel'], 'steel', 18); m.turned([[r * .95, y + r * .8], [r * .95, y + r * .9], [0, y + r * .9]], col, 'paint', 26)
+    with m.push((0, y + r * .9, 0)): motor_(m, r * .86, l, tone, 22)
+    with m.push((0, y + r * .9 + l * .5, r * 1.33)): m.box(r * .6, .03, .002, K['paper'], 'plastic', r=.0005, at=(0, l * .05, 0)); m.word(name, .018, at=(0, l * .05, .0014), ink=0x15181a)
+def gauges(m, cols, rows, names, r=.055, col=K['cheek']):
+    """A board with dials, its front at +z, zero in the middle of its back"""
+    p = r * 2.5; w, h = cols * p + .05, rows * p + .05; m.box(w, h, .03, col, r=.006, at=(0, 0, .015)); screws(m, [(a, b) for a in (-w / 2 + .015, w / 2 - .015) for b in (-h / 2 + .015, h / 2 - .015)], .005, z=.03)
+    for k in range(cols * rows):
+        x, y = (k % cols - (cols - 1) / 2) * p, ((rows - 1) / 2 - k // cols) * p
+        with m.push((x, y + .006, .034)): gauge(m, r, turn=.25 + .6 * ((k * .618) % 1), name=names[k % len(names)][0])
+        m.word(names[k % len(names)][1], r * .24, at=(x, y - r * 1.16, .0308), ink=0xe8e4d8); m.pipe([[x, y, .0], [x, y - .05, -.03], [x, -h / 2 - .1, -.03]], .005, K['brass'], 'steel', 5)
+def block(m, w, h, seed=1, hoses=True, col=BRONZE):
+    """Hydraulic valves on their manifold, front at +z, zero in the middle of its back: bronze castings in a row, plugs, yellow plates, hoses below"""
+    rnd = np.random.default_rng(seed); m.box(w, h * .5, .09, col, 'paint', r=.012, at=(0, -h * .1, .045)); n = max(2, int(w / .13)); p = w / n
+    for k in range(n):
+        x = -w / 2 + (k + .5) * p; d = .07 + .035 * rnd.random(); m.box(p * .84, h * .62, d, col, 'paint', r=.014, at=(x, -h * .04, .09 + d / 2)); [m.box(p * .6, h * .22, .05, [BRONZE, 0x4a4a42, 0x7c6a4c][k % 3], 'paint', r=.01, at=(x, h * (.02 + .26 * s), .09 + d + .02)) for s in (-1, 1)]
+        for s in (-1, 1):
+            with lie(m, (x, h * .1 * s - h * .04, .09 + d)): m.rod(p * .17, .03, K['steel'], n=6); m.rod(p * .09, .045, BARE, n=8)
+        m.turned([[p * .3, 0], [p * .3, h * .16], [p * .24, h * .2], [0, h * .2]], [0x31383b, BRONZE][k % 2], 'paint', 14, at=(x, h * .27, .10)); m.pipe([[x, h * .46, .10], [x, h * .56, .10], [x + .03, h * .62, .04], [x + .03, h * .95, .0]], .007, K['cable'], 'rubber', 6, bend=.02)
+        if k % 2 == 0: tag(m, f'V{int(rnd.integers(10, 99))}', p * .55, .024, at=(x, -h * .30, .09 + d + .0035))
+        for b in (-1, 1): m.rod(.009, .012, K['steel'], n=6, at=(x + b * p * .3, h * .27, .13))
+        if hoses: m.rod(p * .16, .03, K['steel'], n=6, at=(x, -h * .35 - .03, .07)); m.pipe([[x, -h * .37, .07], [x, -h * .5, .07], [x + .02 * b, -h * .62, .03], [x + .02 * b, -h * 1.1, .0]], p * .09, [BARE, SEA][k % 2], 'steel', 7, bend=.03)
+    if hoses: [m.pipe([[-w / 2 - .1, y, -.06], [-w / 2 - .1, y, .0], [w / 2 + .1, y, .0], [w / 2 + .1, y, -.06]], r, c, 'steel', 9, bend=.03) for y, r, c in ((h * .95, .016, BARE), (-h * 1.1, .02, SEA))]
+def unit_board(m, w, h, d, name, seed=1, kind=0, col=0xa9b1a8, lower=True):
+    """One section of a switchboard, front at +z, standing on y = 0, zero in the middle of its back: dials above, breakers with their handles and lamps, a door below"""
+    rnd = np.random.default_rng(seed); m.box(w, h, d, col, r=.008, at=(0, h / 2, d / 2)); m.box(w, .07, .012, K['dark'], at=(0, .035, d + .002)); f = d + .001
+    with m.push((0, 0, f)):
+        m.box(w - .02, h * .17, .014, col, r=.005, at=(0, h * .9, .007)); m.box(w * .62, .034, .004, 0x15181a, 'plastic', r=.001, at=(0, h - .035, .0155)); m.word(name, .019, at=(0, h - .035, .018), ink=0xe8e4d8); n = 3 if w > .7 else 2
+        for k in range(n):
+            with m.push(((k - (n - 1) / 2) * w / (n + .15), h * .865, .016)): gauge(m, .06, turn=rnd.uniform(.35, .7), name=['VOLTS', 'AMPS', 'HZ'][k])
+        y = h * .80; lo = h * (.36 if lower else .05); rows = max(2, int((y - lo) / (.235 if kind == 0 else .135))); hh = (y - lo) / rows; cols = 2 if kind == 0 and w > .7 else 1 if kind == 0 else max(3, int(w / .15)); ww = (w - .03) / cols
+        for j in range(rows):
+            for i in range(cols):
+                x, yy = -w / 2 + .015 + (i + .5) * ww, y - (j + .5) * hh; on = rnd.random() > .14; m.box(ww - .012, hh - .012, .018, [col, 0x99a29a][(i + j) % 2] if kind == 0 else 0x3c4347, r=.005, at=(x, yy, .009))
+                if kind == 0: # a large breaker: its frame, handle, lamps, plate
+                    m.box(ww * .42, hh * .62, .035, 0x2a2e31, 'plastic', r=.006, at=(x - ww * .17, yy, .03)); m.box(ww * .07, hh * .4, .02, K['dark'], 'plastic', r=.003, at=(x - ww * .17, yy, .05))
+                    with m.push((x - ww * .17, yy + (.02 if on else -.02), .055), ('x', -.5 if on else .5)): m.box(ww * .055, .035, .07, 0x111314, 'plastic', r=.006, at=(0, 0, .03)); m.box(ww * .15, .022, .022, K['red'] if not on else 0x1c1f21, 'plastic', r=.006, at=(0, 0, .065))
+                    m.dot(0x59e08a if on else 0x24402e, .011, at=(x + ww * .15, yy - .03, .0188)); m.dot(0xff5a45 if not on else 0x4a1a15, .011, at=(x + ww * .30, yy - .03, .0188)); m.box(ww * .36, .034, .002, K['paper'], 'plastic', r=.0006, at=(x + ww * .22, yy + .035, .019)); m.word(['LOAD CENTRE', 'PUMPS', 'LIGHTING', 'VENTILATION', 'HYDRAULICS', 'WEAPONS', 'SONAR', 'SPARE', 'GALLEY', 'CHARGER'][int(rnd.integers(10))], .013, at=(x + ww * .22, yy + .035, .0206), ink=0x15181a)
+                else: m.box(ww * .34, hh * .5, .02, 0x16181a, 'plastic', r=.004, at=(x, yy + .004, .024)); m.box(ww * .16, .018, .03, K['white'] if on else K['red'], 'plastic', r=.003, at=(x, yy + (.016 if on else -.012), .038)); m.box(ww * .7, .012, .001, K['paper'], 'plastic', r=.0003, at=(x, yy - hh * .36, .0186))
+        if lower: m.box(w - .03, lo - .12, .014, col, r=.005, at=(0, .09 + (lo - .12) / 2, .007)); [m.box(w * .5, .008, .006, K['dark'], 'plastic', r=.001, at=(0, .15 + q * .02, .016)) for q in range(7)]; m.box(.02, .09, .02, K['steel'], 'steel', r=.004, at=(w * .4, lo - .13, .02)); screws(m, [(a, b) for a in (-w / 2 + .035, w / 2 - .035) for b in (.11, lo - .05)], .006, z=.014)
+def board_rail(m, x0, x1, y, z): m.pipe([[x0, y, z], [x0, y, z + .07], [x1, y, z + .07], [x1, y, z]], .014, K['dark'], 'rubber', 9, bend=.03)
+def fan(m, d, z, a0, a1, n, r=.011, col=SEA, deep=.17, seed=0, step=.03, mixed=.0):
+    """Pipes or painted cables that run round the hull between two frames, side by side, from one angle to another (0 is starboard, a quarter turn up). They lie before the lagging"""
+    rnd = np.random.default_rng(seed + int(z * 10)); R = float(d.R(z)) - deep; off = (np.arange(n) - (n - 1) / 2) * step
+    for o in off: a = np.linspace(a0 + rnd.uniform(-.02, .02), a1 + rnd.uniform(-.05, .05), max(5, int(abs(a1 - a0) * R / .22))); m.pipe(np.stack([np.cos(a) * R, np.sin(a) * R, z + o + .004 * np.sin(a * 9 + o * 40)], -1), r, col if rnd.random() >= mixed else [0x3a3e41, BARE, K['brass']][int(rnd.integers(3))], 'paint', 6, step=9, caps=True)
+    for a in np.arange(min(a0, a1) + .1, max(a0, a1), .22):
+        with m.push((np.cos(a) * (R - r - .004), np.sin(a) * (R - r - .004), z), ('z', a + np.pi / 2)): m.box(.022, .006, n * step + .03, BARE, 'steel', r=.001)
+def sides(m, d, zs, a0, a1, seed=0, n=(5, 11)):
+    """Fills the bays between the frames on both sides with pipes and cables of different number and size"""
+    rnd = np.random.default_rng(40 + seed)
+    for z in zs:
+        for s in (0, 1): k = int(rnd.integers(*n)); big = rnd.random() < .3; lo, hi = a0 + rnd.uniform(0, .15), a1 - rnd.uniform(0, .4 * (a1 - a0)); fan(m, d, z + rnd.uniform(-.12, .12), *((lo, hi) if not s else (np.pi - lo, np.pi - hi)), k if not big else 4, .0105 if not big else .024, SEA, seed=seed, step=.03 if not big else .075, mixed=.12)
+def shellplate(m, d, a0, a1, col=0x8b9a8c, z0=None, z1=None, off=.10):
+    """The bare painted plating of the hull between two angles, where there is no insulation (the bilge)"""
+    z0, z1 = z0 or d.z0, z1 or d.z1; A, Z = np.meshgrid(np.linspace(a0, a1, max(6, int((a1 - a0) * 5 / .2))), np.linspace(z0 - .02, z1 + .02, int((z1 - z0) / .2))); R = d.R(Z) - off; P = np.stack([np.cos(A) * R, np.sin(A) * R, Z], -1); i = np.arange(A.size).reshape(A.shape); q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); f = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); X = P.reshape(-1, 3); N = -np.stack([np.cos(A), np.sin(A), 0 * A], -1)
+    m.add(P, N, np.stack([A * 5, Z], -1), f if np.dot(np.cross(X[f[0, 1]] - X[f[0, 0]], X[f[0, 2]] - X[f[0, 0]]), N.reshape(-1, 3)[f[0, 0]]) > 0 else f[:, ::-1], col, 'paint')
+def hoist(m, x, y, z0, z1, at, drop=.45):
+    """A yellow rail under the overhead with its chain block"""
+    l, c = z1 - z0, (z0 + z1) / 2; m.box(.014, .13, l, GUARD, r=.002, at=(x, y, c)); [m.box(.085, .012, l, GUARD, r=.002, at=(x, y + q * .065, c)) for q in (-1, 1)]
+    with m.push((x, y - .07, at)): m.box(.05, .09, .14, K['graphite'], r=.006, at=(0, -.02, 0)); m.soft(.13, .17, .18, GUARD, 'paint', 4, 6, at=(0, -.13, 0)); m.pipe([[0, -.2, .02], [0, -drop, .02]], .007, K['steel'], 'steel', 6); m.pipe([[0, -drop, .02], [0, -drop - .03, .045], [0, -drop - .07, .03], [0, -drop - .08, 0], [0, -drop - .06, -.02]], .011, K['steel'], 'steel', 8); a = np.linspace(0, np.pi, 9); m.pipe(np.stack([.06 + .05 * np.cos(a), -.2 - .5 * np.sin(a) ** .6, 0 * a - .04], -1), .006, K['steel'], 'steel', 5)
+
+# ---- what fills walls: one thing after another, each with its pipes or cables, so that nothing hangs there without a reason
+def cock(m, r=.016, col=SEA, w=K['red']):
+    """A small valve on a pipe along y, its wheel towards +z"""
+    m.turned([[r, -r * 3], [r * 1.9, -r * 2.8], [r * 1.9, -r * 1.8], [r * 1.5, -r], [r * 1.5, r], [r * 1.9, r * 1.8], [r * 1.9, r * 2.8], [r, r * 3]], col, 'paint', 8, sharp=70)
+    with lie(m, (0, 0, 0)): m.turned([[r * 1.1, r], [r * 1.1, r * 2.2], [r * .35, r * 2.4], [r * .35, r * 4.6], [0, r * 4.6]], col, 'paint', 6)
+    with lie(m, (0, 0, r * 4.5)): th = np.linspace(0, 2 * np.pi, 11); Mesh.pipe(m, np.stack([np.cos(th), 0 * th, np.sin(th)], -1) * r * 2.5, r * .38, w, 'paint', 4, closed=True, step=1); m.box(r * 4.8, r * .4, r * .6, w, skip='zZxX'); m.box(r * .6, r * .4, r * 4.8, w, skip='xXzZ')
+KINDS = ['STARTER', 'DRAIN', 'LEVEL', 'SPACE HEATER', 'FAN', 'ALARM', 'VIBRATION', 'LIGHTING', 'SOUND', 'FLOOD', 'SMOKE', 'PRESSURE']
+def item(m, rnd, kind, up=.5, down=.5):
+    """A thing on a wall, its front at +z, zero on the wall; its pipes or cables run up and down as far as said"""
+    if kind == 0: # a box with its cables
+        w, h, d = rnd.uniform(.22, .44), rnd.uniform(.24, .46), rnd.uniform(.10, .19); [m.box(w * .8, .025, .06, BARE, 'steel', r=.002, at=(0, q * h * .3, .03)) for q in (-1, 1)]
+        with m.push((0, 0, .05)): cabinet(m, w, h, d, [SEA, BOXES, 0x9aa39c, 0x7d878a][int(rnd.integers(4))], KINDS[int(rnd.integers(12))], vents=rnd.random() > .5, door=rnd.random() > .3)
+        for k in range(int(rnd.integers(2, 5))): x = (k - 1.5) * w * .22; y = -1 if rnd.random() < .6 else 1; l = max(.27, down if y < 0 else up); m.turned([[.017, 0], [.017, .025], [.012, .03]], K['steel'], 'steel', 8, at=(x, h / 2, .05 + d / 2)) if y > 0 else m.turned([[.012, -.03], [.017, -.025], [.017, 0]], K['steel'], 'steel', 8, at=(x, -h / 2, .05 + d / 2)); m.pipe([[x, y * h / 2, .05 + d / 2], [x, y * (h / 2 + .08), .05 + d / 2], [x + .02, y * (h / 2 + .2), .03], [x + .02, y * (h / 2 + l), .03], [x + .02, y * (h / 2 + l + .07), -.07]], .0105, K['cable'], 'rubber', 6, bend=.05)
+        if rnd.random() < .5: m.dot([0x59e08a, 0xffb340][int(rnd.integers(2))], .008, at=(w * .3, -h * .36, .05 + d + .012))
+    elif kind == 1: # a few valves side by side on pipes that come up and go on
+        n = int(rnd.integers(2, 5)); r = rnd.uniform(.014, .021); p = r * 7
+        for k in range(n): x = (k - (n - 1) / 2) * p; c = [SEA, SEA, BARE][int(rnd.integers(3))]; m.pipe([[x, -down - .27, -.07], [x, -down - .2, .03], [x, -.16, .03], [x, -.1, .07], [x, .1, .07], [x, .16, .03], [x, up + .2, .03], [x, up + .27, -.07]], r, c, 'paint' if c == SEA else 'steel', 9, bend=.04); m.push((x, 0, .07)); cock(m, r, c, [K['red'], K['green'], K['blue'], K['yellow']][int(rnd.integers(4))]); m.pop(); tag(m, f'{int(rnd.integers(100, 999))}', .05, .022, at=(x + r * 2.6, .11, .07))
+        for y in (-.24, .24): m.box(n * p + .03, .02, .012, BARE, 'steel', r=.002, at=(0, y, .055))
+    elif kind == 2: # dials with their thin pipes
+        n = int(rnd.integers(1, 4)); m.box(.16 * n + .02, .19, .012, 0x59636a, r=.004, at=(0, 0, .05)); [m.box(.02, .24, .05, BARE, 'steel', r=.002, at=(q * .07 * n, 0, .025)) for q in (-1, 1)]
+        for k in range(n):
+            x = (k - (n - 1) / 2) * .16
+            with m.push((x, .012, .07)): gauge(m, .058, turn=rnd.uniform(.3, .75), name=['BAR', 'C', 'M', 'KPA'][int(rnd.integers(4))])
+            m.pipe([[x, -.04, .055], [x, -.16, .055], [x, -.2, .03], [x, -max(.15, down) - .15, .03], [x, -down - .2, -.07]], .006, K['brass'], 'steel', 6, bend=.02); m.word(['OIL', 'STEAM', 'FEED', 'AIR', 'SEA', 'VAC'][int(rnd.integers(6))], .016, at=(x, -.074, .0565), ink=0xe8e4d8)
+    elif kind == 3: # measuring cells in a frame
+        n = int(rnd.integers(2, 4))
+        for k in range(n):
+            x = (k - (n - 1) / 2) * .15; m.box(.09, .11, .07, 0x3f5a78, r=.01, at=(x, 0, .07)); m.push((x, .01, .105), *TURN['z']); m.turned([[.05, 0], [.05, .03], [.042, .036], [.0, .036]], 0x3f5a78, 'gloss', 18); m.pop(); m.box(.07, .05, .06, BARE, 'steel', r=.005, at=(x, -.09, .07)); [m.pipe([[x + q, -.11, .07], [x + q, -.2, .07], [x + q, -.25, .03], [x + q, -down - .1, .03], [x + q, -down - .15, -.07]], .005, BARE, 'steel', 5, bend=.02) for q in (-.018, .018)]; m.pipe([[x, .055, .07], [x, .12, .07], [x + .02, .2, .03], [x + .02, up + .1, .03], [x + .02, up + .15, -.07]], .008, K['cable'], 'rubber', 5, bend=.03)
+        m.box(.15 * n + .06, .03, .03, BARE, 'steel', r=.003, at=(0, .0, .018))
+    else: # a filter or small vessel with its clamps
+        r = rnd.uniform(.055, .085); m.turned([[0, -.2], [r * .7, -.19], [r, -.15], [r, .1], [r * 1.18, .105], [r * 1.18, .15], [r * .9, .155], [r * .8, .2], [0, .205]], [SEA, BOXES, 0x7d8b92][int(rnd.integers(3))], 'paint', 20, at=(0, 0, r + .05)); [m.turned([[r + .002, y], [r + .004, y + .002], [r + .004, y + .022], [r + .002, y + .024]], BARE, 'steel', 20, at=(0, 0, r + .05)) for y in (-.1, .04)]; m.box(.06, .26, .05, BARE, 'steel', r=.003, at=(0, -.04, .03)); m.pipe([[0, .2, r + .05], [0, .27, r + .05], [.06, .33, .03], [.06, up + .2, .03], [.06, up + .26, -.07]], .014, SEA, 'paint', 8, bend=.04); m.pipe([[0, -.2, r + .05], [0, -.26, r + .05], [-.05, -.32, .03], [-.05, -down - .2, .03], [-.05, -down - .26, -.07]], .014, SEA, 'paint', 8, bend=.04)
+def at_hull(m, d, z, a, off=.145):
+    """A place on the side of the hull at an angle, looking at the middle of the boat, upright on both sides. Use with `with`"""
+    R = float(d.R(z)) - off; s = 1 if np.cos(a) >= 0 else -1; return m.push((np.cos(a) * R, np.sin(a) * R, z), ('z', a if s > 0 else a - np.pi), ('y', -s * np.pi / 2))
+def dressed(m, d, zs, rows, seed=0, skip=()):
+    """Things in the bays between the frames on both sides: rows of angles above the horizontal"""
+    rnd = np.random.default_rng(seed + 90)
+    for i, z in enumerate(zs):
+        for s in (1, -1):
+            for j, a in enumerate(rows):
+                if rnd.random() < .12 or (i, s, j) in skip: continue
+                with at_hull(m, d, z + rnd.uniform(-.28, .28), a + rnd.uniform(-.03, .03) if s > 0 else np.pi - a + rnd.uniform(-.03, .03)): item(m, rnd, [0, 1, 2, 3, 4, 1, 0][int(rnd.integers(7))], .28, .3)
+def wall(m, z, g, y, l, seed=0):
+    """Things on a bulkhead: [x, height, kind, how far its pipes go up, and down]"""
+    rnd = np.random.default_rng(seed + 300)
+    for x, h, k, u, w in l:
+        with on(m, z, g, x, h, y, .0): item(m, rnd, k, u, w)
+def crown(m, d, zs, seed=0, a=(.95, 1.35), n=(6, 12)):
+    """Bundles of painted cables that go across under the crown"""
+    rnd = np.random.default_rng(seed + 7)
+    for z in zs: fan(m, d, z + rnd.uniform(-.25, .25), rnd.uniform(*a), np.pi - rnd.uniform(*a), int(rnd.integers(*n)), .011, SEA, seed=seed, mixed=.1)
+
+# ---- the reactor: thick walls of panels, heavy windows
+def holed(m, x, n, z0, z1, y0, y1, holes, col, surf='paint'):
+    """An upright sheet at x that looks to n (1 or -1), with openings [z0, z1, y0, y1] cut exactly"""
+    zz = sorted({z0, z1, *[q for h in holes for q in h[:2]]}); yy = sorted({y0, y1, *[q for h in holes for q in h[2:]]})
+    for a, b in zip(zz[:-1], zz[1:]):
+        for c, e in zip(yy[:-1], yy[1:]):
+            if not any(h[0] - 1e-6 < a and b < h[1] + 1e-6 and h[2] - 1e-6 < c and e < h[3] + 1e-6 for h in holes): m.grid((x, c, b if n > 0 else a), (0, 0, a - b if n > 0 else b - a), (0, e - c, 0), col, surf, off=(a, c))
+def leadpanel(m, w, h, col, deep=.03, step=.19, r=.011):
+    """A shielding panel with countersunk edges and its bolts, front at +z, zero in the middle of its back"""
+    m.box(w, h, deep, col, r=.007, at=(0, 0, deep / 2), skip='z'); nx, ny = max(2, int(w / step) + 1), max(2, int(h / step) + 1); P = [(x, s * (h / 2 - .035)) for x in np.linspace(-w / 2 + .035, w / 2 - .035, nx) for s in (-1, 1)] + [(s * (w / 2 - .035), y) for y in np.linspace(-h / 2 + .035, h / 2 - .035, ny)[1:-1] for s in (-1, 1)]
+    for x, y in P:
+        with lie(m, (x, y, deep)): m.turned([[r * 1.5, 0], [r * 1.5, .003], [0, .003]], BARE, 'steel', 8); hexhead(m, r, .011, K['steel'], (0, .003, 0))
