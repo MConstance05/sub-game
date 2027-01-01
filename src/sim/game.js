@@ -31,7 +31,7 @@ import { startOrbital, moveOrbital, orbitalSeen, doorsSeen, climb, eyeOf, aimUp,
 import { breach, bowOut, settled } from './breach.js';
 import { raisePod, workPod, moveRocket, podOf, podWaits } from './rockets.js';
 import { hole, dentOf, nearBlast, dentsOf } from './hullmarks.js';
-import { begin, harmOf } from './boatrules.js';
+import { adrift, begin, harmOf, wrecksSeen } from './boatrules.js';
 import { pickPod } from './podcaptain.js';
 import { podKit, loadPod, podStateOf } from './skypod.js';
 import { planFlight, planCruise, planHoming, planTurn, placeAt, planSwim, underAt, hitsLand } from './flight.js';
@@ -885,9 +885,10 @@ export class Game {
     this.time += dt;
     if (this.time < 0) return;
     for (const s of this.subs.values()) {
-      if (s.target && s.alive) { command(this, s, dt); s.orderY = Math.max(s.orderY, 25 - crushDepthOf(s.hull)); } // no captain goes deeper than the hull can stand
+      if (s.target && s.alive) { command(this, s, dt); if (s.dmg) harmOf(s).captain(this, s, dt); else s.orderY = Math.max(s.orderY, 25 - crushDepthOf(s.hull)); } // no captain goes deeper than the hull can stand
       this.moveSub(s, dt);
     }
+    adrift(this, dt);
     if (this.shocks.length) moveShocks(this, dt);
     if (this.tides.length || this.greats.length) this.meet();
     for (const w of this.tides) { const was = w.age; w.age += dt; if (w.age <= 0) continue; if (was <= 0 && w.air) nukeAir(this, { x: w.x, y: 0, z: w.z }, w.by, w.air); for (const s of this.subs.values()) if (s.alive) { this.ride(s, w, dt); if (w.back) this.ride(s, w.back, dt); } }
@@ -1033,7 +1034,7 @@ export class Game {
     let vyTarget;
     if (s.plunging) { const to = -this.plungeTo(s); if (!s.alive || s.dive > 0 || s.leap || s.y - to < 1.5) this.endPlunge(s, s.dive > 0 ? undefined : to); else s.orderY = to; }
     if (!s.alive) vyTarget = -9;
-    else if (s.plunging) vyTarget = -Math.min(PLUNGE.rate, (s.y - s.orderY) * 0.32 + 0.4);
+    else if (s.plunging) vyTarget = -Math.min(PLUNGE.rate, (s.y - s.orderY) * 0.32 + 0.4) * (fit ? Math.max(0.35, fit.climb) : 1);
     else if (s.blowT > 0) { vyTarget = fit ? fit.blow : 15; s.orderY = -SUB.surfaceDepth; } else {
       s.orderY = clamp(s.orderY + s.dive * 13 * dt, -420, -SUB.surfaceDepth);
       s.orderY = clamp(s.orderY, s.y - 60, s.y + 60);
@@ -1552,7 +1553,7 @@ export class Game {
     if (s.hull <= 0 || lost) {
       s.hull = Math.max(0, s.hull); s.alive = false; s.flood = 0;
       const killer = by && by !== s.id ? by : s.lastHitBy; // flooding counts for whoever caused it
-      this.emit({ e: 'sunk', id: s.id, by: killer, k: cause, h: r3(s.hdg), p: r3(s.pitch), r: r3(s.roll), v: r1(s.v), sc: s.scars, ...dentsOf(s), ...lostOf(s), crushed: cause === 'crush depth' || -s.y > s.limit ? 1 : 0, x: r1(s.x), y: r1(s.y), z: r1(s.z) });
+      this.emit({ e: 'sunk', id: s.id, by: killer, k: cause, h: r3(s.hdg), p: r3(s.pitch), r: r3(s.roll), v: r1(s.v), sc: s.scars, ...dentsOf(s), ...lostOf(s), ...harmOf(s)?.lost(this, s, cause), crushed: cause === 'crush depth' || -s.y > s.limit ? 1 : 0, x: r1(s.x), y: r1(s.y), z: r1(s.z) });
     }
   }
 
@@ -1732,7 +1733,7 @@ export class Game {
       },
       nb: this.blasts.filter((q) => this.time - q.at < ICBM.cloud),
       ...(this.orbital && { ob: orbitalSeen(this, all || !!me && radarUp(this, id)) }), by: air.by, ac: air.ac, sa: air.sa, ch: air.ch, hf: air.hf, jm: air.jm, jb: air.jb,
-      c: contacts, pr: [...(me?.prints ?? [])].map(([k, worn]) => [k, r3(worn)]),
+      c: contacts, ...wrecksSeen(this, (q) => near(q, 1600)), pr: [...(me?.prints ?? [])].map(([k, worn]) => [k, r3(worn)]),
       sd: this.drones.filter((d) => d.owner === id || all || this.seesDrone(me, d)).map((d) => ({
         i: d.id, ...whose(d), x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.hdg), p: r3(d.pitch), f: d.age < SCAN.launch ? 0 : 1, age: r2(d.age),
         ...(d.owner === id ? { bat: Math.ceil(d.left), q: d.lure ? 1 : 0, ...(d.lure ? { thr: d.thr, v: r1(d.v), oy: r1(d.orderY) } : {}), idle: d.manual || d.goal || d.lure ? 0 : 1, ...(d.goal ? { to: [Math.round(d.goal.x), Math.round(d.goal.z)] } : {}), ...(d.route.length ? { way: d.route.map((p) => [Math.round(p.x), Math.round(p.z)]) } : {}) } : {}),

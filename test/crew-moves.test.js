@@ -17,7 +17,7 @@ const share = (o) => (o ? o.bad / o.n : 0), each = (r, k, most, why) => { for (c
 const sound = (r) => { each(r, 'seatGo', 0, 'travels while seated'); each(r, 'jump', 0, 'jumps from one place to another'); each(r, 'meets', 0, 'stands inside somebody else'); };
 
 test('an emergency sends everybody to their place on foot, and home again', async () => {
-  const r = await run('alarm', '--seconds', '110', '--alarm', '7.3', '--over', '50'); assert.ok(r.people > 60); sound(r); each(r, 'behind', 0.01, 'an arm reaches behind the back');
+  const r = await run('alarm', '--seconds', '110', '--alarm', '7.3', '--over', '50'); assert.ok(r.people > 60); assert.deepEqual(r.abed, [], 'somebody stays in bed'); sound(r); each(r, 'behind', 0.01, 'an arm reaches behind the back');
   each(r, 'hinge', 0.01, 'an elbow bends sideways'); for (const p of r.away) assert.ok(!p.none && p.stuck < 8, `${p.id} is stuck (${p.phase})`);
 });
 test('a boat that leans and is hit moves nobody over the floor in their seat, or into anybody', async () => { sound(await run('sea', '--seconds', '45', '--roll', '18', '--jolt', '7')); });

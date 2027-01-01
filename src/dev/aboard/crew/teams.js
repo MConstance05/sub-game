@@ -18,10 +18,11 @@ export function createTeams(ways) {
   const floor = (y) => ways.decks.find((d) => d <= y + 0.05) ?? ways.decks.at(-1);
   const locker = (id) => { const p = parts.get(id); if (!p) return null; const [x, y, z, w, , l] = p.box, f = floor(y), on = [x, f + 1.2, z]; for (const [a, b] of l > w ? [[-Math.sign(x), 0], [Math.sign(x), 0]] : [[0, 1], [0, -1]]) { const o = stand(`${id}.${a}.${b}`, [x + a * (w / 2 + 0.36), f, z + b * (l / 2 + 0.36)], null); if (o) { for (const q of o) { q.on = [clamp(q.x, x - w / 2, x + w / 2), f + 1.2, clamp(q.z, z - l / 2, z + l / 2)]; q.h = yaw([q.x, 0, q.z], q.on); } void on; return o; } } return null; };
   return { locker,
-    // What each team asks of its people now: Map of number -> { stage, places: [two], job }, and null for a team that is lost. Undefined while nothing is hurt
+    // step, for a hole: 0 the plate is still in their hands, 1 it goes over the hole (flood.js shows it from half on), 2 it is there and is made fast
+    // What each team asks of its people now: Map of number -> { stage, step, places: [two], job }, and null for a team that is lost. Undefined while nothing is hurt
     read(me) {
       if (!me?.dm?.t) return null; const out = new Map(HOMES.map((_, n) => [n, null])), jobs = new Map(jobsOf(me).map((j) => [j.n, j])), holes = new Map(holesOf(me).map((h) => [h.n, h]));
-      for (const t of teamsOf(me)) { const job = jobs.get(t.job) ?? null, stage = t.stage ?? (job ? (Math.hypot(...job.at.map((v, i) => v - t.at[i])) < 1 ? 'at work' : 'on the way') : 'ready'); let places = null; if (stage === 'fetching') places = locker(t.locker ?? HOMES[t.n]); else if (job) { const on = (job.kind === 'plug' ? holes.get(job.target)?.at : touches(job.target, job.at)) ?? [job.at[0], job.at[1] + 1, job.at[2] - 1]; places = stand(`${job.kind}.${job.target}.${job.at}`, [job.at[0], floor(job.at[1]), job.at[2]], on); } out.set(t.n, { stage, job, places }); }
+      for (const t of teamsOf(me)) { const job = jobs.get(t.job) ?? null, stage = t.stage ?? (job ? (Math.hypot(...job.at.map((v, i) => v - t.at[i])) < 1 ? 'at work' : 'on the way') : 'ready'); let places = null; if (stage === 'fetching') places = locker(t.locker ?? HOMES[t.n]); else if (job) { const on = (job.kind === 'plug' ? holes.get(job.target)?.at : touches(job.target, job.at)) ?? [job.at[0], job.at[1] + 1, job.at[2] - 1]; places = stand(`${job.kind}.${job.target}.${job.at}`, [job.at[0], floor(job.at[1]), job.at[2]], on); } const hole = job?.kind === 'plug' ? holes.get(job.target) : null; out.set(t.n, { stage, job, places, step: !hole || hole.left < 0.2 ? 2 : hole.left < 0.5 ? 1 : 0 }); }
       return out;
     },
     // The water in the whole compartment somebody is in, 0 to 1
@@ -35,10 +36,11 @@ export function createTeams(ways) {
 }
 // ---- the work itself. high: how far over the feet the damage is. lead: the one with the tool; the other holds. Hands from between the feet, as in life.js
 const at = (x, y, z, o = {}) => ({ x, y, z, tip: 8, turn: 6, roll: 0, curl: 0.22, ...o });
-export function work(kind, high, lead) {
+export function work(kind, high, lead, step = 2) {
   if (high < 0.72) return lead ? [() => ({ act: 'kneel', prop: 'wrench', for: [14, 24] })] : [() => ({ act: 'squat', for: [7, 12] }), () => ({ act: 'kneel', for: [8, 14] })];
   const h = clamp(high, 0.85, 1.42), flat = { tip: -42, turn: 0, curl: 0.12 }; // palms against what has to stay where it is
-  if (!lead) return [() => ({ l: at(-0.20, h + 0.10, -0.44, flat), r: at(0.20, h + 0.10, -0.44, flat), lean: 13, look: [0, clamp((1.5 - h) * 0.8, -0.1, 0.5)], for: [6, 10] }), () => ({ l: at(-0.20, h - 0.04, -0.43, flat), r: at(0.16, h + 0.16, -0.44, flat), lean: 15, look: [0.1, clamp((1.5 - h) * 0.8, -0.1, 0.5)], for: [5, 9] })];
+  if (kind === 'plug' && step === 0) return lead ? [() => ({ l: at(-0.23, h - 0.06, -0.41, flat), r: at(0.23, h - 0.06, -0.41, flat), lean: 7, look: [0, clamp((1.45 - h) * 0.8, -0.1, 0.5)], prop: 'plate', for: [3, 5] }), () => ({ l: at(-0.23, h + 0.05, -0.43, flat), r: at(0.23, h + 0.05, -0.43, flat), lean: 12, look: [0, clamp((1.5 - h) * 0.8, -0.1, 0.5)], prop: 'plate', for: [2, 4] })] : [() => ({ act: 'kneel', for: [8, 14] })]; // the other one is at the bag
+  if (!lead || (kind === 'plug' && step === 1)) return [(p) => (p.f.low ? { act: 'idle', for: [0.9, 1.1] } /* up first, then the hands */ : { l: at(-0.20, h + 0.10, -0.44, flat), r: at(0.20, h + 0.10, -0.44, flat), lean: 13, look: [0, clamp((1.5 - h) * 0.8, -0.1, 0.5)], for: [6, 10] }), () => ({ l: at(-0.20, h - 0.04, -0.43, flat), r: at(0.16, h + 0.16, -0.44, flat), lean: 15, look: [0.1, clamp((1.5 - h) * 0.8, -0.1, 0.5)], for: [5, 9] })];
   const turns = { tip: h < 1.2 ? 5 - (h - 0.85) * 128 : -40 - (h - 1.2) * 30, turn: 0, roll: 42, curl: 0.78, cranks: kind === 'plug' || kind === 'shore' ? 75 : 55 }; return [() => ({ l: at(-0.17, h + 0.02, -0.43, flat), r: at(0.13, h, -0.40, turns), lean: 10, look: [0, clamp((1.5 - h) * 0.8, -0.1, 0.5)], prop: 'wrench', for: [6, 11] }), () => ({ l: at(-0.12, h - 0.08, -0.40, { ...turns, cranks: 0 }), r: at(0.15, h + 0.08, -0.41, turns), lean: 12, look: [0, clamp((1.5 - h) * 0.8, -0.1, 0.5)], prop: 'wrench', for: [5, 9] })];
 }
 // At a locker: doors open, gear out

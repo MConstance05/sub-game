@@ -814,16 +814,20 @@ function happen(e) {
         hud.note(`Hit by ${CAUSES[e.k]}: ${e.d}% damage${parts.length ? `<small>${parts.join(', ')}</small>` : ''}`, 'ribbons', 5000, 'bad');
       } else { hud.note(`${{ missile: 'Missile', icbm: 'SLBM', deep: 'Deep SLBM', nuketorp: 'Nuclear torpedo', rocket: 'Canister', podgun: 'Gun', tide: 'Tidal wave', orbital: 'Orbital strike', mine: 'Mine', jetmissile: 'Anti-ship missile', bomb: 'Bomb', sdb: 'Small bomb', cannon: 'Jet gun', doorgun: 'Door gun', jetnuke: 'Nuclear bomb' }[e.k] ?? 'Torpedo'} hit: ${e.d}%${e.broken.length ? `<small>${e.broken.map((k) => NAMES[k]).join(', ')} damaged</small>` : ''}`, 'ribbons', 5000, 'good'); sound.good(); }
       break;
+    case 'hulk': // a lost boat that was still whole
+      if (e.k === 'implode') { const key = `hk${e.i}`; stage.implode(key, { x: e.x, y: e.y, z: e.z, h: e.h, p: e.p, r: e.r, v: 0, sc: e.sc, fz: e.fz }); sound.implode(sound.at(e.x, e.y, e.z)); } else sound.breakup(sound.at(e.x, e.y, e.z, 2200));
+      break;
     case 'sunk': {
       play.sunk.add(e.id); stage.echoes.drop(e.id); play.contacts.delete(e.id); planSunk(e.id);
-      const mineSunk = e.id === meId, wreck = { x: e.x, y: e.y, z: e.z, h: e.h, p: e.p, r: e.r, v: e.v, sc: e.sc, dt: e.dt, xp: e.xp, k: e.k }, key = mineSunk ? 'me' : `s${e.id}`;
+      const mineSunk = e.id === meId, wreck = { x: e.x, y: e.y, z: e.z, h: e.h, p: e.p, r: e.r, v: e.v, sc: e.sc, dt: e.dt, xp: e.xp, k: e.k, wa: e.wa }, key = mineSunk ? 'me' : `s${e.id}`;
       if (e.crushed) {
-        stage.implode(key, wreck);
+        stage.implode(key, { ...wreck, fz: e.fz });
         sound.implode(sound.at(e.x, e.y, e.z));
+      } else if (e.wh) { stage.gone.add(key); sound.breakup(sound.at(e.x, e.y, e.z, 3600)); // it goes on by itself, as the host says
       } else { stage.wreck(key, wreck); sound.breakup(sound.at(e.x, e.y, e.z)); }
       hud.note(e.by ? `${who(e.by)} sank ${e.id === selfId ? '<b>you</b>' : who(e.id)}` : `${who(e.id)} ${e.id === selfId ? 'were' : 'was'} lost to ${CAUSES[e.k] ?? 'the sea'}`, 'feed', 10000);
       if (e.by === meId) hud.note('Submarine sunk', 'ribbons', 6000, 'good big');
-      if (e.id === meId) { rideDrone(false); play.chase = null; play.dead = performance.now(); play.banner = eyes.id ? { title: `${round.players.find((p) => p.id === eyes.id)?.name} was sunk`, text: 'Back to the free camera in a moment.', until: performance.now() + 5000 } : { title: e.crushed ? 'The sea crushed your hull' : 'You were sunk', text: round.practice ? 'You get a new submarine in a moment.' : round.roam ? 'You can fly around freely until the round ends.' : 'Watching the rest of the round. Left and right arrows change player.', until: performance.now() + 6000 }; }
+      if (e.id === meId) { rideDrone(false); play.chase = null; play.dead = performance.now(); play.banner = eyes.id ? { title: `${round.players.find((p) => p.id === eyes.id)?.name} was sunk`, text: 'Back to the free camera in a moment.', until: performance.now() + 5000 } : { title: e.crushed ? 'The sea crushed your hull' : e.st === 2 ? 'Command room lost' : 'You were sunk', text: (e.st === 2 && !e.crushed ? 'The hole was too wide to close, and nobody is left to command. ' : e.k === 'flooding' ? 'Too much water aboard to stay up. ' : '') + (round.practice ? 'You get a new submarine in a moment.' : round.roam ? 'You can fly around freely until the round ends.' : 'Watching the rest of the round. Left and right arrows change player.'), until: performance.now() + 6000 }; }
       refreshRoster();
       break;
     }

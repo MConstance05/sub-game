@@ -22,7 +22,7 @@ export function hullPoint(z, a, h = 0, out = new THREE.Vector3()) {
 export const RIDES = 200;
 const RIDING = '(vPaint.w > 150.0 && vPaint.z < 5.5)';
 const COMMON = /* glsl */ `
-  uniform vec4 uScars[${MAX_SCARS}], uDents[${MAX_DENTS}]; uniform float uDeep[${MAX_DENTS}]; uniform int uDented; uniform float uCrush, uBurn; uniform vec2 uCut, uBend;
+  uniform vec4 uScars[${MAX_SCARS}], uDents[${MAX_DENTS}]; uniform float uDeep[${MAX_DENTS}]; uniform int uDented; uniform float uCrush, uBurn; uniform vec2 uFold; uniform vec3 uPress; uniform vec2 uCut, uBend;
   varying vec3 vHull; varying float vBent;
   float hash3(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float lumps(vec3 x) { // the four corners of each face at once: written out one by one, the graphics card took many seconds to build it
@@ -148,6 +148,9 @@ const MARKED = /* glsl */ `
 const SLOPE = /* glsl */ ` if (dentOn > 0.5) { vec3 vx = -dFdx(vViewPosition), vy = -dFdy(vViewPosition), r1 = cross(vy, normal), r2 = cross(normal, vx); float det = dot(vx, r1); normal = normalize(abs(det) * normal + sign(det) * (dentSlope.x * r1 + dentSlope.y * r2)); }
   else if (uUnder > 0.5) { vec3 vx = -dFdx(vViewPosition), vy = -dFdy(vViewPosition), r1 = cross(vy, normal), r2 = cross(normal, vx); float det = dot(vx, r1); normal = normalize(abs(det) * normal - sign(det) * (dFdx(plate) * r1 + dFdy(plate) * r2)); } // the coat of tiles seen in the light under water\n`;
 
+// Near its limit the sea pushes the plating in between the frames, most in the weakest compartment (uPress: its middle, half its length, how much): the ribs show through the skin. Only the light on it changes, no point is moved
+const PRESSED = /* glsl */ ` if (uPress.z > 0.0 && gl_FrontFacing && !rides) { float fine = fwidth(vHull.z), c = cos(vHull.z * 1.9), b = cos(atan(vHull.x, vHull.y) * 8.0), pl = -0.16 * uPress.z * smoothstep(uPress.y + 4.0, uPress.y - 3.0, abs(vHull.z - uPress.x)) * c * c * (0.65 + 0.35 * b * b) * (0.7 + 0.6 * lumps(vHull * 0.45)); vec3 vx = -dFdx(vViewPosition), vy = -dFdy(vViewPosition), r1 = cross(vy, normal), r2 = cross(normal, vx); float det = dot(vx, r1); normal = normalize(abs(det) * normal - sign(det) * smoothstep(0.7, 0.2, fine) * (dFdx(pl) * r1 + dFdy(pl) * r2)); }\n`;
+
 export const WHOLE = [-99, 99];
 export const bendAt = (z, z0, amount) => -amount * (Math.sqrt((z - z0) ** 2 + 9) - 3); // how far a breaking back moves up or down
 
@@ -157,7 +160,7 @@ export const bendAt = (z, z0, amount) => -amount * (Math.sqrt((z - z0) ** 2 + 9)
 // `coat`: another pattern than PAINT, with what it adds on top (coat.js of the new boat, for the next submarine)
 export function hullMaterial(options, share, parts = false, coat = null) {
   const mat = throughWater(new THREE.MeshStandardMaterial({ ...options, side: THREE.DoubleSide }));
-  const u = share ?? { uScars: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uDents: { value: Array.from({ length: MAX_DENTS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uDeep: { value: new Array(MAX_DENTS).fill(0) }, uDented: { value: 0 }, uCrush: { value: 0 }, uBurn: { value: 0 }, uCut: { value: new THREE.Vector2(...WHOLE) }, uBend: { value: new THREE.Vector2() }, uHull: { value: new THREE.Matrix4() }, uSail: { value: 0 }, uOpen: { value: 0 }, ...wetUniforms() };
+  const u = share ?? { uScars: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uDents: { value: Array.from({ length: MAX_DENTS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uDeep: { value: new Array(MAX_DENTS).fill(0) }, uDented: { value: 0 }, uCrush: { value: 0 }, uFold: { value: new THREE.Vector2(-4, 55) }, uBurn: { value: 0 }, uCut: { value: new THREE.Vector2(...WHOLE) }, uBend: { value: new THREE.Vector2() }, uPress: { value: new THREE.Vector3() }, uHull: { value: new THREE.Matrix4() }, uSail: { value: 0 }, uOpen: { value: 0 }, ...wetUniforms() };
   mat.defines.OWN_LIGHT = parts === 'inside' ? '0.55' : '0.3';
   if (parts === 'inside') mat.defines.INSIDE = 1;
   const old = parts === 'inside' || parts === 'loose', skin = !old, water = mat.onBeforeCompile;
@@ -178,12 +181,12 @@ export function hullMaterial(options, share, parts = false, coat = null) {
         moved += inward * s.w * 0.36 * k * (0.7 + 0.6 * lumps(skin.xyz * 0.6)); vBent += k;
       }
       if (uDented > 0${old ? '' : ' && !rides'}) moved += inward * pressed(skin.xyz, 0.0).x;
-      if (uCrush > 0.0) { // the hull folds in from amidships towards both ends
-        float a = atan(was.x, was.y), here = clamp(uCrush * 2.0 - abs(was.z + 4.0) / 55.0, 0.0, 1.0);
+      if (uCrush > 0.0) { // the hull folds in from uFold.x towards both ends, as far as uFold.y says
+        float a = atan(was.x, was.y), here = clamp(uCrush * 2.0 - abs(was.z - uFold.x) / uFold.y, 0.0, 1.0);
         here = here * here * (3.0 - 2.0 * here);
         float fold = abs(sin(a * 2.5 + was.z * 0.16 + sin(was.z * 0.41) * 1.3)), ring = abs(sin(was.z * 0.55 + sin(a * 3.0) * 0.9));
-        moved.xy *= 1.0 - here * (0.2 + 0.38 * fold + 0.24 * ring * (0.5 + lumps(was * 0.5)));
-        moved.z *= 1.0 - 0.16 * uCrush; vBent += here;
+        moved.xy *= 1.0 - here * mix(0.5, 1.0, smoothstep(20.0, 55.0, uFold.y)) * (0.2 + 0.38 * fold + 0.24 * ring * (0.5 + lumps(was * 0.5)));
+        moved.z *= 1.0 - 0.16 * uCrush * smoothstep(20.0, 55.0, uFold.y); vBent += here;
       }
       if (uBend.y != 0.0) moved.y -= uBend.y * (sqrt((was.z - uBend.x) * (was.z - uBend.x) + 9.0) - 3.0);
       vec3 by = moved - was;${parts === 'moving' ? ' by = transpose(mat3(modelMatrix)) * (mat3(uHull) * by); // it is pushed the way the hull is, however far the part has turned' : ''}
@@ -195,11 +198,11 @@ export function hullMaterial(options, share, parts = false, coat = null) {
     } else s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '')
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(vPaint.x / 255.0 + (grain - 0.5) * 0.16 + scorch * 0.3 + lip${coat ? '' : ' * uUnder'}, 0.05, 1.0); roughnessFactor = mix(roughnessFactor, 0.17 + 0.18 * wetGrain, damp * 0.88); roughnessFactor = mix(roughnessFactor, 0.5, film * (1.0 - rill)); roughnessFactor = mix(roughnessFactor, 0.10, rill * 0.8);`).replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPaint.y / 255.0 * (1.0 - scorch) * (1.0 - film);');
     if (!old) s.fragmentShader = s.fragmentShader.replace('void main() {', SKY.replace('uGlow, uHalo, uSunAt, uMoonAt', 'uHalo, uMoonAt') + '\nvoid main() {').replace('if (uUnder < 0.5 && vSeaPos.y < 0.0)', (coat?.sheen ?? '') + sailed(LAPPED) + '\nif (uUnder < 0.5 && vSeaPos.y < 0.0)');
-    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (uUnder > 0.5) reflectedLight.indirectDiffuse *= 1.0 + 0.45 * uLight * uLight; // near the surface light comes from all sides').replace('#include <common>', `#include <common>\nuniform float uLight; varying vec3 vPushed;\n${COMMON}\nuniform sampler2D uNoise; uniform vec3 uSun; uniform float uTime, uSail, uOpen;\n${old ? '' : `\n#define TILED ${tiled}\n` + (coat?.paint ?? PAINT) + WET_GLSL + LAP_GLSL + TRICKLES + 'float lapOn = 0.0, lapHigh = 9.0, lapMark = 0.0; vec2 lapStir = vec2(0.0);'}\n float inside = 0.0, torn = 0.0, scorch = 0.0, scraped = 0.0, dentOn = 0.0; vec2 dentSlope = vec2(0.0);`)
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (uUnder > 0.5) reflectedLight.indirectDiffuse *= 1.0 + 0.45 * uLight * uLight; // near the surface light comes from all sides\nif (uOpen > 0.5 && inside > 0.5) { reflectedLight.directSpecular *= 0.05; reflectedLight.indirectSpecular *= 0.05; reflectedLight.directDiffuse *= 0.25; } // the plating itself keeps the sun out').replace('#include <common>', `#include <common>\nuniform float uLight; varying vec3 vPushed;\n${COMMON}\nuniform sampler2D uNoise; uniform vec3 uSun; uniform float uTime, uSail, uOpen;\n${old ? '' : `\n#define TILED ${tiled}\n` + (coat?.paint ?? PAINT) + WET_GLSL + LAP_GLSL + TRICKLES + 'float lapOn = 0.0, lapHigh = 9.0, lapMark = 0.0; vec2 lapStir = vec2(0.0);'}\n float inside = 0.0, torn = 0.0, scorch = 0.0, scraped = 0.0, dentOn = 0.0; vec2 dentSlope = vec2(0.0);`)
       .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
         ${old ? '' : `${SAIL}\n        diffuseColor.rgb *= vColor.rgb; float grain = paintHull(diffuseColor.rgb, vHull, floor(vPaint.z + 0.5));`}
         pushed = vPushed; float damp = 0.0, film = 0.0, rill = 0.0, wetGrain = 0.5;${old ? '' : ' seaTop = uSeaAt;' + (coat?.wetted ?? String)(sailed(WETTED)) + (coat?.wash ?? '')}
-        float broken = 0.0; if (uCut.x > -90.0 || uCut.y < 90.0) { float at = ragged(vHull), room = min(at - uCut.x, uCut.y - at); if (room < 0.0) discard; broken = 1.0 - smoothstep(0.0, 9.0, room); torn = 1.0 - smoothstep(0.1, 0.4, room); scorch = 0.9 * (1.0 - smoothstep(0.6, 4.5, room)); }
+        float broken = 0.0; if (uCut.x > -90.0 || uCut.y < 90.0) { float at = ragged(vHull) + (uOpen > 1.5 ? (lumps(vHull * 2.7) - 0.5) * 1.1 + (lumps(vHull * vec3(9.0, 9.0, 3.0)) - 0.5) * 0.4 : 0.0), room = min(at - uCut.x, uCut.y - at); if (room < 0.0) discard; broken = 1.0 - smoothstep(0.0, 9.0, room); torn = 1.0 - smoothstep(0.1, 0.4, room); scorch = 0.9 * (1.0 - smoothstep(0.6, 4.5, room)); }
         float rough = lumps(vHull * 1.7) * 0.6 + lumps(vHull * 4.3) * 0.4, glow = 0.0, nearHole = 0.0;
         bool rides = ${old ? 'false' : RIDING};
         ${old ? '' : MARKED}
@@ -223,13 +226,13 @@ export function hullMaterial(options, share, parts = false, coat = null) {
         #endif
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.006, 0.0055, 0.005), scorch * (0.72 + 0.28 * rough));
         diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(0.115, 0.113, 0.108), scraped), vec3(0.06, 0.058, 0.054) * (0.35 + 1.1 * lumps(vHull * 9.0)), torn * 0.8);
-        if (uOpen > 0.5 && !gl_FrontFacing) discard; // whoever sets it draws the real room behind
         if (!gl_FrontFacing && ${parts ? 'false' : 'true'}) { // looking in through a hole: frames, stringers and whatever is burning
           inside = 1.0;
           float frame = smoothstep(0.80, 0.88, abs(sin(vHull.z * 1.9))), beam = smoothstep(0.90, 0.96, abs(sin(atan(vHull.x, vHull.y) * 8.0)));
           diffuseColor.rgb = mix(vec3(0.018, 0.02, 0.021), vec3(0.11, 0.115, 0.11), max(frame, beam * 0.8));
+          if (uOpen > 0.5) { /* somebody draws the real rooms before this, and where none is the space between the hulls is dark */ float rib = smoothstep(0.55, 0.75, abs(sin(vHull.z * 5.2))), line = smoothstep(0.90, 0.95, abs(sin(atan(vHull.x, vHull.y) * 24.0))); diffuseColor.rgb = mix(vec3(0.007, 0.0068, 0.0065), vec3(0.030, 0.026, 0.022), max(rib * (0.5 + 0.5 * line), line * 0.7)) * (0.45 + 1.1 * lumps(vHull * 3.1)) * (1.0 - 0.6 * scorch); } // torn open to the sea, with the rooms drawn inside: close frames, rust and soot in the dark
         }`)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (old ? '' : slope) + ' if (vBent > 0.02) normal = normalize(mix(normal, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), 0.85 * smoothstep(0.12, 0.75, vBent)));')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (old ? '' : slope + PRESSED) + ' if (vBent > 0.02) normal = normalize(mix(normal, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), 0.85 * smoothstep(0.12, 0.75, vBent)));')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (old ? '' : 'if (vPaint.z > 5.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.84, 0.62) * (vPaint.w / 255.0) * (1.0 - scorch);\n') + ' totalEmissiveRadiance += vec3(1.0, 0.36, 0.09) * (glow * inside * 0.42 * (1.0 - uCrush) + uBurn * broken * (0.25 + 1.6 * inside) * (0.5 + 0.5 * lumps(vHull * 0.8 + uTime * 2.0)));'
         + (parts === 'inside' ? '\n { float on = step(1.5, vShine) * step(0.45, hash3(floor(vHull * 0.7))) * (1.0 - scorch); totalEmissiveRadiance = min(totalEmissiveRadiance, vec3(0.42, 0.15, 0.04)) * 0.4 + diffuseColor.rgb * (0.05 + 1.1 * on * (0.75 + 0.25 * sin(uTime * 31.0 + floor(vHull.z)))); }' : ''));
   };

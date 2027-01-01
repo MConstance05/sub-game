@@ -3,4 +3,7 @@
 let rules = null;
 export const setRules = (r) => { rules = r; };
 export const begin = (g, s) => { rules?.begin(g, s); return s; };
+/** Boats that are lost but still whole, and go on by themselves */
+export const adrift = (g, dt) => { if (g.hulks?.length) rules.adrift(g, dt); };
+export const wrecksSeen = (g, near) => (g.hulks?.length ? { hk: rules.wrecks(g, near) } : null);
 export const harmOf = (s) => (s.dmg ? rules : null);
