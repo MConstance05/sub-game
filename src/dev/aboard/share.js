@@ -2,7 +2,8 @@
 // against the station rules and then goes to the match as the boat's own order. So every one of the crew has the whole game on their own page (the boat from outside, its chart, its instruments),
 // while the match, its host and the other players notice nothing of it. Nothing here draws (test/aboard-share.test.js plays it with a real match).
 //   mate -> captain:  hello { id, run }, at { at, yaw, v, out }, in {..}, act {..}, sit { post }, stand, give, order { kind, data, no }, bye { leave }
-//   captain -> mates: m { m } (a message of the match), plan { bill, plan, people, ack }, word { text, how }, taken
+//   captain -> mates: m { m } (a message of the match), plan { bill, plan, people, ack, heir, next }, word { text, how }, taken, keep { k } (for the next in command), gone
+//   next in command -> captain: standby { code }.   Every message of a captain says which boat it is and how often command has changed (term): the higher one counts
 // `line` carries the messages: { send(m), take(f), close() }. windows() joins the windows of one browser, and crewline.js joins computers.
 import { Slimmer, Filler } from '../../net/slim.js';
 import { faultOf } from '../../net/check.js';
@@ -28,8 +29,12 @@ export function refusal(bill, why, order) {
 //   at()                  where the captain stands: { at, yaw, v, out }     active() is the captain inside, so that the crew works by itself
 //   say(text, how)        to the captain           fire(code) let the captain's page do a key of a mate that only a page can work out (none so far)
 // }
-export function createCaptain(line, bill, does) {
-  const mates = new Map(), inputs = new Map(), crew = createCrew(); let plan = freshPlan(), latest = null, thr = null, sentKey = '', sentAt = -1e9, manual = -1e9, told = '', toldAt = -1e9, clock = 0, last = null, serial = 1, had = null;
+//   kept()                what the next in command needs to go on without this page (hosting.js), or null      heir(on) is there somebody?
+//   usurped()             somebody else has taken command meanwhile, because this page was not heard from
+// from: { boat, term, plan } when command was taken over
+export function createCaptain(out, bill, does, from = {}) {
+  const boat = from.boat ?? Math.random().toString(36).slice(2, 10), term = from.term ?? 1, line = { ...out, send: (m) => out.send({ ...m, boat, term }) }; let heir = null, keepAt = -9, askAt = -99, asked = -9, real = 0, resumed = !!from.plan;
+  const mates = new Map(), inputs = new Map(), crew = createCrew(); let plan = from.plan ? { ...freshPlan(), ...from.plan } : freshPlan(), latest = null, thr = null, sentKey = '', sentAt = -1e9, manual = -1e9, told = '', toldAt = -1e9, clock = 0, last = null, serial = 1, had = null;
   const CAPTAIN = bill.people[0].id, name = (id) => bill.people.find((p) => p.id === id)?.name ?? 'Somebody', word = (to, text, how = '') => (to === CAPTAIN ? does.say(text, how) : line.send({ t: 'word', to, text, how }));
   const tell = (ids, text, how) => { for (const id of ids.length ? ids : [CAPTAIN]) word(id, text, how); }, both = (duty, text, how) => tell([...new Set([...bill.charge(duty).ids, ...bill.charge('command').ids])], text, how);
   const act = (a, data) => does.raw({ t: 'act', ...data, a }), dirty = () => { told = ''; };
@@ -103,26 +108,28 @@ export function createCaptain(line, bill, does) {
   const send = (m, f) => line.send({ t: 'm', to: m.id, m: f });
   function welcome(m) { const now = does.match(); m.slim = new Slimmer(); m.in = false; if (!now) return; send(m, { t: 'joined', id: now.id }); if (now.round) { send(m, now.round); m.in = true; } dirty(); }
   const lost = (m) => { inputs.delete(m.id); };
-  line.take((q) => { if (q && typeof q === 'object' && !faultOf(q)) { hear(q); handOver(); } });
+  out.take((q) => { if (q?.boat && q.boat !== boat) return; if (q?.t === 'plan' && q.term > term) { does.usurped?.(); return; } if (q && typeof q === 'object' && !faultOf(q)) { hear(q); handOver(); } });
   function hear(q) {
-    if (typeof q.id !== 'string') return; let m = mates.get(q.id);
+    if (typeof q.id !== 'string') return; if (q.t === 'ask') { dirty(); inform(); return; } let m = mates.get(q.id);
     if (q.t === 'hello') {
       if (m && m.run !== q.run && clock - m.seen < 2) { line.send({ t: 'taken', to: q.id, run: q.run }); return; } // a second window that was copied from the first
-      if (!m) { if (mates.size >= MOST - 1) { word(q.id, 'The boat is full', 'bad'); return; } let n = 2; while ([...mates.values()].some((o) => o.name === `Crew ${n}`)) n++; m = { id: q.id, name: `Crew ${n}`, at: null, yaw: 0, v: 0, no: 0 }; mates.set(q.id, m); bill.board(q.id, m.name); does.say(`${m.name} has come aboard`, 'good'); }
+      if (!m) { if (mates.size >= MOST - 1) { word(q.id, 'The boat is full', 'bad'); return; } let n = 2; while (bill.people.some((o) => o.name === `Crew ${n}`)) n++; m = { id: q.id, name: bill.people.find((p) => p.id === q.id)?.name ?? `Crew ${n}`, at: null, yaw: 0, v: 0, no: 0 }; mates.set(q.id, m); bill.board(q.id, m.name); does.say(`${m.name} has come aboard`, 'good'); }
       else if (bill.people.find((p) => p.id === q.id)?.lost) does.say(`${m.name} is back`, 'good'); m.run = q.run; m.seen = clock; bill.heard(q.id); welcome(m); return;
     }
     if (!m || (q.run && q.run !== m.run)) return; const away = bill.people.find((p) => p.id === q.id)?.lost; m.seen = clock; if (q.t === 'bye') { lost(m); if (q.leave) { bill.leave(m.id); mates.delete(m.id); } else bill.lose(m.id); does.say(`${m.name} has left the boat${q.leave ? '' : '. Their seat is kept for a moment'}`, ''); dirty(); return; }
     bill.heard(q.id); if (away) { dirty(); does.say(`${m.name} is back`, 'good'); }
     if (q.t === 'at') { if (Array.isArray(q.at) && q.at.length === 3 && q.at.every(num) && num(q.yaw)) Object.assign(m, { at: q.at, yaw: q.yaw, v: num(q.v) ? q.v : 0, out: !!q.out }); }
-    else if (q.t === 'in' && q.m?.t === 'in') input(q.id, q.m); else if (q.t === 'act' && q.m?.t === 'act') gate(q.id, q.m); else if (q.t === 'order') { m.no = num(q.no) ? q.no : m.no; order(q.id, q.kind, q.data); dirty(); }
+    else if (q.t === 'standby') { if (/^[A-Z]{5}$/.test(q.code)) { m.next = q.code; dirty(); } } else if (q.t === 'in' && q.m?.t === 'in') input(q.id, q.m); else if (q.t === 'act' && q.m?.t === 'act') gate(q.id, q.m); else if (q.t === 'order') { m.no = num(q.no) ? q.no : m.no; order(q.id, q.kind, q.data); dirty(); }
     else if (q.t === 'sit') me.sit(q.id, q.post); else if (q.t === 'stand') { bill.stand(q.id); dirty(); } else if (q.t === 'give') me.give(q.id);
   }
+  // Who takes over if this page goes: whoever it was so far, or else the first who is there. They alone get what is needed for it
+  function choose() { const ok = (id) => mates.has(id) && !bill.people.find((p) => p.id === id)?.lost; if (heir && !ok(heir)) askAt = real; if (!ok(heir)) { const was = heir; heir = [...mates.keys()].find(ok) ?? null; if (heir !== was) { keepAt = -9; dirty(); does.heir?.(heir !== null); } } if (heir && real - keepAt > 2) { const k = does.kept?.(); if (k) { keepAt = real; line.send({ t: 'keep', to: heir, k }); } } else if (!heir && real - askAt < 30 && real - asked > 2) { asked = real; line.send({ t: 'ask', id: CAPTAIN }); } } // nobody heard from any more: perhaps it is this page that was away, and somebody else has command now
   function inform() {
     const b = JSON.stringify([bill.state(), plan]); const people = [{ id: CAPTAIN, ...does.at() }, ...[...mates.values()].map(({ id, at, yaw, v, out }) => ({ id, at, yaw, v, out }))], fresh = b !== told || clock - toldAt > 1;
-    line.send({ t: 'plan', people, ...(fresh && { bill: bill.state(), plan, ack: Object.fromEntries([...mates.values()].map((m) => [m.id, m.no])) }) }); if (fresh) { told = b; toldAt = clock; }
+    line.send({ t: 'plan', people, ...(fresh && { heir, next: mates.get(heir)?.next ?? null, coded: !!line.coded, bill: bill.state(), plan, ack: Object.fromEntries([...mates.values()].map((m) => [m.id, m.no])) }) }); if (fresh) { told = b; toldAt = clock; }
   }
   const me = {
-    mates, plan: () => plan, crew, gate: (m) => gate(CAPTAIN, m), order: (kind, data) => { order(CAPTAIN, kind, data); handOver(); }, get evading() { return crew.evading; },
+    mates, boat, term, get heir() { return heir; }, get next() { return mates.get(heir)?.next ?? null; }, gone() { line.send({ t: 'gone' }); }, plan: () => plan, crew, gate: (m) => gate(CAPTAIN, m), order: (kind, data) => { order(CAPTAIN, kind, data); handOver(); }, get evading() { return crew.evading; },
     // The captain's own page wants to steer. As long as nobody else is concerned it goes out as it always did
     input(m) { if (bill.size === 1 && !busyCrew() && !ordered()) { inputs.set(CAPTAIN, m); thr = m.thr; last = null; sentKey = ''; does.raw(m); } else input(CAPTAIN, m); },
     sit(id, post) { const how = bill.take(id, post), who = bill.holder(post), what = STATIONS[stationOf(post)]?.name; if (how === 'asked') { word(id, `${name(who)} sits there and has been asked`); word(who, `${name(id)} asks for your station, ${what}. G hands it over`, 'good'); } handOver(); dirty(); return how; },
@@ -130,30 +137,35 @@ export function createCaptain(line, bill, does) {
     give(id) { const post = bill.seatOf(id), to = post && bill.wish(post), ok = bill.give(id); if (ok) { word(to, `${STATIONS[stationOf(post)].name} is yours`, 'good'); handOver(); dirty(); } return ok; },
     // A message of the match, before the captain's own page takes it
     match(m) {
-      if (m.t === 'round') { plan = freshPlan(); crew.reset(); inputs.clear(); thr = null; last = null; dirty(); } if (m.t === 'matchEnd') latest = null;
+      if (m.t === 'round') { if (!resumed) plan = freshPlan(); resumed = false; crew.reset(); inputs.clear(); thr = null; last = null; dirty(); } if (m.t === 'matchEnd') latest = null;
       if (m.t === 's') { const at = latest?.now ?? m.now; latest = m; clock += Math.min(0.5, Math.max(0, m.now - at)) || 0; for (const q of mates.values()) if (q.in && !line.busy?.(q.id)) send(q, q.slim.pack({ ...m, ...(m.me && { me: { ...m.me } }) })); return Math.min(0.2, Math.max(0, m.now - at)); }
       if (['round', 'ev', 'roundEnd', 'matchEnd'].includes(m.t)) for (const q of mates.values()) { if (m.t === 'round') { q.slim = new Slimmer(); q.in = true; } if (q.in) send(q, m); } return 0;
     },
     pulse, // after the page has taken a snapshot: dt as match() gave it
-    step(dt) { clock += latest ? 0 : dt; bill.step(dt); bill.heard(CAPTAIN); for (const m of [...mates.values()]) { const p = bill.people.find((q) => q.id === m.id); if (!p) { mates.delete(m.id); lost(m); does.say(`${m.name} has not come back. The crew keeps the station`, ''); } else if (p.lost && inputs.has(m.id)) { lost(m); does.say(`No word from ${m.name}. The crew takes over`, 'bad'); dirty(); } } handOver(); if (mates.size) inform(); },
+    step(dt) { real += dt; clock += latest ? 0 : dt; bill.step(dt); bill.heard(CAPTAIN); for (const m of [...mates.values()]) { const p = bill.people.find((q) => q.id === m.id); if (!p) { mates.delete(m.id); lost(m); does.say(`${m.name} has not come back. The crew keeps the station`, ''); } else if (p.lost && inputs.has(m.id)) { lost(m); does.say(`No word from ${m.name}. The crew takes over`, 'bad'); dirty(); } } handOver(); choose(); if (mates.size) inform(); },
     close() { line.close(); },
   };
   return me;
 }
 
-// A mate's side. on: { match(m), plan({ bill, plan, people }), word(text, how) }
+// A mate's side. on: { match(m), plan({ bill, plan, people }), word(text, how), standby() opens a line of one's own for the others, promote({ kept, boat, term }) }
+// The next in command takes over when the captain says goodbye, when the service that connects players says that the captain's page is not there, or after a silence: a short one between
+// windows, a long one between computers, and never while this computer itself is without a connection
 export function createMate(line, on, store = globalThis.sessionStorage) {
   const run = Math.random().toString(36).slice(2, 9); let me = null; try { me = store?.getItem('subgame.mate'); } catch { /* not allowed here */ } const named = (id) => { me = id; try { store?.setItem('subgame.mate', id); } catch { /* not allowed here */ } }; if (!me) named(`p${Math.random().toString(36).slice(2, 11)}`);
-  const filler = new Filler(); let wait = 0, silent = 9, no = 0, seen = 0, gone = false;
-  const send = (t, x) => line.send({ t, id: me, run, ...x });
+  const filler = new Filler(); let wait = 0, silent = 9, no = 0, seen = 0, gone = false, boat = null, term = 0, heir = null, next = null, kept = null, bye = false, done = false, ready = false;
+  const sure = () => { if (silent <= SHUT) return false; const s = line.state?.(); return bye || (s ? s === 'gone' || (s === 'silent' && silent > LONG) : silent > SHUT + 1); };
+  const send = (t, x) => line.send({ t, id: me, run, ...(boat && { boat }), ...x });
   line.take((q) => {
-    if (!q || (q.to && q.to !== me)) return; if (q.t === 'taken') { if (q.run === run) { named(`p${Math.random().toString(36).slice(2, 11)}`); wait = 0; } return; }
-    if (q.t === 'word') on.word(String(q.text ?? ''), q.how); else if (q.t === 'm') { silent = 0; on.match(q.m?.t === 's' ? filler.fill(q.m) : q.m); } else if (q.t === 'plan') { if (q.bill && !q.bill.people.some((p) => p.id === me)) { silent = 9; return; } silent = 0; if (q.ack) seen = q.ack[me] ?? 0; on.plan({ ...q, old: seen < no }); } // old: made before our last order arrived
+    if (!q || done || q.id || (q.to && q.to !== me) || (q.boat && boat && q.boat !== boat) || q.term < term) return; if (q.boat && !(q.t === 'taken')) { boat = q.boat; if (q.term > term) { term = q.term; kept = null; bye = false; } }
+    if (q.t === 'keep') { kept = q.k; return; } if (q.t === 'gone') { bye = true; silent = 9; wait = 0; return; } if (q.t === 'taken') { if (q.run === run) { named(`p${Math.random().toString(36).slice(2, 11)}`); wait = 0; } return; }
+    if (q.t === 'word') on.word(String(q.text ?? ''), q.how); else if (q.t === 'm') { silent = 0; on.match(q.m?.t === 's' ? filler.fill(q.m) : q.m); } else if (q.t === 'plan') { if (q.bill && !q.bill.people.some((p) => p.id === me)) { silent = 9; return; } silent = 0; bye = false; if (q.heir !== undefined) { heir = q.heir; next = q.next; if (heir === me && q.coded && !ready) { ready = true; on.standby?.(); } } if (q.ack) seen = q.ack[me] ?? 0; on.plan({ ...q, old: seen < no }); } // old: made before our last order arrived
   });
-  globalThis.addEventListener?.('pagehide', () => send('bye'));
+  globalThis.addEventListener?.('pagehide', () => { if (!done) send('bye'); });
   return {
     get id() { return me; }, send, order(kind, data) { send('order', { kind, data, no: ++no }); }, leave() { gone = true; send('bye', { leave: true }); }, // for good: this page does not ask to come aboard again
-    step(dt, who) { if (gone) return; silent += dt; if ((wait -= dt) > 0) return; wait = silent > SHUT ? 1 : 0.1; if (silent > SHUT) send('hello'); else if (who) send('at', who); }, get lost() { return silent > SHUT; },
+    step(dt, who) { if (gone || done) return; silent += dt; if (silent > 5 && line.state?.() === 'open') line.again();
+      if (sure()) { if (heir === me && kept) { done = true; on.promote({ kept, boat, term: term + 1 }); return; } if (next && heir !== me) { line.turn?.(next); next = null; } } if (silent > 30 && heir !== me) { boat = null; term = 0; } if ((wait -= dt) > 0) return; wait = silent > SHUT ? 1 : 0.1; if (silent > SHUT) send('hello'); else if (who) send('at', who); }, get lost() { return silent > SHUT; }, get heir() { return heir === me; },
   };
 }
-const SHUT = 3;
+const SHUT = 3, LONG = 12;
