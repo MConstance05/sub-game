@@ -41,6 +41,8 @@ Known, left for later: nothing lies on the glass of the map table, because every
 
 - `src/dev/aboard/coat.js`: the rubber coat, given to `hullMaterial` as its `coat`. Seams fade out when a pixel grows larger than they are; a height that jumps from tile to tile has to run to nothing at the seam, or the edges glitter.
 - `src/dev/aboard/bowflow.js`: the wave before the bow, the sheet over the nose and the foam along the hull, one net that follows the shape of the hull. It is given to `takeSea`. Without it the sea is drawn as for today's boat.
-- `masts()` and `bridge()` in `hull.py`: heads, sleeves and what the watch sets up on the sail. A new mast is a part of the kind `mast`; how far it goes up is in `UP` in `outer.js`, and its lid opens first.
-- Judge the water from the bridge and from low over the sea, at 0, 4, 8, 11 and 16 m/s, with the deck dry, just under, and the sail alone out of the water.
+- It floats at 4.7 m (`FLOATS`), today's boat at 2.4 m: `sail()` in `outer.js` tells the rules (`SUB.surfaceDepth`, `lieAt` in `src/sim/breach.js`). A match goes up to 30 m/s, so look at that speed too.
+- Patterns in the water go by the metres the boat has gone, which are thousands. Never divide those by something that differs from place to place: it draws the foam out into stripes. In shaders `pow` of a negative number is nothing at all, not its square.
+- `masts()` and `bridge()` in `hull.py`: heads, sleeves and what the watch sets up on the sail. A new mast is a part of the kind `mast`; how far it goes up is in `UP` in `outer.js`, and its lid opens first. At periscope depth (20 m) the heads stand 1 to 1.5 m out of a calm sea; at the surface they stay lower.
+- Judge the water from the bridge and from low over the sea, at 0, 4, 8, 11, 16 and 30 m/s, with the deck dry, just under, and the sail alone out of the water.
 - Left for later: wear on the mast tubes, water running off the heads, flags.
