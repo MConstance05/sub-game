@@ -20,7 +20,7 @@ import { command, pickCaptain } from './captains.js';
 import { farPlace, turnBetween } from './starts.js';
 import { PODS, podAt, STERN, turned } from './pods.js';
 import { planIntercept, curveAt, flown } from './intercept.js';
-import { outAt, HOLD, openPort, waits, rises, portsOf, CRUISE, SILOS, COUNTERS, TUBES, SPLAY, DECOYS, MINEPORTS } from './ports.js';
+import { outAt, HOLD, openPort, waits, rises, portsOf, CRUISE, SILOS, COUNTERS, TUBES, SPLAY, LIES, DECOYS, MINEPORTS } from './ports.js';
 import { UNLIMITED, packed } from './stock.js';
 import { planHyper, speedAt, cleanMix, fillHatches, useHatch, reloadHatches, roomIn, hatchState, harm } from './hyper.js';
 import { factsOf, noTorpedo, noMissile, noBallistic, noStrike, noAnti, noDecoy, noMine, noScan } from './orders.js';
@@ -45,7 +45,7 @@ const LATE = new Set(['jetClash', 'jetHit', 'jetHurt', 'jetWinged', 'airDown', '
 const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
 
 // Where a weapon waits inside its torpedo tube
-const inTube = (n) => { const [x, y, z] = TUBES[n], side = Math.sign(x); return [x - side * Math.sin(SPLAY) * 7.4, y, z + Math.cos(SPLAY) * 7.4]; };
+const inTube = (n) => { const [x, y, z] = TUBES[n], side = Math.sign(x); return [x - side * Math.sin(SPLAY) * LIES.tube, y, z + Math.cos(SPLAY) * LIES.tube]; };
 // A loaded tube, on the side the target is on if there is one
 const readyTube = (s, hdg) => { const side = wrapAngle(hdg - s.hdg) < 0 ? 0 : 1, free = s.tubes.flatMap((t, i) => (t === 0 ? [i] : [])); return free.find((i) => i % 2 === side) ?? free[0] ?? -1; };
 
@@ -350,7 +350,7 @@ export class Game {
     s.missileCd = MISSILE.cooldown; s.sent = (s.sent ?? 0) + 1;
     s.transient = 0.6;
     s.exposed = Math.max(s.exposed, 10);
-    const at = [CRUISE[hatch][0], CRUISE[hatch][1] - 4.4, CRUISE[hatch][2]], { x, y, z } = outAt(s, at); openPort(s, 'c' + hatch, HOLD.cruise);
+    const at = [CRUISE[hatch][0], CRUISE[hatch][1] - LIES.cruise, CRUISE[hatch][2]], { x, y, z } = outAt(s, at); openPort(s, 'c' + hatch, HOLD.cruise);
     const ty = clamp(-m.depth, -(hyper ? HYPER.deepest : MISSILE.full), -2);
     this.missiles.push({
       id: this.nextId++, owner: s.id, phase: 0, x, y, z, at, hold: HOLD.cruise, sx: x, sz: z,
@@ -390,13 +390,13 @@ export class Game {
       if (b.open) for (const o of this.subs.values()) if (!b.told.has(o.id) && this.mastUp(o) && !this.sameSide(o.id, s.id)) { b.told.add(o.id); this.emit({ e: 'doors', own: s.id, t: Math.ceil(ICBM.prepare - b.t) }, [o.id]); }
       if (b.t >= ICBM.prepare) {
         b.gone = true; b.end = b.t + ICBM.stay; Object.assign(s.silos[b.n], { full: false, open: false });
-        const { x, y, z } = outAt(s, [SILOS[b.n][0], 0.35, SILOS[b.n][2]]); // the missile is as long as the boat is high
+        const { x, y, z } = outAt(s, [SILOS[b.n][0], LIES.silo, SILOS[b.n][2]]); // the missile is as long as the boat is high
         if (b.planned && s.plan) { s.plan[b.deep ? 'd' : 'k']++; if (b.i !== null) s.plan.sent.push(b.i); }
         if (b.deep) { s.deeps--; if (this.practice && s.deeps === 0) s.deepRestock = ICBM.restock; } else { s.icbms--; if (this.practice && s.icbms === 0) s.icbmRestock = ICBM.restock; }
         s.transient = 0.8;
         s.sky = ICBM.exposed;
         this.missiles.push({
-          id: this.nextId++, owner: s.id, big: true, ...(b.deep && { deep: true, burst: b.burst }), phase: 0, x, y, z, at: [SILOS[b.n][0], 0.35, SILOS[b.n][2]], sx: x, sz: z, tx: b.x, tz: b.z, ty: b.ship ? ORBITAL.high : 0, ...(b.ship && { sky: true }), t: 0, lock: null,
+          id: this.nextId++, owner: s.id, big: true, ...(b.deep && { deep: true, burst: b.burst }), phase: 0, x, y, z, at: [SILOS[b.n][0], LIES.silo, SILOS[b.n][2]], sx: x, sz: z, tx: b.x, tz: b.z, ty: b.ship ? ORBITAL.high : 0, ...(b.ship && { sky: true }), t: 0, lock: null,
           flight: b.ship ? { big: true, T: ORBITAL.climb, burnout: ORBITAL.climb } : planFlight(x, z, b.x, b.z, 0, true), stage: 0, hdg: bearingTo(x, z, b.x, b.z), pitch: Math.PI / 2,
         });
         // Those in touch with the satellites are told whose it is, but never which kind. Everyone else only hears it
@@ -531,7 +531,7 @@ export class Game {
   // `auto` only ever fires at missiles that are locked onto you and will come down near you, one shot at a time.
   fireAnti(s, auto = false) {
     if (noAnti(factsOf(this, s))) return false;
-    const n = inTurn(s, 'a', 'anti'), at = [COUNTERS[n][0], COUNTERS[n][1] - 2.3, COUNTERS[n][2]], { x, y, z } = outAt(s, at), wait = Math.max(0, -y / ANTI.rise) + HOLD.counter; // each has its own small hatch
+    const n = inTurn(s, 'a', 'anti'), at = [COUNTERS[n][0], COUNTERS[n][1] - LIES.anti, COUNTERS[n][2]], { x, y, z } = outAt(s, at), wait = Math.max(0, -y / ANTI.rise) + HOLD.counter; // each has its own small hatch
     const list = [];
     for (const m of this.missiles) {
       if (m.phase !== 1 || m.dead || m.big || m.sky || this.sameSide(m.owner, s.id)) continue; // only the destroyer can stop a ballistic one
@@ -717,7 +717,7 @@ export class Game {
     if (noMine(factsOf(this, s))) return;
     s.mines--;
     s.mineCd = MINE.cooldown;
-    const sin = Math.sin(s.hdg), cos = Math.cos(s.hdg), turn = 1 - (s.used.mine++ % 2), n = isLost(s, 'm', turn) ? 1 - turn : turn, at = MINEPORTS[n].map((v, i) => (i ? v : v * 0.72)); openPort(s, 'm' + n, HOLD.mine);
+    const sin = Math.sin(s.hdg), cos = Math.cos(s.hdg), turn = 1 - (s.used.mine++ % 2), n = isLost(s, 'm', turn) ? 1 - turn : turn, at = MINEPORTS[n].map((v, i) => (i ? v : v * LIES.mine)); openPort(s, 'm' + n, HOLD.mine);
     this.mines.push({
       id: this.nextId++, owner: s.id, age: 0, wait: 0, hdg: s.hdg, vx: sin * s.v + cos * Math.sign(at[0]) * 5, vz: -cos * s.v + sin * Math.sign(at[0]) * 5, known: new Map(), // viewer -> how many of its pings reached them
       ...outAt(s, at), at, hold: HOLD.mine,
