@@ -20,7 +20,7 @@ Three things then went wrong, one after another:
 - **The rest never comes.** After 10 seconds the unfinished message is thrown away. It also goes with its connection.
 - **Errors.** "This one message was not sent" no longer counts as leaving: it's reported in the console, and the next snapshot is a whole one. A connection that really failed is now closed at both ends at once.
 - **Slow lines.** With more than 64,000 bytes waiting, a player gets no snapshots until fewer than 16,000 wait. Before, the end of that was noticed only when the next message happened to go out, up to 2 seconds later. With large messages the picture stood still for that long, again and again.
-- **Versions.** The protocol is number 96. An older page is told to refresh and isn't let in.
+- **Versions.** The protocol is number 97. An older page is told to refresh and isn't let in.
 
 What a player may see is decided before a message is cut, in `snapshotFor`. Pieces change nothing about that.
 

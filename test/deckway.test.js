@@ -80,14 +80,14 @@ test('played: the tugs find their way, never jump, never leave the deck and neve
 });
 
 test('played: a full wing keeps its pace, and no tug comes to stand in anybody\'s way for long', () => { // 15 minutes with twelve jets. Before tugs and aircraft moved like heavy things it was 12 to 13 round trips
-  const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: { heightAt: () => -400, lineBlocked: () => false }, random: rng(3), traffic: true, cargo: 0, fleet: { ...FLEET.usual, count: 1, escorts: 0, jets: 12, helis: 6, rearm: 60 } }), [q] = carriers(g), was = new Map(); let no = 1, trips = 0, bumps = 0, under = 0, off = 0;
+  const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: { heightAt: () => -400, lineBlocked: () => false }, random: rng(3), traffic: true, cargo: 0, fleet: { ...FLEET.usual, count: 1, escorts: 0, jets: 12, helis: 6, rearm: 60 } }), [q] = carriers(g), was = new Map(); let no = 1, trips = 0, bumps = 0, under = 0, off = 0, winged = 0, nosed = 0;
   for (let i = 0; i < 900 * 30; i++) {
     g.over = null; g.time = Math.max(g.time, 1); for (const o of g.subs.values()) Object.assign(o, { thr: 0, v: 0, x: 9000, z: 9000, y: -300, orderY: -300, hull: 100, alive: true }); q.lookIn = 1e9; if (!(q.steady > g.time)) q.order = { hdg: Math.atan2(-q.x, q.z), v: Math.hypot(q.x, q.z) > 300 ? 7 : 5 }; g.tick(1 / 30); g.takeEvents();
     for (const w of q.wing) { if (w.at === 'deck' && !w.craft && !w.job && w.ready >= 1) w.job = { no: no++, kind: 'patrol', r: 600, load: 'air', target: null, x: q.x + 900, z: q.z - 900 }; if (w.at === 'air' && w.kind === 'jet' && w.craft.state === 'on' && w.craft.left < 200) w.job = null; const act = w.craft?.act ?? w.at; if (was.get(w) === 'push' && act === 'deck') trips++; was.set(w, act); }
     if (i % 6) continue; const T = q.tugs.filter((t) => !t.low); for (const [k, t] of T.entries()) {
-      const me = parts('tug', t); for (const e of T.slice(k + 1)) if (touch(me, parts('tug', e))) bumps += 0.2; for (const m of q.movers) if (m.y > DECK - 1 && !(t.on && t.busy === m.id) && touch(me, parts(m.kind, m, 8.2).slice(0, 1))) under += 0.2; if (!plate(t.x, t.z)) off++; }
+      const me = parts('tug', t); for (const e of T.slice(k + 1)) if (touch(me, parts('tug', e))) bumps += 0.2; for (const m of q.movers) if (m.y > DECK - 1 && !(t.on && t.busy === m.id) && touch(me, parts(m.kind, m, 8.2).slice(0, 1))) under += 0.2; if (!plate(t.x, t.z)) off++; if (t.parked && q.movers.some((m) => m.y > DECK - 1 && touch(me, parts(m.kind, m, 8.2)))) winged += 0.2; if (!t.on && SPOTS.some((p) => q.wing.some((w) => w.spot === p.name && w.at === 'deck' && !w.craft) && touch(me, parts(p.kind, p, 8.2).slice(0, 1)))) nosed += 0.2; }
   }
-  assert.ok(trips >= 10, `only ${trips} round trips`); assert.ok(under < 3, `tugs under the bodies of aircraft for ${under.toFixed(1)} s`); assert.ok(bumps < 12, `tugs in each other for ${bumps.toFixed(1)} s`); assert.equal(off, 0, 'over the edge');
+  assert.ok(trips >= 10, `only ${trips} round trips`); assert.ok(under < 3, `tugs under the bodies of aircraft for ${under.toFixed(1)} s`); assert.ok(bumps < 12, `tugs in each other for ${bumps.toFixed(1)} s`); assert.equal(off, 0, 'over the edge'); assert.ok(winged < 8, `wings over tugs in their places for ${winged.toFixed(1)} s`); assert.ok(nosed < 2, `tugs against parked aircraft for ${nosed.toFixed(1)} s`);
 });
 
 test('a tug finds a way round to the last spot at the stern, and says in which place it waits', () => {
@@ -110,4 +110,17 @@ test('played: a tug that breaks down in the middle of the lane, and jets that ha
 test('where a tug is drawn: in its place, in the place of another, on its way, or while it holds an aircraft', () => {
   const home = YARD[0], to = (e) => tugShown(e, home); for (const e of [undefined, 0, [14], [1234]]) assert.deepEqual(to(e), [...home.slice(0, 3), 0]); // the number of an aircraft isn't the number of a place
   assert.deepEqual(to(4), [...YARD[3].slice(0, 3), 0]); assert.deepEqual(to([1, 2, 3, 0.4]), [1, 2, 3, 0.4]);
+});
+
+// Two that need the same piece of the deck, put there as they stood when they once waited for each other for good. Both have to get away
+const standoff = (put, seconds) => {
+  const g = new Game({ players: [{ id: 'a' }, { id: 'b' }], terrain: { heightAt: () => -400, lineBlocked: () => false }, random: rng(2), traffic: true, cargo: 0, fleet: { ...FLEET.usual, count: 1, escorts: 0, jets: 6, helis: 2, rearm: 600 } }), [q] = carriers(g), step = () => { g.over = null; g.time = Math.max(g.time, 1); for (const o of g.subs.values()) Object.assign(o, { thr: 0, v: 0, x: 9000, z: 9000, y: -300, orderY: -300, hull: 100, alive: true }); q.lookIn = 1e9; if (!(q.steady > g.time)) q.order = { hdg: 0, v: 5 }; g.tick(1 / 30); g.takeEvents(); }; step(); for (const w of q.wing) { w.ready = 0; w.arm = 0; w.job = null; }
+  const jets = q.wing.filter((w) => w.kind === 'jet' && w.at === 'deck' && !w.craft), add = (w, way, s, more) => { const p = way ? along(way, s) : more, m = { id: g.nextId++, w, kind: 'jet', x: p.x, y: DECK + STAND.jet, z: p.z, h: p.h, p: 0, v: 0, a: 0, s, t: 60, order: q.turnNo++, turn: q.turnNo, far: Infinity, look: 0, way, ...more }; w.craft = m; w.job = { no: 1, kind: 'patrol', r: 600, load: 'air', target: null, x: q.x + 900, z: q.z - 900 }; q.movers.push(m); return m; };
+  const two = put(q, jets, add), at = two.map((m) => m.act), gone = two.map(() => null); for (let i = 0; i < seconds * 30 && gone.includes(null); i++) { step(); two.forEach((m, k) => { if (m.act !== at[k]) gone[k] ??= g.time; }); } return gone;
+};
+test('a jet on an elevator and one that rolls past it to the catapult do not wait for each other for good', () => {
+  assert.ok(!standoff((q, jets, add) => { const [up, by] = [jets.find((w) => w.spot === 'j2'), jets.find((w) => w.spot === 'j4')], c = CATS[0], way = wheelway([[10.8, 19.6], [12, 9.7], [c.from[0] - Math.sin(c.hdg) * 22, c.from[1] + Math.cos(c.hdg) * 22], c.from]) /* as one rolls that turned to another catapult on the way: closer by the elevator */, s = Array.from({ length: 60 }, (_, k) => k).find((k) => along(way, k).z < -11); way.stop = way.len - 33; return [add(up, ways.between('elev1', 'j2')[0], 0, { act: 'rise', turn: undefined, lift: 0, folded: 1, tug: 1, then: ways.between('elev1', 'j2')[1] }), add(by, way, s, { act: 'taxi', cat: 0, dir: 'out', th: 0.3, load: 'air' })]; }, 240).includes(null));
+});
+test('a jet that has landed and one on its way to the slanted catapult do not wait for each other for good', () => {
+  assert.ok(!standoff((q, jets, add) => { const [down, by] = [jets.find((w) => w.spot === 'j6') ?? jets.at(-1), jets.find((w) => w.spot === 'j1')], way = ways.toCat('j1', 2); return [add(down, null, 0, { x: -15.9, z: 14.9, h: -0.15, act: 'free', turn: undefined, onStrip: true, hook: 0 }), add(by, way, way.stop, { act: 'taxi', cat: 2, dir: 'out', th: 0.3, load: 'air', crossing: true })]; }, 240).includes(null));
 });
