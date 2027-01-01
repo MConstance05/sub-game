@@ -28,7 +28,7 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 | B | Finished exterior with 60 moving doors and hatches; finished control room, light, crew at their stations | Approved for continued development on 1 January 2027; one more independent review before it is final |
 | C | Helm, table, weapons and sonar stations in a real match; inside and outside; first shared control | Stations for crews of one to four, orders and an AI crew done (`docs/crew-stations.md`), to be tried by people |
 | D | The other rooms finished: torpedo room, missile rooms, mess, cabins, machinery, reactor, engines | All rooms finished in a first version; seen together and corrected |
-| E | Damage, flooding, pressure, repair teams | Ordered on 2 January 2027. One compartment (forward missile room) is playable: Shift + ` hits it in a match alone, ` opens the blueprint. Next: repair teams as people, the whole boat, pressure, wrecks |
+| E | Damage, flooding, pressure, repair teams | Ordered on 2 January 2027. One compartment (forward missile room) is playable: Shift + ` hits it in a match alone, ` opens the blueprint. Every compartment floods. Written and waiting to be looked at: broken machines, pressure damage, lost boats that go on by themselves, real rooms in broken halves. Next: casualties and things that float out, the port |
 | F | Several players over the network, crews in the lobby | Crews of one to four work (`docs/crew-stations.md`), also handing over command; to be tried by people |
 | Release | Replaces today's submarine | Only after the owner's approval. Needs hit shapes, map icons and port panel, guide, balance, budgets |
 

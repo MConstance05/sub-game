@@ -83,5 +83,5 @@ test('near its limit the plating of the weakest room is pressed in, beyond it bu
 test('a lost boat is still in the way: a torpedo goes off at it and opens it, and who runs into it is hurt', () => {
   const { g, a, b } = start({ depth: 60, far: 3000 }); a.dmg.touched = true; a.dmg.state = 2; g.hurt(a, 0, null, 'command room', true); const h = g.hulks[0]; h.v = 0; const n = h.dmg.holes.length;
   g.action('b', { a: 'torpedo', hdg: 0, depth: 60 }); const t = g.torpedoes.at(-1); Object.assign(t, { hold: 0, run: 500, out: 99, x: h.x + 3, y: h.y, z: h.z + 10, age: 20 }); run(g, 0.1); assert.ok(t.dead || !g.torpedoes.includes(t)); assert.equal(h.dmg.holes.length, n + 1);
-  Object.assign(b, { x: h.x + 11, y: h.y, z: h.z, hdg: h.hdg, v: 12, bumpCd: 0 }); g.checkEnd = () => {}; g.over = null; const was = b.hull; run(g, 0.07); assert.ok(b.bumpCd > 0); if (!g.over) assert.ok(b.hull < was);
+  Object.assign(b, { x: h.x + 11, y: h.y, z: h.z, hdg: h.hdg, v: 12, bumpCd: 0 }); const was = b.hull; run(g, 0.07, () => { g.over = null; }); assert.ok(b.hull < was);
 });

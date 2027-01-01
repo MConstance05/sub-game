@@ -12,26 +12,26 @@ First a complete playable demonstration of one compartment hit, flooded, isolate
 
 | | Requirement | State |
 | --- | --- | --- |
-| 1.1 | Damage where the boat was really hit; compartments and systems damaged, disabled, destroyed | ◐ rules for the whole boat; seen in the forward missile room only |
+| 1.1 | Damage where the boat was really hit; compartments and systems damaged, disabled, destroyed | ◐ rules for the whole boat; holes and water seen in every compartment |
 | 1.2 | Outside and inside damage agree; through a breach the inside is seen from outside and the sea from inside | ◐ seen in the forward missile room only: the hole is one and the same on both sides, and the real room is seen through it |
-| 1.3 | Torn and bent metal, bare ribs, broken pipes, cables, machines | ◐ hull metal, frames, pipes, cables at the hole; machines do not look broken yet |
+| 1.3 | Torn and bent metal, bare ribs, broken pipes, cables, machines | ◐ metal, frames, pipes and cables at the hole seen; burnt, torn and buckled machines with cables, smoke and sparks written, not seen yet |
 | 1.4 | Stays for the match. One good hit may destroy a vital system; weaker reserves start after a delay | ◐ rules |
 | 1.5 | Destroyed silos, tubes, launchers stay destroyed, whatever ammunition is left | ◐ in the rules |
-| 1.6 | Water comes in through breaches by place, size and depth; small leak, large leak, catastrophe look and behave differently | ◐ rules tested; three sizes played in a match; seen in the forward missile room only |
-| 1.7 | Spreads through open doors and hatches, held by watertight doors; rises visibly: spray, flow, bubbles, floating things | ◐ rules tested; rising water, jet, spray, floating things, pumping out seen in one room; water through an open door has no look yet |
+| 1.6 | Water comes in through breaches by place, size and depth; small leak, large leak, catastrophe look and behave differently | ◐ rules tested; three sizes played in a match; water seen in every compartment |
+| 1.7 | Spreads through open doors and hatches, held by watertight doors; rises visibly: spray, flow, bubbles, floating things | ◐ rules tested; rising water, jet, spray, floating things, pumping out, and water through an open door and down a ladder seen; hatches left open to the deck let the sea in: tested, not seen |
 | 1.8 | Changes buoyancy, weight, trim, list, depth control; bow and stern differ | ◐ rules tested; weight, trim and list shown in the blueprint |
-| 1.9 | Damaged ballast, pumps, control surfaces matter; electrics and lamps answer to water and damage | ◐ rules; lamps flicker and fall back to lanterns in the flooded room |
-| 1.10 | Players feel a flooded compartment | ◐ water, lamps and sound where you stand; wading and swimming not yet |
-| 1.11 | Repair crews fetch gear, walk there, work believably; blocked ways, water, shut doors, casualties count | ◐ rules tested; teams are numbers on the blueprint, no people yet |
+| 1.9 | Damaged ballast, pumps, control surfaces matter; electrics and lamps answer to water and damage | ◐ rules; an emergency dive is slower with damaged planes; lamps flicker and fall back to lanterns; screens of destroyed desks go dark: written, not seen |
+| 1.10 | Players feel a flooded compartment | ◐ water, lamps and sound where you stand, slower walking; floating where it is deep: written, not seen |
+| 1.11 | Repair crews fetch gear, walk there, work believably; blocked ways, water, shut doors, casualties count | ◐ rules tested; teams are people who arrive when the rules say so, not seen during a real hit |
 | 1.12 | Priorities by the player, otherwise automatic; about a minute for a typical hit | ◐ rules |
-| 1.13 | Computer boats: the same damage, speeds, limits, reserves | ◐ rules |
+| 1.13 | Computer boats: the same damage, speeds, limits, reserves | ◐ rules the same and tested; computer captains come up, blow tanks and set priorities with a player's orders only |
 | 1.14 | **Hull never restored at sea.** Temporary repair stops water and mends equipment; dents and lost strength stay | ◐ rules |
 | 1.15 | Port afloat for weapons and SLBMs; dry dock with lock, draining, welding crews (plan kept) | – |
-| 1.16 | Command room lost with its crew ends the boat even with hull left | ◐ rules |
-| 1.17 | Eliminated, sinking, breaking apart, imploding are four different things | – |
-| 1.18 | Pressure below safe depth: plates pressed between ribs, growing dents, local collapse; full implosion at zero hull | ◐ rules |
-| 1.19 | Broken boats show their real inside: decks, machines, pipes, silos, furniture. No hollow shells, no flat caps | – |
-| 1.20 | Casualties not graphic, debris, things escaping through breaches; wrecks go on by damage, water and surroundings | – |
+| 1.16 | Command room lost with its crew ends the boat even with hull left | ◐ rules tested; seconds left and the reason are told |
+| 1.17 | Eliminated, sinking, breaking apart, imploding are four different things | ◐ a lost boat stays whole and goes on by itself (fills, leans, sinks, rests, is crushed); broken by weapons and crushed by the sea are told apart. Rules tested, look not seen |
+| 1.18 | Pressure below safe depth: plates pressed between ribs, growing dents, local collapse; full implosion at zero hull | ◐ rules tested; plating pressed in between the ribs, buckles that stay, one length folding: written, not seen |
+| 1.19 | Broken boats show their real inside: decks, machines, pipes, silos, furniture. No hollow shells, no flat caps | ◐ the real rooms are drawn in both halves and in lost boats, from up to 130 m: written, not seen |
+| 1.20 | Casualties not graphic, debris, things escaping through breaches; wrecks go on by damage, water and surroundings | ◐ lost boats answer to water, ground, torpedoes and boats that run into them, rules tested; casualties and things escaping not yet |
 | 1.21 | Blueprint A (small, always) and C (large) of the new boat: water, breaches, systems, repairs, destroyed things, teams, ballast, reserves | ◐ both built and used in a match, for the host; mates can order doors, not tried with two players |
 
 ## 2. Crew
