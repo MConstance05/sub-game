@@ -8,7 +8,7 @@ import { shared, waveHeight, SURFACE_GLSL, SEEN, SKY } from '../../view/water.js
 import { lowWave } from '../../view/risingsea.js';
 import { NEAR_GLSL, NEAR_MOST } from '../../view/nearshader.js';
 
-const ROWS = 104, COLS = 97, FROM = -24, TO = 98, WIDE = 44, K = 0.60, M = 6, AHEAD = 3.2, BOATS = 3; // rows along, from metres ahead of the stem to metres behind it; the crest: how fast it opens, how round its front is, how far ahead it stands
+const ROWS = 105, COLS = 97, FROM = -24, TO = 98, WIDE = 44, K = 0.60, M = 6, AHEAD = 3.2, BOATS = 3; // rows along, from metres ahead of the stem to metres behind it; the crest: how fast it opens, how round its front is, how far ahead it stands
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), soft = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, R = Math.random, j = (k) => (R() - 0.5) * k;
 const crestAt = (L) => Math.sqrt(M * M + (L / K) ** 2) - M - AHEAD; // metres behind the stem
 
@@ -117,6 +117,8 @@ export const bowFlow = (skin, stem, floats) => (stage) => {
   for (let r = 0, i = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++, i++) { // closest together round the nose
     const a = r / (ROWS - 1), b = (c / (COLS - 1)) * 2 - 1, s = a < 0.14 ? FROM + (a / 0.14) * (FROM * -1 - 8) : a < 0.70 ? -8 + ((a - 0.14) / 0.56) * 30 : 22 + ((a - 0.70) / 0.30) ** 1.25 * (TO - 22), x = Math.sign(b) * (Math.abs(b) < 0.6 ? Math.abs(b) / 0.6 * 11 : 11 + ((Math.abs(b) - 0.6) / 0.4) ** 1.4 * (WIDE - 11)); P.setXYZ(i, x, 0, s); H[i * 2] = look.at(s, x); H[i * 2 + 1] = look.side(s); }
   g.deleteAttribute('uv'); g.deleteAttribute('normal'); g.setAttribute('aHull', new THREE.BufferAttribute(H, 2));
+  // From further off every second point is enough: the same points, so nothing moves when it changes over.
+  const every = (k) => { const l = []; for (let r = 0; r + k < ROWS; r += k) for (let c = 0; c + k < COLS; c += k) { const a = r * COLS + c, b = a + k * COLS; l.push(a, b, a + k, b, b + k, a + k); } return l; }, rough = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) rough.setAttribute(n, a); rough.setIndex(every(2));
   const nets = Array.from({ length: BOATS }, () => { const m = new THREE.Mesh(g, material()); m.material.uniforms.uPlaceZ = { value: -stem }; m.frustumCulled = false; m.renderOrder = 5.18; m.visible = false; stage.scene.add(m); return m; }), all = [];
   const cuts = Object.entries(CUTS).flatMap(([name, q]) => { const net = cutNet(q); return Array.from({ length: 2 }, () => { const m = new THREE.Mesh(net, cutter()); m.material.uniforms.uSize.value = q.size; m.name = name; m.frustumCulled = false; m.renderOrder = 5.19; m.visible = false; stage.scene.add(m); return m; }); }), open = [];
   return {
@@ -131,7 +133,7 @@ export const bowFlow = (skin, stem, floats) => (stage) => {
     },
     // The sail or a mast cuts the surface. high: metres it heaps up before the leading edge
     cut(name, q) { if (q.high > 0.04 && q.v > 1) open.push({ name, ...q }); },
-    done() { open.sort((a, b) => a.far - b.far); for (const m of cuts) m.visible = false; for (const q of open) { const m = cuts.find((c) => c.name === q.name && !c.visible); if (!m) continue; m.visible = true; const u = m.material.uniforms, [x, z] = q.place(q.stem, 0); u.uFlow.value.set(q.high, q.run, soft(1.5, 7, q.v), soft(0.04, 0.2, q.high) * soft(700, 500, q.far)); u.uPlace.value.set(x, z, q.sin, q.cos); } open.length = 0; all.sort((a, b) => a.far - b.far); nets.forEach((m, i) => { const q = all[i]; m.visible = !!q; if (!q) return; const u = m.material.uniforms; u.uFlow.value.set(q.q.amp, q.gone, soft(3.5, 11, q.v), soft(0.06, 0.3, q.q.amp) * soft(1300, 1000, q.far)); u.uSurge.value = q.q.surge; u.uDry.value = q.dry; u.uPlace.value.set(q.stem[0], q.stem[1], q.sin, q.cos); q.o.updateMatrixWorld(); u.uBoat.value.copy(q.o.matrixWorld); }); all.length = 0; },
+    done() { open.sort((a, b) => a.far - b.far); for (const m of cuts) m.visible = false; for (const q of open) { const m = cuts.find((c) => c.name === q.name && !c.visible); if (!m) continue; m.visible = true; const u = m.material.uniforms, [x, z] = q.place(q.stem, 0); u.uFlow.value.set(q.high, q.run, soft(1.5, 7, q.v), soft(0.04, 0.2, q.high) * soft(700, 500, q.far)); u.uPlace.value.set(x, z, q.sin, q.cos); } open.length = 0; all.sort((a, b) => a.far - b.far); nets.forEach((m, i) => { const q = all[i]; m.visible = !!q; if (!q) return; const u = m.material.uniforms; u.uFlow.value.set(q.q.amp, q.gone, soft(3.5, 11, q.v), soft(0.06, 0.3, q.q.amp) * soft(1300, 1000, q.far)); u.uSurge.value = q.q.surge; u.uDry.value = q.dry; u.uPlace.value.set(q.stem[0], q.stem[1], q.sin, q.cos); const c = stage.camera, off = Math.hypot(c.position.x - q.stem[0], c.position.y, c.position.z - q.stem[1]) * Math.tan((c.fov ?? 55) * Math.PI / 360) / 0.52; if (off > 78) m.geometry = rough; else if (off < 70) m.geometry = g; q.o.updateMatrixWorld(); u.uBoat.value.copy(q.o.matrixWorld); }); all.length = 0; },
     clear() { all.length = open.length = 0; for (const m of [...nets, ...cuts]) m.visible = false; },
   };
 };

@@ -82,7 +82,7 @@ export function createEffects(scene, terrain) {
         vec4 mv = viewMatrix * vec4(p, 1.0); vD = -mv.z;
         gl_Position = vA > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
         if (vA > 0.0 && vFlat > 0.99) { // drawn a little in front of itself, so a hull does not slice it in a hard line
-          float wide = aInfo.z * (vK < 0.5 ? 2.7 : 1.0) * (1.0 + aShape.x * t), z = mv.z + min(min(wide * 0.45, 2.2), vD * 0.4);
+          float wide = aInfo.z * (vK < 0.5 ? 2.7 : 1.0) * (1.0 + aShape.x * t), z = mv.z + min(vK > 4.5 && vK < 5.5 ? min(wide * 0.75, 7.0) : min(wide * 0.45, 2.2), vD * 0.4); // (a cloud of fine bubbles grows wide right beside the hull it came from)
           vec4 q = projectionMatrix * vec4(mv.xy, z, 1.0); gl_Position.z = q.z / q.w * gl_Position.w;
         }
         vOver = 9.0; if (vSoot < -0.5 && uUnder < 0.5) { float wide = aInfo.z * (1.0 + aShape.x * t); vOver = (p.y - (uWaves > 0 ? swell(p.xz).x : 0.0)) / wide + 9.0 * (1.0 - smoothstep(5.0, 14.0, wide)); } // mist: how far its middle is above the sea, for its own width. Small puffs, such as splashes of shells, stay as they are

@@ -1,6 +1,7 @@
 # One file for a finished model. Points in the order the triangles use them, numbers as whole steps, each written as the difference to the one before, low and high bytes apart, then
 # gzip, which the browser unpacks by itself: about a twelfth of the plain size. Read by readRoom in src/dev/aboard/room.js
 import gzip, json, struct, numpy as np
+from seen import order as byseen
 
 def arrays(a, points=('position', 'normal', 'uv', 'color', 'light', 'paint')):
     """a: name -> array; 'index' first decides the order of the points"""
@@ -29,6 +30,6 @@ def boat(b, path):
         for a, c, t, i in l: p.append(a); q.append(c); f.append(t + o); ink.append(i); o += len(a)
         p, q, f, ink = np.concatenate(p), np.concatenate(q), np.concatenate(f), np.concatenate(ink); key = np.concatenate([np.round(p * 5000), np.round(q * 40), np.round(ink * 500)], 1).astype(np.int64); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); f = inv.reshape(-1)[f]; f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]; ink = ink[first]
         P.append(p[first]); N.append(q[first]); C.append(np.sqrt(np.clip(ink[:, :3], 0, 1))); K.append(np.stack([ink[:, 3] * 255, ink[:, 4] * 255, ink[:, 5], ink[:, 6]], -1)); F.append(f + n); m = {k: (np.round(np.asarray(v, float), 4).tolist() if k not in ('kind',) else v) for k, v in b.meta.get(name, {}).items()}; parts.append(dict(name=name, from_=at, count=len(f) * 3, **m)); n += len(first); at += len(f) * 3
-    P = np.concatenate(P); blob, meta = arrays(dict(position=P.astype(np.float32), normal=np.concatenate([np.round(np.concatenate(N) * 127), np.zeros((len(P), 1))], 1).astype(np.int8), color=np.round(np.concatenate(C) * 65535).astype(np.uint16), paint=np.round(np.concatenate(K)).astype(np.uint8), index=np.concatenate(F).reshape(-1).astype(np.uint32)))
+    P = np.concatenate(P); F = byseen(parts, P, np.concatenate(F)); blob, meta = arrays(dict(position=P.astype(np.float32), normal=np.concatenate([np.round(np.concatenate(N) * 127), np.zeros((len(P), 1))], 1).astype(np.int8), color=np.round(np.concatenate(C) * 65535).astype(np.uint16), paint=np.round(np.concatenate(K)).astype(np.uint8), index=F.reshape(-1).astype(np.uint32)))
     head = json.dumps(dict(arrays=meta, parts=parts)).encode(); head += b' ' * (-len(head) % 4); packed = save(path, head, blob); print(len(P), 'points', at // 3, 'triangles', len(parts), 'parts', round(len(packed) / 1e6, 2), 'MB')
     for q in sorted(parts, key=lambda q: -q['count'])[:12]: print('  ', q['name'], q['count'] // 3)
