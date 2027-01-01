@@ -3,28 +3,28 @@
 import next from '../boats/next.js';
 import { opening, openings } from '../boats/openings.js';
 import { space, bodyOf } from '../boats/fit.js';
-import { boundsOf, radiusAt } from '../../boats/shape.js';
+import { radiusAt } from '../../boats/shape.js';
 import { clamp, crushDepthOf, KNOT, SUB } from '../../sim/constants.js';
 import { setRules } from '../../sim/boatrules.js';
 import { isLost, lose } from '../../sim/losses.js';
 import { facing } from '../../sim/hullmarks.js';
-import { D, GROUP, SEALED, VITAL, WANT, WEAPON } from './numbers.js';
+import { D, GROUP, SEALED, SHELL, VITAL, WANT, WEAPON } from './numbers.js';
 import { LIST, ROWS, stopped } from './chain.js';
 import { floorOf, levelOf, upOf, vessels } from './rooms.js';
 import { along, way, zoneOf } from './ways.js';
 
 const r1 = (v) => Math.round(v * 10) / 10 + 0, r2 = (v) => Math.round(v * 100) / 100 + 0, r3 = (v) => Math.round(v * 1000) / 1000 + 0;
 const ROOMS = next.rooms, ids = ROOMS.map((r) => r.id), V = vessels(next), DOORS = openings(next).filter((o) => o.kind === 'door'), byPlace = new Map(next.parts.filter((p) => p.for).map((p) => [p.for, p.id])), placeOf = new Map([...byPlace].map(([a, b]) => [b, a]));
-const PARTS = LIST.filter((r) => r.damage.length > 1), LOCKERS = ['lockers.lobby', 'repair', 'repair.aft'], HOMES = ['lockers.lobby', 'repair.aft'], S = space(next), WHO = bodyOf(1.79);
+const LOCKERS = ['lockers.lobby', 'repair', 'repair.aft'], PARTS = LIST.filter((r) => r.damage.length > 1 && (r.repair || LOCKERS.includes(r.id))), HOMES = ['lockers.lobby', 'repair.aft'], S = space(next), WHO = bodyOf(1.79);
 const roomAt = (z) => ROOMS.find((r) => z >= r.from && z < r.to)?.id ?? null, groupOf = (id) => GROUP.find(([t]) => t.test(id))[1];
-// Where somebody can stand to reach a place: the nearest free spot of floor in its compartment. Asked once for each
+// Where somebody can stand to reach a place: the nearest free spot of floor on each deck of its compartment, the best first. Asked once for each
 const spots = new Map();
 export function standBy(key, [x, y, z], room) {
-  if (spots.has(key)) return spots.get(key); const q = ROOMS.find((r) => r.id === room) ?? ROOMS.find((r) => z >= r.from && z < r.to) ?? ROOMS[0]; let best = null, least = Infinity;
-  for (const f of S.floors) { if (f.to < q.from || f.from > q.to) continue; const up = Math.abs(y - f.y - 1.1) * 1.4; if (up > least) continue; for (let d = 0.3; d < 7 && d + up < least; d += 0.3) for (let i = 0, n = Math.ceil(d * 8); i < n; i++) { const a = (i / n) * Math.PI * 2, u = x + Math.sin(a) * d, w = z + Math.cos(a) * d; if (w < q.from + 0.35 || w > q.to - 0.35 || S.stops(u, f.y, w, WHO)) continue; if (d + up < least) { least = d + up; best = [r2(u), f.y, r2(w)]; } } }
-  spots.set(key, best); return best;
+  if (spots.has(key)) return spots.get(key); const q = ROOMS.find((r) => r.id === room) ?? ROOMS.find((r) => z >= r.from && z < r.to) ?? ROOMS[0], out = new Map();
+  for (const f of S.floors) { let best = null, least = 14; if (f.to < q.from || f.from > q.to) continue; const up = Math.abs(y - f.y - 1.1) * 1.4; if (up > least) continue; for (let d = 0.3; d < 7 && d + up < least; d += 0.3) for (let i = 0, n = Math.ceil(d * 8); i < n; i++) { const a = (i / n) * Math.PI * 2, u = x + Math.sin(a) * d, w = z + Math.cos(a) * d; if (w < q.from + 0.35 || w > q.to - 0.35 || S.stops(u, f.y, w, WHO)) continue; if (d + up < least) { least = d + up; best = [r2(u), f.y, r2(w)]; } } if (best && !(out.get(f.y)?.[0] <= least)) out.set(f.y, [least, best]); }
+  const l = [...out.values()].sort((p, q) => p[0] - q[0]).map(([, p]) => p); spots.set(key, l); return l;
 }
-const partSpot = (id) => standBy(id, ROWS.get(id).at, ROWS.get(id).room);
+const partSpots = (id) => standBy(id, ROWS.get(id).at, ROWS.get(id).room), partSpot = (id) => partSpots(id)[0];
 const dist = ([x, y, z], b) => Math.hypot(x - clamp(x, b[0], b[3]), y - clamp(y, b[1], b[4]), z - clamp(z, b[2], b[5]));
 const bell = (g) => { let n = 0; for (let i = 0; i < 6; i++) n += g.random(); return (n - 3) / Math.SQRT1_2; }; // about a normal distribution
 const say = (g, s, ev) => g.emit({ ...ev, to: s.id }, [s.id]);
@@ -49,14 +49,15 @@ function open(g, s, room, at, area, wall = null) {
   const d = s.dmg, hole = { n: d.next++, room, at, z: at[2], a: Math.atan2(at[0], at[1]), area, left: 1, wall, kind: area < D.seep ? 's' : area > D.close ? 'b' : 'l' }; d.holes.push(hole); d.touched = true;
   say(g, s, { e: 'breach', n: hole.n, room, at: at.map(r1), kind: hole.kind }); for (const o of d.doors.values()) if (o.st === 'open' || o.st === 'moving') Object.assign(o, { st: 'moving', to: 0, t: D.doors, by: null }); return hole;
 }
+const room0 = (s, at) => (at ? roomAt(facing(s, at)[0]) : null);
 /** What a weapon does inside. at: where it went off, in the world, or nothing if it shakes the whole boat; z, a: where it struck the hull; flood: whether it opens the hull. Returns the names of what broke */
 export function struck(g, s, { damage, cause, flood = 0, at = null, fast = false, light = false }) {
   const d = s.dmg, far = !at || ['tide', 'deep', 'icbm', 'jetnuke', 'nuketorp', 'orbital'].includes(cause), W = far ? WEAPON.blast : fast ? WEAPON.needle : light ? WEAPON.light : WEAPON[cause] ?? WEAPON.gun, broken = [];
-  const note = (id, much) => { const k = harm(g, s, id, much); if (k === 'disabled' || k === 'destroyed') broken.push(id); };
+  const was = room0(s, at), sound = was ? d.strength[was] : 100, note = (id, much) => { const k = harm(g, s, id, much); if (k === 'disabled' || k === 'destroyed') broken.push(id); };
   if (far) { const k = Math.min(1, damage / 45); if (k > 0.1) { for (const p of PARTS) if (g.random() < 0.2 * k) note(p.id, W.force * k * (0.5 + g.random())); d.dark = Math.max(d.dark, k > 0.4 ? 3 + 5 * k * g.random() : 0); } }
   let z = 0, a = 0; if (at) [z, a] = facing(s, at); const R = radiusAt(next.hull, z), p = [Math.sin(a) * R, Math.cos(a) * R, z], room = at ? roomAt(z) : null;
   if (!far) {
-    for (const q of PARTS) { const l = dist(p, q.bounds); if (l >= W.reach) continue; const wall = q.room && room && q.room !== room ? D.behind : 1, guard = VITAL.test(q.id) ? D.guard : 1; note(q.id, W.force * Math.min(1, damage / 12) * (1 - l / W.reach) * wall * guard * (0.7 + 0.6 * g.random())); }
+    for (const q of PARTS) { const l = (dist(p, q.bounds) + Math.hypot(...q.at.map((v, i) => v - p[i])) * D.middle) / (1 + D.middle); if (l >= W.reach) continue; const wall = q.room && room && q.room !== room ? D.behind : 1, guard = VITAL.test(q.id) ? D.guard : SHELL.test(q.id) ? D.shell : 1; note(q.id, W.force * Math.min(1, damage / 12) * (1 - l / W.reach) * wall * guard * (0.7 + 0.6 * g.random())); }
     for (const o of DOORS) { const q = d.doors.get(o.id); if (Math.hypot(...o.at.map((v, i) => v - p[i])) < D.doorNear + 2 && !stuck(q) && g.random() < D.doorJam) { q.st = lets(q) ? 'jammed open' : 'jammed shut'; d.touched = true; say(g, s, { e: 'door', id: o.id, state: q.st === 'jammed open' ? 2 : 3 }); } }
   }
   for (const n of s.razed) { const id = byPlace.get(n); if (id && healthOf(d, id) > 0) note(id, 200); } // what the hole in the plating took away is gone inside too
@@ -64,7 +65,7 @@ export function struck(g, s, { damage, cause, flood = 0, at = null, fast = false
   // Teams near it are thrown back, patches near it open again
   if (at) { for (const t of d.teams) if (!t.lost && roomAt(t.at[2]) === room) { t.pause = D.pause; if (t.job) t.job.done *= 0.5; } for (const h of d.holes) if (h.left < 0.5 && Math.hypot(h.at[0] - p[0], h.at[1] - p[1], h.z - z) < D.patch) { h.left = 0.5; d.touched = true; } }
   if (flood && (W.hole > 0) && (!far || damage > 40)) {
-    const into = room ?? null, weak = into && d.strength[into] < 50 ? D.weaker : 1, area = Math.min(D.mostHole, W.hole * weak * Math.exp(D.spread * bell(g)));
+    const into = room ?? null, weak = sound < 50 ? D.weaker : 1, area = Math.min(D.mostHole, W.hole * weak * Math.exp(D.spread * bell(g)));
     if (far) { for (let i = 0; i < 1 + Math.floor(damage / 45); i++) { const q = ROOMS[Math.floor(g.random() * ROOMS.length)], b = (g.random() * 2 - 1) * 2.6, y = q.from + 0.5 + g.random() * (q.to - q.from - 1); open(g, s, q.id, [Math.sin(b) * 5.9, Math.cos(b) * 5.9, y], W.hole * (0.5 + g.random() * 0.9)); } }
     else if (into) { const q = ROOMS.find((r) => r.id === into), i = ROOMS.indexOf(q), side = z - q.from < D.wall ? i - 1 : q.to - z < D.wall ? i + 1 : -1, other = ROOMS[side], k = (v) => v * (V.get(into).high / R), c = [k(p[0]), k(p[1]), z]; open(g, s, into, c, other ? area / 2 : area, other ? other.id : null); if (other) open(g, s, other.id, [c[0], c[1], clamp(z, other.from + 0.05, other.to - 0.05)], area / 2, into); }
   }
@@ -112,7 +113,7 @@ function fitOf(g, s) {
   const balance = ok('pumps') ? 1 : 0.5, heavy = Math.max(0, water - D.trimTanks * balance), off = Math.sign(moment) * Math.max(0, Math.abs(moment) - D.level * balance), lift = (ok('blow') ? 1 : ok('flasks.port') || ok('flasks.star') ? 0.5 : 0) * air, carry = Math.min(D.planesMost, D.planes * Math.abs(s.v) / KNOT) * climb;
   const weak = Math.min(...ids.map((r) => (d.water[r] > V.get(r).holds * 0.95 || d.folded.has(r) ? 100 : d.strength[r]))), limit = Math.max(D.weakest, crushDepthOf(Math.min(s.hull, weak)));
   const sonar = part(d, 'sonar') * (ok('racks.bow') ? 1 : 0), flank = best(d, 'array.port', 'array.star'), sees = ok('computers') ? 1 : 0;
-  return { speed, turn, climb, power, pumps, water: r1(water), heavy: r1(heavy), sink: Math.min(D.sinkMost, Math.max(0, heavy - carry) / D.sink), lift, trim: clamp((D.trim * Math.PI) / 180 * Math.tanh(off / D.moment), -0.43, 0.43), list: clamp(((D.list * Math.PI) / 180) * side, -0.12, 0.12), limit, hear: sees * Math.max(sonar, flank * 0.55), ping: sees * sonar > 0, load: ok('hydraulics') && ok('tubes.panel') ? 1 : 0.35, loud: pumps > 0 && water > 1 ? 0.06 : 0, weapons: ok('computers') && power > 0.2 };
+  return { speed, turn, climb, power, pumps, water: r1(water), heavy: r1(heavy), sink: Math.min(D.sinkMost, Math.max(0, heavy - carry) / D.sink), lift, blow: clamp((15 * (D.lift * lift * (-s.y > D.deepBlow ? 0.5 : 1) - heavy)) / D.lift, -D.sinkMost, 15), trim: clamp((D.trim * Math.PI) / 180 * Math.tanh(off / D.moment), -0.43, 0.43), list: clamp(((D.list * Math.PI) / 180) * side, -0.12, 0.12), limit, hear: sees * Math.max(sonar, flank * 0.55), ping: sees * sonar > 0, load: ok('hydraulics') && ok('tubes.panel') ? 1 : 0.35, loud: pumps > 0 && water > 1 ? 0.06 : 0, weapons: ok('computers') && power > 0.2 };
 }
 /** May this weapon place be used? null, or a word: 'gone', 'jammed', 'mending', 'power' */
 export function canUse(s, place) {
@@ -129,12 +130,12 @@ function reserves(g, s, dt) {
 function timeFor(j) { return j.kind === 'plug' ? j.hole.area * D.plug : j.kind === 'free' ? D.mend.door : D.mend[groupOf(j.target)] * (0.5 + (100 - j.health) / 100); }
 function findJobs(s) {
   const d = s.dmg, keep = new Map(), put = (key, make) => keep.set(key, d.jobs.get(key) ?? { n: d.next++, key, done: 0, by: 0, ...make() });
-  for (const h of d.holes) if (h.left > 0 && h.area >= D.seep && h.area <= D.close && !d.gone.has(h.room)) put(`h${h.n}`, () => ({ kind: 'plug', target: h.n, hole: h, room: h.room, at: standBy(`h${s.id}${h.n}`, h.at, h.room) }));
+  for (const h of d.holes) if (h.left > 0 && h.area >= D.seep && h.area <= D.close && !d.gone.has(h.room)) put(`h${h.n}`, () => ({ kind: 'plug', target: h.n, hole: h, room: h.room, spots: standBy(`${h.room} ${h.at.map(r1)}`, h.at, h.room) }));
   if (!(s.quiet > 0 || s.quietOn)) {
-    for (const [id, h] of d.health) { const r = ROWS.get(id); if (h <= 0 || h > 85 || (r.repair !== 'sea' && !placeOf.has(id) && id !== 'reactor') || !r.room || d.gone.has(r.room)) continue; put(`p${id}`, () => ({ kind: 'mend', target: id, health: h, room: r.room, at: partSpot(id) })); keep.get(`p${id}`).health = Math.min(keep.get(`p${id}`).health, h); }
-    for (const o of DOORS) if (['jammed shut', 'jammed open'].includes(d.doors.get(o.id).st)) for (const k of [-0.7, 0.7]) put(`d${o.id}${k}`, () => ({ kind: 'free', target: o.id, room: roomAt(o.at[2] + k), at: [o.at[0], floorOf(k < 0 ? o.a : o.b), o.at[2] + k], twin: true })); // from either side
+    for (const [id, h] of d.health) { const r = ROWS.get(id); if (h <= 0 || h > 97 || (r.repair !== 'sea' && !placeOf.has(id) && id !== 'reactor') || !r.room || d.gone.has(r.room)) continue; put(`p${id}`, () => ({ kind: 'mend', target: id, health: h, room: r.room, spots: partSpots(id) })); keep.get(`p${id}`).health = Math.min(keep.get(`p${id}`).health, h); }
+    for (const o of DOORS) if (['jammed shut', 'jammed open'].includes(d.doors.get(o.id).st)) for (const k of [-0.7, 0.7]) put(`d${o.id}${k}`, () => ({ kind: 'free', target: o.id, room: roomAt(o.at[2] + k), spots: [[o.at[0], floorOf(k < 0 ? o.a : o.b), o.at[2] + k]] })); // from either side
   }
-  for (const [k, j] of keep) if (!j.at) keep.delete(k); d.jobs = keep; for (const t of d.teams) if (t.job && !keep.has(t.job.key)) { t.job = null; t.way = null; t.stage = 0; }
+  for (const [k, j] of keep) { j.at = j.by > 0 && deepAt(s, j.at) < 1.3 ? j.at : j.spots.find((p) => deepAt(s, p) < 0.8) ?? j.spots.find((p) => deepAt(s, p) < 1.3) ?? j.spots[0]; if (!j.at) keep.delete(k); } d.jobs = keep; for (const t of d.teams) if (t.job && !keep.has(t.job.key)) { t.job = null; t.way = null; t.stage = 0; }
 }
 // How pressing it is: danger to the boat, chance to win, and time. `want` and a click by the captain change only the order
 function worth(s, j, seconds) {
@@ -154,13 +155,13 @@ function teams(g, s, dt) {
     if (t.stage === 1 && !t.way) { if (t.t >= D.fetch) { t.stage = 2; t.t = 0; t.way = t.job && wayFor(s, t.at, t.job.at); if (!t.way) { t.job = null; t.stage = 0; } } continue; }
     if (t.way) { const q = along(t.way, t.t); t.at = q.at; if (q.door) { const o = d.doors.get(q.door); if (o.st === 'shut' || (o.st === 'moving' && o.by === t.n)) Object.assign(o, { st: 'open', by: t.n, t: 1.5 }); else if (o.by === t.n) o.t = 1.5; } if (!q.done) continue; t.way = null; t.t = 0; if (t.stage === 2) t.stage = 3; else if (t.stage === 4) t.stage = 0; continue; }
     if (t.stage !== 3 || !t.job) continue; const j = t.job, deep = deepAt(s, j.at), reach = deep < 0.3 ? 1 : deep < 0.9 ? 0.6 : deep < 1.5 ? 0.3 : 0, rate = (j.by > 1 ? D.twice / j.by : 1) * reach * (s.fit.power > 0.45 ? 1 : s.fit.power > 0 ? 0.7 : 0.5) * (quiet ? (j.kind === 'plug' ? 0.5 : 0) : 1);
-    if (!reach) { t.job = null; t.stage = 0; continue; } const all = Math.max(4, timeFor(j)); j.done = Math.min(1, j.done + (rate * dt) / all); j.todo = (1 - j.done) * all / Math.max(0.05, rate * j.by); if (j.kind === 'plug') { j.hole.left = Math.min(j.hole.left, 1 - j.done); if (j.done >= 1) j.hole.left = 0; }
+    if (!reach || Math.hypot(...j.at.map((v, i) => v - t.at[i])) > 1) { t.job = null; t.stage = 0; continue; } const all = Math.max(4, timeFor(j)); j.done = Math.min(1, j.done + (rate * dt) / all); j.todo = (1 - j.done) * all / Math.max(0.05, rate * j.by); if (j.kind === 'plug') { j.hole.left = Math.min(j.hole.left, 1 - j.done); if (j.done >= 1) j.hole.left = 0; }
     if (j.done < 1) continue; if (j.kind === 'mend') { d.health.set(j.target, 100); d.health.delete(j.target); d.parts = null; say(g, s, { e: 'part', id: j.target, state: 0 }); } else if (j.kind === 'free') { Object.assign(d.doors.get(j.target), { st: 'shut', t: 0 }); say(g, s, { e: 'door', id: j.target, state: 0 }); } else say(g, s, { e: 'sealed', n: j.target, room: j.room });
     d.jobs.delete(j.key); for (const q of d.teams) if (q.job === j) { q.job = null; q.stage = 0; q.t = 0; } d.think = 0;
   }
 }
 function choose(s, t) {
-  const d = s.dmg; if (t.stage === 1 || (t.stage === 2 && t.way && t.job)) { if (t.stage === 2 && t.way.points.some((p) => p.t > t.t && p.door && d.doors.get(p.door).st === 'jammed shut')) { t.way = null; t.job = null; t.stage = 0; } else return; }
+  const d = s.dmg; if (t.stage === 1 || (t.stage === 2 && t.way && t.job && deepAt(s, t.job.at) < 1.4)) { if (t.stage === 2 && t.way.points.some((p) => p.t > t.t && p.door && d.doors.get(p.door).st === 'jammed shut')) { t.way = null; t.job = null; t.stage = 0; } else return; }
   let job = null, most = t.job ? worth(s, t.job, 0) * 1.5 : 0, path = null; for (const j of d.jobs.values()) { if (j === t.job || j.room === null) continue; const taken = d.teams.some((q) => q !== t && q.job === j); if (taken && j.kind !== 'plug') continue; if (deepAt(s, j.at) >= 1.4 || worth(s, j, 0) * (taken ? 0.6 : 1) <= most) continue; const w = wayFor(s, t.at, j.at); if (!w) continue; const v = worth(s, j, w.seconds + timeFor(j)) * (taken ? 0.6 : 1); if (v > most) { most = v; job = j; path = w; } }
   if (job) { const gear = LOCKERS.reduce((b, id) => (Math.hypot(...partSpot(id).map((v, i) => v - t.at[i])) < Math.hypot(...partSpot(b).map((v, i) => v - t.at[i])) ? id : b)), here = Math.hypot(...partSpot(gear).map((v, i) => v - t.at[i])) < 1.5; t.job = job; t.t = 0; if (!t.locker || here) { t.locker = gear; t.stage = 1; t.way = null; } else { t.stage = 2; t.way = path; } return; }
   if (!t.job && t.stage === 0) { const home = partSpot(t.home); if (Math.hypot(...home.map((v, i) => v - t.at[i])) > 1) { const w = wayFor(s, t.at, home); if (w) { t.stage = 4; t.way = w; t.t = 0; } } else t.locker = null; }
@@ -203,7 +204,7 @@ export function seen(s) {
   const RES = { motor: D.motor, hand: D.hand, helm: D.helm, pump: D.emergencyPump, diesel: D.diesel };
   const dm = put({ w: some(Object.fromEntries(ids.filter((r) => d.water[r] > 0.5).map((r) => [r, r3(d.water[r] / V.get(r).holds)]))), f: some(Object.fromEntries(Object.entries(d.inflow).filter(([, v]) => v > 0.005).map(([r, v]) => [r, Math.round(v * 100) * 10]))), h: d.holes.length ? d.holes.map((h) => [h.n, h.room, r1(h.z), r2(h.a), r2(h.area), r2(h.left), h.kind, ...(h.wall ? [h.wall] : [])]) : undefined, p: some(p), r: some(Object.fromEntries(Object.entries(d.res).map(([k, t]) => [k, t < RES[k] ? 1 : 2]))),
     d: some(Object.fromEntries([...d.doors].filter(([, o]) => o.st !== 'shut').map(([id, o]) => [id, KIND[o.st]]))), t: d.teams.some((t) => t.stage || t.lost) ? d.teams.filter((t) => !t.lost).map((t) => [t.n, ...t.at.map(r2), t.job?.n ?? 0, t.stage === 3 ? Math.round(t.job?.todo ?? 0) : 0, t.stage, t.locker ?? '']) : undefined, j: d.jobs.size ? [...d.jobs.values()].map((j) => [j.n, j.kind, j.target, ...j.at]) : undefined,
-    tr: F.trim ? r3(F.trim) : undefined, li: F.list ? r3(F.list) : undefined, wt: F.heavy ? Math.round(F.heavy) : undefined, bt: d.battery < 1 ? r2(d.battery) : undefined, pw: F.power < 1 ? r2(F.power) : undefined, s: some(Object.fromEntries(ids.filter((r) => d.strength[r] < 100).map((r) => [r, Math.round(d.strength[r])]))), g: d.gone.size ? [...d.gone] : undefined, q: d.want !== 'balanced' ? d.want : undefined, st: d.state || undefined });
+    tr: r3(F.trim) || undefined, li: r3(F.list) || undefined, wt: F.heavy ? Math.round(F.heavy) : undefined, bt: d.battery < 1 ? r2(d.battery) : undefined, pw: F.power < 1 ? r2(F.power) : undefined, s: some(Object.fromEntries(ids.filter((r) => d.strength[r] < 100).map((r) => [r, Math.round(d.strength[r])]))), g: d.gone.size ? [...d.gone] : undefined, q: d.want !== 'balanced' ? d.want : undefined, st: d.state || undefined });
   return Object.keys(dm).length ? { dm } : null;
 }
 /** `dv`: what anybody who sees the boat can see of it */
@@ -212,4 +213,3 @@ export function shown(s) {
 }
 export const RULES = { begin, struck, step, order, seen, shown, canUse };
 setRules(RULES);
-void boundsOf;
