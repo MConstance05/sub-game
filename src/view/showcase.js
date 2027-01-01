@@ -19,7 +19,7 @@ const falling = (S, t, high, low, down, on) => { const T = (high - low) / down, 
 const boat = (S, t, y, v = 7, o) => ({ ...round(S, t, 210, v, y), vy: 0, rud: 0.15, alive: true, ...o });
 const ship = (S, t, v = 8, o) => ({ i: 900, k: 1, w: 1, hl: 100, ...round(S, t, 230, v, 0), ...o });
 const every = (t, dt, T, at = 0) => Math.floor((t - at) / T) !== Math.floor((t - dt - at) / T);
-const SURFACED = -SUB.surfaceDepth, part = (k) => WARSHIP.parts.find(([n]) => n === k).slice(1, 4), GUN = part('gun'), CIWS = part('ciws1'), MORTAR = part('mortars2');
+const part = (k) => WARSHIP.parts.find(([n]) => n === k).slice(1, 4), GUN = part('gun'), CIWS = part('ciws1'), MORTAR = part('mortars2');
 
 // half: how far it reaches from its middle, sideways, up and along. key: what the stage calls it, off: the place on it to look at.
 // at: 'under' or 'over' the water, where the camera stays. az and el: where the camera starts, round from the bow and up
@@ -44,7 +44,7 @@ export const SHOWN = {
   // Ships and aircraft
   sub: [
     ['Under water', { key: 'me', half: [8, 10, SUB.halfLength + 2], at: 'under', az: 0.75, el: 0.12, state: (S, t) => ({ me: boat(S, t, -30) }) }],
-    ['On the surface', { alone: false, key: 'me', off: [0, 3, 0], half: [8, 10, SUB.halfLength + 2], at: 'over', az: 0.75, el: 0.16, state: (S, t) => ({ me: boat(S, t, SURFACED) }) }],
+    ['On the surface', { alone: false, key: 'me', off: [0, 3, 0], half: [8, 10, SUB.halfLength + 2], at: 'over', az: 0.75, el: 0.16, state: (S, t) => ({ me: boat(S, t, -SUB.surfaceDepth) }) }],
   ],
   destroyer: [['', aboard([0, 9, 4], [11, 20, WARSHIP.length / 2], null, { az: 0.72, el: 0.13 })]],
   carrier: [
@@ -144,7 +144,7 @@ function launcher() {
   const R = ROCKETS, T = 19, YAW = 1.05, up = R.open * 0.7 + R.rise, first = up + 1.1, last = first + R.count * R.every, down = last + 2.2; let sent = [], n = -1;
   const pose = (s, n) => { const k = s < down ? 1 : 0, open = k ? min(1, s / R.open) : clamp(1 - (s - down - 1 - R.rise) / R.open, 0, 1), lift = k ? clamp((s - R.open * 0.7) / R.rise, 0, 1) : clamp(1 - (s - down - 1) / R.rise, 0, 1), turned = k ? clamp((s - up) / 0.9, 0, 1) : clamp(1 - (s - down) / 1, 0, 1); return [open, lift, YAW * turned, R.tilted * turned, n]; };
   return { key: 'me', near: true, still: 3.4, off: [0, 9, LAUNCHER.z], half: [6, 6, 7], at: 'over', az: 0.35, el: 0.24, state: (S, t, dt, stage) => {
-    const m = Math.floor(t / T), s = t - m * T, me = boat(S, t, SURFACED, 3), gone = clamp(Math.ceil((s - first) / R.every), 0, R.count), half = (m % 2) * R.count; if (m !== n) { n = m; sent = sent.filter((q) => q.m === m - 1); }
+    const m = Math.floor(t / T), s = t - m * T, me = boat(S, t, -SUB.surfaceDepth, 3), gone = clamp(Math.ceil((s - first) / R.every), 0, R.count), half = (m % 2) * R.count; if (m !== n) { n = m; sent = sent.filter((q) => q.m === m - 1); }
     for (let k = sent.filter((q) => q.m === m).length; k < gone; k++) {
       const [side, high] = TUBEAT[half + k], way = me.h + YAW, reach = LAUNCHER.reach * cos(R.tilted) - high * sin(R.tilted) - LAUNCHER.back, d = 520 + 60 * sin(k * 2.4), a = way + 0.09 * cos(k * 1.7);
       const x0 = me.x - sin(me.h) * LAUNCHER.z + sin(way) * reach + cos(way) * side, z0 = me.z + cos(me.h) * LAUNCHER.z - cos(way) * reach + sin(way) * side, y0 = me.y + LAUNCHER.up + LAUNCHER.reach * sin(R.tilted) + high * cos(R.tilted);
@@ -160,7 +160,7 @@ function onWatch(kind) {
   const R = ROCKETS, L = MOUNTS[PODS[kind]], up = R.open * 0.7 + R.rise, T = 16, down = 11.5, AIM = 0.95, EL = kind === 1 ? 0.42 : 0.3, shots = kind === 3 ? [5, 7.6] : [5, 6.2, 7.4], FLY = 1.5, turn = (s) => clamp((s - 4) / 0.8, 0, 1) ** 2 * (3 - 2 * clamp((s - 4) / 0.8, 0, 1)); let sent = [], n = -1;
   const pose = (s) => { const k = s < down, open = k ? min(1, s / R.open) : clamp(1 - (s - down - 0.6 - R.rise) / R.open, 0, 1), lift = k ? clamp((s - R.open * 0.7) / R.rise, 0, 1) : clamp(1 - (s - down - 0.6) / R.rise, 0, 1), on = k ? clamp((s - up) / 0.6, 0, 1) : clamp(1 - (s - down) / 0.6, 0, 1), look = -0.7 * sin(max(0, s - up) * 1.1); return [open, lift, (look + (AIM - look) * turn(s)) * on, (0.25 + (EL - 0.25) * turn(s)) * on, shots.filter((q) => q < s).length, kind]; };
   return { key: 'me', near: true, still: 4.9, off: [0, 9, L.z], half: [6, 6, 7], at: 'over', az: kind === 2 ? 2.1 : 0.5, el: 0.24, state: (S, t, dt, stage) => {
-    const m = Math.floor(t / T), s = t - m * T, me = boat(S, t, SURFACED, 3); if (m !== n) { n = m; sent = []; } const way = me.h + AIM, dir = [sin(way) * cos(EL), sin(EL), -cos(way) * cos(EL)], from = { x: me.x - sin(me.h) * L.z + dir[0] * L.reach, y: me.y + L.up + dir[1] * L.reach, z: me.z + cos(me.h) * L.z + dir[2] * L.reach };
+    const m = Math.floor(t / T), s = t - m * T, me = boat(S, t, -SUB.surfaceDepth, 3); if (m !== n) { n = m; sent = []; } const way = me.h + AIM, dir = [sin(way) * cos(EL), sin(EL), -cos(way) * cos(EL)], from = { x: me.x - sin(me.h) * L.z + dir[0] * L.reach, y: me.y + L.up + dir[1] * L.reach, z: me.z + cos(me.h) * L.z + dir[2] * L.reach };
     shots.forEach((q, k) => { if (s >= q && sent.length === k) { sent.push({ i: 1000 + (m % 50) * 4 + k, t0: t, d: 130 * FLY + 120 * FLY * FLY, ...from, dir, h: way }); const o = sent[k], hit = { x: from.x + dir[0] * o.d, y: from.y + dir[1] * o.d, z: from.z + dir[2] * o.d }; o.hit = hit; if (kind === 3) stage.deckGun({ own: 'me', m: 0, ...hit }); else stage.deckShot({ own: 'me', i: o.i, k: kind, n: k, x: from.x, y: from.y, z: from.z, h: way, u: EL }); } });
     const sa = [], ml = []; for (const q of sent) { const a = t - q.t0; if (a < FLY) { const d = 130 * a + 120 * a * a, b = (FLY - a) * 190; if (kind < 3) sa.push({ i: q.i, ...(kind === 1 ? { pa: 1 } : { rm: 1 }), w: 0, x: q.x + q.dir[0] * d, y: q.y + q.dir[1] * d, z: q.z + q.dir[2] * d, h: q.h, p: EL }); if (kind > 1) ml.push({ i: q.i + 900, f: 3, x: q.hit.x + sin(q.h) * b, y: q.hit.y, z: q.hit.z - cos(q.h) * b, h: q.h + PI, p: 0 }); } else if (!q.done) { q.done = true; stage.effects.explosion(q.hit.x, q.hit.y, q.hit.z, 'intercept', q.hit); } }
     return { me: { ...me, pd: s < down + 0.6 + R.rise + R.open ? pose(s) : null }, sa, ml };
