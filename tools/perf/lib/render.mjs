@@ -5,6 +5,7 @@ import { openBrowser, serve } from './chrome.mjs';
 import { askPage, classOf, ROOT } from './env.mjs';
 import { play } from './matches.mjs';
 import { frameStats, mean, median, quantile, boundBy } from './stats.mjs';
+import { record, keep } from './trace.mjs';
 
 export const pageScript = (name) => fs.readFileSync(path.join(ROOT, 'tools/perf/page', name), 'utf8');
 export const LOADED = 'window.bench && window.game';
@@ -57,21 +58,20 @@ export function digestCount(id, r) {
 }
 
 // how: live, count or passes (see page/scenario.js). onDone gets each one as it is finished. pictures: a folder for one picture of each, to see that it shows what its title says
-export async function render(list, { dist = 'dist', root = ROOT, w = 1920, h = 1080, dpr = 1, quality = 'high', how = 'live', repeat = 3, pictures = null, dev = null, onDone = () => {}, ...more } = {}) {
+export async function render(list, { dist = 'dist', root = ROOT, w = 1920, h = 1080, dpr = 1, quality = 'high', how = 'live', repeat = 3, pictures = null, dev = null, word = '', trace = null, raw = null, onDone = () => {}, ...more } = {}) {
   if (dev && list.some((s) => s.dev) && list.some((s) => !s.dev)) { // people need a build of their own: two browsers, one after the other
-    const o = { root, w, h, dpr, quality, how, repeat, pictures, onDone, ...more }, a = await render(list.filter((s) => !s.dev), { ...o, dist }), b = await render(list.filter((s) => s.dev), { ...o, dist: dev, dev }); return { env: a.env, metrics: { ...b.metrics, ...a.metrics }, detail: { ...b.detail, ...a.detail }, failed: [...a.failed, ...b.failed], problems: [...a.problems, ...b.problems] };
+    const o = { root, w, h, dpr, quality, how, repeat, pictures, word, trace, raw, onDone, ...more }, a = await render(list.filter((s) => !s.dev), { ...o, dist }), b = await render(list.filter((s) => s.dev), { ...o, dist: dev, dev }); return { env: a.env, metrics: { ...b.metrics, ...a.metrics }, detail: { ...b.detail, ...a.detail }, failed: [...a.failed, ...b.failed], problems: [...a.problems, ...b.problems] };
   }
-  const deck = (s) => s.crewtest !== undefined; if (list.some(deck) && !list.every(deck)) { const o = { dist, root, w, h, dpr, quality, how, repeat, pictures, dev, onDone, ...more }, a = await render(list.filter((s) => !deck(s)), o), b = await render(list.filter(deck), o); return { env: a.env, metrics: { ...b.metrics, ...a.metrics }, detail: { ...b.detail, ...a.detail }, failed: [...a.failed, ...b.failed], problems: [...a.problems, ...b.problems] }; } // the detailed crew on the deck is loaded with the page
   const people = list.some((s) => s.dev); if (people && dev) dist = dev;
   list = [...list].sort((a, b) => !!b.menu - !!a.menu); // the menu is only there before the first match
-  const g = await openGame({ dist, w, h, dpr, count: how === 'count' && !pictures, query: people ? (list.some(deck) ? '?perf&crewman' : '?perf') : '' }), env = { page: { ...g.seen, quality }, class: g.class }, metrics = {}, detail = {}, failed = [];
+  const g = await openGame({ dist, w, h, dpr, count: how === 'count' && !pictures, query: people ? `?perf${word && `&${word}`}` : word && `?${word}` }), env = { page: { ...g.seen, quality }, class: g.class }, metrics = {}, detail = {}, failed = [];
   try {
     const m = await g.page.ev('({ programs: game.stage.renderer.info.programs.length, geometries: game.stage.renderer.info.memory.geometries, textures: game.stage.renderer.info.memory.textures, card: __perf.memory(), largest: __perf.largest("tex", 16), targets: __perf.largest("target", 12) })');
     if (how === 'count') { metrics['loaded/programs'] = metric(m.programs, 'programs', 'counted'); metrics['loaded/geometries'] = metric(m.geometries, 'shapes', 'counted'); metrics['loaded/textures'] = metric(m.textures, 'textures', 'counted'); for (const k of ['textures', 'targets', 'depth', 'buffers', 'renderbuffers', 'total']) metrics[`loaded/memory.${k}`] = metric(m.card[k] / MB, 'MB', 'estimated'); detail.loaded = m; }
     const told = new Map(); for (const s of list) {
       try {
         if (s.match && !told.has(s.match)) { const file = path.join(path.resolve(dist), `perf-${s.match}-${process.pid}.json`); fs.writeFileSync(file, JSON.stringify(await play(root, s.match))); told.set(s.match, file); }
-        const runs = []; for (let i = 0; i < (how === 'live' ? repeat : 1); i++) runs.push(await g.page.run(pageScript('scenario.js'), { scenario: s, how, quality, told: s.match ? path.basename(told.get(s.match)) : null, pictures: !!pictures, pace: process.env.PERF_PACE, ...more }));
+        const runs = []; for (let i = 0; i < (how === 'live' ? repeat : 1); i++) { const stop = trace && how === 'live' ? await record(g.browser) : null; runs.push(await g.page.run(pageScript('scenario.js'), { marks: !!stop, scenario: s, how, quality, told: s.match ? path.basename(told.get(s.match)) : null, pictures: !!pictures, pace: process.env.PERF_PACE, ...more })); { const F = runs.at(-1).frames; F.since = (F.clock - g.browser.started) / 1000; } /* seconds since the browser was started: what it does by itself, it does by that clock */ if (stop) keep(trace, `${s.id}${word && `-${word.replace(/\W/g, '-')}`}-${Date.now()}`, await stop(), runs.at(-1)); else if (raw && how === 'live') keep(raw, `${s.id}${word && `-${word.replace(/\W/g, '-')}`}-${Date.now()}`, null, runs.at(-1)); }
         if (pictures) { fs.mkdirSync(pictures, { recursive: true }); runs[0].pictures.forEach((p) => fs.writeFileSync(path.join(pictures, `${s.id}.jpg`), Buffer.from(p.split(',')[1], 'base64'))); }
         const r = how === 'live' ? digestLive(s.id, runs) : how === 'count' ? digestCount(s.id, runs[0]) : { metrics: {}, detail: { passes: runs[0].passes, timer: runs[0].timer } }; Object.assign(metrics, r.metrics); detail[s.id] = { title: s.title, kind: s.kind, ...r.detail }; onDone(s, r);
       } catch (e) { if (s.optional && /has no people of the kind/.test(e.message)) continue; failed.push({ id: s.id, why: e.message.split('\n')[0] }); onDone(s, null, e); }

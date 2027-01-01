@@ -3,28 +3,29 @@
 //
 // It also hands the measuring tools (tools/perf) what they cannot reach from outside: people by themselves, in any number.
 import * as THREE from 'three';
-import * as people from '../view/peoplefigure.js';
+import * as people from '../view/crewjobs.js';
 import * as deckcrew from '../view/deckcrew.js';
 
-const NEW = import.meta.glob(['../view/crewman.js', '../view/crewmotion.js']); // the detailed crew members, in versions of the game that have them
+const NEW = import.meta.glob(['../view/crewman.js', '../view/crewmotion.js', '../view/crewshape.js', '../view/crewpeople.js', '../view/crewwear.js']); // the detailed crew members, in versions of the game that have them
 const KEEP = 600, STYLE = 'position:fixed;left:8px;top:8px;z-index:9999;font:12px/1.45 ui-monospace,Consolas,monospace;color:#dfe8ea;background:rgba(6,12,16,.82);padding:8px 10px;border-radius:6px;white-space:pre;user-select:none';
 
 // What was really drawn, read from the drawing itself: how many people in each level of detail, how many of their triangles, and the files their shapes came from (the names carry a check of what is in them)
-const seen = (group, mine, files) => { const levels = {}, triangles = {}; group.traverse((m) => { const n = m.userData.lod; if (!m.isInstancedMesh || n === undefined || !m.visible || !m.count) return; levels[n] = Math.max(levels[n] ?? 0, m.count); triangles[n] = (triangles[n] ?? 0) + (m.geometry.index.count / 3) * m.count; }); return { ...mine, drawn: Object.values(levels).reduce((a, b) => a + b, 0), levels, triangles: Object.values(triangles).reduce((a, b) => a + b, 0), files: files ?? [] }; };
+const seen = (group, mine, files) => { const levels = {}, triangles = {}; group.traverse((m) => { const n = m.userData.lod; if (!m.isInstancedMesh || n === undefined || m.userData.casts || !m.visible || !m.count) return; levels[n] = Math.max(levels[n] ?? 0, m.count); triangles[n] = (triangles[n] ?? 0) + (m.geometry.index.count / 3) * m.count; }); return { ...mine, drawn: Object.values(levels).reduce((a, b) => a + b, 0), levels, triangles: Object.values(triangles).reduce((a, b) => a + b, 0), files: files ?? [] }; };
 const fetched = (from, word) => performance.getEntriesByType('resource').filter((r) => r.startTime >= from && word.test(r.name)).map((r) => ({ name: r.name.split('/').pop(), bytes: r.decodedBodySize }));
 let detailed = null;
-// People in a group of their own, standing in rows. kind: 'crew' (those of the game) or 'crewman' (the detailed ones). act: the name of a movement. seen() says who was drawn
+// People in a group of their own, standing in rows. kind: 'crew' (as the crew of a carrier), 'crewman' (all the same man) or 'different' (each with a face, build, skin and height of their own). act: the name of a movement. seen() says who was drawn
 export async function crowd(kind, n, { act = 'idle', wide = 8, gap = 1.3 } = {}) {
   const spot = (i) => ({ x: ((i % wide) - (wide - 1) / 2) * gap, y: 0, z: -Math.floor(i / wide) * gap, h: Math.PI + ((i * 37) % 10) / 12 - 0.4, size: 0.96 + ((i * 7) % 9) / 100 });
-  if (kind === 'crewman') {
+  if (kind === 'crewman' || kind === 'different') {
     const get = (f) => NEW[`../view/${f}.js`]?.(), [figure, motion] = await Promise.all([get('crewman'), get('crewmotion')]); if (!figure || !motion) return null;
-    const from = performance.now(), t0 = window.__realNow?.() ?? from; await figure.loadCrewman(); await figure.loadCrewmanClose?.(); detailed ??= { ms: (window.__realNow?.() ?? performance.now()) - t0, info: figure.crewmanInfo?.() ?? null }; const files = fetched(0, /crewman|(skin|cloth|gear)-(color|normal|arm)|\/(hair|eye)-/), rig = figure.crewmanRig(), wear = figure.dressed(Object.values(figure.DRESSED)[0]), group = figure.createCrewmen(Math.max(n, 1)), name = rig.clips[act] ? act : 'idle';
-    const list = Array.from({ length: n }, (_, i) => ({ ...spot(i), wear, body: motion.createBody(rig, { seed: (i * 0.618) % 1, name }).seek((i * 0.7) % 3) }));
+    const from = performance.now(), t0 = window.__realNow?.() ?? from; await figure.loadCrewman(); await figure.loadCrewmanClose?.(); detailed ??= { ms: (window.__realNow?.() ?? performance.now()) - t0, info: figure.crewmanInfo?.() ?? null }; let who = () => ({}); if (kind === 'different') { const [shape, one, clothes] = await Promise.all([get('crewshape'), get('crewpeople'), get('crewwear')]); if (!shape || !one) return null; await shape.loadShapes(); const faces = [null, 'broad', 'long'], base = clothes.OUTFITS['aircraft director']; who = (i) => { const p = one.personOf({ face: faces[i % 3], mix: i % 4 === 3 ? [faces[1 + (i % 2)], 0.35] : null, build: ((i * 0.618) % 1) * 1.6 - 0.6, tone: Object.keys(one.TONES)[(i * 5) % 7 % 3], height: 1.66 + ((i * 0.382) % 1) * 0.26 }); return { form: p.form, size: p.size, wear: figure.dressed({ ...base, ...p.wear }) }; }; }
+    const files = fetched(0, /crewman|crewshapes|(skin|cloth|gear)-(color|normal|arm)|\/(hair|eye)-/), rig = figure.crewmanRig(), wear = figure.outfitOf('aircraft director'), group = figure.createCrewmen(Math.max(n, 1)), name = rig.clips[act] ? act : 'idle';
+    const list = Array.from({ length: n }, (_, i) => { const w = who(i); return { ...spot(i), wear, ...w, body: motion.createBody(rig, { seed: (i * 0.618) % 1, name, form: w.form }).seek((i * 0.7) % 3) }; });
     return { group, show(dt, camera) { for (const p of list) { p.body.step(Math.min(dt, 0.1)); if (p.body.done) p.body.play(name, { over: 0.3 }); } group.userData.show(list, dt, camera); }, seen: () => seen(group, { kind, asked: n, act: name, loading: detailed }, files) };
   }
   const group = people.createPeople(n), dyes = Object.keys(deckcrew.JERSEY); if (!group) return null;
   const list = Array.from({ length: n }, (_, i) => ({ ...spot(i), n: i, look: [0, 0], wear: people.outfit(deckcrew.wearOf(dyes[i % dyes.length], i), i), act, v: { walk: 1.4, run: 4.4 }[act] ?? 0, holds: 'toolbag' }));
-  return { group, show: (dt, camera) => group.userData.show(list, dt, camera), seen: () => seen(group, { kind, asked: n, act }, fetched(0, /crew(-color|-folds)?-[^/]*\.(bin|webp)/)) };
+  return { group, show: (dt, camera) => group.userData.show(list, dt, camera), seen: () => seen(group, { kind, asked: n, act }, fetched(0, /crewman|crewshapes|(skin|cloth|gear)-(color|normal|arm)|\/(hair|eye|held)-/)) };
 }
 
 export async function start(game) {

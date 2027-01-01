@@ -1,13 +1,13 @@
 // The people on the flight deck of an aircraft carrier, only for looks: each player's own game moves them. They wear the colour of their work: green for the catapults and
 // the wires, yellow for those who direct, red for weapons, purple for fuel, blue for tugs, brown for the one who looks after a jet, white for safety. They walk about, crouch
-// beside a jet that is being armed, hook on the next one, and run aside for whatever moves. `act` names the movement (crewmoves.js). No drawing here (peoplefigure.js does that)
+// beside a jet that is being armed, hook on the next one, and run aside for whatever moves. `act` names the movement (tools/people/moves.mjs). No drawing here (crewjobs.js does that)
 import { SPOTS, CATS, STRIP, ISLAND, DECK, onDeck } from '../sim/carrierplan.js';
 import { wrapAngle, clamp } from '../sim/constants.js';
 
 // What they wear: the colour of the shirt, the helmet and the float vest over it, and dark trousers
 export const JERSEY = { green: 0x1f7a3c, yellow: 0xe0ac12, red: 0xa81f1c, purple: 0x55308a, blue: 0x1d4c9c, brown: 0x6b4526, white: 0xe4e6e2 };
 const VEST = { green: 0x8d8060, yellow: 0xc79a1a, red: 0x8c1e1a, purple: 0x54307f, blue: 0x24477f, brown: 0x6a4a2c, white: 0xdadbd4 }, HAT = { green: 0x1f7a3c, yellow: 0xe0ac12, red: 0xb02622, purple: 0x5b3a8e, blue: 0x2a5aa8, brown: 0x6b4526, white: 0xe8e9e4 };
-export const wearOf = (color, n) => ({ shirt: JERSEY[color], vest: n % 3 === 1 && color !== 'yellow' && color !== 'white' ? 0x9c8f6e : VEST[color], hat: HAT[color], legs: n % 4 === 2 ? 0x4a4436 : 0x1a2130, gloves: n % 3 ? 0x1a1a1c : 0x6e5a38 }); // canvas vests are as common as coloured ones
+export const wearOf = (color, n) => ({ job: color, shirt: JERSEY[color], vest: n % 3 === 1 && color !== 'yellow' && color !== 'white' ? 0x9c8f6e : VEST[color], hat: HAT[color], legs: n % 4 === 2 ? 0x4a4436 : 0x1a2130, gloves: n % 3 ? 0x1a1a1c : 0x6e5a38 }); // canvas vests are as common as coloured ones
 const JETS = SPOTS.map((s, i) => ({ ...s, i })).filter((s) => s.kind === 'jet'), WALK = 1.5, RUN = 4.6, TAU = Math.PI * 2;
 // Places that nothing drives or flies over: between the noses of the jets, before and behind the island, between the bow catapults, by the helicopters, at the stern
 const PLACES = [...JETS.filter((s) => s.z < 60).map((s) => [17.4, s.z + 7]), [17.4, -26.5], [19, 104.8], [23.5, 105.2], [28, 104.6], [5.6, -66], [4.6, -84], [3.6, -104], [2, -128], [-33.5, 77], [-33.5, 95], [-22.5, 122], [-33, 113], [14, 153]].filter(([x, z]) => onDeck(x, z));
@@ -35,7 +35,7 @@ export function crewStep(T, { movers, landing, sp = '', carts = [], parked = [] 
   if (hooked && T.jet !== hooked.i) { T.jet = hooked.i; T.since = 0; T.cat = hooked.ct - 1; } T.since = (T.since ?? 99) + dt; if (going) T.shot = 2.6; T.shot = Math.max(0, (T.shot ?? 0) - dt);
   const wants = JETS.filter((s) => /[0-8]/.test(sp[s.i] ?? '-'));
   for (const p of T.list) {
-    p.wait -= dt; let goal = p.goal, pace = WALK, face = null, act = null, job = false; const there = (q, d = 0.6) => Math.hypot(q[0] - p.x, q[1] - p.z) < d;
+    p.wait -= dt; let goal = p.goal, pace = WALK * (p.pace ?? 1), face = null, act = null, job = false; const there = (q, d = 0.6) => Math.hypot(q[0] - p.x, q[1] - p.z) < d;
     if (p.role === 'hook' || p.role === 'shooter' || p.role === 'director') { // the team at the bow
       const k = p.n % 2, c = CATS[T.cat ?? 0], inner = c.name === 'cat1' ? -1 : 1, at = { x: c.from[0], z: c.from[1], h: c.hdg };
       if (p.role === 'hook') { goal = from(at, inner * (8.8 + k * 1.2), -5 + k * 5); if (hooked && T.since < 2.1) { goal = from(at, inner * (1.5 + k * 0.3), -5.4 + k * 9); pace = RUN; job = true; } else if (hooked) pace = RUN; if (there(goal) && (hooked || T.shot > 0)) act = job ? 'fix' : k ? 'squat' : 'ready'; }
