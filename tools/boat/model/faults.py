@@ -82,7 +82,7 @@ def search(args):
         for e in E[:: max(1, len(E) // 60)]:
             d = D; o = np.repeat(e[None], len(d), 0); back = np.full(len(d), -1); far = np.zeros(len(d)); live = np.arange(len(d)); hit = np.full(len(d), -1); oo = o.copy(); bp = np.zeros((len(d), 3))
             for _ in range(6):
-                f, t = all_.first(oo[live], d[live]); g = f >= 0; b = g.copy(); b[g] = (GG[f[g]] * d[live][g]).sum(1) > 0; w = live[b]; new = back[w] < 0; back[w[new]] = f[b][new]; bp[w[new]] = (oo[live] + d[live] * np.where(np.isfinite(t), t, 0)[:, None])[b][new]; hit[live[g & ~b]] = f[g & ~b]; oo[w] += d[w] * (t[b] + 1e-4)[:, None]; live = w
+                f, t = all_.first(oo[live], d[live]); g = f >= 0; b = g.copy(); b[g] = (GG[f[g]] * d[live][g]).sum(1) > 0; w = live[b]; new = (back[w] < 0) & (f[b] < len(V)); back[w[new]] = f[b][new]; bp[w[new]] = (oo[live] + d[live] * np.where(np.isfinite(t), t, 0)[:, None])[b][new]; hit[live[g & ~b]] = f[g & ~b]; oo[w] += d[w] * (t[b] + 1e-4)[:, None]; live = w
                 if not len(live): break
             void = (hit < 0) & ~through(o, d, holes); seen = (back >= 0) & ~((hit < 0) & ~void); q = np.flatnonzero(void | seen)
             for i in q:

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 const EMPTY = new Uint8Array(0);
 export const SURFACES = ['paint', 'steel', 'plastic', 'vinyl', 'floor', 'lagging', 'rubber', 'gloss', 'grille', 'cloth', 'wood', 'tread', 'polished'];
-const PER_METRE = [2, 3.3, 4, 5, 1.64, 1.6, 5, 2, 20, 8, 2, 5, 2]; // how often each tile fits into a metre
+const PER_METRE = [2, 3.3, 4, 5, 1.64, 1.6, 5, 2, 20, 8, 1.25, 5, 2]; // how often each tile fits into a metre
 export { unpack as readRoom } from './read.js';
 export async function readSurfaces(url) { // two pictures side by side become the four channels of each layer
   const bits = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none' }), S = bits.width / 2, n = bits.height / S, c = Object.assign(document.createElement('canvas'), { width: bits.width, height: bits.height }), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bits, 0, 0);
