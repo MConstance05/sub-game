@@ -1,6 +1,7 @@
 // The hatches and the people on deck as the match sees them: who may open what, what the crew shuts before a dive, and what the other pages are told. It joins deck.js to the page (game.js).
 // The list of hatches belongs to the captain's page; the others ask there and get it back with the common plan (share.js: `way`, `plan.ways`)
 import { createDeck } from './deck.js';
+import { createPeople, outfit } from '../../view/crewjobs.js';
 import { LEVELS, TRUNKS, WHY } from './hatches.js';
 import { openings } from '../boats/openings.js';
 import next from '../boats/next.js';
@@ -15,6 +16,12 @@ export function outside(ship, g) {
   const order = (id, open) => { if (typeof id !== 'string' || !hatches.get(id)) return 'There is no such hatch'; const no = hatches.refuses(id, !!open, (q) => top.busy(q) || inIt(q)); if (!no) hatches.order(id, !!open, (q) => top.busy(q) || inIt(q)); return no ? WHY[no] : null; };
   // The camera of the game stands where the one on deck stands, so that everything that goes by it (spray, wakes, sounds, what is near) is right for them
   const move = g.stage.moveCamera; g.stage.moveCamera = function moveCamera(dt, t) { if (g.inside() && deck.outdoors && deck.place()) { deck.world(ship.cam); this.side = 1; } else move.call(this, dt, t); };
+  // The others of the crew while they are out on deck: sailors with a life vest and a helmet, as on the other ships. Made when somebody first goes out; their program is there since the loading screen
+  let folk = null, on = null; const MOST = 5;
+  const show = (dt) => {
+    const out = others().filter((p) => p.top && p.at[1] > LEVELS.deck - 0.4), o = own(); if ((!out.length && !folk) || !o) return; if (!folk || on !== o) { folk?.g.userData.dispose(); folk?.g.removeFromParent(); const g = createPeople(MOST, { ship: 900, kind: 'navy' }); if (!g) return; on = o; folk = { g, list: Array.from({ length: MOST }, (_, n) => ({ n, place: n, wear: outfit({ job: 'line handler' }), x: 0, y: 0, z: 0, h: 0, v: 0, act: 'idle', off: true })) }; o.add(g); }
+    folk.list.forEach((p, i) => { const q = out[i]; p.off = !q; if (!q) return; const k = Math.hypot(q.at[0] - p.x, q.at[2] - p.z) > 3 ? 1 : 1 - Math.exp(-dt * 9); p.x += (q.at[0] - p.x) * k; p.y += (q.at[1] - p.y) * k; p.z += (q.at[2] - p.z) * k; p.h = q.yaw ?? 0; p.v = q.v ?? 0; p.act = p.v > 2 ? 'run' : p.v > 0.3 ? 'walk' : 'idle'; }); folk.g.visible = out.length > 0; if (folk.g.visible) folk.g.userData.show(folk.list, dt, g.stage.camera);
+  };
   let told = false;
   const tick = (dt) => {
     const b = g.me(); if (!b) return; if (!g.captain()) { const l = g.plan().ways; if (l) hatches.read(l); return; }
@@ -24,7 +31,7 @@ export function outside(ship, g) {
   };
   const nearest = (q) => (q[1] > LEVELS.grate - 0.1 ? 'sail' : Object.keys(TRUNKS).reduce((m, k) => (Math.abs(TRUNKS[k].at[1] - q[2]) < Math.abs(TRUNKS[m].at[1] - q[2]) ? k : m), 'fore'));
   deck.step(0.001, null); deck.rehearse(g.stage.renderer, ship.cam);
-  return { deck, order, state: () => hatches.state(), step: tick, idle(dt) { deck.step(dt, null); tick(dt); }, home: () => deck.home(), inlets: () => hatches.inlets() };
+  return { deck, order, state: () => hatches.state(), step(dt) { tick(dt); show(dt); }, idle(dt) { deck.step(dt, null); tick(dt); show(dt); }, home: () => deck.home(), inlets: () => hatches.inlets() };
 }
 // Weapon hatches in the deck that stand open now: nobody walks over those, [x0, x1, z0, z1]
 const PORTS = new Map(openings(next).filter((o) => o.kind === 'port' && o.at[1] > 5.5).map((o) => { const r = Math.sqrt(o.area / Math.PI) + 0.2, [x, , z] = o.at; return [o.place, [x - r, x + r, z - r, z + r]]; }));
