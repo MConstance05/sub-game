@@ -819,7 +819,7 @@ function happen(e) {
       break;
     case 'sunk': {
       play.sunk.add(e.id); stage.echoes.drop(e.id); play.contacts.delete(e.id); planSunk(e.id);
-      const mineSunk = e.id === meId, wreck = { x: e.x, y: e.y, z: e.z, h: e.h, p: e.p, r: e.r, v: e.v, sc: e.sc, dt: e.dt, xp: e.xp, k: e.k }, key = mineSunk ? 'me' : `s${e.id}`;
+      const mineSunk = e.id === meId, wreck = { x: e.x, y: e.y, z: e.z, h: e.h, p: e.p, r: e.r, v: e.v, sc: e.sc, dt: e.dt, xp: e.xp, k: e.k, wa: e.wa }, key = mineSunk ? 'me' : `s${e.id}`;
       if (e.crushed) {
         stage.implode(key, { ...wreck, fz: e.fz });
         sound.implode(sound.at(e.x, e.y, e.z));

@@ -184,13 +184,13 @@ function press(g, s, dt) {
 function end(g, s, why, state) { if (!s.alive) return; s.dmg.state = state; say(g, s, { e: 'boat', st: state, why }); g.hurt(s, 0, null, why, true); }
 function command(g, s) { const d = s.dmg, v = V.get('command'), share = d.water.command / v.holds, wide = d.holes.some((h) => h.room === 'command' && h.left > 0 && h.area > D.close); d.state = wide && share > 0.02 && d.inflow.command > s.fit.pumps * D.pumps ? 1 : 0; if (d.state) d.left = Math.min(99, Math.ceil((D.command * v.holds - d.water.command) / Math.max(0.1, d.inflow.command - s.fit.pumps * D.pumps))); if ((wide && share >= D.command) || share > 0.93) end(g, s, 'command room', 2); }
 
-/** The boat is lost (game.js, hurt). What the others are told of how: `st` as in read.js: 2 its people are lost, 3 broken by weapons, 4 crushed by the sea. `wh`: it is still whole and goes on by itself (hulk.js); `fz`: where along it the sea folds it first; `wa`: how full the rooms are, for the pieces */
+/** The boat is lost (game.js, hurt). What the others are told of how: `st` as in read.js: 2 its people are lost, 3 broken by weapons, 4 crushed by the sea. `wh`: it is still whole and goes on by itself (hulk.js); `fz`: where along it the sea folds it first; `wa`: [from, to, how full] of each room with water in it, for the pieces */
 const WHOLE = new Set(['command room', 'abandoned', 'grounding', 'collision']);
 export function lost(g, s, cause) {
   const d = s.dmg, deep = -s.y > s.limit, whole = WHOLE.has(cause) && !deep, st = d.state > 1 ? d.state : deep || cause === 'crush depth' ? 4 : 3; d.state = st; d.touched = true;
   const weak = ids.filter((r) => d.folded.has(r) || d.water[r] < V.get(r).holds * 0.95).reduce((a, b) => (d.folded.has(a) || (!d.folded.has(b) && d.strength[a] <= d.strength[b]) ? a : b), ids[0]), q = ROOMS.find((o) => o.id === weak);
   if (whole) { if (cause !== 'command room') { const r = cause === 'abandoned' ? ['cruise', 'auxiliary'] : ['torpedo']; for (const id of r) { const o = ROOMS.find((p) => p.id === id); open(g, s, id, [0, -5.9, (o.from + o.to) / 2], 1.2); } } makeHulk(g, s, cause); }
-  return { st, ...(whole && { wh: 1 }), fz: r1((q.from + q.to) / 2), wa: Object.fromEntries(ids.filter((r) => d.water[r] > 1).map((r) => [r, r2(d.water[r] / V.get(r).holds)])) };
+  return { st, ...(whole && { wh: 1 }), fz: r1((q.from + q.to) / 2), wa: ROOMS.filter((o) => d.water[o.id] > 1).map((o) => [o.from, o.to, r2(d.water[o.id] / V.get(o.id).holds)]) };
 }
 /** All of those left over, one step */
 export function adrift(g, dt) {

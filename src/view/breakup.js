@@ -31,6 +31,8 @@ export function createBreakup(stage) {
     w.pieces.push(p);
     return p;
   }
+  // What the water that was already in it does to a piece that reaches from a to b: a full one goes down faster than one with air in it, and by its heavier end. e.wa: [from, to, how full], only boats with rooms that fill send it
+  function laden(w, p, a, b) { let all = 0, full = 0, lean = 0; for (const [from, to, share] of w.e.wa ?? []) { const l = Math.min(to, b) - Math.max(from, a); if (l > 0) { full += l * share; lean += l * share * ((Math.min(to, b) + Math.max(from, a)) / 2 - (a + b) / 2); } } all = Math.max(1, b - a); p.sink *= 0.85 + 0.6 * Math.min(1, full / all); p.w.x += Math.max(-0.12, Math.min(0.12, (lean / (all * all)) * 0.9)); }
   // The pieces are made one a frame while the hull still bends, because all at once would hold up the picture
   function prepare(w, cuts) {
     for (const z of cuts) { w.ahead.push(() => w.spare.push(boat(w))); for (const s of [1, -1]) if (Math.abs(z) < 50) w.ahead.push(() => w.loose.set(looseKey(z, s), looseEnds(z, s))); }
@@ -42,7 +44,7 @@ export function createBreakup(stage) {
     for (let i = 0; i < edges.length - 1; i++) {
       const o = i ? w.spare.shift() ?? boat(w) : w.o, from = edges[i], to = edges[i + 1];
       o.userData.bend(0, 0); o.userData.slice(from, to, sailToo, w.loose);
-      piece(w, o, (Math.max(from, -52) + Math.min(to, 52)) / 2, { lift: bendAt((Math.max(from, -52) + Math.min(to, 52)) / 2, z0, amount), tilt: i === 0 ? -amount : i === edges.length - 2 ? amount : 0, size: (Math.min(to, 52) - Math.max(from, -52)) / 2, ...motions[i] }, [from, to].filter((z) => Math.abs(z) < 90));
+      const p = piece(w, o, (Math.max(from, -52) + Math.min(to, 52)) / 2, { lift: bendAt((Math.max(from, -52) + Math.min(to, 52)) / 2, z0, amount), tilt: i === 0 ? -amount : i === edges.length - 2 ? amount : 0, size: (Math.min(to, 52) - Math.max(from, -52)) / 2, ...motions[i] }, [from, to].filter((z) => Math.abs(z) < 90)); if (w.e.wa) laden(w, p, Math.max(from, -52), Math.min(to, 52));
     }
     w.o = null; w.ahead = []; for (const o of w.spare) o.userData.dispose(); w.spare = [];
   }
