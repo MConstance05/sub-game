@@ -7,13 +7,29 @@ K = INK
 
 class Room(Mesh):
     """A mesh that also remembers its screens, lamps, lettering and small lights"""
-    def __init__(self, cell=0.14, seed=3): super().__init__(cell); self.screens, self.lamps, self.words, self.dots = [], [], [], []; self.rnd = np.random.default_rng(seed)
+    def __init__(self, cell=0.14, seed=3): super().__init__(cell); self.screens, self.lamps, self.words, self.dots = [], [], [], []; self.rnd = np.random.default_rng(seed); self.names, self.tags, self.now, self.movers = [''], [], 0, {}
+    def add(self, *a, **k): super().add(*a, **k); self.tags.append(self.now)
+    def part(self, name):
+        """`with m.part('tube.0'):` what is drawn now belongs to this piece of the description: damage can later find, tint, bend or take away just these triangles"""
+        return _Part(self, name)
+    def mover(self, name, pivot, axis, **k):
+        """The same for a piece that moves by itself: a door, a wheel, a tray. pivot and axis are in the boat's metres, or in those of the place where one is now"""
+        M = self.M; self.movers[name] = dict(pivot=(M @ np.asarray(pivot, float) + self.T).tolist(), axis=unit(M @ np.asarray(axis, float)).tolist(), **k); return _Part(self, name)
+    def merge(self, o, at=(0, 0, 0), *turns): n = len(o.P); super().merge(o, at, *turns); self.tags += [self.now] * n
     def _quad(self, w, h, at=(0, 0, 0)): p = np.array([[-w / 2, -h / 2, 0], [w / 2, -h / 2, 0], [w / 2, h / 2, 0], [-w / 2, h / 2, 0]]) + np.asarray(at); return p @ self.M.T + self.T
     def screen(self, id, w, h, at=(0, 0, 0)): self.screens.append(dict(id=id, p=self._quad(w, h, at), size=(w, h)))
     def lamp(self, group, w, h, power=1.0, at=(0, 0, 0)): self.lamps.append(dict(group=group, p=self._quad(w, h, at), power=power))
     def word(self, text, h, at=(0, 0, 0), ink=0xe8e8e0, back=None, font='bold'): self.words.append(dict(text=text, h=h, o=self._quad(1, 1, at), ink=ink, back=back, font=font))
     def dot(self, colour, r=0.004, at=(0, 0, 0)): self.dots.append(dict(c=colour, p=self._quad(r * 2, r * 2, at)))
     def pick(self, l): return l[int(self.rnd.integers(len(l)))]
+
+class _Part:
+    def __init__(self, m, name): self.m, self.name = m, name
+    def __enter__(self):
+        m = self.m; self.was = m.now
+        if self.name not in m.names: m.names.append(self.name)
+        m.now = m.names.index(self.name)
+    def __exit__(self, *a): self.m.now = self.was
 
 UP = ('x', -np.pi / 2) # what lies on a table: its own z becomes up
 

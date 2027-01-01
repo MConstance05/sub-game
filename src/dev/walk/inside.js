@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import * as S from '../boats/shapes.js';
 
 const centre = (p) => (p.box ? p.box[2] : p.ball ? p.ball[0][2] : (p.tube[0][2] + p.tube[1][2]) / 2);
-export function createInside(boat, screens) {
+// without: boxes [x0, x1, y0, y1, z0, z1] of rooms that are finished and drawn elsewhere (src/dev/aboard): triangles whose middle lies in one are left out
+export function createInside(boat, screens, { without = [] } = {}) {
   const scene = new THREE.Scene(), cut = S.cutters(), grey = S.greyMaterial(cut), folk = S.greyMaterial(cut, { whole: true }), rooms = new Map(), heads = new Map(), leaves = new Map(), coming = new Map(), made = { count: 0, ms: 0, worst: 0 }; scene.background = null;
   const sky = new THREE.HemisphereLight(0xffffff, 0x8a9094, 1.5), lamps = [0, 1, 2].map(() => new THREE.PointLight(0xfff2dc, 11, 14, 1.4)); scene.add(sky, ...lamps); // always the same number of lamps, only in other places: a change of number would build every shader again
   const glow = new THREE.MeshBasicMaterial({ color: 0xfff6e6 }), panel = new THREE.MeshBasicMaterial({ map: screens?.texture ?? null, toneMapped: false }), chart = new THREE.MeshBasicMaterial({ map: screens?.chart ?? null, toneMapped: false });
@@ -15,7 +16,7 @@ export function createInside(boat, screens) {
   const near = (r) => (z) => z > r.from - 0.01 && z < r.to + 0.01, own = (r) => (z, f) => z >= r.from && z < r.to && !!f;
   // A room is made in small steps, so that one that is only being kept ready takes a few milliseconds of a picture and not thirty of one
   function* steps(r) {
-    const g = new THREE.Group(), mine = near(r), add = (geo, mat = grey) => { if (geo) { const m = new THREE.Mesh(geo, mat); m.matrixAutoUpdate = false; g.add(m); } }, parts = boat.parts.filter((p) => { const z = centre(p); return z >= r.from && z < r.to; });
+    const g = new THREE.Group(), mine = near(r), add = (geo, mat = grey) => { if (geo) geo = less(geo, without); if (geo) { const m = new THREE.Mesh(geo, mat); m.matrixAutoUpdate = false; g.add(m); } }, parts = boat.parts.filter((p) => { const z = centre(p); return z >= r.from && z < r.to; });
     add(S.lining(boat, r.from, r.to)); yield; const middle = (r.from + r.to) / 2, ribs = []; for (const [a, b] of [[r.from, middle], [middle + 1e-6, r.to]]) { ribs.push(S.frames(boat, a, b)); yield; } add(S.joined(ribs.filter(Boolean))); yield; add(S.decks(boat, own(r))); yield; add(S.ladders(boat, mine)); yield;
     const some = []; for (let i = 0; i < parts.length; i += 12) { some.push(S.partShapes(boat, parts.slice(i, i + 12))); yield; } if (some.length) add(S.joined(some)); yield; const people = (boat.crew ?? []).filter((p) => mine(p.at[2])); if (people.length) add(S.joined(people.map((p) => S.standing(boat, p).toNonIndexed())), folk); yield;
     const strips = lampsOf(r); if (strips.length) add(S.joined(strips.map(([x, y, z]) => S.boxOf([x, y, z, 0.16, 0.05, 1.1]))), glow); const quads = screens?.quads(parts) ?? []; if (quads.length) add(S.joined(quads), panel); const table = parts.find((p) => p.screen === 'map'); if (table && screens) { const [x, y, z, w, h] = table.box; add(new THREE.PlaneGeometry(w * 0.94, w * 0.94).rotateX(-Math.PI / 2).translate(x, y + h / 2 + 0.004, z), chart); }
@@ -49,6 +50,10 @@ export function createInside(boat, screens) {
   };
   const all = new Map(), UP = new THREE.Vector3(0, 1, 0), lampsNear = ([x, y, z]) => { const r = boat.rooms.find((q) => z >= q.from && z < q.to); if (!r) return []; if (!all.has(r.id)) all.set(r.id, lampsOf(r)); return all.get(r.id).map((l) => [l, Math.hypot(l[0] - x, (l[1] - y - 2) * 4, l[2] - z)]).sort((a, b) => a[1] - b[1]).slice(0, 3).map(([l]) => l); };
   return me;
+}
+function less(geo, boxes) {
+  if (!boxes.length) return geo; const q = geo.index ? geo.toNonIndexed() : geo, p = q.attributes.position, keep = []; for (let i = 0; i < p.count; i += 3) { const x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3; if (!boxes.some((b) => x > b[0] && x < b[1] && y > b[2] && y < b[3] && z > b[4] && z < b[5])) keep.push(i, i + 1, i + 2); }
+  if (keep.length === p.count) return q; if (!keep.length) return null; const out = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(q.attributes)) { const t = new a.array.constructor(keep.length * a.itemSize); keep.forEach((k, i) => { for (let j = 0; j < a.itemSize; j++) t[i * a.itemSize + j] = a.array[k * a.itemSize + j]; }); out.setAttribute(n, new THREE.BufferAttribute(t, a.itemSize, a.normalized)); } return out;
 }
 // Which rooms can be seen from one, and which to have ready: through doors that are open, two rooms deep; ready is also whatever lies behind a shut door
 export function roomsFrom(boat, at, open) {

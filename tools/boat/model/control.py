@@ -283,3 +283,5 @@ def build(boat):
         b = at[id]['box']; s = np.sign(b[0])
         with m.push((s * (abs(b[0]) - b[3] / 2), D, b[2]), ('y', -s * np.pi / 2)): instruments(m, b[5], b[4], name, k)
     return m
+def room(boat): m = build(boat); m.air = [[-4.2, 2.9, -23.9], [4.2, 5.35, -12.95]]; m.eye = [0, 4.75, -19.4]; return m
+ROOMS = {'control': room}
