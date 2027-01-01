@@ -201,13 +201,15 @@ def above(m, d):
 
 def room3(boat):
     m = Room(); m.boat = boat; d = Deck(boat, 3, -51.35, -38, wall0=.0); m.air = [[-4.9, d.y, d.z0 + .15], [4.9, d.top - .2, d.z1]]; m.eye = [0, -.75, -46.2]
-    lining(m, d); ribs(m, d); deck(m, d, mats=[(0, -48.1, 1.2, 4.2), (0, -43.2, 1.2, 4.2)], plates=[(.55, -39.9, .6, .9), (0, -50.3, .9, .5)])
+    lining(m, d); ribs(m, d); deck(m, d, 0x454d50, 'grit', mats=[(0, -48.1, 1.2, 4.2), (0, -43.2, 1.2, 4.2)], plates=[(.55, -39.9, .6, .9), (0, -50.3, .9, .5)])
     tubes(m, d); panel(m, d)
     for s in (-1, 1): stowage(m, d, s)
-    after(m, d); above(m, d); ladder(m, d)
+    after(m, d); youarehere(m, 'torpedo.3', (-.62, d.y + 1.55, d.z1 - .1125), np.pi); above(m, d); ladder(m, d)
     for s in (-1, 1): # lines on the floor: nobody stands inside them while the racks move
         m.box(.05, .003, 11.6, K['yellow'], 'plastic', r=.0008, at=(s * .93, d.y + .0015, -45.4), skip='y'); m.box(.05, .003, 2.0, K['yellow'], 'plastic', r=.0008, at=(s * .74, d.y + .0016, -50.95 + 1.0), skip='y') if False else None
         with m.push((s * .80, d.y + .0032, -44.6), UP, ('z', -s * np.pi / 2)): m.word('KEEP CLEAR WHILE RACK MOVES', .045, ink=0xc8961a)
+    for s in (-1, 1): # the girder of the upper rack is what people hold on to along the way
+        note(m, 'torpedo.3', 'rail', (s * 1.032, -.96, -44.4), (-s, 0, 0), along=(0, 0, 1), size=.05, long=8.0)
     for s in (-1, 1): hull_boxes(m, d, [-49.65, -48.15, -45.15, -43.65, -40.65, -39.15], s, 1.0, seed=6 + s, names=('RAM PUMP', 'TUBE HEATERS', 'FLOOD ALARM', 'RACK DRIVE'))
     # what people leave: a coil of strap, gloves on the rack, a torch
     with m.push((-1.02, d.y + 1.245, -45.9)): [m.soft(.09, .025, .17, 0x8a5a2c, 'cloth', 3, 5, at=(0, .012 + .018 * q, .03 * q)) for q in (0, 1)]

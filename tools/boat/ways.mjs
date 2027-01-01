@@ -1,6 +1,7 @@
 // What stands in the shaft of a ladder, in the swing of a watertight door, or under the way up into the sail. Reads the finished models: node tools/boat/ways.mjs [folder with the .bin files]
 // Prints one line for each; nothing behind the name is good. test/new-submarine.test.js runs it too
-import { fileURLToPath } from 'node:url'; import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
 import boat from '../../src/dev/boats/next.js';
 import { zoneAt } from '../../src/dev/aboard/zones.js';
 import { unpack } from '../../src/dev/aboard/read.js';

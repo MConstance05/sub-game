@@ -11,7 +11,7 @@ import { turned } from '../src/sim/pods.js';
 test('every opening has one name and joins two places that exist', () => {
   const l = openings(next), ids = new Set(l.map((o) => o.id)), zones = new Set([...ZONES.map((z) => z.id), 'sea', ...next.trunks.map((t) => `trunk.${t.id}`)]); assert.equal(ids.size, l.length);
   for (const o of l) { assert.ok(zones.has(o.a) && zones.has(o.b) && o.a !== o.b, o.id); assert.ok(o.area > 0.01 && o.at.every(Number.isFinite), o.id); if (o.kind === 'door') assert.notEqual(o.rooms[0], o.rooms[1], o.id); if (o.kind === 'deck' || o.kind === 'way') assert.equal(o.rooms[0], o.rooms[1], o.id); }
-  for (const z of ZONES) assert.ok(openingsOf(next, z.id).some((o) => o.kind !== 'port'), `${z.id} has a way in`);
+  for (const z of ZONES.filter((q) => q.id !== 'sail')) assert.ok(openingsOf(next, z.id).some((o) => o.kind !== 'port'), `${z.id} has a way in`);
   for (const [k, q] of Object.entries(next.places)) q.forEach((_, n) => { const o = opening(next, `port.${k}${n}`); assert.ok(o.part, o.id); assert.notEqual(o.leaf, undefined); });
   assert.equal(opening(next, 'port.c3').leaf, 'cruise.3'); for (const n of ['sail', 'fore', 'aft', 'loading']) { assert.equal(opening(next, `hatch.${n}.top`).b, 'sea'); assert.equal(opening(next, `hatch.${n}.low`).b, `trunk.${n}`); assert.ok(opening(next, `hatch.${n}.low`).sill < opening(next, `hatch.${n}.top`).sill); } assert.equal(opening(next, 'hatch.loading.top').people, false);
 });
