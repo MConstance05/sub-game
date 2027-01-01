@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { moves, sample, matrices, animate, pose, CLIPS, PACE, STRIDE, BONES, B } from '../src/view/crewmoves.js';
+import { moves, sample, matrices, animate, pose, CLIPS, PACE, STRIDE, BONES, B } from '../tools/people/firstmoves.js';
 
 const row = new Float32Array(BONES.length * 12), a = new Float32Array(STRIDE), at = (name, t) => { sample(moves()[name], t, a); return Array.from(matrices({ a, look: [0, 0] }, row, 0)); }, bone = (P, n) => P.slice(B[n] * 3, B[n] * 3 + 3);
 

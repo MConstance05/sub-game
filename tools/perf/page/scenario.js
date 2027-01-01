@@ -51,10 +51,6 @@ if (S.people) { // people by themselves, high over the sea where nothing else is
   was.crowd = crowd.group; stage.scene.add(crowd.group); const put = stage.update; stage.update = function (dt, s, t) { crowd.group.position.set(t.x, 40, t.z); put.call(stage, dt, s, t); const at = real(); crowd.show(Math.max(dt, 1e-3), stage.camera); moving = real() - at; };
   who = () => ({ ...crowd.seen(), before: held }); for (let i = 0; i < 4; i++) b.next(undefined, 33.3); // drawn before it is measured, as warm.js does for what belongs to the game
 }
-if (S.crewtest !== undefined) { // the detailed crew at work on the deck beside the people who are there (src/dev/crewtest.js, with ?crewman in the address)
-  const test = window.crewtest; if (!test) { b.stop(); throw new Error('This version has no people of the kind crewman'); } test.on = S.crewtest > 0; test.people(S.crewtest); const all = stage.update; stage.update = function (...a) { all.apply(this, a); for (const o of test.group?.children ?? []) if (!o.isInstancedMesh) o.visible = false; }; // without the carts they work at, which are only there to try movements
-  who = () => { let n = 0; const levels = {}, tris = []; test.group?.traverse((m) => { if (!m.isInstancedMesh || m.userData.lod === undefined || !m.visible || !m.count) return; levels[m.userData.lod] = Math.max(levels[m.userData.lod] ?? 0, m.count); tris.push((m.geometry.index.count / 3) * m.count); }); for (const k in levels) n += levels[k]; return { kind: 'crewman', asked: S.crewtest, drawn: n, levels, triangles: tris.reduce((a, v) => a + v, 0), files: performance.getEntriesByType('resource').filter((r) => /crewman/.test(r.name)).map((r) => ({ name: r.name.split('/').pop(), bytes: r.decodedBodySize })) }; };
-}
 if (S.camera) stage.moveCamera = (dt, t) => { // from, to: places in the ship's own directions, or round the player if there is no ship
   const ship = game.interp.latest && stage.carriers?.[0]?.o, k = Math.min(1, Math.max(0, (b.time - (S.from ?? 0)) / Math.max(1, (S.to ?? 10) - (S.from ?? 0)))), mix = (p, q) => p.map((v, i) => v + ((q ?? p)[i] - v) * k), c = S.camera, f = mix(c.from, c.fromEnd), to = mix(c.to, c.toEnd), h = ship ? -ship.rotation.y : 0, x = ship?.position.x ?? t.x, z = ship?.position.z ?? t.z;
   const at = ([a, y, d]) => [x + a * Math.cos(h) - d * Math.sin(h), y, z + a * Math.sin(h) + d * Math.cos(h)], cam = stage.camera; cam.position.set(...at(f)); cam.up.set(0, 1, 0); cam.lookAt(...at(to)); const fov = c.fov ?? 55; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
@@ -78,7 +74,7 @@ function census() {
   for (const c of stage.scene.children) go(c, 'sea, land, sky and effects'); out.materials = mats.size; out.geometries = geos.size; out.trianglesSeen = Math.round(out.trianglesSeen); return out;
 }
 const now = () => ({ programs: R.info.programs.length, geometries: R.info.memory.geometries, textures: R.info.memory.textures, heap: performance.memory?.usedJSHeapSize ?? 0, card: P.memory() });
-const before = now(), took = real() - setup, frames = { t: [], ms: [], work: [], gpu: [], calls: [], tris: [], heap: [], people: [] }, counts = [], passes = {}, pictures = []; const long0 = P.longTasks.length, up0 = P.book.uploadBytes, pass0 = P.book.passes;
+const before = now(), took = real() - setup, frames = { clock: Date.now(), t: [], ms: [], work: [], gpu: [], calls: [], tris: [], heap: [], people: [] }, counts = [], passes = {}, pictures = []; const long0 = P.longTasks.length, up0 = P.book.uploadBytes, pass0 = P.book.passes;
 P.resetPeak(); let uploads = 0;
 
 // How often three.js works out in a frame which program a material needs. That is slow (it makes a long text of all its properties), and should only happen the first time: later it means that
@@ -107,7 +103,7 @@ if (opts.how === 'count') {
   const mark = () => bound(() => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, point); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, shelf[handed++ % 2]); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, 0); }), wait = () => { if (handed >= 2) bound(() => { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, shelf[handed % 2]); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, into); }); };
   let last = 0, taking = false, i = 0, next = 0;
   await new Promise((done, no) => { const step = () => { try {
-    if (opts.pace !== 'free') wait(); const start = real(), ms = last ? start - last : 16; last = start; const count = b.time >= from; if (guide && b.time - from >= next) { next += S.each ?? 3; shown++; page(shown % guide.length); }
+    if (opts.pace !== 'free') wait(); const start = real(), ms = last ? start - last : 16; last = start; if (opts.marks && (taking || b.time >= from)) performance.mark('frame'); const count = b.time >= from; if (guide && b.time - from >= next) { next += S.each ?? 3; shown++; page(shown % guide.length); }
     if (count && !taking) { taking = true; uploads = P.book.uploadBytes; } else if (taking) { frames.ms.push(ms); } // from the start of a frame to the start of the next
     const q = taking && T && opts.gpu !== false ? gl.createQuery() : null; if (q) gl.beginQuery(T.TIME_ELAPSED_EXT, q); R.info.reset(); b.next(undefined, Math.min(100, ms)); if (q) { gl.endQuery(T.TIME_ELAPSED_EXT); asked.push([q, i]); } if (opts.pace !== 'free') mark(); gl.flush();
     if (taking) { frames.t.push(b.time); frames.work.push(real() - start); frames.gpu.push(null); frames.calls.push(R.info.render.calls); frames.tris.push(R.info.render.triangles); frames.heap.push(performance.memory?.usedJSHeapSize ?? 0); if (moving !== null) frames.people.push(moving); if (i++ % 60 === 0) check(); } if (T) hand();

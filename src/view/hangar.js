@@ -7,7 +7,7 @@ import { unpack } from './carriermodel.js';
 import { shared } from './water.js';
 import { ZONE_GLSL } from './nearshader.js';
 import { shipMaterial } from './shipdamage.js';
-import { createPeople, outfit } from './peoplefigure.js';
+import { createPeople, outfit } from './crewjobs.js';
 import { wearOf } from './deckcrew.js';
 import { BAYS, HANGAR, STAND } from '../sim/carrierplan.js';
 import { clamp, wrapAngle } from '../sim/constants.js';
@@ -90,11 +90,11 @@ export function createHangar(air, own, power) {
   const herd = []; for (const kind of KINDS) for (const how of ['near', 'far']) for (const hurt of [false, true]) for (const [geo, mat] of air[kind][how]) { const own_ = below(mat, hurt, power), m = new THREE.InstancedMesh(geo, own_, BAYS[kind].length + 2); made.push(own_); m.frustumCulled = false; m.count = 0; m.userData = { kind, how, hurt }; herd.push(m); g.add(m); }
   const stock = new Map(); let mark = null, people, men = [];
   const crew = () => {
-    men = ALWAYS.map(([c, x, z, h, act], n) => ({ wear: outfit(wearOf(c, n), n + 70), x, z, h, act, y: HANGAR, v: 0, look: [0, 0], size: 0.96 + (n % 5) * 0.02 }));
-    let n = 0; for (const s of stock.values()) if (s.hurt) for (const [x, z, h, act] of ROUND[s.kind]) { if (men.length >= 28) break; const [X, Z, a] = s.bay; men.push({ s, wear: outfit(wearOf(['green', 'green', 'brown', 'white'][n % 4], n), n + 90), x: X + x * Math.cos(a) - z * Math.sin(a), z: Z + x * Math.sin(a) + z * Math.cos(a), h: h + a, act, y: HANGAR, v: 0, look: [0, 0], size: 0.95 + (n % 6) * 0.018 }); n++; }
+    men = ALWAYS.map(([c, x, z, h, act], n) => ({ place: 100 + n, wear: outfit(wearOf(c, n), n + 70), x, z, h, act, y: HANGAR, v: 0, look: [0, 0], size: 0.96 + (n % 5) * 0.02 }));
+    let n = 0; for (const s of stock.values()) if (s.hurt) for (const [k, [x, z, h, act]] of ROUND[s.kind].entries()) { if (men.length >= 28) break; const [X, Z, a] = s.bay; men.push({ place: 110 + (KINDS.indexOf(s.kind) * 20 + BAYS[s.kind].indexOf(s.bay)) * 4 + k, s, wear: outfit(wearOf(['green', 'green', 'brown', 'white'][n % 4], n), n + 90), x: X + x * Math.cos(a) - z * Math.sin(a), z: Z + x * Math.sin(a) + z * Math.cos(a), h: h + a, act, y: HANGAR, v: 0, look: [0, 0], size: 0.95 + (n % 6) * 0.018 }); n++; }
   };
   // list: [bay, kind, how whole from 0 to 9] for each aircraft below. on: those that move on board, as deckops.js has them
-  g.userData.show = (list, dt, far, camera) => {
+  g.userData.show = (list, dt, far, camera, ship) => {
     g.visible = far < 4200; if (!g.visible) return; herd.forEach((m) => { m.visible = far < SEEN && (m.userData.how === 'near') === far < CLOSE; }); g.children[1].visible = far < 900;
     const key = JSON.stringify(list ?? []); if (key !== mark) {
       mark = key; const now = new Map((list ?? []).map(([bay, k, hp]) => [k * 100 + bay, { bay: BAYS[KINDS[k]][bay], kind: KINDS[k], hurt: hp < 9 }]));
@@ -102,7 +102,7 @@ export function createHangar(air, own, power) {
     }
     for (const s of stock.values()) s.m ??= new THREE.Matrix4().makeRotationY(-s.bay[2]).setPosition(s.bay[0], HANGAR + STAND[s.kind], s.bay[1]);
     for (const m of herd) { if (!m.visible) continue; let n = 0; for (const s of stock.values()) if (s.kind === m.userData.kind && s.hurt === m.userData.hurt && n < m.instanceMatrix.count) m.setMatrixAt(n++, s.m); if (m.count !== n || n) { m.count = n; m.instanceMatrix.needsUpdate = true; } }
-    if (far < FOLK && people === undefined && (people = createPeople(28))) g.add(people); if (people) { people.visible = far < FOLK ; if (people.visible) { people.userData.show(men, dt, camera); } }
+    if (far < FOLK && people === undefined && (people = createPeople(28, { ship, kind: 'carrier' }))) g.add(people); if (people) { people.visible = far < FOLK ; if (people.visible) { people.userData.show(men, dt, camera); } }
   };
   g.userData.leave = () => { if (people) people.visible = false; }; // the ship is lost: nobody works on
   g.userData.dispose = () => { people?.userData.dispose(); for (const m of made) m.dispose(); for (const m of herd) m.dispose(); };

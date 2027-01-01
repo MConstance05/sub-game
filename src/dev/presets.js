@@ -18,6 +18,7 @@ const again = (name, az, el, o) => ({ name, az, el, with: o });
 const hullShots = [
   near('bow', 38, 8, [0, 0, -0.88], 0.15), near('stern', 145, 10, [0, 0, 0.88], 0.15), near('underneath aft', 150, -24, [0, -0.7, 0.86], 0.15),
 ];
+const BARE_HEAD = { with: { set: { helmet: 0 } } };
 export const SETS = {
   submarine: [...all('bow34', 'stern34', 'left', 'top', 'front', 'rear', 'below34'), ...hullShots, near('sail', 48, 14, [0, 0.55, -0.3], 0.18), near('missile deck', 60, 42, [0, 0.4, 0.05], 0.2)],
   ship: [
@@ -41,6 +42,14 @@ export const SETS = {
     joint('skin', 50, 4, 'head', 0.07, { with: { light: 'rake' } }), joint('face lit from the side', 20, 0, 'head', 0.17, { with: { light: 'rake', bg: '23282d' } }), { name: 'lit from the side', az: 30, el: 4, with: { light: 'rake', bg: 'c9d2d8' } },
     { name: 'running', az: 90, el: 3, with: { state: 'run', t: 0.7 } }, { name: 'walking', az: 60, el: 4, with: { state: 'walk', t: 0.6 } },
   ],
+  human: [ // a person with a real face and hands. First bare, then in cloth, then with everything on: gear hides faults
+    ...all('front', 'rear', 'left', 'right').map((s) => ({ ...s, el: 2 })), { name: 'three quarter', az: 38, el: 6 }, { name: 'three quarter left', az: -38, el: 6 }, { name: 'three quarter behind', az: 142, el: 8 }, { name: 'from above', az: 20, el: 70 },
+    joint('face', 0, 0, 'head', 0.16), joint('face three quarter', 38, 3, 'head', 0.16), joint('face side', 90, 0, 'head', 0.16), joint('head behind', 160, 10, 'head', 0.18), joint('eyes', 8, 0, 'eye_r', 0.045), joint('ear', 90, 0, 'head', 0.07, BARE_HEAD), joint('hair', 40, 35, 'head', 0.16, BARE_HEAD), joint('bare face', 0, 0, 'head', 0.16, BARE_HEAD), joint('bare face three quarter', -38, 3, 'head', 0.16, BARE_HEAD), joint('bare face side', -90, 0, 'head', 0.16, BARE_HEAD), joint('neck and collar', 25, 5, 'neck_01', 0.14, BARE_HEAD),
+    joint('shoulder', 50, 12, 'upperarm_r', 0.2), joint('chest', 12, 4, 'spine_03', 0.27), joint('back', 180, 6, 'spine_03', 0.27), joint('belt', 25, 0, 'pelvis', 0.2), joint('right hand', 75, 5, 'middle_01_r', 0.11), joint('left hand', -75, 5, 'middle_01_l', 0.11), joint('bare right hand', 75, 5, 'middle_01_r', 0.11, { with: { set: { gloves: 0 } } }), joint('bare left palm', 90, 10, 'middle_01_l', 0.11, { with: { set: { gloves: 0, test: 3, much: 0.8 } } }), joint('knees', 35, 3, 'calf_r', 0.26), joint('boots', 40, 14, 'foot_r', 0.2),
+    joint('helmet', 130, 20, 'head', 0.19), joint('headset', 75, 2, 'head', 0.15), joint('radio', 35, 6, 'on radio', 0.12),
+    joint('elbow bent', 60, 5, 'lowerarm_r', 0.2, { with: { set: { test: 3 } } }), joint('arm raised', 25, 5, 'upperarm_r', 0.3, { with: { set: { test: 1 } } }), joint('knee bent', 70, 4, 'calf_r', 0.3, { with: { set: { test: 6 } } }), joint('fist', 60, 5, 'middle_01_r', 0.1, { with: { set: { fist: 1 } } }),
+    { name: 'kneeling at work', az: 50, el: 8, with: { state: 'work', t: 1.2 } }, { name: 'walking', az: 75, el: 3, with: { state: 'walk', t: 0.6 } }, { name: 'thumbs up', az: 30, el: 4, with: { state: 'thumbs_up', t: 1.6 } }, { name: 'lit from the side', az: 30, el: 4, with: { light: 'rake', bg: 'c9d2d8' } }, { name: 'uniform', az: 30, el: 4, with: { set: { set_: 1 } } }, { name: 'shirt and trousers', az: 30, el: 4, with: { set: { set_: 2 } } },
+  ],
   marine: [
     ...all('left', 'right', 'front', 'top', 'bottom', 'bow34', 'stern34', 'below34').map((s) => (s.name === 'left' || s.name === 'right' ? { ...s, el: 0 } : s)),
     near('face', 0, 0, [0, 0, -0.85], 0.16), near('face three quarter', 38, 6, [0, 0, -0.78], 0.26), near('face side', 90, 0, [0, 0, -0.75], 0.26), near('mouth from below', 25, -35, [0, -0.1, -0.78], 0.24),
@@ -54,7 +63,7 @@ export const SETS = {
 // The same model in every way of looking at its making
 export const TECH = ['clay', 'form', 'wire', 'normals', 'faces', 'uv', 'colour', 'roughness', 'metalness', 'relief', 'silhouette'].map((mode) => ({ name: mode, az: 42, el: 14, with: { mode } }));
 // The shape by itself, before any skin or paint: clay without its fine relief, light from the side, dark behind. For a living thing also its face and joints
-const SHAPED = { marine: ['face', 'face three quarter', 'face side', 'mouth from below', 'tail', 'tail root'], character: ['face', 'face three quarter', 'face side', 'head behind', 'right hand', 'chest and clothing', 'elbow bent', 'knee bent'], ship: ['bow', 'stern'], submarine: ['bow', 'stern', 'sail'], aircraft: ['nose', 'cockpit', 'tail', 'wing root'], weapon: ['nose', 'tail'] };
+const SHAPED = { human: ['bare face', 'bare face three quarter', 'bare face side', 'ear', 'eyes', 'bare right hand', 'bare left palm', 'shirt and trousers', 'uniform'], marine: ['face', 'face three quarter', 'face side', 'mouth from below', 'tail', 'tail root'], character: ['face', 'face three quarter', 'face side', 'head behind', 'right hand', 'chest and clothing', 'elbow bent', 'knee bent'], ship: ['bow', 'stern'], submarine: ['bow', 'stern', 'sail'], aircraft: ['nose', 'cockpit', 'tail', 'wing root'], weapon: ['nose', 'tail'] };
 const BARE = { mode: 'form', light: 'rake', bg: '23282d' };
 const QUICK = all('bow34', 'stern34', 'left', 'top');
 

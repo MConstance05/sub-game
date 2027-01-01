@@ -327,6 +327,10 @@ export const GUIDE = {
 export const ENTRIES = new Map(Object.entries(GUIDE).flatMap(([tab, groups]) => groups.flatMap(([group, list]) => list.map(([id, name, e]) => [id, { id, name, tab, group, ...e }]))));
 const CARRIERS = [...ENTRIES.values()].filter((e) => e.carries?.length);
 
+// Work of others that asks to be named where players can read it (src/assets/people/CREDITS.md)
+const LINK = (url, text) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+export const CREDITS = `<h4>Credits</h4><p class="credits">How the crews walk and stand comes from recordings of the ${LINK('https://doi.org/10.1145/3522618', '100STYLE dataset')} by Ian Mason, Sebastian Starke and Taku Komura, ${LINK('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0')}, adapted.</p>`;
+
 const chips = (ids) => `<div class="chips">${ids.map((id) => `<button type="button" data-go="${id}">${ENTRIES.get(id).name}</button>`).join('')}</div>`;
 function pageHtml(e) {
   const from = CARRIERS.filter((c) => c.carries.includes(e.id)).map((c) => c.id), part = (h, body) => `<h4>${h}</h4>${body}`;
@@ -349,7 +353,7 @@ export function createGuide({ shows, SHOWN, busy, onClose }) {
     const e = ENTRIES.get(id); if (!e) return; const fresh = e.tab !== el.dataset.tab; now = id; last[e.tab] = id;
     if (fresh) {
       el.dataset.tab = e.tab; list.setAttribute('aria-labelledby', `tab-${e.tab}`); for (const b of el.querySelectorAll('[data-tab]')) { const on = b.dataset.tab === e.tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }
-      list.innerHTML = GUIDE[e.tab].map(([group, items]) => `<h4>${group}</h4>${items.map(([k, name]) => `<button type="button" data-go="${k}">${name}</button>`).join('')}`).join('');
+      list.innerHTML = GUIDE[e.tab].map(([group, items]) => `<h4>${group}</h4>${items.map(([k, name]) => `<button type="button" data-go="${k}">${name}</button>`).join('')}`).join('') + (e.tab === 'ships' ? CREDITS : '');
     }
     for (const b of list.querySelectorAll('button')) { const on = b.dataset.go === id; if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     page.innerHTML = pageHtml(e); page.scrollTop = 0; if (focus) $('h3').focus({ preventScroll: true });

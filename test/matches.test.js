@@ -23,6 +23,6 @@ test('whoever leaves while a match is played does not keep it alive, and an empt
 function fight(seed) {
   const { g, a } = duel({ seed, far: 900, traffic: true, war: true }), look = receiver(g, 'a'), chance = seeded(seed + 7), ev = [];
   const orders = [() => g.action('a', { a: 'torpedo', hdg: 0, depth: 15 }), () => g.action('b', { a: 'torpedo', hdg: Math.PI, depth: 15 }), () => g.input('a', { thr: 4, rud: 1, dive: 1 }), () => g.input('b', { thr: 3, rud: -1, dive: 0 }), () => g.action('b', { a: 'decoy' }), () => g.action('a', { a: 'ping' }), () => g.action('a', { a: 'missile', x: 0, z: -450 }), () => g.action('b', { a: 'mine' })];
-  for (let i = 0; i < 40; i++) { orders[Math.floor(chance() * orders.length)](); ev.push(...run(g, 1)); look(); } return JSON.stringify({ ev, end: look(), at: [a.x, a.y, a.z, a.hull] });
+  for (let i = 0; i < 40; i++) { orders[Math.floor(chance() * orders.length)](); ev.push(...run(g, 1)); look(); } const { who, ...end } = look(); assert.ok(who > 0); /* the number of the match is drawn apart from the chance of the rules and only decides who works on the ships */ return JSON.stringify({ ev, end, at: [a.x, a.y, a.z, a.hull] });
 }
 test('the same chance and the same orders give the same match, to the last figure', () => { for (const seed of [1, 2, 3]) assert.equal(fight(seed), fight(seed)); assert.notEqual(fight(1), fight(2)); assert.match(fight(1), /"launch"/); });

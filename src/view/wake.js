@@ -8,7 +8,7 @@ import { NEAR_GLSL, NEAR_MOST } from './nearshader.js';
 
 // A ship's waterline, here the destroyer's: metres from its middle to the stem and stern, half its width `s` metres behind the stem, how deep it sits,
 // and how far its screws are from the middle line, as a share of half its width at the stern (less than 0: a round hull without a flat stern, a submarine or its sail)
-const LONG = 150;
+const LONG = 150, STILL = 0.35; // a bow wave far off is laid anew once it would otherwise lag this part of a pixel behind its ship
 export const DESTROYER = { stem: 71.75, long: LONG, draught: 6.4, screws: 0.46, half: (s) => (s < 72 ? 10.2 * (1 - (1 - Math.max(0, s) / 72) ** 2) : 10.2 - 2 * Math.min(1, Math.max(0, (s - 110) / 45))) };
 // The cargo ship's, with a single screw. Her hull draws in under the stern, but the track she leaves is as wide as she is above it (`track`)
 export const CARGO = { stem: 95, long: 188, draught: 10, screws: 0, track: 11.7, half: (s) => (s < 42 ? 14 * (1 - (1 - Math.max(0, s) / 42) ** 2) : s < 165 ? 14 : 0.6 + 13.4 * (1 - smooth(165, 181, s))) };
@@ -22,7 +22,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { 
 // How hard a ship pushes the water: nothing below 2 m/s, 1 at full speed
 export const pushAt = (v) => clamp((v - 2) / 12.5, 0, 1.1);
 // The bow wave from the hull outwards: how far out, how high, and how high once it has come away from the hull and runs as a breaker of its own, steep in front
-const CURL = [[-0.12, 0.7, 0], [0.02, 0.95, 0.05], [0.14, 1.04, 0.2], [0.28, 1.02, 0.46], [0.42, 0.9, 0.78], [0.56, 0.72, 1], [0.69, 0.5, 0.96], [0.81, 0.3, 0.62], [0.96, 0.14, 0.26], [1.2, 0.04, 0.06], [1.6, 0, 0]], ACROSS = CURL.length;
+const CURL = [[-0.12, 0.7, 0], [0.02, 0.95, 0.05], [0.14, 1.04, 0.2], [0.28, 1.02, 0.46], [0.42, 0.9, 0.78], [0.56, 0.72, 1], [0.69, 0.5, 0.96], [0.81, 0.3, 0.62], [0.96, 0.14, 0.26], [1.2, 0.04, 0.06], [1.6, 0, 0]], ACROSS = CURL.length, OUTS = Float64Array.from(CURL, (q) => q[0]), HIGHS = Float64Array.from(CURL, (q) => q[1]), FREES = Float64Array.from(CURL, (q) => q[2]);
 // It comes away from the side of the hull a good way behind the stem. How far out it is there, for a ship of the usual size
 const parts = (s) => Math.max(0, s - 9) ** 1.2 * 0.078;
 
@@ -165,11 +165,11 @@ export function createWakes(scene) {
   const looks = [trackMaterial(), armMaterial(), bowMaterial()], all = new Map(), spare = [], g = { x: 0, z: 0 };
   const make = () => {
     const t = grid(ROWS, COLS, 1, { aWake: 4, aMore: 4, aShip: 4 }), a = grid(ARMS, BAND, 2, { aArm: 4, aWay: 4 }), b = grid(ALONG, ACROSS, 2, { aWake: 4, aMore: 4, normal: 3 }, true);
-    const w = { t, a, b, track: new THREE.Mesh(t.g, looks[0]), arms: new THREE.Mesh(a.g, looks[1]), wave: new THREE.Mesh(b.g, looks[2]), rows: [], bows: [], falls: [], D: 0, amp: 0, kick: 0, no: 0 };
+    const w = { t, a, b, track: new THREE.Mesh(t.g, looks[0]), arms: new THREE.Mesh(a.g, looks[1]), wave: new THREE.Mesh(b.g, looks[2]), o: { x: 0, z: 0 }, rows: [], bows: [], falls: [], D: 0, amp: 0, kick: 0, no: 0 };
     for (const [m, order] of [[w.arms, 5.1], [w.track, 5.12], [w.wave, 5.2]]) { m.frustumCulled = false; m.renderOrder = order; m.visible = false; scene.add(m); } return w;
   };
   for (let i = 0; i < 8; i++) spare.push(make()); // made ahead of time, so that nothing has to be built in the middle of a fight
-  const fresh = (w) => { w.rows.length = w.bows.length = w.falls.length = 0; w.D = w.amp = w.kick = w.no = w.turnOf = 0; w.old = w.laid = w.armed = null; };
+  const fresh = (w) => { w.rows.length = w.bows.length = w.falls.length = 0; w.D = w.amp = w.kick = w.no = w.turnOf = 0; w.old = w.laid = w.armed = null; w.bowAt = -9; };
   // A deep blast's wave carries the water with it, and the foam on it: this is where the water at x, z belongs
   const home = (x, z, t) => { if (rolling()) { const a = greatAt(x, z, t); g.x = x - a.x * a.push; g.z = z - a.z * a.push; } else { g.x = x; g.z = z; } return g; };
   const lifeOf = (w) => LIFE * Math.min(1.5, w.S ** 0.45);
@@ -199,7 +199,7 @@ export function createWakes(scene) {
       }
       foam = w.falls.length ? more(w, D) : 0; const wide = half + 9 + (screws >= 0 ? 0 : 26 * smooth(0, 14, astern + LONG) * smooth(90, 0, astern)) + (astern < 0 ? 0.13 * (astern + LONG) : 20 + 1.1 * Math.sqrt(astern) + 0.075 * astern);
       for (let c = 0; c < COLS; c++, i++) {
-        const L = SPREAD[c] * wide; put3(P, i, x + nx * L * S, 0, z + nz * L * S); put4(A, i, L, astern, age, k); put4(M, i, foam, left, half, D / S); put4(B, i, screws, wet, S, bend);
+        const L = SPREAD[c] * wide, e = i * 3, f = i * 4; P[e] = x + nx * L * S; P[e + 1] = 0; P[e + 2] = z + nz * L * S; A[f] = L; A[f + 1] = astern; A[f + 2] = age; A[f + 3] = k; M[f] = foam; M[f + 1] = left; M[f + 2] = half; M[f + 3] = D / S; B[f] = screws; B[f + 1] = wet; B[f + 2] = S; B[f + 3] = bend;
       }
     }
     sent(w.t, ['position', 'aWake', 'aMore', 'aShip'], rowsTo < ROWS ? rowsTo * COLS : 0);
@@ -215,7 +215,7 @@ export function createWakes(scene) {
         const ring = a === b ? 1e9 : l / Math.max(1e-4, Math.abs(Math.atan2(a.sin * b.cos - a.cos * b.sin, a.sin * b.sin + a.cos * b.cos))), inner = (a.sin * b.cos - a.cos * b.sin) * side > 0 ? smooth(0.95, 0.5, ((out + band) * S) / ring) : 1;
         const left = clamp((life - age) / (life * 0.6), 0, 1) * clamp((n - 1 - j) / 8, 0, 1) * inner, jump = Math.abs(Math.max(0.095 * a.v * a.v * S ** 0.6, least) - Math.max(0.095 * b.v * b.v * S ** 0.6, least)) * d * S / long ** 2, high = left * (1 - smooth(0.12, 0.4, jump)) * q.k * smooth(6, 34, d) * Math.min(1.1, 2.6 / (1 + d / 55) ** 0.62) * (hull.arms ?? 1), white = left * q.k * q.k * 1.25 * smooth(4, 24, d) * Math.exp(-d / (60 + 130 * q.k));
         for (let c = 0; c < BAND; c++, i++) {
-          const u = (c / (BAND - 1)) * 2 - 1, L = (out + band * 1.75 * u) * S; put3(P, i, q.x + nx * L, 0, q.z + nz * L); put4(A, i, u * 1.75, d, hull.arms ? -long : long, high); put4(W, i, wx, wz, white, (L * 0.57 - d * S * 0.82) / long + m * 0.37);
+          const u = (c / (BAND - 1)) * 2 - 1, L = (out + band * 1.75 * u) * S, e = i * 3, f = i * 4; P[e] = q.x + nx * L; P[e + 1] = 0; P[e + 2] = q.z + nz * L; A[f] = u * 1.75; A[f + 1] = d; A[f + 2] = hull.arms ? -long : long; A[f + 3] = high; W[f] = wx; W[f + 1] = wz; W[f + 2] = white; W[f + 3] = (L * 0.57 - d * S * 0.82) / long + m * 0.37;
         }
       }
     }
@@ -236,7 +236,7 @@ export function createWakes(scene) {
         }
         const g_ = from1 > from0 ? (s - from0) / (from1 - from0) : 0, y0 = mix(under0[0], under1[0], g_), y1 = mix(under0[1], under1[1], g_), y2 = mix(under0[2], under1[2], g_);
         for (let c = 0; c < ACROSS; c++, i++) {
-          const [e, y, free] = CURL[c], up = a * mix(y, free, off), L = from + out * e + (1 - off) * (e < 0.4 ? a * y * F : a * F * Math.max(0, 1 - (e - 0.4) * 1.4)), f = Math.max(0, e) / 0.8, Y = (f < 1 ? mix(y0, y1, f) : mix(y1, y2, f - 1)) + up + 0.10; // it follows the flare of the hull (metres out for each metre up)
+          const e = OUTS[c], y = HIGHS[c], free = FREES[c], up = a * mix(y, free, off), L = from + out * e + (1 - off) * (e < 0.4 ? a * y * F : a * F * Math.max(0, 1 - (e - 0.4) * 1.4)), f = Math.max(0, e) / 0.8, Y = (f < 1 ? mix(y0, y1, f) : mix(y1, y2, f - 1)) + up + 0.10; // it follows the flare of the hull (metres out for each metre up)
           put3(P, i, o.x + sin * (STEM - s) + cos * L * side, Y, o.z - cos * (STEM - s) + sin * L * side); put4(A, i, L * side + m * 31, q - L * 0.7, Math.max(e_, Math.min(s, 9)) + (w.hull.white ?? 0), clamp(e / 1.6, 0, 1)); put4(M, i, a, off, thin * tall * smooth(REACH, REACH * 0.7, e_) * (1 + lump * wild), w.hull.white ? 1 + away : 0);
         }
       }
@@ -250,6 +250,13 @@ export function createWakes(scene) {
       N[i * 3] = uy * vz - uz * vy; N[i * 3 + 1] = uz * vx - ux * vz; N[i * 3 + 2] = ux * vy - uy * vx;
     }
   }
+  // Whether any of it can be in the picture: a ball round the wave at the bow, a box round a trail with room for its width
+  const sight = new THREE.Frustum(), m4 = new THREE.Matrix4(), ball = new THREE.Sphere(), box = new THREE.Box3(), HIGH = 80; // HIGH: no sea stands higher or lower than this, not even in a great wave
+  const bowInSight = (w) => { const ahead = w.hull.stem - REACH * w.S * 0.5; ball.center.set(w.o.x + Math.sin(w.h) * ahead, 0, w.o.z - Math.cos(w.h) * ahead); ball.radius = 90 * w.S + HIGH; return sight.intersectsSphere(ball); };
+  const inSight = (list, wide, time = null) => { // time: the arms are as far out as they have had time to run
+    box.makeEmpty(); let out = wide; for (const q of list) { box.min.x = Math.min(box.min.x, q.x); box.min.z = Math.min(box.min.z, q.z); box.max.x = Math.max(box.max.x, q.x); box.max.z = Math.max(box.max.z, q.z); if (time !== null) out = Math.max(out, wide + 0.7 * Math.max(0, time - q.t) * q.v); }
+    box.min.x -= out; box.min.z -= out; box.max.x += out; box.max.z += out; box.min.y = -HIGH; box.max.y = HIGH; return sight.intersectsBox(box);
+  };
   const hide = (w) => { w.track.visible = w.arms.visible = w.wave.visible = false; };
 
   return {
@@ -260,12 +267,12 @@ export function createWakes(scene) {
     follow(key, o, h, v, dip, dt, time, hull = DESTROYER, wet = () => 1) {
       let w = all.get(key); if (!w) { w = spare.pop() ?? make(); fresh(w); all.set(key, w); } w.hull = hull; w.S = sizeOf(hull); const S = w.S, push = pushAt(v), sin = Math.sin(h), cos = Math.cos(h);
       const moved = w.rows.length ? Math.hypot(o.x - w.o.x, o.z - w.o.z) : 0; w.D += Math.min(moved, 60); const bent = w.rows.length && dt > 0 ? Math.atan2(Math.sin(h - w.h), Math.cos(h - w.h)) / dt : 0; w.turn = (w.turn || 0) + (clamp(bent, -0.1, 0.1) - (w.turn || 0)) * Math.min(1, dt * 0.7);
-      w.o = { x: o.x, z: o.z }; w.h = h; w.k = push; w.wet = wet; w.shown = 1; w.seen = true; const gap = GAP * S ** 0.5;
+      w.o.x = o.x; w.o.z = o.z; w.h = h; w.v = v; w.k = push; w.wet = wet; w.shown = 1; w.seen = true; const gap = GAP * S ** 0.5;
       const back = hull.stem - hull.long, D = w.D, tail = hull.white ? clamp((wet(hull.long * 0.97) - 0.3) * 2, 0, 1) : Math.min(1, wet(hull.long * 0.97) * 1.4); w.tail = hull.white && w.rows.length ? w.tail + (tail - w.tail) * Math.min(1, dt * 1.6) : tail;/* a stern that comes out and goes back in leaves no holes with straight edges */ let q = home(o.x + sin * hull.stem, o.z - cos * hull.stem, time), ok = trail(w, w.bows, q.x, q.z, h, v, push * Math.min(1, dip * 1.6), time, gap * 1.4, ARMS);
       q = home(o.x + sin * back, o.z - cos * back, time); w.D = D - hull.long; ok = trail(w, w.rows, q.x, q.z, h, v, push * w.tail, time, gap, ASTERN) && ok; w.D = D; w.rows[0].turn = -clamp(w.turn / 0.04, -1, 1) * 0.8;
       if (!ok) { fresh(w); return this.follow(key, o, h, v, dip, dt, time, hull, wet); }
       const want = smooth(0.8, 3.2, v) * (0.35 + 3.5 * push ** 1.25) * S ** 0.3 * (dip < 1 ? Math.max(0, dip * 1.4 - 0.4) : 1 + 0.55 * Math.min(1.2, dip - 1)) * (hull.tall ?? 1); w.amp += (want - w.amp) * Math.min(1, dt * (want < w.amp ? 5 : 3)); w.kick = Math.max(0, w.kick - dt / 1.6); w.high = w.amp + 4.2 * w.kick * w.kick * (hull.kick ?? 1); // the bow coming down pushes up a wave of its own
-      w.wave.visible = w.high > 0.12; if (w.wave.visible) layBow(w, o, h, time); return w;
+      w.crests = w.high > 0.12; return w;
     },
     // Foam where a hull has come down, `s` metres behind the stem. quiet: it slid under and pushed up no wave
     churn(key, s, k, quiet = false) { const w = all.get(key); if (!w) return; if (!quiet && s < 60 * w.S) w.kick = Math.max(w.kick, k); w.falls.push({ D: w.D - s, k: Math.min(1, k * 1.5), t0: null, quiet }); if (w.falls.length > 9) w.falls.shift(); },
@@ -274,13 +281,25 @@ export function createWakes(scene) {
     update(time, camera) {
       mid.value.set(camera.x, camera.z);
       for (const [key, w] of all) {
-        if (!w.seen) { w.wave.visible = false; w.amp = 0; w.k *= 0.98; w.shown = Math.max(0, w.shown - Math.max(0, time - w.at) / 9); } w.seen = false; w.at = time; const life = lifeOf(w);
+        if (!w.seen) { w.crests = false; w.amp = 0; w.k *= 0.98; w.shown = Math.max(0, w.shown - Math.max(0, time - w.at) / 9); } w.seen = false; w.at = time; const life = lifeOf(w);
         w.falls = w.falls.filter((f) => { f.t0 ??= time; const age = time - f.t0; f.first ??= f.k; f.k = f.first * Math.exp(-age / 14) * (f.quiet ? smooth(0, 6, age) * 1.3 : 1); return age < 40 && age >= 0; });
         for (const list of [w.rows, w.bows]) while (list.length > 2 && time - list.at(-1).t > life) list.pop();
         const last = w.rows[0]; if (!last || time - last.t > life || time < last.t - 1) { hide(w); fresh(w); all.delete(key); spare.push(w); continue; }
-        w.track.visible = w.shown > 0 || (w.rows.length > 3 && w.rows.some((r) => r.k > 0.01)); const all_ = w.old !== w.rows[1] || ++w.turnOf > 2; if (all_) { w.turnOf = 0; w.old = w.rows[1]; } // what lies far behind changes slowly, so it is laid out again only now and then
-        if (w.track.visible) layTrack(w, time, all_ || !w.laid ? ROWS : SIDE + 6); w.laid = w.track.visible;
-        w.arms.visible = w.bows.length > 3 && w.bows.some((r) => r.k > 0.02); if (w.arms.visible && (all_ || w.turnOf === 2 || !w.armed)) layArms(w, time); w.armed = w.arms.visible;
+        w.foams = w.shown > 0 || (w.rows.length > 3 && w.rows.some((r) => r.k > 0.01)); w.opens = w.bows.length > 3 && w.bows.some((r) => r.k > 0.02); w.fresh = true;
+      }
+    },
+    // Before the picture is drawn, once the camera stands: lays out what can be seen from there. dots: how many pixels a metre covers at one metre
+    lay(camera, dots, time) {
+      camera.updateMatrixWorld(); sight.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const c = camera.position;
+      for (const w of all.values()) {
+        const { o, S } = w, near = w.crests ? bowInSight(w) : false; w.wave.visible = near;
+        if (near && w.fresh) { const far = Math.max(1, Math.hypot(o.x - c.x, c.y, o.z - c.z) - 80 * S), late = Math.abs(time - w.bowAt) * Math.max(6, w.v); if (late > (STILL * far) / dots || w.bowAt < 0) { layBow(w, o, w.h, time); w.bowAt = time; } } else if (!near) w.bowAt = -9;
+        if (w.fresh) {
+          const all_ = w.old !== w.rows[1] || ++w.turnOf > 2; if (all_) { w.turnOf = 0; w.old = w.rows[1]; } // what lies far behind changes slowly, so it is laid out again only now and then
+          w.track.visible = w.foams && inSight(w.rows, 240 * S + 60); if (w.track.visible) layTrack(w, time, all_ || !w.laid ? ROWS : SIDE + 6); w.laid = w.track.visible;
+          w.arms.visible = w.opens && inSight(w.bows, 40 * S + 60, time); if (w.arms.visible && (all_ || w.turnOf === 2 || !w.armed)) layArms(w, time); w.armed = w.arms.visible;
+        }
+        w.fresh = false;
       }
     },
     clear() { for (const w of all.values()) { hide(w); fresh(w); spare.push(w); } all.clear(); },
