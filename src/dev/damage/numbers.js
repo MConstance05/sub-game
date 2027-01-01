@@ -15,7 +15,7 @@ export const D = {
   dry: 10, // seconds after the water is gone until wet equipment runs again
   plug: 60, twice: 1.8, pause: 5, patch: 6, // seconds for a square metre, one team; two teams at one job; after a hit beside them; a patch this near to a new hit opens again by half
   mend: { place: 10, mast: 10, valve: 10, pump: 10, steer: 18, launcher: 18, big: 25, desk: 8, door: 8 }, fetch: 4,
-  battery: 180, motor: 8, motorSpeed: 6, hand: 6, helm: 10, diesel: 15, emergencyPump: 5,
+  battery: 180, motor: 8, motorSpeed: 6, hand: 6, byHand: 0.8, helm: 10, diesel: 15, emergencyPump: 5,
   crush: { every: 4, slow: 2, fast: 6, fold: 25, room: 3 }, command: 0.75, weakest: 150,
 };
 // What makes the boat go on or not: harder to destroy than the rest

@@ -11,11 +11,12 @@ export function facing(s, at) {
   const [fore, aft] = boatOf(s).probes.marks, cp = Math.cos(s.pitch), dx = at.x - s.x, dy = at.y - s.y, dz = at.z - s.z, ahead = dx * Math.sin(s.hdg) - dz * Math.cos(s.hdg);
   return [clamp(-(ahead * cp + dy * Math.sin(s.pitch)), fore, aft), Math.atan2(dx * Math.cos(s.hdg) + dz * Math.sin(s.hdg), dy * cp - ahead * Math.sin(s.pitch))];
 }
-const offSail = (g, a, least, more) => (Math.abs(a) < least ? (a < 0 ? -1 : 1) * (least + g.random() * more) : a); // clear of the sail and the hatches
+// A boat with rooms of its own (src/dev/damage) may be opened on deck as well; only the sail is spared
+const offSail = (g, a, least, more, s, z) => (s.dmg && (z < boatOf(s).sail.from - 2 || z > boatOf(s).sail.to + 2) ? a : Math.abs(a) < least ? (a < 0 ? -1 : 1) * (least + g.random() * more) : a); // clear of the sail and the hatches
 const apart = (s, [z, a], [y, b]) => Math.hypot(z - y, boatOf(s).hull.radius * Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 export function hole(g, s, at, cause) {
-  const [z, b] = facing(s, at), a = offSail(g, b, 0.75, 0.35), size = (NUKES.includes(cause) ? 6 : cause === 'missile' ? 5.4 : 4.6) + g.random() * 0.9;
+  const [z, b] = facing(s, at), a = offSail(g, b, 0.75, 0.35, s, z), size = (NUKES.includes(cause) ? 6 : cause === 'missile' ? 5.4 : 4.6) + g.random() * 0.9;
   // Weapon places inside it are gone for good. There can be six holes: the oldest that shows no lost place makes room, and if all of them do the seventh blast only leaves a dent
   const mark = [r1(z), r2(a), r1(size)], full = s.scars.length >= HOLES, old = full ? s.scars.findIndex((q) => !placesUnder(q, s).length) : -1;
   if (full && old < 0) return dent(g, s, at, 1);
@@ -23,7 +24,7 @@ export function hole(g, s, at, cause) {
 }
 // much: 0 to 1, how hard it was pressed in. Struck in the same place again, a dent gets deeper and wider instead of there being two
 export function dent(g, s, at, much, wide = 0) {
-  const [z, b] = facing(s, at), a = offSail(g, b, 0.7, 0.2), m = clamp(much, 0.12, 1), size = 2.7 + 2.6 * m + wide + g.random() * 0.8, old = s.dents.find((d) => apart(s, d, [z, a]) < Math.max(d[2], size) * 0.55);
+  const [z, b] = facing(s, at), a = offSail(g, b, 0.7, 0.2, s, z), m = clamp(much, 0.12, 1), size = 2.7 + 2.6 * m + wide + g.random() * 0.8, old = s.dents.find((d) => apart(s, d, [z, a]) < Math.max(d[2], size) * 0.55);
   if (old) { s.dents = s.dents.map((d) => (d === old ? [d[0], d[1], r1(Math.min(8, Math.max(d[2], size) + 0.5)), r2(Math.min(1, Math.max(d[3], m) + Math.min(d[3], m) * 0.4))] : d)); return z; }
   s.dents = [...s.dents, [r1(z), r2(a), r1(size), r2(m)]].slice(-DENT.most); return z;
 }

@@ -50,12 +50,12 @@ function open(g, s, room, at, area, wall = null) {
   say(g, s, { e: 'breach', n: hole.n, room, at: at.map(r1), kind: hole.kind }); for (const o of d.doors.values()) if (o.st === 'open' || o.st === 'moving') Object.assign(o, { st: 'moving', to: 0, t: D.doors, by: null }); return hole;
 }
 const room0 = (s, at) => (at ? roomAt(facing(s, at)[0]) : null);
-/** What a weapon does inside. at: where it went off, in the world, or nothing if it shakes the whole boat; z, a: where it struck the hull; flood: whether it opens the hull. Returns the names of what broke */
-export function struck(g, s, { damage, cause, flood = 0, at = null, fast = false, light = false }) {
+/** What a weapon does inside. at: where it went off, in the world, or nothing if it shakes the whole boat; mark: the hole it left in the plating [z, angle, size]; flood: whether it opens the hull. Returns the names of what broke */
+export function struck(g, s, { damage, cause, flood = 0, at = null, mark = null, fast = false, light = false }) {
   const d = s.dmg, far = !at || ['tide', 'deep', 'icbm', 'jetnuke', 'nuketorp', 'orbital'].includes(cause), W = far ? WEAPON.blast : fast ? WEAPON.needle : light ? WEAPON.light : WEAPON[cause] ?? WEAPON.gun, broken = [];
   const was = room0(s, at), sound = was ? d.strength[was] : 100, note = (id, much) => { const k = harm(g, s, id, much); if (k === 'disabled' || k === 'destroyed') broken.push(id); };
   if (far) { const k = Math.min(1, damage / 45); if (k > 0.1) { for (const p of PARTS) if (g.random() < 0.2 * k) note(p.id, W.force * k * (0.5 + g.random())); d.dark = Math.max(d.dark, k > 0.4 ? 3 + 5 * k * g.random() : 0); } }
-  let z = 0, a = 0; if (at) [z, a] = facing(s, at); const R = radiusAt(next.hull, z), p = [Math.sin(a) * R, Math.cos(a) * R, z], room = at ? roomAt(z) : null;
+  let z = 0, a = 0; if (at) [z, a] = mark ?? facing(s, at); /* the hole that is seen outside is the one the water comes in by */ const R = radiusAt(next.hull, z), p = [Math.sin(a) * R, Math.cos(a) * R, z], room = at ? roomAt(z) : null;
   if (!far) {
     for (const q of PARTS) { const l = (dist(p, q.bounds) + Math.hypot(...q.at.map((v, i) => v - p[i])) * D.middle) / (1 + D.middle); if (l >= W.reach) continue; const wall = q.room && room && q.room !== room ? D.behind : 1, guard = VITAL.test(q.id) ? D.guard : SHELL.test(q.id) ? D.shell : 1; note(q.id, W.force * Math.min(1, damage / 12) * (1 - l / W.reach) * wall * guard * (0.7 + 0.6 * g.random())); }
     for (const o of DOORS) { const q = d.doors.get(o.id); if (Math.hypot(...o.at.map((v, i) => v - p[i])) < D.doorNear + 2 && !stuck(q) && g.random() < D.doorJam) { q.st = lets(q) ? 'jammed open' : 'jammed shut'; d.touched = true; say(g, s, { e: 'door', id: o.id, state: q.st === 'jammed open' ? 2 : 3 }); } }
@@ -106,11 +106,11 @@ function fitOf(g, s) {
   const shallow = -s.y <= SUB.periscopeDepth + 2; if (!shallow || !run('diesel', D.diesel)) bad.add('diesel'); if (d.battery <= 0) bad.add('battery'); d.stop = stopped(bad); const ok = (id) => !d.stop.has(id);
   const gens = (ok('generator.port') ? 0.5 : 0) + (ok('generator.star') ? 0.5 : 0), board = ok('switches') || ok('switches.aux'), power = d.dark > 0 || !board ? 0 : Math.min(1, gens + (gens < 0.5 ? (ok('diesel') ? 0.4 : ok('battery') ? 0.35 : 0) : 0)) * (ok('switches') && ok('switches.aux') ? 1 : 0.85);
   const shaft = part(d, 'shaft') * part(d, 'drive'), main = ok('gear') ? (part(d, 'turbine.port') + part(d, 'turbine.star')) / 2 : 0, motor = !main && ok('motor') && run('motor', D.motor) ? (D.motorSpeed * KNOT) / SUB.vmax : 0, speed = shaft ? shaft * Math.max(main > 0 ? 0.35 + 0.65 * main : 0, motor) : 0;
-  const control = ok('helm') ? 1 : run('helm', D.helm) ? 0.7 : 0, turn = control * (healthOf(d, 'rudder') <= 0 ? 0.12 : Math.max(Math.min(part(d, 'rudder') || 0.4, part(d, 'rams.port')), run('hand', D.hand) ? 0.4 : 0)), stern = part(d, 'planes') * (part(d, 'rams.star') ? 1 : 0), bow = part(d, 'bow') * (mean(d, 'rams.bow.port', 'rams.bow.star') > 0 ? 1 : 0), climb = control * Math.max(0.2, 0.55 * stern + 0.45 * bow);
+  const control = ok('helm') ? 1 : run('helm', D.helm) ? 0.7 : 0, turn = control * (healthOf(d, 'rudder') <= 0 ? 0.12 : Math.max(Math.min(part(d, 'rudder') || 0.4, part(d, 'rams.port')), run('hand', D.hand) ? 0.4 : 0)), stern = healthOf(d, 'planes') < D.disabled ? 0 : Math.max(part(d, 'rams.star') && part(d, 'planes'), run('hand', D.hand) ? D.byHand : 0), bow = part(d, 'bow') * (mean(d, 'rams.bow.port', 'rams.bow.star') > 0 ? 1 : 0), climb = control * Math.max(0.2, 0.55 * stern + 0.45 * bow);
   const pumps = (ok('pumps') ? part(d, 'pumps') : run('pump', D.emergencyPump) && healthOf(d, 'motor') >= D.disabled && !d.wet.has('motor') ? D.reserve : 0) * (power > 0.45 ? 1 : power > 0 ? 0.5 : 0);
   let water = 0, moment = 0, side = 0, air = 0; for (const r of ids) { const w = d.water[r]; if (w > 0) { water += w; moment += w * V.get(r).mid; } } for (const h of d.holes) { const q = V.get(h.room), k = d.water[h.room] / q.holds; side += Math.sign(Math.sin(h.a)) * Math.min(1, k * 4) * (1 - k); }
   for (const t of ['tank.fore', 'tank.aft']) if (healthOf(d, t) < D.disabled) { const w = healthOf(d, t) <= 0 ? 160 : 60; water += w; moment += w * ROWS.get(t).at[2]; } else air += 0.5;
-  const balance = ok('pumps') ? 1 : 0.5, heavy = Math.max(0, water - D.trimTanks * balance), off = Math.sign(moment) * Math.max(0, Math.abs(moment) - D.level * balance), lift = (ok('blow') ? 1 : ok('flasks.port') || ok('flasks.star') ? 0.5 : 0) * air, carry = Math.min(D.planesMost, D.planes * Math.abs(s.v) / KNOT) * climb;
+  const balance = ok('pumps') ? 1 : 0.5, heavy = Math.max(0, water - D.trimTanks * balance), off = Math.sign(moment) * Math.max(0, Math.abs(moment) - D.level * balance), lift = (ok('blow') ? 1 : ok('flasks.port') || ok('flasks.star') ? 0.5 : 0) * air, carry = Math.min(D.planesMost, D.planes * Math.abs(s.v) / KNOT) * Math.min(1, climb * 2);
   const weak = Math.min(...ids.map((r) => (d.water[r] > V.get(r).holds * 0.95 || d.folded.has(r) ? 100 : d.strength[r]))), limit = Math.max(D.weakest, crushDepthOf(Math.min(s.hull, weak)));
   const sonar = part(d, 'sonar') * (ok('racks.bow') ? 1 : 0), flank = best(d, 'array.port', 'array.star'), sees = ok('computers') ? 1 : 0;
   return { speed, turn, climb, power, pumps, water: r1(water), heavy: r1(heavy), sink: Math.min(D.sinkMost, Math.max(0, heavy - carry) / D.sink), lift, blow: clamp((15 * (D.lift * lift * (-s.y > D.deepBlow ? 0.5 : 1) - heavy)) / D.lift, -D.sinkMost, 15), trim: clamp((D.trim * Math.PI) / 180 * Math.tanh(off / D.moment), -0.43, 0.43), list: clamp(((D.list * Math.PI) / 180) * side, -0.12, 0.12), limit, hear: sees * Math.max(sonar, flank * 0.55), ping: sees * sonar > 0, load: ok('hydraulics') && ok('tubes.panel') ? 1 : 0.35, loud: pumps > 0 && water > 1 ? 0.06 : 0, weapons: ok('computers') && power > 0.2 };
@@ -121,7 +121,7 @@ export function canUse(s, place) {
 }
 // Reserves start by themselves some time after what they replace has stopped. Only the diesel waits for an order
 function reserves(g, s, dt) {
-  const d = s.dmg, ok = (id) => !d.stop.has(id), want = { motor: !ok('gear') || (!ok('turbine.port') && !ok('turbine.star')), hand: !ok('rams.port'), helm: !ok('helm'), pump: !ok('pumps'), diesel: !!d.dieselOn || (!!s.target && !ok('generator.port') && !ok('generator.star')) };
+  const d = s.dmg, ok = (id) => !d.stop.has(id), want = { motor: !ok('gear') || (!ok('turbine.port') && !ok('turbine.star')), hand: !ok('rams.port') || !ok('rams.star'), helm: !ok('helm'), pump: !ok('pumps'), diesel: !!d.dieselOn || (!!s.target && !ok('generator.port') && !ok('generator.star')) };
   for (const k in want) { const was = d.res[k] ?? 0; d.res[k] = want[k] ? was + dt : 0; if (!want[k]) delete d.res[k]; }
   const main = ok('generator.port') || ok('generator.star'); d.battery = clamp(d.battery + (main ? dt / 300 : ok('battery') && !ok('diesel') ? -dt / D.battery : 0), 0, 1); d.dark = Math.max(0, d.dark - dt);
 }
@@ -140,7 +140,7 @@ function findJobs(s) {
 // How pressing it is: danger to the boat, chance to win, and time. `want` and a click by the captain change only the order
 function worth(s, j, seconds) {
   const d = s.dmg; let v = j.kind === 'plug' ? 40 + 400 * (d.inflow[j.room] ?? 0) / V.get(j.room).holds * (j.room === 'command' ? 2 : 1) : j.kind === 'free' ? 30 : (VITAL.test(j.target) ? 14 : placeOf.has(j.target) ? 6 : 3) * (j.health < D.disabled ? 2 : 0.6);
-  const re = WANT[d.want]; if (re && (j.kind === 'mend' ? re.test(j.target) : d.want === 'flooding')) v *= 6; if (d.first !== null && (d.first === j.room || d.first === j.target || d.first === j.n)) v *= 20; const fills = j.kind === 'plug' && (d.inflow[j.room] ?? 0) > 0 ? (V.get(j.room).holds - d.water[j.room]) / d.inflow[j.room] : 99; if (fills < 60) v += 2000; return v / (4 + seconds);
+  const re = WANT[d.want]; if (re && (j.kind === 'mend' ? re.test(j.target) : d.want === 'flooding')) v *= 15; if (d.first !== null && (d.first === j.room || d.first === j.target || d.first === j.n)) v *= 20; const fills = j.kind === 'plug' && (d.inflow[j.room] ?? 0) > 0 ? (V.get(j.room).holds - d.water[j.room]) / d.inflow[j.room] : 99; if (fills < 60) v += 2000; return v / (4 + seconds);
 }
 const deepAt = (s, at) => { const r = roomAt(at[2]); return r ? over(s, s.dmg.levels ?? new Map(), r, at, s.dmg.up ?? [0, 1, 0]) : 0; };
 // A door that water holds can't be opened by hand
@@ -161,8 +161,8 @@ function teams(g, s, dt) {
   }
 }
 function choose(s, t) {
-  const d = s.dmg; if (t.stage === 1 || (t.stage === 2 && t.way && t.job && deepAt(s, t.job.at) < 1.4)) { if (t.stage === 2 && t.way.points.some((p) => p.t > t.t && p.door && d.doors.get(p.door).st === 'jammed shut')) { t.way = null; t.job = null; t.stage = 0; } else return; }
-  let job = null, most = t.job ? worth(s, t.job, 0) * 1.5 : 0, path = null; for (const j of d.jobs.values()) { if (j === t.job || j.room === null) continue; const taken = d.teams.some((q) => q !== t && q.job === j); if (taken && j.kind !== 'plug') continue; if (deepAt(s, j.at) >= 1.4 || worth(s, j, 0) * (taken ? 0.6 : 1) <= most) continue; const w = wayFor(s, t.at, j.at); if (!w) continue; const v = worth(s, j, w.seconds + timeFor(j)) * (taken ? 0.6 : 1); if (v > most) { most = v; job = j; path = w; } }
+  const d = s.dmg, anew = t.anew; t.anew = false; if (!anew && (t.stage === 1 || (t.stage === 2 && t.way && t.job && deepAt(s, t.job.at) < 1.4))) { if (t.stage === 2 && t.way.points.some((p) => p.t > t.t && p.door && d.doors.get(p.door).st === 'jammed shut')) { t.way = null; t.job = null; t.stage = 0; } else return; }
+  let job = null, most = t.job ? worth(s, t.job, anew ? timeFor(t.job) : 0) * 1.5 : 0, path = null; for (const j of d.jobs.values()) { if (j === t.job || j.room === null) continue; const taken = d.teams.some((q) => q !== t && q.job === j); if (taken && j.kind !== 'plug') continue; if (deepAt(s, j.at) >= 1.4 || worth(s, j, 0) * (taken ? 0.6 : 1) <= most) continue; const w = wayFor(s, t.at, j.at); if (!w) continue; const v = worth(s, j, w.seconds + timeFor(j)) * (taken ? 0.6 : 1); if (v > most) { most = v; job = j; path = w; } }
   if (job) { const gear = LOCKERS.reduce((b, id) => (Math.hypot(...partSpot(id).map((v, i) => v - t.at[i])) < Math.hypot(...partSpot(b).map((v, i) => v - t.at[i])) ? id : b)), here = Math.hypot(...partSpot(gear).map((v, i) => v - t.at[i])) < 1.5; t.job = job; t.t = 0; if (!t.locker || here) { t.locker = gear; t.stage = 1; t.way = null; } else { t.stage = 2; t.way = path; } return; }
   if (!t.job && t.stage === 0) { const home = partSpot(t.home); if (Math.hypot(...home.map((v, i) => v - t.at[i])) > 1) { const w = wayFor(s, t.at, home); if (w) { t.stage = 4; t.way = w; t.t = 0; } } else t.locker = null; }
 }
@@ -189,7 +189,7 @@ export function step(g, s, dt) {
 export function order(g, s, m) {
   const d = s.dmg; if (m.a === 'way') return door(g, s, m); if (m.want !== undefined) { if (!(m.want in WANT)) return 'no such priority'; d.want = m.want; }
   if (m.first !== undefined) { const known = m.first === null || ids.includes(m.first) || ROWS.has(m.first) || DOORS.some((o) => o.id === m.first) || d.holes.some((h) => h.n === m.first); if (!known) return 'no such place'; d.first = m.first; } if (m.diesel !== undefined) d.dieselOn = !!m.diesel;
-  if (m.give !== undefined) { if (!ids.includes(m.give) || m.give === 'command') return 'that room can\'t be given up'; if (!d.gone.has(m.give)) { d.gone.add(m.give); for (const o of DOORS) if (o.rooms.includes(m.give)) { const q = d.doors.get(o.id); if (!stuck(q)) Object.assign(q, { st: 'shut', t: 0, by: null }); } } } d.touched = true; d.think = 0; return null;
+  if (m.give !== undefined) { if (!ids.includes(m.give) || m.give === 'command') return 'that room can\'t be given up'; if (!d.gone.has(m.give)) { d.gone.add(m.give); for (const o of DOORS) if (o.rooms.includes(m.give)) { const q = d.doors.get(o.id); if (!stuck(q)) Object.assign(q, { st: 'shut', t: 0, by: null }); } } } d.touched = true; d.think = 0; for (const t of d.teams) t.anew = true; return null;
 }
 function door(g, s, m) {
   const d = s.dmg, q = d.doors.get(m.id), o = opening(next, m.id); if (!q || !o) return 'no such door'; if (stuck(q)) return q.st === 'torn' ? 'the door is torn off' : 'the door is jammed'; if (o.rooms.some((r) => d.gone.has(r))) return 'that room has been given up'; const to = m.open ? 1 : 0; if (to && held(s, o)) return 'water holds the door'; if ((q.st === 'open' && to) || (q.st === 'shut' && !to)) return null;

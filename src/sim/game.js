@@ -1526,7 +1526,7 @@ export class Game {
   strike(s, damage, by, cause, flood, at) {
     const broken = [];
     const z = !at ? null : flood && damage >= DENT.hole ? hole(this, s, at, cause) : dentOf(this, s, at, damage, cause); // flooding without a hole comes in through seams that have opened
-    if (s.dmg) broken.push(...harmOf(s).struck(this, s, { damage, cause, flood, at, fast: !!at?.fast, light: !!at?.harm }));
+    if (s.dmg) harmOf(s).struck(this, s, { damage, cause, flood, at, mark: at && flood && damage >= DENT.hole ? s.scars.at(-1) : null, fast: !!at?.fast, light: !!at?.harm });
     else if (flood) {
       s.flood = Math.min(3, s.flood + flood);
       const here = at ? systemsAt(z, boatOf(s).systems) : SYSTEMS, sound = here.filter((k) => s.sys[k] <= 0);
