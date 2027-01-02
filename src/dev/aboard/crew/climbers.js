@@ -2,7 +2,7 @@
 // their ladder themselves (mind.js). The rungs of the ways out are where tools/boat/model/trunks.py makes them
 import { RUNG, FROM, sideOf } from './points.js';
 import { TRUNKS } from '../hatches.js';
-export const HANGS = 0.37; // from the rungs to the middle of the body
+export const HANGS = 0.37, EYE_OFF = 0.23; // from the rungs to the middle of the body, and to the eyes
 // Where two rungs are close together or far apart a climber keeps the rhythm, and the knees take up the difference
 const even = (l) => { for (let n = 0; n < 4; n++) l = l.map((y, i) => ((i ? l[i - 1] : y - EACH) + y + (i < l.length - 1 ? l[i + 1] : y + EACH)) / 3); return l; };
 const EACH = 0.29, rows = (y0, y1) => { const l = []; for (let y = y0 + 0.16; y < y1 - 0.03; y += EACH) l.push(y); return l; }, WAYS = Object.fromEntries(Object.entries(TRUNKS).map(([k, t]) => [k, { ...t, steps: [t.foot, ...rows(t.foot + 0.01, t.low + 0.18), ...rows(t.low + 0.10, t.top - 0.06)].filter((y, i, l) => !i || y > l[i - 1] + 0.12), rungs: t.at[1] - (k === 'sail' ? 0.37 : 0.43) }])); for (const w of Object.values(WAYS)) w.beat = even(w.steps);
