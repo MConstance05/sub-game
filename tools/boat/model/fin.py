@@ -13,7 +13,7 @@ FRAMES = np.arange(Z0 + .55, Z1, .72); LEVELS = (8.80, 9.75, 10.60, 11.45) # the
 
 def ladder(m, y0, y1, z, feet=False, half=.17, rail=GALV): # flat bars on edge, and round rungs welded through them with a rough sleeve to tread on
     for s in (-half, half):
-        m.box(.014, y1 - y0, .062, rail, 'steel', r=.004, at=(s, (y0 + y1) / 2, z)); m.box(.0155, y1 - y0 - .02, .010, rail, 'steel', r=.002, at=(s, (y0 + y1) / 2, z - .020))
+        m.box(.014, y1 - y0, .062, rail, 'steel' if rail == GALV else 'paint', r=.004, at=(s, (y0 + y1) / 2, z)); m.box(.0155, y1 - y0 - .02, .010, rail, 'steel' if rail == GALV else 'paint', r=.002, at=(s, (y0 + y1) / 2, z - .020))
     for y in np.arange(y0 + .16, y1 - .03, RUNG):
         m.pipe([[-half - .012, y, z], [half + .012, y, z]], .0125, STEEL, 'steel', 9, step=1); m.pipe([[-half + .028, y, z], [half - .028, y, z]], .0155, 0x33383a, 'grit', 10, step=1)
         for s in (-1, 1): m.pipe([[s * (half - .012), y, z], [s * (half - .004), y, z]], [.0135, .020], rail, 'steel', 8, step=1, caps=False) # the weld

@@ -12,6 +12,7 @@ import { canTriangles } from './deckshape.js';
 
 // The edge of a hatch in the deck down to the seat of its lid, [radius, height], as tools/boat/model/hull.py (people) builds it. It belongs to the hull, so nothing of the rooms may cover it: seen at a slant one looks over it into the trunk
 const SEAT = [[0.68, 0], [0.68, -0.17], [0.61, -0.17]];
+const DOGS = Math.PI / 10; // how far the ring with the claws turns before a lower lid is free (tools/boat/model/lids.py, LOOSE)
 const LIDS = { fore: 'hatch.fore', aft: 'hatch.aft' }, FAR = 30, NEAR = 0.12, turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const about = (o, a) => { const [x, y, z] = o.pivot; return new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(...o.axis), a)).multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z)); };
 // The holes between inside and outside: { id, name of the hatch, p: outline, n: the way out, lid: [pivot, axis, angle, size, middle while shut] }
@@ -82,9 +83,9 @@ export function createDeck(ship, env) {
       wrap();
       const turnIt = (zone, id, v, away = false) => { const r = ship.rooms.room(zone), o = r?.movers.get(id); if (o) r.move(id, v * (o.turn ?? 0), 0, null, away); };
       // A wheel goes round on its lid, and with it
-      const spin = (zone, id, lid, v, away = false) => { const r = ship.rooms.room(zone), o = r?.movers.get(id), l = r?.movers.get(lid); if (!o || !l) return; const key = away ? 'away' : v; if (o.was === key) return; o.was = key; if (away) { r.pose(id, null, true); return; } if (v === 0) { r.pose(id, null); return; } r.pose(id, about(l, swung(v) * l.turn).multiply(about(o, Math.min(1, v / 0.3) * 4.2))); };
+      const spin = (zone, id, lid, v, away = false, by = 4.2) => { const r = ship.rooms.room(zone), o = r?.movers.get(id), l = r?.movers.get(lid); if (!o || !l) return; const key = away ? 'away' : v; if (o.was === key) return; o.was = key; if (away) { r.pose(id, null, true); return; } if (v === 0) { r.pose(id, null); return; } r.pose(id, about(l, swung(v) * l.turn).multiply(about(o, Math.min(1, v / 0.3) * by))); };
       for (const [k, t] of Object.entries(TRUNKS)) {
-        const low = hatches.get(`hatch.${k}.low`), up = hatches.get(`hatch.${k}.top`); for (const [zone, h] of [[t.into, low], [t.own, low], [t.own, up], ...(k === 'sail' ? [['sail', up]] : [])]) { const away = me.outdoors && h === up && k !== 'sail'; /* from the deck one sees the lid of the hull itself */ turnIt(zone, h.id, swung(h.v), away); spin(zone, h.id.replace('hatch', 'wheel'), h.id, h.v, away); }
+        const low = hatches.get(`hatch.${k}.low`), up = hatches.get(`hatch.${k}.top`); for (const [zone, h] of [[t.into, low], [t.own, low], [t.own, up], ...(k === 'sail' ? [['sail', up]] : [])]) { const away = (me.outdoors && h === up && k !== 'sail') || (h === low && zone === t.own && swung(h.v) > 0); /* from the deck one sees the lid of the hull itself, and the lower lid hangs in the room as soon as it moves */ turnIt(zone, h.id, swung(h.v), away); spin(zone, h.id.replace('hatch', 'wheel'), h.id, h.v, away); if (h === low) spin(zone, `dogs.${k}.low`, h.id, h.v, away, DOGS); }
         const down = hatches.ladders[k].v; ship.rooms.room(t.into)?.move(`ladder.${k}`, 0, (1 - down) * 1.5, null, down === 0); // the ladder comes down into the room once the lid is out of its way
       }
       turnIt('sail', SAILDOOR.id, hatches.open(SAILDOOR.id)); turnIt('sail', 'flap', flap);

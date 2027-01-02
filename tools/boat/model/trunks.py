@@ -18,6 +18,8 @@ def cut_round(m, x, z, r, y):
     """Takes away what was drawn so far inside an upright tube above y: lagging and frames where a hatch goes through. Its ragged edge belongs behind a ring"""
     n = 0
     for i, (P, F) in enumerate(zip(m.P, m.F)): c = P[F - n].mean(1); keep = (np.hypot(c[:, 0] - x, c[:, 2] - z) > r) | (c[:, 1] < y); m.F[i] = F[keep]; n += len(P)
+def hinge(m, r, y, up): # two arms and the spring that carries most of the weight
+    for s in (-.16, .16): m.box(.05, .035, .24, STEEL, 'steel', r=.006, at=(s, y + up * .045, r - .04)); m.rod(.026, .05, STEEL, 'steel', 12, at=(s, y - .02, r + HINGE))
 def way_out(m, k, floor=2.9):
     """The hatch in the ceiling of a room, from below: instead of what was drawn there before. Call it after lining, frames and pipes"""
     w = WAYS[k]; r, y, z = CLEAR[k], w['low'], w['z']; out = r + .15; cut_round(m, 0, z, r + .08, y - .02)
@@ -32,9 +34,9 @@ def way_out(m, k, floor=2.9):
         with m.push((0, 0, 0), ('y', FOLD[k])):
             deep = DEEP[k] - .02; lids.drop_seat(m, r, y - .02, deep); turned = dict(turn=DOWN, lid=DOWN, up=[0, -1, 0]) # its upper side is lit as it looks when it has folded back
             with m.mover(f'hatch.{k}.low', (0, y - DEEP[k], r + lids.AXIS), (1, 0, 0), **turned): lids.drop_under(m, r, y - .02, deep); lids.drop_top(m, r, y - .02)
-            with m.mover(f'dogs.{k}.low', (0, y, 0), (0, 1, 0), with_=f'hatch.{k}.low', by=lids.LOOSE): lids.drop_dogs(m, r, y - .02)
+            with m.mover(f'dogs.{k}.low', (0, y, 0), (0, 1, 0), with_=f'hatch.{k}.low'): lids.drop_dogs(m, r, y - .02)
             with m.mover(f'wheel.{k}.low', (0, y, 0), (0, 1, 0), with_=f'hatch.{k}.low'): lids.drop_wheel(m, r, y - .02)
-        with m.mover(f'ladder.{k}', (0, 0, 0), (0, 1, 0), hidden=True): ladder(m, floor + .01, y + .18, -r + .07, feet=True)
+        with m.mover(f'ladder.{k}', (0, 0, 0), (0, 1, 0), hidden=True): ladder(m, floor + .01, y + .18, -r + .07, feet=True, rail=K['yellow'])
 
 def chamber(boat, k):
     """A trunk from the lower hatch to the upper one"""

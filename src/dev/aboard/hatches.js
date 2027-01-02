@@ -9,7 +9,7 @@ export const LEVELS = { deck: TOP, grate: GRATE, bridge: COCKPIT };
 // The ways out: names, places and rooms from the description (openings.js). at: [x, z] middle; r: clear radius; foot: the deck its ladder stands on; low, top: how high the two hatches lie;
 // end: how high the ladder goes; into: the room below; own: the trunk between the hatches; lands: where one comes out
 const way = (k, low, top, end, lands, name) => { const a = opening(next, `hatch.${k}.low`), t = next.trunks.find((q) => q.id === k); return { name, at: [...t.at], r: t.r - 0.05, area: a.area, foot: 2.9, low, top, end, into: a.a, own: a.b, lands }; };
-export const TRUNKS = { fore: way('fore', 5.28, TOP, TOP, 'deck', 'forward escape trunk'), sail: way('sail', 5.45, GRATE + 0.05, COCKPIT, 'bridge', 'way up into the sail'), aft: { ...way('aft', 5.15, TOP, TOP, 'deck', 'after escape trunk'), door: 'reactor-auxiliary' } }; // door: it swings where the ladder comes down
+export const TRUNKS = { fore: way('fore', 5.28, TOP, TOP, 'deck', 'forward escape trunk'), sail: way('sail', 5.45, GRATE + 0.05, COCKPIT, 'bridge', 'way up into the sail'), aft: { ...way('aft', 5.15, TOP, TOP, 'deck', 'after escape trunk'), door: 'reactor-auxiliary', port: true } }; // door: it swings where the ladder comes down
 export const SAILDOOR = { id: 'door.sail', name: 'door of the sail', at: [1.42, GRATE + 0.07, -13.3], wide: 0.66, tall: 1.66 };
 const WHEEL = 0.3, TIME = 2.6, PASS = 0.9, clamp = (v, a, b) => Math.min(b, Math.max(a, v)); // the first part of the way turns the wheel, the rest swings the lid
 /** How far the lid itself stands open, 0 to 1 */
@@ -17,10 +17,10 @@ export const swung = (v) => clamp((v - WHEEL) / (1 - WHEEL), 0, 1);
 // Why not, in the words the player reads
 export const WHY = { sea: 'The sea is over it', gone: 'It is destroyed', jammed: 'It is jammed', water: 'There is water on the other side', somebody: 'Somebody is in the way', pours: 'The water pours in too hard. Shut the lower hatch', door: 'The ladder is up. Shut the door beside it first', soon: null, wash: 'The bow throws water over it. Slow down first' };
 
-// The lower lid swings down into the room, about a hinge astern of the hatch, and comes to rest under the ceiling there (tools/boat/model/trunks.py). On the way it passes about 1.1 m above the deck.
+// The lower lid swings down into the room, about a hinge beside the hatch, and comes to rest under the ceiling there: astern, or to port at the after trunk, where the launch tubes stand astern (tools/boat/model/trunks.py). On the way it passes about 1.1 m above the deck.
 // Where nobody may stand meanwhile: [x0, x1, z0, z1], in the boat's metres, on the deck the ladder stands on
-const ARM = 0.19, EDGE = 0.1, STAND = 0.24, WAITS = { calm: 3, hurry: 1.2 }; // the hinge lies so far behind the edge of the hatch; room round the lid; half a person; how long it waits for somebody who doesn't step aside, seconds
-export const swingOf = (k) => { const t = TRUNKS[k], r = t.r + 0.05, [x, z] = t.at; return [x - r - EDGE, x + r + EDGE, z - r - EDGE, z + r + ARM + 2 * r + 0.25]; };
+const ARM = 0.2, EDGE = 0.1, STAND = 0.24, WAITS = { calm: 3, hurry: 1.2 }; // the hinge lies so far behind the edge of the hatch; room round the lid; half a person; how long it waits for somebody who doesn't step aside, seconds
+export const swingOf = (k) => { const t = TRUNKS[k], r = t.r + 0.05, [x, z] = t.at; const far = 3 * r + ARM + 0.25, w = r + EDGE; return t.port ? [x - far, x + w, z - w, z + w] : [x - w, x + w, z - w, z + far]; };
 export const inSwing = (k, [x, y, z], more = STAND) => { const b = swingOf(k); return Math.abs(y - TRUNKS[k].foot) < 1.2 && x > b[0] - more && x < b[1] + more && z > b[2] - more && z < b[3] + more; };
 /** The nearest place beside the swing that somebody standing in it can walk to straight, or null. stops(x, y, z): whether one can't stand there */
 export function asideOf(k, at, stops) {

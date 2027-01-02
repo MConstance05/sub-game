@@ -305,7 +305,7 @@ def overhead(m, frames, lights):
     # Pipes: [x, height, radius, colour, name, valves at]
     PIPES = [(-.18, 2.50, .035, K['pale'], 'TRIM', (-21.2,)), (-.06, 2.51, .022, K['blue'], 'LP AIR', (-20.9, -14.8)), (.06, 2.50, .045, K['green'], 'AUX SEA WATER', (-22.6, -16.1)), (.22, 2.51, .026, K['pale'], 'CHILL WTR', ()), (.31, 2.51, .026, K['pale'], 'CHILL WTR', ()), (.46, 2.49, .03, K['red'], 'FIRE MAIN', (-17.3,)), (.62, 2.48, .02, K['blue'], 'HP AIR', ()), (.70, 2.48, .02, K['blue'], 'HP AIR', ()), (1.24, 2.33, .03, K['pale'], 'HYD SUPPLY', (-20.2,)), (1.33, 2.31, .02, K['pale'], 'HYD RETURN', ()), (-1.03, 2.36, .032, K['pale'], 'DRAIN', (-15.4,)), (-1.14, 2.33, .02, K['brass'], 'OXYGEN', ()), (-1.24, 2.31, .026, K['pale'], 'POTABLE', (-21.9,)), (2.12, 1.98, .028, 0x717c76, 'REFRIG', ()), (-2.12, 1.98, .028, 0x717c76, 'REFRIG', ())]
     # those that would cross the hatch to the sail go round it, each in its turn so that they keep their distance: {x: [where to, height there, turn]}
-    ROUND = {-.18: (.60, 2.315, 5), -.06: (.67, 2.315, 4), .46: (.785, 2.41, 0), .31: (.715, 2.41, 1), .22: (.655, 2.41, 2), .06: (.575, 2.41, 3)}; clear_ = lambda q, x: x not in ROUND or not -20.35 < q < -17.3
+    ROUND = {-.18: (.60, 2.315, 5), -.06: (.67, 2.315, 4), .46: (.825, 2.41, 0), .31: (.755, 2.41, 1), .22: (.695, 2.41, 2), .06: (.612, 2.41, 3)}; clear_ = lambda q, x: x not in ROUND or not -20.35 < q < -17.3
     for x, h, r, c, name, vs in PIPES:
         band = c; tone = K['pale'] if name not in ('HP AIR', 'OXYGEN', 'LP AIR') else K['steel']; ink_ = c in (K['red'], K['blue'], K['green']); kink = (.045, .09)[int(r > .025)] * (1 if x > 0 else -1) * (abs(x) < .8) * (x not in ROUND) # pipes are plain, what is in them is told by bands; each steps aside once
         zk = za + 3.0 + (abs(x) * 7.7) % 4.5; m.pipe([[x, y(h), za], [x, y(h), zk], [x + kink * .4, y(h) + .02, zk + .16], [x + kink * .4, y(h) + .02, zk + 1.05], [x, y(h), zk + 1.21], [x, y(h), zb]] if kink else [[x, y(h), za], [x, y(h), -20.25 + .08 * ROUND[x][2]], [x + .05, y(ROUND[x][1]), -20.10 + .08 * ROUND[x][2]], [ROUND[x][0], y(ROUND[x][1]), -19.76 + .08 * ROUND[x][2]], [ROUND[x][0], y(ROUND[x][1]), -18.06 - .08 * ROUND[x][2]], [x + .05, y(ROUND[x][1]), -17.72 - .08 * ROUND[x][2]], [x, y(h), -17.57 - .08 * ROUND[x][2]], [x, y(h), zb]] if x in ROUND else [[x, y(h), za], [x, y(h), zb]], r, tone, 'steel' if tone == K['steel'] else 'paint', 12 if r > .03 else 9, bend=.06, step=.18)
@@ -343,9 +343,9 @@ def overhead(m, frames, lights):
     for k, z in enumerate((-22.4, -19.5, -16.6, -13.9)):
         for s in (-1, 1):
             with m.push((s * 1.36, y(2.14), z + s * .35), ('x', np.pi / 2)): m.box(.17, .17, .07, K['graphite'], r=.01); m.box(.13, .13, .004, K['dark'], 'grille', at=(0, 0, .036)) if (k + (s > 0)) % 2 else [m.rod(.018, .035, K['brass'], n=10, at=(-.05 + j * .05, 0, .0)) for j in range(0)]
-    for z in (-21.35, -17.25, -14.4):
+    for z in (-21.35, -16.90, -14.4): # not where the lid of the hatch to the sail comes to rest
         for s in (-1, 1):
-            air(m, s * .36, y(2.17), z)
+            air(m, s * (.36 if z != -16.90 else .28), y(2.17), z)
     for z in (-22.8, -20.5, -17.0, -13.6): m.turned([[0, -.09], [.02, -.088], [.02, -.084], [.006, -.08], [.006, -.05], [.012, -.045], [.012, 0]], K['brass'], 'steel', 10, at=(.46, y(2.46), z))
 
 def walls(m, boat, frames):
