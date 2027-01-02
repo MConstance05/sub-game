@@ -45,12 +45,12 @@ export function createRoom(data, surfaces, words, { screens = null, keep = true 
   const solidShader = {
     vertexShader: `attribute vec4 aColor, aLight; varying vec3 vP, vN, vC; varying vec2 vU; varying vec4 vL; flat varying int vS; uniform float uPer[${SURFACES.length}]; ${NOISE} ${HURT} ${BENT}
     #ifdef TORN_OPEN
-    attribute vec3 aMove; attribute vec4 aWear; attribute float aBit; varying vec3 vRest; varying vec4 vWear; varying float vBit; uniform float uFlat; uniform vec4 uBits[${MOST_BITS * 2}];
+    attribute vec3 aMove; attribute vec4 aWear; attribute float aBit; varying vec3 vRest; varying vec4 vWear; varying float vBit; uniform float uFlat, uGive; uniform vec4 uBits[${MOST_BITS * 2}];
     vec3 spun(vec3 p, vec4 q) { return p + 2.0 * cross(q.xyz, cross(q.xyz, p) + q.w * p); }
     #endif
     void main() { vec4 w = modelMatrix * vec4(position, 1.0);
     #ifdef TORN_OPEN
-      vRest = position; vWear = aWear; vBit = aBit; vN = normal; if (aBit > 0.5) { int k = (int(aBit + 0.5) - 1) * 2; w.xyz = spun(position, uBits[k + 1]) + uBits[k].xyz; vN = spun(normal, uBits[k + 1]); } else w.xyz = position + aMove * (1.0 - 0.9 * uFlat * aWear.z); vP = w.xyz;
+      vRest = position; vWear = aWear; vBit = aBit; vN = normal; if (aBit > 0.5) { int k = (int(aBit + 0.5) - 1) * 2; w.xyz = spun(position, uBits[k + 1]) + uBits[k].xyz; vN = spun(normal, uBits[k + 1]); } else w.xyz = position + aMove * uGive * (1.0 - 0.9 * uFlat * aWear.z); vP = w.xyz;
     #else
       w.xyz = bent(w.xyz); vP = w.xyz; vN = mat3(modelMatrix) * normal;
     #endif
@@ -101,7 +101,7 @@ export function createRoom(data, surfaces, words, { screens = null, keep = true 
   for (const o of loose) { const q = share(); q.setIndex(new THREE.BufferAttribute(o.list, 1)); o.m = new THREE.Mesh(q, solid.material); o.m.frustumCulled = false; o.m.matrixAutoUpdate = false; g.add(o.m); }
   // What holes have torn open, each drawn from its own list (damage/rend.js), in the same light and the same water
   const rents = new Map(), rent = (d, n) => { const q = new THREE.BufferGeometry(), put_ = (k, name, each, norm) => q.setAttribute(name, new THREE.BufferAttribute(d[k], each, norm)); put_('position', 'position', 3); put_('move', 'aMove', 3); put_('normal', 'normal', 4, true); put_('uv', 'uv', 2); put_('color', 'aColor', 4, false); put_('light', 'aLight', 4, true); put_('wear', 'aWear', 4, true); put_('bit', 'aBit', 1, false); q.setIndex(new THREE.BufferAttribute(d.index, 1)); q.boundingSphere = ball; for (const a of [...Object.values(q.attributes), q.index]) a.onUpload(function () { this.array = new this.array.constructor(0); });
-    const m = new THREE.Mesh(q, new THREE.ShaderMaterial({ ...solidShader, defines: { TORN_OPEN: 1 }, side: THREE.DoubleSide, uniforms: { ...u, uFlat: { value: 0 }, uBits: { value: Array.from({ length: MOST_BITS * 2 }, (_, i) => new THREE.Vector4(0, i & 1 ? 0 : -99, 0, i & 1)) } } })); m.frustumCulled = false; m.matrixAutoUpdate = false; g.add(m); rents.set(n, { m, bits: d.bits ?? [], pieces: d.pieces ?? [], uniforms: m.material.uniforms }); return rents.get(n); };
+    const m = new THREE.Mesh(q, new THREE.ShaderMaterial({ ...solidShader, defines: { TORN_OPEN: 1 }, side: THREE.DoubleSide, uniforms: { ...u, uFlat: { value: 0 }, uGive: { value: 1 }, uBits: { value: Array.from({ length: MOST_BITS * 2 }, (_, i) => new THREE.Vector4(0, i & 1 ? 0 : -99, 0, i & 1)) } } })); m.frustumCulled = false; m.matrixAutoUpdate = false; g.add(m); rents.set(n, { m, bits: d.bits ?? [], pieces: d.pieces ?? [], uniforms: m.material.uniforms }); return rents.get(n); };
   if (keep) { const z = (T, k) => new T(3 * k); rent({ position: z(Float32Array, 3), move: z(Float32Array, 3), normal: z(Int8Array, 4), uv: z(Float32Array, 2), color: z(Uint8Array, 4), light: z(Uint8Array, 4), wear: z(Uint8Array, 4), bit: z(Uint8Array, 1), index: new Uint32Array([0, 1, 2]) }, 'warm'); } // its program is there before anybody is hit
   // What can come loose: one list while all of it stands where it belongs, a mesh for each from then on
   const calm = things.length ? share() : null, calmM = calm && new THREE.Mesh(calm, solid.material); if (calm) { const all = new Uint32Array(things.reduce((n, o) => n + o.list.length, 0)); let n = 0; for (const o of things) { all.set(o.list, n); n += o.list.length; } calm.setIndex(new THREE.BufferAttribute(all, 1)); calmM.frustumCulled = false; calmM.matrixAutoUpdate = false; g.add(calmM); }
@@ -109,7 +109,8 @@ export function createRoom(data, surfaces, words, { screens = null, keep = true 
   const handed = []; // shapes that only carried one list of numbers to the card
   const me = { group: g, solid, rents, adrift,
     // hole: from tear.js, d: what rend.js made of this room there. null takes it away
-    tear(hole, d, i) { if (!d) { for (const k of [hole.n, `${hole.n} patch`]) { const q = rents.get(k); if (q) { g.remove(q.m); q.m.geometry.dispose(); q.m.material.dispose(); rents.delete(k); } } u.uRent.value[i].set(0, 0, 0, 0); return null; } u.uRent.value[i].set(hole.z, hole.a, hole.reach, hole.far); u.uRound.value[i] = hole.R; this.stale = true; if (d.patch) rent(d.patch, `${hole.n} patch`).m.visible = false; return rent(d, hole.n); },
+    tear(hole, d, i) { if (!d) { for (const k of [hole.n, `${hole.n} patch`]) { const q = rents.get(k); if (q) { g.remove(q.m); q.m.geometry.dispose(); q.m.material.dispose(); rents.delete(k); } } u.uRent.value[i].set(0, 0, 0, 0); return null; } u.uRent.value[i].set(hole.z, hole.a, hole.reach, hole.far); u.uRound.value[i] = hole.R; this.stale = true; return rent(d, hole.n); },
+    patch(d, n) { rent(d, `${n} patch`).m.visible = false; },
     // A loose chair, pushed back from its table by so many metres
     slide(id, by) { const o = loose.find((q) => q.c.id === id); if (!o || o.by === by) return; o.by = by; o.m.matrix.makeTranslation(-Math.sin(o.c.h) * by, 0, Math.cos(o.c.h) * by); o.m.matrixWorldNeedsUpdate = true; }, fine, dots, data, uniforms: u, target, movers,
     // Draws only the stretches in view, and the small things only within `near` metres
