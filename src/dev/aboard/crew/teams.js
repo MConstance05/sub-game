@@ -4,6 +4,7 @@ import next from '../../boats/next.js';
 import { teamsOf, jobsOf, holesOf, shareOf, openState, isOpen, behind, levelOf, upOf, partOf } from '../../damage/read.js';
 import { openings } from '../../boats/openings.js';
 import { vessel } from '../../damage/rooms.js';
+import { closesAt } from '../../damage/carry.js';
 export const HOMES = ['lockers.lobby', 'repair.aft'], DEEP = 1.25, WET = 0.45; // metres of water: over the chest, and where even those at a station get up and leave
 const DRIPS = 0.02; // metres of water over the sill of a shut door: with more the crew does not open it (damage/doors.js)
 const SMOKES = 90, CALMS = 25; // seconds
@@ -16,7 +17,7 @@ export const inTheWay = (x, y, z) => next.doors.some((d) => Math.abs(d.at[1] - y
 const yaw = (from, to) => Math.atan2(to[0] - from[0], -(to[2] - from[2]));
 // Two places to stand at a spot, the second beside the first. clear: whether somebody can work there now (nobody lies there)
 export function createTeams(ways, clear = () => true) {
-  const dread = new Map(), torn = new Map(), known = new Map(), stand = (key, at, on) => { let o = known.get(key); if (!o) { if (known.size > 200) known.clear(); o = ways.places(...at, 8, 0.62).map(([x, z]) => ({ x, y: at[1], z, h: on ? yaw([x, 0, z], on) : 0, on })); if (!o.length) return null; known.set(key, o); } const free = o.filter((q) => clear(q.x, q.y, q.z)); return [free[0] ?? o[0], free[1] ?? o[1] ?? o[0]]; };
+  const dread = new Map(), torn = new Map(), known = new Map(), stand = (key, at, on, both = false /* they lift together, so the second stands as close to it as the first */) => { let o = known.get(key); if (!o) { if (known.size > 200) known.clear(); o = ways.places(...at, 8, 0.62).map(([x, z]) => ({ x, y: at[1], z, h: on ? yaw([x, 0, z], on) : 0, on })); if (!o.length) return null; if (both) o.sort((a, b) => Math.hypot(a.x - on[0], a.z - on[2]) - Math.hypot(b.x - on[0], b.z - on[2])); known.set(key, o); } const free = o.filter((q) => clear(q.x, q.y, q.z)); return [free[0] ?? o[0], free[1] ?? o[1] ?? o[0]]; };
   // Two jobs out of three are done on the knees, if the piece has anything at that height
   const low = (job) => { const on = touches(job.target, job.at, 0.68), y = on ? on[1] - floor(job.at[1]) : 9; return job.n % 3 && y > 0.5 && y < 0.84 ? on : touches(job.target, job.at); };
   const floor = (y) => ways.decks.find((d) => d <= y + 0.05) ?? ways.decks.at(-1);
@@ -26,7 +27,7 @@ export function createTeams(ways, clear = () => true) {
     // What each team asks of its people now: Map of number -> { stage, step, places: [two], job }, and null for a team that is lost. Undefined while nothing is hurt
     read(me) {
       if (!me?.dm?.t) return null; const out = new Map(HOMES.map((_, n) => [n, null])), jobs = new Map(jobsOf(me).map((j) => [j.n, j])), holes = new Map(holesOf(me).map((h) => [h.n, h]));
-      for (const t of teamsOf(me)) { const job = jobs.get(t.job) ?? null, stage = t.stage ?? (job ? (Math.hypot(...job.at.map((v, i) => v - t.at[i])) < 1 ? 'at work' : 'on the way') : 'ready'); let places = null; if (stage === 'fetching') places = locker(t.locker ?? HOMES[t.n]); else if (job) { const on = (job.kind === 'plug' ? holes.get(job.target)?.at : low(job)) ?? [job.at[0], job.at[1] + 1, job.at[2] - 1]; places = stand(`${job.kind}.${job.target}.${job.at}`, [job.at[0], floor(job.at[1]), job.at[2]], on); } const hole = job?.kind === 'plug' ? holes.get(job.target) : null; out.set(t.n, { stage, job, places, step: !hole || hole.left < 0.2 ? 2 : hole.left < 0.5 ? 1 : 0 }); }
+      for (const t of teamsOf(me)) { const job = jobs.get(t.job) ?? null, stage = t.stage ?? (job ? (Math.hypot(...job.at.map((v, i) => v - t.at[i])) < 1 ? 'at work' : 'on the way') : 'ready'); let places = null; if (stage === 'fetching') places = locker(t.locker ?? HOMES[t.n]); else if (job) { const on = (job.kind === 'plug' ? holes.get(job.target)?.at : low(job)) ?? [job.at[0], job.at[1] + 1, job.at[2] - 1]; places = stand(`${job.kind}.${job.target}.${job.at}`, [job.at[0], floor(job.at[1]), job.at[2]], on, job.kind === 'plug'); } const hole = job?.kind === 'plug' ? holes.get(job.target) : null; out.set(t.n, { stage, job, places, step: !hole || hole.left < (closesAt(hole) > 0.5 ? 0.01 : 0.2) ? 2 : hole.left < closesAt(hole) ? 1 : 0 }); }
       return out;
     },
     // The water in the whole compartment somebody is in, 0 to 1

@@ -131,9 +131,9 @@ These go before everything new; port and dry dock wait. Agreements between the t
 | --- | --- | --- |
 | 9.1 | **First.** Escape hatches and ladders work every time: one press one action, nothing shuts while somebody goes in, out or climbs; every hatch, both directions, low frame rates, several players; the whole climb animated | ● all three ways, both directions, two players at once and with a depth ordered, played on the owner's computer on 2 January; the lower lids now fold down into the room, their look is being corrected |
 | 9.2 | Dive within 5 to 8 s in the ordinary case, at once if all are inside and everything is shut; people return and hatches shut at the same time; emergency dive with a warning for those outside | ● goes at once if all are in; 5 s of warning in an emergency dive, hatch reached in time, too late, and second player on the ladder played; the crew at the helm no longer ends it |
-| 9.3 | Damage reworked completely: thickness of the hull, torn and bent metal, structure, pipes, cables, insulation and machines behind it; holes of different shapes; inside and outside belong together; light and water right through the opening; convincing break-up with decks, rooms and machines; patches that fit; no outlines, floating parts or black objects. **One compartment damaged, flooded and repaired is shown to the owner first** | ◐ first example of one missile room shown; the owner calls it considerably better and asks for another pass (section 10) |
-| 9.4 | Nothing floats that wasn't there before: no balls, no planks. Loose things come from the room and float, sink or soak | ◐ invented debris gone; 619 things of the living quarters and the after end are marked as loose, moving them waits for the damage branch |
-| 9.5 | Better water: through holes and doors, down ladders, round equipment; jets, splashes, foam, surface | ◐ with 9.3 |
+| 9.3 | Damage reworked completely: thickness of the hull, torn and bent metal, structure, pipes, cables, insulation and machines behind it; holes of different shapes; inside and outside belong together; light and water right through the opening; convincing break-up with decks, rooms and machines; patches that fit; no outlines, floating parts or black objects. **One compartment damaged, flooded and repaired is shown to the owner first** | ◐ the missile room and the mess approved by the owner, now in every compartment; torn ends of a boat that breaks are new |
+| 9.4 | Nothing floats that wasn't there before: no balls, no planks. Loose things come from the room and float, sink or soak | ● in every compartment |
+| 9.5 | Better water: through holes and doors, down ladders, round equipment; jets, splashes, foam, surface | ● jets, splashes, water running down things and the surface, in every compartment |
 | 9.6 | About 40 to 55 of the crew up and visible, others resting; routines and destinations, no standing about | ◐ 47 up at the start of a day, 54 at most when the living quarters are hit and the sleepers there get up: tested (`test/crew-moves.test.js`, `src/dev/aboard/crew/shifts.js`); waking and leaving seen on film |
 | 9.7 | Movement reviewed in slow motion and at different frame rates: legs, walking, turning, stopping, ladders, hatches, kneeling, repairing, carrying, bracing, being hurt, lying, recovering, wading. Hurt and repairing people told apart at a glance. The same faults looked for on the other ships | ◐ walking, falling, lying, recovering, door wheels and repairing seen on film, walking and falling slowed. After two more films corrected and seen: arms while wading, kneeling after a knock, passing somebody hurt, turning to a ladder, climbing and getting off, room between people who run. Hatches to the outside open. Other ships measured, not changed: shoes slide at 0.5 to 0.7 m/s in the half second of starting and stopping and at about 1.1 m/s in turns on the spot; walking 0.03 to 0.18 m/s. They lack the footwork of `crew/figure.js` |
 | 9.8 | Outside at eye level: inside of the sail and its ladder, bridge, hatches with hinges, seals and locks, deck, masts, openings; no gaps, overlaps or flicker | ◐ first part joined (inside of the sail, ladders, deck hatches, bridge, deck surface); masts, search for gaps and the independent review follow |
@@ -144,16 +144,16 @@ These go before everything new; port and dry dock wait. Agreements between the t
 
 ## 10. After the first example of the new damage (2 January 2027, afternoon)
 
-"Considerably better", but not approved for the whole boat. **The improved missile room and a second example in a very different compartment are shown to the owner before the damage goes into any other room.**
+"Considerably better", but not approved for the whole boat. (Both rooms shown and approved for every compartment on 2 January 2027, 07:40 UTC, once the last faults were corrected.) **The improved missile room and a second example in a very different compartment are shown to the owner before the damage goes into any other room.**
 
 | | Requirement | State |
 | --- | --- | --- |
-| 10.1 | The breach from outside looks destroyed by force: buckled plates round it, layers of the structure laid open, torn metal with its thickness, no cut-out edges | – |
-| 10.2 | Equipment, walls, cables and fittings around it are hurt as well, less and less with distance, not only at the hole | – |
-| 10.3 | Water under pressure: turbulent jets, mist, splashing off equipment, running down what is near | – |
-| 10.4 | Repairs that would hold: no timber through the missile tubes, and no opening left under the finished patch | – |
-| 10.5 | The crew carries, grips, sets and fixes the repair gear with weight and effort | – |
-| 10.6 | Different damage by strength of the hit, place and weapon; not the same hole again and again | – |
+| 10.1 | The breach from outside looks destroyed by force: buckled plates round it, layers of the structure laid open, torn metal with its thickness, no cut-out edges | ● |
+| 10.2 | Equipment, walls, cables and fittings around it are hurt as well, less and less with distance, not only at the hole | ● |
+| 10.3 | Water under pressure: turbulent jets, mist, splashing off equipment, running down what is near | ● |
+| 10.4 | Repairs that would hold: no timber through the missile tubes, and no opening left under the finished patch | ● |
+| 10.5 | The crew carries, grips, sets and fixes the repair gear with weight and effort | ◐ done; small faults of hands and heads are on the list for the final polish |
+| 10.6 | Different damage by strength of the hit, place and weapon; not the same hole again and again | ● |
 | 10.7 | Crew movement is "much better"; go on with walking, ladders, arms and handling things | – |
 | 10.8 | Who sleeps wakes up in an emergency that threatens their compartment | – |
 | 10.9 | Towards 1,600 MB of graphics memory without lowering High | ● at most 1,535 MB since pull request 202 (packed sea animals) |
