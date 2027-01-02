@@ -4,7 +4,7 @@ import { Vector2, Vector3, Vector4, DataArrayTexture, Texture, DataTexture } fro
 
 // What the water does to light. absorb: how much more quickly than blue each colour is lost, for each metre. view: the share of that which is lost again on the way
 // from a thing to the eye. scatter: how quickly the net of light loses its contrast. blur: how much wider each ray is with each metre, from the width of the sun and the haze of the water
-export const WATER = { index: 1.34, absorb: [0.042, 0.005, 0], view: 0.2, scatter: 1 / 75, blur: 0.0093 + 0.004 };
+export const WATER = { index: 1.34, absorb: [0.042, 0.005, 0], view: 0.2, scatter: 1 / 75, blur: 0.0093 + 0.004, prism: 2.2 }; // prism: how far the colours of the light come apart, 1 as in the real sea; 2.2 was chosen because it shows on sand
 export const WIDE = [3, 9, 20, 40, 75, 130], FINE = 4; // the depths, in metres, at which the light is caught far and wide, and at how many depths it is caught close to the boat
 export const REACH = [45, 120, 250, 480]; // metres from the eye up to which the four parts of the picture of the shafts add up what they pass
 
@@ -37,9 +37,9 @@ export const FIELD_GLSL = /* glsl */ `
     vec2 q = cameIn(w, d), a = abs(q - uWideAt[0].xy) / uWideAt[0].z, b = abs(q - uFineAt.xy) / uFineAt.z; float least = d * ${WATER.blur.toFixed(4)};
     gx = broad(gx, least, vec2(1.0, 0.0)); gy = broad(gy, least, vec2(0.0, 1.0)); float far = smoothstep(0.48, 0.40, max(a.x, a.y)), near = uFineAt.w * smoothstep(0.49, 0.40, max(b.x, b.y)) * smoothstep(uFineDeep.w + 14.0, uFineDeep.w + 4.0, d) * smoothstep(uFineDeep.x - 7.0, uFineDeep.x - 2.0, d), k = 1.0;
     if (near < 1.0) k = mix(1.0, netWide(q, d, gx, gy), far); if (near <= 0.0) return vec3(k);
-    vec2 o = normalize(uBent.xz + 1e-4) * min(d * 0.0022, 0.07); // blue is bent a little more than red, a third of a degree: a breath of colour at the sharpest lines, no rainbow
+    vec2 lean = uBent.xz / uBent.y, o = lean * (1.0 + dot(lean, lean)) * d * ${(0.0045 * WATER.prism).toFixed(5)}; // water bends blue (index 1.343) more than red (1.331): at a slant the two land beside each other, further apart with every metre and the lower the sun stands. Each line stays white where they meet, blue on the side towards the sun, red on the other
     float haze = near < 1.0 ? k : netWide(q, d, max(abs(gx), vec2(0.9, 0.0)), max(abs(gy), vec2(0.0, 0.9))); // light that the water has scattered a little lies softly round every line
-    vec3 f = vec3(netFine(q - o, d, gx, gy), netFine(q, d, gx, gy), netFine(q + o, d, gx, gy)); f = mix(f, vec3(haze), 0.2) + 0.16 * max(f - 2.0, 0.0); // but where it is gathered most it stays sharp
+    vec3 f = vec3(netFine(q + o, d, gx, gy), netFine(q, d, gx, gy), netFine(q - o, d, gx, gy)); f = mix(f, vec3(haze), 0.2) + 0.16 * max(f - 2.0, 0.0); // but where it is gathered most it stays sharp
     return mix(vec3(k), f, near);
   }`;
 
