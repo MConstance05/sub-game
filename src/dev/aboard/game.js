@@ -20,6 +20,7 @@ import next from '../boats/next.js';
 import { createBlueprint } from '../damage/blueprint.js'; import { createThrough } from '../damage/through.js'; import { createBroken } from '../damage/broken.js'; import { createNews } from '../damage/news.js';
 import '../damage/blueprint.css';
 import { outside } from './outside.js';
+import { climberOf, packClimber } from './topside.js';
 import './aboard.css';
 
 const INNER = new Set(next.doors.filter((d) => d.kind === 'hatch').map((d) => `door.${d.id}`));
@@ -41,7 +42,7 @@ export async function start(game) {
   const say = (t, how = '') => { const s = ({ good: 'good', bad: 'bad' })[how] ?? ''; if (game.round) hud.note(esc(t), 'ribbons', 3000, s); if (how === 'bad' && game.round) sound.denied(); }, note = (t, c) => { const l = ship?.state.log; if (l) { l.push([interp.latest?.now ?? 0, t.toUpperCase(), c]); if (l.length > 40) l.shift(); } };
 
   // ---- the boat's common plan: on the captain's page it is made, on the others it is a copy
-  const where = () => ({ at: ship ? [...ship.who.at] : [0, 2.9, -13.6], yaw: ship?.who.yaw ?? 0, v: ship?.who.speed ?? 0, out: !inside, ...(ship?.deck?.top.outside && { top: true }) });
+  const where = () => ({ at: ship ? [...ship.who.at] : [0, 2.9, -13.6], yaw: ship?.who.yaw ?? 0, v: ship?.who.speed ?? 0, out: !inside, ...(ship?.deck?.top.outside && { top: true }), ...(ship?.deck?.top.way && { hold: ship.deck.top.way, c: packClimber(ship.deck.top.climber) }) });
   let captain = null, mate = null, line0 = null, spare = null; const my = () => (joins ? mate.id : self);
   if (joins) {
     const code = query.get('mate'); line0 = code ? joinLine(code, (t) => { waiting = t ?? 'Looking for the captain'; }) : windows(); mate = createMate(line0, {
@@ -54,7 +55,7 @@ export async function start(game) {
     captain = createCaptain(l, bill, does());
   }
   // ---- when a page with command goes. Whoever is next in command takes the boat's seat in the match, or the whole match if it ran in that page (share.js, hosting.js)
-  function does() { return { raw: (m) => { if (game.session) rawSend.call(game.session, m); }, off, terrain: game.terrain, say, active: () => inside, at: where, match: () => ids && { id: ids, round: game.round && roundAs() }, kept, usurped: stepDown, way: (id, open) => { if (typeof id === 'string' && INNER.has(id)) { orders({ a: 'way', id, open: !!open }); return null; } return ways?.order(id, open) ?? null; }, /* the doors between the rooms belong to the match (damage), the ways out to this page */ ways: () => ways?.state() ?? {}, rigging: () => !!ways?.rigging() }; }
+  function does() { return { raw: (m) => { if (game.session) rawSend.call(game.session, m); }, off, terrain: game.terrain, say, active: () => inside, at: where, match: () => ids && { id: ids, round: game.round && roundAs() }, kept, usurped: stepDown, way: (id, open) => { if (typeof id === 'string' && INNER.has(id)) { orders({ a: 'way', id, open: !!open }); return null; } return ways?.order(id, open) ?? null; }, /* the doors between the rooms belong to the match (damage), the ways out to this page */ ways: () => ways?.state() ?? {}, sealed: () => ways?.sealed() ?? true }; }
   function kept() {
     const s = game.session, r = game.round; if (!s || !r || r.watched || !ids) return null; const k = { code: s.isHost ? codeHere : s.code, token: s.token, name: r.players.find((p) => p.id === ids)?.name ?? 'Captain' }; if (!s.isHost) return { kind: 'seat', ...k };
     if (!s.asked) { s.asked = true; s.worker.postMessage({ keep: true }); } return s.copy ? { kind: 'match', ...k, alone: !!s.alone, match: s.copy } : null;
@@ -147,7 +148,7 @@ export async function start(game) {
     const dim = crewed && !inside; document.body.classList.toggle('crewed', dim); if (dim) for (const [w, a] of Object.entries(SLOTS)) hud.slots[w]?.el.classList.toggle('others', !!bill.may(my(), a));
   }
   function others() {
-    const l = joins ? people.filter((p) => p.id !== mate.id) : [...captain.mates.values()]; return l.filter((p) => !bill.people.find((q) => q.id === p.id)?.lost).map((p) => { const s = bill.seatOf(p.id); p = { ...p, seat: s }; if (!s) return { ...p, at: p.out ? null : p.at }; const post = next.posts.find((q) => q.id === s); return ship.watch.list.some((q) => q.id === s) && s !== 'captain' ? { ...p, at: null } : post.pose === 'sit' ? { ...p, at: null } : { ...p, at: post.at, yaw: post.facing, v: 0 }; });
+    const l = joins ? people.filter((p) => p.id !== mate.id) : [...captain.mates.values()]; return l.filter((p) => !bill.people.find((q) => q.id === p.id)?.lost).map((p) => { const s = bill.seatOf(p.id); p = { ...p, seat: s, climber: climberOf(p) }; if (!s) return { ...p, at: p.out ? null : p.at }; const post = next.posts.find((q) => q.id === s); return ship.watch.list.some((q) => q.id === s) && s !== 'captain' ? { ...p, at: null } : post.pose === 'sit' ? { ...p, at: null } : { ...p, at: post.at, yaw: post.facing, v: 0 }; });
   }
   stage.render = () => {
     const now = performance.now(), real = Math.min(1, (now - last) / 1000), dt = Math.min(0.1, real); last = now; if (joins) mate.step(real, where()); // who is still there goes by the clock, also where pictures come slowly
