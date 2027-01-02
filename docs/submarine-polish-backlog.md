@@ -27,3 +27,5 @@ Small faults that hardly show in play are collected here and corrected together 
 - A faint line where the dents of two near holes meet.
 - Reactor compartment: nobody can get to most of its hull, yet holes there are closed (out of sight). Either stairs down or no repair by hand.
 - The port panel outside still draws the outline of today's boat (`src/ui/deck.js`), with its ports in the old places. To do soon after the next trial page, not only at the end.
+- Outside, in the first half second after a hit, the hole shows the old grid of frames until the real room is ready behind it.
+- A plug under the engine room roof stands without a timber to be seen.
