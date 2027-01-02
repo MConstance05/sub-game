@@ -89,7 +89,7 @@ Devices: torpedoes, cruise missiles, hypersonics, SLBMs, defensive missiles, min
 | 5.1 | At the surface through every real personnel hatch; never through silos or weapon openings | ✓ both escape trunks and the sail; weapon openings are marked as none (`test/topside.test.js`), tried in the running game |
 | 5.2 | Whole way modelled: open, climb out, walk on the hull, sail and bridge, back in | ● all three ways, deck, sail, bridge; tried in the running game |
 | 5.3 | Moves with the boat, doesn't slide through it; waves, closing hatches, a dive that begins | ● tried in the running game, alone; two players on deck not tried |
-| 5.4 | Joined with flooding: an open hatch lets water in | ● both hatches of a trunk open under water: the torpedo room filled to a quarter in about 15 s in the built page; the falling water itself not looked at yet |
+| 5.4 | Joined with flooding: an open hatch lets water in | ● both hatches of a trunk open under water: the torpedo room filled to a quarter in about 15 s in the built page; the falling water seen and made heavier on 2 January (`WRECKS=dive` with `tools/boat/wrecks.mjs`) |
 
 ## 6. Command room
 

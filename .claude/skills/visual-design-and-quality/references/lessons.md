@@ -10,6 +10,7 @@ One line for each lesson that would apply again. Newest facts win. How to add: S
 - Blue water, and light that comes from the real waves and sun (86).
 - Working equipment with a reason, lamps and wear on a ship that had been bare: the cargo ship (104). Mechanical detail is where this work is strongest.
 - Restraint: vapour, foam, streaks and lamps only where and when they occur in reality.
+- Naval ports that belong to their island: turf and beach running into the yard, roads, buildings with a purpose, each dock a little different (2 January 2027, "they are great").
 - Being shown two to four different designs when the direction is open, with a recommendation.
 
 ## What came back, and the check it became
