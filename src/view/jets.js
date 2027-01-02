@@ -37,7 +37,7 @@ export function jetsWarm() {
 function wings(stage, o, q, d) {
   const u = o.userData, torn = q.wo ?? 0, new_ = u.torn === undefined ? 0 : torn & ~u.torn; u.torn = torn; if (!new_) return; const fx = stage.effects;
   for (const i of [0, 1]) { const w = new_ & (1 << i) && u.view.wing(i); if (!w) continue; const side = i ? 1 : -1, away = rand(9, 17) * side, p = w.at, v = [d[0] * q.v * 0.7 - d[2] * away, d[1] * q.v * 0.7 + rand(5, 12), d[2] * q.v * 0.7 + d[0] * away];
-    stage.debris.push({ o: stage.scene.add(w.o).children.at(-1), size: 1, big: true, burns: 7, tumble: [rand(1.2, 2), rand(0.3, 0.8) * side, rand(3.5, 5.5) * side], x: p.x, y: p.y, z: p.z, vx: v[0], vy: v[1], vz: v[2], h: q.h, p: q.p, r: q.r, t: 0 });
+    if (!stage.airCrash.wing(q, i, v)) stage.debris.push({ o: stage.scene.add(w.o).children.at(-1), size: 1, big: true, burns: 7, tumble: [rand(1.2, 2), rand(0.3, 0.8) * side, rand(3.5, 5.5) * side], x: p.x, y: p.y, z: p.z, vx: v[0], vy: v[1], vz: v[2], h: q.h, p: q.p, r: q.r, t: 0 });
     for (let n = 0; n < 40; n++) fx.emit('tracer', p.x + j(3), p.y + j(1), p.z + j(3), v[0] + j(60), v[1] + j(50), v[2] + j(60), rand(0.08, 0.24), rand(0.3, 0.9), 0, 1); for (let n = 0; n < 16; n++) fx.emit('soot', p.x + j(3), p.y + j(1.5), p.z + j(3), v[0] * 0.85 + j(12), v[1] * 0.85 + j(10), v[2] * 0.85 + j(12), rand(0.8, 2.2), rand(0.8, 2), 2, 0.55); }
 }
 // Two aircraft touch: a burst of sparks and scraps, and with a full hit one ball of fire for both

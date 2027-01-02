@@ -14,7 +14,7 @@ const KIND = ['plane', 'heli', 'jet'], BULK = { jet: 1, heli: 0.75, plane: 1.7 }
 const PAINT = { jet: [0.20, 0.22, 0.235], heli: [0.23, 0.26, 0.28], plane: [0.42, 0.44, 0.45] };
 // Which large pieces there are, by how hard it was. The first is the one that carries on for the host while it falls
 const SETS = {
-  jet: { shatter: ['finL', 'finR', 'stabL', 'stabR'], break: ['mid', 'tail', 'wingL', 'wingR', 'finL', 'finR', 'stabL', 'stabR'], soft: ['rest', 'nose'], air: ['mid', 'nose', 'tail', 'wingL', 'wingR', 'finL', 'finR', 'stabL', 'stabR'] },
+  jet: { shatter: ['finL', 'finR', 'stabL', 'stabR'], break: ['mid', 'tail', 'wingL', 'wingR', 'finL', 'finR', 'stabL', 'stabR'], soft: ['restR', 'nose', 'wingR'], air: ['mid', 'nose', 'tail', 'wingL', 'wingR', 'finL', 'finR', 'stabL', 'stabR'] },
   heli: { shatter: ['boom'], break: ['cabin', 'nose', 'boom', 'blade', 'blade', 'blade', 'blade'], soft: ['body', 'boom', 'blade', 'blade', 'blade', 'blade'], air: ['cabin', 'nose', 'boom', 'blade', 'blade', 'blade', 'blade'] },
   plane: { shatter: ['fin', 'wingLo', 'wingRo', 'dome'], break: ['mid', 'nose', 'tail', 'wingLi', 'wingLo', 'wingRi', 'wingRo', 'dome', 'fin'], soft: ['mid', 'nose', 'tail', 'wingLi', 'wingLo', 'wingRi', 'wingRo', 'dome', 'fin'], air: ['mid', 'nose', 'tail', 'wingLi', 'wingLo', 'wingRi', 'wingRo', 'dome', 'fin'] },
 };
@@ -125,7 +125,7 @@ export function createAirCrash(stage) {
     const kind = KIND[q.ak], turn = pose(q), at = new THREE.Vector3(q.x, q.y, q.z); if (kind === 'jet') return;
     const thrown = (p, s, spin) => { if (!p) return; P.copy(p.def.mid).applyQuaternion(turn).normalize(); p.v.addScaledVector(P, s); p.v.y += s * 0.5; p.w.set(j(spin), j(spin) + spin * 0.6 * p.side, j(spin)); };
     if (kind === 'heli') { const part = o.getObjectByName(q.fa === 3 ? 'main_rotor' : 'tail_rotor'); if (part) part.visible = false; if (q.fa === 3) for (let n = 0; n < 4; n++) thrown(piece(kind, 'blade', at, turn.clone().multiply(new THREE.Quaternion().setFromAxisAngle(UP, n * 1.5708)), v), rand(20, 42), 14); P.set(0.3, 1.9, 9.8).applyQuaternion(turn).add(at); scraps(14, P.x, P.y, P.z, v, kind, { spread: 22, hot: 0.5, wide: 1 }); return; }
-    if (q.fa === 3) { const left = (q.i * 7) % 2 === 0, main = piece(kind, left ? 'restL' : 'restR', at, turn, v); if (!main) return; main.host = q.i; main.burns = 99; rides.set(q.i, { p: main, seen: stage.time, lost: left ? 1 : 2 }); for (const n of left ? ['wingLi', 'wingLo'] : ['wingRi', 'wingRo']) { const p = piece(kind, n, at, turn, v); thrown(p, rand(4, 9), 1.6); if (p) p.burns = n.endsWith('i') ? 9 : 2; } P.set(left ? -5 : 5, 0, 1).applyQuaternion(turn).add(at); fireball(P.x, P.y, P.z, v.x, v.z, 1, 0.6, { most: 150 }); scraps(40, P.x, P.y, P.z, v, kind, { spread: 20, hot: 0.5 }); }
+    if (q.fa === 3) { const main = piece(kind, 'restL', at, turn, v); if (!main) return; main.host = q.i; main.burns = 99; rides.set(q.i, { p: main, seen: stage.time, lost: 1 }); for (const n of ['wingLi', 'wingLo']) { const p = piece(kind, n, at, turn, v); thrown(p, rand(4, 9), 1.6); if (p) p.burns = n.endsWith('i') ? 9 : 2; } P.set(-5, 0, 1).applyQuaternion(turn).add(at); fireball(P.x, P.y, P.z, v.x, v.z, 1, 0.6, { most: 150 }); scraps(40, P.x, P.y, P.z, v, kind, { spread: 20, hot: 0.5 }); }
   }
 
   // Called for every aircraft that is falling, before its own model is drawn. True: that model is no longer to be seen
@@ -140,7 +140,7 @@ export function createAirCrash(stage) {
 
   // It meets the sea or the ground
   function crash(e) {
-    const kind = BULK[e.k] ? e.k : 'jet', k = BULK[kind], was = past.get(e.i), ride = rides.get(e.i), num = (v, d) => (Number.isFinite(v) ? v : d), v = clamp(num(e.v, USUAL[kind][0]), 3, 450), d = clamp(num(e.d, USUAL[kind][1]), 0, 1.5708), h = num(e.h, 0), down = Math.sin(d), dx = Math.sin(h), dz = -Math.cos(h), land = !e.w;
+    const kind = Object.hasOwn(BULK, e.k) ? e.k : 'jet', k = BULK[kind], was = past.get(e.i), ride = rides.get(e.i), num = (v, d) => (Number.isFinite(v) ? v : d), v = clamp(num(e.v, USUAL[kind][0]), 3, 450), d = clamp(num(e.d, USUAL[kind][1]), 0, 1.5708), h = num(e.h, 0), down = Math.sin(d), dx = Math.sin(h), dz = -Math.cos(h), land = !e.w;
     const x = was ? was.x : e.x, z = was ? was.z : e.z, y = land ? Math.max(e.y, ground(x, z)) : sea(x, z), turn = was ? pose(was) : pose({ p: num(e.p, -d * 0.8), h: num(e.hd, h), r: num(e.r, 0) }), go = new THREE.Vector3(dx * v * Math.cos(d), 0, dz * v * Math.cos(d)), at = new THREE.Vector3(x, y + 1.5, z); past.delete(e.i);
     if (ride && e.fa === 4) { const p = ride.p; rides.delete(e.i); p.host = null; p.v.set(go.x, -v * down, go.z); p.w.set(j(3), j(3), j(3)); return; } // only its largest piece comes down here, like the others
     const missing = (num(e.wo, 0) | (ride?.lost ?? 0)) & 3; if (ride) drop(ride.p);
@@ -154,7 +154,7 @@ export function createAirCrash(stage) {
     // Small pieces: many and far when it was fast, a few when it was not
     const n = { shatter: 250, break: 130, soft: kind === 'heli' ? 34 : 26 }[set] * k ** 0.8; scraps(n * 0.45, x, y + 1, z, S.copy(go).multiplyScalar(land ? 0.5 : 0.62).clone(), kind, { spread: 10 + 26 * hard, lift: 8 + 24 * hard, hot: fuel * 0.35, wide: 4 * k }); scraps(n * 0.35, x, y + 1, z, S.copy(go).multiplyScalar(0.25).clone(), kind, { spread: 8 + 20 * hard, lift: 10 + 26 * hard, hot: fuel * 0.15, wide: 4 * k }); if (!land) scraps(n * 0.2, x, -2, z, S.set(dx * 4, -6 - 10 * down, dz * 4).clone(), kind, { spread: 9, lift: 1, hot: 0, wide: 7 * k, light: 0 });
     // And the large ones
-    const last = (missing & 3) && kind === 'jet' && set === 'soft' ? (missing & 2 ? 'restR' : 'restL') : null, whole = kind === 'jet' && set === 'soft' && !missing && Math.random() < 0.6 ? (Math.random() < 0.5 ? 'L' : 'R') : '', list = [];
+    const last = (missing & 3) && kind === 'jet' && set === 'soft' ? (missing & 2 ? 'restR' : 'restL') : null, whole = kind === 'jet' && set === 'soft' && !missing ? (Math.random() < 0.5 ? 'L' : 'R') : '', list = [];
     if (last || whole) { for (const name of [last ?? 'rest' + whole, 'nose', ...(whole ? ['wing' + whole] : [])]) { const p = piece(kind, name, at, turn, go); if (p) list.push(p); } } else list.push(...apart(kind, set, at, turn, go, { missing, skip: (q) => (set === 'shatter' ? Math.random() < 0.55 : few_ && /fin|stab|blade/.test(q)) }));
     for (const p of list) {
       const keep = { shatter: rand(0.25, 0.55), break: rand(0.14, 0.46), soft: rand(0.18, 0.34) }[set] * (/rest|body|mid|cabin/.test(p.name) ? 0.8 : 1), toss = { shatter: rand(10, 24), break: rand(3, 15), soft: rand(0, 3) }[set] * (/fin|stab|blade|wing/.test(p.name) ? 1.2 : 0.7) / (kind === 'plane' ? 1.3 : 1); P.copy(p.def.mid).applyQuaternion(turn); const l = P.length() || 1; p.v.set(go.x * keep + (P.x / l) * hard * 11 + j(7 * hard), toss, go.z * keep + (P.z / l) * hard * 11 + j(7 * hard)); p.m.position.y = Math.max(p.m.position.y - 1.5 * (set === 'soft'), y - p.def.r * 0.3);
@@ -215,6 +215,8 @@ export function createAirCrash(stage) {
   }
 
   return {
+    // A jet's wing comes off while it is in the air: it floats and sinks like the other pieces
+    wing(q, side, v) { const p = piece('jet', side ? 'wingR' : 'wingL', new THREE.Vector3(q.x, q.y, q.z), pose(q), S.set(...v)); if (!p) return false; p.w.set(rand(1, 2.4), rand(-1, 1), rand(3.5, 5.5) * (side ? -1 : 1)).applyQuaternion(p.m.quaternion); p.burns = 7; return true; },
     falling, crash, spray, scars, get pieces() { return pieces; }, get bits() { return bits?.reduce((n, b) => n + b.list.length, 0) ?? 0; }, MOST,
     update(dt) {
       few = stage.few * (pieces.length > 26 ? 0.7 : 1); if (dt > 0) { movePieces(dt); moveBits(dt); burnPools(dt); } spray.update(); scars.update(stage.camera); for (const [k, w] of past) if (stage.time - w.t > 4) past.delete(k);

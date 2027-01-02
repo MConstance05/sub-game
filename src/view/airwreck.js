@@ -22,8 +22,8 @@ const PIECES = {
     wingL: wing(-1, 2.3, 0, 6.35), wingR: wing(1, 2.3, 0, 6.35),
     finL: { in: [(x, y, z) => (z > 3.4 ? y - 0.95 : -1), (x) => -x - 0.5], ribs: [] }, finR: { in: [(x, y, z) => (z > 3.4 ? y - 0.95 : -1), (x) => x - 0.5], ribs: [] },
     stabL: { in: [(x) => -x - 2.2, (x, y, z) => z - 6.35], ribs: [] }, stabR: { in: [(x) => x - 2.2, (x, y, z) => z - 6.35], ribs: [] },
-    // Nearly whole, after a slow or flat one: without its nose, or without its left (restL) or right wing as well
-    rest: { in: [(x, y, z) => z + 4.2], ribs: [[2, 1, -4.2]] }, restR: { in: [(x, y, z) => z + 4.2, (x, y, z) => Math.max(2.3 - x, z - 6.35)], ribs: [[2, 1, -4.2], [0, -1, 2.3]] }, restL: { in: [(x, y, z) => z + 4.2, (x, y, z) => Math.max(2.3 + x, z - 6.35)], ribs: [[2, 1, -4.2], [0, 1, -2.3]] },
+    // Nearly whole, after a slow or flat one: without its nose and its left (restL) or right wing
+    restR: { in: [(x, y, z) => z + 4.2, (x, y, z) => Math.max(2.3 - x, z - 6.35)], ribs: [[2, 1, -4.2], [0, -1, 2.3]] }, restL: { in: [(x, y, z) => z + 4.2, (x, y, z) => Math.max(2.3 + x, z - 6.35)], ribs: [[2, 1, -4.2], [0, 1, -2.3]] },
   },
   heli: {
     nose: { in: [(x, y, z) => -1.7 - z], ribs: [[2, -1, -1.7]], not: /rotor/ }, cabin: { in: [(x, y, z) => z + 1.7, (x, y, z) => 4.1 - z], ribs: [[2, 1, -1.7], [2, -1, 4.1]], not: /rotor/ },
@@ -33,19 +33,19 @@ const PIECES = {
     nose: { in: [(x, y, z) => -9.5 - z], ribs: [[2, -1, -9.5]] }, mid: { in: [(x, y, z) => z + 9.5, (x, y, z) => 9 - z, (x) => 4.2 - x, (x) => x + 4.2], ribs: [[2, 1, -9.5], [2, -1, 9]], not: /rotodome/ },
     tail: { in: [(x, y, z) => z - 9, (x) => 9 - Math.abs(x), (x, y, z) => (z > 13.5 ? 3.4 - y : FAR)], ribs: [[2, 1, 9]], not: /rotodome/ }, fin: { in: [(x, y, z) => (z > 13.5 ? y - 3.4 : -1)], ribs: [] }, dome: { in: [], ribs: [], of: /rotodome/ },
     wingLi: wing(-1, 4.2, 12.6, 12), wingLo: wing(-1, 12.6, 0, 13), wingRi: wing(1, 4.2, 12.6, 12), wingRo: wing(1, 12.6, 0, 13),
-    restL: { in: [(x) => x + 4.2], ribs: [[0, 1, -4.2]] }, restR: { in: [(x) => 4.2 - x], ribs: [[0, -1, 4.2]] }, // all of it but one wing, on its way down
+    restL: { in: [(x) => x + 4.2], ribs: [[0, 1, -4.2]] }, // all of it but one wing, on its way down
   },
 };
 // How heavy each is for the sea, tonnes, and how long it stays afloat, seconds
-const STAYS = { jet: { nose: [1.2, 6], mid: [5, 9], tail: [6, 3], wingL: [1.8, 26], wingR: [1.8, 26], finL: [0.3, 45], finR: [0.3, 45], stabL: [0.35, 40], stabR: [0.35, 40], rest: [12, 26], restL: [10, 20], restR: [10, 20] }, heli: { nose: [1.4, 9], cabin: [4, 6], boom: [0.9, 16], body: [5.5, 17], blade: [0.1, 12] }, plane: { nose: [9, 20], mid: [22, 24], tail: [9, 34], fin: [1.2, 50], dome: [2, 40], wingLi: [9, 26], wingLo: [3, 42], wingRi: [9, 26], wingRo: [3, 42], restL: [55, 20], restR: [55, 20] } };
+const STAYS = { jet: { nose: [1.2, 6], mid: [5, 9], tail: [6, 3], wingL: [1.8, 26], wingR: [1.8, 26], finL: [0.3, 45], finR: [0.3, 45], stabL: [0.35, 40], stabR: [0.35, 40], restL: [10, 20], restR: [10, 20] }, heli: { nose: [1.4, 9], cabin: [4, 6], boom: [0.9, 16], body: [5.5, 17], blade: [0.1, 12] }, plane: { nose: [9, 20], mid: [22, 24], tail: [9, 34], fin: [1.2, 50], dome: [2, 40], wingLi: [9, 26], wingLo: [3, 42], wingRi: [9, 26], wingRo: [3, 42], restL: [55, 20] } };
 
 const mats = {}; let sheet = null;
-// The paint of one aircraft with its torn edges. `aCut`: metres inside each cut; `aBare`: 1 where no picture belongs, only the colour
+// The paint of one aircraft with its torn edges. `aCut`: metres inside each cut, a ninth of them; where no picture belongs, only the colour, uv is less than 0
 export function wreckPaint(kind) {
   if (mats[kind]) return mats[kind]; if (!sheet) { sheet = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); sheet.needsUpdate = true; }
   const m = throughWater(new THREE.MeshStandardMaterial({ map: (kind === 'jet' ? jetPaint() : airPaint(kind === 'heli' ? 'helicopter' : 'awacs')) ?? sheet, vertexColors: true, roughness: 0.62, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.6 })), was = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => {
-    was(s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aCut; attribute float aBare; varying vec4 vCut; varying vec3 vOwn; varying float vBare;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vCut = aCut; vBare = aBare; vOwn = position;');
+    was(s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aCut; varying vec4 vCut; varying vec3 vOwn; varying float vBare;').replace('#include <begin_vertex>', `#include <begin_vertex>\n vCut = aCut * ${FAR.toFixed(1)}; vBare = step(uv.x, -0.5); vOwn = position;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vCut; varying vec3 vOwn; varying float vBare;
       float torn1(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float torn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(torn1(i), torn1(i + vec3(1,0,0)), f.x), mix(torn1(i + vec3(0,1,0)), torn1(i + vec3(1,1,0)), f.x), f.y), mix(mix(torn1(i + vec3(0,0,1)), torn1(i + vec3(1,0,1)), f.x), mix(torn1(i + vec3(0,1,1)), torn1(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
@@ -76,6 +76,12 @@ function partsOf(kind) {
   return list;
 }
 
+// In small numbers: half of what plain ones would take on the graphics card
+function pack(g, pos, nor, uv, col, cuts, bare) {
+  const n = pos.length / 3, four = (A, list, size, k, last = 0) => { const a = new A(n * 4); for (let i = 0; i < n; i++) { for (let c = 0; c < size; c++) a[i * 4 + c] = k(list[i * size + c]); if (size === 3) a[i * 4 + 3] = last; } return a; };
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(four(Int8Array, nor, 3, (v) => Math.round(v * 127)), 4, true)); g.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(col, (v) => Math.round(clamp(v, 0, 1) * 255)), 3, true));
+  g.setAttribute('aCut', new THREE.BufferAttribute(four(Int8Array, cuts, 4, (v) => Math.round((v / FAR) * 127)), 4, true)); const u = new Int16Array(n * 2); for (let i = 0; i < n; i++) { const b = bare[i] > 0.5; u[i * 2] = b ? -32767 : Math.round(clamp(uv[i * 2], 0, 1) * 32767); u[i * 2 + 1] = b ? 0 : Math.round(clamp(uv[i * 2 + 1], 0, 1) * 32767); } g.setAttribute('uv', new THREE.BufferAttribute(u, 2, true));
+}
 const V = () => new THREE.Vector3();
 function cut(kind, spec, parts, seed) {
   const r = dice(seed), pos = [], nor = [], uv = [], col = [], cuts = [], bare = [], index = [], d = [0, 0, 0, 0], own = parts.filter((p) => (!spec.of || spec.of.test(p.name)) && !(spec.not && spec.not.test(p.name))); let inside = spec.in;
@@ -126,7 +132,7 @@ function cut(kind, spec, parts, seed) {
   // About its own middle, so that it tumbles round that
   const box = new THREE.Box3(), v = V(); for (let i = 0; i < index.length; i++) { const k = index[i]; if (Math.min(cuts[k * 4], cuts[k * 4 + 1], cuts[k * 4 + 2], cuts[k * 4 + 3]) > 0) box.expandByPoint(v.fromArray(pos, k * 3)); } const mid = box.getCenter(V()), size = box.getSize(V());
   for (let i = 0; i < pos.length; i += 3) { pos[i] -= mid.x; pos[i + 1] -= mid.y; pos[i + 2] -= mid.z; }
-  const g = new THREE.BufferGeometry(); for (const [name, list, n] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3], ['aCut', cuts, 4], ['aBare', bare, 1]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, n)); g.setIndex(index); g.computeBoundingSphere();
+  const g = new THREE.BufferGeometry(); pack(g, pos, nor, uv, col, cuts, bare); g.setIndex(index); g.computeBoundingSphere();
   const flat = size.x < size.y && size.x < size.z ? 0 : size.y < size.z ? 1 : 2; return { geo: g, mid, size, flat, r: Math.cbrt(size.x * size.y * size.z) / 2 + Math.max(size.x, size.y, size.z) / 8 };
 }
 const RIBS = [0.55, 0.95, 1.4]; // metres behind a cut
@@ -144,7 +150,7 @@ export function wreckPieces(kind) {
 // ---- the small ones ------------------------------------------------------------------------
 // Bent scraps of skin with a broken edge, a piece of frame with its flange, a length of pipe, a block: four shapes that are drawn many at a time
 export function bitShapes() {
-  const r = dice(77), shape = (tris, tone) => { const g = new THREE.BufferGeometry(), n = tris.length / 3; g.setAttribute('position', new THREE.Float32BufferAttribute(tris, 3)); g.computeVertexNormals(); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(tone ?? new Float32Array(n * 3).fill(1), 3)); g.setAttribute('aCut', new THREE.Float32BufferAttribute(new Float32Array(n * 4).fill(FAR), 4)); g.setAttribute('aBare', new THREE.Float32BufferAttribute(new Float32Array(n).fill(1), 1)); return g; };
+  const r = dice(77), shape = (tris, tone) => { const g = new THREE.BufferGeometry(), n = tris.length / 3; g.setAttribute('position', new THREE.Float32BufferAttribute(tris, 3)); g.computeVertexNormals(); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2).fill(-1), 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(tone ?? new Float32Array(n * 3).fill(1), 3)); g.setAttribute('aCut', new THREE.Float32BufferAttribute(new Float32Array(n * 4).fill(1), 4)); return g; };
   const scrap = (bend, nx = 5, nz = 4) => { const P = []; for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) { const u = i / nx - 0.5, w = j / nz - 0.5, out = i === 0 || j === 0 || i === nx || j === nz ? 0.72 + 0.5 * r() : 1; P.push([u * 2 * out, bend * u * u * 2 + 0.5 * bend * w * u + (r() - 0.5) * 0.12, w * 1.5 * out]); } const t = []; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = i * (nz + 1) + j, b = a + nz + 1; if ((i === 0 || i === nx - 1) && r() < 0.4) { t.push(...P[a], ...P[a + 1], ...P[b]); continue; } t.push(...P[a], ...P[a + 1], ...P[b], ...P[b], ...P[a + 1], ...P[b + 1]); } return t; };
   const box = (w, h, l, tw = 0) => { const g = new THREE.BoxGeometry(w, h, l, 1, 1, 3).toNonIndexed(), p = g.attributes.position, o = []; for (let i = 0; i < p.count; i++) { const a = p.getZ(i) * tw, x = p.getX(i), y = p.getY(i) + p.getZ(i) ** 2 * tw * 0.3; o.push(x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), p.getZ(i)); } return o; };
   return [shape(scrap(0.7)), shape([...scrap(-1.1, 4, 3), ...box(0.05, 0.14, 1.4)]), shape([...box(0.05, 0.26, 2, 0.6), ...box(0.24, 0.04, 2, 0.6)]), shape([...box(0.55, 0.4, 0.7, 0.3), ...box(0.1, 0.1, 1.5, 0.8)])];
