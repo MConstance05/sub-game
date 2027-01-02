@@ -36,7 +36,7 @@ export const SOAK = /* glsl */ `
     float h = dot(p, uWater.xyz) - uWater.w, e = dot(cameraPosition, uWater.xyz) - uWater.w; if (h > 0.0) c *= mix(0.66, 1.0, smoothstep(0.02, 0.3 + 0.12 * noise3(p * vec3(5.0, 1.0, 5.0)), h)); if (h > 0.0 && e > 0.0) return c;
     float part = h < 0.0 ? (e < 0.0 ? 1.0 : h / (h - e)) : e / (e - h), way = part * distance(p, cameraPosition), deep = max(0.0, -h);
     if (h < 0.0) { vec2 q = p.xz * 2.6 + p.y * 0.7; float t = uSoak.x; float a = sin(q.x + 1.3 * sin(q.y * 1.1 + t * 1.2)) + sin(q.y * 1.2 - t * 0.9 + 1.5 * sin(q.x * 0.8 - t * 0.7)); c *= 1.0 + (0.55 * pow(max(0.0, 1.0 - abs(a) * 0.9), 3.0) - 0.1) * max(0.0, n.y * 0.7 + 0.3) * exp(-deep * 0.8); } // the lamps through the ripples
-    vec3 k = exp(-vec3(0.62, 0.21, 0.19) * uSoak.y * (way + deep * 0.7)); return c * k + (1.0 - k) * (light * vec3(0.018, 0.046, 0.044) * (e < 0.0 ? 1.7 : 1.0) + uLantern * vec3(0.9, 1.9, 1.7) * (e < 0.0 ? 2.6e-6 : 1.2e-6)) * (e < 0.0 ? 0.72 + 0.56 * noise3(p * 0.9 + vec3(0.0, uSoak.x * 0.07, uSoak.x * 0.05)) : 1.0) /* who is under water sees the silt in it */; }`;
+    vec3 k = exp(-vec3(0.62, 0.21, 0.19) * uSoak.y * (way + deep * 0.7)); return c * k + (1.0 - k) * (light * vec3(0.018, 0.046, 0.044) * (e < 0.0 ? 1.7 : 1.0) + uLantern * vec3(0.9, 1.9, 1.7) * (e < 0.0 ? 4.2e-6 : 2.0e-6)) * (e < 0.0 ? 0.72 + 0.56 * noise3(p * 0.9 + vec3(0.0, uSoak.x * 0.07, uSoak.x * 0.05)) : 1.0) /* who is under water sees the silt in it */; }`;
 // At the start of the room's shader, and around the hole: bare, scorched metal
 export const TEAR = `float end = endOf(vP);
 #ifdef TORN_OPEN
