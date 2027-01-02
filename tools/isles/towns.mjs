@@ -38,14 +38,14 @@ export function southTown(k, isle, many, rnd, avoid) {
   // Row above row: a paved lane along the slope, houses on its upper side that look over the roofs below them out to sea
   const HOUSES = ['s_house0', 's_house1', 's_house2', 's_house3', 's_house4'], count = many > 16 ? 5 : many > 8 ? 3 : 2;
   for (let r = 0; r < count; r++) {
-    const d0 = back + (many > 8 ? -4.5 : 3.2) + r * 20.5, half = (long / 2 + 6) * (r === 0 ? 1 : 1.12 - r * 0.10) + rnd() * 8, line = []; for (let t = -half; t <= half; t += 12) { const p = P(d0 + 3.5 * Math.sin(t / 31 + r * 1.7) * Math.min(1, r), t); if (k.H(...p) > (r ? 2.4 : 0.6) && k.slopeAt(...p) < 0.55 && isle.has(...p)) line.push(p); else if (t > 0) break; else line.length = 0; } if (line.length < 3) break;
+    const d0 = back + (many > 8 ? (r ? -1 : -4.5) : 3.2) + r * 20.5, half = (long / 2 + 6) * (r === 0 ? 1 : 1.12 - r * 0.10) + rnd() * 8, line = []; for (let t = -half; t <= half; t += 12) { const p = P(d0 + 3.5 * Math.sin(t / 31 + r * 1.7) * Math.min(1, r), t); if (k.H(...p) > (r ? 2.4 : 0.6) && k.slopeAt(...p) < 0.55 && isle.has(...p)) line.push(p); else if (t > 0) break; else line.length = 0; } if (line.length < 3) break;
     if (r || many < 9) q.road(line.flat(), PAVED); rows.push({ d0, line }); // the first one is the square itself
   }
   if (!rows.length) return null; const hub = rows[0].line[Math.floor(rows[0].line.length / 2)];
   for (const t of many > 16 ? [-long * 0.36, 2, long * 0.38] : [long * 0.12]) { const line = []; for (let i = 0; i < rows.length; i++) line.push(...P(rows[i].d0 + (i === rows.length - 1 ? 1 : 0), t + i * 3)); if (rows.length > 1) q.road(line, PAVED); } // and ways up between them
   q.put('s_store', ...P(back - 2.6, -long / 2 - 9), a + 90, { near: 0 });
   for (const [i, row] of rows.entries()) {
-    const d = row.d0 + 9.2, w = Math.hypot(row.line.at(-1)[0] - row.line[0][0], row.line.at(-1)[1] - row.line[0][1]) / 2 + 4; if (i === 0) { q.put('s_taverna', ...P(d + 0.8, -7), a, { r: 7.6 }); if (many > 16) q.put('s_taverna', ...P(d + 0.8, 19), a, { r: 7.6 }); }
+    const d = row.d0 + 9.2, w = Math.hypot(row.line.at(-1)[0] - row.line[0][0], row.line.at(-1)[1] - row.line[0][1]) / 2 + 4; if (i === 0) { const tavern = (list) => many > 6 && list.some((t) => q.put('s_taverna', ...P(d + (many > 8 ? 4.4 : 0.8), t), a, { r: 7.6, steep: many > 16 ? 0.6 : 0.3 })); tavern([-7, -11, -3, 6]); if (many > 16) tavern([19, 23, 27, 15]); }
     for (let t = -w; t <= w && got < many; t += 2) { const kind = pick(HOUSES), wob = (rnd() - 0.5) * 3; if (q.put(kind, ...P(d + wob + (i ? 3.5 * Math.sin(t / 31 + i * 1.7) : 0), t), a + (rnd() - 0.5) * 14, { r: 5.9 + rnd() * 0.5, steep: 0.5 })) { got++; if (rnd() < 0.18) t += 7; } }
   }
   if (got < 2) return null; const top = rows.at(-1).d0;
