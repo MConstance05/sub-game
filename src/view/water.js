@@ -487,6 +487,12 @@ export function createOcean() {
           l = max(l, smoothstep(R * 0.045, R * 0.025, r)); vec3 tint = uMarks[i].w > 1.5 ? vec3(0.78, 0.2, 0.15) : vec3(0.62, 1.0, 0.93);
           col = mix(col, tint, exp(-pow((r - R) / (R * 0.16), 2.0)) * 0.22); col = mix(col, uMarks[i].w > 1.5 ? tint : mix(tint, vec3(1.0), 0.45), l * 0.95); mark = max(mark, l);
         }
+        // The shore: over a shallow bottom the water is clear and green, and runs out on the beach in lines of foam
+        float thin = 0.0; if (uGroundAt.w > 0.5 && dist < 3200.0) { float bed = groundFlat(p); if (bed > -18.0) {
+          float deepW = max(vW.y * 0.6 - bed, 0.0), s1 = texture2D(uNoise, p / 53.0 + uTime * 0.003).r, s2 = texture2D(uNoise, mat2(0.80, 0.60, -0.60, 0.80) * p / 17.0 - uTime * 0.008).g, s3 = texture2D(uNoise, p / 4.3 + vec2(uTime * 0.02, -uTime * 0.015)).r, fade = smoothstep(3200.0, 1800.0, dist), lay = exp(-deepW * 0.17);
+          col = mix(col, mix(mix(vec3(0.020, 0.21, 0.26), vec3(0.15, 0.47, 0.45), lay) * uAir, sky, clamp(fres * 0.85, 0.0, 1.0)), lay * 0.85 * fade); thin = exp(-deepW * 0.75) * fade * (1.0 - 0.8 * clamp(fres * 1.6, 0.0, 1.0));
+          float run = deepW * 0.30 + uTime * 0.085 + s1 * 1.9, line = fract(run), roll = smoothstep(0.0, 0.05, line) * exp(-line * 5.5) * smoothstep(4.6, 1.2, deepW), web = s2 * 0.55 + s3 * 0.45, lip = smoothstep(0.55, 0.05, deepW + (s2 - 0.5) * 0.5);
+          float froth = max(roll * smoothstep(0.34, 0.60, web + roll * 0.25), lip * smoothstep(0.30, 0.55, web + 0.12)) * smoothstep(0.0, 0.05, deepW); surf = max(surf, froth * 0.9 * fade); } }
         // Whitecaps, only on the highest crests
         float grain = texture2D(uNoise, p / 46.0 + uTime * 0.004).g * 0.55 + texture2D(uNoise, mat2(0.8, -0.6, 0.6, 0.8) * p / 21.0).b * 0.45;
         float patchy = texture2D(uNoise, p / 260.0 + uTime * 0.003).r;
@@ -496,7 +502,7 @@ export function createOcean() {
         col = mix(col, foamy * uAir, max(cap * 0.85 * (1.0 - far * 0.6), min(surf, 0.94)));
         if (uNear > 0) col += nearSea(vW, N, v, far, max(cap, min(surf, 0.94)));
         float fogK = (1.0 - exp(-pow(dist * uFogDensity, 2.0))) * (1.0 - 0.75 * mark);
-        gl_FragColor = vec4(mix(col, hazeAt(-v), fogK), mix(0.88, 1.0, clamp(fres * 2.0 + dist * 0.002 + cap + solid, 0.0, 1.0)));
+        gl_FragColor = vec4(mix(col, hazeAt(-v), fogK), mix(0.88, 1.0, clamp(fres * 2.0 + dist * 0.002 + cap + solid, 0.0, 1.0)) * (1.0 - thin * (1.0 - clamp(surf * 1.3 + cap, 0.0, 1.0)) * (1.0 - fogK)));
       }`,
   });
   // Nearly always the sea is calm, so it is drawn without anything that belongs to a blast. That draws the same picture, and the graphics

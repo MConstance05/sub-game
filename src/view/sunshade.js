@@ -56,7 +56,7 @@ function draw(renderer, { o, torn }, guests) {
 let quality = 'high';
 // Once a frame, when everything stands where it will. `objects`: all that moves, of which those over the deck throw a shadow too
 export function settleShade(renderer, objects, under, q = 'high') {
-  const s = asked; asked = null; quality = q; shared.uShadeOn.value = 0; if (!s || under) { last = null; return; }
+  const s = asked, l = onLand; asked = onLand = null; quality = q; shared.uShadeOn.value = 0; if (l && !under && (!s || l.near < s.far)) { last = null; landShade(renderer, l); return; } if (!s || under) { last = null; return; }
   s.o.updateMatrixWorld(); age++;
   if (s.o !== last || age >= (s.far < 400 ? 1 : s.far < 1000 ? 2 : 6)) {
     age = 0; last = s.o; back.copy(s.o.matrixWorld).invert(); const guests = [];
@@ -64,6 +64,20 @@ export function settleShade(renderer, objects, under, q = 'high') {
     draw(renderer, s, guests);
   }
   shared.uShadeMap.value = target.depthTexture; shared.uShadeStep.value.set(1 / target.width, 1 / target.height); shared.uShade.value.multiplyMatrices(fit, back.copy(s.o.matrixWorld).invert()); shared.uShadeOn.value = Math.min(1, (FAR - s.far) / 500);
+}
+// Houses, trees and stones on the islands: those round the place in front of the camera. None of them moves, so the picture is made again only when the camera has gone a good way or the sun has
+// wantLand: near: how far the camera is from the closest of them, x, y, z: the middle of the place, list(): what throws a shadow there, state: anything that is another once other models are shown
+const WIDE = 190, sunWas = new THREE.Vector3(), fitLand = new THREE.Matrix4(); let onLand = null, landAt = '', land = null;
+export function wantLand(what) { onLand = what; }
+function landShade(renderer, { near, x, y, z, list, state }) {
+  if (near > 700) return; const n = quality === 'low' ? 1024 : 2048, key = `${x}|${z}|${state}|${n}`;
+  if (land?.width !== n) { land?.depthTexture.dispose(); land?.dispose(); landAt = ''; const d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; land = new THREE.WebGLRenderTarget(n, n, { depthTexture: d, generateMipmaps: false, format: THREE.RedFormat }); }
+  if (key !== landAt || sunWas.distanceToSquared(SUN) > 2e-5) {
+    landAt = key; sunWas.copy(SUN); Z.copy(SUN); X.set(0, 0, 1).addScaledVector(Z, -Z.z).normalize(); Y.crossVectors(Z, X); view.makeBasis(X, Y, Z); Object.assign(cam, { left: -WIDE, right: WIDE, bottom: -WIDE, top: WIDE, near: 1, far: 900 }); cam.updateProjectionMatrix();
+    cam.matrixWorld.copy(view).setPosition(x + Z.x * 450, y + Z.y * 450, z + Z.z * 450); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); fitLand.multiplyMatrices(HALF, cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+    const all = list(x, z, WIDE * 1.5), seen = all.map((o) => o.visible); scene.children = all; for (const o of all) { o.visible = true; o.updateMatrixWorld(); mark(o); } gone.value = none.value; const was = renderer.getRenderTarget(), clear = renderer.autoClear; renderer.autoClear = true; scene.overrideMaterial = caster ??= material(); renderer.setRenderTarget(land); renderer.render(scene, cam); renderer.setRenderTarget(was); renderer.autoClear = clear; scene.children = []; all.forEach((o, i) => { o.visible = seen[i]; });
+  }
+  shared.uShadeMap.value = land.depthTexture; shared.uShadeStep.value.set(1 / n, 1 / n); shared.uShade.value.copy(fitLand); shared.uShadeOn.value = Math.min(1, (700 - near) / 200);
 }
 // Under water the light comes in bent (sealight.js), and the shadows are those of the boat one looks at and of what is round it: its sail on its back, its fins, the whole of it on the sea floor
 // and through the shafts of light. The same picture and the same look-up serve for it, since a camera under water sees no carrier's deck

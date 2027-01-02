@@ -18,7 +18,7 @@ export function mapGround(terrain) { // for the map there is now. Returns the ti
     for (let j = 0; j < SIDE; j++) all.set(tiles.subarray((t * SIDE + j) * SIDE, (t * SIDE + j + 1) * SIDE), o + (j + 1) * ROW * WIDE + 1);
     for (let k = -1; k <= SIDE; k++) for (const e of [-1, SIDE]) { all[o + (k + 1) * ROW * WIDE + e + 1] = heightAt(x0 + e * step, z0 + k * step); all[o + (e + 1) * ROW * WIDE + k + 1] = heightAt(x0 + k * step, z0 + e * step); }
   }
-  picture('uFine', all, ROW * WIDE, LIST + high * WIDE);
+  picture('uLandNet', all, ROW * WIDE, LIST + high * WIDE);
   const old = shared.uGround.value, t = new THREE.DataTexture(data, n, n, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; if (old.type === THREE.FloatType) old.dispose();
   shared.uGround.value = t; shared.uGroundAt.value.set(half, size, n - 1, 1); return all.subarray(first);
 }

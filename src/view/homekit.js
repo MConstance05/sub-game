@@ -3,7 +3,7 @@
 import { kit } from './shipkit.js';
 
 export const MADE = { paint: 0, render: 1, rubble: 2, slates: 3, boards: 4, sheet: 5, concrete: 6, glass: 7, metal: 8, planks: 9, lamp: 10, timber: 11, tarred: 12 };
-const M = MADE, WHITE = 0xe9e5da, CREAM = 0xdccfae, STONE = 0x9a9183, SLATE = 0x454a50, TILE = 0x8a4a33, GREY = 0x8d9092, WOOD = 0x7d6a52, DARK = 0x2a2d30, TAR = 0x24231f, GLASS = 0x1d262c;
+const M = MADE, WHITE = 0xe9e5da, CREAM = 0xdccfae, STONE = 0x9a9183, SLATE = 0x454a50, TILE = 0x6e4435, GREY = 0x8d9092, WOOD = 0x7d6a52, DARK = 0x2a2d30, TAR = 0x24231f, GLASS = 0x1d262c;
 
 function tools(fine) {
   const k = kit(), as = (m) => { k.light = m; return k; };
@@ -84,7 +84,7 @@ const church = (t) => {
 };
 const lighthouse = (t) => {
   const n = t.fine ? 32 : 14; t.as(M.rubble).turned(0x8f887b, [0, -2.4, 0], [[3.7, 0], [3.6, 2.4], [3.6, 2.9], [3.35, 2.95], [0, 2.95]], n); const r = (y) => 2.55 - 0.055 * y + 0.55 * Math.exp(-y / 1.6); const ring = (a, b, hex) => { const l = []; for (let i = 0; i <= 6; i++) { const y = a + ((b - a) * i) / 6; l.push([r(y), y]); } t.as(M.render).turned(hex, [0, 0.5, 0], l, n, [0, 1, 0], true); };
-  ring(0, 6.5, 0xf0ede4); ring(6.5, 10.5, 0x9c2f26); ring(10.5, 15.2, 0xf0ede4); const y = 15.7, R = 2.55; t.as(M.concrete).turned(0xd8d4c9, [0, y, 0], [[1.75, -0.7], [2.1, -0.35], [R, 0], [R, 0.22], [0, 0.22]], n);
+  ring(0, 6.5, 0xf0ede4); ring(6.5, 10.5, 0x8a3a30); ring(10.5, 15.2, 0xf0ede4); const y = 15.7, R = 2.55; t.as(M.concrete).turned(0xd8d4c9, [0, y, 0], [[1.75, -0.7], [2.1, -0.35], [R, 0], [R, 0.22], [0, 0.22]], n);
   const circle = (q, h) => Array.from({ length: 17 }, (_, i) => [Math.cos((i / 16) * 6.28319) * q, h, Math.sin((i / 16) * 6.28319) * q]); if (t.fine) t.as(M.metal).rail(0xdedbd2, circle(R - 0.12, y + 0.22), 1.05, 0.8, 0.026); else t.as(M.metal).pipe(0xdedbd2, circle(R - 0.12, y + 1.2), 0.05, 3);
   t.as(M.render).turned(0xf0ede4, [0, y + 0.2, 0], [[1.5, 0], [1.5, 0.9]], n); t.as(M.glass).turned(0x6f8288, [0, y + 1.1, 0], [[1.42, 0], [1.42, 1.9]], 12); if (t.fine) for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.28319, c = Math.cos(a) * 1.44, s = Math.sin(a) * 1.44; t.as(M.metal).bar(0x2b2f31, [c, y + 1.1, s], [c, y + 3, s], 0.035, 4); } t.as(M.metal).turned(0x2b2f31, [0, y + 3, 0], [[1.72, 0], [1.72, 0.14], [1.2, 0.75], [0.3, 1.15], [0.26, 1.5], [0.12, 1.62], [0, 1.64]], n, [0, 1, 0]); t.as(M.metal).bar(0x2b2f31, [0, y + 4.6, 0], [0, y + 6.2, 0], 0.03, 4);
   for (const [a, h] of [[0, 3.4], [2.2, 6.8], [0.6, 9.4], [2.9, 12.2]]) { const q = r(h) - 0.02, o = t.on(Math.sin(a) * q, -Math.cos(a) * q, Math.sin(a), -Math.cos(a)); t.window({ ...o }, 0, h + 0.3, 0.55, 0.9); } const o = t.on(0, r(1) * 1.04, 0, 1); t.as(M.render).box(0xf0ede4, 0, 1.6, r(0.5) + 0.35, 1.9, 3.1, 1.3); t.as(M.slates).box(SLATE, 0, 3.22, r(0.5) + 0.4, 2.2, 0.16, 1.6); void o; t.door(t.on(0, r(0.5) + 1, 0, 1), 0, 0.95, 2.35, 0x274b63); if (t.fine) { t.as(M.concrete).box(0x9b958a, 0, 0.1, r(0.5) + 1.7, 1.8, 0.5, 1.2); t.lamp(0, 2.75, r(0.5) + 1, 0, 1); }

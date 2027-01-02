@@ -8,6 +8,9 @@ import { SEA_SUN_GLSL } from './sealightshader.js';
 import { GROUND_GLSL, RELIEF_GLSL } from './groundshader.js';
 import { mapGround, createPatch, WIDE } from './ground.js';
 import { ROW } from './groundshader.js';
+import { createHomes } from './homes.js';
+import { wantLand } from './sunshade.js';
+import { createPlants, woods } from './plants.js';
 import { BLOCK, PARTS, SIDE, PADS } from '../sim/isles.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -97,7 +100,7 @@ function landBlock(terrain, heights, t, a, b, mat) {
     const k = j * SIDE + i, x = x0 + i * step, z = z0 + j * step, y = H(i, j), dx = H(i - 1, j) - H(i + 1, j), dz = H(i, j - 1) - H(i, j + 1), l = Math.hypot(dx, 2 * step, dz);
     pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z; nor[k * 4] = (dx / l) * 32767; nor[k * 4 + 1] = ((2 * step) / l) * 32767; nor[k * 4 + 2] = (dz / l) * 32767;
     const round = (H(in_(i - 3), j) + H(in_(i + 3), j) + H(i, in_(j - 3)) + H(i, in_(j + 3))) / 4 - y; let trod = 0; for (const p of near) { const d = Math.hypot(p[1] - x, p[2] - z); trod = Math.max(trod, 1 - Math.max(0, d - PADS[p[0]][0] * 0.8) / 7); }
-    land[k * 4] = 255 * Math.min(1, Math.max(0.25, 0.85 - round * 0.13)); land[k * 4 + 1] = 255 * Math.max(0, trod); land[k * 4 + 3] = 255 * Math.min(1, Math.max(0, 0.5 + 0.75 * noise2(x / 760, z / 760, 61) + 0.2 * noise2(x / 140, z / 140, 67)));
+    land[k * 4] = 255 * Math.min(1, Math.max(0.25, 0.85 - round * 0.13)); land[k * 4 + 1] = 255 * Math.max(0, trod); land[k * 4 + 2] = 255 * woods(x, z, y, Math.hypot(dx, dz) / (2 * step)) * (1 - trod); land[k * 4 + 3] = 255 * Math.min(1, Math.max(0, 0.5 + 0.75 * noise2(x / 760, z / 760, 61) + 0.2 * noise2(x / 140, z / 140, 67)));
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('aLand', new THREE.BufferAttribute(land, 4, true)); g.setIndex(corners(1, [4, 4, 4, 4])); g.computeBoundingBox(); g.computeBoundingSphere();
   // How far the ground moves when only every second or fourth place is drawn: what nine in ten of them stay under
@@ -124,12 +127,12 @@ const LAND = /* glsl */ `
           turf = mix(turf, vec3(0.055, 0.060, 0.028) * (0.7 + 0.6 * n5), wood * 0.75); turf *= mix(0.72, 1.12, tuft);
           vec3 soil = mix(vec3(0.20, 0.165, 0.115), vec3(0.36, 0.31, 0.225), n5 * 0.6 + s1.r * 0.4); turf = mix(turf, soil, smoothstep(0.35, 0.75, trod * 0.9 + (n5 - 0.5) * 0.9 + (n3 - 0.5) * 0.4) * 0.75);
           // Rock. Ledges lie almost level through the whole island
-          float beds = wp.y * 0.55 + (n2 - 0.5) * 7.0 + (wp.x + wp.z) * 0.035, ledge = smoothstep(0.0, 0.22, fract(beds)) * smoothstep(1.0, 0.72, fract(beds)), layer = fract(sin(floor(beds) * 12.9898) * 43758.5453);
+          float beds = wp.y * 0.55 + (n2 - 0.5) * 7.0 + (wp.x + wp.z) * 0.035, ledge = mix(1.0, smoothstep(0.0, 0.22, fract(beds)) * smoothstep(1.0, 0.72, fract(beds)), smoothstep(0.38, 0.62, n3 * 0.5 + m2 * 0.5) * 0.85), layer = fract(sin(floor(beds) * 12.9898) * 43758.5453);
           vec3 stone = mix(vec3(0.135, 0.128, 0.118), vec3(0.405, 0.375, 0.325), clamp(r2.r * 0.75 + r1.r * 0.65 - 0.22 + (layer - 0.5) * 0.22 + (n4 - 0.5) * 0.3, 0.0, 1.0)); stone = mix(stone, stone * vec3(1.18, 0.92, 0.72), smoothstep(0.48, 0.70, m2) * 0.55);
           stone *= mix(0.40, 1.06, open) * mix(0.72, 1.04, ledge) * mix(0.75, 1.08, crack); stone *= 1.0 - 0.28 * smoothstep(0.52, 0.72, mix(texture2D(uNoise, wp.xy * vec2(1.0, 0.09) / 15.0).r, texture2D(uNoise, wp.zy * vec2(1.0, 0.09) / 15.0).r, side)) * smoothstep(0.85, 0.55, wn.y); // what has run down it
           stone = mix(stone, mix(vec3(0.30, 0.285, 0.10), vec3(0.42, 0.42, 0.36), n5), smoothstep(0.60, 0.74, m5 * 0.5 + r1.r * 0.35 + n3 * 0.2) * smoothstep(3.0, 7.0, wp.y) * 0.45); // lichen
           float splash = wp.y + (n3 - 0.5) * 2.2; stone *= mix(vec3(0.34, 0.35, 0.34), vec3(1.0), smoothstep(0.7, 3.4, splash)); stone = mix(stone, mix(vec3(0.035, 0.040, 0.018), vec3(0.085, 0.085, 0.030), m5), 0.8 * smoothstep(1.3, 0.1, splash)); // dark where spray reaches, and weed at the water
-          float steepL = wn.y + rag * 0.55 + (rh - 0.52) * 0.14, rocky = smoothstep(0.83, 0.74, steepL), low = smoothstep(3.0, 4.4, wp.y + (n2 - 0.5) * 2.4 + (n3 - 0.5) * 1.6 + (n5 - 0.5) * 0.9);
+          float steepL = wn.y + rag * 0.55 + (rh - 0.52) * 0.14, rocky = smoothstep(0.83, 0.74, steepL), low = smoothstep(2.5, 3.7, wp.y + (n2 - 0.5) * 2.0 + (n3 - 0.5) * 1.6 + (n5 - 0.5) * 0.9);
           rocky = max(rocky, smoothstep(0.66, 0.74, m2 * 0.5 + n1 * 0.2 + rh * 0.4) * smoothstep(6.0, 14.0, wp.y) * 0.9); // and bare places in the turf
           vec3 land = mix(sand, turf, low); landG = mix(vec3(s1.a - 0.5, 0.0, s1.b - 0.5) * (0.30 + 0.6 * shingle) + vec3(s2.a - 0.5, 0.0, s2.b - 0.5) * (0.25 + 0.7 * shingle), vec3(s2.a - 0.5, 0.0, s2.b - 0.5) * 0.9 + vec3(s1.a - 0.5, 0.0, s1.b - 0.5) * 0.5, low);
           land = mix(land, stone, rocky); landG = mix(landG, rockG * 1.25, rocky) * smoothstep(900.0, 60.0, away); wetLand = max(wet * (1.0 - low) * (1.0 - shingle * 0.5) * 0.75, rocky * smoothstep(1.6, 0.3, splash) * 0.6) * step(0.0, wp.y) * (1.0 - smoothstep(0.1, 0.9, rocky) * 0.3);
@@ -214,22 +217,25 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
     for (const o of lands) if (o) { const u = o.userData, { min, max } = o.geometry.boundingBox, d = camera ? Math.max(20, Math.hypot(Math.max(min.x - camera.x, 0, camera.x - max.x), Math.max(min.y - camera.y, 0, camera.y - max.y), Math.max(min.z - camera.z, 0, camera.z - max.z))) : 1e5, k = pixels / d / most, was = u.step; let now = u.off[1] * k < 1 ? 4 : u.off[0] * k < 1 ? 2 : 1; if (now > was && u.off[now === 4 ? 1 : 0] * k > 0.8) now = was; u.step = now; }
     for (let b = 0; b < across; b++) for (let a = 0; a < across; a++) { const o = lands[b * across + a]; if (!o) continue; const of = (x, z) => (x < 0 || z < 0 || x >= across || z >= across ? 4 : lands[z * across + x]?.userData.step ?? 4); cut(o, [of(a, b - 1), of(a, b + 1), of(a - 1, b), of(a + 1, b)]); }
   };
-  const rocks = scatterRocks(terrain), trees = scatterTrees(terrain);
+  const stone = rockMaterial(), rocks = scatterRocks(terrain, stone), plants = createPlants(terrain, { throughWater, boulder, rockMaterial: stone }), homes = createHomes(terrain);
   group.userData.rocks = rocks.userData.list;
-  group.add(ground, sheet, patch, rocks, trees);
+  group.add(ground, sheet, patch, rocks, plants.group, plants.stones, homes); group.userData.homes = homes; group.userData.plants = plants;
   // Makes it all again for the map the terrain has now, out of the same materials, so nothing has to be built for the graphics card. `changed` is told afterwards
   group.userData.changed = [];
   group.userData.remake = () => {
     for (const o of ground.children) { o.geometry.dispose(); for (const g of o.userData.cuts?.values() ?? []) g.dispose(); } ground.clear();
-    ({ n, size, data } = terrain); lay(); rocks.userData.fill(); trees.userData.fill();
+    ({ n, size, data } = terrain); lay(); rocks.userData.fill(); plants.fill(); homes.userData.fill();
     for (const f of group.userData.changed) f();
   };
   group.userData.remake();
+  // Where the shadows of houses and trees are wanted: in front of the camera
+  const ahead = new THREE.Vector3(); let round = 0; group.userData.looks = (v) => ahead.copy(v); group.userData.changed.push(() => round++);
+  const shades = (c) => { const near = Math.max(0, Math.min(homes.userData.near(c), plants.near(c))); if (near > 700) return; const l = Math.hypot(ahead.x, ahead.z) || 1, x = Math.round((c.x + (ahead.x / l) * 120) / 30) * 30, z = Math.round((c.z + (ahead.z / l) * 120) / 30) * 30; wantLand({ near, x, y: 0, z, state: round, list: (a, b, r) => [...homes.userData.casters(a, b, r), ...plants.casters(a, b, r)] }); };
   group.userData.sink = (by) => { ground.position.y = -by; ground.updateMatrixWorld(true); };
   // Leave out what cannot be seen: trees from below the surface, and boulders lost in the dark. See Stage.light
   group.userData.show = (under, camera, quality) => {
-    if (camera) { patch.userData.follow(under, camera, quality); group.userData.far(camera, quality, shared.uScale.value); }
-    const { uEye, uSee, uFlare, uLamp } = shared; trees.visible = !under;
+    if (camera) { patch.userData.follow(under, camera, quality); group.userData.far(camera, quality, shared.uScale.value); } plants.show(under, camera, quality); homes.userData.show(under, camera, quality); if (camera && !under && camera.y < 600) shades(camera);
+    const { uEye, uSee, uFlare, uLamp } = shared;
     // From above, what lies deep has the one colour of the deep, and what is far off is behind the sea. Only the picture leaves it out: the shadows under water go by the whole floor
     sheet.visible = !under && !!camera; if (camera) sheet.position.set(camera.x, -100, camera.z);
     for (const o of ground.children) { const b = o.geometry.boundingBox; if (!under && camera && (b.max.y < -DEEP || (b.max.y < SHALLOW && beyond(b, camera)))) o.layers.disable(0); else o.layers.enable(0); }
@@ -297,14 +303,17 @@ function rockMaterial() {
       float n5 = texture2D(uNoise, wp.zx / 17.0 + wp.y * 0.05).b, n3 = texture2D(uNoise, wp.xz / 61.0).r; vec3 crust = mix(vec3(0.085, 0.085, 0.08), vec3(0.33, 0.305, 0.26), clamp(r2.r * 0.6 + r1.r * 0.8 - 0.30 + (own - 0.9) * 0.4, 0.0, 1.0));
       float lives = smoothstep(-150.0, -40.0, wp.y) * smoothstep(-3.0, -14.0, wp.y); crust = mix(crust, mix(vec3(0.07, 0.085, 0.045), vec3(0.20, 0.19, 0.10), n5), lives * smoothstep(0.42, 0.62, n5 * 0.4 + r1.r * 0.4 + wn.y * 0.12) * 0.75);
       crust *= mix(0.42, 1.08, r1.g * mix(0.6, 1.0, r2.g)); vec3 bottom = mix(vec3(0.25, 0.235, 0.18), vec3(0.54, 0.49, 0.37), n3) * (0.8 + 0.4 * n5);
-      float sandy = max(smoothstep(0.55, 0.95, wn.y + (0.5 - r1.r) * 0.7) * 0.7, smoothstep(0.55, 0.0, vUp + (r1.r - 0.5) * 0.9)); diffuseColor.rgb = mix(crust, bottom * 0.9, sandy) * mix(0.55, 1.0, smoothstep(-0.2, 1.6, vUp)); G = (G + g2 * 0.7) * (1.0 - sandy * 0.75);`)
+      float sandy = max(smoothstep(0.55, 0.95, wn.y + (0.5 - r1.r) * 0.7) * 0.7, smoothstep(0.55, 0.0, vUp + (r1.r - 0.5) * 0.9)); diffuseColor.rgb = mix(crust, bottom * 0.9, sandy) * mix(0.55, 1.0, smoothstep(-0.2, 1.6, vUp)); G = (G + g2 * 0.7) * (1.0 - sandy * 0.75);
+      if (wp.y > -3.0) { float dry = smoothstep(-3.0, 0.0, wp.y), k = clamp(r2.r * 0.75 + r1.r * 0.65 - 0.20 + (own - 0.9) * 0.3, 0.0, 1.0); vec3 bare = mix(vec3(0.135, 0.128, 0.118), vec3(0.405, 0.375, 0.325), k) * mix(0.45, 1.06, r1.g * mix(0.6, 1.0, r2.g)); bare = mix(bare, mix(vec3(0.30, 0.285, 0.10), vec3(0.42, 0.42, 0.36), n5), smoothstep(0.50, 0.66, n5 * 0.5 + r1.r * 0.4) * smoothstep(3.0, 6.0, wp.y) * 0.4);
+        float splash = wp.y + (n3 - 0.5) * 2.2; bare *= mix(vec3(0.34, 0.35, 0.34), vec3(1.0), smoothstep(0.7, 3.4, splash)); bare = mix(bare, mix(vec3(0.035, 0.040, 0.018), vec3(0.085, 0.085, 0.030), n5), 0.8 * smoothstep(1.3, 0.1, splash)); float moss = smoothstep(0.62, 0.92, wn.y + (0.5 - r1.r) * 0.6) * smoothstep(4.0, 7.0, wp.y); bare = mix(bare, vec3(0.105, 0.125, 0.045) * (0.7 + 0.6 * n5), moss * 0.7);
+        diffuseColor.rgb = mix(diffuseColor.rgb, bare * mix(0.45, 1.0, smoothstep(-0.3, 0.9, vUp)), dry); }`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize(normal - mat3(viewMatrix) * (G - wn * dot(G, wn)) * 1.15 * smoothstep(420.0, 60.0, length(vViewPosition)));');
   };
   return mat;
 }
 
-function scatterRocks(terrain) {
-  const large = [11, 47, 83].map((k) => boulder(k * 71, 7)), little = [5, 29].map((k) => boulder(k * 53, 2)), mat = rockMaterial();
+function scatterRocks(terrain, mat) {
+  const large = [11, 47, 83].map((k) => boulder(k * 71, 7)), little = [5, 29].map((k) => boulder(k * 53, 2));
   const list = [], group = new THREE.Group(), q = new THREE.Quaternion(), e = new THREE.Euler();
   group.userData.list = list;
   group.userData.fill = () => {
@@ -324,37 +333,5 @@ function scatterRocks(terrain) {
   for (let i = Math.round(count * 22); i > 0; i--) { const x = (more() - 0.5) * wide, z = (more() - 0.5) * wide; if (noise2(x / 130, z / 130, 12) + noise2(x / 41, z / 41, 7) * 0.5 < 0.18 + more() * 0.5) continue; small(x, z, 0.3 + more() ** 4 * 2.1); }
   for (const o of group.children) o.dispose(); group.clear(); large.forEach((g, i) => tiles(group, g, mat, all[i])); little.forEach((g, i) => tiles(group, g, mat, bits[i], 350, true));
   };
-  return group;
-}
-
-function scatterTrees(terrain) {
-  const group = new THREE.Group(), f = terrain.heightAt;
-  const find = () => {
-  const rnd = seeded(777), spots = [], wide = WORLD.woods, tries = 400000 * (wide / 4600) ** 2;
-  for (let i = 0; i < tries && spots.length < 9000 * Math.max(1, WORLD.wide); i++) {
-    const x = (rnd() - 0.5) * wide, z = (rnd() - 0.5) * wide, low = terrain.heightAt(x, z);
-    if (low < 7 || low > 118) continue;
-    if (noise2(x / 95, z / 95, 3) + noise2(x / 31, z / 31, 8) * 0.6 < rnd() * 0.7 - 0.2) continue; // woods and clearings
-    const y = f(x, z), slope = Math.hypot(f(x + 5, z) - y, f(x, z + 5) - y) / 5;
-    if (slope < 1.05) spots.push([x, y, z, (0.42 + rnd() ** 2 * 0.62) * (1 - low / 260), rnd() * 6.28]);
-  }
-  return { rnd, spots };
-  };
-  // Conifers: ragged tiers, dark inside and underneath, over a bare trunk
-  const pos = [], col = [], tri = (a, b, c, ka, kb, kc) => { pos.push(...a, ...b, ...c); for (const k of [ka, kb, kc]) col.push(k * 0.85, k, k * 0.72); };
-  for (const [y0, y1, r, n] of [[2.4, 7.6, 2.5, 7], [5.6, 11, 1.8, 6], [8.8, 14.2, 1.05, 5]]) for (let i = 0; i < n; i++) {
-    const at = (j) => { const a = ((j % n) / n) * 6.283 + y0, q = r * (0.72 + 0.5 * Math.abs(Math.sin((j % n) * 7.3 + y0))); return [Math.cos(a) * q, y0 - 0.5 * Math.sin((j % n) * 3.1 + y0), Math.sin(a) * q]; };
-    tri([0, y1, 0], at(i + 1), at(i), 1.25, 0.55, 0.62); tri([0, y0 + 1.4, 0], at(i), at(i + 1), 0.12, 0.3, 0.3);
-  }
-  for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.283, b = ((i + 1) / 4) * 6.283, p = [Math.cos(a) * 0.3, -1, Math.sin(a) * 0.3], q = [Math.cos(b) * 0.3, -1, Math.sin(b) * 0.3]; tri([0, 5, 0], q, p, 0.4, 0.4, 0.4); }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
-  const q = new THREE.Quaternion(), lean = new THREE.Euler();
-  const mat = new THREE.MeshStandardMaterial({ color: 0x33452a, vertexColors: true, roughness: 1, envMapIntensity: 0.5 });
-  group.userData.fill = () => { const { rnd, spots } = find(); for (const o of group.children) o.dispose(); group.clear(); tiles(group, g, mat, spots.map(([x, y, z, s, a]) => {
-    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y - 0.3, z), q.setFromEuler(lean.set((rnd() - 0.5) * 0.12, a, (rnd() - 0.5) * 0.12)), new THREE.Vector3(s * (0.85 + rnd() * 0.4), s * (0.8 + rnd() * 0.45), s * (0.85 + rnd() * 0.4)));
-    const v = 0.65 + rnd() * 0.6;
-    return [m, new THREE.Color().setRGB(v * (0.9 + rnd() * 0.45), v, v * (0.7 + rnd() * 0.35))];
-  })); };
   return group;
 }

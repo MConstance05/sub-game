@@ -1,0 +1,142 @@
+// What is built on the islands (sim/homes.js says where): villages, lighthouses, radio masts, jetties with boats, walled fields, lanes and power lines.
+// The buildings come from homekit.js. From far away a whole village is one mesh without small parts, close by every building is drawn by itself and in full.
+// One material for all of it: a number that travels with each corner says what it is made of, and the surface is worked out from that (STUFF)
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { shared } from './water.js';
+import { throughWater } from './seabed.js';
+import { lampDark, createLamps } from './lamps.js';
+import { dark, shine } from './nearlight.js';
+import { kit } from './shipkit.js';
+import { make, MADE } from './homekit.js';
+import { ROAD } from '../sim/isles.js';
+import { noise2 } from '../sim/noise.js';
+
+const NEAR = 520, SEEN = 7000, DECK = 1.75; // metres: where the full models begin, how far off a village shows, how high a jetty lies over the sea
+const STUFF = /* glsl */ `
+  { float made = floor(vColor.a * 16.0 + 0.5), fine = smoothstep(170.0, 25.0, length(vViewPosition)), mid_ = smoothstep(520.0, 120.0, length(vViewPosition)); vec3 p = vHome, n = normalize(vHomeN), a = abs(n); vec2 q = a.y > 0.8 ? p.xz : a.x > a.z ? vec2(p.z, p.y) : vec2(p.x, p.y); vec2 w = q + uSeat.xz * 0.37;
+    vec4 t1 = texture2D(uNoise, w / 7.3), t2 = texture2D(uNoise, w / 1.9); float grime = texture2D(uNoise, vec2(w.x / 3.1, w.y / 19.0)).r, low = smoothstep(1.1, 0.0, p.y + (t1.r - 0.5) * 0.9) * step(a.y, 0.6); vec3 c = diffuseColor.rgb; hRough = 0.9;
+    if (made < 0.5) { c *= 0.90 + 0.18 * t2.g; hRough = 0.55; }
+    else if (made < 1.5) { c *= 0.84 + 0.26 * t1.r + 0.10 * (t2.r - 0.5) * fine; c *= mix(vec3(1.0), vec3(0.78, 0.77, 0.70), smoothstep(0.48, 0.72, grime) * 0.55); c = mix(c, c * vec3(0.55, 0.58, 0.46), low * 0.65); hBump = (t2.r - 0.5) * 0.010; }
+    else if (made < 2.5) { float row = floor(q.y / 0.31), x = q.x / 0.62 + fract(row * 0.37) * 3.0 + texture2D(uNoise, vec2(row * 0.137, 0.3)).r, k = fract(sin(dot(vec2(floor(x), row), vec2(12.99, 78.23))) * 43758.5); vec2 f = vec2(fract(x), fract(q.y / 0.31)); float j = smoothstep(0.0, 0.09, min(f.x, 1.0 - f.x) + (t2.r - 0.5) * 0.10) * smoothstep(0.0, 0.17, min(f.y, 1.0 - f.y) + (t2.g - 0.5) * 0.16);
+      c *= mix(1.0, mix(0.50, 0.72 + 0.56 * k, j), mid_) * (0.84 + 0.32 * t2.r); c *= mix(vec3(1.0), mix(vec3(1.08, 0.98, 0.84), vec3(0.90, 0.97, 1.05), fract(k * 7.3)), mid_ * 0.8); c = mix(c, c * vec3(0.60, 0.66, 0.44), max(low * 0.6, smoothstep(0.58, 0.72, t1.g) * 0.5)); hBump = j * 0.035 + (t2.r - 0.5) * 0.02; }
+    else if (made < 3.5) { float up = p.y / max(0.25, sqrt(max(1.0 - n.y * n.y, 0.01))), row = floor(up / 0.20), al = a.x > a.z ? p.z : p.x, x = al / 0.27 + mod(row, 2.0) * 0.5, k = fract(sin(dot(vec2(floor(x), row), vec2(12.99, 78.23))) * 43758.5), f = fract(up / 0.20), e = fract(x);
+      c *= mix(1.0, (0.74 + 0.50 * k) * mix(0.50, 1.0, smoothstep(0.0, 0.14, f)) * mix(0.66, 1.0, smoothstep(0.0, 0.07, min(e, 1.0 - e))), mid_) * (0.85 + 0.3 * t1.r); c = mix(c, vec3(0.19, 0.20, 0.085), smoothstep(0.58, 0.78, t1.g * 0.7 + t2.g * 0.3) * 0.55); hRough = 0.84; hBump = -f * 0.022; }
+    else if (made < 4.5) { float x = (a.x > a.z ? p.z : p.x) / 0.15, k = fract(sin(floor(x) * 12.99) * 43758.5), e = fract(x); c *= mix(1.0, (0.80 + 0.36 * k) * mix(0.45, 1.0, smoothstep(0.0, 0.10, min(e, 1.0 - e))), fine) * (0.86 + 0.28 * texture2D(uNoise, vec2(q.x * 1.3, q.y / 5.0)).g); hRough = 0.75; hBump = smoothstep(0.0, 0.1, min(e, 1.0 - e)) * 0.01; }
+    else if (made < 5.5) { float x = (a.x > a.z ? p.z : p.x) / 0.19, s = sin(x * 6.2832) * smoothstep(0.42, 0.12, fwidth(x)); c *= mix(1.0, 0.80 + 0.22 * s, fine) * (0.84 + 0.3 * t1.r); c = mix(c, vec3(0.21, 0.095, 0.045) * (0.7 + 0.6 * t2.r), smoothstep(0.52, 0.70, t1.g * 0.55 + grime * 0.45) * 0.75); hRough = 0.6; hBump = s * 0.020 * fine; }
+    else if (made < 6.5) { c *= 0.82 + 0.22 * t1.r + 0.14 * t2.g; c = mix(c, c * vec3(0.62, 0.64, 0.52), smoothstep(0.5, 0.7, grime) * 0.5); hBump = (t2.g - 0.5) * 0.012; }
+    else if (made < 7.5) { c *= 0.7 + 0.5 * t1.r; hRough = 0.10; float r = fract(vPane + fract((uSeat.x + uSeat.z) * 0.137)); hGlow = vec3(1.0, 0.62, 0.27) * step(0.52, r) * (0.35 + 0.75 * fract(r * 7.0)) * (0.75 + 0.4 * t2.r); }
+    else if (made < 8.5) { c *= 0.84 + 0.26 * t2.r; c = mix(c, vec3(0.20, 0.10, 0.055), smoothstep(0.58, 0.76, t2.g * 0.6 + grime * 0.4) * 0.5); hRough = 0.5; }
+    else if (made < 9.5) { float x = p.z / 0.24, k = fract(sin(floor(x) * 12.99) * 43758.5), e = fract(x); c *= mix(1.0, (0.78 + 0.4 * k) * mix(0.35, 1.0, smoothstep(0.0, 0.09, min(e, 1.0 - e))), fine) * (0.86 + 0.3 * t2.g); }
+    else if (made < 10.5) hGlow = c * 5.0;
+    else { float g = texture2D(uNoise, a.y > 0.6 ? p.xz * vec2(0.35, 2.3) : q * vec2(2.3, 0.35)).g; c *= 0.72 + 0.5 * g; if (vSeaPos.y < 1.3) c = mix(c, vec3(0.05, 0.058, 0.03), smoothstep(1.2, 0.2, vSeaPos.y + (t2.r - 0.5) * 0.8) * 0.85); hRough = 0.85; }
+    if (made > 1.5 || made < 0.5) c *= 1.0 - 0.18 * low; diffuseColor.rgb = c; }`;
+let steel; // one material, also for everything that comes later
+function material() {
+  if (steel) return steel; const mat = throughWater(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9, metalness: 0, envMapIntensity: 0.9 })), was = mat.onBeforeCompile;
+  mat.onBeforeCompile = (s, r) => {
+    was(s, r); s.uniforms.uLampsOn = lampDark; s.uniforms.uNoise = shared.uNoise;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPane; varying float vPane; varying vec3 vHome, vHomeN; flat varying vec3 uSeat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPane = aPane; vHome = position; vHomeN = normal; uSeat = modelMatrix[3].xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vPane; varying vec3 vHome, vHomeN; flat varying vec3 uSeat; uniform float uLampsOn; ${/uniform[^;]*uNoise/.test(s.fragmentShader) ? '' : 'uniform sampler2D uNoise;'} float hRough = 0.9, hBump = 0.0; vec3 hGlow = vec3(0.0);`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${STUFF}`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = hRough;')
+      .replace('#include <normal_fragment_maps>', '{ float k = smoothstep(70.0, 12.0, length(vViewPosition)); if (k > 0.0) { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); vec3 g = sign(det) * (dFdx(hBump) * r1 + dFdy(hBump) * r2); normal = normalize(abs(det) * normal - g * k); } }')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += hGlow * uLampsOn;');
+  }; mat.customProgramCacheKey = () => 'homes'; return (steel = mat);
+}
+// As small as it goes: the colour and what it is made of in 8 bytes, the way it looks in 4. Windows get a number of their own, for which of them are lit
+const halfs = (g) => { const n = g.attributes.position.count, C = g.attributes.color.array, L = g.attributes.aPane.array, c = new Uint16Array(n * 4), pane = new Uint8Array(n); for (let i = 0; i < n; i++) { for (let e = 0; e < 3; e++) c[i * 4 + e] = Math.round(Math.min(1, C[i * 3 + e]) * 65535); c[i * 4 + 3] = (L[i] / 16) * 65535; pane[i] = Math.floor((Math.floor(i / 6) * 0.618034 % 1) * 255); } g.setAttribute('color', new THREE.BufferAttribute(c, 4, true)); g.setAttribute('aPane', new THREE.BufferAttribute(pane, 1, true)); g.computeBoundingSphere(); return g; };
+const shapes = new Map(), shape = (name, fine) => { const k = name + fine; if (!shapes.has(k)) shapes.set(k, halfs(make(name, fine))); return shapes.get(k); };
+const rad = (deg) => (-deg * Math.PI) / 180, heading = (deg) => [Math.sin((deg * Math.PI) / 180), -Math.cos((deg * Math.PI) / 180)];
+const hash = (v) => { const s = Math.sin(v * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
+
+// Everything of one place: [name, x, y, z, turn about y], and what follows the ground (walls of fields, poles and wires) as a mesh of its own
+function plan(home, H) {
+  const list = [], k = kit(), boats = [], lamps = [];
+  const wallAlong = (ax, az, bx, bz, seed) => { // stones laid up without mortar, a metre high, falling down here and there
+    const l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 1.6)), ux = (bx - ax) / l, uz = (bz - az) / l, high = (i) => 0.85 + 0.35 * noise2((ax + i) / 3.1, seed, 5) - (noise2((ax + i * 1.6) / 9, (bz + seed) / 9, 9) > 0.52 ? 0.55 : 0); k.light = MADE.rubble;
+    for (let i = 0; i < n; i++) { const P = (t, s, y, h) => [ax + (bx - ax) * t + uz * s, y + h, az + (bz - az) * t - ux * s], t0 = i / n, t1 = (i + 1) / n, p = P(t0, 0, 0, 0), q = P(t1, 0, 0, 0), y0 = H(p[0], p[2]), y1 = H(q[0], q[2]), h0 = high(i), h1 = high(i + 1), c = [0x8f887a, 0x9c9484, 0x857e70][Math.floor(hash(seed + i) * 3)], A = [0.34, -0.5], B = [0.22, 1]; for (const s of [-1, 1]) { const a = P(t0, s * A[0], y0, A[1]), b = P(t1, s * A[0], y1, A[1]), d = P(t1, s * B[0], y1, h1), e = P(t0, s * B[0], y0, h0); if (s > 0) k.quad(c, b, a, e, d); else k.quad(c, a, b, d, e); } const a = P(t0, -B[0], y0, h0), b = P(t1, -B[0], y1, h1), d = P(t1, B[0], y1, h1), e = P(t0, B[0], y0, h0); k.quad(c, a, b, d, e); if (i === 0) k.quad(c, P(0, -A[0], y0, A[1]), P(0, -B[0], y0, h0), P(0, B[0], y0, h0), P(0, A[0], y0, A[1])); if (i === n - 1) k.quad(c, P(1, A[0], y1, A[1]), P(1, B[0], y1, h1), P(1, -B[0], y1, h1), P(1, -A[0], y1, A[1])); }
+  };
+  for (const [kind, x, z, deg, v = 0, w] of home.parts) {
+    const [fx, fz] = heading(deg), y = H(x, z), turn = rad(deg);
+    if (kind === 'jetty') {
+      const from = (() => { for (let d = 0; d < v - 12; d += 1) if (H(x + fx * d, z + fz * d) < DECK - 0.25) return Math.max(0, d - 2); return 0; })(), n = Math.max(1, Math.floor((v - from - 2) / 4)); for (let i = 0; i < n; i++) { const d = from + 2 + i * 4; list.push(['pier', x + fx * d, DECK, z + fz * d, turn]); } const e = from + n * 4 + 2; list.push(['pierEnd', x + fx * e, DECK, z + fz * e, turn]); lamps.push([x + fx * e, DECK + 3.1, z + fz * e, 1]);
+      // Boats on both sides where there is water for them
+      const at = (d, s, name, t) => { const bx = x + fx * d - fz * s, bz = z + fz * d + fx * s, deep = H(bx, bz); if (deep < (name === 'cutter' ? -1.6 : -0.8)) boats.push([name, bx, 0, bz, turn + t]); }; at(e - 3, 4.35, 'cutter', 0.03); if (v > 40) at(e - 1, -4.4, 'cutter', Math.PI - 0.02); for (let i = 0; i < 3; i++) at(e - 9 - i * 5.5, i % 2 ? 2.5 : -2.5, 'dinghy', (hash(x + i) - 0.5) * 0.5 + (i === 1 ? Math.PI : 0));
+      for (let i = 0; i < 2; i++) { const s = (i ? 6 : -7), bx = x + fx * 2 - fz * s, bz = z + fz * 2 + fx * s, by = H(bx, bz); if (by > 0.7 && by < 4) list.push(['dinghy', bx, by + 0.14, bz, turn + 0.5 - i * 1.4]); } // and some pulled up on the beach
+      continue;
+    }
+    if (kind === 'field') { const sx = -fz, sz = fx, c = (a, b) => [x + sx * a + fx * b, z + sz * a + fz * b], P = [c(-v / 2, -w / 2), c(v / 2, -w / 2), c(v / 2, w / 2), c(-v / 2, w / 2)]; for (let i = 0; i < 4; i++) { const a = P[i], b = P[(i + 1) % 4]; if (i === 2) { const m = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], g = 1.7 / Math.hypot(b[0] - a[0], b[1] - a[1]); wallAlong(...a, ...m(0.5 - g), x); wallAlong(...m(0.5 + g), ...b, z); k.light = MADE.timber; const [p, q] = [m(0.5 - g), m(0.5 + g)]; for (const h of [0.35, 0.65, 0.95, 1.2]) k.bar(0x8a8375, [p[0], H(...p) + h, p[1]], [q[0], H(...q) + h, q[1]], 0.035, 4); } else wallAlong(...a, ...b, x + i * 31); } continue; }
+    const name = kind === 'house' ? `house${v % 5}` : kind, sink = kind === 'boathouse' ? 0.02 : 0.06; list.push([name, x, y + sink, z, turn]); if (kind !== 'mast' && kind !== 'light' && kind !== 'shed') lamps.push([x + fx * 5, y + 2.2, z + fz * 5, 0]); if (kind === 'light') home.lantern = [x, y + 17.7, z]; if (kind === 'mast') home.beacon = [x, y + 42.3, z];
+  }
+  // Poles along the lanes, with two wires, and one wire to each house near by
+  k.light = MADE.timber; let poles = []; const along = home.k === 'village' ? home.roads[0] : []; let left = 8, was = null;
+  for (let i = 0; i + 3 < along.length; i += 2) { const [ax, az, bx, bz] = along.slice(i, i + 4), l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l; for (; left < l; left += 31) { const x = ax + ux * left - uz * 3, z = az + uz * left + ux * 3; if (home.parts.some((p) => p[0] !== 'jetty' && p[0] !== 'field' && Math.hypot(p[1] - x, p[2] - z) < 6.5)) continue; poles.push([x, H(x, z), z, -uz, ux]); } left -= l; }
+  const wire = (a, b, sag) => { let p = a; k.light = MADE.tarred; for (let i = 1; i <= 6; i++) { const t = i / 6, q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]; k.bar(0x191a1b, p, q, 0.018, 3); p = q; } };
+  for (const [x, y, z, sx, sz] of poles) { k.light = MADE.timber; k.bar(0x5b4c3b, [x, y - 0.8, z], [x, y + 7.4, z], 0.115, 7, true); k.bar(0x5b4c3b, [x - sx * 0.75, y + 7, z - sz * 0.75], [x + sx * 0.75, y + 7, z + sz * 0.75], 0.06, 4, true); k.light = MADE.paint; for (const s of [-0.65, 0.65]) k.turned(0xcfd6d2, [x + sx * s, y + 7.05, z + sz * s], [[0.05, 0], [0.06, 0.1], [0.03, 0.17], [0, 0.18]], 6); if (was) for (const s of [-0.65, 0.65]) wire([was[0] + was[3] * s, was[1] + 7.2, was[2] + was[4] * s], [x + sx * s, y + 7.2, z + sz * s], 0.7); was = [x, y, z, sx, sz]; }
+  for (const [kind, x, z] of home.parts) if (['house', 'long', 'boathouse', 'chapel'].includes(kind) && poles.length) { const p = poles.reduce((a, b) => (Math.hypot(b[0] - x, b[2] - z) < Math.hypot(a[0] - x, a[2] - z) ? b : a)), l = Math.hypot(p[0] - x, p[2] - z); if (l < 30) wire([p[0], p[1] + 6.7, p[2]], [x + ((p[0] - x) / l) * 2.6, H(x, z) + (kind === 'long' ? 7.4 : 4.3), z + ((p[2] - z) / l) * 2.6], 0.35); }
+  const own = k.done(true); return { list, boats, lamps, own: own.attributes.position.count ? halfs(own) : null };
+}
+
+// Lanes and fields lie on the ground as thin sheets with ragged borders. One material for both: aWay says how far across, how far along, and which of them
+let gravel; function lanes() {
+  if (gravel) return gravel; const mat = throughWater(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })), was = mat.onBeforeCompile;
+  mat.onBeforeCompile = (s, r) => {
+    was(s, r); s.uniforms.uNoise = shared.uNoise; s.uniforms.uGrit = shared.uGrit; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aWay; varying vec3 vWay;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWay = aWay;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWay; uniform sampler2D uGrit; ${/uniform[^;]*uNoise/.test(s.fragmentShader) ? '' : 'uniform sampler2D uNoise;'}`).replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+      { vec2 w = vSeaPos.xz; vec4 g1 = texture2D(uGrit, w / 2.3), g2 = texture2D(uGrit, w.yx / 7.9); float n1 = texture2D(uNoise, w / 11.0).r, n2 = texture2D(uNoise, w / 3.7).g, e = abs(vWay.x), rag = (n1 - 0.5) * 0.45 + (n2 - 0.5) * 0.35 + (g1.r - 0.5) * 0.25;
+        vec3 green = mix(vec3(0.115, 0.145, 0.050), vec3(0.235, 0.215, 0.105), n1 * 0.7 + g2.r * 0.3) * (0.75 + 0.5 * g1.r);
+        if (vWay.z < 0.5) { float edge = smoothstep(1.0, 0.72, e + rag * 0.55 + 0.9 * smoothstep(5.0, 0.0, vWay.y)); if (edge < 0.5 || vSeaPos.y < 0.55) discard; vec3 stone = mix(vec3(0.255, 0.225, 0.175), vec3(0.475, 0.430, 0.345), g1.r * 0.6 + n2 * 0.4) * (0.85 + 0.3 * g2.r); float rut = smoothstep(0.20, 0.06, abs(e - 0.44)); stone *= 1.0 - 0.20 * rut * (0.6 + n1 * 0.6);
+          diffuseColor.rgb = mix(stone, green, max(smoothstep(0.24, 0.06, e + rag * 0.35) * smoothstep(0.36, 0.66, n1) * 0.85, smoothstep(0.70, 0.95, e + rag * 0.5) * 0.7)); }
+        else { float f = vWay.z > 1.5 ? 1.0 : 0.0, rows = 0.5 + 0.5 * sin(vWay.x * 6.2832 / 1.1) * smoothstep(0.42, 0.12, fwidth(vWay.x / 1.1)); if (vWay.y + rag * 0.5 < 0.35) discard; vec3 grass = mix(vec3(0.125, 0.175, 0.050), vec3(0.205, 0.235, 0.085), n1 * 0.6 + g1.r * 0.4), earth = mix(vec3(0.145, 0.105, 0.070), vec3(0.265, 0.205, 0.140), g1.r), crop = mix(earth * mix(0.6, 1.0, rows), vec3(0.14, 0.20, 0.055), smoothstep(0.45, 0.75, rows + (n2 - 0.5) * 0.5) * 0.85); diffuseColor.rgb = mix(grass, crop, f) * (0.86 + 0.28 * g2.r); } }`);
+  }; mat.customProgramCacheKey = () => 'lanes'; return (gravel = mat);
+}
+function laneMesh(homes, H) {
+  const pos = [], nor = [], way = [], idx = [], N = (x, z) => { const a = H(x - 1.5, z) - H(x + 1.5, z), b = H(x, z - 1.5) - H(x, z + 1.5), l = Math.hypot(a, 3, b); return [(a / l) * 127, (3 / l) * 127, (b / l) * 127]; }, put = (x, z, u, v, kind) => { pos.push(x, H(x, z) + 0.07, z); nor.push(...N(x, z)); way.push(u, v, kind); };
+  for (const h of homes) {
+    for (const r of h.roads) { // a curve through the places, looked at every 1.6 m
+      const P = []; for (let i = 0; i < r.length; i += 2) P.push([r[i], r[i + 1]]); const at = (i) => P[Math.min(P.length - 1, Math.max(0, i))], line = []; for (let i = 0; i < P.length - 1; i++) { const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], n = Math.max(2, Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / 1.6)); for (let j = i ? 1 : 0; j <= n; j++) { const t = j / n, q = (e) => 0.5 * (2 * b[e] + (c[e] - a[e]) * t + (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * t * t + (3 * b[e] - a[e] - 3 * c[e] + d[e]) * t ** 3); line.push([q(0), q(1)]); } }
+      const first = pos.length / 3, half = ROAD * 1.06; line.forEach(([x, z], i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, sx = -(b[1] - a[1]) / l, sz = (b[0] - a[0]) / l; for (const u of [-1, -0.5, 0, 0.5, 1]) put(x + sx * u * half, z + sz * u * half, u, Math.min(i, line.length - 1 - i) * 1.6, 0); /* how far its closer end is */ if (i) for (let e = 0; e < 4; e++) { const q = first + (i - 1) * 5 + e; idx.push(q, q + 1, q + 5, q + 1, q + 6, q + 5); } });
+    }
+    for (const [kind, x, z, deg, w, d] of h.parts) if (kind === 'field') { const [fx, fz] = heading(deg), nx = Math.ceil(w / 2.4), nz = Math.ceil(d / 2.4), first = pos.length / 3, sort = hash(x + z) > 0.45 ? 2 : 1; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const a = (i / nx - 0.5) * w, b = (j / nz - 0.5) * d; put(x - fz * a + fx * b, z + fx * a + fz * b, a, Math.min(1, Math.min(w / 2 - Math.abs(a), d / 2 - Math.abs(b)) / 2.4), sort); if (i < nx && j < nz) { const q = first + j * (nx + 1) + i; idx.push(q, q + 1, q + nx + 1, q + 1, q + nx + 2, q + nx + 1); } } }
+  }
+  // Both sides of a triangle would be wrong half of the time: each is turned so that it looks up
+  for (let i = 0; i < idx.length; i += 3) { const [a, b, c] = [idx[i] * 3, idx[i + 1] * 3, idx[i + 2] * 3]; if ((pos[b + 2] - pos[a + 2]) * (pos[c] - pos[a]) - (pos[b] - pos[a]) * (pos[c + 2] - pos[a + 2]) < 0) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(nor), 3, true)); g.setAttribute('aWay', new THREE.BufferAttribute(new Float32Array(way), 3)); g.setIndex(idx); g.computeBoundingSphere(); return g;
+}
+
+// The light of a lighthouse: two beams that turn, seen after dark only
+function beams() {
+  const g = new THREE.CylinderGeometry(0.5, 11, 430, 14, 1, true); g.rotateX(-Math.PI / 2); g.translate(0, 0, 215); const b = g.clone().rotateY(Math.PI), all = mergeGeometries([g, b]);
+  return new THREE.Mesh(all, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uOn: lampDark, uUnder: shared.uUnder },
+    vertexShader: 'varying float vFar; varying vec3 vN, vE; void main() { vFar = abs(position.z) / 430.0; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vE = -p.xyz; gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'uniform float uOn, uUnder; varying float vFar; varying vec3 vN, vE; void main() { float k = abs(dot(normalize(vN), normalize(vE))); gl_FragColor = vec4(vec3(1.0, 0.90, 0.68) * 0.20 * uOn * (1.0 - uUnder) * k * k * pow(1.0 - vFar, 1.7) / (1.0 + 5.0 * vFar), 1.0); }' }));
+}
+
+export function createHomes(terrain) {
+  const group = new THREE.Group(), mat = material(), road = new THREE.Mesh(new THREE.BufferGeometry(), lanes()); let places = []; group.userData.apart = true; // not part of the ground (orbitalscan.js)
+  road.receiveShadow = true;
+  const seat = (o, [, x, y, z, turn]) => { o.position.set(x, y, z); o.rotation.set(0, turn, 0); o.updateMatrix(); o.matrixAutoUpdate = false; return o; };
+  group.userData.fill = () => {
+    for (const p of places) { p.far.geometry.dispose(); p.own?.geometry.dispose(); for (const l of p.glow) l.geometry.dispose(); } group.clear(); places = []; const H = terrain.heightAt; road.geometry.dispose(); road.geometry = laneMesh(terrain.homes, H); road.visible = terrain.homes.length > 0; group.add(road);
+    for (const home of terrain.homes) {
+      const h = { ...home }, { list, boats, lamps, own } = plan(h, H), at = new THREE.Group(), near = new THREE.Group(), m = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion();
+      const merged = mergeGeometries([...list, ...boats].map(([name, x, y, z, turn]) => { const g = shape(name, false).clone(), P = g.attributes.aPane, add = ((x + z) * 0.137 % 1 + 1) % 1; for (let i = 0; i < P.count; i++) P.array[i] = Math.round(((P.array[i] / 255 + add) % 1) * 255); return g.applyMatrix4(m.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, turn), one)); }));
+      merged.computeBoundingSphere(); const far = new THREE.Mesh(merged, mat), walls = own && new THREE.Mesh(own, mat), afloat = []; at.add(far, near); if (walls) at.add(walls); for (const p of list) { const o = seat(new THREE.Mesh(shape(p[0], true), mat), p); near.add(o); } for (const p of boats) { const o = new THREE.Mesh(shape(p[0], true), mat); o.position.set(p[1], 0, p[3]); o.rotation.y = p[4]; o.userData.at = hash(p[1]) * 9; near.add(o); afloat.push(o); }
+      const glow = []; if (h.lantern) { const l = createLamps([[h.lantern, 0xfff0c8, 9]]); l.geometry.computeBoundingSphere(); at.add(l); glow.push(l); } if (h.beacon) at.add(createLamps([[h.beacon, 0xff2010, 4, [2.4, 0.5, hash(h.x)]]])); if (lamps.length) at.add(createLamps(lamps.map(([x, y, z, end]) => [[x, y, z], end ? 0xffd9a0 : 0xffc080, end ? -2.4 : -1.5])));
+      const turn = h.lantern ? beams() : null; if (turn) { turn.position.set(...h.lantern); turn.renderOrder = 5.95; turn.frustumCulled = false; at.add(turn); }
+      near.visible = false; group.add(at); places.push({ h, at, near, far, own: walls, afloat, lamps, glow: [], turn, c: merged.boundingSphere.center, r: merged.boundingSphere.radius });
+    }
+  };
+  group.userData.show = (under, camera, quality = 'high', time = shared.uTime.value) => {
+    group.visible = !under; if (under || !camera) return; const reach = { high: 1, medium: 0.7, low: 0.45 }[quality] ?? 1, night = dark();
+    for (const p of places) {
+      const d = Math.hypot(p.c.x - camera.x, p.c.y - camera.y, p.c.z - camera.z) - p.r; p.at.visible = d < SEEN; const close = d < NEAR * reach * (p.near.visible ? 1.06 : 1); p.near.visible = close; p.far.visible = !close; if (p.own) p.own.visible = d < 1600 * reach;
+      if (close) for (const o of p.afloat) { const t = time * 0.9 + o.userData.at; o.position.y = Math.sin(t) * 0.10 + Math.sin(t * 1.7) * 0.05; o.rotation.z = Math.sin(t * 1.3) * 0.045; o.rotation.x = Math.sin(t * 0.8 + 1) * 0.018; }
+      if (p.turn) { p.turn.visible = night > 0.02 && d < SEEN; p.turn.rotation.y = time * 0.62 + hash(p.h.x) * 6; if (p.turn.visible) shine(p.h.lantern[0], p.h.lantern[1] + 2, p.h.lantern[2], 0xffe6b0, 60, 1.2); }
+      if (night > 0.02 && d < 350) for (const [x, y, z, end] of p.lamps) shine(x, y, z, end ? 0xffd9a0 : 0xffb870, end ? 26 : 15, end ? 1.6 : 1);
+    }
+  };
+  // For the shadows (sunshade.js): how near the closest place is, and what stands within r of x, z
+  group.userData.near = (c) => places.reduce((a, p) => Math.min(a, Math.hypot(p.c.x - c.x, p.c.y - c.y, p.c.z - c.z) - p.r), Infinity); group.userData.casters = (x, z, r) => places.filter((p) => Math.hypot(p.c.x - x, p.c.z - z) < p.r + r).flatMap((p) => [p.near, ...(p.own ? [p.own] : [])]);
+  return group;
+}

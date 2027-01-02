@@ -127,7 +127,7 @@ const gloomMaterial = (fire) => new THREE.ShaderMaterial({ transparent: true, de
 export function createScan(scene, ocean, seabed) {
   const walls = wallMesh(), sea = new THREE.Mesh(ocean.geometry, seaMaterial()), dusk = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), duskMaterial()), land = [];
   ocean.userData.over = sea; sea.renderOrder = 8.05; dusk.renderOrder = 8; dusk.frustumCulled = sea.frustumCulled = false;
-  const lm = landMaterial(), cover = () => { scene.remove(...land); land.length = 0; seabed.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.normal) { const c = new THREE.Mesh(o.geometry, lm); c.position.copy(o.position); c.renderOrder = 8.04; c.visible = false; land.push(c); } }); scene.add(...land); };
+  const lm = landMaterial(), cover = () => { scene.remove(...land); land.length = 0; seabed.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.aLand) { const c = new THREE.Mesh(o.geometry, lm); c.position.copy(o.position); c.renderOrder = 8.04; c.visible = false; c.userData.of = o; land.push(c); } }); scene.add(...land); };
   cover(); seabed.userData.changed.push(cover); // another map has other ground
   const gloom = new THREE.Mesh(dusk.geometry, gloomMaterial(false)), afire = new THREE.Mesh(dusk.geometry, gloomMaterial(true)); gloom.renderOrder = -9; afire.renderOrder = 8.01; gloom.frustumCulled = afire.frustumCulled = false; afire.material.uniforms.uWarm = gloom.material.uniforms.uWarm; afire.material.uniforms.uGloom = gloom.material.uniforms.uGloom;
   const all = [walls, sea, dusk, gloom, afire]; for (const o of all) { o.visible = false; scene.add(o); }
@@ -139,7 +139,7 @@ export function createScan(scene, ocean, seabed) {
       const G = gloom.material.uniforms, F = u.uFire.value; G.uGloom.value = evening; at.set(F.x - eye.x, F.y - eye.y, F.z - eye.z).normalize(); G.uWarm.value.set(at.x, at.y, at.z, u.uFireCol.value.w); gloom.visible = evening > 0.01 && !under; afire.visible = gloom.visible && u.uFireCol.value.w > 0.005; at.copy(hull).sub(eye).normalize(); G.uBack.value.set(at.x, at.y, at.z, shown);
       const n = Math.min(BEAMS, beams.length); let on = 0; for (let i = 0; i < n; i++) { const b = beams[i]; u.uBeamA.value[i].set(b.x, b.z, Math.cos(b.a), Math.sin(b.a)); u.uBeamB.value[i].set(Math.max(1, b.l), b.p, (b.s ?? i) * 0.618 + 1.3, b.d ?? 1); on = Math.max(on, b.p); }
       u.uCount.value = n; u.uShip.value.copy(ship); if (arm) u.uArm.value.set(arm.x, arm.z); const fire = u.uFireCol.value.w > 0.001;
-      walls.geometry.instanceCount = n; walls.visible = on > 0.002; sea.visible = walls.visible || fire; for (const o of land) o.visible = walls.visible || (fire && (!under || u.uBang.value.y > 0.004));
+      walls.geometry.instanceCount = n; walls.visible = on > 0.002; sea.visible = walls.visible || fire; for (const o of land) { o.visible = walls.visible || (fire && (!under || u.uBang.value.y > 0.004)); o.geometry = o.userData.of.geometry; } // as finely as the ground is drawn
       sea.position.set(eye.x, 0, eye.z); // where the sea will be in this frame
       shared.uDusk.value.copy(tint); dusk.visible = tint.r + tint.g + tint.b < 2.985;
     },
