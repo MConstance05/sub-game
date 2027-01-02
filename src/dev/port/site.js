@@ -16,10 +16,11 @@ export function levelled(u, v, h) {
   const k = Math.hypot(Math.max(G.yard[0] - u, 0) / G.slope, Math.max(Math.abs(v) - G.yard[2], 0) / G.slope, Math.max(u - G.yard[1], 0) / 26); if (k < 1) y += (G.level - y) * (1 - smooth(k));
   return cut < G.rim ? y + (G.pad - y) * (1 - smooth(cut / G.rim)) : y;
 }
-// The places are the bays that the islands were made with (bays in sim/layouts.js): the middle of a shore, and the way out. Which of the three kinds of dock stands there (roof.js) differs
+// The places are the bays that the islands were made with (bays in sim/layouts.js): the middle of a shore, and the way out. Which kind of dock stands there differs: 0 to 2 of the old dockyard (roof.js), 3 the modern base (modern.js), which a map has everywhere or nowhere
+const ALL = new URLSearchParams(globalThis.location?.search ?? '').get('port') === 'modern', modern = (layout) => ALL || LAYOUTS[layout]?.port === 'modern'; // what stands there is said by the layout: `port: 'modern'`; with ?port=modern every map shows it, for pictures
 const FIRST = { classic: 0, trenches: 2, islands: 1, dropoff: 2 }, NONE = [], known = new Map();
 function look(map, layout) {
-  if (!P.maps.includes(map)) return NONE; const key = map + layout; if (!known.has(key)) known.set(key, (LAYOUTS[layout]?.land[map].bays ?? NONE).slice(0, G.ports).map(([x, z, hdg], i) => { const q = facing(x, z, hdg); return { ...facing(x - q.fx * G.shore, z - q.fz * G.shore, hdg), i, kind: ((FIRST[layout] ?? 0) + i) % 3 }; }));
+  if (!P.maps.includes(map)) return NONE; const key = map + layout; if (!known.has(key)) known.set(key, (LAYOUTS[layout]?.land[map].bays ?? NONE).slice(0, G.ports).map(([x, z, hdg], i) => { const q = facing(x, z, hdg); return { ...facing(x - q.fx * G.shore, z - q.fz * G.shore, hdg), i, kind: modern(layout) ? 3 : ((FIRST[layout] ?? 0) + i) % 3 }; }));
   return known.get(key);
 }
 /** The ports of this ground: { x, z, hdg, fx, fz, i, kind }. hdg is the way out */
