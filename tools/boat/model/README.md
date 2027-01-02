@@ -13,6 +13,8 @@ After building a room run `node tools/boat/clear.mjs --write`: it finds where th
 | `machinery.py` | Pumps, motors, valves, steam pipes, switchboards and everything that fills the walls of machinery rooms |
 | `control.py`, `torpedo.py`, `aft.py`, ... | The rooms themselves, one or several in a file. `ROOMS = {'torpedo.3': function}` says which |
 | `living.py`, `quarters.py`, `lived.py`, `life.py` | The living quarters; berths, tables and washrooms; what makes a room look used (wear, papers, sockets, pipe brackets, belongings; any room can use it); where the crew can be there |
+
+`loosened.py`, `loose.py`: what can come loose. Mark a thing where it is drawn (`@looses('mug', 'sinks', .0015)` or `with loose(m, 'tin', 'sinks'):`), build the room, then `python3 tools/boat/model/loose.py <boat.json>` works out its box, tries it on the finished room as the page does, and writes `src/dev/aboard/loose-living.js`. Left out by itself: what carries lettering (drawn apart, it would stay behind), what is longer than 0.66 m, and what something else lies on.
 | `light.py` | Light of each lamp group for every point, in four layers: white, night, emergency, screens |
 | `words.py`, `surfaces.py` | The sheet of lettering of a room; the shared surfaces (paint, metal, rubber, floor, cloth, polished), rebuilt with `--surfaces` |
 | `skin.py`, `hull.py` | The hull as one smooth skin, with openings cut into it and their doors as parts of their own |
