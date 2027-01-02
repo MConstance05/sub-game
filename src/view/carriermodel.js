@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { loadDeckCars } from './deckcars.js';
 import shipFile from '../assets/carrier.glb?url';
 import airFile from '../assets/deckair.glb?url';
 import gearFile from '../assets/jetgear.glb?url';
@@ -25,4 +26,4 @@ async function deckPicture() {
 }
 let files = null, coming = null;
 export const carrierFiles = () => files;
-export const loadCarrierFiles = () => (coming ??= Promise.all([model(shipFile), model(airFile), model(gearFile), deckPicture()]).then(([ship, air, gear, deck]) => (files = { ship, air, gear, deck })));
+export const loadCarrierFiles = () => (coming ??= Promise.all([model(shipFile), model(airFile), model(gearFile), deckPicture(), loadDeckCars()]).then(([ship, air, gear, deck]) => (files = { ship, air, gear, deck })));
