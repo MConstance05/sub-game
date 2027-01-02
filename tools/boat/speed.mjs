@@ -10,7 +10,7 @@ const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(`--
 const at = (x, z, yaw) => `s.deck.top.where = null; aboard.enter(true); if (w.post) s.use(); w.at = [${x}, 2.9, ${z}]; w.yaw = ${yaw}; w.pitch = -0.05;`;
 const there = (x, y, z, yaw) => at(x, z, yaw) + `w.at = [${x}, ${y}, ${z}]; for (let i = 0; i < 400 && (!s.rooms.room(s.rooms.here) || s.rooms.busy); i++) { s.step(0.016); s.render(game.stage.renderer); await new Promise(requestAnimationFrame); }`; // waits until the room is there
 const open = 'for (const d of w.doors.values()) d.want = d.open = 1;';
-const onDeck = (x, z, yaw, thr = 2) => `aboard.enter(true); if (w.post) s.use(); aboard.order('crew', { depth: 0, thr: ${thr} }); const d = s.deck.top; for (let i = 0; i < 9000 && -(game.interp.latest?.me?.y ?? -60) > 5.2; i++) await new Promise(requestAnimationFrame); d.where = 'deck'; d.going = null; d.at = [${x}, 6.35, ${z}]; d.yaw = ${yaw}; d.pitch = -0.05; await new Promise((r) => setTimeout(r, 1500)); if (d.where !== 'deck') console.error('not on deck but', d.where);`;
+const onDeck = (x, z, yaw, thr = 3) => `aboard.enter(true); if (w.post) s.use(); game.session.worker.postMessage({ stage: { depth: 5 } }); aboard.order('crew', { thr: ${thr} }); const d = s.deck.top; for (let i = 0; i < 9000 && -(game.interp.latest?.me?.y ?? -60) > 5.2; i++) await new Promise(requestAnimationFrame); d.where = 'deck'; d.going = null; d.at = [${x}, 6.35, ${z}]; d.yaw = ${yaw}; d.pitch = -0.05; await new Promise((r) => setTimeout(r, 1500)); if (d.where !== 'deck') console.error('not on deck but', d.where);`;
 const OVER = "window.dead = 1; aboard.enter(false); const rest = (ms) => new Promise((r) => setTimeout(r, ms)), tell = (stage) => game.session.worker.postMessage({ stage }), hit = (hit) => game.session.worker.postMessage({ hit }), V = game.THREE.Vector3, see = (of, at, to) => { let a = null, b = null; window.roams = () => { const o = of(), c = game.stage.camera; if (o) { o.updateMatrixWorld(); a = o.localToWorld(new V(...at)); b = o.localToWorld(new V(...to)); } if (!a) return; c.position.copy(a); c.up.set(0, 1, 0); c.lookAt(b); c.updateMatrixWorld(); }; };";
 const FOUR = "if (t > 1 && !window.struck4) { window.struck4 = 1; for (const [z, a] of [[-50, 1.3], [-31, 1.25], [10, -1.2], [36, 1.3]]) game.session.worker.postMessage({ hit: { z, a, damage: 14 } }); }";
 const SCENES = {
@@ -33,8 +33,8 @@ const SCENES = {
   'switchboards towards the engine room, doors open': [there(0.6, 0.35, 28.9, 3) + open],
   'generator deck': [there(0.45, -2.2, 29.5, 3.1), 'w.yaw = 3.1 + 0.5 * Math.sin(t);'],
   'engine room': [there(0.15, 0.35, 41, 3.1), 'w.yaw = 3.1 + 0.5 * Math.sin(t);'],
-  // Out on deck, at the surface: the boat comes up first. Abaft the sail without way on, because at speed the sea washes over there and takes the player along. Use --only deck --repeat 1, they come after everything else
-  'deck: abaft the sail, looking forward': [onDeck(0.8, 14, 0, 0), 's.deck.top.yaw = 0.5 * Math.sin(t);'],
+  // Out on deck, at the surface: the boat is put there, because the crew by itself comes no higher than 20 m. Abaft the sail without way on, because at speed the sea washes over there and takes the player along. Use --only deck --repeat 1, they come after everything else
+  'deck: abaft the sail, looking forward': [onDeck(0.8, 14, 0, 1), 's.deck.top.yaw = 0.5 * Math.sin(t);'],
   'deck: before the sail, looking aft': [onDeck(0.8, -33, 3.1), 's.deck.top.yaw = 3.1 + 0.5 * Math.sin(t);'],
   // Damage, one after the other: a hit in the forward missile room, which floods and is sealed about 50 s later. Use --only hurt --repeat 1
   'hurt: outside, the moment of a hit': ['aboard.enter(false);', "if (t > 1 && !window.struck) { window.struck = 1; game.session.worker.postMessage({ hit: { z: -31, a: 1.25 } }); }"],
