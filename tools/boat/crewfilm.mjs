@@ -9,6 +9,7 @@ const SHOTS = [
   { name: 'ladder', s: 14, warm: 8, alarm: 1, at: [0.4, B + 1.65, -11.2], to: [-1.3, B + 1.2, -9.1] },
   { name: 'repair', s: 42, warm: 8, scene: 'breach', alarm: 0, trail: 1.9, who: 'repair.0.lead' },
   { name: 'repair-mate', s: 30, warm: 24, scene: 'breach', alarm: 0, near: 2.1, who: 'repair.0.mate' },
+  { name: 'hole', s: 76, warm: 0.1, scene: 'large', alarm: 1, at: [1.95, B + 1.66, -31.35], to: [5.3, B + 1.25, -30.95], fov: 66 }, // one hole from before the blow to the finished repair
   { name: 'rolling', s: 14, warm: 10, roll: 15, at: [0.95, A + 1.65, -14.2], to: [-0.4, A + 1.0, -19] },
   { name: 'hit', s: 7, warm: 8, jolt: 1.5, at: [0.95, A + 1.65, -14.2], to: [-0.4, A + 1.0, -19] },
   { name: 'desks', s: 10, warm: 9, at: [-0.55, A + 1.45, -16.6], to: [-1.9, A + 0.85, -18.6] },
