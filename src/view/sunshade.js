@@ -17,10 +17,11 @@ function material() {
   m.onBeforeCompile = (s) => { s.uniforms.uGone = gone; s.uniforms.uCrew = crewBook; Object.assign(s.uniforms, crewShade.uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float _piece; uniform float uGone[${COUNT}];\n${BEND_HEAD}${crewShade.head}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nif (uGone[int(_piece + 0.5)] > 0.5) transformed = vec3(0.0);\n${crewShade.body}${BEND_BODY}`); };
   return m;
 }
+// Only the depth is looked at. A target cannot do without a picture of colours, so it gets the smallest kind there is: one byte a dot
 function screen(w, h) {
   if (target?.width === w) return target; target?.depthTexture.dispose(); target?.dispose();
   const d = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
-  target = new THREE.WebGLRenderTarget(w, h, { depthTexture: d, generateMipmaps: false }); shared.uShadeMap.value = d; shared.uShadeStep.value.set(1 / w, 1 / h); return target;
+  target = new THREE.WebGLRenderTarget(w, h, { depthTexture: d, generateMipmaps: false, format: THREE.RedFormat }); shared.uShadeMap.value = d; shared.uShadeStep.value.set(1 / w, 1 / h); return target;
 }
 const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(), view = new THREE.Matrix4(), back = new THREE.Matrix4(), fit = new THREE.Matrix4(), HALF = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), at = new THREE.Vector3(), box = new THREE.Box3(); scene.matrixWorldAutoUpdate = cam.matrixWorldAutoUpdate = false; cam.layers.set(LAYER);
@@ -70,7 +71,7 @@ const AROUND = 78; let below = null; const fitBelow = new THREE.Matrix4();
 const whole = (o) => { const u = o.userData; if (u.whale) return false; const d = u.damage; return !(d && typeof d === 'object' && ((d.uCut?.value.x ?? -99) > -90 || (d.uCut?.value.y ?? 99) < 90 || d.uCrush?.value > 0)); }; // what bends or breaks in its shader would not fit its own shadow
 export function shadeBelow(renderer, bent, objects, ground, strong) {
   if (strong <= 0.03) return; const e = shared.uEye.value, n = quality === 'low' ? 1024 : 2048;
-  if (below?.width !== n) { below?.depthTexture.dispose(); below?.dispose(); const d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; below = new THREE.WebGLRenderTarget(n, n, { depthTexture: d, generateMipmaps: false }); }
+  if (below?.width !== n) { below?.depthTexture.dispose(); below?.dispose(); const d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; below = new THREE.WebGLRenderTarget(n, n, { depthTexture: d, generateMipmaps: false, format: THREE.RedFormat }); }
   Z.copy(bent); X.set(0, 0, 1).addScaledVector(Z, -Z.z).normalize(); Y.crossVectors(Z, X); view.makeBasis(X, Y, Z); const dot = (AROUND * 2) / n; // in whole dots, so that its edges do not crawl as the boat moves
   at.set(Math.round(e.dot(X) / dot) * dot, Math.round(e.dot(Y) / dot) * dot, e.dot(Z)); Object.assign(cam, { left: -AROUND, right: AROUND, bottom: -AROUND, top: AROUND, near: 1, far: 460 }); cam.updateProjectionMatrix();
   cam.matrixWorld.copy(view).setPosition(at.x * X.x + at.y * Y.x + (at.z + 130) * Z.x, at.x * X.y + at.y * Y.y + (at.z + 130) * Z.y, at.x * X.z + at.y * Y.z + (at.z + 130) * Z.z); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); fitBelow.multiplyMatrices(HALF, cam.projectionMatrix).multiply(cam.matrixWorldInverse);

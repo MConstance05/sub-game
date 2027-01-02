@@ -17,7 +17,7 @@ import { createJetArm, hangJetArm, jetArmsWarm, ARM } from './jetarms.js';
 const j = (k) => (Math.random() - 0.5) * k, rand = (a, b) => a + Math.random() * (b - a), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), LIT = new THREE.Color(0.8, 0.83, 0.9), SHADE = new THREE.Color(0.42, 0.5, 0.62);
 const heading = (m) => { const c = Math.cos(m.p); return [Math.sin(m.h) * c, Math.sin(m.p), -Math.cos(m.h) * c]; };
 const ramp = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-export const loadJets = () => loadJet();
+export const loadJets = (renderer) => loadJet(undefined, renderer);
 
 let jetLamps = null;
 // Its lights sit where their glass is, a little outside the wing tips so that they show from above and below, and at the tail
