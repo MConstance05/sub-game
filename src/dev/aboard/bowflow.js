@@ -96,7 +96,8 @@ const material = () => new THREE.ShaderMaterial({
 });
 
 // The same, small, where the sail or the masts cut the surface: water heaps up before the leading edge and runs off on both sides in two low crests
-const CUTS = { sail: { long: 13.5, half: (s) => 1.6 * Math.sqrt(clamp(s / 3.2, 0, 1)) * clamp((13.3 - s) / 8, 0, 1) ** 0.75, size: 1 }, mast: { long: 4.0, half: (s) => (s > 0 && s < 4 ? 0.2 : 0), size: 0.34 }, rudder: { long: 6, half: (s) => 0.30 * Math.sqrt(clamp(s / 1.2, 0, 1)) * clamp((6 - s) / 3, 0, 1), size: 0.42 } };
+const CUTS = { sail: { long: 13.5, half: (s) => 1.6 * Math.sqrt(clamp(s / 3.2, 0, 1)) * clamp((13.3 - s) / 8, 0, 1) ** 0.75, size: 1 }, mast: { long: 4.0, half: (s) => (s > 0 && s < 4 ? 0.2 : 0), size: 0.34 }, rudder: { long: 6, half: (s) => 0.30 * Math.sqrt(clamp(s / 1.2, 0, 1)) * clamp((6 - s) / 3, 0, 1), size: 0.42 },
+  stern: { long: 24, half: (s) => 4.1 * Math.sqrt(clamp(s / 15, 0, 1)), size: 2.1 } }; // the tail while the boat goes astern, where it comes out of the sea
 const cutter = () => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...shared, uFlow: { value: new THREE.Vector4() }, uPlace: { value: new THREE.Vector4() }, uSize: { value: 1 } },
   vertexShader: /* glsl */ `
