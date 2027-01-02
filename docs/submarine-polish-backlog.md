@@ -6,7 +6,7 @@ Small faults that hardly show in play are collected here and corrected together 
 - Play test `tools/boat/together.mjs`: its trip into the deep with an open hatch has not run since it was corrected.
 - Smoke right at the camera has a hard round edge.
 - Faint rings in the thin foam over the awash bow.
-- No wear on the mast tubes yet, and no streams running down them (they drip); no flags. Wear and streams are made and wait until the hull's shared materials have been made cheaper.
+- No flags on the masts.
 - Bubble clumps at the SeaScan.
 - Fine lines kink at the foot of the sail.
 - Rim of the lower hatch wheel: look once more.
