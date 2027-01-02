@@ -13,7 +13,7 @@ const SHOTS = {
 };
 // FILM=1: three short parts instead of pictures, as <folder>/<name>.webm: state, seconds into it, seconds to wait, seconds filmed, camera and aim at the start and at the end
 const FILM = {
-  in: ['entering', 0, 13, 7, [[30, 17, -58], [-2, -3, -130]], [[24, 13, -64], [0, -3, -112]]], water: ['draining', 1, 2, 41, [[15.2, 6.6, -84], [-3, -8, -24]], [[14.8, 6.0, -76], [-3, -9, -22]]],
+  in: ['entering', 0, 12, 8, [[-215, 92, -345], [10, 0, -60]], [[-120, 52, -262], [4, 0, -70]]], water: ['draining', 1, 2, 41, [[15.2, 6.6, -84], [-3, -8, -24]], [[14.8, 6.0, -76], [-3, -9, -22]]],
   work: ['repair', 1, 20, 7, [[10.6, -0.4, -38], [6, -4.5, -22]], [[10.2, -2.2, -30.5], [6, -4.4, -22]], true],
 };
 export default async ({ page, shoot, run, out }) => {
