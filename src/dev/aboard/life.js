@@ -46,11 +46,11 @@ export const DUTY = [
   ready('reactor', 'damage party', 0.05, 2.9, 25.0, 0), ready('auxiliary.1', 'damage party', 2.3, 2.9, 33.4, P), ready('auxiliary.2', 'switchboard', 0.1, 0.35, 35.2, S), ready('engine', 'damage party', 0.1, 0.35, 44.6, P),
 ].map((o, i) => ({ ...person(o, i, 400), wears: i % 3 ? 'rolled' : 'engineer', duty: true, leaves: false }));
 
-// More places in an emergency, without a party of their own waiting for them: for those who were asleep and whoever else is free
+// More places in an emergency, without a party of their own waiting for them: for those who were asleep and whoever else is free. Each has something to do there: nobody is called out only to stand in a way
 export const POSTS = [
-  ready('bunks', 'muster', 0.05, -2.2, -15.35, S), ready('bunks', 'muster', -0.05, -2.2, -19.7, P), ready('torpedo.1', 'tubes', 0.38, 2.9, -44.3, P, 'watch'), ready('lobby', 'messenger', 0.85, 2.9, -9.8, P), ready('silos.1', 'valves', 0.45, 2.9, 6.7, P),
+  ready('torpedo.1', 'tubes', 0.38, 2.9, -44.3, P, 'watch'), ready('lobby', 'messenger', 0.85, 2.9, -9.8, P), ready('silos.1', 'valves', 0.45, 2.9, 6.7, P),
   ready('silos.2', 'tubes', 0.4, 0.35, 1.6, P, 'watch'), ready('silos.3', 'pumps', 0.4, -2.2, 4.6, P), ready('auxiliary.1', 'fans', 0.85, 2.9, 29.65, P), ready('auxiliary.3', 'diesel', 0.95, -2.2, 31.75, P, 'watch'),
-  ready('torpedo.2', 'muster', 0.9, 0.35, -44.6, P), ready('torpedo.2', 'muster', 0.9, 0.35, -46.4, P), ready('torpedo.1', 'muster', 0.33, 2.9, -41.5, A), ready('mess', 'muster', 0.5, 0.35, -21.4, A), ready('cruise.2', 'valves', 2.3, 0.35, -29.2, S, 'watch'), ready('silos.1', 'valves', -0.4, 2.9, 1.5, S, 'watch'), ready('silos.2', 'muster', 0.25, 0.35, 5.0, A), ready('silos.3', 'pumps', -0.4, -2.2, 9.5, S, 'watch'),
+  ready('cruise.2', 'valves', 2.3, 0.35, -29.2, S, 'watch'), ready('silos.1', 'valves', -0.4, 2.9, 1.5, S, 'watch'), ready('silos.3', 'pumps', -0.4, -2.2, 9.5, S, 'watch'),
 ].map((o, i) => ({ ...person(o, i, 500), id: `post.${o.zone}.${i}` }));
 // Those nobody calls stop what they were doing, keep out of the way and hold on: at a table, in a chair, or on their feet
 const hears = (look, t, o = {}) => (p) => ({ ...sits.table(p), lean: 5, look, for: t, ...o });
