@@ -2,7 +2,10 @@
 // (room.js) and draws them where they always were, all together, until the thing comes loose; then each by itself. How they move: damage/drift.js. No three.js here
 //   kind: 'floats' (bottles, cushions, insulation, wood), 'sinks' (tins, tools, metal), 'soaks' (paper, cloth, bedding: it floats, fills with water and goes down)
 // To add one: { id: 'mess.cup.1', zone: 'mess', box: [x0, y0, z0, x1, y1, z1], kind: 'sinks' }. The box has to hold the whole thing; what only reaches into it stays where it is (test/submarine-loose.test.js looks at that)
+import { LOOSE_LIVING } from './loose-living.js';
+const SHOWN = new Set(['bunks']); // the living quarters' other rooms follow when the owner has approved the damage in this one
 export const LOOSE = [
+  ...LOOSE_LIVING.filter((o) => SHOWN.has(o.zone)), // written by tools/boat/model/loose.py
   { id: 'cruise.2.extinguisher', zone: 'cruise.2', box: [1.50, 0.40, -24.30, 1.74, 1.00, -24.0752], kind: 'sinks' },
   { id: 'cruise.2.note.1', zone: 'cruise.2', box: [2.19, 1.60, -37.8035, 2.40, 1.88, -37.79], kind: 'soaks' },
   { id: 'cruise.2.note.2', zone: 'cruise.2', box: [2.435, 1.64, -37.8035, 2.64, 1.915, -37.79], kind: 'soaks' },
