@@ -29,3 +29,5 @@ test('nobody outside and everything shut: a dive begins at once, by order, by ha
   { const x = boat(1); flat(x); surfaced(x); x.view.top = true; x.captain.gate({ t: 'act', a: 'plunge' }); assert.ok(x.said.some(([t]) => /EMERGENCY DIVE\. One person is outside/.test(t)), 'told before the water comes'); assert.ok(began(x) <= 0.3); x.end(); }
 });
 test('the crew ordered to periscope depth gets there, so that the masts work', () => { const x = boat(1, { inside: true }); flat(x); x.captain.order('crew', { depth: 20 }); x.go(60); assert.ok(x.g().mastUp(x.me()), `${x.me().y}`); assert.ok(x.me().y < -17); x.end(); });
+
+test('who climbs is seen on the other players\' pages, and nothing is sent for who does not', () => { const x = boat(3); let seen; const l = x.b.l, f = l.f; l.take((m) => { if (m.t === 'plan') seen = m.people; f(m); }); x.a.m.send('at', { at: [0, 4.4, -42.4], yaw: 0, v: 0.8, out: false, hold: 'fore', c: 16 }); x.captain.step(0.2); x.go(0); x.captain.step(0.2); const p = seen.find((q) => q.hold); assert.ok(p && p.c === 16 && p.hold === 'fore', JSON.stringify(seen)); assert.ok(seen.filter((q) => q !== p).every((q) => !('c' in q))); x.end(); });

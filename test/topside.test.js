@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import next from '../src/dev/boats/next.js';
-import { createTopside, STEPS } from '../src/dev/aboard/topside.js';
+import { createTopside, STEPS, climberOf, packClimber } from '../src/dev/aboard/topside.js';
 import { createHatches, CREW, LEVELS, SAILDOOR, TRUNKS, ladderRoom } from '../src/dev/aboard/hatches.js';
 import { toWorld } from '../src/dev/aboard/sway.js';
 import { OUTWAYS, zoneAt } from '../src/dev/aboard/zones.js';
@@ -139,4 +139,9 @@ test('a dive with people on deck: from the order until every upper hatch is home
     t = 0; s.hurry = true; step({}, true); const o = s.targets(() => null).find((i) => i.id === (k === 'sail' ? 'ladder.bridge' : `ladder.${k}`)); assert.ok(o && !o.off, k); o.use(); while (!h.shut && t < 30) step({ ahead: -1 }, true); assert.ok(t > 2 && t < 8, `${k} at ${fps}: ${t.toFixed(1)} s`); assert.notEqual(s.where, 'swim');
     while (s.where === 'ladder' && t < 40) step({ ahead: -1 }, true); assert.equal(s.where, 'below'); s.leave(); go(30, {}, true); assert.ok(h.shut && h.get(`hatch.${k}.low`).v === 0, 'the lower one follows when nobody has been there for a while');
   }
+});
+
+test('other players are told how somebody climbs in one small number', () => {
+  for (const phase of ['on', 'climb', 'off']) for (const dir of [-1, 0, 1]) for (const v of [0, 0.3, 1]) { const c = packClimber({ phase, dir, t: v }); assert.ok(Number.isInteger(c) && c >= 0 && c < 99); assert.deepEqual(climberOf({ at: [0, 4.2, -42], hold: 'fore', c }), { way: 'fore', y: 4.2, dir, phase, t: v }); }
+  for (const p of [null, {}, { at: [0, 1, 2], c: 4 }, { at: [0, 1, 2], hold: 'fore' }, { at: [0, 1, 2], hold: 'fore', c: 99 }, { at: [0, 1, 2], hold: 'fore', c: -1 }, { at: [0, 1, 2], hold: 'fore', c: 'x' }, { at: null, hold: 'fore', c: 4 }]) assert.equal(climberOf(p), null);
 });

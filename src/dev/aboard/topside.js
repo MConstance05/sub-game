@@ -15,6 +15,10 @@ const STEP = 0.34, stepAt = (z) => STEP * ease(clamp((-18.9 - z) / 0.15, 0, 1));
 const BEHIND = 0.1; // how far behind the middle one hangs on the ladder
 // Inside the foot of the sail: a landing round the trunk and a way along the starboard side to the door, beside the masts. [x0, x1, z0, z1]
 const GRATES = [[-0.5, 1.3, -19.7, -18.1], [0.42, 1.24, -18.1, -12.85]], BRIDGE = [-0.52, 0.52, -19.42, -18.08], DOORWAY = [1.3, 1.72, SAILDOOR.at[2] - SAILDOOR.wide / 2, SAILDOOR.at[2] + SAILDOOR.wide / 2];
+// How somebody climbs, as one small number for the line between the players (share.js), sent only while they do; the way and the height go along with their position. climberOf(person): { way, y, dir, phase, t } as in createTopside, or null
+const PHASES = ['on', 'climb', 'off'];
+export const packClimber = (c) => (PHASES.indexOf(c.phase) * 3 + Math.sign(c.dir) + 1) * 11 + Math.round(clamp(c.t, 0, 1) * 10);
+export const climberOf = (p) => { if (!p?.hold || !p.at || !Number.isInteger(p.c) || p.c < 0 || p.c > 98) return null; const k = Math.floor(p.c / 11); return { way: p.hold, y: p.at[1], dir: (k % 3) - 1, phase: PHASES[Math.floor(k / 3)], t: (p.c % 11) / 10 }; };
 export const WASH = { from: 6, full: 20, bow: 1.15, aft: 0.3 }; // metres a second from which the bow throws water over the deck, and how deep it runs over the bow and abaft the sail
 
 export function createTopside(boat, { height = 1.79, hatches = createHatches() } = {}) {
