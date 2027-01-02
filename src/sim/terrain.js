@@ -5,6 +5,8 @@ import { MAPS, USUAL, cleanMap } from './maps.js';
 import { LAYOUTS } from './layouts.js';
 import { fbm, ridged } from './noise.js';
 import { shapeLand, settle } from './landform.js';
+import { homesOf } from './homes.js';
+import { shapeIsles, BLOCK, PARTS, SIDE } from './isles.js';
 
 function polylineDistance(line, x, z) {
   let best = Infinity;
@@ -46,14 +48,20 @@ function rawHeight(x, z, { islands, seamounts, canyons, shift: [sx, sz] }) {
   return clamp(h, -440, 260);
 }
 
+// Large works that change the ground of an island: (map, layout) => [{ x, z, reach, at(x, z, h) }], metres. Nobody has any in the game as it is. Set it before the first use() of a map
+let works = null;
+export const setWorks = (f) => { works = f; };
+
 // The sea floor of a match. use() changes it to another map, and WORLD with it. Everybody keeps the same object, so whoever holds it sees the
 // new ground at once. Only what was made from it, such as meshes and charts, has to be made again
 export function buildTerrain(map = USUAL) {
-  let data, n, size, half, last; const made = new Map(); // floors already worked out, so that coming back to one takes no time
+  let data, n, size, half, last, index, tiles, across; const made = new Map(); // floors already worked out, so that coming back to one takes no time
   const heightAt = (x, z) => {
     const fx = clamp((x + half) / size, 0, last), fz = clamp((z + half) / size, 0, last);
-    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * n + i;
-    const a = data[k], b = data[k + 1], c = data[k + n], d = data[k + n + 1];
+    let i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * n + i, from = data, w = n;
+    const t = index[Math.floor(j / BLOCK) * across + Math.floor(i / BLOCK)]; // islands and their shores have a finer net (isles.js)
+    if (t >= 0) { const x = ((i % BLOCK) + u) * PARTS, z = ((j % BLOCK) + v) * PARTS; i = Math.floor(x); j = Math.floor(z); u = x - i; v = z - j; w = SIDE; k = t * SIDE * SIDE + j * SIDE + i; from = tiles; }
+    const a = from[k], b = from[k + 1], c = from[k + w], d = from[k + w + 1];
     // Two flat triangles to a cell, split the way the sea floor is drawn, so that what is seen, hit and lit by sonar is one surface
     return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
   };
@@ -67,19 +75,20 @@ export function buildTerrain(map = USUAL) {
   };
   const terrain = {
     map: null, layout: null, heightAt, lineBlocked,
-    has: (key, layout) => made.has(key + layout), keep(key, layout, data) { made.set(key + layout, data); if (made.size > MOST) made.delete(made.keys().next().value); },
+    has: (key, layout) => made.has(key + layout), keep(key, layout, floor) { made.set(key + layout, floor); if (made.size > MOST) made.delete(made.keys().next().value); },
     // Returns whether the ground is new
     use(name, kind = 'classic') {
+      const built = works?.(cleanMap(name), Object.hasOwn(LAYOUTS, kind) ? kind : 'classic') ?? [], homes = homesOf(cleanMap(name), Object.hasOwn(LAYOUTS, kind) ? kind : 'classic', built);
       const key = cleanMap(name), layout = Object.hasOwn(LAYOUTS, kind) ? kind : 'classic', land = LAYOUTS[layout].land[key], { world } = MAPS[key]; Object.assign(WORLD, world);
       if (key === terrain.map && layout === terrain.layout) return false;
-      n = world.cells + 1; half = world.half; size = (half * 2) / world.cells; last = world.cells - 0.001; data = made.get(key + layout); if (data) made.delete(key + layout);
+      n = world.cells + 1; half = world.half; size = (half * 2) / world.cells; last = world.cells - 0.001; let floor = made.get(key + layout); if (floor) made.delete(key + layout);
       else {
         if (land.trenches) data = shapeLand(land, n, size, half);
         else { data = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) data[j * n + i] = rawHeight(i * size - half, j * size - half, land); }
-        settle(data, n);
+        settle(data, n); floor = { data, fine: null, homes }; floor.fine = shapeIsles(data, n, size, half, land, homes, built);
       }
-      terrain.keep(key, layout, data);
-      Object.assign(terrain, { map: key, layout, data, n, size }); return true;
+      terrain.keep(key, layout, floor); ({ data } = floor); ({ index, tiles, m: across } = floor.fine);
+      Object.assign(terrain, { map: key, layout, data, fine: floor.fine, floor, homes: floor.homes, n, size }); return true;
     },
   };
   terrain.use(map);
