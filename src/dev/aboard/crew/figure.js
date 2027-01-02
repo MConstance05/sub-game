@@ -27,7 +27,7 @@ export function createFigure(body, { size = 1, seed = 0.3 } = {}) {
     sway: [0, 0], swayV: [0, 0], off: [0, 0], stepping: 0, gives: 0,
     // Whoever sits or lies, or is down on a knee, has to get up first
     get free() { return me.rise >= UP - 1e-6 && !me.low && me.stoopNow < 0.25; }, get low() { return LOW.has(body.clip) || (LOW.has(me.before) && body.blending); }, get sits() { return !!me.seat && me.rise < UP; },
-    play(name, o) { if (name !== body.clip) me.before = body.clip; const mid = body.blending && name !== body.clip; body.play(name, { ...o, steps: true }); if (mid && seenRaw) jumped = true; return me; }, // the feet belong to footwork, not to the recorded way from one movement into the next
+    play(name, o) { if (name === 'kneel' && body.clip === 'kneel') return me; /* down already: a posture that is kept, not gone through again */ if (name !== body.clip) me.before = body.clip; const mid = body.blending && name !== body.clip; body.play(name, { ...o, steps: true }); if (mid && seenRaw) jumped = true; return me; }, // the feet belong to footwork, not to the recorded way from one movement into the next
   };
   // A third movement that begins while two still flow into each other would start from the second alone: what is missing to what was shown is carried over and fades
   let seenRaw = false, jumped = false, rest = 0; const raw = new Float32Array(rig.N * 4), rawHip = [0, 0, 0], gap = new Float32Array(rig.N * 4), gapHip = [0, 0, 0];
@@ -155,6 +155,7 @@ export function createFigure(body, { size = 1, seed = 0.3 } = {}) {
     const s = me.seat, u = me.rise, l = now.lean, up = s ? part(u - 1, 0.20, 1) : 1, sit = (1 - up) * (me.lies ? part(u, 0.25, 1) : 1), rests = 1 - sit, t = s ? clamp(u - 1, 0, 1) : 1, fore = s ? Math.sin(Math.PI * part(t, 0, 0.86)) * (me.lies ? 20 : 36) : 0, kneels = !s && me.low, bow = l * (kneels ? 0.7 : 0.35);
     if (sit > 0) { const high = (s.high + 0.13) * k; hip[0] *= 0.15 + 0.85 * rests; hip[1] = hip[1] * rests + high * sit; const back = ((s.back ?? 0.055) - 0.16 * Math.abs(now.twist)) * k * sit; /* and forward on the seat to reach far */ hip[2] = hip[2] * rests + back; r2.fromArray(q, pelvis); r1.identity().slerp(r2, 0.35).premultiply(r3.setFromAxisAngle(X, (15 - l * 0.6) * R)); r2.slerp(r1, sit).toArray(q, pelvis); }
     if (up > 0 && !kneels) { const w = Math.min(1, Math.max(0, l) / 24) * up; hip[1] -= 0.006 * w * k; hip[2] += 0.10 * w * k; turnBone('pelvis', X, -l * 0.5 * up * R); }
+    if (kneels && l > 15) { const b = Math.min(l - 15, 34) * 0.8 * R; turnBone('pelvis', X, -b); turnBone('thigh_l', X, b); turnBone('thigh_r', X, b); } // reaching down from the knees: it bends at the hips
     if (fore > 0.001) { turnBone('pelvis', X, -fore * 0.75 * R); hip[2] += 0.05 * Math.sin(Math.PI * part(t, 0, 0.86)) * k; }
     const st = now.stoop; if (st > 0.01) { hip[1] -= 0.17 * st * k; hip[2] += 0.13 * st * k; turnBone('pelvis', X, -24 * st * R); } const sl = now.slump; if (sl > 0.01) { hip[1] -= 0.10 * sl * k; }
     const mix = (a, b) => a * up + b * sit, pitch = (n, d) => turnBone(n, X, d * R); pitch('spine_01', -mix(bow, 3 + l * 0.45) - fore * 0.15 - st * 6); pitch('spine_02', -mix(l * 0.2, 4 + l * 0.35) - fore * 0.1 - st * 5); pitch('spine_03', -mix(l * 0.1, 4 + l * 0.2) - st * 4); pitch('neck_01', mix(l * 0.4, 1 + l * 0.35) + fore * 0.35 + st * 14);
@@ -170,7 +171,7 @@ export function createFigure(body, { size = 1, seed = 0.3 } = {}) {
   me.step = (dt, sway = null) => {
     me.t += dt; const pace = me.quick ? QUICK : SLOW; me.moved = false;
     if (me.seat && !me.pause) { const to = me.wantUp ? UP : SEATED, d = to - me.rise; if (d) { const turns = Math.abs(near(me.seat.out - me.seat.h)), long = me.rise < 1 || (me.rise === 1 && d < 0) ? (me.lies ? pace.bed * 1.3 : Math.max(0.3, pace.swivel * (0.35 + turns / 1.6 + (me.seat.slides ?? 0)))) : d > 0 ? (me.lies ? pace.bed : pace.rise) : pace.fall; const was = me.rise; let n = was + (Math.sign(d) * dt) / long; if ((was - to) * (n - to) <= 0) n = to; if ((was < 1 && n > 1) || (was > 1 && n < 1)) n = 1; me.rise = n; if (n === UP) { seatOf(); [me.x, me.z] = me.seat.stand; me.h = me.seat.out; me.seat = null; me.lies = null; } } seatOf(); }
-    me.stoopNow = spring('stoop', me.stoop, 7, dt); spring('lean', me.seat && me.rise > 0.05 ? 0 : me.lean, 6.2, dt); spring('squeeze', me.squeeze + (me.hands.l?.in === 'broom' && !me.hands.l.rests ? -0.26 * Math.sin(me.t * 2.3) : 0), 6, dt); spring('stance', me.stance, 5, dt); spring('twist', me.twist, 6, dt); spring('slump', me.slump ?? 0, 9, dt); balance(dt, sway);
+    me.stoopNow = spring('stoop', me.stoop, 7, dt); /* pushing against something that pushes back: the shoulders work, the hands stay */ const pull = (me.strain ?? 0) * (me.seat ? 0 : 1); spring('lean', me.seat && me.rise > 0.05 ? 0 : me.lean + pull * (2.2 * Math.sin(me.t * 1.9) + 1.2 * Math.sin(me.t * 4.7 + 1)), 6.2, dt); spring('squeeze', me.squeeze + (me.hands.l?.in === 'broom' && !me.hands.l.rests ? -0.26 * Math.sin(me.t * 2.3) : 0), 6, dt); spring('stance', me.stance, 5, dt); spring('twist', me.twist + pull * 0.055 * Math.sin(me.t * 1.3 + 2), 6, dt); spring('slump', me.slump ?? 0, 9, dt); balance(dt, sway);
     if (me.lies) { me.lies.w = 1 - part(me.rise, 0.05, 1); body.blink = me.rise < 0.05 && !me.wantUp ? 1 : null; }
     body.step(dt); return me;
   };
@@ -193,7 +194,7 @@ export function createFigure(body, { size = 1, seed = 0.3 } = {}) {
   // ---- on a ladder. climbs: { x, z: its rungs, nx, nz: from the rungs to the climber, y0: height of the floor the rungs are counted from, each: between rungs, top, y: where the feet would stand }
   // Hands and feet follow from how high the climber is, and from nothing else: a foot stays on its rung until the leg is straight, then it and the hand of the other side go two rungs on together. Downwards
   // the same way back. So it is the same at any speed and any frame rate, and for somebody whose place comes from another page
-  const rung = V(), put3 = V(), GRASP = 4, AIR = 0.9, grips = { l: null, r: null };
+  const rung = V(), put3 = V(), GRASP = 5, AIR = 0.9, grips = { l: null, r: null };
   const rungsUp = (c, y) => { const l = c.beat ?? c.steps; if (!l) return (y - c.y0) / c.each; if (y <= l[0]) return (y - l[0]) / c.each; for (let n = 1; n < l.length; n++) if (y < l[n]) return n - 1 + (y - l[n - 1]) / (l[n] - l[n - 1]); return l.length - 1 + (y - l.at(-1)) / c.each; }; // steps: the heights of the rungs where they are not all the same way apart; beat: the heights of the body that go with them, evened out
   const stairs = (h, i) => { const u = (h - i) / 2, b = Math.floor(u), t = clamp(((u - b) * 2) / AIR, 0, 1); return [i + 2 * b, i + 2 * b + 2, smooth(t), t]; }; // from this rung to that one, and how far
   function onLadder(dt) {
