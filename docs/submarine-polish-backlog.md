@@ -23,8 +23,7 @@ Small faults that hardly show in play are collected here and corrected together 
 - Repairs: wedges lie on the deck where hands hardly reach; over the mess tables nobody reaches the hull.
 - A faint line where the dents of two near holes meet.
 - Reactor compartment: nobody can get to most of its hull, yet holes there are closed (out of sight). Either stairs down or no repair by hand.
-- Outside, in the first half second after a hit, the hole shows the old grid of frames until the real room is ready behind it.
-- A plug under the engine room roof stands without a timber to be seen.
+- About one repair in a hundred puts a sheet or a bar down in something (`ALL_HOLES=1` with `test/submarine-tear.test.js`: cruise -25, auxiliary 37).
 - Outside, small dotted glints on the seams of the tiles in low sun, seen from arm's length.
 - Going astern at 10 knots the boat makes hardly any wave at its stern and rudder (seen in stills of c78c238, not in motion).
 - Port: the turf between the buildings of the yard is plain from a few metres away, without tufts. Seen only by who flies or walks there.

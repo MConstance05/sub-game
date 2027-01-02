@@ -819,6 +819,27 @@ def diesel(m, d):
         with lie(m, (X, Y + 1.0, za + .03)): m.turned([[0, 0], [.34, .01], [.42, .05], [.44, .12], [.44, .22], [.36, .32]], RED, 'paint', 36, sharp=50); bolts(m, .40, 16, .05, .012, -.015)
         with lie(m, (X + .72, Y + 1.15, za + .02)): m.turned([[0, 0], [.18, .01], [.20, .05], [.20, .18], [.16, .22], [.16, .34]], CAST, 'paint', 26)
         m.box(1.0, .5, .3, RED, r=.03, at=(X, Y + .55, za + .2)); [m.turned([[0, 0], [.07, .01], [.08, .04], [.08, .36], [.09, .37], [.09, .41], [0, .42]], BOXES, 'paint', 18, at=(X - .86, Y + .238, za + .35 + k * .2)) for k in range(3)]; m.pipe([[X - .86, Y + .665, za + .34], [X - .86, Y + .665, za + .90], [X - .60, Y + .665, za + .90]], .02, SEA, 'paint', 10, bend=.05); m.box(.34, .14, .14, CAST, r=.01, at=(X + .44, Y + 1.15, za + .12))
+        # what an engine is hung with: cooling water leaving every head through a rubber sleeve, wires that tell each cylinder's heat, the shaft that sets all fuel pumps, numbers, the board with its dials, oil cooler, and the drum that quiets the air it draws
+        WATER = 0x7f938b; Q = [zc - L / 2 + (k + .5) * L / 8 for k in range(8)]
+        m.pipe([[X - .24, Y + 1.865, Q[0] - .12], [X - .24, Y + 1.865, Q[-1] + .14], [X - .24, Y + 1.80, Q[-1] + .42], [X - .60, Y + 1.2, Q[-1] + .42], [X - .76, Y + .62, Q[-1] + .42], [X - .76, Y + .26, Q[-1] + .42]], .046, WATER, 'paint', 14, bend=.10); blind(m, (X - .24, Y + 1.865, Q[0] - .15), .06)
+        m.pipe([[X - .445, Y + 1.455, Q[0] - .2], [X - .445, Y + 1.455, Q[-1] + .2]], .012, 0x8d9596, 'paint', 7); m.pipe([[X - .69, Y + 1.155, Q[0] - .16], [X - .69, Y + 1.155, Q[-1] + .2]], .013, 0xa4aaa9, 'steel', 9)
+        for k, q in enumerate(Q):
+            m.pipe([[X - .24, Y + 1.69, q + .13], [X - .24, Y + 1.85, q + .13]], .026, WATER, 'paint', 10); m.turned([[.030, 1.735], [.033, 1.745], [.033, 1.79], [.030, 1.80]], 0x1a1c1d, 'rubber', 12, at=(X - .24, Y, q + .13)); [m.turned([[.0335, e], [.036, e + .003], [.036, e + .009], [.0335, e + .012]], BARE, 'steel', 12, at=(X - .24, Y, q + .13)) for e in (1.742, 1.782)]
+            m.pipe([[X - .445, Y + 1.455, q - .2], [X - .475, Y + 1.47, q - .2], [X - .475, Y + 1.56, q - .2], [X - .42, Y + 1.58, q - .2]], .005, 0x2a2d2f, 'rubber', 5, bend=.02); m.rod(.012, .03, K['brass'], n=6, at=(X - .445, Y + 1.455, q - .2))
+            with turned_to(m, X - .6905, Y + 1.155, q, -np.pi / 2): m.box(.03, .05, .03, 0x59625f, r=.004); m.box(.014, .15, .012, BARE, 'steel', r=.003, at=(.0, -.07, .022)); m.rod(.012, .02, K['steel'], n=6, at=(0, -.15, .018))
+            with turned_to(m, X - .5125, Y + 1.335, q + .17, -np.pi / 2): m.box(.062, .05, .003, K['brass'], 'steel', r=.001); m.word(str(k + 1), .036, at=(0, 0, .0022), ink=0x15181a)
+            with turned_to(m, X - .68, Y + .55, q, -np.pi / 2): at_z(m, (0, 0, .024), lambda: (m.turned([[.095, -.022], [.095, -.012], [.088, -.008], [.07, -.008]], 0x3c4446, 'paint', 18), bolts(m, .083, 6, -.009, .006, .006)))
+        [m.box(.05, .09, .03, IRON, r=.003, at=(X - .665, Y + 1.125, q)) for q in (Q[0] - .12, (Q[3] + Q[4]) / 2, Q[-1] + .15)]
+        with lie(m, (X - .84, Y + .385, zc - .45)): m.turned([[0, 0], [.07, .005], [.095, .03], [.105, .05], [.105, .09], [.088, .09], [.088, 1.76], [.105, 1.76], [.105, 1.80], [.095, 1.82], [.07, 1.845], [0, 1.85]], WATER, 'paint', 24, sharp=40); bolts(m, .097, 10, .09, .007, .009); bolts(m, .097, 10, 1.76, .007, -.009)
+        for e in (.3, 1.5): m.box(.20, .15, .05, IRON, r=.004, at=(X - .84, Y + .245, zc - .45 + e))
+        with turned_to(m, X - .93, Y + .385, zc + .45, -np.pi / 2): m.box(.16, .05, .004, K['brass'], 'steel', r=.001, at=(0, 0, .002)); m.word('LUBE OIL COOLER', .013, at=(0, 0, .0045), ink=0x15181a)
+        for a_ in (.20, 1.62): m.pipe([[X - .84, Y + .46, zc - .45 + a_], [X - .84, Y + .60, zc - .45 + a_], [X - .66, Y + .70, zc - .45 + a_]], .03, WATER, 'paint', 10, bend=.05)
+        with turned_to(m, X - .74, Y + 1.30, za + .20, -np.pi / 2): gauges(m, 2, 3, [('BAR', 'LUBE OIL'), ('C', 'OIL OUT'), ('BAR', 'WATER'), ('C', 'WATER OUT'), ('BAR', 'FUEL'), ('RPM', 'BLOWER')], .052)
+        [m.box(.03, .50, .03, IRON, r=.003, at=(X - .725, Y + 1.02, za + .20 + e)) for e in (-.10, .10)]; m.box(.24, .03, .24, IRON, r=.003, at=(X - .62, Y + .785, za + .20))
+        with lie(m, (X - .05, Y + 1.63, za - .20)): m.turned([[0, 0], [.20, .0], [.20, .012], [.255, .014], [.265, .03], [.265, .40], [.255, .42], [0, .42]], 0x59625f, 'paint', 32, sharp=40); m.turned([[.20, -.001], [0, -.001]], K['dark'], 'grille', 28); [m.turned([[.266, e], [.272, e + .003], [.272, e + .022], [.266, e + .025]], BARE, 'steel', 32) for e in (.08, .32)]
+        m.pipe([[X - .05, Y + 1.50, za + .06], [X - .05, Y + 1.22, za + .06]], .13, RED, 'paint', 20); [m.box(.03, .5, .03, IRON, r=.003, at=(X - .05 + e * .24, Y + 1.33, za + .16)) for e in (-1, 1)]
+        with turned_to(m, X - .5025, Y + .735, za + .2, -np.pi / 2): m.box(.24, .085, .004, K['brass'], 'steel', r=.001); m.word('DIESEL ENGINE  8 CYL', .017, at=(0, .018, .0025), ink=0x15181a); m.word('2 800 HP   900 RPM   NO 4471', .012, at=(0, -.014, .0025), ink=0x15181a)
+        [(m.push((X - .6515, Y + .62, Q[j] + L / 16), ('y', -np.pi / 2)), tag(m, 'HOT', .09, .035), m.pop()) for j in (1, 5)]
         zg = zc + L / 2
         with lie(m, (X, Y + .88, zg)): m.turned([[.16, .02], [.50, .02], [.50, .16], [.16, .16]], RED, 'paint', 40); m.turned([[.16, .16], [.16, .28]], BARE, 'polished', 20); m.turned([[.30, .28], [.60, .30], [.66, .36], [.66, .44], [.60, .46], [.60, 1.44], [.66, 1.46], [.66, 1.54], [.58, 1.62], [.30, 1.66], [.28, 1.9], [0, 1.92]], 0x6d7f8c, 'paint', 48, sharp=35); bolts(m, .63, 20, .36, .013, -.02); [m.turned([[.602, v], [.625, v + .005], [.625, v + .03], [.602, v + .035]], 0x6d7f8c, 'paint', 48) for v in (.7, .95, 1.2)]
         [m.box(.16, .36, 1.1, 0x6d7f8c, r=.01, at=(X + a * .48, Y + .42, zg + .95)) for a in (-1, 1)]; m.box(.6, .24, .7, 0x6d7f8c, r=.015, at=(X, Y + 1.58, zg + .9)); [m.pipe([[X + .3, Y + 1.5 + q * .05, zg + .7 + q * .2], [X + .7, Y + 1.5 + q * .05, zg + .7 + q * .2], [X + .9, Y + 2.1, zg + .7 + q * .2], [X + .9, .32, zg + .7 + q * .2]], .03, K['cable'], 'rubber', 9, bend=.1) for q in range(3)]
@@ -901,11 +922,11 @@ def aux3(boat):
     panels(m, D3, [-.25, .45, 1.15], [28.1, 29.3, 30.5, 31.7, 32.9, 34.1, 35.3, 36.5, 37.7, 38.9]); panels(m, D3, [1.5, 2.4, 3.3], [37.0, 37.9, 38.9])
     rnd = np.random.default_rng(80); q = part(m, d, 'diesel'); X = q[0] + .15; za = q[2] - q[5] / 2; L = 4.35; zc = za + .35 + L / 2
     with m.part('diesel'): # thirty years of spanners and boots: paint gone along the ledge, on the doors, on the bed plate
-        with turned_to(m, X - .7005, D3 + .86, zc, -np.pi / 2): chips(m, L, .065, 46, rnd, 0xa9a59c, .026)
-        with m.push((X - .635, D3 + .8955, zc), ('y', np.pi / 2), ('x', -np.pi / 2)): chips(m, L - .1, .12, 46, rnd, 0xa9a59c, .03, edge=False)
-        with turned_to(m, X - .9505, D3 + .17, q[2], -np.pi / 2): chips(m, q[5] - .3, .13, 60, rnd, 0x9aa09d, .024)
+        with turned_to(m, X - .7005, D3 + .86, zc, -np.pi / 2): chips(m, L, .065, 40, rnd, 0x54504b, .013)
+        with m.push((X - .635, D3 + .8955, zc), ('y', np.pi / 2), ('x', -np.pi / 2)): chips(m, L - .1, .12, 34, rnd, 0x5d5a55, .014, edge=False)
+        with turned_to(m, X - .9505, D3 + .17, q[2], -np.pi / 2): chips(m, q[5] - .3, .13, 50, rnd, 0x6b706d, .015)
         for k in range(8):
-            with turned_to(m, X - .6805, D3 + .55, zc - L / 2 + (k + .5) * L / 8, -np.pi / 2): chips(m, .38, .38, 5, rnd, 0xa9a59c, .02, edge=k % 2 == 0)
+            with turned_to(m, X - .6805, D3 + .55, zc - L / 2 + (k + .5) * L / 8, -np.pi / 2): chips(m, .38, .38, 5, rnd, 0x54504b, .010, edge=k % 2 == 0)
     with loose(m, 'rag', 'soaks'), m.push((X - .78, D3 + .2405, za + 1.6), ('y', 1.2)): rag(m, 0x8d3a2c)
     with loose(m, 'stool', 'sinks'), m.push((1.05, D3, 35.55), ('y', .2)): stool(m, .5)
     with m.push((1.05, D3 + .5045, 35.55), ('y', .9)): book(m)

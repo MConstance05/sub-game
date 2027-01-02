@@ -9,7 +9,7 @@ export const GALLERY = 0.9, EDGE = W + 1.6, RAILS = [20.2, 26.9], ROAD = 30.5; /
 const SIDES = [-1, 1];
 
 /** All of it once: shapes for near and far, and the lamps. `glow`: lenses and windows are in the steel */
-export function buildPort() {
+export function buildPort(modern = false) { // modern: only the dock and its quays, what stands on them comes from modern.js
   const stone = kit(), main = kit(), small = kit(), fine = kit(), lamps = [], pools = [], { lamp, pane, along, door, sheet, gable, container } = tools({ stone, main, small, fine, lamps, pools });
 
   // ---- the dock: floor, walls in two steps, the head ---------------------------------------
@@ -54,10 +54,10 @@ export function buildPort() {
   // ---- the quays: rails for the cranes, bollards, capstans, supplies ------------------------
   const post = (k, x, z, h = 1.1) => k.bar(RAILING, [x, T, z], [x, T + h, z], 0.03, 4);
   for (const s of SIDES) {
-    for (const x of RAILS) { main.span(DARK, s * x - 0.16, s * x + 0.16, T - 0.01, T + 0.012, -96, 121); main.span(0x7d7a74, s * x - 0.045, s * x + 0.045, T, T + 0.07, -96, 121); for (const z of [-96.6, 121.6]) { main.span(YELLOW, s * x - 0.35, s * x + 0.35, T, T + 1.0, z - 0.3, z + 0.3); small.turned(DARK, [s * x, T + 0.7, z + (z < 0 ? 0.3 : -0.3)], [[0.22, 0], [0.22, 0.25]], 10, [0, 0, z < 0 ? 1 : -1]); } }
+    if (!modern) for (const x of RAILS) { main.span(DARK, s * x - 0.16, s * x + 0.16, T - 0.01, T + 0.012, -96, 121); main.span(0x7d7a74, s * x - 0.045, s * x + 0.045, T, T + 0.07, -96, 121); for (const z of [-96.6, 121.6]) { main.span(YELLOW, s * x - 0.35, s * x + 0.35, T, T + 1.0, z - 0.3, z + 0.3); small.turned(DARK, [s * x, T + 0.7, z + (z < 0 ? 0.3 : -0.3)], [[0.22, 0], [0.22, 0.25]], 10, [0, 0, z < 0 ? 1 : -1]); } }
     small.rail(RAILING, [[s * (EDGE + 0.62), T, -91], [s * (EDGE + 0.62), T, -8]], 1.1, 2); small.rail(RAILING, [[s * (EDGE + 0.62), T, -2], [s * (EDGE + 0.62), T, L + 1.9]], 1.1, 2); // open where the gangway lands
     for (let z = -100; z <= 96; z += 14) bollard(s * 18.3, z); for (const z of [-88, -4, 86]) capstan(s * 18.4, z + 5);
-    for (let z = -66; z <= 90; z += 26) { supply(s * 28.0, z); }
+    for (let z = -66; z <= 90; z += 26) { supply(s * (modern ? 24.5 : 28), z); }
     for (let z = -80; z < 96; z += 20) { small.span(GREY, s * 22.9, s * 24.1, T + 0.004, T + 0.02, z - 0.6, z + 0.6); fine.span(DARK, s * 23.2, s * 23.25, T + 0.02, T + 0.024, z - 0.2, z + 0.2); } // lids of shafts
   }
   small.rail(RAILING, [[-EDGE, T, L + 2.3], [EDGE, T, L + 2.3]], 1.1, 2);
@@ -87,6 +87,7 @@ export function buildPort() {
   }
 
   // ---- buildings ----------------------------------------------------------------------------
+  if (!modern) {
   // The workshop for plates and pipes, on the right: folded sheet on a foot of concrete, three great doors towards the dock, windows high up
   { const x0 = 33.6, x1 = O - 0.9, z0 = 14, z1 = 64, y1 = T + 8.2; stone.span(CONCRETE, x0 - 0.06, x1 + 0.06, T, T + 1.1, z0 - 0.06, z1 + 0.06); sheet(0x8fa0a3, x0, x1, z0, z1, T + 1.1, y1); gable(ROOF, x0, x1, z0, z1, y1, 1.5);
     for (const z of [22, 39, 56]) { main.span(DARK, x0 - 0.16, x0, T, T + 6.1, z - 3.4, z + 3.4); main.span(0x3e5868, x0 - 0.24, x0 - 0.16, T + 0.05, T + 5.9, z - 3.2, z + 3.2); for (let y = 0.5; y < 5.9; y += 0.42) small.span(0x35505f, x0 - 0.29, x0 - 0.24, T + y, T + y + 0.06, z - 3.2, z + 3.2); main.span(YELLOW, x0 - 0.5, x0 - 0.2, T, T + 1.1, z - 3.75, z - 3.5); main.span(YELLOW, x0 - 0.5, x0 - 0.2, T, T + 1.1, z + 3.5, z + 3.75); lamp([x0 - 0.5, T + 6.7, z], [-1, -1.6, 0], { reach: 24, k: 2.0, size: -1.3 }); }
@@ -112,6 +113,7 @@ export function buildPort() {
   for (const [x, z] of [[-33.4, 12.6], [-33.4, 15.8], [33.2, 68.5]]) { for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) main.turned(j % 2 ? 0x4b6b3c : i ? 0x8a8f8c : 0x7c2f24, [x - 0.5 + i * 0.34, T + 0.14, z - 0.9 + j * 0.34], [[0.13, 0], [0.13, 1.25], [0.05, 1.42], [0.05, 1.55], [0, 1.55]], 8); for (const dx of [-0.75, 0.45]) for (const dz of [-1.15, 0.75]) small.bar(YELLOW, [x + dx, T, z + dz], [x + dx, T + 1.8, z + dz], 0.035, 4); for (const y of [0.1, 0.9, 1.8]) small.pipe(YELLOW, [[x - 0.75, T + y, z - 1.15], [x + 0.45, T + y, z - 1.15], [x + 0.45, T + y, z + 0.75], [x - 0.75, T + y, z + 0.75], [x - 0.75, T + y, z - 1.15]], 0.03, 4); }
   for (let i = 0; i < 9; i++) { const x = 32.8 + (i % 3) * 0.66, z = -78 + Math.floor(i / 3) * 0.66; main.turned([BLUE, 0x6e2b20, 0x3d4a45][i % 3], [x, T, z], [[0.29, 0], [0.29, 0.28], [0.305, 0.3], [0.29, 0.32], [0.29, 0.58], [0.305, 0.6], [0.29, 0.62], [0.29, 0.88], [0.27, 0.88], [0.27, 0.86], [0, 0.86]], 12); }
   for (const z of [72, 78]) { const a = [-37.5, T + 1.9, z - 2.3]; main.turned(WHITE, a, [[0, -0.5], [0.8, -0.38], [1.25, 0], [1.25, 4.6], [0.8, 4.98], [0, 5.1]], 18, [0, 0, 1], true); for (const o of [0.8, 3.8]) stone.span(OLD, -38.7, -36.3, T, T + 1.2, a[2] + o - 0.25, a[2] + o + 0.25); small.turned(GREY, [-37.5, T + 3.1, z], [[0.3, 0], [0.3, 0.22], [0, 0.22]], 10); small.pipe(GREY, [[-37.5, T + 3.3, z], [-36, T + 3.3, z], [-36, T + 0.3, z]], 0.05, 6); } small.rail(GALV, [[-35.3, T, 68.4], [-35.3, T, 81.6]], 1.1, 2);
+  }
   // Floodlights on tall masts, eight on each, and low lamps along the road
   for (const s of SIDES) for (const z of [-76, s < 0 ? -29 : -22, 8, 68]) { const x = s * 32.6 + (z === 8 ? s * 1 : 0), h = 23; stone.turned(OLD, [x, T, z], [[0.75, 0], [0.75, 0.5], [0, 0.5]], 12); main.bar(GALV, [x, T + 0.5, z], [x, T + h, z], 0.27, 10, false, 0.13); main.span(GALV, x - 0.25, x + 0.25, T + h - 0.1, T + h + 0.1, z - 2.2, z + 2.2); small.span(GREY, x - 0.7, x + 0.7, T + h - 1.1, T + h - 1.04, z - 1.6, z + 1.6); small.rail(GALV, [[x - 0.7, T + h - 1.04, z - 1.6], [x + 0.7, T + h - 1.04, z - 1.6], [x + 0.7, T + h - 1.04, z + 1.6], [x - 0.7, T + h - 1.04, z + 1.6], [x - 0.7, T + h - 1.04, z - 1.6]], 1.0, 1.5); small.ladder(GALV, [x + s * 0.3, T + 0.6, z], [x + s * 0.24, T + h - 1, z], [0, 0, 1], 0.4); small.span(CREAM, x - 0.25, x + 0.25, T + 0.9, T + 1.9, z - 0.62, z - 0.25);
     for (const [i, o] of [-1.9, -0.65, 0.65, 1.9].entries()) lamp([x - s * 0.35, T + h + 0.35, z + o], [-s, -0.75 - 0.25 * (i % 2), o * 0.28], { reach: 62, k: 1.5, tight: 5, hex: 0xfff0d8, size: -2.0, soft: 3 }); for (const o of [-1.2, 1.2]) lamp([x - s * 0.3, T + h - 0.3, z + o], [-s * 0.5, -1, o * 0.3], { reach: 46, k: 1.0, tight: 3, hex: 0xfff0d8, size: -1.6, soft: 3 }); }

@@ -32,7 +32,7 @@ First a complete playable demonstration of one compartment hit, flooded, isolate
 | 1.18 | Pressure below safe depth: plates pressed between ribs, growing dents, local collapse; full implosion at zero hull | ◐ rules tested; plating pressed in between the ribs, buckles that stay, an implosion: seen in daylight; one length folding: written, not seen by itself. At the real depth it is too dark to see much |
 | 1.19 | Broken boats show their real inside: decks, machines, pipes, silos, furniture. No hollow shells, no flat caps | ◐ the real rooms are drawn in both halves and in lost boats, from up to 130 m: seen. Through a large hole the real rooms are seen in every compartment |
 | 1.20 | Casualties not graphic, debris, things escaping through breaches; wrecks go on by damage, water and surroundings | ◐ lost boats answer to water, ground, torpedoes and boats that run into them, rules tested; things float out through the holes: seen; people at a destroyed machine slump over it or lie on the deck, eyes shut, no blood: seen |
-| 1.21 | Blueprint A (small, always) and C (large) of the new boat: water, breaches, systems, repairs, destroyed things, teams, ballast, reserves | ◐ both built and used in a match, for the host; mates can order doors, not tried with two players |
+| 1.21 | Blueprint A (small, always) and C (large) of the new boat: water, breaches, systems, repairs, destroyed things, teams, ballast, reserves | ✓ both built and used in a match; a second player's orders for all eight watertight doors tried with two players (by E and from the blueprint, both at once, somebody in the doorway) |
 
 ## 2. Crew
 
@@ -69,7 +69,7 @@ Devices: torpedoes, cruise missiles, hypersonics, SLBMs, defensive missiles, min
 
 | | Requirement | State |
 | --- | --- | --- |
-| 4.1 | Another pass over every compartment, from references and at a player's eye | ● every compartment gone over and built again in its final light; an independent reviewer looked at all of them together: 4 blocking faults (a sleeper's hands through the blanket, a torn towel, signs in mid-air, foot lamps on loose things) and the worthwhile ones but three are corrected. Left: moustaches close by, the torpedoes' paint, a richer diesel |
+| 4.1 | Another pass over every compartment, from references and at a player's eye | ● every compartment gone over and built again in its final light; an independent reviewer looked at all of them together: 4 blocking faults (a sleeper's hands through the blanket, a torn towel, signs in mid-air, foot lamps on loose things) and the worthwhile ones but three are corrected. Torpedoes and the emergency diesel rebuilt after photographs since. Left: moustaches close by |
 | 4.2 | The hatch in the missile room that leads into black: a real place behind it, or plainly an equipment hatch | ✓ it is the ladder opening to the deck below, black while that room was still being fetched; now veiled in the light of the room, and the rooms ahead are fetched earlier |
 | 4.3 | E does what is looked at; clear prompts with several things near | ✓ `targets.js`: name, ring, and "or look at …" for what stands beside it; played in the browser |
 | 4.4 | Every hatch and ladder: real destination, safe on and off | ✓ all 7 ladders looked at from above and below; rooms still being fetched are veiled, which was the black hole |
@@ -89,13 +89,13 @@ Devices: torpedoes, cruise missiles, hypersonics, SLBMs, defensive missiles, min
 | 5.1 | At the surface through every real personnel hatch; never through silos or weapon openings | ✓ both escape trunks and the sail; weapon openings are marked as none (`test/topside.test.js`), tried in the running game |
 | 5.2 | Whole way modelled: open, climb out, walk on the hull, sail and bridge, back in | ● all three ways, deck, sail, bridge; tried in the running game |
 | 5.3 | Moves with the boat, doesn't slide through it; waves, closing hatches, a dive that begins | ● tried in the running game, alone; two players on deck not tried |
-| 5.4 | Joined with flooding: an open hatch lets water in | ● both hatches of a trunk open under water: the torpedo room filled to a quarter in about 15 s in the built page; the falling water itself not looked at yet |
+| 5.4 | Joined with flooding: an open hatch lets water in | ● both hatches of a trunk open under water: the torpedo room filled to a quarter in about 15 s in the built page; the falling water seen and made heavier on 2 January (`WRECKS=dive` with `tools/boat/wrecks.mjs`) |
 
 ## 6. Command room
 
 | | Requirement | State |
 | --- | --- | --- |
-| 6.1 | Screens with live pictures from cameras on the boat (bow, stern, sail, others), real light, weather, water, damage; nothing seen through terrain | ● built, seen in pictures and in the played page, timed: 489 frames a second with two pictures live. Seen under water; damage and weather in the pictures not looked at by themselves |
+| 6.1 | Screens with live pictures from cameras on the boat (bow, stern, sail, others), real light, weather, water, damage; nothing seen through terrain | ● built, seen in pictures and in the played page, timed: 489 frames a second with two pictures live. Seen under water and at the surface; holes in the hull and their smoke show on the bow and the stern picture. Night in the pictures not looked at by itself |
 | 6.2 | Choice of camera; cost held down when far, hidden or unused | ● built: E changes the camera; nothing is drawn when nobody looks; timed |
 | 6.3 | Two-key launch of nuclear missiles, invented: real keys, movement, lamps, cancelling, sound, joined with the strike map | ◐ built; the officer's walk to the key comes from the crew work |
 | 6.4 | Two people in a crew; alone an officer of the crew helps. Nothing that can be done today is lost, no tedious repeats | ◐ built; a whole launch tried alone with an officer and by two people in two windows; not yet tried by the owner or between two homes |
