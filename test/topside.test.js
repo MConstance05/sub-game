@@ -145,3 +145,9 @@ test('other players are told how somebody climbs in one small number', () => {
   for (const phase of ['on', 'climb', 'off']) for (const dir of [-1, 0, 1]) for (const v of [0, 0.3, 1]) { const c = packClimber({ phase, dir, t: v }); assert.ok(Number.isInteger(c) && c >= 0 && c < 99); assert.deepEqual(climberOf({ at: [0, 4.2, -42], hold: 'fore', c }), { way: 'fore', y: 4.2, dir, phase, t: v }); }
   for (const p of [null, {}, { at: [0, 1, 2], c: 4 }, { at: [0, 1, 2], hold: 'fore' }, { at: [0, 1, 2], hold: 'fore', c: 99 }, { at: [0, 1, 2], hold: 'fore', c: -1 }, { at: [0, 1, 2], hold: 'fore', c: 'x' }, { at: null, hold: 'fore', c: 4 }]) assert.equal(climberOf(p), null);
 });
+
+test('in an emergency dive every free hatch is shut by the time the sea stands over it, and none opens again', () => {
+  for (const fps of [8, 30, 120]) { const h = createHatches(), dt = 1 / fps; for (const k of Object.keys(TRUNKS)) h.order(`way.${k}`, true); for (let i = 0; i < 4 * fps; i++) h.step(dt); const line = [];
+    for (let t = 0; t < 12; t += dt) { h.crew(dt, { diving: true, hurry: true, keep: () => true }); h.step(dt, () => -1.5 + 2.8 * t); line.push(h.get('hatch.fore.top').v); } assert.ok(h.shut, `${fps}`); assert.equal(turnsOf(line), 0); }
+  const h = createHatches(); h.order('hatch.fore.top', true); for (let i = 0; i < 200; i++) h.step(DT); h.step(DT, () => 2); h.order('hatch.fore.top', false); h.step(DT, () => 2); assert.equal(h.get('hatch.fore.top').want, 1, 'one that stands fully open under a stream stays there');
+});

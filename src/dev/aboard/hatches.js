@@ -54,7 +54,7 @@ export function createHatches() {
     },
     /** over(y, x, z): metres of sea over a place of the boat now, below 0 if it is dry */
     step(dt, over = () => -9, busy = () => false) {
-      for (const h of list.values()) { h.since = Math.min(9, h.since + dt); h.asked = Math.max(0, h.asked - dt); h.head = Math.max(0, over(h.y + (h.part === 'top' && !h.light ? 0.06 : 0), ...h.at)); if (h.stuck) continue; if (h.want < h.v && (busy(h.id) || (h.trunk && me.held(h.trunk, h.part)))) { h.want = 1; continue; } if (h.want < h.v && h.part === 'top' && h.head > 0.6) { h.want = 1; continue; } h.v = clamp(h.v + (Math.sign(h.want - h.v) * dt) / TIME, Math.min(h.v, h.want), Math.max(h.v, h.want)); }
+      for (const h of list.values()) { h.since = Math.min(9, h.since + dt); h.asked = Math.max(0, h.asked - dt); h.head = Math.max(0, over(h.y + (h.part === 'top' && !h.light ? 0.06 : 0), ...h.at)); if (h.stuck) continue; if (h.want < h.v && (busy(h.id) || (h.trunk && me.held(h.trunk, h.part)))) { h.want = 1; continue; } if (h.want < h.v && h.part === 'top' && h.head > 0.6 && h.v > 0.9) { h.want = 1; continue; } /* a lid that has already left its rest is pressed down by the sea, not held up */ h.v = clamp(h.v + (Math.sign(h.want - h.v) * dt) / TIME, Math.min(h.v, h.want), Math.max(h.v, h.want)); }
       // A trunk under an open hatch is full within a second. With the lower hatch open it runs on into the boat, otherwise it is drained once the sea is off it
       for (const k of Object.keys(TRUNKS)) { const w = water[k] ?? 0, wet = pouring(k); if (w || wet) water[k] = swung(list.get(`hatch.${k}.low`).v) > 0 ? 0 : clamp(w + (wet ? FILLS : -DRAINS) * dt, 0, FULL); }
     },
