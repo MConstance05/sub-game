@@ -110,7 +110,7 @@ export function createSubSea(stage) {
       if (u) {
         if (u.uSeaAt) { let low = 0; if (rings.length && mid < 14) for (const s of [40, 20, 0, -25]) low = Math.min(low, lowWave(...place(s, 7))); u.uSeaAt.value = at(still, 0) + p.y + low * 1.3 - 3 * Math.min(1, -low) - 7 * soft(0, 1, b.own ?? 0); } b.wet ??= createWetness(); u.uWetMap.value = b.wet.map; u.uWetOn.value = 1;
         const nose = clamp((6.2 - Math.max(bow, 0)) / 4, 0, 1) * (bow > -2 ? 1 : 0); b.due = (b.due ?? 9) + dt; if (b.due > (far < 150 ? 0 : Math.min(0.12, far / 6000))) b.wet.update(o.updateMatrixWorld() ?? o.matrixWorld, time, Math.min(b.due, dt ? 1 : 0), (z) => press * nose * soft(-26, -47, z) + (z > -24 && z < -21 && mid > 5 ? press * 0.35 : 0), 0.7 + 0.06 * v), b.due = 0; // far off it is worked out less often
-        if (above) { lapping.follow(b, u, o, { sp, sin, cos, v, gone: b.gone ?? 0, lift: flow?.lift ? (z) => flow.lift(b, z) : undefined, far, dt, place, calm: 1 - soft(0, 1, b.own ?? 0), pour: (z) => b.wet.pourAt(z) }); const lee = far < 900 ? soft(11, 6, mid) : 0; if (lee > 0.02) lees.push({ far, lee, x: p.x, z: p.z, sin, cos }); } else u.uLap.value.x = 0;
+        if (above) { lapping.follow(b, u, o, { sp, sin, cos, v: flow ? Math.abs(e.v) : v, gone: b.gone ?? 0, lift: flow?.lift ? (z) => flow.lift(b, z) : undefined, far, dt, place, calm: 1 - soft(0, 1, b.own ?? 0), pour: (z) => b.wet.pourAt(z) }); const lee = far < 900 ? soft(11, 6, mid) : 0; if (lee > 0.02) lees.push({ far, lee, x: p.x, z: p.z, sin, cos }); } else u.uLap.value.x = 0;
       }
 
       // Bow waves and wakes: the hull's own, and one for the sail or the masts when the deck is under
@@ -132,6 +132,15 @@ export function createSubSea(stage) {
       }
 
       if (flow && above && far < 700) flow.cut('rudder', { v, far, high: Math.min(press, 3) * 0.16 * soft(8.6, 7.6, at(d, -54)) * soft(3, 4, at(d, -54)), stem: -54, run: b.gone, place, sin, cos }); // the tall rudder of the next submarine
+      // Going astern the tail goes first: water heaps up where it comes out of the sea and against the back of the rudder, and the propulsor throws churned water up on both sides
+      if (flow && above && far < 900 && e.v < -1) {
+        const back = -e.v, high = Math.min((back * back) / (2 * G), 2) * soft(1, 3.5, back), turned = (s, L) => place(-s, -L); let i = N - 1; while (i > 0 && half[i] < 0.5) i--; const want = -ALONG[i]; b.tail = b.tail === undefined || Math.abs(want - b.tail) > 15 ? want : b.tail + (want - b.tail) * Math.min(1, dt * 1.5);
+        const way = { far, run: -b.gone, place: turned, sin: -sin, cos: -cos }; flow.cut('stern', { ...way, v: back * 2.2, high: high * 0.80, stem: b.tail + 0.6 }); flow.cut('rudder', { ...way, v: back * 2, high: high * 0.50 * soft(8.6, 7.6, at(d, -54)) * soft(3, 4, at(d, -54)), stem: 59.6 });
+        if (dt > 0 && far < 600) { for (let n = dt * 420 * soft(1.5, 5, back) * few; R() < n; n--) { const side = R() < 0.5 ? -1 : 1, s = R() ** 1.4 * 11, [x, z] = place(-b.tail - 1.2 + s, side * (at(half, -b.tail + s) + 0.3 + R())); fx.emit('spray', x, seaAt(x, z, time) + 0.1 + R() * high * 0.5, z, cos * side * (0.5 + 2 * R()) - sin * back * 0.3, 0.4 + 2.4 * R() ** 2, sin * side * (0.5 + 2 * R()) + cos * back * 0.3, 0.03 + R() ** 4 * 0.15, 0.35 + R() * 0.5, 0.9, 0.3 + 0.3 * R()); }
+          b.churned = (b.churned ?? 0) + dt * back; if (b.churned > 1.1) { b.churned = 0; for (const side of [-1, 1]) { const [x, z] = place(-b.tail - 2 + j(3), side * (2.5 + 3.5 * R())); for (let n = 0; n < 4; n++) fx.emit('foam', x + j(4), 0.25, z + j(4), cos * side * 0.8, 0, sin * side * 0.8, 1.4 + 1.8 * R(), 8 + 6 * R(), 1.3, 0.55); } } }
+      }
+      // Masts that have just come out of the sea drip for a while
+      if (flow) { b.masts = at(d, 15) > SAIL.top - 0.4 ? 1 : Math.max(0, (b.masts ?? 0) - dt / 24); const up = clamp((o.userData.mastsUp ?? 0) * 3 - 1, 0, 1); if (above && dt > 0 && far < 160 && b.masts > 0.02 && up > 0) for (let n = dt * 60 * b.masts ** 1.5 * up * few; R() < n; n--) { const [x, z] = place([17, 15.9, 14.75, 13.7][(R() * 4) | 0] + j(0.3), j(0.4)), y = p.y + sp * 15 + SAIL.top + 3.4 * R() * up; if (y > seaAt(x, z, time)) fx.emit('spray', x, y, z, sin * e.v, -0.4 - R(), -cos * e.v, 0.012 + 0.016 * R(), 0.5 + 0.5 * R(), 0.1, 0.55); } }
       // A sea that meets the sail at speed bursts up on either side of it
       const met = at(d, 23) - 5.9; b.sailed = Math.max(0, (b.sailed ?? 0) - dt); if (above && dt > 0 && !fresh && far < 900 && v > 5 && !b.sailed && met > 0.3 && met < 6.5) {
         const rise = (at(still, 23) - at(was, 23)) / dt; if (rise > 0.3 && rise < 14) { const k = clamp(0.3 + 0.4 * R() + rise / 3, 0.2, 1.2) * clamp((v - 4) / 10, 0.2, 1.3); b.sailed = 1.9 + R() * 1.4; b.burst = { k, t: 0 };
