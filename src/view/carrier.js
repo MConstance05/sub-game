@@ -226,6 +226,7 @@ export function createCarrier() {
   };
   const cars = Object.keys(PLACES), reach = (o, to, dt, rate) => o + (to - o) * Math.min(1, dt * rate);
   // `q`: what the host says. `far`: how far the camera is
+  let hangs = false; u.hang = (dt) => { if (hangs) swing(part.crane, g.quaternion, dt); }; // after the sea has leaned her
   u.animate = (dt, q = {}, far = 0, camera = null) => {
     const near = within(u, far, NEAR), c = q.cvn, spin = (part.screw1.userData.a += dt * (q.v ?? 0) * 0.55);
     for (let i = 1; i <= 4; i++) { set('screw' + i, ON, i % 2 ? spin : -spin); part['screw' + i].visible = near; } for (const n of ['rudder1', 'rudder2']) set(n, UP, (q.ru ?? 0) * 0.6);
@@ -238,7 +239,7 @@ export function createCarrier() {
       if (c.pk !== state) { state = c.pk; dress(); }
     }
     u.rope.visible = far < 500 && !tail; for (const n of ['wire1', 'wire2', 'wire3', 'shuttle1', 'shuttle2', 'shuttle3', 'shuttle4', ...loose]) if (!part[n].userData.gone) part[n].visible = near;
-    if (near) { for (const n of cars) { const o = part[n]; if (o.visible && o.parent === g) detail(o, !camera || o.getWorldPosition(v).distanceToSquared(camera) < DETAIL * DETAIL); } if (!tail) swing(part.crane, g.quaternion, dt); }
+    if (near) { for (const n of cars) { const o = part[n]; if (o.visible && o.parent === g) detail(o, !camera || o.getWorldPosition(v).distanceToSquared(camera) < DETAIL * DETAIL); } } hangs = near && !tail;
     for (const m of [...herd, ...(tail ?? [])]) m.visible = m.userData.how === 'under' ? far < 1200 : far < 4200 && (m.userData.how === 'near') === far < CLOSE;
     for (const o of [u.fore, tail?.[0]?.parent]) if (o?.userData.small) { for (const m of o.userData.small) m.visible = near; o.userData.fine.visible = within(o.userData, far, FINE); o.userData.panes.visible = near && evening(); o.userData.stumps.visible = !!q.tn; o.userData.marks.visible = near && !!(q.bh || q.ht); }
     shining.update(g, q, dt, far, camera ?? g.position); if (!tail) wantShade(g, hits.uGone, far); air.visible = far < 1800 && !tail && !q.lo;

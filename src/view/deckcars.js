@@ -57,10 +57,11 @@ export function parked(what) {
 export const parkedCars = () => Object.fromEntries(Object.entries(PLACES).map(([name, [what, x, z, h]]) => { const g = parked(what); g.name = name; g.position.set(x, DECK, z); g.rotation.y = -h * DEG; g.updateMatrixWorld(true); return [name, g]; }));
 // near: whether the small things are drawn
 export function detail(o, near) { if (o.userData.fineNow === near) return; o.userData.fineNow = near; for (const m of o.children) if (m.userData.car) m.geometry = cars.shapes[m.userData.car][near ? 'near' : 'far']; else if (m.name === 'pane') m.visible = near; }
-// The ropes hang straight down while the ship leans, and swing on a little. `ship`: the way it lies
+// The ropes hang straight down while the ship leans, swing on a little, and the wind over the deck stirs them. `ship`: the way it lies, once the sea has leaned it
 export function swing(o, ship, dt) {
-  const hook = o.getObjectByName('hanging'); if (!hook) return; const s = (o.userData.sway ??= { a: 0, b: 0, va: 0, vb: 0 }); v1.copy(Y).negate().applyQuaternion(q1.copy(ship).multiply(o.quaternion).invert()); const b = Math.asin(clamp(v1.x, -0.5, 0.5)), a = clamp(Math.atan2(-v1.z, -v1.y), -0.5, 0.5), t = Math.min(dt, 0.05);
-  s.va += ((a - s.a) * 3.6 - s.va * 0.25) * t; s.vb += ((b - s.b) * 3.6 - s.vb * 0.25) * t; s.a += s.va * t; s.b += s.vb * t; hook.rotation.set(s.a, 0, s.b);
+  const hook = o.getObjectByName('hanging'); if (!hook) return; const s = (o.userData.sway ??= { a: 0, b: 0, va: 0, vb: 0, t: 0 }); v1.copy(Y).negate().applyQuaternion(q1.copy(ship).multiply(o.quaternion).invert()); const b = Math.asin(clamp(v1.x, -0.5, 0.5)), a = clamp(Math.atan2(-v1.z, -v1.y), -0.5, 0.5), t = Math.min(dt, 0.05);
+  s.t += t; const gust = 0.008 * (0.6 + 0.4 * Math.sin(s.t * 0.31));
+  s.va += ((a + gust * Math.sin(s.t * 1.7) - s.a) * 3.6 - s.va * 0.25) * t; s.vb += ((b + gust * 0.7 * Math.sin(s.t * 1.53 + 1) - s.b) * 3.6 - s.vb * 0.25) * t; s.a += s.va * t; s.b += s.vb * t; hook.rotation.set(s.a, 0, s.b);
 }
 
 // ---- those that drive
