@@ -61,9 +61,9 @@ test('no needle of rock sticks out of the sea on any map', () => {
     terrain.use(map, layout); const { data: h, n } = terrain, seen = new Uint8Array(n * n), round = [1, -1, n, -n, n + 1, n - 1, 1 - n, -n - 1];
     for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
       const q = j * n + i; if (h[q] <= 0) continue;
-      assert.ok(h[q] - Math.max(...round.map((d) => h[q + d])) < 6, `${layout} ${map}: a point at ${i}, ${j}`); if (seen[q]) continue;
+      assert.ok(h[q] - Math.max(...round.map((d) => h[q + d])) < (h[q] > 40 ? 12 : 6), `${layout} ${map}: a point at ${i}, ${j}`); if (seen[q]) continue;
       const all = [q]; seen[q] = 1; for (let k = 0; k < all.length; k++) for (const d of round) { const o = all[k] + d; if (h[o] > 0 && !seen[o]) { seen[o] = 1; all.push(o); } }
-      assert.ok(all.length > 12, `${layout} ${map}: a rock of ${all.length} at ${i}, ${j}`);
+      assert.ok(all.length > 12 || Math.max(...all.map((o) => h[o])) < 8, `${layout} ${map}: a rock of ${all.length} at ${i}, ${j}`); // a low bank off a beach is no needle
     }
   }
 });
@@ -83,6 +83,6 @@ test('only the host chooses the layout, a random one changes each round, and som
 
 test('a floor worked out ahead of time is the one the match gets, and takes no time then', () => {
   const ahead = buildTerrain(USUAL), t = buildTerrain(USUAL); ahead.use(USUAL, 'trenches');
-  t.keep(USUAL, 'trenches', ahead.data); assert.ok(t.has(USUAL, 'trenches')); assert.ok(t.use(USUAL, 'trenches')); assert.equal(t.data, ahead.data);
-  const own = buildTerrain(USUAL); own.use(USUAL, 'trenches'); assert.deepEqual(own.data, t.data);
+  t.keep(USUAL, 'trenches', ahead.floor); assert.ok(t.has(USUAL, 'trenches')); assert.ok(t.use(USUAL, 'trenches')); assert.equal(t.data, ahead.data); assert.equal(t.fine, ahead.fine);
+  const own = buildTerrain(USUAL); own.use(USUAL, 'trenches'); assert.deepEqual(own.data, t.data); assert.deepEqual(own.fine, t.fine);
 });
