@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { unpack } from './carriermodel.js';
+import { slim } from './lean.js';
 import { shared } from './water.js';
 import { ZONE_GLSL } from './nearshader.js';
 import { shipMaterial } from './shipdamage.js';
@@ -19,7 +20,7 @@ export const hangarLamps = () => { const l = []; for (let z = -55; z <= 123; z +
 let kit = null;
 export async function loadHangar() {
   if (kit) return; const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(file); scene.updateMatrixWorld(true); const k = {};
-  scene.traverse((o) => { if (!o.isMesh) return; const g = unpack(o.geometry); g.applyMatrix4(o.matrixWorld); g.setAttribute('_piece', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count), 1)); k[o.name] = g; }); kit = k;
+  scene.traverse((o) => { if (!o.isMesh) return; const g = unpack(o.geometry); g.applyMatrix4(o.matrixWorld); g.setAttribute('_piece', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count), 1)); k[o.name] = slim(g); }); kit = k;
 }
 
 // Outside light only comes in through the doors, and the lamps are the ones of the model

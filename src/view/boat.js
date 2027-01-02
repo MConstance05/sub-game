@@ -12,6 +12,7 @@ import { takeOutline } from './lapping.js';
 import { MAX_SCARS, MAX_DENTS, measureSkin, hullPoint, hullMaterial, paintMaterial, tornPlates, bendAt, sunkAt, RIDES } from './hull.js';
 import { SAIL_Z, tileTexture, buildLooseEnds } from './fittings.js';
 import { buildInterior } from './interior.js';
+import { slim } from './lean.js';
 import { refined, refinedNear, letGo } from './refine.js';
 import { createDefence } from './defence.js';
 import { createAirBoxes } from './airboxes.js';
@@ -176,7 +177,7 @@ export function createSubmarine() {
 
   let soft = false; // it has been hit, and is drawn with the shapes that can bend
   let rooms = null, furnished = '', inside; // the rooms inside are only there once something has opened the hull
-  const holed = () => { if (inside) return; k.interior ??= refined(buildInterior(), () => 1.3); inside = new THREE.Mesh(k.interior, hullMaterial(k.rooms, damage, 'inside')); g.add(inside); fit(); };
+  const holed = () => { if (inside) return; k.interior ??= slim(refined(buildInterior(), () => 1.3)); inside = new THREE.Mesh(k.interior, hullMaterial(k.rooms, damage, 'inside')); g.add(inside); fit(); };
   const add = (geo, mat) => { const o = new THREE.Mesh(soft && geo.attributes._paint ? bendable(geo) : geo, mat); g.add(o); return o; };
 
   let fine = null, own = null; // the skin that can bend everywhere, and the one that can near the marks only, which is much less to draw

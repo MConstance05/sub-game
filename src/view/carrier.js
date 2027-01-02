@@ -3,6 +3,7 @@
 // sim/carrierplan.js. The aircraft that never fly are drawn here, all of a kind at once. Bow at -z, the waterline at y = 0.
 import { turnBarrels, FINE, TILT } from './ciws.js';
 import * as THREE from 'three';
+import { cutOut, slim, slimAll } from './lean.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { throughWater } from './seabed.js';
 import { shared } from './water.js';
@@ -77,12 +78,6 @@ function rooms(at) {
   for (const x of [-9, 9]) for (const z of [-20, 50]) { drum(x, -5.5, z, 3.2, 8, 0x59645a, true); drum(x, -7, z + 12, 1.9, 9, 0x4d5a50); drum(x * 0.5, -7.6, z + 22, 1.5, 7, 0x5a5f58); }
   return mergeGeometries(parts);
 }
-// The triangles of one piece, with everything they carry
-function cutOut(geo, id) {
-  const I = geo.index, A = geo.attributes._piece, from = []; if (!A) return null; for (let t = 0; t < I.count; t += 3) if (Math.round(A.getX(I.getX(t))) === id) from.push(I.getX(t), I.getX(t + 1), I.getX(t + 2)); if (!from.length) return null;
-  const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(geo.attributes)) { const out = new Float32Array(from.length * a.itemSize); from.forEach((i, k) => { for (let c = 0; c < a.itemSize; c++) out[k * a.itemSize + c] = a.getComponent(i, c); }); g.setAttribute(n, new THREE.BufferAttribute(out, a.itemSize)); }
-  return g;
-}
 // Lamps, and the hangar with its own light: they shine in the colour they have. `power`: how well each part of the ship is fed (shiplight.js)
 function lit(mat, strength, power, key) {
   const was = mat.onBeforeCompile; mat.onBeforeCompile = (s, r) => { was(s, r); s.uniforms.uPower = power; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uPower;' + ZONE_GLSL.replace('zoned', 'fed')).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += vColor.rgb * fed(uPower, vShip.z) * (1.0 - 0.94 * dDark) * ${strength.toFixed(2)};`); };
@@ -149,7 +144,7 @@ export async function loadCarrier(renderer = null) {
   k.under = Object.fromEntries(['jet', 'heli'].map((n) => [n, patchOf(k.air[n].near.map(([geo]) => geo), 26, 0.05 - STAND[n])])); for (const [n, o] of Object.entries(parts)) if (/^(cart_|fire_|forklift|crane)/.test(n)) o.add(patchUnder(o));
   k.tips = Object.fromEntries(['jet', 'heli'].map((n) => [n, n === 'heli' ? HELI_TIPS : tipsOf(k.air[n].near.map(([geo]) => geo))])); // the lamps of those that stand there, on the ends of their folded wings
   k.airLamps = PARKED.flatMap((p) => tipLamps(k.tips[p.kind]).map(([[x, y, z], c, s]) => [[p.x + x * Math.cos(p.h) - z * Math.sin(p.h), DECK + STAND[p.kind] + y, p.z + x * Math.sin(p.h) + z * Math.cos(p.h)], c, s]));
-  kit = k;
+  for (const n in got) slim(k[n]); Object.values(parts).forEach(slimAll); kit = k; // last: what comes before reads the numbers as they were
 }
 
 export function createCarrier() {
