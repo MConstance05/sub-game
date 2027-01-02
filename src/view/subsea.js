@@ -110,7 +110,7 @@ export function createSubSea(stage) {
       if (u) {
         if (u.uSeaAt) { let low = 0; if (rings.length && mid < 14) for (const s of [40, 20, 0, -25]) low = Math.min(low, lowWave(...place(s, 7))); u.uSeaAt.value = at(still, 0) + p.y + low * 1.3 - 3 * Math.min(1, -low) - 7 * soft(0, 1, b.own ?? 0); } b.wet ??= createWetness(); u.uWetMap.value = b.wet.map; u.uWetOn.value = 1;
         const nose = clamp((6.2 - Math.max(bow, 0)) / 4, 0, 1) * (bow > -2 ? 1 : 0); b.due = (b.due ?? 9) + dt; if (b.due > (far < 150 ? 0 : Math.min(0.12, far / 6000))) b.wet.update(o.updateMatrixWorld() ?? o.matrixWorld, time, Math.min(b.due, dt ? 1 : 0), (z) => press * nose * soft(-26, -47, z) + (z > -24 && z < -21 && mid > 5 ? press * 0.35 : 0), 0.7 + 0.06 * v), b.due = 0; // far off it is worked out less often
-        if (above) { lapping.follow(b, u, o, { sp, sin, cos, v, gone: b.gone ?? 0, far, dt, place, calm: 1 - soft(0, 1, b.own ?? 0), pour: (z) => b.wet.pourAt(z) }); const lee = far < 900 ? soft(11, 6, mid) : 0; if (lee > 0.02) lees.push({ far, lee, x: p.x, z: p.z, sin, cos }); } else u.uLap.value.x = 0;
+        if (above) { lapping.follow(b, u, o, { sp, sin, cos, v, gone: b.gone ?? 0, lift: flow?.lift ? (z) => flow.lift(b, z) : undefined, far, dt, place, calm: 1 - soft(0, 1, b.own ?? 0), pour: (z) => b.wet.pourAt(z) }); const lee = far < 900 ? soft(11, 6, mid) : 0; if (lee > 0.02) lees.push({ far, lee, x: p.x, z: p.z, sin, cos }); } else u.uLap.value.x = 0;
       }
 
       // Bow waves and wakes: the hull's own, and one for the sail or the masts when the deck is under

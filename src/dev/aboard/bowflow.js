@@ -84,7 +84,7 @@ const material = () => new THREE.ShaderMaterial({
       // On a steep face the pattern goes along the face, or it is drawn out into stripes. The crest keeps its place, so nothing jumps there
       float a_ = L / ${(K * K).toFixed(3)} / sqrt(${(M * M).toFixed(1)} + L * L / ${(K * K).toFixed(3)}), x1 = e / (e > 0.0 ? mix(9.6, 2.9, smoothstep(1.0, 8.5, L)) : 5.0), rise = uFlow.x / (1.0 + pow(L / 17.0, 2.2)) * (1.0 - exp(-x1 * x1)); vec2 face = vec2(1.0, -a_ * sign(vQ.y)) / sqrt(1.0 + a_ * a_) * sign(e) * rise * 0.60;
       // Along the side it is the web that the water beside the hull and on its paint shows too (WEBBED): one mass that lies still in the sea
-      float beside = smoothstep(9.0, 20.0, s), foam = froth_(vec2(gone / 1.15, vQ.y) + face, max(crest * 1.05, much * (1.0 - 0.9 * beside)), dist), high_ = mix(gHigh, 0.12 + 0.34 * n2 + 0.34 * n3 + 0.16 * n4, beside); foam = max(foam, webbed(vec2(vQ.y, gone + uPlaceZ), much * 1.05 * beside, close) * 0.95);
+      float beside = smoothstep(9.0, 20.0, s), foam = froth_(vec2(gone / 1.15, vQ.y) + face, max(crest * 1.05, much * (1.0 - 0.9 * beside)), dist), high_ = mix(gHigh, 0.12 + 0.34 * n2 + 0.34 * n3 + 0.16 * n4, beside); foam = max(foam, webbed(vec2(vQ.y, gone + uPlaceZ), much * 0.86 * beside, close) * 0.95);
       // The skin of water over the nose gets thinner and thinner, and where it ends it gathers into a thin, uneven white line
       float line = on * uDry * exp(-pow(deep / (0.07 + 0.10 * n2 + 0.05 * push + dist * 0.0006), 2.0)) * smoothstep(0.26, 0.50, n1 * 0.4 + n3 * 0.6 + 0.10 * push) * smoothstep(0.0, 0.03, deep) * smoothstep(16.0, 7.0, s), threads = on * uDry * smoothstep(0.05, 0.0, abs(n2 * 0.6 + n3 * 0.4 - 0.5)) * smoothstep(0.9, 0.1, deep) * 0.30; foam = clamp(max(foam, max(line * 0.95, threads)), 0.0, 1.0);
       ${WHITE('high_ - 0.5')}
@@ -130,6 +130,11 @@ export const bowFlow = (skin, stem, floats) => (stage) => {
   const nets = Array.from({ length: BOATS }, () => { const m = new THREE.Mesh(g, material()); m.material.uniforms.uPlaceZ = { value: -stem }; m.frustumCulled = false; m.renderOrder = 5.18; m.visible = false; stage.scene.add(m); return m; }), all = [];
   const cuts = Object.entries(CUTS).flatMap(([name, q]) => { const net = cutNet(q); return Array.from({ length: 2 }, () => { const m = new THREE.Mesh(net, cutter()); m.material.uniforms.uSize.value = q.size; m.name = name; m.frustumCulled = false; m.renderOrder = 5.19; m.visible = false; stage.scene.add(m); return m; }); }), open = [];
   return {
+    // How much higher than the sea the water stands against the side of the hull, z metres aft of the middle: the sums of flow() above without its unevenness. What laps on the paint goes by it
+    lift(b, z) {
+      const q = b.flow, s = z + stem; if (!q || q.amp < 0.06 || s < 2) return 0; const L = look.side(s), a = L / K, r = Math.hypot(M, a), d = a / K / r, e = (s + AHEAD + M - r) / Math.hypot(1, d), x = e / (e > 0 ? 9.6 - 6.7 * soft(1, 8.5, L) : 4);
+      return q.amp * Math.exp(-x * x) / (1 + (L / 17) ** 2.2) + q.amp * 0.24 * 0.66 * soft(6, 14, s) * Math.exp(-Math.max(s - 14, 0) / 24);
+    },
     // Once a frame for a boat at the surface. b: what is remembered about it, o: where it is drawn. bow: how deep the middle of its bow is, gone: metres it has gone, few: how much spray there may be
     follow(b, o, { v, bow, gone, far, dt, place, few, time, sin, cos }) {
       const q = (b.flow ??= { amp: 0, surge: 0, was: bow }), there = soft(2.4, 4.2, bow) * soft(8.6, 6.4, bow), want = 3.0 * (1 - Math.exp(-((v / 10.5) ** 2.3))) * there; q.amp += (want - q.amp) * Math.min(1, dt * 1.6);

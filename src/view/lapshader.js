@@ -17,7 +17,7 @@ export const lapUniforms = () => ({ uLine: fours(), uStir: fours(), uLap: { valu
 export const WEBBED = /* glsl */ `
   float webbed(vec2 w, float much, float near_) {
     vec2 b = vec2(texture2D(uNoise, w / 11.0).r, texture2D(uNoise, w / 13.0 + 0.4).r) - 0.5, q = w * vec2(1.0, 0.74) + b * 2.6; float part = texture2D(uNoise, w / 24.0 + 0.2).r * 0.6 + texture2D(uNoise, w / 7.3).b * 0.4, big = texture2D(uNoise, q / 21.0).a, small = texture2D(uNoise, vec2(0.8 * q.x - 0.6 * q.y, 0.6 * q.x + 0.8 * q.y) / 7.1 + b * 0.12).a, tiny = mix(0.45, texture2D(uNoise, vec2(0.6 * q.x + 0.8 * q.y, 0.6 * q.y - 0.8 * q.x) / 2.7).a * 0.75 + texture2D(uNoise, w / 1.1).b * 0.25, near_);
-    float m = clamp(much * (0.25 + 1.5 * part), 0.0, 1.0), wall = big * 0.44 + small * 0.33 + tiny * 0.23, cut = mix(0.86, 0.30, m);
+    float m = clamp(much * (0.25 + 1.5 * part), 0.0, 1.0), wall = big * 0.44 + small * 0.33 + tiny * 0.23, cut = mix(0.86, 0.34, m);
     return mix(m * 0.5, smoothstep(cut, cut + 0.20, wall), near_) * smoothstep(0.02, 0.22, m);
   }`;
 
@@ -64,11 +64,11 @@ export const LAPPED = /* glsl */ `
     float fall = texture2D(uNoise, vec2(leans / 5.2 + n1 * 0.30, round_ / 9.0 * sign(vHull.x) - uTime * 0.030)).g * 0.6 + texture2D(uNoise, vec2(leans / 1.9 + n2 * 0.4, round_ / 3.4 * sign(vHull.x) - uTime * 0.06)).b * 0.4, left_ = lapHigh / max(lapMark, 0.08), drops = step(0.0, lapHigh) * smoothstep(1.05, 0.25, left_) * smoothstep(0.60 - 0.12 * lapStir.y, 0.74, fall) * (0.05 + 0.14 * lapStir.x + 0.42 * lapStir.y) * level * close;
     float foam = clamp(max(max(thread * (0.40 + 0.45 * lapStir.x), froth * (0.35 + 0.5 * lapStir.x)), drops), 0.0, 0.9) * lapOn * min(1.0, 0.10 / max(px, 0.10) + 0.35);
     #ifdef LAPSOFTER
-    { float n4 = mix(0.5, texture2D(uNoise, at / 0.62 + vec2(n2, n3) * 0.35).r, close), hug = exp(-pow(max(lapHigh, 0.0) / (0.07 + 0.60 * top + px), 1.4)) * smoothstep(-1.3, -0.2, lapHigh) * mix(0.75, 1.0, level); // full of fine bubbles where it touches, as the sea beside it is (lapping.js)
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(water, vec3(0.16, 0.42, 0.47) * uAir, 0.75), hug * (0.30 + 0.60 * n1) * lapOn); float lace = pat * 0.62 + n4 * 0.38, left = exp(-pow((lapHigh - top) / (0.10 + 0.35 * lapStir.x), 2.0)) * 0.5;
+    { float hug = exp(-pow(max(lapHigh, 0.0) / (0.07 + 0.60 * top + 0.14 * uLap.y + px), 1.4)) * smoothstep(-1.3, -0.2, lapHigh) * mix(0.75, 1.0, level); // full of fine bubbles where it touches, as the sea beside it is (lapping.js)
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(water, vec3(0.16, 0.42, 0.47) * uAir, 0.75), hug * (0.30 + 0.60 * n1) * lapOn);
       // Right at the skin the water is rubbed into fine bubbles, drawn out along it: the same strip as beside it on the sea
       float rub = uLap.y * exp(-max(lapHigh, 0.0) / 0.16) * smoothstep(-0.6, -0.1, lapHigh), fine_ = mix(0.5, texture2D(uNoise, vec2(at.x / 2.9, lapHigh / 0.9 + n2 * 0.5)).g * 0.6 + texture2D(uNoise, vec2(at.x / 0.8, lapHigh / 0.34 + n3 * 0.5)).b * 0.4, close); foam = max(foam, smoothstep(0.62 - 0.24 * rub, 0.84 - 0.20 * rub, fine_) * rub * 0.75 * lapOn);
-      foam = max(foam, webbed(vec2(vHull.x - sign(vHull.x) * max(lapHigh, 0.0) * 1.9, at.x), max(hug * (0.55 + 0.5 * lapStir.x), left * level * 0.45), close) * smoothstep(0.05, 0.45, max(hug, left * level * 0.7)) * 0.9 * lapOn) /* measured up the side too, or the web is drawn out into points on it */; }
+      foam = max(foam, webbed(vec2(vHull.x - sign(vHull.x) * max(lapHigh, 0.0) * 1.9, at.x), hug * (0.55 + 0.5 * lapStir.x), close) * smoothstep(0.08, 0.5, hug) * (1.0 - smoothstep(top * 0.75, top * 1.1 + 0.05 + px, lapHigh)) * 0.9 * lapOn) /* measured up the side too, or the web is drawn out into points on it; only on the skin of water, or loose scraps hang above it */; }
     #endif
     gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(vec3(0.50, 0.64, 0.71), vec3(0.93, 0.97, 0.98), clamp(0.5 + 0.35 * dot(Nw, uSun) + (n2 + n3 - 1.0) * 0.9, 0.0, 1.0)) * uAir, foam);
   }`;

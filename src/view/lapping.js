@@ -77,11 +77,11 @@ export function createLapping(scene) {
   const g = new THREE.PlaneGeometry(38, 138, 19, 55).rotateX(-Math.PI / 2), all = [], nets = Array.from({ length: NETS }, () => { const m = new THREE.Mesh(g, material()); m.frustumCulled = false; m.renderOrder = 5.14; m.visible = false; scene.add(m); return m; });
   return {
     // Once a frame for a boat near the surface. calm: 0 while it bursts out and falls back, which has water of its own (subsea.js). b: what is remembered about it, u: the uniforms of its paint, o: where it is drawn, place(s, L): where on the sea s metres ahead and L to starboard is
-    follow(b, u, o, { sp, sin, cos, v, gone = 0, far, pour, dt, place, calm }) {
+    follow(b, u, o, { sp, sin, cos, v, gone = 0, lift, far, pour, dt, place, calm }) {
       const on = clamp((SEEN - far) / 200, 0, 1) * calm, k = (b.lap ??= { sea: new Float32Array(POSTS * 2), mark: new Float32Array(POSTS * 2), stir: new Float32Array(POSTS * 2), run: new Float32Array(POSTS * 2), fresh: true }); u.uLap.value.set(on, clamp((v - 4) / 6, 0, 1), gone); if (!on) { k.fresh = true; return; }
       const x0 = o.position.y;
-      for (let i = 0; i < POSTS; i++) { const z = i * STEP - 56, s = -z, wide = Math.max(1, radiusAt(clamp(z, -53, 55)) * 0.9), high = x0 + sp * s, line = u.uLine.value[i], stir = u.uStir.value[i], gush = pour(z);
-        for (let n = 0; n < 2; n++) { const j = i * 2 + n, [x, y] = place(s, n ? wide : -wide), sea = floatsAt(x, y, shared.uTime.value) + lowWave(x, y) + riseAt(x, y), on_ = sea - high; // on_: how far up the hull it stands
+      for (let i = 0; i < POSTS; i++) { const z = i * STEP - 56, s = -z, wide = Math.max(1, radiusAt(clamp(z, -53, 55)) * 0.9), high = x0 + sp * s, line = u.uLine.value[i], stir = u.uStir.value[i], gush = pour(z), more = lift?.(z) ?? 0;
+        for (let n = 0; n < 2; n++) { const j = i * 2 + n, [x, y] = place(s, n ? wide : -wide), sea = floatsAt(x, y, shared.uTime.value) + lowWave(x, y) + riseAt(x, y) + more, on_ = sea - high; // on_: how far up the hull it stands
           if (k.fresh) { k.sea[j] = on_; k.mark[j] = on_ + 0.15; k.stir[j] = 0.25; k.run[j] = 0; } const rate = dt > 0 ? (on_ - k.sea[j]) / dt : 0; k.sea[j] = on_;
           const want = clamp(Math.abs(rate) * 0.55 + 0.10 + 0.04 * Math.min(v, 9), 0, 1); k.stir[j] += (want - k.stir[j]) * Math.min(1, dt * (want > k.stir[j] ? 1.6 : 0.45)); // foam is quickly made and slow to go
           const off = clamp((-rate - 0.35) / 2.2, 0, 1) * 0.8 + gush * 0.4; k.run[j] += (Math.min(1, off) - k.run[j]) * Math.min(1, dt * (off > k.run[j] ? 2.5 : 0.35));
