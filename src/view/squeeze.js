@@ -76,3 +76,8 @@ export function packAll(renderer, was, what = 'data') {
   if (!renderer || !canPack(renderer)) return was; const now = was.map((t) => pack(renderer, t, what)); packed(renderer); if (now.includes(null)) { for (const t of now) t?.dispose(); return was; } for (const t of was) t.dispose();
   renderer.domElement.addEventListener('webglcontextrestored', () => { now.forEach((t, i) => { was[i].needsUpdate = true; t.sourceTexture = pack(renderer, was[i], what).sourceTexture; was[i].dispose(); }); packed(renderer); }); return now;
 }
+// The skin of an animal, in place: colours and shine as above, slopes as two numbers. Three.js works out the third one where the format of the picture says that there are two
+export function packSkin(renderer, paint) {
+  const { map, normalMap, roughnessMap, metalnessMap } = paint, flat = [map, roughnessMap].filter(Boolean), now = packAll(renderer, flat); if (now === flat) return; paint.map = now[0]; if (roughnessMap) paint.roughnessMap = now[1]; if (metalnessMap) { if (metalnessMap !== roughnessMap) throw new Error('shine and metal share one picture'); paint.metalnessMap = now[1]; }
+  const one = [normalMap], [slopes] = packAll(renderer, one, 'slope'); if (slopes !== normalMap) { slopes.format = THREE.RED_GREEN_RGTC2_Format; paint.normalMap = slopes; }
+}

@@ -139,7 +139,7 @@ These go before everything new; port and dry dock wait. Agreements between the t
 | 9.8 | Outside at eye level: inside of the sail and its ladder, bridge, hatches with hinges, seals and locks, deck, masts, openings; no gaps, overlaps or flicker | ◐ first part joined (inside of the sail, ladders, deck hatches, bridge, deck surface); masts, search for gaps and the independent review follow |
 | 9.9 | Every weapon and device filmed in slow motion from several sides; nothing passes through anything, appears from nowhere or leaves an open hole | – |
 | 9.10 | Weaker computers: find out why the laptop was slow (page, boat, memory, processor, crew, effects), the same build alone and in the page; eight scenes measured; High stays as good as it is | – |
-| 9.11 | Sizes reported in every round: the unpublished submarine by itself **and** everything together, real first load, memory on the graphics card | ● `npm run perf -- assets` counts both; 2 January: submarine 43.4 MB, public game 35.5 MB, together 78.8 MB, first load 38.7 MB, at most 1,699 MB on the card |
+| 9.11 | Sizes reported in every round: the unpublished submarine by itself **and** everything together, real first load, memory on the graphics card | ● `npm run perf -- assets` counts both; 2 January: submarine 43.4 MB, public game 35.5 MB, together 78.8 MB, first load 38.7 MB, at most 1,535 MB on the card |
 | 9.12 | Later, planned only: inflatable boat and friendly boarding ([roadmap](submarine-roadmap.md), section 3) | planned |
 
 ## 10. After the first example of the new damage (2 January 2027, afternoon)
@@ -156,4 +156,4 @@ These go before everything new; port and dry dock wait. Agreements between the t
 | 10.6 | Different damage by strength of the hit, place and weapon; not the same hole again and again | – |
 | 10.7 | Crew movement is "much better"; go on with walking, ladders, arms and handling things | – |
 | 10.8 | Who sleeps wakes up in an emergency that threatens their compartment | – |
-| 10.9 | Towards 1,600 MB of graphics memory without lowering High | ◐ at most 1,699 MB since pull request 193; 1,535 MB with the packed sea animals of pull request 202, which waits for the owner |
+| 10.9 | Towards 1,600 MB of graphics memory without lowering High | ● at most 1,535 MB since pull request 202 (packed sea animals) |
