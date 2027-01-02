@@ -2,6 +2,7 @@
 // take damage through the same shader as the cargo ships. The gun, the guns that guard it, the radar, tubes, screws, rudders and
 // missile hatches move by themselves. Bow at -z, the waterline at y = 0.
 import * as THREE from 'three';
+import { cutOut, slim, slimAll } from './lean.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { unpack } from './carriermodel.js';
@@ -84,12 +85,6 @@ function rooms(w, over) {
   return mergeGeometries(parts);
 }
 
-// The triangles of one piece, with everything they carry
-function cutOut(geo, id) {
-  const I = geo.index, A = geo.attributes._piece, from = []; for (let t = 0; t < I.count; t += 3) if (Math.round(A.getX(I.getX(t))) === id) from.push(I.getX(t), I.getX(t + 1), I.getX(t + 2)); if (!from.length) return null;
-  const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(geo.attributes)) { const out = new Float32Array(from.length * a.itemSize); from.forEach((i, k) => { for (let c = 0; c < a.itemSize; c++) out[k * a.itemSize + c] = a.getComponent(i, c); }); g.setAttribute(n, new THREE.BufferAttribute(out, a.itemSize)); }
-  return g;
-}
 // Paint that has been at sea: cloudy patches, streaks that ran down, a little rust. One small picture, laid on from three sides, so guns, radars and boats need none of their own
 let grime = null;
 function worn(mat) {
@@ -135,6 +130,7 @@ export async function loadWarship(renderer = null) {
   const w = measure(fixed.body), pieces = {}; for (let id = 1; id <= 16; id++) pieces[id] = { body: cutOut(fixed.body, id), steel: ['fittings', 'details', 'fine'].map((n) => cutOut(fixed[n], id)).filter(Boolean) };
   for (const { attributes: { _piece: A } } of Object.values(fixed)) for (let i = 0; A && i < A.count; i++) if (Math.round(A.getX(i)) === 17) A.setX(i, 1); // the flag lines: gone with the mast, but nothing that falls
   const tone = (color) => { const m = worn(throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }))); m.color.set(color); return m; };
+  for (const g of [...Object.values(fixed), hatch]) if (g) slim(g); movers.forEach(slimAll); // last: what comes before reads the numbers as they were
   kit = { ...fixed, map, plain, many: tone(0xffffff) /* for the hatches, which are drawn all at once: that needs another program */, pieces, skin: skinOf(fixed.body), sheet: holeSheet(), sooty: tone(0x8f8983), black: tone(0x544c47), hatch, hatches, movers: movers.map(dress), inner: rooms(w, roof(fixed.body)), wide: between(w), };
 }
 
