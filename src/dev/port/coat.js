@@ -47,8 +47,8 @@ function made(body, panes, rough) {
   const mat = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: 0 })), was = mat.onBeforeCompile;
   mat.onBeforeCompile = (s) => {
     was(s); Object.assign(s.uniforms, coat, { uNoise: shared.uNoise, uAfter: lampDark });
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vPort, vPortN; ${panes ? 'attribute float aPane; varying float vPane;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvPort = position; vPortN = normal; ${panes ? 'vPane = aPane;' : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${/uniform[^;]*uNoise/.test(s.fragmentShader) ? '' : 'uniform sampler2D uNoise;'} ${panes ? 'varying float vPane; uniform float uAfter, uPower;' : ''}\n${PARTS}`).replace('#include <color_fragment>', `#include <color_fragment>\n${body}`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vPort, vPortN; ${panes ? 'attribute float aPane; varying float vPane;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvPort = position * length(modelMatrix[0].xyz); vPortN = normal; ${panes ? 'vPane = aPane * 3.1875;' : ''}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${/uniform[^;]*uNoise/.test(s.fragmentShader) ? '' : 'uniform sampler2D uNoise;'} ${panes ? 'varying float vPane; uniform float uAfter, uPower;' : ''}\n${PARTS}`).replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb *= vColor.rgb; // it comes as its root, so that two bytes less are enough\n${body}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + cRough, 0.08, 1.0);').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${panes ? GLOW : ''}`);
   };
   mat.customProgramCacheKey = () => `port-${panes ? 'steel' : 'stone'}`; return mat;
@@ -57,5 +57,16 @@ let stone = null, steel = null;
 export const stoneMat = () => (stone ??= made(STONE, false, 0.93)), steelMat = () => (steel ??= made(STEEL, true, 0.62));
 /** A shape of the kit, as small as it can be kept on the card: colours in two bytes each, lamps and windows in one number */
 export function packed(k, panes = true) {
-  const g = k.done(panes), c = g.attributes.color, b = new Uint16Array(c.array.length); for (let i = 0; i < b.length; i++) b[i] = Math.round(Math.min(1, c.array[i]) * 65535); g.setAttribute('color', new THREE.BufferAttribute(b, 3, true)); g.computeBoundingSphere(); return g;
+  const g = k.done(panes), c = g.attributes.color, b = new Uint16Array(c.array.length); for (let i = 0; i < b.length; i++) b[i] = Math.round(Math.sqrt(Math.min(1, c.array[i])) * 65535); g.setAttribute('color', new THREE.BufferAttribute(b, 3, true)); if (panes) g.setAttribute('aPane', new THREE.BufferAttribute(Uint8Array.from(g.attributes.aPane.array, (v) => Math.round(Math.min(3.1, v) * 80)), 1, true)); g.computeBoundingSphere(); return g;
+}
+/** The same for the great shapes that stand still, at about a third of the size: places in two bytes each, corners that are alike kept once. The mesh has to be as large as `userData.size` says */
+export function slim(k, panes = true) {
+  const P = k.pos, n = P.length / 3, g = k.done(panes), N = g.attributes.normal.array, C = g.attributes.color.array, L = g.attributes.aPane?.array; let size = 1; for (let i = 0; i < P.length; i++) size = Math.max(size, Math.abs(P[i])); const s = 32767 / size;
+  const pos = new Int16Array(n * 3), nor = new Int8Array(n * 3), col = new Uint8Array(n * 3), pane = new Uint8Array(panes ? n : 0), idx = new Uint32Array(n), bits = Math.ceil(Math.log2(n * 2 + 2)), mask = (1 << bits) - 1, table = new Int32Array(1 << bits).fill(-1); let m = 0;
+  for (let i = 0; i < n; i++) {
+    const o = i * 3, q = m * 3; for (let j = 0; j < 3; j++) { pos[q + j] = Math.round(P[o + j] * s); nor[q + j] = N[o + j]; col[q + j] = Math.round(Math.sqrt(Math.min(1, C[o + j])) * 255); } if (panes) pane[m] = Math.round(Math.min(3.1, L[i]) * 80);
+    let h = Math.imul(pos[q], 73856093) ^ Math.imul(pos[q + 1], 19349663) ^ Math.imul(pos[q + 2], 83492791) ^ Math.imul(nor[q] * 65536 + nor[q + 1] * 256 + nor[q + 2], 2654435761) ^ Math.imul(col[q] * 256 + col[q + 1], 97); h = (h ^ (h >>> 15)) & mask;
+    for (;;) { const t = table[h]; if (t < 0) { table[h] = m; idx[i] = m++; break; } const r = t * 3; if (pos[r] === pos[q] && pos[r + 1] === pos[q + 1] && pos[r + 2] === pos[q + 2] && nor[r] === nor[q] && nor[r + 1] === nor[q + 1] && nor[r + 2] === nor[q + 2] && col[r] === col[q] && col[r + 1] === col[q + 1] && col[r + 2] === col[q + 2] && (!panes || pane[t] === pane[m])) { idx[i] = t; break; } h = (h + 1) & mask; }
+  }
+  const e = new THREE.BufferGeometry(), put = (name, a, w) => e.setAttribute(name, new THREE.BufferAttribute(a, w, true)); put('position', pos.slice(0, m * 3), 3); put('normal', nor.slice(0, m * 3), 3); put('color', col.slice(0, m * 3), 3); if (panes) put('aPane', pane.slice(0, m), 1); e.setIndex(new THREE.BufferAttribute(m < 65536 ? Uint16Array.from(idx) : idx, 1)); e.computeBoundingSphere(); e.userData.size = size; return e;
 }

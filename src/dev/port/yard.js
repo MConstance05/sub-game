@@ -44,7 +44,7 @@ function shapes() {
 }
 // A sheet of new steel on the round of the hull, as large as what it closes, still in its red primer
 function sheet(z, a, size) {
-  const w = clamp(size * 0.75, 0.7, 2.6), g = new THREE.BufferGeometry(), n = 8, p = [], N = [], c = [], i_ = [], col = new THREE.Color(PRIMER); for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) { const q = z + ((i / n) * 2 - 1) * w, r = radiusAt(USUAL.hull, q) + 0.03, b = a + (((j / n) * 2 - 1) * w) / r; p.push(Math.sin(b) * r, Math.cos(b) * r, q); N.push(Math.sin(b), Math.cos(b), 0); c.push(col.r, col.g, col.b); if (i && j) { const k = i * (n + 1) + j; i_.push(k, k - n - 1, k - 1, k - n - 1, k - n - 2, k - 1); } }
+  const w = clamp(size * 0.75, 0.7, 2.6), g = new THREE.BufferGeometry(), n = 8, p = [], N = [], c = [], i_ = [], col = new THREE.Color(PRIMER); for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) { const q = z + ((i / n) * 2 - 1) * w, r = radiusAt(USUAL.hull, q) + 0.03, b = a + (((j / n) * 2 - 1) * w) / r; p.push(Math.sin(b) * r, Math.cos(b) * r, q); N.push(Math.sin(b), Math.cos(b), 0); c.push(Math.sqrt(col.r), Math.sqrt(col.g), Math.sqrt(col.b)); if (i && j) { const k = i * (n + 1) + j; i_.push(k, k - n - 1, k - 1, k - n - 1, k - n - 2, k - 1); } }
   g.setIndex(i_); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('aPane', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3), 1)); return g;
 }
 const DRY = new Set(['inspect', 'repair']), HERE = new Set(['afloat', 'closing', 'draining', 'inspect', 'repair', 'filling', 'opening']);

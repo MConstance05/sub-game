@@ -6,6 +6,7 @@ import { createCiws } from '../../view/ciws.js';
 import { mountWreck, ruin, burstMount } from '../../view/mountwreck.js';
 import { packed, steelMat, stoneMat } from './coat.js';
 import { RAILS } from './build.js';
+import { POST, TRACK } from './roof.js';
 import { P } from './numbers.js';
 
 const T = P.dock.top, G = P.arms, flip = (v, s) => v.map((a) => a * s), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), UP = new THREE.Vector3(0, 1, 0);
@@ -42,7 +43,7 @@ function craneShapes(no) {
   for (const x of S) hook.plate(YELLOW, [[x * 0.26, 1.0, -0.5], [x * 0.26, 1.0, 0.5], [x * 0.26, 0.1, 0.55], [x * 0.26, -0.3, 0.2], [x * 0.26, -0.3, -0.2], [x * 0.26, 0.1, -0.55]], [1, 0, 0], 0.06); hook.turned(DARK, [-0.2, 0.45, 0], [[0, 0], [0.45, 0], [0.45, 0.4], [0, 0.4]], 16, [1, 0, 0]); hook.hose(DARK, [[0, -0.3, 0], [0, -0.62, 0], [0, -0.8, 0.14], [0, -1.02, 0.2], [0, -1.22, 0.06], [0, -1.22, -0.16], [0, -1.06, -0.3]], 0.085, 7);
   return { base, low, top, fine, jib, hook };
 }
-const rope = () => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).translate(0, 0.5, 0), c = new Float32Array(g.attributes.position.count * 3).fill(0.012); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; }; let line = null;
+const rope = () => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).translate(0, 0.5, 0), c = new Float32Array(g.attributes.position.count * 3).fill(0.11); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; }; let line = null;
 const a3 = new THREE.Vector3(), b3 = new THREE.Vector3(), stretch = (m, a, b, r) => { m.position.copy(a); b3.copy(b).sub(a); const l = b3.length(); m.scale.set(r, l, r); m.quaternion.setFromUnitVectors(UP, b3.divideScalar(l || 1)); };
 /** One crane. side: 1 on the right quay, -1 on the left. Its state: z along the quay, yaw (0 looks out to sea, to the right positive), reach from its middle, drop: height of the hook over the sea */
 export function createCrane(side, no) {
@@ -62,6 +63,28 @@ export function createCrane(side, no) {
     },
     /** Where the hook has to go for a place of the port: yaw and reach, the crane standing at z */ reachTo(x, z, at = want.z) { const dx = x - g.position.x, dz = z - at; return { yaw: Math.atan2(dx, -dz), reach: Math.hypot(dx, dz) }; },
     detail(near, close) { low.visible = near; fine.visible = close; for (const r of ropes) r.visible = near; },
+  };
+}
+
+// ---- the travelling crane under a roof: two girders from track to track, a walk along them, the driver's cabin hanging from one end, and the trolley with its winch. It answers to the same orders as a crane on the
+// quay, so that the yard needs to know nothing of it: `yaw` is its place along the dock, in twentieths of a metre, `reach` how far to the right of the middle its hook hangs
+function bridgeShapes(no) {
+  const span = kit(), low = kit(), fine = kit(), car = kit(), S = [-1, 1], x1 = POST - 1.25; for (const z of S) { span.span(YELLOW, -x1 + 0.5, x1 - 0.5, 0.5, 2.3, z * 1.35 - 0.3, z * 1.35 + 0.3); span.span(DARK, -x1 + 0.4, x1 - 0.4, 2.3, 2.36, z * 1.35 - 0.36, z * 1.35 + 0.36); span.span(GREY, -x1 + 0.6, x1 - 0.6, 2.36, 2.42, z * 1.35 - 0.05, z * 1.35 + 0.05); for (let x = -22; x <= 22; x += 2.2) fine.span(SAND, x - 0.04, x + 0.04, 0.5, 2.3, z * 1.68 - 0.04, z * 1.68 + 0.04); span.span(GREY, -x1 + 0.5, x1 - 0.5, 1.5, 1.56, z * 1.7, z * 2.6); low.rail(YELLOW, [[-x1 + 0.6, 1.56, z * 2.55], [x1 - 0.6, 1.56, z * 2.55]], 1.05, 2.2); }
+  for (const x of S) { span.span(YELLOW, x * x1 - 0.32, x * x1 + 0.32, 0.35, 1.3, -2.6, 2.6); for (const z of [-2.0, 2.0]) span.turned(DARK, [x * x1 - 0.13, 0.36, z], [[0, 0], [0.42, 0], [0.42, 0.05], [0.36, 0.06], [0.36, 0.2], [0.42, 0.21], [0.42, 0.26], [0, 0.26]], 16, [1, 0, 0]); for (const z of S) low.span(DARK, x * x1 - 0.16, x * x1 + 0.16, 0.5, 0.85, z * 2.6, z * 2.9); low.span(GREY, x * x1 - 0.5, x * x1 + 0.5, 1.3, 2.0, 0.5, 1.5); }
+  { const x = x1 - 4.2, z = -2.4; low.span(CREAM, x - 0.9, x + 0.9, -2.0, -1.4, z - 0.9, z + 0.9); low.span(CREAM, x - 1, x + 1, 0.15, 0.32, z - 1, z + 1); low.light = 0.35; low.span(GLASS, x - 0.86, x + 0.86, -1.4, 0.15, z - 0.86, z + 0.86); low.light = 0; for (const a of S) for (const b of S) low.bar(CREAM, [x + a * 0.87, -1.4, z + b * 0.87], [x + a * 0.87, 0.9, z + b * 0.87], 0.05, 4); }
+  for (const s of S) fine.words(DARK, String(no), 1.3, (a, b) => [s * (a - 0.4), 0.78 + b, s * 1.66], 0.17);
+  car.span(SHADE, -1.7, 1.7, 2.5, 2.8, -1.9, 1.9); for (const x of S) for (const z of S) car.turned(DARK, [x * 1.3, 2.55, z * 1.35 - 0.08], [[0, 0], [0.24, 0], [0.24, 0.16], [0, 0.16]], 12, [0, 0, 1]); car.turned(GREY, [-0.9, 3.25, -0.4], [[0, 0], [0.62, 0], [0.62, 0.06], [0.46, 0.08], [0.46, 1.72], [0.62, 1.74], [0.62, 1.8], [0, 1.8]], 18, [1, 0, 0]); car.span(0x3f5d4c, -1.5, -0.4, 2.8, 3.6, 0.7, 1.5); car.span(DARK, 0.2, 1.4, 2.8, 3.3, 0.8, 1.4); low.rail(YELLOW, [[-0.01, -9, 0], [0, -9, 0]], 0.01, 9); return { span, low, fine, car, hook: kit() };
+}
+/** side, no: as of a crane on the quay */
+export function createBridge(side, no) {
+  shapes ??= new Map(); const key = `bridge${no}`; if (!shapes.has(1)) shapes.set(1, Object.fromEntries(Object.entries(craneShapes(1)).map(([n, v]) => [n, packed(v)]))); if (!shapes.has(key)) shapes.set(key, Object.fromEntries(Object.entries(bridgeShapes(no)).map(([n, v]) => [n, packed(v)]))); const K = shapes.get(key), mesh = (geo, sh = true) => { const m = new THREE.Mesh(geo, steelMat()); m.castShadow = m.receiveShadow = sh; return m; };
+  const g = new THREE.Group(), span = new THREE.Group(), car = new THREE.Group(), hook = new THREE.Group(), low = mesh(K.low, false), fine = mesh(K.fine, false); line ??= rope(); const ropes = Array.from({ length: 4 }, () => mesh(line, false)); g.add(span, hook, ...ropes); span.add(mesh(K.span), low, fine, car); car.add(mesh(K.car)); hook.add(mesh(shapes.get(1).hook)); span.position.y = TRACK - 0.02;
+  const s = { z: 0, yaw: 0, reach: side * 20, drop: T + 18 }, want = { ...s }, pace = { yaw: [0, 0.02, 0.09], reach: [0, 0.5, 1.6], drop: [0, 1.4, 3.6] }; let sway = 0, k = 0;
+  const lay = () => { const z = s.yaw * 20; span.position.z = z; car.position.x = s.reach; hook.position.set(s.reach + Math.sin(sway) * k, s.drop, z + Math.cos(sway * 1.1) * k); for (const [i, r] of ropes.entries()) { const x = i % 2 ? 0.3 : -0.3, o = i > 1 ? 0.14 : -0.14; stretch(r, a3.set(hook.position.x + x * 0.8, s.drop + 0.9, hook.position.z + o), new THREE.Vector3(s.reach + x, TRACK + 3, z + o), 0.022); } };
+  lay(); return {
+    group: g, hook, state: s, want, no, side, put(o) { const { z, ...rest } = o; void z; Object.assign(s, rest); Object.assign(want, rest); lay(); },
+    step(dt) { let there = true, moved = false; for (const n of ['yaw', 'reach', 'drop']) { const p = pace[n], d = want[n] - s[n], fine_ = n === 'yaw' ? 0.0002 : 0.004; if (Math.abs(d) < fine_ && Math.abs(p[0]) < 5 * fine_) { p[0] = 0; continue; } there = Math.abs(d) < 8 * fine_ && there; moved = true; const v = Math.sign(d) * Math.min(p[2], Math.sqrt(2 * p[1] * Math.abs(d))); p[0] += clamp(v - p[0], -p[1] * dt * 1.6, p[1] * dt); s[n] += p[0] * dt; } if (moved || k > 0.003) { sway += dt * 1.1; k += (Math.min(0.14, Math.abs(pace.yaw[0]) * 1.2 + Math.abs(pace.reach[0]) * 0.06) - k) * dt * 0.3; lay(); } return there; },
+    reachTo(x, z) { return { yaw: z / 20, reach: x }; }, detail(near, close) { low.visible = near; fine.visible = close; for (const r of ropes) r.visible = near; },
   };
 }
 

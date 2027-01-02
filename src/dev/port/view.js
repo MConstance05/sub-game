@@ -5,10 +5,12 @@ import { setDock, setLevel } from '../../view/docked.js';
 import { bake, lendLight } from '../../view/shiplight.js';
 import { createLamps } from '../../view/lamps.js';
 import { P } from './numbers.js';
-import { onSite, siteOf, toWorld } from './site.js';
-import { buildGate, buildPort, buildRoad, HEAD, O } from './build.js';
-import { coat, packed, steelMat, stoneMat } from './coat.js';
-import { createArms, createCrane } from './gear.js';
+import { onSite, siteOf } from './site.js';
+import { buildGate, buildPort, HEAD, O, YARD } from './build.js';
+import { buildRoof } from './roof.js';
+import { buildTown } from './town.js';
+import { coat, slim, steelMat, stoneMat } from './coat.js';
+import { createArms, createBridge, createCrane } from './gear.js';
 import { createYard } from './yard.js';
 
 const D = P.dock, W = D.wide, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), LOW = 15; // so far below its own sea level lies the floor of the room that the light is worked out for
@@ -18,19 +20,21 @@ const SOLID = [[-O, -W, -20, D.top, -106, HEAD], [W, O, -20, D.top, -106, HEAD],
 const blind = (at) => (x, y, z) => { const b = [x, y - LOW, z]; for (const s of SOLID) { let from = 0, to = 1; for (let i = 0; i < 3 && from < to; i++) { const d = b[i] - at[i], lo = s[i * 2] + 0.95, hi = s[i * 2 + 1] - 0.95; if (Math.abs(d) < 1e-6) { if (at[i] < lo || at[i] > hi) to = -1; continue; } const p = (lo - at[i]) / d, q = (hi - at[i]) / d; from = Math.max(from, Math.min(p, q)); to = Math.min(to, Math.max(p, q)); } if (from < to) return true; } return false; };
 let kept = null; // made once and kept: it is the same port on every map
 function shapes() {
-  if (kept) return kept; const k = buildPort(), g = buildGate(); kept = { stone: packed(k.stone, false), main: packed(k.main), small: packed(k.small), fine: packed(k.fine), gate: packed(g.main), gateSmall: packed(g.small), lamps: k.lamps };
-  const c = new THREE.Color(); kept.light = bake(k.pools.map((q) => ({ ...q, at: [q.at[0], q.at[1] + LOW, q.at[2]], c: c.set(q.hex).toArray(), blind: blind(q.at) }))).tex; return kept;
+  if (kept) return kept; const k = buildPort(), g = buildGate(), c = buildTown(); kept = { town: [slim(c.stone, false), slim(c.main), slim(c.small), slim(c.fine)], streets: c.lamps, pools: k.pools, roofs: [], stone: slim(k.stone, false), main: slim(k.main), small: slim(k.small), fine: slim(k.fine), gate: slim(g.main), gateSmall: slim(g.small), lamps: k.lamps };
+  return kept;
 }
+// The roof of one kind of port and the light of all lamps by the dock, worked out when such a port is first seen
+function roofOf(kind) { const K = shapes(); if (!K.roofs[kind]) { const k = buildRoof(kind), c = new THREE.Color(); K.roofs[kind] = { parts: k && [slim(k.stone, false), slim(k.main), slim(k.small), slim(k.fine)], lamps: [...K.lamps, ...K.streets, ...(k?.lamps ?? [])], light: bake([...K.pools, ...(k?.pools ?? [])].map((q) => ({ ...q, at: [q.at[0], q.at[1] + LOW, q.at[2]], c: c.set(q.hex).toArray(), blind: blind(q.at) }))).tex }; } return K.roofs[kind]; }
 export function createPortView(stage) {
-  let warming = false, group = null, gate = null, water = null, at = null, level = 0, shut = 0, arms = null, yard = null, cranes = [], near = [], close = [], road = null; const room = new THREE.Object3D(), zones = new THREE.Vector4(1, 1, 1, 1), eye = new THREE.Vector3();
-  const clear = () => { if (group) { stage.scene.remove(group); road?.traverse((o) => o.geometry?.dispose()); yard?.dispose(); } group = gate = water = at = arms = road = yard = null; cranes = []; near = []; close = []; };
+  let warming = false, group = null, gate = null, water = null, at = null, level = 0, shut = 0, arms = null, yard = null, cranes = [], near = [], close = [], roof = null; const room = new THREE.Object3D(), zones = new THREE.Vector4(1, 1, 1, 1), eye = new THREE.Vector3();
+  const clear = () => { if (group) { stage.scene.remove(group); yard?.dispose(); } group = gate = water = at = arms = roof = yard = null; cranes = []; near = []; close = []; };
   onSite((q) => setDock(q && { x: q.x, z: q.z, fx: q.fx, fz: q.fz, half: D.half, wide: D.wide, calm: [-P.ground.back, P.ground.out, P.ground.wide] }));
-  const put = (geo, mat, to, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = shadow; to.add(m); return m; };
+  const put = (geo, mat, to, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.scale.setScalar(geo.userData.size ?? 1); m.castShadow = m.receiveShadow = shadow; to.add(m); return m; };
   const puff = (p) => { const fx = stage.effects, r = (k) => (Math.random() - 0.5) * k; fx.flash(p.x, p.y + 1, p.z, 9000, 0.4, 0xffd0a0); for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, v = 3 + Math.random() * 11; fx.emit('mist', p.x + r(1.5), p.y + Math.random() * 1.5, p.z + r(1.5), Math.cos(a) * v, Math.random() * 3, Math.sin(a) * v, 1 + Math.random() * 1.6, 2 + Math.random() * 3, 2.2, 0.4); } }; // what the motor of a missile blows out behind it
   function build(q) {
-    clear(); at = q; const K = shapes(); group = new THREE.Group(); group.name = 'port'; group.position.set(q.x, 0, q.z); group.rotation.y = -q.hdg; put(K.stone, stoneMat(), group); put(K.main, steelMat(), group); near.push(put(K.small, steelMat(), group, false)); near[0].receiveShadow = true; close.push(put(K.fine, steelMat(), group, false)); near.push(group.add(createLamps(K.lamps)).children.at(-1));
-    gate = new THREE.Group(); put(K.gate, steelMat(), gate); near.push(put(K.gateSmall, steelMat(), gate, false)); group.add(gate); const r = buildRoad((z) => { const p = toWorld(q, -z, 0); return stage.terrain.heightAt(p.x, p.z); }); road = new THREE.Group(); put(packed(r.stone, false), stoneMat(), road); put(packed(r.main), steelMat(), road); group.add(road);
-    cranes = [createCrane(1, 1), createCrane(-1, 2)]; cranes[0].put({ z: 6 }); cranes[1].put({ z: -31 }); for (const c of cranes) group.add(c.group); yard = createYard(stage, group, cranes); arms = createArms(group);
+    clear(); at = q; const K = shapes(), kind = q.kind ?? 0; roof = roofOf(kind); group = new THREE.Group(); group.name = 'port'; group.position.set(q.x, 0, q.z); group.rotation.y = -q.hdg; put(K.stone, stoneMat(), group); put(K.main, steelMat(), group); near.push(put(K.small, steelMat(), group, false)); near[0].receiveShadow = true; close.push(put(K.fine, steelMat(), group, false)); near.push(group.add(createLamps(roof.lamps)).children.at(-1));
+    gate = new THREE.Group(); put(K.gate, steelMat(), gate); near.push(put(K.gateSmall, steelMat(), gate, false)); group.add(gate); for (const l of [K.town, roof.parts]) if (l) { put(l[0], stoneMat(), group); put(l[1], steelMat(), group); near.push(put(l[2], steelMat(), group, false)); close.push(put(l[3], steelMat(), group, false)); }
+    const make = kind === 2 ? createBridge : createCrane; cranes = [make(1, 1), make(-1, 2)]; cranes[0].put({ z: 6 }); cranes[1].put({ z: -31 }); for (const c of cranes) group.add(c.group); yard = createYard(stage, group, cranes); arms = createArms(group);
     water = stage.ocean.userData.dock(2 * D.half, 2 * D.wide); group.add(water, room); room.position.y = -LOW; stage.scene.add(group); coat.uWet.value = 0;
   }
   return {
@@ -39,11 +43,11 @@ export function createPortView(stage) {
     update(dt, po, pd = null) {
       const q = po ? siteOf(stage.terrain) : null; if (!q) { if (group && !warming) clear(); return; } if (q !== at) { build(q); level = po.l; shut = po.g; }
       const k = Math.min(1, dt * 6); level += (po.l - level) * k; shut += (po.g - shut) * k; if (Math.abs(po.l - level) < 0.003) level = po.l; setLevel(level, level < D.floor + 0.05); water.visible = level > D.floor + 0.04; gate.position.x = (1 - clamp(shut, 0, 1)) * (2 * W - 0.15); coat.uLevel.value = level; coat.uWet.value = Math.max(level, coat.uWet.value - dt * 0.05);
-      const far = group.worldToLocal(eye.copy(stage.camera.position)).set(Math.max(0, Math.abs(eye.x) - O), Math.max(0, eye.y - 20), Math.max(0, Math.abs(eye.z) - HEAD)).length(), [a, b] = SEEN[stage.quality] ?? SEEN.high; for (const o of near) o.visible = far < a; for (const o of close) o.visible = far < b; for (const c of cranes) { c.step(dt); c.detail(far < a, far < b); }
-      arms.update(stage, dt, po.a, far); yard.update(dt, po, pd, level, far); lendLight(room, kept.light, zones, far);
+      const far = group.worldToLocal(eye.copy(stage.camera.position)).set(Math.max(0, Math.abs(eye.x) - (eye.z > YARD.front ? YARD.wide : O)), Math.max(0, eye.y - 20), Math.max(0, -eye.z - HEAD, eye.z - YARD.back)).length(), [a, b] = SEEN[stage.quality] ?? SEEN.high; for (const o of near) o.visible = far < a; for (const o of close) o.visible = far < b; for (const c of cranes) { c.step(dt); c.detail(far < a, far < b); }
+      arms.update(stage, dt, po.a, far); yard.update(dt, po, pd, level, far); lendLight(room, roof.light, zones, far);
     },
     /** Under the loading screen: works out its shapes and its light, and has the graphics card build the programs, so that a round with a port begins without a stop */
-    async warm() { if (group) return; warming = true; build({ x: 0, z: 0, hdg: 0, fx: 0, fz: -1 }); const g = group; try { await stage.renderer.compileAsync(g, stage.camera, stage.scene); } finally { warming = false; if (group === g) clear(); } },
+    async warm() { if (group) return; warming = true; for (const k of [1, 2]) roofOf(k); build({ x: 0, z: 0, hdg: 0, fx: 0, fz: -1 }); const g = group; try { await stage.renderer.compileAsync(g, stage.camera, stage.scene); } finally { warming = false; if (group === g) clear(); } },
     /** What the host tells of its defences */
     heard(e) { const s = arms && e.e === 'portShot' ? arms.shot(e) : null; if (s && s.k !== 'ciws') puff(s.from); return s; },
   };
