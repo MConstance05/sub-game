@@ -36,7 +36,7 @@ export function deckShape(boat) {
 
 // The outer side of a trunk as [radius, height] from its lower opening round to its upper one, as tools/boat/model/trunks.py builds it: chamber, upper way through, lower hatch, and how far the roof lies under the top
 const CHAMBER = { fore: [0.92, 0.61, 0.52, 0.25], aft: [0.92, 0.61, 0.52, 0.25], sail: [0.80, 0.48, 0.44, 0.30] };
-export const canOf = (k, low, top) => { const [r, neck, clear, roof] = CHAMBER[k]; return [[clear + 0.02, low - 0.012], [r + 0.012, low - 0.012], [r + 0.012, top - roof + 0.012], [neck + 0.02, top - roof + 0.012], [neck + 0.02, top - 0.03]]; };
+export const canOf = (k, low, top) => { const [r, neck, clear, roof] = CHAMBER[k]; return [[clear + 0.02, low - 0.012], [r + 0.012, low - 0.012], [r + 0.012, top - roof + 0.012], [neck + 0.02, top - roof + 0.012], [neck + 0.02, top - (k === 'sail' ? 0.03 : 0.175)]]; }; // up to the seat of the lid, no higher: from the deck one looks in over its edge
 /** Its triangles, all facing outwards, round x 0 and z: seen from inside there is nothing */
 export function canTriangles(k, z, low, top, n = 48) {
   const out = [], l = canOf(k, low, top), at = ([r, y], i) => { const a = (i % n) * 2 * Math.PI / n; return [r * Math.cos(a), y, z + r * Math.sin(a)]; };

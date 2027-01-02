@@ -9,7 +9,7 @@ export const LEVELS = { deck: TOP, grate: GRATE, bridge: COCKPIT };
 // The ways out: names, places and rooms from the description (openings.js). at: [x, z] middle; r: clear radius; foot: the deck its ladder stands on; low, top: how high the two hatches lie;
 // end: how high the ladder goes; into: the room below; own: the trunk between the hatches; lands: where one comes out
 const way = (k, low, top, end, lands, name) => { const a = opening(next, `hatch.${k}.low`), t = next.trunks.find((q) => q.id === k); return { name, at: [...t.at], r: t.r - 0.05, area: a.area, foot: 2.9, low, top, end, into: a.a, own: a.b, lands }; };
-export const TRUNKS = { fore: way('fore', 5.28, TOP, TOP, 'deck', 'forward escape trunk'), sail: way('sail', 5.45, GRATE + 0.05, COCKPIT, 'bridge', 'way up into the sail'), aft: { ...way('aft', 5.15, TOP, TOP, 'deck', 'after escape trunk'), door: 'reactor-auxiliary' } }; // door: it swings where the ladder comes down
+export const TRUNKS = { fore: way('fore', 5.28, TOP, TOP, 'deck', 'forward escape trunk'), sail: way('sail', 5.45, GRATE + 0.05, COCKPIT, 'bridge', 'way up into the sail'), aft: { ...way('aft', 5.15, TOP, TOP, 'deck', 'after escape trunk'), door: 'reactor-auxiliary', port: true } }; // door: it swings where the ladder comes down
 export const SAILDOOR = { id: 'door.sail', name: 'door of the sail', at: [1.42, GRATE + 0.07, -13.3], wide: 0.66, tall: 1.66 };
 const WHEEL = 0.3, TIME = 2.6, PASS = 0.9, clamp = (v, a, b) => Math.min(b, Math.max(a, v)); // the first part of the way turns the wheel, the rest swings the lid
 /** How far the lid itself stands open, 0 to 1 */
@@ -17,18 +17,30 @@ export const swung = (v) => clamp((v - WHEEL) / (1 - WHEEL), 0, 1);
 // Why not, in the words the player reads
 export const WHY = { sea: 'The sea is over it', gone: 'It is destroyed', jammed: 'It is jammed', water: 'There is water on the other side', somebody: 'Somebody is in the way', pours: 'The water pours in too hard. Shut the lower hatch', door: 'The ladder is up. Shut the door beside it first', soon: null, wash: 'The bow throws water over it. Slow down first' };
 
+// The lower lid swings down into the room, about a hinge beside the hatch, and comes to rest under the ceiling there: astern, or to port at the after trunk, where the launch tubes stand astern (tools/boat/model/trunks.py). On the way it passes about 1.1 m above the deck.
+// Where nobody may stand meanwhile: [x0, x1, z0, z1], in the boat's metres, on the deck the ladder stands on
+const ARM = 0.2, EDGE = 0.1, STAND = 0.24, WAITS = { calm: 3, hurry: 1.2 }; // the hinge lies so far behind the edge of the hatch; room round the lid; half a person; how long it waits for somebody who doesn't step aside, seconds
+export const swingOf = (k) => { const t = TRUNKS[k], r = t.r + 0.05, [x, z] = t.at; const far = 3 * r + ARM + 0.25, w = r + EDGE; return t.port ? [x - far, x + w, z - w, z + w] : [x - w, x + w, z - w, z + far]; };
+export const inSwing = (k, [x, y, z], more = STAND) => { const b = swingOf(k); return Math.abs(y - TRUNKS[k].foot) < 1.2 && x > b[0] - more && x < b[1] + more && z > b[2] - more && z < b[3] + more; };
+/** The nearest place beside the swing that somebody standing in it can walk to straight, or null. stops(x, y, z): whether one can't stand there */
+export function asideOf(k, at, stops) {
+  const [x, y, z] = at; for (let r = 0.1; r < 3.4; r += 0.1) { const n = Math.ceil(r * 24); for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, q = [x + Math.sin(a) * r, y, z + Math.cos(a) * r]; if (inSwing(k, q, STAND + 0.04) || stops(...q)) continue; let free = true; for (let d = 0.08; d < r && free; d += 0.08) free = !stops(x + Math.sin(a) * d, y, z + Math.cos(a) * d); if (free) return q; } } return null;
+}
+
 /** How far the ladder into the room can be down, 0 to 1: it comes once the lid is out of its way */
 export const ladderRoom = (lid) => clamp((lid - 0.72) / 0.28, 0, 1);
 const SLAM = 0.5, ONCE = 0.6, RAISES = 1.6, ASKED = 2.5; // what a press began can't be turned round for so many seconds; a ladder moves by so much of its way in a second; how long a page shows what it asked for before the captain's page has answered
 
 export function createHatches() {
-  const list = new Map(), add = (id, o) => list.set(id, { id, v: 0, want: 0, stuck: null, head: 0, since: 9, asked: 0, due: false, slam: false, ...o });
+  const list = new Map(), add = (id, o) => list.set(id, { id, v: 0, want: 0, stuck: null, head: 0, since: 9, asked: 0, due: false, slam: false, waited: 0, ...o });
   for (const [k, t] of Object.entries(TRUNKS)) { add(`hatch.${k}.low`, { trunk: k, part: 'low', name: 'lower hatch', y: t.low, at: t.at, area: t.area }); add(`hatch.${k}.top`, { trunk: k, part: 'top', name: 'upper hatch', y: t.top, at: t.at, area: t.area }); }
   add(SAILDOOR.id, { trunk: null, part: 'door', name: SAILDOOR.name, y: SAILDOOR.at[1], at: [SAILDOOR.at[0], SAILDOOR.at[2]], area: 0, light: true }); // the sail floods anyway: this door keeps nothing out
   const users = new Map(), ladders = Object.fromEntries(Object.keys(TRUNKS).map((k) => [k, { v: 0, door: false, bars: false }])), watch = Object.fromEntries(Object.keys(TRUNKS).map((k) => [k, { calm: 9, late: 0, idle: 0 }])), wayOf = (id) => (typeof id === 'string' && id.startsWith('way.') && Object.hasOwn(TRUNKS, id.slice(4)) ? id.slice(4) : null);
   const water = {}, FULL = 1.7, FILLS = 2.4, DRAINS = 0.12; // metres of water a trunk holds, and how fast it rises and runs off, metres a second
   const pouring = (k) => { const t = list.get(`hatch.${k}.top`); return swung(t.v) > 0 && t.head > 0.05; };
   const me = {
+    /** For the crew and for the player's own feet: where the lower lid of a way swings, whether it is about to or does, and whether it waits for somebody */
+    swing(k) { const h = list.get(`hatch.${k}.low`); return { box: swingOf(k), moves: !h.stuck && h.want !== h.v, waits: h.waited > 0 }; },
     list, water, pouring, ladders, get: (id) => list.get(id), has: (id) => list.has(id) || !!wayOf(id),
     // Whoever uses a way holds it, from the press that puts them on its ladder until they stand on a deck again. While anybody does, neither its hatches nor its ladder move towards shut, whoever asks
     // past: they are on their way down and the upper hatch is over their head: that one may shut behind them, so that a dive needn't wait until they stand below
@@ -53,8 +65,9 @@ export function createHatches() {
       for (const [k, l] of Object.entries(ladders)) { const low = list.get(`hatch.${k}.low`), on = me.held(k), want = on || near(k); l.bars = on || (!!low.want && want && !l.door); if (on) l.door = false; else if (door(k) > 0) l.door = true; else if (want) l.door = false; const to = l.door ? 0 : 1, most = ladderRoom(swung(low.v)); l.v = Math.min(most, clamp(l.v + Math.sign(to - l.v) * RAISES * dt, Math.min(l.v, to), Math.max(l.v, to))); }
     },
     /** over(y, x, z): metres of sea over a place of the boat now, below 0 if it is dry */
-    step(dt, over = () => -9, busy = () => false) {
-      for (const h of list.values()) { h.since = Math.min(9, h.since + dt); h.asked = Math.max(0, h.asked - dt); h.head = Math.max(0, over(h.y + (h.part === 'top' && !h.light ? 0.06 : 0), ...h.at)); if (h.stuck) continue; if (h.v === 0) h.due = h.slam = false; if (h.due && h.head > 0.6) { h.want = 0; h.slam = true; } /* the crew wanted it shut and somebody was in the way: now the sea slams it */ else if (h.want < h.v && (busy(h.id) || (h.trunk && me.held(h.trunk, h.part)))) { h.want = 1; continue; } if (h.want < h.v && h.part === 'top' && h.head > 0.6 && h.v > 0.9 && !h.due) { h.want = 1; continue; } /* a lid that has already left its rest is pressed down by the sea, not held up */ h.v = clamp(h.v + (Math.sign(h.want - h.v) * dt) / (h.slam && h.want < h.v ? SLAM : TIME), Math.min(h.v, h.want), Math.max(h.v, h.want)); }
+    // under(trunk): somebody stands where its lower lid swings. hurried: an emergency, it waits less
+    step(dt, over = () => -9, busy = () => false, under = () => false, hurried = false) {
+      for (const h of list.values()) { h.since = Math.min(9, h.since + dt); h.asked = Math.max(0, h.asked - dt); h.head = Math.max(0, over(h.y + (h.part === 'top' && !h.light ? 0.06 : 0), ...h.at)); if (h.stuck) continue; if (h.v === 0) h.due = h.slam = false; if (h.due && h.head > 0.6) { h.want = 0; h.slam = true; } /* the crew wanted it shut and somebody was in the way: now the sea slams it */ else if (h.want < h.v && (busy(h.id) || (h.trunk && me.held(h.trunk, h.part)))) { h.want = 1; continue; } if (h.want < h.v && h.part === 'top' && h.head > 0.6 && h.v > 0.9 && !h.due) { h.want = 1; continue; } /* a lid that has already left its rest is pressed down by the sea, not held up */ if (h.part === 'low' && h.want !== h.v && (h.want ? h.v >= WHEEL : h.v > WHEEL) && under(h.trunk) && h.waited < (hurried ? WAITS.hurry : WAITS.calm)) { h.waited += dt; continue; } if (h.want === h.v || !(h.part === 'low' && under(h.trunk))) h.waited = 0; /* the wheel turns, the lid waits until nobody stands in its way; then it goes, also if somebody will not move */ h.v = clamp(h.v + (Math.sign(h.want - h.v) * dt) / (h.slam && h.want < h.v ? SLAM : TIME), Math.min(h.v, h.want), Math.max(h.v, h.want)); }
       // A trunk under an open hatch is full within a second. With the lower hatch open it runs on into the boat, otherwise it is drained once the sea is off it
       for (const k of Object.keys(TRUNKS)) { const w = water[k] ?? 0, wet = pouring(k); if (w || wet) water[k] = swung(list.get(`hatch.${k}.low`).v) > 0 ? 0 : clamp(w + (wet ? FILLS : -DRAINS) * dt, 0, FULL); }
     },

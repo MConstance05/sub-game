@@ -2,7 +2,9 @@
 // A wave runs down each body to the tail, it curves into its turns, the fins at its side open to brake, and the flanks are mirrors that flash when it
 // leans over. Where they are and why is in shoal.js. Snout at -z, one unit long.
 import * as THREE from 'three';
+import { packSkin } from './squeeze.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { throughWater } from './seabed.js';
 import { KINDS, createSchool, createSea, moveSchool } from './shoal.js';
 import file from '../assets/fish.glb?url';
@@ -34,10 +36,12 @@ const BEND = /* glsl */ `
   }`;
 
 let kit = null;
-export async function loadFish() {
-  if (kit) return; const { scene } = await new GLTFLoader().loadAsync(file), all = {};
+// renderer: the skins are packed on that card, a quarter of the memory. The two small kinds have pictures whose sides are no powers of two and stay as they are
+export async function loadFish(renderer = null) {
+  if (kit) return; const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(file), all = {};
   scene.traverse((o) => { if (!o.isMesh) return; const g = o.geometry, [, kind, lod] = o.name.match(/^([a-z]+)(\d)$/); g.setAttribute('aLimb', g.attributes._limb); g.setAttribute('aFin', g.attributes._fin); g.deleteAttribute('_limb'); g.deleteAttribute('_fin'); if (g.attributes._jaw) { g.setAttribute('aJaw', g.attributes._jaw); g.deleteAttribute('_jaw'); } (all[kind] ??= { geo: [] }).geo[lod] = g; all[kind].paint = o.material; });
   for (const q of Object.values(all)) for (const t of [q.paint.map, q.paint.normalMap, q.paint.roughnessMap]) { t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; }
+  for (const q of Object.values(all)) packSkin(renderer, q.paint);
   kit = all;
 }
 

@@ -24,6 +24,7 @@ import { loadHangar, createHangar, hangarLamps } from './hangar.js';
 import { cutPits, withoutStruts, createRecess } from './blastshield.js';
 import { jetPaint } from './jetview.js';
 import { airPaint } from './airmodels.js';
+import { packAll } from './squeeze.js';
 import { DECK, HANGAR, STAND, PARKED, PARTS, PIECES, ELEVATORS, ISLAND } from '../sim/carrierplan.js';
 import { within } from './small.js';
 
@@ -125,7 +126,8 @@ function spread(o) {
   const out = new THREE.BufferGeometry(); for (const [name, a, w, norm] of [['position', p, 3], ['normal', l, 3, true], ['color', c, 3], ['_piece', s, 1]]) out.setAttribute(name, new THREE.BufferAttribute(a, w, norm)); out.setIndex(new THREE.BufferAttribute(I, 1)); return out;
 }
 // Fetched while the loading screen is up, once the jets and the aircraft are there: those on deck share their pictures
-export async function loadCarrier() {
+// renderer: its paint is packed on that card (squeeze.js), a quarter of the memory
+export async function loadCarrier(renderer = null) {
   if (kit) return; const f = (await Promise.all([loadCarrierFiles(), loadHangar()]))[0], got = {}, parts = {}, many = { copy: [], copyfine: [] }; let map = null;
   for (const o of [...(f.ship.getObjectByName('carrier') ?? f.ship).children]) {
     if (o.userData.at) many[o.name.split('_')[0]].push(spread(o));
@@ -133,7 +135,7 @@ export async function loadCarrier() {
   }
   for (const [n, l] of [['details', many.copy], ['fine', many.copyfine]]) { const g = got[n], w = new THREE.BufferGeometry(); for (const a of ['position', 'color', '_piece']) w.setAttribute(a, g.attributes[a]); const N = g.attributes.normal, e = new Int8Array(N.count * 3); for (let i = 0; i < N.count; i++) { e[i * 3] = Math.round(N.getX(i) * 127); e[i * 3 + 1] = Math.round(N.getY(i) * 127); e[i * 3 + 2] = Math.round(N.getZ(i) * 127); } w.setAttribute('normal', new THREE.BufferAttribute(e, 3, true)); w.setIndex(g.index); got[n] = mergeGeometries([w, ...l]); got[n].computeBoundingBox(); got[n].computeBoundingSphere(); }
   for (const g of Object.values(got)) { const A = g.attributes._piece, P = g.attributes.position; for (let i = 0; A && i < A.count; i++) if (Math.round(A.getX(i)) === 2) A.setX(i, domeAt(P.getX(i))); }
-  map.anisotropy = 8; const plain = (color = 0xffffff) => { const m = worn(throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })), 'part'); m.color.set(color); return m; }, wide = measure(got.body), dark = plain(0x544c47), list = carrierLamps(wide.wide, got.lamps); panes(got.glass);
+  map.anisotropy = 8; [map] = packAll(renderer, [map], 'color'); const plain = (color = 0xffffff) => { const m = worn(throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })), 'part'); m.color.set(color); return m; }, wide = measure(got.body), dark = plain(0x544c47), list = carrierLamps(wide.wide, got.lamps); panes(got.glass);
   const k = { ...got, map, deckMap: f.deck, plain: plain(), many: plain() /* for those drawn many at a time, which needs another program */, sooty: plain(0x8f8983), black: dark, bronze: throughWater(new THREE.MeshStandardMaterial({ color: 0x9c7f50, roughness: 0.35, metalness: 0.9 })), board: paintDeck(throughWater(new THREE.MeshStandardMaterial({ roughness: 0.9 })), f.deck, 'lift'), parts, wide: wide.wide, inner: rooms(wide.at), sheet: holeSheet(), lamps: got.lamps, points: list.filter((l) => l[2] !== 0), light: bake([...sourcesOf(got, list), ...hangarLamps().map((at) => ({ at, c: [1, 0.78, 0.5], reach: 13, k: 0.8, aim: [0, -1, 0], tight: 1, inside: true }))]) };
   for (const o of Object.values(parts)) o.traverse((m) => { if (m.isMesh) m.material = ((m.userData.top = /^deck/.test(m.material.name))) ? k.board : /^screw/.test(o.name) ? k.bronze : k.plain; });
   const bare = (g) => { const n = new THREE.BufferGeometry(); n.setAttribute('position', g.attributes.position); n.setAttribute('_piece', g.attributes._piece ?? new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); n.setIndex(g.index); return n; }; k.skin = skinOf(mergeGeometries([bare(got.body), bare(got.deck)]));

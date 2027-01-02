@@ -2,7 +2,9 @@
 // tail, it curves into a turn, a climb or a dive, and the flippers steer. The curve is worked out here for each animal, and the graphics card lays
 // the skin along it. Snout at -z. The model is 14 m long.
 import * as THREE from 'three';
+import { packSkin } from './squeeze.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { throughWater } from './seabed.js';
 import { waveHeight } from './water.js';
 import { clamp, wrapAngle } from '../sim/constants.js';
@@ -34,11 +36,12 @@ export const BEND = /* glsl */ `
 
 let kit = null;
 export const whalesReady = () => !!kit;
-export async function loadWhales() {
+export async function loadWhales(renderer = null) { // renderer: as in fish.js
   if (kit) return;
-  const { scene } = await new GLTFLoader().loadAsync(file), geo = {}; let paint;
+  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(file), geo = {}; let paint;
   scene.traverse((o) => { if (!o.isMesh) return; const g = o.geometry; g.setAttribute('aLimb', g.attributes._limb); g.deleteAttribute('_limb'); g.computeBoundingSphere(); g.boundingSphere.radius += 2.5; geo[o.name] = g; paint = o.material; });
   for (const t of [paint.map, paint.normalMap]) t.anisotropy = 8;
+  packSkin(renderer, paint);
   kit = { near: geo.whale, far: geo.whale_far, map: paint.map, bumps: paint.normalMap };
 }
 

@@ -10,7 +10,7 @@ const G = 9.81, WALK = 1.3, RUN = 2.4, CLIMB = 0.85, SWIM = 0.95, clamp = (v, a,
 const GRIP = 0.62, HELD = 4.2; // what wet boots hold, and hands on the rail and a clipped safety line, as a share of the weight
 export const STEPS = [-25.45, 25.85]; // where steps are let into both sides of the hull, from under the water to the deck (z, as tools/boat/model/hull.py has them)
 const DEEP = 1.15, COLD = 75, FAR = 260, REACH = 2.1, SLOW = 4; // afloat from this depth; seconds and metres until somebody in the sea is lost; how near the side one can take hold, at what speed of the boat
-const WHEEL = 0.38; // how far the hand wheel hangs under a shut lid, and a little more
+const WHEEL = 0.42; // how far the hand wheel hangs under a shut lid, and a little more
 const STEP = 0.34, stepAt = (z) => STEP * ease(clamp((-18.9 - z) / 0.15, 0, 1)); // the step at the front of the bridge (bridge() in hull.py), from which one looks over the windscreen
 const BEHIND = 0.1; // how far behind the middle one hangs on the ladder
 // Inside the foot of the sail: a landing round the trunk and a way along the starboard side to the door, beside the masts. [x0, x1, z0, z1]

@@ -1,5 +1,6 @@
 # Things that stand and hang in the rooms of a submarine: seats, desks with their screens, lamps, valves, cable trays, small gear. Each draws itself into a Mesh round its own zero.
 import numpy as np
+from loosened import loose, looses
 from kit import Mesh, unit, rounded, rot, fillet
 
 INK = dict(graphite=0x363c41, cheek=0x4e575d, dark=0x202326, bezel=0x24282b, top=0x666d70, pad=0x141618, key=0x26292c, pale=0xc0c8bb, cream=0xb6b6a8, white=0xc4c8c4, steel=0x9a9ea0, brass=0xa8874a, red=0x9a221a, yellow=0xc8961a, green=0x2f5c45, blue=0x2f4d68, orange=0xb4551c, seat=0x222d40, trim=0x8f979a, grey=0x7c8486, cable=0x1c1e20, amber=0xd08a1e, paper=0xcfcdc2, brown=0x5a4632)
@@ -173,9 +174,13 @@ def headset(m):
     for s in (-1, 1): m.soft(.032, .085, .072, K['dark'], 'vinyl', 3, 6, at=(s * .072, -.125, 0)); m.soft(.02, .06, .05, K['graphite'], 'plastic', 3, 5, at=(s * .09, -.125, 0))
     m.pipe([[.09, -.14, .01], [.085, -.19, .05], [.05, -.21, .07]], .003, K['dark'], 'plastic', 5, bend=.03); m.soft(.014, .014, .022, K['dark'], 'rubber', 2.5, 4, at=(.045, -.212, .073)); m.pipe([[0, .02, -.03], [0, .003, -.03], [0, -.005, .0], [0, .01, .012]], .004, K['steel'], 'steel', 6, bend=.01)
     m.pipe([[-.09, -.16, 0], [-.085, -.26, -.01], [-.05, -.34, -.02], [-.04, -.42, -.03]], .003, K['cable'], 'rubber', 5, bend=.06)
+@looses('mug', 'sinks', .0015)
 def mug(m, col=K['white']): m.turned([[.0, .003], [.036, .003], [.039, .008], [.04, .09], [.0385, .092], [.036, .09], [.035, .03], [0, .028]], col, 'gloss', 18); m.turned([[.0355, .072], [0, .072]], 0x1c0f08, 'gloss', 16); m.pipe([[.038, .078, 0], [.066, .075, 0], [.066, .028, 0], [.038, .024, 0]], .005, col, 'gloss', 6, bend=.02)
+@looses('clipboard', 'soaks', .0015)
 def clipboard(m): m.box(.23, .004, .32, K['brown'], 'wood', r=.0015, at=(0, .002, 0)); m.box(.21, .003, .285, K['paper'], 'plastic', r=.0003, at=(.002, .0055, .008)); m.box(.1, .012, .03, K['steel'], 'steel', r=.004, at=(0, .011, -.145)); [m.box(.15 - .02 * (k % 3), .0004, .002, 0x4a4e52, 'plastic', r=0, at=(-.015, .0076, -.09 + k * .018), skip='y') for k in range(11)]
+@looses('folder', 'soaks')
 def binder(m, col=K['blue'], w=.05): m.box(w, .3, .24, col, 'plastic', r=.005, at=(0, .15, 0)); m.box(w * .7, .09, .001, K['paper'], 'plastic', r=0, at=(0, .2, .1206))
+@looses('bottle', 'floats')
 def bottle(m): m.turned([[0, 0], [.034, 0], [.036, .01], [.036, .15], [.02, .185], [.016, .19], [.018, .192], [.018, .212], [0, .214]], K['grey'], 'steel', 16)
 def extinguisher(m): 
     m.turned([[0, 0], [.07, 0], [.075, .02], [.075, .38], [.05, .43], [.022, .45], [.022, .48], [0, .48]], K['red'], 'gloss', 20); m.box(.03, .05, .1, K['dark'], 'plastic', at=(0, .501, .02)); m.box(.02, .01, .13, K['dark'], 'plastic', at=(0, .53, .03)); m.pipe([[0, .48, -.02], [-.05, .5, -.02], [-.1, .4, 0], [-.096, .2, 0]], .009, K['cable'], 'rubber', 7, bend=.06); m.turned([[0, .03], [.026, .03], [.028, .034], [.013, .17], [.012, .215], [.009, .22]], K['dark'], 'plastic', 14, at=(-.096, 0, 0)); m.box(.05, .02, .03, K['steel'], 'steel', r=.002, at=(-.082, .19, 0)) # the horn, in its clip

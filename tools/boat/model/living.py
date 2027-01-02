@@ -137,6 +137,7 @@ def captain(m, d):
         with m.push((.38, h, -.13)): desklamp(m)
         with m.push((.36, h, .08), ('y', -.3)): book(m, .17, .24, .03, 0x14161a)
         with m.push((-.42, h, .06)): mug(m, 0x1f3350)
+        strewn(m, h, ((.160, .09, .04), (.152, .105, -.05))); m.push((.36, h + .034, .08), ('y', .25)); folder(m, 0x5a1f22); m.pop()
         with m.push((0, h + .58, -l / 2)): m.box(w, .30, .22, TEAK, 'wood', r=.005, at=(0, .15, .11)); [(m.box(w / 2 - .02, .27, .012, TEAK, 'wood', r=.003, at=(s * w / 4, .15, .222)), latch(m, s * .07, .15, .228)) for s in (-1, 1)]
         with m.push((.0, h + .38, -l / 2 + .012)): m.box(.36, .17, .05, K['bezel'], 'plastic', r=.006, at=(0, 0, .02)); m.screen('captain.repeater', .32, .135, at=(0, 0, .0455))
         with m.push((.42, h + .36, -l / 2)): phone(m, cord=False)
@@ -217,7 +218,7 @@ def wardroom(m, d):
         for s in (-1, 1):
             for k in range(3):
                 x = -.80 + k * .80
-                with m.push((x, h + .002, s * .33), ('y', 0 if s > 0 else np.pi)): plate(m, .13, 0xb9bab4); [m.turned([[.126, .0236], [.108, .0190]], 0x1f3f78, 'gloss', 24) for _ in (0,)]; cutlery(m, .17, .0); cutlery(m, -.20, .0); m.push((.15, 0, -.16)); cup(m, 0xa7b6bb, .10); m.pop()
+                with m.push((x, h + .002, s * .33), ('y', 0 if s > 0 else np.pi)): it(m, 'plate', 'sinks', lambda: (plate(m, .13, 0xb9bab4), m.turned([[.126, .0251], [.108, .0205]], 0x1f3f78, 'gloss', 24))); cutlery(m, .17, .0); cutlery(m, -.20, .0); m.push((.15, 0, -.16)); cup(m, 0xa7b6bb, .10); m.pop()
                 with m.push((x, 0, s * (l / 2 + .20)), ('y', (0 if s > 0 else np.pi) + m.rnd.uniform(-.08, .08))): chair(m)
         with m.push((0, h + .002, 0)): m.turned([[0, 0], [.06, 0], [.075, .03], [.07, .07], [.085, .09], [.08, .09], [.062, .06], [0, .03]], 0xb9bab4, 'gloss', 20); [m.soft(.075, .07, .075, c, 'gloss', 2.1, 6, at=(.035 * np.cos(a), .075, .035 * np.sin(a))) for a, c in ((0, 0x8a1e16), (2.1, 0x7a8a2a), (4.2, 0xb0701c))]; m.push((.24, 0, .02)); saltpepper(m); m.pop()
     with m.part('wardroom.side'), face(m, d, 'wardroom.side', 'z'):
@@ -259,10 +260,12 @@ def sickbay(m, d):
             with m.push((-.28 + k * .72, 0, 0)): drawers(m, .70, h - .012, l, 4, .10, 0xa3aaa6, 'paint')
         m.box(w, .55, .36, 0xa3aaa6, r=.006, at=(0, h + .80, -l / 2 + .12)); [(m.box(w / 6 - .02, .51, .012, 0xa3aaa6, r=.004, at=(-w / 2 + (k + .5) * w / 6, h + .80, -l / 2 + .306)), latch(m, -w / 2 + (k + .5) * w / 6 + .18, h + .62, -l / 2 + .312)) for k in range(6)]; m.word('CONTROLLED MEDICINES', .022, at=(w / 2 - w / 12, h + .95, -l / 2 + .3125), ink=0x9a1f18); m.word('DRESSINGS', .024, at=(-w / 12, h + .95, -l / 2 + .3125), ink=INK_); m.word('INSTRUMENTS', .024, at=(w / 12, h + .95, -l / 2 + .3125), ink=INK_)
         m.push((.2, h + .505, -l / 2 + .2)); m.box(1.2, .035, .09, K['trim'], 'steel', r=.006, at=(0, .01, 0)); m.push((0, -.009, 0), ('x', np.pi / 2)); m.lamp('white', 1.1, .06, .6); m.pop(); m.pop()
-        with m.push((-.3, h, -.02)): m.box(.34, .12, .22, 0x9a221a, 'plastic', r=.012, at=(0, .06, 0)); m.box(.10, .03, .002, K['white'], 'plastic', r=.001, at=(0, .07, .111)); m.box(.03, .10, .002, K['white'], 'plastic', r=.001, at=(0, .07, .1112)); m.pipe([[-.07, .12, 0], [-.07, .15, 0], [.07, .15, 0], [.07, .12, 0]], .007, K['dark'], 'plastic', 6, bend=.02)
+        with m.push((-.3, h + .0015, -.02)), loose(m, 'aidcase', 'floats'): m.box(.34, .12, .22, 0x9a221a, 'plastic', r=.012, at=(0, .06, 0)); m.box(.10, .03, .002, K['white'], 'plastic', r=.001, at=(0, .07, .111)); m.box(.03, .10, .002, K['white'], 'plastic', r=.001, at=(0, .07, .1112)); m.pipe([[-.07, .12, 0], [-.07, .15, 0], [.07, .15, 0], [.07, .12, 0]], .007, K['dark'], 'plastic', 6, bend=.02)
         for k, (q, t) in enumerate(((.06, 'SWABS'), (.18, 'TAPE'), (.30, 'GLOVES'))): m.turned([[0, 0], [.045, 0], [.045, .13], [.038, .14], [0, .145]], [0xb4bab8, 0xa9b6ba, 0x8fa6b0][k], 'gloss', 16, at=(q, h, -.1)); m.word(t, .016, at=(q, h + .07, -.0535), ink=INK_)
         with m.push((.72, h, -.02), ('y', .12)): m.box(.36, .25, .16, 0xb0b5b2, 'plastic', r=.014, at=(0, .125, 0)); m.screen('sick.monitor', .24, .16, at=(-.03, .135, .0812)); [m.box(.022, .018, .008, K['grey'], 'plastic', r=.003, at=(.135, .18 - q * .032, .082)) for q in range(4)]; m.pipe([[.1, .03, .08], [.2, .01, .12], [.3, .01, .05], [.42, .01, .13]], .004, K['cable'], 'rubber', 5, bend=.05)
         with m.push((1.25, h, 0)): m.box(.34, .004, .22, INOX, 'polished', r=.002, at=(0, .003, 0)); [m.box(.008, .004, .15, K['steel'], 'polished', r=.001, at=(-.11 + q * .035, .008, 0)) for q in range(6)]
+        for q, z in ((.44, .10), (.51, .13), (.47, .18)): it(m, 'bandage', 'soaks', lambda: m.turned([[0, 0], [.027, 0], [.027, .048], [.008, .048], [.008, .044], [0, .044]], 0xb9b6a8, 'cloth', 14, at=(q, h, z)))
+        with m.push((1.0, h, .12)): mug(m, 0xb0b2ac)
     m.grid((.76, d.y + .95, -15.222), (4.1, 0, 0), (0, 1.40, 0), PALEW, 'paint'); m.grid((.72, d.y, -15.190), (4.1, 0, 0), (0, .96, 0), PALEW, 'paint')
     with m.part('sick'), face(m, d, 'sick', 'z'):
         w, h, l = m.w, m.h, m.l; m.box(w - .1, .50, l - .12, 0xa3aaa6, r=.008, at=(0, .37, 0)); m.box(w - .2, .12, l - .2, KICK, 'rubber', r=.004, at=(0, .06, 0)); [m.box(w / 4 - .06, .40, .012, 0xa3aaa6, r=.004, at=(-w / 2 + .05 + (k + .5) * (w - .1) / 4, .38, l / 2 - .056)) or pull(m, -w / 2 + .05 + (k + .5) * (w - .1) / 4, .50, l / 2 - .05) for k in range(4)]
@@ -275,7 +278,7 @@ def sickbay(m, d):
     with m.part('sick.desk'), face(m, d, 'sick.desk', 'z'):
         w, h, l = m.w, m.h, m.l; m.box(w, .03, l, INOX, 'steel', r=.005, at=(0, h - .015, 0)); m.push((w / 2 - .19, 0, 0)); drawers(m, .36, h - .03, l - .03, 4, .06, 0xa3aaa6, 'paint'); m.pop(); m.box(.02, h - .03, l - .03, 0xa3aaa6, r=.004, at=(-w / 2 + .012, (h - .03) / 2, 0))
         with m.push((-.12, h, -.04)): laptop(m, 'sick.desk')
-        with m.push((.26, h, .05), ('y', -.2)): m.merge(one(clipboard))
+        with m.push((.26, h, .05), ('y', -.2)), loose(m, 'clipboard', 'soaks'): m.merge(one(clipboard))
         m.box(w, .03, .2, 0xa3aaa6, r=.004, at=(0, h + .62, -l / 2 + .07)); [m.push((-.40 + k * .062, h + .635, -l / 2 + .09)) and (binder(m, [K['blue'], K['red'], K['white'], K['green']][k % 4]), m.pop()) for k in range(9)]
     with m.push((1.45, d.y, -13.62)): m.turned([[.19, 0], [.19, .02], [.03, .05], [.03, .44]], K['trim'], 'steel', 20); m.soft(.36, .09, .36, 0x15181b, 'vinyl', 2.3, 8, at=(0, .49, 0))
     with m.part('sick.gas'), face(m, d, 'sick.gas', 'x'):
@@ -350,6 +353,9 @@ def room_cabins(boat):
     air(m, 0, d.top - .28, -13.2); air(m, 0, d.top - .28, -10.3); aged(m, d, 7); return m
 
 # ---- mess and galley
+def packed(m, i):
+    for t, f, x, z, a, *c in ((0, cereal, .70, .0, 1.5, 0xa8501c, 0x274a66), (0, milk, .70, .165, .1), (2, biscuits, -.66, .02, 1.2), (3, milk, -.70, -.02, .2, 0x2e5a34), (5, cereal, -.70, -.03, 1.62, 0x2e5a3e, 0xb98a14), (5, milk, -.70, .13, .1), (6, biscuits, .715, -.02, 1.62, 0x274a66), (7, milk, .71, .03, .5)): # food in its packaging at the ends of the tables, where nobody's plate is
+        if t == i: m.push((x, .76, z), ('y', a)); f(m, *c); m.pop()
 def drinks(m, w, h, l):
     """Coffee, juice, milk, bread and cereal along one counter"""
     topsink(m, w, l, h, [(w * .36, .03, .34, .30, .16)]); steelbody(m, w, h - .175, l, 6); [m.box(w - .012, .135, .014, INOX, 'steel', r=.004, at=(0, h - .112, l / 2 - .014)), *[m.box(.012, .135, l - .03, INOX, 'steel', r=.004, at=(s * (w / 2 - .012), h - .112, 0)) for s in (-1, 1)]]; tap(m, w * .36, h, -l / 2 + .06, .22, .16)
@@ -364,9 +370,10 @@ def drinks(m, w, h, l):
         m.box(.42, .62, .40, INOX, 'steel', r=.012, at=(0, .33, 0)); m.box(.36, .32, .012, INOX, 'steel', r=.004, at=(0, .44, .203)); m.word('MILK', .05, at=(0, .46, .2105), ink=0x274a86); pull(m, .0, .32, .208, .16); m.pipe([[0, .22, .20], [0, .22, .24], [0, .13, .24]], .009, K['white'], 'plastic', 7, bend=.02); m.box(.34, .02, .12, K['dark'], 'grille', r=.003, at=(0, .02, .24))
     with m.push((-w / 2 + 2.22, h, -.06)): # a toaster with four slots, bread beside it
         m.box(.36, .20, .24, INOX, 'steel', r=.03, at=(0, .11, 0)); [m.box(.13, .004, .024, 0x101112, 'plastic', r=.001, at=(q, .2105, z)) for q in (-.085, .085) for z in (-.045, .045)]; [m.box(.04, .014, .03, K['dark'], 'plastic', r=.004, at=(q, .15, .13)) for q in (-.085, .085)]
-        for k in range(4): m.soft(.11, .11, .10, 0xa8743a, 'rubber', 3, 6, at=(.30, .06, -.10 + k * .07))
+        it(m, 'bread', 'soaks', lambda: [m.soft(.11, .11, .10, 0xa8743a, 'rubber', 3, 6, at=(.30, .06, -.10 + k * .07)) for k in range(4)])
     for k in range(3): m.turned([[0, 0], [.055, 0], [.055, .22], [.058, .225], [.058, .25], [0, .252]], [0xb08a3a, 0x7a4a22, 0xa85a2a][k], 'gloss', 16, at=(w / 2 - .30 + k * .12, h, -.20)) if k < 2 else None
     m.box(w - .9, .02, .24, INOX, 'steel', r=.004, at=(-.3, h + .78, -l / 2 + .12)); m.pipe([[-w / 2 + .15, h + .86, -l / 2 + .23], [w / 2 - .75, h + .86, -l / 2 + .23]], .005, K['steel'], 'steel', 6); [m.pipe([[q, h + .785, -l / 2 + .23], [q, h + .86, -l / 2 + .23]], .004, K['steel'], 'steel', 5) for q in np.linspace(-w / 2 + .15, w / 2 - .75, 4)]
+    for x, c in ((.800, (0xb98a14, 0x8a1a12)), (.868, (0x7a2c24, 0xc9c4b0))): m.push((x, h + .79, -l / 2 + .12), ('y', np.pi / 2)); cereal(m, *c); m.pop()
     for k in range(20):
         with m.push((-w / 2 + .24 + k * .112, h + .79, -l / 2 + .12 + .0), ('y', m.rnd.uniform(0, 6))): mug(m, int(m.rnd.choice([0xb0b2ac, 0xb0b2ac, 0x1f3350])))
 def serving(m, w, h, l):
@@ -439,10 +446,10 @@ def galley(m, d):
         for k, (q, r, hh) in enumerate(((-.85, .17, .22), (-.42, .15, .28), (.02, .18, .16))): m.push((q, .31, 0)); pot(m, r, hh); m.pop()
         with m.push((.62, .31, 0)): [m.box(.50, .05, .36, INOX, 'steel', r=.008, at=(0, .03 + k * .055, 0)) for k in range(4)]
         with m.push((-.30, h + .002, .06), ('y', .1)): # a board with bread, a knife and vegetables
-            m.box(.55, .022, .34, 0xa9a890, 'plastic', r=.005, at=(0, .011, 0)); [m.soft(.10, .09, .14, 0x9a6430, 'rubber', 2.6, 7, at=(-.15 + k * .045, .065, 0)) for k in range(3)]; m.soft(.24, .11, .14, 0x9a6430, 'rubber', 2.6, 8, at=(.06, .072, 0)); m.box(.20, .002, .035, K['steel'], 'polished', r=.0008, at=(.06, .025, .145)); m.box(.11, .020, .024, 0x15171a, 'plastic', r=.005, at=(.215, .033, .145))
-        with m.push((-.86, h, -.02)): m.turned([[0, 0], [.085, 0], [.175, .10], [.170, .101], [.08, .006], [0, .006]], INOX, 'steel', 26); [m.soft(.085, .075, .085, int(m.rnd.choice([0x9a2a16, 0x5b7a34, 0xb0701c])), 'gloss', 2.2, 6, at=(.07 * np.cos(a), .075 + .02 * (a > 3), .07 * np.sin(a))) for a in np.arange(5) * 1.256]
+            m.box(.55, .022, .34, 0xa9a890, 'plastic', r=.005, at=(0, .011, 0)); it(m, 'loaf', 'soaks', lambda: ([m.soft(.10, .09, .14, 0x9a6430, 'rubber', 2.6, 7, at=(-.15 + k * .045, .069, 0)) for k in range(3)], m.soft(.24, .11, .14, 0x9a6430, 'rubber', 2.6, 8, at=(.06, .077, 0)))); m.box(.20, .002, .035, K['steel'], 'polished', r=.0008, at=(.06, .025, .145)); m.box(.11, .020, .024, 0x15171a, 'plastic', r=.005, at=(.215, .033, .145))
+        with m.push((-.86, h + .0015, -.02)), loose(m, 'bowl', 'sinks'): m.turned([[0, 0], [.085, 0], [.175, .10], [.170, .101], [.08, .006], [0, .006]], INOX, 'steel', 26); [m.soft(.085, .075, .085, int(m.rnd.choice([0x9a2a16, 0x5b7a34, 0xb0701c])), 'gloss', 2.2, 6, at=(.07 * np.cos(a), .075 + .02 * (a > 3), .07 * np.sin(a))) for a in np.arange(5) * 1.256]
         with m.push((.50, h, -.02)): m.box(.24, .05, .30, 0x9aa0a2, r=.01, at=(0, .025, 0)); m.box(.14, .36, .12, 0x9aa0a2, r=.03, at=(0, .22, -.09)); m.box(.16, .12, .30, 0x9aa0a2, r=.03, at=(0, .42, .0)); m.turned([[0, .06], [.07, .06], [.11, .12], [.115, .24], [.12, .245], [.108, .24], [.10, .13], [0, .07]], INOX, 'polished', 24, at=(0, 0, .07)); m.rod(.018, .12, K['steel'], n=10, at=(0, .25, .07)) # a mixer
-        with m.push((.90, h, .0)): [m.turned([[0, 0], [.035, 0], [.035, .12], [.02, .13], [0, .13]], int(c), 'gloss', 12, at=(-.06 + (k % 3) * .075, 0, -.06 + .09 * (k // 3))) for k, c in enumerate((0x7a2a1a, 0x9a8a3a, 0x3a5a2a, 0x5a3a22, 0xa9a08a, 0x6a1a1a))]
+        with m.push((.90, h, .0)): [it(m, 'spice', 'floats', lambda: m.turned([[0, 0], [.035, 0], [.035, .12], [.02, .13], [0, .13]], int(c), 'gloss', 12, at=(-.06 + (k % 3) * .075, 0, -.06 + .09 * (k // 3)))) for k, c in enumerate((0x7a2a1a, 0x9a8a3a, 0x3a5a2a, 0x5a3a22, 0xa9a08a, 0x6a1a1a))]
     g = lambda z, h: athull(m, d, 1, z, h, .313)
     for z, h, k in ((-22.85, 1.32, 's'), (-21.55, 1.34, 's'), (-20.35, 1.30, 's'), (-19.15, 1.62, 'b'), (-18.78, 1.30, 'w')):
         with g(z, h): socket(m, .74) if k == 's' else breakers(m, .32, .44, 'GALLEY', .24) if k == 'b' else switch(m, .7)
@@ -476,7 +483,7 @@ def room_mess(boat):
     m, d = start(boat, 2, -24, -15.25, (-4.9, 4.9), (-.4, -19.8), 24, .075, .0); m.air = [[-5.0, d.y, d.z0], [5.0, d.y + 2.4, -15.3]]; m.eye = [-.3, d.y + 1.5, -19.5]
     lining(m, d); ribs(m, d, bolts=False); deck(m, d, 0x8a8272, 'sheet', mats=[(0, -23.55, 1.3, .6), (.95, -21.2, .62, 3.4)], plates=[(0, -17.4, .7, .9)]); roof(m, d, girders=(-3.2, 1.38)); bulkhead(m, d, 0, doors=['cruise-command']); crosswall(m, d, -15.25, ['mess-cabins'], W_, W_, -1, 4.9, 'aw')
     for i in range(8):
-        with m.part(f'mess.{i}'), face(m, d, f'mess.{i}', 'Z'): booth(m, m.w, m.l, OAK, used=[.35, .5, .15, .6, .3, .1, .5, .25][i])
+        with m.part(f'mess.{i}'), face(m, d, f'mess.{i}', 'Z'): booth(m, m.w, m.l, OAK, used=[.35, .5, .15, .6, .3, .1, .5, .25][i]); packed(m, i)
     # wood along the hull beside the tables, a ledge on it, and above it pictures in the bays
     for a, b in ((-22.5, -15.3),):
         x = -5.24; m.grid((x, d.y, b), (0, 0, a - b), (0, 1.12, 0), WOOD, 'wood'); m.box(.12, .025, b - a, OAK, 'wood', r=.004, at=(x - .05, d.y + 1.13, (a + b) / 2)); [m.box(.008, 1.12, .036, K['trim'], 'steel', r=.002, at=(x + .004, d.y + .56, z)) for z in np.arange(a + .02, b, .875)]
@@ -515,6 +522,7 @@ def office(m, d):
             with m.push((q, h, -.10), ('y', .05 - .1 * k)): m.box(.20, .012, .16, K['dark'], 'plastic', r=.004, at=(0, .007, -.06)); m.box(.04, .14, .03, K['dark'], 'plastic', r=.006, at=(0, .08, -.09)); m.push((0, .29, -.06), ('x', -.05)); monitor(m, f'office.{k}', .52, .32, .04, buttons=False, handles=False); m.pop(); m.push((0, .0, .29)); keyboard(m, ball=False); m.pop(); m.soft(.06, .034, .10, K['dark'], 'plastic', 2.6, 7, at=(.27, .017, .18))
         with m.push((.05, h, .05)): [m.box(.26, .05, .33, K['dark'], 'plastic', r=.004, at=(0, .035 + .07 * k, 0)) for k in range(2)]; paper(m, 0, .02); 
         with m.push((.98, h, .16)): mug(m)
+        strewn(m, h, ((-.205, .08, .05), (-.215, .10, -.08))); strewn(m, h, ((.315, .07, -.06),)); m.push((1.175, h, -.02), ('y', .1)); folder(m, 0x274a66); m.pop()
         with m.push((-1.15, h, .0)): m.box(.30, .20, .34, 0xa9ada9, 'plastic', r=.02, at=(0, .10, 0)); m.box(.24, .01, .12, K['paper'], 'plastic', r=.002, at=(0, .205, .05)); m.dot(0x59e08a, .004, at=(.1, .17, .1705))
         m.box(w, .022, .20, 0x9aa09a, r=.004, at=(0, h + .58, -l / 2 + .10)); m.pipe([[-w / 2, h + .66, -l / 2 + .19], [w / 2, h + .66, -l / 2 + .19]], .005, K['steel'], 'steel', 6); [(m.push((-w / 2 + .10 + k * .056, h + .592, -l / 2 + .12)), binder(m, [K['blue'], K['red'], K['white'], K['green'], K['dark']][int(m.rnd.integers(5))]), m.pop()) for k in range(38) if k % 13 < 11]
     for k in range(2):
@@ -537,14 +545,14 @@ def washery(m, d):
         for k, (t, g) in enumerate((('WASHER', 0x59e08a), ('WASHER', 0xffb340), ('DRYER', 0x59e08a), ('DRYER', 0x59e08a))):
             with m.push((w / 2 - .36 - k * .70, 0, 0)): washer(m, .68, .86, l, t, g)
         m.box(w, .03, l, INOX, 'steel', r=.005, at=(0, .885, 0)); m.box(w, .06, .02, INOX, 'steel', r=.004, at=(0, .92, -l / 2 + .02)); m.box(.24, .86, l - .04, INOX, 'steel', r=.006, at=(-w / 2 + .14, .43, 0))
-        for q, c, n in ((-.95, 0x24344e, 7), (-.60, 0xb8b4a4, 6), (-.22, 0x2b3442, 5)): [m.soft(.28, .035, .30, c, 'cloth', 5, 6, at=(q + m.rnd.uniform(-.006, .006), .92 + j * .030, .02)) for j in range(n)]
-        with m.push((.45, .90, .02)): loft(m, [(0, 0, .22, .16, 0, 5), (0, 0, .25, .19, .24, 5)], 0xa9ada9, 'plastic', 24, cap=False); [m.soft(.17, .10, .15, int(c), 'cloth', 2.3, 7, at=(x, .22 + .02 * (i % 2), z)) for i, (x, z, c) in enumerate(((-.10, .03, 0x24344e), (.06, -.04, 0x24344e), (.10, .06, 0xb8b4a4), (-.02, .07, 0x6a5a3c)))]
-        m.box(w - .3, .02, .22, INOX, 'steel', r=.004, at=(0, h - .22, -l / 2 + .11)); [(m.turned([[0, 0], [.05, 0], [.05, .15], [.02, .17], [.02, .2], [0, .2]], c, 'plastic', 14, at=(.3 + k * .13, h - .21, -l / 2 + .12))) for k, c in enumerate((0x27507a, 0x27507a, 0xb08a24, 0xa9ada9, 0xa9ada9, 0x2e5a34))]
+        for q, c, n in ((-.95, 0x24344e, 7), (-.60, 0xb8b4a4, 6), (-.22, 0x2b3442, 5)): [it(m, 'clothes', 'soaks', lambda: m.soft(.28, .035, .30, c, 'cloth', 5, 6, at=(q + m.rnd.uniform(-.006, .006), .92 + j * .030 + (.008 if j == n - 1 else 0), .02))) for j in range(n)]
+        with m.push((.45, .9015, .02)), loose(m, 'basket', 'floats'): loft(m, [(0, 0, .22, .16, 0, 5), (0, 0, .25, .19, .24, 5)], 0xa9ada9, 'plastic', 24, cap=False); [m.soft(.17, .10, .15, int(c), 'cloth', 2.3, 7, at=(x, .22 + .02 * (i % 2), z)) for i, (x, z, c) in enumerate(((-.10, .03, 0x24344e), (.06, -.04, 0x24344e), (.10, .06, 0xb8b4a4), (-.02, .07, 0x6a5a3c)))]
+        m.box(w - .3, .02, .22, INOX, 'steel', r=.004, at=(0, h - .22, -l / 2 + .11)); [it(m, 'detergent', 'floats', lambda: m.turned([[0, 0], [.05, 0], [.05, .15], [.02, .17], [.02, .2], [0, .2]], c, 'plastic', 14, at=(.3 + k * .13, h - .21, -l / 2 + .12))) for k, c in enumerate((0x27507a, 0x27507a, 0xb08a24, 0xa9ada9, 0xa9ada9, 0x2e5a34))]
     m.pipe([[-2.0, d.y + 1.84, -46.25], [-2.0, d.y + 1.84, -43.15]], .012, K['steel'], 'polished', 9)
     for k, z in enumerate((-45.9, -45.72, -45.5, -43.5, -43.33)):
         with m.push((-2.0, d.y + 1.83, z), ('y', .05 * k - .1)): coverall(m, [NAVY, NAVY, 0x202a22, NAVY, 0x6a5a3c][k], .95)
     with m.push((-.885, d.y + 1.5, -45.7), ('y', -np.pi / 2)): notice(m, .5, .55, 'WASH DAYS', 3)
-    with m.push((-1.12, d.y, -43.38)): loft(m, [(0, 0, .15, .13, .0, 4), (0, 0, .20, .18, .55, 3)], 0x8a8a78, 'cloth', 22, cap=False); m.soft(.36, .2, .32, 0x24344e, 'cloth', 2.5, 7, at=(0, .52, 0))
+    with m.push((-1.12, d.y, -43.38)): loft(m, [(0, 0, .15, .13, .0, 4), (0, 0, .20, .18, .55, 3)], 0x8a8a78, 'cloth', 22, cap=False); it(m, 'washing', 'soaks', lambda: m.soft(.36, .2, .32, 0x24344e, 'cloth', 2.5, 7, at=(0, .52, 0)))
     # water for the two washers from two pipes along the hull, a valve and a hose for each; warm air of the dryers away through a duct. All of it follows the curve of the hull
     hull = lambda y, off, z: [-float(np.sqrt((float(d.R(z)) - .335 - off) ** 2 - y * y)), y, z]; yy = lambda a, b, n=7: [d.y + q for q in np.linspace(a, b, n)]; z0, z1 = -46.25, -43.15
     for h, c, n in ((1.62, 0x8a3a30, 'HOT'), (1.70, 0x3a5a7a, 'COLD')):
@@ -568,7 +576,7 @@ def linen(m, d):
             for k in range(5):
                 c = [0xb8b4a4, 0x8fa0a8, 0x24344e, 0xb8b4a4][j]
                 if (j, k) == (3, 4): continue
-                [m.soft(.34, .045, l - .14, c, 'cloth', 6, 6, at=(-w / 2 + .22 + k * .38 + m.rnd.uniform(-.008, .008), y + .024 + i * .038, 0)) for i in range(int(m.rnd.integers(4, 7)))]
+                [it(m, 'linen', 'soaks', lambda: m.soft(.34, .045, l - .14, c, 'cloth', 6, 6, at=(-w / 2 + .22 + k * .38 + m.rnd.uniform(-.008, .008), y + .024 + i * .038 + (.010 if i == top - 1 else 0), 0))) for top in (int(m.rnd.integers(4, 7)),) for i in range(top)]
     with m.push((-1.25, d.y + 1.5, -41.035), ('y', np.pi)): hooks(m, .5, 3); [m.pipe([[q, .0, .05], [q, -1.38, .05]], .012, 0xa07a44, 'wood', 7) for q in (-.17, .17)]; loft(m, [(-.17, .05, .16, .03, -1.5, 3), (-.17, .05, .14, .025, -1.38, 3)], 0x27507a, 'plastic', 16); m.soft(.24, .30, .09, 0xa9a695, 'cloth', 2.4, 7, at=(.17, -1.30, .06))
     with m.push((-1.75, d.y, -41.25)): loft(m, [(0, 0, .12, .12, 0, 2), (0, 0, .15, .15, .28, 2)], 0xb08a24, 'plastic', 22, cap=False)
     leaf(m, -.925, d.y, -41.72, .64, -np.pi / 2, '', W_)
