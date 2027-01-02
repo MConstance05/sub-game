@@ -28,7 +28,7 @@ net.Peer = class extends EventEmitter {
   destroy() { this.destroyed = true; net.peers.delete(this.id); for (const l of this.links) l.close(); }
 };
 const test = modules.registerHooks ? nodeTest : nodeTest.skip; // Node 22.15 or newer
-modules.registerHooks?.({ resolve: (name, at, next) => (name === 'peerjs' ? { url: 'data:text/javascript,export const Peer = globalThis.net.Peer', shortCircuit: true } : next(name, at)) });
+modules.registerHooks?.({ resolve: (name, at, next) => (name === 'peerjs' ? { url: net.missing ? 'data:text/javascript,throw new Error("no network")' : 'data:text/javascript,globalThis.net.fetched = true; export const Peer = globalThis.net.Peer', shortCircuit: true } : next(name, at)) });
 // The worker of the host. Every snapshot in it also carries `pad`, as large as asked, with letters of every kind, so that messages have any size we like
 globalThis.Worker = class {
   constructor(url) {
@@ -54,6 +54,14 @@ async function room(t, { guests = 1, pad = 0, watch = [], start = true } = {}) {
 const right = (p, size) => { const all = p.snaps().filter((s) => s.pad); assert.ok(all.length, 'has large snapshots'); for (const s of all) { assert.equal(s.pad.text.length, s.pad.sum); assert.equal(s.pad.text, `${s.pad.first} "ü漢🌊\\ `.repeat(size / 16 | 0)); } for (let i = 1; i < all.length; i++) assert.ok(all[i].now > all[i - 1].now, 'in order'); };
 const steady = async (r, ms = 600) => { const n = r.guests.map((g) => [g.snaps().length, g.states.length]); await wait(ms); r.guests.forEach((g, i) => { assert.ok(g.snaps().length > n[i][0] + 1, 'snapshots go on'); assert.equal(g.states.length, n[i][1], 'never lost the connection'); assert.equal(g.failed, undefined); }); };
 
+test('the library that connects players is only fetched to host or to join, and says so when it cannot be', async (t) => {
+  quiet(t); const at = [], make = (S) => { const p = { failed: [], got: [], faults: [] }; p.s = new S({ message: (m) => p.got.push(m), status: () => {}, failed: (x) => p.failed.push(x), fault: (f) => p.faults.push(f) }); at.push(p); return p; };
+  t.after(async () => { net.missing = false; for (const p of at) p.s.close(); await wait(200); });
+  const alone = make(Session); alone.s.host('Me', { alone: true }); await until(() => alone.got.some((m) => m.t === 'joined'), 'the match alone'); assert.ok(!net.fetched, 'not fetched to play alone');
+  net.missing = true; const { Session: Other } = await import('../src/net/session.js?missing');
+  for (const begin of [(s) => s.host('Me'), (s) => s.join('ABCD', 'Me')]) { const p = make(Other); begin(p.s); await until(() => p.failed.length, 'the words'); assert.match(p.failed[0], /could not be loaded/); assert.equal(p.failed.length, 1); assert.equal(p.faults[0].what, 'library'); assert.ok(p.s.closed); }
+  const left = make(Other); left.s.host('Me'); left.s.close(); await wait(50); assert.equal(left.failed.length, 0, 'nothing is said to somebody who has left');
+});
 test('large snapshots, again and again, reach players and spectators as they were', async (t) => {
   for (const size of [14_000, 16_300, 60_000]) { const r = await room(t, { guests: 3, watch: [2], pad: size }); await steady(r); for (const g of r.guests) right(g, size); assert.ok(Math.max(...net.sent) <= 15_000); assert.equal(r.host.s.guests.size, 3); for (const p of r.all) p.s.close(); await wait(200); }
 });

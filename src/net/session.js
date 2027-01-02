@@ -1,7 +1,6 @@
 // Connects players directly to each other. One player hosts: their browser runs the match in a
 // worker and everyone else opens a WebRTC data channel to it. The PeerJS broker only introduces
 // browsers by room code; game traffic does not pass through it.
-import { Peer } from 'peerjs';
 import { PROTOCOL } from '../sim/constants.js';
 import { Filler } from './slim.js';
 import { Cutter, Joiner, BROKEN } from './pieces.js';
@@ -20,6 +19,11 @@ const env = import.meta.env ?? {};
 const BROKER = env.VITE_PEER_HOST
   ? { host: env.VITE_PEER_HOST, port: Number(env.VITE_PEER_PORT) || 443, path: env.VITE_PEER_PATH || '/', secure: env.VITE_PEER_SECURE !== 'false' }
   : {};
+
+// PeerJS is fetched when somebody hosts or joins. As it starts it opens a connection to see what the browser can do, which holds up the page for up to two seconds: too much for everybody who plays alone
+let lib = null;
+const library = () => (lib ??= import('peerjs').then((m) => m.Peer, (e) => { lib = null; throw e; }));
+const NO_LIBRARY = 'The part of the game that connects players could not be loaded. Check your internet connection, refresh the page and try again.';
 
 const randomCode = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => LETTERS[n % LETTERS.length]).join('');
 
@@ -77,7 +81,13 @@ export class Session {
     else this.openRoom(begin, 0);
   }
 
-  openRoom(begin, attempt) {
+  // The library, or null when the room has been closed meanwhile or there is none to be had
+  async library(still = () => true) {
+    try { const Peer = await library(); return this.closed || !still() ? null : Peer; } catch (e) { this.fault({ kind: 'link', what: 'library', message: e?.message }); if (still()) this.fail(NO_LIBRARY); return null; }
+  }
+
+  async openRoom(begin, attempt) {
+    const Peer = await this.library(); if (!Peer) return;
     const code = randomCode();
     const peer = new Peer(PREFIX + code, BROKER);
     this.peer = peer;
@@ -128,8 +138,9 @@ export class Session {
     }, 1000);
   }
 
-  connect() {
+  async connect() {
     this.peer?.destroy();
+    const turn = (this.turn = {}), Peer = await this.library(() => this.turn === turn); if (!Peer) return; // a later try has taken over
     const peer = new Peer(BROKER);
     this.peer = peer;
     const giveUp = setTimeout(() => {
