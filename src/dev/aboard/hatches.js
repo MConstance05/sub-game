@@ -71,7 +71,7 @@ export function createHatches() {
       // A trunk under an open hatch is full within a second. With the lower hatch open it runs on into the boat, otherwise it is drained once the sea is off it
       for (const k of Object.keys(TRUNKS)) { const w = water[k] ?? 0, wet = pouring(k); if (w || wet) water[k] = swung(list.get(`hatch.${k}.low`).v) > 0 ? 0 : clamp(w + (wet ? FILLS : -DRAINS) * dt, 0, FULL); }
     },
-    // The crew shuts an upper hatch that people leave open once the boat is to dive or the sea comes near, and the lower one with it. They need some seconds to get there, so a hatch left open in a fast dive does let
+    // The crew shuts an upper hatch that people leave open once the boat is to dive or the sea comes near, and the lower one with it, unless somebody is near it and the sea is not. They need some seconds to get there, so a hatch left open in a fast dive does let
     // water in. A lower hatch alone, with the upper one shut over it, keeps nothing out and hinders nobody: it is shut only when nobody has been near for a while.
     // The seconds count for each way by itself, from when it became urgent there. keep(trunk): somebody is still out there and could come back by it. about(trunk): somebody is near. Returns the ids they have begun to shut
     // hurry: an emergency, nobody is waited for
@@ -79,7 +79,7 @@ export function createHatches() {
       const out = [], shut = (h) => { if (!h.want || h.stuck) return; const no = me.order(h.id, false, busy); if (!no) out.push(h.id); else if (no === 'somebody' && diving && h.part === 'top') h.due = true; };
       for (const k of Object.keys(TRUNKS)) {
         const top = list.get(`hatch.${k}.top`), low = list.get(`hatch.${k}.low`), w = watch[k], open = top.want > 0 || top.v > 0, now = open && (diving || near); if (!diving) top.due = top.slam = false; /* the dive is called off: a wave over the open hatch is only a wave again */ w.calm = now ? 0 : w.calm + dt; w.late = now ? w.late + dt : !open || w.calm > 3 ? 0 : w.late;
-        w.idle = low.want && !open && !about(k) ? w.idle + dt : 0; if (w.idle > CREW.tidy) shut(low); if (!now || (!hurry && (w.late < (diving ? CREW.quick : CREW.react) || (keep(k) && w.late < CREW.wait)))) continue; shut(top); shut(low); if (hurry && !top.want) top.slam = true; // she goes now: the lid falls home in half a second, before the sea is there
+        w.idle = low.want && !open && !about(k) ? w.idle + dt : 0; if (w.idle > CREW.tidy) shut(low); if (!now || (!hurry && (w.late < (diving ? CREW.quick : CREW.react) || (keep(k) && w.late < CREW.wait)))) continue; shut(top); if (hurry || near || pouring(k) || !about(k)) shut(low); /* somebody stands there who wants it open: one press would open it, and the dive turn it back at once. Under an upper hatch that is going home before the boat goes down it lets nothing in */ if (hurry && !top.want) top.slam = true; // she goes now: the lid falls home in half a second, before the sea is there
       } return out;
     },
     /** A new boat: everything shut, whole and dry */
