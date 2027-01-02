@@ -36,7 +36,7 @@ const paint = /* glsl */ `
   float paintHull(inout vec3 c, vec3 hull, float kind) {
     bool tiles = kind > 0.5 && kind < 3.5; if (!tiles && !(kind > 3.5 && kind < 4.5)) return paintToday(c, hull, kind);
     vec3 p = vec3(hull.z, hull.y, hull.x), o = c; bool skin = kind < 1.5;
-    vec2 uv = skin ? vec2(hull.z, atan(hull.x, hull.y) * 6.4) : kind < 2.5 ? vec2(hull.z, hull.y) : vec2(hull.z, max(abs(hull.x), abs(hull.y)));
+    vec2 uv = skin ? vec2(hull.z, atan(hull.x, hull.y) * 6.4) : kind < 2.5 ? vec2(hull.z + abs(hull.x), hull.y) : vec2(hull.z + min(abs(hull.x), abs(hull.y)), max(abs(hull.x), abs(hull.y))); // round the front edges too, or everything is drawn out into streaks there
     float dull_ = 0.0, upon_ = 0.0; c *= vec3(0.84, 0.98, 1.16); o = c; float px = max(length(fwidth(hull)), 1e-4), broad = soft3(p * vec3(0.16, 0.22, 0.22) + 7.0), mid_ = grit(p * 0.9), fine = fine_(p * 38.0, still(px, 38.0)), close = smoothstep(0.03, 0.006, px), near2 = smoothstep(0.006, 0.0015, px), sand = 0.5;
     gritAt = tiles ? uv : hull.zx; vec2 gx = dFdx(gritAt), gy = dFdy(gritAt), turned = vec2(0.8 * gritAt.x + 0.6 * gritAt.y, 0.8 * gritAt.y - 0.6 * gritAt.x); vec4 g_ = vec4(0.5), w_ = vec4(0.5);
     if (close > 0.0) { g_ = grit_(gritAt, gx, gy, ${SPAN.toFixed(3)}); w_ = grit_(turned, vec2(0.8 * gx.x + 0.6 * gx.y, 0.8 * gx.y - 0.6 * gx.x), vec2(0.8 * gy.x + 0.6 * gy.y, 0.8 * gy.y - 0.6 * gy.x), ${(SPAN * 1.63).toFixed(3)}); w_.xy = vec2(0.8 * (w_.x - 0.5) - 0.6 * (w_.y - 0.5), 0.6 * (w_.x - 0.5) + 0.8 * (w_.y - 0.5)) + 0.5; } // two sizes that lie askew, or one sees it repeat
@@ -68,7 +68,7 @@ const paint = /* glsl */ `
       c *= mix(1.0, (0.84 + 0.34 * pits) * (0.90 + 0.22 * sand), close); c = mix(c, vec3(0.070, 0.075, 0.077), close * (0.30 * scratch + 0.22 * specks + 0.22 * edge_)); dull_ = close * (0.12 * (pits - 0.5) + 0.10 * (sand - 0.5) - 0.07 * scratch + 0.03 * specks); upon_ = close * (pits * 0.0005 - scratch * 0.0003) ; }
     // A few tiles have come off in part: glue, primer and some rust show. The edge of what is left stands over the hole
     float lost = 0.0; if (tile3(vec3(id, 23.0)) > 0.9990 && hull.y > -1.0 && dome < 0.5) { float bare = 0.40 - length(way * vec2(0.9, 1.0)) + (mid_ - 0.5) * 0.35 + (soft3(p * 9.0) - 0.5) * 0.22; lost = smoothstep(0.0, 0.012 + px, bare); c *= 1.0 - 0.6 * smoothstep(-0.05, 0.0, bare); c = mix(c, mix(vec3(0.036, 0.029, 0.025), vec3(0.040, 0.041, 0.040), smoothstep(0.35, 0.62, soft3(p * 6.0))) * (0.7 + 0.5 * fine), lost); }
-    vec2 s = vec2(0.0); if (kind > 1.5 && kind < 2.5 && abs(hull.x) > 0.25) { ${PLATES.map(([a, b, l, h]) => `s = max(s, screwed(uv, vec4(${[a, l, b, h].map((v) => v.toFixed(2)).join(', ')}), px));`).join(' ')}
+    vec2 s = vec2(0.0); if (kind > 1.5 && kind < 2.5 && abs(hull.x) > 0.25) { ${PLATES.map(([a, b, l, h]) => `s = max(s, screwed(hull.zy, vec4(${[a, l, b, h].map((v) => v.toFixed(2)).join(', ')}), px));`).join(' ')}
       s.x = max(s.x, smoothstep(0.014 + px, 0.004, abs(hull.y - 7.95))); } // the foot of the sail is a fairing of its own
     c *= 1.0 - 0.48 * max(seam * near_, s.x); c = mix(c, vec3(0.060, 0.062, 0.062), s.y * 0.7);
     plate = (-0.0022 * seam * clamp(0.006 / px, 0.25, 1.0) + smoothstep(0.0, 0.022 + 2.5 * px, gap) * (0.0030 * (g1 - 0.5) + 0.0045 * dot(way, vec2(fract(g1 * 7.3), fract(g1 * 3.1)) - 0.5))) * near_ - 0.005 * s.x - 0.002 * s.y - 0.008 * lost + upon_ + 0.004 * (mid_ - 0.5) * smoothstep(0.35, 0.05, px); // the steel under it is not quite even either

@@ -13,7 +13,7 @@ import { createSnow, createDrift } from './drift.js';
 import { hullPoint } from './hull.js';
 import { PODS, podAt, muzzle } from '../sim/pods.js';
 import { createSubmarine, createCanister, loadSubmarine, ARRAY_PORT } from './boat.js';
-import { SILOS, BUOYHATCH, DECOYS, SIZES, LANE } from '../sim/ports.js';
+import { SILOS, BUOYHATCH, DECOYS, SIZES, LANE, MINEDIP } from '../sim/ports.js';
 import { createTorpedo, createScrap, createScrapHeap } from './submarine.js';
 import { STAGE_AT, createIcbm, createStage, cutFree } from './ballistic.js';
 import { createPlumes } from './plumes.js';
@@ -798,7 +798,7 @@ export class Stage {
     if (far > 160 && m.age > 6) return; // a metre tall: nothing to see from here
     const o = this.place('n' + m.i, createMine, m, seen), open = clamp((m.age - 1.6) / 1.9, 0, 1), sway = this.time * 0.7 + m.i, fx = this.effects, j = (k) => (Math.random() - 0.5) * k;
     if (o.userData.open !== open) { o.userData.open = open; o.userData.pose(open); }
-    o.position.y += Math.sin(sway) * 0.03; o.rotation.x = Math.sin(sway * 0.8) * 0.025 + Math.max(0, 1 - m.age / 2.5) * 0.9; o.rotation.z = Math.cos(sway * 0.63) * 0.025; if (LANE && m.age < 1.5) { const k = clamp((m.age - 0.25) / 1.25, 0, 1); o.rotation.z += (Math.PI / 2) * (1 - k * k * (3 - 2 * k)); o.rotation.x *= k; } // it leaves lying along its tube, and then stands up
+    o.position.y += Math.sin(sway) * 0.03; o.rotation.x = Math.sin(sway * 0.8) * 0.025 + Math.max(0, 1 - m.age / 2.5) * 0.9; o.rotation.z = Math.cos(sway * 0.63) * 0.025; if (LANE && m.age < 2) { const k = clamp((m.age - 0.45) / 1.4, 0, 1); o.position.y -= Math.sin(sway) * 0.03 * (1 - k); o.rotation.z = o.rotation.z * k + (Math.PI / 2 - MINEDIP) * (1 - k * k * (3 - 2 * k)); o.rotation.x *= k; } // it leaves lying along its tube, and then stands up
     const rate = m.age < 1 ? 1.6 : m.age < 4 ? 0.7 : 0.03; // air shaken off as it leaves and as the ribs unfold
     for (let n = rate * dt * 60; Math.random() < n; n--) fx.emit('bubble', m.x + j(0.7), m.y + j(0.9), m.z + j(0.7), j(0.3), 0.5, j(0.3), 0.012 + Math.random() * 0.035, 1.5 + Math.random() * 1.5, 0.4, 0.7);
   }

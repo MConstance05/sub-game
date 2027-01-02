@@ -7,20 +7,20 @@ import { shared, floatsAt, SURFACE_GLSL, SKY } from './water.js';
 import { lowWave, riseAt } from './risingsea.js';
 import { NEAR_GLSL, NEAR_MOST } from './nearshader.js';
 import { SAIL } from './wetshader.js';
-import { POSTS, STEP, COLS, ROWS, MOST, LAP_GLSL, outline, lapUniforms } from './lapshader.js';
+import { STEEL, POSTS, STEP, COLS, ROWS, MOST, LAP_GLSL, outline, lapUniforms } from './lapshader.js';
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), NETS = 4, SEEN = 620;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), NETS = 4, SEEN = 620, F = (v) => `(${v.toFixed(2)})`;
 
 // How far out the steel really is, with the raised deck: from the triangles of the hull itself, so a changed model needs nothing done here
-export function takeOutline(geo) {
+export function takeOutline(geo, { kinds = [1, 4], under = 6.05 } = {}) {
   if (outline.value.image.width > 1) return; const p = geo.attributes.position, kind = geo.attributes._paint, idx = geo.index, far = new Float32Array(COLS * ROWS), n = idx ? idx.count : p.count, at = (i) => (idx ? idx.getX(i) : i);
-  const put = (x, y, z) => { const c = Math.round(z + 55.5), r = Math.hypot(x, y); if (c < 0 || c >= COLS || r > MOST) return; const i = Math.round((Math.atan2(Math.abs(x), y) / Math.PI) * (ROWS - 1)) * COLS + c; if (r > far[i]) far[i] = r; };
+  const put = (x, y, z) => { const c = Math.round(z + COLS / 2 - 0.5), r = Math.hypot(x, y); if (c < 0 || c >= COLS || r > MOST) return; const i = Math.round((Math.atan2(Math.abs(x), y) / Math.PI) * (ROWS - 1)) * COLS + c; if (r > far[i]) far[i] = r; };
   for (let i = 0; i < n; i += 3) {
-    const a = at(i), b = at(i + 1), c = at(i + 2), k = kind.getZ(a); if (k !== 1 && k !== 4) continue; const ax = p.getX(a), ay = p.getY(a), az = p.getZ(a), bx = p.getX(b) - ax, by = p.getY(b) - ay, bz = p.getZ(b) - az, cx = p.getX(c) - ax, cy = p.getY(c) - ay, cz = p.getZ(c) - az;
-    if (Math.max(ay, ay + by, ay + cy) > 6.05) continue; const m = Math.min(60, Math.ceil(Math.max(Math.hypot(bx, by, bz), Math.hypot(cx, cy, cz)) / 0.35) + 1);
+    const a = at(i), b = at(i + 1), c = at(i + 2), k = kind.getZ(a); if (kinds && !kinds.includes(k)) continue; const ax = p.getX(a), ay = p.getY(a), az = p.getZ(a), bx = p.getX(b) - ax, by = p.getY(b) - ay, bz = p.getZ(b) - az, cx = p.getX(c) - ax, cy = p.getY(c) - ay, cz = p.getZ(c) - az;
+    if (Math.max(ay, ay + by, ay + cy) > under) continue; const m = Math.min(60, Math.ceil(Math.max(Math.hypot(bx, by, bz), Math.hypot(cx, cy, cz)) / 0.35) + 1);
     for (let u = 0; u <= m; u++) for (let v = 0; v <= m - u; v++) put(ax + (bx * u + cx * v) / m, ay + (by * u + cy * v) / m, az + (bz * u + cz * v) / m);
   }
-  const data = new Uint8Array(COLS * ROWS * 4); for (let i = 0; i < far.length; i++) { const least = radiusAt(clamp((i % COLS) - 55.5, -55, 55)), r = Math.min(Math.max(far[i], least), least + 1.4); data[i * 4] = Math.round((r / MOST) * 255); data[i * 4 + 3] = 255; }
+  const data = new Uint8Array(COLS * ROWS * 4); for (let i = 0; i < far.length; i++) { const least = radiusAt(clamp((i % COLS) - COLS / 2 + 0.5, -STEEL.ends, STEEL.ends)), r = Math.min(Math.max(far[i], least), least + 1.4); data[i * 4] = Math.round((r / MOST) * 255); data[i * 4 + 3] = 255; }
   const t = new THREE.DataTexture(data, COLS, ROWS); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; outline.value = t;
 }
 
@@ -32,14 +32,14 @@ const material = () => new THREE.ShaderMaterial({
       vec4 z = projectionMatrix * vec4(mv.xyz * (1.0 - min(by / d, 0.3)), 1.0); gl_Position.z = z.z / z.w * gl_Position.w; }`,
   fragmentShader: /* glsl */ `
     varying vec3 vW; uniform mat4 uBoat; uniform sampler2D uOutline, uNoise, uRipple; uniform float uTime, uUnder, uFogDensity; uniform vec3 uSun, uFog; ${SKY} ${NEAR_GLSL} ${LAP_GLSL}
-    float steel(float z, float a) { return texture2D(uOutline, vec2((z + 56.0) / ${COLS}.0, 0.5 / ${ROWS}.0 + a * ${((ROWS - 1) / ROWS).toFixed(5)})).r * ${MOST}.0; }
+    float steel(float z, float a) { return texture2D(uOutline, vec2((z + ${COLS / 2}.0) / ${COLS}.0, 0.5 / ${ROWS}.0 + a * ${((ROWS - 1) / ROWS).toFixed(5)})).r * ${MOST}.0; }
     // Metres to the nearest steel, over the hull less than nothing; y and z: which way that is, to starboard and aft; w: how upright it stands, from 0 to 1
     vec4 clear(vec3 q) {
-      float r = max(length(q.xy), 0.01), a = atan(abs(q.x), q.y) / 3.14159, R = steel(q.z, a), R1 = steel(q.z + 1.0, a), R0 = steel(q.z - 1.0, a), lean = clamp((R1 - R0) * 0.5, -3.0, 3.0), past = max(abs(q.z) - 55.0, 0.0);
+      float r = max(length(q.xy), 0.01), a = atan(abs(q.x), q.y) / 3.14159, R = steel(q.z, a), R1 = steel(q.z + 1.0, a), R0 = steel(q.z - 1.0, a), lean = clamp((R1 - R0) * 0.5, -3.0, 3.0), past = max(abs(q.z) - ${STEEL.ends.toFixed(1)}, 0.0);
       vec4 best = vec4((r - R) / sqrt(1.0 + lean * lean) + past, normalize(vec2(q.x / r + 1e-3, -lean)), length(vec2(q.x / r, lean)) / sqrt(1.0 + lean * lean)); if (past > 0.0) best.x = length(vec2(max(r - 1.0, 0.0), past));
       // Halfway to the sail or the fin the one goes over into the other bit by bit, or the foam round them would stop at a line
-      if (q.y > 4.5) { float half_ = 1.52 * sqrt(clamp((q.z + 23.4) / 3.0, 0.0, 1.0)) * pow(clamp((-9.4 - q.z) / 10.0, 0.0, 1.0), 0.75), end = max(max(${SAIL.fore.toFixed(1)} - 0.8 - q.z, q.z + 9.4), 0.0); vec2 o = vec2(max(abs(q.x) - half_, 0.0), end); float d = length(vec3(o, max(q.y - ${SAIL.top.toFixed(1)}, 0.0) * 3.0)); if (d < best.x) best = vec4(d, normalize(vec2(sign(q.x) * (o.x + 0.01), sign(q.z + 16.0) * o.y)), mix(best.w, 1.0, smoothstep(0.0, 1.4, best.x - d))); }
-      if (q.z > 38.0 && q.y > 0.5) { vec2 o = vec2(max(abs(q.x) - 0.27, 0.0), max(max(42.4 + q.y * 0.33 - q.z, q.z - 48.2), 0.0)); float d = length(vec3(o, max(q.y - 7.4, 0.0) * 3.0)); /* nothing stops at a line above its tip */ if (d < best.x) best = vec4(d, normalize(vec2(sign(q.x) * (o.x + 0.01), sign(q.z - 46.0) * o.y)), mix(best.w, 1.0, smoothstep(0.0, 1.4, best.x - d))); }
+      if (q.y > 4.5) { float half_ = ${F(STEEL.sail[4])} * sqrt(clamp((q.z - ${F(STEEL.sail[0])}) / ${F(STEEL.sail[1])}, 0.0, 1.0)) * pow(clamp((${F(STEEL.sail[2])} - q.z) / ${F(STEEL.sail[3])}, 0.0, 1.0), 0.75), end = max(max(${F(STEEL.sail[0])} - q.z, q.z - ${F(STEEL.sail[2])}), 0.0); vec2 o = vec2(max(abs(q.x) - half_, 0.0), end); float d = length(vec3(o, max(q.y - ${SAIL.top.toFixed(1)}, 0.0) * 3.0)); if (d < best.x) best = vec4(d, normalize(vec2(sign(q.x) * (o.x + 0.01), sign(q.z - ${F((STEEL.sail[0] + STEEL.sail[2]) / 2)}) * o.y)), mix(best.w, 1.0, smoothstep(0.0, 1.4, best.x - d))); }
+      if (q.z > ${F(STEEL.fin[0] - 4.4)} && q.y > 0.5) { vec2 o = vec2(max(abs(q.x) - 0.27, 0.0), max(max(${F(STEEL.fin[0])} + q.y * 0.33 - q.z, q.z - ${F(STEEL.fin[1])}), 0.0)); float d = length(vec3(o, max(q.y - 7.4, 0.0) * 3.0)); /* nothing stops at a line above its tip */ if (d < best.x) best = vec4(d, normalize(vec2(sign(q.x) * (o.x + 0.01), sign(q.z - ${F(STEEL.fin[1] - 2.2)}) * o.y)), mix(best.w, 1.0, smoothstep(0.0, 1.4, best.x - d))); }
       return best;
     }
     void main() {
