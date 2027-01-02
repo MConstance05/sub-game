@@ -20,7 +20,7 @@ import { command, pickCaptain } from './captains.js';
 import { farPlace, turnBetween } from './starts.js';
 import { PODS, podAt, STERN, turned } from './pods.js';
 import { planIntercept, curveAt, flown } from './intercept.js';
-import { outAt, HOLD, openPort, waits, rises, portsOf, slides, LANE, CRUISE, SILOS, COUNTERS, TUBES, SPLAY, LIES, DECOYS, MINEPORTS } from './ports.js';
+import { outAt, HOLD, openPort, waits, rises, portsOf, slides, LANE, laneAt, spotOf, CRUISE, SILOS, COUNTERS, TUBES, SPLAY, LIES, DECOYS, MINEPORTS } from './ports.js';
 import { UNLIMITED, packed } from './stock.js';
 import { planHyper, speedAt, cleanMix, fillHatches, useHatch, reloadHatches, roomIn, hatchState, harm } from './hyper.js';
 import { factsOf, noTorpedo, noMissile, noBallistic, noStrike, noAnti, noDecoy, noMine, noScan } from './orders.js';
@@ -722,7 +722,7 @@ export class Game {
     s.mineCd = MINE.cooldown;
     const sin = Math.sin(s.hdg), cos = Math.cos(s.hdg), turn = 1 - (s.used.mine++ % 2), n = isLost(s, 'm', turn) ? 1 - turn : turn, at = MINEPORTS[n].map((v, i) => (i ? v : v * LIES.mine)); openPort(s, 'm' + n, HOLD.mine);
     this.mines.push({
-      id: this.nextId++, owner: s.id, age: 0, wait: 0, hdg: s.hdg, vx: sin * s.v + cos * Math.sign(at[0]) * 5, vz: -cos * s.v + sin * Math.sign(at[0]) * 5, known: new Map(), // viewer -> how many of its pings reached them
+      id: this.nextId++, owner: s.id, age: 0, wait: 0, hdg: s.hdg + (LANE && at[0] < 0 ? Math.PI : 0), /* its foot leads */ vx: sin * s.v + cos * Math.sign(at[0]) * 5, vz: -cos * s.v + sin * Math.sign(at[0]) * 5, known: new Map(), // viewer -> how many of its pings reached them
       ...outAt(s, at), at, hold: HOLD.mine,
     });
     this.emit({ e: 'mine' }, [s.id]);
@@ -730,9 +730,10 @@ export class Game {
 
   moveMine(m, dt) {
     if (waits(m, this.subs.get(m.owner), dt)) return;
-    m.age += dt;
+    m.age += dt; const boat = this.subs.get(m.owner);
+    if (LANE && m.age < LANE.mine / 5 && boat?.alive) { Object.assign(m, outAt(boat, laneAt(m.at, m.age * 5)), { vx: Math.sin(boat.hdg) * boat.v + Math.cos(boat.hdg) * Math.sign(m.at[0]) * 5, vz: -Math.cos(boat.hdg) * boat.v + Math.sin(boat.hdg) * Math.sign(m.at[0]) * 5 }); return; } // in line with its tube until its tail is outside
     if (m.age < 6) { // it drifts to a stop just below where it was let go, then hangs there
-      const slow = Math.exp(-m.age * 1.4);
+      const slow = Math.exp(-(LANE ? m.age - LANE.mine / 5 : m.age) * 1.4);
       m.x += m.vx * slow * dt; m.z += m.vz * slow * dt;
       m.y = Math.min(-2.5, Math.max(m.y - 3.4 * slow * dt, this.terrain.heightAt(m.x, m.z) + 1.5));
     }
@@ -1719,6 +1720,7 @@ export class Game {
     if (!all) for (const c of me.lures?.values() ?? []) if (c.on) contacts.push(this.heardAs(c));
     if (!all) contacts.push(...trafficHeard(this, id));
     const up = !all && flownBy(this, id), under = (o, range) => !!up && o.y > -15 && Math.hypot(o.x - up.x, o.z - up.z) < range; // from the helicopter you fly
+    const spot = (o) => spotOf(o, me);
     const near = (o, range) => all || o.owner === id || under(o, range) || Math.hypot(o.x - me.x, o.y - me.y, o.z - me.z) < range;
     const inbound = (m) => { const t = me ? this.threat(me, m) : null; return t === null ? {} : { in: r1(t) }; }; // seconds, for a missile coming down on you
     const torpRange = me?.sys.sonar > 0 ? 700 : 1500, air = airSeen(this, id, all);
@@ -1745,24 +1747,24 @@ export class Game {
         if (m.hold > 0) return [];
         // l: 2 its place is known, 1 only roughly, 0 merely in sight
         const own = m.owner === id, n = own ? 2 : all ? 0 : m.known.get(id) ?? 0, out = [];
-        if (own || all || n > 1 || (near(m, MINE.seen) && !this.terrain.lineBlocked(me.x, me.y, me.z, m.x, m.y, m.z))) out.push({ i: m.id, ...whose(m), l: n > 1 ? 2 : 0, x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r2(m.hdg), age: r1(Math.min(m.age, 10)) });
+        if (own || all || n > 1 || (near(m, MINE.seen) && !this.terrain.lineBlocked(me.x, me.y, me.z, m.x, m.y, m.z))) out.push({ i: m.id, ...whose(m), l: n > 1 ? 2 : 0, ...(LANE && m.age < 6 ? { x: r2(m.x), y: r2(m.y), z: r2(m.z), h: r3(m.hdg), age: r2(m.age) } : { x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r2(m.hdg), age: r1(Math.min(m.age, 10)) }) });
         if (n === 1) { const q = m.rough.get(id); out.push({ i: `r${m.id}`, o: 0, l: 1, x: r1(q.x), y: r1(m.y), z: r1(q.z), err: MINE.error }); }
         return out;
       }),
       tp: this.torpedoes.filter((t) => (LANE ? !(t.hold > 0) || near(t, 150) : !(t.hold > 0)) && near(t, t.lit || t.nuke ? torpRange * 2 : torpRange)).map((t) => ({
-        i: t.id, ...whose(t), x: r1(t.x), y: r1(t.y), z: r1(t.z), h: r3(t.hdg), p: r3(t.pitch),
+        i: t.id, ...whose(t), ...spot(t), h: r3(t.hdg), p: r3(t.pitch),
         ...(t.wire && t.owner === id ? { wr: Math.max(1, Math.ceil((WIRE.length - t.run) / 20) * 20) } : {}), ...(t.fast ? { nd: t.lit ? 2 : 1 } : {}), ...(t.nuke ? { nk: t.run > NUKETORP.enableRun ? 2 : 1 } : {}), ...(t.harm ? { lt: 1 } : {}),
         hm: t.target && (t.target === id || (t.owner === id && !t.fast)) ? 1 : 0,
         ...(t.kill && t.owner === id ? { ks: t.target } : {}), // only the shooter is told
       })),
       ml: withEnded(this, 'missiles').filter((m) => (!(m.hold > 0) || (LANE && m.capsule && near(m, 150))) && ((m.phase > 0 && (!m.big || m.sky || all || this.mastUp(me))) || near(m, 900))).map((m) => ({
-        i: m.id, ...ends(m), ...whose(m), f: m.stage, ...(m.big ? { b: 1 } : {}), ...(m.hyper ? { hy: 1, v: Math.round(m.phase === 1 ? speedAt(m.flight, m.t) : m.phase ? HYPER.sink : 24) } : {}), ...(m.sky ? { sk: 1 } : {}), ...(m.capsule ? { k: 1 } : {}), ...(m.capsule && m.owner === id && !m.lock && !m.ship ? { at: [Math.round(m.tx), Math.round(m.tz)] } : {}), x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch),
+        i: m.id, ...ends(m), ...whose(m), f: m.stage, ...(m.big ? { b: 1 } : {}), ...(m.hyper ? { hy: 1, v: Math.round(m.phase === 1 ? speedAt(m.flight, m.t) : m.phase ? HYPER.sink : 24) } : {}), ...(m.sky ? { sk: 1 } : {}), ...(m.capsule ? { k: 1 } : {}), ...(m.capsule && m.owner === id && !m.lock && !m.ship ? { at: [Math.round(m.tx), Math.round(m.tz)] } : {}), ...spot(m), h: r3(m.hdg), p: r3(m.pitch),
         ...(m.kill && m.owner === id ? { ks: m.kill } : {}), ...(m.owner === id ? {} : inbound(m)), ...(m.big && m.owner !== id ? (m.phase === 2 ? {} : { left: r1(m.phase ? m.flight.T - m.t : m.flight.T + 1) }) : m.big ? { left: r1(m.deep ? (m.phase === 2 ? (m.y - m.to) / DEEPNUKE.sink : (m.phase ? m.flight.T - m.t : m.flight.T + 1) + this.burstDepth(m.tx, m.tz, m.burst) / DEEPNUKE.sink) : m.phase ? m.flight.T - m.t : m.flight.T + 1), ...(m.deep && { dp: 1 }), ...(m.owner === id && !m.sky ? { to: [Math.round(m.tx), Math.round(m.tz), ...(m.deep ? [Math.round(this.burstDepth(m.tx, m.tz, m.burst))] : [])] } : {}) } : {}), // only its owner knows where it will come down
       })),
-      rk: this.rockets.filter((q) => q.f < 2 || near(q, 900)).map((q) => ({ i: q.id, ...whose(q), rf: q.f, ...(q.war ? { w: 1 } : {}), x: r1(q.x), y: r1(q.y), z: r1(q.z), h: r3(q.hdg), p: r3(q.pitch) })),
+      rk: this.rockets.filter((q) => q.f < 2 || near(q, 900)).map((q) => ({ i: q.id, ...whose(q), rf: q.f, ...(q.war ? { w: 1 } : {}), ...spot(q), h: r3(q.hdg), p: r3(q.pitch) })),
       // Seen by those near where it was fired from, and by whoever is about to lose a missile to it
       an: withEnded(this, 'antis').filter((a) => !(a.hold > 0)).filter((a) => near(a, ANTI.heard) || (a.target.owner === id && a.t > 0 && Math.hypot(a.x - a.target.x, a.y - a.target.y, a.z - a.target.z) < 600)).map((a) => ({
-        i: a.id, ...ends(a), ...whose(a), w: a.t < 0 ? 1 : 0, x: r1(a.x), y: r1(a.y), z: r1(a.z), h: r3(a.hdg), p: r3(a.pitch),
+        i: a.id, ...ends(a), ...whose(a), w: a.t < 0 ? 1 : 0, ...spot(a), h: r3(a.hdg), p: r3(a.pitch),
       })),
       bt: baitsSeen(this, (b) => near(b, 1400)),
       dc: this.decoys.filter((d) => near(d, 1200)).map((d) => ({ i: d.id, ...whose(d), x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.h), v: r2(d.v), p: r3(d.p), r: r3(d.r), w: r3(d.w), u: r2(d.u), q: r2(d.q), ...(d.shut && { x0: d.shut }), age: r3(d.age), f: r3(Math.min(1, d.life / DECOY.fade)) })),

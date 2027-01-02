@@ -29,7 +29,7 @@ export default {
   // The lining of each kind of tube: its radius, where it begins and how deep it goes, measured from the place along its middle (src/view/silo.js draws it, hull.py leads the opening up to it)
   tubes: { n: { r: 1.05, top: -0.62, deep: 11.6 }, c: { r: 0.58, top: -0.52, deep: 8.3 }, a: { r: 0.34, top: -0.42, deep: 3.42 }, b: { r: 0.35, top: -0.52, deep: 5.4 }, s: { r: 0.3, top: -0.42, deep: 3.6 }, t: { r: 0.42, top: -0.24, deep: 8.2 }, m: { r: 0.3, top: -0.26, deep: 2.1 }, d: { r: 0.14, top: 0.28, deep: 1.2 }, p: { r: 0.56, top: -1.58, deep: 9.9 } },
   // One size for every weapon from its tube to its target, against the size its model is built in. All fit their tubes. Torpedoes: 65 cm across and 9.2 m long, as those in the racks of the torpedo room
-  sizes: { torpedo: 0.645, needle: 0.74, nuketorp: 0.56, tomahawk: 0.58, cruise: 0.72, hyper: 0.68, dart: 0.68, drone: 1, buoy: 0.85, canister: 1, round: 1 },
+  sizes: { torpedo: 0.635, needle: 0.66, nuketorp: 0.55, tomahawk: 0.55, cruise: 0.72, hyper: 0.68, dart: 0.68, drone: 0.97, buoy: 0.73, canister: 1, round: 1 },
   floors: FLOORS,
   parts: [
     ...closer.parts.filter((p) => !/^(table|clothes|shaft|switches$|workshop$)/.test(p.id) && !REPLACED.test(p.id)).map((p) => (/^seat\.helm/.test(p.id) ? { ...p, box: toHelm(p.box) } : inControl(p) ? { ...p, box: out(p.box) } : /^racks\.(?!radio)/.test(p.id) ? { ...p, box: [Math.sign(p.box[0]) * 3.645, D1 + 0.46, p.box[2], 0.59, 0.92, p.box[5]] } : p)), TABLE, ...closer.parts.filter((p) => p.id === 'shaft'),
