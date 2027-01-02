@@ -2,8 +2,8 @@
 // walls, machines and lettering below the surface are seen through the right amount of water from any side, and whatever stood where the hole is now is gone. A dry, whole room skips all of it
 import * as THREE from 'three';
 
-export const TORN = 3, DRY = -99, BADS = 8; // holes in one room that are shown as holes; more are only leaks
-export const soakUniforms = () => ({ uWater: { value: new THREE.Vector4(0, 1, 0, DRY) }, uSoak: { value: new THREE.Vector3(0, 1, 0) }, uTorn: { value: Array.from({ length: TORN }, () => new THREE.Vector4(0, 0, 0, 0)) }, uRent: { value: Array.from({ length: TORN }, () => new THREE.Vector4(0, 0, 0, 0)) }, uRound: { value: new Array(TORN).fill(5.9) }, uPool: { value: Array.from({ length: TORN }, () => new THREE.Vector4(0, 0, 0, 0)) }, uInlet: { value: new THREE.Vector3() }, uCut: { value: new THREE.Vector4(-99, 99, 0, 0) }, uBads: { value: 0 }, uBad: { value: Array.from({ length: BADS * 2 }, () => new THREE.Vector4()) }, uSea: { value: new THREE.Vector4(0, 0, 0, 0) }, uDay: { value: new THREE.Vector3() } });
+export const TORN = 3, DRY = -99, BADS = 8, BEAMS = 3; // holes in one room that are shown as holes; more are only leaks
+export const soakUniforms = () => ({ uWater: { value: new THREE.Vector4(0, 1, 0, DRY) }, uSoak: { value: new THREE.Vector3(0, 1, 0) }, uTorn: { value: Array.from({ length: TORN }, () => new THREE.Vector4(0, 0, 0, 0)) }, uRent: { value: Array.from({ length: TORN }, () => new THREE.Vector4(0, 0, 0, 0)) }, uRound: { value: new Array(TORN).fill(5.9) }, uBeam: { value: Array.from({ length: BEAMS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uBeamC: { value: Array.from({ length: BEAMS }, () => new THREE.Vector3()) }, uPool: { value: Array.from({ length: TORN }, () => new THREE.Vector4(0, 0, 0, 0)) }, uInlet: { value: new THREE.Vector3() }, uCut: { value: new THREE.Vector4(-99, 99, 0, 0) }, uBads: { value: 0 }, uBad: { value: Array.from({ length: BADS * 2 }, () => new THREE.Vector4()) }, uSea: { value: new THREE.Vector4(0, 0, 0, 0) }, uDay: { value: new THREE.Vector3() } });
 // Noise without a picture, for edges and foam
 export const NOISE = /* glsl */ `
   float hash3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
@@ -23,6 +23,8 @@ export const RENT = /* glsl */ `uniform vec4 uRent[${TORN}]; uniform float uRoun
 // uWater: the surface as a plane, up and height. uSoak: time, how murky, spare
 export const SOAK = /* glsl */ `
   uniform vec4 uWater, uTorn[${TORN}]; uniform vec3 uSoak; ${NOISE} ${CUT} ${HURT} ${RENT}
+  // Lamps people brought along, and what falls in through an open door from a room that still has power: only while the room's own lamps have failed. uBeam: place and strength
+  uniform vec4 uBeam[${BEAMS}]; uniform vec3 uBeamC[${BEAMS}]; vec3 beams(vec3 p, vec3 n) { vec3 c = vec3(0.0); for (int i = 0; i < ${BEAMS}; i++) { vec4 b = uBeam[i]; if (b.w <= 0.0) break; vec3 to = b.xyz - p; float d = dot(to, to); c += uBeamC[i] * b.w * max(0.0, 0.12 + 0.88 * dot(n, to) * inversesqrt(d + 1e-4)) / (0.25 + d); } return c; }
   // Water running over a deck that it has not yet filled. uPool: where it lands and how far it has spread, below 0 once nothing more comes. Gives how wet a place is, how thick the water there, and its slope
   uniform vec4 uPool[${TORN}];
   vec4 pooled(vec3 p, vec3 n) { vec4 o = vec4(0.0); for (int i = 0; i < ${TORN}; i++) { vec4 q = uPool[i]; if (q.w == 0.0) break; float runs = step(0.0, q.w), far = abs(q.w), d = distance(p.xz, q.xz), y = p.y - q.y; if (d > far + 0.6 || y < -0.15 || y > 1.3) continue; float rag = (noise3(vec3(p.xz * 1.3, 1.0)) - 0.5) * 1.1 + (noise3(vec3(p.xz * 4.0, 2.0)) - 0.5) * 0.35, in_ = smoothstep(0.0, 0.25, far - d + rag * min(1.0, far * 0.4)), flat_ = smoothstep(0.6, 0.9, n.y) * step(y, 0.12); o.x = max(o.x, flat_ > 0.0 ? in_ : in_ * smoothstep(1.2, 0.1, y + rag * 0.5) * smoothstep(3.2, 1.0, d)); if (flat_ * in_ <= 0.0) continue;
