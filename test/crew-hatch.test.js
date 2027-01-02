@@ -26,3 +26,9 @@ for (const k of Object.keys(TRUNKS)) for (const fps of [20, 60]) test(`out throu
   for (const n of ['ball_l', 'ball_r']) { const q = at(n); assert.ok(Math.abs(q.y - s.at[1]) < 0.09, `${n} ${q.y - s.at[1]} over the deck`); assert.ok(Math.hypot(q.x - s.at[0], q.z - s.at[2]) < 0.35, `${n} stays behind`); }
   s.targets(() => {}).find((q) => q.kind === 'ladder').use(); for (let i = 0; i < 2 * fps; i++) one({ ahead: -1 }); assert.deepEqual([...seen], ['up', 'down']); assert.ok(f.climbs, 'on the ladder again');
 });
+test('far crew take up fewer postures on the lower settings, and on high as many as ever', async () => {
+  const { registerHooks } = await import('node:module'); registerHooks({ resolve: (name, at, go) => (name.endsWith('?url') ? { url: 'data:text/javascript,export default ""', shortCircuit: true } : go(name, at)) });
+  const { paceOf } = await import('../src/view/crewman.js'), all = (quality) => [1, 3, 6, 12].flatMap((d) => [true, false].map((moves) => paceOf(d, { indoors: true, moves, quality })));
+  assert.deepEqual(all('high'), [0, 0, 0, 1 / 60, 1 / 90, 1 / 60, 1 / 60, 1 / 40]); const [high, medium, low] = ['high', 'medium', 'low'].map(all); high.forEach((v, i) => assert.ok(v <= medium[i] && medium[i] <= low[i])); assert.equal(paceOf(1, { indoors: true, quality: 'low' }), 0, 'close by every picture');
+  assert.equal(paceOf(50), 1 / 45); assert.equal(paceOf(10, { quality: 'low' }), 0); assert.ok(paceOf(50, { quality: 'low' }) > 1 / 30);
+});

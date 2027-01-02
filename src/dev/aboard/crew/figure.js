@@ -212,14 +212,14 @@ export function createFigure(body, { size = 1, seed = 0.3 } = {}) {
   const palm = (c, g, o) => o.set(c.rim.x * g + c.x, c.top + 0.045, c.rim.z);
   // ---- through a hatch. through: { on: the ladder as for climbs, up, u: how far, 0 to 1, from: how high the feet are where the climb begins, h }. Up: one foot from its rung over the edge and onto the deck, the
   // weight goes onto it while the hands still push, the other foot follows past it, and the first closes up. Down: the same backwards, each foot finds its rung before the other one leaves. Feet and hands follow from u alone
-  const sole = V(), ends = [V(), V(), V()], UPS = [[[0, 0.42], [0.80, 1]], [[0.37, 0.83]]], DOWNS = [[[0.04, 0.42], [0.76, 1]], [[0.28, 0.84]]];
+  const sole = V(), ends = [V(), V(), V()], UPS = [[[0, 0.42], [0.80, 1]], [[0.37, 0.83]]], STEEP = [[[0.16, 0.54], [0.84, 1]], [[0.50, 0.90]]], DOWNS = [[[0.04, 0.42], [0.76, 1]], [[0.28, 0.84]]];
   function passing(dt) {
     const w = me.through, c = w.on, face = (i) => w.h + (i ? 1 : -1) * 0.10, b = (me.begun ??= { feet: feet.map((f) => ({ p: f.last?.clone() ?? null, yaw: w.up ? face(f.i) : (f.yaw ?? me.h) })) }), l = c.steps, last = l.length - 1, yy = (n) => (n <= 0 ? l[0] + n * c.each : n >= last ? l[last] + (n - last) * c.each : l[n]), h = rungsUp(c, w.from);
     // where an ankle is when the ball of that foot stands at v, turned so
     const ankleOf = (i, v, yaw, o) => { const L = limbs.legs[SIDES[i]], a = yaw0[i] - (yaw - w.h); a2.copy(L.toe).applyAxisAngle(Y, a); const cs = Math.cos(w.h), n = Math.sin(w.h); return o.set(v.x - (a2.x * cs - a2.z * n) * size, v.y + (rig.rest[L.d * 3 + 1] - a2.y) * size, v.z - (a2.x * n + a2.z * cs) * size); };
     const rungFor = (i, n, o) => { const g = i ? 1 : -1; sole.set(c.x + c.nx * 0.03 + c.nz * g * 0.115, yy(n), c.z + c.nz * 0.03 - c.nx * g * 0.115); return ankleOf(i, sole, face(i), o); };
     const first = (b.first ??= w.up ? (feet[0].last && feet[1].last && feet[0].last.y < feet[1].last.y ? 1 : 0) : (stairs(h, 0)[0] < stairs(h, 1)[0] ? 0 : 1)); let drop = 0;
-    for (const i of [first, 1 - first]) { const f = feet[i], lead = i === first, L = f.L, g = i ? 1 : -1, moves = (w.up ? UPS : DOWNS)[lead ? 0 : 1], from = ends[0], to = ends[1], mid = ends[2], A = b.feet[i]; f.ankle ??= V();
+    for (const i of [first, 1 - first]) { const f = feet[i], lead = i === first, L = f.L, g = i ? 1 : -1, moves = (!w.up ? DOWNS : w.land[1] > c.top + 0.2 ? STEEP : UPS)[lead ? 0 : 1] /* onto a step beside the hatch the body has to be higher first */, from = ends[0], to = ends[1], mid = ends[2], A = b.feet[i]; f.ankle ??= V();
       A.p ??= outOf(at(L.c, a1), V());
       if (w.up) { ankleOf(i, sole.set(w.land[0] + g * 0.11, w.land[1], w.land[2] - 0.13), face(i), to); mid.copy(to); mid.z = Math.max(to.z, c.z - 0.30); /* just over the edge, or there at once where that is near */ }
       else { const [n0, n1, by] = stairs(h, i), n = by > 0.5 ? n1 : n0; rungFor(i, n, to); let m = n; while (yy(m + 1) < c.top - 0.5) m++; rungFor(i, m, mid); /* as far down as one leg reaches while the other still stands on deck */ }

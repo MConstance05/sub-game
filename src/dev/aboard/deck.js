@@ -82,7 +82,7 @@ export function createDeck(ship, env) {
         if (top.where === 'swim' && !swam) env.say('You are in the sea. Swim to the side of the boat and climb up', 'bad');
         if (top.where === 'below') { const q = top.leave(); who.at = q.at; who.yaw = q.yaw; } else if (top.where === 'lost') { me.home(); env.say('You were lost at sea. You go on as another of the crew', 'bad'); } else { who.at = [...top.at]; who.speed = top.speed; }
       }
-      const up = top.where === 'ladder' && top.trunk === 'sail' && top.at[1] > LEVELS.bridge - 2.4; flap += ((up ? 1 : 0) - flap) * (1 - Math.exp(-dt * 6)); if (!up && flap < 0.03) flap = 0;
+      const up = (top.where === 'ladder' && top.trunk === 'sail' && top.at[1] > LEVELS.bridge - 2.4) || !!env.about?.((at, p) => p?.hold === 'sail' && at[1] > LEVELS.bridge - 2.4) /* anybody else on that ladder */; flap += ((up ? 1 : 0) - flap) * (1 - Math.exp(-dt * 6)); if (!up && flap < 0.03) flap = 0;
       const l = {}; for (const k of ['fore', 'aft']) { const v = hatches.open(`hatch.${k}.top`); if (v > 0) l[LIDS[k]] = v; } const d = hatches.open(SAILDOOR.id); if (d > 0) l.saildoor = d; model?.userData.ways?.(l, !me.outdoors); me.move();
     },
     /** Back in the control room, from wherever one is */
