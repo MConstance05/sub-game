@@ -7,7 +7,7 @@ import { INK } from './displays.js';
 const W = 408, H = 256, clamp = (v) => Math.min(1, Math.max(0, v)), ease = (v) => { const k = clamp(v); return k * k * (3 - 2 * k); }, part = (v, a, b) => ease((v - a) / (b - a)), V = (a) => new THREE.Vector3(...a), FONT = '"Barlow Condensed", system-ui, sans-serif';
 // The way of a key, 0 in its clip to 1 turned: lifted and stood up, held over the lock, put in, turned
 export const wayOfKey = (v) => ({ lift: part(v, 0, 0.3), over: part(v, 0.18, 0.46), in: part(v, 0.46, 0.66), turn: part(v, 0.7, 1) });
-const WATCHED = { a: [0.12, -0.78, 0.74, 0], b: [0.74, 0, 0.84, 0.3] }, IN = 0.66, HALF = Math.PI / 2, ANGLE = 0.95, BOW = 0.0145; // BOW: how far the middle of what one holds is from the middle of the key
+const WATCHED = { a: [-0.4, -0.4, 0.5, 0], b: [0.5, 0, 0.7, -0.35] }, IN = 0.66, HALF = Math.PI / 2, ANGLE = 0.95, BOW = 0.0145; // BOW: how far the middle of what one holds is from the middle of the key
 
 export function createKeybox(room, watch) {
   const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H * 2 }), g = canvas.getContext('2d', { alpha: false }), texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.flipY = false; texture.minFilter = THREE.LinearMipmapLinearFilter; texture.anisotropy = 8;
