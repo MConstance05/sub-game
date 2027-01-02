@@ -22,12 +22,12 @@ export function createThrough(stage, { key = 'me' } = {}) {
   return {
     // Once for each picture, before the game draws. s: what createAboard made; m: the boat of the snapshot
     step(s, m, dt) {
-      ship = s; zones = []; near = NEAR; const boat = stage.objects.get(key); if (ship && hurt(m) && boat?.visible) {
+      ship = s; zones = []; let wanted = false; near = NEAR; const boat = stage.objects.get(key); if (ship && hurt(m) && boat?.visible) {
         V.copy(stage.camera.position); boat.worldToLocal(V); if (V.length() < NEAR + 70) for (const h of holesOf(m)) { N.set(...h.at); const d = N.distanceTo(V); if (d > NEAR || h.area < 0.08 || N.set(h.at[0], h.at[1], 0).dot(V.clone().setZ(0).sub(N)) < 0) continue; near = Math.max(1, Math.min(near, d)); for (const z of ZONES) if (z.room === h.room && h.at[1] > z.box[2] - 1 && h.at[1] < z.box[3] + 1 && !zones.includes(z.id)) zones.push(z.id); }
         boat.userData.tears?.(holesOf(m).filter((h) => torn(h) && !h.wall && h.area >= 0.03).map((h) => ({ n: h.n, z: h.z, a: h.a, area: h.area, by: h.by, R: pressureAt(next, h.z) })));
-        if (zones.length) zones = [...ship.rooms.ready(stage.renderer, zones)]; if (zones.length) { ship.flood.step(dt, m, ship.light); }
+        wanted = zones.length > 0; if (zones.length) zones = [...ship.rooms.ready(stage.renderer, zones)]; if (zones.length) { ship.flood.step(dt, m, ship.light); }
       }
-      mark.visible = zones.length > 0; const hull = boat?.userData.water; if (hull?.uOpen) hull.uOpen.value = mark.visible ? 1 : 0;
+      mark.visible = zones.length > 0; const hull = boat?.userData.water; if (hull?.uOpen) hull.uOpen.value = wanted ? 1 : 0; /* until the room is there, the dark between the hulls shows, and not the plain frames that are meant for far off */
     },
     get zones() { return zones; }, dispose() { stage.scene.remove(mark); mark.geometry.dispose(); mark.material.dispose(); },
   };
