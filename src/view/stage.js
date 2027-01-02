@@ -88,7 +88,7 @@ export class Stage {
   constructor(canvas, terrain) {
     this.terrain = terrain; useTerrain(terrain);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.debug.checkShaderErrors = !!(import.meta.env.DEV || import.meta.env.VITE_DEBUG); // asking makes the game wait for the graphics card
+    this.renderer.debug.checkShaderErrors = !!(import.meta.env.DEV || (import.meta.env.VITE_DEBUG && !import.meta.env.VITE_TRIAL)); // asking makes the game wait for the graphics card
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.setTransparentSort(duskOrder);

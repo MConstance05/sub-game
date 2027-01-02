@@ -7,7 +7,7 @@ import { takeOut } from './crew/chairs.js';  import { MOST_BITS } from '../damag
 const EMPTY = new Uint8Array(0);
 export const SURFACES = ['paint', 'steel', 'plastic', 'vinyl', 'floor', 'lagging', 'rubber', 'gloss', 'grille', 'cloth', 'wood', 'tread', 'polished', 'sheet', 'epoxy', 'grit', 'studs', 'quarry', 'plate'];
 const PER_METRE = [2, 6.5, 4, 5, 1.64, 1.6, 5, 2, 20, 8, 1.25, 5, 2, 1.1, 1.3, 1.7, 3.6, 1.65, 2.1]; // how often each tile fits into a metre
-export { unpack as readRoom } from './read.js';
+import { unpack } from './read.js'; export const readRoom = (url) => unpack(url, true);
 export async function readSurfaces(url) { // two pictures side by side become the four channels of each layer
   const bits = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none' }), S = bits.width / 2, n = bits.height / S, c = Object.assign(document.createElement('canvas'), { width: bits.width, height: bits.height }), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bits, 0, 0);
   const p = g.getImageData(0, 0, c.width, c.height).data, d = new Uint8Array(S * S * n * 4); for (let y = 0; y < S * n; y++) for (let x = 0; x < S; x++) { const i = (y * 2 * S + x) * 4, j = (y * S + x) * 4; d[j] = p[i]; d[j + 1] = p[i + 1]; d[j + 2] = p[i + S * 4]; d[j + 3] = p[i + S * 4 + 1]; }
@@ -35,26 +35,28 @@ function lendDepth(renderer) { const gl = renderer.getContext(); let b = depths.
   if (!b) { depths.set(renderer, b = gl.createRenderbuffer()); gl.bindRenderbuffer(gl.RENDERBUFFER, b); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, SIZE, SIZE); gl.bindRenderbuffer(gl.RENDERBUFFER, null); renderer.domElement.addEventListener('webglcontextlost', () => depths.delete(renderer), { once: true }); }
   gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, b); }
 export function createRoom(data, surfaces, words, { screens = null, keep = true } = {}) { // keep: false when the numbers may go as soon as the graphics card has them
-  const g = new THREE.Group(), low = new THREE.Vector3(...data.air[0]), high = new THREE.Vector3(...data.air[1]), from = new THREE.Vector3(...data.eye), target = new THREE.WebGLCubeRenderTarget(SIZE, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false });
+  const g = new THREE.Group(), low = new THREE.Vector3(...data.air[0]), high = new THREE.Vector3(...data.air[1]), from = new THREE.Vector3(...data.eye), target = new THREE.WebGLCubeRenderTarget(SIZE, { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, /* half of what half floats take */ generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false });
   const u = { uWhite: { value: new THREE.Vector3() }, uScreen: { value: new THREE.Vector3() }, uRed: { value: new THREE.Vector3() }, uLantern: { value: new THREE.Vector3() }, uTop: { value: new THREE.Vector4(...data.top) }, uRoom: { value: target.texture }, uFrom: { value: from }, uLow: { value: low }, uHigh: { value: high }, uShine: { value: 0 }, uLayers: { value: surfaces }, uPer: { value: PER_METRE }, uLamp: { value: new THREE.Vector3() }, uNight: { value: new THREE.Vector3() }, uGlow: { value: new THREE.Vector3() }, uSign: { value: new THREE.Vector3() }, uWords: { value: words }, uScreens: { value: screens }, uBright: { value: 1 }, ...soakUniforms() };
   const at = (k, name, norm) => { const { array, each } = data.a[k]; return [name, new THREE.BufferAttribute(array, each, norm)]; }, geo = (l, index) => { const q = new THREE.BufferGeometry(); for (const [n, a] of l) q.setAttribute(n, a); if (index) q.setIndex(new THREE.BufferAttribute(index, 1)); return q; }, mesh = (q, o) => { const m = new THREE.Mesh(q, new THREE.ShaderMaterial({ uniforms: u, ...o })); m.frustumCulled = false; m.matrixAutoUpdate = false; g.add(m); return m; };
-  const points = [at('position', 'position'), at('normal', 'normal', true), at('uv', 'uv'), at('color', 'aColor', false), at('light', 'aLight', true)], index = new THREE.BufferAttribute(data.a.index.array, 1), share = () => { const q = new THREE.BufferGeometry(); for (const [n, a] of points) q.setAttribute(n, a); q.setIndex(index); q.boundingSphere = ball; return q; }, ball = new THREE.Sphere(low.clone().add(high).multiplyScalar(0.5), low.distanceTo(high) / 2);
+  const steps = (k) => { const { raw, pad } = data.a[k]; return [k, new THREE.BufferAttribute(raw, pad, true)]; }, where = { uAt: { value: new THREE.Vector3(...data.a.position.lo) }, uFar: { value: new THREE.Vector3(...data.a.position.far) }, uUv: { value: new THREE.Vector4(...data.a.uv.lo, ...data.a.uv.far) } };
+  const points = [steps('position'), at('normal', 'normal', true), steps('uv'), at('color', 'aColor', false), at('light', 'aLight', true)], index = new THREE.BufferAttribute(data.a.index.array, 1), share = () => { const q = new THREE.BufferGeometry(); for (const [n, a] of points) q.setAttribute(n, a); q.setIndex(index); q.boundingSphere = ball; return q; }, ball = new THREE.Sphere(low.clone().add(high).multiplyScalar(0.5), low.distanceTo(high) / 2);
   if (!keep) for (const a of [...points.map((q) => q[1]), index]) a.onUpload(function () { this.array = EMPTY; }); // ten megabytes a room that only the graphics card needs from then on. If it loses them, the rooms are fetched again (rooms.js)
   const loose = (data.loose ?? []).map((c) => ({ c, list: takeOut(c, data.a.position.array, data.a.color.array, data.a.index.array) })); // chairs somebody pushes back
   const things = data.adrift ?? []; // loose.js has taken them out already
-  const solidShader = {
-    vertexShader: `attribute vec4 aColor, aLight; varying vec3 vP, vN, vC; varying vec2 vU; varying vec4 vL; flat varying int vS; uniform float uPer[${SURFACES.length}]; ${NOISE} ${HURT} ${BENT}
+  const solidShader = { uniforms: { ...u, ...where }, // points and places in the pictures come as 16 bit steps; what a hole has torn open comes as plain numbers
+    vertexShader: `attribute vec4 aColor, aLight; varying vec3 vP, vN, vC; varying vec2 vU; varying vec4 vL; flat varying int vS; uniform vec3 uAt, uFar; uniform vec4 uUv; uniform float uPer[${SURFACES.length}]; ${NOISE} ${HURT} ${BENT}
     #ifdef TORN_OPEN
     attribute vec3 aMove; attribute vec4 aWear; attribute float aBit; varying vec3 vRest; varying vec4 vWear; varying float vBit; uniform float uFlat, uGive; uniform vec4 uBits[${MOST_BITS * 2}];
     vec3 spun(vec3 p, vec4 q) { return p + 2.0 * cross(q.xyz, cross(q.xyz, p) + q.w * p); }
     #endif
-    void main() { vec4 w = modelMatrix * vec4(position, 1.0);
+    void main() {
     #ifdef TORN_OPEN
+      vec4 w = vec4(position, 1.0); vec2 at2 = uv;
       vRest = position; vWear = aWear; vBit = aBit; vN = normal; if (aBit > 0.5) { int k = (int(aBit + 0.5) - 1) * 2; w.xyz = spun(position, uBits[k + 1]) + uBits[k].xyz; vN = spun(normal, uBits[k + 1]); } else w.xyz = position + aMove * uGive * (1.0 - 0.9 * uFlat * aWear.z); vP = w.xyz;
     #else
-      w.xyz = bent(w.xyz); vP = w.xyz; vN = mat3(modelMatrix) * normal;
+      vec4 w = modelMatrix * vec4(position * uFar + uAt, 1.0); vec2 at2 = uv * uUv.zw + uUv.xy; w.xyz = bent(w.xyz); vP = w.xyz; vN = mat3(modelMatrix) * normal;
     #endif
-    vC = pow(aColor.rgb / 255.0, vec3(2.2)); vS = int(aColor.a + 0.5); vU = uv * uPer[vS]; vL = aLight; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    vC = pow(aColor.rgb / 255.0, vec3(2.2)); vS = int(aColor.a + 0.5); vU = at2 * uPer[vS]; vL = aLight; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `precision highp sampler2DArray; varying vec3 vP, vN, vC; varying vec2 vU; varying vec4 vL; flat varying int vS; uniform sampler2DArray uLayers; uniform vec3 uInlet;
 #ifdef TORN_OPEN
  varying vec3 vRest; varying vec4 vWear; varying float vBit;

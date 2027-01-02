@@ -14,7 +14,7 @@ import { radiusAt as thick } from '../../boats/shape.js';
 import { bowFlow } from './bowflow.js';
 import { COAT } from './coat.js';
 import next from '../boats/next.js';
-import { readRoom } from './room.js';
+import { unpack as readRoom } from './read.js';
 import { inWorker } from './rooms.js';
 import { tearOf } from '../damage/tear.js';
 import { faults } from '../../faults.js';
